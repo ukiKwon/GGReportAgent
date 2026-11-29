@@ -245,11 +245,11 @@ test('scopeNoteText·liveText: 팀·부서일 때만 안내, team_resolved:false
   assert.strictEqual(pb.scopeNoteText('mine', true), '');
   assert.strictEqual(pb.scopeNoteText('', true), '');
   assert.strictEqual(pb.scopeNoteText('team', true), pb.T.scopeNote);
-  assert.strictEqual(pb.scopeNoteText('dept', true), pb.T.scopeNote);
-  assert.strictEqual(pb.scopeNoteText('dept', false), pb.T.scopeNote, '부서는 team_resolved와 무관');
+  assert.strictEqual(pb.scopeNoteText('dept', true), pb.T.scopeNoteDept);
+  assert.strictEqual(pb.scopeNoteText('dept', false), pb.T.scopeNoteDept, '부서는 team_resolved와 무관');
   const t = pb.scopeNoteText('team', false);
   assert.ok(t.indexOf('상위 결재자(소속 팀장)가 지정되지 않아 팀 작업에 내가 담당한 기관만 나옵니다. 시스템 관리자에게 상위 결재자 지정을 요청하세요.') === 0 && t.indexOf(pb.T.scopeNote) > 0);
-  assert.ok(pb.T.scopeNote.indexOf('개설 승인(팀장 결재)이 끝난 기관만') > 0);
+  assert.ok(pb.T.scopeNote.indexOf('그 밖의 담당 미정 기관은 부서 작업에서') > 0 && pb.T.scopeNote.indexOf('개설 승인') < 0 && pb.T.scopeNoteDept.indexOf('담당 미정') > 0);
   assert.strictEqual(pb.liveText('team', 12), '팀 작업, 기관 12곳');
   assert.strictEqual(pb.liveText('mine', 0), '내 작업, 기관 0곳');
 });
@@ -264,16 +264,16 @@ test('countHtml·emptyModel·readOnlyAll', function () {
   assert.strictEqual(acts(m0), 'map:입찰 현황판 열기|scope-team:팀 작업 보기');
   assert.deepStrictEqual(pb.emptyModel(0, 0, {}), m0, '범위를 모르면 내 작업');
   const mt = pb.emptyModel(0, 0, { scope: 'team' });
-  assert.strictEqual(mt.text, '팀에 개설 승인이 끝난 기관이 없습니다. 개설 전 기관은 내 작업에서 봅니다.');
+  assert.strictEqual(mt.text, '우리 팀이 담당이거나 시작한 기관이 없습니다. 그 밖의 담당 미정 기관은 부서 작업에서 봅니다.');
   assert.strictEqual(acts(mt), 'scope-mine:내 작업 보기');
   const ms = pb.emptyModel(0, 0, { scope: 'team', teamResolved: false });
-  assert.strictEqual(ms.text, '내가 담당한 기관 중 개설 승인이 끝난 곳이 없습니다. 개설 전 기관은 내 작업에서 봅니다.');
+  assert.strictEqual(ms.text, '내가 담당하거나 시작한 기관이 없습니다. 그 밖의 담당 미정 기관은 부서 작업에서 봅니다.');
   assert.strictEqual(acts(ms), 'scope-mine:내 작업 보기');
   assert.strictEqual(pb.emptyModel(0, 0, { scope: 'team', teamResolved: true }).text, pb.T.emptyTeam, '결재선이 있으면 팀 문구');
   assert.strictEqual(pb.emptyModel(0, 0, { scope: 'dept', teamResolved: false }).text, pb.T.emptyDept, '부서는 team_resolved와 무관');
   const md = pb.emptyModel(0, 0, { scope: 'dept' });
-  assert.strictEqual(md.text, '부서에 개설 승인이 끝난 기관이 없습니다. 개설 전 기관은 내 작업에서 봅니다.');
-  assert.strictEqual(acts(md), 'scope-mine:내 작업 보기');
+  assert.strictEqual(md.text, '부서에 제안 사전준비를 시작한 기관이 없습니다. 입찰 현황판에서 목표 기관을 고르고 [제안 사전준비]를 누르면 여기에 나타납니다.');
+  assert.strictEqual(acts(md), 'map:입찰 현황판 열기');
   assert.strictEqual(pb.emptyModel(5, 2, { scope: 'team' }), null);
   assert.strictEqual(pb.emptyModel(5, 0, { scope: 'team' }), null, '검색어가 없으면 표를 그린다');
   // 범위 안 검색 0건: 받침에 맞춰 과/와, 단추는 검색어만 지움
@@ -653,7 +653,7 @@ test('조회 범위 세그먼트 마크업: 그룹 이름·단추 3개·aria-pre
     '<button type="button" class="pb-sc" data-scope="dept" aria-pressed="false">부서 작업</button>']);
   assert.ok(HTML.indexOf('id="pb-q"') > HTML.indexOf('id="pb-scope"'), '검색은 범위 뒤');
   assert.ok(HTML.indexOf('id="pb-who"') < 0 && HTML.indexOf('담당자 <select') < 0);
-  assert.ok(/<p id="pb-scope-note" class="pb-legend" hidden>[^<]*개설 승인\(팀장 결재\)이 끝난 기관만[^<]*<\/p>/.test(HTML));
+  assert.ok(/<p id="pb-scope-note" class="pb-legend" hidden>[^<]*그 밖의 담당 미정 기관은 부서 작업에서[^<]*<\/p>/.test(HTML));
   assert.ok(HTML.indexOf('id="pb-scope-note"') < HTML.indexOf('id="pb-legend"'), '안내 줄은 범례 앞');
   assert.ok(/\.pb-sc\[aria-pressed="true"\] \{[^}]*font-weight:700;/.test(HTML) && /\.pb-sc:focus-visible \{/.test(HTML) && /\.pb-scope \{ display:inline-flex; \}/.test(HTML));
   // JS 문구와 마크업이 같은 말
@@ -802,7 +802,7 @@ test('범위 칩: 응답 scope가 눌림·안내 줄을 정하고, 칩을 누르
   await flush();
   assert.strictEqual(e.live.textContent, '부서 작업, 기관 3곳');
   assert.strictEqual(e.note.hidden, false);
-  assert.strictEqual(e.note.textContent, pb.T.scopeNote, '부서는 결재선 안내 없이 범위 안내만');
+  assert.strictEqual(e.note.textContent, pb.T.scopeNoteDept, '부서는 결재선 안내 없이 부서 안내만');
 }));
 
 test('범위 칩: 불러오기 실패는 칩 상태를 유지하고 [다시 시도]가 같은 범위로 다시 부른다', withScopeEls(async function (e) {
@@ -832,7 +832,7 @@ test('빈 결과: 범위별 문구·단추가 그려지고, 단추로 범위를 
   assert.strictEqual(e.pressed.team, 'true');
   h.pend[1].res(scopeData('team', []));
   await flush();
-  assert.ok(ENV.box.innerHTML.indexOf('팀에 개설 승인이 끝난 기관이 없습니다.') >= 0 && ENV.box.innerHTML.indexOf('data-pb="scope-mine"') > 0 && ENV.box.innerHTML.indexOf('data-pb="map"') < 0);
+  assert.ok(ENV.box.innerHTML.indexOf('우리 팀이 담당이거나 시작한 기관이 없습니다.') >= 0 && ENV.box.innerHTML.indexOf('data-pb="scope-mine"') > 0 && ENV.box.innerHTML.indexOf('data-pb="map"') < 0);
   ENV.L.click({ target: btnOf({ 'data-pb': 'scope-mine' }) });
   h.pend[2].res(scopeData('mine', ['청주시']));
   await flush();

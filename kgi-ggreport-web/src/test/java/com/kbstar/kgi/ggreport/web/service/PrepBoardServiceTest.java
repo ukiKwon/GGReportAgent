@@ -294,17 +294,32 @@ public class PrepBoardServiceTest {
         assertFalse(PrepBoardService.inScope("mine", scoped("WEIRD", "A", "t"), "A", none, none, null));               // 모르는 상태는 확정자에게 넓히지 않는다
         // team
         java.util.Set<String> team = set("A", "B");
-        assertFalse(PrepBoardService.inScope("team", scoped("CONFIRMED", "A", null), "A", set("A"), none, team));
-        assertFalse(PrepBoardService.inScope("team", scoped("OPEN_PENDING", "A", null), "A", set("A"), none, team));
+        // 사용자 11-27 밤: 담당 미정(시작 전) 건은 확정자가 team 집합에 들면 팀 작업에도 싣고, 아니면 싣지 않는다(부서 작업에서 본다)
+        assertTrue(PrepBoardService.inScope("team", scoped("CONFIRMED", "A", null), "A", set("A"), none, team));
+        assertTrue(PrepBoardService.inScope("team", scoped("OPEN_PENDING", "A", null), "A", set("A"), none, team));
+        assertTrue(PrepBoardService.inScope("team", scoped("CONFIRMED", "B", null), "A", none, none, team));        // 확정자가 같은 팀의 다른 사람
+        assertFalse(PrepBoardService.inScope("team", scoped("CONFIRMED", "Z", null), "A", none, none, team));       // 확정자가 다른 팀
+        assertFalse(PrepBoardService.inScope("team", scoped("OPEN_PENDING", "Z", null), "A", none, none, team));
+        assertTrue(PrepBoardService.inScope("team", scoped("CANCELLED", "A", null), "A", none, none, team));        // 시작 전 확정 취소 — 확정자가 팀
+        assertFalse(PrepBoardService.inScope("team", scoped("CANCELLED", "Z", null), "A", none, none, team));       // 시작 전 확정 취소 — 확정자가 다른 팀
+        assertFalse(PrepBoardService.inScope("team", scoped("CONFIRMED", null, null), "A", none, none, team));      // 확정자 없음
+        assertFalse(PrepBoardService.inScope("team", scoped("WEIRD", "A", null), "A", none, none, team));           // 모르는 상태는 확정자가 팀이어도 싣지 않는다
         assertTrue(PrepBoardService.inScope("team", scoped("IN_PROGRESS", "X", "t"), "A", set("B"), none, team));
         assertFalse(PrepBoardService.inScope("team", scoped("IN_PROGRESS", "X", "t"), "A", set("Z"), none, team));
-        assertFalse(PrepBoardService.inScope("team", scoped("CANCELLED", "X", null), "A", none, set("B"), team));   // 개설 전 취소
+        assertFalse(PrepBoardService.inScope("team", scoped("CANCELLED", "X", null), "A", none, set("B"), team));   // 개설 전 취소 — 옛 담당은 보지 않고 확정자(X, 다른 팀)로만 판정
         assertTrue(PrepBoardService.inScope("team", scoped("CANCELLED", "X", "t"), "A", none, set("B"), team));
         assertFalse(PrepBoardService.inScope("team", scoped("CANCELLED", "X", "t"), "A", none, set("Z"), team));
         // team == null 이면 dept 와 같다
         assertTrue(PrepBoardService.inScope("team", scoped("WRITING", "X", "t"), "A", set("Z"), none, null));
         assertTrue(PrepBoardService.inScope("dept", scoped("WRITABLE", "X", "t"), "A", set("Z"), none, team));
-        assertFalse(PrepBoardService.inScope("dept", scoped("CONFIRMED", "X", null), "A", none, none, null));
+        // 사용자 11-27: 담당 미정(시작 전) 건은 부서 작업에 싣고, 확정자가 팀 사람이면 팀 작업에도 싣는다
+        assertTrue(PrepBoardService.inScope("dept", scoped("CONFIRMED", "X", null), "A", none, none, null));
+        assertTrue(PrepBoardService.inScope("dept", scoped("OPEN_PENDING", "X", null), "A", none, none, team));
+        assertTrue(PrepBoardService.inScope("dept", scoped("CANCELLED", "X", null), "A", none, none, null));    // 시작 전 확정 취소(안 B)
+        assertTrue(PrepBoardService.inScope("dept", scoped("CANCELLED", "X", "t"), "A", none, none, null));     // 시작 뒤 중단(기존)
+        assertTrue(PrepBoardService.inScope("team", scoped("CONFIRMED", "X", null), "A", none, none, null));    // 부장의 team(제한 없음) = dept
+        assertTrue(PrepBoardService.inScope("team", scoped("CONFIRMED", "A", null), "A", none, none, team));   // 확정자가 팀 사람이면 팀 작업에도 있다
+        assertFalse(PrepBoardService.inScope("dept", scoped("WEIRD", "X", null), "A", none, none, null));       // 모르는 상태는 시작 전으로 보지 않는다
         assertFalse(PrepBoardService.inScope("dept", scoped("WEIRD", "X", "t"), "A", none, none, null));            // 모르는 상태
         assertFalse(PrepBoardService.inScope("team", scoped("WEIRD", "X", "t"), "A", set("A"), none, team));
     }

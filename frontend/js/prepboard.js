@@ -41,12 +41,13 @@
     scopeMine: '내 작업',
     scopeTeam: '팀 작업',
     scopeDept: '부서 작업',
-    scopeNote: '팀 작업·부서 작업에는 개설 승인(팀장 결재)이 끝난 기관만 나옵니다. 개설 전 기관은 내 작업에서 봅니다.',
+    scopeNote: '팀 작업에는 우리 팀이 담당이거나 우리 팀원이 시작한 기관이 나옵니다. 그 밖의 담당 미정 기관은 부서 작업에서 봅니다.',
+    scopeNoteDept: '부서 작업에는 담당 미정인 기관도 함께 나옵니다.',
     teamUnresolved: '상위 결재자(소속 팀장)가 지정되지 않아 팀 작업에 내가 담당한 기관만 나옵니다. 시스템 관리자에게 상위 결재자 지정을 요청하세요.',
     emptyMine: '내가 제안 확정했거나 담당한 기관이 없습니다. 입찰 현황판에서 올해 목표 기관을 고르고 표 위 [제안 사전준비]를 누르면 여기에 나타납니다.',
-    emptyTeam: '팀에 개설 승인이 끝난 기관이 없습니다. 개설 전 기관은 내 작업에서 봅니다.',
-    emptyTeamSolo: '내가 담당한 기관 중 개설 승인이 끝난 곳이 없습니다. 개설 전 기관은 내 작업에서 봅니다.',
-    emptyDept: '부서에 개설 승인이 끝난 기관이 없습니다. 개설 전 기관은 내 작업에서 봅니다.',
+    emptyTeam: '우리 팀이 담당이거나 시작한 기관이 없습니다. 그 밖의 담당 미정 기관은 부서 작업에서 봅니다.',
+    emptyTeamSolo: '내가 담당하거나 시작한 기관이 없습니다. 그 밖의 담당 미정 기관은 부서 작업에서 봅니다.',
+    emptyDept: '부서에 제안 사전준비를 시작한 기관이 없습니다. 입찰 현황판에서 목표 기관을 고르고 [제안 사전준비]를 누르면 여기에 나타납니다.',
     seeMine: '내 작업 보기',
     seeTeam: '팀 작업 보기',
     clearQ: '검색 지우기',
@@ -285,8 +286,9 @@
   };
   // 팀·부서일 때만 안내 줄. 팀인데 결재선이 없어 내 건만 오면(team_resolved:false) 그 사실을 앞에 붙인다.
   pb.scopeNoteText = function (scope, teamResolved) {
-    if (scope !== 'team' && scope !== 'dept') return '';
-    return (scope === 'team' && teamResolved === false ? T.teamUnresolved + ' ' : '') + T.scopeNote;
+    if (scope === 'dept') return T.scopeNoteDept;   // 담당 미정 건은 부서 작업에(사용자 11-27)
+    if (scope !== 'team') return '';
+    return (teamResolved === false ? T.teamUnresolved + ' ' : '') + T.scopeNote;
   };
   pb.liveText = function (scope, n) { return pb.scopeLabel(scope) + ', 기관 ' + Number(n) + '곳'; };
   // f: { q }. 범위는 서버가 거르므로 여기서는 이름만 거른다 — is_mine으로 다시 거르지 않는다. 서버 순서(입찰 예정일 빠른 순)를 그대로 둔다.
@@ -308,7 +310,7 @@
     const scope = f && pb.scopeValid(f.scope) ? f.scope : 'mine';
     if (total === 0) {
       if (scope === 'team') return { kind: 'none', text: f && f.teamResolved === false ? T.emptyTeamSolo : T.emptyTeam, actions: [{ act: 'scope-mine', label: T.seeMine }] };
-      if (scope === 'dept') return { kind: 'none', text: T.emptyDept, actions: [{ act: 'scope-mine', label: T.seeMine }] };
+      if (scope === 'dept') return { kind: 'none', text: T.emptyDept, actions: [{ act: 'map', label: T.openMap }] };
       return { kind: 'none', text: T.emptyMine, actions: [{ act: 'map', label: T.openMap }, { act: 'scope-team', label: T.seeTeam }] };
     }
     if (shown > 0) return null;

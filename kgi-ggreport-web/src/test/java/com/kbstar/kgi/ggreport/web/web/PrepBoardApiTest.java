@@ -321,10 +321,17 @@ public class PrepBoardApiTest {
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD='DASH_LIST_ENDED' AND OUTCOME='OK' AND BID_CASE_ID='NONE'"
                 + " AND ACTOR_EMP_NO=? AND SCREEN_ID='prep_dashboard' AND BUTTON_ID='refresh' AND UI_VALID=1", MEMBER));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD='DASH_LIST' AND OUTCOME='OK'"));   // 앞의 기본 목록 한 줄은 그대로
-        // 확정 취소(개설 전)는 결재가 없어 팀·부서 작업에 실리지 않고, 확정자 본인의 '내 작업'에만 남는다(사용자 11-24).
+        // 시작 전 확정 취소는 담당 미정 — 확정자(김영업)가 속한 팀장의 팀 작업, 부서 작업, 확정자 본인의 '내 작업'에 실리고 다른 팀 팀장의 팀 작업에는 없다(사용자 11-27 밤).
         assertNull(row(json(list(MEMBER2, "include_ended=1", "refresh")), bid));
-        assertNull(row(json(list(LEAD, "include_ended=1", "refresh")), bid));
-        assertNull(row(json(list(HEAD, "include_ended=1&scope=dept", "refresh")), bid));
+        assertNotNull(row(json(list(LEAD, "include_ended=1", "refresh")), bid));
+        assertNull(row(json(list(LEAD2, "include_ended=1", "refresh")), bid));   // 다른 팀
+        JsonNode inDept = row(json(list(HEAD, "include_ended=1&scope=dept", "refresh")), bid);
+        assertNotNull(inDept);
+        assertTrue(inDept.path("can_view").asBoolean());                 // 부장은 모든 상태를 본다
+        JsonNode otherDept = row(json(list(MEMBER2, "include_ended=1&scope=dept", "refresh")), bid);
+        assertNotNull(otherDept);
+        assertFalse(otherDept.path("can_view").asBoolean());             // 확정자가 아닌 팀원은 못 연다 → 이름 가림(P3-4)
+        assertTrue(otherDept.path("confirmed_by_name").isNull());
         assertFalse(with.path("confirmed_by_name").isNull());   // 확정자 본인은 상세를 볼 수 있다
     }
 
@@ -885,7 +892,7 @@ public class PrepBoardApiTest {
         assertTrue(row(asMember2, open).path("can_check").asBoolean());
         JsonNode asMember = json(list(MEMBER, "include_ended=true&scope=team", "refresh"));   // 확정만 한 사람은 팀 작업에서 본다(사용자 11-27)
         assertEquals("NOT_MINE", row(asMember, open).path("check_block").asText());
-        assertEquals("PRE_OPEN", row(json(list(MEMBER, "include_ended=true", "refresh")), pre).path("check_block").asText());   // 상태가 먼저 — 담당이 아니어도 PRE_OPEN. pre 는 팀에 없고 mine 에 있다
+        assertEquals("PRE_OPEN", row(json(list(MEMBER, "include_ended=true", "refresh")), pre).path("check_block").asText());   // 상태가 먼저 — 담당이 아니어도 PRE_OPEN. pre 는 mine(확정자)에 있다
         setState(open, "CANCELLED");                      // 합성: 배정은 활성으로 남는다
         assertEquals("ENDED", row(json(list(MEMBER2, "include_ended=true", "refresh")), open).path("check_block").asText());
         JsonNode endedAsMember = row(json(list(MEMBER, "include_ended=true&scope=team", "refresh")), open);   // 담당이 아닌 사람 눈에도 ENDED
@@ -965,16 +972,34 @@ public class PrepBoardApiTest {
     }
 
     @Test
-    public void D47_팀_부서_작업은_개설_승인_전_건을_싣지_않고_mine에는_싣는다() throws Exception {
+    public void D47_담당_미정_건은_확정자_팀의_팀_작업과_부서_작업_확정자_내_작업에_싣고_다른_팀의_팀_작업에는_싣지_않는다() throws Exception {
         String pre = confirm(MEMBER, "dobong");   // CONFIRMED
         String pend = confirm(MEMBER, INST);
         MvcResult r = postJson("/bidcases/" + pend + "/prep/open-requests", MEMBER, "{\"emp_nos\":[\"" + MEMBER2 + "\"]}");
         assertEquals(r.getResponse().getContentAsString(), 201, r.getResponse().getStatus());   // OPEN_PENDING, 승인 안 함
-        JsonNode[] views = {body(MEMBER, "scope=team"), body(LEAD, null), body(HEAD, null), body(HEAD, "scope=dept")};
-        for (JsonNode v : views) {
-            assertNull(row(v, pre));
-            assertNull(row(v, pend));
+        for (JsonNode v : new JsonNode[]{body(MEMBER, "scope=team"), body(LEAD, null), body(MEMBER2, "scope=team")}) {   // 확정자 팀의 팀 작업에는 있다(사용자 11-27 "팀원이 했다면 팀작업에")
+            assertNotNull(row(v, pre));
+            assertNotNull(row(v, pend));
         }
+        JsonNode otherTeam = body(LEAD2, null);   // 다른 팀(LEAD2 혼자)의 팀 작업에는 없다 — 부서 작업에서만 본다
+        assertEquals("team", otherTeam.path("scope").asText());
+        assertTrue(otherTeam.path("team_resolved").asBoolean());
+        assertNull(row(otherTeam, pre));
+        assertNull(row(otherTeam, pend));
+        for (JsonNode v : new JsonNode[]{body(HEAD, null), body(HEAD, "scope=dept"), body(HEAD, "scope=team"),
+                body(MEMBER2, "scope=dept"), body(LEAD2, "scope=dept")}) {   // 부서 작업(부장 기본·부장 team 포함)에는 있다
+            assertNotNull(row(v, pre));
+            assertNotNull(row(v, pend));
+        }
+        JsonNode d = body(MEMBER2, "scope=dept");
+        JsonNode dp = row(d, pre);
+        assertFalse(dp.path("is_mine").asBoolean());
+        assertFalse(dp.path("can_check").asBoolean());
+        assertEquals("PRE_OPEN", dp.path("check_block").asText());
+        assertEquals(0, dp.path("assignee_names").size());                 // 화면 '담당 미정'
+        assertTrue(dp.path("can_view").asBoolean());                         // 확정됨은 영업부서 전원이 연다(11-11)
+        assertFalse(row(d, pend).path("can_view").asBoolean());              // 개설 대기는 신청자·그 팀 팀장·부장만 — 눌리지 않는 글자
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD='DASH_LIST_ROW' AND BID_CASE_ID IN (?, ?)", pre, pend));   // 시작 전 건은 건 줄 감사 대상 아님
         JsonNode mine = body(MEMBER, null);
         assertNotNull(row(mine, pre));
         assertNotNull(row(mine, pend));
@@ -1043,16 +1068,22 @@ public class PrepBoardApiTest {
     }
 
     @Test
-    public void D49_끝난_건은_개설_뒤_중단만_팀_부서에_실리고_확정_취소는_확정자_mine에만_남는다() throws Exception {
+    public void D49_끝난_건은_개설_뒤_중단과_확정자_팀의_확정_취소가_팀에_실리고_확정_취소는_부서와_확정자_mine에도_실린다() throws Exception {
         String stopped = opened(INST);
         assertEquals(200, postJson("/bidcases/" + stopped + "/prep/cancel", LEAD, "{\"reason\":\"미참여 결정\"}").getResponse().getStatus());
         String unconfirmed = confirm(MEMBER, "dobong");
         assertEquals(200, postJson("/bidcases/" + unconfirmed + "/prep/unconfirm", LEAD, "{\"reason\":\"가상 취소\"}").getResponse().getStatus());
-        for (String emp : new String[]{LEAD, HEAD, MEMBER2}) {
-            JsonNode v = body(emp, "include_ended=true");
-            assertNotNull(emp, row(v, stopped));
-            assertNull(emp, row(v, unconfirmed));
-        }
+        JsonNode lead = body(LEAD, "include_ended=true");   // 기본 team — 개설 뒤 중단 건과, 확정자(MEMBER)가 팀 사람인 시작 전 확정 취소 건
+        assertNotNull(row(lead, stopped));
+        assertNotNull(row(lead, unconfirmed));
+        JsonNode m2 = body(MEMBER2, "include_ended=true");   // 기본 mine — 확정자도 옛 담당도 아닌 시작 전 확정 취소는 없다
+        assertNotNull(row(m2, stopped));
+        assertNull(row(m2, unconfirmed));
+        assertNotNull(row(body(MEMBER, "include_ended=true&scope=team"), unconfirmed));
+        JsonNode headDept = body(HEAD, "include_ended=true");   // 부장 기본 dept — 담당 미정 끝난 건도 싣는다(사용자 11-27)
+        assertNotNull(row(headDept, stopped));
+        assertNotNull(row(headDept, unconfirmed));
+        assertNotNull(row(body(LEAD2, "include_ended=true&scope=dept"), unconfirmed));
         assertNotNull(row(body(MEMBER, "include_ended=true"), unconfirmed));
         assertNull("시작 뒤 중단 건은 확정자만이면 내 작업에 없다(사용자 11-27)", row(body(MEMBER, "include_ended=true"), stopped));
         assertNotNull(row(body(MEMBER, "include_ended=true&scope=team"), stopped));
