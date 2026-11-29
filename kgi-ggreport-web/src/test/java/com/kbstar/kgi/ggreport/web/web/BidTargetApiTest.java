@@ -530,13 +530,23 @@ public class BidTargetApiTest {
 
     @Test public void 수의계약_구분이면_입찰_없음이어도_올해_목표_201() throws Exception {   // 072
         noBidRound();
+        // 같은 회차라도 입찰 구분은 그대로 409 (행이 없으니 중복 검사에 먼저 걸리지 않는다)
+        MvcResult b = send(SALES, PATH, ADD, body("tag_cd", "NEW"));
+        assertEquals(409, status(b)); assertEquals("INST_BID_CLOSED", code(b));
+        assertEquals(0, rows());
         MvcResult r = send(SALES, PATH, ADD, body("tag_cd", "NEW_PRIVATE"));
         assertEquals(201, status(r));
         assertEquals(1, rows());
         assertTrue(json(r).path("warning").isMissingNode());
-        // 같은 회차라도 입찰 구분은 그대로 409
+    }
+
+    /** 검사 순서 고정 — 이미 올해 목표가 있는 기관이면 입찰 구분은 입찰 끝남보다 중복(DUP_TARGET)이 먼저 나간다. */
+    @Test public void 이미_올해_목표가_있는_기관에_입찰_구분을_넣으면_DUP_TARGET() throws Exception {   // 072
+        noBidRound();
+        assertEquals(201, status(send(SALES, PATH, ADD, body("tag_cd", "NEW_PRIVATE"))));
         MvcResult b = send(SALES, PATH, ADD, body("tag_cd", "NEW"));
-        assertEquals(409, status(b)); assertEquals("INST_BID_CLOSED", code(b));
+        assertEquals(409, status(b)); assertEquals("DUP_TARGET", code(b));
+        assertEquals(1, rows());
     }
 
     @Test public void 수의계약도_공고_종료면_409() throws Exception {   // 072

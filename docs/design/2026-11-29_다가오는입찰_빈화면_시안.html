@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>입찰 공고 현황 시안 — 다가오는 입찰, 검색 결과 0곳일 때</title>
+<style>
+:root{--bg:#e9ecf0;--panel:#fff;--panel2:#f6f7f9;--line:#c3c9d1;--line-strong:#6d7882;--fg:#1e2124;--muted:#464c53;--accent:#0b50d0;--r-lg:6px;--r:4px;--mark:#b8641b}
+*{box-sizing:border-box}
+body{font:13px "KB Text","Malgun Gothic","Segoe UI",sans-serif;background:#f4f6f8;color:var(--fg);margin:0;padding:24px 16px;font-variant-numeric:tabular-nums}
+h1{font-size:18px;margin:0 0 4px}
+h2{font-size:15px;margin:32px 0 4px}
+.note{color:#5b6672;font-size:12px;margin:2px 0 10px;line-height:1.6}
+.lead{background:#fff;border:1px solid #d5dbe1;border-radius:6px;padding:10px 14px;max-width:1100px;line-height:1.7;font-size:13px}
+.lbl{display:inline-block;background:#1d2731;color:#fff;border-radius:3px;padding:1px 6px;font-size:11px;margin-right:6px}
+.lbl.a{background:#2b6cb0}
+.row{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.col{width:400px}
+.cap{font-size:12px;margin:0 0 6px;min-height:36px;line-height:1.5}
+.cap b{font-weight:700}
+.what{font-size:12px;color:#5b6672;margin:6px 0 0;line-height:1.5}
+/* 실제 화면을 흉내 낸 목록 칸 (index.html .db-list / .db-list-head / .db-grp / .db-state 와 같은 값) */
+.lst{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);min-height:380px;overflow:hidden}
+.lh{padding:18px 20px 14px;border-bottom:1px solid var(--line)}
+.tabs,.per{display:inline-flex;padding:3px;gap:2px;background:var(--bg);border:1px solid var(--line);border-radius:var(--r-lg)}
+.tabs span,.per span{padding:6px 12px;border-radius:var(--r);font-size:13px;color:var(--muted);white-space:nowrap}
+.per span{padding:6px 14px}
+.tabs .on,.per .on{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--fg);font-weight:700}
+.tabs b{font-family:inherit;font-weight:400;color:var(--fg);margin-left:6px}
+.per{margin:12px 0}
+.fl{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:8px}
+.fl.with-clear{grid-template-columns:minmax(0,1fr) 128px auto}
+.fl .in,.fl .sel{font-size:13px;padding:7px 10px;border:1px solid var(--line-strong);border-radius:var(--r);background:#fff;min-width:0;white-space:nowrap;overflow:hidden}
+.fl .sel::after{content:"▾";float:right;color:var(--muted)}
+.lnk{background:none;border:0;padding:2px 4px;color:var(--muted);font:inherit;font-size:12px;text-decoration:underline;text-underline-offset:2px;cursor:pointer;white-space:nowrap}
+.lnk:hover{color:var(--fg)}
+.grp{padding:12px 20px 8px;font-size:12px;color:var(--muted)}
+.grp b{font-weight:400;color:var(--fg)}
+.grp.sub{border-top:1px solid var(--line);margin-top:4px}
+.st{padding:18px 20px;font-size:13px;color:var(--muted);word-break:keep-all;line-height:1.5;margin:0}
+.st .btn{display:inline-block;margin-top:8px;background:#fff;color:var(--fg);border:1px solid var(--line-strong);border-radius:var(--r);padding:6px 14px;font-size:12px}
+.none{padding:28px 20px;word-break:keep-all;line-height:1.5}
+.none p{margin:0}
+.none .m{font-size:13px;color:var(--fg)}
+.none .h{font-size:12px;color:var(--muted);margin-top:6px}
+.none .h b{font-weight:400;color:var(--fg)}
+.r{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:14px 20px;border-top:1px solid var(--line)}
+.r .nm{font-size:14px;font-weight:700}
+.r .day{font-size:12px;padding:1px 7px;border:1px solid var(--line-strong);border-radius:var(--r);align-self:start}
+.r .meta{grid-column:1/-1;font-size:12px;color:var(--muted)}
+/* 시안 표시용: 바뀐 곳 */
+.chg{outline:2px dashed var(--mark);outline-offset:2px;border-radius:2px}
+.gone{position:relative}
+.gone::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(45deg,rgba(184,100,27,.10) 0 4px,transparent 4px 8px);pointer-events:none}
+.legend{font-size:12px;color:#5b6672;margin:4px 0 0}
+.legend i{display:inline-block;width:22px;height:12px;vertical-align:-1px;margin:0 4px 0 10px}
+.legend .l1{outline:2px dashed var(--mark);outline-offset:-2px}
+.legend .l2{background:repeating-linear-gradient(45deg,rgba(184,100,27,.25) 0 4px,transparent 4px 8px)}
+.q{background:#fff8e1;border:1px solid #f0d68a;border-radius:6px;padding:10px 14px;max-width:1100px;font-size:12px;margin-top:28px;line-height:1.8}
+</style></head><body>
+
+<h1>입찰 공고 현황 시안: [다가오는 입찰]에서 검색 결과가 0곳일 때</h1>
+<div class="lead">
+검색어나 지역으로 걸렀는데 맞는 기관이 없으면, 지금은 안내 문장이 두 덩어리로 나오고 [조건 지우기] 단추도 두 개 나옵니다.<br>
+고르실 것은 두 가지입니다. <b>안 A</b>는 단추를 검색 칸 옆 한 곳에만 두고 안내 문장을 짧게 줄이는 안입니다. <b>안 A+B</b>는 여기에 더해, 세 묶음이 모두 0곳이면 안내를 한 덩어리로 합치는 안입니다.<br>
+<span class="note">기관 이름은 가짜입니다. 목록 칸 폭은 사무실 화면(1280px)에서 실제로 보이는 400px입니다. 화면에 쓰인 문구도 시안 그대로입니다.</span>
+</div>
+<p class="legend">표시:<i class="l1"></i>새로 생기거나 바뀐 곳<i class="l2"></i>없어지는 곳(전 화면에서)</p>
+
+<h2>ⓐ 세 묶음이 모두 0곳일 때 (사용자가 알려 주신 화면)</h2>
+<p class="note">검색어 '가나다'를 넣었더니 맞는 기관이 하나도 없는 경우입니다. 기간은 '전체'입니다.</p>
+<div class="row">
+
+<div class="col">
+<p class="cap"><span class="lbl">전</span><b>지금</b>: 안내 두 덩어리, [조건 지우기] 두 개</p>
+<div class="lst">
+ <div class="lh">
+  <div class="tabs"><span class="on">다가오는 입찰<b>0</b></span><span>공고 예정일 경과<b>0</b></span></div><br>
+  <div class="per"><span>3개월</span><span>6개월</span><span>1년</span><span class="on">전체</span></div>
+  <div class="fl"><div class="in">가나다</div><div class="sel">전체 지역</div></div>
+ </div>
+ <div class="grp">선정 결과 대기 <b>0</b>곳 · 결과 공고가 났는지 확인하세요</div>
+ <p class="st gone">조건에 맞는 선정 결과 대기 기관이 없습니다.<br><span class="btn">조건 지우기</span></p>
+ <div class="grp">전체: 앞으로 입찰 <b>0</b>곳(날짜를 아는 곳)</div>
+ <p class="st gone">조건에 맞는 기관이 없습니다. 검색어를 지우거나 지역을 '전체 지역'으로 바꾸세요.<br><span class="btn">조건 지우기</span></p>
+</div>
+<p class="what">같은 일을 하는 단추가 두 번 나옵니다. 0곳인데도 "결과 공고가 났는지 확인하세요"라고 할 일을 안내합니다.</p>
+</div>
+
+<div class="col">
+<p class="cap"><span class="lbl a">후</span><b>안 A만</b>: 단추 1개(검색 칸 옆), 묶음마다 짧은 한 줄</p>
+<div class="lst">
+ <div class="lh">
+  <div class="tabs"><span class="on">다가오는 입찰<b>0</b></span><span>공고 예정일 경과<b>0</b></span></div><br>
+  <div class="per"><span>3개월</span><span>6개월</span><span>1년</span><span class="on">전체</span></div>
+  <div class="fl with-clear"><div class="in">가나다</div><div class="sel">전체 지역</div><button class="lnk chg" type="button">조건 지우기</button></div>
+ </div>
+ <div class="grp"><span class="chg">선정 결과 대기 <b>0</b>곳</span></div>
+ <p class="st chg">검색 조건에 맞는 곳이 없습니다.</p>
+ <div class="grp">전체: 앞으로 입찰 <b>0</b>곳<span class="chg"> (날짜를 아는 곳)</span></div>
+ <p class="st chg">검색 조건에 맞는 곳이 없습니다.</p>
+</div>
+<p class="what">단추가 2개에서 1개로 줄고 자리가 고정됩니다. 다만 같은 문장이 아직 두 번 나옵니다.</p>
+</div>
+
+<div class="col">
+<p class="cap"><span class="lbl a">후</span><b>안 A+B (권장)</b>: 안내 한 덩어리, 단추 1개</p>
+<div class="lst">
+ <div class="lh">
+  <div class="tabs"><span class="on">다가오는 입찰<b>0</b></span><span>공고 예정일 경과<b>0</b></span></div><br>
+  <div class="per"><span>3개월</span><span>6개월</span><span>1년</span><span class="on">전체</span></div>
+  <div class="fl with-clear"><div class="in">가나다</div><div class="sel">전체 지역</div><button class="lnk chg" type="button">조건 지우기</button></div>
+ </div>
+ <div class="none chg" role="status">
+  <p class="m">검색 조건에 맞는 기관이 없습니다.</p>
+  <p class="h">접수 마감 전 <b>0</b>곳 · 선정 결과 대기 <b>0</b>곳 · 앞으로 입찰 <b>0</b>곳 (날짜를 아는 곳)</p>
+ </div>
+</div>
+<p class="what">문장 하나와 숫자 줄 하나만 남습니다. 숫자 줄을 보면 어느 묶음을 찾아봤는지 알 수 있습니다.</p>
+</div>
+
+</div>
+
+<h2>ⓑ 일부 묶음에만 결과가 있을 때 (안 A와 A+B가 같은 모양)</h2>
+<p class="note">검색어 '가나'로 걸렀더니 접수 마감 전 1곳만 맞고 나머지 두 묶음은 0곳인 경우입니다. 묶음 머리줄은 남겨, 무엇이 채워질 자리인지 보이게 합니다(공통 규칙: 빈 상태에서도 무엇이 채워질지 보여야 함).</p>
+<div class="row">
+
+<div class="col">
+<p class="cap"><span class="lbl">전</span><b>지금</b></p>
+<div class="lst">
+ <div class="lh">
+  <div class="tabs"><span class="on">다가오는 입찰<b>1</b></span><span>공고 예정일 경과<b>0</b></span></div><br>
+  <div class="per"><span>3개월</span><span>6개월</span><span>1년</span><span class="on">전체</span></div>
+  <div class="fl"><div class="in">가나</div><div class="sel">전체 지역</div></div>
+ </div>
+ <div class="grp">접수 마감 전 <b>1</b>곳 · 마감 가까운 순</div>
+ <div class="r"><span class="nm">가나시청</span><span class="day">D-3</span><span class="meta">경기 · 접수 12.01~12.08</span></div>
+ <div class="grp sub">선정 결과 대기 <b>0</b>곳 · 결과 공고가 났는지 확인하세요</div>
+ <p class="st gone">조건에 맞는 선정 결과 대기 기관이 없습니다.<br><span class="btn">조건 지우기</span></p>
+ <div class="grp">전체: 앞으로 입찰 <b>0</b>곳(날짜를 아는 곳)</div>
+ <p class="st gone">조건에 맞는 기관이 없습니다. 검색어를 지우거나 지역을 '전체 지역'으로 바꾸세요.<br><span class="btn">조건 지우기</span></p>
+</div>
+</div>
+
+<div class="col">
+<p class="cap"><span class="lbl a">후</span><b>안 A / A+B 공통</b></p>
+<div class="lst">
+ <div class="lh">
+  <div class="tabs"><span class="on">다가오는 입찰<b>1</b></span><span>공고 예정일 경과<b>0</b></span></div><br>
+  <div class="per"><span>3개월</span><span>6개월</span><span>1년</span><span class="on">전체</span></div>
+  <div class="fl with-clear"><div class="in">가나</div><div class="sel">전체 지역</div><button class="lnk chg" type="button">조건 지우기</button></div>
+ </div>
+ <div class="grp">접수 마감 전 <b>1</b>곳 · 마감 가까운 순</div>
+ <div class="r"><span class="nm">가나시청</span><span class="day">D-3</span><span class="meta">경기 · 접수 12.01~12.08</span></div>
+ <div class="grp sub"><span class="chg">선정 결과 대기 <b>0</b>곳</span></div>
+ <p class="st chg">검색 조건에 맞는 곳이 없습니다.</p>
+ <div class="grp">전체: 앞으로 입찰 <b>0</b>곳<span class="chg"> (날짜를 아는 곳)</span></div>
+ <p class="st chg">검색 조건에 맞는 곳이 없습니다.</p>
+</div>
+<p class="what">묶음 머리줄은 그대로 두고, 그 아래 문장만 짧게 바꿉니다. 0곳일 때는 "결과 공고가 났는지 확인하세요"를 뺍니다.</p>
+</div>
+
+</div>
+
+<h2>ⓒ 참고: 결과가 있을 때 [조건 지우기] 자리</h2>
+<p class="note">[조건 지우기]는 검색어나 지역이 하나라도 걸려 있을 때만 검색 칸 옆에 나옵니다. 결과가 몇 곳이든 늘 같은 자리입니다. 누르면 지금처럼 검색어와 지역이 비워지고 커서가 검색 칸으로 갑니다.</p>
+<div class="row">
+
+<div class="col">
+<p class="cap"><span class="lbl a">후</span><b>조건을 건 상태</b>: 단추가 보임</p>
+<div class="lst" style="min-height:0">
+ <div class="lh">
+  <div class="tabs"><span class="on">다가오는 입찰<b>2</b></span><span>공고 예정일 경과<b>0</b></span></div><br>
+  <div class="per"><span>3개월</span><span>6개월</span><span>1년</span><span class="on">전체</span></div>
+  <div class="fl with-clear"><div class="in">가나</div><div class="sel">경기</div><button class="lnk chg" type="button">조건 지우기</button></div>
+ </div>
+ <div class="grp">전체: 앞으로 입찰 <b>2</b>곳 (날짜를 아는 곳)</div>
+ <div class="r"><span class="nm">가나군청</span><span class="day">D-40</span><span class="meta">경기 · 입찰 예정 2027.01</span></div>
+ <div class="r"><span class="nm">가나다구청</span><span class="day">D-95</span><span class="meta">경기 · 입찰 예정 2027.03</span></div>
+</div>
+</div>
+
+<div class="col">
+<p class="cap"><span class="lbl a">후</span><b>조건이 없는 상태</b>: 단추가 숨음(지금과 같은 모양)</p>
+<div class="lst" style="min-height:0">
+ <div class="lh">
+  <div class="tabs"><span class="on">다가오는 입찰<b>34</b></span><span>공고 예정일 경과<b>5</b></span></div><br>
+  <div class="per"><span>3개월</span><span>6개월</span><span>1년</span><span class="on">전체</span></div>
+  <div class="fl"><div class="in" style="color:#6d7882">기관명 검색</div><div class="sel">전체 지역</div></div>
+ </div>
+ <div class="grp">전체: 앞으로 입찰 <b>34</b>곳 (날짜를 아는 곳)</div>
+ <div class="r"><span class="nm">가나군청</span><span class="day">D-40</span><span class="meta">경기 · 입찰 예정 2027.01</span></div>
+</div>
+</div>
+
+</div>
+
+<div class="q"><b>보실 것</b><br>
+① ⓐ에서 <b>안 A만</b>과 <b>안 A+B</b> 중 어느 쪽이 덜 난잡한지<br>
+② [조건 지우기]를 검색 칸 옆으로 옮긴 자리와 밑줄 글자 모양(이사회 자료 목록과 같은 모양)<br>
+③ 안내 문구 "검색 조건에 맞는 기관이 없습니다." / "검색 조건에 맞는 곳이 없습니다."<br>
+그대로인 것: 결과가 없을 때 뜨는 '기간 넓히기' 안내, 조건을 걸지 않았는데 0곳일 때의 안내("앞으로 입찰 예정인 기관이 없습니다…"), [공고 예정일 경과] 탭.</div>
+</body></html>
