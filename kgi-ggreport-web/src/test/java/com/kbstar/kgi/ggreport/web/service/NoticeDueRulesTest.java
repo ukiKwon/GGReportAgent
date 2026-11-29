@@ -1,9 +1,15 @@
 package com.kbstar.kgi.ggreport.web.service;
 
 import com.kbstar.kgi.ggreport.web.domain.BidCase;
+import com.kbstar.kgi.ggreport.web.domain.NoticeDueRow;
+import com.kbstar.kgi.ggreport.web.domain.NoticeDueTag;
+import com.kbstar.kgi.ggreport.web.domain.PrepBoardRef;
 import org.junit.Test;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.Assert.assertArrayEquals;
@@ -75,6 +81,85 @@ public class NoticeDueRulesTest {
         assertFalse(NoticeDueRules.recordSettles(rec("DELAYED", null), today));
         assertFalse(NoticeDueRules.recordSettles(rec("MYSTERY", null), today));
         assertFalse(NoticeDueRules.recordSettles(null, today));
+    }
+
+    // ── tagOf (NoticeDueService) — 수의계약 예외 판정 입력 ──────────────
+
+    private static NoticeDueRow row(String bc, String inst) {
+        NoticeDueRow r = new NoticeDueRow();
+        r.setBidCaseId(bc);
+        r.setInstitutionId(inst);
+        return r;
+    }
+
+    private static NoticeDueTag tag(String inst, String bc, String tagCd, String subj) {
+        NoticeDueTag t = new NoticeDueTag();
+        t.setInstitutionId(inst);
+        t.setBidCaseId(bc);
+        t.setTagCd(tagCd);
+        t.setBidSubjectCd(subj);
+        return t;
+    }
+
+    @Test
+    public void tagOf_이어진_목표가_이어지지_않은_목표보다_우선() {
+        List<NoticeDueTag> tags = Arrays.asList(
+                tag("nowon", null, "NEW_PRIVATE", "MAIN_BANK"),
+                tag("nowon", "bc-1", "RETAIN", "MAIN_BANK"));
+        assertEquals("RETAIN", NoticeDueService.tagOf(tags, row("bc-1", "nowon")));
+    }
+
+    @Test
+    public void tagOf_이어지지_않은_금고_목표가_1개면_그_구분_2개면_null() {
+        NoticeDueRow r = row("bc-1", "nowon");
+        assertEquals("NEW", NoticeDueService.tagOf(Arrays.asList(tag("nowon", null, "NEW", "MAIN_BANK")), r));
+        assertEquals("NEW", NoticeDueService.tagOf(Arrays.asList(tag("nowon", null, "NEW", null)), r));   // 옛 행(구분 없음)은 금고로 봄
+        assertNull(NoticeDueService.tagOf(Arrays.asList(
+                tag("nowon", null, "NEW", "MAIN_BANK"), tag("nowon", null, "RETAIN_PRIVATE", "MAIN_BANK")), r));
+        assertNull(NoticeDueService.tagOf(Collections.<NoticeDueTag>emptyList(), r));
+    }
+
+    @Test
+    public void tagOf_금고가_아니거나_다른_기관_또는_다른_건에_이어진_목표는_무시() {
+        NoticeDueRow r = row("bc-1", "nowon");
+        assertNull(NoticeDueService.tagOf(Arrays.asList(tag("nowon", null, "NEW_PRIVATE", "FUND_MGMT")), r));
+        assertNull(NoticeDueService.tagOf(Arrays.asList(tag("dobong", null, "NEW_PRIVATE", "MAIN_BANK")), r));
+        assertNull(NoticeDueService.tagOf(Arrays.asList(tag("nowon", "bc-2", "NEW_PRIVATE", "MAIN_BANK")), r));
+        // 금고 아닌 이어지지 않은 목표가 섞여도 금고 1개는 그대로 그 구분
+        assertEquals("NEW", NoticeDueService.tagOf(Arrays.asList(
+                tag("nowon", null, "NEW_PRIVATE", "CORP_CARD"), tag("nowon", null, "NEW", "MAIN_BANK")), r));
+    }
+
+    @Test
+    public void tagOf_수의계약_두_구분은_모두_제외_판정_일반은_아님() {
+        NoticeDueRow r = row("bc-1", "nowon");
+        assertTrue(BidTargetRules.tagPrivate(NoticeDueService.tagOf(Arrays.asList(tag("nowon", "bc-1", "RETAIN_PRIVATE", "MAIN_BANK")), r)));
+        assertTrue(BidTargetRules.tagPrivate(NoticeDueService.tagOf(Arrays.asList(tag("nowon", "bc-1", "NEW_PRIVATE", "MAIN_BANK")), r)));
+        assertFalse(BidTargetRules.tagPrivate(NoticeDueService.tagOf(Arrays.asList(tag("nowon", "bc-1", "RETAIN", "MAIN_BANK")), r)));
+        assertFalse(BidTargetRules.tagPrivate(null));   // 미정은 예외 없음 = 알림 대상
+    }
+
+    @Test
+    public void 쪽지_본문은_근거별_문구와_담당_규칙을_따른다() {
+        NoticeDueService.Due d = new NoticeDueService.Due();
+        d.row = row("bc-1", "nowon");
+        d.row.setInstitutionName("노원구");
+        d.due = "2026-11-20";
+        d.assignees = new java.util.ArrayList<PrepBoardRef>();
+        d.basis = "cycle";
+        assertEquals("[예상 공고일 확인] '노원구'의 예상 공고일(2026-11-20, 주기 추정)이 지났습니다. 담당: 미정."
+                + " 공고가 났는지 입찰 공고 현황이나 제안 준비 현황에서 확인해 주세요.", NoticeDueService.body(d));
+        d.basis = "institution";
+        assertTrue(NoticeDueService.body(d).contains("(2026-11-20, 협약 종료일로 추정)"));
+        d.basis = "bid_case";
+        assertTrue(NoticeDueService.body(d).contains("(2026-11-20)이 지났습니다"));
+        for (String n : new String[]{"가", "나", "다", "라"}) {
+            PrepBoardRef a = new PrepBoardRef();
+            a.setName(n);
+            d.assignees.add(a);
+        }
+        assertTrue(NoticeDueService.body(d).contains("담당: 가·나 외 2명."));
+        assertFalse(NoticeDueService.body(d).contains("—"));
     }
 
     @Test

@@ -149,8 +149,8 @@ test('대기 패널: 예상 공고일 확인 묶음(순서·줄·추정 칩·잘
   // 추정 칩: bid_case 없음, cycle·institution 있음, title 문구
   const one = function (o) { return mk({ status: 'ok', truncated: false, items: [line(o)] }); };
   assert.ok(one({}).indexOf('pt-chip est') < 0);
-  assert.ok(one({ basis: 'cycle', date: '2026-11-10' }).indexOf('<span class="pt-chip est" title="지난 공고 주기로 추정한 날짜(2026-11-10)">추정</span>') > 0);
-  assert.ok(one({ basis: 'institution', date: '2026-11-09' }).indexOf('title="협약 종료일로 추정한 날짜(2026-11-09)">추정</span>') > 0);
+  assert.ok(one({ basis: 'cycle', date: '2026-11-10' }).indexOf('<span class="pt-chip est" title="지난 공고 주기로 추정한 날짜(2026-11-10)">추정<span class="sr-only">, 지난 공고 주기로 추정한 날짜(2026-11-10)</span></span>') > 0);
+  assert.ok(one({ basis: 'institution', date: '2026-11-09' }).indexOf('title="협약 종료일로 추정한 날짜(2026-11-09)">추정<span class="sr-only">, 협약 종료일로 추정한 날짜(2026-11-09)</span></span>') > 0);
   // 잘림: 머리 50+ 와 안내
   const cut = mk({ status: 'ok', truncated: true, items: [line({})] });
   assert.ok(cut.indexOf('예상 공고일 확인<span class="n">50+</span>') > 0 && cut.indexOf('<p class="pt-none">오래 지난 순으로 50건까지만 보입니다.</p>') > 0);
@@ -174,6 +174,41 @@ test('대기 패널: 예상 공고일 확인 묶음(순서·줄·추정 칩·잘
   assert.strictEqual(portal.T.noRecDue('다'), '다은(는) 기관 목록에 없어 상세를 열 수 없습니다. 입찰 공고 현황에서 찾아 보세요.');
   assert.ok(h.indexOf('data-pt-open="" data-pt-name="다"') > 0);
   assert.ok(portal.errHtml(['due']).indexOf('예상 공고일 확인 목록을 불러오지 못했습니다.') > 0 && portal.errHtml(['due']).indexOf('data-pt-retry="due"') > 0);
+});
+
+test('예상 공고일 확인 보강: 응답 변환·days 방어·포커스 순번·잘림 합계·denied/loading에서 없음 숨김', function () {
+  const ok0 = { status: 'ok', items: [] }, ap0 = { mode: 'decide', n: 0, status: 'ok', items: [] };
+  const mk = function (due) { return portal.waitHtml({ appr: ap0, due: due, judge: ok0, assign: ok0 }); };
+  // P2 응답 변환(순수)
+  const R = rec('X', '가', { region: '11' });
+  const raw = { institution_id: 'X', institution_name: '가', days_over: 3, date_basis: 'cycle', expected_date: '2026-11-01' };
+  assert.deepStrictEqual(portal.dueRows([raw], [R]), [{ key: logic.instKey(R), name: '가', days: 3, basis: 'cycle', date: '2026-11-01' }]);
+  assert.strictEqual(portal.dueRows([raw], [rec('Y', '나')])[0].key, '');   // 목록에 없음
+  assert.strictEqual(portal.dueRows([Object.assign({}, raw, { institution_id: 7 })], [rec(7, '다')])[0].key, logic.instKey(rec(7, '다')));   // 숫자 id도 문자열로 대조
+  assert.strictEqual(portal.dueRows([Object.assign({}, raw, { case_count: 2 })], [R])[0].count, 2);
+  assert.ok(!('count' in portal.dueRows([raw], [R])[0]));
+  assert.deepStrictEqual(portal.dueRows(null, [R]), []);
+  // P3 days 방어: 숫자 문자열은 바꿔 그리고, 숫자가 아니면 도장이 없다
+  const one = function (d) { return mk({ status: 'ok', items: [{ key: 'k', name: '가', days: d, basis: 'bid_case', date: '' }] }); };
+  assert.ok(one('4').indexOf('D+4') > 0 && one('4').indexOf('4일 지남') > 0);
+  ['abc', null, undefined, '', NaN, '<i>'].forEach(function (d) { assert.ok(one(d).indexOf('ov-stamp') < 0, String(d)); });
+  assert.ok(one('<i>').indexOf('<i>') < 0);
+  // P3 포커스: key가 빈 줄도 순번으로 구별한다
+  const two = mk({ status: 'ok', items: [{ key: '', name: '가', days: 1, basis: 'bid_case' }, { key: '', name: '나', days: 2, basis: 'bid_case' }] });
+  assert.ok(two.indexOf('data-pt-di="0"') > 0 && two.indexOf('data-pt-di="1"') > 0);
+  const a = src('js/portal.js');
+  assert.ok(/'data-pt-di', 'data-pt-open'\]/.test(a));   // keep()가 순번을 열기 값보다 먼저 본다
+  // P3 잘림 합계
+  const mm = function (o) { return { appr: { n: 1, status: 'ok' }, due: Object.assign({ status: 'ok', items: [1, 2] }, o), judge: { status: 'ok', items: [] }, assign: ok0 }; };
+  assert.strictEqual(portal.waitTotalText(mm({ truncated: true })), '3+');
+  assert.strictEqual(portal.waitTotalText(mm({})), '3');
+  assert.strictEqual(portal.waitTotalText(mm({ status: 'error', truncated: true })), '1');
+  assert.strictEqual(portal.waitTotalText({ appr: { n: 1, status: 'ok' }, judge: ok0, assign: ok0 }), '1');
+  // P3 시험: denied·loading이면 '없음'이 숨는다
+  assert.ok(mk({ status: 'denied', items: [] }).indexOf('예상 공고일 확인<span class="n">—</span></summary><p class="pt-none">없음') < 0);
+  assert.ok(mk({ status: 'loading', items: [] }).indexOf('예상 공고일 확인<span class="n">—</span></summary><p class="pt-none">없음') < 0);
+  assert.ok(mk({ status: 'denied', items: [] }).indexOf('기다리는 결재나 확인할 일이 없습니다.') < 0);
+  assert.ok(mk({ status: 'loading', items: [] }).indexOf('기다리는 결재나 확인할 일이 없습니다.') < 0);
 });
 
 test('③ 출처별 실패: 권한 확인 중이면 loading, 일부만 실패하면 partial, 전부 실패하면 이유별 상태', function () {
@@ -727,7 +762,7 @@ test('시작화면(11-19): 로그아웃·로그인 초기화, 복원 pending 보
 test('qa 11-19 후속: —·… 칸은 눌러도 거르지 않음, 다시 그려도 표·일정 줄 포커스 유지, 배정 줄은 건 번호로 구분, 039 시작 전 줄은 lines_next', function () {
   const s = src('js/portal.js');
   assert.ok(/if \(!k\.hasAttribute\('aria-pressed'\)\) return;/.test(s));
-  assert.ok(/'data-pt-unfilter', 'data-pt-open'\]/.test(s));
+  assert.ok(/'data-pt-unfilter', 'data-pt-di', 'data-pt-open'\]/.test(s));
   assert.ok(s.indexOf("'입찰 건 #' + x.bid_case_id") > 0);
   assert.ok(/arr\('lines_now'\)\.concat\(arr\('lines_next'\)\)/.test(s));
   // 서버가 lines_next를 주지 않으면(지금) 시작 전 국민은행 줄이 없어 재유치 태그도 없다

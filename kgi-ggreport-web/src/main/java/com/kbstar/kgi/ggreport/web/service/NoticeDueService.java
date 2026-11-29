@@ -180,15 +180,24 @@ public class NoticeDueService {
             throw new ApiException(403, "이 기능을 쓸 권한이 없습니다.");
         }
         String today = Times.todayKst();
-        List<Due> my = new ArrayList<Due>();
+        // 기관 하나당 한 줄 — 같은 기관의 건이 둘 이상이면 days_over 가 큰 쪽을 남기고 건 수를 센다(evaluate 순서 = 기관·건 번호, 같으면 앞 건).
+        Map<String, Due> byInst = new LinkedHashMap<String, Due>();
+        Map<String, Integer> caseCount = new HashMap<String, Integer>();
         for (Due d : evaluate(today)) {
             for (PrepBoardRef a : d.assignees) {
                 if (me.getEmpNo().equals(a.getEmpNo())) {
-                    my.add(d);
+                    String inst = d.row.getInstitutionId();
+                    Due prev = byInst.get(inst);
+                    if (prev == null || d.days > prev.days) {
+                        byInst.put(inst, d);
+                    }
+                    Integer n = caseCount.get(inst);
+                    caseCount.put(inst, n == null ? 1 : n + 1);
                     break;
                 }
             }
         }
+        List<Due> my = new ArrayList<Due>(byInst.values());
         Collections.sort(my, new Comparator<Due>() {
             @Override
             public int compare(Due a, Due b) {
@@ -207,6 +216,7 @@ public class NoticeDueService {
             m.put("expected_date", d.due);
             m.put("date_basis", d.basis);
             m.put("days_over", d.days);
+            m.put("case_count", caseCount.get(d.row.getInstitutionId()));   // 그 기관의 내 진행 건 수(1이면 한 건뿐)
             items.add(m);
         }
         Map<String, Object> out = new LinkedHashMap<String, Object>();
@@ -325,8 +335,9 @@ public class NoticeDueService {
             who = String.join("·", names.subList(0, Math.min(2, names.size())))
                     + (names.size() > 2 ? " 외 " + (names.size() - 2) + "명" : "");
         }
+        String how = "cycle".equals(d.basis) ? ", 주기 추정" : "institution".equals(d.basis) ? ", 협약 종료일로 추정" : "";
         return "[예상 공고일 확인] '" + (d.row.getInstitutionName() == null ? "" : d.row.getInstitutionName()) + "'의 예상 공고일("
-                + d.due + ")이 지났습니다. 담당: " + who + ". 공고가 났는지 확인해 주세요 — 입찰 공고 현황 또는 제안 준비 현황에서 볼 수 있습니다.";
+                + d.due + how + ")이 지났습니다. 담당: " + who + ". 공고가 났는지 입찰 공고 현황이나 제안 준비 현황에서 확인해 주세요.";
     }
 
     private static String trim(String s) {

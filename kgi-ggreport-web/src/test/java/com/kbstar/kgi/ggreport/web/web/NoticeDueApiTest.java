@@ -101,6 +101,23 @@ public class NoticeDueApiTest {
         return count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND = ? AND RECIPIENT = ?", KIND, recipient);
     }
 
+    /** 쪽지 아이디(건 + 예상일로 정해짐 — NoticeDueRules.noteId, 패키지 비공개라 반사로 부른다). */
+    private String noteId(String bc, String due) throws Exception {
+        return (String) ReflectionTestUtils.invokeMethod(
+                Class.forName("com.kbstar.kgi.ggreport.web.service.NoticeDueRules"), "noteId", bc, due);
+    }
+
+    /** 받는 사람 + 쪽지 아이디로 센 수(다른 건의 쪽지가 섞여도 이 건만 센다). */
+    private int notesFor(String recipient, String id) {
+        return count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND = ? AND RECIPIENT = ? AND NOTIFICATION_ID = ?", KIND, recipient, id);
+    }
+
+    private void mark(String bc, String col, String markCd) {
+        jdbc.update("INSERT INTO BID_PREP_CHECK (BID_CASE_ID, COL_CD, REV_NO, MARK_CD, PREV_MARK_CD, MARK_DATE, ACTOR_EMP_NO, ACTOR_NAME,"
+                + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT)"
+                + " VALUES (?, ?, 1, ?, NULL, ?, ?, '김영업', 0, 'seed', 'seed', 1, '2026-11-25T00:00:00+09:00')", bc, col, markCd, today(), MEMBER);
+    }
+
     private void addTarget(String bc, String tag) {
         int no = count("SELECT COALESCE(MAX(TARGET_NO), 0) + 1 FROM INST_BID_TARGET WHERE INSTITUTION_ID = ?", INST);
         jdbc.update("INSERT INTO INST_BID_TARGET (INSTITUTION_ID, TARGET_NO, REV_NO, ACTION_CD, KIND_CD, TARGET_YEAR, TAG_CD, EDITOR_EMP_NO, EDITOR_NAME,"
@@ -186,18 +203,18 @@ public class NoticeDueApiTest {
     @Test
     public void N8_훑으면_팀장에게_쪽지_1통_두번째는_0_본문에_사번이_없다() throws Exception {
         String bc = seed("CONFIRMED", daysAgo(2), MEMBER);
-        int base = notesTo(LEAD);
-        assertEquals(1, service.sweep(today()));
-        assertEquals(base + 1, notesTo(LEAD));
-        assertEquals(0, service.sweep(today()));   // 중복 시도는 sent 에 세지 않는다(C9)
-        assertEquals(base + 1, notesTo(LEAD));
-        String id = jdbc.queryForObject("SELECT NOTIFICATION_ID FROM NOTIFICATIONS WHERE KIND = ? AND RECIPIENT = ?", String.class, KIND, LEAD);
+        String id = noteId(bc, daysAgo(2));
+        assertEquals(0, notesFor(LEAD, id));
+        service.sweep(today());   // 다른 건의 쪽지가 같이 나갈 수 있어 보낸 수가 아니라 이 건의 쪽지로 센다
+        assertEquals(1, notesFor(LEAD, id));
+        service.sweep(today());   // 중복 시도는 다시 보내지 않는다(C9)
+        assertEquals(1, notesFor(LEAD, id));
         assertTrue(id.startsWith("ntf-due-"));
         assertEquals(40, id.length());
         String sender = jdbc.queryForObject("SELECT SENDER FROM NOTIFICATIONS WHERE NOTIFICATION_ID = ?", String.class, id);
         assertEquals("시스템", sender);
         String content = jdbc.queryForObject("SELECT CONTENT FROM NOTIFICATIONS WHERE NOTIFICATION_ID = ?", String.class, id);
-        assertTrue(content.contains(daysAgo(2)));
+        assertTrue(content.contains(daysAgo(2) + ", 협약 종료일로 추정)"));
         assertFalse(Pattern.compile("\\d{7}").matcher(content).find());   // 사번 형식 값 없음(C9)
         assertNotNull(bc);
     }
@@ -242,8 +259,10 @@ public class NoticeDueApiTest {
     @Test
     public void N13_팀원_B가_GET을_불러도_받는_사람은_담당의_팀장이고_이력에는_숫자만() throws Exception {
         String bc = seed("CONFIRMED", daysAgo(2), MEMBER);
-        int base = notesTo(LEAD);
+        String id = noteId(bc, daysAgo(2));
+        int base = notesTo(MEMBER2);
         Object old = ReflectionTestUtils.getField(service, "notifyEnabled");
+        Object oldSweep = ReflectionTestUtils.getField(service, "lastSweep");   // 다른 시험에 새지 않게 원래 값으로 되돌린다
         ReflectionTestUtils.setField(service, "notifyEnabled", true);
         ReflectionTestUtils.setField(service, "lastSweep", new java.util.concurrent.atomic.AtomicLong(0L));
         try {
@@ -252,11 +271,90 @@ public class NoticeDueApiTest {
             assertNull(item(r, bc));   // B 의 건이 아니다
         } finally {
             ReflectionTestUtils.setField(service, "notifyEnabled", old);
+            ReflectionTestUtils.setField(service, "lastSweep", oldSweep);
         }
-        assertEquals(base + 1, notesTo(LEAD));
-        assertEquals(0, notesTo(MEMBER2));
+        assertEquals(1, notesFor(LEAD, id));
+        assertEquals(0, notesFor(MEMBER2, id));
+        assertEquals(base, notesTo(MEMBER2));
         List<String> detail = jdbc.queryForList("SELECT DETAIL FROM ACCESS_LOG WHERE REQ_PATH = '/me/notice-due' ORDER BY LOG_ID DESC", String.class);
-        assertTrue(detail.get(0), detail.get(0).startsWith("notice_due n=0 sweep_sent=1 code=NOTICE_DUE"));
+        assertTrue(detail.get(0), detail.get(0).matches("notice_due n=0 sweep_sent=\\d+ code=NOTICE_DUE.*"));
         assertFalse(detail.get(0).contains(INST));
+    }
+
+    // ── 대상 거름·받는 사람 경로(qa 보강) ────────────────────────────
+
+    @Test
+    public void N14_띠_칸이_제안서_제출_탈락_협약_완료면_줄과_쪽지에서_빠진다() throws Exception {
+        String bc = seed("CONFIRMED", daysAgo(2), MEMBER);
+        String id = noteId(bc, daysAgo(2));
+        assertNotNull(item(getAs(MEMBER), bc));
+        String[][] cases = {{"PROPOSAL_SUBMIT", "DONE"}, {"RESULT", "LOST"}, {"CEREMONY", "DONE"}};
+        for (String[] c : cases) {
+            mark(bc, c[0], c[1]);
+            assertNull(c[0] + "=" + c[1], item(getAs(MEMBER), bc));
+            service.sweep(today());
+            assertEquals(c[0], 0, notesFor(LEAD, id));
+            jdbc.update("DELETE FROM BID_PREP_CHECK WHERE BID_CASE_ID = ?", bc);
+            assertNotNull(c[0] + " 지우면 다시 대상", item(getAs(MEMBER), bc));
+        }
+    }
+
+    @Test
+    public void N15_담당이_없으면_확정자의_팀장에게_확정자가_팀장이면_그에게() throws Exception {
+        String bc = seed("CONFIRMED", daysAgo(2), MEMBER);
+        String id = noteId(bc, daysAgo(2));
+        jdbc.update("UPDATE BID_ASSIGNMENT SET ACTIVE_YN = 0 WHERE BID_CASE_ID = ?", bc);
+        assertNull(item(getAs(MEMBER), bc));   // 담당이 없으니 시작화면 줄은 없다
+        service.sweep(today());                // 확정자 = 김영업(팀원) → 그의 팀장
+        assertEquals(1, notesFor(LEAD, id));
+        jdbc.update("DELETE FROM NOTIFICATIONS WHERE NOTIFICATION_ID = ?", id);
+        jdbc.update("UPDATE BID_PREP SET CONFIRMED_BY = ? WHERE BID_CASE_ID = ?", LEAD, bc);
+        service.sweep(today());                // 확정자 = 팀장 본인 → 그에게
+        assertEquals(1, notesFor(LEAD, id));
+    }
+
+    @Test
+    public void N16_금고가_아닌_입찰_대상은_줄도_쪽지도_없다() throws Exception {
+        String bc = seed("CONFIRMED", daysAgo(2), MEMBER);
+        String id = noteId(bc, daysAgo(2));
+        assertNotNull(item(getAs(MEMBER), bc));
+        jdbc.update("UPDATE BID_CASES SET BID_SUBJECT_CD = 'FUND_MGMT' WHERE BID_CASE_ID = ?", bc);
+        assertNull(item(getAs(MEMBER), bc));
+        service.sweep(today());
+        assertEquals(0, notesFor(LEAD, id));
+    }
+
+    @Test
+    public void N17_입찰_건에_확정_공고일이_있으면_줄도_쪽지도_없다() throws Exception {
+        String bc = seed("CONFIRMED", daysAgo(2), MEMBER);
+        String id = noteId(bc, daysAgo(2));
+        jdbc.update("UPDATE BID_CASES SET CONFIRMED_DATE = ? WHERE BID_CASE_ID = ?", LocalDate.parse(today()).plusDays(10).toString(), bc);
+        assertNull(item(getAs(MEMBER), bc));
+        service.sweep(today());
+        assertEquals(0, notesFor(LEAD, id));
+    }
+
+    @Test
+    public void N18_같은_기관의_진행_건이_둘이면_시작화면은_한_줄과_건_수() throws Exception {
+        String bc1 = seed("CONFIRMED", daysAgo(2), MEMBER);
+        String bc2 = seed("CONFIRMED", daysAgo(2), MEMBER);
+        JsonNode body = json(getAs(MEMBER));
+        int lines = 0;
+        JsonNode line = null;
+        for (JsonNode n : body.path("items")) {
+            if (INST.equals(n.path("institution_id").asText())) {
+                lines++;
+                line = n;
+            }
+        }
+        assertEquals(1, lines);
+        assertEquals(2, line.path("case_count").asInt());
+        assertEquals(2, line.path("days_over").asInt());
+        String kept = line.path("bid_case_id").asText();
+        assertTrue(kept.equals(bc1) || kept.equals(bc2));
+        // 쪽지는 건 단위 1회 그대로 — 두 건이 각자 1통
+        service.sweep(today());
+        assertEquals(1, notesFor(LEAD, noteId(bc1, daysAgo(2))));
+        assertEquals(1, notesFor(LEAD, noteId(bc2, daysAgo(2))));
     }
 }

@@ -478,7 +478,9 @@
   }
   const CHK = '<svg class="gph" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M1.5 5.3l2.4 2.4L8.6 2.6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
   const GPH = '<svg class="gph" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M5 1l4.5 8h-9z" fill="currentColor"/></svg>';
-  function stamp(days) {   // 지난 날짜 = 잉크 도장(.ov-stamp)
+  function stamp(raw) {   // 지난 날짜 = 잉크 도장(.ov-stamp). 숫자가 아니면 그리지 않는다
+    const days = raw === null || raw === '' || raw === undefined ? NaN : Number(raw);
+    if (!isFinite(days)) return '';
     return '<span class="ov-stamp"><span aria-hidden="true">D+' + days + '</span><span class="sr-only">' + days + '일 지남</span></span>';
   }
   function ddHtml(prefix, n) {
@@ -576,6 +578,18 @@
   P.waitTotal = function (m) {
     return ['appr', 'due', 'judge', 'assign'].reduce(function (s, k) { return s + (m[k] && m[k].status === 'ok' ? (k === 'appr' ? m[k].n : m[k].items.length) : 0); }, 0);
   };
+  // 머리 합계 글: 예상 공고일 목록이 잘렸으면 묶음 머리('50+')와 맞춰 '+'를 붙인다
+  P.waitTotalText = function (m) { return String(P.waitTotal(m)) + (m.due && m.due.status === 'ok' && m.due.truncated ? '+' : ''); };
+  // 서버 /me/notice-due 응답 → 줄. recs = 기관 목록(institutionId 대조·instKey), 목록에 없으면 key ''
+  P.dueRec = function (list, id) { return (list || []).filter(function (r) { return r && r.institutionId != null && String(r.institutionId) === String(id); })[0] || null; };
+  P.dueRows = function (items, recs) {
+    return (items || []).map(function (x) {
+      const rec = P.dueRec(recs, x.institution_id);
+      const row = { key: rec ? logic.instKey(rec) : '', name: String(x.institution_name || ''), days: x.days_over, basis: x.date_basis, date: x.expected_date };
+      if (x.case_count != null && isFinite(Number(x.case_count))) row.count = Number(x.case_count);   // 같은 기관을 합쳐 보낼 때(표시는 아직 안 함)
+      return row;
+    });
+  };
   P.waitHtml = function (m) {
     const T = P.T, ap = m.appr || { status: 'loading', items: [] }, jd = m.judge || { status: 'loading', items: [] }, asg = m.assign || { status: 'loading', items: [] };
     const apGo = ap.mode === 'mine' ? 'appr-mine' : 'appr-inbox';
@@ -583,11 +597,11 @@
     const jdRows = jd.items.map(function (x) { return '<button type="button" class="pt-row" data-pt-open="' + esc(x.key) + '"><span class="t">' + esc(x.name) + '</span>' + stamp(x.days) + '</button>'; }).join('');
     const asRows = asg.items.map(function (x) { return '<button type="button" class="pt-row" data-pt-go="assign"><span class="t">' + esc(x.title) + '</span></button>'; }).join('');
     const du = m.due || null;   // 영업 계열만 있다(없으면 묶음을 만들지 않는다)
-    const duRows = du ? (du.items || []).map(function (x) {
+    const duRows = du ? (du.items || []).map(function (x, i) {
       const est = x.basis === 'cycle' || x.basis === 'institution';
       const chipTitle = est ? T.dueEstTitle[x.basis](x.date == null ? '' : x.date) : '';
-      return '<button type="button" class="pt-row" data-pt-open="' + esc(x.key || '') + '" data-pt-name="' + esc(x.name) + '"><span class="t">' + esc(x.name) + '</span><span class="sr-only">' + esc(T.dueSr) + '</span>' +
-        (est ? '<span class="pt-chip est" title="' + esc(chipTitle) + '">' + esc(T.dueEst) + '</span>' : '') + stamp(x.days) + '</button>';
+      return '<button type="button" class="pt-row" data-pt-open="' + esc(x.key || '') + '" data-pt-name="' + esc(x.name) + '" data-pt-di="' + i + '"><span class="t">' + esc(x.name) + '</span><span class="sr-only">' + esc(T.dueSr) + '</span>' +
+        (est ? '<span class="pt-chip est" title="' + esc(chipTitle) + '">' + esc(T.dueEst) + '<span class="sr-only">, ' + esc(chipTitle) + '</span></span>' : '') + stamp(x.days) + '</button>';
     }).join('') + (du.truncated ? '<p class="pt-none">' + esc(T.dueCap) + '</p>' : '') : '';
     const empty = ap.status === 'ok' && jd.status === 'ok' && asg.status === 'ok' && !ap.n && !jd.items.length && !asg.items.length && (!du || (du.status === 'ok' && !du.items.length));
     return (empty ? '<p class="pt-none">' + esc(T.waitAllEmpty) + '</p>' : '') +
@@ -669,11 +683,8 @@
     let due = null;   // 영업 계열만(P.sourcesFor가 'due'를 더한 때)
     if (P.sourcesFor(role()).indexOf('due') >= 0) {
       const ds = S.src.due || { status: 'offline' }, dd = ds.data || {};
-      due = { status: ds.status, truncated: ds.status === 'ok' && dd.truncated === true, items: ds.status === 'ok' ? itemsOf(dd).map(function (x) {
-        const rec = list.filter(function (r) { return r && r.institutionId != null && String(r.institutionId) === String(x.institution_id); })[0], key = rec ? logic.instKey(rec) : '';
-        if (rec) S.recs[key] = rec;
-        return { key: key, name: String(x.institution_name || ''), days: x.days_over, basis: x.date_basis, date: x.expected_date };
-      }) : [] };
+      due = { status: ds.status, truncated: ds.status === 'ok' && dd.truncated === true, items: ds.status === 'ok' ? P.dueRows(itemsOf(dd), list) : [] };
+      itemsOf(dd).forEach(function (x) { const rec = P.dueRec(list, x.institution_id); if (rec) S.recs[logic.instKey(rec)] = rec; });
     }
     S.v = { today: today, model: model, buckets: buckets, rows: rows, snap: snap, nrSt: nrSt, types: dash.typeOptions(list), appr: appr, due: due,
       judge: { status: (nrSt === 'ok' || nrSt === 'offline') ? 'ok' : (nrSt === 'idle' || nrSt === 'loading' ? 'loading' : nrSt), items: jItems },
@@ -683,7 +694,7 @@
     const el = $(id);
     if (!el) return;
     const a = document.activeElement, own = !!(a && a.getAttribute && el.contains(a));
-    const attr = own ? ['data-pt-k', 'data-pt-t', 'data-pt-sort', 'data-pt-go', 'data-pt-unfilter', 'data-pt-open'].filter(function (k) { return a.getAttribute(k) !== null; })[0] || '' : '';
+    const attr = own ? ['data-pt-k', 'data-pt-t', 'data-pt-sort', 'data-pt-go', 'data-pt-unfilter', 'data-pt-di', 'data-pt-open'].filter(function (k) { return a.getAttribute(k) !== null; })[0] || '' : '';
     const val = attr ? a.getAttribute(attr) : '', top = el.scrollTop;
     el.innerHTML = html;
     el.scrollTop = top;
@@ -726,7 +737,7 @@
     const ltf = $('pt-ltf'); if (ltf) ltf.innerHTML = '<span>' + esc(P.T.listFoot) + '</span>' + linkBtn('dash', P.T.listFootBtn, N && N.DASH_ID);
     const ctf = $('pt-ctf'); if (ctf) ctf.innerHTML = linkBtn('notice-open', P.T.schedFootBtn, N && N.NOTICE_ID);
     const wm = { appr: v.appr, due: v.due, judge: v.judge, assign: v.assign };
-    const wn = $('pt-wn'); if (wn) wn.textContent = String(P.waitTotal(wm));
+    const wn = $('pt-wn'); if (wn) wn.textContent = P.waitTotalText(wm);
     keep('pt-wait', P.waitHtml(wm));
   }
   function announce(f) {
