@@ -326,8 +326,8 @@
 - **추가 요청(2026-11-09)**: 팝업은 '보기+수정' 확정(수정은 연결된 이사회 칸에 사유와 함께 반영, 원본 보존). design-reviewer 규격 작성 중. '배점표 확인 검색'은 준비중 탭으로 추가(NEXT 54 nav.js 3단 작업에 합침, 위치 후보 영업 기획>기관 분석 / 기관·입찰 현황).
 
 ### 58. 시스템 관리에 하위 메뉴 순서 변경 기능 — **타당성 확인 완료(가능), 사용자 질문 대기** [담당: planner → frontend-dev·backend-dev]
-- **현재**: 사용자 11-29 "만들기" 확정(권장안: 전 직원 동일·관리자만·같은 소제목 안·준비중은 구현 위로 못 감·위/아래 버튼·결재 없음·이력·기본 복원). **서버 끝 = 09340cdc(DB 074, 푸시됨 3329f23f)**. 화면은 시작 전(규격 handoff/agents/design-reviewer/2026-11-29_ adbfaeb5 · 패치안 handoff/agents/frontend-dev/2026-11-29_ a21b3128 — 읽기 전용 설계만 있고 적용 안 함).
-- **다음 한 걸음**: 사용자 로컬 DB 069~071·074 적용 → 화면 적용(nav.js 사이드바가 GET /menu-order 순서를 따름·relate 협약 성과 관리 맨 앞, admin.js 메뉴 관리 [메뉴 순서] 탭, frontend/test/menu-order-catalog.test.js 카탈로그↔nav 일치(C7 필수), 접근 이력 menu_order:* 행 표시) → qa·security → design_history·시험 안내 → 화면규칙 메뉴 관리.md 갱신(planner 갱신안 handoff/agents/planner/2026-11-29_ abe18b14 8절). 질문 없음(권장안으로 진행, 로그 handoff/sessions/2026-11-29_1405_42.md).
+- **현재**: 서버(09340cdc, DB 074)·사이드바 순서 따르기(ec79c487)·메뉴 관리 [메뉴 순서] 탭(ca72d668) 모두 커밋(11-30). 8080 실화면(Playwright)·qa·security 통과, 로컬 DB는 기본 순서로 복원. 사용자 눈 확인 대기(시험 안내 docs/시험안내/2026-11-30_1130_42_메뉴순서_편집탭.html·1000_42 — 확인하면 복원까지).
+- **다음 한 걸음**: 사용자 확인 뒤 done.md로. 후속(급하지 않음): GET /sysadmin/perm-changes에 menu_order: 접두 필터(서버, 이력 100건 한도 해소), 이력 문구 '기본 순서의 2,1,3번째 순'을 메뉴 이름으로, 중복 GET /menu-order·/perm-changes, 화면규칙 메뉴 관리.md 갱신(planner 갱신안 handoff/agents/planner/2026-11-29_ abe18b14 8절). 자세히: handoff/sessions/2026-11-29_1405_42.md 맨 아래.
 - **자세히**: frontend-dev·backend-dev 보고(handoff/agents/*/2026-11-09_*).
 
 ### 60. 전체 화면 가시성 — **묶음 A·B·C·E 적용(53564b2), 최소 글자 11/12px·'사용자 등록' 예외 결정. 남은 것: D 접근성(화면 탭 키보드·aria), 강도 상향 여부(상단 26), 로그인 버튼 틸 채움 예외 문서화(완료)·#e0b44c 노랑 3곳→--orange·쪽지 수신자 datalist 값** [담당: design-reviewer → frontend-dev]
