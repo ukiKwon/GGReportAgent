@@ -56,7 +56,12 @@ public class BoardWriteLimitFilter implements Filter {
     private static final Pattern MAT_SMALL = Pattern.compile(
             "(?:^|/)board-materials(?:/+[^/]+/+(?:submit|withdraw|rework|result))?/*$", Pattern.CASE_INSENSITIVE);
     /** POST /bidcases/{id}/prep/attachments — 사전준비 첨부 원본 업로드(NEXT 71). 파일 한도(30MB)+여유 1MB, 엑셀과 같은 방식(래퍼 없이 통과). */
-    private static final Pattern ATTACH = Pattern.compile("(?:^|/)bidcases/+[^/]+/+prep/+attachments/*$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ATTACH = Pattern.compile(
+            "(?:^|/)bidcases/+[^/]+/+prep/+(?:attachments|submit-docs/+items/+[^/]+/+files)/*$", Pattern.CASE_INSENSITIVE);   // 뒤쪽 = 제출서류의 서류별 올리기(NEXT 133, security C4) — 같은 31MB 한도·FILE_TOO_LARGE
+    /** POST·PUT /bidcases/{id}/prep/submit-docs/(items|items/{id}|items/{id}/delete|links) — 제출서류 JSON(NEXT 133, security C4). 줄 8,000자 × 한글 3바이트 + 이스케이프 여유 → 64KB. */
+    static final long SUBMIT_DOC_MAX = 64L * 1024;
+    private static final Pattern SUBMIT_DOC = Pattern.compile(
+            "(?:^|/)bidcases/+[^/]+/+prep/+submit-docs/+(?:items(?:/+[^/]+(?:/+delete)?)?|links)/*$", Pattern.CASE_INSENSITIVE);
     /** POST /institutions/{id}/head/photos — 기관장 사진(026). 5MB + 여유 1MB, 래퍼 없이 통과(multipart). */
     private static final Pattern HEAD_PHOTO = Pattern.compile("(?:^|/)institutions/+[^/]+/+head/+photos/*$", Pattern.CASE_INSENSITIVE);
     /** POST /institutions/{id}/(plans|news)/import — 기관 사업계획 CSV(034)·기관 뉴스 CSV(060). 5MB + 여유 1MB, 래퍼 없이 통과(multipart). */
@@ -143,6 +148,7 @@ public class BoardWriteLimitFilter implements Filter {
                 : post && TARGET_WRITE.matcher(path).find() ? TARGET_MAX
                 : post && DOC_CHECK.matcher(path).find() ? DOC_ACK_MAX
                 : post && SCRIPT.matcher(path).find() ? TARGET_MAX
+                : SUBMIT_DOC.matcher(path).find() ? SUBMIT_DOC_MAX   // post 또는 put(위에서 그 밖의 메서드는 통과)
                 : put && FORM_DRAFT.matcher(path).find() ? FORM_DRAFT_MAX
                 : put && SAVE.matcher(path).find() ? SAVE_MAX : -1;
         long len = req.getContentLengthLong();

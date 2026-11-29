@@ -30,6 +30,20 @@ public class PiiTest {
                 found.get(0).getValue().contains("1234567"));
     }
 
+    // 11단계 제출서류(NEXT 133) — 가린 사본은 통과, 숫자 뒷자리는 차단(시험용 가짜 값)
+    @Test
+    public void 가린_주민번호는_통과하고_숫자_뒷자리가_다_보이면_차단된다() {
+        for (String masked : new String[]{"800101-1******", "800101-*******", "신분증 사본 800101-1****** 가림"}) {
+            assertTrue(masked, Pii.scan(masked).isEmpty());
+            assertTrue(masked, Pii.scanLoose(masked).isEmpty());
+        }
+        for (String open : new String[]{"800101-1234567", "사본 800101-1234567"}) {
+            assertEquals(open, 1, Pii.scan(open).size());
+            assertEquals(open, "주민등록번호", Pii.scan(open).get(0).getKind());
+            assertEquals(open, 1, Pii.scanLoose(open).size());
+        }
+    }
+
     @Test
     public void 이메일은_로컬파트_첫_글자만_남긴다() {
         List<Pii.Finding> found = Pii.scan("문의: kim.damdang@example.com");

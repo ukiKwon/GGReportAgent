@@ -7,16 +7,21 @@ import com.kbstar.kgi.ggreport.web.domain.ExtCheck;
 import com.kbstar.kgi.ggreport.web.domain.PrepBoardBank;
 import com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck;
 import com.kbstar.kgi.ggreport.web.domain.PrepBoardRef;
+import com.kbstar.kgi.ggreport.web.domain.PrepDocCount;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.dto.PrepBoardIn;
 import com.kbstar.kgi.ggreport.web.mapper.ExtCheckMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepBoardMapper;
+import com.kbstar.kgi.ggreport.web.mapper.PrepDocMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
 import com.kbstar.kgi.ggreport.web.support.Teams;
 import com.kbstar.kgi.ggreport.web.support.Times;
 import com.kbstar.kgi.ggreport.web.web.Actor;
 import com.kbstar.kgi.ggreport.web.web.ApiException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,6 +55,8 @@ import java.util.Set;
  */
 @Service
 public class PrepBoardService {
+
+    private static final Logger LOG = LoggerFactory.getLogger(PrepBoardService.class);
 
     public static final String ACT_LIST = "DASH_LIST";
     public static final String ACT_LIST_ENDED = "DASH_LIST_ENDED";   // include_ended 를 켠 목록(security F2) — 끝난 건을 보았는지 감사에 남긴다
@@ -105,11 +112,35 @@ public class PrepBoardService {
     private final NoticeRoundService notices;
     private final PrepAudit audit;
     private final ExtCheckMapper extChecks;
+    private final PrepDocMapper docs;
 
     public PrepBoardService(PrepMapper preps, PrepBoardMapper mapper, PrepService prep, BidAssignmentService assignments,
-                            NoticeRoundService notices, PrepAudit audit, ExtCheckMapper extChecks) {
+                            NoticeRoundService notices, PrepAudit audit, ExtCheckMapper extChecks, PrepDocMapper docs) {
         this.preps = preps; this.mapper = mapper; this.prep = prep; this.assignments = assignments;
-        this.notices = notices; this.audit = audit; this.extChecks = extChecks;
+        this.notices = notices; this.audit = audit; this.extChecks = extChecks; this.docs = docs;
+    }
+
+    /**
+     * 11단계 제출서류 숫자(NEXT 133, 069·070) — 건마다 한 번에. 읽기가 실패하면(표 미적용·DB 오류) null — 칸의 docs_* 세 개를 null 로 둬 현황 표 전체는 그대로 낸다
+     * (0 으로 두면 근거 없는 숫자가 된다, security 11-29 C5).
+     */
+    private Map<String, PrepDocCount> docCounts() {
+        try {
+            Map<String, PrepDocCount> m = new HashMap<String, PrepDocCount>();
+            for (PrepDocCount c : docs.selectDocCounts()) { m.put(c.getBidCaseId(), c); }
+            return m;
+        } catch (DataAccessException e) {
+            LOG.warn("제출서류 숫자를 읽지 못했다(현황 표는 그대로, 숫자 칸만 비움): cause={}", e.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    /** SUBMIT_DOCS 칸에 docs_listed(목록 수)·docs_required(필수 m)·docs_ready(그중 준비 n)를 더한다. counts 가 null(읽기 실패)이면 셋 다 null, 건에 목록이 없으면 0·0·0. */
+    private static void putDocCounts(Map<String, Object> cell, Map<String, PrepDocCount> counts, String bid) {
+        PrepDocCount c = counts == null ? null : counts.get(bid);
+        cell.put("docs_listed", counts == null ? null : (Object) (c == null ? 0 : c.getListed()));
+        cell.put("docs_required", counts == null ? null : (Object) (c == null ? 0 : c.getReqTotal()));
+        cell.put("docs_ready", counts == null ? null : (Object) (c == null ? 0 : c.getReqReady()));
     }
 
     /** 점검 불가 사유(check_block) — null 이면 can_check. 상태 먼저, 담당 여부 나중(PUT save 는 반대로 담당 403 이 먼저지만 응답에는 상태가 더 알기 쉽다). */
@@ -303,6 +334,7 @@ public class PrepBoardService {
             m.put(c.getColCd(), c);
         }
         String today = Times.todayKst();
+        Map<String, PrepDocCount> docCounts = docCounts();   // NEXT 133: 11단계 제출서류 숫자 — 질의 1회, 읽기 실패면 null(칸 숫자만 비움)
         Map<String, List<Map<String, Object>>> banksByInst = currentBanksByInst(LocalDate.parse(today));   // P3-8: 기관별 묶음 1회
         List<Map<String, Object>> rows = new ArrayList<Map<String, Object>>();
         for (BidPrep p : ordered) {
@@ -344,7 +376,9 @@ public class PrepBoardService {
                 } else if (PrepBoardColumns.AUTO.equals(c.kind)) {
                     cells.put(c.cd, autoCell(c.cd, p, ts, st, designFinal.contains(bid)));
                 } else {
-                    cells.put(c.cd, manualCell(ck.get(c.cd), hideNames));
+                    Map<String, Object> mc = manualCell(ck.get(c.cd), hideNames);
+                    if ("SUBMIT_DOCS".equals(c.cd)) { putDocCounts(mc, docCounts, bid); }   // 숫자 3개만 — 파일 이름·사람 정보 없음(영업부서 전원 열람)
+                    cells.put(c.cd, mc);
                 }
             }
             m.put("cells", cells);

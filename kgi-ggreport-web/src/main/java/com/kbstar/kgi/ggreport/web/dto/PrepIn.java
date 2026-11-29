@@ -85,4 +85,70 @@ public class PrepIn {
         public Integer getRevNo() { return revNo; }
         public void setRevNo(Integer v) { this.revNo = v; }
     }
+
+    // ── 11단계 제출서류(NEXT 133) — 전역 SNAKE_CASE(kind_cd·base_rev·item_ids·attach_id). 부수(copies)는 Object 로 받아 서비스가 정수만 허용한다
+    //    (Jackson 이 3.5 를 3 으로 깎지 않게). 작성자·사번·상태·시각은 받지 않는다(서버가 정한다).
+
+    /** {@code POST …/prep/submit-docs/items} — 서류 이름 여러 줄(줄바꿈으로 나눔) + 같은 구분·부수·비고. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class DocAdd {
+        private String lines;
+        private String kindCd;
+        private Object copies;
+        private String memo;
+
+        public String getLines() { return lines; }
+        public void setLines(String v) { this.lines = v; }
+        public String getKindCd() { return kindCd; }
+        public void setKindCd(String v) { this.kindCd = v; }
+        public Object getCopies() { return copies; }
+        public void setCopies(Object v) { this.copies = v; }
+        public String getMemo() { return memo; }
+        public void setMemo(String v) { this.memo = v; }
+    }
+
+    /** {@code PUT …/prep/submit-docs/items/{itemId}} — 이름·구분·부수·비고·위치(1..N) 수정. baseRev 는 화면이 본 항목 판 번호. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class DocEdit {
+        private Integer baseRev;
+        private String name;
+        private String kindCd;
+        private Object copies;
+        private String memo;
+        private Integer position;
+
+        public Integer getBaseRev() { return baseRev; }
+        public void setBaseRev(Integer v) { this.baseRev = v; }
+        public String getName() { return name; }
+        public void setName(String v) { this.name = v; }
+        public String getKindCd() { return kindCd; }
+        public void setKindCd(String v) { this.kindCd = v; }
+        public Object getCopies() { return copies; }
+        public void setCopies(Object v) { this.copies = v; }
+        public String getMemo() { return memo; }
+        public void setMemo(String v) { this.memo = v; }
+        public Integer getPosition() { return position; }
+        public void setPosition(Integer v) { this.position = v; }
+    }
+
+    /** {@code POST …/prep/submit-docs/items/{itemId}/delete} — 삭제할 항목의 판 번호. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class DocDelete {
+        private Integer baseRev;
+
+        public Integer getBaseRev() { return baseRev; }
+        public void setBaseRev(Integer v) { this.baseRev = v; }
+    }
+
+    /** {@code PUT …/prep/submit-docs/links} — 한 파일이 붙을 서류 목록(빈 배열이면 '분류 안 됨'). */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class DocLinks {
+        private Long attachId;
+        private List<Long> itemIds;
+
+        public Long getAttachId() { return attachId; }
+        public void setAttachId(Long v) { this.attachId = v; }
+        public List<Long> getItemIds() { return itemIds; }
+        public void setItemIds(List<Long> v) { this.itemIds = v; }
+    }
 }

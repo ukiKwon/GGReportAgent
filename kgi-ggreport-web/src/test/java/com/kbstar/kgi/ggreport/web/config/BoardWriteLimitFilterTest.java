@@ -272,6 +272,62 @@ public class BoardWriteLimitFilterTest {
         }
     }
 
+    /** 실제 본문을 만들지 않고 Content-Length 만 속인 요청 — 30MB 급을 메모리에 올리지 않는다. */
+    private static MockHttpServletResponse filterDeclared(String method, String uri, final long declared) throws Exception {
+        MockHttpServletRequest req = new MockHttpServletRequest(method, uri) {
+            @Override
+            public long getContentLengthLong() {
+                return declared;
+            }
+        };
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+        new BoardWriteLimitFilter(org.mockito.Mockito.mock(AccessLogService.class), 5).doFilter(req, res, chain);
+        lastPassed = chain.getRequest() != null;
+        return res;
+    }
+
+    // submitDocs_fileOver30mb_413_json (NEXT 133, security C4)
+    @Test
+    public void 제출서류_서류별_올리기는_31MB_한도고_넘으면_FILE_TOO_LARGE_JSON_413이다() throws Exception {
+        long limit = com.kbstar.kgi.ggreport.web.service.PrepAttachService.MAX_FILE_BYTES + BoardWriteLimitFilter.SLACK;
+        for (String uri : new String[]{"/bidcases/B1/prep/submit-docs/items/5/files", "/bidcases//B1//prep//submit-docs//items//5//files/",
+                "/BIDCASES/B1/prep/SUBMIT-DOCS/items/5/files;x=1"}) {
+            MockHttpServletResponse res = filterDeclared("POST", uri, limit + 1);
+            assertEquals(uri, 413, res.getStatus());
+            String body = res.getContentAsString();
+            assertTrue(body, body.contains("\"code\":\"FILE_TOO_LARGE\"") && body.contains("\"max_mb\":30"));
+            assertTrue(String.valueOf(res.getContentType()), String.valueOf(res.getContentType()).startsWith("application/json"));
+            assertFalse(lastPassed);
+            assertEquals(uri, 200, filterDeclared("POST", uri, limit).getStatus());
+            assertTrue("한도 안의 파일은 통과한다", lastPassed);
+            assertEquals(uri, 411, filter("POST", uri, 0, false).getStatus());
+        }
+    }
+
+    // submitDocs_bodyOver64k_413 (NEXT 133, security C4)
+    @Test
+    public void 제출서류_JSON_끝점은_64KB_한도다() throws Exception {
+        assertEquals(64 * 1024L, BoardWriteLimitFilter.SUBMIT_DOC_MAX);
+        String[][] eps = {{"POST", "/bidcases/B1/prep/submit-docs/items"}, {"PUT", "/bidcases/B1/prep/submit-docs/items/7"},
+                {"POST", "/bidcases/B1/prep/submit-docs/items/7/delete"}, {"PUT", "/bidcases/B1/prep/submit-docs/links"},
+                {"POST", "/bidcases//B1//prep//submit-docs//items/"}, {"PUT", "/BIDCASES/B1/prep/submit-docs/links;x=1"}};
+        for (String[] e : eps) {
+            MockHttpServletResponse res = filter(e[0], e[1], 64 * 1024 + 1, true);
+            assertEquals(e[1], 413, res.getStatus());
+            String body = res.getContentAsString();
+            assertTrue(body, body.contains("BODY_TOO_LARGE") && body.contains("\"max_kb\":64"));
+            assertFalse(lastPassed);
+            assertEquals(e[1], 200, filter(e[0], e[1], 64 * 1024, true).getStatus());
+            assertTrue(lastPassed);
+            assertEquals(e[1], 411, filter(e[0], e[1], 0, false).getStatus());
+        }
+        assertEquals("GET 은 통과", 200, filter("GET", "/bidcases/B1/prep/submit-docs", 100 * 1024, true).getStatus());
+        assertTrue(lastPassed);
+        assertEquals("파일 올리기 끝점은 64KB 규칙이 아니다", 200, filter("POST", "/bidcases/B1/prep/submit-docs/items/7/files", 100 * 1024, true).getStatus());
+        assertTrue(lastPassed);
+    }
+
     @Test
     public void 접근_이력_413_경로는_컨텍스트와_경로_매개변수를_뗀_값이다() throws Exception {
         AccessLogService log = org.mockito.Mockito.mock(AccessLogService.class);

@@ -60,7 +60,7 @@ public class PrepBoardServiceTest {
         assignments = mock(BidAssignmentService.class);
         audit = mock(PrepAudit.class);
         svc = new PrepBoardService(preps, mapper, mock(PrepService.class), assignments,
-                mock(NoticeRoundService.class), audit, mock(ExtCheckMapper.class));
+                mock(NoticeRoundService.class), audit, mock(ExtCheckMapper.class), mock(com.kbstar.kgi.ggreport.web.mapper.PrepDocMapper.class));
         me = new SysUser();
         me.setEmpNo("3361829");
         me.setName("윤서준");

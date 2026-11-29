@@ -41,7 +41,31 @@ public final class PrepUiIds {
     /** 기관 상세 4단계 [다음] 창의 [지정하고 넘어가기] 감사용 — prep_detail/next_t3_set. 일반 BUTTONS 에는 넣지 않는다(다른 끝점이 받지 않게). */
     public static final String NEXT_T3_SET_BUTTON = "next_t3_set";
 
+    /** 11단계 제출서류(NEXT 133) 감사용 버튼 — 전부 prep_detail 화면. 일반 BUTTONS 에는 넣지 않는다(다른 끝점 짝으로 유효해지지 않게). */
+    public static final String SD_OPEN = "sd_open";
+    public static final String SD_ADD = "sd_add";
+    public static final String SD_EDIT = "sd_edit";
+    public static final String SD_DEL = "sd_del";
+    public static final String SD_UPLOAD = "sd_upload";
+    public static final String SD_LINK = "sd_link";
+
     private PrepUiIds() {
+    }
+
+    /**
+     * 11단계 제출서류 끝점 전용(NEXT 133) — 화면 prep_detail, 버튼이 expected(sd_open·sd_add·sd_edit·sd_del·sd_upload·sd_link 중 그 끝점의 것)와
+     * 정확히 같을 때만 그 값·ui_valid=true. 그 밖은 버튼 UNKNOWN, 화면은 허용 목록 이름만 남기고 ui_valid=false. 거절(400)하지 않는다(forScript 와 같다).
+     * 새 끝점이라 옛 화면 호환(refresh)은 두지 않는다(security 11-29 C9). ⚠️ 자기신고 값.
+     */
+    public static BoardUiIds.Ui forSubmitDoc(HttpServletRequest req, String expected) {
+        String s = clean(req.getHeader(BoardUiIds.H_SCREEN));
+        String b = clean(req.getHeader(BoardUiIds.H_BUTTON));
+        boolean sv = START_SCREEN.equals(s);
+        boolean bv = expected != null && expected.equals(b);
+        if (sv && bv) {
+            return new BoardUiIds.Ui(s, b, true);
+        }
+        return new BoardUiIds.Ui(s != null && SCREENS.contains(s) ? s : BoardUiIds.UNKNOWN, BoardUiIds.UNKNOWN, false);
     }
 
     /**

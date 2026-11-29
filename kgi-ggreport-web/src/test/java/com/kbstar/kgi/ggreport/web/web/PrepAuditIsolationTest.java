@@ -86,7 +86,7 @@ public class PrepAuditIsolationTest {
         audit = mock(PrepAudit.class);
         guard = mock(MenuGuard.class);
         prepCtl = new PrepController(prep, attach, approvals, audit, guard, mock(PrepNobidService.class), mock(PrepScriptService.class),
-                mock(BoardMaterialAudit.class));
+                mock(BoardMaterialAudit.class), mock(com.kbstar.kgi.ggreport.web.service.PrepSubmitDocService.class));
         lineCtl = new ApprovalLineController(approvals, deputies, audit, guard);
 
         SysUser me = new SysUser();
@@ -314,7 +314,7 @@ public class PrepAuditIsolationTest {
     public void 감사가_터지지_않으면_로그도_없다_대조군() throws Exception {
         PrepAudit ok = mock(PrepAudit.class);
         PrepController ctl = new PrepController(prep, attach, approvals, ok, guard, mock(PrepNobidService.class), mock(PrepScriptService.class),
-                mock(BoardMaterialAudit.class));
+                mock(BoardMaterialAudit.class), mock(com.kbstar.kgi.ggreport.web.service.PrepSubmitDocService.class));
         ApiException original = api(409);
         when(prep.confirm(any(), any(), any())).thenThrow(original);
 

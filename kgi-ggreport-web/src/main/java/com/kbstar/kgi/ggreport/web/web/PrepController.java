@@ -11,6 +11,7 @@ import com.kbstar.kgi.ggreport.web.service.PrepAudit;
 import com.kbstar.kgi.ggreport.web.service.PrepNobidService;
 import com.kbstar.kgi.ggreport.web.service.PrepScriptService;
 import com.kbstar.kgi.ggreport.web.service.PrepService;
+import com.kbstar.kgi.ggreport.web.service.PrepSubmitDocService;
 import com.kbstar.kgi.ggreport.web.service.ScriptAiFields;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
 import com.kbstar.kgi.ggreport.web.support.PrepUiIds;
@@ -72,10 +73,11 @@ public class PrepController {
     private final PrepNobidService nobid;
     private final PrepScriptService script;
     private final BoardMaterialAudit boardAudit;
+    private final PrepSubmitDocService submitDocs;
 
     public PrepController(PrepService prep, PrepAttachService attach, ApprovalRequestService approvals,
                           PrepAudit audit, MenuGuard guard, PrepNobidService nobid, PrepScriptService script,
-                          BoardMaterialAudit boardAudit) {
+                          BoardMaterialAudit boardAudit, PrepSubmitDocService submitDocs) {
         this.prep = prep;
         this.attach = attach;
         this.approvals = approvals;
@@ -84,6 +86,7 @@ public class PrepController {
         this.nobid = nobid;
         this.script = script;
         this.boardAudit = boardAudit;
+        this.submitDocs = submitDocs;
     }
 
     /** 목록(1) — 기관명·상태·진척 n/m·담당자 이름만. */
@@ -189,7 +192,8 @@ public class PrepController {
     /** 상세(6) — PrepView + nobid_notice(입찰 없음 알림, 048). 비담당은 404. 접근 이력 DETAIL 끝에 nobid=Y|N|-(읽기 실패) 만 붙인다. */
     @GetMapping("/bidcases/{bidCaseId}/prep")
     public Map<String, Object> detail(@PathVariable String bidCaseId, HttpServletRequest req) {
-        Map<String, Object> out = run(req, bidCaseId, "VIEW", null, me -> withNobid(me, bidCaseId, prep.detail(me, bidCaseId)));
+        Map<String, Object> out = run(req, bidCaseId, "VIEW", null,
+                me -> withSubmitDocs(bidCaseId, withNobid(me, bidCaseId, prep.detail(me, bidCaseId))));
         Object n = out.get("nobid_notice");
         String flag = n instanceof Map ? (Boolean.TRUE.equals(((Map<?, ?>) n).get("applicable")) ? "Y" : "N") : "-";
         req.setAttribute(AccessLogInterceptor.DETAIL, req.getAttribute(AccessLogInterceptor.DETAIL) + " nobid=" + flag);
@@ -404,6 +408,65 @@ public class PrepController {
                 me -> attach.voidAttach(me, actor, bidCaseId, attachId, body));
     }
 
+    // ── 11단계 제출서류(NEXT 133, 069~071) ─────────────────────────────────
+    // 감사 머리글은 화면 prep_detail + 끝점별 전용 버튼(PrepUiIds.forSubmitDoc — 짝이 틀리면 UNKNOWN·ui_valid=false 로 남기고 거절하지 않는다).
+    // 쓰기 끝점의 성공 감사 줄은 서비스가 같은 트랜잭션에서 쓰고(okInService=true, security C6) 여기서는 실패 줄만 남긴다. 목록(읽기)은 run 이 응답 전에 남긴다.
+
+    /** 제출서류 목록(1) — 열람: 활성 담당자·자기 팀 영업팀장·영업부장(그 밖은 404). */
+    @GetMapping("/bidcases/{bidCaseId}/prep/submit-docs")
+    public Map<String, Object> submitDocList(@PathVariable String bidCaseId, HttpServletRequest req) {
+        return run(req, bidCaseId, "SD_LIST", "SUBMIT", null, PrepUiIds.forSubmitDoc(req, PrepUiIds.SD_OPEN), false,
+                me -> submitDocs.list(me, bidCaseId));
+    }
+
+    /** 제출서류 여러 줄 추가(2) — 활성 담당자. */
+    @PostMapping("/bidcases/{bidCaseId}/prep/submit-docs/items")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Map<String, Object> submitDocAdd(@PathVariable String bidCaseId, @RequestBody(required = false) PrepIn.DocAdd body,
+                                            HttpServletRequest req) {
+        Actor actor = Actor.of(req);
+        BoardUiIds.Ui ui = PrepUiIds.forSubmitDoc(req, PrepUiIds.SD_ADD);
+        return run(req, bidCaseId, "SD_ITEM_ADD", "SUBMIT", null, ui, true, me -> submitDocs.addItems(me, actor, bidCaseId, body, ui));
+    }
+
+    /** 제출서류 수정·위치(3) — 활성 담당자. */
+    @PutMapping("/bidcases/{bidCaseId}/prep/submit-docs/items/{itemId}")
+    public Map<String, Object> submitDocEdit(@PathVariable String bidCaseId, @PathVariable String itemId,
+                                             @RequestBody(required = false) PrepIn.DocEdit body, HttpServletRequest req) {
+        Actor actor = Actor.of(req);
+        BoardUiIds.Ui ui = PrepUiIds.forSubmitDoc(req, PrepUiIds.SD_EDIT);
+        return run(req, bidCaseId, "SD_ITEM_EDIT", "SUBMIT", null, ui, true, me -> submitDocs.editItem(me, actor, bidCaseId, itemId, body, ui));
+    }
+
+    /** 제출서류 삭제(4) — 활성 담당자. DELETE 에 본문을 싣지 않으려고 POST …/delete. */
+    @PostMapping("/bidcases/{bidCaseId}/prep/submit-docs/items/{itemId}/delete")
+    public Map<String, Object> submitDocDelete(@PathVariable String bidCaseId, @PathVariable String itemId,
+                                               @RequestBody(required = false) PrepIn.DocDelete body, HttpServletRequest req) {
+        Actor actor = Actor.of(req);
+        BoardUiIds.Ui ui = PrepUiIds.forSubmitDoc(req, PrepUiIds.SD_DEL);
+        return run(req, bidCaseId, "SD_ITEM_DEL", "SUBMIT", null, ui, true, me -> submitDocs.deleteItem(me, actor, bidCaseId, itemId, body, ui));
+    }
+
+    /** 서류별 파일 올리기(5) — multipart {@code file} 한 개. 올리기와 짝짓기를 한 트랜잭션에서 한다. 본문 상한은 BoardWriteLimitFilter. */
+    @PostMapping("/bidcases/{bidCaseId}/prep/submit-docs/items/{itemId}/files")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Map<String, Object> submitDocUpload(@PathVariable String bidCaseId, @PathVariable String itemId,
+                                               @RequestParam(name = "file", required = false) MultipartFile file,
+                                               HttpServletRequest req) {
+        Actor actor = Actor.of(req);
+        BoardUiIds.Ui ui = PrepUiIds.forSubmitDoc(req, PrepUiIds.SD_UPLOAD);
+        return run(req, bidCaseId, "SD_UPLOAD", "SUBMIT", null, ui, true, me -> submitDocs.uploadToItem(me, actor, bidCaseId, itemId, file, ui));
+    }
+
+    /** 한 파일의 서류 짝 바꾸기(6) — 활성 담당자. item_ids 빈 배열이면 '분류 안 됨'. */
+    @PutMapping("/bidcases/{bidCaseId}/prep/submit-docs/links")
+    public Map<String, Object> submitDocLinks(@PathVariable String bidCaseId, @RequestBody(required = false) PrepIn.DocLinks body,
+                                              HttpServletRequest req) {
+        Actor actor = Actor.of(req);
+        BoardUiIds.Ui ui = PrepUiIds.forSubmitDoc(req, PrepUiIds.SD_LINK);
+        return run(req, bidCaseId, "SD_LINK", "SUBMIT", body == null ? null : body.getAttachId(), ui, true, me -> submitDocs.setLinks(me, actor, bidCaseId, body, ui));
+    }
+
     /** 이사회 자료 감사(SCRIPT_DOCX) 실패 줄 — 기록이 실패해도 원래 오류를 덮지 않는다(예외 종류만 로그). */
     private void boardScriptAuditBestEffort(Long boardId, String outcome, Actor actor, BoardUiIds.Ui ui) {
         try {
@@ -437,6 +500,22 @@ public class PrepController {
         }
         Map<String, Object> out = new LinkedHashMap<String, Object>(detail);
         out.put("nobid_notice", n);
+        return out;
+    }
+
+    /**
+     * 상세에 11단계 제출서류 숫자 3개(submit_docs: listed·req_total·req_ready)를 붙인다 — 별도 빈·트랜잭션이라 DB 오류(표 미적용 등)면 null 로 두고 상세는 그대로 낸다.
+     * 숫자만 싣는다(서류 이름·파일 이름 없음) — 상세 열람 규칙을 prep.detail 이 이미 통과시켰다. 서비스가 돌려준 맵은 고치지 않고 복사한다.
+     */
+    private Map<String, Object> withSubmitDocs(String bid, Map<String, Object> detail) {
+        Map<String, Object> d = null;
+        try {
+            d = submitDocs.detailSummary(bid);
+        } catch (DataAccessException e) {
+            LOG.warn("제출서류 숫자를 읽지 못했다(상세는 그대로): case={} cause={}", caseKey(bid), e.getClass().getSimpleName());
+        }
+        Map<String, Object> out = new LinkedHashMap<String, Object>(detail);
+        out.put("submit_docs", d);
         return out;
     }
 

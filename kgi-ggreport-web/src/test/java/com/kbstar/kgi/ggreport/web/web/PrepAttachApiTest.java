@@ -485,6 +485,50 @@ public class PrepAttachApiTest {
         assertEquals(400, getAs(path + "?table=x", HEAD).getResponse().getStatus());
     }
 
+    // upload_kindSubmit_ok — 11단계 제출서류 파일(NEXT 133)은 새 종류 SUBMIT
+    @Test
+    public void 제출서류_종류_SUBMIT도_올릴_수_있고_확정본은_될_수_없다() throws Exception {
+        String bid = opened();
+        MvcResult r = upload(bid, MEMBER2, "SUBMIT", "사업자등록증.pdf", pdf("Business registration certificate copy", false));
+        assertEquals(text(r), 201, r.getResponse().getStatus());
+        long id = json(r).path("attach_id").asLong();
+        assertEquals("SUBMIT", json(r).path("task_cd").asText());
+        assertEquals("SUBMIT", jdbc.queryForObject("SELECT TASK_CD FROM BID_PREP_ATTACH WHERE ATTACH_ID=?", String.class, id));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_LOG WHERE BID_CASE_ID=? AND EVENT_CD='ATTACH_ADD' AND TASK_CD='SUBMIT' AND ATTACH_ID=?", bid, id));
+        JsonNode list = json(getAs("/bidcases/" + bid + "/prep/attachments", MEMBER2));
+        assertEquals(1, list.size());
+        assertEquals("SUBMIT", list.get(0).path("task_cd").asText());
+        assertFalse(list.get(0).path("confirmed").asBoolean());
+        assertEquals(403, upload(bid, MEMBER, "SUBMIT", "a.pdf", pdf("Not an assignee upload", false)).getResponse().getStatus());   // 담당자만
+        MvcResult t3 = mockMvc.perform(as(put("/bidcases/" + bid + "/prep/tasks/T3/confirmed-file")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"attach_id\":" + id + "}"), MEMBER2)).andReturn();
+        assertEquals(409, t3.getResponse().getStatus());   // SUBMIT 은 T3 확정본이 될 수 없다
+        assertEquals("ATTACH_NOT_ELIGIBLE", code(json(t3)));
+    }
+
+    // scoring_ignoresSubmitFiles — 최근 SUBMIT 6개가 있어도 예전 T4 평가표를 찾는다(후보는 NOTICE·T4 최근 5개)
+    @Test
+    public void 제출서류_파일은_선정_평가표_후보에서_빠진다() throws Exception {
+        String bid = opened();
+        String tc = "<hp:tc><hp:subList><hp:p><hp:run><hp:t>%s</hp:t></hp:run></hp:p></hp:subList></hp:tc>";
+        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><hs:sec xmlns:hs=\"http://www.hancom.co.kr/hwpml/2011/section\" xmlns:hp=\"http://www.hancom.co.kr/hwpml/2011/paragraph\">"
+                + "<hp:p><hp:run><hp:tbl><hp:tr>" + String.format(tc, "구분") + String.format(tc, "내용") + "</hp:tr><hp:tr>" + String.format(tc, "기간") + String.format(tc, "4년") + "</hp:tr><hp:tr>"
+                + String.format(tc, "비고") + String.format(tc, "없음") + "</hp:tr></hp:tbl></hp:run></hp:p>"
+                + "<hp:p><hp:run><hp:tbl><hp:tr>" + String.format(tc, "항   목") + String.format(tc, "세 부 항 목") + String.format(tc, "배 점") + "</hp:tr>"
+                + "<hp:tr>" + String.format(tc, "계") + String.format(tc, "") + String.format(tc, "100") + "</hp:tr>"
+                + "<hp:tr>" + String.format(tc, "1. 신용도 및 재무구조") + String.format(tc, "가. 신용평가") + String.format(tc, "(5) (15)") + "</hp:tr>"
+                + "</hp:tbl></hp:run></hp:p></hs:sec>";
+        long t4 = uploaded(bid, MEMBER2, "T4", "공고 붙임.hwpx",
+                zip(new String[]{"mimetype", "Contents/section0.xml"}, new String[]{"application/hwp+zip", xml}));
+        for (int i = 0; i < 6; i++) {
+            uploaded(bid, MEMBER2, "SUBMIT", "제출" + i + ".pdf", pdf("Submission document number " + i + " for review", false));
+        }
+        JsonNode t = json(getAs("/bidcases/" + bid + "/prep/notice-scoring", MEMBER2));
+        assertTrue(t.toString(), t.path("found").asBoolean());
+        assertEquals(t4, t.path("attach_id").asLong());
+        assertEquals(1, t.path("files").asInt());   // 살펴본 후보는 T4 하나뿐 — SUBMIT 은 세지 않는다
+    }
+
     /** 담당자 변경(사용자 2026-11-25): 결재 없이 바로 반영하고 쪽지함으로 알린다. 현재 담당자·영업팀장만. */
     @Test
     public void 담당자_변경은_바로_반영되고_쪽지로_알린다() throws Exception {

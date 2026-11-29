@@ -144,6 +144,65 @@ public class PrepUiIdsTest {
         assertFalse(general.isValid());
     }
 
+    private static BoardUiIds.Ui sdOf(String screen, String button, String expected) {
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        if (screen != null) { req.addHeader(BoardUiIds.H_SCREEN, screen); }
+        if (button != null) { req.addHeader(BoardUiIds.H_BUTTON, button); }
+        return PrepUiIds.forSubmitDoc(req, expected);
+    }
+
+    private static final String[] SD_ALL = {PrepUiIds.SD_OPEN, PrepUiIds.SD_ADD, PrepUiIds.SD_EDIT, PrepUiIds.SD_DEL, PrepUiIds.SD_UPLOAD, PrepUiIds.SD_LINK};
+
+    // forSubmitDoc_onlyPrepDetailAndExact
+    @Test
+    public void 제출서류_감사는_prep_detail과_그_끝점의_버튼이_정확히_같을_때만_유효하다() {
+        for (String b : SD_ALL) {
+            BoardUiIds.Ui ok = sdOf("prep_detail", b, b);
+            assertEquals(b, "prep_detail", ok.getScreen());
+            assertEquals(b, b, ok.getButton());
+            assertTrue(b, ok.isValid());
+            for (String other : SD_ALL) {
+                if (!other.equals(b)) {
+                    BoardUiIds.Ui bad = sdOf("prep_detail", other, b);
+                    assertEquals(BoardUiIds.UNKNOWN, bad.getButton());
+                    assertFalse(bad.isValid());
+                }
+            }
+        }
+        assertTrue(sdOf(" prep_detail ", " sd_add ", "sd_add").isValid());
+        BoardUiIds.Ui otherScreen = sdOf("prep_list", "sd_add", "sd_add");
+        assertEquals("prep_list", otherScreen.getScreen());   // 허용 목록 화면 이름은 남지만 짝이 아니라 무효
+        assertEquals(BoardUiIds.UNKNOWN, otherScreen.getButton());
+        assertFalse(otherScreen.isValid());
+        BoardUiIds.Ui evil = sdOf("evil\tscreen", "sd_add", "sd_add");
+        assertEquals(BoardUiIds.UNKNOWN, evil.getScreen());
+        assertFalse(evil.isValid());
+        assertFalse(sdOf(null, null, "sd_add").isValid());
+        assertFalse(sdOf("prep_detail", "sd_add", null).isValid());
+    }
+
+    // sdButtons_notInGeneralButtons
+    @Test
+    public void 제출서류_버튼은_일반_버튼_목록에_없다() {
+        for (String b : SD_ALL) {
+            assertFalse(b, PrepUiIds.BUTTONS.contains(b));
+            BoardUiIds.Ui u = of("prep_detail", b);
+            assertEquals(BoardUiIds.UNKNOWN, u.getButton());
+            assertFalse(u.isValid());
+        }
+    }
+
+    // forSubmitDoc_refreshIsUnknown (security C9 — 새 끝점에는 옛 화면 호환이 없다)
+    @Test
+    public void 제출서류_감사는_옛_refresh_버튼을_받지_않는다() {
+        for (String b : SD_ALL) {
+            BoardUiIds.Ui u = sdOf("prep_detail", "refresh", b);
+            assertEquals(b, BoardUiIds.UNKNOWN, u.getButton());
+            assertEquals(b, "prep_detail", u.getScreen());
+            assertFalse(b, u.isValid());
+        }
+    }
+
     @Test
     public void 입찰_없음_알림의_계속_작성은_prep_detail_nobid_continue로_받아들여진다() {
         BoardUiIds.Ui ui = of("prep_detail", "nobid_continue");
