@@ -24,7 +24,7 @@ nav.toc li{white-space:normal}
 section.cat{margin:0 0 32px}
 h2{font-size:22px;margin:0 0 4px;padding:8px 12px;border-bottom:3px solid var(--kb);background:var(--card);border-radius:6px 6px 0 0}
 p.desc{margin:0 0 12px;color:var(--sub)}
-p.none{margin:0 0 8px;padding:14px 16px;background:var(--card);border:1px dashed var(--line);border-radius:8px;font-size:16px}
+p.none{margin:0 0 8px;padding:4px 12px;background:transparent;border:0;font-size:15px;color:var(--sub)}
 p.common{margin:8px 0 0;padding:10px 14px;background:#fff8d6;border:1px solid #d9b800;border-radius:6px}
 article.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin:0 0 16px}
 h3{font-size:18px;margin:0 0 6px;line-height:1.45}
@@ -33,7 +33,10 @@ p.meta{margin:0 0 8px;color:var(--sub);font-size:14px}
 code{background:#eceff2;padding:0 5px;border-radius:3px;font-size:14px}
 p.why{margin:0 0 10px;padding:8px 12px;border:1px solid #ecd98a;background:#fffbe6;border-radius:6px}
 p.nomock{margin:0 0 10px;padding:8px 12px;background:#eceff2;border-radius:6px;font-weight:700}
-details>summary{cursor:pointer;font-weight:700;padding:6px 0;font-size:15px}
+details>summary{cursor:pointer;font-weight:700;padding:6px 12px;font-size:15px;display:inline-block;border:1px solid var(--line);border-radius:6px;background:#f6f7f9}
+details>summary::after{content:"  \25B8 전/후 보기";font-weight:400;color:var(--sub)}
+details[open]>summary::after{content:"  \25BE 접기"}
+details>summary:focus-visible{outline:2px solid var(--link);outline-offset:2px}
 .cmp .ba,.ba{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:8px}
 .col{min-width:0;border:2px solid #9aa3ad;border-radius:8px;overflow:hidden;background:#fff}
 .col>header{padding:8px 14px;font-size:20px;font-weight:700;letter-spacing:.04em}
@@ -50,6 +53,7 @@ details>summary{cursor:pointer;font-weight:700;padding:6px 0;font-size:15px}
 .mock table{max-width:100%}
 .foot{margin-top:30px;color:var(--sub)}
 @media(max-width:700px){.ba{grid-template-columns:minmax(0,1fr)}}
+[id^="c"]{scroll-margin-top:110px}
 </style>
 </head>
 <body>
@@ -57,7 +61,7 @@ details>summary{cursor:pointer;font-weight:700;padding:6px 0;font-size:15px}
 <h1>화면 변경 <span class="arrow">—</span> 기준 2026-11-29 → 비교 2026-11-30</h1>
 <p class="sum">11-29 마감 상태와 비교해, 오늘(11-30) 바뀐 화면입니다. 왼쪽 메뉴가 관리자가 저장한 순서를 따르게 된 것 하나입니다.</p>
 <p class="note">11-29 마감이 &#39;전&#39;, 오늘까지가 &#39;후&#39;입니다. 아직 저장(커밋)되지 않은 작업 중인 화면 변경은 포함하지 않았습니다.</p>
-<p class="rule">보는 법: 카드마다 <b>왼쪽이 전, 오른쪽이 후</b>입니다. 화면 5개 분류와 &#39;그 밖&#39; 분류를 늘 같은 순서로 두며, 바뀐 것이 없는 분류도 &#39;변경 내역이 없습니다&#39;로 적었습니다. 모형은 손으로 그린 전/후 그림(<a href="../design_history/index.html">화면 변경 이력</a>)이고 실제 화면 캡처가 아닙니다. 이번 구간 카드 1건.</p>
+<p class="rule">보는 법: 카드 제목 옆의 <b>[▸ 전/후 보기]</b>를 누르면 <b>왼쪽이 전, 오른쪽이 후</b>로 나란히 펼쳐집니다. 화면 5개 분류와 &#39;그 밖&#39; 분류를 늘 같은 순서로 두며, 바뀐 것이 없는 분류도 &#39;변경 내역이 없습니다&#39;로 적었습니다. 모형은 손으로 그린 전/후 그림(<a href="../design_history/index.html">화면 변경 이력</a>)이고 실제 화면 캡처가 아닙니다. 이번 구간 카드 1건.</p>
 <nav class="toc" aria-label="분류 목차"><ul>
 <li><a href="#c1">랜딩화면</a> <span class="bd off">변경 없음</span></li>
 <li><a href="#c2">입찰현황판</a> <span class="bd off">변경 없음</span></li>
@@ -98,7 +102,7 @@ details>summary{cursor:pointer;font-weight:700;padding:6px 0;font-size:15px}
 <h3><span class="tagc">메뉴</span> 왼쪽 메뉴 — 사이드바가 관리자가 저장한 순서를 따름 · 협약 성과 관리 맨 앞</h3>
 <p class="meta">대표 커밋 <code>ec79c487</code> · NEXT 58 · <a href="../design_history/index.html#c158">화면 이력 158장</a> · 시험 안내: <a href="../시험안내/2026-11-30_1000_42_메뉴순서_저장순서따르기.html">메뉴 순서 — 저장 순서 따르기</a></p>
 <p class="why">왜: 사용자 11-29 &quot;관리자가 화면에서 메뉴 순서를 바꾸는 기능은 있었으면 좋겠다&quot; — 이번은 사이드바가 저장된 순서를 따르는 1차입니다(편집 화면은 다음 작업).</p>
-<details open><summary>전/후 보기 — 왼쪽 전 · 오른쪽 후</summary>
+<details><summary>전/후 보기 — 왼쪽 전 · 오른쪽 후</summary>
 <div class="ba">
 <div class="col before"><header>전</header><div class="body"><div class="mock">
 <p style="font-size:12px;margin:0 0 6px"><b>협약·관계 관리</b>: 입찰 결과 등록 · 협약 이력 · 협약 성과 관리</p>
