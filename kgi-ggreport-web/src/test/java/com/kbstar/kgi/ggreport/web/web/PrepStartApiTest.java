@@ -232,7 +232,7 @@ public class PrepStartApiTest {
         final int y = TestGoals.thisYear();
         goalRow(inst, 1, 1, "SAVE", "GOAL", y);
         String bid = confirm(MEMBER, inst);
-        goalRow(inst, 1, 2, "CANCEL", "GOAL", y);
+        goalRow(inst, 1, 3, "CANCEL", "GOAL", y);   // NEXT 125 S3b — 확정 때 옛 경로 자동 연결이 REV 2 를 쓴다
         MvcResult r = start(bid, MEMBER, MEMBER2);
         assertCode(r, 409, "NOT_GOAL_TARGET");
         assertEquals("CONFIRMED", state(bid));
@@ -330,7 +330,7 @@ public class PrepStartApiTest {
         final int y = TestGoals.thisYear();
         goalRow(inst, 1, 1, "SAVE", "GOAL", y);
         String bid = confirm(MEMBER, inst);
-        goalRow(inst, 1, 2, "CANCEL", "GOAL", y);
+        goalRow(inst, 1, 3, "CANCEL", "GOAL", y);   // NEXT 125 S3b — 확정 때 옛 경로 자동 연결이 REV 2 를 쓴다
         JsonNode v = json(getAs("/bidcases/" + bid + "/prep", MEMBER)).path("viewer");
         assertFalse(v.path("can_start_prep").asBoolean());
         assertEquals("NOT_GOAL_TARGET", v.path("start_blocked_reason").asText());
@@ -342,7 +342,7 @@ public class PrepStartApiTest {
         final int y = TestGoals.thisYear();
         goalRow(inst, 1, 1, "SAVE", "GOAL", y);
         String bid = confirm(MEMBER, inst);
-        goalRow(inst, 1, 2, "CANCEL", "GOAL", y);
+        goalRow(inst, 1, 3, "CANCEL", "GOAL", y);   // NEXT 125 S3b — 확정 때 옛 경로 자동 연결이 REV 2 를 쓴다
         MvcResult r = start(bid, MEMBER, MEMBER2);
         assertCode(r, 409, "NOT_GOAL_TARGET");
         String msg = json(r).path("detail").path("message").asText();

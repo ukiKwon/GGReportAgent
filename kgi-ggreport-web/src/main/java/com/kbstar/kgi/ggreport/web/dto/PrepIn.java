@@ -19,7 +19,15 @@ public class PrepIn {
     public static class Confirm {
         private String institutionId;
         private String bidCaseId;   // 선택 — 공고 반입으로 이미 생긴(사전준비 행이 없는) 건에 붙일 때
+        // NEXT 125 S3b — 이을 목표 건 번호(INST_BID_TARGET.TARGET_NO). Object 로 받아 서비스가 정수만 허용한다(Jackson 이 1.5 를 1 로 깎지 않게).
+        // 스위치(multi-subject) 켜짐이면 필수. 공고명(선택 1~200자)은 건의 TITLE 이 비어 있을 때만 채운다.
+        private Object targetNo;
+        private String bidTitle;
 
+        public Object getTargetNo() { return targetNo; }
+        public void setTargetNo(Object v) { this.targetNo = v; }
+        public String getBidTitle() { return bidTitle; }
+        public void setBidTitle(String v) { this.bidTitle = v; }
         public String getInstitutionId() { return institutionId; }
         public void setInstitutionId(String v) { this.institutionId = v; }
         public String getBidCaseId() { return bidCaseId; }

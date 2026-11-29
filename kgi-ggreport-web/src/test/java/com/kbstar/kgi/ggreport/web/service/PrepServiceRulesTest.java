@@ -1,12 +1,18 @@
 package com.kbstar.kgi.ggreport.web.service;
 
 import com.kbstar.kgi.ggreport.web.domain.BidPrep;
+import com.kbstar.kgi.ggreport.web.domain.BidTarget;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.support.Teams;
 import org.junit.Test;
 
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Map;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 
 /** 확정 취소·중단 판정 함수 하나(viewer 와 입찰 없음 알림이 같이 쓴다, security 11-19 중-1) — 영업부장·디자이너는 어느 상태에서도 없다. */
 public class PrepServiceRulesTest {
@@ -67,5 +73,21 @@ public class PrepServiceRulesTest {
             assertFalse(st, PrepService.canCancel(lead, prep(st, "1000002"), false));   // 다른 팀 팀장은 중단 못 함(11-27)
             assertFalse(st, PrepService.canCancel(member, prep(st, "1000002"), true));
         }
+    }
+
+    /** NEXT 125 S3b — 건 번호 → 명시 연결된 목표 건 번호 색인(/preps 의 target_no). 연결이 없는 건은 색인에 없다(null). */
+    @Test
+    public void 건_번호로_목표_건_번호를_찾는_색인() {
+        BidTarget a = new BidTarget();
+        a.setBidCaseId("CASE-A");
+        a.setTargetNo(3);
+        BidTarget b = new BidTarget();
+        b.setBidCaseId("CASE-B");
+        b.setTargetNo(7);
+        Map<String, Integer> idx = PrepService.targetIndex(Arrays.asList(a, b));
+        assertEquals(Integer.valueOf(3), idx.get("CASE-A"));
+        assertEquals(Integer.valueOf(7), idx.get("CASE-B"));
+        assertNull(idx.get("CASE-C"));
+        assertEquals(0, PrepService.targetIndex(Collections.<BidTarget>emptyList()).size());
     }
 }

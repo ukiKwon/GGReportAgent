@@ -114,7 +114,7 @@ public class PrepController {
         }
         Map<String, Object> out;
         try {
-            out = prep.confirm(me, actor, body);
+            out = prep.confirm(me, actor, body, ui);
         } catch (ApiException e) {
             if (e.getStatus() != 401) {
                 auditFailure(key, "CONFIRM", PrepAudit.outcomeOf(e.getStatus()), null, null, null, actor, ui);
@@ -135,7 +135,9 @@ public class PrepController {
             logSuccessAuditFailure("CONFIRM", bid, e);
             throw e;
         }
-        req.setAttribute(AccessLogInterceptor.DETAIL, "prep case=" + bid + " state=CONFIRMED code=CONFIRM");
+        Object lk = out.get("link");   // NEXT 125 S3b — 연결 종류만(번호·기관·본문·공고명 없음)
+        String link = "EXPLICIT".equals(lk) || "AUTO".equals(lk) || "NONE".equals(lk) ? (String) lk : "-";
+        req.setAttribute(AccessLogInterceptor.DETAIL, "prep case=" + bid + " state=CONFIRMED code=CONFIRM link=" + link);
         return out;
     }
 
@@ -144,7 +146,8 @@ public class PrepController {
     public Map<String, Object> unconfirm(@PathVariable String bidCaseId, @RequestBody PrepIn.Reason body,
                                          HttpServletRequest req) {
         Actor actor = Actor.of(req);
-        return run(req, bidCaseId, "UNCONFIRM", null, me -> prep.unconfirm(me, actor, bidCaseId, body));
+        BoardUiIds.Ui ui = PrepUiIds.of(req);   // 감사와 목표 연결 해제 REV 에 같은 값(NEXT 125 S3b)
+        return run(req, bidCaseId, "UNCONFIRM", null, null, ui, false, me -> prep.unconfirm(me, actor, bidCaseId, body, ui));
     }
 
     /** 중단(미참여) — 개설 뒤, 영업팀장만, 사유 필수, 결재 없음. */
@@ -152,7 +155,8 @@ public class PrepController {
     public Map<String, Object> abort(@PathVariable String bidCaseId, @RequestBody PrepIn.Reason body,
                                      HttpServletRequest req) {
         Actor actor = Actor.of(req);
-        return run(req, bidCaseId, "CANCEL", null, me -> prep.abort(me, actor, bidCaseId, body));
+        BoardUiIds.Ui ui = PrepUiIds.of(req);   // 감사와 목표 연결 해제 REV 에 같은 값(NEXT 125 S3b)
+        return run(req, bidCaseId, "CANCEL", null, null, ui, false, me -> prep.abort(me, actor, bidCaseId, body, ui));
     }
 
     /** 개설 신청(4, BID_OPEN 상신). 결재자는 서버가 정한다. */

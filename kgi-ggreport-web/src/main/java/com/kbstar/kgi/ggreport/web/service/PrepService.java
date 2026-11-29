@@ -10,8 +10,10 @@ import com.kbstar.kgi.ggreport.web.domain.BidPrep;
 import com.kbstar.kgi.ggreport.web.domain.BidPrepAttach;
 import com.kbstar.kgi.ggreport.web.domain.BidPrepLogView;
 import com.kbstar.kgi.ggreport.web.domain.BidPrepTask;
+import com.kbstar.kgi.ggreport.web.domain.BidTarget;
 import com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
+import com.kbstar.kgi.ggreport.web.config.BidTargetSettings;
 import com.kbstar.kgi.ggreport.web.dto.PrepIn;
 import com.kbstar.kgi.ggreport.web.mapper.ApprovalRequestMapper;
 import com.kbstar.kgi.ggreport.web.mapper.BidAssignmentMapper;
@@ -89,6 +91,12 @@ public class PrepService {
     private static final String START_NOT_GOAL_MSG = "올해 목표 기관만 사전준비를 시작할 수 있습니다. 먼저 이 기관을 올해 목표 기관으로 넣어 주세요(결재가 끝나면 시작할 수 있습니다).";
     private static final String START_GOAL_PENDING_MSG = "이 기관은 목표 기관 결재가 진행 중입니다. 결재가 끝난 뒤 사전준비를 시작해 주세요.";
 
+    // NEXT 125 S3b — 제안 확정에 목표 건 연결.
+    static final int TARGET_NO_MAX = 999999;
+    static final String LINK_EXPLICIT = "EXPLICIT", LINK_AUTO = "AUTO", LINK_NONE = "NONE";
+    private static final String TITLE_MSG = "공고명은 200자 이내로 적어 주세요.";
+    private static final Set<String> ABORTABLE = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(IN_PROGRESS, WRITABLE, WRITING)));
+
     /** 사전준비 시작(결재 없는 담당자 지정, 사용자 11-25 NEXT 114) — 이력 이벤트·감사 행위 코드(062 코드표 '사전준비 시작'). */
     static final String OPEN_START = "OPEN_START";
     /** 시작 알림 쪽지 종류 — 결재가 아니므로 '결재알림'과 다른 종류(결재 쪽지 끄기 스위치의 영향을 받지 않는다). */
@@ -135,11 +143,18 @@ public class PrepService {
     private final NotificationCommandService notes;
     private final PrepOpenApprovalSwitch openApproval;
     private final PrepAudit audit;
+    private final BidTargetSettings targetSettings;   // NEXT 125 S3b — multi-subject 스위치(target_no 필수 여부)
+    private final TargetLinkService links;            // NEXT 125 S3b — 목표 건 ↔ 제안 건 연결(기관 잠금 안에서 부른다)
+    private final BidTargetService targetSvc;         // NEXT 125 S3b — 입찰 대상 코드 사용 여부(codeCheck)
 
     public PrepService(PrepMapper mapper, BidAssignmentService assignments, BidAssignmentMapper assignMapper,
                        SysUserMapper users, ApprovalRequestMapper requests, BidCaseMapper bidCases,
                        BidCaseCommandService commands, ApprovalDeputyService deputies,
-                       NotificationCommandService notes, PrepOpenApprovalSwitch openApproval, PrepAudit audit) {
+                       NotificationCommandService notes, PrepOpenApprovalSwitch openApproval, PrepAudit audit,
+                       BidTargetSettings targetSettings, TargetLinkService links, BidTargetService targetSvc) {
+        this.targetSettings = targetSettings;
+        this.links = links;
+        this.targetSvc = targetSvc;
         this.deputies = deputies;
         this.notes = notes;
         this.openApproval = openApproval;
@@ -173,6 +188,7 @@ public class PrepService {
             if (b == null) { b = new HashMap<>(); stage.put(k.getBidCaseId(), b); }
             b.put(k.getColCd(), k);
         }
+        Map<String, Integer> targetOf = targetIndex(mapper.selectLinkedTargets());   // NEXT 125 S3b
         for (BidPrep p : mapper.selectList()) {
             Eval ev = evaluate(p, mapper.selectTasks(p.getBidCaseId()));
             List<String> names = new ArrayList<>();
@@ -215,6 +231,7 @@ public class PrepService {
             String rc = PrepStage5.resultCd(mk.get("RESULT"));
             m.put("result_cd", rc);                                                  // WON|LOST|UNDECIDED|null
             m.put("result_recheck", PrepStage5.R_UNDECIDED.equals(rc));              // 옛 '완료' — 담당이 선정/탈락을 다시 고름
+            m.put("target_no", targetOf.get(p.getBidCaseId()));                     // NEXT 125 S3b — 명시 연결된 살아 있는 목표 건 번호(null = 연결 없음·옛 건)
             out.add(m);
         }
         return out;
@@ -276,24 +293,49 @@ public class PrepService {
     // ── 제안 확정·취소·중단 ───────────────────────────────────────────────
 
     /**
-     * 제안 확정(2) — 영업팀·영업팀장. 기관당 활성 건 1개(기관 행 FOR UPDATE 잠금 + 존재 확인). 건이 없으면 새로 만든다.
-     * NEXT 114(사용자 11-25 0시): 결재가 끝난 올해 목표 기관만 — {@link #requireGoalTarget}. 공고 여부는 보지 않는다.
+     * 제안 확정(2) — 영업팀·영업팀장. 기관 행 FOR UPDATE 잠금 안에서 판정·쓰기(건이 없으면 새로 만든다).
+     * NEXT 125 S3b(사용자 11-26 '목표 = 입찰 건'): target_no 로 고른 목표 건 기준으로 판정하고({@link TargetLinkService#requireGoalForConfirm}),
+     * 같은 트랜잭션에서 그 목표 건에 이 건을 잇는다(목표 새 REV — 누가·화면·버튼이 행에 남는다). 스위치(multi-subject) 켜짐이면 target_no 필수.
+     * 스위치 꺼짐 = 옛 모습: 기관당 진행 중 1건(탈락·협약 완료로 끝난 건은 세지 않음, 사용자 11-26 ①), target_no 가 없으면 금고 목표·기관 단위 결재 판정({@link #requireGoalTarget}) + 자동 연결.
+     * ⚠️ X-Emp-No 자기신고 위의 업무 규칙이다(사칭 방지 아님). 오류 문구에 기관·번호·입력값을 싣지 않는다.
      */
     @Transactional
-    public Map<String, Object> confirm(SysUser me, Actor actor, PrepIn.Confirm in) {
+    public Map<String, Object> confirm(SysUser me, Actor actor, PrepIn.Confirm in, BoardUiIds.Ui ui) {
         requireSales(me);
         String inst = in == null || in.getInstitutionId() == null ? "" : in.getInstitutionId().trim();
         if (inst.isEmpty() || inst.length() > 64) {
             throw new ApiException(400, "기관을 선택하세요.");
         }
+        Integer tno = parseTargetNo(in.getTargetNo());
+        String title = BankContractRules.text(in.getBidTitle(), 200, TITLE_MSG);   // 선택 — 제어·서식 문자 400(오류에 원문 없음)
+        screenTitle(title);                                                        // security C3 — 개인정보 422 PII_BLOCKED(종류·개수만)
         if (mapper.lockInstitution(inst) == null) {
             throw ApiException.notFound("institution not found");
         }
-        if (mapper.countActiveByInstitution(inst) > 0) {
-            throw alreadyActive();
+        // ⚠️ 순서 주의: 기관 행 잠금(위) 뒤에 읽는다 — 이 위쪽에 다른 SELECT 를 끼우지 않는다(MySQL RR 첫 일관 읽기, qa P3-8).
+        boolean multi = targetSettings.isMultiSubject();
+        if (!multi && activeBlockingCount(inst) > 0) {
+            throw alreadyActive();   // 꺼짐 = 기관당 진행 중 1건(옛 모습). 탈락·협약 완료 건은 세지 않는다(재공고 확정)
         }
-        // ⚠️ 순서 주의: 기관 행 잠금(위) 뒤에 활성 건 수를 센다 — 이 위쪽에 다른 SELECT 를 끼우지 않는다(MySQL RR 첫 일관 읽기, qa P3-8).
-        requireGoalTarget(inst);   // NEXT 114 — 같은 기관 잠금 안(목표 넣기·빼기·옮기기·결재 상신·반영도 이 행을 먼저 잠근다)
+        int thisYear = LocalDate.parse(Times.todayKst()).getYear();
+        BidTarget goal = null;
+        if (tno == null) {
+            if (multi) {
+                throw coded(400, "TARGET_REQUIRED", "목표 건을 골라 제안 확정을 해 주세요.");   // security ⑤
+            }
+            requireGoalTarget(inst);   // 옛 경로(꺼짐) — 금고 목표·기관 단위 결재 중 판정(NEXT 114)
+        } else {
+            goal = links.requireGoalForConfirm(inst, tno.intValue(), thisYear);   // 올해·그 건 결재 중 아님·진행 중 건 없음(명시·추정)·협약 완료 아님
+            BidTargetKeys.requireSubjectAllowed(subjectOf(goal), true, multi);     // security C2 — 꺼짐에서 금고 밖 목표로 확정 못 함(400)
+            if (!targetSvc.codeCheck().enabled(BidSubjects.GROUP, subjectOf(goal))) {
+                throw coded(409, "ITEM_INVALID", "이 목표 건의 입찰 대상은 지금 쓸 수 없습니다.");   // security C2 — 코드표에서 꺼진 대상
+            }
+            if (multi) {
+                requireNoUnlinkedActive(inst, subjectOf(goal));
+            }
+        }
+        String subject = goal == null ? BidSubjects.MAIN_BANK : subjectOf(goal);
+        String subjectEtc = goal == null ? null : goal.getBidSubjectEtc();
         String bid = in.getBidCaseId() == null ? "" : in.getBidCaseId().trim();
         String now = Times.nowIso();
         boolean revived = false;
@@ -311,20 +353,28 @@ public class PrepService {
                     throw coded(409, "PREP_ABORTED", "중단된 건은 다시 확정할 수 없습니다. 기관만 지정해 새 건으로 확정하세요.");
                 }
                 requireNoAssignHead(bid);
+                requireCaseSubject(bid, subject, subjectEtc, actor, ui);   // 되살리기 전에(가드가 '준비 전'을 본다) — 옛 경로도 늘(security M1)
                 reviveCase(bid, me, actor, now);
                 revived = true;
             } else {
                 requireNoAssignHead(bid);
+                requireCaseSubject(bid, subject, subjectEtc, actor, ui);
             }
         } else {
-            String back = findRevivable(inst);   // 개설 전 확정 취소 건이 있으면 같은 건을 되살린다
+            String back = findRevivable(inst, goal);   // 대상·순위가 맞고 다른 목표 건에 이어지지 않은 개설 전 취소 건(qa P1-1)
             if (back != null) {
                 bid = back;
                 reviveCase(bid, me, actor, now);
                 revived = true;
             } else {
                 bid = commands.create(inst).getBidCaseId();
+                if (!BidSubjects.MAIN_BANK.equals(subject) && mapper.updateCaseSubject(bid, subject, subjectEtc) != 1) {
+                    throw new IllegalStateException("new bid case subject not set");   // 방금 만든 건(기본 MAIN_BANK) — 정상 경로에선 오지 않는다(500)
+                }
             }
+        }
+        if (title != null && mapper.updateCaseTitleIfBlank(bid, title) == 1) {   // 비어 있을 때만 — 반입 공고명을 덮지 않는다
+            audit.record(bid, "CASE_TITLE", "OK", CONFIRMED, null, actor, ui);   // 손으로 쓴 공고명의 입력자(security C3) — 같은 트랜잭션
         }
         if (!revived) {
             try {
@@ -334,11 +384,68 @@ public class PrepService {
             }
             log(bid, "CONFIRM", null, CONFIRMED, null, null, null, me, actor);
         }
+        String linkKind = LINK_NONE;
+        if (goal != null) {
+            links.link(goal, bid, mapper.selectBidSubject(bid).getBidRankCd(), actor, ui);   // 409 RANK_MISMATCH·CASE_LINKED·(미정→순위면) DUP_TARGET·SLOT_PENDING
+            linkKind = LINK_EXPLICIT;
+        } else if (links.autoLink(inst, bid, thisYear, actor, ui)) {   // 꺼짐 전용(켜짐이면 false) — 올해 금고 목표 건이 딱 하나일 때만
+            linkKind = LINK_AUTO;
+        }
+        if (!LINK_NONE.equals(linkKind)) {
+            audit.record(bid, "TARGET_LINK", "OK", CONFIRMED, linkKind, actor, ui);   // 자동/명시 구분(security ⑤) — 같은 트랜잭션, 실패하면 확정 전체가 되돌아간다
+        }
+        BidTarget linked = LINK_NONE.equals(linkKind) ? null : links.goalOfCase(inst, bid);
+        BidPrep cs = mapper.selectBidSubject(bid);
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("bid_case_id", bid);
         m.put("state_cd", CONFIRMED);
         m.put("revived", revived);
+        m.put("target_no", linked == null ? null : Integer.valueOf(linked.getTargetNo()));
+        m.put("link", linkKind);                                                        // EXPLICIT | AUTO | NONE
+        m.put("bid_title", cs == null ? null : BidSubjects.blankToNull(cs.getBidTitle()));
         return m;
+    }
+
+    /** target_no 입력 — 없으면 null, 정수 1~999999 만(문자열·소수는 400 BAD_TARGET_NO). 오류에 입력 원문을 싣지 않는다. */
+    private static Integer parseTargetNo(Object raw) {
+        if (raw == null) {
+            return null;
+        }
+        if (!(raw instanceof Integer || raw instanceof Long)) {
+            throw coded(400, "BAD_TARGET_NO", "목표 건을 다시 골라 주세요.");
+        }
+        long v = ((Number) raw).longValue();
+        if (v < 1 || v > TARGET_NO_MAX) {
+            throw coded(400, "BAD_TARGET_NO", "목표 건을 다시 골라 주세요.");
+        }
+        return Integer.valueOf((int) v);
+    }
+
+    /** 손으로 쓴 공고명의 개인정보 검사(security C3) — Pii.scan 만(전화번호·정당 금칙은 공고번호 오탐 때문에 넣지 않는다). 422 PII_BLOCKED, 종류·개수만. */
+    private static void screenTitle(String title) {
+        if (title == null) {
+            return;
+        }
+        Map<String, Integer> count = new LinkedHashMap<>();
+        for (Pii.Finding f : Pii.scan(title)) {
+            Integer n = count.get(f.getKind());
+            count.put(f.getKind(), n == null ? 1 : n + 1);
+        }
+        if (count.isEmpty()) {
+            return;
+        }
+        List<Map<String, Object>> kinds = new ArrayList<>();
+        for (Map.Entry<String, Integer> e : count.entrySet()) {
+            Map<String, Object> k = new LinkedHashMap<>();
+            k.put("kind", e.getKey());
+            k.put("count", e.getValue());
+            kinds.add(k);
+        }
+        Map<String, Object> d = new LinkedHashMap<>();
+        d.put("code", "PII_BLOCKED");
+        d.put("message", "개인정보로 보이는 값이 있어 저장하지 않았습니다. 해당 부분을 지우고 다시 입력해 주세요.");
+        d.put("kinds", kinds);
+        throw ApiException.withDetail(422, d);
     }
 
     /**
@@ -349,28 +456,38 @@ public class PrepService {
      * ⚠️ X-Emp-No 자기신고 위의 업무 규칙이다(사칭 방지 아님).
      */
     private void requireGoalTarget(String inst) {
-        requireGoalTarget(inst, false);
-    }
-
-    /** forStart=true 면 사전준비 시작(prep/start) 문구를 쓴다 — 코드·판정은 같다. */
-    private void requireGoalTarget(String inst, boolean forStart) {
-        String blocked = goalStatus(inst);
-        if (blocked == null) {
-            return;
-        }
+        String blocked = goalStatus(inst, BidSubjects.MAIN_BANK);   // 옛 경로 — 금고 목표만(S3b: 입찰 대상으로 좁힘)
         if (GOAL_CHANGE_PENDING.equals(blocked)) {
-            throw coded(409, GOAL_CHANGE_PENDING, forStart ? START_GOAL_PENDING_MSG : GOAL_PENDING_MSG);
+            throw coded(409, GOAL_CHANGE_PENDING, GOAL_PENDING_MSG);
         }
-        throw coded(409, NOT_GOAL_TARGET, forStart ? START_NOT_GOAL_MSG : NOT_GOAL_MSG);
+        if (blocked != null) {
+            throw coded(409, NOT_GOAL_TARGET, NOT_GOAL_MSG);
+        }
     }
 
-    /** 목표 조건 판정 — null=통과, NOT_GOAL_TARGET, GOAL_CHANGE_PENDING. requireGoalTarget 과 상세 응답(viewer.start_blocked_reason)이 함께 쓴다. */
-    private String goalStatus(String inst) {
+    /** 기관 단위 판정(옛 경로·이어지지 않은 옛 건) — null=통과, NOT_GOAL_TARGET, GOAL_CHANGE_PENDING. subject = 입찰 대상. */
+    private String goalStatus(String inst, String subject) {
         int year = LocalDate.parse(Times.todayKst()).getYear();
-        if (mapper.countGoalForYear(inst, year) > 0) {
+        if (mapper.countGoalForYear(inst, year, subject) > 0) {
             return mapper.countTargetPending(inst) > 0 ? GOAL_CHANGE_PENDING : null;
         }
-        return mapper.countPendingGoalForYear(inst, year) > 0 ? GOAL_CHANGE_PENDING : NOT_GOAL_TARGET;
+        return mapper.countPendingGoalForYear(inst, year, subject) > 0 ? GOAL_CHANGE_PENDING : NOT_GOAL_TARGET;
+    }
+
+    /**
+     * 사전준비 시작의 목표 조건 — null=통과, NOT_GOAL_TARGET, GOAL_CHANGE_PENDING. start(기관 잠금 안)와 상세 viewer 가 같이 쓴다.
+     * 이 건에 이어진 목표 건이 있으면 그 건 기준(올해·그 건 결재 중 아님, qa P1-2). 없는 옛 건만 기관 판정(대상 = 이 건의 대상).
+     */
+    private String startGoalStatus(BidPrep p) {
+        int year = LocalDate.parse(Times.todayKst()).getYear();
+        BidTarget g = links.goalOfCase(p.getInstitutionId(), p.getBidCaseId());
+        if (g != null) {
+            if (g.getTargetYear() == null || g.getTargetYear().intValue() != year) {
+                return NOT_GOAL_TARGET;
+            }
+            return mapper.countPendingOfTarget(p.getInstitutionId(), g.getTargetNo()) > 0 ? GOAL_CHANGE_PENDING : null;
+        }
+        return goalStatus(p.getInstitutionId(), subjectOf(p.getBidCaseId()));
     }
 
     /** F8 — 옛 직접 배정의 머리 행이 있는 건은 확정할 수 없다(개설 승인이 영구 409 가 된다). */
@@ -380,14 +497,102 @@ public class PrepService {
         }
     }
 
-    /** 그 기관의 개설 전 확정 취소 건 중 배정 이력이 없는 가장 최근 건. 없으면 null. */
-    private String findRevivable(String inst) {
+    /**
+     * 되살릴 개설 전 확정 취소 건 — 배정 이력 없음 + 다른 목표 건에 이어지지 않음 + 입찰 대상 같음(기타는 이름까지) + 금고 순위가 어긋나지 않음(qa P1-1).
+     * 옛 경로(goal == null)는 금고·순위 미정 건만(자동 연결이 순위 어긋남으로 막히지 않게). 없으면 null.
+     */
+    private String findRevivable(String inst, BidTarget goal) {
+        String subj = goal == null ? BidSubjects.MAIN_BANK : subjectOf(goal);
+        Set<String> taken = links.linkedElsewhere(inst, goal == null ? 0 : goal.getTargetNo());
         for (String c : mapper.selectRevivable(inst)) {
-            if (assignMapper.selectCase(c) == null) {
-                return c;
+            if (assignMapper.selectCase(c) != null || taken.contains(c)) {
+                continue;
             }
+            BidPrep s = mapper.selectBidSubject(c);
+            String cs = s == null || s.getBidSubjectCd() == null ? BidSubjects.MAIN_BANK : s.getBidSubjectCd();
+            if (!subj.equals(cs)) {
+                continue;
+            }
+            if (goal != null && BidSubjects.ETC.equals(subj)
+                    && !BidTargetKeys.etcKey(s.getBidSubjectEtc()).equals(BidTargetKeys.etcKey(goal.getBidSubjectEtc()))) {
+                continue;
+            }
+            String rank = s == null ? null : s.getBidRankCd();
+            if (goal == null ? rank != null : (goal.getAimRankCd() != null && rank != null && !goal.getAimRankCd().equals(rank))) {
+                continue;
+            }
+            return c;
         }
         return null;
+    }
+
+    /** 지정·되살리는 건의 대상이 목표 건과 다르면 — 반입 기본값이고 준비 전이면 한 번 바로잡고(가드 UPDATE), 아니면 409 SUBJECT_MISMATCH. */
+    private void requireCaseSubject(String bid, String subject, String etc, Actor actor, BoardUiIds.Ui ui) {
+        BidPrep s = mapper.selectBidSubject(bid);
+        String cs = s == null || s.getBidSubjectCd() == null ? BidSubjects.MAIN_BANK : s.getBidSubjectCd();
+        boolean same = subject.equals(cs) && (!BidSubjects.ETC.equals(cs)
+                || BidTargetKeys.etcKey(s.getBidSubjectEtc()).equals(BidTargetKeys.etcKey(etc)));
+        if (same) {
+            return;
+        }
+        if (mapper.updateCaseSubject(bid, subject, etc) != 1) {
+            throw coded(409, "SUBJECT_MISMATCH", "공고의 입찰 대상이 목표 건과 다릅니다.");
+        }
+        audit.record(bid, "CASE_SUBJECT", "OK", CONFIRMED, null, actor, ui);   // 건의 입찰 대상을 바꾼 사람(security C3) — 같은 트랜잭션
+    }
+
+    /** 스위치 켬 — 같은 입찰 대상에 '목표 건과 이어지지 않은' 진행 중 건(옛 확정)이 있으면 409(1·2금고로 나눈 뒤 추정이 갈려 같은 공고를 두 번 확정하지 않게). */
+    private void requireNoUnlinkedActive(String inst, String subject) {
+        for (String c : mapper.selectActiveCaseIdsByInstitution(inst)) {
+            if (PrepStage5.isFinal(stageMarks(c)) || links.goalOfCase(inst, c) != null) {
+                continue;
+            }
+            if (subject.equals(subjectOf(c))) {
+                throw coded(409, "UNLINKED_ACTIVE", "목표 건과 이어지지 않은 진행 중 제안 건이 있습니다. 입찰 현황판에서 [연결 확인]을 하거나, 끝난 건이면 제안 준비에서 중단해 주세요.");
+            }
+        }
+    }
+
+    /** 기관의 '진행 중(막는 활성)' 건 수 — 상태 6종이면서 탈락·협약 완료가 아님(PrepStage5, 사용자 11-26 ①). */
+    private int activeBlockingCount(String inst) {
+        int n = 0;
+        for (String c : mapper.selectActiveCaseIdsByInstitution(inst)) {
+            if (!PrepStage5.isFinal(stageMarks(c))) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    private Map<String, String> stageMarks(String bid) {
+        Map<String, String> m = new HashMap<>();
+        for (PrepBoardCheck k : mapper.selectStageMarksOf(bid)) {
+            m.put(k.getColCd(), k.getMarkCd());
+        }
+        return m;
+    }
+
+    private String subjectOf(String bid) {
+        BidPrep s = mapper.selectBidSubject(bid);
+        return s == null || s.getBidSubjectCd() == null ? BidSubjects.MAIN_BANK : s.getBidSubjectCd();
+    }
+
+    private static String subjectOf(BidTarget t) {
+        return t.getBidSubjectCd() == null ? BidSubjects.MAIN_BANK : t.getBidSubjectCd();
+    }
+
+    /** 입찰 없음 알림(PrepNobidService)은 금고 건에만 — 125 Q3 답 전 권장값. */
+    boolean mainSubjectCase(String bid) {
+        return BidSubjects.MAIN_BANK.equals(subjectOf(bid));
+    }
+
+    /** 건 번호 → 명시 연결된 살아 있는 목표 건 번호(NEXT 125 S3b). 목록·현황판이 같이 쓴다. */
+    static Map<String, Integer> targetIndex(List<BidTarget> linked) {
+        Map<String, Integer> m = new HashMap<>();
+        for (BidTarget t : linked) {
+            m.put(t.getBidCaseId(), Integer.valueOf(t.getTargetNo()));
+        }
+        return m;
     }
 
     /** CANCELLED(개설 전) → CONFIRMED. 같은 BID_CASE 를 되살리고 이력(CONFIRM, CANCELLED→CONFIRMED)을 남긴다. */
@@ -398,16 +603,26 @@ public class PrepService {
         log(bid, "CONFIRM", CANCELLED, CONFIRMED, null, null, null, me, actor);
     }
 
-    /** 확정 취소(3) — 확정한 사람 또는 그 팀의 영업팀장, CONFIRMED 에서만. 개설 대기면 409 OPEN_PENDING(먼저 회수). 사유 1~200자. */
+    /**
+     * 확정 취소(3) — 확정한 사람 또는 그 팀의 영업팀장, CONFIRMED 에서만. 개설 대기면 409 OPEN_PENDING(먼저 회수). 사유 1~200자.
+     * NEXT 125 S3b: 잠금 순서 = 건 → 기관(start 와 같다). 상태가 맞지 않으면 기관을 잠그기 전에 끝낸다(확정·되살리기와 엇갈리지 않게).
+     * 확정 취소는 늘 목표 건 연결을 푼다(되살릴 때 다른 목표 건과 엇갈리지 않게, security ①) — 같은 트랜잭션의 목표 새 REV.
+     */
     @Transactional
-    public Map<String, Object> unconfirm(SysUser me, Actor actor, String bidCaseId, PrepIn.Reason in) {
+    public Map<String, Object> unconfirm(SysUser me, Actor actor, String bidCaseId, PrepIn.Reason in, BoardUiIds.Ui ui) {
         requireSales(me);
-        BidPrep p = require(bidCaseId);
+        BidPrep p = bidCaseId == null || bidCaseId.isEmpty() || bidCaseId.length() > 64 ? null : mapper.lockPrep(bidCaseId);   // 첫 DB 문장 = 건 잠금
+        if (p == null) {
+            throw ApiException.notFound("prep not found");
+        }
         if (OPEN_PENDING.equals(p.getStateCd())) {
             throw coded(409, "OPEN_PENDING", "개설 신청이 진행 중입니다. 먼저 신청을 회수하세요.");
         }
         if (!CONFIRMED.equals(p.getStateCd())) {
             throw stateChanged();
+        }
+        if (mapper.lockInstitution(p.getInstitutionId()) == null) {
+            throw ApiException.notFound("prep not found");
         }
         if (!hasUnconfirmAuthority(me, p, ownTeamLead(me, p))) {   // 팀장은 자기 팀 건만(사용자 11-27) — 확정됨 건의 팀 = 확정자의 팀
             throw new ApiException(403, "확정한 사람 또는 그 팀의 영업팀장만 확정을 취소할 수 있습니다.");
@@ -415,6 +630,9 @@ public class PrepService {
         String reason = BoardMaterialService.checkedText(in == null ? null : in.getReason(), 200, "사유", true);
         requireTransit(mapper.transit(bidCaseId, CONFIRMED, CANCELLED, me.getEmpNo(), Times.nowIso()));
         log(bidCaseId, "UNCONFIRM", CONFIRMED, CANCELLED, null, null, reason, me, actor);
+        if (links.unlinkOnEnd(p.getInstitutionId(), bidCaseId, actor, ui) > 0) {
+            audit.record(bidCaseId, "TARGET_UNLINK", "OK", CONFIRMED, null, actor, ui);   // 감사 대칭(security) — 같은 트랜잭션
+        }
         return stateOut(bidCaseId, CANCELLED);
     }
 
@@ -423,12 +641,18 @@ public class PrepService {
      * 활성 담당 배정은 전부 해제한다(ACTIVE_YN=0, RELEASED_BY/AT, 배정 이력 RELEASE 행 — 쓰기 권한 회수, 사용자 결정 2026-11-11). 행은 지우지 않는다.
      * 대기 중이던 담당자 변경 신청은 GROUP_VER 증가로 무효가 된다(승인하면 409 GROUP_VER_CHANGED). 과제 행·작업(TASKS)은 그대로 둔다(기록 보존).
      * TODO: 작성 중(WRITING)에 만든 세 팀 작업·이사회 제출 대기 신청의 정리는 후속.
+     * NEXT 125 S3b: 잠금 순서 = 건 → 기관(중단할 수 없는 상태면 기관을 잠그지 않는다). 탈락·협약 완료로 끝나지 않은 건만 목표 건 연결을 푼다
+     * (끝난 건은 연결을 남겨 성과 근거·GOAL_CONTRACTED 를 지킨다. 개설 뒤 중단 건은 되살릴 수 없어 엇갈리지 않는다).
      */
     @Transactional
-    public Map<String, Object> abort(SysUser me, Actor actor, String bidCaseId, PrepIn.Reason in) {
+    public Map<String, Object> abort(SysUser me, Actor actor, String bidCaseId, PrepIn.Reason in, BoardUiIds.Ui ui) {
         if (!isLead(me)) {
             throw new ApiException(403, "중단은 영업팀장만 할 수 있습니다.");
         }
+        BidPrep lk = bidCaseId == null || bidCaseId.isEmpty() || bidCaseId.length() > 64 ? null : mapper.lockPrep(bidCaseId);   // 첫 DB 문장 = 건 잠금(건 → 기관)
+        if (lk != null && ABORTABLE.contains(lk.getStateCd()) && mapper.lockInstitution(lk.getInstitutionId()) == null) {
+            throw ApiException.notFound("prep not found");
+        }   // 중단할 수 없는 상태면 기관을 잠그지 않는다 — 아래 판정이 그대로 404·403·409 를 낸다(되살리기와 엇갈리지 않게)
         BidPrep p = visible(me, bidCaseId);   // 다른 팀 진행 중 건은 없는 건과 같은 404(열람 규칙 11-27)
         if (!assignments.leadsCaseTeam(me, p)) {   // 사용자 11-27 — 중단은 이 건 팀의 영업팀장만(확정됨처럼 볼 수는 있는 건은 403)
             throw new ApiException(403, "중단은 이 건 팀의 영업팀장만 할 수 있습니다.");
@@ -454,6 +678,9 @@ public class PrepService {
             }
         }
         mapper.bumpAssignVersion(bidCaseId, me.getEmpNo(), now);
+        if (!PrepStage5.isFinal(stageMarks(bidCaseId)) && links.unlinkOnEnd(p.getInstitutionId(), bidCaseId, actor, ui) > 0) {
+            audit.record(bidCaseId, "TARGET_UNLINK", "OK", p.getStateCd(), null, actor, ui);   // 감사 대칭(security) — 같은 트랜잭션
+        }
         return stateOut(bidCaseId, CANCELLED);
     }
 
@@ -573,7 +800,10 @@ public class PrepService {
         if (mapper.lockInstitution(p.getInstitutionId()) == null) {
             throw ApiException.notFound("prep not found");
         }
-        requireGoalTarget(p.getInstitutionId(), true);
+        String blocked = startGoalStatus(p);   // NEXT 125 S3b — 이어진 목표 건 기준(qa P1-2), 없는 옛 건은 기관 판정(이 건의 대상)
+        if (blocked != null) {
+            throw coded(409, blocked, GOAL_CHANGE_PENDING.equals(blocked) ? START_GOAL_PENDING_MSG : START_NOT_GOAL_MSG);
+        }
         List<String> targets = assignments.validateTargets(in == null ? null : in.getEmpNos());
         String note = BoardMaterialService.checkedText(in == null ? null : in.getComment(), 200, "의견", false);
         Set<String> notifyTo = startNotifyTargets(me, p, targets);   // 못 정하면 409 — 쓰기 전에 끝낸다
@@ -1439,7 +1669,7 @@ public class PrepService {
         viewer.put("can_unconfirm", canUnconfirm(me, p, teamLead));   // 입찰 없음 알림(PrepNobidService)과 같은 함수(security 11-19 중-1)
         viewer.put("can_request_open", CONFIRMED.equals(p.getStateCd()) && isSales(me) && openApproval.isOn());   // 옛 흐름(스위치 켬)만
         boolean startBase = CONFIRMED.equals(p.getStateCd()) && !openApproval.isOn() && hasStartAuthority(me, p);   // 사용자 11-25
-        String startBlocked = startBase ? goalStatus(p.getInstitutionId()) : null;   // 상태·스위치·권한은 맞는데 목표 조건만 막을 때만 값
+        String startBlocked = startBase ? startGoalStatus(p) : null;   // 상태·스위치·권한은 맞는데 목표 조건만 막을 때만 값
         viewer.put("can_start_prep", startBase && startBlocked == null);
         viewer.put("start_blocked_reason", startBlocked);   // NOT_GOAL_TARGET | GOAL_CHANGE_PENDING | null
         viewer.put("can_withdraw_open", openRequester);

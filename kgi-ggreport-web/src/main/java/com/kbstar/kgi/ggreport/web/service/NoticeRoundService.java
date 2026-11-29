@@ -224,7 +224,7 @@ public class NoticeRoundService {
             out.put("rev_no", curRev);
             return out;
         }
-        List<String> active = preps.selectActiveStatesByInstitution(inst);
+        List<String> active = preps.selectActiveMainStatesByInstitution(inst);   // NEXT 125 S3b — 금고 건만
         String activeState = active.isEmpty() ? null : active.get(0);
         if (NoticeRoundRules.ends(p.status) && activeState != null && !NoticeUiIds.SAVE_CONFIRMED.equals(ui.getButton())) {
             Map<String, Object> d = new LinkedHashMap<String, Object>();

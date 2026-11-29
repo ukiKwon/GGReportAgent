@@ -1,6 +1,7 @@
 package com.kbstar.kgi.ggreport.web.mapper;
 
 import com.kbstar.kgi.ggreport.web.domain.BidPrep;
+import com.kbstar.kgi.ggreport.web.domain.BidTarget;
 import com.kbstar.kgi.ggreport.web.domain.BidPrepAttach;
 import com.kbstar.kgi.ggreport.web.domain.BidPrepLogView;
 import com.kbstar.kgi.ggreport.web.domain.BidPrepTask;
@@ -43,13 +44,28 @@ public interface PrepMapper {
     List<String> selectActiveCaseIdsByInstitution(@Param("institutionId") String institutionId);
 
     /** NEXT 114 — 그 해 살아 있는 목표 기록 수(최신 REV 가 CANCEL 아님, KIND_CD='GOAL'). 제안 확정 조건 — 기관 잠금 뒤에 부른다. */
-    int countGoalForYear(@Param("institutionId") String institutionId, @Param("year") int year);
+    int countGoalForYear(@Param("institutionId") String institutionId, @Param("year") int year, @Param("subject") String subject);
 
     /** NEXT 114 — 그 기관에 결재 중(PENDING)인 목표 변경 항목 수(동작 무관). BidTargetMapper.countPendingByInst 와 같은 문장. */
     int countTargetPending(@Param("institutionId") String institutionId);
 
     /** NEXT 114 — 그 해 목표가 되려고 결재 중인 항목 수(ADD·TO_GOAL·EDIT 중 TO_YEAR = year). BidTargetService.pendingGoalItems 와 같은 판정. */
-    int countPendingGoalForYear(@Param("institutionId") String institutionId, @Param("year") int year);
+    int countPendingGoalForYear(@Param("institutionId") String institutionId, @Param("year") int year, @Param("subject") String subject);
+
+    /** NEXT 125 S3b — 그 목표 건의 결재 중 항목 수(시작 판정, 건 단위). */
+    int countPendingOfTarget(@Param("institutionId") String institutionId, @Param("targetNo") int targetNo);
+
+    /** NEXT 125 S3b — 명시 연결된 살아 있는 목표 건(기관·번호·연도·건). */
+    List<BidTarget> selectLinkedTargets();
+
+    /** NEXT 125 S3b — 금고(MAIN_BANK) 건만의 활성 상태(최근 갱신 순). */
+    List<String> selectActiveMainStatesByInstitution(@Param("institutionId") String institutionId);
+
+    /** NEXT 125 S3b — 건의 입찰 대상 한 번 바로잡기(가드 — 0행이면 바꾸지 않음). */
+    int updateCaseSubject(@Param("bidCaseId") String bidCaseId, @Param("subject") String subject, @Param("etc") String etc);
+
+    /** NEXT 125 S3b — 공고명, 비어 있을 때만. */
+    int updateCaseTitleIfBlank(@Param("bidCaseId") String bidCaseId, @Param("title") String title);
 
     int insertPrep(@Param("bidCaseId") String bidCaseId, @Param("institutionId") String institutionId,
                    @Param("stateCd") String stateCd, @Param("by") String by, @Param("now") String now);

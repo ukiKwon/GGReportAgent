@@ -279,6 +279,16 @@ public class PrepNobidApiTest {
         assertEquals("NONE", n.path("tidy_action").asText());
     }
 
+    /** NEXT 125 S3b(qa P2-3) — 입찰 없음 알림은 금고(MAIN_BANK) 건에만. 법인카드 건에는 같은 기관의 입찰 없음 회차가 있어도 알림이 없다(Q3 답 전 권장값). */
+    @Test
+    public void 금고_밖_건에는_입찰_없음_알림이_없다() throws Exception {
+        jdbc.update("INSERT INTO BID_CASES (BID_CASE_ID, INSTITUTION_ID, BID_SUBJECT_CD) VALUES (?, ?, 'CORP_CARD')", BID, INST);
+        prep(BID, "IN_PROGRESS", SALES2);
+        assign(BID, SALES);
+        noBidRound();
+        assertNone(notice(SALES, BID));
+    }
+
     @Test
     public void 회차가_없으면_대상_아님() throws Exception {
         prep(BID, "IN_PROGRESS", SALES);

@@ -403,6 +403,19 @@ public class NoticeRoundApiTest {
         assertEquals(1, count("SELECT ACTIVE_PREP FROM NOTICE_ROUND_LOG WHERE INSTITUTION_ID = ?", INST));
     }
 
+    /** NEXT 125 S3b — 진행 중 제안 확인은 금고(MAIN_BANK) 건만 본다. 법인카드 건만 진행 중이면 입찰 없음도 확인 없이 저장된다. */
+    @Test
+    public void 법인카드_건만_진행_중이면_입찰_없음은_확인_없이_저장된다() throws Exception {
+        jdbc.update("INSERT INTO BID_CASES (BID_CASE_ID, INSTITUTION_ID, BID_SUBJECT_CD) VALUES ('nr-corp-case', ?, 'CORP_CARD')", INST);
+        jdbc.update("INSERT INTO BID_PREP (BID_CASE_ID, INSTITUTION_ID, STATE_CD, CONFIRMED_BY, CONFIRMED_AT, OPENED_BY, OPENED_AT,"
+                + " UPDATED_BY, UPDATED_AT) VALUES ('nr-corp-case', ?, 'IN_PROGRESS', '3918264', '2026-11-18T09:00:00+09:00',"
+                + " '2674805', '2026-11-18T10:00:00+09:00', '3918264', '2026-11-18T09:00:00+09:00')", INST);
+        MvcResult r = save(SALES, "save", INST, noBid());
+        assertEquals(201, r.getResponse().getStatus());
+        assertFalse(text(r).contains("ACTIVE_PREP_CONFIRM_REQUIRED"));
+        assertEquals(0, count("SELECT ACTIVE_PREP FROM NOTICE_ROUND_LOG WHERE INSTITUTION_ID = ?", INST));
+    }
+
     // ── 회차 닫힘 ────────────────────────────────────────────────────────
 
     @Test

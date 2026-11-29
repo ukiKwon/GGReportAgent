@@ -68,9 +68,11 @@
 
   <!-- NEXT 114(사용자 11-25 0시) 제안 확정 조건 — 셋 다 lockInstitution 뒤에 부른다. flushCache: 같은 세션의 앞 결과를 다시 쓰지 않는다. -->
   <!-- 현황판 목표 줄(BidTargetMapper.selectActiveByYear)과 같은 판정 — 자동 이월(CARRY)·옮기기(MOVE) 포함. -->
+  <!-- NEXT 125 S3b — countGoalForYear·countPendingGoalForYear 는 옛 경로(target_no 없음)·이어지지 않은 옛 건의 시작 판정 전용, subject = 입찰 대상. -->
   <select id="countGoalForYear" resultType="int" flushCache="true">
     SELECT COUNT(*) FROM INST_BID_TARGET b
      WHERE b.INSTITUTION_ID = #{institutionId} AND b.KIND_CD = 'GOAL' AND b.TARGET_YEAR = #{year} AND b.ACTION_CD &lt;&gt; 'CANCEL'
+       AND b.BID_SUBJECT_CD = #{subject}
        AND NOT EXISTS (SELECT 1 FROM INST_BID_TARGET n
                         WHERE n.INSTITUTION_ID = b.INSTITUTION_ID AND n.TARGET_NO = b.TARGET_NO AND n.REV_NO &gt; b.REV_NO)
   </select>
@@ -81,8 +83,43 @@
   <select id="countPendingGoalForYear" resultType="int" flushCache="true">
     SELECT COUNT(*) FROM INST_BID_TARGET_REQ_ITEM x JOIN APPROVAL_REQUEST r ON r.REQ_ID = x.REQ_ID
      WHERE x.INSTITUTION_ID = #{institutionId} AND r.STATUS = 'PENDING'
-       AND x.OP_CD IN ('ADD', 'TO_GOAL', 'EDIT') AND x.TO_YEAR = #{year}
+       AND x.OP_CD IN ('ADD', 'TO_GOAL', 'EDIT') AND x.TO_YEAR = #{year} AND x.BID_SUBJECT_CD = #{subject}
   </select>
+
+  <!-- NEXT 125 S3b — 시작 판정(건 단위): 그 목표 건의 결재 중 항목 수. BidTargetMapper.countPendingByTarget 과 같은 문장. -->
+  <select id="countPendingOfTarget" resultType="int" flushCache="true">
+    SELECT COUNT(*) FROM INST_BID_TARGET_REQ_ITEM x JOIN APPROVAL_REQUEST r ON r.REQ_ID = x.REQ_ID
+     WHERE x.INSTITUTION_ID = #{institutionId} AND x.TARGET_NO = #{targetNo} AND r.STATUS = 'PENDING'
+  </select>
+
+  <!-- NEXT 125 S3b — 명시 연결된 살아 있는 목표 건(최신 REV, GOAL, CANCEL 아님) → 건 번호. /preps·/prep-board 의 target_no·중복 제거 열쇠. -->
+  <select id="selectLinkedTargets" resultType="BidTarget" flushCache="true">
+    SELECT b.INSTITUTION_ID, b.TARGET_NO, b.TARGET_YEAR, b.BID_CASE_ID FROM INST_BID_TARGET b
+     WHERE b.BID_CASE_ID IS NOT NULL AND b.KIND_CD = 'GOAL' AND b.ACTION_CD &lt;&gt; 'CANCEL'
+       AND NOT EXISTS (SELECT 1 FROM INST_BID_TARGET n
+                        WHERE n.INSTITUTION_ID = b.INSTITUTION_ID AND n.TARGET_NO = b.TARGET_NO AND n.REV_NO &gt; b.REV_NO)
+  </select>
+
+  <!-- NEXT 125 S3b(qa P2-3) — 금고(MAIN_BANK) 건만의 활성 상태(공고 종료·입찰 없음 판단은 금고 주기). 건 행이 없으면 금고로 본다(옛 시드). -->
+  <select id="selectActiveMainStatesByInstitution" resultType="string" flushCache="true">
+    SELECT p.STATE_CD FROM BID_PREP p LEFT JOIN BID_CASES c ON c.BID_CASE_ID = p.BID_CASE_ID
+     WHERE p.INSTITUTION_ID = #{institutionId} AND COALESCE(c.BID_SUBJECT_CD, 'MAIN_BANK') = 'MAIN_BANK'
+       AND p.STATE_CD IN ('CONFIRMED', 'OPEN_PENDING', 'IN_PROGRESS', 'APPROVAL_PENDING', 'WRITABLE', 'WRITING')
+     ORDER BY p.UPDATED_AT DESC
+  </select>
+
+  <!-- NEXT 125 S3b(qa P2-4, security ⑦) — 건의 입찰 대상 한 번 바로잡기. 반입 기본값(MAIN_BANK·이름 없음)이고 준비 전(사전준비 행 없음 또는 개설 전 취소)일 때만 1행. -->
+  <update id="updateCaseSubject">
+    UPDATE BID_CASES SET BID_SUBJECT_CD = #{subject}, BID_SUBJECT_ETC = #{etc,jdbcType=VARCHAR}
+     WHERE BID_CASE_ID = #{bidCaseId} AND BID_SUBJECT_CD = 'MAIN_BANK' AND BID_SUBJECT_ETC IS NULL
+       AND NOT EXISTS (SELECT 1 FROM BID_PREP p WHERE p.BID_CASE_ID = #{bidCaseId}
+                        AND (p.STATE_CD &lt;&gt; 'CANCELLED' OR p.OPENED_AT IS NOT NULL))
+  </update>
+
+  <!-- NEXT 125 S3b — 공고명(직접 확정 손 입력). 비어 있을 때만(반입 공고명을 덮지 않는다). -->
+  <update id="updateCaseTitleIfBlank">
+    UPDATE BID_CASES SET TITLE = #{title} WHERE BID_CASE_ID = #{bidCaseId} AND (TITLE IS NULL OR TITLE = '')
+  </update>
 
   <insert id="insertPrep">
     INSERT INTO BID_PREP (BID_CASE_ID, INSTITUTION_ID, STATE_CD, CONFIRMED_BY, CONFIRMED_AT, UPDATED_BY, UPDATED_AT)
@@ -223,7 +260,7 @@
 
   <!-- NEXT 125 1단계: 입찰 대상(064)·공고명. BidPrep 모양으로 다섯 칸만 채운다. 양쪽 방언 같은 문장. -->
   <select id="selectBidSubject" resultType="BidPrep">
-    SELECT b.BID_CASE_ID, b.BID_SUBJECT_CD, b.BID_SUBJECT_ETC, sc.CODE_NAME AS BID_SUBJECT_CODE_NAME, b.TITLE AS BID_TITLE
+    SELECT b.BID_CASE_ID, b.BID_SUBJECT_CD, b.BID_SUBJECT_ETC, sc.CODE_NAME AS BID_SUBJECT_CODE_NAME, b.TITLE AS BID_TITLE, b.BID_RANK_CD AS BID_RANK_CD
       FROM BID_CASES b
       LEFT JOIN COMMON_CODE sc ON sc.CODE_GROUP = 'BID_SUBJECT' AND sc.CODE = b.BID_SUBJECT_CD
      WHERE b.BID_CASE_ID = #{bidCaseId}

@@ -208,7 +208,7 @@ public class PrepAuditIsolationTest {
     @Test
     public void 확정이_409로_거절돼도_감사가_터지면_원래_409가_나가고_WARN_한_줄() throws Exception {
         ApiException original = api(409);
-        when(prep.confirm(any(), any(), any())).thenThrow(original);
+        when(prep.confirm(any(), any(), any(), any())).thenThrow(original);
 
         try {
             prepCtl.confirm(confirmBody(), req());
@@ -225,7 +225,7 @@ public class PrepAuditIsolationTest {
     @Test
     public void 확정에서_서비스가_403이면_감사가_터져도_403이_그대로이고_접근이력_DENIED_기록은_유지된다() throws Exception {
         ApiException original = api(403);
-        when(prep.confirm(any(), any(), any())).thenThrow(original);
+        when(prep.confirm(any(), any(), any(), any())).thenThrow(original);
 
         assertThrowsSame(original, () -> prepCtl.confirm(confirmBody(), req()));
 
@@ -241,7 +241,7 @@ public class PrepAuditIsolationTest {
         assertThrowsSame(inactive, () -> prepCtl.confirm(confirmBody(), req()));
 
         verify(audit).record(eq(BID), eq("CONFIRM"), eq("DENIED"), any(), isNull(), isNull(), any(), any());
-        verify(prep, never()).confirm(any(), any(), any());
+        verify(prep, never()).confirm(any(), any(), any(), any());
         assertOneWarn("사전준비 실패 감사를 남기지 못했다", "action=CONFIRM", "DENIED");
     }
 
@@ -281,7 +281,7 @@ public class PrepAuditIsolationTest {
     @Test
     public void 확정취소가_서비스_403이면_감사가_터져도_403이_그대로다() throws Exception {
         ApiException denied = api(403);
-        when(prep.unconfirm(any(), any(), eq(BID), any())).thenThrow(denied);
+        when(prep.unconfirm(any(), any(), eq(BID), any(), any())).thenThrow(denied);
 
         assertThrowsSame(denied, () -> prepCtl.unconfirm(BID, new PrepIn.Reason(), req()));
 
@@ -316,7 +316,7 @@ public class PrepAuditIsolationTest {
         PrepController ctl = new PrepController(prep, attach, approvals, ok, guard, mock(PrepNobidService.class), mock(PrepScriptService.class),
                 mock(BoardMaterialAudit.class), mock(com.kbstar.kgi.ggreport.web.service.PrepSubmitDocService.class));
         ApiException original = api(409);
-        when(prep.confirm(any(), any(), any())).thenThrow(original);
+        when(prep.confirm(any(), any(), any(), any())).thenThrow(original);
 
         assertThrowsSame(original, () -> ctl.confirm(confirmBody(), req()));
 
@@ -329,7 +329,7 @@ public class PrepAuditIsolationTest {
     public void 확정_성공_줄의_감사가_터지면_성공_응답은_나가지_않고_감사_예외가_올라간다_의도된_동작() throws Exception {
         Map<String, Object> out = new HashMap<>();
         out.put("bid_case_id", BID);
-        when(prep.confirm(any(), any(), any())).thenReturn(out);
+        when(prep.confirm(any(), any(), any(), any())).thenReturn(out);
 
         try {
             prepCtl.confirm(confirmBody(), req());
@@ -359,7 +359,7 @@ public class PrepAuditIsolationTest {
     @Test
     public void 확정_409에서_실패감사용_상태조회까지_터져도_원래_409가_나간다() throws Exception {
         ApiException original = api(409);
-        when(prep.confirm(any(), any(), any())).thenThrow(original);
+        when(prep.confirm(any(), any(), any(), any())).thenThrow(original);
         when(prep.stateOf(any())).thenThrow(new IllegalArgumentException("db down"));
 
         assertThrowsSame(original, () -> prepCtl.confirm(confirmBody(), req()));
@@ -371,7 +371,7 @@ public class PrepAuditIsolationTest {
     @Test
     public void 확정_서비스_DB오류는_ERROR로_감사하려다_터져도_원래_예외가_나간다() throws Exception {
         IllegalArgumentException dbError = new IllegalArgumentException("db down");
-        when(prep.confirm(any(), any(), any())).thenThrow(dbError);
+        when(prep.confirm(any(), any(), any(), any())).thenThrow(dbError);
 
         assertThrowsSame(dbError, () -> prepCtl.confirm(confirmBody(), req()));
 
@@ -526,7 +526,7 @@ public class PrepAuditIsolationTest {
     @Test
     public void 확정_본문_건번호가_형식_밖이면_NONE으로_감사하고_상태조회_없이_원래_409가_나간다() throws Exception {
         ApiException original = api(409);
-        when(prep.confirm(any(), any(), any())).thenThrow(original);
+        when(prep.confirm(any(), any(), any(), any())).thenThrow(original);
         PrepIn.Confirm body = new PrepIn.Confirm();
         body.setBidCaseId("a b<");   // [A-Za-z0-9._-]{1,64} 밖 → caseKey = NONE
 

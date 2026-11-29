@@ -140,7 +140,7 @@ public class PrepNobidService {
 
     /** 활성 건 + 그 기관의 입찰 없음 닫힌 마지막 회차 + 기관 자료가 넘어가지 않음. 아니면 null. */
     private NoticeRoundView currentNoBid(BidPrep p) {
-        if (!ACTIVE_STATES.contains(p.getStateCd())) {
+        if (!ACTIVE_STATES.contains(p.getStateCd()) || !prep.mainSubjectCase(p.getBidCaseId())) {   // NEXT 125 S3b — '입찰 없음' 알림은 금고 건만(Q3 답 전)
             return null;
         }
         List<NoticeRoundView> rows = rounds.selectClosedNoBidOne(p.getInstitutionId());
