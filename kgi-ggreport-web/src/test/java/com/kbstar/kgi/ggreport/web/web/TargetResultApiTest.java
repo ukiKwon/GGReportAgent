@@ -373,4 +373,28 @@ public class TargetResultApiTest {
         assertEquals(0, now.path("summary").path("removed_n").asInt());
         assertEquals(0, now.path("items").size());
     }
+
+    // ── 072: 수의계약은 '입찰 없음'을 끝남 근거로 보지 않는다(TargetResultService :94) ──
+    private void noBidRound() {
+        jdbc.update("INSERT INTO NOTICE_ROUND (INSTITUTION_ID, ROUND_SEQ, SOURCE_CD, ANCHOR_LAST_BID, OPENED_AT, OPENED_BY)"
+                + " VALUES ('jongno', 1, 'INST_DATA', NULL, '2026-01-01T00:00:00+09:00', '3918264')");
+        jdbc.update("INSERT INTO NOTICE_ROUND_LOG (INSTITUTION_ID, ROUND_SEQ, REV_NO, STATUS_CD, HANDLER_EMP_NO, HANDLER_NAME, SCREEN_ID, BUTTON_ID, HANDLED_AT)"
+                + " VALUES ('jongno', 1, 1, 'NO_BID', '3918264', '김영업', 'bid_notice', 'save', ?)", Times.todayKst() + "T09:00:00+09:00");
+        jdbc.update("UPDATE NOTICE_ROUND SET CLOSED_AT='2026-11-17T00:00:00+09:00', CLOSE_REASON_CD='NO_BID', CLOSED_BY='3918264'"
+                + " WHERE INSTITUTION_ID='jongno' AND ROUND_SEQ=1");
+    }
+
+    @Test public void 수의계약_목표는_입찰_없음이어도_성과_끝남_근거_없음() throws Exception {   // 072
+        final int Y = y();
+        noBidRound();
+        target(1, 1, "SAVE", "GOAL", Y, "NEW", null, null);
+        JsonNode bid = report(Y).path("items").get(0);   // 입찰 구분 — 입찰 없음 근거가 걸린다
+        assertTrue(bid.path("no_bid").asBoolean());
+        assertEquals("NOTICE_NO_BID", bid.path("bid_basis").path("basis_cd").asText());
+        jdbc.update("DELETE FROM INST_BID_TARGET");
+        target(1, 1, "SAVE", "GOAL", Y, "NEW_PRIVATE", null, null);
+        JsonNode pri = report(Y).path("items").get(0);   // 수의계약 — 같은 회차여도 근거 없음
+        assertTrue(pri.path("bid_basis").isNull());
+        assertFalse(pri.path("no_bid").asBoolean());
+    }
 }

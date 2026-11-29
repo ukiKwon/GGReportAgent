@@ -697,6 +697,77 @@ public class TargetChangeApiTest {
         assertEquals(1, count("SELECT COUNT(*) FROM INST_BID_TARGET WHERE INSTITUTION_ID='nowon' AND REV_NO=2 AND KIND_CD='GOAL' AND TAG_CD='RETAIN_PRIVATE'"));   // 반영은 행의 구분을 그대로 잇는다
     }
 
+    @Test public void TO_GOAL_올해_수의계약_관심행은_입찰_없음이어도_경고_NO_BID_PRIVATE() throws Exception {   // 072 qa P2 — warnFor(:268)·승인 closedCheck(:435)
+        baseSeed();
+        target("jongno", 1, 1, "SAVE", "WATCH", null, null);
+        jdbc.update("UPDATE INST_BID_TARGET SET TAG_CD='NEW_PRIVATE' WHERE INSTITUTION_ID='jongno' AND TARGET_NO=1");
+        noBidRoundJongno();
+        final int Y = y();
+        MvcResult r = change(SALES, req("올해 목표로", item("jongno", "TO_GOAL", "target_no", 1, "base_rev_no", 1, "target_year", Y)));
+        assertEquals(raw(r), 200, status(r));
+        long id = json(r).path("request").path("req_id").asLong();
+        assertEquals(1, count("SELECT COUNT(*) FROM INST_BID_TARGET_REQ_ITEM WHERE REQ_ID=? AND WARN_CD='NO_BID_PRIVATE' AND TAG_CD='NEW_PRIVATE'", id));
+        assertEquals("NO_BID_PRIVATE", json(r).path("request").path("target_items").get(0).path("warn_cd").asText());
+        MvcResult d = decide(LEAD, id, "APPROVE", null);
+        assertEquals(raw(d), 200, status(d));
+        assertEquals(1, count("SELECT COUNT(*) FROM INST_BID_TARGET WHERE INSTITUTION_ID='jongno' AND REV_NO=2 AND KIND_CD='GOAL' AND TARGET_YEAR=? AND TAG_CD='NEW_PRIVATE'", Y));
+    }
+
+    @Test public void TO_GOAL_올해_입찰_구분_관심행은_입찰_없음이면_상신도_승인도_409_INST_BID_CLOSED() throws Exception {   // 072 qa P2
+        baseSeed();
+        target("jongno", 1, 1, "SAVE", "WATCH", null, null);   // 구분 NEW(입찰)
+        final int Y = y();
+        // 상신 단계 — 입찰 없음 근거가 있으면 막힌다
+        noBidRoundJongno();
+        MvcResult bad = change(SALES, req("올해 목표로", item("jongno", "TO_GOAL", "target_no", 1, "base_rev_no", 1, "target_year", Y)));
+        assertEquals(raw(bad), 409, status(bad));
+        assertEquals("INST_BID_CLOSED", code(bad));
+        assertEquals(0, count("SELECT COUNT(*) FROM APPROVAL_REQUEST WHERE REQ_TYPE='TARGET_CHANGE'"));
+        // 승인 단계 — 근거가 없을 때 상신해 두고, 그 뒤 입찰 없음 회차가 생기면 승인에서 막힌다
+        jdbc.update("DELETE FROM NOTICE_ROUND_LOG WHERE INSTITUTION_ID='jongno'");
+        jdbc.update("DELETE FROM NOTICE_ROUND WHERE INSTITUTION_ID='jongno'");
+        MvcResult ok = change(SALES, req("올해 목표로", item("jongno", "TO_GOAL", "target_no", 1, "base_rev_no", 1, "target_year", Y)));
+        assertEquals(raw(ok), 200, status(ok));
+        long id = json(ok).path("request").path("req_id").asLong();
+        noBidRoundJongno();
+        MvcResult d = decide(LEAD, id, "APPROVE", null);
+        assertEquals(raw(d), 409, status(d));
+        assertEquals("INST_BID_CLOSED", code(d));
+        assertEquals(0, count("SELECT COUNT(*) FROM INST_BID_TARGET WHERE INSTITUTION_ID='jongno' AND REV_NO=2"));
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test public void 일괄_EDIT_같은해_수의계약에서_입찰로_되돌리면_409_상신도_승인도() throws Exception {   // 072 qa P2 — planItem(:240-243)·승인 재검사(:412-414)
+        baseSeed();
+        target("jongno", 1, 1, "SAVE", "GOAL", y(), null);
+        jdbc.update("UPDATE INST_BID_TARGET SET TAG_CD='NEW_PRIVATE' WHERE INSTITUTION_ID='jongno' AND TARGET_NO=1");
+        final int Y = y();
+        Map<String, Object> flip = item("jongno", "EDIT", "target_no", 1, "base_rev_no", 1, "target_year", Y, "tag_cd", "NEW");
+        Map<String, Object> cancel = item("jung", "CANCEL", "target_no", 1, "base_rev_no", 1, "cancel_reason_cd", "DROPPED");   // 섞어서 결재로 보낸다(구분만 고치기는 바로 반영이라 승인이 없다)
+        // 상신 단계
+        noBidRoundJongno();
+        MvcResult bad = change(SALES, req("정리", flip, cancel));
+        assertEquals(raw(bad), 409, status(bad));
+        assertEquals("INST_BID_CLOSED", code(bad));
+        assertEquals(0, count("SELECT COUNT(*) FROM APPROVAL_REQUEST WHERE REQ_TYPE='TARGET_CHANGE'"));
+        MvcResult badDirect = change(SALES, req(null, flip));   // 바로 반영 경로도 같은 검사
+        assertEquals(raw(badDirect), 409, status(badDirect));
+        assertEquals("INST_BID_CLOSED", code(badDirect));
+        // 승인 단계
+        jdbc.update("DELETE FROM NOTICE_ROUND_LOG WHERE INSTITUTION_ID='jongno'");
+        jdbc.update("DELETE FROM NOTICE_ROUND WHERE INSTITUTION_ID='jongno'");
+        MvcResult ok = change(SALES, req("정리", flip, cancel));
+        assertEquals(raw(ok), 200, status(ok));
+        assertEquals("APPROVAL", json(ok).path("mode").asText());
+        long id = json(ok).path("request").path("req_id").asLong();
+        noBidRoundJongno();
+        int before = count("SELECT COUNT(*) FROM INST_BID_TARGET");
+        MvcResult d = decide(LEAD, id, "APPROVE", null);
+        assertEquals(raw(d), 409, status(d));
+        assertEquals("INST_BID_CLOSED", code(d));
+        assertEquals(before, count("SELECT COUNT(*) FROM INST_BID_TARGET"));
+    }
+
     // ---- NEXT 114 — 구분·메모만 고치기는 결재 없이 ----
 
     private Map<String, Object> single(Object... kv) {

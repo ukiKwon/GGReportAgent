@@ -546,6 +546,7 @@ public class BidTargetApiTest {
         assertEquals(201, status(send(SALES, PATH, ADD, body("tag_cd", "NEW_PRIVATE"))));
         MvcResult b = send(SALES, PATH, ADD, body("tag_cd", "NEW"));
         assertEquals(409, status(b)); assertEquals("DUP_TARGET", code(b));
+        assertEquals(1, json(b).path("detail").path("latest").path("target_no").asInt());   // 충돌 대상 = 이미 있는 그 행(qa 11-29)
         assertEquals(1, rows());
     }
 
@@ -655,6 +656,36 @@ public class BidTargetApiTest {
         assertEquals("INST_BID_CLOSED", code(r));
         assertEquals(1, rows());
         assertEquals(201, status(send(SALES, PATH + "/1/move", TO_GOAL, moveBody(1, "GOAL", Y + 1))));
+    }
+
+    /** 단건 move 의 cur.getTagCd() 경로(BidTargetService move). 관심 행 구분을 JDBC 로 바꿔 둔다(관심 넣기 API 는 시험 쪽에서 기본 구분 NEW). */
+    private void watchWithTag(String tag) throws Exception {
+        assertEquals(201, status(send(SALES, PATH, ADD_WATCH, watchBody())));
+        jdbc.update("UPDATE INST_BID_TARGET SET TAG_CD=? WHERE INSTITUTION_ID='jongno' AND TARGET_NO=1", tag);
+    }
+
+    @Test public void 관심에서_올해_목표로_옮길_때_수의계약이면_입찰_없음이어도_201() throws Exception {   // 072
+        final int Y = y();
+        noBidRound();
+        watchWithTag("NEW_PRIVATE");
+        MvcResult r = send(SALES, PATH + "/1/move", TO_GOAL, moveBody(1, "GOAL", Y));
+        assertEquals(201, status(r));
+        assertEquals("MOVE", json(r).path("action_cd").asText());
+        assertEquals(2, rows());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM INST_BID_TARGET WHERE TARGET_NO=1 AND REV_NO=2 AND KIND_CD='GOAL'"
+                + " AND TARGET_YEAR=? AND TAG_CD='NEW_PRIVATE'", Integer.class, Y).intValue());
+    }
+
+    @Test public void 관심에서_올해_목표로_옮길_때_입찰이면_409() throws Exception {   // 072
+        final int Y = y();
+        noBidRound();
+        watchWithTag("NEW");
+        MvcResult r = send(SALES, PATH + "/1/move", TO_GOAL, moveBody(1, "GOAL", Y));
+        assertEquals(409, status(r));
+        assertEquals("INST_BID_CLOSED", code(r));
+        assertEquals("NOTICE_NO_BID", json(r).path("detail").path("basis").path("basis_cd").asText());
+        assertEquals(1, rows());
+        assertEquals(201, status(send(SALES, PATH + "/1/move", TO_GOAL, moveBody(1, "GOAL", Y + 1))));   // 내년은 막지 않는다
     }
 
     @Test public void 목표_연도를_올해로_고치면_검사_그대로_두는_고치기는_통과() throws Exception {
