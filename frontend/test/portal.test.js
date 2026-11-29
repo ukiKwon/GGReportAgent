@@ -126,8 +126,54 @@ test('③ approvalKpi: 결재자는 처리할 건수(받은 결재 can_decide + 
     { mode: 'mine', n: 3, status: 'ok', partial: false });
   // 영업팀(팀장·부장 아님)은 /approvals 결과를 합치지 않는다
   assert.strictEqual(portal.approvalKpi({ perms: ok({ can_approve: true }), inbox: inbox, appr: ok({ items: [{}, {}] }) }, '영업팀').n, 2);
-  assert.deepStrictEqual(portal.sourcesFor('영업팀'), ['bank', 'perms', 'inbox', 'mine', 'assign']);
+  assert.deepStrictEqual(portal.sourcesFor('영업팀'), ['bank', 'perms', 'inbox', 'mine', 'assign', 'due']);
   assert.ok(portal.sourcesFor('영업부장').indexOf('appr') >= 0 && portal.sourcesFor('디자이너').indexOf('appr') < 0);
+  // 예상 공고일 확인(/me/notice-due)은 영업 계열만
+  assert.strictEqual(portal.URLS.due, '/me/notice-due');
+  ['영업팀', '영업팀장', '영업부장'].forEach(function (r) { assert.ok(portal.sourcesFor(r).indexOf('due') >= 0, r); });
+  ['디자이너', '전산', '재무', ''].forEach(function (r) { assert.ok(portal.sourcesFor(r).indexOf('due') < 0, r); });
+});
+
+test('대기 패널: 예상 공고일 확인 묶음(순서·줄·추정 칩·잘림·상태·이스케이프)', function () {
+  const ok0 = { status: 'ok', items: [] }, ap0 = { mode: 'decide', n: 0, status: 'ok', items: [] };
+  const line = function (o) { return Object.assign({ key: '11|가구', name: '가구', days: 7, basis: 'bid_case', date: '2026-11-12' }, o || {}); };
+  const mk = function (due) { return portal.waitHtml({ appr: ap0, due: due, judge: ok0, assign: ok0 }); };
+  const h = mk({ status: 'ok', truncated: false, items: [line({}), line({ key: '11|나', name: '나', basis: 'cycle', date: '2026-11-10' }), line({ key: '', name: '다', basis: 'institution', date: '2026-11-09' })] });
+  // 순서: 결재 → 예상 공고일 확인 → 공고 경과 판정 → 나에게 배정된 일
+  const pos = ['처리할 결재', '예상 공고일 확인', '공고 경과 판정', '나에게 배정된 일'].map(function (t) { return h.indexOf('<summary>' + t); });
+  assert.ok(pos[0] >= 0 && pos[0] < pos[1] && pos[1] < pos[2] && pos[2] < pos[3], String(pos));
+  assert.ok(h.indexOf('예상 공고일 확인<span class="n">3</span>') > 0);
+  // 줄 문구: 보이는 글은 기관명, 낭독 문장은 sr-only, 도장 D+n
+  assert.ok(h.indexOf('<span class="t">가구</span><span class="sr-only"> 기관의 예상 공고일 확인이 필요합니다.</span>') > 0 && h.indexOf('D+7') > 0);
+  assert.ok(h.indexOf('data-pt-open="11|가구"') > 0);
+  // 추정 칩: bid_case 없음, cycle·institution 있음, title 문구
+  const one = function (o) { return mk({ status: 'ok', truncated: false, items: [line(o)] }); };
+  assert.ok(one({}).indexOf('pt-chip est') < 0);
+  assert.ok(one({ basis: 'cycle', date: '2026-11-10' }).indexOf('<span class="pt-chip est" title="지난 공고 주기로 추정한 날짜(2026-11-10)">추정</span>') > 0);
+  assert.ok(one({ basis: 'institution', date: '2026-11-09' }).indexOf('title="협약 종료일로 추정한 날짜(2026-11-09)">추정</span>') > 0);
+  // 잘림: 머리 50+ 와 안내
+  const cut = mk({ status: 'ok', truncated: true, items: [line({})] });
+  assert.ok(cut.indexOf('예상 공고일 확인<span class="n">50+</span>') > 0 && cut.indexOf('<p class="pt-none">오래 지난 순으로 50건까지만 보입니다.</p>') > 0);
+  assert.ok(h.indexOf('50건까지만') < 0);
+  // 0줄이면 '없음', 영업 계열이 아니면(due 없음) 묶음 자체가 없음
+  const none = mk({ status: 'ok', truncated: false, items: [] });
+  assert.ok(none.indexOf('예상 공고일 확인<span class="n">0</span></summary><p class="pt-none">없음</p>') > 0 && none.indexOf('기다리는 결재나 확인할 일이 없습니다.') > 0);
+  assert.ok(portal.waitHtml({ appr: ap0, judge: ok0, assign: ok0 }).indexOf('예상 공고일 확인') < 0);
+  // 실패·권한 없음·불러오는 중
+  assert.ok(mk({ status: 'error', items: [] }).indexOf('예상 공고일 확인<span class="n">—</span></summary><p class="pt-none">불러오지 못함</p>') > 0);
+  assert.ok(mk({ status: 'denied', items: [] }).indexOf('예상 공고일 목록 권한 없음') > 0);
+  assert.ok(mk({ status: 'loading', items: [] }).indexOf('불러오는 중') > 0);
+  assert.ok(mk({ status: 'error', items: [] }).indexOf('기다리는 결재나 확인할 일이 없습니다.') < 0);
+  // 합계에 due 줄 수가 들어간다(실패면 0)
+  assert.strictEqual(portal.waitTotal({ appr: { n: 1, status: 'ok' }, due: { status: 'ok', items: [1, 2] }, judge: { status: 'ok', items: [1] }, assign: ok0 }), 4);
+  assert.strictEqual(portal.waitTotal({ appr: { n: 1, status: 'ok' }, due: { status: 'error', items: [] }, judge: ok0, assign: ok0 }), 1);
+  // 이스케이프(C10): 기관명은 .t·data-pt-name, expected_date는 title
+  const xss = one({ name: '<b>x</b>', basis: 'cycle', date: '"><i>' });
+  assert.ok(xss.indexOf('<b>x</b>') < 0 && xss.indexOf('&lt;b&gt;x&lt;/b&gt;') > 0 && xss.indexOf('<i>') < 0);
+  // key가 빈 줄: 안내 문구(기관 목록에 없음) — 다시 열라는 noRec와 다르다
+  assert.strictEqual(portal.T.noRecDue('다'), '다은(는) 기관 목록에 없어 상세를 열 수 없습니다. 입찰 공고 현황에서 찾아 보세요.');
+  assert.ok(h.indexOf('data-pt-open="" data-pt-name="다"') > 0);
+  assert.ok(portal.errHtml(['due']).indexOf('예상 공고일 확인 목록을 불러오지 못했습니다.') > 0 && portal.errHtml(['due']).indexOf('data-pt-retry="due"') > 0);
 });
 
 test('③ 출처별 실패: 권한 확인 중이면 loading, 일부만 실패하면 partial, 전부 실패하면 이유별 상태', function () {

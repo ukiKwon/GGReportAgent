@@ -42,10 +42,10 @@
       dlNear: function (d) { return '가장 가까운 D-' + d; }, dlNone: function (m) { return m + '월에 확정된 접수 마감 없음'; },
       kbNone: '1년 안에 끝나는 국민은행 협약 없음', kbFirst: function (d) { return '가장 빠른 종료 ' + d; },
       otherNone: '1년 안에 끝나는 다른 은행 협약 없음', otherTop: function (b, n) { return b + ' ' + n + '곳 가장 많음'; },
-      noBank: '등록된 금고 약정 없음', deniedInst: '기관 정보 열람 권한 없음', deniedAppr: '결재함 권한 없음', deniedAssign: '배정 목록 권한 없음',
+      noBank: '등록된 금고 약정 없음', deniedInst: '기관 정보 열람 권한 없음', deniedAppr: '결재함 권한 없음', deniedAssign: '배정 목록 권한 없음', deniedDue: '예상 공고일 목록 권한 없음',
       apprDecide: '처리할 결재', apprMine: '결재 대기 중', apprDecideNone: '처리할 결재 없음', apprMineNone: '결재 대기 중인 건 없음',
       partial: ' · 일부는 받지 못함' },
-    errSrc: { bank: '금고 약정을', approvals: '결재 목록을', assign: '배정 목록을', notice: '공고 경과 판정 기록을' },
+    errSrc: { bank: '금고 약정을', approvals: '결재 목록을', assign: '배정 목록을', notice: '공고 경과 판정 기록을', due: '예상 공고일 확인 목록을' },
     errMsg: function (s) { return s + ' 불러오지 못했습니다. 서버 연결을 확인한 뒤 다시 불러오세요.'; },
     retry: '다시 불러오기', unfilter: '거르기 풀기',
     orderNote: '공고 확인 필요 → 공고(예정)일 순 → 추정일 지남·지연 → 공고 종료', doneLast: '공고 종료는 맨 아래',
@@ -59,17 +59,23 @@
     listFoot: '국민은행 목표 기관은 입찰 현황판에서 관리합니다.', listFootBtn: '입찰 현황판 열기',
     schedEmpty: function (d) { return d + '일 안에 공고나 접수 마감 일정이 없습니다.'; }, schedFootBtn: '입찰 공고 현황 열기',
     waitAllEmpty: '기다리는 결재나 확인할 일이 없습니다.', none: '없음',
-    grp: { appr: '처리할 결재', mine: '내가 올린 결재', judge: '공고 경과 판정', assign: '나에게 배정된 일' },
+    grp: { appr: '처리할 결재', mine: '내가 올린 결재', judge: '공고 경과 판정', assign: '나에게 배정된 일', due: '예상 공고일 확인' },
+    dueSr: ' 기관의 예상 공고일 확인이 필요합니다.', dueEst: '추정',
+    dueEstTitle: { cycle: function (d) { return '지난 공고 주기로 추정한 날짜(' + d + ')'; }, institution: function (d) { return '협약 종료일로 추정한 날짜(' + d + ')'; } },
+    dueCap: '오래 지난 순으로 50건까지만 보입니다.', dueCapN: '50+',
+    noRecDue: function (n) { return n + '은(는) 기관 목록에 없어 상세를 열 수 없습니다. 입찰 공고 현황에서 찾아 보세요.'; },
     noApprovals: '결재함을 열 수 없습니다. 위쪽 [결재함] 단추에서 여세요.',
     noNotice: '입찰 공고 현황을 열 수 없습니다. 왼쪽 메뉴의 [입찰 공고 현황]에서 여세요.',
     noDash: '입찰 현황판을 열 수 없습니다. 왼쪽 메뉴에서 여세요.', noTasks: '작업함을 열 수 없습니다. 왼쪽 메뉴의 [작업함]에서 여세요.',
     noRec: '기관 정보를 찾지 못했습니다. 시작화면을 다시 열어 주세요.'
   };
   P.URLS = { bank: '/bank-contracts/summary', perms: '/approval-requests/my-perms', inbox: '/approval-requests?box=inbox',
-    mine: '/approval-requests?box=mine', assign: '/me/assignments', appr: '/approvals' };
+    mine: '/approval-requests?box=mine', assign: '/me/assignments', appr: '/approvals', due: '/me/notice-due' };
+  P.SALES_ROLES = ['영업팀', '영업팀장', '영업부장'];   // /me/notice-due는 영업 계열만(그 밖은 서버 403)
   P.sourcesFor = function (role) {
     const a = ['bank', 'perms', 'inbox', 'mine', 'assign'];
     if (P.APPROVALS_ROLES.indexOf(role) >= 0) a.push('appr');
+    if (P.SALES_ROLES.indexOf(role) >= 0) a.push('due');
     return a;
   };
 
@@ -568,7 +574,7 @@
     return '<details class="pt-grp" open><summary>' + esc(title) + '<span class="n">' + (st === 'ok' ? n : '—') + '</span></summary>' + inner + '</details>';
   }
   P.waitTotal = function (m) {
-    return ['appr', 'judge', 'assign'].reduce(function (s, k) { return s + (m[k] && m[k].status === 'ok' ? (k === 'appr' ? m[k].n : m[k].items.length) : 0); }, 0);
+    return ['appr', 'due', 'judge', 'assign'].reduce(function (s, k) { return s + (m[k] && m[k].status === 'ok' ? (k === 'appr' ? m[k].n : m[k].items.length) : 0); }, 0);
   };
   P.waitHtml = function (m) {
     const T = P.T, ap = m.appr || { status: 'loading', items: [] }, jd = m.judge || { status: 'loading', items: [] }, asg = m.assign || { status: 'loading', items: [] };
@@ -576,9 +582,17 @@
     const apRows = (ap.items || []).map(function (x) { return '<button type="button" class="pt-row" data-pt-go="' + apGo + '"><span class="t">' + esc(x.title) + '</span><span class="m">' + esc(x.meta) + '</span></button>'; }).join('');
     const jdRows = jd.items.map(function (x) { return '<button type="button" class="pt-row" data-pt-open="' + esc(x.key) + '"><span class="t">' + esc(x.name) + '</span>' + stamp(x.days) + '</button>'; }).join('');
     const asRows = asg.items.map(function (x) { return '<button type="button" class="pt-row" data-pt-go="assign"><span class="t">' + esc(x.title) + '</span></button>'; }).join('');
-    const empty = ap.status === 'ok' && jd.status === 'ok' && asg.status === 'ok' && !ap.n && !jd.items.length && !asg.items.length;
+    const du = m.due || null;   // 영업 계열만 있다(없으면 묶음을 만들지 않는다)
+    const duRows = du ? (du.items || []).map(function (x) {
+      const est = x.basis === 'cycle' || x.basis === 'institution';
+      const chipTitle = est ? T.dueEstTitle[x.basis](x.date == null ? '' : x.date) : '';
+      return '<button type="button" class="pt-row" data-pt-open="' + esc(x.key || '') + '" data-pt-name="' + esc(x.name) + '"><span class="t">' + esc(x.name) + '</span><span class="sr-only">' + esc(T.dueSr) + '</span>' +
+        (est ? '<span class="pt-chip est" title="' + esc(chipTitle) + '">' + esc(T.dueEst) + '</span>' : '') + stamp(x.days) + '</button>';
+    }).join('') + (du.truncated ? '<p class="pt-none">' + esc(T.dueCap) + '</p>' : '') : '';
+    const empty = ap.status === 'ok' && jd.status === 'ok' && asg.status === 'ok' && !ap.n && !jd.items.length && !asg.items.length && (!du || (du.status === 'ok' && !du.items.length));
     return (empty ? '<p class="pt-none">' + esc(T.waitAllEmpty) + '</p>' : '') +
       grp(ap.mode === 'mine' ? T.grp.mine : T.grp.appr, ap.n, ap.status, apRows, T.sub.failed, T.sub.deniedAppr) +
+      (du ? grp(T.grp.due, du.truncated ? T.dueCapN : du.items.length, du.status, duRows, T.sub.failed, T.sub.deniedDue) : '') +
       grp(T.grp.judge, jd.items.length, jd.status, jdRows, T.sub.failed, T.sub.deniedInst) +
       grp(T.grp.assign, asg.items.length, asg.status, asRows, T.sub.failed, T.sub.deniedAssign);
   };
@@ -652,7 +666,16 @@
     const appr = P.approvalKpi(S.src, role()), jItems = P.judgeItems(model, buckets, snap, today);
     jItems.forEach(function (x) { S.recs[x.key] = x.rec; });
     appr.items = P.apprItems(S.src, role(), appr.mode);
-    S.v = { today: today, model: model, buckets: buckets, rows: rows, snap: snap, nrSt: nrSt, types: dash.typeOptions(list), appr: appr,
+    let due = null;   // 영업 계열만(P.sourcesFor가 'due'를 더한 때)
+    if (P.sourcesFor(role()).indexOf('due') >= 0) {
+      const ds = S.src.due || { status: 'offline' }, dd = ds.data || {};
+      due = { status: ds.status, truncated: ds.status === 'ok' && dd.truncated === true, items: ds.status === 'ok' ? itemsOf(dd).map(function (x) {
+        const rec = list.filter(function (r) { return r && r.institutionId != null && String(r.institutionId) === String(x.institution_id); })[0], key = rec ? logic.instKey(rec) : '';
+        if (rec) S.recs[key] = rec;
+        return { key: key, name: String(x.institution_name || ''), days: x.days_over, basis: x.date_basis, date: x.expected_date };
+      }) : [] };
+    }
+    S.v = { today: today, model: model, buckets: buckets, rows: rows, snap: snap, nrSt: nrSt, types: dash.typeOptions(list), appr: appr, due: due,
       judge: { status: (nrSt === 'ok' || nrSt === 'offline') ? 'ok' : (nrSt === 'idle' || nrSt === 'loading' ? 'loading' : nrSt), items: jItems },
       assign: { status: asg.status, items: asg.status === 'ok' ? itemsOf(asg.data).map(function (x) { return { title: String(x.institution_name || x.title || (x.bid_case_id ? '입찰 건 #' + x.bid_case_id : '입찰 건')) + (x.assigned_at ? ' · 배정 ' + String(x.assigned_at).slice(0, 10) : '') }; }) : [] } };
   }
@@ -675,6 +698,7 @@
     if (['appr', 'inbox', 'mine'].some(function (n) { return S.src[n] && S.src[n].status === 'error'; })) out.push('approvals');
     if (S.src.assign && S.src.assign.status === 'error') out.push('assign');
     if (S.v && S.v.nrSt === 'error') out.push('notice');
+    if (S.src.due && S.src.due.status === 'error') out.push('due');
     return out;
   }
   function paintAll() {
@@ -701,7 +725,7 @@
     keep('pt-sched', P.schedHtml(sched, v.today));
     const ltf = $('pt-ltf'); if (ltf) ltf.innerHTML = '<span>' + esc(P.T.listFoot) + '</span>' + linkBtn('dash', P.T.listFootBtn, N && N.DASH_ID);
     const ctf = $('pt-ctf'); if (ctf) ctf.innerHTML = linkBtn('notice-open', P.T.schedFootBtn, N && N.NOTICE_ID);
-    const wm = { appr: v.appr, judge: v.judge, assign: v.assign };
+    const wm = { appr: v.appr, due: v.due, judge: v.judge, assign: v.assign };
     const wn = $('pt-wn'); if (wn) wn.textContent = String(P.waitTotal(wm));
     keep('pt-wait', P.waitHtml(wm));
   }
@@ -749,7 +773,7 @@
 
   function openRec(btn) {
     const key = btn.getAttribute('data-pt-open'), rec = S.recs[key];
-    if (!rec) { flash(P.T.noRec); return; }
+    if (!rec) { const dn = btn.getAttribute('data-pt-name'); flash(dn !== null ? P.T.noRecDue(dn) : P.T.noRec); return; }
     const again = function () {
       return Array.prototype.filter.call(host ? host.querySelectorAll('[data-pt-open]') : [], function (x) { return x.getAttribute('data-pt-open') === key; })[0] || null;
     };

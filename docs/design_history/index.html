@@ -205,6 +205,7 @@
   <a href="#c150">150 제안 준비 현황 — 담당 미정 기관을 부서 작업에(우리 팀원이 시작했으면 팀 작업에도)</a>
   <a href="#c151">151 왼쪽 메뉴 — '기관·입찰 현황' 안 순서를 영업 흐름대로(입찰 공고 → 목표 기관 → 기관)</a>
   <a href="#c152">152 입찰 현황판 — 구분 4값(재유치·신규 × 입찰·수의계약), '되찾기'는 '예전 국민은행' 안내로</a>
+  <a href="#c153">153 시작화면 — 대기 패널에 '예상 공고일 확인' 묶음(내 담당 건, 추정 날짜 표시)</a>
 </nav>
 
 <section class="ch" id="c1">
@@ -2979,6 +2980,20 @@
 <p style="font-size:12px;margin:0 0 6px">[목표 기관 추가]·[수정하기] 구분 아래 도움말 "수의계약을 고르면 공고 상태가 '입찰 없음'이어도 목표에 넣을 수 있습니다." — 수의계약을 고르면 막음이 풀림('공고 종료'·'약정 확정'은 그대로 막음), 관심 모드에서는 도움말 숨김. [수정하기]에서는 도움말을 본문 맨 위에 한 번만(항목마다 반복하지 않음), 추가 창 도움말 아래 8px 띄움</p>
 <p style="font-size:12px;margin:0 0 6px">결재 카드 — 구분이 바뀐 항목만 '구분: 신규 입찰 → 신규 수의계약' 줄, 수의계약 경고 "수의계약이라 공고 상태가 '입찰 없음'이어도 요청됐습니다. 진행 방식이 맞는지 확인하세요."</p>
 <p style="font-size:12px;margin:0">구분 칸 여백 6px(금고 방식 칸과 같게)·칩 여백 2px 4px 2px 6px — 칩 99.6px / 안쪽 116px</p></div></div></div>
+</div>
+</section>
+
+<section class="ch" id="c153">
+<h2>153 시작화면 — 대기 패널에 '예상 공고일 확인' 묶음(내 담당 건, 추정 날짜 표시) (2026-11-29)</h2>
+<div class="why">왜: 사용자 11-27 결정(Q-2026-11-27-08·10) — 미리 준비하는 것은 막지 않되, 예상 공고일이 지났는데 공고 기록이 없으면 담당자 시작화면에 알리고 팀장에게 쪽지를 한 번 보낸다(화면규칙 시작화면.md 33행). 수의계약은 공고가 없어 빼고(Q-2026-11-27-22), 주기나 협약 종료일로 짐작한 날짜는 확정처럼 읽히지 않게 '추정'을 붙였다. 결재가 화면 밖으로 밀리지 않게 맨 위가 아니라 둘째 자리에 두었다. 새 색·새 토큰은 없고 기존 .pt-row·.ov-stamp·.pt-chip.est를 그대로 써 대비는 기존과 같다. 쪽지 발송은 스위치가 꺼진 채로 들어갔다(켜는 시점은 사용자 결정). 근거: handoff/agents/design-reviewer/2026-11-29_1954_a98ecf25.md(규격), backend-dev 2026-11-29_1938_a0a4420e(설계), 서버 7b65ecce.</div>
+<div class="ba">
+<div class="col before"><header>전</header><div class="body"><div class="mock">
+<p style="font-size:12px;margin:0 0 6px"><b>대기 패널</b> — 처리할 결재 · 공고 경과 판정 · 나에게 배정된 일 (세 묶음)</p>
+<p style="font-size:12px;margin:0">내 담당 건의 예상 공고일이 지나도 시작화면에 아무 표시가 없었다.</p></div></div></div>
+<div class="col after"><header>후</header><div class="body"><div class="mock">
+<p style="font-size:12px;margin:0 0 6px"><b>대기 패널</b> — 처리할 결재 · <b>예상 공고일 확인</b> · 공고 경과 판정 · 나에게 배정된 일 (영업 계열에만 둘째 묶음)</p>
+<p style="font-size:12px;margin:0 0 6px">줄: ○○시 <span style="border:1px dashed #6d7882;padding:0 4px;color:#464c53">추정</span> <span style="background:#1e2124;color:#fff;padding:0 4px">D+9</span> — 누르면 기관 상세, 읽어 주는 말 '○○시 기관의 예상 공고일 확인이 필요합니다.'</p>
+<p style="font-size:12px;margin:0">오래 지난 순 50건까지, 넘으면 머리 건수 '50+'와 안내 한 줄. 같은 기관이 '공고 경과 판정'에도 있으면 두 곳 다 보인다.</p></div></div></div>
 </div>
 </section>
 
