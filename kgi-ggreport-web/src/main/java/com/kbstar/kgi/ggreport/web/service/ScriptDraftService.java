@@ -51,6 +51,12 @@ public class ScriptDraftService {
     static final int MAX_LINE = 300;
     static final int MAX_TOTAL = 1000;
     private static final Pattern NUMBER = Pattern.compile("[0-9]+(?:,[0-9]{3})*(?:\\.[0-9]+)?");
+    /** 문장 끝 — 한글·닫는 괄호·따옴표 뒤의 . ! ? 다음 공백. "2027. 1. 1." 같은 날짜(숫자 뒤 점)는 나누지 않는다. */
+    private static final Pattern SENTENCE_END = Pattern.compile("(?<=[가-힣)\\]」』\"'”’][.!?])\\s+");
+    /** 숫자와 단위 사이 공백 — "2028 년" → "2028년"(qwen 실측). 공백만 지운다 — NUMBER_UNIT 이 공백을 이미 허용하므로 숫자 검사 결과는 같다.
+     *  뜻이 갈리는 단위(회·위·등급)는 넣지 않는다. */
+    private static final Pattern NUM_SPACE_UNIT = Pattern.compile(
+            "([0-9]) (%p|%|개월|억원|만원|천원|억|년|월|일|원|점|명|개|곳|건|배)");
     /** 숫자 + 바로 뒤 단위(공고 숫자는 (숫자, 단위) 쌍으로만 옮길 수 있다 — security 중-3). 긴 단위가 앞. */
     private static final Pattern NUMBER_UNIT = Pattern.compile(
             "([0-9]+(?:,[0-9]{3})*(?:\\.[0-9]+)?) ?(%p|%|퍼센트|개월|억원|억|만원|천원|원|점|년|월|일|개|명|곳|건|회|배|위|등급)?");
@@ -355,6 +361,7 @@ public class ScriptDraftService {
 
     /**
      * 줄바꿈만 남기고 제어문자 제거 → 12줄·줄당 300자·합계 1,000자(PrepScriptService.lines 와 같은 상한 — 넘으면 자른다).
+     * 문장 단위로 줄을 나누고 넘치는 문장부터 버린다(문장 중간에서 자르지 않음). 숫자·단위 사이 공백은 지운다.
      * 먼저 NFKC 로 정규화한다 — 전각 숫자(１２３)가 숫자 검사를 비껴가지 못하게(정규화 '뒤' 검사).
      */
     static String tidy(String raw) {
@@ -370,17 +377,22 @@ public class ScriptDraftService {
                     || t == Character.UNASSIGNED || (cp >= 0x2066 && cp <= 0x2069) || cp == 0x061C);
             clean.appendCodePoint(bad ? ' ' : cp);
         }
+        // 한 문장 = 한 줄(대본 줄 규칙: 줄당 300자). 문장 중간에서 자르지 않는다 — 300자를 넘는 문장이나
+        // 합계 1,000자를 넘기게 하는 문장이 나오면 그 문장부터 버린다(실측: exaone 한 문단이 300자에서 잘림).
         List<String> lines = new ArrayList<String>();
         int total = 0;
+        outer:
         for (String part : clean.toString().split("\n", -1)) {
-            String s = part.replaceAll("[ \\t]+", " ").trim();
+            String s = NUM_SPACE_UNIT.matcher(part.replaceAll("[ \\t]+", " ").trim()).replaceAll("$1$2");
             if (s.isEmpty()) continue;
-            if (s.length() > MAX_LINE) s = cut(s, MAX_LINE);
-            if (total + s.length() > MAX_TOTAL) s = cut(s, MAX_TOTAL - total);
-            if (s.isEmpty()) break;
-            lines.add(s);
-            total += s.length();
-            if (lines.size() >= MAX_LINES || total >= MAX_TOTAL) break;
+            for (String sent : SENTENCE_END.split(s)) {
+                String t = sent.trim();
+                if (t.isEmpty()) continue;
+                if (t.length() > MAX_LINE || total + t.length() > MAX_TOTAL) break outer;
+                lines.add(t);
+                total += t.length();
+                if (lines.size() >= MAX_LINES) break outer;
+            }
         }
         StringBuilder sb = new StringBuilder();
         for (String s : lines) {
@@ -388,13 +400,6 @@ public class ScriptDraftService {
             sb.append(s);
         }
         return sb.toString();
-    }
-
-    private static String cut(String s, int n) {
-        if (n <= 0) return "";
-        if (s.length() <= n) return s;
-        int end = Character.isHighSurrogate(s.charAt(n - 1)) ? n - 1 : n;
-        return s.substring(0, end).trim();
     }
 
     /** 칸별 허용 숫자 집합에 글 속 숫자를 모은다(ScriptDraftPrompt 가 쓴다). */

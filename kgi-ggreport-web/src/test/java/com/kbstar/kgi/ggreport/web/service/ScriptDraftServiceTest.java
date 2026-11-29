@@ -203,6 +203,71 @@ public class ScriptDraftServiceTest {
         assertEquals("", ScriptDraftService.tidy(null));
     }
 
+    private static String sentence(int len, char fill) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < len - 2; i++) sb.append(fill);
+        return sb.append("다.").toString();
+    }
+
+    @Test
+    public void tidy는_300자_넘는_한_문단을_문장_경계에서_나눈다() {
+        String s1 = sentence(100, '가');
+        String s2 = sentence(100, '나');
+        String s3 = sentence(100, '다');
+        String r = ScriptDraftService.tidy(s1 + " " + s2 + " " + s3);
+        assertEquals(s1 + "\n" + s2 + "\n" + s3, r);
+        for (String line : r.split("\n")) {
+            assertTrue(line.length() <= 300);
+            assertTrue(line.endsWith("다."));
+        }
+    }
+
+    @Test
+    public void tidy는_300자_넘는_문장부터_버린다() {
+        String s1 = sentence(50, '가');
+        String s3 = sentence(50, '다');
+        assertEquals(s1, ScriptDraftService.tidy(s1 + " " + sentence(322, '나') + " " + s3));
+    }
+
+    @Test
+    public void 첫_문장부터_300자를_넘으면_비고_EMPTY_OUTPUT() {
+        String longOne = sentence(322, '나');
+        assertEquals("", ScriptDraftService.tidy(longOne));
+        ScriptDraftService.Plan p = plan(basis(), set("intro"));
+        ScriptDraftService.Result r = ScriptDraftService.finish(p, out(longOne, ""), "test-model", 5L);
+        assertEquals("", r.fields.get("intro"));
+        assertEquals("EMPTY_OUTPUT", r.emptyReasons.get("intro"));
+    }
+
+    @Test
+    public void tidy는_날짜_점을_문장_경계로_보지_않는다() {
+        assertEquals("약정기간은 2027. 1. 1.부터입니다.\n다음 문장입니다.",
+                ScriptDraftService.tidy("약정기간은 2027. 1. 1.부터입니다. 다음 문장입니다."));
+    }
+
+    @Test
+    public void tidy는_숫자와_단위_사이_공백을_지우되_뜻이_갈리는_단위는_둔다() {
+        assertEquals("2028년 1월부터 60개월, 경쟁은행 3곳",
+                ScriptDraftService.tidy("2028 년 1 월부터 60 개월, 경쟁은행 3 곳"));
+        assertEquals("순위 1 위", ScriptDraftService.tidy("순위 1 위"));
+    }
+
+    @Test
+    public void tidy는_합계_1000자에서_문장_단위로_멈춘다() {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 4; i++) sb.append(sentence(290, (char) ('가' + i))).append(' ');
+        assertEquals(3, ScriptDraftService.tidy(sb.toString()).split("\n").length);
+    }
+
+    @Test
+    public void 공백_정규화_뒤에도_공고_숫자_검사를_통과한다() {
+        ScriptDraftBasisReader.Basis b = basis();
+        b.notice.add("[개요] 약정기간 2028년까지");
+        ScriptDraftService.Plan p = plan(b, set("intro"));
+        ScriptDraftService.Result r = ScriptDraftService.finish(p, out("2028 년부터입니다.", ""), "test-model", 5L);
+        assertEquals(r.emptyReasons.toString(), "2028년부터입니다.", r.fields.get("intro"));
+    }
+
     @Test
     public void 실패_예외는_사유_코드로_바뀐다() {
         assertEquals("MODEL_MISSING", ScriptDraftService.reasonOf(new LlmModelUnavailableException(LlmCallException.MODEL_MISSING, 404, "m")));

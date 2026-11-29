@@ -60,7 +60,7 @@ public class ScriptDraftPromptTest {
         Set<String> ask = new LinkedHashSet<String>(Arrays.asList("intro"));
         String p = prompt(basis(), ask);
         assertTrue(p, p.contains("경쟁은행 동향 및 중점 제안 사항"));
-        assertFalse(p, p.contains("우리 회사 기대효과(요약서)"));
+        assertFalse(p, p.contains("당행 기대효과(요약서)"));
     }
 
     @Test
@@ -111,6 +111,62 @@ public class ScriptDraftPromptTest {
         assertTrue(ScriptDraftPrompt.facts(b, ask, "EXCL_IT").boardSent);
         b.profit = new java.math.BigDecimal("1.50");
         assertTrue(ScriptDraftPrompt.facts(b, ask, "TOTAL").boardSent);
+    }
+
+    @Test
+    public void 화자는_당행이고_우리_회사_표현은_없다() {
+        String p = prompt(basis(), both());
+        assertTrue(p, p.contains("말하는 사람은 당행"));
+        assertTrue(p, p.contains("당행 이사회"));
+        assertFalse(p, p.contains("우리 회사"));
+    }
+
+    @Test
+    public void 인사말_호칭을_금지한다() {
+        String p = prompt(basis(), both());
+        assertTrue(p, p.contains("인사말·호칭"));
+    }
+
+    @Test
+    public void 경쟁_자료가_없으면_경쟁_상황을_묻지_않고_말하지_말라고_한다() {
+        ScriptDraftBasisReader.Basis b = basis();
+        b.competition.clear();
+        String p = prompt(b, new LinkedHashSet<String>(Arrays.asList("intro")));
+        assertTrue(p, p.contains("경쟁 상황·경쟁은행은 말하지 않는다"));
+        assertFalse(p, p.contains("경쟁 상황('경쟁은행 동향'에서)"));
+    }
+
+    @Test
+    public void 경쟁_자료가_있으면_경쟁_상황을_묻는다() {
+        String p = prompt(basis(), both());
+        assertTrue(p, p.contains("경쟁 상황('경쟁은행 동향'에서)"));
+    }
+
+    @Test
+    public void 추진_근거가_없으면_추진_이유를_지어내지_말라고_한다() {
+        ScriptDraftBasisReader.Basis b = basis();
+        b.overview.clear();
+        b.currentBank = null;
+        String p = prompt(b, both());
+        assertTrue(p, p.contains("추진 이유를 지어내지 않는다"));
+    }
+
+    @Test
+    public void 추진_근거가_있으면_왜_추진하는지를_묻는다() {
+        String p = prompt(basis(), both());
+        assertTrue(p, p.contains("왜 추진하는지("));
+    }
+
+    @Test
+    public void 입찰_절차는_설명하지_않는다() {
+        String p = prompt(basis(), both());
+        assertTrue(p, p.contains("입찰 절차("));
+    }
+
+    @Test
+    public void 공고자료가_없으면_화자_끝맺음으로_닫는다() {
+        String p = prompt(basis(), both());
+        assertTrue(p, p.endsWith("기관은 기관명으로 부른다. JSON 객체 하나로만 답한다.\n"));
     }
 
     @Test
