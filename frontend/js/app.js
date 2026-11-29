@@ -768,7 +768,29 @@
     return false;
   }
 
+  // 닫을 탭에 '저장하지 않은 변경'이 있으면 {text, discard}, 없으면 null. 지금은 입찰 현황판만 닿는다
+  // (이사회 자료·제안 준비는 board/prep이 변경 수를 노출하면 이 함수에 한 갈래씩 더한다 — NEXT 후속).
+  function tabCloseGuard(id) {
+    if (!root.nav || !root.nav.closeGuardText) return null;
+    if (id === root.nav.DASH_ID && root.kbboard && root.kbboard.draftCount) {
+      let n = 0;
+      try { n = root.kbboard.draftCount(); } catch (e) { n = 0; }
+      const text = root.nav.closeGuardText(id, n);
+      if (text) return { text: text, discard: function () { if (root.kbboard.unmount) root.kbboard.unmount(); } };   // 버린 draft·beforeunload 경고를 같이 거둔다(탭만 닫으면 남던 빈틈)
+    }
+    return null;
+  }
+
+  // 탭 [×]·Delete 두 입구가 모두 여기를 지난다(활성이 아닌 탭 포함). 메뉴·openNavItem 경로는 확인하지 않는다(사용자 11-29).
   function closeNavTab(id) {
+    const g = tabCloseGuard(id);
+    if (!g || !root.dlg || !root.dlg.confirm) { closeNavTabNow(id); return; }
+    root.dlg.confirm({ title: '입찰 현황판 닫기', text: g.text, go: '버리고 닫기', cancel: '계속 편집', danger: true }).then(function (yes) {
+      if (!yes) return;   // [계속 편집]·Esc·바깥 클릭 = 탭 그대로
+      try { closeNavTabNow(id); } finally { g.discard(); }   // 닫기가 던져도 draft·beforeunload 경고는 지운다
+    });
+  }
+  function closeNavTabNow(id) {
     routeReplace = true;   // 닫고 옆 탭으로 가는 이동은 주소만 교체(기록 1칸을 쌓지 않는다)
     try { closeNavTabBody(id); } finally { routeReplace = false; }
   }

@@ -203,3 +203,25 @@ test('app.js 와이어링: 복원은 사번별, 저장은 직접 펼침·접음 
   assert.ok(APP.indexOf('nav-cat-here') < 0 && APP.indexOf('<span class="sr-only">, ') < 0);   // 덧말은 쉼표가 아니라 앞 공백 + 괄호(Chrome 구분 공백과 겹쳐 ' , '가 생기지 않게)
   assert.ok(/s\.emp \? s\.emp : 'guest'/.test(APP));                   // 키는 사번, 없으면 guest
 });
+
+// 탭 [×]·Delete 닫기 확인(사용자 11-29): 문구 순수 규칙 + app.js 배선(소스 문자열 시험 — app.js는 IIFE라 직접 못 부른다)
+test('closeGuardText: 입찰 현황판만 변경 수(기관 수)가 있을 때 문구, 그 밖은 빈 문자열', function () {
+  assert.strictEqual(nav.closeGuardText(nav.DASH_ID, 3), '저장하지 않은 변경이 있습니다(기관 3곳). 닫으면 사라집니다.');
+  assert.strictEqual(nav.closeGuardText(nav.DASH_ID, 0), '');
+  assert.strictEqual(nav.closeGuardText(nav.DASH_ID, undefined), '');
+  assert.strictEqual(nav.closeGuardText('approvals', 5), '');
+});
+
+test('탭 닫기 확인: [×]·Delete가 같은 closeNavTab을 거치고, dlg.confirm(기본 [계속 편집]·danger)·네이티브 confirm 없음·버린 뒤 kbboard.unmount', function () {
+  const c = APP.slice(APP.indexOf('function tabCloseGuard'), APP.indexOf('function closeNavTabBody'));
+  assert.ok(c.length > 0);
+  assert.ok(/e\.target\.closest\('\.stab-x'\)\) \{ closeNavTab\(id\)/.test(APP) && APP.indexOf('closeNavTab(w.dataset.tabId)') > 0);   // 두 입구
+  assert.ok(/root\.dlg\.confirm\(\{ title: '입찰 현황판 닫기'[^}]*go: '버리고 닫기'[^}]*cancel: '계속 편집'[^}]*danger: true \}\)/.test(c));
+  assert.ok(c.indexOf('focusGo') < 0);                                  // 첫 포커스는 [계속 편집]
+  assert.ok(!/(^|[^.\w])confirm\(/.test(c.replace(/root\.dlg\.confirm\(/g, '')));   // 네이티브 confirm 금지
+  assert.ok(/try \{\s*closeNavTabNow\(id\);\s*\}\s*finally \{\s*g\.discard\(\);\s*\}/.test(c) && c.indexOf('kbboard.unmount') > 0);
+  assert.ok(/if \(!yes\) return;/.test(c));                             // [계속 편집]은 탭 불변
+  // 메뉴 경로는 확인하지 않는다
+  const o = APP.slice(APP.indexOf('function openNavItem'), APP.indexOf('app.openNavItem ='));
+  assert.ok(o.length > 0 && o.indexOf('tabCloseGuard') < 0 && o.indexOf('dlg.confirm') < 0);
+});

@@ -206,6 +206,7 @@
   <a href="#c151">151 왼쪽 메뉴 — '기관·입찰 현황' 안 순서를 영업 흐름대로(입찰 공고 → 목표 기관 → 기관)</a>
   <a href="#c152">152 입찰 현황판 — 구분 4값(재유치·신규 × 입찰·수의계약), '되찾기'는 '예전 국민은행' 안내로</a>
   <a href="#c153">153 시작화면 — 대기 패널에 '예상 공고일 확인' 묶음(내 담당 건, 추정 날짜 표시)</a>
+  <a href="#c154">154 입찰 현황판 탭 닫기 — 저장하지 않은 변경이 있으면 확인창</a>
 </nav>
 
 <section class="ch" id="c1">
@@ -2994,6 +2995,19 @@
 <p style="font-size:12px;margin:0 0 6px"><b>대기 패널</b> — 처리할 결재 · <b>예상 공고일 확인</b> · 공고 경과 판정 · 나에게 배정된 일 (영업 계열에만 둘째 묶음)</p>
 <p style="font-size:12px;margin:0 0 6px">줄: ○○시 <span style="border:1px dashed #6d7882;padding:0 4px;color:#464c53">추정</span> <span style="background:#1e2124;color:#fff;padding:0 4px">D+9</span> — 누르면 기관 상세, 읽어 주는 말 '○○시 기관의 예상 공고일 확인이 필요합니다.'</p>
 <p style="font-size:12px;margin:0">오래 지난 순 50건까지, 넘으면 머리 건수 '50+'와 안내 한 줄. 같은 기관이 '공고 경과 판정'에도 있으면 두 곳 다 보인다.</p></div></div></div>
+</div>
+</section>
+
+<section class="ch" id="c154">
+<h2>154 입찰 현황판 탭 닫기 — 저장하지 않은 변경이 있으면 확인창 (2026-11-29)</h2>
+<div class="why">왜: 입찰 현황판에서 구분·금고 방식을 바꾸고 저장하지 않은 채 탭 [×]를 누르면 확인 없이 닫히며 변경이 사라졌다. 사용자 11-29 "작업 중이던 탭을 닫으려 할 때는 팝업 찬성, 왼쪽 메뉴로 다른 화면에 갈 때는 불필요". 문구는 디자인 검토로 '구분' 대신 '변경'(금고 방식도 들어가서)·[계속 작성] 대신 [계속 편집](값을 고치는 화면 관례)으로 정했다.</div>
+<div class="ba">
+<div class="col before"><header>전</header><div class="body"><div class="mock">
+<p style="font-size:12px;margin:0">• 저장하지 않은 변경이 있어도 탭 [×]를 누르면 바로 닫힘(변경이 말없이 사라짐)</p></div></div></div>
+<div class="col after"><header>후</header><div class="body"><div class="mock">
+<p style="font-size:12px;margin:0 0 6px">• 변경이 있을 때만 '입찰 현황판 닫기' 창: "저장하지 않은 변경이 있습니다(기관 n곳). 닫으면 사라집니다."</p>
+<p style="font-size:12px;margin:0 0 6px">• 버튼: [계속 편집](첫 커서) · [버리고 닫기](빨간 위험 버튼). Esc·바깥 클릭 = 계속 편집</p>
+<p style="font-size:12px;margin:0">• 다른 탭을 보는 중에 누른 [×]도 같음. 메뉴 이동은 확인 없음</p></div></div></div>
 </div>
 </section>
 

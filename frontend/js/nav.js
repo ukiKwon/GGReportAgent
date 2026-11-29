@@ -353,6 +353,15 @@
     return (tabs || []).filter(function (t) { return nav.categoryOf(built, t.id) !== null; });
   };
 
+  // 탭 [×]·Delete로 닫을 때의 '저장하지 않은 변경' 확인 문구(app.closeNavTab). n = 저장 안 한 변경 수(기관 수). 없으면 '' (확인 없이 닫는다).
+  // 지금은 입찰 현황판(구분 변경)만 — 이사회 자료·제안 준비는 화면이 변경 수를 내놓으면 여기에 갈래를 더한다.
+  nav.closeGuardText = function (id, n) {
+    const k = Number(n) || 0;
+    if (k <= 0) return '';
+    if (id === DASH_ID) return '저장하지 않은 변경이 있습니다(기관 ' + k + '곳). 닫으면 사라집니다.';
+    return '';
+  };
+
   // topbar(기관 분류·CSV·지도 색상)와 임박 TOP5는 지도·지역별에서만 의미가 있다.
   nav.SHOWS_MAP_CONTROLS = ['map', 'regions'];
   nav.showsMapControls = function (tab) { return nav.SHOWS_MAP_CONTROLS.indexOf(tab) >= 0; };
