@@ -51,6 +51,12 @@ final class ScriptDraftPrompt {
         final Map<String, Set<String>> allowed = new LinkedHashMap<String, Set<String>>();
         /** 공고 줄의 (숫자|단위) 쌍 — intro 를 묻을 때만 채운다. effect 에는 공고 숫자를 허용하지 않는다. */
         final Set<String> noticePairs = new HashSet<String>();
+        /** 공고의 약정·지정·계약 기간 시작·끝 연도 — intro 를 묻을 때만 채운다. 비면 기간 검사를 하지 않는다(11-30 ⓑ). */
+        final Set<String> periodStarts = new HashSet<String>();
+        final Set<String> periodEnds = new HashSet<String>();
+        /** intro 와 함께 보내는 내부 자료(추진 배경·현 거래 은행·경쟁은행 동향 등)의 연도 범위 "시작|끝" 쌍과 나온 연도 — intro 를 묻을 때만 채운다. */
+        final Set<String> rangePairs = new HashSet<String>();
+        final Set<String> internalYears = new HashSet<String>();
         boolean boardSent;
         boolean summarySent;
         boolean whySent;          // 추진 배경 또는 현 거래 은행이 intro 에 실렸다
@@ -102,7 +108,10 @@ final class ScriptDraftPrompt {
         }
         for (String s : b.notice) {
             f.notice.add(safe(s));
-            if (wantIn) ScriptDraftService.collectNoticePairs(s, f.noticePairs);
+            if (wantIn) {
+                ScriptDraftService.collectNoticePairs(s, f.noticePairs);
+                ScriptDraftService.collectNoticePeriod(s, f.periodStarts, f.periodEnds);
+            }
         }
         f.summarySent = b.formVer != null;
         return f;
@@ -151,7 +160,10 @@ final class ScriptDraftPrompt {
     private static void put(Facts f, String k, String v, Set<String> a, Set<String> b) {
         if (v == null || v.isEmpty()) return;
         f.data.put(k, safe(v));
-        if (a != null) ScriptDraftService.collect(v, a);
+        if (a != null) {
+            ScriptDraftService.collect(v, a);
+            ScriptDraftService.collectInternalYears(v, f.rangePairs, f.internalYears);
+        }
         if (b != null) ScriptDraftService.collect(v, b);
     }
 
@@ -160,7 +172,10 @@ final class ScriptDraftPrompt {
         List<String> out = new ArrayList<String>();
         for (String s : v) {
             out.add(safe(s));
-            if (a != null) ScriptDraftService.collect(s, a);
+            if (a != null) {
+                ScriptDraftService.collect(s, a);
+                ScriptDraftService.collectInternalYears(s, f.rangePairs, f.internalYears);
+            }
             if (b != null) ScriptDraftService.collect(s, b);
         }
         f.data.put(k, out);

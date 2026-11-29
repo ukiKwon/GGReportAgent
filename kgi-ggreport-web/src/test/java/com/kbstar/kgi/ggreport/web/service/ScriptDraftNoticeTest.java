@@ -221,6 +221,167 @@ public class ScriptDraftNoticeTest {
         assertFalse("연도처럼 보이지 않는 소수는 날짜로 쪼개지 않는다", out.contains("1.5|년"));
     }
 
+    // ── 공고 기간 밖 연도 차단(11-30 ⓑ) ─────────────────────────
+
+    private static final String P = "[개요] 약정기간: 2028. 1. 1. ~ 2032. 12. 31.(60개월)";
+
+    /** 공고 기간 줄 + 다른 자료(추진 배경)에 2026 이 있는 건 — 실측을 재현한다. */
+    private static ScriptDraftBasisReader.Basis periodBasis(String... notice) {
+        ScriptDraftBasisReader.Basis b = basis();
+        b.overview.add("2026년 가상 추진 배경");
+        b.notice.addAll(Arrays.asList(notice));
+        return b;
+    }
+
+    private static ScriptDraftService.Result runIntro(ScriptDraftBasisReader.Basis b, String intro) {
+        return run(b, set("intro"), intro, "");
+    }
+
+    @Test
+    public void 기간_실측_재현_다른_자료의_2026이_공고_기간_자리에_들어가면_비운다() {
+        ScriptDraftService.Result r = runIntro(periodBasis(P), "약정기간은 2026년부터 2032년까지 60개월입니다.");
+        assertEquals("", r.fields.get("intro"));
+        assertEquals("PERIOD_MISMATCH", r.emptyReasons.get("intro"));
+    }
+
+    @Test
+    public void 기간_공고와_같은_연도면_통과한다() {
+        ScriptDraftService.Result r = runIntro(periodBasis(P), "약정기간은 2028년 1월 1일부터 2032년 12월 31일까지 60개월입니다.");
+        assertEquals(r.emptyReasons.toString(), "OK", r.getState());
+    }
+
+    @Test
+    public void 기간_한글_날짜_공고도_읽는다() {
+        ScriptDraftService.Result r = runIntro(periodBasis("[개요] 약정기간은 2028년 1월 1일부터 2032년 12월 31일까지"),
+                "2026년부터 2032년까지 운영합니다.");
+        assertEquals("PERIOD_MISMATCH", r.emptyReasons.get("intro"));
+    }
+
+    @Test
+    public void 기간_공고에_기간이_없으면_검사하지_않는다() {
+        ScriptDraftBasisReader.Basis b = basis();
+        b.overview.add("2026년 착수 2032년 완료");
+        b.notice.add("[개요] 가상 공고 2026. 3. 1.");
+        ScriptDraftService.Result r = runIntro(b, "2026년부터 2032년까지 추진합니다.");
+        assertEquals(r.emptyReasons.toString(), "OK", r.getState());
+    }
+
+    @Test
+    public void 기간_범위가_아닌_단독_연도는_보지_않는다() {
+        ScriptDraftService.Result r = runIntro(periodBasis(P), "가상구청은 2026년 공고로 금고 은행을 뽑으며 약정기간은 2028년부터 2032년까지입니다.");
+        assertEquals(r.emptyReasons.toString(), "OK", r.getState());
+    }
+
+    @Test
+    public void 기간_낱말_없는_한쪽_끝은_보지_않는다() {
+        ScriptDraftService.Result r = runIntro(periodBasis(P), "가상구청은 2026년부터 디지털 전환을 추진하고 있습니다.");
+        assertEquals(r.emptyReasons.toString(), "OK", r.getState());
+    }
+
+    @Test
+    public void 기간_낱말_있는_한쪽_끝은_본다() {
+        // 내부 자료에 나온 연도(2026)는 한쪽 끝으로 쓸 수 있다 — 공고에도 내부 자료에도 없는 연도만 막는다(11-30 qa P2-2)
+        assertFalse(ScriptDraftService.periodMatches("약정기간은 2026년부터 60개월입니다.", set("2028"), set("2032")));
+        assertEquals("OK", runIntro(periodBasis(P), "약정기간은 2026년부터 60개월입니다.").getState());
+        assertEquals("OK", runIntro(periodBasis(P), "약정기간은 2028년 1월부터 60개월입니다.").getState());
+        assertEquals("OK", runIntro(periodBasis(P), "약정기간은 2032년까지입니다.").getState());
+    }
+
+    @Test
+    public void 기간_공고에_기간이_여러_개면_합쳐서_본다() {
+        ScriptDraftBasisReader.Basis b = periodBasis("[개요] 현 약정기간 2023. 1. 1. ~ 2027. 12. 31., 다음 약정기간 2028. 1. 1. ~ 2032. 12. 31.");
+        ScriptDraftService.Result r = runIntro(b, "현 약정기간은 2023년부터 2027년까지입니다.");
+        assertEquals(r.emptyReasons.toString(), "OK", r.getState());
+    }
+
+    @Test
+    public void 기간_자료에_없는_연도는_기존_사유가_먼저다() {
+        ScriptDraftService.Result r = runIntro(periodBasis(P), "약정기간은 2026년부터 2033년까지입니다.");
+        assertEquals("NUMBER_NOT_IN_BASIS", r.emptyReasons.get("intro"));
+    }
+
+    @Test
+    public void 기간_검사는_intro_칸만_한다() {
+        ScriptDraftBasisReader.Basis b = periodBasis(P);
+        b.effect.add("2026년부터 2032년까지 가상 효과");
+        ScriptDraftService.Result r = run(b, set("effect"), "", "2026년부터 2032년까지 가상 효과가 있습니다.");
+        assertEquals(r.emptyReasons.toString(), "OK", r.getState());
+        assertEquals("2026년부터 2032년까지 가상 효과가 있습니다.", r.fields.get("effect"));
+    }
+
+    @Test
+    public void collectNoticePeriod는_기간_표지_줄의_연도_범위만_모은다() {
+        Set<String> s = new LinkedHashSet<String>();
+        Set<String> e = new LinkedHashSet<String>();
+        ScriptDraftService.collectNoticePeriod("[거래 조건] 약정기간 5년(2028~2032)", s, e);
+        assertEquals(set("2028"), s);
+        assertEquals(set("2032"), e);
+
+        Set<String> s2 = new LinkedHashSet<String>();
+        Set<String> e2 = new LinkedHashSet<String>();
+        ScriptDraftService.collectNoticePeriod("[개요] 공고일 2027. 3. 1. ~ 2027. 3. 15.", s2, e2);
+        assertTrue(s2.isEmpty());
+        assertTrue(e2.isEmpty());
+    }
+
+    @Test
+    public void 기간_내부_자료의_연도_범위는_통과한다() {
+        ScriptDraftBasisReader.Basis b = periodBasis(P);
+        b.overview.add("현 금고 약정기간 2024~2027");
+        ScriptDraftService.Result r = runIntro(b, "현 금고 약정기간은 2024~2027이며 다음 약정기간은 2028년부터 2032년까지입니다.");
+        assertEquals(r.emptyReasons.toString(), "OK", r.getState());
+    }
+
+    @Test
+    public void 기간_내부_자료에_단독으로_나온_연도는_한쪽_끝으로_통과한다() {
+        ScriptDraftBasisReader.Basis b = periodBasis(P);
+        b.currentBank = "가상은행(2024년부터 거래)";
+        ScriptDraftService.Result r = runIntro(b, "현 거래는 2024년부터이며 약정기간은 2028년부터 60개월입니다.");
+        assertEquals(r.emptyReasons.toString(), "OK", r.getState());
+    }
+
+    @Test
+    public void 기간_단독_연도_두개를_짝지은_범위는_내부_범위가_없으면_막는다() {
+        // 2026 은 개요에 단독으로만 있다 — 범위 쌍(2026,2032)은 공고에도 내부 범위에도 없다
+        ScriptDraftService.Result r = runIntro(periodBasis(P), "약정기간은 2026년부터 2032년까지입니다.");
+        assertEquals("PERIOD_MISMATCH", r.emptyReasons.get("intro"));
+    }
+
+    @Test
+    public void 기간_단기간_장기간은_기간_낱말이_아니다() {
+        assertTrue(ScriptDraftService.periodMatches("단기간에 2026년부터 추진합니다.", set("2028"), set("2032")));
+        assertTrue(ScriptDraftService.periodMatches("장기간 2026년까지 이어졌습니다.", set("2028"), set("2032")));
+        assertFalse(ScriptDraftService.periodMatches("약정기간은 2026년부터입니다.", set("2028"), set("2032")));
+    }
+
+    @Test
+    public void 기간_내부_연도_집합은_intro를_물을_때만_채운다() {
+        ScriptDraftBasisReader.Basis b = periodBasis(P);
+        b.overview.add("현 금고 약정기간 2024~2027");
+        ScriptDraftPrompt.Facts f = ScriptDraftPrompt.facts(b, set("effect"));
+        assertTrue(f.rangePairs.isEmpty());
+        assertTrue(f.internalYears.isEmpty());
+        ScriptDraftPrompt.Facts g = ScriptDraftPrompt.facts(b, set("intro"));
+        assertTrue(g.rangePairs.contains("2024|2027"));
+        assertTrue(g.internalYears.contains("2026"));
+        assertTrue(g.internalYears.contains("2024"));
+    }
+
+    @Test
+    public void periodMatches는_수량_범위를_연도로_보지_않는다() {
+        assertTrue(ScriptDraftService.periodMatches("임직원 1950~2000명입니다.", set("2028"), set("2032")));
+    }
+
+    @Test
+    public void 기간_effect만_묻는_facts에는_기간_집합이_비어_있다() {
+        ScriptDraftPrompt.Facts f = ScriptDraftPrompt.facts(periodBasis(P), set("effect"));
+        assertTrue(f.periodStarts.isEmpty());
+        assertTrue(f.periodEnds.isEmpty());
+        ScriptDraftPrompt.Facts g = ScriptDraftPrompt.facts(periodBasis(P), set("intro"));
+        assertEquals(set("2028"), g.periodStarts);
+        assertEquals(set("2032"), g.periodEnds);
+    }
+
     // ── 응답 모양 ─────────────────────────────────────────────
 
     @Test

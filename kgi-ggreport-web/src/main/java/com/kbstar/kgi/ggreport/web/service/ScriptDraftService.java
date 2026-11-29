@@ -38,6 +38,7 @@ import java.util.regex.Pattern;
  * 순서: prepare(404 → 403 비담당 → 409 상태 → 503 꺼짐 → 근거 읽기) → reserve(동시 1건·사번별 쿨다운) → [컨트롤러가 보내기 전 감사] → call → release.
  * 사용 범위 = BoardAccess.canViewCase(그 건 활성 담당 영업 ∪ 활성 영업부장) ∧ TASK_STATES(사용자 A-4). ⚠️ 사번은 X-Emp-No 자기신고 — 업무 규칙이지 사칭 방지가 아니다.
  * 근거 없는 칸은 묻지 않고 비운다. 응답의 숫자가 그 칸의 허용 숫자 집합에 없으면 그 칸을 비운다(가짜 값 차단). 개인정보 패턴이 나오면 비운다.
+ * 칸 맨 앞의 인사·호칭은 떼어 낸다(규칙 9를 어긴 실측, 사용자 11-30 ⓐ). intro 의 기간 표현 연도가 공고의 약정·지정·계약 기간 시작·끝 연도와 다르면 PERIOD_MISMATCH 로 비운다(11-30 ⓑ).
  * LLM 실패(LlmException 외 RuntimeException 포함)는 예외가 아니라 200 EMPTY + 사유 코드. 트랜잭션 없음 — 입력은 ScriptDraftBasisReader 의 읽기 전용 트랜잭션에서 읽고, 끝난 뒤 LLM 을 부른다.
  * <p>한계(숫자 검사): 출력은 NFKC 로 정규화한 뒤 아라비아 숫자만 허용 집합과 대조한다. 한글 수사·단위("삼억", "이십 퍼센트")나 단위를 바꿔 쓴 표현
  * ("1억"→"10,000만")은 이 검사로 못 잡는다 — 사람이 확인하는 초안이라는 전제(화면 문구)에 기댄다.
@@ -62,7 +63,35 @@ public class ScriptDraftService {
             "([0-9]+(?:,[0-9]{3})*(?:\\.[0-9]+)?) ?(%p|%|퍼센트|개월|억원|억|만원|천원|원|점|년|월|일|개|명|곳|건|회|배|위|등급)?");
     /** 2027. 1. 1. / 2030.12 / 2030-12-31 — 1900·2000년대 연도로 시작하는 날짜만(소수 '1234.5' 와 구분). */
     private static final Pattern DATE = Pattern.compile("((?:19|20)[0-9]{2}) ?[.\\-/] ?([0-9]{1,2})(?: ?[.\\-/] ?([0-9]{1,2}))?");
-    static final int CTX_DEFAULT = 4096;          // num-ctx 미설정 시 보수적으로 가정(Ollama 기본 창은 버전마다 다르다 — 이 PC 값 미확인)
+    /** 칸 맨 앞 인사 — "안녕하십니까." 등. 줄(문장) 시작에서만. */
+    private static final Pattern GREET_HELLO = Pattern.compile("^(?:안녕하십니까|안녕하세요|안녕하셨습니까)[\\s.!?,]*");
+    /** "존경하는 이사회 여러분," "존경하는 이사님 여러분께" — '존경하는'으로 시작하고 두 낱말 안에 호칭이 와야 한다. */
+    private static final Pattern GREET_CALL = Pattern.compile(
+            "^존경하(?:는|옵는)\\s*(?:[가-힣]{1,8}\\s*){0,2}(?:여러분|이사님|위원님|이사장님|의장님)들?(?:께서|께)?(?=[\\s,!.]|$)[\\s,!.]*");
+    /** '존경하는' 없는 호칭 — 쉼표·느낌표가 바로 따라올 때만("이사회 여러분의 판단" 같은 본문은 남긴다). */
+    private static final Pattern GREET_CALL_BARE = Pattern.compile(
+            "^(?:이사회|이사님들?|위원님들?)\\s*(?:위원\\s*)?여러분(?:께)?\\s*[,!][\\s,!]*");
+    /** 호칭을 뗀 나머지가 이것뿐이면 그 문장도 인사다 — "존경하는 이사님 여러분께 말씀드립니다." */
+    private static final Pattern GREET_TAIL = Pattern.compile(
+            "^(?:말씀|보고|인사)(?:을|를)?\\s*(?:드립니다|드리겠습니다|올립니다|올리겠습니다)[.!]?$");
+    /** 공고 줄에서 기간을 찾을 줄의 표지. */
+    private static final Pattern PERIOD_KEY = Pattern.compile("(?:약정|지정|계약|금고|운영)\\s*기간");
+    /** 연도 범위 — "2028. 1. 1. ~ 2032. 12. 31." "2028년 1월 1일부터 2032년 12월 31일까지" "2028~2032".
+     *  사이에 다른 4자리 연도가 끼면 범위로 보지 않는다("2026년 공고 … 2028년부터 2032년까지" → 2028~2032 만).
+     *  ASCII '-' 는 날짜 구분자와 겹쳐 범위 기호로 쓰지 않는다. 끝 연도 뒤가 수량 단위면 연도가 아니다("1950~2000명"). */
+    private static final Pattern YEAR_RANGE = Pattern.compile(
+            "(?<![0-9,.])((?:19|20)[0-9]{2})(?![0-9])\\s*(?:년|[.\\-/])?"
+            + "(?:(?!(?:19|20)[0-9]{2})[^~∼〜\\n]){0,15}?\\s*(?:~|∼|〜|–|—|부터)\\s*"
+            + "((?:19|20)[0-9]{2})(?![0-9]|\\s*(?:명|원|억|만|천|개|%|점|건|곳|배|회))");
+    /** 한쪽 끝만 쓴 기간 — 같은 문장에 PERIOD_CUE 가 있을 때만 본다. */
+    private static final Pattern YEAR_FROM = Pattern.compile("(?<![0-9,.])((?:19|20)[0-9]{2})년(?:\\s*[0-9]{1,2}월)?(?:\\s*[0-9]{1,2}일)?\\s*부터");
+    private static final Pattern YEAR_UNTIL = Pattern.compile("(?<![0-9,.])((?:19|20)[0-9]{2})년(?:\\s*[0-9]{1,2}월)?(?:\\s*[0-9]{1,2}일)?\\s*까지");
+    /** '단기간'·'장기간' 의 '기간' 은 기간 낱말로 보지 않는다. */
+    private static final Pattern PERIOD_CUE = Pattern.compile("(?<![단장])기간|[0-9]개월|[0-9]년\\s*(?:간|동안)");
+    /** 내부 자료 속 단독 연도(수량 단위가 붙은 숫자는 제외). */
+    private static final Pattern YEAR_ANY = Pattern.compile(
+            "(?<![0-9,.])((?:19|20)[0-9]{2})(?![0-9]|\\s*(?:명|원|억|만|천|개|%|점|건|곳|배|회))");
+    static final int CTX_DEFAULT = 4096;         // num-ctx 미설정 시 보수적으로 가정(Ollama 기본 창은 버전마다 다르다 — 이 PC 값 미확인)
     static final int OUT_RESERVE = 900;           // 출력 2칸×400자 ≈ 500토큰 + JSON·여유
     static final double TOKENS_PER_CHAR = 0.75;   // 한글 실측 0.63 에 여유
 
@@ -331,6 +360,7 @@ public class ScriptDraftService {
                 String s = tidy(out == null ? null : out.get(k));
                 if (s.isEmpty()) reason = "EMPTY_OUTPUT";
                 else if (!numbersAllowed(s, plan.facts.allowed.get(k), "intro".equals(k) ? plan.facts.noticePairs : null)) reason = "NUMBER_NOT_IN_BASIS";
+                else if ("intro".equals(k) && !periodMatches(s, plan.facts.periodStarts, plan.facts.periodEnds, plan.facts.rangePairs, plan.facts.internalYears)) reason = "PERIOD_MISMATCH";
                 else if (piiFound(s)) reason = "PII";
                 else { v = s; reason = null; any = true; }
             }
@@ -363,6 +393,7 @@ public class ScriptDraftService {
      * 줄바꿈만 남기고 제어문자 제거 → 12줄·줄당 300자·합계 1,000자(PrepScriptService.lines 와 같은 상한 — 넘으면 자른다).
      * 문장 단위로 줄을 나누고 넘치는 문장부터 버린다(문장 중간에서 자르지 않음). 숫자·단위 사이 공백은 지운다.
      * 먼저 NFKC 로 정규화한다 — 전각 숫자(１２３)가 숫자 검사를 비껴가지 못하게(정규화 '뒤' 검사).
+     * 칸 맨 앞의 인사·호칭(stripGreeting)은 길이 계산 전에 뗀다.
      */
     static String tidy(String raw) {
         if (raw == null) return "";
@@ -381,13 +412,16 @@ public class ScriptDraftService {
         // 합계 1,000자를 넘기게 하는 문장이 나오면 그 문장부터 버린다(실측: exaone 한 문단이 300자에서 잘림).
         List<String> lines = new ArrayList<String>();
         int total = 0;
+        boolean lead = true;   // 칸 맨 앞 — 인사가 아닌 첫 문장이 나올 때까지만 인사를 뗀다
         outer:
         for (String part : clean.toString().split("\n", -1)) {
             String s = NUM_SPACE_UNIT.matcher(part.replaceAll("[ \\t]+", " ").trim()).replaceAll("$1$2");
             if (s.isEmpty()) continue;
             for (String sent : SENTENCE_END.split(s)) {
                 String t = sent.trim();
+                if (lead) t = stripGreeting(t);
                 if (t.isEmpty()) continue;
+                lead = false;
                 if (t.length() > MAX_LINE || total + t.length() > MAX_TOTAL) break outer;
                 lines.add(t);
                 total += t.length();
@@ -400,6 +434,80 @@ public class ScriptDraftService {
             sb.append(s);
         }
         return sb.toString();
+    }
+
+    /** 문장 앞의 인사·호칭을 뗀다(최대 3겹). 나머지가 '말씀드립니다.' 같은 인사 꼬리뿐이면 빈 문자열. */
+    static String stripGreeting(String t) {
+        String s = t;
+        for (int i = 0; i < 3 && !s.isEmpty(); i++) {
+            Matcher h = GREET_HELLO.matcher(s);
+            if (h.lookingAt()) { s = s.substring(h.end()).trim(); continue; }
+            int end = callEnd(s);
+            if (end < 0) break;
+            String rest = s.substring(end).trim();
+            s = GREET_TAIL.matcher(rest).matches() ? "" : rest;
+        }
+        return s;
+    }
+
+    private static int callEnd(String s) {
+        Matcher a = GREET_CALL.matcher(s);
+        if (a.lookingAt()) return a.end();
+        Matcher b = GREET_CALL_BARE.matcher(s);
+        return b.lookingAt() ? b.end() : -1;
+    }
+
+    /** 공고 줄(약정·지정·계약 기간 표지가 있는 줄만)의 연도 범위를 시작·끝 연도 집합에 모은다. 여러 범위는 합친다. */
+    static void collectNoticePeriod(String line, Set<String> starts, Set<String> ends) {
+        if (line == null) return;
+        String s = Normalizer.normalize(line, Normalizer.Form.NFKC);
+        if (!PERIOD_KEY.matcher(s).find()) return;
+        Matcher r = YEAR_RANGE.matcher(s);
+        while (r.find()) {
+            starts.add(r.group(1));
+            ends.add(r.group(2));
+        }
+    }
+
+    /**
+     * intro 의 기간 표현이 공고 기간과 맞는가. 공고에 기간이 없으면(starts 비어 있음) 검사하지 않는다.
+     * 양 끝 범위는 늘 본다(시작∈starts, 끝∈ends). 한쪽 끝("N년부터"·"N년까지")은 같은 문장에 기간 낱말(기간·N개월·N년간)이 있을 때만 본다.
+     * 범위가 아닌 연도("2026년 공고")는 보지 않는다. s 는 tidy 뒤 글(한 줄 한 문장).
+     */
+    static boolean periodMatches(String s, Set<String> starts, Set<String> ends) {
+        return periodMatches(s, starts, ends, Collections.<String>emptySet(), Collections.<String>emptySet());
+    }
+
+    /** 내부 자료(추진 배경·현 거래 은행·경쟁은행 동향 등)의 연도 범위("시작|끝" 쌍)와 단독 연도를 모은다. */
+    static void collectInternalYears(String text, Set<String> rangePairs, Set<String> years) {
+        if (text == null) return;
+        String s = Normalizer.normalize(text, Normalizer.Form.NFKC);
+        Matcher r = YEAR_RANGE.matcher(s);
+        while (r.find()) rangePairs.add(r.group(1) + "|" + r.group(2));
+        Matcher y = YEAR_ANY.matcher(s);
+        while (y.find()) years.add(y.group(1));
+    }
+
+    /**
+     * 범위(양 끝)는 공고 기간(시작∈starts, 끝∈ends)이거나 내부 자료의 범위 쌍(rangePairs)에 있을 때만 통과한다 —
+     * 한쪽 연도가 내부 자료에 홀로 있다는 것만으로는 통과시키지 않는다.
+     * 한쪽 끝("N년부터"·"N년까지", 기간 낱말이 있는 문장)은 공고 시작·끝 연도이거나 내부 자료에 나온 연도(years)면 통과한다.
+     */
+    static boolean periodMatches(String s, Set<String> starts, Set<String> ends, Set<String> rangePairs, Set<String> years) {
+        if (starts == null || starts.isEmpty()) return true;
+        for (String sent : s.split("\n")) {
+            Matcher r = YEAR_RANGE.matcher(sent);
+            while (r.find()) {
+                boolean notice = starts.contains(r.group(1)) && ends.contains(r.group(2));
+                if (!notice && !rangePairs.contains(r.group(1) + "|" + r.group(2))) return false;
+            }
+            if (!PERIOD_CUE.matcher(sent).find()) continue;
+            Matcher a = YEAR_FROM.matcher(sent);
+            while (a.find()) if (!starts.contains(a.group(1)) && !years.contains(a.group(1))) return false;
+            Matcher z = YEAR_UNTIL.matcher(sent);
+            while (z.find()) if (!ends.contains(z.group(1)) && !years.contains(z.group(1))) return false;
+        }
+        return true;
     }
 
     /** 칸별 허용 숫자 집합에 글 속 숫자를 모은다(ScriptDraftPrompt 가 쓴다). */

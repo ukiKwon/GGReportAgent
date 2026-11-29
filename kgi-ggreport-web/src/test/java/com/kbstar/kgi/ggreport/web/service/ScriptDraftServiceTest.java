@@ -337,6 +337,51 @@ public class ScriptDraftServiceTest {
         assertFalse(onlyIntro.sendsConfirmedBoard());
     }
 
+    // ── 칸 맨 앞 인사 떼기(11-30 ⓐ) ──────────────────────────
+
+    @Test
+    public void 맨_앞_호칭과_인사를_뗀다() {
+        assertEquals("저희는 가상구청 금고 입찰 건을 보고드립니다.", ScriptDraftService.tidy("존경하는 이사회 여러분, 저희는 가상구청 금고 입찰 건을 보고드립니다."));
+        assertEquals("가상연금공단 주거래 은행 입찰 건을 보고드립니다.", ScriptDraftService.tidy("존경하는 이사회 여러분, 가상연금공단 주거래 은행 입찰 건을 보고드립니다."));
+        assertEquals("가상구청은 금고 은행을 새로 뽑습니다.",
+                ScriptDraftService.tidy("안녕하십니까.\n존경하는 이사님 여러분께 말씀드립니다.\n가상구청은 금고 은행을 새로 뽑습니다."));
+        assertEquals("가상구청은 금고 은행을 뽑습니다.", ScriptDraftService.tidy("안녕하십니까. 가상구청은 금고 은행을 뽑습니다."));
+        assertEquals("가상구청 건입니다.", ScriptDraftService.tidy("이사회 여러분, 가상구청 건입니다."));
+    }
+
+    @Test
+    public void 인사가_아닌_글은_그대로_둔다() {
+        String a = "가상구청은 존경하는 이사회 여러분께 보고할 사항이 있습니다.";
+        assertEquals("맨 앞이 아니다", a, ScriptDraftService.tidy(a));
+        assertEquals("첫 문장 뒤는 손대지 않는다", "가상구청은 금고를 뽑습니다.\n존경하는 이사회 여러분, 감사합니다.",
+                ScriptDraftService.tidy("가상구청은 금고를 뽑습니다. 존경하는 이사회 여러분, 감사합니다."));
+        assertEquals("쉼표가 없다", "이사회 여러분의 판단이 필요합니다.", ScriptDraftService.tidy("이사회 여러분의 판단이 필요합니다."));
+        assertEquals("호칭이 없다", "존경하는 마음으로 지역에 기여하겠습니다.", ScriptDraftService.tidy("존경하는 마음으로 지역에 기여하겠습니다."));
+        assertEquals("꼬리는 호칭 뒤에서만", "보고드립니다.", ScriptDraftService.tidy("보고드립니다."));
+    }
+
+    @Test
+    public void 인사만_있는_칸은_빈_답으로_본다() {
+        ScriptDraftService.Plan p = plan(basis(), set("intro"));
+        ScriptDraftService.Result r = ScriptDraftService.finish(p, out("안녕하십니까.", ""), "test-model", 5L);
+        assertEquals("", r.fields.get("intro"));
+        assertEquals("EMPTY_OUTPUT", r.emptyReasons.get("intro"));
+    }
+
+    @Test
+    public void 인사를_뗀_글은_숫자_검사를_거쳐_통과한다() {
+        ScriptDraftService.Plan p = plan(basis(), set("intro"));
+        ScriptDraftService.Result r = ScriptDraftService.finish(p, out("존경하는 이사회 여러분, 가상구청은 예산 1,000억원입니다.", ""), "test-model", 5L);
+        assertEquals("OK", r.getState());
+        assertEquals("가상구청은 예산 1,000억원입니다.", r.fields.get("intro"));
+    }
+
+    @Test
+    public void 인사_떼기는_두_번_해도_같다() {
+        String once = ScriptDraftService.tidy("존경하는 이사회 여러분, 저희는 가상구청 금고 입찰 건을 보고드립니다.");
+        assertEquals(once, ScriptDraftService.tidy(once));
+    }
+
     @Test
     public void 확정_이사회_숫자를_싣는_계획만_보내기_전_감사_대상() {
         ScriptDraftBasisReader.Basis b = basis();

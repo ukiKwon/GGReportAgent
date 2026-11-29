@@ -60,7 +60,8 @@ test('AI 초안 응답 해석: 도착·전부 빔·요청 실패, 칸별 사유 
   assert.strictEqual(pt.aiReasonText('PII'), '개인정보로 보이는 글이 섞여 비웠습니다. 직접 적으세요.');
   assert.strictEqual(pt.aiReasonText('EMPTY_OUTPUT'), 'AI가 빈 답을 돌려주었습니다. 직접 적으세요.');
   assert.strictEqual(pt.aiReasonText('XYZ'), T.aiWhyDefault);
-  ['NUMBER_NOT_IN_BASIS', 'PII', 'EMPTY_OUTPUT'].forEach(function (c) { assert.ok(pt.aiReasonText(c).indexOf('다시 누르세요') < 0, c + '에는 다시 누르라고 쓰지 않는다'); });
+  assert.strictEqual(pt.aiReasonText('PERIOD_MISMATCH'), '공고에 적힌 기간과 다른 연도가 나와 비웠습니다. 직접 적으세요.');
+  ['NUMBER_NOT_IN_BASIS', 'PII', 'EMPTY_OUTPUT', 'PERIOD_MISMATCH'].forEach(function (c) { assert.ok(pt.aiReasonText(c).indexOf('다시 누르세요') < 0, c + '에는 다시 누르라고 쓰지 않는다'); });
 });
 
 test('AI 초안 요청 전체 실패: 상태·사유 → 고정 줄 문장(칸마다 반복하지 않는다)', function () {
