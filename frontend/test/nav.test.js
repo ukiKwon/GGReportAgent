@@ -608,3 +608,40 @@ test('기관·입찰 현황(11-29): 소제목 순서·입찰 현황판 소속·�
   const subs = items(nav.build(ALL_ON, { role: '전산팀' }), 'scan').map(function (i) { return i.sub; });
   assert.deepStrictEqual(subs.filter(function (s, n) { return n === 0 || subs[n - 1] !== s; }), ['입찰 공고', '목표 기관', '기관']);
 });
+
+// ── 경계(qa 제안, 11-29): map 키만 꺼지면 map에 매인 항목(입찰 현황판·기관 사업계획·예상 공고현황·입찰 공고 현황)이 빠지고 전국 지역별(regions)·공고 자동 수집(역할 판정)만 남는다 ──
+function mapOff() { return Object.assign({}, ALL_ON, { map: false }); }
+function scanSubs(built) {
+  const c = built.filter(function (x) { return x.id === 'scan'; })[0];
+  const seq = c.items.map(function (i) { return i.sub; });
+  return { showSubs: c.showSubs, order: seq.filter(function (s, n) { return n === 0 || seq[n - 1] !== s; }) };
+}
+
+test('기관·입찰 현황 경계(11-29): map 키가 꺼진 영업팀은 전국 지역별 하나만 보이고 소제목은 그리지 않는다', function () {
+  const built = nav.build(mapOff(), { role: '영업팀' });
+  assert.deepStrictEqual(scanLabels({ role: '영업팀' }, mapOff()), ['전국 지역별']);
+  assert.strictEqual(scanSubs(built).showSubs, false);
+});
+
+test('기관·입찰 현황 경계(11-29): map 키가 꺼진 전산팀은 공고 자동 수집 → 전국 지역별, 소제목 입찰 공고 → 기관을 그린다', function () {
+  const built = nav.build(mapOff(), { role: '전산팀' });
+  assert.deepStrictEqual(scanLabels({ role: '전산팀' }, mapOff()), ['공고 자동 수집', '전국 지역별']);
+  const s = scanSubs(built);
+  assert.strictEqual(s.showSubs, true);
+  assert.deepStrictEqual(s.order, ['입찰 공고', '기관']);
+});
+
+test('기관·입찰 현황 경계(11-29): map 키가 꺼진 마스터도 공고 자동 수집 → 전국 지역별', function () {
+  assert.deepStrictEqual(scanLabels({ role: '', master: true }, mapOff()), ['공고 자동 수집', '전국 지역별']);
+});
+
+test('기관·입찰 현황 경계(11-29): 역할 없음(GUEST)은 소제목 입찰 공고 → 목표 기관 → 기관을 그린다(목표 기관은 항목 하나여도 soloSubs)', function () {
+  const s = scanSubs(nav.build(GUEST, { role: '' }));
+  assert.strictEqual(s.showSubs, true);
+  assert.deepStrictEqual(s.order, ['입찰 공고', '목표 기관', '기관']);
+});
+
+test('기관·입찰 현황 경계(11-29): 시험이 쓰는 ALL_ON은 복사본만 바꾼다(원본 map 유지)', function () {
+  mapOff();
+  assert.strictEqual(ALL_ON.map, true);
+});

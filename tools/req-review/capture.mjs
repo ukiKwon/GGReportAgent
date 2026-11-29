@@ -53,7 +53,7 @@ for(const a of accts){
     if(it.soon||it.file)continue;
     const file=`cap/${a.replace('.','_')}_${n++}.jpg`;
     await c.ev(`(()=>{const el=[...document.querySelectorAll('#side-nav .nav-item')].find(e=>e.dataset.nav===${JSON.stringify(it.nav)});if(!el)return 0;const box=el.closest('.nav-items');const cat=box&&document.querySelector('#side-nav .nav-cat[data-cat="'+box.dataset.for+'"]');if(cat&&cat.getAttribute('aria-expanded')!=='true')cat.click();el.click();return 1})()`);
-    await c.sleep(['입찰 현황판','입찰 공고 현황','기관 사업계획','대시보드'].includes(it.label)?2800:1500);   // 서버 조회가 끝날 때까지(대시보드 = 옛 '제안서 사전준비 프로세스', 66b0938)
+    await c.sleep(['입찰 현황판','입찰 공고 현황','기관 사업계획','제안 준비 현황'].includes(it.label)?2800:1500);   // 서버 조회가 끝날 때까지(대시보드 = 옛 '제안서 사전준비 프로세스', 66b0938)
     const ready={'입찰 현황판':`document.querySelector('#hb-goals:not([aria-busy="true"]) .hb-tt')`,'입찰 공고 현황':`document.querySelector('#db-scroll:not([aria-busy="true"])')`}[it.label];
     if(ready) await waitFor(ready,8000);
     await closeAll();await c.sleep(300);
