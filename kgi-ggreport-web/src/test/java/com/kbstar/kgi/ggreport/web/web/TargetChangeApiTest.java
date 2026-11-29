@@ -661,6 +661,20 @@ public class TargetChangeApiTest {
         }
     }
 
+    @Test public void 옛_REGAIN_요청_이름에_이관_표시() throws Exception {   // 072
+        baseSeed();
+        jdbc.update("UPDATE COMMON_CODE SET ENABLED=1 WHERE CODE_GROUP='TARGET_TAG' AND CODE='REGAIN'");   // 072 전에 올린 요청을 흉내
+        try {
+            MvcResult r = change(SALES, req("옛 요청", item("jongno", "ADD", "tag_cd", "REGAIN", "target_year", y())));   // 새 기관 ADD — 기준 REV 없음이라 524행 조건 밖, 525행 분기
+            assertEquals(raw(r), 200, status(r));
+            JsonNode it = json(r).path("request").path("target_items").get(0);
+            String name = it.path("tag_name").asText();
+            assertTrue(raw(r), name.endsWith(" (예전 '되찾기 도전', 지금은 신규 입찰)"));
+        } finally {
+            jdbc.update("UPDATE COMMON_CODE SET ENABLED=0 WHERE CODE_GROUP='TARGET_TAG' AND CODE='REGAIN'");   // 072 상태로 복구
+        }
+    }
+
     private void noBidRoundJongno() {
         jdbc.update("INSERT INTO NOTICE_ROUND (INSTITUTION_ID, ROUND_SEQ, SOURCE_CD, ANCHOR_LAST_BID, OPENED_AT, OPENED_BY)"
                 + " VALUES ('jongno', 1, 'INST_DATA', NULL, '2026-01-01T00:00:00+09:00', '3918264')");

@@ -522,7 +522,7 @@ public class TargetChangeService {
             boolean tagChanged = tagOp && !Objects.equals(BidTargetRules.tagMigrated(x.getBaseTagCd()), BidTargetRules.tagMigrated(x.getTagCd()));
             String tagName = x.getTagName();
             if (x.getTagCd() != null && x.getBaseRevNo() != null && !tagChanged && x.getBaseTagName() != null) tagName = x.getBaseTagName();
-            else if (BidTargetRules.TAG_LEGACY_REGAIN.equals(x.getTagCd()) && tagName != null) tagName = tagName + " (072 이관: 신규 입찰)";
+            else if (BidTargetRules.TAG_LEGACY_REGAIN.equals(x.getTagCd()) && tagName != null) tagName = tagName + " (예전 '되찾기 도전', 지금은 신규 입찰)";
             m.put("tag_name", tagName);
             m.put("tag_changed", tagChanged);
             boolean aimKept = !OP_ADD.equals(x.getOpCd()) && !OP_EDIT.equals(x.getOpCd());   // TO_GOAL·TO_WATCH·CANCEL 은 금고 방식을 건드리지 않는다 — '이후'도 이전 값(security 11-25 4번)
