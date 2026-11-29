@@ -6,7 +6,6 @@ import com.kbstar.kgi.ggreport.web.domain.BidPrepAttach;
 import com.kbstar.kgi.ggreport.web.domain.BidPrepTask;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.dto.PrepIn;
-import com.kbstar.kgi.ggreport.web.mapper.PrepDocMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
 import com.kbstar.kgi.ggreport.web.mapper.SysUserMapper;
 import com.kbstar.kgi.ggreport.web.support.Times;
@@ -15,7 +14,6 @@ import com.kbstar.kgi.ggreport.web.web.ApiException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -80,25 +78,23 @@ public class PrepAttachService {
     static final String KIND_NOTICE = "NOTICE";
     static final String KIND_BOARD_ADD = "BOARD_ADD";
     static final String KIND_BOARD_RES = "BOARD_RES";
-    /** 11단계 제출서류 파일(NEXT 133, D1) — T4 와 섞이지 않게 따로 둔다(선정 평가표 후보는 NOTICE·T4 만 보므로 자동으로 빠진다). */
+    /** 11단계 제출서류 파일 종류(NEXT 133 1차에 쓰던 값) — 사용자 11-29 로 새로 받지 않는다(UPLOAD_KINDS 에서 뺌). 이미 있는 행은 일반 목록·내려받기·삭제 규칙 그대로. */
     static final String KIND_SUBMIT = "SUBMIT";
     private static final java.util.Set<String> UPLOAD_KINDS = java.util.Collections.unmodifiableSet(new java.util.HashSet<>(
-            java.util.Arrays.asList(TASK_T3, TASK_T4, KIND_NOTICE, KIND_BOARD_ADD, KIND_BOARD_RES, KIND_SUBMIT)));
+            java.util.Arrays.asList(TASK_T3, TASK_T4, KIND_NOTICE, KIND_BOARD_ADD, KIND_BOARD_RES)));
     private static final Pattern STORE_KEY = Pattern.compile("[0-9a-f]{32}");
 
     private final PrepMapper mapper;
     private final BidAssignmentService assignments;
     private final SysUserMapper users;
     private final AppProperties props;
-    private final PrepDocMapper docs;
 
     public PrepAttachService(PrepMapper mapper, BidAssignmentService assignments, SysUserMapper users,
-                             AppProperties props, PrepDocMapper docs) {
+                             AppProperties props) {
         this.mapper = mapper;
         this.assignments = assignments;
         this.users = users;
         this.props = props;
-        this.docs = docs;
     }
 
     /** 내려받기 결과 — 원래 이름(헤더 인코딩용)과 본문. */
@@ -421,33 +417,6 @@ public class PrepAttachService {
         m.put("attach_id", id);
         m.put("valid", false);
         return m;
-    }
-
-    /**
-     * 제출서류 항목을 지울 때 그 서류에만 쓰인 파일을 함께 삭제(무효 처리)한다(NEXT 133, security 11-29 C1). 서류 삭제가 '남이 올린 파일 삭제 금지'의 우회로가 되지 않게
-     * 이 메서드가 스스로 다시 읽고 다음을 모두 검사한다 — 첨부가 이 건 것·살아 있음 · 종류 SUBMIT(T4·그 밖은 아님) · 올린 사람이 바로 지금 사용자 본인(영업팀장 예외 없음) ·
-     * 지우는 항목 말고 다른 살아 있는 서류에 짝이 없음 · 확정본으로 지정되지 않음(countRefUse). 하나라도 어긋나면 아무것도 하지 않고 false(짝만 풀면 된다).
-     * 모두 맞는데 UPDATE 가 1행이 아니면(그 사이 무효가 됨) 409 STATE_CHANGED.
-     *
-     * <p>⚠️ 호출자는 <b>BID_PREP 행 잠금(selectStateForUpdate)을 잡은 같은 트랜잭션 안에서만</b> 부른다 — 잠금은 이 메서드가 확인할 수 없어 MANDATORY(트랜잭션 없으면 예외)로만 막는다.
-     * 호출자는 이미 '활성 담당자'를 확인했어야 한다.</p>
-     */
-    @Transactional(propagation = Propagation.MANDATORY)
-    public boolean voidAsPartOfItemDelete(SysUser me, Actor actor, String bidCaseId, Long attachId, Long itemId, String state) {
-        BidPrepAttach a = attachId == null ? null : mapper.selectAttach(bidCaseId, attachId);
-        if (a == null || a.getValidYn() != 1 || !KIND_SUBMIT.equals(a.getTaskCd()) || !me.getEmpNo().equals(a.getUploadedBy())) {
-            return false;
-        }
-        if (docs.countOtherValidLinks(bidCaseId, attachId, itemId) > 0 || mapper.countRefUse(bidCaseId, attachId) > 0) {
-            return false;
-        }
-        String now = Times.nowIso();
-        if (mapper.voidAttach(bidCaseId, attachId, me.getEmpNo(), now) != 1) {
-            throw stateChanged();
-        }
-        mapper.insertLogAttach(bidCaseId, "ATTACH_VOID", state, state, a.getTaskCd(), attachId, null,
-                "제출서류 #" + itemId + " 삭제로 함께 삭제", me.getEmpNo(), BoardMaterialService.verified(actor), now);
-        return true;
     }
 
     // ── 도우미 ───────────────────────────────────────────────────────────

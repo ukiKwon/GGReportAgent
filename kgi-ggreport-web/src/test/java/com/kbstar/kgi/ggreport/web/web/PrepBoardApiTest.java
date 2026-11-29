@@ -353,21 +353,9 @@ public class PrepBoardApiTest {
         return ids;
     }
 
-    private long sdFile(String bid, String task, String uploader, int n) throws Exception {
-        String key = String.format("%032x", 0x5e000000L + n);
-        jdbc.update("INSERT INTO BID_PREP_ATTACH (BID_CASE_ID, TASK_CD, ORIG_NAME, EXT_CD, SIZE_BYTES, SHA256, STORE_KEY, PII_STATE,"
-                        + " VALID_YN, UPLOADED_BY, UPLOADED_AT, UPLOADED_VERIFIED) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-                bid, task, "가상" + n + ".pdf", "pdf", 10, "0000000000000000000000000000000000000000000000000000000000000000",
-                key, "CHECKED", 1, uploader, Times.nowIso(), 0);
-        flushCache();
-        return jdbc.queryForObject("SELECT ATTACH_ID FROM BID_PREP_ATTACH WHERE STORE_KEY=?", Long.class, key);
-    }
-
-    private void sdLink(String bid, long attachId, long... itemIds) throws Exception {
-        StringBuilder b = new StringBuilder("{\"attach_id\":" + attachId + ",\"item_ids\":[");
-        for (int i = 0; i < itemIds.length; i++) { b.append(i == 0 ? "" : ",").append(itemIds[i]); }
-        MvcResult r = mockMvc.perform(put("/bidcases/" + bid + "/prep/submit-docs/links").contentType(MediaType.APPLICATION_JSON)
-                .content(b.append("]}").toString()).header("X-Emp-No", MEMBER2)).andReturn();
+    private void sdCheck(String bid, long itemId, int rev, boolean on) throws Exception {
+        MvcResult r = mockMvc.perform(put("/bidcases/" + bid + "/prep/submit-docs/items/" + itemId + "/check").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"base_rev\":" + rev + ",\"checked\":" + on + "}").header("X-Emp-No", MEMBER2)).andReturn();
         assertEquals(r.getResponse().getContentAsString(StandardCharsets.UTF_8), 200, r.getResponse().getStatus());
     }
 
@@ -377,9 +365,9 @@ public class PrepBoardApiTest {
         String bid = opened(INST);
         long[] req = sdAdd(bid, "비밀서류이름A\n비밀서류이름B\n비밀서류이름C", "REQ");
         long opt = sdAdd(bid, "비밀서류이름D", "OPT")[0];
-        sdLink(bid, sdFile(bid, "SUBMIT", MEMBER2, 1), req[0]);
-        sdLink(bid, sdFile(bid, "SUBMIT", MEMBER2, 2), req[1]);
-        sdLink(bid, sdFile(bid, "SUBMIT", MEMBER2, 3), opt);   // 선택 서류의 파일은 준비 n 에 안 센다
+        sdCheck(bid, req[0], 1, true);
+        sdCheck(bid, req[1], 1, true);
+        sdCheck(bid, opt, 1, true);   // 선택 서류의 체크는 준비 n 에 안 센다
         MvcResult r = list(MEMBER2, null, "open");
         JsonNode cell = row(json(r), bid).path("cells").path("SUBMIT_DOCS");
         assertEquals(4, cell.path("docs_listed").asInt());
@@ -417,28 +405,37 @@ public class PrepBoardApiTest {
         assertTrue(d.path("listed").isNumber());
     }
 
-    // summary_matches_board_counts — REQ 5(T4 짝·무효 SUBMIT 에만 짝·짝 없음·공유 파일 둘) + OPT 1 + NA 1 + 삭제된 REQ 1
+    // summary_matches_board_counts — REQ 5(체크 3·체크 없음 1·체크했다 푼 것 1) + OPT 1 + NA 1 + 삭제된 REQ 1
     @Test
     public void 목록_요약과_현황_표_칸의_숫자가_같다() throws Exception {
         String bid = opened(INST);
-        long[] r = sdAdd(bid, "가서류\n나서류\n다서류\n라서류\n마서류\n삭제될서류", "REQ");   // r[0] 가 r[4] 와 한 파일 공유, r[1] 은 무효 파일뿐, r[2] 는 T4, r[3] 은 짝 없음
+        long[] r = sdAdd(bid, "가서류\n나서류\n다서류\n라서류\n마서류\n삭제될서류", "REQ");   // r[0]·r[2]·r[4] 체크
         long opt = sdAdd(bid, "선택서류", "OPT")[0];
         long na = sdAdd(bid, "제외서류", "NA")[0];
-        long shared = sdFile(bid, "SUBMIT", MEMBER2, 11);
-        sdLink(bid, shared, r[0], r[4]);
-        long voided = sdFile(bid, "SUBMIT", MEMBER2, 12);
-        sdLink(bid, voided, r[1]);
-        assertEquals(200, postJson("/bidcases/" + bid + "/prep/attachments/" + voided + "/void", MEMBER2, "{}").getResponse().getStatus());
-        sdLink(bid, sdFile(bid, "T4", MEMBER2, 13), r[2]);
-        sdLink(bid, sdFile(bid, "SUBMIT", MEMBER2, 14), opt);
-        sdLink(bid, sdFile(bid, "SUBMIT", MEMBER2, 15), na);
-        MvcResult del = postJson("/bidcases/" + bid + "/prep/submit-docs/items/" + r[5] + "/delete", MEMBER2, "{\"base_rev\":1}");
+        sdCheck(bid, r[0], 1, true);
+        sdCheck(bid, r[1], 1, true);
+        sdCheck(bid, r[1], 2, false);                 // 체크했다 푼 것 — 안 센다
+        sdCheck(bid, r[2], 1, true);
+        sdCheck(bid, r[4], 1, true);
+        sdCheck(bid, opt, 1, true);
+        sdCheck(bid, na, 1, true);
+        sdCheck(bid, r[5], 1, true);                  // 체크 뒤 삭제 — 안 센다
+        // 1차의 옛 짝 행이 남아 있어도 준비됨으로 세지 않는다(r[3] 은 체크 없음)
+        jdbc.update("INSERT INTO BID_PREP_ATTACH (BID_CASE_ID, TASK_CD, ORIG_NAME, EXT_CD, SIZE_BYTES, SHA256, STORE_KEY, PII_STATE,"
+                + " VALID_YN, UPLOADED_BY, UPLOADED_AT, UPLOADED_VERIFIED) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                bid, "SUBMIT", "옛파일.pdf", "pdf", 10, "0000000000000000000000000000000000000000000000000000000000000000",
+                String.format("%032x", 0x5e0000ffL), "CHECKED", 1, MEMBER2, Times.nowIso(), 0);
+        long legacy = jdbc.queryForObject("SELECT ATTACH_ID FROM BID_PREP_ATTACH WHERE STORE_KEY=?", Long.class, String.format("%032x", 0x5e0000ffL));
+        jdbc.update("INSERT INTO BID_PREP_DOC_LINK (BID_CASE_ID, ITEM_ID, ATTACH_ID, VALID_YN, LINKED_BY, LINKED_AT, LINKED_VERIFIED) VALUES (?,?,?,1,?,?,0)",
+                bid, r[3], legacy, MEMBER2, Times.nowIso());
+        flushCache();
+        MvcResult del = postJson("/bidcases/" + bid + "/prep/submit-docs/items/" + r[5] + "/delete", MEMBER2, "{\"base_rev\":2}");
         assertEquals(del.getResponse().getContentAsString(StandardCharsets.UTF_8), 200, del.getResponse().getStatus());
         JsonNode s = json(mockMvc.perform(get("/bidcases/" + bid + "/prep/submit-docs").header("X-Emp-No", MEMBER2)).andReturn()).path("summary");
         JsonNode cell = row(json(list(MEMBER2, null, "open")), bid).path("cells").path("SUBMIT_DOCS");
         assertEquals(7, s.path("listed").asInt());       // REQ 5 + OPT 1 + NA 1 (삭제된 것은 뺀다)
         assertEquals(5, s.path("req_total").asInt());
-        assertEquals(3, s.path("req_ready").asInt());    // r[0]·r[4](공유 파일)·r[2](T4)
+        assertEquals(3, s.path("req_ready").asInt());    // r[0]·r[2]·r[4] 체크
         assertEquals(s.path("listed").asInt(), cell.path("docs_listed").asInt());
         assertEquals(s.path("req_total").asInt(), cell.path("docs_required").asInt());
         assertEquals(s.path("req_ready").asInt(), cell.path("docs_ready").asInt());

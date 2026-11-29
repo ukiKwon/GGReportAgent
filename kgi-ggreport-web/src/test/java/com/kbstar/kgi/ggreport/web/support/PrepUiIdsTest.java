@@ -151,7 +151,7 @@ public class PrepUiIdsTest {
         return PrepUiIds.forSubmitDoc(req, expected);
     }
 
-    private static final String[] SD_ALL = {PrepUiIds.SD_OPEN, PrepUiIds.SD_ADD, PrepUiIds.SD_EDIT, PrepUiIds.SD_DEL, PrepUiIds.SD_UPLOAD, PrepUiIds.SD_LINK};
+    private static final String[] SD_ALL = {PrepUiIds.SD_OPEN, PrepUiIds.SD_ADD, PrepUiIds.SD_EDIT, PrepUiIds.SD_DEL, PrepUiIds.SD_CHECK};
 
     // forSubmitDoc_onlyPrepDetailAndExact
     @Test

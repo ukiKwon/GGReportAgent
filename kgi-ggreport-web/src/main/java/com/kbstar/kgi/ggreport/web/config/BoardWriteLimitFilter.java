@@ -57,11 +57,14 @@ public class BoardWriteLimitFilter implements Filter {
             "(?:^|/)board-materials(?:/+[^/]+/+(?:submit|withdraw|rework|result))?/*$", Pattern.CASE_INSENSITIVE);
     /** POST /bidcases/{id}/prep/attachments — 사전준비 첨부 원본 업로드(NEXT 71). 파일 한도(30MB)+여유 1MB, 엑셀과 같은 방식(래퍼 없이 통과). */
     private static final Pattern ATTACH = Pattern.compile(
-            "(?:^|/)bidcases/+[^/]+/+prep/+(?:attachments|submit-docs/+items/+[^/]+/+files)/*$", Pattern.CASE_INSENSITIVE);   // 뒤쪽 = 제출서류의 서류별 올리기(NEXT 133, security C4) — 같은 31MB 한도·FILE_TOO_LARGE
-    /** POST·PUT /bidcases/{id}/prep/submit-docs/(items|items/{id}|items/{id}/delete|links) — 제출서류 JSON(NEXT 133, security C4). 줄 8,000자 × 한글 3바이트 + 이스케이프 여유 → 64KB. */
+            "(?:^|/)bidcases/+[^/]+/+prep/+attachments/*$", Pattern.CASE_INSENSITIVE);
+    /**
+     * POST·PUT /bidcases/{id}/prep/submit-docs/(items|items/{id}|items/{id}/delete|items/{id}/check) — 제출서류 JSON(NEXT 133, security C4). 줄 8,000자 × 한글 3바이트 + 이스케이프 여유 → 64KB.
+     * 1차에 있던 items/{id}/files·links 는 끝점을 없앴지만(사용자 11-29) 여기 남겨 둔다 — 큰 본문이 404 전에 multipart 로 풀리지 않게 64KB 로 끊는다.
+     */
     static final long SUBMIT_DOC_MAX = 64L * 1024;
     private static final Pattern SUBMIT_DOC = Pattern.compile(
-            "(?:^|/)bidcases/+[^/]+/+prep/+submit-docs/+(?:items(?:/+[^/]+(?:/+delete)?)?|links)/*$", Pattern.CASE_INSENSITIVE);
+            "(?:^|/)bidcases/+[^/]+/+prep/+submit-docs/+(?:items(?:/+[^/]+(?:/+(?:delete|check|files))?)?|links)/*$", Pattern.CASE_INSENSITIVE);
     /** POST /institutions/{id}/head/photos — 기관장 사진(026). 5MB + 여유 1MB, 래퍼 없이 통과(multipart). */
     private static final Pattern HEAD_PHOTO = Pattern.compile("(?:^|/)institutions/+[^/]+/+head/+photos/*$", Pattern.CASE_INSENSITIVE);
     /** POST /institutions/{id}/(plans|news)/import — 기관 사업계획 CSV(034)·기관 뉴스 CSV(060). 5MB + 여유 1MB, 래퍼 없이 통과(multipart). */

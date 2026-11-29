@@ -1,6 +1,6 @@
 package com.kbstar.kgi.ggreport.web.domain;
 
-/** BID_PREP_DOC_ITEM 한 행(069) — 11단계 제출서류 항목. 삭제는 VALID_YN=0(행을 지우지 않는다). */
+/** BID_PREP_DOC_ITEM 한 행(069) — 11단계 제출서류 항목. 삭제는 VALID_YN=0(행을 지우지 않는다). 체크 칸은 075. */
 public class BidPrepDocItem {
 
     private Long itemId;
@@ -22,6 +22,19 @@ public class BidPrepDocItem {
     private int updatedVerified;
     private String deletedBy;
     private String deletedAt;
+    private int checkedYn;          // 075 — 1 = 준비됨 체크
+    private String checkedBy;       // 마지막으로 체크 상태를 바꾼 사람(해제 포함)
+    private String checkedAt;
+    private int checkedVerified;    // 0 = 사번 자기신고
+
+    public int getCheckedYn() { return checkedYn; }
+    public void setCheckedYn(int v) { this.checkedYn = v; }
+    public String getCheckedBy() { return checkedBy; }
+    public void setCheckedBy(String v) { this.checkedBy = v; }
+    public String getCheckedAt() { return checkedAt; }
+    public void setCheckedAt(String v) { this.checkedAt = v; }
+    public int getCheckedVerified() { return checkedVerified; }
+    public void setCheckedVerified(int v) { this.checkedVerified = v; }
 
     public Long getItemId() { return itemId; }
     public void setItemId(Long v) { this.itemId = v; }

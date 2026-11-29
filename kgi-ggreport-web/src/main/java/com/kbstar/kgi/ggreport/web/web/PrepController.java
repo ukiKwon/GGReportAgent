@@ -412,7 +412,7 @@ public class PrepController {
                 me -> attach.voidAttach(me, actor, bidCaseId, attachId, body));
     }
 
-    // ── 11단계 제출서류(NEXT 133, 069~071) ─────────────────────────────────
+    // ── 11단계 제출서류(NEXT 133, 069·071·075 — 사용자 11-29: 파일 올리기 없는 체크리스트) ──
     // 감사 머리글은 화면 prep_detail + 끝점별 전용 버튼(PrepUiIds.forSubmitDoc — 짝이 틀리면 UNKNOWN·ui_valid=false 로 남기고 거절하지 않는다).
     // 쓰기 끝점의 성공 감사 줄은 서비스가 같은 트랜잭션에서 쓰고(okInService=true, security C6) 여기서는 실패 줄만 남긴다. 목록(읽기)은 run 이 응답 전에 남긴다.
 
@@ -451,24 +451,13 @@ public class PrepController {
         return run(req, bidCaseId, "SD_ITEM_DEL", "SUBMIT", null, ui, true, me -> submitDocs.deleteItem(me, actor, bidCaseId, itemId, body, ui));
     }
 
-    /** 서류별 파일 올리기(5) — multipart {@code file} 한 개. 올리기와 짝짓기를 한 트랜잭션에서 한다. 본문 상한은 BoardWriteLimitFilter. */
-    @PostMapping("/bidcases/{bidCaseId}/prep/submit-docs/items/{itemId}/files")
-    @ResponseStatus(HttpStatus.CREATED)
-    public Map<String, Object> submitDocUpload(@PathVariable String bidCaseId, @PathVariable String itemId,
-                                               @RequestParam(name = "file", required = false) MultipartFile file,
-                                               HttpServletRequest req) {
+    /** 준비됨 체크·해제(5) — 활성 담당자. 본문 {base_rev, checked}. 성공 감사는 서비스(같은 트랜잭션), 실패 줄은 run. */
+    @PutMapping("/bidcases/{bidCaseId}/prep/submit-docs/items/{itemId}/check")
+    public Map<String, Object> submitDocCheck(@PathVariable String bidCaseId, @PathVariable String itemId,
+                                              @RequestBody(required = false) PrepIn.DocCheck body, HttpServletRequest req) {
         Actor actor = Actor.of(req);
-        BoardUiIds.Ui ui = PrepUiIds.forSubmitDoc(req, PrepUiIds.SD_UPLOAD);
-        return run(req, bidCaseId, "SD_UPLOAD", "SUBMIT", null, ui, true, me -> submitDocs.uploadToItem(me, actor, bidCaseId, itemId, file, ui));
-    }
-
-    /** 한 파일의 서류 짝 바꾸기(6) — 활성 담당자. item_ids 빈 배열이면 '분류 안 됨'. */
-    @PutMapping("/bidcases/{bidCaseId}/prep/submit-docs/links")
-    public Map<String, Object> submitDocLinks(@PathVariable String bidCaseId, @RequestBody(required = false) PrepIn.DocLinks body,
-                                              HttpServletRequest req) {
-        Actor actor = Actor.of(req);
-        BoardUiIds.Ui ui = PrepUiIds.forSubmitDoc(req, PrepUiIds.SD_LINK);
-        return run(req, bidCaseId, "SD_LINK", "SUBMIT", body == null ? null : body.getAttachId(), ui, true, me -> submitDocs.setLinks(me, actor, bidCaseId, body, ui));
+        BoardUiIds.Ui ui = PrepUiIds.forSubmitDoc(req, PrepUiIds.SD_CHECK);
+        return run(req, bidCaseId, "SD_ITEM_CHECK", "SUBMIT", null, ui, true, me -> submitDocs.checkItem(me, actor, bidCaseId, itemId, body, ui));
     }
 
     /** 이사회 자료 감사(SCRIPT_DOCX) 실패 줄 — 기록이 실패해도 원래 오류를 덮지 않는다(예외 종류만 로그). */

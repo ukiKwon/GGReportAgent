@@ -1,17 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<!-- BID_PREP_DOC_ITEM (069) / BID_PREP_DOC_LINK (070) — 11단계 제출서류(NEXT 133). 양쪽 방언에서 같은 문장이다(ANSI JOIN, 동적 SQL 없음).
-     준비됨 판정(집계 SQL = 서비스 isReady): 항목이 살아 있고, 살아 있는 짝의 첨부가 같은 건·VALID_YN 1·TASK_CD SUBMIT 또는 T4 인 것이 1개 이상. -->
+<!-- BID_PREP_DOC_ITEM (069 + 075 체크 칸) — 11단계 제출서류 체크리스트(NEXT 133, 사용자 11-29: 파일 올리기 없음). 양쪽 방언에서 같은 문장이다.
+     준비됨 판정(집계 SQL = 서비스 PrepSubmitDocService.isReady): 항목 VALID_YN=1 AND CHECKED_YN=1. BID_PREP_DOC_LINK(070)는 읽지 않는다. -->
 <mapper namespace="com.kbstar.kgi.ggreport.web.mapper.PrepDocMapper">
 
   <sql id="itemCols">
     ITEM_ID, BID_CASE_ID, SORT_NO, DOC_NAME, KIND_CD, COPIES, MEMO, SRC_CD, SRC_NOTE, VALID_YN, REV_NO,
-    CREATED_BY, CREATED_AT, CREATED_VERIFIED, UPDATED_BY, UPDATED_AT, UPDATED_VERIFIED, DELETED_BY, DELETED_AT
-  </sql>
-
-  <sql id="linkCols">
-    LINK_ID, BID_CASE_ID, ITEM_ID, ATTACH_ID, VALID_YN, LINKED_BY, LINKED_AT, LINKED_VERIFIED, UNLINKED_BY, UNLINKED_AT
+    CREATED_BY, CREATED_AT, CREATED_VERIFIED, UPDATED_BY, UPDATED_AT, UPDATED_VERIFIED, DELETED_BY, DELETED_AT,
+    CHECKED_YN, CHECKED_BY, CHECKED_AT, CHECKED_VERIFIED
   </sql>
 
   <select id="selectItems" resultType="BidPrepDocItem" flushCache="true">
@@ -49,6 +46,7 @@
     UPDATE BID_PREP_DOC_ITEM
        SET DOC_NAME = #{name}, KIND_CD = #{kindCd}, COPIES = #{copies,jdbcType=NUMERIC}, MEMO = #{memo,jdbcType=VARCHAR},
            SORT_NO = #{sortNo}, REV_NO = REV_NO + 1,
+           <if test="uncheck">CHECKED_YN = 0, CHECKED_BY = #{emp}, CHECKED_AT = #{now}, CHECKED_VERIFIED = #{verified},</if>
            UPDATED_BY = #{emp}, UPDATED_AT = #{now}, UPDATED_VERIFIED = #{verified}
      WHERE BID_CASE_ID = #{bidCaseId} AND ITEM_ID = #{itemId} AND VALID_YN = 1 AND REV_NO = #{baseRev}
   </update>
@@ -64,46 +62,17 @@
      WHERE BID_CASE_ID = #{bidCaseId} AND ITEM_ID = #{itemId} AND VALID_YN = 1 AND REV_NO = #{baseRev}
   </update>
 
-  <select id="selectLinks" resultType="BidPrepDocLink" flushCache="true">
-    SELECT <include refid="linkCols"/>
-      FROM BID_PREP_DOC_LINK WHERE BID_CASE_ID = #{bidCaseId} AND VALID_YN = 1
-     ORDER BY LINK_ID
-  </select>
-
-  <select id="selectLinksForUpdate" resultType="BidPrepDocLink" flushCache="true">
-    SELECT <include refid="linkCols"/>
-      FROM BID_PREP_DOC_LINK WHERE BID_CASE_ID = #{bidCaseId} AND VALID_YN = 1
-     ORDER BY LINK_ID
-       FOR UPDATE
-  </select>
-
-  <insert id="insertLink" useGeneratedKeys="true" keyProperty="linkId" keyColumn="LINK_ID">
-    INSERT INTO BID_PREP_DOC_LINK (BID_CASE_ID, ITEM_ID, ATTACH_ID, VALID_YN, LINKED_BY, LINKED_AT, LINKED_VERIFIED)
-    VALUES (#{bidCaseId}, #{itemId}, #{attachId}, 1, #{linkedBy}, #{linkedAt}, #{linkedVerified})
-  </insert>
-
-  <update id="unlink">
-    UPDATE BID_PREP_DOC_LINK SET VALID_YN = 0, UNLINKED_BY = #{emp}, UNLINKED_AT = #{now}
-     WHERE BID_CASE_ID = #{bidCaseId} AND LINK_ID = #{linkId} AND VALID_YN = 1
+  <update id="updateCheck">
+    UPDATE BID_PREP_DOC_ITEM
+       SET CHECKED_YN = #{checked}, CHECKED_BY = #{emp}, CHECKED_AT = #{now}, CHECKED_VERIFIED = #{verified}, REV_NO = REV_NO + 1
+     WHERE BID_CASE_ID = #{bidCaseId} AND ITEM_ID = #{itemId} AND VALID_YN = 1 AND REV_NO = #{baseRev}
   </update>
-
-  <select id="countOtherValidLinks" resultType="int" flushCache="true">
-    SELECT COUNT(*)
-      FROM BID_PREP_DOC_LINK l
-      JOIN BID_PREP_DOC_ITEM i ON i.ITEM_ID = l.ITEM_ID AND i.BID_CASE_ID = l.BID_CASE_ID AND i.VALID_YN = 1
-     WHERE l.BID_CASE_ID = #{bidCaseId} AND l.ATTACH_ID = #{attachId} AND l.VALID_YN = 1 AND l.ITEM_ID &lt;&gt; #{exceptItemId}
-  </select>
 
   <select id="selectDocCounts" resultType="PrepDocCount">
     SELECT i.BID_CASE_ID AS BID_CASE_ID, COUNT(*) AS LISTED,
            SUM(CASE WHEN i.KIND_CD = 'REQ' THEN 1 ELSE 0 END) AS REQ_TOTAL,
-           SUM(CASE WHEN i.KIND_CD = 'REQ' AND r.ITEM_ID IS NOT NULL THEN 1 ELSE 0 END) AS REQ_READY
+           SUM(CASE WHEN i.KIND_CD = 'REQ' AND i.CHECKED_YN = 1 THEN 1 ELSE 0 END) AS REQ_READY
       FROM BID_PREP_DOC_ITEM i
-      LEFT JOIN (SELECT DISTINCT l.BID_CASE_ID, l.ITEM_ID
-                   FROM BID_PREP_DOC_LINK l
-                   JOIN BID_PREP_ATTACH a ON a.ATTACH_ID = l.ATTACH_ID AND a.BID_CASE_ID = l.BID_CASE_ID
-                  WHERE l.VALID_YN = 1 AND a.VALID_YN = 1 AND a.TASK_CD IN ('SUBMIT', 'T4')) r
-             ON r.ITEM_ID = i.ITEM_ID AND r.BID_CASE_ID = i.BID_CASE_ID
      WHERE i.VALID_YN = 1
      GROUP BY i.BID_CASE_ID
   </select>
@@ -111,13 +80,8 @@
   <select id="selectDocCount" resultType="PrepDocCount" flushCache="true">
     SELECT i.BID_CASE_ID AS BID_CASE_ID, COUNT(*) AS LISTED,
            SUM(CASE WHEN i.KIND_CD = 'REQ' THEN 1 ELSE 0 END) AS REQ_TOTAL,
-           SUM(CASE WHEN i.KIND_CD = 'REQ' AND r.ITEM_ID IS NOT NULL THEN 1 ELSE 0 END) AS REQ_READY
+           SUM(CASE WHEN i.KIND_CD = 'REQ' AND i.CHECKED_YN = 1 THEN 1 ELSE 0 END) AS REQ_READY
       FROM BID_PREP_DOC_ITEM i
-      LEFT JOIN (SELECT DISTINCT l.BID_CASE_ID, l.ITEM_ID
-                   FROM BID_PREP_DOC_LINK l
-                   JOIN BID_PREP_ATTACH a ON a.ATTACH_ID = l.ATTACH_ID AND a.BID_CASE_ID = l.BID_CASE_ID
-                  WHERE l.BID_CASE_ID = #{bidCaseId} AND l.VALID_YN = 1 AND a.VALID_YN = 1 AND a.TASK_CD IN ('SUBMIT', 'T4')) r
-             ON r.ITEM_ID = i.ITEM_ID AND r.BID_CASE_ID = i.BID_CASE_ID
      WHERE i.VALID_YN = 1 AND i.BID_CASE_ID = #{bidCaseId}
      GROUP BY i.BID_CASE_ID
   </select>

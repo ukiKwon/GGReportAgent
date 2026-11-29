@@ -148,15 +148,15 @@ public class PrepIn {
         public void setBaseRev(Integer v) { this.baseRev = v; }
     }
 
-    /** {@code PUT …/prep/submit-docs/links} — 한 파일이 붙을 서류 목록(빈 배열이면 '분류 안 됨'). */
+    /** {@code PUT …/prep/submit-docs/items/{itemId}/check} — 준비됨 체크·해제(사용자 11-29). checked 는 Object 로 받아 서비스가 JSON 불리언만 허용한다("true"·1 은 400). */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public static class DocLinks {
-        private Long attachId;
-        private List<Long> itemIds;
+    public static class DocCheck {
+        private Integer baseRev;
+        private Object checked;
 
-        public Long getAttachId() { return attachId; }
-        public void setAttachId(Long v) { this.attachId = v; }
-        public List<Long> getItemIds() { return itemIds; }
-        public void setItemIds(List<Long> v) { this.itemIds = v; }
+        public Integer getBaseRev() { return baseRev; }
+        public void setBaseRev(Integer v) { this.baseRev = v; }
+        public Object getChecked() { return checked; }
+        public void setChecked(Object v) { this.checked = v; }
     }
 }

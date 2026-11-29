@@ -287,22 +287,18 @@ public class BoardWriteLimitFilterTest {
         return res;
     }
 
-    // submitDocs_fileOver30mb_413_json (NEXT 133, security C4)
+    // security L1 — 일반 첨부 업로드 한도: 파일 30MB + 여유 1MB
     @Test
-    public void 제출서류_서류별_올리기는_31MB_한도고_넘으면_FILE_TOO_LARGE_JSON_413이다() throws Exception {
-        long limit = com.kbstar.kgi.ggreport.web.service.PrepAttachService.MAX_FILE_BYTES + BoardWriteLimitFilter.SLACK;
-        for (String uri : new String[]{"/bidcases/B1/prep/submit-docs/items/5/files", "/bidcases//B1//prep//submit-docs//items//5//files/",
-                "/BIDCASES/B1/prep/SUBMIT-DOCS/items/5/files;x=1"}) {
-            MockHttpServletResponse res = filterDeclared("POST", uri, limit + 1);
-            assertEquals(uri, 413, res.getStatus());
-            String body = res.getContentAsString();
-            assertTrue(body, body.contains("\"code\":\"FILE_TOO_LARGE\"") && body.contains("\"max_mb\":30"));
-            assertTrue(String.valueOf(res.getContentType()), String.valueOf(res.getContentType()).startsWith("application/json"));
-            assertFalse(lastPassed);
-            assertEquals(uri, 200, filterDeclared("POST", uri, limit).getStatus());
-            assertTrue("한도 안의 파일은 통과한다", lastPassed);
-            assertEquals(uri, 411, filter("POST", uri, 0, false).getStatus());
-        }
+    public void 일반_첨부_업로드는_31MB를_넘으면_413_FILE_TOO_LARGE_경계_이하는_통과한다() throws Exception {
+        long limit = 31L * 1024 * 1024;
+        MockHttpServletResponse over = filterDeclared("POST", "/bidcases/B1/prep/attachments", limit + 1);
+        assertEquals(413, over.getStatus());
+        String body = over.getContentAsString();
+        assertTrue(body, body.contains("FILE_TOO_LARGE") && body.contains("\"max_mb\":30"));
+        assertFalse(lastPassed);
+        MockHttpServletResponse edge = filterDeclared("POST", "/bidcases/B1/prep/attachments", limit);
+        assertEquals(200, edge.getStatus());
+        assertTrue("경계 이하는 통과한다", lastPassed);
     }
 
     // submitDocs_bodyOver64k_413 (NEXT 133, security C4)
@@ -311,7 +307,9 @@ public class BoardWriteLimitFilterTest {
         assertEquals(64 * 1024L, BoardWriteLimitFilter.SUBMIT_DOC_MAX);
         String[][] eps = {{"POST", "/bidcases/B1/prep/submit-docs/items"}, {"PUT", "/bidcases/B1/prep/submit-docs/items/7"},
                 {"POST", "/bidcases/B1/prep/submit-docs/items/7/delete"}, {"PUT", "/bidcases/B1/prep/submit-docs/links"},
-                {"POST", "/bidcases//B1//prep//submit-docs//items/"}, {"PUT", "/BIDCASES/B1/prep/submit-docs/links;x=1"}};
+                {"POST", "/bidcases//B1//prep//submit-docs//items/"}, {"PUT", "/BIDCASES/B1/prep/submit-docs/links;x=1"},
+                {"PUT", "/bidcases/B1/prep/submit-docs/items/7/check"}, {"POST", "/bidcases/B1/prep/submit-docs/items/7/files"},
+                {"PUT", "/BIDCASES/B1/prep/submit-docs/items/7/CHECK;x=1"}};
         for (String[] e : eps) {
             MockHttpServletResponse res = filter(e[0], e[1], 64 * 1024 + 1, true);
             assertEquals(e[1], 413, res.getStatus());
@@ -324,8 +322,8 @@ public class BoardWriteLimitFilterTest {
         }
         assertEquals("GET 은 통과", 200, filter("GET", "/bidcases/B1/prep/submit-docs", 100 * 1024, true).getStatus());
         assertTrue(lastPassed);
-        assertEquals("파일 올리기 끝점은 64KB 규칙이 아니다", 200, filter("POST", "/bidcases/B1/prep/submit-docs/items/7/files", 100 * 1024, true).getStatus());
-        assertTrue(lastPassed);
+        assertEquals("없앤 올리기 경로도 64KB 로 끊는다", 413, filter("POST", "/bidcases/B1/prep/submit-docs/items/7/files", 100 * 1024, true).getStatus());
+        assertFalse(lastPassed);
     }
 
     @Test

@@ -1,28 +1,24 @@
 package com.kbstar.kgi.ggreport.web.service;
 
 import com.kbstar.kgi.ggreport.web.domain.BidPrep;
-import com.kbstar.kgi.ggreport.web.domain.BidPrepAttach;
 import com.kbstar.kgi.ggreport.web.domain.BidPrepDocItem;
-import com.kbstar.kgi.ggreport.web.domain.BidPrepDocLink;
 import com.kbstar.kgi.ggreport.web.domain.PrepDocCount;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.dto.PrepIn;
 import com.kbstar.kgi.ggreport.web.mapper.PrepDocMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
+import com.kbstar.kgi.ggreport.web.mapper.SysUserMapper;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
 import com.kbstar.kgi.ggreport.web.support.Times;
 import com.kbstar.kgi.ggreport.web.web.Actor;
 import com.kbstar.kgi.ggreport.web.web.ApiException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -32,11 +28,11 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * 기관 상세 11단계 '제출서류'(NEXT 133 1차) — 담당 영업이 입찰 건마다 서류 목록을 직접 적고(항목 BID_PREP_DOC_ITEM), 파일을 서류에 붙인다(짝 BID_PREP_DOC_LINK, 파일은 BID_PREP_ATTACH).
+ * 기관 상세 11단계 '제출서류'(NEXT 133) — 담당 영업이 입찰 건마다 RFP 의 제출서류 목록을 적고(BID_PREP_DOC_ITEM), 서류마다 '준비됨'을 체크한다(075 CHECKED_*).
  *
- * <p>규칙(사용자 결정 11-27): 분모(m)는 필수 서류만, 숫자 n/m 은 자동으로 세지만 11단계 완료 체크는 담당 영업이 손으로 한다(이 서비스는 체크를 바꾸지 않는다 — 현황 표 손 체크).
- * 파일이 1개 이상(살아 있는 SUBMIT·T4 첨부)이면 그 서류는 '준비됨'. 부수는 참고 칸. 주민번호 등은 기존 첨부 올리기가 차단한다(파일), 이름·비고는 checkedText 가 422.
- * 파일 종류는 새 코드 SUBMIT — T4 와 섞이면 선정 평가표 후보(NOTICE·T4 최근 5개)가 밀리기 때문이다.
+ * <p>규칙(사용자 11-27·11-29): 이 화면에서는 파일을 올리지 않는다(올리기·짝짓기 끝점 없음, 첨부 종류 SUBMIT 도 새로 받지 않는다 — 이미 있는 SUBMIT 첨부·BID_PREP_DOC_LINK 행은 지우지 않고 읽지도 않는다).
+ * 분모(m)는 필수 서류만, n 은 필수 중 체크된 수. 준비됨 판정은 isReady 한 곳 — PrepDocMapper.xml 집계와 같은 식(VALID_YN=1 AND CHECKED_YN=1).
+ * 11단계 완료 체크는 현황 표에서 담당 영업이 손으로 한다(이 서비스는 그 체크를 바꾸지 않는다). 부수는 참고 칸. 이름·비고는 checkedText 가 개인정보 422.
  *
  * <p>권한(security 11-29 C3): 열람 = 활성 담당자·자기 팀 영업팀장·영업부장(그 밖은 404). 쓰기 = 활성 담당자만 — 검사 순서는 ①열람(404) ②활성 담당자(403) ③상태(409) ④항목·첨부(404).
  * 같은 건의 모든 쓰기는 BID_PREP 행 FOR UPDATE 로 줄을 세우고(첨부 올리기·삭제와 같은 잠금), 그 뒤 읽기는 잠금 읽기·flushCache 읽기만 쓴다(C8).
@@ -51,15 +47,12 @@ public class PrepSubmitDocService {
     static final int MAX_LINES_CHARS = 8000;
     static final int NAME_MAX = 100;
     static final int MEMO_MAX = 100;
-    static final int MAX_LINK_IDS = 50;
     static final int REASON_MAX = 200;
 
     static final String KIND_REQ = "REQ";
     static final String KIND_OPT = "OPT";
     static final String KIND_NA = "NA";
     private static final Set<String> KINDS = Collections.unmodifiableSet(new LinkedHashSet<String>(Arrays.asList(KIND_REQ, KIND_OPT, KIND_NA)));
-    /** 서류에 짝지을 수 있는 첨부 종류 — 제출서류 전용 SUBMIT 과, 이미 올려 둔 T4(RFP 붙임서류). */
-    private static final Set<String> LINKABLE = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(PrepAttachService.KIND_SUBMIT, "T4")));
 
     /**
      * 줄 앞 번호·불릿을 한 번만 뗀다(프런트 세기 줄도 같은 식). 한글 가나다 기호는 음절 전체([가-하])가 아니라 14개만(security C7 — '주) ○○' 같은 이름이 잘리지 않게).
@@ -72,16 +65,18 @@ public class PrepSubmitDocService {
     private final PrepMapper mapper;
     private final PrepDocMapper docs;
     private final BidAssignmentService assignments;
-    private final PrepAttachService attach;
+    private final PrepAttachService attach;   // 열람 규칙(requireViewer)만 쓴다
     private final PrepAudit audit;
+    private final SysUserMapper users;        // 체크한 사람 이름
 
     public PrepSubmitDocService(PrepMapper mapper, PrepDocMapper docs, BidAssignmentService assignments,
-                                PrepAttachService attach, PrepAudit audit) {
+                                PrepAttachService attach, PrepAudit audit, SysUserMapper users) {
         this.mapper = mapper;
         this.docs = docs;
         this.assignments = assignments;
         this.attach = attach;
         this.audit = audit;
+        this.users = users;
     }
 
     // ── 목록(읽기) ───────────────────────────────────────────────────────
@@ -93,13 +88,12 @@ public class PrepSubmitDocService {
         BidPrep p = mapper.selectPrep(bidCaseId);
         boolean assignee = assignments.isActiveAssignee(bidCaseId, me.getEmpNo());
         boolean stateOk = p != null && PrepService.TASK_STATES.contains(p.getStateCd());
-        Snap s = snap(me, bidCaseId);
+        Snap s = snap(bidCaseId);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("bid_case_id", bidCaseId);
         out.put("can_edit", assignee && stateOk);
         out.put("edit_block", !assignee ? "NOT_ASSIGNEE" : !stateOk ? "STATE" : null);
         out.put("items", s.items);
-        out.put("unlinked_files", s.unlinked);
         out.put("summary", s.summary);
         out.put("limits", s.limits);
         return out;
@@ -164,7 +158,7 @@ public class PrepSubmitDocService {
             log(bidCaseId, "DOC_ADD", state, null, "#" + it.getItemId() + " " + name, me, verified, now);
         }
         audit.record(bidCaseId, "SD_ITEM_ADD", "OK", state, "SUBMIT", null, actor, ui);   // 같은 트랜잭션 — 실패하면 추가 전체가 되돌아간다(C6)
-        Snap s = snap(me, bidCaseId);
+        Snap s = snap(bidCaseId);
         List<Map<String, Object>> added = new ArrayList<>();
         for (Long id : ids) {
             added.add(s.byId.get(id));
@@ -243,16 +237,18 @@ public class PrepSubmitDocService {
                     docs.updateSort(bidCaseId, o.getItemId(), i + 1);
                 }
             }
-            if (docs.updateItem(bidCaseId, id, baseRev, name, kind, copies, memo, targetSort, me.getEmpNo(), verified, now) != 1) {
+            boolean uncheck = changed.contains("이름") && target.getCheckedYn() == 1;   // 이름이 바뀌면 '준비됨'을 푼다(사용자 결정 ⓐ)
+            if (docs.updateItem(bidCaseId, id, baseRev, name, kind, copies, memo, targetSort, uncheck, me.getEmpNo(), verified, now) != 1) {
                 BidPrepDocItem again = docs.selectItem(bidCaseId, id);
                 throw stale(again == null ? baseRev : again.getRevNo());
             }
             String reason = "#" + id + " 바뀐 칸: " + String.join("·", changed)
-                    + (changed.contains("이름") ? ", 이름: " + target.getDocName() + "→" + name : "");
+                    + (changed.contains("이름") ? ", 이름: " + target.getDocName() + "→" + name : "")
+                    + (uncheck ? ", 체크 해제" : "");
             log(bidCaseId, "DOC_EDIT", state, null, reason, me, verified, now);
         }
         audit.record(bidCaseId, "SD_ITEM_EDIT", "OK", state, "SUBMIT", null, actor, ui);
-        Snap s = snap(me, bidCaseId);
+        Snap s = snap(bidCaseId);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("item", s.byId.get(id));
         out.put("summary", s.summary);
@@ -262,9 +258,8 @@ public class PrepSubmitDocService {
     // ── 삭제(4) ──────────────────────────────────────────────────────────
 
     /**
-     * 삭제(논리) — base_rev 필수. 그 서류의 짝은 모두 풀리고, 그 서류에만 붙은 '내가 올린 SUBMIT 파일'은 함께 삭제(무효 처리)된다.
-     * 남이 올린 파일·T4·다른 서류에도 쓰인 파일·확정본은 짝만 풀린다(security C1, 팀장 예외 없음 — 판정은 PrepAttachService.voidAsPartOfItemDelete 가 스스로 한다).
-     * 남은 항목은 1..N 으로 다시 매긴다. 응답 voided_files = 함께 삭제한 수, unlinked_files = 짝만 풀려 남은 수.
+     * 삭제(논리) — base_rev 필수. 첨부·옛 짝 행(BID_PREP_DOC_LINK)은 건드리지 않는다(사용자 11-29: 이 화면에는 파일이 없다).
+     * 남은 항목은 1..N 으로 다시 매긴다. 응답 {item_id, summary}.
      */
     @Transactional
     public Map<String, Object> deleteItem(SysUser me, Actor actor, String bidCaseId, String itemIdRaw, PrepIn.DocDelete in, BoardUiIds.Ui ui) {
@@ -293,26 +288,6 @@ public class PrepSubmitDocService {
             BidPrepDocItem again = docs.selectItem(bidCaseId, id);
             throw stale(again == null ? baseRev : again.getRevNo());
         }
-        int voided = 0;
-        int kept = 0;
-        for (BidPrepDocLink l : docs.selectLinksForUpdate(bidCaseId)) {
-            if (!id.equals(l.getItemId())) {
-                continue;
-            }
-            BidPrepAttach a = mapper.selectAttach(bidCaseId, l.getAttachId());
-            boolean alive = a != null && a.getValidYn() == 1;
-            if (docs.unlink(bidCaseId, l.getLinkId(), me.getEmpNo(), now) != 1) {
-                throw stateChanged();
-            }
-            if (!alive) {
-                continue;   // 이미 삭제한 파일 — 센 적 없다
-            }
-            if (attach.voidAsPartOfItemDelete(me, actor, bidCaseId, l.getAttachId(), id, state)) {
-                voided++;
-            } else {
-                kept++;
-            }
-        }
         int sort = 0;
         for (int i = 0; i < cur.size(); i++) {
             if (i == idx) {
@@ -326,120 +301,54 @@ public class PrepSubmitDocService {
         }
         log(bidCaseId, "DOC_DEL", state, null, "#" + id + " " + target.getDocName(), me, verified, now);
         audit.record(bidCaseId, "SD_ITEM_DEL", "OK", state, "SUBMIT", null, actor, ui);
-        Snap s = snap(me, bidCaseId);
+        Snap s = snap(bidCaseId);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("item_id", id);
-        out.put("voided_files", voided);
-        out.put("unlinked_files", kept);
         out.put("summary", s.summary);
         return out;
     }
 
-    // ── 서류별 올리기(5) ─────────────────────────────────────────────────
+    // ── 준비됨 체크(5) ───────────────────────────────────────────────────
 
     /**
-     * 서류별 올리기 — 기존 {@link PrepAttachService#upload}(task SUBMIT)로 파일을 올리고 같은 트랜잭션에서 그 항목에 짝지은다.
-     * 순서(C3·C8): 열람 404 → 활성 담당자 403 → 상태 409 → 항목 404(일반 읽기, 잠그지 않는다) → upload(안에서 건 잠금) → 돌아온 뒤 항목을 FOR UPDATE 로 다시 읽어
-     * 그 사이 삭제됐으면 409 ITEM_GONE(트랜잭션이 되돌아가 디스크 파일도 지워진다) → 짝·이력·성공 감사 SD_UPLOAD(첨부 번호 포함).
+     * 준비됨 체크·해제(사용자 11-29) — base_rev 필수, checked 는 JSON 불리언만.
+     * 순서(C3): ①열람 404 ②활성 담당자 403 ③상태 409 → 번호 404 → 입력 400 → 건 잠금(재확인) → 항목 FOR UPDATE(없거나 삭제·다른 건 404) → base_rev 409 STALE.
+     * 값이 그대로면 쓰지 않고(이력 없음) 성공 감사만 남긴다. 바뀌면 REV_NO+1·CHECKED_BY/AT/VERIFIED=지금 사용자, 이력 DOC_CHECK/DOC_UNCHECK(사유 '#번호 이름' — DOC_REASON_EVENTS 로 공개 범위 제한).
+     * 성공 감사 SD_ITEM_CHECK 는 같은 트랜잭션(C6). 해당 없음(NA) 항목도 저장은 하지만 status 는 NA 가 우선이고 집계에서 빠진다.
      */
     @Transactional
-    public Map<String, Object> uploadToItem(SysUser me, Actor actor, String bidCaseId, String itemIdRaw, MultipartFile file, BoardUiIds.Ui ui) {
+    public Map<String, Object> checkItem(SysUser me, Actor actor, String bidCaseId, String itemIdRaw, PrepIn.DocCheck in, BoardUiIds.Ui ui) {
         guardWrite(me, bidCaseId);
         Long id = PrepAttachService.parseId(itemIdRaw);
-        BidPrepDocItem pre = id == null ? null : docs.selectItem(bidCaseId, id);
-        if (pre == null || pre.getValidYn() != 1) {
+        if (id == null) {
             throw ApiException.notFound("item not found");
         }
-        Map<String, Object> m = attach.upload(me, actor, bidCaseId, PrepAttachService.KIND_SUBMIT, file);   // 이 안에서 건 행을 잠근다
-        BidPrepDocItem cur = docs.selectItemForUpdate(bidCaseId, id);
-        if (cur == null) {
-            throw coded(409, "ITEM_GONE", "올리는 사이 그 서류가 삭제되었습니다. 목록을 새로 고친 뒤 다시 시도하세요.");
+        if (in == null) {
+            throw bad("요청 내용이 비어 있습니다.");
         }
-        Long attachId = (Long) m.get("attach_id");
-        String state = mapper.selectStateForUpdate(bidCaseId);   // 이미 잡은 잠금 — 이력에 쓸 지금 상태
-        String now = Times.nowIso();
-        int verified = BoardMaterialService.verified(actor);
-        BidPrepDocLink l = newLink(bidCaseId, id, attachId, me, verified, now);
-        docs.insertLink(l);
-        log(bidCaseId, "DOC_LINK", state, attachId, "#" + id, me, verified, now);
-        audit.record(bidCaseId, "SD_UPLOAD", "OK", state, "SUBMIT", attachId, actor, ui);
-        Snap s = snap(me, bidCaseId);
-        Map<String, Object> out = new LinkedHashMap<>(m);
-        out.put("item_id", id);
-        out.put("link_id", l.getLinkId());
-        out.put("item", s.byId.get(id));
-        out.put("summary", s.summary);
-        return out;
-    }
-
-    // ── 한 파일의 서류 짝 바꾸기(6) ─────────────────────────────────────
-
-    /**
-     * 한 파일이 붙을 서류 목록을 통째로 바꾼다(빈 배열 = 분류 안 됨). 없어진 짝은 풀고(DOC_UNLINK) 새 짝은 만든다(DOC_LINK), 그대로인 짝은 건드리지 않는다.
-     * 첨부는 이 건의 살아 있는 SUBMIT·T4 만(아니면 409 LINK_BAD, 다른 건·없는 번호는 404), 항목은 이 건의 살아 있는 것만(삭제된 항목 409 LINK_BAD, 없는·다른 건 404).
-     */
-    @Transactional
-    public Map<String, Object> setLinks(SysUser me, Actor actor, String bidCaseId, PrepIn.DocLinks in, BoardUiIds.Ui ui) {
-        guardWrite(me, bidCaseId);
-        if (in == null || in.getAttachId() == null || in.getAttachId() < 1) {
-            throw bad("파일 번호를 확인하세요.");
-        }
-        if (in.getItemIds() == null || in.getItemIds().size() > MAX_LINK_IDS) {
-            throw bad("서류 번호는 0~" + MAX_LINK_IDS + "개까지 보낼 수 있습니다.");
-        }
-        Set<Long> wanted = new LinkedHashSet<>();
-        for (Long x : in.getItemIds()) {
-            if (x == null || x < 1 || !wanted.add(x)) {
-                throw bad("서류 번호가 올바르지 않거나 겹칩니다.");
-            }
-        }
-        Long attachId = in.getAttachId();
+        int baseRev = baseRev(in.getBaseRev());
+        boolean checked = checked(in.getChecked());
         String state = lockWrite(me, bidCaseId);
-        BidPrepAttach a = mapper.selectAttach(bidCaseId, attachId);
-        if (a == null) {
-            throw ApiException.notFound("attachment not found");
+        BidPrepDocItem target = docs.selectItemForUpdate(bidCaseId, id);   // 살아 있는 이 건 항목만 — 없거나 삭제됐으면 null
+        if (target == null) {
+            throw ApiException.notFound("item not found");
         }
-        if (a.getValidYn() != 1 || !LINKABLE.contains(a.getTaskCd())) {
-            throw linkBad();
+        if (target.getRevNo() != baseRev) {
+            throw stale(target.getRevNo());
         }
-        Map<Long, BidPrepDocItem> alive = new HashMap<>();
-        for (BidPrepDocItem it : docs.selectItemsForUpdate(bidCaseId)) {
-            alive.put(it.getItemId(), it);
-        }
-        for (Long x : wanted) {
-            if (!alive.containsKey(x)) {
-                if (docs.selectItem(bidCaseId, x) == null) {
-                    throw ApiException.notFound("item not found");
-                }
-                throw linkBad();   // 삭제된 항목
+        if ((target.getCheckedYn() == 1) != checked) {
+            String now = Times.nowIso();
+            int verified = BoardMaterialService.verified(actor);
+            if (docs.updateCheck(bidCaseId, id, baseRev, checked ? 1 : 0, me.getEmpNo(), verified, now) != 1) {
+                BidPrepDocItem again = docs.selectItem(bidCaseId, id);
+                throw stale(again == null ? baseRev : again.getRevNo());
             }
+            log(bidCaseId, checked ? "DOC_CHECK" : "DOC_UNCHECK", state, null, "#" + id + " " + target.getDocName(), me, verified, now);
         }
-        String now = Times.nowIso();
-        int verified = BoardMaterialService.verified(actor);
-        Set<Long> have = new HashSet<>();
-        for (BidPrepDocLink l : docs.selectLinksForUpdate(bidCaseId)) {
-            if (!attachId.equals(l.getAttachId())) {
-                continue;
-            }
-            if (wanted.contains(l.getItemId()) && have.add(l.getItemId())) {
-                continue;   // 그대로
-            }
-            if (docs.unlink(bidCaseId, l.getLinkId(), me.getEmpNo(), now) == 1) {
-                log(bidCaseId, "DOC_UNLINK", state, attachId, "#" + l.getItemId(), me, verified, now);
-            }
-        }
-        for (Long x : wanted) {
-            if (have.contains(x)) {
-                continue;
-            }
-            docs.insertLink(newLink(bidCaseId, x, attachId, me, verified, now));
-            log(bidCaseId, "DOC_LINK", state, attachId, "#" + x, me, verified, now);
-        }
-        audit.record(bidCaseId, "SD_LINK", "OK", state, "SUBMIT", attachId, actor, ui);
-        Snap s = snap(me, bidCaseId);
+        audit.record(bidCaseId, "SD_ITEM_CHECK", "OK", state, "SUBMIT", null, actor, ui);
+        Snap s = snap(bidCaseId);
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("attach_id", attachId);
-        out.put("item_ids", new ArrayList<>(wanted));
+        out.put("item", s.byId.get(id));
         out.put("summary", s.summary);
         return out;
     }
@@ -479,17 +388,6 @@ public class PrepSubmitDocService {
     private void log(String bidCaseId, String event, String state, Long attachId, String reason, SysUser me, int verified, String now) {
         mapper.insertLogAttach(bidCaseId, event, state, state, "SUBMIT", attachId, null, cut(reason, REASON_MAX),
                 me.getEmpNo(), verified, now);
-    }
-
-    private static BidPrepDocLink newLink(String bidCaseId, Long itemId, Long attachId, SysUser me, int verified, String now) {
-        BidPrepDocLink l = new BidPrepDocLink();
-        l.setBidCaseId(bidCaseId);
-        l.setItemId(itemId);
-        l.setAttachId(attachId);
-        l.setLinkedBy(me.getEmpNo());
-        l.setLinkedAt(now);
-        l.setLinkedVerified(verified);
-        return l;
     }
 
     private static int indexOf(List<BidPrepDocItem> list, Long id) {
@@ -598,90 +496,37 @@ public class PrepSubmitDocService {
         return v;
     }
 
+    /** 체크 값 — JSON true/false 만. 문자열 "true"·숫자 1·null 은 400. */
+    private static boolean checked(Object raw) {
+        if (raw instanceof Boolean) {
+            return (Boolean) raw;
+        }
+        throw bad("체크 값(checked)은 true 또는 false 로 보내세요.");
+    }
+
     // ── 응답 조립 ────────────────────────────────────────────────────────
 
-    /** 목록·쓰기 응답이 같이 쓰는 한 덩이 — 항목 목록(파일 포함)·분류 안 된 파일·집계·한도. 판정은 isReady 한 곳(집계 SQL 과 같은 규칙). */
+    /** 목록·쓰기 응답이 같이 쓰는 한 덩이 — 항목 목록·집계·한도. 판정은 isReady 한 곳(집계 SQL 과 같은 규칙). */
     private static final class Snap {
         List<Map<String, Object>> items = new ArrayList<>();
         Map<Long, Map<String, Object>> byId = new HashMap<>();
-        List<Map<String, Object>> unlinked = new ArrayList<>();
         Map<String, Object> summary = new LinkedHashMap<>();
         Map<String, Object> limits = new LinkedHashMap<>();
     }
 
-    /** 준비됨 판정 — 살아 있는 짝이 가리키는 첨부가 같은 건·살아 있음·SUBMIT 또는 T4. */
-    static boolean isReady(BidPrepAttach a, String bidCaseId) {
-        return a != null && bidCaseId.equals(a.getBidCaseId()) && a.getValidYn() == 1 && LINKABLE.contains(a.getTaskCd());
+    /** 준비됨 판정 — 항목이 살아 있고 체크됨. PrepDocMapper.xml selectDocCounts/selectDocCount 의 REQ_READY 와 같은 식이다(한쪽만 바꾸지 않는다). */
+    static boolean isReady(BidPrepDocItem it) {
+        return it != null && it.getValidYn() == 1 && it.getCheckedYn() == 1;
     }
 
-    private Snap snap(SysUser me, String bidCaseId) {
+    private Snap snap(String bidCaseId) {
         Snap s = new Snap();
         List<BidPrepDocItem> items = docs.selectItems(bidCaseId);
-        List<BidPrepDocLink> links = docs.selectLinks(bidCaseId);
-        Map<Long, BidPrepAttach> atts = new HashMap<>();
-        for (BidPrepAttach a : mapper.selectAttachList(bidCaseId)) {
-            atts.put(a.getAttachId(), a);
-        }
-        Set<Long> aliveIds = new HashSet<>();
-        for (BidPrepDocItem it : items) {
-            aliveIds.add(it.getItemId());
-        }
-        Map<Long, List<BidPrepDocLink>> linksOfItem = new HashMap<>();
-        Map<Long, Set<Long>> itemsOfAttach = new HashMap<>();
-        for (BidPrepDocLink l : links) {
-            if (!aliveIds.contains(l.getItemId())) {
-                continue;
-            }
-            List<BidPrepDocLink> ls = linksOfItem.get(l.getItemId());
-            if (ls == null) {
-                ls = new ArrayList<>();
-                linksOfItem.put(l.getItemId(), ls);
-            }
-            ls.add(l);
-            Set<Long> set = itemsOfAttach.get(l.getAttachId());
-            if (set == null) {
-                set = new HashSet<>();
-                itemsOfAttach.put(l.getAttachId(), set);
-            }
-            set.add(l.getItemId());
-        }
         Map<String, String> names = new HashMap<>();
         int reqTotal = 0, reqReady = 0, optTotal = 0, optReady = 0, naTotal = 0;
         for (int i = 0; i < items.size(); i++) {
             BidPrepDocItem it = items.get(i);
-            List<BidPrepDocLink> ls = linksOfItem.containsKey(it.getItemId())
-                    ? new ArrayList<>(linksOfItem.get(it.getItemId())) : new ArrayList<BidPrepDocLink>();
-            Collections.sort(ls, new Comparator<BidPrepDocLink>() {
-                @Override
-                public int compare(BidPrepDocLink x, BidPrepDocLink y) {
-                    return Long.compare(x.getAttachId(), y.getAttachId());
-                }
-            });
-            List<Map<String, Object>> files = new ArrayList<>();
-            List<Map<String, Object>> voided = new ArrayList<>();
-            int delVoid = 0;
-            int delKeep = 0;
-            for (BidPrepDocLink l : ls) {
-                BidPrepAttach a = atts.get(l.getAttachId());
-                if (a == null || !LINKABLE.contains(a.getTaskCd())) {
-                    continue;
-                }
-                Map<String, Object> row = attach.row(a, null, names);
-                row.put("link_id", l.getLinkId());
-                if (isReady(a, bidCaseId)) {
-                    files.add(row);
-                    Set<Long> on = itemsOfAttach.get(a.getAttachId());
-                    boolean onlyHere = on == null || (on.size() == 1 && on.contains(it.getItemId()));
-                    if (PrepAttachService.KIND_SUBMIT.equals(a.getTaskCd()) && me.getEmpNo().equals(a.getUploadedBy()) && onlyHere) {
-                        delVoid++;   // 지우면 함께 삭제될 파일(확정본 지정 여부는 삭제 때 다시 본다 — SUBMIT 은 확정본이 될 수 없다)
-                    } else {
-                        delKeep++;
-                    }
-                } else {
-                    voided.add(row);
-                }
-            }
-            boolean ready = !files.isEmpty();
+            boolean ready = isReady(it);
             String status = KIND_NA.equals(it.getKindCd()) ? "NA" : ready ? "READY" : KIND_REQ.equals(it.getKindCd()) ? "MISSING" : "EMPTY";
             if (KIND_REQ.equals(it.getKindCd())) {
                 reqTotal++;
@@ -702,20 +547,12 @@ public class PrepSubmitDocService {
             m.put("src_cd", it.getSrcCd());
             m.put("rev_no", it.getRevNo());
             m.put("status", status);
-            m.put("files", files);
-            m.put("voided_files", voided);
-            m.put("del_void_count", delVoid);
-            m.put("del_keep_count", delKeep);
+            m.put("checked", it.getCheckedYn() == 1);
+            m.put("checked_by", it.getCheckedYn() == 1 && it.getCheckedBy() != null ? person(it.getCheckedBy(), names) : null);
+            m.put("checked_at", it.getCheckedYn() == 1 ? it.getCheckedAt() : null);
+            m.put("checked_emp_verified", it.getCheckedYn() == 1 && it.getCheckedVerified() == 1);   // false = 체크한 사람 사번은 자기신고
             s.items.add(m);
             s.byId.put(it.getItemId(), m);
-        }
-        List<Long> attachIds = new ArrayList<>(atts.keySet());
-        Collections.sort(attachIds);
-        for (Long aid : attachIds) {
-            BidPrepAttach a = atts.get(aid);
-            if (a.getValidYn() == 1 && PrepAttachService.KIND_SUBMIT.equals(a.getTaskCd()) && !itemsOfAttach.containsKey(aid)) {
-                s.unlinked.add(attach.row(a, null, names));   // T4 는 넣지 않는다(RFP 붙임서류 본래 용도)
-            }
         }
         s.summary.put("listed", items.size());
         s.summary.put("req_total", reqTotal);
@@ -726,10 +563,23 @@ public class PrepSubmitDocService {
         s.summary.put("all_ready", reqTotal >= 1 && reqReady == reqTotal);
         s.limits.put("max_items", MAX_ITEMS);
         s.limits.put("items_left", Math.max(0, MAX_ITEMS - items.size()));
-        s.limits.put("attach_max", PrepAttachService.MAX_COUNT);
-        s.limits.put("attach_left", Math.max(0, PrepAttachService.MAX_COUNT - mapper.countAttach(bidCaseId)));
-        s.limits.put("attach_mb_left", Math.max(0L, (PrepAttachService.MAX_TOTAL_BYTES - mapper.sumAttachBytes(bidCaseId)) / (1024L * 1024L)));
         return s;
+    }
+
+    /** {emp_no, name} — 첨부 목록의 uploaded_by 와 같은 모양. 이름이 없으면 name null. */
+    private Map<String, Object> person(String emp, Map<String, String> cache) {
+        String name;
+        if (cache.containsKey(emp)) {
+            name = cache.get(emp);
+        } else {
+            SysUser u = users.selectByEmpNo(emp);
+            name = u == null ? null : u.getName();
+            cache.put(emp, name);
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("emp_no", emp);
+        m.put("name", name);
+        return m;
     }
 
     // ── 오류 ─────────────────────────────────────────────────────────────
@@ -740,10 +590,6 @@ public class PrepSubmitDocService {
 
     private static ApiException stateChanged() {
         return coded(409, "STATE_CHANGED", "그 사이 상태가 바뀌었습니다. 새로 고친 뒤 다시 시도하세요.");
-    }
-
-    private static ApiException linkBad() {
-        return coded(409, "LINK_BAD", "이 파일과 서류는 짝지을 수 없습니다. 삭제한 파일·서류이거나 제출서류로 올린 파일이 아닙니다.");
     }
 
     private static ApiException stale(int currentRev) {

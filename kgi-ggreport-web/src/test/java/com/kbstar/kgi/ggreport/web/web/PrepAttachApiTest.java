@@ -485,21 +485,29 @@ public class PrepAttachApiTest {
         assertEquals(400, getAs(path + "?table=x", HEAD).getResponse().getStatus());
     }
 
-    // upload_kindSubmit_ok — 11단계 제출서류 파일(NEXT 133)은 새 종류 SUBMIT
+    /** 디스크 파일 없이 SUBMIT 첨부 행만 넣는다 — 11-29 로 새로 올릴 수는 없지만 1차에 쌓인 행은 남아 있을 수 있다. */
+    private long insertSubmitRow(String bid, String name, long keySeed) throws Exception {
+        String key = String.format("%032x", keySeed);
+        jdbc.update("INSERT INTO BID_PREP_ATTACH (BID_CASE_ID, TASK_CD, ORIG_NAME, EXT_CD, SIZE_BYTES, SHA256, STORE_KEY, PII_STATE,"
+                        + " VALID_YN, UPLOADED_BY, UPLOADED_AT, UPLOADED_VERIFIED) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                bid, "SUBMIT", name, "pdf", 10, "0000000000000000000000000000000000000000000000000000000000000000", key, "CHECKED", 1, MEMBER2, Times.nowIso(), 0);
+        flushCache();
+        return jdbc.queryForObject("SELECT ATTACH_ID FROM BID_PREP_ATTACH WHERE STORE_KEY=?", Long.class, key);
+    }
+
+    // upload_kindSubmit_rejected — 11-29: 제출서류는 파일 올리기가 없다. SUBMIT 은 새로 받지 않고, 남은 SUBMIT 행은 확정본이 될 수 없다
     @Test
-    public void 제출서류_종류_SUBMIT도_올릴_수_있고_확정본은_될_수_없다() throws Exception {
+    public void 제출서류_종류_SUBMIT은_새로_올릴_수_없고_남은_SUBMIT_파일은_확정본이_될_수_없다() throws Exception {
         String bid = opened();
         MvcResult r = upload(bid, MEMBER2, "SUBMIT", "사업자등록증.pdf", pdf("Business registration certificate copy", false));
-        assertEquals(text(r), 201, r.getResponse().getStatus());
-        long id = json(r).path("attach_id").asLong();
-        assertEquals("SUBMIT", json(r).path("task_cd").asText());
-        assertEquals("SUBMIT", jdbc.queryForObject("SELECT TASK_CD FROM BID_PREP_ATTACH WHERE ATTACH_ID=?", String.class, id));
-        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_LOG WHERE BID_CASE_ID=? AND EVENT_CD='ATTACH_ADD' AND TASK_CD='SUBMIT' AND ATTACH_ID=?", bid, id));
+        assertEquals(text(r), 400, r.getResponse().getStatus());
+        assertEquals("BAD_VALUE", code(json(r)));
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_PREP_ATTACH WHERE BID_CASE_ID=?", bid));
+        long id = insertSubmitRow(bid, "옛제출서류.pdf", 0x5a000001L);
         JsonNode list = json(getAs("/bidcases/" + bid + "/prep/attachments", MEMBER2));
         assertEquals(1, list.size());
-        assertEquals("SUBMIT", list.get(0).path("task_cd").asText());
+        assertEquals("SUBMIT", list.get(0).path("task_cd").asText());   // 남은 행은 일반 목록에 그대로 보인다
         assertFalse(list.get(0).path("confirmed").asBoolean());
-        assertEquals(403, upload(bid, MEMBER, "SUBMIT", "a.pdf", pdf("Not an assignee upload", false)).getResponse().getStatus());   // 담당자만
         MvcResult t3 = mockMvc.perform(as(put("/bidcases/" + bid + "/prep/tasks/T3/confirmed-file")
                 .contentType(MediaType.APPLICATION_JSON).content("{\"attach_id\":" + id + "}"), MEMBER2)).andReturn();
         assertEquals(409, t3.getResponse().getStatus());   // SUBMIT 은 T3 확정본이 될 수 없다
@@ -521,7 +529,7 @@ public class PrepAttachApiTest {
         long t4 = uploaded(bid, MEMBER2, "T4", "공고 붙임.hwpx",
                 zip(new String[]{"mimetype", "Contents/section0.xml"}, new String[]{"application/hwp+zip", xml}));
         for (int i = 0; i < 6; i++) {
-            uploaded(bid, MEMBER2, "SUBMIT", "제출" + i + ".pdf", pdf("Submission document number " + i + " for review", false));
+            insertSubmitRow(bid, "제출" + i + ".pdf", 0x5a000010L + i);   // 올리기 끝점이 없어져 행을 직접 넣는다(디스크 파일 없음)
         }
         JsonNode t = json(getAs("/bidcases/" + bid + "/prep/notice-scoring", MEMBER2));
         assertTrue(t.toString(), t.path("found").asBoolean());

@@ -1,7 +1,6 @@
 package com.kbstar.kgi.ggreport.web.mapper;
 
 import com.kbstar.kgi.ggreport.web.domain.BidPrepDocItem;
-import com.kbstar.kgi.ggreport.web.domain.BidPrepDocLink;
 import com.kbstar.kgi.ggreport.web.domain.PrepDocCount;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -9,7 +8,7 @@ import org.apache.ibatis.annotations.Param;
 import java.util.List;
 
 /**
- * BID_PREP_DOC_ITEM (069) · BID_PREP_DOC_LINK (070) — 11단계 제출서류(NEXT 133). 행을 지우지 않는다 — 삭제·짝 풀기는 VALID_YN=0.
+ * BID_PREP_DOC_ITEM (069·075) — 11단계 제출서류 체크리스트(NEXT 133, 사용자 11-29). BID_PREP_DOC_LINK(070)는 더 읽지 않는다(행은 남긴다). 행을 지우지 않는다 — 삭제는 VALID_YN=0.
  * 쓰기 경로는 모두 BID_PREP 행 잠금(PrepMapper.selectStateForUpdate)을 먼저 잡고, 그 뒤 읽기는 {@code …ForUpdate}(최신 커밋 값을 읽는 잠금 읽기)나
  * flushCache 읽기만 쓴다(MySQL 반복 읽기 스냅샷이 옛 값을 보여 주지 않게, security 11-29 C8).
  */
@@ -34,7 +33,7 @@ public interface PrepDocMapper {
     /** 항목 수정(이름·구분·부수·비고·위치) — REV_NO=baseRev 이고 살아 있을 때만, REV_NO+1. 0행이면 낡은 판(409 STALE). */
     int updateItem(@Param("bidCaseId") String bidCaseId, @Param("itemId") Long itemId, @Param("baseRev") int baseRev,
                    @Param("name") String name, @Param("kindCd") String kindCd, @Param("copies") Integer copies,
-                   @Param("memo") String memo, @Param("sortNo") int sortNo,
+                   @Param("memo") String memo, @Param("sortNo") int sortNo, @Param("uncheck") boolean uncheck,
                    @Param("emp") String emp, @Param("verified") int verified, @Param("now") String now);
 
     /** 위치만 바꾼다(다른 항목의 REV_NO 는 올리지 않는다). */
@@ -44,23 +43,11 @@ public interface PrepDocMapper {
     int deleteItem(@Param("bidCaseId") String bidCaseId, @Param("itemId") Long itemId, @Param("baseRev") int baseRev,
                    @Param("emp") String emp, @Param("now") String now);
 
-    /** 그 건의 살아 있는 짝 — LINK_ID 순. 읽기용. */
-    List<BidPrepDocLink> selectLinks(@Param("bidCaseId") String bidCaseId);
+    /** 준비됨 체크·해제 — REV_NO=baseRev 이고 살아 있을 때만, REV_NO+1. CHECKED_BY/AT/VERIFIED 는 바꾼 사람. 0행이면 낡은 판(409 STALE). */
+    int updateCheck(@Param("bidCaseId") String bidCaseId, @Param("itemId") Long itemId, @Param("baseRev") int baseRev,
+                    @Param("checked") int checked, @Param("emp") String emp, @Param("verified") int verified, @Param("now") String now);
 
-    /** selectLinks 의 잠금 읽기 판 — 쓰기 경로에서 건 잠금 뒤에 쓴다. */
-    List<BidPrepDocLink> selectLinksForUpdate(@Param("bidCaseId") String bidCaseId);
-
-    /** 짝 추가 — 생성된 번호가 {@code l.linkId} 로 채워진다. */
-    int insertLink(BidPrepDocLink l);
-
-    /** 짝 풀기(VALID_YN 1→0). 이미 풀렸으면 0행. */
-    int unlink(@Param("bidCaseId") String bidCaseId, @Param("linkId") Long linkId,
-               @Param("emp") String emp, @Param("now") String now);
-
-    /** 그 첨부가 지우는 항목(exceptItemId) 말고 다른 '살아 있는 항목'에 살아 있는 짝으로 붙어 있는 수 — 서류 삭제 때 함께 삭제 판정(C1). */
-    int countOtherValidLinks(@Param("bidCaseId") String bidCaseId, @Param("attachId") Long attachId, @Param("exceptItemId") Long exceptItemId);
-
-    /** 현황 표용 — 건마다 살아 있는 항목 수·필수 수·필수 중 준비된 수(전체 건 한 번에). 항목이 없는 건은 행이 없다. */
+    /** 현황 표용 — 건마다 살아 있는 항목 수·필수 수·필수 중 체크된 수(서비스 isReady 와 같은 식, 전체 건 한 번에). 항목이 없는 건은 행이 없다. */
     List<PrepDocCount> selectDocCounts();
 
     /** selectDocCounts 의 건 하나 판(같은 SQL + 건 조건). 항목이 없으면 null. */

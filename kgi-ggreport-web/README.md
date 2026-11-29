@@ -255,9 +255,10 @@ node kgi-ggreport-web\tools\db\apply-mysql.mjs --baseline 028  # 실행 없이 0
 
 ### 5-4. 11단계 제출서류 서버(NEXT 133 1차, 2026-11-29)
 
-- **마이그레이션**: `db/{oracle,mysql}/069_prep_doc_item.sql`(BID_PREP_DOC_ITEM) → `070_prep_doc_link.sql`(BID_PREP_DOC_LINK) → `071_prep_doc_codes.sql`(PREP_EVENT 5·PREP_DOC_KIND 3). 068 뒤 한 번씩, **DB 먼저 서버 나중**. 071 전에 `SELECT MAX(SORT_NO) FROM COMMON_CODE WHERE CODE_GROUP='PREP_EVENT'` 가 23 인지 확인. 되돌릴 때는 서버만 되돌리고 표·코드는 지우지 않는다(각 파일 헤더).
-- **끝점**(전부 `/bidcases/{id}/prep/submit-docs…`, 화면 `prep_detail` + 버튼 `sd_*`): `GET`(목록·집계, sd_open) · `POST /items`(여러 줄 추가, sd_add) · `PUT /items/{itemId}`(수정·위치, sd_edit) · `POST /items/{itemId}/delete`(삭제, sd_del) · `POST /items/{itemId}/files`(서류별 올리기 multipart `file`, sd_upload) · `PUT /links`(한 파일의 서류 짝 바꾸기, sd_link). 쓰기는 활성 담당자만(열람 못 하면 404 → 담당자 아니면 403 → 상태 409), 성공 감사는 서비스가 같은 트랜잭션에서 쓴다. 현황 표 `SUBMIT_DOCS` 칸에 `docs_listed`·`docs_required`·`docs_ready`(읽기 실패면 null), 상세에 `submit_docs{listed,req_total,req_ready}`.
-- **동시성 참고**: 개발용 로컬 MySQL(반복 읽기)에서는 같은 건을 두 사람이 동시에 고칠 때 함께 삭제 판정이 낡은 값을 보거나 다른 건끼리 추가가 교착될 수 있다 — 운영(Oracle, READ COMMITTED)에는 해당 없음(qa 11-29 P3-1·P3-2).
+- **마이그레이션**: `db/{oracle,mysql}/069_prep_doc_item.sql`(BID_PREP_DOC_ITEM) → `070_prep_doc_link.sql`(BID_PREP_DOC_LINK) → `071_prep_doc_codes.sql`(PREP_EVENT 5·PREP_DOC_KIND 3). 068 뒤 한 번씩, **DB 먼저 서버 나중**. 071 전에 `SELECT MAX(SORT_NO) FROM COMMON_CODE WHERE CODE_GROUP='PREP_EVENT'` 가 23 인지 확인. 되돌릴 때는 서버만 되돌리고 표·코드는 지우지 않는다(각 파일 헤더). · `075_prep_doc_check.sql`(체크 칸 4개·PREP_EVENT `DOC_CHECK`·`DOC_UNCHECK`, 074 뒤, 적용 전 MAX(SORT_NO)=28).
+- **사용자 11-29: 이 화면은 파일을 올리지 않는 체크리스트다** — 준비됨 = 체크(필수 중 체크 수 / 필수 수). 1차의 올리기·짝 끝점은 없앴고 일반 첨부의 SUBMIT 종류도 새로 받지 않는다(이미 있는 SUBMIT 첨부·`BID_PREP_DOC_LINK` 행은 지우지 않고 읽지 않는다).
+- **끝점**(전부 `/bidcases/{id}/prep/submit-docs…`, 화면 `prep_detail` + 버튼 `sd_*`): `GET`(목록·집계, sd_open) · `POST /items`(여러 줄 추가, sd_add) · `PUT /items/{itemId}`(수정·위치, sd_edit) · `POST /items/{itemId}/delete`(삭제, sd_del) · `PUT /items/{itemId}/check`(준비됨 체크·해제 `{base_rev, checked}`, sd_check). 쓰기는 활성 담당자만(열람 못 하면 404 → 담당자 아니면 403 → 상태 409), 성공 감사는 서비스가 같은 트랜잭션에서 쓴다. 현황 표 `SUBMIT_DOCS` 칸에 `docs_listed`·`docs_required`·`docs_ready`(읽기 실패면 null), 상세에 `submit_docs{listed,req_total,req_ready}`.
+- **동시성 참고**: 개발용 로컬 MySQL(반복 읽기)에서는 같은 건을 두 사람이 동시에 고칠 때 다른 건끼리 추가가 교착될 수 있다 — 운영(Oracle, READ COMMITTED)에는 해당 없음(qa 11-29 P3-1·P3-2).
 
 ## 6. WebLogic 배포
 
