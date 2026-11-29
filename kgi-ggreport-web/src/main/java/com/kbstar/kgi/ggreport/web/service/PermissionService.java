@@ -242,8 +242,8 @@ public class PermissionService {
             UserMenuPerm p = (UserMenuPerm) it[0];
             if (Menus.ADMIN_MENU.equals(p.getMenuKey()) && !p.isCanView() && "ACTIVE".equals(u.getStatus())
                     && ((Row) it[1]).isView() && !otherAdminExists(empNo)) {
-                throw new ApiException(400, "마지막 관리자의 '권한관리' 조회 권한은 끌 수 없습니다. "
-                        + "그러면 아무도 시스템 관리 화면에 들어올 수 없습니다. 다른 사용자에게 먼저 권한을 주세요.");
+                throw new ApiException(400, "마지막 관리자의 '시스템 관리' 조회 권한은 끌 수 없습니다. "
+                        + "그러면 아무도 그 화면에 들어올 수 없습니다. 다른 사용자에게 먼저 권한을 주세요.");
             }
         }
         for (Object[] it : pending) {

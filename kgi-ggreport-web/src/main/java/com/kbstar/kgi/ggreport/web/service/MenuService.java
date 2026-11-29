@@ -121,9 +121,9 @@ public class MenuService {
         }
         if (!activeAdminRemains(after)) {
             throw ApiException.badRequest(
-                    "이 저장 뒤에는 권한관리를 볼 수 있는 활성 사용자가 한 명도 남지 않습니다 — "
+                    "이 저장 뒤에는 시스템 관리를 볼 수 있는 활성 사용자가 한 명도 남지 않습니다 — "
                             + "그러면 아무도 이 화면에 들어올 수 없어 되돌릴 방법이 없습니다. "
-                            + "먼저 다른 역할이나 사용자에게 권한관리를 켜 주세요.");
+                            + "먼저 다른 역할이나 사용자에게 시스템 관리를 켜 주세요.");
         }
 
         Map<String, Map<String, Boolean>> current = Menus.allRoles(overrides());   // 저장 전 실제 값(이력의 '이전')

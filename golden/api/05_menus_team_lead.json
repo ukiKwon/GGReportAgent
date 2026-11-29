@@ -8,7 +8,7 @@
     "menus": [
       {
         "key": "map",
-        "label": "전국 지도",
+        "label": "기관·입찰 현황",
         "server_only": false
       },
       {
@@ -18,17 +18,17 @@
       },
       {
         "key": "workflow",
-        "label": "워크플로",
+        "label": "제안서 진행 현황",
         "server_only": true
       },
       {
         "key": "chat",
-        "label": "대화",
+        "label": "AI 대화",
         "server_only": true
       },
       {
         "key": "knowledge",
-        "label": "지식",
+        "label": "지식 검색",
         "server_only": true
       },
       {
@@ -43,7 +43,7 @@
       },
       {
         "key": "admin",
-        "label": "권한관리",
+        "label": "시스템 관리",
         "server_only": true
       }
     ],

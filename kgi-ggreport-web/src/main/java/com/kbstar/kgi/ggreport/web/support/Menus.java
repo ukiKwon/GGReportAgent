@@ -35,14 +35,14 @@ public final class Menus {
      * 없으므로).
      */
     public static final List<MenuDefinition> MENUS = Collections.unmodifiableList(Arrays.asList(
-            new MenuDefinition("map", "전국 지도", false),
+            new MenuDefinition("map", "기관·입찰 현황", false),
             new MenuDefinition("regions", "전국 지역별", false),
-            new MenuDefinition("workflow", "워크플로", true),
-            new MenuDefinition("chat", "대화", true),
-            new MenuDefinition("knowledge", "지식", true),
+            new MenuDefinition("workflow", "제안서 진행 현황", true),
+            new MenuDefinition("chat", "AI 대화", true),
+            new MenuDefinition("knowledge", "지식 검색", true),
             new MenuDefinition("tasks", "작업함", true),
             new MenuDefinition("approvals", "결재함", true),
-            new MenuDefinition(ADMIN_MENU, "권한관리", true)));
+            new MenuDefinition(ADMIN_MENU, "시스템 관리", true)));
 
     public static final List<String> MENU_KEYS = menuKeys();
 
