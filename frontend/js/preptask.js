@@ -566,7 +566,7 @@
     return '<ol>' + model.map(function (m) {
       return '<li><button type="button" class="ts-step' + (m.ro ? ' is-ro' : '') + '" data-i="' + m.i + '" tabindex="' + (m.current ? '0' : '-1') + '"' + (m.current ? ' aria-current="step"' : '') + '>' +
         '<span class="ts-no">' + m.no + '</span><span class="ts-gl">' + pb.glyphSvg(m.glyph) + '</span><span class="ts-name">' + esc(m.label) + '</span>' +
-        '<span class="ts-cnt">' + esc(m.cnt) + '</span>' + (m.sr ? '<span class="sr-only">, ' + esc(m.sr) + '</span>' : '') + '</button></li>';
+        '<span class="ts-cnt">' + esc(m.cnt) + '</span>' + (m.sr ? '<span class="sr-only"> (' + esc(m.sr) + ')</span>' : '') + '</button></li>';
     }).join('') + '</ol>';
   };
   // ↑↓·Home·End → 포커스를 옮길 단계 번호(같은 구간 안). 그 밖의 키는 null.

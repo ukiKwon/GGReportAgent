@@ -31,8 +31,26 @@ public class StaticCacheApiTest {
     }
 
     @Test
-    public void 이미지_폰트는_짧은_캐시() throws Exception {
+    public void 이미지는_짧은_캐시() throws Exception {
         mockMvc.perform(get("/img/a.png")).andExpect(header().string("Cache-Control", "private, max-age=300"));
+    }
+
+    @Test
+    public void 글꼴은_30일_캐시_immutable_없음() throws Exception {
+        for (String p : new String[]{"/fonts/KBFGText-Light.woff2", "/fonts/a.woff", "/fonts/a.ttf"}) {
+            mockMvc.perform(get(p)).andExpect(header().string("Cache-Control", "private, max-age=2592000"));
+        }
+        mockMvc.perform(get("/fonts/KBFGText-Light.woff2"))
+                .andExpect(header().string("Cache-Control", not(containsString("immutable"))));
+    }
+
+    @Test
+    public void 글꼴_판정_단위() {
+        assertEquals("private, max-age=2592000", StaticCacheFilter.policyFor("/app/fonts/X.WOFF2;jsessionid=1", "/app"));
+        assertEquals("private, max-age=2592000", StaticCacheFilter.policyFor("/fonts/x.woff2", ""));
+        assertEquals("no-cache", StaticCacheFilter.policyFor("/js/a.js", ""));
+        assertEquals("no-cache", StaticCacheFilter.policyFor("/css/x.css", ""));
+        assertNull(StaticCacheFilter.policyFor("/tasks/1/files/a.woff2", ""));   // API 경로 제외
     }
 
     @Test

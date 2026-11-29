@@ -237,6 +237,9 @@ test('모서리 다듬기: .pt-tab 위쪽만 둥글게, 범례 견본·옆줄 �
   ['.bd-m-return', '.bd-m-lock', '.bd-m-warn', '.bd-m-decide', '.mn-mark', '.mn-rules', '.mn-stale'].forEach(function (s) {
     assert.ok(rule(s).includes('border-radius:0 var(--r) var(--r) 0'), s);
   });
+  ['.bd-card-edit.is-dirty', '.bd-w-card.is-released'].forEach(function (s) {
+    assert.ok(rule(s).includes('border-left:3px') && rule(s).includes('border-radius:0 var(--r-lg) var(--r-lg) 0'), s + ' 옆줄 쪽 모서리 0');
+  });
   assert.ok(/\.lg-cards li \{[^}]*border-radius:var\(--r-lg\)/.test(html));
 });
 test('CSS 전환: 200ms,prefers-reduced-motion 이면 없음', function () {

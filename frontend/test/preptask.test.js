@@ -229,6 +229,9 @@ test('stepsModel·stepsHtml: 지금 구간의 단계만, 번호는 전체 순번
   assert.ok(/data-i="16" tabindex="0" aria-current="step"/.test(h));
   const first = pt.stepsHtml(pt.stepsModel(v, row(), MARKS, 0));
   assert.ok(/class="ts-step is-ro" data-i="1"/.test(first), '입찰공고확인은 읽기만');
+  const withSr = pt.stepsHtml(m.map(function (x) { return Object.assign({}, x, { sr: '확인 필요' }); }));
+  assert.ok(withSr.indexOf('<span class="sr-only">, ') < 0, '덧말은 쉼표가 아니라 앞 공백 + 괄호');
+  assert.ok(withSr.indexOf('<span class="sr-only"> (확인 필요)</span>') > 0, '덧말 괄호 하나');
 });
 
 test('stepKey: 같은 구간 안에서만 움직인다', function () {

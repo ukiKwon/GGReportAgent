@@ -138,7 +138,9 @@
     var toks = $$('[data-fly-from]', fig);
     var stage = toks.length && fig.querySelector('.ld-mock-body');
     if (!stage) return;
-    var s = stage.getBoundingClientRect();
+    // 1023px 이하에서 무대가 가로·세로로 스크롤돼 있으면 값 상자(절대 위치)의 기준점도 그만큼 밀려 있다 — 스크롤 양을 빼서 보정한다.
+    var sr = stage.getBoundingClientRect();
+    var s = { left: sr.left - stage.scrollLeft, top: sr.top - stage.scrollTop };
     toks.forEach(function (t) {
       var from = $$(t.getAttribute('data-fly-from'), fig), to = $$(t.getAttribute('data-fly-to'), fig);
       if (!from.length || !to.length) return;
@@ -254,7 +256,7 @@
     });
     if (groups[i]) groups[i].classList.add('is-lit');
   }
-  // 세로 선: 1번 네모 중심 ~ 5번 네모 중심
+  // 세로 선: 첫 네모(1번) 중심 ~ 마지막 네모(4번) 중심
   function layoutRail() {
     if (!rail || !base || !fill || railLinks.length < 2) return;
     var r = rail.getBoundingClientRect();

@@ -242,6 +242,31 @@ test('minutes 새 장면: 이사회 녹음 글, 옛 회의록 장면·ld-s7 없�
   assert.strictEqual((art.match(/data-hl="g[123]"/g) || []).length, 3);
 });
 
+test('시간표 → 마크업·CSS 역방향: boardmap·minutes의 토큰마다 쓰는 곳이 하나 이상 있다', function () {
+  ['boardmap', 'minutes'].forEach(function (name) {
+    const a = markup.indexOf('data-scene="' + name + '"');
+    assert.ok(a > 0, name);
+    const art = markup.slice(markup.lastIndexOf('<article', a), markup.indexOf('</article>', a));
+    landing.TIMELINES[name].steps.map(function (s) { return s[1]; }).filter(function (t) { return t !== 'end'; }).forEach(function (t) {
+      const inMarkup = new RegExp('data-(?:hl|in|rv|out|fade|flash)="[^"]*\\b' + t + '\\b').test(art);
+      const inCss = css.indexOf('data-on~="' + t + '"') >= 0;
+      assert.ok(inMarkup || inCss, name + ' 토큰 ' + t + '을 쓰는 마크업·CSS 규칙이 없다');
+    });
+  });
+});
+
+test('값 날기: [style*="--dx"] 조건이 CSS에 있고, 창 크기가 바뀌면 다시 재며, 무대 스크롤을 보정한다', function () {
+  assert.ok(css.indexOf('[style*="--dx"]') >= 0, '측정 전에는 값이 (0,0)에서 나지 않게');
+  const rs = /function onResize\(\)[^\n]*/.exec(src);
+  assert.ok(rs && rs[0].indexOf('measureFlights') > 0, 'onResize가 현재 장면을 다시 잰다');
+  const mf = src.slice(src.indexOf('function measureFlights'), src.indexOf('// ── 재생 단위'));
+  assert.ok(mf.indexOf('stage.scrollLeft') > 0 && mf.indexOf('stage.scrollTop') > 0, '가로·세로 스크롤 보정');
+});
+
+test('CSS에도 옛 ld-bm 이 남지 않았다', function () {
+  assert.ok(css.indexOf('ld-bm') < 0);
+});
+
 test('업무 흐름은 4묶음: 심의·이사회·board 없음, 진행 줄이 묶음과 맞음, 27단계 표현 없음, 끊어진 쪽 안 링크 없음', function () {
   assert.deepStrictEqual(landing.FLOW_CELLS, [3, 5, 3, 11]);
   assert.strictEqual((markup.match(/<article class="ld-group"/g) || []).length, 4);
