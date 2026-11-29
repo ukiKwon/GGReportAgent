@@ -784,7 +784,10 @@
   // 탭 [×]·Delete 두 입구가 모두 여기를 지난다(활성이 아닌 탭 포함). 메뉴·openNavItem 경로는 확인하지 않는다(사용자 11-29).
   function closeNavTab(id) {
     const g = tabCloseGuard(id);
-    if (!g || !root.dlg || !root.dlg.confirm) { closeNavTabNow(id); return; }
+    if (!g || !root.dlg || !root.dlg.confirm) {   // 변경이 없어도 입찰 현황판 탭은 늘 unmount — 다시 열면 새로 시작(kbboard.mount는 같은 호스트 재호출 시 draft·줄·거르기를 지킨다)
+      try { closeNavTabNow(id); } finally { if (root.nav && id === root.nav.DASH_ID && root.kbboard && root.kbboard.unmount) root.kbboard.unmount(); }
+      return;
+    }
     root.dlg.confirm({ title: '입찰 현황판 닫기', text: g.text, go: '버리고 닫기', cancel: '계속 편집', danger: true }).then(function (yes) {
       if (!yes) return;   // [계속 편집]·Esc·바깥 클릭 = 탭 그대로
       try { closeNavTabNow(id); } finally { g.discard(); }   // 닫기가 던져도 draft·beforeunload 경고는 지운다

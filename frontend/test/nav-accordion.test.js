@@ -225,3 +225,11 @@ test('탭 닫기 확인: [×]·Delete가 같은 closeNavTab을 거치고, dlg.co
   const o = APP.slice(APP.indexOf('function openNavItem'), APP.indexOf('app.openNavItem ='));
   assert.ok(o.length > 0 && o.indexOf('tabCloseGuard') < 0 && o.indexOf('dlg.confirm') < 0);
 });
+
+test('draft 0건이어도 입찰 현황판 탭을 닫으면 kbboard.unmount를 부른다(확인창 없는 경로, try/finally)', function () {
+  const c = APP.slice(APP.indexOf('function closeNavTab(id)'), APP.indexOf('function closeNavTabNow'));
+  const noConfirm = c.slice(0, c.indexOf('root.dlg.confirm({'));   // 확인창 앞 = 변경 없음 경로
+  assert.ok(noConfirm.length > 0);
+  assert.ok(/try \{\s*closeNavTabNow\(id\);\s*\}\s*finally \{[^}]*id === root\.nav\.DASH_ID[^}]*root\.kbboard\.unmount\(\);\s*\}/.test(noConfirm));
+  assert.ok(noConfirm.indexOf('dlg.confirm(') < 0);   // 이 경로는 확인창을 띄우지 않는다
+});
