@@ -109,6 +109,48 @@ public class OllamaGuardTest {
     }
 
     @Test
+    public void models를_비우면_model_하나만_허용_목록() {
+        OllamaProperties p = on();
+        assertEquals(OllamaGuard.State.READY, OllamaGuard.check(p, MYSQL, "").getState());
+        assertEquals(java.util.Collections.singletonList("test-model"), OllamaGuard.models(p));
+    }
+
+    @Test
+    public void models는_끝_쉼표의_빈_원소를_무시한다() {
+        OllamaProperties p = on();
+        p.setModels(java.util.Arrays.asList("test-model", "alt:1b", ""));
+        assertEquals(OllamaGuard.State.READY, OllamaGuard.check(p, MYSQL, "").getState());
+        assertEquals(2, OllamaGuard.models(p).size());
+    }
+
+    @Test
+    public void 허용_목록_검사는_사유_코드로_막는다() {
+        OllamaProperties p = on();
+        p.setModels(java.util.Arrays.asList("a", "b"));          // model=test-model 이 목록에 없음
+        assertEquals("DEFAULT_NOT_LISTED", reason(p, MYSQL, ""));
+        p = on();
+        p.setModels(java.util.Arrays.asList("test-model", "test-model"));
+        assertEquals("MODEL_DUP", reason(p, MYSQL, ""));
+        p = on();
+        p.setModels(java.util.Arrays.asList("test-model", "b", "c", "d", "e"));
+        assertEquals("MODEL_COUNT", reason(p, MYSQL, ""));
+        p = on();
+        p.setModels(java.util.Arrays.asList("test-model", "a b"));
+        assertEquals("MODEL_FORMAT", reason(p, MYSQL, ""));
+        p = on();
+        p.setModels(java.util.Arrays.asList("test-model", "alt:1b"));
+        p.setThinkOffModels(java.util.Arrays.asList("z"));
+        assertEquals("THINK_NOT_LISTED", reason(p, MYSQL, ""));
+    }
+
+    @Test
+    public void 허용_목록_기본값은_빈_목록() {
+        OllamaProperties p = new OllamaProperties();
+        assertTrue(p.getModels().isEmpty());
+        assertTrue(p.getThinkOffModels().isEmpty());
+    }
+
+    @Test
     public void toString에_주소가_없다() {
         OllamaGuard.Check c = OllamaGuard.check(on(), MYSQL, "");
         assertFalse(c.toString(), c.toString().contains("127.0.0.1") || c.toString().contains("11434"));

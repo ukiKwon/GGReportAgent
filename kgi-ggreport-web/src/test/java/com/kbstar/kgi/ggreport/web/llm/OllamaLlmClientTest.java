@@ -23,6 +23,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -427,6 +428,75 @@ public class OllamaLlmClientTest {
             release.countDown();
             ex.shutdownNow();
         }
+    }
+
+    private OllamaProperties twoModels(int port) {
+        OllamaProperties p = props(port);
+        p.setModels(java.util.Arrays.asList("test-model", "alt:1b"));
+        p.setThinkOffModels(java.util.Arrays.asList("alt:1b"));
+        return p;
+    }
+
+    @Test
+    public void 고른_모델로_부르고_think는_그_모델에만_실린다() throws Exception {
+        serve("/api/chat", okHandler("{\"intro\":\"가\",\"effect\":\"나\"}"));
+        make(twoModels(port()));
+        LlmResponse<ScriptDraftOutForTest> r = client.draft("alt:1b", req());
+        assertEquals("alt:1b", r.getModel());
+        JsonNode sent = om.readTree(lastBody.get());
+        assertEquals("alt:1b", sent.path("model").asText());
+        assertTrue(sent.has("think"));
+        assertFalse(sent.path("think").asBoolean(true));
+        r = client.draft(req());
+        assertEquals("test-model", r.getModel());
+        sent = om.readTree(lastBody.get());
+        assertEquals("test-model", sent.path("model").asText());
+        assertTrue(sent.path("think").isMissingNode());
+    }
+
+    @Test
+    public void 허용_목록_밖_모델은_BAD_REQUEST이고_호출하지_않는다() throws Exception {
+        serve("/api/chat", okHandler("{\"intro\":\"가\",\"effect\":\"나\"}"));
+        make(twoModels(port()));
+        try {
+            client.draft("nope", req());
+            fail("예외가 나야 한다");
+        } catch (LlmCallException e) {
+            assertEquals(LlmCallException.BAD_REQUEST, e.getCode());
+        }
+        assertEquals(0, hits.get());
+    }
+
+    @Test
+    public void resolve는_완전_일치만_허용_목록_문자열을_돌려준다() throws Exception {
+        serve("/api/chat", okHandler("{}"));
+        make(twoModels(port()));
+        assertEquals("alt:1b", client.resolve(" alt:1b "));
+        assertSame(client.models().get(1), client.resolve(" alt:1b "));
+        assertEquals(null, client.resolve("ALT:1b"));
+        assertEquals(null, client.resolve("alt"));
+        assertEquals(null, client.resolve(null));
+        StringBuilder longName = new StringBuilder();
+        for (int i = 0; i < 101; i++) {
+            longName.append('a');
+        }
+        assertEquals(null, client.resolve(longName.toString()));
+        assertEquals("test-model", client.defaultModel());
+    }
+
+    @Test
+    public void probe는_허용_목록_중_설치된_모델만_ready로_표시한다() throws Exception {
+        serve("/api/tags", new HttpHandler() {
+            @Override public void handle(HttpExchange x) throws IOException {
+                reply(x, 200, "{\"models\":[{\"name\":\"test-model:latest\"},{\"name\":\"other:1b\"}]}");
+            }
+        });
+        make(twoModels(port()));
+        OllamaLlmClient.Probe p = client.probe();
+        assertTrue(p.isModelReady());
+        assertTrue(p.isModelReady("test-model"));
+        assertFalse(p.isModelReady("alt:1b"));
+        assertFalse(p.isModelReady("other:1b"));
     }
 
     @Test

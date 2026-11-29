@@ -22,7 +22,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import javax.servlet.http.HttpServletRequest;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -63,7 +65,7 @@ public class PrepScriptDraftController {
         this.boardAccess = boardAccess;
     }
 
-    /** 단추를 보일지 — enabled·state 만. probe=1 은 영업 계열만(그 밖은 조용히 무시, 키 없음). GET status 는 접근 이력에서 빠진다. */
+    /** 단추를 보일지 — enabled·state, 영업 계열이면 models(id·default, probe 때 ready). probe=1 은 영업 계열만(그 밖은 조용히 무시, 키 없음). GET status 는 접근 이력에서 빠진다. */
     @GetMapping("/llm/script-draft/status")
     public Map<String, Object> status(@RequestParam(name = "probe", defaultValue = "false") boolean probe, HttpServletRequest req) {
         SysUser me = guard.requireActiveUser(req);
@@ -74,11 +76,24 @@ public class PrepScriptDraftController {
         out.put("state", st.name());
         out.put("mode", "LOCAL_TRIAL");
         boolean sales = boardAccess.isSalesWriter(me.getEmpNo()) || boardAccess.isViewAll(me.getEmpNo());   // security 하-5
-        if (probe && sales && st == OllamaGuard.State.READY) {
-            OllamaLlmClient.Probe p = c.probe();       // null = 다른 확인이 진행 중 — 키를 빼서 화면이 '확인 중'으로 두게 한다
+        if (sales && st == OllamaGuard.State.READY) {
+            OllamaLlmClient.Probe p = probe ? c.probe() : null;   // null = 확인 안 함 또는 다른 확인이 진행 중 — 키를 빼서 화면이 '확인 중'으로 두게 한다
             if (p != null) {
                 out.put("reachable", p.isReachable());
-                out.put("model_ready", p.isModelReady());
+                out.put("model_ready", p.isModelReady());   // 기본 모델 — 기존 계약
+            }
+            List<String> ids = c.models();
+            if (ids != null && !ids.isEmpty()) {           // 허용 목록만 — 주소·설치 목록 전체는 싣지 않는다
+                String def = c.defaultModel();
+                List<Map<String, Object>> list = new ArrayList<Map<String, Object>>();
+                for (String id : ids) {
+                    Map<String, Object> m = new LinkedHashMap<String, Object>();
+                    m.put("id", id);
+                    m.put("default", id.equals(def));
+                    if (p != null) m.put("ready", p.isModelReady(id));
+                    list.add(m);
+                }
+                out.put("models", list);
             }
         }
         return out;
@@ -87,6 +102,7 @@ public class PrepScriptDraftController {
     @PostMapping("/bidcases/{bidCaseId}/prep/board-script-draft")
     public Map<String, Object> draft(@PathVariable String bidCaseId,
                                      @RequestParam(name = "amount_mode", required = false) String amountMode,
+                                     @RequestParam(name = "model", required = false) String model,
                                      HttpServletRequest req) {
         Actor actor = Actor.of(req);
         BoardUiIds.Ui ui = ScriptDraftUiIds.of(req);   // BID_PREP_ACT 용 — 이사회 자료 줄은 boardUi(req, 행위)
@@ -109,7 +125,7 @@ public class PrepScriptDraftController {
         }
         ScriptDraftService.Plan plan;
         try {
-            plan = drafts.prepare(me, bidCaseId, amountMode);       // 404 → 403 → 400(amount_mode) → 409 → 503
+            plan = drafts.prepare(me, bidCaseId, amountMode, model); // 404 → 403 → 400(amount_mode) → 409 → 503 → 400(model)
         } catch (ApiException e) {
             if (e.getStatus() != 401) {
                 auditFailure(auditBid, e.getStatus() == 503 ? "BLOCKED" : PrepAudit.outcomeOf(e.getStatus()), before, actor, ui);
@@ -184,6 +200,7 @@ public class PrepScriptDraftController {
                 + " form_ver=" + (b.getFormVer() == null ? "-" : b.getFormVer())
                 + " basis_draft=" + (r.draftBasis() ? "Y" : "N")
                 + " notice=" + (plan.noticeAttachSent() == null ? "-" : plan.noticeAttachSent()) + "/" + (b.getNoticeStatus() == null ? "-" : b.getNoticeStatus())   // 첨부 번호·상태 코드만 — 파일 이름·본문 없음
+                + " model=" + (plan.getModel() == null ? "default" : plan.getModel())   // 허용 목록 문자열만 — 화면 입력값 아님
                 + " llm=" + (r.isLlmCalled() ? "Y" : "N")
                 + " ms=" + r.getMs());
         return r.toMap();

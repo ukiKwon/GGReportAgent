@@ -403,6 +403,88 @@ public class PrepScriptDraftFlowTest {
         assertTrue(j3.path("model_ready").isMissingNode());
     }
 
+    // ── 모델 고르기(허용 목록) ─────────────────────────────────
+
+    private String detailOf(org.springframework.test.web.servlet.MvcResult res) {
+        return String.valueOf(res.getRequest().getAttribute(com.kbstar.kgi.ggreport.web.config.AccessLogInterceptor.DETAIL));
+    }
+
+    private org.springframework.test.web.servlet.MvcResult draftWith(String query) throws Exception {
+        return mvc.perform(post("/bidcases/" + BID + "/prep/board-script-draft" + query).header("X-Emp-No", EMP)
+                .header("X-Screen-Id", "prep_detail").header("X-Button-Id", "script_ai_draft")).andReturn();
+    }
+
+    @Test
+    public void 허용_목록의_모델을_고르면_그_모델로_부르고_접근_이력에_모델이_남는다() throws Exception {
+        when(client.resolve("qwen3.5:4b")).thenReturn("qwen3.5:4b");
+        doReturn(new LlmResponse<ScriptDraftOut>(out("가상구청은 예산 1,000억원 규모입니다.", "순이익은 10.14억원입니다."), "qwen3.5:4b", false))
+                .when(client).draft(eq("qwen3.5:4b"), any());
+        org.springframework.test.web.servlet.MvcResult res = draftWith("?model=qwen3.5:4b");
+        assertEquals(200, res.getResponse().getStatus());
+        assertEquals("qwen3.5:4b", json(res.getResponse()).path("model").asText());
+        verify(client).draft(eq("qwen3.5:4b"), any());
+        verify(client, never()).draft(any());
+        assertTrue(detailOf(res), detailOf(res).contains(" model=qwen3.5:4b "));
+    }
+
+    @Test
+    public void 허용_목록_밖_모델은_400_BAD_VALUE_model이고_입력값을_되돌리지_않으며_부르지_않는다() throws Exception {
+        MockHttpServletResponse r = draftWith("?model=evil").getResponse();
+        assertEquals(400, r.getStatus());
+        JsonNode j = json(r);
+        assertEquals("BAD_VALUE", j.path("detail").path("code").asText());
+        assertEquals("model", j.path("detail").path("key").asText());
+        assertFalse(r.getContentAsString(StandardCharsets.UTF_8).contains("evil"));
+        verify(client, never()).draft(any());
+        verify(client, never()).draft(any(String.class), any());
+        verify(boardAudit, never()).record(any(), any(), any(), any(), any());
+        verifyAct(PrepAudit.outcomeOf(400), PrepService.IN_PROGRESS);
+    }
+
+    @Test
+    public void model을_생략하거나_비우면_기존_1인자_draft이고_접근_이력은_model_default() throws Exception {
+        llmReturns("가상구청은 예산 1,000억원 규모입니다.", "순이익은 10.14억원입니다.");
+        org.springframework.test.web.servlet.MvcResult none = draftWith("");
+        assertEquals(200, none.getResponse().getStatus());
+        assertTrue(detailOf(none), detailOf(none).contains(" model=default "));
+        org.springframework.test.web.servlet.MvcResult blank = draftWith("?model=");
+        assertEquals(200, blank.getResponse().getStatus());
+        verify(client, times(2)).draft(any());
+        verify(client, never()).draft(any(String.class), any());
+    }
+
+    @Test
+    public void 상태_조회는_영업_계열에게_허용_목록을_싣고_probe_때만_ready를_싣는다() throws Exception {
+        when(boardAccess.isSalesWriter(EMP)).thenReturn(true);
+        when(client.models()).thenReturn(java.util.Arrays.asList("exaone3.5:7.8b", "qwen3.5:4b"));
+        when(client.defaultModel()).thenReturn("exaone3.5:7.8b");
+        when(client.probe()).thenReturn(new OllamaLlmClient.Probe(true, true, java.util.Collections.singleton("exaone3.5:7.8b")));
+        MockHttpServletResponse r = mvc.perform(get("/llm/script-draft/status").param("probe", "1").header("X-Emp-No", EMP)).andReturn().getResponse();
+        JsonNode j = json(r);
+        assertEquals("exaone3.5:7.8b", j.path("models").get(0).path("id").asText());
+        assertTrue(j.path("models").get(0).path("default").asBoolean());
+        assertTrue(j.path("models").get(0).path("ready").asBoolean());
+        assertFalse(j.path("models").get(1).path("default").asBoolean(true));
+        assertFalse(j.path("models").get(1).path("ready").asBoolean(true));
+        String text = r.getContentAsString(StandardCharsets.UTF_8);
+        assertFalse(text, text.contains("127.0.0.1") || text.contains("11434"));
+
+        org.mockito.Mockito.clearInvocations(client);
+        JsonNode plain = json(mvc.perform(get("/llm/script-draft/status").header("X-Emp-No", EMP)).andReturn().getResponse());
+        assertEquals(2, plain.path("models").size());
+        assertTrue(plain.path("models").get(0).path("ready").isMissingNode());
+        verify(client, never()).probe();
+    }
+
+    @Test
+    public void 상태_조회는_영업_계열이_아니면_models를_싣지_않는다() throws Exception {
+        when(boardAccess.isSalesWriter(EMP)).thenReturn(false);
+        when(boardAccess.isViewAll(EMP)).thenReturn(false);
+        when(client.models()).thenReturn(java.util.Arrays.asList("exaone3.5:7.8b", "qwen3.5:4b"));
+        JsonNode j = json(mvc.perform(get("/llm/script-draft/status").header("X-Emp-No", EMP)).andReturn().getResponse());
+        assertTrue(j.path("models").isMissingNode());
+    }
+
     @Test
     public void 상태_조회는_영업_계열이_아니면_probe를_무시한다() throws Exception {
         when(boardAccess.isSalesWriter(EMP)).thenReturn(false);

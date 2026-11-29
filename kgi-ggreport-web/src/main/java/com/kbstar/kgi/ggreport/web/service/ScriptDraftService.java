@@ -67,6 +67,8 @@ public class ScriptDraftService {
         final String prompt;
         /** 공고 줄을 다 덜어 내도 창을 넘는다 — LLM 을 부르지 않는다(security 하-5). */
         boolean tooLong;
+        /** 화면이 고른 모델(허용 목록 문자열). null = 설정 기본 모델. */
+        String model;
 
         Plan(ScriptDraftBasisReader.Basis basis, Set<String> ask, ScriptDraftPrompt.Facts facts, String prompt) {
             this.basis = basis;
@@ -77,6 +79,7 @@ public class ScriptDraftService {
 
         public boolean isEmpty() { return ask.isEmpty(); }
         public boolean isTooLong() { return tooLong; }
+        public String getModel() { return model; }
         public ScriptDraftBasisReader.Basis getBasis() { return basis; }
 
         /** 공고 파일의 줄이 프롬프트에 실리면 그 첨부 번호 — 보내기 전 BID_PREP_ACT SCRIPT_AI_NOTICE 대상. 요약서 배점만이면 null. */
@@ -204,6 +207,11 @@ public class ScriptDraftService {
 
     /** amountMode — 대본 Word 와 같은 승인 금액 기준(비움=TOTAL, EXCL_IT, 그 밖은 400 amount_mode). 404 → 403 → 400(기준) → 409 → 503. */
     public Plan prepare(SysUser me, String bid, String amountMode) {
+        return prepare(me, bid, amountMode, null);
+    }
+
+    /** model — 비우면 설정 기본. 그 밖은 허용 목록 완전 일치만(아니면 400 BAD_VALUE key=model). 404 → 403 → 400(기준) → 409 → 503 → 400(모델). */
+    public Plan prepare(SysUser me, String bid, String amountMode, String model) {
         BidPrep p = prep.requireVisible(me, bid);                                  // 404 — 존재 은닉이 먼저
         if (!boardAccess.canViewCase(me.getEmpNo(), p.getBidCaseId())) {
             throw coded(403, "SCRIPT_DRAFT_NOT_ALLOWED", "AI 초안은 이 건의 담당 영업과 영업부장만 만들 수 있습니다.");
@@ -216,7 +224,14 @@ public class ScriptDraftService {
         if (c == null || c.state() != OllamaGuard.State.READY) {
             throw coded(503, "LLM_OFF", "이 PC에서 AI 초안 기능이 꺼져 있습니다.");
         }
-        ScriptDraftBasisReader.Basis b = reader.read(me, p);                     // 읽기 전용 트랜잭션은 여기서 끝난다
+        String chosen = null;
+        if (model != null && !model.trim().isEmpty()) {
+            chosen = c.resolve(model);                                             // 허용 목록의 문자열 — 입력값을 쓰지 않는다
+            if (chosen == null) {
+                throw badModel();
+            }
+        }
+        ScriptDraftBasisReader.Basis b = reader.read(me, p);                    // 읽기 전용 트랜잭션은 여기서 끝난다
         NoticeBasis nb;
         NoticeBasisSource src = notices == null ? null : notices.getIfAvailable();
         try {
@@ -228,7 +243,9 @@ public class ScriptDraftService {
         ScriptDraftBasisReader.addNotice(b, nb);
         Set<String> ask = askable(b);
         if (ask.isEmpty()) {
-            return new Plan(b, ask, null, null);
+            Plan none = new Plan(b, ask, null, null);
+            none.model = chosen;
+            return none;
         }
         ScriptDraftPrompt.Facts f = ScriptDraftPrompt.facts(b, ask, mode);
         String prompt = ScriptDraftPrompt.build(f, ask);
@@ -242,6 +259,7 @@ public class ScriptDraftService {
         }
         Plan plan = new Plan(b, ask, f, prompt);
         plan.tooLong = tooLong;
+        plan.model = chosen;
         return plan;
     }
 
@@ -274,7 +292,8 @@ public class ScriptDraftService {
         if (c == null) return empty(plan, "LLM_ERROR", false, 0L);
         LlmResponse<ScriptDraftOut> r;
         try {
-            r = c.draft(LlmRequest.of(plan.prompt, ScriptDraftOut.class));
+            LlmRequest<ScriptDraftOut> q = LlmRequest.of(plan.prompt, ScriptDraftOut.class);
+            r = plan.model == null ? c.draft(q) : c.draft(plan.model, q);
         } catch (LlmException e) {
             String why = reasonOf(e);
             return empty(plan, why, !"BUSY".equals(why), (System.nanoTime() - t0) / 1_000_000L);
@@ -471,5 +490,13 @@ public class ScriptDraftService {
         d.put("code", code);
         d.put("message", message);
         return ApiException.withDetail(status, d);
+    }
+
+    private static ApiException badModel() {
+        Map<String, Object> d = new LinkedHashMap<String, Object>();
+        d.put("code", "BAD_VALUE");
+        d.put("message", "고를 수 없는 AI 모델입니다.");      // 입력값을 되돌려 싣지 않는다
+        d.put("key", "model");
+        return ApiException.withDetail(400, d);
     }
 }

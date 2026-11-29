@@ -26,6 +26,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
 import java.net.SocketTimeoutException;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
@@ -36,7 +40,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * <b>이 PC 시범 전용</b> 로컬 Ollama 어댑터(NEXT 129 ⑤). 사내 LLM 어댑터(Task 4.4)가 아니다 — 운영은 사내 AI 연결 전까지 끈다.
  * 앱 전역 {@link LlmClient} 가 아니다 — 주입 경로는 ScriptDraftService 의 ObjectProvider&lt;OllamaLlmClient&gt; 하나(security 중-2).
- * 이 PC 기본 모델 gemma4:12b(설정 키로 바꿈).
+ * 기본 모델·허용 목록은 설정 키(models)로 정한다.
  * 호출: 네이티브 {@code POST /api/chat}(stream=false, format=JSON 스키마, options.temperature·seed=0) — 저장소 실측 기록(항목 5, 2026-08-06·08-10)과 같은 방식.
  * 동시 1건(넘치면 LLM_BUSY). 리다이렉트·재시도·쿠키·압축·시스템 프록시 없음. 폴백 모델 없음.
  * 전체 마감(connect+read)을 넘기면 감시 타이머가 요청을 끊는다. 주소·프롬프트·응답 본문은 어떤 로그에도 남기지 않는다(모델명·HTTP 상태·소요 ms만 — 모델명은 호출 로그에 남는다).
@@ -51,19 +55,28 @@ public class OllamaLlmClient implements DisposableBean {
     /** 상태 조회 결과 — 설치 목록 자체는 내보내지 않는다. */
     public static final class Probe {
         private final boolean reachable;
-        private final boolean modelReady;
+        private final boolean modelReady;          // 기본 모델
+        private final Set<String> ready;           // 허용 목록 중 설치된 것 — 설치 목록 전체가 아니다
 
         public Probe(boolean reachable, boolean modelReady) {   // 다른 패키지의 컨트롤러 시험이 만든다(값 두 개뿐 — 위험 없음)
+            this(reachable, modelReady, Collections.<String>emptySet());
+        }
+
+        public Probe(boolean reachable, boolean modelReady, Set<String> ready) {
             this.reachable = reachable;
             this.modelReady = modelReady;
+            this.ready = ready == null ? Collections.<String>emptySet() : Collections.unmodifiableSet(new HashSet<String>(ready));
         }
 
         public boolean isReachable() { return reachable; }
         public boolean isModelReady() { return modelReady; }
+        public boolean isModelReady(String id) { return id != null && ready.contains(id); }
     }
 
     private final OllamaGuard.Check check;
     private final String model;
+    private final List<String> models;          // 허용 목록(설정 순서). 기본은 model
+    private final Set<String> thinkOffModels;
     private final int connectMs;
     private final int readMs;
     private final int maxBody;
@@ -83,6 +96,8 @@ public class OllamaLlmClient implements DisposableBean {
         this.maxBody = p.getMaxResponseBytes();
         this.numCtx = p.getNumCtx();
         this.thinkOff = p.isThinkOff();
+        this.models = Collections.unmodifiableList(OllamaGuard.models(p));
+        this.thinkOffModels = Collections.unmodifiableSet(new HashSet<String>(OllamaGuard.nonBlank(p.getThinkOffModels())));
         boolean ready = check.getState() == OllamaGuard.State.READY;
         this.http = ready ? build(connectMs, readMs) : null;
         ScheduledThreadPoolExecutor dog = null;
@@ -104,15 +119,45 @@ public class OllamaLlmClient implements DisposableBean {
 
     public OllamaGuard.State state() { return check.getState(); }
 
+    public String defaultModel() { return model; }
+    public List<String> models() { return models; }
+
+    /** 화면이 보낸 이름 → 허용 목록의 '그 문자열'(완전 일치, 앞뒤 공백만 허용). 없으면 null. 화면 값을 Ollama 에 그대로 넘기지 않는다. */
+    public String resolve(String requested) {
+        if (requested == null) return null;
+        String v = requested.trim();
+        if (v.isEmpty() || v.length() > 100) return null;
+        for (String m : models) {
+            if (m.equals(v)) return m;
+        }
+        return null;
+    }
+
     public <T> LlmResponse<T> draft(LlmRequest<T> request) {
+        return run(model, request);
+    }
+
+    /** 허용 목록 안의 모델로 — 목록 밖이면 BAD_REQUEST(서비스가 이미 400 으로 거른다, 마지막 방어선). */
+    public <T> LlmResponse<T> draft(String modelId, LlmRequest<T> request) {
         if (http == null) {
             throw new LlmCallException(LlmCallException.OFF, 0);
         }
-        if (!gate.tryAcquire()) {                       // 마지막 방어선 — 바깥 문은 ScriptDraftService.reserve
+        String name = resolve(modelId);
+        if (name == null) {
+            throw new LlmCallException(LlmCallException.BAD_REQUEST, 0);
+        }
+        return run(name, request);
+    }
+
+    private <T> LlmResponse<T> run(String name, LlmRequest<T> request) {
+        if (http == null) {
+            throw new LlmCallException(LlmCallException.OFF, 0);
+        }
+        if (!gate.tryAcquire()) {                       // 마지막 방어선 — 바깥 문은 ScriptDraftService.reserve (모델과 무관하게 동시 1건)
             throw new LlmCallException(LlmCallException.BUSY, 0);
         }
         try {
-            return new LlmResponse<T>(call(model, request), model, false);
+            return new LlmResponse<T>(call(name, request), name, false);
         } finally {
             gate.release();
         }
@@ -188,7 +233,7 @@ public class OllamaLlmClient implements DisposableBean {
         if (format != null) {
             body.set("format", format);
         }
-        if (thinkOff) {
+        if (thinkOff || thinkOffModels.contains(name)) {
             body.put("think", false);
         }
         ObjectNode opt = body.putObject("options");
@@ -291,16 +336,17 @@ public class OllamaLlmClient implements DisposableBean {
                 get.abort();
                 return new Probe(true, false);
             }
-            boolean ready = false;
+            Set<String> ready = new HashSet<String>();
             for (JsonNode m : json.readTree(raw).path("models")) {     // agent/model_select.py installed_models 와 같은 모양
                 String n = m.path("name").asText("");
-                // 완전 일치. 설정에 태그가 없을 때만 ':latest' 를 같은 모델로 본다("gemma4" 가 "gemma4:12b" 를 맞는 것으로 보지 않는다)
-                if (n.equals(model) || (model.indexOf(':') < 0 && n.equals(model + ":latest"))) {
-                    ready = true;
-                    break;
+                for (String want : models) {
+                    // 완전 일치. 설정에 태그가 없을 때만 ':latest' 를 같은 모델로 본다("gemma4" 가 "gemma4:12b" 를 맞는 것으로 보지 않는다)
+                    if (n.equals(want) || (want.indexOf(':') < 0 && n.equals(want + ":latest"))) {
+                        ready.add(want);
+                    }
                 }
             }
-            return new Probe(true, ready);
+            return new Probe(true, ready.contains(model), ready);
         } catch (IOException | RuntimeException ex) {
             get.abort();
             return new Probe(false, false);

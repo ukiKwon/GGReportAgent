@@ -142,6 +142,21 @@ public class PrepScriptDraftApiTest {
     }
 
     @Test
+    public void 꺼져_있으면_model을_보내도_400이_아니라_503_LLM_OFF() throws Exception {
+        String bid = opened();
+        MvcResult r = call(HttpMethod.POST, "/bidcases/" + bid + "/prep/board-script-draft?model=qwen3.5:4b", ASSIGNEE, null, "prep_detail", "script_ai_draft");
+        assertEquals(503, r.getResponse().getStatus());
+        assertEquals("LLM_OFF", json(r).path("detail").path("code").asText());
+        assertEquals(1, acts(bid, "BLOCKED"));
+    }
+
+    @Test
+    public void 꺼져_있으면_상태_조회에_models_키가_없다() throws Exception {
+        MvcResult r = call(HttpMethod.GET, "/llm/script-draft/status?probe=1", ASSIGNEE, null, null, null);
+        assertTrue(json(r).path("models").isMissingNode());
+    }
+
+    @Test
     public void 상태_조회는_사번이_없으면_401_담당자는_꺼짐이고_probe를_줘도_reachable_키가_없다() throws Exception {
         assertEquals(401, call(HttpMethod.GET, "/llm/script-draft/status", null, null, null, null).getResponse().getStatus());
         MvcResult r = call(HttpMethod.GET, "/llm/script-draft/status?probe=1", ASSIGNEE, null, null, null);

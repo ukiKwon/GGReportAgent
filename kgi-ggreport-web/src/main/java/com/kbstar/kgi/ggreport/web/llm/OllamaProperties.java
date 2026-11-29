@@ -3,6 +3,9 @@ package com.kbstar.kgi.ggreport.web.llm;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * 이 PC 시범용 로컬 Ollama 설정(NEXT 129 ⑤ 발표 대본 AI 초안). <b>기본값 꺼짐.</b>
  * 켜는 조건은 {@link OllamaGuard} 한 곳 — enabled=true 명시 + 루프백 주소 + 외부망 로컬 데이터소스(MySQL·H2, JNDI 없음).
@@ -28,6 +31,15 @@ public class OllamaProperties {
     private int numCtx = 0;
     /** 사번별 쿨다운(초) — 앞 요청 '시작'부터. 0 이면 끔. 0~600. */
     private int cooldownSeconds = 60;
+    /** 화면에서 고를 수 있는 모델(쉼표, 최대 4개, ollama list 이름 그대로). 비면 model 하나만(예전과 같음). model 은 이 목록에 있어야 한다. */
+    private List<String> models = new ArrayList<String>();
+    /** think:false 를 보낼 모델(models 안의 이름만). think-off=true 면 모든 모델에 보낸다(예전 동작). */
+    private List<String> thinkOffModels = new ArrayList<String>();
+
+    public List<String> getModels() { return models; }
+    public void setModels(List<String> v) { this.models = v == null ? new ArrayList<String>() : v; }
+    public List<String> getThinkOffModels() { return thinkOffModels; }
+    public void setThinkOffModels(List<String> v) { this.thinkOffModels = v == null ? new ArrayList<String>() : v; }
 
     public boolean isEnabled() { return enabled; }
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
