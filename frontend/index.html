@@ -1729,6 +1729,9 @@
   .bs-ai { margin:0 0 12px; }
   .bs-ai .tm-note { margin-top:6px; }
   .bs-ai-basis .tm-note { margin-top:2px; }
+  .bs-ai-model { margin:8px 0 0; padding:0; border:0; min-width:0; }
+  .bs-ai-model > legend { padding:0; margin:0 0 4px; font-size:14px; color:var(--muted); }   /* .tm-note와 같은 크기·색 */
+  .bs-ai-model:disabled, .bs-ai-model .bs-off { color:var(--muted); }   /* 생성 중·이 PC에 없음 = 회색(기존 비활성 규칙과 같은 --muted) */
   #bs-ai-go[aria-disabled="true"] { color:var(--muted); border-color:var(--line); cursor:default; }   /* 막힌 단추도 Tab은 머문다(DESIGN 비활성 규칙) */
   #bs-ai-go[aria-disabled="true"]:hover { background:var(--panel); border-color:var(--line); }
   .bs-draft { margin:8px 0 0; padding:10px 12px; border:1px dashed var(--line-strong); border-radius:var(--r);

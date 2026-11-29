@@ -2057,10 +2057,10 @@
     if (sc.opening) return;
     if (!pt.aiGate((S.detail && S.detail.view) || {})) { openScriptDialog(sc, false); return; }   // 담당 영업·영업부장 + 4상태 밖이면 상태 조회도 하지 않는다
     sc.opening = true;   // 상태를 받는 동안(최대 5초) 창이 두 번 열리지 않게
-    aiStatus().then(function (on) {
+    aiStatus().then(function (st) {
       sc.opening = false;
       if (S.script !== sc || S.selected !== sc.bid || el('bs-dlg')) return;   // 그 사이 다른 건으로 옮겼거나 이미 열렸다
-      openScriptDialog(sc, on);
+      openScriptDialog(sc, st.on, st.models);
     });
   }
   // AI 초안 기능이 켜져 있는지 창을 열기 전에 받는다(열린 뒤 단추가 끼어들면 배치가 밀린다). enabled === true 만 켜짐으로 본다. 실패·시간 초과·꺼짐은 false = 단추 없음.
@@ -2069,17 +2069,17 @@
     const cut = ctl ? setTimeout(function () { ctl.abort(); }, 5000) : 0;
     return fetch('/llm/script-draft/status', ctl ? { signal: ctl.signal } : undefined)
       .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) { return !!j && j.enabled === true; })
-      .catch(function () { return false; })
-      .then(function (on) { if (cut) clearTimeout(cut); return on; });
+      .then(function (j) { const on = !!j && j.enabled === true; return { on: on, models: on ? root.preptask.aiModels(j) : [] }; })
+      .catch(function () { return { on: false, models: [] }; })
+      .then(function (st) { if (cut) clearTimeout(cut); return st; });
   }
-  function openScriptDialog(sc, aiOn) {
+  function openScriptDialog(sc, aiOn, models) {
     const pt = root.preptask, dl = root.dlg;
     const v = (S.detail && S.detail.view) || {};
     const marked = Object.keys(sc.aiMarks).length > 0;   // 넣은 칸 표시는 기능이 꺼져 있어도 남는다
     // 초안은 저장되지 않는다 — 창을 열 때마다 새로. (sc.aiMarks만 건 단위로 간직)
-    sc.ai = { on: !!aiOn, busy: false, run: 0, ctl: null, timer: 0, cut: 0, t0: 0, srMin: 0, timedOut: false, dead: false, hadResult: false, line: null, basis: [], boxes: {} };
-    document.body.insertAdjacentHTML('beforeend', pt.scriptDialogHtml({ name: str(v.institution_name) || caseName(), vals: sc.vals, ai: { on: !!aiOn, slots: !!aiOn || marked, again: false, basis: [] } }));
+    sc.ai = { on: !!aiOn, models: aiOn && models ? models : [], busy: false, run: 0, ctl: null, timer: 0, cut: 0, t0: 0, srMin: 0, timedOut: false, dead: false, hadResult: false, line: null, basis: [], boxes: {} };
+    document.body.insertAdjacentHTML('beforeend', pt.scriptDialogHtml({ name: str(v.institution_name) || caseName(), vals: sc.vals, ai: { on: !!aiOn, slots: !!aiOn || marked, again: false, basis: [], models: sc.ai.models } }));
     const ov = el('bs-dlg');
     ov.addEventListener('click', function (e) {
       const b = e.target && e.target.closest ? e.target.closest('button') : null;
@@ -2199,6 +2199,8 @@
       go.textContent = pt.aiGoText(ai.busy, ai.hadResult);
       if (ai.busy) go.setAttribute('aria-disabled', 'true'); else go.removeAttribute('aria-disabled');   // Tab은 머문다. 중복 요청은 aiGo가 막는다
     }
+    const mg = el('bs-ai-model');
+    if (mg) mg.disabled = !!ai.busy;   // 생성 중에는 고를 수 없다(끝·그만두기·실패에서 aiRenderHead가 풀어 준다)
     if (help) help.textContent = ai.hadResult ? pt.T.aiHelpAgain : pt.T.aiHelp;
     if (bs) { bs.innerHTML = pt.aiBasisHtml(ai.basis); bs.hidden = !ai.basis.length; }
     aiRenderLine(sc);
@@ -2230,6 +2232,8 @@
   function aiGo(sc) {
     const pt = root.preptask, ai = sc.ai;
     if (!ai || !ai.on || ai.dead || ai.busy || S.script !== sc) return;   // aria-disabled 단추는 눌러도 아무것도 하지 않는다
+    const picked = ai.models.length ? document.querySelector('#bs-ai-model input[name="bs-ai-model"]:checked') : null;
+    const model = picked ? picked.value : '';
     const run = ai.run + 1;
     ai.run = run; ai.busy = true; ai.timedOut = false; ai.t0 = Date.now(); ai.srMin = 0;
     ai.line = pt.aiLine({ kind: 'busy', sec: 0 });
@@ -2245,9 +2249,9 @@
     }, pt.AI_FETCH_MS);
     const init = { method: 'POST', headers: { 'X-Screen-Id': 'prep_detail', 'X-Button-Id': 'script_ai_draft' } };   // ScriptDraftUiIds가 기대하는 값(자기신고)
     if (ctl) init.signal = ctl.signal;
-    fetch(base(sc.bid) + '/board-script-draft', init)
+    fetch(base(sc.bid) + '/board-script-draft' + pt.aiModelQuery(model), init)
       .then(function (r) {
-        return r.json().catch(function () { return {}; }).then(function (j) { return r.ok ? { ok: true, status: r.status, res: j } : { ok: false, status: r.status }; });
+        return r.json().catch(function () { return {}; }).then(function (j) { return r.ok ? { ok: true, status: r.status, res: j } : { ok: false, status: r.status, detail: j && j.detail }; });
       })
       .catch(function () { return { ok: false, status: 0 }; })
       .then(function (out) { aiDone(sc, ai, run, out); });
@@ -2272,7 +2276,7 @@
     if (oc === 'fail') {   // 옛 초안·옛 근거는 그대로 둔다(실패해도 잃는 것이 없게)
       const status = out && out.ok ? 200 : (out && out.status) || 0;
       const reason = out && out.ok ? str(out.res && out.res.reason) : (status ? '' : (timedOut ? 'TIMEOUT' : 'UNREACHABLE'));
-      ai.line = pt.aiLine({ kind: 'fail', msg: pt.aiFailText(status, reason) });
+      ai.line = pt.aiLine({ kind: 'fail', msg: pt.aiFailText(status, reason, out && out.detail) });
     } else {
       ai.hadResult = true;
       ai.boxes = pt.aiBoxes(out.res);   // 새 결과가 와야 옛 초안을 바꾼다

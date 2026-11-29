@@ -83,7 +83,7 @@ test('AI 초안 요청 전체 실패: 상태·사유 → 고정 줄 문장(칸�
   assert.strictEqual(pt.aiFailText(200, 'TOO_LONG'), T.aiErrTooLong);
   assert.strictEqual(T.aiErrTooLong, 'AI 초안을 만들지 못했습니다. 이사회 자료·요약서·기관 정보를 합친 글이 AI가 한 번에 받을 수 있는 양을 넘었습니다. 같은 자료로는 다시 눌러도 같으니 칸에 직접 적고, 자주 생기면 개발부서에 알려 주세요.');
   assert.strictEqual(pt.aiOutcome({ state: 'EMPTY', reason: 'TOO_LONG', fields: { intro: '', effect: '' } }), 'fail', 'TOO_LONG은 요청 전체 실패 줄');
-  [T.aiErrBusy, T.aiErrCooldown, T.aiErrTimeout, T.aiErrConnect, T.aiErr403, T.aiErr404, T.aiErr409, T.aiErr500, T.aiErrBasis, T.aiErrTooLong].forEach(function (m) {
+  [T.aiErrBusy, T.aiErrCooldown, T.aiErrTimeout, T.aiErrConnect, T.aiErr403, T.aiErr404, T.aiErr409, T.aiErr500, T.aiErrBasis, T.aiErrTooLong, T.aiErrModel].forEach(function (m) {
     assert.strictEqual(m.indexOf('AI 초안을 만들지 못했습니다.'), 0, m);
     assert.ok(!/LLM|Ollama|BUSY|COOLDOWN|HTTP/.test(m), '내부 용어 없음');
   });
@@ -228,7 +228,7 @@ test('AI 초안 배선(prep.js): 상태 조회 → 창, 요청 헤더·AbortCont
   const a = PREP_SRC.indexOf('function dropScript() {'), b = PREP_SRC.indexOf('function onSetConfirmed(attachId) {');
   assert.ok(a > 0 && b > a);
   const f = PREP_SRC.slice(a, b);
-  assert.ok(f.indexOf("fetch('/llm/script-draft/status'") > 0 && f.indexOf('pt.aiGate(') > 0 && f.indexOf('openScriptDialog(sc, on)') > 0);
+  assert.ok(f.indexOf("fetch('/llm/script-draft/status'") > 0 && f.indexOf('pt.aiGate(') > 0 && f.indexOf('openScriptDialog(sc, st.on, st.models)') > 0);
   assert.ok(f.indexOf('j.enabled === true') > 0 && f.indexOf('reachable') < 0 && f.indexOf('model_ready') < 0 && f.indexOf('probe') < 0, '단추는 enabled만 본다');
   assert.ok(f.indexOf("'/board-script-draft'") > 0 && f.indexOf("'X-Screen-Id': 'prep_detail', 'X-Button-Id': 'script_ai_draft'") > 0 && f.indexOf("method: 'POST'") > 0);
   assert.ok(f.indexOf('new AbortController()') > 0 && f.indexOf('pt.AI_FETCH_MS') > 0 && f.indexOf('setInterval(') > 0 && f.indexOf('clearInterval(') > 0 && f.indexOf('ctl.abort()') > 0);
@@ -255,4 +255,57 @@ test('AI 초안 CSS: 점선 상자·칩 대비·되돌림 목록·위치', funct
   assert.ok(at > HTML.indexOf('.bs-lrow {') && at < HTML.indexOf('/* 협약준비 업무 끝 */'));
   const blk = HTML.slice(at, HTML.indexOf('/* 협약준비 업무 끝 */'));
   assert.ok(!/#[0-9a-fA-F]{3,6}\b/.test(blk) && !/box-shadow|animation|transition|gradient/.test(blk), '새 색·그림자·움직임 없음');
+});
+
+test('AI 모델 고르기: models 0·1·2개 — 2개 이상일 때만 칸이 나온다', function () {
+  assert.deepStrictEqual(pt.aiModels(null), []);
+  assert.deepStrictEqual(pt.aiModels({ enabled: true }), [], 'models 없음');
+  assert.deepStrictEqual(pt.aiModels({ models: [] }), []);
+  assert.deepStrictEqual(pt.aiModels({ models: [{ id: 'a', default: true }] }), [], '1개면 칸 없음');
+  assert.deepStrictEqual(pt.aiModels({ models: 'x' }), []);
+  assert.deepStrictEqual(pt.aiModels({ models: [{ id: 'a', default: true }, { id: 'a' }] }), [], '중복 id는 하나로 → 1개');
+  assert.deepStrictEqual(pt.aiModels({ models: [{ id: '' }, null, { id: 5 }, { id: 'a', default: true }] }), [], '모양 이상은 버림');
+  assert.deepStrictEqual(pt.aiModels({ models: [{ id: 'a', default: true }, { id: 'b', ready: false }, { id: 'c', ready: true }] }),
+    [{ id: 'a', def: true, off: false }, { id: 'b', def: false, off: true }, { id: 'c', def: false, off: false }], 'ready는 false일 때만 막는다');
+  const M = pt.aiModels({ models: [{ id: 'a', default: true }, { id: 'b' }] });
+  assert.strictEqual(pt.aiBlockHtml({ models: [] }).indexOf('bs-ai-model'), -1);
+  assert.strictEqual(pt.aiBlockHtml({}).indexOf('bs-ai-model'), -1, 'models 없는 지금 호출도 그대로');
+  assert.strictEqual(pt.aiBlockHtml({ models: [M[0]] }).indexOf('bs-ai-model'), -1);
+  assert.ok(pt.aiBlockHtml({ models: M }).indexOf('<fieldset class="bs-ai-model" id="bs-ai-model"><legend>AI 모델(시범)</legend>') > 0);
+});
+
+test('AI 모델 고르기 마크업: 기본 미리 선택·ready:false 비활성·이스케이프·생성 중 잠금', function () {
+  const M = pt.aiModels({ models: [{ id: 'a', default: true }, { id: 'b', ready: false }, { id: 'c' }] });
+  const h = pt.aiModelHtml(M, '', false);
+  assert.ok(h.indexOf('<input type="radio" name="bs-ai-model" value="a" checked> a (기본)</label>') > 0, '기본이 선택돼 있다');
+  assert.ok(h.indexOf('<label class="bs-off"><input type="radio" name="bs-ai-model" value="b" disabled> b (설치 안 됨)</label>') > 0);
+  assert.ok(h.indexOf('<label><input type="radio" name="bs-ai-model" value="c"> c</label>') > 0, 'ready가 없으면 막지 않는다');
+  assert.strictEqual((h.match(/ checked/g) || []).length, 1);
+  assert.strictEqual(h.indexOf('<fieldset class="bs-ai-model" id="bs-ai-model" disabled'), -1);
+  assert.ok(pt.aiModelHtml(M, '', true).indexOf('<fieldset class="bs-ai-model" id="bs-ai-model" disabled>') === 0, '생성 중에는 묶음째 잠근다');
+  assert.ok(pt.aiModelHtml(M, 'c', false).indexOf('value="c" checked') > 0, '고른 값 유지');
+  assert.ok(pt.aiModelHtml(M, 'b', false).indexOf('value="b" disabled checked') < 0 && pt.aiModelHtml(M, 'b', false).indexOf('value="a" checked') > 0, '막힌 항목은 선택값으로 안 쓴다');
+  const M2 = pt.aiModels({ models: [{ id: 'a', default: true, ready: false }, { id: 'c' }] });
+  assert.ok(pt.aiModelHtml(M2, '', false).indexOf('value="c" checked') > 0, '기본이 막혔으면 쓸 수 있는 첫 항목');
+  const x = pt.aiModelHtml(pt.aiModels({ models: [{ id: '"><b>x', default: true }, { id: 'y' }] }), '', false);
+  assert.ok(x.indexOf('<b>') < 0 && x.indexOf('&lt;b&gt;x') > 0, 'id 이스케이프');
+});
+
+test('AI 모델 요청 쿼리·결과 줄·400 문구', function () {
+  assert.strictEqual(pt.aiModelQuery(''), '');
+  assert.strictEqual(pt.aiModelQuery(undefined), '');
+  assert.strictEqual(pt.aiModelQuery('a b&c:8b'), '?model=a%20b%26c%3A8b');
+  assert.ok(/'\/board-script-draft' \+ pt\.aiModelQuery\(model\)/.test(PREP_SRC), 'prep.js가 요청에 붙인다');
+  const base = { board: 'CURRENT', summary: 'CONFIRMED', notice: 'NONE' };
+  const withM = pt.aiBasisLines({ basis: base, fields: { intro: '가' }, model: '<i>m1' });
+  assert.strictEqual(withM[withM.length - 1], '생성 모델: <i>m1');
+  assert.ok(pt.aiBasisHtml(withM).indexOf('생성 모델: &lt;i&gt;m1') > 0 && pt.aiBasisHtml(withM).indexOf('<i>') < 0, '결과 줄 이스케이프');
+  assert.strictEqual(pt.aiBasisLines({ basis: base, fields: { intro: '가' } }).some(function (l) { return l.indexOf('생성 모델') >= 0; }), false, 'model 없으면 줄 없음');
+  assert.strictEqual(T.aiErrModel, 'AI 초안을 만들지 못했습니다. 고를 수 있는 모델 목록이 바뀌었습니다. 창을 닫았다가 다시 열어 주세요.');
+  assert.strictEqual(pt.aiFailText(400, '', { key: 'model' }), T.aiErrModel);
+  assert.strictEqual(pt.aiFailText(400, '', { key: 'other' }), T.aiErr500);
+  assert.strictEqual(pt.aiFailText(400, ''), T.aiErr500);
+  assert.ok(/pt\.aiFailText\(status, reason, out && out\.detail\)/.test(PREP_SRC) && /el\('bs-ai-model'\)/.test(PREP_SRC), 'prep.js 배선');
+  assert.ok(!/localStorage[^\n]*bs-ai-model|bs-ai-model[^\n]*localStorage/.test(PREP_SRC), '선택은 창이 열린 동안만');
+  assert.ok(/\.bs-ai-model\b/.test(HTML));
 });

@@ -242,6 +242,8 @@
     aiOverTotal: function (cur, add) { return '붙이면 1,000자를 넘습니다(칸 ' + cur + '자 + 초안 ' + add + '자). 칸의 글을 줄인 뒤 다시 누르세요.'; },
     aiOverLines: '붙이면 12줄을 넘습니다. 칸의 줄을 줄인 뒤 다시 누르세요.',
     aiBasisHead: '근거 자료: ',
+    aiModelLegend: 'AI 모델(시범)', aiModelDefault: '(기본)', aiModelOff: '(설치 안 됨)',
+    aiModelLine: '생성 모델: ',
     // 공고 파일 사용 여부 줄(5-5, 서버 basis.notice). USED는 aiNoticeUsed가 만든다.
     // NONE은 '읽지 않음'일 수도 있어 기존 안내를 유지한다. OFF·NOT_SENT·모르는 코드도 NONE 문구(pt.aiNoticeLine).
     aiNoticeText: {
@@ -295,6 +297,7 @@
     aiErr404: 'AI 초안을 만들지 못했습니다. 이 건을 볼 수 없거나 없어진 건입니다. [← 제안 준비 현황으로] 돌아가 다시 여세요.',
     aiErr409: 'AI 초안을 만들지 못했습니다. 이 건은 지금 단계에서 만들 수 없습니다(확정·중단·개설 대기). 창을 닫았다가 다시 여세요.',
     aiErr500: 'AI 초안을 만들지 못했습니다. 서버에서 오류가 났습니다. 잠시 뒤 다시 누르고, 계속되면 개발부서에 알려 주세요.',
+    aiErrModel: 'AI 초안을 만들지 못했습니다. 고를 수 있는 모델 목록이 바뀌었습니다. 창을 닫았다가 다시 열어 주세요.',
     // 칸별 사유(5-4) — 숫자·개인정보·빈 답에는 '다시 누르세요'를 쓰지 않는다(같은 자료면 같은 글)
     aiWhy: {
       NO_BASIS: '근거로 쓸 자료가 없어 비웠습니다. 요약서나 이사회 자료를 채운 뒤 다시 만들거나 직접 적으세요.',
@@ -1032,6 +1035,36 @@
     return m ? m + '분' + (r ? ' ' + r + '초' : '') : r + '초';
   };
   pt.aiGoText = function (busy, again) { return busy ? T.aiBusy : again ? T.aiAgain : T.aiGo; };
+  // 상태 응답 models → [{ id, def, off }]. 2개 이상일 때만(그 밖은 [] = 고르기 칸 없음). off = ready === false 일 때만
+  pt.aiModels = function (j) {
+    const src = j && Array.isArray(j.models) ? j.models : [], seen = {}, out = [];
+    src.forEach(function (m) {
+      const id = m && typeof m === 'object' && typeof m.id === 'string' ? m.id.trim() : '';
+      if (!id || id.length > 80 || seen[id]) return;
+      seen[id] = true;
+      out.push({ id: id, def: m.default === true, off: m.ready === false });
+    });
+    return out.length >= 2 ? out : [];
+  };
+  // 선택할 id: 지금 값(쓸 수 있으면) → 기본(쓸 수 있으면) → 쓸 수 있는 첫 항목 → ''
+  pt.aiModelPick = function (models, cur) {
+    const l = models || [], ok = function (m) { return !m.off; };
+    const keep = l.filter(function (m) { return m.id === cur && ok(m); })[0];
+    if (keep) return keep.id;
+    const d = l.filter(function (m) { return m.def && ok(m); })[0] || l.filter(ok)[0];
+    return d ? d.id : '';
+  };
+  pt.aiModelHtml = function (models, cur, busy) {
+    const l = models || [];
+    if (l.length < 2) return '';
+    const pick = pt.aiModelPick(l, cur);
+    return '<fieldset class="bs-ai-model" id="bs-ai-model"' + (busy ? ' disabled' : '') + '><legend>' + esc(T.aiModelLegend) + '</legend><div class="bs-radios">' +
+      l.map(function (m) {
+        return '<label' + (m.off ? ' class="bs-off"' : '') + '><input type="radio" name="bs-ai-model" value="' + esc(m.id) + '"' + (m.id === pick ? ' checked' : '') + (m.off ? ' disabled' : '') + '> ' +
+          esc(m.id + (m.def ? ' ' + T.aiModelDefault : '') + (m.off ? ' ' + T.aiModelOff : '')) + '</label>';
+      }).join('') + '</div></fieldset>';
+  };
+  pt.aiModelQuery = function (id) { const s = str(id); return s ? '?model=' + encodeURIComponent(s) : ''; };   // amount_mode 등 다른 쿼리가 생기면 '&'로 잇는다
 
   // 서버 응답 → 'ok'(칸 글이 하나라도 있음) | 'blank'(전부 빔 — 칸별 사유) | 'fail'(요청 전체 실패: BUSY·COOLDOWN·BASIS_CHANGED·시간 초과·연결·모양 이상)
   pt.aiOutcome = function (res) {
@@ -1068,12 +1101,15 @@
     if (used.length) out.push(T.aiBasisHead + used.join(', '));
     const nl = pt.aiNoticeLine(b);
     if (nl) out.push(nl);
+    const mdl = str(r.model).trim();   // 서버가 실제로 쓴 모델(esc는 aiBasisHtml)
+    if (mdl) out.push(T.aiModelLine + (mdl.length > 60 ? mdl.slice(0, 60) + '…' : mdl));
     return out;
   };
   pt.aiBasisHtml = function (lines) { return (lines || []).map(function (l) { return '<p class="tm-note">' + esc(l) + '</p>'; }).join(''); };
   // 요청 전체 실패 → 고정 줄 문장. status: HTTP 상태(네트워크·시간 초과는 0), reason: 200 본문의 reason 또는 클라이언트가 정한 TIMEOUT·UNREACHABLE
-  pt.aiFailText = function (status, reason) {
+  pt.aiFailText = function (status, reason, detail) {
     const s = Number(status) || 0, why = str(reason);
+    if (s === 400 && detail && typeof detail === 'object' && str(detail.key) === 'model') return T.aiErrModel;
     if (s === 401) return T.scriptErr401;
     if (s === 403) return T.aiErr403;
     if (s === 404) return T.aiErr404;
@@ -1114,6 +1150,7 @@
     const x = o || {}, basis = x.basis || [];
     return '<div class="bs-ai" id="bs-ai"><button type="button" id="bs-ai-go" aria-describedby="bs-ai-h"' + (x.busy ? ' aria-disabled="true"' : '') + '>' + esc(pt.aiGoText(x.busy, x.again)) + '</button>' +
       '<p class="tm-note" id="bs-ai-h">' + esc(x.again ? T.aiHelpAgain : T.aiHelp) + '</p>' +
+      pt.aiModelHtml(x.models, x.model, x.busy) +
       '<div class="bs-ai-basis" id="bs-ai-basis"' + (basis.length ? '' : ' hidden') + '>' + pt.aiBasisHtml(basis) + '</div></div>';
   };
   pt.aiPutLabel = function (f, append) {
