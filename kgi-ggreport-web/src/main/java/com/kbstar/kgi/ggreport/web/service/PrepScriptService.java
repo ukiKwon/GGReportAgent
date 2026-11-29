@@ -37,7 +37,7 @@ import java.util.regex.Pattern;
  * {@link BoardScriptDocBuilder} 로 조립한 뒤 docx 바이트를 돌려준다.
  *
  * <p><b>권한</b>(⚠️ X-Emp-No 자기신고 위의 업무 규칙이다 — 사칭 방지가 아니다): 그 건의 사전준비를 볼 수 있는 사람({@link PrepService#requireVisible}), 못 보면 404.
- * 이사회 자료 숫자(표 A·B)는 그 위에 {@link BoardAccess#canViewCase}(담당자·영업부장)일 때만 쓴다. 요약 양식 값(임직원 수·예산·현 거래 은행·기대효과)은
+ * 이사회 자료 숫자(표 A·B)는 그 위에 {@link BoardAccess#canReadCase}(담당자·영업부장·그 건의 자기 팀 영업팀장, 11-27)일 때만 쓴다. 요약 양식 값(임직원 수·예산·현 거래 은행·기대효과)은
  * 양식 열람 판정({@link PrepFormService#canReadForm})을 통과한 사람에게만 채운다(security 11-26 중). 아니면 〔확인 필요〕 괄호.
  * <p><b>입력 검사</b>: 칸마다 길이 상한, 제어·서식 문자 거부(BoardDocSpec.clean 과 같은 규칙), 오류는 400 BAD_VALUE(key, 고정 문구 — 입력값 미포함).
  * <p><b>감사</b>: 이 서비스는 읽기 전용 트랜잭션이라 쓰지 않는다. 컨트롤러가 BID_PREP_ACT(SCRIPT_DOCX·T6)와, 확정 이사회 자료를 읽었으면
@@ -317,7 +317,7 @@ public class PrepScriptService {
             }
         }
 
-        // 이사회 자료: 확정 판 우선, 없으면 현재 판. 숫자는 담당자·영업부장만(BoardAccess.canViewCase).
+        // 이사회 자료: 확정 판 우선, 없으면 현재 판. 숫자는 이사회 자료를 읽는 사람만(BoardAccess.canReadCase — 자기 팀 영업팀장 포함, 11-27).
         BoardMaterial chosen = null;
         boolean boardConfirmed = false;
         if (boardAccess.canReadCase(me.getEmpNo(), bid)) {   // 읽기 — 그 건의 자기 팀 영업팀장 포함(11-27)

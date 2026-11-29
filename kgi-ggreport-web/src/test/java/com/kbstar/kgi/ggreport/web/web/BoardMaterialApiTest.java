@@ -39,6 +39,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 public class BoardMaterialApiTest {
 
     private static final String LEAD = "5047192";
+    private static final String LEAD2 = "5640327";   // 다른 팀 영업팀장(시드: 아래 팀원 없음 — 011 시드상 영업팀·디자이너의 팀장은 모두 LEAD)
     private static final String MEMBER = "3918264";
     private static final String MEMBER2 = "3361829";
     private static final String M3 = "7742059";
@@ -216,11 +217,11 @@ public class BoardMaterialApiTest {
     // ── 열람 범위 ────────────────────────────────────────────────────
 
     @Test
-    public void 비담당_영업팀원_영업팀장_관리자_디자이너는_목록이_비고_상세는_없는_번호와_같은_404() throws Exception {
+    public void 비담당_영업팀원_다른_팀_영업팀장_관리자_디자이너는_목록이_비고_상세는_없는_번호와_같은_404() throws Exception {
         String bc = newCase();
         assign(bc, MEMBER);
         long id = create(MEMBER, bc, 2026);
-        for (String emp : new String[]{MEMBER2, LEAD, ADMIN, DESIGNER}) {
+        for (String emp : new String[]{MEMBER2, LEAD2, ADMIN, DESIGNER}) {   // MEMBER2 = 같은 팀 비담당 팀원(팀원은 넓히지 않음)
             assertEquals(emp, 0, json(read("/board-materials", emp)).path("items").size());
             MvcResult hidden = read("/board-materials/" + id, emp);
             MvcResult missing = read("/board-materials/999999", emp);
@@ -230,6 +231,34 @@ public class BoardMaterialApiTest {
                 assertEquals(emp + sub, 404, read("/board-materials/" + id + sub, emp).getResponse().getStatus());
             }
         }
+    }
+
+    @Test
+    public void 같은_팀_팀장은_이사회_자료를_읽기만_하고_감사_줄은_못_본다() throws Exception {
+        String bc = newCase();
+        assign(bc, MEMBER);                                   // MEMBER 의 팀장 = LEAD(011 시드)
+        long id = create(MEMBER, bc, 2026);
+        JsonNode items = json(read("/board-materials", LEAD)).path("items");
+        assertEquals(1, items.size());
+        assertEquals(id, items.get(0).path("material_id").asLong());
+        assertFalse(items.get(0).path("can_write").asBoolean());   // 읽기 전용 행
+        JsonNode d = json(read("/board-materials/" + id, LEAD));
+        assertFalse(d.path("viewer").path("is_assignee").asBoolean());
+        assertFalse(d.path("viewer").path("can_write").asBoolean());
+        assertFalse(d.path("viewer").path("can_submit").asBoolean());
+        assertEquals(200, read("/board-materials/" + id + "/snapshots", LEAD).getResponse().getStatus());
+        assertEquals(200, read("/board-materials/" + id + "/history", LEAD).getResponse().getStatus());
+        assertEquals(404, read("/board-materials/" + id + "/acts", LEAD).getResponse().getStatus());   // 감사 줄은 넓히지 않는다(security 하-4)
+        // 쓰기는 403 + DENIED
+        assertEquals(403, send("/board-materials/" + id + "/snapshots", LEAD, "{\"base_snap_no\":0,\"tables\":[]}")
+                .getResponse().getStatus());
+        assertTrue(count("SELECT COUNT(*) FROM ACCESS_LOG WHERE EVENT_TYPE='DENIED' AND REQ_PATH=?",
+                "/board-materials/" + id + "/snapshots") >= 1);
+        // 담당자가 다른 팀으로 옮기면 그 팀 팀장만 본다
+        jdbc.update("UPDATE USERS SET APPROVER_EMP_NO=? WHERE EMP_NO=?", LEAD2, MEMBER);
+        flushCache();
+        assertEquals(404, read("/board-materials/" + id, LEAD).getResponse().getStatus());
+        assertEquals(200, read("/board-materials/" + id, LEAD2).getResponse().getStatus());
     }
 
     @Test
@@ -1232,7 +1261,15 @@ public class BoardMaterialApiTest {
         assertTrue(json(rv).path("snapshot").path("tables").size() > 0);
         assertFalse(json(rv).path("viewer").path("can_rework").asBoolean());
         assertEquals(req, json(rv).path("viewer").path("pending_req_id").asLong());
-        assertEquals(404, read("/board-materials/" + id, LEAD).getResponse().getStatus());   // 담당이 아니므로 detail 은 404
+        MvcResult same = read("/board-materials/" + id, LEAD);              // 같은 팀 팀장은 상세도 읽는다(Q-2026-11-27-02) — 읽기 전용
+        assertEquals(text(same), 200, same.getResponse().getStatus());
+        JsonNode sv = json(same).path("viewer");
+        assertFalse(sv.path("is_assignee").asBoolean());
+        assertFalse(sv.path("can_write").asBoolean());
+        assertFalse(sv.path("can_withdraw").asBoolean());
+        assertFalse(sv.path("can_rework").asBoolean());
+        assertEquals(404, read("/board-materials/" + id, LEAD2).getResponse().getStatus());   // 다른 팀 팀장은 여전히 없는 번호와 같은 404
+        assertEquals(404, read("/board-materials/" + id, M4).getResponse().getStatus());      // 같은 팀이라도 비담당 팀원은 404(팀원은 넓히지 않음)
         MvcResult ok = approveAs(req, LEAD);
         assertEquals(text(ok), 200, ok.getResponse().getStatus());
         assertEquals("CONFIRMED", statusOf(id));
@@ -1284,8 +1321,11 @@ public class BoardMaterialApiTest {
         assertEquals("NOT_SUBMITTED", codeOf(w2));
         assertEquals(409, approveAs(req, LEAD).getResponse().getStatus());   // 회수된 요청은 결재할 수 없다
         submit(id, MEMBER);
-        assertEquals(404, withdraw(id, M4).getResponse().getStatus());       // 담당이 아닌 영업팀원
-        assertEquals(404, withdraw(id, LEAD).getResponse().getStatus());     // 담당이 아닌 영업팀장
+        assertEquals(404, withdraw(id, M4).getResponse().getStatus());       // 담당이 아닌 영업팀원(같은 팀이어도 읽기 없음)
+        assertEquals(404, withdraw(id, LEAD2).getResponse().getStatus());    // 다른 팀 영업팀장 — 존재 은닉 404
+        assertEquals(403, withdraw(id, LEAD).getResponse().getStatus());     // 같은 팀 팀장은 읽기만 — 회수는 담당자만(Q-2026-11-27-02, 규칙집 14·36행)
+        assertTrue(count("SELECT COUNT(*) FROM ACCESS_LOG WHERE EVENT_TYPE='DENIED' AND REQ_PATH=?",
+                "/board-materials/" + id + "/withdraw") >= 1);              // 쓰기 거부는 DENIED 로 남는다
         assertEquals("SUBMITTED", statusOf(id));
     }
 

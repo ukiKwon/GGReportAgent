@@ -40,6 +40,7 @@ import static org.junit.Assert.assertTrue;
 public class PrepScriptApiTest {
 
     private static final String LEAD = "5047192";
+    private static final String LEAD2 = "5640327";   // 다른 팀 영업팀장(시드: 아래 팀원 없음)
     private static final String HEAD = "2674805";
     private static final String MEMBER = "3918264";
     private static final String ASSIGNEE = "3361829";
@@ -410,11 +411,23 @@ public class PrepScriptApiTest {
     public void 이사회_자료를_볼_수_없는_사람에게는_금액이_괄호이고_이사회_감사도_없다() throws Exception {
         String bid = opened();
         long id = board(bid, true);
-        String t = body(script(bid, LEAD, null));   // 영업팀장 — 사전준비는 보지만 이사회 자료 열람 대상(담당자·부장)이 아니다
-        assertTrue(t, t.contains("〔이사회 자료 없음 — 확인 필요〕"));
-        assertFalse(t, t.contains("6억원"));
-        assertEquals(0, boardActs(id, ""));
-        assertTrue(lastDetail(bid), lastDetail(bid).contains(" board=- snap=- "));
+        // 같은 팀 영업팀장(담당 ASSIGNEE 의 팀장)은 이사회 자료를 읽으므로 금액이 들어가고 확정 판 감사 한 줄(Q-2026-11-27-02)
+        String own = body(script(bid, LEAD, null));
+        assertTrue(own, own.contains("6억원"));
+        assertTrue(lastDetail(bid), lastDetail(bid).contains(" board=" + id + " snap=1 "));
+        assertEquals(1, boardActs(id, "AND OUTCOME='OK' AND ACTOR_EMP_NO='" + LEAD + "'"));
+        // 진행 중 건은 다른 팀 팀장에게 사전준비부터 없다
+        assertEquals(404, script(bid, LEAD2, null).getResponse().getStatus());
+        // 확정됨이면 영업팀 전원이 사전준비를 보지만, 이사회 자료는 담당자·자기 팀 팀장·부장만 — 다른 팀 팀장·비담당 팀원은 괄호
+        jdbc.update("UPDATE BID_PREP SET STATE_CD = 'CONFIRMED' WHERE BID_CASE_ID = ?", bid);
+        flushCache();
+        for (String emp : new String[]{LEAD2, MEMBER}) {
+            String t = body(script(bid, emp, null));
+            assertTrue(emp + t, t.contains("〔이사회 자료 없음 — 확인 필요〕"));
+            assertFalse(emp + t, t.contains("6억원"));
+            assertTrue(emp, lastDetail(bid).contains(" board=- snap=- "));
+            assertEquals(emp, 0, boardActs(id, "AND ACTOR_EMP_NO='" + emp + "'"));
+        }
     }
 
     @Test
@@ -459,10 +472,17 @@ public class PrepScriptApiTest {
         String ok = body(script(bid, ASSIGNEE, null));
         assertTrue(ok, ok.contains("2027년 3월 1일부터"));
         assertFalse(ok, ok.contains("2100년"));
-        // 이사회 자료를 볼 수 없는 사람은 연도를 모르므로 날짜도 괄호
+        // 같은 팀 영업팀장은 이사회 자료를 읽으므로 연도를 알고 날짜가 들어간다(Q-2026-11-27-02)
         String lead = body(script(bid, LEAD, null));
-        assertTrue(lead, lead.contains("〔약정 시작일 확인 필요〕"));
-        assertFalse(lead, lead.contains("2027년 3월 1일"));
+        assertTrue(lead, lead.contains("2027년 3월 1일부터"));
+        // 이사회 자료를 볼 수 없는 사람(확정됨에서 사전준비만 보는 다른 팀 팀장·비담당 팀원)은 연도를 모르므로 날짜도 괄호
+        jdbc.update("UPDATE BID_PREP SET STATE_CD = 'CONFIRMED' WHERE BID_CASE_ID = ?", bid);
+        flushCache();
+        for (String emp : new String[]{LEAD2, MEMBER}) {
+            String t = body(script(bid, emp, null));
+            assertTrue(emp + t, t.contains("〔약정 시작일 확인 필요〕"));
+            assertFalse(emp + t, t.contains("2027년 3월 1일"));
+        }
     }
 
     private static String rep(String s, int n) {
