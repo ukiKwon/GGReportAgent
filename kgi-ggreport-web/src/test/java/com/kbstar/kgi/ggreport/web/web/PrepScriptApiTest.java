@@ -207,6 +207,26 @@ public class PrepScriptApiTest {
     }
 
     @Test
+    public void 의안번호를_비우면_이사회_자료_값이_들어가고_적으면_적은_값이_이기며_자료가_없으면_빈칸() throws Exception {
+        String bid = opened();
+        String none = text(script(bid, ASSIGNEE, "{'agenda_no':'  '}").getResponse().getContentAsByteArray());
+        assertTrue(none, none.contains("〔의안번호 입력 필요〕"));   // 이사회 자료 없음 → 전과 같다
+        long id = board(bid, true);
+        jdbc.update("UPDATE BOARD_MATERIAL SET AGENDA_NO=? WHERE MATERIAL_ID=?", "제2026-12호", id);
+        flushCache();
+        String blank = text(script(bid, ASSIGNEE, "{'agenda_no':'  '}").getResponse().getContentAsByteArray());
+        assertTrue(blank, blank.contains("의안번호 제2026-12호"));
+        String omitted = text(script(bid, ASSIGNEE, null).getResponse().getContentAsByteArray());
+        assertTrue(omitted, omitted.contains("의안번호 제2026-12호"));
+        String typed = text(script(bid, ASSIGNEE, "{'agenda_no':'제 9호'}").getResponse().getContentAsByteArray());
+        assertTrue(typed, typed.contains("의안번호 제 9호") && !typed.contains("제2026-12호"));
+        jdbc.update("UPDATE BOARD_MATERIAL SET AGENDA_NO=NULL WHERE MATERIAL_ID=?", id);
+        flushCache();
+        String noNo = text(script(bid, ASSIGNEE, null).getResponse().getContentAsByteArray());
+        assertTrue(noNo, noNo.contains("〔의안번호 입력 필요〕"));
+    }
+
+    @Test
     public void 영업팀장_부장은_받고_전산_디자이너는_404이며_HIDDEN_줄() throws Exception {
         String bid = opened();
         assertEquals(200, script(bid, LEAD, null).getResponse().getStatus());

@@ -351,6 +351,9 @@ public class PrepScriptService {
                     fig = null;   // 저장된 양식을 읽지 못함 — 숫자를 만들지 않고 '확인 필요'로 둔다
                 }
             }
+            if (x.agendaNo == null) {
+                x.agendaNo = lenient(chosen.getAgendaNo(), 30);   // 사람이 안 적었으면 이사회 자료의 의안번호로 채운다(사용자 11-29). 적었으면 그 값이 이긴다
+            }
             String md = chosen.getMeetingDate();
             x.year = md != null && md.matches("[0-9]{4}.*") ? Integer.valueOf(md.substring(0, 4)) : Integer.valueOf(chosen.getBoardYear());
         }
