@@ -62,6 +62,13 @@
   // 구분·메모 한꺼번에 수정 창(결재 없음, 규격 6-4A)
   tc.EDIT_GO = '수정하기';
   tc.EDIT_HINT = '결재 없이 바로 반영합니다. 바꾼 사람·시각은 기록에 남습니다.';
+  // 구분 4값(072) 보조. tchange.js는 kbboard.js보다 먼저 로드돼 kbb.baseOf를 쓸 수 없어 같은 판정을 여기 둔다(시험이 둘이 같음을 확인). 옛 REGAIN은 신규로 본다.
+  tc.tagBase = function (t) { return t === 'RETAIN' || t === 'RETAIN_PRIVATE' ? 'RETAIN' : (t === 'NEW' || t === 'NEW_PRIVATE' || t === 'REGAIN' ? 'NEW' : ''); };
+  tc.PRIVATE_HELP = '수의계약을 고르면 공고 상태가 \'입찰 없음\'이어도 목표에 넣을 수 있습니다.';
+  // 결재 카드 경고 문구(warn_cd → 글). 모르는 코드는 그리지 않는다.
+  tc.WARN_TEXT = {
+    INST_BID_CLOSED: '주의: 올해 입찰이 끝난 것으로 기록된 기관',
+    NO_BID_PRIVATE: '수의계약이라 공고 상태가 \'입찰 없음\'이어도 요청됐습니다. 진행 방식이 맞는지 확인하세요.' };
   tc.editTitle = function (n) { return '고른 기관 수정 — ' + n + '곳'; };
   tc.eun = function (w) { return jong(w) > 0 ? '은' : '는'; };
   tc.memoFlash = function (name, memo) {
@@ -324,7 +331,7 @@
     const out = [];
     if (r && r.carried) {
       const t = tc.carriedTitle(r); if (t) out.push(t);
-      if ((r.tagCd === 'NEW' || !r.tagCd) && r.prevYear) out.push('되찾기 후보: 예전 국민은행 금고(마지막 ' + r.prevYear + '년)');
+      if ((tc.tagBase(r.tagCd) === 'NEW' || !r.tagCd) && r.prevYear) out.push('예전 국민은행 금고(마지막 ' + r.prevYear + '년)');
     }
     const j = tc.judgeText(r); if (j) out.push(j);
     return out;
@@ -763,7 +770,8 @@
     const hid = 'tc-i' + it.uid + '-h', u = ' data-uid="' + it.uid + '"', id = function (k) { return 'tc-i' + it.uid + '-' + k; };
     // o.terms = { 기관id: 달성 판정일 글 } — 협약 개시일을 적을 수 있는 줄에만 [협약 개시일 적기…](구분 메뉴에서 옮겨 온 입구, 누르면 개시일 창이 열린다)
     const judge = o.terms && has(o.terms, it.id) ? o.terms[it.id] : null;
-    const dd = '<label for="' + id('t') + '">구분</label><select id="' + id('t') + '"' + u + ' data-f="tag">' + tagOpts(o.tags, it.tag) + '</select>' +
+    const dd = '<label for="' + id('t') + '">구분</label><select id="' + id('t') + '"' + u + ' data-f="tag" aria-describedby="' + id('th') + '">' + tagOpts(o.tags, it.tag) + '</select>' +
+      '<span class="tc-memo" id="' + id('th') + '">' + esc(tc.PRIVATE_HELP) + '</span>' +
       '<label for="' + id('m') + '">메모</label><input id="' + id('m') + '"' + u + ' data-f="memo" maxlength="' + tc.MEMO_MAX + '" size="20" value="' + esc(it.memo) + '">' +
       (judge !== null ? '<button type="button" class="tc-termgo"' + u + ' data-inst="' + esc(it.id) + '" aria-haspopup="dialog" aria-label="' + esc(it.name) + ' 협약 개시일 적기">협약 개시일 적기…</button>' + (judge ? '<span class="tc-memo">' + esc(judge) + '</span>' : '') : '');
     return '<li class="tc-item" role="group" aria-labelledby="' + hid + '"' + u + '><div class="tc-ih"><span class="no">' + Number(n) + '</span><span class="nm" id="' + hid + '"><span class="rg">' + esc(it.regionName) + '</span>' + esc(it.name) + '</span>' +
@@ -896,6 +904,9 @@
           memoLine += '<span class="tc-memo">금고 방식: ' + (str(b.aim_rank_name) ? esc(b.aim_rank_name) : '정하지 않음') + ' → <b>' +
             (str(x.aim_rank_name) ? esc(x.aim_rank_name) : '정하지 않음') + '</b></span>';
         }
+        if (b && x.tag_changed === true) {   // 서버 tag_changed(옛 REGAIN은 신규로 같게 본 뒤 비교). 거짓·없음이면 구분 줄은 숨긴다
+          memoLine += '<span class="tc-memo">구분: ' + (str(b.tag_name) ? esc(b.tag_name) : '정하지 않음') + ' → <b>' + (str(x.tag_name) ? esc(x.tag_name) : '정하지 않음') + '</b></span>';
+        }
         break;
       }
       case 'CANCEL': h = '목표 기관에서 제외됨' + (x.cancel_reason_name ? ' · 사유 ' + esc(x.cancel_reason_name) : ''); break;
@@ -903,7 +914,7 @@
       case 'TO_GOAL': h = '<span class="mono">' + esc(x.to_year) + '</span> 목표'; break;
       default: h = '';
     }
-    return h + memoLine + (x.warn_cd === 'INST_BID_CLOSED' ? '<span class="warn">주의: 올해 입찰이 끝난 것으로 기록된 기관</span>' : '');
+    return h + memoLine + (has(tc.WARN_TEXT, x.warn_cd) ? '<span class="warn">' + esc(tc.WARN_TEXT[x.warn_cd]) + '</span>' : '');
   }
   // 서버는 '다음 회차 목표로'를 EDIT + 연도 +1로 저장한다. 구분·주 담당·메모가 그대로이고 연도만 +1이면 그 이름으로 보인다(규격 6-4B).
   function cardOpName(x) {

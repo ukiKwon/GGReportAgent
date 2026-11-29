@@ -204,6 +204,7 @@
   <a href="#c149">149 옆줄 상자 남은 2곳 모서리 · 랜딩 값 이동 위치 보정 · 단계 덧말 읽는 법</a>
   <a href="#c150">150 제안 준비 현황 — 담당 미정 기관을 부서 작업에(우리 팀원이 시작했으면 팀 작업에도)</a>
   <a href="#c151">151 왼쪽 메뉴 — '기관·입찰 현황' 안 순서를 영업 흐름대로(입찰 공고 → 목표 기관 → 기관)</a>
+  <a href="#c152">152 입찰 현황판 — 구분 4값(재유치·신규 × 입찰·수의계약), '되찾기'는 '예전 국민은행' 안내로</a>
 </nav>
 
 <section class="ch" id="c1">
@@ -2956,6 +2957,28 @@
 <p style="font-size:12px;margin:0 0 6px">목표 기관 — 입찰 현황판 ②</p>
 <p style="font-size:12px;margin:0 0 6px">기관 — 기관 사업계획 · 전국 지역별</p>
 <p style="font-size:12px;margin:0">읽는 길: ① → ② → ③ → ④ 위에서 아래로만. 번호는 설명용이고 실제 메뉴에는 없다.</p></div></div></div>
+</div>
+</section>
+
+<section class="ch" id="c152">
+<h2>152 입찰 현황판 — 구분 4값(재유치·신규 × 입찰·수의계약), '되찾기'는 '예전 국민은행' 안내로 (2026-11-29)</h2>
+<div class="why">왜: 수의계약은 공고 없이 진행돼 입찰과 다르게 다뤄야 하고(공고 상태가 '입찰 없음'이어도 진행 중), 옛 '되찾기'는 사실상 신규라서 구분에서 빼고 안내로만 남겼다(사용자 11-27 결정 Q-2026-11-27-21~23). 서버·DB 072는 먼저 들어갔고 화면이 옛 3값을 가정해 수의계약 줄이 '미정'으로 세어지고 정렬·거르기에서 빠졌다. 새 색은 쓰지 않았다 — 칩은 중립 윤곽 그대로 글자로만 구분한다(글자 대비 약 16:1 그대로, 도움말 #464C53 흰 바탕 약 8.6:1). 실측(1280px, KB Text 12px): 구분 칸 128px·안쪽 116px에 '재유치 수의계약 ▾' 칩 99.6px(맑은 고딕으로 바뀌어도 110.6px), 잘림·줄바꿈·가로 스크롤 없음, 표 최소 폭 814px 그대로. 근거: handoff/agents/design-reviewer/2026-11-29 afd20799(규격)·aa1619fb(실측), qa-verifier a6e3d68a.</div>
+<div class="ba">
+<div class="col before"><header>전</header><div class="body"><div class="mock">
+<p style="font-size:12px;margin:0 0 6px"><b>구분 칩 3값</b> — 재유치 도전 · 되찾기 도전 · 신규유치 도전</p>
+<p style="font-size:12px;margin:0 0 6px">집계 줄 — 재유치 n · 되찾기 n · 신규 n · 미정 n (수의계약 줄은 '미정'으로 세어짐)</p>
+<p style="font-size:12px;margin:0 0 6px">구분 거르기 — 구분 전체 / 재유치 도전 / 되찾기 도전 / 신규유치 도전 / 구분 미정</p>
+<p style="font-size:12px;margin:0 0 6px">관심 표 꼬리표 '되찾기', 추천 칩 '되찾기'</p>
+<p style="font-size:12px;margin:0 0 6px">[목표 기관 추가] — 수의계약을 골라도 공고 상태가 '입찰 없음'이면 [목표에 넣기]가 꺼짐</p>
+<p style="font-size:12px;margin:0">구분 칸 여백 10px — '재유치 수의계약 ▾'은 칸을 넘어 ▾가 잘림(어림)</p></div></div></div>
+<div class="col after"><header>후</header><div class="body"><div class="mock">
+<p style="font-size:12px;margin:0 0 6px"><b>구분 칩 4값</b> — 재유치 입찰 · 재유치 수의계약 · 신규 입찰 · 신규 수의계약</p>
+<p style="font-size:12px;margin:0 0 6px">집계 줄 — 재유치 5 (수의계약 2) · 신규 3 (수의계약 1) · 미정 1 (수의계약이 0이면 괄호 숨김)</p>
+<p style="font-size:12px;margin:0 0 6px">구분 거르기 — 구분 전체 / 재유치 입찰 / 재유치 수의계약 / 신규 입찰 / 신규 수의계약 / 구분 미정</p>
+<p style="font-size:12px;margin:0 0 6px">관심 표 꼬리표 '옛 KB'(읽어 주는 말은 '예전 국민은행 금고(마지막 N년)'), 추천 칩 '예전 국민은행' — 신규 수의계약 줄에도 붙음</p>
+<p style="font-size:12px;margin:0 0 6px">[목표 기관 추가]·[수정하기] 구분 아래 도움말 "수의계약을 고르면 공고 상태가 '입찰 없음'이어도 목표에 넣을 수 있습니다." — 수의계약을 고르면 막음이 풀림('공고 종료'·'약정 확정'은 그대로 막음), 관심 모드에서는 도움말 숨김</p>
+<p style="font-size:12px;margin:0 0 6px">결재 카드 — 구분이 바뀐 항목만 '구분: 신규 입찰 → 신규 수의계약' 줄, 수의계약 경고 "수의계약이라 공고 상태가 '입찰 없음'이어도 요청됐습니다. 진행 방식이 맞는지 확인하세요."</p>
+<p style="font-size:12px;margin:0">구분 칸 여백 6px(금고 방식 칸과 같게)·칩 여백 2px 4px 2px 6px — 칩 99.6px / 안쪽 116px</p></div></div></div>
 </div>
 </section>
 

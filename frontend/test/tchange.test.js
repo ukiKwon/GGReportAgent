@@ -276,10 +276,14 @@ test('달성 판정일·이월 문장·구분 칸 title: 추정 표시, 관심 �
   assert.strictEqual(tc.carriedTitle({ carried: true, kind: 'WATCH', carryFromYear: 2026 }), '다른 은행이 약정해 2026 목표에서 관심 기관으로 자동으로 옮김');
   assert.strictEqual(tc.carriedTitle({ carried: false, kind: 'GOAL' }), '');
   const tips = tc.rowTips({ carried: true, kind: 'GOAL', targetYear: 2027, tagCd: 'NEW', prevYear: 2024, carryBasis: 'UNREGISTERED', judgeFrom: '2028-01-01', judgeAssumed: true });
-  assert.deepStrictEqual(tips, ['2026 목표에서 자동으로 넘어옴. 작년 결과: 협약 개시일이 지났는데 금고 약정 기록이 없음', '되찾기 후보: 예전 국민은행 금고(마지막 2024년)', '달성 판정일 2028-01-01(추정)']);
+  assert.deepStrictEqual(tips, ['2026 목표에서 자동으로 넘어옴. 작년 결과: 협약 개시일이 지났는데 금고 약정 기록이 없음', '예전 국민은행 금고(마지막 2024년)', '달성 판정일 2028-01-01(추정)']);
   assert.deepStrictEqual(tc.rowTips({ carried: false, judgeFrom: '2027-01-01', judgeAssumed: true }), ['달성 판정일 2027-01-01(추정)']);
   assert.deepStrictEqual(tc.rowTips({}), []);
-  assert.deepStrictEqual(tc.rowTips({ carried: true, kind: 'GOAL', targetYear: 2027, tagCd: 'REGAIN', prevYear: 2022 }), ['2026 목표에서 자동으로 넘어옴']);   // 되찾기 도전은 후보 문장이 붙지 않는다(11-23)
+  assert.deepStrictEqual(tc.rowTips({ carried: true, kind: 'GOAL', targetYear: 2027, tagCd: 'RETAIN', prevYear: 2022 }), ['2026 목표에서 자동으로 넘어옴']);   // 재유치는 예전 국민은행 안내가 붙지 않는다
+  assert.deepStrictEqual(tc.rowTips({ carried: true, kind: 'GOAL', targetYear: 2027, tagCd: 'RETAIN_PRIVATE', prevYear: 2022 }), ['2026 목표에서 자동으로 넘어옴']);
+  ['NEW', 'NEW_PRIVATE', 'REGAIN', ''].forEach(function (c) {   // 신규 계열(수의계약·옛 REGAIN 포함)·구분 미정에는 붙는다
+    assert.deepStrictEqual(tc.rowTips({ carried: true, kind: 'GOAL', targetYear: 2027, tagCd: c, prevYear: 2022 }), ['2026 목표에서 자동으로 넘어옴', '예전 국민은행 금고(마지막 2022년)'], c);
+  });
   assert.strictEqual(tc.rowClass({ late: true, id: 'A', targetNo: 1, pend: true }, { picked: { A: 1 } }), ' class="late picked locked"');
   assert.strictEqual(tc.rowClass({ id: 'A', targetNo: 2 }, { picked: { A: 1 } }), '');   // 다른 기록 번호는 고른 줄이 아니다
   assert.strictEqual(tc.rowClass({ id: 'A', targetNo: 1 }, null), '');
@@ -371,11 +375,37 @@ test('일괄 요청 창 마크업: 제목·단추·안내·사유 칸·항목(�
   assert.ok(tc.dialogHtml({ mode: 'DIRECT', role: '', reason: '', items: [X] }, OPT).indexOf('<img') < 0);
 });
 
-test('되찾기: 고치기 칸의 구분 목록에서 REGAIN이 골라져 있다', function () {
-  const E = tc.newItem(1, tc.entryOfRow(mk({ id: 'A', targetNo: 1, revNo: 2, tagCd: 'REGAIN', tagName: '되찾기 도전' }))); tc.setOp(E, 'EDIT');
-  const tags3 = [{ code: 'RETAIN', name: '재유치 도전' }, { code: 'REGAIN', name: '되찾기 도전' }, { code: 'NEW', name: '신규유치 도전' }];
-  const h = tc.afterBlockHtml(E, { years: [2026, 2027, 2028], tags: tags3, reasons: REASONS });
-  assert.ok(h.indexOf('<option value="REGAIN" selected>되찾기 도전</option>') > 0);
+test('구분 4값: 고치기 칸의 구분 목록은 서버 4값, 수의계약 도움말 한 줄이 select에 연결된다', function () {
+  const E = tc.newItem(1, tc.entryOfRow(mk({ id: 'A', targetNo: 1, revNo: 2, tagCd: 'NEW_PRIVATE', tagName: '신규 수의계약' }))); tc.setOp(E, 'EDIT');
+  const tags4 = [{ code: 'RETAIN', name: '재유치 입찰' }, { code: 'RETAIN_PRIVATE', name: '재유치 수의계약' }, { code: 'NEW', name: '신규 입찰' }, { code: 'NEW_PRIVATE', name: '신규 수의계약' }];
+  const h = tc.afterBlockHtml(E, { years: [2026, 2027, 2028], tags: tags4, reasons: REASONS });
+  assert.ok(h.indexOf('<option value="NEW_PRIVATE" selected>신규 수의계약</option>') > 0 && h.indexOf('<option value="RETAIN_PRIVATE">재유치 수의계약</option>') > 0);
+  const ed = tc.editItemHtml(tc.newItem(1, tc.entryOfRow(mk({ id: 'A', targetNo: 1, revNo: 2, tagCd: 'NEW', tagName: '신규 입찰' }))), 1, { tags: tags4 });
+  assert.ok(ed.indexOf('data-f="tag" aria-describedby="tc-i1-th"') > 0);
+  assert.ok(ed.indexOf('<span class="tc-memo" id="tc-i1-th">수의계약을 고르면 공고 상태가 &#39;입찰 없음&#39;이어도 목표에 넣을 수 있습니다.</span>') > 0);
+  assert.strictEqual(tc.PRIVATE_HELP, "수의계약을 고르면 공고 상태가 '입찰 없음'이어도 목표에 넣을 수 있습니다.");
+});
+
+test('결재 카드: NO_BID_PRIVATE 경고 문구, INST_BID_CLOSED 문구 그대로, 모르는 코드는 그리지 않음', function () {
+  assert.deepStrictEqual(Object.keys(tc.WARN_TEXT), ['INST_BID_CLOSED', 'NO_BID_PRIVATE']);
+  assert.strictEqual(tc.WARN_TEXT.INST_BID_CLOSED, '주의: 올해 입찰이 끝난 것으로 기록된 기관');
+  const one = function (w) { return tc.cardItemsHtml([{ institution_name: 'a', op_cd: 'ADD', before: null, to_year: 2026, tag_name: '신규 수의계약', owner_name: '박영업', memo: null, warn_cd: w }]); };
+  const h = one('NO_BID_PRIVATE');
+  assert.ok(h.indexOf('<span class="warn">수의계약이라 공고 상태가 &#39;입찰 없음&#39;이어도 요청됐습니다. 진행 방식이 맞는지 확인하세요.</span>') > 0);
+  assert.ok(h.indexOf('주의: 올해 입찰이 끝난') < 0);
+  assert.ok(one('INST_BID_CLOSED').indexOf('<span class="warn">주의: 올해 입찰이 끝난 것으로 기록된 기관</span>') > 0);
+  ['', null, undefined, 'WHATEVER', 'toString', '__proto__'].forEach(function (w) { assert.ok(one(w).indexOf('class="warn"') < 0, String(w)); });
+});
+
+test('결재 카드: tag_changed가 참이면 구분: 이전 → 이후 줄, 거짓·없음이면 구분 줄 없음', function () {
+  const before = { kind_cd: 'GOAL', target_year: 2026, tag_name: '신규 입찰', memo: '', owner_name: '김영업' };
+  const edit = function (extra) { return tc.cardItemsHtml([Object.assign({ institution_name: 'a', op_cd: 'EDIT', before: before, to_year: 2026, tag_name: '신규 수의계약', owner_name: '김영업', memo: '' }, extra)]); };
+  assert.ok(edit({ tag_changed: true }).indexOf('<span class="tc-memo">구분: 신규 입찰 → <b>신규 수의계약</b></span>') > 0);
+  assert.ok(edit({ tag_changed: false }).indexOf('구분: ') < 0);
+  assert.ok(edit({}).indexOf('구분: ') < 0);
+  const esc1 = tc.cardItemsHtml([{ institution_name: 'a', op_cd: 'EDIT', before: Object.assign({}, before, { tag_name: '<i>x' }), to_year: 2026, tag_name: '<b>y', owner_name: '김영업', memo: '', tag_changed: true }]);
+  assert.ok(esc1.indexOf('<i>x') < 0 && esc1.indexOf('<b>y') < 0);
+  assert.ok(tc.cardItemsHtml([{ institution_name: 'a', op_cd: 'EDIT', before: Object.assign({}, before, { tag_name: null }), to_year: 2026, tag_name: '신규 입찰', owner_name: '김영업', memo: '', tag_changed: true }]).indexOf('구분: 정하지 않음 → <b>신규 입찰</b>') > 0);
 });
 
 test('항목의 이전/이후: 동작별 칸(EDIT 연도·구분·메모, CANCEL 사유·기타, TO_GOAL 연도, TO_WATCH 문장, ADD 고정) + 이전 줄', function () {
@@ -479,8 +509,8 @@ test('현황판 줄 모델·표 마크업: 잠금·이월·판정일·고르기 
   assert.ok(car.indexOf('hb-q">이월') < 0 && car.indexOf('hb-prev') < 0 && car.indexOf('예전 국민은행 금고, 마지막 2022년') < 0);   // 목표 표 구분 칸 꼬리표(이월·되찾기·바뀜)는 글자로 달지 않는다(사용자 11-27) — 예전 KB는 title·sr만
   assert.strictEqual(car.split('예전 국민은행 금고(마지막 2022년)').length - 1, 2);   // title 한 번 + sr 한 번(sr 문장이 두 번 읽히지 않는다, qa P3-2)
   const notCar = kbb.goalRowHtml(kbb.goalRow(tgt('IN', 'NEW'), ctx), { canEdit: true });
-  assert.ok(notCar.indexOf('되찾기 후보 — 예전에 국민은행 금고였던 기관(마지막 2022년)') > 0 && notCar.indexOf('hb-prev') < 0);   // 이월이 아닌 줄도 꼬리표 없이 title·sr 문장만(사용자 11-27)
-  assert.ok(car.indexOf('2025 목표에서 자동으로 넘어옴. 작년 결과: 협약 개시일이 지났는데 금고 약정 기록이 없음 · 되찾기 후보: 예전 국민은행 금고(마지막 2022년) · 달성 판정일 2027-01-01(추정)') > 0);
+  assert.ok(notCar.indexOf('예전 국민은행 금고(마지막 2022년)') > 0 && notCar.indexOf('hb-prev') < 0);   // 이월이 아닌 줄도 꼬리표 없이 title·sr 문장만(사용자 11-27)
+  assert.ok(car.indexOf('2025 목표에서 자동으로 넘어옴. 작년 결과: 협약 개시일이 지났는데 금고 약정 기록이 없음 · 예전 국민은행 금고(마지막 2022년) · 달성 판정일 2027-01-01(추정)') > 0);
   const closedPend = kbb.goalRow(tgt('IE', 'NEW', { change_pending: true, bid_closed: { basis_cd: 'NOTICE_CLOSED', basis_date: '2026-09-30', round_seq: 1 } }), ctx);
   assert.ok(kbb.goalRowHtml(closedPend, { canEdit: true }).indexOf('data-act="towatch"') < 0);   // 입찰 종료 줄 동작 단추도 잠기면 없음
   const w = kbb.goalRow({ institution_id: 'W1', institution_name: '행', kind_cd: 'WATCH', target_no: 3, rev_no: 1, target_year: null, tag_cd: 'NEW', tag_name: '신규유치 도전', memo: '', next_term_to: '2028-12-31', can_cancel: true }, ctx);
@@ -677,7 +707,7 @@ test('구분 칩 메뉴(11-25): 구분 라디오만 — 메모·협약 개시일
   assert.strictEqual((m.match(/role="menuitemradio"/g) || []).length, 2);
   ['data-cmd', '결재 필요', '메모 고치기', '협약 개시일', '내 관심으로', '목표에서 빼기', 'role="separator"', '다음 회차'].forEach(function (s) { assert.ok(m.indexOf(s) < 0, s); });
   assert.ok(m.indexOf('aria-describedby') < 0);   // 자동 제안 머리가 없으면 describedby도 없다
-  assert.ok(kbb.menuHtml(r, Object.assign({}, o, { def: { tag: 'RETAIN', why: 'kb' } })).indexOf('role="menu" aria-label="구분 고르기" aria-describedby="hb-menu-sug"><div class="mh" id="hb-menu-sug">자동 제안: 재유치 도전') > 0);
+  assert.ok(kbb.menuHtml(r, Object.assign({}, o, { def: { tag: 'RETAIN', why: 'kb' } })).indexOf('role="menu" aria-label="구분 고르기" aria-describedby="hb-menu-sug"><div class="mh" id="hb-menu-sug">자동 제안: 재유치 입찰') > 0);
   const k = src('js/kbboard.js');
   const mo = k.indexOf('function openMenu(btn) {'), me = k.indexOf('function changeTag(r, code, btn) {');
   assert.ok(mo > 0 && me > mo && k.slice(mo, me).indexOf('openMemo') < 0);   // 구분 메뉴 안에는 메모 입구 없음. 관심 줄 [메모 고치기…](data-act="memo")는 줄 안 단추라 허용(qa P2-1)

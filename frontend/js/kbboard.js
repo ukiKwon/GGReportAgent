@@ -75,7 +75,7 @@
   kbb.srcHtml = function (label) {
     const u = logic.safeHttpUrl(kbb.LOFIN_FSL409_URL);
     return '<span class="hb-src">' + esc(label == null ? '지자체 출처: ' : label) + (u
-      ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(kbb.SRC_NAME) + '<span class="sr-only">, 새 탭</span></a> <span class="db-why">(인터넷 PC에서 열림)</span>'
+      ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(kbb.SRC_NAME) + '<span class="sr-only"> (새 탭)</span></a> <span class="db-why">(인터넷 PC에서 열림)</span>'
       : esc(kbb.SRC_NAME)) + '</span>';
   };
   // 세는 기준 본문(출처 링크 줄은 footBoxHtml이 따로 앞에 둔다). 규격 11-17 6-A: 각주는 출처 한 줄 + [세는 기준] 펼침.
@@ -378,7 +378,13 @@
   kbb.SCREEN = 'bid_board';
   kbb.BTN = { add: 'add_bid_target', tag: 'change_target_tag', cancel: 'cancel_bid_target', addWatch: 'add_watch_target', edit: 'edit_bid_target', nextYear: 'goal_next_year', moveGoal: 'move_to_goal' };
   kbb.KIND = { GOAL: 'GOAL', WATCH: 'WATCH' };
-  kbb.TAG = { RETAIN: '재유치 도전', REGAIN: '되찾기 도전', NEW: '신규유치 도전' };
+  // 구분 4값(072). 라벨은 서버 tag_name이 우선이고 여기 값은 폴백이다. 옛 REGAIN은 신규(NEW)로 본다(baseOf) — 값 목록에는 없다.
+  kbb.TAG = { RETAIN: '재유치 입찰', RETAIN_PRIVATE: '재유치 수의계약', NEW: '신규 입찰', NEW_PRIVATE: '신규 수의계약' };
+  kbb.PRIVATE_HELP = '수의계약을 고르면 공고 상태가 \'입찰 없음\'이어도 목표에 넣을 수 있습니다.';   // 추가 창·[수정하기] 고르기 상자 아래 한 줄(tc.PRIVATE_HELP와 같은 글)
+  kbb.TAG_ORDER = ['RETAIN', 'RETAIN_PRIVATE', 'NEW', 'NEW_PRIVATE'];   // 서버 SORT_NO 1~4 순
+  kbb.isPrivate = function (t) { return t === 'RETAIN_PRIVATE' || t === 'NEW_PRIVATE'; };
+  // 대상 묶음: 재유치 / 신규(옛 REGAIN 포함) / ''(미정·모르는 값). tchange.js는 먼저 로드돼 같은 판정을 tc.tagBase로 따로 둔다(시험이 둘이 같음을 확인).
+  kbb.baseOf = function (t) { return t === 'RETAIN' || t === 'RETAIN_PRIVATE' ? 'RETAIN' : (t === 'NEW' || t === 'NEW_PRIVATE' || t === 'REGAIN' ? 'NEW' : ''); };
   kbb.DEADLINE_SOON = 30;       // '접수 마감 30일 안' 타일
   kbb.DELAY_DEFAULT = 30;       // 응답 delay_days가 없을 때 '준비 지연' 기준
   kbb.MEMO_MAX = 100;
@@ -395,8 +401,8 @@
   // sum = { kb_now, last_kb_year, lines_now }, o = { lofin, verified, today }. → { tag:'RETAIN'|'NEW'|'', why:'kb'|'other'|'lofin'|'verified'|'', bank?:'우리은행'(why 'other'이고 은행 이름을 알 때) }
   // Q1(11-23): 지금 금고에 국민은행이 없고(kb_now≠KB) 약정 이력의 마지막 국민 해가 올해보다 앞서면 그 해. 아니면 0. goalRow·defaultTag가 같은 기준을 쓴다.
   kbb.formerKbYear = function (sum, year) { const y = sum && sum.kb_now !== 'KB' ? Number(sum.last_kb_year) : 0; return y > 0 && y < Number(year) ? y : 0; };
-  // 서버 코드표에 REGAIN이 아직 없으면(059 미적용) 기본값을 신규유치로 되돌린다 — 없는 코드가 대화창·메뉴에 기본으로 서지 않게.
-  kbb.fitTag = function (def, tags) { return def && def.tag === 'REGAIN' && !(tags || []).some(function (t) { return t.code === 'REGAIN'; }) ? Object.assign({ tag: 'NEW', why: 'other' }, def.bank ? { bank: def.bank } : {}) : def; };
+  // 예전 REGAIN 분기는 없앴다(072: 되찾기는 신규 + why 'regain'). 호출 자리만 남겨 두고 값은 그대로 돌려준다.
+  kbb.fitTag = function (def) { return def; };
   kbb.defaultTag = function (rec, sum, o) {
     o = o || {};
     const s = sum && sum.kb_now;
@@ -408,7 +414,7 @@
     if (s === 'KB') return { tag: 'RETAIN', why: 'kb' };
     if (s === 'OTHER') {
       const d = other(), last = kbb.formerKbYear(sum, o.today ? Number(isoOf(o.today).slice(0, 4)) : new Date().getFullYear());
-      return last ? Object.assign(d, { tag: 'REGAIN', why: 'regain', last: last }) : d;
+      return last ? Object.assign(d, { tag: 'NEW', why: 'regain', last: last }) : d;
     }
     if (rec) {
       if (dash.lofinLines(rec, o.lofin, o.today).some(function (l) { return /국민/.test(l.bank); })) return { tag: 'RETAIN', why: 'lofin' };
@@ -425,7 +431,7 @@
   kbb.tagNote = function (def, name) {
     if (!def || !def.tag) return '현 금고 은행 자료가 없어 직접 고릅니다.';
     const nm = String(name || ''), tag = kbb.TAG[def.tag] || '';
-    if (def.tag === 'REGAIN') return nm + josaEun(nm) + ' 예전(' + def.last + '년까지) 국민은행 금고였고 지금은 ' + (def.bank || '다른 은행') + ' 금고라 \'' + tag + '\'' + dash.josaEul(tag) + ' 골랐습니다. 바꿀 수 있습니다.';
+    if (def.why === 'regain') return nm + josaEun(nm) + ' 예전(' + def.last + '년까지) 국민은행 금고였고 지금은 ' + (def.bank || '다른 은행') + ' 금고라 \'' + tag + '\'' + dash.josaEul(tag) + ' 골랐습니다. 바꿀 수 있습니다.';
     return nm + josaEun(nm) + ' 지금 ' + whoIs(def) + ' 금고라 \'' + tag + '\'' + dash.josaEul(tag) + ' 골랐습니다. 바꿀 수 있습니다.';
   };
   // 메뉴 맨 위 설명 줄에 쓰는 근거(규격 6-E ②)
@@ -433,7 +439,7 @@
   kbb.tagHint = function (def, name) {
     if (!def || !def.tag) return '';
     const nm = String(name || ''), tag = kbb.TAG[def.tag] || '';
-    if (def.tag === 'REGAIN') return '참고: ' + nm + josaEun(nm) + ' ' + def.last + '년까지 국민은행이 금고였고 지금은 ' + (def.bank || '다른 은행') + ' 금고입니다. 은행 기록으로는 ' + tag + '에 해당합니다. 구분은 직접 고르세요.';
+    if (def.why === 'regain') return '참고: ' + nm + josaEun(nm) + ' ' + def.last + '년까지 국민은행이 금고였고 지금은 ' + (def.bank || '다른 은행') + ' 금고입니다. 은행 기록으로는 ' + tag + '에 해당합니다. 구분은 직접 고르세요.';
     return '참고: ' + nm + josaEun(nm) + ' 지금 ' + whoIs(def) + ' 금고입니다. 은행 기록으로는 ' + tag + '에 해당합니다. 구분은 직접 고르세요.';
   };
   kbb.tagWhy = function (def) { return def && def.why === 'regain' ? '예전 국민은행 금고(' + def.last + '년까지)' + (def.bank ? ' · 지금 ' + def.bank : '') : (def && def.why === 'other' ? '지금 ' + whoIs(def) + ' 금고' : (def && def.tag ? '지금 국민은행 협약 중' : '')); };
@@ -485,7 +491,8 @@
     const byName = function (a, b) { return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0); };
     const val = {
       nm: function (r) { return r.name; },
-      tag: function (r) { return r.tagCd === 'RETAIN' ? 0 : (r.tagCd === 'REGAIN' ? 1 : (r.tagCd === 'NEW' ? 2 : null)); },
+      // RETAIN 0 → RETAIN_PRIVATE 1 → NEW·옛 REGAIN 2 → NEW_PRIVATE 3 → 미정·모르는 값은 맨 뒤
+      tag: function (r) { const c = r.tagCd === 'REGAIN' ? 'NEW' : r.tagCd, i = kbb.TAG_ORDER.indexOf(c); return i < 0 ? null : i; },
       bank: function (r) { return r.bank && !r.bank.unknown ? r.bank.name : null; },
       aim: function (r) { const n = String(r.aimName || ''); if (!n && !r.aimCd) return null; const i = kbb.AIM_ORDER.indexOf(n); return i >= 0 ? i : kbb.AIM_ORDER.length; },
       next: function (r) { return r.nextDate || null; } };
@@ -666,6 +673,11 @@
     }
     const fut = kbb.nextLines(sum, today).filter(function (l) { return kbb.normDate(l.term_from); })[0];
     return fut ? { cd: 'CONTRACT_DECIDED', date: kbb.normDate(fut.term_from) } : null;
+  };
+  // 고른 구분까지 본 막음 근거. 수의계약(RETAIN_PRIVATE·NEW_PRIVATE)이면 '입찰 없음' 근거만 빼고, '공고 종료'·'약정 확정'은 그대로 막는다(서버 BidTargetService closedCheck와 같은 규칙).
+  kbb.closedBasisFor = function (b, tag) {
+    if (b && b.cd === 'NOTICE_NO_BID' && kbb.isPrivate(tag)) return null;
+    return b || null;
   };
   // 화면만 아는 근거(서버가 막지 않는다 — 주의만): 행안부 금고지정에 이미 시작 전 약정이 따로 있거나, 기관 자료의 다음 입찰 예정이 올해 뒤로 넘어간 경우. → { year, src } | null
   kbb.SCREEN_SRC = { lofin: '행안부 금고지정', inst: '기관 자료' };
@@ -862,9 +874,10 @@
   // prepOk가 아니면(제안 진행 자료를 못 받음) 지연·보류는 null — 판정하지 않는다.
   kbb.bandModel = function (rows, o) {
     o = o || {};
-    const b = { n: rows.length, retain: 0, regain: 0, fresh: 0, none: 0, soon: 0, delay: null, hold: null, delayDays: o.delayDays || kbb.DELAY_DEFAULT, bars: [] };
+    const b = { n: rows.length, retain: 0, retainPriv: 0, fresh: 0, freshPriv: 0, none: 0, soon: 0, delay: null, hold: null, delayDays: o.delayDays || kbb.DELAY_DEFAULT, bars: [] };
     rows.forEach(function (r) {
-      if (r.tagCd === 'RETAIN') b.retain += 1; else if (r.tagCd === 'REGAIN') b.regain += 1; else if (r.tagCd === 'NEW') b.fresh += 1; else b.none += 1;
+      const bo = kbb.baseOf(r.tagCd), pv = kbb.isPrivate(r.tagCd);   // 수의계약은 대상 묶음에 세고 따로도 센다. 옛 REGAIN은 신규
+      if (bo === 'RETAIN') { b.retain += 1; if (pv) b.retainPriv += 1; } else if (bo === 'NEW') { b.fresh += 1; if (pv) b.freshPriv += 1; } else b.none += 1;
       if (!r.closed && r.due.kind === 'fixed' && r.due.days <= kbb.DEADLINE_SOON) b.soon += 1;
     });
     if (o.prepOk) { b.delay = rows.filter(function (r) { return r.late === true; }).length; b.hold = rows.filter(function (r) { return r.hold === true; }).length; }
@@ -890,7 +903,7 @@
     const dash2 = '—', y = esc(v.year), ld = !!v.loaded;
     const big = function (n, hot) { return '<span class="v' + (hot && n > 0 ? ' hot' : '') + '">' + n + '<span>곳</span></span>'; };
     const k1 = '<div class="hb-k"><span class="l">' + y + ' 목표 기관</span>' + (ld ? big(b.n, false) : '<span class="v">' + dash2 + '</span>') +
-      '<span class="s">' + (ld ? '<span class="nw">재유치 <b>' + b.retain + '</b></span> · <span class="nw">되찾기 <b>' + b.regain + '</b></span> · <span class="nw">신규 <b>' + b.fresh + '</b></span>' + (b.none > 0 ? ' · <span class="nw">미정 <b>' + b.none + '</b></span>' : '') : '&nbsp;') + '</span></div>';
+      '<span class="s">' + (ld ? '<span class="nw">재유치 <b>' + b.retain + '</b>' + (b.retainPriv > 0 ? ' (수의계약 <b>' + b.retainPriv + '</b>)' : '') + '</span> · <span class="nw">신규 <b>' + b.fresh + '</b>' + (b.freshPriv > 0 ? ' (수의계약 <b>' + b.freshPriv + '</b>)' : '') + '</span>' + (b.none > 0 ? ' · <span class="nw">미정 <b>' + b.none + '</b></span>' : '') : '&nbsp;') + '</span></div>';
     const k2 = '<div class="hb-k"><span class="l">접수 마감 ' + kbb.DEADLINE_SOON + '일 안</span>' + (ld ? big(b.soon, true) : '<span class="v">' + dash2 + '</span>') +
       '<span class="s">공고로 확정된 마감일만 셉니다</span></div>';
     const M = kbb.BAND_MSG, none = ld && b.n === 0;
@@ -969,17 +982,19 @@
     // 넣은 사람·고친 사람·메모는 서버 글 — 전부 이스케이프. 사번 확인 안 된 기록은 '확인됨'처럼 보이지 않게 '사번 자기신고'를 밝힌다.
     // 목표 표 구분 칸은 128px(사용자 11-27)이라 꼬리표(바뀜·이월·되찾기)를 글자로 달지 않는다 — 같은 정보는 title·sr 문장으로만 남긴다. 관심 표(WATCH)는 예전 모양 그대로.
     const goalRow = r.kind !== 'WATCH';
-    const prevOn = (r.tagCd === 'NEW' || !r.tagCd) && r.prevYear && !r.carried;
+    const formerOn = (!r.tagCd || kbb.baseOf(r.tagCd) === 'NEW') && r.prevYear;   // 신규(수의계약·옛 REGAIN 포함) 또는 구분 미정 + 예전 국민은행 금고 이력
+    const prevOn = formerOn && !r.carried;
+    const formerTxt = r.prevYear ? '예전 국민은행 금고(마지막 ' + r.prevYear + '년)' : '';
     const tip = [r.memo ? '메모: ' + r.memo : '', r.firstEditor ? '넣은 사람 ' + r.firstEditor : '',
       r.editorName ? '마지막 고침 ' + r.editorName + (r.empVerified ? '' : '(사번 자기신고)') + (r.savedAt ? ' ' + r.savedAt.slice(0, 16).replace('T', ' ') : '') : ''].concat(tc.rowTips(r))
       .concat(goalRow && dv ? ['저장 전입니다. 지금 저장된 구분은 ' + (r.tagName || r.tagCd || '정하지 않음')] : [])
-      .concat(goalRow && prevOn ? ['되찾기 후보 — 예전에 국민은행 금고였던 기관(마지막 ' + r.prevYear + '년)'] : []).filter(Boolean).join(' · ');
-    const prev = goalRow ? '' : ((r.tagCd === 'NEW' || !r.tagCd) && r.prevYear ? (r.carried ? '' : '<span class="hb-q hb-prev" title="되찾기 후보 — 예전에 국민은행 금고였던 기관(마지막 ' + r.prevYear + '년)">되찾기</span>') + (r.carried ? '' : '<span class="sr-only"> 되찾기 후보, 예전 국민은행 금고, 마지막 ' + r.prevYear + '년</span>') : '');   // 이월 줄은 rowTips 문장이 같은 말을 읽어 준다(두 번 읽지 않게)
+      .concat(goalRow && prevOn ? [formerTxt] : []).filter(Boolean).join(' · ');
+    const prev = goalRow ? '' : (formerOn ? (r.carried ? '' : '<span class="hb-q hb-prev" title="' + esc(formerTxt) + '" aria-hidden="true">옛 KB</span>') + (r.carried ? '' : '<span class="sr-only"> ' + esc(formerTxt) + '</span>') : '');   // 이월 줄은 rowTips 문장이 같은 말을 읽어 준다(두 번 읽지 않게)
     const chip = canChip
       ? '<button type="button" class="hb-tag' + (dv ? ' draft' : '') + '" data-act="tag" data-inst="' + esc(r.id) + '" data-key="' + esc(r.fkey) + '" aria-haspopup="menu" aria-expanded="false"><span class="sr-only">' + (dv ? '바뀔 구분: ' : '구분: ') + '</span>' + nm + CHEV + '</button>'
       : '<span class="hb-tag ro"><span class="sr-only">구분: </span>' + nm + '</span>';
     const dtail = dv && !goalRow ? '<span class="hb-q hb-dft">바뀜</span><span class="sr-only">. 저장 전입니다. 지금 저장된 구분은 ' + (esc(r.tagName || r.tagCd) || '정하지 않음') + '</span>' : '';
-    return '<td' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + chip + dtail + (r.carried && !goalRow ? '<span class="hb-q">이월</span>' : '') + prev + (tip ? '<span class="sr-only">. ' + esc(tip) + '</span>' : '') + '</td>';
+    return '<td class="tag"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + chip + dtail + (r.carried && !goalRow ? '<span class="hb-q">이월</span>' : '') + prev + (tip ? '<span class="sr-only">. ' + esc(tip) + '</span>' : '') + '</td>';
   }
   kbb.tagCellHtml = tagCellHtml;
   // 금고 방식 칸(NEXT 114): 목표 줄 '구분' 바로 오른쪽. 값 1금고·2금고·단수금고·주거래, 비면 '-'. 관심 기관 표에는 이 칸이 없다.
@@ -1197,7 +1212,7 @@
     // v.noWatch = 옛 서버(관심 기관 응답 없음): 관심 탭·[관심 기관 추가]를 숨긴다(qa 11-17 P3-2)
     return '<div class="ap-tabs" role="tablist" aria-label="목록 종류">' + tab('goal', '목표', v.nGoal) + (v.noWatch ? '' : tab('watch', '내 관심 기관', v.nWatch, kbb.watchChipHtml(v.wsum))) + '</div>' +
       '<input type="search" id="hb-q" placeholder="기관명·지역" aria-label="기관명이나 지역으로 찾기" maxlength="40" autocomplete="off"' + (q ? ' class="on"' : '') + ' value="' + esc(q) + '">' +
-      sel('hb-f-tag', '구분 거르기', [['', '구분 전체'], ['RETAIN', kbb.TAG.RETAIN], ['REGAIN', kbb.TAG.REGAIN], ['NEW', kbb.TAG.NEW], ['NONE', '구분 미정']], f.tag) +
+      sel('hb-f-tag', '구분 거르기', [['', '구분 전체'], ['RETAIN', kbb.TAG.RETAIN], ['RETAIN_PRIVATE', kbb.TAG.RETAIN_PRIVATE], ['NEW', kbb.TAG.NEW], ['NEW_PRIVATE', kbb.TAG.NEW_PRIVATE], ['NONE', '구분 미정']], f.tag) +
       sel('hb-f-status', '상태 거르기', kbb.STATUS[watch ? 'watch' : 'goal'], f.status) +
       (watch ? '' : sel('hb-f-kind', '종류 거르기', [['', '종류 전체'], ['goal', '목표만'], ['out', '그 밖의 준비 기관만']], f.kind)) +
       (!watch && typeof f.stage === 'number' && f.stage >= 0 ? '<button type="button" class="hb-tag" id="hb-sclr" aria-label="단계 거르기 끄기: ' + esc(v.stageName || '') + '">단계: ' + esc(v.stageName || '') + ' ×</button>' : '') +
@@ -1286,7 +1301,7 @@
     simSub: '국민은행이 금고인 기관과 종류·금고 구성이 같은 곳',
     emptyKbSkip: '예전 국민은행 금고 기록이 아직 반입되지 않아 이 단계를 건너뜁니다.',
     emptyKbNone: '국민은행이 금고인·금고였던 기관 중 공고 중이거나 공고가 확정된 곳이 없습니다.',
-    kbFormerMissing: '예전 국민은행 금고 기록이 아직 반입되지 않아 \'되찾기\' 기관은 빠졌습니다.',
+    kbFormerMissing: '예전 국민은행 금고 기록이 아직 반입되지 않아 \'예전 국민은행\' 기관은 빠졌습니다.',
     emptySim: '종류·금고 구성이 같은 기관 중 공고 중이거나 공고가 확정된 곳이 없습니다.',
     allEmpty: '추천할 기관이 없습니다. 위 칸에 기관 이름을 2자 이상 적어 찾으세요.',
     noClosedData: '입찰 공고 현황을 받지 못해 올해 입찰이 끝난 기관을 가리지 못했습니다. 고른 뒤 주의 상자를 확인하세요.',
@@ -1388,7 +1403,7 @@
           const sel = pickYear(y0 + 1);
           if (dropGoal(sel)) return;
           if (!sel) { ex.other += 1; return; }
-          nx.push(Object.assign(base, sel, { chip: '되찾기', cls: 'next', lastKb: formerOf(sum), bank: nb.bank, start: nb.start,
+          nx.push(Object.assign(base, sel, { chip: '예전 국민은행', cls: 'next', lastKb: formerOf(sum), bank: nb.bank, start: nb.start,
             why: '올해 결과가 정해짐(' + (nb.start ? '금고 약정 ' + nb.start + ' 시작, ' + nb.bank : (nb.bank === '다른 은행' ? '다른 은행으로 정해짐' : nb.bank + ' 선정')) + ') · 다음 회차를 미리 준비' }));
         } else if (!dropGoal(null)) ex.closed += 1;
         return;
@@ -1401,7 +1416,7 @@
         st = 'KB'; extra = { chip: '재유치', cls: 'retain', why: '지금 국민은행' + (b.kb && b.rank ? ' ' + (b.rank === '단수' ? '단수 금고' : b.rank) : '') + ' · ' + p.when };
       } else if (last) {
         const bank = def.bank || '다른 은행';
-        st = 'KB'; extra = { chip: '되찾기', cls: 'regain', lastKb: last, bank: bank, why: last + '년까지 국민은행 금고, 지금 ' + bank + ' · ' + p.when };
+        st = 'KB'; extra = { chip: '예전 국민은행', cls: 'regain', lastKb: last, bank: bank, why: last + '년까지 국민은행 금고, 지금 ' + bank + ' · ' + p.when };
       } else if (kind && sh && refs[kind + '|' + sh]) {
         st = 'SIM'; extra = { chip: '', cls: 'sim', why: kind + ' · ' + VAULT_TEXT[sh] + ' — 국민은행이 금고인 ' + kind + (jongOf(kind) > 0 ? '과' : '와') + ' 같은 구성 · ' + p.when };
       } else if (p.src === 'N') {
@@ -1443,7 +1458,7 @@
   kbb.recNote = function (it) {
     if (!it) return '';
     if (it.cls === 'retain') return '재유치 추천 — 지금 국민은행 금고입니다.';
-    if (it.cls === 'regain') return '되찾기 추천 — 예전(' + it.lastKb + '년까지) 국민은행 금고였고 지금은 ' + it.bank + '입니다.';
+    if (it.cls === 'regain') return '예전 국민은행 금고 — ' + it.lastKb + '년까지 국민은행 금고였고 지금은 ' + it.bank + '입니다.';
     if (it.cls === 'next') return '다음 회차 준비 추천 — 올해 입찰 결과가 정해졌습니다(' + it.bank + (it.start ? ', 금고 약정 ' + it.start + ' 시작' : '') + ').';
     return '';
   };
@@ -1532,7 +1547,8 @@
       (o.rec ? '<div id="hb-a-rec" class="hb-rec" role="group" aria-labelledby="hb-a-rech" hidden></div>' : '') +
       '<div id="hb-a-box"></div>' +
       '<div id="hb-a-yrow"' + (watch ? ' hidden' : '') + '><div class="tm-reason-row"><label for="hb-a-year">목표 연도 (필수)</label></div><select id="hb-a-year">' + yrs + '</select></div>' +
-      '<fieldset class="tm-fs"><legend>구분 (선택)</legend><div class="hb-opts">' + tags + '</div><p id="hb-a-note" class="tm-note">' + esc(m.note || '') + '</p></fieldset>' +
+      '<fieldset class="tm-fs" aria-describedby="hb-a-th"><legend>구분 (선택)</legend><div class="hb-opts">' + tags + '</div><p id="hb-a-note" class="tm-note">' + esc(m.note || '') + '</p></fieldset>' +
+      '<p id="hb-a-th" class="tm-note"' + (watch ? ' hidden' : '') + '>' + esc(kbb.PRIVATE_HELP) + '</p>' +   // 넣을 곳이 '내 관심'이면 숨김(문장이 목표 기준)
       '<div class="tm-reason-row"><label for="hb-a-memo">메모 (선택)</label><span id="hb-a-cnt" class="tm-count">0/' + kbb.MEMO_MAX + '</span></div>' +
       '<input type="text" id="hb-a-memo" maxlength="' + kbb.MEMO_MAX + '" aria-describedby="hb-a-mh hb-a-cnt" value=""><p id="hb-a-mh" class="tm-note">개인정보를 적지 마세요.</p>' +
       '<div id="hb-a-err" class="ap-err" role="alert"></div></div>' +
@@ -1848,7 +1864,7 @@
   }
   function tagList() {
     const t = gs.data && gs.data.codes && Array.isArray(gs.data.codes.tags) ? gs.data.codes.tags : [];
-    return t.length ? t : [{ code: 'RETAIN', name: kbb.TAG.RETAIN }, { code: 'NEW', name: kbb.TAG.NEW }];
+    return t.length ? t : kbb.TAG_ORDER.map(function (c) { return { code: c, name: kbb.TAG[c] }; });
   }
   function tagOpts() { return { lofin: root.LOFIN_2026, verified: KB(), today: U.todayDate(), direct: gs.direct, sumById: gs.sum }; }
   function goalCtx() {
@@ -2462,7 +2478,7 @@
     m.warn = null; m.closedBlock = false;
     if (!m.inst || m.kind === 'WATCH' || Number(m.year) !== U.todayDate().getFullYear()) return;
     const snap = root.noticerec && root.noticerec.snap ? root.noticerec.snap() : null, y0 = U.todayDate().getFullYear();
-    const b = kbb.closedBasis(m.inst.id, snap, U.todayDate(), gs.sum[m.inst.id]);
+    const b = kbb.closedBasisFor(kbb.closedBasis(m.inst.id, snap, U.todayDate(), gs.sum[m.inst.id]), m.tag);   // 수의계약이면 '입찰 없음'은 막지 않는다
     const years = selYears().filter(function (y) { return y > y0; });
     if (b) {
       const prog = kbb.inProgress(m.inst.rec, st.preps, st.overview);
@@ -2492,6 +2508,7 @@
     const m = d.m, s = kbb.addState(m), watch = m.kind === 'WATCH';
     const ttl = dq('hb-d-t'); if (ttl) ttl.textContent = watch ? '내 관심 추가' : '목표 기관 추가';
     const yr = dq('hb-a-yrow'); if (yr) yr.hidden = watch;
+    const th = dq('hb-a-th'); if (th) th.hidden = watch;
     Array.prototype.forEach.call(d.el.querySelectorAll('input[name="hb-a-kind"]'), function (i) { i.checked = i.value === (watch ? 'WATCH' : 'GOAL'); });
     // 주의·중복 상자: 같은 마크업이면 다시 쓰지 않는다(상자 안 연도 칸의 포커스가 풀리지 않게). 서버가 아는 글만 고정 문장으로.
     const bx = dq('hb-a-box');
@@ -2561,7 +2578,7 @@
       if (m.kind === 'GOAL') m.year = it.year;
       pickInst(m, rc, '');
       m.note = '';   // 추천 이유(recNote)가 참고 안내다
-      const rn = m.tag === 'REGAIN' ? '' : kbb.recNote(it); if (rn) m.note = (m.note ? m.note + ' ' : '') + rn;   // 추천 이유 칩은 구분이 아니다 — 근거 줄에 잇는다(규격 P1-2)
+      const rn = kbb.recNote(it); if (rn) m.note = (m.note ? m.note + ' ' : '') + rn;   // 추천 이유 칩은 구분이 아니다 — 근거 줄에 잇는다(규격 P1-2)
       if (!recheckTaken(m)) computeWarn(m);   // 추천이 고른 넣을 곳에 이미 있으면(예: 목표 창인데 관심 줄) 미리 안내
       m.rec.open = false;
       setDlgErr('hb-a-err', '');
@@ -2589,7 +2606,7 @@
         m.kind = t.value === 'WATCH' ? 'WATCH' : 'GOAL'; m.dup = null; m.rec.data = null; m.rec.open = false;
         if (!m.inst) searchAdd(m); else if (!recheckTaken(m)) computeWarn(m);
       }
-      else if (t.name === 'hb-a-tag') { m.tag = t.value; m.tagTouched = true; }
+      else if (t.name === 'hb-a-tag') { m.tag = t.value; m.tagTouched = true; if (m.inst) computeWarn(m); }   // 구분이 막음 판정에 들어가므로 다시 계산한다
       else if (t.id === 'hb-w-year') { m.boxYear = Number(t.value); paintAdd(); const e = dq('hb-w-year'); if (e) e.focus(); return; }
       paintAdd();
     });
@@ -2637,7 +2654,7 @@
   function submitAdd(d, ov) {
     const m = d.m, eff = Object.assign({}, m, ov || {});
     const y0 = U.todayDate().getFullYear();
-    eff.closedBlock = m.closedBlock && eff.kind !== 'WATCH' && Number(eff.year) === y0;
+    eff.closedBlock = m.closedBlock && eff.kind !== 'WATCH' && Number(eff.year) === y0 && !(m.warn && m.warn.basis && kbb.closedBasisFor(m.warn.basis, eff.tag) === null);   // 수의계약 + '입찰 없음'이면 막지 않는다(addState와 같은 판정)
     if (dlg !== d || !kbb.addState(eff).canGo) return;
     const watch = eff.kind === 'WATCH';
     if (!watch && isApproval()) { addToChange(d, eff); return; }   // 결재 모드: 저장하지 않고 일괄 요청 창으로(관심 넣기는 바로)

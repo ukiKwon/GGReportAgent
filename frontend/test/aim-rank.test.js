@@ -133,8 +133,8 @@ test('7 추가 창: 구분을 비워 둔다', function () {
   assert.deepStrictEqual(kbb.addState({ inst: { id: 'I1' }, year: 2026, tag: '' }), { canGo: true, why: '' });
   const add = kbb.addDialogHtml({ q: '', year: 2026, tag: '', note: '' }, { years: [2026], tags: [{ code: 'RETAIN', name: '재유치 도전' }] });
   assert.ok(add.indexOf('value="" checked> 정하지 않음') > 0 && add.indexOf('구분 (선택)') > 0);
-  assert.strictEqual(kbb.tagHint({ tag: 'RETAIN', why: 'kb' }, '광진구청'), '참고: 광진구청은 지금 국민은행이 금고입니다. 은행 기록으로는 재유치 도전에 해당합니다. 구분은 직접 고르세요.');
-  assert.strictEqual(kbb.tagHint({ tag: 'REGAIN', why: 'regain', last: 2022, bank: '우리은행' }, '종로구청'), '참고: 종로구청은 2022년까지 국민은행이 금고였고 지금은 우리은행 금고입니다. 은행 기록으로는 ' + kbb.TAG.REGAIN + '에 해당합니다. 구분은 직접 고르세요.');
+  assert.strictEqual(kbb.tagHint({ tag: 'RETAIN', why: 'kb' }, '광진구청'), '참고: 광진구청은 지금 국민은행이 금고입니다. 은행 기록으로는 재유치 입찰에 해당합니다. 구분은 직접 고르세요.');
+  assert.strictEqual(kbb.tagHint({ tag: 'NEW', why: 'regain', last: 2022, bank: '우리은행' }, '종로구청'), '참고: 종로구청은 2022년까지 국민은행이 금고였고 지금은 우리은행 금고입니다. 은행 기록으로는 신규 입찰에 해당합니다. 구분은 직접 고르세요.');
   assert.strictEqual(kbb.tagHint({ tag: '', why: '' }, 'x'), '');
   const K = src('js/kbboard.js'), T = src('js/tchange.js');
   assert.ok(K.indexOf('if (m.tag) body.tag_cd = m.tag;') > 0 && K.indexOf("openAdd({ id: inst, tag: 'RETAIN'") < 0);
@@ -195,7 +195,7 @@ test('12 결재함 카드·결재 중 칸·안내 문구: 구분 null이 "null"�
   const wt = tc.cardItemsHtml([{ institution_name: '가', op_cd: 'CANCEL', before: { kind_cd: 'WATCH', tag_name: null } }]);
   assert.ok(wt.indexOf('null') < 0 && wt.indexOf('관심 기관 · 구분 정하지 않음') > 0);
   assert.ok(tc.pendCellHtml({ tagCd: '', tagName: '', pend: true }, {}).indexOf('구분 정하지 않음') > 0);
-  assert.ok(tc.rowTips({ carried: true, tagCd: '', prevYear: 2019, targetYear: 2026 }).join(' ').indexOf('되찾기 후보') >= 0);
+  assert.ok(tc.rowTips({ carried: true, tagCd: '', prevYear: 2019, targetYear: 2026 }).join(' ').indexOf('예전 국민은행 금고(마지막 2019년)') >= 0);
   const it = tc.addItem(1, { id: 'N1', name: '새', regionName: '서울', tag: '', year: 2026 });
   assert.ok(tc.afterBlockHtml(it, {}).indexOf('구분 정하지 않음') > 0);
   const eit = tc.setOp(tc.newItem(1, tc.entryOfRow(mk({ tagCd: '', tagName: '' }))), 'EDIT', {});

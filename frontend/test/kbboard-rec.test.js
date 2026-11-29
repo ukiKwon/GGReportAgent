@@ -43,8 +43,8 @@ test('추천: ① 국민은행 금고 기관(재유치·되찾기) → ② 비�
   assert.strictEqual(r.allEmpty, false);
   const a = r.byId.IA, b = r.byId.IB, f = r.byId.IF, c = r.byId.IC, d = r.byId.ID;
   assert.strictEqual(a.chip, '재유치'); assert.strictEqual(a.why, '지금 국민은행 단수 금고 · 접수 마감 D-12');
-  assert.strictEqual(b.chip, '되찾기'); assert.strictEqual(b.why, '2022년까지 국민은행 금고, 지금 우리은행 · 접수 마감 D-3');
-  assert.strictEqual(f.chip, '되찾기'); assert.strictEqual(f.why, '2021년까지 국민은행 금고, 지금 우리은행 · 공고 예정 ' + p(100));
+  assert.strictEqual(b.chip, '예전 국민은행'); assert.strictEqual(b.why, '2022년까지 국민은행 금고, 지금 우리은행 · 접수 마감 D-3');
+  assert.strictEqual(f.chip, '예전 국민은행'); assert.strictEqual(f.why, '2021년까지 국민은행 금고, 지금 우리은행 · 공고 예정 ' + p(100));
   assert.strictEqual(c.chip, ''); assert.strictEqual(c.why, '지자체 · 단수 금고 — 국민은행이 금고인 지자체와 같은 구성 · 접수 마감 D-7');
   assert.strictEqual(d.why, '접수 마감 D-5 (' + p(5) + ')');
   assert.strictEqual(r.byId.IE.why, '공고 중 · 접수 마감일 미정');   // 마감 미정 공고도 ③에 든다
@@ -179,7 +179,7 @@ test('추천: 다음 회차 준비 — 올해 결과가 다른 은행으로 정�
   const s = r.stages[0];
   assert.strictEqual(s.items.length, 0); assert.strictEqual(s.next.length, 1); assert.strictEqual(s.n, 1); assert.strictEqual(r.n, 1);
   const x = s.next[0];
-  assert.deepStrictEqual([x.kind, x.year, x.chip, x.cls], ['GOAL', 2027, '되찾기', 'next']);
+  assert.deepStrictEqual([x.kind, x.year, x.chip, x.cls], ['GOAL', 2027, '예전 국민은행', 'next']);
   assert.strictEqual(x.why, '올해 결과가 정해짐(금고 약정 2027-01-01 시작, 우리은행) · 다음 회차를 미리 준비');
   assert.strictEqual(r.excl.closed, 0);
   const r2 = kbb.recommend(m, base(Object.assign({}, o, { years: [2026] })));
@@ -198,7 +198,7 @@ test('추천(qa 11-19 P1-1): 서버 실제 모양 — 지금 국민은행 줄만
   const r = kbb.recommend(m, base({ list: [L], sumById: { IL: sum }, closed: { IL: { cd: 'NOTICE_CLOSED', date: '2026-09-30' } }, verified: [{ key: L.region + '|' + L.name, leaves: 2027 }] }));
   assert.strictEqual(r.stages[0].next.length, 1); assert.strictEqual(r.excl.closed, 0);
   const x = r.stages[0].next[0];
-  assert.deepStrictEqual([x.kind, x.year, x.chip, x.cls, x.bank, x.start], ['GOAL', 2027, '되찾기', 'next', '다른 은행', '']);
+  assert.deepStrictEqual([x.kind, x.year, x.chip, x.cls, x.bank, x.start], ['GOAL', 2027, '예전 국민은행', 'next', '다른 은행', '']);
   assert.strictEqual(x.why, '올해 결과가 정해짐(다른 은행으로 정해짐) · 다음 회차를 미리 준비');
   assert.strictEqual(kbb.recNote(x), '다음 회차 준비 추천 — 올해 입찰 결과가 정해졌습니다(다른 은행).');
   // leaves 근거가 없으면(재유치 성공 가능) 종료로만 센다
@@ -208,7 +208,7 @@ test('추천(qa 11-19 P1-1): 서버 실제 모양 — 지금 국민은행 줄만
   const sumN = Object.assign({}, sum, { lines_next: [{ bank_name: '우리은행', term_from: '2027-01-01' }] });
   const r3 = kbb.recommend(m, base({ list: [L], sumById: { IL: sumN }, closed: { IL: { cd: 'NOTICE_CLOSED', date: '2026-09-30' } } }));
   const y = r3.stages[0].next[0];
-  assert.deepStrictEqual([y.kind, y.year, y.chip, y.bank, y.start], ['GOAL', 2027, '되찾기', '우리은행', '2027-01-01']);
+  assert.deepStrictEqual([y.kind, y.year, y.chip, y.bank, y.start], ['GOAL', 2027, '예전 국민은행', '우리은행', '2027-01-01']);
   assert.strictEqual(y.why, '올해 결과가 정해짐(금고 약정 2027-01-01 시작, 우리은행) · 다음 회차를 미리 준비');
   // 다음 약정이 국민은행이면(재유치 성공) leaves가 있어도 줄이 이긴다 — 제외
   const sumK = Object.assign({}, sum, { lines_next: [{ bank_name: '국민은행', term_from: '2027-01-01' }] });
@@ -238,7 +238,7 @@ test('추천(qa 11-19 P2-1): 미래 국민 줄이 만든 last_kb_year(오늘 연
   const sum = { kb_now: 'OTHER', last_kb_year: 2030, lines_now: [{ rank_cd: 'SINGLE', bank_name: '우리은행', term_from: '2024-01-01', term_to: '2026-12-31' }, { rank_cd: 'SINGLE', bank_name: '국민은행', term_from: '2027-01-01', term_to: '2030-12-31' }] };
   const r = kbb.recommend({ notice: [nIt(M, 6)], upcoming: [] }, base({ list: [M], sumById: { IM: sum } }));
   const x = r.byId.IM;
-  assert.ok(!x || (x.chip !== '되찾기' && x.cls !== 'next' && x.cls !== 'regain'));
+  assert.ok(!x || (x.chip !== '예전 국민은행' && x.cls !== 'next' && x.cls !== 'regain'));
   assert.strictEqual(r.stages[0].items.filter(function (i) { return i.cls === 'regain'; }).length, 0);
 });
 
@@ -342,13 +342,13 @@ test('추천 마크업: 다음 회차 준비는 ① 안 소제목(h5)·기본 �
   const r = kbb.recommend({ notice: [nIt(L, null, { phase: 'awaiting' })], upcoming: [] }, base({ list: [L], sumById: { IL: sum }, closed: { IL: { cd: 'CONTRACT_DECIDED', date: '2027-01-01' } } }));
   const h = kbb.recHtml(r, {});
   assert.ok(h.indexOf('<h5>다음 회차 준비 — 올해 결과가 정해진 곳 <b>1</b>곳</h5>') > 0);
-  assert.ok(h.indexOf('>2027 목표로 고르기</button>') > 0 && h.indexOf('<span class="hb-rk">되찾기</span>') > 0);
+  assert.ok(h.indexOf('>2027 목표로 고르기</button>') > 0 && h.indexOf('<span class="hb-rk">예전 국민은행</span>') > 0);
 });
 
 test('추천 근거 줄: 되찾기·재유치·다음 회차만 #hb-a-note에 잇고, 비슷한 기관·마감 가까운 기관은 없다', function () {
   const r = scenario1();
   assert.strictEqual(kbb.recNote(r.byId.IA), '재유치 추천 — 지금 국민은행 금고입니다.');
-  assert.strictEqual(kbb.recNote(r.byId.IB), '되찾기 추천 — 예전(2022년까지) 국민은행 금고였고 지금은 우리은행입니다.');
+  assert.strictEqual(kbb.recNote(r.byId.IB), '예전 국민은행 금고 — 2022년까지 국민은행 금고였고 지금은 우리은행입니다.');
   assert.strictEqual(kbb.recNote(r.byId.IC), ''); assert.strictEqual(kbb.recNote(r.byId.ID), ''); assert.strictEqual(kbb.recNote(null), '');
 });
 

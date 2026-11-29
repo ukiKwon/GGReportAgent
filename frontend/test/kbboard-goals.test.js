@@ -8,6 +8,7 @@ const ROOT = path.join(__dirname, '..');
 const logic = require('../js/logic.js');
 const dash = require('../js/dashboard.js');
 const kbb = require('../js/kbboard.js');
+const tc = require('../js/tchange.js');
 
 const TODAY = new Date(2026, 10, 17);   // 2026-11-17 (로컬)
 function p(n) { return logic.localDateStr(new Date(2026, 10, 17 + n)); }
@@ -36,12 +37,12 @@ test('defaultTag: 039 kb_now(KB→재유치, OTHER→신규유치) → NO_RECORD
   assert.deepStrictEqual(kbb.defaultTag(r, undefined, undefined), { tag: '', why: '' });
   assert.deepStrictEqual(kbb.defaultTag(null, { kb_now: 'NO_RECORD' }, o), { tag: '', why: '' });
   // 대화창 근거 문장·메뉴 근거
-  assert.strictEqual(kbb.tagNote({ tag: 'RETAIN', why: 'kb' }, '광진구청'), '광진구청은 지금 국민은행이 금고라 \'재유치 도전\'을 골랐습니다. 바꿀 수 있습니다.');
-  assert.strictEqual(kbb.tagNote({ tag: 'NEW', why: 'other' }, '하남시'), '하남시는 지금 다른 은행이 금고라 \'신규유치 도전\'을 골랐습니다. 바꿀 수 있습니다.');
+  assert.strictEqual(kbb.tagNote({ tag: 'RETAIN', why: 'kb' }, '광진구청'), '광진구청은 지금 국민은행이 금고라 \'재유치 입찰\'을 골랐습니다. 바꿀 수 있습니다.');
+  assert.strictEqual(kbb.tagNote({ tag: 'NEW', why: 'other' }, '하남시'), '하남시는 지금 다른 은행이 금고라 \'신규 입찰\'을 골랐습니다. 바꿀 수 있습니다.');
   // 다른 은행이 금고인 줄 아는데 039 기록이 없는 경우 — 은행 이름을 넣어 '자료가 없어'라고 하지 않는다(선택 줄의 은행과 같은 말)
-  assert.strictEqual(kbb.tagNote({ tag: 'NEW', why: 'other', bank: '우리은행' }, '강동구청'), '강동구청은 지금 우리은행이 금고라 \'신규유치 도전\'을 골랐습니다. 바꿀 수 있습니다.');
-  assert.strictEqual(kbb.tagNote({ tag: 'NEW', why: 'other', bank: '농협은행' }, '하남시'), '하남시는 지금 농협은행이 금고라 \'신규유치 도전\'을 골랐습니다. 바꿀 수 있습니다.');
-  assert.strictEqual(kbb.tagNote({ tag: 'NEW', why: 'other', bank: 'SC제일' }, '하남시'), '하남시는 지금 SC제일이 금고라 \'신규유치 도전\'을 골랐습니다. 바꿀 수 있습니다.');
+  assert.strictEqual(kbb.tagNote({ tag: 'NEW', why: 'other', bank: '우리은행' }, '강동구청'), '강동구청은 지금 우리은행이 금고라 \'신규 입찰\'을 골랐습니다. 바꿀 수 있습니다.');
+  assert.strictEqual(kbb.tagNote({ tag: 'NEW', why: 'other', bank: '농협은행' }, '하남시'), '하남시는 지금 농협은행이 금고라 \'신규 입찰\'을 골랐습니다. 바꿀 수 있습니다.');
+  assert.strictEqual(kbb.tagNote({ tag: 'NEW', why: 'other', bank: 'SC제일' }, '하남시'), '하남시는 지금 SC제일이 금고라 \'신규 입찰\'을 골랐습니다. 바꿀 수 있습니다.');
   assert.strictEqual(kbb.tagNote({ tag: '', why: '' }, '광진구청'), '현 금고 은행 자료가 없어 직접 고릅니다.');                      // 은행 미상일 때만
   assert.strictEqual(kbb.tagWhy({ tag: 'RETAIN', why: 'lofin' }), '지금 국민은행 협약 중');
   assert.strictEqual(kbb.tagWhy({ tag: 'NEW', why: 'other' }), '지금 다른 은행이 금고');
@@ -183,7 +184,7 @@ test('bandModel·bandHtml: 목표 n곳(재유치·신규유치)·접수 마감 3
   assert.deepStrictEqual(b.bars.map(function (x) { return [x.label, x.n]; }), [['국민은행', 1], ['우리은행', 3], ['확인 안 됨', 1]]);
   const h = kbb.bandHtml(b, { year: 2026, loaded: true });
   assert.ok(h.indexOf('<span class="l">2026 목표 기관</span><span class="v">5<span>곳</span></span>') > 0);
-  assert.ok(h.indexOf('<span class="nw">재유치 <b>2</b></span> · <span class="nw">되찾기 <b>0</b></span> · <span class="nw">신규 <b>3</b></span>') > 0);
+  assert.ok(h.indexOf('<span class="nw">재유치 <b>2</b></span> · <span class="nw">신규 <b>3</b></span>') > 0 && h.indexOf('되찾기') < 0 && h.indexOf('수의계약') < 0);   // 수의계약이 0이면 괄호를 숨긴다
   assert.ok(h.indexOf('<span class="v hot">1<span>곳</span></span><span class="s">공고로 확정된 마감일만 셉니다') > 0);
   assert.ok(h.indexOf('마감 30일 안인데 제안서 작성 전<br>판정 보류 <b>2</b>곳 — 마감일이 확정되지 않은 곳') > 0);      // 보류 = 추정일만이 아니라 공고 중·확정 공고일·예정일 지남까지(qa P3-6)
   assert.ok(h.indexOf('추정일만 있는') < 0);
@@ -250,7 +251,7 @@ test('goalRowHtml: 지연 행(late·지연 칩·마감 D-n·준비 단계 막대
   const r = kbb.goalRow(tgt('IA', 'RETAIN', { institution_name: '성동구청' }), ctx);
   const h = rowHtml(r);
   assert.ok(h.indexOf('<tr class="late"><th scope="row" title="11 가"><button type="button" class="hb-nm" data-key="11|가" data-inst="IA" aria-haspopup="dialog"><span class="rg">11</span>가</button></th>') === 0);
-  assert.ok(h.indexOf('<button type="button" class="hb-tag" data-act="tag" data-inst="IA" data-key="11|가" aria-haspopup="menu" aria-expanded="false"><span class="sr-only">구분: </span>재유치 도전<svg') > 0);
+  assert.ok(h.indexOf('<button type="button" class="hb-tag" data-act="tag" data-inst="IA" data-key="11|가" aria-haspopup="menu" aria-expanded="false"><span class="sr-only">구분: </span>재유치 입찰<svg') > 0);
   assert.ok(h.indexOf('<b class="hb-dd hot">D-12</b><span class="hb-q">마감</span>') > 0);
   assert.ok(h.indexOf('<td class="hb-bank">국민은행<span class="r">단수</span></td>') > 0);
   assert.ok(h.indexOf('<span class="hb-stg two"><span class="lb">제안 준비</span><span class="ln2"><span class="hb-pg" aria-hidden="true"><i style="width:40%"></i></span><span class="n">2/5</span><span class="hb-late">지연</span></span></span>') > 0);
@@ -273,7 +274,8 @@ test('goalRowHtml: 추정·미상·예전 국민은행 표시·목표 밖 줄', 
   const est = rowHtml(kbb.goalRow(tgt('IB', 'NEW'), ctx));
   assert.ok(est.indexOf('<b class="hb-dd est">D-200</b><span class="hb-q">추정</span>') > 0 && est.indexOf('class="w est"') < 0);   // 12개월 막대 없음(사용자 11-26)
   assert.ok(est.indexOf('hb-prev') < 0 && est.indexOf('>되찾기</span>') < 0);   // 구분 칸 128px — 칩 옆 꼬리표는 없앴다(사용자 11-27)
-  assert.ok(est.indexOf('되찾기 후보 — 예전에 국민은행 금고였던 기관(마지막 2022년)') > 0);   // 같은 말은 칸 title·sr 문장으로 남는다
+  assert.ok(est.indexOf('예전 국민은행 금고(마지막 2022년)') > 0 && est.indexOf('되찾기') < 0);   // 같은 말은 칸 title·sr 문장으로 남는다. '되찾기' 글자는 더 쓰지 않는다
+  assert.ok(est.indexOf('<td class="tag" title="') > 0);   // 구분 칸 td에 class="tag"(CSS 목표 표 구분 칸 여백)
   assert.ok(rowHtml(kbb.goalRow(tgt('IA', 'RETAIN'), ctx)).indexOf('hb-prev') < 0);                           // 재유치 도전은 표시 없음
   assert.ok(rowHtml(kbb.goalRow(tgt('IB', 'NEW', { bank: { kb_now: 'OTHER', lines_now: [] } }), ctx)).indexOf('hb-prev') < 0);   // 국민은행이었던 기록이 없으면 표시 없음
   assert.ok(rowHtml(kbb.goalRow(tgt('IB', 'NEW', { bank: { kb_now: 'KB', last_kb_year: 2026, lines_now: [] } }), ctx)).indexOf('hb-prev') < 0);   // 지금 국민은행이면 표시 없음
@@ -281,8 +283,12 @@ test('goalRowHtml: 추정·미상·예전 국민은행 표시·목표 밖 줄', 
   const prevOf = function (y) { return rowHtml(kbb.goalRow(tgt('IB', 'NEW', { bank: { kb_now: 'OTHER', last_kb_year: y, lines_now: [] } }), ctx)); };
   assert.ok(prevOf(yr + 1).indexOf('hb-prev') < 0);   // 미래에 시작하는 국민은행 약정은 '예전'이 아니다(qa 11-19 P3)
   assert.ok(prevOf(yr).indexOf('hb-prev') < 0);       // 올해는 '예전' 아님(올해보다 앞선 해만)
-  assert.ok(prevOf(yr - 1).indexOf('되찾기 후보 — 예전에 국민은행 금고였던 기관') > 0);   // 지난해는 title·sr 문장이 붙는다(꼬리표 글자는 없음, 사용자 11-27)
-  assert.ok(prevOf(yr).indexOf('되찾기 후보 — 예전에') < 0);
+  assert.ok(prevOf(yr - 1).indexOf('예전 국민은행 금고(마지막 ' + (yr - 1) + '년)') > 0);   // 지난해는 title·sr 문장이 붙는다(꼬리표 글자는 없음, 사용자 11-27)
+  assert.ok(prevOf(yr).indexOf('예전 국민은행 금고(마지막') < 0);
+  // 신규 수의계약·옛 REGAIN·구분 미정에도 같은 안내가 붙고, 재유치 두 값에는 붙지 않는다
+  const formerOf = function (tag) { return rowHtml(kbb.goalRow(tgt('IB', tag, { bank: { kb_now: 'OTHER', last_kb_year: 2022, lines_now: [] } }), ctx)).indexOf('예전 국민은행 금고(마지막 2022년)') > 0; };
+  assert.deepStrictEqual(['NEW', 'NEW_PRIVATE', 'REGAIN', ''].map(formerOf), [true, true, true, true]);
+  assert.deepStrictEqual(['RETAIN', 'RETAIN_PRIVATE'].map(formerOf), [false, false]);
   const unk = rowHtml(kbb.goalRow(tgt('IE', 'NEW'), ctx));
   assert.ok(unk.indexOf('<b class="hb-dd est tx">미상</b>') > 0 && unk.indexOf('<span class="unk">') < 0 && unk.indexOf('class="w') < 0);   // 12개월 칸 없음(사용자 11-26) — 미상은 마감까지 칸이 말한다
   // 목표 밖(제안을 준비 중인 기관): 구분 칸에 [목표에 넣기], 보기 전용은 '목표 아님'
@@ -297,7 +303,7 @@ test('goalRowHtml: 추정·미상·예전 국민은행 표시·목표 밖 줄', 
 test('보기 전용(디자이너): 구분은 ▾ 없는 span.hb-tag.ro, 이름 버튼은 그대로(상세 팝업), 메모·사번 자기신고는 읽기용으로만', function () {
   const r = kbb.goalRow(tgt('IA', 'RETAIN', { memo: '2금고 노림', first_editor_name: '김영업', editor_name: '박영업', emp_verified: false, saved_at: '2026-11-17T10:20:30' }), mkCtx());
   const ro = rowHtml(r, { canEdit: false });
-  assert.ok(ro.indexOf('<span class="hb-tag ro"><span class="sr-only">구분: </span>재유치 도전</span>') > 0);
+  assert.ok(ro.indexOf('<span class="hb-tag ro"><span class="sr-only">구분: </span>재유치 입찰</span>') > 0);
   assert.ok(ro.indexOf('hb-tag" data-act') < 0 && ro.indexOf('aria-haspopup="menu"') < 0 && ro.indexOf('<svg') < 0);
   assert.ok(ro.indexOf('class="hb-nm"') > 0 && ro.indexOf('aria-haspopup="dialog"') > 0);
   // 사번을 확인하지 못한 기록은 '확인됨'으로 보이지 않는다
@@ -376,7 +382,7 @@ test('menuHtml(11-25): 자동 제안 머리(aria-describedby) + 구분 라디오
   const r = { tagCd: 'RETAIN' };
   const tags = [{ code: 'RETAIN', name: '재유치 도전' }, { code: 'NEW', name: '신규유치 도전' }];
   const h = kbb.menuHtml(r, { tags: tags, def: { tag: 'RETAIN', why: 'kb' }, canCancel: true });
-  assert.ok(h.indexOf('<div class="hb-menu" role="menu" aria-label="구분 고르기" aria-describedby="hb-menu-sug"><div class="mh" id="hb-menu-sug">자동 제안: 재유치 도전 — 지금 국민은행 협약 중</div>') === 0);
+  assert.ok(h.indexOf('<div class="hb-menu" role="menu" aria-label="구분 고르기" aria-describedby="hb-menu-sug"><div class="mh" id="hb-menu-sug">자동 제안: 재유치 입찰 — 지금 국민은행 협약 중</div>') === 0);
   assert.ok(h.indexOf('role="menuitemradio" aria-checked="true" data-tag="RETAIN" tabindex="-1"><span>재유치 도전</span><svg class="ck"') > 0);
   assert.ok(h.indexOf('role="menuitemradio" aria-checked="false" data-tag="NEW"') > 0);
   assert.ok(h.indexOf('목표에서 빼기') < 0 && h.indexOf('role="menuitem"') < 0 && h.indexOf('role="separator"') < 0 && h.indexOf('data-cmd') < 0);   // role="menuitem" 0개
@@ -425,6 +431,10 @@ test('대화창 마크업: 추가 = 기관 combobox·목표 연도·구분 라�
   assert.ok(add.indexOf('<div class="tm-reason-row"><label for="hb-a-q">기관 (필수)</label></div><input type="text" id="hb-a-q" role="combobox" aria-expanded="false" aria-controls="hb-a-list" aria-autocomplete="list"') > 0);
   assert.ok(add.indexOf('<option value="2027" selected>2027년</option>') > 0 && add.indexOf('<option value="2026">2026년</option>') > 0);
   assert.ok(add.indexOf('<legend>구분 (선택)</legend>') > 0 && add.indexOf('<input type="radio" name="hb-a-tag" value="NEW" checked>') > 0);
+  // 수의계약 도움말(p#hb-a-th)은 구분 fieldset 아래 따로 두고 fieldset이 aria-describedby로 잇는다 — 추천 근거 #hb-a-note와 섞지 않는다
+  assert.ok(add.indexOf('<fieldset class="tm-fs" aria-describedby="hb-a-th"><legend>구분 (선택)</legend>') > 0);
+  assert.ok(add.indexOf('</fieldset><p id="hb-a-th" class="tm-note">수의계약을 고르면 공고 상태가 &#39;입찰 없음&#39;이어도 목표에 넣을 수 있습니다.</p>') > 0);
+  assert.ok(add.indexOf('id="hb-a-note" class="tm-note">근거</p>') > 0);
   assert.ok(add.indexOf('메모 (선택)') > 0 && add.indexOf('<span id="hb-a-cnt" class="tm-count">0/100</span>') > 0 && add.indexOf('개인정보를 적지 마세요.') > 0);
   assert.ok(add.indexOf('<button type="button" id="hb-a-cancel">취소</button><button type="button" id="hb-a-go" class="pp-next-btn" disabled aria-describedby="hb-a-why">목표에 넣기</button>') > 0);
   assert.ok(add.indexOf('id="hb-a-err" class="ap-err" role="alert"') > 0);
@@ -508,7 +518,7 @@ test('알림 문구(#hb-flash): 넣었습니다 / 바꿨습니다 / 뺐습니다
   assert.strictEqual(kbb.flashAdded('하남시', 2026), '하남시를 2026 목표 기관에 넣었습니다.');
   assert.strictEqual(kbb.flashTag('광진구청', '신규유치 도전'), '광진구청의 구분을 \'신규유치 도전\'으로 바꿨습니다. 결재 없이 반영되고, 바꾼 사람·시각은 기록에 남습니다.');
   assert.ok(kbb.flashTag('하남시', '재유치 도전').indexOf('하남시의 구분을 \'재유치 도전\'으로 바꿨습니다.') === 0);   // '전' 받침 → 으로(조사는 구분 이름 기준)
-  assert.ok(kbb.flashTag('하남시', '되찾기').indexOf('\'되찾기\'로 바꿨습니다.') > 0);
+  assert.ok(kbb.flashTag('하남시', '신규 수의계약').indexOf('\'신규 수의계약\'으로 바꿨습니다.') > 0);   // '약' 받침 → 으로
   assert.strictEqual(kbb.flashCancelled('광진구청', 2026), '광진구청을 2026 목표 기관에서 제외했습니다.');
 });
 
@@ -563,9 +573,21 @@ test('DOM 코드 구조: 서버 글은 textContent·esc로, 쓰기는 영업부�
   assert.ok(k.indexOf('<summary><h3') < 0 && k.indexOf('<h3 id="hb-ot">') > 0);   // 팝업 머리의 제목은 h3(details·summary 없음)
 });
 
-// ── 되찾기 도전(REGAIN, 11-23) ─────────────────────────────────────────
-test('되찾기: kbb.TAG·formerKbYear·defaultTag(예전 국민 이력 → REGAIN)·fitTag(코드표에 없으면 신규유치로)', function () {
-  assert.strictEqual(kbb.TAG.REGAIN, '되찾기 도전');
+// ── 구분 4값(072)과 예전 국민은행 안내(옛 되찾기, 11-23 → 11-29) ─────────────────────────────────────────
+test('구분 4값: kbb.TAG·TAG_ORDER·baseOf·isPrivate(옛 REGAIN은 신규로)', function () {
+  assert.deepStrictEqual(kbb.TAG, { RETAIN: '재유치 입찰', RETAIN_PRIVATE: '재유치 수의계약', NEW: '신규 입찰', NEW_PRIVATE: '신규 수의계약' });
+  assert.deepStrictEqual(kbb.TAG_ORDER, ['RETAIN', 'RETAIN_PRIVATE', 'NEW', 'NEW_PRIVATE']);
+  assert.ok(!('REGAIN' in kbb.TAG));
+  assert.deepStrictEqual(['RETAIN', 'RETAIN_PRIVATE', 'NEW', 'NEW_PRIVATE', 'REGAIN', '', null, undefined, 'XX'].map(kbb.baseOf), ['RETAIN', 'RETAIN', 'NEW', 'NEW', 'NEW', '', '', '', '']);
+  assert.deepStrictEqual(['RETAIN', 'RETAIN_PRIVATE', 'NEW', 'NEW_PRIVATE', 'REGAIN', '', null].map(kbb.isPrivate), [false, true, false, true, false, false, false]);
+});
+
+test('구분 4값: tchange.js의 tc.tagBase와 kbb.baseOf는 같은 판정(로드 순서 때문에 두 곳에 둔다)', function () {
+  ['RETAIN', 'RETAIN_PRIVATE', 'NEW', 'NEW_PRIVATE', 'REGAIN', '', null, undefined, 'XX', 'PRIVATE'].forEach(function (c) { assert.strictEqual(tc.tagBase(c), kbb.baseOf(c), String(c)); });
+  assert.strictEqual(tc.PRIVATE_HELP, kbb.PRIVATE_HELP);
+});
+
+test('예전 국민은행 이력: formerKbYear·defaultTag(NEW + why regain)·fitTag(그대로)', function () {
   assert.strictEqual(kbb.formerKbYear(null, 2026), 0);
   assert.strictEqual(kbb.formerKbYear({ kb_now: 'KB', last_kb_year: 2022 }, 2026), 0);
   assert.strictEqual(kbb.formerKbYear({ kb_now: 'OTHER', last_kb_year: 'abc' }, 2026), 0);
@@ -573,50 +595,116 @@ test('되찾기: kbb.TAG·formerKbYear·defaultTag(예전 국민 이력 → REGA
   const r = rec('I1', '가', {});
   const lines = [{ rank_cd: 'FIRST', bank_name: '우리은행' }];
   const o = { lofin: null, verified: [], today: TODAY };
-  assert.deepStrictEqual(kbb.defaultTag(r, { kb_now: 'OTHER', last_kb_year: 2022, lines_now: lines }, o), { tag: 'REGAIN', why: 'regain', bank: '우리은행', last: 2022 });
+  assert.deepStrictEqual(kbb.defaultTag(r, { kb_now: 'OTHER', last_kb_year: 2022, lines_now: lines }, o), { tag: 'NEW', why: 'regain', bank: '우리은행', last: 2022 });   // 수의계약은 자동 제안하지 않는다(근거 없음)
   assert.deepStrictEqual(kbb.defaultTag(r, { kb_now: 'OTHER', last_kb_year: 2026, lines_now: lines }, o), { tag: 'NEW', why: 'other', bank: '우리은행' });
   assert.deepStrictEqual(kbb.defaultTag(r, { kb_now: 'OTHER', last_kb_year: 2027, lines_now: lines }, o), { tag: 'NEW', why: 'other', bank: '우리은행' });
   assert.deepStrictEqual(kbb.defaultTag(r, { kb_now: 'KB', last_kb_year: 2022 }, o), { tag: 'RETAIN', why: 'kb' });
   assert.deepStrictEqual(kbb.defaultTag(r, { kb_now: 'OTHER', last_kb_year: 0, lines_now: lines }, o), { tag: 'NEW', why: 'other', bank: '우리은행' });
-  assert.strictEqual(kbb.defaultTag(r, { kb_now: 'OTHER', last_kb_year: 2022, lines_now: lines }, { lofin: null, verified: [] }).tag, 'REGAIN');   // today 없음 = 올해 기준
-  const def = { tag: 'REGAIN', why: 'regain', bank: '우리은행', last: 2022 };
-  assert.deepStrictEqual(kbb.fitTag(def, [{ code: 'RETAIN' }, { code: 'NEW' }]), { tag: 'NEW', why: 'other', bank: '우리은행' });
-  assert.strictEqual(kbb.fitTag(def, [{ code: 'RETAIN' }, { code: 'REGAIN' }, { code: 'NEW' }]), def);
+  assert.strictEqual(kbb.defaultTag(r, { kb_now: 'OTHER', last_kb_year: 2022, lines_now: lines }, { lofin: null, verified: [] }).why, 'regain');   // today 없음 = 올해 기준
+  ['RETAIN_PRIVATE', 'NEW_PRIVATE'].forEach(function (c) {
+    [{ kb_now: 'KB', last_kb_year: 2022 }, { kb_now: 'OTHER', last_kb_year: 2022, lines_now: lines }, { kb_now: 'OTHER', last_kb_year: 0, lines_now: lines }].forEach(function (s) { assert.notStrictEqual(kbb.defaultTag(r, s, o).tag, c); });
+  });
+  const def = { tag: 'NEW', why: 'regain', bank: '우리은행', last: 2022 };
+  assert.strictEqual(kbb.fitTag(def, [{ code: 'RETAIN' }, { code: 'NEW' }]), def);   // 코드표와 상관없이 그대로
   const rt = { tag: 'RETAIN', why: 'kb' }, nw = { tag: 'NEW', why: 'other' };
   assert.strictEqual(kbb.fitTag(rt, []), rt); assert.strictEqual(kbb.fitTag(nw, []), nw);
 });
 
-test('되찾기: 대화창 근거 문장(tagNote·tagWhy)', function () {
-  const def = { tag: 'REGAIN', why: 'regain', bank: '우리은행', last: 2022 };
-  assert.strictEqual(kbb.tagNote(def, '강동구청'), "강동구청은 예전(2022년까지) 국민은행 금고였고 지금은 우리은행 금고라 '되찾기 도전'을 골랐습니다. 바꿀 수 있습니다.");
+test('예전 국민은행 이력: 대화창 근거 문장(tagNote·tagWhy)은 why regain 기준, 구분 이름은 신규 입찰', function () {
+  const def = { tag: 'NEW', why: 'regain', bank: '우리은행', last: 2022 };
+  assert.strictEqual(kbb.tagNote(def, '강동구청'), "강동구청은 예전(2022년까지) 국민은행 금고였고 지금은 우리은행 금고라 '신규 입찰'을 골랐습니다. 바꿀 수 있습니다.");
   assert.strictEqual(kbb.tagWhy(def), '예전 국민은행 금고(2022년까지) · 지금 우리은행');
-  assert.strictEqual(kbb.tagWhy({ tag: 'REGAIN', why: 'regain', last: 2022 }), '예전 국민은행 금고(2022년까지)');
+  assert.strictEqual(kbb.tagWhy({ tag: 'NEW', why: 'regain', last: 2022 }), '예전 국민은행 금고(2022년까지)');
+  assert.ok(kbb.tagNote({ tag: 'NEW', why: 'other', bank: '우리은행' }, '강동구청').indexOf('예전') < 0);   // 이력이 없으면 예전 문장 없음
 });
 
-test('되찾기: menuHtml 자동 제안 줄·fitTag 두 호출 자리·코드표가 빌 때 대체 목록에서 REGAIN 제외·추천 근거 줄 중복 없음', function () {
-  const tags = [{ code: 'RETAIN', name: '재유치 도전' }, { code: 'REGAIN', name: '되찾기 도전' }, { code: 'NEW', name: '신규유치 도전' }];
-  const h = kbb.menuHtml({ tagCd: 'REGAIN' }, { tags: tags, def: { tag: 'REGAIN', why: 'regain', bank: '우리은행', last: 2022 }, canCancel: true });
-  assert.ok(h.indexOf('자동 제안: 되찾기 도전 — 예전 국민은행 금고(2022년까지) · 지금 우리은행') > 0);
+test('구분 4값: menuHtml 자동 제안 줄·fitTag 두 호출 자리·코드표가 빌 때 4값 폴백·추천 근거 줄은 항상 잇는다', function () {
+  const tags = [{ code: 'RETAIN', name: '재유치 입찰' }, { code: 'RETAIN_PRIVATE', name: '재유치 수의계약' }, { code: 'NEW', name: '신규 입찰' }, { code: 'NEW_PRIVATE', name: '신규 수의계약' }];
+  const h = kbb.menuHtml({ tagCd: 'NEW' }, { tags: tags, def: { tag: 'NEW', why: 'regain', bank: '우리은행', last: 2022 }, canCancel: true });
+  assert.ok(h.indexOf('자동 제안: 신규 입찰 — 예전 국민은행 금고(2022년까지) · 지금 우리은행') > 0);
+  ['RETAIN_PRIVATE', 'NEW_PRIVATE'].forEach(function (c) { assert.ok(h.indexOf('data-tag="' + c + '"') > 0); });
   const K = src('js/kbboard.js');
   assert.strictEqual((K.match(/kbb\.fitTag\(kbb\.defaultTag\(/g) || []).length, 2);
   const tl = K.slice(K.indexOf('function tagList()'), K.indexOf('function tagList()') + 400);
-  assert.ok(tl.indexOf("{ code: 'RETAIN', name: kbb.TAG.RETAIN }, { code: 'NEW', name: kbb.TAG.NEW }]") > 0 && tl.indexOf("code: 'REGAIN'") < 0);
-  assert.ok(K.indexOf("const rn = m.tag === 'REGAIN' ? '' : kbb.recNote(it);") > 0);
+  assert.ok(tl.indexOf('kbb.TAG_ORDER.map(function (c) { return { code: c, name: kbb.TAG[c] }; })') > 0 && tl.indexOf("code: 'REGAIN'") < 0);
+  assert.ok(K.indexOf("const rn = kbb.recNote(it);") > 0 && K.indexOf("m.tag === 'REGAIN'") < 0);   // 죽은 조건 정리
 });
 
-test('되찾기: 정렬(재유치 → 되찾기 → 신규, 빈 값은 맨 아래)·거르기·요약 띠 숫자·구분 칩', function () {
-  const rows = [{ name: '다', tagCd: 'NEW' }, { name: '가', tagCd: 'REGAIN' }, { name: '나', tagCd: 'RETAIN' }, { name: '라', tagCd: '' }];
+test('구분 4값: 정렬(재유치 → 재유치 수의계약 → 신규·옛 REGAIN → 신규 수의계약, 빈 값은 맨 아래)', function () {
+  const rows = [{ name: '다', tagCd: 'NEW' }, { name: '가', tagCd: 'REGAIN' }, { name: '나', tagCd: 'RETAIN' }, { name: '라', tagCd: '' }, { name: '바', tagCd: 'RETAIN_PRIVATE' }, { name: '사', tagCd: 'NEW_PRIVATE' }];
   const names = function (a) { return a.map(function (x) { return x.name; }); };
-  assert.deepStrictEqual(names(kbb.sortBy(rows, 'tag', 'asc')), ['나', '가', '다', '라']);
-  assert.deepStrictEqual(names(kbb.sortBy(rows, 'tag', 'desc')), ['다', '가', '나', '라']);
+  assert.deepStrictEqual(names(kbb.sortBy(rows, 'tag', 'asc')), ['나', '바', '가', '다', '사', '라']);   // 신규·옛 REGAIN은 같은 순위라 이름순
+  assert.deepStrictEqual(names(kbb.sortBy(rows, 'tag', 'desc')), ['사', '가', '다', '바', '나', '라']);   // 빈 값은 방향과 상관없이 맨 아래
+});
+
+test('구분 4값: 요약 띠 집계(수의계약은 묶음에 세고 괄호로 따로, 0이면 괄호 숨김, 옛 REGAIN은 신규)·거르기는 정확 일치·구분 칩', function () {
   const ctx = mkCtx();
   const gr = kbb.goalRows([tgt('IA', 'RETAIN'), tgt('IB', 'REGAIN'), tgt('IC', 'NEW')], ctx);
-  const b = kbb.bandModel(gr, { prepOk: true, delayDays: 30 });
-  assert.deepStrictEqual([b.retain, b.regain, b.fresh], [1, 1, 1]);
-  assert.ok(kbb.bandHtml(b, { year: 2026, loaded: true }).indexOf('<span class="nw">재유치 <b>1</b></span> · <span class="nw">되찾기 <b>1</b></span> · <span class="nw">신규 <b>1</b></span>') > 0);
-  assert.deepStrictEqual(kbb.filterRows(gr, { tag: 'REGAIN' }).map(function (x) { return x.id; }), ['IB']);
-  const h = rowHtml(kbb.goalRow(tgt('IB', 'REGAIN'), ctx));
-  assert.ok(h.indexOf('되찾기 도전') > 0 && h.indexOf('hb-prev') < 0);
+  const b0 = kbb.bandModel(gr, { prepOk: true, delayDays: 30 });
+  assert.deepStrictEqual([b0.retain, b0.fresh, b0.retainPriv, b0.freshPriv, b0.none], [1, 2, 0, 0, 0]);   // 옛 REGAIN은 신규로 센다
+  assert.ok(!('regain' in b0));
+  const h0 = kbb.bandHtml(b0, { year: 2026, loaded: true });
+  assert.ok(h0.indexOf('<span class="nw">재유치 <b>1</b></span> · <span class="nw">신규 <b>2</b></span>') > 0 && h0.indexOf('수의계약') < 0 && h0.indexOf('되찾기') < 0);
+  // 4값 + 미정: 재유치 5 (수의계약 2) · 신규 3 (수의계약 1) · 미정 1
+  const mk = function (tag, n) { return Array.apply(null, Array(n)).map(function () { return { tagCd: tag, closed: null, due: { kind: 'unk' }, bank: { unknown: true } }; }); };
+  const rows = [].concat(mk('RETAIN', 3), mk('RETAIN_PRIVATE', 2), mk('NEW', 1), mk('REGAIN', 1), mk('NEW_PRIVATE', 1), mk('', 1));
+  const b = kbb.bandModel(rows, { prepOk: false });
+  assert.deepStrictEqual([b.n, b.retain, b.retainPriv, b.fresh, b.freshPriv, b.none], [9, 5, 2, 3, 1, 1]);
+  assert.ok(kbb.bandHtml(b, { year: 2026, loaded: true }).indexOf('<span class="nw">재유치 <b>5</b> (수의계약 <b>2</b>)</span> · <span class="nw">신규 <b>3</b> (수의계약 <b>1</b>)</span> · <span class="nw">미정 <b>1</b></span>') > 0);
+  // 수의계약만 한쪽에 있으면 그쪽만 괄호
+  const b2 = kbb.bandModel([].concat(mk('RETAIN', 1), mk('NEW_PRIVATE', 2)), { prepOk: false });
+  assert.ok(kbb.bandHtml(b2, { year: 2026, loaded: true }).indexOf('<span class="nw">재유치 <b>1</b></span> · <span class="nw">신규 <b>2</b> (수의계약 <b>2</b>)</span>') > 0);
+  // 거르기: 값 하나는 그 값만(정확 일치), 묶음 값은 없다
+  const g4 = kbb.goalRows([tgt('IA', 'RETAIN'), tgt('IB', 'RETAIN_PRIVATE'), tgt('IC', 'NEW'), tgt('ID', 'NEW_PRIVATE'), tgt('IE', null)], ctx);
+  const ids = function (t) { return kbb.filterRows(g4, { tag: t }).map(function (x) { return x.id; }); };
+  assert.deepStrictEqual([ids('RETAIN'), ids('RETAIN_PRIVATE'), ids('NEW'), ids('NEW_PRIVATE'), ids('NONE'), ids('PRIVATE'), ids('')], [['IA'], ['IB'], ['IC'], ['ID'], ['IE'], [], ['IA', 'IB', 'IC', 'ID', 'IE']]);
+  // 구분 칩: 서버 이름이 없어도 4값 폴백 이름이 나온다(tgt는 tag_name을 kbb.TAG에서 채우므로 지운다)
+  const nm = function (tag) { return rowHtml(kbb.goalRow(tgt('IB', tag, { tag_name: null }), ctx)); };
+  assert.ok(nm('NEW_PRIVATE').indexOf('신규 수의계약') > 0 && nm('RETAIN_PRIVATE').indexOf('재유치 수의계약') > 0 && nm('NEW').indexOf('hb-prev') < 0);
+});
+
+test('추가 창 막음(qa 11-29 P1): 수의계약이면 근거 \'입찰 없음\'만 풀고 \'공고 종료\'·\'약정 확정\'은 그대로 막는다 / 구분을 바꾸면 단추 상태가 다시 계산된다', function () {
+  const noBid = { cd: 'NOTICE_NO_BID', date: '2026-03-02' }, closed = { cd: 'NOTICE_CLOSED', date: '2026-03-02' }, decided = { cd: 'CONTRACT_DECIDED', date: '2027-01-01' };
+  const go = function (b, tag) { return kbb.addState({ inst: { id: 'I1' }, year: 2026, tag: tag, closedBlock: !!kbb.closedBasisFor(b, tag) }).canGo; };   // computeWarn이 하는 일과 같다(근거 → closedBlock)
+  assert.strictEqual(go(noBid, 'NEW_PRIVATE'), true);       // 입찰 없음 + 신규 수의계약 → 넣을 수 있음
+  assert.strictEqual(go(noBid, 'RETAIN_PRIVATE'), true);    // 입찰 없음 + 재유치 수의계약 → 넣을 수 있음
+  assert.strictEqual(go(noBid, 'NEW'), false);              // 입찰 없음 + 신규 입찰 → 막힘
+  assert.strictEqual(go(noBid, 'RETAIN'), false);
+  assert.strictEqual(go(noBid, ''), false);                 // 구분 안 정함 → 막힘
+  assert.strictEqual(go(closed, 'NEW_PRIVATE'), false);     // 공고 종료는 수의계약이어도 막힘
+  assert.strictEqual(go(decided, 'RETAIN_PRIVATE'), false); // 약정 확정도 막힘
+  assert.strictEqual(go(null, 'NEW'), true);
+  // 구분을 입찰 → 수의계약으로 바꾸면 같은 근거에서 막힘이 풀린다
+  assert.strictEqual(go(noBid, 'NEW'), false);
+  assert.strictEqual(go(noBid, 'NEW_PRIVATE'), true);
+  const K = src('js/kbboard.js');
+  assert.ok(K.indexOf("if (t.name === 'hb-a-tag') { m.tag = t.value; m.tagTouched = true; if (m.inst) computeWarn(m); }") > 0 || K.indexOf("m.tagTouched = true; if (m.inst) computeWarn(m); }") > 0);   // 라디오가 바뀌면 막음을 다시 계산
+  assert.ok(K.indexOf('kbb.closedBasisFor(kbb.closedBasis(m.inst.id') > 0 && K.indexOf('kbb.closedBasisFor(m.warn.basis, eff.tag)') > 0);   // computeWarn·submitAdd가 같은 판정
+});
+
+test('추가 창 도움말(#hb-a-th)은 넣을 곳이 내 관심이면 hidden / 관심 표 \'옛 KB\' 꼬리표는 aria-hidden', function () {
+  const th = function (kind) { const h = kbb.addDialogHtml({ kind: kind, year: 2026, tag: '' }, { years: [2026], tags: [] }); return h.slice(h.indexOf('<p id="hb-a-th"'), h.indexOf('</p>', h.indexOf('<p id="hb-a-th"'))); };
+  assert.ok(th('GOAL').indexOf(' hidden') < 0);
+  assert.ok(th('WATCH').indexOf(' hidden') > 0);
+  const K = src('js/kbboard.js');
+  assert.ok(K.indexOf('<span class="hb-q hb-prev" title="\' + esc(formerTxt) + \'" aria-hidden="true">옛 KB</span>') > 0);   // sr 문구(sr-only)와 두 번 읽지 않게
+  assert.ok(K.indexOf("const th = dq('hb-a-th'); if (th) th.hidden = watch;") > 0);   // 넣을 곳을 바꾸면 토글
+});
+
+test('tagList 폴백(qa 11-29 P3): codes.tags가 비면 TAG_ORDER 4값을 {code, name}으로 — 결과값 단언', function () {
+  const K = src('js/kbboard.js'), a = K.indexOf('function tagList()'), b = K.indexOf('\n  }', a) + 4;
+  const f = new Function('gs', 'kbb', K.slice(a, b) + '\nreturn tagList();');
+  const want = kbb.TAG_ORDER.map(function (c) { return { code: c, name: kbb.TAG[c] }; });
+  assert.deepStrictEqual(f({ data: { codes: { tags: [] } } }, kbb), want);
+  assert.deepStrictEqual(f({ data: null }, kbb), want);
+  assert.deepStrictEqual(want.map(function (x) { return x.code; }), ['RETAIN', 'RETAIN_PRIVATE', 'NEW', 'NEW_PRIVATE']);
+  const srv = [{ code: 'NEW', name: '서버 이름' }];
+  assert.deepStrictEqual(f({ data: { codes: { tags: srv } } }, kbb), srv);   // 서버 코드표가 있으면 그대로
+});
+
+test('거르기 \'NEW\'는 정확 일치 — 옛 REGAIN 줄은 걸리지 않는다(072 미적용 DB 한정, 요약 띠는 신규로 센다)', function () {
+  const g = kbb.goalRows([tgt('IA', 'NEW'), tgt('IB', 'REGAIN')], mkCtx());
+  assert.deepStrictEqual(kbb.filterRows(g, { tag: 'NEW' }).map(function (x) { return x.id; }), ['IA']);
 });
 
 test('index.html: 요약 띠·표·구분 칩·메뉴 CSS가 규격(6-B)대로 — 새 변수 0개, 칩 24px, 행 40px', function () {

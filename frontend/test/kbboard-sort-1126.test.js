@@ -28,10 +28,10 @@ test('기관: 한글 가나다 오름·내림', function () {
   assert.deepStrictEqual(ids(rows, 'nm', 'desc'), ['IE', 'ID', 'IC', 'IB', 'IA']);
 });
 
-test('구분: 재유치→되찾기→신규, 구분 미정은 방향과 상관없이 맨 아래', function () {
-  const rows = kbb.goalRows([tgt('IA', 'RETAIN'), tgt('IB', 'REGAIN'), tgt('IC', 'NEW'), tgt('ID', null), tgt('IE', 'NEW')], mkCtx());
-  assert.deepStrictEqual(ids(rows, 'tag', 'asc'), ['IA', 'IB', 'IC', 'IE', 'ID']);
-  assert.deepStrictEqual(ids(rows, 'tag', 'desc'), ['IC', 'IE', 'IB', 'IA', 'ID']);
+test('구분: 재유치 입찰→재유치 수의계약→신규 입찰(옛 REGAIN 같은 순위)→신규 수의계약, 구분 미정은 방향과 상관없이 맨 아래', function () {
+  const rows = kbb.goalRows([tgt('IA', 'RETAIN'), tgt('IB', 'REGAIN'), tgt('IC', 'NEW'), tgt('ID', null), tgt('IE', 'NEW'), tgt('IF', 'RETAIN_PRIVATE'), tgt('IG', 'NEW_PRIVATE')], mkCtx());
+  assert.deepStrictEqual(ids(rows, 'tag', 'asc'), ['IA', 'IF', 'IB', 'IC', 'IE', 'IG', 'ID']);   // 같은 순위(IB·IC·IE)는 이름순
+  assert.deepStrictEqual(ids(rows, 'tag', 'desc'), ['IG', 'IB', 'IC', 'IE', 'IF', 'IA', 'ID']);
 });
 
 test('금고 방식: 1금고→2금고→단수금고→주거래→비어 있음(방향과 상관없이 맨 아래), 저장 전 대기 값은 순서를 바꾸지 않는다', function () {

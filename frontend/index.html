@@ -2253,6 +2253,11 @@
   /* 목표 표 머리는 설명회(7번째) 열이 없어져 좁은 여백 규칙이 없다(사용자 11-26). 관심 표(.wt)는 아래 6번째 머리 규칙 그대로 */
   .hb-tt.wt thead th:nth-child(6) { padding-left:6px; padding-right:4px; }
   .hb-tt td.aim { padding:0 6px; }   /* 금고 방식 칸: 점선 칩이 '바뀜' 꼬리표 없이 목표 표 128px 칸 안에 든다(안쪽 80px, 가운데 정렬이라 좌우 같게 — design S5) */
+  .hb-tt:not(.wt) td.tag { padding:0 6px; }   /* 구분 칸 — 금고 방식 칸(td.aim 6px)과 같게, 안쪽 116px */
+  .hb-tt:not(.wt) td.tag .hb-tag,
+  .hb-tt:not(.wt) td.aim .hb-tag { padding:2px 4px 2px 6px; gap:3px; }   /* '재유치 수의계약 ▾' 약 110px(어림) */
+  .hb-tt:not(.wt) td.tag .hb-tag.ro,
+  .hb-tt:not(.wt) td.aim .hb-tag.ro { padding:2px 6px; }
   .hb-tt td, .hb-tt tbody th { height:40px; padding:0 10px; vertical-align:middle; text-align:center; font-size:12px; font-weight:400; border-bottom:1px solid var(--line); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .hb-tt td.mut, .hb-tt .mut { color:var(--muted); }
   .hb-tt .hb-nm { all:unset; cursor:pointer; border-radius:var(--r); font-size:13px; font-weight:700; color:var(--fg); }
