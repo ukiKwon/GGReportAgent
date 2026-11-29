@@ -1,0 +1,262 @@
+package com.kbstar.kgi.ggreport.web.web;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kbstar.kgi.ggreport.web.AppTest;
+import com.kbstar.kgi.ggreport.web.service.NoticeDueService;
+import com.kbstar.kgi.ggreport.web.support.Times;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.junit4.SpringRunner;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.regex.Pattern;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+/**
+ * NEXT 120 ⑥ — GET /me/notice-due(담당 시작화면 한 줄)와 팀장 쪽지 훑기. 시드: 영업팀 김영업 3918264·윤서준 3361829(결재자 = 영업팀장 이영업 5047192, 수동), 디자이너 7130526.
+ * 건은 POST /bidcases + 배정 API + BID_PREP 직접 INSERT 로 만든다(BidAssignmentApiTest·BidTargetApiTest 방식). 훑기는 sweep(today)를 직접 부른다.
+ * ⚠️ X-Emp-No 는 자기신고다 — 여기서 고정하는 것은 업무 규칙이지 사칭 방지가 아니다.
+ */
+@RunWith(SpringRunner.class)
+@AppTest
+@Transactional
+public class NoticeDueApiTest {
+
+    private static final String LEAD = "5047192";
+    private static final String MEMBER = "3918264";
+    private static final String MEMBER2 = "3361829";
+    private static final String DESIGNER = "7130526";
+    private static final String INST = "nowon";
+    private static final String KIND = "공고일확인";
+
+    @Autowired private MockMvc mockMvc;
+    @Autowired private JdbcTemplate jdbc;
+    @Autowired private NoticeDueService service;
+    private final ObjectMapper om = new ObjectMapper();
+
+    // ── 도우미 ───────────────────────────────────────────────────────
+
+    private static String today() { return Times.todayKst(); }
+    private static String daysAgo(int n) { return LocalDate.parse(Times.todayKst()).minusDays(n).toString(); }
+
+    private int count(String sql, Object... args) { return jdbc.queryForObject(sql, Integer.class, args); }
+
+    private JsonNode json(MvcResult r) throws Exception {
+        return om.readTree(r.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private MvcResult getAs(String emp) throws Exception {
+        MockHttpServletRequestBuilder b = get("/me/notice-due");
+        return mockMvc.perform(emp == null ? b : b.header("X-Emp-No", emp)).andReturn();
+    }
+
+    private JsonNode item(MvcResult r, String bc) throws Exception {
+        for (JsonNode n : json(r).path("items")) {
+            if (bc.equals(n.path("bid_case_id").asText())) { return n; }
+        }
+        return null;
+    }
+
+    private MvcResult assign(String bc, String emp, String empNo) throws Exception {
+        return mockMvc.perform(post("/bidcases/" + bc + "/assignments").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"emp_nos\":[\"" + empNo + "\"]}").header("X-Emp-No", emp)).andReturn();
+    }
+
+    /** 노원 제안 준비 건 하나(담당 = assignee, 상태 state)와 기관 종료일(추정) = due. 기관의 공고 기록·확정 공고일은 비운다. */
+    private String seed(String state, String due, String assignee) throws Exception {
+        String res = mockMvc.perform(post("/bidcases").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"institution_id\":\"" + INST + "\"}").header("X-User-Id", "dave")).andReturn().getResponse().getContentAsString();
+        String bc = om.readTree(res).path("bid_case_id").asText();
+        assertFalse(bc.isEmpty());
+        assertEquals(201, assign(bc, LEAD, assignee).getResponse().getStatus());
+        jdbc.update("INSERT INTO BID_PREP (BID_CASE_ID, INSTITUTION_ID, STATE_CD, CONFIRMED_BY, CONFIRMED_AT, UPDATED_BY, UPDATED_AT)"
+                + " VALUES (?, ?, ?, ?, '2026-11-16T00:00:00+09:00', ?, '2026-11-16T00:00:00+09:00')", bc, INST, state, MEMBER, MEMBER);
+        jdbc.update("UPDATE BID_CASES SET EXPECTED_DATE = NULL, CONFIRMED_DATE = NULL WHERE INSTITUTION_ID = ?", INST);
+        setDue(due);
+        return bc;
+    }
+
+    private void setDue(String due) {
+        jdbc.update("UPDATE INSTITUTIONS SET CONTRACT_END = ?, CONTRACT_END_CONFIRMED = 0, LAST_BID = NULL WHERE INSTITUTION_ID = ?", due, INST);
+    }
+
+    private int notesTo(String recipient) {
+        return count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND = ? AND RECIPIENT = ?", KIND, recipient);
+    }
+
+    private void addTarget(String bc, String tag) {
+        int no = count("SELECT COALESCE(MAX(TARGET_NO), 0) + 1 FROM INST_BID_TARGET WHERE INSTITUTION_ID = ?", INST);
+        jdbc.update("INSERT INTO INST_BID_TARGET (INSTITUTION_ID, TARGET_NO, REV_NO, ACTION_CD, KIND_CD, TARGET_YEAR, TAG_CD, EDITOR_EMP_NO, EDITOR_NAME,"
+                + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT, BID_SUBJECT_CD, BID_CASE_ID)"
+                + " VALUES (?, ?, 1, 'SAVE', 'GOAL', ?, ?, '3918264', '김영업', 0, 'bid_board', 'seed', 1, '2026-11-25T00:00:00+09:00', 'MAIN_BANK', ?)",
+                INST, no, Integer.parseInt(today().substring(0, 4)), tag, bc);
+    }
+
+    private void noticeRecord(String status, String next) {
+        jdbc.update("INSERT INTO NOTICE_ROUND (INSTITUTION_ID, ROUND_SEQ, SOURCE_CD, OPENED_AT, OPENED_BY)"
+                + " VALUES (?, 1, 'INST_DATA', '2026-01-01T00:00:00+09:00', '3918264')", INST);
+        jdbc.update("INSERT INTO NOTICE_ROUND_LOG (INSTITUTION_ID, ROUND_SEQ, REV_NO, STATUS_CD, NEXT_CHECK_DATE, HANDLER_EMP_NO, HANDLER_NAME, SCREEN_ID, BUTTON_ID, HANDLED_AT)"
+                + " VALUES (?, 1, 1, ?, ?, '3918264', '김영업', 'bid_notice', 'save', '2026-11-16T00:00:00+09:00')", INST, status, next);
+    }
+
+    // ── 시작화면 줄 ──────────────────────────────────────────────────
+
+    @Test
+    public void N1_담당_팀원은_자기_건의_지난_예상일을_보고_응답은_no_store() throws Exception {
+        String bc = seed("CONFIRMED", daysAgo(1), MEMBER);
+        MvcResult r = getAs(MEMBER);
+        assertEquals(200, r.getResponse().getStatus());
+        assertEquals("no-store", r.getResponse().getHeader("Cache-Control"));
+        JsonNode it = item(r, bc);
+        assertNotNull(it);
+        assertEquals(1, it.path("days_over").asInt());
+        assertEquals("institution", it.path("date_basis").asText());
+        assertEquals(daysAgo(1), it.path("expected_date").asText());
+        assertEquals(INST, it.path("institution_id").asText());
+        assertFalse(it.path("institution_name").asText().isEmpty());
+    }
+
+    @Test
+    public void N2_같은_팀_다른_팀원은_남의_건을_보지_못한다() throws Exception {
+        String bc = seed("CONFIRMED", daysAgo(3), MEMBER);
+        assertNull(item(getAs(MEMBER2), bc));
+        assertNotNull(item(getAs(MEMBER), bc));
+    }
+
+    @Test
+    public void N3_예상일이_오늘이면_아직_지난_것이_아니다() throws Exception {
+        String bc = seed("CONFIRMED", today(), MEMBER);
+        assertNull(item(getAs(MEMBER), bc));
+    }
+
+    @Test
+    public void N4_수의계약_구분이면_예외() throws Exception {
+        String bc = seed("CONFIRMED", daysAgo(2), MEMBER);
+        assertNotNull(item(getAs(MEMBER), bc));
+        addTarget(bc, "NEW_PRIVATE");
+        assertNull(item(getAs(MEMBER), bc));
+    }
+
+    @Test
+    public void N5_공고_상태를_기록하면_해제되고_다음_확인일이_내일이면_보류() throws Exception {
+        String bc = seed("CONFIRMED", daysAgo(2), MEMBER);
+        noticeRecord("IN_PROGRESS", null);
+        assertNull(item(getAs(MEMBER), bc));
+        jdbc.update("UPDATE NOTICE_ROUND_LOG SET STATUS_CD = 'DELAYED', NEXT_CHECK_DATE = ? WHERE INSTITUTION_ID = ?",
+                LocalDate.parse(today()).plusDays(1).toString(), INST);
+        assertNull(item(getAs(MEMBER), bc));
+        jdbc.update("UPDATE NOTICE_ROUND_LOG SET NEXT_CHECK_DATE = ? WHERE INSTITUTION_ID = ?", today(), INST);
+        assertNotNull(item(getAs(MEMBER), bc));   // 그날이 되면 다시 미처리
+    }
+
+    @Test
+    public void N6_끝난_건은_대상이_아니다() throws Exception {
+        String bc = seed("CANCELLED", daysAgo(2), MEMBER);
+        assertNull(item(getAs(MEMBER), bc));
+    }
+
+    @Test
+    public void N7_영업_밖_역할은_403이고_DENIED가_남고_사번이_없으면_401() throws Exception {
+        seed("CONFIRMED", daysAgo(2), MEMBER);
+        int before = count("SELECT COUNT(*) FROM ACCESS_LOG WHERE EVENT_TYPE = 'DENIED' AND REQ_PATH = '/me/notice-due'");
+        assertEquals(403, getAs(DESIGNER).getResponse().getStatus());
+        assertEquals(before + 1, count("SELECT COUNT(*) FROM ACCESS_LOG WHERE EVENT_TYPE = 'DENIED' AND REQ_PATH = '/me/notice-due'"));
+        assertEquals(401, getAs(null).getResponse().getStatus());
+    }
+
+    // ── 팀장 쪽지 훑기 ───────────────────────────────────────────────
+
+    @Test
+    public void N8_훑으면_팀장에게_쪽지_1통_두번째는_0_본문에_사번이_없다() throws Exception {
+        String bc = seed("CONFIRMED", daysAgo(2), MEMBER);
+        int base = notesTo(LEAD);
+        assertEquals(1, service.sweep(today()));
+        assertEquals(base + 1, notesTo(LEAD));
+        assertEquals(0, service.sweep(today()));   // 중복 시도는 sent 에 세지 않는다(C9)
+        assertEquals(base + 1, notesTo(LEAD));
+        String id = jdbc.queryForObject("SELECT NOTIFICATION_ID FROM NOTIFICATIONS WHERE KIND = ? AND RECIPIENT = ?", String.class, KIND, LEAD);
+        assertTrue(id.startsWith("ntf-due-"));
+        assertEquals(40, id.length());
+        String sender = jdbc.queryForObject("SELECT SENDER FROM NOTIFICATIONS WHERE NOTIFICATION_ID = ?", String.class, id);
+        assertEquals("시스템", sender);
+        String content = jdbc.queryForObject("SELECT CONTENT FROM NOTIFICATIONS WHERE NOTIFICATION_ID = ?", String.class, id);
+        assertTrue(content.contains(daysAgo(2)));
+        assertFalse(Pattern.compile("\\d{7}").matcher(content).find());   // 사번 형식 값 없음(C9)
+        assertNotNull(bc);
+    }
+
+    @Test
+    public void N9_예상일이_바뀌어_다시_지나면_쪽지가_1통_더_간다() throws Exception {
+        seed("CONFIRMED", daysAgo(3), MEMBER);
+        int base = notesTo(LEAD);
+        assertEquals(1, service.sweep(today()));
+        setDue(daysAgo(1));
+        assertEquals(1, service.sweep(today()));
+        assertEquals(base + 2, notesTo(LEAD));
+        setDue(daysAgo(3));   // 같은 날짜로 되돌려도 다시 보내지 않는다
+        assertEquals(0, service.sweep(today()));
+    }
+
+    @Test
+    public void N10_팀장이_담당이면_쪽지가_없다_시작화면_줄로_충분() throws Exception {
+        seed("CONFIRMED", daysAgo(2), LEAD);
+        int base = notesTo(LEAD);
+        assertEquals(0, service.sweep(today()));
+        assertEquals(base, notesTo(LEAD));
+    }
+
+    @Test
+    public void N11_결재선_미지정_팀원이_담당이면_쪽지를_보내지_않는다() throws Exception {
+        seed("CONFIRMED", daysAgo(2), MEMBER);
+        jdbc.update("UPDATE USERS SET APPROVER_MANUAL = 0 WHERE EMP_NO = ?", MEMBER);
+        int base = notesTo(LEAD);
+        assertEquals(0, service.sweep(today()));
+        assertEquals(base, notesTo(LEAD));
+    }
+
+    @Test
+    public void N12_스위치_기본은_꺼짐이라_sweepIfDue는_0이고_쪽지가_없다() throws Exception {
+        seed("CONFIRMED", daysAgo(2), MEMBER);
+        int base = notesTo(LEAD);
+        assertEquals(0, service.sweepIfDue());
+        assertEquals(base, notesTo(LEAD));
+    }
+
+    @Test
+    public void N13_팀원_B가_GET을_불러도_받는_사람은_담당의_팀장이고_이력에는_숫자만() throws Exception {
+        String bc = seed("CONFIRMED", daysAgo(2), MEMBER);
+        int base = notesTo(LEAD);
+        Object old = ReflectionTestUtils.getField(service, "notifyEnabled");
+        ReflectionTestUtils.setField(service, "notifyEnabled", true);
+        ReflectionTestUtils.setField(service, "lastSweep", new java.util.concurrent.atomic.AtomicLong(0L));
+        try {
+            MvcResult r = getAs(MEMBER2);
+            assertEquals(200, r.getResponse().getStatus());
+            assertNull(item(r, bc));   // B 의 건이 아니다
+        } finally {
+            ReflectionTestUtils.setField(service, "notifyEnabled", old);
+        }
+        assertEquals(base + 1, notesTo(LEAD));
+        assertEquals(0, notesTo(MEMBER2));
+        List<String> detail = jdbc.queryForList("SELECT DETAIL FROM ACCESS_LOG WHERE REQ_PATH = '/me/notice-due' ORDER BY LOG_ID DESC", String.class);
+        assertTrue(detail.get(0), detail.get(0).startsWith("notice_due n=0 sweep_sent=1 code=NOTICE_DUE"));
+        assertFalse(detail.get(0).contains(INST));
+    }
+}

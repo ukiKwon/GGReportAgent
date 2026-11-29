@@ -81,6 +81,19 @@ public class NoticeRoundService {
     /** 기관별 지금 회차의 최신 판정(기관 자료가 넘어간 회차는 뺀다 — 화면은 그 기관을 '기록 없음'으로 센다). */
     @Transactional(readOnly = true)
     public Map<String, Object> current(String empNo) {
+        Map<String, Object> out = new LinkedHashMap<String, Object>();
+        out.put("items", currentItems());
+        out.put("can_edit", canJudge(empNo));
+        out.put("today", Times.todayKst());
+        return out;
+    }
+
+    /**
+     * current() 의 items — 사번 없이(예상 공고일 알림 판정·훑기용, NEXT 120 ⑥). 판정 규칙은 한 벌이다.
+     * ⚠️ 같은 클래스 안에서 부르면 프록시를 거치지 않아 아래 @Transactional 은 효과가 없다 — 바깥(호출하는 서비스·컨트롤러)이 트랜잭션을 잡을 때만 그 안에서 돈다(security C8).
+     */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> currentItems() {
         List<Map<String, Object>> items = new ArrayList<Map<String, Object>>();
         Set<String> seen = new HashSet<String>();
         for (NoticeRoundView v : mapper.selectOpenCurrent()) {
@@ -103,11 +116,7 @@ public class NoticeRoundService {
             }
             items.add(currentItem(v, true));
         }
-        Map<String, Object> out = new LinkedHashMap<String, Object>();
-        out.put("items", items);
-        out.put("can_edit", canJudge(empNo));
-        out.put("today", Times.todayKst());
-        return out;
+        return items;
     }
 
     private static Map<String, Object> currentItem(NoticeRoundView v, boolean closed) {

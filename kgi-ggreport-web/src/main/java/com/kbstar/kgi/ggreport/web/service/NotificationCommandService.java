@@ -99,6 +99,23 @@ public class NotificationCommandService {
         return create(recipient, kind, content, institutionId, null, null, null, null);
     }
 
+    /**
+     * 정해진 아이디로 넣는다(1회 알림 — NEXT 120 ⑥). 같은 아이디면 DuplicateKeyException — 부르는 쪽이 '이미 보냄'으로 센다.
+     * 시스템 쪽지 전용이다: package-private 으로 두고 보낸 사람은 {@link #SYSTEM_SENDER} 로 고정한다.
+     * ⚠️ 컨트롤러·DTO 에서 아이디를 받는 경로를 만들지 않는다(security C6).
+     */
+    Notification createFixed(String notificationId, String recipient, String kind, String content) {
+        Notification n = new Notification();
+        n.setNotificationId(notificationId);
+        n.setRecipient(recipient);
+        n.setKind(kind);
+        n.setContent(content);
+        n.setCreatedAt(Times.nowIso());
+        n.setSender(SYSTEM_SENDER);
+        notifications.insert(n);
+        return n;
+    }
+
     public Notification create(String recipient, String kind, String content,
                                String institutionId, String taskId, String link,
                                Integer stage, String sender) {

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 예상 공고일 알림(NEXT 120 ⑥). ANSI 문장(양쪽 방언 공통). 조회는 flushCache(시험이 JdbcTemplate 으로 값을 바꾼다). -->
+<mapper namespace="com.kbstar.kgi.ggreport.web.mapper.NoticeDueMapper">
+
+  <!-- 진행 상태 건 + 기관 날짜 + 입찰 대상. 상태 목록 = PrepStage5.OPEN_STATES(바꾸면 둘 다). -->
+  <select id="selectCandidates" resultType="NoticeDueRow" flushCache="true">
+    SELECT p.BID_CASE_ID, p.INSTITUTION_ID, p.STATE_CD, p.CONFIRMED_BY, p.OPENED_AT,
+           i.NAME_KO AS INSTITUTION_NAME, i.CONTRACT_END, i.CONTRACT_END_CONFIRMED, i.LAST_BID, i.TERM,
+           bc.BID_SUBJECT_CD
+      FROM BID_PREP p
+      JOIN INSTITUTIONS i ON i.INSTITUTION_ID = p.INSTITUTION_ID
+      LEFT JOIN BID_CASES bc ON bc.BID_CASE_ID = p.BID_CASE_ID
+     WHERE p.STATE_CD IN ('CONFIRMED','OPEN_PENDING','IN_PROGRESS','APPROVAL_PENDING','WRITABLE','WRITING')
+     ORDER BY p.INSTITUTION_ID, p.BID_CASE_ID
+  </select>
+
+  <!-- 살아 있는 목표(최대 REV 의 ACTION_CD 가 CANCEL 아님)의 구분 — BidTargetMapper.xml 의 latest 와 같은 조건. -->
+  <select id="selectGoalTags" resultType="NoticeDueTag" flushCache="true">
+    SELECT b.INSTITUTION_ID, b.BID_CASE_ID, b.TAG_CD, b.BID_SUBJECT_CD
+      FROM INST_BID_TARGET b
+     WHERE b.KIND_CD = 'GOAL' AND b.ACTION_CD &lt;&gt; 'CANCEL'
+       AND NOT EXISTS (SELECT 1 FROM INST_BID_TARGET n
+                        WHERE n.INSTITUTION_ID = b.INSTITUTION_ID AND n.TARGET_NO = b.TARGET_NO AND n.REV_NO &gt; b.REV_NO)
+  </select>
+</mapper>
