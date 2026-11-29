@@ -112,7 +112,24 @@ public class NoticeTextTest {
     }
 
     @Test
-    public void 마감이_지났으면_TIMEOUT() throws Exception {
+    public void 고르지_않은_항목도_합계_상한에_걸린다() throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (ZipOutputStream z = new ZipOutputStream(out)) {
+            z.putNextEntry(new ZipEntry("BinData/x.bin"));
+            byte[] zeros = new byte[1024 * 1024];
+            for (long i = 0; i <= NoticeText.TOTAL_MAX / zeros.length + 1; i++) z.write(zeros);
+            z.closeEntry();
+            z.putNextEntry(new ZipEntry("Contents/section0.xml"));
+            z.write(sec(p("글")).getBytes(StandardCharsets.UTF_8));
+            z.closeEntry();
+        }
+        byte[] data = out.toByteArray();
+        assertTrue("압축 후 작아야 한다: " + data.length, data.length < 4 * 1024 * 1024);
+        assertEquals(NoticeText.TOO_LARGE, NoticeText.extract("hwpx", data, dl()).getStatus());
+    }
+
+    @Test
+    public void 마감이_지났으면_TIMEOUT()throws Exception {
         byte[] data = zip(new String[]{"Contents/section0.xml"}, new String[]{sec(p("글"))});
         assertEquals(NoticeText.TIMEOUT, NoticeText.extract("hwpx", data, System.nanoTime() - 1).getStatus());
     }

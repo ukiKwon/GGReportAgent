@@ -122,7 +122,16 @@ public final class NoticeText {
                 } else if ("word/document.xml".equals(n)) {
                     order = 0;
                 }
-                if (order == null) continue;
+                if (order == null) {
+                    // 고르지 않은 항목도 다음 항목으로 넘어갈 때 ZipInputStream 이 끝까지 푼다 — 합계·마감에 넣으며 버린다
+                    int d;
+                    while ((d = in.read(buf)) > 0) {
+                        total += d;
+                        if (total > TOTAL_MAX) throw new TooBig();
+                        check(dl);
+                    }
+                    continue;
+                }
                 ByteArrayOutputStream xml = new ByteArrayOutputStream();
                 int r;
                 while ((r = in.read(buf)) > 0) {
