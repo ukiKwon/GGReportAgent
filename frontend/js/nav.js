@@ -94,13 +94,13 @@
   nav.CATEGORIES = [
     { id: HOME_CAT, title: '시작화면', headOnly: true, items: [   // headOnly = 사이드바에 그리지 않는다(app.drawNav가 거른다). 권한·탭·pruneTabs 판정은 이 항목으로 한다
       soon('', '시작화면', '', '', false, HOME_ID, HOME_ROLES, 'map', true)] },
-    // 소제목 순서 = 대시보드 → 기관 → 입찰 공고(사용자 11-23). soloSubs: 대시보드처럼 항목이 하나인 소제목도 그린다(showSubs의 '각 2개 이상' 규칙 면제).
-    { id: 'scan', title: '기관·입찰 현황', subs: ['대시보드', '기관', '입찰 공고'], soloSubs: true, items: [
-      soon('대시보드', '입찰 현황판', '', '', false, DASH_ID, undefined, 'map', true),
+    // 영업 흐름 순서 = 입찰 공고 → 목표 기관 → 기관(사용자 11-29, 영업팀 피드백 — 11-23 순서(대시보드 → 기관 → 입찰 공고)를 뒤집음). soloSubs: '목표 기관'처럼 항목이 하나인 소제목도 그린다(showSubs의 '각 2개 이상' 규칙 면제).
+    { id: 'scan', title: '기관·입찰 현황', subs: ['입찰 공고', '목표 기관', '기관'], soloSubs: true, items: [
+      soon('목표 기관', '입찰 현황판', '', '', false, DASH_ID, undefined, 'map', true),   // 옛 소제목 '대시보드' → '목표 기관'(11-29). id·key는 그대로
       soon('기관', '기관 사업계획', '', '', false, PLANS_ID, undefined, 'map', true, PLANS_TEAMS),   // 실제 화면(plans.js) — 배지 없음, 노출 = map 키 AND 영업팀·전산팀(디자이너·마스터 포함). front = 구현 항목(전국 지역별)보다 앞
       live('기관', '전국 지역별', 'regions'),
       live('입찰 공고', '예상 공고현황', 'map'),   // 옛 '전국 지도' — 화면·키(map)·id는 그대로, 이름만 바뀌어 입찰 공고로 옮김(사용자 11-23) (11-25 '예상 공고현황' — 지도는 아직 공고 전인 기관의 예상 시기만)
-      soon('입찰 공고', '입찰 공고 현황', '', '', false, NOTICE_ID, undefined, 'map'),   // 실제 화면(dashboard.js, #notice-root) — 배지 없음, 노출은 입찰 현황판과 같이 서버 map 키 전원(11-09 타팀 공유)
+      soon('입찰 공고', '입찰 공고 현황', '', '', false, NOTICE_ID, undefined, 'map', true),   // 실제 화면(dashboard.js, #notice-root) — 배지 없음, 노출은 입찰 현황판과 같이 서버 map 키 전원(11-09 타팀 공유). front = 같은 소제목의 예상 공고현황(구현 항목)보다 앞(11-29 흐름 순서: 공고 현황 → 예상 공고현황)
       Object.assign(soon('입찰 공고', '공고 자동 수집', undefined, '', false, COLLECT_NOTICE_ID, COLLECT_NOTICE_ROLES), { allowMaster: true })] },   // 준비중 배지 — 전산팀·전산팀장·관리자(사용자 11-23)
     // 소제목 '제안 준비'·'연관 업무'는 항목이 하나씩이지만 soloSubs로 그린다(사용자 11-27). 둘 다 보여야 그려지므로 '이사회 자료 작성'만 보이는 재무·디자이너·마스터에게는 소제목 없이 항목만 나온다.
     // 협약준비 단위 task는 메뉴 없이 제안 준비 현황 → 기관 상세 단계에서 진행한다(사용자 11-24).

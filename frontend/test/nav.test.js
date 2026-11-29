@@ -72,7 +72,7 @@ test('협약·관계 관리: 영업 계열·마스터 + 협약 성과 관리 때
 test('둘러보기(역할 없음): 입찰 현황판·입찰 공고 현황(서버 map 키 전원)·지도·지역별만, 그 밖의 준비중 없음', function () {
   const built = nav.build(GUEST, { role: '' });
   assert.deepStrictEqual(ids(built), ['scan']);
-  assert.deepStrictEqual(items(built, 'scan').map(function (i) { return i.id; }), ['soon:현황판', 'regions', 'map', 'soon:입찰 공고 현황']);
+  assert.deepStrictEqual(items(built, 'scan').map(function (i) { return i.id; }), ['soon:입찰 공고 현황', 'map', 'soon:현황판', 'regions']);   // 입찰 공고 → 목표 기관 → 기관(11-29)
 });
 
 test('비영업 팀: 구현 화면 + 예외(이사회 부의·pending 키) 외 준비중은 없다', function () {
@@ -110,7 +110,7 @@ test('이사회 부의는 영업 추진 준비 > 연관 업무 아래"구현 예
   assert.ok(!items(built, 'scan').some(function (i) { return i.id === 'soon:이사회 자료'; }));
   assert.strictEqual(items(built, 'relate')[0].tag, '준비중');
   assert.deepStrictEqual(items(built, 'scan').map(function (i) { return i.label; }),
-    ['입찰 현황판', '기관 사업계획', '전국 지역별', '예상 공고현황', '입찰 공고 현황']);
+    ['입찰 공고 현황', '예상 공고현황', '입찰 현황판', '기관 사업계획', '전국 지역별']);
 });
 
 test('showSubs: 영업팀은 scan·plan(소제목 2개, 11-27)·manage·tools true, 평평한 relate·시스템 관리는 false, 예산팀 제안서 작성·관리·둘러보기 기관·입찰 현황은 false', function () {
@@ -223,7 +223,7 @@ test('3단 구조: 대분류 7개 이름·소속(시작화면 단독 + 정의 �
      'relate:협약·관계 관리', 'tools:공통 도구', 'apprbox:결재함', 'sys:시스템 관리']);
   const by = {};
   nav.CATEGORIES.forEach(function (c) { by[c.id] = c.items.map(function (i) { return (i.sub || '') + '>' + i.label; }); });
-  assert.deepStrictEqual(by.scan, ['대시보드>입찰 현황판', '기관>기관 사업계획', '기관>전국 지역별', '입찰 공고>예상 공고현황',
+  assert.deepStrictEqual(by.scan, ['목표 기관>입찰 현황판', '기관>기관 사업계획', '기관>전국 지역별', '입찰 공고>예상 공고현황',
     '입찰 공고>입찰 공고 현황', '입찰 공고>공고 자동 수집']);
   assert.deepStrictEqual(by.plan, ['제안 준비>제안 준비 현황', '연관 업무>이사회 자료 작성']);   // 협약준비 task 21칸은 메뉴에서 삭제(11-24)
   assert.deepStrictEqual(by.manage, ['진행·작성>제안서 진행 현황', '진행·작성>작업함', '진행·작성>제안팀 구성·배정',
@@ -496,7 +496,7 @@ test('nav.teamIn 경계: 공백 낀 소속은 보이고, 다른 팀·직급만 �
 test('기관 사업계획: 전산팀은 기관 분류에 현황판·지도·지역별·사업계획·공고 현황이 보이고 다른 준비중은 없다', function () {
   const built = nav.build(ALL_ON, { role: '전산팀' });
   assert.deepStrictEqual(items(built, 'scan').map(function (i) { return i.label; }),
-    ['입찰 현황판', '기관 사업계획', '전국 지역별', '예상 공고현황', '입찰 공고 현황', '공고 자동 수집']);
+    ['입찰 공고 현황', '예상 공고현황', '공고 자동 수집', '입찰 현황판', '기관 사업계획', '전국 지역별']);
   assert.strictEqual(nav.PLANS_ID, 'soon:기관 사업계획');
 });
 
@@ -551,15 +551,60 @@ test('공고 자동 수집: 전산팀·전산팀장·관리자(마스터)에게�
   assert.ok(find({ role: '', master: true }), '관리자는 역할과 무관하게 보인다');
 });
 
-test('기관·입찰 현황 소제목: 대시보드 → 기관 → 입찰 공고 순, 항목이 하나뿐인 대시보드도 소제목이 켜진다(soloSubs, 11-23)', function () {
+test('기관·입찰 현황 소제목: 입찰 공고 → 목표 기관 → 기관 순(영업 흐름, 11-29), 항목이 하나뿐인 목표 기관도 소제목이 켜진다(soloSubs, 11-23)', function () {
   const built = nav.build(ALL_ON, { role: '영업팀' });
   const scan = built.filter(function (c) { return c.id === 'scan'; })[0];
   assert.strictEqual(scan.showSubs, true);
   assert.deepStrictEqual(scan.items.map(function (i) { return i.sub + '>' + i.label; }),
-    ['대시보드>입찰 현황판', '기관>기관 사업계획', '기관>전국 지역별',
-     '입찰 공고>예상 공고현황', '입찰 공고>입찰 공고 현황']);
+    ['입찰 공고>입찰 공고 현황', '입찰 공고>예상 공고현황',
+     '목표 기관>입찰 현황판', '기관>기관 사업계획', '기관>전국 지역별']);
   const map = scan.items.filter(function (i) { return i.id === 'map'; })[0];
   assert.strictEqual(map.key, 'map');
   assert.strictEqual(map.label, '예상 공고현황');
   assert.strictEqual(nav.build(ALL_ON, { role: '예산팀' }).filter(function (c) { return c.id === 'plan'; })[0].showSubs, false);
+});
+
+// ── 11-29 영업 흐름 순서(영업팀 피드백): 입찰 공고 → 목표 기관 → 기관. id·key·권한 판정은 그대로, 순서만 바뀐다 ──
+function scanLabels(ctx, v) {
+  return items(nav.build(v || ALL_ON, ctx), 'scan').map(function (i) { return i.label; });
+}
+function sameSet(a, b) { assert.deepStrictEqual(a.slice().sort(), b.slice().sort()); }
+
+test('기관·입찰 현황 순서(11-29): 영업팀·팀장·부장은 입찰 공고 현황 → 예상 공고현황 → 입찰 현황판 → 기관 사업계획 → 전국 지역별, 공고 자동 수집은 없다', function () {
+  ['영업팀', '영업팀장', '영업부장'].forEach(function (role) {
+    assert.deepStrictEqual(scanLabels({ role: role }),
+      ['입찰 공고 현황', '예상 공고현황', '입찰 현황판', '기관 사업계획', '전국 지역별'], role);
+  });
+});
+
+test('기관·입찰 현황 순서(11-29): 전산팀·전산팀장·관리자만 공고 자동 수집이 입찰 공고 소제목 맨 끝에 더 보인다', function () {
+  const want = ['입찰 공고 현황', '예상 공고현황', '공고 자동 수집', '입찰 현황판', '기관 사업계획', '전국 지역별'];
+  assert.deepStrictEqual(scanLabels({ role: '전산팀' }), want);
+  assert.deepStrictEqual(scanLabels({ role: '전산팀장' }), want);
+  assert.deepStrictEqual(scanLabels({ role: '', master: true }), want);
+});
+
+test('기관·입찰 현황 순서(11-29): 디자이너·재무·역할 없음은 보이는 항목의 집합이 변경 전과 같다(순서만 바뀜)', function () {
+  sameSet(scanLabels({ role: '디자이너' }), ['입찰 현황판', '기관 사업계획', '전국 지역별', '예상 공고현황', '입찰 공고 현황']);
+  ['예산팀', '예산팀장'].forEach(function (role) {   // build 단계: 기관 사업계획(영업팀·전산팀 한정)만 빠진다. 실제 사이드바는 ROLE_CATS가 scan 자체를 숨긴다
+    sameSet(scanLabels({ role: role }), ['입찰 현황판', '전국 지역별', '예상 공고현황', '입찰 공고 현황']);
+  });
+  sameSet(scanLabels({ role: '' }, GUEST), ['입찰 현황판', '전국 지역별', '예상 공고현황', '입찰 공고 현황']);
+  assert.deepStrictEqual(scanLabels({ role: '' }, GUEST), ['입찰 공고 현황', '예상 공고현황', '입찰 현황판', '전국 지역별']);
+});
+
+test('기관·입찰 현황(11-29): 소제목 순서·입찰 현황판 소속·고정 id', function () {
+  const scanDef = nav.CATEGORIES.filter(function (c) { return c.id === 'scan'; })[0];
+  assert.deepStrictEqual(scanDef.subs, ['입찰 공고', '목표 기관', '기관']);
+  assert.strictEqual(nav.DASH_ID, 'soon:현황판');
+  assert.strictEqual(nav.NOTICE_ID, 'soon:입찰 공고 현황');
+  const dash = scanDef.items.filter(function (i) { return i.id === nav.DASH_ID; })[0];
+  assert.strictEqual(dash.sub, '목표 기관');
+  assert.strictEqual(dash.withKey, 'map');
+  assert.strictEqual(dash.front, true);
+  const notice = scanDef.items.filter(function (i) { return i.id === nav.NOTICE_ID; })[0];
+  assert.strictEqual(notice.front, true);   // 같은 소제목의 예상 공고현황(구현 항목)보다 앞
+  // 소제목마다 한 묶음으로 이어진다(app.drawNav가 sub가 바뀔 때 묶음을 나눈다 — 같은 sub가 흩어지면 소제목이 두 번 그려진다)
+  const subs = items(nav.build(ALL_ON, { role: '전산팀' }), 'scan').map(function (i) { return i.sub; });
+  assert.deepStrictEqual(subs.filter(function (s, n) { return n === 0 || subs[n - 1] !== s; }), ['입찰 공고', '목표 기관', '기관']);
 });

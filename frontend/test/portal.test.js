@@ -518,7 +518,7 @@ test('nav 시작화면: 첫 분류 단독 항목(headOnly — 사이드바에는
   });
   assert.ok(!nav.build(ALL_ON, { role: '영업팀', master: true }).some(function (c) { return c.id === 'home'; }));
   assert.ok(!nav.build(Object.assign({}, ALL_ON, { map: false }), { role: '영업팀' }).some(function (c) { return c.id === 'home'; }));
-  assert.ok(nav.build(ALL_ON, { role: '영업팀' }).some(function (c) { return c.id === 'scan' && items([c], 'scan')[0].id === nav.DASH_ID; }));   // 입찰 현황판은 메뉴에 그대로
+  assert.ok(nav.build(ALL_ON, { role: '영업팀' }).some(function (c) { return c.id === 'scan' && items([c], 'scan').some(function (i) { return i.id === nav.DASH_ID; }); }));   // 입찰 현황판은 메뉴에 그대로(순서는 11-29부터 입찰 공고 뒤라 맨 앞이 아니다)
   assert.strictEqual(nav.screenName(nav.HOME_ID, 'soon:이사회 자료'), null);                    // 접근 이력 기록 안 함(soon: 항목)
 });
 test('nav.accordionOf: 단독 항목은 null, 그 밖은 categoryOf와 같다 — 시작화면이 다른 분류의 열림을 닫지 않는다', function () {

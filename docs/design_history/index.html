@@ -203,6 +203,7 @@
   <a href="#c148">148 랜딩 'AI·자동화' 개편 — 장면별 상태 칩·수익성 분석표 장면·업무 흐름 4묶음</a>
   <a href="#c149">149 옆줄 상자 남은 2곳 모서리 · 랜딩 값 이동 위치 보정 · 단계 덧말 읽는 법</a>
   <a href="#c150">150 제안 준비 현황 — 담당 미정 기관을 부서 작업에(우리 팀원이 시작했으면 팀 작업에도)</a>
+  <a href="#c151">151 왼쪽 메뉴 — '기관·입찰 현황' 안 순서를 영업 흐름대로(입찰 공고 → 목표 기관 → 기관)</a>
 </nav>
 
 <section class="ch" id="c1">
@@ -2936,6 +2937,25 @@
 <p style="font-size:12px;margin:0 0 6px">• 담당 미정 기관: [부서 작업]에 모두 나오고, 시작한 사람이 우리 팀이면 [팀 작업]에도 나옴. 다른 팀의 [팀 작업]에는 없음.</p>
 <p style="font-size:12px;margin:0 0 6px">• 팀 작업 안내: "팀 작업에는 우리 팀이 담당이거나 우리 팀원이 시작한 기관이 나옵니다. 그 밖의 담당 미정 기관은 부서 작업에서 봅니다." / 부서 작업 안내: "부서 작업에는 담당 미정인 기관도 함께 나옵니다."</p>
 <p style="font-size:12px;margin:0">• 빈 부서 작업: "부서에 제안 사전준비를 시작한 기관이 없습니다. 입찰 현황판에서 목표 기관을 고르고 [제안 사전준비]를 누르면 여기에 나타납니다." + [입찰 현황판 열기]</p></div></div></div>
+</div>
+</section>
+
+<section class="ch" id="c151">
+<h2>151 왼쪽 메뉴 — '기관·입찰 현황' 안 순서를 영업 흐름대로(입찰 공고 → 목표 기관 → 기관) (2026-11-29)</h2>
+<div class="why">왜: 영업팀 피드백 — "입찰 공고를 확인하고, 목표 기관을 정하고, 제안 준비를 시작하고, 과제를 수행하는" 흐름이 왼쪽 메뉴에서 위아래로 오가 난잡해 보였다. 공고 확인(입찰 공고 현황)이 묶음 맨 아래, 목표 기관(입찰 현황판)이 맨 위에 있었기 때문이다. 사용자 11-29 A안(묶음은 그대로, 묶음 안 순서만) — 소제목 '대시보드'는 화면 안의 말('올해 목표 기관')에 맞춰 '목표 기관'으로 바꿨다. 메뉴 id·화면 주소·권한은 그대로. 시안: docs/design/2026-11-29_메뉴순서_시안.html</div>
+<div class="ba">
+<div class="col before"><header>전</header><div class="body"><div class="mock">
+<p style="font-size:12px;margin:0 0 6px"><b>기관·입찰 현황</b></p>
+<p style="font-size:12px;margin:0 0 6px">대시보드 — 입찰 현황판 ②</p>
+<p style="font-size:12px;margin:0 0 6px">기관 — 기관 사업계획 · 전국 지역별</p>
+<p style="font-size:12px;margin:0 0 6px">입찰 공고 — 예상 공고현황 · 입찰 공고 현황 ①</p>
+<p style="font-size:12px;margin:0">읽는 길: 맨 아래(①) → 맨 위(②)로 올라갔다가 → 아래 묶음의 제안 준비 현황(③) → 제안서 진행 현황(④)</p></div></div></div>
+<div class="col after"><header>후</header><div class="body"><div class="mock">
+<p style="font-size:12px;margin:0 0 6px"><b>기관·입찰 현황</b></p>
+<p style="font-size:12px;margin:0 0 6px">입찰 공고 — 입찰 공고 현황 ① · 예상 공고현황 (· 공고 자동 수집[준비중, 전산·관리자])</p>
+<p style="font-size:12px;margin:0 0 6px">목표 기관 — 입찰 현황판 ②</p>
+<p style="font-size:12px;margin:0 0 6px">기관 — 기관 사업계획 · 전국 지역별</p>
+<p style="font-size:12px;margin:0">읽는 길: ① → ② → ③ → ④ 위에서 아래로만. 번호는 설명용이고 실제 메뉴에는 없다.</p></div></div></div>
 </div>
 </section>
 

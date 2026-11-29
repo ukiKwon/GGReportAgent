@@ -37,23 +37,23 @@ test('nav 노출(사전준비): 영업팀·영업팀장·영업부장 예, 디�
   });
 });
 
-test('nav 노출(입찰 현황판): 고정 id soon:현황판, 서버 map 키가 켜진 사람 전원에게 보이고 배지 없음, 기관 소분류 맨 앞', function () {
+test('nav 노출(입찰 현황판): 고정 id soon:현황판, 서버 map 키가 켜진 사람 전원에게 보이고 배지 없음, 목표 기관 소제목 안 맨 앞(11-29: 입찰 공고 → 목표 기관 → 기관)', function () {
   assert.strictEqual(nav.DASH_ID, 'soon:현황판');
   ['영업팀', '영업팀장', '영업부장', '디자이너', '전산팀', '예산팀', '예산팀장', ''].forEach(function (role) {
     const it = find(ALL_ON, { role: role }, nav.DASH_ID);
     assert.ok(it, role || '(역할 없음)');
     assert.strictEqual(nav.badgeOf(it), '');
     assert.strictEqual(it.label, '입찰 현황판');
-    assert.strictEqual(it.sub, '대시보드');
+    assert.strictEqual(it.sub, '목표 기관');
   });
   assert.ok(find(ALL_ON, { role: '영업팀', master: true }, nav.DASH_ID));
   // map 키가 꺼지면 사라진다(권한은 서버가 정한다)
   assert.strictEqual(find(Object.assign({}, ALL_ON, { map: false }), { role: '영업팀' }, nav.DASH_ID), null);
-  // 기관 소분류의 맨 앞(구현 항목 전국 지도보다 앞)
+  // 소제목 순서가 입찰 공고(공고 현황·예상 공고현황) → 목표 기관(현황판) → 기관(사업계획·지역별)이라 영업팀에서는 세 번째 항목이다
   const scan = nav.build(ALL_ON, { role: '영업팀' }).filter(function (c) { return c.id === 'scan'; })[0].items;
-  assert.strictEqual(scan[0].id, nav.DASH_ID);
-  assert.strictEqual(scan[0].front, true);
-  assert.strictEqual(scan[1].id, nav.PLANS_ID);
+  assert.strictEqual(scan[2].id, nav.DASH_ID);
+  assert.strictEqual(scan[2].front, true);
+  assert.strictEqual(scan[3].id, nav.PLANS_ID);
   // 접근 이력은 기록하지 않는다(서버 메뉴 키 꼴이 아니다)
   assert.strictEqual(nav.screenName(nav.DASH_ID, 'soon:이사회 자료'), null);
 });
