@@ -712,6 +712,22 @@ test('거르기 \'NEW\'는 정확 일치 — 옛 REGAIN 줄은 걸리지 않는�
   assert.deepStrictEqual(kbb.filterRows(g, { tag: 'NEW' }).map(function (x) { return x.id; }), ['IA']);
 });
 
+test('mount 재호출(qa 11-29 P2-1): 같은 호스트면 draft·sel·탭·거르기를 지키고 리스너를 다시 달지 않는다 — 다른 호스트·unmount 뒤는 새로 시작', function () {
+  const K = src('js/kbboard.js'), a = K.indexOf('kbb.mount = function (el) {'), b = K.indexOf('kbb.refresh = function', a);
+  const m = K.slice(a, b);
+  const ia = m.indexOf('if (host === el && host.querySelector'), ib = m.indexOf('if (host) kbb.unmount();');
+  assert.ok(ia > 0 && ib > ia);                                   // 같은 호스트 분기가 unmount 앞에 있다
+  const early = m.slice(ia, ib);
+  assert.ok(early.indexOf("host.querySelector('#hb-root')") > 0);  // 뼈대가 살아 있을 때만
+  assert.ok(/refreshData\(\);\s*loadProgress\(\);\s*loadGoals\(\);/.test(early) && /\n\s*return;\s*\n\s*\}/.test(early));   // 자료만 새로 고치고 끝
+  assert.ok(!/gs\.(draft|sel|selMsg|tab|f)\s*=|addEventListener|innerHTML/.test(early));                                  // 상태 초기화·리스너 추가·뼈대 덮어쓰기 없음
+  const rest = m.slice(ib);                                       // 다른 호스트·unmount 뒤(host === null)는 기존대로 초기화
+  assert.ok(rest.indexOf('gs.draft = {};') > 0 && rest.indexOf('gs.sel = tc.newSel();') > 0 && rest.indexOf("beforeunload") > 0);
+  // unmount는 host를 null로 만들어 다음 mount가 새 시작이 되게 한다
+  const u = K.slice(K.indexOf('kbb.unmount = function'));
+  assert.ok(u.indexOf('gs.draft = {};') > 0 && u.indexOf('host = null;') > 0);
+});
+
 test('index.html: 요약 띠·표·구분 칩·메뉴 CSS가 규격(6-B)대로 — 새 변수 0개, 칩 24px, 행 40px', function () {
   const html = src('index.html');
   const a = html.indexOf('/* 국민은행 상태 현황판(kbboard.js) 시작'), b = html.indexOf('/* 국민은행 상태 현황판 끝 */');

@@ -3917,6 +3917,15 @@
 
   kbb.mount = function (el) {
     if (!el) return;
+    if (host === el && host.querySelector && host.querySelector('#hb-root')) {
+      // 같은 호스트로 다시 부름(탭 전환·메뉴 이동 뒤 돌아옴) — 저장 전 변경(draft)·고른 줄·탭·거르기를 지키고 자료만 새로 고친다.
+      // 같은 호스트 재mount(탭 전환) — 상태를 지킨다. [×] 닫기는 app.js가 kbboard.unmount를 부를 때만 새로 시작한다(지금은 버릴 변경이 있을 때만 부름 — 42에 '닫으면 늘 unmount' 요청함, 11-29).
+      refreshData();
+      loadProgress();
+      loadGoals();
+      if (root.noticerec && root.noticerec.ensure) root.noticerec.ensure();
+      return;
+    }
     if (host) kbb.unmount();
     host = el;
     ac = typeof AbortController === 'function' ? new AbortController() : null;
