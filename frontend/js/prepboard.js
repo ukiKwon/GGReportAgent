@@ -43,12 +43,13 @@
     scopeDept: '부서 작업',
     scopeNote: '팀 작업에는 우리 팀이 담당이거나 우리 팀원이 시작한 기관이 나옵니다. 그 밖의 담당 미정 기관은 부서 작업에서 봅니다.',
     scopeNoteDept: '부서 작업에는 담당 미정인 기관도 함께 나옵니다.',
-    teamUnresolved: '상위 결재자(소속 팀장)가 지정되지 않아 팀 작업에 내가 담당한 기관만 나옵니다. 시스템 관리자에게 상위 결재자 지정을 요청하세요.',
+    teamUnresolved: '상위 결재자(소속 팀장)가 지정되지 않아 팀 작업에 내가 담당하거나 시작한 기관만 나옵니다. 시스템 관리자에게 상위 결재자 지정을 요청하세요.',
     emptyMine: '내가 제안 확정했거나 담당한 기관이 없습니다. 입찰 현황판에서 올해 목표 기관을 고르고 표 위 [제안 사전준비]를 누르면 여기에 나타납니다.',
     emptyTeam: '우리 팀이 담당이거나 시작한 기관이 없습니다. 그 밖의 담당 미정 기관은 부서 작업에서 봅니다.',
     emptyTeamSolo: '내가 담당하거나 시작한 기관이 없습니다. 그 밖의 담당 미정 기관은 부서 작업에서 봅니다.',
     emptyDept: '부서에 제안 사전준비를 시작한 기관이 없습니다. 입찰 현황판에서 목표 기관을 고르고 [제안 사전준비]를 누르면 여기에 나타납니다.',
     seeMine: '내 작업 보기',
+    seeDept: '부서 작업 보기',
     seeTeam: '팀 작업 보기',
     clearQ: '검색 지우기',
     openMap: '입찰 현황판 열기',
@@ -59,7 +60,7 @@
     noAssignee: '담당 미정',
     saving: '저장 중…',
     infoStart: '칸을 고르면 체크한 날과 사람이 여기에 보입니다.',
-    infoNoView: '이 기관의 상세는 볼 수 없습니다. 상세는 담당자와 영업팀장·영업부장이 봅니다.',
+    infoNoView: '이 기관의 상세는 볼 수 없습니다. 상세는 담당자와 그 팀의 영업팀장, 영업부장이 봅니다.',
     infoNotMine: '체크는 이 기관의 담당 영업만 합니다.',
     infoAuto: '사전준비 과제에서 시스템이 채웁니다.',
     infoAutoProposal: '디자이너 작업 결과로 시스템이 채웁니다.',
@@ -305,11 +306,11 @@
     return '기관 <b>' + Number(m.shown) + '</b>곳' + (m.filtered ? ' 중 <b>' + Number(m.total) + '</b>곳' : '');
   };
   // 빈 표 안내 → null(표를 그린다) | { kind, text, actions:[{act,label}] }. f: { q, scope, teamResolved }
-  // act: map(입찰 현황판 열기 — act 이름은 옛 것) · scope-mine · scope-team(범위 바꿔 다시 불러옴) · clearq(검색어만 지움, 범위 유지)
+  // act: map(입찰 현황판 열기 — act 이름은 옛 것) · scope-mine · scope-dept · scope-team(범위 바꿔 다시 불러옴) · clearq(검색어만 지움, 범위 유지)
   pb.emptyModel = function (total, shown, f) {
     const scope = f && pb.scopeValid(f.scope) ? f.scope : 'mine';
     if (total === 0) {
-      if (scope === 'team') return { kind: 'none', text: f && f.teamResolved === false ? T.emptyTeamSolo : T.emptyTeam, actions: [{ act: 'scope-mine', label: T.seeMine }] };
+      if (scope === 'team') return { kind: 'none', text: f && f.teamResolved === false ? T.emptyTeamSolo : T.emptyTeam, actions: [{ act: 'scope-dept', label: T.seeDept }] };
       if (scope === 'dept') return { kind: 'none', text: T.emptyDept, actions: [{ act: 'map', label: T.openMap }] };
       return { kind: 'none', text: T.emptyMine, actions: [{ act: 'map', label: T.openMap }, { act: 'scope-team', label: T.seeTeam }] };
     }
@@ -820,6 +821,7 @@
     else if (act === 'map') { if (B.hooks && B.hooks.openMap) B.hooks.openMap(); }
     else if (act === 'scope-mine') setScope('mine');
     else if (act === 'scope-team') setScope('team');
+    else if (act === 'scope-dept') setScope('dept');
     else if (act === 'clearq') { B.q = ''; B.pos = { r: 0, c: 0 }; const q = el('pb-q'); if (q) q.value = ''; paintTable(); }
   }
   function onKey(e) {

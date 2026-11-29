@@ -332,6 +332,10 @@ public class PrepBoardApiTest {
         assertNotNull(otherDept);
         assertFalse(otherDept.path("can_view").asBoolean());             // 확정자가 아닌 팀원은 못 연다 → 이름 가림(P3-4)
         assertTrue(otherDept.path("confirmed_by_name").isNull());
+        assertEquals(0, otherDept.path("assignee_names").size());       // security F2 — 담당자 이름 가림도 고정
+        for (JsonNode c : otherDept.path("cells")) {                      // 칸마다 체크한 사람 이름 가림 — AUTO 칸은 by_name 키 자체가 없다(NOTICE·MANUAL 칸만 키가 있다)
+            if (c.has("by_name")) { assertTrue(c.path("by_name").isNull()); }
+        }
         assertFalse(with.path("confirmed_by_name").isNull());   // 확정자 본인은 상세를 볼 수 있다
     }
 
@@ -999,6 +1003,8 @@ public class PrepBoardApiTest {
         assertEquals(0, dp.path("assignee_names").size());                 // 화면 '담당 미정'
         assertTrue(dp.path("can_view").asBoolean());                         // 확정됨은 영업부서 전원이 연다(11-11)
         assertFalse(row(d, pend).path("can_view").asBoolean());              // 개설 대기는 신청자·그 팀 팀장·부장만 — 눌리지 않는 글자
+        assertTrue("못 여는 개설 대기 줄은 확정자 이름을 가린다(security F1 11-29)", row(d, pend).path("confirmed_by_name").isNull());
+        assertFalse("열 수 있는 부장에게는 확정자 이름이 실린다", row(body(HEAD, "scope=dept"), pend).path("confirmed_by_name").isNull());
         assertEquals(0, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD='DASH_LIST_ROW' AND BID_CASE_ID IN (?, ?)", pre, pend));   // 시작 전 건은 건 줄 감사 대상 아님
         JsonNode mine = body(MEMBER, null);
         assertNotNull(row(mine, pre));
@@ -1046,6 +1052,18 @@ public class PrepBoardApiTest {
         JsonNode b = body(MEMBER, "scope=team");
         assertFalse(b.path("team_resolved").asBoolean());
         assertNull(row(b, open));
+    }
+
+    @Test
+    public void D53b_팀_판정이_실패해도_담당_미정_건은_본인이_확정한_것만_팀_작업에_있다() throws Exception {
+        String preOther = confirm(MEMBER2, "dobong");   // 다른 사람이 확정한 담당 미정 건
+        String preMine = confirm(MEMBER, INST);          // 본인이 확정한 담당 미정 건
+        jdbc.update("UPDATE USERS SET APPROVER_EMP_NO=? WHERE EMP_NO=?", HEAD, MEMBER);   // D53 과 같은 방식 — 팀 판정 실패
+        flushCache();
+        JsonNode b = body(MEMBER, "scope=team");
+        assertFalse(b.path("team_resolved").asBoolean());
+        assertNull(row(b, preOther));
+        assertNotNull(row(b, preMine));
     }
 
     @Test

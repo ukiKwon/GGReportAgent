@@ -315,6 +315,8 @@ public class PrepBoardServiceTest {
         // 사용자 11-27: 담당 미정(시작 전) 건은 부서 작업에 싣고, 확정자가 팀 사람이면 팀 작업에도 싣는다
         assertTrue(PrepBoardService.inScope("dept", scoped("CONFIRMED", "X", null), "A", none, none, null));
         assertTrue(PrepBoardService.inScope("dept", scoped("OPEN_PENDING", "X", null), "A", none, none, team));
+        assertTrue(PrepBoardService.inScope("dept", scoped("CONFIRMED", null, null), "A", none, none, team));       // 확정자 없는 담당 미정 건도 부서 작업에 있다
+        assertFalse(PrepBoardService.inScope("mine", scoped("CONFIRMED", null, null), "A", none, none, null));     // mine 은 확정자가 나일 때만 — 확정자 null 은 없다
         assertTrue(PrepBoardService.inScope("dept", scoped("CANCELLED", "X", null), "A", none, none, null));    // 시작 전 확정 취소(안 B)
         assertTrue(PrepBoardService.inScope("dept", scoped("CANCELLED", "X", "t"), "A", none, none, null));     // 시작 뒤 중단(기존)
         assertTrue(PrepBoardService.inScope("team", scoped("CONFIRMED", "X", null), "A", none, none, null));    // 부장의 team(제한 없음) = dept

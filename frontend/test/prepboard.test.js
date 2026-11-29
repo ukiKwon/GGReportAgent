@@ -248,7 +248,7 @@ test('scopeNoteText·liveText: 팀·부서일 때만 안내, team_resolved:false
   assert.strictEqual(pb.scopeNoteText('dept', true), pb.T.scopeNoteDept);
   assert.strictEqual(pb.scopeNoteText('dept', false), pb.T.scopeNoteDept, '부서는 team_resolved와 무관');
   const t = pb.scopeNoteText('team', false);
-  assert.ok(t.indexOf('상위 결재자(소속 팀장)가 지정되지 않아 팀 작업에 내가 담당한 기관만 나옵니다. 시스템 관리자에게 상위 결재자 지정을 요청하세요.') === 0 && t.indexOf(pb.T.scopeNote) > 0);
+  assert.ok(t.indexOf('상위 결재자(소속 팀장)가 지정되지 않아 팀 작업에 내가 담당하거나 시작한 기관만 나옵니다. 시스템 관리자에게 상위 결재자 지정을 요청하세요.') === 0 && t.indexOf(pb.T.scopeNote) > 0);
   assert.ok(pb.T.scopeNote.indexOf('그 밖의 담당 미정 기관은 부서 작업에서') > 0 && pb.T.scopeNote.indexOf('개설 승인') < 0 && pb.T.scopeNoteDept.indexOf('담당 미정') > 0);
   assert.strictEqual(pb.liveText('team', 12), '팀 작업, 기관 12곳');
   assert.strictEqual(pb.liveText('mine', 0), '내 작업, 기관 0곳');
@@ -265,10 +265,10 @@ test('countHtml·emptyModel·readOnlyAll', function () {
   assert.deepStrictEqual(pb.emptyModel(0, 0, {}), m0, '범위를 모르면 내 작업');
   const mt = pb.emptyModel(0, 0, { scope: 'team' });
   assert.strictEqual(mt.text, '우리 팀이 담당이거나 시작한 기관이 없습니다. 그 밖의 담당 미정 기관은 부서 작업에서 봅니다.');
-  assert.strictEqual(acts(mt), 'scope-mine:내 작업 보기');
+  assert.strictEqual(acts(mt), 'scope-dept:부서 작업 보기');
   const ms = pb.emptyModel(0, 0, { scope: 'team', teamResolved: false });
   assert.strictEqual(ms.text, '내가 담당하거나 시작한 기관이 없습니다. 그 밖의 담당 미정 기관은 부서 작업에서 봅니다.');
-  assert.strictEqual(acts(ms), 'scope-mine:내 작업 보기');
+  assert.strictEqual(acts(ms), 'scope-dept:부서 작업 보기');
   assert.strictEqual(pb.emptyModel(0, 0, { scope: 'team', teamResolved: true }).text, pb.T.emptyTeam, '결재선이 있으면 팀 문구');
   assert.strictEqual(pb.emptyModel(0, 0, { scope: 'dept', teamResolved: false }).text, pb.T.emptyDept, '부서는 team_resolved와 무관');
   const md = pb.emptyModel(0, 0, { scope: 'dept' });
@@ -788,7 +788,7 @@ test('범위 칩: 응답 scope가 눌림·안내 줄을 정하고, 칩을 누르
   await flush();
   assert.deepStrictEqual([e.pressed.mine, e.pressed.team, e.pressed.dept], ['false', 'true', 'false']);
   assert.strictEqual(e.note.hidden, false);
-  assert.ok(e.note.textContent.indexOf('상위 결재자(소속 팀장)가 지정되지 않아 팀 작업에 내가 담당한 기관만 나옵니다.') === 0);
+  assert.ok(e.note.textContent.indexOf('상위 결재자(소속 팀장)가 지정되지 않아 팀 작업에 내가 담당하거나 시작한 기관만 나옵니다.') === 0);
   assert.ok(ENV.box.innerHTML.indexOf('청주시') >= 0 && ENV.box.innerHTML.indexOf('진주시') >= 0, 'is_mine=false 줄도 그대로');
   ENV.L.click({ target: btnOf({ 'data-scope': 'mine' }) });
   assert.deepStrictEqual([e.pressed.mine, e.pressed.team, e.pressed.dept], ['true', 'false', 'false'], '누르자마자 눌린 모양');
@@ -832,9 +832,14 @@ test('빈 결과: 범위별 문구·단추가 그려지고, 단추로 범위를 
   assert.strictEqual(e.pressed.team, 'true');
   h.pend[1].res(scopeData('team', []));
   await flush();
-  assert.ok(ENV.box.innerHTML.indexOf('우리 팀이 담당이거나 시작한 기관이 없습니다.') >= 0 && ENV.box.innerHTML.indexOf('data-pb="scope-mine"') > 0 && ENV.box.innerHTML.indexOf('data-pb="map"') < 0);
-  ENV.L.click({ target: btnOf({ 'data-pb': 'scope-mine' }) });
-  h.pend[2].res(scopeData('mine', ['청주시']));
+  assert.ok(ENV.box.innerHTML.indexOf('우리 팀이 담당이거나 시작한 기관이 없습니다.') >= 0 && ENV.box.innerHTML.indexOf('data-pb="scope-dept"') > 0 && ENV.box.innerHTML.indexOf('부서 작업 보기') > 0 && ENV.box.innerHTML.indexOf('data-pb="scope-mine"') < 0 && ENV.box.innerHTML.indexOf('data-pb="map"') < 0);
+  ENV.L.click({ target: btnOf({ 'data-pb': 'scope-dept' }) });
+  assert.strictEqual(h.calls[2], '/prep-board?scope=dept', '빈 팀 작업의 단추는 부서 범위로 다시 조회');
+  assert.strictEqual(e.pressed.dept, 'true');
+  h.pend[2].res(scopeData('dept', []));
+  await flush();
+  ENV.L.click({ target: btnOf({ 'data-scope': 'mine' }) });
+  h.pend[3].res(scopeData('mine', ['청주시']));
   await flush();
   assert.ok(ENV.box.innerHTML.indexOf('청주시') >= 0);
   ENV.L.input({ target: { id: 'pb-q', value: '강남' } });
@@ -843,7 +848,7 @@ test('빈 결과: 범위별 문구·단추가 그려지고, 단추로 범위를 
   ENV.L.click({ target: btnOf({ 'data-pb': 'clearq' }) });
   assert.ok(ENV.box.innerHTML.indexOf('청주시') >= 0, '검색어를 지우면 표가 돌아온다');
   assert.strictEqual(e.pressed.mine, 'true', '범위는 그대로');
-  assert.strictEqual(h.calls.length, 3, '검색 지우기는 다시 부르지 않는다');
+  assert.strictEqual(h.calls.length, 4, '검색 지우기는 다시 부르지 않는다');
 }));
 
 // ── 범위 전환 경합(qa 11-24 P3-1·시험 공백) ──

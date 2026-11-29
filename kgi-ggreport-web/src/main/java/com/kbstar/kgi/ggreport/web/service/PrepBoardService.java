@@ -312,7 +312,8 @@ public class PrepBoardService {
             Map<String, PrepBoardCheck> ck = checks.containsKey(bid) ? checks.get(bid) : Collections.<String, PrepBoardCheck>emptyMap();
             boolean ended = PrepService.CANCELLED.equals(p.getStateCd());
             boolean canView = prep.boardCanSee(me, p);
-            boolean hideNames = ended && !canView;   // P3-4: 상세를 못 여는 끝난 건은 사람 이름 3종(확정자·담당자·체크자)을 모두 가린다. 사번은 원래 싣지 않는다.
+            boolean preStartRow = PrepService.CONFIRMED.equals(p.getStateCd()) || PrepService.OPEN_PENDING.equals(p.getStateCd());
+            boolean hideNames = !canView && (ended || preStartRow);   // P3-4 + security F1(11-29): 끝난 건과 시작 전(담당 미정) 줄 중 상세를 못 여는 줄은 사람 이름 3종(확정자·담당자·체크자)을 가린다 — 진행 중 줄의 담당자 이름은 표에 그대로 보인다. 사번은 원래 싣지 않는다.
             Map<String, Object> m = new LinkedHashMap<String, Object>();
             m.put("bid_case_id", bid);
             m.put("institution_id", p.getInstitutionId());
@@ -429,7 +430,7 @@ public class PrepBoardService {
         return manualCell(c, false);
     }
 
-    /** hideName: 상세를 못 여는 끝난 건(P3-4) — 칸 값·날짜·개정 번호는 그대로, 체크한 사람 이름만 뺀다. */
+    /** hideName: 상세를 못 여는 끝난 건·시작 전 줄(P3-4, F1) — 칸 값·날짜·개정 번호는 그대로, 체크한 사람 이름만 뺀다. */
     private static Map<String, Object> manualCell(PrepBoardCheck c, boolean hideName) {
         String mark = c == null ? NONE : c.getMarkCd();
         Map<String, Object> m = cell(mark, c == null || NONE.equals(mark) ? null : c.getMarkDate(), "MANUAL");
