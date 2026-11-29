@@ -750,6 +750,97 @@ public class PrepBoardApiTest {
         assertNotNull(row(off, active));
     }
 
+    /** 그 기관의 목표 건 연결을 시험용으로 지정한다(null = 연결 없음) — 시험 트랜잭션 안이라 롤백된다. */
+    private void linkGoals(String inst, String bid) {
+        jdbc.update("UPDATE INST_BID_TARGET SET BID_CASE_ID = ? WHERE INSTITUTION_ID = ? AND KIND_CD = 'GOAL'", bid, inst);
+    }
+
+    @Test
+    public void T23_탈락한_건이_목표_건과_연결이_없고_같은_기관에_새_진행_중_건이_있으면_탈락을_되돌리는_저장은_409_REOPEN_BLOCKED이고_저장되지_않는다() throws Exception {
+        String x = opened(INST);
+        linkGoals(INST, null);   // 옛 건 X — 연결이 새 건으로 넘어간 상태를 만든다
+        assertEquals(200, check(MEMBER2, x, "RESULT", mark("LOST", 0)).getResponse().getStatus());
+        String y = confirm(MEMBER2, INST);   // 탈락(끝남) 건은 기관 진행 중 검사에서 빠진다 — 재공고 확정
+        assertTrue(!x.equals(y));
+        MvcResult r = check(MEMBER2, x, "RESULT", mark("NONE", 1));
+        assertEquals(r.getResponse().getContentAsString(), 409, r.getResponse().getStatus());
+        assertEquals("REOPEN_BLOCKED", json(r).path("detail").path("code").asText());
+        assertEquals("표가 늘지 않는다", 1, count("SELECT COUNT(*) FROM BID_PREP_CHECK WHERE BID_CASE_ID=? AND COL_CD='RESULT'", x));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_CHECK WHERE BID_CASE_ID=? AND COL_CD='RESULT' AND MARK_CD='LOST'", x));
+    }
+
+    @Test
+    public void T23b_탈락한_건이_목표_건에_이어진_채여도_연결_없는_같은_대상의_새_진행_중_건이_있으면_되돌리는_저장은_409다() throws Exception {
+        String x = opened(INST);
+        linkGoals(INST, x);
+        assertEquals(200, check(MEMBER2, x, "RESULT", mark("LOST", 0)).getResponse().getStatus());
+        confirm(MEMBER2, INST);   // 새 건 Y — 목표 건은 X 에 이어진 채라 자동 연결되지 않는다(스위치 꺼짐 기본 경로)
+        MvcResult r = check(MEMBER2, x, "RESULT", mark("NONE", 1));
+        assertEquals(r.getResponse().getContentAsString(), 409, r.getResponse().getStatus());
+        assertEquals("REOPEN_BLOCKED", json(r).path("detail").path("code").asText());
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_CHECK WHERE BID_CASE_ID=? AND COL_CD='RESULT'", x));
+    }
+
+    @Test
+    public void T23d_탈락한_건에서_선정으로_정정하는_저장도_409고_같은_값_저장은_200_SAME이다() throws Exception {
+        String x = opened(INST);
+        linkGoals(INST, null);
+        assertEquals(200, check(MEMBER2, x, "RESULT", mark("LOST", 0)).getResponse().getStatus());
+        confirm(MEMBER2, INST);
+        MvcResult won = check(MEMBER2, x, "RESULT", mark("WON", 1));
+        assertEquals(409, won.getResponse().getStatus());
+        assertEquals("REOPEN_BLOCKED", json(won).path("detail").path("code").asText());
+        MvcResult same = check(MEMBER2, x, "RESULT", mark("LOST", 1));
+        assertEquals(200, same.getResponse().getStatus());
+        assertEquals(1, actCount(x, "DASH_CHECK_SAME", "OK"));
+    }
+
+    @Test
+    public void T23e_협약식_완료를_되돌리면_409고_협약서만_바꿔_끝남이_유지되면_200이다() throws Exception {
+        String x = opened(INST);
+        linkGoals(INST, null);
+        assertEquals(200, check(MEMBER2, x, "CEREMONY", mark("DONE", 0)).getResponse().getStatus());
+        assertEquals(200, check(MEMBER2, x, "AGREE_LEGAL", mark("DONE", 0)).getResponse().getStatus());
+        confirm(MEMBER2, INST);
+        assertEquals("협약식 DONE 이 남아 끝남이 유지된다", 200, check(MEMBER2, x, "AGREE_LEGAL", mark("NONE", 1)).getResponse().getStatus());
+        MvcResult r = check(MEMBER2, x, "CEREMONY", mark("NONE", 1));
+        assertEquals(409, r.getResponse().getStatus());
+        assertEquals("REOPEN_BLOCKED", json(r).path("detail").path("code").asText());
+    }
+
+    @Test
+    public void T23f_같은_대상이어도_순위가_다른_진행_중_건이면_다른_목표라서_되돌릴_수_있다() throws Exception {
+        String x = opened(INST);
+        linkGoals(INST, null);
+        assertEquals(200, check(MEMBER2, x, "RESULT", mark("LOST", 0)).getResponse().getStatus());
+        String y = confirm(MEMBER2, INST);
+        jdbc.update("UPDATE BID_CASES SET BID_RANK_CD = 'FIRST' WHERE BID_CASE_ID = ?", x);   // 1금고 건 X, 2금고 건 Y(1·2금고는 분리 공고)
+        jdbc.update("UPDATE BID_CASES SET BID_RANK_CD = 'SECOND' WHERE BID_CASE_ID = ?", y);
+        linkGoals(INST, null);
+        MvcResult r = check(MEMBER2, x, "RESULT", mark("NONE", 1));
+        assertEquals(r.getResponse().getContentAsString(), 200, r.getResponse().getStatus());
+    }
+
+    @Test
+    public void T23g_탈락한_건과_재공고_건이_함께_있으면_기본_목록에_두_줄로_나온다() throws Exception {
+        String x = opened(INST);
+        linkGoals(INST, null);
+        assertEquals(200, check(MEMBER2, x, "RESULT", mark("LOST", 0)).getResponse().getStatus());
+        String y = confirm(MEMBER2, INST);
+        JsonNode body = json(list(MEMBER2, null, "refresh"));
+        assertEquals(2, rowsOf(body, INST));
+        assertEquals("DROPPED", row(body, x).path("case_status").asText());
+        assertEquals("ACTIVE", row(body, y).path("case_status").asText());
+    }
+
+    @Test
+    public void T23c_탈락한_건이_연결이_없어도_같은_기관에_다른_진행_중_건이_없으면_되돌릴_수_있다() throws Exception {
+        String x = opened(INST);
+        linkGoals(INST, null);
+        assertEquals(200, check(MEMBER2, x, "RESULT", mark("LOST", 0)).getResponse().getStatus());
+        assertEquals(200, check(MEMBER2, x, "RESULT", mark("WON", 1)).getResponse().getStatus());
+    }
+
     @Test
     public void D28_담당_배정이_남은_채_역할이_영업_밖으로_바뀐_사용자는_체크가_403이고_거부_감사가_남는다() throws Exception {
         String bid = opened(INST);

@@ -2,6 +2,7 @@ package com.kbstar.kgi.ggreport.web.service;
 
 import com.kbstar.kgi.ggreport.web.domain.BankContractCode;
 import com.kbstar.kgi.ggreport.web.domain.BidPrep;
+import com.kbstar.kgi.ggreport.web.domain.BidTarget;
 import com.kbstar.kgi.ggreport.web.domain.BidPrepTask;
 import com.kbstar.kgi.ggreport.web.domain.ExtCheck;
 import com.kbstar.kgi.ggreport.web.domain.PrepBoardBank;
@@ -42,7 +43,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 대시보드(NEXT 102) — 행 = 제안 확정 건(기관당 활성 1줄, include_ended 면 끝난 건은 건마다 1줄 — planner 11-23 P3-6), 열 = 엑셀 체크리스트 27칸(PrepBoardColumns).
+ * 대시보드(NEXT 102) — 행 = 제안 확정 건(진행 중 건은 목표 건당 1줄, 탈락·협약 완료 건은 건마다 1줄 — NEXT 125 S3b, include_ended 면 끝난 건은 건마다 1줄 — planner 11-23 P3-6), 열 = 엑셀 체크리스트 27칸(PrepBoardColumns).
  * 이름 가림: 상세를 못 여는 끝난 건(ended·can_view=false)은 확정자·담당자·체크자 이름을 모두 싣지 않는다(planner 11-23 P3-4).
  * 칸 값은 아이콘 4값(V 완료 DONE · △ 진행 IN_PROGRESS · - 대상 아님 NA · 빈칸 시작 전 NONE, 사용자 11-20 ③). 날짜는 입력받지 않고 서버가 체크한 날(KST)을 남긴다.
  * 열람: 영업팀·영업팀장·영업부장(영업부서 전원, ⑥) — 디자이너·그 밖은 403. 체크: 그 건의 활성 담당자만(setTask 와 같은 규칙, 팀장·부장도 담당이 아니면 403).
@@ -90,6 +91,8 @@ public class PrepBoardService {
     static final String WON = "WON", LOST = "LOST";
     /** 띠 칸·건 상태 판정에 쓰는 칸(PrepStage5 입력, PrepMapper.selectStageMarks 와 같은 목록). */
     static final List<String> STAGE_COLS = Collections.unmodifiableList(Arrays.asList("PROPOSAL_SUBMIT", "RESULT", "CEREMONY", "AGREE_LEGAL"));
+    /** C1 — 끝남 표시(PrepStage5.isFinal)를 바꾸는 칸: 결과발표·협약식·협약서. 이 칸 저장은 건 → 기관 순으로 잠근다. */
+    static final Set<String> STAGE_LOCK_COLS = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList("RESULT", "CEREMONY", "AGREE_LEGAL")));
     /** 결과발표 칸만 받는 값(067 DASH_MARK 선정·탈락) — 옛 DONE·IN_PROGRESS 는 새로 저장하지 못하고 읽기에서만 그대로 나온다. */
     static final List<String> RESULT_MARKS = Collections.unmodifiableList(Arrays.asList(WON, LOST, NA, NONE));
     private static final Map<String, String> SYMBOLS;
@@ -113,11 +116,29 @@ public class PrepBoardService {
     private final PrepAudit audit;
     private final ExtCheckMapper extChecks;
     private final PrepDocMapper docs;
+    private final TargetLinkService links;   // NEXT 125 S3b C1 — 목표 건 연결 조회(결과 되돌리기 판정)
 
     public PrepBoardService(PrepMapper preps, PrepBoardMapper mapper, PrepService prep, BidAssignmentService assignments,
-                            NoticeRoundService notices, PrepAudit audit, ExtCheckMapper extChecks, PrepDocMapper docs) {
+                            NoticeRoundService notices, PrepAudit audit, ExtCheckMapper extChecks, PrepDocMapper docs,
+                            TargetLinkService links) {
         this.preps = preps; this.mapper = mapper; this.prep = prep; this.assignments = assignments;
-        this.notices = notices; this.audit = audit; this.extChecks = extChecks; this.docs = docs;
+        this.notices = notices; this.audit = audit; this.extChecks = extChecks; this.docs = docs; this.links = links;
+    }
+
+    /** 띠 판정 입력 — 현재 체크 값(칸 → 값). */
+    private static Map<String, String> stageInput(Map<String, PrepBoardCheck> ck) {
+        Map<String, String> mk = new HashMap<String, String>();
+        if (ck != null) { for (String sc : STAGE_COLS) { if (ck.containsKey(sc)) { mk.put(sc, ck.get(sc).getMarkCd()); } } }
+        return mk;
+    }
+
+    /** NEXT 125 S3b — 진행 중 줄 묶음 열쇠(qa P2-1: 건 단위). 이어진 목표 건이 있으면 기관#번호, 없으면 기관|대상|순위|기타 이름. */
+    static String rowKey(BidPrep p, Map<String, Integer> targetOf) {
+        Integer t = targetOf.get(p.getBidCaseId());
+        if (t != null) { return p.getInstitutionId() + "#" + t; }
+        String subj = p.getBidSubjectCd() == null ? BidSubjects.MAIN_BANK : p.getBidSubjectCd();
+        return p.getInstitutionId() + "|" + subj + "|" + (p.getBidRankCd() == null ? "" : p.getBidRankCd()) + "|"
+                + (BidSubjects.ETC.equals(subj) ? BidTargetKeys.etcKey(p.getBidSubjectEtc()) : "");
     }
 
     /**
@@ -295,13 +316,22 @@ public class PrepBoardService {
             team = t != null ? t : Collections.singleton(me.getEmpNo());   // 팀장을 못 정하면 나 혼자로 좁힌다(넓히지 않음)
         }
         Set<String> none = Collections.<String>emptySet();
-        // 활성 건은 기관당 1줄(selectList 는 CONFIRMED_AT DESC — 024 잠금 규칙이 활성 1건 보장, 어긋나면 최근 확정 1건) — 기관 중복 제거를 범위 거르기보다 먼저(옛 활성 중복이 대신 올라오지 않게).
+        // NEXT 125 S3b — 진행 중(막는 활성) 건은 '목표 건'마다 1줄: 열쇠 = 이어진 목표 건(기관#번호), 없으면 기관|대상|순위|기타 이름(옛 건, rowKey).
+        //   selectList 는 CONFIRMED_AT DESC — 같은 열쇠에 둘이면 최근 확정 1건(범위 거르기보다 먼저 — 옛 중복이 대신 올라오지 않게).
+        // 탈락·협약 완료로 끝난 건(상태는 활성)은 묶지 않고 건마다 1줄(case_status 로 구분, 사용자 11-26 ①).
         // 끝난 건(CANCELLED)은 include_ended 일 때 건마다 1줄 — 같은 기관의 옛 취소·중단 건도 열 수 있게(planner 11-23 P3-6).
+        Map<String, Map<String, PrepBoardCheck>> checks = new HashMap<String, Map<String, PrepBoardCheck>>();
+        for (PrepBoardCheck c : mapper.selectCurrent()) {
+            Map<String, PrepBoardCheck> m = checks.get(c.getBidCaseId());
+            if (m == null) { m = new HashMap<String, PrepBoardCheck>(); checks.put(c.getBidCaseId(), m); }
+            m.put(c.getColCd(), c);
+        }
+        Map<String, Integer> targetOf = PrepService.targetIndex(preps.selectLinkedTargets());
         List<BidPrep> ordered = new ArrayList<BidPrep>();
-        Set<String> activeInst = new HashSet<String>();
+        Set<String> activeKeys = new HashSet<String>();
         for (BidPrep p : preps.selectList()) {
             if (!PrepService.CANCELLED.equals(p.getStateCd())) {
-                if (!activeInst.add(p.getInstitutionId())) { continue; }
+                if (!PrepStage5.isFinal(stageInput(checks.get(p.getBidCaseId()))) && !activeKeys.add(rowKey(p, targetOf))) { continue; }
             } else if (!includeEnded) {
                 continue;
             }
@@ -327,12 +357,6 @@ public class PrepBoardService {
             }
         }
         Map<String, String> noticeNames = codeNames("NOTICE_STATUS");
-        Map<String, Map<String, PrepBoardCheck>> checks = new HashMap<String, Map<String, PrepBoardCheck>>();
-        for (PrepBoardCheck c : mapper.selectCurrent()) {
-            Map<String, PrepBoardCheck> m = checks.get(c.getBidCaseId());
-            if (m == null) { m = new HashMap<String, PrepBoardCheck>(); checks.put(c.getBidCaseId(), m); }
-            m.put(c.getColCd(), c);
-        }
         String today = Times.todayKst();
         Map<String, PrepDocCount> docCounts = docCounts();   // NEXT 133: 11단계 제출서류 숫자 — 질의 1회, 읽기 실패면 null(칸 숫자만 비움)
         Map<String, List<Map<String, Object>>> banksByInst = currentBanksByInst(LocalDate.parse(today));   // P3-8: 기관별 묶음 1회
@@ -352,6 +376,8 @@ public class PrepBoardService {
             m.put("institution_name", p.getInstitutionName());
             m.put("bid_subject_cd", p.getBidSubjectCd());          // NEXT 125 1단계 — 줄 = 건, 입찰 대상 칸(064)
             m.put("bid_subject_name", BidSubjects.label(p));
+            boolean main = BidSubjects.MAIN_BANK.equals(p.getBidSubjectCd() == null ? BidSubjects.MAIN_BANK : p.getBidSubjectCd());
+            m.put("target_no", targetOf.get(bid));   // NEXT 125 S3b — 명시 연결된 목표 건 번호(null = 연결 없음)
             m.put("bid_title", BidSubjects.blankToNull(p.getBidTitle()));   // 공고명(BID_CASES.TITLE) — 없으면 null
             String due = dueOf(p, noticeDue);
             m.put("bid_expected_date", due);
@@ -362,7 +388,7 @@ public class PrepBoardService {
             m.put("confirmed_at", p.getConfirmedAt());
             m.put("confirmed_by_name", hideNames ? null : confirmers.get(bid));
             m.put("assignee_names", hideNames || !names.containsKey(bid) ? Collections.<String>emptyList() : names.get(bid));
-            m.put("current_banks", banksByInst.containsKey(p.getInstitutionId())
+            m.put("current_banks", main && banksByInst.containsKey(p.getInstitutionId())   // 현 금고 은행은 금고 건에만(qa P2-3)
                     ? banksByInst.get(p.getInstitutionId()) : Collections.<Map<String, Object>>emptyList());
             m.put("can_view", canView);
             m.put("is_mine", mine.contains(bid));
@@ -372,7 +398,7 @@ public class PrepBoardService {
             Map<String, Object> cells = new LinkedHashMap<String, Object>();
             for (PrepBoardColumns.Col c : PrepBoardColumns.ALL) {
                 if (PrepBoardColumns.NOTICE.equals(c.kind)) {
-                    cells.put(c.cd, noticeCell(notice.get(p.getInstitutionId()), noticeNames, ck.get(c.cd), hideNames));
+                    cells.put(c.cd, noticeCell(main ? notice.get(p.getInstitutionId()) : null, noticeNames, ck.get(c.cd), hideNames));   // 수집 공고 근거는 금고 건에만(125 Q3 답 전 권장값)
                 } else if (PrepBoardColumns.AUTO.equals(c.kind)) {
                     cells.put(c.cd, autoCell(c.cd, p, ts, st, designFinal.contains(bid)));
                 } else {
@@ -382,8 +408,7 @@ public class PrepBoardService {
                 }
             }
             m.put("cells", cells);
-            Map<String, String> mk = new HashMap<String, String>();   // 띠 판정 입력 — 현재 체크 값(칸 → 값)
-            for (String sc : STAGE_COLS) { if (ck.containsKey(sc)) { mk.put(sc, ck.get(sc).getMarkCd()); } }
+            Map<String, String> mk = stageInput(ck);   // 띠 판정 입력 — 현재 체크 값(칸 → 값)
             m.put("case_status", PrepStage5.status(p.getStateCd(), p.getOpenedAt(), mk));   // ACTIVE|DROPPED|CONTRACTED|STOPPED|UNCONFIRMED
             String rc = PrepStage5.resultCd(mk.get("RESULT"));
             m.put("result_cd", rc);                                                       // WON|LOST|UNDECIDED|null
@@ -500,7 +525,7 @@ public class PrepBoardService {
 
     // ── 손 체크 저장 ──────────────────────────────────────────────────
     /**
-     * ⓪ 영업부서 밖 역할 403(canList, DB 접근 없음 — QA P3-5) → ① 건 행 잠금(형식이 맞을 때만) → ② 건 없음·비담당 403(같은 응답) → ③ 열 형식·존재 404 → ④ 자동·공고 열 409 NOT_MANUAL →
+     * ⓪ 영업부서 밖 역할 403(canList, DB 접근 없음 — QA P3-5) → ① 건 행 잠금(형식이 맞을 때만; 결과·협약식·협약서 칸은 건 → 기관 순, 체크 가능 상태일 때만 기관 잠금, C1) → ② 건 없음·비담당 403(같은 응답) → ③ 열 형식·존재 404 → ④ 자동·공고 열 409 NOT_MANUAL →
      * ⑤ 입력 400 → ⑥ 상태 409 STATE_CHANGED → ⑦ 개정 번호 409 STALE_CHECK → ⑧ 같은 값이면 저장 없이 DASH_CHECK_SAME →
      * ⑨ INSERT(PK 중복도 409 STALE_CHECK) + 성공 감사(같은 트랜잭션).
      * 잠금을 먼저 두는 이유: 담당 해제와 줄을 세우고(security 3), MySQL REPEATABLE READ 의 읽기 시점을 잠금 뒤로 미뤄 ⑦이 실제로 걸리게 한다(security 4).
@@ -513,7 +538,24 @@ public class PrepBoardService {
             throw new ApiException(403, "이 입찰 건의 담당자만 체크할 수 있습니다.");
         }
         boolean wellFormed = bidCaseId != null && bidCaseId.matches("[A-Za-z0-9._-]{1,64}");
-        String state = wellFormed ? preps.selectStateForUpdate(bidCaseId) : null;
+        PrepBoardColumns.Col col0 = PrepBoardColumns.byCode(colRaw);   // 문자열 판정만(DB 접근 없음)
+        boolean stageCol = col0 != null && STAGE_LOCK_COLS.contains(col0.cd);
+        String inst = null;
+        String state;
+        if (wellFormed && stageCol) {
+            // NEXT 125 S3b C1(사용자 11-29 ⓐ): 결과·협약 칸은 끝남 표시를 바꿀 수 있어 건 → 기관 순서로 잠근다(start 와 같은 순서). 다른 일반 SELECT 보다 먼저.
+            BidPrep lk = preps.lockPrep(bidCaseId);
+            state = lk == null ? null : lk.getStateCd();
+            if (lk != null) {
+                inst = lk.getInstitutionId();
+                // 체크할 수 있는 상태일 때만 기관을 잠근다(qa P2-1) — 취소 건은 되살리기 확정과 엇갈리지 않게 기존 403·409 로 흘려보낸다
+                if (CHECK_STATES.contains(state) && preps.lockInstitution(inst) == null) {
+                    state = null;
+                }
+            }
+        } else {
+            state = wellFormed ? preps.selectStateForUpdate(bidCaseId) : null;
+        }
         if (state == null || !assignments.isActiveAssignee(bidCaseId, me.getEmpNo())) {
             throw new ApiException(403, "이 입찰 건의 담당자만 체크할 수 있습니다.");
         }
@@ -549,6 +591,9 @@ public class PrepBoardService {
         String curMark = cur == null ? NONE : cur.getMarkCd();
         boolean same = curMark.equals(mark);
         PrepBoardCheck saved = cur;
+        if (!same && stageCol) {
+            requireReopenAllowed(inst, bidCaseId, col.cd, mark);
+        }
         if (!same) {
             PrepBoardCheck c = new PrepBoardCheck();
             c.setBidCaseId(bidCaseId); c.setColCd(col.cd); c.setRevNo(curRev + 1);
@@ -571,6 +616,52 @@ public class PrepBoardService {
         out.put("saved", !same);
         out.put("cell", manualCell(saved));
         return out;
+    }
+
+    /**
+     * C1 — 저장 결과가 '끝남'(탈락·협약 완료)에서 '끝나지 않음'(탈락→선정 포함)으로 바뀌는데, 같은 기관에 '같은 목표'의 다른 진행 중 건이 있으면 409 REOPEN_BLOCKED.
+     * 같은 목표 = 둘 다 연결이면 목표 번호가 같음, 한쪽이라도 연결 없으면 대상|순위|기타 이름이 같음(1금고/2금고는 다른 목표). 예외는 다른 진행 중 건이 다른 목표에 속할 때뿐.
+     * 기관 잠금 안에서 부른다. 오류에 기관·번호를 싣지 않는다.
+     */
+    private void requireReopenAllowed(String inst, String bid, String colCd, String newMark) {
+        Map<String, String> before = new HashMap<String, String>();
+        for (PrepBoardCheck k : preps.selectStageMarksOf(bid)) { before.put(k.getColCd(), k.getMarkCd()); }
+        if (!PrepStage5.isFinal(before)) {
+            return;
+        }
+        Map<String, String> after = new HashMap<String, String>(before);
+        after.put(colCd, newMark);
+        if (PrepStage5.isFinal(after)) {
+            return;
+        }
+        BidTarget mine = links.goalOfCase(inst, bid);   // 연결이 이어져 있어도 통과시키지 않는다(qa P1-1) — 같은 목표의 다른 진행 중 건이 문제
+        String myKey = goalKey(mine, bid);
+        for (String other : preps.selectActiveCaseIdsByInstitution(inst)) {
+            if (other.equals(bid)) { continue; }
+            Map<String, String> om = new HashMap<String, String>();
+            for (PrepBoardCheck k : preps.selectStageMarksOf(other)) { om.put(k.getColCd(), k.getMarkCd()); }
+            if (PrepStage5.isFinal(om)) { continue; }
+            BidTarget theirs = links.goalOfCase(inst, other);
+            boolean same = mine != null && theirs != null
+                    ? mine.getTargetNo() == theirs.getTargetNo()   // 둘 다 연결됨 — 목표 번호가 같을 때만
+                    : myKey.equals(goalKey(theirs, other));        // 한쪽이라도 연결 없음 — 대상|순위|기타 이름으로 비교(rowKey 와 같은 규칙)
+            if (same) {
+                throw coded(409, "REOPEN_BLOCKED", "같은 목표 건에 새 제안 건이 진행 중이라 결과를 되돌릴 수 없습니다.");
+            }
+        }
+    }
+
+    /**
+     * 같은 목표 판정 열쇠 — 이어진 목표 건이 있으면 그 목표의 대상|순위|기타 이름(목표 순위가 미정이면 건의 순위), 없으면 건의 대상|순위|기타 이름.
+     * 순위가 빈 옛 건은 빈 값끼리 같다. 기타(ETC)는 이름까지 본다.
+     */
+    private String goalKey(BidTarget goal, String bid) {
+        BidPrep s = preps.selectBidSubject(bid);
+        String subj = goal != null && goal.getBidSubjectCd() != null ? goal.getBidSubjectCd()
+                : s == null || s.getBidSubjectCd() == null ? BidSubjects.MAIN_BANK : s.getBidSubjectCd();
+        String rank = goal != null && goal.getAimRankCd() != null ? goal.getAimRankCd() : s == null ? null : s.getBidRankCd();
+        String etc = goal != null && goal.getBidSubjectCd() != null ? goal.getBidSubjectEtc() : s == null ? null : s.getBidSubjectEtc();
+        return subj + "|" + (rank == null ? "" : rank) + "|" + (BidSubjects.ETC.equals(subj) ? BidTargetKeys.etcKey(etc) : "");
     }
 
     /** Oracle 은 '' 를 NULL 로 본다(ACTOR_NAME NOT NULL → ORA-01400) — 이름이 비면 사번으로(security 5). 50자로 자른다. */

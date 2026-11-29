@@ -31,6 +31,7 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -50,6 +51,7 @@ public class PrepBoardServiceTest {
     private BidAssignmentService assignments;
     private PrepAudit audit;
     private PrepBoardService svc;
+    private TargetLinkService links;
     private SysUser me;
     private BoardUiIds.Ui ui;
 
@@ -59,8 +61,9 @@ public class PrepBoardServiceTest {
         mapper = mock(PrepBoardMapper.class);
         assignments = mock(BidAssignmentService.class);
         audit = mock(PrepAudit.class);
+        links = mock(TargetLinkService.class);
         svc = new PrepBoardService(preps, mapper, mock(PrepService.class), assignments,
-                mock(NoticeRoundService.class), audit, mock(ExtCheckMapper.class), mock(com.kbstar.kgi.ggreport.web.mapper.PrepDocMapper.class));
+                mock(NoticeRoundService.class), audit, mock(ExtCheckMapper.class), mock(com.kbstar.kgi.ggreport.web.mapper.PrepDocMapper.class), links);
         me = new SysUser();
         me.setEmpNo("3361829");
         me.setName("윤서준");
@@ -129,6 +132,174 @@ public class PrepBoardServiceTest {
         o.verify(preps).selectStateForUpdate(BID);
         o.verify(assignments).isActiveAssignee(BID, "3361829");
         o.verify(mapper).selectCurrentOne(BID, "ATM");
+    }
+
+    private static PrepBoardCheck markRow(String bid, String col, int rev, String mark) {
+        PrepBoardCheck c = new PrepBoardCheck();
+        c.setBidCaseId(bid); c.setColCd(col); c.setRevNo(rev); c.setMarkCd(mark);
+        return c;
+    }
+
+    /** C1 설정 — 건 BID 가 기관 I1 의 진행 중 건이고 결과발표가 LOST(끝남), 같은 기관에 다른 건 B2 가 있다. */
+    private void c1Setup() {
+        BidPrep lk = new BidPrep();
+        lk.setInstitutionId("I1");
+        lk.setStateCd("IN_PROGRESS");
+        when(preps.lockPrep(BID)).thenReturn(lk);
+        when(preps.lockInstitution("I1")).thenReturn("I1");
+        when(mapper.selectCurrentOne(BID, "RESULT")).thenReturn(markRow(BID, "RESULT", 1, "LOST"));
+        when(preps.selectStageMarksOf(BID)).thenReturn(java.util.Arrays.asList(markRow(BID, "RESULT", 1, "LOST")));
+        when(preps.selectActiveCaseIdsByInstitution("I1")).thenReturn(java.util.Arrays.asList(BID, "B2"));
+    }
+
+    @Test
+    public void C1_끝난_건을_되돌리는데_연결이_없고_같은_기관_같은_대상에_진행_중_건이_있으면_409_REOPEN_BLOCKED이고_저장하지_않는다() {
+        c1Setup();
+        try {
+            svc.save(me, Actor.claimed("3361829"), ui, BID, "RESULT", body("NONE", 1));
+            fail("409 가 나와야 한다");
+        } catch (ApiException e) {
+            assertEquals(409, e.getStatus());
+            assertEquals("REOPEN_BLOCKED", code(e));
+        }
+        verify(mapper, never()).insertCheck(any(PrepBoardCheck.class));
+        InOrder o = inOrder(preps, assignments);
+        o.verify(preps).lockPrep(BID);
+        o.verify(preps).lockInstitution("I1");
+        o.verify(assignments).isActiveAssignee(BID, "3361829");
+    }
+
+    private static String code(ApiException e) {
+        return String.valueOf(((Map<?, ?>) e.getDetailObject()).get("code"));
+    }
+
+    private static com.kbstar.kgi.ggreport.web.domain.BidTarget goal(int no, String subj, String aim) {
+        com.kbstar.kgi.ggreport.web.domain.BidTarget t = new com.kbstar.kgi.ggreport.web.domain.BidTarget();
+        t.setTargetNo(no); t.setBidSubjectCd(subj); t.setAimRankCd(aim);
+        return t;
+    }
+
+    private static BidPrep caseOf(String subj, String rank) {
+        BidPrep s = new BidPrep();
+        s.setBidSubjectCd(subj); s.setBidRankCd(rank);
+        return s;
+    }
+
+    @Test
+    public void C1_탈락_건이_목표에_이어진_채_재공고_건이_연결_없이_있어도_같은_대상이면_409다() {
+        c1Setup();
+        when(links.goalOfCase("I1", BID)).thenReturn(goal(1, "MAIN_BANK", null));   // B2 는 연결 없음, 둘 다 금고·순위 빈 값
+        try {
+            svc.save(me, Actor.claimed("3361829"), ui, BID, "RESULT", body("NONE", 1));
+            fail("409 가 나와야 한다");
+        } catch (ApiException e) {
+            assertEquals("REOPEN_BLOCKED", code(e));
+        }
+    }
+
+    @Test
+    public void C1_다른_진행_중_건이_다른_목표_번호에_이어져_있으면_되돌릴_수_있다() {
+        c1Setup();
+        when(links.goalOfCase("I1", BID)).thenReturn(goal(1, "MAIN_BANK", "FIRST"));
+        when(links.goalOfCase("I1", "B2")).thenReturn(goal(2, "MAIN_BANK", "FIRST"));
+        svc.save(me, Actor.claimed("3361829"), ui, BID, "RESULT", body("NONE", 1));
+        verify(mapper).insertCheck(any(PrepBoardCheck.class));
+    }
+
+    @Test
+    public void C1_같은_대상이라도_순위가_다르면_다른_목표라서_통과하고_기타는_이름이_다르면_통과한다() {
+        c1Setup();
+        when(preps.selectBidSubject(BID)).thenReturn(caseOf("MAIN_BANK", "FIRST"));
+        when(preps.selectBidSubject("B2")).thenReturn(caseOf("MAIN_BANK", "SECOND"));
+        svc.save(me, Actor.claimed("3361829"), ui, BID, "RESULT", body("NONE", 1));
+        verify(mapper).insertCheck(any(PrepBoardCheck.class));
+    }
+
+    @Test
+    public void C1_기타_대상은_이름이_같으면_막고_다르면_통과한다() {
+        c1Setup();
+        BidPrep a = caseOf("ETC", null); a.setBidSubjectEtc("가상업체");
+        BidPrep b = caseOf("ETC", null); b.setBidSubjectEtc("다른업체");
+        when(preps.selectBidSubject(BID)).thenReturn(a);
+        when(preps.selectBidSubject("B2")).thenReturn(b);
+        svc.save(me, Actor.claimed("3361829"), ui, BID, "RESULT", body("NONE", 1));
+        verify(mapper).insertCheck(any(PrepBoardCheck.class));
+        b.setBidSubjectEtc("가상업체");
+        when(mapper.selectCurrentOne(BID, "RESULT")).thenReturn(markRow(BID, "RESULT", 1, "LOST"));
+        try {
+            svc.save(me, Actor.claimed("3361829"), ui, BID, "RESULT", body("NONE", 1));
+            fail("409 가 나와야 한다");
+        } catch (ApiException e) {
+            assertEquals("REOPEN_BLOCKED", code(e));
+        }
+    }
+
+    @Test
+    public void C1_탈락에서_선정으로_정정하는_것도_끝남에서_끝나지_않음이라_막는다() {
+        c1Setup();
+        try {
+            svc.save(me, Actor.claimed("3361829"), ui, BID, "RESULT", body("WON", 1));
+            fail("409 가 나와야 한다");
+        } catch (ApiException e) {
+            assertEquals("REOPEN_BLOCKED", code(e));
+        }
+        verify(mapper, never()).insertCheck(any(PrepBoardCheck.class));
+    }
+
+    @Test
+    public void C1_같은_값_저장은_막지_않는다() {
+        c1Setup();
+        svc.save(me, Actor.claimed("3361829"), ui, BID, "RESULT", body("LOST", 1));
+        verify(mapper, never()).insertCheck(any(PrepBoardCheck.class));
+        verify(audit).record(anyString(), eq("DASH_CHECK_SAME"), anyString(), anyString(), anyString(), any(Actor.class), any(BoardUiIds.Ui.class));
+    }
+
+    @Test
+    public void C1_취소_건의_결과_저장은_기관을_잠그지_않고_담당이_아니면_403이다() {
+        BidPrep lk = new BidPrep();
+        lk.setInstitutionId("I1");
+        lk.setStateCd("CANCELLED");
+        when(preps.lockPrep(BID)).thenReturn(lk);
+        when(assignments.isActiveAssignee(BID, "3361829")).thenReturn(false);
+        try {
+            svc.save(me, Actor.claimed("3361829"), ui, BID, "RESULT", body("LOST", 0));
+            fail("403 이 나와야 한다");
+        } catch (ApiException e) {
+            assertEquals(403, e.getStatus());
+        }
+        verify(preps, never()).lockInstitution(anyString());
+    }
+
+    @Test
+    public void C1_같은_기관의_다른_건이_이미_끝났으면_막지_않는다() {
+        c1Setup();
+        when(preps.selectStageMarksOf("B2")).thenReturn(java.util.Arrays.asList(markRow("B2", "RESULT", 1, "LOST")));
+        svc.save(me, Actor.claimed("3361829"), ui, BID, "RESULT", body("NONE", 1));
+        verify(mapper).insertCheck(any(PrepBoardCheck.class));
+    }
+
+    @Test
+    public void C1_끝남에_영향이_없는_칸은_기관을_잠그지_않는다() {
+        when(mapper.selectCurrentOne(BID, "ATM")).thenReturn(null);
+        svc.save(me, Actor.claimed("3361829"), ui, BID, "ATM", body("DONE", 0));
+        verify(preps, never()).lockPrep(anyString());
+        verify(preps, never()).lockInstitution(anyString());
+    }
+
+    @Test
+    public void 줄_묶음_열쇠는_이어진_목표_건이_있으면_기관_번호이고_없으면_기관_대상_순위_기타이름이다() {
+        BidPrep a = new BidPrep();
+        a.setBidCaseId("A"); a.setInstitutionId("I1"); a.setBidSubjectCd("MAIN_BANK"); a.setBidRankCd("FIRST");
+        java.util.Map<String, Integer> linked = new java.util.HashMap<String, Integer>();
+        assertEquals("I1|MAIN_BANK|FIRST|", PrepBoardService.rowKey(a, linked));
+        linked.put("A", 3);
+        assertEquals("I1#3", PrepBoardService.rowKey(a, linked));
+        BidPrep b = new BidPrep();
+        b.setBidCaseId("B"); b.setInstitutionId("I1");   // 대상 없음 = 금고, 순위 없음
+        assertEquals("I1|MAIN_BANK||", PrepBoardService.rowKey(b, linked));
+        BidPrep c = new BidPrep();
+        c.setBidCaseId("C"); c.setInstitutionId("I1"); c.setBidSubjectCd("CORP_CARD"); c.setBidRankCd("SECOND");
+        assertFalse(PrepBoardService.rowKey(b, linked).equals(PrepBoardService.rowKey(c, linked)));
     }
 
     private static BidPrep prep(String name, String due, String confirmedAt) {

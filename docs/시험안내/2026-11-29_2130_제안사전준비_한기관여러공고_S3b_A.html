@@ -27,4 +27,10 @@ code{background:#f0efeb;padding:0 4px;border-radius:2px}
 <tr><td>김영업 → 기관 상세(확정됨)</td><td>[확정 취소], 다시 확정 → [담당자 지정]으로 시작 → [중단]</td><td>모두 전처럼 된다(오류 없음).</td><td class="chk"><input type="checkbox"></td></tr>
 <tr><td>법인카드 등 금고 밖 건만 진행 중인 기관(있으면) → 공고 회차</td><td>'입찰 없음' 저장</td><td>'진행 중 제안이 있습니다' 확인 창 없이 저장된다(금고 건만 확인).</td><td class="chk"><input type="checkbox"></td></tr>
 </table></div>
+<div class="c"><h3>S3b-B: 현황 표는 목표 건당 1줄, 같은 목표에 새 건이 진행 중이면 탈락·협약 완료 되돌리기를 막는다</h3>
+<div class="meta"><span class="tag t-r">재기동</span>서버만(화면 문구는 다음 작업 — 지금은 오류 문구가 그대로 보일 수 있다).</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>담당 → 제안 준비 현황</td><td>탈락(결과발표 탈락)한 기관을 다시 확정해 새 건을 만든 뒤 표를 본다</td><td>그 기관이 두 줄(탈락 건 + 새 건)로 나온다.</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 화면 → 탈락 건의 결과발표 칸</td><td>탈락을 지우거나 선정으로 바꾼다</td><td>"같은 목표 건에 새 제안 건이 진행 중이라 결과를 되돌릴 수 없습니다."로 막힌다.</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
 </main></body></html>
