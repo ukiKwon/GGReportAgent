@@ -242,8 +242,34 @@
     aiOverTotal: function (cur, add) { return '붙이면 1,000자를 넘습니다(칸 ' + cur + '자 + 초안 ' + add + '자). 칸의 글을 줄인 뒤 다시 누르세요.'; },
     aiOverLines: '붙이면 12줄을 넘습니다. 칸의 줄을 줄인 뒤 다시 누르세요.',
     aiBasisHead: '근거 자료: ',
-    // 공고 파일 표시 코드→문구 표(5-5). 지금 서버는 USED/NONE만 준다 — 코드가 늘면 여기에 줄을 더한다. 모르는 코드는 NONE 문구.
-    aiNoticeText: { NONE: '공고 파일 내용은 이번 초안에 쓰지 않았습니다.' },
+    // 공고 파일 사용 여부 줄(5-5, 서버 basis.notice). USED는 aiNoticeUsed가 만든다.
+    // NONE은 '읽지 않음'일 수도 있어 기존 안내를 유지한다. OFF·NOT_SENT·모르는 코드도 NONE 문구(pt.aiNoticeLine).
+    aiNoticeText: {
+      NONE: '공고 파일 내용은 이번 초안에 쓰지 않았습니다.',
+      NO_FILE: '올린 공고 파일이 없어 공고 내용 없이 썼습니다.',
+      PII_UNCHECKED: '공고 파일의 글자를 읽지 못해 개인정보 검사를 하지 못한 파일이라, 공고 내용 없이 썼습니다. HWPX·Word(DOCX)·글자가 있는 PDF로 다시 올리면 읽을 수 있습니다.',
+      SCANNED: '공고 파일에서 글자를 읽지 못해(스캔본이거나 지원하지 않는 형식) 공고 내용 없이 썼습니다. HWPX·Word(DOCX)·글자가 있는 PDF로 올리면 읽을 수 있습니다.',
+      UNREADABLE: '공고 파일에서 글자를 읽지 못해(스캔본이거나 지원하지 않는 형식) 공고 내용 없이 썼습니다. HWPX·Word(DOCX)·글자가 있는 PDF로 올리면 읽을 수 있습니다.',
+      UNSUPPORTED: '공고 파일에서 글자를 읽지 못해(스캔본이거나 지원하지 않는 형식) 공고 내용 없이 썼습니다. HWPX·Word(DOCX)·글자가 있는 PDF로 올리면 읽을 수 있습니다.',
+      TOO_LARGE: '공고 파일이 너무 커서 읽지 않고 공고 내용 없이 썼습니다. 필요한 쪽만 남긴 파일로 다시 올리면 읽을 수 있습니다.',
+      TIMEOUT: '공고 파일을 읽는 데 시간이 오래 걸려 공고 내용 없이 썼습니다. 공고 내용을 넣으려면 잠시 뒤 [AI 초안 다시 만들기]를 누르세요.',
+      BUSY: '다른 작업이 공고 파일을 읽는 중이라 공고 내용 없이 썼습니다. 공고 내용을 넣으려면 잠시 뒤 [AI 초안 다시 만들기]를 누르세요.',
+      FILE_MISSING: '올려 둔 공고 파일을 찾지 못해 공고 내용 없이 썼습니다. 파일을 다시 올리세요.',
+      NOTHING_FOUND: '공고 파일에서 개요·배점 같은 내용을 찾지 못해 공고 내용 없이 썼습니다.',
+      ERROR: '공고 파일을 읽는 중 문제가 생겨 공고 내용 없이 썼습니다. 잠시 뒤 다시 누르세요.'
+    },
+    aiNoticeNameMax: 40,
+    // 공고 파일에서 읽은 갈래 코드(서버 NoticePicker.PARTS 순서) → 이름. 모르는 코드는 건너뛴다.
+    aiNoticePartName: { OVERVIEW: '개요', TYPE: '사업 형태', SCORING: '평가 배점', SERVICE: '요구 금융 서비스', TERMS: '거래 조건', LIMIT: '제약 요건' },
+    // names: 읽은 갈래 이름 배열(받은 순서). 비면 '내용을'. 마지막 말의 받침으로 을/를을 고른다.
+    aiNoticeUsed: function (name, names, trimmed) {
+      let what = '내용을 ';
+      if (names && names.length) {
+        const last = names[names.length - 1], c = last.charCodeAt(last.length - 1) - 0xAC00;
+        what = names.join(', ') + ((c >= 0 && c % 28 !== 0) ? '을 ' : '를 ');
+      }
+      return '공고 파일' + (name ? ' \'' + name + '\'' : '') + '에서 ' + what + '읽어 썼습니다.' + (trimmed ? ' 길어서 일부만 읽었습니다.' : '');
+    },
     aiSrStart: 'AI 초안을 만들기 시작했습니다. 최대 8분 걸립니다.',
     aiSrTick: function (m) { return m + '분 지났습니다. 아직 만드는 중입니다.'; },
     aiWordDone: '대본 Word를 내려받았습니다. 칸에 넣지 않은 AI 초안은 Word에 들어가지 않았습니다.',
@@ -264,6 +290,7 @@
     aiErrTimeout: 'AI 초안을 만들지 못했습니다. 8분 안에 끝나지 않아 멈췄습니다. 잠시 뒤 다시 누르거나 칸에 직접 적으세요.',
     aiErrConnect: 'AI 초안을 만들지 못했습니다. AI에 연결되지 않았습니다. 이 PC의 AI 프로그램이 켜져 있는지 확인한 뒤 다시 누르고, 계속되면 개발부서에 알려 주세요.',
     aiErrBasis: 'AI 초안을 만들지 못했습니다. 그 사이 이사회 자료의 확정 상태가 바뀌었습니다. 창을 닫았다가 다시 열어 만드세요.',
+    aiErrTooLong: 'AI 초안을 만들지 못했습니다. 이사회 자료·요약서·기관 정보를 합친 글이 AI가 한 번에 받을 수 있는 양을 넘었습니다. 같은 자료로는 다시 눌러도 같으니 칸에 직접 적고, 자주 생기면 개발부서에 알려 주세요.',
     aiErr403: 'AI 초안을 만들지 못했습니다. 담당 영업과 영업부장만 만들 수 있습니다.',
     aiErr404: 'AI 초안을 만들지 못했습니다. 이 건을 볼 수 없거나 없어진 건입니다. [← 제안 준비 현황으로] 돌아가 다시 여세요.',
     aiErr409: 'AI 초안을 만들지 못했습니다. 이 건은 지금 단계에서 만들 수 없습니다(확정·중단·개설 대기). 창을 닫았다가 다시 여세요.',
@@ -1023,15 +1050,24 @@
     });
     return out;
   };
-  // 근거 줄들(쓰지 않은 자료는 뺀다). 공고 파일 줄은 T.aiNoticeText(코드→문구 표)에서 찾는다 — 지금 서버는 USED/NONE만 준다(5-5).
+  // 공고 파일 사용 여부 줄 하나. USED는 파일명·읽은 갈래 이름·잘림으로 조립, 나머지는 T.aiNoticeText 표, 표에 없는 코드(NONE·OFF·NOT_SENT 포함)는 NONE 문구.
+  pt.aiNoticeLine = function (basis) {
+    const b = basis || {}, code = str(b.notice);
+    if (code !== 'USED') return T.aiNoticeText[code] || T.aiNoticeText.NONE;
+    const nm = str(b.notice_file && b.notice_file.name).trim(), max = T.aiNoticeNameMax;
+    const name = nm.length > max ? nm.slice(0, max) + '…' : nm;
+    const names = (Array.isArray(b.notice_parts) ? b.notice_parts : []).map(function (c) { return T.aiNoticePartName[str(c)]; }).filter(Boolean);
+    return T.aiNoticeUsed(name, names, b.notice_trimmed === true);
+  };
+  // 근거 줄들(쓰지 않은 자료는 뺀다). 공고 파일 줄은 pt.aiNoticeLine이 만든다(5-5) — 줄은 aiBasisHtml에서 esc.
   pt.aiBasisLines = function (res) {
     const r = res || {}, b = r.basis || {}, f = r.fields || {}, lab = { CONFIRMED: '(확정)', CURRENT: '(확정 전)' }, used = [], out = [];
     if (str(f.intro).trim()) used.push('기관 정보');   // 사전 설명 글이 왔다 = 기관 정보를 근거로 삼았다(서버 askable 규칙)
     if (lab[b.summary]) used.push('요약서' + lab[b.summary]);
     if (lab[b.board]) used.push('이사회 자료' + lab[b.board]);
-    if (b.notice === 'USED') used.push('공고 파일');
     if (used.length) out.push(T.aiBasisHead + used.join(', '));
-    if (b.notice !== 'USED') out.push(T.aiNoticeText[str(b.notice)] || T.aiNoticeText.NONE);
+    const nl = pt.aiNoticeLine(b);
+    if (nl) out.push(nl);
     return out;
   };
   pt.aiBasisHtml = function (lines) { return (lines || []).map(function (l) { return '<p class="tm-note">' + esc(l) + '</p>'; }).join(''); };
@@ -1047,6 +1083,7 @@
     if (why === 'COOLDOWN') return T.aiErrCooldown;
     if (why === 'TIMEOUT') return T.aiErrTimeout;
     if (why === 'BASIS_CHANGED') return T.aiErrBasis;
+    if (why === 'TOO_LONG') return T.aiErrTooLong;
     if (why === 'UNREACHABLE' || why === 'MODEL_MISSING') return T.aiErrConnect;
     return T.aiErr500;   // LLM_ERROR·BAD_OUTPUT·그 밖
   };

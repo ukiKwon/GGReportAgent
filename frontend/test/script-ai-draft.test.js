@@ -80,7 +80,10 @@ test('AI 초안 요청 전체 실패: 상태·사유 → 고정 줄 문장(칸�
   assert.strictEqual(pt.aiFailText(200, 'BAD_OUTPUT'), T.aiErr500);
   assert.strictEqual(pt.aiFailText(200, 'BASIS_CHANGED'), 'AI 초안을 만들지 못했습니다. 그 사이 이사회 자료의 확정 상태가 바뀌었습니다. 창을 닫았다가 다시 열어 만드세요.');
   assert.ok(T.aiErrBusy.indexOf('다른 요청') > 0 && T.aiErrBusy.indexOf('다른 사람') < 0, '범위를 모르므로 다른 요청');
-  [T.aiErrBusy, T.aiErrCooldown, T.aiErrTimeout, T.aiErrConnect, T.aiErr403, T.aiErr404, T.aiErr409, T.aiErr500, T.aiErrBasis].forEach(function (m) {
+  assert.strictEqual(pt.aiFailText(200, 'TOO_LONG'), T.aiErrTooLong);
+  assert.strictEqual(T.aiErrTooLong, 'AI 초안을 만들지 못했습니다. 이사회 자료·요약서·기관 정보를 합친 글이 AI가 한 번에 받을 수 있는 양을 넘었습니다. 같은 자료로는 다시 눌러도 같으니 칸에 직접 적고, 자주 생기면 개발부서에 알려 주세요.');
+  assert.strictEqual(pt.aiOutcome({ state: 'EMPTY', reason: 'TOO_LONG', fields: { intro: '', effect: '' } }), 'fail', 'TOO_LONG은 요청 전체 실패 줄');
+  [T.aiErrBusy, T.aiErrCooldown, T.aiErrTimeout, T.aiErrConnect, T.aiErr403, T.aiErr404, T.aiErr409, T.aiErr500, T.aiErrBasis, T.aiErrTooLong].forEach(function (m) {
     assert.strictEqual(m.indexOf('AI 초안을 만들지 못했습니다.'), 0, m);
     assert.ok(!/LLM|Ollama|BUSY|COOLDOWN|HTTP/.test(m), '내부 용어 없음');
   });
@@ -153,14 +156,48 @@ test('AI 초안 붙이기: 빈 줄 하나를 두고 뒤에, 한도(12줄·줄당
   assert.strictEqual(pt.aiMerge('', new Array(1002).join('가')).err, T.scriptErrTotal, '빈 칸에 넣을 때는 기존 한도 문구');
 });
 
-test('AI 초안 근거 줄: 쓰지 않은 자료는 빼고, 공고는 코드→문구 표(지금 서버는 USED/NONE)', function () {
+test('AI 초안 근거 줄: 쓰지 않은 자료는 빼고, 공고는 코드→문구 표(NONE·모르는 코드는 기존 문구)', function () {
   assert.deepStrictEqual(pt.aiBasisLines({ fields: { intro: '가', effect: '나' }, basis: { board: 'CONFIRMED', summary: 'CURRENT', notice: 'NONE' } }),
     ['근거 자료: 기관 정보, 요약서(확정 전), 이사회 자료(확정)', '공고 파일 내용은 이번 초안에 쓰지 않았습니다.']);
-  assert.deepStrictEqual(pt.aiBasisLines({ fields: { intro: '가', effect: '' }, basis: { board: 'NONE', summary: 'NONE', notice: 'USED' } }), ['근거 자료: 기관 정보, 공고 파일']);
+  assert.deepStrictEqual(pt.aiBasisLines({ fields: { intro: '가', effect: '' }, basis: { board: 'NONE', summary: 'NONE', notice: 'USED' } }),
+    ['근거 자료: 기관 정보', '공고 파일에서 내용을 읽어 썼습니다.'], '머리 줄에는 공고 파일을 넣지 않는다(중복), 이름·항목 수가 없어도 USED 줄은 나온다');
   assert.deepStrictEqual(pt.aiBasisLines({ fields: { intro: '', effect: '' }, basis: { board: 'NONE', summary: 'NONE', notice: 'NONE' } }), ['공고 파일 내용은 이번 초안에 쓰지 않았습니다.']);
   assert.deepStrictEqual(pt.aiBasisLines({ fields: { intro: '', effect: '' }, basis: { notice: 'SOMETHING_NEW' } }), ['공고 파일 내용은 이번 초안에 쓰지 않았습니다.'], '모르는 코드는 NONE 문구');
   assert.strictEqual(T.aiNoticeText.NONE, '공고 파일 내용은 이번 초안에 쓰지 않았습니다.');
   assert.ok(pt.aiBasisHtml(['<i>']).indexOf('&lt;i&gt;') > 0 && pt.aiBasisHtml([]) === '');
+});
+
+test('AI 초안 공고 파일 줄: 코드→문구, NONE·OFF·NOT_SENT·모르는 코드는 기존 문구, 파일명 이스케이프', function () {
+  const line = function (b) { return pt.aiNoticeLine(b); };
+  const NONE = '공고 파일 내용은 이번 초안에 쓰지 않았습니다.';
+  assert.strictEqual(line({ notice: 'USED', notice_file: { attach_id: 1, name: '공고.hwpx', kind: 'NOTICE' }, notice_parts: ['OVERVIEW', 'SCORING'], notice_trimmed: false }),
+    '공고 파일 \'공고.hwpx\'에서 개요, 평가 배점을 읽어 썼습니다.');
+  assert.strictEqual(line({ notice: 'USED', notice_file: { name: '공고.hwpx' }, notice_parts: ['OVERVIEW', 'SCORING'] }), '공고 파일 \'공고.hwpx\'에서 개요, 평가 배점을 읽어 썼습니다.');
+  assert.strictEqual(line({ notice: 'USED', notice_file: { name: '공고.hwpx' }, notice_parts: ['OVERVIEW'], notice_trimmed: true }),
+    '공고 파일 \'공고.hwpx\'에서 개요를 읽어 썼습니다. 길어서 일부만 읽었습니다.');
+  assert.strictEqual(line({ notice: 'USED', notice_file: { name: 'a' }, notice_parts: ['OVERVIEW', 'TYPE', 'SCORING', 'SERVICE', 'TERMS', 'LIMIT'] }),
+    '공고 파일 \'a\'에서 개요, 사업 형태, 평가 배점, 요구 금융 서비스, 거래 조건, 제약 요건을 읽어 썼습니다.', '받은 순서대로 쉼표로 잇는다');
+  assert.strictEqual(line({ notice: 'USED', notice_file: { name: 'a' }, notice_parts: ['TERMS', 'XYZ', 'OVERVIEW'] }), '공고 파일 \'a\'에서 거래 조건, 개요를 읽어 썼습니다.', '모르는 갈래 코드는 건너뛴다');
+  assert.strictEqual(line({ notice: 'USED', notice_file: { name: 'a' }, notice_parts: ['XYZ'] }), '공고 파일 \'a\'에서 내용을 읽어 썼습니다.', '남는 갈래가 없으면 내용을');
+  assert.strictEqual(line({ notice: 'USED', notice_file: null, notice_parts: [] }), '공고 파일에서 내용을 읽어 썼습니다.', '이름이 null이면 이름 없이');
+  assert.strictEqual(line({ notice: 'NO_FILE' }), '올린 공고 파일이 없어 공고 내용 없이 썼습니다.');
+  assert.strictEqual(line({ notice: 'PII_UNCHECKED' }), '공고 파일의 글자를 읽지 못해 개인정보 검사를 하지 못한 파일이라, 공고 내용 없이 썼습니다. HWPX·Word(DOCX)·글자가 있는 PDF로 다시 올리면 읽을 수 있습니다.');
+  ['SCANNED', 'UNREADABLE', 'UNSUPPORTED'].forEach(function (c) { assert.ok(line({ notice: c }).indexOf('글자를 읽지 못해') > 0 && line({ notice: c }).indexOf('HWPX·Word(DOCX)·글자가 있는 PDF로 올리면') > 0, c); });
+  assert.strictEqual(line({ notice: 'SCANNED' }), line({ notice: 'UNSUPPORTED' }));
+  assert.strictEqual(line({ notice: 'TOO_LARGE' }), '공고 파일이 너무 커서 읽지 않고 공고 내용 없이 썼습니다. 필요한 쪽만 남긴 파일로 다시 올리면 읽을 수 있습니다.');
+  assert.strictEqual(line({ notice: 'NOT_ALLOWED' }), NONE, 'NOT_ALLOWED는 기본 문구');
+  assert.strictEqual(line({ notice: 'TIMEOUT' }), '공고 파일을 읽는 데 시간이 오래 걸려 공고 내용 없이 썼습니다. 공고 내용을 넣으려면 잠시 뒤 [AI 초안 다시 만들기]를 누르세요.');
+  assert.strictEqual(line({ notice: 'BUSY' }), '다른 작업이 공고 파일을 읽는 중이라 공고 내용 없이 썼습니다. 공고 내용을 넣으려면 잠시 뒤 [AI 초안 다시 만들기]를 누르세요.');
+  assert.ok(line({ notice: 'TIMEOUT' }).indexOf('[' + T.aiAgain + ']') > 0, '단추 이름과 같다');
+  assert.ok(line({ notice: 'FILE_MISSING' }).slice(-8) === '다시 올리세요.', 'FILE_MISSING은 ~세요');
+  ['FILE_MISSING', 'NOTHING_FOUND', 'ERROR'].forEach(function (c) { assert.ok(line({ notice: c }).length > 0 && line({ notice: c }) !== NONE, c); });
+  ['OFF', 'NONE', 'NOT_SENT', '', 'XYZ', undefined].forEach(function (c) { assert.strictEqual(line({ notice: c }), NONE, String(c) + '은 기존 NONE 문구'); });
+  assert.strictEqual(line(null), NONE);
+  const long = new Array(61).join('가');
+  assert.ok(line({ notice: 'USED', notice_file: { name: long }, notice_parts: [] }).indexOf('\'' + long.slice(0, 40) + '…\'') > 0, '긴 이름은 40자에서 자른다');
+  const html = pt.aiBasisHtml(pt.aiBasisLines({ fields: { intro: '', effect: '' }, basis: { notice: 'USED', notice_file: { name: '<img src=x onerror=alert(1)>.hwpx' }, notice_parts: ['a'] } }));
+  assert.ok(html.indexOf('&lt;img src=x onerror=alert(1)&gt;.hwpx') > 0 && html.indexOf('<img') < 0, '파일명은 esc');
+  assert.deepStrictEqual(pt.aiBasisLines({ fields: { intro: '', effect: '' }, basis: { notice: 'OFF' } }), [NONE]);
 });
 
 test('AI 초안 넣은 칸 추적(ai_fields): 고쳐도 남기고, 비운 칸은 뺀다', function () {
