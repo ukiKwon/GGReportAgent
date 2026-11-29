@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — 입찰 현황판 탭 전환 때 변경 유지</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+</style></head><body>
+<header><h1>입찰 현황판 탭 전환 때 변경 유지 시험 안내</h1><p>ad(입찰 현황판) · 8a8990b5(입찰 현황판) + b4c3e261(탭 닫기, 메뉴 순서 담당) · 계정: 김영업 3918264 · 이영업(팀장) 5047192 · 마스터 8203417</p></header>
+<main>
+<div class="how"><span class="tag t-f">Ctrl+F5</span> 화면만 · <span class="tag t-r">재기동</span> 서버 바뀜(main이 8080 재기동 뒤) · <span class="tag t-n">시험 없음</span><br>
+화면만 바뀌어 Ctrl+F5 한 번이면 됩니다. 저장·상신은 하지 않아도 됩니다 — 칩을 바꿔 점선 상태만 만들고, 끝나면 탭을 [×]로 닫아 버리면 됩니다.<br>
+기대 결과는 자동 시험(화면 2316건 통과)과 코드 검토로 확인한 것이고, <b>실화면에서는 아직 눌러 보지 못했습니다</b>(시험용 브라우저가 다른 세션에 잡혀 있었음). 탭 [×] 닫기의 확인 창 자체는 <a href="2026-11-29_2030_42_탭닫기확인.html">메뉴 순서 담당 안내</a>에 있습니다.</div>
+
+<div class="c"><h2>메뉴로 다른 화면에 갔다 와도 변경이 남음</h2><div class="meta"><span class="tag t-f">Ctrl+F5</span>8a8990b5 — 메뉴 순서 담당 안내의 '알려진 한계(메뉴로 갔다 오면 변경이 사라짐)'가 이것으로 해소됩니다</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>김영업 → 입찰 현황판 → 목표 표</td><td>한 줄의 구분 칩을 다른 값으로 바꾸고(점선이 됨), 다른 줄 하나를 고릅니다. 하단 띠의 바뀐 곳 개수를 기억해 둡니다.</td><td>점선 칩과 고른 줄, 하단 띠가 보입니다.</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>왼쪽 메뉴</td><td>'입찰 공고 현황' 등 다른 화면으로 갔다가, 다시 입찰 현황판 탭(또는 메뉴)으로 돌아옵니다.</td><td>점선 칩·고른 줄·하단 띠 개수가 그대로 남아 있습니다. (전에는 말없이 사라졌습니다.)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 곳</td><td>목표 표 위 구분 거르기를 하나 고른 뒤 다른 화면에 갔다 옵니다.</td><td>거르기도 그대로입니다.</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 곳</td><td>오가기를 두세 번 한 뒤 칩을 한 번 누릅니다.</td><td>칩 메뉴가 한 번만 열립니다(두 번 반응하지 않음). 돌아올 때 표가 잠깐 '불러오는 중'으로 깜빡일 수 있는데, 변경은 남아야 합니다.</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+
+<div class="c"><h2>탭을 닫았다 다시 열면 새로 시작</h2><div class="meta"><span class="tag t-f">Ctrl+F5</span>b4c3e261(메뉴 순서 담당)</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>입찰 현황판 탭 [×]</td><td>칩을 바꾼(점선) 상태에서 닫습니다.</td><td>버릴지 묻는 확인 창이 뜹니다. [버리고 닫기]를 고르고 다시 열면 점선 없이 새로 시작합니다.</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 곳</td><td>칩은 그대로 두고 줄만 고르거나 거르기만 건 상태에서 닫습니다.</td><td>확인 창 없이 닫히고, 다시 열면 고른 줄·거르기가 비어 있는 새 화면입니다.</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+</main></body></html>
