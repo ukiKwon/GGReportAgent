@@ -432,8 +432,8 @@ test('대화창 마크업: 추가 = 기관 combobox·목표 연도·구분 라�
   assert.ok(add.indexOf('<option value="2027" selected>2027년</option>') > 0 && add.indexOf('<option value="2026">2026년</option>') > 0);
   assert.ok(add.indexOf('<legend>구분 (선택)</legend>') > 0 && add.indexOf('<input type="radio" name="hb-a-tag" value="NEW" checked>') > 0);
   // 수의계약 도움말(p#hb-a-th)은 구분 fieldset 아래 따로 두고 fieldset이 aria-describedby로 잇는다 — 추천 근거 #hb-a-note와 섞지 않는다
-  assert.ok(add.indexOf('<fieldset class="tm-fs" aria-describedby="hb-a-th"><legend>구분 (선택)</legend>') > 0);
-  assert.ok(add.indexOf('</fieldset><p id="hb-a-th" class="tm-note">수의계약을 고르면 공고 상태가 &#39;입찰 없음&#39;이어도 목표에 넣을 수 있습니다.</p>') > 0);
+  assert.ok(add.indexOf('<fieldset class="tm-fs" id="hb-a-fs" aria-describedby="hb-a-th"><legend>구분 (선택)</legend>') > 0);
+  assert.ok(add.indexOf('</fieldset><p id="hb-a-th" class="tm-note" style="margin-bottom:8px">수의계약을 고르면 공고 상태가 &#39;입찰 없음&#39;이어도 목표에 넣을 수 있습니다.</p>') > 0);
   assert.ok(add.indexOf('id="hb-a-note" class="tm-note">근거</p>') > 0);
   assert.ok(add.indexOf('메모 (선택)') > 0 && add.indexOf('<span id="hb-a-cnt" class="tm-count">0/100</span>') > 0 && add.indexOf('개인정보를 적지 마세요.') > 0);
   assert.ok(add.indexOf('<button type="button" id="hb-a-cancel">취소</button><button type="button" id="hb-a-go" class="pp-next-btn" disabled aria-describedby="hb-a-why">목표에 넣기</button>') > 0);
@@ -689,6 +689,11 @@ test('추가 창 도움말(#hb-a-th)은 넣을 곳이 내 관심이면 hidden / 
   const K = src('js/kbboard.js');
   assert.ok(K.indexOf('<span class="hb-q hb-prev" title="\' + esc(formerTxt) + \'" aria-hidden="true">옛 KB</span>') > 0);   // sr 문구(sr-only)와 두 번 읽지 않게
   assert.ok(K.indexOf("const th = dq('hb-a-th'); if (th) th.hidden = watch;") > 0);   // 넣을 곳을 바꾸면 토글
+  // 숨긴 도움말을 fieldset이 가리키지 않게: 관심이면 aria-describedby 없음, 목표면 있음(마크업 초기값 + paintAdd 토글)
+  const fsOf = function (kind) { const h = kbb.addDialogHtml({ kind: kind, year: 2026, tag: '' }, { years: [2026], tags: [] }); return h.slice(h.indexOf('<fieldset class="tm-fs" id="hb-a-fs"'), h.indexOf('<legend>구분')); };
+  assert.ok(fsOf('WATCH').indexOf('aria-describedby') < 0);
+  assert.ok(fsOf('GOAL').indexOf('aria-describedby="hb-a-th"') > 0);
+  assert.ok(K.indexOf("const tfs = dq('hb-a-fs'); if (tfs) { if (watch) tfs.removeAttribute('aria-describedby'); else tfs.setAttribute('aria-describedby', 'hb-a-th'); }") > 0);
 });
 
 test('tagList 폴백(qa 11-29 P3): codes.tags가 비면 TAG_ORDER 4값을 {code, name}으로 — 결과값 단언', function () {

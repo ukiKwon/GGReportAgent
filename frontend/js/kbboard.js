@@ -1547,8 +1547,8 @@
       (o.rec ? '<div id="hb-a-rec" class="hb-rec" role="group" aria-labelledby="hb-a-rech" hidden></div>' : '') +
       '<div id="hb-a-box"></div>' +
       '<div id="hb-a-yrow"' + (watch ? ' hidden' : '') + '><div class="tm-reason-row"><label for="hb-a-year">목표 연도 (필수)</label></div><select id="hb-a-year">' + yrs + '</select></div>' +
-      '<fieldset class="tm-fs" aria-describedby="hb-a-th"><legend>구분 (선택)</legend><div class="hb-opts">' + tags + '</div><p id="hb-a-note" class="tm-note">' + esc(m.note || '') + '</p></fieldset>' +
-      '<p id="hb-a-th" class="tm-note"' + (watch ? ' hidden' : '') + '>' + esc(kbb.PRIVATE_HELP) + '</p>' +   // 넣을 곳이 '내 관심'이면 숨김(문장이 목표 기준)
+      '<fieldset class="tm-fs" id="hb-a-fs"' + (watch ? '' : ' aria-describedby="hb-a-th"') + '><legend>구분 (선택)</legend><div class="hb-opts">' + tags + '</div><p id="hb-a-note" class="tm-note">' + esc(m.note || '') + '</p></fieldset>' +
+      '<p id="hb-a-th" class="tm-note" style="margin-bottom:8px"' + (watch ? ' hidden' : '') + '>' + esc(kbb.PRIVATE_HELP) + '</p>' +   // 넣을 곳이 '내 관심'이면 숨김(문장이 목표 기준)
       '<div class="tm-reason-row"><label for="hb-a-memo">메모 (선택)</label><span id="hb-a-cnt" class="tm-count">0/' + kbb.MEMO_MAX + '</span></div>' +
       '<input type="text" id="hb-a-memo" maxlength="' + kbb.MEMO_MAX + '" aria-describedby="hb-a-mh hb-a-cnt" value=""><p id="hb-a-mh" class="tm-note">개인정보를 적지 마세요.</p>' +
       '<div id="hb-a-err" class="ap-err" role="alert"></div></div>' +
@@ -2509,6 +2509,7 @@
     const ttl = dq('hb-d-t'); if (ttl) ttl.textContent = watch ? '내 관심 추가' : '목표 기관 추가';
     const yr = dq('hb-a-yrow'); if (yr) yr.hidden = watch;
     const th = dq('hb-a-th'); if (th) th.hidden = watch;
+    const tfs = dq('hb-a-fs'); if (tfs) { if (watch) tfs.removeAttribute('aria-describedby'); else tfs.setAttribute('aria-describedby', 'hb-a-th'); }   // 숨긴 도움말을 가리키지 않게
     Array.prototype.forEach.call(d.el.querySelectorAll('input[name="hb-a-kind"]'), function (i) { i.checked = i.value === (watch ? 'WATCH' : 'GOAL'); });
     // 주의·중복 상자: 같은 마크업이면 다시 쓰지 않는다(상자 안 연도 칸의 포커스가 풀리지 않게). 서버가 아는 글만 고정 문장으로.
     const bx = dq('hb-a-box');

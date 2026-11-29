@@ -770,8 +770,7 @@
     const hid = 'tc-i' + it.uid + '-h', u = ' data-uid="' + it.uid + '"', id = function (k) { return 'tc-i' + it.uid + '-' + k; };
     // o.terms = { 기관id: 달성 판정일 글 } — 협약 개시일을 적을 수 있는 줄에만 [협약 개시일 적기…](구분 메뉴에서 옮겨 온 입구, 누르면 개시일 창이 열린다)
     const judge = o.terms && has(o.terms, it.id) ? o.terms[it.id] : null;
-    const dd = '<label for="' + id('t') + '">구분</label><select id="' + id('t') + '"' + u + ' data-f="tag" aria-describedby="' + id('th') + '">' + tagOpts(o.tags, it.tag) + '</select>' +
-      '<span class="tc-memo" id="' + id('th') + '">' + esc(tc.PRIVATE_HELP) + '</span>' +
+    const dd = '<label for="' + id('t') + '">구분</label><select id="' + id('t') + '"' + u + ' data-f="tag" aria-describedby="tc-edit-th">' + tagOpts(o.tags, it.tag) + '</select>' +   // 수의계약 도움말은 항목마다 반복하지 않고 본문 위 한 줄(#tc-edit-th)에 둔다
       '<label for="' + id('m') + '">메모</label><input id="' + id('m') + '"' + u + ' data-f="memo" maxlength="' + tc.MEMO_MAX + '" size="20" value="' + esc(it.memo) + '">' +
       (judge !== null ? '<button type="button" class="tc-termgo"' + u + ' data-inst="' + esc(it.id) + '" aria-haspopup="dialog" aria-label="' + esc(it.name) + ' 협약 개시일 적기">협약 개시일 적기…</button>' + (judge ? '<span class="tc-memo">' + esc(judge) + '</span>' : '') : '');
     return '<li class="tc-item" role="group" aria-labelledby="' + hid + '"' + u + '><div class="tc-ih"><span class="no">' + Number(n) + '</span><span class="nm" id="' + hid + '"><span class="rg">' + esc(it.regionName) + '</span>' + esc(it.name) + '</span>' +
@@ -806,7 +805,8 @@
     const items = m.items || [];
     if (m.kind === 'approval') return reasonBoxHtml(m) + allopHtml(items) + '<ol class="tc-items" id="tc-items">' + items.map(function (it, i) { return tc.itemHtml(it, i + 1, o); }).join('') + '</ol>';
     const all = items.length >= 2 ? '<div class="tc-all"><label for="tc-alltag">고른 목표 줄 모두</label><select id="tc-alltag"><option value="">구분 한꺼번에 정하기</option>' + tagOpts(o && o.tags, '') + '</select></div>' : '';
-    return all + '<ol class="tc-items" id="tc-items">' + items.map(function (it, i) { return tc.editItemHtml(it, i + 1, o); }).join('') + '</ol>';
+    const help = items.length ? '<p class="dlg-hint" id="tc-edit-th">' + esc(tc.PRIVATE_HELP) + '</p>' : '';   // 구분 select가 있을 때만, 한 번만(각 select의 aria-describedby가 가리킴)
+    return help + all + '<ol class="tc-items" id="tc-items">' + items.map(function (it, i) { return tc.editItemHtml(it, i + 1, o); }).join('') + '</ol>';
   };
   tc.modeHint = function (m) { return m.kind === 'approval' ? tc.dlgHint(m.mode, m.role) : tc.EDIT_HINT; };
   tc.modeGo = function (m) { return m.kind === 'approval' ? tc.GO_TEXT[m.mode === 'APPROVAL' ? 'APPROVAL' : 'DIRECT'] : tc.EDIT_GO; };

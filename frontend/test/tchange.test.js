@@ -381,9 +381,19 @@ test('구분 4값: 고치기 칸의 구분 목록은 서버 4값, 수의계약 �
   const h = tc.afterBlockHtml(E, { years: [2026, 2027, 2028], tags: tags4, reasons: REASONS });
   assert.ok(h.indexOf('<option value="NEW_PRIVATE" selected>신규 수의계약</option>') > 0 && h.indexOf('<option value="RETAIN_PRIVATE">재유치 수의계약</option>') > 0);
   const ed = tc.editItemHtml(tc.newItem(1, tc.entryOfRow(mk({ id: 'A', targetNo: 1, revNo: 2, tagCd: 'NEW', tagName: '신규 입찰' }))), 1, { tags: tags4 });
-  assert.ok(ed.indexOf('data-f="tag" aria-describedby="tc-i1-th"') > 0);
-  assert.ok(ed.indexOf('<span class="tc-memo" id="tc-i1-th">수의계약을 고르면 공고 상태가 &#39;입찰 없음&#39;이어도 목표에 넣을 수 있습니다.</span>') > 0);
+  assert.ok(ed.indexOf('data-f="tag" aria-describedby="tc-edit-th"') > 0);
+  assert.ok(ed.indexOf('수의계약을 고르면') < 0 && ed.indexOf('tc-i1-th') < 0);   // 항목 줄에는 도움말 문장도 항목별 id도 없다
   assert.strictEqual(tc.PRIVATE_HELP, "수의계약을 고르면 공고 상태가 '입찰 없음'이어도 목표에 넣을 수 있습니다.");
+  // 창 본문에는 도움말이 한 번만, 두 줄의 구분 select가 같은 id를 가리킨다
+  const B2 = tc.newItem(2, tc.entryOfRow(mk({ id: 'B', targetNo: 2, revNo: 1, tagCd: 'RETAIN', tagName: '재유치 입찰' })));
+  const body = tc.modeBodyHtml({ kind: 'edit', items: [tc.newItem(1, tc.entryOfRow(mk({ id: 'A', targetNo: 1, revNo: 2 }))), B2] }, { tags: tags4 });
+  assert.strictEqual(body.split('수의계약을 고르면').length - 1, 1);
+  assert.strictEqual(body.split('id="tc-edit-th"').length - 1, 1);
+  assert.strictEqual(body.split('data-f="tag" aria-describedby="tc-edit-th"').length - 1, 2);
+  assert.ok(body.indexOf('id="tc-edit-th"') < body.indexOf('id="tc-items"'));
+  // 고칠 항목이 없으면(구분 select 없음) 안내 줄도 없다 / 결재 쪽 본문에는 없다
+  assert.ok(tc.modeBodyHtml({ kind: 'edit', items: [] }, { tags: tags4 }).indexOf('tc-edit-th') < 0);
+  assert.ok(tc.modeBodyHtml({ kind: 'approval', mode: 'APPROVAL', items: [B2] }, { tags: tags4 }).indexOf('tc-edit-th') < 0);
 });
 
 test('결재 카드: NO_BID_PRIVATE 경고 문구, INST_BID_CLOSED 문구 그대로, 모르는 코드는 그리지 않음', function () {
