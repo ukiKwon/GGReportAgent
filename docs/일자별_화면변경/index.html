@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>일자별 화면 변경 목록</title>
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:#f2f4f6;color:#1e2124;font:15px/1.65 'Malgun Gothic','Segoe UI',sans-serif;padding:0 16px}
+.wrap{max-width:1000px;margin:0 auto;padding-block:24px 60px}
+h1{font-size:28px;margin:0 0 8px}
+h2{font-size:20px;margin:24px 0 8px;padding:6px 12px;border-left:6px solid #ffcc00;background:#fff}
+p{margin:0 0 10px}
+.sub{color:#464c53}
+ul{list-style:none;margin:0;padding:0}
+li{background:#fff;border:1px solid #c3c9d1;border-radius:8px;padding:14px 16px;margin:0 0 12px}
+li a{font-size:18px;font-weight:700;color:#0b50d0}
+.fn{margin-left:10px}
+code{background:#eceff2;padding:0 5px;border-radius:3px;font-size:14px}
+.d{display:block;margin-top:6px}
+a{color:#0b50d0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>일자별 화면 변경 목록</h1>
+<p class="sub">웹 화면(퍼블리시)이 바뀐 것을 날짜 구간별로 전/후 나란히 보는 모음입니다(11-27 금요일 오전부터 오늘까지). 새 것이 맨 위입니다.</p>
+<h2>구간별 보기</h2>
+<ul>
+<li><a href="2026-11-29_2026-11-30.html">11-29 → 11-30 (오늘까지)</a><span class="fn"><code>2026-11-29_2026-11-30.html</code></span><span class="d">바뀐 분류: 그 밖의 화면·공통 변경(왼쪽 메뉴가 관리자 저장 순서를 따름). 나머지 5개 화면 분류는 변경 없음.</span></li>
+<li><a href="2026-11-27_2026-11-29.html">11-27 → 11-29</a><span class="fn"><code>2026-11-27_2026-11-29.html</code></span><span class="d">바뀐 분류: 랜딩화면(값 이동 보정) · 입찰현황판(구분 4값·탭 닫기 확인·변경 유지) · 제안 준비 현황(담당 미정 부서 작업) · 그 밖(영업팀 피드백 전 화면 스타일·시작화면 예상 공고일 확인·메뉴 순서·발표 대본 AI). 전국 공고현황·예상 공고 현황은 변경 없음. 11-28은 변경 없음.</span></li>
+<li><a href="2026-11-26_2026-11-27.html">11-26 → 11-27</a><span class="fn"><code>2026-11-26_2026-11-27.html</code></span><span class="d">바뀐 분류: 랜딩화면(업무 흐름 예시 화면·AI·자동화 개편) · 입찰현황판(하단 띠·준비 중 기관 막기) · 전국 공고현황(넓은 창 여백) · 예상 공고 현황(전체 입찰건 빈 표) · 제안 준비 현황 및 상세(완료 조건·이름 변경·결과발표 칸) · 그 밖(글꼴·모서리·빈 표·메뉴·화면 주소).</span></li>
+</ul>
+<h2>파일 이름 규칙</h2>
+<p>파일 이름은 <code>기준일자_비교일자.html</code>입니다. 기준일자는 &#39;전&#39;으로 삼는 날의 마감 상태, 비교일자는 &#39;후&#39;가 되는 날입니다. 예) <code>2026-11-27_2026-11-29.html</code> = 11-27 마감 상태와 11-29 마감 상태를 비교(11-28은 변경 없음).</p>
+<p>각 파일은 같은 순서의 분류 6개(랜딩화면 · 입찰현황판 · 전국 공고현황 · 예상 공고 현황 · 제안 준비 현황 및 상세 페이지(단위 Task) · 그 밖의 화면·공통 변경)로 나뉘고, 변경이 없는 분류는 &#39;변경 내역이 없습니다&#39;로 적습니다.</p>
+<p>원본 이력은 <a href="../design_history/index.html">화면 변경 이력(전/후 모형)</a>이고, 실제 화면 확인 방법은 <a href="../시험안내/index.html">시험 안내 모음</a>에 있습니다.</p>
+</div>
+</body>
+</html>

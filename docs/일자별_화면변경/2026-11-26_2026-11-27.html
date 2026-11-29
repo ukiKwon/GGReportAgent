@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>화면 변경 2026-11-26 → 2026-11-27</title>
+<style>
+:root{color-scheme:light;--ink:#1e2124;--sub:#464c53;--line:#c3c9d1;--bg:#f2f4f6;--card:#fff;--kb:#ffcc00;--kbd:#7a5f00;--link:#0b50d0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 'Malgun Gothic','Segoe UI',sans-serif;padding:0 16px}
+.wrap{max-width:1240px;margin:0 auto;padding-block:20px 60px}
+h1{font-size:28px;margin:0 0 6px;line-height:1.35}
+h1 .arrow{color:var(--kbd)}
+.sum{margin:0 0 8px;font-size:16px}
+.note{margin:0 0 12px;color:var(--sub)}
+.rule{margin:0 0 14px;color:var(--sub)}
+a{color:var(--link)}
+nav.toc{position:sticky;top:0;z-index:5;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:14px 0 24px}
+nav.toc ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 20px}
+nav.toc li{white-space:normal}
+.bd{display:inline-block;font-size:14px;padding:0 8px;border-radius:10px;font-weight:700}
+.bd.on{background:var(--kb);color:var(--ink)}
+.bd.off{background:#e9ecef;color:#3f464d;font-weight:400}
+section.cat{margin:0 0 32px}
+h2{font-size:22px;margin:0 0 4px;padding:8px 12px;border-left:6px solid var(--kb);background:var(--card);border-radius:0 6px 6px 0}
+p.desc{margin:0 0 12px;color:var(--sub)}
+p.none{margin:0 0 8px;padding:14px 16px;background:var(--card);border:1px dashed var(--line);border-radius:8px;font-size:16px}
+p.common{margin:8px 0 0;padding:10px 14px;background:#fff8d6;border:1px solid #d9b800;border-radius:6px}
+article.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin:0 0 16px}
+h3{font-size:18px;margin:0 0 6px;line-height:1.45}
+.tagc{display:inline-block;font-size:14px;font-weight:700;padding:0 8px;border:1px solid var(--kbd);border-radius:4px;color:var(--kbd);margin-right:4px}
+p.meta{margin:0 0 8px;color:var(--sub);font-size:14px}
+code{background:#eceff2;padding:0 5px;border-radius:3px;font-size:14px}
+p.why{margin:0 0 10px;padding:8px 12px;border-left:4px solid var(--kb);background:#fffbe6}
+p.nomock{margin:0 0 10px;padding:8px 12px;background:#eceff2;border-radius:6px;font-weight:700}
+details>summary{cursor:pointer;font-weight:700;padding:6px 0;font-size:15px}
+.cmp .ba,.ba{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:8px}
+.col{min-width:0;border:2px solid #9aa3ad;border-radius:8px;overflow:hidden;background:#fff}
+.col>header{padding:8px 14px;font-size:20px;font-weight:700;letter-spacing:.04em}
+.col.before>header{background:#e3e6ea;color:#2b3036}
+.col.after{border-color:#b38f00}
+.col.after>header{background:var(--kb);color:var(--ink)}
+.col .body{padding:14px;overflow:auto}
+.mock{zoom:1.3;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:12px;line-height:1.6}
+.mock.plain{zoom:1}
+.mock p{margin:0 0 6px}
+.mock p.t{font-size:15px;margin:0 0 8px}
+.mock .legend-note{font-size:12px;color:var(--sub)}
+.mock .hint10,.mock .hint12{color:var(--sub)}
+.mock table{max-width:100%}
+.foot{margin-top:30px;color:var(--sub)}
+@media(max-width:700px){.ba{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>화면 변경 <span class="arrow">—</span> 기준 2026-11-26 → 비교 2026-11-27</h1>
+<p class="sum">11-26 마감 상태와 비교해, 금요일(11-27)에 바뀐 화면입니다. 입찰 현황판 하단 띠·랜딩 개편·기관 상세 단계 개선·모서리 다듬기가 중심입니다.</p>
+<p class="note">11-27 오전 이전 상태가 &#39;전&#39;, 11-27 마감이 &#39;후&#39;입니다. 이력 장(136~148)을 날짜로 다시 묶었고, 이력에 없는 화면 변경은 커밋 기록으로 보충했습니다.</p>
+<p class="rule">보는 법: 카드마다 <b>왼쪽이 전, 오른쪽이 후</b>입니다. 화면 5개 분류와 &#39;그 밖&#39; 분류를 늘 같은 순서로 두며, 바뀐 것이 없는 분류도 &#39;변경 내역이 없습니다&#39;로 적었습니다. 모형은 손으로 그린 전/후 그림(<a href="../design_history/index.html">화면 변경 이력</a>)이고 실제 화면 캡처가 아닙니다. 이번 구간 카드 22건.</p>
+<nav class="toc" aria-label="분류 목차"><ul>
+<li><a href="#c1">랜딩화면</a> <span class="bd on">2건</span></li>
+<li><a href="#c2">입찰현황판</a> <span class="bd on">2건</span></li>
+<li><a href="#c3">전국 공고현황</a> <span class="bd on">1건</span></li>
+<li><a href="#c4">예상 공고 현황</a> <span class="bd on">1건</span></li>
+<li><a href="#c5">제안 준비 현황 및 상세 페이지(단위 Task)</a> <span class="bd on">7건</span></li>
+<li><a href="#c6">그 밖의 화면·공통 변경</a> <span class="bd on">9건</span></li>
+</ul></nav>
+<section class="cat" id="c1">
+<h2>랜딩화면</h2>
+<p class="desc">로그인 앞 소개(랜딩) 화면</p>
+<article class="card">
+<h3>랜딩 '업무 흐름' — 캡처 자리표시 대신 움직이는 예시 화면 5개</h3>
+<p class="meta">대표 커밋 <code>ad3ea875</code> · NEXT 127 · <a href="../design_history/index.html#c141">화면 이력 141장</a></p>
+<p class="why">왜: 로그인 전 화면에 실제 기관·사람이 찍힌 캡처를 넣을 수 없어, 지금 쓰는 화면 모양을 본떠 가상 자료로 다시 그리고 움직임을 붙였습니다(사용자 11-27 지시).</p>
+<details open><summary>전/후 보기 — 왼쪽 전 · 오른쪽 후</summary>
+<div class="ba">
+<div class="col before"><header>전</header><div class="body"><div class="mock">
+<p style="font-size:13px;font-weight:700;margin:0 0 4px">예상 공고현황(지도) · 지금 쓰는 화면</p>
+<p style="font-size:13px;margin:0 0 6px;padding:28px 8px;text-align:center;border:1px dashed #8a949e">화면 캡처 준비 중</p>
+<p style="font-size:12px">묶음 1·2·3·5는 빗금 상자 '화면 캡처 준비 중'(약 880×550)만 있었고, 묶음 4(발표·선정)는 그림 없이 '따로 쓰는 화면은 아직 없습니다' 한 줄이었습니다. 위쪽 작은 장면 3개 묶음은 약 869px로 1280×800 창(736px)에 다 들어오지 않았고, 진행 줄은 단계를 건너뛰면 현재 단계가 따라오지 않았습니다.</p></div></div></div>
+<div class="col after"><header>후</header><div class="body"><div class="mock">
+<p style="font-size:13px;font-weight:700;margin:0 0 4px">예상 공고현황 · 예시 자료(가상) · 지금 쓰는 화면</p>
+<p style="font-size:13px;margin:0 0 4px">① 예상 공고현황: 시도 칸에 예상 시기 색이 칠해지고, 한 지역을 누르면 그 지역 기관 목록</p>
+<p style="font-size:13px;margin:0 0 4px">② 이사회 자료 작성: 수익성 분석표(엑셀)의 값이 자료의 정해진 칸으로 옮겨지고 '이 표 확인'</p>
+<p style="font-size:13px;margin:0 0 4px">③ 제안서 진행 현황: 새로고침 뒤 한 기관의 단계가 넘어가고 단계 칩으로 거르기</p>
+<p style="font-size:13px;margin:0 0 4px">④ 제안 준비 현황(새로): PT·결과발표 칸을 눌러 ✓ 완료·△ 진행을 고르면 날짜 자동 기록</p>
+<p style="font-size:13px;margin:0 0 6px">⑤ 협약 성과 관리: 달성률 띠와 '재유치'로 거른 목록</p>
+<p style="font-size:12px">다섯 묶음 모두 창 약 896×456의 움직이는 예시(장면당 3~6초 + 유지 4초, 움직임 줄이기 설정이면 끝 상태로 정지)입니다. 위쪽 AI 장면은 형광펜(AI가 읽음), 업무 흐름 장면은 커서와 누름 고리(사람이 하는 일)로 문법을 나눴고 노랑은 쓰지 않습니다. 기관·사람·숫자는 모두 가상이며 창 띠에 '예시 자료(가상)'를 적습니다. 작은 장면 묶음은 869 → 736px로 한 화면에 들어오고, 진행 줄은 5→1→3으로 건너뛰어도 현재 단계와 채움선이 맞습니다(1280×800 실측). 공고문 장면의 빈 쪽을 채우고, 장면 4 문구의 '카드'를 '목록'으로 맞췄습니다.</p></div></div></div>
+</div>
+</details>
+</article>
+<article class="card">
+<h3>랜딩 'AI·자동화' 개편 — 장면마다 '지금 사용 중/일부 사용 중/준비 중' 표시, 수익성 분석표 장면 추가</h3>
+<p class="meta">대표 커밋 <code>29360279</code> · NEXT 127 · <a href="../design_history/index.html#c148">화면 이력 148장</a></p>
+<p class="why">왜: 이미 돌아가는 자동화도 보여 주되 지금 되는 것과 준비 중인 것을 구분해 "다 된다"로 읽히지 않게 하려고(사용자 11-27 결정). 화면 변경은 11-27이고 이력 기록은 11-29에 작성되었습니다.</p>
+<details open><summary>전/후 보기 — 왼쪽 전 · 오른쪽 후</summary>
+<div class="ba">
+<div class="col before"><header>전</header><div class="body"><div class="mock">
+<p style="font-size:12px;margin:0 0 6px">• 구역 제목이 'AI로 달라질 일'. 장면 7개가 모두 "앞으로 붙일 기능의 완성 모습"으로 읽혔다.</p>
+<p style="font-size:12px;margin:0 0 6px">• 작은 장면 구역 이름은 '그 밖에 붙일 기능'. 회의록 장면은 '핵심과 할 일'을 뽑아 주는 내용.</p>
+<p style="font-size:12px;margin:0 0 6px">• 업무 흐름은 5묶음이고 '27단계'라는 문구가 있었다.</p>
+<p style="font-size:12px;margin:0">지금 쓸 수 있는 것과 아직 아닌 것이 화면에서 구분되지 않음.</p></div></div></div>
+<div class="col after"><header>후</header><div class="body"><div class="mock">
+<p style="font-size:12px;margin:0 0 6px">• 구역 이름을 'AI·자동화'로 통일(메뉴 이동 줄·단추·끝 문구 포함).</p>
+<p style="font-size:12px;margin:0 0 6px">• 장면 8개마다 상태 칩: <b>지금 사용 중</b> 1개(진한 채움) / <b>일부 사용 중</b> 6개(옅은 색) / <b>준비 중</b> 1개(회색 테두리). 일부 사용 중인 장면에는 "지금 되는 것" 한 줄.</p>
+<p style="font-size:12px;margin:0 0 6px">• 새 큰 장면 '수익성 분석표와 이사회 자료 연동': 엑셀 모양 분석표의 값이 이사회 자료 양식의 표 세 개로 옮겨 가며 백만원 단위가 억원으로 바뀌고, 합계가 채워진 뒤 '표마다 담당자 확인 대기'에서 멈춘다.</p>
+<p style="font-size:12px;margin:0 0 6px">• 회의록 장면은 '이사회 녹음을 올리면 보완할 곳을 요약'으로 바뀜 — 대본 문단·발언 번호를 근거로 보여 준다.</p>
+<p style="font-size:12px;margin:0">• 업무 흐름은 '심의·이사회' 묶음을 빼 4묶음, '27단계' 문구 삭제.</p></div></div></div>
+</div>
+</details>
+</article>
+</section>
+<section class="cat" id="c2">
+<h2>입찰현황판</h2>
+<p class="desc">'입찰 현황판' 메뉴 화면 자체(목표 기관 표·관심 기관·제안 진행 띠)</p>
+<article class="card">
+<h3>입찰 현황판 — 하단 띠 72px로 부드럽게, 제안 준비 중인 기관은 제외·관심 이동을 막고 안내, 구분·금고 방식 열 같은 폭</h3>
+<p class="meta">대표 커밋 <code>c5698096</code> · NEXT 114 · <a href="../design_history/index.html#c144">화면 이력 144장</a></p>
+<p class="why">왜: 띠가 낮고 나타날 때 표가 툭 튀었고, 제안 준비 중인 기관을 목표에서 제외해도 서버가 받아 줘 준비 건만 남았습니다(사용자 실사용 의견·시안 선택).</p>
+<details open><summary>전/후 보기 — 왼쪽 전 · 오른쪽 후</summary>
+<div class="ba">
+<div class="col before"><header>전 (125·131장)</header><div class="body"><div class="mock">
+<p style="font-size:12px"><b>하단 띠</b>: 높이 48px, 단추 32px, 0.2초 동안 12px 밀어 올림(높이는 한 번에 생김).</p>
+<p style="font-size:12px"><b>[목표 기관에서 제외]</b>: 제안 준비 중이어도 제외·관심으로 옮기기 결재 요청이 그대로 나감. 서버도 막지 않음.</p>
+<p style="font-size:12px"><b>목표 표 열</b>: 구분 166px(칩 + '바뀜·이월·되찾기' 꼬리표) · 금고 방식 92px. 최소 폭 816px.</p>
+<p style="font-size:12px"><b>낱말</b>: 단추는 '목표 기관에서 제외'인데 창·결재함 카드·알림은 '목표에서 빼기/빠짐'.</p>
+</div></div></div>
+<div class="col after"><header>후</header><div class="body"><div class="mock">
+<p style="font-size:12px"><b>하단 띠</b>: 높이 72px, 단추 36px, 높이를 0에서 펴며 0.36초로 올라옴(움직임 줄이기 설정이면 바로 나타남).</p>
+<div style="border:1px solid #f0d68a;background:#fff8e1;border-radius:6px;padding:8px 10px;font-size:12px;margin:6px 0"><b>경기 다라시청은 지금 제안을 준비 중입니다(사전준비 2/5).</b> 제안 준비를 중단해야 목표 기관에서 제외할 수 있습니다. 제안 준비 화면에서 [중단…]을 누르고 사유를 적으면 '중단(미참여)'으로 닫히고, 그 뒤 여기서 제외할 수 있습니다.<br><span style="border:1px solid #2b6cb0;color:#2b6cb0;padding:1px 8px;border-radius:4px">제안 준비 화면으로 →</span> [닫기] [결재 요청(꺼짐)]</div>
+<p style="font-size:12px">여러 곳 중 일부만 준비 중이면 그 줄은 회색 '제안 준비 중 — 중단 뒤 제외'로 빠지고 나머지만 보냄. 모두 준비 중이면 띠 단추가 꺼지고 이유가 보임. 관심 기관으로 옮기기(띠·기관 상세 팝업)도 같은 기준. 제안 준비 화면을 볼 수 없는 계정은 '제안 준비 담당에게 중단을 요청하세요.'(이동 단추 없음). 서버도 409 PREP_ACTIVE로 막음 — 결재 승인 때 막히면 결재자에게 '반려하고, 담당이 정리한 뒤 다시 요청하게 해 주세요'.</p>
+<p style="font-size:12px"><b>목표 표 열</b>: 구분 128px · 금고 방식 128px, 구분 칸 꼬리표 없음(이월·되찾기 후보·저장 전 구분은 칸 title·화면낭독 문장으로). 최소 폭 814px. 관심 표는 그대로.</p>
+<p style="font-size:12px"><b>낱말</b>: 창·결재함 카드·알림·바로 반영 단추까지 '목표 기관에서 제외/제외됨/제외했습니다'.</p>
+<p class="legend-note">숫자(계산값 — 이 세션 브라우저 연결 실패로 실측·캡처 없음): 고정 열 632px = 128+128+120+124+132, 최소 폭 814px = 기관 150 + 고르기 32 + 632. 진행 중 상태 6개(확정·열기 대기·진행·승인 요청 중·작성 가능·작성 중) 화면·서버 같음. 새 색·새 변수 0, 안내 상자는 기존 .tc-skipnote. 시안: 사용자에게 전·후 A·후 B를 보여 후 A 선택.</p>
+</div></div></div>
+</div>
+</details>
+</article>
+<article class="card">
+<h3>입찰 현황판 — 금고 방식 메뉴에서 '기타' 임시 숨김, 관심 기관 추가 창의 추천 단추 바로잡음</h3>
+<p class="meta">대표 커밋 <code>77597ad1</code> · NEXT 125 · 시험 안내: <a href="../시험안내/2026-11-27_1658_ca_현황판_기타숨김_관심추가창.html">현황판 기타 숨김·관심 추가 창</a></p>
+<p class="why">왜: 금고 방식의 &#39;기타&#39;는 이름을 적는 칸이 생기기 전까지 쓸 수 없어 임시로 숨겼고, 관심 기관 추가 창에서 추천 단추가 목표로 고르는 말로 나오던 오류(사용자 11-27 신고)를 고쳤습니다.</p>
+<p class="nomock">전/후 모형 없음 — 커밋 77597ad1 (아래 전/후는 커밋 기록과 시험 안내를 글로 옮긴 것입니다)</p><details open><summary>전/후 보기 — 왼쪽 전 · 오른쪽 후</summary>
+<div class="ba"><div class="col before"><header>전</header><div class="body"><div class="mock plain"><p class="t">금고 방식 선택 목록에 '기타'가 보임(이름 칸이 아직 없는데도 고를 수 있음)</p><p class="t">관심 기관 추가 창에서 추천 줄 단추가 '목표로 고르기'로 나옴</p></div></div></div><div class="col after"><header>후</header><div class="body"><div class="mock plain"><p class="t">'기타'는 이름 칸이 생길 때까지 목록에서 숨김</p><p class="t">관심 기관 추가 창에서는 추천 줄이 모두 '관심으로 고르기'로 나오고, 눌러도 목표 창으로 바뀌지 않음</p></div></div></div></div>
+</details>
+</article>
+</section>
+<section class="cat" id="c3">
+<h2>전국 공고현황</h2>
+<p class="desc">'전국 공고현황' 메뉴 — 화면에서는 '입찰 공고 현황'(전국 공고 지도·목록)으로 보입니다</p>
+<article class="card">
+<h3>입찰 공고 현황 — 넓은 창에서 상세 오른쪽 빈 여백 없애고 목록을 폭의 30%로</h3>
+<p class="meta">대표 커밋 <code>59131ae5</code></p>
+<p class="why">왜: 1920px 폭에서 상세 본문이 820px에 묶여 패널 오른쪽 약 390px이 비어 있었습니다. (이 메뉴는 화면에서 '입찰 공고 현황' — 전국 공고 지도·목록입니다. 11-25~26에 지도 쪽 메뉴가 '예상 공고현황'으로 갈라지면서 이 이름이 전국 공고 쪽에 남았습니다.)</p>
+<p class="nomock">전/후 모형 없음 — 커밋 59131ae5 (아래 전/후는 커밋 기록과 시험 안내를 글로 옮긴 것입니다)</p><details open><summary>전/후 보기 — 왼쪽 전 · 오른쪽 후</summary>
+<div class="ba"><div class="col before"><header>전</header><div class="body"><div class="mock plain"><p class="t">1920px 폭: 상세 본문이 최대 820px 폭에 묶여 패널 오른쪽이 약 390px 비어 보임</p></div></div></div><div class="col after"><header>후</header><div class="body"><div class="mock plain"><p class="t">목록이 창 폭의 30%(400~520px)를 받고, 상세 본문은 패널 폭 전체를 씀. 1599px 이하에서는 목록 380px 그대로. 기관 사업계획·상세 팝업은 그대로</p></div></div></div></div>
+</details>
+</article>
+</section>
+<section class="cat" id="c4">
+<h2>예상 공고 현황</h2>
+<p class="desc">'예상 공고현황'(지도) 메뉴 — 11-26에 '지역별 공고현황'에서 이름이 바뀐 메뉴</p>
+<article class="card">
+<h3><span class="tagc">공통 빈 표</span> 예상 공고현황 '전체 입찰건' 창 — 빈 표도 머리줄 + 빈 행 1줄 + 안내 문장, 빈 행 높이를 다른 줄과 같게</h3>
+<p class="meta">대표 커밋 <code>a43fdc0f</code> · <code>147103c9</code> · NEXT 128 · <a href="../design_history/index.html#c143">화면 이력 143장</a> · 시험 안내: <a href="../시험안내/2026-11-27_1700_디자인검토_모서리다듬기·빈표후속.html">모서리 다듬기·빈 표 후속</a></p>
+<p class="why">왜: 사용자 11-26 &quot;값이 없어도 표 규격을 맞춰 1행이라도&quot;의 2차입니다. 같은 묶음의 나머지 표(업무 흐름·사업계획 등)는 &#39;그 밖&#39;의 빈 표 카드에 있습니다.</p>
+<details open><summary>전/후 보기 — 왼쪽 전 · 오른쪽 후</summary>
+<div class="ba"><div class="col before"><header>전</header><div class="body"><div class="mock plain"><p class="t">값이 없으면 머리줄만 남고 안내 문장도 없었음(다른 표는 문장 한 줄만 남기고 표가 사라짐)</p><p class="t">빈 행이 19px로 다른 줄(약 31px)보다 얇아 빈 표가 허전해 보임</p></div></div></div><div class="col after"><header>후</header><div class="body"><div class="mock plain"><p class="t">머리줄 + 빈 행 1줄 + 표 아래 안내 문장: &#39;등록된 입찰건이 없습니다.&#39; / &#39;조건에 맞는 입찰건이 없습니다. 검색어를 지우세요.&#39;</p><p class="t">빈 행 높이를 데이터 행과 같게(약 31px)</p></div></div></div></div>
+</details>
+</article>
+</section>
+<section class="cat" id="c5">
+<h2>제안 준비 현황 및 상세 페이지(단위 Task)</h2>
+<p class="desc">'제안 준비 현황' 표와 기관 상세 단계 화면(단위 Task)</p>
+<article class="card">
+<h3>기관 상세 — 단계마다 '완료 조건' 줄, [다음] 확인 창, '무효 처리'를 '삭제'로, '자기신고'·'샘플 필요' 제거</h3>
+<p class="meta">대표 커밋 <code>61f1dfde</code> · NEXT 131 · <a href="../design_history/index.html#c137">화면 이력 137장</a></p>
+<p class="why">왜: 사용자 11-26 밤 피드백 — [다음]을 눌러도 체크가 안 되는 이유가 화면에 없었고, 무효 처리는 뜻이 애매했고, 자기신고 태그·샘플 상자는 불필요했습니다.</p>
+<details open><summary>전/후 보기 — 왼쪽 전 · 오른쪽 후</summary>
+<div class="ba">
+<div class="col before"><header>전</header><div class="body"><div class="mock">
+<p style="font-size:14px;font-weight:700;margin:0 0 6px">4. 수익성분석</p>
+<p style="font-size:13px;margin:0 0 4px">분석표.xlsx · 이영업 <span style="border:1px solid #c6cad0;border-radius:2px;padding:0 4px;font-size:11px;color:#464c53">자기신고</span> · <span style="border:1px solid #c6cad0;border-radius:2px;padding:1px 6px;font-size:12px">무효 처리</span></p>
+<p style="font-size:13px;border:1px solid #c6cad0;padding:8px 12px;margin:6px 0">[다음] → "현재 상태를 저장하고 다음 단계(가결위)로 넘어갑니다." [닫기] [확인]</p>
+<p style="font-size:12px">2단계 말고는 [다음]이 아무것도 저장하지 않는데 저장한다고 말했습니다. 무엇을 해야 완료인지는 단계마다 다른 곳에 흩어져 있었습니다. 3단계에는 이미 받은 샘플을 기다린다는 '샘플 필요!' 상자가 남아 있었습니다.</p></div></div></div>
+<div class="col after"><header>후</header><div class="body"><div class="mock">
+<p style="font-size:14px;font-weight:700;margin:0 0 6px">4. 수익성분석</p>
+<p style="font-size:13px;border:1px solid #c6cad0;background:#f6f7f9;padding:8px 12px;margin:0 0 6px"><b>완료 조건</b> 수익성 분석표를 올린 뒤 [확정본으로 지정]을 누르면 완료로 표시됩니다. 올리기만 해서는 완료되지 않습니다.</p>
+<p style="font-size:13px;margin:0 0 4px">분석표.xlsx · 이영업 · <span style="border:1px solid #c6cad0;border-radius:2px;padding:1px 6px;font-size:12px">삭제</span></p>
+<p style="font-size:13px;border:1px solid #c6cad0;padding:8px 12px;margin:6px 0"><b>확정본 지정</b><br>'분석표.xlsx' 파일을 수익성 분석표 확정본으로 지정하시겠습니까?<br>[닫기] [지정하지 않고 넘어가기] <b>[지정하고 넘어가기]</b></p>
+<p style="font-size:12px">23단계 모두 제목 바로 아래 같은 자리에 '완료 조건' 한 줄이 있고, 완료되면 ✓ '완료로 표시됨'으로 바뀝니다. [다음] 창은 "넘어가는 것만으로는 지금 단계가 완료로 표시되지 않습니다"라고 말하고 단추는 [넘어가기]입니다. 4단계에서 확정본 없이 넘기면 지정할지 묻고(여러 개면 최근 파일이 먼저 골라진 목록), 7단계에서 일정이 비면 "이사회 일정 전인가요?"를 묻습니다. '삭제'는 목록에서 빠지되 누가·언제 지웠는지 기록에 남고 사유는 선택입니다. 8단계 결과 문서 밑에 개최일 줄이 생겼습니다(안건 번호 자리는 그 옆). 조건 줄 글자 대비 약 15:1(계산값, 화면 실측 전).</p></div></div></div>
+</div>
+</details>
+</article>
+<article class="card">
+<h3>기관 상세 — 목표 기관이 아니면 [담당자 지정]을 보이지 않고 이유를 한 줄로 알림</h3>
+<p class="meta">대표 커밋 <code>5a328494</code></p>
+<p class="why">왜: 단추는 보이는데 누르면 거절되던 것을 시작 판정과 맞췄습니다(검증 11-27 실화면 지적).</p>
+<p class="nomock">전/후 모형 없음 — 커밋 5a328494 (아래 전/후는 커밋 기록과 시험 안내를 글로 옮긴 것입니다)</p><details open><summary>전/후 보기 — 왼쪽 전 · 오른쪽 후</summary>
+<div class="ba"><div class="col before"><header>전</header><div class="body"><div class="mock plain"><p class="t">목표 기관이 아닌 기관에도 [담당자 지정] 단추가 보이고, 누르면 "시작할 수 없음" 오류가 나옴</p><p class="t">담당자 지정 창에서 고친 것이 없어도 [취소]를 누르면 매번 확인을 물음</p></div></div></div><div class="col after"><header>후</header><div class="body"><div class="mock plain"><p class="t">목표 기관이 아니면 단추를 숨기고 1단계에 막힌 이유를 한 줄로 알림</p><p class="t">담당자 지정 창은 고친 것이 없으면 [취소] 때 묻지 않음</p></div></div></div></div>
+</details>
+</article>
+<article class="card">
+<h3>기관 상세 8단계 — 결과 문서 밑에 개최일·안건 번호, 이사회 결과 등록에 안건 번호 칸</h3>
+<p class="meta">대표 커밋 <code>5091eb0e</code> · <code>9e6fe19b</code> · NEXT 131 · <a href="../design_history/index.html#c140">화면 이력 140장</a></p>
+<p class="why">왜: 이사회 결과 자료를 올리면 어느 이사회의 어느 안건 자료인지 알 수 있어야 한다는 사용자 11-26 밤 피드백입니다. (9e6fe19b는 같은 기능의 문법 오류를 바로잡은 후속 커밋)</p>
+<details open><summary>전/후 보기 — 왼쪽 전 · 오른쪽 후</summary>
+<div class="ba">
+<div class="col before"><header>전</header><div class="body"><div class="mock">
+<p style="font-size:13px;font-weight:700;margin:0 0 4px">결과 문서 보관</p>
+<p style="font-size:13px;margin:0 0 6px">의결서.pdf · 이영업 · [삭제]</p>
+<p style="font-size:12px">파일만 나열됐고, 안건 번호는 저장하는 곳이 없었습니다(발표 대본 창의 '의안번호'는 Word를 만들 때만 쓰고 저장하지 않음).</p></div></div></div>
+<div class="col after"><header>후</header><div class="body"><div class="mock">
+<p style="font-size:13px;font-weight:700;margin:0 0 4px">결과 문서 보관</p>
+<p style="font-size:13px;margin:0 0 4px">의결서.pdf · 이영업 · [삭제]</p>
+<p style="font-size:13px;margin:0 0 6px"><span style="color:#464c53">개최일</span> 2026-11-20 &nbsp;&nbsp; <span style="color:#464c53">안건 번호</span> 제2026-12호</p>
+<p style="font-size:12px">'이사회 결과 등록'에 안건 번호 칸(선택, 30자)이 생겼고 가결·부결을 등록할 때만 적습니다. 의결 예정을 고르면 칸이 꺼집니다. 결과는 있는데 번호가 없으면 '등록 전', 결과 전에는 안건 번호를 그리지 않고 '이사회 날짜(예정)'만 보입니다. 번호를 바꾸면 변경 전→후가 이력에 남습니다.</p></div></div></div>
+</div>
+</details>
+</article>
+<article class="card">
+<h3>기관 상세·제안 준비 현황 — 구간 이름 '제안 사전준비·제안서 작성·협약 및 사후관리', 5·6단계 이름 '가격결정위원회(재무)·출연금심의위원회(사업부)'</h3>
+<p class="meta">대표 커밋 <code>c33cda3b</code> · NEXT 131 · 시험 안내: <a href="../시험안내/2026-11-27_1710_fb_단계이름변경·평가표·결과발표.html">단계 이름·평가표·결과발표</a></p>
+<p class="why">왜: 사용자 11-27 지시로 줄임말 단계 이름을 풀어 쓰고 구간 이름을 정했습니다(&#39;협약 및 사후관리&#39;는 사용자 입력의 오타로 보고 적용).</p>
+<p class="nomock">전/후 모형 없음 — 커밋 c33cda3b (아래 전/후는 커밋 기록과 시험 안내를 글로 옮긴 것입니다)</p><details open><summary>전/후 보기 — 왼쪽 전 · 오른쪽 후</summary>
+<div class="ba"><div class="col before"><header>전</header><div class="body"><div class="mock plain"><p class="t">5·6단계 이름이 줄임말 '가결위(재무)'·'출심위(사업부)'</p><p class="t">제안 준비 현황 표 머리와 기관 상세 위쪽 구간 줄이 예전 이름</p></div></div></div><div class="col after"><header>후</header><div class="body"><div class="mock plain"><p class="t">'가격결정위원회(재무)'·'출연금심의위원회(사업부)'로 표 머리·단계 목록·단계 제목 모두 변경, 긴 이름은 두세 줄로 꺾이되 글자 중간에서 끊기지 않음</p><p class="t">구간 줄: '1 제안 사전준비 · 2 제안서 작성 · 3 협약 및 사후관리'</p></div></div></div></div>
+</details>
+</article>
+<article class="card">
+<h3>기관 상세 3단계 — 선정 평가표가 병합 칸대로 그려짐</h3>
+<p class="meta">대표 커밋 <code>55b4620d</code> · 시험 안내: <a href="../시험안내/2026-11-27_1710_fb_단계이름변경·평가표·결과발표.html">단계 이름·평가표·결과발표</a></p>
+<p class="why">왜: 공고에서 읽어 온 선정 평가표의 합쳐진 칸이 무시돼 칸이 어긋나 보였습니다.</p>
+<p class="nomock">전/후 모형 없음 — 커밋 55b4620d (아래 전/후는 커밋 기록과 시험 안내를 글로 옮긴 것입니다)</p><details open><summary>전/후 보기 — 왼쪽 전 · 오른쪽 후</summary>
+<div class="ba"><div class="col before"><header>전</header><div class="body"><div class="mock plain"><p class="t">병합 칸 정보를 무시하고 모든 칸을 낱칸으로 그려 표가 어긋남</p></div></div></div><div class="col after"><header>후</header><div class="body"><div class="mock plain"><p class="t">'경영 건전성(12점)'이 6줄, '재무 지표'가 4줄에 걸쳐 한 칸으로 합쳐지고 세로 가운데에 보임. 2~3행은 '내용·비고·배점' 3칸만, 맨 아래 배점 합계 100</p></div></div></div></div>
+</details>
+</article>
+<article class="card">
+<h3>제안 준비 현황 — '제안서 제출' 칸 추가(24단계)와 결과발표 칸 '선정·탈락·대상 아님·시작 전'</h3>
+<p class="meta">대표 커밋 <code>af50db3f</code> · NEXT 125·120 ① · 시험 안내: <a href="../시험안내/2026-11-27_1710_fb_단계이름변경·평가표·결과발표.html">단계 이름·평가표·결과발표</a></p>
+<p class="why">왜: 제안서 제출 여부와 결과발표(선정/탈락)를 표 칸에서 바로 기록하고, 건의 단계를 5칸으로 판정하기 위해서입니다(서버와 함께 바뀜).</p>
+<p class="nomock">전/후 모형 없음 — 커밋 af50db3f (아래 전/후는 커밋 기록과 시험 안내를 글로 옮긴 것입니다)</p><details open><summary>전/후 보기 — 왼쪽 전 · 오른쪽 후</summary>
+<div class="ba"><div class="col before"><header>전</header><div class="body"><div class="mock plain"><p class="t">표에 '제안서 제출' 칸이 없고 결과발표 칸은 '완료·진행'으로 체크</p><p class="t">기관 상세 단계가 23단계</p></div></div></div><div class="col after"><header>후</header><div class="body"><div class="mock plain"><p class="t">'제안서 제출' 칸이 생기고 기관 상세는 24단계(제출서류 다음 '제안서 제출')</p><p class="t">결과발표 칸 메뉴가 '선정·탈락·대상 아님·시작 전' 4개. 예전에 '완료·진행'으로 체크된 건은 주황 △와 '추가확인'으로 보임</p></div></div></div></div>
+</details>
+</article>
+<article class="card">
+<h3>제안 준비 현황 — 결과발표 칸 표시 글자 '재선택' → '추가확인', 끝난(중단·취소) 건은 안내 없이 옛 값만 회색</h3>
+<p class="meta">대표 커밋 <code>3a767b81</code> · <code>6c781be5</code> · 시험 안내: <a href="../시험안내/2026-11-27_1710_fb_단계이름변경·평가표·결과발표.html">단계 이름·평가표·결과발표</a></p>
+<p class="why">왜: 사용자 11-27 결정(시안 3번 &#39;가&#39;) — 이미 끝난 건에 &#39;다시 골라 주세요&#39; 안내를 낼 필요가 없습니다.</p>
+<p class="nomock">전/후 모형 없음 — 커밋 3a767b81 · 6c781be5 (아래 전/후는 커밋 기록과 시험 안내를 글로 옮긴 것입니다)</p><details open><summary>전/후 보기 — 왼쪽 전 · 오른쪽 후</summary>
+<div class="ba"><div class="col before"><header>전</header><div class="body"><div class="mock plain"><p class="t">옛 값이 남은 건의 결과발표 칸 표시가 '재선택', 중단·취소된 건에도 같은 안내가 나옴</p></div></div></div><div class="col after"><header>후</header><div class="body"><div class="mock plain"><p class="t">진행 중인 건: 주황 △ + '추가확인'(설명: 추가 확인 필요 — 선정·탈락을 골라 주세요)</p><p class="t">중단·취소된 건: '추가확인' 없이 옛 값 표시와 날짜만 회색</p></div></div></div></div>
+</details>
+</article>
+</section>
+<section class="cat" id="c6">
+<h2>그 밖의 화면·공통 변경</h2>
+<p class="desc">메뉴 순서·이름, 전 화면 공통 스타일·글꼴, 시작화면, 이사회 자료·발표 대본 등 위 5개에 들지 않는 변경</p>
+<article class="card">
+<h3><span class="tagc">공통</span> 전 화면 글꼴 — 맑은 고딕에서 KB금융 본문체·제목체로</h3>
+<p class="meta">대표 커밋 <code>1b0259a6</code> · <code>8f3f48fc</code> · NEXT 130 · <a href="../design_history/index.html#c136">화면 이력 136장</a></p>
+<p class="why">왜: 은행 글꼴로 통일해 달라는 요청입니다. (이력 장은 11-26 날짜로 적혔으나 커밋은 11-27이라 이 구간에 넣었습니다. 8f3f48fc는 KB 글꼴에 없는 &#39;›&#39;·&#39;·&#39;만 맑은 고딕이 그리게 한 후속 수정.)</p>
+<details open><summary>전/후 보기 — 왼쪽 전 · 오른쪽 후</summary>
+<div class="ba">
+<div class="col before"><header>전</header><div class="body"><div class="mock" style="font-family:'Malgun Gothic',sans-serif">
+<p style="font-size:16px;font-weight:700;margin:0 0 6px">기관별 입찰 일정</p>
+<p style="font-size:13px;margin:0 0 4px">경기 <b>가평군청</b> · <span style="font-weight:600">공고 전</span> · <span style="font-family:Consolas,monospace">2026-12-31 (목)</span></p>
+<p style="font-size:12px">전 화면 맑은 고딕. 숫자·날짜는 Consolas, 괄호 속 요일은 맑은 고딕이라 한 줄에 글꼴이 섞였습니다. 약한 강조(600)는 맑은 고딕에 그 굵기가 없어 굵게(700)와 똑같이 보였습니다.</p></div></div></div>
+<div class="col after"><header>후</header><div class="body"><div class="mock" style="font-family:'KBFG Text Light','KB금융 본문체 Light','Malgun Gothic',sans-serif">
+<p style="font-family:'KBFG Display Bold','KB금융 제목체 Bold','Malgun Gothic',sans-serif;font-size:16px;margin:0 0 6px">기관별 입찰 일정</p>
+<p style="font-size:13px;margin:0 0 4px">경기 <span style="font-family:'KBFG Text Bold','KB금융 본문체 Bold','Malgun Gothic',sans-serif">가평군청</span> · <span style="font-family:'KBFG Text Medium','KB금융 본문체 Medium','Malgun Gothic',sans-serif">공고 전</span> · 2026-12-31 (목)</p>
+<p style="font-size:12px">본문은 KB금융 본문체(보통 → Light, 약한 강조 → Medium, 굵게 → Bold), 14px 이상 제목은 KB금융 제목체 Bold. 숫자·날짜 칸도 본문체(숫자 폭 고정). 본문 농도는 맑은 고딕과 거의 같고(−5%) 글자 폭은 약 10% 좁아 줄바꿈이 줄었습니다. KB글꼴이 설치된 PC는 내려받지 않고, 없으면 한 번 내려받거나 맑은 고딕으로 보입니다. (이 칸은 KB글꼴이 설치된 PC에서만 KB글꼴로 보입니다.)</p></div></div></div>
+</div>
+</details>
+</article>
+<article class="card">
+<h3><span class="tagc">메뉴</span> 메뉴 — '영업 추진 준비'에 소제목 '연관 업무', 7단계 칸 제목 '이사회 자료 준비'</h3>
+<p class="meta">대표 커밋 <code>840b7eb5</code> · NEXT 131 · <a href="../design_history/index.html#c138">화면 이력 138장</a></p>
+<p class="why">왜: 메뉴 항목과 기관 상세 7단계 안의 칸이 둘 다 &#39;이사회 자료 작성&#39;이라 헷갈려서(사용자 11-26 밤 피드백).</p>
+<details open><summary>전/후 보기 — 왼쪽 전 · 오른쪽 후</summary>
+<div class="ba">
+<div class="col before"><header>전</header><div class="body"><div class="mock">
+<p style="font-size:13px;font-weight:700;margin:0 0 4px">영업 추진 준비</p>
+<p style="font-size:13px;margin:0 0 2px;padding-left:12px">제안 준비 현황</p>
+<p style="font-size:13px;margin:0 0 8px;padding-left:12px">이사회 자료 작성</p>
+<p style="font-size:12px">메뉴 항목과 기관 상세 7단계 안의 칸이 둘 다 '이사회 자료 작성'이라, 화면에서 어느 쪽을 말하는지 헷갈렸습니다.</p></div></div></div>
+<div class="col after"><header>후</header><div class="body"><div class="mock">
+<p style="font-size:13px;font-weight:700;margin:0 0 4px">영업 추진 준비</p>
+<p style="font-size:11px;color:#464c53;margin:0 0 2px;padding-left:12px">제안 준비</p>
+<p style="font-size:13px;margin:0 0 4px;padding-left:20px">제안 준비 현황</p>
+<p style="font-size:11px;color:#464c53;margin:0 0 2px;padding-left:12px">연관 업무</p>
+<p style="font-size:13px;margin:0 0 8px;padding-left:20px">이사회 자료 작성</p>
+<p style="font-size:12px">두 항목이 다 보이는 영업부서에는 소제목 두 개로 나뉩니다. 재무부서처럼 '이사회 자료 작성' 하나만 보이는 사람은 전처럼 소제목 없이 항목만 나옵니다. 7단계 안의 칸 제목은 '이사회 자료 준비'로 바꿨고, 메뉴 화면을 가리키는 안내 문구("이사회 자료 작성 화면")는 그대로입니다.</p></div></div></div>
+</div>
+</details>
+</article>
+<article class="card">
+<h3><span class="tagc">공통</span> 전체 점검 후속 — 시도 카드 키보드 열기·쪽지 단추·검색 칸·색 견본 정렬·랜딩 제목 줄바꿈</h3>
+<p class="meta">대표 커밋 <code>42d4dbda</code> · <code>9b25fe18</code> · NEXT 132 · <a href="../design_history/index.html#c139">화면 이력 139장</a></p>
+<p class="why">왜: 전 화면 점검에서 전국 지역별 시도 카드가 키보드로 열리지 않는 등 작은 어긋남이 나왔습니다.</p>
+<details open><summary>전/후 보기 — 왼쪽 전 · 오른쪽 후</summary>
+<div class="ba">
+<div class="col before"><header>전</header><div class="body"><div class="mock">
+<div style="border:1px solid #cdd1d6;padding:10px;width:190px;font-size:13px"><span style="float:right;color:#8a5c00">☆</span><b>서울</b><div style="color:#58616a;font-size:12px;margin-top:6px">기관 46곳 · 구/시군 보기 →</div></div>
+<p style="font-size:12px">카드는 마우스로만 열렸습니다(Tab이 서지 않음). 별표도 글자 조각이라 키보드로 누를 수 없었습니다. 쪽지의 이동 단추는 채운 파랑·높이 20px, '결재함 › …'의 '›'는 빈칸으로 보였습니다. 검색 칸만 브라우저 기본 테두리였고, 지도 색상 창의 색 견본은 라벨 길이만큼 좌우로 어긋났습니다.</p></div></div></div>
+<div class="col after"><header>후</header><div class="body"><div class="mock">
+<div style="border:1px solid #cdd1d6;outline:2px solid #0b50d0;outline-offset:2px;padding:10px;width:190px;font-size:13px;position:relative"><span style="position:absolute;top:6px;right:6px;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;color:#8a5c00">☆</span><b>서울</b><div style="color:#58616a;font-size:12px;margin-top:6px">기관 46곳 · 구/시군 보기</div></div>
+<p style="font-size:12px">Tab으로 카드(열기) → 별표 순서로 서고 Enter·Space로 열립니다. 별표는 24px 단추이고 누른 뒤에도 그 자리에 남습니다. 쪽지 이동 단추는 보통 테두리·24px, '›'와 '·'은 맑은 고딕이 그립니다. 검색 칸은 다른 입력칸과 같은 테두리, 색 견본은 한 줄로 맞고, 현황판 제안 진행 줄은 위 여백 8px, 랜딩 제목은 줄 길이를 고르게 나눕니다.</p></div></div></div>
+</div>
+</details>
+</article>
+<article class="card">
+<h3>이사회 발표 대본 — 'AI 초안' 단추와 칸 아래 초안 상자, 회의 이름 칸 제거</h3>
+<p class="meta">대표 커밋 <code>32780055</code> · NEXT 129 ⑤ · <a href="../design_history/index.html#c142">화면 이력 142장</a></p>
+<p class="why">왜: 사용자 11-26 결정 — 랜딩에 소개한 AI 기능을 로컬 AI 시범으로 먼저 만들고, 회의 이름은 &#39;이사회&#39;로 고정합니다. AI가 꺼져 있으면 단추가 보이지 않습니다.</p>
+<details open><summary>전/후 보기 — 왼쪽 전 · 오른쪽 후</summary>
+<div class="ba">
+<div class="col before"><header>전</header><div class="body"><div class="mock">
+<p style="font-size:13px;font-weight:700;margin:0 0 4px">대본 Word 만들기 · 회의</p>
+<p style="font-size:13px;margin:0 0 6px">회의 이름 ◉ 이사회 ○ 출연금심의위원회 · 차수 · 의안번호</p>
+<p style="font-size:13px;font-weight:700;margin:0 0 4px">기관별 서술</p>
+<p style="font-size:13px;margin:0 0 6px;padding:14px 8px;border:1px solid #8a949e">보고 전 사전 설명 (빈 칸, 예시 글만)</p>
+<p style="font-size:12px">'회의' 묶음 맨 위에 쓰지 않는 선택지(회의 이름 라디오 2개)가 있었고, '기관별 서술' 4칸은 빈 칸과 예시 글뿐이라 처음부터 손으로 적어야 했습니다.</p></div></div></div>
+<div class="col after"><header>후</header><div class="body"><div class="mock">
+<p style="font-size:13px;font-weight:700;margin:0 0 4px">대본 Word 만들기 · 회의</p>
+<p style="font-size:13px;margin:0 0 6px">차수 · 의안번호 (회의 이름은 '이사회' 고정)</p>
+<p style="font-size:13px;font-weight:700;margin:0 0 4px">기관별 서술 <span style="font-weight:400;border:1px solid #8a949e;padding:1px 8px">AI 초안 만들기</span></p>
+<p style="font-size:13px;margin:0 0 4px;padding:14px 8px;border:1px solid #8a949e">보고 전 사전 설명 (사람이 적는 칸)</p>
+<p style="font-size:13px;margin:0 0 6px;padding:8px;border:1px dashed #8a949e">AI 초안 <span style="font-size:12px;border:1px solid #b45309;color:#b45309;padding:0 6px">사실 확인 필요</span><br>초안 글… <span style="border:1px solid #8a949e;padding:0 6px">칸에 넣기</span> <span style="border:1px solid #8a949e;padding:0 6px">버리기</span></p>
+<p style="font-size:12px">만드는 동안 창 위 고정 줄에 경과 시간과 [그만두기]가 보이고, 사전 설명·기대효과 칸 아래에 점선 초안 상자(칩 '사실 확인 필요'·'확정 전 자료 기준')가 생깁니다. [칸에 넣기]나 [뒤에 붙이기]를 눌러야 칸에 들어가고, 넣은 직후에는 [되돌리기]를 쓸 수 있습니다. 기다림 안내는 '최대 8분'(서버가 끊는 시간)만 적고, 실측하지 않은 '보통 몇 분'은 적지 않았습니다.</p></div></div></div>
+</div>
+</details>
+</article>
+<article class="card">
+<h3><span class="tagc">공통</span> 빈 표 2차(업무 흐름·사업계획 등) · 회의록 칸 글꼴 · 메뉴 읽기 이름 · 현황판 제안 진행 줄 여백</h3>
+<p class="meta">대표 커밋 <code>a43fdc0f</code> · NEXT 128·130·132 · <a href="../design_history/index.html#c143">화면 이력 143장</a> · 시험 안내: <a href="../시험안내/2026-11-27_1700_디자인검토_모서리다듬기·빈표후속.html">모서리 다듬기·빈 표 후속</a></p>
+<p class="why">왜: 사용자 11-26 &quot;값이 없어도 표 규격을 맞춰 1행이라도&quot;의 2차입니다. 입찰 현황판 제안 진행 줄 여백(④)은 입찰현황판에도 해당합니다.</p>
+<details open><summary>전/후 보기 — 왼쪽 전 · 오른쪽 후</summary>
+<div class="ba">
+<div class="col before"><header>전</header><div class="body"><div class="mock">
+<p style="font-size:13px;font-weight:700;margin:0 0 4px">① 빈 표</p>
+<p style="font-size:12px;margin:0 0 6px">업무 흐름 배점표·제안서 진행 현황, 기관 사업계획 사업표·수집 요청·반입 대기 파일, 예상 공고현황 '전체 입찰건' 창 — 값이 없으면 표가 사라지고 "등록된 제안서가 없습니다." 같은 문장 한 줄만 남았다('전체 입찰건' 창은 문장도 없이 머리줄만).</p>
+<p style="font-size:13px;font-weight:700;margin:0 0 4px">② 회의록 올리기 · 원문 붙여넣기 칸</p>
+<p style="font-size:12px;margin:0 0 6px">--mono(숫자용). 같은 원문을 고치는 칸은 본문체라 붙여넣을 때와 고칠 때 글꼴이 달랐다.</p>
+<p style="font-size:13px;font-weight:700;margin:0 0 4px">③ 화면 읽기 프로그램이 읽는 이름</p>
+<p style="font-size:12px;margin:0 0 6px">"시작화면 , 고정 탭" / "입찰 관리 , 공고 예정일 경과 미처리 3건 , 지금 보는 화면 포함"</p>
+<p style="font-size:13px;font-weight:700;margin:0 0 4px">④ 입찰 현황판 제안 진행 줄</p>
+<p style="font-size:12px">위 여백 8px, 아래 14px(안내 문구가 있을 때만 6px가 더해짐) — 날마다 아래 여백이 달랐다.</p></div></div></div>
+<div class="col after"><header>후</header><div class="body"><div class="mock">
+<p style="font-size:13px;font-weight:700;margin:0 0 4px">① 빈 표</p>
+<table style="border-collapse:collapse;font-size:12px;width:100%;margin:0 0 4px"><thead><tr><th style="border:1px solid #ccd;padding:3px;text-align:center">기관</th><th style="border:1px solid #ccd;padding:3px;text-align:center">지역</th><th style="border:1px solid #ccd;padding:3px;text-align:center">현재 단계</th><th style="border:1px solid #ccd;padding:3px;text-align:center">상태</th></tr></thead><tbody><tr><td style="border:1px solid #ccd;padding:3px">&nbsp;</td><td style="border:1px solid #ccd"></td><td style="border:1px solid #ccd"></td><td style="border:1px solid #ccd"></td></tr></tbody></table>
+<p style="font-size:12px;margin:0 0 6px;color:#666">등록된 제안서가 없습니다.</p>
+<p style="font-size:12px;margin:0 0 6px">표 6개 모두 머리줄 + 빈 행 1줄 + 표 아래 안내 문장(원래 문구 그대로). '전체 입찰건' 창은 "등록된 입찰건이 없습니다." / "조건에 맞는 입찰건이 없습니다. 검색어를 지우세요."</p>
+<p style="font-size:13px;font-weight:700;margin:0 0 4px">② 회의록 올리기 · 원문 붙여넣기 칸</p>
+<p style="font-size:12px;margin:0 0 6px">본문체(KB 본문체, 없으면 맑은 고딕) 한 가지. 붙여넣는 글은 클로바 노트의 한국어 발언이라 열 맞춤이 필요 없다. 크기 12px 그대로.</p>
+<p style="font-size:13px;font-weight:700;margin:0 0 4px">③ 화면 읽기 프로그램이 읽는 이름</p>
+<p style="font-size:12px;margin:0 0 6px">"시작화면 (고정 탭)" / "입찰 관리 (공고 예정일 경과 미처리 3건, 지금 보는 화면이 이 안에 있음)" — 화면 모양은 그대로.</p>
+<p style="font-size:13px;font-weight:700;margin:0 0 4px">④ 입찰 현황판 제안 진행 줄</p>
+<p style="font-size:12px">위 8px · 아래 8px로 같다(사용자 11-27 a안, 현황판 담당 ca 동의).</p></div></div></div>
+</div>
+</details>
+</article>
+<article class="card">
+<h3><span class="tagc">공통</span> 표 정렬 마무리 — 여러 줄 행 첫 줄 맞춤, 예산 칸 문구 오른쪽</h3>
+<p class="meta">대표 커밋 <code>0bfaba4a</code> · NEXT 124 · <a href="../design_history/index.html#c145">화면 이력 145장</a></p>
+<p class="why">왜: 사용자 규칙 &quot;금액은 오른쪽&quot;을 예산 칸의 사실 문구까지 지키기 위해서입니다.</p>
+<details open><summary>전/후 보기 — 왼쪽 전 · 오른쪽 후</summary>
+<div class="ba">
+<div class="col before"><header>전</header><div class="body"><div class="mock">
+<p style="font-size:12px;margin:0 0 6px">• 이사회 자료 버전 이력: [보기] 단추가 같은 줄 글자보다 6px 낮음. 담당자 이력: 시각(12px)이 본문(13px)보다 떠 보임. 기관 사업계획: 번호 글자 위 11px·사업명 9px(2px 어긋남).</p>
+<table style="border-collapse:collapse;font-size:12px;width:100%"><thead><tr><th style="border:1px solid #ccd;padding:3px;text-align:center">예산(백만원)</th></tr></thead><tbody><tr><td style="border:1px solid #ccd;padding:3px;text-align:right">1,250</td></tr><tr><td style="border:1px solid #ccd;padding:3px;text-align:left;color:#666">예산 미기재</td></tr><tr><td style="border:1px solid #ccd;padding:3px;text-align:right">300<br><span style="display:block;text-align:left;color:#666">계산값</span></td></tr></tbody></table>
+<p style="font-size:12px;margin:4px 0 0">한 열에 끝선이 두 개(숫자는 오른쪽, 문구는 왼쪽).</p></div></div></div>
+<div class="col after"><header>후</header><div class="body"><div class="mock">
+<p style="font-size:12px;margin:0 0 6px">• 여러 줄 행의 칸은 모두 첫 줄 글자 바닥선(baseline)에 맞춤 — 위에서부터 쌓이는 모양은 그대로, 단추·작은 글자도 첫 줄에 붙는다.</p>
+<table style="border-collapse:collapse;font-size:12px;width:100%"><thead><tr><th style="border:1px solid #ccd;padding:3px;text-align:center">예산(백만원)</th></tr></thead><tbody><tr><td style="border:1px solid #ccd;padding:3px;text-align:right">1,250</td></tr><tr><td style="border:1px solid #ccd;padding:3px;text-align:right;color:#666">예산 미기재</td></tr><tr><td style="border:1px solid #ccd;padding:3px;text-align:right">300<br><span style="display:block;text-align:right;color:#666">계산값</span></td></tr></tbody></table>
+<p style="font-size:12px;margin:4px 0 0">숫자와 사실 문구가 오른쪽 끝선 하나. 여러 줄로 꺾이는 원문 표기 문장만 왼쪽. 권한·메뉴 표 행 이름 칸에 낭독용 scope="row"(보이는 변화 없음). 죽은 CSS 3줄 정리.</p></div></div></div>
+</div>
+</details>
+</article>
+<article class="card">
+<h3><span class="tagc">공통</span> 모서리 3단(2/4/6px) — 팝업·표 틀·단추가 덜 각지게</h3>
+<p class="meta">대표 커밋 <code>7a3c0840</code> · NEXT 132 · <a href="../design_history/index.html#c146">화면 이력 146장</a> · 시험 안내: <a href="../시험안내/2026-11-27_1700_디자인검토_모서리다듬기·빈표후속.html">모서리 다듬기·빈 표 후속</a></p>
+<p class="why">왜: 사용자 11-27 &quot;팝업이나 표나 버튼들이 너무 각진 느낌&quot; — 시안 4안 중 A안 선택.</p>
+<details open><summary>전/후 보기 — 왼쪽 전 · 오른쪽 후</summary>
+<div class="ba">
+<div class="col before"><header>전</header><div class="body"><div class="mock">
+<div style="border:1px solid #6d7882;border-radius:2px;background:#fff"><div style="background:#f6f7f9;padding:8px;border-bottom:1px solid #6d7882;font-weight:700">결재 요청</div><div style="padding:8px;display:flex;gap:6px"><span style="border:1px solid #6d7882;border-radius:2px;padding:2px 10px">취소</span><span style="background:#0b50d0;color:#fff;border-radius:2px;padding:2px 10px">저장</span><span style="border:1px solid #c3c9d1;border-radius:2px;padding:0 6px;font-size:12px">칩</span></div></div>
+<p style="font-size:12px;margin:6px 0 0">모든 모서리 2px 한 값, 팝업 머리 아랫선도 바깥 틀과 같은 진한 선 — 상자 안에 상자가 겹쳐도 층이 안 보이고 각져 보였다.</p></div></div></div>
+<div class="col after"><header>후</header><div class="body"><div class="mock">
+<div style="border:1px solid #6d7882;border-radius:6px;overflow:hidden;background:#fff"><div style="background:#f6f7f9;padding:8px;border-bottom:1px solid #c3c9d1;font-weight:700">결재 요청</div><div style="padding:8px;display:flex;gap:6px"><span style="border:1px solid #6d7882;border-radius:4px;padding:2px 10px">취소</span><span style="background:#0b50d0;color:#fff;border-radius:4px;padding:2px 10px">저장</span><span style="border:1px solid #c3c9d1;border-radius:4px;padding:0 6px;font-size:12px">칩</span></div></div>
+<p style="font-size:12px;margin:6px 0 0">작은 표식(견본·막대) 2px / 단추·입력·칩·탭·틀 안 카드 4px / 팝업·패널·띠·메뉴·말풍선·표 틀 6px. 팝업 머리 아랫선은 연한 선. 표 칸은 각진 그대로, 바깥 틀만 둥글게. 랜딩은 따로(--ld-r).</p></div></div></div>
+</div>
+</details>
+</article>
+<article class="card">
+<h3><span class="tagc">공통</span> 모서리 다듬기 후속 — 탭 밑줄·옆줄 상자·작은 견본, 전체 입찰건 빈 행 높이</h3>
+<p class="meta">대표 커밋 <code>147103c9</code> · <code>63ed71ef</code> · NEXT 132 · <a href="../design_history/index.html#c147">화면 이력 147장</a> · 시험 안내: <a href="../시험안내/2026-11-27_1700_디자인검토_모서리다듬기·빈표후속.html">모서리 다듬기·빈 표 후속</a></p>
+<p class="why">왜: 모서리 A안을 실제 화면에 적용해 보니 탭 밑줄 끝과 옆줄 상자 모서리가 어긋나 보였습니다. (63ed71ef는 화면 읽기 덧말 괄호 형식 한 줄 보정)</p>
+<details open><summary>전/후 보기 — 왼쪽 전 · 오른쪽 후</summary>
+<div class="ba">
+<div class="col before"><header>전</header><div class="body"><div class="mock">
+<p style="font-size:12px;margin:0 0 6px">• 탭 밑줄: 끝이 4px 따라 휘어 탭 모서리가 둥글게 보임 (선택된 탭 밑줄 양 끝).</p>
+<div style="display:flex;gap:4px;border-bottom:1px solid #c3c9d1;margin-bottom:6px"><span style="padding:4px 10px;border:2px solid #0b50d0;border-bottom:none;border-radius:4px 4px 0 0;font-size:12px">기관별 입찰 일정</span><span style="padding:4px 10px;font-size:12px;color:#666">기타</span></div>
+<p style="font-size:12px;margin:0 0 6px">• 옆줄 상자: 3px 굵은 왼쪽 줄 때문에 상자 모서리가 괄호처럼 휨.</p>
+<div style="border:1px solid #c3c9d1;border-left:3px solid #0b50d0;border-radius:4px;padding:6px 10px;font-size:12px;margin-bottom:6px">대외비·참고용 안내</div>
+<p style="font-size:12px;margin:0 0 6px">• 작은 견본: 12px 범례 네모가 4px로 둥근 사각.</p>
+<span style="display:inline-block;width:12px;height:12px;background:#0b50d0;border-radius:4px"></span> <span style="font-size:12px">범례</span>
+<p style="font-size:12px;margin:6px 0 0">• 빈 행 19px — 다른 줄보다 얇아 빈 표가 허전해 보임. 이사회 표 카드·로그인 사례 카드는 4px.</p></div></div></div>
+<div class="col after"><header>후</header><div class="body"><div class="mock">
+<p style="font-size:12px;margin:0 0 6px">• 탭은 위만 둥글게 — 밑줄 끝이 곧게 끊김.</p>
+<div style="display:flex;gap:4px;border-bottom:1px solid #c3c9d1;margin-bottom:6px"><span style="padding:4px 10px;border:2px solid #0b50d0;border-bottom:none;border-radius:4px 4px 0 0;font-size:12px">기관별 입찰 일정</span><span style="padding:4px 10px;font-size:12px;color:#666">기타</span></div>
+<p style="font-size:12px;margin:0 0 6px">• 옆줄 쪽 모서리 0, 반대쪽만 둥글게 — 굵은 줄이 상자 끝까지 곧음.</p>
+<div style="border:1px solid #c3c9d1;border-left:3px solid #0b50d0;border-radius:0 4px 4px 0;padding:6px 10px;font-size:12px;margin-bottom:6px">대외비·참고용 안내</div>
+<p style="font-size:12px;margin:0 0 6px">• 작은 견본은 2px로 거의 각지게.</p>
+<span style="display:inline-block;width:12px;height:12px;background:#0b50d0;border-radius:2px"></span> <span style="font-size:12px">범례</span>
+<p style="font-size:12px;margin:6px 0 0">• 바탕 위에 놓인 틀이라 6px. 빈 행은 데이터 행과 같은 높이(약 31px).</p></div></div></div>
+</div>
+</details>
+</article>
+<article class="card">
+<h3><span class="tagc">공통</span> 화면별 주소(#/…) — 랜딩·로그인·메뉴 화면마다 주소, 새로고침·뒤로 가기·탭 제목</h3>
+<p class="meta">대표 커밋 <code>b2291c3a</code> · NEXT 135</p>
+<p class="why">왜: 새로고침하면 첫 화면으로 돌아가고 뒤로 가기가 동작하지 않던 것을 주소로 구분하기 위해서입니다(서버 변경 없음).</p>
+<p class="nomock">전/후 모형 없음 — 커밋 b2291c3a (아래 전/후는 커밋 기록과 시험 안내를 글로 옮긴 것입니다)</p><details open><summary>전/후 보기 — 왼쪽 전 · 오른쪽 후</summary>
+<div class="ba"><div class="col before"><header>전</header><div class="body"><div class="mock plain"><p class="t">모든 화면이 같은 주소라 새로고침하면 첫 화면으로 돌아가고, 뒤로 가기·화면 직접 열기가 안 됨</p></div></div></div><div class="col after"><header>후</header><div class="body"><div class="mock plain"><p class="t">주소 끝이 #/intro(소개) → #/login(로그인) → 화면마다 달라짐. F5·뒤로 가기가 그 화면을 유지하고, 탭 제목도 화면 이름을 따름. 로그아웃은 #/login으로</p></div></div></div></div>
+</details>
+</article>
+</section>
+<p class="foot">원본: <a href="../design_history/index.html">docs/design_history/index.html</a> · 시험 방법: <a href="../시험안내/index.html">시험 안내 모음</a> · <a href="index.html">일자별 화면 변경 목록</a></p>
+</div>
+</body>
+</html>
