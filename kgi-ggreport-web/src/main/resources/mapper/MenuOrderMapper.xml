@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- MENU_ORDER · MENU_ORDER_HEAD — 074. 양쪽 방언 같은 문장. 저장 전 lockRev(FOR UPDATE)로 묶음 머리를 잠그고 REV 를 비교한다(security C4). -->
+<mapper namespace="com.kbstar.kgi.ggreport.web.mapper.MenuOrderMapper">
+
+  <select id="selectAllItems" resultType="MenuOrderItem">
+    SELECT GROUP_ID, ITEM_ID, SORT_NO FROM MENU_ORDER ORDER BY GROUP_ID, SORT_NO
+  </select>
+
+  <select id="selectAllHeads" resultType="MenuOrderHead">
+    SELECT GROUP_ID, REV FROM MENU_ORDER_HEAD
+  </select>
+
+  <select id="selectItemIds" resultType="string">
+    SELECT ITEM_ID FROM MENU_ORDER WHERE GROUP_ID = #{groupId} ORDER BY SORT_NO
+  </select>
+
+  <select id="lockRev" resultType="java.lang.Integer">
+    SELECT REV FROM MENU_ORDER_HEAD WHERE GROUP_ID = #{groupId} FOR UPDATE
+  </select>
+
+  <delete id="deleteItems">
+    DELETE FROM MENU_ORDER WHERE GROUP_ID = #{groupId}
+  </delete>
+
+  <insert id="insertItem">
+    INSERT INTO MENU_ORDER (GROUP_ID, ITEM_ID, SORT_NO) VALUES (#{groupId}, #{itemId}, #{sortNo})
+  </insert>
+
+  <insert id="insertHead">
+    INSERT INTO MENU_ORDER_HEAD (GROUP_ID, REV, UPDATED_AT, UPDATED_BY) VALUES (#{groupId}, #{rev}, #{updatedAt}, #{updatedBy})
+  </insert>
+
+  <update id="bumpHead">
+    UPDATE MENU_ORDER_HEAD SET REV = REV + 1, UPDATED_AT = #{updatedAt}, UPDATED_BY = #{updatedBy} WHERE GROUP_ID = #{groupId}
+  </update>
+
+</mapper>

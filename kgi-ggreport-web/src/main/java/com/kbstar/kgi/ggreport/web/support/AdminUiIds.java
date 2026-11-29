@@ -17,7 +17,7 @@ public final class AdminUiIds {
             "admin_users", "admin_perms", "admin_menus")));
     public static final Set<String> BUTTONS = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(
             "user_create", "user_save", "user_lock", "user_unlock", "user_retire", "user_restore",
-            "approver_save", "perm_save", "menu_save")));
+            "approver_save", "perm_save", "menu_save", "menu_order_save", "menu_order_reset")));
 
     private AdminUiIds() {
     }

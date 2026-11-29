@@ -94,6 +94,9 @@ public class BoardWriteLimitFilter implements Filter {
     /** POST /bidcases/{id}/prep/board-script-docx — 발표 대본 손 입력 칸(NEXT 113 ⑤). 여러 줄 칸 4개 × 1,000자(한글 3바이트) + 짧은 칸 → 32KB. */
     private static final Pattern SCRIPT = Pattern.compile("(?:^|/)bidcases/+[^/]+/+prep/+board-script-docx/*$", Pattern.CASE_INSENSITIVE);
 
+    /** PUT /menu-order/{group_id} — 사이드바 순서 저장(074, security C2). 항목 최대 20개 id 뿐이라 16KB 면 넉넉하다. */
+    private static final Pattern MENU_ORDER = Pattern.compile("(?:^|/)menu-order/+[^/]+/*$", Pattern.CASE_INSENSITIVE);
+
     private final AccessLogService accessLog;
     private final int maxMb;
 
@@ -150,6 +153,7 @@ public class BoardWriteLimitFilter implements Filter {
                 : post && SCRIPT.matcher(path).find() ? TARGET_MAX
                 : SUBMIT_DOC.matcher(path).find() ? SUBMIT_DOC_MAX   // post 또는 put(위에서 그 밖의 메서드는 통과)
                 : put && FORM_DRAFT.matcher(path).find() ? FORM_DRAFT_MAX
+                : put && MENU_ORDER.matcher(path).find() ? COPY_MAX
                 : put && SAVE.matcher(path).find() ? SAVE_MAX : -1;
         long len = req.getContentLengthLong();
         if (limit < 0 || (len >= 0 && len <= limit)) {
