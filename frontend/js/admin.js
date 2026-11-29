@@ -58,6 +58,8 @@
   // 시스템 관리 쓰기 요청의 화면·버튼 식별자(서버 AdminUiIds 와 같은 값). GET 에는 붙이지 않는다.
   admin.UI = {
     menuSave:    { screen: 'admin_menus', button: 'menu_save' },
+    menuOrderSave:  { screen: 'admin_menus', button: 'menu_order_save' },    // 서버 AdminUiIds.BUTTONS 와 같다
+    menuOrderReset: { screen: 'admin_menus', button: 'menu_order_reset' },
     userCreate:  { screen: 'admin_users', button: 'user_create' },
     userSave:    { screen: 'admin_users', button: 'user_save' },
     approverSave:{ screen: 'admin_users', button: 'approver_save' },
@@ -79,7 +81,7 @@
   // 권한 변경 이력의 '화면·버튼' 칸 라벨. 맵에 없는 값은 원문, UNKNOWN·빈 값은 '알 수 없음', 둘 다면 '기록 없음'.
   admin.UI_LABELS = {
     screens: { admin_users: '사용자 관리', admin_perms: '권한 관리', admin_menus: '메뉴 관리', approvals_inbox: '결재함' },
-    buttons: { approve: '승인', reject: '반려', menu_save: '저장', user_create: '등록', user_save: '저장', approver_save: '저장·결재자',
+    buttons: { approve: '승인', reject: '반려', menu_save: '저장', menu_order_save: '순서 저장', menu_order_reset: '기본 순서로', user_create: '등록', user_save: '저장', approver_save: '저장·결재자',
                user_lock: '잠금', user_unlock: '잠금 해제', user_retire: '정말 퇴직', user_restore: '복직', perm_save: '저장' }
   };
   function uiKnown(v) { return v != null && String(v) !== '' && String(v) !== 'UNKNOWN'; }
@@ -114,13 +116,19 @@
     'user:APPROVER_MODE': '결재자 지정 방식',
     'user:APPROVER_RELEASED': '직급 변경으로 결재자 지정 해제',
   };
-  admin.permItemLabel = function (item) {
+  admin.permItemLabel = function (item, navApi) {
     const k = String(item == null ? '' : item);
+    if (k.indexOf('menu_order:') === 0) return '메뉴 순서 — ' + admin.orderGroupTitle(k.slice('menu_order:'.length), navApi);
     return admin.PERM_ITEM_LABELS[k] || k;
   };
   // 값 라벨 — APPROVER_MODE 의 AUTO/MANUAL, 해제 이력의 이후 값 RANK(= 직급이 바뀌어 풀림). 사번 등은 그대로 둔다.
   admin.permValueLabel = function (item, value, isAfter) {
     const v = value == null ? '' : String(value);
+    if (String(item || '').indexOf('menu_order:') === 0) {   // 'v1:2,1,3'(카탈로그 판 + 기본 순서 기준 위치) · 'v1:DEFAULT'
+      const m = /^v\d+:(.*)$/.exec(v);
+      const body = m ? m[1] : v;
+      return body === 'DEFAULT' ? '기본 순서' : (body ? '기본 순서의 ' + body.split(',').join(', ') + '번째 순' : '');
+    }
     if (item === 'user:APPROVER_MODE') return v === 'AUTO' ? '자동' : (v === 'MANUAL' ? '수동 지정' : v);
     return item === 'user:APPROVER_RELEASED' && isAfter && v === 'RANK' ? '직급 변경' : v;
   };
@@ -322,6 +330,7 @@
   // 사이드바 항목이 부른다. 이미 열려 있으면 바로 다시 그리고, 아니면 mount가 그린다.
   admin.showView = function (v) {
     if (!admin.VIEWS[v]) return;
+    // 메뉴 순서의 저장 안 한 변경(orderDraft)은 보기를 옮겨도 남는다 — 묻는 곳은 탭 [×] 닫기뿐(app.tabCloseGuard, 사용자 11-29)
     view = v;
     if (el('ad-body')) paint();
   };
@@ -357,6 +366,116 @@
     m.textContent = text || '';
     m.className = 'ad-flash' + (bad ? ' bad' : '');
   }
+
+  // ── 메뉴 순서(전 직원 공통) — 순수 규칙. 규격: handoff/agents/design-reviewer/2026-11-29_2018_adbfaeb5.md ──
+  admin.orderSame = function (a, b) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    return a.every(function (x, i) { return x === b[i]; });
+  };
+  // ids 에서 id 를 dir(-1 위로, +1 아래로) 한 칸 옮긴 새 배열. 묶음 끝이거나 준비중↔만들어진 메뉴 경계를 넘으면 null.
+  admin.orderMove = function (ids, id, dir, isSoon) {
+    const list = ids || [];
+    const i = list.indexOf(id);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= list.length) return null;
+    if (!!isSoon(list[i]) !== !!isSoon(list[j])) return null;
+    const out = list.slice();
+    out[i] = list[j];
+    out[j] = list[i];
+    return out;
+  };
+  // 저장할 묶음 = 화면 순서가 서버 순서와 다른 것. 기본 순서와 같으면 toDefault(DELETE 로 되돌린다).
+  admin.orderDirty = function (groups, draftMap) {
+    const out = [];
+    (groups || []).forEach(function (g) {
+      const d = draftMap && draftMap[g.group_id];
+      if (!d || admin.orderSame(d, g.item_ids)) return;
+      out.push({ group_id: g.group_id, item_ids: d, rev: g.rev, toDefault: admin.orderSame(d, g.default_ids) });
+    });
+    return out;
+  };
+  admin.orderGroupTitle = function (gid, navApi) {
+    const n = navApi || root.nav;
+    const m = n && n.ORDER_GROUPS ? n.ORDER_GROUPS.filter(function (x) { return x.id === gid; })[0] : null;
+    if (!m) return gid;
+    const cat = n.CATEGORIES.filter(function (c) { return c.id === m.cat; })[0];
+    return (cat ? cat.title : m.cat) + (m.sub ? ' / ' + m.sub : '');
+  };
+  // 화면 모델: 서버 groups(+화면 순서 draftMap) → 대분류별 묶음별 항목. 이름·배지는 nav 전체 색인(권한과 무관 — 마스터에게 안 보이는 항목도 나온다).
+  // 배지가 있으면 준비중. split = 준비중이 시작되는 줄 번호(없으면 -1). upOff/downOff = 묶음 끝이거나 준비중 경계.
+  admin.orderSections = function (groups, draftMap, navApi) {
+    const n = navApi || root.nav;
+    if (!n || !n.ORDER_GROUPS) return [];
+    const idx = n.orderItemIndex();
+    const soonOf = function (id) { return !!(idx[id] && idx[id].badge); };
+    const byId = {};
+    (groups || []).forEach(function (g) { if (g && g.group_id) byId[g.group_id] = g; });
+    const out = [];
+    n.ORDER_GROUPS.forEach(function (m) {
+      const g = byId[m.id];
+      if (!g || !Array.isArray(g.item_ids)) return;
+      const cat = n.CATEGORIES.filter(function (c) { return c.id === m.cat; })[0];
+      let sec = out.length && out[out.length - 1].cat_id === m.cat ? out[out.length - 1] : null;
+      if (!sec) { sec = { cat_id: m.cat, cat_title: cat ? cat.title : m.cat, groups: [] }; out.push(sec); }
+      const cur = (draftMap && draftMap[m.id]) || g.item_ids;
+      let split = -1;
+      const items = cur.map(function (id, i) {
+        const info = idx[id] || { label: id, badge: '' };
+        const upSplit = i > 0 && soonOf(cur[i - 1]) !== soonOf(id);
+        const downSplit = i < cur.length - 1 && soonOf(cur[i + 1]) !== soonOf(id);
+        if (upSplit && soonOf(id)) split = i;
+        return { id: id, label: info.label, badge: info.badge, moved: g.item_ids.indexOf(id) !== i,
+                 upOff: i === 0 || upSplit, upWhy: upSplit, downOff: i === cur.length - 1 || downSplit, downWhy: downSplit };
+      });
+      sec.groups.push({ group_id: m.id, sub_title: m.sub, items: items, split: split, dirty: !admin.orderSame(cur, g.item_ids) });
+    });
+    return out;
+  };
+  admin.ORDER_SPLIT_TEXT = '여기부터 준비중 — 만들어진 메뉴 위로 올릴 수 없습니다';
+  admin.orderHtml = function (sections) {
+    function mv(it, dir, off, why, splitId) {
+      const name = dir < 0 ? '위로' : '아래로';
+      return '<button type="button" data-mv="' + dir + '" aria-label="' + esc(it.label + ' ' + name) + '"' + (off ? ' disabled' : '') +
+        (off && why ? ' aria-describedby="' + esc(splitId) + '"' : '') + '>' + name + '</button>';
+    }
+    return (sections || []).map(function (s) {
+      const catId = 'mo-cat-' + s.cat_id;
+      return '<h4 class="mo-cat" id="' + esc(catId) + '">' + esc(s.cat_title) + '</h4>' + s.groups.map(function (g) {
+        const subId = 'mo-sub-' + g.group_id;
+        const splitId = 'mo-split-' + g.group_id;
+        let html = '<div class="mo-group" role="group" aria-labelledby="' + esc(g.sub_title ? subId : catId) + '">' +
+          (g.sub_title ? '<div class="mo-sub" id="' + esc(subId) + '">' + esc(g.sub_title) + '</div>' : '') + '<ol class="mo-items">';
+        g.items.forEach(function (it, i) {
+          if (i === g.split) html += '<li class="mo-split" role="none" id="' + esc(splitId) + '">' + esc(admin.ORDER_SPLIT_TEXT) + '</li>';
+          html += '<li class="mo-row" data-g="' + esc(g.group_id) + '" data-id="' + esc(it.id) + '"><span class="mo-name">' + esc(it.label) +
+            (it.badge ? ' <span class="ad-badge muted">' + esc(it.badge) + '</span>' : '') + '</span>' +
+            mv(it, -1, it.upOff, it.upWhy, splitId) + mv(it, 1, it.downOff, it.downWhy, splitId) +
+            '<span class="mo-moved">' + (it.moved ? '옮김' : '') + '</span></li>';
+        });
+        return html + '</ol></div>';
+      }).join('');
+    }).join('');
+  };
+  admin.orderMovedText = function (label, where, k, n) { return label + '을(를) ' + where + ' ' + k + '번째로 옮겼습니다(' + n + '개 중).'; };
+  admin.orderSaveFailText = function (cause) {
+    const c = String(cause == null ? '' : cause).replace(/[.\s]+$/, '');
+    return '메뉴 순서를 저장하지 못했습니다. ' + (c ? c + '. ' : '') + '다시 [저장]을 누르세요.';
+  };
+  admin.orderPartialText = function (saved, left) { return '일부는 저장되었습니다(저장한 소제목 ' + saved + '곳, 남은 변경 ' + left + '곳).'; };
+  // 변경 이력(PERM_CHANGE_LOG 중 menu_order:*). 서버 변경 없이 /sysadmin/perm-changes(emp 없음, 최근 100건)에서 화면이 거른다.
+  // 대상 사번이 없는 행이라 '전 직원 공통'으로 보인다.
+  admin.orderHistoryHtml = function (items, navApi) {
+    const rows = (items || []).filter(function (h) { return String(h.item || '').indexOf('menu_order:') === 0; }).slice(0, 10);
+    const head = '<h4 class="ad-sub">변경 이력</h4>';
+    if (!rows.length) return head + '<p class="ad-note">아직 순서 변경 이력이 없습니다. (최근 권한·메뉴 변경 100건 안에서 찾습니다.)</p>';
+    return head + '<table class="ad-table"><thead><tr><th>시각</th><th>변경자</th><th>대상</th><th>화면·버튼</th><th>묶음</th><th>이전</th><th>이후</th></tr></thead><tbody>' +
+      rows.map(function (h) {
+        return '<tr><td>' + esc(admin.formatTime(h.changed_at)) + '</td><td><span class="mono">' + esc(h.actor_emp_no || '-') + '</span> ' +
+          (h.emp_verified ? '<span class="ad-badge ok">검증됨</span>' : '<span class="ad-badge muted">자기신고</span>') + '</td><td>전 직원 공통</td><td>' +
+          admin.uiHtml(h.screen_id, h.button_id) + '</td><td>' + esc(admin.permItemLabel(h.item, navApi)) + '</td><td>' +
+          esc(admin.permValueLabel(h.item, h.before_value, false)) + '</td><td>' + esc(admin.permValueLabel(h.item, h.after_value, true)) + '</td></tr>';
+      }).join('') + '</tbody></table>';
+  };
 
   function sizeSelect(id, size) {
     return '<label class="ad-inline">쪽당 <select id="' + id + '">' + admin.PAGE_SIZES.map(function (n) {
@@ -413,6 +532,7 @@
   }
 
   function paintMenusGrid() {
+    if (!el('ad-grid') || !loaded) return;   // 응답이 늦게 와서 화면이 이미 바뀐 경우
     admin.render(el('ad-grid'), { menus: loaded.menus, roles: draft }, { selfRole: selfRole });
     el('ad-grid').querySelectorAll('input[type=checkbox]').forEach(function (box) {
       box.onchange = function () {
@@ -447,7 +567,7 @@
       draft = JSON.parse(JSON.stringify(body.roles || {}));
       paintMenusGrid();
     }).catch(function () {
-      el('ad-grid').innerHTML = '<p class="wf-empty">메뉴 정보를 불러오지 못했습니다.</p>';
+      if (el('ad-grid')) el('ad-grid').innerHTML = '<p class="wf-empty">메뉴 정보를 불러오지 못했습니다.</p>';
     });
   }
 
@@ -463,15 +583,233 @@
     }).catch(function (e) { say(fail(e), true); });
   }
 
+  // 메뉴 관리 = 밑줄 탭 둘 [역할별 보이기][메뉴 순서](규격 adbfaeb5 ①). 탭마다 저장 줄이 따로다.
+  let menusTab = 'roles';
+  let orderLoaded = null;    // 서버 GET /menu-order 의 groups(rev 포함)
+  let orderDraft = null;     // {group_id: [id…]} 화면에서 만진 순서
+  let orderHist = [];
+  let orderSeq = 0;          // 늦게 온 응답이 새 화면을 덮지 않게
+  const MENUS_TABS = [{ key: 'roles', label: '역할별 보이기' }, { key: 'order', label: '메뉴 순서' }];
+
+  let orderSaving = false;   // 저장 요청이 오가는 동안 목록을 잠근다
+
+  function orderDirtyCount() { return orderLoaded && orderDraft ? admin.orderDirty(orderLoaded, orderDraft).length : 0; }
+  // 저장 안 한 순서 변경의 소제목 묶음 수. 탭 [×] 닫기 확인(app.tabCloseGuard)이 쓴다. 화면을 다시 그리거나 보기·탭을 옮겨도 draft는 남는다(사용자 11-29).
+  admin.orderDirtyCount = orderDirtyCount;
+  // 변경을 버린다 — 탭을 [버리고 닫기] 했을 때만 부른다. 다음에 열면 서버 최신으로 시작한다.
+  // 로그아웃(app.resetScreens)에서도 조용히 부른다 — 다음 로그인(다른 마스터)에 이어지지 않게 보기 탭도 처음('역할별 보이기')으로.
+  admin.discardOrderDraft = function () { orderDraft = null; orderLoaded = null; orderSeq += 1; menusTab = 'roles'; };
+  admin.ORDER_HINT = '모든 직원의 왼쪽 메뉴 순서를 정합니다.';
+  // 화면 머리말 — 메뉴 관리는 탭에 따라 설명이 다르다.
+  admin.viewHint = function (v, tab) { return v === 'menus' && tab === 'order' ? admin.ORDER_HINT : admin.VIEW_HINTS[v]; };
+  function paintHead() {
+    if (el('ad-head')) el('ad-head').innerHTML = esc(admin.VIEWS[view]) + ' <span class="dg-hint">— ' + esc(admin.viewHint(view, menusTab)) + '</span>';
+  }
+
+  function menusTabsHtml() {
+    return MENUS_TABS.map(function (t) {
+      const on = t.key === menusTab;
+      return '<button type="button" role="tab" id="mg-tab-' + t.key + '" class="' + (on ? 'on' : '') + '" aria-selected="' + on +
+        '" aria-controls="mg-panel" tabindex="' + (on ? 0 : -1) + '" data-t="' + t.key + '">' + esc(t.label) + '</button>';
+    }).join('');
+  }
+  function paintMenusShell() {
+    el('ad-body').innerHTML = '<div id="mg-tabs" class="ap-tabs" role="tablist" aria-label="메뉴 관리 보기">' + menusTabsHtml() + '</div>' +
+      '<div id="mg-panel" role="tabpanel" aria-labelledby="mg-tab-' + menusTab + '"></div>';
+    const tabs = el('mg-tabs');
+    tabs.querySelectorAll('button').forEach(function (b) {
+      b.onclick = function () { switchMenusTab(b.dataset.t); };
+      b.onkeydown = function (e) {   // 화살표는 포커스만 옮긴다(누르면 전환)
+        if (['ArrowRight', 'ArrowLeft', 'Home', 'End'].indexOf(e.key) < 0) return;
+        const list = Array.prototype.slice.call(tabs.querySelectorAll('button'));
+        const at = e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : (list.indexOf(b) + (e.key === 'ArrowRight' ? 1 : list.length - 1)) % list.length;
+        list[at].focus();
+        e.preventDefault();
+      };
+    });
+  }
+  function switchMenusTab(next) {
+    if (next === menusTab) return;
+    menusTab = next;   // 순서 변경(orderDraft)은 탭을 옮겨도 남는다 — 확인창 없음
+    paintHead();
+    paintMenusShell();
+    paintMenusPanel();
+    const b = el('mg-tab-' + next);
+    if (b) b.focus();
+  }
+  function paintMenusPanel() {
+    say('');
+    if (menusTab === 'order') paintOrder(); else paintRoles();
+  }
   function paintMenus() {
-    el('ad-body').innerHTML = '<div id="ad-grid"></div>' +
-      '<div id="ad-actions"><button id="ad-save">저장</button><button id="ad-reset">되돌리기</button></div>';
+    loaded = null; draft = null;   // 역할 격자는 서버 값으로 새로. 메뉴 순서의 orderDraft·menusTab은 남긴다(저장·[변경 취소]·탭 닫아 버림 때만 비움)
+    orderSeq += 1;
+    paintMenusShell();
+    paintMenusPanel();
+  }
+
+  function paintRoles() {   // 옛 paintMenus 본문 — 격자는 그대로
+    el('mg-panel').innerHTML = '<div id="ad-grid"></div>' +
+      '<div id="ad-actions"><button id="ad-save">저장</button><button id="ad-reset">변경 취소</button></div>';
     el('ad-save').onclick = saveMenus;
     el('ad-reset').onclick = function () {
       draft = JSON.parse(JSON.stringify(loaded.roles || {}));
       paintMenusGrid();
     };
     loadMenus();
+  }
+
+  // ── 메뉴 순서 탭 ───────────────────────────────────────────────────
+  function orderSoonOf() {
+    const idx = root.nav.orderItemIndex();
+    return function (id) { return !!(idx[id] && idx[id].badge); };
+  }
+  function resetOrderDraft() {
+    orderDraft = {};
+    orderLoaded.forEach(function (g) { orderDraft[g.group_id] = (g.item_ids || []).slice(); });
+  }
+  // refresh = 서버 최신으로 바꿀 묶음 id(409로 어긋난 묶음). 그 밖에 저장 안 한 묶음은 draft와 불러온 rev를 그대로 둔다 —
+  // 그대로 저장하면 다른 관리자가 먼저 바꾼 경우 서버가 409로 알려 준다.
+  function paintOrder(refresh) {
+    if (view !== 'menus' || menusTab !== 'order' || !el('mg-panel')) return Promise.resolve();
+    const seq = (orderSeq += 1);
+    el('mg-panel').innerHTML = '<p class="wf-empty">메뉴 순서를 불러오는 중입니다.</p>';
+    return Promise.all([api('GET', '/menu-order'),
+      api('GET', '/sysadmin/perm-changes').catch(function () { return { items: [] }; })]).then(function (res) {   // 이력은 못 불러와도 편집은 된다
+      if (seq !== orderSeq || view !== 'menus' || menusTab !== 'order' || !el('mg-panel')) return;
+      const fresh = (res[0] && res[0].groups) || [];
+      const oldLoaded = orderLoaded || [];
+      const oldDraft = orderDraft || {};
+      const keep = {};
+      if (orderLoaded && orderDraft) {
+        admin.orderDirty(orderLoaded, orderDraft).forEach(function (d) {
+          if ((refresh || []).indexOf(d.group_id) < 0) keep[d.group_id] = true;
+        });
+      }
+      orderDraft = {};
+      orderLoaded = fresh.map(function (g) {
+        const old = keep[g.group_id] ? oldLoaded.filter(function (x) { return x.group_id === g.group_id; })[0] : null;
+        orderDraft[g.group_id] = old ? (oldDraft[g.group_id] || []).slice() : (g.item_ids || []).slice();
+        return old || g;
+      });
+      orderHist = (res[1] && res[1].items) || [];
+      paintOrderShell();
+    }).catch(function () {
+      if (seq !== orderSeq || view !== 'menus' || menusTab !== 'order' || !el('mg-panel')) return;
+      el('mg-panel').innerHTML = '<p class="wf-empty">메뉴 순서를 불러오지 못했습니다. 서버 연결을 확인한 뒤 새로 고침하세요.</p>';
+    });
+  }
+  function paintOrderShell() {
+    if (!admin.orderSections(orderLoaded, orderDraft).length) {   // 서버 카탈로그가 꺼져 있으면 groups 가 빈 배열
+      el('mg-panel').innerHTML = '<p class="wf-empty">메뉴 순서를 바꿀 수 없습니다. 왼쪽 메뉴는 기본 순서로 보입니다.</p>';
+      return;
+    }
+    el('mg-panel').innerHTML = '<div class="mo-wrap">' +
+      '<p class="ad-note">모든 직원의 왼쪽 메뉴 순서를 정합니다. 같은 소제목 안에서만 옮길 수 있습니다.</p>' +
+      '<p class="ad-note">역할에 따라 일부 메뉴는 보이지 않지만, 보이는 메뉴의 순서는 모두 같습니다.</p>' +
+      '<div id="mo-list"></div>' +
+      '<div id="mo-actions"><span id="mo-dirty" class="ad-note"></span><button type="button" id="menu_order_save">저장</button>' +
+      '<button type="button" id="mo-cancel">변경 취소</button><span class="mo-sep" aria-hidden="true"></span>' +
+      '<button type="button" id="menu_order_reset">기본 순서로 되돌리기</button></div>' +
+      '</div><div class="mo-hist">' + admin.orderHistoryHtml(orderHist) + '</div>';
+    el('mo-list').onclick = function (e) {
+      const b = e.target.closest ? e.target.closest('button[data-mv]') : null;
+      const row = b ? b.closest('li.mo-row') : null;
+      if (!b || !row || b.disabled) return;
+      moveOrder(row.dataset.g, row.dataset.id, Number(b.dataset.mv));
+    };
+    el('menu_order_save').onclick = saveOrder;
+    el('mo-cancel').onclick = function () {
+      const had = orderDirtyCount() > 0;
+      resetOrderDraft();
+      paintOrderList();
+      say(had ? '마지막으로 저장한 순서로 되돌렸습니다.' : '바뀐 것이 없습니다.');
+    };
+    el('menu_order_reset').onclick = function () {   // 목록만 기본값으로 — 반영은 [저장](DESIGN '초기화는 칸만 채우고 반영은 저장')
+      const before = orderDirtyCount();
+      orderLoaded.forEach(function (g) { orderDraft[g.group_id] = (g.default_ids || []).slice(); });
+      paintOrderList();
+      const changed = orderDirtyCount();
+      say(before === 0 && changed === 0 ? '바뀐 것이 없습니다.' : '기본 순서로 바꿨습니다. [저장]을 눌러야 모든 직원에게 적용됩니다.');
+    };
+    paintOrderList();
+  }
+  // 목록만 다시 그린다. focus = {gid, id, dir} 이면 옮겨진 줄의 같은 단추로(경계에 닿아 꺼졌으면 같은 줄의 반대쪽) 포커스를 되돌린다.
+  function paintOrderList(focus) {
+    if (!el('mo-list') || !el('mo-dirty') || !orderLoaded || !orderDraft) return;   // 화면이 이미 바뀌었으면 조용히 끝낸다
+    el('mo-list').innerHTML = admin.orderHtml(admin.orderSections(orderLoaded, orderDraft));
+    const n = orderDirtyCount();
+    el('mo-dirty').textContent = n ? '저장하지 않은 변경 ' + n + '건' : '';
+    if (!focus) return;
+    Array.prototype.some.call(el('mo-list').querySelectorAll('li.mo-row'), function (row) {
+      if (row.dataset.g !== focus.gid || row.dataset.id !== focus.id) return false;
+      let b = row.querySelector('button[data-mv="' + focus.dir + '"]');
+      if (!b || b.disabled) b = row.querySelector('button:not([disabled])');
+      if (b) b.focus();
+      return true;
+    });
+  }
+  function moveOrder(gid, id, dir) {
+    if (orderSaving || !orderLoaded || !orderDraft) return;   // 저장 중에는 옮기지 않는다
+    const g =(orderLoaded || []).filter(function (x) { return x.group_id === gid; })[0];
+    if (!g) return;
+    const cur = orderDraft[gid] || g.item_ids;
+    const next = admin.orderMove(cur, id, dir, orderSoonOf());
+    if (!next) return;
+    orderDraft[gid] = next;
+    paintOrderList({ gid: gid, id: id, dir: dir });
+    const idx = root.nav.orderItemIndex();
+    const m = root.nav.ORDER_GROUPS.filter(function (x) { return x.id === gid; })[0];
+    const cat = root.nav.CATEGORIES.filter(function (c) { return c.id === (m && m.cat); })[0];
+    say(admin.orderMovedText((idx[id] || { label: id }).label, (m && m.sub) || (cat && cat.title) || '', next.indexOf(id) + 1, next.length));
+  }
+  function saveOrder() {
+    if (orderSaving || !orderLoaded || !orderDraft) return;
+    const dirty = admin.orderDirty(orderLoaded, orderDraft);
+    if (!dirty.length) { say('바뀐 것이 없습니다.'); return; }
+    function lock(on) {
+      orderSaving = on;
+      ['menu_order_save', 'mo-cancel', 'menu_order_reset'].forEach(function (id) { if (el(id)) el(id).disabled = on; });
+      if (el('mo-list')) el('mo-list').querySelectorAll('button').forEach(function (b) { if (on) b.disabled = true; });   // 풀 때는 목록을 다시 그려 경계 규칙대로 되돌린다
+    }
+    lock(true);
+    let saved = 0;   // 저장이 끝난 소제목 묶음 수
+    let p = Promise.resolve();
+    dirty.forEach(function (d) {   // 묶음마다 요청 1건 = 이력 1행. 기본 순서로 돌아가는 묶음은 DELETE(버튼 menu_order_reset)
+      p = p.then(function () {
+        const url = '/menu-order/' + encodeURIComponent(d.group_id);
+        return d.toDefault ? api('DELETE', url + '?rev=' + d.rev, undefined, admin.UI.menuOrderReset)
+                           : api('PUT', url, { item_ids: d.item_ids, rev: d.rev }, admin.UI.menuOrderSave);
+      }).then(function (g) {   // 저장된 묶음은 새 rev·순서로 바꿔 둔다 — 뒤 묶음이 실패해 다시 [저장]해도 이 묶음은 건너뛴다
+        saved += 1;
+        if (g && g.group_id && orderLoaded) orderLoaded = orderLoaded.map(function (x) { return x.group_id === g.group_id ? g : x; });
+      });
+    });
+    function partial(left) { return saved > 0 ? ' ' + admin.orderPartialText(saved, left == null ? orderDirtyCount() : left) : ''; }
+    p.then(function () {
+      orderSaving = false;
+      return paintOrder().then(function () {
+        say('메뉴 순서를 저장했습니다. 다른 직원에게는 다음 접속 때 바뀝니다.');
+        if (root.app && root.app.applyMenuOrder) root.app.applyMenuOrder(orderLoaded);   // 본인 사이드바는 바로
+        if (el('menu_order_save')) el('menu_order_save').focus();
+      });
+    }).catch(function (e) {
+      orderSaving = false;
+      if (e && e.status === 409) {   // 다른 관리자가 먼저 바꿨다 — 어긋난 묶음만 최신으로 다시 불러온다. 앞서 저장한 묶음은 반영됐고, 뒤 묶음의 변경은 draft로 남는다
+        const bad = dirty[saved] ? [dirty[saved].group_id] : [];
+        const left = orderDirtyCount();   // 충돌한 묶음의 draft를 버리기 전에 센다(충돌 묶음도 '남은 변경')
+        return paintOrder(bad).then(function () {
+          say('다른 관리자가 먼저 바꿨습니다. 최신 순서를 다시 불러왔습니다. 옮길 내용을 확인한 뒤 [저장]을 누르세요.' + partial(left), true);
+          if (root.app && root.app.applyMenuOrder && orderLoaded) root.app.applyMenuOrder(orderLoaded);
+          if (el('menu_order_save')) el('menu_order_save').focus();
+        });
+      }
+      lock(false);
+      paintOrderList();
+      if (el('menu_order_save')) el('menu_order_save').focus();
+      say(admin.orderSaveFailText(fail(e)) + partial(), true);
+      if (root.app && root.app.applyMenuOrder && orderLoaded) root.app.applyMenuOrder(orderLoaded);   // 앞 묶음이 저장됐을 수 있다
+    });
   }
 
   // ── 사용자 관리 ───────────────────────────────────────────────────────
@@ -854,7 +1192,7 @@
 
   // ── 보기 전환 ─────────────────────────────────────────────────────────
   function paint() {
-    el('ad-head').innerHTML = esc(admin.VIEWS[view]) + ' <span class="dg-hint">— ' + esc(admin.VIEW_HINTS[view]) + '</span>';
+    paintHead();
     say('');
     editing = null;
     confirmRetire = null;

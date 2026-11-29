@@ -706,6 +706,7 @@
     ['portal', 'kbboard', 'dashboard', 'plans', 'results'].forEach(function (k) { const m = root[k]; if (m && m.unmount) m.unmount(); });
     if (root.render && root.render.clearSelection) root.render.clearSelection();   // 앞 계정이 지도에서 고른 기관 링·순위 카드 강조도 지운다(qa P3-3)
     if (root.render && root.render.state && root.render.state.currentRegion && app.backToNational) app.backToNational();
+    if (root.admin && root.admin.discardOrderDraft) root.admin.discardOrderDraft();   // 저장 안 한 메뉴 순서 변경은 조용히 버린다(다음 로그인에 이어지지 않게, qa 11-30 P2-1)
     navTabs = []; navActiveId = null;
     const mapBtn = document.getElementById('tab-btn-map');
     if (mapBtn) mapBtn.click();   // 지도 탭으로 — onTabChange → syncNavActive가 탭을 [지도] 하나로 다시 채운다
@@ -811,7 +812,13 @@
       let n = 0;
       try { n = root.kbboard.draftCount(); } catch (e) { n = 0; }
       const text = root.nav.closeGuardText(id, n);
-      if (text) return { text: text, discard: function () { if (root.kbboard.unmount) root.kbboard.unmount(); } };   // 버린 draft·beforeunload 경고를 같이 거둔다(탭만 닫으면 남던 빈틈)
+      if (text) return { title: '입찰 현황판 닫기', text: text, discard: function () { if (root.kbboard.unmount) root.kbboard.unmount(); } };   // 버린 draft·beforeunload 경고를 같이 거둔다(탭만 닫으면 남던 빈틈)
+    }
+    if (id === 'admin:menus' && root.admin && root.admin.orderDirtyCount) {   // 메뉴 순서의 저장 안 한 변경(소제목 수)
+      let n = 0;
+      try { n = root.admin.orderDirtyCount(); } catch (e) { n = 0; }
+      const text = root.nav.closeGuardText(id, n);
+      if (text) return { title: '메뉴 순서 닫기', text: text, discard: function () { if (root.admin.discardOrderDraft) root.admin.discardOrderDraft(); } };
     }
     return null;
   }
@@ -823,7 +830,7 @@
       try { closeNavTabNow(id); } finally { if (root.nav && id === root.nav.DASH_ID && root.kbboard && root.kbboard.unmount) root.kbboard.unmount(); }
       return;
     }
-    root.dlg.confirm({ title: '입찰 현황판 닫기', text: g.text, go: '버리고 닫기', cancel: '계속 편집', danger: true }).then(function (yes) {
+    root.dlg.confirm({ title: g.title, text: g.text, go: '버리고 닫기', cancel: '계속 편집', danger: true }).then(function (yes) {
       if (!yes) return;   // [계속 편집]·Esc·바깥 클릭 = 탭 그대로
       try { closeNavTabNow(id); } finally { g.discard(); }   // 닫기가 던져도 draft·beforeunload 경고는 지운다
     });

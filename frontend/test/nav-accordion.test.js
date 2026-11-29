@@ -204,6 +204,11 @@ test('app.js 와이어링: 복원은 사번별, 저장은 직접 펼침·접음 
   assert.ok(/s\.emp \? s\.emp : 'guest'/.test(APP));                   // 키는 사번, 없으면 guest
 });
 
+test('resetScreens(로그아웃·로그인): 저장 안 한 메뉴 순서 변경을 조용히 버린다(qa 11-30 P2-1)', function () {
+  const rs = APP.slice(APP.indexOf('app.resetScreens = function'), APP.indexOf('app.syncNavActive = function'));
+  assert.ok(rs.indexOf('root.admin.discardOrderDraft()') > 0 && rs.indexOf('confirm') < 0);
+});
+
 // 탭 [×]·Delete 닫기 확인(사용자 11-29): 문구 순수 규칙 + app.js 배선(소스 문자열 시험 — app.js는 IIFE라 직접 못 부른다)
 test('closeGuardText: 입찰 현황판만 변경 수(기관 수)가 있을 때 문구, 그 밖은 빈 문자열', function () {
   assert.strictEqual(nav.closeGuardText(nav.DASH_ID, 3), '저장하지 않은 변경이 있습니다(기관 3곳). 닫으면 사라집니다.');
@@ -212,11 +217,27 @@ test('closeGuardText: 입찰 현황판만 변경 수(기관 수)가 있을 때 �
   assert.strictEqual(nav.closeGuardText('approvals', 5), '');
 });
 
+test('closeGuardText: admin:menus는 소제목 수 문구, 0건·빈 값은 빈 문자열', function () {
+  assert.strictEqual(nav.closeGuardText('admin:menus', 2), '저장하지 않은 순서 변경이 있습니다(소제목 2곳). 닫으면 사라집니다.');
+  assert.strictEqual(nav.closeGuardText('admin:menus', 0), '');
+  assert.strictEqual(nav.closeGuardText('admin:menus', undefined), '');
+  assert.strictEqual(nav.closeGuardText('admin:users', 3), '');
+});
+
+test('tabCloseGuard: admin:menus 갈래 — orderDirtyCount·discardOrderDraft·제목 \'메뉴 순서 닫기\', 확인창 제목은 g.title', function () {
+  const g = APP.slice(APP.indexOf('function tabCloseGuard'), APP.indexOf('function closeNavTab(id)'));
+  assert.ok(/id === 'admin:menus' && root\.admin && root\.admin\.orderDirtyCount/.test(g));
+  assert.ok(g.indexOf("title: '메뉴 순서 닫기'") > 0 && g.indexOf('root.admin.discardOrderDraft()') > 0);
+  assert.ok(g.indexOf("title: '입찰 현황판 닫기'") > 0);
+  const c = APP.slice(APP.indexOf('function closeNavTab(id)'), APP.indexOf('function closeNavTabNow'));
+  assert.ok(/root\.dlg\.confirm\(\{ title: g\.title, text: g\.text, go: '버리고 닫기', cancel: '계속 편집', danger: true \}\)/.test(c));
+});
+
 test('탭 닫기 확인: [×]·Delete가 같은 closeNavTab을 거치고, dlg.confirm(기본 [계속 편집]·danger)·네이티브 confirm 없음·버린 뒤 kbboard.unmount', function () {
   const c = APP.slice(APP.indexOf('function tabCloseGuard'), APP.indexOf('function closeNavTabBody'));
   assert.ok(c.length > 0);
   assert.ok(/e\.target\.closest\('\.stab-x'\)\) \{ closeNavTab\(id\)/.test(APP) && APP.indexOf('closeNavTab(w.dataset.tabId)') > 0);   // 두 입구
-  assert.ok(/root\.dlg\.confirm\(\{ title: '입찰 현황판 닫기'[^}]*go: '버리고 닫기'[^}]*cancel: '계속 편집'[^}]*danger: true \}\)/.test(c));
+  assert.ok(/root\.dlg\.confirm\(\{ title: g\.title[^}]*go: '버리고 닫기'[^}]*cancel: '계속 편집'[^}]*danger: true \}\)/.test(c));
   assert.ok(c.indexOf('focusGo') < 0);                                  // 첫 포커스는 [계속 편집]
   assert.ok(!/(^|[^.\w])confirm\(/.test(c.replace(/root\.dlg\.confirm\(/g, '')));   // 네이티브 confirm 금지
   assert.ok(/try \{\s*closeNavTabNow\(id\);\s*\}\s*finally \{\s*g\.discard\(\);\s*\}/.test(c) && c.indexOf('kbboard.unmount') > 0);

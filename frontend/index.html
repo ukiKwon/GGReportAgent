@@ -1831,6 +1831,26 @@
   .ad-so { color:var(--muted); }
   .ad-note { font-size:14px; color:var(--muted); }
   #ad-actions { display:flex; gap:8px; align-items:center; margin-top:10px; }
+  /* 메뉴 관리 > [메뉴 순서](11-29 규격 adbfaeb5). 사이드바와 같은 위계. 글자 크기는 공통 토큰에 맞춤(규격 13/12 -> 15/14, 대분류 14 -> 16). */
+  #mg-panel { padding-top:12px; }
+  .mo-wrap { max-width:560px; }
+  .mo-wrap > .ad-note { margin:0 0 4px; }
+  .mo-cat { margin:16px 0 2px; font:700 16px/1.3 var(--font-display); letter-spacing:-.01em; color:var(--fg); }
+  .mo-sub { padding:6px 4px 2px; font-size:14px; font-weight:700; color:var(--muted); }
+  .mo-items { list-style:none; margin:0; padding:0; }
+  .mo-row { display:flex; align-items:center; gap:8px; min-height:36px; padding:2px 4px; border-bottom:1px solid var(--line); font-size:15px; }
+  .mo-name { flex:1 1 auto; min-width:0; }
+  .mo-row button { min-height:28px; padding:3px 10px; font-size:14px; }
+  .mo-moved { flex:none; min-width:3em; font-size:14px; color:var(--muted); }   /* 색 단독 표시 금지 - '옮김' 글자 */
+  .mo-split { margin:2px 0 0; padding:6px 4px 2px; border-top:1px dashed var(--line); font-size:14px; color:var(--muted); }
+  #mo-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:14px; }
+  #mo-dirty { order:9; margin-left:auto; margin-right:0; }   /* 맨 오른쪽 - 문구가 나타나고 사라져도 단추가 오가지 않는다 */
+  #mo-dirty:empty { display:none; }
+  .mo-hist { overflow-x:auto; }   /* 이력 표는 .mo-wrap(560px) 밖 - 7칸 nowrap이 1280px에서 1022px로 넘쳐 '이후'가 잘려, 시각 칸만 한 줄로 두고 나머지는 줄바꿈(11-30 qa P3-1) */
+  .mo-hist .ad-table th, .mo-hist .ad-table td { white-space:normal; word-break:keep-all; overflow-wrap:anywhere; padding:7px 6px; }
+  .mo-hist .ad-table th:first-child, .mo-hist .ad-table td:first-child { white-space:nowrap; }
+  .mo-hist .ad-table td:nth-child(n+6) { min-width:6em; }
+  .mo-sep { width:1px; height:20px; background:var(--line); }
 
   /* 모달 — 라운드 + 블러 스크림 + 틴티드 섀도 */
   .modal-overlay { position:fixed; inset:0; background:rgba(19,20,22,.5);

@@ -417,6 +417,7 @@
     const k = Number(n) || 0;
     if (k <= 0) return '';
     if (id === DASH_ID) return '저장하지 않은 변경이 있습니다(기관 ' + k + '곳). 닫으면 사라집니다.';
+    if (id === 'admin:menus') return '저장하지 않은 순서 변경이 있습니다(소제목 ' + k + '곳). 닫으면 사라집니다.';   // n = 소제목 묶음 수(admin.orderDirtyCount)
     return '';
   };
 
