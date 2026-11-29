@@ -117,7 +117,7 @@
       soon('검토·제출', '내부 검토 의견'), soon('검토·제출', '최종 확인·제출')] },
     { id: 'relate', title: '협약·관계 관리', items: [
       soon('', '입찰 결과 등록'), soon('', '협약 이력'),
-      soon('', '협약 성과 관리', '', '', false, RESULTS_ID, undefined, 'map', false, PLANS_TEAMS)] },   // 실제 화면(results.js, 05)
+      soon('', '협약 성과 관리', '', '', false, RESULTS_ID, undefined, 'map', true, PLANS_TEAMS)] },   // 실제 화면(results.js, 05) — front: 서버 카탈로그(menu-order-catalog.json) relate 기본 순서가 구현 항목 먼저(11-29)
     { id: 'tools', title: '공통 도구', subs: ['알림·소통', '검색·AI'], items: [
       soon('알림·소통', '일정·마감 알림'), soon('알림·소통', '요청 이력·소통'),
       live('검색·AI', 'AI 대화', 'chat', null, true), live('검색·AI', '지식 검색', 'knowledge', null, true),
@@ -262,6 +262,64 @@
       (cat.last ? tail : out).push(built);
     });
     return out.concat(tail);
+  };
+
+  // ── 메뉴 순서(전 직원 공통, 서버 GET /menu-order) ─────────────────────────────
+  // 서버 묶음 id(group_id) ↔ (대분류 id, 소제목). 소제목이 없는 relate는 sub ''.
+  // 정본 = kgi-ggreport-web/src/main/resources/menu-order-catalog.json — test/menu-order-catalog.test.js 가 둘이 같은지(묶음·항목 id·준비중 구분·기본 순서) 고정한다(security C7).
+  // 항목이 1개인 소제목·시작화면·결재함·시스템 관리는 묶음이 아니다.
+  nav.ORDER_GROUPS = [
+    { id: 'scan.notice', cat: 'scan', sub: '입찰 공고' },
+    { id: 'scan.inst', cat: 'scan', sub: '기관' },
+    { id: 'manage.work', cat: 'manage', sub: '진행·작성' },
+    { id: 'manage.review', cat: 'manage', sub: '검토·제출' },
+    { id: 'relate', cat: 'relate', sub: '' },
+    { id: 'tools.notify', cat: 'tools', sub: '알림·소통' },
+    { id: 'tools.search', cat: 'tools', sub: '검색·AI' }
+  ];
+  // 편집 화면이 이름·배지를 찾는 색인(id → {label, badge, cat, sub}). 권한과 무관하게 CATEGORIES 전체. id 규칙은 build와 같다. badge '' = 만들어진 메뉴, 있으면 준비중.
+  nav.orderItemIndex = function () {
+    const out = {};
+    nav.CATEGORIES.forEach(function (cat) {
+      cat.items.forEach(function (it) {
+        const id = it.key ? (it.view ? it.key + ':' + it.view : it.key) : (it.id || 'soon:' + it.label);
+        out[id] = { label: it.label, badge: it.tag || '', cat: cat.id, sub: it.sub || '' };
+      });
+    });
+    return out;
+  };
+  // build(+limitToRole) 결과에 서버 순서를 얹는다(순수, 입력 불변). groups = GET /menu-order 의 groups.
+  // 규칙: ① 보이는 항목만 다룬다(서버 순서에 있어도 안 보이면 없는 것) ② 서버 순서에 없는 항목은 코드 기본 자리에 남는다
+  //       — 서버가 아는 항목끼리만 원래 그 항목들이 차지한 자리를 서버 순서대로 다시 채운다 ③ 소제목·대분류 순서와 showSubs는 불변
+  //       ④ 항목을 더하거나 빼지 않는다(보이고 숨기는 판정은 build가 한다). 모양이 틀린 입력은 무시 = 코드 순서.
+  nav.applyOrder = function (built, groups) {
+    if (!Array.isArray(built) || !Array.isArray(groups) || !groups.length) return built;
+    const byGroup = Object.create(null);
+    groups.forEach(function (g) {
+      if (g && typeof g.group_id === 'string' && Array.isArray(g.item_ids)) byGroup[g.group_id] = g.item_ids;
+    });
+    const rules = Object.create(null);   // 대분류 id → [{sub, ids}]
+    nav.ORDER_GROUPS.forEach(function (m) {
+      const ids = byGroup[m.id];
+      if (ids) (rules[m.cat] = rules[m.cat] || []).push({ sub: m.sub, ids: ids });
+    });
+    return built.map(function (cat) {
+      const list = rules[cat.id];
+      if (!list) return cat;
+      const items = cat.items.slice();
+      list.forEach(function (r) {
+        const rank = Object.create(null);
+        r.ids.forEach(function (id, i) { if (typeof id === 'string' && !(id in rank)) rank[id] = i; });
+        const slots = [];
+        const picked = [];
+        items.forEach(function (it, i) {
+          if ((it.sub || '') === r.sub && (it.id in rank)) { slots.push(i); picked.push(it); }
+        });
+        picked.sort(function (a, b) { return rank[a.id] - rank[b.id]; });
+        slots.forEach(function (at, k) { items[at] = picked[k]; });
+      });
+      return Object.assign({}, cat, { items: items });
+    });
   };
 
   // 어느 카테고리가 이 항목을 품고 있는가(열어 둘 카테고리를 정할 때).

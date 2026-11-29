@@ -91,7 +91,8 @@ test('준비중 id: 명시 id 외에는 soon:라벨, 전부 서로 다르고 16�
   const all = [];
   built.forEach(function (c) { c.items.forEach(function (i) { all.push(i.id); }); });
   assert.strictEqual(new Set(all).size, all.length);
-  assert.strictEqual(items(built, 'relate')[0].id, 'soon:입찰 결과 등록');
+  assert.deepStrictEqual(items(built, 'relate').map(function (i) { return i.id; }),
+    ['soon:협약 성과 관리', 'soon:입찰 결과 등록', 'soon:협약 이력']);   // 협약 성과 관리 front(11-29, 서버 카탈로그 relate 기본 순서)
   const soonIds = all.filter(function (id) { return id.indexOf('soon:') === 0; });
   assert.strictEqual(soonIds.length, 16);   // 36 − 협약준비 task 19 − 이사회 발표 대본 1 (plan은 제안 준비 현황·이사회 자료 작성 2개, 사용자 11-24)
   // 이사회 부의: 라벨은 바뀌어도 id는 고정(board.SOON_ID)
@@ -108,7 +109,7 @@ test('이사회 부의는 영업 추진 준비 > 연관 업무 아래"구현 예
   assert.strictEqual(board.tag, '');
   assert.ok(board.note.indexOf('이사회') >= 0);
   assert.ok(!items(built, 'scan').some(function (i) { return i.id === 'soon:이사회 자료'; }));
-  assert.strictEqual(items(built, 'relate')[0].tag, '준비중');
+  assert.strictEqual(items(built, 'relate')[1].tag, '준비중');   // [0]은 협약 성과 관리(구현·배지 없음, 11-29)
   assert.deepStrictEqual(items(built, 'scan').map(function (i) { return i.label; }),
     ['입찰 공고 현황', '예상 공고현황', '입찰 현황판', '기관 사업계획', '전국 지역별']);
 });

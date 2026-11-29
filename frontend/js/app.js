@@ -104,6 +104,30 @@
   // menu_rules.js가 먼저 로드되지만 로드 순서에 기대지 않는다(근거는 latestGuard 주석).
   let menuGuard = null;
 
+  // 사이드바 항목 순서(전 직원 공통, 서버 GET /menu-order 의 groups). null = 코드 기본 순서.
+  // 순서는 배치일 뿐 보이고 숨기는 판정(/menus)과 무관하다 — 조회가 실패·시간 초과·꺼짐이면 조용히 코드 순서(security C7).
+  // /menus 응답을 기다리게 하지 않는다: 사이드바는 먼저 코드 순서로 그리고, 순서가 도착하면 한 번 다시 그린다.
+  let menuOrderGroups = null;
+  let menuOrderSeq = 0;         // 겹친 조회 중 마지막 것만 반영
+  let navProfileKey = null;     // navVisible(권한)을 받은 프로필(계정·역할) — 바뀌면 앞 사용자의 권한을 버린다
+  const MENU_ORDER_WAIT_MS = 2500;
+  app.fetchMenuOrder = function () {
+    return new Promise(function (resolve) {
+      const timer = setTimeout(function () { resolve(null); }, MENU_ORDER_WAIT_MS);
+      function done(v) { clearTimeout(timer); resolve(v); }
+      Promise.resolve().then(function () { return fetch('/menu-order'); }).then(function (r) {
+        if (!r.ok) throw new Error('menu-order ' + r.status);
+        return r.json();
+      }).then(function (b) { done(b && Array.isArray(b.groups) && b.groups.length ? b.groups : null); }, function () { done(null); });
+    });
+  };
+  // 메뉴 관리에서 저장한 직후 본인 사이드바를 바로 다시 그린다(다른 직원은 다음 접속·새로 고침 — applyMenuPermissions 가 다시 읽는다).
+  app.applyMenuOrder = function (groups) {
+    menuOrderSeq += 1;   // 저장 전에 보낸 조회가 늦게 와서 방금 적용한 순서를 덮지 못하게 한다
+    menuOrderGroups = Array.isArray(groups) && groups.length ? groups : null;
+    if (navVisible) app.paintNav(navVisible);
+  };
+
   // 서버가 준 역할별 메뉴로 탭을 켜고 끈다. 프로필은 언제든 바뀌므로(계정 전환기)
   // onProfileChanged에서도 부른다.
   app.applyMenuPermissions = function () {
@@ -111,7 +135,17 @@
     if (!serverMode) { app.paintTabs(null, false); return Promise.resolve(); }
     if (!menuGuard) menuGuard = root.menuRules.latestGuard();
     const token = menuGuard.next();
-    const role = (root.store.loadProfile().team || '').trim();
+    const prof = root.store.loadProfile() || {};
+    const role = (prof.team || '').trim();
+    const profKey = String(prof.name || '') + '|' + role;
+    if (profKey !== navProfileKey) { navProfileKey = profKey; navVisible = null; }   // 계정·역할이 바뀌면 앞 사용자의 권한을 버린다 — 권한을 모르면 닫는 쪽
+    const orderSeq = (menuOrderSeq += 1);
+    app.fetchMenuOrder().then(function (groups) {   // /menus 와 나란히 — 기다리지 않고, 도착하면 순서만 얹어 한 번 다시 그린다
+      if (orderSeq !== menuOrderSeq) return;
+      menuOrderGroups = groups;
+      // navVisible 이 현재 프로필의 /menus 결과일 때만 다시 그린다 — 비어 있으면 /menus 쪽 paintNav 가 저장된 순서를 얹는다
+      if (navVisible && navProfileKey === profKey) app.paintNav(navVisible);
+    }).catch(function (e) { if (typeof console !== 'undefined') console.error('menu-order', e); });   // 폴백 = 코드 순서
     return fetch('/menus?role=' + encodeURIComponent(role)).then(function (r) {
       if (!r.ok) throw new Error('menus ' + r.status);
       return r.json();
@@ -540,6 +574,7 @@
   let navOpenWho = null;        // 열림 복원을 마친 사용자(사번|guest) — 바뀌면 그 사람의 저장값으로 새로 시작한다
   let navHoming = false;        // 로그인·새로고침 뒤 홈 화면 자동 열림 중(저장값을 덮어쓰지 않는다)
   let navBuilt = [];
+  let navVisible = null;        // 마지막 paintNav 입력(서버 권한) — 순서만 바뀌었을 때(app.applyMenuOrder) 같은 입력으로 다시 그린다
   let navActiveId = null;
   let navTabs = [];             // 우측 화면 탭(메모리만, 최대 nav.MAX_TABS)
   let navDomSig = '';           // 항목 구성이 같으면 DOM을 다시 만들지 않는다(전환 애니메이션 보존)
@@ -948,7 +983,8 @@
 
   app.paintNav = function (visible) {
     if (!root.nav || !document.getElementById('side-nav')) return;
-    navBuilt = root.nav.limitToRole(root.nav.build(visible, navContext()), navContext());   // 역할별 기본 대분류(디자이너·재무)로 한 번 더 좁힌다
+    navVisible = visible;
+    navBuilt = root.nav.applyOrder(root.nav.limitToRole(root.nav.build(visible, navContext()), navContext()), menuOrderGroups);   // 역할별 기본 대분류(디자이너·재무)로 한 번 더 좁힌 뒤, 서버가 정한 소제목 안 순서만 얹는다(없으면 코드 순서)
     if (!navActiveId) navActiveId = activeNavId();
     navTabs = root.nav.pruneTabs(navTabs, navBuilt);
     // 준비중 화면을 보고 있었는데 그 항목이 더는 안 보이면(로그아웃 등) 지도로 돌려보낸다.
