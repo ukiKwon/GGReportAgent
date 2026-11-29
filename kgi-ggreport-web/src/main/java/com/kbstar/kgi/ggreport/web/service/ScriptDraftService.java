@@ -15,6 +15,7 @@ import com.kbstar.kgi.ggreport.web.web.ApiException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -50,12 +51,22 @@ public class ScriptDraftService {
     static final int MAX_LINE = 300;
     static final int MAX_TOTAL = 1000;
     private static final Pattern NUMBER = Pattern.compile("[0-9]+(?:,[0-9]{3})*(?:\\.[0-9]+)?");
+    /** 숫자 + 바로 뒤 단위(공고 숫자는 (숫자, 단위) 쌍으로만 옮길 수 있다 — security 중-3). 긴 단위가 앞. */
+    private static final Pattern NUMBER_UNIT = Pattern.compile(
+            "([0-9]+(?:,[0-9]{3})*(?:\\.[0-9]+)?) ?(%p|%|퍼센트|개월|억원|억|만원|천원|원|점|년|월|일|개|명|곳|건|회|배|위|등급)?");
+    /** 2027. 1. 1. / 2030.12 / 2030-12-31 — 1900·2000년대 연도로 시작하는 날짜만(소수 '1234.5' 와 구분). */
+    private static final Pattern DATE = Pattern.compile("((?:19|20)[0-9]{2}) ?[.\\-/] ?([0-9]{1,2})(?: ?[.\\-/] ?([0-9]{1,2}))?");
+    static final int CTX_DEFAULT = 4096;          // num-ctx 미설정 시 보수적으로 가정(Ollama 기본 창은 버전마다 다르다 — 이 PC 값 미확인)
+    static final int OUT_RESERVE = 900;           // 출력 2칸×400자 ≈ 500토큰 + JSON·여유
+    static final double TOKENS_PER_CHAR = 0.75;   // 한글 실측 0.63 에 여유
 
     public static final class Plan {
         final ScriptDraftBasisReader.Basis basis;
         final Set<String> ask;
         final ScriptDraftPrompt.Facts facts;   // ask 가 비면 null
         final String prompt;
+        /** 공고 줄을 다 덜어 내도 창을 넘는다 — LLM 을 부르지 않는다(security 하-5). */
+        boolean tooLong;
 
         Plan(ScriptDraftBasisReader.Basis basis, Set<String> ask, ScriptDraftPrompt.Facts facts, String prompt) {
             this.basis = basis;
@@ -65,7 +76,13 @@ public class ScriptDraftService {
         }
 
         public boolean isEmpty() { return ask.isEmpty(); }
+        public boolean isTooLong() { return tooLong; }
         public ScriptDraftBasisReader.Basis getBasis() { return basis; }
+
+        /** 공고 파일의 줄이 프롬프트에 실리면 그 첨부 번호 — 보내기 전 BID_PREP_ACT SCRIPT_AI_NOTICE 대상. 요약서 배점만이면 null. */
+        public Long noticeAttachSent() {
+            return facts != null && !facts.notice.isEmpty() && basis.noticeFileLines > 0 ? basis.noticeAttachId : null;
+        }
 
         /** 확정 이사회 자료의 숫자가 프롬프트에 실리는가 — 보내기 전 BOARD_MATERIAL_ACT 대상(security 하-3). */
         public boolean sendsConfirmedBoard() {
@@ -104,7 +121,7 @@ public class ScriptDraftService {
         /** BID_PREP_ACT 결과 — 답을 받았으면 OK(일부 칸이 비어도), 부르지 않았으면 BLOCKED, 호출 실패는 ERROR. */
         public String outcome() {
             if ("OK".equals(state) || "ALL_BLANKED".equals(reason)) return "OK";
-            if ("NO_BASIS".equals(reason) || "BUSY".equals(reason) || "COOLDOWN".equals(reason)) return "BLOCKED";
+            if ("NO_BASIS".equals(reason) || "BUSY".equals(reason) || "COOLDOWN".equals(reason) || "TOO_LONG".equals(reason)) return "BLOCKED";
             return "ERROR";
         }
 
@@ -126,7 +143,23 @@ public class ScriptDraftService {
             Map<String, Object> bs = new LinkedHashMap<String, Object>();
             bs.put("board", f != null && f.boardSent ? (b.boardConfirmed ? "CONFIRMED" : "CURRENT") : "NONE");
             bs.put("summary", f != null && f.summarySent ? (b.summaryConfirmed ? "CONFIRMED" : "CURRENT") : "NONE");
-            bs.put("notice", f != null && !f.notice.isEmpty() ? "USED" : "NONE");
+            String nCode = f == null ? "NOT_SENT" : b.noticeFileLines > 0 ? "USED"
+                    : b.noticeStatus == null ? "NONE" : NoticeBasis.OK.equals(b.noticeStatus) ? NoticeBasis.NOTHING_FOUND : b.noticeStatus;
+            bs.put("notice", nCode);
+            if ("USED".equals(nCode)) {
+                Map<String, Object> nf = new LinkedHashMap<String, Object>();
+                nf.put("attach_id", b.noticeAttachId);
+                nf.put("name", b.noticeFileName);      // null 이면 화면은 '공고 파일'
+                nf.put("kind", b.noticeKind);          // NOTICE | T4
+                bs.put("notice_file", nf);
+                bs.put("notice_parts", new ArrayList<String>(b.noticeParts));
+            } else {
+                bs.put("notice_file", null);
+                bs.put("notice_parts", Collections.<String>emptyList());
+            }
+            bs.put("notice_scoring", f == null ? "NONE" : !b.scoring.isEmpty() ? "SUMMARY"
+                    : (b.noticeScoringFromFile && b.noticeFileLines > 0) ? "FILE" : "NONE");
+            bs.put("notice_trimmed", b.noticeTrimmed);
             bs.put("draft", draftBasis());
             m.put("basis", bs);
             m.put("model", model);
@@ -140,17 +173,29 @@ public class ScriptDraftService {
     private final BoardAccess boardAccess;
     private final ScriptDraftBasisReader reader;
     private final ObjectProvider<OllamaLlmClient> ollama;
+    private final ObjectProvider<NoticeBasisSource> notices;   // null 이거나 빈이 없으면 공고 자료 없이(OFF)
+    private final int numCtx;
     private final long cooldownNs;
     private final Semaphore gate = new Semaphore(1);
     private final ConcurrentHashMap<String, Long> lastStart = new ConcurrentHashMap<String, Long>();
 
+    @Autowired
     public ScriptDraftService(PrepService prep, BoardAccess boardAccess, ScriptDraftBasisReader reader,
-                              ObjectProvider<OllamaLlmClient> ollama, OllamaProperties props) {
+                              ObjectProvider<OllamaLlmClient> ollama, OllamaProperties props,
+                              ObjectProvider<NoticeBasisSource> notices) {
         this.prep = prep;
         this.boardAccess = boardAccess;
         this.reader = reader;
         this.ollama = ollama;
+        this.notices = notices;
+        this.numCtx = props.getNumCtx();
         this.cooldownNs = Math.max(0, props.getCooldownSeconds()) * 1_000_000_000L;
+    }
+
+    /** 공고 자료 없이 — 공고 읽기를 쓰지 않는 호출·시험용. */
+    public ScriptDraftService(PrepService prep, BoardAccess boardAccess, ScriptDraftBasisReader reader,
+                              ObjectProvider<OllamaLlmClient> ollama, OllamaProperties props) {
+        this(prep, boardAccess, reader, ollama, props, null);
     }
 
     public Plan prepare(SysUser me, String bid) {
@@ -171,13 +216,39 @@ public class ScriptDraftService {
         if (c == null || c.state() != OllamaGuard.State.READY) {
             throw coded(503, "LLM_OFF", "이 PC에서 AI 초안 기능이 꺼져 있습니다.");
         }
-        ScriptDraftBasisReader.Basis b = reader.read(me, p);
+        ScriptDraftBasisReader.Basis b = reader.read(me, p);                     // 읽기 전용 트랜잭션은 여기서 끝난다
+        NoticeBasis nb;
+        NoticeBasisSource src = notices == null ? null : notices.getIfAvailable();
+        try {
+            nb = src == null ? NoticeBasis.of(NoticeBasis.OFF) : src.read(me, p, !b.scoring.isEmpty());   // 트랜잭션 밖 — 파일 파싱 동안 DB 연결을 잡지 않는다
+        } catch (RuntimeException e) {
+            LOG.warn("공고 자료를 읽지 못했다 — 공고 없이 만든다: cause={}", e.getClass().getSimpleName());
+            nb = NoticeBasis.of(NoticeBasis.ERROR);
+        }
+        ScriptDraftBasisReader.addNotice(b, nb);
         Set<String> ask = askable(b);
         if (ask.isEmpty()) {
             return new Plan(b, ask, null, null);
         }
         ScriptDraftPrompt.Facts f = ScriptDraftPrompt.facts(b, ask, mode);
-        return new Plan(b, ask, f, ScriptDraftPrompt.build(f, ask));
+        String prompt = ScriptDraftPrompt.build(f, ask);
+        int maxChars = maxPromptChars(numCtx);
+        boolean tooLong = false;
+        if (prompt.length() > maxChars && !b.notice.isEmpty()) {                  // 창을 넘으면 Ollama 가 앞(규칙)부터 자른다 — 공고 줄을 덜어 맞춘다
+            ScriptDraftBasisReader.trimNotice(b, prompt.length() - maxChars);
+            f = ScriptDraftPrompt.facts(b, ask, mode);
+            prompt = ScriptDraftPrompt.build(f, ask);
+            tooLong = prompt.length() > maxChars;                                 // 다 덜어 내도 넘으면 부르지 않는다(security 하-5)
+        }
+        Plan plan = new Plan(b, ask, f, prompt);
+        plan.tooLong = tooLong;
+        return plan;
+    }
+
+    /** 프롬프트 글자 상한 = (창 − 출력 예약) / 토큰당 글자. num-ctx 0(미설정)이면 4,096 으로 본다. */
+    static int maxPromptChars(int numCtx) {
+        int ctx = numCtx > 0 ? numCtx : CTX_DEFAULT;
+        return (int) ((ctx - OUT_RESERVE) / TOKENS_PER_CHAR);
     }
 
     /** 자리 잡기 — null 이면 잡았다(반드시 release). 아니면 BUSY|COOLDOWN(감사 쓰기·LLM 호출 전에 판정). */
@@ -217,7 +288,7 @@ public class ScriptDraftService {
     static Set<String> askable(ScriptDraftBasisReader.Basis b) {
         Set<String> s = new LinkedHashSet<String>();
         if (b.instName != null && (!b.overview.isEmpty() || b.supervisor != null || b.staff != null
-                || b.budget != null || b.currentBank != null || !b.competition.isEmpty())) s.add("intro");
+                || b.budget != null || b.currentBank != null || !b.competition.isEmpty() || !b.notice.isEmpty())) s.add("intro");
         if (!b.effect.isEmpty() || !b.competition.isEmpty()) s.add("effect");   // 이사회 숫자만으로는 묻지 않는다
         return s;
     }
@@ -234,7 +305,7 @@ public class ScriptDraftService {
             } else {
                 String s = tidy(out == null ? null : out.get(k));
                 if (s.isEmpty()) reason = "EMPTY_OUTPUT";
-                else if (!numbersAllowed(s, plan.facts.allowed.get(k))) reason = "NUMBER_NOT_IN_BASIS";
+                else if (!numbersAllowed(s, plan.facts.allowed.get(k), "intro".equals(k) ? plan.facts.noticePairs : null)) reason = "NUMBER_NOT_IN_BASIS";
                 else if (piiFound(s)) reason = "PII";
                 else { v = s; reason = null; any = true; }
             }
@@ -323,6 +394,56 @@ public class ScriptDraftService {
             if (n == null || !allowed.contains(n)) return false;
         }
         return true;
+    }
+
+    /**
+     * 공고 숫자까지 보는 검사 — 글 속 숫자는 허용 집합에 있거나, 바로 뒤 단위와 함께 공고 (숫자|단위) 쌍에 있어야 한다.
+     * noticePairs 가 null(effect 칸)이면 공고 숫자는 허용하지 않는다 — 허용 집합에 없으면 칸을 비운다.
+     */
+    static boolean numbersAllowed(String s, Set<String> allowed, Set<String> noticePairs) {
+        Matcher m = NUMBER_UNIT.matcher(s);
+        while (m.find()) {
+            String n = norm(m.group(1));
+            if (n == null) return false;
+            if (allowed.contains(n)) continue;
+            String u = unit(m.group(2));
+            if (noticePairs != null && u != null && noticePairs.contains(n + "|" + u)) continue;
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * 공고 줄용 — 숫자와 바로 뒤 단위를 "숫자|단위" 쌍으로 모은다. 날짜(2027. 1. 1., 2030.12)는 년·월·일 쌍으로 쪼갠다
+     * ("2030년 12월"로 옮겨도 통과). '[평가 배점]' 줄의 단위 없는 숫자는 점으로 본다. 단위가 없는 숫자는 모으지 않는다.
+     */
+    static void collectNoticePairs(String s, Set<String> out) {
+        boolean scoring = s.startsWith("[평가 배점]");
+        Matcher d = DATE.matcher(s);
+        while (d.find()) {
+            addPair(out, d.group(1), "년");
+            addPair(out, d.group(2), "월");
+            if (d.group(3) != null) addPair(out, d.group(3), "일");
+        }
+        Matcher m = NUMBER_UNIT.matcher(s);
+        while (m.find()) {
+            String u = unit(m.group(2));
+            if (u == null && scoring) u = "점";
+            if (u != null) addPair(out, m.group(1), u);
+        }
+    }
+
+    private static void addPair(Set<String> out, String num, String unit) {
+        String n = norm(num);
+        if (n != null) out.add(n + "|" + unit);
+    }
+
+    /** 같은 뜻의 단위를 하나로 — 퍼센트=%, 억=억원, 만=만원. 단위가 없으면 null. */
+    private static String unit(String raw) {
+        if (raw == null) return null;
+        if ("퍼센트".equals(raw)) return "%";
+        if ("억".equals(raw)) return "억원";
+        return raw;
     }
 
     static String norm(String raw) {

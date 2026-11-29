@@ -30,6 +30,7 @@ import java.util.Map;
  * 순서: 404(못 보는 건) → 403(담당 영업·영업부장 아님) → 409(상태) → 503(꺼짐) — 서비스 prepare 가 판정한다.
  * BID_PREP_ACT 에 SCRIPT_AI_DRAFT(T6)로 성공·실패를 남기고, 확정 이사회 자료의 숫자를 LLM 에 보내기 <b>전에</b> BOARD_MATERIAL_ACT 에
  * SCRIPT_AI_SEND 한 줄(fail-closed — 실패하면 LLM 을 부르지 않는다), 끝난 뒤 SCRIPT_AI_DRAFT 결과 줄을 쓴다.
+ * 올린 공고 파일의 줄을 보낼 때는 그 뒤·LLM 호출 앞에 BID_PREP_ACT SCRIPT_AI_NOTICE(ATTACH_ID 포함) 한 줄 — 같은 fail-closed.
  * 동시 1건·사번별 쿨다운은 감사보다 앞에서 확인한다. 프롬프트·응답 본문은 감사·접근 이력·로그에 싣지 않는다.
  * ⚠️ X-Emp-No·X-Screen-Id·X-Button-Id 는 자기신고 — 업무 규칙이지 사칭 방지가 아니다.
  */
@@ -39,6 +40,7 @@ public class PrepScriptDraftController {
     private static final Logger LOG = LoggerFactory.getLogger(PrepScriptDraftController.class);
     static final String ACTION = "SCRIPT_AI_DRAFT";
     static final String ACTION_SEND = "SCRIPT_AI_SEND";      // BOARD_MATERIAL_ACT — LLM 에 보내기 직전(security 하-3)
+    static final String ACTION_NOTICE = "SCRIPT_AI_NOTICE";  // BID_PREP_ACT(16자 ≤ 30) — 공고 파일 줄을 LLM 에 보내기 직전, ATTACH_ID 포함
     static final String TASK = "T6";
     private static final String NO_CASE = "NONE";
 
@@ -122,7 +124,7 @@ public class PrepScriptDraftController {
         }
         ScriptDraftService.Result r;
         BoardMaterialAudit.Ctx sent = null;
-        String hold = plan.isEmpty() ? "NO_BASIS" : drafts.reserve(me.getEmpNo());
+        String hold = plan.isEmpty() ? "NO_BASIS" : plan.isTooLong() ? "TOO_LONG" : drafts.reserve(me.getEmpNo());   // TOO_LONG = 공고를 덜어 내도 창을 넘음 — LLM·감사 없음
         if (hold != null) {
             r = drafts.skipped(plan, hold);                 // LLM 안 부름 · 이사회 자료 감사 없음
         } else {
@@ -140,6 +142,16 @@ public class PrepScriptDraftController {
                     } catch (RuntimeException e) {
                         auditFailure(auditBid, "ERROR", before, actor, ui);
                         LOG.error("이사회 자료 감사(AI 보내기 전)를 남기지 못했다 — LLM 호출 안 함: cause={}", e.getClass().getSimpleName());
+                        throw e;
+                    }
+                }
+                Long noticeAttach = changed ? null : plan.noticeAttachSent();
+                if (noticeAttach != null) {                 // 공고 파일 줄을 LLM 에 보내기 직전 — 첨부 번호를 남긴다(파일 이름·본문은 아님). 실패하면 LLM 을 부르지 않는다(fail-closed)
+                    try {                                   // 이사회 자료 감사(위) 다음에 둔다 — 그쪽이 실패하면 '보내기 시도' 줄이 헛되이 남지 않는다(security 하-6)
+                        audit.record(auditBid, ACTION_NOTICE, "OK", before, TASK, noticeAttach, actor, ui);
+                    } catch (RuntimeException e) {
+                        auditFailure(auditBid, "ERROR", before, actor, ui);
+                        LOG.error("공고 파일 감사(AI 보내기 전)를 남기지 못했다 — LLM 호출 안 함: cause={}", e.getClass().getSimpleName());
                         throw e;
                     }
                 }
@@ -171,6 +183,7 @@ public class PrepScriptDraftController {
                 + " snap=" + (b.getBoardSnap() == null ? "-" : b.getBoardSnap())
                 + " form_ver=" + (b.getFormVer() == null ? "-" : b.getFormVer())
                 + " basis_draft=" + (r.draftBasis() ? "Y" : "N")
+                + " notice=" + (plan.noticeAttachSent() == null ? "-" : plan.noticeAttachSent()) + "/" + (b.getNoticeStatus() == null ? "-" : b.getNoticeStatus())   // 첨부 번호·상태 코드만 — 파일 이름·본문 없음
                 + " llm=" + (r.isLlmCalled() ? "Y" : "N")
                 + " ms=" + r.getMs());
         return r.toMap();

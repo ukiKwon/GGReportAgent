@@ -17,8 +17,10 @@ public class OllamaProperties {
     private String baseUrl = "http://127.0.0.1:11434";
     private String model = "";
     private int connectTimeoutMs = 2_000;
-    /** 12b CPU 추정 250~350초 + 모델 올리기. */
-    private int readTimeoutMs = 480_000;
+    /** 12b CPU 추정 250~350초 + 공고 자료 +45~90초 + 모델 올리기. 공고 파일 읽기(≤15초)와 합쳐 전체 8분 안(사용자 11-27, security 하-7). */
+    private int readTimeoutMs = 460_000;
+    /** 올린 공고 파일을 AI 초안에 싣는다(AttachNoticeBasisSource 빈 조건). 기본 꺼짐. 켜면 num-ctx=8192 도 함께 설정한다. */
+    private boolean noticeEnabled = false;
     private int maxResponseBytes = 65_536;
     /** qwen3 계열처럼 생각 단계가 있는 모델에서만 켠다. 다른 모델에 보내면 거절될 수 있다(확인 필요). */
     private boolean thinkOff = false;
@@ -39,6 +41,8 @@ public class OllamaProperties {
     public void setReadTimeoutMs(int v) { this.readTimeoutMs = v; }
     public int getMaxResponseBytes() { return maxResponseBytes; }
     public void setMaxResponseBytes(int v) { this.maxResponseBytes = v; }
+    public boolean isNoticeEnabled() { return noticeEnabled; }
+    public void setNoticeEnabled(boolean noticeEnabled) { this.noticeEnabled = noticeEnabled; }
     public boolean isThinkOff() { return thinkOff; }
     public void setThinkOff(boolean thinkOff) { this.thinkOff = thinkOff; }
     public int getNumCtx() { return numCtx; }

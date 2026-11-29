@@ -14,17 +14,18 @@ import com.kbstar.kgi.ggreport.web.mapper.BoardMaterialMapper;
 import com.kbstar.kgi.ggreport.web.mapper.InstitutionMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepFormMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepScriptMapper;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.regex.Pattern;
 
 /**
@@ -34,15 +35,19 @@ import java.util.regex.Pattern;
  * 개인정보: 기관장 이름·직함·소재지는 읽지 않는다. 조직현황·MMDA 산정 근거·이사회 연도도 읽지 않는다(사용자 A-3, security 하-4).
  * 읽은 글마다 Pii.scan 에 걸리거나 7자리 숫자(사번 모양)가 있으면 그 값을 버린다(사람 이름은 정규식으로 못 잡는다 — 한계).
  * 읽기 전용 트랜잭션 — LLM 호출은 이 트랜잭션이 끝난 뒤(DB 연결을 몇 분씩 잡지 않게).
+ * 공고 자료는 여기서 읽지 않는다 — ScriptDraftService 가 트랜잭션 밖에서 NoticeBasisSource 를 부르고 addNotice 로 붙인다(파일 파싱 동안 DB 연결을 잡지 않게).
  */
 @Service
 public class ScriptDraftBasisReader {
 
     static final int MAX_BOARD_ROWS = 20;
     static final int MAX_LIST_ITEMS = 5;
-    static final int MAX_NOTICE_ITEMS = 20;
+    static final int MAX_NOTICE_ITEMS = 27;          // NoticePicker 갈래 줄 합
     static final int MAX_NOTICE_LINE = 300;
-    static final int MAX_NOTICE_CHARS = 3_000;
+    static final int MAX_NOTICE_CHARS = 3_600;       // 갈래 글자 합(꼬리표 포함)
+    static final int SCORING_ITEMS = 8;
+    static final int SCORING_CHARS = 900;
+    static final int SCORING_CELL = 100;
     private static final Pattern EMP_LIKE = Pattern.compile("(?<![0-9])[0-9]{7}(?![0-9])");
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -58,6 +63,17 @@ public class ScriptDraftBasisReader {
         final List<String> competition = new ArrayList<String>();
         final List<String> effect = new ArrayList<String>();
         final List<String> notice = new ArrayList<String>();
+        /** 요약서 tables.scoring — 사람이 옮겨 저장한 배점표(공고 유래라 <공고자료>로 싣는다). */
+        final List<String> scoring = new ArrayList<String>();
+        final List<String> noticeParts = new ArrayList<String>();
+        /** null = 아직 읽지 않음(공고 자료 단계를 거치지 않은 시험·빈 근거). */
+        String noticeStatus;
+        Long noticeAttachId;
+        String noticeFileName;
+        String noticeKind;
+        boolean noticeScoringFromFile;
+        int noticeFileLines;                          // b.notice 앞쪽 몇 줄이 파일에서 왔나
+        boolean noticeTrimmed;
         BigDecimal amountExclIt;
         BigDecimal amountTotal;
         BigDecimal profit;
@@ -72,6 +88,8 @@ public class ScriptDraftBasisReader {
         public Integer getBoardSnap() { return boardSnap; }
         public boolean isBoardConfirmed() { return boardConfirmed; }
         public Integer getFormVer() { return formVer; }
+        public String getNoticeStatus() { return noticeStatus; }
+        public Long getNoticeAttachId() { return noticeAttachId; }
     }
 
     private final PrepFormService prepForms;
@@ -81,11 +99,10 @@ public class ScriptDraftBasisReader {
     private final BoardFormService boardForms;
     private final BoardAccess boardAccess;
     private final InstitutionMapper institutions;
-    private final ObjectProvider<NoticeBasisSource> notices;
 
     public ScriptDraftBasisReader(PrepFormService prepForms, PrepFormMapper forms, PrepScriptMapper scripts,
                                   BoardMaterialMapper boards, BoardFormService boardForms, BoardAccess boardAccess,
-                                  InstitutionMapper institutions, ObjectProvider<NoticeBasisSource> notices) {
+                                  InstitutionMapper institutions) {
         this.prepForms = prepForms;
         this.forms = forms;
         this.scripts = scripts;
@@ -93,7 +110,6 @@ public class ScriptDraftBasisReader {
         this.boardForms = boardForms;
         this.boardAccess = boardAccess;
         this.institutions = institutions;
-        this.notices = notices;
     }
 
     @Transactional(readOnly = true)
@@ -140,6 +156,7 @@ public class ScriptDraftBasisReader {
             list(b, content, "overview", b.overview);
             list(b, content, "competition", b.competition);
             list(b, content, "effect", b.effect);
+            scoring(b, content);
         }
 
         if (boardAccess.canViewCase(me.getEmpNo(), bid)) {   // 이중 방어 — 최신 자료 하나(PrepScriptService 와 같은 규칙, 사용자 11-26)
@@ -180,21 +197,79 @@ public class ScriptDraftBasisReader {
             }
         }
 
-        NoticeBasisSource src = notices.getIfAvailable();   // 지금은 구현 빈이 없다 — 공고 자료 없이 만든다
-        if (src != null) {
-            int total = 0;
-            List<String> lines = src.lines(me, p);
-            if (lines != null) {
-                for (String raw : lines) {
-                    String v = clean(b, raw, MAX_NOTICE_LINE);
-                    if (v == null) continue;
-                    if (b.notice.size() >= MAX_NOTICE_ITEMS || total + v.length() > MAX_NOTICE_CHARS) break;
-                    b.notice.add(v);
-                    total += v.length();
-                }
-            }
-        }
         return b;
+    }
+
+    /** 요약서 2쪽 평가 기준표(cells[{r,c,text}]) → "[평가 배점] 칸 | 칸" 줄. 200행·12칸·칸 100자, 8줄·900자. */
+    private static void scoring(Basis b, JsonNode content) {
+        JsonNode cells = content.path("tables").path("scoring").path("cells");
+        if (!cells.isArray()) return;
+        TreeMap<Integer, TreeMap<Integer, String>> rows = new TreeMap<Integer, TreeMap<Integer, String>>();
+        int n = 0;
+        for (JsonNode c : cells) {
+            if (++n > 2400) break;
+            int r = c.path("r").asInt(-1);
+            int col = c.path("c").asInt(-1);
+            String t = text(c.path("text"));
+            if (r < 0 || r >= 200 || col < 0 || col >= 12 || t == null) continue;
+            TreeMap<Integer, String> row = rows.get(r);
+            if (row == null) {
+                row = new TreeMap<Integer, String>();
+                rows.put(r, row);
+            }
+            row.put(col, cut(t, SCORING_CELL));
+        }
+        int total = 0;
+        for (TreeMap<Integer, String> row : rows.values()) {
+            String v = clean(b, "[평가 배점] " + String.join(" | ", row.values()), MAX_NOTICE_LINE);
+            if (v == null) continue;
+            if (b.scoring.size() >= SCORING_ITEMS || total + v.length() > SCORING_CHARS) break;
+            b.scoring.add(v);
+            total += v.length();
+        }
+    }
+
+    /** 파일 줄(앞) + 요약서 배점(뒤)을 b.notice 로 — 줄마다 clean(제어문자·Pii·7자리)·300자·27줄·3,600자. */
+    static void addNotice(Basis b, NoticeBasis nb) {
+        b.noticeStatus = nb == null ? NoticeBasis.OFF : nb.getStatus();
+        List<String> file = nb != null && NoticeBasis.OK.equals(nb.getStatus()) ? nb.getLines() : Collections.<String>emptyList();
+        int total = 0;
+        for (String raw : file) {
+            String v = clean(b, raw, MAX_NOTICE_LINE);
+            if (v == null) continue;
+            if (b.notice.size() >= MAX_NOTICE_ITEMS || total + v.length() > MAX_NOTICE_CHARS) break;
+            b.notice.add(v);
+            total += v.length();
+            b.noticeFileLines++;
+        }
+        for (String v : b.scoring) {
+            if (b.notice.size() >= MAX_NOTICE_ITEMS || total + v.length() > MAX_NOTICE_CHARS) break;
+            b.notice.add(v);
+            total += v.length();
+        }
+        if (b.noticeFileLines > 0) {
+            b.noticeAttachId = nb.getAttachId();
+            b.noticeFileName = nb.getFileName();
+            b.noticeKind = nb.getKind();
+            b.noticeParts.addAll(nb.getParts());
+            b.noticeScoringFromFile = nb.isScoringFromFile();
+        }
+    }
+
+    /** 프롬프트가 창을 넘을 때 — 공고 줄을 뒤에서부터 excess 자 이상 덜어 낸다(줄당 JSON 따옴표·쉼표 4자 포함). */
+    static void trimNotice(Basis b, int excess) {
+        int removed = 0;
+        while (removed < excess && !b.notice.isEmpty()) {
+            removed += b.notice.remove(b.notice.size() - 1).length() + 4;
+            b.noticeTrimmed = true;
+        }
+        b.noticeFileLines = Math.min(b.noticeFileLines, b.notice.size());
+    }
+
+    private static String cut(String s, int n) {
+        if (s.length() <= n) return s;
+        int end = Character.isHighSurrogate(s.charAt(n - 1)) ? n - 1 : n;
+        return s.substring(0, end);
     }
 
     /** 제어·서식·사설 문자는 공백, 공백 접기, 길이 자르기(서로게이트 반쪽 방지), Pii.scan 에 걸리거나 7자리 숫자(사번 모양)면 버리고 센다. */

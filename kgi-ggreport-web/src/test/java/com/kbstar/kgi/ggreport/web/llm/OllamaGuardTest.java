@@ -99,11 +99,12 @@ public class OllamaGuardTest {
     }
 
     @Test
-    public void 기본값은_꺼짐이고_시간제한_480초_쿨다운_60초() {
+    public void 기본값은_꺼짐이고_시간제한_460초_쿨다운_60초() {
         OllamaProperties p = new OllamaProperties();
         assertFalse(p.isEnabled());
+        assertFalse("공고 파일 읽기도 기본 꺼짐", p.isNoticeEnabled());
         assertEquals("", p.getModel());
-        assertEquals(480_000, p.getReadTimeoutMs());
+        assertEquals(460_000, p.getReadTimeoutMs());
         assertEquals(60, p.getCooldownSeconds());
     }
 
