@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>영업팀 의견 디자인 비교 시안</title>
+<style>
+  /* 글꼴: 실제 앱 frontend/index.html 맨 위 @font-face 5개를 그대로 옮기고 url 경로만 이 폴더 기준으로 고쳤다. */
+  @font-face{font-family:"KB Text";font-weight:300 400;font-display:swap;unicode-range:U+0000-00B6,U+00B8-2039,U+203B-10FFFF;
+    src:local("KBFGText-Light"),local("KBFG Text Light"),local("KB금융 본문체 Light"),url("../../../frontend/fonts/KBFGText-Light.woff2") format("woff2");}
+  @font-face{font-family:"KB Text";font-weight:500 600;font-display:swap;unicode-range:U+0000-00B6,U+00B8-2039,U+203B-10FFFF;
+    src:local("KBFGText-Medium"),local("KBFG Text Medium"),local("KB금융 본문체 Medium"),url("../../../frontend/fonts/KBFGText-Medium.woff2") format("woff2");}
+  @font-face{font-family:"KB Text";font-weight:700 900;font-display:swap;unicode-range:U+0000-00B6,U+00B8-2039,U+203B-10FFFF;
+    src:local("KBFGText-Bold"),local("KBFG Text Bold"),local("KB금융 본문체 Bold"),url("../../../frontend/fonts/KBFGText-Bold.woff2") format("woff2");}
+  @font-face{font-family:"KB Display";font-weight:100 400;font-display:swap;unicode-range:U+0000-00B6,U+00B8-2039,U+203B-10FFFF;
+    src:local("KBFGText-Light"),local("KBFG Text Light"),local("KB금융 본문체 Light"),url("../../../frontend/fonts/KBFGText-Light.woff2") format("woff2");}
+  @font-face{font-family:"KB Display";font-weight:500 900;font-display:swap;unicode-range:U+0000-00B6,U+00B8-2039,U+203B-10FFFF;
+    src:local("KBFGDisplay-Bold"),local("KBFG Display Bold"),local("KB금융 제목체 Bold"),url("../../../frontend/fonts/KBFGDisplay-Bold.woff2") format("woff2");}
+
+  /* ── 대비 실측(WCAG, 메인 계산) ──────────────────────────────────────────
+     보조 글자 --muted #464c53 : 흰 8.68 · 배경A 바탕 #d9dee5 6.42 · 패널 머리 B #e3e9f1 7.11 · 요약 띠 C #eaf0f8 7.57
+                                 · 연회색 C #f1f2f4 7.75 · 표 머리 C #eef1f5 7.66 (전부 4.5 이상)
+     본문 --fg #1e2124 : 가장 낮은 곳(바탕 A) 11.96.  파랑 #0b50d0 : 바탕 A 5.05, 그 밖 5.6 이상.
+     빨강 72%(#902915) : 흰 8.35, 임박 행 틴트 7.37.  상태 칩: 빨강/연빨강 4.86 · 주황/연주황 4.95 · 초록/연초록 5.24
+     (의미색 #bd2c0f·#8a5c00는 바탕 A 위에 직접 얹으면 4.40·4.30이라 4.5 미만 — 그래서 모든 글자는 패널·칩 안에만 둔다.) */
+  :root {
+    --bg:#e9ecf0; --panel:#ffffff; --panel2:#f6f7f9;
+    --fg:#1e2124; --muted:#464c53; --accent-color:#0b50d0;
+    --red:#bd2c0f; --orange:#8a5c00; --green:#1d6f3a;
+    --font-text:"KB Text","Malgun Gothic","Segoe UI",sans-serif;
+    --font-display:"KB Display","KB Text","Malgun Gothic","Segoe UI",sans-serif;
+    --r-lg:6px; --r:4px;
+    /* 축 1 글자 크기 */
+    --fs-body:13px; --fs-table:12px; --fs-title:16px; --fs-ph:14px; --fs-stab:14px; --fs-num:24px;
+    /* 축 2 패널 배경 */
+    --band-bg:#ffffff; --main-bg:#ffffff; --aux-bg:#ffffff; --th-bg:#f6f7f9;
+    --head-bg:transparent; --head-bd:1px solid transparent;
+    /* 축 3 경계선 */
+    --b-out-c:#6d7882; --b-out-w:1px; --b-in:#c3c9d1;
+    /* 축 4 탭 줄 두께 */
+    --tab-w:2px;
+    color-scheme:light;
+  }
+  :root[data-font="1"] { --fs-body:14px; --fs-table:13px; --fs-title:18px; --fs-ph:15px; --fs-stab:15px; --fs-num:26px; }
+  :root[data-font="2"] { --fs-body:15px; --fs-table:14px; --fs-title:20px; --fs-ph:16px; --fs-stab:16px; --fs-num:28px; }
+  :root[data-bg="A"] { --bg:#d9dee5; }
+  :root[data-bg="B"] { --head-bg:#e3e9f1; --head-bd:1px solid #6d7882; }
+  :root[data-bg="C"] { --band-bg:#eaf0f8; --aux-bg:#f1f2f4; --th-bg:#eef1f5; }
+  :root[data-line="1"] { --b-out-c:#4f5963; --b-in:#9aa3ad; }
+  :root[data-line="2"] { --b-out-c:#4f5963; --b-out-w:2px; --b-in:#9aa3ad; }
+  :root[data-tab="3"] { --tab-w:3px; }
+  :root[data-tab="4"] { --tab-w:4px; }
+
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font-family:var(--font-text); font-size:13px; font-variant-numeric:tabular-nums; }
+  h1,h2,h3,p,ul { margin:0; }
+
+  /* 시안 페이지 자체(조작 줄·이름표)는 글자 크기 축의 영향을 받지 않는다 */
+  .intro { padding:14px 16px 10px; max-width:1100px; }
+  .intro h1 { font-family:var(--font-display); font-weight:700; font-size:20px; margin-bottom:6px; }
+  .intro p { font-size:13px; line-height:1.6; color:var(--muted); }
+  .ctl { position:sticky; top:0; z-index:5; background:#fff; border-top:1px solid #6d7882; border-bottom:1px solid #6d7882; padding:8px 16px; display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:8px 16px; }
+  .ctl fieldset { margin:0; padding:0; border:0; min-width:0; }
+  .ctl legend { font-family:var(--font-display); font-weight:700; font-size:13px; padding:0 0 4px; }
+  .seg { display:flex; gap:0; }
+  .seg label { flex:1 1 0; min-width:0; position:relative; display:block; padding:5px 8px; border:1px solid #6d7882; margin-left:-1px; background:#fff; cursor:pointer; font-size:12px; line-height:1.35; color:var(--muted); }
+  .seg label:first-child { margin-left:0; border-radius:4px 0 0 4px; }
+  .seg label:last-child { border-radius:0 4px 4px 0; }
+  .seg input { position:absolute; opacity:0; inset:0; width:100%; height:100%; margin:0; cursor:pointer; }
+  .seg b { display:block; font-size:13px; color:var(--fg); font-weight:700; }
+  .seg label:has(input:checked) { background:#0b50d0; color:#fff; border-color:#0b50d0; z-index:1; }
+  .seg label:has(input:checked) b { color:#fff; }
+  .seg label:has(input:focus-visible) { outline:2px solid #1e2124; outline-offset:1px; z-index:2; }
+
+  .stage { padding:0 16px 16px; }
+  .stage > h2 { font-family:var(--font-display); font-weight:700; font-size:22px; margin:22px 0 8px; padding:6px 12px; background:#1e2124; color:#fff; border-radius:var(--r); }
+  .stage > .hint { font-size:12px; color:var(--muted); margin:-2px 0 8px; }
+  .scroll { overflow-x:auto; }
+  .screen { width:1280px; background:var(--bg); border:1px solid #4f5963; border-radius:var(--r-lg); overflow:hidden; font-size:var(--fs-body); }
+
+  /* ── 화면 탭 줄(.stab, 활성은 위 막대) ── */
+  .stabs { display:flex; gap:3px; align-items:flex-end; padding:6px 10px 0; background:var(--panel2); border-bottom:1px solid var(--b-in); min-height:38px; }
+  .stab { padding:7px 14px; min-width:140px; font-size:var(--fs-stab); color:var(--muted); background:var(--panel2); border:1px solid var(--b-in); border-bottom:none; border-radius:var(--r) var(--r) 0 0; }
+  .stab.active { color:var(--fg); font-weight:700; background:var(--panel); box-shadow:inset 0 var(--tab-w) 0 var(--accent-color); }
+  .body { padding:12px 14px 14px; display:flex; flex-direction:column; gap:10px; }
+  .shead { display:flex; align-items:center; gap:10px; }
+  .scr-title { font-family:var(--font-display); font-weight:700; font-size:var(--fs-title); flex:1; }
+  select, .btn { font:inherit; font-size:var(--fs-table); color:var(--fg); background:var(--panel); border:var(--b-out-w) solid var(--b-out-c); border-radius:var(--r); padding:4px 10px; }
+  .btn.pri { background:var(--accent-color); border-color:var(--accent-color); color:#fff; font-weight:700; }
+
+  /* ── 패널 공통 ── */
+  .panel { background:var(--main-bg); border:var(--b-out-w) solid var(--b-out-c); border-radius:var(--r-lg); overflow:hidden; }
+  .panel.band { background:var(--band-bg); }
+  .panel.aux { background:var(--aux-bg); }
+  .p-head { background:var(--head-bg); border-bottom:var(--head-bd); padding:7px 12px; }
+  .p-head h3 { font-family:var(--font-display); font-weight:700; font-size:var(--fs-ph); }
+  .p-body { padding:10px 12px; }
+  .row2 { display:grid; grid-template-columns:300px 1fr; gap:10px; align-items:start; }
+  .stack { display:flex; flex-direction:column; gap:10px; }
+  .cards { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+
+  /* ── 요약 띠 ── */
+  .sums { display:grid; grid-template-columns:repeat(4,1fr); }
+  .sum { padding:8px 14px; border-left:1px solid var(--b-in); }
+  .sum:first-child { border-left:0; }
+  .sum .l { color:var(--muted); font-size:var(--fs-table); }
+  .sum .n { font-family:var(--font-display); font-weight:700; font-size:var(--fs-num); line-height:1.25; }
+  .sum .n.red { color:var(--red); }
+
+  /* ── 밑줄 탭(.ap-tabs, 활성은 아래 막대) ── */
+  .utabs { display:flex; gap:4px; border-bottom:1px solid var(--b-in); padding:0 8px; }
+  .utab { padding:7px 14px; font-size:var(--fs-body); color:var(--muted); box-shadow:none; }
+  .utab.on { color:var(--fg); font-weight:700; box-shadow:inset 0 calc(-1 * var(--tab-w)) 0 var(--accent-color); }
+
+  /* ── 표 ── */
+  table { width:100%; border-collapse:collapse; font-size:var(--fs-table); }
+  th, td { text-align:left; padding:6px 12px; border-bottom:1px solid var(--b-in); }
+  th { background:var(--th-bg); color:var(--fg); font-weight:700; border-bottom:var(--b-out-w) solid var(--b-out-c); }
+  tr:last-child td { border-bottom:0; }
+  tr.hot td { background:#fbeeea; color:#902915; } /* 임박 행: 빨강 72% 글자(#bd2c0f 72% + #1e2124 28% 혼합) */
+  .dn { font-family:var(--font-display); font-weight:700; }
+  .chip { display:inline-block; padding:1px 8px; border-radius:var(--r); font-family:var(--font-display); font-weight:700; font-size:var(--fs-table); }
+  .chip.red { background:#f8e4df; color:var(--red); }
+  .chip.org { background:#f6ecd6; color:var(--orange); }
+  .chip.grn { background:#e0f0e5; color:var(--green); }
+
+  /* ── 목록·단계·이력 ── */
+  .list { list-style:none; padding:0; }
+  .list li { padding:7px 12px; border-bottom:1px solid var(--b-in); }
+  .list li:last-child { border-bottom:0; }
+  .list li.sel { background:#e8effc; font-weight:700; box-shadow:inset 3px 0 0 var(--accent-color); }
+  .list small { display:block; color:var(--muted); font-size:var(--fs-table); font-weight:400; }
+  .steps li { display:flex; gap:8px; align-items:baseline; }
+  .steps .ck { width:1.2em; flex:none; font-weight:700; color:var(--green); }
+  .steps .cur { font-weight:700; }
+  .steps .cur .ck { color:var(--accent-color); }
+  .hist li { font-size:var(--fs-table); color:var(--muted); }
+
+  /* ── 이사회 자료 ── */
+  .mtabs { display:flex; gap:4px; border-bottom:1px solid var(--b-in); }
+  .card { background:var(--main-bg); border:var(--b-out-w) solid var(--b-out-c); border-radius:var(--r-lg); overflow:hidden; }
+  .card.edit { border-left:3px solid var(--orange); border-radius:0 var(--r-lg) var(--r-lg) 0; }
+  .memo { margin:0; padding:8px 12px; background:var(--aux-bg); border-top:1px solid var(--b-in); font-size:var(--fs-table); color:var(--muted); }
+
+  .result { margin:22px 16px 24px; max-width:900px; }
+  .result h2 { font-family:var(--font-display); font-weight:700; font-size:18px; margin-bottom:6px; }
+  .result output { display:block; background:#fff; border:1px solid #4f5963; border-radius:var(--r-lg); padding:12px 14px; font-weight:700; font-size:16px; }
+  .result p { font-size:13px; color:var(--muted); margin-top:6px; }
+</style>
+</head>
+<body>
+<header class="intro">
+  <h1>영업팀 의견 디자인 비교 시안</h1>
+  <p>영업팀 의견 4가지(경계선이 희미함 · 글씨가 작음 · 패널이 전부 흰색 · 탭 파란 줄이 가늚)를 실제 화면 3곳에 적용해 보는 시안입니다. 가짜 자료입니다. <a href="확정안.html">확정안 보기 → 확정안.html</a></p>
+  <p>맨 위 단추로 글자·배경·경계선·탭 줄을 바꿔 가며 아래 화면 3개가 어떻게 달라지는지 보고, 마음에 드는 조합을 고르세요.</p>
+  <p>각 줄의 첫 단추 '현행'은 지금 앱과 같은 모양입니다. 맨 아래 한 줄에 지금 고른 조합이 적힙니다.</p>
+</header>
+
+<form class="ctl" aria-label="조합 고르기" onsubmit="return false">
+  <fieldset><legend>글자 크기</legend><div class="seg">
+    <label><input type="radio" name="font" value="0" checked><b>현행</b>본문 13 · 표 12 · 제목 16</label>
+    <label><input type="radio" name="font" value="1"><b>한 단계</b>본문 14 · 표 13 · 제목 18</label>
+    <label><input type="radio" name="font" value="2"><b>두 단계</b>본문 15 · 표 14 · 제목 20</label>
+  </div></fieldset>
+  <fieldset><legend>패널 배경</legend><div class="seg">
+    <label><input type="radio" name="bg" value="0" checked><b>현행</b>모두 흰색</label>
+    <label><input type="radio" name="bg" value="A"><b>A</b>바탕을 더 진하게</label>
+    <label><input type="radio" name="bg" value="B"><b>B</b>패널 머리 띠</label>
+    <label><input type="radio" name="bg" value="C"><b>C</b>종류별 연한 면</label>
+  </div></fieldset>
+  <fieldset><legend>경계선</legend><div class="seg">
+    <label><input type="radio" name="line" value="0" checked><b>현행</b>바깥 1px 회색</label>
+    <label><input type="radio" name="line" value="1"><b>진하게</b>바깥·안쪽 더 진함</label>
+    <label><input type="radio" name="line" value="2"><b>진하게+굵게</b>바깥 2px</label>
+  </div></fieldset>
+  <fieldset><legend>탭 줄 두께</legend><div class="seg">
+    <label><input type="radio" name="tab" value="2" checked><b>2px</b>현행</label>
+    <label><input type="radio" name="tab" value="3"><b>3px</b>조금 굵게</label>
+    <label><input type="radio" name="tab" value="4"><b>4px</b>더 굵게</label>
+  </div></fieldset>
+</form>
+
+<main class="stage">
+  <!-- ① 입찰 현황판 -->
+  <h2>① 입찰 현황판</h2>
+  <p class="hint">화면 탭 + 요약 띠 + 밑줄 탭 + 표 (1280px 폭, 좁으면 옆으로 밀립니다)</p>
+  <div class="scroll"><div class="screen">
+    <div class="stabs"><div class="stab">시작 화면</div><div class="stab active">입찰 현황판</div><div class="stab">제안 준비 현황</div></div>
+    <div class="body">
+      <div class="shead"><p class="scr-title">입찰 현황판</p><select aria-label="연도"><option>2026년</option><option>2025년</option></select><button type="button" class="btn">새로고침</button><button type="button" class="btn pri">기관 추가</button></div>
+      <section class="panel band">
+        <div class="p-head"><h3>올해 요약</h3></div>
+        <div class="sums">
+          <div class="sum"><div class="l">목표 기관</div><div class="n">24</div></div>
+          <div class="sum"><div class="l">공고 중</div><div class="n">3</div></div>
+          <div class="sum"><div class="l">마감 임박</div><div class="n red">2</div></div>
+          <div class="sum"><div class="l">제안 준비</div><div class="n">7</div></div>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="p-head"><h3>입찰 목록</h3></div>
+        <div class="utabs"><div class="utab on">전체</div><div class="utab">공고 중</div><div class="utab">마감 임박</div></div>
+        <table>
+          <thead><tr><th>기관</th><th>지역</th><th>마감까지</th><th>담당</th><th>상태</th></tr></thead>
+          <tbody>
+            <tr class="hot"><td>○○시청</td><td>경기</td><td><span class="dn">D-2</span></td><td>김영업</td><td><span class="chip red">마감 임박</span></td></tr>
+            <tr><td>△△구청</td><td>서울</td><td><span class="dn">D-12</span></td><td>이영업</td><td><span class="chip org">제안 준비</span></td></tr>
+            <tr><td>□□군청</td><td>강원</td><td><span class="dn">D-20</span></td><td>박영업</td><td>공고 중</td></tr>
+            <tr><td>◇◇시청</td><td>충남</td><td><span class="dn">D-31</span></td><td>김영업</td><td>공고 중</td></tr>
+            <tr><td>☆☆구청</td><td>부산</td><td><span class="dn">D-45</span></td><td>최영업</td><td><span class="chip grn">제출 완료</span></td></tr>
+            <tr><td>▽▽시청</td><td>전북</td><td><span class="dn">D-60</span></td><td>이영업</td><td>공고 전</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+  </div></div>
+
+  <!-- ② 제안 준비 현황 -->
+  <h2>② 제안 준비 현황 · 작업 상세</h2>
+  <p class="hint">왼쪽 목록 + 오른쪽 패널 3개 쌓기</p>
+  <div class="scroll"><div class="screen">
+    <div class="stabs"><div class="stab">시작 화면</div><div class="stab">입찰 현황판</div><div class="stab active">제안 준비 현황</div></div>
+    <div class="body">
+      <div class="shead"><p class="scr-title">제안 준비 현황</p><select aria-label="연도"><option>2026년</option></select><button type="button" class="btn">새로고침</button></div>
+      <div class="row2">
+        <section class="panel">
+          <div class="p-head"><h3>준비 중인 기관</h3></div>
+          <ul class="list">
+            <li class="sel">○○시청<small>마감 D-2 · 김영업</small></li>
+            <li>△△구청<small>마감 D-12 · 이영업</small></li>
+            <li>□□군청<small>마감 D-20 · 박영업</small></li>
+            <li>◇◇시청<small>마감 D-31 · 김영업</small></li>
+            <li>☆☆구청<small>마감 D-45 · 최영업</small></li>
+          </ul>
+        </section>
+        <div class="stack">
+          <section class="panel">
+            <div class="p-head"><h3>작업 단계</h3></div>
+            <ul class="list steps">
+              <li><span class="ck">✓</span>공고문 확인</li>
+              <li><span class="ck">✓</span>참가 의향 결정</li>
+              <li class="cur"><span class="ck">▶</span>제안서 초안 작성 <span class="chip org">진행 중</span></li>
+              <li><span class="ck"></span>내부 검토</li>
+              <li><span class="ck"></span>제안서 제출</li>
+              <li><span class="ck"></span>발표 준비</li>
+            </ul>
+          </section>
+          <section class="panel">
+            <div class="p-head"><h3>첨부 파일</h3></div>
+            <table>
+              <thead><tr><th>파일명</th><th>올린 사람</th><th>올린 날</th></tr></thead>
+              <tbody>
+                <tr><td>공고문_예시.pdf</td><td>김영업</td><td>11-20</td></tr>
+                <tr><td>제안서_초안.docx</td><td>이영업</td><td>11-25</td></tr>
+                <tr><td>견적_예시.xlsx</td><td>박영업</td><td>11-27</td></tr>
+              </tbody>
+            </table>
+          </section>
+          <section class="panel aux">
+            <div class="p-head"><h3>이력</h3></div>
+            <ul class="list hist">
+              <li>11-27 박영업 · 견적 파일을 올렸습니다</li>
+              <li>11-25 이영업 · 제안서 초안을 올렸습니다</li>
+              <li>11-22 김영업 · 참가 의향을 '참가'로 바꿨습니다</li>
+              <li>11-20 김영업 · 공고문을 올렸습니다</li>
+            </ul>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div></div>
+
+  <!-- ③ 이사회 자료 -->
+  <h2>③ 이사회 자료</h2>
+  <p class="hint">이사회 탭 + 카드 2개 (왼쪽 카드는 '고치는 중' 주황 옆줄)</p>
+  <div class="scroll"><div class="screen">
+    <div class="stabs"><div class="stab">시작 화면</div><div class="stab">입찰 현황판</div><div class="stab active">이사회 자료</div></div>
+    <div class="body">
+      <div class="shead"><p class="scr-title">이사회 자료</p><select aria-label="연도"><option>2026년</option></select><button type="button" class="btn pri">자료 만들기</button></div>
+      <div class="mtabs"><div class="utab on">11월 이사회</div><div class="utab">10월 이사회</div><div class="utab">9월 이사회</div></div>
+      <div class="cards">
+        <section class="card edit">
+          <div class="p-head"><h3>입찰 진행 현황 <span class="chip org">고치는 중</span></h3></div>
+          <table>
+            <thead><tr><th>구분</th><th>기관 수</th><th>비고</th></tr></thead>
+            <tbody>
+              <tr><td>공고 중</td><td>3</td><td>○○시청 외</td></tr>
+              <tr><td>제안 준비</td><td>7</td><td>마감 임박 2</td></tr>
+              <tr><td>제출 완료</td><td>5</td><td>결과 대기</td></tr>
+            </tbody>
+          </table>
+          <p class="memo">메모: 마감 임박 건은 발표 직전에 다시 확인합니다.</p>
+        </section>
+        <section class="card">
+          <div class="p-head"><h3>협약 성과 요약</h3></div>
+          <table>
+            <thead><tr><th>구분</th><th>건수</th><th>비고</th></tr></thead>
+            <tbody>
+              <tr><td>신규 협약</td><td>2</td><td>△△구청 외</td></tr>
+              <tr><td>갱신</td><td>4</td><td>정상</td></tr>
+              <tr><td>종료</td><td>1</td><td>□□군청</td></tr>
+            </tbody>
+          </table>
+          <p class="memo">메모: 올해 목표 대비 진행률은 다음 이사회에서 보고합니다.</p>
+        </section>
+      </div>
+    </div>
+  </div></div>
+</main>
+
+<section class="result">
+  <h2>지금 고른 조합</h2>
+  <output id="combo" aria-live="polite"></output>
+  <p>이 한 줄을 그대로 복사해서 답해 주시면 됩니다.</p>
+</section>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  var fontName = { '0': '현행', '1': '한 단계', '2': '두 단계' };
+  var lineName = { '0': '현행', '1': '진하게', '2': '진하게+굵게' };
+  function pick(n) { var c = document.querySelector('input[name="' + n + '"]:checked'); return c ? c.value : null; }
+  function apply() {
+    var f = pick('font'), b = pick('bg'), l = pick('line'), t = pick('tab');
+    root.setAttribute('data-font', f);
+    root.setAttribute('data-bg', b);
+    root.setAttribute('data-line', l);
+    root.setAttribute('data-tab', t);
+    var bn = b === '0' ? '현행' : b;
+    document.getElementById('combo').textContent =
+      '글자: ' + fontName[f] + ' · 배경: ' + bn + ' · 경계: ' + lineName[l] + ' · 탭: ' + t + 'px';
+  }
+  var inputs = document.querySelectorAll('.ctl input');
+  for (var i = 0; i < inputs.length; i++) inputs[i].addEventListener('change', apply);
+  apply();
+})();
+</script>
+</body>
+</html>

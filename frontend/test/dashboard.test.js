@@ -763,7 +763,7 @@ test('CSS 블록: 11px 미만 글자·새 hex 없음, 시작/끝 주석', functi
   assert.ok(/\.db-scroll \{[^}]*overflow-x:hidden/.test(css));                       // 행 hover 이동이 가로 스크롤바를 만들지 않게(P2-2)
   assert.ok(/\.db-work \{[^}]*grid-template-columns:400px minmax\(0, 1fr\);/.test(css));   // 격자 §6-A(기둥은 현황판으로 — 11-16)
   assert.ok(/\.db-pane-body \{[^}]*max-width:820px/.test(css));
-  assert.ok(/\.db-row \.nm \{ font-size:14px/.test(css) && /\.db-row \.meta \{[^}]*font-size:12px/.test(css));   // §6-B 글자 한 단 위로
+  assert.ok(/\.db-row \.nm \{ font-size:16px/.test(css) && /\.db-row \.meta \{[^}]*font-size:14px/.test(css));   // §6-B 글자 한 단 위로
   assert.ok(/@media \(prefers-reduced-motion:reduce\)/.test(css));
   // 11px은 축·창 라벨·배지 같은 좁은 자리만: 글자 선언의 20% 이하
   const sizes = (css.match(/font(?:-size)?:\s*(?:\d+\s+)?(\d+)px/g) || []).map(function (s) { return Number(/(\d+)px/.exec(s)[1]); });

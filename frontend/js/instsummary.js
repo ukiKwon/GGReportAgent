@@ -1275,7 +1275,7 @@
       // 굵게 체크: 기존 .isf-lines 입력 규칙(폭 늘림)에 걸리지 않게 줄 안 스타일로 막는다(새 CSS 없이).
       const chk = h('input', { type: 'checkbox', id: lo.id + '-b-' + j, checked: r.bold[j] === true, 'aria-label': n + '번째 사업 내용 ' + (j + 1) + '번째 줄 굵게', style: 'flex:0 0 auto;width:auto;margin:0' });
       chk.addEventListener('change', function () { r.bold[j] = chk.checked; });
-      const row = h('div', {}, [inp, h('label', { cls: 'isf-bold', style: 'display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-size:12px' }, [chk, '굵게'])]);
+      const row = h('div', {}, [inp, h('label', { cls: 'isf-bold', style: 'display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-size:14px' }, [chk, '굵게'])]);
       if (r.lines.length > 1) {
         row.appendChild(rowBtn('삭제', n + '번째 사업 내용 ' + (j + 1) + '번째 줄 삭제', false, function () { r.lines.splice(j, 1); r.bold.splice(j, 1); redraw(lo.id + '-' + Math.max(0, j - 1)); }));
       }

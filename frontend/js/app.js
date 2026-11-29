@@ -412,10 +412,10 @@
         (must ? ' required aria-required="true"' : '') + '></div>';
     }).join('') + (root.store.isServerMode()
       // 서버 모드: 확정 여부는 서버 칸이고 출처와 함께만 정한다(030) — 만든 뒤 [편집]의 '입찰 예정일'에서 고른다.
-      ? '<p style="color:var(--muted);font-size:12px;">입찰 예정일은 추정으로 등록됩니다. 공고로 확정하려면 만든 뒤 [편집]에서 공고 링크나 번호와 함께 고르세요.</p>'
+      ? '<p style="color:var(--muted);font-size:14px;">입찰 예정일은 추정으로 등록됩니다. 공고로 확정하려면 만든 뒤 [편집]에서 공고 링크나 번호와 함께 고르세요.</p>'
       : '<label style="display:flex;gap:6px;align-items:center;margin:6px 0;">' +
         '<input type="checkbox" data-f="confirmed"> ' + L.confirmed + '(공고로 확인됨)</label>' +
-        '<p style="color:var(--muted);font-size:12px;">확정여부를 체크하지 않으면 "추정"으로 표시됩니다.</p>');
+        '<p style="color:var(--muted);font-size:14px;">확정여부를 체크하지 않으면 "추정"으로 표시됩니다.</p>');
     const modal = document.getElementById('add-modal');
     const err = document.getElementById('add-err'), save = document.getElementById('add-save');
     function setErr(msg) { err.textContent = msg || ''; }   // 창 전체 오류(서버·연결)만. 칸 문제는 dlg.invalid

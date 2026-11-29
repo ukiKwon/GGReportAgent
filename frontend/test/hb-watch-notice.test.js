@@ -155,6 +155,6 @@ test('CSS: 8% 틴트 칩·.hb-q.hot·.hb-q.chk·.hb-wfoot, hex·box-shadow·새 
   const css = html.slice(a, b).replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(/\.hb-q\.hot \{ color:color-mix\(in srgb, var\(--red\) 72%, var\(--fg\)\); \}/.test(css) && /\.hb-q\.chk \{ color:var\(--fg\); font-weight:700; \}/.test(css));
   const chip = css.match(/\.hb-tb \.ap-tabs \.hb-tflag \{[^}]*\}/);
-  assert.ok(chip && /height:18px/.test(chip[0]) && /var\(--red\) 8%, var\(--panel\)/.test(chip[0]) && /var\(--red\) 72%, var\(--fg\)/.test(chip[0]) && chip[0].indexOf('18%') < 0 && chip[0].indexOf('#') < 0);
-  assert.ok(/\.hb-tb \.ap-tabs \.hb-tflag b \{[^}]*font:700 11px var\(--mono\)/.test(css) && /\.hb-wfoot \{[^}]*flex:1 1 auto/.test(css) && /\.hb-tf \.hb-wfoot button \{ margin-left:8px; \}/.test(css));
+  assert.ok(chip && /height:22px/.test(chip[0]) && /var\(--red\) 8%, var\(--panel\)/.test(chip[0]) && /var\(--red\) 72%, var\(--fg\)/.test(chip[0]) && chip[0].indexOf('18%') < 0 && chip[0].indexOf('#') < 0);
+  assert.ok(/\.hb-tb \.ap-tabs \.hb-tflag b \{[^}]*font:700 13px var\(--mono\)/.test(css) && /\.hb-wfoot \{[^}]*flex:1 1 auto/.test(css) && /\.hb-tf \.hb-wfoot button \{ margin-left:8px; \}/.test(css));
 });

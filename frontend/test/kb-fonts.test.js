@@ -89,6 +89,6 @@ test('KB 글꼴: 회의록 붙여넣기 칸·가림 칩은 --mono(숫자·날짜
   const slot = /\.mn-up \.mn-slot textarea \{[^}]*\}/.exec(css);
   const mask = /\.mn-mask \{[^}]*\}/.exec(css);
   assert.ok(slot && mask);
-  assert.ok(slot[0].indexOf('var(--mono)') < 0 && slot[0].indexOf('font-size:12px') > 0);
-  assert.ok(mask[0].indexOf('--mono') < 0 && mask[0].indexOf('font-size:12px') > 0);
+  assert.ok(slot[0].indexOf('var(--mono)') < 0 && slot[0].indexOf('font-size:14px') > 0);
+  assert.ok(mask[0].indexOf('--mono') < 0 && mask[0].indexOf('font-size:14px') > 0);
 });

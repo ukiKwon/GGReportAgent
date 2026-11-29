@@ -604,6 +604,6 @@ test('index.html: 티커 점·깜박임 제거, 읽는 글자 12px, 제목 단�
   assert.ok(!html.includes('tkPulse') && !html.includes('tk-live'));
   assert.ok(/\.login-card h1 \{/.test(html) && !/\.login-card h2/.test(html));
   assert.ok(/\.modal-box h2, \.modal-box h3 \{/.test(html));
-  assert.ok(/\.filter-title \{ font-size:12px/.test(html));
-  assert.ok(/\.wf-step \.wf-gate \{[^}]*font-size:12px/.test(html) && /\.wf-step \.wf-cnt \{[^}]*font-size:12px/.test(html));
+  assert.ok(/\.filter-title \{ font-size:14px/.test(html));
+  assert.ok(/\.wf-step \.wf-gate \{[^}]*font-size:14px/.test(html) && /\.wf-step \.wf-cnt \{[^}]*font-size:14px/.test(html));
 });

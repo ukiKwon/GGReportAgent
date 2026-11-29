@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>영업팀 의견 확정안 시안</title>
+<style>
+  /* 글꼴: 실제 앱 frontend/index.html 맨 위 @font-face 5개를 그대로 옮기고 url 경로만 이 폴더 기준으로 고쳤다. */
+  @font-face{font-family:"KB Text";font-weight:300 400;font-display:swap;unicode-range:U+0000-00B6,U+00B8-2039,U+203B-10FFFF;
+    src:local("KBFGText-Light"),local("KBFG Text Light"),local("KB금융 본문체 Light"),url("../../../frontend/fonts/KBFGText-Light.woff2") format("woff2");}
+  @font-face{font-family:"KB Text";font-weight:500 600;font-display:swap;unicode-range:U+0000-00B6,U+00B8-2039,U+203B-10FFFF;
+    src:local("KBFGText-Medium"),local("KBFG Text Medium"),local("KB금융 본문체 Medium"),url("../../../frontend/fonts/KBFGText-Medium.woff2") format("woff2");}
+  @font-face{font-family:"KB Text";font-weight:700 900;font-display:swap;unicode-range:U+0000-00B6,U+00B8-2039,U+203B-10FFFF;
+    src:local("KBFGText-Bold"),local("KBFG Text Bold"),local("KB금융 본문체 Bold"),url("../../../frontend/fonts/KBFGText-Bold.woff2") format("woff2");}
+  @font-face{font-family:"KB Display";font-weight:100 400;font-display:swap;unicode-range:U+0000-00B6,U+00B8-2039,U+203B-10FFFF;
+    src:local("KBFGText-Light"),local("KBFG Text Light"),local("KB금융 본문체 Light"),url("../../../frontend/fonts/KBFGText-Light.woff2") format("woff2");}
+  @font-face{font-family:"KB Display";font-weight:500 900;font-display:swap;unicode-range:U+0000-00B6,U+00B8-2039,U+203B-10FFFF;
+    src:local("KBFGDisplay-Bold"),local("KBFG Display Bold"),local("KB금융 제목체 Bold"),url("../../../frontend/fonts/KBFGDisplay-Bold.woff2") format("woff2");}
+
+  :root{--bg:#d9dee5;--panel:#fff;--panel2:#f6f7f9;--fg:#1e2124;--muted:#464c53;--accent-color:#0b50d0;--red:#bd2c0f;--orange:#8a5c00;--green:#1d6f3a;
+    --b-out:#4f5963;--b-in:#9aa3ad;--tab-w:4px;--r-lg:6px;--r:4px;
+    --font-text:"KB Text","Malgun Gothic","Segoe UI",sans-serif;--font-display:"KB Display","KB Text","Malgun Gothic","Segoe UI",sans-serif;
+    --fs-body:15px;--fs-table:14px;--fs-title:20px;--fs-ph:16px;--fs-stab:16px;--fs-num:28px;color-scheme:light;}
+  *{box-sizing:border-box}
+  body{margin:0;background:#fff;color:var(--fg);font-family:var(--font-text);font-size:15px;font-variant-numeric:tabular-nums}
+  h1,h2,h3,p,ul{margin:0}
+  .intro{padding:14px 16px 8px;max-width:1100px}
+  .intro h1{font-family:var(--font-display);font-weight:700;font-size:20px;margin-bottom:6px}
+  .intro p{font-size:13px;line-height:1.6;color:var(--muted)}
+  .intro a{color:var(--accent-color)}
+  .stage{padding:0 16px 24px}
+  .stage>h2{font-family:var(--font-display);font-weight:700;font-size:22px;margin:24px 0 6px;padding:6px 12px;background:#1e2124;color:#fff;border-radius:var(--r)}
+  .hint{font-size:13px;color:var(--muted);margin:0 0 8px}
+  .scroll{overflow-x:auto;padding-bottom:4px}
+  .screen{position:relative;width:1280px;min-height:800px;outline:1px solid var(--b-out);background:var(--bg);display:flex;flex-direction:column;font-size:var(--fs-body)}
+  .appbar{height:48px;flex:none;background:#545045;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 16px}
+  .appbar .sys{font-family:var(--font-display);font-weight:700;font-size:16px}.appbar .usr{font-size:14px}
+  .shell{flex:1 1 auto;display:flex;min-height:0}
+  .side{flex:0 0 248px;width:248px;padding:10px 8px 16px;border-right:1px solid var(--b-in);background:var(--panel2);display:flex;flex-direction:column;gap:2px}
+  .nav-cat{display:flex;align-items:center;justify-content:space-between;padding:9px 10px;font-family:var(--font-display);font-weight:700;font-size:16px;color:var(--fg)}
+  .nav-cat.has{color:var(--accent-color)}.chev{width:12px;height:12px;color:var(--muted);transform:rotate(90deg)}
+  .nav-items{margin:0 0 6px 8px;padding-left:8px;border-left:1px solid var(--b-in);display:flex;flex-direction:column;gap:1px}
+  .nav-item{padding:7px 10px;font-size:16px;line-height:1.3;word-break:keep-all;color:var(--muted);border-radius:var(--r)}
+  .nav-item.active{background:var(--panel);box-shadow:inset 3px 0 0 var(--accent-color);color:var(--fg);font-family:var(--font-display);font-weight:700}
+  .main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+  .stabs{display:flex;gap:3px;align-items:flex-end;padding:6px 10px 0;background:var(--panel2);border-bottom:1px solid var(--b-in)}
+  .stab{padding:7px 14px;min-width:140px;font-size:var(--fs-stab);color:var(--muted);background:var(--panel2);border:1px solid var(--b-in);border-bottom:0;border-radius:var(--r) var(--r) 0 0}
+  .stab.active{color:var(--fg);font-family:var(--font-display);font-weight:700;background:var(--panel);box-shadow:inset 0 var(--tab-w) 0 var(--accent-color)}
+  .body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px}
+  .shead{display:flex;align-items:center;gap:10px}
+  .scr-title{font-family:var(--font-display);font-weight:700;font-size:var(--fs-title);flex:1}
+  .sel,.btn{font-size:var(--fs-table);color:var(--fg);background:var(--panel);border:1px solid var(--b-out);border-radius:var(--r);padding:4px 10px;white-space:nowrap}
+  .btn.pri{background:var(--accent-color);border-color:var(--accent-color);color:#fff;font-family:var(--font-display);font-weight:700}
+  .panel,.card{background:var(--panel);border:1px solid var(--b-out);border-radius:var(--r-lg);overflow:hidden}
+  .p-head{padding:7px 12px}.p-head h3{font-family:var(--font-display);font-weight:700;font-size:var(--fs-ph)}
+  .row2{display:grid;grid-template-columns:300px 1fr;gap:10px;align-items:start}
+  .stack{display:flex;flex-direction:column;gap:10px}.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .sums{display:grid;grid-template-columns:repeat(4,1fr)}
+  .sum{padding:8px 14px;border-left:1px solid var(--b-in)}.sum:first-child{border-left:0}
+  .sum .l{color:var(--muted);font-size:var(--fs-table)}
+  .sum .n{font-family:var(--font-display);font-weight:700;font-size:var(--fs-num);line-height:1.25}.sum .n.red{color:var(--red)}
+  .utabs{display:flex;gap:4px;border-bottom:1px solid var(--b-in);padding:0 8px}
+  .utab{padding:7px 14px;font-size:var(--fs-body);color:var(--muted)}
+  .utab.on{color:var(--fg);font-family:var(--font-display);font-weight:700;box-shadow:inset 0 calc(-1 * var(--tab-w)) 0 var(--accent-color)}
+  table{width:100%;border-collapse:collapse;font-size:var(--fs-table)}
+  th,td{text-align:left;padding:6px 12px;border-bottom:1px solid var(--b-in)}
+  th{background:var(--panel2);font-weight:700;border-bottom:1px solid var(--b-out)}
+  tr:last-child td,tr:last-child th{border-bottom:0}
+  tr.hot td{background:#fbeeea;color:#902915}
+  .dn{font-family:var(--font-display);font-weight:700}
+  .chip{display:inline-block;padding:1px 8px;border-radius:var(--r);font-family:var(--font-display);font-weight:700;font-size:var(--fs-table);white-space:nowrap}
+  .chip.red{background:#f8e4df;color:var(--red)}.chip.org{background:#f6ecd6;color:var(--orange)}.chip.grn{background:#e0f0e5;color:var(--green)}
+  .list{list-style:none;padding:0}.list li{padding:7px 12px;border-bottom:1px solid var(--b-in)}.list li:last-child{border-bottom:0}
+  .list li.sel2{background:#e8effc;font-family:var(--font-display);font-weight:700;box-shadow:inset 3px 0 0 var(--accent-color)}
+  .list small{display:block;color:var(--muted);font-size:var(--fs-table);font-weight:400;font-family:var(--font-text)}
+  .steps li{display:flex;gap:8px;align-items:baseline}.steps .ck{width:1.2em;flex:none;font-weight:700;color:var(--green)}
+  .steps .cur{font-family:var(--font-display);font-weight:700}.steps .cur .ck{color:var(--accent-color)}
+  .hist li{font-size:var(--fs-table);color:var(--muted)}
+  .card.edit{border-left:3px solid var(--orange);border-radius:0 var(--r-lg) var(--r-lg) 0}
+  .memo{margin:0;padding:8px 12px;background:var(--panel2);border-top:1px solid var(--b-in);font-size:var(--fs-table);color:var(--muted)}
+  .pt-top{display:flex;align-items:center;gap:10px;min-height:28px}
+  .pt-h{font-family:var(--font-display);font-weight:700;font-size:var(--fs-title)}
+  .pt-top .meta{margin-left:auto;font-size:var(--fs-table);color:var(--muted);background:var(--panel);border-radius:var(--r);padding:2px 8px}.pt-top .meta b{color:var(--fg);font-weight:400}
+  .pt-band{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--panel);border:1px solid var(--b-out);border-radius:var(--r-lg);overflow:hidden}
+  .pt-k{min-width:0;padding:9px 16px;display:grid;grid-template-rows:auto auto auto;border-left:1px solid var(--b-in)}
+  .pt-k:first-child{border-left:0}.pt-k.on{box-shadow:inset 0 calc(-1 * var(--tab-w)) 0 var(--accent-color)}
+  .pt-k .l,.pt-k .s{font-size:var(--fs-table);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pt-k.on .l{color:var(--fg);font-weight:700}
+  .pt-k .v{font-family:var(--font-display);font-weight:700;font-size:var(--fs-num);line-height:1.25}
+  .pt-k .v span{margin-left:3px;font:400 var(--fs-table) var(--font-text);color:var(--muted)}.pt-k .v.hot{color:#902915}
+  .pt-body{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px}
+  .pt-pane{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--b-out);border-radius:var(--r-lg);overflow:hidden}
+  .pt-ph{height:40px;display:flex;align-items:center;gap:8px;padding:0 14px;background:#eef1f5;border-bottom:1px solid var(--b-in)}
+  .pt-ph h3{white-space:nowrap;font-family:var(--font-display);font-weight:700;font-size:var(--fs-ph)}
+  .pt-ph .n{font-size:var(--fs-table)}.pt-ph .r{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-table);color:var(--muted)}
+  .pt-tabs{display:flex;align-items:flex-end;gap:2px;height:44px;padding:0 8px;background:var(--panel2);border-bottom:1px solid var(--b-in)}
+  .pt-tab{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:var(--r) var(--r) 0 0;font-size:var(--fs-stab);color:var(--muted);white-space:nowrap}
+  .pt-tab.sel{background:var(--panel);color:var(--fg);font-family:var(--font-display);font-weight:700;box-shadow:inset 0 calc(-1 * var(--tab-w)) 0 var(--accent-color)}
+  .pt-tab b{font-weight:400;color:var(--fg)}
+  .pt-tt{table-layout:fixed;border-collapse:separate;border-spacing:0}
+  .pt-tt th,.pt-tt td{height:40px;padding:0 8px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid var(--b-in)}
+  .pt-tt thead th{background:var(--panel);color:var(--muted);border-bottom:1px solid var(--b-out)}
+  .pt-tt tbody th{text-align:left;font-family:var(--font-display);font-weight:700;font-size:var(--fs-body);background:var(--panel)}
+  .pt-tt th:first-child{width:50%}
+  .pt-tt tr:last-child>*{border-bottom:0}
+  .pt-dd{font-family:var(--font-display);font-weight:700}.pt-dd.hot{color:#902915}
+  .dg-head{font-size:var(--fs-table);color:var(--muted);background:var(--panel);border-radius:var(--r);padding:2px 8px}.dg-head b{color:var(--fg)}
+  .dg-wrap{padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+  .dg-card{border:1px solid var(--b-out);border-radius:var(--r);background:var(--panel);padding:10px}
+  .dg-card-head{display:flex;align-items:center;gap:8px}
+  .dg-t{flex:1;min-width:0;font-family:var(--font-display);font-weight:700;font-size:var(--fs-body)}
+  .dg-day{font-family:var(--font-display);font-weight:700;font-size:var(--fs-table);border-radius:var(--r);padding:1px 8px;border:1px solid var(--b-out);white-space:nowrap}
+  .dg-day.urgent{border-color:var(--red);color:var(--red)}.dg-day.soon{border-color:var(--orange);color:var(--orange)}
+  .dg-day.normal{border-color:var(--accent-color);color:var(--accent-color)}.dg-day.later,.dg-day.unknown{color:var(--muted)}
+  .dg-tag{font-size:var(--fs-table);border-radius:var(--r);padding:1px 8px;border:1px solid var(--b-in);color:var(--muted);white-space:nowrap}
+  .dg-sub{display:flex;justify-content:space-between;margin-top:6px;font-size:var(--fs-table);color:var(--muted)}
+  .dg-body{margin:6px 0 0;font-size:var(--fs-table)}
+  .fold{position:absolute;left:0;right:0;top:750px;border-top:2px dashed #1e2124;pointer-events:none}
+  .fold-l{position:absolute;right:8px;top:754px;background:#fff;border:1px solid var(--b-out);border-radius:var(--r);padding:2px 8px;font-size:13px;color:var(--fg)}
+</style></head><body>
+<header class="intro"><h1>영업팀 의견 확정안 시안</h1>
+<p>고른 조합: 글자 두 단계(본문 15·표 14·제목 20) · 배경 A(바탕 #d9dee5, 패널 흰색) · 경계 진하게 · 탭 줄 4px. 조작 단추 없이 이 값으로 고정했고, 가짜 자료입니다.</p>
+<p>실제 앱처럼 왼쪽 메뉴 248px + 본문 1032px, 위 머리 띠 48px로 1280px 폭을 그대로 재현했습니다(좁은 화면에서는 옆으로 밀립니다).</p>
+<p>화면마다 점선은 1280×800 창에서 한 화면에 보이는 끝(위에서 750px)입니다. 점선 아래는 스크롤해야 보입니다.</p></header>
+<main class="stage">
+<h2>① 입찰 현황판</h2><p class="hint">현행 대비: 글자 +2단계, 표 열 7개·8행, 패널 바깥선 진한 회색, 화면 탭·밑줄 탭 막대 2px→4px, 바탕 한 단계 진하게.</p>
+<div class="scroll"><div class="screen">
+<header class="appbar"><span class="sys">제안 지원 시스템</span><span class="usr">김영업 님 · 영업팀</span></header>
+<div class="shell"><nav class="side" aria-label="업무 메뉴"><div class="nav-cat"><span>시작</span><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div><div class="nav-items"><div class="nav-item">시작화면</div></div><div class="nav-cat has"><span>입찰·제안</span><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div><div class="nav-items"><div class="nav-item active">입찰 현황판</div><div class="nav-item">제안 준비 현황</div><div class="nav-item">제안서 사전준비 프로세스</div><div class="nav-item">이사회 자료</div><div class="nav-item">작업함</div></div><div class="nav-cat"><span>기관·자료</span><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div><div class="nav-items"><div class="nav-item">기관 정보 관리</div><div class="nav-item">국민은행 상태 현황판</div><div class="nav-item">공고 수집 점검</div><div class="nav-item">사용자 관리</div></div></nav><div class="main"><div class="stabs"><div class="stab">시작화면</div><div class="stab active">입찰 현황판</div><div class="stab">제안 준비 현황</div></div><div class="body"><div class="shead"><p class="scr-title">입찰 현황판</p><span class="sel">2026년</span><span class="btn">새로고침</span><span class="btn pri">기관 추가</span></div>
+<section class="panel"><div class="p-head"><h3>올해 요약</h3></div><div class="sums">
+<div class="sum"><div class="l">목표 기관</div><div class="n">24</div></div><div class="sum"><div class="l">공고 중</div><div class="n">3</div></div><div class="sum"><div class="l">마감 임박</div><div class="n red">2</div></div><div class="sum"><div class="l">제안 준비</div><div class="n">7</div></div></div></section>
+<section class="panel"><div class="p-head"><h3>입찰 목록</h3></div><div class="utabs"><div class="utab on">전체</div><div class="utab">공고 중</div><div class="utab">마감 임박</div></div>
+<table><thead><tr><th>기관</th><th>지역</th><th>종류</th><th>공고일</th><th>마감까지</th><th>담당</th><th>상태</th></tr></thead><tbody><tr class="hot"><td>서울특별시 강남구청</td><td>서울</td><td>일반 금고</td><td>11-03</td><td><span class="dn">D-2</span></td><td>김영업</td><td><span class="chip red">마감 임박</span></td></tr><tr class=""><td>경기도 수원시청</td><td>경기</td><td>일반 금고</td><td>11-10</td><td><span class="dn">D-12</span></td><td>이영업</td><td><span class="chip org">제안 준비</span></td></tr><tr class=""><td>강원특별자치도 춘천시청</td><td>강원</td><td>일반 금고</td><td>11-12</td><td><span class="dn">D-20</span></td><td>박영업</td><td>공고 중</td></tr><tr class=""><td>충청남도 천안시 서북구청</td><td>충남</td><td>특별 금고</td><td>11-18</td><td><span class="dn">D-31</span></td><td>김영업</td><td>공고 중</td></tr><tr class=""><td>부산광역시 해운대구청</td><td>부산</td><td>일반 금고</td><td>11-21</td><td><span class="dn">D-45</span></td><td>최영업</td><td><span class="chip grn">제출 완료</span></td></tr><tr class=""><td>전북특별자치도 전주시청</td><td>전북</td><td>일반 금고</td><td>12-01</td><td><span class="dn">D-60</span></td><td>이영업</td><td>공고 전</td></tr><tr class=""><td>경상북도 포항시 남구청</td><td>경북</td><td>일반 금고</td><td>12-05</td><td><span class="dn">D-68</span></td><td>박영업</td><td>공고 전</td></tr><tr class=""><td>제주특별자치도 서귀포시청</td><td>제주</td><td>특별 금고</td><td>12-10</td><td><span class="dn">D-73</span></td><td>최영업</td><td>공고 전</td></tr></tbody></table></section></div></div></div>
+<div class="fold" aria-hidden="true"></div><div class="fold-l">점선 = 1280×800 창에서 한 화면에 보이는 끝(위에서 750px)</div>
+</div></div>
+<h2>② 제안 준비 현황 · 작업 상세</h2><p class="hint">현행 대비: 목록·단계·첨부·이력 글자가 커지고 안쪽 구분선이 진해짐, 선택 항목은 굵은 제목체.</p>
+<div class="scroll"><div class="screen">
+<header class="appbar"><span class="sys">제안 지원 시스템</span><span class="usr">김영업 님 · 영업팀</span></header>
+<div class="shell"><nav class="side" aria-label="업무 메뉴"><div class="nav-cat"><span>시작</span><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div><div class="nav-items"><div class="nav-item">시작화면</div></div><div class="nav-cat has"><span>입찰·제안</span><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div><div class="nav-items"><div class="nav-item">입찰 현황판</div><div class="nav-item active">제안 준비 현황</div><div class="nav-item">제안서 사전준비 프로세스</div><div class="nav-item">이사회 자료</div><div class="nav-item">작업함</div></div><div class="nav-cat"><span>기관·자료</span><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div><div class="nav-items"><div class="nav-item">기관 정보 관리</div><div class="nav-item">국민은행 상태 현황판</div><div class="nav-item">공고 수집 점검</div><div class="nav-item">사용자 관리</div></div></nav><div class="main"><div class="stabs"><div class="stab">시작화면</div><div class="stab">입찰 현황판</div><div class="stab active">제안 준비 현황</div></div><div class="body"><div class="shead"><p class="scr-title">제안 준비 현황</p><span class="sel">2026년</span><span class="btn">새로고침</span></div>
+<div class="row2"><section class="panel"><div class="p-head"><h3>준비 중인 기관</h3></div><ul class="list">
+<li class="sel2">서울특별시 강남구청<small>마감 D-2 · 김영업</small></li><li>경기도 수원시청<small>마감 D-12 · 이영업</small></li><li>강원특별자치도 춘천시청<small>마감 D-20 · 박영업</small></li><li>충청남도 천안시청<small>마감 D-31 · 김영업</small></li><li>부산광역시 해운대구청<small>마감 D-45 · 최영업</small></li></ul></section>
+<div class="stack"><section class="panel"><div class="p-head"><h3>작업 단계</h3></div><ul class="list steps">
+<li><span class="ck">✓</span>공고문 확인</li><li><span class="ck">✓</span>참가 의향 결정</li><li class="cur"><span class="ck">▶</span>제안서 초안 작성 <span class="chip org">진행 중</span></li><li><span class="ck"></span>내부 검토</li><li><span class="ck"></span>제안서 제출</li><li><span class="ck"></span>발표 준비</li></ul></section>
+<section class="panel"><div class="p-head"><h3>첨부 파일</h3></div><table><thead><tr><th>파일명</th><th>올린 사람</th><th>올린 날</th></tr></thead><tbody>
+<tr><td>공고문_예시.pdf</td><td>김영업</td><td>11-20</td></tr><tr><td>제안서_초안.docx</td><td>이영업</td><td>11-25</td></tr><tr><td>견적_예시.xlsx</td><td>박영업</td><td>11-27</td></tr></tbody></table></section>
+<section class="panel"><div class="p-head"><h3>이력</h3></div><ul class="list hist"><li>11-27 박영업 · 견적 파일을 올렸습니다</li><li>11-25 이영업 · 제안서 초안을 올렸습니다</li><li>11-22 김영업 · 참가 의향을 '참가'로 바꿨습니다</li><li>11-20 김영업 · 공고문을 올렸습니다</li></ul></section></div></div></div></div></div>
+<div class="fold" aria-hidden="true"></div><div class="fold-l">점선 = 1280×800 창에서 한 화면에 보이는 끝(위에서 750px)</div>
+</div></div>
+<h2>③ 이사회 자료</h2><p class="hint">현행 대비: 카드 바깥선이 진해지고 표·메모 글자가 12→14px, 이사회 탭 막대 4px.</p>
+<div class="scroll"><div class="screen">
+<header class="appbar"><span class="sys">제안 지원 시스템</span><span class="usr">김영업 님 · 영업팀</span></header>
+<div class="shell"><nav class="side" aria-label="업무 메뉴"><div class="nav-cat"><span>시작</span><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div><div class="nav-items"><div class="nav-item">시작화면</div></div><div class="nav-cat has"><span>입찰·제안</span><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div><div class="nav-items"><div class="nav-item">입찰 현황판</div><div class="nav-item">제안 준비 현황</div><div class="nav-item">제안서 사전준비 프로세스</div><div class="nav-item active">이사회 자료</div><div class="nav-item">작업함</div></div><div class="nav-cat"><span>기관·자료</span><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div><div class="nav-items"><div class="nav-item">기관 정보 관리</div><div class="nav-item">국민은행 상태 현황판</div><div class="nav-item">공고 수집 점검</div><div class="nav-item">사용자 관리</div></div></nav><div class="main"><div class="stabs"><div class="stab">시작화면</div><div class="stab">입찰 현황판</div><div class="stab active">이사회 자료</div></div><div class="body"><div class="shead"><p class="scr-title">이사회 자료</p><span class="sel">2026년</span><span class="btn pri">자료 만들기</span></div>
+<div class="utabs"><div class="utab on">11월 이사회</div><div class="utab">10월 이사회</div><div class="utab">9월 이사회</div></div>
+<div class="cards"><section class="card edit"><div class="p-head"><h3>입찰 진행 현황 <span class="chip org">고치는 중</span></h3></div><table><thead><tr><th>구분</th><th>기관 수</th><th>비고</th></tr></thead><tbody>
+<tr><td>공고 중</td><td>3</td><td>강남구청 외</td></tr><tr><td>제안 준비</td><td>7</td><td>마감 임박 2</td></tr><tr><td>제출 완료</td><td>5</td><td>결과 대기</td></tr></tbody></table><p class="memo">메모: 마감 임박 건은 발표 직전에 다시 확인합니다.</p></section>
+<section class="card"><div class="p-head"><h3>협약 성과 요약</h3></div><table><thead><tr><th>구분</th><th>건수</th><th>비고</th></tr></thead><tbody>
+<tr><td>신규 협약</td><td>2</td><td>춘천시청 외</td></tr><tr><td>갱신</td><td>4</td><td>정상</td></tr><tr><td>종료</td><td>1</td><td>포항시 남구청</td></tr></tbody></table><p class="memo">메모: 올해 목표 대비 진행률은 다음 이사회에서 보고합니다.</p></section></div></div></div></div>
+<div class="fold" aria-hidden="true"></div><div class="fold-l">점선 = 1280×800 창에서 한 화면에 보이는 끝(위에서 750px)</div>
+</div></div>
+<h2>④ 시작화면</h2><p class="hint">현행 대비: 요약 띠 숫자 16→28px, 패널 머리 40px 유지, 기관 유형 탭 12→16px·아래 막대 4px, 표 행 40px에 15/14px 글자.</p>
+<div class="scroll"><div class="screen">
+<header class="appbar"><span class="sys">제안 지원 시스템</span><span class="usr">김영업 님 · 영업팀</span></header>
+<div class="shell"><nav class="side" aria-label="업무 메뉴"><div class="nav-cat has"><span>시작</span><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div><div class="nav-items"><div class="nav-item active">시작화면</div></div><div class="nav-cat"><span>입찰·제안</span><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div><div class="nav-items"><div class="nav-item">입찰 현황판</div><div class="nav-item">제안 준비 현황</div><div class="nav-item">제안서 사전준비 프로세스</div><div class="nav-item">이사회 자료</div><div class="nav-item">작업함</div></div><div class="nav-cat"><span>기관·자료</span><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div><div class="nav-items"><div class="nav-item">기관 정보 관리</div><div class="nav-item">국민은행 상태 현황판</div><div class="nav-item">공고 수집 점검</div><div class="nav-item">사용자 관리</div></div></nav><div class="main"><div class="stabs"><div class="stab active">시작화면</div><div class="stab">입찰 현황판</div><div class="stab">작업함</div></div><div class="body"><div class="pt-top"><p class="pt-h">시작화면</p><span class="meta">기준 <b>11-29 19:00</b></span></div>
+<div class="pt-band"><div class="pt-k on"><span class="l">올해 공고</span><span class="v">18<span>건</span></span><span class="s">전체 24 중</span></div><div class="pt-k"><span class="l">마감 임박</span><span class="v hot">2<span>건</span></span><span class="s">7일 안</span></div><div class="pt-k"><span class="l">제안 준비</span><span class="v">7<span>건</span></span><span class="s">작업 진행</span></div><div class="pt-k"><span class="l">제출 완료</span><span class="v">5<span>건</span></span><span class="s">결과 대기</span></div><div class="pt-k"><span class="l">예상 공고</span><span class="v">9<span>건</span></span><span class="s">다음 확인 12-03</span></div></div>
+<div class="pt-body"><section class="pt-pane"><div class="pt-ph"><h3>1년 입찰 일정</h3><span class="n">18</span><span class="r">마감 빠른 순</span></div>
+<div class="pt-tabs"><div class="pt-tab sel">전체 <b>18</b></div><div class="pt-tab">광역 <b>6</b></div><div class="pt-tab">기초 시 <b>7</b></div><div class="pt-tab">구청 <b>5</b></div></div>
+<table class="pt-tt"><thead><tr><th>기관</th><th>마감</th><th>D-n</th></tr></thead><tbody><tr><th scope="row">서울특별시 강남구청</th><td>11-03</td><td><span class="pt-dd hot">D-2</span></td></tr><tr><th scope="row">경기도 수원시청</th><td>11-10</td><td><span class="pt-dd">D-12</span></td></tr><tr><th scope="row">강원특별자치도 춘천시청</th><td>11-12</td><td><span class="pt-dd">D-20</span></td></tr><tr><th scope="row">충청남도 천안시 서북구청</th><td>11-18</td><td><span class="pt-dd">D-31</span></td></tr><tr><th scope="row">부산광역시 해운대구청</th><td>11-21</td><td><span class="pt-dd">D-45</span></td></tr></tbody></table></section>
+<section class="pt-pane"><div class="pt-ph"><h3>30일 일정</h3><span class="n">5</span><span class="r">접수 마감 포함</span></div>
+<table class="pt-tt side2"><thead><tr><th>기관</th><th>마감</th><th>D-n</th></tr></thead><tbody><tr><th scope="row">강남구청</th><td>11-03</td><td><span class="pt-dd hot">D-2</span></td></tr><tr><th scope="row">수원시청</th><td>11-10</td><td><span class="pt-dd">D-12</span></td></tr><tr><th scope="row">춘천시청</th><td>11-12</td><td><span class="pt-dd">D-20</span></td></tr><tr><th scope="row">천안시 서북구청</th><td>11-18</td><td><span class="pt-dd">D-31</span></td></tr><tr><th scope="row">해운대구청</th><td>11-21</td><td><span class="pt-dd">D-45</span></td></tr></tbody></table></section></div></div></div></div>
+<div class="fold" aria-hidden="true"></div><div class="fold-l">점선 = 1280×800 창에서 한 화면에 보이는 끝(위에서 750px)</div>
+</div></div>
+<h2>⑤ 작업함</h2><p class="hint">현행 대비: 카드 제목 15px 제목체, 마감 띠 칩·태그 12→14px, 카드 테두리 진해짐.</p>
+<div class="scroll"><div class="screen">
+<header class="appbar"><span class="sys">제안 지원 시스템</span><span class="usr">김영업 님 · 영업팀</span></header>
+<div class="shell"><nav class="side" aria-label="업무 메뉴"><div class="nav-cat"><span>시작</span><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div><div class="nav-items"><div class="nav-item">시작화면</div></div><div class="nav-cat has"><span>입찰·제안</span><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div><div class="nav-items"><div class="nav-item">입찰 현황판</div><div class="nav-item">제안 준비 현황</div><div class="nav-item">제안서 사전준비 프로세스</div><div class="nav-item">이사회 자료</div><div class="nav-item active">작업함</div></div><div class="nav-cat"><span>기관·자료</span><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div><div class="nav-items"><div class="nav-item">기관 정보 관리</div><div class="nav-item">국민은행 상태 현황판</div><div class="nav-item">공고 수집 점검</div><div class="nav-item">사용자 관리</div></div></nav><div class="main"><div class="stabs"><div class="stab">시작화면</div><div class="stab">입찰 현황판</div><div class="stab active">작업함</div></div><div class="body"><div class="shead"><p class="scr-title">작업함</p><span class="dg-head">내게 온 일 <b>6</b>건</span></div><section class="panel"><div class="p-head"><h3>오늘 처리할 일</h3></div><div class="dg-wrap"><div class="dg-card"><div class="dg-card-head"><p class="dg-t">강남구청 제안서 초안 검토</p><span class="dg-tag">작업 중</span><span class="dg-day urgent">D-2</span></div><p class="dg-sub"><span>서울특별시 강남구청</span><span>첨부 3개</span></p><p class="dg-body">공고문 요약과 제안서 초안을 확인하고, 금리·수수료 조건 항목을 정리해 주세요.</p></div><div class="dg-card"><div class="dg-card-head"><p class="dg-t">수원시청 협약서 문구 확인</p><span class="dg-tag">전달됨</span><span class="dg-day soon">D-12</span></div><p class="dg-sub"><span>경기도 수원시청</span><span>첨부 2개</span></p><p class="dg-body">공고문 요약과 제안서 초안을 확인하고, 금리·수수료 조건 항목을 정리해 주세요.</p></div><div class="dg-card"><div class="dg-card-head"><p class="dg-t">춘천시청 발표 자료 구성</p><span class="dg-tag">작업 중</span><span class="dg-day normal">D-20</span></div><p class="dg-sub"><span>강원특별자치도 춘천시청</span><span>첨부 1개</span></p><p class="dg-body">공고문 요약과 제안서 초안을 확인하고, 금리·수수료 조건 항목을 정리해 주세요.</p></div><div class="dg-card"><div class="dg-card-head"><p class="dg-t">천안시 서북구청 견적 정리</p><span class="dg-tag">전달됨</span><span class="dg-day normal">D-31</span></div><p class="dg-sub"><span>충청남도 천안시 서북구청</span><span>첨부 4개</span></p><p class="dg-body">공고문 요약과 제안서 초안을 확인하고, 금리·수수료 조건 항목을 정리해 주세요.</p></div><div class="dg-card"><div class="dg-card-head"><p class="dg-t">해운대구청 제출본 최종 확인</p><span class="dg-tag">완료</span><span class="dg-day later">D-45</span></div><p class="dg-sub"><span>부산광역시 해운대구청</span><span>첨부 5개</span></p><p class="dg-body">공고문 요약과 제안서 초안을 확인하고, 금리·수수료 조건 항목을 정리해 주세요.</p></div><div class="dg-card"><div class="dg-card-head"><p class="dg-t">전주시청 공고문 분석</p><span class="dg-tag">작업 중</span><span class="dg-day unknown">미정</span></div><p class="dg-sub"><span>전북특별자치도 전주시청</span><span>첨부 0개</span></p><p class="dg-body">공고문 요약과 제안서 초안을 확인하고, 금리·수수료 조건 항목을 정리해 주세요.</p></div></div></section></div></div></div>
+<div class="fold" aria-hidden="true"></div><div class="fold-l">점선 = 1280×800 창에서 한 화면에 보이는 끝(위에서 750px)</div>
+</div></div>
+</main></body></html>

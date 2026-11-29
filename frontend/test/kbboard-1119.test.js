@@ -151,7 +151,7 @@ test('E. CSS: 12개월 칸 CSS(줄 바탕 변수·글자 뒤 바탕)는 없다, 
   const css = html.slice(a, b).replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(css.indexOf('--rowbg') < 0 && css.indexOf('hb-lane') < 0 && css.indexOf('td.ln') < 0);
   assert.ok(!/opacity:\s*(0|\.)/.test(css) && (css.match(/#[0-9a-fA-F]{3,8}\b/g) || []).length === 0);
-  assert.ok(/\.db-soon-tag \{[^}]*font-size:12px;[^}]*border-radius:var\(--r\)/.test(css));   // DESIGN.md 최소 12px·반경 var(--r)(0f qa 이관 11-19)
+  assert.ok(/\.db-soon-tag \{[^}]*font-size:14px;[^}]*border-radius:var\(--r\)/.test(css));   // DESIGN.md 최소 12px·반경 var(--r)(0f qa 이관 11-19)
 });
 
 test('G. 4-1·4-2 국민은행 확정 칩: CI 변수 대비 자동 시험, popCanWatch, [관심에 넣기]는 확정 줄에만 · 목표 버튼과 겹치지 않는다', function () {

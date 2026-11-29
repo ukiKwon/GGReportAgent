@@ -130,7 +130,7 @@ test('B 배선: 툴바 마크업·위치·페인트·꺼짐 클릭·확인 상�
 
 test('B CSS: 테두리 버튼(채운 예외 아님), 높이 32, 꺼짐은 muted(현황판 블록 opacity 금지)', function () {
   const html = src('index.html');
-  assert.ok(html.indexOf('#hb-prep { height:32px; padding:0 14px; font-size:12px; }') > 0);
+  assert.ok(html.indexOf('#hb-prep { height:32px; padding:0 14px; font-size:14px; }') > 0);
   assert.ok(html.indexOf('#hb-prep[aria-disabled="true"] { color:var(--muted); border-color:var(--line); cursor:default; }') > 0);
   assert.ok(html.indexOf('.hb-top #hb-prep[hidden] { display:none; }') > 0);
   const blk = html.slice(html.indexOf('#hb-prep {'), html.indexOf('.hb-top #hb-prep[hidden]')).replace(/\/\*[\s\S]*?\*\//g, '');   // 주석은 뺀다

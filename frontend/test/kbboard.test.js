@@ -433,20 +433,20 @@ test('index.html: #notice-root 한 개, kbboard.js는 dashboard.js 뒤·app.js �
   (css.match(/font(?:-size)?:\s*(?:\d+\s+)?(\d+)px/g) || []).forEach(function (s) { assert.ok(Number(/(\d+)px/.exec(s)[1]) >= 11, s); });
   // 11-17 c51 목표 기관 중심(design acfdd5da 6-B): 요약 띠 3칸 + 1.5fr 한 칸, 표 높이 clamp(280px, 100vh − 330px, 960px), 고정 열 폭 표, 머리 sticky, 3열 규칙은 없다
   assert.ok(/\.hb-band \{[^}]*grid-template-columns:repeat\(3, minmax\(0,1fr\)\) minmax\(0,1\.5fr\)/.test(css));
-  assert.ok(/\.hb-tp \{[^}]*height:clamp\(280px, calc\(100vh - 296px\), 960px\)/.test(css));   // 협약 구획(54px)을 빼고 제안 진행 줄(36px)을 띠 안에 넣은 만큼(c54)
+  assert.ok(/\.hb-tp \{[^}]*height:clamp\(280px, calc\(100vh - 420px\), 960px\)/.test(css));   // 협약 구획(54px)을 빼고 제안 진행 줄(36px)을 띠 안에 넣은 만큼(c54)
   assert.ok(/\.hb-tt \{[^}]*table-layout:fixed/.test(css) && /\.hb-tt thead th \{[^}]*position:sticky/.test(css));
   assert.ok(/\.hb-tt tr\.late > \* \{[^}]*var\(--red\) 8%/.test(css));                                         // 지연 행 = 빨강 8% 바탕(글자 칩 '지연'이 함께)
-  assert.ok(/\.hb-tag \{[^}]*min-height:24px[^}]*border:1px solid var\(--line-strong\)/.test(css));              // 칩 높이 24px·테두리(밝은 테마: 토큰)
+  assert.ok(/\.hb-tag \{[^}]*min-height:28px[^}]*border:1px solid var\(--line-strong\)/.test(css));              // 칩 높이 28px(11-29 글자 확대)·테두리(밝은 테마: 토큰)
   assert.ok(!/\.hb-cols\b|\.hb-col\b|\.hb-nlink|\.hb-li\b|\.hb-act\b|\.hb-none\b|#hb-preps|#hb-notice/.test(css));   // 옛 3열·2번 구획 규칙은 지웠다
   assert.ok(!/\.hb-list\b|\.hb-grid\b|\.hb-cards\b|\.kb-card\b|\.hb-alert\b|\.hb-chip\b/.test(css));
   assert.ok(!/@media \(max-width:1279px\)/.test(css.slice(css.indexOf('.hb-tt {'))) && /\.hb-tt col\.c-nm \{ width:auto; \}/.test(css));   // 12개월 열·범례와 1279px 숨김 규칙은 없다(사용자 11-26), 기관 열이 남는 폭을 받는다
   assert.ok(/@media \(max-width:880px\) \{[^@]*\.hb-band \{ grid-template-columns:1fr 1fr; \}[^@]*\.hb-tp \{ height:auto; \}/.test(css));
-  assert.ok(/\.hb-tt \{ width:100%; min-width:814px;/.test(css) && /\.hb-tt\.wt \{ min-width:1028px; \}/.test(css) && !/@media[^{]*\{[^@]*\.hb-tt \{ min-width/.test(css) && /\.hb-ts \{[^}]*overflow:auto/.test(css));   // 816 = 기관 150 + 고르기 열 32(쓰기 모드는 늘 붙는다) + 고정 열 634(구분 166·금고 방식 92·마감까지 120·은행 124·준비 단계 132), 관심 표는 996 + 32 = 1028. 모든 폭에서 가로 스크롤(.hb-ts overflow:auto), 880px 미디어쿼리 밖(qa P2-1)
+  assert.ok(/\.hb-tt \{ width:100%; min-width:938px;/.test(css) && /\.hb-tt\.wt \{ min-width:1180px; \}/.test(css) && !/@media[^{]*\{[^@]*\.hb-tt \{ min-width/.test(css) && /\.hb-ts \{[^}]*overflow:auto/.test(css));   // 938 = 기관 170 + 고르기 열 32(쓰기 모드는 늘 붙는다) + 고정 열 736(구분 156·금고 방식 156·마감까지 136·은행 140·준비 단계 148, 11-29 글자 확대), 관심 표는 1180. 모든 폭에서 가로 스크롤(.hb-ts overflow:auto), 880px 미디어쿼리 밖(qa P2-1)
   assert.ok(/\.hb-menu \{[^}]*border-radius:var\(--r-lg\)/.test(css) && /\.hb-menu button\[aria-checked=false\] \.ck \{ visibility:hidden; \}/.test(css));
-  // 줄: 종료 D-n(크게 16px mono), 빨강·주황은 글자색만(채운 배경 없음), 종료일 미상은 muted, 행 이름 13px
-  assert.ok(/\.hb-end b \{ font:700 16px\/1\.2 var\(--mono\)/.test(css) && /\.hb-end\.urgent b \{ color:color-mix\(in srgb, var\(--red\) 72%, var\(--fg\)\)/.test(css) && /\.hb-end\.soon b \{ color:color-mix\(in srgb, var\(--orange\) 72%, var\(--fg\)\)/.test(css));
+  // 줄: 종료 D-n(크게 16px mono), 빨강·주황은 글자색만(채운 배경 없음), 종료일 미상은 muted, 행 이름 15px
+  assert.ok(/\.hb-end b \{ font:700 18px\/1\.2 var\(--mono\)/.test(css) && /\.hb-end\.urgent b \{ color:color-mix\(in srgb, var\(--red\) 72%, var\(--fg\)\)/.test(css) && /\.hb-end\.soon b \{ color:color-mix\(in srgb, var\(--orange\) 72%, var\(--fg\)\)/.test(css));
   assert.ok(css.indexOf('72%, #fff') < 0 && css.indexOf('#626d81') < 0);                                     // 흰색 쪽 섞기·고정 색 없음(세션 44 요청)
-  assert.ok(/\.hb-end\.unk \{[^}]*color:var\(--muted\)/.test(css) && /\.hb-row \.nm \{ font-size:13px;/.test(css));
+  assert.ok(/\.hb-end\.unk \{[^}]*color:var\(--muted\)/.test(css) && /\.hb-row \.nm \{ font-size:15px;/.test(css));
   assert.ok(/\.hb-row \{[^}]*grid-template-columns:minmax\(0, 1fr\) auto/.test(css));
   assert.ok(css.indexOf('.hb-confirm') < 0);   // 줄 [제안 확정] 단추 CSS는 단추와 함께 없앴다(11-25)
   assert.ok(/\.hb-foot details\[open\] \{ flex-basis:100%;/.test(css));

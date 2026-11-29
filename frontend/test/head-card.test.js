@@ -1407,7 +1407,7 @@ test('CSS 블록(디자인 진단 6-1~6-6): 머리 주석 최소 12px, 띠 --pan
   const raw = html.slice(a, b), css = raw.replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(raw.indexOf('최소 12px') >= 0 && raw.indexOf('최소 11px') < 0);
   assert.ok(/\.hc-band \{[^}]*background:var\(--panel2\)/.test(css) && css.indexOf('accent-color) 9%') < 0);
-  assert.ok(/\.hc-who h4 \{[^}]*font-size:16px/.test(css) && /\.hc-who-hd \{[^}]*flex-wrap:wrap/.test(css));
+  assert.ok(/\.hc-who h4 \{[^}]*font-size:18px/.test(css) && /\.hc-who-hd \{[^}]*flex-wrap:wrap/.test(css));
   assert.ok(/\.hc-foot \{[^}]*display:grid/.test(css) && /\.hc-meta \{[^}]*grid-column:1 \/ -1/.test(css) && /\.hc-foot > \.hc-ref \{[^}]*grid-column:1 \/ -1/.test(css));
   assert.ok(/\.hc-notes \{[^}]*border-top/.test(css) && /\.hc-notes-t \{/.test(css) && css.indexOf('.hc-fns') < 0);
   ['.hc-fn', '.hc-src', '.hc-cap', '.hc-bigsrc'].forEach(function (sel) {
@@ -1417,7 +1417,7 @@ test('CSS 블록(디자인 진단 6-1~6-6): 머리 주석 최소 12px, 띠 --pan
   assert.ok(/\.hc-ck, \.hc-card \.v, \.hc-nb \{[^}]*white-space:nowrap/.test(css) && /\.hc-cap \.pop-unk \{[^}]*white-space:nowrap/.test(css));
   assert.ok(/\.hc-fnref, \.hc-card \.sr-only \{[^}]*user-select:none/.test(css));
   assert.ok(/\.hc-cap \{[^}]*width:117px[^}]*text-align:center/.test(css));
-  assert.ok(/\.hc-act button \{[^}]*font-size:12px; padding:5px 12px/.test(css));
+  assert.ok(/\.hc-act button \{[^}]*font-size:14px; padding:5px 12px/.test(css));
 });
 
 test('워드: headcard는 document 입력·키 처리기를 달지 않는다(번호 칸이 없어졌고 지도 팝업 Esc는 팝업이 처리)', function () {
@@ -1755,7 +1755,7 @@ test('현직 확인란 동기화: 켜면 끝 비움·readonly·자리표시자·
 test('CSS 블록: 잠긴 끝 칸·.hc-chk·.yr nowrap은 토큰만', function () {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   assert.ok(html.indexOf('.hc-lab input[readonly] { background:var(--panel2); border-color:var(--line); color:var(--muted); cursor:default; }') >= 0);
-  assert.ok(/\.hc-chk \{[^}]*min-height:24px[^}]*font-size:12px[^}]*color:var\(--muted\)/.test(html));
+  assert.ok(/\.hc-chk \{[^}]*min-height:24px[^}]*font-size:14px[^}]*color:var\(--muted\)/.test(html));
   assert.ok(/\.hc-chk input \{[^}]*width:16px; height:16px[^}]*accent-color:var\(--accent-color\)/.test(html));
   assert.ok(/\.hc-items \.yr \{[^}]*white-space:nowrap/.test(html));
 });
@@ -1821,8 +1821,8 @@ test('CSS 블록: 생년월일 칸 클래스(.hc-fld·.hc-fhint·.hc-ferr, aria-
   const a = html.indexOf('/* 기관장 카드 시작'), b = html.indexOf('/* 기관장 카드 끝 */');
   const css = html.slice(a, b).replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(/\.hc-fld \{[^}]*display:flex[^}]*flex-direction:column/.test(css));
-  assert.ok(/\.hc-fhint \{[^}]*font-size:12px[^}]*color:var\(--muted\)[^}]*word-break:keep-all/.test(css));
-  assert.ok(/\.hc-ferr \{[^}]*font-size:12px[^}]*color:var\(--red\)[^}]*word-break:keep-all/.test(css));
+  assert.ok(/\.hc-fhint \{[^}]*font-size:14px[^}]*color:var\(--muted\)[^}]*word-break:keep-all/.test(css));
+  assert.ok(/\.hc-ferr \{[^}]*font-size:14px[^}]*color:var\(--red\)[^}]*word-break:keep-all/.test(css));
   assert.ok(/\.hc-lab input\[aria-invalid="true"\] \{[^}]*box-shadow:inset 0 0 0 1px var\(--red\)/.test(css));
   assert.strictEqual(html.slice(0, a).indexOf('.hc-ferr'), -1);
 });

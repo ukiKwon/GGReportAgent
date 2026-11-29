@@ -147,7 +147,7 @@ test('CSS: 툴팁은 2열 줄(rt-kv·rt-it, 폭 232~288), 옛 rt-row·rt-m 없�
   assert.ok(/\.rk-grp\.on \.rk-gh \{[^}]*inset 3px 0 0 var\(--accent-color\)/.test(css));
   // 위계: 머리 --bg 띠·14px, 기관 행 14px 들임 + 세로선
   assert.ok(/\.rk-gh \{[^}]*background:var\(--bg\)[^}]*border-bottom:1px solid var\(--line-strong\)/.test(css));
-  assert.ok(/\.rk-gn \{[^}]*font-size:14px/.test(css));
+  assert.ok(/\.rk-gn \{[^}]*font-size:16px/.test(css));
   assert.ok(/\.rk-grp > \.rank-card, \.rk-rest > \.rank-card \{[^}]*margin-left:14px[^}]*border-left:1px solid var\(--line\)/.test(css));
   assert.ok(!html.includes('#region-tip .rt-l '));   // '가장 임박' 줄과 함께 지움
   assert.ok(/\.rk-gbtn:focus-visible \{[^}]*var\(--accent-color\)/.test(css) && /\.rk-rest-btn:focus-visible/.test(css));

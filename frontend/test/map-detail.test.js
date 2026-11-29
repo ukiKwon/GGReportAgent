@@ -385,5 +385,5 @@ test('render.js: 전국 지도 시도 면 반짝(덮개 층 링), 시도 지도 
   assert.ok(r.indexOf("selectAll('path.subregion.selected, path.region.selected')") > 0);
   assert.ok(r.indexOf("'지도 위치(소재 시·군·구) 미확인'") > 0);
   assert.ok(/\.ring-sel\.over \{[^}]*animation:muni-blink/.test(h));   // 선택 깜빡임은 덮개 층 경로에서
-  assert.ok(/\.rank-noloc \{[^}]*font-size:12px[^}]*var\(--muted\)/.test(h));
+  assert.ok(/\.rank-noloc \{[^}]*font-size:14px[^}]*var\(--muted\)/.test(h));
 });

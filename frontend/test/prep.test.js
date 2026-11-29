@@ -126,7 +126,7 @@ test('index.html: #pp-root 마크업·#dash-root 한 줄·#popover 속성·scrip
   assert.ok(!/background:\s*var\(--accent-color\)\s*[;}]/.test(css), '채운 주버튼 금지');
   assert.ok(/\.pp-danger \{ color:var\(--red\); border-color:var\(--red\); background:var\(--panel2\); \}/.test(css));
   assert.ok(/\.pp-next-btn \{ border-color:var\(--accent-color\); \}/.test(css));
-  assert.ok(/#pp-list \{ width:278px/.test(css));
+  assert.ok(/#pp-list \{ width:300px/.test(css));
   assert.ok(/@media \(max-width:880px\)[\s\S]*#pp-wrap \{ flex-direction:column/.test(css));
 });
 

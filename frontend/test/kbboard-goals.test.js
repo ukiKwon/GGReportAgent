@@ -732,7 +732,7 @@ test('index.html: 요약 띠·표·구분 칩·메뉴 CSS가 규격(6-B)대로 �
   const html = src('index.html');
   const a = html.indexOf('/* 국민은행 상태 현황판(kbboard.js) 시작'), b = html.indexOf('/* 국민은행 상태 현황판 끝 */');
   const css = html.slice(a, b).replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.ok(/\.hb-tt td, \.hb-tt tbody th \{[^}]*height:40px/.test(css));
+  assert.ok(/\.hb-tt td, \.hb-tt tbody th \{[^}]*height:44px/.test(css));
   assert.ok(/\.hb-tt \.hb-nm:focus-visible \{ outline:2px solid var\(--accent-color\)/.test(css));                   // 키보드 포커스 링(틸)
   assert.ok(/\.hb-late \{[^}]*var\(--red\) 72%, var\(--fg\)[^}]*var\(--red\) 18%/.test(css));                          // 지연 칩 = 빨강 글자(본문색 쪽 섞기)·테두리·18% 바탕
   assert.ok(/\.hb-k \.v\.hot \{[^}]*var\(--red\) 72%, var\(--fg\)/.test(css) && /\.hb-dd\.hot \{[^}]*var\(--red\) 72%, var\(--fg\)/.test(css));
@@ -740,8 +740,8 @@ test('index.html: 요약 띠·표·구분 칩·메뉴 CSS가 규격(6-B)대로 �
   assert.ok(/\.hb-top \.ro \{[^}]*color:var\(--muted\)/.test(css) && /\.hb-top \.ro\[hidden\], \.hb-top #hb-add\[hidden\] \{ display:none; \}/.test(css));   // hidden 속성이 display 규칙에 지지 않게
   assert.ok(/\.hb-tag\.ro \{[^}]*cursor:default/.test(css) && /\.hb-tag\.add \{[^}]*border-style:dashed/.test(css));
   assert.ok(/\.hb-dlg \.hb-rd input \{ width:auto;/.test(css) && /\.hb-res li\[aria-disabled=true\] \{ color:var\(--muted\); cursor:default; \}/.test(css));
-  // design 11-17 6-A·6-B: 열 폭은 클래스(구분 166·마감까지 120·현 금고 은행 124), 2단 은행 막대, 눈금 없는 plan·open 막대, 후보 폭, 대화창 이름표 위·칸 전체 폭
-  assert.ok(/\.hb-tt col\.c-nm \{ width:auto; \} \.hb-tt col\.c-tag \{ width:166px; \} \.hb-tt col\.c-due \{ width:120px; \}/.test(css) && /\.hb-tt col\.c-bank \{ width:124px; \} \.hb-tt col\.c-stg \{ width:132px; \}/.test(css) && css.indexOf('c-brf') < 0);
+  // design 11-17 6-A·6-B: 열 폭은 클래스(구분 190·마감까지 136·현 금고 은행 140), 2단 은행 막대, 눈금 없는 plan·open 막대, 후보 폭, 대화창 이름표 위·칸 전체 폭
+  assert.ok(/\.hb-tt col\.c-nm \{ width:auto; \} \.hb-tt col\.c-tag \{ width:190px; \} \.hb-tt col\.c-due \{ width:136px; \}/.test(css) && /\.hb-tt col\.c-bank \{ width:140px; \} \.hb-tt col\.c-stg \{ width:148px; \}/.test(css) && css.indexOf('c-brf') < 0);
   assert.ok(/\.hb-bk\.two \{ grid-template-columns:auto minmax\(0,1fr\) 20px auto minmax\(0,1fr\) 20px; column-gap:8px; \}/.test(css));
   assert.ok(/\.hb-cand \{[^}]*max-width:560px/.test(css));
   assert.ok(/\.hb-dlg #hb-a-q, \.hb-dlg #hb-a-memo, \.hb-dlg #hb-c-etc \{ display:block; width:100%; margin-top:4px; box-sizing:border-box; \}/.test(css));

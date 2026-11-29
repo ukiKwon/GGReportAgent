@@ -412,14 +412,14 @@ test('소스 구조: 새 버튼 id·역할, 보안(서버 글 textContent·esc, 
   const html = src('index.html');
   const a = html.indexOf('/* 국민은행 상태 현황판(kbboard.js) 시작'), b = html.indexOf('/* 국민은행 상태 현황판 끝 */');
   const css = html.slice(a, b).replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.ok(/\.hb-stgs \{[^}]*grid-template-columns:88px repeat\(5, minmax\(0,1fr\)\)[^}]*border-top:1px solid var\(--line\)/.test(css) && /\.hb-sb \{[^}]*height:28px[^}]*border-radius:var\(--r\)/.test(css));
+  assert.ok(/\.hb-stgs \{[^}]*grid-template-columns:100px repeat\(5, minmax\(0,1fr\)\)[^}]*border-top:1px solid var\(--line\)/.test(css) && /\.hb-sb \{[^}]*height:32px[^}]*border-radius:var\(--r\)/.test(css));
   assert.ok(/\.hb-sb::after \{[^}]*calc\(\(100% - 16px\) \* var\(--p, 0\)\)/.test(css) && /\.hb-sb\[aria-pressed=true\] \{[^}]*var\(--accent-color\) 13%/.test(css) && /\.hb-sb:disabled \{[^}]*color:var\(--muted\)/.test(css));
   assert.ok(/\.hb-tb \{[^}]*flex:none[^}]*padding:8px 12px[^}]*border-bottom:1px solid var\(--line\)/.test(css) && /\.hb-tb \.cnt \{ margin-left:auto;/.test(css));
   assert.ok(/\.hb-tb select\.on, \.hb-tb input\.on \{ border-color:color-mix\(in srgb, var\(--accent-color\) 55%, var\(--line-strong\)\); \}/.test(css));
   assert.ok(/\.hb-sort \{ all:unset;/.test(css) && /\.hb-sort:focus-visible \{ outline:2px solid var\(--accent-color\); outline-offset:2px; \}/.test(css) && /\.hb-dd\.end \{[^}]*color:var\(--muted\)/.test(css));
   assert.ok(/\.hb-warn \{[^}]*border:1px solid var\(--orange\)[^}]*color-mix\(in srgb, var\(--orange\) 8%, transparent\)/.test(css) && /\.hb-warn \.t \{[^}]*color-mix\(in srgb, var\(--orange\) 72%, var\(--fg\)\)/.test(css));
   assert.ok(/\.hb-tt col\.c-next \{ width:170px; \}/.test(css) && /\.hb-tt col\.c-wnm \{ width:200px; \}/.test(css) && /@media \(max-width:880px\) \{ \.hb-stgs \{[^}]*overflow-x:auto/.test(css));
-  assert.ok(/\.hb-tp \{[^}]*calc\(100vh - 296px\)/.test(css) && css.indexOf('#hb-ours > summary') < 0);
+  assert.ok(/\.hb-tp \{[^}]*calc\(100vh - 420px\)/.test(css) && css.indexOf('#hb-ours > summary') < 0);
   assert.deepStrictEqual(css.match(/#[0-9a-fA-F]{3,8}\b/g) || [], []);                                                                     // hex 없음
   assert.deepStrictEqual((css.match(/(^|[\s;{])--[\w-]+\s*:/g) || []).map(function (s) { return s.trim().replace(/:$/, '').replace(/^[;{]/, ''); }), []);   // :root 변수도, 표 칸 지역 변수(--rowbg)도 없다(12개월 칸과 함께 없앴다)                                                                // 새 :root 변수 없음(표 칸 지역 변수 --rowbg만)
   assert.ok(css.indexOf('72%, #fff') < 0 && css.slice(css.indexOf('.hb-warn {')).replace(/\.hb-selbar \{[^}]*\}/, '').indexOf('box-shadow') < 0);   // 새 그림자 없음(고른 기관 띠 하나만 예외 — 사용자 11-24, 아래 selbar 단언)

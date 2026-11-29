@@ -90,7 +90,7 @@ test('머리 띠 제목 단추·고정 탭 CSS(11-19, design-reviewer 1428_aab03
   assert.ok(html.indexOf('class="nav-home"') < 0 && !/\.nav-home\b/.test(c));
   // 날짜 머리 = 장부 모양(grid, 오른쪽 D-n), 일정 줄은 24px 들여 쓴다, 기간 칩
   assert.ok(/\.pt-day \{[^}]*display:grid; grid-template-columns:1fr auto;/.test(c) && /#pt-sched \.pt-row \{ padding-left:24px; \}/.test(c));
-  assert.ok(/\.pt-span \{[^}]*font:700 12px var\(--mono\)/.test(c));
+  assert.ok(/\.pt-span \{[^}]*font:700 14px var\(--mono\)/.test(c));
 });
 
 test('지도 강조: 덮개 층 g.sel-ring-layer, raise() 없음, 선택 두 겹(흰 7·파랑 3, 검정 바깥선 삭제 11-19 저녁)·포커스 두 겹', function () {

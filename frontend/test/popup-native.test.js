@@ -28,7 +28,7 @@ test('상태 줄 마크업: 5개 id, CSS는 새 변수 없이 .st-line 계열', 
   ['data-msg', 'dg-msg', 'ap-msg', 'wf-msg', 'ch-msg'].forEach(function (id) {
     assert.match(HTML, new RegExp('<p id="' + id + '" class="st-line[^"]*" role="status"></p>'), id);
   });
-  assert.match(HTML, /\.st-line\.st-err \{ color:var\(--red\); \}/);
+  assert.match(HTML, /\.st-line\.st-err \{ color:color-mix\(in srgb, var\(--red\) 72%, var\(--fg\)\); \}/);
   assert.match(HTML, /#dlg-confirm-m \{[^}]*white-space:pre-line/);
 });
 

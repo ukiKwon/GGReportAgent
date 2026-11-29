@@ -404,7 +404,7 @@ test('꺾쇠: span<96 이면 .rs-brace.l(이름표 왼쪽 정렬), 이상이면 
   const wide = results.barHtml(SUM, 998);
   assert.ok(/class="rs-brace" style="width:/.test(wide) && wide.indexOf('rs-brace l') < 0);
   assert.ok(/\.rs-brace\.l span\s*\{[^}]*left:\s*0[^}]*transform:\s*none/.test(HTML));
-  assert.ok(/\.rs-bar-note\s*\{[^}]*font-size:\s*12px[^}]*color:\s*var\(--muted\)/.test(HTML));
+  assert.ok(/\.rs-bar-note\s*\{[^}]*font-size:\s*14px[^}]*color:\s*var\(--muted\)/.test(HTML));
   assert.ok(/\.rs-band \.hb-k \.s\s*\{[^}]*word-break:\s*keep-all/.test(HTML));
 });
 

@@ -202,11 +202,11 @@ test('CSS: 오른쪽 원본 패널·2열 격자·세로 도크 규칙은 없다'
     assert.ok(css.indexOf(k) < 0, k);
   });
 });
-test('CSS 글자 확대: 작성본 표 값·머리 14px, 카드 제목 15px, 주석 13px, 칸 편집 입력 14px', function () {
-  assert.ok(/\.bd-w-tables \.bd-table th, \.bd-w-tables \.bd-table td \{ font-size:14px; padding:6px 10px; \}/.test(html));
-  assert.ok(/\.bd-w-title \{ font-size:15px; font-weight:700; \}/.test(html));
-  assert.ok(/\.bd-w-tables \.bd-notes \{ font-size:13px; line-height:1\.55; \}/.test(html));
-  assert.ok(/\.bd-w-in \{[^}]*font-size:14px/.test(html));
+test('CSS 글자 확대: 작성본 표 값·머리 15px, 카드 제목 16px, 주석 14px, 칸 편집 입력 15px', function () {
+  assert.ok(/\.bd-w-tables \.bd-table th, \.bd-w-tables \.bd-table td \{ font-size:15px; padding:6px 10px; \}/.test(html));
+  assert.ok(/\.bd-w-title \{ font-size:16px; font-weight:700; \}/.test(html));
+  assert.ok(/\.bd-w-tables \.bd-notes \{ font-size:14px; line-height:1\.55; \}/.test(html));
+  assert.ok(/\.bd-w-in \{[^}]*font-size:15px/.test(html));
   assert.ok(/\.bd-w-tcheck \{[^}]*min-height:32px/.test(html), '표 확인 라벨은 누르는 영역 32px 이상');
 });
 test('CSS 팝업: 1320px·100vh−64px, 편집 영역 340px, 881~1365 아래 고정, 880 이하 전체 화면, 움직임 줄임', function () {
@@ -226,7 +226,7 @@ test('CSS: 원본 표 바닥 #0d1117 제거(--panel), 머리 th 는 --panel2, �
 });
 test('CSS 칩: 카드 왼쪽 .bd-map 과 팝업 머리 .bd-w-srcjump 가 같은 모양, 선택 카드 칩은 틸, 높이 26px', function () {
   const r = rule('.bd-w-head .bd-map, .bd-w-srcjump');
-  ['font-family:var(--mono)', 'font-size:12px', 'border:1px solid var(--line-strong)', 'border-radius:var(--r)', 'min-height:26px'].forEach(function (s) { assert.ok(r.includes(s), s); });
+  ['font-family:var(--mono)', 'font-size:14px', 'border:1px solid var(--line-strong)', 'border-radius:var(--r)', 'min-height:26px'].forEach(function (s) { assert.ok(r.includes(s), s); });
   assert.ok(/\.bd-w-srcjump\[aria-current="true"\], \.bd-w-card\.has-sel \.bd-w-head \.bd-map \{ color:var\(--fg\); border-color:var\(--accent-color\)/.test(html));
 });
 test('모서리 다듬기: .pt-tab 위쪽만 둥글게, 범례 견본·옆줄 상자·바탕 틀 반경', function () {
@@ -252,18 +252,18 @@ test('CSS: 알림 줄 숨김(is-sr)은 margin 규칙에 지지 않는다', funct
 test('CSS 가시성 토큰(밝은 업무 포털, KRDS 참고): :root 값, hover 값, 입력 테두리 3:1(새 변수 없음)', function () {
   const root = /:root \{([^}]*)\}/.exec(html)[1];
   const tok = function (n) { return new RegExp('--' + n + ':\\s*(#[0-9a-fA-F]{6})').exec(root)[1].toLowerCase(); };
-  assert.strictEqual(tok('bg'), '#e9ecf0');
+  assert.strictEqual(tok('bg'), '#d9dee5');
   assert.strictEqual(tok('panel'), '#ffffff');
   assert.strictEqual(tok('panel2'), '#f6f7f9');
-  assert.strictEqual(tok('line'), '#c3c9d1');
-  assert.strictEqual(tok('line-strong'), '#6d7882');
+  assert.strictEqual(tok('line'), '#9aa3ad');
+  assert.strictEqual(tok('line-strong'), '#4f5963');
   assert.strictEqual(tok('fg'), '#1e2124');
   assert.strictEqual(tok('muted'), '#464c53');
   assert.strictEqual(tok('accent-color'), '#0b50d0');
   assert.ok(/--shadow:none/.test(root) && /--r-lg:6px; --r:4px; --r-sm:2px/.test(root));
   assert.ok(/color-scheme:light/.test(root) && !/color-scheme:dark/.test(html));
   assert.ok(!/body::after \{ content:""/.test(html), '그레인 오버레이 삭제');
-  assert.ok(/button:hover \{ background:var\(--panel2\); border-color:var\(--muted\); \}/.test(html));
+  assert.ok(/button:hover \{ background:var\(--panel2\); border-color:var\(--fg\); \}/.test(html));
   assert.ok(!/--line-input/.test(html), '입력 테두리용 새 변수를 만들지 않는다');
   assert.ok(/input:not\(\[type\]\), select, textarea \{[^}]*border:1px solid var\(--line-strong\)/.test(html));
 });

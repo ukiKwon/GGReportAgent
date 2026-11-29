@@ -147,19 +147,19 @@ test('표 칸: 두 줄(이름 전체+막대 n/5), 공고 전은 지연이 없을
   assert.ok(w.indexOf('<span class="lb">제안 준비 전</span>') > 0 && w.indexOf('<span class="sr-only">입찰 공고 현황을 확인하는 중입니다.</span>') > 0 && w.indexOf('확인 중…') < 0);
 });
 
-test('열 폭 132·두 줄 칸 가운데·.hb-end(협약 종료 표시)와 겹치지 않는 .hb-fin', function () {
+test('열 폭 148·두 줄 칸 가운데·.hb-end(협약 종료 표시)와 겹치지 않는 .hb-fin', function () {
   const css = src('index.html');
-  assert.ok(/\.hb-tt col\.c-stg \{ width:132px; \}/.test(css) && /\.hb-tt \{ width:100%; min-width:814px;/.test(css) && /\.hb-tt:not\(\.wt\) col\.c-tag, \.hb-tt:not\(\.wt\) col\.c-aim \{ width:128px; \}/.test(css) && /\.hb-tt\.wt \{ min-width:1028px; \}/.test(css) && css.indexOf('c-brf') < 0);
+  assert.ok(/\.hb-tt col\.c-stg \{ width:148px; \}/.test(css) && /\.hb-tt \{ width:100%; min-width:938px;/.test(css) && /\.hb-tt:not\(\.wt\) col\.c-tag, \.hb-tt:not\(\.wt\) col\.c-aim \{ width:156px; \}/.test(css) && /\.hb-tt\.wt \{ min-width:1180px; \}/.test(css) && css.indexOf('c-brf') < 0);
   let fixed = 0; const re = /\.hb-tt col\.c-(tag|aim|due|bank|stg) \{ width:(\d+)px; \}/g; let m;
   while ((m = re.exec(css))) fixed += Number(m[2]);
   const ov = /\.hb-tt:not\(\.wt\) col\.c-tag, \.hb-tt:not\(\.wt\) col\.c-aim \{ width:(\d+)px; \}/.exec(css);   // 목표 표만 구분·금고 방식 같은 폭(사용자 11-27)이 기본 166·92를 덮는다
-  fixed = fixed - 166 - 92 + 2 * Number(ov[1]);
-  assert.strictEqual(150 + 32 + fixed, 814);                                                 // 기관 150 + 고르기 32 + 고정 열 632(128+128+120+124+132)
+  fixed = fixed - 190 - 106 + 2 * Number(ov[1]);
+  assert.strictEqual(170 + 32 + fixed, 938);                                                 // 기관 170 + 고르기 32 + 고정 열 736(156+156+136+140+148) — 11-29 글자 확대로 열 폭을 키웠다
   assert.ok(/\.hb-stg\.two \{[^}]*flex-direction:column[^}]*align-items:center/.test(css) && !/\.hb-stg\.two \{[^}]*flex-start/.test(css));   // DESIGN 표 정렬: 새 칸도 가운데
   assert.ok(/\.hb-stg \.ln2 \{[^}]*justify-content:center/.test(css) && /\.hb-tt \.hb-stg \{ justify-content:center;/.test(css));
   assert.ok(css.indexOf('.hb-end { grid-column:2; grid-row:1;') > 0 && !/\.hb-fin[^{]*\{[^}]*grid-column/.test(css));   // 옛 .hb-end 규칙은 그대로, 새 단추는 다른 이름
   ['.hb-sb.unk {', '.hb-stgs .ft {', '.hb-fin {', '.hb-stg.two {'].forEach(function (s) { assert.ok(css.indexOf(s) > 0, s); });
-  assert.ok(/\.hb-sb\.unk \{[^}]*color:var\(--muted\)/.test(css) && /\.hb-sb\.unk \.ct \{ font:400 12px var\(--mono\); color:var\(--muted\); \}/.test(css));   // design 11-26 꺼짐 표현
+  assert.ok(/\.hb-sb\.unk \{[^}]*color:var\(--muted\)/.test(css) && /\.hb-sb\.unk \.ct \{ font:400 14px var\(--mono\); color:var\(--muted\); \}/.test(css));   // design 11-26 꺼짐 표현
   assert.ok(/\.hb-fin \.nm \{ font-weight:700; \}/.test(css) && /\.hb-fin\[aria-disabled=true\]:hover \{ color:var\(--muted\); border-color:var\(--line\); \}/.test(css));
   assert.ok(/\.hb-tt tr\.grp th \{ height:32px; padding:0 10px;/.test(css));
 });

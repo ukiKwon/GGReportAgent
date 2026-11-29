@@ -138,11 +138,11 @@ test('여러 줄 본문 칸이 있는 줄은 줄 전체를 첫 줄 기준선(bas
   assert.ok(/text-align:\s*center/.test(rule('.ad-table td.tm-t-reason > .dg-hint:only-child')), '빈 메모 — 는 가운데');
 });
 
-test('빈 표 한 줄(.tb-empty): 가운데·세로 가운데 + 안내 줄 왼쪽 12px', function () {
+test('빈 표 한 줄(.tb-empty): 가운데·세로 가운데 + 안내 줄 왼쪽 14px', function () {
   const r = rule('table tr.tb-empty > td');
   assert.ok(/text-align:\s*center\s*!important/.test(r));
   assert.ok(/vertical-align:\s*middle\s*!important/.test(r));
-  assert.ok(/text-align:\s*left/.test(rule('.tb-empty-note')) && /font-size:\s*12px/.test(rule('.tb-empty-note')));
+  assert.ok(/text-align:\s*left/.test(rule('.tb-empty-note')) && /font-size:\s*14px/.test(rule('.tb-empty-note')));
 });
 
 test('열 폭·원문 표기 후속(design 11-26 실측)', function () {
@@ -151,5 +151,5 @@ test('열 폭·원문 표기 후속(design 11-26 실측)', function () {
   assert.ok(css.indexOf('.rs-tt col.c-prep { width:120px; }') >= 0);
   assert.ok(/text-align:\s*left/.test(rule('.pl-bud .db-why.pl-bud-src')), '원문 표기 문장만 왼쪽');
   assert.ok(!/text-align:\s*left/.test(rule('.pl-bud .db-why')), '예산 칸 사실 문구는 열(오른쪽)을 따른다');
-  assert.ok(/padding:\s*4px 2px/.test(rule('.pb-t thead th')));
+  assert.ok(/padding:\s*4px 4px/.test(rule('.pb-t thead th')));
 });

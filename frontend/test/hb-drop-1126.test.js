@@ -114,7 +114,7 @@ test('표 정렬(DESIGN 표 정렬, 사용자 11-26): .hb-tt 머리·칸 가운�
   assert.ok(/text-align:\s*left/.test(rule('.hb-tt tr.emp td')));
   assert.ok(/text-align:\s*left/.test(rule('.hb-tt.wt tbody td:nth-last-child(2)')));
   assert.ok(/justify-content:\s*center/.test(rule('.hb-tt .hb-stg')) && /justify-content:\s*center/.test(rule('.hb-tt .hb-wacts')));
-  assert.ok(/min-width:814px/.test(rule('.hb-tt')) && /min-width:1028px/.test(rule('.hb-tt.wt')));   // 쓰기 모드는 늘 고르기 열(32)이 붙는다(qa P3-4)
+  assert.ok(/min-width:938px/.test(rule('.hb-tt')) && /min-width:1180px/.test(rule('.hb-tt.wt')));   // 쓰기 모드는 늘 고르기 열(32)이 붙는다(qa P3-4)
   assert.ok(/text-align:\s*left/.test(rule('.hb-tt tbody th[scope=row]')));   // 행 머리 기관 이름 칸만 왼쪽(사용자 11-26 승인), 머리값은 위 규칙대로 가운데
   assert.ok(/padding:\s*0 6px/.test(rule('.hb-tt td.aim')));   // 금고 방식 칩 좌우 같게(design S5)
   const own = CSS.split('\n').filter(function (l) { return l.indexOf('#tc-bd .tc-opt') >= 0 || l.indexOf('#hb-seltow') >= 0; }).join('\n');

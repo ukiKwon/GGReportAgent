@@ -686,12 +686,12 @@ test('CSS(시작화면): 규격 9절 치수(띠 72·값 16/700·머리 40·행 4
   assert.ok(!/font-size\s*:\s*(9|10|11)px/.test(c) && !/font\s*:[^;}]*?(?<![\d.])(9|10|11)px/.test(c));
   assert.ok(!/opacity|backdrop-filter|transform\s*:\s*(translate|scale)/.test(c));
   assert.ok(!/border-radius\s*:\s*(?!0|var\(--r)/.test(c));
-  assert.ok(/\.pt-k \{[^}]*height:72px/.test(c) && /\.pt-k \.v \{ font:700 16px\/22px var\(--mono\)/.test(c) && /\.pt-ph \{[^}]*height:40px;[^}]*background:#eef1f5/.test(c));
-  assert.ok(/\.pt-tt td, \.pt-tt tbody th \{ height:40px/.test(c) && /\.pt-row \{[^}]*height:36px/.test(c) && /\.pt-body \{[^}]*clamp\(360px, calc\(100vh - 284px\), 900px\)/.test(c));
+  assert.ok(/\.pt-k \{[^}]*height:92px/.test(c) && /\.pt-k \.v \{ font:700 28px\/36px var\(--font-display\)/.test(c) && /\.pt-ph \{[^}]*height:40px;[^}]*background:#eef1f5/.test(c));
+  assert.ok(/\.pt-tt td, \.pt-tt tbody th \{ height:40px/.test(c) && /\.pt-row \{[^}]*height:36px/.test(c) && /\.pt-body \{[^}]*clamp\(360px, calc\(100vh - 310px\), 900px\)/.test(c));
   assert.ok(/\.pt-k:first-of-type/.test(c) && /\.pt-k:nth-of-type\(3\)/.test(c) && !/pt-k:first-child|pt-k:nth-child/.test(c));   // 띠 첫 자식이 h3.sr-only라서
-  assert.ok(/\.pt-tab\[aria-selected=true\] \{[^}]*inset 0 -2px 0 var\(--accent-color\)/.test(c) && !/pt-tab\[[^}]*16%/.test(c));
+  assert.ok(/\.pt-tab\[aria-selected=true\] \{[^}]*inset 0 -4px 0 var\(--accent-color\)/.test(c) && !/pt-tab\[[^}]*16%/.test(c));
   ['kept', 'next', 'won', 'ended'].forEach(function (t) { assert.ok(c.indexOf('.pt-chip.tag.' + t) >= 0, t); });
-  assert.ok(/\.pt-k\[aria-pressed=true\] \{[^}]*inset 0 -3px 0 var\(--accent-color\)/.test(c));
+  assert.ok(/\.pt-k\[aria-pressed=true\] \{[^}]*inset 0 -4px 0 var\(--accent-color\)/.test(c));
 });
 test('CSS(시작화면): 열 폭 합 100·은행 18%, 이름 칸 두 줄·칩 아랫줄, 은행·다음 확인 칸 줄바꿈, 추정 D-n mono', function () {
   const c = cssBlock(), w = {};
@@ -700,10 +700,10 @@ test('CSS(시작화면): 열 폭 합 100·은행 18%, 이름 칸 두 줄·칩 �
   assert.ok(/\.pt-tt \.pt-cell \{[^}]*flex-wrap:wrap;[^}]*gap:0 6px/.test(c));
   assert.ok(/\.pt-tt \.pt-cell \.pt-nm \{[^}]*line-height:18px; white-space:normal; word-break:keep-all/.test(c));
   assert.ok(/\.pt-tt \.pt-cell \.pt-nm:not\(:last-child\) \{ line-height:24px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; \}/.test(c));
-  assert.ok(/\.pt-tt \.pt-cell \.pt-chip\.tag \{[^}]*min-height:16px; line-height:14px; height:16px; box-sizing:border-box/.test(c));
+  assert.ok(/\.pt-tt \.pt-cell \.pt-chip\.tag \{[^}]*min-height:20px; line-height:18px; height:20px; box-sizing:border-box/.test(c));
   assert.ok(/\.pt-tt td\.pt-bank \{[^}]*white-space:normal; word-break:keep-all/.test(c));
   assert.ok(/\.pt-tt td\.pt-next \{[^}]*white-space:normal; word-break:keep-all/.test(c));
-  assert.ok(/\.pt-dd-est \{ font:400 12px var\(--mono\); \}/.test(c));
+  assert.ok(/\.pt-dd-est \{ font:400 14px var\(--mono\); \}/.test(c));
 });
 test('portal.js 소스: confirm()·외부 주소·1인칭 없음, 서버 글자는 esc, fetch는 GET만, 쓰기 요청 없음', function () {
   const s = src('js/portal.js');

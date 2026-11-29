@@ -371,7 +371,7 @@ test('index.html·kbboard.js: 추천 패널 CSS(새 색·새 변수 없음) + �
   const css = html.slice(a, b).replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(/\.hb-rec \{[^}]*margin-top:8px[^}]*border:1px solid var\(--line\)[^}]*border-radius:var\(--r\)[^}]*background:var\(--panel\)/.test(css));
   assert.ok(/\.hb-rec li \{[^}]*grid-template-columns:minmax\(0,1fr\) auto[^}]*border-top:1px solid var\(--line\)/.test(css));
-  assert.ok(/\.hb-rec \.hb-rk \{[^}]*border:1px solid var\(--line-strong\)/.test(css) && /\.hb-rec \.hb-rk \{[^}]*font-size:12px/.test(css));
+  assert.ok(/\.hb-rec \.hb-rk \{[^}]*border:1px solid var\(--line-strong\)/.test(css) && /\.hb-rec \.hb-rk \{[^}]*font-size:14px/.test(css));
   assert.ok(/@media \(max-width:880px\) \{ \.hb-rec li \{ grid-template-columns:1fr; \}/.test(css));
   assert.deepStrictEqual(css.match(/#[0-9a-fA-F]{3,8}\b/g) || [], []);
   const js = src('js/kbboard.js');

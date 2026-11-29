@@ -256,6 +256,15 @@
         ],
         "createdAt": "2026-11-26T02:50:53.135Z",
         "reason": "agent c3: modal backdrop color documented in DESIGN.md"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "docs/design/2026-11-29_영업팀피드백_시안/확정안.html"
+        ],
+        "createdAt": "2026-11-29T11:14:45.047Z",
+        "reason": "main: 시안이 실제 앱의 활성 메뉴 3px 막대·이사회 '고치는 중' 주황 옆줄(DESIGN.md 85행·11-27 모서리 A안 147장)을 그대로 재현"
       }
     ]
   }

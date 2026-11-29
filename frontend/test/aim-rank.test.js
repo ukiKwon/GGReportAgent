@@ -154,7 +154,7 @@ test('8 배선 소스 단언', function () {
 
 test('9 CSS 단언', function () {
   const html = src('index.html');
-  assert.ok(html.indexOf('.hb-tt col.c-aim { width:92px; }') > 0);
+  assert.ok(html.indexOf('.hb-tt col.c-aim { width:106px; }') > 0);
   assert.ok(html.indexOf('.hb-tt td.aim { padding:0 6px; }') > 0);
   assert.ok(html.indexOf('.hb-tt:not(.wt) thead th:nth-child(7)') < 0 && html.indexOf('.hb-tt.sel:not(.wt) thead th:nth-child(7)') < 0 && html.indexOf('.hb-tt.sel:not(.wt) thead th:nth-child(8)') < 0);   // 설명회 열 삭제(사용자 11-26) — 목표 표 머리 좁은 여백 규칙 없음
   assert.ok(html.indexOf('.hb-tt.wt thead th:nth-child(6)') > 0 && html.indexOf('.hb-tt.wt.sel thead th:nth-child(7)') > 0);   // 관심 표는 이전 규칙 그대로

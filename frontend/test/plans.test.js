@@ -908,7 +908,7 @@ test('design 11-20 커밋 전 대조: 보내는 중에도 [취소]로 닫고, �
 
 test('목표·관심 칩: 같은 폭(min-width 72px·가운데), 관심 칩 글자는 나의 관심(사용자 11-20)', function () {
   const css = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  assert.ok(/.pl-tag {[^}]*min-width:72px[^}]*text-align:center/.test(css), '두 칩 같은 폭');
+  assert.ok(/.pl-tag {[^}]*min-width:84px[^}]*text-align:center/.test(css), '두 칩 같은 폭');
   assert.ok(SRC.indexOf("data-kind=\"WATCH\">나의 관심</span>") > 0 && SRC.indexOf("r.kind === 'WATCH' ? '나의 관심'") > 0);
 });
 

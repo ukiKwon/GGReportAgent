@@ -161,13 +161,13 @@ test('headLabel: esc 먼저, 괄호 앞과 \'위원회\' 앞에 <wbr> — 머리
   assert.ok(head.indexOf('출연금심의<wbr>위원회<wbr>(사업부)') > 0);
 });
 
-test('CSS: 칸 열 68px, 머리 세로 가운데, 칸 안 2줄 grid', function () {
-  assert.ok(/col\.c-mk \{ width:68px; \}/.test(HTML));
+test('CSS: 칸 열 76px, 머리 세로 가운데, 칸 안 2줄 grid', function () {
+  assert.ok(/col\.c-mk \{ width:76px; \}/.test(HTML));
   assert.ok(!/col\.c-mk \{ width:60px; \}/.test(HTML));
   assert.ok(/thead th\[rowspan="2"\] \{[^}]*vertical-align:middle;/.test(HTML));
   assert.ok(!/thead th\[rowspan="2"\] \{[^}]*vertical-align:bottom;/.test(HTML));
   assert.ok(/thead th\.pb-corner \{[^}]*vertical-align:middle;/.test(HTML));
-  assert.ok(/\.pb-in, \.pb-mk \{[^}]*grid-template-rows:14px 14px;[^}]*height:43px;/.test(HTML));
+  assert.ok(/\.pb-in, \.pb-mk \{[^}]*grid-template-rows:16px 16px;[^}]*height:47px;/.test(HTML));
 });
 
 // ── 표 전체 ──

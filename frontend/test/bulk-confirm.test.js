@@ -347,7 +347,7 @@ test('CSS: 띠 단추·꺼짐 모양·확인 상자 질문 줄·팝업 보조 �
   assert.ok(/\.hb-selbar #hb-seldel \{[^}]*border:1px solid var\(--line-strong\)/.test(CSS));
   assert.ok(/\.hb-selbar #hb-seledit\[aria-disabled="true"\], \.hb-selbar #hb-seldel\[aria-disabled="true"\] \{[^}]*color:var\(--muted\)[^}]*border-color:var\(--line\)/.test(CSS));
   assert.ok(/#tc-bd \.dlg-body > p \{[^}]*line-height:1\.5/.test(CSS) && CSS.indexOf('#tc-bd .dlg-ferr:empty { display:none; }') > 0);
-  assert.ok(/\.dm-btns \.dm-sub \{ height:32px; padding:0 12px; font-size:12px; \}/.test(CSS));
+  assert.ok(/\.dm-btns \.dm-sub \{ height:32px; padding:0 12px; font-size:14px; \}/.test(CSS));
   assert.ok(CSS.indexOf('.dm-btns #dm-towatch:not(:first-child), .dm-btns .dm-pend:not(:first-child) { margin-left:8px; }') > 0 && CSS.indexOf('.dm-btns .dm-pend { flex:none; white-space:nowrap; }') > 0);
   const own = CSS.split('\n').filter(function (l) { return l.indexOf('#hb-seldel') >= 0 || l.indexOf('#tc-bd') >= 0 || l.indexOf('.dm-sub') >= 0 || l.indexOf('.dm-pend') >= 0; }).map(function (l) { return l.replace(/\/\*.*?\*\//g, ''); }).join('\n');
   assert.ok(own.indexOf('box-shadow') < 0 && own.indexOf('opacity') < 0);
