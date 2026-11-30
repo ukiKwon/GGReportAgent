@@ -6,6 +6,7 @@ import com.kbstar.kgi.ggreport.web.docout.BoardScriptDocBuilder;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -113,8 +114,34 @@ final class ScriptDraftPrompt {
                 ScriptDraftService.collectNoticePeriod(s, f.periodStarts, f.periodEnds);
             }
         }
+        String period = periodText(f.periodStarts, f.periodEnds);
+        if (period != null) f.data.put(PERIOD_KEY, period);   // 값은 공고 숫자 — 허용 집합에는 넣지 않는다(공고 쌍·기간 집합이 이미 따로 있다)
         f.summarySent = b.formVer != null;
         return f;
+    }
+
+    static final String PERIOD_KEY = "공고 약정기간";
+
+    /** 시작·끝이 모두 있을 때만. 각각 오름차순 정렬 — 같은 자료는 늘 같은 글. 개수가 같으면 순서대로 짝짓고, 다르면 시작·끝을 따로 적는다. */
+    static String periodText(Set<String> starts, Set<String> ends) {
+        if (starts.isEmpty() || ends.isEmpty()) return null;
+        List<String> s = new ArrayList<String>(starts);
+        List<String> e = new ArrayList<String>(ends);
+        Collections.sort(s);
+        Collections.sort(e);
+        StringBuilder sb = new StringBuilder();
+        if (s.size() == e.size()) {
+            for (int i = 0; i < s.size(); i++) {
+                if (i > 0) sb.append(", ");
+                sb.append(s.get(i)).append("년~").append(e.get(i)).append('년');
+            }
+        } else {
+            sb.append("시작 ");
+            for (int i = 0; i < s.size(); i++) sb.append(i > 0 ? ", " : "").append(s.get(i)).append('년');
+            sb.append(" / 끝 ");
+            for (int i = 0; i < e.size(); i++) sb.append(i > 0 ? ", " : "").append(e.get(i)).append('년');
+        }
+        return sb.toString();
     }
 
     static String build(Facts f, Set<String> ask) {
@@ -140,6 +167,9 @@ final class ScriptDraftPrompt {
                 .append(" '저희'·'우리'·'당행'은 당행만 가리킨다. 기관이 하는 일(공고·평가·선정·결정)을 당행이 하는 것처럼 쓰지 않는다 — 기관을 주어로 '~할 예정입니다'처럼 쓴다. 당행이 하는 일은 입찰 참여와 제안이다.\n");
         sb.append("9. 인사말·호칭('존경하는 ~ 여러분', '안녕하십니까')으로 시작하지 않는다. 대본에서 이 칸 앞에 인사와 '보고에 앞서 기관 관련 사항을 설명드리겠습니다'가 이미 있으니 바로 본론부터 쓴다.\n");
         sb.append("10. 숫자와 단위 사이는 띄우지 않는다(예: N년 N월, N개월, N점).\n");
+        if (f.data.containsKey(PERIOD_KEY)) {
+            sb.append("11. <자료>에 '공고 약정기간'이 있으면 기간(약정·계약·지정 기간)은 그 연도로만 쓰고, 다른 자료의 연도를 기간의 시작·끝으로 쓰지 않는다.\n");
+        }
         sb.append("JSON 객체 하나로만 답한다: {\"intro\":\"\",\"effect\":\"\"}\n");
         try {
             sb.append("<자료>\n").append(JSON.writerWithDefaultPrettyPrinter().writeValueAsString(f.data)).append("\n</자료>\n");

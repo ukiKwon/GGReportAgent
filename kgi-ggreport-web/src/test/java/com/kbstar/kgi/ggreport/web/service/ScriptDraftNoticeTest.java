@@ -309,6 +309,45 @@ public class ScriptDraftNoticeTest {
         assertEquals("2026년부터 2032년까지 가상 효과가 있습니다.", r.fields.get("effect"));
     }
 
+    private static final String RULE11 = "11. <자료>에 '공고 약정기간'이 있으면";
+
+    private static String promptOf(ScriptDraftBasisReader.Basis b, Set<String> ask) {
+        return ScriptDraftPrompt.build(ScriptDraftPrompt.facts(b, ask), ask);
+    }
+
+    @Test
+    public void 공고_약정기간_사실과_11번_규칙이_intro에_실린다() {
+        String p = promptOf(periodBasis(P), set("intro"));
+        assertTrue(p, p.contains("\"공고 약정기간\" : \"2028년~2032년\""));
+        assertTrue(p.contains(RULE11));
+    }
+
+    @Test
+    public void 공고_기간이_없으면_사실도_11번_규칙도_없다() {
+        ScriptDraftBasisReader.Basis b = basis();
+        b.notice.add("[개요] 가상 공고 2026. 3. 1.");
+        String p = promptOf(b, set("intro"));
+        assertFalse(p.contains("공고 약정기간"));
+        assertFalse(p.contains("11. "));
+    }
+
+    @Test
+    public void effect만_묻으면_공고_약정기간도_11번_규칙도_없다() {
+        String p = promptOf(periodBasis(P), set("effect"));
+        assertFalse(p.contains("공고 약정기간"));
+        assertFalse(p.contains("11. "));
+    }
+
+    @Test
+    public void 공고_기간이_둘이면_오름차순으로_이어_싣고_두_번_만들어도_같다() {
+        ScriptDraftBasisReader.Basis b = periodBasis(
+                "[개요] 다음 약정기간 2028. 1. 1. ~ 2032. 12. 31.", "[개요] 현 약정기간 2023. 1. 1. ~ 2027. 12. 31.");
+        String p = promptOf(b, set("intro"));
+        assertTrue(p, p.contains("\"공고 약정기간\" : \"2023년~2027년, 2028년~2032년\""));
+        assertEquals(p, promptOf(b, set("intro")));
+        assertEquals(promptOf(periodBasis(P), set("intro")), promptOf(periodBasis(P), set("intro")));
+    }
+
     @Test
     public void collectNoticePeriod는_기간_표지_줄의_연도_범위만_모은다() {
         Set<String> s = new LinkedHashSet<String>();
