@@ -182,7 +182,8 @@ public class PrepBoardApiTest {
             if ("ATM".equals(c.path("col_cd").asText())) { atmEditable = c.path("editable").asBoolean(); }
         }
         assertTrue(atmEditable);
-        assertEquals(3, b.path("groups").size());
+        assertEquals(4, b.path("groups").size());
+        assertEquals("사후 관리", b.path("groups").path("AFTER_CARE").asText());
         assertEquals(4, b.path("marks").size());
         assertEquals("V", b.path("marks").get(0).path("symbol").asText());
         assertEquals("△", b.path("marks").get(1).path("symbol").asText());

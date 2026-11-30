@@ -2,7 +2,7 @@
   'use strict';
   // 영업 추진 준비 › 제안 준비 현황 › 기관 상세의 '구간·단계' 틀(NEXT 113 2단계, 사용자 11-25).
   // 기관을 누르면 화면은 하나다 — 옛 '사전준비 상세'(담당자 지정·준비 과제·승인)와 '23단계 틀'을 합쳤다.
-  //   구간 3개(제안 사전준비 → 제안서 작성 → 협약 및 사후관리) 안에 단계가 순서대로 놓이고, 단계 본문에서 그 단계의 일을 바로 한다.
+  //   구간 3개(제안 사전준비 → 제안서 작성 → 협약 및 사후 관리) 안에 단계가 순서대로 놓이고, 단계 본문에서 그 단계의 일을 바로 한다.
   //   · 담당자 지정·준비 과제·승인·작성 시작 = prep.js의 조각(endHtml·taskItemHtml)을 그 단계 본문에 그대로 싣는다(동작은 prep.js가 처리).
   //   · 손으로 체크하는 칸 = 본문의 상태 단추(data-act="mark") — 제안 준비 현황 표와 같은 주소로 저장한다(prep.js onMark).
   // 이 파일은 순수 함수만 둔다(node 시험 대상). 상태·요청·이벤트는 prep.js가 가진다(paintCase가 caseHtml을 부른다).
@@ -22,16 +22,17 @@
   }
 
   // ── 구간·단계 정본 ───────────────────────────────────────────────
-  // 구간 이름은 사용자 11-27 "제안 사전준비 · 제안서 작성 · 협약 및 사후관리"(옛 이름 입찰 자료확인·제안 준비·협약 이행 준비, 11-25.담당자 지정~이사회 / 제안서~PT / 결과발표~협약식 — 제안서를 쓰려면 앞 단계가 모두 끝나야 하고, 결과 발표가 나야 협약 이행을 준비한다). 단계 순서는 엑셀 칸 순서 그대로(협약식이 맨 끝 — 사용자 11-25 확정).
+  // 구간 이름은 "제안 사전준비 · 제안서 작성 · 협약 및 사후 관리"(사용자 11-27, 띄어쓰기 11-30)(옛 이름 입찰 자료확인·제안 준비·협약 이행 준비, 11-25.담당자 지정~이사회 / 제안서~PT / 결과발표~협약식 — 제안서를 쓰려면 앞 단계가 모두 끝나야 하고, 결과 발표가 나야 협약 이행을 준비한다). 단계 순서는 엑셀 칸 순서 그대로(협약식이 맨 끝 — 사용자 11-25 확정).
   // 어느 단계가 어느 구간인지는 아래 ph 값으로 바꾼다.
   pt.PHASES = [
     { key: 'bid', label: '제안 사전준비' },
     { key: 'prep', label: '제안서 작성' },
-    { key: 'agree', label: '협약 및 사후관리' },
+    { key: 'agree', label: '협약 및 사후 관리' },
   ];
   // cd = 서버 PrepBoardColumns 칸 코드(묶음은 묶음 코드, 칸이 아닌 단계는 ''). tasks = 이 단계 본문에 싣는 사전준비 과제 코드.
-  // kind: start(담당자 지정)·notice(읽기만)·auto(과제가 채움)·board(이사회 준비 한 묶음)·proposal(제안서)·manual(담당 영업 체크)·group(묶음 체크)
-  // 사용자 11-25: '이사회 자료 작성'과 '이사회 발표 대본'은 한 단계(이사회 준비 = 자료 작성·일정 등록·추가 자료 등록·발표 대본), '이사회'는 '이사회 개최 및 결과'(결과 등록·결과 문서 보관).
+  // kind: start(담당자 지정)·notice(읽기만)·auto(과제가 채움)·board(이사회 한 단계: 과제 T5 + 부서별 칸)·proposal(제안서)·manual(담당 영업 체크)·group(묶음 체크)
+  // 사용자 11-30: 이사회는 한 단계 '이사회 개최 준비 및 결과'(자료 준비·추가 자료·발표 대본·일정·결과·결과 문서·부서별 확인), ATM~금리승인은 한 단계 '사후 관리'.
+  // markLabel = 부서별 칸의 접근 이름·저장 알림에 쓰는 짧은 묶음 이름(제안 준비 현황 표의 묶음 이름과 같다).
   function step(cd, label, kind, ph, o) {
     return Object.assign({ cd: cd, id: cd, label: label, kind: kind, ph: ph, tasks: [], subs: null }, o || {});
   }
@@ -43,8 +44,7 @@
     step('PROFIT', '수익성분석', 'auto', 'bid', { tasks: ['T3'] }),
     step('FIN_COMMITTEE', '가격결정위원회(재무)', 'manual', 'bid'),
     step('BIZ_COMMITTEE', '출연금심의위원회(사업부)', 'manual', 'bid'),
-    step('', '이사회 준비', 'board', 'bid', { id: 'BOARD_DOC', tasks: ['T5', 'T6'] }),
-    step('BOARD', '이사회 개최 및 결과', 'group', 'bid', { result: true, subs: [sub('BOARD_SECRETARIAT', '사무국'), sub('BOARD_AUDIT', '감사·감시'), sub('BOARD_COMPLIANCE', '준법')] }),
+    step('BOARD', '이사회 개최 준비 및 결과', 'board', 'bid', { id: 'BOARD_DOC', markLabel: '이사회', tasks: ['T5', 'T6'], subs: [sub('BOARD_SECRETARIAT', '사무국'), sub('BOARD_AUDIT', '감사·감시'), sub('BOARD_COMPLIANCE', '준법')] }),
     step('PROPOSAL', '제안서', 'proposal', 'prep'),
     step('PRESENT_DOC', '발표자료', 'manual', 'prep'),
     step('SUBMIT_DOCS', '제출서류', 'manual', 'prep', { tasks: ['T4'] }),
@@ -55,11 +55,7 @@
     step('PRIORITY_NEGO', '우선협상', 'manual', 'agree'),
     step('AGREE_LEGAL', '협약서(법률)', 'manual', 'agree'),
     step('CONTRACT_APPR', '협약체결품의', 'group', 'agree', { subs: [sub('CONTRACT_AUDIT', '감사·감시'), sub('CONTRACT_STRATEGY', '전략'), sub('CONTRACT_PROPERTY', '재산상이익'), sub('CONTRACT_BRANCH', '영업점안내')] }),
-    step('ATM', 'ATM', 'manual', 'agree'),
-    step('KB_CARD', 'KB카드', 'manual', 'agree'),
-    step('IT_BUILD', '전산구축', 'manual', 'agree'),
-    step('VIP', 'VIP 지정', 'manual', 'agree'),
-    step('RATE_APPROVAL', '금리승인', 'manual', 'agree'),
+    step('AFTER_CARE', '사후 관리', 'group', 'agree', { subs: [sub('ATM', 'ATM'), sub('KB_CARD', 'KB카드'), sub('IT_BUILD', '전산구축'), sub('VIP', 'VIP 지정'), sub('RATE_APPROVAL', '금리승인')] }),
     step('CEREMONY', '협약식', 'manual', 'agree'),
   ];
   pt.clampIdx = function (i) {
@@ -84,7 +80,7 @@
       const s = pt.STEPS[i];
       if (s.cd && s.cd === cd && !s.subs) return s.label;
       const x = (s.subs || []).filter(function (y) { return y.cd === cd; })[0];
-      if (x) return s.label + ' › ' + x.label;
+      if (x) return (s.markLabel || s.label) + ' › ' + x.label;
     }
     return str(cd);
   };
@@ -113,9 +109,8 @@
       manual: '담당 영업이 아래에서 \'완료\'를 고르면 완료로 표시됩니다(해당 없으면 \'대상 아님\'). 고르는 즉시 저장되고 제안 준비 현황 표에도 보입니다.',
       result: '담당 영업이 아래에서 \'선정\'이나 \'탈락\'을 고르면 완료로 표시됩니다(해당 없으면 \'대상 아님\'). 고르는 즉시 저장되고 제안 준비 현황 표에도 보입니다.',
       submitDocsTail: ' 아래 준비 과제는 완료 표시에 영향이 없습니다.',
-      boardDoc: '이사회 자료가 확정되면 완료로 표시됩니다. 일정 등록·추가 자료·발표 대본은 완료 표시와 상관없습니다.',
       board: function (subs) {
-        return '담당 영업이 아래 \'부서별 확인\' ' + subs.length + '칸(' + subs.map(function (x) { return x.label; }).join(', ') + ')을 모두 \'완료\'나 \'대상 아님\'으로 고르면 완료로 표시됩니다. 결과 등록과 결과 문서는 기록으로 남길 뿐 완료 표시와 상관없습니다.';
+        return '이사회 자료가 확정되고, 아래 \'부서별 확인\' ' + subs.length + '칸(' + subs.map(function (x) { return x.label; }).join(', ') + ')을 모두 \'완료\'나 \'대상 아님\'으로 고르면 완료로 표시됩니다. 일정·결과, 추가 자료, 발표 대본, 결과 문서는 완료 표시와 상관없습니다.';
       },
       proposal: '디자이너가 제안서 최종본을 완료하면 자동으로 완료로 표시됩니다. 이 화면에서는 체크하지 않습니다.',
       group: function (n) { return '담당 영업이 아래 ' + n + '칸을 모두 \'완료\'나 \'대상 아님\'으로 고르면 완료로 표시됩니다. 고르는 즉시 저장되고 제안 준비 현황 표에도 보입니다.'; },
@@ -183,17 +178,15 @@
     noticeFilesTitle: '공고 원본 파일',
     noticeFilesHint: '공고문·제안요청서(RFP) 원본을 올려 둡니다. PDF·HWPX·DOCX·XLSX (HWP는 HWPX나 PDF로 저장해 올립니다).',
     noticeFilesEmpty: '아직 올린 공고 원본 파일이 없습니다.',
-    // 7단계 이사회 준비 · 8단계 이사회 개최 및 결과
+    // 7단계 이사회 개최 준비 및 결과의 구획 제목
     secDoc: '이사회 자료 준비',
-    secSched: '이사회 일정 등록',
+    secSched: '이사회 일정·결과',
     secAdd: '이사회 추가 자료 등록',
     secScript: '이사회 발표 대본',
-    secResult: '이사회 결과 등록',
     secResDoc: '이사회 결과 문서 보관',
     secMarks: '부서별 확인',
     schedNone: '아직 등록한 이사회 일정이 없습니다.',
     schedNeedDoc: '이사회 자료가 확정된 뒤에 결과를 등록합니다.',
-    schedResultSet: '의결 결과가 등록됐습니다. 개최일은 8단계 \'이사회 개최 및 결과\'에서 고칩니다.',
     // 7단계 이사회 발표 대본 Word(NEXT 113 ⑤, design-reviewer 11-26 1107_a6e734b8) — 서버에 저장하지 않고 만들어 바로 내려받는다
     scriptHint: '이사회 자료의 숫자와 기관 정보를 넣어 발표 대본 Word 초안을 만듭니다.',
     scriptTaskNote: '대본을 다 쓰고 나면 아래 과제에서 [완료로 표시]를 누르세요.',
@@ -360,11 +353,11 @@
     askSchedNote: '날짜가 정해졌으면 [일정 등록하기]를 눌러 먼저 적어 두세요. 일정을 적지 않아도 다음 단계로 넘어갈 수 있습니다.',
     askSchedSkip: '일정 전이라 넘어가기',
     askSchedGo: '일정 등록하기',
-    // 8단계 결과 문서 밑 개최일 줄(F8). 안건 번호는 후속(서버 저장 자리가 없다 — planner Q2)
+    // 이사회 결과 문서 밑 개최일 줄(F8). 안건 번호는 후속(서버 저장 자리가 없다 — planner Q2)
     dateHeld: '개최일',
     dateSched: '이사회 날짜(예정)',
     dateNone: '등록 전',
-    dateNoneNote: '개최일은 위 \'이사회 결과 등록\'에서 의결 결과와 함께 적습니다.',
+    dateNoneNote: '개최일은 위 \'이사회 일정·결과\'에서 의결 결과와 함께 적습니다.',
     noticeGuide: '이 화면에서는 고치지 않습니다. 고칠 것이 있으면 아래 화면 중 한 곳에서 고친 뒤 돌아오세요.',
     noticeNav: [['board', '입찰 현황판'], ['notice', '입찰 공고 현황']],
     // [다음]·기록에 관한 설명은 제목 아래 '완료 조건' 줄(T.cond.notice)로 옮겼다
@@ -515,13 +508,24 @@
       out.closed = g.total > 0 && g.done + g.na === g.total;
       out.glyph = out.closed ? (g.done > 0 ? 'done' : 'na') : g.touched > 0 ? 'prog' : '';
       out.text = out.cnt;
+    } else if (s.kind === 'board') {
+      // 이사회 한 단계: 이사회 자료 과제(T5) + 부서별 칸. 분모는 늘 1 + 칸 수(과제가 아직 없으면 T5는 0). 선택 과제(T6 발표 대본)는 세지 않는다.
+      const t5 = tasksOf(v, { tasks: ['T5'] })[0];
+      const docDone = !!t5 && t5.state === 'DONE';
+      const docClosed = docDone || (!!t5 && t5.state === 'NOT_APPLICABLE');
+      const g = pt.groupCount(row, s);
+      const done = g.done + (docDone ? 1 : 0);
+      out.cnt = '완료 ' + done + '/' + (g.total + 1);
+      out.closed = docClosed && g.done + g.na === g.total;
+      out.glyph = out.closed ? (done > 0 ? 'done' : 'na') : docDone || g.touched > 0 ? 'prog' : '';
+      out.text = out.cnt;
     } else if (s.kind === 'manual') {
       fromCell(s.cd);
     } else if (s.kind === 'proposal') {
       const c = fromCell(s.cd);
       if (c.mark === 'NONE' && v.state_cd === 'WRITING') { out.glyph = 'prog'; out.text = T.stWriting; }
-    } else {   // auto·board — 과제 상태가 먼저, 과제가 아직 없으면(담당자 지정 전) 표의 칸
-      // 선택 과제(이사회 발표 대본)는 필수 과제와 한 단계에 있을 때 단계의 끝남을 막지 않는다.
+    } else {   // auto — 과제 상태가 먼저, 과제가 아직 없으면(담당자 지정 전) 표의 칸
+      // 선택 과제는 필수 과제와 한 단계에 있을 때 단계의 끝남을 막지 않는다.
       const live = tasksOf(v, s).filter(function (t) { return t.state !== 'PREPARING'; });
       const must = live.filter(function (t) { return t.kind_cd !== 'OPTIONAL'; });
       const ts = must.length ? must : live;
@@ -642,11 +646,11 @@
   };
   function markBlock(m, s, gate) {
     const busy = m.markBusy || {};
-    if (s.kind === 'group') {
+    if (s.subs) {
       return '<ul class="ts-subs">' + s.subs.map(function (x) {
         const c = pt.cellState(m.row, x.cd, m.marks);
         return '<li data-col="' + esc(x.cd) + '"><span class="ts-sl">' + esc(x.label) + '</span>' +
-          pt.marksHtml(x.cd, s.label + ' › ' + x.label, c, m.marks, { can: gate.can, busy: !!busy[x.cd] }) +
+          pt.marksHtml(x.cd, pt.colLabel(x.cd), c, m.marks, { can: gate.can, busy: !!busy[x.cd] }) +
           '<span class="ts-last">' + esc(lastLine(c)) + '</span></li>';
       }).join('') + '</ul>';
     }
@@ -840,8 +844,6 @@
     if (!b || b.state === 'loading') return note(T.docLoading);
     if (b.state !== 'ok') return note(b.state === 'err' ? T.boardErr : T.schedNoMat);
     let h = b.meeting ? resultFact(b) : note(T.schedNone);
-    // 결과(가결·부결)가 등록된 뒤에는 개최일을 8단계 결과 등록에서 고친다.
-    if (str(b.resultCd) === 'PASSED' || str(b.resultCd) === 'REJECTED') return h + note(T.schedResultSet);
     if (!b.canMeeting) return h + note(T.schedView);
     return h + '<div class="ts-form"><label for="ts-sched-date">' + esc(T.schedDate) + '</label>' +
       '<input type="date" id="ts-sched-date" value="' + esc(b.meeting || '') + '">' +
@@ -856,10 +858,11 @@
     let h = cur ? resultFact(b) : note(T.resNone);
     if (!b.canResult) return h + note(T.schedView);
     return h + '<div class="ts-form"><label for="ts-res-cd">' + esc(T.resLabel) + '</label><select id="ts-res-cd">' +
-      ['SCHEDULED', 'PASSED', 'REJECTED'].map(function (k) { return '<option value="' + k + '"' + (k === (cur || 'PASSED') ? ' selected' : '') + '>' + esc(T.resNames[k]) + '</option>'; }).join('') + '</select>' +
+      // 등록된 결과가 없으면 '의결 예정'이 기본 — 날짜만 적으려다 가결로 기록되지 않게(11-30, 이사회 자료 화면의 기본값과 같다).
+      ['SCHEDULED', 'PASSED', 'REJECTED'].map(function (k) { return '<option value="' + k + '"' + (k === (cur || 'SCHEDULED') ? ' selected' : '') + '>' + esc(T.resNames[k]) + '</option>'; }).join('') + '</select>' +
       '<label for="ts-res-date">' + esc(T.resDate) + '</label><input type="date" id="ts-res-date" value="' + esc(b.meeting || '') + '">' +
       '<label for="ts-res-agenda">' + esc(T.agendaNo) + '</label><input type="text" id="ts-res-agenda" maxlength="30" placeholder="' + esc(T.agendaPh) + '" aria-describedby="ts-res-agenda-h" value="' + esc(b.agendaNo || '') + '"' +
-        ((cur || 'PASSED') === 'SCHEDULED' ? ' disabled' : '') + '>' +
+        ((cur || 'SCHEDULED') === 'SCHEDULED' ? ' disabled' : '') + '>' +
       '<span class="ts-note" id="ts-res-agenda-h">' + esc(T.agendaHint) + '</span>' +
       '<button type="button" data-act="board-result"' + (b.resBusy ? ' aria-disabled="true"' : '') + '>' + esc(T.resSave) + '</button>' +
       (b.resBusy ? '<span class="ts-saving">' + esc(T.saving) + '</span>' : '') + '</div>' +
@@ -1239,13 +1242,12 @@
       case 'NOTICE_CHECK': return C.notice;
       case 'INST_ANALYSIS': return C.inst;
       case 'PROFIT': return C.profit;
-      case 'BOARD_DOC': return C.boardDoc;
+      case 'BOARD_DOC': return C.board(s.subs || []);
       case 'PROPOSAL': return C.proposal;
       case 'SUBMIT_DOCS': return C.manual + C.submitDocsTail;
       case 'RESULT': return C.result;
       default: break;
     }
-    if (s.kind === 'group' && s.result) return C.board(s.subs || []);
     if (s.kind === 'group') return C.group((s.subs || []).length);
     if (s.kind === 'manual') return C.manual;
     return '';
@@ -1266,7 +1268,7 @@
     return '<p class="ts-okline is-note" role="note"><span><b>' + esc(T.cond.lead) + '</b> ' + esc(text) + '</span></p>';
   };
 
-  // ── 8단계 결과 문서 밑의 개최일 줄(F8). b = stepBoard 결과. 자료 상태가 ok가 아니면 그리지 않는다(오독 방지). ──
+  // ── 이사회 결과 문서 밑의 개최일 줄(F8). b = stepBoard 결과. 자료 상태가 ok가 아니면 그리지 않는다(오독 방지). ──
   // 결과(가결·부결)가 있고 날짜가 있으면 '개최일', 일정만 있으면 '이사회 날짜(예정)', 날짜가 없으면 '등록 전' + 누가 적는지.
   pt.resDateHtml = function (b) {
     if (!b || b.state !== 'ok') return '';
@@ -1337,11 +1339,6 @@
       h += note(T.noticeGuide) + '<div class="ts-acts">' + T.noticeNav.map(function (n) {
         return '<button type="button" data-act="go-nav" data-nav="' + n[0] + '">' + esc(n[1]) + '</button>';
       }).join('') + '</div>';
-    } else if (s.kind === 'group' && s.result) {
-      // 8단계 이사회 개최 및 결과: 결과 등록 → 결과 문서 보관 → 부서별 확인(표의 체크 칸)
-      h += sec(T.secResult, pt.boardResultHtml(m.board)) +
-        sec(T.secResDoc, (m.resFiles ? str(m.resFiles) : note(T.filesLater)) + pt.resDateHtml(m.board)) +
-        sec(T.secMarks, markBlock(m, s, gate) + note(gate.why));
     } else if (s.kind === 'manual' || s.kind === 'group') {
       h += markBlock(m, s, gate) + note(gate.why) + tasksBlock(m, s);
     } else if (s.kind === 'proposal') {
@@ -1349,11 +1346,16 @@
       h += note(T.proposalHint) + (open.length ? '<p class="pp-next" role="note">' + esc(T.openBefore(open)) + '</p>' : '') + '<dl class="ts-facts"><div><dt>제안서(디자인 최종)</dt><dd>' + stateSpan(pt.cellState(m.row, s.cd, m.marks)) + '</dd></div></dl>' +
         (PROPOSAL_STATES.indexOf(str(v.state_cd)) >= 0 ? prep.endHtml(v, ctx) : (v.state_cd === 'CANCELLED' ? '' : note(T.proposalLater)));
     } else if (s.kind === 'board') {
-      // 7단계 이사회 준비(사용자 11-25): 자료 작성 · 일정 등록 · 추가 자료 등록 · 발표 대본을 한 묶음으로
-      h += sec(T.secDoc, note(T.boardHint) + (tasksBlock(m, { tasks: ['T5'] }) || '') + pt.boardBlockHtml(m.board)) +
-        sec(T.secSched, pt.boardSchedHtml(m.board)) +
+      // 7단계 이사회 개최 준비 및 결과(사용자 11-30): 자료 준비 → 추가 자료 → 발표 대본 → 일정·결과 → 결과 문서 → 부서별 확인(표의 체크 칸)
+      // 일정·결과: 확정 전에는 날짜 칸만(+ 결과는 확정 뒤라는 안내), 확정 뒤에는 결과 칸만 — 날짜 칸이 두 번 나오지 않는다.
+      const b = m.board;
+      const sched = b && b.confirmed ? pt.boardResultHtml(b) : pt.boardSchedHtml(b) + (b && b.state === 'ok' ? note(T.schedNeedDoc) : '');
+      h += sec(T.secDoc, note(T.boardHint) + (tasksBlock(m, { tasks: ['T5'] }) || '') + pt.boardBlockHtml(b)) +
         sec(T.secAdd, m.addFiles ? str(m.addFiles) : note(T.filesLater)) +
-        sec(T.secScript, pt.scriptBlockHtml(m));
+        sec(T.secScript, pt.scriptBlockHtml(m)) +
+        sec(T.secSched, sched) +
+        sec(T.secResDoc, (m.resFiles ? str(m.resFiles) : note(T.filesLater)) + pt.resDateHtml(b)) +
+        sec(T.secMarks, markBlock(m, s, gate) + note(gate.why));
     } else {   // auto — 준비 과제를 여기에서 처리한다
       if (s.id === 'PROFIT') h += note(T.profitHint);
       const tb = s.id === 'INST_ANALYSIS' ? foldBlock(m, s) : tasksBlock(m, s);

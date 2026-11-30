@@ -333,10 +333,16 @@ public class PrepBoardServiceTest {
         assertEquals("CK_PROPOSAL_SUBMIT", PrepBoardColumns.auditTask("PROPOSAL_SUBMIT"));   // 감사 TASK_CD(20자) 안
         assertNull(PrepBoardColumns.byCode("BOARD"));          // T5 칸 없음
         assertNull(PrepBoardColumns.byCode("SUBMIT_APPR"));    // 묶음 머리 — 칸 아님
-        assertEquals(3, PrepBoardColumns.GROUPS.size());
+        assertEquals(4, PrepBoardColumns.GROUPS.size());
         assertTrue(PrepBoardColumns.GROUPS.containsKey("BOARD") && PrepBoardColumns.GROUPS.containsKey("SUBMIT_APPR"));
         Map<String, String> g = PrepBoardColumns.GROUPS;
         assertEquals("이사회", g.get("BOARD"));
+        assertEquals("사후 관리", g.get("AFTER_CARE"));
+        for (String cd : new String[]{"ATM", "KB_CARD", "IT_BUILD", "VIP", "RATE_APPROVAL"}) {
+            assertEquals(cd, "AFTER_CARE", PrepBoardColumns.byCode(cd).group);
+        }
+        assertNull(PrepBoardColumns.byCode("CEREMONY").group);      // 협약식은 묶음 밖
+        assertNull(PrepBoardColumns.byCode("AFTER_CARE"));          // 묶음 머리 — 칸 아님
     }
 
     @Test

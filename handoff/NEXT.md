@@ -706,6 +706,6 @@
 - **자세히**: planner 보고 4·5절(선택지 ⓐ~ⓔ·질문 3개)·7절(이관 메모)·8절(화면규칙 열린 질문 갱신안은 사용자 답 뒤), 11-27 결재 예외 기획 handoff/agents/planner/2026-11-27_1739_abf8e501.md, security handoff/agents/security/2026-11-29_1411_afbf7a58.md 28·56줄, 충돌 지점 C1~C8(팀장 결재가 신청자 선택이 되는 문제·누가 쓰나·감사·팀장이 모름·입찰 건 단위 NEXT 125·♥ 관심→목표).
 
 ### 141. 기관 상세 단계 통합 — 7·8 → '이사회 개최 준비 및 결과', 19~23 → '사후 관리'(24→19단계) (사용자 11-30 최우선) [담당: 57 — design-reviewer → frontend-dev → -write(+backend-dev-write 묶음 표시) → qa]
-- **현재**: 범위 확정(handoff/agents/planner/2026-11-30_0839_ae3ab191.md — DB 없음, 완료 n/4·n/5, 표 칸 코드·감사 그대로). 코드 미착수. 화면 규격 끝(handoff/agents/design-reviewer/2026-11-30_0842_afe7b263.md — 바로 옮길 수 있음, 디자인 열린 질문 없음).
-- **다음 한 걸음**: frontend-dev 패치 → 적용(PrepBoardColumns '사후 관리' 묶음 포함, a6에 건드릴 구획 먼저 알림) → 시험(script-ai-draft 포함) → qa → 규칙집 단계 목록 갱신. 뒤 묶음: 상태 줄·바로가기, 위원회·이사회 '대상 아님'(DB 073, 사용자 질문 2건).
-- **자세히**: handoff/sessions/2026-11-30_0839_57.md · 11-27 규격 handoff/agents/design-reviewer/2026-11-27_1643_acaa449e.md · 서버 영향 handoff/agents/backend-dev/2026-11-27_1734_a4770cc1.md
+- **현재**: 두 통합 적용·커밋(11-30 밤, 24→19단계, DB 없음). 화면 시험 통과, 대상 서버 시험 96/0. 8080 재빌드·재기동과 실화면 확인, 전체 mvn 남음. 통합 뒤 옛 11단계 제출서류(133)는 10단계.
+- **다음 한 걸음**: 재기동 → qa 실화면(시험 안내 docs/시험안내/2026-11-30_2200_3e_기관상세_단계통합.html). 후속: 확정 뒤 날짜만 고칠 때의 단추·알림 문구와 감사 이름(qa P3). 뒤 묶음: 상태 줄·바로가기, 위원회·이사회 '대상 아님'(DB 073, 사용자 질문 2건).
+- **자세히**: handoff/sessions/2026-11-30_0839_57.md · handoff/agents/qa-verifier/2026-11-30_2159_a3b1d11d.md · 11-27 규격 handoff/agents/design-reviewer/2026-11-27_1643_acaa449e.md

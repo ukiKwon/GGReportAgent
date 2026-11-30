@@ -1049,6 +1049,40 @@
     return t;
   };
 
+  // ── 이사회 일정·결과 칸의 저장 전 입력값 ──
+  // 상세는 통째로 다시 그려지므로(부서별 확인 체크·업로드·저장 실패 등) 고친 값을 담았다가 되살린다.
+  // draft = { key: '건|단계', vals: { 칸 id: 값 } } — find(id)는 요소 또는 null.
+  prep.BOARD_DRAFT_IDS = ['ts-sched-date', 'ts-res-date', 'ts-res-cd', 'ts-res-agenda'];
+  function draftBase(node) {   // 화면을 그릴 때의 값
+    if (!node.options) return str(node.defaultValue);
+    const list = Array.prototype.slice.call(node.options);
+    const def = list.filter(function (o) { return o.defaultSelected; })[0] || list[0];
+    return def ? str(def.value) : '';
+  }
+  // 다시 그리기 전: domKey = 지금 화면에 그려진 '건|단계'. 고친 칸만 담고, 화면에 없는 칸(자료를 다시 읽는 중)은 그대로 둔다.
+  prep.takeBoardDraft = function (find, domKey, draft) {
+    if (!domKey) return draft || null;
+    const vals = Object.assign({}, draft && draft.key === domKey ? draft.vals : {});
+    prep.BOARD_DRAFT_IDS.forEach(function (id) {
+      const node = find(id);
+      if (!node) return;
+      if (str(node.value) !== draftBase(node)) vals[id] = str(node.value);
+      else delete vals[id];
+    });
+    return Object.keys(vals).length ? { key: domKey, vals: vals } : null;
+  };
+  // 다시 그린 뒤: 같은 건·단계면 되살리고(안건 번호 잠금도 의결 결과에 맞춘다), 건·단계가 바뀌었으면 버린다. → 남길 draft
+  prep.putBoardDraft = function (find, key, draft) {
+    if (!draft || draft.key !== key) return null;
+    Object.keys(draft.vals).forEach(function (id) {
+      const node = find(id);
+      if (node) node.value = draft.vals[id];
+    });
+    const cd = find('ts-res-cd'), ag = find('ts-res-agenda');
+    if (cd && ag) ag.disabled = str(cd.value) === 'SCHEDULED';
+    return draft;
+  };
+
   // ════════════════════════════════════════════════════════════════
   // 아래는 DOM 배선 — mount()가 불릴 때만 실행된다(노드 테스트 대상 아님).
   // ════════════════════════════════════════════════════════════════
@@ -1058,7 +1092,8 @@
              seq: 0, listSeq: 0, flash: '', refocus: '', focusTitle: false, withdrawing: false,
              nb: null, nbSeen: '',   // nb: 열린 입찰 없음 팝업 { id, round, rev, sending } · nbSeen: 이미 띄운 건|회차|판정 번호
              view: 'board', fromBoard: false, pendingCase: false, boardName: '',
-             board: null, boardLoading: false, boardSeq: 0, stepIdx: -1, stepAuto: true, markBusy: {}, live: '', sum: null, foldOpen: {}, nextAsk: false, nextBusy: false };   // 구간·단계 화면(preptask.js): board = { row, marks, scope }(제안 준비 현황 표의 그 줄), stepIdx -1 = '지금 할 단계'로 자동   // 제안 준비 현황 표(prepboard.js)가 있을 때: view 'board'(표) | 'case'(같은 자리 상세). fromBoard: 표에서 연 상세
+             board: null, boardLoading: false, boardSeq: 0, stepIdx: -1, stepAuto: true, markBusy: {}, live: '', sum: null, foldOpen: {}, nextAsk: false, nextBusy: false,
+             boardDraft: null, draftDomKey: '' };   // 구간·단계 화면(preptask.js): board = { row, marks, scope }(제안 준비 현황 표의 그 줄), stepIdx -1 = '지금 할 단계'로 자동   // 제안 준비 현황 표(prepboard.js)가 있을 때: view 'board'(표) | 'case'(같은 자리 상세). fromBoard: 표에서 연 상세
   }
   let S = freshState();
   let reqSeq = 0;   // 요청 번호는 S 밖에서 단조 증가 — 계정 전환으로 S가 새로 만들어져도 옛 응답 번호와 겹치지 않는다(seq·listSeq 공용)
@@ -1145,7 +1180,8 @@
     S.boardLoading = false; S.boardSeq = ++reqSeq; S.stepIdx = -1; S.stepAuto = true; S.markBusy = {}; S.live = '';
     S.sum = null; S.foldOpen = {}; S.res = null; S.sc = null;   // 3단계 펼침 내용(기관 정보 요약 응답)·다시 편 과제
     S.mat = null;                    // 7단계 이사회 자료
-    dropScript();                    // 7단계 발표 대본 입력값 — 이 건의 상세를 떠나면 비운다(화면 메모리에만 있다)
+    dropScript();                   // 7단계 발표 대본 입력값 — 이 건의 상세를 떠나면 비운다(화면 메모리에만 있다)
+    dropBoardDraft();
   }
   function boardHooks() {
     const role = myRole();
@@ -1242,9 +1278,11 @@
   function setPerr(text) { el('pp-perr').textContent = text || ''; }
   function clearNotices() { setFlash(''); setPerr(''); }
 
+  function dropBoardDraft() { S.boardDraft = null; S.draftDomKey = ''; }
   function paintCase() {
     const box = el('pp-case');
     const d = S.detail;
+    S.boardDraft = prep.takeBoardDraft(el, S.draftDomKey, S.boardDraft);   // 화면을 갈아 끼우기 전에 담는다
     if (!S.selected || !d) {
       box.setAttribute('aria-busy', 'false');
       box.innerHTML = '<h2 id="pp-case-title" class="sr-only" tabindex="-1">제안 준비 현황</h2><p class="wf-empty">' + esc(T.pick) + '</p>';
@@ -1294,11 +1332,13 @@
         model.noticeFiles = filesOf('NOTICE', { title: '', hint: pt.T.noticeFilesHint, empty: pt.T.noticeFilesEmpty });
       }
       if (curStep.id === 'INST_ANALYSIS') { model.docs = stepDocs(d.view); model.foldOpen = S.foldOpen; model.scoring = stepScoring(d); }
-      if (curStep.id === 'BOARD_DOC' || curStep.result) model.board = stepBoard();
+      if (curStep.id === 'BOARD_DOC') model.board = stepBoard();
       if (curStep.id === 'BOARD_DOC') model.script = S.script && S.script.bid === S.selected ? { line: S.script.line, err: S.script.err } : null;   // [대본 Word 만들기…] 결과 줄
       if (curStep.id === 'BOARD_DOC') model.addFiles = filesOf('BOARD_ADD', { title: '', hint: pt.T.addFilesHint, empty: pt.T.addFilesEmpty });
-      if (curStep.result) model.resFiles = filesOf('BOARD_RES', { title: '', hint: pt.T.resFilesHint, empty: pt.T.resFilesEmpty });
+      if (curStep.id === 'BOARD_DOC') model.resFiles = filesOf('BOARD_RES',{ title: '', hint: pt.T.resFilesHint, empty: pt.T.resFilesEmpty });
       box.innerHTML = pt.caseHtml(model);
+      S.draftDomKey = S.selected + '|' + curStep.id;
+      S.boardDraft = prep.putBoardDraft(el, S.draftDomKey, S.boardDraft);
       if (S.live) { const lv = el('ts-live'); if (lv) lv.textContent = S.live; S.live = ''; }
     } else {
       box.innerHTML = prep.caseHtml(model);
@@ -1617,6 +1657,7 @@
         S.res = { busy: false, err: msg || T.errResult }; S.refocus = sel; paintCase(); return;
       }
       S.res = null; S.mat = null;   // 자료를 다시 읽는다
+      dropBoardDraft();             // 저장한 값이므로 되살리지 않는다
       setFlash(sched ? T.okSched : T.okResult);
       S.refocus = sel; paintCase();
     }).catch(function () {
@@ -1703,7 +1744,7 @@
     if (!S.nextAsk || S.nextBusy) return;
     S.nextAsk = false;
     const box = el('pp-modal'); box.style.display = 'none'; box.innerHTML = '';
-    const d = el('ts-sched-date');
+    const d = el('ts-sched-date') || el('ts-res-date');   // 자료가 확정된 뒤에는 날짜 칸이 결과 폼에 있다
     if (d) { d.focus(); if (d.scrollIntoView) d.scrollIntoView({ block: 'center' }); }
     else { const b = el('pp-case').querySelector('[data-act="ts-next"]'); if (b) b.focus(); }
   }
