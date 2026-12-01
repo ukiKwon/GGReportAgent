@@ -182,7 +182,7 @@
     secDoc: '이사회 자료 준비',
     secSched: '이사회 일정·결과',
     secAdd: '이사회 추가 자료 등록',
-    secScript: '이사회 발표 대본',
+    secScript: '이사회 발표 자료 생성',
     secResDoc: '이사회 결과 문서 보관',
     secMarks: '부서별 확인',
     schedNone: '아직 등록한 이사회 일정이 없습니다.',

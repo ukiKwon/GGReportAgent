@@ -777,7 +777,7 @@ test('4단계 파일 표: 열은 파일명·상태·개인정보 검사·담당�
 test('7단계 이사회 개최 준비 및 결과: 구획 6개 순서, 확정 전에는 일정 칸', function () {
   const base = { state: 'ok', id: 12, statusName: '작성 중', snapNo: 4, confirmed: false, html: 'x', resultCd: '', meeting: '', canResult: false, canMeeting: true };
   const h = pt.bodyHtml(model(view('IN_PROGRESS'), idxOf('BOARD_DOC'), { board: base, addFiles: '<div class="pp-files" data-kind="BOARD_ADD"></div>' }));
-  const at = ['>이사회 자료 준비</h4>', '>이사회 추가 자료 등록</h4>', '>이사회 발표 대본</h4>', '>이사회 일정·결과</h4>', '>이사회 결과 문서 보관</h4>', '>부서별 확인</h4>'].map(function (x) { return h.indexOf(x); });
+  const at = ['>이사회 자료 준비</h4>', '>이사회 추가 자료 등록</h4>', '>이사회 발표 자료 생성</h4>', '>이사회 일정·결과</h4>', '>이사회 결과 문서 보관</h4>', '>부서별 확인</h4>'].map(function (x) { return h.indexOf(x); });
   assert.ok(at.every(function (x, k) { return x > 0 && (k === 0 || x > at[k - 1]); }));
   assert.strictEqual((h.match(/<h4 class="ts-sec-h">/g) || []).length, 6);
   assert.ok(/<h3 class="ts-step-title"[^>]*>이사회 개최 준비 및 결과<\/h3>/.test(h));
@@ -804,7 +804,7 @@ test('7단계 이사회 개최 준비 및 결과: 구획 6개 순서, 확정 전
   assert.ok(/mat\.itemUrl\(sm\.d\.material_id\) \+ '\/meeting-date'/.test(PREP_SRC) && /JSON\.stringify\(\{ meeting_date: date \}\)/.test(PREP_SRC));
   assert.ok(/canMeeting: !!\(d\.viewer && d\.viewer\.can_set_meeting === true\)/.test(PREP_SRC));
   // 발표 대본 자리: '샘플 필요!' 상자가 아니라 [대본 Word 만들기…] 구간(NEXT 113 ⑤)
-  const sc = h.slice(h.indexOf('>이사회 발표 대본</h4>'));
+  const sc = h.slice(h.indexOf('>이사회 발표 자료 생성</h4>'));
   assert.ok(sc.indexOf('샘플 필요!') < 0 && sc.indexOf('class="ts-need"') < 0 && SRC.indexOf('needScript') < 0);
   assert.ok(/<button type="button" data-act="script-open">대본 Word 만들기…<\/button>/.test(sc));
 });
