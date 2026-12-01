@@ -10,7 +10,10 @@ import com.kbstar.kgi.ggreport.web.support.Pii;
 import com.kbstar.kgi.ggreport.web.support.ScoringTable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Condition;
+import org.springframework.context.annotation.ConditionContext;
+import org.springframework.context.annotation.Conditional;
+import org.springframework.core.type.AnnotatedTypeMetadata;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -51,8 +54,20 @@ import java.util.regex.Pattern;
  * 로그·감사·접근 이력에 파일 이름·본문을 싣지 않는다(첨부 번호만).
  */
 @Service
-@ConditionalOnProperty(prefix = "ggreport.llm.ollama", name = "notice-enabled", havingValue = "true")
+@Conditional(AttachNoticeBasisSource.NoticeEnabledCondition.class)
 public class AttachNoticeBasisSource implements NoticeBasisSource {
+
+    /**
+     * notice-enabled 값의 앞뒤 공백·탭을 지운 뒤 비교한다. {@code @ConditionalOnProperty} 는 {@code "true "} 를 true 로 보지 않아
+     * (boolean 바인딩인 OllamaProperties.noticeEnabled 와 어긋남) 빈이 안 생겼다. 대소문자는 구분하지 않는다.
+     */
+    static class NoticeEnabledCondition implements Condition {
+        @Override
+        public boolean matches(ConditionContext context, AnnotatedTypeMetadata metadata) {
+            String v = context.getEnvironment().getProperty("ggreport.llm.ollama.notice-enabled", "");
+            return "true".equalsIgnoreCase(v.trim());
+        }
+    }
 
     private static final Logger LOG = LoggerFactory.getLogger(AttachNoticeBasisSource.class);
     static final String KIND_NOTICE = "NOTICE";

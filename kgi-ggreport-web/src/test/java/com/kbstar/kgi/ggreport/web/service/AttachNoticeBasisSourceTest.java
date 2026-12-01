@@ -41,6 +41,34 @@ public class AttachNoticeBasisSourceTest {
     private static final String BID = "b-notice-1";
     private static final String EMP = "3361829";
 
+    private static boolean noticeCondition(String value) {
+        org.springframework.core.env.StandardEnvironment env = new org.springframework.core.env.StandardEnvironment();
+        if (value != null) {
+            java.util.Map<String, Object> m = new java.util.HashMap<String, Object>();
+            m.put("ggreport.llm.ollama.notice-enabled", value);
+            env.getPropertySources().addFirst(new org.springframework.core.env.MapPropertySource("t", m));
+        }
+        org.springframework.context.annotation.ConditionContext ctx = mock(org.springframework.context.annotation.ConditionContext.class);
+        when(ctx.getEnvironment()).thenReturn(env);
+        return new AttachNoticeBasisSource.NoticeEnabledCondition().matches(ctx, null);
+    }
+
+    @Test
+    public void 조건_공백탭_대소문자가_섞인_true도_켜진다() {
+        assertTrue(noticeCondition("true"));
+        assertTrue(noticeCondition("true "));
+        assertTrue(noticeCondition("true\t"));
+        assertTrue(noticeCondition(" TRUE "));
+    }
+
+    @Test
+    public void 조건_false_빈값_없음은_꺼진다() {
+        assertFalse(noticeCondition("false"));
+        assertFalse(noticeCondition(""));
+        assertFalse(noticeCondition("  "));
+        assertFalse(noticeCondition(null));
+    }
+
     @Rule
     public TemporaryFolder tmp = new TemporaryFolder();
 
