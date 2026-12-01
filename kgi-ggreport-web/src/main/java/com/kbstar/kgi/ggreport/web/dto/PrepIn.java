@@ -97,13 +97,16 @@ public class PrepIn {
     // ── 11단계 제출서류(NEXT 133) — 전역 SNAKE_CASE(kind_cd·base_rev·item_ids·attach_id). 부수(copies)는 Object 로 받아 서비스가 정수만 허용한다
     //    (Jackson 이 3.5 를 3 으로 깎지 않게). 작성자·사번·상태·시각은 받지 않는다(서버가 정한다).
 
-    /** {@code POST …/prep/submit-docs/items} — 서류 이름 여러 줄(줄바꿈으로 나눔) + 같은 구분·부수·비고. */
+    /** {@code POST …/prep/submit-docs/items} — 서류 이름 여러 줄(줄바꿈으로 나눔) + 같은 구분·부수·비고. 해당 없음(NA)이면 na_reason_cd 필수(076). */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class DocAdd {
         private String lines;
         private String kindCd;
         private Object copies;
         private String memo;
+        private String naReasonCd;   // 076 — kind_cd=NA 이면 필수(PREP_DOC_NA_REASON 코드), 아니면 비우거나 보내지 않는다
+        public String getNaReasonCd() { return naReasonCd; }
+        public void setNaReasonCd(String v) { this.naReasonCd = v; }
 
         public String getLines() { return lines; }
         public void setLines(String v) { this.lines = v; }
@@ -115,7 +118,7 @@ public class PrepIn {
         public void setMemo(String v) { this.memo = v; }
     }
 
-    /** {@code PUT …/prep/submit-docs/items/{itemId}} — 이름·구분·부수·비고·위치(1..N) 수정. baseRev 는 화면이 본 항목 판 번호. */
+    /** {@code PUT …/prep/submit-docs/items/{itemId}} — 이름·구분·부수·비고·위치(1..N) 수정. baseRev 는 화면이 본 항목 판 번호. 해당 없음(NA)이면 na_reason_cd 필수(076). */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class DocEdit {
         private Integer baseRev;
@@ -124,6 +127,9 @@ public class PrepIn {
         private Object copies;
         private String memo;
         private Integer position;
+        private String naReasonCd;   // 076 — kind_cd=NA 이면 필수(PREP_DOC_NA_REASON 코드), 아니면 비우거나 보내지 않는다
+        public String getNaReasonCd() { return naReasonCd; }
+        public void setNaReasonCd(String v) { this.naReasonCd = v; }
 
         public Integer getBaseRev() { return baseRev; }
         public void setBaseRev(Integer v) { this.baseRev = v; }

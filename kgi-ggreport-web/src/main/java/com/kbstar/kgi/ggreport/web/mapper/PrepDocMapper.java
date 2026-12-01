@@ -1,5 +1,6 @@
 package com.kbstar.kgi.ggreport.web.mapper;
 
+import com.kbstar.kgi.ggreport.web.domain.BankContractCode;
 import com.kbstar.kgi.ggreport.web.domain.BidPrepDocItem;
 import com.kbstar.kgi.ggreport.web.domain.PrepDocCount;
 import org.apache.ibatis.annotations.Mapper;
@@ -8,7 +9,7 @@ import org.apache.ibatis.annotations.Param;
 import java.util.List;
 
 /**
- * BID_PREP_DOC_ITEM (069·075) — 11단계 제출서류 체크리스트(NEXT 133, 사용자 11-29). BID_PREP_DOC_LINK(070)는 더 읽지 않는다(행은 남긴다). 행을 지우지 않는다 — 삭제는 VALID_YN=0.
+ * BID_PREP_DOC_ITEM (069·075·076) — 11단계 제출서류 체크리스트(NEXT 133, 사용자 11-29). BID_PREP_DOC_LINK(070)는 더 읽지 않는다(행은 남긴다). 행을 지우지 않는다 — 삭제는 VALID_YN=0.
  * 쓰기 경로는 모두 BID_PREP 행 잠금(PrepMapper.selectStateForUpdate)을 먼저 잡고, 그 뒤 읽기는 {@code …ForUpdate}(최신 커밋 값을 읽는 잠금 읽기)나
  * flushCache 읽기만 쓴다(MySQL 반복 읽기 스냅샷이 옛 값을 보여 주지 않게, security 11-29 C8).
  */
@@ -30,10 +31,10 @@ public interface PrepDocMapper {
     /** 항목 추가 — 생성된 번호가 {@code i.itemId} 로 채워진다. */
     int insertItem(BidPrepDocItem i);
 
-    /** 항목 수정(이름·구분·부수·비고·위치) — REV_NO=baseRev 이고 살아 있을 때만, REV_NO+1. 0행이면 낡은 판(409 STALE). */
+    /** 항목 수정(이름·구분·해당 없음 사유·부수·비고·위치) — REV_NO=baseRev 이고 살아 있을 때만, REV_NO+1. naReasonCd 는 서비스가 계산한 최종값(NA 가 아니면 null). 0행이면 낡은 판(409 STALE). */
     int updateItem(@Param("bidCaseId") String bidCaseId, @Param("itemId") Long itemId, @Param("baseRev") int baseRev,
-                   @Param("name") String name, @Param("kindCd") String kindCd, @Param("copies") Integer copies,
-                   @Param("memo") String memo, @Param("sortNo") int sortNo, @Param("uncheck") boolean uncheck,
+                   @Param("name") String name, @Param("kindCd") String kindCd, @Param("naReasonCd") String naReasonCd,
+                   @Param("copies") Integer copies, @Param("memo") String memo, @Param("sortNo") int sortNo, @Param("uncheck") boolean uncheck,
                    @Param("emp") String emp, @Param("verified") int verified, @Param("now") String now);
 
     /** 위치만 바꾼다(다른 항목의 REV_NO 는 올리지 않는다). */
@@ -52,4 +53,13 @@ public interface PrepDocMapper {
 
     /** selectDocCounts 의 건 하나 판(같은 SQL + 건 조건). 항목이 없으면 null. */
     PrepDocCount selectDocCount(@Param("bidCaseId") String bidCaseId);
+
+    /** 고를 수 있는 코드(ENABLED=1) — SORT_NO, CODE 순. 해당 없음 사유 고르기 목록(na_reasons). */
+    List<BankContractCode> selectCodes(@Param("group") String group);
+
+    /** 그룹의 모든 코드(꺼진 것 포함) — 저장된 사유의 표시명(na_reason_name)용. */
+    List<BankContractCode> selectCodeNames(@Param("group") String group);
+
+    /** ENABLED=1 인 코드면 1 — 새로 고르는 사유 검사. */
+    int countEnabledCode(@Param("group") String group, @Param("code") String code);
 }

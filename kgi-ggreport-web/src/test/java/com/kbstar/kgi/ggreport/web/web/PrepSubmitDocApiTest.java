@@ -41,7 +41,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /**
- * NEXT 133 11단계 제출서류 서버(069~071·075) — 목록·추가·수정·삭제·준비됨 체크(파일 올리기 없음, 사용자 11-29)·권한 순서·감사·이력 공개 범위.
+ * NEXT 133 11단계 제출서류 서버(069~071·075·076) — 목록·추가·수정·삭제·준비됨 체크(파일 올리기 없음, 사용자 11-29)·권한 순서·감사·이력 공개 범위.
  * 시드: 영업팀원 3918264·3361829·7742059·2189346 의 팀장 5047192, 팀원 없는 다른 팀 영업팀장 5640327, 영업부장 2674805, 디자이너 7130526.
  * 시험 트랜잭션이 하나라 서비스가 던진 오류 앞에서 쓴 행은 롤백되지 않는다 — 실패 케이스는 그 앞에서 쓴 것이 없는 순서로만 단언한다.
  * 남은 첨부·옛 짝 시험은 BID_PREP_ATTACH·BID_PREP_DOC_LINK 행을 직접 넣는다(디스크 파일 없음). 직접 넣은 뒤에는 MyBatis 캐시를 비운다(flushCache).
@@ -185,7 +185,11 @@ public class PrepSubmitDocApiTest {
     }
 
     private MvcResult add(String bid, String emp, String lines, String kind) throws Exception {
-        return addRaw(bid, emp, OM.createObjectNode().put("lines", lines).put("kind_cd", kind).toString());
+        ObjectNode n = OM.createObjectNode().put("lines", lines).put("kind_cd", kind);
+        if ("NA".equals(kind)) {
+            n.put("na_reason_cd", "01");
+        }
+        return addRaw(bid, emp, n.toString());
     }
 
     private long[] addOk(String bid, String lines, String kind) throws Exception {
@@ -210,6 +214,9 @@ public class PrepSubmitDocApiTest {
         }
         n.put("name", name);
         n.put("kind_cd", kind);
+        if ("NA".equals(kind)) {
+            n.put("na_reason_cd", "01");
+        }
         if (copies == null) {
             n.putNull("copies");
         } else {
@@ -362,6 +369,12 @@ public class PrepSubmitDocApiTest {
         assertFalse(s.path("all_ready").asBoolean());
         assertEquals(50, v.path("limits").path("max_items").asInt());
         assertEquals(50, v.path("limits").path("items_left").asInt());
+        JsonNode rs = v.path("na_reasons");
+        assertEquals(2, rs.size());
+        assertEquals("01", rs.get(0).path("code").asText());
+        assertEquals("제출 예외", rs.get(0).path("name").asText());
+        assertEquals("02", rs.get(1).path("code").asText());
+        assertEquals("자료 없음", rs.get(1).path("name").asText());
         for (String k : new String[]{"attach_max", "attach_left", "attach_mb_left"}) {
             assertTrue(k, v.path("limits").path(k).isMissingNode());
         }
@@ -414,8 +427,11 @@ public class PrepSubmitDocApiTest {
         assertEquals(1, it.path("rev_no").asInt());
         assertEquals("MISSING", it.path("status").asText());
         assertFalse(it.path("checked").asBoolean());
-        assertTrue(it.path("checked_by").isNull());
-        assertTrue(it.path("checked_at").isNull());
+        for (String k : new String[]{"checked_by", "checked_at", "checked_emp_verified"}) {
+            assertTrue(k, it.path(k).isMissingNode());
+        }
+        assertTrue(it.path("na_reason_cd").isNull());
+        assertTrue(it.path("na_reason_name").isNull());
         for (String k : new String[]{"files", "voided_files", "del_void_count", "del_keep_count"}) {
             assertTrue(k, it.path(k).isMissingNode());
         }
@@ -920,8 +936,9 @@ public class PrepSubmitDocApiTest {
         JsonNode it = v.path("item");
         assertEquals("READY", it.path("status").asText());
         assertTrue(it.path("checked").asBoolean());
-        assertEquals(MEMBER2, it.path("checked_by").path("emp_no").asText());
-        assertTrue(it.path("checked_at").isTextual());
+        assertTrue(it.path("checked_by").isMissingNode());
+        assertTrue(it.path("checked_at").isMissingNode());
+        assertTrue(it.path("checked_emp_verified").isMissingNode());
         assertEquals(2, it.path("rev_no").asInt());
         assertEquals(1, v.path("summary").path("req_ready").asInt());
         assertTrue(it.path("files").isMissingNode());
@@ -942,8 +959,9 @@ public class PrepSubmitDocApiTest {
         JsonNode it = v.path("item");
         assertEquals("MISSING", it.path("status").asText());
         assertFalse(it.path("checked").asBoolean());
-        assertTrue(it.path("checked_by").isNull());
-        assertTrue(it.path("checked_at").isNull());
+        assertTrue(it.path("checked_by").isMissingNode());
+        assertTrue(it.path("checked_at").isMissingNode());
+        assertTrue(it.path("checked_emp_verified").isMissingNode());
         assertEquals(3, it.path("rev_no").asInt());
         assertEquals(0, count("SELECT CHECKED_YN FROM BID_PREP_DOC_ITEM WHERE ITEM_ID=?", id));
         assertEquals(MEMBER2, jdbc.queryForObject("SELECT CHECKED_BY FROM BID_PREP_DOC_ITEM WHERE ITEM_ID=?", String.class, id));   // 마지막으로 바꾼 사람
@@ -1134,6 +1152,246 @@ public class PrepSubmitDocApiTest {
         }
         for (String emp : new String[]{LEAD, HEAD}) {
             assertEquals(emp, "#1 가상체크서류이름", events(bid, emp, "DOC_CHECK").get(0).path("reason").asText());
+        }
+    }
+
+    // ── 076 해당 없음 사유 ───────────────────────────────────────────
+
+    private String lastEditReason(String bid) {
+        return jdbc.queryForList("SELECT REASON FROM BID_PREP_LOG WHERE BID_CASE_ID=? AND EVENT_CD='DOC_EDIT' ORDER BY LOG_ID DESC", String.class, bid).get(0);
+    }
+
+    private void setReasonEnabled(String code, int enabled) throws Exception {
+        jdbc.update("UPDATE COMMON_CODE SET ENABLED=? WHERE CODE_GROUP='PREP_DOC_NA_REASON' AND CODE=?", enabled, code);
+        flushCache();
+    }
+
+    private static String naBody(String reasonJson) {
+        return "{\"lines\":\"서류\",\"kind_cd\":\"NA\"" + (reasonJson == null ? "" : ",\"na_reason_cd\":" + reasonJson) + "}";
+    }
+
+    @Test
+    public void 해당_없음_추가는_사유가_필수이고_모르는_코드와_꺼진_코드는_400이다() throws Exception {
+        String bid = opened();
+        setReasonEnabled("02", 0);
+        for (String v : new String[]{null, "\"\"", "\"  \"", "\"99\"", "\"01'--\"", "\"0123456789A\"", "1", "\"02\""}) {
+            MvcResult r = addRaw(bid, MEMBER2, naBody(v));
+            assertEquals(String.valueOf(v), 400, r.getResponse().getStatus());
+            assertEquals(String.valueOf(v), "BAD_VALUE", code(json(r)));
+            assertFalse(String.valueOf(v), text(r).contains("99"));
+        }
+        assertEquals(0, aliveItems(bid));
+    }
+
+    // security 12-01 — 형식이 어긋난 값(JSON 불리언·배열·객체·소문자·전각)은 전부 400
+    @Test
+    public void 사유_코드가_불리언_배열_객체_소문자_전각이면_400이다() throws Exception {
+        String bid = opened();
+        for (String v : new String[]{"true", "[]", "{}", "\"o1\"", "\"０１\""}) {
+            MvcResult r = addRaw(bid, MEMBER2, naBody(v));
+            assertEquals(String.valueOf(v), 400, r.getResponse().getStatus());
+        }
+        assertEquals(0, aliveItems(bid));
+        long id = addOne(bid, "서류A", "NA");   // 사유 01 로 한 건 만들고 수정에서도 같은 값들을 막는다
+        for (String v : new String[]{"true", "[]", "{}", "\"o1\"", "\"０１\""}) {
+            String body = "{\"base_rev\":1,\"name\":\"서류A\",\"kind_cd\":\"NA\",\"na_reason_cd\":" + v + "}";
+            assertEquals(String.valueOf(v), 400, editRaw(bid, MEMBER2, id, body).getResponse().getStatus());
+        }
+        assertEquals(1, count("SELECT REV_NO FROM BID_PREP_DOC_ITEM WHERE ITEM_ID=?", id));
+    }
+
+    @Test
+    public void 해당_없음이_아닌_서류에_사유를_보내면_400이고_빈_문자열은_받는다() throws Exception {
+        String bid = opened();
+        MvcResult bad = addRaw(bid, MEMBER2, "{\"lines\":\"서류\",\"kind_cd\":\"REQ\",\"na_reason_cd\":\"01\"}");
+        assertEquals(text(bad), 400, bad.getResponse().getStatus());
+        assertEquals(0, aliveItems(bid));
+        assertEquals(201, addRaw(bid, MEMBER2, "{\"lines\":\"서류1\",\"kind_cd\":\"REQ\",\"na_reason_cd\":\"\"}").getResponse().getStatus());
+        assertEquals(201, addRaw(bid, MEMBER2, "{\"lines\":\"서류2\",\"kind_cd\":\"OPT\"}").getResponse().getStatus());
+        assertEquals(2, count("SELECT COUNT(*) FROM BID_PREP_DOC_ITEM WHERE BID_CASE_ID=? AND NA_REASON_CD IS NULL", bid));
+    }
+
+    @Test
+    public void 해당_없음_추가는_사유_코드와_이름이_목록에_실리고_이력에_코드가_남는다() throws Exception {
+        String bid = opened();
+        MvcResult r = addRaw(bid, MEMBER2, "{\"lines\":\"서류\",\"kind_cd\":\"NA\",\"na_reason_cd\":\"02\"}");
+        assertEquals(text(r), 201, r.getResponse().getStatus());
+        JsonNode a = json(r).path("added").get(0);
+        long id = a.path("item_id").asLong();
+        assertEquals("02", a.path("na_reason_cd").asText());
+        assertEquals("자료 없음", a.path("na_reason_name").asText());
+        assertEquals("02", jdbc.queryForObject("SELECT NA_REASON_CD FROM BID_PREP_DOC_ITEM WHERE ITEM_ID=?", String.class, id));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_LOG WHERE BID_CASE_ID=? AND EVENT_CD='DOC_ADD' AND REASON=?", bid, "#" + id + " 서류, 사유: 02"));
+    }
+
+    @Test
+    public void 코드표에_행을_더하면_서버_수정_없이_고를_수_있다() throws Exception {
+        String bid = opened();
+        jdbc.update("INSERT INTO COMMON_CODE (CODE_GROUP, CODE, CODE_NAME, SORT_NO, ENABLED, UPDATED_AT) VALUES ('PREP_DOC_NA_REASON', '03', '가상 사유', 3, 1, '2026-11-29T00:00:00+09:00')");
+        flushCache();
+        JsonNode rs = list(bid, MEMBER2).path("na_reasons");
+        assertEquals(3, rs.size());
+        assertEquals("03", rs.get(2).path("code").asText());
+        assertEquals(201, addRaw(bid, MEMBER2, naBody("\"03\"")).getResponse().getStatus());
+    }
+
+    // security 12-01 — 형식에 안 맞는 코드표 행은 고르면 400 이라 고르기 목록에서 뺀다
+    @Test
+    public void 형식에_안_맞는_코드표_행은_고르기_목록에_없다() throws Exception {
+        String bid = opened();
+        jdbc.update("INSERT INTO COMMON_CODE (CODE_GROUP, CODE, CODE_NAME, SORT_NO, ENABLED, UPDATED_AT) VALUES ('PREP_DOC_NA_REASON', 'abc', '소문자 코드', 3, 1, '2026-11-29T00:00:00+09:00')");
+        jdbc.update("INSERT INTO COMMON_CODE (CODE_GROUP, CODE, CODE_NAME, SORT_NO, ENABLED, UPDATED_AT) VALUES ('PREP_DOC_NA_REASON', 'ABCDEFGHIJK', '열한 자', 4, 1, '2026-11-29T00:00:00+09:00')");
+        flushCache();
+        JsonNode rs = list(bid, MEMBER2).path("na_reasons");
+        assertEquals(2, rs.size());
+        assertEquals("01", rs.get(0).path("code").asText());
+        assertEquals("02", rs.get(1).path("code").asText());
+    }
+
+    @Test
+    public void 꺼진_사유는_고르기_목록에서_빠지지만_저장된_항목의_이름은_보인다() throws Exception {
+        String bid = opened();
+        long id = addOne(bid, "서류", "NA");   // 01
+        assertEquals(201, addRaw(bid, MEMBER2, "{\"lines\":\"서류B\",\"kind_cd\":\"NA\",\"na_reason_cd\":\"02\"}").getResponse().getStatus());
+        setReasonEnabled("02", 0);
+        JsonNode l = list(bid, MEMBER2);
+        assertEquals(1, l.path("na_reasons").size());
+        assertEquals("01", l.path("na_reasons").get(0).path("code").asText());
+        JsonNode b = null;
+        for (JsonNode it : l.path("items")) {
+            if ("서류B".equals(it.path("name").asText())) {
+                b = it;
+            }
+        }
+        assertEquals("02", b.path("na_reason_cd").asText());
+        assertEquals("자료 없음", b.path("na_reason_name").asText());
+        assertEquals("01", itemOf(l, id).path("na_reason_cd").asText());
+    }
+
+    @Test
+    public void 저장된_사유가_꺼져도_그대로_두는_수정은_되고_꺼진_사유로_바꾸는_수정은_400이다() throws Exception {
+        String bid = opened();
+        long keep = addOne(bid, "서류A", "NA");
+        long other = addOne(bid, "서류B", "NA");
+        MvcResult up = editRaw(bid, MEMBER2, keep, "{\"base_rev\":1,\"name\":\"서류A\",\"kind_cd\":\"NA\",\"na_reason_cd\":\"02\"}");
+        assertEquals(text(up), 200, up.getResponse().getStatus());
+        setReasonEnabled("02", 0);
+        MvcResult same = editRaw(bid, MEMBER2, keep, "{\"base_rev\":2,\"name\":\"서류A\",\"kind_cd\":\"NA\",\"na_reason_cd\":\"02\",\"memo\":\"참고\"}");
+        assertEquals(text(same), 200, same.getResponse().getStatus());
+        assertEquals(3, json(same).path("item").path("rev_no").asInt());
+        MvcResult swap = editRaw(bid, MEMBER2, other, "{\"base_rev\":1,\"name\":\"서류B\",\"kind_cd\":\"NA\",\"na_reason_cd\":\"02\"}");
+        assertEquals(text(swap), 400, swap.getResponse().getStatus());
+        assertEquals("01", jdbc.queryForObject("SELECT NA_REASON_CD FROM BID_PREP_DOC_ITEM WHERE ITEM_ID=?", String.class, other));
+    }
+
+    @Test
+    public void 구분을_NA에서_바꾸면_사유가_지워지고_이력에_구분_사유가_남는다() throws Exception {
+        String bid = opened();
+        long id = addOne(bid, "서류", "NA");
+        MvcResult r = editRaw(bid, MEMBER2, id, editBody(1, "서류", "REQ", null, null, null));
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertTrue(json(r).path("item").path("na_reason_cd").isNull());
+        assertNull(jdbc.queryForObject("SELECT NA_REASON_CD FROM BID_PREP_DOC_ITEM WHERE ITEM_ID=?", String.class, id));
+        assertEquals("#" + id + " 바뀐 칸: 구분·사유, 사유: 01→없음", lastEditReason(bid));
+    }
+
+    @Test
+    public void 사유만_바꾸면_바뀐_칸_사유로_남고_rev가_오른다() throws Exception {
+        String bid = opened();
+        long id = addOne(bid, "서류", "NA");
+        MvcResult r = editRaw(bid, MEMBER2, id, "{\"base_rev\":1,\"name\":\"서류\",\"kind_cd\":\"NA\",\"na_reason_cd\":\"02\"}");
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertEquals(2, json(r).path("item").path("rev_no").asInt());
+        assertEquals("#" + id + " 바뀐 칸: 사유, 사유: 01→02", lastEditReason(bid));
+    }
+
+    // security 12-01 — 이력 사유는 200자에서 잘린다: 사유 코드가 이름 앞에 와서 긴 이름에도 잘려 나가지 않는다
+    @Test
+    public void 긴_이름과_사유를_같이_바꿔도_사유_코드는_이력에_남는다() throws Exception {
+        String bid = opened();
+        long id = addOne(bid, repeat("가", 100), "NA");
+        MvcResult r = editRaw(bid, MEMBER2, id, "{\"base_rev\":1,\"name\":\"" + repeat("나", 100) + "\",\"kind_cd\":\"NA\",\"na_reason_cd\":\"02\"}");
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        String reason = lastEditReason(bid);
+        assertTrue(reason, reason.startsWith("#" + id + " 바뀐 칸: 이름·사유, 사유: 01→02, 이름: "));
+        assertTrue(reason, reason.codePointCount(0, reason.length()) <= 200);
+    }
+
+    @Test
+    public void NA로_바꾸면서_사유가_없으면_400이고_아무것도_바뀌지_않는다() throws Exception {
+        String bid = opened();
+        long id = addOne(bid, "서류", "REQ");
+        MvcResult r = editRaw(bid, MEMBER2, id, "{\"base_rev\":1,\"name\":\"서류\",\"kind_cd\":\"NA\"}");
+        assertEquals(text(r), 400, r.getResponse().getStatus());
+        assertEquals("BAD_VALUE", code(json(r)));
+        assertEquals("REQ", jdbc.queryForObject("SELECT KIND_CD FROM BID_PREP_DOC_ITEM WHERE ITEM_ID=?", String.class, id));
+        assertEquals(1, count("SELECT REV_NO FROM BID_PREP_DOC_ITEM WHERE ITEM_ID=?", id));
+    }
+
+    @Test
+    public void 사유가_없는_옛_NA_항목은_사유_미입력으로_보이고_체크는_되며_고치려면_사유가_필요하다() throws Exception {
+        String bid = opened();
+        long id = addOne(bid, "서류", "REQ");
+        jdbc.update("UPDATE BID_PREP_DOC_ITEM SET KIND_CD='NA' WHERE ITEM_ID=?", id);   // 076 이전 행 흉내
+        flushCache();
+        JsonNode it = itemOf(list(bid, MEMBER2), id);
+        assertEquals("NA", it.path("kind_cd").asText());
+        assertTrue(it.path("na_reason_cd").isNull());
+        assertTrue(it.path("na_reason_name").isNull());
+        assertEquals(200, checkRaw(bid, MEMBER2, id, "{\"base_rev\":1,\"checked\":true}").getResponse().getStatus());
+        MvcResult noReason = editRaw(bid, MEMBER2, id, "{\"base_rev\":2,\"name\":\"서류\",\"kind_cd\":\"NA\",\"memo\":\"참고\"}");
+        assertEquals(text(noReason), 400, noReason.getResponse().getStatus());
+        MvcResult ok = editRaw(bid, MEMBER2, id, "{\"base_rev\":2,\"name\":\"서류\",\"kind_cd\":\"NA\",\"na_reason_cd\":\"01\"}");
+        assertEquals(text(ok), 200, ok.getResponse().getStatus());
+        assertTrue(lastEditReason(bid), lastEditReason(bid).contains("사유: 없음→01"));
+    }
+
+    @Test
+    public void 쓰기_응답_어디에도_체크한_사람이_없다() throws Exception {
+        String bid = opened();
+        MvcResult a = add(bid, MEMBER2, "서류", "REQ");
+        long id = json(a).path("added").get(0).path("item_id").asLong();
+        MvcResult c = checkRaw(bid, MEMBER2, id, "{\"base_rev\":1,\"checked\":true}");
+        MvcResult e = editRaw(bid, MEMBER2, id, editBody(2, "서류", "OPT", null, null, null));
+        MvcResult d = delRaw(bid, MEMBER2, id, "{\"base_rev\":3}");
+        for (MvcResult r : new MvcResult[]{a, c, e, d}) {
+            String t = text(r);
+            assertEquals(t, 200 + (r == a ? 1 : 0), r.getResponse().getStatus());
+            for (String k : new String[]{"checked_by", "checked_at", "checked_emp_verified"}) {
+                assertFalse(k + " " + t, t.contains(k));
+            }
+        }
+        assertEquals(MEMBER2, jdbc.queryForObject("SELECT CHECKED_BY FROM BID_PREP_DOC_ITEM WHERE ITEM_ID=?", String.class, id));
+    }
+
+    // security 12-01 — 영업팀장(열람만)의 목록에도 체크한 사람 키가 없다
+    @Test
+    public void 영업팀장_목록_응답에도_체크한_사람_키가_없다() throws Exception {
+        String bid = opened();
+        long id = addOne(bid, "서류", "REQ");
+        checkOk(bid, id, 1, true);
+        for (String emp : new String[]{LEAD, HEAD}) {
+            MvcResult r = getList(bid, emp);
+            assertEquals(emp, 200, r.getResponse().getStatus());
+            JsonNode it = itemOf(json(r), id);
+            assertTrue(emp, it.path("checked").asBoolean());
+            for (String k : new String[]{"checked_by", "checked_at", "checked_emp_verified"}) {
+                assertTrue(emp + " " + k, it.path(k).isMissingNode());
+                assertFalse(emp + " " + k, text(r).contains(k));
+            }
+        }
+    }
+
+    // security 12-01 — 응답에서는 뺐지만 이력(기록)에는 체크한 사람 사번이 남는다(사용자 결정 '이력 표시는 유지')
+    @Test
+    public void 체크_뒤_이력_응답에는_행위자_사번이_남는다() throws Exception {
+        String bid = opened();
+        long id = addOne(bid, "체크서류", "REQ");
+        checkOk(bid, id, 1, true);
+        for (String emp : new String[]{MEMBER2, LEAD, HEAD}) {
+            List<JsonNode> on = events(bid, emp, "DOC_CHECK");
+            assertEquals(emp, 1, on.size());
+            assertEquals(emp, MEMBER2, on.get(0).path("actor_emp_no").asText());
         }
     }
 

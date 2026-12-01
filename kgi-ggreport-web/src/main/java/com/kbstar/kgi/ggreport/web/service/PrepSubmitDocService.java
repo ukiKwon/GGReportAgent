@@ -1,5 +1,6 @@
 package com.kbstar.kgi.ggreport.web.service;
 
+import com.kbstar.kgi.ggreport.web.domain.BankContractCode;
 import com.kbstar.kgi.ggreport.web.domain.BidPrep;
 import com.kbstar.kgi.ggreport.web.domain.BidPrepDocItem;
 import com.kbstar.kgi.ggreport.web.domain.PrepDocCount;
@@ -7,7 +8,6 @@ import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.dto.PrepIn;
 import com.kbstar.kgi.ggreport.web.mapper.PrepDocMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
-import com.kbstar.kgi.ggreport.web.mapper.SysUserMapper;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
 import com.kbstar.kgi.ggreport.web.support.Times;
 import com.kbstar.kgi.ggreport.web.web.Actor;
@@ -38,6 +38,8 @@ import java.util.regex.Pattern;
  * 같은 건의 모든 쓰기는 BID_PREP 행 FOR UPDATE 로 줄을 세우고(첨부 올리기·삭제와 같은 잠금), 그 뒤 읽기는 잠금 읽기·flushCache 읽기만 쓴다(C8).
  * 성공 감사 줄(BID_PREP_ACT)은 이 서비스가 같은 트랜잭션에서 쓴다(C6 — 감사가 실패하면 쓰기 전체가 되돌아가 500). 이력(BID_PREP_LOG)은 항목 번호 칸이 없어 REASON 에 싣는다.
  * 행을 지우지 않는다 — 삭제·짝 풀기는 VALID_YN=0. 오류 문구에 서류 이름·파일 이름·값을 싣지 않는다.
+ * 해당 없음(NA)은 사유 코드 필수(076, COMMON_CODE PREP_DOC_NA_REASON — 코드표 행만 더하면 서버 수정 없이 늘어난다, ENABLED 존중).
+ * 체크한 사람·시각은 DB(CHECKED_*)·이력(DOC_CHECK/UNCHECK)·감사에만 남기고 응답에 싣지 않는다(사용자 11-29 밤).
  * ⚠️ 사번은 X-Emp-No 자기신고일 수 있다 — 담당자 검사는 업무 규칙이지 사칭 방지가 아니다(*_VERIFIED 가 사실만 적는다).
  */
 @Service
@@ -54,6 +56,10 @@ public class PrepSubmitDocService {
     static final String KIND_NA = "NA";
     private static final Set<String> KINDS = Collections.unmodifiableSet(new LinkedHashSet<String>(Arrays.asList(KIND_REQ, KIND_OPT, KIND_NA)));
 
+    /** 해당 없음 사유 코드표(076). 새 사유는 이 그룹에 행만 더한다 — CODE 는 칸 길이(10)와 이 형식에 맞아야 한다. */
+    static final String NA_REASON_GROUP = "PREP_DOC_NA_REASON";
+    static final Pattern NA_REASON_CODE = Pattern.compile("[0-9A-Z_]{1,10}");
+
     /**
      * 줄 앞 번호·불릿을 한 번만 뗀다(프런트 세기 줄도 같은 식). 한글 가나다 기호는 음절 전체([가-하])가 아니라 14개만(security C7 — '주) ○○' 같은 이름이 잘리지 않게).
      * 번호: 1. · 1) · (1) · ①~⑳ · 가) · - • · * ▪ ○ ● □ ■
@@ -67,16 +73,14 @@ public class PrepSubmitDocService {
     private final BidAssignmentService assignments;
     private final PrepAttachService attach;   // 열람 규칙(requireViewer)만 쓴다
     private final PrepAudit audit;
-    private final SysUserMapper users;        // 체크한 사람 이름
 
     public PrepSubmitDocService(PrepMapper mapper, PrepDocMapper docs, BidAssignmentService assignments,
-                                PrepAttachService attach, PrepAudit audit, SysUserMapper users) {
+                                PrepAttachService attach, PrepAudit audit) {
         this.mapper = mapper;
         this.docs = docs;
         this.assignments = assignments;
         this.attach = attach;
         this.audit = audit;
-        this.users = users;
     }
 
     // ── 목록(읽기) ───────────────────────────────────────────────────────
@@ -96,6 +100,7 @@ public class PrepSubmitDocService {
         out.put("items", s.items);
         out.put("summary", s.summary);
         out.put("limits", s.limits);
+        out.put("na_reasons", naReasonChoices());   // 고를 수 있는 해당 없음 사유(켜진 것만, SORT_NO 순)
         return out;
     }
 
@@ -124,6 +129,10 @@ public class PrepSubmitDocService {
         }
         List<String> names = parseLines(in.getLines());
         String kind = kind(in.getKindCd());
+        String naReason = naReasonShape(kind, in.getNaReasonCd());
+        if (naReason != null) {
+            requireEnabledReason(naReason);
+        }
         Integer copies = copies(in.getCopies());
         String memo = memo(in.getMemo());
         String state = lockWrite(me, bidCaseId);
@@ -149,13 +158,14 @@ public class PrepSubmitDocService {
             it.setKindCd(kind);
             it.setCopies(copies);
             it.setMemo(memo);
+            it.setNaReasonCd(naReason);
             it.setSrcCd("MANUAL");
             it.setCreatedBy(me.getEmpNo());
             it.setCreatedAt(now);
             it.setCreatedVerified(verified);
             docs.insertItem(it);
             ids.add(it.getItemId());
-            log(bidCaseId, "DOC_ADD", state, null, "#" + it.getItemId() + " " + name, me, verified, now);
+            log(bidCaseId, "DOC_ADD", state, null, "#" + it.getItemId() + " " + name + (naReason == null ? "" : ", 사유: " + naReason), me, verified, now);
         }
         audit.record(bidCaseId, "SD_ITEM_ADD", "OK", state, "SUBMIT", null, actor, ui);   // 같은 트랜잭션 — 실패하면 추가 전체가 되돌아간다(C6)
         Snap s = snap(bidCaseId);
@@ -175,6 +185,7 @@ public class PrepSubmitDocService {
     /**
      * 수정 — 이름·구분·부수·비고·위치(1..N, 없으면 그대로). base_rev 가 지금 판 번호와 다르면 409 STALE(현재 rev_no 동봉).
      * 바뀐 칸이 없으면 쓰지 않고 현재 값을 돌려준다. 이름이 바뀌면 이력 사유에 옛→새 이름을 싣는다(C2). 위치만 바뀐 다른 항목의 REV_NO 는 올리지 않는다.
+     * 해당 없음이면 사유 코드 필수 — 지금 저장된 사유는 그사이 꺼졌어도 유지되고, 다른 사유로 바꿀 때만 켜진 코드를 요구한다(TargetChangeService 와 같은 규칙). NA 에서 다른 구분으로 바꾸면 사유는 NULL.
      */
     @Transactional
     public Map<String, Object> editItem(SysUser me, Actor actor, String bidCaseId, String itemIdRaw, PrepIn.DocEdit in, BoardUiIds.Ui ui) {
@@ -189,6 +200,7 @@ public class PrepSubmitDocService {
         int baseRev = baseRev(in.getBaseRev());
         String name = oneLine(BoardMaterialService.checkedText(in.getName(), NAME_MAX, "서류 이름", true), "서류 이름");
         String kind = kind(in.getKindCd());
+        String naReason = naReasonShape(kind, in.getNaReasonCd());   // 형식·필수 400 — 켜짐 검사는 지금 값을 본 뒤(아래)
         Integer copies = copies(in.getCopies());
         String memo = memo(in.getMemo());
         String state = lockWrite(me, bidCaseId);
@@ -200,6 +212,9 @@ public class PrepSubmitDocService {
         BidPrepDocItem target = cur.get(idx);
         if (target.getRevNo() != baseRev) {
             throw stale(target.getRevNo());
+        }
+        if (naReason != null && !naReason.equals(target.getNaReasonCd())) {
+            requireEnabledReason(naReason);
         }
         int position = idx + 1;
         if (in.getPosition() != null) {
@@ -214,6 +229,9 @@ public class PrepSubmitDocService {
         }
         if (!kind.equals(target.getKindCd())) {
             changed.add("구분");
+        }
+        if (!Objects.equals(naReason, target.getNaReasonCd())) {
+            changed.add("사유");
         }
         if (!Objects.equals(copies, target.getCopies())) {
             changed.add("부수");
@@ -238,11 +256,12 @@ public class PrepSubmitDocService {
                 }
             }
             boolean uncheck = changed.contains("이름") && target.getCheckedYn() == 1;   // 이름이 바뀌면 '준비됨'을 푼다(사용자 결정 ⓐ)
-            if (docs.updateItem(bidCaseId, id, baseRev, name, kind, copies, memo, targetSort, uncheck, me.getEmpNo(), verified, now) != 1) {
+            if (docs.updateItem(bidCaseId, id, baseRev, name, kind, naReason, copies, memo, targetSort, uncheck, me.getEmpNo(), verified, now) != 1) {
                 BidPrepDocItem again = docs.selectItem(bidCaseId, id);
                 throw stale(again == null ? baseRev : again.getRevNo());
             }
             String reason = "#" + id + " 바뀐 칸: " + String.join("·", changed)
+                    + (changed.contains("사유") ? ", 사유: " + orNone(target.getNaReasonCd()) + "→" + orNone(naReason) : "")
                     + (changed.contains("이름") ? ", 이름: " + target.getDocName() + "→" + name : "")
                     + (uncheck ? ", 체크 해제" : "");
             log(bidCaseId, "DOC_EDIT", state, null, reason, me, verified, now);
@@ -475,6 +494,39 @@ public class PrepSubmitDocService {
         return k;
     }
 
+    /**
+     * 해당 없음 사유 — 형식·필수만(켜짐은 requireEnabledReason). 빈 문자열·공백은 '안 보냄'.
+     * NA 이면 필수이고 [0-9A-Z_]{1,10}. NA 가 아니면 보내면 400, 안 보내면 null(저장 시 NULL — NA 에서 바꿀 때 지워진다).
+     * 오류 문구에 값을 싣지 않는다.
+     */
+    static String naReasonShape(String kind, String raw) {
+        String v = raw == null ? "" : raw.trim();
+        if (!KIND_NA.equals(kind)) {
+            if (!v.isEmpty()) {
+                throw bad("해당 없음이 아닌 서류에는 사유를 고르지 않습니다.");
+            }
+            return null;
+        }
+        if (v.isEmpty()) {
+            throw bad("해당 없음 사유를 고르세요.");
+        }
+        if (!NA_REASON_CODE.matcher(v).matches()) {
+            throw bad("해당 없음 사유를 목록에서 고르세요.");
+        }
+        return v;
+    }
+
+    /** 새로 고르는 사유는 코드표 PREP_DOC_NA_REASON 의 ENABLED=1 만 — 모르는 코드·꺼진 코드는 400. */
+    private void requireEnabledReason(String code) {
+        if (docs.countEnabledCode(NA_REASON_GROUP, code) == 0) {
+            throw bad("해당 없음 사유를 목록에서 고르세요.");
+        }
+    }
+
+    private static String orNone(String v) {
+        return v == null ? "없음" : v;
+    }
+
     /** 부수 — null 이거나 1~99 정수(JSON 숫자). 소수·문자·불리언·범위 밖은 400. */
     private static Integer copies(Object raw) {
         if (raw == null) {
@@ -522,7 +574,7 @@ public class PrepSubmitDocService {
     private Snap snap(String bidCaseId) {
         Snap s = new Snap();
         List<BidPrepDocItem> items = docs.selectItems(bidCaseId);
-        Map<String, String> names = new HashMap<>();
+        Map<String, String> reasonNames = null;   // 저장된 사유가 있을 때만 한 번 읽는다(꺼진 코드 포함)
         int reqTotal = 0, reqReady = 0, optTotal = 0, optReady = 0, naTotal = 0;
         for (int i = 0; i < items.size(); i++) {
             BidPrepDocItem it = items.get(i);
@@ -542,15 +594,19 @@ public class PrepSubmitDocService {
             m.put("position", i + 1);
             m.put("name", it.getDocName());
             m.put("kind_cd", it.getKindCd());
+            String rc = it.getNaReasonCd();
+            if (rc != null && reasonNames == null) {
+                reasonNames = naReasonNames();
+            }
+            m.put("na_reason_cd", rc);                                        // NA 인데 null 이면 076 이전 항목 — 화면 '사유 미입력'
+            m.put("na_reason_name", rc == null ? null : reasonNames.get(rc)); // 코드표에 없으면 null
             m.put("copies", it.getCopies());
             m.put("memo", it.getMemo());
             m.put("src_cd", it.getSrcCd());
             m.put("rev_no", it.getRevNo());
             m.put("status", status);
             m.put("checked", it.getCheckedYn() == 1);
-            m.put("checked_by", it.getCheckedYn() == 1 && it.getCheckedBy() != null ? person(it.getCheckedBy(), names) : null);
-            m.put("checked_at", it.getCheckedYn() == 1 ? it.getCheckedAt() : null);
-            m.put("checked_emp_verified", it.getCheckedYn() == 1 && it.getCheckedVerified() == 1);   // false = 체크한 사람 사번은 자기신고
+            // 체크한 사람·시각은 싣지 않는다(사용자 11-29 밤) — DB CHECKED_*·이력 DOC_CHECK/UNCHECK·감사 SD_ITEM_CHECK 에만 남는다.
             s.items.add(m);
             s.byId.put(it.getItemId(), m);
         }
@@ -566,20 +622,28 @@ public class PrepSubmitDocService {
         return s;
     }
 
-    /** {emp_no, name} — 첨부 목록의 uploaded_by 와 같은 모양. 이름이 없으면 name null. */
-    private Map<String, Object> person(String emp, Map<String, String> cache) {
-        String name;
-        if (cache.containsKey(emp)) {
-            name = cache.get(emp);
-        } else {
-            SysUser u = users.selectByEmpNo(emp);
-            name = u == null ? null : u.getName();
-            cache.put(emp, name);
+    /** 고르기 목록 [{code, name}] — 켜진 것만 SORT_NO 순. 형식([0-9A-Z_]{1,10})에 안 맞는 코드는 고르면 400 이라 뺀다(security 12-01). */
+    private List<Map<String, Object>> naReasonChoices() {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (BankContractCode c : docs.selectCodes(NA_REASON_GROUP)) {
+            if (c.getCode() == null || !NA_REASON_CODE.matcher(c.getCode()).matches()) {
+                continue;
+            }
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("code", c.getCode());
+            m.put("name", c.getCodeName());
+            out.add(m);
         }
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("emp_no", emp);
-        m.put("name", name);
-        return m;
+        return out;
+    }
+
+    /** 코드 → 표시명(꺼진 코드 포함) — 꺼진 사유로 저장된 옛 항목도 이름이 보이게. */
+    private Map<String, String> naReasonNames() {
+        Map<String, String> out = new HashMap<>();
+        for (BankContractCode c : docs.selectCodeNames(NA_REASON_GROUP)) {
+            out.put(c.getCode(), c.getCodeName());
+        }
+        return out;
     }
 
     // ── 오류 ─────────────────────────────────────────────────────────────

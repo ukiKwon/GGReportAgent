@@ -1,6 +1,6 @@
 package com.kbstar.kgi.ggreport.web.domain;
 
-/** BID_PREP_DOC_ITEM 한 행(069) — 11단계 제출서류 항목. 삭제는 VALID_YN=0(행을 지우지 않는다). 체크 칸은 075. */
+/** BID_PREP_DOC_ITEM 한 행(069) — 11단계 제출서류 항목. 삭제는 VALID_YN=0(행을 지우지 않는다). 체크 칸은 075, 해당 없음 사유 칸은 076. */
 public class BidPrepDocItem {
 
     private Long itemId;
@@ -26,6 +26,10 @@ public class BidPrepDocItem {
     private String checkedBy;       // 마지막으로 체크 상태를 바꾼 사람(해제 포함)
     private String checkedAt;
     private int checkedVerified;    // 0 = 사번 자기신고
+    private String naReasonCd;      // 076 — KIND_CD=NA 일 때 COMMON_CODE(PREP_DOC_NA_REASON). 그 밖은 NULL. 076 이전 NA 행은 NULL(사유 미입력)
+
+    public String getNaReasonCd() { return naReasonCd; }
+    public void setNaReasonCd(String v) { this.naReasonCd = v; }
 
     public int getCheckedYn() { return checkedYn; }
     public void setCheckedYn(int v) { this.checkedYn = v; }

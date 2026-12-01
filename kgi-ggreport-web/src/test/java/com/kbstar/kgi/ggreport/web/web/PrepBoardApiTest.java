@@ -345,8 +345,9 @@ public class PrepBoardApiTest {
     // ── NEXT 133 11단계 제출서류 숫자(현황 표 SUBMIT_DOCS 칸) ─────────────────
 
     private long[] sdAdd(String bid, String lines, String kind) throws Exception {
-        MvcResult r = postJson("/bidcases/" + bid + "/prep/submit-docs/items", MEMBER2,
-                om.createObjectNode().put("lines", lines).put("kind_cd", kind).toString());
+        com.fasterxml.jackson.databind.node.ObjectNode body = om.createObjectNode().put("lines", lines).put("kind_cd", kind);
+        if ("NA".equals(kind)) { body.put("na_reason_cd", "01"); }   // DB 076 이후 NA는 na_reason_cd 필수 (01 = 제출 예외, COMMON_CODE PREP_DOC_NA_REASON)
+        MvcResult r = postJson("/bidcases/" + bid + "/prep/submit-docs/items", MEMBER2, body.toString());
         assertEquals(r.getResponse().getContentAsString(StandardCharsets.UTF_8), 201, r.getResponse().getStatus());
         JsonNode a = json(r).path("added");
         long[] ids = new long[a.size()];
