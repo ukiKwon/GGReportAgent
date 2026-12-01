@@ -33,8 +33,8 @@ test('watchOutcome: 200·201 ok, 403·409·404·그 밖은 문구', () => {
   assert.match(logic.watchOutcome(409, null, 'delete').message, /결재 중.*관심에서 뺄 수/);
   assert.match(logic.watchOutcome(409, null, 'put').message, /결재 중.*관심에 담을 수/);
   assert.match(logic.watchOutcome(404, null, 'put').message, /찾을 수 없습니다/);
-  assert.match(logic.watchOutcome(0, null, 'put').message, /저장하지 못했습니다/);
-  assert.match(logic.watchOutcome(500, null, 'put').message, /저장하지 못했습니다/);
+  assert.match(logic.watchOutcome(0, null, 'put').message, /내 관심에 담지 못했습니다/);
+  assert.match(logic.watchOutcome(500, null, 'put').message, /내 관심에 담지 못했습니다/);
 });
 
 test('서버 모드: syncWatch는 my-watch만 받아(/watchers 호출 없음) ♥ 기준을 institutionId로 바꾼다', async () => {
@@ -84,7 +84,7 @@ test('서버 모드: 실패(403·409·네트워크)는 문구를 돌려주고 �
     assert.match(o.message, /결재 중/); assert.ok(render.watch.mine.has('5'));
     render.env.fetch = () => Promise.reject(new Error('net'));
     o = await render.toggleWatch({ name: 'A', institutionId: 5 }, '41');
-    assert.match(o.message, /저장하지 못했습니다/);
+    assert.match(o.message, /내 관심에서 빼지 못했습니다/);   // 이 시점 mine에 '5'가 있어 op는 delete
     f.calls.length = 0; render.env.fetch = f;
     o = await render.toggleWatch({ name: 'X' }, '41');
     assert.strictEqual(o.ok, false); assert.strictEqual(f.calls.length, 0);

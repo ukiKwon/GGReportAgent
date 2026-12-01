@@ -212,7 +212,7 @@ test('오른쪽 목록: 공고 전 기관만(이른 예상순), 빠진 수는 ra
   const src = read('js/render.js');
   assert.ok(src.includes('<option value="urgency">이른 예상순</option><option value="interest">관심 먼저</option>') && src.includes('1년 안 예상 없음'));
   assert.ok(src.includes('이 지역에는 아직 공고 전인 기관이 없습니다.') && src.includes('은 입찰 공고 현황에서 봅니다.'));
-  assert.ok(src.includes("'<span class=\"heart\"") || src.includes('class="heart"'));   // ♥는 그대로
+  assert.ok(src.includes('render.heartHtml(r.name, hearted)') && !src.includes('<span class="heart"'));   // ♥는 button
 });
 
 test('머리 줄: drawTicker가 기준일·안내를 갱신하고 overdue.refresh를 부르는 자리를 갖는다(P1-2), 굴림 연출은 없다', () => {

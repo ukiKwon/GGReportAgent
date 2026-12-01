@@ -1040,8 +1040,22 @@
   .rank-card b { font-size:15px; }
   .rank-card small { color:var(--muted); font-family:var(--mono); font-size:14px; }
   .rank-noloc { margin-top:4px; font-size:14px; color:var(--muted); }
-  .heart { cursor:pointer; float:right; color:var(--red); }
-  .rk-note { margin:0 0 0 14px; padding:5px 14px 6px 12px; font-size:14px; color:var(--red);
+  .heart { cursor:pointer; color:var(--red); }
+  /* 행 = .rank-card(role=button) + 그 밖 형제 ♥ 단추. ♥는 행 오른쪽 위(8px)에 겹쳐 놓고 글이 닿지 않게 카드 오른쪽 패딩을 늘린다 */
+  .rank-row { position:relative; }
+  .rank-row:hover > .rank-card { background:var(--panel2); }
+  .rank-row:hover > .rank-card.hi { background:color-mix(in srgb, var(--accent-color) 13%, transparent); }
+  .rank-row > button.heart { position:absolute; top:8px; right:8px; margin:0; }
+  .rank-row > .rank-card { padding-right:14px; }
+  /* ♥ 자리는 첫 줄에만 둔다(옛 float ♥와 같은 18px). 높이 1px float이라 둘째 줄은 좁히지 않는다 */
+  .rank-row > .rank-card::before { content:""; float:right; width:18px; height:1px; }
+  /* ♥ = 단추(24x24). 전역 button 모양(테두리·패딩·전이)을 지우고, 눈에 보이는 자리는 옛 span과 같게 */
+  button.heart { box-sizing:border-box; width:24px; height:24px; min-width:0; margin:0; padding:0;
+                 display:inline-flex; align-items:center; justify-content:center;
+                 background:none; border:0; border-radius:var(--r); transition:none; }
+  button.heart:hover { background:none; border:0; }
+  button.heart:focus-visible { outline:2px solid var(--accent-color); outline-offset:-2px; }
+  .rk-note { margin:0 0 0 14px; padding:5px 14px 6px 12px; font-size:14px; line-height:1.5; color:var(--red); word-break:keep-all;
              border-left:1px solid var(--line); border-bottom:1px solid var(--line); background:var(--panel2); }
   .miss { color:var(--red); font-weight:bold; }
   #rank-panel > div:last-child { padding:10px 14px; }
@@ -1052,7 +1066,7 @@
   /* 묶음 = 머리 띠(--bg, 14/700, 위아래 --line-strong) + 14px 들인 기관 행(1px --line 세로선). 묶음 사이 구분은 머리 위 선 하나(design 11-24 5-2) */
   .rk-grp { position:relative; border-top:1px solid var(--line-strong); }
   .rk-grp:first-child { border-top:0; }
-  .rk-grp > :last-child, .rk-rest > .rank-card:last-child { border-bottom:0; }
+  .rk-grp > :last-child, .rk-grp > .rank-row:last-child > .rank-card, .rk-rest > .rank-row:last-child > .rank-card { border-bottom:0; }
   .rk-gh { position:sticky; top:var(--rank-head-h); z-index:1; margin:0; font:inherit;
            background:var(--bg); border-bottom:1px solid var(--line-strong); }
   .rk-gbtn, .rk-gstatic { display:grid; grid-template-columns:1fr auto; row-gap:1px; width:100%; box-sizing:border-box;
@@ -1066,7 +1080,8 @@
   .rk-gs { grid-column:1 / -1; display:flex; flex-wrap:wrap; column-gap:10px; font-size:14px; color:var(--muted); }
   .rk-gs b { font-family:var(--mono); font-weight:700; color:var(--fg); }
   /* 기관 행을 묶음 아래에 매단다 — 들임 14px + 세로선 */
-  .rk-grp > .rank-card, .rk-rest > .rank-card { margin-left:14px; padding-left:12px; border-left:1px solid var(--line); }
+  .rk-grp > .rank-row, .rk-rest > .rank-row { margin-left:14px; }
+  .rank-row > .rank-card { padding-left:12px; border-left:1px solid var(--line); }
   /* 선택 묶음 몸통 막대는 ::before로 — 자식 hover·.hi 바탕에 가려지지 않게. z-index 2 금지(.rank-head를 뚫는다). 머리 막대는 아래 inset 그대로 */
   .rk-grp.on { box-shadow:none; }
   .rk-grp.on::before { content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--accent-color); z-index:1; pointer-events:none; }
@@ -1931,7 +1946,7 @@
              padding:9px 14px; border-bottom:1px solid var(--line); }
   .ov-name { font-size:15px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .ov-item .ov-open { background:none; border:0; padding:2px 0; margin:0; height:auto; font:inherit; font-size:15px; font-weight:700;
-                      color:inherit; text-align:left; cursor:pointer; min-width:0; }
+                      color:inherit; text-align:left; cursor:pointer; min-width:0; transition:none; }
   .ov-item .ov-open:hover { text-decoration:underline; }
   .ov-item .ov-open:focus-visible { outline-offset:2px; }
   .ov-meta { grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; font-size:14px; color:var(--muted); }
@@ -4962,7 +4977,7 @@ review, the verdict, and DESIGN.md
   </div>
   <p id="data-msg" class="st-line" role="status"></p>
   <span id="map-asof" title="기준일 시점의 값입니다"></span>
-  <span id="map-out" class="map-out">공고가 났거나 예정일이 지난 곳은 <button type="button" class="link-btn" id="map-to-notice">입찰 공고 현황</button></span>
+  <span id="map-out" class="map-out" hidden>공고가 났거나 예정일이 지난 곳은 <button type="button" class="link-btn" id="map-to-notice">입찰 공고 현황</button></span>
 </div>
 
 <section id="tab-map" class="tab-view active">

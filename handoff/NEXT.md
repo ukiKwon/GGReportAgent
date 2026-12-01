@@ -578,9 +578,9 @@
 - **자세히**: handoff/agents/planner/ 2026-11-25 a6defa39.
 
 ### 119. [지역별 공고현황] 11-25 후속 — ♥ 키보드·실패 문구, 팝업 기록 qa P3, 작은 정리 [담당: bf(지역별 공고현황) — frontend-dev → frontend-dev-write, dashboard.js는 bd 허락 필요]
-- **현재**: 미처리 팝업 2단계 해소 — 팝업 안에서 공고 상태 기록 바로 저장(9cb56b3b, design_history 109, 사용자 Q-2026-11-25-12 ⓐ). 남은 것: design 0119_a86b4423 P2-1 목록 ♥가 span(키보드·이름 없음, 규격: button 24px·aria-pressed·aria-label) / P3 .rk-note keep-all·role=alert·문구, .ov-open transition:none, 미처리 꼬리 '…뺐습니다' / qa a87c0f05 P3-3(조합 중 미룬 전체 렌더가 이력 응답 repaintRc로 사라짐)·P3-4(사번 변경 시 팝업 recGuard가 먼저 소비)·P3-5(안 보이는 초안도 이탈 상자)·P3-6(저장 중 ×·Esc 무반응 안내 없음)·P3-7(화면 이동으로 닫히면 초안 묻지 않고 남김 — 기획) / design a7397b86 P2 팝업·숨은 탭 사이 id 8개 겹침(hc-*·db-bank·bk-edit) / security 하: render.js ~1432 지역 카드 esc, 061 주석 'GET /watchers', REC_POPUP_SCREEN 켤 때 NoticeUiIds 허용 목록 같은 커밋 / 퇴직 주인 관심 고아(운영 061 전) / GET /institution-plans/status 500 / kind-queue CRLF.
-- **다음 한 걸음**: ♥ P2-1·P3 묶음을 frontend-dev → -write로(지도 파일만), 팝업 P3는 bd와 순서 맞춰.
-- **자세히**: handoff/sessions/2026-11-25_0130_map.md, 2026-11-25_summary Session 01:30·03:00.
+- **현재**: 12-01(4a) 해소 — 목록 ♥ = 행 밖 button 24px(aria-pressed, 이름 '{기관명} 내 관심'), .rk-note role=alert·keep-all·line-height 1.5·문구 '내 관심에 담지/빼지 못했습니다', .ov-open transition:none, 지역 카드 esc(이미 됨 + 포커스 복귀 셀렉터 연결 제거). '…뺐습니다' 꼬리 문구는 코드에 없음(해소). 남은 것: qa a87c0f05 팝업 P3-3~7(dashboard.js, bd 몫), design a7397b86 팝업·숨은 탭 id 8개 겹침, 061 주석 'GET /watchers', REC_POPUP_SCREEN 켤 때 NoticeUiIds 같은 커밋, 퇴직 주인 관심 고아, GET /institution-plans/status 500, kind-queue CRLF, ♥ 403/404 실패 문구에 '할 일'(기획: 안내 대상), 포커스 복귀 preventScroll(qa P3-B).
+- **다음 한 걸음**: 팝업 P3는 bd와 순서 맞춰 frontend-dev → -write. 403 문구는 planner에게 안내 대상 확인.
+- **자세히**: handoff/sessions/2026-12-01_1000_4a_map.md, handoff/sessions/2026-11-25_0130_map.md, design-reviewer 2026-12-01 abdd7d95(P3-2 문안).
 
 ### 124. 표 정렬 통일 — 남은 몫 (사용자 11-26 "머리값 무조건 가운데, 금액 오른쪽" + 행 머리 이름 칸 왼쪽 승인) [담당: 0d — design-reviewer → frontend-dev-write → qa / b3·ca 각자 구간]
 - **현재**: 정렬 규칙 적용·실측 끝 — 0291010a·c24e1468(공통), ca f41e496e(.hb-tt), 88811dba(이름 칸 왼쪽 9곳), 9dc03926(여러 줄 본문 줄 전체 위, :has), 1e3fa85d(이사회 목록·첨부 파일명 왼쪽), 04dd55d7→d1a9434c(.rs-tt 열 폭 — 04dd55d7은 배율 90% 측정 탓 1280 넘침 회귀, d1a9434c로 정정·실측 통과), b3 1b911904(.pt-tt). 남은 것: ① 담당자 이력 빈 사유 → NEXT 128에서 처리 ② 못 본 표: 반입 확인 창(.pl-dlg-tbl plancollect)·요약 양식 .isf-years/.isf-tbl — 시험 데이터 필요 ③ 판단(팀): 위 정렬 줄 top→baseline(1–2px·단추 6px), '예산 미기재' 가운데(plans.js 클래스 분리), 중복 CSS/시험 정리(cleaner 11-26), scope="row" ④ 폐쇄망 브라우저 :has — 해소(사용자 11-26 "105 이상").
@@ -598,9 +598,9 @@
 - **자세히**: backend-dev handoff/agents/backend-dev/2026-11-26_0954_a63b637a.md(설계)·2026-11-26_1047_a222058e.md(보강), security 2026-11-25_1753_aca953dc·2023_a786ff0c·2026-11-26 af98b39b, handoff/sessions/2026-11-25_2000_dash.md '남은 것' 3.
 
 ### 122. 지역별 공고현황 → '예상 공고현황' 전환 (사용자 11-25) [담당: bf — frontend-dev → frontend-dev-write → qa → design]
-- **현재**: Q-2026-11-25-34~39 answered(관심 = ♥만, 지도 = 공고 전 기관 예상 시기만, 경과·TOP5·공고 중은 입찰 공고 현황으로, 남은 기간 색 구분). 커밋 4fc724f4(node 2045/2045, design_history 116)·611fa9c8(qa 조건부). 이관 완료: ca aa3e2b53(♥ 표 공고 칸), main 70d0e5ad(portal.js 문구). 이관도 끝(0d 0796d629, db fa003a7e, ca 6546df00).
-- **다음 한 걸음**: qa P2-1 지도 머리 줄 [입찰 공고 현황] 링크가 로그인·권한 변경 뒤 다시 판정 안 됨, P2-2 드릴인 마커 색이 새 범례 구간과 어긋남 → 고친 뒤 8080 실화면·캡처 2장 → 사용자 확인(Q-2026-11-25-53).
-- **자세히**: handoff/sessions/2026-11-25_1755_map.md, planner 2026-11-25_1555·1616_a73a0de2, design-reviewer 2026-11-25_1701_ace7d9b3.
+- **현재**: Q-2026-11-25-34~39 반영(4fc724f4, design_history 116). **12-01(4a) qa P2-1·P2-2 해소** — 머리 줄·빈 목록 [입찰 공고 현황] 링크를 paintNav 때마다 재판정(render.paintMapOut, 기본 hidden), 드릴인 마커 색 = mapBucket 구간색(6개월~1년 보라), 공고 전 0곳 면 커서 기본. 커밋은 design_history 161 커밋(node 2363/2363, qa·design·security 통과).
+- **다음 한 걸음**: 사용자 실화면 확인(Q-2026-11-25-53, 시험안내 docs/시험안내/2026-12-01_1130_4a_예상공고현황_하트단추.html). [이관: 데이터] 실데이터에 좌표 있는 공고 전 기관 0곳이라 드릴인 마커가 안 그려짐 — 좌표 채울지 확인.
+- **자세히**: handoff/sessions/2026-12-01_1000_4a_map.md, qa-verifier 2026-12-01 ac75f89a·a760485a, design-reviewer 2026-12-01 abdd7d95·a28be890·af364773.
 
 ### 125. 한 기관에 주제가 다른 공고가 여러 개 (사용자 11-26 '소상공인시장진흥공단') — 업무 질문 대기 [담당: db(PrepService·권한) / bf(지도 frontend/js/serverdata.js) / ca(입찰 현황판 frontend/js/kbboard.js) — planner → backend-dev(Opus) → security]
 - **현재**: 사용자 11-26 "하나의 기관에 주제가 다르게 여러 공고가 나올 수도 있다. 지금 이슈가 될 수 있다"(예: 소상공인시장진흥공단 — 나라장터 실제 공고 제목은 웹 검색으로 못 찾음, 로컬 DB에 그 기관 없음). 지금은 기관당 진행 중 건 1개로 막고(PrepService 확정 409 PREP_ALREADY_ACTIVE), 지도·현황판은 기관당 마지막 건이 덮어쓰며(serverdata.js byInst), 담당 판정이 기관 단위(BidCaseQueryService)라 건이 여럿이면 권한이 번진다. 요약 양식·이사회 자료·첨부·담당은 이미 건 단위.

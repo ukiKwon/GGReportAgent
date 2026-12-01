@@ -53,8 +53,8 @@
     check: '<svg class="gph" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 1.4"/><line x1="6" y1="5.4" x2="6" y2="8.6" stroke="currentColor" stroke-width="1.3"/><circle cx="6" cy="3.7" r=".75" fill="currentColor"/></svg>',
   };
   // MAP_COLORS는 지도 위(지역 면·마커)의 5단 색이고 테마로 바꾼다. URGENCY_COLORS는 **크롬**(티커)의
-  // 옛 4단+미상 색으로 고정이다(규격 §6 '크롬 그대로', 팀 결정 2026-11-11). 지도 위 마커는 기관 하나의
-  // 임박도 band를 BAND_TO_MIX로 5단 색에 대응시켜 MAP_COLORS를 쓴다: red→r3, orange→r2, yellow→b2, blue→b3, gray→gray.
+  // 옛 4단+미상 색으로 고정이다(규격 §6 '크롬 그대로', 팀 결정 2026-11-11).
+  // 기관 하나의 마커 색은 logic.mapBucket 구간(r3/r2/p/b2/b3)을 mixColor로 칠한다(면·범례와 같음). markerColor·BAND_TO_MIX는 옛 4단 이름용(테마 이어받기·mix.test)으로 남긴다.
   render.MAP_KEYS = ['r3','r2','p','b2','b3','gray'];
   render.BAND_TO_MIX = { red:'r3', orange:'r2', yellow:'b2', blue:'b3', gray:'gray' };
   render.MAP_COLORS = { r3:'', r2:'', p:'', b2:'', b3:'', gray:'' };
@@ -593,7 +593,7 @@
       // **이 면이 유일한 클릭 대상**인데 여태 핸들러가 없었다 — 눌러도 아무 일이
       // 없었고, 카드→지도 방향만 동작했다.
       .style('cursor', function (d) {
-        return render.municipalityForFeature(d).length ? 'pointer' : 'default';
+        return subMix[d.properties.code].total > 0 ? 'pointer' : 'default';   // 눌러도 고를 것이 없는 면(공고 전 기관 0곳)은 손가락 커서를 쓰지 않는다
       })
       .on('click', function (ev, d) { render.onSubregionClick(d, ev); });
     render.bindRegionTip(subPaths.filter(function (d) { return subMix[d.properties.code].total > 0; }),
@@ -788,7 +788,7 @@
       }
       grp.forEach(function (item) {
         const r = item.r, p = item.p, shape = logic.markerShape(logic.kindOf(r.type));
-        const color = render.markerColor(logic.urgencyOf(r, render.state.today));
+        const color = render.mixColor({ band: logic.mapBucket(r, render.state.today) });   // 면·범례와 같은 구간(91/182/365/730). 옛 4단 urgencyOf(182/365/730)와 어긋나 있었다(qa 122 P2-2)
         const glyph = logic.recordGlyph(r);
         const g = layer.append('g').attr('class','marker').attr('data-name', r.name).attr('transform','translate('+p[0]+','+p[1]+')');
         const hatched = logic.effectiveBid(r).confidence === '추측';
@@ -837,16 +837,23 @@
     });
     return logic.dedupeByInstitution(list).length;
   };
+  // 머리 줄 [입찰 공고 현황] 링크 — 메뉴에 그 항목이 있을 때만 보인다. 메뉴를 다시 그릴 때마다(로그인·로그아웃·권한 갱신) app.paintNav가 부른다.
+  render.paintMapOut = function () {
+    if (typeof document === 'undefined') return;
+    const out = document.getElementById('map-out');
+    if (out) out.hidden = !render.noticeMenuOn();
+    const toNotice = document.getElementById('rk-to-notice');   // 빈 목록 안내의 링크도 같은 판정(메뉴가 바뀌면 함께)
+    if (toNotice) toNotice.hidden = !render.noticeMenuOn();
+    const btn = document.getElementById('map-to-notice');
+    if (btn && !btn._wired) { btn._wired = true; btn.addEventListener('click', render.openNoticePage); }
+  };
   render.paintMapHead = function () {
     if (typeof document === 'undefined') return;
     const asof = document.getElementById('map-asof');
     if (asof) asof.textContent = '기준 ' + logic.localDateStr(render.state.today);
     const lede = document.getElementById('map-lede');
     if (lede) lede.textContent = render.mapPoolCount() ? render.MAP_LEDE : render.MAP_LEDE_EMPTY;
-    const out = document.getElementById('map-out');
-    if (out) out.hidden = !render.noticeMenuOn();
-    const btn = document.getElementById('map-to-notice');
-    if (btn && !btn._wired) { btn._wired = true; btn.addEventListener('click', render.openNoticePage); }
+    render.paintMapOut();
   };
   render.drawTicker = function () {
     render.paintMapHead();
@@ -919,12 +926,18 @@
     }).then(function (o) { delete render._watchBusy[id]; return o; },
       function () { delete render._watchBusy[id]; return { ok: false, message: logic.watchOutcome(0, null, op).message }; });
   };
-  // 실패 알림 한 줄 — 카드 바로 아래, role=status. 이전 알림은 지운다(목록을 다시 그리면 함께 사라진다).
+  // 목록 ♥ 단추 마크업. 이름은 '{기관명} 내 관심'으로 고정하고 켜짐·꺼짐은 aria-pressed만 말한다(표준 토글 단추).
+  render.heartHtml = function (name, hearted) {
+    return '<button type="button" class="heart" data-name="' + esc(name) + '" aria-pressed="' + (hearted ? 'true' : 'false') +
+      '" aria-label="' + esc(name) + ' 내 관심">' +
+      (hearted ? render.ICONS.heartFill : render.ICONS.heartLine) + '</button>';
+  };
+  // 실패 알림 한 줄 — 카드 바로 아래, role=alert. 이전 알림은 지운다(목록을 다시 그리면 함께 사라진다).
   render._rkNote = function (card, msg) {
     const old = document.querySelector('#rank-list .rk-note'); if (old && old.remove) old.remove();
-    const p = document.createElement('p'); p.className = 'rk-note'; p.setAttribute('role', 'status');
-    card.parentNode.insertBefore(p, card.nextSibling);
-    p.textContent = msg;   // 비어 있는 role=status에 글을 넣어야 읽어 준다
+    const p = document.createElement('p'); p.className = 'rk-note'; p.setAttribute('role', 'alert');
+    card.parentNode.insertBefore(p, card.nextSibling);   // card = 행(.rank-row) — 그 바로 뒤
+    p.textContent = msg;   // 비어 있는 role=alert에 글을 넣어야 읽어 준다
   };
 
   // 공고 전 기관만 — 지도와 같은 범위(공고 중·경과는 입찰 공고 현황). 빠진 수는 rankOutCount.
@@ -962,6 +975,9 @@
   render.drawRankingPanel = function (code) {
     const panel = document.getElementById('rank-panel'); if (!panel) return;
     panel.style.display = 'block';
+    // ♥ 단추에 포커스가 있었으면 다시 그린 뒤 같은 기관의 ♥로 돌려 놓는다(키보드로 누른 뒤 포커스가 날아가지 않게)
+    const ae = document.activeElement;
+    const keepHeart = ae && ae.classList && ae.classList.contains('heart') ? ae.getAttribute('data-name') : null;
     // 헤더(정렬 토글) + 목록 컨테이너
     panel.innerHTML =
       '<div class="rank-head"><b>시군구별 기관</b>' +
@@ -983,18 +999,21 @@
       // 글리프: '⚠️'(날짜 미상)는 획 어휘 SVG로, '!'(무결성 문제)는 글자 그대로.
       const missHtml = glyph === '!' ? '<span class="miss">!</span>'
         : (glyph ? '<span class="miss">' + render.ICONS.warn + '</span>' : '');
-      card.innerHTML = '<span class="heart" data-name="' + logic.esc(r.name) + '">' +
-        (hearted ? render.ICONS.heartFill : render.ICONS.heartLine) + '</span>' +
-        '<b>' + logic.esc(r.name) + '</b> ' + missHtml +
+      // ♥ 단추는 role=button인 .rank-card 밖 형제다(단추 안의 단추 금지). 둘을 .rank-row가 감싼다.
+      const row = document.createElement('div'); row.className = 'rank-row';
+      card.innerHTML = '<b>' + logic.esc(r.name) + '</b> ' + missHtml +
         '<br><small>' + logic.esc(render.rankLineText(r, render.state.today)) + '</small>';
-      card.querySelector('.heart').addEventListener('click', function (e) {
+      row.appendChild(card);
+      row.insertAdjacentHTML('beforeend', render.heartHtml(r.name, hearted));
+      const heart = row.querySelector('button.heart');
+      heart.addEventListener('click', function (e) {
         e.stopPropagation();
         if (!render.watchOn()) { store.toggleInterest(r.name); render.drawRankingPanel(code); return; }   // 로컬 모드 그대로
-        render.toggleWatch(r, code).then(function (o) { if (!o.ok) render._rkNote(card, o.message); });
+        render.toggleWatch(r, code).then(function (o) { if (!o.ok) render._rkNote(row, o.message); });
       });
-      card.querySelector('.heart').addEventListener('dblclick', function (e) { e.stopPropagation(); });
-      card.addEventListener('mouseenter', function () { render.highlightMarker(r.name, true); });
-      card.addEventListener('mouseleave', function () { render.highlightMarker(r.name, false); });
+      heart.addEventListener('dblclick', function (e) { e.stopPropagation(); });
+      row.addEventListener('mouseenter', function () { render.highlightMarker(r.name, true); });
+      row.addEventListener('mouseleave', function () { render.highlightMarker(r.name, false); });
       // 한 번 누르면 지도에 표시(반짝), 두 번 누르면 기관 상세 팝업(사용자 11-16). 한 번 동작은 되풀이해도 결과가 같아
       // 더블클릭에서 click이 먼저 두 번 와도 지연 타이머 없이 충돌하지 않는다. 상세는 dblclick·Enter에서만 열린다.
       card.addEventListener('click', function () { render.showOnMap(r); });
@@ -1011,7 +1030,7 @@
         render.selectInstitution(r);
         render.openRecord(r, card, rc.left - 292, rc.top, { keyboard: true });
       });
-      return card;
+      return row;
     }
     // 시군구 묶음(design-reviewer 2026-11-24_1839 6-B): 면과 같은 소속 규칙(rankGroupDefs) ∩ 지금 정렬의 목록.
     render._groups = logic.rankGroups(render.rankedList(code), render.rankGroupDefs(code), render.state.today);
@@ -1021,7 +1040,7 @@
     if (!render._groups.length) {   // 공고 전 기관이 없는 지역 — 빈 화면 대신 다음 걸음을 준다
       const em = document.createElement('div'); em.className = 'rk-empty';
       em.innerHTML = '<p>이 지역에는 아직 공고 전인 기관이 없습니다.</p>' +
-        (render.noticeMenuOn() ? '<button type="button" class="link-btn" id="rk-to-notice">입찰 공고 현황</button>' : '');
+        '<button type="button" class="link-btn" id="rk-to-notice"' + (render.noticeMenuOn() ? '' : ' hidden') + '>입찰 공고 현황</button>';   // 권한이 바뀌면 paintMapOut이 다시 판정
       listEl.appendChild(em);
       const go = em.querySelector('#rk-to-notice'); if (go) go.addEventListener('click', render.openNoticePage);
     }
@@ -1038,6 +1057,10 @@
     if (render._selectedName) render.highlightCard(render._selectedName, true);
     // ♥·정렬로 다시 그려도 묶음 선택(.on)을 유지한다
     if (render._selectedGroup) { const on = render._rkGroupEl(panel, render._selectedGroup); if (on) { on.classList.add('on'); render._rkPressed(on, true); } }
+    if (keepHeart !== null) {
+      const hs = panel.querySelectorAll('button.heart');
+      for (let i = 0; i < hs.length; i++) if (hs[i].getAttribute('data-name') === keepHeart) { hs[i].focus(); break; }
+    }
   };
   // 묶음 머리 단추의 눌림 상태(aria-pressed)를 .on과 같이 맞춘다(design 11-24 P3-6)
   render._rkPressed = function (sec, on) {
@@ -1440,7 +1463,10 @@
       });
       grid.appendChild(card);
     });
-    if (focusCode) { const again = grid.querySelector('.star[data-code="' + focusCode + '"]'); if (again) again.focus(); }
+    if (focusCode) {   // 코드를 셀렉터에 붙이지 않고 속성값으로 비교한다
+      const stars = grid.querySelectorAll('.star');
+      for (let i = 0; i < stars.length; i++) if (stars[i].getAttribute('data-code') === String(focusCode)) { stars[i].focus(); break; }
+    }
   };
 
   render.drawPinBar = function () {

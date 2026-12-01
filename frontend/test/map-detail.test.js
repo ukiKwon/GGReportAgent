@@ -365,7 +365,7 @@ test('render.js: 카드 click은 지도 표시만(상세 안 열림), dblclick�
   const dbl = r.slice(r.indexOf("card.addEventListener('dblclick'"));
   assert.ok(dbl.length > 0 && /^[^\n]*render\.openRecord\(r, card/.test(dbl));
   assert.ok(r.indexOf("card.addEventListener('focus', function () { render.showOnMap(r); });") > 0);
-  assert.ok(/\.heart'\)\.addEventListener\('dblclick', function \(e\) \{ e\.stopPropagation\(\); \}\)/.test(r));
+  assert.ok(/heart\.addEventListener\('dblclick', function \(e\) \{ e\.stopPropagation\(\); \}\)/.test(r));
   assert.ok(/else if \(!render\._blinkSubRegion\(rec\)\) render\._noteNoLocation\(rec\);/.test(r));
 });
 

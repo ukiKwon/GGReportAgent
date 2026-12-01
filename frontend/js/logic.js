@@ -802,7 +802,7 @@
     if (status === 403) return { ok: false, message: '권한이 없어 ' + verb + ' 없습니다.' };
     if (status === 409) return { ok: false, message: '결재 중인 기관이라 지금은 ' + verb + ' 없습니다.' };
     if (status === 404) return { ok: false, message: '서버에서 이 기관을 찾을 수 없습니다.' };
-    return { ok: false, message: '저장하지 못했습니다. 잠시 뒤 다시 눌러 주세요.' };
+    return { ok: false, message: (op === 'delete' ? '내 관심에서 빼지' : '내 관심에 담지') + ' 못했습니다. ' + (status === 0 ? '서버 응답이 없습니다. ' : '') + '잠시 뒤 다시 눌러 주세요.' };
   };
 
   logic.CSV_HEADERS = ['기관명','기관구분','지역코드','구시군코드','입찰주기','지난입찰일','입찰예상일','확정여부','약정만료일','경도','위도','출처','수정일'];

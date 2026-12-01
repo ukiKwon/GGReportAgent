@@ -1015,6 +1015,7 @@
     app.drawNav();
     drawTabs();
     if (root.plans && root.plans.onNavPainted) root.plans.onNavPainted();   // 메뉴가 바뀐 뒤 상세의 '사업계획' 절 노출을 다시 판정(계정 전환)
+    if (root.render && root.render.paintMapOut) root.render.paintMapOut();   // 지도 머리 줄 [입찰 공고 현황] 링크 — 권한이 바뀌면 다시 판정(없는 계정에 죽은 단추를 남기지 않는다)
   };
 
   app.wireNav = function () {
