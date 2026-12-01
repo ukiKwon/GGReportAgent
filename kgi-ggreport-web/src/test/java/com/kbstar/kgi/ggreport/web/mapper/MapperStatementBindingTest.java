@@ -67,8 +67,9 @@ public class MapperStatementBindingTest {
      * + 제출서류 구분 1개(PrepDocMapper(133) — 071 PREP_DOC_KIND 3행, 2026-11-29).
      * + 공고 마감 조회 1개(NoticeDueMapper — 120 ⑥, 7b65ecce).
      * + 메뉴 순서 1개(MenuOrderMapper — DB 074, NEXT 58, 09340cdc).
+     * + 단계 목표일·고비 예정일 1개(PrepPlanMapper — DB 077, NEXT 129 ①, 2026-12-01).
      */
-    private static final int EXPECTED_MAPPER_COUNT = 40;
+    private static final int EXPECTED_MAPPER_COUNT = 41;
 
     @Autowired
     private SqlSessionFactory sqlSessionFactory;

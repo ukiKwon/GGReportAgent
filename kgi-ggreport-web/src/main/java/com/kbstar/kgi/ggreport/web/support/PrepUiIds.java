@@ -49,6 +49,10 @@ public final class PrepUiIds {
     public static final String SD_DEL = "sd_del";
     public static final String SD_CHECK = "sd_check";
 
+    /** 단계 날짜(NEXT 129 ①) — prep_detail/plan_open(상세 날짜 읽기)·plan_set(저장). 일반 BUTTONS 에는 넣지 않는다. */
+    public static final String PLAN_OPEN = "plan_open";
+    public static final String PLAN_SET = "plan_set";
+
     private PrepUiIds() {
     }
 
@@ -66,6 +70,11 @@ public final class PrepUiIds {
             return new BoardUiIds.Ui(s, b, true);
         }
         return new BoardUiIds.Ui(s != null && SCREENS.contains(s) ? s : BoardUiIds.UNKNOWN, BoardUiIds.UNKNOWN, false);
+    }
+
+    /** 단계 날짜 끝점 전용(NEXT 129 ①) — forSubmitDoc 과 같은 규칙(prep_detail + 정확한 버튼일 때만 유효, 거절하지 않음). ⚠️ 자기신고 값. */
+    public static BoardUiIds.Ui forPlan(HttpServletRequest req, String expected) {
+        return forSubmitDoc(req, expected);
     }
 
     /**
