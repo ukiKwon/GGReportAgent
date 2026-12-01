@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시안 · 7단계 이사회 개최 준비 및 결과 — 구획을 하나씩 열기 (2026-12-01)</title>
+<style>
+:root{--bg:#d9dee5;--panel:#fff;--panel2:#f6f7f9;--line:#9aa3ad;--line-strong:#4f5963;--fg:#1e2124;--muted:#464c53;
+ --orange:#8a5c00;--blue:#0a65ab;--green:#1d6f3a;--accent-color:#0b50d0;--r:4px;--r-sm:2px;
+ --mono:"KB Text",Consolas,"Malgun Gothic",monospace;--font-text:"KB Text","Malgun Gothic","Segoe UI",sans-serif;
+ --font-display:"KB Display","KB Text","Malgun Gothic","Segoe UI",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--font-text)}
+.wrap{max-width:1240px;margin:0 auto;padding:20px 20px 48px}
+h1{margin:0 0 6px;font:700 16px var(--font-display)}
+.lead{margin:0;max-width:78ch}
+.pick{margin:12px 0 0;padding:10px 14px;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r);max-width:96ch}
+.pick p{margin:0}.pick p+p{margin-top:4px}
+.scene{margin-top:24px}
+.scene>h2{margin:0 0 8px;font-size:15px;font-weight:700}
+.frame{display:grid;grid-template-columns:240px minmax(0,1fr);gap:12px;align-items:start}
+.frame.ab{grid-template-columns:240px minmax(0,1fr) minmax(0,1fr)}
+.abh{margin:0 0 6px;font-size:14px;font-weight:700}
+.abh span{font-weight:400;color:var(--muted)}
+/* 왼쪽 단계 목록 — .ts-steps / .ts-step 그대로 */
+.steps{padding:4px;background:var(--panel2);border:1px solid var(--line);border-radius:var(--r)}
+.steps ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1px}
+.st{display:grid;grid-template-columns:22px 14px minmax(0,1fr) auto;align-items:center;gap:6px;width:100%;min-height:36px;padding:6px 8px;
+ text-align:left;font:inherit;font-size:15px;color:var(--fg);background:transparent;border:0;border-radius:var(--r);cursor:pointer}
+.st:hover{background:var(--bg)}
+.st[aria-current="step"]{background:var(--panel);box-shadow:inset 3px 0 0 var(--accent-color);font-weight:700}
+.st:focus-visible,button:focus-visible{outline:2px solid var(--accent-color);outline-offset:1px}
+.st .no,.st .cnt,.pos{font:400 14px var(--mono);color:var(--muted)}
+.st .no{text-align:right}.st .nm{word-break:keep-all;line-height:1.3}
+.g{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px}
+.g.done{color:var(--blue)}.g.prog{color:var(--orange)}.g.na{color:var(--muted)}
+/* 본문 — .ts-body */
+.body{display:flex;flex-direction:column;gap:12px;padding:14px 16px;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r);min-width:0}
+.pos{margin:0}
+.ttl{margin:-8px 0 0;font:700 16px var(--font-display);letter-spacing:-.01em}
+.mrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ml{font-size:14px;color:var(--muted)}
+.meter{display:inline-flex;gap:4px;margin:0;padding:0;list-style:none}
+.meter li{display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:2px 10px;font-size:13px;color:var(--muted);border:1px dashed var(--line);border-radius:var(--r)}
+.meter li.on{color:var(--fg);font-weight:700;border:1px solid var(--line-strong);background:var(--panel2)}
+.meter li.on .blank{display:inline-block;width:14px}
+.mnote,.note,.sum{font-size:14px;color:var(--muted)}
+.note{margin:0}
+.cond{margin:0;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel2)}
+.okline{margin:0;padding:8px 12px;display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:var(--r);background:var(--panel2)}
+.okline .g{margin-top:4px}
+.acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+button.b{min-height:32px;padding:4px 14px;font:inherit;font-size:15px;color:var(--fg);background:#fff;border:1px solid var(--line-strong);border-radius:var(--r);cursor:pointer}
+button.b:hover{background:var(--bg)}
+button.go{background:var(--accent-color);border-color:var(--accent-color);color:#fff;font-weight:700}
+button.go:hover{filter:brightness(.92);background:var(--accent-color)}
+button.sm{min-height:28px;padding:2px 10px;font-size:14px}
+.preview{margin:0;padding-left:22px;color:var(--muted);font-size:14px;columns:2;column-gap:24px}
+/* 구획 — 접기 */
+.secs{display:flex;flex-direction:column;gap:6px}
+.sec{border:1px solid var(--line);border-radius:var(--r);background:var(--panel)}
+.sec.open{border-color:var(--line-strong)}
+.sec h4{margin:0}
+.sec h4 button{display:grid;grid-template-columns:14px 18px minmax(0,1fr) auto;align-items:center;gap:8px;width:100%;min-height:36px;padding:6px 10px;
+ font:inherit;font-size:15px;font-weight:600;text-align:left;color:var(--fg);background:var(--panel2);border:0;border-radius:var(--r);cursor:pointer}
+.sec.open h4 button{background:var(--panel);font-weight:700;border-bottom:1px solid var(--line);border-radius:var(--r) var(--r) 0 0}
+.chev{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.6;transition:transform .15s}
+button[aria-expanded="true"] .chev{transform:rotate(90deg)}
+.sec .n{font:400 14px var(--mono);color:var(--muted)}
+.sum{display:inline-flex;align-items:center;gap:4px;font-weight:400;text-align:right}
+.sec-b{display:flex;flex-direction:column;gap:10px;padding:10px 12px 12px}
+.next{margin:0;font-size:14px;color:var(--muted);border-top:1px dashed var(--line);padding-top:8px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:4px 8px;border:1px solid var(--line);text-align:center}
+th{background:#eef1f5;color:var(--muted);font-weight:400}
+td.m{font-family:var(--mono);text-align:right}
+.pager{display:flex;justify-content:space-between;padding-top:12px;border-top:1px solid var(--line)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.foot{margin-top:24px;font-size:14px;color:var(--muted)}
+@media (max-width:960px){.frame,.frame.ab{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.chev{transition:none}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<h1>7단계 이사회 개최 준비 및 결과 — 구획을 하나씩 여는 시안</h1>
+<p class="lead">가상 기관 '가나시청'의 기관 상세 화면입니다. 이름·날짜·숫자는 모두 가상입니다. 상태는 고르지 않고 [시작하기]·[대상 아님]·[다음]을 누른 결과로만 바뀝니다. 구획 하나를 끝내면 다음 구획이 아래에 열리고, 앞 구획은 요약 한 줄로 접힙니다. 구획 제목을 누르면 직접 접고 펼 수 있습니다.</p>
+<div class="pick">
+ <p><b>골라 주실 것</b> ③·④에서 '해당 없음' 단추 자리를 고릅니다. A안(권장)은 구획 2 '이사회 추가 자료 등록'에, B안은 구획 1 '이사회 자료 준비'에 [확인]과 함께 둡니다.</p>
+ <p><b>팀이 정한 것</b> 왼쪽 목록 7번은 진행일 때만 끝난 구획 수를 '1/6'처럼 보입니다. 완료·대상 아님·시작 전은 앞의 표시(파랑 체크·회색 줄·빈칸)로만 알립니다. 이전의 '완료 n/4'는 없앱니다.</p>
+</div>
+
+<section class="scene"><h2>① 시작 전</h2>
+<div class="frame"><nav class="steps" aria-label="제안 사전준비 단계" data-s7="" data-cnt=""></nav>
+<div class="body"><div class="head" data-on="none"></div>
+ <p class="note">이 단계에서는 구획 6개를 차례로 끝냅니다. 하나를 끝내면 다음 구획이 아래에 열립니다.</p>
+ <ol class="preview"><li>이사회 자료 준비</li><li>이사회 추가 자료 등록</li><li>이사회 발표 자료 생성</li><li>이사회 일정·결과</li><li>이사회 결과 문서 보관</li><li>부서별 확인</li></ol>
+ <div class="acts"><button class="b go" type="button">시작하기</button><button class="b" type="button">대상 아님</button></div>
+ <p class="note">이사회를 열지 않는 건이면 [대상 아님]을 누르세요. 부서별 확인 3칸(사무국·감사·감시·준법)도 '대상 아님'으로 기록됩니다.</p>
+</div></div></section>
+
+<section class="scene"><h2>② 대상 아님</h2>
+<div class="frame"><nav class="steps" aria-label="제안 사전준비 단계" data-s7="na" data-cnt=""></nav>
+<div class="body"><div class="head" data-on="na"></div>
+ <p class="okline" role="note"><i data-g="na"></i><span><b>대상 아님</b> 이사회를 열지 않는 건으로 표시했습니다. 부서별 확인 3칸도 '대상 아님'으로 기록했습니다. <span class="note">2026-12-01 홍길동</span></span></p>
+ <div class="acts"><button class="b" type="button">대상 아님 해제</button><span class="note">해제하면 '시작 전'으로 돌아갑니다.</span></div>
+</div></div></section>
+
+<section class="scene"><h2>③ 진행 — 구획 1만 열림</h2>
+<div class="frame ab"><nav class="steps" aria-label="제안 사전준비 단계" data-s7="prog" data-cnt="0/6"></nav>
+<div><p class="abh">A안(권장) <span>— 구획 1에는 [확인]만</span></p>
+<div class="body"><div class="head" data-on="prog"></div>
+ <div class="secs"><section class="sec open"><h4><button type="button" aria-expanded="true"><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 7.5 6 4 9.5"/></svg><span class="n">1</span><span>이사회 자료 준비</span><span class="sum"></span></button></h4>
+ <div class="sec-b"><p class="note">4단계에서 올린 수익성 분석표(2026-11-28)로 이사회 자료 초안을 만들었습니다. 옮겨 온 숫자가 맞는지 보고 [확인]을 누르세요.</p>
+<table><thead><tr><th>항목</th><th>이사회 자료 초안</th><th>수익성 분석표</th></tr></thead>
+<tbody><tr><td>MMDA 연평잔</td><td class="m">1,200억 원</td><td class="m">1,200억 원</td></tr><tr><td>자금수익</td><td class="m">36억 원</td><td class="m">36억 원</td></tr></tbody></table>
+<div class="acts"><button class="b go" type="button">확인</button></div>
+<p class="next">[확인]을 누르면 2 이사회 추가 자료 등록이 열립니다.</p></div></section></div>
+</div></div>
+<div><p class="abh">B안 <span>— 구획 1에 [확인]과 [해당 없음]</span></p>
+<div class="body"><div class="head" data-on="prog"></div>
+ <div class="secs"><section class="sec open"><h4><button type="button" aria-expanded="true"><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 7.5 6 4 9.5"/></svg><span class="n">1</span><span>이사회 자료 준비</span><span class="sum"></span></button></h4>
+ <div class="sec-b"><p class="note">4단계에서 올린 수익성 분석표(2026-11-28)로 이사회 자료 초안을 만들었습니다. 옮겨 온 숫자가 맞는지 보고 [확인]을 누르세요.</p>
+<table><thead><tr><th>항목</th><th>이사회 자료 초안</th><th>수익성 분석표</th></tr></thead>
+<tbody><tr><td>MMDA 연평잔</td><td class="m">1,200억 원</td><td class="m">1,200억 원</td></tr><tr><td>자금수익</td><td class="m">36억 원</td><td class="m">36억 원</td></tr></tbody></table>
+<div class="acts"><button class="b go" type="button">확인</button><button class="b" type="button">해당 없음</button></div>
+<p class="next">[확인]은 2 이사회 추가 자료 등록을 엽니다. [해당 없음]은 추가 자료를 건너뛰고 3 이사회 발표 자료 생성을 엽니다.</p></div></section></div>
+</div></div>
+</div></section>
+
+<section class="scene"><h2>④ 진행 — 구획 1 접힘, 구획 2 열림</h2>
+<div class="frame ab"><nav class="steps" aria-label="제안 사전준비 단계" data-s7="prog" data-cnt="1/6"></nav>
+<div><p class="abh">A안(권장) <span>— 구획 2에 [파일 올리기]와 [해당 없음]</span></p>
+<div class="body"><div class="head" data-on="prog"></div>
+ <div class="secs">
+ <section class="sec"><h4><button type="button" aria-expanded="false"><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 7.5 6 4 9.5"/></svg><span class="n">1</span><span>이사회 자료 준비</span><span class="sum"><i data-g="done"></i>확인함 12-01 홍길동</span></button></h4>
+<div class="sec-b" hidden><p class="note">옮겨 온 숫자 2개를 확인했습니다.</p></div></section>
+ <section class="sec open"><h4><button type="button" aria-expanded="true"><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 7.5 6 4 9.5"/></svg><span class="n">2</span><span>이사회 추가 자료 등록</span><span class="sum"></span></button></h4>
+<div class="sec-b"><p class="note">이사회에 함께 올리는 설명 자료·별첨을 올려 둡니다. PDF·HWPX·DOCX·XLSX.</p>
+<table><thead><tr><th>파일명</th><th>올린 사람</th><th>올린 날</th><th>개인정보 검사</th><th>동작</th></tr></thead><tbody><tr><td colspan="5">&nbsp;</td></tr></tbody></table>
+<p class="note">아직 올린 추가 자료가 없습니다.</p>
+<div class="acts"><button class="b go" type="button">파일 올리기</button><button class="b" type="button">해당 없음</button></div>
+<p class="next">파일을 1개 이상 올리거나 [해당 없음]을 누르면 3 이사회 발표 자료 생성이 열립니다. [해당 없음]을 누른 뒤 파일을 올리면 '해당 없음'은 저절로 풀립니다.</p></div></section></div>
+</div></div>
+<div><p class="abh">B안 <span>— 구획 2에는 [파일 올리기]만</span></p>
+<div class="body"><div class="head" data-on="prog"></div>
+ <div class="secs">
+ <section class="sec"><h4><button type="button" aria-expanded="false"><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 7.5 6 4 9.5"/></svg><span class="n">1</span><span>이사회 자료 준비</span><span class="sum"><i data-g="done"></i>확인함 12-01 홍길동</span></button></h4>
+<div class="sec-b" hidden><p class="note">옮겨 온 숫자 2개를 확인했습니다.</p><div class="acts"><button class="b" type="button">해당 없음</button></div></div></section>
+ <section class="sec open"><h4><button type="button" aria-expanded="true"><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 7.5 6 4 9.5"/></svg><span class="n">2</span><span>이사회 추가 자료 등록</span><span class="sum"></span></button></h4>
+<div class="sec-b"><p class="note">이사회에 함께 올리는 설명 자료·별첨을 올려 둡니다. PDF·HWPX·DOCX·XLSX.</p>
+<table><thead><tr><th>파일명</th><th>올린 사람</th><th>올린 날</th><th>개인정보 검사</th><th>동작</th></tr></thead><tbody><tr><td colspan="5">&nbsp;</td></tr></tbody></table>
+<p class="note">아직 올린 추가 자료가 없습니다.</p>
+<div class="acts"><button class="b go" type="button">파일 올리기</button></div>
+<p class="next">파일을 1개 이상 올리면 3이 열립니다. 추가 자료가 없으면 구획 1을 다시 펼쳐 [해당 없음]을 눌러야 합니다.</p></div></section></div>
+</div></div>
+</div></section>
+
+<section class="scene"><h2>⑤ 완료 — 구획 6개 모두 접힘, [다음]으로 완료</h2>
+<div class="frame"><nav class="steps" aria-label="제안 사전준비 단계" data-s7="done" data-cnt=""></nav>
+<div class="body"><div class="head" data-on="done"></div>
+ <p class="okline" role="note"><i data-g="done"></i><span><b>완료로 표시됨</b> 구획 6개를 모두 끝내고 2026-12-05 홍길동이 [다음]을 눌렀습니다.</span></p>
+ <div class="secs" data-done></div>
+ <div class="pager"><button class="b" type="button">이전 단계</button><button class="b go" type="button">다음</button></div>
+</div></div></section>
+
+<p class="foot">가상 자료입니다(가나시청·홍길동·날짜·금액). 색과 크기는 지금 화면 토큰(--blue·--orange·--muted·--accent-color, 본문 15px·표 14px·제목 16px)을 그대로 씁니다. 상태 줄 눈금은 누를 수 없습니다(11-27 규격 D-4).</p>
+</main>
+<script>
+(function(){
+ var G={done:'M2.5 6.4 5 8.9 9.6 3.2',prog:'M6 2.3 10.2 9.6H1.8Z',na:'M3 6h6'};
+ function g(k){return G[k]?'<svg class="g '+k+'" viewBox="0 0 12 12" aria-hidden="true"><path d="'+G[k]+'"/></svg>':'';}
+ var STEPS=['담당자 지정','입찰공고확인','기관 정보 분석','수익성분석','가격결정위원회','출연금심의위원회','이사회 개최 준비 및 결과'];
+ var WORD={done:'완료',prog:'진행',na:'대상 아님','':'시작 전',none:'시작 전'};
+ document.querySelectorAll('nav.steps').forEach(function(n){
+var s7=n.dataset.s7,cnt=n.dataset.cnt,gl=['done','done','done','done','done','na',s7];
+n.innerHTML='<ol>'+STEPS.map(function(nm,i){var cur=i===6;
+ var sr=cur?'<span class="sr-only"> ('+WORD[s7]+(cnt?', 구획 6개 중 '+cnt.split('/')[0]+'개 끝남':'')+')</span>':'';
+ return '<li><button type="button" class="st"'+(cur?' aria-current="step"':'')+'><span class="no">'+(i+1)+'</span><span>'+g(gl[i])+'</span><span class="nm">'+nm+'</span><span class="cnt" aria-hidden="true">'+(cur?cnt:'')+'</span>'+sr+'</button></li>';}).join('')+'</ol>';
+ });
+ document.querySelectorAll('.head').forEach(function(h){
+var on=h.dataset.on,cells=[['done','완료'],['prog','진행'],['na','대상 아님'],['none','시작 전']];
+h.outerHTML='<p class="pos">제안 사전준비 · 7 / 19</p><h3 class="ttl">이사회 개최 준비 및 결과</h3>'+
+ '<div class="mrow"><span class="ml">상태</span><ul class="meter" aria-hidden="true">'+cells.map(function(c){var a=c[0]===on;
+  return '<li'+(a?' class="on"':'')+'>'+(a?(g(c[0])||'<span class="blank"></span>'):'')+c[1]+'</li>';}).join('')+'</ul>'+
+ '<span class="sr-only">상태: '+WORD[on]+'. 자동으로 판정되며 여기서 고르지 않습니다.</span><span class="mnote" aria-hidden="true">자동으로 바뀝니다(여기서 고르지 않음)</span>'+
+ (on==='prog'?'<button class="b sm" type="button">대상 아님</button>':'')+'</div>'+
+ '<p class="cond"><b>완료 조건</b> 구획 6개를 모두 끝내고 [다음]을 누르면 완료로 표시됩니다.</p>';
+ });
+ var DONE=[['이사회 자료 준비','확인함 12-01 홍길동'],['이사회 추가 자료 등록','해당 없음'],['이사회 발표 자료 생성','완료로 표시 12-02'],
+['이사회 일정·결과','가결, 개최일 2026-12-04'],['이사회 결과 문서 보관','파일 1개'],['부서별 확인','3칸 모두 기록함']];
+ document.querySelectorAll('[data-done]').forEach(function(w){
+w.innerHTML=DONE.map(function(d,i){return '<section class="sec"><h4><button type="button" aria-expanded="false"><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 7.5 6 4 9.5"/></svg><span class="n">'+(i+1)+'</span><span>'+d[0]+'</span><span class="sum">'+g(d[1]==='해당 없음'?'na':'done')+d[1]+'</span></button></h4><div class="sec-b" hidden><p class="note">(구획 내용 — 시안에서는 생략)</p></div></section>';}).join('');
+ });
+ document.querySelectorAll('i[data-g]').forEach(function(i){i.outerHTML=g(i.dataset.g);});
+ document.addEventListener('click',function(e){
+var b=e.target.closest('.sec h4 button');if(!b)return;
+var o=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',String(o));
+var s=b.closest('.sec');s.classList.toggle('open',o);s.querySelector('.sec-b').hidden=!o;
+ });
+})();
+</script>
+</body>
+</html>
