@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시안 · 시작화면 '오늘 할 일' — 담당·팀장·부장·대표 (2026-12-01)</title>
+<style>
+:root{--bg:#d9dee5;--panel:#fff;--panel2:#f6f7f9;--line:#9aa3ad;--line-strong:#4f5963;--fg:#1e2124;--muted:#464c53;
+ --red:#bd2c0f;--blue:#0a65ab;--accent-color:#0b50d0;--r:4px;--r-sm:2px;--r-lg:6px;
+ --mono:"KB Text",Consolas,"Malgun Gothic",monospace;--font-text:"KB Text","Malgun Gothic","Segoe UI",sans-serif;
+ --font-display:"KB Display","KB Text","Malgun Gothic","Segoe UI",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--font-text)}
+.wrap{max-width:1240px;margin:0 auto;padding:20px 20px 56px}
+h1{margin:0 0 6px;font:700 20px var(--font-display);letter-spacing:-.01em}
+.lead{margin:0;max-width:80ch}
+.pick{margin:12px 0 0;padding:10px 14px;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);max-width:100ch}
+.pick p{margin:0}.pick p+p{margin-top:4px}
+.scene{margin-top:28px}
+.scene>h2{margin:0 0 4px;font:700 16px var(--font-display);letter-spacing:-.01em}
+.scene>.sub{margin:0 0 10px;font-size:14px;color:var(--muted);max-width:90ch}
+.trio{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.col>h3{margin:0 0 6px;font-size:14px;font-weight:700}
+.col>h3 span{font-weight:400;color:var(--muted)}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.g{width:12px;height:12px;flex:none;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.g.fill{fill:currentColor;stroke:none}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent-color);outline-offset:-2px}
+
+/* 오른쪽 칸 — 실제 폭 340 */
+.side{width:340px;display:flex;flex-direction:column;gap:12px}
+.pane{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);overflow:hidden}
+.ph{height:40px;display:flex;align-items:center;gap:8px;padding:0 14px;background:#eef1f5;border-bottom:1px solid var(--line)}
+.ph h4{margin:0;font:700 16px var(--font-display);letter-spacing:-.01em;white-space:nowrap}
+.ph .n{font:400 14px var(--mono)}
+.ph .r{margin-left:auto}
+.btn{min-height:28px;padding:2px 10px;font-size:14px;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r);cursor:pointer}
+.btn:hover{background:var(--panel2);border-color:var(--fg)}
+.sc{max-height:none}
+
+/* 행 — 시안 A */
+.row{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:64px minmax(0,1fr);column-gap:8px;row-gap:2px;
+ padding:8px 14px;min-height:64px;border-bottom:1px solid var(--line);cursor:pointer}
+.row:hover{background:color-mix(in srgb,var(--accent-color) 6%,var(--panel))}
+.row:focus-visible{outline:2px solid var(--accent-color);outline-offset:-2px}
+.row .hd{grid-column:2;display:flex;align-items:center;gap:8px;min-width:0;height:24px}
+.row .nm{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:6em;flex:0 1 auto}
+.row .stg{margin-left:auto;font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+.row .who{margin-left:auto;font-size:14px;color:var(--muted);white-space:nowrap}
+.row .dd,.row .jd{grid-column:1;grid-row:1;justify-self:center;align-self:center}
+.row .ln{grid-column:1/-1;font-size:14px;line-height:20px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.row .why{color:var(--muted)}
+.row .nx{color:var(--fg)}
+.row .ms{display:flex;gap:8px;align-items:baseline}
+.row .ms .k{margin-left:auto;font:400 14px var(--mono);color:var(--muted)}
+.row .ms .m{font-family:var(--mono)}
+
+/* D-n 칩 */
+.dd{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:56px;height:22px;padding:0 6px;
+ font:700 13px/20px var(--mono);border-radius:var(--r);border:1px solid var(--line-strong);white-space:nowrap}
+.dd.over{background:var(--fg);border-color:var(--fg);color:var(--panel)}
+.dd.hot{color:var(--red);border-color:var(--red);background:color-mix(in srgb,var(--red) 8%,var(--panel))}
+.dd.far{font-weight:400;color:var(--fg);border-color:var(--muted)}
+.dd.basis{font-weight:400;color:var(--fg);border:1px dashed var(--muted)}
+.dd.none{font-weight:400;color:var(--muted);border:1px dashed var(--muted)}
+.est{display:inline-flex;align-items:center;height:22px;padding:0 6px;font-size:14px;color:var(--muted);border:1px dashed var(--muted);border-radius:var(--r);flex:none}
+
+/* 판정 칩 */
+.jd{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:64px;height:24px;padding:0 6px;
+ font-size:14px;font-weight:700;line-height:22px;border-radius:var(--r);border:1px solid transparent;white-space:nowrap}
+.jd.late{background:var(--fg);border-color:var(--fg);color:var(--panel)}
+.jd.warn{color:var(--red);border-color:var(--red);background:color-mix(in srgb,var(--red) 8%,var(--panel))}
+.jd.tbd{color:var(--muted);border:1px dashed var(--muted);font-weight:400}
+.jd.ok{color:var(--muted);font-weight:400}
+
+/* 부장 숫자 띠 */
+.strip{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line)}
+.sk{all:unset;box-sizing:border-box;height:56px;padding:6px 8px;display:flex;flex-direction:column;justify-content:center;gap:2px;border-left:1px solid var(--line);cursor:pointer}
+.sk:first-child{border-left:0}
+.sk:hover{background:var(--panel2)}
+.sk:focus-visible{outline:2px solid var(--accent-color);outline-offset:-2px}
+.sk[aria-pressed=true]{box-shadow:inset 0 -4px 0 var(--accent-color)}
+.sk .v{font:700 20px/24px var(--mono)}
+.sk .l{display:flex;align-items:center;gap:4px;font-size:14px;color:var(--muted);white-space:nowrap}
+.sw{display:inline-block;width:12px;height:12px;border-radius:var(--r-sm);border:1px solid var(--muted);flex:none}
+.sw.late{background:var(--fg);border-color:var(--fg)}
+.sw.warn{border-color:var(--red);background:color-mix(in srgb,var(--red) 8%,var(--panel))}
+.sw.tbd{border-style:dashed}
+.sw.ok{border-color:transparent}
+.sk[aria-disabled=true]{cursor:default}.sk[aria-disabled=true] .v{color:var(--muted)}
+
+/* 결재·확인 대기(줄인 모양) */
+.grp{list-style:none;height:32px;display:flex;align-items:center;gap:6px;padding:0 14px;font-size:14px;font-weight:700;background:var(--panel2);border-bottom:1px solid var(--line)}
+.grp .n{margin-left:auto;font:400 14px var(--mono);color:var(--muted)}
+.wrow{height:36px;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid var(--line);font-size:15px}
+.wrow .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.none{margin:0;padding:8px 14px;font-size:14px;color:var(--muted);border-bottom:1px solid var(--line)}
+.moved{margin:0;padding:6px 14px;font-size:14px;color:var(--muted);background:var(--panel2)}
+
+/* 시안 B — 한 줄 표 */
+.tt{width:100%;border-collapse:collapse;font-size:14px}
+.tt th{height:32px;padding:0 6px;font-weight:700;text-align:center;background:var(--panel2);border-bottom:1px solid var(--line)}
+.tt td{height:40px;padding:0 6px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
+.tt td.nm{text-align:left;font-weight:700;font-size:15px;max-width:0;overflow:hidden;text-overflow:ellipsis}
+.tt td.st{color:var(--muted);max-width:0;overflow:hidden;text-overflow:ellipsis}
+.tt td.k{font-family:var(--mono)}
+.tt tr.sel td{background:color-mix(in srgb,var(--accent-color) 13%,var(--panel))}
+.tt tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--accent-color)}
+.tt tbody tr{cursor:pointer}
+.tt tbody tr:hover td{background:color-mix(in srgb,var(--accent-color) 6%,var(--panel))}
+.tt tbody tr.sel:hover td{background:color-mix(in srgb,var(--accent-color) 13%,var(--panel))}
+.explain{padding:8px 14px 10px;border-top:1px solid var(--line-strong);background:var(--panel2);font-size:14px}
+.explain b{display:block;font-size:15px}
+.explain .why{color:var(--muted)}
+
+/* 상태 견본 */
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;padding:10px 14px;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);max-width:100ch}
+.legend div{display:flex;align-items:center;gap:8px;font-size:14px}
+
+/* 대표 화면 */
+.ceo{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);overflow:hidden;max-width:1100px}
+.ceo-top{display:flex;align-items:baseline;gap:12px;padding:14px 16px 10px}
+.ceo-top h3{margin:0;font:700 20px var(--font-display);letter-spacing:-.01em}
+.ceo-top .meta{font-size:14px;color:var(--muted)}
+.ceo-top .meta b{font:400 14px var(--mono);color:var(--fg)}
+.band{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.kk{height:92px;padding:10px 16px;display:grid;grid-template-rows:18px 36px 18px;border-left:1px solid var(--line)}
+.kk:first-child{border-left:0}
+.kk .l{display:flex;align-items:center;gap:6px;font-size:14px;line-height:18px;color:var(--muted)}
+.kk .v{font:700 28px/36px var(--font-display)}
+.kk .v span{margin-left:2px;font:400 14px var(--font-text);color:var(--muted)}
+.kk .s{font-size:14px;line-height:18px;color:var(--muted)}
+.ceo-body{padding:12px 16px 16px}
+.dt{width:100%;border-collapse:collapse;font-size:14px;border:1px solid var(--line-strong)}
+.dt caption{text-align:left;font-weight:700;font-size:16px;padding:0 0 6px}
+.dt th{height:36px;padding:0 8px;background:#eef1f5;text-align:center;vertical-align:middle;border-bottom:1px solid var(--line-strong);font-weight:700}
+.dt td{padding:8px;text-align:center;vertical-align:baseline;border-bottom:1px solid var(--line)}
+.dt td.nm{text-align:left;font-weight:700;font-size:15px}
+.dt td.body{text-align:left}
+.dt td.m{font-family:var(--mono)}
+
+/* 기관 상세 */
+.detail{display:grid;grid-template-columns:256px minmax(0,1fr);gap:12px;align-items:start;max-width:1000px}
+.steps{padding:4px;background:var(--panel2);border:1px solid var(--line);border-radius:var(--r)}
+.steps ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1px}
+.stp{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;gap:6px;min-height:36px;padding:6px 8px;border-radius:var(--r);font-size:15px}
+.stp[aria-current=step]{background:var(--panel);box-shadow:inset 3px 0 0 var(--accent-color);font-weight:700}
+.stp .no,.stp .cnt{font:400 14px var(--mono);color:var(--muted);text-align:right}
+.body2{display:flex;flex-direction:column;gap:12px;padding:14px 16px;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r)}
+.pos{font:400 14px var(--mono);color:var(--muted)}
+.ttl{margin:-8px 0 0;font:700 16px var(--font-display);letter-spacing:-.01em}
+.facts{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:0;font-size:15px}
+.facts dt{color:var(--muted);font-size:14px}
+.facts dd{margin:0;display:flex;align-items:center;gap:8px}
+.facts .m{font-family:var(--mono)}
+.dtnote{margin:2px 0 0;font-size:14px;color:var(--muted)}
+.hist{font-size:14px;color:var(--muted)}
+.hist summary{cursor:pointer;width:max-content}
+.hist ol{margin:4px 0 0;padding-left:18px}
+.hist li{font-family:var(--mono);color:var(--fg)}
+.hist li span{font-family:var(--font-text);color:var(--muted)}
+input[type=date]{height:32px;padding:5px 10px;font:14px var(--mono);border:1px solid var(--line-strong);border-radius:var(--r);background:var(--panel);accent-color:var(--accent-color)}
+.cond{margin:0;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel2);font-size:14px;color:var(--muted)}
+.three{display:flex;flex-direction:column;gap:16px}
+.lab{margin:0 0 4px;font-size:14px;font-weight:700}
+.lab span{font-weight:400;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="tri" viewBox="0 0 12 12"><path class="fill" d="M6 2 11 10.5H1Z" fill="currentColor"/></symbol>
+ <symbol id="clk" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6 3.4V6l1.8 1.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+ <symbol id="chk" viewBox="0 0 12 12"><path d="M2.5 6.4 5 8.8 9.6 3.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+<div class="wrap">
+<h1>시작화면 '오늘 할 일' 시안</h1>
+<p class="lead">오른쪽 '날짜별 일정'(30일) 자리에 들어갈 패널입니다. 담당 영업은 맡은 건마다 지금 할 일 한 줄, 팀장·부장은 건마다 다음 고비까지의 진행을 봅니다. 기관·사람·날짜는 모두 가상입니다(오늘 = 12-01).</p>
+<div class="pick">
+ <p><b>골라 주실 것 1</b> — 시안 A(줄마다 이유·할 일이 다 보임) 또는 시안 B(한 줄 표, 고른 줄의 이유는 아래 설명 칸).</p>
+ <p><b>골라 주실 것 2</b> — 대표 화면의 메뉴 이름(아래 4절 후보 셋).</p>
+ <p><b>확인해 주실 것</b> — 기관 상세에서 목표일·예정일 칸 자리(5절).</p>
+</div>
+
+<section class="scene" aria-labelledby="s0">
+ <h2 id="s0">0. 표시 견본 — 색만으로 구분하지 않습니다(모양·글자·기호가 다름)</h2>
+ <div class="legend">
+  <div><span class="dd over"><svg class="g"><use href="#clk"/></svg>D+3</span>목표일이 지남</div>
+  <div><span class="dd hot"><svg class="g"><use href="#tri"/></svg>D-2</span>7일 안</div>
+  <div><span class="dd far">D-11</span>8일 이상</div>
+  <div><span class="dd basis">D-9</span>목표일 없음 — 고비 날짜로 셈</div>
+  <div><span class="dd none">미정</span>날짜 없음</div>
+  <div><span class="jd late"><svg class="g"><use href="#clk"/></svg>지연</span>앞 단계 목표일 지남</div>
+  <div><span class="jd warn"><svg class="g"><use href="#tri"/></svg>주의</span>고비 14일 안, 앞 단계 남음</div>
+  <div><span class="jd tbd">날짜 미정</span>고비 예정일 없음</div>
+  <div><span class="jd ok"><svg class="g"><use href="#chk"/></svg>순조</span>그 밖</div>
+ </div>
+</section>
+
+<!-- ───────── 시안 A ───────── -->
+<section class="scene" aria-labelledby="sA">
+ <h2 id="sA">1. 시안 A — 줄마다 '왜 지금'과 '다음 할 일'이 모두 보입니다</h2>
+ <p class="sub">한 건 = 한 줄 묶음(머리 줄 + 두 줄). 340px 칸에 5–6건이 보입니다. 누르면 그 기관 상세의 해당 단계가 열립니다.</p>
+ <div class="trio">
+
+  <div class="col"><h3>담당 영업 <span>— 내 건, 급한 순</span></h3>
+  <div class="side">
+   <section class="pane" aria-labelledby="a1h">
+    <div class="ph"><h4 id="a1h">오늘 할 일</h4><span class="n">6건</span><span class="r"><button class="btn" aria-label="제안 준비 현황에서 전체 보기">전체 보기</button></span></div>
+    <div class="sc">
+     <button class="row"><span class="dd over"><svg class="g" aria-hidden="true"><use href="#clk"/></svg>D+11</span><span class="hd"><span class="nm">사아대학교</span><span class="est">예상</span><span class="stg">2 입찰공고확인</span></span>
+      <span class="ln why"><span class="sr-only">왜 지금: </span>예상 공고일이 11일 지났는데 공고 기록이 없습니다.</span>
+      <span class="ln nx"><span class="sr-only">다음 할 일: </span>기관에 전화·방문으로 공고 여부를 확인하세요.</span></button>
+     <button class="row"><span class="dd over"><svg class="g" aria-hidden="true"><use href="#clk"/></svg>D+3</span><span class="hd"><span class="nm">가나군</span><span class="stg">4 수익성분석</span></span>
+      <span class="ln why"><span class="sr-only">왜 지금: </span>목표일(11-28)이 3일 지났습니다.</span>
+      <span class="ln nx"><span class="sr-only">다음 할 일: </span>수익성 분석표를 올리세요.</span></button>
+     <button class="row"><span class="dd hot"><svg class="g" aria-hidden="true"><use href="#tri"/></svg>D-2</span><span class="hd"><span class="nm">다라시</span><span class="stg">10 제출서류</span></span>
+      <span class="ln why"><span class="sr-only">왜 지금: </span>서류 3/7건, 접수 마감 12-08.</span>
+      <span class="ln nx"><span class="sr-only">다음 할 일: </span>남은 서류 4건을 올리세요.</span></button>
+     <button class="row"><span class="dd basis">D-9<span class="sr-only"> (이사회 날짜 기준)</span></span><span class="hd"><span class="nm">마바구</span><span class="stg">5 가격결정위원회(재무)</span></span>
+      <span class="ln why"><span class="sr-only">왜 지금: </span>위원회 예정일이 비어 이사회(12-10) 기준입니다.</span>
+      <span class="ln nx"><span class="sr-only">다음 할 일: </span>재무부서와 날짜를 정해 적으세요.</span></button>
+     <button class="row"><span class="dd far">D-11</span><span class="hd"><span class="nm">자차군</span><span class="stg">8 제안서</span></span>
+      <span class="ln why"><span class="sr-only">왜 지금: </span>목표일까지 11일 남았습니다.</span>
+      <span class="ln nx"><span class="sr-only">다음 할 일: </span>제안서를 작성하세요.</span></button>
+     <button class="row"><span class="dd none">미정</span><span class="hd"><span class="nm">카타시</span><span class="stg">3 기관 정보 분석</span></span>
+      <span class="ln why"><span class="sr-only">왜 지금: </span>목표일과 위원회 날짜가 비어 있습니다.</span>
+      <span class="ln nx"><span class="sr-only">다음 할 일: </span>기관 상세에서 목표일을 적으세요.</span></button>
+    </div>
+   </section>
+   <section class="pane" aria-labelledby="a1w">
+    <div class="ph"><h4 id="a1w">결재·확인 대기</h4><span class="n">3</span></div>
+    <div class="grp">처리할 결재<span class="n">1</span></div>
+    <div class="wrow"><span class="t">목표 기관 추가 — 파하구</span></div>
+    <div class="grp">공고 경과 판정<span class="n">1</span></div>
+    <div class="wrow"><span class="t">사아대학교</span><span class="dd over">D+11</span></div>
+    <div class="grp">나에게 배정된 일<span class="n">1</span></div>
+    <div class="wrow"><span class="t">자차군 제안서 담당 지정</span></div>
+    <p class="moved">'예상 공고일 확인' 묶음은 위 '오늘 할 일'로 옮겼습니다(시안 설명, 실제 화면에는 없음).</p>
+   </section>
+  </div></div>
+
+  <div class="col"><h3>팀장 <span>— 팀 건, 다음 고비 기준</span></h3>
+  <div class="side">
+   <section class="pane" aria-labelledby="a2h">
+    <div class="ph"><h4 id="a2h">오늘 할 일</h4><span class="n">5건</span><span class="r"><button class="btn" aria-label="제안 준비 현황 팀 작업에서 전체 보기">전체 보기</button></span></div>
+    <div class="sc">
+     <button class="row"><span class="jd late"><svg class="g" aria-hidden="true"><use href="#clk"/></svg>지연</span><span class="hd"><span class="nm">가나군</span><span class="who">홍길동</span></span>
+      <span class="ln ms"><span><span class="sr-only">다음 고비: </span>이사회 <span class="m">12-15 D-14</span></span><span class="k">앞 단계 6/9</span></span>
+      <span class="ln why">막힌 단계: 4 수익성분석, 목표일 3일 지남</span></button>
+     <button class="row"><span class="jd warn"><svg class="g" aria-hidden="true"><use href="#tri"/></svg>주의</span><span class="hd"><span class="nm">다라시</span><span class="who">김영희</span></span>
+      <span class="ln ms"><span><span class="sr-only">다음 고비: </span>제출 마감 <span class="m">12-08 D-7</span></span><span class="k">앞 단계 2/4</span></span>
+      <span class="ln why">제출 마감까지 7일, 남은 앞 단계 2개</span></button>
+     <button class="row"><span class="jd tbd">날짜 미정</span><span class="hd"><span class="nm">마바구</span><span class="who">이철수</span></span>
+      <span class="ln ms"><span><span class="sr-only">다음 고비: </span>가격결정위원회 <span class="m">—</span></span><span class="k">앞 단계 4/4</span></span>
+      <span class="ln why">가격결정위원회 예정일이 비어 있습니다</span></button>
+     <button class="row"><span class="jd tbd">날짜 미정</span><span class="hd"><span class="nm">사아대학교</span><span class="who">홍길동</span></span>
+      <span class="ln ms"><span><span class="sr-only">다음 고비: </span>가격결정위원회 <span class="m">—</span></span><span class="k">앞 단계 1/4</span></span>
+      <span class="ln why">가격결정위원회 예정일이 비어 있습니다</span></button>
+     <button class="row"><span class="jd ok"><svg class="g" aria-hidden="true"><use href="#chk"/></svg>순조</span><span class="hd"><span class="nm">자차군</span><span class="who">박민수</span></span>
+      <span class="ln ms"><span><span class="sr-only">다음 고비: </span>제출 마감 <span class="m">01-12 D-42</span></span><span class="k">앞 단계 0/4</span></span></button>
+    </div>
+   </section>
+  </div></div>
+
+  <div class="col"><h3>부장 <span>— 부서 건, 위에 숫자 띠</span></h3>
+  <div class="side">
+   <section class="pane" aria-labelledby="a3h">
+    <div class="ph"><h4 id="a3h">오늘 할 일</h4><span class="n">17건</span><span class="r"><button class="btn" aria-label="제안 준비 현황 부서 작업에서 전체 보기">전체 보기</button></span></div>
+    <div class="strip" role="group" aria-label="판정별 건수 — 누르면 그 판정만 보기">
+     <button class="sk" aria-pressed="false" aria-label="지연 2건, 이것만 보기"><span class="v">2</span><span class="l"><span class="sw late"></span>지연</span></button>
+     <button class="sk" aria-pressed="true" aria-label="주의 3건, 이것만 보기"><span class="v">3</span><span class="l"><span class="sw warn"></span>주의</span></button>
+     <button class="sk" aria-pressed="false" aria-label="날짜 미정 5건, 이것만 보기"><span class="v">5</span><span class="l"><span class="sw tbd"></span>날짜 미정</span></button>
+     <button class="sk" aria-pressed="false" aria-label="순조 7건, 이것만 보기"><span class="v">7</span><span class="l"><span class="sw ok"></span>순조</span></button>
+    </div>
+    <div class="sc">
+     <button class="row"><span class="jd warn"><svg class="g" aria-hidden="true"><use href="#tri"/></svg>주의</span><span class="hd"><span class="nm">다라시</span><span class="who">김영희</span></span>
+      <span class="ln ms"><span>제출 마감 <span class="m">12-08 D-7</span></span><span class="k">앞 단계 2/4</span></span>
+      <span class="ln why">제출 마감까지 7일, 남은 앞 단계 2개</span></button>
+     <button class="row"><span class="jd warn"><svg class="g" aria-hidden="true"><use href="#tri"/></svg>주의</span><span class="hd"><span class="nm">타파군</span><span class="who">최수진</span></span>
+      <span class="ln ms"><span>출연금심의위원회 <span class="m">12-11 D-10</span></span><span class="k">앞 단계 3/4</span></span>
+      <span class="ln why">출연금심의위원회까지 10일, 남은 앞 단계 1개</span></button>
+     <button class="row"><span class="jd warn"><svg class="g" aria-hidden="true"><use href="#tri"/></svg>주의</span><span class="hd"><span class="nm">하가대학교</span><span class="who">정우성</span></span>
+      <span class="ln ms"><span>PT <span class="m">12-14 D-13</span></span><span class="k">앞 단계 0/1</span></span>
+      <span class="ln why">PT까지 13일, 남은 앞 단계 1개</span></button>
+    </div>
+   </section>
+  </div></div>
+ </div>
+</section>
+
+<!-- ───────── 시안 B ───────── -->
+<section class="scene" aria-labelledby="sB">
+ <h2 id="sB">2. 시안 B — 한 줄 표, 고른 줄의 이유·할 일은 아래 설명 칸</h2>
+ <p class="sub">같은 높이에 두 배쯤 많은 건이 보이고 열로 훑기 쉽습니다. 대신 이유·할 일은 줄을 골라야 보입니다.</p>
+ <div class="trio">
+  <div class="col"><h3>담당 영업</h3>
+  <div class="side"><section class="pane" aria-labelledby="b1h">
+   <div class="ph"><h4 id="b1h">오늘 할 일</h4><span class="n">6건</span><span class="r"><button class="btn" aria-label="제안 준비 현황에서 전체 보기">전체 보기</button></span></div>
+   <table class="tt"><caption class="sr-only">오늘 할 일 — 급한 순</caption>
+    <colgroup><col style="width:68px"><col><col style="width:128px"></colgroup>
+    <thead><tr><th scope="col">남은 날</th><th scope="col">기관</th><th scope="col">지금 단계</th></tr></thead>
+    <tbody>
+     <tr><td><span class="dd over"><svg class="g" aria-hidden="true"><use href="#clk"/></svg>D+11</span></td><td class="nm">사아대학교</td><td class="st">2 입찰공고확인</td></tr>
+     <tr><td><span class="dd over"><svg class="g" aria-hidden="true"><use href="#clk"/></svg>D+3</span></td><td class="nm">가나군</td><td class="st">4 수익성분석</td></tr>
+     <tr class="sel" aria-selected="true"><td><span class="dd hot"><svg class="g" aria-hidden="true"><use href="#tri"/></svg>D-2</span></td><td class="nm">다라시</td><td class="st">10 제출서류</td></tr>
+     <tr><td><span class="dd basis">D-9</span></td><td class="nm">마바구</td><td class="st">5 가격결정위원회(재무)</td></tr>
+     <tr><td><span class="dd far">D-11</span></td><td class="nm">자차군</td><td class="st">8 제안서</td></tr>
+     <tr><td><span class="dd none">미정</span></td><td class="nm">카타시</td><td class="st">3 기관 정보 분석</td></tr>
+    </tbody></table>
+   <div class="explain" aria-live="polite"><b>다라시 · 10 제출서류</b><span class="why">서류 3/7건, 접수 마감 12-08.</span><br>남은 서류 4건을 올리세요. <button class="btn">기관 상세 열기</button></div>
+  </section></div></div>
+
+  <div class="col"><h3>팀장</h3>
+  <div class="side"><section class="pane" aria-labelledby="b2h">
+   <div class="ph"><h4 id="b2h">오늘 할 일</h4><span class="n">5건</span><span class="r"><button class="btn" aria-label="제안 준비 현황 팀 작업에서 전체 보기">전체 보기</button></span></div>
+   <table class="tt"><caption class="sr-only">팀 건 — 다음 고비 기준</caption>
+    <colgroup><col style="width:76px"><col><col style="width:84px"><col style="width:46px"></colgroup>
+    <thead><tr><th scope="col">판정</th><th scope="col">기관</th><th scope="col">다음 고비</th><th scope="col">앞 단계</th></tr></thead>
+    <tbody>
+     <tr class="sel" aria-selected="true"><td><span class="jd late"><svg class="g" aria-hidden="true"><use href="#clk"/></svg>지연</span></td><td class="nm">가나군</td><td class="k">이사회 D-14</td><td class="k">6/9</td></tr>
+     <tr><td><span class="jd warn"><svg class="g" aria-hidden="true"><use href="#tri"/></svg>주의</span></td><td class="nm">다라시</td><td class="k">제출 D-7</td><td class="k">2/4</td></tr>
+     <tr><td><span class="jd tbd">날짜 미정</span></td><td class="nm">마바구</td><td class="k">가격위 —</td><td class="k">4/4</td></tr>
+     <tr><td><span class="jd tbd">날짜 미정</span></td><td class="nm">사아대학교</td><td class="k">가격위 —</td><td class="k">1/4</td></tr>
+     <tr><td><span class="jd ok"><svg class="g" aria-hidden="true"><use href="#chk"/></svg>순조</span></td><td class="nm">자차군</td><td class="k">제출 D-42</td><td class="k">0/4</td></tr>
+    </tbody></table>
+   <div class="explain" aria-live="polite"><b>가나군 · 담당 홍길동</b>이사회 12-15까지 14일.<br><span class="why">막힌 단계: 4 수익성분석, 목표일 3일 지남</span></div>
+  </section></div></div>
+ </div>
+</section>
+
+<!-- ───────── 빈·실패 상태 ───────── -->
+<section class="scene" aria-labelledby="sE">
+ <h2 id="sE">3. 비었을 때·불러오지 못했을 때(두 시안 공통)</h2>
+ <div class="trio">
+  <div class="side"><section class="pane" aria-labelledby="e1"><div class="ph"><h4 id="e1">오늘 할 일</h4><span class="n">0건</span><span class="r"><button class="btn">전체 보기</button></span></div>
+   <p class="none">맡은 제안 준비 건이 없습니다. 담당으로 지정되면 여기에 보입니다.</p></section></div>
+  <div class="side"><section class="pane" aria-labelledby="e2"><div class="ph"><h4 id="e2">오늘 할 일</h4><span class="n">—</span></div>
+   <p class="none" role="alert" style="color:color-mix(in srgb,var(--red) 72%,var(--fg))">오늘 할 일을 불러오지 못했습니다. 서버 연결을 확인하세요. <button class="btn">다시 시도</button></p></section></div>
+  <div class="side"><section class="pane" aria-labelledby="e3"><div class="ph"><h4 id="e3">오늘 할 일</h4><span class="n">3건</span></div>
+   <div class="strip"><button class="sk" aria-pressed="true"><span class="v">0</span><span class="l"><span class="sw late"></span>지연</span></button><button class="sk" aria-disabled="true"><span class="v">0</span><span class="l"><span class="sw warn"></span>주의</span></button><button class="sk"><span class="v">1</span><span class="l"><span class="sw tbd"></span>날짜 미정</span></button><button class="sk"><span class="v">2</span><span class="l"><span class="sw ok"></span>순조</span></button></div>
+   <p class="none">지연인 건이 없습니다. <button class="btn">모두 보기</button></p></section></div>
+ </div>
+</section>
+
+<!-- ───────── 대표 ───────── -->
+<section class="scene" aria-labelledby="sC">
+ <h2 id="sC">4. 대표 전용 화면 — 보기만(쓰기 단추 없음)</h2>
+ <p class="sub">메뉴 이름 후보: ① 전사 제안 준비 요약(권장) ② 제안 준비 고비 현황 ③ 경영진 요약</p>
+ <div class="ceo">
+  <div class="ceo-top"><h3>전사 제안 준비 요약</h3><span class="meta">기준 <b>2026-12-01 (화) 09:00</b></span></div>
+  <div class="band">
+   <div class="kk"><span class="l">진행 중 전체</span><span class="v">42<span>건</span></span><span class="s">영업 3개 팀</span></div>
+   <div class="kk"><span class="l"><span class="sw late"></span>지연</span><span class="v">4<span>건</span></span><span class="s">앞 단계 목표일 지남</span></div>
+   <div class="kk"><span class="l"><span class="sw warn"></span>주의</span><span class="v">6<span>건</span></span><span class="s">고비 14일 안</span></div>
+   <div class="kk"><span class="l"><span class="sw tbd"></span>날짜 미정</span><span class="v">11<span>건</span></span><span class="s">고비 예정일 없음</span></div>
+   <div class="kk"><span class="l"><span class="sw ok"></span>순조</span><span class="v">21<span>건</span></span><span class="s">그 밖</span></div>
+  </div>
+  <div class="ceo-body">
+   <table class="dt"><caption>지연·주의 건 10</caption>
+    <thead><tr><th scope="col">판정</th><th scope="col">기관</th><th scope="col">부서·팀</th><th scope="col">담당</th><th scope="col">다음 고비</th><th scope="col">고비 날짜</th><th scope="col">남은 날</th><th scope="col">앞 단계</th><th scope="col">막힌 단계</th></tr></thead>
+    <tbody>
+     <tr><td><span class="jd late"><svg class="g" aria-hidden="true"><use href="#clk"/></svg>지연</span></td><th scope="row" class="nm" style="text-align:left">가나군</th><td>영업 1팀</td><td>홍길동</td><td>이사회</td><td class="m">12-15</td><td class="m">D-14</td><td class="m">6/9</td><td class="body">4 수익성분석, 목표일 3일 지남</td></tr>
+     <tr><td><span class="jd late"><svg class="g" aria-hidden="true"><use href="#clk"/></svg>지연</span></td><th scope="row" class="nm" style="text-align:left">나다교육청</th><td>영업 2팀</td><td>한지민</td><td>가격결정위원회</td><td class="m">11-27</td><td class="m">D+4</td><td class="m">3/4</td><td class="body">가격결정위원회(11-27)가 지났는데 결과가 체크되지 않았습니다</td></tr>
+     <tr><td><span class="jd warn"><svg class="g" aria-hidden="true"><use href="#tri"/></svg>주의</span></td><th scope="row" class="nm" style="text-align:left">다라시</th><td>영업 1팀</td><td>김영희</td><td>제출 마감</td><td class="m">12-08</td><td class="m">D-7</td><td class="m">2/4</td><td class="body">남은 앞 단계 2개</td></tr>
+     <tr><td><span class="jd warn"><svg class="g" aria-hidden="true"><use href="#tri"/></svg>주의</span></td><th scope="row" class="nm" style="text-align:left">타파군</th><td>영업 3팀</td><td>최수진</td><td>출연금심의위원회</td><td class="m">12-11</td><td class="m">D-10</td><td class="m">3/4</td><td class="body">남은 앞 단계 1개</td></tr>
+    </tbody>
+   </table>
+  </div>
+ </div>
+</section>
+
+<!-- ───────── 기관 상세 ───────── -->
+<section class="scene" aria-labelledby="sD">
+ <h2 id="sD">5. 기관 상세 — 단계 제목 바로 아래에 목표일·예정일 한 줄</h2>
+ <p class="sub">왼쪽 단계 목록은 그대로 둡니다. 날짜는 담당 영업만 바꾸고, 바뀐 기록은 그 줄 아래에 접어 둡니다.</p>
+ <div class="detail">
+  <nav class="steps" aria-label="제안 사전준비 단계"><ol>
+   <li class="stp"><span class="no">3</span><span>기관 정보 분석</span><span class="cnt">2/2</span></li>
+   <li class="stp" aria-current="step"><span class="no">4</span><span>수익성분석</span><span class="cnt">0/1</span></li>
+   <li class="stp"><span class="no">5</span><span>가격결정위원회(재무)</span><span class="cnt"></span></li>
+   <li class="stp"><span class="no">6</span><span>출연금심의위원회(사업부)</span><span class="cnt"></span></li>
+   <li class="stp"><span class="no">7</span><span>이사회 개최 준비 및 결과</span><span class="cnt"></span></li>
+  </ol></nav>
+  <div class="three">
+   <div><p class="lab">① 담당 영업 — 보기 <span>(목표일이 지난 상태)</span></p>
+   <div class="body2">
+    <div class="pos">제안 사전준비 · 4 / 19</div>
+    <h3 class="ttl">수익성분석</h3>
+    <dl class="facts"><dt>목표일</dt><dd><span class="m">11-28</span><span class="dd over"><svg class="g" aria-hidden="true"><use href="#clk"/></svg>D+3</span><button class="btn">바꾸기</button></dd></dl>
+    <details class="hist"><summary>바뀐 기록 2건</summary><ol>
+     <li>11-25 14:02 <span>홍길동</span> 11-21 → 11-28</li>
+     <li>11-18 09:40 <span>홍길동</span> — → 11-21</li>
+    </ol></details>
+    <p class="cond">과제 T3 수익성 분석표가 올라오면 끝납니다.</p>
+   </div></div>
+
+   <div><p class="lab">② 담당 영업 — 바꾸는 중</p>
+   <div class="body2">
+    <div class="pos">제안 사전준비 · 4 / 19</div>
+    <h3 class="ttl">수익성분석</h3>
+    <dl class="facts"><dt><label for="d1">목표일</label></dt><dd><input type="date" id="d1" value="2026-12-03"><button class="btn">취소</button><button class="btn">저장</button></dd></dl>
+   </div></div>
+
+   <div><p class="lab">③ 고비 단계, 날짜 없음 — 담당이 아닌 사람(팀장)이 볼 때</p>
+   <div class="body2">
+    <div class="pos">제안 사전준비 · 5 / 19</div>
+    <h3 class="ttl">가격결정위원회(재무)</h3>
+    <div><dl class="facts"><dt>위원회 예정일</dt><dd>없음</dd></dl>
+    <p class="dtnote">담당 영업이 적으면 보입니다. 지금은 이사회(12-10) 기준으로 셉니다.</p></div>
+   </div></div>
+  </div>
+ </div>
+</section>
+</div>
+</body>
+</html>
