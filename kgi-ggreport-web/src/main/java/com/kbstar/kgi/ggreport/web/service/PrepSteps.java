@@ -1,5 +1,7 @@
 package com.kbstar.kgi.ggreport.web.service;
 
+import com.kbstar.kgi.ggreport.web.domain.PrepStage;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -142,6 +144,115 @@ final class PrepSteps {
             }
         }
         return "DONE".equals(m) ? DONE : "NA".equals(m) ? NA : OPEN;                           // kind manual·proposal(과제 없는 auto 포함)
+    }
+
+    // ---- 5·6·7단계(위원회 2개·이사회) 개최 여부·구획·상태(NEXT 143 단계 1 — 새 함수만, 아직 아무도 부르지 않는다) ----
+    static final String FIN_COMMITTEE = "FIN_COMMITTEE", BIZ_COMMITTEE = "BIZ_COMMITTEE";
+    static final String H_TARGET = "TARGET", H_NON_TARGET = "NON_TARGET", H_UNKNOWN = "UNKNOWN";
+    static final String DONE_NEXT = "NEXT", DONE_LEGACY = "LEGACY";
+    static final String SEC_DATE = "DATE", SEC_MAT_CHECK = "MAT_CHECK", SEC_RESULT = "RESULT", SEC_CELLS = "CELLS";
+
+    /** 개최 여부 판정 입력. 서비스가 모아서 넘긴다(DB 없음). rev = 현재 BID_PREP_STAGE 개정 또는 null. */
+    static final class StageIn {
+        final String step;
+        PrepStage rev;                                       // null = 기록 없음(기존 건 추정)
+        String planDate;                                     // 개최일(없으면 null)
+        boolean planTbd;                                     // 개최일 '미정' 체크
+        Map<String, String> marks = Collections.emptyMap();  // 손 칸 mark(FIN·BIZ 는 marks[단계], 이사회는 3칸)
+        Map<String, Task> tasks = Collections.emptyMap();    // 이사회 T5 판정용
+        boolean matExists;                                   // 이사회 자료 행이 있음
+        String matResult;                                    // 현재 자료의 결과(PASSED / REJECTED / 그 밖)
+        Long matId;                                          // 현재 자료 id
+        Integer matSnapNo;                                   // 현재 자료 버전
+        StageIn(String step) { this.step = step; }
+    }
+
+    /** 개최 여부 + 옛 완료를 이어받는지(기록이 없고 옛 칸이 완료일 때 true). */
+    static final class Hold {
+        final String cd;
+        final boolean legacyDone;
+        Hold(String cd, boolean legacyDone) { this.cd = cd; this.legacyDone = legacyDone; }
+    }
+
+    /** 세 단계인지(코드 FIN_COMMITTEE / BIZ_COMMITTEE / BOARD). */
+    static boolean isStageStep(String step) { return FIN_COMMITTEE.equals(step) || BIZ_COMMITTEE.equals(step) || BOARD.equals(step); }
+
+    /** 개최 여부 — 개정이 있으면 그 값, 없으면 기존 건 사실 추정(데이터는 고치지 않는다). 첫 쓰기의 기준값도 이 결과다. */
+    static Hold hold(StageIn in) {
+        if (in.rev != null && in.rev.getHoldCd() != null && !in.rev.getHoldCd().isEmpty()) { return new Hold(in.rev.getHoldCd(), false); }
+        if (FIN_COMMITTEE.equals(in.step) || BIZ_COMMITTEE.equals(in.step)) {
+            String m = mark(in.marks.get(in.step));
+            if ("DONE".equals(m)) { return new Hold(H_TARGET, true); }
+            if ("NA".equals(m)) { return new Hold(H_NON_TARGET, false); }
+            if ("IN_PROGRESS".equals(m)) { return new Hold(H_TARGET, false); }
+            return new Hold(H_UNKNOWN, false);
+        }
+        if (BOARD.equals(in.step)) {
+            if (DONE.equals(state(BOARD, "IN_PROGRESS", in.marks, in.tasks))) { return new Hold(H_TARGET, true); }
+            int[] g = group(SUBS.get(BOARD), in.marks);
+            if (g[1] == g[2] && !in.matExists) { return new Hold(H_NON_TARGET, false); }
+            if (in.matExists || g[0] + g[1] > 0 || anyMark(SUBS.get(BOARD), in.marks)) { return new Hold(H_TARGET, false); }
+        }
+        return new Hold(H_UNKNOWN, false);
+    }
+
+    private static boolean anyMark(List<String> cells, Map<String, String> marks) {
+        for (String c : cells) { if (!"NONE".equals(mark(marks.get(c)))) { return true; } }
+        return false;
+    }
+
+    /** 이사회 구획 2 확인 뒤 자료 버전이 바뀌었는가(확인한 적 있는데 지금 자료·버전과 다름). */
+    static boolean matCheckStale(StageIn in) {
+        PrepStage r = in.rev;
+        return BOARD.equals(in.step) && r != null && r.getMatId() != null && !matChecked(in);
+    }
+
+    private static boolean matChecked(StageIn in) {
+        PrepStage r = in.rev;
+        return r != null && r.getMatId() != null && in.matId != null && r.getMatId().equals(in.matId)
+                && r.getMatSnapNo() != null && in.matSnapNo != null && r.getMatSnapNo().equals(in.matSnapNo);
+    }
+
+    /** 필수 구획이 끝났는지(선택 구획인 자료·추가·발표·결과 문서는 판정하지 않는다). 키 순서 = 화면 순서. */
+    static Map<String, Boolean> sections(StageIn in) {
+        Map<String, Boolean> out = new LinkedHashMap<String, Boolean>();
+        boolean dated = (in.planDate != null && !in.planDate.isEmpty()) || in.planTbd;
+        out.put(SEC_DATE, dated);
+        if (BOARD.equals(in.step)) {
+            out.put(SEC_MAT_CHECK, matChecked(in));
+            out.put(SEC_RESULT, "PASSED".equals(in.matResult) || "REJECTED".equals(in.matResult));
+            int[] g = group(SUBS.get(BOARD), in.marks);
+            out.put(SEC_CELLS, g[0] + g[1] == g[2]);
+        } else {
+            out.put(SEC_RESULT, in.rev != null && in.rev.getResultCd() != null && !in.rev.getResultCd().isEmpty());
+        }
+        return out;
+    }
+
+    /**
+     * 단계 상태 — NON_TARGET → NA / TARGET 이고 완료 표시가 있고(옛 완료 LEGACY 이거나 필수 구획이 모두 끝남) → DONE / 그 밖 → OPEN.
+     * 구획을 나중에 되돌리면 완료 표시는 남지만 상태는 OPEN 이다(done_stale).
+     */
+    static String state(StageIn in) {
+        Hold h = hold(in);
+        if (H_NON_TARGET.equals(h.cd)) { return NA; }
+        if (!H_TARGET.equals(h.cd)) { return OPEN; }
+        if (!doneMarked(in, h)) { return OPEN; }
+        return legacyDone(in, h) || !sections(in).containsValue(Boolean.FALSE) ? DONE : OPEN;
+    }
+
+    /** 완료 표시가 남았는데 필수 구획이 다시 열렸는가(옛 완료는 해당 없음). */
+    static boolean doneStale(StageIn in) {
+        Hold h = hold(in);
+        return H_TARGET.equals(h.cd) && doneMarked(in, h) && !legacyDone(in, h) && sections(in).containsValue(Boolean.FALSE);
+    }
+
+    private static boolean doneMarked(StageIn in, Hold h) {
+        return in.rev != null ? in.rev.getDoneYn() == 1 : h.legacyDone;
+    }
+
+    private static boolean legacyDone(StageIn in, Hold h) {
+        return in.rev != null ? in.rev.getDoneYn() == 1 && DONE_LEGACY.equals(in.rev.getDoneSrc()) : h.legacyDone;
     }
 
     private static String mark(String raw) { return raw != null && MARKS.contains(raw) ? raw : "NONE"; }

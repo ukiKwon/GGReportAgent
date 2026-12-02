@@ -156,4 +156,157 @@ public class PrepStepsTest {
         assertEquals(Arrays.asList("FIN_COMMITTEE", "BIZ_COMMITTEE", "BOARD", "PROPOSAL_SUBMIT", "PT", "CEREMONY"),
                 new java.util.ArrayList<String>(PrepSteps.MILESTONES.keySet()));
     }
+
+    // ---- NEXT 143 단계 1 — 5·6·7단계 개최 여부·구획·상태(기록 없음 = 기존 건 사실 추정). 순수 함수만. ----
+
+    private static PrepSteps.StageIn in(String step, Map<String, String> marks, Map<String, PrepSteps.Task> tasks) {
+        PrepSteps.StageIn x = new PrepSteps.StageIn(step);
+        x.marks = marks;
+        x.tasks = tasks;
+        return x;
+    }
+
+    private static com.kbstar.kgi.ggreport.web.domain.PrepStage rev(String hold, int doneYn, String doneSrc) {
+        com.kbstar.kgi.ggreport.web.domain.PrepStage r = new com.kbstar.kgi.ggreport.web.domain.PrepStage();
+        r.setHoldCd(hold);
+        r.setDoneYn(doneYn);
+        r.setDoneSrc(doneSrc);
+        return r;
+    }
+
+    @Test
+    public void 위원회_기록_없음_손_칸_DONE은_대상_완료_LEGACY() {
+        for (String s : new String[]{"FIN_COMMITTEE", "BIZ_COMMITTEE"}) {
+            PrepSteps.StageIn x = in(s, marks(s, "DONE"), tasks());
+            PrepSteps.Hold h = PrepSteps.hold(x);
+            assertEquals(s, "TARGET", h.cd);
+            assertEquals(s, true, h.legacyDone);
+            assertEquals(s, "DONE", PrepSteps.state(x));
+            assertEquals(s, false, PrepSteps.doneStale(x));
+        }
+    }
+
+    @Test
+    public void 위원회_기록_없음_NA는_비대상_진행은_대상_그_밖은_UNKNOWN_OPEN() {
+        assertEquals("NON_TARGET", PrepSteps.hold(in("FIN_COMMITTEE", marks("FIN_COMMITTEE", "NA"), tasks())).cd);
+        assertEquals("NA", PrepSteps.state(in("FIN_COMMITTEE", marks("FIN_COMMITTEE", "NA"), tasks())));
+        PrepSteps.StageIn ip = in("BIZ_COMMITTEE", marks("BIZ_COMMITTEE", "IN_PROGRESS"), tasks());
+        assertEquals("TARGET", PrepSteps.hold(ip).cd);
+        assertEquals(false, PrepSteps.hold(ip).legacyDone);
+        assertEquals("OPEN", PrepSteps.state(ip));
+        for (String m : new String[]{"NONE", "WON", "LOST"}) {
+            PrepSteps.StageIn x = in("FIN_COMMITTEE", marks("FIN_COMMITTEE", m), tasks());
+            assertEquals(m, "UNKNOWN", PrepSteps.hold(x).cd);
+            assertEquals(m, "OPEN", PrepSteps.state(x));
+        }
+        PrepSteps.StageIn none = in("FIN_COMMITTEE", marks(), tasks());   // 아무 기록 없음
+        assertEquals("UNKNOWN", PrepSteps.hold(none).cd);
+        assertEquals("OPEN", PrepSteps.state(none));
+    }
+
+    @Test
+    public void 이사회_기록_없음_세_칸_모두_NA이고_자료_없음은_비대상() {
+        Map<String, String> na = marks("BOARD_SECRETARIAT", "NA", "BOARD_AUDIT", "NA", "BOARD_COMPLIANCE", "NA");
+        PrepSteps.StageIn x = in("BOARD", na, tasks());
+        assertEquals("NON_TARGET", PrepSteps.hold(x).cd);
+        assertEquals("NA", PrepSteps.state(x));
+        x.matExists = true;   // 자료가 있으면 대상으로 본다
+        assertEquals("TARGET", PrepSteps.hold(x).cd);
+    }
+
+    @Test
+    public void 이사회_기록_없음_옛_DONE은_대상_완료_LEGACY_칸_하나라도_있으면_대상_아무것도_없으면_UNKNOWN() {
+        Map<String, String> done = marks("BOARD_SECRETARIAT", "DONE", "BOARD_AUDIT", "DONE", "BOARD_COMPLIANCE", "NA");
+        PrepSteps.StageIn d = in("BOARD", done, tasks("T5", "REQUIRED", "DONE"));
+        assertEquals("TARGET", PrepSteps.hold(d).cd);
+        assertEquals(true, PrepSteps.hold(d).legacyDone);
+        assertEquals("DONE", PrepSteps.state(d));
+        PrepSteps.StageIn partial = in("BOARD", marks("BOARD_AUDIT", "DONE"), tasks());
+        assertEquals("TARGET", PrepSteps.hold(partial).cd);
+        assertEquals(false, PrepSteps.hold(partial).legacyDone);
+        assertEquals("OPEN", PrepSteps.state(partial));
+        PrepSteps.StageIn blank = in("BOARD", marks(), tasks());
+        assertEquals("UNKNOWN", PrepSteps.hold(blank).cd);
+        assertEquals("OPEN", PrepSteps.state(blank));
+    }
+
+    @Test
+    public void 옛_완료_LEGACY는_개정이_있어도_구획이_비어_있어도_사라지지_않는다() {
+        PrepSteps.StageIn x = in("FIN_COMMITTEE", marks(), tasks());
+        x.rev = rev("TARGET", 1, "LEGACY");   // 첫 쓰기가 추정값(옛 완료)을 기준으로 만든 개정
+        assertEquals("TARGET", PrepSteps.hold(x).cd);
+        assertEquals("DONE", PrepSteps.state(x));
+        assertEquals(false, PrepSteps.doneStale(x));
+        assertEquals(false, PrepSteps.sections(x).get("RESULT"));   // 구획은 비어 있어도 완료가 유지된다
+    }
+
+    @Test
+    public void 개정이_있으면_개정_값이_추정보다_먼저다() {
+        PrepSteps.StageIn x = in("FIN_COMMITTEE", marks("FIN_COMMITTEE", "DONE"), tasks());
+        x.rev = rev("NON_TARGET", 0, null);
+        assertEquals("NON_TARGET", PrepSteps.hold(x).cd);
+        assertEquals("NA", PrepSteps.state(x));
+        x.rev = rev("UNKNOWN", 0, null);
+        assertEquals("OPEN", PrepSteps.state(x));
+    }
+
+    @Test
+    public void 새_완료는_필수_구획이_모두_끝나야_DONE_되돌리면_OPEN과_done_stale() {
+        PrepSteps.StageIn x = in("FIN_COMMITTEE", marks(), tasks());
+        com.kbstar.kgi.ggreport.web.domain.PrepStage r = rev("TARGET", 1, "NEXT");
+        x.rev = r;
+        assertEquals("OPEN", PrepSteps.state(x));            // 날짜·결과 없음
+        assertEquals(true, PrepSteps.doneStale(x));
+        x.planTbd = true;                                    // 미정도 개최일자 구획은 끝난 것
+        r.setResultCd("PASSED");
+        assertEquals("DONE", PrepSteps.state(x));
+        assertEquals(false, PrepSteps.doneStale(x));
+        r.setResultCd(null);                                 // 결과를 지우면 다시 열림
+        assertEquals("OPEN", PrepSteps.state(x));
+        assertEquals(true, PrepSteps.doneStale(x));
+    }
+
+    @Test
+    public void 이사회_구획2_확인은_자료와_버전이_같을_때만_끝_버전이_바뀌면_stale() {
+        PrepSteps.StageIn x = in("BOARD", marks(), tasks());
+        x.matExists = true;
+        x.matId = Long.valueOf(7L);
+        x.matSnapNo = Integer.valueOf(2);
+        com.kbstar.kgi.ggreport.web.domain.PrepStage r = rev("TARGET", 0, null);
+        r.setMatId(Long.valueOf(7L));
+        r.setMatSnapNo(Integer.valueOf(2));
+        x.rev = r;
+        assertEquals(true, PrepSteps.sections(x).get("MAT_CHECK"));
+        assertEquals(false, PrepSteps.matCheckStale(x));
+        x.matSnapNo = Integer.valueOf(3);
+        assertEquals(false, PrepSteps.sections(x).get("MAT_CHECK"));
+        assertEquals(true, PrepSteps.matCheckStale(x));
+        x.rev = rev("TARGET", 0, null);                      // 확인 없음 — stale 아님
+        assertEquals(false, PrepSteps.matCheckStale(x));
+    }
+
+    @Test
+    public void 이사회_구획5_결과와_구획6_세_칸() {
+        Map<String, String> m = marks("BOARD_SECRETARIAT", "DONE", "BOARD_AUDIT", "NA", "BOARD_COMPLIANCE", "NONE");
+        PrepSteps.StageIn x = in("BOARD", m, tasks());
+        x.rev = rev("TARGET", 0, null);
+        assertEquals(false, PrepSteps.sections(x).get("CELLS"));
+        m.put("BOARD_COMPLIANCE", "DONE");
+        assertEquals(true, PrepSteps.sections(x).get("CELLS"));
+        assertEquals(false, PrepSteps.sections(x).get("RESULT"));
+        x.matResult = "REJECTED";
+        assertEquals(true, PrepSteps.sections(x).get("RESULT"));
+        x.matResult = "SCHEDULED";
+        assertEquals(false, PrepSteps.sections(x).get("RESULT"));
+        assertEquals(false, PrepSteps.sections(x).get("DATE"));
+        x.planDate = "2027-03-10";
+        assertEquals(true, PrepSteps.sections(x).get("DATE"));
+    }
+
+    @Test
+    public void 기존_state_4인자_동작은_그대로다() {
+        assertEquals("DONE", st("FIN_COMMITTEE", marks("FIN_COMMITTEE", "DONE"), tasks()));
+        assertEquals("NA", st("FIN_COMMITTEE", marks("FIN_COMMITTEE", "NA"), tasks()));
+        assertEquals("OPEN", st("BOARD", marks(), tasks()));
+    }
 }
