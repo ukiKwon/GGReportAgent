@@ -283,6 +283,33 @@
         ],
         "createdAt": "2026-11-29T16:43:56.537Z",
         "reason": "cf 11-30: 실제 앱의 활성 메뉴 3px 파란 선·이사회 주황 옆줄을 재현한 전/후 모형 안의 선(페이지 자체의 굵은 옆줄 h2·설명 상자는 제거함). 모형이 실제 화면 모양을 그대로 보여 주는 것이 목적"
+      },
+      {
+        "rule": "skipped-heading",
+        "value": "*",
+        "files": [
+          "docs/design/2026-12-01_이사회단계_펼침_시안.html"
+        ],
+        "createdAt": "2026-12-01T01:35:45.449Z",
+        "reason": "agent triage 2026-12-01: h3 title is injected by the mockup script, static check misses it"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "docs/design/2026-12-01_이사회단계_펼침_시안.html"
+        ],
+        "createdAt": "2026-12-01T01:35:45.714Z",
+        "reason": "agent triage 2026-12-01: mockup intentionally mirrors the product type sizes 14/15/16"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "docs/design/2026-12-02_사전준비_위원회이사회_시안.html"
+        ],
+        "createdAt": "2026-12-02T14:34:05.097Z",
+        "reason": "agent triage 2026-12-02: mockup intentionally mirrors the product type sizes 14/15/16"
       }
     ]
   }
