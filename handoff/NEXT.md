@@ -718,3 +718,8 @@
 - **현재**: 범위(handoff/agents/planner/2026-12-01_1031_af5705df.md)·시안(docs/design/2026-12-01_이사회단계_펼침_시안.html) 끝. 구획 이름 '이사회 발표 자료 생성'은 적용(641b6e63). 사용자 답 대기 Q1('확인'의 뜻)·Q2('해당 없음' 위치)·Q3(작성 중 자료가 있을 때 '대상 아님').
 - **다음 한 걸음**: 답 → 저장 설계(DB 변경 필요, 기존 건은 사실로 추정) → 적용. 적용 때 design_history 장에 구획 이름 변경도 담는다.
 - **자세히**: handoff/sessions/2026-11-30_0839_57.md · handoff/agents/design-reviewer/2026-12-01_1035_a96a69ab.md
+
+### 143. 기관 상세 5·6·7단계 재설계 — 상태 '대상|비대상|확인 필요'·개최일자 첫 구획·위원회도 같은 구성 (사용자 12-01·12-02) [담당: 3e — backend-dev(opus) 저장 설계 → security → -write → frontend-dev → -write → qa]
+- **현재**: 사용자 답 반영 끝(Q1 ⓐ·해당없음 삭제·Q3 ⓐ, 12-02: 개최일 ⓐ+'미정' 체크박스·위원회 6구획 틀·선택 구획 ⓐ). 시안 docs/design/2026-12-02_사전준비_위원회이사회_시안.html, 정리 handoff/agents/planner/2026-12-02_2327_a3429c74.md. 저장 설계(backend-dev opus, DB 078 후보, 개최일 단일 출처)는 진행 중.
+- **다음 한 걸음**: 사용자 확인 — 현황 표 낱말 '대상 아님'→'비대상' 일괄 변경 여부 → 저장 설계 도착 뒤 security → 적용. 판정은 화면 stepState와 서버 PrepSteps 두 곳을 함께.
+- **자세히**: handoff/agents/design-reviewer/2026-12-02_2333_adede192.md · 옛 시안·규격 handoff/agents/design-reviewer/2026-12-01_1035_a96a69ab.md · 보안 handoff/agents/security/2026-11-27_1757_a0a825c0.md
