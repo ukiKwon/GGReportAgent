@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<title>시안 A 바로 넣기: 10단계 제출서류</title>
+<style>
+:root{--bg:#d9dee5;--panel:#fff;--panel2:#f6f7f9;--line:#9aa3ad;--line-strong:#4f5963;--fg:#1e2124;--muted:#464c53;--orange:#8a5c00;--blue:#0a65ab;--accent-color:#0b50d0;--ci:#545045;--mono:"KB Text",Consolas,"Malgun Gothic",monospace;--font-text:"KB Text","Malgun Gothic","Segoe UI",sans-serif;--r-lg:6px;--r:4px;--r-sm:2px;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 var(--font-text);background:var(--bg);color:var(--fg);font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--accent-color);outline-offset:2px}
+input{accent-color:var(--accent-color)}
+button{background:var(--panel);color:var(--fg);border:1px solid var(--line-strong);border-radius:var(--r);padding:6px 14px;font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
+button:hover{background:var(--panel2);border-color:var(--fg)}
+button[aria-pressed="true"]{background:var(--panel2);border-color:var(--fg);font-weight:700}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.mock{position:sticky;top:0;z-index:5;margin:0;padding:8px;background:var(--panel);border-bottom:2px dashed var(--line-strong);font-size:14px;font-weight:700;text-align:center}
+.app-h{width:1280px;margin:0 auto;height:44px;display:flex;align-items:center;gap:12px;padding:0 16px;background:var(--ci);color:#fff}
+.wrap{width:1280px;margin:0 auto;padding:16px;display:grid;grid-template-columns:200px 740px 1fr;gap:16px;align-items:start}
+.rail,.body,.memo{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg)}
+.rail ol{margin:0;padding:8px 0;list-style:none;font-size:14px;counter-reset:s}
+.rail li{padding:3px 14px;color:var(--muted);counter-increment:s}
+.rail li::before{content:counter(s) ". "}
+.rail li[aria-current]{color:var(--fg);font-weight:700;background:var(--panel2)}
+.body{padding:16px 20px;display:grid;gap:12px;min-width:0}
+.body h3{margin:0;font-size:16px}
+.ts-pos,.ts-note{margin:0;font-size:14px;color:var(--muted)}
+.ts-okline{margin:0;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel2)}
+.ts-sec{display:grid;gap:8px;padding-top:10px;border-top:1px solid var(--line)}
+.ts-sec-h{margin:0;font-size:15px;font-weight:600}
+.sd-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.sd-head .acts{margin-left:auto;display:flex;gap:8px}
+.sd-sum{display:inline-flex;align-items:center;gap:8px}
+.sd-sum b{font-family:var(--mono)}
+.sd-sum .sub{font-size:14px;color:var(--muted)}
+.sd-pg{width:96px;height:4px;border-radius:var(--r-sm);background:var(--line);overflow:hidden}
+.sd-pg i{display:block;height:100%;background:var(--fg)}
+.box{margin:0;padding:8px 12px;font-size:14px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel2)}
+.box.new{border-color:var(--orange);background:color-mix(in srgb,var(--orange) 8%,var(--panel))}
+.box.new strong{color:var(--orange)}
+.box.ref{border-style:dashed;border-color:var(--line-strong);background:var(--panel)}
+.box q{font-weight:600;quotes:"「" "」"}
+.box .src{color:var(--muted)}
+.sd-tbl{border-collapse:collapse;width:100%;table-layout:fixed}
+.sd-tbl th,.sd-tbl td{border-bottom:1px solid var(--line);padding:7px 10px;text-align:center;vertical-align:baseline;word-break:keep-all;overflow-wrap:anywhere}
+.sd-tbl thead th{background:var(--panel2);color:var(--muted);font-weight:600;vertical-align:middle}
+.sd-tbl tbody th{text-align:left;font-weight:400}
+.sd-tbl tr.grp th{background:var(--panel2);font-weight:700;font-size:14px}
+.sd-tbl tr.is-na>*{color:var(--muted)}
+.c-no{width:48px}.c-ck{width:72px}.c-cnt{width:120px}.c-kind{width:112px}.c-act{width:112px}
+td.ck{padding:0;vertical-align:middle}
+.sd-ck{display:flex;justify-content:center;align-items:center;min-height:44px;cursor:pointer}
+.sd-ck input{width:18px;height:18px;margin:0}
+td.cnt{font-size:14px}
+.meta{display:flex;flex-wrap:wrap;gap:2px 10px;margin-top:4px;font-size:14px;color:var(--muted)}
+.tag{display:inline-flex;align-items:center;height:22px;padding:0 6px;border:1px solid var(--line-strong);border-radius:var(--r);font-size:14px;font-weight:600;color:var(--fg)}
+.tag.own{border-style:dashed;font-weight:400;color:var(--muted)}
+.req{font-weight:600}
+td.act button{padding:4px 8px}
+.mk{display:flex;gap:8px}
+.pager{display:flex;justify-content:space-between;padding-top:10px;border-top:1px solid var(--line)}
+.memo{padding:12px 14px;font-size:14px;position:sticky;top:48px}
+.memo h2{margin:12px 0 6px;font-size:15px}.memo h2:first-child{margin-top:0}
+.memo ul,.memo ol{margin:0;padding-left:18px}.memo li{margin-bottom:4px}
+</style>
+</head>
+<body>
+<p class="mock">시안 A: 실제 화면 아님 (바로 넣기, 견본 사학연금·한국섬진흥원)</p>
+<div class="app-h"><b>기관 상세</b><span>사학연금</span></div>
+<div class="wrap">
+<nav class="rail" aria-label="단계(자리 표시)"><ol>
+<li>담당자 지정</li><li>입찰공고확인</li><li>기관 정보 분석</li><li>수익성분석</li><li>가격결정위원회(재무)</li><li>출연금심의위원회(사업부)</li><li>이사회 개최 준비 및 결과</li><li>제안서</li><li>발표자료</li><li aria-current="step">제출서류</li><li>제안서제출품의</li><li>제안서 제출</li><li>PT</li><li>결과발표</li><li>우선협상</li><li>협약서(법률)</li><li>협약체결품의</li><li>사후 관리</li><li>협약식</li>
+</ol></nav>
+
+<main class="body">
+<p class="ts-pos">10 / 19</p>
+<h3>제출서류</h3>
+<p class="ts-okline">담당 영업이 아래 '완료 체크'에서 '완료'를 고르면 완료로 표시됩니다(해당 없으면 '대상 아님'). 서류 목록의 체크는 '필수 n/m' 숫자만 바꾸고 완료 표시는 바꾸지 않습니다.</p>
+
+<section class="ts-sec" aria-labelledby="sd-h">
+<div class="sd-head">
+  <h4 class="ts-sec-h" id="sd-h">제출서류 목록</h4>
+  <span class="sd-sum"><span>필수 <b>9</b>개 중 <b>4</b>개 준비됨</span><span class="sd-pg" aria-hidden="true"><i style="width:44%"></i></span><span class="sub">해당 없음 1개</span></span>
+  <div class="acts"><button type="button">공고문에서 다시 가져오기</button><button type="button">서류 추가</button></div>
+</div>
+
+<p class="box new"><strong>새 공고가 있습니다.</strong> 12-01에 공고 파일이 하나 더 올라왔습니다. [공고문에서 다시 가져오기]를 누르면 목록에 없는 서류만 더합니다. 지금 목록과 체크는 바뀌지 않습니다.</p>
+<p class="ts-note">11-28에 공고 파일 '사학연금 제안요청서.hwpx'에서 서류 9개를 넣고 1줄을 건너뛰었습니다(서류가 아닌 안내). 이 화면에는 파일을 올리지 않습니다. 공고에서 가져온 서류는 모두 '필수'로 들어가니, 다르면 [수정]으로 바꾸세요.</p>
+<p class="box"><b>공고문 주의 문구</b> <q>입찰공고문 참조</q> <span class="src">제출서류 제목 괄호, 사학연금 제안요청서.hwpx</span></p>
+
+<table class="sd-tbl">
+  <caption class="sr-only">제출서류 목록 (필수 9개 중 4개 준비됨)</caption>
+  <colgroup><col class="c-no"><col class="c-ck"><col><col class="c-cnt"><col class="c-kind"><col class="c-act"></colgroup>
+  <thead><tr><th scope="col">번호</th><th scope="col">준비됨</th><th scope="col">서류 이름</th><th scope="col">부수</th><th scope="col">구분</th><th scope="col">동작</th></tr></thead>
+  <tbody>
+  <tr><td>1</td><td class="ck"><label class="sd-ck"><input type="checkbox" checked aria-label="입찰참가신청서 준비됨"></label></td>
+    <th scope="row">입찰참가신청서<span class="meta"><span class="tag">공고에서 가져옴</span><span>공고: 사학연금 제안요청서.hwpx</span></span></th>
+    <td class="cnt">1부</td><td class="req">필수</td><td class="act"><button type="button" aria-label="입찰참가신청서 수정">수정</button> <button type="button" aria-label="입찰참가신청서 삭제">삭제</button></td></tr>
+  <tr><td>2</td><td class="ck"><label class="sd-ck"><input type="checkbox" checked aria-label="서약서 및 정보비공개동의서 준비됨"></label></td>
+    <th scope="row">서약서 및 정보비공개동의서<span class="meta"><span class="tag">공고에서 가져옴</span><span>공고: 사학연금 제안요청서.hwpx</span></span></th>
+    <td class="cnt">각 1부</td><td class="req">필수</td><td class="act"><button type="button" aria-label="서약서 및 정보비공개동의서 수정">수정</button> <button type="button" aria-label="서약서 및 정보비공개동의서 삭제">삭제</button></td></tr>
+  <tr><td>3</td><td class="ck"><label class="sd-ck"><input type="checkbox" checked aria-label="사업자등록증 사본 준비됨"></label></td>
+    <th scope="row">사업자등록증 사본<span class="meta"><span>비고: 법인은 법인등기부등본 1부 포함</span></span><span class="meta"><span class="tag">공고에서 가져옴</span><span>공고: 사학연금 제안요청서.hwpx</span></span></th>
+    <td class="cnt">1부</td><td class="req">필수</td><td class="act"><button type="button" aria-label="사업자등록증 사본 수정">수정</button> <button type="button" aria-label="사업자등록증 사본 삭제">삭제</button></td></tr>
+  <tr><td>4</td><td class="ck"><label class="sd-ck"><input type="checkbox" aria-label="법인인감증명서 준비됨"></label></td>
+    <th scope="row">법인인감증명서<span class="meta"><span class="tag">공고에서 가져옴</span><span>공고: 사학연금 제안요청서.hwpx</span></span></th>
+    <td class="cnt">—</td><td class="req">필수</td><td class="act"><button type="button" aria-label="법인인감증명서 수정">수정</button> <button type="button" aria-label="법인인감증명서 삭제">삭제</button></td></tr>
+  <tr><td>5</td><td class="ck"><label class="sd-ck"><input type="checkbox" aria-label="제안서 및 PT자료 준비됨"></label></td>
+    <th scope="row">제안서 및 PT자료<span class="meta"><span class="tag">공고에서 가져옴</span><span>공고: 사학연금 제안요청서.hwpx</span></span></th>
+    <td class="cnt">전체본 및 요약본 각 12부, USB 1부</td><td class="req">필수</td><td class="act"><button type="button" aria-label="제안서 및 PT자료 수정">수정</button> <button type="button" aria-label="제안서 및 PT자료 삭제">삭제</button></td></tr>
+  <tr class="is-na"><td>6</td><td class="ck"><span aria-hidden="true">—</span><span class="sr-only">(해당 없음이라 체크하지 않음)</span></td>
+    <th scope="row">국내·외 신용등급 평가기관 인증서<span class="meta"><span class="tag">공고에서 가져옴</span><span>공고: 사학연금 제안요청서.hwpx</span></span></th>
+    <td class="cnt">각 1부</td><td>해당 없음 · 제출 예외</td><td class="act"><button type="button" aria-label="국내·외 신용등급 평가기관 인증서 수정">수정</button> <button type="button" aria-label="국내·외 신용등급 평가기관 인증서 삭제">삭제</button></td></tr>
+  <tr><td>7</td><td class="ck"><label class="sd-ck"><input type="checkbox" aria-label="재무재표 증빙 서류 준비됨"></label></td>
+    <th scope="row">재무재표 증빙 서류<span class="meta"><span>비고: 금융감독당국 신고서류 혹은 공시자료</span></span><span class="meta"><span class="tag">공고에서 가져옴</span><span>공고: 사학연금 제안요청서.hwpx</span></span></th>
+    <td class="cnt">1부</td><td class="req">필수</td><td class="act"><button type="button" aria-label="재무재표 증빙 서류 수정">수정</button> <button type="button" aria-label="재무재표 증빙 서류 삭제">삭제</button></td></tr>
+  <tr><td>8</td><td class="ck"><label class="sd-ck"><input type="checkbox" aria-label="주거래은행 용역이행확인서 준비됨"></label></td>
+    <th scope="row">주거래은행 용역이행확인서<span class="meta"><span class="tag">공고에서 가져옴</span><span>공고: 사학연금 제안요청서.hwpx</span></span></th>
+    <td class="cnt">1부</td><td class="req">필수</td><td class="act"><button type="button" aria-label="주거래은행 용역이행확인서 수정">수정</button> <button type="button" aria-label="주거래은행 용역이행확인서 삭제">삭제</button></td></tr>
+  <tr><td>9</td><td class="ck"><label class="sd-ck"><input type="checkbox" checked aria-label="금리제안서 준비됨"></label></td>
+    <th scope="row">금리제안서<span class="meta"><span class="tag">공고에서 가져옴</span><span>공고: 사학연금 제안요청서.hwpx</span></span></th>
+    <td class="cnt">1부</td><td class="req">필수</td><td class="act"><button type="button" aria-label="금리제안서 수정">수정</button> <button type="button" aria-label="금리제안서 삭제">삭제</button></td></tr>
+  <tr><td>10</td><td class="ck"><label class="sd-ck"><input type="checkbox" aria-label="사용인감계 준비됨"></label></td>
+    <th scope="row">사용인감계<span class="meta"><span class="tag own">직접 추가</span></span></th>
+    <td class="cnt">1부</td><td class="req">필수</td><td class="act"><button type="button" aria-label="사용인감계 수정">수정</button> <button type="button" aria-label="사용인감계 삭제">삭제</button></td></tr>
+  </tbody>
+</table>
+
+<p class="box ref"><b>공고문 안내</b> (서류로 넣지 않음) <q>기타 제안요청서 내용을 증빙하는 서류</q><br>공고문이 제안 내용을 증빙하는 서류를 따로 내라고 적고 있습니다. 필요한 서류는 [서류 추가]로 적으세요. <span class="src">공고: 사학연금 제안요청서.hwpx</span></p>
+</section>
+
+<section class="ts-sec" aria-labelledby="grp-h">
+<h4 class="ts-sec-h" id="grp-h">견본: 묶음이 있는 공고(한국섬진흥원, hwp 읽기를 붙인 뒤를 가정)</h4>
+<p class="box"><b>공고문 주의 문구</b> <q>사본 제출시 원본대조필 必</q> <span class="src">제출서류 제목 괄호</span><br><q>(블라인드자료)나라장터의 제안서 관련 시스템에 제안서 제출 시 회사명, 대표자명, 직원명, 로고 등 제안사를 식별할 수 있는 일체의 표시를 금지</q> <span class="src">※ 줄</span></p>
+<table class="sd-tbl">
+  <caption class="sr-only">제출서류 목록 묶음 견본</caption>
+  <colgroup><col class="c-no"><col class="c-ck"><col><col class="c-cnt"><col class="c-kind"><col class="c-act"></colgroup>
+  <thead><tr><th scope="col">번호</th><th scope="col">준비됨</th><th scope="col">서류 이름</th><th scope="col">부수</th><th scope="col">구분</th><th scope="col">동작</th></tr></thead>
+  <tbody>
+  <tr class="grp"><th colspan="6" scope="colgroup">제안서</th></tr>
+  <tr><td>1</td><td class="ck"><label class="sd-ck"><input type="checkbox" aria-label="제안서 및 제안서 발표자료 준비됨"></label></td>
+    <th scope="row">제안서 및 제안서 발표자료<span class="meta"><span>비고: 원본 및 블라인드</span><span>서식: [서식 2] [서식 3]</span></span><span class="meta"><span class="tag">공고에서 가져옴</span><span>공고: 한국섬진흥원 제안요청서.hwp</span></span></th>
+    <td class="cnt">각1부</td><td class="req">필수</td><td class="act"><button type="button" aria-label="제안서 및 제안서 발표자료 수정">수정</button> <button type="button" aria-label="제안서 및 제안서 발표자료 삭제">삭제</button></td></tr>
+  <tr class="grp"><th colspan="6" scope="colgroup">기타서류(입찰참가서류)</th></tr>
+  <tr><td>2</td><td class="ck"><label class="sd-ck"><input type="checkbox" checked aria-label="사용인감계 준비됨"></label></td>
+    <th scope="row">사용인감계<span class="meta"><span>서식: [서식4]</span></span><span class="meta"><span class="tag">공고에서 가져옴</span><span>공고: 한국섬진흥원 제안요청서.hwp</span></span></th>
+    <td class="cnt">각 1부</td><td class="req">필수</td><td class="act"><button type="button" aria-label="사용인감계 수정">수정</button> <button type="button" aria-label="사용인감계 삭제">삭제</button></td></tr>
+  <tr><td>3</td><td class="ck"><label class="sd-ck"><input type="checkbox" aria-label="조세포탈 사실이 없음을 확약하는 서약서 준비됨"></label></td>
+    <th scope="row">조세포탈 사실이 없음을 확약하는 서약서<span class="meta"><span>서식: [서식7]</span></span><span class="meta"><span class="tag">공고에서 가져옴</span><span>공고: 한국섬진흥원 제안요청서.hwp</span></span></th>
+    <td class="cnt">1부</td><td class="req">필수</td><td class="act"><button type="button" aria-label="조세포탈 사실이 없음을 확약하는 서약서 수정">수정</button> <button type="button" aria-label="조세포탈 사실이 없음을 확약하는 서약서 삭제">삭제</button></td></tr>
+  <tr><td>4</td><td class="ck"><label class="sd-ck"><input type="checkbox" aria-label="법인등기부등본 준비됨"></label></td>
+    <th scope="row">법인등기부등본<span class="meta"><span>비고: 최근 3개월 이내 발행</span></span><span class="meta"><span class="tag">공고에서 가져옴</span><span>공고: 한국섬진흥원 제안요청서.hwp</span></span></th>
+    <td class="cnt">각 1부</td><td class="req">필수</td><td class="act"><button type="button" aria-label="법인등기부등본 수정">수정</button> <button type="button" aria-label="법인등기부등본 삭제">삭제</button></td></tr>
+  <tr><td>5</td><td class="ck"><label class="sd-ck"><input type="checkbox" checked aria-label="기타서류 신분증 사본 준비됨"></label></td>
+    <th scope="row">신분증 사본<span class="meta"><span class="tag">공고에서 가져옴</span><span>공고: 한국섬진흥원 제안요청서.hwp</span></span></th>
+    <td class="cnt">각1부</td><td class="req">필수</td><td class="act"><button type="button" aria-label="기타서류 신분증 사본 수정">수정</button> <button type="button" aria-label="기타서류 신분증 사본 삭제">삭제</button></td></tr>
+  <tr class="grp"><th colspan="6" scope="colgroup">발표 당일 제출</th></tr>
+  <tr><td>6</td><td class="ck"><label class="sd-ck"><input type="checkbox" aria-label="제안서 원본 준비됨"></label></td>
+    <th scope="row">제안서 원본<span class="meta"><span>비고: 50P 이내</span></span><span class="meta"><span class="tag">공고에서 가져옴</span><span>공고: 한국섬진흥원 제안요청서.hwp</span></span></th>
+    <td class="cnt">1부</td><td class="req">필수</td><td class="act"><button type="button" aria-label="제안서 원본 수정">수정</button> <button type="button" aria-label="제안서 원본 삭제">삭제</button></td></tr>
+  <tr><td>7</td><td class="ck"><label class="sd-ck"><input type="checkbox" aria-label="발표 당일 신분증 사본 준비됨"></label></td>
+    <th scope="row">신분증 사본<span class="meta"><span>비고: 기타서류의 같은 이름과 내는 때가 달라 따로 셉니다</span></span><span class="meta"><span class="tag">공고에서 가져옴</span><span>공고: 한국섬진흥원 제안요청서.hwp</span></span></th>
+    <td class="cnt">각1부</td><td class="req">필수</td><td class="act"><button type="button" aria-label="발표 당일 신분증 사본 수정">수정</button> <button type="button" aria-label="발표 당일 신분증 사본 삭제">삭제</button></td></tr>
+  </tbody>
+</table>
+<p class="ts-note">묶음 견본은 일부 줄만 옮겼습니다(원래 서류 19개).</p>
+</section>
+
+<section class="ts-sec" aria-labelledby="mk-h">
+<h4 class="ts-sec-h" id="mk-h">완료 체크</h4>
+<div class="mk"><button type="button" aria-pressed="false">완료</button><button type="button" aria-pressed="true">진행</button><button type="button" aria-pressed="false">대상 아님</button><button type="button" aria-pressed="false">시작 전</button></div>
+</section>
+<div class="pager"><button type="button">이전: 발표자료</button><button type="button">다음: 제안서제출품의</button></div>
+</main>
+
+<aside class="memo" aria-label="시안 메모">
+<h2>A 바로 넣기</h2>
+<ul>
+<li>10단계를 처음 열 때 목록이 비어 있으면 공고에서 찾은 서류를 확인 단계 없이 곧바로 목록에 넣습니다.</li>
+<li>서류마다 이름 아래에 비고(조건)·서식, 그 아래에 [공고에서 가져옴] 또는 [직접 추가]와 출처를 둡니다.</li>
+<li>부수는 원문 그대로입니다('전체본 및 요약본 각 12부, USB 1부').</li>
+<li>공고에 묶음이 있으면 표 안에 묶음 제목 줄을 넣습니다. 같은 이름은 묶음 안에서만 건너뜁니다.</li>
+<li>참조 줄('기타 …서류')은 표 밖 점선 상자에 두고 숫자에 넣지 않습니다. 제목 괄호와 ※ 줄은 회색 상자에 '주의 문구'로 둡니다.</li>
+<li>새 공고가 올라오면 주황 띠만 뜨고, 목록은 [공고문에서 다시 가져오기]를 누를 때만 늘어납니다.</li>
+</ul>
+<h2>상태 줄 문구</h2>
+<ul>
+<li>처음 자동: 공고문에서 서류 9개를 목록에 넣었습니다. 서류가 아닌 안내 1줄은 표 아래에 두었습니다.</li>
+<li>다시 가져와 더함: 새 공고에서 서류 2개를 더했습니다. 이미 목록에 있는 서류 9개는 건너뛰었습니다.</li>
+<li>더할 것 없음: 새로 더할 서류가 없습니다. 목록은 그대로입니다.</li>
+<li>pdf 출처 모양: 공고: 중랑구 금고지정 공고.pdf p.2</li>
+</ul>
+<h2>못 가져왔을 때(빈 목록 자리)</h2>
+<ol>
+<li>기관 상세에 공고로 올린 파일이 없어 제출서류를 가져오지 못했습니다. 2단계 '입찰공고확인'에서 공고 파일을 올리거나 [서류 추가]로 직접 적으세요.</li>
+<li>공고 파일의 개인정보 검사가 끝나지 않아 아직 읽지 않았습니다. 검사가 끝난 뒤 [공고문에서 다시 가져오기]를 누르거나 [서류 추가]로 직접 적으세요.</li>
+<li>공고 파일이 배포용 한글(hwp) 문서라 글자를 읽지 못했습니다. 한글에서 hwpx나 pdf로 저장해 다시 올리거나 [서류 추가]로 직접 적으세요.</li>
+<li>공고 파일(pdf)에서 글자를 꺼낼 수 없습니다(스캔본이거나 글꼴이 그림으로 들어간 파일). 글자가 든 pdf나 hwpx를 올리거나 [서류 추가]로 직접 적으세요.</li>
+<li>공고 파일에서 '제출서류' 부분을 찾지 못했습니다. 다른 제목으로 적혀 있거나 신청안내서에만 있을 수 있습니다. [서류 추가]로 직접 적으세요.</li>
+</ol>
+</aside>
+</div>
+</body>
+</html>

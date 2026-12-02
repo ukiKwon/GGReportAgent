@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<title>시안 B 후보 확인 후 넣기: 10단계 제출서류</title>
+<style>
+:root{--bg:#d9dee5;--panel:#fff;--panel2:#f6f7f9;--line:#9aa3ad;--line-strong:#4f5963;--fg:#1e2124;--muted:#464c53;--orange:#8a5c00;--blue:#0a65ab;--accent-color:#0b50d0;--ci:#545045;--mono:"KB Text",Consolas,"Malgun Gothic",monospace;--font-text:"KB Text","Malgun Gothic","Segoe UI",sans-serif;--r-lg:6px;--r:4px;--r-sm:2px;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 var(--font-text);background:var(--bg);color:var(--fg);font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--accent-color);outline-offset:2px}
+input{accent-color:var(--accent-color)}
+button{background:var(--panel);color:var(--fg);border:1px solid var(--line-strong);border-radius:var(--r);padding:6px 14px;font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
+button:hover{background:var(--panel2);border-color:var(--fg)}
+button[aria-pressed="true"]{background:var(--panel2);border-color:var(--fg);font-weight:700}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.mock{position:sticky;top:0;z-index:5;margin:0;padding:8px;background:var(--panel);border-bottom:2px dashed var(--line-strong);font-size:14px;font-weight:700;text-align:center}
+.app-h{width:1280px;margin:0 auto;height:44px;display:flex;align-items:center;gap:12px;padding:0 16px;background:var(--ci);color:#fff}
+.wrap{width:1280px;margin:0 auto;padding:16px;display:grid;grid-template-columns:200px 740px 1fr;gap:16px;align-items:start}
+.rail,.body,.memo{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg)}
+.rail ol{margin:0;padding:8px 0;list-style:none;font-size:14px;counter-reset:s}
+.rail li{padding:3px 14px;color:var(--muted);counter-increment:s}
+.rail li::before{content:counter(s) ". "}
+.rail li[aria-current]{color:var(--fg);font-weight:700;background:var(--panel2)}
+.body{padding:16px 20px;display:grid;gap:12px;min-width:0}
+.body h3{margin:0;font-size:16px}
+.ts-pos,.ts-note{margin:0;font-size:14px;color:var(--muted)}
+.ts-okline{margin:0;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel2)}
+.ts-sec{display:grid;gap:8px;padding-top:10px;border-top:1px solid var(--line)}
+.ts-sec-h{margin:0;font-size:15px;font-weight:600}
+.sd-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.sd-head .acts{margin-left:auto;display:flex;gap:8px}
+.box{margin:0;padding:8px 12px;font-size:14px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel2)}
+.box.ref{border-style:dashed;border-color:var(--line-strong);background:var(--panel)}
+.box q{font-weight:600;quotes:"「" "」"}
+.box .src{color:var(--muted)}
+.sd-tbl{border-collapse:collapse;width:100%;table-layout:fixed}
+.sd-tbl th,.sd-tbl td{border-bottom:1px solid var(--line);padding:7px 10px;text-align:center;vertical-align:baseline;word-break:keep-all;overflow-wrap:anywhere}
+.sd-tbl thead th{background:var(--panel2);color:var(--muted);font-weight:600;vertical-align:middle}
+.sd-tbl tbody th{text-align:left;font-weight:400}
+.c-no{width:48px}.c-ck{width:72px}.c-cnt{width:120px}.c-kind{width:112px}.c-act{width:112px}
+td.ck{padding:0;vertical-align:middle}
+.sd-ck{display:flex;justify-content:center;align-items:center;min-height:44px;cursor:pointer}
+.sd-ck input{width:18px;height:18px;margin:0}
+td.cnt{font-size:14px}
+.meta{display:flex;flex-wrap:wrap;gap:2px 10px;margin-top:4px;font-size:14px;color:var(--muted)}
+.mk{display:flex;gap:8px}
+.pager{display:flex;justify-content:space-between;padding-top:10px;border-top:1px solid var(--line)}
+.memo{padding:12px 14px;font-size:14px;position:sticky;top:48px}
+.memo h2{margin:12px 0 6px;font-size:15px}.memo h2:first-child{margin-top:0}
+.memo ul{margin:0;padding-left:18px}.memo li{margin-bottom:4px}
+/* B 전용 */
+.cand{display:grid;gap:8px;padding:12px;border:1px solid var(--line-strong);border-radius:var(--r-lg);background:var(--panel2)}
+.cand h5{margin:0;font-size:16px}
+.cand .sd-tbl{background:var(--panel)}
+.c-in{width:56px}.c-src{width:200px}.c-k2{width:96px}.c-cnt2{width:88px}
+.cand td.src{text-align:left;font-size:14px;color:var(--muted)}
+.cand tr.is-dup>*{color:var(--muted)}
+.cond{display:inline-block;margin-left:4px;padding:0 6px;border:1px dashed var(--orange);border-radius:var(--r);font-size:14px;color:var(--orange)}
+.cand select{font:inherit;font-size:14px;padding:3px 4px;border:1px solid var(--line-strong);border-radius:var(--r);background:var(--panel)}
+.cand-f{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.cand-f .end{margin-left:auto}
+.cand-f #cand-go{font-weight:700;border-color:var(--fg)}
+tr.tb-empty td{padding:14px 10px;text-align:left;font-size:14px;color:var(--muted)}
+</style>
+</head>
+<body>
+<p class="mock">시안 B: 실제 화면 아님 (후보 확인 후 넣기, 견본 국립강원전문과학관)</p>
+<div class="app-h"><b>기관 상세</b><span>국립강원전문과학관</span></div>
+<div class="wrap">
+<nav class="rail" aria-label="단계(자리 표시)"><ol>
+<li>담당자 지정</li><li>입찰공고확인</li><li>기관 정보 분석</li><li>수익성분석</li><li>가격결정위원회(재무)</li><li>출연금심의위원회(사업부)</li><li>이사회 개최 준비 및 결과</li><li>제안서</li><li>발표자료</li><li aria-current="step">제출서류</li><li>제안서제출품의</li><li>제안서 제출</li><li>PT</li><li>결과발표</li><li>우선협상</li><li>협약서(법률)</li><li>협약체결품의</li><li>사후 관리</li><li>협약식</li>
+</ol></nav>
+
+<main class="body">
+<p class="ts-pos">10 / 19</p>
+<h3>제출서류</h3>
+<p class="ts-okline">담당 영업이 아래 '완료 체크'에서 '완료'를 고르면 완료로 표시됩니다(해당 없으면 '대상 아님'). 서류 목록의 체크는 '필수 n/m' 숫자만 바꾸고 완료 표시는 바꾸지 않습니다.</p>
+
+<section class="ts-sec" aria-labelledby="sd-h">
+<div class="sd-head">
+  <h4 class="ts-sec-h" id="sd-h">제출서류 목록</h4>
+  <div class="acts"><button type="button" aria-expanded="true" aria-controls="cand">공고문에서 다시 가져오기</button><button type="button">서류 추가</button></div>
+</div>
+<p class="ts-note">이 화면에는 파일을 올리지 않습니다. 공고문에서 찾은 서류는 아래 후보에서 골라 목록에 넣습니다.</p>
+
+<section class="cand" id="cand" aria-labelledby="cand-h">
+  <h5 id="cand-h">공고문에서 찾은 서류 후보 12줄</h5>
+  <p class="ts-note">11-28에 공고 파일 '국립강원전문과학관 제안요청서.hwp'의 '가. 제안서 구비서류' 아래에서 찾았습니다(hwp 읽기를 붙인 뒤를 가정). 넣을 서류를 고르고 구분을 정한 뒤 [목록에 넣기]를 누르세요. 넣기 전에는 목록과 숫자가 바뀌지 않습니다.</p>
+  <p class="box"><b>공고문 주의 문구</b> <q>붙임참조</q> <span class="src">제출서류 제목 괄호</span></p>
+  <table class="sd-tbl">
+    <caption class="sr-only">공고문에서 찾은 서류 후보</caption>
+    <colgroup><col class="c-in"><col><col class="c-k2"><col class="c-cnt2"><col class="c-src"></colgroup>
+    <thead><tr><th scope="col">넣기</th><th scope="col">서류 이름</th><th scope="col">구분</th><th scope="col">부수</th><th scope="col">원문 줄</th></tr></thead>
+    <tbody>
+    <tr><td class="ck"><label class="sd-ck"><input type="checkbox" checked aria-label="주거래은행 지정신청서 목록에 넣기"></label></td>
+      <th scope="row">주거래은행 지정신청서<span class="meta"><span>서식: 붙임 1호</span></span></th>
+      <td><select aria-label="주거래은행 지정신청서 구분"><option selected>필수</option><option>선택</option></select></td><td class="cnt">—</td><td class="src">1) 주거래은행 지정신청서(붙임 1호)</td></tr>
+    <tr><td class="ck"><label class="sd-ck"><input type="checkbox" checked aria-label="서약서 목록에 넣기"></label></td>
+      <th scope="row">서약서<span class="meta"><span>서식: 붙임 2호</span></span></th>
+      <td><select aria-label="서약서 구분"><option selected>필수</option><option>선택</option></select></td><td class="cnt">—</td><td class="src">2) 서약서(붙임 2호)</td></tr>
+    <tr><td class="ck"><label class="sd-ck"><input type="checkbox" checked aria-label="주거래은행 지정 제안서 목록에 넣기"></label></td>
+      <th scope="row">주거래은행 지정 제안서<span class="meta"><span>서식: 붙임 3호</span></span></th>
+      <td><select aria-label="주거래은행 지정 제안서 구분"><option selected>필수</option><option>선택</option></select></td><td class="cnt">—</td><td class="src">3) 주거래은행 지정 제안서(붙임 3호)</td></tr>
+    <tr class="is-dup"><td class="ck"><label class="sd-ck"><input type="checkbox" disabled aria-label="주거래은행 지정 제안서(같은 이름) 목록에 넣기"></label></td>
+      <th scope="row">주거래은행 지정 제안서<span class="meta"><span>바로 위 줄과 이름이 같아 넣지 않습니다</span></span></th>
+      <td>—</td><td class="cnt">—</td><td class="src">4) 주거래은행 지정 제안서</td></tr>
+    <tr><td class="ck"><label class="sd-ck"><input type="checkbox" checked aria-label="주거래은행 지정 제안서 - 예금 및 대출금리 목록에 넣기"></label></td>
+      <th scope="row">주거래은행 지정 제안서 - 예금 및 대출금리<span class="meta"><span>서식: 붙임 4호</span></span></th>
+      <td><select aria-label="예금 및 대출금리 구분"><option selected>필수</option><option>선택</option></select></td><td class="cnt">—</td><td class="src">-예금 및 대출금리(붙임 4호)</td></tr>
+    <tr><td class="ck"><label class="sd-ck"><input type="checkbox" checked aria-label="주거래은행 지정 제안서 - 법인카드 포인트 적립률 목록에 넣기"></label></td>
+      <th scope="row">주거래은행 지정 제안서 - 법인카드 포인트 적립률<span class="meta"><span>서식: 붙임 5호</span></span></th>
+      <td><select aria-label="법인카드 포인트 적립률 구분"><option selected>필수</option><option>선택</option></select></td><td class="cnt">—</td><td class="src">-법인카드 포인트 적립률(붙임 5호)</td></tr>
+    <tr><td class="ck"><label class="sd-ck"><input type="checkbox" checked aria-label="위임장 목록에 넣기"></label></td>
+      <th scope="row">위임장<span class="cond">조건: 대리인 접수 시</span></th>
+      <td><select aria-label="위임장 구분"><option>필수</option><option selected>선택</option></select></td><td class="cnt">—</td><td class="src">5) 위임장(대리인 접수 시), 신분증 사본(붙임 6호)</td></tr>
+    <tr><td class="ck"><label class="sd-ck"><input type="checkbox" checked aria-label="신분증 사본 목록에 넣기"></label></td>
+      <th scope="row">신분증 사본<span class="meta"><span>서식: 붙임 6호</span></span></th>
+      <td><select aria-label="신분증 사본 구분"><option selected>필수</option><option>선택</option></select></td><td class="cnt">—</td><td class="src">5) 위임장(대리인 접수 시), 신분증 사본(붙임 6호)</td></tr>
+    <tr><td class="ck"><label class="sd-ck"><input type="checkbox" checked aria-label="법인등기사항증명서 및 법인인감증명서 목록에 넣기"></label></td>
+      <th scope="row">법인등기사항증명서 및 법인인감증명서</th>
+      <td><select aria-label="법인등기사항증명서 및 법인인감증명서 구분"><option selected>필수</option><option>선택</option></select></td><td class="cnt">각 1부</td><td class="src">6) 법인등기사항증명서 및 법인인감증명서 각 1부</td></tr>
+    <tr><td class="ck"><label class="sd-ck"><input type="checkbox" checked aria-label="사용인감계 목록에 넣기"></label></td>
+      <th scope="row">사용인감계<span class="cond">조건: 사용인감 사용 시</span><span class="meta"><span>서식: 붙임 7호</span></span></th>
+      <td><select aria-label="사용인감계 구분"><option>필수</option><option selected>선택</option></select></td><td class="cnt">—</td><td class="src">(사용인감 사용 시, 사용인감계 첨부(붙임 7호))</td></tr>
+    <tr><td class="ck"><label class="sd-ck"><input type="checkbox" checked aria-label="사업자등록증 사본 목록에 넣기"></label></td>
+      <th scope="row">사업자등록증 사본</th>
+      <td><select aria-label="사업자등록증 사본 구분"><option selected>필수</option><option>선택</option></select></td><td class="cnt">1부</td><td class="src">7) 사업자등록증 사본1부</td></tr>
+    <tr><td class="ck"><label class="sd-ck"><input type="checkbox" checked aria-label="국세 및 지방세 납세증명서 목록에 넣기"></label></td>
+      <th scope="row">국세 및 지방세 납세증명서</th>
+      <td><select aria-label="국세 및 지방세 납세증명서 구분"><option selected>필수</option><option>선택</option></select></td><td class="cnt">각 1부</td><td class="src">8) 국세 및 지방세 납세증명서 각 1부</td></tr>
+    </tbody>
+  </table>
+  <div class="cand-f">
+    <button type="button" id="cand-go">선택한 11개를 목록에 넣기</button>
+    <button type="button" id="cand-all">모두 고르기</button>
+    <button type="button" id="cand-none">모두 빼기</button>
+    <button type="button" class="end">닫기</button>
+  </div>
+  <p class="ts-note">닫아도 [공고문에서 다시 가져오기]로 후보를 다시 볼 수 있습니다. 이름은 넣은 뒤 [수정]으로 고칩니다.</p>
+</section>
+
+<table class="sd-tbl">
+  <caption class="sr-only">제출서류 목록 (비어 있음)</caption>
+  <colgroup><col class="c-no"><col class="c-ck"><col><col class="c-cnt"><col class="c-kind"><col class="c-act"></colgroup>
+  <thead><tr><th scope="col">번호</th><th scope="col">준비됨</th><th scope="col">서류 이름</th><th scope="col">부수</th><th scope="col">구분</th><th scope="col">동작</th></tr></thead>
+  <tbody><tr class="tb-empty"><td colspan="6"><span class="sr-only">비어 있음. </span>아직 제출서류 목록이 없습니다. 위 후보에서 골라 넣거나 [서류 추가]로 직접 적으세요.</td></tr></tbody>
+</table>
+</section>
+
+<section class="ts-sec" aria-labelledby="mk-h">
+<h4 class="ts-sec-h" id="mk-h">완료 체크</h4>
+<div class="mk"><button type="button" aria-pressed="false">완료</button><button type="button" aria-pressed="false">진행</button><button type="button" aria-pressed="false">대상 아님</button><button type="button" aria-pressed="true">시작 전</button></div>
+</section>
+<div class="pager"><button type="button">이전: 발표자료</button><button type="button">다음: 제안서제출품의</button></div>
+</main>
+
+<aside class="memo" aria-label="시안 메모">
+<h2>A와 다른 점</h2>
+<ul>
+<li>처음 열면 목록에 바로 넣지 않고 후보 패널을 펼쳐 둡니다. [목록에 넣기]를 누를 때까지 목록과 n/m은 비어 있습니다.</li>
+<li>후보마다 원문 줄을 옆에 두고, 넣을지(체크)와 구분(필수·선택)을 넣기 전에 정합니다.</li>
+<li>'대리인 접수 시'처럼 조건이 붙은 서류는 주황 점선 표시를 달아 '선택'으로 돌리거나 뺄 수 있게 합니다.</li>
+<li>같은 이름 후보도 숨기지 않고, 흐리게 둔 채 왜 빠지는지 적습니다.</li>
+<li>새 공고 알림 뒤 [공고문에서 다시 가져오기]를 눌러도 같은 패널이 열리고, 이미 목록에 있는 서류는 같은 이름 줄처럼 흐리게 보입니다.</li>
+<li>넣은 뒤의 목록 표는 A와 같습니다([공고에서 가져옴]·출처·부수 원문).</li>
+</ul>
+<h2>상태 줄 문구</h2>
+<ul>
+<li>넣기 성공: 공고문 후보 중 서류 11개를 목록에 넣었습니다.</li>
+<li>하나도 안 고름: 넣을 서류를 하나 이상 고르세요.</li>
+</ul>
+</aside>
+</div>
+<script>
+(function(){
+var box=document.getElementById('cand');
+function boxes(){return box.querySelectorAll('tbody input[type=checkbox]:not(:disabled)');}
+function upd(){var n=box.querySelectorAll('tbody input[type=checkbox]:checked:not(:disabled)').length;document.getElementById('cand-go').textContent='선택한 '+n+'개를 목록에 넣기';}
+box.addEventListener('change',upd);
+document.getElementById('cand-all').addEventListener('click',function(){boxes().forEach(function(c){c.checked=true;});upd();});
+document.getElementById('cand-none').addEventListener('click',function(){boxes().forEach(function(c){c.checked=false;});upd();});
+})();
+</script>
+</body>
+</html>

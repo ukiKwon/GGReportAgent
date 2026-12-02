@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시안 — 10단계 제출서류 공고에서 가져오기</title>
+<style>
+:root{--bg:#f6f6f4;--card:#fff;--line:#ccc;--ink:#1e2124;--sub:#555;--acc:#545045;--orange:#8a5c00}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:16px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:13px;opacity:.9}
+main{max-width:1100px;margin:0 auto;padding:20px 24px 48px;display:grid;gap:16px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px 18px}
+.c h2{margin:0 0 4px;font-size:19px}.c .k{margin:0 0 8px;color:var(--sub);font-size:14px}
+.c ul{margin:0;padding-left:18px;font-size:14px}.c a{display:inline-block;margin-top:10px;font-weight:700}
+.rec{border:2px solid var(--ink)}
+.note{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px 18px;font-size:14px}
+.note h2{margin:0 0 6px;font-size:17px}
+.badge{display:inline-block;padding:0 6px;border:1px solid var(--orange);color:var(--orange);border-radius:4px;font-size:13px;font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
+</style></head><body>
+<header><h1>10단계 제출서류 — 공고에서 가져오기 시안 3가지</h1><p>시안 — 실제 화면 아님 · 2026-12-01 a6 · 견본: 사학연금·국립강원전문과학관·한국섬진흥원·중랑구 공고 · 폭 1280px 기준</p></header>
+<main>
+<p>공통(이미 정한 것): 업로드 없음·체크만, 체크한 사람은 이력에만, 해당 없음이면 사유(01 제출 예외·02 자료 없음), n/m = 체크된 필수/필수, 공고(NOTICE)로 올린 파일만 읽음, 새 공고는 알림 + [공고문에서 다시 가져오기](새 서류만 더함), '기타 …서류' 같은 줄은 서류가 아닌 안내.</p>
+<div class="cards">
+<div class="c"><h2>A. 바로 넣기</h2><p class="k">견본 사학연금(+섬진흥원 묶음 일부)</p>
+<ul><li>장점: 말씀하신 '자동'에 가장 가깝다 — 열면 이미 목록이 있다</li><li>장점: 화면이 단순, 1차 규격과 거의 같다</li><li>단점: 잘못 뽑힌 줄은 담당이 [삭제]·[수정]으로 고쳐야 한다</li></ul>
+<a href="A.html">A 열기</a></div>
+<div class="c"><h2>B. 후보 확인 후 넣기</h2><p class="k">견본 국립강원전문과학관</p>
+<ul><li>장점: 넣기 전에 원문 줄과 비교해 고를 수 있다</li><li>장점: 조건 붙은 서류(대리인 접수 시)를 넣기 전에 정한다</li><li>단점: 담당이 [목록에 넣기]를 눌러야 해서 '자동'에서 한 걸음 멀다</li></ul>
+<a href="B.html">B 열기</a></div>
+<div class="c rec"><h2>C. 묶음별 보기 + 원문 대조 (팀 권장)</h2><p class="k">견본 한국섬진흥원·중랑구(읽을 수 없음)</p>
+<ul><li>장점: A처럼 바로 넣고, 공고의 묶음(제안서 / 입찰참가서류 / 발표 당일)을 그대로 나눠 묶음별 n/m을 보인다</li><li>장점: [원문 n줄 보기]로 어느 줄이 몇 번 서류가 됐는지 확인 — 빠뜨림을 찾기 쉽다</li><li>단점: 개발량이 가장 크다(묶음·원문 위치 저장, [서류 추가]에 묶음 칸). 묶음이 없는 공고는 A와 같게 보인다</li></ul>
+<a href="C.html">C 열기</a></div>
+</div>
+<div class="note"><h2>2차 — 행을 두 번 눌러 수정·삭제('동작' 칸 없앰, C안 바탕)</h2><p>사용자 12-01: 표의 '동작' 칸 대신 행 더블클릭(키보드는 Enter)으로 수정·삭제. 다른 단계의 '동작' 칸도 같은 방식.</p><table><tr><th>안</th><th>모양</th><th>좋은 점 / 아쉬운 점</th></tr><tr><td><a href="D1.html">D1 행 메뉴</a></td><td>누른 자리에 [수정]·[삭제] 작은 메뉴</td><td>가장 작음 / 수정은 메뉴→창 두 단계</td></tr><tr><td><a href="D2.html"><b>D2 가운데 창 (권장)</b></a></td><td>수정 양식 + 아래 [이 서류 삭제]가 한 창</td><td>한 번에 끝나고 다른 화면에도 같은 규칙 / 창이 표를 가림</td></tr><tr><td><a href="D3.html">D3 펼침 편집 줄</a></td><td>그 줄 아래로 편집 줄이 펼쳐짐</td><td>표를 보면서 고침 / 표가 밀리고 열린 줄 관리 필요</td></tr></table></div>
+<div class="note"><h2>골라 주실 것</h2>
+<table><tr><th>질문</th><th>권장</th></tr>
+<tr><td>세 안 중 어느 모양으로 갈까요? (섞어도 됩니다 — 예: C의 묶음 + B의 후보 확인)</td><td>C</td></tr>
+<tr><td>묶음이 있는 공고의 n/m: ① 묶음별 소제목 + 전체 합산 ② '발표 당일' 묶음은 n/m에서 뺌 ③ 나누지 않음</td><td>①</td></tr>
+<tr><td>조건 붙은 서류(대리인 접수 시 등): ① 필수로 넣고 조건 표시, 해당 없으면 '해당 없음' ② 선택으로 ③ 안내로만</td><td>①</td></tr>
+</table></div>
+<div class="note"><h2>참고 — 106 기관 상세 첨부의 다른 기관 이름 알림(정해진 방향: 알리기만)</h2>
+<p>공고·자료 첨부 줄에 작업함과 같은 배지가 붙습니다: <span class="badge">다른 기관 이름 2곳</span> → 누르면 [점검 결과]가 펼쳐지고 [의도한 언급]으로 지울 수 있습니다. 막지는 않습니다.</p></div>
+<div class="note"><h2>견본에서 알게 된 것</h2>
+<ul><li>중랑구 pdf는 글자를 꺼낼 수 없어(글꼴이 그림) 자동으로 만들 수 없습니다 — C 맨 아래 안내 모양.</li>
+<li>강원과학관·섬진흥원은 옛 hwp라 서버에 hwp 읽기를 붙여야 합니다(이미 있는 부품 hwplib로 가능).</li>
+<li>시안의 체크 상태·날짜·'선택'으로 바꾼 줄은 모양을 보이기 위한 예시입니다.</li></ul></div>
+</main></body></html>
