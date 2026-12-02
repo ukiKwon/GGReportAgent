@@ -78,11 +78,12 @@
      ORDER BY k.INSTITUTION_ID, k.CONTRACT_NO
   </select>
 
+  <!-- 078 목표 통계만 — 협약 성과에 관심 기관(WATCH) 건을 넣지 않는다. -->
   <select id="selectPrepsForYear" resultType="BidPrep" flushCache="true">
     SELECT p.BID_CASE_ID, p.INSTITUTION_ID, p.STATE_CD, p.CONFIRMED_AT, p.UPDATED_AT, c.CODE_NAME AS STATE_NAME
       FROM BID_PREP p
       LEFT JOIN COMMON_CODE c ON c.CODE_GROUP = 'PREP_STATE' AND c.CODE = p.STATE_CD
-     WHERE p.CONFIRMED_AT &gt;= #{fromAt} AND p.CONFIRMED_AT &lt; #{toAt}
+     WHERE p.ORIGIN_CD = 'GOAL' AND p.CONFIRMED_AT &gt;= #{fromAt} AND p.CONFIRMED_AT &lt; #{toAt}
        AND p.INSTITUTION_ID IN (<include refid="goalInst"/>)
      ORDER BY p.INSTITUTION_ID, p.UPDATED_AT DESC
   </select>

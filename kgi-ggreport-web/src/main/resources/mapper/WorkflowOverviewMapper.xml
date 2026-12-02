@@ -31,16 +31,20 @@
      ORDER BY r.INSTITUTION_ID, r.RUN_ID
   </select>
 
+  <!-- 078 목표 통계만 — 관심 기관(WATCH) 건은 건 수·최신 상태·담당자에서 뺀다. 건 단위라 사전준비 행이 없는 반입 건은 남는다. -->
   <select id="selectBidCounts" resultMap="overviewPair">
     SELECT INSTITUTION_ID, COUNT(*) AS VAL
       FROM BID_CASES
+     WHERE NOT EXISTS (SELECT 1 FROM BID_PREP wp WHERE wp.BID_CASE_ID = BID_CASES.BID_CASE_ID AND wp.ORIGIN_CD &lt;&gt; 'GOAL')
      GROUP BY INSTITUTION_ID
   </select>
 
   <select id="selectLatestBidStatuses" resultMap="overviewPair">
     SELECT INSTITUTION_ID, PARTICIPATION_STATUS AS VAL
       FROM BID_CASES
-     WHERE SEQ_NO IN (SELECT MAX(SEQ_NO) FROM BID_CASES GROUP BY INSTITUTION_ID)
+     WHERE SEQ_NO IN (SELECT MAX(x.SEQ_NO) FROM BID_CASES x
+                       WHERE NOT EXISTS (SELECT 1 FROM BID_PREP wp WHERE wp.BID_CASE_ID = x.BID_CASE_ID AND wp.ORIGIN_CD &lt;&gt; 'GOAL')
+                       GROUP BY x.INSTITUTION_ID)
   </select>
 
   <select id="selectAssignees" resultMap="overviewPair">
@@ -48,6 +52,7 @@
       FROM TASKS t
       JOIN BID_CASES b ON b.BID_CASE_ID = t.BID_CASE_ID
      WHERE t.ASSIGNEE IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM BID_PREP wp WHERE wp.BID_CASE_ID = b.BID_CASE_ID AND wp.ORIGIN_CD &lt;&gt; 'GOAL')
      ORDER BY b.INSTITUTION_ID, t.ASSIGNEE
   </select>
 

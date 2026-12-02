@@ -25,6 +25,9 @@ public interface PrepMapper {
     /** 목록용 — 기관명·상태명을 채운다. 최근 확정 순. */
     List<BidPrep> selectList();
 
+    /** 078 — 관심 기관(♥) 제안 준비 건 목록(ORIGIN_CD = 'WATCH', 목표 통계 밖). 열람 거르기는 서비스가 한다. 아직 쓰는 곳 없음(C2). */
+    List<BidPrep> selectWatchList();
+
     /** NEXT 120 ①·125 — 띠 칸·건 상태 판정 입력: 제안서 제출·결과발표·협약식·협약서 4칸의 현재 값(전체 건, 칸마다 최대 REV). PrepStage5 가 쓴다. */
     List<PrepBoardCheck> selectStageMarks();
 
@@ -67,8 +70,10 @@ public interface PrepMapper {
     /** NEXT 125 S3b — 공고명, 비어 있을 때만. */
     int updateCaseTitleIfBlank(@Param("bidCaseId") String bidCaseId, @Param("title") String title);
 
+    /** 078 — 출처(GOAL|WATCH)·관심 주인 사번(WATCH 일 때만, GOAL 은 null)을 늘 명시한다. */
     int insertPrep(@Param("bidCaseId") String bidCaseId, @Param("institutionId") String institutionId,
-                   @Param("stateCd") String stateCd, @Param("by") String by, @Param("now") String now);
+                   @Param("stateCd") String stateCd, @Param("by") String by, @Param("now") String now,
+                   @Param("originCd") String originCd, @Param("originEmpNo") String originEmpNo);
 
     int transit(@Param("bidCaseId") String bidCaseId, @Param("fromState") String fromState,
                 @Param("toState") String toState, @Param("by") String by, @Param("now") String now);

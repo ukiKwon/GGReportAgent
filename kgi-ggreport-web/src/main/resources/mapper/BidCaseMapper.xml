@@ -67,9 +67,11 @@
   </select>
 
   <!-- NEXT 70 B4: 그 기관 입찰 건의 활성 담당자인가. 양쪽 방언 같은 문장. -->
+  <!-- 078 목표 통계만 — 관심 기관(WATCH) 건의 담당자가 그 기관의 담당 권한을 얻지 않게 한다(권한 번짐 방지). -->
   <select id="countActiveAssigneeByInstitution" resultType="int">
     SELECT COUNT(*) FROM BID_ASSIGNMENT a JOIN BID_CASES b ON b.BID_CASE_ID = a.BID_CASE_ID
      WHERE b.INSTITUTION_ID = #{institutionId} AND a.EMP_NO = #{empNo} AND a.ACTIVE_YN = 1
+       AND NOT EXISTS (SELECT 1 FROM BID_PREP wp WHERE wp.BID_CASE_ID = b.BID_CASE_ID AND wp.ORIGIN_CD &lt;&gt; 'GOAL')
   </select>
 
   <select id="selectIdByNotice" resultType="string">
@@ -159,10 +161,13 @@
     ⚠️ 이 자리를 ROWID 로 되돌리면 예외 없이 조용히 틀린 답이 나오고,
        단계 2 골든은 기관당 공고가 1건뿐이라 잡아 주지 못한다.
   -->
+  <!-- 078 목표 통계만 — 관심 기관(WATCH) 건이 '최신 건'이 되지 않게 안쪽 집계에서 뺀다. -->
   <select id="selectLatestPerInstitution" resultMap="bidCase">
     SELECT <include refid="columns"/>
       FROM BID_CASES
-     WHERE SEQ_NO IN (SELECT MAX(SEQ_NO) FROM BID_CASES GROUP BY INSTITUTION_ID)
+     WHERE SEQ_NO IN (SELECT MAX(SEQ_NO) FROM BID_CASES x
+                       WHERE NOT EXISTS (SELECT 1 FROM BID_PREP wp WHERE wp.BID_CASE_ID = x.BID_CASE_ID AND wp.ORIGIN_CD &lt;&gt; 'GOAL')
+                       GROUP BY x.INSTITUTION_ID)
      ORDER BY INSTITUTION_ID
   </select>
 

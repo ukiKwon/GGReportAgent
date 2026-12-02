@@ -6,13 +6,14 @@
 
   <select id="selectPrep" resultType="BidPrep">
     SELECT BID_CASE_ID, INSTITUTION_ID, STATE_CD, CONFIRMED_BY, CONFIRMED_AT, OPEN_REQ_ID, PLAN_REQ_ID,
-           OPENED_BY, OPENED_AT, WRITE_BY, WRITE_AT, UPDATED_BY, UPDATED_AT
+           OPENED_BY, OPENED_AT, WRITE_BY, WRITE_AT, UPDATED_BY, UPDATED_AT, ORIGIN_CD, ORIGIN_EMP_NO
       FROM BID_PREP WHERE BID_CASE_ID = #{bidCaseId}
   </select>
 
+  <!-- 078 목표 통계·현황 전용 — ORIGIN_CD = 'GOAL' 만(모르는 값은 빠진다). 관심 기관 건은 selectWatchList. -->
   <select id="selectList" resultType="BidPrep">
     SELECT p.BID_CASE_ID, p.INSTITUTION_ID, p.STATE_CD, p.CONFIRMED_BY, p.CONFIRMED_AT, p.OPEN_REQ_ID, p.PLAN_REQ_ID,
-           p.OPENED_BY, p.OPENED_AT, p.WRITE_BY, p.WRITE_AT, p.UPDATED_BY, p.UPDATED_AT,
+           p.OPENED_BY, p.OPENED_AT, p.WRITE_BY, p.WRITE_AT, p.UPDATED_BY, p.UPDATED_AT, p.ORIGIN_CD, p.ORIGIN_EMP_NO,
            i.NAME_KO AS INSTITUTION_NAME, c.CODE_NAME AS STATE_NAME, i.CONTRACT_END AS CONTRACT_END,
            bc.BID_SUBJECT_CD AS BID_SUBJECT_CD, bc.BID_SUBJECT_ETC AS BID_SUBJECT_ETC, sc.CODE_NAME AS BID_SUBJECT_CODE_NAME,
            bc.TITLE AS BID_TITLE,
@@ -23,6 +24,25 @@
       LEFT JOIN BID_CASES bc ON bc.BID_CASE_ID = p.BID_CASE_ID
       LEFT JOIN COMMON_CODE sc ON sc.CODE_GROUP = 'BID_SUBJECT' AND sc.CODE = bc.BID_SUBJECT_CD
       LEFT JOIN COMMON_CODE rc ON rc.CODE_GROUP = 'TARGET_AIM_RANK' AND rc.CODE = bc.BID_RANK_CD
+     WHERE p.ORIGIN_CD = 'GOAL'
+     ORDER BY p.CONFIRMED_AT DESC, p.BID_CASE_ID
+  </select>
+
+  <!-- 078 관심 기관(♥) 제안 준비 건 목록 — 목표 통계 밖. 열람 권한 거르기는 서비스(canSee)가 한다. C2 에서 쓴다(지금은 호출처 없음). -->
+  <select id="selectWatchList" resultType="BidPrep">
+    SELECT p.BID_CASE_ID, p.INSTITUTION_ID, p.STATE_CD, p.CONFIRMED_BY, p.CONFIRMED_AT, p.OPEN_REQ_ID, p.PLAN_REQ_ID,
+           p.OPENED_BY, p.OPENED_AT, p.WRITE_BY, p.WRITE_AT, p.UPDATED_BY, p.UPDATED_AT, p.ORIGIN_CD, p.ORIGIN_EMP_NO,
+           i.NAME_KO AS INSTITUTION_NAME, c.CODE_NAME AS STATE_NAME, i.CONTRACT_END AS CONTRACT_END,
+           bc.BID_SUBJECT_CD AS BID_SUBJECT_CD, bc.BID_SUBJECT_ETC AS BID_SUBJECT_ETC, sc.CODE_NAME AS BID_SUBJECT_CODE_NAME,
+           bc.TITLE AS BID_TITLE,
+           bc.BID_RANK_CD AS BID_RANK_CD, rc.CODE_NAME AS BID_RANK_NAME
+      FROM BID_PREP p
+      LEFT JOIN INSTITUTIONS i ON i.INSTITUTION_ID = p.INSTITUTION_ID
+      LEFT JOIN COMMON_CODE c ON c.CODE_GROUP = 'PREP_STATE' AND c.CODE = p.STATE_CD
+      LEFT JOIN BID_CASES bc ON bc.BID_CASE_ID = p.BID_CASE_ID
+      LEFT JOIN COMMON_CODE sc ON sc.CODE_GROUP = 'BID_SUBJECT' AND sc.CODE = bc.BID_SUBJECT_CD
+      LEFT JOIN COMMON_CODE rc ON rc.CODE_GROUP = 'TARGET_AIM_RANK' AND rc.CODE = bc.BID_RANK_CD
+     WHERE p.ORIGIN_CD = 'WATCH'
      ORDER BY p.CONFIRMED_AT DESC, p.BID_CASE_ID
   </select>
 
@@ -44,16 +64,17 @@
     SELECT INSTITUTION_ID FROM INSTITUTIONS WHERE INSTITUTION_ID = #{institutionId} FOR UPDATE
   </select>
 
+  <!-- 078 — 아래 진행 중 판정 네 문장(countActiveByInstitution·selectActiveStatesByInstitution·selectActiveCaseIdsByInstitution·selectActiveMainStatesByInstitution)은 목표 건만(ORIGIN_CD = 'GOAL'). -->
   <select id="countActiveByInstitution" resultType="int">
     SELECT COUNT(*) FROM BID_PREP
-     WHERE INSTITUTION_ID = #{institutionId}
+     WHERE INSTITUTION_ID = #{institutionId} AND ORIGIN_CD = 'GOAL'
        AND STATE_CD IN ('CONFIRMED', 'OPEN_PENDING', 'IN_PROGRESS', 'APPROVAL_PENDING', 'WRITABLE', 'WRITING')
   </select>
 
   <!-- 공고 상태 기록(037) '공고 종료' 확인 판단용. 상태 목록은 countActiveByInstitution 과 같아야 한다(바꾸면 둘 다). -->
   <select id="selectActiveStatesByInstitution" resultType="string" flushCache="true">
     SELECT STATE_CD FROM BID_PREP
-     WHERE INSTITUTION_ID = #{institutionId}
+     WHERE INSTITUTION_ID = #{institutionId} AND ORIGIN_CD = 'GOAL'
        AND STATE_CD IN ('CONFIRMED', 'OPEN_PENDING', 'IN_PROGRESS', 'APPROVAL_PENDING', 'WRITABLE', 'WRITING')
      ORDER BY UPDATED_AT DESC
   </select>
@@ -61,7 +82,7 @@
   <!-- 11-27 — 진행 중 제안 준비 건이 있으면 목표 제외·관심 이동을 막는다(PREP_ACTIVE). 상태 목록은 countActiveByInstitution 과 같아야 한다(바꾸면 셋 다). -->
   <select id="selectActiveCaseIdsByInstitution" resultType="string" flushCache="true">
     SELECT BID_CASE_ID FROM BID_PREP
-     WHERE INSTITUTION_ID = #{institutionId}
+     WHERE INSTITUTION_ID = #{institutionId} AND ORIGIN_CD = 'GOAL'
        AND STATE_CD IN ('CONFIRMED', 'OPEN_PENDING', 'IN_PROGRESS', 'APPROVAL_PENDING', 'WRITABLE', 'WRITING')
      ORDER BY BID_CASE_ID
   </select>
@@ -103,7 +124,7 @@
   <!-- NEXT 125 S3b(qa P2-3) — 금고(MAIN_BANK) 건만의 활성 상태(공고 종료·입찰 없음 판단은 금고 주기). 건 행이 없으면 금고로 본다(옛 시드). -->
   <select id="selectActiveMainStatesByInstitution" resultType="string" flushCache="true">
     SELECT p.STATE_CD FROM BID_PREP p LEFT JOIN BID_CASES c ON c.BID_CASE_ID = p.BID_CASE_ID
-     WHERE p.INSTITUTION_ID = #{institutionId} AND COALESCE(c.BID_SUBJECT_CD, 'MAIN_BANK') = 'MAIN_BANK'
+     WHERE p.INSTITUTION_ID = #{institutionId} AND p.ORIGIN_CD = 'GOAL' AND COALESCE(c.BID_SUBJECT_CD, 'MAIN_BANK') = 'MAIN_BANK'
        AND p.STATE_CD IN ('CONFIRMED', 'OPEN_PENDING', 'IN_PROGRESS', 'APPROVAL_PENDING', 'WRITABLE', 'WRITING')
      ORDER BY p.UPDATED_AT DESC
   </select>
@@ -121,9 +142,10 @@
     UPDATE BID_CASES SET TITLE = #{title} WHERE BID_CASE_ID = #{bidCaseId} AND (TITLE IS NULL OR TITLE = '')
   </update>
 
+  <!-- 078 — 출처(ORIGIN_CD GOAL|WATCH)와 관심 주인 사번(WATCH 일 때만)을 늘 명시한다(칸 기본값 'GOAL' 에 기대지 않는다 — PrepOriginGuardTest). -->
   <insert id="insertPrep">
-    INSERT INTO BID_PREP (BID_CASE_ID, INSTITUTION_ID, STATE_CD, CONFIRMED_BY, CONFIRMED_AT, UPDATED_BY, UPDATED_AT)
-    VALUES (#{bidCaseId}, #{institutionId}, #{stateCd}, #{by}, #{now}, #{by}, #{now})
+    INSERT INTO BID_PREP (BID_CASE_ID, INSTITUTION_ID, STATE_CD, CONFIRMED_BY, CONFIRMED_AT, UPDATED_BY, UPDATED_AT, ORIGIN_CD, ORIGIN_EMP_NO)
+    VALUES (#{bidCaseId}, #{institutionId}, #{stateCd}, #{by}, #{now}, #{by}, #{now}, #{originCd}, #{originEmpNo,jdbcType=VARCHAR})
   </insert>
 
   <update id="transit">
@@ -151,7 +173,7 @@
 
   <select id="lockPrep" resultType="BidPrep" flushCache="true">
     SELECT BID_CASE_ID, INSTITUTION_ID, STATE_CD, CONFIRMED_BY, CONFIRMED_AT, OPEN_REQ_ID, PLAN_REQ_ID,
-           OPENED_BY, OPENED_AT, WRITE_BY, WRITE_AT, UPDATED_BY, UPDATED_AT
+           OPENED_BY, OPENED_AT, WRITE_BY, WRITE_AT, UPDATED_BY, UPDATED_AT, ORIGIN_CD, ORIGIN_EMP_NO
       FROM BID_PREP WHERE BID_CASE_ID = #{bidCaseId} FOR UPDATE
   </select>
 
@@ -185,12 +207,13 @@
   <update id="revive">
     UPDATE BID_PREP SET STATE_CD = 'CONFIRMED', CONFIRMED_BY = #{by}, CONFIRMED_AT = #{now},
            OPEN_REQ_ID = NULL, PLAN_REQ_ID = NULL, UPDATED_BY = #{by}, UPDATED_AT = #{now}
-     WHERE BID_CASE_ID = #{bidCaseId} AND STATE_CD = 'CANCELLED' AND OPENED_AT IS NULL
+     WHERE BID_CASE_ID = #{bidCaseId} AND STATE_CD = 'CANCELLED' AND OPENED_AT IS NULL AND ORIGIN_CD = 'GOAL'
   </update>
 
+  <!-- 078 — 되살리기는 목표 건만(관심 기관 건은 되살리지 않고 늘 새 건). -->
   <select id="selectRevivable" resultType="string">
     SELECT BID_CASE_ID FROM BID_PREP
-     WHERE INSTITUTION_ID = #{institutionId} AND STATE_CD = 'CANCELLED' AND OPENED_AT IS NULL
+     WHERE INSTITUTION_ID = #{institutionId} AND STATE_CD = 'CANCELLED' AND OPENED_AT IS NULL AND ORIGIN_CD = 'GOAL'
      ORDER BY UPDATED_AT DESC, BID_CASE_ID
   </select>
 

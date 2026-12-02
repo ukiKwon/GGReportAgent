@@ -4,6 +4,7 @@
 <mapper namespace="com.kbstar.kgi.ggreport.web.mapper.NoticeDueMapper">
 
   <!-- 진행 상태 건 + 기관 날짜 + 입찰 대상. 상태 목록 = PrepStage5.OPEN_STATES(바꾸면 둘 다). -->
+  <!-- 078 목표 통계만 — 관심 기관(WATCH) 건은 알림·배지에 넣지 않는다(관심 주인 알림은 나중 일). -->
   <select id="selectCandidates" resultType="NoticeDueRow" flushCache="true">
     SELECT p.BID_CASE_ID, p.INSTITUTION_ID, p.STATE_CD, p.CONFIRMED_BY, p.OPENED_AT,
            i.NAME_KO AS INSTITUTION_NAME, i.CONTRACT_END, i.CONTRACT_END_CONFIRMED, i.LAST_BID, i.TERM,
@@ -11,7 +12,7 @@
       FROM BID_PREP p
       JOIN INSTITUTIONS i ON i.INSTITUTION_ID = p.INSTITUTION_ID
       LEFT JOIN BID_CASES bc ON bc.BID_CASE_ID = p.BID_CASE_ID
-     WHERE p.STATE_CD IN ('CONFIRMED','OPEN_PENDING','IN_PROGRESS','APPROVAL_PENDING','WRITABLE','WRITING')
+     WHERE p.ORIGIN_CD = 'GOAL' AND p.STATE_CD IN ('CONFIRMED','OPEN_PENDING','IN_PROGRESS','APPROVAL_PENDING','WRITABLE','WRITING')
      ORDER BY p.INSTITUTION_ID, p.BID_CASE_ID
   </select>
 

@@ -379,7 +379,7 @@ public class PrepService {
         }
         if (!revived) {
             try {
-                mapper.insertPrep(bid, inst, CONFIRMED, me.getEmpNo(), now);
+                mapper.insertPrep(bid, inst, CONFIRMED, me.getEmpNo(), now, "GOAL", null);   // 078 출처 — 목표 기관 경로
             } catch (DuplicateKeyException e) {
                 throw alreadyActive();
             }

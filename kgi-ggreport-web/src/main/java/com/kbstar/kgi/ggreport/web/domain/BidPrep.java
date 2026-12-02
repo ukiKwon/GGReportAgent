@@ -29,7 +29,15 @@ public class BidPrep {
     /** 건의 금고 순위(065 BID_CASES.BID_RANK_CD, 조회 전용) — 목록에서만 채운다. NULL = 미정·해당 없음. 이름은 TARGET_AIM_RANK 코드표(없으면 null). */
     private String bidRankCd;
     private String bidRankName;
+    /** 078 출처 — GOAL(목표 기관) | WATCH(관심 기관). 통계는 GOAL 만 센다. */
+    private String originCd;
+    /** 078 관심 기관 주인 사번 스냅샷(WATCH 일 때만, GOAL 은 null). */
+    private String originEmpNo;
 
+    public String getOriginCd() { return originCd; }
+    public void setOriginCd(String v) { this.originCd = v; }
+    public String getOriginEmpNo() { return originEmpNo; }
+    public void setOriginEmpNo(String v) { this.originEmpNo = v; }
     public String getBidCaseId() { return bidCaseId; }
     public void setBidCaseId(String v) { this.bidCaseId = v; }
     public String getInstitutionId() { return institutionId; }

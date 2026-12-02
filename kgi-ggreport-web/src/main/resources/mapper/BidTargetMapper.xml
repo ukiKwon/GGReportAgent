@@ -230,16 +230,17 @@
   <!-- NEXT 125 — 목표 건 ↔ 제안 건(읽기만). 그 해 살아 있는 목표 기관들의 모든 제안 건 + 공고 대상·순위·제목. -->
   <sql id="caseCols">p.BID_CASE_ID, p.INSTITUTION_ID, p.STATE_CD, p.CONFIRMED_AT, p.OPENED_AT,
     c.BID_SUBJECT_CD, c.BID_SUBJECT_ETC, c.BID_RANK_CD, c.TITLE AS BID_TITLE</sql>
+  <!-- 078 목표 통계만 — 아래 두 문장은 p.ORIGIN_CD = 'GOAL' (관심 기관 건이 목표 줄에 추정 연결되거나 확정을 막지 않게). -->
   <select id="selectCasesForYear" resultType="TargetCaseRef" flushCache="true">
     SELECT <include refid="caseCols"/> FROM BID_PREP p LEFT JOIN BID_CASES c ON c.BID_CASE_ID = p.BID_CASE_ID
-     WHERE p.INSTITUTION_ID IN (SELECT t.INSTITUTION_ID FROM INST_BID_TARGET t
+     WHERE p.ORIGIN_CD = 'GOAL' AND p.INSTITUTION_ID IN (SELECT t.INSTITUTION_ID FROM INST_BID_TARGET t
              WHERE t.KIND_CD = 'GOAL' AND t.TARGET_YEAR = #{year} AND t.ACTION_CD &lt;&gt; 'CANCEL' AND NOT EXISTS (SELECT 1 FROM INST_BID_TARGET m
                WHERE m.INSTITUTION_ID = t.INSTITUTION_ID AND m.TARGET_NO = t.TARGET_NO AND m.REV_NO &gt; t.REV_NO))
      ORDER BY p.INSTITUTION_ID, p.CONFIRMED_AT DESC
   </select>
   <select id="selectCasesOfInst" resultType="TargetCaseRef" flushCache="true">
     SELECT <include refid="caseCols"/> FROM BID_PREP p LEFT JOIN BID_CASES c ON c.BID_CASE_ID = p.BID_CASE_ID
-     WHERE p.INSTITUTION_ID = #{institutionId} ORDER BY p.CONFIRMED_AT DESC
+     WHERE p.INSTITUTION_ID = #{institutionId} AND p.ORIGIN_CD = 'GOAL' ORDER BY p.CONFIRMED_AT DESC
   </select>
   <!-- 금고 순위 미정 → 값(연결된 건에서 한 번). 이미 값이 있으면 0행(덮어쓰지 않는다). BID_CASES 에 쓰는 유일한 UPDATE(NEXT 125). -->
   <update id="updateCaseRankIfNull">
