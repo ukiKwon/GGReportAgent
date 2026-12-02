@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 조직 개편 U1 — ORG_UNIT·USER_ORG_SCOPE·BID_CASE_DEPT(080), 스위치 COMMON_CODE(ORG_MODE, ENFORCE)(081). 양쪽 방언에서 같은 문장. -->
+<mapper namespace="com.kbstar.kgi.ggreport.web.mapper.OrgUnitMapper">
+
+  <sql id="unitCols">UNIT_CD, UNIT_NAME, UNIT_LEVEL, PARENT_CD, FUNC_CD, WORKFLOW_OWNER, SORT_NO, ENABLED</sql>
+
+  <select id="countEnforce" resultType="int" flushCache="true">
+    SELECT COUNT(*) FROM COMMON_CODE WHERE CODE_GROUP = 'ORG_MODE' AND CODE = 'ENFORCE' AND ENABLED = 1
+  </select>
+
+  <select id="countEnabledDepts" resultType="int" flushCache="true">
+    SELECT COUNT(*) FROM ORG_UNIT WHERE UNIT_LEVEL = 'DEPT' AND ENABLED = 1
+  </select>
+
+  <select id="selectEnabled" resultType="OrgUnit" flushCache="true">
+    SELECT <include refid="unitCols"/> FROM ORG_UNIT WHERE ENABLED = 1 ORDER BY SORT_NO, UNIT_CD
+  </select>
+
+  <select id="selectEnabledOne" resultType="OrgUnit" flushCache="true">
+    SELECT <include refid="unitCols"/> FROM ORG_UNIT WHERE ENABLED = 1 AND UNIT_CD = #{unitCd}
+  </select>
+
+  <select id="selectScopes" resultType="string" flushCache="true">
+    SELECT UNIT_CD FROM USER_ORG_SCOPE WHERE EMP_NO = #{empNo} ORDER BY UNIT_CD
+  </select>
+
+  <select id="selectCaseDept" resultType="string" flushCache="true">
+    SELECT DEPT_CD FROM BID_CASE_DEPT WHERE BID_CASE_ID = #{bidCaseId}
+  </select>
+
+  <select id="selectCaseDepts" resultType="map" flushCache="true">
+    SELECT BID_CASE_ID AS BID_CASE_ID, DEPT_CD AS DEPT_CD FROM BID_CASE_DEPT
+  </select>
+
+  <insert id="insertCaseDept">
+    INSERT INTO BID_CASE_DEPT (BID_CASE_ID, DEPT_CD, BASIS_CD, STAMPED_BY, STAMPED_AT)
+    VALUES (#{bidCaseId}, #{deptCd}, #{basis}, #{by,jdbcType=VARCHAR}, #{now})
+  </insert>
+
+  <update id="updateCaseDept">
+    UPDATE BID_CASE_DEPT SET DEPT_CD = #{deptCd}, BASIS_CD = #{basis}, STAMPED_BY = #{by,jdbcType=VARCHAR}, STAMPED_AT = #{now}
+     WHERE BID_CASE_ID = #{bidCaseId}
+  </update>
+
+  <select id="countEverAssignedAny" resultType="int" flushCache="true">
+    SELECT COUNT(*) FROM BID_ASSIGNMENT WHERE BID_CASE_ID = #{bidCaseId} AND EMP_NO IN
+    <foreach collection="emps" item="e" open="(" separator="," close=")">#{e}</foreach>
+  </select>
+
+</mapper>

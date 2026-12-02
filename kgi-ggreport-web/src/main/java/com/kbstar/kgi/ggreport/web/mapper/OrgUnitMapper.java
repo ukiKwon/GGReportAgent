@@ -1,0 +1,45 @@
+package com.kbstar.kgi.ggreport.web.mapper;
+
+import com.kbstar.kgi.ggreport.web.domain.OrgUnit;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * {@code ORG_UNIT}·{@code USER_ORG_SCOPE}·{@code BID_CASE_DEPT}(080) + 스위치 {@code COMMON_CODE(ORG_MODE, ENFORCE)}(081).
+ * 조직 개편 U1 — 읽기 전용 몇 개와 건 부서 기록만. 소속 저장·열람 부서 쓰기는 U3 가 더한다.
+ */
+@Mapper
+public interface OrgUnitMapper {
+
+    /** COMMON_CODE(ORG_MODE, ENFORCE) ENABLED=1 수(0 또는 1). */
+    int countEnforce();
+
+    int countEnabledDepts();
+
+    /** 사용 중인 단위 전체. ORDER BY SORT_NO, UNIT_CD. */
+    List<OrgUnit> selectEnabled();
+
+    OrgUnit selectEnabledOne(@Param("unitCd") String unitCd);
+
+    /** 본부장이 볼 부서 코드. */
+    List<String> selectScopes(@Param("empNo") String empNo);
+
+    /** 건의 부서 코드. 기록이 없으면 null. */
+    String selectCaseDept(@Param("bidCaseId") String bidCaseId);
+
+    /** 목록용 1회 조회 — 키 BID_CASE_ID, DEPT_CD. */
+    List<Map<String, Object>> selectCaseDepts();
+
+    int insertCaseDept(@Param("bidCaseId") String bidCaseId, @Param("deptCd") String deptCd, @Param("basis") String basis,
+                       @Param("by") String by, @Param("now") String now);
+
+    int updateCaseDept(@Param("bidCaseId") String bidCaseId, @Param("deptCd") String deptCd, @Param("basis") String basis,
+                       @Param("by") String by, @Param("now") String now);
+
+    /** 그 건에 지금까지 한 번이라도 배정된 사람 수(emps 중). 빈 컬렉션을 넘기지 말 것. */
+    int countEverAssignedAny(@Param("bidCaseId") String bidCaseId, @Param("emps") Collection<String> emps);
+}

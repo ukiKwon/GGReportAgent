@@ -147,12 +147,15 @@ public class PrepService {
     private final BidTargetSettings targetSettings;   // NEXT 125 S3b — multi-subject 스위치(target_no 필수 여부)
     private final TargetLinkService links;            // NEXT 125 S3b — 목표 건 ↔ 제안 건 연결(기관 잠금 안에서 부른다)
     private final BidTargetService targetSvc;         // NEXT 125 S3b — 입찰 대상 코드 사용 여부(codeCheck)
+    private final OrgScope org;                       // 조직 개편 U1 — 건의 부서 기록(쓰기 전용)
 
     public PrepService(PrepMapper mapper, BidAssignmentService assignments, BidAssignmentMapper assignMapper,
                        SysUserMapper users, ApprovalRequestMapper requests, BidCaseMapper bidCases,
                        BidCaseCommandService commands, ApprovalDeputyService deputies,
                        NotificationCommandService notes, PrepOpenApprovalSwitch openApproval, PrepAudit audit,
-                       BidTargetSettings targetSettings, TargetLinkService links, BidTargetService targetSvc) {
+                       BidTargetSettings targetSettings, TargetLinkService links, BidTargetService targetSvc,
+                       OrgScope org) {
+        this.org = org;
         this.targetSettings = targetSettings;
         this.links = links;
         this.targetSvc = targetSvc;
@@ -356,6 +359,7 @@ public class PrepService {
                 requireNoAssignHead(bid);
                 requireCaseSubject(bid, subject, subjectEtc, actor, ui);   // 되살리기 전에(가드가 '준비 전'을 본다) — 옛 경로도 늘(security M1)
                 reviveCase(bid, me, actor, now);
+                org.stampCaseDept(bid, me, OrgScope.BASIS_REVIVE, now);   // 개설 전 취소 건 되살리기 = 다시 만든 것(Q6)
                 revived = true;
             } else {
                 requireNoAssignHead(bid);
@@ -366,6 +370,7 @@ public class PrepService {
             if (back != null) {
                 bid = back;
                 reviveCase(bid, me, actor, now);
+                org.stampCaseDept(bid, me, OrgScope.BASIS_REVIVE, now);   // 되살리기 = 다시 만든 것(Q6)
                 revived = true;
             } else {
                 bid = commands.create(inst).getBidCaseId();
@@ -383,6 +388,7 @@ public class PrepService {
             } catch (DuplicateKeyException e) {
                 throw alreadyActive();
             }
+            org.stampCaseDept(bid, me, OrgScope.BASIS_CREATOR, now);   // 건의 부서 = 확정자의 영업 부서, 고정(Q6)
             log(bid, "CONFIRM", null, CONFIRMED, null, null, null, me, actor);
         }
         String linkKind = LINK_NONE;
