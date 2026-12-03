@@ -223,7 +223,7 @@ test('사후 관리 한 단계: ATM·KB카드·전산구축·VIP 지정·금리�
   assert.strictEqual((h.match(/<li data-col="/g) || []).length, 5);
   assert.strictEqual((h.match(/data-act="mark"/g) || []).length, 20);
   assert.ok(/aria-label="사후 관리 › VIP 지정 상태"/.test(h));
-  assert.ok(/협약 및 사후 관리 · 18 \/ 19/.test(h));
+  assert.ok(/협약 및 사후 관리 · 5 \/ 6/.test(h));
   assert.ok(/\.ts-name \{[^}]*text-wrap:balance;/.test(HTML), '긴 단계 이름은 고르게 끊는다');
 });
 
@@ -254,11 +254,11 @@ test('phaseModel·phaseEntryIdx: 구간 숫자와 구간 단추가 데려갈 단
   assert.ok(/data-ph="bid" aria-pressed="true"/.test(h) && /data-ph="prep" aria-pressed="false"/.test(h));
 });
 
-test('stepsModel·stepsHtml: 지금 구간의 단계만, 번호는 전체 순번, 탭 정지는 지금 단계 하나', function () {
+test('stepsModel·stepsHtml: 지금 구간의 단계만, 번호는 그 주제 안 순번(안 A), 탭 정지는 지금 단계 하나', function () {
   const v = view('IN_PROGRESS');
   const m = pt.stepsModel(v, row(), MARKS, idxOf('AGREE_LEGAL'));
   assert.deepStrictEqual(m.map(function (x) { return x.label; }), ['결과발표', '우선협상', '협약서(법률)', '협약체결품의', '사후 관리', '협약식']);
-  assert.deepStrictEqual(m.map(function (x) { return x.no; }), [14, 15, 16, 17, 18, 19]);
+  assert.deepStrictEqual(m.map(function (x) { return x.no; }), [1, 2, 3, 4, 5, 6]);
   const h = pt.stepsHtml(m);
   assert.strictEqual((h.match(/tabindex="0"/g) || []).length, 1);
   assert.strictEqual((h.match(/aria-current="step"/g) || []).length, 1);
@@ -282,6 +282,37 @@ test('stepKey: 같은 구간 안에서만 움직인다', function () {
 
 test('liveText: 기관, 구간 n단계 이름, 상태', function () {
   assert.strictEqual(pt.liveText(view('IN_PROGRESS'), row(), MARKS, idxOf('FIN_COMMITTEE')), '청주시, 제안 사전준비 5단계 가격결정위원회(재무), 진행');
+  // 안 A: 두 번째 이후 주제는 그 주제 안 순번으로 낭독한다
+  assert.ok(pt.liveText(view('IN_PROGRESS'), row(), MARKS, idxOf('AGREE_LEGAL')).indexOf('협약 및 사후 관리 3단계 협약서(법률)') > 0);
+  assert.ok(pt.liveText(view('IN_PROGRESS'), row(), MARKS, idxOf('SUBMIT_DOCS')).indexOf('제안서 작성 3단계 제출서류') > 0);
+});
+
+test('안 A 단계 번호: stepNo·phaseSize·stepRef, 위치 줄, 세 주제의 첫 단계가 모두 1이어도 목록·구간 탭이 구분된다', function () {
+  assert.deepStrictEqual(['START', 'PROPOSAL', 'RESULT'].map(function (id) { return pt.stepNo(idxOf(id)); }), [1, 1, 1]);
+  assert.deepStrictEqual(['bid', 'prep', 'agree'].map(pt.phaseSize), [7, 6, 6]);
+  assert.strictEqual(pt.stepNo(idxOf('BOARD_DOC')), 7);
+  assert.strictEqual(pt.stepNo(idxOf('CEREMONY')), 6);
+  assert.strictEqual(pt.stepRef('PROFIT'), '제안 사전준비 4단계');
+  assert.strictEqual(pt.stepRef('PT'), '제안서 작성 6단계');
+  assert.strictEqual(pt.stepRef('NOPE'), '');
+  // 위치 줄: '주제 · 주제 안 순번 / 그 주제 단계 수'
+  assert.ok(pt.bodyHtml(model(view('IN_PROGRESS'), idxOf('BOARD_DOC'), {})).indexOf('<div class="ts-pos">제안 사전준비 · 7 / 7</div>') >= 0);
+  assert.ok(pt.bodyHtml(model(view('IN_PROGRESS'), idxOf('PROPOSAL'), {})).indexOf('<div class="ts-pos">제안서 작성 · 1 / 6</div>') >= 0);
+  assert.ok(pt.bodyHtml(model(view('IN_PROGRESS'), idxOf('CEREMONY'), {})).indexOf('<div class="ts-pos">협약 및 사후 관리 · 6 / 6</div>') >= 0);
+  // 목록은 지금 주제만, 구간 탭 번호는 주제 번호 1·2·3
+  const firstNo = ['START', 'PROPOSAL', 'RESULT'].map(function (id) { return pt.stepsModel(view('IN_PROGRESS'), row(), MARKS, idxOf(id))[0].no; });
+  assert.deepStrictEqual(firstNo, [1, 1, 1]);
+  const pm = pt.phaseModel(view('IN_PROGRESS'), row(), MARKS, idxOf('RESULT'));
+  assert.deepStrictEqual(pm.map(function (p) { return [p.no, p.current]; }), [[1, false], [2, false], [3, true]]);
+  // STEPS 순서·개수는 그대로
+  assert.strictEqual(pt.STEPS.length, 19);
+});
+
+test('안 A 안내 문장: 번호는 주제 이름 + 주제 안 순번(stepRef)', function () {
+  assert.ok(pt.T.boardNone.indexOf('제안 사전준비 4단계에서 수익성 분석표(xlsx)') > 0);
+  assert.ok(pt.T.profitHint.indexOf('제안 사전준비 7단계 \'이사회 개최 준비 및 결과\'에서 합니다') > 0);
+  assert.ok(pt.T.draftFail.indexOf('제안 사전준비 7단계에서 이사회 자료 작성을') > 0);
+  assert.ok(pt.T.scNoFile.indexOf('제안 사전준비 2단계 \'입찰공고확인\'') > 0);
 });
 
 // ── 체크 권한 ──
@@ -299,7 +330,7 @@ test('markGate: 줄 없음·끝난 건·개설 전·담당 아님은 보기만',
 // ── 본문 ──
 test('bodyHtml 손 칸: 상태 단추 4개(눌린 값 하나)·마지막 체크·이전/다음', function () {
   const h = pt.bodyHtml(model(view('IN_PROGRESS'), idxOf('FIN_COMMITTEE')));
-  assert.ok(/제안 사전준비 · 5 \/ 19/.test(h));
+  assert.ok(/제안 사전준비 · 5 \/ 7/.test(h));
   assert.ok(/<h3 class="ts-step-title" id="ts-step-title" tabindex="-1">가격결정위원회\(재무\)<\/h3>/.test(h));
   assert.strictEqual((h.match(/data-act="mark" data-col="FIN_COMMITTEE"/g) || []).length, 4);
   assert.strictEqual((h.match(/aria-pressed="true"/g) || []).length, 1);
@@ -324,7 +355,7 @@ test('bodyHtml 묶음: 하위 칸마다 한 줄씩 상태 단추', function () {
   assert.strictEqual((h.match(/<li data-col="CONTRACT_/g) || []).length, 4);
   assert.strictEqual((h.match(/data-act="mark"/g) || []).length, 16);
   assert.ok(/aria-label="협약체결품의 › 영업점안내 상태"/.test(h));
-  assert.ok(/협약 및 사후 관리 · 17 \/ 19/.test(h));
+  assert.ok(/협약 및 사후 관리 · 4 \/ 6/.test(h));
 });
 
 test('bodyHtml 담당자 지정: 확정 단계면 [개설 신청], 승인 대기면 대기 안내, 뒤에는 담당 이름', function () {
@@ -968,7 +999,7 @@ test('7단계 이사회 자료: 채워진 표(읽기 전용)·상태·[표별 �
   const cf = pt.boardBlockHtml({ state: 'ok', id: 12, statusName: '확정', snapNo: 4, confirmed: true, html: 'x' });
   assert.ok(cf.indexOf(pt.T.boardConfirmed) > 0 && />이사회 자료 열기</.test(cf) && !/pp-next-btn/.test(cf));
   const none = pt.boardBlockHtml({ state: 'none' });
-  assert.ok(none.indexOf('4단계에서 수익성 분석표(xlsx)를 올리면') > 0 && /data-act="to-board-doc">이사회 자료 작성 열기</.test(none));
+  assert.ok(none.indexOf('제안 사전준비 4단계에서 수익성 분석표(xlsx)를 올리면') > 0 && /data-act="to-board-doc">이사회 자료 작성 열기</.test(none));
   assert.ok(pt.boardBlockHtml({ state: 'err' }).indexOf(pt.T.boardErr) > 0);
   assert.ok(pt.boardBlockHtml(undefined).indexOf(pt.T.docLoading) > 0);
   const p = pt.bodyHtml(model(view('IN_PROGRESS'), idxOf('PROFIT'), { attach: [] }));
@@ -995,7 +1026,7 @@ test('4·7단계 배선: 올린 뒤 자동 초안(자료 만들기 → 엑셀 �
   assert.ok(BOARD_SRC.indexOf('board.openMaterial = function (id) {') > 0 && BOARD_SRC.indexOf('root.app.openNavItem(root.nav.BOARD_ID)') > 0);
   assert.ok(MAT_SRC.indexOf('if (env.write && env.write.dirty && env.write.dirty() > 0) return false;') > 0, '저장 안 한 값이 있으면 열지 않는다');
   ['draftSaved', 'draftSame', 'draftLocked', 'draftFail'].forEach(function (k) { assert.ok(pt.T[k], k); });
-  assert.strictEqual(pt.T.draftSaved(4), '이사회 자료 초안을 버전 4(으)로 저장했습니다. 7단계에서 표별로 확인하세요.');
+  assert.strictEqual(pt.T.draftSaved(4), '이사회 자료 초안을 버전 4(으)로 저장했습니다. 제안 사전준비 7단계에서 표별로 확인하세요.');
 });
 
 // ── 11-25 추가(2): 입찰 자료확인 구간 보강 ──

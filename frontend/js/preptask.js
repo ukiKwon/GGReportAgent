@@ -75,6 +75,17 @@
     pt.STEPS.forEach(function (s, i) { if (s.ph === key) out.push(i); });
     return out;
   };
+  // 화면에 보이는 단계 번호는 주제(구간)마다 1부터 다시 센다(사용자 12-04 안 A). 내부 코드·STEPS 순서는 그대로.
+  // stepNo(전체 순번) → 그 구간 안 순번(1부터), phaseSize(구간 키) → 그 구간 단계 수, stepRef(단계 id) → '제안 사전준비 4단계'(모르는 id는 '')
+  pt.stepNo = function (idx) {
+    const i = pt.clampIdx(idx);
+    return pt.phaseIdxs(pt.STEPS[i].ph).indexOf(i) + 1;
+  };
+  pt.phaseSize = function (key) { return pt.phaseIdxs(key).length; };
+  pt.stepRef = function (id) {
+    const at = pt.STEPS.findIndex(function (s) { return s.id === id; });
+    return at < 0 ? '' : pt.phaseLabel(pt.STEPS[at].ph) + ' ' + pt.stepNo(at) + '단계';
+  };
 
   // 칸 코드 → 사람이 읽는 이름('묶음 › 칸'). 저장 알림·오류 문구에 쓴다.
   pt.colLabel = function (cd) {
@@ -126,17 +137,17 @@
     boardGoCheck: '표별 확인·제출하러 가기',
     boardCheckHint: '아래는 수익성 분석표로 채운 지금 버전입니다. 표마다 원본과 대조해 확인하고 제출하는 일은 [표별 확인·제출하러 가기]에서 합니다.',
     boardConfirmed: '확정된 이사회 자료입니다. 확정본 워드는 이사회 자료 화면에서 내려받습니다.',
-    boardNone: '아직 이 기관의 이사회 자료가 없습니다. 4단계에서 수익성 분석표(xlsx)를 올리면 초안이 자동으로 만들어집니다.',
+    get boardNone() { return '아직 이 기관의 이사회 자료가 없습니다. ' + pt.stepRef('PROFIT') + '에서 수익성 분석표(xlsx)를 올리면 초안이 자동으로 만들어집니다.'; },
     boardErr: '이사회 자료를 불러오지 못했습니다. 이사회 자료 작성 화면에서 확인하세요.',
     // 이사회 준비 단계의 번호·이름은 STEPS에서 가져온다(이름이 바뀌어도 안내가 어긋나지 않게)
     get profitHint() {
       const at = pt.STEPS.findIndex(function (s) { return s.id === 'BOARD_DOC'; });
-      return '수익성 분석표(xlsx)를 올리면 이사회 자료 초안이 자동으로 만들어집니다. 표별 확인은 ' + (at + 1) + '단계 \'' + pt.STEPS[at].label + '\'에서 합니다.';
+      return '수익성 분석표(xlsx)를 올리면 이사회 자료 초안이 자동으로 만들어집니다. 표별 확인은 ' + pt.stepRef('BOARD_DOC') + ' \'' + pt.STEPS[at].label + '\'에서 합니다.';
     },
-    draftSaved: function (n) { return '이사회 자료 초안을 버전 ' + n + '(으)로 저장했습니다. 7단계에서 표별로 확인하세요.'; },
+    draftSaved: function (n) { return '이사회 자료 초안을 버전 ' + n + '(으)로 저장했습니다. ' + pt.stepRef('BOARD_DOC') + '에서 표별로 확인하세요.'; },
     draftSame: '이사회 자료는 지금 버전과 값이 같아 새로 만들지 않았습니다.',
     draftLocked: '이사회 자료가 이미 제출·확정되어 초안은 바꾸지 않았습니다.',
-    draftFail: '이사회 자료 초안은 자동으로 만들지 못했습니다. 7단계에서 이사회 자료 작성을 열어 엑셀을 직접 올려 주세요.',
+    get draftFail() { return '이사회 자료 초안은 자동으로 만들지 못했습니다. ' + pt.stepRef('BOARD_DOC') + '에서 이사회 자료 작성을 열어 엑셀을 직접 올려 주세요.'; },
     noRow: '제안 준비 현황 표의 체크 기록을 불러오지 못해 보기만 합니다. [← 제안 준비 현황으로] 돌아가 다시 여세요.',
     rowLoading: '체크 기록을 불러오는 중…',
     ended: '끝난 건이라 체크할 수 없습니다.',
@@ -306,7 +317,7 @@
     secScoring: '선정 평가표 (공고 원본에서 옮겨 옴)',
     scLoading: '공고 원본에서 선정 평가표를 찾는 중…',
     scErr: '선정 평가표를 불러오지 못했습니다. 잠시 뒤 화면을 다시 여세요.',
-    scNoFile: '아직 읽을 공고 원본이 없습니다. 2단계 \'입찰공고확인\'에서 공고문·제안요청서를 HWPX나 PDF로 올리면 여기에 평가표가 나타납니다.',
+    get scNoFile() { return '아직 읽을 공고 원본이 없습니다. ' + pt.stepRef('NOTICE_CHECK') + ' \'입찰공고확인\'에서 공고문·제안요청서를 HWPX나 PDF로 올리면 여기에 평가표가 나타납니다.'; },
     scNotFound: function (n) { return '올려 둔 파일 ' + n + '개에서 배점 표를 찾지 못했습니다. 평가표가 든 파일(신청 안내서·제안요청서)을 HWPX로 올려 보세요. 그림으로 된(스캔) PDF는 읽지 못합니다.'; },
     scFrom: function (file, page) { return '출처: ' + file + (page ? ' · ' + page + '쪽' : ''); },
     scTotal: function (n) { return '총점 ' + n + '점'; },
@@ -595,7 +606,7 @@
     return pt.phaseIdxs(pt.phaseOf(cur)).map(function (i) {
       const s = pt.STEPS[i];
       const st = pt.stepState(s, view, row, marks);
-      return { i: i, no: i + 1, id: s.id, label: s.label, ro: s.kind === 'notice', glyph: st.glyph, sr: st.cnt ? '' : st.text, cnt: st.cnt, current: i === cur };
+      return { i: i, no: pt.stepNo(i), id: s.id, label: s.label, ro: s.kind === 'notice', glyph: st.glyph, sr: st.cnt ? '' : st.text, cnt: st.cnt, current: i === cur };
     });
   };
   // 목록은 탭 정지 1개(roving) — 지금 단계가 탭 정지다.
@@ -624,7 +635,7 @@
     const s = pt.STEPS[i];
     const st = pt.stepState(s, view, row, marks);
     const name = str(view && view.institution_name) || str(row && row.institution_name);
-    return name + ', ' + pt.phaseLabel(s.ph) + ' ' + (i + 1) + '단계 ' + s.label + (st.text ? ', ' + st.text : '');
+    return name + ', ' + pt.phaseLabel(s.ph) + ' ' + pt.stepNo(i) + '단계 ' + s.label + (st.text ? ', ' + st.text : '');
   };
 
   // ── 본문 조각 ────────────────────────────────────────────────────
@@ -1808,7 +1819,7 @@
     const n = pt.STEPS.length;
     const gate = pt.markGate(v, m.row, m.rowState);
     const ctx = { confirm: m.confirm, withdrawing: m.withdrawing };
-    let h = '<div class="ts-pos">' + esc(pt.phaseLabel(s.ph)) + ' · ' + (idx + 1) + ' / ' + n + '</div>' +
+    let h = '<div class="ts-pos">' + esc(pt.phaseLabel(s.ph)) + ' · ' + pt.stepNo(idx) + ' / ' + pt.phaseSize(s.ph) + '</div>' +
       '<h3 class="ts-step-title" id="ts-step-title" tabindex="-1">' + esc(s.label) + '</h3>' + pt.condHtml(s, v, m.row, m.marks);
     if (s.kind === 'start') {
       const sc = str(v.state_cd);
