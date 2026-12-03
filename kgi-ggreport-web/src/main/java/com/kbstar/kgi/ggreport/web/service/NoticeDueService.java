@@ -62,6 +62,7 @@ public class NoticeDueService {
     private final SysUserMapper users;
     private final NotificationMapper notifications;
     private final NotificationCommandService notes;
+    private final OrgScope org;   // 조직 개편 U2 — 같은 팀 단위 팀장만(켜짐)
     private final AtomicLong lastSweep = new AtomicLong(0L);
 
     @Value("${ggreport.notice-due.notify.enabled:false}")
@@ -71,7 +72,8 @@ public class NoticeDueService {
 
     public NoticeDueService(NoticeDueMapper mapper, BidCaseMapper bidCases, PrepMapper preps, PrepBoardMapper board,
                             NoticeRoundService notices, SysUserMapper users, NotificationMapper notifications,
-                            NotificationCommandService notes) {
+                            NotificationCommandService notes, OrgScope org) {
+        this.org = org;
         this.mapper = mapper;
         this.bidCases = bidCases;
         this.preps = preps;
@@ -313,12 +315,13 @@ public class NoticeDueService {
     }
 
     /** BidAssignmentService.sameTeamLead 와 같은 규칙을 byEmp 로(건마다 USERS 를 다시 읽지 않게, C4) — 수동 지정만, 결재선의 첫 영업팀장이 활성·직급 맞을 때만, 아니면 null. */
-    static SysUser teamLead(SysUser u, Map<String, SysUser> byEmp) {
+    SysUser teamLead(SysUser u, Map<String, SysUser> byEmp) {
         if (u.getApproverManual() != 1) {
             return null;
         }
         SysUser line = ApproverRules.firstInChain(u, byEmp, BidAssignmentService.LEAD_ROLE);
-        return line != null && ApproverRules.active(line) && Ranks.mayApprove(u, line) ? line : null;
+        return line != null && ApproverRules.active(line) && Ranks.mayApprove(u, line)
+                && (!org.enabled() || ApproverRules.sameTeamUnit(u, line)) ? line : null;   // 켜짐: 같은 팀 단위 팀장만(U2)
     }
 
     static String body(Due d) {

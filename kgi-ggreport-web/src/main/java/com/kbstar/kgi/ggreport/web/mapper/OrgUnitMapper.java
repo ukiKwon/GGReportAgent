@@ -15,6 +15,9 @@ import java.util.Map;
 @Mapper
 public interface OrgUnitMapper {
 
+    /** 기동 점검 — 080 의 표 셋(ORG_UNIT·USER_ORG_SCOPE·BID_CASE_DEPT)이 있는지만 본다(행 0건 조회, 항상 0). 표가 없으면 SQL 오류. */
+    int probeTables();
+
     /** COMMON_CODE(ORG_MODE, ENFORCE) ENABLED=1 수(0 또는 1). */
     int countEnforce();
 
@@ -39,6 +42,9 @@ public interface OrgUnitMapper {
 
     int updateCaseDept(@Param("bidCaseId") String bidCaseId, @Param("deptCd") String deptCd, @Param("basis") String basis,
                        @Param("by") String by, @Param("now") String now);
+
+    /** 되살리기를 소속 없는 사람이 했을 때 옛 건 부서 행을 지운다(행이 없으면 0). */
+    int deleteCaseDept(@Param("bidCaseId") String bidCaseId);
 
     /** 그 건에 지금까지 한 번이라도 배정된 사람 수(emps 중). 빈 컬렉션을 넘기지 말 것. */
     int countEverAssignedAny(@Param("bidCaseId") String bidCaseId, @Param("emps") Collection<String> emps);

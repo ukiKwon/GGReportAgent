@@ -4,11 +4,11 @@
 <!-- USERS — 시스템 관리(008). INSERT/UPDATE 는 양쪽 방언에서 같은 문장이다. -->
 <mapper namespace="com.kbstar.kgi.ggreport.web.mapper.SysUserMapper">
 
-  <!-- 080: 소속 단위를 LEFT JOIN 으로 함께 읽는다(사용 중 ENABLED=1 인 단위만 — 폐기 단위면 org_* 는 NULL). 조직 개편 U1: 읽기만, 아직 아무도 쓰지 않는다. -->
+  <!-- 080: 소속 단위를 LEFT JOIN 으로 함께 읽는다(사용 중 ENABLED=1 인 단위만 — 폐기 단위면 org_* 는 NULL). 조직 개편 U1·U2: 읽기만. ORG_DEPT_CD 는 TEAM 의 상위 부서가 사용 중(ENABLED=1)일 때만 값이 있다(폐기 부서면 NULL — 범위를 넓히지 않음). -->
   <sql id="cols">u.EMP_NO, u.NAME, u.ROLE, u.POSITION_TITLE, u.APPROVAL_GRADE, u.APPROVER_EMP_NO, u.APPROVER_MANUAL, u.STATUS,
     u.FAILED_LOGINS, u.LAST_LOGIN_AT, u.CREATED_AT, u.UPDATED_AT, u.ORG_UNIT_CD,
     o.UNIT_LEVEL AS ORG_LEVEL, o.UNIT_NAME AS ORG_UNIT_NAME, pu.UNIT_NAME AS ORG_PARENT_NAME, o.FUNC_CD AS ORG_FUNC_CD,
-    CASE WHEN o.UNIT_LEVEL = 'TEAM' THEN o.PARENT_CD WHEN o.UNIT_LEVEL = 'DEPT' THEN o.UNIT_CD ELSE NULL END AS ORG_DEPT_CD</sql>
+    CASE WHEN o.UNIT_LEVEL = 'TEAM' THEN pu.UNIT_CD WHEN o.UNIT_LEVEL = 'DEPT' THEN o.UNIT_CD ELSE NULL END AS ORG_DEPT_CD</sql>
   <sql id="from">FROM USERS u
       LEFT JOIN ORG_UNIT o  ON o.UNIT_CD = u.ORG_UNIT_CD AND o.ENABLED = 1
       LEFT JOIN ORG_UNIT pu ON pu.UNIT_CD = o.PARENT_CD AND pu.ENABLED = 1</sql>

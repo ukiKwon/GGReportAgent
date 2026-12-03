@@ -193,7 +193,14 @@ public class PrepService {
             b.put(k.getColCd(), k);
         }
         Map<String, Integer> targetOf = targetIndex(mapper.selectLinkedTargets());   // NEXT 125 S3b
+        OrgScope.Reach reach = assignments.reach(me);   // 조직 개편 U2 — 꺼짐이면 deptCds=null(거르지 않음)
+        boolean filter = reach != null && reach.deptCds != null;
+        Map<String, String> caseDepts = filter ? assignments.caseDepts() : null;
         for (BidPrep p : mapper.selectList()) {
+            if (filter && !assignments.isActiveAssignee(p.getBidCaseId(), me.getEmpNo())
+                    && !assignments.inReach(p, reach, caseDepts)) {
+                continue;   // 켜짐: 내 부서 건 + 내 담당 건만(Q3, security M2)
+            }
             Eval ev = evaluate(p, mapper.selectTasks(p.getBidCaseId()));
             List<String> names = new ArrayList<>();
             for (BidAssigneeView v : assignMapper.selectActiveAssignees(p.getBidCaseId())) {
@@ -210,7 +217,7 @@ public class PrepService {
             m.put("state_name", stateName(p));
             m.put("progress", progress(ev));
             m.put("assignee_names", names);
-            m.put("can_view", canSee(me, p));   // false 면 상세가 404 — 화면이 행을 눌러도 열리지 않는 표시를 한다
+            m.put("can_view", canSee(me, p, reach));   // false 면 상세가 404 — 화면이 행을 눌러도 열리지 않는 표시를 한다
             String due = p.getContractEnd();
             m.put("bid_expected_date", due == null || due.trim().isEmpty() ? null : due.trim());   // 기관의 입찰예상일(정렬용)
             // NEXT 120 ①·125 S3a — 띠 칸·건 상태(이름 없음 — 목록 규칙 유지). 근거는 상태 + 4칸 체크뿐, 추정 없음.
@@ -1371,8 +1378,19 @@ public class PrepService {
     }
 
     private boolean canSee(SysUser me, BidPrep p) {
-        if (isHead(me)) {   // 영업부장은 모든 상태의 상세·이력을 읽기 전용으로 본다(사용자 결정 2026-11-11)
+        return canSee(me, p, assignments.reach(me));
+    }
+
+    /**
+     * reach null = 목·옛 규칙. 부장·본부장 열람은 모든 상태 읽기 전용(11-11), 켜짐이면 자기(지정) 부서 건만(12-03 Q3·Q6).
+     * 꺼짐이면 영업부장 = 전체(reach.all()), 영업팀장·확정됨 규칙도 옛 그대로(deptCds=null → inDept=true).
+     */
+    private boolean canSee(SysUser me, BidPrep p, OrgScope.Reach reach) {
+        if (reach == null ? isHead(me) : reach.all()) {   // 영업부장(꺼짐)·대표는 모든 상태의 상세·이력을 읽기 전용으로 본다(사용자 결정 2026-11-11)
             return true;
+        }
+        if (reach != null && reach.headLike() && assignments.inReach(p, reach)) {
+            return true;   // 켜짐 부장·본부장 = 자기(지정) 부서 건
         }
         if (assignments.isActiveAssignee(p.getBidCaseId(), me.getEmpNo())) {
             return true;
@@ -1380,11 +1398,12 @@ public class PrepService {
         if (!isSales(me)) {
             return false;
         }
-        if (CONFIRMED.equals(p.getStateCd())) {   // 확정됨 — 영업팀 전원(팀장 포함)이 읽는다(사용자 결정 2026-11-11, 11-27 에도 유지)
-            return true;
+        boolean inDept = reach == null || assignments.inReach(p, reach);
+        if (CONFIRMED.equals(p.getStateCd())) {   // 확정됨 — 같은 부서 영업(팀장 포함)이 읽는다(사용자 결정 2026-11-11, 11-27 에도 유지, 12-03 Q3: 켜짐은 부서로 좁힘)
+            return inDept || me.getEmpNo().equals(p.getConfirmedBy());
         }
         // 영업팀장 = 자기 팀 건 모두(사용자 11-27 — 11-11 '전 팀'을 좁힘). 건의 팀 = 담당자의 팀, 시작 전은 확정자·개설 신청자(승인자 열람 유지)
-        if (isLead(me) && assignments.leadsCaseTeam(me, p)) {
+        if (isLead(me) && inDept && assignments.leadsCaseTeam(me, p)) {
             return true;
         }
         if (OPEN_PENDING.equals(p.getStateCd())) {   // 개설 대기 — 신청자는 읽기 전용으로 본다(신청 회수 버튼용)
@@ -1957,6 +1976,11 @@ public class PrepService {
      */
     boolean boardCanSee(SysUser me, BidPrep p) {
         return canSee(me, p);
+    }
+
+    /** reach 를 한 번 계산해 목록에서 재사용(행마다 reach 를 다시 읽지 않는다). reach null = 옛 규칙. */
+    boolean boardCanSee(SysUser me, BidPrep p, OrgScope.Reach reach) {
+        return canSee(me, p, reach);
     }
 
     /** 상태 표시명(개설 전 확정 취소 / 개설 뒤 중단 구분 포함). */

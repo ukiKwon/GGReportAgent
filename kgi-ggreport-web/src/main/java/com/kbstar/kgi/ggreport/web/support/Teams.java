@@ -62,6 +62,21 @@ public final class Teams {
      */
     public static final List<String> ROLES = allRoles();
 
+    /**
+     * 임원 — 대표·본부장(조직 개편 12-02·12-03). 결재하지 않고 보기만 한다(Q5). {@link #ROLES}에는 넣지 않는다 —
+     * 알림 수신자·기존 화면 계약을 흔들지 않기 위해서다. 새 계정에 지정할 수 있는 역할은 {@link #ASSIGNABLE_ROLES}.
+     */
+    public static final String EXEC_ROLE = "임원";
+
+    /** 관리 화면에서 지정할 수 있는 역할 — {@link #ROLES} + 임원. */
+    public static final List<String> ASSIGNABLE_ROLES = assignableRoles();
+
+    private static List<String> assignableRoles() {
+        List<String> out = new ArrayList<>(ROLES);
+        out.add(EXEC_ROLE);
+        return Collections.unmodifiableList(out);
+    }
+
     private static List<String> withSuffix(List<String> teams, String suffix) {
         List<String> out = new ArrayList<>();
         for (String team : teams) {

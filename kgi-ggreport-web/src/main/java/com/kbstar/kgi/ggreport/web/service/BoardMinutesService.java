@@ -552,7 +552,7 @@ public class BoardMinutesService {
         List<Map<String, Object>> items = new ArrayList<Map<String, Object>>();
         for (int i = 0; i < rows.size() && i < LIST_CAP; i++) {
             BoardMinutes h = rows.get(i);
-            if (viewAll) {
+            if (viewAll && access.inOrgReach(me, h.getBidCaseId())) {   // 켜짐: 내 부서 건만, 아니면 아래 decide(등록자·지정 열람)로
                 items.add(rowMap(h, allVia));
                 continue;
             }

@@ -8,6 +8,7 @@ import com.kbstar.kgi.ggreport.web.support.ApproverRules;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
 import com.kbstar.kgi.ggreport.web.support.MenuPerms;
 import com.kbstar.kgi.ggreport.web.support.Ranks;
+import com.kbstar.kgi.ggreport.web.support.Teams;
 import com.kbstar.kgi.ggreport.web.support.Times;
 import com.kbstar.kgi.ggreport.web.web.Actor;
 import com.kbstar.kgi.ggreport.web.web.ApiException;
@@ -31,19 +32,22 @@ public class ApproverService {
 
     private final SysUserMapper users;
     private final PermChangeLogMapper changeLog;
+    private final OrgScope org;   // 조직 개편 U2 — 소속 분기는 스위치가 꺼짐이 아닐 때만(security S3)
 
-    public ApproverService(SysUserMapper users, PermChangeLogMapper changeLog) {
+    public ApproverService(SysUserMapper users, PermChangeLogMapper changeLog, OrgScope org) {
         this.users = users;
         this.changeLog = changeLog;
+        this.org = org;
     }
 
     @Transactional(readOnly = true)
     public List<SysUserView> views() {
         List<SysUser> all = users.selectAll();
         Map<String, SysUser> byEmp = index(all);
+        boolean on = org.enabled();
         List<SysUserView> out = new java.util.ArrayList<>();
         for (SysUser u : all) {
-            out.add(view(u, all, byEmp));
+            out.add(view(u, all, byEmp, on));
         }
         return out;
     }
@@ -65,15 +69,16 @@ public class ApproverService {
     @Transactional
     public void recomputeAuto(Actor actor, BoardUiIds.Ui ui) {
         String now = Times.nowIso();
+        boolean on = org.enabled();
         List<SysUser> all = users.selectAll();
-        if (releaseRankMismatch(actor, ui, all, now)) {
+        if (releaseRankMismatch(actor, ui, all, now, on)) {
             all = users.selectAll();   // 해제 반영본으로 자동 단계를 돌린다
         }
         for (SysUser u : all) {
             if (u.getApproverManual() == 1 || "RETIRED".equals(u.getStatus())) {
                 continue;
             }
-            ApproverRules.Result r = ApproverRules.resolve(u, all);
+            ApproverRules.Result r = ApproverRules.resolve(u, all, on);
             String target = r.getState() == ApproverRules.State.OK ? r.getEmpNo() : null;
             if (!same(u.getApproverEmpNo(), target)) {
                 users.updateApprover(u.getEmpNo(), target, 0, now);
@@ -83,7 +88,7 @@ public class ApproverService {
     }
 
     /** 수동 지정 중 결재자가 상신자보다 엄격히 높지 않게 된 쌍을 AUTO 로 푼다(결재자 값은 자동 단계가 정한다). */
-    private boolean releaseRankMismatch(Actor actor, BoardUiIds.Ui ui, List<SysUser> all, String now) {
+    private boolean releaseRankMismatch(Actor actor, BoardUiIds.Ui ui, List<SysUser> all, String now, boolean on) {
         Map<String, SysUser> byEmp = index(all);
         boolean any = false;
         for (SysUser u : all) {
@@ -91,11 +96,18 @@ public class ApproverService {
                 continue;
             }
             SysUser a = byEmp.get(u.getApproverEmpNo());
-            if (a == null || Ranks.mayApprove(u, a)) {
+            if (a == null) {
+                continue;
+            }
+            // 사유: 직급 불일치(RANK) · 결재자가 임원(EXEC — 임원은 결재하지 않는다, Q5) · 켜짐에서 상신자가 결재선의 끝(LINE_TOP — 부장·임원은 상위 결재 없음)
+            String cause = !Ranks.mayApprove(u, a) ? "RANK"
+                    : Teams.EXEC_ROLE.equals(a.getRole() == null ? "" : a.getRole().trim()) ? "EXEC"
+                    : on && ApproverRules.isLineTop(u) ? "LINE_TOP" : null;
+            if (cause == null) {
                 continue;
             }
             users.updateApprover(u.getEmpNo(), u.getApproverEmpNo(), 0, now);
-            log(actor, ui, u.getEmpNo(), "user:APPROVER_RELEASED", u.getApproverEmpNo(), "RANK", now);
+            log(actor, ui, u.getEmpNo(), "user:APPROVER_RELEASED", u.getApproverEmpNo(), cause, now);
             log(actor, ui, u.getEmpNo(), "user:APPROVER_MODE", MANUAL, AUTO, now);
             any = true;
         }
@@ -119,10 +131,11 @@ public class ApproverService {
         }
         List<SysUser> all = users.selectAll();
         String now = Times.nowIso();
+        boolean on = org.enabled();
         String target;
         int manual;
         if (AUTO.equals(mode)) {
-            ApproverRules.Result r = ApproverRules.resolve(before, all);
+            ApproverRules.Result r = ApproverRules.resolve(before, all, on);
             target = r.getState() == ApproverRules.State.OK ? r.getEmpNo() : null;
             manual = 0;
         } else {
@@ -131,7 +144,7 @@ public class ApproverService {
             if (actor != null && actor.isKnown() && actor.getEmpNo().equals(target)) {
                 throw new ApiException(400, "관리자 본인을 다른 사용자의 결재자로 지정할 수 없습니다. 다른 관리자가 지정하세요.");
             }
-            validateManual(before, target, all);
+            validateManual(before, target, all, on);
             manual = 1;
         }
         users.updateApprover(empNo, target, manual, now);
@@ -139,12 +152,12 @@ public class ApproverService {
         diff(actor, ui, empNo, "user:APPROVER_MODE", before.getApproverManual() == 1 ? MANUAL : AUTO,
                 manual == 1 ? MANUAL : AUTO, now);
         List<SysUser> fresh = users.selectAll();
-        return view(users.selectByEmpNo(empNo), fresh, index(fresh));
+        return view(users.selectByEmpNo(empNo), fresh, index(fresh), on);
     }
 
     // ── 내부 ───────────────────────────────────────────────────────────
 
-    private void validateManual(SysUser user, String target, List<SysUser> all) {
+    private void validateManual(SysUser user, String target, List<SysUser> all, boolean on) {
         if (!MenuPerms.isEmpNo(target)) {
             throw new ApiException(400, "상위 결재자의 사번(숫자 7자리)을 지정하세요.");
         }
@@ -158,6 +171,12 @@ public class ApproverService {
         }
         if (!ApproverRules.active(a)) {
             throw new ApiException(400, "사용 중이 아닌(잠김·퇴직) 사용자는 결재자가 될 수 없습니다.");
+        }
+        if (Teams.EXEC_ROLE.equals(a.getRole() == null ? "" : a.getRole().trim())) {
+            throw new ApiException(400, "임원(대표·본부장)은 결재하지 않습니다 — 결재선은 부장에서 끝납니다.");   // Q5 — 스위치와 무관
+        }
+        if (on && ApproverRules.isLineTop(user)) {
+            throw new ApiException(400, "부장·임원은 상위 결재자를 두지 않습니다(결재는 부장에서 끝).");
         }
         if ("NONE".equals(a.getApprovalGrade())) {
             throw new ApiException(400, "결재 등급이 있는 사용자만 결재자가 될 수 있습니다.");
@@ -185,7 +204,7 @@ public class ApproverService {
         return m;
     }
 
-    private SysUserView view(SysUser u, List<SysUser> all, Map<String, SysUser> byEmp) {
+    private SysUserView view(SysUser u, List<SysUser> all, Map<String, SysUser> byEmp, boolean on) {
         SysUserView v = new SysUserView();
         v.setEmpNo(u.getEmpNo());
         v.setName(u.getName());
@@ -210,7 +229,7 @@ public class ApproverService {
                 v.setApproverNote(a == null ? "지정된 결재자가 없습니다." : "지정한 결재자(" + a.getName() + ")가 사용 중이 아닙니다.");
             }
         } else {
-            ApproverRules.Result r = ApproverRules.resolve(u, all);
+            ApproverRules.Result r = ApproverRules.resolve(u, all, on);
             switch (r.getState()) {
                 case OK:
                     v.setApproverState("AUTO_OK");

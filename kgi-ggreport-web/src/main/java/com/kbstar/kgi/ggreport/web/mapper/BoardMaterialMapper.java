@@ -37,6 +37,7 @@ public interface BoardMaterialMapper {
      */
     List<BoardMaterial> selectList(@Param("empNo") String empNo, @Param("viewAll") boolean viewAll,
                                    @Param("teamEmpNos") java.util.Collection<String> teamEmpNos,
+                                   @Param("deptCds") java.util.Collection<String> deptCds,
                                    @Param("q") String q, @Param("status") String status,
                                    @Param("year") Integer year, @Param("meetingFrom") String meetingFrom,
                                    @Param("meetingTo") String meetingTo, @Param("assignee") String assignee,

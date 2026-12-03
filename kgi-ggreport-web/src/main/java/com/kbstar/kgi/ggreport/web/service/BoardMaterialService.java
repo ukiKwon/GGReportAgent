@@ -148,13 +148,15 @@ public class BoardMaterialService {
         String like2 = like(assignee);
         Map<String, Object> out = new LinkedHashMap<>();
         boolean all = access.isViewAll(me.getEmpNo());   // 영업부장: 모든 상태·전체(읽기 전용)
-        if (!all && !access.isSalesWriter(me.getEmpNo())) {
+        OrgScope.Reach hr = all ? null : access.headReach(me.getEmpNo());   // 조직 개편 U2: 켜짐 부장 = 자기 부서 읽기
+        if (!all && hr == null && !access.isSalesWriter(me.getEmpNo())) {
             out.put("items", new ArrayList<Map<String, Object>>());
             out.put("truncated", false);
             return out;
         }
-        java.util.Set<String> team = all ? null : access.listTeam(me.getEmpNo());   // 같은 팀 팀장(11-27) — null 이면 내 담당만
-        List<BoardMaterial> rows = mapper.selectList(me.getEmpNo(), all, team, like1, st, y, from, to, like2,
+        java.util.Set<String> team = all ? null : hr != null ? hr.deptPeople : access.listTeam(me.getEmpNo());   // 같은 팀 팀장(11-27) — null 이면 내 담당만
+        java.util.Set<String> deptCds = hr == null ? null : hr.deptCds;
+        List<BoardMaterial> rows = mapper.selectList(me.getEmpNo(), all, team, deptCds, like1, st, y, from, to, like2,
                 new RowBounds(0, LIST_CAP + 1));
         boolean truncated = rows.size() > LIST_CAP;
         if (truncated) {
@@ -166,7 +168,7 @@ public class BoardMaterialService {
                 myCases.add(String.valueOf(a.get("bid_case_id")));
             }
         }
-        if (team != null) {   // 넓게 가져온 행을 같은 판정으로 거른다(R0) — 내 담당 건은 그대로 통과
+        if (team != null || deptCds != null) {   // 넓게 가져온 행을 같은 판정으로 거른다(R0) — 내 담당 건은 그대로 통과
             List<BoardMaterial> kept = new ArrayList<>();
             for (BoardMaterial m : rows) {
                 if (myCases.contains(m.getBidCaseId()) || access.canReadCase(me.getEmpNo(), m.getBidCaseId())) {
@@ -910,7 +912,7 @@ public class BoardMaterialService {
         if (m == null || !"ACTIVE".equals(me.getStatus())) {
             return null;
         }
-        if (BoardAccess.isHead(me)) {   // 영업부장은 모든 상태를 읽는다(사용자 확정 2026-11-10)
+        if (BoardAccess.isHead(me) && access.headSees(me, m.getBidCaseId())) {   // 영업부장은 모든 상태를 읽는다(사용자 확정 2026-11-10) — 켜짐이면 자기 부서 건만
             return m;
         }
         // 결재선 팀장: 결재 중이면 '현재 요청(SUBMIT_REQ_ID)의 결재자', 확정이면 '확정한 사람(CONFIRMED_BY)'만. 반려·재작성으로 DRAFT 가 되거나 과거 회차 결재자는 못 본다.
@@ -939,7 +941,7 @@ public class BoardMaterialService {
         v.put("can_withdraw", assignee && SUBMITTED.equals(m.getStatusCd()));
         v.put("can_set_result", assignee && CONFIRMED.equals(m.getStatusCd()));
         v.put("can_set_meeting", assignee && !PASSED.equals(m.getResultCd()) && !REJECTED.equals(m.getResultCd()));   // 이사회 일정 — 확정 전에도
-        v.put("can_rework", afterSubmit && "ACTIVE".equals(me.getStatus()) && BoardAccess.isHead(me));   // 결재선 팀장은 false
+        v.put("can_rework", afterSubmit && "ACTIVE".equals(me.getStatus()) && BoardAccess.isHead(me) && access.headSees(me, m.getBidCaseId()));   // 결재선 팀장은 false
         return v;
     }
 

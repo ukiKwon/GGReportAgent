@@ -81,9 +81,19 @@ public final class ApproverRules {
         return "ACTIVE".equals(u.getStatus());
     }
 
+    /** 결재선의 끝인가 — 부장급 이상 또는 임원(Q5 12-03: 결재는 부장에서 끝, 대표·본부장은 보기만). */
+    public static boolean isLineTop(SysUser u) {
+        return level(u) >= 2 || Teams.EXEC_ROLE.equals(trim(u.getRole()));
+    }
+
     public static Result resolve(SysUser user, Collection<SysUser> all) {
+        return resolve(user, all, false);
+    }
+
+    /** orgOn: 조직표 스위치가 꺼짐이 아닐 때(OrgScope.enabled()) — 소속 분기는 그때만(security S3). */
+    public static Result resolve(SysUser user, Collection<SysUser> all, boolean orgOn) {
         int lv = level(user);
-        if (lv >= 3) {
+        if (lv >= 3 || (orgOn && isLineTop(user))) {
             return new Result(State.TOP, null, new ArrayList<String>());
         }
         List<String> found = new ArrayList<>();
@@ -91,8 +101,14 @@ public final class ApproverRules {
             if (c.getEmpNo().equals(user.getEmpNo()) || !active(c) || level(c) != lv + 1) {
                 continue;
             }
-            if (lv == 0 && !team(c).equals(team(user))) {
+            if (Teams.EXEC_ROLE.equals(trim(c.getRole()))) {
+                continue;   // 임원은 결재하지 않는다(Q5) — 스위치와 무관
+            }
+            if (lv == 0 && !(orgOn ? sameTeamUnit(user, c) : team(c).equals(team(user)))) {
                 continue;
+            }
+            if (lv == 1 && orgOn && !headOfDept(user, c)) {
+                continue;   // 팀장 → 자기 부서 부장만
             }
             found.add(c.getEmpNo());
         }
@@ -100,6 +116,27 @@ public final class ApproverRules {
             return new Result(State.OK, found.get(0), found);
         }
         return new Result(found.isEmpty() ? State.NONE : State.AMBIGUOUS, null, found);
+    }
+
+    /** ON 전용 — 결재선 팀장이 상신자와 같은 팀 단위인가. 상신자가 DEPT 소속(디자이너)이면 그 부서 아래 팀장. 모르면 false(fail-closed). */
+    public static boolean sameTeamUnit(SysUser requester, SysUser lead) {
+        if (requester.getOrgUnitCd() == null || lead.getOrgUnitCd() == null) {
+            return false;
+        }
+        if ("TEAM".equals(requester.getOrgLevel())) {
+            return requester.getOrgUnitCd().equals(lead.getOrgUnitCd());
+        }
+        return "DEPT".equals(requester.getOrgLevel()) && requester.getOrgUnitCd().equals(lead.getOrgDeptCd());
+    }
+
+    /** ON 전용 — head 가 상신자 부서의 부장(DEPT 소속)인가. 상신자 부서를 모르면 false. */
+    public static boolean headOfDept(SysUser requester, SysUser head) {
+        String d = requester.getOrgDeptCd();
+        return d != null && "DEPT".equals(head.getOrgLevel()) && d.equals(head.getOrgUnitCd());
+    }
+
+    private static String trim(String s) {
+        return s == null ? "" : s.trim();
     }
 
     /**

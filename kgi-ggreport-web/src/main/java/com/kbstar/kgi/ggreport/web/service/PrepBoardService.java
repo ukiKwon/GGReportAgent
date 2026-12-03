@@ -184,7 +184,7 @@ public class PrepBoardService {
     /** 역할 기본값(팀 결정 11-24): 영업부장 dept, 영업팀장 team, 영업팀 mine. */
     static String defaultScope(SysUser u) {
         String r = u.getRole() == null ? "" : u.getRole().trim();
-        if (BidAssignmentService.HEAD_ROLE.equals(r)) { return SCOPE_DEPT; }
+        if (BidAssignmentService.HEAD_ROLE.equals(r) || Teams.EXEC_ROLE.equals(r)) { return SCOPE_DEPT; }
         if (BidAssignmentService.LEAD_ROLE.equals(r)) { return SCOPE_TEAM; }
         return SCOPE_MINE;
     }
@@ -238,7 +238,7 @@ public class PrepBoardService {
     static boolean canList(SysUser u) {
         String r = u.getRole() == null ? "" : u.getRole().trim();
         return BidAssignmentService.MEMBER_ROLE.equals(r) || BidAssignmentService.LEAD_ROLE.equals(r)
-                || BidAssignmentService.HEAD_ROLE.equals(r);
+                || BidAssignmentService.HEAD_ROLE.equals(r) || OrgScope.isCeo(u) || OrgScope.isExecHead(u);   // 대표·본부장은 읽기 전용(조직 개편 Q1)
     }
 
     /** 행 순서 — 입찰 예정일(공고 마감일 우선, 없으면 약정 만료일) 오름차순(없으면 맨 뒤) → 확정 시각 → 기관 이름. noticeDue: 기관 → 공고 마감일. */
@@ -308,9 +308,12 @@ public class PrepBoardService {
         if (includeEnded && !SCOPE_DEPT.equals(scope)) {   // dept 는 사람을 보지 않는다 — 질의 생략
             for (PrepBoardRef a : mapper.selectEndedEverAssignees()) { bucketSet(everEmps, a.getBidCaseId()).add(a.getEmpNo()); }
         }
+        OrgScope.Reach reach = assignments.reach(me);   // 조직 개편 U2 — 목이면 null → 옛 규칙
+        boolean headLike = reach != null ? reach.headLike() : BidAssignmentService.HEAD_ROLE.equals(me.getRole() == null ? "" : me.getRole().trim());
+        Map<String, String> caseDepts = reach == null || reach.deptCds == null ? null : assignments.caseDepts();
         Set<String> team = null;   // null = 팀 제한 없음(dept, 부장의 team)
         boolean teamResolved = true;
-        if (SCOPE_TEAM.equals(scope) && !BidAssignmentService.HEAD_ROLE.equals(me.getRole() == null ? "" : me.getRole().trim())) {
+        if (SCOPE_TEAM.equals(scope) && !headLike) {
             Set<String> t = assignments.salesTeamEmpNos(me);
             teamResolved = t != null;
             team = t != null ? t : Collections.singleton(me.getEmpNo());   // 팀장을 못 정하면 나 혼자로 좁힌다(넓히지 않음)
@@ -337,8 +340,9 @@ public class PrepBoardService {
             }
             String bid = p.getBidCaseId();
             if (inScope(scope, p, me.getEmpNo(), activeEmps.containsKey(bid) ? activeEmps.get(bid) : none,
-                    everEmps.containsKey(bid) ? everEmps.get(bid) : none, team)) {
-                ordered.add(p);
+                    everEmps.containsKey(bid) ? everEmps.get(bid) : none, team)
+                    && (SCOPE_MINE.equals(scope) || reach == null || reach.deptCds == null || assignments.inReach(p, reach, caseDepts))) {
+                ordered.add(p);   // 켜짐: 팀·부서 작업은 건 부서 ∈ 내 부서만(내 작업은 그대로, Q3)
             }
         }
         Map<String, String> noticeDue = noticeDeadlines();
@@ -367,7 +371,7 @@ public class PrepBoardService {
             Map<String, String> st = ts.isEmpty() ? Collections.<String, String>emptyMap() : prep.boardTaskStates(p, ts);
             Map<String, PrepBoardCheck> ck = checks.containsKey(bid) ? checks.get(bid) : Collections.<String, PrepBoardCheck>emptyMap();
             boolean ended = PrepService.CANCELLED.equals(p.getStateCd());
-            boolean canView = prep.boardCanSee(me, p);
+            boolean canView = reach == null ? prep.boardCanSee(me, p) : prep.boardCanSee(me, p, reach);
             boolean preStartRow = PrepService.CONFIRMED.equals(p.getStateCd()) || PrepService.OPEN_PENDING.equals(p.getStateCd());
             boolean hideNames = !canView && (ended || preStartRow);   // P3-4 + security F1(11-29): 끝난 건과 시작 전(담당 미정) 줄 중 상세를 못 여는 줄은 사람 이름 3종(확정자·담당자·체크자)을 가린다 — 진행 중 줄의 담당자 이름은 표에 그대로 보인다. 사번은 원래 싣지 않는다.
             Map<String, Object> m = new LinkedHashMap<String, Object>();

@@ -44,7 +44,7 @@ public class BoardAccess {
         if (u == null) {
             return false;
         }
-        return isHead(u) || (isSalesLine(u) && assignments.isActiveAssignee(bidCaseId, empNo));
+        return (isHead(u) && headSees(u, bidCaseId)) || (isSalesLine(u) && assignments.isActiveAssignee(bidCaseId, empNo));
     }
 
     /**
@@ -57,10 +57,10 @@ public class BoardAccess {
         if (u == null) {
             return false;
         }
-        if (isHead(u) || (isSalesLine(u) && assignments.isActiveAssignee(bidCaseId, empNo))) {
+        if ((isHead(u) && headSees(u, bidCaseId)) || (isSalesLine(u) && assignments.isActiveAssignee(bidCaseId, empNo))) {
             return true;
         }
-        return isTeamReader(u) && assignments.leadsAssignedTeam(u, bidCaseId);
+        return isTeamReader(u) && assignments.leadsAssignedTeam(u, bidCaseId) && inOrgReach(u, bidCaseId);
     }
 
     /** 같은 팀 읽기 자격 — 안 A: 영업팀장만(사용자 11-27 확정). */
@@ -87,11 +87,39 @@ public class BoardAccess {
         return u == null || !isTeamReader(u) ? null : assignments.salesTeamEmpNos(u);
     }
 
-    /** 목록이 전체를 보여도 되는 사람 = 활성 영업부장(읽기 전용). */
+    /** 목록이 전체를 보여도 되는 사람 = 꺼짐(옛 규칙)의 활성 영업부장(읽기 전용). 켜짐 부장은 전체가 아니라 {@link #headReach}(자기 부서). */
     @Transactional(readOnly = true)
     public boolean isViewAll(String empNo) {
         SysUser u = activeUser(empNo);
+        return u != null && isHead(u) && assignments.reach(u).all();
+    }
+
+    /** 옛 isViewAll 뜻(활성 영업부장) — 화면 단추 표시 같은 역할 관문용. 범위 판정에 쓰지 않는다. */
+    @Transactional(readOnly = true)
+    public boolean isHeadUser(String empNo) {
+        SysUser u = activeUser(empNo);
         return u != null && isHead(u);
+    }
+
+    /** 켜짐 부장의 범위(전체가 아닌 부서 범위), 아니면 null. */
+    @Transactional(readOnly = true)
+    public OrgScope.Reach headReach(String empNo) {
+        SysUser u = activeUser(empNo);
+        if (u == null || !isHead(u)) {
+            return null;
+        }
+        OrgScope.Reach r = assignments.reach(u);
+        return r.headLike() && !r.all() ? r : null;
+    }
+
+    /** 부장이 그 건을 읽는가 — 꺼짐이면 항상 true(옛 규칙), 켜짐이면 건 부서가 내 부서. 읽기 전용 판정. */
+    public boolean headSees(SysUser u, String bid) {
+        return !assignments.orgEnabled() || assignments.reachesCase(u, bid);   // 꺼짐 = 옛 규칙(부장 전체) — 사람·단위 읽기를 건너뛴다
+    }
+
+    /** 영업 계열(팀장 포함)이 그 건 부서 안인가 — 꺼짐이면 true. 회의록·이사회 자료 팀장 읽기용. */
+    public boolean inOrgReach(SysUser u, String bid) {
+        return !assignments.orgEnabled() || assignments.inReachCase(bid, assignments.reach(u));
     }
 
     /** 목록을 조회할 수 있는 사람(활성 영업 계열). 아니면 SQL 을 부르지 않고 빈 목록을 돌려준다(security P6). */

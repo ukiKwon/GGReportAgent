@@ -51,8 +51,11 @@ public class TargetChangeService {
     private final BidTargetService targets;
     private final BidAssignmentService assignments;
     private final SysUserMapper users;
+    private final OrgScope org;   // 조직 개편 U2 — 부장 결재 범위(headCovers)
 
-    public TargetChangeService(BidTargetMapper mapper, BidTargetService targets, BidAssignmentService assignments, SysUserMapper users) {
+    public TargetChangeService(BidTargetMapper mapper, BidTargetService targets, BidAssignmentService assignments, SysUserMapper users,
+                               OrgScope org) {
+        this.org = org;
         this.mapper = mapper;
         this.targets = targets;
         this.assignments = assignments;
@@ -410,6 +413,9 @@ public class TargetChangeService {
             d.put("code", "REQUESTER_INACTIVE");
             d.put("message", "요청자가 더 이상 영업부서 사용자가 아니어서 반영할 수 없습니다. 반려해 주세요.");
             throw ApiException.withDetail(409, d);
+        }
+        if (HeadRules.ROLE_HEAD.equals(dr) && !org.headCovers(decider, requester)) {
+            throw new ApiException(403, "이 요청을 결재할 수 없습니다.");   // 켜짐: 다른 부서 요청자는 이 부장이 결재하지 않는다(security H1) — 꺼짐은 headCovers=true
         }
         TreeSet<String> insts = new TreeSet<String>();
         for (BidTargetReqItem x : items) insts.add(x.getInstitutionId());

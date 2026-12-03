@@ -67,7 +67,7 @@ public class SysAdminController {
             menus.add(row);
         }
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("roles", Teams.ROLES);
+        out.put("roles", Teams.ASSIGNABLE_ROLES);   // 임원 포함(조직 개편 U2) — /menus·역할 메뉴 격자는 Teams.ROLES 그대로
         out.put("ranks", Ranks.LIST);
         out.put("grades", MenuPerms.GRADES);
         out.put("statuses", MenuPerms.STATUSES);

@@ -4,6 +4,7 @@ import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.mapper.SysUserMapper;
 import com.kbstar.kgi.ggreport.web.service.AccessLogService;
 import com.kbstar.kgi.ggreport.web.service.HeadRules;
+import com.kbstar.kgi.ggreport.web.service.OrgScope;
 import com.kbstar.kgi.ggreport.web.service.PermissionService;
 import org.springframework.stereotype.Component;
 
@@ -22,8 +23,10 @@ public class MenuGuard {
     private final AccessLogService accessLog;
 
     private final SysUserMapper users;
+    private final OrgScope org;
 
-    public MenuGuard(PermissionService permissions, AccessLogService accessLog, SysUserMapper users) {
+    public MenuGuard(PermissionService permissions, AccessLogService accessLog, SysUserMapper users, OrgScope org) {
+        this.org = org;
         this.permissions = permissions;
         this.accessLog = accessLog;
         this.users = users;
@@ -133,6 +136,19 @@ public class MenuGuard {
         SysUser u = userOf(req, actor);
         if (!role.equals(u.getRole() == null ? null : u.getRole().trim())) {
             deny(req, actor, 403, "role required: " + role);
+            throw new ApiException(403, deniedMessage);
+        }
+        return u;
+    }
+
+    /**
+     * {@link #requireRole}(영업부장) + 옛 기관 워크플로 담당 부서의 부장(켜짐, 조직 개편 U2 security H1). 꺼짐이면 requireRole 과 같다.
+     * 실패는 DENIED 로 접근 이력에 남긴다(사유는 고정 문구).
+     */
+    public SysUser requireLegacyHead(HttpServletRequest req, String menuKey, String deniedMessage) {
+        SysUser u = requireRole(req, menuKey, com.kbstar.kgi.ggreport.web.support.Teams.FINAL_APPROVER, deniedMessage);
+        if (!org.legacyHead(u)) {
+            deny(req, Actor.of(req), 403, "legacy workflow: other department");
             throw new ApiException(403, deniedMessage);
         }
         return u;

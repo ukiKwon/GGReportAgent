@@ -99,10 +99,12 @@ public class DesignReviewService {
     private final PrepMapper prepMapper;
     private final NotificationCommandService notifications;
     private final PrepAudit audit;
+    private final BidAssignmentService orgAssign;   // 조직 개편 U2 — 건 부서 범위 판정(inReachCase)
 
     public DesignReviewService(TaskMapper tasks, DesignReviewMapper mapper, SysUserMapper users,
                                BidAssignmentMapper assignments, PrepMapper prepMapper,
-                               NotificationCommandService notifications, PrepAudit audit) {
+                               NotificationCommandService notifications, PrepAudit audit,
+                               BidAssignmentService orgAssign) {
         this.tasks = tasks;
         this.mapper = mapper;
         this.users = users;
@@ -110,6 +112,7 @@ public class DesignReviewService {
         this.prepMapper = prepMapper;
         this.notifications = notifications;
         this.audit = audit;
+        this.orgAssign = orgAssign;
     }
 
     // ── 이름표·코드 ──────────────────────────────────────────────────────────
@@ -270,8 +273,12 @@ public class DesignReviewService {
             throw deniedRole();
         }
         List<Map<String, Object>> out = new ArrayList<Map<String, Object>>();
+        OrgScope.Reach reach = orgAssign.reach(me);
         for (DesignReadyCase c : mapper.selectReady(Teams.AUTHORING_TEAMS, Teams.AUTHORING_TEAMS.size(),
                 Teams.APPROVED_STATUS, Teams.DESIGNER_TEAM)) {
+            if (!orgAssign.inReachCase(c.getBidCaseId(), reach)) {
+                continue;   // 켜짐: 내 부서 건만(디자이너·팀장·부장, Q3) — 꺼짐은 deptCds=null 이라 모두 통과
+            }
             Map<String, Object> m = new LinkedHashMap<String, Object>();
             m.put("bid_case_id", c.getBidCaseId());
             m.put("institution_id", c.getInstitutionId());
@@ -491,8 +498,9 @@ public class DesignReviewService {
         Task task = requireDesignerTask(taskId);
         String role = roleOf(me);
         boolean designerOwner = isDesigner(me) && ownsDesignerTask(me, task.getAssignee());
-        boolean lead = LEAD_SALES_ROLE.equals(role);
-        boolean head = Teams.FINAL_APPROVER.equals(role);
+        boolean inOrg = orgAssign.inReachCase(task.getBidCaseId(), orgAssign.reach(me));   // 켜짐: 건 부서가 내 부서일 때만 팀장·부장 열람
+        boolean lead = LEAD_SALES_ROLE.equals(role) && inOrg;
+        boolean head = Teams.FINAL_APPROVER.equals(role) && inOrg;
         if (!designerOwner && !lead && !head && mapper.countRecipientAny(taskId, me.getEmpNo()) == 0) {
             throw deniedRole();
         }
@@ -703,8 +711,10 @@ public class DesignReviewService {
                 addRecipient(r, u, reason, me);
             }
         }
+        String caseDept = orgAssign.orgEnabled() ? orgAssign.caseDept(bidCaseId) : null;   // 켜짐: 영업팀장은 건 부서 팀장만(전산·예산 팀장은 그대로)
         for (SysUser u : all) {
-            if (Teams.LEAD_ROLES.contains(roleOf(u))) {
+            if (Teams.LEAD_ROLES.contains(roleOf(u))
+                    && (caseDept == null || !LEAD_SALES_ROLE.equals(roleOf(u)) || caseDept.equals(u.getOrgDeptCd()))) {
                 addRecipient(r, u, "LEAD", me);
             }
         }

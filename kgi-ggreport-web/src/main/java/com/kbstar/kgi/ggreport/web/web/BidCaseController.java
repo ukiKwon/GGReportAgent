@@ -139,7 +139,9 @@ public class BidCaseController {
         // 실패(403·400·409…)도 BID_PREP_ACT 에 남긴다(security 하-4) — 401 은 ACCESS_LOG 에만
         front(() -> need == null
                 ? guard.requireUser(req, "approvals")   // 신원만 보고 범위 밖 tier 는 서비스가 400
-                : guard.requireRole(req, "approvals", need, "이 단계의 참여 결재 권한이 없습니다."), key, action, actor, ui);
+                : Teams.FINAL_APPROVER.equals(need)   // 3단(영업부장)은 켜짐이면 옛 기관 워크플로 담당 부서의 부장만(조직 개편 U2)
+                        ? guard.requireLegacyHead(req, "approvals", "이 단계의 참여 결재 권한이 없습니다.")
+                        : guard.requireRole(req, "approvals", need, "이 단계의 참여 결재 권한이 없습니다."), key, action, actor, ui);
         ParticipationDecisionOut out = audited(req, key, action, actor, ui, () -> commands.submitDecision(bidCaseId, body));
         // 저장되는 by·role 은 표시용(본문 값, 골든 11~13). 누가 했는지의 정본은 BID_PREP_ACT(서버가 정한 사번·검증 여부·화면·버튼, security S6).
         recordOk(key, action, true, actor, ui);
@@ -209,8 +211,8 @@ public class BidCaseController {
         final String action = body.isApproved() ? FINALIZE_APPROVE : FINALIZE_REJECT;
         final Actor actor = Actor.of(req);
         final BoardUiIds.Ui ui = PrepUiIds.of(req);
-        SysUser approver = front(() -> guard.requireRole(req, "approvals", Teams.FINAL_APPROVER,
-                "최종 확정은 영업부장만 할 수 있습니다."), key, action, actor, ui);
+        SysUser approver = front(() -> guard.requireLegacyHead(req, "approvals",
+                "최종 확정은 영업부장만 할 수 있습니다."), key, action, actor, ui);   // 켜짐이면 옛 기관 워크플로 담당 부서의 부장만(조직 개편 U2)
         String by = userId == null || userId.trim().isEmpty() ? approver.getName() : userId;
         BidCaseDetail out = audited(req, key, action, actor, ui, () -> commands.finalizeBidCase(bidCaseId, body, by));
         // finalized_by 는 표시용(X-User-Id 우선, 골든 24). 증적 정본은 BID_PREP_ACT(security S6).

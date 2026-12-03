@@ -85,9 +85,18 @@ public class ApprovalsService {
     }
 
     public ApprovalsResponse forRole(String role) {
-        List<ApprovalItem> items = new ArrayList<>();
+        return forRole(role, true);
+    }
 
-        List<TeamStatus> queue = queueFor(role);
+    /**
+     * headQueue=false: 켜짐(조직 개편)에서 옛 기관 워크플로 담당 부서가 아닌 영업부장 — 부장 몫(디자이너 최종·팀장 담당 1차·게이트)을
+     * 싣지 않는다(/approvals 는 기관 단위라 부서가 없다, security H1). 응답 role 은 그대로.
+     */
+    public ApprovalsResponse forRole(String role, boolean headQueue) {
+        List<ApprovalItem> items = new ArrayList<>();
+        boolean head = Teams.FINAL_APPROVER.equals(role);
+
+        List<TeamStatus> queue = head && !headQueue ? Collections.<TeamStatus>emptyList() : queueFor(role);
         // ⚠️ 빈 쌍으로 부르지 않는다 — 빈 IN 절은 SQL 오류다.
         if (!queue.isEmpty()) {
             for (ApprovalItem row : tasks.selectApprovalQueue(queue)) {
@@ -102,7 +111,7 @@ public class ApprovalsService {
         }
 
         // 팀장이 직접 맡은 작업은 영업부장이 1차 결재한다(2026-11-10) — 영업부장 결재함에도 올린다.
-        if (Teams.FINAL_APPROVER.equals(role)) {
+        if (head && headQueue) {
             List<TeamStatus> pairs = new ArrayList<>();
             for (String team : Teams.AUTHORING_TEAMS) {
                 pairs.add(new TeamStatus(team, Teams.SUBMITTED_STATUS));
@@ -119,7 +128,9 @@ public class ApprovalsService {
             }
         }
 
-        items.addAll(gatesFor(role));
+        if (!head || headQueue) {
+            items.addAll(gatesFor(role));
+        }
         return new ApprovalsResponse(role, items);
     }
 

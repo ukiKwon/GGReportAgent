@@ -6,6 +6,11 @@
 
   <sql id="unitCols">UNIT_CD, UNIT_NAME, UNIT_LEVEL, PARENT_CD, FUNC_CD, WORKFLOW_OWNER, SORT_NO, ENABLED</sql>
 
+  <select id="probeTables" resultType="int" flushCache="true">
+    SELECT (SELECT COUNT(*) FROM ORG_UNIT WHERE 1 = 0) + (SELECT COUNT(*) FROM USER_ORG_SCOPE WHERE 1 = 0)
+         + (SELECT COUNT(*) FROM BID_CASE_DEPT WHERE 1 = 0) FROM DUAL
+  </select>
+
   <select id="countEnforce" resultType="int" flushCache="true">
     SELECT COUNT(*) FROM COMMON_CODE WHERE CODE_GROUP = 'ORG_MODE' AND CODE = 'ENFORCE' AND ENABLED = 1
   </select>
@@ -43,6 +48,10 @@
     UPDATE BID_CASE_DEPT SET DEPT_CD = #{deptCd}, BASIS_CD = #{basis}, STAMPED_BY = #{by,jdbcType=VARCHAR}, STAMPED_AT = #{now}
      WHERE BID_CASE_ID = #{bidCaseId}
   </update>
+
+  <delete id="deleteCaseDept">
+    DELETE FROM BID_CASE_DEPT WHERE BID_CASE_ID = #{bidCaseId}
+  </delete>
 
   <select id="countEverAssignedAny" resultType="int" flushCache="true">
     SELECT COUNT(*) FROM BID_ASSIGNMENT WHERE BID_CASE_ID = #{bidCaseId} AND EMP_NO IN

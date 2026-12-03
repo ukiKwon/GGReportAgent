@@ -4,6 +4,7 @@ import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.dto.ApprovalItem;
 import com.kbstar.kgi.ggreport.web.dto.ApprovalsResponse;
 import com.kbstar.kgi.ggreport.web.service.ApprovalsService;
+import com.kbstar.kgi.ggreport.web.service.OrgScope;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -31,10 +32,12 @@ public class ApprovalController {
 
     private final ApprovalsService approvals;
     private final MenuGuard guard;
+    private final OrgScope org;
 
-    public ApprovalController(ApprovalsService approvals, MenuGuard guard) {
+    public ApprovalController(ApprovalsService approvals, MenuGuard guard, OrgScope org) {
         this.approvals = approvals;
         this.guard = guard;
+        this.org = org;
     }
 
     @GetMapping
@@ -46,6 +49,7 @@ public class ApprovalController {
             return new ApprovalsResponse("", Collections.<ApprovalItem>emptyList());
         }
         SysUser me = guard.requireUser(req, "approvals");
-        return approvals.forRole(me.getRole() == null ? "" : me.getRole().trim());
+        // 켜짐이면 옛 기관 워크플로 담당 부서가 아닌 영업부장은 부장 몫을 받지 않는다(조직 개편 U2, security H1) — 꺼짐은 legacyHead=true(옛 그대로)
+        return approvals.forRole(me.getRole() == null ? "" : me.getRole().trim(), org.legacyHead(me));
     }
 }

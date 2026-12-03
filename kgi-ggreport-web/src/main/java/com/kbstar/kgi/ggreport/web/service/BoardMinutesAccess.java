@@ -107,6 +107,11 @@ public class BoardMinutesAccess {
         return me != null && board.canWriteCase(me.getEmpNo(), bidCaseId);
     }
 
+    /** 조직 개편 U2 — 그 건이 내 부서 안인가(꺼짐이면 true). 건 번호가 없으면 켜짐에서 닫힌다(fail-closed). */
+    public boolean inOrgReach(SysUser u, String bid) {
+        return board.inOrgReach(u, bid);
+    }
+
     /** 등록자 예외의 시작 시각(문자열 비교용 UTC 고정 폭). */
     public String uploaderSince() {
         return Times.iso(Instant.now().minus(settings.getUploaderDays(), ChronoUnit.DAYS));
@@ -117,8 +122,9 @@ public class BoardMinutesAccess {
         if (me == null || head == null) {
             return none();
         }
+        boolean inOrg = board.inOrgReach(me, head.getBidCaseId());   // 조직 개편 U2 — 꺼짐이면 항상 true, 켜짐이면 건 부서가 내 부서
         if (head.isDeleted()) {
-            if (isHeadGrade(me)) {
+            if (isHeadGrade(me) && inOrg) {
                 return new Decision(Via.HEAD, false, false, false, false, false, false, false, true, false);
             }
             if (perms.canAdmin(me.getEmpNo())) {
@@ -127,10 +133,10 @@ public class BoardMinutesAccess {
             return none();
         }
         boolean viewMaterial = board.canReadCase(me.getEmpNo(), head.getBidCaseId());   // 읽기 — 자기 팀 영업팀장 포함(11-27)
-        if (isHeadGrade(me)) {
+        if (isHeadGrade(me) && inOrg) {
             return new Decision(Via.HEAD, true, true, true, true, true, true, true, true, viewMaterial);
         }
-        if (isDefaultViewer(me)) {
+        if (isDefaultViewer(me) && inOrg) {
             return new Decision(Via.DEFAULT, true, true, true, false, true, false, false, false, viewMaterial);
         }
         if (settings.getUploaderDays() > 0 && me.getEmpNo().equals(head.getCreatedBy())

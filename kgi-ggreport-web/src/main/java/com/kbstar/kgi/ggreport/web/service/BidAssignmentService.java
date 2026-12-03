@@ -76,15 +76,35 @@ public class BidAssignmentService {
     private final BoardMaterialMapper materials;
     private final LegacyFlowSwitch legacy;
     private final PrepMapper prepMapper;
+    private final OrgScope org;
 
     public BidAssignmentService(BidAssignmentMapper mapper, SysUserMapper users, ApprovalRequestMapper requests,
-                                BoardMaterialMapper materials, LegacyFlowSwitch legacy, PrepMapper prepMapper) {
+                                BoardMaterialMapper materials, LegacyFlowSwitch legacy, PrepMapper prepMapper,
+                                OrgScope org) {
         this.mapper = mapper;
         this.users = users;
         this.requests = requests;
         this.materials = materials;
         this.legacy = legacy;
         this.prepMapper = prepMapper;
+        this.org = org;
+    }
+
+    /** 조직 열람 범위(조직 개편 U2) — 꺼짐이면 옛 규칙과 같은 값(부장 = 전체). */
+    public OrgScope.Reach reach(SysUser me) {
+        return org.reach(me);
+    }
+
+    public boolean orgEnabled() {
+        return org.enabled();
+    }
+
+    Map<String, String> caseDepts() {
+        return org.caseDepts();
+    }
+
+    String caseDept(String bid) {
+        return org.caseDept(bid);
     }
 
     /**
@@ -102,8 +122,9 @@ public class BidAssignmentService {
     /** 배정 조회 — 영업팀 전원. 아직 배정 전이면 {@code assigned=false}, 담당자 빈 배열. */
     @Transactional(readOnly = true)
     public Map<String, Object> view(String bidCaseId, SysUser me) {
-        requireSalesTeam(me);
+        requireSalesTeamOrExec(me);
         requireBidCase(bidCaseId);
+        requireInOrg(me, bidCaseId, org.reach(me));   // Q3 — 켜짐: 활성 담당 본인 아니면 건 부서가 내 범위, 밖은 404
         BidAssignCase head = mapper.selectCase(bidCaseId);
         List<BidAssigneeView> rows = mapper.selectActiveAssignees(bidCaseId);
         boolean assigned = head != null && !rows.isEmpty();
@@ -181,12 +202,14 @@ public class BidAssignmentService {
     /** 배정·변경 이력(오래된 순) — 영업팀 전원. */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> history(String bidCaseId, SysUser me) {
-        requireSalesTeam(me);
+        requireSalesTeamOrExec(me);
         requireBidCase(bidCaseId);
+        OrgScope.Reach reach = org.reach(me);
+        requireInOrg(me, bidCaseId, reach);
         // '작성본 인계'(HANDOVER) 행은 그 건에 이사회 자료가 있었다는 사실과 인수자 이름을 드러낸다(security 하-3, 사용자 확정 2026-11-10).
         // 그 건의 현재 담당자·이 건 팀의 영업팀장·영업부장에게만 보이고 그 외에게는 응답에서 뺀다. 다른 행은 그대로. 호출자 활성 여부는 컨트롤러가 이미 확인했다.
         String myRole = roleOf(me);
-        boolean seesHandover = HEAD_ROLE.equals(myRole) || isActiveAssignee(bidCaseId, me.getEmpNo())
+        boolean seesHandover = (HEAD_ROLE.equals(myRole) || reach.headLike()) || isActiveAssignee(bidCaseId, me.getEmpNo())
                 || (LEAD_ROLE.equals(myRole) && leadsCaseOrAssignTeam(me, bidCaseId));   // 팀장은 자기 팀 건만(사용자 11-27)
         List<Map<String, Object>> out = new ArrayList<>();
         for (BidAssignLogView l : mapper.selectLog(bidCaseId)) {
@@ -229,8 +252,10 @@ public class BidAssignmentService {
     public List<Map<String, Object>> candidates(SysUser me) {
         requireSalesTeam(me);
         // 사용자 11-27 — 영업팀·영업팀장에게는 같은 팀만(팀을 못 정하면 빈 목록, 넓히지 않음). 영업부장은 지정 권한이 없어 전원(보기만).
-        boolean all = HEAD_ROLE.equals(roleOf(me));
-        Set<String> team = all ? null : salesTeamEmpNos(me);
+        boolean head = HEAD_ROLE.equals(roleOf(me));
+        OrgScope.Reach r = head ? org.reach(me) : null;
+        boolean all = head && r.all();
+        Set<String> team = !head ? salesTeamEmpNos(me) : all ? null : r.deptPeople;   // 켜짐 부장 = 자기 부서(보기만)
         List<Map<String, Object>> out = new ArrayList<>();
         for (SysUser u : mapper.selectCandidates(MEMBER_ROLE, LEAD_ROLE)) {
             if (!all && (team == null || !team.contains(u.getEmpNo()))) {
@@ -615,6 +640,23 @@ public class BidAssignmentService {
         }
     }
 
+    /** 대표·본부장은 영업 계열이 아니어도 읽기 전용으로 본다(조직 개편 Q1). 범위는 requireInOrg 가 좁힌다. */
+    private void requireSalesTeamOrExec(SysUser me) {
+        if (OrgScope.isCeo(me) || (OrgScope.isExecHead(me) && org.enabled())) {   // 본부장은 켜짐일 때만(꺼짐은 옛 규칙 = 403)
+            return;
+        }
+        requireSalesTeam(me);
+    }
+
+    private void requireInOrg(SysUser me, String bid, OrgScope.Reach r) {
+        if (r.all() || r.deptCds == null || isActiveAssignee(bid, me.getEmpNo())) {
+            return;
+        }
+        if (!inReachCase(bid, r)) {
+            throw ApiException.notFound("bid case not found");
+        }
+    }
+
     private void requireBidCase(String bidCaseId) {
         if (bidCaseId == null || bidCaseId.isEmpty() || mapper.countBidCase(bidCaseId) == 0) {
             throw ApiException.notFound("bid case not found");   // BidCaseQueryService 와 같은 문구
@@ -717,9 +759,10 @@ public class BidAssignmentService {
         for (SysUser u : all) {
             byEmp.put(u.getEmpNo(), u);
         }
+        boolean on = org.enabled();   // 켜짐이면 결재자는 상신자의 팀 단위(팀장)·부서(부장)에 들어야 한다
         SysUser found = null;
         for (SysUser u : ApproverRules.chain(requester, byEmp)) {
-            if (ApproverRules.active(u) && role.equals(roleOf(u))) {
+            if (ApproverRules.active(u) && role.equals(roleOf(u)) && (!on || fitsLine(requester, u, headApproves))) {
                 found = u;
                 break;
             }
@@ -727,7 +770,7 @@ public class BidAssignmentService {
         if (found == null) {
             List<SysUser> same = new ArrayList<>();
             for (SysUser u : all) {
-                if (ApproverRules.active(u) && role.equals(roleOf(u))) {
+                if (ApproverRules.active(u) && role.equals(roleOf(u)) && (!on || fitsLine(requester, u, headApproves))) {
                     same.add(u);
                 }
             }
@@ -735,11 +778,15 @@ public class BidAssignmentService {
                 found = same.get(0);
             }
         }
-        if (found == null || !Ranks.mayApprove(requester, found)) {
+        if (found == null || !Ranks.mayApprove(requester, found) || (on && !fitsLine(requester, found, headApproves))) {
             throw coded(400, "APPROVER_NOT_RESOLVED",
                     "결재자를 정할 수 없습니다 — 시스템 관리자에게 상위 결재자 지정을 요청하세요.");
         }
         return found;
+    }
+
+    private static boolean fitsLine(SysUser req, SysUser a, boolean head) {
+        return head ? ApproverRules.headOfDept(req, a) : ApproverRules.sameTeamUnit(req, a);
     }
 
     /**
@@ -758,7 +805,8 @@ public class BidAssignmentService {
         }
         SysUser line = ApproverRules.firstInChain(requester, byEmp, LEAD_ROLE);
         if (line != null) {
-            return ApproverRules.active(line) && Ranks.mayApprove(requester, line) ? line : null;
+            return ApproverRules.active(line) && Ranks.mayApprove(requester, line)
+                    && (!org.enabled() || ApproverRules.sameTeamUnit(requester, line)) ? line : null;
         }
         return null;   // 결재선에 영업팀장이 없으면 정하지 않는다 — 관리자가 결재자(팀장)를 지정(security 11-23 중: '유일한 활성 팀장' 대체는 다른 팀 팀장으로 넘어감)
     }
@@ -786,15 +834,12 @@ public class BidAssignmentService {
 
     /** 담당자 변경의 기준 팀 = 지금 활성 담당들의 팀을 합친 것(건은 담당자의 팀 — 기존 혼합 건도 새 팀은 못 끌어들인다). 한 명도 못 정하면 null. */
     Set<String> teamOfAssignees(java.util.Collection<String> empNos) {
-        List<SysUser> all = users.selectAll();
-        Map<String, SysUser> byEmp = new HashMap<>();
-        for (SysUser u : all) {
-            byEmp.put(u.getEmpNo(), u);
-        }
+        OrgScope.Ctx ctx = org.ctx();
+        Map<String, SysUser> byEmp = ctx.byEmp;
         Set<String> out = null;
         for (String e : empNos) {
             SysUser u = byEmp.get(e);
-            Set<String> t = u == null ? null : salesTeamEmpNos(u, all, byEmp);
+            Set<String> t = u == null ? null : OrgScope.team(u, ctx);
             if (t != null) {
                 if (out == null) {
                     out = new HashSet<>();
@@ -838,7 +883,15 @@ public class BidAssignmentService {
             return false;
         }
         Set<String> team = salesTeamEmpNos(me);
-        if (team == null) {
+        return team != null && caseInSet(p, team);
+    }
+
+    /**
+     * 사전준비 건이 사번 묶음 team 의 건인가 — leadsCaseTeam 의 몸통(팀·부서 사람 묶음 어느 쪽에나 쓴다).
+     * CANCELLED·개설 뒤 분기만 묶음 단위 count 1회(L7).
+     */
+    boolean caseInSet(BidPrep p, Set<String> team) {
+        if (p == null || team == null) {
             return false;
         }
         String st = p.getStateCd();
@@ -857,17 +910,60 @@ public class BidAssignmentService {
             if (p.getOpenedAt() == null) {
                 return p.getConfirmedBy() != null && team.contains(p.getConfirmedBy());
             }
-            for (String e : team) {   // 팀은 수 명 — 옛 담당 묶음 질의 대신 사람별 count
-                if (prepMapper.countEverAssigned(bid, e) > 0) {
-                    return true;
-                }
-            }
-            return false;
+            return org.countEverAssignedAny(bid, team) > 0;   // 묶음 단위 1회 질의(옛 담당이 한 명이라도 묶음에 있는가)
         }
         if (PrepService.TASK_STATES.contains(st)) {
             return activeInTeam(bid, team);
         }
         return false;
+    }
+
+    /**
+     * 사전준비 건이 r 의 부서 안인가(Q3·Q6). r==null(목·옛)·deptCds==null(꺼짐·대표) = true.
+     * 건 부서 기록(BID_CASE_DEPT)이 우선이고, 기록이 없을 때만 부서 사람 기준으로 대체한다(이행 전 건).
+     * caseDepts 가 null 이면 건마다 조회한다(목록은 한 번 읽은 맵을 넘긴다).
+     */
+    boolean inReach(BidPrep p, OrgScope.Reach r, Map<String, String> caseDepts) {
+        if (r == null || r.deptCds == null) {
+            return true;
+        }
+        String d = caseDepts != null ? caseDepts.get(p.getBidCaseId()) : org.caseDept(p.getBidCaseId());
+        if (d != null) {
+            return r.deptCds.contains(d);
+        }
+        return r.deptPeople != null && !r.deptPeople.isEmpty() && caseInSet(p, r.deptPeople);
+    }
+
+    boolean inReach(BidPrep p, OrgScope.Reach r) {
+        return inReach(p, r, null);
+    }
+
+    /** 입찰 건 번호로 판정(사전준비 행이 없을 수 있음 — 이사회 자료·회의록·디자인 검토). */
+    public boolean inReachCase(String bid, OrgScope.Reach r) {
+        if (r == null || r.deptCds == null) {
+            return true;
+        }
+        if (bid == null || bid.isEmpty() || bid.length() > 64) {
+            return false;
+        }
+        String d = org.caseDept(bid);
+        if (d != null) {
+            return r.deptCds.contains(d);
+        }
+        if (r.deptPeople == null || r.deptPeople.isEmpty()) {
+            return false;
+        }
+        BidPrep p = prepMapper.selectPrep(bid);
+        if (p != null) {
+            return caseInSet(p, r.deptPeople);
+        }
+        return activeInTeam(bid, r.deptPeople) || org.countEverAssignedAny(bid, r.deptPeople) > 0;
+    }
+
+    /** 부장·본부장·대표의 건 단위 읽기(읽기 전용 — 쓰기·결재 판정에 쓰지 말 것). */
+    public boolean reachesCase(SysUser me, String bid) {
+        OrgScope.Reach r = org.reach(me);
+        return r.all() || (r.headLike() && inReachCase(bid, r));
     }
 
     /**
@@ -940,16 +1036,11 @@ public class BidAssignmentService {
         if (!LEAD_ROLE.equals(r) && !MEMBER_ROLE.equals(r)) {
             return null;
         }
-        List<SysUser> all = users.selectAll();
-        Map<String, SysUser> byEmp = new HashMap<>();
-        for (SysUser u : all) {
-            byEmp.put(u.getEmpNo(), u);
-        }
-        return salesTeamEmpNos(me, all, byEmp);
+        return OrgScope.team(me, org.ctx());   // 꺼짐 = 결재선 구조(legacyTeam), 켜짐 = 같은 영업 팀 단위
     }
 
-    /** 사람 목록을 한 번 읽고 여러 사람의 팀을 셀 때 — 판정은 위와 같다. */
-    private static Set<String> salesTeamEmpNos(SysUser me, List<SysUser> all, Map<String, SysUser> byEmp) {
+    /** 꺼짐(ENFORCE 0)의 옛 팀 판정 — 결재선 구조. OrgScope.team 이 꺼짐일 때 부른다. 사람 목록을 한 번 읽고 여러 사람의 팀을 셀 때도 쓴다. */
+    static Set<String> legacyTeam(SysUser me, List<SysUser> all, Map<String, SysUser> byEmp) {
         String r = roleOf(me);
         if (!LEAD_ROLE.equals(r) && !MEMBER_ROLE.equals(r)) {
             return null;

@@ -210,8 +210,8 @@ public class InstitutionController {
                                           HttpServletRequest req) {
         // 결재자는 X-Emp-No → USERS 로 정한다. body.by·X-User-Id 는 쓰지 않는다(위조 금지).
         // 게이트는 영업부장 결재함에만 뜨므로(ApprovalsService.gatesFor) 같은 역할로 맞춘다.
-        SysUser approver = guard.requireRole(req, "approvals", Teams.FINAL_APPROVER,
-                "게이트 결재는 영업부장만 할 수 있습니다.");
+        SysUser approver = guard.requireLegacyHead(req, "approvals",
+                "게이트 결재는 영업부장만 할 수 있습니다.");   // 켜짐이면 옛 기관 워크플로 담당 부서의 부장만(조직 개편 U2)
         orchestrator.resume(institutionId, body.isApproved(), approver.getName(), body.getComment());
         return Collections.singletonMap("status", "resumed");
     }

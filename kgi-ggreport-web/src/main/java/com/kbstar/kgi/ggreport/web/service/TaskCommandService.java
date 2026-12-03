@@ -36,10 +36,12 @@ public class TaskCommandService {
     private final NotificationCommandService notifications;
     private final SysUserMapper users;
     private final DesignReviewService design;
+    private final OrgScope org;   // 조직 개편 U2 — 옛 흐름 부장 결재는 담당 부서 부장만
 
     public TaskCommandService(TaskMapper tasks, NotificationMapper notificationMapper,
                               NotificationCommandService notifications, SysUserMapper users,
-                              DesignReviewService design) {
+                              DesignReviewService design, OrgScope org) {
+        this.org = org;
         this.users = users;
         this.design = design;
         this.tasks = tasks;
@@ -150,6 +152,9 @@ public class TaskCommandService {
                 ? Teams.FINAL_APPROVER : Teams.leadOf(task.getTeam());
         if (!needRole.equals(approver.getRole() == null ? null : approver.getRole().trim())) {
             throw new ApiException(403, "이 작업을 결재할 수 있는 역할이 아닙니다.");
+        }
+        if (Teams.FINAL_APPROVER.equals(needRole) && !org.legacyHead(approver)) {
+            throw new ApiException(403, "이 작업을 결재할 수 있는 역할이 아닙니다.");   // 켜짐: 옛 흐름 부장 결재는 옛 기관 워크플로 담당 부서의 부장만(security H1) — 꺼짐은 legacyHead=true
         }
         // 본인 작업 결재 금지 — 담당자는 자유 문자열(이름·사번)이라 셋 다 비교한다.
         String assignee = task.getAssignee();

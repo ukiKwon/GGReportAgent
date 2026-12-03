@@ -1,7 +1,6 @@
 package com.kbstar.kgi.ggreport.web.service;
 
-import com.kbstar.kgi.ggreport.web.domain.SysUser;
-import com.kbstar.kgi.ggreport.web.dto.SysAdminIn;
+import com.kbstar.kgi.ggreport.web.domain.SysUser;import com.kbstar.kgi.ggreport.web.dto.SysAdminIn;
 import com.kbstar.kgi.ggreport.web.mapper.PermChangeLogMapper;
 import com.kbstar.kgi.ggreport.web.mapper.SysUserMapper;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
@@ -150,7 +149,7 @@ public class UserAdminService {
         if (in.getName() == null || in.getName().trim().isEmpty() || in.getName().trim().length() > 50) {
             throw new ApiException(400, "이름은 1~50자로 입력하세요.");
         }
-        if (in.getRole() == null || !Teams.ROLES.contains(in.getRole())) {
+        if (in.getRole() == null || !Teams.ASSIGNABLE_ROLES.contains(in.getRole())) {
             throw new ApiException(400, "알 수 없는 역할입니다.");
         }
         String pos = in.getPositionTitle() == null ? "" : in.getPositionTitle().trim();
@@ -160,6 +159,17 @@ public class UserAdminService {
         String g = in.getApprovalGrade();
         if (g != null && !g.isEmpty() && !MenuPerms.GRADES.containsKey(g)) {
             throw new ApiException(400, "알 수 없는 결재 등급입니다.");
+        }
+        // 대표·본부장 조합(security S4) — 대표 = 임원 + 직위 '대표' + 대표급(EXECUTIVE), 본부장 = 임원 + 직위 '본부장' + 부장급(DEPT_HEAD). 입력 검증만(DB 의 기존 행은 건드리지 않는다).
+        String g0 = gradeOf(in);
+        boolean ceoPos = OrgScope.CEO_POSITION.equals(pos);
+        boolean execGrade = "EXECUTIVE".equals(g0);
+        boolean execRole = Teams.EXEC_ROLE.equals(in.getRole());
+        if ((ceoPos || execGrade) && !(ceoPos && execGrade && execRole)) {
+            throw new ApiException(400, "대표는 역할 '임원'·직위 '대표'·결재 등급 '대표급'을 함께 지정해야 합니다.");
+        }
+        if (execRole && !ceoPos && !(OrgScope.EXEC_HEAD_POSITION.equals(pos) && "DEPT_HEAD".equals(g0))) {
+            throw new ApiException(400, "임원 역할은 대표(대표급) 또는 본부장(부장급)만 지정할 수 있습니다.");
         }
     }
 

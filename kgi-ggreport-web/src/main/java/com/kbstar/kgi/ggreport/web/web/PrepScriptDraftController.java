@@ -75,7 +75,7 @@ public class PrepScriptDraftController {
         out.put("enabled", st == OllamaGuard.State.READY);
         out.put("state", st.name());
         out.put("mode", "LOCAL_TRIAL");
-        boolean sales = boardAccess.isSalesWriter(me.getEmpNo()) || boardAccess.isViewAll(me.getEmpNo());   // security 하-5
+        boolean sales = boardAccess.isSalesWriter(me.getEmpNo()) || boardAccess.isHeadUser(me.getEmpNo());   // security 하-5 — 켜짐 부장도 단추 상태를 계속 받는다(역할 관문, 범위 판정 아님)
         if (sales && st == OllamaGuard.State.READY) {
             OllamaLlmClient.Probe p = probe ? c.probe() : null;   // null = 확인 안 함 또는 다른 확인이 진행 중 — 키를 빼서 화면이 '확인 중'으로 두게 한다
             if (p != null) {

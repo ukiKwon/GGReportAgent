@@ -353,11 +353,13 @@ public class PrepFormService {
 
     /** 영업 활성 담당 ∨ 자기 팀 영업팀장(11-27) ∨ 영업부장 ∨ (디자이너 ∧ 그 건 디자이너 작업의 담당이 비어 있지 않고 본인). 선점 분기는 쓰지 않는다. */
     private boolean canRead(SysUser me, BidPrep p) {
-        if (isHead(me)) {
-            return true;
+        if (isHead(me)) {   // 꺼짐 = 전체(reach.all), 켜짐 = 자기 부서 건(조직 개편 U2)
+            OrgScope.Reach r = assignments.reach(me);
+            return r.all() || (r.headLike() && assignments.inReach(p, r));
         }
         if (isLead(me)) {
-            return activeAssignee(p.getBidCaseId(), me) || assignments.leadsCaseTeam(me, p);
+            return activeAssignee(p.getBidCaseId(), me)
+                    || (assignments.leadsCaseTeam(me, p) && assignments.inReach(p, assignments.reach(me)));
         }
         if (isMember(me)) {
             return activeAssignee(p.getBidCaseId(), me);

@@ -135,6 +135,34 @@ public class CaseDeptStampTest {
     }
 
     @Test
+    public void 소속_없는_사람이_건_번호를_지정해_되살리면_옛_건_부서를_지운다() throws Exception {
+        setUnit(MEMBER, "T_SALES_LOCAL");
+        String bid = confirm(MEMBER);
+        assertEquals(200, postJson("/bidcases/" + bid + "/prep/unconfirm", MEMBER, "{\"reason\":\"기관 사정으로 보류\"}").getResponse().getStatus());
+        assertEquals(1, rows(bid).size());   // 취소만으로는 남아 있다
+        // LEAD(5047192)는 소속이 없다(ORG_UNIT_CD NULL) — bid_case_id 를 명시한 되살리기(PrepService 명시 경로)
+        MvcResult again = postJson("/preps", LEAD, "{\"institution_id\":\"" + INST + "\",\"bid_case_id\":\"" + bid + "\"}");
+        assertEquals(again.getResponse().getContentAsString(), 201, again.getResponse().getStatus());
+        assertEquals(bid, json(again).path("bid_case_id").asText());
+        assertTrue(json(again).path("revived").asBoolean());
+        assertEquals(0, rows(bid).size());   // 옛 부서를 남기지 않는다 — 운영 점검 P4(건 부서 없음)가 잡는다
+    }
+
+    @Test
+    public void 영업_소속이_있는_사람이_건_번호를_지정해_되살리면_REVIVE로_갱신한다() throws Exception {
+        setUnit(MEMBER, "T_SALES_LOCAL");
+        String bid = confirm(MEMBER);
+        assertEquals(200, postJson("/bidcases/" + bid + "/prep/unconfirm", MEMBER, "{\"reason\":\"기관 사정으로 보류\"}").getResponse().getStatus());
+        setUnit(LEAD, "T_BIZ_COURT");
+        MvcResult again = postJson("/preps", LEAD, "{\"institution_id\":\"" + INST + "\",\"bid_case_id\":\"" + bid + "\"}");
+        assertEquals(again.getResponse().getContentAsString(), 201, again.getResponse().getStatus());
+        List<Map<String, Object>> r = rows(bid);
+        assertEquals(1, r.size());
+        assertEquals("D_INST_BIZ", r.get(0).get("DEPT_CD"));
+        assertEquals("REVIVE", r.get(0).get("BASIS_CD"));
+    }
+
+    @Test
     public void deptOf는_영업_소속만_부서를_돌려준다() {
         SysUser sales = new SysUser();
         sales.setOrgFuncCd("SALES");
