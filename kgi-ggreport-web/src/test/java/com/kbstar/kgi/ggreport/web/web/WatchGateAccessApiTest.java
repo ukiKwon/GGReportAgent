@@ -255,6 +255,21 @@ public class WatchGateAccessApiTest {
     }
 
     @Test
+    public void S1_관심_건_양식_확정취소는_담당자_팀의_팀장에게도_403이고_행이_늘지_않는다() throws Exception {
+        String bid = watchCase(INST);
+        int logs0 = count("SELECT COUNT(*) FROM BID_PREP_LOG WHERE BID_CASE_ID=?", bid);
+        int acts0 = count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=?", bid);
+        MvcResult r = mockMvc.perform(as(post("/bidcases/" + bid + "/prep/forms/INST_SUMMARY/unconfirm")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"가상 취소\"}")
+                .header("X-Screen-Id", "prep_form").header("X-Button-Id", "form_unconfirm"), LEAD)).andReturn();
+        assertEquals(r.getResponse().getContentAsString(), 403, r.getResponse().getStatus());
+        assertEquals(logs0, count("SELECT COUNT(*) FROM BID_PREP_LOG WHERE BID_CASE_ID=?", bid));
+        // 거부(403)는 BID_PREP_ACT 에 DENIED 감사 1줄을 남기는 것이 기존 동작(PrepFormController.auditFailure) — 상태를 바꾸는 행(BID_PREP_LOG)은 그대로.
+        assertEquals("거부 감사 DENIED 1줄만 늘어난다", acts0 + 1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=?", bid));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND OUTCOME='DENIED'", bid));
+    }
+
+    @Test
     public void 관심_전용_목록_SQL은_남의_건을_빼고_주인과_담당자만_돌려준다() throws Exception {
         String w = watchCase(INST);
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP WHERE BID_CASE_ID=? AND ORIGIN_CD='WATCH'", w));

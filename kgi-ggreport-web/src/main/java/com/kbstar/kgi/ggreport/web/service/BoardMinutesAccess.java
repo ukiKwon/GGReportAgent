@@ -122,7 +122,12 @@ public class BoardMinutesAccess {
         if (me == null || head == null) {
             return none();
         }
-        boolean inOrg = board.inOrgReach(me, head.getBidCaseId());   // 조직 개편 U2 — 꺼짐이면 항상 true, 켜짐이면 건 부서가 내 부서
+        // 140 C2 S2 — 관심 기관 건은 ♥ 주인·활성 담당만(FALSE 면 HEAD·DEFAULT·GRANTEE·ADMIN 모두 없음). null = 관심 건 아님(기존 규칙).
+        // 사용자 12-04(Q-2026-12-04-4a5 ⓐ): 관리자도 화면 열람 불가(관리자 분기도 이 줄 뒤라 함께 막힌다) — 관리자는 DB 테이블로 조회한다.
+        if (Boolean.FALSE.equals(board.watchDecide(me.getEmpNo(), head.getBidCaseId()))) {
+            return none();
+        }
+        boolean inOrg =board.inOrgReach(me, head.getBidCaseId());   // 조직 개편 U2 — 꺼짐이면 항상 true, 켜짐이면 건 부서가 내 부서
         if (head.isDeleted()) {
             if (isHeadGrade(me) && inOrg) {
                 return new Decision(Via.HEAD, false, false, false, false, false, false, false, true, false);

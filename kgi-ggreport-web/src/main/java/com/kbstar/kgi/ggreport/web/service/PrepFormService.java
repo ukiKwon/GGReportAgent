@@ -399,7 +399,7 @@ public class PrepFormService {
         }
         if (allowLead && isLead(me)) {   // 영업팀장은 담당이 아니어도 — 단 자기 팀 건만(사용자 11-27). 아니면 아래 담당 검사로 403
             BidPrep p = validBid(bid) ? prepMapper.selectPrep(bid) : null;
-            if (p != null && assignments.leadsCaseTeam(me, p)) {
+            if (p != null && WatchGate.isGoal(p) && assignments.leadsCaseTeam(me, p)) {   // 140 C2 S1 — 관심 건에는 '그 건 팀장' 자격이 없다(PrepService.ownTeamLead 와 같은 식)
                 return;
             }
         }
@@ -660,7 +660,7 @@ public class PrepFormService {
         Map<String, Object> viewer = new LinkedHashMap<String, Object>();
         viewer.put("can_edit", canEdit);
         viewer.put("can_confirm", canEdit && cur > 0);
-        viewer.put("can_unconfirm", (writer || (isLead(me) && assignments.leadsCaseTeam(me, p))) && (isMember(me) || isLead(me)) && inProgress && confirmed);   // 팀장은 자기 팀 건만(11-27)
+        viewer.put("can_unconfirm", (writer || (isLead(me) && WatchGate.isGoal(p) && assignments.leadsCaseTeam(me, p))) && (isMember(me) || isLead(me)) && inProgress && confirmed);   // 팀장은 자기 팀 건만(11-27)
         viewer.put("can_download", true);
         viewer.put("lock_reason", !inProgress ? "STATE" : confirmed ? "CONFIRMED" : null);
 
