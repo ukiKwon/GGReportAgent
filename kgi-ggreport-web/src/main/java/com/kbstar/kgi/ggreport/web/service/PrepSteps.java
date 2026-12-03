@@ -109,7 +109,6 @@ final class PrepSteps {
             return sc.isEmpty() || PrepService.CONFIRMED.equals(sc) || PrepService.OPEN_PENDING.equals(sc)
                     || PrepService.CANCELLED.equals(sc) ? OPEN : DONE;
         }
-        if (RATE_PRE.equals(step)) { return OPEN; }   // ORDER 밖 기록 단계 — 손 칸 mark 가 없고 판정은 state(StageIn) 쪽이다
         String m = mark(marks.get(step));
         if (NOTICE_CHECK.equals(step)) { return "DONE".equals(m) ? DONE : OPEN; }            // kind notice — 대상 아님 없음
         if (RESULT.equals(step)) { return "WON".equals(m) || "LOST".equals(m) ? DONE : "NA".equals(m) ? NA : OPEN; }   // 옛 DONE·진행은 다시 고르기 전
@@ -152,18 +151,7 @@ final class PrepSteps {
     static final List<String> MEETING_STEPS = Collections.unmodifiableList(Arrays.asList(FIN_COMMITTEE, BIZ_COMMITTEE, BOARD));   // 개최일을 plan 에서 읽는 세 단계
     static final String H_TARGET = "TARGET", H_NON_TARGET = "NON_TARGET", H_UNKNOWN = "UNKNOWN";
     static final String DONE_NEXT = "NEXT", DONE_LEGACY = "LEGACY";
-    static final String SEC_DATE = "DATE", SEC_MAT_CHECK = "MAT_CHECK", SEC_RESULT = "RESULT", SEC_CELLS = "CELLS", SEC_DOC = "DOC";
-
-    // ---- 제시 금리 승인(영업관리부) RATE_PRE — NEXT 145 서버 3b. 결재가 아니라 담당 영업의 체크(승인 받음 / 대상 아님) + 승인일 + 승인 문서(첨부 종류 RATE_PRE).
-    // ⚠️ 아직 ORDER·FALLBACK·현황 표 칸에 넣지 않는다 — 화면 STEPS 와의 짝맞춤(PrepStepsParityTest·prep-step-parity.json)이 있어 화면 작업(143 단계 5)과 함께 넣는다.
-    // 그래서 지금은 'ORDER 밖의 기록 단계'다: 단계 기록 표(BID_PREP_STAGE)에 쓰고 상세 응답 stages.RATE_PRE 로만 나간다. 완료 표시(DONE_YN)·[다음]은 쓰지 않는다.
-    static final String RATE_PRE = "RATE_PRE";
-    static final String R_APPROVED = "APPROVED";   // 한 개정의 RESULT_CD — '승인 받음'(HOLD TARGET + FACT_DATE 승인일)
-    /**
-     * 이 시각 전에 닫힌 옛 건만 '대상 아님'으로 추정한다(UTC ISO — BID_PREP.CONFIRMED_AT·Times.nowIso 와 같은 모양이라 문자열 비교, KST 날짜 비교 금지).
-     * 커밋(배포) 시각으로 맞춘다. 늦게 잡으면 새 건이 추정에 걸려 빠뜨린 일이 숨고, 이르게 잡으면 '확인 필요' 쪽으로 틀린다(안전한 쪽).
-     */
-    static final String RATE_PRE_SINCE = "2026-12-03T22:55:00.000000+00:00";
+    static final String SEC_DATE = "DATE", SEC_MAT_CHECK = "MAT_CHECK", SEC_RESULT = "RESULT", SEC_CELLS = "CELLS";
 
     /** 개최 여부 판정 입력. 서비스가 모아서 넘긴다(DB 없음). rev = 현재 BID_PREP_STAGE 개정 또는 null. */
     static final class StageIn {
@@ -177,11 +165,6 @@ final class PrepSteps {
         String matResult;                                    // 현재 자료의 결과(PASSED / REJECTED / 그 밖)
         Long matId;                                          // 현재 자료 id
         Integer matSnapNo;                                   // 현재 자료 버전
-        // RATE_PRE 전용(NEXT 145) — 서비스가 모아서 넘긴다
-        String confirmedAt;                                  // BID_PREP.CONFIRMED_AT(제안 확정 시각, UTC ISO)
-        String boardState;                                   // 같은 건 BOARD 단계 판정(DONE / NA / OPEN) — 개정이 없거나 되돌렸을 때만 서비스가 계산한다
-        String boardClosedAt;                                // BOARD 가 닫힌 시각 증거(UTC ISO) — 증명할 수 없으면 null(= 추정하지 않음)
-        int docCount;                                        // 유효 RATE_PRE 첨부 수
         StageIn(String step) { this.step = step; }
     }
 
@@ -195,28 +178,8 @@ final class PrepSteps {
     /** 세 단계인지(코드 FIN_COMMITTEE / BIZ_COMMITTEE / BOARD). */
     static boolean isStageStep(String step) { return FIN_COMMITTEE.equals(step) || BIZ_COMMITTEE.equals(step) || BOARD.equals(step); }
 
-    /** 단계 기록 표를 쓰는 단계 — 세 단계 + RATE_PRE(ORDER 밖). isStageStep 은 그대로 둔다(077 미정·UI 필수 규칙을 RATE_PRE 에 넓히지 않는다). */
-    static boolean isRecordStep(String step) { return isStageStep(step) || RATE_PRE.equals(step); }
-
-    /**
-     * RATE_PRE '대상 아님' 추정(읽을 때만, DB 에 쓰지 않는다 — security P1-1). 아래를 모두 만족할 때만 true — 하나라도 어기면 추정하지 않는다(= '확인 필요', 안전한 쪽).
-     * ⓐ 개정이 없거나 마지막 개정이 UNKNOWN(되돌림) ⓑ 같은 건 BOARD 판정이 DONE 또는 NA ⓒ 제안 확정 시각 &lt; RATE_PRE_SINCE
-     * ⓓ BOARD 가 닫힌 시각을 증명할 수 있고 그 시각도 RATE_PRE_SINCE 이전(증명 시각이 없으면 추정하지 않는다).
-     */
-    static boolean ratePreInferred(StageIn in) {
-        boolean noChoice = in.rev == null || !(H_TARGET.equals(in.rev.getHoldCd()) || H_NON_TARGET.equals(in.rev.getHoldCd()));
-        boolean boardClosed = DONE.equals(in.boardState) || NA.equals(in.boardState);
-        return noChoice && boardClosed && beforeSince(in.confirmedAt) && beforeSince(in.boardClosedAt);
-    }
-
-    private static boolean beforeSince(String isoUtc) { return isoUtc != null && !isoUtc.isEmpty() && isoUtc.compareTo(RATE_PRE_SINCE) < 0; }
-
     /** 개최 여부 — 개정이 있으면 그 값, 없으면 기존 건 사실 추정(데이터는 고치지 않는다). 첫 쓰기의 기준값도 이 결과다. */
     static Hold hold(StageIn in) {
-        if (RATE_PRE.equals(in.step)) {   // 명시 체크(TARGET·NON_TARGET)가 이긴다. 기록 없음·되돌림(UNKNOWN)은 추정 또는 '확인 필요'
-            if (in.rev != null && (H_TARGET.equals(in.rev.getHoldCd()) || H_NON_TARGET.equals(in.rev.getHoldCd()))) { return new Hold(in.rev.getHoldCd(), false); }
-            return new Hold(ratePreInferred(in) ? H_NON_TARGET : H_UNKNOWN, false);
-        }
         if (in.rev != null && in.rev.getHoldCd() != null && !in.rev.getHoldCd().isEmpty()) { return new Hold(in.rev.getHoldCd(), false); }
         if (FIN_COMMITTEE.equals(in.step) || BIZ_COMMITTEE.equals(in.step)) {
             String m = mark(in.marks.get(in.step));
@@ -254,12 +217,6 @@ final class PrepSteps {
     /** 필수 구획이 끝났는지(선택 구획인 자료·추가·발표·결과 문서는 판정하지 않는다). 키 순서 = 화면 순서. */
     static Map<String, Boolean> sections(StageIn in) {
         Map<String, Boolean> out = new LinkedHashMap<String, Boolean>();
-        if (RATE_PRE.equals(in.step)) {   // 승인 받음 / 승인일 / 승인 문서 — 개최일(plan)은 쓰지 않는다
-            out.put(SEC_RESULT, in.rev != null && R_APPROVED.equals(in.rev.getResultCd()));
-            out.put(SEC_DATE, in.rev != null && in.rev.getFactDate() != null && !in.rev.getFactDate().isEmpty());
-            out.put(SEC_DOC, in.docCount > 0);
-            return out;
-        }
         boolean dated = (in.planDate != null && !in.planDate.isEmpty()) || in.planTbd;
         out.put(SEC_DATE, dated);
         if (BOARD.equals(in.step)) {
@@ -280,9 +237,6 @@ final class PrepSteps {
     static String state(StageIn in) {
         Hold h = hold(in);
         if (H_NON_TARGET.equals(h.cd)) { return NA; }
-        if (RATE_PRE.equals(in.step)) {   // 승인 받음 + 승인일 + 문서 1개 이상 → DONE, 그 밖(문서 없음·확인 필요) → OPEN. 완료 표시(DONE_YN)를 쓰지 않아 done_stale 이 없다
-            return H_TARGET.equals(h.cd) && !sections(in).containsValue(Boolean.FALSE) ? DONE : OPEN;
-        }
         if (!H_TARGET.equals(h.cd)) { return OPEN; }
         if (!doneMarked(in, h)) { return OPEN; }
         return legacyDone(in, h) || !sections(in).containsValue(Boolean.FALSE) ? DONE : OPEN;

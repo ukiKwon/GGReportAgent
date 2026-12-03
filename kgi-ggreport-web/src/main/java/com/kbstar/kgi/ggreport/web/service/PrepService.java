@@ -153,15 +153,13 @@ public class PrepService {
     private final WatchGate watch;                    // 140 C2 — 관심 기관 건 열람 관문(모든 열람 판정의 맨 앞)
     private final PrepStageMapper stages;             // 143 단계 3a — 이사회 개최 여부(079). 읽기만(T5 NOT_APPLICABLE 판정)
     private final PrepWatchSwitch watchSwitch;        // 140 C2b — 관심 기관 제안 준비(확정·시작) 스위치(기본 꺼짐)
-    private final PrepStageService stageSvc;          // 143 단계 4 — 상세 응답 stages(5·6·7단계 판정·구획, 읽기만)
 
     public PrepService(PrepMapper mapper, BidAssignmentService assignments, BidAssignmentMapper assignMapper,
                        SysUserMapper users, ApprovalRequestMapper requests, BidCaseMapper bidCases,
                        BidCaseCommandService commands, ApprovalDeputyService deputies,
                        NotificationCommandService notes, PrepOpenApprovalSwitch openApproval, PrepAudit audit,
                        BidTargetSettings targetSettings, TargetLinkService links, BidTargetService targetSvc,
-                       OrgScope org, WatchGate watch, PrepStageMapper stages, PrepWatchSwitch watchSwitch, PrepStageService stageSvc) {
-        this.stageSvc = stageSvc;
+                       OrgScope org, WatchGate watch, PrepStageMapper stages, PrepWatchSwitch watchSwitch) {
         this.watchSwitch = watchSwitch;
         this.stages = stages;
         this.watch = watch;
@@ -1921,7 +1919,6 @@ public class PrepService {
         viewer.put("is_watch_owner", watch.isOwner(me.getEmpNo(), p));   // 140 C2b — 화면이 '관심 기관 · 통계 밖'·[중단] 안내에 쓴다
         viewer.put("can_upload", assignee && taskState);   // 첨부 올리기(71) — 활성 담당자, 과제 행이 있는 상태
         m.put("viewer", viewer);
-        m.put("stages", stageSvc.stagesView(bid, p.getStateCd(), assignee));   // 143 단계 4 — FIN_COMMITTEE·BIZ_COMMITTEE·BOARD (사번 없음)
         return m;
     }
 

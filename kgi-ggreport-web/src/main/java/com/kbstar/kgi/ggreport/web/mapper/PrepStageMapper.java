@@ -17,6 +17,4 @@ public interface PrepStageMapper {
     PrepStage selectCurrentOneLocked(@Param("bidCaseId") String bidCaseId, @Param("stepCd") String stepCd);
     List<PrepStage> selectHistory(@Param("bidCaseId") String bidCaseId);
     int insertStage(PrepStage s);
-    /** NEXT 145 — 이 건 이사회 자료의 결과 등록·확정 로그(BOARD_MATERIAL_LOG EVENT_CD RESULT·CONFIRM) 중 가장 늦은 시각(없으면 null). RATE_PRE '대상 아님' 추정이 이사회가 닫힌 시각을 증명하는 데 쓴다. */
-    String selectBoardClosedAt(@Param("bidCaseId") String bidCaseId);
 }

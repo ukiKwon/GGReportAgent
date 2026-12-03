@@ -148,7 +148,7 @@ public class NoticeDueRulesTest {
         d.assignees = new java.util.ArrayList<PrepBoardRef>();
         d.basis = "cycle";
         assertEquals("[예상 공고일 확인] '노원구'의 예상 공고일(2026-11-20, 주기 추정)이 지났습니다. 담당: 미정."
-                + " 공고가 났는지 입찰 공고 현황이나 [영업 추진 준비 › 대시보드]에서 확인해 주세요.", NoticeDueService.body(d));
+                + " 공고가 났는지 입찰 공고 현황이나 제안 준비 현황에서 확인해 주세요.", NoticeDueService.body(d));
         d.basis = "institution";
         assertTrue(NoticeDueService.body(d).contains("(2026-11-20, 협약 종료일로 추정)"));
         d.basis = "bid_case";

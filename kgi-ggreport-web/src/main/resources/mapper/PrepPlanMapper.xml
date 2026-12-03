@@ -31,7 +31,7 @@
   </select>
   <!-- 한 건의 이사회 자료들 — 최신 연도·최신 자료가 맨 앞('현재 자료'). 행 수 제한 없이 서비스가 첫 줄만 쓴다. -->
   <select id="selectMaterialsOf" resultType="BoardMaterial" flushCache="true">
-    SELECT m.MATERIAL_ID, m.BID_CASE_ID, m.BOARD_YEAR, m.STATUS_CD, m.RESULT_CD, m.MEETING_DATE, m.CUR_SNAP
+    SELECT m.MATERIAL_ID, m.BID_CASE_ID, m.BOARD_YEAR, m.STATUS_CD, m.RESULT_CD, m.MEETING_DATE
       FROM BOARD_MATERIAL m WHERE m.BID_CASE_ID = #{bidCaseId}
      ORDER BY m.BOARD_YEAR DESC, m.MATERIAL_ID DESC
     <if test="lock">FOR UPDATE</if>

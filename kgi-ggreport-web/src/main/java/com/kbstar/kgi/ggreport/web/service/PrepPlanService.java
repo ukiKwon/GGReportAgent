@@ -94,9 +94,6 @@ public class PrepPlanService {
                 throw coded(409, "RESULT_SET", "의결 결과가 등록된 자료입니다. 개최일은 결과 등록에서 고치세요.");
             }
         }
-        if (stage && meetings.hasCommitteeResult(bidCaseId, step)) {   // 위원회 결과가 있으면 개최일은 결과 저장(result_save)에서 고친다 — 이사회와 같은 규칙(NEXT 143 단계 4)
-            throw coded(409, "RESULT_SET", "결과가 등록된 단계입니다. 개최일은 결과 저장에서 고치세요.");
-        }
         PrepPlanDate cur = mapper.selectCurrentOne(bidCaseId, step);
         int curRev = cur == null ? 0 : cur.getRevNo();
         if (curRev != base.intValue()) { throw stale(); }

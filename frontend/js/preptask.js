@@ -641,7 +641,7 @@
   // ── 본문 조각 ────────────────────────────────────────────────────
   function note(text) { return text ? '<p class="ts-note">' + esc(text) + '</p>' : ''; }
   function stateSpan(c) {
-    return '<span class="ts-cell">' + pb.glyphSvg(c.glyph) + '<span>' + esc(c.name) + '</span></span>';
+    return '<span class="ts-cell">' + (pb.glyphSvg(c.glyph) || '<span class="pb-g"></span>') + '<span>' + esc(c.name) + '</span></span>';
   }
   function lastLine(c) {
     return c.mark !== 'NONE' && c.date ? T.lastCheck(c.date, c.by) : pb.T.infoNoCheck;
@@ -654,7 +654,7 @@
       .filter(function (k) { return MARK_CODES.indexOf(k) >= 0 && (cd === 'RESULT' || (k !== 'WON' && k !== 'LOST')); });
     return '<div class="ts-marks" role="group" aria-label="' + esc(label + ' 상태') + '">' + order.map(function (k) {
       return '<button type="button" class="ts-mk" data-act="mark" data-col="' + esc(cd) + '" data-mk="' + k + '" aria-pressed="' + (k === c.mark ? 'true' : 'false') + '"' +
-        (x.busy ? ' aria-disabled="true"' : '') + '>' + pb.glyphSvg(pb.glyphKind(k)) + '<span>' + esc(pb.markName(marks, k)) + '</span></button>';
+        (x.busy ? ' aria-disabled="true"' : '') + '>' + (pb.glyphSvg(pb.glyphKind(k)) || '<span class="pb-g"></span>') + '<span>' + esc(pb.markName(marks, k)) + '</span></button>';
     }).join('') + (x.busy ? '<span class="ts-saving">' + esc(T.saving) + '</span>' : '') + '</div>';
   };
   function markBlock(m, s, gate) {
@@ -1382,7 +1382,7 @@
           ? '공고 파일로 올린 문서가 없어 제출서류를 가져올 수 없습니다. \'' + stepName('NOTICE_CHECK') + '\' 단계에서 공고문을 올리거나 [서류 추가]로 직접 적으세요. 여러 줄을 한 번에 붙여 넣을 수 있습니다.'
           : '아직 제출서류 목록이 없습니다. 공고 파일이 올라오면 이 건의 담당 영업이 목록을 만듭니다.';
         case 'PII_UNCHECKED': return edit
-          ? f + '은 아직 개인정보 검사를 지나지 않아 읽지 않았습니다. 검사가 끝난 파일이면 [공고문에서 가져오기]를 다시 누르고, 검사하지 못한 파일이면 hwpx·docx·글자 있는 pdf로 다시 올리세요. 그동안 [서류 추가]로 적을 수 있습니다.'
+          ? f + '의 개인정보 검사가 끝나지 않아 아직 읽지 않았습니다. 검사가 끝나면 [공고문에서 가져오기]를 다시 누르세요. 그동안 [서류 추가]로 적을 수 있습니다.'
           : '아직 제출서류 목록이 없습니다. 공고 파일의 개인정보 검사가 끝나면 담당 영업이 목록을 만듭니다.';
         case 'NO_TEXT_PDF': return edit
           ? f + '에서 글자를 꺼낼 수 없습니다(스캔본이거나 글꼴이 그림으로 들어간 PDF). 같은 공고의 hwpx·docx 파일을 올리거나 [서류 추가]로 적으세요.'
@@ -1391,7 +1391,7 @@
           ? f + '에서 \'제출서류\'나 \'구비서류\' 제목을 찾지 못했습니다. 공고문의 제출서류 부분을 보고 [서류 추가]로 적으세요. 여러 줄을 한 번에 붙여 넣을 수 있습니다.'
           : SD_FAIL_VIEW;
         default: return edit   // READ_FAILED·모르는 코드 — 서버는 hwp를 읽지 않는다(hwpx·docx·pdf만)
-          ? f + '을 읽지 못했습니다. 시간이 오래 걸려 끊긴 것일 수 있으니 잠시 뒤 [공고문에서 가져오기]를 다시 눌러 보세요. 그래도 되지 않으면(hwp 파일이거나 열 수 없는 파일) 같은 공고의 hwpx·pdf 파일을 올리거나 [서류 추가]로 적으세요.'
+          ? f + '을 읽지 못했습니다(hwp 파일이거나 열 수 없는 파일). 같은 공고의 hwpx·pdf 파일을 올리거나 [서류 추가]로 적으세요.'
           : SD_FAIL_VIEW;
       }
     },

@@ -339,19 +339,6 @@ test('bodyHtml 손 칸: 상태 단추 4개(눌린 값 하나)·마지막 체크�
   assert.ok(/data-act="ts-prev">이전: 수익성분석</.test(h) && /data-act="ts-next">다음: 출연금심의위원회\(사업부\)</.test(h));
 });
 
-test('상태 단추·읽기 전용 글자: 글리프 없는 상태에 빈 자리 span 없음, 단추·글자 min-width 108px 가운데', function () {
-  const btns = pt.marksHtml('RESULT', '결과발표', { mark: 'WON', glyph: '', name: '선정' }, MARKS, { can: true });
-  assert.ok(btns.indexOf('class="pb-g"') < 0 && btns.indexOf('<span class="pb-g">') < 0, '빈 자리 span 없음');
-  assert.ok(/<button[^>]*data-mk="NONE"[^>]*><span>시작 전<\/span><\/button>/.test(btns), '글리프 없는 단추는 글자만');
-  assert.ok(/<button[^>]*data-mk="NA"[^>]*><svg class="pb-g na"/.test(btns), '글리프 있는 단추는 그대로');
-  const ro = pt.marksHtml('RESULT', '결과발표', { mark: 'WON', glyph: '', name: '선정' }, MARKS, { can: false });
-  assert.strictEqual(ro, '<span class="ts-cell"><span>선정</span></span>');
-  assert.ok(SRC.indexOf('<span class="pb-g"></span>') < 0);
-  assert.ok(/\.ts-mk \{[^}]*justify-content:center;[^}]*min-width:108px;/.test(HTML));
-  assert.ok(/\.ts-cell \{[^}]*justify-content:center;[^}]*min-width:108px;/.test(HTML));
-  assert.ok(/\.ts-facts \.ts-cell \{ min-width:0; justify-content:flex-start; \}/.test(HTML), '제안서 단계 dd 안은 퍼지지 않음');
-});
-
 test('bodyHtml 손 칸: 체크할 수 없으면 단추 없이 값과 이유만, 저장 중이면 단추가 잠긴다', function () {
   const ro = pt.bodyHtml(model(view('IN_PROGRESS'), idxOf('FIN_COMMITTEE'), { row: row({ can_check: false }) }));
   assert.ok(!/data-act="mark"/.test(ro));
@@ -463,10 +450,10 @@ test('submitDocsHtml 빈 화면: 서버 사유 코드(NO_NOTICE·PII_UNCHECKED·
   const view = function (imp) { return pt.submitDocsHtml(sdState(empty(imp, { can_edit: false, edit_block: 'NOT_ASSIGNEE' })), SD_CTX); };
   const cases = [
     [{ reason_now: 'NO_NOTICE' }, '공고 파일로 올린 문서가 없어', '아직 제출서류 목록이 없습니다. 공고 파일이 올라오면'],
-    [{ last_run: run('PII_UNCHECKED'), notice_count: 1, source_files: file, base_run_id: 3 }, '은 아직 개인정보 검사를 지나지 않아 읽지 않았습니다. 검사가 끝난 파일이면 [공고문에서 가져오기]를 다시 누르고, 검사하지 못한 파일이면 hwpx·docx·글자 있는 pdf로 다시 올리세요', '공고 파일의 개인정보 검사가 끝나면 담당 영업이 목록을 만듭니다'],
+    [{ last_run: run('PII_UNCHECKED'), notice_count: 1, source_files: file, base_run_id: 3 }, '개인정보 검사가 끝나지 않아', '공고 파일의 개인정보 검사가 끝나면 담당 영업이 목록을 만듭니다'],
     [{ last_run: run('NO_TEXT_PDF'), notice_count: 1, source_files: file, base_run_id: 3 }, '글자를 꺼낼 수 없습니다(스캔본이거나', '공고 파일을 읽을 수 없어 담당 영업이 직접 적습니다'],
     [{ last_run: run('NO_SECTION'), notice_count: 1, source_files: file, base_run_id: 3 }, '\'제출서류\'나 \'구비서류\' 제목을 찾지 못했습니다', '공고 파일을 읽을 수 없어 담당 영업이 직접 적습니다'],
-    [{ last_run: run('READ_FAILED'), notice_count: 1, source_files: file, base_run_id: 3 }, '을 읽지 못했습니다. 시간이 오래 걸려 끊긴 것일 수 있으니 잠시 뒤 [공고문에서 가져오기]를 다시 눌러 보세요', '공고 파일을 읽을 수 없어 담당 영업이 직접 적습니다'],
+    [{ last_run: run('READ_FAILED'), notice_count: 1, source_files: file, base_run_id: 3 }, '을 읽지 못했습니다', '공고 파일을 읽을 수 없어 담당 영업이 직접 적습니다'],
   ];
   cases.forEach(function (c) {
     const e = sdQ(edit(c[0])), v = sdQ(view(c[0]));
