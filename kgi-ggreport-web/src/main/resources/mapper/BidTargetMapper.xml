@@ -336,4 +336,7 @@
     INSERT INTO INST_BID_TARGET_REQ_ACT (REQ_ID, ACT_CD, ACTOR_BASIS, ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, ACTED_AT)
     VALUES (#{reqId}, #{actCd}, #{actorBasis}, #{actorEmpNo}, #{actorName}, #{empVerified}, #{screenId}, #{buttonId}, #{uiValid}, #{actedAt})
   </insert>
+  <select id="countReqAct" resultType="int">
+    SELECT COUNT(*) FROM INST_BID_TARGET_REQ_ACT WHERE REQ_ID = #{reqId} AND ACT_CD = #{actCd} AND ACTOR_BASIS = #{basis}
+  </select>
 </mapper>

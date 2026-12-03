@@ -75,4 +75,5 @@ public interface BidTargetMapper {
     List<BidTargetReqItem> selectReqItems(@Param("reqId") Long reqId);
     int insertReqItem(BidTargetReqItem item);
     int insertReqAct(BidTargetReqAct act);
+    int countReqAct(@Param("reqId") Long reqId, @Param("actCd") String actCd, @Param("basis") String basis);   // NEXT 140
 }

@@ -262,6 +262,8 @@ public class BidTargetService {
         out.put("watch_items", watch);
         out.put("pending_goal_items", pendingGoalItems(pendAll, year));   // NEXT 114 — 줄이 없는 기관의 '목표 기관 결재 대기' 표시용(팀 공유)
         out.put("goal_change_mode", goalMode);                                          // 목표 넣기 버튼: DIRECT|APPROVAL|null
+        out.put("approval_skip_on", settings.isApprovalSkip());                         // NEXT 140 — '시연 모드: 결재 건너뛰기 켜짐' 표시(전원)
+        out.put("approval_skip_available", settings.isApprovalSkip() && "APPROVAL".equals(goalMode));   // 확인 상자 체크박스를 보일지
         out.put("value_edit_mode", edit ? "DIRECT" : null);                            // 목표 구분·메모 고치기: 쓰기 자격자는 결재 없이(NEXT 114)
         out.put("carry_due", edit && year == thisYear ? carryPlan(today).size() : 0);  // >0 이면 화면이 POST /bid-targets/carry 한 번
         out.put("carry_default_start", settings.defaultStartText());
@@ -610,6 +612,7 @@ public class BidTargetService {
     }
 
     boolean multiSubject() { return settings.isMultiSubject(); }
+    boolean approvalSkipOn() { return settings.isApprovalSkip(); }   // NEXT 140
 
     static final String YEAR_LINKED_MSG = "입찰 건에 이어진 목표는 연도를 바꿀 수 없습니다. 연결을 푼 뒤 바꾸세요.";
 

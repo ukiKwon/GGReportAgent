@@ -48,8 +48,10 @@ public class TargetChangeApiTest {
     @Before public void 스위치_켬() {   // 코드 기본값은 둘 다 true — 이 시험은 켠 상태가 바탕(명시)
         settings.setApprovalRequired(true);
         settings.setCarryEnabled(true);
+        settings.setApprovalSkip(false);   // NEXT 140
     }
     @After public void 설정_복구() {
+        settings.setApprovalSkip(false);   // NEXT 140
         settings.setApprovalRequired(true);
         settings.setCarryEnabled(true);
         settings.setCarryDefaultStart(java.time.MonthDay.of(1, 1));
@@ -1349,5 +1351,232 @@ public class TargetChangeApiTest {
         assertEquals(raw(d), 200, status(d));
         assertEquals(SALES, jdbc.queryForObject("SELECT WATCH_EMP_NO FROM INST_BID_TARGET WHERE INSTITUTION_ID='mapo' AND TARGET_NO=1 AND REV_NO=2"
                 + " AND ACTION_CD='MOVE' AND KIND_CD='WATCH'", String.class));
+    }
+
+    // ===== NEXT 140 — 시연 '결재 건너뛰기'(skip_approval) S1~S14 =====
+
+    private static final String SKIP_BTN = "submit_target_change_skip";
+    private MvcResult skip(String emp, Map<String, Object> body) throws Exception {
+        body.put("skip_approval", true);
+        return send(emp, "/bid-targets/changes", "map_popover", SKIP_BTN, body);
+    }
+    private int reqRows() { return count("SELECT COUNT(*) FROM APPROVAL_REQUEST WHERE REQ_TYPE='TARGET_CHANGE'"); }
+    private JsonNode itemOf(MvcResult list, String inst) throws Exception {
+        for (JsonNode it : json(list).path("items")) if (inst.equals(it.path("institution_id").asText())) return it;
+        return null;
+    }
+    @SuppressWarnings("unchecked")
+    private long skipAddSales() throws Exception {
+        MvcResult r = skip(SALES, req(null, item("jongno", "ADD", "tag_cd", "NEW", "target_year", y() + 1)));
+        assertEquals(raw(r), 200, status(r));
+        return json(r).path("request").path("req_id").asLong();
+    }
+
+    @Test @SuppressWarnings("unchecked")
+    public void S1_스위치_끔이면_403_APPROVAL_SKIP_OFF_행_변화_없음_DENIED_기록() throws Exception {
+        settings.setApprovalSkip(false);
+        try {
+            int reqs = count("SELECT COUNT(*) FROM APPROVAL_REQUEST"), tg = count("SELECT COUNT(*) FROM INST_BID_TARGET");
+            MvcResult r = skip(SALES, req(null, item("jongno", "ADD", "tag_cd", "NEW", "target_year", y() + 1)));
+            assertEquals(raw(r), 403, status(r));
+            assertEquals("APPROVAL_SKIP_OFF", code(r));
+            assertEquals(reqs, count("SELECT COUNT(*) FROM APPROVAL_REQUEST"));
+            assertEquals(tg, count("SELECT COUNT(*) FROM INST_BID_TARGET"));
+            assertTrue(count("SELECT COUNT(*) FROM ACCESS_LOG WHERE EVENT_TYPE='DENIED' AND EMP_NO=? AND REQ_PATH=?", SALES, "/bid-targets/changes") >= 1);
+        } finally { settings.setApprovalSkip(false); }
+    }
+
+    @Test
+    public void S2_S3_영업_ADD_건너뛰기는_AUTO_승인_결재자_미승인_표시_감사_2행() throws Exception {
+        settings.setApprovalSkip(true);
+        try {
+            MvcResult r = skip(SALES, req(null, item("jongno", "ADD", "tag_cd", "NEW", "target_year", y() + 1)));
+            assertEquals(raw(r), 200, status(r));
+            assertEquals("AUTO", json(r).path("mode").asText());
+            assertTrue(json(r).path("approval_skip").asBoolean());
+            assertEquals(1, json(r).path("applied").asInt());
+            long id = json(r).path("request").path("req_id").asLong();
+            assertEquals("APPROVED", jdbc.queryForObject("SELECT STATUS FROM APPROVAL_REQUEST WHERE REQ_ID=?", String.class, id));
+            assertTrue(jdbc.queryForObject("SELECT TITLE FROM APPROVAL_REQUEST WHERE REQ_ID=?", String.class, id).startsWith("[시연 자동 승인] "));
+            assertEquals(LEAD, jdbc.queryForObject("SELECT APPROVER_EMP_NO FROM APPROVAL_STEP WHERE REQ_ID=?", String.class, id));
+            assertEquals(SALES, jdbc.queryForObject("SELECT ACTED_BY FROM APPROVAL_STEP WHERE REQ_ID=?", String.class, id));
+            assertEquals(0, count("SELECT ACTED_AS_DEPUTY FROM APPROVAL_STEP WHERE REQ_ID=?", id));
+            assertTrue(jdbc.queryForObject("SELECT COMMENT_TEXT FROM APPROVAL_STEP WHERE REQ_ID=?", String.class, id).contains("결재자는 승인하지 않았습니다"));
+            // S3 — 목표 행·감사 2행
+            assertEquals(1, count("SELECT COUNT(*) FROM INST_BID_TARGET WHERE INSTITUTION_ID='jongno' AND KIND_CD='GOAL' AND EDITOR_EMP_NO=? AND APPROVAL_REQ_ID=?", SALES, id));
+            assertEquals(1, count("SELECT COUNT(*) FROM INST_BID_TARGET_REQ_ACT WHERE REQ_ID=? AND ACT_CD='SUBMIT' AND ACTOR_BASIS='REQUESTER' AND ACTOR_EMP_NO=?"
+                    + " AND SCREEN_ID='map_popover' AND BUTTON_ID=? AND UI_VALID=1", id, SALES, SKIP_BTN));
+            assertEquals(1, count("SELECT COUNT(*) FROM INST_BID_TARGET_REQ_ACT WHERE REQ_ID=? AND ACT_CD='APPROVE' AND ACTOR_BASIS='DEMO_SKIP' AND ACTOR_EMP_NO=?"
+                    + " AND SCREEN_ID='map_popover' AND BUTTON_ID=? AND UI_VALID=1", id, SALES, SKIP_BTN));
+            assertEquals(2, count("SELECT COUNT(*) FROM INST_BID_TARGET_REQ_ACT WHERE REQ_ID=?", id));
+            // S4 — 접근 이력
+            String d = lastPostDetail();
+            assertTrue(d, d.contains("mode=auto") && d.contains("skip=1") && d.contains("req="));
+            assertFalse(d, d.contains(SALES));
+        } finally { settings.setApprovalSkip(false); }
+    }
+
+    @Test
+    public void S5_영업팀장_건너뛰기는_결재자_부장_처리자_본인() throws Exception {
+        settings.setApprovalSkip(true);
+        try {
+            MvcResult r = skip(LEAD, req(null, item("jongno", "ADD", "tag_cd", "NEW", "target_year", y() + 1)));
+            assertEquals(raw(r), 200, status(r));
+            assertEquals("AUTO", json(r).path("mode").asText());
+            long id = json(r).path("request").path("req_id").asLong();
+            assertEquals(HEAD, jdbc.queryForObject("SELECT APPROVER_EMP_NO FROM APPROVAL_STEP WHERE REQ_ID=?", String.class, id));
+            assertEquals(LEAD, jdbc.queryForObject("SELECT ACTED_BY FROM APPROVAL_STEP WHERE REQ_ID=?", String.class, id));
+        } finally { settings.setApprovalSkip(false); }
+    }
+
+    @Test
+    public void S6_영업부장은_400_APPROVAL_SKIP_NOT_NEEDED_행_변화_없음() throws Exception {
+        settings.setApprovalSkip(true);
+        try {
+            int tg = count("SELECT COUNT(*) FROM INST_BID_TARGET");
+            MvcResult r = skip(HEAD, req(null, item("jongno", "ADD", "tag_cd", "NEW", "target_year", y() + 1)));
+            assertEquals(raw(r), 400, status(r));
+            assertEquals("APPROVAL_SKIP_NOT_NEEDED", code(r));
+            assertEquals(0, reqRows());
+            assertEquals(tg, count("SELECT COUNT(*) FROM INST_BID_TARGET"));
+        } finally { settings.setApprovalSkip(false); }
+    }
+
+    @Test
+    public void S7_ADD_TO_GOAL_밖_동작이_섞이면_400_APPROVAL_SKIP_OPS_item_no() throws Exception {
+        baseSeed();
+        settings.setApprovalSkip(true);
+        try {
+            int tg = count("SELECT COUNT(*) FROM INST_BID_TARGET");
+            MvcResult r = skip(SALES, req(null,
+                    item("jongno", "ADD", "tag_cd", "NEW", "target_year", y() + 1),
+                    item("jungnang", "CANCEL", "target_no", 1, "base_rev_no", 1, "cancel_reason_cd", "DROPPED")));
+            assertEquals(raw(r), 400, status(r));
+            assertEquals("APPROVAL_SKIP_OPS", code(r));
+            assertEquals(2, json(r).path("detail").path("item_no").asInt());
+            assertEquals(0, reqRows());
+            assertEquals(tg, count("SELECT COUNT(*) FROM INST_BID_TARGET"));
+        } finally { settings.setApprovalSkip(false); }
+    }
+
+    @Test
+    public void S8_관심_TO_GOAL_건너뛰기는_AUTO_MOVE_GOAL_행() throws Exception {
+        baseSeed();
+        settings.setApprovalSkip(true);
+        try {
+            MvcResult r = skip(SALES, req(null, item("nowon", "TO_GOAL", "target_no", 1, "base_rev_no", 1, "target_year", y() + 1)));
+            assertEquals(raw(r), 200, status(r));
+            assertEquals("AUTO", json(r).path("mode").asText());
+            long id = json(r).path("request").path("req_id").asLong();
+            assertEquals(1, count("SELECT COUNT(*) FROM INST_BID_TARGET WHERE INSTITUTION_ID='nowon' AND TARGET_NO=1 AND REV_NO=2 AND ACTION_CD='MOVE'"
+                    + " AND KIND_CD='GOAL' AND APPROVAL_REQ_ID=?", id));
+        } finally { settings.setApprovalSkip(false); }
+    }
+
+    @Test
+    public void S9_S10_신청자_결재함에는_자동_승인_꼬리표_팀장_결재함과_쪽지는_없음() throws Exception {
+        settings.setApprovalSkip(true);
+        try {
+            int notes = count("SELECT COUNT(*) FROM NOTIFICATIONS");
+            long id = skipAddSales();
+            JsonNode mine = null;
+            for (JsonNode it : json(getAs(SALES, "/approval-requests?box=mine")).path("items")) if (it.path("req_id").asLong() == id) mine = it;
+            assertNotNull(mine);
+            assertTrue(mine.path("auto_approved").asBoolean());
+            assertTrue(mine.path("steps").get(0).path("approver_name").asText().contains("시연 자동 승인(결재자 미승인)"));
+            assertEquals(SALES, mine.path("steps").get(0).path("acted_by").asText());
+            for (JsonNode it : json(getAs(LEAD, "/approval-requests?box=inbox")).path("items")) assertNotEquals(id, it.path("req_id").asLong());
+            assertEquals(notes, count("SELECT COUNT(*) FROM NOTIFICATIONS"));
+        } finally { settings.setApprovalSkip(false); }
+    }
+
+    @Test
+    public void S11_목표_목록은_시연_표시_두_칸을_싣는다_영업만_체크_가능() throws Exception {
+        settings.setApprovalSkip(false);
+        JsonNode off = json(getAs(SALES, "/bid-targets"));
+        assertFalse(off.path("approval_skip_on").asBoolean());
+        assertFalse(off.path("approval_skip_available").asBoolean());
+        settings.setApprovalSkip(true);
+        try {
+            JsonNode s = json(getAs(SALES, "/bid-targets"));
+            assertTrue(s.path("approval_skip_on").asBoolean());
+            assertTrue(s.path("approval_skip_available").asBoolean());
+            assertFalse(json(getAs(HEAD, "/bid-targets")).path("approval_skip_available").asBoolean());      // DIRECT
+            JsonNode d = json(getAs(DESIGNER, "/bid-targets"));
+            assertTrue(d.path("approval_skip_on").asBoolean());
+            assertFalse(d.path("approval_skip_available").asBoolean());                                      // 쓰기 자격 없음
+        } finally { settings.setApprovalSkip(false); }
+    }
+
+    @Test @SuppressWarnings("unchecked")
+    public void S12_같은_기관에_결재_중_요청이_있으면_건너뛰기도_409_우회_없음() throws Exception {
+        settings.setApprovalSkip(true);
+        try {
+            MvcResult first = change(SALES, req("먼저 넣기", item("jongno", "ADD", "tag_cd", "NEW", "target_year", y() + 1)));
+            assertEquals(raw(first), 200, status(first));
+            int reqs = reqRows(), tg = count("SELECT COUNT(*) FROM INST_BID_TARGET");
+            MvcResult r = skip(SALES, req(null, item("jongno", "ADD", "tag_cd", "NEW", "target_year", y() + 1)));
+            assertEquals(raw(r), 409, status(r));
+            assertEquals(reqs, reqRows());
+            assertEquals(tg, count("SELECT COUNT(*) FROM INST_BID_TARGET"));
+        } finally { settings.setApprovalSkip(false); }
+    }
+
+    @Test @SuppressWarnings("unchecked")
+    public void S13_skip_approval_false_는_지금과_같은_결재_요청_사유_없으면_400() throws Exception {
+        settings.setApprovalSkip(true);
+        try {
+            Map<String, Object> noReason = req(null, item("jongno", "ADD", "tag_cd", "NEW", "target_year", y() + 1));
+            noReason.put("skip_approval", false);
+            MvcResult bad = send(SALES, "/bid-targets/changes", "bid_board", "submit_target_change", noReason);
+            assertEquals(raw(bad), 400, status(bad));
+            Map<String, Object> ok = req("사유 있음", item("jongno", "ADD", "tag_cd", "NEW", "target_year", y() + 1));
+            ok.put("skip_approval", false);
+            MvcResult r = send(SALES, "/bid-targets/changes", "bid_board", "submit_target_change", ok);
+            assertEquals(raw(r), 200, status(r));
+            assertEquals("APPROVAL", json(r).path("mode").asText());
+        } finally { settings.setApprovalSkip(false); }
+    }
+
+    @Test
+    public void S15_건너뛰기여도_결재자를_못_정하면_400_APPROVER_NOT_RESOLVED_행_변화_없음() throws Exception {
+        settings.setApprovalSkip(true);
+        try {
+            jdbc.update("UPDATE USERS SET STATUS='LOCKED' WHERE EMP_NO IN (?,?)", LEAD, LEAD2);   // 영업팀장 활성 0명
+            mockMvc.perform(post("/bidcases").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"institution_id\":\"nowon\"}").header("X-User-Id", "dave")).andReturn();   // 사용자 캐시 비우기(다른 시험 관례)
+            int tg = count("SELECT COUNT(*) FROM INST_BID_TARGET"), reqs = count("SELECT COUNT(*) FROM APPROVAL_REQUEST");
+            MvcResult r = skip(SALES, req(null, item("jongno", "ADD", "tag_cd", "NEW", "target_year", y() + 1)));
+            assertEquals(raw(r), 400, status(r));
+            assertEquals("APPROVER_NOT_RESOLVED", code(r));
+            assertEquals(reqs, count("SELECT COUNT(*) FROM APPROVAL_REQUEST"));
+            assertEquals(0, reqRows());
+            assertEquals(tg, count("SELECT COUNT(*) FROM INST_BID_TARGET"));
+        } finally { settings.setApprovalSkip(false); }
+    }
+
+    @Test
+    public void S16_건너뛰기여도_남의_관심_TO_GOAL은_403_NOT_WATCH_OWNER_행_변화_없음() throws Exception {
+        baseSeed();   // nowon 관심 = 김영업(SALES) 것
+        settings.setApprovalSkip(true);
+        try {
+            int tg = count("SELECT COUNT(*) FROM INST_BID_TARGET"), reqs = count("SELECT COUNT(*) FROM APPROVAL_REQUEST");
+            MvcResult r = skip(LEAD, req(null, item("nowon", "TO_GOAL", "target_no", 1, "base_rev_no", 1, "target_year", y() + 1)));
+            assertEquals(raw(r), 403, status(r));
+            assertEquals("NOT_WATCH_OWNER", code(r));
+            assertEquals(reqs, count("SELECT COUNT(*) FROM APPROVAL_REQUEST"));
+            assertEquals(tg, count("SELECT COUNT(*) FROM INST_BID_TARGET"));
+        } finally { settings.setApprovalSkip(false); }
+    }
+
+    @Test @SuppressWarnings("unchecked")
+    public void S14_건너뛰기여도_사유에_개인정보가_있으면_422() throws Exception {
+        settings.setApprovalSkip(true);
+        try {
+            MvcResult r = skip(SALES, req("전화 010-1234-5678", item("jongno", "ADD", "tag_cd", "NEW", "target_year", y() + 1)));
+            assertEquals(raw(r), 422, status(r));
+            assertFalse(raw(r).contains("1234-5678"));
+            assertEquals(0, reqRows());
+        } finally { settings.setApprovalSkip(false); }
     }
 }

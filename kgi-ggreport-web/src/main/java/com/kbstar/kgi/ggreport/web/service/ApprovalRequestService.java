@@ -68,6 +68,7 @@ public class ApprovalRequestService {
     private final PrepService prep;
     private final PrepAudit prepAudit;
     private final TargetChangeService targetChanges;
+    private final OrgScope org;   // 조직 개편 U2 — 결재선 끝(Q5)·부장 범위(headCovers)
 
     /** 쪽지 종류 — 결재자에게 가는 알림 / 상신자에게 가는 결과. 쪽지함이 둘 다 결재함으로 이어 준다. */
     public static final String KIND_ALERT = "결재알림";
@@ -79,7 +80,9 @@ public class ApprovalRequestService {
                                   PermissionService permissions, ApprovalDeputyService deputies,
                                   PermChangeLogMapper changeLog, NotificationCommandService notes,
                                   BidAssignmentService assignments, BoardMaterialService materials,
-                                  PrepService prep, PrepAudit prepAudit, TargetChangeService targetChanges) {
+                                  PrepService prep, PrepAudit prepAudit, TargetChangeService targetChanges,
+                                  OrgScope org) {
+        this.org = org;
         this.targetChanges = targetChanges;
         this.prep = prep;
         this.prepAudit = prepAudit;
@@ -245,19 +248,22 @@ public class ApprovalRequestService {
      */
     @Transactional
     public Map<String, Object> submitTargetChange(TargetChangeIn in, Actor actor, BoardUiIds.Ui ui) {
+        boolean skip = in != null && Boolean.TRUE.equals(in.getSkipApproval());
+        if (skip) targetChanges.requireSkipOn();   // NEXT 140 — 설정만 보는 검사(DB 문장 아님) → 첫 DB 문장은 여전히 아래 잠금
         targetChanges.lockAll(in);
         SysUser me = callers.require(actor);
         boolean direct = targetChanges.direct(me);
-        TargetChangeService.Plan plan = targetChanges.plan(in, direct, me.getEmpNo());
-        if (direct || plan.isValueOnly()) {   // NEXT 114 — 구분·메모만이면 역할과 무관하게 결재 없이(이력은 행 REV)
+        if (skip) targetChanges.requireSkippable(in, direct);   // 400 APPROVAL_SKIP_NOT_NEEDED | APPROVAL_SKIP_OPS
+        TargetChangeService.Plan plan = targetChanges.plan(in, direct, me.getEmpNo(), skip);
+        if (direct || plan.isValueOnly()) {   // NEXT 114 — 구분·메모만이면 역할과 무관하게 결재 없이(이력은 행 REV). skip 이면 여기 오지 않는다(위 검사)
             return targetChanges.applyDirect(plan, actor, ui,
                     direct ? TargetChangeService.DIRECT_ROLE : TargetChangeService.DIRECT_VALUE_EDIT);
         }
-        targetChanges.prepare(plan, me);
+        targetChanges.prepare(plan, me);   // 결재자 해석 — 미지정이면 400 APPROVER_NOT_RESOLVED(건너뛰기도 같다)
         ApprovalRequest r = new ApprovalRequest();
         r.setReqType(ApprovalTypes.TARGET_CHANGE);
         r.setRequesterEmpNo(me.getEmpNo());
-        r.setTitle(plan.getTitle());
+        r.setTitle(skip ? TargetChangeService.AUTO_TITLE_PREFIX + plan.getTitle() : plan.getTitle());
         r.setPayload(plan.getPayload());
         r.setStatus("PENDING");
         r.setCurrentStep(1);
@@ -267,6 +273,20 @@ public class ApprovalRequestService {
         s.setReqId(r.getReqId());
         requests.insertStep(s);
         targetChanges.claim(plan, r.getReqId(), me, actor, ui, r.getCreatedAt());
+        if (skip) {
+            // NEXT 140 — 시연 자동 승인: 처리자(ACTED_BY) = 요청자, 의견 = 고정 문구, 반영, APPROVE/DEMO_SKIP 감사, 요청 APPROVED. 쪽지 없음(결재자는 누르지 않았다)
+            String now = Times.nowIso();
+            requireOne(requests.updateStep(s.getStepId(), "APPROVED", me.getEmpNo(), 0, TargetChangeService.AUTO_COMMENT, now));
+            Map<String, Object> done = targetChanges.applyAuto(plan, r.getReqId(), me, actor, ui);
+            requireOne(requests.updateRequest(r.getReqId(), "APPROVED", 1, TargetChangeService.autoNote(plan.size()), now));
+            Map<String, Object> auto = new LinkedHashMap<>();
+            auto.put("mode", "AUTO");
+            auto.put("approval_skip", true);
+            auto.put("applied", done.get("applied"));
+            auto.put("items", done.get("items"));
+            auto.put("request", view(requests.selectById(r.getReqId()), me));
+            return auto;
+        }
         notifyStep(r, s, me);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("mode", "APPROVAL");
@@ -448,7 +468,7 @@ public class ApprovalRequestService {
         SysUser requester = users.selectByEmpNo(r.getRequesterEmpNo());
         String how = eligibility(me, requester, cur, r);
         if (how == null && !approve && ApprovalTypes.TARGET_CHANGE.equals(r.getReqType())
-                && TargetChangeService.headOverride(me, requester)) {
+                && headOverride(me, requester)) {
             how = "HEAD";   // 사용자 11-20 ③ — 결재선 밖 영업부장의 반려(승인은 결재선만)
         }
         if (how == null) {
@@ -505,7 +525,7 @@ public class ApprovalRequestService {
         ApprovalRequest r = require(id);
         boolean own = r.getRequesterEmpNo().equals(me.getEmpNo());
         boolean target = ApprovalTypes.TARGET_CHANGE.equals(r.getReqType());
-        boolean headCancel = !own && target && TargetChangeService.headOverride(me, users.selectByEmpNo(r.getRequesterEmpNo()));   // 사용자 11-20 ③
+        boolean headCancel = !own && target && headOverride(me, users.selectByEmpNo(r.getRequesterEmpNo()));   // 사용자 11-20 ③
         if (!own && !headCancel && ApprovalTypes.isTeamInternal(r.getReqType())) {   // S7
             throw new ApiException(403, target ? "이 요청은 신청자 본인이나 영업부장만 취소할 수 있습니다."
                     : "이 요청은 신청자 본인만 취소할 수 있습니다.");   // 관리자도 불가(영업팀 내부 정보, 2026-11-10 사용자 결정)
@@ -660,7 +680,7 @@ public class ApprovalRequestService {
             for (ApprovalRequest r : requests.selectPending()) {
                 SysUser q = users.selectByEmpNo(r.getRequesterEmpNo());
                 if (eligibility(me, q, current(requests.selectSteps(r.getReqId()), r), r) != null
-                        || (ApprovalTypes.TARGET_CHANGE.equals(r.getReqType()) && TargetChangeService.headOverride(me, q))) {
+                        || (ApprovalTypes.TARGET_CHANGE.equals(r.getReqType()) && headOverride(me, q))) {
                     rows.add(r);   // 영업부장은 결재선 밖 목표 변경 요청도 받은 결재함에서 본다(반려·취소용)
                 }
             }
@@ -717,6 +737,9 @@ public class ApprovalRequestService {
 
     /** 상신자의 상위 결재자(활성·상신자보다 엄격히 높은 직급). 최상위(대표급)면 null, 정해지지 않았으면 400. */
     private SysUser lineApprover(SysUser requester) {
+        if (org.enabled() && ApproverRules.isLineTop(requester)) {
+            return null;   // Q5 — 켜짐: 부장·임원 상신은 상위 결재 없이(결재는 부장에서 끝)
+        }
         String emp = requester.getApproverEmpNo();
         if (emp == null) {
             if (ApproverRules.level(requester) >= 3) {
@@ -727,6 +750,9 @@ public class ApprovalRequestService {
         SysUser a = users.selectByEmpNo(emp);
         if (a == null || !"ACTIVE".equals(a.getStatus())) {
             throw new ApiException(400, "상위 결재자가 사용 중이 아닙니다 — 시스템 관리자에게 재지정을 요청하세요.");
+        }
+        if (Teams.EXEC_ROLE.equals(a.getRole() == null ? "" : a.getRole().trim())) {
+            throw new ApiException(400, "지정된 상위 결재자는 결재하지 않는 계정(임원)입니다 — 시스템 관리자에게 재지정을 요청하세요.");
         }
         if (!Ranks.mayApprove(requester, a)) {
             throw new ApiException(400, "결재자는 상신자보다 직급이 높아야 합니다 — 지정된 상위 결재자의 직급이 같거나 낮습니다. "
@@ -744,6 +770,9 @@ public class ApprovalRequestService {
         String reqType = r.getReqType();
         if (me.getEmpNo().equals(requester.getEmpNo())) {
             return null;
+        }
+        if (Teams.EXEC_ROLE.equals(me.getRole() == null ? "" : me.getRole().trim())) {
+            return null;   // 임원은 결재·대결 불가(Q5, M8) — 스위치와 무관
         }
         if ("ADMIN".equals(step.getKind())) {
             return permissions.canAdmin(me.getEmpNo()) ? "SELF" : null;
@@ -765,6 +794,11 @@ public class ApprovalRequestService {
             return null;
         }
         return how;
+    }
+
+    /** 결재선 밖 부장 반려·취소·결재함 노출 — 켜짐이면 자기 부서 요청자만(security H1). 꺼짐은 옛 규칙 그대로. */
+    private boolean headOverride(SysUser me, SysUser requester) {
+        return TargetChangeService.headOverride(me, requester) && org.headCovers(me, requester);
     }
 
     private static final String IT_TEAM = "전산";
@@ -967,8 +1001,12 @@ public class ApprovalRequestService {
             m.put("people", peopleOf(read(r.getPayload())));   // 카드가 사번 대신 이름·직위를 보이게(이 유형만)
         } else if (ApprovalTypes.BID_OPEN.equals(r.getReqType())) {
             m.put("nominees", prep.nomineesOf(r.getPayload()));   // 개설 신청 카드: 지명자 이름·직위(의견은 payload.comment)
-        } else if (ApprovalTypes.TARGET_CHANGE.equals(r.getReqType())) {
+        }
+        boolean auto = false;
+        if (ApprovalTypes.TARGET_CHANGE.equals(r.getReqType())) {
             m.put("target_items", targetChanges.itemsOf(r.getReqId()));   // 기관·동작·이전→이후(사번 없음). 사유 = payload.reason
+            auto = "APPROVED".equals(r.getStatus()) && targetChanges.autoApproved(r.getReqId());
+            m.put("auto_approved", auto);   // NEXT 140 — 이 유형에만 키를 싣는다(다른 유형 응답 모양 그대로)
         }
         List<Map<String, Object>> sv = new ArrayList<>();
         for (ApprovalStep s : steps) {
@@ -976,7 +1014,10 @@ public class ApprovalRequestService {
             x.put("step_no", s.getStepNo());
             x.put("kind", s.getKind());
             x.put("approver_emp_no", s.getApproverEmpNo());
-            x.put("approver_name", "ADMIN".equals(s.getKind()) ? "시스템 관리자" : nameOf(s.getApproverEmpNo()));
+            String an = "ADMIN".equals(s.getKind()) ? "시스템 관리자" : nameOf(s.getApproverEmpNo());
+            boolean autoStep = auto && "APPROVED".equals(s.getStatus());
+            x.put("approver_name", autoStep ? (an == null ? "" : an) + " · " + TargetChangeService.AUTO_LABEL : an);   // 옛 화면 칩에서도 '팀장 승인'으로 읽히지 않게
+            if (autoStep) x.put("auto_approved", true);
             x.put("status", s.getStatus());
             x.put("acted_by", s.getActedBy());
             x.put("acted_by_name", nameOf(s.getActedBy()));
@@ -992,7 +1033,7 @@ public class ApprovalRequestService {
         m.put("can_decide", how != null);
         m.put("acting_as_deputy", "DEPUTY".equals(how));
         boolean teamInternal = ApprovalTypes.isTeamInternal(r.getReqType());   // S7
-        boolean head = pending && ApprovalTypes.TARGET_CHANGE.equals(r.getReqType()) && TargetChangeService.headOverride(me, requester);
+        boolean head = pending && ApprovalTypes.TARGET_CHANGE.equals(r.getReqType()) && headOverride(me, requester);
         m.put("can_cancel", pending && (r.getRequesterEmpNo().equals(me.getEmpNo()) || head
                 || (!teamInternal && permissions.canAdmin(me.getEmpNo()))));
         m.put("can_head_reject", head && how == null);   // 결재선 밖 영업부장 — 반려만(승인 불가)

@@ -9,6 +9,9 @@ import java.util.List;
 public class TargetChangeIn {
     @JsonProperty("reason") private String reason;   // 결재 요청 1~200자(영업부장 바로 반영이면 선택·저장 안 함)
     @JsonProperty("items")  private List<Item> items; // 1~20, 같은 기관 한 번
+    @JsonProperty("skip_approval") private Boolean skipApproval;   // NEXT 140 — 시연 '결재 건너뛰기'(스위치 켬·ADD·TO_GOAL 만). 없거나 false = 지금 동작
+    public Boolean getSkipApproval() { return skipApproval; }
+    public void setSkipApproval(Boolean v) { this.skipApproval = v; }
 
     public String getReason() { return reason; } public void setReason(String v) { reason = v; }
     public List<Item> getItems() { return items; } public void setItems(List<Item> v) { items = v; }

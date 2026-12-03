@@ -148,22 +148,24 @@ public class BidTargetController {
     @PostMapping("/bid-targets/changes")
     public Map<String, Object> change(@RequestBody(required = false) TargetChangeIn body, HttpServletRequest req) {
         Actor actor = requireEditor(req);
+        boolean skipReq = body != null && Boolean.TRUE.equals(body.getSkipApproval());   // NEXT 140 — 체크 여부(값 아님)
         Map<String, Object> out;
         try {
             out = approvals.submitTargetChange(body, actor, TargetUiIds.of(req, TargetUiIds.CHANGE));
         } catch (ApiException e) {
-            deniedIfRole(req, e);   // 061 — 결재 일괄의 남의 관심(NOT_WATCH_OWNER 403)도 DENIED 로
-            req.setAttribute(AccessLogInterceptor.DETAIL, failDetail("change", e) + itemNo(e));
+            deniedIfRole(req, e);   // 061 — 남의 관심(NOT_WATCH_OWNER)·NEXT 140 스위치 꺼짐(APPROVAL_SKIP_OFF)도 DENIED 로
+            req.setAttribute(AccessLogInterceptor.DETAIL, failDetail("change", e) + itemNo(e) + (skipReq ? " skip=1" : ""));
             throw e;
         }
         Object rq = out.get("request");
         Object reqId = rq instanceof Map ? ((Map<?, ?>) rq).get("req_id") : null;
         int n = body.getItems().size();   // 여기 오면 1~20 으로 검사됨
-        req.setAttribute(AccessLogInterceptor.DETAIL, "bid-target change mode=" + ("DIRECT".equals(out.get("mode")) ? "direct" : "approval")
+        Object mode = out.get("mode");
+        req.setAttribute(AccessLogInterceptor.DETAIL, "bid-target change mode=" + ("DIRECT".equals(mode) ? "direct" : "AUTO".equals(mode) ? "auto" : "approval")
                 + " n=" + n + (BidTargetService.DIRECT_VALUE_EDIT.equals(out.get("direct_basis")) ? " basis=value" : "")
                 + (out.get("aim_edits") instanceof Integer && ((Integer) out.get("aim_edits")).intValue() > 0 ? " aim=" + out.get("aim_edits") : "")
                 + (out.get("tag_flips") instanceof String && !((String) out.get("tag_flips")).isEmpty() ? " tag=" + out.get("tag_flips") : "")   // 072 — 입찰↔수의계약 전>후 구분 코드(쉼표)
-                + (reqId == null ? "" : " req=" + reqId));
+                + (reqId == null ? "" : " req=" + reqId) + (skipReq ? " skip=1" : ""));
         return out;
     }
 
@@ -208,6 +210,7 @@ public class BidTargetController {
         if ("APPROVAL_REQUIRED".equals(c)) guard.denied(req, new ApiException(403, "bid-target approval required"));
         else if ("NOT_WATCH_OWNER".equals(c)) guard.denied(req, new ApiException(403, "bid-target not watch owner"));
         else if ("WATCH_USER_DENIED".equals(c)) guard.denied(req, new ApiException(403, "bid-target watch user denied"));
+        else if ("APPROVAL_SKIP_OFF".equals(c)) guard.denied(req, new ApiException(403, "bid-target approval skip off"));
     }
 
     /** 061 — 지도 ♥ 켬(멱등). map 조회 권한 + 등록 사용자(ACTIVE)면 누구나 — 자기 관심만 바뀐다. DETAIL 엔 번호·REV·구분 출처만. */

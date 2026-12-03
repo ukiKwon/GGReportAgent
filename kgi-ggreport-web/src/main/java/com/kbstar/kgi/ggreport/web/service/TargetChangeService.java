@@ -37,6 +37,11 @@ public class TargetChangeService {
     private static final Set<String> OPS = new HashSet<String>(Arrays.asList(OP_ADD, OP_EDIT, OP_CANCEL, OP_TO_WATCH, OP_TO_GOAL));
     public static final String ACT_SUBMIT = "SUBMIT", ACT_APPROVE = "APPROVE", ACT_REJECT = "REJECT", ACT_CANCEL = "CANCEL";
     public static final String BASIS_REQUESTER = "REQUESTER", BASIS_LINE = "LINE", BASIS_HEAD = "HEAD";
+    public static final String BASIS_DEMO_SKIP = "DEMO_SKIP";   // NEXT 140 — 시연 자동 승인(행위자 = 요청자, 결재자 미승인). ACTOR_BASIS 10자, CHECK 없음
+    public static final String AUTO_TITLE_PREFIX = "[시연 자동 승인] ";
+    public static final String AUTO_LABEL = "시연 자동 승인(결재자 미승인)";
+    public static final String AUTO_COMMENT = "결재 건너뛰기(시험·시연): 요청자가 체크해 시스템이 승인 처리함 — 결재자는 승인하지 않았습니다.";
+    private static final Set<String> SKIP_OPS = new HashSet<String>(Arrays.asList(OP_ADD, OP_TO_GOAL));
     public static final String DIRECT_ROLE = BidTargetService.DIRECT_ROLE, DIRECT_VALUE_EDIT = BidTargetService.DIRECT_VALUE_EDIT;   // NEXT 114
     private static final String CHANGED_MSG = "결재를 올린 뒤 이 기관의 목표 기록이 바뀌었습니다. 반려하고 다시 요청해 주세요.";
     private static final String YEAR_PASSED_MSG = "결재를 올린 뒤 해가 바뀌어 고른 목표 연도가 지났습니다. 반려하고 다시 요청해 주세요.";
@@ -46,8 +51,11 @@ public class TargetChangeService {
     private final BidTargetService targets;
     private final BidAssignmentService assignments;
     private final SysUserMapper users;
+    private final OrgScope org;   // 조직 개편 U2 — 부장 결재 범위(headCovers)
 
-    public TargetChangeService(BidTargetMapper mapper, BidTargetService targets, BidAssignmentService assignments, SysUserMapper users) {
+    public TargetChangeService(BidTargetMapper mapper, BidTargetService targets, BidAssignmentService assignments, SysUserMapper users,
+                               OrgScope org) {
+        this.org = org;
         this.mapper = mapper;
         this.targets = targets;
         this.assignments = assignments;
@@ -82,6 +90,32 @@ public class TargetChangeService {
     }
 
     public boolean direct(SysUser me) { return targets.directGoal(me); }
+
+    /** NEXT 140 — 스위치가 꺼졌는데 체크값이 오면 403(화면 숨김에 기대지 않는다, 컨트롤러가 DENIED 로 남김). 설정만 본다(DB 문장 아님). */
+    public void requireSkipOn() {
+        if (targets.approvalSkipOn()) return;
+        Map<String, Object> d = new LinkedHashMap<String, Object>();
+        d.put("code", "APPROVAL_SKIP_OFF");
+        d.put("message", "결재 건너뛰기는 이 서버에서 쓸 수 없습니다. 체크를 풀고 결재 요청으로 보내 주세요.");
+        throw ApiException.withDetail(403, d);
+    }
+
+    /** NEXT 140 — lockAll(형식 검사) 뒤. 바로 반영 계정이면 400 NOT_NEEDED, ADD·TO_GOAL 밖 항목이 하나라도 있으면 400 OPS(item_no). */
+    public void requireSkippable(TargetChangeIn in, boolean direct) {
+        if (direct) {
+            Map<String, Object> d = new LinkedHashMap<String, Object>();
+            d.put("code", "APPROVAL_SKIP_NOT_NEEDED");
+            d.put("message", "결재 없이 바로 반영되는 계정입니다. 체크를 풀고 다시 보내 주세요.");
+            throw ApiException.withDetail(400, d);
+        }
+        int no = 0;
+        for (TargetChangeIn.Item it : in.getItems()) {
+            no++;
+            if (!SKIP_OPS.contains(it.getOpCd())) throw item(400, "APPROVAL_SKIP_OPS", "결재 건너뛰기는 목표 기관 새로 넣기·관심→목표 옮기기에만 쓸 수 있습니다.", no);
+        }
+    }
+
+    public static String autoNote(int n) { return AUTO_LABEL + " — 목표 기관 변경 반영: " + n + "건"; }
 
     // ── 형식 검사 + 잠금 ─────────────────────────────────────────────
 
@@ -146,7 +180,11 @@ public class TargetChangeService {
      * 사유: 들어왔으면 항목보다 먼저 형식·개인정보 검사(이전 순서 유지), 결재 요청인데 비었으면 항목 검사 뒤 400.
      */
     @Transactional
-    public Plan plan(TargetChangeIn in, boolean direct, String requesterEmp) {
+    public Plan plan(TargetChangeIn in, boolean direct, String requesterEmp) { return plan(in, direct, requesterEmp, false); }
+
+    /** reasonOptional = NEXT 140 결재 건너뛰기 — 사유를 비워도 되고, 들어오면 같은 검사. */
+    @Transactional
+    public Plan plan(TargetChangeIn in, boolean direct, String requesterEmp, boolean reasonOptional) {
         Plan plan = new Plan();
         plan.requesterEmp = requesterEmp;
         String raw = in.getReason();
@@ -163,7 +201,7 @@ public class TargetChangeService {
         boolean all = true;
         for (Planned p : plan.items) if (!p.valueOnly) { all = false; break; }
         plan.valueOnly = all;
-        if (!direct && !all && !hasReason) checkReason(plan, raw);   // 400 "사유를 입력하세요."
+        if (!direct && !all && !hasReason && !reasonOptional) checkReason(plan, raw);   // 400 "사유를 입력하세요."
         checkSlots(plan.items, null);   // NEXT 125 — 기관마다 '바뀐 뒤 모습' 한 번(바로 반영이어도 키 판정은 거친다, 사용자 11-26 ①). 입력 오류(400) 뒤
         return plan;
     }
@@ -339,6 +377,24 @@ public class TargetChangeService {
         return out;
     }
 
+    /**
+     * NEXT 140 — 시연 자동 승인 반영. submitTargetChange 가 같은 트랜잭션·같은 기관 잠금 안에서, plan(잠금 안 검사)·claim(상신 감사) 직후에 부른다.
+     * 행: 수정자 = 요청자(actor), APPROVAL_REQ_ID = 요청 번호. 감사: APPROVE / DEMO_SKIP / 행위자 = 요청자 / 화면·버튼.
+     */
+    @Transactional
+    public Map<String, Object> applyAuto(Plan plan, Long reqId, SysUser me, Actor actor, BoardUiIds.Ui ui) {
+        List<Map<String, Object>> done = new ArrayList<Map<String, Object>>();
+        for (Planned p : plan.items) done.add(write(p, actor, ui, reqId, plan.requesterEmp));
+        recordAct(reqId, ACT_APPROVE, BASIS_DEMO_SKIP, me, actor, ui);
+        Map<String, Object> out = new LinkedHashMap<String, Object>();
+        out.put("applied", done.size());
+        out.put("items", done);
+        return out;
+    }
+
+    /** 결재함 표시용 — 이 요청이 시연 자동 승인으로 끝났나(감사 행 근거값으로 판정). */
+    public boolean autoApproved(Long reqId) { return mapper.countReqAct(reqId, ACT_APPROVE, BASIS_DEMO_SKIP) > 0; }
+
     // ── 승인 반영 ─────────────────────────────────────────────────
 
     /** ApprovalRequestService.applyApproved 가 같은 트랜잭션에서 부른다. 전부 반영하거나 하나도 안 함(S12 재검사 포함). */
@@ -357,6 +413,9 @@ public class TargetChangeService {
             d.put("code", "REQUESTER_INACTIVE");
             d.put("message", "요청자가 더 이상 영업부서 사용자가 아니어서 반영할 수 없습니다. 반려해 주세요.");
             throw ApiException.withDetail(409, d);
+        }
+        if (HeadRules.ROLE_HEAD.equals(dr) && !org.headCovers(decider, requester)) {
+            throw new ApiException(403, "이 요청을 결재할 수 없습니다.");   // 켜짐: 다른 부서 요청자는 이 부장이 결재하지 않는다(security H1) — 꺼짐은 headCovers=true
         }
         TreeSet<String> insts = new TreeSet<String>();
         for (BidTargetReqItem x : items) insts.add(x.getInstitutionId());
