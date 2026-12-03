@@ -23,6 +23,12 @@ public interface ItAssignMapper {
     /** 그 사람이 지금 활성으로 배정된 건 번호. */
     List<String> selectActiveCasesOf(@Param("empNo") String empNo);
 
+    /** 활성 배정이 하나라도 있는 목표(GOAL) 건 번호(번호순) — /me/it-cases 의 후보. */
+    List<String> selectActiveGoalCaseIds();
+
+    /** 그 건·그 사람의 활성 배정 시각(없으면 null). */
+    String selectAssignedAt(@Param("bidCaseId") String bidCaseId, @Param("empNo") String empNo);
+
     int insertAssign(@Param("bidCaseId") String bidCaseId, @Param("empNo") String empNo,
                      @Param("by") String by, @Param("now") String now);
 

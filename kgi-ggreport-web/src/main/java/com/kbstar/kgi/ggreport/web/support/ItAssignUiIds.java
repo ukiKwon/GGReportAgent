@@ -16,7 +16,15 @@ public final class ItAssignUiIds {
     public static final String VIEW_SCREEN = "it_proposal";
     public static final String BUTTON_VIEW = "proposal_view";
 
+    public static final String LIST_SCREEN = "portal";
+    public static final String BUTTON_LIST = "it_cases";
+
     private ItAssignUiIds() {
+    }
+
+    /** 시작 화면 '제안서 작성 배정' 목록 조회 — portal / it_cases. */
+    public static BoardUiIds.Ui forList(HttpServletRequest req) {
+        return pair(req, LIST_SCREEN, BUTTON_LIST);
     }
 
     /** 배정·해제·배정 목록 조회 — expectedButton 은 호출하는 끝점의 버튼(it_assign·it_release). 목록 조회는 it_assign 으로 본다. */

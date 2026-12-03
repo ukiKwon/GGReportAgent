@@ -29,6 +29,20 @@
      ORDER BY BID_CASE_ID
   </select>
 
+  <!-- 내 건 목록(/me/it-cases)용 — 활성 배정이 있는 목표(GOAL) 건 번호. 상태·열람 근거는 서비스가 건마다 다시 판정한다. -->
+  <select id="selectActiveGoalCaseIds" resultType="string" flushCache="true">
+    SELECT DISTINCT a.BID_CASE_ID
+      FROM BID_IT_ASSIGNMENT a
+      JOIN BID_PREP p ON p.BID_CASE_ID = a.BID_CASE_ID AND p.ORIGIN_CD = 'GOAL'
+     WHERE a.ACTIVE_YN = 1
+     ORDER BY a.BID_CASE_ID
+  </select>
+
+  <select id="selectAssignedAt" resultType="string" flushCache="true">
+    SELECT ASSIGNED_AT FROM BID_IT_ASSIGNMENT
+     WHERE BID_CASE_ID = #{bidCaseId} AND EMP_NO = #{empNo} AND ACTIVE_YN = 1
+  </select>
+
   <insert id="insertAssign">
     INSERT INTO BID_IT_ASSIGNMENT (BID_CASE_ID, EMP_NO, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT)
     VALUES (#{bidCaseId}, #{empNo}, 1, #{by}, #{now})

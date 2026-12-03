@@ -156,7 +156,7 @@ public class ItAssignService {
         }
         SysUser target = users.selectByEmpNo(emp);
         if (target == null || !isAssignable(target, on)) {
-            throw coded(400, "NOT_IT_MEMBER", "IT 담당자는 사용 중인 전산 계열 직원만 지정할 수 있습니다.");
+            throw coded(400, "NOT_IT_MEMBER", "IT 담당자는 사용 중인 IT 소속 직원만 지정할 수 있습니다.");
         }
         List<String> have = mapper.selectActiveEmps(bid);
         if (have.contains(emp)) {
@@ -182,7 +182,7 @@ public class ItAssignService {
         to.remove(me.getEmpNo());
         String inst = head.getInstitutionName() == null ? "" : head.getInstitutionName();
         String body = "[IT 배정] " + me.getName() + "님이 '" + inst + "' 건의 제안서 작성 담당 IT로 " + target.getName()
-                + "님을 지정했습니다. [영업 추진 준비 › 대시보드]에서 확인하세요.";
+                + "님을 지정했습니다. [시작 화면 › 결재·확인 대기 › 제안서 작성 배정]에서 확인하세요.";
         for (String r : to) {
             notes.create(r, PrepService.KIND_START_NOTICE, body, null, null, null, null, me.getName());
         }
@@ -334,6 +334,74 @@ public class ItAssignService {
         out.put("it_assignees", its);
         out.put("steps", steps);
         out.put("viewer", viewer);
+        return out;
+    }
+
+    /**
+     * GET /me/it-cases — 내가 proposal-view 를 열 수 있는 건 목록(시작 화면 '제안서 작성 배정'). 열람 규칙은 {@link #proposalView}와 같고
+     * 건마다 처음부터 다시 판정한다(건 GOAL·상태 ∈ CHECK_STATES·활성 배정 + 그 사람의 ACTIVE·IT 역할·IT 소속·열람 근거). BROKEN 이면 빈 목록.
+     * IT·본부장 계열이 아닌 역할은 빈 목록(200). 정렬 assigned_at 내림차순(근거가 된 사람들 중 가장 최근 배정 시각). 사번·이름은 싣지 않는다.
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Object> myCases(SysUser me) {
+        List<Map<String, Object>> items = new ArrayList<Map<String, Object>>();
+        OrgScope.Mode mode = org.mode();
+        if (mode != OrgScope.Mode.BROKEN) {
+            boolean on = mode != OrgScope.Mode.OFF;
+            boolean asItMember = OrgScope.isItRole(me) && (!on || OrgScope.FN_IT.equals(me.getOrgFuncCd()));
+            OrgScope.Reach r = org.reach(me);
+            for (String bid : mapper.selectActiveGoalCaseIds()) {
+                BidPrep p = openCase(bid);
+                if (p == null) {
+                    continue;
+                }
+                List<SysUser> act = activeIt(bid, on);
+                String basis = null;
+                Set<String> who = new LinkedHashSet<String>();
+                if (asItMember && containsEmp(act, me.getEmpNo())) {
+                    basis = OrgScope.B_IT_ASSIGNEE;
+                    who.add(me.getEmpNo());
+                } else if (r.itBasis != null && r.itPeople != null && !r.itPeople.isEmpty()) {
+                    for (SysUser u : act) {
+                        if (r.itPeople.contains(u.getEmpNo())) {
+                            who.add(u.getEmpNo());
+                        }
+                    }
+                    if (!who.isEmpty()) {
+                        basis = r.itBasis;
+                    }
+                }
+                if (basis == null) {
+                    continue;
+                }
+                String at = null;
+                for (String e : who) {
+                    String a = mapper.selectAssignedAt(bid, e);
+                    if (a != null && (at == null || a.compareTo(at) > 0)) {
+                        at = a;
+                    }
+                }
+                Map<String, Object> m = new LinkedHashMap<String, Object>();
+                m.put("bid_case_id", bid);
+                m.put("institution_name", p.getInstitutionName());
+                m.put("state_name", PrepService.boardStateName(p));
+                m.put("basis", basis);
+                m.put("assigned_at", at);
+                items.add(m);
+            }
+            Collections.sort(items, new Comparator<Map<String, Object>>() {
+                @Override
+                public int compare(Map<String, Object> a, Map<String, Object> b) {
+                    String x = (String) a.get("assigned_at"), y = (String) b.get("assigned_at");
+                    x = x == null ? "" : x;
+                    y = y == null ? "" : y;
+                    int c = y.compareTo(x);   // 최신 먼저
+                    return c != 0 ? c : ((String) a.get("bid_case_id")).compareTo((String) b.get("bid_case_id"));
+                }
+            });
+        }
+        Map<String, Object> out = new LinkedHashMap<String, Object>();
+        out.put("items", items);
         return out;
     }
 

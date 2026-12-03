@@ -19,6 +19,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
@@ -87,6 +89,16 @@ public class ItAssignController {
         Actor actor = Actor.of(req);
         BoardUiIds.Ui ui = ItAssignUiIds.forView(req);
         return run(req, bidCaseId, ItAssignService.ACT_VIEW, ui, () -> service.proposalView(me, bidCaseId, actor, ui));
+    }
+
+    /** 내가 '제안서 작성' 보기를 열 수 있는 건 목록(시작 화면). 역할 무관 로그인 사용자 — 열람 근거가 없으면 빈 목록(200). */
+    @GetMapping("/me/it-cases")
+    public Map<String, Object> myCases(HttpServletRequest req, HttpServletResponse res) {
+        SysUser me = guard.requireActiveUser(req);
+        res.setHeader("Cache-Control", "no-store");
+        Map<String, Object> out = run(req, null, ItAssignService.ACT_VIEW, ItAssignUiIds.forList(req), () -> service.myCases(me));
+        req.setAttribute(AccessLogInterceptor.DETAIL, "it cases n=" + ((List<?>) out.get("items")).size());
+        return out;
     }
 
     /**

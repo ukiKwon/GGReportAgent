@@ -337,6 +337,68 @@ public class ItAssignApiTest {
         }
     }
 
+    // ── 내 건 목록 /me/it-cases ─────────────────────────────────────
+
+    private JsonNode myCases(String emp) throws Exception {
+        MvcResult r = getAs("/me/it-cases", emp);
+        assertEquals(r.getResponse().getContentAsString(), 200, r.getResponse().getStatus());
+        assertEquals("no-store", r.getResponse().getHeader("Cache-Control"));
+        JsonNode b = json(r);
+        assertEquals(set("items"), keys(b));
+        return b.path("items");
+    }
+
+    @Test
+    public void 내_건_목록은_배정된_IT_팀장_부장_본부장에게_근거와_함께_나온다() throws Exception {
+        assignIt();
+        JsonNode mine = myCases(IT);
+        assertEquals(1, mine.size());
+        assertEquals(set("bid_case_id", "institution_name", "state_name", "basis", "assigned_at"), keys(mine.get(0)));
+        assertEquals(bid, mine.get(0).path("bid_case_id").asText());
+        assertEquals("IT_ASSIGNEE", mine.get(0).path("basis").asText());
+        assertEquals("IT_LEAD_TEAM", myCases(IT_LEAD).get(0).path("basis").asText());
+        assertEquals("IT_HEAD_DEPT", myCases(IT_HEAD).get(0).path("basis").asText());
+        assertEquals("IT_EXEC_SCOPE", myCases(EXEC).get(0).path("basis").asText());
+        String raw = getAs("/me/it-cases", IT).getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertFalse("사번은 싣지 않는다", raw.contains("emp_no") || raw.contains(IT) || raw.contains(SALES));
+    }
+
+    @Test
+    public void 내_건_목록은_배정_없는_IT_다른_팀장_영업_대표에게_빈_목록() throws Exception {
+        assignIt();
+        assertEquals(0, myCases(ADMIN).size());           // 같은 팀 IT 지만 배정 아님
+        assertEquals(0, myCases(IT_OTHER).size());
+        assertEquals(0, myCases(IT_LEAD_OTHER).size());   // 다른 팀 IT 팀장
+        assertEquals(0, myCases(SALES).size());
+        assertEquals(0, myCases(HEAD).size());
+        assertEquals(0, myCases(CEO).size());
+        assertEquals(401, mockMvc.perform(get("/me/it-cases")).andReturn().getResponse().getStatus());
+    }
+
+    @Test
+    public void 내_건_목록은_해제_종료_깨짐에서_비고_접근_이력에_사번이_없다() throws Exception {
+        assignIt();
+        assertEquals(1, myCases(IT).size());
+        List<String> details = jdbc.queryForList("SELECT DETAIL FROM ACCESS_LOG WHERE REQ_PATH LIKE '%it-cases%'", String.class);
+        for (String d : details) {
+            assertTrue(d, d == null || !d.contains(IT));
+        }
+        jdbc.update("UPDATE BID_PREP SET STATE_CD = 'CANCELLED' WHERE BID_CASE_ID = ?", bid);
+        flushCache();
+        assertEquals(0, myCases(IT).size());
+        assertEquals(0, myCases(IT_LEAD).size());
+        jdbc.update("UPDATE BID_PREP SET STATE_CD = 'IN_PROGRESS' WHERE BID_CASE_ID = ?", bid);
+        flushCache();
+        assertEquals(1, myCases(IT).size());
+        assertEquals(200, deleteAs("/bidcases/" + bid + "/it-assignees/" + IT, SALES).getResponse().getStatus());
+        assertEquals(0, myCases(IT).size());
+        assertEquals(0, myCases(IT_LEAD).size());
+        assignIt();
+        jdbc.update("UPDATE ORG_UNIT SET ENABLED = 0 WHERE UNIT_LEVEL = 'DEPT'");
+        flushCache();
+        assertEquals(0, myCases(IT).size());
+    }
+
     // ── 해제: 즉시 닫힘 ─────────────────────────────────────────────
 
     @Test
