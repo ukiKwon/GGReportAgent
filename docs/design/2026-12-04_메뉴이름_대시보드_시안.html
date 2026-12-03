@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시안 — 메뉴 이름 '대시보드' (2026-12-04)</title>
+<style>
+:root { --bg:#d9dee5; --panel:#ffffff; --panel2:#f6f7f9; --line:#9aa3ad; --line-strong:#4f5963;
+        --fg:#1e2124; --muted:#464c53; --accent-color:#0b50d0; --green:#1d6f3a; --red:#bd2c0f;
+        --r-lg:6px; --r:4px; --r-sm:2px;
+        --font-text:"KB Text","Malgun Gothic","Segoe UI",sans-serif;
+        --font-display:"KB Display","KB Text","Malgun Gothic","Segoe UI",sans-serif; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.5 var(--font-text); }
+.mock-banner { background:var(--fg); color:#fff; padding:12px 20px; font-size:14px; }
+.mock-banner b { font-size:16px; margin-right:12px; }
+main { max-width:1120px; margin:0 auto; padding:20px; display:flex; flex-direction:column; gap:20px; }
+h1 { font:700 16px/1.4 var(--font-display); margin:0; }
+h2 { font:700 16px/1.4 var(--font-display); margin:0 0 12px; }
+.panel { background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r-lg); padding:16px 20px; }
+.lede { margin:4px 0 0; color:var(--muted); }
+.pair { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.col-h { font-size:14px; font-weight:700; margin:0 0 8px; color:var(--muted); }
+.col-h.after { color:var(--fg); }
+/* 사이드바 — frontend/index.html 145-185 값 그대로 */
+.side { background:var(--panel2); border:1px solid var(--line); border-radius:var(--r); padding:12px; width:248px; }
+.nav-cat { font:700 16px/1.4 var(--font-display); padding:9px 10px; color:var(--accent-color); }
+.nav-items { margin:0 0 6px 8px; padding-left:8px; border-left:1px solid var(--line); }
+.nav-sub { font-size:14px; color:var(--muted); padding:6px 10px 2px; }
+.nav-sub.has-active { color:var(--fg); }
+.nav-item { font-size:16px; padding:7px 10px; border-radius:var(--r); color:var(--muted); }
+.nav-item.active { background:var(--panel); box-shadow:inset 3px 0 0 var(--accent-color); color:var(--fg); font-weight:700; }
+.changed { outline:2px dashed var(--green); outline-offset:2px; }
+/* 화면 머리 */
+.crumb { font-size:14px; color:var(--muted); margin-bottom:8px; }
+.titlebar { font-size:14px; background:var(--panel2); border:1px solid var(--line); border-radius:var(--r); padding:12px; margin-bottom:12px; }
+.tm-head b { font:700 16px/1.4 var(--font-display); }
+.dg-hint { font-size:14px; color:var(--muted); }
+.backbtn { display:inline-block; margin-top:12px; font-size:14px; border:1px solid var(--line-strong); border-radius:var(--r); padding:6px 12px; background:var(--panel); }
+/* 범위 */
+.scopes { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+.scope { border:1px solid var(--line-strong); border-radius:var(--r-lg); padding:16px; background:var(--panel); display:flex; flex-direction:column; gap:8px; }
+.scope.rec { box-shadow:inset 0 0 0 2px var(--accent-color); }
+.scope h3 { font:700 16px/1.4 var(--font-display); margin:0; display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
+.tag { font-size:14px; font-weight:700; border-radius:var(--r-sm); padding:2px 8px; white-space:nowrap; }
+.tag.rec { background:var(--accent-color); color:#fff; }
+.tag.warn { border:1px solid var(--red); color:var(--red); }
+.scope ul { margin:0; padding-left:18px; }
+.scope li { margin:2px 0; }
+.old { color:var(--muted); text-decoration:line-through; }
+.msg { background:var(--panel2); border:1px solid var(--line); border-radius:var(--r); padding:12px; font-size:14px; }
+.note { font-size:14px; color:var(--muted); margin:0; }
+@media (max-width:880px) { .pair, .scopes { grid-template-columns:1fr; } .side { width:100%; } }
+</style>
+</head>
+<body>
+<div class="mock-banner" role="note"><b>시안 — 실제 화면 아님</b>메뉴 이름 '제안 준비 현황' → '대시보드' 비교용. 칸·단계·범례는 바꾸지 않습니다.</div>
+<main>
+<section class="panel">
+  <h1>영업 추진 준비 › 대시보드</h1>
+  <p class="lede">메뉴 이름만 바뀝니다. 화면 주소(#/proposal-prep)·권한·표의 칸은 그대로입니다. 초록 점선이 바뀌는 곳입니다.</p>
+</section>
+
+<section class="panel" aria-labelledby="h-side">
+  <h2 id="h-side">사이드바</h2>
+  <div class="pair">
+    <div>
+      <p class="col-h">지금</p>
+      <nav class="side" aria-label="지금 메뉴">
+        <div class="nav-cat">영업 추진 준비</div>
+        <div class="nav-items">
+          <div class="nav-sub has-active">제안 준비</div>
+          <div class="nav-item active">제안 준비 현황</div>
+          <div class="nav-sub">연관 업무</div>
+          <div class="nav-item">이사회 자료 작성</div>
+        </div>
+      </nav>
+    </div>
+    <div>
+      <p class="col-h after">바꾼 뒤</p>
+      <nav class="side" aria-label="바꾼 뒤 메뉴">
+        <div class="nav-cat">영업 추진 준비</div>
+        <div class="nav-items">
+          <div class="nav-sub has-active">제안 준비</div>
+          <div class="nav-item active changed">대시보드</div>
+          <div class="nav-sub">연관 업무</div>
+          <div class="nav-item">이사회 자료 작성</div>
+        </div>
+      </nav>
+    </div>
+  </div>
+</section>
+
+<section class="panel" aria-labelledby="h-head">
+  <h2 id="h-head">화면 머리 · 브라우저 제목 · 돌아가기</h2>
+  <div class="pair">
+    <div>
+      <p class="col-h">지금</p>
+      <div class="titlebar">브라우저 탭: 제안 준비 현황 - 기관영업지원 시스템</div>
+      <div class="tm-head"><b>제안 준비 현황</b> <span class="dg-hint">— 제안 확정한 기관의 준비 진행을 칸마다 봅니다. 담당 기관의 칸을 눌러 체크하세요.</span></div>
+      <span class="backbtn">← 제안 준비 현황으로</span>
+    </div>
+    <div>
+      <p class="col-h after">바꾼 뒤</p>
+      <div class="titlebar changed">브라우저 탭: 대시보드 - 기관영업지원 시스템</div>
+      <div class="tm-head"><b class="changed">대시보드</b> <span class="dg-hint">— 제안 확정한 기관의 준비 진행을 칸마다 봅니다. 담당 기관의 칸을 눌러 체크하세요.</span></div>
+      <span class="backbtn changed">← 대시보드로</span>
+    </div>
+  </div>
+</section>
+
+<section class="panel" aria-labelledby="h-scope">
+  <h2 id="h-scope">어디까지 바꿀까</h2>
+  <div class="scopes">
+    <article class="scope">
+      <h3>(가) 메뉴 이름만 <span class="tag warn">이름이 둘</span></h3>
+      <ul><li>사이드바만 '대시보드'</li><li>눌러 들어가면 머리글은 '제안 준비 현황'</li></ul>
+      <div class="msg">다른 화면 안내: 메뉴의 [영업 추진 준비 › <span class="old">제안 준비 현황</span>]에서 여세요. → 없는 메뉴를 가리킴</div>
+    </article>
+    <article class="scope">
+      <h3>(나) 메뉴 + 이 화면 <span class="tag warn">안내가 어긋남</span></h3>
+      <ul><li>메뉴·머리글·브라우저 탭·돌아가기 버튼</li><li>입찰 현황판 등의 안내 문장과 알림은 옛 이름</li></ul>
+      <div class="msg">알림: '…담당자로 지정했습니다. <span class="old">제안 준비 현황</span>에서 확인하세요.'</div>
+    </article>
+    <article class="scope rec">
+      <h3>(다) 모두 <span class="tag rec">권장</span></h3>
+      <ul><li>(나) + 다른 화면 안내 약 10곳, 상세 안 문장, 새 알림, 서비스 소개</li><li>이미 받은 알림은 옛 이름 그대로 둠</li></ul>
+      <div class="msg">메뉴의 [영업 추진 준비 › 대시보드]에서 여세요.<br>고르는 즉시 저장되고 대시보드 표에도 보입니다.</div>
+    </article>
+  </div>
+  <p class="note" style="margin-top:12px">권장 이유: 안내 문장이 메뉴 경로를 글자 그대로 알려 주므로, 메뉴만 바꾸면 길 안내가 틀린 곳을 가리킵니다.</p>
+</section>
+</main>
+</body>
+</html>
