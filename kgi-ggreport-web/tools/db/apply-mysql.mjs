@@ -29,6 +29,9 @@ const USAGE = `사용법: node apply-mysql.mjs [옵션]
   --db <DB 이름>       기본 ggreportdb
   --mysql <경로>       mysql 실행 파일(PATH에 없을 때). 예: --mysql "C:\\mysql\\bin\\mysql.exe"
   --dir <폴더>         SQL 폴더(기본: 이 저장소의 src/main/resources/db/mysql)
+  --check-checksum <번호>
+                       지정한 SQL 파일의 checksum과 DB 기록 비교
+                        (예: --check-checksum 060)  
   --help
 
 비밀번호는 한 번만 묻고(입력 숨김), 실행 중에만 존재하는 임시 옵션 파일(--defaults-extra-file)로
@@ -150,10 +153,57 @@ export function planMigrations(files, applied) {
   const orphans = [...applied.keys()].filter((v) => !have.has(v)).sort();
   return { pending, done, mismatched, orphans };
 }
+/**
+ * (GPT_CODE)특정 SQL 파일의 checksum과 DB 기록 비교
+ *
+ * 결과:
+ * - MATCH: checksum 일치
+ * - MISMATCH: checksum 불일치
+ * - NOT_APPLIED: DB 적용 기록 없음
+ */
+export function compareChecksum(file, applied) {
+  const version = file.version;
+  const record = applied.get(version);
 
+  if (!record) {
+    return {
+      status: 'NOT_APPLIED',
+      file: file.name,
+      current: file.sha,
+      recorded: null
+    };
+  }
+
+  if (record.file_name !== file.name) {
+    return {
+      status: 'MISMATCH',
+      file: file.name,
+      current: file.sha,
+      recorded: record.checksum,
+      recordedFile: record.file_name
+    };
+  }
+
+  if (record.checksum !== file.sha) {
+    return {
+      status: 'MISMATCH',
+      file: file.name,
+      current: file.sha,
+      recorded: record.checksum,
+      recordedFile: record.file_name
+    };
+  }
+
+  return {
+    status: 'MATCH',
+    file: file.name,
+    current: file.sha,
+    recorded: record.checksum
+  };
+}
 export function parseArgs(argv) {
   const o = { host: 'localhost', port: '3306', user: 'root', db: 'ggreportdb', mysql: 'mysql',
-    dir: null, status: false, dryRun: false, baseline: null, markApplied: null, help: false };
+    dir: null, status: false, dryRun: false, baseline: null, markApplied: null, checkChecksum: null, help: false };
   const val = (i, flag) => {
     if (i + 1 >= argv.length || argv[i + 1].startsWith('--')) throw new Error(`${flag} 뒤에 값이 필요합니다`);
     return argv[i + 1];
@@ -180,6 +230,14 @@ export function parseArgs(argv) {
         if (vs.some((v) => !v)) throw new Error('--mark-applied 값은 쉼표로 구분한 1~3자리 숫자여야 합니다 (예: 033,036,038)');
         o.markApplied = [...new Set(vs)].sort(); break;
       }
+      case '--check-checksum': {
+        const v = normalizeVersion(val(i++, a));
+
+        if (!v) throw new Error('--check-checksum 값은 1~3자리 숫자여야 합니다.(에: 060)');
+
+        o.checkChecksum = v;
+        break;
+      }
       default: throw new Error(`알 수 없는 옵션: ${a}`);
     }
   }
@@ -187,7 +245,7 @@ export function parseArgs(argv) {
   if (!/^\d{1,5}$/.test(o.port)) throw new Error('--port 는 숫자여야 합니다');
   if (!/^[A-Za-z0-9._-]+$/.test(o.user)) throw new Error('--user 형식이 올바르지 않습니다');
   if (!/^[A-Za-z0-9_]+$/.test(o.db)) throw new Error('--db 형식이 올바르지 않습니다');
-  if (o.status && (o.baseline || o.dryRun || o.markApplied)) throw new Error('--status 는 다른 동작 옵션과 함께 쓸 수 없습니다');
+  if (o.checkChecksum &&(o.status && (o.baseline || o.dryRun || o.markApplied))) throw new Error('--status 는 다른 동작 옵션과 함께 쓸 수 없습니다');
   if (o.baseline && o.markApplied) throw new Error('--baseline 과 --mark-applied 는 함께 쓸 수 없습니다');
   if (o.baseline && o.dryRun) throw new Error('--baseline 과 --dry-run 은 함께 쓸 수 없습니다');
   return o;
@@ -411,6 +469,8 @@ export async function main(argv) {
     const applied = await loadApplied(cfg);
     const plan = planMigrations(files, applied);
 
+    if (opt.checkChecksum) {return await doCheckChecksum(files, applied, opt);}
+
     if (opt.status) { printStatus(files, applied, plan); return plan.mismatched.length ? 2 : 0; }
 
     if (plan.mismatched.length) {
@@ -510,7 +570,48 @@ async function doBaseline(cfg, files, applied, opt) {
   console.log('기록했습니다. 이후 새 파일만 적용됩니다.');
   return 0;
 }
+/**
+ * (GPT_CODE)지정된 SQL 파일의 checksum을 DB 기록과 비교
+ */
+async function doCheckChecksum(files, applied, opt) {
+  const file = files.find(
+    (f) => f.version === opt.checkChecksum
+  );
 
+  if (!file) {
+    console.error(
+      `오류: 지정한 마이그레이션 번호의 SQL 파일을 찾을 수 없습니다: ${opt.checkChecksum}`
+    );
+    return 2;
+  }
+
+  const result = compareChecksum(file, applied);
+
+  console.log('\n========== CHECKSUM 확인 ==========');
+  console.log(`파일명       : ${result.file}`);
+  console.log(`현재 checksum: ${result.current}`);
+
+  if (result.status === 'NOT_APPLIED') {
+    console.log('DB checksum  : 기록 없음');
+    console.log('결과         : DB에 적용 기록이 없습니다.');
+    return 2;
+  }
+
+  console.log(`DB checksum  : ${result.recorded}`);
+
+  if (result.status === 'MATCH') {
+    console.log('결과         : 일치 (정상)');
+    return 0;
+  }
+
+  console.log('결과         : 불일치 (파일 변경됨)');
+
+  if (result.recordedFile !== result.file) {
+    console.log(`DB 파일명    : ${result.recordedFile}`);
+  }
+
+  return 2;
+}
 function printStatus(files, applied, plan) {
   const bad = new Set(plan.mismatched.map((f) => f.version));
   console.log('번호  파일                                   상태      적용 시각            적용자');
