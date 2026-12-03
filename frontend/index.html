@@ -1619,9 +1619,8 @@
   .pb-legend .sw-pre { display:inline-block; width:14px; height:14px; margin-right:4px; vertical-align:-3px; box-sizing:border-box;
     border:1px solid var(--line-strong); border-radius:var(--r);
     background:repeating-linear-gradient(45deg, color-mix(in srgb, var(--muted) 14%, transparent) 0 2px, transparent 2px 4px); }
-  #pb-info { flex:none; min-height:32px; box-sizing:border-box; display:flex; align-items:center; gap:6px 16px; flex-wrap:wrap; padding:6px 12px; font-size:14px; color:var(--muted);
-    background:var(--panel2); border:1px solid var(--line); border-radius:var(--r); }
-  #pb-info b { color:var(--fg); font-weight:700; } #pb-info .m { font-family:var(--mono); color:var(--fg); }
+  #pb-legend { flex:none; }
+  .pb-legend .pb-lh { color:var(--fg); font-weight:700; }   /* 표 아래 범례 머리말 '표시' */
   .pb-menu .mh b { display:block; color:var(--fg); }
   .pb-menu button { justify-content:flex-start; }
   .pb-menu button .kk { margin-left:auto; font:400 14px var(--mono); color:var(--muted); }
@@ -1657,6 +1656,7 @@
   .ts-step-title { margin:0; font-size:16px; font-weight:700; letter-spacing:-.01em; }
   .ts-facts { display:flex; flex-wrap:wrap; gap:4px 16px; margin:0; font-size:15px; }
   .ts-facts dt { color:var(--muted); font-size:14px; } .ts-facts dd { margin:0 0 0 4px; } .ts-facts .m { font-family:var(--mono); }
+  .ts-facts .ts-cell { min-width:0; justify-content:flex-start; }   /* 제안서 단계 dd 안 상태 글자는 108px 가운데로 퍼지지 않게 */
   .ts-facts > div { display:flex; align-items:baseline; } .ts-facts dd:first-child { margin-left:0; }   /* 보조: 라벨 없는 줄('아직 체크하지 않았습니다.') */
   .ts-note { margin:0; font-size:14px; color:var(--muted); }   /* 보조 */
   .ts-acts { display:flex; flex-wrap:wrap; gap:8px; }   /* 보조 */
@@ -1664,7 +1664,7 @@
   .ts-subs li { display:grid; grid-template-columns:96px auto minmax(0,1fr); align-items:center; gap:10px; }
   .ts-markrow { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
   .ts-marks { display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px; }
-  .ts-mk { display:inline-flex; align-items:center; gap:4px; min-height:30px; padding:4px 10px; font:inherit; font-size:15px; color:var(--fg);
+  .ts-mk { display:inline-flex; align-items:center; justify-content:center; min-width:108px; gap:4px; min-height:30px; padding:4px 10px; font:inherit; font-size:15px; color:var(--fg);
     background:var(--panel); border:1px solid var(--line); border-radius:var(--r); cursor:pointer; }
   .ts-mk:hover { background:var(--bg); }
   .ts-mk[aria-pressed="true"] { border-color:var(--accent-color); box-shadow:inset 0 0 0 1px var(--accent-color); font-weight:700; }
@@ -1727,7 +1727,7 @@
   .ts-doc ul, .ts-doc-l { margin:0; padding-left:16px; } .ts-doc-l { margin-bottom:8px; font-size:15px; }
   .ts-doc-y th { width:auto; } .ts-doc .m { font-family:var(--mono); text-align:right; vertical-align:middle; }   /* MMDA 연평잔·자금수익 = 금액 열이라 오른쪽 유지(preptask.js:538) */
   .ts-doc-h { margin:8px 0 4px; font-size:14px; font-weight:700; color:var(--muted); }
-  .ts-cell { display:inline-flex; align-items:center; gap:4px; }
+  .ts-cell { display:inline-flex; align-items:center; justify-content:center; min-width:108px; gap:4px; }
   /* 제출서류 단계(SUBMIT_DOCS, NEXT 133 · 사용자 11-29·12-01 시안 C + D2). 동작 칸 없음 · 줄 두 번 누르기 = 수정 창. 새 변수 0, 새 색 0 (design-reviewer 2026-12-03_0018_a90671f8 6-3) */
   .ts-sec.sd { gap:12px; padding-top:16px; }
   .sd-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; }
@@ -4031,9 +4031,6 @@
 :where(#landing-view) .ld-pb-mi{display:flex;align-items:center;gap:8px;height:32px;padding:0 12px;font-size:13px}
 :where(#landing-view) .ld-pb-k{margin-left:auto;font:12px/1 var(--ld-mono);color:var(--ld-muted)}
 :where(#landing-view) .ld-pb-g0{flex:none;width:12px;height:12px}
-:where(#landing-view) .ld-pb-info{position:absolute;left:16px;right:16px;bottom:16px;display:grid;align-items:center;height:36px;padding:0 12px;background:#fff;border:1px solid var(--ld-line);border-radius:var(--ld-r);font-size:13px;color:var(--ld-muted)}
-:where(#landing-view) .ld-pb-info>span>span{margin-right:16px}
-:where(#landing-view) .ld-pb-info b{color:var(--ld-ink)}
 :where(#landing-view).ld-anim [data-scene="prep"] .ld-pb-c{transition:background-color 200ms linear,box-shadow 150ms linear}
 :where(#landing-view).ld-anim [data-scene="prep"][data-step="play"]:not([data-on~="sv1"]) .ld-pb-c[data-c="1"],
 :where(#landing-view).ld-anim [data-scene="prep"][data-step="play"]:not([data-on~="sv2"]) .ld-pb-c[data-c="2"]{background:#fff}
@@ -4862,15 +4859,10 @@ review, the verdict, and DESIGN.md
                       <span class="ld-pb-mi"><svg class="ld-g is-na" viewBox="0 0 12 12"><path d="M3 6h6"/></svg>대상 아님<span class="ld-pb-k">3</span></span>
                       <span class="ld-pb-mi"><i class="ld-pb-g0"></i>시작 전(빈칸)<span class="ld-pb-k">4</span></span>
                     </div>
-                    <p class="ld-stk ld-pb-info">
-                      <span data-out="sv1">칸을 고르면 체크한 날과 사람이 여기에 보입니다.</span>
-                      <span data-in="sv1" data-out="sv2"><span>칸 <b>PT</b></span><span>표시 <b>완료</b></span><span>체크한 날 <b class="ld-m">2026-11-27</b></span><span>체크한 사람 <b>김예시</b></span></span>
-                      <span data-fade="sv2"><span>칸 <b>결과발표</b></span><span>표시 <b>진행</b></span><span>체크한 날 <b class="ld-m">2026-11-27</b></span><span>체크한 사람 <b>김예시</b></span></span>
-                    </p>
                     <span class="ld-ptr"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M2 1.5V14.5L5.4 11.4 7.7 16.5 10 15.5 7.7 10.4H12.5Z" fill="#1e2124" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/></svg></span>
                   </div>
                 </div>
-                <figcaption>이 묶음의 칸은 따로 쓰는 화면 없이 이 표에서 담당 영업이 체크합니다. 체크한 날은 저장한 날로 자동 기록됩니다.<span class="sr-only"> 제안 준비 현황 예시 화면(가상 자료). 담당 영업이 가나시청 줄의 PT 칸을 눌러 '완료'를, 결과발표 칸을 눌러 '진행'을 골랐다. 두 칸에 체크한 날 11-27이 저절로 적혔고, 아래 줄에 '칸 결과발표, 표시 진행, 체크한 날 2026-11-27, 체크한 사람 김예시'가 보인다. PT·결과발표·우선협상 열 머리 위의 진회색 줄이 이 묶음의 칸을 표시한다.</span></figcaption>
+                <figcaption>이 묶음의 칸은 따로 쓰는 화면 없이 이 표에서 담당 영업이 체크합니다. 체크한 날은 저장한 날로 자동 기록됩니다.<span class="sr-only"> 제안 준비 현황 예시 화면(가상 자료). 담당 영업이 가나시청 줄의 PT 칸을 눌러 '완료'를, 결과발표 칸을 눌러 '진행'을 골랐다. 두 칸에 체크한 날 11-27이 저절로 적혔고, 칸에 마우스를 올리면 체크한 날과 사람(2026-11-27, 김예시)이 말풍선으로 보인다. PT·결과발표·우선협상 열 머리 위의 진회색 줄이 이 묶음의 칸을 표시한다.</span></figcaption>
               </figure>
               <dl class="ld-gdl">
                 <div><dt>체크로 관리</dt><dd>PT, 결과발표, 우선협상</dd></div>
@@ -5242,11 +5234,10 @@ review, the verdict, and DESIGN.md
           <button type="button" id="pb-refresh">새로 고침</button></span>
       </div>
       <p id="pb-scope-note" class="pb-legend" hidden>팀 작업에는 우리 팀이 담당이거나 우리 팀원이 시작한 기관이 나옵니다. 그 밖의 담당 미정 기관은 부서 작업에서 봅니다.</p>
-      <p class="pb-legend" id="pb-legend"></p>
       <p id="pb-ro" class="pb-legend" hidden>지금 계정이 담당한 기관이 없어 보기만 합니다. 체크는 각 기관의 담당 영업이 합니다.</p>
       <div id="pb-err" class="ap-err" role="alert"></div>
       <div class="pb-scroll" id="pb-scroll"></div>
-      <div id="pb-info" aria-hidden="true">칸을 고르면 체크한 날과 사람이 여기에 보입니다.</div>
+      <p class="pb-legend" id="pb-legend"></p>
       <div id="pb-live" class="sr-only" role="status"></div>
     </section>
     <div id="pp-wrap" hidden>

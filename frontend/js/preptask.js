@@ -641,7 +641,7 @@
   // ── 본문 조각 ────────────────────────────────────────────────────
   function note(text) { return text ? '<p class="ts-note">' + esc(text) + '</p>' : ''; }
   function stateSpan(c) {
-    return '<span class="ts-cell">' + (pb.glyphSvg(c.glyph) || '<span class="pb-g"></span>') + '<span>' + esc(c.name) + '</span></span>';
+    return '<span class="ts-cell">' + pb.glyphSvg(c.glyph) + '<span>' + esc(c.name) + '</span></span>';
   }
   function lastLine(c) {
     return c.mark !== 'NONE' && c.date ? T.lastCheck(c.date, c.by) : pb.T.infoNoCheck;
@@ -654,7 +654,7 @@
       .filter(function (k) { return MARK_CODES.indexOf(k) >= 0 && (cd === 'RESULT' || (k !== 'WON' && k !== 'LOST')); });
     return '<div class="ts-marks" role="group" aria-label="' + esc(label + ' 상태') + '">' + order.map(function (k) {
       return '<button type="button" class="ts-mk" data-act="mark" data-col="' + esc(cd) + '" data-mk="' + k + '" aria-pressed="' + (k === c.mark ? 'true' : 'false') + '"' +
-        (x.busy ? ' aria-disabled="true"' : '') + '>' + (pb.glyphSvg(pb.glyphKind(k)) || '<span class="pb-g"></span>') + '<span>' + esc(pb.markName(marks, k)) + '</span></button>';
+        (x.busy ? ' aria-disabled="true"' : '') + '>' + pb.glyphSvg(pb.glyphKind(k)) + '<span>' + esc(pb.markName(marks, k)) + '</span></button>';
     }).join('') + (x.busy ? '<span class="ts-saving">' + esc(T.saving) + '</span>' : '') + '</div>';
   };
   function markBlock(m, s, gate) {

@@ -339,6 +339,19 @@ test('bodyHtml 손 칸: 상태 단추 4개(눌린 값 하나)·마지막 체크�
   assert.ok(/data-act="ts-prev">이전: 수익성분석</.test(h) && /data-act="ts-next">다음: 출연금심의위원회\(사업부\)</.test(h));
 });
 
+test('상태 단추·읽기 전용 글자: 글리프 없는 상태에 빈 자리 span 없음, 단추·글자 min-width 108px 가운데', function () {
+  const btns = pt.marksHtml('RESULT', '결과발표', { mark: 'WON', glyph: '', name: '선정' }, MARKS, { can: true });
+  assert.ok(btns.indexOf('class="pb-g"') < 0 && btns.indexOf('<span class="pb-g">') < 0, '빈 자리 span 없음');
+  assert.ok(/<button[^>]*data-mk="NONE"[^>]*><span>시작 전<\/span><\/button>/.test(btns), '글리프 없는 단추는 글자만');
+  assert.ok(/<button[^>]*data-mk="NA"[^>]*><svg class="pb-g na"/.test(btns), '글리프 있는 단추는 그대로');
+  const ro = pt.marksHtml('RESULT', '결과발표', { mark: 'WON', glyph: '', name: '선정' }, MARKS, { can: false });
+  assert.strictEqual(ro, '<span class="ts-cell"><span>선정</span></span>');
+  assert.ok(SRC.indexOf('<span class="pb-g"></span>') < 0);
+  assert.ok(/\.ts-mk \{[^}]*justify-content:center;[^}]*min-width:108px;/.test(HTML));
+  assert.ok(/\.ts-cell \{[^}]*justify-content:center;[^}]*min-width:108px;/.test(HTML));
+  assert.ok(/\.ts-facts \.ts-cell \{ min-width:0; justify-content:flex-start; \}/.test(HTML), '제안서 단계 dd 안은 퍼지지 않음');
+});
+
 test('bodyHtml 손 칸: 체크할 수 없으면 단추 없이 값과 이유만, 저장 중이면 단추가 잠긴다', function () {
   const ro = pt.bodyHtml(model(view('IN_PROGRESS'), idxOf('FIN_COMMITTEE'), { row: row({ can_check: false }) }));
   assert.ok(!/data-act="mark"/.test(ro));

@@ -412,9 +412,33 @@ test('infoParts: 이름 칸·손 칸·빈 칸·자동·공고·바꿀 수 없는
   assert.strictEqual(nt.tail, '— 공고 판정에서 가져옵니다.');
 });
 
-test('infoHtml: 서버 값은 이스케이프', function () {
-  const html = pb.infoHtml({ parts: [{ l: '체크한 사람', v: '<b onclick=x>' }, { l: '체크한 날', v: '2026-11-20', mono: true }], tail: '<i>' });
-  assert.ok(html.indexOf('<b onclick') < 0 && html.indexOf('&lt;b onclick=x&gt;') > 0 && html.indexOf('<b class="m">2026-11-20</b>') > 0 && html.indexOf('&lt;i&gt;') > 0);
+test('infoText: 칸 말풍선 한 줄 — 상태·예정일·금고·체크한 사람·못 하는 이유, 서버 값은 title에서 이스케이프', function () {
+  const r = row({ bid_expected_date: '2027-03-10', current_banks: [{ bank_name: '국민은행' }, { bank_name: '신한은행' }] });
+  assert.strictEqual(pb.infoText(r, null, null, MARKS), '청주시 · 상태 사전준비 중 · 입찰 예정일(추정) 2027-03-10 · 현재 금고 국민은행, 신한은행');
+  assert.ok(pb.infoText(row({ can_view: false }), null, null, MARKS).indexOf(pb.T.infoNoView) > 0);
+  const done = pb.infoText(row({ can_check: false }), infoOf('PT'), { mark_cd: 'DONE', marked_on: '2026-11-20', by_name: '김영업' }, MARKS);
+  assert.ok(done.indexOf('체크한 사람 김영업') > 0 && done.indexOf('체크한 날 2026-11-20') > 0 && done.indexOf('체크는 이 기관의 담당 영업만 합니다.') > 0, done);
+  assert.ok(pb.infoText(r, infoOf('PT'), { mark_cd: 'NONE' }, MARKS).indexOf('아직 체크하지 않았습니다.') > 0);
+  // 칸 마크업: 담당 아닌 사람(읽기 전용 칸)도 title에 체크한 사람 이름이 있다(규칙 21행). 이름·칸에도 title.
+  const info = infoOf('PT');
+  const td = pb.cellHtml({ info: info, row: row({ can_check: false }), cell: { mark_cd: 'DONE', marked_on: '2026-11-20', by_name: '김영업' }, marks: MARKS, today: '2026-12-01', r: 0, c: 1 });
+  assert.ok(/ title="[^"]*체크한 사람 김영업[^"]*"/.test(td), td);
+  const th = pb.rowHtml({ row: r, infos: [info], marks: MARKS, today: '2026-12-01', r: 0 });
+  assert.ok(/<th scope="row"[^>]* title="청주시 · 상태 사전준비 중 · 입찰 예정일\(추정\) 2027-03-10 · 현재 금고 국민은행, 신한은행"/.test(th), th);
+  const evil = pb.cellHtml({ info: info, row: row(), cell: { mark_cd: 'DONE', marked_on: '2026-11-20', by_name: '"><i>' }, marks: MARKS, today: '2026-12-01', r: 0, c: 1 });
+  assert.ok(evil.indexOf('<i>') < 0 && evil.indexOf('&lt;i&gt;') > 0);
+  // aria-label에는 이미 있던 내용만 — 말풍선 문장을 낭독에 덧붙이지 않는다
+  assert.ok(td.indexOf('aria-label="' + pb.cellAria(row({ can_check: false }), info, { mark_cd: 'DONE', marked_on: '2026-11-20', by_name: '김영업' }, MARKS, '2026-12-01') + '"') > 0);
+});
+
+test('현황 표 아래 범례: #pb-info 없음, 범례는 표 상자 뒤, 머리말 \'표시\', 소스에 paintInfo 없음', function () {
+  assert.ok(HTML.indexOf('id="pb-info"') < 0 && HTML.indexOf('#pb-info') < 0, '기관 상태정보 줄 삭제');
+  assert.ok(SRC.indexOf('paintInfo') < 0 && SRC.indexOf('infoHtml') < 0 && SRC.indexOf('infoStart') < 0);
+  const iScroll = HTML.indexOf('id="pb-scroll"'), iLegend = HTML.indexOf('id="pb-legend"');
+  assert.ok(iScroll > 0 && iLegend > iScroll, '범례는 #pb-scroll 뒤');
+  assert.ok(HTML.indexOf('id="pb-scope-note"') < iScroll && HTML.indexOf('id="pb-ro"') < iScroll, '안내 줄·읽기 전용 안내는 표 위');
+  assert.ok(pb.legendHtml().indexOf('<span class="pb-lh">표시</span>') === 0);
+  assert.ok(/\.pb-legend \.pb-lh \{[^}]*color:var\(--fg\);[^}]*font-weight:700;/.test(HTML));
 });
 
 test('menuHtml: 4가지 값(키 1~4)·현재 값 aria-checked·마지막 체크 줄', function () {
@@ -553,11 +577,11 @@ test('S3a result_recheck: 옛 완료·진행이 남은 결과발표 칸에만 \'
   assert.strictEqual(m.glyph, 'prog');
   const h = pb.cellHtml({ info: info28('RESULT'), row: rc, cell: { mark_cd: 'IN_PROGRESS', marked_on: '2026-11-10', by_name: '김영업' }, marks: merged, today: '2026-11-23', r: 0, c: 15 });
   assert.ok(h.indexOf('<span class="pb-rc">추가확인</span>') > 0);
-  assert.ok(h.indexOf('title="추가 확인 필요 — 선정·탈락을 골라 주세요"') > 0);
+  assert.ok(/ title="[^"]*추가 확인 필요 — 선정·탈락을 골라 주세요[^"]*"/.test(h));
   assert.ok(h.indexOf('data-mk=') < 0 || h.indexOf('data-mk="IN_PROGRESS"') < 0, '칸 색(data-mk) 없음');
   assert.ok(/aria-label="청주시 결과발표: 진행, [^"]*추가 확인 필요 — 선정·탈락을 골라 주세요"/.test(h));
   const ro = pb.cellHtml({ info: info28('RESULT'), row: row({ result_recheck: true, can_check: false }), cell: { mark_cd: 'DONE' }, marks: merged, today: '', r: 0, c: 15 });
-  assert.ok(ro.indexOf('>추가확인<') > 0 && ro.indexOf('title="추가 확인 필요 — 선정·탈락을 골라 주세요"') > 0 && ro.indexOf('<button') < 0, '읽기 전용 칸에도 알림');
+  assert.ok(ro.indexOf('>추가확인<') > 0 && / title="[^"]*추가 확인 필요 — 선정·탈락을 골라 주세요[^"]*"/.test(ro) && ro.indexOf('<button') < 0, '읽기 전용 칸에도 알림');
   assert.ok(pb.infoParts(rc, info28('RESULT'), { mark_cd: 'DONE' }, merged).parts.some(function (p) { return p.l === '안내' && p.v === '추가 확인 필요 — 선정·탈락을 골라 주세요'; }));
   // 없어야 하는 경우
   assert.strictEqual(pb.cellModel(info28('RESULT'), row({ result_recheck: false }), { mark_cd: 'DONE' }, '').recheck, false);
@@ -637,7 +661,7 @@ test('소스 규칙: 서버 값을 넣는 마크업은 모두 esc를 거친다(�
   // innerHTML·outerHTML 대입 줄: 허용된 조립 함수(pb.*Html·stateBox·옵션)만
   SRC.split('\n').forEach(function (line, i) {
     if (!/\.(innerHTML|outerHTML)\s*=/.test(line)) return;
-    assert.ok(/pb\.(tableHtml|cellHtml|menuHtml|infoHtml|countHtml|legendHtml)|stateBox\(|esc\(o\.(value|label)\)|= ''/.test(line), 'L' + (i + 1) + ': ' + line.trim());
+    assert.ok(/pb\.(tableHtml|cellHtml|menuHtml|countHtml|legendHtml)|stateBox\(|esc\(o\.(value|label)\)|= ''/.test(line), 'L' + (i + 1) + ': ' + line.trim());
   });
   assert.ok(!/\$\{/.test(SRC), '템플릿 문자열 보간 없음');
 });
@@ -664,7 +688,7 @@ test('prep.openCase·상세 요청 화면 이름: 표에서 연 상세만 prep_d
 // ── index.html (main이 마크업·script·CSS를 넣은 뒤부터 켜진다) ──
 test('index.html: 표 마크업·script 순서·CSS 규칙(들어간 경우에만)', function () {
   if (HTML.indexOf('id="pp-board"') < 0 && HTML.indexOf('js/prepboard.js') < 0) return;
-  ['pp-board', 'pb-title', 'pb-scope', 'pb-scope-note', 'pb-q', 'pb-ended', 'pb-count', 'pb-at', 'pb-refresh', 'pb-legend', 'pb-ro', 'pb-err', 'pb-scroll', 'pb-info', 'pb-live'].forEach(function (id) {
+  ['pp-board', 'pb-title', 'pb-scope', 'pb-scope-note', 'pb-q', 'pb-ended', 'pb-count', 'pb-at', 'pb-refresh', 'pb-legend', 'pb-ro', 'pb-err', 'pb-scroll', 'pb-live'].forEach(function (id) {
     assert.ok(HTML.indexOf('id="' + id + '"') > 0, id);
   });
   ['pp-root', 'pp-gate', 'pp-wrap', 'pp-list', 'pp-pane', 'pp-case', 'pp-modal'].forEach(function (id) { assert.ok(HTML.indexOf('id="' + id + '"') > 0, id); });
