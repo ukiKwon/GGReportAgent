@@ -463,10 +463,10 @@ test('submitDocsHtml 빈 화면: 서버 사유 코드(NO_NOTICE·PII_UNCHECKED·
   const view = function (imp) { return pt.submitDocsHtml(sdState(empty(imp, { can_edit: false, edit_block: 'NOT_ASSIGNEE' })), SD_CTX); };
   const cases = [
     [{ reason_now: 'NO_NOTICE' }, '공고 파일로 올린 문서가 없어', '아직 제출서류 목록이 없습니다. 공고 파일이 올라오면'],
-    [{ last_run: run('PII_UNCHECKED'), notice_count: 1, source_files: file, base_run_id: 3 }, '개인정보 검사가 끝나지 않아', '공고 파일의 개인정보 검사가 끝나면 담당 영업이 목록을 만듭니다'],
+    [{ last_run: run('PII_UNCHECKED'), notice_count: 1, source_files: file, base_run_id: 3 }, '은 아직 개인정보 검사를 지나지 않아 읽지 않았습니다. 검사가 끝난 파일이면 [공고문에서 가져오기]를 다시 누르고, 검사하지 못한 파일이면 hwpx·docx·글자 있는 pdf로 다시 올리세요', '공고 파일의 개인정보 검사가 끝나면 담당 영업이 목록을 만듭니다'],
     [{ last_run: run('NO_TEXT_PDF'), notice_count: 1, source_files: file, base_run_id: 3 }, '글자를 꺼낼 수 없습니다(스캔본이거나', '공고 파일을 읽을 수 없어 담당 영업이 직접 적습니다'],
     [{ last_run: run('NO_SECTION'), notice_count: 1, source_files: file, base_run_id: 3 }, '\'제출서류\'나 \'구비서류\' 제목을 찾지 못했습니다', '공고 파일을 읽을 수 없어 담당 영업이 직접 적습니다'],
-    [{ last_run: run('READ_FAILED'), notice_count: 1, source_files: file, base_run_id: 3 }, '을 읽지 못했습니다', '공고 파일을 읽을 수 없어 담당 영업이 직접 적습니다'],
+    [{ last_run: run('READ_FAILED'), notice_count: 1, source_files: file, base_run_id: 3 }, '을 읽지 못했습니다. 시간이 오래 걸려 끊긴 것일 수 있으니 잠시 뒤 [공고문에서 가져오기]를 다시 눌러 보세요', '공고 파일을 읽을 수 없어 담당 영업이 직접 적습니다'],
   ];
   cases.forEach(function (c) {
     const e = sdQ(edit(c[0])), v = sdQ(view(c[0]));

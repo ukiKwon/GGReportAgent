@@ -175,7 +175,14 @@
     ATTACH_IN_USE: { text: '확정본으로 지정한 파일은 삭제할 수 없습니다. 먼저 [확정본 해제]를 하세요.', after: 'keep' },
     ATTACH_NOT_ELIGIBLE: { text: '이 파일은 확정본으로 지정할 수 없습니다(삭제됐거나 다른 과제의 파일). 목록을 다시 불러왔습니다.', after: 'reload' },
     FILE_MISSING: { text: '파일이 서버에 없습니다. 시스템 관리자에게 알리세요.', after: 'keep' },
+    // 제안 확정 창·현황 표 저장 오류(서버 PrepService.confirm·PrepBoardService.save). 서버 문구가 있으면 errorInfo가 그것을 먼저 쓴다
+    REOPEN_BLOCKED: { text: '같은 목표 건에 진행 중인 새 제안 건이 있어 결과를 되돌릴 수 없습니다. 그 건을 먼저 정리하세요.', after: 'keep' },
+    BAD_TARGET_NO: { text: '목표 번호가 올바르지 않습니다. 목표 번호를 확인하고 다시 하세요.', after: 'keep' },
+    ITEM_INVALID: { text: '목표 번호가 올바르지 않습니다. 목표 번호를 확인하고 다시 하세요.', after: 'keep' },
   };
+  // 서버가 업무 문구(detail.message)를 함께 내는 코드 — 있으면 그 문구, 없으면 위 기본 문구
+  const SERVER_TEXT_CODES = ['REOPEN_BLOCKED', 'BAD_TARGET_NO', 'ITEM_INVALID'];
+  prep.SERVER_TEXT_CODES = SERVER_TEXT_CODES;
   prep.ERR_BY_CODE = ERR_BY_CODE;
 
   // 창을 닫을 때 '적은 내용'이 있는가 — 의견을 적었거나, 고른 담당자가 열 때의 기본값과 다를 때만(qa 11-27 P3-1).
@@ -1006,8 +1013,12 @@
         ? { text: '개설 신청이 승인을 기다리는 중이라 확정을 취소할 수 없습니다. [결재함 › 내가 올린 요청]에서 신청을 먼저 회수하세요.', after: 'closeReload', code: code }
         : { text: '이 건에는 개설 신청이 이미 올라가 있습니다. 최신 상태를 다시 불러왔습니다.', after: 'closeReload', code: code };
     }
+    if (code && SERVER_TEXT_CODES.indexOf(code) >= 0) return { text: p.message || ERR_BY_CODE[code].text, after: ERR_BY_CODE[code].after, code: code };
     if (code === 'PII_BLOCKED') {
       const kinds = (Array.isArray(d.kinds) ? d.kinds : []).map(function (k) { return str(k); }).filter(Boolean);
+      if (where !== 'attach' && !kinds.length) {   // 파일 올리기가 아닌 곳(제안 확정의 공고명 등): 파일 문구가 아니라 서버 문구나 공고명 안내
+        return { text: p.message || '공고명에 개인정보로 보이는 값이 있어 저장하지 않았습니다. 그 값을 지우고 다시 하세요.', after: 'keep', code: code };
+      }
       return { text: '주민등록번호·외국인등록번호·카드번호로 보이는 값이 있어 올리지 않았습니다' + (kinds.length ? '(찾은 것: ' + kinds.join(', ') + ')' : '') +
         '. 그 값을 지운 파일을 올리세요.', after: 'keep', code: code };
     }
@@ -1839,7 +1850,7 @@
       delete S.markBusy[cd];
       row.cells[cd] = prev;
       if (e && e.status === 401) { paintGate({ text: T.login }); return; }
-      setPerr(pbd.saveError(e && e.status, e && e.detail && typeof e.detail === 'object' ? str(e.detail.code) : '', { inst: caseName() || str(row.institution_name), col: label }));
+      setPerr(pbd.saveError(e && e.status, e && e.detail && typeof e.detail === 'object' ? str(e.detail.code) : '', { inst: caseName() || str(row.institution_name), col: label, msg: e && e.detail && typeof e.detail === 'object' ? str(e.detail.message) : '' }));
       repaintKeep();
     });
   }

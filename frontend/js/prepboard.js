@@ -357,7 +357,12 @@
   // status·code는 서버가 준 값. 서버 message 원문은 어느 칸인지 말하지 않으므로 코드로 문구를 고른다.
   // c: { inst, col } → 문구(문자열)
   pb.saveError = function (status, code, c) {
-    const inst = str(c && c.inst), col = str(c && c.col);
+    const inst = str(c && c.inst), col = str(c && c.col), msg = str(c && c.msg).trim();
+    // 서버가 정한 업무 코드: 서버 문구(c.msg)가 있으면 그것, 없으면 기본 문구. 화면에는 esc()/textContent로 들어간다
+    if (status === 409 && code === 'REOPEN_BLOCKED') return msg || '같은 목표 건에 진행 중인 새 제안 건이 있어 결과를 되돌릴 수 없습니다. 그 건을 먼저 정리하세요.';
+    if (status === 409 && code === 'PREP_ALREADY_ACTIVE') return msg || inst + '은(는) 이미 제안 확정되어 사전준비가 진행 중입니다. [새로 고침]으로 최신 상태를 확인하세요.';
+    if (status === 422 && code === 'PII_BLOCKED') return msg || '개인정보로 보이는 값이 있어 저장하지 않았습니다. 그 값을 지우고 다시 하세요.';
+    if ((status === 400 || status === 422) && (code === 'BAD_TARGET_NO' || code === 'ITEM_INVALID')) return msg || '목표 번호가 올바르지 않습니다. 목표 번호를 확인하고 다시 하세요.';
     if (status === 409) {
       if (code === 'STALE_CHECK') return inst + ' › ' + col + ': 다른 사람이 먼저 바꿨습니다. [새로 고침]으로 지금 값을 본 뒤 다시 고르세요.';
       if (code === 'STATE_CHANGED') return inst + '의 진행 상태가 바뀌어 지금은 체크할 수 없습니다. [새로 고침]으로 확인하세요.';
@@ -794,7 +799,7 @@
       if (!B.data) return;   // 범위 전환 중: 실패 표시를 하지 않는다(새 목록 응답이 서버 값으로 다시 그린다)
       if (rowById(bid) === row) { row.cells[cd] = prev; if (cd === 'RESULT') row.result_recheck = prevRecheck; }   // 새로 고침으로 바뀐 행은 서버 값이 맞으니 되돌리지 않는다
       B.failed[key] = true;
-      setErr(pb.saveError(e && e.status, e && e.detail ? (typeof e.detail === 'object' ? str(e.detail.code) : '') : '', { inst: str(row.institution_name), col: info.fullLabel }));
+      setErr(pb.saveError(e && e.status, e && e.detail ? (typeof e.detail === 'object' ? str(e.detail.code) : '') : '', { inst: str(row.institution_name), col: info.fullLabel, msg: e && e.detail && typeof e.detail === 'object' ? str(e.detail.message) : '' }));
       paintCell(bid, cd, false);
     });
   }

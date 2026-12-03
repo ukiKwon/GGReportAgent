@@ -344,6 +344,14 @@ test('saveError: 409 원인별(STALE_CHECK·STATE_CHANGED·NOT_MANUAL)·403·400
   assert.strictEqual(pb.saveError(401, '', c), prep.T.login);
   assert.ok(pb.saveError(404, '', c).indexOf('[새로 고침]') > 0);
   assert.strictEqual(pb.saveError(422, '', c), pb.T.err400);
+  // 서버 업무 코드(PrepService.confirm·PrepBoardService.save): 서버 문구 우선, 없으면 기본 업무 문구
+  assert.strictEqual(pb.saveError(409, 'REOPEN_BLOCKED', c), '같은 목표 건에 진행 중인 새 제안 건이 있어 결과를 되돌릴 수 없습니다. 그 건을 먼저 정리하세요.');
+  assert.strictEqual(pb.saveError(409, 'REOPEN_BLOCKED', { inst: '청주시', col: 'PT', msg: '서버 문구' }), '서버 문구');
+  assert.ok(pb.saveError(409, 'PREP_ALREADY_ACTIVE', c).indexOf('[새로 고침]') > 0);
+  assert.ok(pb.saveError(422, 'PII_BLOCKED', c).indexOf('개인정보') >= 0 && pb.saveError(422, 'PII_BLOCKED', c) !== pb.T.err400);
+  assert.ok(pb.saveError(400, 'BAD_TARGET_NO', c).indexOf('목표 번호') >= 0);
+  assert.ok(pb.saveError(400, 'ITEM_INVALID', c).indexOf('목표 번호') >= 0);
+  assert.strictEqual(pb.saveError(400, 'ITEM_INVALID', { inst: '청주시', col: 'PT', msg: '목표 번호는 숫자입니다.' }), '목표 번호는 숫자입니다.');
   // 쓰지 않는 말
   ['STALE', 'rev', '체크 저장 오류', '확인 중'].forEach(function (w) {
     [409, 403, 400, 500].forEach(function (s) { assert.ok(pb.saveError(s, 'STALE_CHECK', c).indexOf(w) < 0, w); });
