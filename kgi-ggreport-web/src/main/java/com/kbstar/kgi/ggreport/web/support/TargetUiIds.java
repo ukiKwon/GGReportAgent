@@ -6,7 +6,7 @@ import java.util.*;
 /** 올해 목표·관심 기관(043·044)·설명회 기록(046 예약) 쓰기 요청의 X-Screen-Id·X-Button-Id. 허용 목록 밖은 UNKNOWN·ui_valid=false
  *  (InstUiIds.bankContract 와 같은 규칙). 버튼은 엔드포인트마다 허용 집합이 따로다. ⚠️ 클라이언트 자기신고 머리글. */
 public final class TargetUiIds {
-    public static final Set<String> SCREENS = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList("bid_board", "map_popover")));
+    public static final Set<String> SCREENS = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList("bid_board", "map_popover", "bid_notice")));
     public static final String BTN_ADD = "add_bid_target", BTN_ADD_WATCH = "add_watch_target", BTN_EDIT = "edit_bid_target",
             BTN_TAG = "change_target_tag", BTN_NEXT_YEAR = "goal_next_year", BTN_CANCEL = "cancel_bid_target",
             BTN_TO_GOAL = "move_to_goal", BTN_TO_WATCH = "move_to_watch",
