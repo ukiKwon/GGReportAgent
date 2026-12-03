@@ -59,7 +59,26 @@ public final class PrepUiIds {
     public static final String PLAN_OPEN = "plan_open";
     public static final String PLAN_SET = "plan_set";
 
+    /** 5·6·7단계 개최 여부 고르기(NEXT 143 단계 3a) — prep_detail/hold_target·hold_non_target·hold_unknown. 일반 BUTTONS 에는 넣지 않는다(다른 끝점 짝으로 유효해지지 않게). */
+    public static final String HOLD_TARGET = "hold_target";
+    public static final String HOLD_NON_TARGET = "hold_non_target";
+    public static final String HOLD_UNKNOWN = "hold_unknown";
+    public static final Set<String> STAGE_HOLD_BUTTONS = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(
+            HOLD_TARGET, HOLD_NON_TARGET, HOLD_UNKNOWN)));
+
     private PrepUiIds() {
+    }
+
+    /** 단계 개최 여부 끝점 전용 — 화면 prep_detail 이고 버튼이 세 개 중 하나일 때만 유효. 거절 여부는 컨트롤러가 정한다(그 끝점은 400 UI_ID_REQUIRED). ⚠️ 자기신고 값. */
+    public static BoardUiIds.Ui forStageHold(HttpServletRequest req) {
+        String s = clean(req.getHeader(BoardUiIds.H_SCREEN));
+        String b = clean(req.getHeader(BoardUiIds.H_BUTTON));
+        boolean sv = START_SCREEN.equals(s);
+        boolean bv = b != null && STAGE_HOLD_BUTTONS.contains(b);
+        if (sv && bv) {
+            return new BoardUiIds.Ui(s, b, true);
+        }
+        return new BoardUiIds.Ui(s != null && SCREENS.contains(s) ? s : BoardUiIds.UNKNOWN, BoardUiIds.UNKNOWN, false);
     }
 
     /**

@@ -15,6 +15,16 @@
      WHERE p.BID_CASE_ID = #{bidCaseId} AND p.STEP_CD = #{stepCd}
        AND p.REV_NO = (SELECT MAX(x.REV_NO) FROM BID_PREP_STAGE x WHERE x.BID_CASE_ID = #{bidCaseId} AND x.STEP_CD = #{stepCd})
   </select>
+  <select id="selectCurrentAll" resultType="PrepStage" flushCache="true">
+    SELECT <include refid="cols"/> FROM BID_PREP_STAGE p
+     WHERE p.REV_NO = (SELECT MAX(x.REV_NO) FROM BID_PREP_STAGE x WHERE x.BID_CASE_ID = p.BID_CASE_ID AND x.STEP_CD = p.STEP_CD)
+  </select>
+  <select id="selectCurrentOneLocked" resultType="PrepStage" flushCache="true">
+    SELECT <include refid="cols"/> FROM BID_PREP_STAGE p
+     WHERE p.BID_CASE_ID = #{bidCaseId} AND p.STEP_CD = #{stepCd}
+       AND p.REV_NO = (SELECT MAX(x.REV_NO) FROM BID_PREP_STAGE x WHERE x.BID_CASE_ID = #{bidCaseId} AND x.STEP_CD = #{stepCd})
+    FOR UPDATE
+  </select>
   <select id="selectHistory" resultType="PrepStage" flushCache="true">
     SELECT <include refid="cols"/> FROM BID_PREP_STAGE p WHERE p.BID_CASE_ID = #{bidCaseId}
      ORDER BY p.SAVED_AT DESC, p.STEP_CD, p.REV_NO DESC

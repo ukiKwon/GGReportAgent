@@ -2,6 +2,8 @@ package com.kbstar.kgi.ggreport.web.service;
 
 import com.kbstar.kgi.ggreport.web.domain.BoardMaterial;
 import com.kbstar.kgi.ggreport.web.domain.PrepPlanDate;
+import com.kbstar.kgi.ggreport.web.domain.PrepStage;
+import com.kbstar.kgi.ggreport.web.mapper.PrepStageMapper;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.mapper.BoardMaterialMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepPlanMapper;
@@ -25,7 +27,7 @@ import java.util.Set;
  * 읽는 곳은 이 서비스의 {@link #resolve} 하나다(상세·현황·오늘 할 일이 모두 이 값을 부른다).
  * BOARD_MATERIAL.MEETING_DATE 는 이사회 자료 화면·회의록·목록 필터용 <b>사본</b>이다 — 쓰는 길은 plan 저장(BOARD)·자료 화면 일정 저장·결과 저장 셋뿐이고
  * 모두 같은 트랜잭션에서 plan 개정과 사본을 함께 쓴다. 사본은 '현재 자료'(최신 연도·최신 id)에서만 plan 을 바꾼다(security P1-b).
- * 읽기 규칙: ① (개최 여부 NON_TARGET 이면 날짜 없음 — 아직 HOLD 기록이 없어 이번 단계에는 해당 없음, 단계 3에서 더한다)
+ * 읽기 규칙: ① 개최 여부가 명시 개정으로 NON_TARGET 이면 날짜 없음(resolve 만 — 쓰기 경로용 resolveOne 은 저장된 값 그대로, NEXT 143 단계 3a)
  * ② plan 개정이 있으면 그 값(날짜 | 미정 | 지움) ③ 개정이 없을 때 이사회에 한해 최신 연도·최신 자료의 MEETING_DATE(그 줄이 비었으면 null).
  * 쓰기 호출자는 BID_PREP 행 잠금(PrepMapper.selectStateForUpdate)을 먼저 잡는다. 잠금 순서: BID_PREP → BID_ASSIGN_CASE → BOARD_MATERIAL.
  */
@@ -38,16 +40,21 @@ public class PrepMeetingDates {
         public final int rev;
         public final boolean fromMaterial;
         public final PrepPlanDate row;   // plan 현재 줄(없으면 null)
+        public final boolean nonTarget;  // 개최 여부가 NON_TARGET(명시 개정) — resolve 가 날짜를 내지 않는다(date null·tbd false)
         Meeting(String date, boolean tbd, int rev, boolean fromMaterial, PrepPlanDate row) {
-            this.date = date; this.tbd = tbd; this.rev = rev; this.fromMaterial = fromMaterial; this.row = row;
+            this(date, tbd, rev, fromMaterial, row, false);
+        }
+        Meeting(String date, boolean tbd, int rev, boolean fromMaterial, PrepPlanDate row, boolean nonTarget) {
+            this.date = date; this.tbd = tbd; this.rev = rev; this.fromMaterial = fromMaterial; this.row = row; this.nonTarget = nonTarget;
         }
     }
 
     private final PrepPlanMapper plans;
     private final BoardMaterialMapper materials;
+    private final PrepStageMapper stages;   // 개최 여부(079) — NON_TARGET 이면 resolve 가 날짜를 내지 않는다
 
-    public PrepMeetingDates(PrepPlanMapper plans, BoardMaterialMapper materials) {
-        this.plans = plans; this.materials = materials;
+    public PrepMeetingDates(PrepPlanMapper plans, BoardMaterialMapper materials, PrepStageMapper stages) {
+        this.plans = plans; this.materials = materials; this.stages = stages;
     }
 
     /** 건마다 세 단계(FIN_COMMITTEE·BIZ_COMMITTEE·BOARD)의 개최일. 값이 없어도 항목은 있다(date null·tbd false). */
@@ -55,12 +62,17 @@ public class PrepMeetingDates {
         Set<String> ids = new HashSet<String>(bidCaseIds);
         Map<String, Map<String, PrepPlanDate>> cur = new HashMap<String, Map<String, PrepPlanDate>>();
         Map<String, String> copy = new HashMap<String, String>();   // 건 → 현재 자료의 MEETING_DATE(자료가 없으면 항목 없음)
+        Set<String> nonTarget = new HashSet<String>();                // "건|단계" — 개최 여부가 명시 개정으로 NON_TARGET(개정이 없는 추정값은 읽기 규칙에 쓰지 않는다)
         if (ids.size() == 1) {
             String bid = ids.iterator().next();
+            for (PrepStage s : stages.selectCurrentOf(bid)) { if (PrepStageService.isExplicitNonTarget(s)) { nonTarget.add(s.getBidCaseId() + "|" + s.getStepCd()); } }
             for (PrepPlanDate d : plans.selectCurrentOf(bid)) { put(cur, d); }
             List<BoardMaterial> ms = plans.selectMaterialsOf(bid, false);
             if (!ms.isEmpty()) { copy.put(bid, ms.get(0).getMeetingDate()); }
         } else if (!ids.isEmpty()) {
+            for (PrepStage s : stages.selectCurrentAll()) {
+                if (ids.contains(s.getBidCaseId()) && PrepStageService.isExplicitNonTarget(s)) { nonTarget.add(s.getBidCaseId() + "|" + s.getStepCd()); }
+            }
             for (PrepPlanDate d : plans.selectCurrentAll()) { if (ids.contains(d.getBidCaseId())) { put(cur, d); } }
             for (PrepPlanDate d : plans.selectBoardMeetings()) {   // 건마다 첫 줄 = 최신 연도·최신 자료
                 if (ids.contains(d.getBidCaseId()) && !copy.containsKey(d.getBidCaseId())) { copy.put(d.getBidCaseId(), d.getPlanDate()); }
@@ -72,7 +84,9 @@ public class PrepMeetingDates {
             Map<String, Meeting> m = new LinkedHashMap<String, Meeting>();
             for (String step : PrepSteps.MEETING_STEPS) {
                 PrepPlanDate r = rows == null ? null : rows.get(step);
-                m.put(step, meetingOf(r, step, copy.get(bid)));
+                m.put(step, nonTarget.contains(bid + "|" + step)
+                        ? new Meeting(null, false, r == null ? 0 : r.getRevNo(), false, r, true)   // 대상 아님 — 날짜를 내지 않는다(오늘 할 일·달력에서 빠짐). rev 는 plan 개정 그대로
+                        : meetingOf(r, step, copy.get(bid)));
             }
             out.put(bid, m);
         }
@@ -100,6 +114,14 @@ public class PrepMeetingDates {
         Map<String, PrepPlanDate> m = cur.get(d.getBidCaseId());
         if (m == null) { m = new HashMap<String, PrepPlanDate>(); cur.put(d.getBidCaseId(), m); }
         m.put(d.getStepCd(), d);
+    }
+
+    /**
+     * 이 건·단계의 개최 여부가 명시 개정으로 NON_TARGET 인가(쓰기 경로 검사용). lock=true 면 잠금 읽기(이사회 자료 경로 — 잠금 앞의 일반 SELECT 때문에 최신 커밋 값을 읽어야 한다).
+     * 개정이 없으면 false — 추정값(옛 칸 대상 아님)은 쓰기를 막는 근거로 쓰지 않는다(기존 동작 불변).
+     */
+    public boolean isNonTarget(String bid, String step, boolean lock) {
+        return PrepStageService.isExplicitNonTarget(lock ? stages.selectCurrentOneLocked(bid, step) : stages.selectCurrentOne(bid, step));
     }
 
     /** 이 건의 현재 이사회 자료(최신 연도·최신 id) — 없으면 null. 쓰기 경로용 잠금 읽기. */

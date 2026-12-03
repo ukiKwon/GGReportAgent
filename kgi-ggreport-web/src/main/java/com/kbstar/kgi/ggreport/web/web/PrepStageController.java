@@ -1,0 +1,97 @@
+package com.kbstar.kgi.ggreport.web.web;
+
+import com.kbstar.kgi.ggreport.web.config.AccessLogInterceptor;
+import com.kbstar.kgi.ggreport.web.domain.SysUser;
+import com.kbstar.kgi.ggreport.web.dto.PrepStageIn;
+import com.kbstar.kgi.ggreport.web.service.PrepAudit;
+import com.kbstar.kgi.ggreport.web.service.PrepService;
+import com.kbstar.kgi.ggreport.web.service.PrepStageService;
+import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
+import com.kbstar.kgi.ggreport.web.support.PrepUiIds;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+import javax.servlet.http.HttpServletRequest;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * 5·6·7단계(재무·사업 위원회·이사회) 개최 여부 고르기(NEXT 143 단계 3a) — PUT …/prep/stages/{step}/hold. PrepController 와 분리해 그 생성자 시험을 건드리지 않는다.
+ * 순서: 로그인 → <b>UI 헤더 400 UI_ID_REQUIRED(관문 앞, 감사 INVALID 1줄·표 0행 — security C3)</b> → 서비스(관문·규칙). 감사(BID_PREP_ACT): STAGE_HOLD·STAGE_SAME, TASK_CD = ST_ + 단계.
+ * ⚠️ @Transactional 금지 — PrepPlanController 와 같은 이유(건 행 잠금 뒤 첫 SELECT 가 읽기 시점, 실패 감사는 따로 커밋). 응답은 no-store, 사번을 싣지 않는다.
+ * ⚠️ 사번·화면·버튼은 자기신고다.
+ */
+@RestController
+public class PrepStageController {
+    private static final Logger LOG = LoggerFactory.getLogger(PrepStageController.class);
+    private static final String NO_CASE = "NONE";
+
+    private final PrepStageService stages;
+    private final PrepService prep;
+    private final PrepAudit audit;
+    private final MenuGuard guard;
+
+    public PrepStageController(PrepStageService stages, PrepService prep, PrepAudit audit, MenuGuard guard) {
+        this.stages = stages; this.prep = prep; this.audit = audit; this.guard = guard;
+    }
+
+    @PutMapping("/bidcases/{bidCaseId}/prep/stages/{stepCd}/hold")
+    public ResponseEntity<Map<String, Object>> hold(@PathVariable String bidCaseId, @PathVariable String stepCd,
+                                                    @RequestBody(required = false) PrepStageIn body, HttpServletRequest req) {
+        Actor actor = Actor.of(req);
+        BoardUiIds.Ui ui = PrepUiIds.forStageHold(req);
+        String bid = caseKey(bidCaseId);
+        String task = PrepStageService.taskTag(stepCd);   // 모르는 단계는 NULL(원문 저장 안 함)
+        SysUser me;
+        try { me = guard.requireActiveUser(req); }
+        catch (ApiException e) { if (e.getStatus() == 403) { fail(bid, PrepStageService.ACT_HOLD, "DENIED", null, task, actor, ui); } throw e; }
+        if (!ui.isValid()) {   // C3 — 관문(잠금·DB 쓰기) 앞에서 거절. 표에는 아무것도 쓰지 않는다
+            fail(bid, PrepStageService.ACT_HOLD, "INVALID", null, task, actor, ui);
+            Map<String, Object> d = new LinkedHashMap<String, Object>();
+            d.put("code", "UI_ID_REQUIRED"); d.put("message", "화면 식별 정보(X-Screen-Id·X-Button-Id)가 필요합니다.");
+            throw ApiException.withDetail(400, d);
+        }
+        String before;
+        try { before = NO_CASE.equals(bid) ? NO_CASE : prep.stateOf(bidCaseId); }
+        catch (RuntimeException e) { fail(bid, PrepStageService.ACT_HOLD, "ERROR", NO_CASE, task, actor, ui); throw e; }
+        Map<String, Object> out;
+        try { out = stages.hold(me, actor, ui, bidCaseId, stepCd, body); }
+        catch (ApiException e) {
+            if (e.getStatus() != 401) { fail(bid, PrepStageService.ACT_HOLD, PrepAudit.outcomeOf(e.getStatus()), before, task, actor, ui); }
+            if (e.getStatus() == 403) { throw guard.denied(req, e); }
+            throw e;
+        } catch (RuntimeException e) {
+            LOG.error("단계 개최 여부 저장 실패(응답 500): case={} cause={}", bid, e.getClass().getSimpleName());
+            fail(bid, PrepStageService.ACT_HOLD, "ERROR", before, task, actor, ui);
+            throw e;
+        }
+        boolean saved = Boolean.TRUE.equals(out.get("saved"));
+        req.setAttribute(AccessLogInterceptor.DETAIL, "prep case=" + bid + " state=" + before
+                + " code=" + (saved ? PrepStageService.ACT_HOLD : PrepStageService.ACT_SAME) + " step=" + (task == null ? "-" : task));
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .header(HttpHeaders.PRAGMA, "no-cache")
+                .body(out);
+    }
+
+    /** 실패 시도 — 따로 커밋. 기록 실패가 원래 응답을 덮지 않는다(예외 종류만 로그). */
+    private void fail(String bid, String action, String outcome, String before, String task, Actor actor, BoardUiIds.Ui ui) {
+        try {
+            String st = before != null ? before : NO_CASE.equals(bid) ? NO_CASE : prep.stateOf(bid);
+            audit.record(bid, action, outcome, st, task, actor, ui);
+        } catch (RuntimeException ex) {
+            LOG.warn("단계 개최 여부 실패 감사를 남기지 못했다: action={} outcome={} cause={}", action, outcome, ex.getClass().getSimpleName());
+        }
+    }
+
+    private static String caseKey(String b0) {
+        String b = b0 == null ? "" : b0.trim();
+        return b.matches("[A-Za-z0-9._-]{1,64}") ? b : NO_CASE;
+    }
+}

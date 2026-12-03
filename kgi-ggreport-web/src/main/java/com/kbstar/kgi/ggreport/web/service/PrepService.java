@@ -19,6 +19,7 @@ import com.kbstar.kgi.ggreport.web.mapper.ApprovalRequestMapper;
 import com.kbstar.kgi.ggreport.web.mapper.BidAssignmentMapper;
 import com.kbstar.kgi.ggreport.web.mapper.BidCaseMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
+import com.kbstar.kgi.ggreport.web.mapper.PrepStageMapper;
 import com.kbstar.kgi.ggreport.web.mapper.SysUserMapper;
 import com.kbstar.kgi.ggreport.web.support.ApprovalTypes;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
@@ -149,13 +150,15 @@ public class PrepService {
     private final BidTargetService targetSvc;         // NEXT 125 S3b — 입찰 대상 코드 사용 여부(codeCheck)
     private final OrgScope org;                       // 조직 개편 U1 — 건의 부서 기록(쓰기 전용)
     private final WatchGate watch;                    // 140 C2 — 관심 기관 건 열람 관문(모든 열람 판정의 맨 앞)
+    private final PrepStageMapper stages;             // 143 단계 3a — 이사회 개최 여부(079). 읽기만(T5 NOT_APPLICABLE 판정)
 
     public PrepService(PrepMapper mapper, BidAssignmentService assignments, BidAssignmentMapper assignMapper,
                        SysUserMapper users, ApprovalRequestMapper requests, BidCaseMapper bidCases,
                        BidCaseCommandService commands, ApprovalDeputyService deputies,
                        NotificationCommandService notes, PrepOpenApprovalSwitch openApproval, PrepAudit audit,
                        BidTargetSettings targetSettings, TargetLinkService links, BidTargetService targetSvc,
-                       OrgScope org, WatchGate watch) {
+                       OrgScope org, WatchGate watch, PrepStageMapper stages) {
+        this.stages = stages;
         this.watch = watch;
         this.org = org;
         this.targetSettings = targetSettings;
@@ -1563,6 +1566,11 @@ public class PrepService {
         boolean ready;
     }
 
+    /** 이사회 개최 여부가 명시 개정으로 NON_TARGET 인가(읽기 전용 — T5 NOT_APPLICABLE 판정). */
+    private boolean boardNonTarget(BidPrep p) {
+        return PrepStageService.isExplicitNonTarget(stages.selectCurrentOne(p.getBidCaseId(), PrepSteps.BOARD));
+    }
+
     private Eval evaluate(BidPrep p, List<BidPrepTask> tasks) {
         Eval ev = new Eval();
         Map<String, Boolean> eff = new HashMap<>();
@@ -1573,6 +1581,11 @@ public class PrepService {
                 st = "PREPARING";
                 eff.put(cd, Boolean.FALSE);
             } else if (KIND_CONDITIONAL.equals(t.getKindCd()) && !condApplies(p, t)) {
+                st = "NOT_APPLICABLE";
+                eff.put(cd, Boolean.TRUE);
+            } else if ("T5".equals(cd) && t.getDoneYn() == 0 && boardNonTarget(p)) {
+                // 143 단계 3a(M5) — 이사회를 '대상 아님'으로 정했고 T5 가 아직 안 끝났으면 해당 없음. 완료 사실이 있으면 완료가 이긴다(위 DONE 분기).
+                // 명시 개정이 있을 때만 — 개정이 없는 건은 기존 판정 그대로. 이 분기가 evaluate 의 유일한 이사회 보정이다.
                 st = "NOT_APPLICABLE";
                 eff.put(cd, Boolean.TRUE);
             } else {

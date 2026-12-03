@@ -28,7 +28,7 @@ import java.util.Map;
  * 단계 목표일·고비 예정일(NEXT 129 ①, 077). 쓰기 규칙은 PrepBoardService.save 와 같다(NEXT 70):
  * ⓪ 영업 밖 403(DB 없음) → ① 건 행 FOR UPDATE(첫 문장) → ② 건 없음·비담당 403(같은 응답) → ③ 단계 형식·존재 404 →
  * ④ 적을 수 없는 단계 409 NOT_PLANNABLE(START·제출 마감) → 세 단계(재무·사업 위원회·이사회)는 화면·버튼 400 UI_ID_REQUIRED, tbd 는 세 단계만 400 →
- * ⑤ 날짜·base_rev 400 → ⑥ 상태 409 STATE_CHANGED → 끝난 건 409 CASE_CLOSED → 이사회 결과가 있으면 409 RESULT_SET →
+ * ⑤ 날짜·base_rev 400 → ⑥ 상태 409 STATE_CHANGED → 끝난 건 409 CASE_CLOSED → 대상 아님 단계 409 STAGE_NON_TARGET → 이사회 결과가 있으면 409 RESULT_SET →
  * ⑦ 개정 409 STALE_PLAN → ⑧ 같은 값(날짜·미정 모두)이면 저장 없이 SCHED_SAME → ⑨ INSERT(PK 중복도 409) + SCHED_SET 감사(같은 트랜잭션).
  * 이사회는 개정을 쓰면 현재 이사회 자료의 날짜 사본도 같은 트랜잭션에서 맞춘다(PrepMeetingDates, NEXT 143 단계 2).
  * 감사·접근 이력에 날짜 값·이름을 넣지 않는다. ⚠️ 사번은 X-Emp-No 자기신고 — 담당 검사는 업무 규칙이지 사칭 방지가 아니다.
@@ -85,6 +85,9 @@ public class PrepPlanService {
         Map<String, String> marks = new HashMap<String, String>();   // security P1-a — 끝난 건(탈락·협약 완료)은 읽기만
         for (PrepBoardCheck k : preps.selectStageMarksOf(bidCaseId)) { marks.put(k.getColCd(), k.getMarkCd()); }
         if (PrepStage5.isFinal(marks)) { throw coded(409, "CASE_CLOSED", "끝난 건은 날짜를 고칠 수 없습니다."); }
+        if (stage && meetings.isNonTarget(bidCaseId, step, false)) {   // NEXT 143 단계 3a — 대상 아님으로 고른 단계는 날짜를 적지 않는다(다시 '대상'으로 바꾼 뒤)
+            throw coded(409, "STAGE_NON_TARGET", "대상 아님으로 정한 단계라 날짜를 적을 수 없습니다.");
+        }
         if (PrepSteps.BOARD.equals(step)) {   // 이사회 결과(가결·부결)가 있으면 개최일은 결과 저장에서 고친다(BoardMaterialService 와 같은 규칙)
             BoardMaterial cm = meetings.currentMaterial(bidCaseId, false);
             if (cm != null && (BoardMaterialService.PASSED.equals(cm.getResultCd()) || BoardMaterialService.REJECTED.equals(cm.getResultCd()))) {

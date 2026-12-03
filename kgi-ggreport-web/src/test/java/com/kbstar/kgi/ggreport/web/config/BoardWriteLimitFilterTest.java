@@ -328,6 +328,21 @@ public class BoardWriteLimitFilterTest {
         assertFalse(lastPassed);
     }
 
+    // 143 단계 3a(security P1-2) — 단계 개최 여부 PUT 은 16KB
+    @Test
+    public void 단계_개최_여부_PUT은_16KB_한도다() throws Exception {
+        String[] paths = {"/bidcases/B1/prep/stages/BOARD/hold", "/BIDCASES/B1/prep//stages//FIN_COMMITTEE//hold/",
+                "/bidcases/B1/prep/stages/BIZ_COMMITTEE/hold;x=1", "/bidcases/B1/prep/stages/BOARD/approval", "/bidcases/B1/prep/stages/BOARD"};
+        for (String p : paths) {
+            MockHttpServletResponse res = filter("PUT", p, (int) BoardWriteLimitFilter.COPY_MAX + 1, true);
+            assertEquals(p, 413, res.getStatus());
+            assertTrue(res.getContentAsString(), res.getContentAsString().contains("BODY_TOO_LARGE") && res.getContentAsString().contains("\"max_kb\":16"));
+            assertFalse(lastPassed);
+            assertEquals(p, 200, filter("PUT", p, (int) BoardWriteLimitFilter.COPY_MAX, true).getStatus());
+            assertTrue(lastPassed);
+        }
+    }
+
     @Test
     public void 접근_이력_413_경로는_컨텍스트와_경로_매개변수를_뗀_값이다() throws Exception {
         AccessLogService log = org.mockito.Mockito.mock(AccessLogService.class);

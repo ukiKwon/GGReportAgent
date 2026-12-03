@@ -100,6 +100,13 @@ public class BoardWriteLimitFilter implements Filter {
     /** PUT /menu-order/{group_id} — 사이드바 순서 저장(074, security C2). 항목 최대 20개 id 뿐이라 16KB 면 넉넉하다. */
     private static final Pattern MENU_ORDER = Pattern.compile("(?:^|/)menu-order/+[^/]+/*$", Pattern.CASE_INSENSITIVE);
 
+    /**
+     * PUT /bidcases/{id}/prep/stages/{step}(/hold|/approval) — 5·6·7단계 개최 여부(NEXT 143 단계 3a)·금리 승인(3b 예정). 본문이 작다(고른 값·개정 번호). 16KB(security P1-2:
+     * 패턴과 맞지 않는 경로는 상한 없이 통과하므로 후속 끝점 approval 도 미리 넣는다). 중간 빈 세그먼트('//')·끝 '/'도 같은 경로로 친다.
+     */
+    private static final Pattern STAGES = Pattern.compile(
+            "(?:^|/)bidcases/+[^/]+/+prep/+stages/+[^/]+(?:/+approval|/+hold)?/*$", Pattern.CASE_INSENSITIVE);
+
     private final AccessLogService accessLog;
     private final int maxMb;
 
@@ -157,6 +164,7 @@ public class BoardWriteLimitFilter implements Filter {
                 : SUBMIT_DOC.matcher(path).find() ? SUBMIT_DOC_MAX   // post 또는 put(위에서 그 밖의 메서드는 통과)
                 : put && FORM_DRAFT.matcher(path).find() ? FORM_DRAFT_MAX
                 : put && MENU_ORDER.matcher(path).find() ? COPY_MAX
+                : put && STAGES.matcher(path).find() ? COPY_MAX
                 : put && SAVE.matcher(path).find() ? SAVE_MAX : -1;
         long len = req.getContentLengthLong();
         if (limit < 0 || (len >= 0 && len <= limit)) {

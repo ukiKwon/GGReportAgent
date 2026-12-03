@@ -286,11 +286,12 @@ public class BoardMaterialService {
         if (bid.isEmpty() || bid.length() > 64) {
             throw new ApiException(400, "입찰 건을 지정하세요.");
         }
-        preps.selectStateForUpdate(bid);   // 잠금 순서 BID_PREP → BID_ASSIGN_CASE → BOARD_MATERIAL(담당 변경과 같다). BID_PREP 행이 없는 옛 건은 null — 건너뛴다
+        String prepState = preps.selectStateForUpdate(bid);   // 잠금 순서 BID_PREP → BID_ASSIGN_CASE → BOARD_MATERIAL(담당 변경과 같다). BID_PREP 행이 없는 옛 건은 null — 건너뛴다
         mapper.lockAssignCase(bid);
         if (!access.canWriteCase(me.getEmpNo(), bid)) {
             throw new ApiException(403, WRITE_DENIED);
         }
+        requireBoardApplicable(prepState != null, bid);   // C4(NEXT 143 단계 3a) — BID_PREP 잠금 안에서 이사회 개최 여부 검사
         Integer year = parseYear(in.getYear() == null ? null : String.valueOf(in.getYear()), true);
         String inst = mapper.selectCaseInstitution(bid);
         if (inst == null) {
@@ -499,9 +500,10 @@ public class BoardMaterialService {
      */
     @Transactional
     public SubmitPlan planSubmit(String id, SysUser me, Integer snapNo) {
-        lockCaseOf(id);   // 락 먼저 — 같은 건의 담당 변경 승인과 직렬화. 락 뒤에야 배정을 처음 읽는다(1차 캐시가 낡은 배정을 돌려주지 않게)
+        boolean prepLocked = lockCaseOf(id);   // 락 먼저 — 같은 건의 담당 변경 승인과 직렬화. 락 뒤에야 배정을 처음 읽는다(1차 캐시가 낡은 배정을 돌려주지 않게)
         BoardMaterial m = loadVisible(me, id);
         requireWriter(me, m);
+        requireBoardApplicable(prepLocked, m.getBidCaseId());   // C4(NEXT 143 단계 3a) — 이사회가 대상 아님이면 제출하지 않는다
         if (snapNo != null && (snapNo < 1 || snapNo > MAX_SNAPS)) {
             throw coded(400, "BAD_REQUEST", "제출할 버전(snap_no)이 올바르지 않습니다.");
         }
@@ -778,12 +780,25 @@ public class BoardMaterialService {
     }
 
     /** 잠금 순서 BID_PREP → BID_ASSIGN_CASE → BOARD_MATERIAL(NEXT 143 단계 2). BID_PREP 행이 없는 옛 건은 첫 잠금이 null 이라 건너뛴다. */
-    private void lockCaseOf(String id) {
+    private boolean lockCaseOf(String id) {
         Long n = parseId(id);
         BoardMaterial pre = n == null ? null : mapper.selectOne(n);
         if (pre != null) {
-            preps.selectStateForUpdate(pre.getBidCaseId());
+            String prepState = preps.selectStateForUpdate(pre.getBidCaseId());
             mapper.lockAssignCase(pre.getBidCaseId());
+            return prepState != null;
+        }
+        return false;
+    }
+
+    /**
+     * C4(security, NEXT 143 단계 3a) — 이사회 개최 여부가 NON_TARGET 이면 자료 만들기·제출은 409 BOARD_NA. BID_PREP 잠금을 쥔 안에서만 검사한다(L1 경합).
+     * ⚠️ BID_PREP 행이 없는 옛 건은 잠금과 이 검사를 함께 건너뛴다(prepLocked=false) — 그런 건은 개최 여부 기록 자체를 쓸 수 없다(관문이 건 행을 요구).
+     * 잠금 앞에 일반 SELECT 가 있을 수 있어(planSubmit 의 selectOne) 잠금 읽기로 최신 커밋 값을 본다.
+     */
+    private void requireBoardApplicable(boolean prepLocked, String bid) {
+        if (prepLocked && meetings.isNonTarget(bid, PrepSteps.BOARD, true)) {
+            throw coded(409, "BOARD_NA", "이사회 대상 아님으로 정한 건입니다. 대상으로 바꾼 뒤 진행하세요.");
         }
     }
 
