@@ -24,6 +24,17 @@ const USAGE = `사용법: node apply-mysql.mjs [옵션]
                        맞을 때만 기록한다(예: --mark-applied 033,036,038). --dry-run 과 함께 쓰면 검사만 한다.
                        이미 적용 기록이 있는 DB 에서만 쓴다(없으면 --baseline 먼저).
 
+로컬 전용 시드(src/test/resources/db-local/mysql/L*.sql, 가상 데이터 — 운영 금지):
+  (옵션 없음)          번호 파일을 다 적용한 뒤 자동 적용 대상(L01_org_users.sql)을 '한 번만' 적용하고
+                       SCHEMA_MIGRATION 에 L01 로 기록한다. 080·081·082 가 적용돼 있어야 하며 아니면 건너뛴다.
+                       호스트가 localhost/127.0.0.1/::1 이 아니면 시드는 건너뛴다(번호 파일만 적용).
+  --no-local-seed      시드를 적용하지 않는다
+  --local-seed <ID,ID> 자동 대상이 아닌 시드를 지금 적용(예: --local-seed L02 = 조직 범위 스위치 켜기,
+                       --local-seed L09 = 끄기). L02·L09 는 기록 없이 매번 실행된다. localhost 가 아니면 거부.
+  --mark-local-seed <ID>  손으로 이미 적용한 시드를 '실행 없이' 기록(L01 만. 실제 계정이 있을 때만 기록).
+                       L01 이 가드(중복 키 오류)로 멈출 때 쓴다. --dry-run 과 함께 쓰면 검사만 한다.
+  --seed-dir <폴더>    시드 폴더(기본: 이 저장소의 src/test/resources/db-local/mysql)
+
   --host <호스트>      기본 localhost
   --port <포트>        기본 3306
   --user <계정>        기본 root
@@ -290,9 +301,158 @@ export function compareChecksum(file, applied) {
     recorded: record.checksum
   };
 }
+// ---------- 로컬 전용 시드 (db-local/mysql/L*.sql) ----------
+// 기록은 SCHEMA_MIGRATION 에 VERSION='L01'(칸이 10자라 짧은 키), FILE_NAME=파일명 으로 남긴다 — 번호 파일(3자리 숫자)과 겹치지 않는다.
+const SEED_ID_RE = /^L\d{2}$/;
+const SEED_FILE_RE = /^(L\d{2})_[A-Za-z0-9_]+\.sql$/;
+const ORG_REQUIRES = ['080', '081', '082'];
+const L01_EMP_NOS = ['1290574', '3806152', '6731049', '4159283', '5823617', '9164830', '2537194', '6942815'];
+export const LOCAL_SEEDS = [
+  // auto: 옵션 없이 자동 적용 / record: 적용 기록을 남겨 한 번만 / probe: --mark-local-seed 가 '정말 적용돼 있나' 확인하는 검사
+  { id: 'L01', file: 'L01_org_users.sql', auto: true, record: true, requires: ORG_REQUIRES,
+    probe: `SELECT IF((SELECT COUNT(*) FROM USERS WHERE EMP_NO IN (${L01_EMP_NOS.map((n) => `'${n}'`).join(',')}))=${L01_EMP_NOS.length},1,0);` },
+  { id: 'L02', file: 'L02_org_enforce_on.sql', auto: false, record: false, requires: ORG_REQUIRES, probe: null },   // 스위치 켜기 — 명시할 때만, 매번 실행
+  { id: 'L09', file: 'L09_org_enforce_off.sql', auto: false, record: false, requires: ORG_REQUIRES, probe: null },  // 스위치 끄기
+];
+
+export function isLocalHost(host) {
+  return ['localhost', '127.0.0.1', '::1'].includes(String(host).toLowerCase());
+}
+
+/** 'L01,l02' → ['L01','L02'] (정렬·중복 제거). 모르는 ID 는 오류. */
+export function parseSeedIds(s, flag) {
+  const ids = String(s).split(',').map((x) => x.trim().toUpperCase());
+  const known = new Set(LOCAL_SEEDS.map((d) => d.id));
+  const bad = ids.filter((x) => !known.has(x));
+  if (bad.length) throw new Error(`${flag} 값이 올바르지 않습니다(${bad.join(',') || '빈 값'}). 가능: ${[...known].join(', ')}`);
+  return [...new Set(ids)].sort();
+}
+
+export function seedInsertSql(rows, by) {
+  const safeBy = String(by).replace(/[^A-Za-z0-9._ ()-]/g, '_').slice(0, 80);
+  const values = rows.map((r) => {
+    if (!SEED_ID_RE.test(r.id) || !SEED_FILE_RE.test(r.file) || !/^[0-9a-f]{64}$/.test(r.sha)) throw new Error('기록할 값이 올바르지 않습니다');
+    return `('${r.id}','${r.file}','${r.sha}','${safeBy}')`;
+  });
+  return `INSERT INTO ${TABLE} (VERSION, FILE_NAME, CHECKSUM, APPLIED_BY) VALUES ${values.join(',')};`;
+}
+
+/** 적용 기록 Map 을 번호 파일용(3자리)과 시드용(L01…)으로 나눈다 — 시드 기록이 '파일 없는 번호' 경고로 보이지 않게. */
+export function splitApplied(applied) {
+  const migrations = new Map(), seeds = new Map();
+  for (const [k, v] of applied) (SEED_ID_RE.test(k) ? seeds : migrations).set(k, v);
+  return { migrations, seeds };
+}
+
+/**
+ * 어떤 시드를 돌릴지 정한다(순수 함수).
+ * seedFiles: [{id,file,sha}] 폴더에 실제 있는 시드, seedApplied: Map(id → {checksum}), migApplied: Set(적용된 번호)
+ * opt: { noLocalSeed, localSeed: [ID]|null }
+ * → { run:[{def,f}], done:[id], skipped:[{id,reason}], mismatched:[{id,f,recorded}] }
+ */
+export function planLocalSeeds(seedFiles, seedApplied, migApplied, opt) {
+  const byId = new Map(seedFiles.map((f) => [f.id, f]));
+  const run = [], done = [], skipped = [], mismatched = [];
+  if (opt.noLocalSeed) return { run, done, skipped, mismatched };
+  const explicit = new Set(opt.localSeed || []);
+  for (const def of LOCAL_SEEDS) {
+    if (!def.auto && !explicit.has(def.id)) continue;
+    const f = byId.get(def.id);
+    if (!f) { skipped.push({ id: def.id, reason: `시드 파일(${def.file})이 없습니다` }); continue; }
+    const missing = def.requires.filter((v) => !migApplied.has(v));
+    if (missing.length) { skipped.push({ id: def.id, reason: `번호 파일 ${missing.join('·')} 가 적용되지 않아 건너뜁니다` }); continue; }
+    const rec = def.record ? seedApplied.get(def.id) : null;
+    if (rec) {
+      if (rec.checksum === f.sha) done.push(def.id);
+      else mismatched.push({ id: def.id, f, recorded: rec.checksum });
+      continue;
+    }
+    run.push({ def, f });
+  }
+  return { run, done, skipped, mismatched };
+}
+
+function loadSeedFiles(dir) {
+  let names;
+  try { names = readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name); } catch { return []; }
+  const known = new Map(LOCAL_SEEDS.map((d) => [d.file, d.id]));
+  return names.filter((n) => known.has(n)).map((n) => {
+    const buf = readFileSync(path.join(dir, n));
+    return { id: known.get(n), file: n, buf, sha: checksum(buf) };
+  });
+}
+
+/**
+ * 시드 적용 단계. io: { runSql(buf)→{code,stderr}, query(sql)→{code,stdout,stderr}, analyze(f,recorded)→{commit,commentOnly}|null, who }
+ * ctx: { opt, seedFiles, seedApplied, migApplied(Set), dryRun, tableReady(함수: 기록표 보장) }
+ * → 종료 코드(0 정상, 1 실패, 2 중단)
+ */
+export async function applyLocalSeeds(ctx, io, log = console.log, err = console.error) {
+  const { opt, seedFiles, seedApplied, migApplied, dryRun } = ctx;
+  if (opt.noLocalSeed) return 0;
+  const explicit = !!(opt.localSeed && opt.localSeed.length);
+  if (!isLocalHost(opt.host)) {
+    if (explicit) { err(`거부: 로컬 시드는 localhost/127.0.0.1 에서만 적용합니다(현재 --host ${opt.host}). 아무것도 적용하지 않았습니다.`); return 2; }
+    log(`로컬 시드: 호스트 ${opt.host} 는 localhost 가 아니라 건너뜁니다(시드는 가상 데이터라 로컬 DB 전용).`);
+    return 0;
+  }
+  const plan = planLocalSeeds(seedFiles, seedApplied, migApplied, opt);
+  for (const s of plan.skipped) log(`로컬 시드 ${s.id}: ${s.reason}`);
+  for (const id of plan.done) log(`로컬 시드 ${id}: 이미 적용됨`);
+  for (const m of plan.mismatched) {
+    const v = io.analyze ? await io.analyze(m.f, m.recorded) : null;
+    if (v && v.commentOnly) { err(`경고: 시드 ${m.f.file} 은 적용 뒤 주석·공백만 바뀌었습니다. 넘어갑니다.`); continue; }
+    err(`중단: 시드 ${m.f.file} 의 내용이 적용 기록과 다릅니다(기록 ${String(m.recorded).slice(0, 12)}… / 현재 ${m.f.sha.slice(0, 12)}…). 시드는 적용하지 않았습니다.`);
+    return 2;
+  }
+  if (plan.run.length === 0) return 0;
+  if (dryRun) { log('[dry-run] 로컬 시드 적용 예정:'); for (const r of plan.run) log(`  ${r.f.file}`); return 0; }
+  for (const { def, f } of plan.run) {
+    log(`로컬 시드 적용 중 ${f.file} ...`);
+    const r = await io.runSql(f.buf);
+    if (r.code !== 0) {
+      err(`중단: ${f.file}\n${String(r.stderr || '').trim()}`);
+      if (def.record) err(`기록하지 않았습니다. 가드(중복 키 오류)는 '이미 적용됐거나 실데이터 DB'라는 뜻입니다. 이 DB 에 손으로 이미 적용했다면 --mark-local-seed ${def.id} 로 기록만 하세요.`);
+      return 1;
+    }
+    if (def.record) {
+      const rec = await io.query(seedInsertSql([{ id: def.id, file: f.file, sha: f.sha }], io.who || 'unknown'));
+      if (rec.code !== 0) { err(`${f.file} 은 적용됐지만 기록표에 쓰지 못했습니다: ${String(rec.stderr || '').trim()}\n--mark-local-seed ${def.id} 로 기록을 맞추세요.`); return 1; }
+    }
+    log(`로컬 시드 ${def.id} 완료${def.record ? '' : '(기록 없음 — 명시할 때마다 실행)'}`);
+  }
+  return 0;
+}
+
+/** --mark-local-seed: 실제 적용 흔적을 probe 로 확인한 뒤 실행 없이 기록. */
+export async function markLocalSeeds(ctx, io, log = console.log, err = console.error) {
+  const { opt, seedFiles, seedApplied, dryRun } = ctx;
+  if (!isLocalHost(opt.host)) { err(`거부: 로컬 시드는 localhost/127.0.0.1 에서만 다룹니다(현재 --host ${opt.host}).`); return 2; }
+  const byId = new Map(seedFiles.map((f) => [f.id, f]));
+  const targets = [];
+  for (const id of opt.markLocalSeed) {
+    const def = LOCAL_SEEDS.find((d) => d.id === id);
+    if (!def.record || !def.probe) { err(`중단: ${id} 는 기록 없이 매번 실행하는 스위치라 기록할 수 없습니다(--mark-local-seed 는 L01 만).`); return 2; }
+    const f = byId.get(id);
+    if (!f) { err(`중단: 시드 파일(${def.file})이 없습니다.`); return 2; }
+    if (seedApplied.has(id)) { log(`이미 기록됨: ${id}`); continue; }
+    const r = await io.query(def.probe);
+    if (r.code !== 0) { err(`중단: ${id} 검사 쿼리 실패: ${String(r.stderr || '').trim() || '오류'}`); return 1; }
+    if (String(r.stdout).trim() !== '1') { err(`중단: ${id} 는 DB 에 적용된 흔적이 없습니다. 먼저 적용하거나(옵션 없이 실행) 번호를 빼세요. 아무것도 기록하지 않았습니다.`); return 2; }
+    targets.push({ id, file: f.file, sha: f.sha });
+  }
+  if (targets.length === 0) { log('기록할 시드가 없습니다.'); return 0; }
+  if (dryRun) { log('[dry-run] 검사 통과, 기록 예정:'); for (const t of targets) log(`  ${t.file}`); return 0; }
+  const r = await io.query(seedInsertSql(targets, `${io.who || 'unknown'} (mark-local-seed)`));
+  if (r.code !== 0) { err(`기록 실패: ${String(r.stderr || '').trim()}`); return 1; }
+  log(`실행 없이 기록했습니다: ${targets.map((t) => t.file).join(', ')}`);
+  return 0;
+}
+
 export function parseArgs(argv) {
   const o = { host: 'localhost', port: '3306', user: 'root', db: 'ggreportdb', mysql: 'mysql',
-    dir: null, status: false, dryRun: false, baseline: null, markApplied: null, checkChecksum: null, repairChecksum: null, help: false };
+    dir: null, status: false, dryRun: false, baseline: null, markApplied: null, checkChecksum: null, repairChecksum: null, help: false,
+    noLocalSeed: false, localSeed: null, markLocalSeed: null, seedDir: null };
   const val = (i, flag) => {
     if (i + 1 >= argv.length || argv[i + 1].startsWith('--')) throw new Error(`${flag} 뒤에 값이 필요합니다`);
     return argv[i + 1];
@@ -309,6 +469,10 @@ export function parseArgs(argv) {
       case '--db': o.db = val(i++, a); break;
       case '--mysql': o.mysql = val(i++, a); break;
       case '--dir': o.dir = val(i++, a); break;
+      case '--no-local-seed': o.noLocalSeed = true; break;
+      case '--seed-dir': o.seedDir = val(i++, a); break;
+      case '--local-seed': o.localSeed = parseSeedIds(val(i++, a), a); break;
+      case '--mark-local-seed': o.markLocalSeed = parseSeedIds(val(i++, a), a); break;
       case '--baseline': {
         const v = normalizeVersion(val(i++, a));
         if (!v) throw new Error('--baseline 값은 1~3자리 숫자여야 합니다 (예: 028)');
@@ -345,6 +509,11 @@ export function parseArgs(argv) {
   if (o.repairChecksum && (o.baseline || o.markApplied)) throw new Error('--repair-checksum 은 --baseline·--mark-applied 와 함께 쓸 수 없습니다');
   if (o.baseline && o.markApplied) throw new Error('--baseline 과 --mark-applied 는 함께 쓸 수 없습니다');
   if (o.baseline && o.dryRun) throw new Error('--baseline 과 --dry-run 은 함께 쓸 수 없습니다');
+  if (o.noLocalSeed && (o.localSeed || o.markLocalSeed)) throw new Error('--no-local-seed 는 --local-seed·--mark-local-seed 와 함께 쓸 수 없습니다');
+  if (o.localSeed && o.markLocalSeed) throw new Error('--local-seed 와 --mark-local-seed 는 함께 쓸 수 없습니다');
+  if ((o.localSeed || o.markLocalSeed) && (o.status || o.baseline || o.markApplied || o.checkChecksum || o.repairChecksum)) {
+    throw new Error('--local-seed·--mark-local-seed 는 --status·--baseline·--mark-applied·--check-checksum·--repair-checksum 과 함께 쓸 수 없습니다');
+  }
   return o;
 }
 
@@ -620,8 +789,15 @@ export async function main(argv) {
     const ping = await query(cfg, 'SELECT 1;');
     if (ping.code !== 0) { console.error(`오류: DB에 연결하지 못했습니다.\n${ping.stderr.trim()}`); return 1; }
 
-    const applied = await loadApplied(cfg);
+    const { migrations: applied, seeds: seedApplied } = splitApplied(await loadApplied(cfg));
     const plan = planMigrations(files, applied);
+    const seedDir = opt.seedDir ? path.resolve(opt.seedDir) : path.resolve(here, '../../src/test/resources/db-local/mysql');
+    const seedIo = {
+      runSql: (buf) => runMysql(cfg, [cfg.db], buf),
+      query: (sql) => query(cfg, sql),
+      analyze: (f, recorded) => analyzeMismatch({ name: f.file, buf: f.buf }, seedDir, recorded),
+      who: who(),
+    };
 
     if (opt.checkChecksum) {return await doCheckChecksum(files, applied, opt);}
     if (opt.repairChecksum) return await doRepairChecksum(cfg, files, applied, opt, dir);
@@ -631,7 +807,11 @@ export async function main(argv) {
     for (const f of plan.mismatched) verdicts.set(f.version, await analyzeMismatch(f, dir, f.recorded));
     const blocking = plan.mismatched.filter((f) => !verdicts.get(f.version).commentOnly);
 
-    if (opt.status) { printStatus(files, applied, plan, verdicts); return blocking.length ? 2 : 0; }
+    if (opt.status) {
+      printStatus(files, applied, plan, verdicts);
+      printSeedStatus(loadSeedFiles(seedDir), seedApplied);
+      return blocking.length ? 2 : 0;
+    }
 
     for (const f of plan.mismatched) {
       const v = verdicts.get(f.version);
@@ -652,16 +832,29 @@ export async function main(argv) {
     if (opt.baseline) return await doBaseline(cfg, files, applied, opt);
     if (opt.markApplied) return await doMarkApplied(cfg, files, applied, opt);
 
+    const seedCtx = (dryRun, migSet) => ({ opt, seedFiles: loadSeedFiles(seedDir), seedApplied, migApplied: migSet, dryRun });
+    if (opt.markLocalSeed) {
+      if (applied.size === 0) { console.error('중단: 번호 파일 적용 기록이 비어 있습니다. 먼저 번호 파일을 적용(또는 --baseline)하세요.'); return 2; }
+      return await markLocalSeeds(seedCtx(opt.dryRun, new Set(applied.keys())), seedIo);
+    }
+    if (opt.localSeed && !isLocalHost(opt.host)) {   // 명시한 시드는 DB 를 건드리기 전에 거부
+      return await applyLocalSeeds(seedCtx(opt.dryRun, new Set()), seedIo);
+    }
+
     if (plan.pending.length && applied.size === 0 && (await tableExists(cfg, MARKER_TABLE))) {
       console.error(`중단: 이 DB에는 이미 표(${MARKER_TABLE})가 있는데 적용 기록이 없습니다. 손으로 적용한 DB로 보입니다.`);
       console.error('처음부터 다시 돌리면 비멱등 파일(002 등)이 터집니다. 어디까지 적용했는지 확인한 뒤 예: --baseline 028 을 먼저 실행하세요.');
       return 2;
     }
-    if (plan.pending.length === 0) { console.log('적용할 파일이 없습니다. (이미 최신)'); return 0; }
+    const afterSet = new Set([...applied.keys(), ...(opt.dryRun ? plan.pending.map((f) => f.version) : [])]);
+    if (plan.pending.length === 0) {
+      console.log('적용할 파일이 없습니다. (이미 최신)');
+      return await applyLocalSeeds(seedCtx(opt.dryRun, afterSet), seedIo);
+    }
 
     if (opt.dryRun) {
       console.log('[dry-run] 적용 예정:'); for (const f of plan.pending) console.log(`  ${f.name}`);
-      return 0;
+      return await applyLocalSeeds(seedCtx(true, afterSet), seedIo);
     }
 
     await ensureTable(cfg);
@@ -683,7 +876,8 @@ export async function main(argv) {
       console.log('완료');
     }
     console.log(`끝: ${plan.pending.length}개 적용.`);
-    return 0;
+    for (const f of plan.pending) afterSet.add(f.version);
+    return await applyLocalSeeds(seedCtx(false, afterSet), seedIo);
   } catch (e) {
     console.error(`오류: ${e.message}`);
     return 1;
@@ -815,6 +1009,16 @@ async function doRepairChecksum(cfg, files, applied, opt, dir) {
   if (r.stdout.trim() !== '1') { console.error('중단: 바뀐 행이 없습니다(그새 기록이 바뀌었을 수 있음). --status 로 다시 확인하세요.'); return 1; }
   console.log(`기록을 고쳤습니다: ${file.name} ${rec.checksum.slice(0, 12)}… → ${file.sha.slice(0, 12)}… (by ${who()})`);
   return 0;
+}
+
+function printSeedStatus(seedFiles, seedApplied) {
+  console.log('\n로컬 시드(가상 데이터, 로컬 전용):');
+  for (const d of LOCAL_SEEDS) {
+    const f = seedFiles.find((x) => x.id === d.id);
+    const rec = seedApplied.get(d.id);
+    const state = !f ? '파일 없음' : !d.record ? '명시 실행' : !rec ? '대기' : rec.checksum === f.sha ? '적용됨' : '변경됨!';
+    console.log(`${d.id}   ${d.file.padEnd(28)} ${state.padEnd(10)} ${d.auto ? '자동' : '--local-seed ' + d.id}${rec ? '  ' + (rec.applied_at || '') : ''}`);
+  }
 }
 
 function printStatus(files, applied, plan, verdicts = new Map()) {
