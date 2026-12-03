@@ -18,6 +18,8 @@
   roles.LEAD = '팀장';
   roles.HEAD = '부장';
   roles.FINAL_APPROVER = '영업부장';       // 흐름의 마지막 결재자
+roles.EXEC = '임원';                      // 조직 개편(2026-12) — 대표·본부장의 역할 문자열. roles.ALL(권한 격자 행)에는 넣지 않는다(서버 Teams.ROLES 동결)
+roles.EXEC_POSITIONS = ['대표', '본부장'];
 
   // 접미사를 떼는 **순서가 규칙의 전부다** — `영업팀장`에서 `팀`을 먼저 떼면
   // `영업장`이라는 없는 팀이 된다. 긴 것부터 본다(server/teams.py의 team_of와 같음).
@@ -44,6 +46,7 @@
   roles.compose = function (affiliation, position) {
     const team = roles.teamOf(affiliation);
     if (position === roles.DESIGNER) return roles.DESIGNER;
+    if (roles.EXEC_POSITIONS.indexOf(position) >= 0) return roles.EXEC;
     if (position === roles.LEAD) return team + roles.LEAD;
     if (position === roles.HEAD) return team + roles.HEAD;
     return team + '팀';
@@ -100,6 +103,46 @@
   roles.roleLabel = function (role) {
     const text = role == null ? '' : String(role);
     return Object.prototype.hasOwnProperty.call(DISPLAY, text) ? DISPLAY[text] : text;
+  };
+
+  // ── 조직표(2026-12 개편) — 서버 081_org_units.sql 의 화면 쪽 짝. 값은 L01·081 과 같아야 한다.
+  // 화면 표기용이다(권한 판단에 쓰지 않는다). 서버가 org_label 을 주면 서버 값이 이긴다.
+  roles.ORG_UNITS = [
+    { cd: 'GRP_INST',       name: '기관영업그룹',   level: 'GROUP', parent: null },
+    { cd: 'D_INST_SALES',   name: '기관영업부',     level: 'DEPT',  parent: 'GRP_INST' },
+    { cd: 'T_SALES_LOCAL',  name: '지자체팀',       level: 'TEAM',  parent: 'D_INST_SALES' },
+    { cd: 'T_SALES_PUBLIC', name: '공공기관팀',     level: 'TEAM',  parent: 'D_INST_SALES' },
+    { cd: 'D_INST_BIZ',     name: '기관사업부',     level: 'DEPT',  parent: 'GRP_INST' },
+    { cd: 'T_BIZ_COURT',    name: '법원팀',         level: 'TEAM',  parent: 'D_INST_BIZ' },
+    { cd: 'T_BIZ_HOSP',     name: '대학병원팀',     level: 'TEAM',  parent: 'D_INST_BIZ' },
+    { cd: 'D_INST_IT',      name: '기관IT개발부',   level: 'DEPT',  parent: 'GRP_INST' },
+    { cd: 'T_IT_LOCAL',     name: '지자체팀',       level: 'TEAM',  parent: 'D_INST_IT' },
+    { cd: 'T_IT_COURT',     name: '법원팀',         level: 'TEAM',  parent: 'D_INST_IT' }
+  ];
+  // 사번 → 소속 코드(L01_org_users.sql 과 같다). 예산팀(1857403·9026715)은 소속이 없다.
+  roles.ORG_BY_EMP = {
+    '1290574': 'GRP_INST', '1473958': 'GRP_INST',
+    '2674805': 'D_INST_SALES', '7130526': 'D_INST_SALES', '1625983': 'D_INST_SALES',
+    '5047192': 'T_SALES_LOCAL', '3918264': 'T_SALES_LOCAL', '3361829': 'T_SALES_LOCAL', '7742059': 'T_SALES_LOCAL',
+    '5640327': 'T_SALES_PUBLIC', '2189346': 'T_SALES_PUBLIC', '5934710': 'T_SALES_PUBLIC',
+    '3806152': 'D_INST_BIZ',
+    '4159283': 'T_BIZ_COURT', '9164830': 'T_BIZ_COURT', '8470251': 'T_BIZ_COURT',
+    '5823617': 'T_BIZ_HOSP', '2537194': 'T_BIZ_HOSP', '6942815': 'T_BIZ_HOSP',
+    '6731049': 'D_INST_IT',
+    '6295038': 'T_IT_LOCAL', '4482971': 'T_IT_LOCAL', '4907362': 'T_IT_LOCAL', '8203417': 'T_IT_LOCAL',
+    '8892046': 'T_IT_COURT', '6513840': 'T_IT_COURT', '2748195': 'T_IT_COURT'
+  };
+  // 소속 코드 → 화면 글자. 그룹·부서는 이름, 팀은 "부서 팀"(예: '기관영업부 지자체팀'). 모르면 ''.
+  roles.orgLabelOf = function (cd) {
+    const u = roles.ORG_UNITS.filter(function (x) { return x.cd === cd; })[0];
+    if (!u) return '';
+    if (u.level !== 'TEAM') return u.name;
+    const p = roles.ORG_UNITS.filter(function (x) { return x.cd === u.parent; })[0];
+    return (p ? p.name + ' ' : '') + u.name;
+  };
+  roles.orgLabelOfEmp = function (emp) {
+    const key = String(emp == null ? '' : emp).trim();
+    return Object.prototype.hasOwnProperty.call(roles.ORG_BY_EMP, key) ? roles.orgLabelOf(roles.ORG_BY_EMP[key]) : '';
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = roles;

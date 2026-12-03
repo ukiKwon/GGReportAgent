@@ -70,3 +70,18 @@ test('roleLabel: 화면 표기만 예산→재무, 값(ALL·AFFILIATIONS)은 불
   assert.strictEqual(roles.roleLabel('toString'), 'toString');
   assert.ok(roles.ALL.indexOf('예산팀') >= 0 && roles.AFFILIATIONS.indexOf('예산팀') >= 0);
 });
+
+test('임원 역할·조직표', function () {
+  assert.strictEqual(roles.compose('임원', '대표'), '임원');
+  assert.strictEqual(roles.compose('임원', '본부장'), '임원');
+  assert.strictEqual(roles.split('임원'), null);                         // 지어내지 않는다
+  assert.ok(roles.ALL.indexOf('임원') < 0);                              // 권한 격자 행은 불변
+  assert.strictEqual(roles.orgLabelOf('GRP_INST'), '기관영업그룹');
+  assert.strictEqual(roles.orgLabelOf('D_INST_IT'), '기관IT개발부');
+  assert.strictEqual(roles.orgLabelOf('T_BIZ_HOSP'), '기관사업부 대학병원팀');
+  assert.strictEqual(roles.orgLabelOf('T_IT_LOCAL'), '기관IT개발부 지자체팀');   // 같은 '지자체팀'도 부서로 구분
+  assert.strictEqual(roles.orgLabelOf('NOPE'), '');
+  assert.strictEqual(roles.orgLabelOfEmp(' 1473958 '), '기관영업그룹');
+  assert.strictEqual(roles.orgLabelOfEmp('1857403'), '');
+  assert.strictEqual(roles.orgLabelOfEmp('toString'), '');             // 프로토타입 키로 새지 않는다
+});

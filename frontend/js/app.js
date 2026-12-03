@@ -1105,7 +1105,11 @@
     if (chip) chip.textContent = root.login.chipText(session, root.store.loadProfile());
     // 로그인 상태의 헤더 우측: "{소속} {이름}" 글자 · 로그아웃(밑줄) · ⚙ 설정 — 칩(로그인)은 둘러보기에서만 보인다.
     const label = byId('user-label');
-    if (label) label.textContent = root.login.userLabel(root.store.loadProfile());
+    if (label) {
+      const emp = (session && session.emp) || '';
+      label.textContent = root.login.userLabel(root.store.loadProfile(), session, root.store.loadOrgLabel(emp));
+      label.title = label.textContent;   // 긴 소속은 말줄임될 수 있어 전체를 툴팁으로
+    }
   };
 
   // 로그인 화면이 떠 있는 동안 뒤의 헤더·본문은 Tab·낭독기에서 막는다(inert) — 가려진 버튼으로 포커스가 새지 않게.
@@ -1169,6 +1173,20 @@
     root.login.resetFields(byId('login-id'), byId('login-role'));   // 직전 사번·계정이 남아 있지 않게
     app.showLogin('');
     routeLoggedOut();   // 주소를 #/login으로 교체하고 앞 사람의 되돌아갈 화면을 비운다(NEXT 135)
+  };
+
+  // 서버가 소속 글자를 주면 저장하고 다시 그린다. `/auth/login` 응답에 org_label 이 오면 그대로 쓰고,
+  // 아니면 `/me/org`를 한 번 부른다. 실패하면 조용히 사번 정적 지도(roles.ORG_BY_EMP)로 남는다.
+  app.loadMyOrg = function (emp, known) {
+    function apply(label) {
+      const now = root.store.loadSession();
+      if (!label || !now || now.emp !== emp) return;   // 그 사이 다른 사람이 로그인했으면 버린다
+      root.store.saveOrgLabel(emp, label);
+      app.paintUserArea();
+    }
+    if (known) { apply(known); return Promise.resolve(); }
+    return fetch('/me/org').then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { apply(j && j.org_label); }).catch(function () { /* 서버에 아직 없으면 정적 지도로 둔다 */ });
   };
 
   // 같은 출처 요청에 사번 헤더(X-Emp-No)를 붙인다. **자기신고 값**이라 서버는 '검증 안 됨'으로 기록한다.
@@ -1242,6 +1260,7 @@
         return r.json().catch(function () { return {}; }).then(function (j) {
           if (!r.ok) { byId('login-msg').textContent = j.detail || '로그인하지 못했습니다.'; return; }
           app.enterApp({ mode: 'account', id: a ? a.id : j.emp_no, emp: j.emp_no }, { name: j.name, team: j.role });
+          app.loadMyOrg(j.emp_no, j.org_label);
         });
       }).catch(function () {
         // 서버가 안 닿는다. 임시 계정이면 들어가되, 사용자에게 기록이 남지 않음을 알린다.

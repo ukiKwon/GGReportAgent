@@ -128,6 +128,17 @@ test('myRecipients: 로그인한 사번도 조회 키에 들어간다(결재 알
   assert.deepStrictEqual(store.myRecipients(), ['영업팀', '김영업']);
 });
 
+test('orgLabel: 같은 사번일 때만 읽히고 로그아웃에 지워진다', function () {
+  freshLS();
+  store.saveOrgLabel('3918264', '기관영업부 지자체팀');
+  assert.strictEqual(store.loadOrgLabel('3918264'), '기관영업부 지자체팀');
+  assert.strictEqual(store.loadOrgLabel('5047192'), '');
+  store.saveOrgLabel('12ab', 'x'); store.saveOrgLabel('3918264', '');   // 형식·빈 값은 무시
+  assert.strictEqual(store.loadOrgLabel('3918264'), '기관영업부 지자체팀');
+  store.clearSession();
+  assert.strictEqual(store.loadOrgLabel('3918264'), '');
+});
+
 test('applyEdits: 공고가 있는 행은 로컬 확정여부가 공고를 덮지 못한다', function () {
   freshLS();
   store.setEdit('도봉구', { confirmed: false, sources: ['수기'] });

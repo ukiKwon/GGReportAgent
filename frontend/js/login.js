@@ -20,20 +20,31 @@
       name: name,
       affiliation: affiliation,
       position: position,
-      role: roles.compose(affiliation, position)
+      role: roles.compose(affiliation, position),
+      unit: roles.ORG_BY_EMP[empNo] || ''     // 소속 코드(L01) — 없으면 옛 3팀 묶음
     }, extra || {});
   }
 
   login.MASTER_ID = 'master';
 
   login.ACCOUNTS = [
+    acct('exec.ceo', '1290574', '김대표', roles.EXEC, '대표'),        // L01 — 화면 '기관영업그룹 김대표'
+    acct('exec.head', '1473958', '백수아', roles.EXEC, '본부장'),     // L01 — 열람 부서 기관영업부·기관IT개발부
     acct('sales.member', '3918264', '김영업', '영업팀', roles.MEMBER),
     acct('sales.lead', '5047192', '이영업', '영업팀', roles.LEAD),
     acct('sales.lead2', '5640327', '안재원', '영업팀', roles.LEAD),   // 두 번째 영업팀장 — 개설 신청 '승인할 팀장' 칸 시험용(009 시드에 이미 있음, 11-19 저녁 fa)
     acct('sales.head', '2674805', '박영업', '영업팀', roles.HEAD),
     acct('designer', '7130526', '박디자이너', '영업팀', roles.DESIGNER),
+    acct('biz.head', '3806152', '정사업', '영업팀', roles.HEAD),                      // 기관사업부 부장(L01)
+    acct('biz.court.lead', '4159283', '강법원', '영업팀', roles.LEAD),
+    acct('biz.hosp.lead', '5823617', '유병원', '영업팀', roles.LEAD),
+    acct('biz.court.member', '9164830', '하법원', '영업팀', roles.MEMBER),
+    acct('biz.hosp.member', '2537194', '구병원', '영업팀', roles.MEMBER),
+    acct('biz.hosp.member2', '6942815', '탁병원', '영업팀', roles.MEMBER),
     acct('it.member', '4482971', '권전산', '전산팀', roles.MEMBER),
     acct('it.lead', '6295038', '오전산', '전산팀', roles.LEAD),
+    acct('it.head', '6731049', '남전산', '전산팀', roles.LEAD, { positionLabel: '부장' }),   // 역할 '전산팀장', 직위 부장(L01) — 기관IT개발부
+    acct('it.lead2', '8892046', '조은우', '전산팀', roles.LEAD),                           // 009 시드 — 기관IT개발부 법원팀장(L01 소속 UPDATE)
     acct('budget.member', '1857403', '정예산', '예산팀', roles.MEMBER),
     acct('budget.lead', '9026715', '한예산', '예산팀', roles.LEAD),
     // 마스터 — **권한관리 탭은 '전산팀'(팀원) 역할에만 열린다**(server/menus.py의
@@ -62,19 +73,31 @@
     return login.byId(id);
   };
 
-  // 드롭다운 라벨: "영업팀 · 팀장 (이영업)". 디자이너·마스터는 직위 자리에 그 이름을 쓴다.
+  // 드롭다운 라벨: "기관영업부 지자체팀 · 팀장 (이영업)". 소속 없는 계정(예산팀)은 옛 소속명. 마스터는 "관리자 · 마스터".
   login.label = function (a) {
     if (a.master) return '관리자 · 마스터';
-    return roles.roleLabel(a.affiliation) + ' · ' + a.position + ' (' + a.name + ')';
+    return login.groupTitle(a) + ' · ' + (a.positionLabel || a.position) + ' (' + a.name + ')';
   };
 
-  // 소속별 묶음 — <optgroup>용. 마스터는 따로 "관리자" 묶음.
+  login.groupTitle = function (a) { return roles.orgLabelOf(a.unit) || roles.roleLabel(a.affiliation); };
+
+  // 조직 묶음(그룹·부서·팀, 조직표 순서) — <optgroup>용. 소속 없는 계정은 옛 소속(예산팀)으로, 마스터는 마지막 "관리자" 묶음.
   login.groups = function () {
     const out = [];
+    const used = {};
+    roles.ORG_UNITS.forEach(function (u) {
+      const items = login.ACCOUNTS.filter(function (a) { return !a.master && a.unit === u.cd; });
+      items.forEach(function (a) { used[a.id] = true; });
+      if (items.length) out.push({ title: roles.orgLabelOf(u.cd), accounts: items });
+    });
+    const rest = login.ACCOUNTS.filter(function (a) { return !a.master && !used[a.id]; });
     roles.AFFILIATIONS.forEach(function (aff) {
-      const items = login.ACCOUNTS.filter(function (a) { return !a.master && a.affiliation === aff; });
+      const items = rest.filter(function (a) { return a.affiliation === aff; });
+      items.forEach(function (a) { used[a.id] = true; });
       if (items.length) out.push({ title: aff, accounts: items });
     });
+    const other = rest.filter(function (a) { return !used[a.id]; });
+    if (other.length) out.push({ title: '기타', accounts: other });
     const masters = login.ACCOUNTS.filter(function (a) { return a.master; });
     if (masters.length) out.push({ title: '관리자', accounts: masters });
     return out;
@@ -118,10 +141,12 @@
     return [name, team].filter(Boolean).join(' · ') || '로그인';
   };
 
-  // 로그인 상태 헤더 우측의 "{소속} {이름}" 글자(칩과 달리 누르는 것이 아니다).
-  login.userLabel = function (profile) {
+  // 로그인 상태 헤더 우측의 "{부서 팀} {이름}" 글자(칩과 달리 누르는 것이 아니다). 임원은 "기관영업그룹 김대표".
+  // 소속 글자 우선순위: 서버가 준 orgLabel > 사번 정적 지도(L01) > 옛 역할 글자. 인자 2·3개는 선택(없으면 옛 동작).
+  login.userLabel = function (profile, session, orgLabel) {
     const name = ((profile && profile.name) || '').trim();
-    const team = roles.roleLabel(((profile && profile.team) || '').trim());
+    const org = String(orgLabel || '').trim() || roles.orgLabelOfEmp(session && session.emp);
+    const team = org || roles.roleLabel(((profile && profile.team) || '').trim());
     return [team, name].filter(Boolean).join(' ');
   };
 

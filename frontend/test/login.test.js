@@ -6,7 +6,7 @@ const store = require('../js/store.js');
 
 test('모든 임시 계정의 역할은 roles.ALL(서버 teams.py와 대조되는 목록) 안에 있다', function () {
   login.ACCOUNTS.forEach(function (a) {
-    assert.ok(roles.ALL.indexOf(a.role) >= 0, a.id + ' → ' + a.role);
+    assert.ok(roles.ALL.indexOf(a.role) >= 0 || a.role === roles.EXEC, a.id + ' → ' + a.role);   // 임원은 권한 격자(ALL) 밖
   });
 });
 
@@ -43,7 +43,8 @@ test('디자이너는 영업팀 소속의 디자이너 역할', function () {
 
 test('groups: 소속 순서대로 묶고 마스터는 마지막 "관리자" 묶음', function () {
   const g = login.groups();
-  assert.deepStrictEqual(g.map(function (x) { return x.title; }), ['영업팀', '전산팀', '예산팀', '관리자']);
+  assert.deepStrictEqual(g.map(function (x) { return x.title; }), ['기관영업그룹', '기관영업부', '기관영업부 지자체팀', '기관영업부 공공기관팀',
+    '기관사업부', '기관사업부 법원팀', '기관사업부 대학병원팀', '기관IT개발부', '기관IT개발부 지자체팀', '기관IT개발부 법원팀', '예산팀', '관리자']);
   const total = g.reduce(function (n, x) { return n + x.accounts.length; }, 0);
   assert.strictEqual(total, login.ACCOUNTS.length);
 });
@@ -91,7 +92,7 @@ test('세션 저장소: 저장 → 읽기 → 삭제', function () {
   }
 });
 
-test('임시 계정 9개는 DB 시드(009)의 사번 7자리를 갖고 서로 겹치지 않는다', function () {
+test('임시 계정은 DB 시드(009)의 사번 7자리를 갖고 서로 겹치지 않는다', function () {
   const emps = login.ACCOUNTS.map(function (a) { return a.empNo; });
   emps.forEach(function (e) { assert.ok(/^[0-9]{7}$/.test(e), e); });
   assert.strictEqual(new Set(emps).size, emps.length);
@@ -119,6 +120,39 @@ test('withIdentity: 사번이 있으면 X-Emp-No를 붙이고 입력은 바꾸�
   assert.deepStrictEqual(login.withIdentity([['A', 'b']], '5047192'), { A: 'b', 'X-Emp-No': '5047192' });
   assert.deepStrictEqual(login.withIdentity(new Map([['A', 'b']]), ''), { A: 'b' });        // 사번 없으면 안 붙임
   assert.deepStrictEqual(login.withIdentity({}, "1234567' OR '1"), {});                    // 형식이 틀리면 안 붙임
+});
+
+test('L01 가상 계정: 사번·이름·역할·소속 글자가 시드와 같다', function () {
+  [['1290574','김대표','임원','기관영업그룹'], ['1473958','백수아','임원','기관영업그룹'],
+   ['3806152','정사업','영업부장','기관사업부'], ['6731049','남전산','전산팀장','기관IT개발부'],
+   ['4159283','강법원','영업팀장','기관사업부 법원팀'], ['5823617','유병원','영업팀장','기관사업부 대학병원팀'],
+   ['9164830','하법원','영업팀','기관사업부 법원팀'], ['2537194','구병원','영업팀','기관사업부 대학병원팀'],
+   ['6942815','탁병원','영업팀','기관사업부 대학병원팀'], ['8892046','조은우','전산팀장','기관IT개발부 법원팀'],
+   ['5047192','이영업','영업팀장','기관영업부 지자체팀'], ['3918264','김영업','영업팀','기관영업부 지자체팀'],
+   ['5640327','안재원','영업팀장','기관영업부 공공기관팀'], ['2674805','박영업','영업부장','기관영업부'],
+   ['7130526','박디자이너','디자이너','기관영업부'], ['4482971','권전산','전산팀','기관IT개발부 지자체팀'],
+   ['6295038','오전산','전산팀장','기관IT개발부 지자체팀']].forEach(function (r) {
+    const a = login.byId(r[0]);
+    assert.ok(a, r[0]);
+    assert.strictEqual(a.name, r[1]); assert.strictEqual(a.role, r[2]);
+    assert.strictEqual(roles.orgLabelOf(a.unit), r[3], r[0]);
+  });
+  assert.strictEqual(login.byId('1857403').unit, '');   // 예산팀은 소속 없음
+});
+
+test('label: 소속 글자가 앞에 붙고 부장 직위 표시 덮어쓰기·마스터 예외', function () {
+  assert.strictEqual(login.label(login.byId('1290574')), '기관영업그룹 · 대표 (김대표)');
+  assert.strictEqual(login.label(login.byId('6731049')), '기관IT개발부 · 부장 (남전산)');
+  assert.strictEqual(login.label(login.byId('9026715')), '재무팀 · 팀장 (한예산)');
+  assert.strictEqual(login.label(login.byId('master')), '관리자 · 마스터');
+});
+
+test('userLabel: 서버 글자 > 사번 지도 > 옛 역할, 임원은 그룹', function () {
+  assert.strictEqual(login.userLabel({ name: '김대표', team: '임원' }, { emp: '1290574' }), '기관영업그룹 김대표');
+  assert.strictEqual(login.userLabel({ name: '권전산', team: '전산팀' }, { emp: '4482971' }), '기관IT개발부 지자체팀 권전산');
+  assert.strictEqual(login.userLabel({ name: 'X', team: '영업팀' }, { emp: '1290574' }, '기관영업부 공공기관팀'), '기관영업부 공공기관팀 X');
+  assert.strictEqual(login.userLabel({ name: '정예산', team: '예산팀' }, { emp: '1857403' }), '재무팀 정예산');
+  assert.strictEqual(login.userLabel({ name: '', team: '' }, { mode: 'guest', emp: '' }), '');
 });
 
 test('resetFields: 로그아웃 때 사번·계정 입력을 비운다(요소가 없어도 죽지 않는다)', function () {

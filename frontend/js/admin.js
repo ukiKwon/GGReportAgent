@@ -286,6 +286,46 @@
 
   admin.gradeLabel = function (g, grades) { return (grades || DEFAULT_GRADES)[g] || '해당 없음'; };
 
+  // ── 소속(조직 개편 U3) — 서버가 org_label 키를 주기 시작하면 켜진다 ──
+  admin.ORG_WARNINGS = { ORG_ROLE_MISMATCH: '역할과 소속이 안 맞음', APPROVER_OTHER_UNIT: '결재자가 다른 부서', EXEC_SCOPE_EMPTY: '열람 부서 없음' };
+  // 서버가 소속 칸을 주는가(키가 한 번이라도 있으면 true; null 값도 '키 있음'이다).
+  admin.hasOrg = function (users) {
+    return (users || []).some(function (u) { return !!u && Object.prototype.hasOwnProperty.call(u, 'org_label'); });
+  };
+  // GET /sysadmin/org-units 의 units[] → [{cd,label,level,enabled}]. 키 이름이 확정 전이라 unit_cd|cd, unit_name|name, label 을 모두 받는다.
+  admin.normUnits = function (list) {
+    const arr = (Array.isArray(list) ? list : []).filter(Boolean);
+    const nameOf = {};
+    arr.forEach(function (u) { nameOf[u.unit_cd || u.cd] = u.unit_name || u.name || ''; });
+    return arr.map(function (u) {
+      const cd = String(u.unit_cd || u.cd || '');
+      const lv = u.unit_level || u.level || '';
+      const pre = lv === 'TEAM' && u.parent_cd && nameOf[u.parent_cd] ? nameOf[u.parent_cd] + ' ' : '';
+      return { cd: cd, level: lv, label: String(u.label || (pre + (u.unit_name || u.name || '')) || cd),
+        enabled: !(u.enabled === 0 || u.enabled === false) };
+    }).filter(function (u) { return /^[A-Z_]{1,30}$/.test(u.cd); });
+  };
+  admin.unitMap = function (units) { const m = {}; (units || []).forEach(function (u) { m[u.cd] = u.label; }); return m; };
+  admin.orgOptions = function (units, selected) {
+    const list = (units || []).filter(function (u) { return u.enabled || u.cd === selected; });
+    const has = list.some(function (u) { return u.cd === selected; });
+    return (selected ? '' : '<option value="">소속 선택</option>') +
+      (selected && !has ? '<option value="' + esc(selected) + '" selected>' + esc(selected) + '</option>' : '') +
+      list.map(function (u) {
+        return '<option value="' + esc(u.cd) + '"' + (u.cd === selected ? ' selected' : '') + '>' + esc(u.label) + '</option>';
+      }).join('');
+  };
+  // 소속 칸: 글자 + (있으면) 경고 배지 + (본부장이면) 열람 부서. org_scope 는 단위 코드 배열이라고 가정한다.
+  admin.orgCell = function (u, map) {
+    const label = u.org_label ? esc(u.org_label) : '<span class="ad-note">미지정</span>';
+    const warn = u.org_warning ? ' <span class="ad-badge warn">' + esc(admin.ORG_WARNINGS[u.org_warning] || u.org_warning) + '</span>' : '';
+    const scope = Array.isArray(u.org_scope) && u.org_scope.length ? '<div class="ad-note">열람: ' + u.org_scope.map(function (x) {
+      const cd = x && typeof x === 'object' ? (x.unit_cd || x.cd || '') : String(x);
+      return esc((map && map[cd]) || (x && x.label) || cd);
+    }).join(', ') + '</div>' : '';
+    return label + warn + scope;
+  };
+
   // UTC ISO → 한국시간 'YYYY-MM-DD HH:mm:ss'. 읽을 수 없으면 원문.
   admin.formatTime = function (iso) {
     const t = Date.parse(String(iso || ''));
@@ -814,6 +854,7 @@
 
   // ── 사용자 관리 ───────────────────────────────────────────────────────
   let meta = null;
+  let orgUnits = [];             // GET /sysadmin/org-units. 못 불러오면 비어 있고, 그러면 폼에 소속 선택을 그리지 않는다
   let users = [];
   let userQuery = '';
   let showRetired = false;
@@ -823,6 +864,12 @@
 
   function loadMeta() {
     return meta ? Promise.resolve(meta) : api('GET', '/sysadmin/meta').then(function (m) { meta = m; return m; });
+  }
+
+  function loadOrgUnits() {
+    if (orgUnits.length) return Promise.resolve(orgUnits);
+    return api('GET', '/sysadmin/org-units').then(function (r) { orgUnits = admin.normUnits(r && r.units); return orgUnits; })
+      .catch(function () { return []; });   // 서버에 아직 없거나 권한이 없으면 소속 선택만 빠진다
   }
 
   function roleOptions(selected) {
@@ -883,6 +930,7 @@
       '<label>이름<input id="uf-name" maxlength="50" autocomplete="off" value="' + esc(f.name) + '"></label>' +
       '<label>역할<select id="uf-role">' + roleOptions(f.role) + '</select></label>' +
       '<label>직위<select id="uf-pos">' + rankOptions(f.position_title) + '</select></label>' +
+      (orgUnits.length ? '<label>소속<select id="uf-org">' + admin.orgOptions(orgUnits, f.org_unit_cd || '') + '</select></label>' : '') +
       '<label>결재 등급<select id="uf-grade">' + gradeOptions(f.approval_grade) + '</select></label>' +
       (editing.isNew ? '<div class="ad-note ad-form-wide">상위 결재자는 팀·직위로 자동 결정됩니다. 등록 후 목록에서 확인하고, 바꿀 일이 있으면 수정에서 지정하세요.</div>'
         : '<label>상위 결재자<select id="uf-appr" aria-describedby="' +
@@ -907,6 +955,7 @@
   admin.userRow = function (u, o) {
     const self = !!(o && o.self), grades = (o && o.grades) || DEFAULT_GRADES, retiring = !!(o && o.retiring);
     const emp = esc(u.emp_no);
+    const orgTd = o && o.org ? '<td>' + admin.orgCell(u, o.units) + '</td>' : '';
     const ops = self ? '<span class="ad-note">다른 관리자가 바꿉니다</span>' :
       (u.status === 'RETIRED' ? '<button data-op="restore" data-emp="' + emp + '">복직</button>' :
         '<button data-op="edit" data-emp="' + emp + '">수정</button>' +
@@ -917,7 +966,7 @@
           '<button class="retire" data-op="retire" data-emp="' + emp + '">퇴직</button>'));
     return '<tr class="st-' + esc((u.status || '').toLowerCase()) + (self ? ' is-self' : '') + '"><td class="mono">' + emp + '</td><td>' + esc(u.name) +
       (self ? ' <span class="ad-badge">본인</span>' : '') +
-      '</td><td>' + esc(rl(u.role)) + '</td><td>' + esc(u.position_title || '') + '</td><td>' +
+      '</td>' + orgTd + '<td>' + esc(rl(u.role)) + '</td><td>' + esc(u.position_title || '') + '</td><td>' +
       esc(admin.gradeLabel(u.approval_grade, grades)) + '</td><td title="' + esc(admin.chainText(u)) + '">' + approverCell(u) +
       '</td><td><span class="ad-badge ' + esc((u.status || '').toLowerCase()) + '">' +
       esc(admin.STATUS_LABELS[u.status] || u.status) + '</span></td><td>' +
@@ -926,10 +975,12 @@
 
   function paintUsers() {
     const q = userQuery.trim().toLowerCase();
+    const orgOn = admin.hasOrg(users);
+    const unitNames = admin.unitMap(orgUnits);
     let rows = users.filter(function (u) {
       if (!showRetired && u.status === 'RETIRED') return false;
       return !q || (u.name || '').toLowerCase().indexOf(q) >= 0 || u.emp_no.indexOf(q) >= 0 ||
-        (u.role || '').toLowerCase().indexOf(q) >= 0;
+        (u.role || '').toLowerCase().indexOf(q) >= 0 || (u.org_label || '').toLowerCase().indexOf(q) >= 0;
     });
     const grades = (meta && meta.grades) || DEFAULT_GRADES;
     const total = rows.length;
@@ -937,16 +988,16 @@
     usersPage.page = pg.page;
     rows = pg.items;
     el('ad-body').innerHTML =
-      '<div class="ad-toolbar"><input id="us-q" placeholder="이름·사번·역할 검색" value="' + esc(userQuery) + '">' +
+      '<div class="ad-toolbar"><input id="us-q" placeholder="' + (orgOn ? '이름·사번·역할·소속 검색' : '이름·사번·역할 검색') + '" value="' + esc(userQuery) + '">' +
       '<label class="ad-inline"><input type="checkbox" id="us-retired"' + (showRetired ? ' checked' : '') + '> 퇴직 포함</label>' +
       sizeSelect('us-size', usersPage.size) + '<span class="ad-count">총 ' + total + '명</span>' +
       '<button id="us-new" class="primary">사용자 등록</button></div>' +
       (admin.approverAttention(users) ? '<div class="ad-warn">상위 결재자 지정이 필요한 사용자가 ' + admin.approverAttention(users) + '명 있습니다 — 상태가 "지정 필요"·"재지정 필요"인 행의 수정에서 지정하세요.</div>' : '') +
       (editing ? userForm() : '') +
-      '<table class="ad-table"><thead><tr><th>사번</th><th>이름</th><th>역할</th><th>직위</th><th>결재 등급</th><th>상위 결재자</th><th>상태</th><th>최근 로그인</th><th></th></tr></thead><tbody>' +
+      '<table class="ad-table"><thead><tr><th>사번</th><th>이름</th>' + (orgOn ? '<th>소속</th>' : '') + '<th>역할</th><th>직위</th><th>결재 등급</th><th>상위 결재자</th><th>상태</th><th>최근 로그인</th><th></th></tr></thead><tbody>' +
       (rows.length ? rows.map(function (u) {
-        return admin.userRow(u, { self: admin.isSelf(u, myEmp()), grades: grades, retiring: confirmRetire === u.emp_no });
-      }).join('') : tblEmpty.rowHtml(9)) + '</tbody></table>' +
+        return admin.userRow(u, { self: admin.isSelf(u, myEmp()), grades: grades, retiring: confirmRetire === u.emp_no, org: orgOn, units: unitNames });
+      }).join('') : tblEmpty.rowHtml(orgOn ? 10 : 9)) + '</tbody></table>' +
       (rows.length ? '' : tblEmpty.noteHtml('조건에 맞는 사용자가 없습니다.')) +
       pagerHtml('us', pg.page, pg.pages);
     el('us-size').onchange = function (e) { usersPage.size = admin.normPageSize(e.target.value); usersPage.page = 0; paintUsers(); };
@@ -991,10 +1042,22 @@
     if (bad) { say(bad, true); return; }
     const apprEl = el('uf-appr');
     const change = !editing.isNew && apprEl ? admin.approverChange(userById(form.emp_no), apprEl.value) : null;
-    const req = editing.isNew ? api('POST', '/sysadmin/users', form, admin.UI.userCreate)
-      : api('PUT', '/sysadmin/users/' + encodeURIComponent(form.emp_no), form, admin.UI.userSave).then(function () {
-        // 역할·등급을 바꾼 뒤에 결재자를 정한다(자동 모드 사용자는 서버가 이미 다시 계산했다).
-        return change ? api('PUT', '/sysadmin/users/' + encodeURIComponent(form.emp_no) + '/approver', change, admin.UI.approverSave) : null;
+    // 소속: 선택이 있고 현재 값과 다를 때만 저장한다. 본문은 org_unit_cd 하나뿐 — scope_unit_cds 는 보내지 않는다(서버는 생략 시 열람 부서 변경 없음으로 처리해야 한다).
+    const orgEl = el('uf-org');
+    const prevOrg = editing.isNew ? '' : String((userById(form.emp_no) || {}).org_unit_cd || '');
+    const orgChange = orgEl && orgEl.value && orgEl.value !== prevOrg ? { org_unit_cd: orgEl.value } : null;
+    const empUrl = '/sysadmin/users/' + encodeURIComponent(form.emp_no);
+    function putOrg() {
+      if (!orgChange) return null;
+      return api('PUT', empUrl + '/org', orgChange, admin.UI.userSave).catch(function (e) {
+        e.message = '사용자 정보는 저장됐지만 소속은 저장하지 못했습니다. ' + fail(e);   // 앞 단계는 이미 반영됐다
+        throw e;
+      });
+    }
+    const req = editing.isNew ? api('POST', '/sysadmin/users', form, admin.UI.userCreate).then(putOrg)
+      : api('PUT', empUrl, form, admin.UI.userSave).then(putOrg).then(function () {
+        // 역할·등급·소속을 바꾼 뒤에 결재자를 정한다(자동 모드 사용자는 서버가 이미 다시 계산했다).
+        return change ? api('PUT', empUrl + '/approver', change, admin.UI.approverSave) : null;
       });
     req.then(function () {
       say(editing.isNew ? '등록했습니다.' : '저장했습니다.');
@@ -1007,7 +1070,7 @@
     const u = users.filter(function (x) { return x.emp_no === emp; })[0];
     if (op === 'edit' && u) {
       editing = { isNew: false, form: { emp_no: u.emp_no, name: u.name, role: u.role,
-        position_title: u.position_title || '', approval_grade: u.approval_grade,
+        position_title: u.position_title || '', approval_grade: u.approval_grade, org_unit_cd: u.org_unit_cd || '',
         approver_value: u.approver_mode === 'MANUAL' ? (u.approver_emp_no || '') : '' } };
       paintUsers();
       wireApproverSelect();
@@ -1025,7 +1088,7 @@
   }
 
   function loadUsers() {
-    return Promise.all([loadMeta(), api('GET', '/sysadmin/users')]).then(function (res) {
+    return Promise.all([loadMeta(), api('GET', '/sysadmin/users'), loadOrgUnits()]).then(function (res) {
       users = res[1].users || [];
       paintUsers();
     }).catch(function (e) {

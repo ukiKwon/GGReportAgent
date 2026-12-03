@@ -75,6 +75,17 @@
   store.loadData = function () { return serverList || read(DATA_KEY, null); };
   store.saveData = function (list) { write(DATA_KEY, list); };
 
+  // 서버가 준 내 소속 글자('기관영업부 지자체팀') — 사번이 같을 때만 읽힌다. 프로필·세션의 모양은 건드리지 않는다.
+  const ORG_KEY = 'tbd.orgLabel';
+  store.loadOrgLabel = function (emp) {
+    const o = read(ORG_KEY, null);
+    return o && emp && o.emp === emp && typeof o.label === 'string' ? o.label : '';
+  };
+  store.saveOrgLabel = function (emp, label) {
+    if (!/^[0-9]{7}$/.test(emp || '') || !label) return;
+    write(ORG_KEY, { emp: emp, label: String(label).slice(0, 60) });
+  };
+
   // 내 프로필(이름·소속) — 쪽지함 조회 키이자 결재자 이름 기본값(계획 C2).
   // 개인 선호라 localStorage에 둔다(서버 모드에서도 사람마다 다른 값이다).
   store.loadProfile = function () {
@@ -100,7 +111,7 @@
   };
   store.clearSession = function () {
     const ls = LS();
-    if (ls) { try { ls.removeItem(SESSION_KEY); } catch (e) { /* 저장소가 막혀도 로그아웃은 진행 */ } }
+    if (ls) { try { ls.removeItem(SESSION_KEY); ls.removeItem(ORG_KEY); } catch (e) { /* 저장소가 막혀도 로그아웃은 진행 */ } }
   };
   // 쪽지 수신자는 사람 이름이 아니라 **역할**로도 온다(영업팀·디자이너·인사권자 —
   // agent/orchestrator의 notify 참조). 그래서 소속과 이름 둘 다로 조회해야 한다.

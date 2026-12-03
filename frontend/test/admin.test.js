@@ -273,6 +273,32 @@ test('userRow: 본인 행은 배지·안내만, 버튼 없음. 남의 행은 버
   assert.ok(admin.userRow(U('1111111', { status: 'RETIRED' }), {}).indexOf('data-op="restore"') >= 0);
 });
 
+test('소속 열: 서버가 org_label 키를 줄 때만, 값은 이스케이프', function () {
+  assert.strictEqual(admin.hasOrg([U('1111111')]), false);
+  assert.strictEqual(admin.hasOrg([U('1111111', { org_label: null })]), true);
+  const row = admin.userRow(U('1111111', { org_label: '<b>기관영업부 지자체팀</b>' }), { org: true });
+  assert.ok(row.indexOf('&lt;b&gt;기관영업부 지자체팀') >= 0 && row.indexOf('<b>기관') < 0);
+  assert.ok(admin.userRow(U('1111111', { org_label: null }), { org: true }).indexOf('미지정') >= 0);
+  assert.ok(admin.userRow(U('1111111', { org_label: 'x' }), {}).indexOf('x</td>') < 0);   // org 옵션 없으면 칸을 안 그린다
+  const cell = admin.orgCell(U('1473958', { org_label: '기관영업그룹', org_warning: 'EXEC_SCOPE_EMPTY', org_scope: ['D_INST_SALES', 'D_INST_IT'] }), { D_INST_SALES: '기관영업부', D_INST_IT: '기관IT개발부' });
+  assert.ok(cell.indexOf('열람: 기관영업부, 기관IT개발부') >= 0 && cell.indexOf('열람 부서 없음') >= 0);
+});
+
+test('조직 단위 목록: 키 이름 변형·팀 라벨·형식 거름·옵션', function () {
+  const us = admin.normUnits([
+    { unit_cd: 'D_INST_IT', unit_name: '기관IT개발부', unit_level: 'DEPT' },
+    { unit_cd: 'T_IT_COURT', unit_name: '법원팀', unit_level: 'TEAM', parent_cd: 'D_INST_IT', enabled: 1 },
+    { unit_cd: 'T_OLD', unit_name: '폐기팀', unit_level: 'TEAM', enabled: 0 },
+    { unit_cd: "x'><", unit_name: '악성' }]);
+  assert.deepStrictEqual(us.map(function (u) { return u.cd; }), ['D_INST_IT', 'T_IT_COURT', 'T_OLD']);
+  assert.strictEqual(us[1].label, '기관IT개발부 법원팀');
+  assert.strictEqual(us[2].enabled, false);
+  assert.ok(admin.orgOptions(us, '').indexOf('value="T_OLD"') < 0);                 // 폐기 단위는 고를 수 없다
+  assert.ok(admin.orgOptions(us, 'T_OLD').indexOf('value="T_OLD" selected') >= 0);   // 이미 그 값이면 보존
+  assert.ok(admin.orgOptions(us, '').indexOf('소속 선택') >= 0);
+  assert.deepStrictEqual(admin.normUnits(null), []);
+});
+
 test('approverChoices: 본인은 후보에서 빠지고 안내 대상이 된다', function () {
   const target = U('1111111'), me = U(SELF), peer = U('2222222');
   const ch = admin.approverChoices([target, me, peer], target, '', SELF);

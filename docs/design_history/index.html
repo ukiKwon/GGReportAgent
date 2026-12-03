@@ -214,6 +214,7 @@
   <a href="#c159">159 메뉴 관리 — [메뉴 순서] 탭: 관리자가 위·아래 단추로 전 직원 메뉴 순서를 바꿈</a>
   <a href="#c160">160 기관 상세 — 이사회 두 단계를 하나로, 사후 관리 다섯 단계를 하나로 (2026-11-30)</a>
   <a href="#c161">161 예상 공고현황 — ♥를 행 밖 단추로, 실패 알림·마커 색 맞춤 (2026-12-01)</a>
+  <a href="#c162">162 조직 개편 — 로그인·머리 띠·사용자 관리 '부서 팀' 소속</a>
 </nav>
 
 <section class="ch" id="c1">
@@ -3130,6 +3131,20 @@
 </div></div></div>
 </div>
 </section>
+<section class="ch" id="c162">
+<h2>162 조직 개편 — 로그인 임시 계정·머리 띠·사용자 관리에 '부서 팀' 소속 (2026-12-04)</h2>
+<div class="why">왜: 사용자 12-02 조직 개편(기관영업그룹 > 기관영업부{지자체·공공기관}·기관사업부{법원·대학병원}·기관IT개발부{지자체·법원}). 팀 이름이 부서 사이에 겹치므로 화면에는 늘 '부서 팀'으로 쓴다. 12-05 미팅에서 임시 계정으로 새 조직을 보이기 위해(NEXT 144).</div>
+<div class="ba">
+<div class="col before"><header>전</header><div class="body"><div class="mock">
+<p style="font-size:12px;margin:0 0 6px">• 로그인 임시 계정: 영업팀 / 전산팀 / 예산팀 / 관리자 4묶음, 라벨 '영업팀 · 팀장 (이영업)'</p>
+<p style="font-size:12px;margin:0">• 머리 띠 '영업팀장 이영업', 사용자 관리 표에 소속 칸 없음</p></div></div></div>
+<div class="col after"><header>후</header><div class="body"><div class="mock">
+<p style="font-size:12px;margin:0 0 6px">• 로그인 묶음: 기관영업그룹 · 기관영업부 · 기관영업부 지자체팀 · … · 기관IT개발부 법원팀 · 예산팀 · 관리자, 라벨 '기관영업부 지자체팀 · 팀장 (이영업)', 새 계정(김대표·본부장·기관사업부 부장·법원/대학병원 팀장·기관IT개발부 부장 등)</p>
+<p style="font-size:12px;margin:0 0 6px">• 머리 띠 '기관영업그룹 김대표', '기관영업부 지자체팀 김영업'(폭 240→340px, 넘치면 말줄임+툴팁)</p>
+<p style="font-size:12px;margin:0">• 사용자 관리: '소속' 열(미지정·경고 배지·본부장 열람 부서), 수정 폼 '소속' 선택(관리자만)</p></div></div></div>
+</div>
+</section>
+
 <p class="foot">추가 규칙: 이 파일은 화면(마크업·CSS·문구·메뉴)이 바뀌는 커밋마다 새 장(section.ch)을 아래에 이어 붙이고, design-reviewer가 커밋 전 확인합니다(CLAUDE.md 5절). 근거 보고서: handoff/agents/design-reviewer/.</p>
 </div>
 </body>
