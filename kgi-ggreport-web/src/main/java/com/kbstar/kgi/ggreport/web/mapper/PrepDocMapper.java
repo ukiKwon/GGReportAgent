@@ -43,9 +43,9 @@ public interface PrepDocMapper {
     /** 위치만 바꾼다(다른 항목의 REV_NO 는 올리지 않는다). */
     int updateSort(@Param("bidCaseId") String bidCaseId, @Param("itemId") Long itemId, @Param("sortNo") int sortNo);
 
-    /** 항목 삭제(VALID_YN 1→0, REV_NO+1) — REV_NO=baseRev 이고 살아 있을 때만. 0행이면 낡은 판. */
-    int deleteItem(@Param("bidCaseId") String bidCaseId, @Param("itemId") Long itemId, @Param("baseRev") int baseRev,
-                   @Param("emp") String emp, @Param("now") String now);
+    /** 미사용으로(unused=1)·준비 서류로 올리기(0) — REV_NO=baseRev 이고 살아 있을 때만, REV_NO+1. 위치·묶음·체크값은 그대로. 0행이면 낡은 판(409 STALE). */
+    int updateUnused(@Param("bidCaseId") String bidCaseId, @Param("itemId") Long itemId, @Param("baseRev") int baseRev,
+                     @Param("unused") int unused, @Param("emp") String emp, @Param("verified") int verified, @Param("now") String now);
 
     /** 준비됨 체크·해제 — REV_NO=baseRev 이고 살아 있을 때만, REV_NO+1. CHECKED_BY/AT/VERIFIED 는 바꾼 사람. 0행이면 낡은 판(409 STALE). */
     int updateCheck(@Param("bidCaseId") String bidCaseId, @Param("itemId") Long itemId, @Param("baseRev") int baseRev,

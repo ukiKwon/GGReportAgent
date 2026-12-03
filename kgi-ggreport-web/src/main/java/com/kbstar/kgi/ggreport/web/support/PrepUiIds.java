@@ -51,6 +51,9 @@ public final class PrepUiIds {
     /** 공고에서 가져오기(083, NEXT 133 2차) — sd_import(POST …/import)·sd_source(GET …/import/{runId}/lines). */
     public static final String SD_IMPORT = "sd_import";
     public static final String SD_SOURCE = "sd_source";
+    /** 미사용으로·준비 서류로 올리기(084) — 예전 sd_del(삭제)은 끝점과 함께 없앴다(이미 쌓인 감사 행은 그대로). SD_DEL 상수는 옛 값 참조용으로 남긴다. */
+    public static final String SD_UNUSE = "sd_unuse";
+    public static final String SD_RESTORE = "sd_restore";
 
     /** 단계 날짜(NEXT 129 ①) — prep_detail/plan_open(상세 날짜 읽기)·plan_set(저장). 일반 BUTTONS 에는 넣지 않는다. */
     public static final String PLAN_OPEN = "plan_open";

@@ -445,13 +445,22 @@ public class PrepController {
         return run(req, bidCaseId, "SD_ITEM_EDIT", "SUBMIT", null, ui, true, me -> submitDocs.editItem(me, actor, bidCaseId, itemId, body, ui));
     }
 
-    /** 제출서류 삭제(4) — 활성 담당자. DELETE 에 본문을 싣지 않으려고 POST …/delete. */
-    @PostMapping("/bidcases/{bidCaseId}/prep/submit-docs/items/{itemId}/delete")
-    public Map<String, Object> submitDocDelete(@PathVariable String bidCaseId, @PathVariable String itemId,
-                                               @RequestBody(required = false) PrepIn.DocDelete body, HttpServletRequest req) {
+    /** 제출서류 미사용으로(4, 084) — 활성 담당자. 지우기 대신(예전 …/delete 끝점은 없앴다). 본문 {base_rev}. */
+    @PostMapping("/bidcases/{bidCaseId}/prep/submit-docs/items/{itemId}/unuse")
+    public Map<String, Object> submitDocUnuse(@PathVariable String bidCaseId, @PathVariable String itemId,
+                                              @RequestBody(required = false) PrepIn.DocDelete body, HttpServletRequest req) {
         Actor actor = Actor.of(req);
-        BoardUiIds.Ui ui = PrepUiIds.forSubmitDoc(req, PrepUiIds.SD_DEL);
-        return run(req, bidCaseId, "SD_ITEM_DEL", "SUBMIT", null, ui, true, me -> submitDocs.deleteItem(me, actor, bidCaseId, itemId, body, ui));
+        BoardUiIds.Ui ui = PrepUiIds.forSubmitDoc(req, PrepUiIds.SD_UNUSE);
+        return run(req, bidCaseId, "SD_ITEM_UNUSE", "SUBMIT", null, ui, true, me -> submitDocs.setUnused(me, actor, bidCaseId, itemId, body, true, ui));
+    }
+
+    /** 제출서류 준비 서류로 올리기(4, 084) — 활성 담당자. 미사용을 되돌린다. 본문 {base_rev}. */
+    @PostMapping("/bidcases/{bidCaseId}/prep/submit-docs/items/{itemId}/restore")
+    public Map<String, Object> submitDocRestore(@PathVariable String bidCaseId, @PathVariable String itemId,
+                                                @RequestBody(required = false) PrepIn.DocDelete body, HttpServletRequest req) {
+        Actor actor = Actor.of(req);
+        BoardUiIds.Ui ui = PrepUiIds.forSubmitDoc(req, PrepUiIds.SD_RESTORE);
+        return run(req, bidCaseId, "SD_ITEM_RESTORE", "SUBMIT", null, ui, true, me -> submitDocs.setUnused(me, actor, bidCaseId, itemId, body, false, ui));
     }
 
     /** 준비됨 체크·해제(5) — 활성 담당자. 본문 {base_rev, checked}. 성공 감사는 서비스(같은 트랜잭션), 실패 줄은 run. */

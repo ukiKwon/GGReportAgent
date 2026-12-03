@@ -37,6 +37,21 @@ public class BidPrepDocItem {
     private Integer srcLine;        // 원문 줄 번호
     private Long srcRunId;          // 가져오기 번호(BID_PREP_DOC_IMPORT.RUN_ID)
 
+    // 084 — 미사용(NEXT 133 2차). 1 = 미사용 서류(VALID_YN 은 그대로 1, 집계·n/m 에서만 뺀다)
+    private int unusedYn;
+    private String unusedBy;
+    private String unusedAt;
+    private int unusedVerified;
+
+    public int getUnusedYn() { return unusedYn; }
+    public void setUnusedYn(int v) { this.unusedYn = v; }
+    public String getUnusedBy() { return unusedBy; }
+    public void setUnusedBy(String v) { this.unusedBy = v; }
+    public String getUnusedAt() { return unusedAt; }
+    public void setUnusedAt(String v) { this.unusedAt = v; }
+    public int getUnusedVerified() { return unusedVerified; }
+    public void setUnusedVerified(int v) { this.unusedVerified = v; }
+
     public String getCopiesText() { return copiesText; }
     public void setCopiesText(String v) { this.copiesText = v; }
     public String getFormNote() { return formNote; }

@@ -64,7 +64,7 @@ public class BoardWriteLimitFilter implements Filter {
      */
     static final long SUBMIT_DOC_MAX = 64L * 1024;
     private static final Pattern SUBMIT_DOC = Pattern.compile(
-            "(?:^|/)bidcases/+[^/]+/+prep/+submit-docs/+(?:items(?:/+[^/]+(?:/+(?:delete|check|files))?)?|links|import)/*$", Pattern.CASE_INSENSITIVE);
+            "(?:^|/)bidcases/+[^/]+/+prep/+submit-docs/+(?:items(?:/+[^/]+(?:/+(?:delete|check|files|unuse|restore))?)?|links|import)/*$", Pattern.CASE_INSENSITIVE);
     /** POST /institutions/{id}/head/photos — 기관장 사진(026). 5MB + 여유 1MB, 래퍼 없이 통과(multipart). */
     private static final Pattern HEAD_PHOTO = Pattern.compile("(?:^|/)institutions/+[^/]+/+head/+photos/*$", Pattern.CASE_INSENSITIVE);
     /** POST /institutions/{id}/(plans|news)/import — 기관 사업계획 CSV(034)·기관 뉴스 CSV(060). 5MB + 여유 1MB, 래퍼 없이 통과(multipart). */

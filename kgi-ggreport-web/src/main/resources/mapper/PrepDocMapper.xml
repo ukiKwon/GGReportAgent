@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <!-- BID_PREP_DOC_ITEM (069 + 075 체크 칸 + 076 해당 없음 사유 + 083 가져오기 칸·BID_PREP_DOC_IMPORT·BID_PREP_DOC_SRC) — 11단계 제출서류 체크리스트(NEXT 133, 사용자 11-29: 파일 올리기 없음). 양쪽 방언에서 같은 문장이다.
-     준비됨 판정(집계 SQL = 서비스 PrepSubmitDocService.isReady): 항목 VALID_YN=1 AND CHECKED_YN=1. BID_PREP_DOC_LINK(070)는 읽지 않는다. -->
+     준비됨 판정(집계 SQL = 서비스 PrepSubmitDocService.isReady): 항목 VALID_YN=1 AND UNUSED_YN=0(084 — 미사용은 센 수에서 뺀다) AND CHECKED_YN=1. BID_PREP_DOC_LINK(070)는 읽지 않는다. -->
 <mapper namespace="com.kbstar.kgi.ggreport.web.mapper.PrepDocMapper">
 
   <resultMap id="code" type="BankContractCode">
@@ -14,7 +14,8 @@
     ITEM_ID, BID_CASE_ID, SORT_NO, DOC_NAME, KIND_CD, COPIES, MEMO, SRC_CD, SRC_NOTE, VALID_YN, REV_NO,
     CREATED_BY, CREATED_AT, CREATED_VERIFIED, UPDATED_BY, UPDATED_AT, UPDATED_VERIFIED, DELETED_BY, DELETED_AT,
     CHECKED_YN, CHECKED_BY, CHECKED_AT, CHECKED_VERIFIED, NA_REASON_CD,
-    COPIES_TEXT, FORM_NOTE, GROUP_NAME, SRC_ATTACH_ID, SRC_PAGE, SRC_LINE, SRC_RUN_ID
+    COPIES_TEXT, FORM_NOTE, GROUP_NAME, SRC_ATTACH_ID, SRC_PAGE, SRC_LINE, SRC_RUN_ID,
+    UNUSED_YN, UNUSED_BY, UNUSED_AT, UNUSED_VERIFIED
   </sql>
 
   <sql id="runCols">
@@ -74,9 +75,11 @@
      WHERE BID_CASE_ID = #{bidCaseId} AND ITEM_ID = #{itemId} AND VALID_YN = 1
   </update>
 
-  <update id="deleteItem">
+  <!-- 미사용으로(unused=1)·준비 서류로 올리기(0) — 084. 위치(SORT_NO)·묶음·체크값은 그대로(되돌리면 그대로 돌아온다). VALID_YN 은 건드리지 않는다 -->
+  <update id="updateUnused">
     UPDATE BID_PREP_DOC_ITEM
-       SET VALID_YN = 0, REV_NO = REV_NO + 1, DELETED_BY = #{emp}, DELETED_AT = #{now}
+       SET UNUSED_YN = #{unused}, UNUSED_BY = #{emp}, UNUSED_AT = #{now}, UNUSED_VERIFIED = #{verified}, REV_NO = REV_NO + 1,
+           UPDATED_BY = #{emp}, UPDATED_AT = #{now}, UPDATED_VERIFIED = #{verified}
      WHERE BID_CASE_ID = #{bidCaseId} AND ITEM_ID = #{itemId} AND VALID_YN = 1 AND REV_NO = #{baseRev}
   </update>
 
@@ -91,7 +94,7 @@
            SUM(CASE WHEN i.KIND_CD = 'REQ' THEN 1 ELSE 0 END) AS REQ_TOTAL,
            SUM(CASE WHEN i.KIND_CD = 'REQ' AND i.CHECKED_YN = 1 THEN 1 ELSE 0 END) AS REQ_READY
       FROM BID_PREP_DOC_ITEM i
-     WHERE i.VALID_YN = 1
+     WHERE i.VALID_YN = 1 AND i.UNUSED_YN = 0
      GROUP BY i.BID_CASE_ID
   </select>
 
@@ -100,7 +103,7 @@
            SUM(CASE WHEN i.KIND_CD = 'REQ' THEN 1 ELSE 0 END) AS REQ_TOTAL,
            SUM(CASE WHEN i.KIND_CD = 'REQ' AND i.CHECKED_YN = 1 THEN 1 ELSE 0 END) AS REQ_READY
       FROM BID_PREP_DOC_ITEM i
-     WHERE i.VALID_YN = 1 AND i.BID_CASE_ID = #{bidCaseId}
+     WHERE i.VALID_YN = 1 AND i.UNUSED_YN = 0 AND i.BID_CASE_ID = #{bidCaseId}
      GROUP BY i.BID_CASE_ID
   </select>
 

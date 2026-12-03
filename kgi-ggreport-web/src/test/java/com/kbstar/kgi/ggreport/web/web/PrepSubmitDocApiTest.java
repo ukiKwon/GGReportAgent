@@ -237,12 +237,22 @@ public class PrepSubmitDocApiTest {
         return editRaw(bid, MEMBER2, id, editBody(rev, name, kind, null, null, null));
     }
 
-    private MvcResult delRaw(String bid, String emp, Object id, String body) throws Exception {
-        return sendJson(post(sd(bid) + "/items/" + id + "/delete"), emp, "sd_del", body);
+    private MvcResult unuseRaw(String bid, String emp, Object id, String body) throws Exception {
+        return sendJson(post(sd(bid) + "/items/" + id + "/unuse"), emp, "sd_unuse", body);
     }
 
-    private JsonNode delOk(String bid, String emp, Object id, int rev) throws Exception {
-        MvcResult r = delRaw(bid, emp, id, "{\"base_rev\":" + rev + "}");
+    private JsonNode unuseOk(String bid, String emp, Object id, int rev) throws Exception {
+        MvcResult r = unuseRaw(bid, emp, id, "{\"base_rev\":" + rev + "}");
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        return json(r);
+    }
+
+    private MvcResult restoreRaw(String bid, String emp, Object id, String body) throws Exception {
+        return sendJson(post(sd(bid) + "/items/" + id + "/restore"), emp, "sd_restore", body);
+    }
+
+    private JsonNode restoreOk(String bid, String emp, Object id, int rev) throws Exception {
+        MvcResult r = restoreRaw(bid, emp, id, "{\"base_rev\":" + rev + "}");
         assertEquals(text(r), 200, r.getResponse().getStatus());
         return json(r);
     }
@@ -722,7 +732,8 @@ public class PrepSubmitDocApiTest {
             int expect = HEAD.equals(emp) || LEAD.equals(emp) ? 403 : 404;
             assertEquals(emp + " add", expect, add(bid, emp, "새 서류", "REQ").getResponse().getStatus());
             assertEquals(emp + " edit", expect, editRaw(bid, emp, id, editBody(1, "바꿈", "REQ", null, null, null)).getResponse().getStatus());
-            assertEquals(emp + " delete", expect, delRaw(bid, emp, id, "{\"base_rev\":1}").getResponse().getStatus());
+            assertEquals(emp + " unuse", expect, unuseRaw(bid, emp, id, "{\"base_rev\":1}").getResponse().getStatus());
+            assertEquals(emp + " restore", expect, restoreRaw(bid, emp, id, "{\"base_rev\":1}").getResponse().getStatus());
             assertEquals(emp + " check", expect, checkRaw(bid, emp, id, "{\"base_rev\":1,\"checked\":true}").getResponse().getStatus());
         }
         assertEquals(1, aliveItems(bid));
@@ -877,11 +888,13 @@ public class PrepSubmitDocApiTest {
         long theirs = addOne(other, "다른 건 서류", "REQ");
         String body = editBody(1, "바꿈", "REQ", null, null, null);
         assertEquals(404, editRaw(bid, MEMBER2, theirs, body).getResponse().getStatus());
-        assertEquals(404, delRaw(bid, MEMBER2, theirs, "{\"base_rev\":1}").getResponse().getStatus());
+        assertEquals(404, unuseRaw(bid, MEMBER2, theirs, "{\"base_rev\":1}").getResponse().getStatus());
+        assertEquals(404, restoreRaw(bid, MEMBER2, theirs, "{\"base_rev\":1}").getResponse().getStatus());
         assertEquals(404, checkRaw(bid, MEMBER2, theirs, "{\"base_rev\":1,\"checked\":true}").getResponse().getStatus());
         for (String bad : new String[]{"abc", "-1", "1x", "999999999"}) {
             assertEquals(bad, 404, editRaw(bid, MEMBER2, bad, body).getResponse().getStatus());
-            assertEquals(bad, 404, delRaw(bid, MEMBER2, bad, "{\"base_rev\":1}").getResponse().getStatus());
+            assertEquals(bad, 404, unuseRaw(bid, MEMBER2, bad, "{\"base_rev\":1}").getResponse().getStatus());
+            assertEquals(bad, 404, restoreRaw(bid, MEMBER2, bad, "{\"base_rev\":1}").getResponse().getStatus());
             assertEquals(bad, 404, checkRaw(bid, MEMBER2, bad, "{\"base_rev\":1,\"checked\":true}").getResponse().getStatus());
         }
         assertEquals("다른 건 서류", jdbc.queryForObject("SELECT DOC_NAME FROM BID_PREP_DOC_ITEM WHERE ITEM_ID=?", String.class, theirs));
@@ -889,42 +902,133 @@ public class PrepSubmitDocApiTest {
         assertEquals(0, count("SELECT COUNT(*) FROM BID_PREP_ATTACH WHERE BID_CASE_ID IN (?, ?)", bid, other));
     }
 
-    // ── 삭제 ─────────────────────────────────────────────────────────
+    // ── 미사용으로·준비 서류로 올리기(084 — 지우기 대신) ─────────────────────────
 
-    // delete_stale_409
     @Test
-    public void 낡은_base_rev의_삭제는_409이고_base_rev가_없으면_400이다() throws Exception {
+    public void 낡은_base_rev의_미사용은_409이고_base_rev가_없으면_400이다() throws Exception {
         String bid = opened();
         long id = addOne(bid, "서류A", "REQ");
         assertEquals(200, edit(bid, id, 1, "서류A2", "REQ").getResponse().getStatus());
-        MvcResult stale = delRaw(bid, MEMBER2, id, "{\"base_rev\":1}");
-        assertEquals(409, stale.getResponse().getStatus());
-        assertEquals("STALE", code(json(stale)));
-        assertEquals(2, json(stale).path("detail").path("rev_no").asInt());
-        assertEquals(400, delRaw(bid, MEMBER2, id, "{}").getResponse().getStatus());
-        assertEquals(400, delRaw(bid, MEMBER2, id, "{\"base_rev\":0}").getResponse().getStatus());
-        assertEquals(1, aliveItems(bid));
+        for (boolean unuse : new boolean[]{true, false}) {
+            MvcResult stale = unuse ? unuseRaw(bid, MEMBER2, id, "{\"base_rev\":1}") : restoreRaw(bid, MEMBER2, id, "{\"base_rev\":1}");
+            assertEquals(409, stale.getResponse().getStatus());
+            assertEquals("STALE", code(json(stale)));
+            assertEquals(2, json(stale).path("detail").path("rev_no").asInt());
+            assertEquals(400, (unuse ? unuseRaw(bid, MEMBER2, id, "{}") : restoreRaw(bid, MEMBER2, id, "{}")).getResponse().getStatus());
+            assertEquals(400, (unuse ? unuseRaw(bid, MEMBER2, id, "{\"base_rev\":0}") : restoreRaw(bid, MEMBER2, id, "{\"base_rev\":0}")).getResponse().getStatus());
+        }
+        assertEquals(0, count("SELECT UNUSED_YN FROM BID_PREP_DOC_ITEM WHERE ITEM_ID=?", id));
     }
 
     @Test
-    public void 삭제하면_남은_항목_위치가_다시_매겨지고_응답에_서류_이름이_없다() throws Exception {
+    public void 미사용으로_옮기면_집계에서_빠지고_체크값과_위치는_그대로이며_되돌리면_그대로_돌아온다() throws Exception {
         String bid = opened();
-        long[] ids = addOk(bid, "삭제될서류\n서류B\n서류C", "REQ");
-        JsonNode d = delOk(bid, MEMBER2, ids[0], 1);
-        assertEquals(ids[0], d.path("item_id").asLong());
-        assertTrue(d.path("voided_files").isMissingNode());
-        assertTrue(d.path("unlinked_files").isMissingNode());
+        long[] ids = addOk(bid, "미사용될서류\n서류B\n서류C", "REQ");
+        checkOk(bid, ids[0], 1, true);                                         // 체크한 뒤 미사용으로 — 체크값은 그대로 둔다
+        JsonNode d = unuseOk(bid, MEMBER2, ids[0], 2);
+        assertEquals(ids[0], d.path("item").path("item_id").asLong());
+        assertTrue(d.path("item").path("unused").asBoolean());
+        assertTrue("체크값 유지", d.path("item").path("checked").asBoolean());
+        assertEquals(1, d.path("item").path("position").asInt());             // 번호는 미사용을 포함해 고정
         assertEquals(2, d.path("summary").path("listed").asInt());
-        assertEquals(Arrays.asList("서류B", "서류C"), names(list(bid, MEMBER2)));
-        assertEquals(Arrays.asList(1, 2), jdbc.queryForList("SELECT SORT_NO FROM BID_PREP_DOC_ITEM WHERE BID_CASE_ID=? AND VALID_YN=1 ORDER BY SORT_NO", Integer.class, bid));
-        assertEquals(0, count("SELECT VALID_YN FROM BID_PREP_DOC_ITEM WHERE ITEM_ID=?", ids[0]));   // 행은 남는다
-        assertEquals(MEMBER2, jdbc.queryForObject("SELECT DELETED_BY FROM BID_PREP_DOC_ITEM WHERE ITEM_ID=?", String.class, ids[0]));
-        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_LOG WHERE BID_CASE_ID=? AND EVENT_CD='DOC_DEL' AND REASON=?", bid, "#" + ids[0] + " 삭제될서류"));
-        assertFalse(d.toString().contains("삭제될서류"));
-        assertEquals(404, delRaw(bid, MEMBER2, ids[0], "{\"base_rev\":1}").getResponse().getStatus());   // 이미 삭제됨
+        assertEquals(2, d.path("summary").path("req_total").asInt());
+        assertEquals(0, d.path("summary").path("req_ready").asInt());
+        assertEquals(1, d.path("summary").path("unused_total").asInt());
+        assertEquals(48, d.path("limits").path("items_left").asInt());
+        assertFalse("응답에 사번이 없다", d.toString().contains(MEMBER2));
+        JsonNode l = list(bid, MEMBER2);
+        assertEquals(Arrays.asList("서류B", "서류C"), names(l));
+        assertEquals(1, l.path("unused_items").size());
+        assertEquals(ids[0], l.path("unused_items").path(0).path("item_id").asLong());
+        assertEquals(Arrays.asList(2, 3), Arrays.asList(l.path("items").path(0).path("position").asInt(), l.path("items").path(1).path("position").asInt()));
+        assertEquals(1, count("SELECT VALID_YN FROM BID_PREP_DOC_ITEM WHERE ITEM_ID=?", ids[0]));   // 행은 그대로 살아 있다
+        assertEquals(1, count("SELECT UNUSED_YN FROM BID_PREP_DOC_ITEM WHERE ITEM_ID=?", ids[0]));
+        assertEquals(1, count("SELECT CHECKED_YN FROM BID_PREP_DOC_ITEM WHERE ITEM_ID=?", ids[0]));
+        assertEquals(MEMBER2, jdbc.queryForObject("SELECT UNUSED_BY FROM BID_PREP_DOC_ITEM WHERE ITEM_ID=?", String.class, ids[0]));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_LOG WHERE BID_CASE_ID=? AND EVENT_CD='DOC_UNUSE' AND REASON=?", bid, "#" + ids[0] + " 미사용될서류"));
+        assertEquals(1, act(bid, "SD_ITEM_UNUSE", "OK"));
+        // 같은 판으로 또 누르면 no-op — 이력은 늘지 않는다(새 base_rev)
+        unuseOk(bid, MEMBER2, ids[0], 3);
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_LOG WHERE BID_CASE_ID=? AND EVENT_CD='DOC_UNUSE'", bid));
+        assertEquals(3, count("SELECT REV_NO FROM BID_PREP_DOC_ITEM WHERE ITEM_ID=?", ids[0]));
+        // 낡은 판은 409
+        assertEquals(409, unuseRaw(bid, MEMBER2, ids[0], "{\"base_rev\":2}").getResponse().getStatus());
+        // 되돌리기 — 원래 자리·체크 그대로
+        JsonNode r = restoreOk(bid, MEMBER2, ids[0], 3);
+        assertFalse(r.path("item").path("unused").asBoolean());
+        assertEquals(1, r.path("item").path("position").asInt());
+        assertEquals("READY", r.path("item").path("status").asText());
+        assertEquals(3, r.path("summary").path("req_total").asInt());
+        assertEquals(1, r.path("summary").path("req_ready").asInt());
+        assertEquals(0, r.path("summary").path("unused_total").asInt());
+        assertEquals(Arrays.asList("미사용될서류", "서류B", "서류C"), names(list(bid, MEMBER2)));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_LOG WHERE BID_CASE_ID=? AND EVENT_CD='DOC_RESTORE'", bid));
+        assertEquals(1, act(bid, "SD_ITEM_RESTORE", "OK"));
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_PREP_LOG WHERE BID_CASE_ID=? AND EVENT_CD='DOC_DEL'", bid));
     }
 
-    // 11-29: 서류를 지워도 첨부와 옛 짝 행은 건드리지 않는다 — '서류를_지워도_첨부와_옛_짝_행은_그대로다' 시험이 고정한다(아래 '준비됨 체크' 구역).
+    @Test
+    public void 미사용_서류는_수정과_체크가_409_UNUSED이고_예전_delete_끝점은_없다() throws Exception {
+        String bid = opened();
+        long id = addOne(bid, "서류", "REQ");
+        unuseOk(bid, MEMBER2, id, 1);
+        MvcResult e = editRaw(bid, MEMBER2, id, editBody(2, "바꿈", "REQ", null, null, null));
+        assertEquals(409, e.getResponse().getStatus());
+        assertEquals("UNUSED", code(json(e)));
+        assertFalse("오류에 새 이름이 없다", text(e).contains("바꿈"));
+        MvcResult c = checkRaw(bid, MEMBER2, id, "{\"base_rev\":2,\"checked\":true}");
+        assertEquals(409, c.getResponse().getStatus());
+        assertEquals("UNUSED", code(json(c)));
+        assertEquals(0, count("SELECT CHECKED_YN FROM BID_PREP_DOC_ITEM WHERE ITEM_ID=?", id));
+        assertEquals(2, count("SELECT REV_NO FROM BID_PREP_DOC_ITEM WHERE ITEM_ID=?", id));
+        // 낡은 판이면 UNUSED 보다 STALE 이 먼저다
+        assertEquals("STALE", code(json(editRaw(bid, MEMBER2, id, editBody(1, "바꿈", "REQ", null, null, null)))));
+        int s = sendJson(post(sd(bid) + "/items/" + id + "/delete"), MEMBER2, "sd_del", "{\"base_rev\":2}").getResponse().getStatus();
+        assertTrue("delete " + s, s == 404 || s == 405);
+        assertEquals(1, aliveItems(bid));
+        assertEquals(1, count("SELECT VALID_YN FROM BID_PREP_DOC_ITEM WHERE ITEM_ID=?", id));
+    }
+
+    @Test
+    public void 준비_목록_50개_한도는_미사용을_빼고_세고_미사용_포함_100개가_하드캡이다() throws Exception {
+        String bid = opened();
+        StringBuilder five = new StringBuilder();
+        for (int i = 1; i <= 50; i++) {
+            five.append("서류").append(i).append('\n');
+        }
+        long[] ids = addOk(bid, five.toString(), "REQ");                      // 준비 목록 50 — 가득
+        assertEquals(409, add(bid, MEMBER2, "하나더", "REQ").getResponse().getStatus());
+        unuseOk(bid, MEMBER2, ids[0], 1);                                     // 미사용으로 옮기면 한 자리가 난다
+        assertEquals(1, list(bid, MEMBER2).path("limits").path("items_left").asInt());
+        long extra = addOne(bid, "새서류", "REQ");
+        assertEquals(0, list(bid, MEMBER2).path("limits").path("items_left").asInt());
+        // 가득 찬 준비 목록에는 되돌릴 자리가 없다
+        MvcResult full = restoreRaw(bid, MEMBER2, ids[0], "{\"base_rev\":2}");
+        assertEquals(409, full.getResponse().getStatus());
+        assertEquals("ITEM_LIMIT", code(json(full)));
+        assertEquals(1, count("SELECT UNUSED_YN FROM BID_PREP_DOC_ITEM WHERE ITEM_ID=?", ids[0]));
+        assertTrue(extra > 0);
+        // 미사용을 계속 쌓아도 전체 행은 100개를 넘지 못한다 — 49개를 더 미사용으로 옮기고 채워서 100 에 닿으면 막힌다
+        for (int i = 1; i < 50; i++) {
+            unuseOk(bid, MEMBER2, ids[i], 1);
+        }
+        StringBuilder more = new StringBuilder();
+        for (int i = 1; i <= 49; i++) {
+            more.append("추가").append(i).append('\n');
+        }
+        long[] more49 = addOk(bid, more.toString(), "REQ");                   // 준비 목록 1 + 49 = 50, 전체 51+49 = 100
+        assertEquals(100, aliveItems(bid));
+        unuseOk(bid, MEMBER2, more49[0], 1);                                  // 준비 목록 49 — 50 한도에는 한 자리가 남지만 전체 100 은 가득
+        MvcResult cap = add(bid, MEMBER2, "백한번째", "REQ");
+        assertEquals(409, cap.getResponse().getStatus());
+        assertEquals("ITEM_LIMIT", code(json(cap)));
+        assertEquals(49, json(cap).path("detail").path("current").asInt());
+        assertEquals(0, json(cap).path("detail").path("can_add").asInt());
+        assertEquals(100, aliveItems(bid));
+        assertEquals(1, list(bid, MEMBER2).path("limits").path("items_left").asInt());   // items_left 는 준비 목록 기준
+    }
+
+    // 11-29: 서류를 미사용으로 옮겨도 첨부와 옛 짝 행은 건드리지 않는다 — '서류를_미사용으로_옮겨도_첨부와_옛_짝_행은_그대로다' 시험이 고정한다(아래 '준비됨 체크' 구역).
 
     // ── 준비됨 체크(사용자 11-29) ─────────────────────────────────────
 
@@ -1030,11 +1134,14 @@ public class PrepSubmitDocApiTest {
     }
 
     @Test
-    public void 삭제된_항목_체크는_404다() throws Exception {
+    public void 예전에_삭제된_항목_체크는_404다() throws Exception {
         String bid = opened();
         long id = addOne(bid, "서류", "REQ");
-        delOk(bid, MEMBER2, id, 1);
+        jdbc.update("UPDATE BID_PREP_DOC_ITEM SET VALID_YN=0, REV_NO=2 WHERE ITEM_ID=?", id);   // 084 앞 /delete 가 남긴 행(지금은 서버가 VALID_YN=0 을 만들지 않는다)
+        flushCache();
         assertEquals(404, checkRaw(bid, MEMBER2, id, "{\"base_rev\":2,\"checked\":true}").getResponse().getStatus());
+        assertEquals(404, unuseRaw(bid, MEMBER2, id, "{\"base_rev\":2}").getResponse().getStatus());
+        assertEquals(404, restoreRaw(bid, MEMBER2, id, "{\"base_rev\":2}").getResponse().getStatus());
     }
 
     @Test
@@ -1057,7 +1164,7 @@ public class PrepSubmitDocApiTest {
     }
 
     @Test
-    public void 서류를_지워도_첨부와_옛_짝_행은_그대로다() throws Exception {
+    public void 서류를_미사용으로_옮겨도_첨부와_옛_짝_행은_그대로다() throws Exception {
         String bid = opened();
         long id = addOne(bid, "서류", "REQ");
         long f = fakeAttach(bid, "SUBMIT", MEMBER2);
@@ -1065,9 +1172,9 @@ public class PrepSubmitDocApiTest {
                 bid, id, f, MEMBER2, Times.nowIso());
         flushCache();
         assertEquals("MISSING", itemOf(list(bid, MEMBER2), id).path("status").asText());   // 옛 짝은 준비됨이 아니다
-        JsonNode d = delOk(bid, MEMBER2, id, 1);
-        assertEquals(2, d.size());
-        assertTrue(d.has("item_id") && d.has("summary"));
+        JsonNode d = unuseOk(bid, MEMBER2, id, 1);
+        assertEquals(3, d.size());
+        assertTrue(d.has("item") && d.has("summary") && d.has("limits"));
         assertEquals(1, attachValid(f));
         assertEquals(1, count("SELECT VALID_YN FROM BID_PREP_DOC_LINK WHERE ITEM_ID=? AND ATTACH_ID=?", id, f));
     }
@@ -1353,7 +1460,7 @@ public class PrepSubmitDocApiTest {
         long id = json(a).path("added").get(0).path("item_id").asLong();
         MvcResult c = checkRaw(bid, MEMBER2, id, "{\"base_rev\":1,\"checked\":true}");
         MvcResult e = editRaw(bid, MEMBER2, id, editBody(2, "서류", "OPT", null, null, null));
-        MvcResult d = delRaw(bid, MEMBER2, id, "{\"base_rev\":3}");
+        MvcResult d = unuseRaw(bid, MEMBER2, id, "{\"base_rev\":3}");
         for (MvcResult r : new MvcResult[]{a, c, e, d}) {
             String t = text(r);
             assertEquals(t, 200 + (r == a ? 1 : 0), r.getResponse().getStatus());
@@ -1410,7 +1517,8 @@ public class PrepSubmitDocApiTest {
             assertEquals(st + text(a), 409, a.getResponse().getStatus());
             assertEquals(st, "STATE_CHANGED", code(json(a)));
             assertEquals(st, 409, edit(bid, id, 1, "바꿈", "REQ").getResponse().getStatus());
-            assertEquals(st, 409, delRaw(bid, MEMBER2, id, "{\"base_rev\":1}").getResponse().getStatus());
+            assertEquals(st, 409, unuseRaw(bid, MEMBER2, id, "{\"base_rev\":1}").getResponse().getStatus());
+            assertEquals(st, 409, restoreRaw(bid, MEMBER2, id, "{\"base_rev\":1}").getResponse().getStatus());
             assertEquals(st, 409, checkRaw(bid, MEMBER2, id, "{\"base_rev\":1,\"checked\":true}").getResponse().getStatus());
             assertEquals(st, 1, aliveItems(bid));
             assertEquals(st, 0, count("SELECT CHECKED_YN FROM BID_PREP_DOC_ITEM WHERE ITEM_ID=?", id));
@@ -1480,14 +1588,16 @@ public class PrepSubmitDocApiTest {
         list(bid, MEMBER2);                                       // sd_open
         assertEquals(200, edit(bid, id, 1, "서류2", "REQ").getResponse().getStatus());   // sd_edit
         checkOk(bid, id, 2, true);                                // sd_check
-        delOk(bid, MEMBER2, id, 3);                               // sd_del
+        unuseOk(bid, MEMBER2, id, 3);                             // sd_unuse
+        restoreOk(bid, MEMBER2, id, 4);                           // sd_restore
         String q = "SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD=? AND OUTCOME='OK' AND SCREEN_ID='prep_detail'"
                 + " AND BUTTON_ID=? AND UI_VALID=1 AND TASK_CD='SUBMIT' AND ACTOR_EMP_NO=?";
         assertEquals(1, count(q, bid, "SD_ITEM_ADD", "sd_add", MEMBER2));
         assertEquals(1, count(q, bid, "SD_LIST", "sd_open", MEMBER2));
         assertEquals(1, count(q, bid, "SD_ITEM_EDIT", "sd_edit", MEMBER2));
         assertEquals(1, count(q, bid, "SD_ITEM_CHECK", "sd_check", MEMBER2));
-        assertEquals(1, count(q, bid, "SD_ITEM_DEL", "sd_del", MEMBER2));
+        assertEquals(1, count(q, bid, "SD_ITEM_UNUSE", "sd_unuse", MEMBER2));
+        assertEquals(1, count(q, bid, "SD_ITEM_RESTORE", "sd_restore", MEMBER2));
         assertEquals(0, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD LIKE 'SD_ITEM%' AND ATTACH_ID IS NOT NULL", bid));
     }
 

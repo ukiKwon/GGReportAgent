@@ -421,7 +421,7 @@ public class PrepBoardApiTest {
         sdCheck(bid, r[4], 1, true);
         sdCheck(bid, opt, 1, true);
         sdCheck(bid, na, 1, true);
-        sdCheck(bid, r[5], 1, true);                  // 체크 뒤 삭제 — 안 센다
+        sdCheck(bid, r[5], 1, true);                  // 체크 뒤 미사용으로 — 안 센다(체크값은 남지만 n/m 에서 빠진다)
         // 1차의 옛 짝 행이 남아 있어도 준비됨으로 세지 않는다(r[3] 은 체크 없음)
         jdbc.update("INSERT INTO BID_PREP_ATTACH (BID_CASE_ID, TASK_CD, ORIG_NAME, EXT_CD, SIZE_BYTES, SHA256, STORE_KEY, PII_STATE,"
                 + " VALID_YN, UPLOADED_BY, UPLOADED_AT, UPLOADED_VERIFIED) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -431,11 +431,11 @@ public class PrepBoardApiTest {
         jdbc.update("INSERT INTO BID_PREP_DOC_LINK (BID_CASE_ID, ITEM_ID, ATTACH_ID, VALID_YN, LINKED_BY, LINKED_AT, LINKED_VERIFIED) VALUES (?,?,?,1,?,?,0)",
                 bid, r[3], legacy, MEMBER2, Times.nowIso());
         flushCache();
-        MvcResult del = postJson("/bidcases/" + bid + "/prep/submit-docs/items/" + r[5] + "/delete", MEMBER2, "{\"base_rev\":2}");
+        MvcResult del = postJson("/bidcases/" + bid + "/prep/submit-docs/items/" + r[5] + "/unuse", MEMBER2, "{\"base_rev\":2}");
         assertEquals(del.getResponse().getContentAsString(StandardCharsets.UTF_8), 200, del.getResponse().getStatus());
         JsonNode s = json(mockMvc.perform(get("/bidcases/" + bid + "/prep/submit-docs").header("X-Emp-No", MEMBER2)).andReturn()).path("summary");
         JsonNode cell = row(json(list(MEMBER2, null, "open")), bid).path("cells").path("SUBMIT_DOCS");
-        assertEquals(7, s.path("listed").asInt());       // REQ 5 + OPT 1 + NA 1 (삭제된 것은 뺀다)
+        assertEquals(7, s.path("listed").asInt());       // REQ 5 + OPT 1 + NA 1 (미사용으로 옮긴 것은 뺀다)
         assertEquals(5, s.path("req_total").asInt());
         assertEquals(3, s.path("req_ready").asInt());    // r[0]·r[2]·r[4] 체크
         assertEquals(s.path("listed").asInt(), cell.path("docs_listed").asInt());

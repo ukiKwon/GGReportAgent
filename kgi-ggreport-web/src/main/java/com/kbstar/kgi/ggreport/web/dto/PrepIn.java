@@ -154,7 +154,7 @@ public class PrepIn {
         public void setPosition(Integer v) { this.position = v; }
     }
 
-    /** {@code POST …/prep/submit-docs/items/{itemId}/delete} — 삭제할 항목의 판 번호. */
+    /** {@code POST …/prep/submit-docs/items/{itemId}/unuse|restore} — 미사용으로·되돌리기 본문(대상 항목의 판 번호). 예전 삭제 본문 이름을 그대로 쓴다. */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class DocDelete {
         private Integer baseRev;

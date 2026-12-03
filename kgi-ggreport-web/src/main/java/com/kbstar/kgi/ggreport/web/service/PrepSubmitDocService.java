@@ -52,7 +52,10 @@ import java.util.regex.Pattern;
 @Service
 public class PrepSubmitDocService {
 
+    /** 준비 목록(미사용 제외) 한도 — 사용자가 보는 n/m 의 한도. 추가·가져오기·되돌리기 모두 이 한도를 지킨다. */
     static final int MAX_ITEMS = 50;
+    /** 미사용까지 포함한 전체 행(VALID_YN=1) 하드캡(security 12-03) — 미사용 칸을 쌓아 한도를 피하는 일을 막는다. */
+    static final int MAX_ROWS = 100;
     static final int MAX_LINES_CHARS = 8000;
     static final int NAME_MAX = 100;
     static final int MEMO_MAX = 100;
@@ -111,6 +114,7 @@ public class PrepSubmitDocService {
         out.put("can_edit", assignee && stateOk);
         out.put("edit_block", !assignee ? "NOT_ASSIGNEE" : !stateOk ? "STATE" : null);
         out.put("items", s.items);
+        out.put("unused_items", s.unused);   // 084 — 목록 아래 접힌 미사용 서류
         out.put("summary", s.summary);
         out.put("limits", s.limits);
         out.put("na_reasons", naReasonChoices());   // 고를 수 있는 해당 없음 사유(켜진 것만, SORT_NO 순)
@@ -156,15 +160,7 @@ public class PrepSubmitDocService {
         String memo = memo(in.getMemo());
         String state = lockWrite(me, bidCaseId);
         List<BidPrepDocItem> cur = docs.selectItemsForUpdate(bidCaseId);
-        if (cur.size() + names.size() > MAX_ITEMS) {
-            Map<String, Object> d = new LinkedHashMap<>();
-            d.put("code", "ITEM_LIMIT");
-            d.put("message", "제출서류는 한 건에 " + MAX_ITEMS + "개까지 적을 수 있습니다.");
-            d.put("max", MAX_ITEMS);
-            d.put("current", cur.size());
-            d.put("can_add", Math.max(0, MAX_ITEMS - cur.size()));
-            throw ApiException.withDetail(409, d);
-        }
+        requireRoom(cur, names.size());
         String now = Times.nowIso();
         int verified = BoardMaterialService.verified(actor);
         List<Long> ids = new ArrayList<>();
@@ -238,6 +234,7 @@ public class PrepSubmitDocService {
         if (target.getRevNo() != baseRev) {
             throw stale(target.getRevNo());
         }
+        requireNotUnused(target);
         if (naReason != null && !naReason.equals(target.getNaReasonCd())) {
             requireEnabledReason(naReason);
         }
@@ -299,14 +296,18 @@ public class PrepSubmitDocService {
         return out;
     }
 
-    // ── 삭제(4) ──────────────────────────────────────────────────────────
+    // ── 미사용으로·준비 서류로 올리기(4) — 지우기 대신(사용자 12-01~02, 084) ───────────────
 
     /**
-     * 삭제(논리) — base_rev 필수. 첨부·옛 짝 행(BID_PREP_DOC_LINK)은 건드리지 않는다(사용자 11-29: 이 화면에는 파일이 없다).
-     * 남은 항목은 1..N 으로 다시 매긴다. 응답 {item_id, summary}.
+     * 미사용으로(unused=true)·준비 서류로 올리기(false) — 지우기 대신. base_rev 필수. 예전 /delete 끝점은 없앴다(DOC_DEL 이력은 그대로 남는다).
+     * 순서: ①열람 404 ②활성 담당자 403 ③상태 409 → 번호 404 → 입력 400 → 건 잠금 → 항목 FOR UPDATE(없으면 404) → base_rev 409 STALE.
+     * 값이 이미 그렇다면 쓰지 않고 성공 감사만(체크와 같은 규칙). 체크값(CHECKED_YN)·위치(SORT_NO)·묶음은 그대로 — 되돌리면 그대로 돌아온다.
+     * 되돌릴 때 준비 목록 한도(50)를 넘으면 409 ITEM_LIMIT. 첨부·옛 짝 행(BID_PREP_DOC_LINK)은 건드리지 않는다.
+     * 응답 {item, summary}.
      */
     @Transactional
-    public Map<String, Object> deleteItem(SysUser me, Actor actor, String bidCaseId, String itemIdRaw, PrepIn.DocDelete in, BoardUiIds.Ui ui) {
+    public Map<String, Object> setUnused(SysUser me, Actor actor, String bidCaseId, String itemIdRaw, PrepIn.DocDelete in,
+                                         boolean unused, BoardUiIds.Ui ui) {
         guardWrite(me, bidCaseId);
         Long id = PrepAttachService.parseId(itemIdRaw);
         if (id == null) {
@@ -326,30 +327,69 @@ public class PrepSubmitDocService {
         if (target.getRevNo() != baseRev) {
             throw stale(target.getRevNo());
         }
-        String now = Times.nowIso();
-        int verified = BoardMaterialService.verified(actor);
-        if (docs.deleteItem(bidCaseId, id, baseRev, me.getEmpNo(), now) != 1) {
-            BidPrepDocItem again = docs.selectItem(bidCaseId, id);
-            throw stale(again == null ? baseRev : again.getRevNo());
-        }
-        int sort = 0;
-        for (int i = 0; i < cur.size(); i++) {
-            if (i == idx) {
-                continue;
+        if ((target.getUnusedYn() == 1) != unused) {
+            if (!unused) {
+                requireRoomActive(cur, 1);   // 되돌리면 준비 목록이 늘어난다 — 50개 한도
             }
-            BidPrepDocItem o = cur.get(i);
-            sort++;
-            if (o.getSortNo() != sort) {
-                docs.updateSort(bidCaseId, o.getItemId(), sort);
+            String now = Times.nowIso();
+            int verified = BoardMaterialService.verified(actor);
+            if (docs.updateUnused(bidCaseId, id, baseRev, unused ? 1 : 0, me.getEmpNo(), verified, now) != 1) {
+                BidPrepDocItem again = docs.selectItem(bidCaseId, id);
+                throw stale(again == null ? baseRev : again.getRevNo());
             }
+            log(bidCaseId, unused ? "DOC_UNUSE" : "DOC_RESTORE", state, null, "#" + id + " " + target.getDocName(), me, verified, now);
         }
-        log(bidCaseId, "DOC_DEL", state, null, "#" + id + " " + target.getDocName(), me, verified, now);
-        audit.record(bidCaseId, "SD_ITEM_DEL", "OK", state, "SUBMIT", null, actor, ui);
+        audit.record(bidCaseId, unused ? "SD_ITEM_UNUSE" : "SD_ITEM_RESTORE", "OK", state, "SUBMIT", null, actor, ui);
         Snap s = snap(bidCaseId);
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("item_id", id);
+        out.put("item", s.byId.get(id));
         out.put("summary", s.summary);
+        out.put("limits", s.limits);
         return out;
+    }
+
+    /** 미사용 서류는 고치거나 체크할 수 없다 — 먼저 '준비 서류로 올리기'. 409 UNUSED(문구에 서류 이름을 싣지 않는다). */
+    private static void requireNotUnused(BidPrepDocItem it) {
+        if (it.getUnusedYn() == 1) {
+            throw coded(409, "UNUSED", "미사용 서류는 먼저 '준비 서류로 올리기'를 누르세요.");
+        }
+    }
+
+    /** 준비 목록(미사용 제외) 개수. */
+    static int activeCount(List<BidPrepDocItem> cur) {
+        int n = 0;
+        for (BidPrepDocItem it : cur) {
+            if (it.getUnusedYn() == 0) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** 추가 add 개를 넣을 자리가 있는지 — 준비 목록 50(MAX_ITEMS)과 미사용 포함 전체 100(MAX_ROWS) 둘 다. 넘으면 409 ITEM_LIMIT. */
+    private static void requireRoom(List<BidPrepDocItem> cur, int add) {
+        int active = activeCount(cur);
+        if (active + add > MAX_ITEMS || cur.size() + add > MAX_ROWS) {
+            throw itemLimit(cur, active);
+        }
+    }
+
+    /** 되돌리기용 — 전체 행 수는 그대로이므로 준비 목록 한도만 본다. */
+    private static void requireRoomActive(List<BidPrepDocItem> cur, int add) {
+        int active = activeCount(cur);
+        if (active + add > MAX_ITEMS) {
+            throw itemLimit(cur, active);
+        }
+    }
+
+    private static ApiException itemLimit(List<BidPrepDocItem> cur, int active) {
+        Map<String, Object> d = new LinkedHashMap<>();
+        d.put("code", "ITEM_LIMIT");
+        d.put("message", "제출서류는 한 건에 " + MAX_ITEMS + "개까지 적을 수 있습니다(미사용 서류를 합쳐 " + MAX_ROWS + "개까지).");
+        d.put("max", MAX_ITEMS);
+        d.put("current", active);
+        d.put("can_add", Math.max(0, Math.min(MAX_ITEMS - active, MAX_ROWS - cur.size())));
+        return ApiException.withDetail(409, d);
     }
 
     // ── 준비됨 체크(5) ───────────────────────────────────────────────────
@@ -380,6 +420,7 @@ public class PrepSubmitDocService {
         if (target.getRevNo() != baseRev) {
             throw stale(target.getRevNo());
         }
+        requireNotUnused(target);
         if ((target.getCheckedYn() == 1) != checked) {
             String now = Times.nowIso();
             int verified = BoardMaterialService.verified(actor);
@@ -417,7 +458,7 @@ public class PrepSubmitDocService {
      * AUTO 는 잠금 안에서 다시 보고 필요 없으면 ran=false(쓰기 없음, 감사만). 쓴 첨부가 그 사이 무효가 됐으면 409 STALE_IMPORT.
      * <b>저장 직전 개인정보 재검사(security 12-01, fail-closed)</b>: 저장할 글 전부를 SubmitDocRules.screen 으로 다시 본다 — 서류 칸에서 걸리면 그 서류는 넣지 않고(skipped_pii),
      * 원문 줄·안내에서 걸리면 글을 NULL 로 두고 역할을 PII 로 바꾼다.
-     * 같은 이름(SubmitDocRules.key — 같은 묶음 안) 은 건너뛴다. 50개 한도를 넘는 것은 SKIP_LIMIT. 기본 구분 REQ.
+     * 같은 이름(SubmitDocRules.key — 같은 묶음 안) 은 건너뛴다(미사용 서류도 '이미 있음'). 준비 목록 50개(미사용 제외)·미사용 포함 100개 한도를 넘는 것은 SKIP_LIMIT. 기본 구분 REQ.
      * MANUAL 인데 같은 첨부·같은 결과이고 넣은 서류가 0 이면 원문 줄(L)을 다시 쓰지 않는다(안내 N 은 '최근 성공 회' 기준이라 쓴다).
      */
     @Transactional
@@ -465,7 +506,7 @@ public class PrepSubmitDocService {
                     same++;
                     continue;
                 }
-                if (cur.size() + add.size() >= MAX_ITEMS) {
+                if (activeCount(cur) + add.size() >= MAX_ITEMS || cur.size() + add.size() >= MAX_ROWS) {   // 준비 목록 50 · 미사용 포함 100 둘 다
                     limit++;
                     continue;
                 }
@@ -850,13 +891,14 @@ public class PrepSubmitDocService {
     private static final class Snap {
         List<Map<String, Object>> items = new ArrayList<>();
         Map<Long, Map<String, Object>> byId = new HashMap<>();
+        List<Map<String, Object>> unused = new ArrayList<>();   // 084 — 미사용 서류(집계·items 에서 뺀 것)
         Map<String, Object> summary = new LinkedHashMap<>();
         Map<String, Object> limits = new LinkedHashMap<>();
     }
 
-    /** 준비됨 판정 — 항목이 살아 있고 체크됨. PrepDocMapper.xml selectDocCounts/selectDocCount 의 REQ_READY 와 같은 식이다(한쪽만 바꾸지 않는다). */
+    /** 준비됨 판정 — 항목이 살아 있고 미사용이 아니고 체크됨. PrepDocMapper.xml selectDocCounts/selectDocCount 의 REQ_READY 와 같은 식이다(한쪽만 바꾸지 않는다). */
     static boolean isReady(BidPrepDocItem it) {
-        return it != null && it.getValidYn() == 1 && it.getCheckedYn() == 1;
+        return it != null && it.getValidYn() == 1 && it.getUnusedYn() == 0 && it.getCheckedYn() == 1;
     }
 
     private Snap snap(String bidCaseId) {
@@ -867,8 +909,11 @@ public class PrepSubmitDocService {
         for (int i = 0; i < items.size(); i++) {
             BidPrepDocItem it = items.get(i);
             boolean ready = isReady(it);
+            boolean isUnused = it.getUnusedYn() == 1;
             String status = KIND_NA.equals(it.getKindCd()) ? "NA" : ready ? "READY" : KIND_REQ.equals(it.getKindCd()) ? "MISSING" : "EMPTY";
-            if (KIND_REQ.equals(it.getKindCd())) {
+            if (isUnused) {
+                // 미사용은 n/m·구분별 수에서 뺀다(084). 체크값은 그대로 두고 보이기만 한다.
+            } else if (KIND_REQ.equals(it.getKindCd())) {
                 reqTotal++;
                 if (ready) { reqReady++; }
             } else if (KIND_OPT.equals(it.getKindCd())) {
@@ -901,11 +946,17 @@ public class PrepSubmitDocService {
             m.put("rev_no", it.getRevNo());
             m.put("status", status);
             m.put("checked", it.getCheckedYn() == 1);
-            // 체크한 사람·시각은 싣지 않는다(사용자 11-29 밤) — DB CHECKED_*·이력 DOC_CHECK/UNCHECK·감사 SD_ITEM_CHECK 에만 남는다.
-            s.items.add(m);
+            m.put("unused", isUnused);
+            // 체크한 사람·시각은 싣지 않는다(사용자 11-29 밤) — DB CHECKED_*·이력 DOC_CHECK/UNCHECK·감사 SD_ITEM_CHECK 에만 남는다. 미사용 처리한 사람·시각도 같다(UNUSED_*·이력·감사).
+            if (isUnused) {
+                s.unused.add(m);   // position 은 미사용을 포함한 번호 그대로(고정)
+            } else {
+                s.items.add(m);
+            }
             s.byId.put(it.getItemId(), m);
         }
-        s.summary.put("listed", items.size());
+        s.summary.put("listed", s.items.size());
+        s.summary.put("unused_total", s.unused.size());
         s.summary.put("req_total", reqTotal);
         s.summary.put("req_ready", reqReady);
         s.summary.put("opt_total", optTotal);
@@ -913,7 +964,9 @@ public class PrepSubmitDocService {
         s.summary.put("na_total", naTotal);
         s.summary.put("all_ready", reqTotal >= 1 && reqReady == reqTotal);
         s.limits.put("max_items", MAX_ITEMS);
-        s.limits.put("items_left", Math.max(0, MAX_ITEMS - items.size()));
+        s.limits.put("items_left", Math.max(0, MAX_ITEMS - s.items.size()));   // 준비 목록(미사용 제외) 기준
+        s.limits.put("max_rows", MAX_ROWS);                                     // 미사용 포함 전체 행 하드캡
+        s.limits.put("rows_left", Math.max(0, MAX_ROWS - items.size()));
         return s;
     }
 
