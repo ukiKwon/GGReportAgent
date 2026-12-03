@@ -226,7 +226,7 @@ test('3단 구조: 대분류 7개 이름·소속(시작화면 단독 + 정의 �
   nav.CATEGORIES.forEach(function (c) { by[c.id] = c.items.map(function (i) { return (i.sub || '') + '>' + i.label; }); });
   assert.deepStrictEqual(by.scan, ['목표 기관>입찰 현황판', '기관>기관 사업계획', '기관>전국 지역별', '입찰 공고>예상 공고현황',
     '입찰 공고>입찰 공고 현황', '입찰 공고>공고 자동 수집']);
-  assert.deepStrictEqual(by.plan, ['제안 준비>제안 준비 현황', '연관 업무>이사회 자료 작성']);   // 협약준비 task 21칸은 메뉴에서 삭제(11-24)
+  assert.deepStrictEqual(by.plan, ['제안 준비>대시보드', '연관 업무>이사회 자료 작성']);   // 협약준비 task 21칸은 메뉴에서 삭제(11-24)
   assert.deepStrictEqual(by.manage, ['진행·작성>제안서 진행 현황', '진행·작성>작업함', '진행·작성>제안팀 구성·배정',
     '진행·작성>공동 작성·버전 관리', '검토·제출>내부 검토 의견', '검토·제출>최종 확인·제출']);
   assert.deepStrictEqual(by.apprbox, ['>결재함']);
@@ -384,7 +384,7 @@ test('PREP_ID: soon:사전준비로 고정, 영업 추진 준비(plan)의 제안
   const built = nav.build(ALL_ON, { role: '영업팀' });
   const it = items(built, 'plan').filter(function (i) { return i.id === nav.PREP_ID; })[0];
   assert.ok(it);
-  assert.strictEqual(it.label, '제안 준비 현황');
+  assert.strictEqual(it.label, '대시보드');
   assert.strictEqual(it.sub, '제안 준비');
   assert.strictEqual(nav.categoryOf(built, nav.PREP_ID), 'plan');
 });
@@ -430,7 +430,7 @@ test('디자이너 tasks 없음: 진행·작성에 제안서 진행·공동 작�
 
 test('영업팀: 영업 추진 준비는 소제목 2개(제안 준비 › 제안 준비 현황, 연관 업무 › 이사회 자료 작성)를 그린다 (11-27)', function () {
   const plan = nav.build(ALL_ON, { role: '영업팀' }).filter(function (c) { return c.id === 'plan'; })[0];
-  assert.deepStrictEqual(plan.items.map(function (i) { return i.sub + '>' + i.label; }), ['제안 준비>제안 준비 현황', '연관 업무>이사회 자료 작성']);
+  assert.deepStrictEqual(plan.items.map(function (i) { return i.sub + '>' + i.label; }), ['제안 준비>대시보드', '연관 업무>이사회 자료 작성']);
   assert.strictEqual(plan.showSubs, true);
   assert.deepStrictEqual(plan.items.map(function (i) { return i.id; }), [nav.PREP_ID, nav.BOARD_ID]);
 });
