@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- IT 건 배정(082, 조직 개편 U4). ANSI 문장(양쪽 방언 공통, 동적 SQL 없음). 조회는 flushCache(시험이 JdbcTemplate 으로 값을 바꾼다). -->
+<mapper namespace="com.kbstar.kgi.ggreport.web.mapper.ItAssignMapper">
+
+  <select id="selectCaseHead" resultType="BidPrep" flushCache="true">
+    SELECT p.BID_CASE_ID, p.INSTITUTION_ID, p.STATE_CD, p.CONFIRMED_BY, p.CONFIRMED_AT, p.OPEN_REQ_ID, p.PLAN_REQ_ID,
+           p.OPENED_BY, p.OPENED_AT, p.WRITE_BY, p.WRITE_AT, p.UPDATED_BY, p.UPDATED_AT, p.ORIGIN_CD, p.ORIGIN_EMP_NO,
+           i.NAME_KO AS INSTITUTION_NAME, c.CODE_NAME AS STATE_NAME,
+           bc.BID_SUBJECT_CD AS BID_SUBJECT_CD, bc.BID_SUBJECT_ETC AS BID_SUBJECT_ETC, sc.CODE_NAME AS BID_SUBJECT_CODE_NAME,
+           bc.TITLE AS BID_TITLE
+      FROM BID_PREP p
+      LEFT JOIN INSTITUTIONS i ON i.INSTITUTION_ID = p.INSTITUTION_ID
+      LEFT JOIN COMMON_CODE c ON c.CODE_GROUP = 'PREP_STATE' AND c.CODE = p.STATE_CD
+      LEFT JOIN BID_CASES bc ON bc.BID_CASE_ID = p.BID_CASE_ID
+      LEFT JOIN COMMON_CODE sc ON sc.CODE_GROUP = 'BID_SUBJECT' AND sc.CODE = bc.BID_SUBJECT_CD
+     WHERE p.BID_CASE_ID = #{bidCaseId} AND p.ORIGIN_CD = 'GOAL'
+  </select>
+
+  <select id="selectActiveEmps" resultType="string" flushCache="true">
+    SELECT EMP_NO FROM BID_IT_ASSIGNMENT
+     WHERE BID_CASE_ID = #{bidCaseId} AND ACTIVE_YN = 1
+     ORDER BY ASSIGNED_AT, EMP_NO
+  </select>
+
+  <select id="selectActiveCasesOf" resultType="string" flushCache="true">
+    SELECT BID_CASE_ID FROM BID_IT_ASSIGNMENT
+     WHERE EMP_NO = #{empNo} AND ACTIVE_YN = 1
+     ORDER BY BID_CASE_ID
+  </select>
+
+  <insert id="insertAssign">
+    INSERT INTO BID_IT_ASSIGNMENT (BID_CASE_ID, EMP_NO, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT)
+    VALUES (#{bidCaseId}, #{empNo}, 1, #{by}, #{now})
+  </insert>
+
+  <update id="reactivate">
+    UPDATE BID_IT_ASSIGNMENT
+       SET ACTIVE_YN = 1, ASSIGNED_BY = #{by}, ASSIGNED_AT = #{now}, RELEASED_BY = NULL, RELEASED_AT = NULL
+     WHERE BID_CASE_ID = #{bidCaseId} AND EMP_NO = #{empNo} AND ACTIVE_YN = 0
+  </update>
+
+  <update id="release">
+    UPDATE BID_IT_ASSIGNMENT
+       SET ACTIVE_YN = 0, RELEASED_BY = #{by}, RELEASED_AT = #{now}
+     WHERE BID_CASE_ID = #{bidCaseId} AND EMP_NO = #{empNo} AND ACTIVE_YN = 1
+  </update>
+
+  <insert id="insertLog">
+    INSERT INTO BID_IT_ASSIGN_LOG (BID_CASE_ID, ACTION_CD, TARGET_EMP_NO, ACTOR_EMP_NO, EMP_VERIFIED,
+                                   SCREEN_ID, BUTTON_ID, UI_VALID, CAUSE_CD, LOGGED_AT)
+    VALUES (#{bidCaseId}, #{actionCd}, #{targetEmpNo}, #{actorEmpNo}, #{verified},
+            #{screenId}, #{buttonId}, #{uiValid}, #{causeCd}, #{now})
+  </insert>
+
+  <select id="selectChecks" resultType="PrepBoardCheck" flushCache="true">
+    SELECT c.BID_CASE_ID, c.COL_CD, c.REV_NO, c.MARK_CD, c.MARK_DATE, c.ACTOR_NAME, c.EMP_VERIFIED, c.SAVED_AT
+      FROM BID_PREP_CHECK c
+     WHERE c.BID_CASE_ID = #{bidCaseId}
+       AND c.REV_NO = (SELECT MAX(x.REV_NO) FROM BID_PREP_CHECK x WHERE x.BID_CASE_ID = c.BID_CASE_ID AND x.COL_CD = c.COL_CD)
+  </select>
+
+  <select id="countDesignFinal" resultType="int" flushCache="true">
+    SELECT COUNT(*) FROM TASKS
+     WHERE BID_CASE_ID = #{bidCaseId} AND TEAM = #{team} AND STATUS = #{status}
+  </select>
+</mapper>

@@ -48,14 +48,16 @@ public class OrgAdminService {
     private final PermChangeLogMapper changeLog;
     private final ApproverService approvers;
     private final OrgScope org;
+    private final ItAssignService itAssign;   // U4 — 소속이 IT 가 아닌 곳으로 바뀌면 IT 배정 자동 해제(security S5)
 
     public OrgAdminService(OrgUnitMapper units, SysUserMapper users, PermChangeLogMapper changeLog,
-                           ApproverService approvers, OrgScope org) {
+                           ApproverService approvers, OrgScope org, ItAssignService itAssign) {
         this.units = units;
         this.users = users;
         this.changeLog = changeLog;
         this.approvers = approvers;
         this.org = org;
+        this.itAssign = itAssign;
     }
 
     // ── 조회 ───────────────────────────────────────────────────────────
@@ -203,6 +205,7 @@ public class OrgAdminService {
         if (!same(before.getOrgUnitCd(), unitCd)) {
             units.updateUserOrg(empNo, unitCd, now);
             log(actor, ui, empNo, "user:ORG_UNIT", before.getOrgUnitCd(), unitCd, now);
+            itAssign.onOrgChange(before, unit != null && "IT".equals(unit.getFuncCd()), actor, ui);   // IT 가 아닌 단위로(또는 소속 없음으로) 옮기면 푼다(ORG_CHANGE)
         }
         if (scopes != null) {
             List<String> old = units.selectScopes(empNo);

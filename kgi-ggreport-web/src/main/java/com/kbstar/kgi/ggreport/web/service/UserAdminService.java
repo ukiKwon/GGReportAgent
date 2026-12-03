@@ -33,14 +33,16 @@ public class UserAdminService {
     private final PermissionService permissions;
     private final ApproverService approvers;
     private final OrgUnitMapper orgUnits;   // 조직 개편 U3 — 역할이 바뀌면 열람 부서를 정리한다(security L3)
+    private final ItAssignService itAssign;   // 조직 개편 U4 — 잠금·퇴직·역할 변경 때 IT 배정 자동 해제(security S5)
 
     public UserAdminService(SysUserMapper users, PermChangeLogMapper changeLog, PermissionService permissions,
-                            ApproverService approvers, OrgUnitMapper orgUnits) {
+                            ApproverService approvers, OrgUnitMapper orgUnits, ItAssignService itAssign) {
         this.users = users;
         this.changeLog = changeLog;
         this.permissions = permissions;
         this.approvers = approvers;
         this.orgUnits = orgUnits;
+        this.itAssign = itAssign;
     }
 
     @Transactional(readOnly = true)
@@ -120,6 +122,7 @@ public class UserAdminService {
                 log(actor, ui, empNo, "user:ORG_SCOPE_DEL", cd, null, now);
             }
         }
+        itAssign.onRoleChange(empNo, before.getRole(), role, actor, ui);   // IT 역할에서 벗어나면 IT 배정을 푼다(ROLE_CHANGE)
         approvers.recomputeAuto(actor, ui);
         return users.selectByEmpNo(empNo);
     }
@@ -143,6 +146,9 @@ public class UserAdminService {
         String now = Times.nowIso();
         users.updateStatus(empNo, status, "ACTIVE".equals(status), now);
         diff(actor, ui, empNo, "user:STATUS", before.getStatus(), status, now);
+        if (!"ACTIVE".equals(status)) {   // 잠금·퇴직이면 IT 배정을 푼다(다시 ACTIVE 로 돌려도 자동으로 살아나지 않는다)
+            itAssign.releaseAllFor(empNo, "RETIRED".equals(status) ? ItAssignService.CAUSE_RETIRED : ItAssignService.CAUSE_LOCKED, actor, ui);
+        }
         approvers.recomputeAuto(actor, ui);   // 결재자가 잠기거나 퇴직하면 자동 모드 사용자의 결재자가 다시 정해진다
         return users.selectByEmpNo(empNo);
     }

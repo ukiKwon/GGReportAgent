@@ -70,8 +70,9 @@ public class MapperStatementBindingTest {
      * + 단계 목표일·고비 예정일 1개(PrepPlanMapper — DB 077, NEXT 129 ①, 2026-12-01).
      * + 단계 기록 1개(PrepStageMapper — DB 079, NEXT 143).
      * + 조직·건 부서 1개(OrgUnitMapper — DB 080, 조직 개편 U1, 2026-12-03).
+     * + IT 건 배정 1개(ItAssignMapper — DB 082, 조직 개편 U4, 2026-12-04).
      */
-    private static final int EXPECTED_MAPPER_COUNT = 43;
+    private static final int EXPECTED_MAPPER_COUNT = 44;
 
     @Autowired
     private SqlSessionFactory sqlSessionFactory;
