@@ -105,8 +105,14 @@ public class PrepIn {
         private Object copies;
         private String memo;
         private String naReasonCd;   // 076 — kind_cd=NA 이면 필수(PREP_DOC_NA_REASON 코드), 아니면 비우거나 보내지 않는다
+        private String copiesText;   // 083 — 부수 원문(100자). 보내면 copies 정수는 쓰지 않는다
+        private String groupName;    // 083 — 묶음 이름(100자)
         public String getNaReasonCd() { return naReasonCd; }
         public void setNaReasonCd(String v) { this.naReasonCd = v; }
+        public String getCopiesText() { return copiesText; }
+        public void setCopiesText(String v) { this.copiesText = v; }
+        public String getGroupName() { return groupName; }
+        public void setGroupName(String v) { this.groupName = v; }
 
         public String getLines() { return lines; }
         public void setLines(String v) { this.lines = v; }
@@ -128,8 +134,11 @@ public class PrepIn {
         private String memo;
         private Integer position;
         private String naReasonCd;   // 076 — kind_cd=NA 이면 필수(PREP_DOC_NA_REASON 코드), 아니면 비우거나 보내지 않는다
+        private String copiesText;   // 083 — 부수 원문(100자). 보내면 copies 정수는 쓰지 않는다(묶음·서식은 이 창에서 바꾸지 않는다)
         public String getNaReasonCd() { return naReasonCd; }
         public void setNaReasonCd(String v) { this.naReasonCd = v; }
+        public String getCopiesText() { return copiesText; }
+        public void setCopiesText(String v) { this.copiesText = v; }
 
         public Integer getBaseRev() { return baseRev; }
         public void setBaseRev(Integer v) { this.baseRev = v; }
@@ -152,6 +161,21 @@ public class PrepIn {
 
         public Integer getBaseRev() { return baseRev; }
         public void setBaseRev(Integer v) { this.baseRev = v; }
+    }
+
+    /**
+     * {@code POST …/prep/submit-docs/import} — trigger AUTO(10단계 처음 열 때 화면이 1회) | MANUAL([공고문에서 다시 가져오기]).
+     * base_run_id = 화면이 본 import.base_run_id(정수 ≥ 0). Object 로 받아 서비스가 정수만 허용한다("1" 문자열은 400).
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class DocImport {
+        private String trigger;
+        private Object baseRunId;
+
+        public String getTrigger() { return trigger; }
+        public void setTrigger(String v) { this.trigger = v; }
+        public Object getBaseRunId() { return baseRunId; }
+        public void setBaseRunId(Object v) { this.baseRunId = v; }
     }
 
     /** {@code PUT …/prep/submit-docs/items/{itemId}/check} — 준비됨 체크·해제(사용자 11-29). checked 는 Object 로 받아 서비스가 JSON 불리언만 허용한다("true"·1 은 400). */

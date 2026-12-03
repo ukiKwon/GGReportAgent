@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<!-- BID_PREP_DOC_ITEM (069 + 075 체크 칸 + 076 해당 없음 사유) — 11단계 제출서류 체크리스트(NEXT 133, 사용자 11-29: 파일 올리기 없음). 양쪽 방언에서 같은 문장이다.
+<!-- BID_PREP_DOC_ITEM (069 + 075 체크 칸 + 076 해당 없음 사유 + 083 가져오기 칸·BID_PREP_DOC_IMPORT·BID_PREP_DOC_SRC) — 11단계 제출서류 체크리스트(NEXT 133, 사용자 11-29: 파일 올리기 없음). 양쪽 방언에서 같은 문장이다.
      준비됨 판정(집계 SQL = 서비스 PrepSubmitDocService.isReady): 항목 VALID_YN=1 AND CHECKED_YN=1. BID_PREP_DOC_LINK(070)는 읽지 않는다. -->
 <mapper namespace="com.kbstar.kgi.ggreport.web.mapper.PrepDocMapper">
 
@@ -13,7 +13,17 @@
   <sql id="itemCols">
     ITEM_ID, BID_CASE_ID, SORT_NO, DOC_NAME, KIND_CD, COPIES, MEMO, SRC_CD, SRC_NOTE, VALID_YN, REV_NO,
     CREATED_BY, CREATED_AT, CREATED_VERIFIED, UPDATED_BY, UPDATED_AT, UPDATED_VERIFIED, DELETED_BY, DELETED_AT,
-    CHECKED_YN, CHECKED_BY, CHECKED_AT, CHECKED_VERIFIED, NA_REASON_CD
+    CHECKED_YN, CHECKED_BY, CHECKED_AT, CHECKED_VERIFIED, NA_REASON_CD,
+    COPIES_TEXT, FORM_NOTE, GROUP_NAME, SRC_ATTACH_ID, SRC_PAGE, SRC_LINE, SRC_RUN_ID
+  </sql>
+
+  <sql id="runCols">
+    RUN_ID, BID_CASE_ID, TRIGGER_CD, RESULT_CD, ATTACH_ID, NOTICE_MAX_ID, FILES_TRIED, ADDED_CNT,
+    SKIP_SAME_CNT, SKIP_LIMIT_CNT, NOTE_CNT, RUN_BY, RUN_AT, RUN_VERIFIED
+  </sql>
+
+  <sql id="srcCols">
+    RUN_ID, SEQ_NO, ROW_KIND, SRC_LINE, SRC_PAGE, ROLE_CD, LINE_TEXT, ITEM_ID
   </sql>
 
   <select id="selectItems" resultType="BidPrepDocItem" flushCache="true">
@@ -41,15 +51,18 @@
   </select>
 
   <insert id="insertItem" useGeneratedKeys="true" keyProperty="itemId" keyColumn="ITEM_ID">
-    INSERT INTO BID_PREP_DOC_ITEM (BID_CASE_ID, SORT_NO, DOC_NAME, KIND_CD, NA_REASON_CD, COPIES, MEMO, SRC_CD, SRC_NOTE, VALID_YN, REV_NO,
+    INSERT INTO BID_PREP_DOC_ITEM (BID_CASE_ID, SORT_NO, DOC_NAME, KIND_CD, NA_REASON_CD, COPIES, COPIES_TEXT, MEMO, FORM_NOTE, GROUP_NAME,
+                                   SRC_CD, SRC_NOTE, SRC_ATTACH_ID, SRC_PAGE, SRC_LINE, SRC_RUN_ID, VALID_YN, REV_NO,
                                    CREATED_BY, CREATED_AT, CREATED_VERIFIED)
-    VALUES (#{bidCaseId}, #{sortNo}, #{docName}, #{kindCd}, #{naReasonCd,jdbcType=VARCHAR}, #{copies,jdbcType=NUMERIC}, #{memo,jdbcType=VARCHAR},
-            #{srcCd},#{srcNote,jdbcType=VARCHAR}, 1, 1, #{createdBy}, #{createdAt}, #{createdVerified})
+    VALUES (#{bidCaseId}, #{sortNo}, #{docName}, #{kindCd}, #{naReasonCd,jdbcType=VARCHAR}, #{copies,jdbcType=NUMERIC},
+            #{copiesText,jdbcType=VARCHAR}, #{memo,jdbcType=VARCHAR}, #{formNote,jdbcType=VARCHAR}, #{groupName,jdbcType=VARCHAR},
+            #{srcCd}, #{srcNote,jdbcType=VARCHAR}, #{srcAttachId,jdbcType=NUMERIC}, #{srcPage,jdbcType=NUMERIC},
+            #{srcLine,jdbcType=NUMERIC}, #{srcRunId,jdbcType=NUMERIC}, 1, 1, #{createdBy}, #{createdAt}, #{createdVerified})
   </insert>
 
   <update id="updateItem">
     UPDATE BID_PREP_DOC_ITEM
-       SET DOC_NAME = #{name}, KIND_CD = #{kindCd}, NA_REASON_CD = #{naReasonCd,jdbcType=VARCHAR}, COPIES =#{copies,jdbcType=NUMERIC}, MEMO = #{memo,jdbcType=VARCHAR},
+       SET DOC_NAME = #{name}, KIND_CD = #{kindCd}, NA_REASON_CD = #{naReasonCd,jdbcType=VARCHAR}, COPIES =#{copies,jdbcType=NUMERIC}, COPIES_TEXT = #{copiesText,jdbcType=VARCHAR}, MEMO = #{memo,jdbcType=VARCHAR},
            SORT_NO = #{sortNo}, REV_NO = REV_NO + 1,
            <if test="uncheck">CHECKED_YN = 0, CHECKED_BY = #{emp}, CHECKED_AT = #{now}, CHECKED_VERIFIED = #{verified},</if>
            UPDATED_BY = #{emp}, UPDATED_AT = #{now}, UPDATED_VERIFIED = #{verified}
@@ -101,6 +114,59 @@
 
   <select id="countEnabledCode" resultType="int" flushCache="true">
     SELECT COUNT(*) FROM COMMON_CODE WHERE CODE_GROUP = #{group} AND CODE = #{code} AND ENABLED = 1
+  </select>
+
+  <!-- 공고에서 가져오기(083) — 읽기는 모두 flushCache(건 잠금 뒤 최신 값, MySQL 반복 읽기 스냅샷 방지). 표 두 개는 INSERT·SELECT 만 -->
+  <select id="countLiveItems" resultType="int" flushCache="true">
+    SELECT COUNT(*) FROM BID_PREP_DOC_ITEM WHERE BID_CASE_ID = #{bidCaseId} AND VALID_YN = 1
+  </select>
+
+  <select id="countOkRuns" resultType="int" flushCache="true">
+    SELECT COUNT(*) FROM BID_PREP_DOC_IMPORT WHERE BID_CASE_ID = #{bidCaseId} AND RESULT_CD = 'OK'
+  </select>
+
+  <select id="selectLastRun" resultType="BidPrepDocImport" flushCache="true">
+    SELECT <include refid="runCols"/> FROM BID_PREP_DOC_IMPORT
+     WHERE BID_CASE_ID = #{bidCaseId}
+       AND RUN_ID = (SELECT MAX(RUN_ID) FROM BID_PREP_DOC_IMPORT WHERE BID_CASE_ID = #{bidCaseId})
+  </select>
+
+  <select id="selectRunsForUpdate" resultType="BidPrepDocImport" flushCache="true">
+    SELECT <include refid="runCols"/> FROM BID_PREP_DOC_IMPORT
+     WHERE BID_CASE_ID = #{bidCaseId}
+     ORDER BY RUN_ID DESC
+       FOR UPDATE
+  </select>
+
+  <insert id="insertRun" useGeneratedKeys="true" keyProperty="runId" keyColumn="RUN_ID">
+    INSERT INTO BID_PREP_DOC_IMPORT (BID_CASE_ID, TRIGGER_CD, RESULT_CD, ATTACH_ID, NOTICE_MAX_ID, FILES_TRIED, ADDED_CNT,
+                                     SKIP_SAME_CNT, SKIP_LIMIT_CNT, NOTE_CNT, RUN_BY, RUN_AT, RUN_VERIFIED)
+    VALUES (#{bidCaseId}, #{triggerCd}, #{resultCd}, #{attachId,jdbcType=NUMERIC}, #{noticeMaxId,jdbcType=NUMERIC}, #{filesTried},
+            #{addedCnt}, #{skipSameCnt}, #{skipLimitCnt}, #{noteCnt}, #{runBy}, #{runAt}, #{runVerified})
+  </insert>
+
+  <insert id="insertSrc">
+    INSERT INTO BID_PREP_DOC_SRC (RUN_ID, SEQ_NO, ROW_KIND, SRC_LINE, SRC_PAGE, ROLE_CD, LINE_TEXT, ITEM_ID)
+    VALUES (#{runId}, #{seq}, #{kind}, #{line,jdbcType=NUMERIC}, #{page,jdbcType=NUMERIC}, #{role},
+            #{text,jdbcType=VARCHAR}, #{itemId,jdbcType=NUMERIC})
+  </insert>
+
+  <select id="selectLatestOkNotes" resultType="BidPrepDocSrc" flushCache="true">
+    SELECT <include refid="srcCols"/> FROM BID_PREP_DOC_SRC
+     WHERE ROW_KIND = 'N' AND ROLE_CD &lt;&gt; 'PII' AND LINE_TEXT IS NOT NULL
+       AND RUN_ID = (SELECT MAX(r.RUN_ID) FROM BID_PREP_DOC_IMPORT r WHERE r.BID_CASE_ID = #{bidCaseId} AND r.RESULT_CD = 'OK')
+     ORDER BY SEQ_NO
+  </select>
+
+  <select id="selectSrcLines" resultType="BidPrepDocSrc" flushCache="true">
+    SELECT <include refid="srcCols"/> FROM BID_PREP_DOC_SRC
+     WHERE ROW_KIND = 'L'
+       AND RUN_ID = (SELECT MAX(s2.RUN_ID)
+                       FROM BID_PREP_DOC_SRC s2 JOIN BID_PREP_DOC_IMPORT r2 ON r2.RUN_ID = s2.RUN_ID
+                      WHERE s2.ROW_KIND = 'L' AND r2.BID_CASE_ID = #{bidCaseId} AND r2.RUN_ID &lt;= #{runId}
+                        AND r2.ATTACH_ID = (SELECT r3.ATTACH_ID FROM BID_PREP_DOC_IMPORT r3
+                                             WHERE r3.RUN_ID = #{runId} AND r3.BID_CASE_ID = #{bidCaseId}))
+     ORDER BY SEQ_NO
   </select>
 
 </mapper>

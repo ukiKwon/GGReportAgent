@@ -2,13 +2,17 @@ package com.kbstar.kgi.ggreport.web.service;
 
 import com.kbstar.kgi.ggreport.web.domain.BankContractCode;
 import com.kbstar.kgi.ggreport.web.domain.BidPrep;
+import com.kbstar.kgi.ggreport.web.domain.BidPrepAttach;
+import com.kbstar.kgi.ggreport.web.domain.BidPrepDocImport;
 import com.kbstar.kgi.ggreport.web.domain.BidPrepDocItem;
+import com.kbstar.kgi.ggreport.web.domain.BidPrepDocSrc;
 import com.kbstar.kgi.ggreport.web.domain.PrepDocCount;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.dto.PrepIn;
 import com.kbstar.kgi.ggreport.web.mapper.PrepDocMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
+import com.kbstar.kgi.ggreport.web.support.NoticeText;
 import com.kbstar.kgi.ggreport.web.support.Times;
 import com.kbstar.kgi.ggreport.web.web.Actor;
 import com.kbstar.kgi.ggreport.web.web.ApiException;
@@ -19,12 +23,15 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 /**
@@ -50,6 +57,12 @@ public class PrepSubmitDocService {
     static final int NAME_MAX = 100;
     static final int MEMO_MAX = 100;
     static final int REASON_MAX = 200;
+    static final int COPIES_TEXT_MAX = 100;   // 083 COPIES_TEXT
+    static final int GROUP_MAX = 100;         // 083 GROUP_NAME
+    static final String SRC_MANUAL = "MANUAL";
+    static final String SRC_EXTRACT = "EXTRACT";   // 공고에서 가져옴(083)
+    /** 저장 직전 개인정보 재검사 한도(security 12-01) — 건 잠금을 오래 잡지 않게. 넘기면 남은 글은 걸린 것으로 본다(fail-closed). */
+    private static final long SCREEN_MS = 5_000L;
 
     static final String KIND_REQ = "REQ";
     static final String KIND_OPT = "OPT";
@@ -101,6 +114,7 @@ public class PrepSubmitDocService {
         out.put("summary", s.summary);
         out.put("limits", s.limits);
         out.put("na_reasons", naReasonChoices());   // 고를 수 있는 해당 없음 사유(켜진 것만, SORT_NO 순)
+        out.put("import", importBlock(bidCaseId, assignee && stateOk));   // 공고에서 가져오기(083) — 열람 권한자 모두에게 보이고 auto_ready 는 can_edit 일 때만 true
         return out;
     }
 
@@ -134,6 +148,11 @@ public class PrepSubmitDocService {
             requireEnabledReason(naReason);
         }
         Integer copies = copies(in.getCopies());
+        String copiesText = copiesText(in.getCopiesText());
+        if (copiesText != null) {
+            copies = null;   // 부수 원문이 있으면 정수 칸은 쓰지 않는다(둘이 어긋나지 않게)
+        }
+        String groupName = oneLine(BoardMaterialService.checkedText(in.getGroupName(), GROUP_MAX, "묶음", false), "묶음");
         String memo = memo(in.getMemo());
         String state = lockWrite(me, bidCaseId);
         List<BidPrepDocItem> cur = docs.selectItemsForUpdate(bidCaseId);
@@ -157,9 +176,11 @@ public class PrepSubmitDocService {
             it.setDocName(name);
             it.setKindCd(kind);
             it.setCopies(copies);
+            it.setCopiesText(copiesText);
+            it.setGroupName(groupName);
             it.setMemo(memo);
             it.setNaReasonCd(naReason);
-            it.setSrcCd("MANUAL");
+            it.setSrcCd(SRC_MANUAL);
             it.setCreatedBy(me.getEmpNo());
             it.setCreatedAt(now);
             it.setCreatedVerified(verified);
@@ -202,6 +223,10 @@ public class PrepSubmitDocService {
         String kind = kind(in.getKindCd());
         String naReason = naReasonShape(kind, in.getNaReasonCd());   // 형식·필수 400 — 켜짐 검사는 지금 값을 본 뒤(아래)
         Integer copies = copies(in.getCopies());
+        String copiesText = copiesText(in.getCopiesText());
+        if (copiesText != null) {
+            copies = null;   // 부수 원문이 있으면 정수 칸은 쓰지 않는다
+        }
         String memo = memo(in.getMemo());
         String state = lockWrite(me, bidCaseId);
         List<BidPrepDocItem> cur = docs.selectItemsForUpdate(bidCaseId);
@@ -233,7 +258,7 @@ public class PrepSubmitDocService {
         if (!Objects.equals(naReason, target.getNaReasonCd())) {
             changed.add("사유");
         }
-        if (!Objects.equals(copies, target.getCopies())) {
+        if (!Objects.equals(copies, target.getCopies()) || !Objects.equals(copiesText, target.getCopiesText())) {
             changed.add("부수");
         }
         if (!Objects.equals(memo, target.getMemo())) {
@@ -256,7 +281,7 @@ public class PrepSubmitDocService {
                 }
             }
             boolean uncheck = changed.contains("이름") && target.getCheckedYn() == 1;   // 이름이 바뀌면 '준비됨'을 푼다(사용자 결정 ⓐ)
-            if (docs.updateItem(bidCaseId, id, baseRev, name, kind, naReason, copies, memo, targetSort, uncheck, me.getEmpNo(), verified, now) != 1) {
+            if (docs.updateItem(bidCaseId, id, baseRev, name, kind, naReason, copies, copiesText, memo, targetSort, uncheck, me.getEmpNo(), verified, now) != 1) {
                 BidPrepDocItem again = docs.selectItem(bidCaseId, id);
                 throw stale(again == null ? baseRev : again.getRevNo());
             }
@@ -372,10 +397,268 @@ public class PrepSubmitDocService {
         return out;
     }
 
+    // ── 공고에서 가져오기(083, NEXT 133 2차) ──────────────────────────────
+
+    /**
+     * AUTO 가져오기가 필요한가 — 목록이 비고(삭제 제외), 성공한 가져오기가 없고, 공고가 있고, 그 공고를 아직 본 적 없을 때(마지막 가져오기보다 새 공고).
+     * list(auto_ready)·runImport 가 같은 식을 쓴다.
+     */
+    public boolean autoReady(String bidCaseId, Long noticeMax) {
+        if (noticeMax == null || docs.countLiveItems(bidCaseId) > 0 || docs.countOkRuns(bidCaseId) > 0) {
+            return false;
+        }
+        BidPrepDocImport last = docs.selectLastRun(bidCaseId);
+        return last == null || last.getNoticeMaxId() == null || noticeMax > last.getNoticeMaxId();
+    }
+
+    /**
+     * 가져오기 저장(같은 트랜잭션: 항목·기록·원문 줄·이력·감사). 첫 문장이 건 잠금 — 그 뒤 읽기는 최신(security C8).
+     * base_run_id 가 지금 마지막 가져오기 번호와 다르면 409 STALE_IMPORT(두 사람이 동시에 눌러도 한 번만 들어간다).
+     * AUTO 는 잠금 안에서 다시 보고 필요 없으면 ran=false(쓰기 없음, 감사만). 쓴 첨부가 그 사이 무효가 됐으면 409 STALE_IMPORT.
+     * <b>저장 직전 개인정보 재검사(security 12-01, fail-closed)</b>: 저장할 글 전부를 SubmitDocRules.screen 으로 다시 본다 — 서류 칸에서 걸리면 그 서류는 넣지 않고(skipped_pii),
+     * 원문 줄·안내에서 걸리면 글을 NULL 로 두고 역할을 PII 로 바꾼다.
+     * 같은 이름(SubmitDocRules.key — 같은 묶음 안) 은 건너뛴다. 50개 한도를 넘는 것은 SKIP_LIMIT. 기본 구분 REQ.
+     * MANUAL 인데 같은 첨부·같은 결과이고 넣은 서류가 0 이면 원문 줄(L)을 다시 쓰지 않는다(안내 N 은 '최근 성공 회' 기준이라 쓴다).
+     */
+    @Transactional
+    public Map<String, Object> applyImport(SysUser me, Actor actor, String bidCaseId, String trigger, long baseRun, Long noticeMax,
+                                           PrepSubmitImportService.Outcome oc, BoardUiIds.Ui ui) {
+        String state = lockWrite(me, bidCaseId);
+        List<BidPrepDocImport> runs = docs.selectRunsForUpdate(bidCaseId);   // RUN_ID 내림차순
+        long lastRun = runs.isEmpty() ? 0 : runs.get(0).getRunId();
+        if (lastRun != baseRun) {
+            throw staleImport(lastRun);
+        }
+        List<BidPrepDocItem> cur = docs.selectItemsForUpdate(bidCaseId);
+        boolean anyOk = false;
+        for (BidPrepDocImport r : runs) {
+            if (PrepSubmitImportService.OK.equals(r.getResultCd())) {
+                anyOk = true;
+                break;
+            }
+        }
+        if (PrepSubmitImportService.AUTO.equals(trigger) && (oc.skip || !cur.isEmpty() || anyOk)) {
+            audit.record(bidCaseId, "SD_IMPORT", "OK", state, "SUBMIT", null, actor, ui);
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("ran", false);
+            out.put("import", importBlock(bidCaseId, true));
+            return out;
+        }
+        if (oc.attachId != null && !stillNotice(bidCaseId, oc.attachId)) {
+            throw staleImport(lastRun);
+        }
+        String now = Times.nowIso();
+        int verified = BoardMaterialService.verified(actor);
+        SubmitDocRules.Screened sc = oc.parsed == null ? null
+                : SubmitDocRules.screen(oc.parsed, System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(SCREEN_MS));
+        Set<String> have = new HashSet<>();
+        for (BidPrepDocItem it : cur) {
+            have.add(SubmitDocRules.key(it.getGroupName(), it.getDocName()));
+        }
+        List<SubmitDocRules.Doc> add = new ArrayList<>();
+        int same = oc.parsed == null ? 0 : oc.parsed.dupInFile, limit = 0;
+        int piiSkipped = sc == null ? 0 : sc.piiSkipped;
+        if (PrepSubmitImportService.OK.equals(oc.result) && sc != null) {
+            for (SubmitDocRules.Doc d : sc.docs) {
+                String k = SubmitDocRules.key(d.group, d.name);
+                if (have.contains(k)) {
+                    same++;
+                    continue;
+                }
+                if (cur.size() + add.size() >= MAX_ITEMS) {
+                    limit++;
+                    continue;
+                }
+                have.add(k);
+                add.add(d);
+            }
+        }
+        boolean skipLines = PrepSubmitImportService.MANUAL.equals(trigger) && sc != null && add.isEmpty() && !runs.isEmpty()
+                && oc.attachId != null && oc.attachId.equals(runs.get(0).getAttachId())
+                && oc.result != null && oc.result.equals(runs.get(0).getResultCd());
+        BidPrepDocImport run = new BidPrepDocImport();
+        run.setBidCaseId(bidCaseId);
+        run.setTriggerCd(trigger);
+        run.setResultCd(oc.result);
+        run.setAttachId(oc.attachId);
+        run.setNoticeMaxId(noticeMax);
+        run.setFilesTried(oc.tried);
+        run.setAddedCnt(add.size());
+        run.setSkipSameCnt(same);
+        run.setSkipLimitCnt(limit);
+        run.setNoteCnt(sc == null ? 0 : sc.liveNotes());
+        run.setRunBy(me.getEmpNo());
+        run.setRunAt(now);
+        run.setRunVerified(verified);
+        docs.insertRun(run);
+        Map<SubmitDocRules.Doc, Long> ids = new IdentityHashMap<>();
+        int sort = cur.size();
+        for (SubmitDocRules.Doc d : add) {
+            BidPrepDocItem it = new BidPrepDocItem();
+            it.setBidCaseId(bidCaseId);
+            it.setSortNo(++sort);
+            it.setDocName(d.name);
+            it.setKindCd(KIND_REQ);
+            it.setCopiesText(d.copies);
+            it.setMemo(d.memo);
+            it.setFormNote(d.form);
+            it.setGroupName(d.group);
+            it.setSrcCd(SRC_EXTRACT);
+            it.setSrcNote(d.raw);
+            it.setSrcAttachId(oc.attachId);
+            it.setSrcPage(d.page > 0 ? d.page : null);
+            it.setSrcLine(d.line);
+            it.setSrcRunId(run.getRunId());
+            it.setCreatedBy(me.getEmpNo());
+            it.setCreatedAt(now);
+            it.setCreatedVerified(verified);
+            docs.insertItem(it);
+            ids.put(d, it.getItemId());
+            log(bidCaseId, "DOC_ADD", state, oc.attachId, "#" + it.getItemId() + " " + d.name + " (공고에서 가져옴)", me, verified, now);
+        }
+        if (sc != null) {
+            saveSource(run.getRunId(), sc, ids, !skipLines);
+        }
+        log(bidCaseId, "DOC_IMPORT", state, oc.attachId, "가져오기 #" + run.getRunId() + " " + oc.result + ", 넣음 " + add.size()
+                + ", 같은 이름 " + same + (limit > 0 ? ", 한도 " + limit : "") + (piiSkipped > 0 ? ", 개인정보 의심 " + piiSkipped : ""), me, verified, now);
+        audit.record(bidCaseId, "SD_IMPORT", "OK", state, "SUBMIT", oc.attachId, actor, ui);   // 같은 트랜잭션(C6)
+        Snap s = snap(bidCaseId);
+        List<Map<String, Object>> added = new ArrayList<>();
+        for (SubmitDocRules.Doc d : add) {
+            added.add(s.byId.get(ids.get(d)));
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ran", true);
+        out.put("added", added);
+        out.put("skipped_pii", piiSkipped);   // 개인정보로 보여 넣지 않은 서류 수(이름·값은 싣지 않는다)
+        out.put("summary", s.summary);
+        out.put("limits", s.limits);
+        out.put("import", importBlock(bidCaseId, true));
+        return out;
+    }
+
+    /**
+     * 원문 줄(L)·안내(N) 저장(선택지 R2, security 권장). screen 을 지난 목록만 받는다 — 걸린 줄은 text 가 NULL·역할 PII. withLines=false 면 N 만.
+     * 글을 한 번 더 PII 로 걸러 쓰지 않아도 되도록 text 는 이미 걸러져 있고, 여기서는 길이만 자른다.
+     */
+    private void saveSource(long runId, SubmitDocRules.Screened sc, Map<SubmitDocRules.Doc, Long> ids, boolean withLines) {
+        int seq = 0;
+        if (withLines) {
+            for (SubmitDocRules.Src s : sc.src) {
+                Long item = null;
+                for (SubmitDocRules.Doc d : s.docs) {
+                    if (ids.containsKey(d)) {
+                        item = ids.get(d);
+                        break;
+                    }
+                }
+                String text = SubmitDocRules.PII.equals(s.role) || s.text == null ? null : NoticeText.cut(s.text, NoticeText.MAX_LINE);
+                docs.insertSrc(runId, ++seq, "L", s.line, s.page > 0 ? s.page : null, s.role, text, item);
+            }
+        }
+        for (SubmitDocRules.Note n : sc.notes) {
+            String text = SubmitDocRules.PII.equals(n.kind) || n.text == null ? null : NoticeText.cut(n.text, 300);
+            docs.insertSrc(runId, ++seq, "N", n.line, null, n.kind, text, null);
+        }
+    }
+
+    private boolean stillNotice(String bidCaseId, Long attachId) {
+        for (BidPrepAttach a : mapper.selectAttachList(bidCaseId)) {
+            if (attachId.equals(a.getAttachId())) {
+                return a.getValidYn() == 1 && PrepSubmitImportService.NOTICE.equals(a.getTaskCd());
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 원문 줄(L) 읽기(R2) — 열람 규칙은 목록과 같다(그 밖 404). 번호가 숫자가 아니거나 그 건의 회가 아니거나 줄이 없으면 404.
+     * 응답 {lines:[{seq, line_no, page, role, text, item_id}]} — 개인정보로 보인 줄은 text=null. 읽기 감사는 컨트롤러 run 이 응답 전에 남긴다.
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Object> sourceLines(SysUser me, String bidCaseId, String runIdRaw) {
+        attach.requireViewer(me, bidCaseId);
+        Long runId = PrepAttachService.parseId(runIdRaw);
+        List<BidPrepDocSrc> rows = runId == null ? Collections.<BidPrepDocSrc>emptyList() : docs.selectSrcLines(bidCaseId, runId);
+        if (rows.isEmpty()) {
+            throw ApiException.notFound("import lines not found");
+        }
+        List<Map<String, Object>> lines = new ArrayList<>();
+        for (BidPrepDocSrc r : rows) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("seq", r.getSeqNo());
+            m.put("line_no", r.getSrcLine());
+            m.put("page", r.getSrcPage());
+            m.put("role", r.getRoleCd());
+            m.put("text", r.getLineText());
+            m.put("item_id", r.getItemId());
+            lines.add(m);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("run_id", runId);
+        out.put("lines", lines);
+        return out;
+    }
+
+    /**
+     * 목록·가져오기 응답의 import 블록 — base_run_id(마지막 가져오기 번호, 없으면 0), last_run, notice_count, new_notice, auto_ready(can_edit 일 때만), reason_now,
+     * notes(가장 최근 OK 가져오기의 안내·주의 문구), source_files({attach_id → 보일 이름}). 누가 눌렀는지(run_by)는 싣지 않는다(이력·감사에만).
+     */
+    Map<String, Object> importBlock(String bidCaseId, boolean canEdit) {
+        List<BidPrepAttach> notices = PrepSubmitImportService.noticeCandidates(mapper.selectAttachList(bidCaseId));
+        Long noticeMax = notices.isEmpty() ? null : notices.get(0).getAttachId();
+        BidPrepDocImport last = docs.selectLastRun(bidCaseId);
+        Map<String, Object> b = new LinkedHashMap<>();
+        b.put("base_run_id", last == null ? 0 : last.getRunId());
+        if (last == null) {
+            b.put("last_run", null);
+        } else {
+            Map<String, Object> r = new LinkedHashMap<>();
+            r.put("run_id", last.getRunId());
+            r.put("run_at", last.getRunAt());
+            r.put("trigger", last.getTriggerCd());
+            r.put("result", last.getResultCd());
+            r.put("attach_id", last.getAttachId());
+            r.put("added", last.getAddedCnt());
+            r.put("skipped_same", last.getSkipSameCnt());
+            r.put("skipped_limit", last.getSkipLimitCnt());
+            b.put("last_run", r);
+        }
+        b.put("notice_count", notices.size());
+        long seen = last == null || last.getNoticeMaxId() == null ? 0 : last.getNoticeMaxId();
+        b.put("new_notice", last != null && noticeMax != null && noticeMax > seen);
+        b.put("auto_ready", canEdit && autoReady(bidCaseId, noticeMax));
+        b.put("reason_now", noticeMax == null ? PrepSubmitImportService.NO_NOTICE : null);
+        List<Map<String, Object>> notes = new ArrayList<>();
+        for (BidPrepDocSrc n : docs.selectLatestOkNotes(bidCaseId)) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("kind", n.getRoleCd());
+            m.put("text", n.getLineText());
+            notes.add(m);
+        }
+        b.put("notes", notes);
+        Map<String, String> files = new LinkedHashMap<>();
+        for (BidPrepAttach a : mapper.selectAttachList(bidCaseId)) {
+            if (PrepSubmitImportService.NOTICE.equals(a.getTaskCd())) {
+                files.put(String.valueOf(a.getAttachId()), AttachNoticeBasisSource.safeName(a.getOrigName()));
+            }
+        }
+        b.put("source_files", files);
+        return b;
+    }
+
+    private static ApiException staleImport(long currentRun) {
+        Map<String, Object> d = new LinkedHashMap<>();
+        d.put("code", "STALE_IMPORT");
+        d.put("message", "그사이 다른 담당자가 공고에서 가져왔거나 공고 파일이 바뀌었습니다. 새로 고친 뒤 확인하세요.");
+        d.put("base_run_id", currentRun);
+        return ApiException.withDetail(409, d);
+    }
+
     // ── 공통 ─────────────────────────────────────────────────────────────
 
     /** 쓰기 앞단(잠금 전) — ①열람 404 ②활성 담당자 403 ③상태 409 (security C3). 다음은 항목·첨부 404. */
-    private void guardWrite(SysUser me, String bidCaseId) {
+    public void guardWrite(SysUser me, String bidCaseId) {
         attach.requireViewer(me, bidCaseId);
         if (!assignments.isActiveAssignee(bidCaseId, me.getEmpNo())) {
             throw new ApiException(403, "이 입찰 건의 담당자만 제출서류를 고칠 수 있습니다.");
@@ -484,6 +767,11 @@ public class PrepSubmitDocService {
 
     private static String memo(String raw) {
         return oneLine(BoardMaterialService.checkedText(raw, MEMO_MAX, "비고", false), "비고");
+    }
+
+    /** 부수 원문 — 100자, 한 줄, 개인정보 422(checkedText). 비면 null. */
+    private static String copiesText(String raw) {
+        return oneLine(BoardMaterialService.checkedText(raw, COPIES_TEXT_MAX, "부수", false), "부수");
     }
 
     private static String kind(String raw) {
@@ -601,8 +889,15 @@ public class PrepSubmitDocService {
             m.put("na_reason_cd", rc);                                        // NA 인데 null 이면 076 이전 항목 — 화면 '사유 미입력'
             m.put("na_reason_name", rc == null ? null : reasonNames.get(rc)); // 코드표에 없으면 null
             m.put("copies", it.getCopies());
+            m.put("copies_text", it.getCopiesText() != null ? it.getCopiesText() : it.getCopies() == null ? null : it.getCopies() + "부");
+            m.put("form_note", it.getFormNote());
+            m.put("group_name", it.getGroupName());
             m.put("memo", it.getMemo());
             m.put("src_cd", it.getSrcCd());
+            m.put("src_attach_id", it.getSrcAttachId());
+            m.put("src_page", it.getSrcPage());
+            m.put("src_line", it.getSrcLine());
+            m.put("src_run_id", it.getSrcRunId());
             m.put("rev_no", it.getRevNo());
             m.put("status", status);
             m.put("checked", it.getCheckedYn() == 1);
@@ -648,7 +943,7 @@ public class PrepSubmitDocService {
 
     // ── 오류 ─────────────────────────────────────────────────────────────
 
-    private static ApiException bad(String message) {
+    static ApiException bad(String message) {
         return coded(400, "BAD_VALUE", message);
     }
 

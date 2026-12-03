@@ -309,7 +309,8 @@ public class BoardWriteLimitFilterTest {
                 {"POST", "/bidcases/B1/prep/submit-docs/items/7/delete"}, {"PUT", "/bidcases/B1/prep/submit-docs/links"},
                 {"POST", "/bidcases//B1//prep//submit-docs//items/"}, {"PUT", "/BIDCASES/B1/prep/submit-docs/links;x=1"},
                 {"PUT", "/bidcases/B1/prep/submit-docs/items/7/check"}, {"POST", "/bidcases/B1/prep/submit-docs/items/7/files"},
-                {"PUT", "/BIDCASES/B1/prep/submit-docs/items/7/CHECK;x=1"}};
+                {"PUT", "/BIDCASES/B1/prep/submit-docs/items/7/CHECK;x=1"},
+                {"POST", "/bidcases/B1/prep/submit-docs/import"}, {"POST", "/BIDCASES/B1/prep/submit-docs/IMPORT/"}};   // 공고에서 가져오기(083)
         for (String[] e : eps) {
             MockHttpServletResponse res = filter(e[0], e[1], 64 * 1024 + 1, true);
             assertEquals(e[1], 413, res.getStatus());

@@ -12,6 +12,7 @@ import com.kbstar.kgi.ggreport.web.service.PrepNobidService;
 import com.kbstar.kgi.ggreport.web.service.PrepScriptService;
 import com.kbstar.kgi.ggreport.web.service.PrepService;
 import com.kbstar.kgi.ggreport.web.service.PrepSubmitDocService;
+import com.kbstar.kgi.ggreport.web.service.PrepSubmitImportService;
 import com.kbstar.kgi.ggreport.web.service.ScriptAiFields;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
 import com.kbstar.kgi.ggreport.web.support.PrepUiIds;
@@ -74,10 +75,11 @@ public class PrepController {
     private final PrepScriptService script;
     private final BoardMaterialAudit boardAudit;
     private final PrepSubmitDocService submitDocs;
+    private final PrepSubmitImportService importer;
 
     public PrepController(PrepService prep, PrepAttachService attach, ApprovalRequestService approvals,
                           PrepAudit audit, MenuGuard guard, PrepNobidService nobid, PrepScriptService script,
-                          BoardMaterialAudit boardAudit, PrepSubmitDocService submitDocs) {
+                          BoardMaterialAudit boardAudit, PrepSubmitDocService submitDocs, PrepSubmitImportService importer) {
         this.prep = prep;
         this.attach = attach;
         this.approvals = approvals;
@@ -87,6 +89,7 @@ public class PrepController {
         this.script = script;
         this.boardAudit = boardAudit;
         this.submitDocs = submitDocs;
+        this.importer = importer;
     }
 
     /** 목록(1) — 기관명·상태·진척 n/m·담당자 이름만. */
@@ -460,7 +463,26 @@ public class PrepController {
         return run(req, bidCaseId, "SD_ITEM_CHECK", "SUBMIT", null, ui, true, me -> submitDocs.checkItem(me, actor, bidCaseId, itemId, body, ui));
     }
 
-    /** 이사회 자료 감사(SCRIPT_DOCX) 실패 줄 — 기록이 실패해도 원래 오류를 덮지 않는다(예외 종류만 로그). */
+    /**
+     * 공고에서 가져오기(NEXT 133 2차, 083) — 활성 담당자. 본문 {trigger: AUTO|MANUAL, base_run_id}. 성공 감사는 서비스(같은 트랜잭션), 실패 줄(403·404·409 BUSY/STALE_IMPORT)은 run.
+     * 파일을 읽기 전에 열람 404 → 담당 403 → 상태 409 → 입력 400 을 끝낸다.
+     */
+    @PostMapping("/bidcases/{bidCaseId}/prep/submit-docs/import")
+    public Map<String, Object> submitDocImport(@PathVariable String bidCaseId, @RequestBody(required = false) PrepIn.DocImport body,
+                                               HttpServletRequest req) {
+        Actor actor = Actor.of(req);
+        BoardUiIds.Ui ui = PrepUiIds.forSubmitDoc(req, PrepUiIds.SD_IMPORT);
+        return run(req, bidCaseId, "SD_IMPORT", "SUBMIT", null, ui, true, me -> importer.runImport(me, actor, bidCaseId, body, ui));
+    }
+
+    /** 가져온 원문 줄(선택지 R2) — 열람 규칙은 목록과 같다(그 밖 404). 읽기 감사는 run 이 응답 전에. */
+    @GetMapping("/bidcases/{bidCaseId}/prep/submit-docs/import/{runId}/lines")
+    public Map<String, Object> submitDocSource(@PathVariable String bidCaseId, @PathVariable String runId, HttpServletRequest req) {
+        return run(req, bidCaseId, "SD_SOURCE_READ", "SUBMIT", null, PrepUiIds.forSubmitDoc(req, PrepUiIds.SD_SOURCE), false,
+                me -> submitDocs.sourceLines(me, bidCaseId, runId));
+    }
+
+    /** 이사회 자료 감사(SCRIPT_DOCX) 실패 줄 —기록이 실패해도 원래 오류를 덮지 않는다(예외 종류만 로그). */
     private void boardScriptAuditBestEffort(Long boardId, String outcome, Actor actor, BoardUiIds.Ui ui) {
         try {
             boardAudit.record(boardAudit.before(String.valueOf(boardId)), "SCRIPT_DOCX", outcome, actor, ui);

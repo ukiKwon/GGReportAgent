@@ -243,6 +243,28 @@ public class PrepAttachService {
         return new Download(a.getOrigName(), bytes);
     }
 
+    /**
+     * 보관 파일을 읽어 해시가 맞으면 바이트, 없거나 다르면 null(로그는 첨부 번호만). 제출서류 가져오기용(NEXT 133 2차) —
+     * 열람 검사는 부르는 쪽(PrepSubmitDocService.guardWrite)이 이미 했다. 파일 이름·본문을 로그에 싣지 않는다.
+     */
+    public byte[] readVerified(BidPrepAttach a) {
+        Path path = pathOf(a.getStoreKey());
+        try {
+            if (path == null || !Files.isRegularFile(path) || Files.size(path) > MAX_FILE_BYTES) {
+                return null;
+            }
+            byte[] b = Files.readAllBytes(path);
+            if (a.getSha256() == null || !a.getSha256().equals(sha256(b))) {
+                LOG.warn("prep attach hash mismatch id={}", a.getAttachId());
+                return null;
+            }
+            return b;
+        } catch (IOException e) {
+            LOG.warn("prep attach read failed id={}", a.getAttachId());
+            return null;
+        }
+    }
+
     // ── 선정 평가표 옮겨 오기(사용자 2026-11-25) ─────────────────────────
 
     /**
