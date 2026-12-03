@@ -114,7 +114,7 @@ public class PrepService {
     /** 11단계 제출서류 이력(071·075, NEXT 133) — 사유(서류 이름·바뀐 칸)는 영업부장·영업팀장·그 건의 현재·옛 담당자만(security 11-29 C2). PUBLIC 에 넣지 않는다.
      *  DOC_LINK·DOC_UNLINK 는 1차에 쌓였을 수 있는 옛 이력용으로 남긴다. */
     private static final Set<String> DOC_REASON_EVENTS = Collections.unmodifiableSet(new HashSet<String>(
-            Arrays.asList("DOC_ADD", "DOC_EDIT", "DOC_DEL", "DOC_LINK", "DOC_UNLINK", "DOC_CHECK", "DOC_UNCHECK")));
+            Arrays.asList("DOC_ADD", "DOC_EDIT", "DOC_DEL", "DOC_LINK", "DOC_UNLINK", "DOC_CHECK", "DOC_UNCHECK", "DOC_IMPORT", "DOC_UNUSE", "DOC_RESTORE")));
     /** 이력을 볼 수 있는 사람 모두에게 사유를 보이는 이벤트 — 허용 목록(security 11-15: 새 이벤트가 생겨도 사유가 새지 않게 fail-closed). */
     private static final Set<String> PUBLIC_REASON_EVENTS = Collections.unmodifiableSet(new HashSet<String>(
             Arrays.asList("ATTACH_VOID")));
