@@ -210,6 +210,13 @@ public class ItAssignService {
         }
         log(bid, ACT_RELEASE, empNo, actor, by, ui, CAUSE_MANUAL, now);
         audit.record(bid, ACT_RELEASE, "OK", head.getStateCd(), CAUSE_MANUAL, actor, ui);
+        // 해제된 IT 직원 본인에게만 쪽지(팀장 제외). 자동 해제 경로(releaseAllFor)는 보내지 않는다. 같은 트랜잭션.
+        SysUser released = users.selectByEmpNo(empNo);
+        if (released != null && !empNo.equals(me.getEmpNo())) {
+            String inst = head.getInstitutionName() == null ? "" : head.getInstitutionName();
+            String body = "[" + inst + "] 건의 IT 담당 지정이 해제되었습니다. 이 건의 제안서 작성 진행은 더 이상 보이지 않습니다.";
+            notes.create(empNo, PrepService.KIND_START_NOTICE, body, null, null, null, null, me.getName());
+        }
         return assigneeMap(bid);
     }
 

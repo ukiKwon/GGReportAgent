@@ -214,6 +214,21 @@ public class ItAssignApiTest {
     }
 
     @Test
+    public void 해제하면_해제된_IT_직원에게만_쪽지_팀장에는_없다() throws Exception {
+        assignIt();
+        String like = "CONTENT LIKE '%IT 담당 지정이 해제되었습니다%'";
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM NOTIFICATIONS WHERE " + like, Integer.class).intValue());
+        MvcResult r = deleteAs("/bidcases/" + bid + "/it-assignees/" + IT, SALES);
+        assertEquals(r.getResponse().getContentAsString(), 200, r.getResponse().getStatus());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT = ? AND " + like, Integer.class, IT).intValue());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT = ? AND " + like, Integer.class, IT_LEAD).intValue());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM NOTIFICATIONS WHERE " + like, Integer.class).intValue());
+        // 없는 배정을 다시 해제하면 404, 쪽지 추가 없음
+        assertEquals(404, deleteAs("/bidcases/" + bid + "/it-assignees/" + IT, SALES).getResponse().getStatus());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM NOTIFICATIONS WHERE " + like, Integer.class).intValue());
+    }
+
+    @Test
     public void 다른_부서_다른_팀_IT도_붙일_수_있다() throws Exception {
         MvcResult r = assignAs(SALES, IT_OTHER);   // 조은우 팀(법원 IT 팀)의 직원
         assertEquals(r.getResponse().getContentAsString(), 201, r.getResponse().getStatus());
