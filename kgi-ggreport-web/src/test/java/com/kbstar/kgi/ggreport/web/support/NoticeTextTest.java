@@ -177,6 +177,35 @@ public class NoticeTextTest {
     }
 
     @Test
+    public void 문단_모드는_표_칸_안_문단을_합치지_않고_extract는_그대로() throws Exception {
+        String body = "<hp:p><hp:run><hp:tbl><hp:tr>"
+                + "<hp:tc><hp:subList>" + p("분류 가") + "</hp:subList></hp:tc>"
+                + "<hp:tc><hp:subList>" + p("○ 가상서류 갑 1부") + p("○ 가상서류 을 1부") + "</hp:subList></hp:tc>"
+                + "</hp:tr></hp:tbl></hp:run></hp:p>";
+        byte[] data = zip(new String[]{"Contents/section0.xml"}, new String[]{sec(body)});
+        NoticeText.Result old = NoticeText.extract("hwpx", data, dl());
+        assertEquals(Arrays.asList("분류 가 | ○ 가상서류 갑 1부 ○ 가상서류 을 1부"), old.getLines());
+        assertTrue(old.getPages().isEmpty());
+        assertEquals(-1.0, old.getHangulRatio(), 0.0);
+        NoticeText.Result r = NoticeText.extractParagraphs("hwpx", data, dl());
+        assertEquals(NoticeText.OK, r.getStatus());
+        assertEquals(Arrays.asList("분류 가", "○ 가상서류 갑 1부", "○ 가상서류 을 1부"), r.getLines());
+        assertEquals(r.getLines().size(), r.getPages().size());
+    }
+
+    @Test
+    public void 문단_모드_pdf는_쪽_번호와_한글_비율_hwp는_지원_안_함() throws Exception {
+        NoticeText.Result r = NoticeText.extractParagraphs("pdf", pdf(2, true), dl());
+        assertEquals(NoticeText.OK, r.getStatus());
+        assertEquals(r.getLines().size(), r.getPages().size());
+        assertEquals(Integer.valueOf(1), r.getPages().get(0));
+        assertEquals(Integer.valueOf(2), r.getPages().get(r.getPages().size() - 1));
+        assertTrue("영문만 — 한글 비율 낮음: " + r.getHangulRatio(), r.getHangulRatio() >= 0 && r.getHangulRatio() < 0.15);
+        assertEquals(NoticeText.SCANNED, NoticeText.extractParagraphs("pdf", pdf(3, false), dl()).getStatus());
+        assertEquals(NoticeText.UNSUPPORTED, NoticeText.extractParagraphs("hwp", new byte[]{1, 2, 3}, dl()).getStatus());
+    }
+
+    @Test
     public void 글자_없는_pdf는_SCANNED_글자_있는_pdf는_OK() throws Exception {
         assertEquals(NoticeText.SCANNED, NoticeText.extract("pdf", pdf(3, false), dl()).getStatus());
         NoticeText.Result r = NoticeText.extract("pdf", pdf(2, true), dl());
