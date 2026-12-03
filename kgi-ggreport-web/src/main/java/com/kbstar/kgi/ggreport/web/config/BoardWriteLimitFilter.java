@@ -105,7 +105,7 @@ public class BoardWriteLimitFilter implements Filter {
      * 패턴과 맞지 않는 경로는 상한 없이 통과하므로 후속 끝점 approval 도 미리 넣는다). 중간 빈 세그먼트('//')·끝 '/'도 같은 경로로 친다.
      */
     private static final Pattern STAGES = Pattern.compile(
-            "(?:^|/)bidcases/+[^/]+/+prep/+stages/+[^/]+(?:/+approval|/+hold)?/*$", Pattern.CASE_INSENSITIVE);
+            "(?:^|/)bidcases/+[^/]+/+prep/+stages/+[^/]+(?:/+approval|/+hold|/+mat-check|/+result|/+done)?/*$", Pattern.CASE_INSENSITIVE);
 
     private final AccessLogService accessLog;
     private final int maxMb;
@@ -164,7 +164,7 @@ public class BoardWriteLimitFilter implements Filter {
                 : SUBMIT_DOC.matcher(path).find() ? SUBMIT_DOC_MAX   // post 또는 put(위에서 그 밖의 메서드는 통과)
                 : put && FORM_DRAFT.matcher(path).find() ? FORM_DRAFT_MAX
                 : put && MENU_ORDER.matcher(path).find() ? COPY_MAX
-                : put && STAGES.matcher(path).find() ? COPY_MAX
+                : (put || post) && STAGES.matcher(path).find() ? COPY_MAX
                 : put && SAVE.matcher(path).find() ? SAVE_MAX : -1;
         long len = req.getContentLengthLong();
         if (limit < 0 || (len >= 0 && len <= limit)) {

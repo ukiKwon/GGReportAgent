@@ -263,6 +263,19 @@ test('errorInfo: 코드별 문구·후속 동작, NOT_READY 이름 치환, BAD_V
   assert.ok(pb.text.indexOf('(찾은 것: 주민등록번호 2)') > 0 && pb.after === 'keep');
   assert.strictEqual(e(413, { code: 'FILE_TOO_LARGE', max_mb: 30 }).text, '파일이 30MB를 넘어 올리지 않았습니다. 30MB 이하로 나눠 올리세요.');
   assert.strictEqual(e(422, { code: 'FILE_REJECTED', message: '암호가 걸린 PDF는 올릴 수 없습니다.' }).text, '암호가 걸린 PDF는 올릴 수 없습니다.');
+  // 확정 창·현황 표 서버 코드: 서버 문구 우선, 없으면 기본 업무 문구('처리하지 못했습니다'로 떨어지지 않는다)
+  const rb = e(409, { code: 'REOPEN_BLOCKED' });
+  assert.strictEqual(rb.text, '같은 목표 건에 진행 중인 새 제안 건이 있어 결과를 되돌릴 수 없습니다. 그 건을 먼저 정리하세요.');
+  assert.strictEqual(rb.after, 'keep');
+  assert.strictEqual(e(409, { code: 'REOPEN_BLOCKED', message: '서버가 준 문구입니다.' }).text, '서버가 준 문구입니다.');
+  ['BAD_TARGET_NO', 'ITEM_INVALID'].forEach(function (cd) {
+    assert.ok(e(400, { code: cd }).text.indexOf('목표 번호') >= 0 && e(400, { code: cd }).text.indexOf('처리하지 못했습니다') < 0, cd);
+    assert.strictEqual(e(400, { code: cd, message: '목표 번호 형식 오류' }).text, '목표 번호 형식 오류');
+  });
+  const pc = e(422, { code: 'PII_BLOCKED', message: '공고명에 개인정보가 있습니다.' }, [], 'confirm');
+  assert.strictEqual(pc.text, '공고명에 개인정보가 있습니다.');
+  assert.ok(e(422, { code: 'PII_BLOCKED' }, [], 'confirm').text.indexOf('공고명') >= 0);
+  assert.ok(e(422, { code: 'PII_BLOCKED', kinds: ['주민등록번호 2'] }, [], 'attach').text.indexOf('파일') >= 0, '올리기는 기존 문구');
   // 상태별 폴백
   assert.strictEqual(e(0, null).text, prep.T.network);
   assert.strictEqual(e(401, null).after, 'keep');

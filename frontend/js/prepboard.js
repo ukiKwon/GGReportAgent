@@ -59,7 +59,6 @@
     chipEnded: '확정 취소',
     noAssignee: '담당 미정',
     saving: '저장 중…',
-    infoStart: '칸을 고르면 체크한 날과 사람이 여기에 보입니다.',
     infoNoView: '이 기관의 상세는 볼 수 없습니다. 상세는 담당자와 그 팀의 영업팀장, 영업부장이 봅니다.',
     infoNotMine: '체크는 이 기관의 담당 영업만 합니다.',
     infoAuto: '사전준비 과제에서 시스템이 채웁니다.',
@@ -285,10 +284,12 @@
     if (str(c.by_name).trim()) parts.push({ l: '체크한 사람', v: str(c.by_name).trim() });
     return { parts: parts, tail: why };
   };
-  pb.infoHtml = function (p) {
-    return p.parts.map(function (x) {
-      return '<span>' + (x.l ? esc(x.l) + ' ' : '') + '<b' + (x.mono ? ' class="m"' : '') + '>' + esc(x.v) + '</b></span>';
-    }).join('') + (p.tail ? '<span>' + esc(p.tail) + '</span>' : '');
+  // 칸 말풍선(title) 한 줄 — infoParts 결과를 ' · '로 잇는다(아래 정보 줄을 없앤 대신, 사용자 12-04). 글자만 만든다(이스케이프는 쓰는 쪽에서).
+  pb.infoText = function (row, info, cell, marks) {
+    const p = pb.infoParts(row, info, cell, marks);
+    const s = p.parts.map(function (x) { return (x.l ? x.l + ' ' : '') + x.v; }).join(' · ');
+    const tail = str(p.tail).replace(/^— /, '');
+    return s + (tail ? (s ? ' · ' : '') + tail : '');
   };
 
   // ── 거르기 ───────────────────────────────────────────────────────
@@ -356,7 +357,12 @@
   // status·code는 서버가 준 값. 서버 message 원문은 어느 칸인지 말하지 않으므로 코드로 문구를 고른다.
   // c: { inst, col } → 문구(문자열)
   pb.saveError = function (status, code, c) {
-    const inst = str(c && c.inst), col = str(c && c.col);
+    const inst = str(c && c.inst), col = str(c && c.col), msg = str(c && c.msg).trim();
+    // 서버가 정한 업무 코드: 서버 문구(c.msg)가 있으면 그것, 없으면 기본 문구. 화면에는 esc()/textContent로 들어간다
+    if (status === 409 && code === 'REOPEN_BLOCKED') return msg || '같은 목표 건에 진행 중인 새 제안 건이 있어 결과를 되돌릴 수 없습니다. 그 건을 먼저 정리하세요.';
+    if (status === 409 && code === 'PREP_ALREADY_ACTIVE') return msg || inst + '은(는) 이미 제안 확정되어 사전준비가 진행 중입니다. [새로 고침]으로 최신 상태를 확인하세요.';
+    if (status === 422 && code === 'PII_BLOCKED') return msg || '개인정보로 보이는 값이 있어 저장하지 않았습니다. 그 값을 지우고 다시 하세요.';
+    if ((status === 400 || status === 422) && (code === 'BAD_TARGET_NO' || code === 'ITEM_INVALID')) return msg || '목표 번호가 올바르지 않습니다. 목표 번호를 확인하고 다시 하세요.';
     if (status === 409) {
       if (code === 'STALE_CHECK') return inst + ' › ' + col + ': 다른 사람이 먼저 바꿨습니다. [새로 고침]으로 지금 값을 본 뒤 다시 고르세요.';
       if (code === 'STATE_CHANGED') return inst + '의 진행 상태가 바뀌어 지금은 체크할 수 없습니다. [새로 고침]으로 확인하세요.';
@@ -397,7 +403,7 @@
 
   // ── 마크업 ───────────────────────────────────────────────────────
   pb.legendHtml = function (hasPre) {
-    return '<span>' + pb.glyphSvg('done') + '완료</span><span>' + pb.glyphSvg('prog') + '진행</span><span>' + pb.glyphSvg('na') + '대상 아님</span>' +
+    return '<span class="pb-lh">표시</span><span>' + pb.glyphSvg('done') + '완료</span><span>' + pb.glyphSvg('prog') + '진행</span><span>' + pb.glyphSvg('na') + '대상 아님</span>' +
       '<span><i class="sw0"></i>시작 전</span><span>머리에 \'자동\'이 붙은 칸은 시스템이 채웁니다</span><span>체크한 날은 저장한 날로 자동 기록됩니다</span>' +
       (hasPre ? '<span><i class="sw-pre"></i>' + esc(T.legendPre) + '</span>' : '');
   };
@@ -426,8 +432,9 @@
     const at = ' data-r="' + o.r + '" data-c="' + o.c + '" data-col="' + esc(m.cd) + '"' + (m.tint ? ' data-mk="' + m.tint + '"' : '') +
       (cls.trim() ? ' class="' + cls.trim() + '"' : '');
     const label = esc(pb.cellAria(o.row, o.info, o.cell, o.marks, o.today));
+    const tip = ' title="' + esc(pb.infoText(o.row, o.info, o.cell, o.marks)) + '"';   // 마우스를 올리면 뜨는 한 줄(체크한 사람 이름 포함 — 규칙 21행)
     if (m.kind === 'NOTICE') {
-      return '<td role="gridcell" aria-readonly="true" tabindex="-1" aria-label="' + label + '"' + at + '>' +
+      return '<td role="gridcell" aria-readonly="true" tabindex="-1" aria-label="' + label + '"' + tip + at + '>' +
         (m.noticeText ? '<span class="wf-badge pp-neutral pb-notice">' + esc(m.noticeText) + '</span>' : '') + '</td>';
     }
     const txt = pb.markText(o.marks, m.mark);   // 선정·탈락은 글리프 대신 글자
@@ -436,7 +443,7 @@
       first = '<span class="pb-r1">' + first + '<span class="pb-n">' + esc(m.docs.ready + '/' + m.docs.req) + '</span></span>';
     }
     const inner = first + (m.recheck ? '<span class="pb-rc">' + esc(T.recheckShort) + '</span>' : m.date ? '<span class="pb-d">' + esc(m.date) + '</span>' : '');
-    const ttl = m.recheck ? ' title="' + esc(T.recheck) + '"' : '';
+    const ttl = tip;
     if (m.button) {
       return '<td role="gridcell"' + (o.saving ? ' aria-busy="true"' : '') + at + '><button type="button" class="pb-mk" tabindex="-1" aria-haspopup="menu" aria-expanded="false"' +
         (o.saving ? ' aria-disabled="true"' : '') + ttl + ' aria-label="' + label + '">' + inner + '</button></td>';
@@ -453,8 +460,9 @@
       : row.is_mine === true ? '<span class="wf-badge pp-neutral pb-chip">' + T.chipMine + '</span>' : '';
     const nm = row.can_view === false ? '<span class="pb-nm-t">' + esc(row.institution_name) + '</span>'
       : '<button type="button" class="pb-nm" data-pb="open" tabindex="-1">' + esc(row.institution_name) + '</button>';
+    const rowTip = esc(pb.infoText(row, null, null, o.marks));   // 상태·입찰 예정일(추정)·현재 금고·볼 수 없는 이유
     let h = '<tr data-bid="' + esc(row.bid_case_id) + '"' + (row.ended ? ' class="is-ended"' : '') + '>' +
-      '<th scope="row" role="rowheader" tabindex="-1" data-r="' + o.r + '" data-c="0">' + nm + chip +
+      '<th scope="row" role="rowheader" tabindex="-1" title="' + rowTip + '" data-r="' + o.r + '" data-c="0">' + nm + chip +
       '<span class="pb-who">' + esc(names.length ? '담당 ' + names.join(', ') : T.noAssignee) + '</span></th>';
     o.infos.forEach(function (info, i) {
       const key = str(row.bid_case_id) + '|' + info.cd;
@@ -573,7 +581,6 @@
     }
     box.scrollLeft = keep.l; box.scrollTop = keep.t;
     paintMeta();
-    paintInfo();
   }
   function paintAll() {
     const lg = el('pb-legend'); if (lg) lg.innerHTML = pb.legendHtml(!!(B.data && B.data.rows.some(function (x) { return pb.preOpen(x); })));
@@ -600,18 +607,6 @@
     const t = targetAt(B.pos.r, B.pos.c) || targetAt(0, 0);
     if (t) t.setAttribute('tabindex', '0');
   }
-  function paintInfo() {
-    const box = el('pb-info');
-    if (!box) return;
-    const rows = visibleRows();
-    const row = B.data && B.state === 'ok' ? rows[B.pos.r] : null;
-    if (!row || !B.touched) { box.textContent = T.infoStart; return; }
-    const info = B.pos.c === 0 ? null : pb.colInfos(B.data.columns, B.data.groups)[B.pos.c - 1];
-    if (B.pos.c > 0 && !info) { box.textContent = T.infoStart; return; }
-    const key = str(row.bid_case_id) + '|' + (info ? info.cd : '');
-    if (info && B.pending[key]) { box.textContent = T.saving; return; }
-    box.innerHTML = pb.infoHtml(pb.infoParts(row, info, info ? row.cells && row.cells[info.cd] : null, B.data.marks));
-  }
   function focusAt(r, c) {
     B.pos = { r: r, c: c };
     B.touched = true;
@@ -621,7 +616,6 @@
       t.focus();
       if (t.scrollIntoView) t.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
-    paintInfo();
   }
 
   // 한 칸만 다시 그린다(저장 중·성공·실패). 가로·세로 스크롤은 그대로.
@@ -640,7 +634,6 @@
       saving: !!B.pending[key], failed: !!B.failed[key] });
     applyRoving();
     if (refocus) { const t = targetAt(r, i + 1); if (t) t.focus(); }
-    paintInfo();
   }
 
   // ── 불러오기 ──
@@ -806,7 +799,7 @@
       if (!B.data) return;   // 범위 전환 중: 실패 표시를 하지 않는다(새 목록 응답이 서버 값으로 다시 그린다)
       if (rowById(bid) === row) { row.cells[cd] = prev; if (cd === 'RESULT') row.result_recheck = prevRecheck; }   // 새로 고침으로 바뀐 행은 서버 값이 맞으니 되돌리지 않는다
       B.failed[key] = true;
-      setErr(pb.saveError(e && e.status, e && e.detail ? (typeof e.detail === 'object' ? str(e.detail.code) : '') : '', { inst: str(row.institution_name), col: info.fullLabel }));
+      setErr(pb.saveError(e && e.status, e && e.detail ? (typeof e.detail === 'object' ? str(e.detail.code) : '') : '', { inst: str(row.institution_name), col: info.fullLabel, msg: e && e.detail && typeof e.detail === 'object' ? str(e.detail.message) : '' }));
       paintCell(bid, cd, false);
     });
   }
@@ -823,11 +816,11 @@
     const t = e.target && e.target.closest ? e.target.closest('button') : null;
     if (!t) {
       const c = cellOf(e.target);
-      if (c) { B.pos = { r: Number(c.getAttribute('data-r')), c: Number(c.getAttribute('data-c')) }; B.touched = true; applyRoving(); paintInfo(); }
+      if (c) { B.pos = { r: Number(c.getAttribute('data-r')), c: Number(c.getAttribute('data-c')) }; B.touched = true; applyRoving(); }
       return;
     }
     const c0 = cellOf(t);
-    if (c0) { B.pos = { r: Number(c0.getAttribute('data-r')), c: Number(c0.getAttribute('data-c')) }; B.touched = true; applyRoving(); paintInfo(); }
+    if (c0) { B.pos = { r: Number(c0.getAttribute('data-r')), c: Number(c0.getAttribute('data-c')) }; B.touched = true; applyRoving(); }
     if (t.classList.contains('pb-mk')) { if (t.getAttribute('aria-disabled') !== 'true') openMenu(t); return; }
     if (t.id === 'pb-refresh') { if (!B.refreshing) { setErr(''); load('refresh'); } return; }
     const sc = t.getAttribute('data-scope');
@@ -868,7 +861,6 @@
       if (!c || (menuEl && menuEl.contains(e.target))) return;
       B.pos = { r: Number(c.getAttribute('data-r')), c: Number(c.getAttribute('data-c')) };
       B.touched = true;
-      paintInfo();
     });
     sec.addEventListener('input', function (e) {
       if (e.target && e.target.id === 'pb-q') { B.q = e.target.value; B.pos = { r: 0, c: 0 }; paintTable(); }
