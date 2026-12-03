@@ -34,13 +34,13 @@ test('itemForRec: 날짜 미상 기관은 unknown 항목 — 상세는 \'날짜 
 test('paneHtml 옵션: 기본은 현황판 그대로(id=db-name), nameId·tailHtml·mapHtml은 모달용', function () {
   const it = dash.itemForRec(rec('가람시청', '11', 40), TODAY);
   const base = dash.paneHtml(it, { act: 'none' });
-  assert.ok(base.indexOf('id="db-name"') > 0 && base.indexOf('id="db-map"') > 0);
-  const dm = dash.paneHtml(it, { act: 'none', nameId: 'dm-name', tailHtml: '<p id="tail">T</p>', mapHtml: '<button id="dm-close">닫기</button>' });
+  assert.ok(base.indexOf('id="db-name"') > 0 && base.indexOf('id="db-map"') < 0);   // 12-04: [예상 공고현황에서 보기] 삭제 — mapHtml 옵션도 없앴다
+  const dm = dash.paneHtml(it, { act: 'none', nameId: 'dm-name', tailHtml: '<p id="tail">T</p>' });
   assert.ok(dm.indexOf('id="dm-name"') > 0 && dm.indexOf('id="db-name"') < 0);
-  assert.ok(dm.indexOf('id="db-map"') < 0 && dm.indexOf('id="dm-close"') > 0);
+  assert.ok(dm.indexOf('id="db-map"') < 0);
   assert.ok(dm.indexOf('<p id="tail">T</p></div><div class="db-act">') > 0);
   assert.ok(dash.actHtml(it, { act: 'wait' }).indexOf('확인하는 중입니다') > 0);
-  assert.ok(dash.actHtml(it, { act: 'unavailable', mapHtml: 'X' }).indexOf('서버에 연결되면 [제안 사전준비]를 쓸 수 있습니다.') >= 0);
+  assert.ok(dash.actHtml(it, { act: 'unavailable' }).indexOf('서버에 연결되면 [제안 사전준비]를 쓸 수 있습니다.') >= 0);
 });
 
 test('popupHtml(11-19 저녁 4-4·11-25): 머리 줄 [주버튼] ┃ [×] 순서, 본문엔 .db-act 없음, 확인 상자는 note·그동안 [제안 사전준비] 비활성(현황판 팝업만), 현황판 밖 팝업은 [입찰 현황판에서 열기]', function () {
@@ -63,7 +63,8 @@ test('popupHtml(11-19 저녁 4-4·11-25): 머리 줄 [주버튼] ┃ [×] 순서
   assert.ok(op.bar.indexOf('id="db-open"') < op.bar.indexOf('id="dm-close"') && op.note.indexOf('이미 제안 사전준비가 진행 중입니다.') > 0);
   const ro = dash.popupHtml(it, { act: 'none', role: '디자이너', readOnly: true, today: TODAY });
   assert.ok(ro.bar.indexOf('dm-edit') < 0 && ro.bar.indexOf('db-next') < 0 && ro.bar.indexOf('id="dm-close"') > 0);
-  assert.ok(dash.paneHtml(it, { act: 'confirm', today: TODAY }).indexOf('<div class="db-act"><div class="db-act-row"><button type="button" id="db-board" aria-label="가람시청 입찰 현황판에서 열기">입찰 현황판에서 열기</button>') > 0);   // 입찰 공고 현황 안쪽 칸: 확정 대신 현황판으로(11-25)
+  assert.ok(dash.paneHtml(it, { act: 'confirm', today: TODAY }).indexOf('<div class="db-act"><div class="db-act-row"><button type="button" id="db-board" aria-label="가람시청 입찰 현황판에서 열기">입찰 현황판에서 열기</button><span class="db-why">') > 0);
+  assert.ok(dash.paneHtml(it, { act: 'confirm', today: TODAY, goal: true }).indexOf('<button type="button" id="db-board" aria-label="가람시청 제안 준비 시작">제안 준비 시작</button>') > 0);   // 목표 기관이면 [제안 준비 시작]   // 입찰 공고 현황 안쪽 칸: 확정 대신 현황판으로(11-25)
   const s = read('js/dashboard.js');
   assert.ok(/bar\.innerHTML = parts\.bar; nt\.innerHTML = parts\.note; pane\.innerHTML = parts\.body;/.test(s) && s.indexOf("m.el.querySelector('#db-do')") > 0);
 });

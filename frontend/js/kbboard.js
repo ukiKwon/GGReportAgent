@@ -1534,9 +1534,9 @@
   kbb.addDialogHtml = function (m, o) {
     o = o || {};
     const yrs = (o.years || []).map(function (y) { return '<option value="' + esc(y) + '"' + (String(y) === String(m.year) ? ' selected' : '') + '>' + esc(y) + '년</option>'; }).join('');
-    const tags = '<label class="hb-rd"><input type="radio" name="hb-a-tag" value=""' + (m.tag ? '' : ' checked') + '> 정하지 않음</label>' + (o.tags || []).map(function (t) {
+    const tags = (o.tags || []).map(function (t) {
       return '<label class="hb-rd"><input type="radio" name="hb-a-tag" value="' + esc(t.code) + '"' + (t.code === m.tag ? ' checked' : '') + '> ' + esc(t.name) + '</label>';
-    }).join('');
+    }).join('') + '<label class="hb-rd"><input type="radio" name="hb-a-tag" value=""' + (m.tag ? '' : ' checked') + '> 확인 필요</label>';   // 값 빈 칸(서버 NULL '-')은 맨 뒤 '확인 필요'(사용자 12-04)
     const watch = m.kind === 'WATCH';
     const kinds = o.noWatch ? '' : '<fieldset class="tm-fs"><legend>넣을 곳 (필수)</legend><div class="hb-opts"><label class="hb-rd"><input type="radio" name="hb-a-kind" value="GOAL"' + (watch ? '' : ' checked') + '> 목표</label>' +
       '<label class="hb-rd"><input type="radio" name="hb-a-kind" value="WATCH"' + (watch ? ' checked' : '') + '> 내 관심(연도 없음)</label></div></fieldset>';
@@ -2025,7 +2025,7 @@
     applyRetryFocus();
     applyReveal();
   }
-  // 다른 화면(지도 팝업·입찰 공고 현황·포털 상세)의 [입찰 현황판에서 열기]: 현황판을 열고 그 기관 줄로 스크롤해 체크박스에 포커스를 준다(사용자 11-25 A).
+  // 다른 화면(지도 팝업·입찰 공고 현황·포털 상세)의 [제안 준비 시작](목표 기관) 또는 [입찰 현황판에서 열기](아니면): 현황판을 열고 그 기관 줄로 스크롤해 체크박스에 포커스를 준다(사용자 11-25 A).
   // 고른 기관이 0곳이면 그 줄을 골라 둔다([제안 사전준비]가 바로 켜진다). 이미 고른 기관이 있으면 고르기는 바꾸지 않는다 — 남의 선택을 조용히 지우지 않는다.
   // 목록을 받기 전이면 gs.reveal에 담아 두었다가 첫 그림 뒤에 한 번만 처리한다(15초 지나면 버린다).
   function applyReveal() {
@@ -2585,7 +2585,7 @@
       setDlgErr('hb-a-err', '');
       paintAdd();
       // 포커스(P3-1): 연도 칸 → 활성 [목표에 넣기] → 구분 칸 → 기관 칸 순으로 첫 존재·활성 요소
-      const yr = dq('hb-a-year'), g = dq('hb-a-go'), tg = d.el.querySelector('input[name="hb-a-tag"]'), qq = dq('hb-a-q');
+      const yr = dq('hb-a-year'), g = dq('hb-a-go'), tg = d.el.querySelector('input[name="hb-a-tag"]:checked') || d.el.querySelector('input[name="hb-a-tag"]'), qq = dq('hb-a-q');
       const f = [m.kind !== 'WATCH' ? yr : null, g && !g.disabled ? g : null, tg && !tg.disabled ? tg : null, qq].filter(function (x) { return x && !x.disabled; })[0];
       if (f) f.focus();
     };

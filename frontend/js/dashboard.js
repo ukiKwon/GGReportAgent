@@ -1049,28 +1049,29 @@
   };
 
   dash.actHtml = function (it, c) {
-    const map = c.mapHtml !== undefined ? c.mapHtml : '<button type="button" id="db-map">예상 공고현황에서 보기</button>';
     // 개원 확인 필요 기관은 입찰 대상이 아니라 [제안 확정]을 두지 않는다 — 운영 상태를 확인해 바꾸는 창으로 보낸다(NEXT 72, 기획 결정).
     if (c.act === 'opencheck') return '<div class="db-act-row"><span class="db-why">개원했는지 확인하고 출처와 함께 운영 상태를 바꾸세요.</span><button type="button" id="db-edit">기관 정보 수정</button></div>';
-    if (c.act === 'wait') return '<div class="db-act-row"><span class="db-why">[제안 사전준비]를 쓸 수 있는지 확인하는 중입니다.</span>' + map + '</div>';
-    if (dash.CONFIRM_WHY[c.act]) return '<div class="db-act-row"><span class="db-why">' + dash.CONFIRM_WHY[c.act] + '</span>' + map + '</div>';
-    if (c.act === 'unavailable') return '<div class="db-act-row"><span class="db-why">서버에 연결되면 [제안 사전준비]를 쓸 수 있습니다.</span>' + map + '</div>';
-    if (c.act === 'open') return '<div class="db-act-row"><button type="button" class="db-next" id="db-open">사전준비 열기</button>' + map + '<span class="db-why">이미 제안 사전준비가 진행 중입니다.</span></div>';
+    if (c.act === 'wait') return '<div class="db-act-row"><span class="db-why">[제안 사전준비]를 쓸 수 있는지 확인하는 중입니다.</span></div>';
+    if (dash.CONFIRM_WHY[c.act]) return '<div class="db-act-row"><span class="db-why">' + dash.CONFIRM_WHY[c.act] + '</span></div>';
+    if (c.act === 'unavailable') return '<div class="db-act-row"><span class="db-why">서버에 연결되면 [제안 사전준비]를 쓸 수 있습니다.</span></div>';
+    if (c.act === 'open') return '<div class="db-act-row"><button type="button" class="db-next" id="db-open">사전준비 열기</button><span class="db-why">이미 제안 사전준비가 진행 중입니다.</span></div>';
     if (c.act === 'confirm') {
-      // 확정(제안 사전준비)은 입찰 현황판에서만 한다(사용자 11-25). 그 밖의 화면은 [입찰 현황판에서 열기](목표 기관이면 앞에 '목표 기관' 칩)
-      if (!c.board) return '<div class="db-act-row">' + boardOpenHtml(it, c) + map + '</div>';
+      // 확정(제안 사전준비)은 입찰 현황판에서만 한다(사용자 11-25). 그 밖의 화면은 목표 기관이면 [제안 준비 시작](앞에 '목표 기관' 칩), 아니면 [입찰 현황판에서 열기]
+      if (!c.board) return '<div class="db-act-row">' + boardOpenHtml(it, c) + '</div>';
       if (c.confirm) return confirmBoxHtml(it, c, false);
-      return '<div class="db-act-row"><button type="button" class="db-next" id="db-cf">제안 사전준비</button>' + map +
+      return '<div class="db-act-row"><button type="button" class="db-next" id="db-cf">제안 사전준비</button>' +
         (c.early ? '<span class="db-why">' + esc(dash.EARLY_WHY) + '</span>' : '') + '</div>';
     }
     const noperm = ['영업팀', '영업팀장'].indexOf(c.role || '') < 0 ? '<span class="db-why">제안 사전준비는 영업팀·영업팀장이 합니다.</span>' : '';
-    return '<div class="db-act-row">' + map + noperm + '</div>';
+    return '<div class="db-act-row">' + noperm + '</div>';
   };
-  // 현황판 밖 화면의 확정 자리(규격 A 표): 목표 기관 칩 + [입찰 현황판에서 열기]. '목표에 넣기…'는 이 화면에서 처리할 경로가 없어 같은 단추로 대신한다(목표에 넣기는 현황판의 [목표 기관 추가] 창에서).
+  // 현황판 밖 화면의 확정 자리(규격 A 표): 목표 기관이면 칩 + [제안 준비 시작], 아니면 [입찰 현황판에서 열기]. '목표에 넣기…'는 이 화면에서 처리할 경로가 없어 현황판으로 보낸다(목표에 넣기는 현황판의 [목표 기관 추가] 창에서). 목표 기관이 아닌 곳의 [목표 기관 추가] 단추는 다음 작업 C4에서 넣는다.
   const CK_SVG = '<svg class="ck" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M2 5.5l2 2L8 3"/></svg>';
   function boardOpenHtml(it, c) {
     return (c.goal ? '<span class="db-goalchip">' + CK_SVG + '목표 기관</span>' : '') +
-      '<button type="button" id="db-board" aria-label="' + esc(it.name) + ' 입찰 현황판에서 열기">입찰 현황판에서 열기</button>' +
+      (c.goal
+        ? '<button type="button" id="db-board" aria-label="' + esc(it.name) + ' 제안 준비 시작">제안 준비 시작</button>'
+        : '<button type="button" id="db-board" aria-label="' + esc(it.name) + ' 입찰 현황판에서 열기">입찰 현황판에서 열기</button>') +
       (c.goal ? '' : '<span class="db-why">목표 기관이 아닙니다. 입찰 현황판의 [목표 기관 추가]로 넣은 뒤 제안 사전준비를 합니다.</span>');
   }
   // 확정 확인 상자(현황판 상세 팝업 = popup, 상세 칸 = 아님). 본문 1·2, 공고 전이면 평문 본문 3 — 굵은 경고·[계속 진행]은 없다.
@@ -1604,7 +1605,7 @@
     return { again: false, msg: String(msg) };
   };
   dash.goPrep = goPrep;   // 입찰 현황판의 [제안 사전준비]가 확정 뒤·이미 진행 중일 때 그 기관의 사전준비 화면으로 간다
-  // 입찰 공고 현황의 [제안 확정]은 없앴다(사용자 11-25: 확정은 입찰 현황판에서만). 이 화면과 지도 팝업·포털 상세는 [입찰 현황판에서 열기]로 현황판의 그 기관 줄로 데려간다.
+  // 입찰 공고 현황의 [제안 확정]은 없앴다(사용자 11-25: 확정은 입찰 현황판에서만). 이 화면과 지도 팝업·포털 상세는 목표 기관이면 [제안 준비 시작], 아니면 [입찰 현황판에서 열기]로 현황판의 그 기관 줄로 데려간다.
   dash.openBoard = function (rec) {
     const A = root.app, N = root.nav, K = root.kbboard;
     if (!A || !A.openNavItem || !N || !N.DASH_ID) return false;
@@ -1794,7 +1795,7 @@
       // 눌린 버튼은 다시 그려져 사라진다 — 포커스를 같은 뜻의 새 요소로 돌려 키보드 사용자가 맥락을 잃지 않게 한다.
       case 'db-widen': { setWindow(btn.getAttribute('data-win'), true); const r = host.querySelector('#db-per input:checked'); if (r) r.focus(); break; }
       case 'db-kq-find': { const q = $('db-q'); if (q) { if (q.scrollIntoView) q.scrollIntoView({ block: 'nearest' }); q.focus(); } break; }
-      case 'db-map': case 'db-tomap2': { const m = document.getElementById('tab-btn-map'); if (m) m.click(); break; }
+      case 'db-tomap2': { const m = document.getElementById('tab-btn-map'); if (m) m.click(); break; }
       case 'db-reload':
         if (root.app && root.app.bootstrapServer) root.app.bootstrapServer().then(function () { refreshData(); loadProgress(); });
         break;

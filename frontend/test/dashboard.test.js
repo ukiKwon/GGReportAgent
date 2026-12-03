@@ -493,7 +493,9 @@ test('actionKind(5번째 인자): 기록 받는 중은 wait, 사전준비가 있
   assert.strictEqual(dash.actionKind(rec('나', '11', -3, { institutionId: 'I1', receiveTo: plus(5) }), srv, [], stubPrep, o), 'confirm');
   const it = dash.model([r], TODAY).upcoming[0];
   const why = function (k) { return dash.actHtml(it, { act: k }); };
-  assert.ok(why('later').indexOf('입찰 공고가 나면 [제안 사전준비]를 쓸 수 있습니다.') >= 0 && why('later').indexOf('id="db-cf"') < 0 && why('later').indexOf('id="db-map"') >= 0);
+  assert.ok(why('later').indexOf('입찰 공고가 나면 [제안 사전준비]를 쓸 수 있습니다.') >= 0 && why('later').indexOf('id="db-cf"') < 0 && why('later').indexOf('id="db-map"') < 0 && why('later').indexOf('예상 공고현황에서 보기') < 0);   // 12-04: [예상 공고현황에서 보기] 삭제
+  ['wait', 'unavailable', 'open', 'closed', 'none'].forEach(function (k) { assert.ok(why(k).indexOf('id="db-map"') < 0, k); });
+  assert.ok(dash.actHtml(it, { act: 'confirm', board: true }).indexOf('id="db-map"') < 0 && dash.actHtml(it, { act: 'confirm' }).indexOf('id="db-map"') < 0);
   assert.ok(why('closed').indexOf('이번 회차 공고가 끝났습니다.') >= 0);
   assert.ok(why('past').indexOf("접수 기간이 지난 것으로 봅니다. 아직 접수 중이면 공고 상태를 '공고 진행 중'으로 기록하세요.") >= 0 && why('past').indexOf('공고가 나면') < 0 && why('past').indexOf('id="db-cf"') < 0);
   assert.ok(why('nobid').indexOf("이번 회차는 '입찰 없음'으로 닫혔습니다.") >= 0);
@@ -543,12 +545,12 @@ test('actHtml(11-25): 확정 확인 상자 = 본문 1·2(+공고 전이면 평�
   assert.ok(k.indexOf("case 'db-board': { const it = findItem(st.sel); if (!(it && dash.openBoard(it.rec)))") > 0 && k.indexOf("case 'db-board': if (dash.openBoard(m.rec)) dash.closeDetail(false);") > 0);
 });
 
-test('actHtml/actParts(11-25 A): 현황판 밖 화면 = [입찰 현황판에서 열기](목표 기관이면 앞에 칩), 현황판(board)만 [제안 사전준비]', function () {
+test('actHtml/actParts(11-25 A): 현황판 밖 화면 = 목표 기관이면 칩+[제안 준비 시작], 아니면 [입찰 현황판에서 열기], 현황판(board)만 [제안 사전준비]', function () {
   const it = dash.model([rec('부산광역시', '26', 40)], TODAY).upcoming[0];
   const off = dash.actHtml(it, { act: 'confirm' });
   assert.ok(off.indexOf('<button type="button" id="db-board" aria-label="부산광역시 입찰 현황판에서 열기">입찰 현황판에서 열기</button><span class="db-why">목표 기관이 아닙니다. 입찰 현황판의 [목표 기관 추가]로 넣은 뒤 제안 사전준비를 합니다.</span>') >= 0 && off.indexOf('db-goalchip') < 0 && off.indexOf('id="db-cf"') < 0);
   const goal = dash.actHtml(it, { act: 'confirm', goal: true });
-  assert.ok(goal.indexOf('<span class="db-goalchip"><svg class="ck"') >= 0 && goal.indexOf('</svg>목표 기관</span><button type="button" id="db-board"') >= 0);
+  assert.ok(goal.indexOf('<span class="db-goalchip"><svg class="ck"') >= 0 && goal.indexOf('</svg>목표 기관</span><button type="button" id="db-board" aria-label="부산광역시 제안 준비 시작">제안 준비 시작</button>') >= 0 && goal.indexOf('입찰 현황판에서 열기') < 0);
   const pOff = dash.actParts(it, { act: 'confirm', goal: true });
   assert.ok(pOff.main.indexOf('id="db-board"') >= 0 && pOff.main.indexOf('db-goalchip') >= 0 && pOff.confirm === '' && pOff.why === '');
   const pBoard = dash.actParts(it, { act: 'confirm', board: true });

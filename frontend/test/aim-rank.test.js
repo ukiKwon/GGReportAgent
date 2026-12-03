@@ -132,7 +132,11 @@ test('6 표 머리·열·거르기·세기·구분 빈 칩', function () {
 test('7 추가 창: 구분을 비워 둔다', function () {
   assert.deepStrictEqual(kbb.addState({ inst: { id: 'I1' }, year: 2026, tag: '' }), { canGo: true, why: '' });
   const add = kbb.addDialogHtml({ q: '', year: 2026, tag: '', note: '' }, { years: [2026], tags: [{ code: 'RETAIN', name: '재유치 도전' }] });
-  assert.ok(add.indexOf('value="" checked> 정하지 않음') > 0 && add.indexOf('구분 (선택)') > 0);
+  assert.ok(add.indexOf('value="" checked> 확인 필요') > 0 && add.indexOf('구분 (선택)') > 0);
+  assert.ok(add.indexOf('value="RETAIN"') < add.indexOf('value="" checked> 확인 필요') && add.indexOf('> 정하지 않음</label>') < 0);   // '확인 필요'(빈 값)는 구분 라디오 맨 뒤, 기본 체크는 그대로(12-04)
+  assert.ok(add.lastIndexOf('<input type="radio" name="hb-a-tag"') === add.indexOf('<input type="radio" name="hb-a-tag" value=""'));
+  const picked = kbb.addDialogHtml({ q: '', year: 2026, tag: 'RETAIN', note: '' }, { years: [2026], tags: [{ code: 'RETAIN', name: '재유치 도전' }] });
+  assert.ok(picked.indexOf('value="RETAIN" checked>') > 0 && picked.indexOf('value="" checked') < 0 && picked.indexOf('value=""> 확인 필요') > 0);
   assert.strictEqual(kbb.tagHint({ tag: 'RETAIN', why: 'kb' }, '광진구청'), '참고: 광진구청은 지금 국민은행이 금고입니다. 은행 기록으로는 재유치 입찰에 해당합니다. 구분은 직접 고르세요.');
   assert.strictEqual(kbb.tagHint({ tag: 'NEW', why: 'regain', last: 2022, bank: '우리은행' }, '종로구청'), '참고: 종로구청은 2022년까지 국민은행이 금고였고 지금은 우리은행 금고입니다. 은행 기록으로는 신규 입찰에 해당합니다. 구분은 직접 고르세요.');
   assert.strictEqual(kbb.tagHint({ tag: '', why: '' }, 'x'), '');
