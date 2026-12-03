@@ -48,4 +48,17 @@ public interface OrgUnitMapper {
 
     /** 그 건에 지금까지 한 번이라도 배정된 사람 수(emps 중). 빈 컬렉션을 넘기지 말 것. */
     int countEverAssignedAny(@Param("bidCaseId") String bidCaseId, @Param("emps") Collection<String> emps);
+
+    // ── U3 — 소속·열람 부서 쓰기(관리자 화면) ────────────────────────────
+
+    /** USERS.ORG_UNIT_CD 를 바꾼다. unitCd 가 null 이면 소속을 비운다. */
+    int updateUserOrg(@Param("empNo") String empNo, @Param("unitCd") String unitCd, @Param("now") String now);
+
+    int insertScope(@Param("empNo") String empNo, @Param("unitCd") String unitCd, @Param("now") String now,
+                    @Param("by") String by);
+
+    int deleteScope(@Param("empNo") String empNo, @Param("unitCd") String unitCd);
+
+    /** 그 사람의 열람 부서를 모두 지운다. */
+    int deleteScopes(@Param("empNo") String empNo);
 }

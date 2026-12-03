@@ -711,12 +711,21 @@ public class DesignReviewService {
                 addRecipient(r, u, reason, me);
             }
         }
-        String caseDept = orgAssign.orgEnabled() ? orgAssign.caseDept(bidCaseId) : null;   // 켜짐: 영업팀장은 건 부서 팀장만(전산·예산 팀장은 그대로)
+        boolean orgOn = orgAssign.orgEnabled();
+        String caseDept = orgOn ? orgAssign.caseDept(bidCaseId) : null;   // 켜짐: 영업팀장은 건 부서 팀장만(전산·예산 팀장은 그대로)
         for (SysUser u : all) {
-            if (Teams.LEAD_ROLES.contains(roleOf(u))
-                    && (caseDept == null || !LEAD_SALES_ROLE.equals(roleOf(u)) || caseDept.equals(u.getOrgDeptCd()))) {
-                addRecipient(r, u, "LEAD", me);
+            if (!Teams.LEAD_ROLES.contains(roleOf(u))) {
+                continue;
             }
+            if (orgOn && LEAD_SALES_ROLE.equals(roleOf(u))) {
+                // 켜짐: 건 부서 기록이 없으면(security M2) 전원에게 보내지 않고 사람 기준 대체(inReachCase)로만 — 못 정하면 보내지 않는다
+                boolean ok = caseDept != null ? caseDept.equals(u.getOrgDeptCd())
+                        : orgAssign.inReachCase(bidCaseId, orgAssign.reach(u));
+                if (!ok) {
+                    continue;
+                }
+            }
+            addRecipient(r, u, "LEAD", me);
         }
         return r;
     }

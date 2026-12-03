@@ -3,6 +3,8 @@ package com.kbstar.kgi.ggreport.web.web;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kbstar.kgi.ggreport.web.AppTest;
+import com.kbstar.kgi.ggreport.web.domain.SysUser;
+import com.kbstar.kgi.ggreport.web.mapper.SysUserMapper;
 import com.kbstar.kgi.ggreport.web.service.OrgScope;
 import com.kbstar.kgi.ggreport.web.support.Menus;
 import com.kbstar.kgi.ggreport.web.support.TestGoals;
@@ -66,6 +68,7 @@ public class OrgScopeApiTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private DataSource dataSource;
     @Autowired private OrgScope org;
+    @Autowired private SysUserMapper users;
     private final ObjectMapper om = new ObjectMapper();
 
     private String bidA;
@@ -280,6 +283,102 @@ public class OrgScopeApiTest {
         assertEquals(403, status("/bidcases/" + bidA + "/assignments", EXEC));   // 옛 규칙 = 임원 역할 없음 → 403
     }
 
+    // ── security 사후 검토 M1·M2 와 빠진 시험 ───────────────────────
+
+    @Test
+    public void 꺼짐_본부장의_prep_board_는_다른_부서_건을_싣지_않는다_M1() throws Exception {
+        setEnforce(0);
+        flushCache();
+        assertEquals(OrgScope.Mode.OFF, org.mode());
+        for (String q : new String[]{"scope=dept", "scope=team", "scope=mine", "scope=all"}) {
+            MvcResult r = getAs("/prep-board?" + q, EXEC);
+            if (r.getResponse().getStatus() == 200) {   // 막혀(403) 있어도 새지 않은 것이다
+                Set<String> rows = new HashSet<String>();
+                for (JsonNode row : json(r).path("rows")) {
+                    rows.add(row.path("bid_case_id").asText());
+                }
+                assertFalse(q, rows.contains(bidA));
+                assertFalse(q, rows.contains(bidB));
+            } else {
+                assertNotEquals(q, 500, r.getResponse().getStatus());
+            }
+        }
+        assertFalse(boardCases(EXEC, "scope=dept").contains(bidA));
+        assertEquals(404, status("/bidcases/" + bidA + "/prep", EXEC));
+    }
+
+    @Test
+    public void 꺼짐_대표는_옛_고정_동작대로_전체를_본다() throws Exception {
+        setEnforce(0);
+        flushCache();
+        Set<String> ceo = boardCases(CEO, "scope=dept");
+        assertTrue(ceo.contains(bidA));
+        assertTrue(ceo.contains(bidB));
+    }
+
+    @Test
+    public void 켜짐_소속이_없는_부장은_API에서도_자기_자신만() throws Exception {
+        jdbc.update("UPDATE USERS SET ORG_UNIT_CD = NULL WHERE EMP_NO = ?", HEAD_A);
+        flushCache();
+        assertFalse(boardCases(HEAD_A, "scope=dept").contains(bidA));
+        assertEquals(404, status("/bidcases/" + bidA + "/prep", HEAD_A));
+        assertFalse(prepListCases(HEAD_A).contains(bidA));
+    }
+
+    @Test
+    public void 켜짐_headCovers_는_자기_부서_요청자만_대표는_전부_꺼짐은_옛_규칙_true() throws Exception {
+        SysUser headA = users.selectByEmpNo(HEAD_A), headB = users.selectByEmpNo(HEAD_B), exec = users.selectByEmpNo(EXEC);
+        SysUser ceo = users.selectByEmpNo(CEO);
+        SysUser memA = users.selectByEmpNo(MEMBER_A), memB = users.selectByEmpNo(MEMBER_B);
+        assertTrue(org.headCovers(headA, memA));
+        assertFalse(org.headCovers(headA, memB));   // 목표 변경 결재선 밖 반려·취소 — 다른 부서 부장은 403 이 되는 판정
+        assertTrue(org.headCovers(headB, memB));
+        assertFalse(org.headCovers(headB, memA));
+        assertTrue(org.headCovers(exec, memA));
+        assertFalse(org.headCovers(exec, memB));
+        assertTrue(org.headCovers(ceo, memA));
+        assertTrue(org.headCovers(ceo, memB));
+        assertFalse(org.headCovers(headA, null));
+        setEnforce(0);
+        flushCache();
+        assertTrue(org.headCovers(headA, memB));
+    }
+
+    @Test
+    public void 켜짐_legacyHead_는_옛_워크플로_담당_부서의_부장만_꺼짐은_모든_부장() throws Exception {
+        SysUser headA = users.selectByEmpNo(HEAD_A), headB = users.selectByEmpNo(HEAD_B);
+        assertTrue(org.legacyHead(headA));    // 기관영업부 = WORKFLOW_OWNER 1
+        assertFalse(org.legacyHead(headB));   // 기관사업부 — 옛 /tasks/{id}/approve 부장 결재 403 이 되는 판정
+        assertFalse(org.legacyHead(users.selectByEmpNo(CEO)));
+        jdbc.update("UPDATE USERS SET ORG_UNIT_CD = NULL WHERE EMP_NO = ?", HEAD_A);
+        flushCache();
+        assertFalse(org.legacyHead(users.selectByEmpNo(HEAD_A)));
+        setEnforce(0);
+        flushCache();
+        assertTrue(org.legacyHead(headB));
+    }
+
+    @Test
+    public void 켜짐_디자인_완료_받는_사람은_건_부서_기록이_없어도_모든_영업팀장에게_가지_않는다_M2() throws Exception {
+        String k = java.util.UUID.randomUUID().toString().substring(0, 8);
+        String bid = "bc-org-" + k;
+        jdbc.update("INSERT INTO BID_CASES (BID_CASE_ID, INSTITUTION_ID) VALUES (?, ?)", bid, INST_A);
+        String[][] ts = {{"s", "영업", "김영업"}, {"i", "전산", "오전산"}, {"b", "예산", "한예산"}};
+        for (String[] t : ts) {
+            jdbc.update("INSERT INTO TASKS (TASK_ID, BID_CASE_ID, TEAM, STATUS, ASSIGNEE) VALUES (?,?,?,?,?)",
+                    "task-org-" + t[0] + "-" + k, bid, t[1], "2차완료", t[2]);
+        }
+        String tid = "task-org-d-" + k;
+        jdbc.update("INSERT INTO TASKS (TASK_ID, BID_CASE_ID, TEAM, STATUS, ASSIGNEE) VALUES (?,?,?,?,?)", tid, bid, "디자이너", "작성중", "박디자이너");
+        jdbc.update("INSERT INTO BID_ASSIGNMENT (BID_CASE_ID, EMP_NO, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT) VALUES (?,?,1,?,?)",
+                bid, MEMBER_A, LEAD_A, "2026-11-19T00:00:00.000000+00:00");
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM BID_CASE_DEPT WHERE BID_CASE_ID=?", Integer.class, bid).intValue());
+        MvcResult r = postJson("/tasks/" + tid + "/design/complete", "7130526", "");
+        assertEquals(r.getResponse().getContentAsString(), 200, r.getResponse().getStatus());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM DESIGN_ROUND_RECIP WHERE TASK_ID=? AND EMP_NO=?", Integer.class, tid, LEAD_B).intValue());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM DESIGN_ROUND_RECIP WHERE TASK_ID=? AND EMP_NO=?", Integer.class, tid, "6295038").intValue());   // 전산팀장은 그대로
+    }
+
     // ── 역할·메뉴 계약 ──────────────────────────────────────────────
 
     @Test
@@ -296,38 +395,64 @@ public class OrgScopeApiTest {
         assertTrue(has);
     }
 
-    // ── 응답 계약: 소속이 있어도 사용자 응답에 org_ 키가 없다 ───────────
+    // ── 응답 계약: org_ 키는 관리자 사용자 목록·결재자 단건에만 정확히 이 넷으로 나간다(U3) ───────────
+
+    private static final Set<String> ADMIN_ORG_KEYS = new HashSet<String>(java.util.Arrays.asList(
+            "org_unit_cd", "org_label", "org_scope", "org_warning"));
 
     @Test
-    public void 사용자_응답에는_org_로_시작하는_키가_없다() throws Exception {
+    public void org_키는_관리자_사용자_목록과_결재자_단건에만_정해진_넷으로_나간다() throws Exception {
         jdbc.update("UPDATE USERS SET ORG_UNIT_CD = 'T_SALES_LOCAL' WHERE EMP_NO = ?", MEMBER_A);
         flushCache();
         MvcResult list = mockMvc.perform(get("/sysadmin/users").header("X-Emp-No", ADMIN)).andReturn();
         assertEquals(200, list.getResponse().getStatus());
         JsonNode top = json(list);
-        assertNoOrgKey(top);
+        assertNoOrgKey(top);   // 최상위 {users:[…]} 에는 org_ 키가 없다
         JsonNode users = top.path("users");
         assertTrue(users.isArray() && users.size() > 0);
+        boolean sawMember = false;
         for (JsonNode u : users) {
-            assertNoOrgKey(u);
+            assertEquals(ADMIN_ORG_KEYS, orgKeys(u));
+            if (MEMBER_A.equals(u.path("emp_no").asText())) {
+                sawMember = true;
+                assertEquals("T_SALES_LOCAL", u.path("org_unit_cd").asText());
+                assertEquals("기관영업부 지자체팀", u.path("org_label").asText());
+            }
         }
+        assertTrue(sawMember);
         MvcResult one = mockMvc.perform(put("/sysadmin/users/" + MEMBER_A + "/approver").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"mode\":\"AUTO\"}").header("X-Emp-No", ADMIN)).andReturn();
         assertEquals(one.getResponse().getContentAsString(), 200, one.getResponse().getStatus());
-        assertNoOrgKey(json(one));
+        assertEquals(ADMIN_ORG_KEYS, orgKeys(json(one)));
+        // 등록·수정·상태 응답(SysUser)과 로그인 응답에는 org_ 키가 없다
         MvcResult upd = mockMvc.perform(put("/sysadmin/users/" + MEMBER_A).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"김영업\",\"role\":\"영업팀\",\"position_title\":\"대리\",\"approval_grade\":\"NONE\"}")
                 .header("X-Emp-No", ADMIN)).andReturn();
         assertEquals(upd.getResponse().getContentAsString(), 200, upd.getResponse().getStatus());
         assertNoOrgKey(json(upd));
+        MvcResult login = mockMvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"emp_no\":\"" + MEMBER_A + "\"}")).andReturn();
+        assertEquals(200, login.getResponse().getStatus());
+        JsonNode lj = json(login);   // 로그인은 org_label 하나만(+display_name) — 코드·열람 부서는 싣지 않는다
+        assertEquals(new HashSet<String>(java.util.Arrays.asList("org_label")), orgKeys(lj));
+        assertEquals("기관영업부 지자체팀", lj.path("org_label").asText());
+        assertEquals("기관영업부 지자체팀 김영업", lj.path("display_name").asText());
     }
 
-    private static void assertNoOrgKey(JsonNode user) {
+    private static Set<String> orgKeys(JsonNode user) {
+        Set<String> out = new HashSet<String>();
         Iterator<String> names = user.fieldNames();
         while (names.hasNext()) {
             String k = names.next();
-            assertFalse("org_ 키가 응답에 나가면 안 된다: " + k, k.startsWith("org_"));
+            if (k.startsWith("org_")) {
+                out.add(k);
+            }
         }
+        return out;
+    }
+
+    private static void assertNoOrgKey(JsonNode user) {
+        assertTrue("org_ 키가 응답에 나가면 안 된다: " + orgKeys(user), orgKeys(user).isEmpty());
     }
 
     // ── L01 가드 ────────────────────────────────────────────────────

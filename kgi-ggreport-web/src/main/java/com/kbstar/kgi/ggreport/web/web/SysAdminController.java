@@ -2,11 +2,14 @@ package com.kbstar.kgi.ggreport.web.web;
 
 import com.kbstar.kgi.ggreport.web.domain.PermChange;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
+import com.kbstar.kgi.ggreport.web.config.AccessLogInterceptor;
 import com.kbstar.kgi.ggreport.web.dto.MenuDefinition;
+import com.kbstar.kgi.ggreport.web.dto.OrgIn;
 import com.kbstar.kgi.ggreport.web.dto.SysAdminIn;
 import com.kbstar.kgi.ggreport.web.dto.SysUserView;
 import com.kbstar.kgi.ggreport.web.service.AccessLogService;
 import com.kbstar.kgi.ggreport.web.service.ApproverService;
+import com.kbstar.kgi.ggreport.web.service.OrgAdminService;
 import com.kbstar.kgi.ggreport.web.service.PermissionService;
 import com.kbstar.kgi.ggreport.web.service.UserAdminService;
 import com.kbstar.kgi.ggreport.web.support.AdminUiIds;
@@ -44,14 +47,16 @@ public class SysAdminController {
     private final PermissionService permissions;
     private final ApproverService approvers;
     private final AccessLogService accessLog;
+    private final OrgAdminService orgAdmin;
 
     public SysAdminController(AdminGuard guard, UserAdminService userAdmin, PermissionService permissions,
-                              ApproverService approvers, AccessLogService accessLog) {
+                              ApproverService approvers, AccessLogService accessLog, OrgAdminService orgAdmin) {
         this.guard = guard;
         this.userAdmin = userAdmin;
         this.permissions = permissions;
         this.approvers = approvers;
         this.accessLog = accessLog;
+        this.orgAdmin = orgAdmin;
     }
 
     /** 화면이 선택지를 그릴 때 쓰는 목록(역할·결재 등급·상태·메뉴 + 결재 가능 여부). */
@@ -78,7 +83,22 @@ public class SysAdminController {
     @GetMapping("/users")
     public Map<String, Object> users(HttpServletRequest req) {
         guard.require(req);
-        return java.util.Collections.<String, Object>singletonMap("users", approvers.views());
+        return java.util.Collections.<String, Object>singletonMap("users", orgAdmin.decorate(approvers.views()));   // 소속 칸 org_* 포함(U3)
+    }
+
+    /** 소속 선택지(사용 중 단위 코드표)와 스위치 상태 — {units:[{unit_cd,unit_name,unit_level,parent_cd,func_cd,label,sort_no,workflow_owner}], enforce, mode}. */
+    @GetMapping("/org-units")
+    public Map<String, Object> orgUnits(HttpServletRequest req) {
+        guard.require(req);
+        return orgAdmin.orgUnits();
+    }
+
+    /** 소속·열람 부서 저장(조직 개편 U3). 본문 {org_unit_cd, scope_unit_cds?} → {user, warnings}. */
+    @PutMapping("/users/{empNo}/org")
+    public Map<String, Object> org(@PathVariable("empNo") String empNo, @RequestBody OrgIn in, HttpServletRequest req) {
+        Map<String, Object> out = orgAdmin.setOrg(empNo, in, guard.require(req), AdminUiIds.of(req));
+        req.setAttribute(AccessLogInterceptor.DETAIL, "org saved");   // 코드·사번 값은 접근 이력에 싣지 않는다
+        return out;
     }
 
     @PostMapping("/users")
@@ -102,7 +122,7 @@ public class SysAdminController {
     @PutMapping("/users/{empNo}/approver")
     public SysUserView approver(@PathVariable("empNo") String empNo, @RequestBody SysAdminIn.Approver in,
                                 HttpServletRequest req) {
-        return approvers.assign(empNo, in.getApproverEmpNo(), in.getMode(), guard.require(req), AdminUiIds.of(req));
+        return orgAdmin.decorate(approvers.assign(empNo, in.getApproverEmpNo(), in.getMode(), guard.require(req), AdminUiIds.of(req)));
     }
 
     @GetMapping("/perms/{empNo}")

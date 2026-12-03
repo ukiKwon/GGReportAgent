@@ -207,6 +207,9 @@ public class OrgScope implements SmartInitializingSingleton {
             if (IT_LEAD_ROLE.equals(r)) {
                 return new Reach(Kind.SELF, m, null, null, null, legacyItTeam(me, c), null, B_IT_LEAD);
             }
+            if (Teams.EXEC_ROLE.equals(r)) {   // security M1 — 대표 아닌 임원(본부장 포함)은 꺼짐에서도 '제한 없음(null)'이 되면 안 된다: 빈 집합 = 본인 건만
+                return new Reach(Kind.SELF, m, null, EMPTY, EMPTY, EMPTY, null, null);
+            }
             return new Reach(Kind.SELF, m, null, null, null, EMPTY, null, null);
         }
         if (isExecHead(me)) {   // 본부장 — 지정 부서만(Q1·12-02: 기관영업부 + 기관IT개발부)

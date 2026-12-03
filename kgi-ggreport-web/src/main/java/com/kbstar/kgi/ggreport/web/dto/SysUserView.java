@@ -1,5 +1,6 @@
 package com.kbstar.kgi.ggreport.web.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 
 import java.util.ArrayList;
@@ -38,6 +39,24 @@ public class SysUserView extends SysUser {
         public String getPositionTitle() { return positionTitle; }
         public String getStatus() { return status; }
     }
+
+    // 조직 개편 U3 — 관리 화면 전용 소속 칸. SysUser 의 org* getter 는 @JsonIgnore 가 상속되므로 다른 속성 이름(…Out)에
+    // 명시적 @JsonProperty 로 낸다. 값은 OrgAdminService.decorate 가 채운다(채우지 않으면 null·빈 목록).
+    private String orgUnitCdOut;
+    private String orgLabelOut;
+    private List<String> orgScopeOut = new ArrayList<>();
+    private String orgWarningOut;
+
+    @JsonProperty("org_unit_cd") public String getOrgUnitCdOut() { return orgUnitCdOut; }
+    public void setOrgUnitCdOut(String v) { this.orgUnitCdOut = v; }
+    @JsonProperty("org_label") public String getOrgLabelOut() { return orgLabelOut; }
+    public void setOrgLabelOut(String v) { this.orgLabelOut = v; }
+    /** 본부장의 열람 부서 코드(DEPT 단위). 그 밖은 빈 목록. */
+    @JsonProperty("org_scope") public List<String> getOrgScopeOut() { return orgScopeOut; }
+    public void setOrgScopeOut(List<String> v) { this.orgScopeOut = v == null ? new ArrayList<String>() : v; }
+    /** ORG_ROLE_MISMATCH · EXEC_SCOPE_EMPTY · null. */
+    @JsonProperty("org_warning") public String getOrgWarningOut() { return orgWarningOut; }
+    public void setOrgWarningOut(String v) { this.orgWarningOut = v; }
 
     public String getApproverMode() { return approverMode; }
     public void setApproverMode(String approverMode) { this.approverMode = approverMode; }

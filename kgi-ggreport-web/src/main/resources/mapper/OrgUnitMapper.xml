@@ -58,4 +58,21 @@
     <foreach collection="emps" item="e" open="(" separator="," close=")">#{e}</foreach>
   </select>
 
+  <update id="updateUserOrg">
+    UPDATE USERS SET ORG_UNIT_CD = #{unitCd,jdbcType=VARCHAR}, UPDATED_AT = #{now} WHERE EMP_NO = #{empNo}
+  </update>
+
+  <insert id="insertScope">
+    INSERT INTO USER_ORG_SCOPE (EMP_NO, UNIT_CD, UPDATED_AT, UPDATED_BY)
+    VALUES (#{empNo}, #{unitCd}, #{now}, #{by,jdbcType=VARCHAR})
+  </insert>
+
+  <delete id="deleteScope">
+    DELETE FROM USER_ORG_SCOPE WHERE EMP_NO = #{empNo} AND UNIT_CD = #{unitCd}
+  </delete>
+
+  <delete id="deleteScopes">
+    DELETE FROM USER_ORG_SCOPE WHERE EMP_NO = #{empNo}
+  </delete>
+
 </mapper>

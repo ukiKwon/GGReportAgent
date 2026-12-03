@@ -41,6 +41,9 @@ public class AuthController {
         out.put("role", u.getRole());
         out.put("position_title", u.getPositionTitle());
         out.put("approval_grade", u.getApprovalGrade());
+        String label = u.getOrgLabel();   // 조직 개편 U3 — 화면 표기용(대표 = '기관영업그룹 김대표')
+        out.put("org_label", label);
+        out.put("display_name", label == null ? u.getName() : label + " " + u.getName());
         return out;
     }
 

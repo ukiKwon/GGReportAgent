@@ -1,6 +1,7 @@
 package com.kbstar.kgi.ggreport.web.service;
 
 import com.kbstar.kgi.ggreport.web.domain.SysUser;import com.kbstar.kgi.ggreport.web.dto.SysAdminIn;
+import com.kbstar.kgi.ggreport.web.mapper.OrgUnitMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PermChangeLogMapper;
 import com.kbstar.kgi.ggreport.web.mapper.SysUserMapper;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
@@ -31,13 +32,15 @@ public class UserAdminService {
     private final PermChangeLogMapper changeLog;
     private final PermissionService permissions;
     private final ApproverService approvers;
+    private final OrgUnitMapper orgUnits;   // 조직 개편 U3 — 역할이 바뀌면 열람 부서를 정리한다(security L3)
 
     public UserAdminService(SysUserMapper users, PermChangeLogMapper changeLog, PermissionService permissions,
-                            ApproverService approvers) {
+                            ApproverService approvers, OrgUnitMapper orgUnits) {
         this.users = users;
         this.changeLog = changeLog;
         this.permissions = permissions;
         this.approvers = approvers;
+        this.orgUnits = orgUnits;
     }
 
     @Transactional(readOnly = true)
@@ -108,6 +111,15 @@ public class UserAdminService {
         diff(actor, ui, empNo, "user:ROLE", before.getRole(), role, now);
         diff(actor, ui, empNo, "user:POSITION_TITLE", before.getPositionTitle(), blankToNull(in.getPositionTitle()), now);
         diff(actor, ui, empNo, "user:APPROVAL_GRADE", before.getApprovalGrade(), grade, now);
+        // L3 — 본부장(임원·직위 본부장·부장급)이 아니게 되면 열람 부서를 지우고 부서마다 이력을 남긴다. 역할과 소속의 어긋남은 사용자 응답의 org_warning 으로 드러난다.
+        boolean headAfter = Teams.EXEC_ROLE.equals(role) && "DEPT_HEAD".equals(grade)
+                && OrgScope.EXEC_HEAD_POSITION.equals(blankToNull(in.getPositionTitle()));
+        if (!headAfter) {
+            for (String cd : orgUnits.selectScopes(empNo)) {
+                orgUnits.deleteScope(empNo, cd);
+                log(actor, ui, empNo, "user:ORG_SCOPE_DEL", cd, null, now);
+            }
+        }
         approvers.recomputeAuto(actor, ui);
         return users.selectByEmpNo(empNo);
     }

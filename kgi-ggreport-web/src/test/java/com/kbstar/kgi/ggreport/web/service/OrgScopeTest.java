@@ -254,4 +254,36 @@ public class OrgScopeTest {
         assertEquals(OrgScope.Kind.SELF, r.kind);
         assertFalse(r.headLike());
     }
+
+    @Test
+    public void 꺼짐_본부장과_대표_아닌_임원은_부서_제한이_null_이_아니라_빈_집합이다_security_M1() {
+        for (SysUser u : Arrays.asList(EXEC, user("9000006", "임원", "NONE", "과장", "GRP_INST"),
+                user("9000007", "임원", "EXECUTIVE", "대표이사", "GRP_INST"))) {
+            OrgScope.Reach r = off(u);
+            assertEquals(u.getEmpNo(), OrgScope.Kind.SELF, r.kind);
+            assertNotNull(u.getEmpNo(), r.deptCds);   // null = 제한 없음으로 읽히므로 안 된다
+            assertTrue(r.deptCds.isEmpty());
+            assertNotNull(r.deptPeople);
+            assertTrue(r.deptPeople.isEmpty());
+            assertFalse(r.headLike());
+            assertFalse(r.all());
+        }
+    }
+
+    @Test
+    public void 꺼짐_대표는_전체_부서_제한_없음_옛_고정_동작() {
+        OrgScope.Reach r = off(CEO);
+        assertEquals(OrgScope.Kind.ALL, r.kind);
+        assertTrue(r.all());
+        assertNull(r.deptCds);
+        assertNull(r.deptPeople);
+    }
+
+    @Test
+    public void 꺼짐_임원이_아닌_역할은_옛_모양_그대로_deptCds_null() {
+        assertNull(off(HEAD_A).deptCds);
+        assertNull(off(IT_LEAD_TEAM).deptCds);
+        assertNull(off(IT_MEMBER).deptCds);
+        assertNull(off(LEAD_A).deptCds);
+    }
 }
