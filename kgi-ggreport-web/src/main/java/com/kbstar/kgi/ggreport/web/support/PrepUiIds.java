@@ -66,6 +66,11 @@ public final class PrepUiIds {
     public static final Set<String> STAGE_HOLD_BUTTONS = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(
             HOLD_TARGET, HOLD_NON_TARGET, HOLD_UNKNOWN)));
 
+    /** 5·6·7단계 구획 끝점(NEXT 143 단계 4) — prep_detail/mat_check(이사회 자료 확인)·result_save(위원회 결과)·stage_next([다음] 완료). 일반 BUTTONS 에는 넣지 않는다(3a 의 hold_* 와 같은 이유). */
+    public static final String MAT_CHECK = "mat_check";
+    public static final String RESULT_SAVE = "result_save";
+    public static final String STAGE_NEXT = "stage_next";
+
     /** 관심 기관 제안 확정(NEXT 140 C2b) 감사용 — 지도 팝업·입찰 공고 현황 팝업(map_popover·bid_notice) + watch_prep 만 유효. 일반 BUTTONS 에는 넣지 않는다. */
     public static final Set<String> WATCH_CONFIRM_SCREENS = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList("map_popover", "bid_notice")));
     public static final String WATCH_CONFIRM_BUTTON = "watch_prep";
@@ -88,6 +93,22 @@ public final class PrepUiIds {
         String b = clean(req.getHeader(BoardUiIds.H_BUTTON));
         boolean sv = START_SCREEN.equals(s);
         boolean bv = b != null && STAGE_HOLD_BUTTONS.contains(b);
+        if (sv && bv) {
+            return new BoardUiIds.Ui(s, b, true);
+        }
+        return new BoardUiIds.Ui(s != null && SCREENS.contains(s) ? s : BoardUiIds.UNKNOWN, BoardUiIds.UNKNOWN, false);
+    }
+
+    /** 단계 구획 끝점 전용(NEXT 143 단계 4) — 화면 prep_detail 이고 버튼이 expected(mat_check|result_save|stage_next 중 그 끝점의 것)와 정확히 같을 때만 유효. 거절 여부는 컨트롤러(400 UI_ID_REQUIRED). ⚠️ 자기신고 값. */
+    public static BoardUiIds.Ui forStageButton(HttpServletRequest req, String expected) {
+        return forStageHoldLike(req, expected);
+    }
+
+    private static BoardUiIds.Ui forStageHoldLike(HttpServletRequest req, String expected) {
+        String s = clean(req.getHeader(BoardUiIds.H_SCREEN));
+        String b = clean(req.getHeader(BoardUiIds.H_BUTTON));
+        boolean sv = START_SCREEN.equals(s);
+        boolean bv = expected != null && expected.equals(b);
         if (sv && bv) {
             return new BoardUiIds.Ui(s, b, true);
         }

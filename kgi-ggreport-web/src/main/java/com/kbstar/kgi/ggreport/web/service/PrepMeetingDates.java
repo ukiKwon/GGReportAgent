@@ -124,6 +124,11 @@ public class PrepMeetingDates {
         return PrepStageService.isExplicitNonTarget(lock ? stages.selectCurrentOneLocked(bid, step) : stages.selectCurrentOne(bid, step));
     }
 
+    /** 위원회(재무·사업) 단계에 결과(RESULT_CD)가 등록돼 있는가 — 결과가 있으면 plan 개최일 PUT 은 409 RESULT_SET(날짜는 결과 저장에서 고친다, NEXT 143 단계 4). */
+    public boolean hasCommitteeResult(String bid, String step) {
+        return !PrepSteps.BOARD.equals(step) && PrepStageService.hasResult(stages.selectCurrentOne(bid, step));
+    }
+
     /** 이 건의 현재 이사회 자료(최신 연도·최신 id) — 없으면 null. 쓰기 경로용 잠금 읽기. */
     public BoardMaterial currentMaterial(String bid, boolean lock) {
         List<BoardMaterial> ms = plans.selectMaterialsOf(bid, lock);

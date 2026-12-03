@@ -20,11 +20,20 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 
 /**
- * 5·6·7단계(재무·사업 위원회·이사회) 개최 여부 고르기(NEXT 143 단계 3a, 079 BID_PREP_STAGE). 한 줄 = 그 단계의 완전한 현재 모습 한 개정(추가 전용).
+ * [단계 4] 구획 끝점 3개 추가 — mat-check(이사회 자료 확인) · 위원회 result(결과) · done([다음] 완료). 모두 같은 관문·개정·STALE_STAGE·같은 값 saved:false 규칙이다.
+ * mat-check: 이사회·TARGET 일 때만, 자료가 그 건의 '현재 자료'(PrepMeetingDates.currentMaterial)이고 snap 이 현재 버전일 때만(다른 건 자료 400 BAD_MATERIAL, 낡은 snap 409 STALE_MATERIAL).
+ * result: 위원회·TARGET 일 때만, PASSED|REJECTED(빈 값이면 결과 지움), 개최일 필수(plan 개최일 또는 meeting_date — 미정·없음은 400 MEETING_DATE_REQUIRED), 의안번호는 이사회 의결과 같은 검사
+ * (30자·제어문자 400·개인정보 422), 날짜가 plan 과 다르면 plan 개정도 같은 트랜잭션에서 더한다. done: TARGET·필수 구획이 모두 끝났을 때만(아니면 409 SECTIONS_OPEN), DONE_SRC=NEXT.
+ * 상세 응답용 {@link #stagesView} 는 이름만 싣고 사번은 싣지 않는다(security L3).
+ *
+ * [단계 3a] 5·6·7단계(재무·사업 위원회·이사회) 개최 여부 고르기(NEXT 143 단계 3a, 079 BID_PREP_STAGE). 한 줄 = 그 단계의 완전한 현재 모습 한 개정(추가 전용).
  * 순서: {@link PrepWriteGate#open}(403 → BID_PREP 잠금 → 상태 409 → 끝난 건 409) → 단계 404·본문 400 → 개정 409 STALE_STAGE → 같은 값 saved:false(STAGE_SAME) →
  * C1(이사회 비대상 진입·이탈은 IN_PROGRESS 만, 409 PLAN_LOCKED) → 바꾸기 규칙 → INSERT(PK 중복도 409) + STAGE_HOLD 감사(같은 트랜잭션).
  * 바꾸기 규칙: →NON_TARGET 은 이사회 자료가 있으면 막고(BOARD_DOC_*), 위원회는 결과가 있으면 막는다(COMMITTEE_RESULT_SET) / NON_TARGET→TARGET 은 늘 가능 /
@@ -34,7 +43,8 @@ import java.util.Map;
 @Service
 public class PrepStageService {
     public static final String ACT_HOLD = "STAGE_HOLD", ACT_SAME = "STAGE_SAME";
-    static final String CHANGE_HOLD = "HOLD";
+    public static final String ACT_MATCHK = "STAGE_MATCHK", ACT_RESULT = "STAGE_RESULT", ACT_DONE = "STAGE_DONE";
+    static final String CHANGE_HOLD = "HOLD", CHANGE_MATCHK = "MAT_CHECK", CHANGE_RESULT = "RESULT", CHANGE_DONE = "DONE";
     private static final List<String> HOLDS = Collections.unmodifiableList(Arrays.asList(
             PrepSteps.H_TARGET, PrepSteps.H_NON_TARGET, PrepSteps.H_UNKNOWN));
 
@@ -100,6 +110,223 @@ public class PrepStageService {
         return out(bidCaseId, step, true, to, n.getRevNo(), n);
     }
 
+    // ---- 단계 4: 구획 끝점 ----
+
+    /** PUT …/stages/BOARD/mat-check — 이사회 구획 2 [확인]. */
+    @Transactional
+    public Map<String, Object> matCheck(SysUser me, Actor actor, BoardUiIds.Ui ui, String bidCaseId, String stepRaw, PrepStageIn in) {
+        PrepWriteGate.Opened g = gate.open(me, bidCaseId);
+        String step = PrepSteps.byCode(stepRaw);
+        if (!PrepSteps.BOARD.equals(step)) { throw ApiException.notFound("stage step not found"); }
+        if (in == null || in.getMaterialId() == null || in.getSnapNo() == null) {
+            throw coded(400, "BAD_VALUE", "material_id·snap_no 가 필요합니다.");
+        }
+        int base = baseOf(in);
+        PrepStage cur = stages.selectCurrentOne(bidCaseId, step);
+        int curRev = cur == null ? 0 : cur.getRevNo();
+        if (curRev != base) { throw stale(); }
+        PrepSteps.StageIn sin = stageIn(bidCaseId, step, cur, g.marks);
+        PrepSteps.Hold from = PrepSteps.hold(sin);
+        requireTarget(from);
+        BoardMaterial cm = meetings.currentMaterial(bidCaseId, true);   // 잠금 읽기 — BID_PREP → BOARD_MATERIAL 순서(자료 경로와 같은 순서)
+        if (cm == null || cm.getMaterialId() == null || !cm.getMaterialId().equals(in.getMaterialId())) {
+            throw coded(400, "BAD_MATERIAL", "이 입찰 건의 현재 이사회 자료가 아닙니다.");
+        }
+        if (in.getSnapNo().intValue() != cm.getCurSnap()) {
+            throw coded(409, "STALE_MATERIAL", "자료가 그 사이 바뀌었습니다. 새로 고친 뒤 다시 확인하세요.");
+        }
+        String taskCd = "ST_" + step;
+        if (cur != null && cur.getMatId() != null && cur.getMatId().equals(in.getMaterialId())
+                && cur.getMatSnapNo() != null && cur.getMatSnapNo().equals(in.getSnapNo())) {   // 같은 값 — 저장하지 않는다
+            audit.record(bidCaseId, ACT_SAME, "OK", g.state, taskCd, actor, ui);
+            return outWithStage(bidCaseId, step, false, cur, g, curRev);
+        }
+        PrepStage n = follow(bidCaseId, step, cur, from, CHANGE_MATCHK, me, actor, ui);
+        n.setMatId(in.getMaterialId()); n.setMatSnapNo(in.getSnapNo());
+        insert(n);
+        audit.record(bidCaseId, ACT_MATCHK, "OK", g.state, taskCd, actor, ui);
+        return outWithStage(bidCaseId, step, true, n, g, n.getRevNo());
+    }
+
+    /** PUT …/stages/{FIN_COMMITTEE|BIZ_COMMITTEE}/result — 위원회 결과(빈 값이면 지움). 날짜가 plan 과 다르면 plan 개정도 같은 트랜잭션에서. */
+    @Transactional
+    public Map<String, Object> result(SysUser me, Actor actor, BoardUiIds.Ui ui, String bidCaseId, String stepRaw, PrepStageIn in) {
+        PrepWriteGate.Opened g = gate.open(me, bidCaseId);
+        String step = PrepSteps.byCode(stepRaw);
+        if (!PrepSteps.FIN_COMMITTEE.equals(step) && !PrepSteps.BIZ_COMMITTEE.equals(step)) { throw ApiException.notFound("stage step not found"); }
+        if (in == null) { throw coded(400, "BAD_VALUE", "요청 본문이 필요합니다."); }
+        int base = baseOf(in);
+        String rc = in.getResultCd() == null ? "" : in.getResultCd();
+        boolean clear = rc.trim().isEmpty();
+        if (!clear && !"PASSED".equals(rc) && !"REJECTED".equals(rc)) { throw coded(400, "BAD_VALUE", "result_cd 가 올바르지 않습니다."); }   // 소문자·SCHEDULED 는 400, 입력값을 되풀이하지 않는다
+        String agenda = null;
+        String rawAgenda = in.getAgendaNo();
+        if (rawAgenda != null && !rawAgenda.trim().isEmpty()) {
+            if (clear) { throw coded(400, "AGENDA_NO_NOT_ALLOWED", "의안번호는 결과를 등록할 때만 입력할 수 있습니다."); }
+            if (rawAgenda.indexOf('\n') >= 0 || rawAgenda.indexOf('\r') >= 0) { throw coded(400, "BAD_VALUE", "의안번호에 쓸 수 없는 문자가 있습니다."); }
+            agenda = BoardMaterialService.checkedText(rawAgenda, BoardMaterialService.MAX_AGENDA_NO, "의안번호", false);   // 30자·제어문자 400, 개인정보 모양 422(068 이사회와 같은 규칙)
+        }
+        String reqDate = clear ? null : PrepPlanService.parseDate(in.getMeetingDate());
+        PrepStage cur = stages.selectCurrentOne(bidCaseId, step);
+        int curRev = cur == null ? 0 : cur.getRevNo();
+        if (curRev != base) { throw stale(); }
+        PrepMeetingDates.Meeting pm = meetings.resolveOne(bidCaseId, step, false);   // BID_PREP 잠금 안 — plan 쓰기도 같은 잠금이라 일반 읽기로 충분
+        if (in.getPlanBaseRev() != null && pm.rev != in.getPlanBaseRev().intValue()) { throw PrepMeetingDates.stale(); }
+        PrepSteps.StageIn sin = stageIn(bidCaseId, step, cur, g.marks);
+        PrepSteps.Hold from = PrepSteps.hold(sin);
+        requireTarget(from);
+        String date = null;
+        if (!clear) {
+            date = reqDate != null ? reqDate : pm.date;   // 미정이면 pm.date 가 null
+            if (date == null) { throw coded(400, "MEETING_DATE_REQUIRED", "개최일을 입력하세요. 개최일이 미정이면 결과를 저장할 수 없습니다."); }
+        }
+        String taskCd = "ST_" + step;
+        boolean planChange = !clear && (pm.tbd || !date.equals(pm.date));
+        String curRes = cur == null || cur.getResultCd() == null || cur.getResultCd().isEmpty() ? null : cur.getResultCd();
+        boolean sameStage = Objects.equals(curRes, clear ? null : rc) && Objects.equals(cur == null ? null : cur.getAgendaNo(), agenda);
+        if (sameStage && !planChange) {
+            audit.record(bidCaseId, ACT_SAME, "OK", g.state, taskCd, actor, ui);
+            return outWithStage(bidCaseId, step, false, cur, g, curRev);
+        }
+        if (planChange) { meetings.append(bidCaseId, step, pm.rev, date, false, pm.date, me, actor, ui); }
+        PrepStage saved = cur;
+        int rev = curRev;
+        if (!sameStage) {
+            PrepStage n = follow(bidCaseId, step, cur, from, CHANGE_RESULT, me, actor, ui);
+            n.setResultCd(clear ? null : rc); n.setAgendaNo(agenda);
+            insert(n);
+            saved = n; rev = n.getRevNo();
+        }
+        audit.record(bidCaseId, ACT_RESULT, "OK", g.state, taskCd, actor, ui);
+        return outWithStage(bidCaseId, step, true, saved, g, rev);
+    }
+
+    /** POST …/stages/{step}/done — [다음] 완료. TARGET 이고 필수 구획이 모두 끝났을 때만(아니면 409 SECTIONS_OPEN). */
+    @Transactional
+    public Map<String, Object> done(SysUser me, Actor actor, BoardUiIds.Ui ui, String bidCaseId, String stepRaw, PrepStageIn in) {
+        PrepWriteGate.Opened g = gate.open(me, bidCaseId);
+        String step = PrepSteps.byCode(stepRaw);
+        if (step == null || !PrepSteps.isStageStep(step)) { throw ApiException.notFound("stage step not found"); }
+        int base = baseOf(in);
+        PrepStage cur = stages.selectCurrentOne(bidCaseId, step);
+        int curRev = cur == null ? 0 : cur.getRevNo();
+        if (curRev != base) { throw stale(); }
+        PrepSteps.StageIn sin = stageIn(bidCaseId, step, cur, g.marks);
+        PrepSteps.Hold from = PrepSteps.hold(sin);
+        requireTarget(from);
+        String taskCd = "ST_" + step;
+        if (PrepSteps.DONE.equals(PrepSteps.state(sin))) {   // 이미 끝난 단계(옛 완료 포함) — 같은 값
+            audit.record(bidCaseId, ACT_SAME, "OK", g.state, taskCd, actor, ui);
+            return outWithStage(bidCaseId, step, false, cur, g, curRev);
+        }
+        List<String> open = new ArrayList<String>();
+        for (Map.Entry<String, Boolean> e : PrepSteps.sections(sin).entrySet()) {
+            if (!e.getValue().booleanValue()) { open.add(e.getKey().toLowerCase(Locale.ROOT)); }
+        }
+        if (!open.isEmpty()) {
+            Map<String, Object> d = new LinkedHashMap<String, Object>();
+            d.put("code", "SECTIONS_OPEN"); d.put("message", "끝나지 않은 구획이 있어 다음으로 넘어갈 수 없습니다."); d.put("open_sections", open);
+            throw ApiException.withDetail(409, d);
+        }
+        PrepStage n = follow(bidCaseId, step, cur, from, CHANGE_DONE, me, actor, ui);
+        n.setDoneYn(1); n.setDoneSrc(PrepSteps.DONE_NEXT);
+        insert(n);
+        audit.record(bidCaseId, ACT_DONE, "OK", g.state, taskCd, actor, ui);
+        return outWithStage(bidCaseId, step, true, n, g, n.getRevNo());
+    }
+
+    private static int baseOf(PrepStageIn in) {
+        Integer b = in == null ? null : in.getBaseRev();
+        if (b == null || b.intValue() < 0) { throw coded(400, "BAD_VALUE", "base_rev가 필요합니다."); }
+        return b.intValue();
+    }
+
+    /** 구획 끝점은 개최 여부가 TARGET 일 때만 — 대상 아님 409 STAGE_NON_TARGET, 아직 모름 409 HOLD_UNKNOWN. */
+    private static void requireTarget(PrepSteps.Hold h) {
+        if (PrepSteps.H_NON_TARGET.equals(h.cd)) { throw coded(409, "STAGE_NON_TARGET", "대상 아님으로 정한 단계입니다."); }
+        if (!PrepSteps.H_TARGET.equals(h.cd)) { throw coded(409, "HOLD_UNKNOWN", "먼저 이 단계를 개최하는지 골라 주세요."); }
+    }
+
+    /** 새 개정 — 기준(현재 개정 또는 추정값)의 기록을 그대로 이어받고 이번 끝점이 바꾸는 칸만 호출자가 덮어쓴다. */
+    private PrepStage follow(String bid, String step, PrepStage cur, PrepSteps.Hold from, String change, SysUser me, Actor actor, BoardUiIds.Ui ui) {
+        PrepStage n = new PrepStage();
+        n.setBidCaseId(bid); n.setStepCd(step); n.setRevNo((cur == null ? 0 : cur.getRevNo()) + 1); n.setChangeCd(change); n.setHoldCd(from.cd);
+        if (cur != null) {
+            n.setMatId(cur.getMatId()); n.setMatSnapNo(cur.getMatSnapNo()); n.setResultCd(cur.getResultCd()); n.setAgendaNo(cur.getAgendaNo());
+            n.setDoneYn(cur.getDoneYn()); n.setDoneSrc(cur.getDoneSrc());
+        } else {
+            n.setDoneYn(from.legacyDone ? 1 : 0); n.setDoneSrc(from.legacyDone ? PrepSteps.DONE_LEGACY : null);
+        }
+        n.setActorEmpNo(me.getEmpNo()); n.setActorName(PrepBoardService.actorName(me));
+        n.setEmpVerified(BoardMaterialService.verified(actor));
+        n.setScreenId(ui.getScreen()); n.setButtonId(ui.getButton()); n.setUiValid(ui.isValid() ? 1 : 0);
+        n.setSavedAt(Times.nowIso());
+        return n;
+    }
+
+    private void insert(PrepStage n) {
+        try { stages.insertStage(n); } catch (DuplicateKeyException e) { throw stale(); }
+    }
+
+    /** 끝점 응답 — 3a 의 out + 저장 뒤 그 단계의 상세 모습(stage). 사번은 싣지 않는다. */
+    private Map<String, Object> outWithStage(String bid, String step, boolean saved, PrepStage row, PrepWriteGate.Opened g, int rev) {
+        Map<String, Object> m = out(bid, step, saved, row == null ? null : row.getHoldCd(), rev, row);
+        PrepMeetingDates.Meeting mt = meetings.resolve(Collections.singletonList(bid)).get(bid).get(step);
+        PrepStage fresh = stages.selectCurrentOne(bid, step);
+        m.put("hold_cd", fresh == null ? PrepSteps.hold(stageIn(bid, step, null, g.marks)).cd : fresh.getHoldCd());
+        m.put("stage", stageView(bid, step, fresh, g.marks, mt, true));
+        return m;
+    }
+
+    /** 상세 응답용 — 세 단계의 판정·구획·개최일. 이름만 싣고 사번은 싣지 않는다(security L3). 읽기만 한다. */
+    public Map<String, Object> stagesView(String bid, String caseState, boolean assignee) {
+        Map<String, String> marks = new HashMap<String, String>();
+        for (PrepBoardCheck k : preps.selectStageMarksOf(bid)) { marks.put(k.getColCd(), k.getMarkCd()); }
+        boolean canEdit = assignee && PrepBoardService.CHECK_STATES.contains(caseState) && !PrepStage5.isFinal(marks);
+        Map<String, PrepMeetingDates.Meeting> mt = meetings.resolve(Collections.singletonList(bid)).get(bid);
+        Map<String, PrepStage> curs = new HashMap<String, PrepStage>();
+        for (PrepStage s : stages.selectCurrentOf(bid)) { curs.put(s.getStepCd(), s); }
+        Map<String, Object> out = new LinkedHashMap<String, Object>();
+        for (String step : PrepSteps.MEETING_STEPS) {
+            out.put(step, stageView(bid, step, curs.get(step), marks, mt.get(step), canEdit));
+        }
+        return out;
+    }
+
+    private Map<String, Object> stageView(String bid, String step, PrepStage cur, Map<String, String> marks, PrepMeetingDates.Meeting mt, boolean canEdit) {
+        PrepSteps.StageIn sin = stageIn(bid, step, cur, marks);
+        PrepSteps.Hold h = PrepSteps.hold(sin);
+        Map<String, Object> m = new LinkedHashMap<String, Object>();
+        m.put("hold_cd", h.cd);
+        m.put("hold_inferred", cur == null);   // true = 기록이 없어 옛 칸으로 추정한 값
+        m.put("rev", cur == null ? 0 : cur.getRevNo());
+        m.put("state", PrepSteps.state(sin));
+        Map<String, Object> sec = new LinkedHashMap<String, Object>();
+        for (Map.Entry<String, Boolean> e : PrepSteps.sections(sin).entrySet()) { sec.put(e.getKey().toLowerCase(Locale.ROOT), e.getValue()); }
+        m.put("sections", sec);
+        m.put("done", cur != null ? cur.getDoneYn() == 1 : h.legacyDone);
+        m.put("done_stale", PrepSteps.doneStale(sin));
+        Map<String, Object> meeting = new LinkedHashMap<String, Object>();
+        meeting.put("date", mt == null ? null : mt.date); meeting.put("tbd", mt != null && mt.tbd); meeting.put("rev", mt == null ? 0 : mt.rev);
+        m.put("meeting", meeting);
+        if (PrepSteps.BOARD.equals(step)) {
+            m.put("mat_check_stale", PrepSteps.matCheckStale(sin));
+            Map<String, Object> mc = new LinkedHashMap<String, Object>();
+            mc.put("material_id", cur == null ? null : cur.getMatId()); mc.put("snap_no", cur == null ? null : cur.getMatSnapNo());
+            m.put("mat_check", mc);
+        } else {
+            Map<String, Object> rs = new LinkedHashMap<String, Object>();
+            rs.put("result_cd", cur == null ? null : cur.getResultCd()); rs.put("agenda_no", cur == null ? null : cur.getAgendaNo());
+            m.put("result", rs);
+        }
+        m.put("can_edit", canEdit);
+        String[] block = PrepSteps.H_NON_TARGET.equals(h.cd) ? null : nonTargetBlock(bid, step, cur);
+        m.put("block_non_target", block == null ? null : block[0]);   // 대상 아님으로 못 바꾸는 이유 코드(없으면 null)
+        m.put("by_name", cur == null ? null : cur.getActorName());
+        m.put("saved_at", cur == null ? null : cur.getSavedAt());
+        return m;
+    }
+
     private static boolean hasRecord(PrepStage r) {
         return r != null && (hasResult(r) || r.getMatId() != null);
     }
@@ -110,21 +337,28 @@ public class PrepStageService {
     }
 
     private void requireNoRecordsForNonTarget(String bid, String step, PrepStage cur) {
+        String[] b = nonTargetBlock(bid, step, cur);
+        if (b != null) { throw coded(409, b[0], b[1]); }
+    }
+
+    /** 대상 아님으로 바꾸는 것을 막는 이유 {코드, 문구} — 막을 것이 없으면 null(상세의 block_non_target 도 이 코드를 쓴다). */
+    private String[] nonTargetBlock(String bid, String step, PrepStage cur) {
         if (PrepSteps.BOARD.equals(step)) {
             BoardMaterial m = meetings.currentMaterial(bid, false);   // 현재 자료(최신 연도·최신 id) 상태가 먼저
             if (m != null) {
                 String st = m.getStatusCd();
                 if (BoardMaterialService.PREP.equals(st) || BoardMaterialService.DRAFT.equals(st)) {
-                    throw coded(409, "BOARD_DOC_DRAFT", "작성 중인 이사회 자료가 있습니다. 자료를 정리한 뒤 바꾸세요.");
+                    return new String[]{"BOARD_DOC_DRAFT", "작성 중인 이사회 자료가 있습니다. 자료를 정리한 뒤 바꾸세요."};
                 }
-                throw coded(409, "BOARD_DOC_IN_FLIGHT", "결재 중이거나 확정된 이사회 자료가 있어 대상 아님으로 바꿀 수 없습니다.");
+                return new String[]{"BOARD_DOC_IN_FLIGHT", "결재 중이거나 확정된 이사회 자료가 있어 대상 아님으로 바꿀 수 없습니다."};
             }
             if (preps.countBoardConfirmed(bid) > 0) {   // 현재 자료는 없는데 옛 연도 확정 자료로 T5 가 완료인 경우
-                throw coded(409, "BOARD_DOC_DONE", "이사회 자료가 확정되어 대상 아님으로 바꿀 수 없습니다.");
+                return new String[]{"BOARD_DOC_DONE", "이사회 자료가 확정되어 대상 아님으로 바꿀 수 없습니다."};
             }
         } else if (hasResult(cur)) {
-            throw coded(409, "COMMITTEE_RESULT_SET", "위원회 결과가 등록되어 대상 아님으로 바꿀 수 없습니다.");
+            return new String[]{"COMMITTEE_RESULT_SET", "위원회 결과가 등록되어 대상 아님으로 바꿀 수 없습니다."};
         }
+        return null;
     }
 
     /** 판정 입력 — DB 읽기만(건 잠금 뒤라 최신). 손 칸 mark 는 단계 칸(위원회)·이사회 3칸, T5 는 확정 자료 수로 추정한다(PrepService 판정과 같은 근거). */
@@ -138,9 +372,12 @@ public class PrepStageService {
             if (k != null) { marks.put(c, k.getMarkCd()); }
         }
         in.marks = marks;
+        PrepMeetingDates.Meeting mt = meetings.resolveOne(bid, step, false);   // 개최일 단일 읽기 — 구획 '개최일자' 판정(날짜 또는 미정)
+        in.planDate = mt.date; in.planTbd = mt.tbd;
         if (PrepSteps.BOARD.equals(step)) {
             BoardMaterial m = meetings.currentMaterial(bid, false);
             in.matExists = m != null;
+            if (m != null) { in.matId = m.getMaterialId(); in.matSnapNo = Integer.valueOf(m.getCurSnap()); in.matResult = m.getResultCd(); }
             Map<String, PrepSteps.Task> tasks = new HashMap<String, PrepSteps.Task>();
             tasks.put("T5", new PrepSteps.Task("REQUIRED", preps.countBoardConfirmed(bid) > 0 ? "DONE" : "TODO"));
             in.tasks = tasks;

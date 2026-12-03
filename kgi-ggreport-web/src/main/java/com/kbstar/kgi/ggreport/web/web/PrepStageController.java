@@ -13,6 +13,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -74,6 +75,79 @@ public class PrepStageController {
         boolean saved = Boolean.TRUE.equals(out.get("saved"));
         req.setAttribute(AccessLogInterceptor.DETAIL, "prep case=" + bid + " state=" + before
                 + " code=" + (saved ? PrepStageService.ACT_HOLD : PrepStageService.ACT_SAME) + " step=" + (task == null ? "-" : task));
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .header(HttpHeaders.PRAGMA, "no-cache")
+                .body(out);
+    }
+
+    /** 서비스 호출 한 개(사람·화면·버튼은 컨트롤러가 정해 넘긴다). */
+    private interface Call {
+        Map<String, Object> run(SysUser me, Actor actor, BoardUiIds.Ui ui) throws ApiException;
+    }
+
+    /** 단계 4 — 이사회 자료 확인(구획 2). 버튼 mat_check. */
+    @PutMapping("/bidcases/{bidCaseId}/prep/stages/{stepCd}/mat-check")
+    public ResponseEntity<Map<String, Object>> matCheck(@PathVariable String bidCaseId, @PathVariable String stepCd,
+                                                        @RequestBody(required = false) final PrepStageIn body, HttpServletRequest req) {
+        final String bid0 = bidCaseId, step0 = stepCd;
+        return section(req, bidCaseId, stepCd, PrepStageService.ACT_MATCHK, PrepUiIds.MAT_CHECK, new Call() {
+            public Map<String, Object> run(SysUser me, Actor actor, BoardUiIds.Ui ui) { return stages.matCheck(me, actor, ui, bid0, step0, body); }
+        });
+    }
+
+    /** 단계 4 — 위원회 결과(빈 값이면 지움). 버튼 result_save. */
+    @PutMapping("/bidcases/{bidCaseId}/prep/stages/{stepCd}/result")
+    public ResponseEntity<Map<String, Object>> result(@PathVariable String bidCaseId, @PathVariable String stepCd,
+                                                      @RequestBody(required = false) final PrepStageIn body, HttpServletRequest req) {
+        final String bid0 = bidCaseId, step0 = stepCd;
+        return section(req, bidCaseId, stepCd, PrepStageService.ACT_RESULT, PrepUiIds.RESULT_SAVE, new Call() {
+            public Map<String, Object> run(SysUser me, Actor actor, BoardUiIds.Ui ui) { return stages.result(me, actor, ui, bid0, step0, body); }
+        });
+    }
+
+    /** 단계 4 — [다음] 완료. 버튼 stage_next. */
+    @PostMapping("/bidcases/{bidCaseId}/prep/stages/{stepCd}/done")
+    public ResponseEntity<Map<String, Object>> done(@PathVariable String bidCaseId, @PathVariable String stepCd,
+                                                    @RequestBody(required = false) final PrepStageIn body, HttpServletRequest req) {
+        final String bid0 = bidCaseId, step0 = stepCd;
+        return section(req, bidCaseId, stepCd, PrepStageService.ACT_DONE, PrepUiIds.STAGE_NEXT, new Call() {
+            public Map<String, Object> run(SysUser me, Actor actor, BoardUiIds.Ui ui) { return stages.done(me, actor, ui, bid0, step0, body); }
+        });
+    }
+
+    /** hold 와 같은 순서 — 로그인 → UI 헤더 400(관문 앞, 감사 INVALID·표 0행) → 서비스. 실패 감사는 따로 커밋, 응답은 no-store. */
+    private ResponseEntity<Map<String, Object>> section(HttpServletRequest req, String bidCaseId, String stepCd, String action, String button, Call call) {
+        Actor actor = Actor.of(req);
+        BoardUiIds.Ui ui = PrepUiIds.forStageButton(req, button);
+        String bid = caseKey(bidCaseId);
+        String task = PrepStageService.taskTag(stepCd);
+        SysUser me;
+        try { me = guard.requireActiveUser(req); }
+        catch (ApiException e) { if (e.getStatus() == 403) { fail(bid, action, "DENIED", null, task, actor, ui); } throw e; }
+        if (!ui.isValid()) {
+            fail(bid, action, "INVALID", null, task, actor, ui);
+            Map<String, Object> d = new LinkedHashMap<String, Object>();
+            d.put("code", "UI_ID_REQUIRED"); d.put("message", "화면 식별 정보(X-Screen-Id·X-Button-Id)가 필요합니다.");
+            throw ApiException.withDetail(400, d);
+        }
+        String before;
+        try { before = NO_CASE.equals(bid) ? NO_CASE : prep.stateOf(bidCaseId); }
+        catch (RuntimeException e) { fail(bid, action, "ERROR", NO_CASE, task, actor, ui); throw e; }
+        Map<String, Object> out;
+        try { out = call.run(me, actor, ui); }
+        catch (ApiException e) {
+            if (e.getStatus() != 401) { fail(bid, action, PrepAudit.outcomeOf(e.getStatus()), before, task, actor, ui); }
+            if (e.getStatus() == 403) { throw guard.denied(req, e); }
+            throw e;
+        } catch (RuntimeException e) {
+            LOG.error("단계 구획 저장 실패(응답 500): case={} action={} cause={}", bid, action, e.getClass().getSimpleName());
+            fail(bid, action, "ERROR", before, task, actor, ui);
+            throw e;
+        }
+        boolean saved = Boolean.TRUE.equals(out.get("saved"));
+        req.setAttribute(AccessLogInterceptor.DETAIL, "prep case=" + bid + " state=" + before
+                + " code=" + (saved ? action : PrepStageService.ACT_SAME) + " step=" + (task == null ? "-" : task));
         return ResponseEntity.ok()
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .header(HttpHeaders.PRAGMA, "no-cache")

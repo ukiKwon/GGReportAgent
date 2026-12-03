@@ -80,17 +80,22 @@ public class PrepAttachService {
     static final String KIND_BOARD_RES = "BOARD_RES";
     /** 11단계 제출서류 파일 종류(NEXT 133 1차에 쓰던 값) — 사용자 11-29 로 새로 받지 않는다(UPLOAD_KINDS 에서 뺌). 이미 있는 행은 일반 목록·내려받기·삭제 규칙 그대로. */
     static final String KIND_SUBMIT = "SUBMIT";
+    /** 위원회 자료·결과 문서(NEXT 143 단계 4) — 재무(FIN)·사업(BIZ) 위원회 단계 자료. 업로드는 이 단계가 명시 '대상 아님'이면 409 STAGE_NON_TARGET. */
+    static final String KIND_FIN_DOC = "FIN_DOC", KIND_FIN_RES = "FIN_RES", KIND_BIZ_DOC = "BIZ_DOC", KIND_BIZ_RES = "BIZ_RES";
     private static final java.util.Set<String> UPLOAD_KINDS = java.util.Collections.unmodifiableSet(new java.util.HashSet<>(
-            java.util.Arrays.asList(TASK_T3, TASK_T4, KIND_NOTICE, KIND_BOARD_ADD, KIND_BOARD_RES)));
+            java.util.Arrays.asList(TASK_T3, TASK_T4, KIND_NOTICE, KIND_BOARD_ADD, KIND_BOARD_RES,
+                    KIND_FIN_DOC, KIND_FIN_RES, KIND_BIZ_DOC, KIND_BIZ_RES)));
     private static final Pattern STORE_KEY = Pattern.compile("[0-9a-f]{32}");
 
     private final PrepMapper mapper;
     private final BidAssignmentService assignments;
     private final SysUserMapper users;
     private final AppProperties props;
+    private final PrepMeetingDates meetings;   // NEXT 143 단계 4 — 단계 '대상 아님' 읽기(업로드 막기)
 
     public PrepAttachService(PrepMapper mapper, BidAssignmentService assignments, SysUserMapper users,
-                             AppProperties props) {
+                             AppProperties props, PrepMeetingDates meetings) {
+        this.meetings = meetings;
         this.mapper = mapper;
         this.assignments = assignments;
         this.users = users;
@@ -115,7 +120,8 @@ public class PrepAttachService {
 
     /**
      * 순서: 담당자(403) → 건(404)·상태(409) → 과제 코드·파일 있음(400) → 크기(413) → 이름(400)·확장자(400)·머리말(400) → 한도(409 ATTACH_LIMIT) →
-     * 내용 검사(400·422) → 건 잠금·상태·한도 재확인 → 저장·DB 기록.
+     * 내용 검사(400·422) → 건 잠금·상태·한도 재확인 → (위원회·이사회 단계 자료) 해당 단계가 명시 대상 아님이면 409 STAGE_NON_TARGET → 저장·DB 기록.
+     * 개인정보 관문(NEXT 137)은 아직 경고만 남기고 차단하지 않는 기존 검사 그대로를 첨부 4종(FIN·BIZ 자료·결과)에도 똑같이 적용한다 — 따로 더 막지 않는다.
      */
     @Transactional
     public Map<String, Object> upload(SysUser me, Actor actor, String bidCaseId, String taskCdRaw, MultipartFile file) {
@@ -162,6 +168,10 @@ public class PrepAttachService {
             throw stateChanged();
         }
         requireRoom(bidCaseId, data.length);
+        String stageStep = stageStepOf(task);   // 건 잠금 뒤 — 해당 단계의 '명시' 개정이 NON_TARGET 이면 막는다(추정 NA 는 막지 않음, 개정 없으면 기존 동작)
+        if (stageStep != null && meetings.isNonTarget(bidCaseId, stageStep, true)) {
+            throw coded(409, "STAGE_NON_TARGET", "대상 아님으로 정한 단계에는 자료를 올릴 수 없습니다.");
+        }
 
         String key = UUID.randomUUID().toString().replace("-", "");
         Path stored = store(data, key);
@@ -442,6 +452,14 @@ public class PrepAttachService {
     }
 
     // ── 도우미 ───────────────────────────────────────────────────────────
+
+    /** 단계 자료 종류 → 단계 코드(그 밖은 null). */
+    private static String stageStepOf(String task) {
+        if (KIND_BOARD_ADD.equals(task) || KIND_BOARD_RES.equals(task)) { return PrepSteps.BOARD; }
+        if (KIND_FIN_DOC.equals(task) || KIND_FIN_RES.equals(task)) { return PrepSteps.FIN_COMMITTEE; }
+        if (KIND_BIZ_DOC.equals(task) || KIND_BIZ_RES.equals(task)) { return PrepSteps.BIZ_COMMITTEE; }
+        return null;
+    }
 
     /** 감사용 — 숫자 번호면 Long, 아니면 null. */
     public static Long parseId(String raw) {
