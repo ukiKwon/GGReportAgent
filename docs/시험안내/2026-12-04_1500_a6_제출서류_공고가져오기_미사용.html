@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — 제출서류 공고 가져오기·미사용</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+h2.day{font-size:20px;margin:24px 0 8px;border-bottom:2px solid var(--acc);padding-bottom:4px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+code{background:#f0efeb;padding:0 4px;border-radius:2px}
+</style></head><body>
+<header><h1>제출서류(공고에서 가져오기·미사용) 시험 안내</h1><p>a6 · 이 파일이 담긴 커밋 · 계정: 김영업 3918264(담당) · 이영업(팀장) 5047192 · 영업부장 2674805</p></header>
+<main>
+<div class="how"><span class="tag t-r">재기동</span> DB 084 적용(<code>node kgi-ggreport-web\tools\db\apply-mysql.mjs</code>) 뒤 main이 8080 재기동 · 그 뒤 <span class="tag t-f">Ctrl+F5</span></div>
+<h2 class="day">2026-12-04</h2>
+<div class="c"><h2>공고 파일에서 제출서류 목록이 자동으로 만들어진다</h2>
+<div class="meta">준비: 김영업으로 담당 건 하나의 '입찰공고확인' 단계에 공고문을 hwpx 또는 pdf로 올린다(개인정보 검사 끝날 때까지 기다림). 견본: 사학연금 제안요청서.hwpx</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>김영업 → 기관 상세 → '제출서류' 단계</td><td>처음 연다</td><td>목록이 비어 있었다면 공고에서 서류를 한 번 자동으로 가져온다. 상태 줄 "공고 파일 '…'에서 서류 n개를 가져왔습니다". 구분은 모두 '필수'</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 화면</td><td>묶음이 있는 공고(예: 섬진흥원 형식을 hwpx로)면 묶음 상자를 본다</td><td>묶음마다 제목과 '필수 n개 중 m개', [원문 보기]로 원문 줄과 번호가 맞춰 보인다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 화면</td><td>'기타 …서류' 같은 줄</td><td>서류가 아니라 '공고문 안내' 상자로 보인다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>글자 없는 pdf(중랑구 공고 같은 것)만 올린 건</td><td>단계를 연다</td><td>"…에서 글자를 꺼낼 수 없습니다(스캔본이거나 글꼴이 그림으로 들어간 PDF)…" 안내와 [서류 추가]</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>공고를 하나 더 올린 뒤</td><td>단계를 다시 연다</td><td>'새 공고 있음' 상자. 목록은 그대로이고 [공고문에서 다시 가져오기]를 누르면 새 서류만 더해진다</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+<div class="c"><h2>'동작' 칸 없이 줄을 두 번 눌러 고치고, 지우지 않고 미사용으로 옮긴다</h2>
+<div class="meta"><span class="tag t-f">Ctrl+F5</span></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>김영업 → 제출서류 목록</td><td>줄에 마우스를 올렸다 치운다 / 한 줄을 한 번 누른 뒤 다른 줄로 마우스를 옮긴다</td><td>'두 번 눌러 수정'은 마우스를 올린 줄에만 보이고, 한 번 누른 줄에는 남지 않는다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 목록</td><td>서류 줄을 두 번 누른다(키보드는 Tab으로 줄 → Enter)</td><td>가운데 창, 머리 단추 [닫기] | [미사용으로] | [저장]. 표에 [수정]·[삭제] 칸이 없다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>창</td><td>[미사용으로]</td><td>그 서류가 목록 맨 아래 접힌 '미사용 서류 1개'로 옮겨지고 n/m에서 빠진다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>미사용 서류 칸</td><td>펼쳐 그 줄을 두 번 누른 뒤 [준비 서류로 올리기]</td><td>원래 묶음·원래 번호로 돌아오고, 체크도 옮기기 전과 같다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>체크칸</td><td>빠르게 두 번 누른다</td><td>창이 열리지 않는다(체크만 두 번 바뀜)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>이영업(팀장) → 같은 건</td><td>제출서류 단계를 연다</td><td>체크칸 대신 '준비됨/준비 전' 글자, 줄을 눌러도 창이 열리지 않고 '두 번 눌러' 표시도 없다</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+<div class="c"><h2>현황 표 '제출서류' 칸</h2>
+<div class="meta"><span class="tag t-f">Ctrl+F5</span></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>영업부장 → 제안 준비 현황 → 그 건 줄의 '제출서류' 칸</td><td>필수 일부만 체크한 상태</td><td><code>n/m</code></td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 칸</td><td>필수를 모두 체크(완료 체크는 안 누름)</td><td>✓만 보이고 날짜·완료 바탕은 없다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 칸</td><td>단계 완료 체크까지 누름</td><td>✓ + 날짜 + 완료 바탕</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+</main></body></html>

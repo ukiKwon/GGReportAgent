@@ -194,7 +194,19 @@
   };
 
   // ── 칸 모양 ──────────────────────────────────────────────────────
-  // → { cd, kind, mark, glyph, date, button, tint, pre, revNo, noticeText }
+  // 제출서류 칸의 필수 서류 숫자(서버 칸 docs_listed·docs_required·docs_ready — PrepBoardService.putDocCounts). 값이 없으면(읽기 실패) null.
+  // 완료 표시는 담당 영업이 손으로 한다 — 필수가 다 체크돼도 이 숫자는 완료 표시를 바꾸지 않는다(사용자 12-03).
+  // → null | { state: 'empty'(목록 0건) | 'none'(필수 0개) | 'short'(n/m) | 'all'(필수 모두 체크), listed, req, ready }
+  pb.docState = function (cell, mark) {
+    const c = cell && typeof cell === 'object' ? cell : {};
+    if (c.docs_listed == null || c.docs_required == null || c.docs_ready == null) return null;
+    const listed = Number(c.docs_listed) || 0, req = Number(c.docs_required) || 0, ready = Number(c.docs_ready) || 0;
+    if (mark === 'NA') return null;   // 대상 아님이면 서류 표시가 없다
+    const state = listed < 1 ? 'empty' : req < 1 ? 'none' : ready >= req ? 'all' : 'short';
+    return { state: state, listed: listed, req: req, ready: ready };
+  };
+  // → { cd, kind, mark, glyph, date, button, tint, pre, revNo, noticeText, docs }
+  // docs: 제출서류 칸에서 서류 숫자를 보일 때만(state 'short'·'all') 값이 있다. 'all'이면 손 표시가 완료일 때는 글리프를 두 번 그리지 않는다.
   // button: 담당(can_check)이 누를 수 있는 손 칸. 끝난 행은 모두 읽기 전용이고 칸 색도 없다.
   pb.cellModel = function (info, row, cell, today) {
     const c = cell && typeof cell === 'object' ? cell : {};
@@ -203,11 +215,15 @@
     const ended = !!r.ended;
     const mark = kind === 'NOTICE' ? '' : has(MARK_NAMES, c.mark_cd) ? c.mark_cd : 'NONE';
     const recheck = kind === 'MANUAL' && pb.needRecheck(r, info.cd) && (mark === 'DONE' || mark === 'IN_PROGRESS');
+    const ds = info.cd === 'SUBMIT_DOCS' && kind === 'MANUAL' ? pb.docState(c, mark) : null;
+    // 사용자 결정 (가): 손 표시가 완료가 아닌데 필수가 다 체크됐으면 ✓만 — 손 표시 글리프(△)·날짜·바탕은 보이지 않는다.
+    const onlyCheck = !!ds && ds.state === 'all' && mark !== 'DONE';
     return {
-      cd: info.cd, kind: kind, mark: mark, glyph: recheck ? 'prog' : pb.glyphKind(mark), recheck: recheck,
-      date: mark && mark !== 'NONE' ? pb.dateText(c.marked_on, today) : '',
+      docs: ds && ds.state === 'short' ? ds : null,
+      cd: info.cd, kind: kind, mark: mark, glyph: onlyCheck ? 'done' : recheck ? 'prog' : pb.glyphKind(mark), recheck: recheck,
+      date: !onlyCheck && mark && mark !== 'NONE' ? pb.dateText(c.marked_on, today) : '',
       button: kind === 'MANUAL' && info.editable && r.can_check === true && !ended,
-      tint: !ended && !recheck && (mark === 'DONE' || mark === 'IN_PROGRESS') ? mark : '',
+      tint: !onlyCheck && !ended && !recheck && (mark === 'DONE' || mark === 'IN_PROGRESS') ? mark : '',
       pre: kind === 'MANUAL' && pb.preOpen(r),
       revNo: Number(c.rev_no) || 0,
       noticeText: kind === 'NOTICE' ? str(c.notice_status_name).trim() : '',
@@ -227,7 +243,9 @@
     const name = pb.markName(marks, m);
     const d = pb.fullDate(c.marked_on);
     if (info.kind === 'AUTO') return head + name + (d ? ', ' + d : '') + ', 자동, 시스템이 채움';
-    const tail = (pb.preOpen(row) ? T.ariaPre : '') + (pb.needRecheck(row, info.cd) && (m === 'DONE' || m === 'IN_PROGRESS') ? ', ' + T.recheck : '');
+    const ds = info.cd === 'SUBMIT_DOCS' ? pb.docState(c, m) : null;
+    const dtail = !ds ? '' : ds.state === 'empty' ? ', 제출서류 목록 아직 없음' : ds.state === 'short' ? ', 필수 서류 ' + ds.req + '개 중 ' + ds.ready + '개 준비됨' : ds.state === 'all' ? ', 필수 서류 모두 준비됨' : '';
+    const tail = (pb.preOpen(row) ? T.ariaPre : '') + (pb.needRecheck(row, info.cd) && (m === 'DONE' || m === 'IN_PROGRESS') ? ', ' + T.recheck : '') + dtail;
     if (m === 'NONE') return head + name + tail;
     const by = str(c.by_name).trim();
     return head + name + (d ? ', ' + d + (by ? ' ' + by + ' 체크' : '') : '') + tail;
@@ -413,8 +431,11 @@
         (m.noticeText ? '<span class="wf-badge pp-neutral pb-notice">' + esc(m.noticeText) + '</span>' : '') + '</td>';
     }
     const txt = pb.markText(o.marks, m.mark);   // 선정·탈락은 글리프 대신 글자
-    const inner = (txt ? '<span class="pb-tx pb-' + (m.mark === 'WON' ? 'won' : 'lost') + '">' + esc(txt) + '</span>' : pb.glyphSvg(m.glyph)) +
-      (m.recheck ? '<span class="pb-rc">' + esc(T.recheckShort) + '</span>' : m.date ? '<span class="pb-d">' + esc(m.date) + '</span>' : '');
+    let first = txt ? '<span class="pb-tx pb-' + (m.mark === 'WON' ? 'won' : 'lost') + '">' + esc(txt) + '</span>' : pb.glyphSvg(m.glyph);
+    if (m.docs) {   // 제출서류 칸 미달: 첫 줄 = 손 표시 글리프 + n/m, 둘째 줄 = 날짜. 다 체크됐으면 cellModel이 ✓ 하나만 두었다(날짜·바탕 없음, 완료면 ✓+날짜+바탕).
+      first = '<span class="pb-r1">' + first + '<span class="pb-n">' + esc(m.docs.ready + '/' + m.docs.req) + '</span></span>';
+    }
+    const inner = first + (m.recheck ? '<span class="pb-rc">' + esc(T.recheckShort) + '</span>' : m.date ? '<span class="pb-d">' + esc(m.date) + '</span>' : '');
     const ttl = m.recheck ? ' title="' + esc(T.recheck) + '"' : '';
     if (m.button) {
       return '<td role="gridcell"' + (o.saving ? ' aria-busy="true"' : '') + at + '><button type="button" class="pb-mk" tabindex="-1" aria-haspopup="menu" aria-expanded="false"' +

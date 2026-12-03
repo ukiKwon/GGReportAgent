@@ -1181,6 +1181,7 @@
     S.sum = null; S.foldOpen = {}; S.res = null; S.sc = null;   // 3단계 펼침 내용(기관 정보 요약 응답)·다시 편 과제
     S.mat = null;                    // 7단계 이사회 자료
     dropScript();                   // 7단계 발표 대본 입력값 — 이 건의 상세를 떠나면 비운다(화면 메모리에만 있다)
+    dropSd();                       // 제출서류 단계의 목록·열린 창(단계 id SUBMIT_DOCS) — 이 건을 떠나면 비운다
     dropBoardDraft();
   }
   function boardHooks() {
@@ -1336,6 +1337,7 @@
       if (curStep.id === 'BOARD_DOC') model.script = S.script && S.script.bid === S.selected ? { line: S.script.line, err: S.script.err } : null;   // [대본 Word 만들기…] 결과 줄
       if (curStep.id === 'BOARD_DOC') model.addFiles = filesOf('BOARD_ADD', { title: '', hint: pt.T.addFilesHint, empty: pt.T.addFilesEmpty });
       if (curStep.id === 'BOARD_DOC') model.resFiles = filesOf('BOARD_RES',{ title: '', hint: pt.T.resFilesHint, empty: pt.T.resFilesEmpty });
+      if (curStep.id === 'SUBMIT_DOCS') model.submitDocs = stepSubmitDocs();   // 제출서류 목록(GET …/prep/submit-docs) — 처음 열 때 한 번 받는다
       box.innerHTML = pt.caseHtml(model);
       S.draftDomKey = S.selected + '|' + curStep.id;
       S.boardDraft = prep.putBoardDraft(el, S.draftDomKey, S.boardDraft);
@@ -1371,10 +1373,11 @@
     if (!a || !box || !box.contains(a) || !a.getAttribute) return '';
     if (a.id) return '#' + a.id;
     if (a.classList && a.classList.contains('ts-step')) return '.ts-step[data-i="' + a.getAttribute('data-i') + '"]';
+    if (a.classList && a.classList.contains('sd-row') && /^\d+$/.test(a.getAttribute('data-item') || '')) return 'tr.sd-row[data-item="' + a.getAttribute('data-item') + '"]';   // 제출서류 표의 줄
     const act = a.getAttribute('data-act');
     if (!act) return '';
     let sel = '[data-act="' + act + '"]';
-    ['data-col', 'data-mk', 'data-task', 'data-ph', 'data-attach'].forEach(function (k) {
+    ['data-col', 'data-mk', 'data-task', 'data-ph', 'data-attach', 'data-grp', 'data-item', 'data-where'].forEach(function (k) {
       const val = a.getAttribute(k);
       if (val && /^[\w:.-]+$/.test(val)) sel += '[' + k + '="' + val + '"]';
     });
@@ -1389,6 +1392,10 @@
     const c = stepCtx();
     if (!c || !(i >= 0 && i < c.pt.STEPS.length)) return;
     S.stepIdx = i; S.stepAuto = false; S.confirm = null;
+    if (c.pt.STEPS[i].id === 'SUBMIT_DOCS' && S.sd && (S.sd.state === 'ok' || S.sd.state === 'err')) {   // 다시 들어오면 목록을 새로 받는다(다른 담당자가 바꿨거나 앞서 불러오기가 실패했을 수 있다)
+      if (S.sd.state === 'err') S.sd.state = 'loading';
+      loadSd(S.sd);
+    }
     S.refocus = refocus || '.ts-step[data-i="' + i + '"]';
     S.live = c.pt.liveText(c.v, c.row, c.marks, i);
     paintCase();
@@ -2559,6 +2566,412 @@
     }
   }
 
+  // ════════════════════════════════════════════════════════════════
+  // 제출서류 단계(단계 id SUBMIT_DOCS) — design-reviewer 2026-12-03_0018_a90671f8. 순수 렌더러·문구·오류 매핑은 preptask.js(pt.submitDocsHtml·pt.sdError·pt.sdDialogHtml).
+  // 표에 '동작' 칸이 없다 — 줄을 두 번 누르거나 Enter = 가운데 창. 지우기 없음(미사용으로 옮긴다). 단계 번호는 쓰지 않는다.
+  // S.sd = { bid, state('loading'|'ok'|'err'), status, d(GET 응답), open{묶음번호:bool}, src{state,lines,runId}, line, lineErr, importing, busy{id:true}, openItem, unusedOpen, autoTried }
+  // 가져오기 끝점의 base_run_id는 응답 import.base_run_id를 해석하지 않고 그대로 다시 보낸다.
+  // ════════════════════════════════════════════════════════════════
+  function sdId(v) { const n = Number(v); return n > 0 && n === Math.floor(n) ? String(n) : ''; }
+  function sdNow() { return S.sd && S.sd.bid === S.selected ? S.sd : null; }
+  function sdUrl(id, tail) { return base(id) + '/submit-docs' + (tail || ''); }
+  function sdK() { return root.preptask.T.sd; }
+  function sdItem(sd, id) {
+    const d = sd && sd.d ? sd.d : {};
+    const all = (Array.isArray(d.items) ? d.items : []).concat(Array.isArray(d.unused_items) ? d.unused_items : []);
+    return all.filter(function (x) { return String(x.item_id) === String(id); })[0] || null;
+  }
+  function sdNew(id) {
+    return { bid: id, state: 'loading', status: 0, d: null, open: {}, src: null, line: '', lineErr: false, lineTimer: 0, importing: false, busy: {}, openItem: 0, unusedOpen: false, autoTried: false, tok: 0 };
+  }
+  function dropSd() {
+    if (S.sd && S.sd.lineTimer) clearTimeout(S.sd.lineTimer);
+    S.sd = null; S.sdDlg = null;
+    if (typeof document === 'undefined') return;
+    const ov = el('sd-dlg');
+    if (ov && root.dlg) root.dlg.close(ov, { restore: false });
+    else if (ov) ov.remove();
+  }
+  function stepSubmitDocs() {
+    const v = S.detail && S.detail.view;
+    if (!v || !S.selected || root.preptask.sdLater(v)) return null;   // 담당자 지정 전에는 목록을 받지 않는다(렌더러가 안내 줄)
+    if (!S.sd || S.sd.bid !== S.selected) { S.sd = sdNew(S.selected); loadSd(S.sd); }
+    return S.sd;
+  }
+  // 상태 줄 한 줄(#sd-line) — 성공은 8초 뒤 접고 오류는 남긴다. 다시 그릴 때는 렌더러가 sd.line을 그린다.
+  function sdSay(sd, text, isErr) {
+    sd.line = text || ''; sd.lineErr = !!isErr;
+    if (typeof document !== 'undefined' && root.dlg) root.dlg.line(el('sd-line'), sd.line, sd.lineErr);
+    if (sd.lineTimer) { clearTimeout(sd.lineTimer); sd.lineTimer = 0; }
+    if (text && !isErr) {
+      sd.lineTimer = setTimeout(function () {
+        sd.lineTimer = 0;
+        if (sd.line !== text) return;
+        sd.line = '';
+        if (root.dlg) root.dlg.line(el('sd-line'), '');
+      }, 8000);
+    }
+  }
+  // 목록을 (다시) 받는다. 처음 받은 뒤 AUTO 가져오기 조건이 맞으면(담당·auto_ready) 한 번만 부른다.
+  function loadSd(sd, o) {
+    const x = o || {}, tok = sd.tok = ++reqSeq;
+    return req('GET', sdUrl(sd.bid), undefined, ui('prep_detail', 'sd_open')).then(function (d) {
+      if (S.sd !== sd || sd.tok !== tok) return;
+      sd.state = 'ok'; sd.status = 0; sd.d = d && typeof d === 'object' ? d : {};
+      const mdl = root.preptask.sdModel(sd.d);
+      if (sd.src && sd.src.runId !== mdl.runId) sd.src = null;   // 가져오기를 다시 했으면 옛 원문은 버린다
+      if (!sd.src && mdl.runId > 0 && Object.keys(sd.open).some(function (k) { return sd.open[k]; })) sdLoadSrc(sd, mdl.runId);
+      if (x.refocus) S.refocus = x.refocus;
+      const imp = sd.d.import || {};
+      if (!sd.autoTried && sd.d.can_edit === true && imp.auto_ready === true) { sd.autoTried = true; sdImport(sd, 'AUTO'); return; }
+      repaintKeep();
+    }).catch(function (e) {
+      if (S.sd !== sd || sd.tok !== tok) return;
+      if (e && e.status === 401) { paintGate({ text: T.login }); return; }
+      if (sd.d) { sdSay(sd, sdK().listFail, true); repaintKeep(); return; }
+      sd.state = 'err'; sd.status = e && e.status ? e.status : 0;
+      repaintKeep();
+    });
+  }
+  function sdLoadSrc(sd, runId) {
+    const mine = sd.src = { state: 'loading', lines: [], runId: runId };
+    req('GET', sdUrl(sd.bid, '/import/' + encodeURIComponent(runId) + '/lines'), undefined, ui('prep_detail', 'sd_source')).then(function (res) {
+      if (S.sd !== sd || sd.src !== mine) return;
+      mine.state = 'ok'; mine.lines = Array.isArray(res && res.lines) ? res.lines : [];
+      repaintKeep();
+    }).catch(function (e) {
+      if (S.sd !== sd || sd.src !== mine) return;
+      if (e && e.status === 401) { paintGate({ text: T.login }); return; }
+      mine.state = 'err';
+      repaintKeep();
+    });
+  }
+  // 오류 뒤 동작: closeReload = 상세·목록까지 다시, reload = 서류 목록만 다시, 그 밖은 다시 그리기만.
+  function sdFollow(sd, info, refocus) {
+    if (info.after === 'closeReload') {
+      loadSd(sd, { refocus: refocus });
+      if (S.selected) loadDetail(S.selected);
+      reloadList();
+    } else if (info.after === 'reload') {
+      loadSd(sd, { refocus: refocus });
+    } else {
+      if (refocus) S.refocus = refocus;
+      repaintKeep();
+    }
+  }
+  // [공고문에서 가져오기] — trigger AUTO(처음 열 때 한 번)·MANUAL(단추). 성공해도 목록은 GET으로 다시 받는다(번호·판 번호가 모두 바뀐다).
+  function sdImport(sd, trigger, from) {   // from: 누른 단추 자리('new' = 새 공고 상자 안) — 다시 그린 뒤 포커스를 그 단추에 둔다
+    if (sd.importing || S.sd !== sd) return;
+    const failSel = '[data-act="sd-import"]' + (from === 'new' ? '[data-where="new"]' : '');
+    const K = sdK(), pt = root.preptask;
+    const imp = (sd.d && sd.d.import) || {};
+    sd.importing = true;
+    sdSay(sd, '', false);
+    repaintKeep();
+    req('POST', sdUrl(sd.bid, '/import'), { trigger: trigger, base_run_id: imp.base_run_id }, ui('prep_detail', 'sd_import')).then(function (res) {
+      if (S.sd !== sd) return;
+      sd.importing = false;
+      const had = ((sd.d && sd.d.items) || []).length + ((sd.d && sd.d.unused_items) || []).length > 0;
+      const ri = res && res.import && typeof res.import === 'object' ? res.import : null;
+      const lr = ri && ri.last_run && typeof ri.last_run === 'object' ? ri.last_run : null;
+      let text = '', isErr = false;
+      if (res && res.ran === false) {
+        text = '';   // 필요 없어 읽지 않았다(다른 담당자가 먼저 가져옴 등)
+      } else if (lr && str(lr.result) && str(lr.result) !== 'OK') {
+        if (had) { text = K.reFail + K.fail(str(lr.result), pt.sdFileName(ri, lr.attach_id), true); isErr = true; }   // 목록이 비었으면 표 아래 안내가 사유를 말한다
+      } else if (res && res.ran === true) {
+        const n = Array.isArray(res.added) ? res.added.length : 0, lim = lr ? Number(lr.skipped_limit) || 0 : 0;
+        if (lim > 0) { text = K.okLimit(n, lim); isErr = true; }
+        else text = K.okImport(n, lr ? Number(lr.skipped_same) || 0 : 0, Number(res.skipped_pii) || 0);
+      }
+      if (text) sdSay(sd, text, isErr);
+      loadSd(sd, { refocus: '[data-act="sd-import"]' });
+    }).catch(function (e) {
+      if (S.sd !== sd) return;
+      sd.importing = false;
+      if (e && e.status === 401) { paintGate({ text: T.login }); return; }
+      const info = pt.sdError('import', e && e.status, e && e.detail, {});
+      sdSay(sd, info.text, true);
+      sdFollow(sd, info, failSel);
+    });
+  }
+  // 준비됨 체크칸 — 고른 값을 바로 두고 저장한다. 실패하면 되돌린다. 성공은 상태 줄을 쓰지 않는다(체크칸이 스스로 읽힌다).
+  function onSdCheck(t) {
+    const sd = sdNow();
+    if (!sd || sd.state !== 'ok') return;
+    const id = sdId(t.getAttribute('data-item')), it = id ? sdItem(sd, id) : null;
+    if (!it || sd.busy[id] || t.getAttribute('aria-disabled') === 'true') {   // 저장 중에는 진행 중인 값(want)을 그대로 둔다 — 옛 값으로 되돌리지 않는다
+      const b = sd.busy[id];
+      t.checked = b && typeof b === 'object' ? b.want : it ? it.checked === true : !t.checked;
+      return;
+    }
+    const want = t.checked, sel = 'input[data-act="sd-check"][data-item="' + id + '"]';
+    sd.busy[id] = { want: want };
+    t.setAttribute('aria-disabled', 'true');
+    const tr = t.closest ? t.closest('tr') : null;
+    if (tr) tr.setAttribute('aria-busy', 'true');
+    req('PUT', sdUrl(sd.bid, '/items/' + id + '/check'), { base_rev: it.rev_no, checked: want }, ui('prep_detail', 'sd_check')).then(function (res) {
+      if (S.sd !== sd) return;
+      delete sd.busy[id];
+      if (res && res.item && sd.d && Array.isArray(sd.d.items)) {
+        sd.d.items = sd.d.items.map(function (x) { return String(x.item_id) === id ? res.item : x; });
+      }
+      if (res && res.summary && sd.d) sd.d.summary = res.summary;
+      S.refocus = sel;
+      repaintKeep();
+    }).catch(function (e) {
+      if (S.sd !== sd) return;
+      delete sd.busy[id];
+      if (e && e.status === 401) { paintGate({ text: T.login }); return; }
+      const info = root.preptask.sdError('check', e && e.status, e && e.detail, { name: str(it.name) });
+      sdSay(sd, info.text, true);
+      sdFollow(sd, info, sel);   // 다시 그리면 체크칸이 저장돼 있던 값으로 돌아간다
+    });
+  }
+  function onSdOrig(t) {
+    const sd = sdNow();
+    if (!sd || sd.state !== 'ok' || t.getAttribute('aria-disabled') === 'true') return;
+    const g = Number(t.getAttribute('data-grp')) || 0, mdl = root.preptask.sdModel(sd.d);
+    sd.open[g] = !sd.open[g];
+    if (sd.open[g] && (!sd.src || sd.src.state === 'err') && mdl.runId > 0) sdLoadSrc(sd, mdl.runId);
+    S.refocus = '[data-act="sd-orig"][data-grp="' + g + '"]';
+    repaintKeep();
+  }
+  function onSdGoMark() {
+    const box = el('pp-case');
+    const b = box && (box.querySelector('.ts-markrow .ts-mk[data-mk="DONE"]') || box.querySelector('.ts-markrow .ts-mk'));
+    if (b) { b.focus(); if (b.scrollIntoView) b.scrollIntoView({ block: 'nearest' }); }
+  }
+  function onSdToggle(e) {
+    const t = e.target;
+    const sd = sdNow();
+    if (sd && t && t.classList && t.classList.contains('sd-unused')) sd.unusedOpen = t.open === true;
+  }
+  // ── 줄: 두 번 누르기·Enter·↑↓·Home·End ──
+  const SD_SKIP = 'td.sd-ckc, input, button, a, label, select, textarea';
+  function sdRowOf(e) { const t = e.target; return t && t.closest ? t.closest('tr.sd-row') : null; }
+  function sdRowEl(id) { const n = sdId(id); return n ? el('pp-case').querySelector('tr.sd-row[data-item="' + n + '"]') : null; }
+  function sdRows() {   // 접힌 미사용 칸의 줄은 건너뛴다
+    return Array.prototype.filter.call(el('pp-case').querySelectorAll('.ts-sec.sd tr.sd-row'), function (n) {
+      const d = n.closest('details');
+      return !d || d.open;
+    });
+  }
+  function sdOpenRow(tr) { sdOpenDlg(tr.getAttribute('data-unused') === '1' ? 'unused' : 'edit', tr.getAttribute('data-item'), tr); }
+  function onSdDbl(e) {
+    const tr = sdRowOf(e);
+    if (!tr || e.target.closest(SD_SKIP)) return;
+    sdOpenRow(tr);
+  }
+  function onSdDown(e) {   // 두 번 누를 때 글자가 선택되지 않게
+    const tr = sdRowOf(e);
+    if (tr && e.detail > 1 && !e.target.closest(SD_SKIP)) e.preventDefault();
+  }
+  function onSdKey(e) {
+    const tr = e.target && e.target.classList && e.target.classList.contains('sd-row') ? e.target : null;   // 체크칸에서 Enter는 아무 일도 하지 않는다
+    if (!tr) return;
+    if (e.key === 'Enter') { e.preventDefault(); sdOpenRow(tr); return; }
+    if (['ArrowUp', 'ArrowDown', 'Home', 'End'].indexOf(e.key) < 0) return;
+    const rows = sdRows(), i = rows.indexOf(tr);
+    if (!rows.length || i < 0) return;
+    e.preventDefault();
+    const j = e.key === 'Home' ? 0 : e.key === 'End' ? rows.length - 1 : Math.max(0, Math.min(rows.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
+    rows[j].focus();
+  }
+  // 줄을 [미사용으로] 옮긴 뒤 포커스: 같은 묶음의 다음 줄 → 이전 줄 → 다음 묶음의 첫 줄 → [서류 추가]
+  function sdAfterRemoveSel(id) {
+    const tr = sdRowEl(id);
+    const add = '[data-act="sd-add"]';
+    if (!tr) return add;
+    const near = Array.prototype.filter.call(tr.parentNode.children, function (n) { return n.classList.contains('sd-row'); });
+    const i = near.indexOf(tr), pick = near[i + 1] || near[i - 1];
+    const sel = function (n) { return 'tr.sd-row[data-item="' + sdId(n.getAttribute('data-item')) + '"]'; };
+    if (pick) return sel(pick);
+    const all = sdRows().filter(function (n) { return n !== tr && n.getAttribute('data-unused') !== '1'; });
+    const after = all.filter(function (n) { return tr.compareDocumentPosition(n) & 4; })[0] || all[0];
+    return after ? sel(after) : add;
+  }
+  // ── 창(수정·미사용·추가) — dlg.js. 덮개는 body 직계로 붙이고 닫으면 뗀다. S.sdDlg = { kind, id, rev, name, checked, saving, initial, opener }
+  function sdForm(ov) {
+    const v = function (id) { const n = ov.querySelector('#' + id); return n ? n.value : ''; };
+    const k = ov.querySelector('input[name="sd-kind"]:checked');
+    return { nm: v('sd-nm'), lines: v('sd-lines'), grp: v('sd-grp'), cnt: v('sd-cnt'), kind: k ? k.value : '', na: v('sd-na'), memo: v('sd-memo') };
+  }
+  function sdSaving(ov, on) {
+    const dl = root.dlg, K = sdK();
+    const go = ov.querySelector('#sd-m-go');
+    if (go) { dl.setDisabled(go, on); go.textContent = on ? K.btnSaving : K.btnSave; }
+    ['sd-m-close', 'sd-m-unuse', 'sd-m-restore'].forEach(function (id) { const b = ov.querySelector('#' + id); if (b) dl.setDisabled(b, on); });
+  }
+  function sdOpenDlg(kind0, id, opener) {
+    const sd = sdNow(), pt = root.preptask, dl = root.dlg;
+    if (!sd || sd.state !== 'ok' || !sd.d || sd.d.can_edit !== true || !dl || !dl.open || el('sd-dlg')) return;
+    let kind = kind0;
+    const it = kind === 'add' ? null : sdItem(sd, id);
+    if (kind !== 'add') {
+      if (!it) return;
+      kind = it.unused === true ? 'unused' : 'edit';
+    }
+    const mdl = pt.sdModel(sd.d), imp = sd.d.import || {};
+    document.body.insertAdjacentHTML('beforeend', pt.sdDialogHtml({
+      kind: kind, item: it, naReasons: mdl.naReasons, file: it ? pt.sdFileName(imp, it.src_attach_id) : '',
+      groups: mdl.hasGroups ? mdl.groups.filter(function (g) { return g.key; }).map(function (g) { return g.key; }) : [],
+    }));
+    const ov = el('sd-dlg');
+    const st = S.sdDlg = { kind: kind, id: it ? String(it.item_id) : '', rev: it ? Number(it.rev_no) || 0 : 0, name: it ? str(it.name) : '', checked: !!(it && it.checked === true),
+      copies: it && it.copies != null ? Number(it.copies) : null, cnt0: sdForm(ov).cnt,   // 옛 정수 부수: 창 값은 서버가 합성한 'N부' — 고치지 않았으면 정수 그대로 보낸다
+      saving: false, initial: JSON.stringify(sdForm(ov)), cf: false };
+    const row = it ? sdRowEl(st.id) : null;
+    if (row) row.classList.add('is-open');
+    sd.openItem = it ? st.id : 0;
+    ov.addEventListener('click', function (e) {
+      const b = e.target && e.target.closest ? e.target.closest('button') : null;
+      if (!b) return;
+      if (b.id === 'sd-m-close') dl.requestClose(ov);
+      else if (b.id === 'sd-m-go') sdSave(ov);
+      else if (b.id === 'sd-m-unuse') sdAskUnuse(ov);
+      else if (b.id === 'sd-m-restore') sdMove(ov, false);
+      else if (b.id === 'sd-cf-go') { sdDropCf(ov, false); sdMove(ov, true); }
+      else if (b.id === 'sd-cf-keep') sdDropCf(ov, true);
+    });
+    ov.addEventListener('change', function (e) {
+      const t = e.target;
+      if (t && t.name === 'sd-kind') { const f = ov.querySelector('#sd-na-f'); if (f) f.hidden = t.value !== 'NA'; }
+    });
+    ov.addEventListener('input', function (e) {
+      if (!e.target || e.target.id !== 'sd-lines') return;
+      const n = ov.querySelector('#sd-lines-n');
+      const k = e.target.value.split('\n').filter(function (x) { return x.trim() !== ''; }).length;
+      const left = sd.d.limits && sd.d.limits.items_left != null ? Number(sd.d.limits.items_left) : null;
+      if (n) n.textContent = k > 0 ? sdK().fLinesCount(k, left) : '';
+    });
+    dl.open(ov, {
+      focus: kind === 'add' ? ov.querySelector('#sd-lines') : kind === 'unused' ? ov.querySelector('#sd-m-restore') : ov.querySelector('#sd-nm'),
+      isDirty: function () {
+        if (S.sdDlg !== st || st.kind === 'unused') return false;
+        if (st.cf) sdDropCf(ov, false);   // 옮기기 확인이 떠 있을 때 Esc = 닫기 확인 하나만(공통 상자)
+        return JSON.stringify(sdForm(ov)) !== st.initial;
+      },
+      onClose: function () {
+        if (S.sdDlg === st) S.sdDlg = null;
+        const cur = sdNow();
+        if (cur) cur.openItem = 0;
+        const r = sdRowEl(st.id);
+        if (r) r.classList.remove('is-open');
+        ov.remove();
+      },
+      restoreFallback: function () { return (st.id && sdRowEl(st.id)) || el('pp-case').querySelector('[data-act="sd-add"]') || el('pp-case-title'); },
+    });
+  }
+  // 창 맨 위 오류 줄·칸 아래 오류
+  function sdDlgErr(ov, text) { const n = ov.querySelector('#sd-err'); if (n) n.textContent = text || ''; }
+  function sdCloseDlg(ov) { if (root.dlg) root.dlg.close(ov, { restore: false }); }
+  // 저장 실패 처리: where 'line'이면 창을 닫고 상태 줄로, 'field'면 칸 아래(추가 창), 'dlg'면 창 맨 위. info = pt.sdError 결과.
+  function sdFail(sd, st, ov, info, refocus) {
+    const open = S.sdDlg === st && ov.isConnected;
+    if (open) { st.saving = false; sdSaving(ov, false); }
+    if (info.where === 'line' || info.after === 'closeReload' || !open) {
+      if (open) sdCloseDlg(ov);
+      sdSay(sd, info.text, true);
+      sdFollow(sd, info, refocus);
+      return;
+    }
+    if (info.where === 'field' && ov.querySelector('#sd-lines')) root.dlg.invalid(ov.querySelector('#sd-lines'), info.text, { focus: true });
+    else sdDlgErr(ov, info.text);
+    if (info.rev > 0) st.rev = info.rev;   // 덮어쓰려면 다시 [저장] — 새 판 번호로
+    if (info.after === 'reload') loadSd(sd);
+  }
+  function sdSave(ov) {
+    const sd = sdNow(), st = S.sdDlg, pt = root.preptask, dl = root.dlg, K = sdK();
+    if (!sd || !st || st.saving || (st.kind !== 'edit' && st.kind !== 'add')) return;
+    const f = sdForm(ov);
+    sdDlgErr(ov, '');
+    if (st.kind === 'add' && !f.lines.trim()) { dl.invalid(ov.querySelector('#sd-lines'), K.fLinesEmpty, { focus: true }); return; }
+    if (st.kind === 'edit' && !f.nm.trim()) { dl.invalid(ov.querySelector('#sd-nm'), K.fNameEmpty, { focus: true }); return; }
+    if (f.kind === 'NA' && !f.na) { dl.invalid(ov.querySelector('#sd-na'), K.fNaEmpty, { focus: true }); return; }
+    st.saving = true; sdSaving(ov, true);
+    const common = { kind_cd: f.kind, memo: f.memo.trim() || null };
+    if (st.kind === 'edit' && st.copies != null && f.cnt === st.cnt0) common.copies = st.copies;   // 부수를 고치지 않았으면 '부수 변경'으로 기록되지 않게
+    else common.copies_text = f.cnt.trim() || null;
+    if (f.kind === 'NA') common.na_reason_cd = f.na;
+    if (st.kind === 'add') {
+      const body = Object.assign({ lines: f.lines }, common);
+      if (f.grp) body.group_name = f.grp;
+      req('POST', sdUrl(sd.bid, '/items'), body, ui('prep_detail', 'sd_add')).then(function (res) {
+        if (S.sd !== sd) return;
+        const added = Array.isArray(res && res.added) ? res.added : [];
+        if (S.sdDlg === st) sdCloseDlg(ov);
+        sdSay(sd, K.okAdd(added.length), false);
+        loadSd(sd, { refocus: added[0] && sdId(added[0].item_id) ? 'tr.sd-row[data-item="' + sdId(added[0].item_id) + '"]' : '[data-act="sd-add"]' });
+      }).catch(function (e) {
+        if (S.sd !== sd) return;
+        if (e && e.status === 401) { paintGate({ text: T.login }); return; }
+        sdFail(sd, st, ov, pt.sdError('add', e && e.status, e && e.detail, {}), '[data-act="sd-add"]');
+      });
+      return;
+    }
+    const body = Object.assign({ base_rev: st.rev, name: f.nm.trim() }, common);
+    const rowSel = 'tr.sd-row[data-item="' + sdId(st.id) + '"]';
+    req('PUT', sdUrl(sd.bid, '/items/' + sdId(st.id)), body, ui('prep_detail', 'sd_edit')).then(function (res) {
+      if (S.sd !== sd) return;
+      const nm = str(res && res.item && res.item.name) || f.nm.trim();
+      const renamedUnchecked = nm !== st.name && st.checked;
+      if (S.sdDlg === st) sdCloseDlg(ov);
+      sdSay(sd, K.okEdit(nm, renamedUnchecked), false);
+      loadSd(sd, { refocus: rowSel });
+    }).catch(function (e) {
+      if (S.sd !== sd) return;
+      if (e && e.status === 401) { paintGate({ text: T.login }); return; }
+      sdFail(sd, st, ov, pt.sdError('edit', e && e.status, e && e.detail, { name: st.name }), rowSel);
+    });
+  }
+  // [미사용으로] — 고친 내용이 있으면 먼저 .dlg-cf로 묻는다(첫 커서는 [계속 작성]).
+  function sdAskUnuse(ov) {
+    const st = S.sdDlg;
+    if (!st || st.saving || st.cf) return;
+    if (JSON.stringify(sdForm(ov)) === st.initial) { sdMove(ov, true); return; }
+    const K = sdK(), note = ov.querySelector('.dlg-note');
+    const cf = document.createElement('div'); cf.className = 'dlg-cf'; cf.id = 'sd-cf'; cf.setAttribute('role', 'group'); cf.setAttribute('aria-labelledby', 'sd-cf-t');
+    const p = document.createElement('p'); p.id = 'sd-cf-t'; p.textContent = K.cfUnuse;
+    const row = document.createElement('div'); row.className = 'dlg-cf-row';
+    const go = document.createElement('button'); go.type = 'button'; go.id = 'sd-cf-go'; go.className = 'dlg-danger'; go.textContent = K.cfGo;
+    const keep = document.createElement('button'); keep.type = 'button'; keep.id = 'sd-cf-keep'; keep.className = 'dlg-go'; keep.textContent = K.cfKeep;
+    row.appendChild(go); row.appendChild(keep); cf.appendChild(p); cf.appendChild(row);
+    note.insertBefore(cf, note.firstChild);
+    Array.prototype.forEach.call(ov.querySelectorAll('.dlg-acts button'), function (b) { b.dataset.sdWas = b.disabled ? '1' : '0'; b.disabled = true; });
+    st.cf = true;
+    keep.focus();
+  }
+  function sdDropCf(ov, refocus) {
+    const st = S.sdDlg, cf = ov.querySelector('#sd-cf');
+    if (cf) cf.remove();
+    Array.prototype.forEach.call(ov.querySelectorAll('.dlg-acts button'), function (b) {
+      if (b.dataset.sdWas !== undefined) { b.disabled = b.dataset.sdWas === '1'; delete b.dataset.sdWas; }
+    });
+    if (st) st.cf = false;
+    if (refocus) { const f = ov.querySelector('#sd-nm') || ov.querySelector('#sd-m-unuse'); if (f) f.focus(); }
+  }
+  // 미사용으로(unuse=true)·준비 서류로 올리기(false) — base_rev만 보낸다. 고친 내용은 저장하지 않는다.
+  function sdMove(ov, unuse) {
+    const sd = sdNow(), st = S.sdDlg, pt = root.preptask, K = sdK();
+    if (!sd || !st || st.saving) return;
+    const id = sdId(st.id);
+    if (!id) return;
+    st.saving = true; sdSaving(ov, true); sdDlgErr(ov, '');
+    const after = unuse ? sdAfterRemoveSel(id) : 'tr.sd-row[data-item="' + id + '"]';   // 창이 열린 동안 표는 그대로라 지금 이웃을 골라 둔다
+    const op = unuse ? 'unuse' : 'restore';
+    req('POST', sdUrl(sd.bid, '/items/' + id + '/' + op), { base_rev: st.rev }, ui('prep_detail', unuse ? 'sd_unuse' : 'sd_restore')).then(function () {
+      if (S.sd !== sd) return;
+      if (S.sdDlg === st) sdCloseDlg(ov);
+      sdSay(sd, unuse ? K.okUnuse(st.name) : K.okRestore(st.name), false);
+      loadSd(sd, { refocus: after });
+    }).catch(function (e) {
+      if (S.sd !== sd) return;
+      if (e && e.status === 401) { paintGate({ text: T.login }); return; }
+      sdFail(sd, st, ov, pt.sdError(op, e && e.status, e && e.detail, { name: st.name }), 'tr.sd-row[data-item="' + id + '"]');   // 실패하면(409 STALE 등) 포커스는 그 줄(규격 5-1)
+    });
+  }
+
   // ── 입찰 없음 알림 팝업(NEXT 98-1, design 11-19 6장) ──
   // 열림: 건을 연 뒤 상세가 도착했을 때 한 번. 닫힘: Esc·바깥 클릭(기록 없이 상세에 머묾), [공고 상태 보기]·[제안 확정 취소…]/[제안 중단…](기록 없음), [계속 작성](기록).
   let nbInert = [];
@@ -2738,6 +3151,10 @@
         return;
       }
       case 'script-open': onScriptOpen(); return;
+      case 'sd-import': if (t.getAttribute('aria-disabled') !== 'true' && sdNow()) sdImport(sdNow(), 'MANUAL', t.getAttribute('data-where') || ''); return;
+      case 'sd-add': if (t.getAttribute('aria-disabled') !== 'true') sdOpenDlg('add', '', t); return;
+      case 'sd-orig': onSdOrig(t); return;
+      case 'sd-gomark': onSdGoMark(); return;
       case 'board-sched': onBoardResult(true); return;
       case 'board-result': onBoardResult(false); return;
       case 'upload': onUploadPick(t.getAttribute('data-kind')); return;
@@ -2784,6 +3201,7 @@
   function onChange(e) {
     const t = e.target;
     if (t && t.id === 'pp-file') { onFileChosen(); return; }
+    if (t && t.getAttribute && t.getAttribute('data-act') === 'sd-check') { onSdCheck(t); return; }   // 제출서류 '준비됨' 체크칸
     if (t && t.id === 'ts-res-cd') { const ag = el('ts-res-agenda'); if (ag) ag.disabled = str(t.value) === 'SCHEDULED'; return; }   // 안건 번호는 가결·부결일 때만
     const emp = t && t.getAttribute ? t.getAttribute('data-emp') : null;
     if (!emp || !S.modal || S.modal.kind !== 'open' || !t.closest('#pp-open-picks')) return;
@@ -2825,6 +3243,11 @@
     r.addEventListener('input', onInput);
     r.addEventListener('change', onChange);
     r.addEventListener('keydown', onStepKey);
+    // 제출서류 표: 줄을 두 번 누르거나 Enter = 창(동작 칸 없음). 위임 하나씩.
+    r.addEventListener('dblclick', onSdDbl);
+    r.addEventListener('mousedown', onSdDown);
+    r.addEventListener('keydown', onSdKey);
+    r.addEventListener('toggle', onSdToggle, true);   // <details>의 toggle은 거품이 일지 않아 잡아서 받는다
     // 파일 고르는 숨은 입력 — 보이는 <button>이 .click()한다(display:none 입력을 label로 감싸지 않는다).
     const inp = document.createElement('input');
     inp.type = 'file';

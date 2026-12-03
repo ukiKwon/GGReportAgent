@@ -11,6 +11,8 @@
   const logic = isNode ? require('./logic.js') : root.logic;
   const pb = isNode ? require('./prepboard.js') : root.prepboard;
   const prep = isNode ? require('./prep.js') : root.prep;
+  const te = isNode ? require('./tblempty.js') : root.tblEmpty;
+  const errtext = isNode ? require('./errtext.js') : root.errtext;
 
   function esc(s) { return logic.esc(s == null ? '' : s); }
   function str(v) { return v == null ? '' : String(v); }
@@ -108,7 +110,7 @@
       profit: '수익성 분석표를 올린 뒤 [확정본으로 지정]을 누르면 완료로 표시됩니다. 올리기만 해서는 완료되지 않습니다.',
       manual: '담당 영업이 아래에서 \'완료\'를 고르면 완료로 표시됩니다(해당 없으면 \'대상 아님\'). 고르는 즉시 저장되고 제안 준비 현황 표에도 보입니다.',
       result: '담당 영업이 아래에서 \'선정\'이나 \'탈락\'을 고르면 완료로 표시됩니다(해당 없으면 \'대상 아님\'). 고르는 즉시 저장되고 제안 준비 현황 표에도 보입니다.',
-      submitDocsTail: ' 아래 준비 과제는 완료 표시에 영향이 없습니다.',
+      submitDocs: '담당 영업이 아래 \'완료 체크\'에서 \'완료\'를 고르면 완료로 표시됩니다(해당 없으면 \'대상 아님\'). 서류 목록의 체크는 \'필수 n/m\' 숫자만 바꾸고 완료 표시는 바꾸지 않습니다.',
       board: function (subs) {
         return '이사회 자료가 확정되고, 아래 \'부서별 확인\' ' + subs.length + '칸(' + subs.map(function (x) { return x.label; }).join(', ') + ')을 모두 \'완료\'나 \'대상 아님\'으로 고르면 완료로 표시됩니다. 일정·결과, 추가 자료, 발표 대본, 결과 문서는 완료 표시와 상관없습니다.';
       },
@@ -1244,7 +1246,7 @@
       case 'PROFIT': return C.profit;
       case 'BOARD_DOC': return C.board(s.subs || []);
       case 'PROPOSAL': return C.proposal;
-      case 'SUBMIT_DOCS': return C.manual + C.submitDocsTail;
+      case 'SUBMIT_DOCS': return C.submitDocs;
       case 'RESULT': return C.result;
       default: break;
     }
@@ -1280,6 +1282,522 @@
     const dl = function (dt, dd) { return '<dl class="ts-facts"><div><dt>' + esc(dt) + '</dt><dd>' + dd + '</dd></div>' + agDiv + '</dl>'; };
     if (date) return dl(res ? T.dateHeld : T.dateSched, '<span class="m">' + esc(date) + '</span>');
     return dl(T.dateHeld, esc(T.dateNone)) + note(b.canResult === true ? T.dateNoneNote : T.schedView);
+  };
+
+  // ════════════════════════════════════════════════════════════════
+  // 제출서류 단계(id SUBMIT_DOCS) — design-reviewer 2026-12-03_0018_a90671f8 (시안 C + D2 합본), 서버 PrepSubmitDocService.list()/snap().
+  // 단계 번호는 문구·코드에 쓰지 않는다(단계 id·이름만). 공고에서 온 모든 글(이름·부수·비고·서식·묶음·원문 줄·안내·파일 이름)은 esc()로만 넣는다.
+  // 이 아래는 순수 함수다(노드 시험 대상). 요청·창·키보드는 prep.js가 맡는다.
+  // ════════════════════════════════════════════════════════════════
+  function stepName(id) { const s = pt.STEPS.filter(function (x) { return x.id === id; })[0]; return s ? s.label : ''; }
+  function fileRef(name) { return name ? '공고 파일 \'' + name + '\'' : '공고 파일'; }
+  function arr(v) { return Array.isArray(v) ? v : []; }
+  function bn(text) {   // 숫자만 굵게(이름·파일이 든 글에는 쓰지 않는다). 이스케이프 문자(&#39; 등)의 숫자는 건드리지 않는다
+    return esc(text).replace(/&#\d+;|\d+/g, function (s) { return s.charAt(0) === '&' ? s : '<b>' + s + '</b>'; });
+  }
+  const SD_FAIL_VIEW = '아직 제출서류 목록이 없습니다. 공고 파일을 읽을 수 없어 담당 영업이 직접 적습니다.';
+  T.sd = {
+    secList: '제출서류 목록', secMark: '완료 체크', noGroup: '묶음 없음',
+    importGo: '공고문에서 가져오기', importAgain: '공고문에서 다시 가져오기', importing: '가져오는 중…', add: '서류 추가',
+    loading: '제출서류 목록을 불러오는 중…',
+    loadErr: '제출서류 목록을 불러오지 못했습니다. 서버에 연결되지 않았습니다. 잠시 뒤 이 단계를 다시 여세요.',
+    noView: '이 건의 제출서류 목록을 볼 권한이 없습니다.',
+    later: '담당자 지정이 끝나면 제출서류 목록을 만들 수 있습니다.',
+    cols: ['번호', '준비됨', '서류 이름', '부수', '구분'],
+    cue: '두 번 눌러 수정', cueUnused: '두 번 눌러 되돌리기',
+    hint: '줄을 두 번 누르면 수정 창이 열립니다(키보드는 줄로 옮겨 Enter). 필요 없는 서류는 창에서 [미사용으로]를 누르세요.',
+    noUpload: '이 화면에는 파일을 올리지 않습니다.',
+    noUploadView: '이 화면에는 파일을 올리지 않습니다. 목록과 체크는 이 건의 담당 영업이 합니다.',
+    roEnded: '끝난 건이라 서류 목록을 고치지 않습니다.',
+    roState: '담당자 지정이 끝나 사전준비가 진행 중일 때 서류 목록을 고칠 수 있습니다.',
+    full: function (max) { return '서류가 ' + max + '개라 더 추가할 수 없습니다. 쓰지 않는 서류는 [미사용으로] 옮겨도 ' + max + '개에 그대로 들어갑니다.'; },
+    reqSum: function (m, n) { return '필수 ' + m + '개 중 ' + n + '개 준비됨'; },
+    reqAll: function (m) { return '필수 ' + m + '개 모두 준비됨'; },
+    goMark: '완료 체크로 가기',
+    markByOwner: '완료 표시는 담당 영업이 합니다.',
+    warnMarked: function (k) { return '완료로 표시됐지만 필수 서류 ' + k + '개가 아직 체크되지 않았습니다.'; },
+    reqNone: '필수로 정한 서류가 없어 제안 준비 현황 표에는 숫자가 나오지 않습니다.',
+    subSum: function (o) {
+      const p = [];
+      if (o.optTotal > 0) p.push('선택 ' + o.optTotal + '개 중 ' + o.optReady + '개 준비됨');
+      if (o.na > 0) p.push('해당 없음 ' + o.na + '개');
+      if (o.unused > 0) p.push('미사용 ' + o.unused + '개');
+      return p.length ? p.join(', ') + ' (숫자에 넣지 않음)' : '';
+    },
+    grpSum: function (m, n) { return '필수 ' + m + '개 중 ' + n + '개'; },
+    grpAll: function (m) { return '필수 ' + m + '개 모두 준비됨'; },
+    grpNone: '필수 서류 없음',
+    srcDone: function (when, file, page, n, g, same) {
+      return (when ? when + '에 ' : '') + fileRef(file) + (page ? ' (p.' + page + ')' : '') + '에서 서류 ' + n + '개를 가져왔습니다.' + (g > 0 ? ' 묶음 ' + g + '개로 나눴습니다.' : '') + (same > 0 ? ' 이름이 같은 ' + same + '개는 건너뛰었습니다.' : '');
+    },
+    srcHave: function (file, edit) {
+      return edit ? fileRef(file) + '이 있습니다. [공고문에서 가져오기]를 누르면 제출서류 부분을 읽어 목록을 만듭니다.' : fileRef(file) + '이 있습니다. 목록은 이 건의 담당 영업이 만듭니다.';
+    },
+    srcReading: function (file) { return fileRef(file) + '을 읽는 중…'; },
+    newB: '새 공고 있음',
+    newEdit: function (file) { return (file ? fileRef(file) + '가 새로 올라왔습니다.' : '새 공고 파일이 올라왔습니다.') + ' [공고문에서 다시 가져오기]를 누르면 새 서류만 목록에 더합니다. 지금 목록과 체크·사유는 바뀌지 않습니다.'; },
+    newView: function (file) { return (file ? fileRef(file) + '가 새로 올라왔습니다.' : '새 공고 파일이 올라왔습니다.') + ' 목록은 이 건의 담당 영업이 다시 가져옵니다.'; },
+    caution: '공고문 주의 문구', refB: '공고문 안내', refNote: '(서류로 넣지 않음)',
+    refEdit: '공고문이 다른 문서에서 정하는 서류가 있다고 적고 있습니다. 그 문서를 보고 필요한 서류를 [서류 추가]로 적으세요.',
+    refView: '공고문이 다른 문서에서 정하는 서류가 있다고 적고 있습니다. 그 문서의 서류는 이 건의 담당 영업이 목록에 더합니다.',
+    from: function (file, grp, page) { return '출처: ' + fileRef(file) + ', 제출서류 표 \'' + grp + '\' 칸' + (page ? ' (p.' + page + ')' : ''); },
+    origShow: function (n) { return n == null ? '원문 보기' : '원문 ' + n + '줄 보기'; },
+    origHide: function (n) { return n == null ? '원문 접기' : '원문 ' + n + '줄 접기'; },
+    origLoading: '원문을 불러오는 중…',
+    origErr: '원문을 불러오지 못했습니다. 잠시 뒤 다시 누르세요.',
+    origLabel: function (g) { return g + ' 묶음 원문'; },
+    toItem: function (pos) { return pos + '번'; },
+    toItemTail: ' 서류', toUnusedTail: ' (미사용)',
+    toRole: { GROUP: '묶음 제목', FORM: '서식', MEMO: '비고', CAUTION: '주의 문구', REF: '안내', PARENT: '하위 서류의 윗줄', OTHER: '서류 아님', PII: '표시 안 함' },
+    toSkipped: '건너뜀(같은 이름)', textHidden: '(개인정보로 보여 표시하지 않음)',
+    kindReq: '필수', kindOpt: '선택', kindNa: '해당 없음', naNone: '사유 미입력',
+    stReady: '준비됨', stNot: '준비 전',
+    metaMemo: function (v) { return '비고: ' + v; }, metaForm: function (v) { return '서식: ' + v; }, metaManual: '직접 추가', metaFrom: function (v) { return '원래 묶음: ' + v; },
+    unusedSum: function (k) { return '미사용 서류 ' + k + '개'; },
+    unusedHintEdit: '[미사용으로] 옮긴 서류입니다. 숫자에 넣지 않고, 공고문에서 다시 가져와도 또 들어오지 않습니다. 줄을 두 번 누르면 준비 서류로 되돌릴 수 있습니다.',
+    unusedHintView: '[미사용으로] 옮긴 서류입니다. 숫자에 넣지 않고, 공고문에서 다시 가져와도 또 들어오지 않습니다.',
+    srOff: ' (해당 없음이라 체크하지 않음)', srUnused: ' (미사용 서류)',
+    capGrp: function (g, txt) { return g + ' 묶음 서류 (' + txt + ')'; },
+    capAll: function (txt) { return '제출서류 목록 (' + txt + ')'; },
+    capEmpty: '제출서류 목록 (비어 있음)', capUnused: '미사용 서류',
+    emptyUnused: '준비 서류가 없습니다. 아래 \'미사용 서류\'에서 다시 올릴 수 있습니다.',
+    emptyEdit: '서류 목록이 비어 있습니다. [서류 추가]로 적으세요. 여러 줄을 한 번에 붙여 넣을 수 있습니다.',
+    emptyView: '아직 제출서류 목록이 없습니다. 목록은 이 건의 담당 영업이 만듭니다.',
+    // 못 가져온 사유(서버 import.last_run.result·import.reason_now) → 담당·보기만 문장
+    fail: function (code, file, edit) {
+      const f = fileRef(file);
+      switch (code) {
+        case 'NO_NOTICE': return edit
+          ? '공고 파일로 올린 문서가 없어 제출서류를 가져올 수 없습니다. \'' + stepName('NOTICE_CHECK') + '\' 단계에서 공고문을 올리거나 [서류 추가]로 직접 적으세요. 여러 줄을 한 번에 붙여 넣을 수 있습니다.'
+          : '아직 제출서류 목록이 없습니다. 공고 파일이 올라오면 이 건의 담당 영업이 목록을 만듭니다.';
+        case 'PII_UNCHECKED': return edit
+          ? f + '의 개인정보 검사가 끝나지 않아 아직 읽지 않았습니다. 검사가 끝나면 [공고문에서 가져오기]를 다시 누르세요. 그동안 [서류 추가]로 적을 수 있습니다.'
+          : '아직 제출서류 목록이 없습니다. 공고 파일의 개인정보 검사가 끝나면 담당 영업이 목록을 만듭니다.';
+        case 'NO_TEXT_PDF': return edit
+          ? f + '에서 글자를 꺼낼 수 없습니다(스캔본이거나 글꼴이 그림으로 들어간 PDF). 같은 공고의 hwpx·docx 파일을 올리거나 [서류 추가]로 적으세요.'
+          : SD_FAIL_VIEW;
+        case 'NO_SECTION': return edit
+          ? f + '에서 \'제출서류\'나 \'구비서류\' 제목을 찾지 못했습니다. 공고문의 제출서류 부분을 보고 [서류 추가]로 적으세요. 여러 줄을 한 번에 붙여 넣을 수 있습니다.'
+          : SD_FAIL_VIEW;
+        default: return edit   // READ_FAILED·모르는 코드 — 서버는 hwp를 읽지 않는다(hwpx·docx·pdf만)
+          ? f + '을 읽지 못했습니다(hwp 파일이거나 열 수 없는 파일). 같은 공고의 hwpx·pdf 파일을 올리거나 [서류 추가]로 적으세요.'
+          : SD_FAIL_VIEW;
+      }
+    },
+    reFail: '공고문에서 다시 가져오지 못했습니다. ',
+    okImport: function (n, same, pii) { return n > 0 ? '서류 ' + n + '개를 더했습니다.' + (same > 0 ? ' 이미 목록에 있는 ' + same + '개는 건너뛰었습니다.' : '') + (pii > 0 ? ' 개인정보로 보여 넣지 않은 서류가 ' + pii + '개 있습니다.' : '') : '새로 더할 서류가 없습니다. 공고의 서류가 모두 목록(미사용 포함)에 있습니다.' + (pii > 0 ? ' 개인정보로 보여 넣지 않은 서류가 ' + pii + '개 있습니다.' : ''); },
+    okLimit: function (n, k) { return '서류가 50개를 넘어 ' + n + '개만 더했습니다. 나머지 ' + k + '개는 공고 원문을 보고 필요한 것만 [서류 추가]로 적으세요.'; },
+    okAdd: function (k) { return '서류 ' + k + '개를 추가했습니다.'; },
+    okEdit: function (nm, renamed) { return renamed ? '\'' + nm + '\'으로 바꿨습니다. 이름이 바뀌어 \'준비됨\' 체크가 풀렸습니다.' : '\'' + nm + '\'을 수정했습니다.'; },
+    okUnuse: function (nm) { return '\'' + nm + '\'을 미사용 서류로 옮겼습니다. 목록 아래 \'미사용 서류\'에서 다시 올릴 수 있습니다.'; },
+    okRestore: function (nm) { return '\'' + nm + '\'을 준비 서류로 다시 올렸습니다.'; },
+    listFail: '최신 목록을 불러오지 못했습니다. 잠시 뒤 이 단계를 다시 여세요.',
+    // 창
+    dlgEditTitle: '제출서류 수정', dlgUnusedTitle: '미사용 서류', dlgAddTitle: '제출서류 추가',
+    btnClose: '닫기', btnCancel: '취소', btnSave: '저장', btnSaving: '저장하는 중…', btnUnuse: '미사용으로', btnRestore: '준비 서류로 올리기',
+    cfUnuse: '고친 내용은 저장하지 않고 미사용으로 옮깁니다.', cfGo: '저장하지 않고 옮기기', cfKeep: '계속 작성',
+    fName: '서류 이름', fNameHelp: '이름을 바꾸면 \'준비됨\' 체크가 풀립니다. 바뀐 서류를 다시 확인한 뒤 체크하세요.',
+    fNameEmpty: '서류 이름을 적으세요.',
+    fGroup: '묶음', fCopies: '부수', fCopiesPh: '예) 각 1부, 13부(원본 1, 사본 12)', fCopiesHelp: '공고문에 적힌 대로 적습니다. 비워 두면 표에 \'—\'로 보입니다.',
+    fKind: '구분', fNa: '해당 없음 사유', fNaPick: '사유를 고르세요', fNaEmpty: '해당 없음 사유를 고르세요.',
+    fMemo: '비고', fMemoPh: '예) 대리인 접수 시, 최근 3개월 이내 발행', fMemoHelp: '조건이 붙은 서류는 \'필수\'로 두고 조건을 여기에 적습니다. 해당이 없으면 구분을 \'해당 없음\'으로 바꾸세요.',
+    fForm: '서식',
+    fLines: '서류 이름', fLinesPh: '예)\n사업자등록증 사본\n법인 인감증명서\n사용인감계',
+    fLinesHelp: '한 줄에 서류 하나씩 적습니다. 공고문에서 여러 줄을 복사해 붙여 넣어도 됩니다. 줄 앞 번호(1. ① 가. -)는 떼고 저장합니다.',
+    fLinesCount: function (k, left) { return '서류 ' + k + '개를 추가합니다.' + (left != null ? ' 더 적을 수 있는 서류는 ' + left + '개입니다.' : ''); },
+    fLinesEmpty: '서류 이름을 적으세요.',
+    fromRo: function (file, page) { return file ? '가져온 곳: ' + fileRef(file) + (page ? ' (p.' + page + ')' : '') : '가져온 곳: 공고 파일'; },
+    fromManual: '가져온 곳: 직접 추가',
+    restoreNote: '되돌리면 원래 묶음의 원래 자리로 돌아가고, 체크는 옮기기 전과 같습니다.',
+    kvName: '서류 이름', kvGroup: '원래 묶음', kvCopies: '부수', kvKind: '구분', kvMemo: '비고', kvForm: '서식', kvFrom: '가져온 곳',
+  };
+
+  // 구분 칸 글자(표·창이 함께 쓴다). 사유가 코드는 있는데 이름이 없으면 '해당 없음'만.
+  function sdKindText(it) {
+    const k = str(it && it.kind_cd);
+    if (k === 'REQ') return T.sd.kindReq;
+    if (k === 'OPT') return T.sd.kindOpt;
+    const nm = str(it && it.na_reason_name).trim();
+    if (str(it && it.na_reason_cd)) return nm ? T.sd.kindNa + ' · ' + nm : T.sd.kindNa;
+    return T.sd.kindNa + ' · ' + T.sd.naNone;
+  }
+  function sdReq(list) {
+    let m = 0, n = 0;
+    list.forEach(function (it) { if (str(it.kind_cd) === 'REQ') { m += 1; if (str(it.status) === 'READY') n += 1; } });
+    return { m: m, n: n };
+  }
+  // 서버 list 응답 → 그리기 모델. 필드 이름은 PrepSubmitDocService.snap()·importBlock() 그대로.
+  pt.sdModel = function (d) {
+    const x = d && typeof d === 'object' ? d : {};
+    const items = arr(x.items), unused = arr(x.unused_items);
+    const imp = x.import && typeof x.import === 'object' ? x.import : {};
+    const sm = x.summary && typeof x.summary === 'object' ? x.summary : {};
+    const lim = x.limits && typeof x.limits === 'object' ? x.limits : {};
+    const all = items.concat(unused);
+    const order = [], by = new Map();
+    items.forEach(function (it) {
+      const k = str(it.group_name).trim();
+      if (!by.has(k)) { by.set(k, []); order.push(k); }
+      by.get(k).push(it);
+    });
+    const hasGroups = order.some(function (k) { return k !== ''; });
+    const groups = hasGroups
+      ? order.map(function (k, i) { return { n: i + 1, key: k, title: k || T.sd.noGroup, items: by.get(k), req: sdReq(by.get(k)) }; })
+      : (items.length ? [{ n: 1, key: '', title: '', items: items, req: sdReq(items) }] : []);
+    const extract = all.filter(function (it) { return str(it.src_cd) === 'EXTRACT'; });
+    let runId = 0;
+    extract.forEach(function (it) { const r = Number(it.src_run_id); if (r > runId) runId = r; });
+    const all0 = sdReq(items);
+    return { canEdit: x.can_edit === true, editBlock: str(x.edit_block), items: items, unused: unused, all: all, imp: imp, sm: sm, lim: lim,
+      groups: groups, hasGroups: hasGroups, extract: extract, runId: runId, naReasons: arr(x.na_reasons),
+      req: { m: sm.req_total != null ? Number(sm.req_total) || 0 : all0.m, n: sm.req_ready != null ? Number(sm.req_ready) || 0 : all0.n } };
+  };
+  // 공고 파일 이름 — import.source_files({attach_id → 이름})에서. 모르면 ''.
+  pt.sdFileName = function (imp, id) {
+    const f = imp && imp.source_files && typeof imp.source_files === 'object' && id != null ? imp.source_files[String(id)] : '';
+    return str(f);
+  };
+  function sdNewestFile(imp) {   // 가장 번호가 큰 공고 파일 이름
+    const f = imp && imp.source_files && typeof imp.source_files === 'object' ? imp.source_files : {};
+    let best = -1;
+    Object.keys(f).forEach(function (k) { const n = Number(k); if (n > best) best = n; });
+    return best < 0 ? '' : str(f[String(best)]);
+  }
+  // 못 가져온 사유 코드 — 마지막 가져오기가 실패했거나 공고가 없을 때. ''이면 사유 없음.
+  pt.sdFailCode = function (imp) {
+    const i = imp || {}, lr = i.last_run && typeof i.last_run === 'object' ? i.last_run : null;
+    if (str(i.reason_now)) return str(i.reason_now);
+    return lr && str(lr.result) && str(lr.result) !== 'OK' ? str(lr.result) : '';
+  };
+  // 원문 줄(GET …/import/{runId}/lines의 lines) → Map<묶음 이름, [{ text, role, to, cls }]>. 서버가 줄마다 서류 하나(item_id)만 단다.
+  // 서류가 없는 줄은 가장 가까운 앞의 묶음 제목(GROUP)이 연 묶음에 속한다. 첫 묶음 제목 앞 줄(TITLE 등)은 묶음에 넣지 않는다.
+  pt.sdOrigGroups = function (lines, all) {
+    const byId = new Map();
+    arr(all).forEach(function (it) { byId.set(Number(it.item_id), it); });
+    const ls = arr(lines).map(function (l) {
+      const it = l && l.item_id != null ? byId.get(Number(l.item_id)) : null;
+      return { l: l || {}, it: it || null, g: it ? str(it.group_name).trim() : null };
+    });
+    // 묶음 제목(GROUP) 줄이 자기 묶음을 연다 — 그 묶음은 뒤따르는 첫 서류의 묶음 이름(없으면 제목 글). 그 뒤 줄은 다음 GROUP 전까지 같은 묶음(서류 없는 줄 포함).
+    // 첫 GROUP 앞의 줄(TITLE 등)은 어느 묶음에도 넣지 않는다.
+    let cur = null, i, j;
+    for (i = 0; i < ls.length; i += 1) {
+      const o = ls[i];
+      if (str(o.l.role) === 'GROUP') {
+        let k = null;
+        for (j = i + 1; j < ls.length; j += 1) {
+          if (str(ls[j].l.role) === 'GROUP') break;
+          if (ls[j].it) { k = str(ls[j].it.group_name).trim(); break; }
+        }
+        cur = k !== null ? k : str(o.l.text).trim();
+        o.g = cur;
+      } else if (o.it) {
+        cur = str(o.it.group_name).trim();
+        o.g = cur;
+      } else {
+        o.g = cur;
+      }
+    }
+    const out = new Map(), All = [];
+    ls.forEach(function (o) {
+      if (o.g === null) return;
+      const role = str(o.l.role), text = o.l.text == null ? '' : str(o.l.text);
+      let to;
+      if (o.it) to = '<b>' + esc(T.sd.toItem(o.it.position)) + '</b>' + esc(o.it.unused === true ? T.sd.toUnusedTail : T.sd.toItemTail);
+      else if (role === 'ITEM') to = esc(T.sd.toSkipped);
+      else to = esc(T.sd.toRole[role] || T.sd.toRole.OTHER);
+      const row = { text: text || T.sd.textHidden, role: role, to: to, cls: role === 'GROUP' ? 'is-h' : o.it ? '' : 'is-aux' };
+      if (!out.has(o.g)) out.set(o.g, []);
+      out.get(o.g).push(row);
+      All.push(row);
+    });
+    out.set('\u0000all', All);   // 묶음이 없는 목록은 전체를 한 상자로
+    return out;
+  };
+  pt.sdLater = function (view) { return pb.PRE_OPEN_STATES.indexOf(str(view && view.state_cd)) >= 0; };
+
+  function sdColsHtml() {
+    return '<colgroup><col class="c-no"><col class="c-ck"><col><col class="c-cnt"><col class="c-kind"></colgroup>';
+  }
+  function sdTheadHtml() {
+    return '<thead><tr>' + T.sd.cols.map(function (c) { return '<th scope="col">' + esc(c) + '</th>'; }).join('') + '</tr></thead>';
+  }
+  // 표 한 줄. o: { edit, busy, openId, imported, rowMark } — 보기만이면 .sd-row·tabindex·표시가 없다.
+  function sdRowHtml(it, o) {
+    const id = str(it.item_id), name = str(it.name);
+    const na = str(it.kind_cd) === 'NA', un = it.unused === true;
+    const busy = !!(o.busy && o.busy[id]);
+    const cls = (o.edit ? 'sd-row' : '') + (na || un ? ' is-na' : '') + (o.edit && str(o.openId) === id ? ' is-open' : '');
+    let ck;
+    if (un || na) {
+      ck = '<td><span aria-hidden="true">—</span><span class="sr-only">' + esc(un ? T.sd.srUnused : T.sd.srOff) + '</span></td>';
+    } else if (o.edit) {
+      ck = '<td class="sd-ckc"><label class="sd-ck"><input type="checkbox" data-act="sd-check" data-item="' + esc(id) + '"' + (it.checked === true ? ' checked' : '') +
+        (busy ? ' aria-disabled="true"' : '') + ' aria-label="' + esc(name + ' ' + T.sd.stReady) + '"></label></td>';
+    } else {
+      const ready = str(it.status) === 'READY';
+      const need = str(it.kind_cd) === 'REQ';
+      ck = '<td><span class="sd-st ' + (ready ? 'ok' : need ? 'miss' : 'off') + '">' + (ready ? pb.glyphSvg('done') : '') + esc(ready ? T.sd.stReady : T.sd.stNot) + '</span></td>';
+    }
+    const meta = [];
+    if (un && str(it.group_name).trim()) meta.push(T.sd.metaFrom(str(it.group_name).trim()));
+    if (str(it.memo).trim()) meta.push(T.sd.metaMemo(str(it.memo).trim()));
+    if (str(it.form_note).trim()) meta.push(T.sd.metaForm(str(it.form_note).trim()));
+    if (o.imported && str(it.src_cd) === 'MANUAL' && !un) meta.push(T.sd.metaManual);
+    const cue = o.edit ? '<span class="sd-cue" aria-hidden="true">' + esc(un ? T.sd.cueUnused : T.sd.cue) + '</span>' : '';
+    const kind = str(it.kind_cd);
+    const kindTd = kind === 'NA' && !str(it.na_reason_cd) ? '<td>' + esc(T.sd.kindNa + ' · ') + '<span class="is-warn">' + esc(T.sd.naNone) + '</span></td>'
+      : '<td' + (kind === 'REQ' ? ' class="sd-req"' : '') + '>' + esc(sdKindText(it)) + '</td>';
+    return '<tr' + (cls.trim() ? ' class="' + cls.trim() + '"' : '') + (o.edit ? ' tabindex="0"' : '') + ' data-item="' + esc(id) + '"' + (un ? ' data-unused="1"' : '') + (busy ? ' aria-busy="true"' : '') + '>' +
+      '<td class="sd-no">' + esc(str(it.position)) + '</td>' + ck +
+      '<th scope="row">' + esc(name) + cue + (meta.length ? '<span class="sd-meta">' + meta.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</span>' : '') + '</th>' +
+      '<td class="sd-cnt">' + esc(str(it.copies_text).trim() || '—') + '</td>' + kindTd + '</tr>';
+  }
+  function sdTableHtml(rows, o) {
+    return '<div class="sd-wrap"><table class="ad-table sd-tbl"' + (o.desc ? ' aria-describedby="' + o.desc + '"' : '') + '><caption class="sr-only">' + esc(o.caption) + '</caption>' +
+      sdColsHtml() + sdTheadHtml() + '<tbody>' + (rows.length ? rows.map(function (it) { return sdRowHtml(it, o); }).join('') : te.rowHtml(5)) + '</tbody></table></div>';
+  }
+  function sdGlyphText(txt, done) { return done ? pb.glyphSvg('done') + bn(txt) : bn(txt); }
+
+  // 단계 본문의 '제출서류 목록' 절 전체(.ts-sec.sd). sd = { state: 'loading'|'err'|'later'|'ok', status, d(list 응답), open{묶음번호:bool}, src{state,lines}, line, lineErr,
+  // importing, busy{item_id:true}, openItem, unusedOpen }. ctx = { marked(손 표시 DONE·NA·…), ended }. '완료 체크' 절은 호출하는 쪽(bodyHtml)이 잇는다.
+  pt.submitDocsHtml = function (sd, ctx) {
+    const x = ctx || {}, K = T.sd;
+    const box = function (inner) { return '<div class="ts-sec sd" data-step="SUBMIT_DOCS">' + inner + '</div>'; };
+    const headOnly = '<div class="sd-head"><h4 class="ts-sec-h" id="sd-h">' + esc(K.secList) + '</h4></div>';
+    if (sd && sd.state === 'later') return box(headOnly + note(K.later));
+    if (!sd || sd.state === 'loading') return box(headOnly + '<p class="ts-note" role="status">' + esc(K.loading) + '</p>');
+    if (sd.state === 'err') return box(headOnly + note(sd.status === 403 || sd.status === 404 ? K.noView : K.loadErr));
+    const mdl = pt.sdModel(sd.d), edit = mdl.canEdit, imp = mdl.imp;
+    const lr = imp.last_run && typeof imp.last_run === 'object' ? imp.last_run : null;
+    const busyImp = sd.importing === true;
+    const listed = mdl.items.length > 0;
+    const left = mdl.lim.items_left == null ? null : Number(mdl.lim.items_left);
+    const full = edit && ((left !== null && left <= 0) || (mdl.lim.rows_left != null && Number(mdl.lim.rows_left) <= 0));
+    const marked = str(x.marked);
+    const open = !!edit && (marked !== 'DONE' && marked !== 'NA');
+    const m = mdl.req.m, n = mdl.req.n;
+    // ① 머리: 제목 + 요약 + 단추
+    let sum = '';
+    if (listed && m >= 1) {
+      const all = n >= m;
+      sum = '<span class="sd-sum' + (all ? ' is-full' : '') + '"><span>' + sdGlyphText(all ? K.reqAll(m) : K.reqSum(m, n), all) + '</span>' +
+        '<span class="sd-pg" aria-hidden="true"><i style="width:' + Math.max(0, Math.min(100, Math.round(n * 100 / m))) + '%"></i></span>' +
+        (all && open ? '<button type="button" data-act="sd-gomark">' + esc(K.goMark) + '</button>' : '') +
+        (all && !edit && marked !== 'DONE' && marked !== 'NA' ? '<span class="ts-note">' + esc(K.markByOwner) + '</span>' : '') + '</span>';
+    }
+    const acts = edit ? '<div class="ts-acts"><button type="button" data-act="sd-import"' + (busyImp ? ' aria-disabled="true"' : '') + '>' +
+      esc(busyImp ? K.importing : lr ? K.importAgain : K.importGo) + '</button><button type="button" data-act="sd-add"' + (full ? ' aria-disabled="true"' : '') + '>' + esc(K.add) + '</button></div>' : '';
+    let h = '<div class="sd-head"><h4 class="ts-sec-h" id="sd-h">' + esc(K.secList) + '</h4>' + sum + acts + '</div>';
+    // ② 보조 숫자 · 부족 경고 · 필수 0개 · 50개 가득
+    if (listed && m === 0) h += '<p class="sd-sum2">' + esc(K.reqNone) + '</p>';
+    const sub = K.subSum({ optTotal: Number(mdl.sm.opt_total) || 0, optReady: Number(mdl.sm.opt_ready) || 0, na: Number(mdl.sm.na_total) || 0, unused: Number(mdl.sm.unused_total) || mdl.unused.length });
+    if (sub) h += '<p class="sd-sum2">' + esc(sub) + '</p>';
+    if (listed && marked === 'DONE' && m >= 1 && n < m) h += '<p class="sd-warn">' + esc(K.warnMarked(m - n)) + '</p>';
+    if (full) h += '<p class="sd-sum2">' + esc(K.full(Number(mdl.lim.max_items) || 50)) + '</p>';
+    // ③ 가져오기 상태 줄
+    const newest = sdNewestFile(imp);
+    const ex0 = mdl.extract[0];
+    if (busyImp) {
+      h += '<p class="sd-src" role="status">' + esc(K.srcReading(newest)) + '</p>';
+    } else if (mdl.extract.length > 0) {
+      const file = pt.sdFileName(imp, ex0.src_attach_id);
+      const page = !mdl.hasGroups && /\.pdf$/i.test(file) && Number(ex0.src_page) > 0 ? Number(ex0.src_page) : 0;
+      const when = lr && str(lr.result) === 'OK' && Number(lr.added) > 0 ? sdMmdd(lr.run_at) : '';
+      const gset = new Set();
+      mdl.extract.forEach(function (it) { if (str(it.group_name).trim()) gset.add(str(it.group_name).trim()); });
+      h += '<p class="sd-src">' + esc(K.srcDone(when, file, page, mdl.extract.length, gset.size, lr ? Number(lr.skipped_same) || 0 : 0)) + '</p>';
+    } else if (!lr && Number(imp.notice_count) > 0 && listed) {
+      h += '<p class="sd-src">' + esc(K.srcHave(newest, edit)) + '</p>';
+    }
+    // ④ 새 공고 알림
+    if (imp.new_notice === true) {
+      h += '<div class="sd-box is-new"><b>' + esc(K.newB) + '</b>' + esc(edit ? K.newEdit(newest) : K.newView(newest)) +
+        (edit ? '<div class="ts-acts"><button type="button" data-act="sd-import" data-where="new"' + (busyImp ? ' aria-disabled="true"' : '') + '>' + esc(busyImp ? K.importing : K.importAgain) + '</button></div>' : '') + '</div>';
+    }
+    // ⑤ 주의 문구
+    const notes = arr(imp.notes);
+    notes.forEach(function (k) {
+      if (k && str(k.kind) === 'CAUTION' && str(k.text).trim()) h += '<p class="sd-box"><b>' + esc(K.caution) + '</b><q>' + esc(str(k.text).trim()) + '</q></p>';
+    });
+    // ⑥ 안내 · ⑦ 파일 안내 · 읽기 이유 · ⑧ 상태 줄
+    if (edit && listed) h += '<p class="sd-hint" id="sd-hint">' + esc(K.hint) + '</p>';
+    h += '<p class="ts-note">' + esc(edit ? K.noUpload : K.noUploadView) + '</p>';
+    if (!edit) {
+      const why = x.ended ? K.roEnded : mdl.editBlock === 'STATE' ? K.roState : '';
+      if (why) h += note(why);
+    }
+    h += '<p class="st-line' + (sd.line && sd.lineErr ? ' st-err' : '') + '" id="sd-line" role="' + (sd.line && sd.lineErr ? 'alert' : 'status') + '">' + esc(sd.line || '') + '</p>';
+    const busy = sd.busy || {};
+    const rowO = { edit: edit, busy: busy, openId: sd.openItem, imported: mdl.extract.length > 0 };
+    // ⑨ 묶음 상자들 / 목록 0건
+    if (!listed) {
+      let msg;
+      const fc = pt.sdFailCode(imp);
+      if (fc) msg = K.fail(fc, pt.sdFileName(imp, lr && lr.attach_id) || (fc === 'NO_NOTICE' ? '' : newest), edit);
+      else if (!lr && Number(imp.notice_count) > 0) msg = K.srcHave(newest, edit);
+      else if (mdl.unused.length) msg = K.emptyUnused;
+      else msg = edit ? K.emptyEdit : K.emptyView;
+      h += '<div class="sd-wrap"><table class="ad-table sd-tbl"><caption class="sr-only">' + esc(K.capEmpty) + '</caption>' + sdColsHtml() + sdTheadHtml() +
+        '<tbody>' + te.rowHtml(5) + '</tbody></table></div>' + te.noteHtml(msg);
+    } else {
+      const srcOk = sd.src && sd.src.state === 'ok' ? pt.sdOrigGroups(sd.src.lines, mdl.all) : null;
+      const desc = edit ? 'sd-hint' : '';
+      mdl.groups.forEach(function (g) {
+        const q = g.req;
+        const capTxt = q.m ? K.reqSum(q.m, q.n) : K.grpNone;
+        const gsum = !q.m ? esc(K.grpNone) : q.n >= q.m ? pb.glyphSvg('done') + bn(K.grpAll(q.m)) : bn(K.grpSum(q.m, q.n));
+        const isOpen = !!(sd.open && sd.open[g.n]);
+        let btn = '', orig = '';
+        if (mdl.runId > 0) {
+          const rows = srcOk ? (srcOk.get(mdl.hasGroups ? g.key : '\u0000all') || []) : null;
+          const oid = 'sd-g' + g.n + '-o';
+          const label = isOpen ? K.origHide(rows ? rows.length : null) : K.origShow(rows ? rows.length : null);
+          const title = mdl.hasGroups ? g.title : K.secList;
+          if (isOpen && !(sd.src && sd.src.state === 'ok')) {
+            const err = sd.src && sd.src.state === 'err';
+            orig = '<p class="sd-from" id="' + oid + '" role="' + (err ? 'alert' : 'status') + '">' + esc(err ? K.origErr : K.origLoading) + '</p>';
+          } else if (rows) {
+            orig = '<ol class="sd-orig" id="' + oid + '" aria-label="' + esc(K.origLabel(title)) + '"' + (isOpen ? '' : ' hidden') + '>' + rows.map(function (r) {
+              return '<li' + (r.cls ? ' class="' + r.cls + '"' : '') + '><span>' + esc(r.text) + '</span><span class="sd-to">' + r.to + '</span></li>';
+            }).join('') + '</ol>';
+          }
+          btn = '<button type="button" class="sd-orig-btn" data-act="sd-orig" data-grp="' + g.n + '" aria-expanded="' + (isOpen ? 'true' : 'false') + '"' + (orig ? ' aria-controls="' + oid + '"' : '') +
+            (sd.src && sd.src.state === 'loading' ? ' aria-disabled="true"' : '') + '><span>' + esc(label) + '</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4 L6 8 L10 4"/></svg></button>';
+        }
+        const exG = g.items.filter(function (it) { return str(it.src_cd) === 'EXTRACT'; })[0];
+        const from = mdl.hasGroups && exG && g.key ? '<p class="sd-from">' + esc(K.from(pt.sdFileName(imp, exG.src_attach_id), g.key, Number(exG.src_page) > 0 && /\.pdf$/i.test(pt.sdFileName(imp, exG.src_attach_id)) ? Number(exG.src_page) : 0)) + '</p>' : '';
+        const table = sdTableHtml(g.items, Object.assign({ desc: desc, caption: mdl.hasGroups ? K.capGrp(g.title, capTxt) : K.capAll(capTxt) }, rowO));
+        if (mdl.hasGroups) {
+          h += '<section class="sd-grp" aria-labelledby="sd-g' + g.n + '-h" data-grp="' + g.n + '"><div class="sd-grp-head"><h5 class="sd-grp-h" id="sd-g' + g.n + '-h">' + esc(g.title) + '</h5>' +
+            '<span class="sd-gsum">' + gsum + '</span>' + btn + '</div>' + from + orig + table + '</section>';
+        } else {
+          h += (btn ? '<div class="sd-grp-head">' + btn + '</div>' : '') + orig + table;
+        }
+      });
+    }
+    // ⑩ 묶음에 속하지 않는 참조 안내
+    notes.forEach(function (k) {
+      if (k && str(k.kind) === 'REF' && str(k.text).trim()) {
+        h += '<div class="sd-box is-ref"><b>' + esc(K.refB) + '</b>' + esc(K.refNote) + ' <q>' + esc(str(k.text).trim()) + '</q><p>' + esc(edit ? K.refEdit : K.refView) + '</p></div>';
+      }
+    });
+    // ⑪ 미사용 서류(접힘)
+    if (mdl.unused.length) {
+      h += '<details class="sd-unused"' + (sd.unusedOpen ? ' open' : '') + '><summary>' + bn(K.unusedSum(mdl.unused.length)) + '</summary>' +
+        '<p class="sd-hint" id="sd-uhint">' + esc(edit ? K.unusedHintEdit : K.unusedHintView) + '</p>' +
+        sdTableHtml(mdl.unused, Object.assign({ desc: 'sd-uhint', caption: K.capUnused }, rowO)) + '</details>';
+    }
+    return box(h);
+  };
+  function sdMmdd(iso) {
+    const mm = /^\d{4}-(\d{2}-\d{2})/.exec(str(iso));
+    return mm ? mm[1] : '';
+  }
+
+  // 오류 → 문구·자리·뒤 동작. op: list|import|check|add|edit|unuse|restore. o: { name }.
+  // → { text, where: 'line'(상태 줄)|'dlg'(창 맨 위 오류)|'field'(칸 아래), after: ''|'reload'(목록 다시)|'closeReload'(창 닫고 상세·목록 다시), rev(새 판 번호), line(줄 번호), code }
+  pt.sdError = function (op, status, detail, o) {
+    const x = o || {}, p = errtext.parse(detail), d = detail && typeof detail === 'object' && !Array.isArray(detail) ? detail : {};
+    const code = p.code, nm = str(x.name);
+    const q = nm ? '\'' + nm + '\'' : '이 서류';
+    const dlgOp = op === 'add' || op === 'edit' || op === 'unuse' || op === 'restore';
+    const out = function (text, e) { return Object.assign({ text: text, where: dlgOp ? 'dlg' : 'line', after: '', code: code }, e || {}); };
+    if (!status) {
+      switch (op) {
+        case 'import': return out('공고문에서 가져오지 못했습니다. 서버에 연결되지 않았습니다. 잠시 뒤 다시 누르세요.', { where: 'line' });
+        case 'check': return out(q + ' 체크를 저장하지 못했습니다. 서버에 연결되지 않았습니다. 잠시 뒤 다시 하세요.', { where: 'line' });
+        case 'add': return out('서류 추가를 저장하지 못했습니다. 서버에 연결되지 않았습니다. 잠시 뒤 다시 하세요.');
+        case 'edit': return out(q + ' 수정을 저장하지 못했습니다. 서버에 연결되지 않았습니다. 잠시 뒤 다시 하세요.');
+        case 'unuse': case 'restore': return out(q + '을 옮기지 못했습니다. 서버에 연결되지 않았습니다. 잠시 뒤 다시 누르세요.');
+        default: return out(T.sd.loadErr, { where: 'line' });
+      }
+    }
+    if (code === 'STATE_CHANGED') return out(prep.ERR_BY_CODE.STATE_CHANGED.text, { where: 'line', after: 'closeReload' });
+    if (status === 403) return out('이 건의 담당 영업만 서류 목록을 고칠 수 있습니다. 담당이 바뀌었을 수 있어 최신 상태를 불러왔습니다.', { where: 'line', after: 'closeReload' });
+    if (status === 404) return out('이 서류를 찾을 수 없습니다. 최신 목록을 불러왔습니다.', { where: 'line', after: 'reload' });
+    if (code === 'STALE_IMPORT') return out('그사이 다른 담당자가 공고에서 가져왔거나 공고 파일이 바뀌었습니다. 최신 목록을 불러왔습니다.', { where: 'line', after: 'reload' });
+    if (code === 'BUSY') return out('공고문에서 가져오지 못했습니다. 다른 담당자가 지금 가져오는 중입니다. 잠시 뒤 이 단계를 다시 여세요.', { where: 'line' });
+    if (code === 'STALE') {
+      if (op === 'edit') return out('그사이 다른 담당자가 이 서류를 바꿨습니다. 내 입력으로 덮어쓰려면 다시 [저장]을 누르세요.', { rev: Number(d.rev_no) || 0 });
+      const verb = op === 'check' ? '체크를 저장하지' : op === 'unuse' ? '옮기지' : '다시 올리지';
+      return out(q + '을 그사이 다른 담당자가 바꿔 ' + verb + ' 못했습니다. 최신 목록을 불러왔으니 다시 확인하세요.', { where: 'line', after: 'reload' });
+    }
+    if (code === 'UNUSED') return out('미사용 서류는 먼저 \'준비 서류로 올리기\'를 누르세요. 최신 목록을 불러왔습니다.', { where: 'line', after: 'reload' });
+    if (code === 'ITEM_LIMIT') {
+      const max = Number(d.max) || 50, cur = Number(d.current) || 0, can = Number(d.can_add) || 0;
+      if (op === 'add') return out('한 건에 서류는 ' + max + '개까지 적을 수 있습니다. 지금 ' + cur + '개가 있어 ' + can + '개까지 더할 수 있습니다.', { where: 'field', after: 'reload' });
+      if (op === 'restore') return out('서류가 ' + max + '개라 준비 서류로 올릴 수 없습니다. 쓰지 않는 서류를 [미사용으로] 옮긴 뒤 다시 하세요.', { after: 'reload' });
+      return out('서류가 ' + max + '개를 넘었습니다. 최신 목록을 불러왔습니다.', { where: 'line', after: 'reload' });
+    }
+    if (status === 422) {
+      if (op === 'add' && Number(d.line) > 0) return out(Number(d.line) + '번째 줄에 주민등록번호처럼 개인정보로 보이는 값이 있습니다. 서류 이름에는 개인정보를 적지 않습니다. 그 부분을 지우고 저장하세요.', { where: 'field', line: Number(d.line) });
+      return out('서류 이름이나 비고에 주민등록번호처럼 개인정보로 보이는 값이 있어 저장하지 않았습니다. 그 부분을 지우고 다시 저장하세요.');
+    }
+    if (status === 400) {
+      const msg = p.message;
+      const safe = !!msg && !/base_rev|checked|[A-Za-z]+_[A-Za-z]+/.test(msg);
+      if (op === 'check') return out(q + ' 체크를 저장하지 못했습니다. 화면을 새로 고친 뒤 다시 누르세요.', { where: 'line' });
+      if (op === 'import') return out('공고문에서 가져오지 못했습니다. 화면을 새로 고친 뒤 다시 누르세요.', { where: 'line' });
+      if (op === 'add' && Number(d.line) > 0 && safe) return out(Number(d.line) + '번째 줄을 저장하지 못했습니다. ' + msg, { where: 'field', line: Number(d.line) });
+      return out('저장하지 못했습니다. ' + (safe ? msg : '화면을 새로 고친 뒤 다시 저장하세요.'));
+    }
+    if (status === 401) return out(prep.T.login, { where: 'line' });
+    return out('처리하지 못했습니다 (' + status + ')', { where: dlgOp ? 'dlg' : 'line' });
+  };
+
+  // ── 제출서류 창(수정·미사용·추가). 덮개 포함 숨김 상태 — prep.js가 body 직계로 붙이고 dlg.open으로 연다. 모든 값은 esc().
+  // o: { kind: 'edit'|'unused'|'add', item, groups:[이름], naReasons:[{code,name}], file, left }
+  pt.sdDialogHtml = function (o) {
+    const x = o || {}, K = T.sd, kind = x.kind, it = x.item || {};
+    const b = function (id, label, cls) { return '<button type="button" id="' + id + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + esc(label) + '</button>'; };
+    const sep = '<span class="dlg-sep" aria-hidden="true"></span>';
+    const title = kind === 'add' ? K.dlgAddTitle : kind === 'unused' ? K.dlgUnusedTitle : K.dlgEditTitle;
+    const acts = kind === 'add' ? b('sd-m-close', K.btnCancel) + b('sd-m-go', K.btnSave, 'dlg-go')
+      : kind === 'unused' ? b('sd-m-close', K.btnClose) + sep + b('sd-m-restore', K.btnRestore, 'dlg-go')
+      : b('sd-m-close', K.btnClose) + sep + b('sd-m-unuse', K.btnUnuse) + sep + b('sd-m-go', K.btnSave, 'dlg-go');
+    const curKind = str(it.kind_cd) || 'REQ';
+    const radios = '<fieldset class="sd-fs"><legend>' + esc(K.fKind) + '</legend>' + [['REQ', K.kindReq], ['OPT', K.kindOpt], ['NA', K.kindNa]].map(function (k) {
+      return '<label><input type="radio" name="sd-kind" value="' + k[0] + '"' + (curKind === k[0] ? ' checked' : '') + '> ' + esc(k[1]) + '</label>';
+    }).join('') + '</fieldset>';
+    const reasons = arr(x.naReasons).slice();
+    const cur = str(it.na_reason_cd);
+    if (cur && !reasons.some(function (r) { return str(r.code) === cur; })) reasons.push({ code: cur, name: str(it.na_reason_name) || cur });
+    const naField = '<div class="dlg-f" id="sd-na-f"' + (curKind === 'NA' ? '' : ' hidden') + '><label for="sd-na">' + esc(K.fNa) + '<span class="dlg-req" aria-hidden="true">*</span></label>' +
+      '<select id="sd-na" class="sd-short" aria-required="true" aria-describedby="sd-na-e"><option value="">' + esc(K.fNaPick) + '</option>' + reasons.map(function (r) {
+        return '<option value="' + esc(str(r.code)) + '"' + (str(r.code) === cur ? ' selected' : '') + '>' + esc(str(r.name)) + '</option>';
+      }).join('') + '</select><p class="dlg-ferr" id="sd-na-e"></p></div>';
+    const cnt = '<div class="dlg-f"><label for="sd-cnt">' + esc(K.fCopies) + '</label><input id="sd-cnt" type="text" class="sd-short" maxlength="50" placeholder="' + esc(K.fCopiesPh) + '" value="' + esc(str(it.copies_text)) + '" aria-describedby="sd-cnt-h"><p class="sd-help" id="sd-cnt-h">' + esc(K.fCopiesHelp) + '</p></div>';
+    const memo = '<div class="dlg-f"><label for="sd-memo">' + esc(K.fMemo) + '</label><input id="sd-memo" type="text" maxlength="100" placeholder="' + esc(K.fMemoPh) + '" value="' + esc(str(it.memo)) + '" aria-describedby="sd-memo-h"><p class="sd-help" id="sd-memo-h">' + esc(K.fMemoHelp) + '</p></div>';
+    let body;
+    if (kind === 'unused') {
+      const row = function (dt, dd) { return '<dt>' + esc(dt) + '</dt><dd>' + esc(dd || '—') + '</dd>'; };
+      const from = str(it.src_cd) === 'EXTRACT' ? K.fromRo(x.file, Number(it.src_page) > 0 ? Number(it.src_page) : 0).replace(/^가져온 곳: /, '') : '직접 추가';
+      body = '<dl class="sd-kv">' + row(K.kvName, str(it.name)) + row(K.kvGroup, str(it.group_name).trim()) + row(K.kvCopies, str(it.copies_text).trim()) +
+        row(K.kvKind, sdKindText(it)) + row(K.kvMemo, str(it.memo).trim()) + row(K.kvForm, str(it.form_note).trim()) + row(K.kvFrom, from) + '</dl>' +
+        '<p class="sd-help">' + esc(K.restoreNote) + '</p>';
+    } else if (kind === 'add') {
+      const gs = arr(x.groups);
+      const gsel = gs.length ? '<div class="dlg-f"><label for="sd-grp">' + esc(K.fGroup) + '</label><select id="sd-grp" class="sd-short">' + gs.map(function (g) {
+        return '<option value="' + esc(g) + '">' + esc(g) + '</option>';
+      }).join('') + '<option value="">' + esc(K.noGroup) + '</option></select></div>' : '';
+      body = '<div class="dlg-f"><label for="sd-lines">' + esc(K.fLines) + '<span class="dlg-req" aria-hidden="true">*</span></label>' +
+        '<textarea id="sd-lines" rows="5" aria-required="true" aria-describedby="sd-lines-h sd-lines-n sd-lines-e" placeholder="' + esc(K.fLinesPh) + '"></textarea>' +
+        '<p class="sd-help" id="sd-lines-h">' + esc(K.fLinesHelp) + '</p><p class="sd-help" id="sd-lines-n" aria-live="polite"></p><p class="dlg-ferr" id="sd-lines-e"></p></div>' +
+        gsel + radios + naField + cnt + memo;
+    } else {
+      const ro = [];
+      if (str(it.group_name).trim()) ro.push(K.metaFrom(str(it.group_name).trim()).replace('원래 묶음', K.fGroup));
+      if (str(it.form_note).trim()) ro.push(K.metaForm(str(it.form_note).trim()));
+      ro.push(str(it.src_cd) === 'EXTRACT' ? K.fromRo(x.file, Number(it.src_page) > 0 ? Number(it.src_page) : 0) : K.fromManual);
+      body = '<div class="dlg-f"><label for="sd-nm">' + esc(K.fName) + '<span class="dlg-req" aria-hidden="true">*</span></label>' +
+        '<input id="sd-nm" type="text" maxlength="100" aria-required="true" aria-describedby="' + (it.checked === true ? 'sd-nm-h ' : '') + 'sd-nm-e" value="' + esc(str(it.name)) + '">' +
+        (it.checked === true ? '<p class="sd-help is-warn" id="sd-nm-h">' + esc(K.fNameHelp) + '</p>' : '') + '<p class="dlg-ferr" id="sd-nm-e"></p></div>' +
+        cnt + radios + naField + memo + ro.map(function (t) { return '<p class="sd-from-ro">' + esc(t) + '</p>'; }).join('');
+    }
+    return '<div id="sd-dlg" class="modal-overlay" style="display:none"><div class="dlg sd-dlg" role="dialog" aria-modal="true" aria-labelledby="sd-t">' +
+      '<header class="dlg-bar"><h2 class="dlg-t" id="sd-t" tabindex="-1">' + esc(title) + '</h2><div class="dlg-acts">' + acts + '</div></header>' +
+      '<div class="dlg-note"><p class="dlg-err" id="sd-err" role="alert"></p></div><div class="dlg-body">' + body + '</div></div></div>';
   };
 
   // m: prep.caseHtml과 같은 모델 + { row, marks, rowState, idx, markBusy }
@@ -1339,6 +1857,11 @@
       h += note(T.noticeGuide) + '<div class="ts-acts">' + T.noticeNav.map(function (n) {
         return '<button type="button" data-act="go-nav" data-nav="' + n[0] + '">' + esc(n[1]) + '</button>';
       }).join('') + '</div>';
+    } else if (s.id === 'SUBMIT_DOCS') {
+      // 제출서류: 서류 목록 절(.ts-sec.sd는 submitDocsHtml이 스스로 그린다) + 완료 체크 절. 준비 과제 카드(tasksBlock)는 쓰지 않는다.
+      const sdm = pt.sdLater(v) ? { state: 'later' } : m.submitDocs;
+      h += pt.submitDocsHtml(sdm, { marked: pt.cellState(m.row, s.cd, m.marks).mark, ended: str(v.state_cd) === 'CANCELLED' || !!(m.row && m.row.ended) }) +
+        sec(T.sd.secMark, markBlock(m, s, gate) + note(gate.why));
     } else if (s.kind === 'manual' || s.kind === 'group') {
       h += markBlock(m, s, gate) + note(gate.why) + tasksBlock(m, s);
     } else if (s.kind === 'proposal') {

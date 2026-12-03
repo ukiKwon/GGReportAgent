@@ -141,6 +141,44 @@ test('cellHtml: 손 칸 버튼·자동 칸 읽기 전용·글리프는 SVG(V·�
   [btn, auto, saving].forEach(function (h) { assert.ok(!/>\s*[V△]\s*</.test(h)); });
 });
 
+// 제출서류 칸(단계 id SUBMIT_DOCS): 필수 서류 숫자 — 사용자 12-03 '다 되면 체크만, 미달이면 n/m, 완료 표시는 손으로'. 숫자는 서버 칸 docs_listed·docs_required·docs_ready.
+test('제출서류 칸: 미달이면 n/m, 필수가 다 체크되면 ✓만(날짜·완료 바탕 없음), 완료로 표시된 건은 ✓+날짜+바탕', function () {
+  const r = row({ cells: {} }), SD = infoOf('SUBMIT_DOCS');
+  const html = function (cell) { return pb.cellHtml({ info: SD, row: r, cell: cell, marks: MARKS, today: '2026-12-03', r: 0, c: 10 }); };
+  const short = html({ mark_cd: 'NONE', docs_listed: 19, docs_required: 7, docs_ready: 5 });
+  assert.ok(short.indexOf('<span class="pb-n">5/7</span>') > 0, '미달이면 n/m');
+  assert.ok(short.indexOf('pb-g done') < 0 && short.indexOf('data-mk=') < 0 && short.indexOf('pb-d') < 0, '손 표시 전이면 글리프·바탕·날짜 없음');
+  const all = html({ mark_cd: 'NONE', docs_listed: 19, docs_required: 7, docs_ready: 7 });
+  assert.ok(all.indexOf('<svg class="pb-g done"') > 0 && all.indexOf('pb-n') < 0, '다 체크되면 숫자 없이 ✓');
+  assert.ok(all.indexOf('data-mk=') < 0 && all.indexOf('pb-d') < 0, '완료 미표시면 날짜·완료 바탕이 없다');
+  // 사용자 결정 (가): 손 표시가 완료가 아니면(진행 포함) 필수가 다 체크돼도 ✓만 — △·날짜·바탕 없음
+  const progAll = html({ mark_cd: 'IN_PROGRESS', marked_on: '2026-12-02', docs_listed: 5, docs_required: 3, docs_ready: 3 });
+  assert.strictEqual((progAll.match(/<svg class="pb-g/g) || []).length, 1, '글리프 하나');
+  assert.ok(progAll.indexOf('pb-g done') > 0 && progAll.indexOf('pb-g prog') < 0 && progAll.indexOf('pb-d') < 0 && progAll.indexOf('data-mk=') < 0 && progAll.indexOf('pb-n') < 0, '진행 + 다 체크: ✓만');
+  const doneAll = html({ mark_cd: 'DONE', marked_on: '2026-12-02', docs_listed: 19, docs_required: 7, docs_ready: 7 });
+  assert.strictEqual((doneAll.match(/pb-g done/g) || []).length, 1, '손 표시가 이미 완료면 ✓를 두 번 그리지 않는다');
+  assert.ok(doneAll.indexOf('data-mk="DONE"') > 0 && doneAll.indexOf('<span class="pb-d">12-02</span>') > 0, '완료로 표시된 건: 날짜와 바탕');
+  const doneShort = html({ mark_cd: 'DONE', marked_on: '2026-12-02', docs_listed: 19, docs_required: 7, docs_ready: 5 });
+  assert.ok(doneShort.indexOf('pb-n">5/7') > 0 && doneShort.indexOf('data-mk="DONE"') > 0, '완료인데 부족하면 둘 다 보인다');
+  // 서류 표시가 없는 경우: 목록 0건·필수 0개·대상 아님·값 없음(읽기 실패)
+  [{ mark_cd: 'NONE', docs_listed: 0, docs_required: 0, docs_ready: 0 }, { mark_cd: 'NONE', docs_listed: 3, docs_required: 0, docs_ready: 0 },
+    { mark_cd: 'NA', docs_listed: 3, docs_required: 2, docs_ready: 1 }, { mark_cd: 'NONE', docs_listed: null, docs_required: null, docs_ready: null }, { mark_cd: 'NONE' }].forEach(function (c) {
+    const h = html(c);
+    assert.ok(h.indexOf('pb-n') < 0 && h.indexOf('pb-r1') < 0, JSON.stringify(c));
+  });
+  assert.strictEqual(pb.cellModel(infoOf('PT'), r, { mark_cd: 'NONE', docs_listed: 3, docs_required: 2, docs_ready: 1 }, '').docs, null, '다른 칸에는 서류 표시가 없다');
+});
+
+test('제출서류 칸 aria: 필수 n개 중 m개 · 모두 준비됨 · 목록 아직 없음(색·글리프로만 전하지 않는다)', function () {
+  const r = row({ cells: {} }), SD = infoOf('SUBMIT_DOCS');
+  const aria = function (cell) { return pb.cellAria(r, SD, cell, MARKS, ''); };
+  assert.ok(/시작 전, 필수 서류 7개 중 5개 준비됨$/.test(aria({ mark_cd: 'NONE', docs_listed: 19, docs_required: 7, docs_ready: 5 })));
+  assert.ok(/시작 전, 필수 서류 모두 준비됨$/.test(aria({ mark_cd: 'NONE', docs_listed: 19, docs_required: 7, docs_ready: 7 })));
+  assert.ok(/시작 전, 제출서류 목록 아직 없음$/.test(aria({ mark_cd: 'NONE', docs_listed: 0, docs_required: 0, docs_ready: 0 })));
+  assert.ok(aria({ mark_cd: 'NONE', docs_listed: 3, docs_required: 0, docs_ready: 0 }).indexOf('필수 서류') < 0, '필수 0개는 말하지 않는다');
+  assert.ok(pb.cellAria(r, infoOf('PT'), { mark_cd: 'NONE', docs_listed: 3, docs_required: 2, docs_ready: 1 }, MARKS, '').indexOf('필수 서류') < 0);
+});
+
 test('glyphSvg: 체크·세모·가로줄 획 글리프, 시작 전은 빈 글자', function () {
   assert.ok(pb.glyphSvg('done').indexOf('M2.5 6.4 5 8.9 9.6 3.2') > 0);
   assert.ok(pb.glyphSvg('prog').indexOf('M6 2.3 10.2 9.6H1.8Z') > 0);
