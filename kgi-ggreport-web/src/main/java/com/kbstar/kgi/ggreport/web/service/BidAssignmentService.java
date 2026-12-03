@@ -350,7 +350,9 @@ public class BidAssignmentService {
         BidAssignCase head = mapper.selectCase(bidCaseId);
         List<BidAssigneeView> cur = head == null ? new ArrayList<BidAssigneeView>() : mapper.selectActiveAssignees(bidCaseId);
         // 팀장 자격은 자기 팀 건만(사용자 11-27). 담당이 아직 없는 건은 아래 409 NOT_ASSIGNED 가 그대로 나도록 통과시킨다.
-        if (!containsEmp(cur, me.getEmpNo()) && !(lead && (cur.isEmpty() || activeInTeam(bidCaseId, me)))) {
+        // 140 C2b D5 — 관심 건은 ♥ 주인도 담당 변경을 할 수 있다(주인이 담당자가 아니어도). 목표 건 규칙은 그대로.
+        boolean watchOwner = watch.isOwner(me.getEmpNo(), prepMapper.selectPrep(bidCaseId));
+        if (!watchOwner && !containsEmp(cur, me.getEmpNo()) && !(lead && (cur.isEmpty() || activeInTeam(bidCaseId, me)))) {
             throw new ApiException(403, "담당자 변경은 현재 담당자 또는 이 건 팀의 영업팀장만 신청할 수 있습니다.");
         }
         if (head == null || cur.isEmpty()) {

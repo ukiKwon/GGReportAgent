@@ -705,7 +705,9 @@ public class BidTargetService {
         BidTargetRules.CancelParsed cp = BidTargetRules.parseCancel(in, codeCheck());
         if (!BidTargetRules.KIND_WATCH.equals(BidTargetRules.kindOf(cur))) {
             requireDirect(actor, cur);
-            requireNoActivePrep(inst);   // 11-27 — 목표 제외는 제안 준비 중이 아닐 때만(관심 빼기는 해당 없음)
+            requireNoActivePrep(inst);   // 11-27 — 목표 제외는 제안 준비 중이 아닐 때만
+        } else {
+            requireNoLiveWatchPrep(cur);   // 관심 빼기도 watchOff 와 같은 검사(security W1)
         }
         if (cur.getRevNo() + 1 > NO_MAX) throw conflict("LIMIT", LIMIT_MSG, cur);   // S4
         cur.setRevNo(cur.getRevNo() + 1);   // 값은 직전 행 그대로, 행동·사유·수정자만 새로
@@ -933,12 +935,22 @@ public class BidTargetService {
                 throw pendingConflict(null);   // latest 를 싣지 않는다 — 내 기록이지만 일관되게
             }
         }
+        requireNoLiveWatchPrep(cur);
         if (cur.getRevNo() + 1 > NO_MAX) throw conflict("LIMIT", LIMIT_MSG, null);
         cur.setRevNo(cur.getRevNo() + 1);
         cur.setActionCd(ACTION_CANCEL); cur.setCancelReasonCd(null); cur.setCancelReasonEtc(null);
         Map<String, Object> out = write(cur, me, actor, ui, null);
         out.put("watching", false); out.put("changed", true);
         return out;
+    }
+
+    /** 140 C2b — Q-2026-12-01-17 ⓐ: 이어진 관심 제안 준비가 끝나지 않았으면 ♥ 를 끌 수 없다(중단·확정 취소하면 연결이 비워져 통과). watchOff·cancel(관심 분기) 공용. */
+    private void requireNoLiveWatchPrep(BidTarget cur) {
+        if (cur.getBidCaseId() == null) return;
+        BidPrep wp = preps.selectPrep(cur.getBidCaseId());
+        if (wp != null && !WatchGate.isGoal(wp) && !PrepService.CANCELLED.equals(wp.getStateCd())) {
+            throw conflict("WATCH_PREP_ACTIVE", "제안 준비 중인 관심 기관은 ♥를 끌 수 없습니다. 제안 준비를 중단하거나 목표 기관으로 옮긴 뒤 다시 하세요.", null);
+        }
     }
 
     /** 지도 첫 그림용 — 내 관심 기관 목록(가볍게). */

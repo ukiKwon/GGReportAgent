@@ -144,6 +144,58 @@ public class PrepController {
         return out;
     }
 
+    /**
+     * 관심 기관(♥)에서 제안 확정(NEXT 140 C2b) — 목표 통계 밖(ORIGIN_CD=WATCH). 감사 행위 WATCH_CONFIRM(화면 map_popover|bid_notice / 버튼 watch_prep 만 유효).
+     * 접근 이력 DETAIL 에는 건 번호·상태·코드만(기관 id·공고명·사번·본문 없음).
+     */
+    @PostMapping("/preps/watch")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Map<String, Object> confirmWatch(@RequestBody PrepIn.WatchConfirm body, HttpServletRequest req) {
+        Actor actor = Actor.of(req);
+        BoardUiIds.Ui ui = PrepUiIds.forWatchConfirm(req);
+        SysUser me;
+        try {
+            me = guard.requireActiveUser(req);
+        } catch (ApiException e) {
+            if (e.getStatus() == 403) {
+                auditFailure(NO_CASE, "WATCH_CONFIRM", "DENIED", null, null, null, actor, ui);
+            }
+            throw e;
+        }
+        Map<String, Object> out;
+        try {
+            out = prep.confirmFromWatch(me, actor, body, ui);
+        } catch (ApiException e) {
+            if (e.getStatus() != 401) {
+                auditFailure(NO_CASE, "WATCH_CONFIRM", PrepAudit.outcomeOf(e.getStatus()), null, null, null, actor, ui);
+            }
+            if (e.getStatus() == 403) {
+                throw guard.denied(req, e);
+            }
+            req.setAttribute(AccessLogInterceptor.DETAIL, failDetail("prep watch confirm", e));   // 상태·코드만
+            throw e;
+        } catch (RuntimeException e) {
+            auditFailure(NO_CASE, "WATCH_CONFIRM", "ERROR", null, null, null, actor, ui);
+            throw e;
+        }
+        String bid = String.valueOf(out.get("bid_case_id"));
+        try {
+            audit.record(bid, "WATCH_CONFIRM", "OK", NO_CASE, null, actor, ui);
+        } catch (RuntimeException e) {
+            logSuccessAuditFailure("WATCH_CONFIRM", bid, e);
+            throw e;
+        }
+        req.setAttribute(AccessLogInterceptor.DETAIL, "prep case=" + bid + " state=CONFIRMED code=WATCH_CONFIRM");   // 기관 id·공고명·사번 없음
+        return out;
+    }
+
+    /** 내가 볼 수 있는 관심 기관 제안 준비(NEXT 140 C2b) — 목표 목록·숫자와 분리. ♥ 주인·활성 담당만 본다. */
+    @GetMapping("/preps/watch")
+    public List<Map<String, Object>> watchList(HttpServletRequest req) {
+        SysUser me = guard.requireActiveUser(req);
+        return denyLogged(req, () -> prep.watchList(me));
+    }
+
     /** 확정 취소(3). */
     @PostMapping("/bidcases/{bidCaseId}/prep/unconfirm")
     public Map<String, Object> unconfirm(@PathVariable String bidCaseId, @RequestBody PrepIn.Reason body,

@@ -34,6 +34,27 @@ public class PrepIn {
         public void setBidCaseId(String v) { this.bidCaseId = v; }
     }
 
+    /**
+     * {@code POST /preps/watch} — 관심 기관(♥)에서 제안 확정(NEXT 140 C2b). 기관·공고명만 받는다(♥ 는 서버가 호출자 사번으로 찾는다).
+     * bid_case_id·target_no 가 오면 서비스가 400 — 관심 확정은 늘 새 건이다.
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class WatchConfirm {
+        private String institutionId;
+        private String bidTitle;
+        private String bidCaseId;
+        private Object targetNo;
+
+        public String getInstitutionId() { return institutionId; }
+        public void setInstitutionId(String v) { this.institutionId = v; }
+        public String getBidTitle() { return bidTitle; }
+        public void setBidTitle(String v) { this.bidTitle = v; }
+        public String getBidCaseId() { return bidCaseId; }
+        public void setBidCaseId(String v) { this.bidCaseId = v; }
+        public Object getTargetNo() { return targetNo; }
+        public void setTargetNo(Object v) { this.targetNo = v; }
+    }
+
     /** {@code POST /bidcases/{id}/prep/assignees/change} — 결재 없는 담당자 변경(더할 사람·뺄 사람·사유). */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class AssigneeChange {

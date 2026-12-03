@@ -401,7 +401,7 @@ public class PrepAttachService {
             throw new ApiException(403, "첨부를 올린 담당자 또는 이 건 팀의 영업팀장만 삭제할 수 있습니다.");
         }
         BidPrep prepRow = requirePrep(bidCaseId);
-        boolean lead = leadRole && assignments.leadsCaseTeam(me, prepRow);   // 팀장 자격은 자기 팀 건만(사용자 11-27)
+        boolean lead = leadRole && WatchGate.isGoal(prepRow) && assignments.leadsCaseTeam(me, prepRow);   // 팀장 자격은 자기 팀 건만(사용자 11-27). 관심 건에는 '그 건 팀장' 자격이 없다(140 C2b D5)
         if (leadRole && !lead && !assignee) {
             throw ApiException.notFound("prep not found");   // 다른 팀 팀장 — 열람과 같은 404(존재 은닉, security 11-27 하-3)
         }

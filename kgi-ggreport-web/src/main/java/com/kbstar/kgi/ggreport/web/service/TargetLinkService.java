@@ -103,8 +103,9 @@ public class TargetLinkService {
     /** 확정 취소·중단 — 이 건에 이어진 살아 있는 목표 건의 연결을 비우는 REV(잠든 연결 없애기, security 막을 것 ①). 없으면 0. */
     public int unlinkOnEnd(String inst, String bid, Actor actor, BoardUiIds.Ui ui) {
         int n = 0;
-        for (BidTarget o : liveGoals(inst)) {
-            if (!bid.equals(o.getBidCaseId())) continue;
+        // 140 C2b — 관심 건 확정 취소·중단도 ♥ 의 연결을 비운다(옛 ♥ 행은 BID_CASE_ID 가 늘 NULL 이었으므로 목표 건 동작은 그대로). selectActiveByInst 는 CANCEL 행을 뺀다.
+        for (BidTarget o : mapper.selectActiveByInst(inst)) {
+            if (BidTargetService.ACTION_CANCEL.equals(o.getActionCd()) || !bid.equals(o.getBidCaseId())) continue;
             if (o.getRevNo() + 1 > BidTargetService.NO_MAX) throw BidTargetService.conflict("LIMIT", BidTargetService.LIMIT_MSG, o);
             o.setRevNo(o.getRevNo() + 1); o.setActionCd(BidTargetService.ACTION_SAVE); o.setBidCaseId(null);
             o.setCancelReasonCd(null); o.setCancelReasonEtc(null);
@@ -112,6 +113,32 @@ public class TargetLinkService {
             n++;
         }
         return n;
+    }
+
+    /** 140 C2b — 내 살아 있는 ♥(그 기관). 없으면 null. 기관 잠금 안에서. */
+    public BidTarget myLiveWatch(String inst, String empNo) {
+        for (BidTarget o : mapper.selectActiveByInst(inst)) {
+            if (!BidTargetService.ACTION_CANCEL.equals(o.getActionCd()) && BidTargetRules.KIND_WATCH.equals(BidTargetRules.kindOf(o))
+                    && empNo != null && empNo.equals(o.getWatchEmpNo())) return o;
+        }
+        return null;
+    }
+
+    /** 140 C2b — 이 관심 건에 이어진 살아 있는 ♥. 없으면 null. */
+    public BidTarget watchOfCase(String inst, String bid) {
+        for (BidTarget o : mapper.selectActiveByInst(inst)) {
+            if (!BidTargetService.ACTION_CANCEL.equals(o.getActionCd()) && BidTargetRules.KIND_WATCH.equals(BidTargetRules.kindOf(o))
+                    && bid != null && bid.equals(o.getBidCaseId())) return o;
+        }
+        return null;
+    }
+
+    /** 140 C2b — ♥ 기록에 관심 건을 잇는 새 REV(ACTION_SAVE, 다른 칸 그대로). 부른 쪽이 기관 잠금을 잡았다. */
+    public void linkWatch(BidTarget w, String bid, Actor actor, BoardUiIds.Ui ui) {
+        if (w.getRevNo() + 1 > BidTargetService.NO_MAX) throw BidTargetService.conflict("LIMIT", BidTargetService.LIMIT_MSG, null);
+        w.setRevNo(w.getRevNo() + 1); w.setActionCd(BidTargetService.ACTION_SAVE); w.setBidCaseId(bid);
+        w.setCancelReasonCd(null); w.setCancelReasonEtc(null);
+        targets.insert(w, actor, ui, null);
     }
 
     /** 옛 경로(스위치 꺼짐에서만) — 올해 살아 있는 MAIN_BANK 목표 건 중 연결 없고 그 건 결재 중 아닌 것이 딱 1개이면 잇는다. 잇지 않으면 false. */

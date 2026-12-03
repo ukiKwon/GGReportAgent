@@ -66,7 +66,20 @@ public final class PrepUiIds {
     public static final Set<String> STAGE_HOLD_BUTTONS = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(
             HOLD_TARGET, HOLD_NON_TARGET, HOLD_UNKNOWN)));
 
+    /** 관심 기관 제안 확정(NEXT 140 C2b) 감사용 — 지도 팝업·입찰 공고 현황 팝업(map_popover·bid_notice) + watch_prep 만 유효. 일반 BUTTONS 에는 넣지 않는다. */
+    public static final Set<String> WATCH_CONFIRM_SCREENS = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList("map_popover", "bid_notice")));
+    public static final String WATCH_CONFIRM_BUTTON = "watch_prep";
+
     private PrepUiIds() {
+    }
+
+    /** [관심 기관 제안 준비] 전용 — 화면이 map_popover|bid_notice 이고 버튼이 watch_prep 일 때만 그 값, 아니면 UNKNOWN·ui_valid=false. 거절(400)하지 않는다(forConfirm 과 같다). ⚠️ 자기신고 값. */
+    public static BoardUiIds.Ui forWatchConfirm(HttpServletRequest req) {
+        String s = clean(req.getHeader(BoardUiIds.H_SCREEN));
+        String b = clean(req.getHeader(BoardUiIds.H_BUTTON));
+        boolean sv = s != null && WATCH_CONFIRM_SCREENS.contains(s);
+        boolean bv = WATCH_CONFIRM_BUTTON.equals(b);
+        return new BoardUiIds.Ui(sv ? s : BoardUiIds.UNKNOWN, bv ? b : BoardUiIds.UNKNOWN, sv && bv);
     }
 
     /** 단계 개최 여부 끝점 전용 — 화면 prep_detail 이고 버튼이 세 개 중 하나일 때만 유효. 거절 여부는 컨트롤러가 정한다(그 끝점은 400 UI_ID_REQUIRED). ⚠️ 자기신고 값. */

@@ -24,6 +24,7 @@ import com.kbstar.kgi.ggreport.web.mapper.SysUserMapper;
 import com.kbstar.kgi.ggreport.web.support.ApprovalTypes;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
 import com.kbstar.kgi.ggreport.web.support.PrepOpenApprovalSwitch;
+import com.kbstar.kgi.ggreport.web.support.PrepWatchSwitch;
 import com.kbstar.kgi.ggreport.web.support.Ranks;
 import com.kbstar.kgi.ggreport.web.support.Teams;
 import com.kbstar.kgi.ggreport.web.support.Times;
@@ -151,13 +152,15 @@ public class PrepService {
     private final OrgScope org;                       // 조직 개편 U1 — 건의 부서 기록(쓰기 전용)
     private final WatchGate watch;                    // 140 C2 — 관심 기관 건 열람 관문(모든 열람 판정의 맨 앞)
     private final PrepStageMapper stages;             // 143 단계 3a — 이사회 개최 여부(079). 읽기만(T5 NOT_APPLICABLE 판정)
+    private final PrepWatchSwitch watchSwitch;        // 140 C2b — 관심 기관 제안 준비(확정·시작) 스위치(기본 꺼짐)
 
     public PrepService(PrepMapper mapper, BidAssignmentService assignments, BidAssignmentMapper assignMapper,
                        SysUserMapper users, ApprovalRequestMapper requests, BidCaseMapper bidCases,
                        BidCaseCommandService commands, ApprovalDeputyService deputies,
                        NotificationCommandService notes, PrepOpenApprovalSwitch openApproval, PrepAudit audit,
                        BidTargetSettings targetSettings, TargetLinkService links, BidTargetService targetSvc,
-                       OrgScope org, WatchGate watch, PrepStageMapper stages) {
+                       OrgScope org, WatchGate watch, PrepStageMapper stages, PrepWatchSwitch watchSwitch) {
+        this.watchSwitch = watchSwitch;
         this.stages = stages;
         this.watch = watch;
         this.org = org;
@@ -190,6 +193,14 @@ public class PrepService {
         if (!isSales(me) && !isHead(me) && !isDesigner(me)) {
             throw new ApiException(403, "이 기능을 쓸 권한이 없습니다.");
         }
+        return rows(me, mapper.selectList(), false);
+    }
+
+    /**
+     * 목록 행 만들기 — 목표 목록(watchMode=false, 목표 건만)과 관심 기관 목록(watchMode=true, 관심 건만·canSee 통과분만)이 같은 키·값을 쓴다(NEXT 140 C2b).
+     * 관심 모드는 조직 범위(U2) 거름을 타지 않는다 — 관심 건은 ♥ 주인·활성 담당만 보며 WatchGate 가 canSee 맨 앞에서 정한다.
+     */
+    private List<Map<String, Object>> rows(SysUser me, List<BidPrep> src, boolean watchMode) {
         List<Map<String, Object>> out = new ArrayList<>();
         Map<String, Map<String, PrepBoardCheck>> stage = new HashMap<>();   // 띠 칸 판정 입력 — 목록 1회(NEXT 120 ①)
         for (PrepBoardCheck k : mapper.selectStageMarks()) {
@@ -201,11 +212,14 @@ public class PrepService {
         OrgScope.Reach reach = assignments.reach(me);   // 조직 개편 U2 — 꺼짐이면 deptCds=null(거르지 않음)
         boolean filter = reach != null && reach.deptCds != null;
         Map<String, String> caseDepts = filter ? assignments.caseDepts() : null;
-        for (BidPrep p : mapper.selectList()) {
-            if (!WatchGate.isGoal(p)) {
-                continue;   // 140 C2 — 관심 건은 범위 목록에서도 빠진다(본인·담당자는 관심 전용 목록). selectList 도 GOAL 만이라 이중 방어
+        for (BidPrep p : src) {
+            if (WatchGate.isGoal(p) == watchMode) {
+                continue;   // 140 C2 — 목표 목록은 관심 건을, 관심 목록은 목표 건을 뺀다(selectList·selectWatchList 도 각자 거르므로 이중 방어)
             }
-            if (filter && !assignments.isActiveAssignee(p.getBidCaseId(), me.getEmpNo())
+            if (watchMode && !canSee(me, p, reach)) {
+                continue;   // 140 C2b — 관심 건: ♥ 주인·활성 담당만(SQL 이 이미 거르고 서비스가 이중 방어)
+            }
+            if (!watchMode && filter && !assignments.isActiveAssignee(p.getBidCaseId(), me.getEmpNo())
                     && !assignments.inReach(p, reach, caseDepts)) {
                 continue;   // 켜짐: 내 부서 건 + 내 담당 건만(Q3, security M2)
             }
@@ -251,6 +265,11 @@ public class PrepService {
             m.put("result_cd", rc);                                                  // WON|LOST|UNDECIDED|null
             m.put("result_recheck", PrepStage5.R_UNDECIDED.equals(rc));              // 옛 '완료' — 담당이 선정/탈락을 다시 고름
             m.put("target_no", targetOf.get(p.getBidCaseId()));                     // NEXT 125 S3b — 명시 연결된 살아 있는 목표 건 번호(null = 연결 없음·옛 건)
+            if (watchMode) {   // 140 C2b — 관심 전용 칸(목표 목록 응답 모양은 그대로)
+                m.put("origin_cd", "WATCH");
+                m.put("is_owner", watch.isOwner(me.getEmpNo(), p));
+                m.put("convert", watchConvert(me, p));   // 주인에게만 값(자기 ♥ 번호뿐). 화면이 공고 판정 뒤 '목표로 올리시겠습니까?'에 쓴다(Q-16)
+            }
             out.add(m);
         }
         return out;
@@ -364,6 +383,9 @@ public class PrepService {
                 throw ApiException.notFound("bid case not found");
             }
             BidPrep old = mapper.selectPrep(bid);
+            if (old != null && !WatchGate.isGoal(old)) {
+                throw ApiException.notFound("bid case not found");   // 140 C2b — 관심 건은 목표 확정 대상이 아니다(존재 은닉: 없는 건과 같은 404)
+            }
             if (old != null) {
                 if (!CANCELLED.equals(old.getStateCd())) {
                     throw coded(409, "PREP_ALREADY_ACTIVE", "이 입찰 건은 이미 제안 확정이 되어 있습니다.");
@@ -512,6 +534,132 @@ public class PrepService {
         return goalStatus(p.getInstitutionId(), subjectOf(p.getBidCaseId()));
     }
 
+    // ── 관심 기관(♥) 제안 준비(NEXT 140 C2b) ───────────────────────────────
+
+    /** 관심 건 제출 칸 409 문구(Q-13, 추가 설계 12-04 0010 3절). 상단 [목표 기관 설정] 단추는 프런트 C4 몫 — 그 전에는 안내만 간다. */
+    static final String WATCH_NEEDS_GOAL_MSG = "제안서 제출부터는 목표 기관 건으로 기록합니다. 화면 위 [목표 기관 설정]을 눌러 팀장 결재를 올려 주세요.";
+    static final String WATCH_NEEDS_GOAL_OTHER_MSG = "제안서 제출부터는 목표 기관 건으로 기록합니다. ♥를 켠 담당자가 화면 위 [목표 기관 설정]으로 요청해야 합니다.";
+
+    /**
+     * 관심 기관(♥)에서 제안 확정 — 늘 새 건(기존 건을 되살리거나 연결하지 않는다: TASKS·자료·회의록이 붙은 건에 관심 행을 잇지 않는다, security C2b).
+     * 목표 통계 밖(ORIGIN_CD=WATCH, ORIGIN_EMP_NO=확정자). ♥ 에 이 건을 잇는 새 REV 를 같은 트랜잭션에서 쓴다.
+     * 순서: 역할(403) → 입력(400) → 스위치(409 WATCH_PREP_OFF) → 기관 잠금(404, 첫 DB 문장) → 내 ♥ 없음(409 NOT_WATCHING) → 그 ♥ 결재 중(409 CHANGE_PENDING)
+     * → 올해 목표·목표 결재 중(409 ALREADY_GOAL) → 이미 진행 중인 관심 건(409 PREP_ALREADY_ACTIVE) → 쓰기.
+     * ⚠️ X-Emp-No 자기신고 위의 업무 규칙. 오류 문구에 기관·번호·사번을 싣지 않는다.
+     */
+    @Transactional
+    public Map<String, Object> confirmFromWatch(SysUser me, Actor actor, PrepIn.WatchConfirm in, BoardUiIds.Ui ui) {
+        requireSales(me);
+        if (in == null) {
+            throw new ApiException(400, "기관을 선택하세요.");
+        }
+        if (in.getBidCaseId() != null || in.getTargetNo() != null) {
+            throw new ApiException(400, "관심 기관 제안 확정에는 기관만 보냅니다.");
+        }
+        String inst = in.getInstitutionId() == null ? "" : in.getInstitutionId().trim();
+        if (inst.isEmpty() || inst.length() > 64) {
+            throw new ApiException(400, "기관을 선택하세요.");
+        }
+        String title = BankContractRules.text(in.getBidTitle(), 200, TITLE_MSG);
+        screenTitle(title);
+        if (!watchSwitch.isOn()) {
+            throw coded(409, "WATCH_PREP_OFF", "지금은 관심 기관에서 제안 준비를 시작할 수 없습니다.");
+        }
+        if (mapper.lockInstitution(inst) == null) {
+            throw ApiException.notFound("institution not found");   // 첫 DB 문장(confirm 의 qa P3-8 과 같다)
+        }
+        int year = LocalDate.parse(Times.todayKst()).getYear();
+        BidTarget w = links.myLiveWatch(inst, me.getEmpNo());
+        if (w == null) {
+            throw coded(409, "NOT_WATCHING", "관심 기관(♥)으로 둔 기관에서만 시작할 수 있습니다.");
+        }
+        if (mapper.countPendingOfTarget(inst, w.getTargetNo()) > 0) {
+            throw coded(409, "CHANGE_PENDING", "이 관심 기관은 목표 전환 결재가 진행 중입니다.");
+        }
+        if (mapper.countGoalForYear(inst, year, BidSubjects.MAIN_BANK) > 0 || mapper.countPendingGoalForYear(inst, year, BidSubjects.MAIN_BANK) > 0) {
+            throw coded(409, "ALREADY_GOAL", "이 기관은 올해 목표 기관이거나 목표 결재가 진행 중입니다. 입찰 현황판에서 제안 확정해 주세요.");
+        }
+        if (w.getBidCaseId() != null) {
+            BidPrep old = mapper.selectPrep(w.getBidCaseId());
+            if (old != null && !CANCELLED.equals(old.getStateCd())) {
+                throw coded(409, "PREP_ALREADY_ACTIVE", "이 관심 기관에는 이미 진행 중인 제안 준비가 있습니다.");
+            }
+        }
+        String bid = commands.create(inst).getBidCaseId();
+        if (title != null && mapper.updateCaseTitleIfBlank(bid, title) == 1) {
+            audit.record(bid, "CASE_TITLE", "OK", CONFIRMED, null, actor, ui);   // 손으로 쓴 공고명의 입력자(security C3) — 같은 트랜잭션
+        }
+        String now = Times.nowIso();
+        mapper.insertPrep(bid, inst, CONFIRMED, me.getEmpNo(), now, "WATCH", me.getEmpNo());   // 078 — 관심 출처·주인(=확정자)
+        org.stampCaseDept(bid, me, OrgScope.BASIS_CREATOR, now);   // 144 U1 — 확정자 부서(목표 경로와 같다)
+        log(bid, "CONFIRM", null, CONFIRMED, null, null, null, me, actor);
+        links.linkWatch(w, bid, actor, ui);   // ♥ 에 이 건을 잇는 새 REV(다른 칸 그대로)
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("bid_case_id", bid);
+        m.put("state_cd", CONFIRMED);
+        m.put("origin_cd", "WATCH");
+        return m;
+    }
+
+    /** 내가 볼 수 있는 관심 기관 제안 준비 — 목표 목록과 분리, 어떤 숫자에도 더하지 않는다. 주인·활성 담당 조건은 SQL(selectWatchList), canSee 는 이중 방어. */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> watchList(SysUser me) {
+        if (!isSales(me) && !isHead(me) && !isDesigner(me)) {
+            throw new ApiException(403, "이 기능을 쓸 권한이 없습니다.");
+        }
+        return rows(me, mapper.selectWatchList(me.getEmpNo()), true);
+    }
+
+    /** 관심 건 제출 칸 409 의 본문(Q-13) — PrepBoardService.save 가 부른다. convert 는 ♥ 주인에게만. */
+    ApiException watchNeedsGoal(SysUser me, BidPrep p) {
+        Map<String, Object> d = new LinkedHashMap<>();
+        d.put("code", "WATCH_NEEDS_GOAL");
+        d.put("message", watch.isOwner(me.getEmpNo(), p) ? WATCH_NEEDS_GOAL_MSG : WATCH_NEEDS_GOAL_OTHER_MSG);
+        d.put("convert", watchConvert(me, p));
+        return ApiException.withDetail(409, d);
+    }
+
+    /** ♥ 주인에게만 전환 요청 값(자기 ♥ 의 번호뿐 — 남의 기록 없음). 그 밖·연결 없음이면 null. */
+    Map<String, Object> watchConvert(SysUser me, BidPrep p) {
+        if (!watch.isOwner(me.getEmpNo(), p)) {
+            return null;
+        }
+        BidTarget w = links.watchOfCase(p.getInstitutionId(), p.getBidCaseId());
+        if (w == null) {
+            return null;
+        }
+        Map<String, Object> c = new LinkedHashMap<>();
+        c.put("institution_id", w.getInstitutionId());
+        c.put("target_no", w.getTargetNo());
+        c.put("base_rev_no", w.getRevNo());
+        c.put("op_cd", "TO_GOAL");
+        return c;
+    }
+
+    /** 시작 막힘 — 목표 건은 기존 판정(startGoalStatus), 관심 건은 스위치·♥ 연결. start 와 상세 viewer 가 같이 쓴다. null = 통과. */
+    private String startBlocked(BidPrep p) {
+        if (WatchGate.isGoal(p)) {
+            return startGoalStatus(p);
+        }
+        if (!watchSwitch.isOn()) {
+            return "WATCH_PREP_OFF";
+        }
+        return links.watchOfCase(p.getInstitutionId(), p.getBidCaseId()) == null ? "WATCH_GONE" : null;
+    }
+
+    private static String startBlockedMsg(String code) {
+        if (GOAL_CHANGE_PENDING.equals(code)) {
+            return START_GOAL_PENDING_MSG;
+        }
+        if ("WATCH_PREP_OFF".equals(code)) {
+            return "지금은 관심 기관 제안 준비를 시작할 수 없습니다.";
+        }
+        if ("WATCH_GONE".equals(code)) {
+            return "관심 기관(♥) 표시가 꺼져 시작할 수 없습니다.";
+        }
+        return START_NOT_GOAL_MSG;
+    }
+
     /** F8 — 옛 직접 배정의 머리 행이 있는 건은 확정할 수 없다(개설 승인이 영구 409 가 된다). */
     private void requireNoAssignHead(String bid) {
         if (assignMapper.selectCase(bid) != null) {
@@ -637,6 +785,9 @@ public class PrepService {
         if (p == null) {
             throw ApiException.notFound("prep not found");
         }
+        if (!WatchGate.isGoal(p) && !watch.isOwner(me.getEmpNo(), p)) {
+            throw ApiException.notFound("prep not found");   // 140 C2b D5 — 관심 건의 확정 취소는 ♥ 주인만, 남에게는 존재 은닉
+        }
         if (OPEN_PENDING.equals(p.getStateCd())) {
             throw coded(409, "OPEN_PENDING", "개설 신청이 진행 중입니다. 먼저 신청을 회수하세요.");
         }
@@ -668,15 +819,23 @@ public class PrepService {
      */
     @Transactional
     public Map<String, Object> abort(SysUser me, Actor actor, String bidCaseId, PrepIn.Reason in, BoardUiIds.Ui ui) {
+        boolean wellFormed = bidCaseId != null && !bidCaseId.isEmpty() && bidCaseId.length() <= 64;
+        BidPrep lk;
         if (!isLead(me)) {
-            throw new ApiException(403, "중단은 영업팀장만 할 수 있습니다.");
+            // 140 C2b D5 — 관심 건은 ♥ 주인이 중단한다(팀장은 그 건을 못 본다, Q-15·17). 건 잠금이 첫 DB 문장이다.
+            // 목표 건·남의 건·없는 건은 지금처럼 같은 403(존재를 구분하지 않는다).
+            lk = isSales(me) && wellFormed ? mapper.lockPrep(bidCaseId) : null;
+            if (lk == null || !watch.isOwner(me.getEmpNo(), lk)) {
+                throw new ApiException(403, "중단은 영업팀장만 할 수 있습니다.");
+            }
+        } else {
+            lk = wellFormed ? mapper.lockPrep(bidCaseId) : null;   // 첫 DB 문장 = 건 잠금(건 → 기관)
         }
-        BidPrep lk = bidCaseId == null || bidCaseId.isEmpty() || bidCaseId.length() > 64 ? null : mapper.lockPrep(bidCaseId);   // 첫 DB 문장 = 건 잠금(건 → 기관)
         if (lk != null && ABORTABLE.contains(lk.getStateCd()) && mapper.lockInstitution(lk.getInstitutionId()) == null) {
             throw ApiException.notFound("prep not found");
         }   // 중단할 수 없는 상태면 기관을 잠그지 않는다 — 아래 판정이 그대로 404·403·409 를 낸다(되살리기와 엇갈리지 않게)
         BidPrep p = visible(me, bidCaseId);   // 다른 팀 진행 중 건은 없는 건과 같은 404(열람 규칙 11-27)
-        if (!assignments.leadsCaseTeam(me, p)) {   // 사용자 11-27 — 중단은 이 건 팀의 영업팀장만(확정됨처럼 볼 수는 있는 건은 403)
+        if (WatchGate.isGoal(p) ? !assignments.leadsCaseTeam(me, p) : !watch.isOwner(me.getEmpNo(), p)) {   // 사용자 11-27 — 중단은 이 건 팀의 영업팀장만(확정됨처럼 볼 수는 있는 건은 403). 관심 건은 ♥ 주인만(140 C2b)
             throw new ApiException(403, "중단은 이 건 팀의 영업팀장만 할 수 있습니다.");
         }
         if (APPROVAL_PENDING.equals(p.getStateCd())) {
@@ -804,12 +963,15 @@ public class PrepService {
     @Transactional
     public Map<String, Object> start(SysUser me, Actor actor, String bidCaseId, PrepIn.Open in, BoardUiIds.Ui ui) {
         requireSales(me);
-        if (openApproval.isOn()) {
+        BidPrep p = bidCaseId == null || bidCaseId.isEmpty() || bidCaseId.length() > 64 ? null : mapper.lockPrep(bidCaseId);
+        if (openApproval.isOn() && WatchGate.isGoal(p)) {   // p == null 도 isGoal — 지금과 같은 409. 관심 건은 개설 결재가 없다(140 C2b D3)
             throw coded(409, "OPEN_APPROVAL_ON", "지금은 개설 신청(팀장 결재)으로 사전준비를 시작합니다.");
         }
-        BidPrep p = bidCaseId == null || bidCaseId.isEmpty() || bidCaseId.length() > 64 ? null : mapper.lockPrep(bidCaseId);
         if (p == null) {
             throw ApiException.notFound("prep not found");
+        }
+        if (!WatchGate.isGoal(p) && !watch.insider(me.getEmpNo(), p)) {
+            throw ApiException.notFound("prep not found");   // 140 C2b — 관심 건은 ♥ 주인·활성 담당만 안다(존재 은닉, 상태·권한 판정보다 먼저)
         }
         if (OPEN_PENDING.equals(p.getStateCd())) {
             throw coded(409, "OPEN_PENDING", "개설 신청(결재)이 진행 중입니다. 결재가 끝나거나 회수된 뒤 다시 하세요.");
@@ -823,13 +985,14 @@ public class PrepService {
         if (mapper.lockInstitution(p.getInstitutionId()) == null) {
             throw ApiException.notFound("prep not found");
         }
-        String blocked = startGoalStatus(p);   // NEXT 125 S3b — 이어진 목표 건 기준(qa P1-2), 없는 옛 건은 기관 판정(이 건의 대상)
+        String blocked = startBlocked(p);   // 목표 건 = 기존 판정(NEXT 125 S3b, qa P1-2), 관심 건 = 스위치·♥ 연결(140 C2b)
         if (blocked != null) {
-            throw coded(409, blocked, GOAL_CHANGE_PENDING.equals(blocked) ? START_GOAL_PENDING_MSG : START_NOT_GOAL_MSG);
+            throw coded(409, blocked, startBlockedMsg(blocked));
         }
         List<String> targets = assignments.validateTargets(in == null ? null : in.getEmpNos());
         String note = BoardMaterialService.checkedText(in == null ? null : in.getComment(), 200, "의견", false);
-        Set<String> notifyTo = startNotifyTargets(me, p, targets);   // 못 정하면 409 — 쓰기 전에 끝낸다
+        boolean watchCase = !WatchGate.isGoal(p);
+        Set<String> notifyTo = watchCase ? watchNotifyTargets(me, targets) : startNotifyTargets(me, p, targets);   // 목표 건은 못 정하면 409(쓰기 전). 관심 건은 담당자에게만(D4)
         assignments.requireSameTeam(assignments.teamOfConfirmer(p.getConfirmedBy()), targets);   // 확정자의 팀만(사용자 11-27) — 400 ASSIGNEE_OTHER_TEAM·409 TEAM_NOT_RESOLVED, 쓰기 전
         String now = Times.nowIso();
         requireTransit(mapper.markStarted(bidCaseId, me.getEmpNo(), now));
@@ -839,7 +1002,7 @@ public class PrepService {
             mapper.insertTask(bidCaseId, def);
         }
         log(bidCaseId, OPEN_START, CONFIRMED, IN_PROGRESS, null, null, note, me, actor);   // 의견은 사유 칸 — 공개 범위는 canSeeReason(팀장·부장)
-        sendStartNotice(me, bidCaseId, targets, notifyTo);
+        sendStartNotice(me, bidCaseId, targets, notifyTo, watchCase);
         audit.record(bidCaseId, OPEN_START, "OK", CONFIRMED, null, actor, ui);   // 같은 트랜잭션 — 감사 줄이 실패하면 시작 전체가 되돌아간다(500)
         Map<String, Object> out = stateOut(bidCaseId, IN_PROGRESS);
         out.put("assignee_count", targets.size());
@@ -911,7 +1074,8 @@ public class PrepService {
         List<String> current = assignments.activeEmpNos(bidCaseId);
         boolean assignee = current.contains(me.getEmpNo());
         if (!assignee) {
-            if (!isLead(me) || !isCaseLead(me, p, current)) {
+            boolean allowed = WatchGate.isGoal(p) ? isLead(me) && isCaseLead(me, p, current) : watch.isOwner(me.getEmpNo(), p);   // 관심 건은 ♥ 주인(140 C2b D5)
+            if (!allowed) {
                 throw new ApiException(403, "담당자 변경은 지금 담당자 또는 이 건의 영업팀장만 할 수 있습니다.");
             }
         }
@@ -928,18 +1092,20 @@ public class PrepService {
         to.addAll(added);
         to.addAll(removed);
         to.addAll(remaining);
-        SysUser lead = assignments.sameTeamLead(me);
-        if (lead != null) {
-            to.add(lead.getEmpNo());
-        }
-        if (isLead(me)) {   // 영업팀장이 바꾼 경우 그 위 결재자(영업부장)에게도 알린다(사용자 결정 2026-11-25, security 하-1). 못 찾으면 조용히 건너뛴다.
-            try {
-                SysUser head = assignments.resolveApprover(me, true);
-                if (head != null && head.getEmpNo() != null) {
-                    to.add(head.getEmpNo());
+        if (WatchGate.isGoal(p)) {   // 140 C2b D4 — 관심 건 알림은 담당자(추가·해제·남은 사람)에게만, 팀장·부장에게는 보내지 않는다
+            SysUser lead = assignments.sameTeamLead(me);
+            if (lead != null) {
+                to.add(lead.getEmpNo());
+            }
+            if (isLead(me)) {   // 영업팀장이 바꾼 경우 그 위 결재자(영업부장)에게도 알린다(사용자 결정 2026-11-25, security 하-1). 못 찾으면 조용히 건너뛴다.
+                try {
+                    SysUser head = assignments.resolveApprover(me, true);
+                    if (head != null && head.getEmpNo() != null) {
+                        to.add(head.getEmpNo());
+                    }
+                } catch (ApiException e) {
+                    // 영업부장을 정하지 못하면 그 몫만 건너뛴다(변경 자체는 성공)
                 }
-            } catch (ApiException e) {
-                // 영업부장을 정하지 못하면 그 몫만 건너뛴다(변경 자체는 성공)
             }
         }
         to.remove(me.getEmpNo());
@@ -978,10 +1144,20 @@ public class PrepService {
         return false;
     }
 
-    private void sendStartNotice(SysUser me, String bid, List<String> targets, Set<String> to) {
+    /** 140 C2b D4 — 관심 건 시작 알림은 지정 담당자에게만(시작한 본인 제외, 팀장·부장 없음). 받을 사람이 없어도 막지 않는다(혼자 담당). */
+    private static Set<String> watchNotifyTargets(SysUser me, List<String> targets) {
+        Set<String> to = new LinkedHashSet<>(targets);
+        to.remove(me.getEmpNo());
+        return to;
+    }
+
+    private void sendStartNotice(SysUser me, String bid, List<String> targets, Set<String> to, boolean watchCase) {
         String inst = mapper.selectInstitutionNameByBid(bid);
-        String body = "[사전준비 시작] " + me.getName() + "님이 '" + (inst == null ? "" : inst)
-                + "' 제안 사전준비를 시작했습니다(담당자 " + targets.size() + "명). [영업 추진 준비 › 대시보드]에서 확인하세요.";
+        String body = watchCase
+                ? "[관심 기관 제안 준비 시작] " + me.getName() + "님이 '" + (inst == null ? "" : inst)
+                        + "' 제안 사전준비를 시작했습니다(담당자 " + targets.size() + "명). 제안 준비의 '관심 기관' 묶음에서 확인하세요."
+                : "[사전준비 시작] " + me.getName() + "님이 '" + (inst == null ? "" : inst)
+                        + "' 제안 사전준비를 시작했습니다(담당자 " + targets.size() + "명). [영업 추진 준비 › 대시보드]에서 확인하세요.";
         for (String emp : to) {
             notes.create(emp, KIND_START_NOTICE, body, null, null, null, null, me.getName());   // institution_id 를 싣지 않는다(타임라인에 섞이지 않게)
         }
@@ -994,6 +1170,9 @@ public class PrepService {
     boolean hasStartAuthority(SysUser me, BidPrep p) {
         if (!isSales(me)) {
             return false;
+        }
+        if (!WatchGate.isGoal(p)) {
+            return me.getEmpNo().equals(p.getOriginEmpNo());   // 140 C2b D5 — 관심 건은 ♥ 주인만 시작한다(팀장 대행 없음)
         }
         if (me.getEmpNo().equals(p.getConfirmedBy())) {
             return true;
@@ -1649,6 +1828,7 @@ public class PrepService {
         m.put("bid_title", subject == null ? null : BidSubjects.blankToNull(subject.getBidTitle()));
         m.put("state_cd", p.getStateCd());
         m.put("state_name", stateName(p));
+        m.put("origin_cd", WatchGate.isGoal(p) ? "GOAL" : "WATCH");   // 140 C2b — 상세의 '관심 기관 · 통계 밖' 표시용
         m.put("confirmed_by", person(p.getConfirmedBy()));
         m.put("confirmed_at", p.getConfirmedAt());
         m.put("emp_verified", confirmVerified);
@@ -1726,15 +1906,17 @@ public class PrepService {
         viewer.put("can_confirm", false);   // 이미 확정된 건이다
         boolean teamLead = ownTeamLead(me, p);   // 팀장 자격 행위는 자기 팀 건만(사용자 11-27)
         viewer.put("can_unconfirm", canUnconfirm(me, p, teamLead));   // 입찰 없음 알림(PrepNobidService)과 같은 함수(security 11-19 중-1)
-        viewer.put("can_request_open", CONFIRMED.equals(p.getStateCd()) && isSales(me) && openApproval.isOn());   // 옛 흐름(스위치 켬)만
-        boolean startBase = CONFIRMED.equals(p.getStateCd()) && !openApproval.isOn() && hasStartAuthority(me, p);   // 사용자 11-25
-        String startBlocked = startBase ? startGoalStatus(p) : null;   // 상태·스위치·권한은 맞는데 목표 조건만 막을 때만 값
+        boolean goal = WatchGate.isGoal(p);   // 140 C2b — 관심 건은 개설 결재·기획승인 결재 단추가 없다(D3, C2c 에서 바뀐다)
+        viewer.put("can_request_open", goal && CONFIRMED.equals(p.getStateCd()) && isSales(me) && openApproval.isOn());   // 옛 흐름(스위치 켬)만
+        boolean startBase = CONFIRMED.equals(p.getStateCd()) && (!goal || !openApproval.isOn()) && hasStartAuthority(me, p);   // 사용자 11-25
+        String startBlocked = startBase ? startBlocked(p) : null;   // 상태·스위치·권한은 맞는데 목표(관심은 스위치·♥ 연결) 조건만 막을 때만 값
         viewer.put("can_start_prep", startBase && startBlocked == null);
-        viewer.put("start_blocked_reason", startBlocked);   // NOT_GOAL_TARGET | GOAL_CHANGE_PENDING | null
+        viewer.put("start_blocked_reason", startBlocked);   // NOT_GOAL_TARGET | GOAL_CHANGE_PENDING | WATCH_PREP_OFF | WATCH_GONE | null
         viewer.put("can_withdraw_open", openRequester);
-        viewer.put("can_request_plan_approval", assignee && IN_PROGRESS.equals(p.getStateCd()) && ev.ready);
+        viewer.put("can_request_plan_approval", goal && assignee && IN_PROGRESS.equals(p.getStateCd()) && ev.ready);   // 관심 건은 C2c 전까지 결재가 막혀 있다
         viewer.put("can_start_writing", assignee && WRITABLE.equals(p.getStateCd()) && ev.ready);
-        viewer.put("can_cancel", canCancel(me, p, teamLead));
+        viewer.put("can_cancel", goal ? canCancel(me, p, teamLead) : (watch.isOwner(me.getEmpNo(), p) && ABORTABLE.contains(p.getStateCd())));   // 관심 건은 ♥ 주인(D5)
+        viewer.put("is_watch_owner", watch.isOwner(me.getEmpNo(), p));   // 140 C2b — 화면이 '관심 기관 · 통계 밖'·[중단] 안내에 쓴다
         viewer.put("can_upload", assignee && taskState);   // 첨부 올리기(71) — 활성 담당자, 과제 행이 있는 상태
         m.put("viewer", viewer);
         return m;

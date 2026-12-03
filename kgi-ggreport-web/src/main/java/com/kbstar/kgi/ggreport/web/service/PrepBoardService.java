@@ -570,6 +570,12 @@ public class PrepBoardService {
         if (col == null) {
             throw ApiException.notFound("board column not found");
         }
+        if (STAGE_COLS.contains(col.cd)) {   // 140 C2b D6 — Q-2026-12-01-13: 제출·결과·협약식·협약서 기록은 목표 건으로만(관심 건은 [목표 기관 설정] 안내)
+            BidPrep o = preps.selectPrep(bidCaseId);   // 건 잠금 뒤의 읽기 — 첫 문장 규칙 유지(위 ① 잠금이 먼저)
+            if (!WatchGate.isGoal(o)) {
+                throw prep.watchNeedsGoal(me, o);
+            }
+        }
         boolean confirmOnly = PrepBoardColumns.confirmable(col);   // 공고 칸: '확인'(DONE)·취소(NONE)만(사용자 11-25 — 확인 이력)
         if (!col.editable() && !confirmOnly) {
             throw coded(409, "NOT_MANUAL", "시스템 기록으로 채워지는 칸이라 직접 체크할 수 없습니다.");
