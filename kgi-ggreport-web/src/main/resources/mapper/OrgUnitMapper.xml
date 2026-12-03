@@ -39,6 +39,16 @@
     SELECT BID_CASE_ID AS BID_CASE_ID, DEPT_CD AS DEPT_CD FROM BID_CASE_DEPT
   </select>
 
+  <!-- U2c — 기관 단위 화면의 부서 판정. 관심(비GOAL) 건은 기관의 부서가 되지 않는다(078 목표 통계와 같은 규칙). 양쪽 방언 같은 문장. -->
+  <select id="selectInstCaseDepts" resultType="map" flushCache="true">
+    SELECT b.INSTITUTION_ID AS INSTITUTION_ID, b.BID_CASE_ID AS BID_CASE_ID, d.DEPT_CD AS DEPT_CD
+      FROM BID_CASES b LEFT JOIN BID_CASE_DEPT d ON d.BID_CASE_ID = b.BID_CASE_ID
+     WHERE NOT EXISTS (SELECT 1 FROM BID_PREP wp WHERE wp.BID_CASE_ID = b.BID_CASE_ID AND wp.ORIGIN_CD &lt;&gt; 'GOAL')
+    <if test="inst != null">
+       AND b.INSTITUTION_ID = #{inst}
+    </if>
+  </select>
+
   <insert id="insertCaseDept">
     INSERT INTO BID_CASE_DEPT (BID_CASE_ID, DEPT_CD, BASIS_CD, STAMPED_BY, STAMPED_AT)
     VALUES (#{bidCaseId}, #{deptCd}, #{basis}, #{by,jdbcType=VARCHAR}, #{now})

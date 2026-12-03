@@ -375,6 +375,21 @@ public class OrgScope implements SmartInitializingSingleton {
                 && r.deptCds.contains(requester.getOrgDeptCd());
     }
 
+    /** 옛 기관 워크플로 담당 부서(사용 중 DEPT ∧ WORKFLOW_OWNER=1) — 건 부서 기록이 없는 옛 건의 부서로 본다(U2c). ON 이 아니면 빈 집합. */
+    @Transactional(readOnly = true)
+    public Set<String> workflowOwnerDepts() {
+        if (mode() != Mode.ON) {
+            return EMPTY;
+        }
+        Set<String> out = new HashSet<String>();
+        for (OrgUnit u : units.selectEnabled()) {
+            if (LV_DEPT.equals(u.getUnitLevel()) && u.getWorkflowOwner() == 1) {
+                out.add(u.getUnitCd());
+            }
+        }
+        return out;
+    }
+
     @Transactional(readOnly = true)
     public String caseDept(String bid) {
         return bid == null ? null : units.selectCaseDept(bid);

@@ -91,6 +91,11 @@ public class TargetChangeService {
 
     public boolean direct(SysUser me) { return targets.directGoal(me); }
 
+    /** U2c — 역할로 바로 반영할 때 항목마다 기관 범위(잠금 안, lockAll 뒤). 값만 고치기(plan.valueOnly)는 부르지 않는다. */
+    public void requireDirectScope(Plan plan, SysUser me) {
+        for (Planned p : plan.items) targets.requireDirectScope(me, p.inst);
+    }
+
     /** NEXT 140 — 스위치가 꺼졌는데 체크값이 오면 403(화면 숨김에 기대지 않는다, 컨트롤러가 DENIED 로 남김). 설정만 본다(DB 문장 아님). */
     public void requireSkipOn() {
         if (targets.approvalSkipOn()) return;

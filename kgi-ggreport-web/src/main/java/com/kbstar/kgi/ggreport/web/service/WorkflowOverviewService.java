@@ -51,12 +51,14 @@ public class WorkflowOverviewService {
     private final InstitutionMapper institutions;
     private final WorkflowOverviewMapper overview;
     private final SysUserMapper users;
+    private final InstScope scope;
 
     public WorkflowOverviewService(InstitutionMapper institutions, WorkflowOverviewMapper overview,
-                                   SysUserMapper users) {
+                                   SysUserMapper users, InstScope scope) {
         this.institutions = institutions;
         this.overview = overview;
         this.users = users;
+        this.scope = scope;
     }
 
     @Transactional(readOnly = true)
@@ -98,10 +100,15 @@ public class WorkflowOverviewService {
         SysUser me = actor.isKnown() ? users.selectByEmpNo(actor.getEmpNo()) : null;
         String myName = me == null || me.getName() == null ? null : me.getName().trim();
 
+        InstScope.Filter scopeFilter = scope.institutionFilter(me);   // U2c — 꺼짐(대표 아닌 임원 제외)·대표·전산·예산 계열 = null(거르지 않음)
+
         List<WorkflowOverviewItem> items = new ArrayList<WorkflowOverviewItem>();
         List<String> mine = new ArrayList<String>();
         for (Institution inst : institutions.selectAll()) {              // ORDER BY INSTITUTION_ID
             String id = inst.getInstitutionId();
+            if (scopeFilter != null && !scopeFilter.visible(id)) {
+                continue;   // 켜짐: 다른 부서가 맡은 기관은 줄째 뺀다(진행 상태·건 수·담당 비노출). 건 없는 기관(공용)은 남는다(BROKEN 은 공용도 뺀다)
+            }
             OverviewRun run = runs.get(id);
             List<String> who = assignees.containsKey(id) ? assignees.get(id) : Collections.<String>emptyList();
 

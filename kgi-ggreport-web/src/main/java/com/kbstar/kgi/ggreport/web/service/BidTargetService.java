@@ -63,10 +63,11 @@ public class BidTargetService {
     private final PrepMapper preps;   // 진행 중 제안(입찰 종료 예외) — 읽기만
     private final int delayDays;
     private final BidTargetSettings settings;
+    private final InstScope scope;
     private final TransactionTemplate readTx, writeTx;
 
     public BidTargetService(BidTargetMapper mapper, SysUserMapper users, PermissionService permissions, PrepMapper preps,
-                            BidTargetSettings settings, PlatformTransactionManager txm,
+                            BidTargetSettings settings, InstScope scope, PlatformTransactionManager txm,
                             @Value("${ggreport.bid-board.delay-days:30}") int delayDays) {
         if (delayDays < 1 || delayDays > 180) throw new IllegalStateException("ggreport.bid-board.delay-days must be between 1 and 180");
         this.mapper = mapper;
@@ -75,6 +76,7 @@ public class BidTargetService {
         this.preps = preps;
         this.delayDays = delayDays;
         this.settings = settings;
+        this.scope = scope;
         // 기본 전파(REQUIRED): 컨트롤러에서 부르면 트랜잭션 밖이라 execute 마다 새 트랜잭션. carry() 에 @Transactional 을 붙이지 않는다(S2).
         this.readTx = new TransactionTemplate(txm);
         this.readTx.setReadOnly(true);
@@ -85,6 +87,22 @@ public class BidTargetService {
     boolean directGoal(SysUser u) {
         if (u == null || !HeadRules.isSales(u.getRole())) return false;
         return !settings.isApprovalRequired() || HeadRules.ROLE_HEAD.equals(HeadRules.roleOf(u.getRole()));
+    }
+
+    static final String OUT_OF_DEPT_MSG = "다른 부서가 맡은 기관이라 결재 없이 바꿀 수 없습니다. 그 기관을 맡은 부서에 요청해 주세요.";
+
+    /**
+     * 조직 개편 U2c(사용자 12-04) — 결재 없는 바로 반영(영업부장, 결재 스위치를 끄면 영업 계열)은 켜짐이면 내 부서가 맡은 기관만.
+     * 기관의 부서 = InstScope(건 부서·옛 워크플로 담당 부서) + 지금 목표의 주 담당 부서. 비었으면 공용. 꺼짐은 아무것도 읽지 않는다.
+     * 기관 잠금 안에서 부른다. 403 에 latest 를 싣지 않는다(남의 기록 정보 비노출).
+     */
+    void requireDirectScope(SysUser me, String inst) {
+        if (!scope.on()) return;
+        List<String> owners = new ArrayList<String>();
+        for (BidTarget o : mapper.selectActiveByInst(inst)) {
+            if (!BidTargetRules.KIND_WATCH.equals(BidTargetRules.kindOf(o)) && o.getOwnerEmpNo() != null) owners.add(o.getOwnerEmpNo());
+        }
+        if (!scope.mayDirect(me, inst, owners)) throw detail(403, "OUT_OF_DEPT", OUT_OF_DEPT_MSG, null);
     }
 
     static ApiException pendingConflict(BidTarget cur) { return conflict("CHANGE_PENDING", BidTargetKeys.TARGET_PENDING_MSG, cur); }
@@ -464,7 +482,10 @@ public class BidTargetService {
         boolean valueEdit = BidTargetRules.valueOnlyEdit(cur, p, thisYear);
         String aimEdit = BidTargetRules.aimEdit(cur, p);
         boolean roleDirect = !watch && directGoal(users.selectByEmpNo(actor.getEmpNo()));   // 영업부장 등 역할상 바로 가능(security F4)
-        if (!watch && !valueEdit) requireDirect(actor, cur);   // 목표 넣기·연도·주 담당 = 결재(관심·구분·메모는 바로, NEXT 114). 결재 중 잠금은 위 requireNoPending
+        if (!watch && !valueEdit) {
+            requireDirect(actor, cur);   // 목표 넣기·연도·주 담당 = 결재(관심·구분·메모는 바로, NEXT 114). 결재 중 잠금은 위 requireNoPending
+            requireDirectScope(users.selectByEmpNo(actor.getEmpNo()), inst);   // U2c — 켜짐: 내 부서 기관만
+        }
         int newNo = cur == null ? mapper.selectMaxTargetNo(inst) + 1 : cur.getTargetNo();
         int newRev = cur == null ? 1 : cur.getRevNo() + 1;
         if (newNo > NO_MAX || newRev > NO_MAX) throw conflict("LIMIT", LIMIT_MSG, cur);   // S4 — 6자리 칸 넘침은 DB 오류가 아니라 409
@@ -527,6 +548,7 @@ public class BidTargetService {
         Map<String, Object> warning = !toWatch && year.intValue() == thisYear
                 && BidSubjects.MAIN_BANK.equals(cur.getBidSubjectCd() == null ? BidSubjects.MAIN_BANK : cur.getBidSubjectCd()) ? closedCheck(inst, today, cur.getTagCd()) : null;
         requireDirect(actor, cur);   // 옮기기는 어느 방향이든 목표가 바뀐다
+        requireDirectScope(users.selectByEmpNo(actor.getEmpNo()), inst);   // U2c
         if (toWatch) requireNoActivePrep(inst);   // 11-27 — 제안 준비 중인 기관은 관심으로 옮길 수 없다
         if (cur.getRevNo() + 1 > NO_MAX) throw conflict("LIMIT", LIMIT_MSG, cur);
         if (toWatch) clearForWatch(cur);   // 관심 행 = 대상 없음(MAIN_BANK)·기타 이름 없음·공고 연결 없음(앞 REV 에 연결 이력이 남는다)
@@ -705,6 +727,7 @@ public class BidTargetService {
         BidTargetRules.CancelParsed cp = BidTargetRules.parseCancel(in, codeCheck());
         if (!BidTargetRules.KIND_WATCH.equals(BidTargetRules.kindOf(cur))) {
             requireDirect(actor, cur);
+            requireDirectScope(users.selectByEmpNo(actor.getEmpNo()), inst);   // U2c — PREP_ACTIVE 보다 먼저
             requireNoActivePrep(inst);   // 11-27 — 목표 제외는 제안 준비 중이 아닐 때만
         } else {
             requireNoLiveWatchPrep(cur);   // 관심 빼기도 watchOff 와 같은 검사(security W1)

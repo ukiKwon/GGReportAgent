@@ -185,9 +185,17 @@ public class ApproverService {
             throw new ApiException(400, "결재자는 상신자보다 직급이 높아야 합니다 — "
                     + label(a) + "은(는) " + label(user) + "보다 높지 않습니다.");
         }
+        if (on && !sameLine(user, a)) {   // U2c(security L4) — 켜짐: 팀장급은 같은 팀 단위, 부장급은 상신자 부서의 부장만. 꺼짐은 옛 규칙
+            throw new ApiException(400, "조직 구분이 켜져 있어 같은 팀의 팀장이나 같은 부서의 부장만 결재자로 지정할 수 있습니다.");
+        }
         if (ApproverRules.wouldCycle(user.getEmpNo(), target, byEmp)) {
             throw new ApiException(400, "결재선이 순환합니다 — 그 사람의 결재 체인에 이미 이 사용자가 있습니다.");
         }
+    }
+
+    /** resolveApprover.fitsLine 과 같은 기준 — 결재자 등급으로 팀/부서를 고른다. 모르면 false(fail-closed). */
+    static boolean sameLine(SysUser user, SysUser a) {
+        return ApproverRules.level(a) >= 2 ? ApproverRules.headOfDept(user, a) : ApproverRules.sameTeamUnit(user, a);
     }
 
     /** 오류 문구용 "이름(직위)". 직위가 비어 있으면 이름만. */
@@ -224,9 +232,12 @@ public class ApproverService {
         v.setApproverName(a == null ? null : a.getName());
         if (manual) {
             boolean ok = a != null && ApproverRules.active(a);
-            v.setApproverState(ok ? "MANUAL_OK" : "MANUAL_INVALID");
+            boolean outLine = ok && on && !sameLine(u, a);   // U2c — 켜기 전에 지정된 다른 부서 결재자를 관리자 목록에서 드러낸다
+            v.setApproverState(ok && !outLine ? "MANUAL_OK" : "MANUAL_INVALID");
             if (!ok) {
                 v.setApproverNote(a == null ? "지정된 결재자가 없습니다." : "지정한 결재자(" + a.getName() + ")가 사용 중이 아닙니다.");
+            } else if (outLine) {
+                v.setApproverNote("지정한 결재자(" + a.getName() + ")가 같은 팀·부서가 아닙니다 — 다시 지정하세요.");
             }
         } else {
             ApproverRules.Result r = ApproverRules.resolve(u, all, on);

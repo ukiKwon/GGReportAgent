@@ -9,6 +9,7 @@ import com.kbstar.kgi.ggreport.web.domain.BidCaseDetail;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.service.BidCaseCommandService;
 import com.kbstar.kgi.ggreport.web.service.BidCaseQueryService;
+import com.kbstar.kgi.ggreport.web.service.InstScope;
 import com.kbstar.kgi.ggreport.web.service.PrepAudit;
 import com.kbstar.kgi.ggreport.web.service.PrepService;
 import com.kbstar.kgi.ggreport.web.support.LegacyFlowSwitch;
@@ -68,7 +69,9 @@ public class BidCaseAuditIsolationTest {
         prep = mock(PrepService.class);
         guard = mock(MenuGuard.class);
         adminGuard = mock(AdminGuard.class);
-        ctl = new BidCaseController(query, commands, guard, adminGuard, new LegacyFlowSwitch(true), audit, prep);
+        InstScope scope = mock(InstScope.class);
+        when(scope.caseVisible(any(), any())).thenReturn(true);   // U2c — 부서 범위는 InstScopeApiTest 가 본다
+        ctl = new BidCaseController(query, commands, guard, adminGuard, new LegacyFlowSwitch(true), audit, prep, scope);
 
         SysUser me = user("김영업", "영업팀");
         me.setEmpNo(EMP);

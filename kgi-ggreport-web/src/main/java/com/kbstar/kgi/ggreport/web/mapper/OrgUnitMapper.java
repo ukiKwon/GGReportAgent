@@ -37,6 +37,9 @@ public interface OrgUnitMapper {
     /** 목록용 1회 조회 — 키 BID_CASE_ID, DEPT_CD. */
     List<Map<String, Object>> selectCaseDepts();
 
+    /** U2c — 기관별 목표(GOAL) 건과 그 건의 부서(기록 없으면 DEPT_CD null). 관심(비GOAL) 건은 뺀다. inst 가 null 이면 전 기관. 키 INSTITUTION_ID, BID_CASE_ID, DEPT_CD. */
+    List<Map<String, Object>> selectInstCaseDepts(@Param("inst") String inst);
+
     int insertCaseDept(@Param("bidCaseId") String bidCaseId, @Param("deptCd") String deptCd, @Param("basis") String basis,
                        @Param("by") String by, @Param("now") String now);
 

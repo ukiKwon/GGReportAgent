@@ -260,6 +260,7 @@ public class ApprovalRequestService {
         if (skip) targetChanges.requireSkippable(in, direct);   // 400 APPROVAL_SKIP_NOT_NEEDED | APPROVAL_SKIP_OPS
         TargetChangeService.Plan plan = targetChanges.plan(in, direct, me.getEmpNo(), skip);
         if (direct || plan.isValueOnly()) {   // NEXT 114 — 구분·메모만이면 역할과 무관하게 결재 없이(이력은 행 REV). skip 이면 여기 오지 않는다(위 검사)
+            if (direct && !plan.isValueOnly()) targetChanges.requireDirectScope(plan, me);   // U2c — 켜짐: 내 부서 기관만(꺼짐은 즉시 통과)
             return targetChanges.applyDirect(plan, actor, ui,
                     direct ? TargetChangeService.DIRECT_ROLE : TargetChangeService.DIRECT_VALUE_EDIT);
         }

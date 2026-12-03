@@ -7,6 +7,7 @@ import com.kbstar.kgi.ggreport.web.domain.BidCaseFinalizeIn;
 import com.kbstar.kgi.ggreport.web.domain.ParticipationDecisionIn;
 import com.kbstar.kgi.ggreport.web.domain.ParticipationDecisionOut;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
+import com.kbstar.kgi.ggreport.web.service.InstScope;
 import com.kbstar.kgi.ggreport.web.service.PrepAudit;
 import com.kbstar.kgi.ggreport.web.service.PrepService;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
@@ -70,10 +71,11 @@ public class BidCaseController {
     private final LegacyFlowSwitch legacy;
     private final PrepAudit audit;
     private final PrepService prep;
+    private final InstScope scope;
 
     public BidCaseController(BidCaseQueryService bidCases, BidCaseCommandService commands,
                              MenuGuard guard, AdminGuard adminGuard, LegacyFlowSwitch legacy,
-                             PrepAudit audit, PrepService prep) {
+                             PrepAudit audit, PrepService prep, InstScope scope) {
         this.bidCases = bidCases;
         this.commands = commands;
         this.guard = guard;
@@ -81,6 +83,7 @@ public class BidCaseController {
         this.legacy = legacy;
         this.audit = audit;
         this.prep = prep;
+        this.scope = scope;
     }
 
     /** 참여결정 단계별 결재 역할(1=영업팀, 2=영업팀장, 3=영업부장). 범위 밖이면 null(서비스가 400). */
@@ -192,6 +195,9 @@ public class BidCaseController {
         BidCaseDetail out = audited(req, key, CASE_VIEW, actor, ui, () -> {
             if (prep.watchHidden(who.getEmpNo(), bidCaseId)) {
                 throw ApiException.notFound("bid case not found");   // 140 C2 F5 — 관심 건 존재 은닉(없는 건과 같은 404)
+            }
+            if (!scope.caseVisible(who.getEmpNo(), bidCaseId)) {
+                throw ApiException.notFound("bid case not found");   // U2c — 켜짐: 다른 부서 건은 없는 건과 같은 404(/bidcases/{id}/prep 과 같음). 꺼짐은 대표 아닌 임원 외 늘 true
             }
             return bidCases.detail(bidCaseId);
         });

@@ -211,6 +211,7 @@ public class BidTargetController {
         else if ("NOT_WATCH_OWNER".equals(c)) guard.denied(req, new ApiException(403, "bid-target not watch owner"));
         else if ("WATCH_USER_DENIED".equals(c)) guard.denied(req, new ApiException(403, "bid-target watch user denied"));
         else if ("APPROVAL_SKIP_OFF".equals(c)) guard.denied(req, new ApiException(403, "bid-target approval skip off"));
+        else if ("OUT_OF_DEPT".equals(c)) guard.denied(req, new ApiException(403, "bid-target out of department"));   // U2c
     }
 
     /** 061 — 지도 ♥ 켬(멱등). map 조회 권한 + 등록 사용자(ACTIVE)면 누구나 — 자기 관심만 바뀐다. DETAIL 엔 번호·REV·구분 출처만. */
