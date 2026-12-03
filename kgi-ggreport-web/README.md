@@ -235,6 +235,7 @@ node kgi-ggreport-web\tools\db\apply-mysql.mjs --status        # 파일별 적�
 node kgi-ggreport-web\tools\db\apply-mysql.mjs                 # 적용 (비밀번호는 한 번 묻고 화면에 안 보임)
 node kgi-ggreport-web\tools\db\apply-mysql.mjs --dry-run       # 적용 예정 목록만
 node kgi-ggreport-web\tools\db\apply-mysql.mjs --baseline 028  # 실행 없이 028까지 '적용됨' 기록
+node kgi-ggreport-web\tools\db\apply-mysql.mjs --repair-checksum 013  # 이미 적용된 파일이 바뀌어 멈출 때: 원본 커밋·판정을 보여 주고 확인 문구(주석만=yes, 실제 SQL 변경=apply-sql-013-not-in-db) 입력 시 기록 체크섬만 갱신(--dry-run 가능)
 # 옵션: --host localhost --port 3306 --user root --db ggreportdb
 #       --mysql "C:\경로\mysql.exe"  (mysql.exe가 PATH에 없을 때)
 ```
@@ -242,6 +243,7 @@ node kgi-ggreport-web\tools\db\apply-mysql.mjs --baseline 028  # 실행 없이 0
 - 파일 하나가 실패하면 그 자리에서 멈추고 파일명·mysql 오류를 보여 주며 기록하지 않는다. MySQL DDL은 롤백되지 않아 **그 파일이 중간까지 적용됐을 수 있으니** 확인 후 고쳐 다시 실행한다.
 - 이미 적용 기록된 파일의 내용이 바뀌면(sha256 불일치, 줄바꿈 차이는 무시) 경고하고 아무것도 적용하지 않고 멈춘다. 적용한 SQL은 고치지 않고 새 번호로 추가한다.
 - 비밀번호는 실행 중에만 있는 임시 옵션 파일(`--defaults-extra-file`, OS 임시 폴더, 호출이 끝나면 성공·실패 모두 삭제)로 자식 mysql에 전달한다(명령줄·환경변수·로그 비노출). 입력은 숨김 프롬프트이고, `MYSQL_PWD`가 이미 설정돼 있으면 묻지 않고 그 값을 쓴다(자식에게는 물려주지 않음). Ctrl+C·종료 신호에도 종료 직전에 지우며, 지우지 못하면 경로를 경고로 알린다(작업 관리자 강제 종료처럼 신호 없이 죽으면 `%TEMP%\apply-mysql-*`가 남을 수 있으니 그때는 직접 지운다). `TEMP`를 공용 폴더(예: `C:\Temp`)로 바꾸지 않는다.
+- **이미 적용된 `NNN_*.sql`은 고치지 않는다**(고칠 것은 새 번호 파일로). 주석·공백만 바뀐 경우는 git 이력의 원본과 비교해 경고만 하고 통과하며, 실제 SQL이 바뀌면 멈춘다. mvn 시험 `MigrationChecksumTest`가 `src/test/resources/db-checksums/*.sha256`과 대조하고, 새 NNN 파일을 커밋할 때 그 목록에 한 줄 추가한다(2026-12-04).
 - 단위 시험(DB 불필요): `node --test kgi-ggreport-web/tools/db/apply-mysql.test.mjs`
 
 **PC 옮길 때 체크리스트**

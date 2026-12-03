@@ -2,8 +2,9 @@
 // 로컬 MySQL 전용 마이그레이션 적용기. 외부 패키지 없음(Node 22).
 // 회사 Oracle은 DBA가 db/oracle 스크립트를 직접 적용한다 — 이 스크립트와 무관.
 // 사용법: node apply-mysql.mjs --help   (README §5-3)
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { createInterface } from 'node:readline';
 import { lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -31,8 +32,18 @@ const USAGE = `사용법: node apply-mysql.mjs [옵션]
   --dir <폴더>         SQL 폴더(기본: 이 저장소의 src/main/resources/db/mysql)
   --check-checksum <번호>
                        지정한 SQL 파일의 checksum과 DB 기록 비교
-                        (예: --check-checksum 060)  
+                        (예: --check-checksum 060)
+  --repair-checksum <번호>
+                       그 번호의 적용 기록 checksum 을 현재 파일 값으로 고친다(의도한 수정 정리용 —
+                       DB 에 SQL 은 실행하지 않음). 기록값·현재값·git 원본 커밋·'주석만/실제 SQL 변경'
+                       판정을 먼저 보여 주고, 터미널에서 확인 문구를 입력해야 고친다(주석·공백만 바뀜 → yes,
+                       실제 SQL 변경·판정 불가 → 화면에 보이는 apply-sql-<번호>-not-in-db). 번호는 1~3자리 하나
+                       (예: --repair-checksum 18 = 018). --dry-run 과 함께 쓰면 보여 주기만 한다.
   --help
+
+적용 기록과 파일 checksum 이 다르면 멈춘다. 단, git 이력에서 기록과 같은 내용의 옛 판(원본)을
+찾아 비교했더니 주석(-- , /* */)·공백만 바뀐 경우는 경고만 하고 넘어간다(기록은 바꾸지 않음).
+원본을 못 찾거나 git 이 없거나 실제 SQL 이 바뀌었으면 지금처럼 멈춘다.
 
 비밀번호는 한 번만 묻고(입력 숨김), 실행 중에만 존재하는 임시 옵션 파일(--defaults-extra-file)로
 mysql 에 넘깁니다. 파일은 mysql 호출이 끝나면(성공·실패·예외 모두) 지웁니다.
@@ -66,6 +77,84 @@ export function sortMigrations(names) {
 export function checksum(buf) {
   const text = Buffer.from(buf).toString('utf8').replace(/\r\n/g, '\n');
   return createHash('sha256').update(text, 'utf8').digest('hex');
+}
+
+/**
+ * 주석·공백을 걷어 낸 SQL — '주석·공백만 바뀌었나' 비교용. 실행에는 쓰지 않는다.
+ * - `-- ` 줄 주석 제거(MySQL 규칙: -- 뒤에 ASCII 공백·탭·줄끝이 와야 주석. `a--1`·`--` 뒤 전각 공백(U+3000) 은 코드로 둔다 — 애매하면 '다름' 쪽으로)
+ * - `/* *\/` 블록 주석 제거. 단 `/*! *\/`(버전 조건 실행)·`/*+ *\/`(옵티마이저 힌트)는 실제로 실행되므로 코드로 둔다
+ * - 따옴표 문자열('…', "…", `…`) 안은 한 글자도 바꾸지 않는다(안의 -- 와 공백 보존)
+ * - 문자열 밖의 공백 연속은 하나로, 줄 끝 공백·줄 앞 들여쓰기·빈 줄은 지운다
+ * - 문자열 밖 `#` 은 그 줄 끝까지를 코드로 그대로 둔다(지우지 않음 — 바뀌면 '다름' → 멈춤 쪽)
+ * - 주석(`-- `·`/* *\/`·`#`) 안의 따옴표는 문자열을 열지 않는다(주석 구간은 통째로 건너뛰거나 통째로 복사)
+ */
+export function normalizeSql(input) {
+  const src = (Buffer.isBuffer(input) ? input.toString('utf8') : String(input)).replace(/\r\n?/g, '\n');
+  const n = src.length;
+  let out = '', pendSpace = false, pendNl = false, i = 0;
+  const flush = () => {
+    if (out) { if (pendNl) out += '\n'; else if (pendSpace) out += ' '; }
+    pendSpace = false; pendNl = false;
+  };
+  while (i < n) {
+    const c = src[i], d = src[i + 1];
+    if (c === '\n') { pendNl = true; i++; continue; }
+    if (c === ' ' || c === '\t' || c === '\f' || c === '\v') { pendSpace = true; i++; continue; }
+    if (c === '-' && d === '-' && (i + 2 >= n || /[ \t\r\n]/.test(src[i + 2]))) {
+      i += 2;
+      while (i < n && src[i] !== '\n') i++;
+      pendSpace = true;
+      continue;
+    }
+    if (c === '#') {   // 줄 끝까지 코드로 복사 — 안의 따옴표·-- ·/* 로 상태를 바꾸지 않는다
+      flush();
+      let j = i;
+      while (j < n && src[j] !== '\n') j++;
+      out += src.slice(i, j).replace(/[ \t\f\v]+$/, '');
+      i = j; continue;
+    }
+    if (c === '/' && d === '*') {
+      const end = src.indexOf('*/', i + 2);
+      const stop = end < 0 ? n : end + 2;
+      if (src[i + 2] === '!' || src[i + 2] === '+') { flush(); out += src.slice(i, stop); i = stop; continue; }
+      pendSpace = true; i = stop; continue;
+    }
+    if (c === "'" || c === '"' || c === '`') {
+      flush();
+      let j = i + 1;
+      while (j < n) {
+        if (src[j] === '\\' && c !== '`') { j += 2; continue; }
+        if (src[j] === c) { j++; break; }
+        j++;
+      }
+      j = Math.min(j, n);
+      out += src.slice(i, j); i = j; continue;
+    }
+    flush(); out += c; i++;
+  }
+  return out;
+}
+
+/** 두 판이 주석·공백만 다르면 true. */
+export function isCommentOnlyChange(oldText, newText) {
+  return normalizeSql(oldText) === normalizeSql(newText);
+}
+
+/**
+ * --repair-checksum 확인 문구. 주석·공백만 바뀐 경우는 yes, 실제 SQL 변경·판정 불가는 번호가 든 문구를
+ * 그대로 쳐야 한다(바뀐 SQL 이 DB 에 적용되지 않는다는 것을 알고 고치게).
+ */
+export function repairConfirmPhrase(version, commentOnly) {
+  if (!/^\d{3}$/.test(String(version))) throw new Error('번호가 올바르지 않습니다');
+  return commentOnly === true ? 'yes' : `apply-sql-${version}-not-in-db`;
+}
+
+/** --repair-checksum 의 UPDATE. 값은 모두 검증 뒤에만 넣는다. 기록값이 그새 바뀌었으면 0행(ROW_COUNT 로 확인). */
+export function updateChecksumSql(version, oldSha, newSha) {
+  if (!/^\d{3}$/.test(String(version)) || !/^[0-9a-f]{64}$/.test(String(oldSha)) || !/^[0-9a-f]{64}$/.test(String(newSha))) {
+    throw new Error('기록할 값이 올바르지 않습니다');
+  }
+  return `UPDATE ${TABLE} SET CHECKSUM='${newSha}' WHERE VERSION='${version}' AND CHECKSUM='${oldSha}'; SELECT ROW_COUNT();`;
 }
 
 /**
@@ -203,7 +292,7 @@ export function compareChecksum(file, applied) {
 }
 export function parseArgs(argv) {
   const o = { host: 'localhost', port: '3306', user: 'root', db: 'ggreportdb', mysql: 'mysql',
-    dir: null, status: false, dryRun: false, baseline: null, markApplied: null, checkChecksum: null, help: false };
+    dir: null, status: false, dryRun: false, baseline: null, markApplied: null, checkChecksum: null, repairChecksum: null, help: false };
   const val = (i, flag) => {
     if (i + 1 >= argv.length || argv[i + 1].startsWith('--')) throw new Error(`${flag} 뒤에 값이 필요합니다`);
     return argv[i + 1];
@@ -238,6 +327,12 @@ export function parseArgs(argv) {
         o.checkChecksum = v;
         break;
       }
+      case '--repair-checksum': {
+        const v = normalizeVersion(val(i++, a));
+        if (!v) throw new Error('--repair-checksum 값은 1~3자리 숫자 하나여야 합니다 (예: 018)');
+        o.repairChecksum = v;
+        break;
+      }
       default: throw new Error(`알 수 없는 옵션: ${a}`);
     }
   }
@@ -245,7 +340,9 @@ export function parseArgs(argv) {
   if (!/^\d{1,5}$/.test(o.port)) throw new Error('--port 는 숫자여야 합니다');
   if (!/^[A-Za-z0-9._-]+$/.test(o.user)) throw new Error('--user 형식이 올바르지 않습니다');
   if (!/^[A-Za-z0-9_]+$/.test(o.db)) throw new Error('--db 형식이 올바르지 않습니다');
-  if (o.checkChecksum &&(o.status && (o.baseline || o.dryRun || o.markApplied))) throw new Error('--status 는 다른 동작 옵션과 함께 쓸 수 없습니다');
+  if (o.status && (o.baseline || o.dryRun || o.markApplied || o.checkChecksum || o.repairChecksum)) throw new Error('--status 는 다른 동작 옵션과 함께 쓸 수 없습니다');
+  if (o.checkChecksum && (o.baseline || o.dryRun || o.markApplied || o.repairChecksum)) throw new Error('--check-checksum 은 다른 동작 옵션과 함께 쓸 수 없습니다');
+  if (o.repairChecksum && (o.baseline || o.markApplied)) throw new Error('--repair-checksum 은 --baseline·--mark-applied 와 함께 쓸 수 없습니다');
   if (o.baseline && o.markApplied) throw new Error('--baseline 과 --mark-applied 는 함께 쓸 수 없습니다');
   if (o.baseline && o.dryRun) throw new Error('--baseline 과 --dry-run 은 함께 쓸 수 없습니다');
   return o;
@@ -440,6 +537,63 @@ function loadFiles(dir) {
 
 const who = () => { try { return os.userInfo().username; } catch { return 'unknown'; } };
 
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+
+/** git 을 셸 없이(인자 배열) 실행. 실패·미설치는 ok:false 로 돌려준다. */
+function runGit(args, cwd, asBuffer = false) {
+  return new Promise((resolve) => {
+    const env = { ...process.env };
+    delete env.MYSQL_PWD;   // git 에는 필요 없다
+    execFile('git', args, { cwd, env, windowsHide: true, maxBuffer: 64 * 1024 * 1024, encoding: asBuffer ? 'buffer' : 'utf8' },
+      (err, stdout) => resolve(err ? { ok: false, code: err.code } : { ok: true, stdout }));
+  });
+}
+
+/**
+ * 기록 checksum 과 같은 내용의 옛 판을 git 이력에서 찾는다. 저장소 루트는 이 스크립트 위치에서 rev-parse 로 구한다.
+ * → { commit, text, relPath } 또는 { error, relPath? }
+ */
+async function findOriginalCommit(filePath, recordedSha) {
+  const top = await runGit(['rev-parse', '--show-toplevel'], HERE);
+  if (!top.ok) return { error: top.code === 'ENOENT' ? 'git 을 찾지 못했습니다' : 'git 저장소를 확인하지 못했습니다' };
+  const root = path.resolve(String(top.stdout).trim());
+  const rel = path.relative(root, path.resolve(filePath));
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return { error: 'SQL 파일이 저장소 밖에 있습니다' };
+  const relPath = rel.split(path.sep).join('/');
+  const log = await runGit(['log', '--format=%H', '--', relPath], root);
+  if (!log.ok) return { error: 'git log 실패', relPath };
+  const commits = String(log.stdout).split(/\r?\n/).map((s) => s.trim()).filter((s) => /^[0-9a-f]{40,64}$/.test(s));
+  for (const c of commits) {
+    const show = await runGit(['show', `${c}:${relPath}`], root, true);
+    if (show.ok && checksum(show.stdout) === recordedSha) return { commit: c, text: Buffer.from(show.stdout).toString('utf8'), relPath };
+  }
+  return { error: `git 이력(${commits.length}개 판)에서 기록과 같은 내용을 찾지 못했습니다`, relPath };
+}
+
+/** 불일치 파일 판정 → { commit|null, commentOnly, reason, relPath } */
+async function analyzeMismatch(f, dir, recordedSha) {
+  const o = await findOriginalCommit(path.join(dir, f.name), recordedSha);
+  if (o.error) return { commit: null, commentOnly: false, reason: o.error, relPath: o.relPath || f.name };
+  return { commit: o.commit, commentOnly: isCommentOnlyChange(o.text, Buffer.from(f.buf).toString('utf8')), reason: null, relPath: o.relPath };
+}
+
+function mismatchDetail(v) {
+  if (!v.commit) return `원본 판을 찾지 못함 — ${v.reason}`;
+  return `원본 커밋 ${v.commit} — ${v.commentOnly ? '주석·공백만 바뀜' : '실제 SQL 이 바뀜'}. 차이 보기(저장소 최상위에서): git diff ${v.commit} -- ${v.relPath}`;
+}
+
+/** 한 줄 입력(보이게). 터미널 전용 — 호출 전에 isTTY 를 확인한다. */
+function askLine(prompt) {
+  return new Promise((resolve) => {
+    const rl = createInterface({ input: process.stdin, output: process.stderr });
+    let done = false;
+    const end = (a) => { if (done) return; done = true; rl.close(); resolve(a); };
+    rl.on('close', () => end(''));
+    rl.on('SIGINT', () => end(''));
+    rl.question(prompt, (a) => end(a));
+  });
+}
+
 // ---------- 실행 ----------
 
 export async function main(argv) {
@@ -470,13 +624,27 @@ export async function main(argv) {
     const plan = planMigrations(files, applied);
 
     if (opt.checkChecksum) {return await doCheckChecksum(files, applied, opt);}
+    if (opt.repairChecksum) return await doRepairChecksum(cfg, files, applied, opt, dir);
 
-    if (opt.status) { printStatus(files, applied, plan); return plan.mismatched.length ? 2 : 0; }
+    // 불일치 파일마다 git 원본과 비교 — 주석·공백만 바뀐 것은 막지 않는다(기록은 그대로)
+    const verdicts = new Map();
+    for (const f of plan.mismatched) verdicts.set(f.version, await analyzeMismatch(f, dir, f.recorded));
+    const blocking = plan.mismatched.filter((f) => !verdicts.get(f.version).commentOnly);
 
-    if (plan.mismatched.length) {
+    if (opt.status) { printStatus(files, applied, plan, verdicts); return blocking.length ? 2 : 0; }
+
+    for (const f of plan.mismatched) {
+      const v = verdicts.get(f.version);
+      if (v.commentOnly) console.error(`경고: ${f.name} 은 적용 뒤 주석·공백만 바뀌었습니다(원본 ${v.commit.slice(0, 12)}…). 막지 않고 넘어갑니다 — 기록은 그대로이며, 정리하려면 --repair-checksum ${f.version}`);
+    }
+    if (blocking.length) {
       console.error('중단: 이미 적용 기록이 있는 파일의 내용이 바뀌었습니다. 아무것도 적용하지 않았습니다.');
-      for (const f of plan.mismatched) console.error(`  - ${f.name} (기록 ${f.recorded.slice(0, 12)}… / 현재 ${f.sha.slice(0, 12)}…)`);
-      console.error('적용한 SQL은 고치지 말고 새 번호 파일로 추가하세요. 의도한 수정이면 기록표를 사람이 확인해 정리해야 합니다.');
+      for (const f of blocking) {
+        console.error(`  - ${f.name} (기록 ${f.recorded.slice(0, 12)}… / 현재 ${f.sha.slice(0, 12)}…)`);
+        console.error(`      ${mismatchDetail(verdicts.get(f.version))}`);
+      }
+      console.error('적용한 SQL은 고치지 말고 새 번호 파일로 추가하세요. 의도한 수정이면 차이를 확인한 뒤');
+      console.error('--repair-checksum <번호> 로 기록을 현재 파일에 맞출 수 있습니다(DB 에 SQL 은 실행하지 않음 — 바뀐 SQL 은 적용되지 않습니다).');
       return 2;
     }
     for (const v of plan.orphans) console.error(`경고: 기록은 있으나 파일이 없는 번호 ${v} (${applied.get(v).file_name})`);
@@ -612,16 +780,60 @@ async function doCheckChecksum(files, applied, opt) {
 
   return 2;
 }
-function printStatus(files, applied, plan) {
+
+/** --repair-checksum: 기록 checksum 을 현재 파일 값으로. 보여 주고 → (TTY 에서 yes) → UPDATE 한 건. */
+async function doRepairChecksum(cfg, files, applied, opt, dir) {
+  const v = opt.repairChecksum;
+  const file = files.find((f) => f.version === v);
+  if (!file) { console.error(`오류: ${v} 번 SQL 파일이 없습니다.`); return 2; }
+  const rec = applied.get(v);
+  if (!rec) { console.error(`오류: ${file.name} 은 적용 기록이 없습니다 — 고칠 기록이 없습니다.`); return 2; }
+  if (rec.checksum === file.sha) { console.log(`${file.name}: 기록과 현재 checksum 이 이미 같습니다. 고칠 것이 없습니다.`); return 0; }
+  if (!/^[0-9a-f]{64}$/.test(String(rec.checksum))) { console.error(`중단: 기록된 checksum 형식이 이상합니다(${String(rec.checksum).slice(0, 20)}). 기록표를 사람이 확인하세요.`); return 2; }
+
+  console.log('\n========== CHECKSUM 기록 고치기 ==========');
+  console.log(`파일명       : ${file.name}`);
+  if (rec.file_name !== file.name) console.log(`기록 파일명  : ${rec.file_name}`);
+  console.log(`기록 checksum: ${rec.checksum}`);
+  console.log(`현재 checksum: ${file.sha}`);
+  const verdict = await analyzeMismatch(file, dir, rec.checksum);
+  console.log(`원본 판      : ${verdict.commit || `찾지 못함 — ${verdict.reason}`}`);
+  if (verdict.commit) console.log(`차이 보기    : git diff ${verdict.commit} -- ${verdict.relPath}   (저장소 최상위에서)`);
+  console.log(`판정         : ${!verdict.commit ? '판정 불가(원본 없음)' : verdict.commentOnly ? '주석·공백만 바뀜' : '실제 SQL 변경'}`);
+  if (!verdict.commentOnly) {
+    console.error('경고: 이 변경은 DB에 적용되지 않습니다 — 기록만 현재 파일에 맞춥니다. 필요한 변경은 새 번호 파일로 추가하세요.');
+  }
+  if (opt.dryRun) { console.log('[dry-run] 기록을 바꾸지 않았습니다.'); return 0; }
+  if (!process.stdin.isTTY) { console.error('중단: 확인 입력을 받을 터미널이 없습니다. 아무것도 바꾸지 않았습니다.'); return 2; }
+  const phrase = repairConfirmPhrase(v, verdict.commentOnly);
+  if (phrase !== 'yes') console.error(`확인: 바뀐 SQL 은 DB 에 실행되지 않습니다. 알고 기록만 고치려면 다음 문구를 그대로 입력하세요: ${phrase}`);
+  const answer = await askLine(`${v} 번 기록을 현재 checksum 으로 바꾸려면 ${phrase} 를 입력하세요: `);
+  if (answer.trim() !== phrase) { console.error(`중단: 입력이 ${phrase} 와 달라 아무것도 바꾸지 않았습니다.`); return 2; }
+
+  const r = await query(cfg, updateChecksumSql(v, rec.checksum, file.sha));
+  if (r.code !== 0) { console.error(`기록 수정 실패: ${r.stderr.trim()}`); return 1; }
+  if (r.stdout.trim() !== '1') { console.error('중단: 바뀐 행이 없습니다(그새 기록이 바뀌었을 수 있음). --status 로 다시 확인하세요.'); return 1; }
+  console.log(`기록을 고쳤습니다: ${file.name} ${rec.checksum.slice(0, 12)}… → ${file.sha.slice(0, 12)}… (by ${who()})`);
+  return 0;
+}
+
+function printStatus(files, applied, plan, verdicts = new Map()) {
   const bad = new Set(plan.mismatched.map((f) => f.version));
   console.log('번호  파일                                   상태      적용 시각            적용자');
+  let commentOnly = 0;
   for (const f of files) {
     const rec = applied.get(f.version);
-    const state = !rec ? '대기' : bad.has(f.version) ? '변경됨!' : '적용됨';
+    const cOnly = bad.has(f.version) && verdicts.get(f.version)?.commentOnly;
+    if (cOnly) commentOnly++;
+    const state = !rec ? '대기' : !bad.has(f.version) ? '적용됨' : cOnly ? '주석만' : '변경됨!';
     console.log(`${f.version}   ${f.name.padEnd(36)} ${state.padEnd(8)} ${(rec?.applied_at || '').padEnd(19)}  ${rec?.applied_by || ''}`);
   }
   for (const v of plan.orphans) console.log(`${v}   (파일 없음) ${applied.get(v).file_name}`);
-  console.log(`\n적용됨 ${plan.done.length} / 대기 ${plan.pending.length} / 변경됨 ${plan.mismatched.length}`);
+  console.log(`\n적용됨 ${plan.done.length} / 대기 ${plan.pending.length} / 변경됨 ${plan.mismatched.length - commentOnly} / 주석만 바뀜 ${commentOnly}`);
+  for (const f of plan.mismatched) {
+    const v = verdicts.get(f.version);
+    if (v) console.log(`  ${f.version}: ${mismatchDetail(v)}`);
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

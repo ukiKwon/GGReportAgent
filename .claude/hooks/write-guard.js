@@ -42,5 +42,21 @@ process.stdin.on('end', () => {
   if (/:|[. ](\/|$)/.test(rel)) deny('허용하지 않는 경로 표기: ' + target);
   if (DENY.some((re) => re.test(rel))) deny('쓰기 금지 경로: ' + rel);
   if (!rules.some((re) => re.test(rel))) deny(agent + '의 허용 경로 밖: ' + rel);
+  // 이미 커밋된 DB 마이그레이션(NNN_*.sql)은 고치지 못한다 — 바뀌면 apply-mysql이 체크섬 불일치로 전체 적용을 멈춘다(018·026·045·013 재발, 2026-12-04).
+  // 새 번호 파일 추가는 허용. git 판정이 실패하면 막는다(fail closed).
+  if (/^kgi-ggreport-web\/src\/main\/resources\/db\/(mysql|oracle)\/\d{3}_[^/]+\.sql$/.test(rel)) {
+    // Windows는 대소문자·8.3 짧은 이름이 같은 파일로 가므로 실제 경로 표기로 바꿔 git에 묻는다(qa P2-4). 아직 없는 파일(새 번호)은 원래 표기 그대로.
+    let abs = path.resolve(root, target);
+    try { abs = require('fs').realpathSync.native(abs); } catch (e) { /* 새 파일 */ }
+    let rootReal = path.resolve(root);
+    try { rootReal = require('fs').realpathSync.native(rootReal); } catch (e) { /* 그대로 */ }
+    const relOrig = path.relative(rootReal, abs).split(path.sep).join('/');
+    let committed = true;
+    try {
+      const out = require('child_process').execFileSync('git', ['ls-tree', '--name-only', 'HEAD', '--', relOrig], { cwd: path.resolve(root), encoding: 'utf8' });
+      committed = out.trim() !== '';
+    } catch (e) { deny('커밋 여부를 확인하지 못해 막습니다: ' + rel); }
+    if (committed) deny('이미 커밋된 DB 마이그레이션은 고칠 수 없습니다(apply-mysql 체크섬 불일치) — 새 번호 파일로 추가하세요: ' + rel);
+  }
   process.exit(0);
 });

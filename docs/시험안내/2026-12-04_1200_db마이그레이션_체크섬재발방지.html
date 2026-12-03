@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — DB 마이그레이션 체크섬 재발 방지</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+h2.day{font-size:20px;margin:24px 0 8px;border-bottom:2px solid var(--acc);padding-bottom:4px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+code{background:#f0efeb;padding:0 4px;border-radius:2px}
+</style></head><body>
+<header><h1>DB 마이그레이션 체크섬 재발 방지 시험 안내</h1><p>db 마이그레이션 세션 · 이 커밋 · 화면 변화 없음(도구·시험만)</p></header>
+<main>
+<div class="how"><span class="tag t-n">재기동 불필요</span> 서버 코드 변화 없음 — 명령 프롬프트에서 확인</div>
+<div class="c"><h2>apply-mysql: 013 멈춤 해소 · 주석만 바뀐 파일은 통과 · --repair-checksum</h2><div class="meta"><span class="tag t-n">명령</span>저장소 루트에서</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>명령 프롬프트</td><td><code>node kgi-ggreport-web\tools\db\apply-mysql.mjs --status</code></td><td>013이 '변경됨!'으로 나오지 않는다. 018·026·045처럼 주석만 바뀐 파일은 '주석만'으로 표시된다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>명령 프롬프트</td><td><code>node kgi-ggreport-web\tools\db\apply-mysql.mjs</code></td><td>"중단: 이미 적용 기록이 있는 파일의 내용이 바뀌었습니다"가 나오지 않고 남은 번호(079~083 등)를 적용한다. 미커밋 083은 그 세션 커밋 뒤에 적용하는 편이 안전</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>명령 프롬프트</td><td><code>... --repair-checksum 018 --dry-run</code></td><td>기록값·현재값·원본 커밋·판정이 보이고 DB는 바뀌지 않는다</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+<div class="c"><h2>재발 방지 장치</h2><div class="meta"><span class="tag t-n">참고</span>main이 시험함</div>
+<table><tr><th>장치</th><th>내용</th><th>main 시험 결과</th><th>확인</th></tr>
+<tr><td>mvn 시험</td><td><code>MigrationChecksumTest</code> — db-checksums/*.sha256과 대조, 목록 누락·번호 중복도 실패</td><td>3/0, 045 한 줄 변경·목록에 없는 050 넣기 → 실패</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>write-guard</td><td>-write 에이전트가 커밋된 NNN_*.sql을 고치면 거부(대소문자 바꾼 경로 포함)</td><td>013·045·대문자 경로 거부, 083·새 파일 통과</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+</main></body></html>

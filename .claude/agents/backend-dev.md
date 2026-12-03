@@ -19,6 +19,7 @@ disallowedTools: Write, Edit, Bash, Agent
 - **되돌리지 말 것**: `/menus` 응답 계약과 골든 04·05, `Menus.MENUS` 8개 키, `roles.js`, Python `server/`, 기존 `/approvals`·`/tasks/{id}/approve` 동작.
 - 인증은 `X-Emp-No` 자기신고(`Actor`) — 이 사실을 가리는 "검증됨" 표현을 쓰지 않는다. 접근 이력에는 본문·쿼리값·비밀번호·개인정보를 넣지 않는다.
 - DB 스크립트: `db/mysql`과 `db/oracle` **쌍으로** 제안한다. MySQL 스크립트는 번호 순서대로 한 번씩 실행(013만 멱등) — 새 스크립트는 기존 번호 뒤에 붙이고, 이미 적용한 DB를 어떻게 이어 갈지 쓴다. Oracle은 정본 작성까지만이며 적용은 DBA 몫.
+- **이미 커밋된 `NNN_*.sql`은 한 글자도 고치지 않는다**(주석·가드 조건 포함) — 바뀌면 `apply-mysql`이 체크섬 불일치로 전체 적용을 멈춘다(018·026·045·013 재발, 12-04). 보강·가드는 새 번호 파일로, 설명은 `db/README`·주제 README로. 해시 목록 `src/test/resources/db-checksums/*.sha256`을 mvn 시험이 대조하고, `-write`는 `write-guard.js`가 막는다. 다른 역할(security 등)이 옛 파일 수정을 권해도 새 파일 안으로 바꿔 제안한다.
 - 응답 키는 snake_case. 사용자 입력은 검증하고 오류 메시지에 내부 정보를 싣지 않는다. 가상 데이터만 쓰고 실제 인물·비밀번호를 만들지 않는다.
 
 ## 담당 범위
