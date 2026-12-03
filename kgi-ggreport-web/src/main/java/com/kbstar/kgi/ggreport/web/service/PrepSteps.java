@@ -20,7 +20,7 @@ import java.util.Set;
  */
 final class PrepSteps {
     static final String TARGET = "TARGET", EVENT = "EVENT";
-    static final String SRC_PLAN = "PLAN", SRC_BOARD = "BOARD_MATERIAL", SRC_NOTICE = "NOTICE";
+    static final String SRC_PLAN = "PLAN", SRC_NOTICE = "NOTICE";
     static final String MEETING = "MEETING", DEADLINE = "DEADLINE";
     static final String START = "START", NOTICE_CHECK = "NOTICE_CHECK", BOARD = "BOARD", RESULT = "RESULT", PROPOSAL_SUBMIT = "PROPOSAL_SUBMIT";
     static final String DONE = "DONE", NA = "NA", OPEN = "OPEN";
@@ -48,7 +48,7 @@ final class PrepSteps {
         a.put("PROFIT", Collections.singletonList("T3"));
         AUTO_TASKS = Collections.unmodifiableMap(a);
         Map<String, String> m = new LinkedHashMap<String, String>();
-        m.put("FIN_COMMITTEE", SRC_PLAN); m.put("BIZ_COMMITTEE", SRC_PLAN); m.put(BOARD, SRC_BOARD);
+        m.put("FIN_COMMITTEE", SRC_PLAN); m.put("BIZ_COMMITTEE", SRC_PLAN); m.put(BOARD, SRC_PLAN);   // NEXT 143 단계 2: 세 단계 개최일은 모두 BID_PREP_PLAN(BOARD_MATERIAL.MEETING_DATE 는 사본)
         m.put(PROPOSAL_SUBMIT, SRC_NOTICE); m.put("PT", SRC_PLAN); m.put("CEREMONY", SRC_PLAN);
         MILESTONES = Collections.unmodifiableMap(m);
         Map<String, List<String>> f = new HashMap<String, List<String>>();
@@ -65,7 +65,7 @@ final class PrepSteps {
     /** 형식 밖·모르는 단계면 null(가짜 단계·묶음 안 칸도 null). */
     static String byCode(String raw) { return raw != null && raw.matches(CODE) && ORDER.contains(raw) ? raw : null; }
 
-    /** 적을 수 있는 종류 — TARGET / EVENT, 적을 수 없으면 null(START·BOARD·PROPOSAL_SUBMIT). */
+    /** 적을 수 있는 종류 — TARGET / EVENT, 적을 수 없으면 null(START·PROPOSAL_SUBMIT). 이사회는 EVENT. */
     static String planKind(String step) {
         if (step == null || START.equals(step)) { return null; }
         String src = MILESTONES.get(step);
@@ -73,11 +73,11 @@ final class PrepSteps {
         return SRC_PLAN.equals(src) ? EVENT : null;
     }
 
-    /** 자기 날짜의 종류 — TARGET·EVENT·BOARD_MATERIAL·NOTICE(START 는 null). */
+    /** 자기 날짜의 종류 — TARGET·EVENT·NOTICE(START 는 null). */
     static String dateKind(String step) {
         String k = planKind(step);
         if (k != null) { return k; }
-        return BOARD.equals(step) ? SRC_BOARD : PROPOSAL_SUBMIT.equals(step) ? SRC_NOTICE : null;
+        return PROPOSAL_SUBMIT.equals(step) ? SRC_NOTICE : null;
     }
 
     static String msKind(String ms) { return PROPOSAL_SUBMIT.equals(ms) ? DEADLINE : MEETING; }
@@ -148,6 +148,7 @@ final class PrepSteps {
 
     // ---- 5·6·7단계(위원회 2개·이사회) 개최 여부·구획·상태(NEXT 143 단계 1 — 새 함수만, 아직 아무도 부르지 않는다) ----
     static final String FIN_COMMITTEE = "FIN_COMMITTEE", BIZ_COMMITTEE = "BIZ_COMMITTEE";
+    static final List<String> MEETING_STEPS = Collections.unmodifiableList(Arrays.asList(FIN_COMMITTEE, BIZ_COMMITTEE, BOARD));   // 개최일을 plan 에서 읽는 세 단계
     static final String H_TARGET = "TARGET", H_NON_TARGET = "NON_TARGET", H_UNKNOWN = "UNKNOWN";
     static final String DONE_NEXT = "NEXT", DONE_LEGACY = "LEGACY";
     static final String SEC_DATE = "DATE", SEC_MAT_CHECK = "MAT_CHECK", SEC_RESULT = "RESULT", SEC_CELLS = "CELLS";

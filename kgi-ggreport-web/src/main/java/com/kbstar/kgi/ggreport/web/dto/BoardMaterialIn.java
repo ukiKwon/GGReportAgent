@@ -64,7 +64,10 @@ public class BoardMaterialIn {
         private String result;
         private String meetingDate;
         private String agendaNo;
+        private Integer planBaseRev;   // plan_base_rev(선택): 화면이 본 이사회 개최일(plan)의 개정 번호 — 있고 낡았으면 409 STALE_PLAN. 없으면 확인하지 않는다
 
+        public Integer getPlanBaseRev() { return planBaseRev; }
+        public void setPlanBaseRev(Integer v) { this.planBaseRev = v; }
         public String getAgendaNo() { return agendaNo; }
         public void setAgendaNo(String v) { this.agendaNo = v; }
 

@@ -39,12 +39,12 @@ public class PrepStepsTest {
     @Test
     public void 적을_수_있는_단계와_종류() {
         assertNull(PrepSteps.planKind("START"));
-        assertNull(PrepSteps.planKind("BOARD"));
         assertNull(PrepSteps.planKind("PROPOSAL_SUBMIT"));
-        for (String s : new String[]{"FIN_COMMITTEE", "BIZ_COMMITTEE", "PT", "CEREMONY"}) { assertEquals(s, "EVENT", PrepSteps.planKind(s)); }
+        for (String s : new String[]{"FIN_COMMITTEE", "BIZ_COMMITTEE", "BOARD", "PT", "CEREMONY"}) { assertEquals(s, "EVENT", PrepSteps.planKind(s)); }   // 143 단계 2: 이사회도 plan EVENT
         assertEquals("TARGET", PrepSteps.planKind("PROFIT"));
         assertEquals("TARGET", PrepSteps.planKind("RESULT"));
-        assertEquals("BOARD_MATERIAL", PrepSteps.dateKind("BOARD"));
+        assertEquals("EVENT", PrepSteps.dateKind("BOARD"));
+        assertEquals("PLAN", PrepSteps.MILESTONES.get("BOARD"));
         assertEquals("NOTICE", PrepSteps.dateKind("PROPOSAL_SUBMIT"));
         assertNull(PrepSteps.dateKind("START"));
         assertEquals("EV_FIN_COMMITTEE", PrepSteps.auditTask("EVENT", "FIN_COMMITTEE"));

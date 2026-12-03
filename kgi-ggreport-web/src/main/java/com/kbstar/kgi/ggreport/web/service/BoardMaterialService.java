@@ -17,7 +17,9 @@ import com.kbstar.kgi.ggreport.web.dto.BoardMaterialIn;
 import com.kbstar.kgi.ggreport.web.dto.BoardWriteIn;
 import com.kbstar.kgi.ggreport.web.mapper.ApprovalRequestMapper;
 import com.kbstar.kgi.ggreport.web.mapper.BoardMaterialMapper;
+import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
 import com.kbstar.kgi.ggreport.web.mapper.SysUserMapper;
+import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
 import com.kbstar.kgi.ggreport.web.support.Pii;
 import com.kbstar.kgi.ggreport.web.support.Times;
 import com.kbstar.kgi.ggreport.web.web.Actor;
@@ -25,6 +27,8 @@ import com.kbstar.kgi.ggreport.web.web.ApiException;
 import org.apache.ibatis.session.RowBounds;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -105,13 +109,18 @@ public class BoardMaterialService {
     private final SysUserMapper users;
     private final BoardMaterialAudit audit;
     private final NotificationCommandService notes;
+    private final PrepMapper preps;            // NEXT 143 단계 2 — 잠금 순서 BID_PREP → BID_ASSIGN_CASE → BOARD_MATERIAL 의 첫 잠금
+    private final PrepMeetingDates meetings;   // 이사회 개최일 단일 출처(plan) ↔ 자료 사본
 
     /** 쪽지 종류 — ApprovalRequestService.KIND_RESULT 와 같은 값(notify.js 가 '결재결과'를 그린다). 서비스끼리 참조하지 않으려고 따로 둔다. */
     static final String KIND_RESULT = "결재결과";
 
     public BoardMaterialService(BoardMaterialMapper mapper, BoardAccess access, BoardFormService forms,
                                 BidAssignmentService assignments, ApprovalRequestMapper requests, SysUserMapper users,
-                                BoardMaterialAudit audit, NotificationCommandService notes) {
+                                BoardMaterialAudit audit, NotificationCommandService notes,
+                                PrepMapper preps, PrepMeetingDates meetings) {
+        this.preps = preps;
+        this.meetings = meetings;
         this.audit = audit;
         this.notes = notes;
         this.mapper = mapper;
@@ -275,6 +284,7 @@ public class BoardMaterialService {
         if (bid.isEmpty() || bid.length() > 64) {
             throw new ApiException(400, "입찰 건을 지정하세요.");
         }
+        preps.selectStateForUpdate(bid);   // 잠금 순서 BID_PREP → BID_ASSIGN_CASE → BOARD_MATERIAL(담당 변경과 같다). BID_PREP 행이 없는 옛 건은 null — 건너뛴다
         mapper.lockAssignCase(bid);
         if (!access.canWriteCase(me.getEmpNo(), bid)) {
             throw new ApiException(403, WRITE_DENIED);
@@ -310,6 +320,10 @@ public class BoardMaterialService {
         mapper.insertMaterial(m);
         mapper.insertLog(m.getMaterialId(), "CREATE", null, PREP, null, null, null, null, null, null, null,
                 me.getEmpNo(), verified(actor), now);
+        PrepMeetingDates.Meeting pm = meetings.resolveOne(bid, PrepSteps.BOARD, true);   // 새 자료가 현재 자료 — plan 개정이 있으면 그 날짜를 사본으로 복사(옛 연도 자료 날짜는 가져오지 않는다)
+        if (pm.rev > 0 && pm.date != null) {
+            mapper.updateMeetingDate(m.getMaterialId(), pm.date, me.getEmpNo(), now);
+        }
         return detail(me, String.valueOf(m.getMaterialId()));
     }
 
@@ -385,10 +399,17 @@ public class BoardMaterialService {
             throw coded(400, "BAD_REQUEST", "의결 결과(result)가 올바르지 않습니다.");
         }
         String to = in.getResult().trim();
+        String bid = m.getBidCaseId();
         String meeting = optDate(in.getMeetingDate());
-        if (meeting == null) {   // 사용자 확정 2026-11-11: 의결 예정·가결·부결 모두 개최일 필수
-            throw coded(400, "MEETING_DATE_REQUIRED", "개최일을 입력하세요.");
+        if (meeting == null) {   // 사용자 확정 2026-11-11: 의결 예정·가결·부결 모두 개최일 필수. NEXT 143 단계 2: 비었으면 plan 의 이사회 개최일을 쓴다
+            PrepMeetingDates.Meeting pm = meetings.resolveOne(bid, PrepSteps.BOARD, true);
+            if (pm.tbd || pm.date == null) {   // 미정이거나 비어 있으면 결과를 받지 않는다(날짜가 정해져야 결과)
+                throw coded(400, "MEETING_DATE_REQUIRED", "개최일을 입력하세요.");
+            }
+            meeting = pm.date;
         }
+        boolean current = meetings.isCurrentMaterial(bid, m.getMaterialId(), true);   // security P1-b — 현재 자료(최신 연도·최신 id)만 plan 을 바꾼다
+        if (current) { meetings.checkPlanBase(bid, in.getPlanBaseRev()); }            // 낡은 plan_base_rev 면 409 STALE_PLAN(쓰기 전)
         // 안건 번호 — 가결·부결 등록·수정 때만. 키 없음(null)=유지, ""=지움. 의결 예정으로 바꾸면 안건 번호는 비운다.
         boolean decided = PASSED.equals(to) || REJECTED.equals(to);
         String rawAgenda = in.getAgendaNo();
@@ -416,6 +437,7 @@ public class BoardMaterialService {
         }
         mapper.insertLog(m.getMaterialId(), "RESULT", null, null, m.getResultCd(), to, meeting, null, null, null, agendaLog,
                 me.getEmpNo(), verified(actor), now);
+        if (current) { meetings.writeBoardFromMaterial(bid, meeting, me, actor, currentUi()); }   // 사본 = plan = resolve
         return detail(me, id);
     }
 
@@ -438,12 +460,15 @@ public class BoardMaterialService {
         if (PASSED.equals(m.getResultCd()) || REJECTED.equals(m.getResultCd())) {
             throw coded(409, "RESULT_SET", "의결 결과가 등록된 자료입니다. 개최일은 결과 등록에서 고치세요.");
         }
+        boolean current = meetings.isCurrentMaterial(m.getBidCaseId(), m.getMaterialId(), true);   // security P1-b
+        if (current) { meetings.checkPlanBase(m.getBidCaseId(), in.getPlanBaseRev()); }
         String now = Times.nowIso();
         if (mapper.updateMeetingDate(m.getMaterialId(), meeting, me.getEmpNo(), now) != 1) {
             throw coded(409, "CONFLICT", "다른 사람이 먼저 바꿨습니다. 새로 고친 뒤 다시 시도해 주세요.");
         }
         mapper.insertLog(m.getMaterialId(), "MEETING", null, null, m.getResultCd(), m.getResultCd(), meeting, null, null, null, null,
                 me.getEmpNo(), verified(actor), now);
+        if (current) { meetings.writeBoardFromMaterial(m.getBidCaseId(), meeting, me, actor, currentUi()); }   // 현재 자료가 아니면 사본만 고친다
         return detail(me, id);
     }
 
@@ -750,12 +775,22 @@ public class BoardMaterialService {
         }
     }
 
+    /** 잠금 순서 BID_PREP → BID_ASSIGN_CASE → BOARD_MATERIAL(NEXT 143 단계 2). BID_PREP 행이 없는 옛 건은 첫 잠금이 null 이라 건너뛴다. */
     private void lockCaseOf(String id) {
         Long n = parseId(id);
         BoardMaterial pre = n == null ? null : mapper.selectOne(n);
         if (pre != null) {
+            preps.selectStateForUpdate(pre.getBidCaseId());
             mapper.lockAssignCase(pre.getBidCaseId());
         }
+    }
+
+    /** 이 요청의 화면·버튼 헤더(자기신고) — plan 개정 줄에 남긴다. 요청 밖(후처리)이면 UNKNOWN. */
+    private static BoardUiIds.Ui currentUi() {
+        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes) {
+            return BoardUiIds.of(((ServletRequestAttributes) RequestContextHolder.getRequestAttributes()).getRequest());
+        }
+        return BoardUiIds.unknown();
     }
 
     /** 마지막 제출 이후 되돌려진 사실(반려·재작성 요구) — 없으면 null. 이후 SUBMIT 이 있으면 지운다. 회수는 되돌림이 아니다. */

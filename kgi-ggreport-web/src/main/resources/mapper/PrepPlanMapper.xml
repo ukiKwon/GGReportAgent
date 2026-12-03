@@ -3,7 +3,7 @@
 <!-- BID_PREP_PLAN(077). 양쪽 방언 같은 문장. 행 수 제한 구문 없음(11g) — 이력 상한은 서비스가 자른다. -->
 <mapper namespace="com.kbstar.kgi.ggreport.web.mapper.PrepPlanMapper">
   <sql id="cols">p.BID_CASE_ID, p.STEP_CD, p.REV_NO, p.KIND_CD, p.PLAN_DATE, p.PREV_PLAN_DATE, p.ACTOR_NAME,
-         p.EMP_VERIFIED, p.SCREEN_ID, p.BUTTON_ID, p.UI_VALID, p.SAVED_AT</sql>
+         p.EMP_VERIFIED, p.SCREEN_ID, p.BUTTON_ID, p.UI_VALID, p.SAVED_AT, p.DATE_TBD_YN</sql>
   <sql id="cur">JOIN (SELECT BID_CASE_ID, STEP_CD, MAX(REV_NO) AS MAX_REV FROM BID_PREP_PLAN GROUP BY BID_CASE_ID, STEP_CD) m
         ON m.BID_CASE_ID = p.BID_CASE_ID AND m.STEP_CD = p.STEP_CD AND m.MAX_REV = p.REV_NO</sql>
 
@@ -26,10 +26,24 @@
     SELECT m.BID_CASE_ID, m.MEETING_DATE AS PLAN_DATE FROM BOARD_MATERIAL m
      ORDER BY m.BID_CASE_ID, m.BOARD_YEAR DESC, m.MATERIAL_ID DESC
   </select>
+  <!-- 한 건의 이사회 자료들 — 최신 연도·최신 자료가 맨 앞('현재 자료'). 행 수 제한 없이 서비스가 첫 줄만 쓴다. -->
+  <select id="selectMaterialsOf" resultType="BoardMaterial" flushCache="true">
+    SELECT m.MATERIAL_ID, m.BID_CASE_ID, m.BOARD_YEAR, m.STATUS_CD, m.RESULT_CD, m.MEETING_DATE
+      FROM BOARD_MATERIAL m WHERE m.BID_CASE_ID = #{bidCaseId}
+     ORDER BY m.BOARD_YEAR DESC, m.MATERIAL_ID DESC
+    <if test="lock">FOR UPDATE</if>
+  </select>
+  <!-- 잠금 읽기 — 이사회 자료 경로는 잠금 앞에 일반 SELECT 가 있어(RR 스냅숏) 최신 커밋 값을 FOR UPDATE 로 읽는다. 집계는 부분 질의에만 있다. -->
+  <select id="selectCurrentOneLocked" resultType="PrepPlanDate" flushCache="true">
+    SELECT <include refid="cols"/> FROM BID_PREP_PLAN p
+     WHERE p.BID_CASE_ID = #{bidCaseId} AND p.STEP_CD = #{stepCd}
+       AND p.REV_NO = (SELECT MAX(x.REV_NO) FROM BID_PREP_PLAN x WHERE x.BID_CASE_ID = #{bidCaseId} AND x.STEP_CD = #{stepCd})
+    FOR UPDATE
+  </select>
   <insert id="insertPlan">
     INSERT INTO BID_PREP_PLAN (BID_CASE_ID, STEP_CD, REV_NO, KIND_CD, PLAN_DATE, PREV_PLAN_DATE,
-                               ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT)
+                               ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT, DATE_TBD_YN)
     VALUES (#{bidCaseId}, #{stepCd}, #{revNo}, #{kindCd}, #{planDate,jdbcType=VARCHAR}, #{prevPlanDate,jdbcType=VARCHAR},
-            #{actorEmpNo}, #{actorName}, #{empVerified}, #{screenId}, #{buttonId}, #{uiValid}, #{savedAt})
+            #{actorEmpNo}, #{actorName}, #{empVerified}, #{screenId}, #{buttonId}, #{uiValid}, #{savedAt}, #{dateTbdYn})
   </insert>
 </mapper>

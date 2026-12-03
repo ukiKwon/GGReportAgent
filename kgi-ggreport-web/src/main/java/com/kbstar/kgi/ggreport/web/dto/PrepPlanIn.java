@@ -8,6 +8,10 @@ public class PrepPlanIn {
     private String planDate;   // plan_date: YYYY-MM-DD, null·"" = 지움
     private Integer baseRev;   // base_rev: 화면이 본 그 단계 개정 번호(처음이면 0)
 
+    private Boolean tbd;      // tbd: 개최일 '미정' 체크 — 재무·사업 위원회·이사회 세 단계만(그 밖은 400). true 이면 plan_date 는 비운다
+
+    public Boolean getTbd() { return tbd; }
+    public void setTbd(Boolean v) { this.tbd = v; }
     public String getPlanDate() { return planDate; }
     public void setPlanDate(String v) { this.planDate = v; }
     public Integer getBaseRev() { return baseRev; }

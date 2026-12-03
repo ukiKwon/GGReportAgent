@@ -15,7 +15,10 @@ public class PrepPlanDate {
     private String buttonId;
     private int uiValid;
     private String savedAt;
+    private int dateTbdYn;   // 079: 개최일 '미정' 체크 — PLAN_DATE NULL + 1 = 미정, NULL + 0 = 지움
 
+    public int getDateTbdYn() { return dateTbdYn; }
+    public void setDateTbdYn(int v) { this.dateTbdYn = v; }
     public String getBidCaseId() { return bidCaseId; }
     public void setBidCaseId(String v) { this.bidCaseId = v; }
     public String getStepCd() { return stepCd; }

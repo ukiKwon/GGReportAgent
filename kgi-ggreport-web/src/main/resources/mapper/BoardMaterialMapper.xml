@@ -143,7 +143,7 @@
   </update>
 
   <update id="updateMeetingDate">
-    UPDATE BOARD_MATERIAL SET MEETING_DATE = #{meetingDate}, UPDATED_BY = #{by}, UPDATED_AT = #{now}
+    UPDATE BOARD_MATERIAL SET MEETING_DATE = #{meetingDate,jdbcType=VARCHAR}, UPDATED_BY = #{by}, UPDATED_AT = #{now}
      WHERE MATERIAL_ID = #{id} AND COALESCE(RESULT_CD, 'SCHEDULED') = 'SCHEDULED'
   </update>
 
