@@ -525,7 +525,7 @@ test('actHtml(11-25): 확정 확인 상자 = 본문 1·2(+공고 전이면 평�
   const it = dash.model([rec('부산광역시', '26', 40)], TODAY).upcoming[0];
   const e = dash.actHtml(it, { act: 'confirm', confirm: true, early: true, board: true });
   assert.ok(e.indexOf('class="db-confirm" role="group" aria-labelledby="db-cf-t" aria-describedby="db-cf-d"') >= 0);
-  assert.ok(e.indexOf('<span id="db-cf-t">부산광역시를 제안 대상으로 확정합니다. 확정하면 [영업 추진 준비 › 제안 준비 현황]의 이 기관 화면으로 넘어갑니다. 그 화면에서 담당자를 정하면 사전준비가 시작되고, 영업팀장(팀장이 직접 시작하면 영업부장)에게 알림이 갑니다.</span>') >= 0);
+  assert.ok(e.indexOf('<span id="db-cf-t">부산광역시를 제안 대상으로 확정합니다. 확정하면 [영업 추진 준비 › 대시보드]의 이 기관 화면으로 넘어갑니다. 그 화면에서 담당자를 정하면 사전준비가 시작되고, 영업팀장(팀장이 직접 시작하면 영업부장)에게 알림이 갑니다.</span>') >= 0);
   assert.ok(e.indexOf('<span class="db-cf-b" id="db-cf-d">아직 입찰 공고 전인 기관입니다. 공고가 나면 일정을 다시 확인하세요.</span>') >= 0);
   assert.ok(e.indexOf('id="db-do">시작하고 이동</button><button type="button" id="db-cancel">취소</button>') >= 0);
   ['계속 진행', '확정하기', 'db-cf-warn', 'early', '아직 공고 확인 전입니다', '개설 신청', '취소할 수 있습니다'].forEach(function (s) { assert.ok(e.indexOf(s) < 0, s); });

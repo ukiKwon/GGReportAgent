@@ -445,7 +445,7 @@
   dash.EARLY_WHY = '올해 목표 기관이라 공고 전에도 제안 사전준비를 시작할 수 있습니다.';
   // 확정 확인 상자 문구(사용자 11-25): 굵은 경고·[계속 진행] 분기는 없앴다 — 공고 전이면 평문 한 줄(본문 3)만 더한다. 한 곳에서 정해 현황판 툴바·상세 팝업이 같은 말을 쓴다.
   dash.PREP_CONFIRM_GO = '시작하고 이동';
-  dash.PREP_BODY2 = '확정하면 [영업 추진 준비 › 제안 준비 현황]의 이 기관 화면으로 넘어갑니다. 그 화면에서 담당자를 정하면 사전준비가 시작되고, 영업팀장(팀장이 직접 시작하면 영업부장)에게 알림이 갑니다.';
+  dash.PREP_BODY2 = '확정하면 [영업 추진 준비 › 대시보드]의 이 기관 화면으로 넘어갑니다. 그 화면에서 담당자를 정하면 사전준비가 시작되고, 영업팀장(팀장이 직접 시작하면 영업부장)에게 알림이 갑니다.';
   dash.PREP_BODY3 = '아직 입찰 공고 전인 기관입니다. 공고가 나면 일정을 다시 확인하세요.';
   dash.CONFIRM_WHY = {
     later: '입찰 공고가 나면 [제안 사전준비]를 쓸 수 있습니다.',
@@ -1791,7 +1791,7 @@
       case 'bk-retry': { const it = selItem(), b = BC(); if (it && b) b.load(recId(it)); break; }
       case 'db-clear': case 'db-clear-w': st.q = ''; st.region = ''; st.type = ''; fillFilters(); renderList(); { const q = $('db-q'); if (q) q.focus(); } break;
       case 'db-board': { const it = findItem(st.sel); if (!(it && dash.openBoard(it.rec))) flash('입찰 현황판을 열 수 없습니다. 왼쪽 메뉴의 [입찰 현황판]에서 여세요.', true); break; }   // 확정은 현황판에서만(사용자 11-25) — 이 화면에는 확정 단추가 없다
-      case 'db-open': { const it = findItem(st.sel); const p = it && activeFor(it.rec); if (!goPrep(p)) flash(prepNoViewMsg(p, '이 기관의 사전준비 건을 열지 못했습니다. 메뉴의 [영업 추진 준비 › 제안 준비 현황]에서 여세요.'), true); break; }
+      case 'db-open': { const it = findItem(st.sel); const p = it && activeFor(it.rec); if (!goPrep(p)) flash(prepNoViewMsg(p, '이 기관의 사전준비 건을 열지 못했습니다. 메뉴의 [영업 추진 준비 › 대시보드]에서 여세요.'), true); break; }
       // 눌린 버튼은 다시 그려져 사라진다 — 포커스를 같은 뜻의 새 요소로 돌려 키보드 사용자가 맥락을 잃지 않게 한다.
       case 'db-widen': { setWindow(btn.getAttribute('data-win'), true); const r = host.querySelector('#db-per input:checked'); if (r) r.focus(); break; }
       case 'db-kq-find': { const q = $('db-q'); if (q) { if (q.scrollIntoView) q.scrollIntoView({ block: 'nearest' }); q.focus(); } break; }
@@ -1971,7 +1971,7 @@
         if (x.r.ok) {
           m.changed = true;   // 닫을 때 현황판(kbboard)의 준비 중 제안·단계 집계를 다시 받게 한다
           if (goPrep(x.body)) { dash.closeDetail(false); return; }   // 사전준비 화면으로 간다(지도 팝업은 닫는다)
-          dmFlash(m.it.name + '의 제안 사전준비를 시작했습니다. 사전준비 화면을 열지 못했으니 [영업 추진 준비 › 제안 준비 현황]에서 이 기관을 열어 담당자를 정하세요.', false);
+          dmFlash(m.it.name + '의 제안 사전준비를 시작했습니다. 사전준비 화면을 열지 못했으니 [영업 추진 준비 › 대시보드]에서 이 기관을 열어 담당자를 정하세요.', false);
           return dmLoadPreps(m).then(function () { dmRender(); });
         }
         const f = dash.confirmFail(x);
@@ -2081,7 +2081,7 @@
       case 'db-cf': m.confirm = true; m.confirmFocus = true; dmRender(); break;
       case 'db-cancel': m.confirm = false; dmRender(); { const b = m.el.querySelector('#db-cf'); if (b) b.focus(); } break;
       case 'db-do': dmDoConfirm(m); break;
-      case 'db-open': { const p = dmActives(m); if (p && goPrep(p)) dash.closeDetail(false); else dmFlash(prepNoViewMsg(p, '이 기관의 사전준비 건을 열지 못했습니다. 메뉴의 [영업 추진 준비 › 제안 준비 현황]에서 여세요.'), true); break; }
+      case 'db-open': { const p = dmActives(m); if (p && goPrep(p)) dash.closeDetail(false); else dmFlash(prepNoViewMsg(p, '이 기관의 사전준비 건을 열지 못했습니다. 메뉴의 [영업 추진 준비 › 대시보드]에서 여세요.'), true); break; }
       case 'db-board': if (dash.openBoard(m.rec)) dash.closeDetail(false); else dmFlash('입찰 현황판을 열 수 없습니다. 왼쪽 메뉴의 [입찰 현황판]에서 여세요.', true); break;   // 현황판 밖 팝업: 확정 없이 현황판으로
       default: break;
     }

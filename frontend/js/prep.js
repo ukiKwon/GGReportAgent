@@ -344,7 +344,7 @@
   // 확인 줄(팝오버·현황판 공용). 첫 포커스는 [확정하기]가 아니라 호출 쪽이 정한다.
   prep.popConfirmHtml = function (name) {
     return '<div class="pop-confirm" role="group" aria-label="제안 확정 확인">' +
-      '<div>' + esc(name) + esc(prep.josa(name, '을', '를')) + ' 제안 대상으로 확정합니다. 확정하면 [영업 추진 준비 › 제안 준비 현황]에 이 기관의 준비 건이 생깁니다. ' +
+      '<div>' + esc(name) + esc(prep.josa(name, '을', '를')) + ' 제안 대상으로 확정합니다. 확정하면 [영업 추진 준비 › 대시보드]에 이 기관의 준비 건이 생깁니다. ' +
       '담당자 지정 전까지 확정한 사람·영업팀장이 취소할 수 있습니다.</div>' +
       '<div class="tm-actions"><button type="button" data-pp-pop="cancel">취소</button>' +
       '<button type="button" class="pp-next-btn" data-pp-pop="go">확정하기</button></div>' +
