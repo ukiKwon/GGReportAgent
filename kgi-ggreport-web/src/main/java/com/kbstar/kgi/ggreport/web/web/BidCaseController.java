@@ -188,8 +188,13 @@ public class BidCaseController {
         Actor actor = Actor.of(req);
         BoardUiIds.Ui ui = PrepUiIds.of(req);
         String key = caseKey(bidCaseId);
-        front(() -> guard.require(req, "workflow"), key, CASE_VIEW, actor, ui);
-        BidCaseDetail out = audited(req, key, CASE_VIEW, actor, ui, () -> bidCases.detail(bidCaseId));
+        Actor who = front(() -> guard.require(req, "workflow"), key, CASE_VIEW, actor, ui);
+        BidCaseDetail out = audited(req, key, CASE_VIEW, actor, ui, () -> {
+            if (prep.watchHidden(who.getEmpNo(), bidCaseId)) {
+                throw ApiException.notFound("bid case not found");   // 140 C2 F5 — 관심 건 존재 은닉(없는 건과 같은 404)
+            }
+            return bidCases.detail(bidCaseId);
+        });
         recordOk(key, CASE_VIEW, true, actor, ui);   // 응답 전(fail-closed)
         req.setAttribute(AccessLogInterceptor.DETAIL, "bidcase case=" + key + " code=" + CASE_VIEW);
         return out;

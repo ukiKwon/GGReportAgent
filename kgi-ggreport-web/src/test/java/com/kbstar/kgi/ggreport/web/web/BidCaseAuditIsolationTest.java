@@ -77,6 +77,9 @@ public class BidCaseAuditIsolationTest {
         when(guard.denied(any(HttpServletRequest.class), any(ApiException.class)))
                 .thenAnswer(inv -> inv.getArgument(1));   // 실제 구현은 ACCESS_LOG 기록 뒤 같은 예외를 돌려준다
         when(prep.stateOf(any())).thenReturn("NONE");
+        // detail 은 guard.require 가 돌려준 Actor 의 사번으로 관심 건 은닉(prep.watchHidden)을 묻는다 — 목 기본값(null)이면 NPE
+        when(guard.require(any(HttpServletRequest.class), eq("workflow"))).thenReturn(Actor.claimed(EMP));
+        when(prep.watchHidden(any(), any())).thenReturn(false);
 
         doThrow(auditFailure).when(audit).record(any(), any(), any(), any(), any(), any(), any());
 

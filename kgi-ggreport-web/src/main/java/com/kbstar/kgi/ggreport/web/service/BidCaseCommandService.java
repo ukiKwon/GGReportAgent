@@ -251,6 +251,9 @@ public class BidCaseCommandService {
     /** {@code create_tasks_for_bid_case} — 팀별 작업. 이미 있는 팀은 건너뛴다(멱등). */
     @Transactional
     public List<String> createTasksForBidCase(String bidCaseId) {
+        if (bidCases.countNonGoalPrep(bidCaseId) > 0) {
+            return new ArrayList<String>();   // 140 C2(F1) — 관심 건은 세 팀 작업을 만들지 않는다(전산·예산 팀에 보이지 않게). 목표 전환 때 PrepOriginService.promote 가 만든다(C3)
+        }
         Set<String> existing = new HashSet<String>(tasks.selectTeams(bidCaseId));
         List<String> created = new ArrayList<String>();
         for (String team : Teams.AUTHORING_TEAMS) {

@@ -454,6 +454,13 @@ public class PrepAttachService {
     /** 열람 규칙 — 활성 담당자·자기 팀 영업팀장·영업부장, 그 밖은 404(제출서류 서비스도 쓴다: 같은 패키지). */
     void requireViewer(SysUser me, String bidCaseId) {
         BidPrep p = bidCaseId == null || bidCaseId.isEmpty() || bidCaseId.length() > 64 ? null : mapper.selectPrep(bidCaseId);
+        Boolean w = p == null ? null : assignments.watchDecide(me.getEmpNo(), p);   // 140 C2 F5 — 관심 건은 ♥ 주인·활성 담당만(부장·팀장 분기보다 먼저)
+        if (w != null) {
+            if (!w.booleanValue()) {
+                throw ApiException.notFound("prep not found");
+            }
+            return;
+        }
         String role = me.getRole() == null ? "" : me.getRole().trim();
         boolean ok = p != null
                 && ((BidAssignmentService.HEAD_ROLE.equals(role) && assignments.reachesCase(me, bidCaseId))   // 켜짐 부장 = 자기 부서 건(U2)

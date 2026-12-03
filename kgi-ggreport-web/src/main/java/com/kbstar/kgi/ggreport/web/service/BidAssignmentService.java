@@ -77,10 +77,12 @@ public class BidAssignmentService {
     private final LegacyFlowSwitch legacy;
     private final PrepMapper prepMapper;
     private final OrgScope org;
+    private final WatchGate watch;   // 140 C2 — 관심 기관 건 열람 관문(범위 판정보다 먼저)
 
     public BidAssignmentService(BidAssignmentMapper mapper, SysUserMapper users, ApprovalRequestMapper requests,
                                 BoardMaterialMapper materials, LegacyFlowSwitch legacy, PrepMapper prepMapper,
-                                OrgScope org) {
+                                OrgScope org, WatchGate watch) {
+        this.watch = watch;
         this.mapper = mapper;
         this.users = users;
         this.requests = requests;
@@ -117,6 +119,14 @@ public class BidAssignmentService {
             return false;
         }
         return mapper.countActive(bidCaseId, empNo) > 0;
+    }
+
+    /**
+     * 140 C2 — 관심 기관 건 열람 관문(WatchGate.decide) 위임. null = 관심 건 아님(기존 규칙), TRUE/FALSE = ♥ 주인·활성 담당 여부.
+     * 생성자를 더 늘리지 않고 이미 주입된 이 서비스로 다른 서비스(PrepAttachService 등)가 관문을 쓰게 하는 자리.
+     */
+    public Boolean watchDecide(String empNo, BidPrep p) {
+        return watch.decide(empNo, p);
     }
 
     /** 배정 조회 — 영업팀 전원. 아직 배정 전이면 {@code assigned=false}, 담당자 빈 배열. */
@@ -209,7 +219,9 @@ public class BidAssignmentService {
         // '작성본 인계'(HANDOVER) 행은 그 건에 이사회 자료가 있었다는 사실과 인수자 이름을 드러낸다(security 하-3, 사용자 확정 2026-11-10).
         // 그 건의 현재 담당자·이 건 팀의 영업팀장·영업부장에게만 보이고 그 외에게는 응답에서 뺀다. 다른 행은 그대로. 호출자 활성 여부는 컨트롤러가 이미 확인했다.
         String myRole = roleOf(me);
-        boolean seesHandover = (HEAD_ROLE.equals(myRole) || reach.headLike()) || isActiveAssignee(bidCaseId, me.getEmpNo())
+        boolean seesHandover = watch.decide(me.getEmpNo(), bidCaseId) != null
+                ? isActiveAssignee(bidCaseId, me.getEmpNo())   // 140 C2 — 관심 건(여기 오면 ♥ 주인·담당뿐)은 부장·팀장 자격을 보지 않는다
+                : (HEAD_ROLE.equals(myRole) || reach.headLike()) || isActiveAssignee(bidCaseId, me.getEmpNo())
                 || (LEAD_ROLE.equals(myRole) && leadsCaseOrAssignTeam(me, bidCaseId));   // 팀장은 자기 팀 건만(사용자 11-27)
         List<Map<String, Object>> out = new ArrayList<>();
         for (BidAssignLogView l : mapper.selectLog(bidCaseId)) {
@@ -649,6 +661,13 @@ public class BidAssignmentService {
     }
 
     private void requireInOrg(SysUser me, String bid, OrgScope.Reach r) {
+        Boolean w = watch.decide(me.getEmpNo(), bid);   // 140 C2(security F5) — 관심 건은 ♥ 주인·활성 담당만(대표·전체 범위보다 먼저), 밖은 404
+        if (w != null) {
+            if (!w.booleanValue()) {
+                throw ApiException.notFound("bid case not found");
+            }
+            return;
+        }
         if (r.all() || r.deptCds == null || isActiveAssignee(bid, me.getEmpNo())) {
             return;
         }
@@ -924,6 +943,9 @@ public class BidAssignmentService {
      * caseDepts 가 null 이면 건마다 조회한다(목록은 한 번 읽은 맵을 넘긴다).
      */
     boolean inReach(BidPrep p, OrgScope.Reach r, Map<String, String> caseDepts) {
+        if (p != null && !WatchGate.isGoal(p)) {
+            return false;   // 140 C2 — 관심 건은 부서 범위에 들지 않는다(꺼짐·대표 포함). ♥ 주인·담당 본인은 WatchGate 로 따로 본다
+        }
         if (r == null || r.deptCds == null) {
             return true;
         }
@@ -940,6 +962,9 @@ public class BidAssignmentService {
 
     /** 입찰 건 번호로 판정(사전준비 행이 없을 수 있음 — 이사회 자료·회의록·디자인 검토). */
     public boolean inReachCase(String bid, OrgScope.Reach r) {
+        if (bid != null && !bid.isEmpty() && bid.length() <= 64 && !WatchGate.isGoal(prepMapper.selectPrep(bid))) {
+            return false;   // 140 C2 — 관심 건은 부서 범위에 들지 않는다(꺼짐·대표 포함). 본인·담당자는 WatchGate 로 따로 본다
+        }
         if (r == null || r.deptCds == null) {
             return true;
         }
@@ -962,6 +987,9 @@ public class BidAssignmentService {
 
     /** 부장·본부장·대표의 건 단위 읽기(읽기 전용 — 쓰기·결재 판정에 쓰지 말 것). */
     public boolean reachesCase(SysUser me, String bid) {
+        if (watch.decide(me.getEmpNo(), bid) != null) {
+            return false;   // 140 C2 — 관심 건은 대표·부장·본부장 범위 읽기에서 빠진다(본인·담당자는 WatchGate 가 따로 통과시킨다)
+        }
         OrgScope.Reach r = org.reach(me);
         return r.all() || (r.headLike() && inReachCase(bid, r));
     }

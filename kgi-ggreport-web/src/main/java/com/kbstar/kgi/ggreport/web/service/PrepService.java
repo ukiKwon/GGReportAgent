@@ -148,13 +148,15 @@ public class PrepService {
     private final TargetLinkService links;            // NEXT 125 S3b — 목표 건 ↔ 제안 건 연결(기관 잠금 안에서 부른다)
     private final BidTargetService targetSvc;         // NEXT 125 S3b — 입찰 대상 코드 사용 여부(codeCheck)
     private final OrgScope org;                       // 조직 개편 U1 — 건의 부서 기록(쓰기 전용)
+    private final WatchGate watch;                    // 140 C2 — 관심 기관 건 열람 관문(모든 열람 판정의 맨 앞)
 
     public PrepService(PrepMapper mapper, BidAssignmentService assignments, BidAssignmentMapper assignMapper,
                        SysUserMapper users, ApprovalRequestMapper requests, BidCaseMapper bidCases,
                        BidCaseCommandService commands, ApprovalDeputyService deputies,
                        NotificationCommandService notes, PrepOpenApprovalSwitch openApproval, PrepAudit audit,
                        BidTargetSettings targetSettings, TargetLinkService links, BidTargetService targetSvc,
-                       OrgScope org) {
+                       OrgScope org, WatchGate watch) {
+        this.watch = watch;
         this.org = org;
         this.targetSettings = targetSettings;
         this.links = links;
@@ -197,6 +199,9 @@ public class PrepService {
         boolean filter = reach != null && reach.deptCds != null;
         Map<String, String> caseDepts = filter ? assignments.caseDepts() : null;
         for (BidPrep p : mapper.selectList()) {
+            if (!WatchGate.isGoal(p)) {
+                continue;   // 140 C2 — 관심 건은 범위 목록에서도 빠진다(본인·담당자는 관심 전용 목록). selectList 도 GOAL 만이라 이중 방어
+            }
             if (filter && !assignments.isActiveAssignee(p.getBidCaseId(), me.getEmpNo())
                     && !assignments.inReach(p, reach, caseDepts)) {
                 continue;   // 켜짐: 내 부서 건 + 내 담당 건만(Q3, security M2)
@@ -741,6 +746,7 @@ public class PrepService {
             throw coded(409, "OPEN_APPROVAL_CLOSED", "개설 신청(팀장 결재)은 없어졌습니다. 담당자를 지정하면 바로 사전준비가 시작됩니다.");
         }
         BidPrep p = require(bidCaseId);
+        watch.requireNoWatchApproval(p);   // 140 C2 D3 — 관심 건은 개설 결재를 올리지 않는다
         if (OPEN_PENDING.equals(p.getStateCd())) {
             throw coded(409, "OPEN_PENDING", "이미 개설 신청이 진행 중입니다.");
         }
@@ -1255,6 +1261,7 @@ public class PrepService {
             throw new ApiException(403, "이 입찰 건의 담당자만 사전준비 승인을 요청할 수 있습니다.");
         }
         BidPrep p = require(bidCaseId);
+        watch.requireNoWatchApproval(p);   // 140 C2 D3 — 관심 건은 기획승인 결재를 올리지 않는다(사용자 답 뒤 C2c 에서 바꾼다)
         if (!IN_PROGRESS.equals(p.getStateCd())) {
             throw stateChanged();
         }
@@ -1340,6 +1347,9 @@ public class PrepService {
         m.put("bid_case_id", bidCaseId);
         m.put("state_cd", WRITING);
         m.put("created_tasks", created.size());
+        if (!WatchGate.isGoal(p)) {
+            m.put("tasks_deferred", true);   // 140 C2 F1 — 세 팀 작업은 목표 전환 때 만든다(키는 관심 건에만 — 목표 건 응답 모양 그대로)
+        }
         return m;
     }
 
@@ -1356,6 +1366,12 @@ public class PrepService {
     @Transactional(readOnly = true)
     public BidPrep requireVisible(SysUser me, String bidCaseId) {
         return visible(me, bidCaseId);
+    }
+
+    /** 140 C2 F5 — 관심(비GOAL) 건이고 이 사번이 ♥ 주인·활성 담당이 아니면 true(BidCaseController.detail 이 404 로 숨긴다). 관심 건이 아니면 false. */
+    @Transactional(readOnly = true)
+    public boolean watchHidden(String empNo, String bidCaseId) {
+        return Boolean.FALSE.equals(watch.decide(empNo, bidCaseId));
     }
 
     // ── 내부: 열람·판정 ──────────────────────────────────────────────────
@@ -1386,6 +1402,10 @@ public class PrepService {
      * 꺼짐이면 영업부장 = 전체(reach.all()), 영업팀장·확정됨 규칙도 옛 그대로(deptCds=null → inDept=true).
      */
     private boolean canSee(SysUser me, BidPrep p, OrgScope.Reach reach) {
+        Boolean w = watch.decide(me.getEmpNo(), p);   // 140 C2(security F5) — 관심 건은 ♥ 주인·활성 담당만. 대표·부장·본부장·CONFIRMED·팀장 분기보다 먼저
+        if (w != null) {
+            return w.booleanValue();
+        }
         if (reach == null ? isHead(me) : reach.all()) {   // 영업부장(꺼짐)·대표는 모든 상태의 상세·이력을 읽기 전용으로 본다(사용자 결정 2026-11-11)
             return true;
         }
@@ -1876,7 +1896,7 @@ public class PrepService {
      * 아래 판정 함수는 이 값을 받아 순수 함수로 남는다(PrepServiceRulesTest).
      */
     boolean ownTeamLead(SysUser me, BidPrep p) {
-        return isLead(me) && assignments.leadsCaseTeam(me, p);
+        return WatchGate.isGoal(p) && isLead(me) && assignments.leadsCaseTeam(me, p);   // 140 C2 — 관심 건에는 '그 건 팀장' 자격이 없다
     }
 
     /** 확정 취소 권한(상태 무관) — 영업팀·영업팀장 중 확정한 사람, 또는 그 건 팀의 영업팀장(teamLead). 영업부장·디자이너는 없다. */

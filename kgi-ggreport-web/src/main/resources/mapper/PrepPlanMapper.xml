@@ -9,7 +9,9 @@
 
   <select id="selectCurrentAll" resultType="PrepPlanDate" flushCache="true">
     SELECT <include refid="cols"/> FROM BID_PREP_PLAN p <include refid="cur"/>
+     WHERE EXISTS (SELECT 1 FROM BID_PREP g WHERE g.BID_CASE_ID = p.BID_CASE_ID AND g.ORIGIN_CD = 'GOAL')
   </select>
+  <!-- 140 C2 F4 — 위 selectCurrentAll 은 전체 목표일(129 '오늘 할 일'·팀장 진행률)용이라 목표(GOAL) 건만. 관심 건은 selectCurrentOf 로 본인·담당만 -->
   <select id="selectCurrentOf" resultType="PrepPlanDate" flushCache="true">
     SELECT <include refid="cols"/> FROM BID_PREP_PLAN p <include refid="cur"/> WHERE p.BID_CASE_ID = #{bidCaseId}
   </select>
@@ -24,6 +26,7 @@
   </select>
   <select id="selectBoardMeetings" resultType="PrepPlanDate">
     SELECT m.BID_CASE_ID, m.MEETING_DATE AS PLAN_DATE FROM BOARD_MATERIAL m
+     WHERE NOT EXISTS (SELECT 1 FROM BID_PREP wp WHERE wp.BID_CASE_ID = m.BID_CASE_ID AND wp.ORIGIN_CD &lt;&gt; 'GOAL')
      ORDER BY m.BID_CASE_ID, m.BOARD_YEAR DESC, m.MATERIAL_ID DESC
   </select>
   <!-- 한 건의 이사회 자료들 — 최신 연도·최신 자료가 맨 앞('현재 자료'). 행 수 제한 없이 서비스가 첫 줄만 쓴다. -->

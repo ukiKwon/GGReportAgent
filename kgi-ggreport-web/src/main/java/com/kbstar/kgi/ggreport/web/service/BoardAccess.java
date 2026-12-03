@@ -22,10 +22,12 @@ public class BoardAccess {
 
     private final SysUserMapper users;
     private final BidAssignmentService assignments;
+    private final WatchGate watch;   // 140 C2 — 관심 기관 건은 ♥ 주인·활성 담당만(부장·팀장 분기보다 먼저)
 
-    public BoardAccess(SysUserMapper users, BidAssignmentService assignments) {
+    public BoardAccess(SysUserMapper users, BidAssignmentService assignments, WatchGate watch) {
         this.users = users;
         this.assignments = assignments;
+        this.watch = watch;
     }
 
     @Transactional(readOnly = true)
@@ -44,6 +46,10 @@ public class BoardAccess {
         if (u == null) {
             return false;
         }
+        Boolean w = watch.decide(empNo, bidCaseId);   // 140 C2(security F5) — 부장 분기보다 먼저
+        if (w != null) {
+            return w.booleanValue() && isSalesLine(u);
+        }
         return (isHead(u) && headSees(u, bidCaseId)) || (isSalesLine(u) && assignments.isActiveAssignee(bidCaseId, empNo));
     }
 
@@ -57,10 +63,19 @@ public class BoardAccess {
         if (u == null) {
             return false;
         }
+        Boolean w = watch.decide(empNo, bidCaseId);   // 140 C2(security F5) — 부장·팀장 분기보다 먼저
+        if (w != null) {
+            return w.booleanValue() && isSalesLine(u);
+        }
         if ((isHead(u) && headSees(u, bidCaseId)) || (isSalesLine(u) && assignments.isActiveAssignee(bidCaseId, empNo))) {
             return true;
         }
         return isTeamReader(u) && assignments.leadsAssignedTeam(u, bidCaseId) && inOrgReach(u, bidCaseId);
+    }
+
+    /** 140 C2 — 관심 기관 건 관문 위임(null = 관심 건 아님, TRUE/FALSE = ♥ 주인·활성 담당 여부). 결재선 열람 같은 별도 경로가 먼저 거르는 용도. */
+    public Boolean watchDecide(String empNo, String bidCaseId) {
+        return watch.decide(empNo, bidCaseId);
     }
 
     /** 같은 팀 읽기 자격 — 안 A: 영업팀장만(사용자 11-27 확정). */
@@ -114,11 +129,19 @@ public class BoardAccess {
 
     /** 부장이 그 건을 읽는가 — 꺼짐이면 항상 true(옛 규칙), 켜짐이면 건 부서가 내 부서. 읽기 전용 판정. */
     public boolean headSees(SysUser u, String bid) {
+        Boolean w = watch.decide(u.getEmpNo(), bid);   // 140 C2 — 관심 건은 부장도 ♥ 주인·활성 담당일 때만(범위·꺼짐 규칙보다 먼저)
+        if (w != null) {
+            return w.booleanValue();
+        }
         return !assignments.orgEnabled() || assignments.reachesCase(u, bid);   // 꺼짐 = 옛 규칙(부장 전체) — 사람·단위 읽기를 건너뛴다
     }
 
     /** 영업 계열(팀장 포함)이 그 건 부서 안인가 — 꺼짐이면 true. 회의록·이사회 자료 팀장 읽기용. */
     public boolean inOrgReach(SysUser u, String bid) {
+        Boolean w = watch.decide(u.getEmpNo(), bid);   // 140 C2 — 관심 건은 부서 범위가 아니라 ♥ 주인·활성 담당만
+        if (w != null) {
+            return w.booleanValue();
+        }
         return !assignments.orgEnabled() || assignments.inReachCase(bid, assignments.reach(u));
     }
 

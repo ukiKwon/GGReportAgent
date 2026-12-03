@@ -58,7 +58,7 @@ public class PrepOriginGuardTest {
         ALLOWED.put("PrepBoardMapper.xml#selectConfirmers", "건 키 맵(확정자) — 걸러진 /prep-board 줄에서 건 번호로만 찾아 씀");
         // 오케스트레이터(TASKS) 쪽 — 건 번호로 작업 행을 따라가는 조인.
         // ⚠️ startWriting·참여확정(createTasksForBidCase)·코퍼스 반입(selectPendingActivation)이 TASKS 를 만든다 — C2 전 필터 또는 생성 차단 필요.
-        final String tasksWhy = "TASKS 기준 조인 — C1에는 WATCH 행 없음. ⚠️ startWriting·참여확정(createTasksForBidCase)·코퍼스 반입(selectPendingActivation)이 TASKS를 만든다 — C2 전 필터 또는 생성 차단 필요";
+        final String tasksWhy = "TASKS 행은 관심(비GOAL) 건에 만들지 않는다 — createTasksForBidCase 가 countNonGoalPrep 로 건너뛰고, 디자이너 자리는 세 팀 완료가 전제, 전환(PrepOriginService.promote) 때 만든다(140 C2 F1)";
         ALLOWED.put("BidCaseMapper.xml#selectForAssignee", tasksWhy + " (mysql·oracle 두 문장이 같은 id)");
         ALLOWED.put("DesignReviewMapper.xml#selectReady", tasksWhy);
         ALLOWED.put("MessageMapper.xml#selectTimeline", tasksWhy);
@@ -66,10 +66,12 @@ public class PrepOriginGuardTest {
         ALLOWED.put("TaskMapper.xml#selectStatusTasks", tasksWhy);
         ALLOWED.put("TaskMapper.xml#selectContext", tasksWhy);
         ALLOWED.put("TaskMapper.xml#selectListForTeam", tasksWhy);
-        // ⚠️ 아래 둘은 '기관의 최신 건'을 쓰므로 관심 건이 최신이 될 수 있다 — C1 에서는 관심 건이 없어 동작 불변이고, C2(관심 건 생성) 전에 재검토 대상이다(보고서 이관 메모).
-        ALLOWED.put("BidCaseMapper.xml#selectPendingActivation", "기관의 참여확정·조사 대기 건(반입 흐름). ⚠️ C2 전 재검토 — 관심 건이 섞일 수 있나");
-        ALLOWED.put("BidCaseMapper.xml#selectLatestIdByInstitution", "기관의 최신 건 번호(InstitutionCommandService). ⚠️ C2 전 재검토 — 관심 건이 최신이 될 수 있다");
-        ALLOWED.put("ConsistencyMapper.xml#selectRows", "정합성 점검(기관별 최신 건·작업 수, 운영 점검용). ⚠️ C2 전 재검토 — 관심 건이 최신이 될 수 있다");
+        // 140 C2 F6 — selectPendingActivation·selectLatestIdByInstitution 은 이제 비GOAL 건을 거른다(ALLOWED 에서 뺐다 — 통계 문장 목록으로 옮김).
+        ALLOWED.put("ConsistencyMapper.xml#selectRows", "운영 점검 전용(화면 통계 아님) — 관심 건이 최신이면 점검 결과만 달라진다(security F6 하)");
+        // 140 C2 F3 — 아래 둘은 ORIGIN_CD 칸을 읽을 뿐 목표 통계 조건이 아니다(건 하나 읽기·잠금). 열람 권한은 WatchGate 가 모든 열람 판정의 맨 앞에서 정한다.
+        ALLOWED.put("PrepMapper.xml#selectPrep", "건 하나 읽기(건 번호) — ORIGIN_CD 는 읽는 칸일 뿐, 열람은 WatchGate(140 C2)");
+        ALLOWED.put("PrepMapper.xml#lockPrep", "건 하나 잠금 읽기(건 번호) — ORIGIN_CD 는 읽는 칸일 뿐");
+        ALLOWED.put("PrepMapper.xml#selectWatchList", "관심 전용 목록 — ORIGIN_CD='WATCH' + 주인·활성 담당 SQL 조건(140 C2)");
         // <sql> 조각 — 목표 기록(INST_BID_TARGET) 한 행마다 연결 건의 대상·순위·제목 칸만 읽는다. 건을 세거나 늘리지 않는다.
         ALLOWED.put("BidTargetMapper.xml#from", "목표 행에 연결된 건의 칸 조인(LEFT JOIN) — 행을 늘리지 않음");
         ALLOWED.put("BidTargetMapper.xml#itemFrom", "결재 항목 행에 연결된 건의 칸 조인(LEFT JOIN) — 행을 늘리지 않음");
@@ -112,7 +114,7 @@ public class PrepOriginGuardTest {
         List<String> bad = new ArrayList<String>();
         for (Map.Entry<String, String> e : blocks().entrySet()) {
             String body = e.getValue();
-            if (READS.matcher(body).find() && !body.contains("ORIGIN_CD") && !ALLOWED.containsKey(e.getKey())) {
+            if (READS.matcher(body).find() && !GOAL_COND.matcher(body).find() && !ALLOWED.containsKey(e.getKey())) {   // 140 C2 F3 — 칸 이름만 있는 것은 통과시키지 않는다(조건이 있어야)
                 bad.add(e.getKey());
             }
         }
@@ -126,7 +128,7 @@ public class PrepOriginGuardTest {
         List<String> stale = new ArrayList<String>();
         for (String key : ALLOWED.keySet()) {
             String body = blocks.get(key);
-            if (body == null || !READS.matcher(body).find() || body.contains("ORIGIN_CD")) {
+            if (body == null || !READS.matcher(body).find() || GOAL_COND.matcher(body).find()) {
                 stale.add(key);   // 사라졌거나, 더는 BID_PREP·BID_CASES 를 읽지 않거나, 이미 필터가 있다 → 목록에서 뺀다
             }
         }
@@ -155,6 +157,9 @@ public class PrepOriginGuardTest {
         need.add("WorkflowOverviewMapper.xml#selectAssignees");
         need.add("BidCaseMapper.xml#selectLatestPerInstitution");
         need.add("BidCaseMapper.xml#countActiveAssigneeByInstitution");
+        need.add("BidCaseMapper.xml#selectPendingActivation");        // 140 C2 F6 — 반입 흐름에 관심 건이 섞이지 않게
+        need.add("BidCaseMapper.xml#selectLatestIdByInstitution");    // 140 C2 F6 — 관심 건이 '최신 건'으로 보관·제출완료되지 않게
+        need.add("BidCaseMapper.xml#countNonGoalPrep");               // 140 C2 F1 — 세 팀 작업 생성 차단의 근거
         for (String k : need) {
             String body = blocks.get(k);
             assertTrue(k + " 문장이 없다", body != null);
@@ -170,6 +175,45 @@ public class PrepOriginGuardTest {
         assertTrue(w != null && w.contains("ORIGIN_CD = 'WATCH'"));
         String l = blocks.get("PrepMapper.xml#selectList");
         assertTrue(l.contains("ORIGIN_CD = 'GOAL'") && !l.contains("'WATCH'"));
+    }
+
+    /**
+     * 140 C2 F4·F5 — 건 번호 자식 표(BOARD_MATERIAL·BID_PREP_PLAN)와 관심 전용 목록의 '여러 건' 문장이 관심 건을 거른다.
+     * 자식 표 전체를 훑는 일반 규칙(허용 목록 방식)은 시험을 돌려 목록을 확정해야 해서 여기서는 알려진 목록 문장만 못박는다(보고서 참조).
+     */
+    @Test
+    public void 건_번호_자식_표의_여러_건_목록_문장은_관심_건을_거른다() throws IOException {
+        Map<String, String> blocks = blocks();
+        String[] filtered = {"BoardMaterialMapper.xml#selectList", "PrepPlanMapper.xml#selectCurrentAll", "PrepPlanMapper.xml#selectBoardMeetings"};
+        for (String k : filtered) {
+            String body = blocks.get(k);
+            assertTrue(k + " 문장이 없다", body != null);
+            assertTrue(k + " 에 ORIGIN_CD 조건('GOAL' 비교)이 없다 — 관심 건이 여러 건 목록에 샌다", GOAL_COND.matcher(body).find());
+        }
+        String mat = blocks.get("BoardMaterialMapper.xml#selectList");
+        assertTrue("이사회 자료 목록은 주인·활성 담당 예외를 가져야 한다", mat.contains("ORIGIN_EMP_NO = #{empNo}") && mat.contains("BID_ASSIGNMENT wa"));
+        String w = blocks.get("PrepMapper.xml#selectWatchList");
+        assertTrue("관심 전용 목록은 주인·활성 담당 조건을 SQL 에 가져야 한다",
+                w != null && w.contains("p.ORIGIN_EMP_NO = #{empNo}") && w.contains("BID_ASSIGNMENT wa") && w.contains("ACTIVE_YN = 1"));
+    }
+
+    /** 140 C2 F1 — 세 팀 작업(TASKS)을 만드는 코드는 이 셋뿐이다. 새 생성 지점이 생기면 관심 건 차단을 다시 보도록 이 시험이 먼저 깨진다. */
+    @Test
+    public void TASKS를_만드는_곳은_셋뿐이다() throws IOException {
+        Path root = Paths.get("src/main/java");
+        assertTrue(root + " 가 없다 — 작업 디렉터리가 kgi-ggreport-web/ 인지 확인", Files.isDirectory(root));
+        Pattern insert = Pattern.compile("\\.insert\\(\\s*\\w+\\s*,\\s*bidCaseId\\s*,");
+        Set<String> found = new HashSet<String>();
+        try (java.util.stream.Stream<Path> s = Files.walk(root)) {
+            for (Path p : (Iterable<Path>) s::iterator) {
+                if (p.getFileName().toString().endsWith(".java")
+                        && insert.matcher(new String(Files.readAllBytes(p), StandardCharsets.UTF_8)).find()) {
+                    found.add(p.getFileName().toString());
+                }
+            }
+        }
+        Set<String> expect = new HashSet<String>(java.util.Arrays.asList("BidCaseCommandService.java", "DesignReviewService.java", "DbRecorder.java"));
+        assertEquals("TASKS INSERT 지점이 바뀌었다 — 관심 건에 세 팀 작업이 생기지 않는지(createTasksForBidCase 의 countNonGoalPrep 차단) 확인하고 이 목록을 고친다", expect, found);
     }
 
     @Test

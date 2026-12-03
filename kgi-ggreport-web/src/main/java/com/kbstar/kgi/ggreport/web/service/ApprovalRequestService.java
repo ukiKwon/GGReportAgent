@@ -69,6 +69,7 @@ public class ApprovalRequestService {
     private final PrepAudit prepAudit;
     private final TargetChangeService targetChanges;
     private final OrgScope org;   // 조직 개편 U2 — 결재선 끝(Q5)·부장 범위(headCovers)
+    private final WatchGate watch;   // 140 C2 D3 — 관심 기관 건은 결재를 올리지 않는다(409 WATCH_APPROVAL_BLOCKED)
 
     /** 쪽지 종류 — 결재자에게 가는 알림 / 상신자에게 가는 결과. 쪽지함이 둘 다 결재함으로 이어 준다. */
     public static final String KIND_ALERT = "결재알림";
@@ -81,7 +82,8 @@ public class ApprovalRequestService {
                                   PermChangeLogMapper changeLog, NotificationCommandService notes,
                                   BidAssignmentService assignments, BoardMaterialService materials,
                                   PrepService prep, PrepAudit prepAudit, TargetChangeService targetChanges,
-                                  OrgScope org) {
+                                  OrgScope org, WatchGate watch) {
+        this.watch = watch;
         this.org = org;
         this.targetChanges = targetChanges;
         this.prep = prep;
@@ -133,6 +135,7 @@ public class ApprovalRequestService {
         }
         BidAssignmentService.ChangePlan plan =
                 assignments.planChange(bid, in.getAddEmpNos(), in.getRemoveEmpNos(), me);
+        watch.requireNoWatchApproval(plan.getBidCaseId());   // 140 C2 D3 — 요청 행을 만들기 전
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("bid_case_id", plan.getBidCaseId());
         payload.put("group_ver", plan.getGroupVer());
@@ -164,6 +167,7 @@ public class ApprovalRequestService {
     public Map<String, Object> submitBoardMaterial(String materialId, Integer snapNo, Actor actor) {
         SysUser me = callers.require(actor);
         BoardMaterialService.SubmitPlan plan = materials.planSubmit(materialId, me, snapNo);
+        watch.requireNoWatchApproval(plan.getMaterial().getBidCaseId());   // 140 C2 D3 — 요청 행을 만들기 전
         BoardMaterial m = plan.getMaterial();
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("material_id", m.getMaterialId());

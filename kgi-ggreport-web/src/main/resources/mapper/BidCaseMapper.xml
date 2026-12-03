@@ -194,6 +194,12 @@
      WHERE INSTITUTION_ID = #{institutionId}
        AND PARTICIPATION_STATUS = '참여확정'
        AND RESEARCH_STATUS = '대기'
+       AND NOT EXISTS (SELECT 1 FROM BID_PREP wp WHERE wp.BID_CASE_ID = BID_CASES.BID_CASE_ID AND wp.ORIGIN_CD &lt;&gt; 'GOAL')
+  </select>
+
+  <!-- 140 C2(security F1) — 관심(비GOAL) 사전준비 건인가. 세 팀 작업 생성 지점이 건너뛰는 근거 -->
+  <select id="countNonGoalPrep" resultType="int">
+    SELECT COUNT(*) FROM BID_PREP WHERE BID_CASE_ID = #{bidCaseId} AND ORIGIN_CD &lt;&gt; 'GOAL'
   </select>
 
   <select id="selectLatestIdByInstitution" resultType="string">
@@ -201,6 +207,7 @@
       SELECT BID_CASE_ID
         FROM BID_CASES
        WHERE INSTITUTION_ID = #{institutionId}
+         AND NOT EXISTS (SELECT 1 FROM BID_PREP wp WHERE wp.BID_CASE_ID = BID_CASES.BID_CASE_ID AND wp.ORIGIN_CD &lt;&gt; 'GOAL')
        ORDER BY SEQ_NO DESC
     ) WHERE ROWNUM = 1
   </select>

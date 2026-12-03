@@ -912,6 +912,9 @@ public class BoardMaterialService {
         if (m == null || !"ACTIVE".equals(me.getStatus())) {
             return null;
         }
+        if (Boolean.FALSE.equals(access.watchDecide(me.getEmpNo(), m.getBidCaseId()))) {
+            return null;   // 140 C2(security F5) — 관심 건 자료는 부장·결재선 팀장도 ♥ 주인·활성 담당이 아니면 못 본다(없는 번호와 같은 404)
+        }
         if (BoardAccess.isHead(me) && access.headSees(me, m.getBidCaseId())) {   // 영업부장은 모든 상태를 읽는다(사용자 확정 2026-11-10) — 켜짐이면 자기 부서 건만
             return m;
         }

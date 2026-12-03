@@ -353,6 +353,10 @@ public class PrepFormService {
 
     /** 영업 활성 담당 ∨ 자기 팀 영업팀장(11-27) ∨ 영업부장 ∨ (디자이너 ∧ 그 건 디자이너 작업의 담당이 비어 있지 않고 본인). 선점 분기는 쓰지 않는다. */
     private boolean canRead(SysUser me, BidPrep p) {
+        Boolean w = assignments.watchDecide(me.getEmpNo(), p);   // 140 C2 F5 — 관심 건은 ♥ 주인·활성 담당만(부장·팀장·디자이너 분기보다 먼저)
+        if (w != null) {
+            return w.booleanValue();
+        }
         if (isHead(me)) {   // 꺼짐 = 전체(reach.all), 켜짐 = 자기 부서 건(조직 개편 U2)
             OrgScope.Reach r = assignments.reach(me);
             return r.all() || (r.headLike() && assignments.inReach(p, r));

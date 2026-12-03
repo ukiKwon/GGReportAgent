@@ -69,6 +69,10 @@
         </if>
         )
       </if>
+      <!-- 140 C2(security F4) — 관심(비GOAL) 건 자료는 ♥ 주인·활성 담당에게만(부장 전체 목록·팀장·부서 범위 포함). 사전준비 행 없는 건은 그대로. 행 수 상한(RowBounds)보다 먼저 SQL 에서 거른다 -->
+      AND (NOT EXISTS (SELECT 1 FROM BID_PREP wp WHERE wp.BID_CASE_ID = m.BID_CASE_ID AND wp.ORIGIN_CD &lt;&gt; 'GOAL')
+           OR EXISTS (SELECT 1 FROM BID_ASSIGNMENT wa WHERE wa.BID_CASE_ID = m.BID_CASE_ID AND wa.EMP_NO = #{empNo} AND wa.ACTIVE_YN = 1)
+           OR EXISTS (SELECT 1 FROM BID_PREP wo WHERE wo.BID_CASE_ID = m.BID_CASE_ID AND wo.ORIGIN_CD = 'WATCH' AND wo.ORIGIN_EMP_NO = #{empNo}))
       <if test="q != null">
         AND i.NAME_KO LIKE CONCAT(CONCAT('%', #{q}), '%') ESCAPE '!'
       </if>

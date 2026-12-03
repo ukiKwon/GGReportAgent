@@ -104,6 +104,9 @@ public interface BidCaseMapper {
      */
     List<String> selectPendingActivation(@Param("institutionId") String institutionId);
 
+    /** 140 C2(security F1) — 그 입찰 건이 관심(ORIGIN_CD ≠ 'GOAL') 사전준비 건이면 1, 아니면 0. 세 팀 작업 생성 지점이 건너뛰는 근거. */
+    int countNonGoalPrep(@Param("bidCaseId") String bidCaseId);
+
     /**
      * 기관의 <b>최신 공고 1건</b>의 id — 원본 {@code ORDER BY rowid DESC LIMIT 1}.
      *

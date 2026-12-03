@@ -333,6 +333,9 @@ public class PrepBoardService {
         List<BidPrep> ordered = new ArrayList<BidPrep>();
         Set<String> activeKeys = new HashSet<String>();
         for (BidPrep p : preps.selectList()) {
+            if (p.getOriginCd() != null && !WatchGate.GOAL.equals(p.getOriginCd())) {
+                continue;   // 140 C2 — 관심(비GOAL) 건은 범위 목록에서도 빠진다(selectList 가 이미 GOAL 만 — 이중 방어, 열람은 canSee 의 WatchGate)
+            }
             if (!PrepService.CANCELLED.equals(p.getStateCd())) {
                 if (!PrepStage5.isFinal(stageInput(checks.get(p.getBidCaseId()))) && !activeKeys.add(rowKey(p, targetOf))) { continue; }
             } else if (!includeEnded) {

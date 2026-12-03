@@ -25,8 +25,8 @@ public interface PrepMapper {
     /** 목록용 — 기관명·상태명을 채운다. 최근 확정 순. */
     List<BidPrep> selectList();
 
-    /** 078 — 관심 기관(♥) 제안 준비 건 목록(ORIGIN_CD = 'WATCH', 목표 통계 밖). 열람 거르기는 서비스가 한다. 아직 쓰는 곳 없음(C2). */
-    List<BidPrep> selectWatchList();
+    /** 078 — 관심 기관(♥) 제안 준비 건 목록(ORIGIN_CD = 'WATCH', 목표 통계 밖). 140 C2 — 주인·활성 담당 조건을 SQL 에 둔다(서비스 canSee 는 이중 방어). 아직 쓰는 곳 없음(C2b). */
+    List<BidPrep> selectWatchList(@Param("empNo") String empNo);
 
     /** NEXT 120 ①·125 — 띠 칸·건 상태 판정 입력: 제안서 제출·결과발표·협약식·협약서 4칸의 현재 값(전체 건, 칸마다 최대 REV). PrepStage5 가 쓴다. */
     List<PrepBoardCheck> selectStageMarks();
