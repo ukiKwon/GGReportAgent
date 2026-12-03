@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시안 · 목표 기관 추가의 구분 / 입찰 공고 현황 하단 단추</title>
+<style>
+:root { --bg:#d9dee5; --panel:#ffffff; --panel2:#f6f7f9; --line:#9aa3ad; --line-strong:#4f5963; --fg:#1e2124; --muted:#464c53;
+      --red:#bd2c0f; --orange:#8a5c00; --blue:#0a65ab; --accent-color:#0b50d0; --r-lg:6px; --r:4px; --r-sm:2px;
+      --font-text:"KB Text","Malgun Gothic","Segoe UI",sans-serif; --font-display:"KB Display","KB Text","Malgun Gothic","Segoe UI",sans-serif;
+      --mono:"KB Text",Consolas,"Malgun Gothic",monospace; color-scheme:light; }
+* { box-sizing:border-box; }
+body { margin:0; font-family:var(--font-text); font-size:15px; line-height:1.5; background:var(--bg); color:var(--fg); font-variant-numeric:tabular-nums; }
+:focus-visible { outline:2px solid var(--accent-color); outline-offset:2px; }
+h1, h2, h3 { font-family:var(--font-display); }
+button { background:var(--panel); color:var(--fg); border:1px solid var(--line-strong); border-radius:var(--r); padding:6px 14px;
+       font:inherit; font-size:14px; cursor:pointer; white-space:nowrap; }
+button:hover { background:var(--panel2); border-color:var(--fg); }
+button[disabled] { opacity:.55; cursor:not-allowed; }
+input[type=text], select { font:inherit; font-size:14px; padding:5px 10px; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--panel); color:var(--fg); }
+input[type=radio] { accent-color:var(--accent-color); }
+.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+@media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+
+.pg-head { background:#545045; color:#fff; padding:14px 24px; }
+.pg-head h1 { margin:0; font-size:20px; font-weight:700; }
+.pg-head p { margin:4px 0 0; font-size:15px; color:#ece6da; max-width:90ch; }
+.pg-main { padding:24px; max-width:1280px; }
+.pg-legend { margin:0 0 20px; font-size:14px; color:var(--muted); max-width:100ch; }
+.part { margin:0 0 40px; }
+.part > h2 { margin:0 0 4px; font-size:18px; font-weight:700; }
+.part > p { margin:0 0 16px; font-size:14px; color:var(--muted); max-width:100ch; word-break:keep-all; }
+.row { margin:0 0 28px; }
+.row > h3 { margin:0 0 8px; font-size:16px; font-weight:700; }
+.who { display:inline-block; margin-right:8px; padding:0 8px; font-size:14px; font-weight:400; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--panel); vertical-align:1px; }
+.pair { display:grid; grid-template-columns:1fr 1fr; gap:24px; align-items:start; }
+.side > .lbl { margin:0 0 6px; font-size:14px; font-weight:700; }
+.side > .lbl.after { color:var(--accent-color); }
+.note { margin:8px 0 0; font-size:14px; color:var(--muted); word-break:keep-all; }
+.note b { color:var(--fg); }
+.flag { margin:8px 0 0; padding:6px 10px; font-size:14px; border:1px solid var(--orange); border-radius:var(--r);
+      color:color-mix(in srgb, var(--orange) 72%, var(--fg)); background:color-mix(in srgb, var(--orange) 12%, var(--panel)); word-break:keep-all; }
+.stage { padding:16px; background:#76797e; border-radius:var(--r-lg); }
+@media (max-width:1060px) { .pair { grid-template-columns:1fr; } }
+
+/* 목표 기관 추가 창(.modal-box.tm-modal-box.hb-dlg, 560px) */
+.dlgx { width:100%; max-width:560px; background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r-lg); overflow:hidden; }
+.dlgx h4 { margin:0; padding:14px 24px; font-family:var(--font-display); font-size:18px; font-weight:700; background:var(--panel2); border-bottom:1px solid var(--line); }
+.dlgx .bd { padding:12px 24px 14px; }
+.tm-reason-row { display:flex; align-items:center; justify-content:space-between; margin-top:10px; font-size:14px; }
+.bd input[type=text], .bd select { display:block; width:100%; margin-top:4px; }
+.tm-note { margin:6px 0 0; font-size:14px; color:var(--muted); word-break:keep-all; }
+.tm-fs { margin:10px 0 0; padding:8px 12px 10px; border:1px solid var(--line-strong); border-radius:var(--r); min-width:0; }
+.tm-fs legend { padding:0 6px; font-size:15px; font-weight:600; }
+.tm-fs.bad { border-color:var(--red); }
+.hb-opts { display:flex; flex-wrap:wrap; gap:6px 16px; }
+.hb-rd { display:inline-flex; align-items:center; gap:6px; font-size:15px; }
+.hb-rd.gone { text-decoration:line-through; color:var(--red); }
+.link-btn { background:none; border:0; padding:2px 4px; color:var(--muted); font-size:14px; text-decoration:underline; }
+.link-btn:hover { background:none; color:var(--fg); }
+.acts { display:flex; align-items:center; gap:8px; padding:12px 24px; border-top:1px solid var(--line); }
+.tm-why { margin-right:auto; font-size:14px; color:var(--muted); }
+.go { border-color:var(--accent-color); font-weight:700; }
+
+/* 목표 표 일부 */
+.tbl { width:100%; border-collapse:collapse; background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r-lg); font-size:15px; }
+.tbl th, .tbl td { padding:8px 12px; border-bottom:1px solid var(--line); text-align:left; }
+.tbl th { font-size:14px; color:var(--muted); font-weight:600; background:var(--panel2); }
+.hb-tag { display:inline-flex; align-items:center; min-height:28px; min-width:99px; padding:3px 8px 3px 10px; font-size:14px; border:1px solid var(--line-strong); border-radius:var(--r); background:transparent; }
+
+/* 입찰 공고 현황 상세 칸 하단(.db-act) */
+.pane { width:100%; max-width:576px; background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r-lg); overflow:hidden; }
+.pane-top { padding:12px 24px; font-size:14px; color:var(--muted); }
+.pane-top b { display:block; font-family:var(--font-display); font-size:18px; color:var(--fg); }
+.db-act { border-top:1px solid var(--line); padding:14px 24px; display:flex; flex-direction:column; gap:8px; background:color-mix(in srgb, var(--panel) 82%, transparent); }
+.db-act-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.db-act .db-why { margin-left:auto; }
+.db-why { font-size:14px; color:var(--muted); word-break:keep-all; }
+.db-next { border-color:var(--accent-color); font-size:15px; padding:8px 16px; }
+.db-confirm { border:1px dashed var(--line-strong); border-radius:var(--r); padding:12px 14px; font-size:15px; line-height:1.5; word-break:keep-all; }
+.db-confirm .db-act-row { margin-top:8px; }
+.db-confirm .db-why { margin-left:0; }
+.x { text-decoration:line-through; text-decoration-color:var(--red); text-decoration-thickness:2px; }
+.chip { display:inline-flex; align-items:center; gap:4px; height:26px; padding:0 10px; font-size:14px; border-radius:var(--r); white-space:nowrap; }
+.chip svg { width:10px; height:10px; fill:none; stroke:currentColor; stroke-width:1.6; }
+.chip.goal { color:var(--fg); background:color-mix(in srgb, var(--line) 60%, var(--panel)); }
+.chip.pend { color:color-mix(in srgb, var(--blue) 72%, var(--fg)); border:1px solid var(--blue); background:color-mix(in srgb, var(--blue) 18%, transparent); }
+.chip.pend svg { stroke-width:1.3; }
+.chip.watch { color:var(--fg); border:1px solid var(--line-strong); background:var(--panel); }
+.chip.watch svg { fill:currentColor; stroke:none; }
+.alt { display:grid; grid-template-columns:1fr; gap:12px; }
+.alt-h { margin:0; font-size:14px; font-weight:700; }
+</style>
+</head>
+<body>
+<header class="pg-head">
+<h1>시안 · 목표 기관 추가의 '구분'과 입찰 공고 현황 하단 단추</h1>
+<p>고를 것: (4) 구분을 고르지 않아도 넣을 수 있게 둘지(권장) 꼭 고르게 할지, (5) [제안 준비 시작]을 누르면 그 자리에서 바로 시작되게 할지(권장) 이름만 바꾸고 지금처럼 현황판으로 보낼지.</p>
+</header>
+<main class="pg-main mock">
+<p class="pg-legend">기관·사람 이름은 모두 가상 자료입니다. 글자·색·선은 지금 화면(frontend/index.html)과 같은 값입니다. 왼쪽이 지금, 오른쪽이 바꾼 뒤입니다.</p>
+
+<!-- ========== (4) ========== -->
+<section class="part" aria-labelledby="p4">
+<h2 id="p4">(4) 입찰 현황판 › [목표 기관 추가] 창의 '구분'에서 '정하지 않음' 빼기</h2>
+<p>고를 수 있는 '정하지 않음'은 이 창 한 곳에만 있습니다. 목표 표의 '-' 칩, '구분 미정' 거르기, [수정하기] 창의 '-', 결재함의 '구분 정하지 않음' 글은 그대로 둡니다. 서버는 빈 구분을 받아 '-'로 저장합니다.</p>
+
+<div class="row">
+  <h3><span class="who">영업팀</span>창을 처음 열었을 때</h3>
+  <div class="pair">
+    <div class="side"><p class="lbl">지금</p>
+      <div class="stage"><div class="dlgx" role="dialog" aria-label="목표 기관 추가 (지금)">
+        <h4>목표 기관 추가</h4>
+        <div class="bd">
+          <div class="tm-reason-row"><label for="a1q">기관 (필수)</label></div>
+          <input type="text" id="a1q" value="가온군청">
+          <div class="tm-reason-row"><label for="a1y">목표 연도 (필수)</label></div>
+          <select id="a1y"><option>2027년</option></select>
+          <fieldset class="tm-fs"><legend>구분 (선택)</legend><div class="hb-opts">
+            <label class="hb-rd gone"><input type="radio" name="a1t" checked> 정하지 않음</label>
+            <label class="hb-rd"><input type="radio" name="a1t"> 재유치 입찰</label>
+            <label class="hb-rd"><input type="radio" name="a1t"> 재유치 수의계약</label>
+            <label class="hb-rd"><input type="radio" name="a1t"> 신규 입찰</label>
+            <label class="hb-rd"><input type="radio" name="a1t"> 신규 수의계약</label>
+          </div></fieldset>
+          <p class="tm-note">수의계약을 고르면 공고 상태가 '입찰 없음'이어도 목표에 넣을 수 있습니다.</p>
+        </div>
+        <div class="acts"><span class="tm-why"></span><button type="button">취소</button><button type="button" class="go">목표에 넣기</button></div>
+      </div></div>
+      <p class="note">'정하지 않음'이 맨 앞에 미리 체크돼 있습니다(빨간 줄 = 뺄 항목).</p>
+    </div>
+    <div class="side"><p class="lbl after">바꾼 뒤 · 권장(고르지 않아도 됨)</p>
+      <div class="stage"><div class="dlgx" role="dialog" aria-label="목표 기관 추가 (바꾼 뒤)">
+        <h4>목표 기관 추가</h4>
+        <div class="bd">
+          <div class="tm-reason-row"><label for="a2q">기관 (필수)</label></div>
+          <input type="text" id="a2q" value="가온군청">
+          <div class="tm-reason-row"><label for="a2y">목표 연도 (필수)</label></div>
+          <select id="a2y"><option>2027년</option></select>
+          <fieldset class="tm-fs" aria-describedby="a2n"><legend>구분 (선택)</legend><div class="hb-opts">
+            <label class="hb-rd"><input type="radio" name="a2t"> 재유치 입찰</label>
+            <label class="hb-rd"><input type="radio" name="a2t"> 재유치 수의계약</label>
+            <label class="hb-rd"><input type="radio" name="a2t"> 신규 입찰</label>
+            <label class="hb-rd"><input type="radio" name="a2t"> 신규 수의계약</label>
+          </div><p class="tm-note" id="a2n">고르지 않으면 '-'(구분 미정)로 넣고, 나중에 표에서 고를 수 있습니다.</p></fieldset>
+          <p class="tm-note">수의계약을 고르면 공고 상태가 '입찰 없음'이어도 목표에 넣을 수 있습니다.</p>
+        </div>
+        <div class="acts"><span class="tm-why"></span><button type="button">취소</button><button type="button" class="go">목표에 넣기</button></div>
+      </div></div>
+      <p class="note">아무것도 미리 체크하지 않습니다. 화면규칙 30~31행 '처음 등록할 때 비워 둔다'와 맞습니다.</p>
+    </div>
+  </div>
+</div>
+
+<div class="row">
+  <h3><span class="who">영업팀</span>구분을 하나 고른 뒤</h3>
+  <div class="pair">
+    <div class="side"><p class="lbl">지금</p>
+      <div class="stage"><div class="dlgx" role="group" aria-label="지금 고른 뒤">
+        <div class="bd">
+          <fieldset class="tm-fs"><legend>구분 (선택)</legend><div class="hb-opts">
+            <label class="hb-rd gone"><input type="radio" name="b1t"> 정하지 않음</label>
+            <label class="hb-rd"><input type="radio" name="b1t" checked> 신규 입찰</label>
+            <label class="hb-rd"><input type="radio" name="b1t"> 신규 수의계약</label>
+          </div></fieldset>
+        </div>
+      </div></div>
+      <p class="note">잘못 고르면 '정하지 않음'을 눌러 되돌립니다(일부 항목만 그렸습니다).</p>
+    </div>
+    <div class="side"><p class="lbl after">바꾼 뒤</p>
+      <div class="stage"><div class="dlgx" role="group" aria-label="바꾼 뒤 고른 뒤">
+        <div class="bd">
+          <fieldset class="tm-fs" aria-describedby="b2n"><legend>구분 (선택)</legend><div class="hb-opts">
+            <label class="hb-rd"><input type="radio" name="b2t" checked> 신규 입찰</label>
+            <label class="hb-rd"><input type="radio" name="b2t"> 신규 수의계약</label>
+            <button type="button" class="link-btn" aria-label="구분 선택 지우기">선택 지우기</button>
+          </div><p class="tm-note" id="b2n">고르지 않으면 '-'(구분 미정)로 넣고, 나중에 표에서 고를 수 있습니다.</p></fieldset>
+        </div>
+      </div></div>
+      <p class="note">라디오는 한 번 고르면 '안 고름'으로 못 돌아가므로, 고른 뒤에만 [선택 지우기]를 보입니다. 누르면 체크가 풀리고 상태 줄에 "구분을 비웠습니다."를 알립니다.</p>
+    </div>
+  </div>
+</div>
+
+<div class="row">
+  <h3><span class="who">다른 안</span>구분을 꼭 고르게 할 때(권장하지 않음)</h3>
+  <div class="pair">
+    <div class="side"><p class="lbl after">필수안 · 안 고르고 [목표에 넣기]를 보려 할 때</p>
+      <div class="stage"><div class="dlgx" role="group" aria-label="필수안">
+        <div class="bd">
+          <fieldset class="tm-fs bad" aria-describedby="c2e"><legend>구분 (필수)</legend><div class="hb-opts">
+            <label class="hb-rd"><input type="radio" name="c2t"> 재유치 입찰</label>
+            <label class="hb-rd"><input type="radio" name="c2t"> 재유치 수의계약</label>
+            <label class="hb-rd"><input type="radio" name="c2t"> 신규 입찰</label>
+            <label class="hb-rd"><input type="radio" name="c2t"> 신규 수의계약</label>
+          </div></fieldset>
+        </div>
+        <div class="acts"><span class="tm-why" id="c2e">구분을 고르세요.</span><button type="button">취소</button><button type="button" class="go" disabled>목표에 넣기</button></div>
+      </div></div>
+    </div>
+    <div class="side">
+      <p class="flag">이 안은 화면규칙 30~31행('목표로 처음 등록할 때 구분은 비워 둔다', 사용자 11-25·11-26)과 부딪칩니다. 공고 전이라 입찰인지 수의계약인지 아직 모르는 기관은 넣을 수 없게 됩니다. 지도 ♥로 관심에 담을 때도 비워 두는 규칙(32행)과 갈라집니다.</p>
+    </div>
+  </div>
+</div>
+
+<div class="row">
+  <h3><span class="who">모든 역할</span>이미 '-'(구분 미정)인 목표 줄 — 바뀌지 않음</h3>
+  <table class="tbl" aria-label="목표 기관 표 일부">
+    <thead><tr><th scope="col">기관</th><th scope="col">구분</th><th scope="col">금고 방식</th></tr></thead>
+    <tbody>
+      <tr><td>가온군청</td><td><span class="hb-tag"><span aria-hidden="true">-</span><span class="sr-only">정하지 않음</span></span></td><td><span class="hb-tag"><span aria-hidden="true">-</span><span class="sr-only">정하지 않음</span></span></td></tr>
+      <tr><td>나래시청</td><td><span class="hb-tag">신규 입찰</span></td><td><span class="hb-tag">1금고</span></td></tr>
+    </tbody>
+  </table>
+  <p class="note">'-' 줄은 지금처럼 '-'로 보이고 '구분 미정' 거르기와 맨 위 '미정 n'에 잡힙니다. 칩을 눌러 4개 중 하나를 고르고, 다시 비우려면 [수정하기] 창의 '-'를 고릅니다. 결재함 글 '구분 정하지 않음'도 그대로입니다.</p>
+</div>
+</section>
+
+<!-- ========== (5) ========== -->
+<section class="part" aria-labelledby="p5">
+<h2 id="p5">(5) 기관 입찰 현황 › 입찰 공고 현황 — 기관을 고른 뒤 아래 줄</h2>
+<p>지금 [입찰 현황판에서 열기]는 현황판으로 옮겨 그 기관 줄을 골라 두기만 합니다(제안 준비를 시작하지 않습니다). 그래서 이름만 [제안 준비 시작]으로 바꾸면 '눌렀는데 시작이 안 된' 단추가 됩니다. 아래 '바꾼 뒤'는 권장안 가(누르면 이 자리에서 확인 상자가 뜨고 확정됨)입니다. 안 나·다는 맨 끝에 있습니다. [예상 공고현황에서 보기]는 모든 상태에서 뺍니다. 예상 공고 현황에서 이 화면으로 오는 길(지역 목록 안내, 로그인 알림 [입찰 공고 현황에서 보기])은 남습니다.</p>
+
+<div class="row">
+  <h3><span class="who">영업팀</span>올해 목표 기관 · 공고 진행 중</h3>
+  <div class="pair">
+    <div class="side"><p class="lbl">지금</p>
+      <div class="pane"><div class="pane-top"><b>가온군청</b>지자체 · 공고 진행 중 · 제안서 마감 2026-12-18</div>
+        <div class="db-act"><div class="db-act-row"><span class="chip goal"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 5.5l2 2L8 3"/></svg>목표 기관</span><button type="button">입찰 현황판에서 열기</button><button type="button" class="x">예상 공고현황에서 보기</button></div></div></div>
+      <p class="note">누르면 입찰 현황판으로 옮겨 가온군청 줄을 골라 둡니다. 시작은 거기서 [제안 사전준비] → [시작하고 이동]을 눌러야 됩니다.</p>
+    </div>
+    <div class="side"><p class="lbl after">바꾼 뒤 · 안 가(누르면 이 자리에서 시작)</p>
+      <div class="pane"><div class="pane-top"><b>가온군청</b>지자체 · 공고 진행 중 · 제안서 마감 2026-12-18</div>
+        <div class="db-act"><div class="db-act-row"><span class="chip goal"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 5.5l2 2L8 3"/></svg>목표 기관</span><button type="button" class="db-next" aria-label="가온군청 제안 준비 시작">제안 준비 시작</button></div></div></div>
+      <p class="note">누르면 아래처럼 같은 자리에 확인 상자가 펼쳐집니다.</p>
+      <div class="pane" style="margin-top:8px"><div class="db-act">
+        <div class="db-confirm" role="group" aria-labelledby="cf1"><span id="cf1">가온군청을 제안 대상으로 확정합니다. 확정하면 [영업 추진 준비 › 제안 준비 현황]의 이 기관 화면으로 넘어갑니다. 그 화면에서 담당자를 정하면 사전준비가 시작되고, 영업팀장(팀장이 직접 시작하면 영업부장)에게 알림이 갑니다.</span>
+          <div class="db-act-row"><button type="button" class="db-next">시작하고 이동</button><button type="button">취소</button></div></div>
+      </div></div>
+      <p class="note">확인 상자 글과 단추는 입찰 현황판의 확정 상자와 똑같습니다. <b>화면규칙 9행 '[제안 확정]은 입찰 현황판에서만'을 푸는 결정이 필요합니다.</b></p>
+    </div>
+  </div>
+</div>
+
+<div class="row">
+  <h3><span class="who">영업팀</span>목표 기관이 아닌 기관</h3>
+  <div class="pair">
+    <div class="side"><p class="lbl">지금</p>
+      <div class="pane"><div class="pane-top"><b>나래시청</b>지자체 · 공고 진행 중</div>
+        <div class="db-act"><div class="db-act-row"><button type="button">입찰 현황판에서 열기</button><button type="button" class="x">예상 공고현황에서 보기</button><span class="db-why">목표 기관이 아닙니다. 입찰 현황판의 [목표 기관 추가]로 넣은 뒤 제안 사전준비를 합니다.</span></div></div></div>
+    </div>
+    <div class="side"><p class="lbl after">바꾼 뒤 (시안 B와 같은 단추)</p>
+      <div class="pane"><div class="pane-top"><b>나래시청</b>지자체 · 공고 진행 중</div>
+        <div class="db-act"><div class="db-act-row"><button type="button" class="db-next" aria-haspopup="dialog">목표 기관 추가</button><span class="db-why">누르면 영업팀장 결재를 거쳐 목표 기관이 됩니다. 그다음 제안 준비를 시작할 수 있습니다.</span></div></div></div>
+      <p class="note">시작할 수 없는 기관에는 [제안 준비 시작]을 두지 않습니다. 누르면 시안 B의 작은 창 '목표 기관 결재 요청'이 뜹니다. 공고 전 기관이면 시안 B 7번처럼 '관심 기관으로 넣기' 창이 뜹니다.</p>
+    </div>
+  </div>
+</div>
+
+<div class="row">
+  <h3><span class="who">영업팀</span>목표 기관 결재 대기 중</h3>
+  <div class="pair">
+    <div class="side"><p class="lbl">지금</p>
+      <div class="pane"><div class="pane-top"><b>다솜구청</b>지자체 · 공고 진행 중</div>
+        <div class="db-act"><div class="db-act-row"><button type="button">입찰 현황판에서 열기</button><button type="button" class="x">예상 공고현황에서 보기</button><span class="db-why">목표 기관이 아닙니다. 입찰 현황판의 [목표 기관 추가]로 넣은 뒤 제안 사전준비를 합니다.</span></div></div></div>
+    </div>
+    <div class="side"><p class="lbl after">바꾼 뒤</p>
+      <div class="pane"><div class="pane-top"><b>다솜구청</b>지자체 · 공고 진행 중</div>
+        <div class="db-act"><div class="db-act-row"><span class="chip pend"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2.5" y="5.5" width="7" height="5"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5"/></svg>목표 기관 결재 대기</span><span class="db-why">결재가 끝나면 제안 준비를 시작할 수 있습니다.</span></div></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="row">
+  <h3><span class="who">영업팀</span>내 관심 기관(♥)</h3>
+  <div class="pair">
+    <div class="side"><p class="lbl">지금</p>
+      <div class="pane"><div class="pane-top"><b>라온시청</b>지자체 · 공고 전 · 입찰 예정 2027-03(추정)</div>
+        <div class="db-act"><div class="db-act-row"><button type="button">입찰 현황판에서 열기</button><button type="button" class="x">예상 공고현황에서 보기</button><span class="db-why">목표 기관이 아닙니다. 입찰 현황판의 [목표 기관 추가]로 넣은 뒤 제안 사전준비를 합니다.</span></div></div></div>
+      <p class="note">관심 기관도 '목표 기관이 아닙니다'로만 보입니다.</p>
+    </div>
+    <div class="side"><p class="lbl after">바꾼 뒤</p>
+      <div class="pane"><div class="pane-top"><b>라온시청</b>지자체 · 공고 전 · 입찰 예정 2027-03(추정)</div>
+        <div class="db-act"><div class="db-act-row"><span class="chip watch"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 10.4 1.8 6.4A2.5 2.5 0 0 1 6 3.1a2.5 2.5 0 0 1 4.2 3.3Z"/></svg>내 관심 기관</span><button type="button" class="db-next" aria-label="라온시청 제안 준비 시작">제안 준비 시작</button><span class="db-why">목표 기관이 아니라 현황판 통계에는 들어가지 않습니다.</span></div></div></div>
+      <p class="note">시안 B 9번과 같은 말입니다. 관심 건 사전준비를 서버가 만들 수 있게 된 뒤에 켭니다. 그 전에는 칩과 안내 글만 둡니다.</p>
+    </div>
+  </div>
+</div>
+
+<div class="row">
+  <h3><span class="who">영업팀</span>이미 제안 사전준비 중</h3>
+  <div class="pair">
+    <div class="side"><p class="lbl">지금</p>
+      <div class="pane"><div class="db-act"><div class="db-act-row"><button type="button" class="db-next">사전준비 열기</button><button type="button" class="x">예상 공고현황에서 보기</button><span class="db-why">이미 제안 사전준비가 진행 중입니다.</span></div></div></div>
+    </div>
+    <div class="side"><p class="lbl after">바꾼 뒤</p>
+      <div class="pane"><div class="db-act"><div class="db-act-row"><button type="button" class="db-next">사전준비 열기</button><span class="db-why">이미 제안 사전준비가 진행 중입니다.</span></div></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="row">
+  <h3><span class="who">보기 전용 · 영업팀 외 역할</span>어느 기관이든</h3>
+  <div class="pair">
+    <div class="side"><p class="lbl">지금</p>
+      <div class="pane"><div class="db-act"><div class="db-act-row"><button type="button" class="x">예상 공고현황에서 보기</button><span class="db-why">제안 사전준비는 영업팀·영업팀장이 합니다.</span></div></div></div>
+    </div>
+    <div class="side"><p class="lbl after">바꾼 뒤</p>
+      <div class="pane"><div class="db-act"><div class="db-act-row"><span class="db-why" style="margin-left:0">제안 준비는 영업팀·영업팀장이 합니다.</span></div></div></div>
+      <p class="note">단추 없이 한 줄만 남습니다. '공고가 나면…', '이번 회차 공고가 끝났습니다' 같은 다른 안내 줄도 같은 모양(글만)이 됩니다.</p>
+    </div>
+  </div>
+</div>
+
+<div class="row">
+  <h3><span class="who">다른 안</span>지금처럼 현황판으로 보내기만 할 때 — 이름</h3>
+  <div class="alt">
+    <div class="pane"><div class="db-act">
+      <p class="alt-h">안 나 · 어디서 하는지를 이름에 담기</p>
+      <div class="db-act-row"><span class="chip goal"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 5.5l2 2L8 3"/></svg>목표 기관</span><button type="button" class="db-next">현황판에서 제안 준비</button></div>
+      <p class="alt-h">안 다 · 옮겨 간다는 것을 이름에 담기</p>
+      <div class="db-act-row"><span class="chip goal"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 5.5l2 2L8 3"/></svg>목표 기관</span><button type="button" class="db-next">제안 준비하러 가기</button></div>
+    </div></div>
+    <p class="flag">요청하신 이름 [제안 준비 시작]을 그대로 쓰면서 동작은 지금처럼(현황판으로 이동만) 두면, 누른 사람은 시작된 줄 알고 현황판에서 다시 [제안 사전준비]를 눌러야 하는 것을 놓칩니다. 그래서 '이름만 바꾸기'는 권하지 않습니다.</p>
+  </div>
+</div>
+</section>
+</main>
+<script>
+document.addEventListener('click', function (e) { if (e.target.closest('.mock') && e.target.closest('button')) e.preventDefault(); });
+</script>
+</body>
+</html>
