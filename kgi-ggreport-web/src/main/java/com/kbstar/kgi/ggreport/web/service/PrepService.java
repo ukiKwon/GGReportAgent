@@ -945,7 +945,7 @@ public class PrepService {
         to.remove(me.getEmpNo());
         String inst = mapper.selectInstitutionNameByBid(bidCaseId);
         String body = "[담당자 변경] " + me.getName() + "님이 '" + (inst == null ? "" : inst) + "' 담당자를 바꿨습니다(추가 "
-                + added.size() + "명, 해제 " + removed.size() + "명, 현재 " + remaining.size() + "명). 제안 준비 현황에서 확인하세요.";
+                + added.size() + "명, 해제 " + removed.size() + "명, 현재 " + remaining.size() + "명). [영업 추진 준비 › 대시보드]에서 확인하세요.";
         for (String emp : to) {
             notes.create(emp, KIND_START_NOTICE, body, null, null, null, null, me.getName());
         }
@@ -981,7 +981,7 @@ public class PrepService {
     private void sendStartNotice(SysUser me, String bid, List<String> targets, Set<String> to) {
         String inst = mapper.selectInstitutionNameByBid(bid);
         String body = "[사전준비 시작] " + me.getName() + "님이 '" + (inst == null ? "" : inst)
-                + "' 제안 사전준비를 시작했습니다(담당자 " + targets.size() + "명). 제안 준비 현황에서 확인하세요.";
+                + "' 제안 사전준비를 시작했습니다(담당자 " + targets.size() + "명). [영업 추진 준비 › 대시보드]에서 확인하세요.";
         for (String emp : to) {
             notes.create(emp, KIND_START_NOTICE, body, null, null, null, null, me.getName());   // institution_id 를 싣지 않는다(타임라인에 섞이지 않게)
         }

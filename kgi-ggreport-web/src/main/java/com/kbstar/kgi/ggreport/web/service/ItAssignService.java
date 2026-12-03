@@ -182,7 +182,7 @@ public class ItAssignService {
         to.remove(me.getEmpNo());
         String inst = head.getInstitutionName() == null ? "" : head.getInstitutionName();
         String body = "[IT 배정] " + me.getName() + "님이 '" + inst + "' 건의 제안서 작성 담당 IT로 " + target.getName()
-                + "님을 지정했습니다. 제안 준비 현황에서 확인하세요.";
+                + "님을 지정했습니다. [영업 추진 준비 › 대시보드]에서 확인하세요.";
         for (String r : to) {
             notes.create(r, PrepService.KIND_START_NOTICE, body, null, null, null, null, me.getName());
         }

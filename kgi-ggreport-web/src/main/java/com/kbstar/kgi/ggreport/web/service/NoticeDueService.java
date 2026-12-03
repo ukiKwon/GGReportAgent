@@ -340,7 +340,7 @@ public class NoticeDueService {
         }
         String how = "cycle".equals(d.basis) ? ", 주기 추정" : "institution".equals(d.basis) ? ", 협약 종료일로 추정" : "";
         return "[예상 공고일 확인] '" + (d.row.getInstitutionName() == null ? "" : d.row.getInstitutionName()) + "'의 예상 공고일("
-                + d.due + how + ")이 지났습니다. 담당: " + who + ". 공고가 났는지 입찰 공고 현황이나 제안 준비 현황에서 확인해 주세요.";
+                + d.due + how + ")이 지났습니다. 담당: " + who + ". 공고가 났는지 입찰 공고 현황이나 [영업 추진 준비 › 대시보드]에서 확인해 주세요.";
     }
 
     private static String trim(String s) {
