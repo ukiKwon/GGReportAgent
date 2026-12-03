@@ -68,7 +68,6 @@ public class ApprovalRequestService {
     private final PrepService prep;
     private final PrepAudit prepAudit;
     private final TargetChangeService targetChanges;
-    private final OrgScope org;   // 조직 개편 U2 — 결재선 끝(Q5)·부장 범위(headCovers)
 
     /** 쪽지 종류 — 결재자에게 가는 알림 / 상신자에게 가는 결과. 쪽지함이 둘 다 결재함으로 이어 준다. */
     public static final String KIND_ALERT = "결재알림";
@@ -80,9 +79,7 @@ public class ApprovalRequestService {
                                   PermissionService permissions, ApprovalDeputyService deputies,
                                   PermChangeLogMapper changeLog, NotificationCommandService notes,
                                   BidAssignmentService assignments, BoardMaterialService materials,
-                                  PrepService prep, PrepAudit prepAudit, TargetChangeService targetChanges,
-                                  OrgScope org) {
-        this.org = org;
+                                  PrepService prep, PrepAudit prepAudit, TargetChangeService targetChanges) {
         this.targetChanges = targetChanges;
         this.prep = prep;
         this.prepAudit = prepAudit;
@@ -468,7 +465,7 @@ public class ApprovalRequestService {
         SysUser requester = users.selectByEmpNo(r.getRequesterEmpNo());
         String how = eligibility(me, requester, cur, r);
         if (how == null && !approve && ApprovalTypes.TARGET_CHANGE.equals(r.getReqType())
-                && headOverride(me, requester)) {
+                && TargetChangeService.headOverride(me, requester)) {
             how = "HEAD";   // 사용자 11-20 ③ — 결재선 밖 영업부장의 반려(승인은 결재선만)
         }
         if (how == null) {
@@ -525,7 +522,7 @@ public class ApprovalRequestService {
         ApprovalRequest r = require(id);
         boolean own = r.getRequesterEmpNo().equals(me.getEmpNo());
         boolean target = ApprovalTypes.TARGET_CHANGE.equals(r.getReqType());
-        boolean headCancel = !own && target && headOverride(me, users.selectByEmpNo(r.getRequesterEmpNo()));   // 사용자 11-20 ③
+        boolean headCancel = !own && target && TargetChangeService.headOverride(me, users.selectByEmpNo(r.getRequesterEmpNo()));   // 사용자 11-20 ③
         if (!own && !headCancel && ApprovalTypes.isTeamInternal(r.getReqType())) {   // S7
             throw new ApiException(403, target ? "이 요청은 신청자 본인이나 영업부장만 취소할 수 있습니다."
                     : "이 요청은 신청자 본인만 취소할 수 있습니다.");   // 관리자도 불가(영업팀 내부 정보, 2026-11-10 사용자 결정)
@@ -680,7 +677,7 @@ public class ApprovalRequestService {
             for (ApprovalRequest r : requests.selectPending()) {
                 SysUser q = users.selectByEmpNo(r.getRequesterEmpNo());
                 if (eligibility(me, q, current(requests.selectSteps(r.getReqId()), r), r) != null
-                        || (ApprovalTypes.TARGET_CHANGE.equals(r.getReqType()) && headOverride(me, q))) {
+                        || (ApprovalTypes.TARGET_CHANGE.equals(r.getReqType()) && TargetChangeService.headOverride(me, q))) {
                     rows.add(r);   // 영업부장은 결재선 밖 목표 변경 요청도 받은 결재함에서 본다(반려·취소용)
                 }
             }
@@ -737,9 +734,6 @@ public class ApprovalRequestService {
 
     /** 상신자의 상위 결재자(활성·상신자보다 엄격히 높은 직급). 최상위(대표급)면 null, 정해지지 않았으면 400. */
     private SysUser lineApprover(SysUser requester) {
-        if (org.enabled() && ApproverRules.isLineTop(requester)) {
-            return null;   // Q5 — 켜짐: 부장·임원 상신은 상위 결재 없이(결재는 부장에서 끝)
-        }
         String emp = requester.getApproverEmpNo();
         if (emp == null) {
             if (ApproverRules.level(requester) >= 3) {
@@ -750,9 +744,6 @@ public class ApprovalRequestService {
         SysUser a = users.selectByEmpNo(emp);
         if (a == null || !"ACTIVE".equals(a.getStatus())) {
             throw new ApiException(400, "상위 결재자가 사용 중이 아닙니다 — 시스템 관리자에게 재지정을 요청하세요.");
-        }
-        if (Teams.EXEC_ROLE.equals(a.getRole() == null ? "" : a.getRole().trim())) {
-            throw new ApiException(400, "지정된 상위 결재자는 결재하지 않는 계정(임원)입니다 — 시스템 관리자에게 재지정을 요청하세요.");
         }
         if (!Ranks.mayApprove(requester, a)) {
             throw new ApiException(400, "결재자는 상신자보다 직급이 높아야 합니다 — 지정된 상위 결재자의 직급이 같거나 낮습니다. "
@@ -770,9 +761,6 @@ public class ApprovalRequestService {
         String reqType = r.getReqType();
         if (me.getEmpNo().equals(requester.getEmpNo())) {
             return null;
-        }
-        if (Teams.EXEC_ROLE.equals(me.getRole() == null ? "" : me.getRole().trim())) {
-            return null;   // 임원은 결재·대결 불가(Q5, M8) — 스위치와 무관
         }
         if ("ADMIN".equals(step.getKind())) {
             return permissions.canAdmin(me.getEmpNo()) ? "SELF" : null;
@@ -794,11 +782,6 @@ public class ApprovalRequestService {
             return null;
         }
         return how;
-    }
-
-    /** 결재선 밖 부장 반려·취소·결재함 노출 — 켜짐이면 자기 부서 요청자만(security H1). 꺼짐은 옛 규칙 그대로. */
-    private boolean headOverride(SysUser me, SysUser requester) {
-        return TargetChangeService.headOverride(me, requester) && org.headCovers(me, requester);
     }
 
     private static final String IT_TEAM = "전산";
@@ -1033,7 +1016,7 @@ public class ApprovalRequestService {
         m.put("can_decide", how != null);
         m.put("acting_as_deputy", "DEPUTY".equals(how));
         boolean teamInternal = ApprovalTypes.isTeamInternal(r.getReqType());   // S7
-        boolean head = pending && ApprovalTypes.TARGET_CHANGE.equals(r.getReqType()) && headOverride(me, requester);
+        boolean head = pending && ApprovalTypes.TARGET_CHANGE.equals(r.getReqType()) && TargetChangeService.headOverride(me, requester);
         m.put("can_cancel", pending && (r.getRequesterEmpNo().equals(me.getEmpNo()) || head
                 || (!teamInternal && permissions.canAdmin(me.getEmpNo()))));
         m.put("can_head_reject", head && how == null);   // 결재선 밖 영업부장 — 반려만(승인 불가)
