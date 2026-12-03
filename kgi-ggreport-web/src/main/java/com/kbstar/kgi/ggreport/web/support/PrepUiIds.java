@@ -71,6 +71,13 @@ public final class PrepUiIds {
     public static final String RESULT_SAVE = "result_save";
     public static final String STAGE_NEXT = "stage_next";
 
+    /** 제시 금리 승인(RATE_PRE, NEXT 145) — prep_detail/rate_approved·rate_non_target·rate_unknown. 일반 BUTTONS 에는 넣지 않는다(다른 끝점 짝으로 유효해지지 않게). */
+    public static final String RATE_APPROVED = "rate_approved";
+    public static final String RATE_NON_TARGET = "rate_non_target";
+    public static final String RATE_UNKNOWN = "rate_unknown";
+    public static final Set<String> RATE_PRE_BUTTONS = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(
+            RATE_APPROVED, RATE_NON_TARGET, RATE_UNKNOWN)));
+
     /** 관심 기관 제안 확정(NEXT 140 C2b) 감사용 — 지도 팝업·입찰 공고 현황 팝업(map_popover·bid_notice) + watch_prep 만 유효. 일반 BUTTONS 에는 넣지 않는다. */
     public static final Set<String> WATCH_CONFIRM_SCREENS = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList("map_popover", "bid_notice")));
     public static final String WATCH_CONFIRM_BUTTON = "watch_prep";
@@ -102,6 +109,18 @@ public final class PrepUiIds {
     /** 단계 구획 끝점 전용(NEXT 143 단계 4) — 화면 prep_detail 이고 버튼이 expected(mat_check|result_save|stage_next 중 그 끝점의 것)와 정확히 같을 때만 유효. 거절 여부는 컨트롤러(400 UI_ID_REQUIRED). ⚠️ 자기신고 값. */
     public static BoardUiIds.Ui forStageButton(HttpServletRequest req, String expected) {
         return forStageHoldLike(req, expected);
+    }
+
+    /** 제시 금리 승인 끝점 전용(NEXT 145) — 화면 prep_detail 이고 버튼이 rate_approved·rate_non_target·rate_unknown 중 하나일 때만 유효. 거절 여부는 컨트롤러(400 UI_ID_REQUIRED). ⚠️ 자기신고 값. */
+    public static BoardUiIds.Ui forRatePre(HttpServletRequest req) {
+        String s = clean(req.getHeader(BoardUiIds.H_SCREEN));
+        String b = clean(req.getHeader(BoardUiIds.H_BUTTON));
+        boolean sv = START_SCREEN.equals(s);
+        boolean bv = b != null && RATE_PRE_BUTTONS.contains(b);
+        if (sv && bv) {
+            return new BoardUiIds.Ui(s, b, true);
+        }
+        return new BoardUiIds.Ui(s != null && SCREENS.contains(s) ? s : BoardUiIds.UNKNOWN, BoardUiIds.UNKNOWN, false);
     }
 
     private static BoardUiIds.Ui forStageHoldLike(HttpServletRequest req, String expected) {

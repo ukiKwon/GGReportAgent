@@ -2,6 +2,7 @@ package com.kbstar.kgi.ggreport.web.web;
 
 import com.kbstar.kgi.ggreport.web.config.AccessLogInterceptor;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
+import com.kbstar.kgi.ggreport.web.dto.PrepRateIn;
 import com.kbstar.kgi.ggreport.web.dto.PrepStageIn;
 import com.kbstar.kgi.ggreport.web.service.PrepAudit;
 import com.kbstar.kgi.ggreport.web.service.PrepService;
@@ -118,10 +119,26 @@ public class PrepStageController {
 
     /** hold 와 같은 순서 — 로그인 → UI 헤더 400(관문 앞, 감사 INVALID·표 0행) → 서비스. 실패 감사는 따로 커밋, 응답은 no-store. */
     private ResponseEntity<Map<String, Object>> section(HttpServletRequest req, String bidCaseId, String stepCd, String action, String button, Call call) {
+        return sectionWith(req, bidCaseId, action, PrepUiIds.forStageButton(req, button), PrepStageService.taskTag(stepCd), call);
+    }
+
+    /**
+     * NEXT 145 — 제시 금리 승인(RATE_PRE) 체크·승인일. PUT …/prep/stages/RATE_PRE/approval {choice, approved_on, base_rev}. 버튼 rate_approved·rate_non_target·rate_unknown(화면 prep_detail).
+     * 3a·4단계와 같은 관문(로그인 → UI 헤더 400 UI_ID_REQUIRED(관문 앞) → 서비스: 담당 403·상태 409·끝난 건 409 CASE_CLOSED). C1 은 적용하지 않는다(RATE_PRE 는 결재 근거·T5 필수가 아님).
+     * 감사 TASK_CD = ST_RATE_PRE, 실패 감사 STAGE_HOLD. 응답에 사번 없음·self_reported:true. 단계 코드는 경로에 박혀 있다(모르는 단계 문제 없음).
+     */
+    @PutMapping("/bidcases/{bidCaseId}/prep/stages/RATE_PRE/approval")
+    public ResponseEntity<Map<String, Object>> approval(@PathVariable String bidCaseId,
+                                                        @RequestBody(required = false) final PrepRateIn body, HttpServletRequest req) {
+        final String bid0 = bidCaseId;
+        return sectionWith(req, bidCaseId, PrepStageService.ACT_HOLD, PrepUiIds.forRatePre(req), PrepStageService.TASK_RATE_PRE, new Call() {
+            public Map<String, Object> run(SysUser me, Actor actor, BoardUiIds.Ui ui) { return stages.approval(me, actor, ui, bid0, body); }
+        });
+    }
+
+    private ResponseEntity<Map<String, Object>> sectionWith(HttpServletRequest req, String bidCaseId, String action, BoardUiIds.Ui ui, String task, Call call) {
         Actor actor = Actor.of(req);
-        BoardUiIds.Ui ui = PrepUiIds.forStageButton(req, button);
         String bid = caseKey(bidCaseId);
-        String task = PrepStageService.taskTag(stepCd);
         SysUser me;
         try { me = guard.requireActiveUser(req); }
         catch (ApiException e) { if (e.getStatus() == 403) { fail(bid, action, "DENIED", null, task, actor, ui); } throw e; }

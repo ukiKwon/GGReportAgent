@@ -309,4 +309,127 @@ public class PrepStepsTest {
         assertEquals("NA", st("FIN_COMMITTEE", marks("FIN_COMMITTEE", "NA"), tasks()));
         assertEquals("OPEN", st("BOARD", marks(), tasks()));
     }
+
+    // ---- NEXT 145 서버 3b — 제시 금리 승인 RATE_PRE(ORDER 밖 기록 단계). 순수 함수만. ----
+
+    private static final String OLD = "2026-11-01T00:00:00.000000+00:00";    // RATE_PRE_SINCE 이전
+    private static final String NEW = "2026-12-05T00:00:00.000000+00:00";    // RATE_PRE_SINCE 이후
+
+    /** 이사회가 닫힌(DONE) 옛 건 — 추정 4조건을 모두 만족하는 기준 입력. */
+    private static PrepSteps.StageIn rate(com.kbstar.kgi.ggreport.web.domain.PrepStage rev) {
+        PrepSteps.StageIn x = new PrepSteps.StageIn(PrepSteps.RATE_PRE);
+        x.rev = rev;
+        x.confirmedAt = OLD;
+        x.boardState = PrepSteps.DONE;
+        x.boardClosedAt = OLD;
+        return x;
+    }
+
+    private static com.kbstar.kgi.ggreport.web.domain.PrepStage rateRev(String hold, String result, String factDate) {
+        com.kbstar.kgi.ggreport.web.domain.PrepStage r = rev(hold, 0, null);
+        r.setResultCd(result);
+        r.setFactDate(factDate);
+        return r;
+    }
+
+    @Test
+    public void RATE_PRE는_ORDER_밖_기록_단계다() {
+        org.junit.Assert.assertFalse(PrepSteps.ORDER.contains(PrepSteps.RATE_PRE));
+        org.junit.Assert.assertNull(PrepSteps.byCode(PrepSteps.RATE_PRE));
+        org.junit.Assert.assertNull(PrepSteps.FALLBACK.get(PrepSteps.RATE_PRE));
+        org.junit.Assert.assertTrue(PrepSteps.isRecordStep(PrepSteps.RATE_PRE));
+        org.junit.Assert.assertFalse(PrepSteps.isStageStep(PrepSteps.RATE_PRE));
+        org.junit.Assert.assertTrue(PrepSteps.isRecordStep("BOARD"));
+        assertEquals("OPEN", st(PrepSteps.RATE_PRE, marks(), tasks()));
+    }
+
+    @Test
+    public void RATE_PRE_추정은_4조건을_모두_만족할_때만_대상_아님이다() {
+        PrepSteps.StageIn x = rate(null);   // 기록 없음 + BOARD DONE + 확정·이사회 닫힘 모두 SINCE 이전
+        assertEquals(true, PrepSteps.ratePreInferred(x));
+        assertEquals("NON_TARGET", PrepSteps.hold(x).cd);
+        assertEquals("NA", PrepSteps.state(x));
+        x.boardState = PrepSteps.NA;
+        assertEquals("BOARD 가 대상 아님으로 닫혀도 추정", "NA", PrepSteps.state(x));
+    }
+
+    @Test
+    public void RATE_PRE_추정_조건_가_명시_체크가_있으면_추정하지_않는다() {
+        PrepSteps.StageIn t = rate(rateRev("TARGET", "APPROVED", "2026-11-20"));
+        assertEquals(false, PrepSteps.ratePreInferred(t));
+        assertEquals("TARGET", PrepSteps.hold(t).cd);
+        PrepSteps.StageIn n = rate(rateRev("NON_TARGET", null, null));
+        assertEquals(false, PrepSteps.ratePreInferred(n));
+        assertEquals("NON_TARGET", PrepSteps.hold(n).cd);   // 명시 대상 아님(추정 아님)
+    }
+
+    @Test
+    public void RATE_PRE_추정_조건_나_BOARD가_열려_있으면_추정하지_않는다() {
+        PrepSteps.StageIn x = rate(null);
+        x.boardState = PrepSteps.OPEN;
+        assertEquals(false, PrepSteps.ratePreInferred(x));
+        assertEquals("UNKNOWN", PrepSteps.hold(x).cd);
+        assertEquals("OPEN", PrepSteps.state(x));
+        x.boardState = null;
+        assertEquals(false, PrepSteps.ratePreInferred(x));
+    }
+
+    @Test
+    public void RATE_PRE_추정_조건_다_제안_확정이_SINCE_이후거나_모르면_추정하지_않는다() {
+        PrepSteps.StageIn x = rate(null);
+        x.confirmedAt = NEW;
+        assertEquals(false, PrepSteps.ratePreInferred(x));
+        assertEquals("OPEN", PrepSteps.state(x));
+        x.confirmedAt = null;
+        assertEquals(false, PrepSteps.ratePreInferred(x));
+        x.confirmedAt = PrepSteps.RATE_PRE_SINCE;   // 같은 시각 = 이전이 아니다
+        assertEquals(false, PrepSteps.ratePreInferred(x));
+    }
+
+    @Test
+    public void RATE_PRE_추정_조건_라_배포_전_확정이어도_이사회가_배포_뒤에_닫혔거나_증명할_수_없으면_추정하지_않는다() {
+        PrepSteps.StageIn x = rate(null);   // 확정은 배포 전(OLD)
+        x.boardClosedAt = NEW;              // 이사회 판정은 배포 뒤
+        assertEquals(false, PrepSteps.ratePreInferred(x));
+        assertEquals("UNKNOWN", PrepSteps.hold(x).cd);
+        assertEquals("OPEN", PrepSteps.state(x));
+        x.boardClosedAt = null;             // 증명 시각이 없다 — 안전한 쪽
+        assertEquals(false, PrepSteps.ratePreInferred(x));
+        x.boardClosedAt = "";
+        assertEquals(false, PrepSteps.ratePreInferred(x));
+    }
+
+    @Test
+    public void RATE_PRE_승인_받음은_승인일과_문서가_있어야_DONE이다() {
+        PrepSteps.StageIn x = rate(rateRev("TARGET", "APPROVED", "2026-11-20"));
+        x.docCount = 1;
+        assertEquals("DONE", PrepSteps.state(x));
+        assertEquals(Arrays.asList("RESULT", "DATE", "DOC"), new java.util.ArrayList<String>(PrepSteps.sections(x).keySet()));
+        x.docCount = 0;   // 문서 없음 → OPEN
+        assertEquals("OPEN", PrepSteps.state(x));
+        assertEquals(false, PrepSteps.sections(x).get("DOC"));
+        assertEquals(true, PrepSteps.sections(x).get("RESULT"));
+        assertEquals(true, PrepSteps.sections(x).get("DATE"));
+        PrepSteps.StageIn noDate = rate(rateRev("TARGET", "APPROVED", null));
+        noDate.docCount = 2;
+        assertEquals("승인일이 없으면 OPEN", "OPEN", PrepSteps.state(noDate));
+        assertEquals(false, PrepSteps.sections(noDate).get("DATE"));
+        assertEquals("완료 표시를 쓰지 않아 done_stale 이 없다", false, PrepSteps.doneStale(x));
+    }
+
+    @Test
+    public void RATE_PRE_승인_받음에서_대상_아님으로_바꿀_수_있고_UNKNOWN으로_되돌리면_다시_추정한다() {
+        PrepSteps.StageIn approved = rate(rateRev("TARGET", "APPROVED", "2026-11-20"));
+        approved.docCount = 1;
+        assertEquals("DONE", PrepSteps.state(approved));
+        PrepSteps.StageIn nt = rate(rateRev("NON_TARGET", null, null));   // 새 개정 — 승인 받음 이력은 앞 개정에 남는다
+        nt.docCount = 1;                                                  // 올린 문서는 그대로 남는다
+        assertEquals("NA", PrepSteps.state(nt));
+        PrepSteps.StageIn back = rate(rateRev("UNKNOWN", null, null));    // 되돌림 — 조건을 만족하는 옛 건은 다시 추정
+        assertEquals(true, PrepSteps.ratePreInferred(back));
+        assertEquals("NA", PrepSteps.state(back));
+        back.confirmedAt = NEW;                                           // 새 건은 '확인 필요'
+        assertEquals(false, PrepSteps.ratePreInferred(back));
+        assertEquals("OPEN", PrepSteps.state(back));
+    }
 }
