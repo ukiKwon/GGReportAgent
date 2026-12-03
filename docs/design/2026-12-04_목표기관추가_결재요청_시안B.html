@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시안 B · 목표 기관 추가와 결재 요청 (팝업 위 작은 창)</title>
+<style>
+:root { --bg:#d9dee5; --panel:#ffffff; --panel2:#f6f7f9; --line:#9aa3ad; --line-strong:#4f5963; --fg:#1e2124; --muted:#464c53;
+        --red:#bd2c0f; --orange:#8a5c00; --blue:#0a65ab; --accent-color:#0b50d0; --r-lg:6px; --r:4px; --r-sm:2px;
+        --font-text:"KB Text","Malgun Gothic","Segoe UI",sans-serif; --font-display:"KB Display","KB Text","Malgun Gothic","Segoe UI",sans-serif;
+        --mono:"KB Text",Consolas,"Malgun Gothic",monospace; color-scheme:light; }
+* { box-sizing:border-box; }
+body { margin:0; font-family:var(--font-text); font-size:15px; line-height:1.5; background:var(--bg); color:var(--fg); font-variant-numeric:tabular-nums; }
+:focus-visible { outline:2px solid var(--accent-color); outline-offset:2px; }
+h1, h2, h3 { font-family:var(--font-display); }
+button { background:var(--panel); color:var(--fg); border:1px solid var(--line-strong); border-radius:var(--r); padding:6px 14px;
+         font:inherit; font-size:14px; cursor:pointer; white-space:nowrap; transition:background .2s, border-color .2s; }
+button:hover { background:var(--panel2); border-color:var(--fg); }
+button[disabled] { opacity:.55; cursor:not-allowed; }
+textarea { display:block; width:100%; background:var(--panel); color:var(--fg); border:1px solid var(--line-strong); border-radius:var(--r);
+           padding:5px 10px; font:inherit; font-size:14px; line-height:1.5; resize:vertical; caret-color:var(--accent-color); }
+input[type=checkbox] { accent-color:var(--accent-color); width:16px; height:16px; margin:0; flex:none; }
+@media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+
+.pg-head { background:#545045; color:#fff; padding:14px 24px; }
+.pg-head h1 { margin:0; font-size:20px; font-weight:700; letter-spacing:-.01em; }
+.pg-head p { margin:4px 0 0; font-size:15px; color:#ece6da; max-width:80ch; }
+.pg-main { padding:24px; }
+.pg-legend { margin:0 0 24px; max-width:1040px; font-size:14px; color:var(--muted); }
+.st { display:grid; grid-template-columns:240px 752px; gap:24px; align-items:start; margin:0 0 32px; }
+.st-l h2 { margin:0 0 6px; font-size:16px; font-weight:700; letter-spacing:-.01em; }
+.st-l p { margin:0 0 6px; font-size:14px; color:var(--muted); word-break:keep-all; }
+.st-l .who { display:inline-block; margin-bottom:6px; padding:0 8px; font-size:14px; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--panel); }
+.stage { position:relative; padding:16px; background:#76797e; border-radius:var(--r-lg); }   /* 모달 막 rgba(19,20,22,.5)를 바탕 위에 미리 섞은 색 */
+.stage.has-dlg { min-height:540px; }
+.scrim { position:absolute; inset:0; background:rgba(19,20,22,.5); border-radius:var(--r-lg); }   /* 둘째 창의 막 */
+@media (max-width:1060px) { .st { grid-template-columns:1fr; } .stage { overflow-x:auto; } }
+
+/* 기관 상세 팝업(.dm-box) */
+.dm { width:720px; background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r-lg); overflow:hidden; }
+.dm-bar { height:52px; display:flex; align-items:center; gap:12px; padding:0 12px 0 24px; background:var(--panel2); border-bottom:1px solid var(--line-strong); }
+.dm-bar h2 { flex:1 1 auto; min-width:0; margin:0; font-size:18px; font-weight:700; letter-spacing:-.01em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dm-btns { flex:none; display:flex; align-items:center; }
+.dm-btns > button { height:32px; padding:0 14px; }
+.db-next { border-color:var(--accent-color); font-weight:700; }
+.dm-sep { width:1px; height:20px; margin:0 12px; background:var(--line-strong); }
+.dm-why { margin:0; padding:8px 24px; border-bottom:1px solid var(--line); font-size:14px; color:var(--muted); word-break:keep-all; }
+.flash { margin:0; padding:8px 24px; border-bottom:1px solid var(--line); font-size:15px; word-break:keep-all; }
+.flash button { margin-left:8px; height:28px; padding:0 10px; }
+.body { padding:0 24px 12px; }
+.db-sub { margin:12px 0 0; font-size:15px; color:var(--muted); }
+.db-sec { margin-top:12px; padding:14px 0 12px; border-top:1px solid var(--line); }
+.db-sec h3 { margin:0 0 10px; font-size:16px; font-weight:700; }
+.db-dl { display:grid; grid-template-columns:110px 1fr; gap:6px 12px; margin:0; }
+.db-dl dt { font-size:14px; color:var(--muted); }
+.db-dl dd { margin:0; font-size:15px; }
+.v { font-family:var(--mono); }
+.cut { margin:0; padding-top:8px; border-top:1px dashed var(--line); font-size:14px; color:var(--muted); }
+
+.chip { display:inline-flex; align-items:center; gap:4px; min-height:28px; padding:0 10px; font-size:14px; border-radius:var(--r); white-space:nowrap; }
+.chip svg { width:10px; height:10px; fill:none; stroke:currentColor; stroke-width:1.6; }
+.chip.goal { color:var(--fg); background:color-mix(in srgb, var(--line) 60%, var(--panel)); }   /* .db-goalchip */
+.chip.pend { color:color-mix(in srgb, var(--blue) 72%, var(--fg)); border:1px solid var(--blue); background:color-mix(in srgb, var(--blue) 18%, transparent); }   /* .hb-pend */
+.chip.pend svg { stroke-width:1.3; }
+.chip.watch { color:var(--fg); border:1px solid var(--line-strong); background:var(--panel); }
+.chip.watch svg { fill:currentColor; stroke:none; }
+
+/* 시안 B: 팝업 위에 겹쳐 뜨는 작은 창(.dlg 560px — frontend/index.html .dlg-* 값) */
+.dlg { position:absolute; top:56px; left:50%; transform:translateX(-50%); width:560px; background:var(--panel);
+       border:1px solid var(--line-strong); border-radius:var(--r-lg); overflow:hidden; }
+.dlg-bar { min-height:52px; display:flex; align-items:center; padding:0 12px 0 24px; background:var(--panel2); border-bottom:1px solid var(--line); }
+.dlg-t { margin:0; font-size:18px; font-weight:700; letter-spacing:-.01em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dlg-body { padding:16px 24px; word-break:keep-all; }
+.dlg-body p { margin:0; }
+.kv { display:grid; grid-template-columns:44px 1fr; gap:4px 12px; margin:0; }
+.kv dt { font-size:14px; color:var(--muted); padding-top:1px; }
+.kv dd { margin:0; font-size:15px; }
+.kv dd small { font-size:14px; color:var(--muted); }
+.s { margin-top:8px; font-size:14px; color:var(--muted); }
+.dlg-body ul { margin:8px 0 0; padding-left:20px; font-size:14px; }
+.dlg-body li + li { margin-top:2px; }
+.fld { margin-top:14px; }
+.fld label { display:block; margin:0 0 4px; font-size:14px; }
+.req { color:var(--red); }
+.opt { color:var(--muted); }
+.fld.bad textarea { border-color:var(--red); }
+.fe { margin:4px 0 0; font-size:14px; color:var(--red); }
+.hint { margin-top:12px; font-size:14px; color:var(--muted); }
+.warn { margin-top:12px; padding:8px 12px; font-size:14px; color:color-mix(in srgb, var(--orange) 72%, var(--fg));
+        border:1px solid var(--orange); border-radius:var(--r); background:color-mix(in srgb, var(--orange) 12%, var(--panel)); }   /* 글자 약 6.7:1 */
+.warn b { font-weight:700; }
+.dlg-foot { display:flex; align-items:center; gap:8px; padding:12px 24px; border-top:1px solid var(--line); }
+.dlg-foot .gap { margin-left:auto; }
+.dlg-foot > button { height:32px; padding:0 14px; }
+.dlg-go { border-color:var(--accent-color); font-weight:700; }
+.skipb { display:inline-flex; align-items:center; gap:8px; min-height:32px; padding:0 10px; font-size:14px; cursor:pointer;
+         border:1px dashed var(--line-strong); border-radius:var(--r); }
+.skipb.on { border-style:solid; border-color:var(--orange); color:color-mix(in srgb, var(--orange) 72%, var(--fg)); font-weight:700;
+            background:color-mix(in srgb, var(--orange) 12%, var(--panel)); }
+</style>
+</head>
+<body>
+<header class="pg-head">
+<h1>시안 B · 확인을 팝업 위 작은 창으로 띄웁니다</h1>
+<p>고를 것: [목표 기관 추가]를 눌렀을 때 확인 자리를 기관 상세 팝업 위에 작은 창으로 띄울지(이 시안 B), 팝업 안 머리 줄 바로 아래에 펼칠지(시안 A) 둘 중 하나를 골라 주세요.</p>
+</header>
+<main class="pg-main mock">
+<p class="pg-legend">기관 이름·사람 이름·날짜는 모두 가상 자료입니다. 기관 상세 팝업 폭 720px, 작은 창 폭 560px(다른 확인 창과 같음), 글자·색·선은 지금 화면(frontend/index.html)과 같은 값입니다. '결재 건너뛰기(시연)' 칸은 시연 스위치를 켠 서버에서만 보입니다.</p>
+
+<section class="st" aria-labelledby="b1">
+  <div class="st-l"><span class="who">영업팀 · 공고 난 기관</span><h2 id="b1">1. 처음 열었을 때</h2>
+    <p>단추는 기관 이름 줄 [닫기] 왼쪽. 이름 아래 한 줄이 누르면 무슨 일이 생기는지 미리 말합니다. 이 화면은 시안 A와 같습니다.</p></div>
+  <div class="stage"><div class="dm">
+    <div class="dm-bar"><h2>창원시청</h2><div class="dm-btns"><button type="button" class="db-next" aria-haspopup="dialog">목표 기관 추가</button><span class="dm-sep" aria-hidden="true"></span><button type="button">닫기</button></div></div>
+    <p class="dm-why">입찰 공고가 난 기관입니다. [목표 기관 추가]를 누르면 영업팀장 결재를 거쳐 목표 기관이 됩니다.</p>
+    <div class="body" data-body="after"></div>
+  </div></div>
+</section>
+
+<section class="st" aria-labelledby="b2">
+  <div class="st-l"><span class="who">영업팀 · 공고 난 기관</span><h2 id="b2">2. 누른 뒤, 체크 전</h2>
+    <p>기관 상세 위에 작은 창이 겹쳐 뜨고 커서는 사유 칸으로 갑니다. 단추는 창 아래 줄 [취소][결재 요청](다른 결재 요청 창과 같은 자리).</p>
+    <p>'결재 건너뛰기(시연)'는 아래 줄 왼쪽, [결재 요청]과 같은 눈높이에 점선 틀로 둡니다. 사유는 필수입니다.</p></div>
+  <div class="stage has-dlg"><div class="dm">
+    <div class="dm-bar"><h2>창원시청</h2><div class="dm-btns"><button type="button" class="db-next" aria-haspopup="dialog" tabindex="-1">목표 기관 추가</button><span class="dm-sep" aria-hidden="true"></span><button type="button" tabindex="-1">닫기</button></div></div>
+    <p class="dm-why">입찰 공고가 난 기관입니다. [목표 기관 추가]를 누르면 영업팀장 결재를 거쳐 목표 기관이 됩니다.</p>
+    <div class="body" data-body="after"></div>
+  </div>
+  <div class="scrim" aria-hidden="true"></div>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="b2-t">
+    <div class="dlg-bar"><h2 class="dlg-t" id="b2-t">목표 기관 결재 요청</h2></div>
+    <div class="dlg-body">
+      <dl class="kv"><dt>대상</dt><dd>창원시청 <small>지자체 · 경상남도 창원시</small></dd><dt>결재</dt><dd>영업팀장 박정훈</dd></dl>
+      <p class="s">승인되면 입찰 현황판 목표 표에 들어가고 팀·부서 통계에 잡힙니다.</p>
+      <div class="fld"><label for="b2-r">사유 <span class="req" aria-hidden="true">*</span></label><textarea id="b2-r" rows="3" required></textarea></div>
+      <p class="hint" id="b2-h">결재 건너뛰기(시연)를 체크하면 결재 요청과 함께 시스템이 승인까지 처리합니다. 시연용 서버에서만 보입니다.</p>
+    </div>
+    <div class="dlg-foot"><label class="skipb"><input type="checkbox" aria-describedby="b2-h"> 결재 건너뛰기(시연)</label>
+      <span class="gap"></span><button type="button">취소</button><button type="button" class="dlg-go">결재 요청</button></div>
+  </div></div>
+</section>
+
+<section class="st" aria-labelledby="b3">
+  <div class="st-l"><span class="who">영업팀 · 공고 난 기관</span><h2 id="b3">2-1. 사유 없이 [결재 요청]</h2>
+    <p>단추를 막지 않고, 누르면 사유 칸에 빨간 테두리와 한 줄 안내를 달고 커서를 칸으로 옮깁니다.</p></div>
+  <div class="stage has-dlg"><div class="dm">
+    <div class="dm-bar"><h2>창원시청</h2><div class="dm-btns"><button type="button" class="db-next" tabindex="-1">목표 기관 추가</button><span class="dm-sep" aria-hidden="true"></span><button type="button" tabindex="-1">닫기</button></div></div>
+    <p class="dm-why">입찰 공고가 난 기관입니다. [목표 기관 추가]를 누르면 영업팀장 결재를 거쳐 목표 기관이 됩니다.</p>
+    <div class="body" data-body="after"></div>
+  </div>
+  <div class="scrim" aria-hidden="true"></div>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="b3-t">
+    <div class="dlg-bar"><h2 class="dlg-t" id="b3-t">목표 기관 결재 요청</h2></div>
+    <div class="dlg-body">
+      <dl class="kv"><dt>대상</dt><dd>창원시청 <small>지자체 · 경상남도 창원시</small></dd><dt>결재</dt><dd>영업팀장 박정훈</dd></dl>
+      <p class="s">승인되면 입찰 현황판 목표 표에 들어가고 팀·부서 통계에 잡힙니다.</p>
+      <div class="fld bad"><label for="b3-r">사유 <span class="req" aria-hidden="true">*</span></label><textarea id="b3-r" rows="3" required aria-invalid="true" aria-describedby="b3-e"></textarea><p class="fe" id="b3-e">사유를 적으세요.</p></div>
+      <p class="hint" id="b3-h">결재 건너뛰기(시연)를 체크하면 결재 요청과 함께 시스템이 승인까지 처리합니다. 시연용 서버에서만 보입니다.</p>
+    </div>
+    <div class="dlg-foot"><label class="skipb"><input type="checkbox" aria-describedby="b3-h"> 결재 건너뛰기(시연)</label>
+      <span class="gap"></span><button type="button">취소</button><button type="button" class="dlg-go">결재 요청</button></div>
+  </div></div>
+</section>
+
+<section class="st" aria-labelledby="b4">
+  <div class="st-l"><span class="who">영업팀 · 시연 스위치 켠 PC</span><h2 id="b4">3. 체크 후</h2>
+    <p>단추 이름은 [결재 요청] 그대로입니다. 대신 체크 틀이 주황 실선·틴트로 바뀌고, 본문 안내 줄이 같은 주황 틀의 경고로 바뀌어 '팀장이 승인하지 않는다'를 눈에 띄게 말합니다. 사유는 '선택'으로 내려갑니다.</p></div>
+  <div class="stage has-dlg"><div class="dm">
+    <div class="dm-bar"><h2>창원시청</h2><div class="dm-btns"><button type="button" class="db-next" tabindex="-1">목표 기관 추가</button><span class="dm-sep" aria-hidden="true"></span><button type="button" tabindex="-1">닫기</button></div></div>
+    <p class="dm-why">입찰 공고가 난 기관입니다. [목표 기관 추가]를 누르면 영업팀장 결재를 거쳐 목표 기관이 됩니다.</p>
+    <div class="body" data-body="after"></div>
+  </div>
+  <div class="scrim" aria-hidden="true"></div>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="b4-t">
+    <div class="dlg-bar"><h2 class="dlg-t" id="b4-t">목표 기관 결재 요청</h2></div>
+    <div class="dlg-body">
+      <dl class="kv"><dt>대상</dt><dd>창원시청 <small>지자체 · 경상남도 창원시</small></dd><dt>결재</dt><dd>영업팀장 박정훈</dd></dl>
+      <p class="s">승인되면 입찰 현황판 목표 표에 들어가고 팀·부서 통계에 잡힙니다.</p>
+      <div class="fld"><label for="b4-r">사유 <span class="opt">(선택)</span></label><textarea id="b4-r" rows="3"></textarea></div>
+      <p class="warn" id="b4-w" aria-live="polite"><b>결재 건너뛰기를 체크했습니다.</b> [결재 요청]을 누르면 박정훈 팀장이 승인하지 않아도 시스템이 바로 승인합니다. 결재함에는 '시연 자동 승인(결재자 미승인)'으로 남습니다.</p>
+    </div>
+    <div class="dlg-foot"><label class="skipb on"><input type="checkbox" checked aria-describedby="b4-w"> 결재 건너뛰기(시연)</label>
+      <span class="gap"></span><button type="button">취소</button><button type="button" class="dlg-go">결재 요청</button></div>
+  </div></div>
+</section>
+
+<section class="st" aria-labelledby="b5">
+  <div class="st-l"><span class="who">서버 응답 mode=AUTO</span><h2 id="b5">4. 자동 승인 완료</h2>
+    <p>작은 창이 닫히고 커서는 기관 상세로 돌아옵니다. 머리 줄 단추가 '목표 기관' 칩으로 바뀌고, 알림 줄에 결재자 이름과 '시연 자동 승인' 꼬리표를 함께 씁니다. 알림은 8초 뒤 접힙니다.</p></div>
+  <div class="stage"><div class="dm">
+    <div class="dm-bar"><h2>창원시청</h2><div class="dm-btns"><span class="chip goal"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 5.5l2 2L8 3"/></svg>목표 기관</span><span class="dm-sep" aria-hidden="true"></span><button type="button">닫기</button></div></div>
+    <p class="flash" role="status">창원시청을 목표 기관에 넣었습니다. 결재: 박정훈 팀장 · 시연 자동 승인(결재자 미승인)</p>
+    <div class="body" data-body="after"></div>
+  </div></div>
+</section>
+
+<section class="st" aria-labelledby="b6">
+  <div class="st-l"><span class="who">체크 없이 결재 요청 · mode=APPROVAL</span><h2 id="b6">5. 결재 대기</h2>
+    <p>머리 줄 단추 자리에 '목표 기관 결재 대기' 칩(현황판 결재 중 칩과 같은 파랑 틴트·자물쇠). 다시 넣는 단추는 두지 않습니다.</p></div>
+  <div class="stage"><div class="dm">
+    <div class="dm-bar"><h2>창원시청</h2><div class="dm-btns"><span class="chip pend"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2.5" y="5.5" width="7" height="5"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5"/></svg>목표 기관 결재 대기</span><span class="dm-sep" aria-hidden="true"></span><button type="button">닫기</button></div></div>
+    <p class="flash" role="status">창원시청 목표 기관 결재를 요청했습니다. 박정훈 팀장이 승인하면 목표 기관이 됩니다.</p>
+    <p class="dm-why">결재가 끝날 때까지 다시 요청할 수 없습니다. 진행은 머리 띠 [결재함]에서 볼 수 있습니다.</p>
+    <div class="body" data-body="after"></div>
+  </div></div>
+</section>
+
+<section class="st" aria-labelledby="b7">
+  <div class="st-l"><span class="who">이미 목표 기관</span><h2 id="b7">6. 이미 목표 기관</h2>
+    <p>할 일이 없는 단추는 두지 않고 칩만 둡니다. 이름 아래 안내 줄도 없습니다.</p></div>
+  <div class="stage"><div class="dm">
+    <div class="dm-bar"><h2>창원시청</h2><div class="dm-btns"><span class="chip goal"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 5.5l2 2L8 3"/></svg>목표 기관</span><span class="dm-sep" aria-hidden="true"></span><button type="button">닫기</button></div></div>
+    <div class="body" data-body="after"></div>
+  </div></div>
+</section>
+
+<section class="st" aria-labelledby="b8">
+  <div class="st-l"><span class="who">영업팀 · 공고 전 기관</span><h2 id="b8">7. 공고 전 기관에서 누름</h2>
+    <p>같은 작은 창이지만 제목부터 '공고 전'을 말합니다. 사유 칸·결재 건너뛰기 칸은 없습니다(결재가 없으므로). 최종 단추 이름이 실제로 일어나는 일 [관심 기관으로 넣기]입니다. 첫 커서는 [취소].</p></div>
+  <div class="stage has-dlg"><div class="dm">
+    <div class="dm-bar"><h2>김해시청</h2><div class="dm-btns"><button type="button" class="db-next" tabindex="-1">목표 기관 추가</button><span class="dm-sep" aria-hidden="true"></span><button type="button" tabindex="-1">닫기</button></div></div>
+    <p class="dm-why">아직 입찰 공고 전입니다. [목표 기관 추가]를 누르면 내 관심 기관(♥)으로 넣습니다. 관심 기관도 제안 사전준비를 할 수 있고, 현황판 통계에는 들어가지 않습니다.</p>
+    <div class="body" data-body="before"></div>
+  </div>
+  <div class="scrim" aria-hidden="true"></div>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="b8-t" aria-describedby="b8-d">
+    <div class="dlg-bar"><h2 class="dlg-t" id="b8-t">아직 입찰 공고 전인 기관입니다</h2></div>
+    <div class="dlg-body">
+      <p id="b8-d">김해시청은 목표 기관 대신 내 관심 기관(♥)으로 넣습니다.</p>
+      <ul>
+        <li>팀장 결재 없이 바로 들어가고, 현황판 통계(숫자·달성률)에는 잡히지 않습니다.</li>
+        <li>내 관심 기관에서도 제안 사전준비를 할 수 있습니다.</li>
+        <li>공고가 나면 시작화면에서 목표 기관으로 올릴지 묻습니다(그때 팀장 결재).</li>
+      </ul>
+    </div>
+    <div class="dlg-foot"><span class="gap"></span><button type="button">취소</button><button type="button" class="dlg-go">관심 기관으로 넣기</button></div>
+  </div></div>
+</section>
+
+<section class="st" aria-labelledby="b9">
+  <div class="st-l"><span class="who">공고 전 · 넣은 뒤</span><h2 id="b9">8. 관심 기관으로 넣은 뒤</h2>
+    <p>완료 알림에 '목표 기관은 아닙니다'를 꼭 넣습니다. 머리 줄은 '내 관심 기관' 칩으로 바뀝니다.</p></div>
+  <div class="stage"><div class="dm">
+    <div class="dm-bar"><h2>김해시청</h2><div class="dm-btns"><span class="chip watch"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 10.4 1.8 6.4A2.5 2.5 0 0 1 6 3.1a2.5 2.5 0 0 1 4.2 3.3Z"/></svg>내 관심 기관</span><span class="dm-sep" aria-hidden="true"></span><button type="button">닫기</button></div></div>
+    <p class="flash" role="status">김해시청을 내 관심 기관(♥)에 넣었습니다. 목표 기관은 아닙니다.<button type="button">내 관심에서 보기</button></p>
+    <div class="body" data-body="before"></div>
+  </div></div>
+</section>
+
+<section class="st" aria-labelledby="b10">
+  <div class="st-l"><span class="who">이미 ♥ · 공고 전</span><h2 id="b10">9. 이미 내 관심 기관</h2>
+    <p>단추 대신 칩. 이름 아래 한 줄이 목표가 아니라는 것과 다음에 할 곳을 말합니다.</p></div>
+  <div class="stage"><div class="dm">
+    <div class="dm-bar"><h2>김해시청</h2><div class="dm-btns"><span class="chip watch"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 10.4 1.8 6.4A2.5 2.5 0 0 1 6 3.1a2.5 2.5 0 0 1 4.2 3.3Z"/></svg>내 관심 기관</span><span class="dm-sep" aria-hidden="true"></span><button type="button">닫기</button></div></div>
+    <p class="dm-why">내 관심 기관입니다(목표 기관 아님, 현황판 통계 제외). 입찰 현황판 › 내 관심에서 [제안 사전준비]를 시작할 수 있습니다.</p>
+    <div class="body" data-body="before"></div>
+  </div></div>
+</section>
+
+<section class="st" aria-labelledby="b11">
+  <div class="st-l"><span class="who">영업부장 · 결재 없는 역할</span><h2 id="b11">10. 부장이 누름</h2>
+    <p>누르기 전 이름 아래 줄: '입찰 공고가 난 기관입니다. [목표 기관 추가]를 누르면 바로 목표 기관이 됩니다(결재 없음).'</p>
+    <p>누르면 작은 창 없이 바로 넣고 알림만 띄웁니다. 체크박스는 나오지 않습니다.</p></div>
+  <div class="stage"><div class="dm">
+    <div class="dm-bar"><h2>창원시청</h2><div class="dm-btns"><span class="chip goal"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 5.5l2 2L8 3"/></svg>목표 기관</span><span class="dm-sep" aria-hidden="true"></span><button type="button">닫기</button></div></div>
+    <p class="flash" role="status">창원시청을 목표 기관에 넣었습니다. 영업부장 권한이라 결재 없이 바로 들어갔습니다.</p>
+    <div class="body" data-body="after"></div>
+  </div></div>
+</section>
+
+<section class="st" aria-labelledby="b12">
+  <div class="st-l"><span class="who">보기 전용 역할</span><h2 id="b12">11. 보기 전용</h2>
+    <p>[닫기]만. 구분선도 없습니다(지금 팝업 규칙 그대로).</p></div>
+  <div class="stage"><div class="dm">
+    <div class="dm-bar"><h2>창원시청</h2><div class="dm-btns"><button type="button">닫기</button></div></div>
+    <div class="body" data-body="after"></div>
+  </div></div>
+</section>
+</main>
+<script>
+(function () {
+  var cut = '<p class="cut">기관 정보 · 기관장 · 사업계획 절은 지금 팝업과 같아 생략했습니다.</p>';
+  var after = '<p class="db-sub">지자체 · 경상남도 창원시</p><div class="db-sec"><h3>공고</h3><dl class="db-dl"><dt>공고 상태</dt><dd>공고 진행 중</dd><dt>공고일</dt><dd class="v">2026-11-20</dd><dt>제안서 마감일</dt><dd class="v">2026-12-18</dd></dl></div>' + cut;
+  var before = '<p class="db-sub">지자체 · 경상남도 김해시</p><div class="db-sec"><h3>공고</h3><dl class="db-dl"><dt>공고 상태</dt><dd>공고 전</dd><dt>입찰 예정일(추정)</dt><dd class="v">2027-03</dd><dt>약정 만료일</dt><dd class="v">2027-06-30</dd></dl></div>' + cut;
+  document.querySelectorAll('[data-body]').forEach(function (el) { el.innerHTML = el.getAttribute('data-body') === 'before' ? before : after; });
+  /* 시안이라 누름이 상태를 바꾸지 않게 한다 */
+  document.addEventListener('click', function (e) { if (e.target.closest('.mock')) e.preventDefault(); });
+})();
+</script>
+</body>
+</html>
