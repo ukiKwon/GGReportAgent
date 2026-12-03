@@ -786,5 +786,6 @@
 {"id":"Q-2026-12-04-57j","askedAt":"2026-12-04","source":"57(훅 미포착으로 수기)","next":["NEXT 144"],"appliedRef":"","status":"answered","answeredAt":"2026-12-04","summary":"IT가 보기 전용 단계 파일을 내려받는지","options":"ⓐ목록만(권장) ⓑ내려받기 허용","answer":"ⓐ 목록만(권장안대로)"},
 {"id":"Q-2026-12-04-57k","askedAt":"2026-12-04","source":"57(훅 미포착으로 수기)","next":["NEXT 144"],"appliedRef":"","status":"answered","answeredAt":"2026-12-04","summary":"IT 담당 = 전산팀(보기 전용 규칙)과 같은 사람인가","options":"ⓐ같다, 배정 건 제안서·발표자료만 예외 업로드(권장) ⓑ다르다","answer":"ⓐ(권장안대로)"},
 {"id":"Q-2026-12-04-57l","askedAt":"2026-12-04","source":"57(훅 미포착으로 수기)","next":["NEXT 144"],"appliedRef":"","status":"open","summary":"IT 담당 미지정 건의 IT 몫 작업은 누가 올리나","options":"ⓐ담당 영업이 IT 지정 먼저(권장) ⓑ지정 없으면 IT 누구나"},
-{"id":"Q-2026-12-04-57m","askedAt":"2026-12-04","source":"57(훅 미포착으로 수기)","next":["NEXT 144"],"appliedRef":"","status":"open","summary":"제안서 작성 1단계 제안서 완료 판정","options":"ⓐ디자이너 최종본 확정 시 자동(권장) ⓑ담당 영업이 체크"}
+{"id":"Q-2026-12-04-57m","askedAt":"2026-12-04","source":"57(훅 미포착으로 수기)","next":["NEXT 144"],"appliedRef":"","status":"open","summary":"제안서 작성 1단계 제안서 완료 판정","options":"ⓐ디자이너 최종본 확정 시 자동(권장) ⓑ담당 영업이 체크"},
+{"id":"Q-2026-12-04-a6-01","askedAt":"2026-12-04","status":"answered","answeredAt":"2026-12-04","appliedRef":"","source":"a6(훅 미포착으로 수기)","summary":"137 PDF 공고문에서 연락처가 걸릴 때 처리","options":"①가리지 않고 예외 사유·재업로드 안내 ②시스템이 PDF도 가림","answer":"PDF 공고문도 읽어서 처리할 수 있도록(②방향 — 방식 추가 설계 필요). 136·137 나머지 질문은 이해 못함 — 다시 쉽게 설명 요청","next":["NEXT 137","NEXT 136"]}
 ]}
