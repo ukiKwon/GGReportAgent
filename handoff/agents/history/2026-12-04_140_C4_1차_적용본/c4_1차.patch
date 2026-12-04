@@ -1,0 +1,431 @@
+diff --git a/frontend/index.html b/frontend/index.html
+index d73779a0..50cc5502 100644
+--- a/frontend/index.html
++++ b/frontend/index.html
+@@ -2220,6 +2220,26 @@
+   .db-confirm .db-cf-b { display:block; margin-top:4px; color:var(--fg); }   /* 공고 전이면 평문 한 줄(굵은 경고·주황 테두리는 11-25에 없앰) */
+   .db-goalchip { display:inline-flex; align-items:center; gap:4px; height:26px; padding:0 10px; font-size:14px; color:var(--fg); background:color-mix(in srgb, var(--line) 60%, var(--panel)); border-radius:var(--r); }   /* 현황판 밖 화면의 '목표 기관' 칩: 틴트 없는 회색 */
+   .db-goalchip .ck { width:10px; height:10px; fill:none; stroke:var(--fg); stroke-width:1.6; }
++  /* C4 [목표 기관 추가](NEXT 140, 시안 B): 상태 칩 3종 중 '내 관심 기관'과 작은 창 */
++  .db-watchchip { display:inline-flex; align-items:center; gap:4px; min-height:28px; padding:0 10px; font-size:14px; color:var(--fg); border:1px solid var(--line-strong); border-radius:var(--r); background:var(--panel); white-space:nowrap; }
++  .db-watchchip svg { width:10px; height:10px; fill:currentColor; stroke:none; }
++  .dm-btns .hb-pend, .dm-btns .db-goalchip, .dm-btns .db-watchchip { flex:none; }
++  .ga-kv { display:grid; grid-template-columns:44px 1fr; gap:4px 12px; margin:0; }
++  .ga-kv dt { font-size:14px; color:var(--muted); padding-top:1px; }
++  .ga-kv dd { margin:0; font-size:15px; }
++  .ga-kv small { font-size:14px; color:var(--muted); }
++  .ga-s { margin:8px 0 0; font-size:14px; color:var(--muted); word-break:keep-all; }
++  .ga-f { margin-top:14px; }
++  .ga-opt { color:var(--muted); }
++  .ga-hint { margin:12px 0 0; font-size:14px; color:var(--muted); word-break:keep-all; }
++  .ga-warn { margin:12px 0 0; padding:8px 12px; font-size:14px; word-break:keep-all; color:color-mix(in srgb, var(--orange) 72%, var(--fg)); border:1px solid var(--orange); border-radius:var(--r); background:color-mix(in srgb, var(--orange) 12%, var(--panel)); }
++  .ga-warn:empty { display:none; }
++  .ga-skip { display:inline-flex; align-items:center; gap:8px; min-height:32px; padding:0 10px; margin-right:auto; font-size:14px; cursor:pointer; border:1px dashed var(--line-strong); border-radius:var(--r); }
++  .ga-skip input { width:16px; height:16px; margin:0; accent-color:var(--accent-color); }
++  .ga-skip.on { border-style:solid; border-color:var(--orange); font-weight:700; color:color-mix(in srgb, var(--orange) 72%, var(--fg)); background:color-mix(in srgb, var(--orange) 12%, var(--panel)); }
++  .ga-list { margin:8px 0 0; padding-left:20px; font-size:14px; word-break:keep-all; }
++  .ga-list li + li { margin-top:2px; }
++  #gw-d { margin:0; }
+   .db-blank { flex:1 1 auto; display:flex; align-items:flex-start; justify-content:center; padding:48px 24px 24px; text-align:center; color:var(--muted); font-size:15px; word-break:keep-all; line-height:1.5; }
+   .db-state { padding:18px 20px; font-size:15px; color:var(--muted); word-break:keep-all; line-height:1.5; margin:0; }
+   .db-state button { margin-top:8px; }
+diff --git a/frontend/js/dashboard.js b/frontend/js/dashboard.js
+index d3c17012..87998027 100644
+--- a/frontend/js/dashboard.js
++++ b/frontend/js/dashboard.js
+@@ -10,6 +10,8 @@
+   function BC() { return bcMod || root.bankcontract || null; }
+   const nrMod = isNode ? require('./noticerec.js') : null;           // 공고 상태 기록(2단계). 브라우저는 root.noticerec(index.html에서 dashboard.js 앞)
+   function NR() { return nrMod || root.noticerec || null; }
++  const tcMod = isNode ? require('./tchange.js') : null;   // 목표 기관 추가 창·응답 해석(NEXT 140 C4). 브라우저는 root.tchange(index.html에서 dashboard.js 앞)
++  function TC() { return tcMod || root.tchange || null; }
+   const dash = {};
+   const esc = logic.esc;
+ 
+@@ -361,6 +363,17 @@
+   // ── 올해 목표 기관 집합(사용자 11-19 Q2: 올해 목표 기관은 공고 전에도 [제안 확정]) ──
+   // kbboard가 받은 GET /bid-targets 응답을 setGoals로 넘기거나, 없으면 loadGoals가 직접 받는다. 올해(오늘 연도) 응답만 담는다.
+   const goalSt = { year: 0, ids: null, watch: null, st: 'idle', seq: 0 };
++  // C4(NEXT 140): [목표 기관 추가]가 쓰는 값만 GET /bid-targets 응답에서 따로 담는다 — goal_change_mode·approval_skip_available·올해 목표·결재 중·내 관심(번호·기록 번호).
++  const gaSt = { st: 'idle', year: 0, mode: '', skip: false, goal: null, pend: null, watch: null, seq: 0, approver: null };
++  function gaSet(data, y) {
++    const T = TC(), goal = {}, pend = {}, watch = {};
++    (Array.isArray(data.items) ? data.items : []).forEach(function (t) { const id = String(instId(t)); if (id) goal[id] = true; });
++    (Array.isArray(data.pending_goal_items) ? data.pending_goal_items : []).forEach(function (t) { const id = String(instId(t)); if (id) pend[id] = true; });
++    (Array.isArray(data.watch_items) ? data.watch_items : []).forEach(function (t) { const id = String(instId(t)); if (id) watch[id] = { no: Number(t.target_no) || 0, rev: Number(t.rev_no) || 0, pend: t.change_pending === true }; });
++    gaSt.seq += 1; gaSt.year = y; gaSt.mode = T ? T.gaMode(data) : ''; gaSt.skip = data.approval_skip_available === true;
++    gaSt.goal = goal; gaSt.pend = pend; gaSt.watch = watch; gaSt.st = 'ok';
++  }
++  function gaClear() { gaSt.seq += 1; gaSt.st = 'idle'; gaSt.year = 0; gaSt.mode = ''; gaSt.skip = false; gaSt.goal = null; gaSt.pend = null; gaSt.watch = null; gaSt.approver = null; }
+   dash.setGoals = function (data, today) {   // data = { year, items:[{institution_id}] }. 담았으면 true
+     const y = (today || todayDate()).getFullYear();
+     if (!data || Number(data.year) !== y || !Array.isArray(data.items)) return false;
+@@ -369,6 +382,7 @@
+     (Array.isArray(data.watch_items) ? data.watch_items : []).forEach(function (t) { const id = String(instId(t)); if (id) watch[id] = true; });   // 관심은 별도 집합(막대 '목표·관심 기관' 전환용)
+     goalSt.seq += 1;   // 앞서 보낸 loadGoals 응답이 늦게 와서 이 집합을 덮지 못하게(qa 11-19 P3-1)
+     goalSt.year = y; goalSt.ids = ids; goalSt.watch = watch; goalSt.st = 'ok';
++    gaSet(data, y);
+     return true;
+   };
+   // 제안 확정 가능 역할(actionKind→prep.popoverAction과 같은 집합) — 아니면 목표 집합을 받지 않는다
+@@ -376,7 +390,7 @@
+     const P = root.prep, r = role();
+     return !!(P && Array.isArray(P.CONFIRM_ROLES) && P.CONFIRM_ROLES.indexOf(r) >= 0);
+   }
+-  dash.clearGoals = function () { goalSt.seq += 1; goalSt.year = 0; goalSt.ids = null; goalSt.watch = null; goalSt.st = 'idle'; };
++  dash.clearGoals = function () { goalSt.seq += 1; goalSt.year = 0; goalSt.ids = null; goalSt.watch = null; goalSt.st = 'idle'; gaClear(); };
+   dash.loadGoals = function () {
+     if (!serverMode() || !hasEmp() || !canConfirmRole()) { dash.clearGoals(); return Promise.resolve(); }
+     const y = todayDate().getFullYear(), my = ++goalSt.seq;
+@@ -387,6 +401,25 @@
+       goalSt.ids = null; goalSt.watch = null; goalSt.year = 0; goalSt.st = r.status === 'ok' ? 'error' : r.status;   // 못 받으면 지금 규칙 그대로(공고 뒤에만)
+     });
+   };
++  // 영업 3역할(영업부장 포함)의 [목표 기관 추가] 판정용 상태. 영업팀·팀장은 loadGoals와 같은 요청이라 그것을 쓰고(setGoals가 gaSet도 한다), 부장만 직접 받는다.
++  dash.loadTargets = function () {
++    if (!serverMode() || !hasEmp() || dash.SALES_ROLES.indexOf(role()) < 0) { gaClear(); return dash.loadGoals(); }
++    if (canConfirmRole()) return dash.loadGoals();
++    const y = todayDate().getFullYear(), my = ++gaSt.seq;
++    return fetchJson('/bid-targets?year=' + encodeURIComponent(y)).then(function (r) {
++      if (my !== gaSt.seq) return;
++      if (r.status === 'ok' && r.data && Number(r.data.year) === y) gaSet(r.data, y); else gaClear();
++    });
++  };
++  // 팝업이 popupHtml에 c.tg로 넘기는 값. 못 받았거나 자격이 없으면 null → 지금 화면 그대로.
++  // '공고 전'은 logic.noticeState가 공고 없음(planner abf9a5b7 3절).
++  function gaCtx(rec) {
++    if (gaSt.st !== 'ok' || !gaSt.mode || !rec || dash.isViewOnly() || dash.SALES_ROLES.indexOf(role()) < 0) return null;
++    const id = String(instId(rec));
++    if (!id) return null;
++    return { mode: gaSt.mode, role: role(), skip: gaSt.skip, goal: !!(gaSt.goal && gaSt.goal[id]), pend: !!(gaSt.pend && gaSt.pend[id]),
++      watch: (gaSt.watch && gaSt.watch[id]) || null, before: !logic.noticeState(rec, todayDate()) };
++  }
+   // 막대 '목표·관심 기관' 전환용: 올해 목표 + 관심 기관 ID 집합. 목표 데이터를 못 받았으면(권한 없음·오프라인) null → 전환을 숨긴다.
+   dash.scopeIds = function () {
+     if (!goalSt.ids) return null;
+@@ -1052,6 +1085,8 @@
+     // 개원 확인 필요 기관은 입찰 대상이 아니라 [제안 확정]을 두지 않는다 — 운영 상태를 확인해 바꾸는 창으로 보낸다(NEXT 72, 기획 결정).
+     if (c.act === 'opencheck') return '<div class="db-act-row"><span class="db-why">개원했는지 확인하고 출처와 함께 운영 상태를 바꾸세요.</span><button type="button" id="db-edit">기관 정보 수정</button></div>';
+     if (c.act === 'wait') return '<div class="db-act-row"><span class="db-why">[제안 사전준비]를 쓸 수 있는지 확인하는 중입니다.</span></div>';
++    const gp = dash.gaParts(it, c);   // C4: 목표 기관이 아니면 [입찰 현황판에서 열기] 대신 [목표 기관 추가](사용자 Q-4a8)
++    if (gp) return '<div class="db-act-row">' + gp.main + (gp.why ? '<span class="db-why">' + gp.why + '</span>' : '') + '</div>';
+     if (dash.CONFIRM_WHY[c.act]) return '<div class="db-act-row"><span class="db-why">' + dash.CONFIRM_WHY[c.act] + '</span></div>';
+     if (c.act === 'unavailable') return '<div class="db-act-row"><span class="db-why">서버에 연결되면 [제안 사전준비]를 쓸 수 있습니다.</span></div>';
+     if (c.act === 'open') return '<div class="db-act-row"><button type="button" class="db-next" id="db-open">사전준비 열기</button><span class="db-why">이미 제안 사전준비가 진행 중입니다.</span></div>';
+@@ -1065,6 +1100,17 @@
+     const noperm = ['영업팀', '영업팀장'].indexOf(c.role || '') < 0 ? '<span class="db-why">제안 사전준비는 영업팀·영업팀장이 합니다.</span>' : '';
+     return '<div class="db-act-row">' + noperm + '</div>';
+   };
++  // C4: 지도 팝업의 [목표 기관 추가]·상태 칩 + 이름 아래 안내. c.tg = gaCtx 값. 해당 없으면 null → 지금 화면 그대로.
++  // 올해 목표 기관 + 확정 판정이면 지금처럼 칩 + [제안 준비 시작](boardOpenHtml)이 맡는다. 공고 종료 계열 사실 한 줄(CONFIRM_WHY)은 단추 옆에 그대로 둔다.
++  const GA_SKIP_ACT = ['open', 'wait', 'opencheck', 'unavailable', 'noconfirm'];
++  const GA_FACT_ACT = ['closed', 'past', 'nobid', 'delayed'];
++  dash.gaParts = function (it, c) {
++    const T = TC(), g = c && c.tg;
++    if (!g || !T || c.board || GA_SKIP_ACT.indexOf(c.act) >= 0) return null;
++    const s = T.gaState(g);
++    if (!s || (s.kind === 'goal' && c.act === 'confirm')) return null;
++    return { main: T.gaMainHtml(s, { name: it.name }), why: s.kind === 'goal' ? '' : s.kind === 'add' && GA_FACT_ACT.indexOf(c.act) >= 0 ? dash.CONFIRM_WHY[c.act] : T.gaWhy(s, g.role) };
++  };
+   // 현황판 밖 화면의 확정 자리(규격 A 표): 목표 기관이면 칩 + [제안 준비 시작], 아니면 [입찰 현황판에서 열기]. '목표에 넣기…'는 이 화면에서 처리할 경로가 없어 현황판으로 보낸다(목표에 넣기는 현황판의 [목표 기관 추가] 창에서). 목표 기관이 아닌 곳의 [목표 기관 추가] 단추는 다음 작업 C4에서 넣는다.
+   const CK_SVG = '<svg class="ck" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M2 5.5l2 2L8 3"/></svg>';
+   function boardOpenHtml(it, c) {
+@@ -1090,6 +1136,8 @@
+     const none = { main: '', why: '', confirm: '' };
+     if (c.act === 'opencheck') return { main: '', why: '개원했는지 확인하고 출처와 함께 운영 상태를 바꾸세요.', confirm: '' };
+     if (c.act === 'wait') return { main: '', why: '[제안 사전준비]를 쓸 수 있는지 확인하는 중입니다.', confirm: '' };
++    const gp = dash.gaParts(it, c);
++    if (gp) return { main: gp.main, why: gp.why, confirm: '' };   // C4: 머리 줄 [닫기] 왼쪽 [목표 기관 추가]·상태 칩, 이름 아래 안내
+     if (dash.CONFIRM_WHY[c.act]) return { main: '', why: dash.CONFIRM_WHY[c.act], confirm: '' };
+     if (c.act === 'unavailable') return { main: '', why: '서버에 연결되면 [제안 사전준비]를 쓸 수 있습니다.', confirm: '' };
+     if (c.act === 'open') return { main: '<button type="button" class="db-next" id="db-open">사전준비 열기</button>', why: '이미 제안 사전준비가 진행 중입니다.', confirm: '' };
+@@ -1605,6 +1653,129 @@
+     return { again: false, msg: String(msg) };
+   };
+   dash.goPrep = goPrep;   // 입찰 현황판의 [제안 사전준비]가 확정 뒤·이미 진행 중일 때 그 기관의 사전준비 화면으로 간다
++  // ── C4 [목표 기관 추가](NEXT 140, 시안 B): 작은 창(.dlg) 하나 — 지도 팝업(기관 상세) 공용 ──
++  // c = { rec, it, screen, opener, alive(), flash(msg, isErr), repaint(), focusBack(), changed?() }. 창은 한 번에 하나(gad). 영업부장 + 공고 후는 창 없이 바로 넣는다(결재 없음).
++  let gad = null, gaTok = 0;
++  function gaPost(method, url, screen, button, body) {
++    return fetch(url, { method: method, headers: { 'Content-Type': 'application/json', 'X-Screen-Id': screen, 'X-Button-Id': button }, body: JSON.stringify(body) })
++      .then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { return { status: r.status, body: j }; }); },
++        function () { return { status: 0, body: null }; });
++  }
++  // 결재자 이름: GET /approval-requests/my-perms.approver_name(내 상위 결재자). 못 받으면 직함만 말한다.
++  function gaLoadApprover() {
++    if (gaSt.approver !== null) return Promise.resolve(gaSt.approver);
++    return fetchJson('/approval-requests/my-perms').then(function (r) {
++      if (r.status === 'ok' && r.data && r.data.approver_name) gaSt.approver = String(r.data.approver_name);
++      return gaSt.approver || '';
++    });
++  }
++  function gaQ(d, id) { return d.ov ? d.ov.querySelector('#' + id) : null; }
++  function gaPaint(d) {
++    const w = d.s.phase === 'before', go = gaQ(d, w ? 'gw-go' : 'ga-go'), body = d.ov ? d.ov.querySelector('.dlg-body') : null;
++    if (go) { root.dlg.setDisabled(go, d.busy); go.textContent = d.busy ? '보내는 중…' : (w ? '관심 기관으로 넣기' : '결재 요청'); }
++    if (body) body.inert = !!d.busy;
++    if (d.busy && d.ov) { const t = gaQ(d, w ? 'gw-t' : 'ga-t'); if (t && t.focus) t.focus(); }   // inert로 입력칸이 잠기면 포커스가 body로 떨어지므로 제목으로(memo 창과 같다)
++    if (!d.ov && d.c.opener) d.c.opener.disabled = !!d.busy;   // 창 없는 바로 넣기(부장)
++  }
++  function gaErrLine(d, msg) { const e = gaQ(d, d.s.phase === 'before' ? 'gw-err' : 'ga-err'); if (e) e.textContent = msg || ''; }
++  // 응답을 받은 직후 칩이 바로 바뀌게 — 이어서 loadTargets가 서버 값으로 덮는다
++  function gaApply(res, id) {
++    if (res === 'AUTO' || res === 'DIRECT') { if (gaSt.goal) gaSt.goal[id] = true; if (goalSt.ids) goalSt.ids[id] = true; if (gaSt.watch) delete gaSt.watch[id]; }
++    else if (res === 'APPROVAL') { if (gaSt.pend) gaSt.pend[id] = true; }
++    else if (res === 'WATCH') { if (gaSt.watch) gaSt.watch[id] = { no: 0, rev: 0, pend: false }; }
++  }
++  function gaDone(d, o) {   // o = tc.gaOutcome·gaWatchOutcome 결과
++    const c = d.c;
++    d.busy = false;
++    if (!o.ok) {
++      if (d.ov && !d.gone) { gaPaint(d); gaErrLine(d, o.msg); } else { gaPaint(d); if (c.alive()) c.flash(o.msg, true); }
++      if (!d.ov && gad === d) gad = null;
++      if (o.refresh) dash.loadTargets().then(function () { if (c.alive()) c.repaint(); });
++      return;
++    }
++    gaApply(o.res, d.id);
++    if (d.ov && !d.gone) root.dlg.close(d.ov, { restore: false });   // onClose가 gad를 비운다
++    if (gad === d) gad = null;
++    if (c.changed) c.changed();   // 닫을 때 현황판 집계를 다시 받는다
++    if (c.alive()) {
++      c.repaint(); c.flash(o.msg, false);
++      const tok = ++gaTok; setTimeout(function () { if (tok === gaTok && c.alive()) c.flash('', false); }, 8000);   // 알림은 8초 뒤 접힌다(시안 B 4번)
++      const f = c.focusBack && c.focusBack(); if (f && f.focus) f.focus();   // 작은 창이 닫히면 커서는 기관 상세로
++    }
++    if (o.res === 'WATCH' && root.render && root.render.syncWatch) { try { root.render.syncWatch(); } catch (e) { /* 지도 ♥ 목록은 다음에 다시 받는다 */ } }
++    dash.loadTargets().then(function () { if (c.alive()) c.repaint(); });
++  }
++  function gaSend(d, reason, skip) {
++    const T = TC();
++    d.busy = true; gaPaint(d); gaErrLine(d, '');
++    const body = T.gaBody({ id: d.id, op: d.s.op, year: todayDate().getFullYear(), watch: d.s.watch, mode: d.s.mode, reason: reason, skip: skip });
++    return gaPost('POST', '/bid-targets/changes', d.c.screen, skip ? T.GA_BTN.skip : T.GA_BTN.change, body)
++      .then(function (x) { gaDone(d, T.gaOutcome(x, { name: d.name, role: d.g.role })); });
++  }
++  function gaWatchSend(d) {
++    const T = TC();
++    d.busy = true; gaPaint(d); gaErrLine(d, '');
++    return gaPost('PUT', '/institutions/' + encodeURIComponent(d.id) + '/my-watch', d.c.screen, T.GA_WATCH_BTN, {})
++      .then(function (x) { gaDone(d, T.gaWatchOutcome(x, { name: d.name })); });
++  }
++  function gaSubmit(d) {
++    const T = TC(), ta = gaQ(d, 'ga-r'), chk = gaQ(d, 'ga-skip');
++    if (!ta || d.busy || d.gone) return;
++    const skip = !!(chk && chk.checked), err = T.gaReasonError(ta.value, skip);
++    if (err) { root.dlg.invalid(ta, err, { focus: true }); return; }   // 단추는 막지 않고 칸에 빨간 테두리·한 줄·커서 이동(시안 2-1)
++    gaSend(d, ta.value, skip);
++  }
++  // 체크하면: 사유 라벨 '(선택)'·required 해제·주황 경고(aria-live)·체크 틀 강조. 단추 이름은 [결재 요청] 그대로.
++  function gaSkipPaint(d) {
++    const T = TC(), chk = gaQ(d, 'ga-skip'), ta = gaQ(d, 'ga-r'), lab = gaQ(d, 'ga-rl'), h = gaQ(d, 'ga-h'), w = gaQ(d, 'ga-w'), box = gaQ(d, 'ga-skipl');
++    if (!chk || !ta) return;
++    const on = chk.checked, who = T.gaWho(d.g.role, gaSt.approver).said;
++    if (lab) lab.innerHTML = T.gaReasonLabel(on);
++    ta.required = !on; ta.setAttribute('aria-required', on ? 'false' : 'true');
++    if (on) root.dlg.clearInvalid(ta);
++    if (h) h.hidden = on;
++    if (w) w.innerHTML = on ? T.gaWarnHtml(who) : '';
++    if (box) box.classList.toggle('on', on);
++    chk.setAttribute('aria-describedby', on ? 'ga-w' : 'ga-h');
++  }
++  function gaOpen(c) {
++    const T = TC(), D = root.dlg;
++    if (gad || !T || !D || !c || !c.rec || !c.it) return;
++    const g = gaCtx(c.rec), s = g ? T.gaState(g) : null;
++    if (!s || s.kind !== 'add') return;
++    if (s.op === 'TO_GOAL' && !(s.watch && s.watch.no > 0 && s.watch.rev > 0)) {   // 방금 ♥로 넣어 기록 번호를 아직 못 받은 경우
++      dash.loadTargets().then(function () { if (c.alive()) { c.repaint(); c.flash('내 관심 기록을 다시 불러왔습니다. 잠시 뒤 다시 눌러 주세요.', false); } });
++      return;
++    }
++    const d = { c: c, g: g, s: s, id: String(instId(c.rec)), name: String(c.it.name || ''), busy: false, gone: false, ov: null };
++    gad = d;
++    if (s.phase === 'after' && s.mode === 'DIRECT') { gaSend(d, '', false); return; }   // 영업부장: 확인 창 없이 바로(결재 없음)
++    const before = s.phase === 'before', w = document.createElement('div');
++    w.innerHTML = before ? T.gaWatchDialogHtml({ name: d.name })
++      : T.gaDialogHtml({ name: d.name, place: dash.kindOfRec(c.rec) + ' · ' + dash.regionName(c.rec.region), role: g.role, approver: gaSt.approver, skip: g.skip && g.mode === 'APPROVAL' });
++    const ov = w.firstChild; d.ov = ov;
++    ov.addEventListener('click', function (ev) {
++      const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
++      if (!b || d.gone) return;
++      if (b.id === 'ga-cancel' || b.id === 'gw-cancel') D.requestClose(ov);
++      else if (d.busy) return;
++      else if (b.id === 'ga-go') gaSubmit(d);
++      else if (b.id === 'gw-go') gaWatchSend(d);
++    });
++    ov.addEventListener('change', function (ev) { if (ev.target && ev.target.id === 'ga-skip' && !d.busy) gaSkipPaint(d); });
++    document.body.appendChild(ov);
++    D.open(ov, {   // 늦게 연 창이 위, Esc·바깥 클릭은 이 창만 닫고 기관 상세로 돌아온다(dlg.js). 첫 커서: 사유 칸(공고 전 창은 [취소])
++      focus: before ? ov.querySelector('#gw-cancel') : ov.querySelector('#ga-r'),
++      isDirty: function () { const ta = gaQ(d, 'ga-r'); return !d.busy && !!ta && ta.value.trim() !== ''; },
++      dirtyText: '닫으면 적은 사유가 사라집니다.',
++      onClose: function () { d.gone = true; if (ov.parentNode) ov.parentNode.removeChild(ov); if (gad === d) gad = null; },
++      restoreFallback: function () { return c.focusBack ? c.focusBack() : null; } });
++    if (!before) gaLoadApprover().then(function (n) {
++      const dd = gaQ(d, 'ga-who');
++      if (d.gone || !dd) return;
++      dd.textContent = T.gaWho(g.role, n).label; gaSkipPaint(d);
++    });
++  }
+   // 입찰 공고 현황의 [제안 확정]은 없앴다(사용자 11-25: 확정은 입찰 현황판에서만). 이 화면과 지도 팝업·포털 상세는 목표 기관이면 [제안 준비 시작], 아니면 [입찰 현황판에서 열기]로 현황판의 그 기관 줄로 데려간다.
+   dash.openBoard = function (rec) {
+     const A = root.app, N = root.nav, K = root.kbboard;
+@@ -1917,6 +2088,7 @@
+       nameId: 'dm-name', readOnly: m.readOnly, back: dmBackInfo(m), editing: !!m.bankEdit,   // 보기 전용: 머리 줄에는 ×만(주버튼은 act 'none'이라 없다). back = 스택 단계(약정 편집 → 읽기 → 목록)
+       tailHtml: raw ? '<div class="db-sec"><details class="pop-raw"><summary>원본 정보</summary>' + raw + '</details></div>' : '',
+       extraHtml: dmHeadExtra(m, act),
++      tg: m.noConfirm || m.readOnly ? null : gaCtx(m.rec),   // C4: 현황판(board)은 gaParts가 거른다. 협약 성과 화면·보기 전용은 단추 없음
+     });
+     bar.innerHTML = parts.bar; nt.innerHTML = parts.note; pane.innerHTML = parts.body;
+     if (m.leaveAsk) nt.innerHTML = dash.leaveBoxHtml(m.leaveAsk === 'close' || (m.leaveAsk === 'exit' && !(m.back && m.back.go)), dmLeaveWhat(m, m.leaveAsk));   // 이탈 확인 상자가 확정 확인 상자 자리를 쓴다
+@@ -2081,6 +2253,16 @@
+       case 'db-cf': m.confirm = true; m.confirmFocus = true; dmRender(); break;
+       case 'db-cancel': m.confirm = false; dmRender(); { const b = m.el.querySelector('#db-cf'); if (b) b.focus(); } break;
+       case 'db-do': dmDoConfirm(m); break;
++      case 'db-ga': {
++        if (m.readOnly || m.noConfirm) break;   // 보기 전용·협약 성과 화면: 단추가 없지만 함수가 한 번 더 막는다
++        gaOpen({ rec: m.rec, it: m.it, screen: m.screen === 'map_popover' ? 'map_popover' : 'bid_notice', opener: btn,   // 서버 TargetUiIds.SCREENS에 bid_notice가 없으면 감사에 UNKNOWN(요청은 막히지 않음) — 이관 메모
++          alive: function () { return dm.cur === m; },
++          flash: function (msg, isErr) { if (dm.cur === m) dmFlash(msg, isErr); },
++          repaint: function () { if (dm.cur === m) dmRender(); },
++          changed: function () { m.changed = true; },
++          focusBack: function () { return dm.cur === m ? m.el.querySelector('#dm-name') : null; } });
++        break;
++      }
+       case 'db-open': { const p = dmActives(m); if (p && goPrep(p)) dash.closeDetail(false); else dmFlash(prepNoViewMsg(p, '이 기관의 사전준비 건을 열지 못했습니다. 메뉴의 [영업 추진 준비 › 대시보드]에서 여세요.'), true); break; }
+       case 'db-board': if (dash.openBoard(m.rec)) dash.closeDetail(false); else dmFlash('입찰 현황판을 열 수 없습니다. 왼쪽 메뉴의 [입찰 현황판]에서 여세요.', true); break;   // 현황판 밖 팝업: 확정 없이 현황판으로
+       default: break;
+@@ -2155,7 +2337,7 @@
+     }, true);
+     bankWatch();
+     dmLoadPreps(m);   // 상태를 받는 동안 'wait'로 그리고, 도착하면 다시 그린다
+-    dash.loadGoals().then(function () { if (dm.cur === m) dmRender(); });   // 올해 목표 기관 여부 — 공고 전 [제안 확정] 판정
++    dash.loadTargets().then(function () { if (dm.cur === m) dmRender(); });   // 올해 목표 기관 여부(공고 전 [제안 확정] 판정) + C4 [목표 기관 추가] 상태(영업부장 포함)
+     const nrm = NR();
+     if (nrm && nrm.onChange) { m.offNr = nrm.onChange(function () { if (dm.cur === m) dmRender(); }); if (nrm.ensure) nrm.ensure(); }
+     dmRender();
+diff --git a/frontend/js/tchange.js b/frontend/js/tchange.js
+index d7be56e8..298a4ea8 100644
+--- a/frontend/js/tchange.js
++++ b/frontend/js/tchange.js
+@@ -934,6 +934,121 @@
+       }).join('') + '</tbody></table>';
+   };
+ 
++  // ── C4 기관 상세 [목표 기관 추가](NEXT 140, 시안 B docs/design/2026-12-04_목표기관추가_결재요청_시안B.html, 문구·접근성 design-reviewer 2026-12-04_0031_aa31a718 4절) ──
++  // 판정·문구·창 마크업·요청 본문·응답 해석만 여기(순수). 창 열기·요청·다시 그리기는 dashboard.js(ga*).
++  tc.GA_BTN = { change: 'submit_target_change', skip: 'submit_target_change_skip' };   // 서버 TargetUiIds CHANGE(BTN_CHANGE·BTN_SKIP)
++  tc.GA_WATCH_BTN = 'add_watch_target';                                                  // 서버 TargetUiIds WATCH_ON(toggle_watch_heart와 함께 허용)
++  tc.GA_WATCH_PREP = false;   // 관심 기관 제안 준비(서버 C2b·C2c·C3)가 켜지면 true — 안내가 '관심 기관도 제안 사전준비를 할 수 있다'까지 말한다
++  tc.GA_AUTO_LABEL = '시연 자동 승인(결재자 미승인)';   // 서버 TargetChangeService.AUTO_LABEL과 같은 말
++  tc.gaMode = function (data) { return tc.modeOf(data) || ''; };
++  function gaErr() { return isNode ? require('./errtext.js') : root.errtext; }
++  // 결재자: 내 역할로 직함을 정하고(영업팀→팀장, 영업팀장→부장, 모르면 팀장), 서버 이름은 ' · ' 앞만 쓴다.
++  tc.gaWho = function (role, name) {
++    const r = str(role).trim(), n = str(name).split(' · ')[0].trim();
++    const o = r === '영업팀장' ? { title: '영업부장', short: '부장' } : { title: '영업팀장', short: '팀장' };
++    return { title: o.title, short: o.short, name: n, label: o.title + (n ? ' ' + n : ''), said: n ? n + ' ' + o.short : o.title };
++  };
++  // 상태 → { kind:'goal'|'pend'|'watch'|'add', phase:'after'|'before', mode, op?, watch? } | null(쓸 수 없음).
++  // o = { mode:'DIRECT'|'APPROVAL', goal, pend, watch:{no,rev,pend}|null, before }
++  tc.gaState = function (o) {
++    o = o || {};
++    const mode = o.mode === 'DIRECT' || o.mode === 'APPROVAL' ? o.mode : '';
++    if (!mode) return null;
++    const phase = o.before ? 'before' : 'after';
++    if (o.goal) return { kind: 'goal', phase: phase, mode: mode };
++    if (o.pend || (o.watch && o.watch.pend)) return { kind: 'pend', phase: phase, mode: mode };
++    if (o.watch && phase === 'before') return { kind: 'watch', phase: phase, mode: mode };
++    return { kind: 'add', phase: phase, mode: mode, watch: o.watch || null, op: o.watch ? 'TO_GOAL' : (phase === 'before' ? 'WATCH' : 'ADD') };
++  };
++  // 이름 아래 안내(CONFIRM_WHY.later 대체 — 팝업·상세 칸 전용, 현황판은 CONFIRM_WHY 그대로)
++  tc.gaWhy = function (s, role) {
++    if (!s) return '';
++    if (s.kind === 'pend') return '결재가 끝날 때까지 다시 요청할 수 없습니다. 진행은 머리 띠 [결재함]에서 볼 수 있습니다.';
++    if (s.kind === 'watch') return '내 관심 기관입니다(목표 기관 아님, 현황판 통계 제외).' + (tc.GA_WATCH_PREP ? ' 입찰 현황판 › 내 관심에서 [제안 사전준비]를 시작할 수 있습니다.' : '');
++    if (s.kind !== 'add') return '';
++    if (s.phase === 'before') return '아직 입찰 공고 전입니다. [목표 기관 추가]를 누르면 내 관심 기관(♥)으로 넣습니다. ' + (tc.GA_WATCH_PREP ? '관심 기관도 제안 사전준비를 할 수 있고, 현황판 통계에는 들어가지 않습니다.' : '현황판 통계에는 들어가지 않습니다.');
++    return '입찰 공고가 난 기관입니다. [목표 기관 추가]를 누르면 ' + (s.mode === 'DIRECT' ? '바로 목표 기관이 됩니다(결재 없음).' : tc.gaWho(role).title + ' 결재를 거쳐 목표 기관이 됩니다.');
++  };
++  const GA_HEART = '<svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M6 10.4 1.8 6.4A2.5 2.5 0 0 1 6 3.1a2.5 2.5 0 0 1 4.2 3.3Z"/></svg>';
++  const GA_LOCK = '<svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><rect x="2.5" y="5.5" width="7" height="5"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5"/></svg>';
++  const GA_CK = '<svg class="ck" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M2 5.5l2 2L8 3"/></svg>';
++  // 머리 줄·상세 칸의 주 자리: 단추 또는 상태 칩(할 일 없는 단추는 두지 않는다)
++  tc.gaMainHtml = function (s, o) {
++    if (!s) return '';
++    if (s.kind === 'goal') return '<span class="db-goalchip">' + GA_CK + '목표 기관</span>';
++    if (s.kind === 'pend') return '<span class="hb-pend" id="db-ga-pend">' + GA_LOCK + '목표 기관 결재 대기</span>';
++    if (s.kind === 'watch') return '<span class="db-watchchip" id="db-ga-watch">' + GA_HEART + '내 관심 기관</span>';
++    return '<button type="button" class="db-next" id="db-ga"' + (s.phase === 'after' && s.mode === 'DIRECT' ? '' : ' aria-haspopup="dialog"') +
++      ' aria-label="' + esc(str(o && o.name)) + ' 목표 기관 추가">목표 기관 추가</button>';
++  };
++  tc.gaReasonLabel = function (skip) { return '사유 ' + (skip ? '<span class="ga-opt">(선택)</span>' : '<span class="dlg-req" aria-hidden="true">*</span>'); };
++  tc.gaWarnHtml = function (who) { return '<b>결재 건너뛰기를 체크했습니다.</b> [결재 요청]을 누르면 ' + esc(who) + '이 승인하지 않아도 시스템이 바로 승인합니다. 결재함에는 \'' + tc.GA_AUTO_LABEL + '\'으로 남습니다.'; };
++  // 결재 요청 창(시안 B 2·3번): o = { name, place, role, approver(서버 이름|null), skip(체크 칸을 둘지) }
++  tc.gaDialogHtml = function (o) {
++    o = o || {};
++    const w = tc.gaWho(o.role, o.approver);
++    return '<div id="ga-dlg" class="modal-overlay" style="display:none"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="ga-t" aria-describedby="ga-s">' +
++      '<header class="dlg-bar"><h2 class="dlg-t" id="ga-t" tabindex="-1">목표 기관 결재 요청</h2></header>' +
++      '<div class="dlg-note"><p class="dlg-err" id="ga-err" role="alert"></p></div>' +
++      '<div class="dlg-body"><dl class="ga-kv"><dt>대상</dt><dd>' + esc(str(o.name)) + (o.place ? ' <small>' + esc(o.place) + '</small>' : '') + '</dd><dt>결재</dt><dd id="ga-who">' + esc(w.label) + '</dd></dl>' +
++      '<p class="ga-s" id="ga-s">승인되면 입찰 현황판 목표 표에 들어가고 팀·부서 통계에 잡힙니다.</p>' +
++      '<div class="dlg-f ga-f"><label for="ga-r" id="ga-rl">' + tc.gaReasonLabel(false) + '</label><textarea id="ga-r" rows="3" maxlength="' + tc.REASON_MAX + '" required aria-required="true"></textarea></div>' +
++      (o.skip ? '<p class="ga-hint" id="ga-h">결재 건너뛰기(시연)를 체크하면 결재 요청과 함께 시스템이 승인까지 처리합니다. 시연용 서버에서만 보입니다.</p><p class="ga-warn" id="ga-w" aria-live="polite"></p>' : '') +
++      '</div><footer class="dlg-foot">' +
++      (o.skip ? '<label class="ga-skip" id="ga-skipl"><input type="checkbox" id="ga-skip" aria-describedby="ga-h"> 결재 건너뛰기(시연)</label>' : '') +
++      '<button type="button" id="ga-cancel">취소</button><button type="button" id="ga-go" class="dlg-go">결재 요청</button></footer></div></div>';
++  };
++  // 공고 전 기관 창(시안 B 7번): 사유·체크 칸 없음. 첫 커서는 [취소].
++  tc.gaWatchDialogHtml = function (o) {
++    const nm = str(o && o.name);
++    return '<div id="gw-dlg" class="modal-overlay" style="display:none"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="gw-t" aria-describedby="gw-d">' +
++      '<header class="dlg-bar"><h2 class="dlg-t" id="gw-t" tabindex="-1">아직 입찰 공고 전인 기관입니다</h2></header>' +
++      '<div class="dlg-note"><p class="dlg-err" id="gw-err" role="alert"></p></div>' +
++      '<div class="dlg-body"><p id="gw-d">' + esc(nm) + tc.eun(nm) + ' 목표 기관 대신 내 관심 기관(♥)으로 넣습니다.</p><ul class="ga-list"><li>팀장 결재 없이 바로 들어가고, 현황판 통계(숫자·달성률)에는 잡히지 않습니다.</li>' +
++      (tc.GA_WATCH_PREP ? '<li>내 관심 기관에서도 제안 사전준비를 할 수 있습니다.</li><li>공고가 나면 시작화면에서 목표 기관으로 올릴지 묻습니다(그때 팀장 결재).</li>' : '') + '</ul></div>' +
++      '<footer class="dlg-foot"><button type="button" id="gw-cancel">취소</button><button type="button" id="gw-go" class="dlg-go">관심 기관으로 넣기</button></footer></div></div>';
++  };
++  // 사유 검사: 결재 요청은 필수, 건너뛰기 체크면 선택(있으면 길이만). 막지 않고 칸에 한 줄 안내(dlg.invalid).
++  tc.gaReasonError = function (reason, skip) {
++    const s = str(reason).trim();
++    if (!s) return skip ? '' : '사유를 적으세요.';
++    return s.length > tc.REASON_MAX ? '사유는 ' + tc.REASON_MAX + '자 이내로 적으세요.' : '';
++  };
++  // POST /bid-targets/changes 본문. o = { id, op:'ADD'|'TO_GOAL', year, watch:{no,rev}, mode, reason, skip }. 바로 반영(부장)은 사유·건너뛰기를 보내지 않는다.
++  tc.gaBody = function (o) {
++    const it = { institution_id: str(o.id), op_cd: o.op, target_year: Number(o.year) };
++    if (o.op === 'TO_GOAL') { it.target_no = o.watch.no; it.base_rev_no = o.watch.rev; }
++    const b = { items: [it] }, r = str(o.reason).trim();
++    if (r && o.mode !== 'DIRECT') b.reason = r;
++    if (o.skip && o.mode === 'APPROVAL') b.skip_approval = true;
++    return b;
++  };
++  // 응답 해석. x = { status, body }. 서버 한글 문구(detail.message)는 그대로, 영문·없음은 상태별 고정 문구.
++  tc.GA_FAIL = { 0: '서버에 연결하지 못했습니다. 서버가 켜져 있는지 확인하세요.', 401: '로그인이 필요합니다. 다시 로그인하세요.',
++    403: '목표 기관을 추가할 권한이 없습니다. 로그인 사번과 권한을 확인하세요.', 404: '서버에서 이 기관을 찾을 수 없습니다.' };
++  const GA_REFRESH = { STALE: 1, CHANGE_PENDING: 1, DUP_TARGET: 1, SLOT_PENDING: 1, APPROVAL_SKIP_OFF: 1, APPROVAL_SKIP_NOT_NEEDED: 1 };
++  function gaFail(x, what) {
++    const s = x ? Number(x.status) || 0 : 0, p = gaErr().parse(x && x.body ? x.body.detail : null), m = kor(p.message);
++    return { ok: false, status: s, code: p.code || '', refresh: has(GA_REFRESH, p.code), msg: m || tc.GA_FAIL[s] || (what + '(오류 ' + s + '). 잠시 뒤 다시 시도하세요.') };
++  }
++  tc.gaOutcome = function (x, o) {
++    o = o || {};
++    const s = x ? Number(x.status) : 0, b = x && x.body, nm = str(o.name);
++    if (!(s === 200 || s === 201) || !b) return gaFail(x, '목표 기관을 추가하지 못했습니다');
++    const st = b.request && Array.isArray(b.request.steps) && b.request.steps[0] ? b.request.steps[0] : null;
++    const w = tc.gaWho(o.role, st && st.approver_name);
++    if (b.mode === 'AUTO') return { ok: true, res: 'AUTO', msg: nm + tc.eul(nm) + ' 목표 기관에 넣었습니다. 결재: ' + w.said + ' · ' + tc.GA_AUTO_LABEL };
++    if (b.mode === 'APPROVAL') return { ok: true, res: 'APPROVAL', msg: nm + ' 목표 기관 결재를 요청했습니다. ' + w.said + '이 승인하면 목표 기관이 됩니다.' };
++    if (b.mode === 'DIRECT') return { ok: true, res: 'DIRECT', msg: nm + tc.eul(nm) + ' 목표 기관에 넣었습니다. 영업부장 권한이라 결재 없이 바로 들어갔습니다.' };
++    return { ok: false, status: s, code: '', refresh: true, msg: '요청 결과를 확인하지 못했습니다. 목록을 다시 불러왔으니 상태를 확인하세요.' };   // 모르는 mode는 성공이라 말하지 않는다
++  };
++  tc.gaWatchOutcome = function (x, o) {
++    const s = x ? Number(x.status) : 0, nm = str(o && o.name);
++    if (s === 200 || s === 201) return { ok: true, res: 'WATCH', msg: nm + tc.eul(nm) + ' 내 관심 기관(♥)에 넣었습니다. 목표 기관은 아닙니다.' };
++    const f = gaFail(x, '내 관심 기관에 넣지 못했습니다');
++    return Object.assign(f, { refresh: f.refresh || s === 409 });
++  };
++
+   if (typeof module !== 'undefined' && module.exports) module.exports = tc;
+   else root.tchange = tc;
+ })(typeof self !== 'undefined' ? self : this);
