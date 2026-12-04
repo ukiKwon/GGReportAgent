@@ -152,7 +152,7 @@ public class PrepBoardApiTest {
         MvcResult r = list(MEMBER, "scope=team", "open");
         assertEquals(200, r.getResponse().getStatus());
         JsonNode b = json(r);
-        assertEquals(28, b.path("columns").size());
+        assertEquals(29, b.path("columns").size());
         boolean hasSubmit = false;
         for (JsonNode c : b.path("columns")) {
             if ("PROPOSAL_SUBMIT".equals(c.path("col_cd").asText())) {
@@ -197,7 +197,7 @@ public class PrepBoardApiTest {
         assertTrue(row.path("assignee_names").size() == 1);
         assertFalse(row.has("board_result"));
         assertFalse(row.has("detail_cd"));
-        assertEquals(28, row.path("cells").size());
+        assertEquals(29, row.path("cells").size());
         assertEquals("ACTIVE", row.path("case_status").asText());
         assertTrue(row.path("result_cd").isNull());
         assertFalse(row.path("result_recheck").asBoolean());

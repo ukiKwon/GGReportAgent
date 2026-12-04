@@ -31,7 +31,7 @@ public class PrepStepsTest {
 
     @Test
     public void 순서는_화면_19단계와_같다() {
-        assertEquals(Arrays.asList("START", "NOTICE_CHECK", "INST_ANALYSIS", "PROFIT", "FIN_COMMITTEE", "BIZ_COMMITTEE", "BOARD",
+        assertEquals(Arrays.asList("START", "NOTICE_CHECK", "INST_ANALYSIS", "PROFIT", "FIN_COMMITTEE", "RATE_PRE", "BIZ_COMMITTEE", "BOARD",
                 "PROPOSAL", "PRESENT_DOC", "SUBMIT_DOCS", "SUBMIT_APPR", "PROPOSAL_SUBMIT", "PT",
                 "RESULT", "PRIORITY_NEGO", "AGREE_LEGAL", "CONTRACT_APPR", "AFTER_CARE", "CEREMONY"), PrepSteps.ORDER);
     }
@@ -132,7 +132,7 @@ public class PrepStepsTest {
         int[] p = PrepSteps.progress(all);
         assertEquals(2, p[0]);
         assertEquals(1, p[1]);
-        assertEquals(18, p[2]);
+        assertEquals(19, p[2]);
         assertEquals("INST_ANALYSIS", PrepSteps.firstOpen(all));
         for (String s : PrepSteps.ORDER) { all.put(s, "DONE"); }
         assertNull(PrepSteps.firstOpen(all));
@@ -308,5 +308,110 @@ public class PrepStepsTest {
         assertEquals("DONE", st("FIN_COMMITTEE", marks("FIN_COMMITTEE", "DONE"), tasks()));
         assertEquals("NA", st("FIN_COMMITTEE", marks("FIN_COMMITTEE", "NA"), tasks()));
         assertEquals("OPEN", st("BOARD", marks(), tasks()));
+    }
+
+    // ---- NEXT 145 3b 금리 승인 RATE_PRE ----
+    private static final String OLD = "2026-11-01T01:00:00.000000+00:00";
+
+    private static PrepSteps.StageIn rate(com.kbstar.kgi.ggreport.web.domain.PrepStage r, String boardState, String confirmedAt, String closedAt, int docs) {
+        PrepSteps.StageIn x = new PrepSteps.StageIn("RATE_PRE");
+        x.rev = r; x.boardState = boardState; x.confirmedAt = confirmedAt; x.boardClosedAt = closedAt; x.docCount = docs;
+        return x;
+    }
+
+    private static com.kbstar.kgi.ggreport.web.domain.PrepStage approved(String date) {
+        com.kbstar.kgi.ggreport.web.domain.PrepStage r = rev("TARGET", 0, null);
+        r.setResultCd("APPROVED"); r.setFactDate(date);
+        return r;
+    }
+
+    @Test
+    public void 금리_승인은_가격결정위원회_바로_뒤_목표일_단계이고_세_단계_끝점_대상이_아니다() {
+        assertEquals(PrepSteps.ORDER.indexOf("FIN_COMMITTEE") + 1, PrepSteps.ORDER.indexOf("RATE_PRE"));
+        assertEquals("RATE_PRE", PrepSteps.byCode("RATE_PRE"));
+        assertEquals("TARGET", PrepSteps.planKind("RATE_PRE"));
+        assertEquals(Arrays.asList("BOARD", "PROPOSAL_SUBMIT"), PrepSteps.fallback("RATE_PRE"));
+        assertEquals(false, PrepSteps.isStageStep("RATE_PRE"));
+        assertEquals("OPEN", st("RATE_PRE", marks("RATE_PRE", "DONE"), tasks()));   // 옛 4인자는 손 칸을 보지 않는다
+    }
+
+    @Test
+    public void 금리_승인_추정은_확정과_이사회_판정이_모두_구현일_전이고_이사회가_닫혔을_때만() {
+        PrepSteps.StageIn x = rate(null, "NA", OLD, OLD, 0);
+        assertEquals("NON_TARGET", PrepSteps.hold(x).cd);
+        assertEquals(true, PrepSteps.ratePreInferred(x));
+        assertEquals("NA", PrepSteps.state(x));
+        assertEquals("NA", PrepSteps.state(rate(null, "DONE", OLD, OLD, 0)));
+        String now = com.kbstar.kgi.ggreport.web.support.Times.nowIso();
+        assertEquals("P1-1 이사회 판정이 새로우면", "OPEN", PrepSteps.state(rate(null, "NA", OLD, now, 0)));
+        assertEquals("확정이 새로우면", "OPEN", PrepSteps.state(rate(null, "NA", now, OLD, 0)));
+        assertEquals("이사회 열림", "OPEN", PrepSteps.state(rate(null, "OPEN", OLD, OLD, 0)));
+        assertEquals("판정 시각 모름", "OPEN", PrepSteps.state(rate(null, "NA", OLD, null, 0)));
+        assertEquals("문서가 있으면 추정하지 않는다", "OPEN", PrepSteps.state(rate(null, "NA", OLD, OLD, 1)));
+        assertEquals("UNKNOWN", PrepSteps.hold(rate(null, "NA", OLD, now, 0)).cd);
+    }
+
+    @Test
+    public void 금리_승인_체크가_추정을_덮고_되돌리면_다시_추정() {
+        PrepSteps.StageIn x = rate(approved("2026-11-20"), "NA", OLD, OLD, 0);
+        assertEquals("TARGET", PrepSteps.hold(x).cd);
+        assertEquals(false, PrepSteps.ratePreInferred(x));
+        assertEquals("OPEN", PrepSteps.state(x));                        // 문서 없음
+        assertEquals(Arrays.asList("RESULT", "DATE", "DOC"), new java.util.ArrayList<String>(PrepSteps.sections(x).keySet()));
+        assertEquals(false, PrepSteps.sections(x).get("DOC"));
+        x.docCount = 1;
+        assertEquals("DONE", PrepSteps.state(x));
+        assertEquals(false, PrepSteps.doneStale(x));
+        x.docCount = 0;
+        x.rev = rev("UNKNOWN", 0, null);                                 // 되돌림
+        assertEquals("NA", PrepSteps.state(x));
+        assertEquals(true, PrepSteps.ratePreInferred(x));
+        x.rev = rev("NON_TARGET", 0, null);                              // 명시 대상 아님
+        assertEquals("NA", PrepSteps.state(x));
+        assertEquals(false, PrepSteps.ratePreInferred(x));
+    }
+
+    @Test
+    public void 구현일은_KST_자정이고_비교는_시각_기준이다() {
+        java.time.Instant since = PrepSteps.RATE_PRE_SINCE;
+        assertEquals(true, PrepSteps.beforeSince(com.kbstar.kgi.ggreport.web.support.Times.iso(since.minusSeconds(1))));
+        assertEquals(false, PrepSteps.beforeSince(com.kbstar.kgi.ggreport.web.support.Times.iso(since)));
+        String kst = since.atOffset(java.time.ZoneOffset.ofHours(9)).toString();
+        assertEquals(true, kst.startsWith(PrepSteps.RATE_PRE_SINCE_KST + "T00:00"));
+        assertEquals(false, PrepSteps.beforeSince(kst));
+        assertEquals(false, PrepSteps.beforeSince("2026-11-01 10:00:00"));   // 오프셋 없는 값은 모름 → 추정 안 함
+        assertEquals(false, PrepSteps.beforeSince(null));
+    }
+
+    @Test
+    public void 가장_늦은_시각은_오프셋을_맞춰_고르고_하나라도_모르면_null() {
+        assertEquals("2026-11-02T00:30:00+09:00",
+                PrepSteps.latestIso(Arrays.asList("2026-11-01T10:00:00.000000+00:00", "2026-11-02T00:30:00+09:00")));
+        assertNull(PrepSteps.latestIso(Arrays.asList(OLD, null)));
+        assertNull(PrepSteps.latestIso(Arrays.asList(OLD, "x")));
+        assertNull(PrepSteps.latestIso(java.util.Collections.<String>emptyList()));
+    }
+
+    @Test
+    public void 금리_승인용_이사회_판정은_보수적이다() {
+        Map<String, String> na = marks("BOARD_SECRETARIAT", "NA", "BOARD_AUDIT", "NA", "BOARD_COMPLIANCE", "NA");
+        assertEquals("NA", PrepSteps.boardStateForRatePre(null, na, false, false));
+        assertEquals("OPEN", PrepSteps.boardStateForRatePre(null, na, false, true));    // 자료가 있으면 대상(옛 완료 아님)
+        Map<String, String> done = marks("BOARD_SECRETARIAT", "DONE", "BOARD_AUDIT", "DONE", "BOARD_COMPLIANCE", "NA");
+        assertEquals("DONE", PrepSteps.boardStateForRatePre(null, done, true, true));
+        assertEquals("OPEN", PrepSteps.boardStateForRatePre(null, done, false, false));
+        assertEquals("NA", PrepSteps.boardStateForRatePre(rev("NON_TARGET", 0, null), done, true, true));
+        assertEquals("DONE", PrepSteps.boardStateForRatePre(rev("TARGET", 1, "LEGACY"), marks(), false, false));
+        assertEquals("OPEN", PrepSteps.boardStateForRatePre(rev("TARGET", 1, "NEXT"), marks(), false, false));   // 구획을 보지 않으므로 닫힘이라 하지 않는다
+        assertEquals("OPEN", PrepSteps.boardStateForRatePre(rev("UNKNOWN", 0, null), na, false, false));
+    }
+
+    @Test
+    public void 금리_승인을_건너뛴_옛_건은_지금_할_단계가_뒤로_가지_않는다() {
+        Map<String, String> all = new HashMap<String, String>();
+        for (String s : PrepSteps.ORDER) { all.put(s, PrepSteps.DONE); }
+        all.put("RATE_PRE", PrepSteps.NA);
+        all.put("PT", PrepSteps.OPEN);
+        assertEquals("PT", PrepSteps.firstOpen(all));
     }
 }

@@ -1921,7 +1921,7 @@ public class PrepService {
         viewer.put("is_watch_owner", watch.isOwner(me.getEmpNo(), p));   // 140 C2b — 화면이 '관심 기관 · 통계 밖'·[중단] 안내에 쓴다
         viewer.put("can_upload", assignee && taskState);   // 첨부 올리기(71) — 활성 담당자, 과제 행이 있는 상태
         m.put("viewer", viewer);
-        m.put("stages", stageSvc.stagesView(bid, p.getStateCd(), assignee));   // 143 단계 4 — FIN_COMMITTEE·BIZ_COMMITTEE·BOARD (사번 없음)
+        m.put("stages", stageSvc.stagesView(bid, p.getStateCd(), p.getConfirmedAt(), assignee));   // 143 단계 4 + 145 3b — FIN_COMMITTEE·BIZ_COMMITTEE·BOARD·RATE_PRE (사번 없음)
         return m;
     }
 

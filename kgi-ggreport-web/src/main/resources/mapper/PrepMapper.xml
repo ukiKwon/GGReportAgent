@@ -62,6 +62,14 @@
        AND NOT EXISTS (SELECT 1 FROM BID_PREP_CHECK n WHERE n.BID_CASE_ID = k.BID_CASE_ID AND n.COL_CD = k.COL_CD AND n.REV_NO &gt; k.REV_NO)
   </select>
 
+  <!-- selectStageMarksOf 의 잠금 읽기 판 — 건 잠금(selectStateForUpdate) 뒤 끝난 건 검사용(업로드) -->
+  <select id="selectStageMarksOfForUpdate" resultType="PrepBoardCheck" flushCache="true">
+    SELECT k.BID_CASE_ID, k.COL_CD, k.REV_NO, k.MARK_CD, k.MARK_DATE FROM BID_PREP_CHECK k
+     WHERE k.BID_CASE_ID = #{bidCaseId} AND k.COL_CD IN ('PROPOSAL_SUBMIT', 'RESULT', 'CEREMONY', 'AGREE_LEGAL')
+       AND NOT EXISTS (SELECT 1 FROM BID_PREP_CHECK n WHERE n.BID_CASE_ID = k.BID_CASE_ID AND n.COL_CD = k.COL_CD AND n.REV_NO &gt; k.REV_NO)
+       FOR UPDATE
+  </select>
+
   <select id="lockInstitution" resultType="string">
     SELECT INSTITUTION_ID FROM INSTITUTIONS WHERE INSTITUTION_ID = #{institutionId} FOR UPDATE
   </select>
@@ -353,6 +361,23 @@
   <select id="countValidAttachByTask" resultType="int">
     SELECT COUNT(*) FROM BID_PREP_ATTACH
      WHERE BID_CASE_ID = #{bidCaseId} AND TASK_CD = #{taskCd} AND VALID_YN = 1
+  </select>
+
+  <!-- NEXT 145 3b — 현황 표 일괄 읽기(숫자만, 파일 이름·사람 없음) -->
+  <select id="selectValidAttachCountsByTask" resultType="PrepCaseAgg" flushCache="true">
+    SELECT BID_CASE_ID, COUNT(*) AS CNT FROM BID_PREP_ATTACH
+     WHERE TASK_CD = #{taskCd} AND VALID_YN = 1
+     GROUP BY BID_CASE_ID
+  </select>
+
+  <!-- NEXT 145 3b — 금리 승인 추정용 이사회 자료 요약(자료 유무·확정 유무·확정 시각). 양쪽 방언 같은 문장. -->
+  <select id="selectBoardMatSummary" resultType="PrepCaseAgg" flushCache="true">
+    SELECT m.BID_CASE_ID, COUNT(*) AS CNT,
+           SUM(CASE WHEN m.STATUS_CD = 'CONFIRMED' THEN 1 ELSE 0 END) AS SUB_CNT,
+           MAX(CASE WHEN m.STATUS_CD = 'CONFIRMED' THEN m.CONFIRMED_AT END) AS LAST_AT
+      FROM BOARD_MATERIAL m
+    <where><if test="bidCaseId != null">m.BID_CASE_ID = #{bidCaseId}</if></where>
+     GROUP BY m.BID_CASE_ID
   </select>
 
   <select id="countRefUse" resultType="int">

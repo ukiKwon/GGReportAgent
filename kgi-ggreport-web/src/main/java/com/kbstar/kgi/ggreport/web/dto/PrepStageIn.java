@@ -15,6 +15,14 @@ public class PrepStageIn {
     private String agendaNo;      // agenda_no
     private String meetingDate;   // meeting_date(yyyy-MM-dd, 선택 — 없으면 plan 개최일)
     private Integer planBaseRev;  // plan_base_rev
+    // NEXT 145 3b — approval: choice(APPROVED|NON_TARGET|UNKNOWN)·approved_on(yyyy-MM-dd, APPROVED 일 때만)·base_rev
+    private String choice;        // choice
+    private String approvedOn;    // approved_on
+
+    public String getChoice() { return choice; }
+    public void setChoice(String v) { this.choice = v; }
+    public String getApprovedOn() { return approvedOn; }
+    public void setApprovedOn(String v) { this.approvedOn = v; }
 
     public Long getMaterialId() { return materialId; }
     public void setMaterialId(Long v) { this.materialId = v; }

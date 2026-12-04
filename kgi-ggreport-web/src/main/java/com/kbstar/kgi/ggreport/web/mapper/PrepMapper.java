@@ -6,6 +6,7 @@ import com.kbstar.kgi.ggreport.web.domain.BidPrepAttach;
 import com.kbstar.kgi.ggreport.web.domain.BidPrepLogView;
 import com.kbstar.kgi.ggreport.web.domain.BidPrepTask;
 import com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck;
+import com.kbstar.kgi.ggreport.web.domain.PrepCaseAgg;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -33,6 +34,9 @@ public interface PrepMapper {
 
     /** selectStageMarks 의 건 하나 판. */
     List<PrepBoardCheck> selectStageMarksOf(@Param("bidCaseId") String bidCaseId);
+
+    /** selectStageMarksOf 의 FOR UPDATE 판 — 건 잠금 뒤 끝난 건 판정(RATE_PRE 올리기·무효)에 쓴다. */
+    List<PrepBoardCheck> selectStageMarksOfForUpdate(@Param("bidCaseId") String bidCaseId);
 
     /** 기관 행 잠금(기관당 활성 건 1개를 직렬화). 기관이 없으면 null. */
     String lockInstitution(@Param("institutionId") String institutionId);
@@ -204,6 +208,12 @@ public interface PrepMapper {
 
     /** 그 건의 그 과제에서 무효가 아닌 첨부 수 — T4(RFP_ATTACH) 판정. */
     int countValidAttachByTask(@Param("bidCaseId") String bidCaseId, @Param("taskCd") String taskCd);
+
+    /** NEXT 145 — 그 과제의 무효 아닌 첨부 수, 건별(현황 표 일괄 읽기). cnt 만 채운다. */
+    List<PrepCaseAgg> selectValidAttachCountsByTask(@Param("taskCd") String taskCd);
+
+    /** NEXT 145 — 이사회 자료 요약, 건별(bidCaseId 가 null 이면 전 건): cnt=자료 수, subCnt=CONFIRMED 수, lastAt=CONFIRMED 자료의 CONFIRMED_AT 최댓값. */
+    List<PrepCaseAgg> selectBoardMatSummary(@Param("bidCaseId") String bidCaseId);
 
     /** 그 첨부가 이 건의 어떤 과제에서 확정본으로 지정돼 있으면 1 이상. */
     int countRefUse(@Param("bidCaseId") String bidCaseId, @Param("attachId") Long attachId);

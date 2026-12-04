@@ -4,6 +4,7 @@ import com.kbstar.kgi.ggreport.web.config.AppProperties;
 import com.kbstar.kgi.ggreport.web.domain.BidPrep;
 import com.kbstar.kgi.ggreport.web.domain.BidPrepAttach;
 import com.kbstar.kgi.ggreport.web.domain.BidPrepTask;
+import com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.dto.PrepIn;
 import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
@@ -82,9 +83,11 @@ public class PrepAttachService {
     static final String KIND_SUBMIT = "SUBMIT";
     /** 위원회 자료·결과 문서(NEXT 143 단계 4) — 재무(FIN)·사업(BIZ) 위원회 단계 자료. 업로드는 이 단계가 명시 '대상 아님'이면 409 STAGE_NON_TARGET. */
     static final String KIND_FIN_DOC = "FIN_DOC", KIND_FIN_RES = "FIN_RES", KIND_BIZ_DOC = "BIZ_DOC", KIND_BIZ_RES = "BIZ_RES";
+    /** 제시 금리 승인 문서(NEXT 145 3b) — 명시 '대상 아님'이면 409 STAGE_NON_TARGET, 끝난 건이면 409 CASE_CLOSED. 개인정보 관문(NEXT 137)은 아직 경고만(차단 없음). */
+    static final String KIND_RATE_PRE = "RATE_PRE";
     private static final java.util.Set<String> UPLOAD_KINDS = java.util.Collections.unmodifiableSet(new java.util.HashSet<>(
             java.util.Arrays.asList(TASK_T3, TASK_T4, KIND_NOTICE, KIND_BOARD_ADD, KIND_BOARD_RES,
-                    KIND_FIN_DOC, KIND_FIN_RES, KIND_BIZ_DOC, KIND_BIZ_RES)));
+                    KIND_FIN_DOC, KIND_FIN_RES, KIND_BIZ_DOC, KIND_BIZ_RES, KIND_RATE_PRE)));
     private static final Pattern STORE_KEY = Pattern.compile("[0-9a-f]{32}");
 
     private final PrepMapper mapper;
@@ -168,6 +171,9 @@ public class PrepAttachService {
             throw stateChanged();
         }
         requireRoom(bidCaseId, data.length);
+        if (KIND_RATE_PRE.equals(task)) {   // 건 잠금 뒤 — 끝난 건(탈락·협약 완료)에 문서를 올려 금리 승인 상태가 바뀌지 않게(security P2). 다른 종류는 기존 동작 그대로
+            requireRateCaseOpen(bidCaseId, "끝난 건에는 금리 승인 문서를 올릴 수 없습니다.");
+        }
         String stageStep = stageStepOf(task);   // 건 잠금 뒤 — 해당 단계의 '명시' 개정이 NON_TARGET 이면 막는다(추정 NA 는 막지 않음, 개정 없으면 기존 동작)
         if (stageStep != null && meetings.isNonTarget(bidCaseId, stageStep, true)) {
             throw coded(409, "STAGE_NON_TARGET", "대상 아님으로 정한 단계에는 자료를 올릴 수 없습니다.");
@@ -433,6 +439,9 @@ public class PrepAttachService {
         if (a.getValidYn() != 1) {
             throw stateChanged();
         }
+        if (KIND_RATE_PRE.equals(a.getTaskCd())) {   // 건 잠금 뒤 — 끝난 건의 금리 승인 문서를 무효로 해 승인 상태가 바뀌지 않게(업로드와 같은 판정, security 하)
+            requireRateCaseOpen(bidCaseId, "끝난 건의 금리 승인 문서는 삭제할 수 없습니다.");
+        }
         if (mapper.countRefUse(bidCaseId, id) > 0) {
             throw coded(409, "ATTACH_IN_USE", "확정본으로 지정된 첨부는 삭제할 수 없습니다. 먼저 확정본 지정을 해제하세요.");
         }
@@ -453,11 +462,19 @@ public class PrepAttachService {
 
     // ── 도우미 ───────────────────────────────────────────────────────────
 
+    /** 건 잠금 뒤에만 부른다 — 끝난 건(탈락·협약 완료)이면 409 CASE_CLOSED. 4칸 mark 는 잠금 읽기. */
+    private void requireRateCaseOpen(String bidCaseId, String message) {
+        Map<String, String> fm = new HashMap<String, String>();
+        for (PrepBoardCheck k : mapper.selectStageMarksOfForUpdate(bidCaseId)) { fm.put(k.getColCd(), k.getMarkCd()); }
+        if (PrepStage5.isFinal(fm)) { throw coded(409, "CASE_CLOSED", message); }
+    }
+
     /** 단계 자료 종류 → 단계 코드(그 밖은 null). */
     private static String stageStepOf(String task) {
         if (KIND_BOARD_ADD.equals(task) || KIND_BOARD_RES.equals(task)) { return PrepSteps.BOARD; }
         if (KIND_FIN_DOC.equals(task) || KIND_FIN_RES.equals(task)) { return PrepSteps.FIN_COMMITTEE; }
         if (KIND_BIZ_DOC.equals(task) || KIND_BIZ_RES.equals(task)) { return PrepSteps.BIZ_COMMITTEE; }
+        if (KIND_RATE_PRE.equals(task)) { return PrepSteps.RATE_PRE; }
         return null;
     }
 

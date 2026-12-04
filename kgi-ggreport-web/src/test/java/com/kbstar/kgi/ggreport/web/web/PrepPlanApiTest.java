@@ -445,7 +445,7 @@ public class PrepPlanApiTest {
             assertEquals(emp, 200, r.getResponse().getStatus());
             assertEquals("no-store", r.getResponse().getHeader("Cache-Control"));
             JsonNode b = json(r);
-            assertEquals(17, b.path("steps").size());   // 143 단계 2: 이사회가 적을 수 있는 단계로 들어와 16 → 17
+            assertEquals(18, b.path("steps").size());   // 143 단계 2: 이사회가 적을 수 있는 단계로 들어와 16 → 17, 145 3b 금리 승인 목표일 17 → 18
             assertTrue(b.has("board_meeting_date"));
             assertNotNull(b.path("history"));
             assertEquals(1, b.path("history").size());

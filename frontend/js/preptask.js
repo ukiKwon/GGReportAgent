@@ -45,6 +45,7 @@
     step('INST_ANALYSIS', '기관 정보 분석', 'auto', 'bid', { tasks: ['T1', 'T2'] }),
     step('PROFIT', '수익성분석', 'auto', 'bid', { tasks: ['T3'] }),
     step('FIN_COMMITTEE', '가격결정위원회(재무)', 'manual', 'bid'),
+    step('RATE_PRE', '금리 승인(영업관리부)', 'auto', 'bid'),   // NEXT 145 — 서버가 계산하는 칸(직접 체크 없음). 본문은 다음 작업
     step('BIZ_COMMITTEE', '출연금심의위원회(사업부)', 'manual', 'bid'),
     step('BOARD', '이사회 개최 준비 및 결과', 'board', 'bid', { id: 'BOARD_DOC', markLabel: '이사회', tasks: ['T5', 'T6'], subs: [sub('BOARD_SECRETARIAT', '사무국'), sub('BOARD_AUDIT', '감사·감시'), sub('BOARD_COMPLIANCE', '준법')] }),
     step('PROPOSAL', '제안서', 'proposal', 'prep'),
@@ -57,7 +58,7 @@
     step('PRIORITY_NEGO', '우선협상', 'manual', 'agree'),
     step('AGREE_LEGAL', '협약서(법률)', 'manual', 'agree'),
     step('CONTRACT_APPR', '협약체결품의', 'group', 'agree', { subs: [sub('CONTRACT_AUDIT', '감사·감시'), sub('CONTRACT_STRATEGY', '전략'), sub('CONTRACT_PROPERTY', '재산상이익'), sub('CONTRACT_BRANCH', '영업점안내')] }),
-    step('AFTER_CARE', '사후 관리', 'group', 'agree', { subs: [sub('ATM', 'ATM'), sub('KB_CARD', 'KB카드'), sub('IT_BUILD', '전산구축'), sub('VIP', 'VIP 지정'), sub('RATE_APPROVAL', '금리승인')] }),
+    step('AFTER_CARE', '사후 관리', 'group', 'agree', { subs: [sub('ATM', 'ATM'), sub('KB_CARD', 'KB카드'), sub('IT_BUILD', '전산구축'), sub('VIP', 'VIP 지정'), sub('RATE_APPROVAL', '적용 금리 확인')] }),
     step('CEREMONY', '협약식', 'manual', 'agree'),
   ];
   pt.clampIdx = function (i) {

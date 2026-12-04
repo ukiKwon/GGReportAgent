@@ -20,7 +20,7 @@ const COLUMNS = [
   col('PT', 'PT'), col('RESULT', '결과발표'), col('PRIORITY_NEGO', '우선협상'), col('AGREE_LEGAL', '협약서(법률)'),
   col('CONTRACT_AUDIT', '감사·감시', 'CONTRACT_APPR'), col('CONTRACT_STRATEGY', '전략', 'CONTRACT_APPR'),
   col('CONTRACT_PROPERTY', '재산상이익', 'CONTRACT_APPR'), col('CONTRACT_BRANCH', '영업점안내', 'CONTRACT_APPR'),
-  col('ATM', 'ATM', 'AFTER_CARE'), col('KB_CARD', 'KB카드', 'AFTER_CARE'), col('IT_BUILD', '전산구축', 'AFTER_CARE'), col('VIP', 'VIP 지정', 'AFTER_CARE'), col('RATE_APPROVAL', '금리승인', 'AFTER_CARE'), col('CEREMONY', '협약식'),
+  col('ATM', 'ATM', 'AFTER_CARE'), col('KB_CARD', 'KB카드', 'AFTER_CARE'), col('IT_BUILD', '전산구축', 'AFTER_CARE'), col('VIP', 'VIP 지정', 'AFTER_CARE'), col('RATE_APPROVAL', '적용 금리 확인', 'AFTER_CARE'), col('CEREMONY', '협약식'),
 ];
 const GROUPS = { BOARD: '이사회', SUBMIT_APPR: '제안서제출품의', CONTRACT_APPR: '협약체결품의', AFTER_CARE: '사후 관리' };
 const MARKS = [{ mark_cd: 'DONE', symbol: 'V', name: '완료' }, { mark_cd: 'IN_PROGRESS', symbol: '△', name: '진행' },
@@ -41,7 +41,7 @@ test('headModel: 27칸 → 머리 1행 17칸(묶음 4개 colspan 3·2·4·5) + 2
   assert.strictEqual(h.sub.length, 14);
   const groups = h.top.filter(function (t) { return t.type === 'group'; });
   assert.deepStrictEqual(groups.map(function (g) { return [g.label, g.span]; }), [['이사회', 3], ['제안서제출품의', 2], ['협약체결품의', 4], ['사후 관리', 5]]);
-  assert.deepStrictEqual(h.sub.map(function (s) { return s.label; }), ['사무국', '감사·감시', '준법', '감시', '재산상이익', '감사·감시', '전략', '재산상이익', '영업점안내', 'ATM', 'KB카드', '전산구축', 'VIP 지정', '금리승인']);
+  assert.deepStrictEqual(h.sub.map(function (s) { return s.label; }), ['사무국', '감사·감시', '준법', '감시', '재산상이익', '감사·감시', '전략', '재산상이익', '영업점안내', 'ATM', 'KB카드', '전산구축', 'VIP 지정', '적용 금리 확인']);
   assert.deepStrictEqual(h.sub.filter(function (s) { return s.gs; }).map(function (s) { return s.cd; }), ['BOARD_SECRETARIAT', 'SUBMIT_MONITOR', 'CONTRACT_AUDIT', 'ATM']);
   const singles = h.top.filter(function (t) { return t.type === 'single'; });
   assert.strictEqual(singles.length, 13);
