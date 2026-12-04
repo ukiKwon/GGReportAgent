@@ -30,6 +30,7 @@
 
 ### 4. 129 ① '오늘 할 일'(시작화면, 시안 C) — 세션 21(옛 79) 몫, 설계 단계
 - **지시서**: handoff/sessions/2026-12-04_79.md '다른 PC 다음 작업 지시서'. planner 범위 보고서 handoff/agents/planner/2026-12-04_*a6ea923a*.md, 설계 갱신판 backend-dev 2026-12-04_13*_a10a2012.md(없으면 다시 부른다).
+- **설계 갱신판 도착(f20e67e2)**: handoff/agents/backend-dev/2026-12-04_1331_a10a2012.md. **main P2-6 계약(보고서 4-1)**: '오늘 할 일'은 PrepSteps.states + 계산 칸(state·hold_cd 있는 칸 — RATE_PRE, FIN·BIZ를 COMPUTED로 바꾸면 자동)으로 읽는다. 이사회(BOARD)는 칸이 3개라 계산 칸이 없으니 main이 `PrepStageService.stageStates(List<BidPrep>, checks) → bid → {FIN_COMMITTEE|BIZ_COMMITTEE|BOARD → {state, hold_cd}}` 같은 함수 하나를 P2-6 커밋에 내고 이름을 21에 알린다(지시서 [P2-6] 자리 한 줄만 맞춤) + parity json에 단계 기록 경로 사례. ② 팀원 /me/home-view·/me/today-tasks 적용은 P2-6 커밋 뒤, DB 변경 없음, PrepBoardService만(list 본체 build(me, ended, scope, withSteps, withWatch) 분리·관심 건은 SCOPE_MINE에서 selectWatchList). **4b C3'가 selectWatchList나 PrepBoardService의 140 C2 이중 방어 줄을 바꾸면 21에 알린다.**
 - **순서**: 위 3번 qa P2-6(진행률) 먼저 → 설계 갱신판 → security → 적용. PrepBoardService·PrepSteps·parity json을 만지므로 다른 세션과 겹침 확인.
 - **기록 정리**: 장부에 12-01·12-02 129 ① 답 누락(세션 기록에만), 시작화면.md 29~30행이 시안 C와 충돌(갱신안 planner 보고서 8절), 랜딩 92b9389c 규칙집 반영 확인.
 
