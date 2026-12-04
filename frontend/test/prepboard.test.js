@@ -24,7 +24,7 @@ const COLUMNS = [
 ];
 const GROUPS = { BOARD: '이사회', SUBMIT_APPR: '제안서제출품의', CONTRACT_APPR: '협약체결품의', AFTER_CARE: '사후 관리' };
 const MARKS = [{ mark_cd: 'DONE', symbol: 'V', name: '완료' }, { mark_cd: 'IN_PROGRESS', symbol: '△', name: '진행' },
-               { mark_cd: 'NA', symbol: '-', name: '대상 아님' }, { mark_cd: 'NONE', symbol: '', name: '시작 전' }];
+               { mark_cd: 'NA', symbol: '-', name: '비대상' }, { mark_cd: 'NONE', symbol: '', name: '시작 전' }];
 const infos = pb.colInfos(COLUMNS, GROUPS);
 function infoOf(cd) { return infos.filter(function (i) { return i.cd === cd; })[0]; }
 
@@ -361,7 +361,7 @@ test('saveError: 409 원인별(STALE_CHECK·STATE_CHANGED·NOT_MANUAL)·403·400
 test('saveOk: 조사(을/를, 로/으로)를 받침에 맞춘다', function () {
   assert.strictEqual(pb.saveOk('이사회 › 사무국', '완료'), '이사회 › 사무국을 완료로 저장했습니다.');
   assert.strictEqual(pb.saveOk('PT', '진행'), 'PT을 진행으로 저장했습니다.');   // 한글이 아닌 끝 글자는 첫째 값(을) — prep.josa 규칙
-  assert.strictEqual(pb.saveOk('결과발표', '대상 아님'), '결과발표를 대상 아님으로 저장했습니다.');
+  assert.strictEqual(pb.saveOk('결과발표', '비대상'), '결과발표를 비대상으로 저장했습니다.');
   assert.strictEqual(pb.saveOk('우선협상', '시작 전'), '우선협상을 시작 전으로 저장했습니다.');
   assert.strictEqual(pb.ro('완료'), '로'); assert.strictEqual(pb.ro('서울'), '로'); assert.strictEqual(pb.ro('진행'), '으로'); assert.strictEqual(pb.ro(''), '로');
 });
@@ -465,7 +465,7 @@ test('menuHtml: 4가지 값(키 1~4)·현재 값 aria-checked·마지막 체크 
 
 test('legendHtml: 완료·진행·대상 아님·시작 전 + 자동·날짜 안내(글자 아이콘 없음)', function () {
   const l = pb.legendHtml();
-  ['완료', '진행', '대상 아님', '시작 전', '머리에 \'자동\'이 붙은 칸은 시스템이 채웁니다', '체크한 날은 저장한 날로 자동 기록됩니다'].forEach(function (s) { assert.ok(l.indexOf(s) > 0, s); });
+  ['완료', '진행', '비대상', '시작 전', '머리에 \'자동\'이 붙은 칸은 시스템이 채웁니다', '체크한 날은 저장한 날로 자동 기록됩니다'].forEach(function (s) { assert.ok(l.indexOf(s) > 0, s); });
   assert.strictEqual((l.match(/<svg /g) || []).length, 3);
 });
 
@@ -516,7 +516,7 @@ const COLUMNS28 = COLUMNS.slice(0, 13).concat([col('PROPOSAL_SUBMIT', '제안서
   return Object.assign({}, c, { marks: c.col_cd === 'RESULT' ? ['WON', 'LOST', 'NA', 'NONE'] : ['DONE', 'IN_PROGRESS', 'NA', 'NONE'] });
 });
 const RES_MARKS = [{ mark_cd: 'WON', symbol: null, name: '선정' }, { mark_cd: 'LOST', symbol: null, name: '탈락' },
-                   { mark_cd: 'NA', symbol: '-', name: '대상 아님' }, { mark_cd: 'NONE', symbol: '', name: '시작 전' }];
+                   { mark_cd: 'NA', symbol: '-', name: '비대상' }, { mark_cd: 'NONE', symbol: '', name: '시작 전' }];
 const infos28 = pb.colInfos(COLUMNS28, GROUPS);
 function info28(cd) { return infos28.filter(function (i) { return i.cd === cd; })[0]; }
 function menuOrder(h) { return (h.match(/data-mk="([A-Z_]+)"/g) || []).map(function (s) { return s.replace(/data-mk="|"/g, ''); }); }

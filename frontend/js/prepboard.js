@@ -26,7 +26,7 @@
     return !!row && !row.ended && pb.PRE_OPEN_STATES.indexOf(str(row.state_cd)) >= 0;
   };
   // WON·LOST = 결과발표(RESULT) 칸 전용 값(NEXT 125 S3a, 서버 067 코드표 '선정'·'탈락')
-  const MARK_NAMES = { DONE: '완료', IN_PROGRESS: '진행', NA: '대상 아님', NONE: '시작 전', WON: '선정', LOST: '탈락' };
+  const MARK_NAMES = { DONE: '완료', IN_PROGRESS: '진행', NA: '비대상', NONE: '시작 전', WON: '선정', LOST: '탈락' };
   const RESULT_ONLY = ['WON', 'LOST'];
 
   // ── 문구 (규격 5-1) ───────────────────────────────────────────────
@@ -403,7 +403,7 @@
 
   // ── 마크업 ───────────────────────────────────────────────────────
   pb.legendHtml = function (hasPre) {
-    return '<span class="pb-lh">표시</span><span>' + pb.glyphSvg('done') + '완료</span><span>' + pb.glyphSvg('prog') + '진행</span><span>' + pb.glyphSvg('na') + '대상 아님</span>' +
+    return '<span class="pb-lh">표시</span><span>' + pb.glyphSvg('done') + '완료</span><span>' + pb.glyphSvg('prog') + '진행</span><span>' + pb.glyphSvg('na') + '비대상</span>' +
       '<span><i class="sw0"></i>시작 전</span><span>머리에 \'자동\'이 붙은 칸은 시스템이 채웁니다</span><span>체크한 날은 저장한 날로 자동 기록됩니다</span>' +
       (hasPre ? '<span><i class="sw-pre"></i>' + esc(T.legendPre) + '</span>' : '');
   };

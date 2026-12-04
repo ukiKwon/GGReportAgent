@@ -405,7 +405,9 @@ test('filesHtml: 검사 칸·확정본 배지·무효 파일 접기·빈 상태�
   // 올린 본인이 올린 확정 아닌 행에는 [삭제] 단추(이름 '삭제', 읽는 이름에 파일 이름)
   const mine = prep.filesHtml({ rows: [Object.assign({}, rows[1], { uploaded_by: { emp_no: ME, name: '김영업' } })], viewer: { is_assignee: true }, meEmp: ME });
   assert.ok(/data-act="void-open" data-attach="2" aria-label="'스캔\.pdf' 삭제">삭제<\/button>/.test(mine));
-  assert.ok(prep.filesHtml({ rows: [], viewer: {}, meEmp: ME }).indexOf('아직 올린 파일이 없습니다') > 0);
+  const emptyT = prep.filesHtml({ rows: [], viewer: {}, meEmp: ME });
+  assert.ok(emptyT.indexOf('아직 올린 파일이 없습니다') < 0 && emptyT.indexOf('<th scope="col">파일명</th>') > 0 && emptyT.indexOf('<tr class="tb-empty"><td><span class="sr-only">비어 있음</span></td>') > 0, '빈 표도 머리 줄 + 빈 행 1줄(J17)');
+  assert.strictEqual((emptyT.match(/<tr class="tb-empty"/g) || []).length, 1);
   assert.strictEqual(prep.filesHtml({ rows: [], viewer: { can_upload: false }, meEmp: ME }).indexOf('data-act="upload"'), -1);
   const up = prep.filesHtml({ rows: [], viewer: { can_upload: true }, meEmp: ME, uploading: true });
   assert.ok(up.indexOf('aria-disabled="true"') > 0 && up.indexOf('올리는 중…') > 0 && up.indexOf('role="status"') > 0);

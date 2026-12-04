@@ -55,7 +55,7 @@
   h1, h2, h3, h4 { font-family:var(--font-display); }
   .bd-w-title, .lg-brand, .lg-rows .lg-name, .lg-cards .lg-cname, .wf-cards-title, .tm-title, .ts-step-title, #ad-head, .dlg-t, .isf-title, .rk-gn, .hb-eh, .nav-cat { font-family:var(--font-display); }
   .bd-m-return h3, .mn h4, .db-sub-h h4, .hb-rec h4, .bs-auto h3, .rs-rm-h h3,
-  .bs-draft h3, .ad-sub, .ts-sec-h, .ts-doc-h, .dc-h, #dg-memo-h,
+  .bs-draft h3, .ad-sub, .ts-sec-h, .ts-acc-h, .ts-doc-h, .dc-h, #dg-memo-h,
   .db-rec h3 small, #ad-head .dg-hint, .isf-title .isf-bid, .dg-bucket h4 span { font-family:var(--font-text); }
 
   /* 공통 컨트롤 — 부드러운 라운드, 200ms 전이, 눌림 피드백 */
@@ -1728,6 +1728,38 @@
   .ts-doc-y th { width:auto; } .ts-doc .m { font-family:var(--mono); text-align:right; vertical-align:middle; }   /* MMDA 연평잔·자금수익 = 금액 열이라 오른쪽 유지(preptask.js:538) */
   .ts-doc-h { margin:8px 0 4px; font-size:14px; font-weight:700; color:var(--muted); }
   .ts-cell { display:inline-flex; align-items:center; justify-content:center; min-width:108px; gap:4px; }
+  /* 5·6·7단계(NEXT 143 단계 5) — 3값 선택은 공고 상태 기록 .db-rec-seg와 같은 모양(16% 틴트, 채우지 않음) */
+  .ts-seg { display:inline-flex; flex-wrap:nowrap; gap:2px; padding:3px; background:var(--bg); border:1px solid var(--line); border-radius:var(--r-lg); }
+  .ts-seg label { position:relative; display:inline-flex; align-items:center; min-height:32px; padding:0 12px; border-radius:var(--r); font-size:15px; color:var(--muted); cursor:pointer; }
+  .ts-seg input { position:absolute; inset:0; margin:0; opacity:0; cursor:pointer; }
+  .ts-seg label:has(input:checked) { background:color-mix(in srgb, var(--accent-color) 16%, transparent); color:var(--fg); font-weight:700; }
+  .ts-seg label:has(input:focus-visible) { outline:2px solid var(--accent-color); outline-offset:2px; }
+  .ts-seg label:has(input:disabled) { opacity:.55; cursor:not-allowed; }
+  .ts-seg[aria-busy="true"] { opacity:.55; }
+  .ts-hold-l { font-size:14px; color:var(--muted); }
+  .ts-secs { display:flex; flex-direction:column; gap:6px; }
+  .ts-acc { border:1px solid var(--line); border-radius:var(--r); background:var(--panel); }
+  .ts-acc.is-open { border-color:var(--line-strong); }
+  .ts-acc-h { margin:0; }
+  .ts-acc-h > button, .ts-acc-h > .ts-acc-hd { display:grid; grid-template-columns:14px 18px minmax(0,1fr) auto; align-items:center; gap:8px; width:100%; min-height:36px; padding:6px 10px;
+    font:inherit; font-size:15px; font-weight:600; text-align:left; color:var(--fg); background:var(--panel2); border:0; border-radius:var(--r); cursor:pointer; white-space:normal; }
+  .ts-acc.is-open .ts-acc-h > button { background:var(--panel); font-weight:700; border-bottom:1px solid var(--line); border-radius:var(--r) var(--r) 0 0; }
+  .ts-acc-h > button:focus-visible { outline:2px solid var(--accent-color); outline-offset:-2px; }
+  .ts-acc.is-none { border-style:dashed; background:var(--panel2); }
+  .ts-acc.is-none .ts-acc-hd { font-weight:400; color:var(--muted); cursor:default; }
+  .ts-acc-n { font:400 14px var(--mono); color:var(--muted); }
+  .ts-acc-sum { display:inline-flex; align-items:center; gap:4px; min-width:0; overflow-wrap:anywhere; font-size:14px; font-weight:400; color:var(--muted); text-align:right; }
+  .ts-acc-b { display:flex; flex-direction:column; gap:10px; padding:10px 12px 12px; }
+  .ts-acc-b[hidden] { display:none; }
+  .ts-opt { margin-left:6px; padding:0 6px; font-size:14px; font-weight:400; color:var(--muted); border:1px dashed var(--line-strong); border-radius:var(--r); }
+  .ts-chev { width:12px; height:12px; fill:none; stroke:currentColor; stroke-width:1.6; transition:transform .15s; }
+  .ts-acc-h > button[aria-expanded="true"] .ts-chev { transform:rotate(90deg); }
+  .ts-next { border-top:1px dashed var(--line); padding-top:8px; }
+  .ts-preview { margin:0; padding-left:22px; font-size:14px; color:var(--muted); columns:2; column-gap:24px; }
+  .ts-form.is-row > :first-child { min-width:7em; }
+  .ts-form .chk { display:inline-flex; align-items:center; gap:4px; }
+  .ts-form .ts-lbl { color:var(--muted); font-size:14px; }
+  @media (prefers-reduced-motion:reduce) { .ts-chev { transition:none; } }
   /* 제출서류 단계(SUBMIT_DOCS, NEXT 133 · 사용자 11-29·12-01 시안 C + D2). 동작 칸 없음 · 줄 두 번 누르기 = 수정 창. 새 변수 0, 새 색 0 (design-reviewer 2026-12-03_0018_a90671f8 6-3) */
   .ts-sec.sd { gap:12px; padding-top:16px; }
   .sd-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; }
@@ -4691,7 +4723,7 @@ review, the verdict, and DESIGN.md
         <div class="ld-sec-head ld-flow-head">
           <h2 id="ld-flow-h" tabindex="-1" class="ld-reveal-t">공고 확인부터 협약식까지</h2>
           <p class="ld-lede ld-reveal-t">기관마다 준비 단계를 '제안 준비 현황' 표의 칸으로 기록합니다. 일부 칸은 시스템이 자동으로 표시하고, 나머지 칸은 담당 영업이 체크합니다. 아래 화면 그림은 지금 쓰는 화면을 가상 자료로 다시 그린 예시입니다.</p>
-          <p class="ld-legend"><span class="ld-kind">자동</span> 시스템이 기록 <span class="ld-kind">공고</span> 공고 판정을 그대로 가져옴 <span class="ld-kind">체크</span> 담당자가 완료·진행·대상 아님을 표시</p>
+          <p class="ld-legend"><span class="ld-kind">자동</span> 시스템이 기록 <span class="ld-kind">공고</span> 공고 판정을 그대로 가져옴 <span class="ld-kind">체크</span> 담당자가 완료·진행·비대상을 표시</p>
         </div>
 
         <div class="ld-flow-grid">
@@ -4812,7 +4844,7 @@ review, the verdict, and DESIGN.md
                     <p class="ld-pb-leg">
                       <span><svg class="ld-g is-done" viewBox="0 0 12 12"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg>완료</span>
                       <span><svg class="ld-g is-prog" viewBox="0 0 12 12"><path d="M6 2.3 10.2 9.6H1.8Z"/></svg>진행</span>
-                      <span><svg class="ld-g is-na" viewBox="0 0 12 12"><path d="M3 6h6"/></svg>대상 아님</span>
+                      <span><svg class="ld-g is-na" viewBox="0 0 12 12"><path d="M3 6h6"/></svg>비대상</span>
                       <span><i class="ld-pb-sw0"></i>시작 전</span>
                       <span>체크한 날은 저장한 날로 자동 기록됩니다</span>
                     </p>
@@ -4848,14 +4880,14 @@ review, the verdict, and DESIGN.md
                       <div class="ld-pb-mh"><b>PT — 가나시청</b><span>아직 체크하지 않았습니다.</span></div>
                       <span class="ld-pb-mi is-pick"><svg class="ld-g is-done" viewBox="0 0 12 12"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg>완료<span class="ld-pb-k">1</span></span>
                       <span class="ld-pb-mi"><svg class="ld-g is-prog" viewBox="0 0 12 12"><path d="M6 2.3 10.2 9.6H1.8Z"/></svg>진행<span class="ld-pb-k">2</span></span>
-                      <span class="ld-pb-mi"><svg class="ld-g is-na" viewBox="0 0 12 12"><path d="M3 6h6"/></svg>대상 아님<span class="ld-pb-k">3</span></span>
+                      <span class="ld-pb-mi"><svg class="ld-g is-na" viewBox="0 0 12 12"><path d="M3 6h6"/></svg>비대상<span class="ld-pb-k">3</span></span>
                       <span class="ld-pb-mi"><i class="ld-pb-g0"></i>시작 전(빈칸)<span class="ld-pb-k">4</span></span>
                     </div>
                     <div class="ld-pb-menu m2" data-in="mo2" data-out="sv2">
                       <div class="ld-pb-mh"><b>결과발표 — 가나시청</b><span>아직 체크하지 않았습니다.</span></div>
                       <span class="ld-pb-mi"><svg class="ld-g is-done" viewBox="0 0 12 12"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg>완료<span class="ld-pb-k">1</span></span>
                       <span class="ld-pb-mi is-pick"><svg class="ld-g is-prog" viewBox="0 0 12 12"><path d="M6 2.3 10.2 9.6H1.8Z"/></svg>진행<span class="ld-pb-k">2</span></span>
-                      <span class="ld-pb-mi"><svg class="ld-g is-na" viewBox="0 0 12 12"><path d="M3 6h6"/></svg>대상 아님<span class="ld-pb-k">3</span></span>
+                      <span class="ld-pb-mi"><svg class="ld-g is-na" viewBox="0 0 12 12"><path d="M3 6h6"/></svg>비대상<span class="ld-pb-k">3</span></span>
                       <span class="ld-pb-mi"><i class="ld-pb-g0"></i>시작 전(빈칸)<span class="ld-pb-k">4</span></span>
                     </div>
                     <span class="ld-ptr"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M2 1.5V14.5L5.4 11.4 7.7 16.5 10 15.5 7.7 10.4H12.5Z" fill="#1e2124" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/></svg></span>
