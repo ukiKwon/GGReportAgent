@@ -397,7 +397,8 @@
   // kinds = { goal, watch }(없으면 '고른 기관 n곳'), off = 이 화면 밖에 고른 줄 수(규격 6-1)
   // note = 일반색 알림(경고 아님) — 저장 전 구분 바뀜 건수 — msg(한도 경고 .lim)가 있으면 msg가 이긴다.
   tc.autoPickNote = function (n, what) { return (str(what) || '구분') + ' 바뀜 ' + Number(n) + '곳 — [수정하기]로 저장'; };   // 저장 전 대기 건수(사용자 11-25)
-  tc.selStatusHtml = function (n, msg, kinds, off, note) {
+  // warn = true면 note를 주황 틀 상자(.note.warn)로 그린다(옮길 수 없는 이유 — 사용자 12-06). sr 문장에는 한 번만 들어간다.
+  tc.selStatusHtml = function (n, msg, kinds, off, note, warn) {
     n = Number(n); off = Number(off) || 0;
     const g = kinds ? Number(kinds.goal) || 0 : 0, w = kinds ? Number(kinds.watch) || 0 : 0;
     const lab = g && w || !kinds ? '기관' : (w ? '관심 기관' : '목표 기관');
@@ -405,7 +406,7 @@
     const nt = !msg && note ? str(note) : '';
     const sr = msg ? msg : (nt ? nt + '. ' : '') + (kinds ? lab + ' ' + n + '곳 고름' + mix + (off > 0 ? ', 이 화면 밖 ' + off + '곳 포함' : '') : n + '곳 고름');
     return '<span class="sr-only">' + esc(sr) + '</span><span aria-hidden="true">고른 ' + lab + ' <b>' + n + '</b>곳' + mix + (off > 0 ? ' · 이 화면 밖 ' + off + '곳' : '') + '</span>' +
-      (msg ? '<span class="lim" aria-hidden="true">' + esc(msg) + '</span>' : '') + (nt ? '<span class="note" aria-hidden="true">' + esc(nt) + '</span>' : '');
+      (msg ? '<span class="lim" aria-hidden="true">' + esc(msg) + '</span>' : '') + (nt ? '<span class="note' + (warn ? ' warn' : '') + '" aria-hidden="true">' + esc(nt) + '</span>' : '');
   };
   // 결재 중인 줄의 구분 칸: 쓰기 자격자는 눌러 보는 칩(버튼), 그 밖은 글자 칩(span). 구분 이름은 title·sr로만
   tc.pendCellHtml = function (r, o) {
@@ -525,8 +526,15 @@
   };
   // 관심 탭 띠 [목표 기관으로](사용자 12-06): 보낼 줄 = 고른 관심 줄 중 옮길 시기(moveYear>0)이고 결재 중 아닌 줄. 나머지 관심 줄은 skip(띠 note가 수·이유를 말한다). 목표 줄은 이 탭의 대상이 아니라 무시한다. c = { hasMode, y0(올해) }
   // 연도 범위 y0~y1: y1을 안 주면 y0+2(옛 호출). 화면은 서버가 준 선택 가능 연도의 최소~최대를 넘긴다(qa 12-06 P3-3)
-  tc.TOGOAL_NONE = function (y0, y1) { return '고른 관심 기관 중 목표로 옮길 수 있는 곳이 없습니다. 다음 협약 종료가 ' + y0 + '~' + (y1 > 0 ? Number(y1) : Number(y0) + 2) + '년인 기관만 옮깁니다.'; };
-  tc.TOGOAL_NOTE = function (k, y0, y1) { return '옮길 시기 아님 ' + Number(k) + '곳 — 다음 협약 종료가 ' + y0 + '~' + (y1 > 0 ? Number(y1) : Number(y0) + 2) + '년인 곳만 목표로 옮깁니다'; };
+  // 사용자 12-06 재요청: 옮길 수 없는 이유를 먼저, 업무 말로. 꺼진 단추의 이유(title·sr·상태 줄)와 띠의 주황 상자(note)가 같은 뜻을 다른 자리에서 말한다
+  tc.TOGOAL_NONE = function (y0, y1) { return '고른 관심 기관은 지금 목표로 옮길 수 없습니다. 다음 협약 종료가 ' + y0 + '~' + (y1 > 0 ? Number(y1) : Number(y0) + 2) + '년인 기관만 옮길 수 있습니다.'; };
+  // k = 옮길 수 없는 곳 수, n = 고른 관심 기관 수(주면 일부만인 경우를 구분: 나머지 n-k곳만 옮겨진다)
+  tc.TOGOAL_NOTE = function (k, y0, y1, n) {
+    k = Number(k); n = Number(n) || 0;
+    const rng = y0 + '~' + (y1 > 0 ? Number(y1) : Number(y0) + 2) + '년인 기관만 [목표 기관으로]를 쓸 수 있습니다.';
+    if (n > k) return '고른 ' + n + '곳 중 ' + k + '곳은 목표로 옮길 수 없습니다. 다음 협약 종료가 ' + rng + ' 나머지 ' + (n - k) + '곳만 옮겨집니다.';
+    return '고른 ' + k + '곳은 목표로 옮길 수 없습니다. 다음 협약 종료가 ' + rng;
+  };
   tc.toGoalBulkState = function (s, c) {
     c = c || {};
     const send = [], skip = [];

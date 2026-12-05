@@ -3000,8 +3000,9 @@
     const wt = gs.tab === 'watch';   // 관심 탭 띠: 구분 대기 알림은 [수정하기]가 없어 뺀다(관심 구분은 바로 저장), 대신 옮길 시기 아닌 줄의 수·이유(사용자 12-06)
     const dn = wt ? 0 : tc.draftCount(gs.draft, gs.sel);   // 저장 전 구분 바뀜 곳 수 — 있으면 일반색 알림으로 띠에 늘 보인다(저장하거나 되돌리면 사라진다)
     let note = dn > 0 ? tc.autoPickNote(dn, tc.draftWhat(gs.draft, gs.sel)) : gs.selNote;
-    if (wt && !note) { const tg = togNow(); if (tg.skip.length) { const sp = yearSpan(); note = tc.TOGOAL_NOTE(tg.skip.length, sp.y0, sp.y1); } }
-    const h = tc.selStatusHtml(n, gs.selMsg, kinds, off, note);
+    let warn = false;   // 옮길 수 없는 이유는 일반 알림이 아니라 주황 틀 상자로(사용자 12-06)
+    if (wt && !note) { const tg = togNow(); if (tg.skip.length) { const sp = yearSpan(); note = tc.TOGOAL_NOTE(tg.skip.length, sp.y0, sp.y1, tg.skip.length + tg.send.length); warn = true; } }
+    const h = tc.selStatusHtml(n, gs.selMsg, kinds, off, note, warn);
     if (stEl && stEl.hbH !== h) { stEl.innerHTML = h; stEl.hbH = h; }
     paintBulk();   // [수정하기]·[삭제하기] 켜짐·꺼진 이유(사용자 11-25 재요청)
   }

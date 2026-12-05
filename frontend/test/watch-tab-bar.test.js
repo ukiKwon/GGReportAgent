@@ -24,8 +24,8 @@ test('관심 탭 띠 판정은 지금 탭(관심) 줄만 본다 — 목표 줄�
 });
 
 test('띠 note: 옮길 시기 아닌 줄 수와 이유 문장(올해~올해+2년)', function () {
-  assert.strictEqual(tc.TOGOAL_NOTE(1, 2026), '옮길 시기 아님 1곳 — 다음 협약 종료가 2026~2028년인 곳만 목표로 옮깁니다');
-  assert.strictEqual(tc.TOGOAL_NONE(2027), '고른 관심 기관 중 목표로 옮길 수 있는 곳이 없습니다. 다음 협약 종료가 2027~2029년인 기관만 옮깁니다.');
+  assert.strictEqual(tc.TOGOAL_NOTE(1, 2026), '고른 1곳은 목표로 옮길 수 없습니다. 다음 협약 종료가 2026~2028년인 기관만 [목표 기관으로]를 쓸 수 있습니다.');
+  assert.strictEqual(tc.TOGOAL_NONE(2027), '고른 관심 기관은 지금 목표로 옮길 수 없습니다. 다음 협약 종료가 2027~2029년인 기관만 옮길 수 있습니다.');
 });
 
 test('배선: 탭별 띠 단추 hidden — 관심 탭은 목표 기관으로·관심 기관에서 제외만, 목표 탭은 기존 셋만', function () {
@@ -49,8 +49,8 @@ function fake(id) {
 }
 
 test('연도 범위 문구: 옮길 시기 문장은 연도 목록의 최소~최대를 쓴다(y1이 없으면 y0+2)', function () {
-  assert.strictEqual(tc.TOGOAL_NOTE(1, 2026, 2027), '옮길 시기 아님 1곳 — 다음 협약 종료가 2026~2027년인 곳만 목표로 옮깁니다');
-  assert.strictEqual(tc.TOGOAL_NONE(2026, 2029), '고른 관심 기관 중 목표로 옮길 수 있는 곳이 없습니다. 다음 협약 종료가 2026~2029년인 기관만 옮깁니다.');
+  assert.strictEqual(tc.TOGOAL_NOTE(1, 2026, 2027), '고른 1곳은 목표로 옮길 수 없습니다. 다음 협약 종료가 2026~2027년인 기관만 [목표 기관으로]를 쓸 수 있습니다.');
+  assert.strictEqual(tc.TOGOAL_NONE(2026, 2029), '고른 관심 기관은 지금 목표로 옮길 수 없습니다. 다음 협약 종료가 2026~2029년인 기관만 옮길 수 있습니다.');
   const none = tc.toGoalBulkState(sel([W('B')]), { hasMode: true, y0: 2026, y1: 2027 });
   assert.strictEqual(none.on, false);
   assert.ok(none.why.indexOf('2026~2027년') > 0);

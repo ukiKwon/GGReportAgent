@@ -346,8 +346,11 @@ test('메모 입구 제거(사용자 11-25): 단추·클릭 분기·감싸기 CS
 
 test('CSS: 띠 단추·꺼짐 모양·확인 상자 질문 줄·팝업 보조 단추, 새 그림자·opacity 없음', function () {
   assert.ok(/\.hb-selbar #hb-seldel \{[^}]*border:1px solid var\(--line-strong\)/.test(CSS));
-  assert.ok(/\.hb-selbar #hb-seledit\[aria-disabled="true"\], \.hb-selbar #hb-seldel\[aria-disabled="true"\] \{[^}]*color:var\(--muted\)[^}]*border-color:var\(--line\)/.test(CSS));
-  assert.ok(/\.hb-selbar #hb-seltow, \.hb-selbar #hb-seltog, \.hb-selbar #hb-selunw \{[^}]*border:1px solid var\(--line-strong\)/.test(CSS) && /\.hb-selbar #hb-seltog\[aria-disabled="true"\], \.hb-selbar #hb-selunw\[aria-disabled="true"\] \{[^}]*color:var\(--muted\)/.test(CSS));
+  // 꺼진 단추 다섯은 한 묶음: 회색 바탕·muted 글자·점선·금지 커서, hover 변화 없음(사용자 12-06)
+  assert.ok(/\.hb-selbar #hb-seledit\[aria-disabled="true"\], \.hb-selbar #hb-seltow\[aria-disabled="true"\], \.hb-selbar #hb-seldel\[aria-disabled="true"\], \.hb-selbar #hb-seltog\[aria-disabled="true"\], \.hb-selbar #hb-selunw\[aria-disabled="true"\] \{ background:var\(--panel2\); color:var\(--muted\); border:1px dashed var\(--line\); cursor:not-allowed; \}/.test(CSS));
+  assert.ok(/\[aria-disabled="true"\]:hover \{ background:var\(--panel2\); border:1px dashed var\(--line\); \}/.test(CSS));
+  assert.ok(/\.hb-selbar \.note\.warn \{[^}]*var\(--orange\) 72%[^}]*border:1px solid var\(--orange\)[^}]*padding:8px 12px/.test(CSS) || /\.hb-selbar \.note\.warn \{[^}]*padding:8px 12px[^}]*var\(--orange\) 72%[^}]*border:1px solid var\(--orange\)/.test(CSS));
+  assert.ok(/\.hb-selbar #hb-seltow, \.hb-selbar #hb-seltog, \.hb-selbar #hb-selunw \{[^}]*border:1px solid var\(--line-strong\)/.test(CSS));
   assert.ok(/#tc-bd \.dlg-body > p \{[^}]*line-height:1\.5/.test(CSS) && CSS.indexOf('#tc-bd .dlg-ferr:empty { display:none; }') > 0);
   assert.ok(/\.dm-btns \.dm-sub \{ height:32px; padding:0 12px; font-size:14px; \}/.test(CSS));
   assert.ok(CSS.indexOf('.dm-btns #dm-towatch:not(:first-child), .dm-btns .dm-pend:not(:first-child) { margin-left:8px; }') > 0 && CSS.indexOf('.dm-btns .dm-pend { flex:none; white-space:nowrap; }') > 0);

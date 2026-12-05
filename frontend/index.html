@@ -2742,25 +2742,25 @@
   button.hb-pend { cursor:pointer; }
   button.hb-pend:hover { background:color-mix(in srgb, var(--blue) 18%, transparent); border-color:var(--blue); text-decoration:underline; }   /* 공통 button:hover(회색)에 지지 않게 */
   /* 고른 기관 띠만 위쪽 그림자 1개·등장 띠 .36s(처음 200ms 예외 → 사용자 11-27 '부드럽게' 승인으로 늘림, design-reviewer 11-24 1819 4번). 감소 설정이면 움직임 끔 */
-  .hb-selbar { position:relative; z-index:1; flex:none; display:flex; align-items:center; gap:8px; min-height:72px; padding:0 16px; font-size:14px; background:color-mix(in srgb, var(--accent-color) 12%, var(--panel)); border-top:2px solid var(--accent-color); box-shadow:0 -6px 16px -6px rgba(19,20,22,.28); }
+  .hb-selbar { position:relative; z-index:1; flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-height:72px; padding:8px 16px; font-size:14px; background:color-mix(in srgb, var(--accent-color) 12%, var(--panel)); border-top:2px solid var(--accent-color); box-shadow:0 -6px 16px -6px rgba(19,20,22,.28); }
   .hb-selbar[hidden] { display:none; }
   .hb-selbar:not([hidden]) { animation:hbSelIn .36s cubic-bezier(.22,1,.36,1) backwards; }
   @keyframes hbSelIn { from { min-height:0; max-height:0; overflow:hidden; transform:translateY(24px); } to { min-height:72px; max-height:72px; overflow:hidden; transform:none; } }   /* opacity 없이 올라오기만(현황판 CSS 블록 opacity 금지 규칙) */
   @media (prefers-reduced-motion:reduce) { .hb-selbar:not([hidden]) { animation:none; } }
-  .hb-selbar .n { display:inline-flex; align-items:center; gap:10px; color:var(--fg); font-weight:700; }
+  .hb-selbar .n { display:inline-flex; flex-wrap:wrap; align-items:center; gap:8px 10px; color:var(--fg); font-weight:700; }
   .hb-selbar .n b { font:700 14px var(--mono); }
   .hb-selbar .lim { color:var(--orange); }
   .hb-selbar .note { color:var(--muted); font-weight:400; }   /* 구분을 바꿔 자동으로 골라 둔 알림: 경고가 아니라 일반 글자색(대비 약 8.5:1) */
+  .hb-selbar .note.warn { flex:1 1 100%; padding:8px 12px; font-size:14px; line-height:1.5; font-weight:400; word-break:keep-all; color:color-mix(in srgb, var(--orange) 72%, var(--fg)); border:1px solid var(--orange); border-radius:var(--r); background:color-mix(in srgb, var(--orange) 12%, var(--panel)); }   /* 옮길 수 없는 이유 상자(결재 건너뛰기 주의 상자와 같은 모양):숫자 문장 아래 별도 줄, 단추는 그 아래로 내려간다 */
   .hb-selbar .sp { flex:1 1 auto; }
   .hb-selbar button { height:36px; padding:0 16px; }
   .hb-selbar button[hidden] { display:none; }
   .hb-selbar #hb-seledit { background:var(--panel); border:1px solid var(--line-strong); }   /* 바로 반영 보조 단추: 흰 바탕 보통 단추(결재 주 단추 .go 와 구분) */
   .hb-selbar #hb-seltow, .hb-selbar #hb-seltog, .hb-selbar #hb-selunw { background:var(--panel); border:1px solid var(--line-strong); }   /* [관심 기관으로]·관심 탭의 [목표 기관으로]·[관심 기관에서 제외]: [수정하기]와 같은 보통 단추(사용자 11-26·12-06) */
-  .hb-selbar #hb-seltow[aria-disabled="true"], .hb-selbar #hb-seltog[aria-disabled="true"], .hb-selbar #hb-selunw[aria-disabled="true"] { color:var(--muted); border-color:var(--line); cursor:default; }
-  .hb-selbar #hb-seltow[aria-disabled="true"]:hover, .hb-selbar #hb-seltog[aria-disabled="true"]:hover, .hb-selbar #hb-selunw[aria-disabled="true"]:hover { background:var(--panel); border-color:var(--line); }
   .hb-selbar #hb-seldel { background:var(--panel); border:1px solid var(--line-strong); }   /* [목표 기관에서 제외]: [수정하기]와 같은 보통 단추, 맨 오른쪽(무거운 동작). 빨강은 바로 빼는 모드의 확인 상자에만 */
-  .hb-selbar #hb-seledit[aria-disabled="true"], .hb-selbar #hb-seldel[aria-disabled="true"] { color:var(--muted); border-color:var(--line); cursor:default; }   /* 꺼짐은 opacity 대신 muted 글자 — Tab으로 닿고 이유는 title·sr·누르면 상태 줄 */
-  .hb-selbar #hb-seledit[aria-disabled="true"]:hover, .hb-selbar #hb-seldel[aria-disabled="true"]:hover { background:var(--panel); border-color:var(--line); }
+  /* 꺼진 띠 단추 다섯(사용자 12-06): 켜진 단추(흰 바탕·실선 --line-strong)와 한눈에 갈리게 회색 바탕·muted 글자(대비 8:1)·점선 테두리·금지 커서. opacity는 쓰지 않는다 — Tab으로 닿고 이유는 title·sr·누르면 상태 줄 */
+  .hb-selbar #hb-seledit[aria-disabled="true"], .hb-selbar #hb-seltow[aria-disabled="true"], .hb-selbar #hb-seldel[aria-disabled="true"], .hb-selbar #hb-seltog[aria-disabled="true"], .hb-selbar #hb-selunw[aria-disabled="true"] { background:var(--panel2); color:var(--muted); border:1px dashed var(--line); cursor:not-allowed; }
+  .hb-selbar #hb-seledit[aria-disabled="true"]:hover, .hb-selbar #hb-seltow[aria-disabled="true"]:hover, .hb-selbar #hb-seldel[aria-disabled="true"]:hover, .hb-selbar #hb-seltog[aria-disabled="true"]:hover, .hb-selbar #hb-selunw[aria-disabled="true"]:hover { background:var(--panel2); border:1px dashed var(--line); }
   .hb-selbar .lnk { border:0; background:transparent; color:var(--muted); padding:0 6px; }   /* 선택 지우기: 글자 모양 단추 */
   .hb-selbar .lnk:hover, .hb-selbar .lnk:focus-visible { background:transparent; color:var(--fg); text-decoration:underline; }
   #mm-dlg .dlg-ferr:empty { display:none; }

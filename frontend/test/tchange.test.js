@@ -109,7 +109,7 @@ test('관심 탭 띠 판정: toGoalBulkState(옮길 시기 줄만 보냄·나머
   assert.deepStrictEqual([r.on, r.send.map(function (e) { return e.id; }), r.skip.map(function (e) { return e.id; })], [true, ['A'], ['B']]);   // 1곳이라도 보낼 줄이 있으면 켜짐
   r = tc.toGoalBulkState(sel([W('A'), W('B')]), c);
   assert.strictEqual(r.on, false);
-  assert.strictEqual(r.why, '고른 관심 기관 중 목표로 옮길 수 있는 곳이 없습니다. 다음 협약 종료가 2026~2028년인 기관만 옮깁니다.');
+  assert.strictEqual(r.why, '고른 관심 기관은 지금 목표로 옮길 수 없습니다. 다음 협약 종료가 2026~2028년인 기관만 옮길 수 있습니다.');
   r = tc.toGoalBulkState(sel([W('A', { moveYear: 2027, pend: true })]), c);
   assert.deepStrictEqual([r.on, r.send.length, r.skip.length], [false, 0, 1]);   // 결재 중 줄은 skip
   r = tc.toGoalBulkState(sel([G, W('A', { moveYear: 2027 })]), c);
@@ -117,7 +117,12 @@ test('관심 탭 띠 판정: toGoalBulkState(옮길 시기 줄만 보냄·나머
   r = tc.toGoalBulkState(sel([G]), c);
   assert.deepStrictEqual([r.on, r.why], [false, '고른 관심 기관이 없습니다.']);
   assert.strictEqual(tc.toGoalBulkState(sel([W('A', { moveYear: 2027 })]), { hasMode: false, y0: 2026 }).why, '결재를 올릴 수 없습니다.');
-  assert.strictEqual(tc.TOGOAL_NOTE(2, 2026), '옮길 시기 아님 2곳 — 다음 협약 종료가 2026~2028년인 곳만 목표로 옮깁니다');
+  assert.strictEqual(tc.TOGOAL_NOTE(2, 2026), '고른 2곳은 목표로 옮길 수 없습니다. 다음 협약 종료가 2026~2028년인 기관만 [목표 기관으로]를 쓸 수 있습니다.');   // 전부 못 옮김(n 생략·n==k)
+  assert.strictEqual(tc.TOGOAL_NOTE(2, 2026, 2028, 2), tc.TOGOAL_NOTE(2, 2026));
+  assert.strictEqual(tc.TOGOAL_NOTE(1, 2026, 2028, 3), '고른 3곳 중 1곳은 목표로 옮길 수 없습니다. 다음 협약 종료가 2026~2028년인 기관만 [목표 기관으로]를 쓸 수 있습니다. 나머지 2곳만 옮겨집니다.');   // 일부만
+  const wn = tc.selStatusHtml(1, '', { goal: 0, watch: 1 }, 0, tc.TOGOAL_NOTE(1, 2026), true);
+  assert.ok(wn.indexOf('class="note warn"') > 0);
+  assert.strictEqual(wn.split('고른 1곳은 목표로 옮길 수 없습니다').length - 1, 2);   // sr 한 번 + 화면(aria-hidden) 한 번, 낭독은 한 번만
   r = tc.unwatchBulkState(sel([W('A'), W('B', { pend: true }), G]));
   assert.deepStrictEqual([r.on, r.send.map(function (e) { return e.id; }), r.skip.map(function (e) { return e.id; })], [true, ['A'], ['B']]);
   r = tc.unwatchBulkState(sel([W('B', { pend: true })]));

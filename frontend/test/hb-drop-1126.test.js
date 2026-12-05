@@ -30,7 +30,7 @@ test('띠: 단추 셋 순서·꺼짐으로 시작, 관심 기관으로 단추 �
   const b = tc.selbarHtml();
   assert.ok(b.indexOf('>수정하기</button>') < b.indexOf('>관심 기관으로</button>') && b.indexOf('>관심 기관으로</button>') < b.indexOf('>목표 기관에서 제외</button>'));
   assert.ok((b.match(/aria-disabled="true"/g) || []).length === 5 && b.indexOf('id="hb-seltow-why" class="sr-only"') > 0);   // 셋 + 관심 탭 단추 둘(사용자 12-06)
-  assert.ok(CSS.indexOf('.hb-selbar #hb-seltow, .hb-selbar #hb-seltog, .hb-selbar #hb-selunw {') > 0 && CSS.indexOf('.hb-selbar #hb-seltow[aria-disabled="true"], .hb-selbar #hb-seltog[aria-disabled="true"], .hb-selbar #hb-selunw[aria-disabled="true"] {') > 0);
+  assert.ok(CSS.indexOf('.hb-selbar #hb-seltow, .hb-selbar #hb-seltog, .hb-selbar #hb-selunw {') > 0 && CSS.indexOf('.hb-selbar #hb-seledit[aria-disabled="true"], .hb-selbar #hb-seltow[aria-disabled="true"], .hb-selbar #hb-seldel[aria-disabled="true"], .hb-selbar #hb-seltog[aria-disabled="true"], .hb-selbar #hb-selunw[aria-disabled="true"] {') > 0);
   assert.ok(K.indexOf("[['hb-seledit', editNow()], ['hb-seltow', towNow()], ['hb-seldel', delNow()]]") > 0 && K.indexOf("[['hb-seltog', togNow()], ['hb-selunw', unwNow()]]") > 0);   // 탭마다 칠할 단추가 다르다
 });
 
