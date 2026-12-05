@@ -2976,6 +2976,13 @@
       say(String(f.msg || '').indexOf(e.name) >= 0 ? f.msg : e.name + ' 제안 사전준비: ' + f.msg, true);   // 고른 줄이 화면 밖일 수 있어 기관 이름을 붙인다(design 11-25 P3-2)
     }).catch(function () { gs.prepBusy = false; if (host) { paintPrep(); say('서버에 연결하지 못했습니다. 서버가 켜져 있는지 확인하세요.', true); } });
   }
+  // 하단 선택 띠를 보일지(순수). 띠 단추는 고른 줄의 종류(목표·관심)별이라, 지금 탭의 종류 줄이 하나도 안 골라져 있으면
+  // 다른 탭의 선택이 따라온 것 — 선택은 지키고 띠만 숨긴다(돌아오면 다시 나온다). 같은 탭에서 필터로 가려진 줄은 '이 화면 밖 n곳'으로 띠가 남는다.
+  kbb.selBarVisible = function (tab, kinds, mode) {
+    const n = (kinds ? Number(kinds.goal) || 0 : 0) + (kinds ? Number(kinds.watch) || 0 : 0);
+    if (!mode || n === 0) return false;
+    return (tab === 'watch' ? kinds.watch : kinds.goal) > 0;
+  };
   function paintSel() {
     const mode = goalMode(), n = tc.selCount(gs.sel), bar = $('hb-selbar'), all = $('hb-pickall');
     paintPrep();
@@ -2985,7 +2992,7 @@
     }
     if (!bar) return;
     const stEl = $('hb-seln');
-    if (!mode || n === 0) { bar.hidden = true; if (stEl) { stEl.innerHTML = ''; stEl.hbH = ''; } return; }
+    if (!kbb.selBarVisible(gs.tab, tc.kindCounts(gs.sel), mode)) { bar.hidden = true; if (stEl) { stEl.innerHTML = ''; stEl.hbH = ''; } return; }
     bar.hidden = false;   // 먼저 보이게 한 뒤 글을 넣는다(role=status가 보이는 상태에서 바뀐 글을 읽도록, 규격 5-6)
     const kinds = tc.kindCounts(gs.sel), off = n - pickRows().filter(function (r) { return tc.isPicked(gs.sel, r); }).length;   // off = 탭·연도·거르기 때문에 지금 화면에 없는 고른 줄
     const dn = tc.draftCount(gs.draft, gs.sel);   // 저장 전 구분 바뀜 곳 수 — 있으면 일반색 알림으로 띠에 늘 보인다(저장하거나 되돌리면 사라진다)
