@@ -15,6 +15,7 @@
   const logic = isNode ? require('./logic.js') : root.logic;
   const errtext = isNode ? require('./errtext.js') : root.errtext;
   const tm = isNode ? require('./team.js') : root.tm;
+  const te = isNode ? require('./tblempty.js') : root.tblEmpty;
 
   prep.SOON_ID = 'soon:사전준비';                      // nav.PREP_ID와 같아야 한다(테스트가 대조)
   prep.VIEW_ROLES = ['영업팀', '영업팀장', '영업부장'];   // nav.TEAM_ROLES와 같아야 한다
@@ -179,6 +180,7 @@
     REOPEN_BLOCKED: { text: '같은 목표 건에 진행 중인 새 제안 건이 있어 결과를 되돌릴 수 없습니다. 그 건을 먼저 정리하세요.', after: 'keep' },
     BAD_TARGET_NO: { text: '목표 번호가 올바르지 않습니다. 목표 번호를 확인하고 다시 하세요.', after: 'keep' },
     ITEM_INVALID: { text: '목표 번호가 올바르지 않습니다. 목표 번호를 확인하고 다시 하세요.', after: 'keep' },
+    STAGE_NON_TARGET: { text: '비대상인 단계라 저장하지 않았습니다. 대상으로 바꾼 뒤 다시 하세요.', after: 'reload' },   // 위원회 파일 올리기 409
   };
   // 서버가 업무 문구(detail.message)를 함께 내는 코드 — 있으면 그 문구, 없으면 위 기본 문구
   const SERVER_TEXT_CODES = ['REOPEN_BLOCKED', 'BAD_TARGET_NO', 'ITEM_INVALID'];
@@ -636,6 +638,10 @@
     NOTICE: { title: '', empty: '', hint: T.fileHint, pick: false },
     BOARD_ADD: { title: '', empty: '', hint: T.fileHint, pick: false },
     BOARD_RES: { title: '', empty: '', hint: T.fileHint, pick: false },
+    FIN_DOC: { title: '', empty: '', hint: T.fileHint, pick: false },   // 위원회 자료·결과 문서(NEXT 143 단계 4, 서버 PrepAttachService 허용 종류)
+    FIN_RES: { title: '', empty: '', hint: T.fileHint, pick: false },
+    BIZ_DOC: { title: '', empty: '', hint: T.fileHint, pick: false },
+    BIZ_RES: { title: '', empty: '', hint: T.fileHint, pick: false },
   };
 
   function fileActions(r, a) {
@@ -671,12 +677,10 @@
     }
     h += '<span class="pp-fhint">' + esc(str(m.hint) || K.hint) + '</span></div>';
     if (mineUp) h += '<div class="pp-fhint" role="status">' + esc(T.uploadWait) + '</div>';
-    if (!valid.length) {
-      h += '<p class="wf-empty">' + esc(str(m.empty) || K.empty || T.fileEmpty) + '</p>';
-    } else {
+    {   // 파일이 없어도 머리 줄 + 빈 행 1줄(사용자 규칙 '빈 표도 1행', J17). 빈 행은 아래 tbody 맨 앞의 te.rowHtml
       h += '<div class="tm-tbl-wrap"><table class="ad-table pp-ftbl"><thead><tr><th scope="col">파일명</th><th scope="col">상태</th>' +
         '<th scope="col" title="' + esc(T.piiTitle) + '">개인정보 검사</th><th scope="col">담당자</th><th scope="col">수정시간</th><th scope="col"><span class="sr-only">동작</span></th></tr></thead><tbody>' +
-        valid.map(function (r) {
+        (valid.length ? '' : te.rowHtml(6)) + valid.map(function (r) {
           const who = r.uploaded_by && r.uploaded_by.name ? r.uploaded_by.name : '';
           const a = prep.attachActions(r, v, m.meEmp, m.role, m.stateCd);
           if (!K.pick) { a.setConfirmed = false; a.clearConfirmed = false; }
@@ -1063,8 +1067,10 @@
   // ── 이사회 일정·결과 칸의 저장 전 입력값 ──
   // 상세는 통째로 다시 그려지므로(부서별 확인 체크·업로드·저장 실패 등) 고친 값을 담았다가 되살린다.
   // draft = { key: '건|단계', vals: { 칸 id: 값 } } — find(id)는 요소 또는 null.
-  prep.BOARD_DRAFT_IDS = ['ts-sched-date', 'ts-res-date', 'ts-res-cd', 'ts-res-agenda'];
+  prep.BOARD_DRAFT_IDS = ['ts-st-date', 'ts-st-tbd', 'ts-res-date', 'ts-res-cd', 'ts-res-agenda', 'ts-cm-date', 'ts-cm-agenda'];
+  function draftNow(node) { return node.type === 'checkbox' ? (node.checked ? '1' : '') : str(node.value); }
   function draftBase(node) {   // 화면을 그릴 때의 값
+    if (node.type === 'checkbox') return node.defaultChecked ? '1' : '';
     if (!node.options) return str(node.defaultValue);
     const list = Array.prototype.slice.call(node.options);
     const def = list.filter(function (o) { return o.defaultSelected; })[0] || list[0];
@@ -1077,7 +1083,7 @@
     prep.BOARD_DRAFT_IDS.forEach(function (id) {
       const node = find(id);
       if (!node) return;
-      if (str(node.value) !== draftBase(node)) vals[id] = str(node.value);
+      if (draftNow(node) !== draftBase(node)) vals[id] = draftNow(node);
       else delete vals[id];
     });
     return Object.keys(vals).length ? { key: domKey, vals: vals } : null;
@@ -1087,7 +1093,7 @@
     if (!draft || draft.key !== key) return null;
     Object.keys(draft.vals).forEach(function (id) {
       const node = find(id);
-      if (node) node.value = draft.vals[id];
+      if (node) { if (node.type === 'checkbox') node.checked = draft.vals[id] === '1'; else node.value = draft.vals[id]; }
     });
     const cd = find('ts-res-cd'), ag = find('ts-res-agenda');
     if (cd && ag) ag.disabled = str(cd.value) === 'SCHEDULED';
@@ -1097,6 +1103,7 @@
   // ════════════════════════════════════════════════════════════════
   // 아래는 DOM 배선 — mount()가 불릴 때만 실행된다(노드 테스트 대상 아님).
   // ════════════════════════════════════════════════════════════════
+  function freshSt() { return { open: {}, busy: {}, err: {}, res: {} }; }   // 5·6·7단계 화면 상태: 연 구획 기억(건|구획)·저장 중·오류·고르는 중인 의결 결과
   function freshState() {
     return { who: '', tab: 'active', query: '', selected: '', rows: [], listState: 'loading', detail: null,
              modal: null, confirm: null, showVoid: false, uploading: false, busy: false,
@@ -1104,7 +1111,7 @@
              nb: null, nbSeen: '',   // nb: 열린 입찰 없음 팝업 { id, round, rev, sending } · nbSeen: 이미 띄운 건|회차|판정 번호
              view: 'board', fromBoard: false, pendingCase: false, boardName: '',
              board: null, boardLoading: false, boardSeq: 0, stepIdx: -1, stepAuto: true, markBusy: {}, live: '', sum: null, foldOpen: {}, nextAsk: false, nextBusy: false,
-             boardDraft: null, draftDomKey: '' };   // 구간·단계 화면(preptask.js): board = { row, marks, scope }(제안 준비 현황 표의 그 줄), stepIdx -1 = '지금 할 단계'로 자동   // 제안 준비 현황 표(prepboard.js)가 있을 때: view 'board'(표) | 'case'(같은 자리 상세). fromBoard: 표에서 연 상세
+             boardDraft: null, draftDomKey: '', st: freshSt(), askKind: '', askKey: '', askVal: '' };   // 구간·단계 화면(preptask.js): board = { row, marks, scope }(제안 준비 현황 표의 그 줄), stepIdx -1 = '지금 할 단계'로 자동   // 제안 준비 현황 표(prepboard.js)가 있을 때: view 'board'(표) | 'case'(같은 자리 상세). fromBoard: 표에서 연 상세
   }
   let S = freshState();
   let reqSeq = 0;   // 요청 번호는 S 밖에서 단조 증가 — 계정 전환으로 S가 새로 만들어져도 옛 응답 번호와 겹치지 않는다(seq·listSeq 공용)
@@ -1194,6 +1201,7 @@
     dropScript();                   // 7단계 발표 대본 입력값 — 이 건의 상세를 떠나면 비운다(화면 메모리에만 있다)
     dropSd();                       // 제출서류 단계의 목록·열린 창(단계 id SUBMIT_DOCS) — 이 건을 떠나면 비운다
     dropBoardDraft();
+    S.st = freshSt();                // 5·6·7단계 구획 기억·저장 중·오류(시험이 보는 S.mat→dropScript 줄 순서를 깨지 않게 맨 끝에 둔다)
   }
   function boardHooks() {
     const role = myRole();
@@ -1348,10 +1356,19 @@
       if (curStep.id === 'BOARD_DOC') model.script = S.script && S.script.bid === S.selected ? { line: S.script.line, err: S.script.err } : null;   // [대본 Word 만들기…] 결과 줄
       if (curStep.id === 'BOARD_DOC') model.addFiles = filesOf('BOARD_ADD', { title: '', hint: pt.T.addFilesHint, empty: pt.T.addFilesEmpty });
       if (curStep.id === 'BOARD_DOC') model.resFiles = filesOf('BOARD_RES',{ title: '', hint: pt.T.resFilesHint, empty: pt.T.resFilesEmpty });
+      if (pt.stageKind && pt.stageKind(curStep)) {   // 5·6·7단계(NEXT 143 단계 5): 구획 기억·저장 중·오류, 위원회 자료·결과 문서 표
+        model.stUi = S.st;
+        const cf = pt.COMMITTEE_FILES && pt.COMMITTEE_FILES[curStep.id];
+        if (cf) {
+          model.cmDoc = filesOf(cf.doc, { title: '', hint: prep.T.fileHint });
+          model.cmRes = filesOf(cf.res, { title: '', hint: prep.T.fileHint });
+        }
+      }
       if (curStep.id === 'SUBMIT_DOCS') model.submitDocs = stepSubmitDocs();   // 제출서류 목록(GET …/prep/submit-docs) — 처음 열 때 한 번 받는다
       box.innerHTML = pt.caseHtml(model);
       S.draftDomKey = S.selected + '|' + curStep.id;
       S.boardDraft = prep.putBoardDraft(el, S.draftDomKey, S.boardDraft);
+      syncTbd();
       if (S.live) { const lv = el('ts-live'); if (lv) lv.textContent = S.live; S.live = ''; }
     } else {
       box.innerHTML = prep.caseHtml(model);
@@ -1646,22 +1663,18 @@
     if ((result === 'PASSED' || result === 'REJECTED') && agEl) b.agenda_no = str(agEl.value).trim();
     return b;
   }
-  function onBoardResult(sched) {
+  function onBoardResult() {
     const mat = root.boardMat, sm = S.mat, id = S.selected;
     if (!mat || !mat.actCall || !sm || sm.state !== 'ok' || !sm.d || (S.res && S.res.busy)) return;
-    const dateEl = el(sched ? 'ts-sched-date' : 'ts-res-date'), cdEl = el('ts-res-cd'), agEl = sched ? null : el('ts-res-agenda');
+    const dateEl = el('ts-res-date'), cdEl = el('ts-res-cd'), agEl = el('ts-res-agenda');
     const date = str(dateEl && dateEl.value).trim();
-    const result = sched ? 'SCHEDULED' : str(cdEl && cdEl.value);
-    const sel = '[data-act="' + (sched ? 'board-sched' : 'board-result') + '"]';
-    if (!date) { S.res = { busy: false, err: T.errDate }; S.refocus = '#' + (sched ? 'ts-sched-date' : 'ts-res-date'); paintCase(); return; }
+    const result = str(cdEl && cdEl.value);
+    const sel = '[data-act="board-result"]';
+    if (!date) { S.res = { busy: false, err: T.errDate }; S.refocus = '#ts-res-date'; paintCase(); return; }
     const mine = S.res = { busy: true, err: '' };
     S.refocus = sel; paintCase();
-    // 일정 등록은 날짜만 적는다(자료 확정 전에도 — 상태·결과는 그대로). 결과 등록은 이사회 자료 화면의 '의결 결과 입력'과 같은 주소.
-    const call = sched
-      ? bfetch(mat.itemUrl(sm.d.material_id) + '/meeting-date', { method: 'POST',
-          headers: Object.assign({ 'Content-Type': 'application/json' }, mat.headers('prep_detail', 'meeting_save')), body: JSON.stringify({ meeting_date: date }) })
-          .then(function (resp) { return resp.json().catch(function () { return null; }).then(function (body) { return { ok: resp.ok, status: resp.status, body: body }; }); })
-      : bfetch(mat.itemUrl(sm.d.material_id) + '/result', { method: 'POST',
+    // 결과 등록은 이사회 자료 화면의 '의결 결과 입력'과 같은 주소. (개최일자는 plan-dates로 따로 저장한다 — onStageDate)
+    const call = bfetch(mat.itemUrl(sm.d.material_id) + '/result', { method: 'POST',
           headers: Object.assign({ 'Content-Type': 'application/json' }, mat.headers(mat.UI.WRITE, mat.BTN.RESULT)), body: JSON.stringify(resultBody(result, date, agEl)) })
           .then(function (resp) { return resp.json().catch(function () { return null; }).then(function (body) { return { ok: resp.ok, status: resp.status, body: body }; }); });
     call.then(function (r) {
@@ -1670,19 +1683,194 @@
         const b = r && r.body && typeof r.body === 'object' ? r.body : null;
         const code = b ? str(b.code || (b.detail && b.detail.code)) : '';
         let msg = b ? str(b.message || b.error) : '';
-        if (!sched && code === 'AGENDA_NO_NOT_ALLOWED') msg = T.errAgendaNot;
-        else if (!sched && code === 'BAD_VALUE' && agEl && !agEl.disabled && str(agEl.value) !== '') msg = T.errAgenda;
+        if (code === 'AGENDA_NO_NOT_ALLOWED') msg = T.errAgendaNot;
+        else if (code === 'BAD_VALUE' && agEl && !agEl.disabled && str(agEl.value) !== '') msg = T.errAgenda;
         S.res = { busy: false, err: msg || T.errResult }; S.refocus = sel; paintCase(); return;
       }
       S.res = null; S.mat = null;   // 자료를 다시 읽는다
       dropBoardDraft();             // 저장한 값이므로 되살리지 않는다
-      setFlash(sched ? T.okSched : T.okResult);
-      S.refocus = sel; paintCase();
+      S.live = result === 'PASSED' || result === 'REJECTED' ? root.preptask.T.stg.live.result('이사회', root.preptask.T.resNames[result]) : T.okResult;
+      S.refocus = sel; refreshStages(id);   // 결과가 바뀌었으니 서버 stages(구획 5 끝남)를 다시 읽는다
     }).catch(function () {
       if (S.res !== mine) return;
       S.res = { busy: false, err: T.errResult }; S.refocus = sel; paintCase();
     });
   }
+  // ════════════════════════════════════════════════════════════════
+  // 5·6·7단계(가격결정위원회·출연금심의위원회·이사회) 쓰기 — NEXT 143 단계 5. 모든 요청은 X-Screen-Id prep_detail + 버튼 id(J18).
+  // 성공하면 상세만 조용히 다시 읽어(refreshStages) 구획·완료를 서버 판정에 맞춘다. 알림은 #ts-live(S.live) 하나만 쓴다.
+  // ════════════════════════════════════════════════════════════════
+  const HOLD_BTN = { TARGET: 'hold_target', NON_TARGET: 'hold_non_target', UNKNOWN: 'hold_unknown' };
+  // 지금 화면의 5·6·7단계 → { pt, v, s, st, kind, meet } | null
+  function stageNow() {
+    const c = stepCtx();
+    if (!c) return null;
+    const s = c.pt.STEPS[c.pt.clampIdx(S.stepIdx)], st = c.pt.stageOf(c.v, s);
+    return st ? { pt: c.pt, v: c.v, s: s, st: st, kind: c.pt.stageKind(s), meet: c.pt.meetingName(s) } : null;
+  }
+  function refreshStages(id) {
+    const token = S.stSeq = ++reqSeq;   // loadDetail의 S.seq와 따로 센다(서로의 응답을 버리지 않게)
+    req('GET', base(id), undefined, ui(S.fromBoard ? 'prep_dashboard' : 'prep_detail', 'open')).then(function (view) {
+      if (token !== S.stSeq || S.selected !== id || !S.detail || S.detail.loading || S.detail.err) return;
+      ((view && view.tasks) || []).forEach(function (t) { if (t && t.task_cd === 'T1') t.name = prep.T1_NAME; });
+      S.detail = Object.assign({}, S.detail, { view: view });
+      repaintKeep();
+    }).catch(function () {
+      if (token !== S.stSeq || S.selected !== id) return;
+      setPerr(T.detailErr);
+      repaintKeep();
+    });
+  }
+  function closeAskBox() {
+    S.nextAsk = false; S.nextBusy = false; S.askKind = '';
+    const box = el('pp-modal'); box.style.display = 'none'; box.innerHTML = '';
+  }
+  // 쓰기 한 번. op: hold·date·mat·result. o: { kind, refocus, refocusBusy, refocusErr, done(res), live(res), onFail(code) }
+  function stageCall(op, key, method, url, body, via, o) {
+    if (!S.selected || S.st.busy[key] || S.busy) return;
+    const id = S.selected, s0 = S, Gs = root.preptask.T.stg;
+    S.st.busy[key] = op; S.st.err[key] = null;
+    S.refocus = o.refocusBusy || o.refocus || '';
+    paintCase();   // 그 컨트롤이 aria-disabled로 잠기고 '저장 중…'이 옆에 뜬다
+    req(method, url, body, via).then(function (res) {
+      if (s0 !== S || S.selected !== id) return;
+      delete S.st.busy[key];
+      invalidateCache();
+      if (o.done) o.done(res);
+      S.live = res && res.saved === false ? Gs.live.same : (o.live ? o.live(res) : '');
+      S.refocus = o.refocus || '';
+      refreshStages(id);
+    }).catch(function (e) {
+      if (s0 !== S || S.selected !== id) return;
+      delete S.st.busy[key];
+      if (e && e.status === 401) { paintGate({ text: T.login }); return; }
+      const code = e && e.detail && typeof e.detail === 'object' ? str(e.detail.code) : '';
+      S.st.err[key] = { op: op, text: root.preptask.stageErrText(op, e && e.status, code, e && e.detail) };
+      if (o.onFail) o.onFail(code);
+      S.refocus = o.refocusErr || o.refocus || '';
+      if (e && e.status === 409) refreshStages(id); else paintCase();
+    });
+  }
+  // 3값 선택: 고르는 즉시 저장. 비대상으로 바꿀 때만 확인 창(C1)을 한 번 거친다(J12).
+  function stageHoldSave(to) {
+    const n = stageNow();
+    if (!n || !HOLD_BTN[to]) return;
+    stageCall('hold', n.s.cd, 'PUT', base(S.selected) + '/stages/' + encodeURIComponent(n.s.cd) + '/hold', { hold_cd: to, base_rev: Number(n.st.rev) || 0 }, ui('prep_detail', HOLD_BTN[to]),
+      { refocus: '#ts-hold-' + to, refocusErr: '#ts-hold-' + str(n.st.hold_cd), live: function () { return n.pt.T.stg.live.hold(n.meet, to); } });
+  }
+  function onStageHold(t) {
+    const n = stageNow();
+    if (!n || S.st.busy[n.s.cd]) return;
+    const to = str(t.value);
+    if (to === str(n.st.hold_cd)) return;
+    S.st.err[n.s.cd] = null;
+    if (to === 'NON_TARGET') {
+      if (S.modal || S.nb || S.nextAsk) return;
+      S.nextAsk = true; S.nextBusy = false; S.nextSeq = 0; S.askKind = 'hold'; S.askKey = n.s.cd; S.askVal = to;
+      const box = el('pp-modal'); box.innerHTML = n.pt.holdAskHtml(n.s); box.style.display = '';
+      const f = el('pp-nx-no'); if (f) f.focus();   // 단계를 닫는 선택이라 첫 포커스는 [닫기]
+      return;
+    }
+    stageHoldSave(to);
+  }
+  function onStageHoldGo() {   // C1 [비대상으로 바꾸기]
+    if (!S.nextAsk || S.nextBusy || S.askKind !== 'hold') return;
+    const n = stageNow();
+    if (!n || n.s.cd !== S.askKey) { closeAskBox(); paintCase(); return; }   // 창을 연 뒤 단계·건이 바뀌었으면 저장하지 않고 닫는다
+    const to = S.askVal;
+    closeAskBox();
+    stageHoldSave(to);
+  }
+  function onStageDate() {
+    const n = stageNow();
+    if (!n) return;
+    const dEl = el('ts-st-date'), tEl = el('ts-st-tbd');
+    const tbd = !!(tEl && tEl.checked), date = str(dEl && dEl.value).trim();
+    const Gs = n.pt.T.stg;
+    if (!tbd && !date) { S.st.err[n.s.cd] = { op: 'date', text: Gs.date.needInput }; S.refocus = '#ts-st-date'; paintCase(); return; }
+    const was = !!(n.st.sections && n.st.sections.date === true), nextKey = n.kind === 'BOARD' ? 'doc' : 'result';
+    stageCall('date', n.s.cd, 'PUT', base(S.selected) + '/plan-dates/' + encodeURIComponent(n.s.cd), { plan_date: tbd ? null : date, tbd: tbd, base_rev: Number(n.st.meeting && n.st.meeting.rev) || 0 }, ui('prep_detail', 'plan_set'),
+      { refocus: '#ts-acc-h-' + (was ? 'date' : nextKey), refocusErr: '#ts-st-date',
+        done: function () { dropBoardDraft(); if (n.kind === 'BOARD') S.mat = null; },   // 이사회 자료의 날짜 사본도 바뀐다 — 다시 읽는다
+        live: function () { return was ? Gs.live.dateOnly : Gs.live.date(n.pt.secFull(n.kind, n.meet, nextKey)); } });
+  }
+  function onStageMat() {   // 이사회 구획 2 [확인] — 해당 없음 단추는 없다(규칙집)
+    const n = stageNow(), b = n && n.kind === 'BOARD' ? stepBoard() : null;
+    if (!n || !b || b.state !== 'ok') return;
+    stageCall('mat', n.s.cd, 'PUT', base(S.selected) + '/stages/' + encodeURIComponent(n.s.cd) + '/mat-check', { material_id: Number(b.id), snap_no: Number(b.snapNo), base_rev: Number(n.st.rev) || 0 }, ui('prep_detail', 'mat_check'),
+      { refocus: '#ts-acc-h-result', refocusErr: '#ts-mat-ok', onFail: function (code) { if (code === 'BAD_MATERIAL' || code === 'STALE_MATERIAL') S.mat = null; },
+        live: function () { return n.pt.T.stg.live.mat(b.snapNo); } });
+  }
+  function onStageResult(clear) {   // 위원회 결과 등록·지우기
+    const n = stageNow();
+    if (!n || n.kind !== 'COMMITTEE') return;
+    const Gs = n.pt.T.stg, key = n.s.cd, rev = Number(n.st.rev) || 0, planRev = Number(n.st.meeting && n.st.meeting.rev) || 0;
+    let body;
+    if (clear) body = { result_cd: '', base_rev: rev, plan_base_rev: planRev };   // 의안번호는 보내지 않는다(400 AGENDA_NO_NOT_ALLOWED 방지)
+    else {
+      const picked = document.querySelector('input[name="ts-cm-res"]:checked');
+      const rc = picked ? str(picked.value) : str(S.st.res[key]);
+      const date = str(el('ts-cm-date') && el('ts-cm-date').value).trim();
+      if (!rc) { S.st.err[key] = { op: 'result', text: Gs.cm.resNeed }; S.refocus = '#ts-cm-res-PASSED'; paintCase(); return; }
+      if (!date) { S.st.err[key] = { op: 'result', text: Gs.cm.dateNeed }; S.refocus = '#ts-cm-date'; paintCase(); return; }
+      body = { result_cd: rc, agenda_no: str(el('ts-cm-agenda') && el('ts-cm-agenda').value).trim(), meeting_date: date, base_rev: rev, plan_base_rev: planRev };
+    }
+    stageCall('result', key, 'PUT', base(S.selected) + '/stages/' + encodeURIComponent(key) + '/result', body, ui('prep_detail', 'result_save'),
+      { refocus: '#ts-acc-h-result', done: function () { delete S.st.res[key]; dropBoardDraft(); },
+        live: function () { return clear ? Gs.live.cleared : Gs.live.result(n.meet, body.result_cd === 'PASSED' ? Gs.cm.pass : Gs.cm.rej); } });
+  }
+  // C2 [완료하고 넘어가기]: POST …/done → 성공하면 다음 단계로. 409 SECTIONS_OPEN은 창 안(#ts-ask-err)에 보인다.
+  function onStageDoneGo() {
+    if (!S.nextAsk || S.nextBusy) return;
+    const n = stageNow();
+    if (!n) return;
+    const id = S.selected, s0 = S, btns = ['pp-nx-no', 'pp-st-done'].map(el).filter(Boolean), goBtn = el('pp-st-done');
+    S.nextBusy = true;
+    const mine = S.nextSeq = ++reqSeq;
+    btns.forEach(function (b) { b.setAttribute('aria-disabled', 'true'); });
+    const er = el('ts-ask-err'); if (er) er.textContent = '';
+    req('POST', base(id) + '/stages/' + encodeURIComponent(n.s.cd) + '/done', { base_rev: Number(n.st.rev) || 0 }, ui('prep_detail', 'stage_next')).then(function () {
+      if (s0 !== S || S.nextSeq !== mine || !S.nextAsk) return;
+      closeAskBox();
+      if (S.selected !== id) return;
+      invalidateCache();
+      const mv = stepBy(1);
+      if (mv) { S.refocus = mv.sel; S.live = n.pt.T.stg.live.done(n.s.label) + ' ' + mv.live; }
+      refreshStages(id);
+    }).catch(function (e) {
+      if (s0 !== S || S.nextSeq !== mine) return;
+      S.nextBusy = false;
+      if (!S.nextAsk) return;
+      if (e && e.status === 401) { closeAskBox(); paintGate({ text: T.login }); return; }
+      const code = e && e.detail && typeof e.detail === 'object' ? str(e.detail.code) : '';
+      const text = n.pt.stageErrText('done', e && e.status, code, e && e.detail);
+      if ((e && e.status === 403) || (e && e.status === 409 && ['STALE_STAGE', 'STATE_CHANGED', 'CASE_CLOSED', 'STAGE_NON_TARGET', 'HOLD_UNKNOWN'].indexOf(code) >= 0)) {   // 403도 창에 가두지 않고 본문 오류로 보인다
+        closeAskBox();
+        S.st.err[n.s.cd] = { op: 'done', text: text };
+        S.refocus = '[data-act="ts-next"]';
+        refreshStages(id);
+        return;
+      }
+      btns.forEach(function (b) { b.removeAttribute('aria-disabled'); });
+      const er2 = el('ts-ask-err'); if (er2) er2.textContent = text;
+      if (code === 'SECTIONS_OPEN') refreshStages(id);
+      if (goBtn) goBtn.focus();
+    });
+  }
+  function stageSecToggle(t) {   // 구획 제목 단추: 펼침 기억은 S에만 둔다
+    const n = stageNow(), sec = str(t.getAttribute('data-sec'));
+    if (!n || !/^[a-z]+$/.test(sec)) return;
+    S.st.open[n.s.cd + '|' + sec] = t.getAttribute('aria-expanded') !== 'true';
+    S.refocus = '#ts-acc-h-' + sec;
+    paintCase();
+  }
+  function syncTbd() {   // '미정'을 체크하면 날짜 칸을 비우고 끈다(J7) — 고치다 만 값을 되살린 뒤에도 같은 모양
+    const t = el('ts-st-tbd'), d = el('ts-st-date');
+    if (!t || !d) return;
+    if (t.checked) d.value = '';
+    d.disabled = t.checked;
+  }
+
   // [다음] 확인 팝업(사용자 11-25: 단계마다 공통) — [넘어가기]면 다음 단계로, [닫기]·Esc·바깥 클릭이면 그대로.
   // 4단계는 확정본 지정 확인(F4), 7단계는 이사회 일정 확인(F6)이 공통 팝업 대신 뜬다(design-reviewer 11-27 0003).
   function openNextAsk() {
@@ -1701,7 +1889,7 @@
     box.innerHTML = html;
     box.style.display = '';
     // 첫 포커스 = 창이 권하는 동작: 지정(1개)·고른 라디오(여러 개)·일정 등록·넘어가기
-    const first = el('pp-nx-set') && document.querySelector('#pp-modal input[name="ts-ask-file"]:checked') || el('pp-nx-set') || el('pp-nx-sched') || el('pp-nx-ok');
+    const first = el('pp-nx-set') && document.querySelector('#pp-modal input[name="ts-ask-file"]:checked') || el('pp-nx-set') || el('pp-nx-sched') || el('pp-st-done') || el('pp-nx-ok');
     if (first) first.focus();
   }
   // 4단계 [지정하고 넘어가기]: 확정본 지정 요청 → 성공하면 알림을 띄우고 다음 단계로, 실패하면 창을 열어 둔 채 원인을 보인다.
@@ -1757,19 +1945,25 @@
       if (setBtn) setBtn.focus();
     });
   }
-  // 7단계 [일정 등록하기]: 창을 닫고 날짜 칸으로(넘어가지 않는다)
+  // 7단계 [개최일자 적기](C4): 창을 닫고 구획 1을 펴서 날짜 칸으로(넘어가지 않는다)
   function nextAskToSched() {
     if (!S.nextAsk || S.nextBusy) return;
-    S.nextAsk = false;
-    const box = el('pp-modal'); box.style.display = 'none'; box.innerHTML = '';
-    const d = el('ts-sched-date') || el('ts-res-date');   // 자료가 확정된 뒤에는 날짜 칸이 결과 폼에 있다
-    if (d) { d.focus(); if (d.scrollIntoView) d.scrollIntoView({ block: 'center' }); }
-    else { const b = el('pp-case').querySelector('[data-act="ts-next"]'); if (b) b.focus(); }
+    closeAskBox();
+    const n = stageNow();
+    if (n) { S.st.open[n.s.cd + '|date'] = true; S.refocus = '#ts-st-date'; paintCase(); return; }
+    const b = el('pp-case').querySelector('[data-act="ts-next"]'); if (b) b.focus();
   }
   function closeNextAsk(go) {
     if (!S.nextAsk || S.nextBusy) return;       // 지정 요청 중에는 Esc·바깥 클릭을 무시한다
     S.nextAsk = false;
+    const kind = S.askKind; S.askKind = '';
     const box = el('pp-modal'); box.style.display = 'none'; box.innerHTML = '';
+    if (kind === 'hold') {   // C1 [닫기]·Esc: 저장하지 않고 라디오를 원래 값으로 되돌린다
+      const n = stageNow();
+      S.refocus = '#ts-hold-' + str(n && n.st.hold_cd);
+      paintCase();
+      return;
+    }
     if (go) {
       // 2단계 입찰공고확인: 누락·미확인이 없으면 넘어가면서 '확인'을 적는다(사용자 11-25 — 누가·언제 확인했는지 이력). 표의 칸 체크와 같은 주소.
       const c = stepCtx();
@@ -1845,6 +2039,7 @@
       row.cells[cd] = Object.assign({}, prev, res && res.cell && typeof res.cell === 'object' ? res.cell : { mark_cd: mark });
       if (!res || res.saved !== false) setFlash(pbd.saveOk(label, pbd.markName(bd.marks, mark)));
       repaintKeep();
+      if (/^BOARD_(SECRETARIAT|AUDIT|COMPLIANCE)$/.test(cd)) refreshStages(id);   // 이사회 구획 6의 끝남·완료 판정은 서버 stages가 정한다
     }).catch(function (e) {
       if (s0 !== S || S.selected !== id || S.board !== bd) return;
       delete S.markBusy[cd];
@@ -1859,6 +2054,7 @@
   function loadDetail(id, o) {
     const popup = !!(o && o.popup);
     const token = S.seq = ++reqSeq;
+    S.stSeq = ++reqSeq;   // 진행 중인 5·6·7단계 재조회(refreshStages) 응답은 새 상세를 덮지 못하게 무효화한다
     S.detail = { loading: true };
     paintCase();
     req('GET', base(id), undefined, ui(S.fromBoard ? 'prep_dashboard' : 'prep_detail', 'open')).then(function (view) {
@@ -3162,12 +3358,16 @@
         return;
       }
       case 'script-open': onScriptOpen(); return;
+      case 'st-sec': stageSecToggle(t); return;
+      case 'stage-date': if (t.getAttribute('aria-disabled') !== 'true') onStageDate(); return;
+      case 'stage-mat': if (t.getAttribute('aria-disabled') !== 'true') onStageMat(); return;
+      case 'stage-result': if (t.getAttribute('aria-disabled') !== 'true') onStageResult(false); return;
+      case 'stage-result-clear': if (t.getAttribute('aria-disabled') !== 'true') onStageResult(true); return;
       case 'sd-import': if (t.getAttribute('aria-disabled') !== 'true' && sdNow()) sdImport(sdNow(), 'MANUAL', t.getAttribute('data-where') || ''); return;
       case 'sd-add': if (t.getAttribute('aria-disabled') !== 'true') sdOpenDlg('add', '', t); return;
       case 'sd-orig': onSdOrig(t); return;
       case 'sd-gomark': onSdGoMark(); return;
-      case 'board-sched': onBoardResult(true); return;
-      case 'board-result': onBoardResult(false); return;
+      case 'board-result': onBoardResult(); return;
       case 'upload': onUploadPick(t.getAttribute('data-kind')); return;
       case 'download': onDownload(t.getAttribute('data-attach')); return;
       case 'setconfirm': onSetConfirmed(t.getAttribute('data-attach')); return;
@@ -3187,6 +3387,8 @@
       case 'pp-nx-skip': closeNextAsk(true); break;       // 4단계: 지정하지 않고 넘어가기
       case 'pp-nx-set': onNextSet(); break;               // 4단계: 확정본으로 지정하고 넘어가기
       case 'pp-nx-sched': nextAskToSched(); break;        // 7단계: 일정 등록하러 닫기
+      case 'pp-st-hold': onStageHoldGo(); break;          // 5·6·7단계: 비대상으로 바꾸기(C1)
+      case 'pp-st-done': onStageDoneGo(); break;          // 5·6·7단계: 완료하고 넘어가기(C2)
       case 'pp-nx-no': closeNextAsk(false); break;
       case 'pp-m-cancel': requestClose(); break;
       case 'pp-m-go': onModalGo(); break;
@@ -3213,6 +3415,12 @@
     const t = e.target;
     if (t && t.id === 'pp-file') { onFileChosen(); return; }
     if (t && t.getAttribute && t.getAttribute('data-act') === 'sd-check') { onSdCheck(t); return; }   // 제출서류 '준비됨' 체크칸
+    if (t && t.getAttribute) {   // 5·6·7단계 라디오·미정 체크(NEXT 143 단계 5)
+      const sa = t.getAttribute('data-act');
+      if (sa === 'stage-hold') { onStageHold(t); return; }
+      if (sa === 'stage-res-pick') { const nn = stageNow(); if (nn) S.st.res[nn.s.cd] = str(t.value); return; }
+      if (sa === 'stage-tbd') { syncTbd(); return; }
+    }
     if (t && t.id === 'ts-res-cd') { const ag = el('ts-res-agenda'); if (ag) ag.disabled = str(t.value) === 'SCHEDULED'; return; }   // 안건 번호는 가결·부결일 때만
     const emp = t && t.getAttribute ? t.getAttribute('data-emp') : null;
     if (!emp || !S.modal || S.modal.kind !== 'open' || !t.closest('#pp-open-picks')) return;

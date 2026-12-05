@@ -20,11 +20,11 @@ const COLUMNS = [
   col('PT', 'PT'), col('RESULT', '결과발표'), col('PRIORITY_NEGO', '우선협상'), col('AGREE_LEGAL', '협약서(법률)'),
   col('CONTRACT_AUDIT', '감사·감시', 'CONTRACT_APPR'), col('CONTRACT_STRATEGY', '전략', 'CONTRACT_APPR'),
   col('CONTRACT_PROPERTY', '재산상이익', 'CONTRACT_APPR'), col('CONTRACT_BRANCH', '영업점안내', 'CONTRACT_APPR'),
-  col('ATM', 'ATM', 'AFTER_CARE'), col('KB_CARD', 'KB카드', 'AFTER_CARE'), col('IT_BUILD', '전산구축', 'AFTER_CARE'), col('VIP', 'VIP 지정', 'AFTER_CARE'), col('RATE_APPROVAL', '금리승인', 'AFTER_CARE'), col('CEREMONY', '협약식'),
+  col('ATM', 'ATM', 'AFTER_CARE'), col('KB_CARD', 'KB카드', 'AFTER_CARE'), col('IT_BUILD', '전산구축', 'AFTER_CARE'), col('VIP', 'VIP 지정', 'AFTER_CARE'), col('RATE_APPROVAL', '적용 금리 확인', 'AFTER_CARE'), col('CEREMONY', '협약식'),
 ];
 const GROUPS = { BOARD: '이사회', SUBMIT_APPR: '제안서제출품의', CONTRACT_APPR: '협약체결품의', AFTER_CARE: '사후 관리' };
 const MARKS = [{ mark_cd: 'DONE', symbol: 'V', name: '완료' }, { mark_cd: 'IN_PROGRESS', symbol: '△', name: '진행' },
-               { mark_cd: 'NA', symbol: '-', name: '대상 아님' }, { mark_cd: 'NONE', symbol: '', name: '시작 전' }];
+               { mark_cd: 'NA', symbol: '-', name: '비대상' }, { mark_cd: 'NONE', symbol: '', name: '시작 전' }];
 const infos = pb.colInfos(COLUMNS, GROUPS);
 function infoOf(cd) { return infos.filter(function (i) { return i.cd === cd; })[0]; }
 
@@ -41,7 +41,7 @@ test('headModel: 27칸 → 머리 1행 17칸(묶음 4개 colspan 3·2·4·5) + 2
   assert.strictEqual(h.sub.length, 14);
   const groups = h.top.filter(function (t) { return t.type === 'group'; });
   assert.deepStrictEqual(groups.map(function (g) { return [g.label, g.span]; }), [['이사회', 3], ['제안서제출품의', 2], ['협약체결품의', 4], ['사후 관리', 5]]);
-  assert.deepStrictEqual(h.sub.map(function (s) { return s.label; }), ['사무국', '감사·감시', '준법', '감시', '재산상이익', '감사·감시', '전략', '재산상이익', '영업점안내', 'ATM', 'KB카드', '전산구축', 'VIP 지정', '금리승인']);
+  assert.deepStrictEqual(h.sub.map(function (s) { return s.label; }), ['사무국', '감사·감시', '준법', '감시', '재산상이익', '감사·감시', '전략', '재산상이익', '영업점안내', 'ATM', 'KB카드', '전산구축', 'VIP 지정', '적용 금리 확인']);
   assert.deepStrictEqual(h.sub.filter(function (s) { return s.gs; }).map(function (s) { return s.cd; }), ['BOARD_SECRETARIAT', 'SUBMIT_MONITOR', 'CONTRACT_AUDIT', 'ATM']);
   const singles = h.top.filter(function (t) { return t.type === 'single'; });
   assert.strictEqual(singles.length, 13);
@@ -361,7 +361,7 @@ test('saveError: 409 원인별(STALE_CHECK·STATE_CHANGED·NOT_MANUAL)·403·400
 test('saveOk: 조사(을/를, 로/으로)를 받침에 맞춘다', function () {
   assert.strictEqual(pb.saveOk('이사회 › 사무국', '완료'), '이사회 › 사무국을 완료로 저장했습니다.');
   assert.strictEqual(pb.saveOk('PT', '진행'), 'PT을 진행으로 저장했습니다.');   // 한글이 아닌 끝 글자는 첫째 값(을) — prep.josa 규칙
-  assert.strictEqual(pb.saveOk('결과발표', '대상 아님'), '결과발표를 대상 아님으로 저장했습니다.');
+  assert.strictEqual(pb.saveOk('결과발표', '비대상'), '결과발표를 비대상으로 저장했습니다.');
   assert.strictEqual(pb.saveOk('우선협상', '시작 전'), '우선협상을 시작 전으로 저장했습니다.');
   assert.strictEqual(pb.ro('완료'), '로'); assert.strictEqual(pb.ro('서울'), '로'); assert.strictEqual(pb.ro('진행'), '으로'); assert.strictEqual(pb.ro(''), '로');
 });
@@ -465,7 +465,7 @@ test('menuHtml: 4가지 값(키 1~4)·현재 값 aria-checked·마지막 체크 
 
 test('legendHtml: 완료·진행·대상 아님·시작 전 + 자동·날짜 안내(글자 아이콘 없음)', function () {
   const l = pb.legendHtml();
-  ['완료', '진행', '대상 아님', '시작 전', '머리에 \'자동\'이 붙은 칸은 시스템이 채웁니다', '체크한 날은 저장한 날로 자동 기록됩니다'].forEach(function (s) { assert.ok(l.indexOf(s) > 0, s); });
+  ['완료', '진행', '비대상', '시작 전', '머리에 \'자동\'이 붙은 칸은 시스템이 채웁니다', '체크한 날은 저장한 날로 자동 기록됩니다'].forEach(function (s) { assert.ok(l.indexOf(s) > 0, s); });
   assert.strictEqual((l.match(/<svg /g) || []).length, 3);
 });
 
@@ -516,7 +516,7 @@ const COLUMNS28 = COLUMNS.slice(0, 13).concat([col('PROPOSAL_SUBMIT', '제안서
   return Object.assign({}, c, { marks: c.col_cd === 'RESULT' ? ['WON', 'LOST', 'NA', 'NONE'] : ['DONE', 'IN_PROGRESS', 'NA', 'NONE'] });
 });
 const RES_MARKS = [{ mark_cd: 'WON', symbol: null, name: '선정' }, { mark_cd: 'LOST', symbol: null, name: '탈락' },
-                   { mark_cd: 'NA', symbol: '-', name: '대상 아님' }, { mark_cd: 'NONE', symbol: '', name: '시작 전' }];
+                   { mark_cd: 'NA', symbol: '-', name: '비대상' }, { mark_cd: 'NONE', symbol: '', name: '시작 전' }];
 const infos28 = pb.colInfos(COLUMNS28, GROUPS);
 function info28(cd) { return infos28.filter(function (i) { return i.cd === cd; })[0]; }
 function menuOrder(h) { return (h.match(/data-mk="([A-Z_]+)"/g) || []).map(function (s) { return s.replace(/data-mk="|"/g, ''); }); }

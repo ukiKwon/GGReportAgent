@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 대시보드 열 정의(NEXT 102) — 엑셀 칸 27칸 + 제안서 제출(PROPOSAL_SUBMIT, NEXT 120 ①) = 28칸(사용자 11-20 ①, 11-23 F7, 11-26).
+ * 대시보드 열 정의(NEXT 102) — 엑셀 칸 27칸 + 제안서 제출(PROPOSAL_SUBMIT, NEXT 120 ①) + 금리 승인(RATE_PRE, NEXT 145) = 29칸(사용자 11-20 ①, 11-23 F7, 11-26).
  * 묶음 머리(BOARD 이사회·SUBMIT_APPR 제안서제출품의·CONTRACT_APPR 협약체결품의·AFTER_CARE 사후 관리)는 GROUPS 의 표시용이다 — 칸이 아니라서 ALL 에 없고 PUT 도 404 다.
  * NOTICE = 공고 상태 기록(037) 값 그대로·읽기 전용(②), AUTO = 시스템 기록 → 아이콘(고칠 수 없음), MANUAL = 담당 영업 체크(③④⑥).
  * 이사회 진행(T5)은 대시보드에 내지 않는다(security F7 — 노출 축소). SUBMIT_DOCS 는 조건부 수동 체크 — RFP 서류 자동 추출·대조와 [확인]=V 는 다음 단계(⑤).
@@ -20,6 +20,8 @@ final class PrepBoardColumns {
     static final String NOTICE = "NOTICE";
     static final String AUTO = "AUTO";
     static final String MANUAL = "MANUAL";
+    /** 단계 기록에서 서버가 계산하는 칸(NEXT 145 RATE_PRE) — 직접 체크 불가(PUT 409 NOT_MANUAL). */
+    static final String COMPUTED = "COMPUTED";
     static final String AUDIT_PREFIX = "CK_";
     private static final String CODE = "[A-Z0-9_]{1,17}";
 
@@ -52,6 +54,7 @@ final class PrepBoardColumns {
                 new Col("INST_ANALYSIS", "기관 정보 분석", null, AUTO),          // T1
                 new Col("PROFIT", "수익성분석", null, AUTO),                    // T3
                 new Col("FIN_COMMITTEE", "가격결정위원회(재무)", null, MANUAL),
+                new Col("RATE_PRE", "금리 승인(영업관리부)", null, COMPUTED),   // NEXT 145 — 단계 기록에서 계산(사용자 12-04: 가격결정위원회 바로 뒤)
                 new Col("BIZ_COMMITTEE", "출연금심의위원회(사업부)", null, MANUAL),
                 new Col("BOARD_SECRETARIAT", "사무국", "BOARD", MANUAL),
                 new Col("BOARD_AUDIT", "감사·감시", "BOARD", MANUAL),
@@ -74,7 +77,7 @@ final class PrepBoardColumns {
                 new Col("KB_CARD", "KB카드", "AFTER_CARE", MANUAL),
                 new Col("IT_BUILD", "전산구축", "AFTER_CARE", MANUAL),
                 new Col("VIP", "VIP 지정", "AFTER_CARE", MANUAL),
-                new Col("RATE_APPROVAL", "금리승인", "AFTER_CARE", MANUAL),
+                new Col("RATE_APPROVAL", "적용 금리 확인", "AFTER_CARE", MANUAL),   // 이름만 구분(사용자 12-04 Q-2026-12-04-04), 코드·기록 그대로
                 new Col("CEREMONY", "협약식", null, MANUAL)));
         ALL = Collections.unmodifiableList(l);
         Map<String, Col> m = new HashMap<String, Col>();

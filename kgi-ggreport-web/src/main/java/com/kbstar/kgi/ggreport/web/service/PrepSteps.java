@@ -2,6 +2,11 @@ package com.kbstar.kgi.ggreport.web.service;
 
 import com.kbstar.kgi.ggreport.web.domain.PrepStage;
 
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -13,7 +18,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 기관 상세 19단계 — 단계 상태·완료 %의 서버 정본(NEXT 129 ①, 사용자 12-01 시안 C).
+ * 기관 상세 단계(ORDER 20개, RATE_PRE 포함 — 화면 STEPS 는 다음 커밋에서 RATE_PRE 를 추가) —단계 상태·완료 %의 서버 정본(NEXT 129 ①, 사용자 12-01 시안 C).
  * state() 는 frontend/js/preptask.js pt.stepState 의 closed·'na' 판정과 같아야 한다 — 바꾸면 화면과
  * 공용 사례 파일 src/test/resources/prep-step-parity.json 을 같이 바꾼다(PrepStepsParityTest).
  * 지연·주의 판정은 없다(사용자 12-01). 날짜가 없으면 지어내지 않는다(null).
@@ -24,11 +29,13 @@ final class PrepSteps {
     static final String MEETING = "MEETING", DEADLINE = "DEADLINE";
     static final String START = "START", NOTICE_CHECK = "NOTICE_CHECK", BOARD = "BOARD", RESULT = "RESULT", PROPOSAL_SUBMIT = "PROPOSAL_SUBMIT";
     static final String DONE = "DONE", NA = "NA", OPEN = "OPEN";
+    /** 제시 금리 승인(영업관리부) — NEXT 145 3b. 결재 아님: 담당 자기 기록(승인 받음·대상 아님·확인 필요 + 승인일 + 승인 문서). */
+    static final String RATE_PRE = "RATE_PRE";
     private static final String CODE = "[A-Z0-9_]{1,17}";
     private static final Set<String> MARKS = new HashSet<String>(Arrays.asList("DONE", "NA", "NONE", "IN_PROGRESS", "WON", "LOST"));
 
     static final List<String> ORDER = Collections.unmodifiableList(Arrays.asList(
-            START, NOTICE_CHECK, "INST_ANALYSIS", "PROFIT", "FIN_COMMITTEE", "BIZ_COMMITTEE", BOARD,
+            START, NOTICE_CHECK, "INST_ANALYSIS", "PROFIT", "FIN_COMMITTEE", RATE_PRE, "BIZ_COMMITTEE", BOARD,
             "PROPOSAL", "PRESENT_DOC", "SUBMIT_DOCS", "SUBMIT_APPR", PROPOSAL_SUBMIT, "PT",
             RESULT, "PRIORITY_NEGO", "AGREE_LEGAL", "CONTRACT_APPR", "AFTER_CARE", "CEREMONY"));
     static final Map<String, List<String>> SUBS;        // 묶음 → 칸(preptask.js subs)
@@ -55,6 +62,7 @@ final class PrepSteps {
         List<String> early = Arrays.asList("FIN_COMMITTEE", "BIZ_COMMITTEE", BOARD);
         for (String x : Arrays.asList(NOTICE_CHECK, "INST_ANALYSIS", "PROFIT")) { f.put(x, early); }
         for (String x : Arrays.asList("FIN_COMMITTEE", "BIZ_COMMITTEE")) { f.put(x, Collections.singletonList(BOARD)); }
+        f.put(RATE_PRE, Arrays.asList(BOARD, PROPOSAL_SUBMIT));   // NEXT 145 — 목표일이 없으면 이사회 개최일 → 제안서 제출 마감
         for (String x : Arrays.asList("PROPOSAL", "PRESENT_DOC", "SUBMIT_DOCS", "SUBMIT_APPR")) { f.put(x, Collections.singletonList(PROPOSAL_SUBMIT)); }
         for (String x : Arrays.asList(RESULT, "PRIORITY_NEGO", "AGREE_LEGAL", "CONTRACT_APPR", "AFTER_CARE")) { f.put(x, Collections.singletonList("CEREMONY")); }
         FALLBACK = Collections.unmodifiableMap(f);
@@ -95,7 +103,7 @@ final class PrepSteps {
         Task(String kind, String state) { this.kind = kind; this.state = state; }
     }
 
-    /** 19단계 전부의 상태. marks = 표 줄의 칸 → mark_cd(화면 row.cells 와 같은 값), tasks = 과제 코드 → Task. */
+    /** ORDER 전 단계(20개)의 상태. marks = 표 줄의 칸 → mark_cd(화면 row.cells 와 같은 값), tasks = 과제 코드 → Task. */
     static Map<String, String> states(String caseState, Map<String, String> marks, Map<String, Task> tasks) {
         Map<String, String> out = new LinkedHashMap<String, String>();
         for (String s : ORDER) { out.put(s, state(s, caseState, marks, tasks)); }
@@ -109,6 +117,7 @@ final class PrepSteps {
             return sc.isEmpty() || PrepService.CONFIRMED.equals(sc) || PrepService.OPEN_PENDING.equals(sc)
                     || PrepService.CANCELLED.equals(sc) ? OPEN : DONE;
         }
+        if (RATE_PRE.equals(step)) { return OPEN; }   // NEXT 145 — 손 칸 mark 가 없다. 판정은 state(StageIn)(단계 기록·문서·추정)
         String m = mark(marks.get(step));
         if (NOTICE_CHECK.equals(step)) { return "DONE".equals(m) ? DONE : OPEN; }            // kind notice — 대상 아님 없음
         if (RESULT.equals(step)) { return "WON".equals(m) || "LOST".equals(m) ? DONE : "NA".equals(m) ? NA : OPEN; }   // 옛 DONE·진행은 다시 고르기 전
@@ -165,6 +174,11 @@ final class PrepSteps {
         String matResult;                                    // 현재 자료의 결과(PASSED / REJECTED / 그 밖)
         Long matId;                                          // 현재 자료 id
         Integer matSnapNo;                                   // 현재 자료 버전
+        // NEXT 145 RATE_PRE 전용
+        String confirmedAt;                                  // BID_PREP.CONFIRMED_AT(UTC ISO)
+        String boardState;                                   // 같은 건 이사회 판정 DONE/NA/OPEN(boardStateForRatePre)
+        String boardClosedAt;                                // 이사회 판정에 쓰인 기록 중 가장 늦은 시각(모르면 null)
+        int docCount;                                        // 무효 아닌 RATE_PRE 첨부 수
         StageIn(String step) { this.step = step; }
     }
 
@@ -180,6 +194,11 @@ final class PrepSteps {
 
     /** 개최 여부 — 개정이 있으면 그 값, 없으면 기존 건 사실 추정(데이터는 고치지 않는다). 첫 쓰기의 기준값도 이 결과다. */
     static Hold hold(StageIn in) {
+        if (RATE_PRE.equals(in.step)) {   // 체크(승인 받음·대상 아님)가 이긴다. 기록 없음·되돌림(UNKNOWN)이면 추정
+            String c = in.rev == null ? null : in.rev.getHoldCd();
+            if (H_TARGET.equals(c) || H_NON_TARGET.equals(c)) { return new Hold(c, false); }
+            return new Hold(ratePreInferred(in) ? H_NON_TARGET : H_UNKNOWN, false);
+        }
         if (in.rev != null && in.rev.getHoldCd() != null && !in.rev.getHoldCd().isEmpty()) { return new Hold(in.rev.getHoldCd(), false); }
         if (FIN_COMMITTEE.equals(in.step) || BIZ_COMMITTEE.equals(in.step)) {
             String m = mark(in.marks.get(in.step));
@@ -217,6 +236,12 @@ final class PrepSteps {
     /** 필수 구획이 끝났는지(선택 구획인 자료·추가·발표·결과 문서는 판정하지 않는다). 키 순서 = 화면 순서. */
     static Map<String, Boolean> sections(StageIn in) {
         Map<String, Boolean> out = new LinkedHashMap<String, Boolean>();
+        if (RATE_PRE.equals(in.step)) {   // 승인 받음 · 승인일 · 승인 문서 1개 이상(사용자 12-04 "승인일과 승인 문서")
+            out.put(SEC_RESULT, in.rev != null && R_APPROVED.equals(in.rev.getResultCd()));
+            out.put(SEC_DATE, in.rev != null && in.rev.getFactDate() != null && !in.rev.getFactDate().isEmpty());
+            out.put(SEC_DOC, in.docCount > 0);
+            return out;
+        }
         boolean dated = (in.planDate != null && !in.planDate.isEmpty()) || in.planTbd;
         out.put(SEC_DATE, dated);
         if (BOARD.equals(in.step)) {
@@ -238,12 +263,14 @@ final class PrepSteps {
         Hold h = hold(in);
         if (H_NON_TARGET.equals(h.cd)) { return NA; }
         if (!H_TARGET.equals(h.cd)) { return OPEN; }
+        if (RATE_PRE.equals(in.step)) { return sections(in).containsValue(Boolean.FALSE) ? OPEN : DONE; }   // [다음] 완료 표시를 쓰지 않는다 — 문서를 지우면 OPEN
         if (!doneMarked(in, h)) { return OPEN; }
         return legacyDone(in, h) || !sections(in).containsValue(Boolean.FALSE) ? DONE : OPEN;
     }
 
     /** 완료 표시가 남았는데 필수 구획이 다시 열렸는가(옛 완료는 해당 없음). */
     static boolean doneStale(StageIn in) {
+        if (RATE_PRE.equals(in.step)) { return false; }
         Hold h = hold(in);
         return H_TARGET.equals(h.cd) && doneMarked(in, h) && !legacyDone(in, h) && sections(in).containsValue(Boolean.FALSE);
     }
@@ -264,7 +291,7 @@ final class PrepSteps {
         return new int[]{done, na, subs.size()};
     }
 
-    /** {마친 수, 대상 아님 수, 해당 수(19 − 대상 아님)}. */
+    /** {마친 수, 대상 아님 수, 해당 수(ORDER 20 − 대상 아님)}. */
     static int[] progress(Map<String, String> states) {
         int done = 0, na = 0;
         for (String s : ORDER) { String x = states.get(s); if (DONE.equals(x)) { done++; } else if (NA.equals(x)) { na++; } }
@@ -280,5 +307,63 @@ final class PrepSteps {
     static String firstOpen(Map<String, String> states) {
         for (String s : ORDER) { if (OPEN.equals(states.get(s))) { return s; } }
         return null;
+    }
+
+    // ---- NEXT 145 3b: 제시 금리 승인 RATE_PRE — 추정(읽을 때만, 저장 안 함) ----
+    static final String R_APPROVED = "APPROVED", SEC_DOC = "DOC";
+    /** 구현일(KST). 이날 KST 자정 전에 '제안 확정'과 '이사회 판정'이 모두 끝난 옛 건만 추정 대상(규칙집 기관 상세 85줄, security P1-1). -write 는 3b 를 커밋하는 날짜로 맞춘다. */
+    static final String RATE_PRE_SINCE_KST = "2026-12-04";
+    static final Instant RATE_PRE_SINCE = LocalDate.parse(RATE_PRE_SINCE_KST).atStartOfDay(ZoneId.of("Asia/Seoul")).toInstant();
+
+    /** 기록이 없거나 되돌린(UNKNOWN) 옛 건 — 문서가 없고, 이사회가 DONE/NA 이고, 확정·이사회 판정 시각이 모두 구현일 전일 때만 '대상 아님'으로 읽는다. */
+    static boolean ratePreInferred(StageIn in) {
+        if (!RATE_PRE.equals(in.step)) { return false; }
+        String c = in.rev == null ? null : in.rev.getHoldCd();
+        boolean noChoice = c == null || c.isEmpty() || H_UNKNOWN.equals(c);
+        boolean boardClosed = DONE.equals(in.boardState) || NA.equals(in.boardState);
+        return noChoice && in.docCount == 0 && boardClosed && beforeSince(in.confirmedAt) && beforeSince(in.boardClosedAt);
+    }
+
+    /**
+     * 금리 승인 추정용 이사회 판정(보수적 — '닫힘'을 덜 말하는 쪽 = 확인 필요 쪽).
+     * BOARD 개정이 있으면: 명시 NON_TARGET → NA, 옛 완료(LEGACY)를 이어받은 TARGET → DONE, 그 밖(새 [다음] 완료 포함) → OPEN(구획 판정을 하지 않는다).
+     * 개정이 없으면 state(StageIn) 그대로(옛 3칸·T5·자료 유무만 쓴다 — 기록 없음 경로는 구획을 보지 않는다).
+     */
+    static String boardStateForRatePre(PrepStage boardRev, Map<String, String> marks, boolean t5Done, boolean matExists) {
+        if (boardRev != null && boardRev.getHoldCd() != null && !boardRev.getHoldCd().isEmpty()) {
+            if (H_NON_TARGET.equals(boardRev.getHoldCd())) { return NA; }
+            return H_TARGET.equals(boardRev.getHoldCd()) && boardRev.getDoneYn() == 1 && DONE_LEGACY.equals(boardRev.getDoneSrc()) ? DONE : OPEN;
+        }
+        StageIn b = new StageIn(BOARD);
+        b.marks = marks == null ? Collections.<String, String>emptyMap() : marks;
+        b.matExists = matExists;
+        Map<String, Task> t = new HashMap<String, Task>();
+        t.put("T5", new Task("REQUIRED", t5Done ? "DONE" : "TODO"));
+        b.tasks = t;
+        return state(b);
+    }
+
+    /** 가장 늦은 시각 문자열(비교는 Instant). 비었거나 하나라도 없거나 읽을 수 없으면 null(시각을 모르면 추정하지 않는다). */
+    static String latestIso(List<String> times) {
+        if (times == null || times.isEmpty()) { return null; }
+        String best = null;
+        Instant bi = null;
+        for (String t : times) {
+            Instant i = instantOf(t);
+            if (i == null) { return null; }
+            if (bi == null || i.isAfter(bi)) { bi = i; best = t; }
+        }
+        return best;
+    }
+
+    /** UTC·KST 등 오프셋이 있는 ISO 시각이 구현일(KST 자정) 전인가. 없거나 읽을 수 없으면 false. */
+    static boolean beforeSince(String iso) {
+        Instant i = instantOf(iso);
+        return i != null && i.isBefore(RATE_PRE_SINCE);
+    }
+
+    private static Instant instantOf(String iso) {
+        if (iso == null || iso.trim().isEmpty()) { return null; }
+        try { return OffsetDateTime.parse(iso.trim()).toInstant(); } catch (DateTimeParseException e) { return null; }
     }
 }

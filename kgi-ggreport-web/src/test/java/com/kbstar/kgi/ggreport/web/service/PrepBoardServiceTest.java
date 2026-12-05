@@ -63,7 +63,7 @@ public class PrepBoardServiceTest {
         audit = mock(PrepAudit.class);
         links = mock(TargetLinkService.class);
         svc = new PrepBoardService(preps, mapper, mock(PrepService.class), assignments,
-                mock(NoticeRoundService.class), audit, mock(ExtCheckMapper.class), mock(com.kbstar.kgi.ggreport.web.mapper.PrepDocMapper.class), links);
+                mock(NoticeRoundService.class), audit, mock(ExtCheckMapper.class), mock(com.kbstar.kgi.ggreport.web.mapper.PrepDocMapper.class), links, mock(PrepStageService.class));
         me = new SysUser();
         me.setEmpNo("3361829");
         me.setName("윤서준");
@@ -327,7 +327,10 @@ public class PrepBoardServiceTest {
 
     @Test
     public void U6_열은_엑셀_27칸에_제안서_제출을_더한_28칸이고_묶음_머리는_칸이_아니다() {
-        assertEquals(28, PrepBoardColumns.ALL.size());
+        assertEquals(29, PrepBoardColumns.ALL.size());
+        assertEquals("COMPUTED", PrepBoardColumns.byCode("RATE_PRE").kind);
+        assertFalse(PrepBoardColumns.byCode("RATE_PRE").editable());
+        assertEquals("적용 금리 확인", PrepBoardColumns.byCode("RATE_APPROVAL").label);
         assertNotNull(PrepBoardColumns.byCode("PROPOSAL_SUBMIT"));
         assertTrue(PrepBoardColumns.byCode("PROPOSAL_SUBMIT").editable());
         assertEquals("CK_PROPOSAL_SUBMIT", PrepBoardColumns.auditTask("PROPOSAL_SUBMIT"));   // 감사 TASK_CD(20자) 안

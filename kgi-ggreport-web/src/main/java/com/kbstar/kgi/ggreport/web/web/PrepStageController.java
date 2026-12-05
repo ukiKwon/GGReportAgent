@@ -91,7 +91,7 @@ public class PrepStageController {
     public ResponseEntity<Map<String, Object>> matCheck(@PathVariable String bidCaseId, @PathVariable String stepCd,
                                                         @RequestBody(required = false) final PrepStageIn body, HttpServletRequest req) {
         final String bid0 = bidCaseId, step0 = stepCd;
-        return section(req, bidCaseId, stepCd, PrepStageService.ACT_MATCHK, PrepUiIds.MAT_CHECK, new Call() {
+        return section(req, bidCaseId, stepCd, PrepStageService.ACT_MATCHK, PrepUiIds.forStageButton(req, PrepUiIds.MAT_CHECK), new Call() {
             public Map<String, Object> run(SysUser me, Actor actor, BoardUiIds.Ui ui) { return stages.matCheck(me, actor, ui, bid0, step0, body); }
         });
     }
@@ -101,7 +101,7 @@ public class PrepStageController {
     public ResponseEntity<Map<String, Object>> result(@PathVariable String bidCaseId, @PathVariable String stepCd,
                                                       @RequestBody(required = false) final PrepStageIn body, HttpServletRequest req) {
         final String bid0 = bidCaseId, step0 = stepCd;
-        return section(req, bidCaseId, stepCd, PrepStageService.ACT_RESULT, PrepUiIds.RESULT_SAVE, new Call() {
+        return section(req, bidCaseId, stepCd, PrepStageService.ACT_RESULT, PrepUiIds.forStageButton(req, PrepUiIds.RESULT_SAVE), new Call() {
             public Map<String, Object> run(SysUser me, Actor actor, BoardUiIds.Ui ui) { return stages.result(me, actor, ui, bid0, step0, body); }
         });
     }
@@ -111,15 +111,24 @@ public class PrepStageController {
     public ResponseEntity<Map<String, Object>> done(@PathVariable String bidCaseId, @PathVariable String stepCd,
                                                     @RequestBody(required = false) final PrepStageIn body, HttpServletRequest req) {
         final String bid0 = bidCaseId, step0 = stepCd;
-        return section(req, bidCaseId, stepCd, PrepStageService.ACT_DONE, PrepUiIds.STAGE_NEXT, new Call() {
+        return section(req, bidCaseId, stepCd, PrepStageService.ACT_DONE, PrepUiIds.forStageButton(req, PrepUiIds.STAGE_NEXT), new Call() {
             public Map<String, Object> run(SysUser me, Actor actor, BoardUiIds.Ui ui) { return stages.done(me, actor, ui, bid0, step0, body); }
         });
     }
 
+    /** NEXT 145 3b — 제시 금리 승인(영업관리부) 담당 기록. 결재가 아니다. 버튼 rate_approved|rate_non_target|rate_unknown. 감사 STAGE_HOLD·STAGE_SAME, TASK_CD ST_RATE_PRE. 접근 이력에 날짜를 싣지 않는다. */
+    @PutMapping("/bidcases/{bidCaseId}/prep/stages/{stepCd}/approval")
+    public ResponseEntity<Map<String, Object>> approval(@PathVariable String bidCaseId, @PathVariable String stepCd,
+                                                        @RequestBody(required = false) final PrepStageIn body, HttpServletRequest req) {
+        final String bid0 = bidCaseId, step0 = stepCd;
+        return section(req, bidCaseId, stepCd, PrepStageService.ACT_HOLD, PrepUiIds.forStageRate(req), new Call() {
+            public Map<String, Object> run(SysUser me, Actor actor, BoardUiIds.Ui ui) { return stages.approval(me, actor, ui, bid0, step0, body); }
+        });
+    }
+
     /** hold 와 같은 순서 — 로그인 → UI 헤더 400(관문 앞, 감사 INVALID·표 0행) → 서비스. 실패 감사는 따로 커밋, 응답은 no-store. */
-    private ResponseEntity<Map<String, Object>> section(HttpServletRequest req, String bidCaseId, String stepCd, String action, String button, Call call) {
+    private ResponseEntity<Map<String, Object>> section(HttpServletRequest req, String bidCaseId, String stepCd, String action, BoardUiIds.Ui ui, Call call) {
         Actor actor = Actor.of(req);
-        BoardUiIds.Ui ui = PrepUiIds.forStageButton(req, button);
         String bid = caseKey(bidCaseId);
         String task = PrepStageService.taskTag(stepCd);
         SysUser me;

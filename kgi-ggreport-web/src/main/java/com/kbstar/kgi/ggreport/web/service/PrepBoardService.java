@@ -117,12 +117,14 @@ public class PrepBoardService {
     private final ExtCheckMapper extChecks;
     private final PrepDocMapper docs;
     private final TargetLinkService links;   // NEXT 125 S3b C1 — 목표 건 연결 조회(결과 되돌리기 판정)
+    private final PrepStageService stageSvc; // NEXT 145 3b — 금리 승인 칸(계산 칸) 일괄 읽기
 
     public PrepBoardService(PrepMapper preps, PrepBoardMapper mapper, PrepService prep, BidAssignmentService assignments,
                             NoticeRoundService notices, PrepAudit audit, ExtCheckMapper extChecks, PrepDocMapper docs,
-                            TargetLinkService links) {
+                            TargetLinkService links, PrepStageService stageSvc) {
         this.preps = preps; this.mapper = mapper; this.prep = prep; this.assignments = assignments;
         this.notices = notices; this.audit = audit; this.extChecks = extChecks; this.docs = docs; this.links = links;
+        this.stageSvc = stageSvc;
     }
 
     /** 띠 판정 입력 — 현재 체크 값(칸 → 값). */
@@ -366,6 +368,13 @@ public class PrepBoardService {
         Map<String, String> noticeNames = codeNames("NOTICE_STATUS");
         String today = Times.todayKst();
         Map<String, PrepDocCount> docCounts = docCounts();   // NEXT 133: 11단계 제출서류 숫자 — 질의 1회, 읽기 실패면 null(칸 숫자만 비움)
+        Map<String, Map<String, Object>> rateCells;   // NEXT 145 3b — 질의 3회, 칸 값 4키만. 읽기 실패면 표 전체 500 대신 그 칸만 '확인 필요'(docCounts 와 같은 방식)
+        try {
+            rateCells = stageSvc.rateCells(ordered, checks);
+        } catch (DataAccessException e) {
+            LOG.warn("금리 승인 칸을 읽지 못했다(현황 표는 그대로, 그 칸만 확인 필요): cause={}", e.getClass().getSimpleName());
+            rateCells = Collections.<String, Map<String, Object>>emptyMap();
+        }
         Map<String, List<Map<String, Object>>> banksByInst = currentBanksByInst(LocalDate.parse(today));   // P3-8: 기관별 묶음 1회
         List<Map<String, Object>> rows = new ArrayList<Map<String, Object>>();
         for (BidPrep p : ordered) {
@@ -408,6 +417,8 @@ public class PrepBoardService {
                     cells.put(c.cd, noticeCell(main ? notice.get(p.getInstitutionId()) : null, noticeNames, ck.get(c.cd), hideNames));   // 수집 공고 근거는 금고 건에만(125 Q3 답 전 권장값)
                 } else if (PrepBoardColumns.AUTO.equals(c.kind)) {
                     cells.put(c.cd, autoCell(c.cd, p, ts, st, designFinal.contains(bid)));
+                } else if (PrepBoardColumns.COMPUTED.equals(c.kind)) {
+                    cells.put(c.cd, rateCells.containsKey(bid) ? rateCells.get(bid) : PrepStageService.rateCellUnknown());
                 } else {
                     Map<String, Object> mc = manualCell(ck.get(c.cd), hideNames);
                     if ("SUBMIT_DOCS".equals(c.cd)) { putDocCounts(mc, docCounts, bid); }   // 숫자 3개만 — 파일 이름·사람 정보 없음(영업부서 전원 열람)
