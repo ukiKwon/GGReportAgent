@@ -130,7 +130,8 @@ test('B 배선: 툴바 마크업·위치·페인트·꺼짐 클릭·확인 상�
     && src('index.html').indexOf('.hb-note.info .hb-note-ck { display:none; }') > 0 && K.indexOf('#hb-ours-btn { height:32px') < 0
     && src('index.html').indexOf('#hb-ours-btn { height:32px;') > 0 && src('index.html').indexOf('.tc-ba .tc-termgo, .tc-ba select { box-sizing:border-box; height:29px; }') > 0 && K.indexOf("case 'hb-prep': prepClick(btn); break;") > 0);
   // 확인 상자: 제목 '제안 사전준비 — {지역} {기관명}', 실행 [시작하고 이동], 취소가 첫 포커스(focusGo 없음)
-  assert.ok(K.indexOf("title: '제안 사전준비 — ' + s.nm, text: lines.join('\\n'), go: dash.PREP_CONFIRM_GO, cancel: '취소'") > 0 && K.indexOf('focusGo') < 0);
+  const prepBox = K.indexOf("title: '제안 사전준비 — '");
+  assert.ok(K.indexOf("title: '제안 사전준비 — ' + s.nm, text: lines.join('\\n'), go: dash.PREP_CONFIRM_GO, cancel: '취소'") > 0 && prepBox > 0 && K.slice(prepBox, prepBox + 300).indexOf('focusGo') < 0);
   assert.ok(K.indexOf('dash.PREP_BODY2') > 0 && K.indexOf('if (s.early) lines.push(dash.PREP_BODY3);') > 0);
   assert.ok(K.indexOf('취소할 수 있습니다') < 0);   // 본문 4(취소 문장)는 서버 규칙 확인 전까지 넣지 않는다
   // 확정은 기존 POST /preps(dash.postConfirm, 화면 이름 bid_board) → 성공이면 goPrep, 409 PREP_ALREADY_ACTIVE면 오류 없이 그 건으로

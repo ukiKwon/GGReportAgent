@@ -565,6 +565,17 @@
     else r.on = true;
     return r;
   };
+  // 꺼진 관심 탭 띠 단추를 눌렀을 때 띄우는 안내 창 문구(사용자 12-06). '옮길·뺄 줄이 하나도 없어 꺼진' 경우만 { title, text }, 그 밖의 꺼짐(고른 줄 없음·결재 못 올림)은 null → 상태 줄.
+  // kind = 'tog'([목표 기관으로]) | 'unw'([관심 기관에서 제외]), s = toGoalBulkState/unwatchBulkState 결과, c = { y0, y1, hasMode }
+  tc.TOGOAL_NOTICE_TITLE = '목표로 옮길 수 없습니다';
+  tc.UNW_NOTICE_TITLE = '관심 기관에서 뺄 수 없습니다';
+  tc.blockNotice = function (kind, s, c) {
+    c = c || {};
+    if (!s || s.on || (s.send && s.send.length) || !(s.skip && s.skip.length)) return null;
+    if (kind === 'tog') return c.hasMode ? { title: tc.TOGOAL_NOTICE_TITLE, text: tc.TOGOAL_NOTE(s.skip.length, c.y0, c.y1) } : null;
+    if (kind === 'unw') return { title: tc.UNW_NOTICE_TITLE, text: tc.UNW_NONE };
+    return null;
+  };
   tc.editLine = function (e, d) {
     const x = tc.draftOf(d, e), none = '정하지 않음', out = [];
     const tagCh = !x || x.tagCd !== e.tagCd, aimCh = !!(x && x.aimCd !== undefined && str(x.aimCd) !== str(e.aimCd));

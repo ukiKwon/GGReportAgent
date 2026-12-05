@@ -253,6 +253,76 @@ test('제안 사전준비: 관심 탭에서도 숨기지 않는다(prepState에 
   assert.ok(f.indexOf("gs.tab === 'watch') return { hidden: true }") < 0);
 });
 
+// ── 꺼진 단추를 누르면 안내 창(사용자 12-06) ──────────
+test('tc.blockNotice: 옮길·뺄 줄이 하나도 없어 꺼진 경우만 창 문구, 그 밖의 꺼짐은 null', function () {
+  const c = { y0: 2026, y1: 2028, hasMode: true };
+  const none = tc.blockNotice('tog', tc.toGoalBulkState(sel([W('A'), W('B')]), c), c);
+  assert.deepStrictEqual(none, { title: '목표로 옮길 수 없습니다', text: '고른 2곳은 목표로 옮길 수 없습니다. 다음 협약 종료가 2026~2028년인 기관만 [목표 기관으로]를 쓸 수 있습니다.' });
+  assert.strictEqual(tc.blockNotice('tog', tc.toGoalBulkState(sel([W('A', { moveYear: 2027 }), W('B')]), c), c), null);   // 일부만 못 옮김 = 켜짐 → 창 아님
+  assert.strictEqual(tc.blockNotice('tog', tc.toGoalBulkState(tc.newSel(), c), c), null);   // 고른 줄 없음 → 상태 줄
+  assert.strictEqual(tc.blockNotice('tog', tc.toGoalBulkState(sel([W('A')]), { hasMode: false, y0: 2026 }), { hasMode: false }), null);   // 결재 못 올림 → 상태 줄
+  const un = tc.blockNotice('unw', tc.unwatchBulkState(sel([W('A', { pend: true })])), {});
+  assert.strictEqual(un.text, tc.UNW_NONE);
+  assert.strictEqual(tc.blockNotice('unw', tc.unwatchBulkState(sel([W('A')])), {}), null);
+});
+
+function clickEnv(makeSel, opts) {
+  opts = opts || {};
+  const calls = { confirm: [], flash: [], focus: 0, opened: [] };
+  const cancelBtn = { style: {} }, ov = { dlgState: { cancel: cancelBtn } };
+  let resolve; const p = new Promise(function (r) { resolve = r; });
+  const root = { dlg: { confirm: function (o) { calls.confirm.push(o); calls.cancelHiddenAtOpen = cancelBtn.style.display; return p; } } };
+  const doc = { getElementById: function (id) { return id === 'dlg-confirm' ? ov : null; }, body: { contains: function () { return true; } } };
+  const btn = { focus: function () { calls.focus += 1; } };
+  const f = new Function('chd', 'trm', 'pnd', 'mmd', 'dlg', 'tc', 'gs', 'U', 'root', 'document', 'goalMode', 'flash', 'openMove', 'openChange', 'isApproval', 'openCancel', 'canEditNow', 'doUnwatchMany', 'moveChange',
+    fnSrc('watchRowOfEntry') + '\n' + fnSrc('selYears') + '\n' + fnSrc('yearSpan') + '\n' + fnSrc('togNow') + '\n' + fnSrc('unwNow') + '\n' + fnSrc('blockNotice') + '\n' + fnSrc('togClick') + '\n' + fnSrc('unwClick') + '\nreturn { tog: togClick, unw: unwClick };');
+  const U = { todayDate: function () { return new Date(2026, 5, 1); } };
+  const r = f(false, false, false, false, null, tc, { sel: makeSel(), data: null }, U, root, doc, function () { return 'APPROVAL'; },
+    function (t, why) { calls.flash.push(t); }, function () { calls.opened.push('move'); }, function () { calls.opened.push('change'); }, function () { return true; }, function () { calls.opened.push('cancel'); }, function () { return true; }, function () { calls.opened.push('unwatchMany'); }, function () { return {}; });
+  return { calls: calls, btn: btn, cancelBtn: cancelBtn, resolve: resolve, p: p, r: r };
+}
+
+test('꺼진 [목표 기관으로]를 누르면 안내 창: 제목·문구·[확인] 하나, 상태 줄은 생략, 닫으면 그 단추로 포커스', function () {
+  const e = clickEnv(function () { return sel([W('A'), W('B')]); });
+  e.r.tog(e.btn);
+  assert.strictEqual(e.calls.confirm.length, 1);
+  const o = e.calls.confirm[0];
+  assert.strictEqual(o.title, '목표로 옮길 수 없습니다');
+  assert.strictEqual(o.text, '고른 2곳은 목표로 옮길 수 없습니다. 다음 협약 종료가 2026~2028년인 기관만 [목표 기관으로]를 쓸 수 있습니다.');
+  assert.strictEqual(o.go, '확인'); assert.strictEqual(o.focusGo, true); assert.strictEqual(o.cancel, '');
+  assert.strictEqual(e.cancelBtn.style.display, 'none');   // [취소]는 숨김
+  assert.deepStrictEqual(e.calls.flash, []);                 // 같은 문장을 상태 줄에 또 내지 않는다
+  assert.deepStrictEqual(e.calls.opened, []);
+  e.resolve(false);
+  return e.p.then(function () { return Promise.resolve(); }).then(function () {
+    assert.strictEqual(e.calls.focus, 1);                    // 닫으면 [목표 기관으로]로 돌아온다
+    assert.strictEqual(e.cancelBtn.style.display, '');       // 다음 확인 창을 위해 [취소]를 되돌린다
+  });
+});
+
+test('켜진 [목표 기관으로]·고른 줄 없음은 창이 아니다 — 기존 흐름·상태 줄', function () {
+  const e = clickEnv(function () { return sel([W('A', { moveYear: 2027 })]); });
+  e.r.tog(e.btn);
+  assert.strictEqual(e.calls.confirm.length, 0);
+  assert.strictEqual(e.calls.opened.length, 1);       // openChange(결재 모드) — 안내 창 아님
+  const n = clickEnv(function () { return tc.newSel(); });
+  n.r.tog(n.btn);
+  assert.strictEqual(n.calls.confirm.length, 0);
+  assert.deepStrictEqual(n.calls.flash, ['고른 관심 기관이 없습니다.']);
+});
+
+test('꺼진 [관심 기관에서 제외](고른 줄이 모두 결재 중)도 같은 창, 켜져 있으면 창이 아니다', function () {
+  const e = clickEnv(function () { return sel([W('A', { pend: true })]); });
+  e.r.unw(e.btn);
+  assert.strictEqual(e.calls.confirm.length, 1);
+  assert.strictEqual(e.calls.confirm[0].text, tc.UNW_NONE);
+  assert.deepStrictEqual(e.calls.flash, []);
+  const k = clickEnv(function () { return sel([W('A')]); });
+  k.r.unw(k.btn);
+  assert.strictEqual(k.calls.confirm.length, 0);
+  assert.deepStrictEqual(k.calls.opened, ['cancel']);
+});
+
 test('CSS: 동작 칸·줄 단추 규칙 없음, 새 띠 단추 둘은 [목표 기관에서 제외]와 같은 보통 단추', function () {
   assert.ok(HTML.indexOf('.hb-wacts') < 0 && HTML.indexOf('col.c-act') < 0);
   assert.ok(HTML.indexOf('.hb-tt.wt tbody td:last-child { text-align:left; }') > 0);

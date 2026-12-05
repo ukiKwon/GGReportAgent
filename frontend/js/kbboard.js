@@ -3411,17 +3411,29 @@
     return r || { id: e.id, name: e.name, regionName: e.regionName, kind: 'WATCH', targetNo: e.targetNo, revNo: e.revNo, targetYear: e.year, tagCd: e.tagCd, tagName: e.tagName, aimCd: e.aimCd, aimName: e.aimName, memo: e.memo,
       ownerEmpNo: e.ownerEmpNo, ownerName: e.ownerName, movable: e.moveYear, closed: e.closed, pend: e.pend };
   }
+  // 꺼진 관심 탭 띠 단추를 누르면 작은 안내 창(공통 confirm을 [확인] 하나로 쓴다) — 상태 줄 flash는 같은 문장이 중복으로 읽히지 않게 생략(사용자 12-06). 닫으면 그 단추로 돌아온다.
+  function blockNotice(n, btn) {
+    const d = root.dlg;
+    if (!d || !d.confirm) return false;
+    const p = d.confirm({ title: n.title, text: n.text, go: '확인', cancel: '', focusGo: true });
+    const ov = document.getElementById('dlg-confirm'), cx = ov && ov.dlgState ? ov.dlgState.cancel : null;
+    if (cx) cx.style.display = 'none';
+    p.then(function () { if (cx) cx.style.display = ''; if (btn && btn.focus && document.body.contains(btn)) btn.focus(); });
+    return true;
+  }
   function togClick(btn) {
     if (chd || trm || pnd || mmd || dlg) return;
-    const s = togNow();
-    if (!s.on) { flash(s.why, '', 'info'); return; }   // 꺼짐: 아무것도 하지 않고 이유만 상태 줄에
+    const s = togNow(), sp = yearSpan(), nt = tc.blockNotice('tog', s, { y0: sp.y0, y1: sp.y1, hasMode: !!goalMode() });
+    if (!s.on && nt && blockNotice(nt, btn)) return;   // 옮길 줄이 하나도 없어 꺼짐: 안내 창
+    if (!s.on) { flash(s.why, '', 'info'); return; }   // 그 밖의 꺼짐(고른 줄 없음 등): 이유만 상태 줄에
     const rows = s.send.map(watchRowOfEntry), only = s.send.map(function (e) { return e.id; });
     if (rows.length === 1) { if (isApproval()) openChange(Object.assign(moveChange(rows[0], btn), { only: only })); else openMove('togoal', rows[0], btn); return; }   // 1곳은 지금 줄 단추 때와 같은 흐름
     openChange({ rows: rows, op: 'TO_GOAL', yearByRow: true, opener: btn, only: only });
   }
   function unwClick(btn) {
     if (chd || trm || pnd || mmd || dlg || gs.unwBusy) return;
-    const s = unwNow();
+    const s = unwNow(), nt = tc.blockNotice('unw', s, {});
+    if (!s.on && nt && blockNotice(nt, btn)) return;   // 빼지 못하는 줄뿐이라 꺼짐: 안내 창
     if (!s.on) { flash(s.why, '', 'info'); return; }
     if (s.send.length === 1) { openCancel(watchRowOfEntry(s.send[0]), btn); return; }
     if (!root.dlg || !root.dlg.confirm || !canEditNow()) return;
