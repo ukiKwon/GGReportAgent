@@ -91,7 +91,7 @@
   tc.newSel = function () { return { ids: [], by: {} }; };
   tc.selCount = function (s) { return s && s.ids ? s.ids.length : 0; };
   tc.hasSel = function (s, id) { return has(s.by, id); };
-  tc.pickable = function (r) { return !!r && !r.out && !r.pend && (r.kind !== 'WATCH' || Number(r.movable) > 0); };   // 관심 줄은 [목표로 옮기기]가 보이는 줄만(규격 6-1)
+  tc.pickable = function (r) { return !!r && !r.out && !r.pend; };   // 결재 중 줄·목표 밖 줄만 못 고른다. 관심 줄은 옮길 시기가 아니어도 고를 수 있다 — 띠 [관심 기관에서 제외]가 닿아야 한다(사용자 12-06)
   tc.entryOfRow = function (r) {   // pend = 결재 중 줄(toWatchBulkState가 skip, 다른 연도에서 고른 줄이 그사이 잠겼을 때 실제로 닿는다 — qa 11-26 P3-1)
     return { id: r.id, name: r.name, regionName: r.regionName, kind: r.kind === 'WATCH' ? 'WATCH' : 'GOAL', targetNo: r.targetNo, revNo: r.revNo, year: Number(r.targetYear) || 0,
       tagCd: r.tagCd, tagName: r.tagName, aimCd: r.aimCd || '', aimName: r.aimName || '', memo: r.memo || '', ownerEmpNo: r.ownerEmpNo || '', ownerName: r.ownerName || '', moveYear: Number(r.movable) || 0, closed: !!r.closed, pend: !!r.pend };
@@ -388,6 +388,9 @@
       '<button type="button" id="hb-seledit" aria-haspopup="dialog" aria-disabled="true" aria-describedby="hb-seledit-why">수정하기</button><span id="hb-seledit-why" class="sr-only"></span>' +
       '<button type="button" id="hb-seltow" aria-haspopup="dialog" aria-disabled="true" aria-describedby="hb-seltow-why">관심 기관으로</button><span id="hb-seltow-why" class="sr-only"></span>' +
       '<button type="button" id="hb-seldel" aria-haspopup="dialog" aria-disabled="true" aria-describedby="hb-seldel-why">목표 기관에서 제외</button><span id="hb-seldel-why" class="sr-only"></span>' +
+      // 관심 탭의 띠 단추 둘(사용자 12-06): 탭에 따라 위 셋 또는 이 둘만 보인다(paintSel이 hidden을 정한다)
+      '<button type="button" id="hb-seltog" aria-haspopup="dialog" aria-disabled="true" aria-describedby="hb-seltog-why" hidden>목표 기관으로</button><span id="hb-seltog-why" class="sr-only"></span>' +
+      '<button type="button" id="hb-selunw" aria-haspopup="dialog" aria-disabled="true" aria-describedby="hb-selunw-why" hidden>관심 기관에서 제외</button><span id="hb-selunw-why" class="sr-only"></span>' +
       '</div>';
   };
   // 숫자 문장(role=status). 20곳 한도 같은 짧은 알림은 같은 자리에서 읽힌다.
@@ -420,7 +423,7 @@
   tc.DEL_SKIP = '관심 기관 — 제외';
   tc.EDIT_NONE = '바뀐 내용이 없습니다. 표에서 구분이나 금고 방식을 고르면 켜집니다.';
   tc.EDIT_NOPERM = '이 계정은 구분·금고 방식을 바로 고칠 수 없습니다.';
-  tc.DEL_WATCH = '고른 줄이 모두 관심 기관입니다. 관심 기관은 각 줄의 [관심에서 빼기…]로 뺍니다.';
+  tc.DEL_WATCH = '고른 줄이 모두 관심 기관입니다. 내 관심 기관 탭의 [관심 기관에서 제외]로 뺍니다.';
   tc.DEL_NOREASON = '제외 사유 목록을 받지 못했습니다. 목록을 다시 불러온 뒤 시도하세요.';
   tc.TOWATCH_GONE = '이 기관은 지금 옮길 수 없는 상태입니다. 목록을 다시 불러왔으니 확인하세요.';
   // 제안 준비 중인 기관은 목표 기관에서 제외·관심 기관으로 옮기기를 막는다(사용자 11-27). 서버(PrepMapper.countActiveByInstitution·PrepNobidService.ACTIVE_STATES, 409 PREP_ACTIVE)와 같은 집합 —
@@ -481,7 +484,7 @@
     else r.on = true;
     return r;
   };
-  // [목표 기관에서 제외](옛 [삭제하기]): 보낼 줄 = 고른 목표 줄. 관심 줄은 skip(관심 빼기는 각 줄 [관심에서 빼기…]). c = { hasMode, nReasons, noWatch, year }
+  // [목표 기관에서 제외](옛 [삭제하기]): 보낼 줄 = 고른 목표 줄. 관심 줄은 skip(관심 빼기는 관심 탭 띠 [관심 기관에서 제외]). c = { hasMode, nReasons, noWatch, year }
   // r.watch = 같은 창 둘째 갈래 '관심 기관으로 옮기기'의 판정(tc.toWatchBulkState) — r.on은 첫째 갈래(CANCEL) 기준 그대로
   tc.deleteState = function (s, c) {
     c = c || {};
@@ -517,6 +520,40 @@
     else if (!c.hasMode) r.why = '결재를 올릴 수 없습니다.';
     else if (c.noWatch) r.why = tc.TOWATCH_NOWATCH;
     else if (!send.length) r.why = block.length ? (skip.length ? tc.TOWATCH_PREP_MIX : tc.TOWATCH_PREP) : tc.TOWATCH_NONE;
+    else r.on = true;
+    return r;
+  };
+  // 관심 탭 띠 [목표 기관으로](사용자 12-06): 보낼 줄 = 고른 관심 줄 중 옮길 시기(moveYear>0)이고 결재 중 아닌 줄. 나머지 관심 줄은 skip(띠 note가 수·이유를 말한다). 목표 줄은 이 탭의 대상이 아니라 무시한다. c = { hasMode, y0(올해) }
+  // 연도 범위 y0~y1: y1을 안 주면 y0+2(옛 호출). 화면은 서버가 준 선택 가능 연도의 최소~최대를 넘긴다(qa 12-06 P3-3)
+  tc.TOGOAL_NONE = function (y0, y1) { return '고른 관심 기관 중 목표로 옮길 수 있는 곳이 없습니다. 다음 협약 종료가 ' + y0 + '~' + (y1 > 0 ? Number(y1) : Number(y0) + 2) + '년인 기관만 옮깁니다.'; };
+  tc.TOGOAL_NOTE = function (k, y0, y1) { return '옮길 시기 아님 ' + Number(k) + '곳 — 다음 협약 종료가 ' + y0 + '~' + (y1 > 0 ? Number(y1) : Number(y0) + 2) + '년인 곳만 목표로 옮깁니다'; };
+  tc.toGoalBulkState = function (s, c) {
+    c = c || {};
+    const send = [], skip = [];
+    ((s && s.ids) || []).forEach(function (id) {
+      const e = s.by[id];
+      if (e.kind !== 'WATCH') return;
+      if (Number(e.moveYear) > 0 && !e.pend) send.push(e); else skip.push(e);
+    });
+    const r = { on: false, why: '', send: send, skip: skip };
+    if (!send.length && !skip.length) r.why = '고른 관심 기관이 없습니다.';
+    else if (!c.hasMode) r.why = '결재를 올릴 수 없습니다.';
+    else if (!send.length) r.why = tc.TOGOAL_NONE(c.y0, c.y1);
+    else r.on = true;
+    return r;
+  };
+  // 관심 탭 띠 [관심 기관에서 제외]: 보낼 줄 = 고른 관심 줄 중 결재 중 아닌 줄(개인 동작, 결재 없음)
+  tc.UNW_NONE = '고른 관심 기관을 뺄 수 없습니다. 목록을 다시 불러온 뒤 시도하세요.';
+  tc.unwatchBulkState = function (s) {
+    const send = [], skip = [];
+    ((s && s.ids) || []).forEach(function (id) {
+      const e = s.by[id];
+      if (e.kind !== 'WATCH') return;
+      if (e.pend) skip.push(e); else send.push(e);
+    });
+    const r = { on: false, why: '', send: send, skip: skip };
+    if (!send.length && !skip.length) r.why = '고른 관심 기관이 없습니다.';
+    else if (!send.length) r.why = tc.UNW_NONE;
     else r.on = true;
     return r;
   };

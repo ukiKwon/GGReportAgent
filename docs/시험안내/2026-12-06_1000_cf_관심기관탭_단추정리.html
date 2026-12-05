@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — 관심 기관 탭 단추 정리</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+h2.day{font-size:20px;margin:24px 0 8px;border-bottom:2px solid var(--acc);padding-bottom:4px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+code{background:#f0efeb;padding:0 4px;border-radius:2px}
+</style></head><body>
+<header><h1>관심 기관 탭 단추 정리 시험 안내</h1><p>(세션) · (커밋 해시) · 계정: 김영업 3918264 · 이영업(팀장) 5047192 · 마스터 8203417</p></header>
+<main>
+<div class="how"><span class="tag t-f">Ctrl+F5</span> 화면만(서버·DB 변화 없음). 계정: 김영업 3918264 · 기관 입찰 현황 → 목표 기관 → 입찰 현황판. 저장하는 단추는 시험용 기관으로만 눌러 보세요.</div>
+<div class="c"><h2>'내 관심 기관' 탭의 위쪽 단추·표·하단 띠</h2><div class="meta"><span class="tag t-f">Ctrl+F5</span>사용자 12-05·12-06 · design_history 173</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>목표 탭 ↔ 내 관심 기관 탭</td><td>탭을 오가며 위쪽 파란 큰 단추를 본다</td><td>목표 탭 [목표 기관 추가], 관심 탭 [관심 기관 추가]. 표 안 작은 [관심 기관 추가] 단추는 없다(관심 기관이 하나도 없는 빈 화면의 단추는 있다)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>내 관심 기관 탭 표</td><td>표를 본다</td><td>5열(기관·구분·공고·다음 협약 종료·현 금고 은행·메모)+체크 칸. 줄 안의 [목표로 옮기기…]·[관심에서 빼기…] 단추와 '동작' 칸이 없다. '일정 모름' 줄에도 체크 칸이 있다. 옮길 수 있는 줄은 날짜 칸 둘째 줄에 '목표로 옮길 수 있음'(안 잘림)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>관심 줄을 하나 체크</td><td>하단 띠를 본다</td><td>[목표 기관으로]·[관심 기관에서 제외] 두 단추만(수정하기·관심 기관으로·목표 기관에서 제외는 없다). 일정 모름 줄만 골랐으면 [목표 기관으로]는 꺼지고 이유가 보이며, 누르면 이유만 나온다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>일정이 올해~+2년 안인 관심 줄을 체크(없으면 이 항목은 건너뜀)</td><td>[목표 기관으로]를 누른다</td><td>결재 요청 창이 열리고(시연 키가 켜진 PC는 '결재 건너뛰기' 체크 칸도), 옮길 수 있는 줄만 담긴다. 옮길 시기 아닌 줄을 함께 골랐으면 띠에 '옮길 시기 아님 k곳 — …' 안내</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>관심 줄 1곳·2곳 체크</td><td>[관심 기관에서 제외]를 누르고 [취소]로 닫는다(제외는 시험용 기관으로만)</td><td>1곳: 빼기 창(제목 '관심 기관에서 제외 — 지역 이름'). 2곳: 이름 목록 확인 창('관심 기관에서 제외 — 2곳', [2곳 제외]). 취소하면 포커스가 [관심 기관에서 제외]로 돌아온다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>목표 탭에서 줄 하나 체크 → 내 관심 탭으로</td><td>하단 띠를 본다</td><td>목표용 띠(수정하기·관심 기관으로·목표 기관에서 제외)가 따라오지 않는다. 목표 탭으로 돌아오면 선택과 띠가 그대로다. 두 탭 모두 위쪽 [제안 사전준비] 단추는 보인다</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+</main></body></html>

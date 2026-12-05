@@ -14,13 +14,14 @@ const E = function (id, o) { return Object.assign({ id: id, name: id + '구청',
 function sel(list) { const s = tc.newSel(); list.forEach(function (e) { tc.pick(s, e); }); return s; }
 function rule(s) { const i = CSS.indexOf(s + ' {'); assert.ok(i >= 0, s + ' 규칙이 있어야 한다'); return CSS.slice(i, CSS.indexOf('}', i)); }
 
-test('목표 표: 동작 칸·줄 끝 단추·다음 회차 입구 없음(열 6개 + 고르기 열), 관심 표 동작 칸은 그대로', function () {
+test('목표 표: 동작 칸·줄 끝 단추·다음 회차 입구 없음(열 6개 + 고르기 열), 관심 표도 동작 칸 없음(열 5개 + 고르기 열, 사용자 12-06)', function () {
   const base = { st: 'ok', year: 2026, tab: 'goal', rows: [], out: [], canEdit: true, cands: [] };
   const g = kbb.goalTableHtml(base);
   assert.ok(g.indexOf('c-act') < 0 && g.indexOf('<span class="sr-only">동작</span>') < 0 && g.indexOf('colspan="6"') > 0);
   assert.ok(kbb.goalTableHtml(Object.assign({}, base, { selCol: true })).indexOf('colspan="7"') > 0);
   const w = kbb.goalTableHtml(Object.assign({}, base, { tab: 'watch' }));
-  assert.ok(w.indexOf('<col class="c-act">') > 0 && w.indexOf('<span class="sr-only">동작</span>') > 0);
+  assert.ok(w.indexOf('c-act') < 0 && w.indexOf('<span class="sr-only">동작</span>') < 0 && w.indexOf('colspan="5"') > 0);
+  assert.ok(kbb.goalTableHtml(Object.assign({}, base, { tab: 'watch', selCol: true })).indexOf('colspan="6"') > 0);
   assert.ok(K.indexOf('tonext') < 0 && K.indexOf('closedActsHtml') < 0 && K.indexOf('다음 회차 목표로…') < 0);
   assert.ok(CSS.indexOf('td.act') < 0 && CSS.indexOf('.hb-tt:not(.wt) col.c-act') < 0);
 });
@@ -28,9 +29,9 @@ test('목표 표: 동작 칸·줄 끝 단추·다음 회차 입구 없음(열 6�
 test('띠: 단추 셋 순서·꺼짐으로 시작, 관심 기관으로 단추 모양 CSS', function () {
   const b = tc.selbarHtml();
   assert.ok(b.indexOf('>수정하기</button>') < b.indexOf('>관심 기관으로</button>') && b.indexOf('>관심 기관으로</button>') < b.indexOf('>목표 기관에서 제외</button>'));
-  assert.ok((b.match(/aria-disabled="true"/g) || []).length === 3 && b.indexOf('id="hb-seltow-why" class="sr-only"') > 0);
-  assert.ok(CSS.indexOf('.hb-selbar #hb-seltow {') > 0 && CSS.indexOf('.hb-selbar #hb-seltow[aria-disabled="true"] {') > 0);
-  assert.ok(K.indexOf("[['hb-seledit', editNow()], ['hb-seltow', towNow()], ['hb-seldel', delNow()]]") > 0);
+  assert.ok((b.match(/aria-disabled="true"/g) || []).length === 5 && b.indexOf('id="hb-seltow-why" class="sr-only"') > 0);   // 셋 + 관심 탭 단추 둘(사용자 12-06)
+  assert.ok(CSS.indexOf('.hb-selbar #hb-seltow, .hb-selbar #hb-seltog, .hb-selbar #hb-selunw {') > 0 && CSS.indexOf('.hb-selbar #hb-seltow[aria-disabled="true"], .hb-selbar #hb-seltog[aria-disabled="true"], .hb-selbar #hb-selunw[aria-disabled="true"] {') > 0);
+  assert.ok(K.indexOf("[['hb-seledit', editNow()], ['hb-seltow', towNow()], ['hb-seldel', delNow()]]") > 0 && K.indexOf("[['hb-seltog', togNow()], ['hb-selunw', unwNow()]]") > 0);   // 탭마다 칠할 단추가 다르다
 });
 
 test('toWatchBulkState: 관심·지난해·결재 중 줄은 제외, 모드 없음·관심 기능 없음·옮길 줄 없음은 이유와 함께 꺼짐', function () {
@@ -112,8 +113,8 @@ test('표 정렬(DESIGN 표 정렬, 사용자 11-26): .hb-tt 머리·칸 가운�
   assert.ok(/text-align:\s*center/.test(td) && /vertical-align:\s*middle/.test(td) && !/text-align:\s*left/.test(td));
   assert.ok(/text-align:\s*left/.test(rule('.hb-tt tr.grp th')));
   assert.ok(/text-align:\s*left/.test(rule('.hb-tt tr.emp td')));
-  assert.ok(/text-align:\s*left/.test(rule('.hb-tt.wt tbody td:nth-last-child(2)')));
-  assert.ok(/justify-content:\s*center/.test(rule('.hb-tt .hb-stg')) && /justify-content:\s*center/.test(rule('.hb-tt .hb-wacts')));
+  assert.ok(/text-align:\s*left/.test(rule('.hb-tt.wt tbody td:last-child')));   // 동작 칸을 없앤 뒤 메모가 맨 끝 칸(사용자 12-06)
+  assert.ok(/justify-content:\s*center/.test(rule('.hb-tt .hb-stg')) && CSS.indexOf('.hb-wacts') < 0);
   assert.ok(/min-width:938px/.test(rule('.hb-tt')) && /min-width:1180px/.test(rule('.hb-tt.wt')));   // 쓰기 모드는 늘 고르기 열(32)이 붙는다(qa P3-4)
   assert.ok(/text-align:\s*left/.test(rule('.hb-tt tbody th[scope=row]')));   // 행 머리 기관 이름 칸만 왼쪽(사용자 11-26 승인), 머리값은 위 규칙대로 가운데
   assert.ok(/padding:\s*0 6px/.test(rule('.hb-tt td.aim')));   // 금고 방식 칩 좌우 같게(design S5)

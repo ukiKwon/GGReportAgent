@@ -95,8 +95,34 @@ test('줄 → 고른 항목 스냅샷, 고를 수 있는 줄(목표 밖·결재 
   assert.strictEqual(tc.pickable(mk()), true);
   assert.strictEqual(tc.pickable(mk({ out: true })), false);
   assert.strictEqual(tc.pickable(mk({ pend: true })), false);
-  assert.strictEqual(tc.pickable(mk({ kind: 'WATCH', movable: 0 })), false);
+  assert.strictEqual(tc.pickable(mk({ kind: 'WATCH', movable: 0 })), true);   // 사용자 12-06: 관심 줄은 옮길 시기가 아니어도 고를 수 있다(띠 [관심 기관에서 제외]가 닿게)
   assert.strictEqual(tc.pickable(mk({ kind: 'WATCH', movable: 2027 })), true);
+  assert.strictEqual(tc.pickable(mk({ kind: 'WATCH', movable: 0, pend: true })), false);   // 결재 중 관심 줄은 못 고른다
+});
+
+test('관심 탭 띠 판정: toGoalBulkState(옮길 시기 줄만 보냄·나머지 skip·목표 줄 무시)·unwatchBulkState', function () {
+  const sel = function (es) { const s = tc.newSel(); es.forEach(function (e) { s.ids.push(e.id); s.by[e.id] = e; }); return s; };
+  const W = function (id, o) { return Object.assign({ id: id, name: id, regionName: '경남', kind: 'WATCH', targetNo: 1, revNo: 1, year: 0, moveYear: 0, pend: false }, o || {}); };
+  const G = { id: 'G', name: 'G', regionName: '서울', kind: 'GOAL', targetNo: 2, revNo: 1, year: 2026, moveYear: 0, pend: false };
+  const c = { hasMode: true, y0: 2026 };
+  let r = tc.toGoalBulkState(sel([W('A', { moveYear: 2027 }), W('B')]), c);
+  assert.deepStrictEqual([r.on, r.send.map(function (e) { return e.id; }), r.skip.map(function (e) { return e.id; })], [true, ['A'], ['B']]);   // 1곳이라도 보낼 줄이 있으면 켜짐
+  r = tc.toGoalBulkState(sel([W('A'), W('B')]), c);
+  assert.strictEqual(r.on, false);
+  assert.strictEqual(r.why, '고른 관심 기관 중 목표로 옮길 수 있는 곳이 없습니다. 다음 협약 종료가 2026~2028년인 기관만 옮깁니다.');
+  r = tc.toGoalBulkState(sel([W('A', { moveYear: 2027, pend: true })]), c);
+  assert.deepStrictEqual([r.on, r.send.length, r.skip.length], [false, 0, 1]);   // 결재 중 줄은 skip
+  r = tc.toGoalBulkState(sel([G, W('A', { moveYear: 2027 })]), c);
+  assert.deepStrictEqual([r.on, r.send.length, r.skip.length], [true, 1, 0]);   // 목표 줄은 이 탭의 대상이 아니다
+  r = tc.toGoalBulkState(sel([G]), c);
+  assert.deepStrictEqual([r.on, r.why], [false, '고른 관심 기관이 없습니다.']);
+  assert.strictEqual(tc.toGoalBulkState(sel([W('A', { moveYear: 2027 })]), { hasMode: false, y0: 2026 }).why, '결재를 올릴 수 없습니다.');
+  assert.strictEqual(tc.TOGOAL_NOTE(2, 2026), '옮길 시기 아님 2곳 — 다음 협약 종료가 2026~2028년인 곳만 목표로 옮깁니다');
+  r = tc.unwatchBulkState(sel([W('A'), W('B', { pend: true }), G]));
+  assert.deepStrictEqual([r.on, r.send.map(function (e) { return e.id; }), r.skip.map(function (e) { return e.id; })], [true, ['A'], ['B']]);
+  r = tc.unwatchBulkState(sel([W('B', { pend: true })]));
+  assert.deepStrictEqual([r.on, r.why], [false, '고른 관심 기관을 뺄 수 없습니다. 목록을 다시 불러온 뒤 시도하세요.']);
+  assert.deepStrictEqual([tc.unwatchBulkState(sel([G])).on, tc.unwatchBulkState(sel([G])).why], [false, '고른 관심 기관이 없습니다.']);
 });
 
 test('reconcile: 잠겼거나 사라진 줄은 빼고 남은 줄은 새 기록 번호로 제자리 갱신, 다른 연도 목표는 그대로', function () {
@@ -323,7 +349,7 @@ test('결재 진행 중 창: 요청 동작·요청한 사람·올린 시각(한�
   assert.ok(tc.pendingDialogHtml(r, { canTerm: false }).indexOf('pd-term') < 0);
 });
 
-test('결재 중 칩·고르기 칸: 쓰기 자격자는 버튼(요청 정보), 그 밖은 글자, 목표 밖·옮길 시기 아닌 관심 줄은 빈 칸', function () {
+test('결재 중 칩·고르기 칸: 쓰기 자격자는 버튼(요청 정보), 그 밖은 글자, 목표 밖 줄은 빈 칸, 옮길 시기 아닌 관심 줄도 고를 수 있다', function () {
   const r = { id: 'I1', fkey: '11|종로', name: '종로구청', regionName: '서울', tagName: '재유치 도전', tagCd: 'RETAIN', pend: true, pendInfo: { reqId: 9, op: 'CANCEL', by: '김영업', at: '2026-11-20T05:06:07Z' } };
   const w = tc.pendCellHtml(r, { canEdit: true });
   assert.ok(w.indexOf('<td title="구분: 재유치 도전 · 결재 중: 목표 기관에서 제외 요청 · 김영업 2026-11-20 14:06">') === 0);
@@ -337,7 +363,7 @@ test('결재 중 칩·고르기 칸: 쓰기 자격자는 버튼(요청 정보), 
   assert.strictEqual(ck, '<td class="ck"><label><input type="checkbox" data-pick="I1" aria-label="서울 종로구청 고르기"></label></td>');
   assert.ok(tc.ckCellHtml(mk({ id: 'I1' }), { picked: { I1: 1 } }).indexOf('고르기" checked>') > 0);
   assert.strictEqual(tc.ckCellHtml(mk({ out: true }), {}), '<td class="ck"></td>');
-  assert.strictEqual(tc.ckCellHtml(mk({ kind: 'WATCH', movable: 0 }), {}), '<td class="ck"></td>');
+  assert.strictEqual(tc.ckCellHtml(mk({ id: 'W0', kind: 'WATCH', movable: 0 }), {}), '<td class="ck"><label><input type="checkbox" data-pick="W0" aria-label="서울 종로구청 고르기"></label></td>');   // 사용자 12-06: 옮길 시기 아닌 관심 줄도 고른다(띠 [관심 기관에서 제외])
   const lk = tc.ckCellHtml(mk({ pend: true }), {});
   assert.ok(lk.indexOf('class="lk"') > 0 && lk.indexOf('<input') < 0);
   assert.ok(tc.ckHeadHtml().indexOf('id="hb-pickall" aria-label="보이는 목표 기관 모두 고르기"') > 0);
@@ -526,10 +552,10 @@ test('현황판 줄 모델·표 마크업: 잠금·이월·판정일·고르기 
   const w = kbb.goalRow({ institution_id: 'W1', institution_name: '행', kind_cd: 'WATCH', target_no: 3, rev_no: 1, target_year: null, tag_cd: 'NEW', tag_name: '신규유치 도전', memo: '', next_term_to: '2028-12-31', can_cancel: true }, ctx);
   assert.strictEqual(w.movable, 2028);
   const wh = kbb.watchRowHtml(w, { canEdit: true, selCol: true, picked: { W1: 3 } });
-  assert.ok(wh.indexOf('<tr class="picked"><td class="ck"><label><input type="checkbox" data-pick="W1"') === 0 && wh.indexOf('data-act="togoal"') > 0);
+  assert.ok(wh.indexOf('<tr class="picked"><td class="ck"><label><input type="checkbox" data-pick="W1"') === 0 && wh.indexOf('data-act="togoal"') < 0 && wh.indexOf('data-act="unwatch"') < 0 && wh.indexOf('<span class="hb-q hb-mv"><span class="sr-only">. </span>목표로 옮길 수 있음</span></td>') > 0);   // 사용자 12-06: 줄 단추 없음, 옮길 수 있는 줄은 글로
   const wl = kbb.watchRowHtml(Object.assign({}, w, { pend: true }), { canEdit: true, selCol: true });
   assert.ok(wl.indexOf('<tr class="locked">') === 0 && wl.indexOf('data-act="togoal"') < 0);
-  assert.ok(kbb.watchRowHtml(Object.assign({}, w, { movable: 0 }), { canEdit: true, selCol: true }).indexOf('<td class="ck"></td>') > 0);
+  assert.ok(kbb.watchRowHtml(Object.assign({}, w, { movable: 0 }), { canEdit: true, selCol: true }).indexOf('data-pick="W1"') > 0);   // 사용자 12-06: 옮길 시기가 아닌 관심 줄도 고를 수 있다
   assert.ok(kbb.watchRowHtml(w, { canEdit: true }).indexOf('<tr><th scope="row" title="') === 0);
   const tb = kbb.goalTableHtml({ st: 'ok', year: 2026, tab: 'goal', rows: [plain], out: [], canEdit: true, selCol: true, picked: {}, sort: { key: 'due', dir: 'asc' }, total: 1 });
   assert.ok(tb.indexOf('<table class="hb-tt sel">') === 0 && tb.indexOf('<colgroup><col class="c-ck"><col class="c-nm">') > 0 && tb.indexOf('<thead><tr><th scope="col" class="ck">') > 0);
@@ -622,8 +648,9 @@ test('현황판 소스 배선: 한 줄 동작은 결재 모드에서 일괄 창�
   assert.ok(k.indexOf("changeTag(r, code, btn);   // 목표 줄은 저장 전 대기(띠 [수정하기…]로 저장), 관심 줄은 바로 저장한다") > 0 && k.indexOf("op: 'EDIT', tag: code") < 0);   // 구분 고르기는 결재 창으로 가지 않는다(NEXT 114)
   // 구분 메뉴에서 빠진 빼기·옮기기·메모·개시일 분기는 없고(11-25), 관심 줄 빼기는 줄 안 단추(data-act="unwatch") → openCancel, 옮기기는 줄 단추·[수정하기…] 결재 칸
   assert.ok(!/(^|[^.\w])cmd === '(cancel|towatch|memo|term)'/.test(k));   // 메뉴 클릭 분기 없음(m.cmd는 이동 창 상태라 별개)
-  assert.ok(k.indexOf("else if (act === 'unwatch') { const r = rowOfBtn(btn, false); if (r && r.kind === 'WATCH') openCancel(r, btn); }") > 0);
-  assert.ok(k.indexOf("if (r && isApproval()) openChange(moveChange(r, btn)); else if (r) openMove(act, r, btn);") > 0);
+  assert.ok(k.indexOf("act === 'unwatch'") < 0 && k.indexOf("act === 'togoal'") < 0);   // 사용자 12-06: 줄 안 단추 분기는 없다 — 관심 줄 처리는 띠 [목표 기관으로]·[관심 기관에서 제외]
+  assert.ok(k.indexOf("if (isApproval()) openChange(Object.assign(moveChange(rows[0], btn), { only: only })); else openMove('togoal', rows[0], btn);") > 0);   // 1곳은 지금 줄 단추 때와 같은 흐름
+  assert.ok(k.indexOf("openChange({ rows: rows, op: 'TO_GOAL', yearByRow: true, opener: btn, only: only });") > 0 && k.indexOf('const useIds = o.only ?') > 0);   // 여러 곳은 일괄 창, 담는 줄은 only만
   assert.ok(k.indexOf("if (!watch && isApproval()) { addToChange(d, eff); return; }") > 0);
   assert.ok(k.indexOf("go.textContent = tc.addGoText('APPROVAL')") > 0 && k.indexOf("go.textContent = m.busy ? '저장 중…' : (watch ? '내 관심에 넣기' : '목표에 넣기')") > 0);   // 기존 줄은 그대로
   assert.ok(/role="tabpanel"><\/div>' \+ tc\.selbarHtml\(\) \+ '<div class="hb-tf" id="hb-tf"><\/div><\/div>'/.test(k));
@@ -666,7 +693,7 @@ test('index.html: tchange.js는 logic·errtext 뒤 approvals·kbboard 앞, 새 C
 // ── NEXT 114(design-reviewer 2026-11-24_2327_a59fddd3 6절): 결재 줄이기 — 구분·메모는 바로 저장, 옮기기·빼기만 결재 ─────────────
 test('NEXT 114 띠: 고른 목표 기관 n곳·선택 지우기·[수정하기…]·결재자 안내·주 단추, 섞임·화면 밖 문구', function () {
   const b = tc.selbarHtml();
-  assert.ok(b.indexOf('<span class="sp"></span><button type="button" id="hb-seledit" aria-haspopup="dialog" aria-disabled="true" aria-describedby="hb-seledit-why">수정하기</button><span id="hb-seledit-why" class="sr-only"></span><button type="button" id="hb-seltow" aria-haspopup="dialog" aria-disabled="true" aria-describedby="hb-seltow-why">관심 기관으로</button><span id="hb-seltow-why" class="sr-only"></span><button type="button" id="hb-seldel" aria-haspopup="dialog" aria-disabled="true" aria-describedby="hb-seldel-why">목표 기관에서 제외</button><span id="hb-seldel-why" class="sr-only"></span></div>') > 0);
+  assert.ok(b.indexOf('<span class="sp"></span><button type="button" id="hb-seledit" aria-haspopup="dialog" aria-disabled="true" aria-describedby="hb-seledit-why">수정하기</button><span id="hb-seledit-why" class="sr-only"></span><button type="button" id="hb-seltow" aria-haspopup="dialog" aria-disabled="true" aria-describedby="hb-seltow-why">관심 기관으로</button><span id="hb-seltow-why" class="sr-only"></span><button type="button" id="hb-seldel" aria-haspopup="dialog" aria-disabled="true" aria-describedby="hb-seldel-why">목표 기관에서 제외</button><span id="hb-seldel-why" class="sr-only"></span><button type="button" id="hb-seltog" aria-haspopup="dialog" aria-disabled="true" aria-describedby="hb-seltog-why" hidden>목표 기관으로</button><span id="hb-seltog-why" class="sr-only"></span><button type="button" id="hb-selunw" aria-haspopup="dialog" aria-disabled="true" aria-describedby="hb-selunw-why" hidden>관심 기관에서 제외</button><span id="hb-selunw-why" class="sr-only"></span></div>') > 0);   // 관심 탭 단추 둘은 hidden으로 시작(paintBulk가 탭에 맞춰 보인다)
   assert.ok(b.indexOf('hb-selwho') < 0 && b.indexOf('hb-selgo') < 0);   // 결재자 안내·결재 주 단추 없음(사용자 11-25)
   assert.ok(b.indexOf('고르기 해제') < 0);
   assert.strictEqual(tc.selStatusHtml(5, '', { goal: 5, watch: 0 }, 0), '<span class="sr-only">목표 기관 5곳 고름</span><span aria-hidden="true">고른 목표 기관 <b>5</b>곳</span>');

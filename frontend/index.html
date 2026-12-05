@@ -2452,15 +2452,14 @@
   .hb-tp { display:flex; flex-direction:column; min-height:0; height:clamp(280px, calc(100vh - 420px), 960px); background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r-lg); overflow:hidden; }
   .hb-ts { flex:1; min-height:0; overflow:auto; }
   .hb-tt { width:100%; min-width:938px; table-layout:fixed; border-collapse:separate; border-spacing:0; }   /* 938 = 기관 170 + 고르기 열 32(쓰기 모드는 늘 붙는다) + 고정 열 736(구분 156·금고 방식 156·마감까지 136·은행 140·단계 148, 사용자 11-27·글자 확대 11-29) — 설명회 열 삭제(사용자 11-26), 목표 표는 동작 칸이 없다(사용자 11-26). 스크롤 상자 .hb-ts가 overflow:auto라 모든 폭에서 가로 스크롤 — 기관 열이 150 아래로 무너지지 않게(qa P2-1) */
-  .hb-tt.wt { min-width:1180px; }   /* 관심 표는 동작 칸(150)·기관 200 등이 있어 메모 칸이 쪼그라들지 않게 이전 폭 996 + 고르기 열 32 */
+  .hb-tt.wt { min-width:1180px; }   /* 관심 표 5열(동작 칸 삭제, 사용자 12-06): 고르기 32 + 기관 200 + 구분 190 + 공고·다음 협약 종료 170 + 은행 140 = 732, 메모가 쪼그라들지 않게 1180 유지 */
   .hb-tt col.c-nm { width:auto; } .hb-tt col.c-tag { width:190px; } .hb-tt col.c-due { width:136px; }   /* 열 폭(design 11-17 6-A): 구분 166('예전 KB')·마감까지 120('D+140 추정 지남')·현 금고 은행 124가 잘리지 않게, 기관 열은 나머지(12개월 띠를 없애 기관 열이 받는다, 사용자 11-26) */
   .hb-tt col.c-bank { width:140px; } .hb-tt col.c-stg { width:148px; }   /* 두 줄 칸(이름 / 막대·n/5·지연) 안쪽 112px — 2줄째 최대 102px(NEXT 120, design 11-26) */
   .hb-tt col.c-aim { width:106px; }   /* 금고 방식(NEXT 114): 칩 '단수금고 ▾' 약 76px + 칸 패딩 12px. 1280px 기준(좁은 폭 미지원) */
   .hb-tt:not(.wt) col.c-tag, .hb-tt:not(.wt) col.c-aim { width:156px; }   /* 구분·금고 방식 같은 폭(사용자 11-27) — 목표 표만, 관심 표(.wt)는 구분 166 그대로 */
   .hb-tt thead th { position:sticky; top:0; z-index:1; height:44px; padding:0 10px; vertical-align:middle; text-align:center; font-size:14px; font-weight:700; white-space:nowrap; color:var(--muted);
     background:var(--panel); border-bottom:1px solid var(--line-strong); }
-  /* 목표 표 머리는 설명회(7번째) 열이 없어져 좁은 여백 규칙이 없다(사용자 11-26). 관심 표(.wt)는 아래 6번째 머리 규칙 그대로 */
-  .hb-tt.wt thead th:nth-child(6) { padding-left:6px; padding-right:4px; }
+  /* 목표 표 머리는 설명회(7번째) 열이 없어져 좁은 여백 규칙이 없다(사용자 11-26). 관심 표도 동작 칸이 없어 좁은 머리 규칙이 없다(사용자 12-06) */
   .hb-tt td.aim { padding:0 6px; }   /* 금고 방식 칸: 점선 칩이 '바뀜' 꼬리표 없이 목표 표 128px 칸 안에 든다(안쪽 80px, 가운데 정렬이라 좌우 같게 — design S5) */
   .hb-tt:not(.wt) td.tag { padding:0 6px; }   /* 구분 칸 — 금고 방식 칸(td.aim 6px)과 같게, 안쪽 116px */
   .hb-tt:not(.wt) td.tag .hb-tag,
@@ -2495,6 +2494,7 @@
   .hb-dd.est { font-weight:400; color:var(--muted); }
   .hb-dd.tx { font-family:inherit; font-size:14px; }
   .hb-q { margin-left:4px; font-size:14px; color:var(--muted); }
+  .hb-tt .hb-q.hb-mv { display:block; margin-left:0; line-height:1.3; }   /* 관심 줄 '목표로 옮길 수 있음'은 다음 협약 종료 값 아래 둘째 줄(design 12-06 P1) */
   .hb-tt .hb-prev { margin-left:2px; }   /* 구분 칸 '예전 …' 앞 여유(구분 열 안에서 — 166px는 진행 표, 목표 표는 128px) */
   .hb-bank .r { margin-left:3px; font-size:14px; color:var(--muted); }
   .hb-stg { display:flex; align-items:center; gap:6px; min-width:0; }
@@ -2507,8 +2507,7 @@
   .hb-stg.two { flex-direction:column; align-items:center; gap:2px; }   /* 준비 단계 두 줄: 1줄 이름 전체, 2줄 막대·n/5·지연 — 둘 다 가운데(DESIGN 표 정렬) */
   .hb-stg.two .lb { max-width:100%; line-height:18px; }
   .hb-stg .ln2 { display:flex; align-items:center; justify-content:center; gap:6px; min-width:0; line-height:18px; }
-  .hb-tt .hb-wacts { justify-content:center; }
-  .hb-tt.wt tbody td:nth-last-child(2) { text-align:left; }   /* 관심 표 메모 칸 = 본문 칸 예외(DESIGN 표 정렬) */
+  .hb-tt.wt tbody td:last-child { text-align:left; }   /* 관심 표 메모 칸(동작 칸을 없앤 뒤 맨 끝) = 본문 칸 예외(DESIGN 표 정렬) */
   .hb-tt tbody th[scope=row] { text-align:left; }   /* 행 머리 기관 이름 칸 = 위아래로 훑는 기준선이라 몸통만 왼쪽, 머리값은 가운데(사용자 11-26 승인, design S3). 목표·관심 표 공통 */
   .hb-late { flex:none; padding:0 8px; border-radius:var(--r); font-size:14px; font-weight:700; color:color-mix(in srgb, var(--red) 72%, var(--fg)); border:1px solid var(--red); background:color-mix(in srgb, var(--red) 18%, transparent); }
   .hb-tt tr.grp th { height:32px; padding:0 10px; text-align:left; font-size:14px; color:var(--muted); background:var(--panel); }
@@ -2676,7 +2675,7 @@
   .hb-tb .ap-tabs .hb-tflag b { font:700 13px var(--mono); color:inherit; }   /* .hb-tb .ap-tabs b(400 12px)보다 구체적으로 */
   .hb-wfoot { flex:1 1 auto; margin:0; }
   .hb-tf .hb-wfoot button { margin-left:8px; }   /* .hb-tf button의 margin-left:auto를 덮어 단추를 문장 뒤에 */
-  .hb-tt col.c-next { width:170px; } .hb-tt col.c-memo { width:auto; } .hb-tt col.c-act { width:150px; } .hb-tt col.c-wnm { width:200px; }
+  .hb-tt col.c-next { width:170px; } .hb-tt col.c-memo { width:auto; } .hb-tt col.c-wnm { width:200px; }
   .hb-eadd { height:32px; padding:0 14px; font-weight:700; border-color:var(--accent-color); }   /* 목록 빈 상태의 [목표 기관 추가] — 채우지 않은 강조 테두리(화면에 채운 단추가 둘이 되지 않게) */
   .hb-warn { margin-top:8px; padding:10px 12px; display:flex; flex-direction:column; gap:6px; border:1px solid var(--orange); border-radius:var(--r); background:color-mix(in srgb, var(--orange) 8%, transparent); font-size:14px; color:var(--fg); }
   .hb-warn p { margin:0; }
@@ -2733,8 +2732,6 @@
   .hb-tt .ck input { width:16px; height:16px; margin:0; accent-color:var(--accent-color); }
   .hb-tt .ck .lk { width:12px; height:12px; fill:none; stroke:var(--muted); stroke-width:1.3; }
   /* 고르기 열이 앞에 서도 목표 표 머리의 좁은 여백은 없다(설명회 열 삭제, 사용자 11-26) */
-  .hb-tt.wt.sel thead th:nth-child(6) { padding-left:10px; padding-right:10px; }   /* 관심 표: 이전 규칙 그대로(6번째 원래 값, 7번째 동작 머리) */
-  .hb-tt.wt.sel thead th:nth-child(7) { padding-left:6px; padding-right:4px; }
   .hb-tt tbody tr.picked > * { background:color-mix(in srgb, var(--accent-color) 8%, var(--panel)); }
   .hb-tt tbody tr.picked > td.ck { background:linear-gradient(to right, var(--accent-color) 3px, transparent 3px), color-mix(in srgb, var(--accent-color) 8%, var(--panel)); }   /* 고른 줄 왼쪽 막대(그림자 없이 그라데이션) */
   .hb-tt tr.late.picked > * { background:color-mix(in srgb, var(--red) 8%, var(--panel)); }
@@ -2758,9 +2755,9 @@
   .hb-selbar button { height:36px; padding:0 16px; }
   .hb-selbar button[hidden] { display:none; }
   .hb-selbar #hb-seledit { background:var(--panel); border:1px solid var(--line-strong); }   /* 바로 반영 보조 단추: 흰 바탕 보통 단추(결재 주 단추 .go 와 구분) */
-  .hb-selbar #hb-seltow { background:var(--panel); border:1px solid var(--line-strong); }   /* [관심 기관으로]: [수정하기]와 같은 보통 단추(사용자 11-26) */
-  .hb-selbar #hb-seltow[aria-disabled="true"] { color:var(--muted); border-color:var(--line); cursor:default; }
-  .hb-selbar #hb-seltow[aria-disabled="true"]:hover { background:var(--panel); border-color:var(--line); }
+  .hb-selbar #hb-seltow, .hb-selbar #hb-seltog, .hb-selbar #hb-selunw { background:var(--panel); border:1px solid var(--line-strong); }   /* [관심 기관으로]·관심 탭의 [목표 기관으로]·[관심 기관에서 제외]: [수정하기]와 같은 보통 단추(사용자 11-26·12-06) */
+  .hb-selbar #hb-seltow[aria-disabled="true"], .hb-selbar #hb-seltog[aria-disabled="true"], .hb-selbar #hb-selunw[aria-disabled="true"] { color:var(--muted); border-color:var(--line); cursor:default; }
+  .hb-selbar #hb-seltow[aria-disabled="true"]:hover, .hb-selbar #hb-seltog[aria-disabled="true"]:hover, .hb-selbar #hb-selunw[aria-disabled="true"]:hover { background:var(--panel); border-color:var(--line); }
   .hb-selbar #hb-seldel { background:var(--panel); border:1px solid var(--line-strong); }   /* [목표 기관에서 제외]: [수정하기]와 같은 보통 단추, 맨 오른쪽(무거운 동작). 빨강은 바로 빼는 모드의 확인 상자에만 */
   .hb-selbar #hb-seledit[aria-disabled="true"], .hb-selbar #hb-seldel[aria-disabled="true"] { color:var(--muted); border-color:var(--line); cursor:default; }   /* 꺼짐은 opacity 대신 muted 글자 — Tab으로 닿고 이유는 title·sr·누르면 상태 줄 */
   .hb-selbar #hb-seledit[aria-disabled="true"]:hover, .hb-selbar #hb-seldel[aria-disabled="true"]:hover { background:var(--panel); border-color:var(--line); }
@@ -2808,10 +2805,8 @@
   .tc-mode small { font-size:14px; color:var(--muted); }
   .tc-ba .tc-termgo, .tc-ba select { box-sizing:border-box; height:29px; }   /* 같은 줄 select(12px 글자 + 위아래 5px + 테두리 ≈ 29px)와 높이를 맞춘다(design 11-25 P3-2) */
   .tc-ba .tc-termgo { padding:0 8px; font-size:14px; }
-  .hb-wacts { display:flex; flex-wrap:wrap; gap:4px 6px; align-items:center; }   /* 관심 줄 동작 묶음: [목표로 옮기기…][관심에서 빼기…] (메모 고치기는 메모 칸 안, design 11-25 P2-1 안 A) */
   .hb-note.info .hb-note-ck { display:none; }   /* 안내 변형(꺼진 단추의 이유): 성공 ✓ 없이 글자 --fg만. 새 색 없음 */
   .hb-note.info { border-color:var(--line-strong); background:var(--panel); }
-  @media (min-width:1440px) { .hb-tt col.c-act { width:230px; } }
   .tc-items { list-style:none; margin:0; padding:0; }
   .tc-item { margin:0 0 8px; padding:10px 12px; border:1px solid var(--line); border-radius:var(--r); }
   .tc-item.bad { border-color:var(--red); outline:1px solid var(--red); outline-offset:-2px; }   /* 오류 테두리는 outline으로(현황판 구간은 box-shadow 금지) */

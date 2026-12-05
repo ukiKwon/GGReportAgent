@@ -92,10 +92,10 @@ test('watchDueCell: 순위별 보이는 값·sr-only 문장·title, 협약 종�
   // 서버·기관 자료 글은 이스케이프(title·본문)
   const x = cellOf({ due: { kind: 'fixed', days: 3, from: '', to: '2026-11-2"><i>' } });
   assert.ok(x.html.indexOf('<i>') < 0 && x.attr.indexOf('<i>') < 0 && x.html.indexOf('2026-11-2"') < 0);
-  // 줄 전체: 칸 수(td 5)는 그대로, 칸에 title
+  // 줄 전체: 칸 수(td 4 — 동작 칸은 사용자 12-06에 없앴다), 칸에 title
   const r = R(Object.assign({ due: FIX }, ND)); r.wst = kbb.watchState(r, snapOf(), TODAY);
   const h = kbb.watchRowHtml(r, { canEdit: false });
-  assert.ok(h.indexOf('<td title="공고 2026-11-10') > 0 && (h.match(/<td/g) || []).length === 5);
+  assert.ok(h.indexOf('<td title="공고 2026-11-10') > 0 && (h.match(/<td/g) || []).length === 4);
 });
 
 test('정렬: 순위 0~7(공고 중 → … → 일정 모름), 같은 순위는 규격 6-1 규칙, 내림차순에서도 일정 모름은 맨 아래', function () {

@@ -22,7 +22,7 @@ function makePrepState(env) {
   const U = { actCtx: function () { return { role: env.role === undefined ? '영업팀' : env.role }; }, serverMode: function () { return env.server !== false; }, hasEmp: function () { return true; }, gateOpts: function () { return {}; }, todayDate: function () { return new Date(); } };
   const D = { CONFIRM_WHY: dash.CONFIRM_WHY, isViewOnly: function () { return !!env.viewOnly; }, proposeEarly: function () { return !!env.early; }, proposeStatus: function () { return env.status || ''; } };
   const fn = new Function('tc', 'U', 'P', 'dash', 'gs', 'canEditNow', 'BYID', 'actOf', 'goalMode', 'prepOfId', 'prepFailMsg', body + '\nreturn prepState;');
-  return fn(tc, U, function () { return { CONFIRM_ROLES: ['영업팀', '영업팀장'] }; }, D, { sel: sel, st: env.st === undefined ? 'ok' : env.st }, function () { return env.canEdit !== false; }, env.byId || { G1: { institutionId: 'G1' } }, function () { return env.act || 'confirm'; },
+  return fn(tc, U, function () { return { CONFIRM_ROLES: ['영업팀', '영업팀장'] }; }, D, { sel: sel, st: env.st === undefined ? 'ok' : env.st, tab: env.tab }, function () { return env.canEdit !== false; }, env.byId || { G1: { institutionId: 'G1' } }, function () { return env.act || 'confirm'; },
     function () { return env.mode === undefined ? 'DIRECT' : env.mode; },
     function () { return env.prep; },
     function (id, fb) { return dash.prepNoViewMsg(env.prep, fb); })();
@@ -37,16 +37,33 @@ test('B 상태 표: 숨김 조건(역할·보기 전용·서버 미연결·편�
   assert.deepStrictEqual(makePrepState({ sel: sel1(), canEdit: false }), { hidden: true });
 });
 
+test('B 관심 탭(사용자 12-06): [제안 사전준비]는 숨기지 않고, 지금 탭의 관심 줄만 센다 — 목표 탭에서 고른 줄이 켜짐에 섞이지 않는다', function () {
+  const mix = sel1();   // 목표 1곳(G1)을 목표 탭에서 골라 둔 채
+  assert.deepStrictEqual(makePrepState({ sel: mix, tab: 'watch' }), { why: '표에서 기관 하나를 고르면 켜집니다.' });   // 관심 0곳 — 목표 줄 때문에 켜지지 않는다
+  tc.pick(mix, { id: 'W1', name: '창원지원', regionName: '경남', kind: 'WATCH', targetNo: 5 });
+  assert.deepStrictEqual(makePrepState({ sel: mix, tab: 'watch' }), { why: '관심 기관은 목표 기관이 된 뒤에 시작합니다.' });   // 관심 1곳 — 지금은 꺼짐(관심 기관 제안 준비 서버 신호가 목록 응답에 없다)
+  tc.pick(mix, { id: 'W2', name: '승강기공단', regionName: '경남', kind: 'WATCH', targetNo: 6 });
+  assert.deepStrictEqual(makePrepState({ sel: mix, tab: 'watch' }), { why: '기관을 하나만 고르세요. 지금 2곳을 골랐습니다.' });   // 관심 2곳만 센다(전체 3곳이 아니다)
+  assert.strictEqual(makePrepState({ sel: sel1(), tab: 'goal' }).on, true);   // 목표 탭은 그대로
+  // qa 12-06 P2-2: 목표 탭도 대칭 — 관심 탭에서 고른 관심 줄이 목표 탭 [제안 사전준비]를 끄지 않는다
+  assert.strictEqual(makePrepState({ sel: mix, tab: 'goal' }).on, true);   // mix = 목표 G1 + 관심 W1·W2
+  assert.deepStrictEqual(makePrepState({ sel: (function () { const s = tc.newSel(); tc.pick(s, { id: 'W1', name: '창원지원', regionName: '경남', kind: 'WATCH', targetNo: 5 }); return s; })(), tab: 'goal' }), { why: '표에서 기관 하나를 고르면 켜집니다.' });   // 목표 줄 0곳
+  assert.deepStrictEqual(makePrepState({ sel: sel1(), tab: 'watch', role: '전산팀' }), { hidden: true });   // 숨김 조건은 탭과 무관
+  assert.ok(K.indexOf("add.textContent = lab") > 0 && K.indexOf("const lab = watchTabNow() ? '관심 기관 추가' : '목표 기관 추가';") > 0);   // 머리 단추 글자는 탭 따라
+  assert.ok(K.indexOf("case 'hb-add': openAdd(watchTabNow() ? { id: '', kind: 'WATCH', opener: btn } : null); break;") > 0);   // 관심 탭에서는 관심 추가 창
+  assert.ok(K.indexOf("case 'hb-seltog': togClick(btn); break;") > 0 && K.indexOf("case 'hb-selunw': unwClick(btn); break;") > 0);
+});
+
 test('B 상태 표: 0곳·2곳 이상·관심·wait·종료 계열은 꺼짐 + 이유 문장(기관 이름 없이 누를 수 없는 경우만 이름 포함)', function () {
   const r0 = makePrepState({ sel: tc.newSel() });
   assert.deepStrictEqual(r0, { why: '표에서 기관 하나를 고르면 켜집니다.' });
   const s2 = sel1(); tc.pick(s2, { id: 'G2', name: '수원시', regionName: '경기', kind: 'GOAL', targetNo: 2 });
   assert.deepStrictEqual(makePrepState({ sel: s2 }), { why: '기관을 하나만 고르세요. 지금 2곳을 골랐습니다.' });
-  assert.deepStrictEqual(makePrepState({ sel: sel1({ kind: 'WATCH' }) }), { why: '관심 기관은 목표 기관이 된 뒤에 시작합니다.' });
+  assert.deepStrictEqual(makePrepState({ sel: sel1({ kind: 'WATCH' }), tab: 'watch' }), { why: '관심 기관은 목표 기관이 된 뒤에 시작합니다.' });   // 탭마다 그 탭 종류의 줄만 센다(12-06)
   assert.deepStrictEqual(makePrepState({ sel: sel1(), act: 'wait' }), { why: '제안 진행 상황을 확인하는 중입니다.' });
   assert.deepStrictEqual(makePrepState({ sel: sel1(), act: 'later' }), { why: dash.CONFIRM_WHY.later });   // 공고 상태가 아닌 막힘은 그대로
   assert.deepStrictEqual(makePrepState({ sel: sel1({ year: new Date().getFullYear() - 1 }), act: 'past' }), { why: '올해 목표 기관만 제안 사전준비를 할 수 있습니다.' });   // 작년 목표
-  assert.deepStrictEqual(makePrepState({ sel: sel1({ kind: 'WATCH' }), act: 'past' }), { why: '관심 기관은 목표 기관이 된 뒤에 시작합니다.' });
+  assert.deepStrictEqual(makePrepState({ sel: sel1({ kind: 'WATCH' }), tab: 'watch', act: 'past' }), { why: '관심 기관은 목표 기관이 된 뒤에 시작합니다.' });
   const s2b = sel1(); tc.pick(s2b, { id: 'G2', name: '수원시', regionName: '경기', kind: 'GOAL', targetNo: 2 });
   assert.strictEqual(makePrepState({ sel: s2b, act: 'past' }).on, undefined);   // 2곳은 여전히 꺼짐
   assert.deepStrictEqual(makePrepState({ sel: sel1(), byId: {} }), { why: '서울 노원구청은 공고 정보를 찾지 못해 시작할 수 없습니다.' });
@@ -137,18 +154,18 @@ test('B CSS: 테두리 버튼(채운 예외 아님), 높이 32, 꺼짐은 muted(
   assert.ok(blk.indexOf('background:var(--accent-color)') < 0 && !/opacity/.test(blk));
 });
 
-test('C [관심에서 빼기…] 단추와 구분 메뉴 호출부: 메뉴에는 tags·def만 넘기고 관심 줄은 줄 안 단추로', function () {
+test('C 구분 메뉴 호출부: 메뉴에는 tags·def만 넘기고, 관심 줄 단추·동작 칸은 없다(사용자 12-06 — 띠 [목표 기관으로]·[관심 기관에서 제외])', function () {
   assert.ok(K.indexOf("kbb.menuHtml(r, { tags: canValueEdit(r) ? tagList() : [], def: kbb.fitTag(kbb.defaultTag(r.rec, gs.sum[r.id], tagOpts()), tagList()) });") > 0);
-  assert.ok(K.indexOf("if (o.canEdit && !r.pend && r.canCancel) act += '<button type=\"button\" class=\"hb-tag\" data-act=\"unwatch\"") > 0);
+  assert.ok(K.indexOf('data-act="unwatch"') < 0 && K.indexOf('data-act="togoal"') < 0);
   const css = src('index.html');
-  assert.ok(css.indexOf('.hb-tag[data-act="unwatch"] { margin-left:6px; }') < 0);   // P2-2: 여백 규칙은 묶음 gap으로 대체
-  assert.ok(css.indexOf('.hb-wacts { display:flex; flex-wrap:wrap; gap:4px 6px; align-items:center; }') > 0);
-  const w = kbbMod.watchRowHtml(wrow({ movable: 2027, canCancel: true, nextDate: '2027-06-30', next: { src: 'contract' } }), { canEdit: true });   // 순서 [목표로 옮기기…] → [메모 고치기…] → [관심에서 빼기…], 한 묶음
-  assert.ok(w.indexOf('<div class="hb-wacts">') > 0 && w.indexOf('>목표로 옮기기…</button>') > 0);
-  assert.ok(w.indexOf('data-act="togoal"') < w.indexOf('data-act="unwatch"'));   // 동작 칸은 둘 — [목표로 옮기기…] → [관심에서 빼기…]
+  assert.ok(css.indexOf('.hb-wacts') < 0 && css.indexOf('col.c-act') < 0);
+  const w = kbbMod.watchRowHtml(wrow({ movable: 2027, canCancel: true, nextDate: '2027-06-30', next: { src: 'contract' } }), { canEdit: true });
+  assert.ok(w.indexOf('hb-wacts') < 0 && w.indexOf('data-act="togoal"') < 0 && w.indexOf('data-act="unwatch"') < 0 && w.indexOf('목표로 옮기기…') < 0 && w.indexOf('관심에서 빼기…') < 0);
+  assert.ok(w.indexOf('<span class="hb-q hb-mv"><span class="sr-only">. </span>목표로 옮길 수 있음</span></td>') > 0);   // 옮길 수 있는 줄은 '다음 협약 종료' 칸 끝에 글로
   assert.ok(w.indexOf('data-act="memo"') < 0 && w.indexOf('hb-memo-go') < 0);   // 11-25 사용자 결정: 메모 고치기 단추 없음
-  assert.ok(w.slice(w.indexOf('<div class="hb-wacts">')).indexOf('data-act="memo"') < 0);
-  assert.ok(w.indexOf('</div></td></tr>') > w.indexOf('data-act="unwatch"'));
+  assert.strictEqual((w.match(/<td/g) || []).length, 4);   // 관심 줄 칸 = 구분·다음 협약 종료·현 금고 은행·메모 (+ 기관 이름 th) — 동작 칸 없음
+  const w0 = kbbMod.watchRowHtml(wrow({ movable: 0, canCancel: true }), { canEdit: true });
+  assert.ok(w0.indexOf('<span class="sr-only">. 목표로 옮길 시기 아님</span>') > 0 && w0.indexOf('목표로 옮길 수 있음') < 0);
 });
 
 test('C [수정하기…] 두 칸 창 배선: 같은 uid로 두 묶음, 칸 전환은 본문·안내·글자만, 제외는 두 묶음에서, 제목 하나', function () {
@@ -229,7 +246,7 @@ test('D 구분 고르기는 저장하지 않고 대기에 담는다 → 자동 �
   const sc = K.indexOf('function submitChange(d) {'), fe = K.indexOf('function finishChange(d, body) {'), fx = K.indexOf('// 추가 창 → 일괄 요청 창(APPROVAL)');
   assert.ok(sc > 0 && fe > sc && fx > fe);
   assert.ok(K.slice(sc, fe).indexOf('draft') < 0);   // 실패 경로는 대기·선택을 건드리지 않는다
-  assert.ok(/tc\.clearSel\(gs\.sel\); gs\.selMsg = ''; gs\.selNote = '';\n    dropDraftChips\(\);/.test(K.slice(fe, fx)));   // 성공하면 대기 비움
+  assert.ok(/tc\.clearSel\(gs\.sel\);[^\n]*\n    gs\.selMsg = ''; gs\.selNote = '';\n    dropDraftChips\(\);/.test(K.slice(fe, fx)));   // 성공하면 대기 비움
   assert.ok(K.indexOf("dropDraftChips();\n    syncPickDom(); paintSel();\n    const f = $('hb-pickall')") > 0);   // 선택 지우기 → 칩 원래 값
   assert.ok(K.indexOf("dn > 0 ? tc.autoPickNote(dn, tc.draftWhat(gs.draft, gs.sel)) : gs.selNote") > 0);
   assert.ok(K.indexOf("window.addEventListener('beforeunload', onBeforeUnload, opt)") > 0);   // 브라우저 닫기·새로고침 경고(P6)
@@ -246,7 +263,7 @@ test('D 구분 고르기는 저장하지 않고 대기에 담는다 → 자동 �
 
 test('E [수정하기][관심 기관으로][목표 기관에서 제외]는 띠 오른쪽 끝 묶음(.sp 다음 마지막 세 단추, 제외가 맨 오른쪽)', function () {
   const b = tc.selbarHtml();
-  assert.ok(b.indexOf('<span class="sp"></span><button type="button" id="hb-seledit" aria-haspopup="dialog" aria-disabled="true" aria-describedby="hb-seledit-why">수정하기</button><span id="hb-seledit-why" class="sr-only"></span><button type="button" id="hb-seltow" aria-haspopup="dialog" aria-disabled="true" aria-describedby="hb-seltow-why">관심 기관으로</button><span id="hb-seltow-why" class="sr-only"></span><button type="button" id="hb-seldel" aria-haspopup="dialog" aria-disabled="true" aria-describedby="hb-seldel-why">목표 기관에서 제외</button><span id="hb-seldel-why" class="sr-only"></span></div>') > 0);
+  assert.ok(b.indexOf('<span class="sp"></span><button type="button" id="hb-seledit" aria-haspopup="dialog" aria-disabled="true" aria-describedby="hb-seledit-why">수정하기</button><span id="hb-seledit-why" class="sr-only"></span><button type="button" id="hb-seltow" aria-haspopup="dialog" aria-disabled="true" aria-describedby="hb-seltow-why">관심 기관으로</button><span id="hb-seltow-why" class="sr-only"></span><button type="button" id="hb-seldel" aria-haspopup="dialog" aria-disabled="true" aria-describedby="hb-seldel-why">목표 기관에서 제외</button><span id="hb-seldel-why" class="sr-only"></span><button type="button" id="hb-seltog" aria-haspopup="dialog" aria-disabled="true" aria-describedby="hb-seltog-why" hidden>목표 기관으로</button><span id="hb-seltog-why" class="sr-only"></span><button type="button" id="hb-selunw" aria-haspopup="dialog" aria-disabled="true" aria-describedby="hb-selunw-why" hidden>관심 기관에서 제외</button><span id="hb-selunw-why" class="sr-only"></span></div>') > 0);   // 뒤의 hidden 둘은 관심 탭용(사용자 12-06)
   assert.strictEqual(tc.MAX_ITEMS, 20);
 });
 
@@ -261,7 +278,7 @@ test('P2-1 → 11-25 사용자 결정으로 뒤집음: 관심 줄 [메모 고치
   assert.ok(kbbMod.watchRowHtml(wrow(), { canEdit: true }).indexOf('<td class="mut"><span aria-hidden="true">—</span><span class="sr-only">메모 없음</span></td>') > 0);
   const css = src('index.html');
   assert.ok(css.indexOf('.hb-memocell') < 0 && css.indexOf('.hb-memo-go') < 0);
-  assert.ok(css.indexOf('@media (min-width:1440px) { .hb-tt col.c-act { width:230px; } }') > 0);
+  assert.ok(css.indexOf('col.c-act') < 0);   // 동작 칸 열 폭 규칙은 동작 칸과 함께 없앴다(사용자 12-06)
   assert.ok(K.indexOf("act === 'memo'") < 0 && K.indexOf('openMemo(r, btn)') < 0);   // 클릭 분기 없음(openMemo 함수는 데드 코드로 남음)
   assert.ok(K.indexOf('canTag: canValueEdit, canAim: canAimEdit, y0:') > 0);   // 관심 줄 구분 칩 배선(목록 그리기 옵션, 11-25 kbboard.js 개정에 맞춤)
 });

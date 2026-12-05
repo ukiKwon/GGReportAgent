@@ -150,13 +150,12 @@ test('관심 기관 줄: 다음 협약 종료 출처 순서(약정 → 행안부
   const w = kbb.goalRow({ institution_id: 'I1', institution_name: '행', kind_cd: 'WATCH', target_no: 3, rev_no: 1, target_year: null, tag_cd: 'NEW', tag_name: '신규유치 도전', memo: '다음엔 <b>', next_term_to: '2028-12-31', can_cancel: true }, ctx);
   assert.deepStrictEqual([w.kind, w.nextDate, w.next.src, w.movable, w.targetYear], ['WATCH', '2028-12-31', 'contract', 2028, null]);
   const h = kbb.watchRowHtml(w, { canEdit: true });
-  assert.ok(h.indexOf('<b class="hb-nx">2028-12</b><span class="hb-q">약정</span><span class="hb-q">2년 안</span>') > 0);
-  assert.ok(h.indexOf('data-act="togoal"') > 0 && h.indexOf('>목표로 옮기기…</button>') > 0 && h.indexOf('<b>') < 0);       // 메모는 이스케이프
-  assert.strictEqual((h.match(/<td/g) || []).length, 5);                                                                   // th 1 + td 5 = 6열
-  assert.ok(kbb.watchRowHtml(w, { canEdit: false }).indexOf('hb-tag" data-act="togoal"') < 0);
-  // 사용자 11-25: 관심 줄 빼기는 구분 메뉴가 아니라 줄 안 단추(동작 칸, [목표로 옮기기] 뒤) — 움직일 수 없는 관심 줄은 고를 수 없어 입구가 이것뿐이다
-  assert.ok(h.indexOf('class="hb-tag" data-act="unwatch" data-inst="I1" data-key="') > 0 && h.indexOf('aria-haspopup="dialog" aria-label="행 내 관심에서 빼기">관심에서 빼기…</button>') > 0);
-  assert.ok(h.indexOf('data-act="togoal"') < h.indexOf('data-act="unwatch"'));
+  assert.ok(h.indexOf('<b class="hb-nx">2028-12</b><span class="hb-q">약정</span><span class="hb-q hb-mv">') > 0 && h.indexOf('2년 안</span>') < 0);   // design 12-06 P1: 같은 뜻의 '2년 안'은 없애고 '목표로 옮길 수 있음'만 둘째 줄로
+  assert.ok(h.indexOf('data-act="togoal"') < 0 && h.indexOf('목표로 옮기기…') < 0 && h.indexOf('<b>') < 0);       // 사용자 12-06: 줄 단추 없음(띠 [목표 기관으로]), 메모는 이스케이프
+  assert.ok(h.indexOf('<span class="hb-q hb-mv"><span class="sr-only">. </span>목표로 옮길 수 있음</span></td>') > 0);   // 옮길 수 있는 줄은 둘째 줄 글로 알린다(앞 sr 마침표로 한 문장씩 읽힌다)
+  assert.strictEqual((h.match(/<td/g) || []).length, 4);                                                                   // th 1 + td 4 = 5열(동작 칸 없음)
+  // 사용자 12-06: [관심에서 빼기…] 줄 단추도 없다 — 모든 관심 줄을 고를 수 있고(tc.pickable) 띠 [관심 기관에서 제외]로 뺀다
+  assert.ok(h.indexOf('data-act="unwatch"') < 0 && h.indexOf('관심에서 빼기…') < 0 && h.indexOf('hb-wacts') < 0);
   assert.ok(kbb.watchRowHtml(w, { canEdit: false }).indexOf('unwatch') < 0 && kbb.watchRowHtml(Object.assign({}, w, { pend: true }), { canEdit: true }).indexOf('unwatch') < 0 && kbb.watchRowHtml(Object.assign({}, w, { canCancel: false }), { canEdit: true }).indexOf('unwatch') < 0);
   const far =kbb.goalRow({ institution_id: 'I3', institution_name: '삼', kind_cd: 'WATCH', target_no: 1, rev_no: 1, tag_cd: 'NEW', next_term_to: '2031-12-31' }, ctx);
   assert.strictEqual(far.movable, 0);
@@ -167,14 +166,14 @@ test('관심 기관 줄: 다음 협약 종료 출처 순서(약정 → 행안부
   assert.deepStrictEqual(kbb.sortBy([unk, w, far], 'next', 'desc').map(function (r) { return r.nextDate; }), ['2031-12-31', '2028-12-31', '']);   // 모름은 방향과 상관없이 맨 아래
   assert.deepStrictEqual(kbb.filterRows([unk, w, far], { status: 'movable' }).map(function (r) { return r.nextDate; }), ['2028-12-31']);
   assert.deepStrictEqual(kbb.filterRows([unk, w, far], { status: 'unk' }).length, 1);
-  // 표: 관심 탭 열(기관·구분·다음 협약 종료·현 금고 은행·메모·동작), 정렬 머리 aria-sort, 비면 안내
+  // 표: 관심 탭 열(기관·구분·다음 협약 종료·현 금고 은행·메모), 정렬 머리 aria-sort, 비면 안내
   const t = kbb.goalTableHtml({ st: 'ok', year: 2026, tab: 'watch', rows: [w], out: [], canEdit: true, sort: { key: 'next', dir: 'asc' }, total: 1 });
-  assert.ok(t.indexOf('<col class="c-wnm"><col class="c-tag"><col class="c-next"><col class="c-bank"><col class="c-memo"><col class="c-act">') > 0);
+  assert.ok(t.indexOf('<col class="c-wnm"><col class="c-tag"><col class="c-next"><col class="c-bank"><col class="c-memo"></colgroup>') > 0 && t.indexOf('c-act') < 0);   // 동작 칸 없음(사용자 12-06)
   assert.ok(t.indexOf('<th scope="col" aria-sort="ascending"><button type="button" class="hb-sort" data-sort="next">공고·다음 협약 종료') > 0 && (t.match(/aria-sort=/g) || []).length === 1);
   assert.ok(t.indexOf('<caption class="sr-only">내 관심 기관 1곳 중 1곳 보임, 공고·다음 협약 종료 오름차순</caption>') > 0);
   const em = kbb.goalTableHtml({ st: 'ok', year: 2026, tab: 'watch', rows: [], out: [], canEdit: true, total: 0 });
   assert.ok(em.indexOf('관심 기관이 없습니다') > 0 && em.indexOf('id="hb-watch-add2"') > 0);
-  assert.ok(em.indexOf('(') < 0 && em.indexOf('넣어 두면, 다음 협약 종료가 2년 안으로 들어올 때 [목표로 옮기기…]가 뜹니다. 내 관심은 나만 넣고 뺄 수 있습니다.</p>') > 0);   // 괄호 없이 두 문장(P3-1)
+  assert.ok(em.indexOf('(') < 0 && em.indexOf('넣어 두면, 다음 협약 종료가 2년 안으로 들어오면 줄을 골라 [목표 기관으로]를 눌러 옮깁니다. 내 관심은 나만 넣고 뺄 수 있습니다.</p>') > 0);   // 괄호 없이 두 문장(P3-1)
   assert.ok(kbb.goalTableHtml({ st: 'ok', year: 2026, tab: 'watch', rows: [], out: [], canEdit: false, total: 0 }).indexOf('<button') < 0);
 });
 
@@ -200,7 +199,7 @@ test('표 머리·도구 줄·거른 결과 0: 정렬 머리는 aria-sort 하나
   assert.ok(tb.indexOf('<option value="late" selected>준비 지연</option>') > 0 && tb.indexOf('id="hb-sclr"') > 0 && tb.indexOf('단계: 사전준비 ×') > 0);
   assert.ok(tb.indexOf('<span class="cnt" id="hb-cnt" role="status"><span class="sr-only">5곳 중 3곳 보임</span><span aria-hidden="true"><b>3</b> / <b>5</b>곳</span></span>') > 0 && tb.indexOf('id="hb-fclear">필터 지우기') > 0 && tb.indexOf('id="hb-fclear" hidden') < 0);
   const wt = kbb.toolbarHtml({ tab: 'watch', nGoal: 3, nWatch: 2, f: { q: '', tag: '', status: '', kind: '', stage: -1 }, shown: 2, total: 2, canEdit: true });
-  assert.ok(wt.indexOf('hb-f-kind') < 0 && wt.indexOf('<option value="movable">목표로 옮길 수 있음</option>') > 0 && wt.indexOf('id="hb-watch-add"') > 0 && wt.indexOf('id="hb-fclear" hidden') > 0);
+  assert.ok(wt.indexOf('hb-f-kind') < 0 && wt.indexOf('<option value="movable">목표로 옮길 수 있음</option>') > 0 && wt.indexOf('hb-watch-add') < 0 && wt.indexOf('id="hb-fclear" hidden') > 0);   // 사용자 12-06: 도구 줄의 [관심 기관 추가]는 없다 — 위쪽 #hb-add가 관심 탭에서 [관심 기관 추가]
   assert.ok(kbb.toolbarHtml({ tab: 'watch', nGoal: 0, nWatch: 0, f: {}, shown: 0, total: 0, canEdit: false }).indexOf('hb-watch-add') < 0);
 });
 
@@ -212,7 +211,7 @@ test('409 4종과 201 warning: ALREADY_WATCH(내 관심) 고정 문장·NOT_WATC
   assert.strictEqual(kbb.outcome(r(409, { code: 'ALREADY_GOAL' }), 'move').kind, 'stale');
   const w = kbb.outcome(r(409, { code: 'ALREADY_WATCH', latest: { target_no: 4, rev_no: 1, kind_cd: 'WATCH' } }), 'add');
   assert.deepStrictEqual([w.kind, w.which, w.latest], ['already', 'WATCH', { targetNo: 4, revNo: 1 }]);
-  assert.strictEqual(w.msg, '이미 내 관심 기관으로 설정되어 있습니다. 목표로 넣으려면 내 관심 탭에서 [목표로 옮기기…]를 누르세요.');
+  assert.strictEqual(w.msg, '이미 내 관심 기관으로 설정되어 있습니다. 목표로 넣으려면 내 관심 기관 탭에서 줄을 고른 뒤 [목표 기관으로]를 누르세요.');
   // 목표→관심 옮기기 중 ALREADY_WATCH(내 관심에 이미 있음)는 방금 누른 버튼을 되풀이하지 않고 다음 행동을 말한다
   const wm = kbb.outcome(r(409, { code: 'ALREADY_WATCH', message: '<img>', latest: { target_no: 4, rev_no: 1, kind_cd: 'WATCH' } }), 'move');
   assert.deepStrictEqual([wm.kind, wm.which], ['already', 'WATCH']);
@@ -239,7 +238,7 @@ test('409 4종과 201 warning: ALREADY_WATCH(내 관심) 고정 문장·NOT_WATC
   assert.strictEqual(kbb.flashMoved('동작구청', 'WATCH'), '동작구청을 내 관심 기관으로 옮겼습니다.');
   assert.strictEqual(kbb.flashMoved('동작구청', 'GOAL', 2027), '동작구청을 2027 목표로 옮겼습니다.');
   assert.strictEqual(kbb.flashWatchAdded('동작구청'), '동작구청을 내 관심 기관에 넣었습니다.');
-  assert.strictEqual(kbb.flashWatchCancelled('동작구청'), '동작구청을 내 관심에서 뺐습니다.');
+  assert.strictEqual(kbb.flashWatchCancelled('동작구청'), '동작구청을 관심 기관에서 제외했습니다.');
 });
 
 test('내 관심 빼기(NEXT 117): DELETE /institutions/{id}/my-watch·머리글 cancel_bid_target·본문 없음, 응답 해석, 사유 없는 확인 창, 빼기 상태', async function () {
@@ -267,8 +266,8 @@ test('내 관심 빼기(NEXT 117): DELETE /institutions/{id}/my-watch·머리글
   assert.strictEqual(kbb.unwatchOutcome({ status: 0, body: null }).kind, 'error');
   const r = { kind: 'WATCH', regionName: '서울', name: '동작구청<b>' };
   const c = kbb.cancelDialogHtml(r, { reasons: [{ code: 'ETC', name: '기타' }] });
-  assert.ok(c.indexOf('<h3 id="hb-d-t">내 관심에서 빼기 — 서울 동작구청&lt;b&gt;</h3>') > 0 && c.indexOf('내 관심 기관에서만 빠집니다. 다른 사람의 관심과 팀 목표에는 영향이 없습니다.') > 0);
-  assert.ok(c.indexOf('type="radio"') < 0 && c.indexOf('hb-c-etc') < 0 && c.indexOf('id="hb-c-go" class="pp-danger" aria-describedby="hb-c-why">내 관심에서 빼기</button>') > 0 && c.indexOf(' disabled') < 0);   // 사유 칸 없음, 버튼은 처음부터 눌린다
+  assert.ok(c.indexOf('<h3 id="hb-d-t">관심 기관에서 제외 — 서울 동작구청&lt;b&gt;</h3>') > 0 && c.indexOf('내 관심 기관에서만 빠집니다. 다른 사람의 관심과 팀 목표에는 영향이 없습니다.') > 0);
+  assert.ok(c.indexOf('type="radio"') < 0 && c.indexOf('hb-c-etc') < 0 && c.indexOf('id="hb-c-go" class="pp-danger" aria-describedby="hb-c-why">관심 기관에서 제외</button>') > 0 && c.indexOf(' disabled') < 0);   // 사유 칸 없음, 버튼은 처음부터 눌린다
   assert.deepStrictEqual(kbb.cancelState({ r: r }), { canGo: true, why: '' });
   assert.deepStrictEqual(kbb.cancelState({ r: r, busy: true }), { canGo: false, why: '' });
   assert.deepStrictEqual(kbb.cancelState({ r: { kind: 'GOAL' } }), { canGo: false, why: '사유를 고르세요.' });   // 목표 빼기는 그대로 사유 필수
@@ -291,7 +290,7 @@ test('사람별 관심 후속(qa a79fb1e8): takenFor(넣을 곳 기준 한 곳)�
   // P3-2: 관심 → 목표 옮기기 중 DUP_TARGET, 일반 넣기는 예전 문구 그대로
   const dd = { status: 409, body: { detail: { code: 'DUP_TARGET', message: '<img>' } } };
   const mv = kbb.outcome(dd, 'move', { year: 2027 });
-  assert.deepStrictEqual([mv.kind, mv.msg], ['dup', '옮기지 못했습니다 — 이미 2027 목표에 있는 기관입니다. 내 관심에서 빼려면 [관심에서 빼기…]를 쓰세요.']);
+  assert.deepStrictEqual([mv.kind, mv.msg], ['dup', '옮기지 못했습니다 — 이미 2027 목표에 있는 기관입니다. 내 관심에서 빼려면 [관심 기관에서 제외]를 쓰세요.']);
   assert.strictEqual(kbb.outcome(dd, 'add', { year: 2027 }).msg, '넣지 못했습니다 — 이미 2027 목표에 있는 기관입니다.');
   // 빼기 흐름(화면 코드 고정): 관심 줄이면 unwatch(본문 없음), 사유 목록이 비어도 관심 줄은 창이 열린다, nochange면 닫고 목록만 다시, 첫 포커스는 [취소]
   const k = src('js/kbboard.js');
@@ -301,7 +300,7 @@ test('사람별 관심 후속(qa a79fb1e8): takenFor(넣을 곳 기준 한 곳)�
   assert.ok(k.indexOf("(r.kind === 'WATCH' ? ov.querySelector('#hb-c-cancel') : null)") > 0 && k.indexOf("ov.querySelector('#hb-c-go') : null") < 0);
   // P3-3: 닿지 않는 관심 분기를 지웠다 — 목표 빼기 창 마크업에는 '관심에서 빼기'가 없다
   const gdlg = kbb.cancelDialogHtml({ kind: 'GOAL', regionName: '서울', name: '가' }, { reasons: [{ code: 'ETC', name: '기타' }] });
-  assert.ok(gdlg.indexOf('>목표 기관에서 제외 — 서울 가</h3>') > 0 && gdlg.indexOf('관심에서') < 0 && gdlg.indexOf('disabled') > 0);
+  assert.ok(gdlg.indexOf('>목표 기관에서 제외 — 서울 가</h3>') > 0 && gdlg.indexOf('관심에서') < 0 && gdlg.indexOf('관심 기관에서 제외') < 0 && gdlg.indexOf('disabled') > 0);
   // P2-1: 팝업 줄 칩은 있는 쪽 모두(내 관심 · 팀 목표), 글자는 '내 관심'
   assert.ok(k.indexOf("watchIds[id] ? '내 관심' : ''") > 0 && k.indexOf("recheckTaken(m)") > 0 && k.indexOf('recInput(years, m)') > 0);
 });
@@ -344,7 +343,7 @@ test('옮기기: /move 주소·머리글(move_to_goal·move_to_watch), 확인 �
 test('추가 창: 넣을 곳(목표·관심) 라디오, 관심이면 연도 줄 숨김·제목 바뀜, 이미 걸린 기관·올해 입찰 종료 표시, 중복 알림 문장, 막힘 이유', function () {
   const tags = [{ code: 'RETAIN', name: '재유치 도전' }];
   const a = kbb.addDialogHtml({ q: '', year: 2026, tag: '', kind: 'WATCH' }, { years: [2026], tags: tags });
-  assert.ok(a.indexOf('<h3 id="hb-d-t">내 관심 추가</h3>') > 0 && a.indexOf('<legend>넣을 곳 (필수)</legend>') > 0 && a.indexOf('<input type="radio" name="hb-a-kind" value="WATCH" checked> 내 관심(연도 없음)') > 0);
+  assert.ok(a.indexOf('<h3 id="hb-d-t">관심 기관 추가</h3>') > 0 && a.indexOf('<legend>넣을 곳 (필수)</legend>') > 0 && a.indexOf('<input type="radio" name="hb-a-kind" value="WATCH" checked> 내 관심(연도 없음)') > 0);
   assert.ok(a.indexOf('id="hb-a-yrow" hidden') > 0 && a.indexOf('id="hb-a-box"') > 0 && a.indexOf('id="hb-a-pick" class="tm-note" role="status"') > 0 && a.indexOf('>내 관심에 넣기</button>') > 0);
   assert.ok(kbb.addDialogHtml({ q: '', year: 2026, tag: '' }, { years: [2026], tags: tags }).indexOf('value="GOAL" checked> 목표') > 0);
   const html = kbb.resultsHtml([{ name: '가', sub: 's', taken: true, takenKind: 'WATCH' }, { name: '나', sub: 's', taken: true, takenKind: 'GOAL', takenYear: 2027 }, { name: '다', sub: 's', closed: true }], 2, 2026);

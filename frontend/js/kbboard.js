@@ -729,7 +729,7 @@
   kbb.watchDueCell = function (r) {
     const nd = r.nextDate || '', ym = esc(nd.slice(0, 7)), src = nd && r.next ? (kbb.NEXT_SRC[r.next.src] || '') : '';
     const legacy = nd
-      ? '<b class="hb-nx">' + ym + '</b><span class="hb-q">' + esc(src) + '</span>' + (r.movable ? '<span class="hb-q">2년 안</span>' : '')
+      ? '<b class="hb-nx">' + ym + '</b><span class="hb-q">' + esc(src) + '</span>'
       : '<span class="mut" title="' + esc(UNK_NEXT) + '">일정 모름</span><span class="sr-only">' + esc(UNK_NEXT) + '</span>';
     const w = r.wst;
     if (!w || !w.judged || w.rank === 7) return { html: legacy, attr: '' };
@@ -1054,24 +1054,18 @@
     // 줄 끝 단추·동작 칸은 없다(사용자 11-26) — 관심 기관으로·목표 기관에서 제외는 줄을 고르면 올라오는 하단 띠 단추로.
     return '<tr' + tc.rowClass(r, o) + '>' + (o.selCol ? tc.ckCellHtml(r, o) : '') + '<th scope="row"' + nameTitle(r) + '>' + nm + '</th>' + tagCellHtml(r, o) + aimCellHtml(r, o) + '<td' + dueAttr + '>' + due + '</td>' + kbb.bankCellHtml(r.bank) + stageCellHtml(r) + '</tr>';
   };
-  // 관심 기관 한 줄(규격 6-7): 기관 · 구분 · 다음 협약 종료(+출처) · 현 금고 은행 · 메모 · 동작. r = goalRow(kind WATCH), o = { canEdit }
+  // 관심 기관 한 줄(규격 6-7): 기관 · 구분 · 다음 협약 종료(+출처) · 현 금고 은행 · 메모(동작 칸 없음, 사용자 12-06). r = goalRow(kind WATCH), o = { canEdit }
   kbb.watchRowHtml = function (r, o) {
     const rg = '<span class="rg">' + esc(r.regionName) + '</span>';
     const nm = r.rec
       ? '<button type="button" class="hb-nm" data-key="' + esc(r.key) + '" data-inst="' + esc(r.id) + '" aria-haspopup="dialog">' + rg + esc(r.name) + '</button>'
       : '<span class="hb-nm">' + rg + esc(r.name) + '</span>';
     const nx = kbb.watchDueCell(r);   // 공고·다음 협약 종료 칸(design 11-25 6-1). wst가 없는 줄은 예전 모양 그대로
-    let act = '', pre = '';
-    if (r.movable) {
-      if (o.canEdit && !r.pend) act = '<button type="button" class="hb-tag" data-act="togoal" data-inst="' + esc(r.id) + '" data-key="' + esc(r.fkey) + '" aria-haspopup="dialog" aria-label="' + esc(r.name) + ' 목표로 옮기기">목표로 옮기기…</button>';
-    } else pre = '<span class="sr-only">목표로 옮길 시기 아님</span>';
-    // [관심에서 빼기…]: 움직일 수 없는 관심 줄은 고를 수 없어(tc.pickable) 구분 메뉴가 빠진 뒤 입구가 없어진다 — 줄 안 단추로(사용자 11-25). 결재 없음, openCancel 창을 연다. 무거운 동작이라 맨 오른쪽(design 11-25 P3-4).
-    if (o.canEdit && !r.pend && r.canCancel) act += '<button type="button" class="hb-tag" data-act="unwatch" data-inst="' + esc(r.id) + '" data-key="' + esc(r.fkey) + '" aria-haspopup="dialog" aria-label="' + esc(r.name) + ' 내 관심에서 빼기">관심에서 빼기…</button>';
-    if (act) act = '<div class="hb-wacts">' + act + '</div>';
-    act = pre + act;
+    // 줄 안 단추·동작 칸은 없다(사용자 12-06) — [목표 기관으로]·[관심 기관에서 제외]는 줄을 고르면 올라오는 하단 띠 단추로. 옮길 수 있는 줄은 '다음 협약 종료' 칸 끝에 글로 알린다.
+    const mv = r.movable ? '<span class="hb-q hb-mv"><span class="sr-only">. </span>목표로 옮길 수 있음</span>' : '<span class="sr-only">. 목표로 옮길 시기 아님</span>';
     // 메모는 읽기 전용 글자만(사용자 11-25: 메모 고치기 입구 없음 — 저장된 값은 그대로 두고 보여 준다)
     const memo = r.memo ? '<td class="mut" title="' + esc(r.memo) + '">' + esc(r.memo) + '</td>' : '<td class="mut"><span aria-hidden="true">—</span><span class="sr-only">메모 없음</span></td>';
-    return '<tr' + tc.rowClass(r, o) + '>' + (o.selCol ? tc.ckCellHtml(r, o) : '') + '<th scope="row"' + nameTitle(r) + '>' + nm + '</th>' + tagCellHtml(r, o) + '<td' + nx.attr + '>' + nx.html + '</td>' + kbb.bankCellHtml(r.bank) + memo + '<td>' + act + '</td></tr>';
+    return '<tr' + tc.rowClass(r, o) + '>' + (o.selCol ? tc.ckCellHtml(r, o) : '') + '<th scope="row"' + nameTitle(r) + '>' + nm + '</th>' + tagCellHtml(r, o) + '<td' + nx.attr + '>' + nx.html + mv + '</td>' + kbb.bankCellHtml(r.bank) + memo + '</tr>';
   };
 
   kbb.GOAL_MSG = {
@@ -1097,7 +1091,7 @@
     return '제안 진행 자료를 불러오지 못했습니다(' + (code ? '오류 ' + Number(code) : '서버에 연결되지 않음') + '). 준비 지연과 그 밖의 제안서 준비 중인 기관은 받은 뒤에 보입니다. <button type="button" id="hb-pretry">다시 시도</button>';
   };
   // 표 전체(머리 + 몸통). v = { st:'loading'|'offline'|'denied'|'error'|'ok', code, year, rows, out, canEdit, cands, prep('error'이면 제안 진행 자료 오류 안내), prepCode }
-  // 열 폭은 CSS 클래스(.c-nm 기관 = 나머지 · .c-tag 구분 166 · .c-aim 금고 방식 92 · .c-due 마감까지 120 · .c-bank 현 금고 은행 124 · .c-stg 준비 단계 132 · 설명회 열은 없앴다 11-26) — 목표 표는 동작 칸 없음(사용자 11-26, 관심 표만 .c-act 150) — 1280px 기준, 좁은 폭 미지원.
+  // 열 폭은 CSS 클래스(.c-nm 기관 = 나머지 · .c-tag 구분 166 · .c-aim 금고 방식 92 · .c-due 마감까지 120 · .c-bank 현 금고 은행 124 · .c-stg 준비 단계 132 · 설명회 열은 없앴다 11-26) — 두 표 모두 동작 칸 없음(사용자 11-26 목표·12-06 관심) — 1280px 기준, 좁은 폭 미지원.
   // 열 머리(규격 6-5): v.sort = { key, dir }가 있으면 정렬하는 열은 <th> 안 버튼(.hb-sort)이 되고, 정렬된 열에만 aria-sort. v.sort가 없으면 글자만(예전 모양).
   const SORT_ICON = {
     asc: '<svg viewBox="0 0 8 8" aria-hidden="true"><path d="M1.5 5L4 2.5 6.5 5"/></svg>',
@@ -1109,12 +1103,12 @@
     return '<th scope="col"' + (on ? ' aria-sort="' + (dir === 'desc' ? 'descending' : 'ascending') + '"' : '') + '><button type="button" class="hb-sort" data-sort="' + key + '">' + label + SORT_ICON[on ? dir : 'none'] + '</button></th>';
   }
   kbb.goalTableHtml = function (v) {
-    const watch = v.tab === 'watch', sel = !!v.selCol, ncol = 6 + (sel ? 1 : 0);   // 목표 표·관심 표 모두 6열(설명회 열 삭제, 사용자 11-26)
+    const watch = v.tab === 'watch', sel = !!v.selCol, ncol = (watch ? 5 : 6) + (sel ? 1 : 0);   // 목표 표 6열(설명회 열 삭제, 사용자 11-26), 관심 표 5열(동작 칸 삭제, 사용자 12-06)
     const cols = watch
-      ? '<colgroup>' + (sel ? '<col class="c-ck">' : '') + '<col class="c-wnm"><col class="c-tag"><col class="c-next"><col class="c-bank"><col class="c-memo"><col class="c-act"></colgroup>'
+      ? '<colgroup>' + (sel ? '<col class="c-ck">' : '') + '<col class="c-wnm"><col class="c-tag"><col class="c-next"><col class="c-bank"><col class="c-memo"></colgroup>'
       : '<colgroup>' + (sel ? '<col class="c-ck">' : '') + '<col class="c-nm"><col class="c-tag"><col class="c-aim"><col class="c-due"><col class="c-bank"><col class="c-stg"></colgroup>';
     const head = watch
-      ? '<thead><tr>' + (sel ? tc.ckHeadHtml(true) : '') + thHtml('기관', 'nm', v) + thHtml('구분', 'tag', v) + thHtml('공고·다음 협약 종료', 'next', v) + thHtml('현 금고 은행', 'bank', v) + '<th scope="col">메모</th><th scope="col"><span class="sr-only">동작</span></th></tr></thead>'
+      ? '<thead><tr>' + (sel ? tc.ckHeadHtml(true) : '') + thHtml('기관', 'nm', v) + thHtml('구분', 'tag', v) + thHtml('공고·다음 협약 종료', 'next', v) + thHtml('현 금고 은행', 'bank', v) + '<th scope="col">메모</th></tr></thead>'
       : '<thead><tr>' + (sel ? tc.ckHeadHtml() : '') + thHtml('기관', 'nm', v) + thHtml('구분', 'tag', v) + thHtml('금고 방식', 'aim', v) + thHtml('마감까지', 'due', v) + thHtml('현 금고 은행', 'bank', v) + thHtml('준비 단계', 'stage', v) + '</tr></thead>';
     const msg = function (inner, busy) { return '<tbody><tr class="emp"><td colspan="' + ncol + '"' + (busy ? ' aria-busy="true"' : '') + '>' + inner + '</td></tr></tbody>'; };
     const M = kbb.GOAL_MSG;
@@ -1155,7 +1149,7 @@
   kbb.filteredNoneHtml = function () { return '<p class="db-state">조건에 맞는 기관이 없습니다. <button type="button" id="hb-fclear2">필터 지우기</button></p>'; };
   // 관심 탭이 비었을 때(규격 5절). 편집 가능 계정에는 [관심 기관 추가].
   kbb.watchEmptyHtml = function (v) {
-    return '<h3 class="hb-eh">내 관심 기관이 없습니다</h3><p>이번에는 놓쳤지만 다음 입찰 때 가져올 기관을 넣어 두면, 다음 협약 종료가 2년 안으로 들어올 때 [목표로 옮기기…]가 뜹니다. 내 관심은 나만 넣고 뺄 수 있습니다.</p>' +
+    return '<h3 class="hb-eh">내 관심 기관이 없습니다</h3><p>이번에는 놓쳤지만 다음 입찰 때 가져올 기관을 넣어 두면, 다음 협약 종료가 2년 안으로 들어오면 줄을 골라 [목표 기관으로]를 눌러 옮깁니다. 내 관심은 나만 넣고 뺄 수 있습니다.</p>' +
       (v.canEdit ? '<p><button type="button" class="hb-tag add" id="hb-watch-add2" data-act="addwatch">관심 기관 추가</button></p>' : '');
   };
   kbb.goalFootHtml = function (nAll) {   // 12개월 범례(공고~접수 마감·추정 공고 달·오늘)는 띠와 함께 없앴다(사용자 11-26) — 공고 현황 링크만
@@ -1170,7 +1164,7 @@
   const CK = '<svg class="ck" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 5.5l2 2L8 3"/></svg>';
   // NEXT 114(규격 6-2): 구분·메모·협약 개시일은 바로 반영, 옮기기·빼기는 결재(o.approval이면 '결재 필요' 머리글 아래로 묶고 aria-label에 (결재 필요)를 덧붙인다).
   //   o.canMemo = [메모 고치기…] 보임. 순서: 자동 제안·판정일 → 구분 → 메모·협약 개시일 → (결재 필요) 옮기기·빼기
-  // 사용자 11-25: 구분 칩 메뉴 = 구분 고르기만('자동 제안' 머리 + 구분 3개). 메모·개시일·옮기기·빼기는 띠 [수정하기…] 창(두 칸)으로, 관심 줄 빼기는 줄 안 단추(data-act="unwatch")로 옮겼다.
+  // 사용자 11-25: 구분 칩 메뉴 = 구분 고르기만('자동 제안' 머리 + 구분 3개). 메모·개시일·옮기기·빼기는 띠 [수정하기…] 창(두 칸)으로, 관심 줄 빼기·옮기기는 줄 단추 없이 관심 탭 띠 [관심 기관에서 제외]·[목표 기관으로]로 옮겼다(사용자 12-06).
   //   머리 줄은 role 없는 div라 화살표 이동 때 읽히지 않으므로 메뉴에 aria-describedby로 이어 둔다.
   kbb.menuHtml = function (r, o) {
     const def = o.def || {};
@@ -1217,7 +1211,6 @@
       (watch ? '' : sel('hb-f-kind', '종류 거르기', [['', '종류 전체'], ['goal', '목표만'], ['out', '그 밖의 준비 기관만']], f.kind)) +
       (!watch && typeof f.stage === 'number' && f.stage >= 0 ? '<button type="button" class="hb-tag" id="hb-sclr" aria-label="단계 거르기 끄기: ' + esc(v.stageName || '') + '">단계: ' + esc(v.stageName || '') + ' ×</button>' : '') +
       '<span class="cnt" id="hb-cnt" role="status">' + kbb.cntHtml(v.shown, v.total) + '</span>' +
-      (watch && v.canEdit && !v.noWatch ? '<button type="button" id="hb-watch-add" data-act="addwatch">관심 기관 추가</button>' : '') +
       '<button type="button" id="hb-fclear"' + (kbb.filterOn(f) ? '' : ' hidden') + '>필터 지우기</button>';
   };
 
@@ -1258,7 +1251,7 @@
     return which === 'WATCH' ? '이미 내 관심 기관으로 설정되어 있습니다.' : '이미 목표 기관으로 설정되어 있습니다' + (Number(year) ? '(' + Number(year) + ' 목표)' : '') + '.';
   };
   kbb.dupHint = function (which) {
-    return which === 'WATCH' ? '목표로 넣으려면 내 관심 탭에서 [목표로 옮기기…]를 누르세요.' : '내 관심으로 옮기려면 목표 표에서 기관 이름을 눌러 연 창의 [관심 기관으로…]를 누르세요.';
+    return which === 'WATCH' ? '목표로 넣으려면 내 관심 기관 탭에서 줄을 고른 뒤 [목표 기관으로]를 누르세요.' : '내 관심으로 옮기려면 목표 표에서 기관 이름을 눌러 연 창의 [관심 기관으로…]를 누르세요.';
   };
   kbb.dupLinkHtml = function (which) {
     return which === 'WATCH' ? '<button type="button" class="hb-tag" id="hb-a-see" data-see="watch">내 관심 탭에서 보기</button>' : '<button type="button" class="hb-tag" id="hb-a-see" data-see="goal">목표 표에서 보기</button>';
@@ -1540,7 +1533,7 @@
     const watch = m.kind === 'WATCH';
     const kinds = o.noWatch ? '' : '<fieldset class="tm-fs"><legend>넣을 곳 (필수)</legend><div class="hb-opts"><label class="hb-rd"><input type="radio" name="hb-a-kind" value="GOAL"' + (watch ? '' : ' checked') + '> 목표</label>' +
       '<label class="hb-rd"><input type="radio" name="hb-a-kind" value="WATCH"' + (watch ? ' checked' : '') + '> 내 관심(연도 없음)</label></div></fieldset>';
-    return '<div class="modal-box tm-modal-box hb-dlg" role="dialog" aria-modal="true" aria-labelledby="hb-d-t"><h3 id="hb-d-t">' + (watch ? '내 관심 추가' : '목표 기관 추가') + '</h3><div class="modal-scroll tm-m-body">' + kinds +
+    return '<div class="modal-box tm-modal-box hb-dlg" role="dialog" aria-modal="true" aria-labelledby="hb-d-t"><h3 id="hb-d-t">' + (watch ? '관심 기관 추가' : '목표 기관 추가') + '</h3><div class="modal-scroll tm-m-body">' + kinds +
       '<div class="tm-reason-row"><label for="hb-a-q">기관 (필수)</label>' + (o.rec ? '<button type="button" class="hb-tag" id="hb-a-recbtn" aria-expanded="false" aria-controls="hb-a-rec">추천받기</button>' : '') + '</div>' +
       '<input type="text" id="hb-a-q" role="combobox" aria-expanded="false" aria-controls="hb-a-list" aria-autocomplete="list" aria-describedby="hb-a-pick" autocomplete="off" maxlength="40" placeholder="기관 이름을 2자 이상 적으세요" value="' + esc(m.q || '') + '">' +
       '<ul id="hb-a-list" class="hb-res" role="listbox" aria-label="기관 검색 결과"></ul><p id="hb-a-pick" class="tm-note" role="status">' + esc(m.pickText || '') + '</p>' +
@@ -1576,11 +1569,11 @@
   kbb.cancelDialogHtml = function (r, o) {
     o = o || {};
     if (r.kind === 'WATCH') {   // 내 관심 빼기: 사유 칸 없이 확인만. 남의 관심·팀 목표는 그대로다.
-      return '<div class="modal-box tm-modal-box hb-dlg" role="dialog" aria-modal="true" aria-labelledby="hb-d-t"><h3 id="hb-d-t">내 관심에서 빼기 — ' + esc(r.regionName) + ' ' + esc(r.name) + '</h3><div class="modal-scroll tm-m-body">' +
+      return '<div class="modal-box tm-modal-box hb-dlg" role="dialog" aria-modal="true" aria-labelledby="hb-d-t"><h3 id="hb-d-t">관심 기관에서 제외 — ' + esc(r.regionName) + ' ' + esc(r.name) + '</h3><div class="modal-scroll tm-m-body">' +
         '<p class="tm-note">내 관심 기관에서만 빠집니다. 다른 사람의 관심과 팀 목표에는 영향이 없습니다. 뺀 기록(누가·언제)은 남고, 다시 넣을 수 있습니다.</p>' +
         '<div id="hb-c-err" class="ap-err" role="alert"></div></div>' +
         '<div class="tm-m-actions"><span id="hb-c-why" class="tm-why"></span><button type="button" id="hb-c-cancel">취소</button>' +
-        '<button type="button" id="hb-c-go" class="pp-danger" aria-describedby="hb-c-why">내 관심에서 빼기</button></div></div>';
+        '<button type="button" id="hb-c-go" class="pp-danger" aria-describedby="hb-c-why">관심 기관에서 제외</button></div></div>';
     }
     const rs = (o.reasons || []).map(function (x) {
       return '<label class="hb-rd"><input type="radio" name="hb-c-rs" value="' + esc(x.code) + '"> ' + esc(x.name) + '</label>';
@@ -1618,7 +1611,7 @@
   };
   kbb.unwatchOutcome = function (x) {
     // 200인데 본문을 못 읽었거나 changed가 false면 실제로 뺐는지 모른다 — '뺐습니다'라 하지 않고 목록을 다시 읽는다(nochange).
-    if (x && x.status === 200) return x.body && x.body.changed !== false ? { kind: 'saved' } : { kind: 'nochange', msg: '이미 내 관심에서 빠져 있는 기관입니다. 목록을 다시 불러왔습니다.' };
+    if (x && x.status === 200) return x.body && x.body.changed !== false ? { kind: 'saved' } : { kind: 'nochange', msg: '이미 관심 기관에서 빠져 있는 기관입니다. 목록을 다시 불러왔습니다.' };
     return kbb.outcome(x, 'unwatch', {});
   };
   // 옮기기: 목표 ↔ 관심(버튼 move_to_goal·move_to_watch). body = { base_rev_no, to_kind_cd:'GOAL'|'WATCH', target_year? }
@@ -1648,7 +1641,7 @@
     if (s === 200) return { kind: 'nochange', msg: '바뀐 내용이 없습니다.' };
     const dd = d && typeof d === 'object' ? d : {}, lat = dd.latest && typeof dd.latest === 'object' ? dd.latest : null;
     // 내 관심 → 목표 옮기기에서 같은 해 팀 목표와 겹친 경우: '넣지'가 아니라 '옮기지', 다음 행동(관심에서 빼기)까지 말한다. 서버는 내 관심을 지우지 않는다.
-    if (s === 409 && p.code === 'DUP_TARGET' && op === 'move') return { kind: 'dup', code: p.code, msg: '옮기지 못했습니다 — 이미 ' + (c.year || '') + ' 목표에 있는 기관입니다. 내 관심에서 빼려면 [관심에서 빼기…]를 쓰세요.' };
+    if (s === 409 && p.code === 'DUP_TARGET' && op === 'move') return { kind: 'dup', code: p.code, msg: '옮기지 못했습니다 — 이미 ' + (c.year || '') + ' 목표에 있는 기관입니다. 내 관심에서 빼려면 [관심 기관에서 제외]를 쓰세요.' };
     if (s === 409 && p.code === 'DUP_TARGET') return { kind: 'dup', code: p.code, msg: '넣지 못했습니다 — 이미 ' + (c.year || '') + ' 목표에 있는 기관입니다.' };
     if (s === 409 && p.code === 'LIMIT') return { kind: 'limit', code: p.code, msg: msg || '이 기관의 목표 기록이 더 늘릴 수 없는 한도에 닿았습니다.' };
     // 관심은 사람별(NEXT 117): 서버는 관심 쪽 ALREADY_GOAL을 더 내지 않는다(팀 목표가 있어도 내 관심을 넣을 수 있다). ALREADY_WATCH = 내가 이미 넣은 관심(고정 문장 + 내 기록 번호만 쓴다 — 서버 글을 그대로 내보이지 않는다).
@@ -1676,7 +1669,7 @@
   kbb.flashTag = function (name, tagName) { return name + '의 구분을 \'' + tagName + '\'' + josaRo(tagName) + ' 바꿨습니다. 결재 없이 반영되고, 바꾼 사람·시각은 기록에 남습니다.'; };   // 알림 띠는 줄과 떨어져 있어 기관 이름을 넣는다(NEXT 114)
   kbb.flashCancelled = function (name, year) { return name + dash.josaEul(name) + ' ' + year + ' 목표 기관에서 제외했습니다.'; };
   kbb.flashWatchAdded = function (name) { return name + dash.josaEul(name) + ' 내 관심 기관에 넣었습니다.'; };
-  kbb.flashWatchCancelled = function (name) { return name + dash.josaEul(name) + ' 내 관심에서 뺐습니다.'; };
+  kbb.flashWatchCancelled = function (name) { return name + dash.josaEul(name) + ' 관심 기관에서 제외했습니다.'; };
   kbb.flashMoved = function (name, to, year) { return name + dash.josaEul(name) + (to === 'WATCH' ? ' 내 관심 기관으로 옮겼습니다.' : ' ' + year + ' 목표로 옮겼습니다.'); };
   kbb.warnFlash = function (w) { return w ? ' 올해 입찰이 끝난 것으로 기록되어 있습니다' + (w.basis ? '(근거: ' + kbb.basisText(w.basis) + ')' : '') + '. 진행 중인 제안이 있어 넣었습니다.' : ''; };
 
@@ -1876,6 +1869,7 @@
   }
   // 옛 서버(관심 기관 기능 044 없음): 목록을 받았는데 watch_items가 배열이 아니다 — 관심 탭·[관심 기관으로…]·관심 추가를 숨긴다(qa 11-17 P3-2)
   function noWatchNow() { return gs.st === 'ok' && !!gs.data && !Array.isArray(gs.data.watch_items); }
+  function watchTabNow() { return gs.tab === 'watch' && !noWatchNow(); }   // 관심 탭을 보는 중(옛 서버는 관심 탭이 없다)
   // 목표·관심 어느 쪽이든 이미 걸린 기관(빈 후보에서 뺀다)
   function takenIds() {
     const set = targetIds();
@@ -1884,7 +1878,12 @@
   }
   function renderTop() {
     const ok = gs.st === 'ok' && !!gs.data, can = ok && !!gs.data.can_edit;
-    const add = $('hb-add'); if (add) add.hidden = !can;
+    const add = $('hb-add');
+    if (add) {
+      add.hidden = !can;
+      const lab = watchTabNow() ? '관심 기관 추가' : '목표 기관 추가';   // 위쪽 큰 단추 = 지금 탭에 넣기(사용자 12-06). 같은 노드·같은 모양, 글자와 동작만 바뀐다
+      if (add.textContent !== lab) add.textContent = lab;
+    }
     const ro = $('hb-ro'); if (ro) ro.hidden = !(ok && !can);
     const sel = $('hb-year');
     if (sel) {
@@ -2203,7 +2202,7 @@
     if (!r || gs.busy || !canEditNow()) return;
     closeMenu(false);
     const wrap = document.createElement('div');
-    // 구분 칩 메뉴 = 구분 고르기만(사용자 11-25). 나머지 동작은 띠 [수정하기…] 창(바로 반영/결재 요청)과 관심 줄 [관심에서 빼기…] 단추가 맡는다.
+    // 구분 칩 메뉴 = 구분 고르기만(사용자 11-25). 나머지 동작은 띠 [수정하기…] 창(바로 반영/결재 요청)과 관심 탭 띠 [목표 기관으로]·[관심 기관에서 제외](사용자 12-06)가 맡는다.
     wrap.innerHTML = kbb.menuHtml(r, { tags: canValueEdit(r) ? tagList() : [], def: kbb.fitTag(kbb.defaultTag(r.rec, gs.sum[r.id], tagOpts()), tagList()) });
     const isAim = btn.getAttribute('data-act') === 'aim';   // 금고 방식 칩: 같은 틀, 항목만 금고 방식
     if (isAim) { if (!canAimEdit(r)) return; wrap.innerHTML = kbb.aimMenuHtml(r, { aims: aimList(), cur: aimNow(r) }); }
@@ -2506,7 +2505,7 @@
     const d = dlg;
     if (!d || d.kind !== 'add') return;
     const m = d.m, s = kbb.addState(m), watch = m.kind === 'WATCH';
-    const ttl = dq('hb-d-t'); if (ttl) ttl.textContent = watch ? '내 관심 추가' : '목표 기관 추가';
+    const ttl = dq('hb-d-t'); if (ttl) ttl.textContent = watch ? '관심 기관 추가' : '목표 기관 추가';
     const yr = dq('hb-a-yrow'); if (yr) yr.hidden = watch;
     const th = dq('hb-a-th'); if (th) th.hidden = watch;
     const tfs = dq('hb-a-fs'); if (tfs) { if (watch) tfs.removeAttribute('aria-describedby'); else tfs.setAttribute('aria-describedby', 'hb-a-th'); }   // 숨긴 도움말을 가리키지 않게
@@ -2767,7 +2766,7 @@
     const m = d.m, s = kbb.cancelState(m);
     const row = dq('hb-c-etcrow'); if (row) row.hidden = m.reason !== 'ETC';
     const cnt = dq('hb-c-cnt'); if (cnt) cnt.textContent = String(m.etc || '').length + '/' + kbb.ETC_MAX;
-    const go = dq('hb-c-go'); if (go) { go.disabled = !s.canGo; go.textContent = m.busy ? '저장 중…' : (m.r && m.r.kind === 'WATCH' ? '내 관심에서 빼기' : '목표 기관에서 제외'); }
+    const go = dq('hb-c-go'); if (go) { go.disabled = !s.canGo; go.textContent = m.busy ? '저장 중…' : (m.r && m.r.kind === 'WATCH' ? '관심 기관에서 제외' : '목표 기관에서 제외'); }
     const cb = dq('hb-c-cancel'); if (cb) cb.disabled = !!m.busy;   // 저장 중에는 [취소]도 막는다(qa 11-17 P3-8)
     const why = dq('hb-c-why'); if (why) why.textContent = s.why;
   }
@@ -2886,7 +2885,7 @@
   function isApproval() { return goalMode() === 'APPROVAL'; }
   function roleNow() { try { return String((root.store.loadProfile() || {}).team || '').trim(); } catch (e) { return ''; } }
   function dlgFallback() { return $('hb-pickall') || $('hb-goals'); }
-  function moveChange(r, opener) {   // 관심 줄 [목표로 옮기기…](결재 모드) → 일괄 요청 창을 그 줄 하나가 미리 채워진 채로(규격 6-3). 목표 → 관심은 줄 단추 없이 띠 [관심 기관으로]·기관 상세 팝업 머리로만 한다(사용자 11-26)
+  function moveChange(r, opener) {   // 관심 탭 띠 [목표 기관으로](결재 모드, 1곳) → 일괄 요청 창을 그 줄 하나가 미리 채워진 채로(규격 6-3). 목표 → 관심은 줄 단추 없이 띠 [관심 기관으로]·기관 상세 팝업 머리로만 한다(사용자 11-26)
     return { rows: [r], op: 'TO_GOAL', year: r.movable || 0, opener: opener };
   }
   // ── 고르기(체크박스): 눌러도 표를 다시 그리지 않는다(포커스·스크롤 유지) — 줄 클래스·띠만 고친다
@@ -2903,12 +2902,15 @@
   }
   // ── 툴바 [제안 사전준비](사용자 11-25 B): 표에서 기관 하나를 고를 때만 켜진다. 대상 = gs.sel.ids[0]. 꺼져 있어도 Tab으로 닿고(aria-disabled) 이유는 #hb-prep-why·title·누르면 상태 줄.
   function prepState() {
-    const n = tc.selCount(gs.sel), Pp = P(), roles = Pp && Array.isArray(Pp.CONFIRM_ROLES) ? Pp.CONFIRM_ROLES : [];
+    // 관심 탭에서는 '지금 탭의 관심 줄'만 센다(사용자 12-06) — 목표 탭에서 고른 줄이 관심 탭 단추의 켜짐·꺼짐에 섞이지 않게. 관심 기관 제안 준비 스위치(C2b/C3)가 켜졌다는 신호는 아직 목록 응답에 없어 관심 줄은 지금처럼 꺼짐.
+    // 목표 탭도 대칭: 목표 줄(GOAL)만 센다 — 관심 탭에서 고른 줄이 목표 탭 [제안 사전준비]를 끄지 않게(qa 12-06 P2-2)
+    const wtab = gs.tab === 'watch', ids = gs.sel.ids.filter(function (id) { return (gs.sel.by[id].kind === 'WATCH') === wtab; });
+    const n = ids.length, Pp = P(), roles = Pp && Array.isArray(Pp.CONFIRM_ROLES) ? Pp.CONFIRM_ROLES : [];
     let role = ''; try { role = String(U.actCtx().role || '').trim(); } catch (e) { role = ''; }
     if (!(U.serverMode() && U.hasEmp()) || roles.indexOf(role) < 0 || !canEditNow() || (dash.isViewOnly && dash.isViewOnly()) || (gs.st === 'ok' && !goalMode())) return { hidden: true };   // 확정 권한 역할 아님·보기 전용·서버 미연결·옛 서버(goal_change_mode 없음 = 고르기 열이 없다, qa P3-1)
     if (n === 0) return { why: '표에서 기관 하나를 고르면 켜집니다.' };
     if (n > 1) return { why: '기관을 하나만 고르세요. 지금 ' + n + '곳을 골랐습니다.' };
-    const e = gs.sel.by[gs.sel.ids[0]], nm = String(e.regionName || '') + ' ' + String(e.name || '');
+    const e = gs.sel.by[ids[0]], nm = String(e.regionName || '') + ' ' + String(e.name || '');
     if (e.kind === 'WATCH') return { why: '관심 기관은 목표 기관이 된 뒤에 시작합니다.' };
     if (gs.st !== 'ok' || Number(e.year) !== U.todayDate().getFullYear()) return { why: '올해 목표 기관만 제안 사전준비를 할 수 있습니다.' };   // 다른 해 목표이거나 목표 목록을 못 받은 경우(qa P3-2) — 아래 '공고 전' 이유 문장이 엉뚱하게 나오지 않게
     const rec = BYID[e.id];
@@ -2995,8 +2997,11 @@
     if (!kbb.selBarVisible(gs.tab, tc.kindCounts(gs.sel), mode)) { bar.hidden = true; if (stEl) { stEl.innerHTML = ''; stEl.hbH = ''; } return; }
     bar.hidden = false;   // 먼저 보이게 한 뒤 글을 넣는다(role=status가 보이는 상태에서 바뀐 글을 읽도록, 규격 5-6)
     const kinds = tc.kindCounts(gs.sel), off = n - pickRows().filter(function (r) { return tc.isPicked(gs.sel, r); }).length;   // off = 탭·연도·거르기 때문에 지금 화면에 없는 고른 줄
-    const dn = tc.draftCount(gs.draft, gs.sel);   // 저장 전 구분 바뀜 곳 수 — 있으면 일반색 알림으로 띠에 늘 보인다(저장하거나 되돌리면 사라진다)
-    const h = tc.selStatusHtml(n, gs.selMsg, kinds, off, dn > 0 ? tc.autoPickNote(dn, tc.draftWhat(gs.draft, gs.sel)) : gs.selNote);
+    const wt = gs.tab === 'watch';   // 관심 탭 띠: 구분 대기 알림은 [수정하기]가 없어 뺀다(관심 구분은 바로 저장), 대신 옮길 시기 아닌 줄의 수·이유(사용자 12-06)
+    const dn = wt ? 0 : tc.draftCount(gs.draft, gs.sel);   // 저장 전 구분 바뀜 곳 수 — 있으면 일반색 알림으로 띠에 늘 보인다(저장하거나 되돌리면 사라진다)
+    let note = dn > 0 ? tc.autoPickNote(dn, tc.draftWhat(gs.draft, gs.sel)) : gs.selNote;
+    if (wt && !note) { const tg = togNow(); if (tg.skip.length) { const sp = yearSpan(); note = tc.TOGOAL_NOTE(tg.skip.length, sp.y0, sp.y1); } }
+    const h = tc.selStatusHtml(n, gs.selMsg, kinds, off, note);
     if (stEl && stEl.hbH !== h) { stEl.innerHTML = h; stEl.hbH = h; }
     paintBulk();   // [수정하기]·[삭제하기] 켜짐·꺼진 이유(사용자 11-25 재요청)
   }
@@ -3229,14 +3234,21 @@
       const had = tc.hasSel(gs.sel, r.id), res = tc.pick(gs.sel, tc.entryOfRow(r));
       if (!res.ok) { fail = res.msg; return; }
       if (!had) added.push(r.id);
-      pre[r.id] = { op: o.op, year: o.year || 0, tag: o.tag || '' };
+      pre[r.id] = { op: o.op, year: o.year || (o.yearByRow ? Number(r.movable) || 0 : 0), tag: o.tag || '' };   // yearByRow: 관심 여러 곳을 한 번에 옮길 때 줄마다 옮길 수 있는 연도로 미리 채운다
     });
     if (!fail && o.add) { if (tc.hasSel(gs.sel, o.add.id)) fail = tc.DUP_MSG; else if (tc.selCount(gs.sel) >= tc.MAX_ITEMS) fail = tc.CAP_MSG; }
     if (fail) { added.forEach(function (id) { tc.unpick(gs.sel, id); }); say(fail, true); syncPickDom(); paintSel(); return; }
     let uid = 0;
     // 두 칸 창은 같은 고른 줄로 항목 묶음을 둘 만든다(같은 uid·같은 스냅샷) — 칸을 바꿔 오가도 입력값이 남고, 보내는 것은 보이는 쪽뿐이다
     const sets = { edit: [], approval: [] };
-    const items = gs.sel.ids.map(function (id) {
+    // o.only = [기관 id]: 관심 탭 띠처럼 '이 줄들만' 창에 담는다 — 다른 탭에서 고른 줄이 섞이지 않고, 성공해도 그 줄들만 선택에서 빠진다(사용자 12-06)
+    // only가 없는 경로([목표 기관 추가]·[수정하기] 등)는 옮길 시기 아닌 관심 줄(moveYear 0)을 항목에서 뺀다 — 관심 탭에서 고른 줄이 TO_GOAL로 새어 연도를 골라 올라가지 않게(qa 12-06 P2-1)
+    let dropped = 0;
+    const useIds = o.only ? gs.sel.ids.filter(function (id) { return o.only.indexOf(id) >= 0; })
+      : gs.sel.ids.filter(function (id) { const e = gs.sel.by[id]; if (e.kind === 'WATCH' && !(Number(e.moveYear) > 0)) { dropped += 1; return false; } return true; });
+    const dropMsg = dropped ? '옮길 시기 아닌 관심 기관 ' + dropped + '곳은 담지 않았습니다.' : '';
+    if (!useIds.length && !o.add) { added.forEach(function (id) { tc.unpick(gs.sel, id); }); say(dropMsg || '담을 기관이 없습니다.', true); syncPickDom(); paintSel(); return; }
+    const items = useIds.map(function (id) {
       const it = tc.newItem(++uid, gs.sel.by[id]), p = pre[id];   // 항목의 이전 줄은 고른 줄의 스냅샷(같은 객체 — 목록을 다시 받으면 제자리 갱신)
       if (edit) {
         const ia = tc.newItem(uid, gs.sel.by[id]);
@@ -3253,7 +3265,11 @@
     const skipOk = !edit && tc.skipAvail(gs.data);   // NEXT 140 — 서버 approval_skip_available === true 일 때만 체크 칸(수정하기 두 칸 창에는 없다)
     w.innerHTML = edit ? tc.editDialogHtml({ kind: kind0, items: active, mode: mode, role: roleNow(), reason: '', n: items.length, avail: av }, chCtx()) : tc.dialogHtml({ mode: mode, items: items, reason: '', role: roleNow(), skipAvail: skipOk, skip: false }, chCtx());
     // 바로 반영 칸은 사유·결재 없이 반영하므로 mode 를 'DIRECT'로 두고 kind 로만 갈래를 안다(검사·본문·글자). apprMode = 결재 칸이 쓸 모드
-    const ov = w.firstChild, d = { overlay: ov, mode: edit && kind0 === 'edit' ? 'DIRECT' : mode, apprMode: mode, kind: edit ? kind0 : 'approval', items: active, sets: edit ? sets : null, reason: '', skip: false, busy: false, gone: false, done: false, added: added };
+    if (dropMsg) {   // 빠진 줄 안내: 창 위 안내 영역(.dlg-note)에 한 줄 더(없으면 상태 줄)
+      const dn = w.querySelector ? w.querySelector('.dlg-note') : null;
+      if (dn && document.createElement) { const p = document.createElement('p'); p.className = 'dlg-hint'; p.id = 'tc-dropnote'; p.textContent = dropMsg; dn.appendChild(p); } else say(dropMsg, false);
+    }
+    const ov = w.firstChild, d = { overlay: ov, mode: edit && kind0 === 'edit' ? 'DIRECT' : mode, apprMode: mode, kind: edit ? kind0 : 'approval', items: active, sets: edit ? sets : null, reason: '', skip: false, busy: false, gone: false, done: false, added: added, only: !!o.only || dropped > 0 };   // 빠진 줄이 있으면 담았던 줄만 선택에서 뺀다(빠진 관심 줄의 선택은 남긴다)
     chd = d;
     ov.addEventListener('click', function (ev) {
       const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
@@ -3333,7 +3349,8 @@
   function finishChange(d, body) {
     const res = tc.resultOf(body, d.items.length, d.kind), ids = d.items.map(function (x) { return x.id; });
     d.done = true;
-    tc.clearSel(gs.sel); gs.selMsg = ''; gs.selNote = '';
+    if (d.only) ids.forEach(function (id) { tc.unpick(gs.sel, id); }); else tc.clearSel(gs.sel);   // only 창: 담았던 줄만 뺀다(다른 탭에서 고른 줄은 남긴다)
+    gs.selMsg = ''; gs.selNote = '';
     dropDraftChips();
     if (!d.gone) root.dlg.close(d.overlay, { restore: false });
     say(res.text, false, res.mode === 'APPROVAL' ? 'inbox' : '');
@@ -3364,9 +3381,15 @@
   const PREP_CTX = { noView: prepNoView };
   function delNow() { return tc.deleteState(gs.sel, { hasMode: !!goalMode(), nReasons: cancelReasons().length, noWatch: noWatchNow(), year: U.todayDate().getFullYear(), prepOf: prepBlockOf }); }
   function towNow() { return tc.toWatchBulkState(gs.sel, { hasMode: !!goalMode(), noWatch: noWatchNow(), year: U.todayDate().getFullYear(), prepOf: prepBlockOf }); }   // 띠 [관심 기관으로](사용자 11-26)
+  function yearSpan() { const ys = selYears(); return { y0: Math.min.apply(null, ys), y1: Math.max.apply(null, ys) }; }   // 옮길 시기 문구의 연도 범위 = 선택 가능 연도의 최소~최대(서버 selectable_years 우선, qa 12-06 P3-3)
+  function togNow() { const sp = yearSpan(); return tc.toGoalBulkState(gs.sel, { hasMode: !!goalMode(), y0: sp.y0, y1: sp.y1 }); }   // 관심 탭 띠 [목표 기관으로](사용자 12-06)
+  function unwNow() { return tc.unwatchBulkState(gs.sel); }   // 관심 탭 띠 [관심 기관에서 제외]
   function bulkNow(kind) { return kind === 'delete' ? delNow() : (kind === 'towatchn' ? towNow() : editNow()); }
   function paintBulk() {   // 꺼져도 Tab으로 닿는다(aria-disabled) — 이유는 title·sr, 누르면 상태 줄(#hb-prep과 같은 방식)
-    [['hb-seledit', editNow()], ['hb-seltow', towNow()], ['hb-seldel', delNow()]].forEach(function (p) {
+    const wt = gs.tab === 'watch';   // 탭마다 띠 단추가 다르다: 목표 = 수정하기·관심 기관으로·목표 기관에서 제외 / 관심 = 목표 기관으로·관심 기관에서 제외(숨긴 단추는 Tab 순서에서도 빠진다)
+    ['hb-seledit', 'hb-seltow', 'hb-seldel'].forEach(function (id) { const b = $(id); if (b) b.hidden = wt; });
+    ['hb-seltog', 'hb-selunw'].forEach(function (id) { const b = $(id); if (b) b.hidden = !wt; });
+    (wt ? [['hb-seltog', togNow()], ['hb-selunw', unwNow()]] : [['hb-seledit', editNow()], ['hb-seltow', towNow()], ['hb-seldel', delNow()]]).forEach(function (p) {
       const b = $(p[0]), wy = $(p[0] + '-why'), why = p[1].on ? '' : p[1].why;
       if (!b) return;
       b.setAttribute('aria-disabled', p[1].on ? 'false' : 'true');
@@ -3380,6 +3403,54 @@
     if (!s.on && tc.isPrepWhy(s.why)) { openBulk(kind, s, btn); return; }   // 고른 기관이 모두 제안 준비 중: 단추는 꺼져 있어도(title·sr) 눌러 이유와 [제안 준비 화면으로 →]를 본다(사용자 11-27)
     if (!s.on) { flash(s.why, '', 'info'); return; }   // 꺼짐: 아무것도 하지 않고 이유만 상태 줄에
     openBulk(kind, s, btn);
+  }
+  // ── 관심 탭 띠 [목표 기관으로]·[관심 기관에서 제외](사용자 12-06) — 지금 탭(관심)에서 고른 줄만 대상. 목표 탭에서 고른 줄은 건드리지 않고 남긴다.
+  function watchRowOfEntry(e) {   // 고른 줄의 현재 줄 모델(거르기로 가려졌으면 고른 때의 스냅샷으로 줄 모양을 만든다)
+    const r = (gs.wrows || []).filter(function (x) { return x.id === e.id; })[0];
+    return r || { id: e.id, name: e.name, regionName: e.regionName, kind: 'WATCH', targetNo: e.targetNo, revNo: e.revNo, targetYear: e.year, tagCd: e.tagCd, tagName: e.tagName, aimCd: e.aimCd, aimName: e.aimName, memo: e.memo,
+      ownerEmpNo: e.ownerEmpNo, ownerName: e.ownerName, movable: e.moveYear, closed: e.closed, pend: e.pend };
+  }
+  function togClick(btn) {
+    if (chd || trm || pnd || mmd || dlg) return;
+    const s = togNow();
+    if (!s.on) { flash(s.why, '', 'info'); return; }   // 꺼짐: 아무것도 하지 않고 이유만 상태 줄에
+    const rows = s.send.map(watchRowOfEntry), only = s.send.map(function (e) { return e.id; });
+    if (rows.length === 1) { if (isApproval()) openChange(Object.assign(moveChange(rows[0], btn), { only: only })); else openMove('togoal', rows[0], btn); return; }   // 1곳은 지금 줄 단추 때와 같은 흐름
+    openChange({ rows: rows, op: 'TO_GOAL', yearByRow: true, opener: btn, only: only });
+  }
+  function unwClick(btn) {
+    if (chd || trm || pnd || mmd || dlg || gs.unwBusy) return;
+    const s = unwNow();
+    if (!s.on) { flash(s.why, '', 'info'); return; }
+    if (s.send.length === 1) { openCancel(watchRowOfEntry(s.send[0]), btn); return; }
+    if (!root.dlg || !root.dlg.confirm || !canEditNow()) return;
+    const n = s.send.length;
+    root.dlg.confirm({ title: '관심 기관에서 제외 — ' + n + '곳',
+      text: '내 관심 기관에서만 빠집니다. 다른 사람의 관심과 팀 목표에는 영향이 없습니다. 뺀 기록(누가·언제)은 남고, 다시 넣을 수 있습니다.\n' + s.send.map(function (e) { return '· ' + e.regionName + ' ' + e.name; }).join('\n'),
+      go: n + '곳 제외', cancel: '취소', danger: true }).then(function (ok) { if (ok && host) doUnwatchMany(s.send); });
+  }
+  // 서버에 관심 묶음 제외 API가 없어(DELETE my-watch는 한 곳씩) 차례로 부른다. 일부만 되면 '관심 기관 n곳 중 k곳 제외, 남은 곳: …'으로 알리고 목록을 다시 읽는다 — 제외된 줄은 reconcile이 선택에서 뺀다.
+  function doUnwatchMany(list) {
+    gs.unwBusy = true;
+    const ok = [], bad = [];
+    say('관심 기관 ' + list.length + '곳을 제외하는 중…', false);   // 차례로 보내는 동안 진행 표시(qa 12-06 P3-1)
+    let already = 0;   // 서버가 '이미 제외됨'(nochange)이라 답한 곳 — 성공으로 세되 문구에 따로 밝힌다
+    return list.reduce(function (p, e) {
+      return p.then(function () {
+        return kbb.unwatch(e.id).then(function (x) { const o = kbb.unwatchOutcome(x); if (o.kind === 'saved' || o.kind === 'nochange') { ok.push(e); if (o.kind === 'nochange') already += 1; } else bad.push({ e: e, msg: o.msg }); });
+      });
+    }, Promise.resolve()).then(function () {
+      gs.unwBusy = false;
+      ok.forEach(function (e) { tc.unpick(gs.sel, e.id); });   // 제외에 성공한 줄은 목록 다시 읽기(reconcile)를 기다리지 않고 바로 선택에서 뺀다(loadGoals가 실패해도 남지 않게, qa P3-2)
+      if (!host) return;
+      const n = list.length, k = ok.length, left = (gs.wrows || []).filter(function (r) { return !ok.some(function (e) { return e.id === r.id; }); })[0], inc = already ? ' (이미 제외된 ' + already + '곳 포함)' : '';
+      syncPickDom(); paintSel();
+      if (!bad.length) say('관심 기관 ' + k + '곳을 제외했습니다.' + inc, false);
+      else if (!k) say('관심 기관 ' + n + '곳을 제외하지 못했습니다. ' + (bad[0].msg || ''), true);
+      else say('관심 기관 ' + n + '곳 중 ' + k + '곳 제외' + inc + ', 남은 곳: ' + tc.prepNames(bad.map(function (b) { return b.e.name; })) + '. ' + (bad[0].msg || ''), true);
+      gs.focusNext = { inst: left ? left.id : '' };   // 남은 첫 줄 이름, 없으면 [관심 기관 추가]
+      loadGoals();
+    });
   }
   function blockedOf(s) {   // 막힌 기관의 제안 준비 건(제외·관심으로 두 갈래에서 모은다) → [{ id, prep }]
     const pm = {}, pw = s.watch || {};
@@ -3889,8 +3960,6 @@
       else if (act === 'oadd') { closePop(false); openAdd({ id: inst, kind: 'GOAL', opener: $('hb-ours-btn') }); }   // 협약 중인 기관 팝업의 줄: 목표로 채운 추가 창(구분은 비워 둔다, 사용자 11-25)
       else if (act === 'owatch') { closePop(false); openAdd({ id: inst, kind: 'WATCH', opener: $('hb-ours-btn') }); }   // 국민은행 확정 줄: 관심으로 채운 추가 창(결과는 기존 관심 추가 흐름 — 관심 탭·알림)
       else if (act === 'addwatch') openAdd({ id: '', kind: 'WATCH' });
-      else if (act === 'togoal') { const r = rowOfBtn(btn, false); if (r && isApproval()) openChange(moveChange(r, btn)); else if (r) openMove(act, r, btn); }
-      else if (act === 'unwatch') { const r = rowOfBtn(btn, false); if (r && r.kind === 'WATCH') openCancel(r, btn); }   // 관심 줄 [관심에서 빼기…] — 구분 메뉴에서 옮겨 온 개인 동작(결재 없음, 사용자 11-25)
       else if (btn.id === 'hb-see-watch') seeWatch();
       else if (btn.id === 'hb-sclr') { gs.f.stage = -1; renderGoals(); }
       else if (btn.id === 'hb-see-carried') seeCarried();
@@ -3902,15 +3971,17 @@
     if (btn.classList.contains('hb-sb') || btn.classList.contains('hb-fin')) { if (btn.getAttribute('aria-disabled') !== 'true') stageBtn(Number(btn.getAttribute('data-stage'))); return; }   // '—' 칸·거를 줄 없는 끝난 건은 눌러도 아무 일 없다
     if (btn.getAttribute('role') === 'tab') { setTab(btn.getAttribute('data-tab')); return; }
     switch (btn.id) {
-      case 'hb-add': openAdd(null); break;
+      case 'hb-add': openAdd(watchTabNow() ? { id: '', kind: 'WATCH', opener: btn } : null); break;   // 관심 탭에서는 [관심 기관 추가](사용자 12-06)
       case 'hb-selclr': clearSelection(); break;
       case 'hb-seledit': bulkClick('edit', btn); break;   // 대기 구분 일괄 저장 확인 상자(사용자 11-25 재요청)
       case 'hb-seltow': bulkClick('towatchn', btn); break;   // 고른 목표 기관을 내 관심으로(결재, 여러 곳) 확인 상자(사용자 11-26)
       case 'hb-seldel': bulkClick('delete', btn); break;   // [목표 기관에서 제외] — 라디오 둘(제외/관심 기관으로 옮기기) 확인 상자
+      case 'hb-seltog': togClick(btn); break;   // 관심 탭 띠: 고른 관심 기관을 목표로(옮길 수 있는 곳만, 사용자 12-06)
+      case 'hb-selunw': unwClick(btn); break;   // 관심 탭 띠: 고른 관심 기관을 제외(개인 동작, 결재 없음)
       case 'hb-prep': prepClick(btn); break;   // 제안 사전준비(기관 하나를 고른 때만 켜진다)
       case 'hb-ours-btn': openPop(); break;
       case 'hb-ours-close': closePop(true); break;
-      case 'hb-watch-add': case 'hb-watch-add2': openAdd({ id: '', kind: 'WATCH' }); break;
+      case 'hb-watch-add2': openAdd({ id: '', kind: 'WATCH', opener: btn }); break;   // 관심 탭 빈 상태의 [관심 기관 추가](도구 줄의 같은 이름 단추는 위쪽 #hb-add가 맡는다, 사용자 12-06)
       case 'hb-sclr': gs.f.stage = -1; renderGoals(); break;
       case 'hb-fclear': case 'hb-fclear2': clearFilters(); break;
       case 'hb-gretry': gs.retryFocus = 'hb-gretry'; loadGoals(); break;      // 다시 그린 뒤 포커스를 되돌린다(applyRetryFocus)

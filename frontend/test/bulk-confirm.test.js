@@ -13,10 +13,11 @@ const K = rd('js/kbboard.js'), D = rd('js/dashboard.js'), CSS = rd('index.html')
 const E = function (id, o) { return Object.assign({ id: id, name: id + '구청', regionName: '서울', kind: 'GOAL', targetNo: 1, revNo: 2, year: 2026, tagCd: 'RETAIN', tagName: '재유치 도전', memo: '', ownerEmpNo: '', moveYear: 0 }, o || {}); };
 function sel(list) { const s = tc.newSel(); list.forEach(function (e) { tc.pick(s, e); }); return s; }
 
-test('띠: [수정하기] [관심 기관으로] [목표 기관에서 제외]가 오른쪽 끝, 셋 다 꺼짐(aria-disabled)으로 시작, hidden 아님', function () {
+test('띠: [수정하기] [관심 기관으로] [목표 기관에서 제외] 뒤에 관심 탭 단추 둘(hidden), 모두 꺼짐(aria-disabled)으로 시작', function () {
   const b = tc.selbarHtml();
-  assert.ok(b.indexOf('id="hb-seledit"') < b.indexOf('id="hb-seltow"') && b.indexOf('id="hb-seltow"') < b.indexOf('id="hb-seldel"') && b.indexOf('id="hb-seldel"') < b.indexOf('</div>', b.indexOf('id="hb-seldel"')));
-  assert.ok(b.indexOf('hidden>수정하기') < 0 && (b.match(/aria-disabled="true"/g) || []).length === 3 && b.indexOf('삭제하기') < 0);
+  assert.ok(b.indexOf('id="hb-seledit"') < b.indexOf('id="hb-seltow"') && b.indexOf('id="hb-seltow"') < b.indexOf('id="hb-seldel"') && b.indexOf('id="hb-seldel"') < b.indexOf('id="hb-seltog"') && b.indexOf('id="hb-seltog"') < b.indexOf('id="hb-selunw"') && b.indexOf('id="hb-selunw"') < b.indexOf('</div>', b.indexOf('id="hb-selunw"')));
+  assert.ok(b.indexOf('hidden>수정하기') < 0 && (b.match(/aria-disabled="true"/g) || []).length === 5 && b.indexOf('삭제하기') < 0);
+  assert.ok(b.indexOf('hidden>목표 기관으로') > 0 && b.indexOf('hidden>관심 기관에서 제외') > 0);   // 사용자 12-06: 관심 탭 단추 둘은 숨긴 채 시작
   assert.strictEqual(tc.autoPickNote(2), '구분 바뀜 2곳 — [수정하기]로 저장');
 });
 
@@ -328,14 +329,14 @@ test('배선(kbboard.js): [관심 기관으로…] — 팝업 headExtra·일정 
   assert.ok(K.indexOf('headExtra: headExtra() });') > 0 && K.indexOf('function openToWatch(r, opener, pm) {') > 0);
   assert.ok(K.indexOf("act === 'towatch'") < 0 && K.indexOf('openToWatch(r, btn, null)') < 0 && K.indexOf('줄 끝 동작 칸 단추') < 0);   // 줄 끝 단추 처리기·갈래는 없다(사용자 11-26, qa P3-2) — 입구는 팝업 headExtra 하나
   assert.ok(K.indexOf("if (btn.id === 'dm-towatch' && host) openToWatch(towatchRow(String(m.rec.institutionId || '')), btn, m);") > 0);
-  assert.ok(K.indexOf("else if (act === 'togoal') {") > 0 && K.indexOf('tonext') < 0);   // 다음 회차 목표로 입구 없음(사용자 11-26)
+  assert.ok(K.indexOf("act === 'togoal'") < 0 && K.indexOf('tonext') < 0);   // 다음 회차 목표로 입구 없음(사용자 11-26), 관심 줄 [목표로 옮기기…] 줄 단추도 없다(사용자 12-06 — 띠 [목표 기관으로])
   assert.ok(K.indexOf("a('towatch', '관심 기관으로…'") < 0 && K.indexOf("'내 관심으로…'") < 0);   // 줄 끝 단추 없음
   const o = K.indexOf('function openToWatch('), e = K.indexOf('// ── 결재 진행 중 창(보는 창)');
   const tw = K.slice(o, e);
   assert.ok(tw.indexOf("tc.setOp(it, 'TO_WATCH')") > 0 && tw.indexOf('kbb.submitChanges(tc.buildBody([it]') > 0 && tw.indexOf('tc.toWatchError(x, [it], PREP_CTX)') > 0);
   assert.ok(tw.indexOf("restoreFallback: function () { return (pm && document.getElementById('dm-name')) || dlgFallback(); }") > 0);
   assert.ok(tw.indexOf('clearSel') < 0 && tw.indexOf('unpick') < 0);   // 고른 줄·대기는 건드리지 않는다
-  assert.ok(K.indexOf('openMove(act, r, btn)') > 0);   // tonext·togoal은 예전 길
+  assert.ok(K.indexOf("openMove('togoal', rows[0], btn)") > 0);   // 관심 1곳 [목표 기관으로](DIRECT)는 예전 옮기기 창 길
 });
 
 test('메모 입구 제거(사용자 11-25): 단추·클릭 분기·감싸기 CSS 없음, 저장된 값은 읽기 전용 글자로 남음', function () {
@@ -346,6 +347,7 @@ test('메모 입구 제거(사용자 11-25): 단추·클릭 분기·감싸기 CS
 test('CSS: 띠 단추·꺼짐 모양·확인 상자 질문 줄·팝업 보조 단추, 새 그림자·opacity 없음', function () {
   assert.ok(/\.hb-selbar #hb-seldel \{[^}]*border:1px solid var\(--line-strong\)/.test(CSS));
   assert.ok(/\.hb-selbar #hb-seledit\[aria-disabled="true"\], \.hb-selbar #hb-seldel\[aria-disabled="true"\] \{[^}]*color:var\(--muted\)[^}]*border-color:var\(--line\)/.test(CSS));
+  assert.ok(/\.hb-selbar #hb-seltow, \.hb-selbar #hb-seltog, \.hb-selbar #hb-selunw \{[^}]*border:1px solid var\(--line-strong\)/.test(CSS) && /\.hb-selbar #hb-seltog\[aria-disabled="true"\], \.hb-selbar #hb-selunw\[aria-disabled="true"\] \{[^}]*color:var\(--muted\)/.test(CSS));
   assert.ok(/#tc-bd \.dlg-body > p \{[^}]*line-height:1\.5/.test(CSS) && CSS.indexOf('#tc-bd .dlg-ferr:empty { display:none; }') > 0);
   assert.ok(/\.dm-btns \.dm-sub \{ height:32px; padding:0 12px; font-size:14px; \}/.test(CSS));
   assert.ok(CSS.indexOf('.dm-btns #dm-towatch:not(:first-child), .dm-btns .dm-pend:not(:first-child) { margin-left:8px; }') > 0 && CSS.indexOf('.dm-btns .dm-pend { flex:none; white-space:nowrap; }') > 0);
