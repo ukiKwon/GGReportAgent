@@ -82,13 +82,16 @@ public class PrepCmtSheetTest {
     }
 
     @Test
-    public void 금리는_소수_셋째_자리_범위_안() {
-        for (String ok : new String[]{"2.15", "-0.1", "99.999", "0", "-99.999"}) {
+    public void 금리는_소수_둘째_자리_범위_안_앞_플러스_허용() {   // 사용자 12-06 — 셋째 자리 거절, '+' 허용
+        for (String ok : new String[]{"2.15", "-0.1", "99.99", "0", "-99.99", "+0.25", "+1"}) {
             assertEquals(ok, new BigDecimal(ok).setScale(3), PrepCmtSheet.rate(ok, "A", "base_rate", 1, FAIL));
         }
-        assertEquals("2.150", PrepCmtSheet.fmt(PrepCmtSheet.rate("2.15", "A", "base_rate", 1, FAIL), 3));
-        assertEquals("-0.100", PrepCmtSheet.fmt(PrepCmtSheet.rate("-0.1", "A", "base_rate", 1, FAIL), 3));
-        for (String bad : new String[]{"100", "2.1234", "0.1%p", "1e-3", "+1"}) {
+        assertEquals("2.15", PrepCmtSheet.rateText(PrepCmtSheet.rate("2.15", "A", "base_rate", 1, FAIL)));
+        assertEquals("-0.10", PrepCmtSheet.rateText(PrepCmtSheet.rate("-0.1", "A", "base_rate", 1, FAIL)));
+        assertEquals("0.25", PrepCmtSheet.rateText(PrepCmtSheet.rate("+0.25", "A", "base_rate", 1, FAIL)));
+        assertEquals("12-06 전에 저장된 셋째 자리 값은 그대로 보인다", "2.155", PrepCmtSheet.rateText(new BigDecimal("2.155")));
+        assertNull(PrepCmtSheet.rateText(null));
+        for (String bad : new String[]{"100", "2.1234", "2.150", "99.999", "-0.125", "0.1%p", "1e-3", "+-1", "++1", "+"}) {
             ApiException e = expect(() -> PrepCmtSheet.rate(bad, "가산금리(B)", "add_rate", 2, FAIL));
             assertEquals(bad, 400, e.getStatus());
             assertEquals(bad, "add_rate", detail(e).get("field"));
@@ -202,5 +205,67 @@ public class PrepCmtSheetTest {
         assertEquals("12.50", rows.get(0).get("y1"));
         assertFalse(s.containsKey("actor_emp_no"));
         assertFalse(v.toString().contains("1234567"));
+        assertFalse("요청자를 모르면 mine 을 싣지 않는다", memos.get(0).containsKey("mine"));
+    }
+
+    private static PrepCmtMemo memo(int setNo, int no, String text) {
+        PrepCmtMemo m = new PrepCmtMemo();
+        m.setSetNo(setNo); m.setMemoNo(no); m.setMemoText(text); m.setActorName("가상" + no); m.setSavedAt("2026-12-06T10:0" + no + ":00");
+        return m;
+    }
+
+    @Test
+    public void 메모마다_mine_은_요청자가_쓴_것만_true_사번은_싣지_않는다() {   // 사용자 12-06
+        PrepCmtSet live = new PrepCmtSet();
+        live.setSetNo(1); live.setRevNo(1); live.setSetName("MMDA");
+        PrepCmtMemo m2 = memo(1, 2, "남"), m1 = memo(1, 1, "나");
+        m2.setActorEmpNo("7654321"); m1.setActorEmpNo("1234567");
+        java.util.Set<String> mine = PrepCmtSheet.mineKeys(Collections.singletonList(memo(1, 1, null)));
+        List<Map<String, Object>> v = PrepCmtSheet.view("RATE", Collections.singletonList(live),
+                Collections.<PrepCmtRow>emptyList(), Arrays.asList(m2, m1), mine);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> memos = (List<Map<String, Object>>) v.get(0).get("memos");
+        assertEquals(Boolean.FALSE, memos.get(0).get("mine"));
+        assertEquals(Boolean.TRUE, memos.get(1).get("mine"));
+        assertFalse(v.toString().contains("1234567"));
+        assertFalse(v.toString().contains("7654321"));
+        assertTrue(PrepCmtSheet.mineKeys(null).isEmpty());
+    }
+
+    @Test
+    public void seen_memo_no_는_없으면_0_정수만_음수와_글자는_400() {
+        PrepCmtSheetIn in = new PrepCmtSheetIn();
+        assertEquals(0, PrepCmtSheet.seenMemoNo(in));
+        assertEquals(0, PrepCmtSheet.seenMemoNo(null));
+        in.setSeenMemoNo(Integer.valueOf(3));
+        assertEquals(3, PrepCmtSheet.seenMemoNo(in));
+        in.setSeenMemoNo(Long.valueOf(0));
+        assertEquals(0, PrepCmtSheet.seenMemoNo(in));
+        for (Object bad : new Object[]{Integer.valueOf(-1), "3", "abc", Double.valueOf(1.5), new BigDecimal("2"),
+                Long.valueOf(Integer.MAX_VALUE + 1L), Boolean.TRUE, new java.math.BigInteger("99999999999999999999")}) {
+            in.setSeenMemoNo(bad);
+            ApiException e = expect(() -> PrepCmtSheet.seenMemoNo(in));
+            assertEquals(String.valueOf(bad), 400, e.getStatus());
+            assertEquals("BAD_VALUE", detail(e).get("code"));
+            assertEquals("seen_memo_no", detail(e).get("field"));
+        }
+    }
+
+    @Test
+    public void MEMO_UNSEEN_은_409_새_메모_최신_먼저와_최대_번호_사번_없음() {
+        PrepCmtMemo m3 = memo(1, 3, "셋째"), m2 = memo(1, 2, "둘째");
+        m3.setActorEmpNo("7654321");
+        ApiException e = PrepCmtSheet.memoUnseen(Arrays.asList(m3, m2), 4);
+        assertEquals(409, e.getStatus());
+        Map<String, Object> d = detail(e);
+        assertEquals("MEMO_UNSEEN", d.get("code"));
+        assertEquals(4, d.get("max_memo_no"));
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> ms = (List<Map<String, Object>>) d.get("memos");
+        assertEquals(2, ms.size());
+        assertEquals(Arrays.asList("memo_no", "text", "by_name", "at"), new ArrayList<String>(ms.get(0).keySet()));
+        assertEquals(3, ms.get(0).get("memo_no"));
+        assertEquals("셋째", ms.get(0).get("text"));
+        assertFalse(d.toString().contains("7654321"));
     }
 }

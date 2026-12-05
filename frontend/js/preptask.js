@@ -509,7 +509,7 @@
       nameLabel: { RATE: '상품 이름', AMOUNT: '이름' },
       namePh: { RATE: '예: MMDA', AMOUNT: '예: 출연금' },
       kindPh: { RATE: '', AMOUNT: '예: 협력사업비' },
-      unit: { RATE: '단위: 연 %, 소수 셋째 자리까지', AMOUNT: '단위: 억원, 소수 둘째 자리까지' },
+      unit: { RATE: '단위: 연 %, 소수 둘째 자리까지', AMOUNT: '단위: 억원, 소수 둘째 자리까지' },
       guide: {
         RATE: '상품마다 승인안을 하나씩 만듭니다. 제안금리는 기준금리와 가산금리를 더해 저절로 채워집니다. 기준금리·가산금리가 모두 적힌 줄이 하나 이상 있어야 이 구획이 끝납니다.',
         AMOUNT: '항목마다 승인안을 하나씩 만듭니다. 1~4년 중 한 칸 이상 금액이 적힌 줄이 하나 이상 있어야 이 구획이 끝납니다.',
@@ -524,13 +524,19 @@
       saved: function (who, at) { const w = [who, at].filter(Boolean).join(', '); return '저장했습니다' + (w ? ' (' + w + ')' : ''); },
       fail: function (k) { return G.sh.title[shk(k)] + '을 저장하지 못했습니다. '; },
       needName: function (k) { return G.sh.nameLabel[shk(k)] + '을 적으세요.'; },
-      badRate: function (n, label) { return n + '번째 줄 ' + label + '는 숫자만 적으세요(예: 0.25, -0.10). 소수 셋째 자리까지, -99.999~99.999입니다.'; },
+      badRate: function (n, label) { return n + '번째 줄 ' + label + '는 숫자만 적으세요(예: 0.25, -0.10). 소수 둘째 자리까지, -99.99~99.99입니다.'; },
       badAmt: function (n, label) { return n + '번째 줄 ' + label + '은 0 이상 숫자만 적으세요(예: 12.5, 1,200). 소수 둘째 자리까지, 9,999,999.99까지입니다.'; },
       rowsMax: '표의 줄은 50개까지 적을 수 있습니다.',
       setsMax: '승인안은 20개까지 만들 수 있습니다. 쓰지 않는 승인안을 삭제한 뒤 추가하세요.',
       memoHead: '담당자 메모', memoNew: '메모 새로 쓰기', memoGo: '메모 남기기', memoNone: '남긴 메모가 없습니다.', memoLater: '저장한 뒤에 메모를 남길 수 있습니다.',
       memoNeed: '메모를 남기지 못했습니다. 메모를 적으세요.', memoMax: '메모를 남기지 못했습니다. 메모는 500자까지 적을 수 있습니다.',
       older: function (n) { return '이전 메모 ' + n + '개'; },
+      // 담당자 메모 확인(사용자 12-06, planner 2026-12-06_0008 4절): 표 위 상시 안내 + [저장]·[항목 삭제] 때 남이 새로 쓴 메모 확인 창(409 MEMO_UNSEEN)
+      memoGuide: '담당자 메모는 이 항목에 대한 지시 사항입니다. 값을 고치기 전에 최신 메모를 확인하세요.',
+      unseenTitle: '저장하기 전에 새 메모를 확인하세요', unseenTitleDel: '삭제하기 전에 새 메모를 확인하세요',
+      unseenLead: function (n) { return '이 화면을 연 뒤 다른 담당자가 메모 ' + n + '개를 남겼습니다.'; },
+      unseenMore: function (n) { return '그 밖의 메모 ' + n + '개는 항목의 이전 메모에서 볼 수 있습니다.'; },
+      unseenGo: '확인했습니다, 저장', unseenGoDel: '확인했습니다, 삭제',
       delTitle: function (k) { return G.sh.title[shk(k)] + ' 삭제'; },
       delBody: function (title) { return '\'' + title + '\'을 삭제합니다. 이 화면에서 사라지고 되살릴 수 없습니다.\n삭제한 사람과 시각, 그동안 남긴 메모는 기록에 남습니다.'; },
       delGo: '삭제',
@@ -709,7 +715,7 @@
   const ICO_PLUS = '<svg class="ts-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2v8M2 6h8"/></svg>';
   const ICO_CAL = '<svg class="ts-ico" viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="2.5" width="9" height="8" rx="1"/><path d="M1.5 5h9M4 1.2v2.3M8 1.2v2.3"/></svg>';
   const ICO_CHEV = '<svg class="ts-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 7.5 6 4 9.5"/></svg>';
-  const RATE_RX = /^-?\d{1,2}(\.\d{1,3})?$/;
+  const RATE_RX = /^-?\d{1,2}(\.\d{1,2})?$/;   // 소수 둘째 자리까지(사용자 12-06) — '%'·앞 '+'는 rateClean으로 뗀 뒤 검사
   const AMT_RX = /^(?:\d{1,7}|\d{1,3}(?:,\d{3}){1,2})(?:\.\d{1,2})?$/;
   pt.SHEET_COLS = {
     RATE: [['kind', '구분'], ['base_rate', '기준금리(A)'], ['add_rate', '가산금리(B)'], ['note', '비고']],
@@ -725,25 +731,38 @@
     if (k === 'RATE' || k === 'AMOUNT') return k;
     return s && s.id === 'BIZ_COMMITTEE' ? 'AMOUNT' : s && s.id === 'FIN_COMMITTEE' ? 'RATE' : '';
   };
-  // 금리 → { empty } | { bad } | { v: 천분의 1 정수 }
-  pt.rateMilli = function (v) {
-    const t = str(v).trim();
+  // 금리 표기(사용자 12-06): 값 뒤 '%', 가산금리(B)는 양수 앞 '+'. 입력칸은 커서가 빠지면 '2.15%'·'+0.5%'로 보이고, 들어오면 숫자만 고친다(prep.js focusin·focusout).
+  // 붙여넣기로 '%'·'+'가 들어와도 받아 주고, 서버로는 기호를 뗀 숫자 문자열만 보낸다(sheetBody).
+  pt.rateClean = function (v) { return str(v).trim().replace(/\s*[%％]$/, '').trim().replace(/^\+(?=\d)/, ''); };
+  // 서버 값(옛 소수 셋째 자리 '2.150')은 끝 0 하나를 떼어 둘째 자리로 맞춘다 — 초안·보기 전용이 같은 글자를 쓴다(손대지 않은 줄이 검사에 걸리지 않게)
+  pt.rateNorm = function (v) { const c = pt.rateClean(v), m = /^(-?\d{1,2}\.\d{2})0$/.exec(c); return m ? m[1] : c; };
+  // 금리 → { empty } | { bad } | { v: 백분의 1 정수 }
+  pt.rateCenti = function (v) {
+    const t = pt.rateClean(v);
     if (t === '') return { empty: true };
     if (!RATE_RX.test(t)) return { bad: true };
     const neg = t.charAt(0) === '-', p = (neg ? t.slice(1) : t).split('.');
-    const n = Number(p[0]) * 1000 + Number(((p[1] || '') + '000').slice(0, 3));
+    const n = Number(p[0]) * 100 + Number(((p[1] || '') + '00').slice(0, 2));
     return { v: neg ? -n : n };
   };
-  // 천분의 1 정수 → 글자(끝 0은 둘째 자리까지 줄임: 3.250 → 3.25, 3.200 → 3.20 — 팀 결정 12-05)
-  pt.rateFmt = function (m) {
-    const a = Math.abs(m);
-    let f = String(a % 1000);
-    while (f.length < 3) f = '0' + f;
-    if (f.charAt(2) === '0') f = f.slice(0, 2);
-    return (m < 0 ? '-' : '') + Math.floor(a / 1000) + '.' + f;
+  // 백분의 1 정수 → 글자(소수 둘째 자리 고정: 3.25, 3.20, -0.05)
+  pt.rateFmt = function (c) {
+    const a = Math.abs(c);
+    let f = String(a % 100);
+    if (f.length < 2) f = '0' + f;
+    return (c < 0 ? '-' : '') + Math.floor(a / 100) + '.' + f;
   };
-  pt.rateSum = function (a, b) { const x = pt.rateMilli(a), y = pt.rateMilli(b); return x.v == null || y.v == null ? '' : pt.rateFmt(x.v + y.v); };
-  pt.rateShow = function (v) { const x = pt.rateMilli(v); return x.v == null ? str(v) : pt.rateFmt(x.v); };
+  // 제안금리(A+B) — '+'는 붙이지 않는다. 둘 중 하나라도 비었거나 형식 밖이면 ''.
+  pt.rateSum = function (a, b) { const x = pt.rateCenti(a), y = pt.rateCenti(b); return x.v == null || y.v == null ? '' : pt.rateFmt(x.v + y.v) + '%'; };
+  // 보기 전용 글자: 둘째 자리로 맞추고 '%'(plus면 양수 앞 '+'). 읽을 수 없으면 받은 그대로.
+  pt.rateShow = function (v, plus) { const x = pt.rateCenti(pt.rateNorm(v)); return x.v == null ? str(v) : (plus && x.v > 0 ? '+' : '') + pt.rateFmt(x.v) + '%'; };
+  // 입력칸에 커서가 없을 때 보일 글자: 적은 자릿수 그대로 + '%'(가산금리 양수는 앞 '+'). 빈 값·형식 밖은 적은 그대로(오류 표시가 그 글자를 가리킨다).
+  pt.rateInputShow = function (f, v) {
+    const c = pt.rateClean(v), x = pt.rateCenti(c);
+    if (x.v == null) return str(v);
+    return (f === 'add_rate' && x.v > 0 && c.charAt(0) !== '-' ? '+' : '') + c + '%';
+  };
+  pt.RATE_FIELDS = ['base_rate', 'add_rate'];
   // 금액(억원): 0 이상, 소수 둘째 자리, 9,999,999.99까지(쉼표를 지운 정수부 7자리 — security 12-05 상한)
   pt.amtOk = function (v) {
     const t = str(v).trim();
@@ -762,7 +781,7 @@
   pt.sheetDraftOf = function (sk, set) {
     const cols = pt.SHEET_COLS[shk(sk)];
     return { name: str(set && set.set_name), rows: arr(set && set.rows).map(function (r) {
-      const o = {}; cols.forEach(function (c) { o[c[0]] = str(r && r[c[0]]); }); return o;
+      const o = {}; cols.forEach(function (c) { const v = str(r && r[c[0]]); o[c[0]] = pt.RATE_FIELDS.indexOf(c[0]) >= 0 ? pt.rateNorm(v) : v; }); return o;
     }) };
   };
   pt.sheetDirty = function (sk, d, set) { return !set || JSON.stringify(d) !== JSON.stringify(pt.sheetDraftOf(sk, set)); };
@@ -780,22 +799,46 @@
       for (let i = 1; i < cols.length; i += 1) {
         const f = cols[i][0], v = str(rows[j] && rows[j][f]).trim();
         if (f === 'note' || v === '') continue;
-        if (!(k === 'RATE' ? RATE_RX.test(v) : pt.amtOk(v))) return { field: f, row: j + 1, text: fail + (k === 'RATE' ? H.badRate : H.badAmt)(j + 1, cols[i][1]) };
+        if (!(k === 'RATE' ? pt.rateCenti(v).v != null : pt.amtOk(v))) return { field: f, row: j + 1, text: fail + (k === 'RATE' ? H.badRate : H.badAmt)(j + 1, cols[i][1]) };
       }
     }
     return null;
   };
-  // 보내는 본문 { set_name, rows } — 빈 줄도 보낸다(서버가 빼고, 오류 줄 번호가 화면과 맞는다). 빈 칸은 null.
+  // 보내는 본문 { set_name, rows } — 빈 줄도 보낸다(서버가 빼고, 오류 줄 번호가 화면과 맞는다). 빈 칸은 null. 금리는 '%'·앞 '+'를 뗀 숫자 문자열만(사용자 12-06).
   pt.sheetBody = function (sk, d) {
     const cols = pt.SHEET_COLS[shk(sk)];
     return { set_name: str(d && d.name).trim(), rows: arr(d && d.rows).map(function (r) {
-      const o = {}; cols.forEach(function (c) { const v = str(r && r[c[0]]).trim(); o[c[0]] = v === '' ? null : v; }); return o;
+      const o = {}; cols.forEach(function (c) { const v = pt.RATE_FIELDS.indexOf(c[0]) >= 0 ? pt.rateClean(r && r[c[0]]) : str(r && r[c[0]]).trim(); o[c[0]] = v === '' ? null : v; }); return o;
     }) };
   };
   pt.memoCheck = function (text) {
     const t = str(text).replace(/\r\n/g, '\n').trim();
     if (!t) return G.sh.memoNeed;
     return Array.from(t).length > pt.MEMO_MAX ? G.sh.memoMax : '';
+  };
+  // ── 담당자 메모 확인(사용자 12-06) ── [저장]·[항목 삭제] 본문의 seen_memo_no = 이 화면이 그 항목을 처음 그렸을 때(또는 확인 창에서 마지막으로 확인했을 때)의 최대 memo_no.
+  // 서버가 그보다 큰, 남이 쓴 메모를 찾으면 409 MEMO_UNSEEN { memos:[{memo_no,text,by_name,at}], max_memo_no } → 확인 창 → seen을 max_memo_no로 올려 같은 요청을 다시 보낸다(prep.js shMemoAsk).
+  pt.memoMax = function (set) {
+    return arr(set && set.memos).reduce(function (a, m) { const n = Number(m && m.memo_no); return n > a && isFinite(n) ? n : a; }, 0);
+  };
+  pt.MEMO_UNSEEN_SHOW = 10;   // 확인 창에 늘어놓는 새 메모 수(최신부터) — 나머지는 항목의 이전 메모에서 본다
+  // 409 detail → { memos(최신부터), max }. max는 서버 max_memo_no, 없으면 받은 메모 중 최대.
+  pt.memoUnseen = function (det) {
+    const d = det && typeof det === 'object' ? det : {};
+    const ms = arr(d.memos).filter(function (m) { return m && typeof m === 'object'; }).slice().sort(function (a, b) { return (Number(b.memo_no) || 0) - (Number(a.memo_no) || 0); });
+    const mx = Number(d.max_memo_no);
+    return { memos: ms, max: Math.max(isFinite(mx) && mx > 0 ? Math.floor(mx) : 0, pt.memoMax({ memos: ms })) };
+  };
+  // 확인 창 본문(글자 — 공통 확인 창이 textContent로 넣고 pre-line으로 줄을 살린다, 그래서 esc하지 않는다)
+  pt.memoUnseenText = function (info) {
+    const H = G.sh, ms = arr(info && info.memos), show = ms.slice(0, pt.MEMO_UNSEEN_SHOW);
+    const lines = [H.unseenLead(ms.length)];
+    show.forEach(function (m) {
+      const who = str(m.by_name).trim(), at = pt.kstMin(m.at);
+      lines.push('', [who, at].filter(Boolean).join(', '), str(m.text).replace(/\r\n/g, '\n').trim());
+    });
+    if (ms.length > show.length) lines.push('', H.unseenMore(ms.length - show.length));
+    return lines.join('\n');
   };
   // 그릴 항목 목록: 서버 항목(초안이 있으면 초안) + 새 항목(order 순). → [{ sid, set|null, d, dirty }]
   pt.sheetItems = function (st, sk, shUi) {
@@ -836,7 +879,7 @@
         const ml = f === 'kind' ? 30 : f === 'note' ? 100 : isRate ? 7 : 12;
         const ph = f === 'kind' && H.kindPh[k] ? ' placeholder="' + esc(H.kindPh[k]) + '"' : '';
         return '<td' + (num ? ' class="num"' : f === 'note' ? ' class="memo"' : '') + '><input type="text" id="' + id(sid, 'r' + j + '-' + f) + '"' + at(sid, f, j) +
-          (num ? ' inputmode="decimal"' : '') + ' maxlength="' + ml + '"' + ph + ' aria-label="' + esc((j + 1) + '번째 줄 ' + c[1]) + '" value="' + esc(r[f]) + '"' + inv(f, j) + '></td>';
+          (num ? ' inputmode="decimal"' : '') + ' maxlength="' + ml + '"' + ph + ' aria-label="' + esc((j + 1) + '번째 줄 ' + c[1]) + '" value="' + esc(isRate && num ? pt.rateInputShow(f, r[f]) : r[f]) + '"' + inv(f, j) + '></td>';
       });
       if (isRate) tds.splice(3, 0, sumTd(sid, r, j));
       return '<tr>' + tds.join('') + '<td class="x"><button type="button" data-act="sh-row-del"' + at(sid, '', j) + ' aria-label="' + esc((j + 1) + '번째 줄 삭제') + '">' + esc(H.rowDel) + '</button></td></tr>';
@@ -846,7 +889,7 @@
         const f = c[0], v = str(r[f]);
         if (f === 'kind') return '<td>' + esc(v) + '</td>';
         if (f === 'note') return '<td class="ro-memo">' + esc(v) + '</td>';
-        return '<td class="ro-num">' + esc(isRate ? pt.rateShow(v) : pt.amtShow(v)) + '</td>';
+        return '<td class="ro-num">' + esc(isRate ? pt.rateShow(v, f === 'add_rate') : pt.amtShow(v)) + '</td>';
       });
       if (isRate) tds.splice(3, 0, sumTd(sid, r, j));
       return '<tr>' + tds.join('') + '</tr>';
@@ -856,18 +899,20 @@
       if (!it.set) return ro ? '' : '<div class="ts-memo">' + note(H.memoLater) + '</div>';
       const ms = arr(it.set.memos), cnt = Math.max(Number(it.set.memo_count) || 0, ms.length), mid = id(sid, 'merr');
       const me = err && err.op === 'memo:' + sid && err.text ? err : null;
+      // 순서(사용자 12-06): 제목 → 상시 안내(쓸 수 있는 사람만) → 최신 메모 → [이전 메모 n개] → 메모 입력. 블록 전체가 표보다 위에 온다(itemHtml).
       let s = '<div class="ts-memo"><p class="ts-memo-h">' + esc(H.memoHead) + '</p>';
-      if (!ro) {
-        s += '<div class="ts-memo-in"><textarea id="' + id(sid, 'memo') + '"' + at(sid, 'memo') + ' maxlength="' + pt.MEMO_MAX + '" rows="2" aria-label="' + esc(lbl + ' ' + H.memoNew) + '"' +
-          (me ? ' aria-invalid="true" aria-describedby="' + mid + '"' : '') + '>' + esc((ui.memo || {})[key + '|' + sid] || '') + '</textarea>' +
-          '<button type="button" data-act="sh-memo"' + at(sid) + dis('memo:' + sid) + '>' + esc(H.memoGo) + '</button>' + saving('memo:' + sid) + '</div>' +
-          (me ? '<p class="ts-rt-err" id="' + mid + '" role="alert">' + esc(me.text) + '</p>' : '');
-      }
+      if (!ro) s += '<p class="ts-memo-guide" id="' + id(sid, 'mg') + '">' + esc(H.memoGuide) + '</p>';
       s += ms.length ? memoItemHtml(ms[0]) : note(H.memoNone);
       if (ms.length > 1) {
         const open = (ui.open || {})[key + '|memo-' + sid] === true, oid = id(sid, 'old');
         s += '<button type="button" class="ts-memo-tg" data-act="sh-memo-tg"' + at(sid) + ' aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="' + oid + '">' + ICO_CHEV + '<span>' + esc(H.older(cnt - 1)) + '</span></button>' +
           '<ol class="ts-memo-old" id="' + oid + '"' + (open ? '' : ' hidden') + '>' + ms.slice(1).map(function (x) { return '<li>' + memoItemHtml(x) + '</li>'; }).join('') + '</ol>';
+      }
+      if (!ro) {
+        s += '<div class="ts-memo-in"><textarea id="' + id(sid, 'memo') + '"' + at(sid, 'memo') + ' maxlength="' + pt.MEMO_MAX + '" rows="2" aria-label="' + esc(lbl + ' ' + H.memoNew) + '"' +
+          (me ? ' aria-invalid="true" aria-describedby="' + mid + '"' : '') + '>' + esc((ui.memo || {})[key + '|' + sid] || '') + '</textarea>' +
+          '<button type="button" data-act="sh-memo"' + at(sid) + dis('memo:' + sid) + '>' + esc(H.memoGo) + '</button>' + saving('memo:' + sid) + '</div>' +
+          (me ? '<p class="ts-rt-err" id="' + mid + '" role="alert">' + esc(me.text) + '</p>' : '');
       }
       return s + '</div>';
     }
@@ -885,6 +930,7 @@
       let s = '<section class="ts-rset" id="' + id(sid) + '" aria-labelledby="' + hid + '"><div class="ts-rset-h"><h5 id="' + hid + '" tabindex="-1"><span class="ts-rset-n">' + no + '</span>' +
         '<span class="ts-rset-t' + (t.blank ? ' is-blank' : '') + '">' + esc(t.text) + '</span></h5>' +
         (ro ? '' : '<button type="button" class="end" data-act="sh-del"' + at(sid) + ' aria-label="' + esc(lbl + ' ' + H.del) + '"' + dis('sheetDel:' + sid) + '>' + esc(H.del) + '</button>' + saving('sheetDel:' + sid)) + '</div>';
+      s += memoHtml(it, lbl);   // 담당자 메모(지시 사항)를 이름·표보다 먼저 읽게 한다(사용자 12-06)
       if (!ro) s += '<div class="ts-rset-name"><label for="' + id(sid, 'nm') + '">' + esc(H.nameLabel[k]) + '</label><input type="text" id="' + id(sid, 'nm') + '"' + at(sid, 'set_name') +
         ' maxlength="30" placeholder="' + esc(H.namePh[k]) + '" value="' + esc(it.d.name) + '"' + inv('set_name') + '></div>';
       s += '<table class="ts-rt' + (ro ? ' is-ro' : '') + '" aria-labelledby="' + hid + '"><caption>' + esc(H.unit[k]) + '</caption>' + colgroup + thead + '<tbody>' + body + '</tbody></table>';
@@ -893,7 +939,7 @@
       else s += '<div class="ts-row"><button type="button" data-act="sh-row-add"' + at(sid) + ' aria-label="' + esc(lbl + ' ' + H.rowAdd) + '">' + ICO_PLUS + esc(H.rowAdd) + '</button>' +
         '<span class="st' + (it.dirty ? ' is-dirty' : '') + '" id="' + id(sid, 'st') + '" aria-live="polite">' + esc(pt.sheetStatus(it.set, it.dirty)) + '</span>' +
         '<button type="button" data-act="sh-save"' + at(sid) + ' aria-label="' + esc(lbl + ' ' + H.save) + '"' + dis('sheet:' + sid) + '>' + esc(H.save) + '</button>' + saving('sheet:' + sid) + '</div>';
-      return s + memoHtml(it, lbl) + '</section>';
+      return s + '</section>';
     }
     const addErr = err && err.op === 'sh-add' && err.text ? '<p class="ts-rt-err" id="ts-sh-add-err" role="alert">' + esc(err.text) + '</p>' : '';
     let h = ro ? '' : note(H.guide[k]);

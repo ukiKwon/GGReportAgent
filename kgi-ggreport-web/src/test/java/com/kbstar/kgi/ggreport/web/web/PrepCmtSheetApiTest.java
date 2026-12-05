@@ -52,6 +52,7 @@ public class PrepCmtSheetApiTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private PrepOpenApprovalSwitch openApproval;
+    @Autowired private com.kbstar.kgi.ggreport.web.mapper.PrepCmtMapper cmt;
     private final ObjectMapper om = new ObjectMapper();
 
     @Before public void 옛_개설_신청_켜기() { openApproval.setForTest(true); }
@@ -222,20 +223,23 @@ public class PrepCmtSheetApiTest {
         assertEquals(1, st.path("sheets").size());
         assertEquals("MMDA", st.path("sheets").get(0).path("set_name").asText());
         assertEquals(1, st.path("sheets").get(0).path("rows").size());
-        assertEquals("2.150", st.path("sheets").get(0).path("rows").get(0).path("base_rate").asText());
-        assertEquals("0.500", st.path("sheets").get(0).path("rows").get(0).path("add_rate").asText());
+        assertEquals("2.15", st.path("sheets").get(0).path("rows").get(0).path("base_rate").asText());   // 사용자 12-06 — 소수 둘째 자리
+        assertEquals("0.50", st.path("sheets").get(0).path("rows").get(0).path("add_rate").asText());
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_CMT_SET WHERE BID_CASE_ID=? AND STEP_CD='FIN_COMMITTEE' AND SET_NO=1 AND REV_NO=1"
                 + " AND CHANGE_CD='CREATE' AND DELETED_YN=0 AND ROW_CNT=1 AND BUTTON_ID='sheet_save' AND UI_VALID=1 AND EMP_VERIFIED=0", bid));
         assertEquals(1, act(bid, "SHEET_ADD", "OK", "ST_FIN_COMMITTEE"));
         assertFalse("응답에 사번이 없다", text(r).contains(MEMBER2));
-        MvcResult same = save(bid, FIN, "1", RATE_BODY.replace("{\"set_name\"", "{\"base_rev\":1,\"set_name\"").replace("\"2.15\"", "\"2.150\""));
-        assertEquals(text(same), 200, same.getResponse().getStatus());
+        MvcResult third = save(bid, FIN, "1", RATE_BODY.replace("{\"set_name\"", "{\"base_rev\":1,\"set_name\"").replace("\"2.15\"", "\"2.150\""));
+        assertEquals("셋째 자리는 0 이어도 거절(사용자 12-06)", 400, third.getResponse().getStatus());
+        assertEquals("base_rate", json(third).path("detail").path("field").asText());
+        MvcResult same = save(bid, FIN, "1", RATE_BODY.replace("{\"set_name\"", "{\"base_rev\":1,\"set_name\"").replace("\"2.15\"", "\"+2.15\""));
+        assertEquals(text(same), 200, same.getResponse().getStatus());   // 앞 '+' 는 받고 같은 값
         assertFalse(json(same).path("saved").asBoolean());
         assertEquals(1, act(bid, "STAGE_SAME", "OK", "ST_FIN_COMMITTEE"));
         MvcResult changed = save(bid, FIN, "1", "{\"base_rev\":1,\"set_name\":\"MMDA\",\"rows\":[{\"kind\":\"1억 미만\",\"base_rate\":\"2.15\",\"add_rate\":\"-0.1\"}]}");
         assertEquals(text(changed), 200, changed.getResponse().getStatus());
         assertEquals(2, json(changed).path("set_rev").asInt());
-        assertEquals("-0.100", json(changed).path("stage").path("sheets").get(0).path("rows").get(0).path("add_rate").asText());
+        assertEquals("-0.10", json(changed).path("stage").path("sheets").get(0).path("rows").get(0).path("add_rate").asText());
         assertEquals(1, act(bid, "SHEET_SAVE", "OK", "ST_FIN_COMMITTEE"));
         MvcResult stale = save(bid, FIN, "1", "{\"base_rev\":1,\"set_name\":\"MMDA2\",\"rows\":[]}");
         assertEquals(409, stale.getResponse().getStatus());
@@ -601,5 +605,135 @@ public class PrepCmtSheetApiTest {
         assertTrue(text(m).contains("PII_DETECTED"));
         assertFalse(text(m).contains("900101"));
         assertEquals(0, count("SELECT COUNT(*) FROM BID_PREP_CMT_MEMO WHERE BID_CASE_ID=?", bid));
+    }
+
+    // ── T18~T20 새 메모 확인(사용자 12-06, planner ①+② — 저장·삭제 둘 다) ──────────
+
+    /** 다른 담당자(가상)의 메모 — 담당 한 명(MEMBER2)만 쓸 수 있어 DB 에 직접 넣는다. */
+    private void otherMemo(String bid, String step, int setNo, int memoNo, String emp, String text) {
+        jdbc.update("INSERT INTO BID_PREP_CMT_MEMO (BID_CASE_ID, STEP_CD, SET_NO, MEMO_NO, MEMO_TEXT, ACTOR_EMP_NO, ACTOR_NAME,"
+                + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES (?, ?, ?, ?, ?, ?, '가상다른담당', 0, 'prep_detail', 'sheet_memo_add', 1, ?)",
+                bid, step, setNo, memoNo, text, emp, Times.nowIso());
+    }
+
+    private static String rateSave(int base, String seen, String baseRate) {
+        return "{\"base_rev\":" + base + (seen == null ? "" : ",\"seen_memo_no\":" + seen)
+                + ",\"set_name\":\"MMDA\",\"rows\":[{\"kind\":\"1억 미만\",\"base_rate\":\"" + baseRate + "\",\"add_rate\":\"0.5\"}]}";
+    }
+
+    private MvcResult delSeen(String bid, String step, String no, int base, String seen) throws Exception {
+        return send(true, base(bid, step) + "/sheets/" + no + "/delete", MEMBER2,
+                "{\"base_rev\":" + base + ",\"seen_memo_no\":" + seen + "}", "prep_detail", "sheet_del");
+    }
+
+    private int revs(String bid, String step, int rev) {
+        return count("SELECT COUNT(*) FROM BID_PREP_CMT_SET WHERE BID_CASE_ID=? AND STEP_CD=? AND SET_NO=1 AND REV_NO=?", bid, step, rev);
+    }
+
+    @Test
+    public void T18_남의_새_메모가_있으면_저장은_409_MEMO_UNSEEN_본_번호로_다시_보내면_200_자기_메모는_세지_않는다() throws Exception {
+        String bid = opened(INST);
+        assertEquals(200, hold(bid, FIN, "TARGET", 0).getResponse().getStatus());
+        assertEquals(200, planTbd(bid, FIN, 0).getResponse().getStatus());
+        assertEquals(200, add(bid, FIN, RATE_BODY).getResponse().getStatus());
+        assertEquals(200, memo(bid, FIN, "1", "내 메모").getResponse().getStatus());   // 1번 = 요청자 자신
+        otherMemo(bid, FIN, 1, 2, MEMBER, "가상 지시 사항");                          // 2번 = 다른 담당자
+
+        MvcResult blocked = save(bid, FIN, "1", rateSave(1, null, "2.2"));   // seen 없음 = 0
+        assertEquals(text(blocked), 409, blocked.getResponse().getStatus());
+        JsonNode d = json(blocked).path("detail");
+        assertEquals("MEMO_UNSEEN", d.path("code").asText());
+        assertEquals(2, d.path("max_memo_no").asInt());
+        assertEquals("남이 쓴 메모만 싣는다", 1, d.path("memos").size());
+        assertEquals(2, d.path("memos").get(0).path("memo_no").asInt());
+        assertEquals("가상 지시 사항", d.path("memos").get(0).path("text").asText());
+        assertEquals("가상다른담당", d.path("memos").get(0).path("by_name").asText());
+        assertFalse(d.path("memos").get(0).path("at").asText().isEmpty());
+        assertFalse("응답에 사번이 없다", text(blocked).contains(MEMBER) || text(blocked).contains(MEMBER2));
+        assertEquals("값이 바뀌지 않는다", 0, revs(bid, FIN, 2));
+        assertEquals(1, act(bid, "SHEET_SAVE", "BLOCKED", "ST_FIN_COMMITTEE"));
+
+        MvcResult stillOld = save(bid, FIN, "1", rateSave(1, "1", "2.2"));
+        assertEquals(text(stillOld), 409, stillOld.getResponse().getStatus());
+        assertTrue(text(stillOld).contains("MEMO_UNSEEN"));
+        assertEquals(0, revs(bid, FIN, 2));
+
+        MvcResult ok = save(bid, FIN, "1", rateSave(1, "2", "2.2"));
+        assertEquals(text(ok), 200, ok.getResponse().getStatus());
+        assertEquals(2, json(ok).path("set_rev").asInt());
+        assertEquals(1, act(bid, "SHEET_SAVE", "OK", "ST_FIN_COMMITTEE"));
+
+        assertEquals(200, memo(bid, FIN, "1", "내 새 메모").getResponse().getStatus());   // 3번 = 자기 메모만 새로 생김
+        MvcResult own = save(bid, FIN, "1", rateSave(2, "2", "2.3"));
+        assertEquals(text(own), 200, own.getResponse().getStatus());
+        assertEquals(3, json(own).path("set_rev").asInt());
+    }
+
+    @Test
+    public void T19_판_충돌이_먼저다_rev가_틀리고_새_메모도_있으면_STALE_SHEET_seen_음수_글자는_400() throws Exception {
+        String bid = opened(INST);
+        assertEquals(200, hold(bid, FIN, "TARGET", 0).getResponse().getStatus());
+        assertEquals(200, planTbd(bid, FIN, 0).getResponse().getStatus());
+        assertEquals(200, add(bid, FIN, RATE_BODY).getResponse().getStatus());
+        otherMemo(bid, FIN, 1, 1, MEMBER, "가상 지시");
+        MvcResult stale = save(bid, FIN, "1", rateSave(9, "0", "2.2"));
+        assertEquals(text(stale), 409, stale.getResponse().getStatus());
+        assertTrue(text(stale).contains("STALE_SHEET"));
+        assertFalse(text(stale).contains("MEMO_UNSEEN"));
+        MvcResult staleDel = delSeen(bid, FIN, "1", 9, "0");
+        assertEquals(409, staleDel.getResponse().getStatus());
+        assertTrue(text(staleDel).contains("STALE_SHEET"));
+        for (String bad : new String[]{"-1", "\"abc\"", "\"1\"", "1.5"}) {
+            MvcResult r = save(bid, FIN, "1", rateSave(1, bad, "2.2"));
+            assertEquals(bad + text(r), 400, r.getResponse().getStatus());
+            assertEquals(bad, "BAD_VALUE", json(r).path("detail").path("code").asText());
+            assertEquals(bad, "seen_memo_no", json(r).path("detail").path("field").asText());
+            MvcResult rd = delSeen(bid, FIN, "1", 1, bad);
+            assertEquals(bad + text(rd), 400, rd.getResponse().getStatus());
+        }
+        assertEquals(0, revs(bid, FIN, 2));
+    }
+
+    @Test
+    public void T20_삭제도_같은_규칙_남의_새_메모면_409_본_번호면_지워진다_자기_메모만이면_바로_지운다() throws Exception {
+        String bid = opened(INST);
+        assertEquals(200, hold(bid, BIZ, "TARGET", 0).getResponse().getStatus());
+        assertEquals(200, planTbd(bid, BIZ, 0).getResponse().getStatus());
+        assertEquals(200, add(bid, BIZ, AMT_BODY).getResponse().getStatus());
+        assertEquals(200, add(bid, BIZ, "{\"set_name\":\"출연금2\",\"rows\":[]}").getResponse().getStatus());
+        otherMemo(bid, BIZ, 1, 1, MEMBER, "지우지 말 것(가상)");
+        MvcResult blocked = del(bid, BIZ, "1", 1);   // seen 없음
+        assertEquals(text(blocked), 409, blocked.getResponse().getStatus());
+        assertEquals("MEMO_UNSEEN", json(blocked).path("detail").path("code").asText());
+        assertEquals(1, json(blocked).path("detail").path("max_memo_no").asInt());
+        assertEquals("지우지 않았다", 0, revs(bid, BIZ, 2));
+        assertEquals(1, act(bid, "SHEET_DEL", "BLOCKED", "ST_BIZ_COMMITTEE"));
+        MvcResult ok = delSeen(bid, BIZ, "1", 1, "1");
+        assertEquals(text(ok), 200, ok.getResponse().getStatus());
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_CMT_SET WHERE BID_CASE_ID=? AND STEP_CD='BIZ_COMMITTEE' AND SET_NO=1 AND REV_NO=2 AND DELETED_YN=1", bid));
+        assertEquals(200, memo(bid, BIZ, "2", "내 메모").getResponse().getStatus());   // 2번 세트 — 자기 메모만
+        MvcResult own = del(bid, BIZ, "2", 1);
+        assertEquals(text(own), 200, own.getResponse().getStatus());
+        assertEquals(2, act(bid, "SHEET_DEL", "OK", "ST_BIZ_COMMITTEE"));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_CMT_SET WHERE BID_CASE_ID=? AND STEP_CD='BIZ_COMMITTEE' AND SET_NO=2 AND REV_NO=2 AND DELETED_YN=1", bid));
+    }
+
+    @Test
+    public void T21_내_메모_열쇠는_요청자가_쓴_메모만_사번은_비교에만_쓴다() throws Exception {   // 상세 mine 표시의 바탕(연결은 PrepStageService — 이관)
+        String bid = opened(INST);
+        assertEquals(200, hold(bid, BIZ, "TARGET", 0).getResponse().getStatus());
+        assertEquals(200, planTbd(bid, BIZ, 0).getResponse().getStatus());
+        assertEquals(200, add(bid, BIZ, AMT_BODY).getResponse().getStatus());
+        assertEquals(200, memo(bid, BIZ, "1", "내 메모").getResponse().getStatus());
+        otherMemo(bid, BIZ, 1, 2, MEMBER, "남 메모");
+        java.util.List<com.kbstar.kgi.ggreport.web.domain.PrepCmtMemo> mine = cmt.selectMyMemoKeys(bid, BIZ, MEMBER2);
+        assertEquals(1, mine.size());
+        assertEquals(1, mine.get(0).getMemoNo());
+        assertEquals(null, mine.get(0).getActorEmpNo());
+        java.util.List<com.kbstar.kgi.ggreport.web.domain.PrepCmtMemo> fresh = cmt.selectUnseenMemos(bid, BIZ, 1, 0, MEMBER2);
+        assertEquals(1, fresh.size());
+        assertEquals(2, fresh.get(0).getMemoNo());
+        assertEquals("사번은 읽지 않는다", null, fresh.get(0).getActorEmpNo());
+        assertTrue(cmt.selectUnseenMemos(bid, BIZ, 1, 2, MEMBER2).isEmpty());
     }
 }

@@ -10855,6 +10855,48 @@
       "next": [
         "가격결정위원회 금리 승인안 개편"
       ]
+    },
+    {
+      "id": "Q-2026-12-05-pc4",
+      "askedAt": "2026-12-05",
+      "status": "done",
+      "answeredAt": "2026-12-06",
+      "appliedRef": "39be8aca",
+      "source": "16(훅 미포착으로 수기)",
+      "summary": "출연금 금액 음수 허용",
+      "options": "",
+      "answer": "없음 — 출연해야 하는 금액을 적는 칸(0 이상 유지)",
+      "next": [
+        "NEXT 146"
+      ]
+    },
+    {
+      "id": "Q-2026-12-05-pc5",
+      "askedAt": "2026-12-05",
+      "status": "hold",
+      "answeredAt": "2026-12-06",
+      "appliedRef": "",
+      "source": "16(훅 미포착으로 수기)",
+      "summary": "출연금 표 구분 예시",
+      "options": "",
+      "answer": "아직 미지수 — 예: 협력사업비 유지, 정해지면 다시",
+      "next": [
+        "NEXT 146"
+      ]
+    },
+    {
+      "id": "Q-2026-12-05-pc6",
+      "askedAt": "2026-12-05",
+      "status": "answered",
+      "answeredAt": "2026-12-06",
+      "appliedRef": "",
+      "source": "16(훅 미포착으로 수기)",
+      "summary": "같은 항목 동시 편집",
+      "options": "",
+      "answer": "동시 편집 가능, 담당자 메모(받은 지시)를 반드시 확인하게 안내 필요",
+      "next": [
+        "NEXT 146"
+      ]
     }
   ]
 }

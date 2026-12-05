@@ -22,8 +22,8 @@ import java.util.Map;
 /**
  * 위원회 구획 2 '승인안'(사용자 12-05, DB 091) — 가격결정위원회 금리 승인 · 출연금심의위원회 금액 승인의 세트·행·메모 쓰기.
  * 순서(단계 구획 끝점과 같다): {@link PrepWriteGate#open}(403 → BID_PREP 잠금 → 409 STATE_CHANGED → 409 CASE_CLOSED) → 단계 404(위원회 밖) →
- * 본문 400/422 → 세트 404 SHEET_NOT_FOUND(없음·지움) → 409 STALE_SHEET → 개최 여부 409(STAGE_NON_TARGET·HOLD_UNKNOWN) →
- * (생성만) 개최일자 없음 409 PLAN_REQUIRED →
+ * 본문 400/422(seen_memo_no 포함) → 세트 404 SHEET_NOT_FOUND(없음·지움) → 409 STALE_SHEET → 개최 여부 409(STAGE_NON_TARGET·HOLD_UNKNOWN) →
+ * (생성만) 개최일자 없음 409 PLAN_REQUIRED → (저장·삭제만) 남의 새 메모 409 MEMO_UNSEEN(사용자 12-06) →
  * 같은 값 saved:false(STAGE_SAME) → 한도 409 → INSERT(PK 중복도 409) + 감사(같은 트랜잭션).
  * 세 표 모두 추가 전용: 저장·삭제는 새 개정(삭제 = DELETED_YN 1, 행·메모 보존), 메모는 쌓기만. 권한은 단계 쓰기 권한(활성 담당) 그대로.
  * 감사·접근 이력에 이름·숫자·메모 글을 싣지 않는다(누가·언제·어느 세트는 개정 표에 남는다). ⚠️ 사번·화면·버튼은 자기신고다.
@@ -72,9 +72,11 @@ public class PrepCmtSheetService {
         String step = cmtStep(stepRaw);
         PrepCmtSheet.Parsed p = PrepCmtSheet.parse(PrepCmtSheet.kindOf(step), in);
         int base = baseOf(in);
+        int seen = PrepCmtSheet.seenMemoNo(in);
         PrepCmtSet cur = live(bidCaseId, step, setNoRaw);
         if (cur.getRevNo() != base) { throw stale(); }
         stages.requireCmtTarget(bidCaseId, step, g.marks);
+        requireMemosSeen(bidCaseId, step, cur.getSetNo(), seen, me);
         String task = PrepStageService.taskTag(step);
         if (cur.getSetName().equals(p.name)
                 && PrepCmtSheet.sameRows(sheets.selectRowsOf(bidCaseId, step, cur.getSetNo(), cur.getRevNo()), p.rows)) {
@@ -93,9 +95,11 @@ public class PrepCmtSheetService {
         PrepWriteGate.Opened g = gate.open(me, bidCaseId);
         String step = cmtStep(stepRaw);
         int base = baseOf(in);
+        int seen = PrepCmtSheet.seenMemoNo(in);
         PrepCmtSet cur = live(bidCaseId, step, setNoRaw);
         if (cur.getRevNo() != base) { throw stale(); }
         stages.requireCmtTarget(bidCaseId, step, g.marks);
+        requireMemosSeen(bidCaseId, step, cur.getSetNo(), seen, me);
         PrepCmtSet n = rev(bidCaseId, step, cur.getSetNo(), cur.getRevNo() + 1, CH_DELETE, cur.getSetName(), 1, 0, me, actor, ui);
         write(n, Collections.<PrepCmtRow>emptyList());
         audit.record(bidCaseId, ACT_DEL, "OK", g.state, PrepStageService.taskTag(step), actor, ui);
@@ -136,6 +140,19 @@ public class PrepCmtSheetService {
         Integer b = in == null ? null : in.getBaseRev();
         if (b == null || b.intValue() < 1) { throw PrepWriteGate.coded(400, "BAD_VALUE", "base_rev가 필요합니다."); }
         return b.intValue();
+    }
+
+    /**
+     * 새 메모 확인(사용자 12-06, planner 12-06 ①+② — 저장·삭제 둘 다) — 화면이 본 번호(seen)보다 큰 메모 중 남이 쓴 것이 있으면
+     * 쓰지 않고 409 MEMO_UNSEEN(새 메모 최신 먼저 + max_memo_no). 자기 메모는 세지 않는다. STALE_SHEET·대상 검사 뒤에 부른다.
+     * 감사는 컨트롤러가 409 → BLOCKED 한 줄(메모 글은 남기지 않는다). ⚠️ 작성자 구분은 자기신고 사번 기준이다.
+     */
+    private void requireMemosSeen(String bid, String step, int setNo, int seen, SysUser me) {
+        String emp = me.getEmpNo() == null ? "" : me.getEmpNo();
+        List<PrepCmtMemo> fresh = sheets.selectUnseenMemos(bid, step, setNo, seen, emp);
+        if (fresh == null || fresh.isEmpty()) { return; }
+        Integer max = sheets.selectMaxMemoNo(bid, step, setNo);
+        throw PrepCmtSheet.memoUnseen(fresh, max == null ? 0 : max.intValue());
     }
 
     /** 지우지 않은 세트의 현재 개정 — 형식 밖·없음·지움은 모두 같은 404. */

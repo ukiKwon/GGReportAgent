@@ -1803,8 +1803,11 @@
   .ts-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
   .ts-row .st { margin-left:auto; font-size:14px; color:var(--muted); }
   .ts-row .st.is-dirty { color:var(--fg); }
-  .ts-memo { display:flex; flex-direction:column; gap:8px; padding-top:10px; border-top:1px dashed var(--line); }
+  /* 담당자 메모는 항목의 지시 사항 — 이름·표보다 위에 두고 아래 점선으로 편집 영역과 가른다(사용자 12-06) */
+  .ts-memo { display:flex; flex-direction:column; gap:8px; padding-bottom:12px; border-bottom:1px dashed var(--line); }
   .ts-memo-h { margin:0; font-size:14px; font-weight:700; color:var(--muted); }
+  .ts-memo-guide { margin:0; font-size:14px; line-height:1.5; color:var(--fg); }
+  .ts-memo > .ts-memo-item { border-left:3px solid var(--accent-color); }
   .ts-memo-in { display:flex; align-items:flex-start; gap:8px; }
   .ts-memo-in textarea { flex:1; min-height:56px; resize:vertical; line-height:1.5; }
   .ts-memo-item { padding:8px 10px; border-radius:var(--r); background:var(--panel2); }

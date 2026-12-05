@@ -1358,6 +1358,7 @@
       if (curStep.id === 'BOARD_DOC') model.resFiles = filesOf('BOARD_RES',{ title: '', hint: pt.T.resFilesHint, empty: pt.T.resFilesEmpty });
       if (pt.stageKind && pt.stageKind(curStep)) {   // 5·6·7단계(NEXT 143 단계 5): 구획 기억·저장 중·오류, 위원회 자료·결과 문서 표
         model.stUi = S.st;
+        if (pt.stageKind(curStep) === 'COMMITTEE') { const sn = stageNow(); if (sn) shSeenSync(sn); }   // 승인안 항목을 처음 그리는 이 시점의 메모 번호를 '본 번호'로(목록을 다시 받아도 올리지 않는다 — 사용자 12-06)
         const cf = pt.COMMITTEE_FILES && pt.COMMITTEE_FILES[curStep.id];
         if (cf) {
           model.cmDoc = filesOf(cf.doc, { title: '', hint: prep.T.fileHint });
@@ -1726,7 +1727,7 @@
     const box = el('pp-modal'); box.style.display = 'none'; box.innerHTML = '';
   }
   // 쓰기 한 번. op: hold·date·mat·result, 위원회 승인안 'sheet:<sid>'·'sheetDel:<sid>'·'memo:<sid>'(항목마다 저장 중·오류를 가른다 — 문구는 ':' 앞으로 고른다).
-  // o: { kind, refocus, refocusBusy, refocusErr, done(res), live(res), onFail(code) } — refocus는 함수(res)도, refocusErr는 함수(오류 detail)도 받는다.
+  // o: { kind, refocus, refocusBusy, refocusErr, done(res), live(res), onFail(code), intercept(status, code, detail) → true면 그 오류는 호출한 쪽이 처리 } — refocus는 함수(res)도, refocusErr는 함수(오류 detail)도 받는다.
   function rfc(x, arg) { return typeof x === 'function' ? x(arg) : x; }
   function stageCall(op, key, method, url, body, via, o) {
     if (!S.selected || S.st.busy[key] || S.busy) return;
@@ -1748,6 +1749,7 @@
       delete S.st.busy[key];
       if (e && e.status === 401) { paintGate({ text: T.login }); return; }
       const det = e && e.detail && typeof e.detail === 'object' ? e.detail : {}, code = str(det.code);
+      if (o.intercept && o.intercept(e && e.status, code, det)) return;   // 호출한 쪽이 맡는 응답(승인안 409 MEMO_UNSEEN → 확인 창) — 오류 줄·초안 폐기·다시 읽기 없음
       S.st.err[key] = { op: op, text: root.preptask.stageErrText(String(op).split(':')[0], e && e.status, code, e && e.detail, ectx), field: str(det.field), row: Number(det.row) || 0 };
       if (o.onFail) o.onFail(code);
       S.refocus = rfc(o.refocusErr, det) || plain;
@@ -1900,6 +1902,39 @@
     return (u.d[sid] = n.pt.sheetDraftOf(n.pt.sheetKind(n.s, n.st), set));
   }
   function shDrop(key, sid) { const u = shUi(key); delete u.d[sid]; if (u.rv) delete u.rv[sid]; u.order = u.order.filter(function (x) { return x !== sid; }); }
+  // 담당자 메모 확인(사용자 12-06, planner 2026-12-06_0008 4절). S.st.sh[단계].seen = { set_no: 이 화면이 그 항목을 처음 그렸을 때(또는 확인 창에서 확인했을 때)의 최대 memo_no }.
+  // 초안의 rv처럼 목록을 새로 받아도 올리지 않는다 — 새로 받은 메모는 아직 안 본 것이다. 올리는 곳은 확인 창 [확인했습니다, …]와 STALE_SHEET 뒤 다시 읽기(그때 새 메모가 함께 보인다)뿐.
+  function shSeenSync(n) {
+    const u = shUi(n.s.cd), sn = u.seen || (u.seen = {});
+    (Array.isArray(n.st.sheets) ? n.st.sheets : []).forEach(function (x) {
+      const sid = x ? String(x.set_no) : '';
+      if (/^\d+$/.test(sid) && !Object.prototype.hasOwnProperty.call(sn, sid)) sn[sid] = n.pt.memoMax(x);
+    });
+  }
+  function shSeenOf(n, sid) {
+    const u = shUi(n.s.cd);
+    if (!u.seen || !Object.prototype.hasOwnProperty.call(u.seen, sid)) shSeenSync(n);   // 그리기 전에 누른 경우만(정상 흐름은 paintCase가 먼저 기억해 둔다)
+    return Number(u.seen[sid]) || 0;
+  }
+  function shSeenDrop(key, sid) { const u = shUi(key); if (u.seen) delete u.seen[sid]; }
+  // 409 MEMO_UNSEEN → 공통 확인 창. [확인했습니다, 저장/삭제]면 seen을 max_memo_no로 올려 send(seen)로 같은 요청을 다시 보낸다.
+  // [취소]·Esc면 초안(입력값)은 그대로 두고 상세만 다시 읽어 새 메모가 항목에 보이게 한다(seen은 그대로 — 다음 [저장]에서 다시 묻는다).
+  function shMemoAsk(n, isDel, sid, det, send) {
+    const pt = n.pt, H = pt.T.stg.sh, key = n.s.cd, bid = S.selected, info = pt.memoUnseen(det);
+    S.refocus = '[data-act="' + (isDel ? 'sh-del' : 'sh-save') + '"][data-sid="' + sid + '"]';
+    paintCase();   // '저장 중…'을 걷고 커서를 그 단추에 둔다 — 창을 닫으면 여기로 돌아온다
+    if (!root.dlg) { refreshStages(bid); return; }
+    const ask = root.dlg.confirm;
+    ask.call(root.dlg, { title: isDel ? H.unseenTitleDel : H.unseenTitle, text: pt.memoUnseenText(info), go: isDel ? H.unseenGoDel : H.unseenGo, danger: isDel }).then(function (ok) {   // 공통 확인 창(dlg.js)
+      const m = shNow();
+      if (!m || m.s.cd !== key || S.selected !== bid) return;   // 창을 연 사이 건·단계가 바뀌었으면 하지 않는다
+      if (!ok || !shSet(m, sid)) { refreshStages(bid); return; }
+      const sn = shUi(key).seen || (shUi(key).seen = {});
+      sn[sid] = Math.max(Number(sn[sid]) || 0, info.max);
+      send(sn[sid]);
+    });
+  }
+  function shUnseen(status, code) { return status === 409 && code === 'MEMO_UNSEEN'; }
   function shErrOf(key, sid) { const e = S.st.err[key]; return !!e && ['sheet:', 'sheetDel:', 'memo:'].some(function (p) { return e.op === p + sid; }); }
   function shFail(n, op, sid, field, row, text, sel) { S.st.err[n.s.cd] = { op: op + ':' + sid, text: text, field: field || '', row: row || 0 }; S.refocus = sel; paintCase(); }
   function shFieldSel(sid, field, row) {
@@ -1917,6 +1952,7 @@
     if (!n || !sid) return;
     const key = n.s.cd;
     if (f === 'memo') { (S.st.memo || (S.st.memo = {}))[key + '|' + sid] = t.value; return; }
+    const val = n.pt.RATE_FIELDS.indexOf(f) >= 0 ? n.pt.rateClean(t.value) : t.value;   // 금리 칸은 '%'·앞 '+'를 뗀 숫자만 초안에(붙여넣기 포함 — 사용자 12-06)
     const d = shDraft(n, sid), pt = n.pt, sk = pt.sheetKind(n.s, n.st);
     if (!d) return;
     if (f === 'set_name') {
@@ -1926,7 +1962,7 @@
     } else {
       const j = Number(t.getAttribute('data-row')), r = d.rows[j];
       if (!r || !Object.prototype.hasOwnProperty.call(r, f)) return;
-      r[f] = t.value;
+      r[f] = val;
       if (f === 'base_rate' || f === 'add_rate') {
         const o = el('ts-sh-' + sid + '-r' + j + '-sum'), v = pt.rateSum(r.base_rate, r.add_rate);
         if (o) { o.textContent = v || '—'; o.classList.toggle('is-none', !v); }
@@ -1981,13 +2017,21 @@
     if (bad) { shFail(n, 'sheet', sid, bad.field, bad.row, bad.text, shFieldSel(sid, bad.field, bad.row)); return; }
     const body = pt.sheetBody(sk, d), url = base(S.selected) + '/stages/' + encodeURIComponent(key) + '/sheets', title = pt.sheetTitle(sk, d.name).text;
     if (!isNew) body.base_rev = rv0 != null ? rv0 : (Number(set.rev) || 0);
-    stageCall('sheet:' + sid, key, isNew ? 'POST' : 'PUT', isNew ? url : url + '/' + encodeURIComponent(sid), body, ui('prep_detail', 'sheet_save'),
-      { refocusBusy: '[data-act="sh-save"][data-sid="' + sid + '"]',
-        refocus: function (res) { const no = res && /^\d+$/.test(str(res.set_no)) ? str(res.set_no) : sid; return '[data-act="sh-save"][data-sid="' + no + '"]'; },
-        refocusErr: function (det) { return shFieldSel(sid, str(det.field), Number(det.row) || 0); },
-        done: function () { shDrop(key, sid); },
-        onFail: function (code) { if (code === 'STALE_SHEET' || code === 'SHEET_NOT_FOUND') shDrop(key, sid); },   // 서버 값이 바뀌었다 — 초안을 버리고 최신 값을 보인다
-        live: function () { return Gs.sh.live.saved(title); } });
+    const send = function (seen) {   // 새 메모 확인 뒤에도 같은 본문(seen만 바꿔)으로 다시 보낸다
+      if (!isNew) body.seen_memo_no = seen;   // 새 항목은 메모가 없다
+      stageCall('sheet:' + sid, key, isNew ? 'POST' : 'PUT', isNew ? url : url + '/' + encodeURIComponent(sid), body, ui('prep_detail', 'sheet_save'),
+        { refocusBusy: '[data-act="sh-save"][data-sid="' + sid + '"]',
+          refocus: function (res) { const no = res && /^\d+$/.test(str(res.set_no)) ? str(res.set_no) : sid; return '[data-act="sh-save"][data-sid="' + no + '"]'; },
+          refocusErr: function (det) { return shFieldSel(sid, str(det.field), Number(det.row) || 0); },
+          done: function () { shDrop(key, sid); },
+          onFail: function (code) {   // 서버 값이 바뀌었다 — 초안을 버리고 최신 값을 보인다. STALE이면 다시 읽은 목록의 메모를 본 것으로(새 메모 창을 따로 띄우지 않는다)
+            if (code === 'STALE_SHEET' || code === 'SHEET_NOT_FOUND') shDrop(key, sid);
+            if (code === 'STALE_SHEET') shSeenDrop(key, sid);
+          },
+          intercept: function (status, code, det) { if (isNew || !shUnseen(status, code)) return false; shMemoAsk(n, false, sid, det, send); return true; },
+          live: function () { return Gs.sh.live.saved(title); } });
+    };
+    send(isNew ? 0 : shSeenOf(n, sid));
   }
   function onSheetDel(t) {
     const n = shNow(), sid = shSid(t);
@@ -2005,9 +2049,16 @@
     ask.call(root.dlg, { title: Gs.sh.delTitle(sk), text: Gs.sh.delBody(title), go: Gs.sh.delGo, danger: true }).then(function (ok) {   // 공통 확인 창(dlg.js) — 소스 규칙상 confirm 호출 표기를 쓰지 않는다
       const m = shNow(), cur = m && m.s.cd === key && S.selected === bid ? shSet(m, sid) : null;
       if (!ok || !cur) return;   // 창을 연 사이 건·단계가 바뀌었거나 이미 지워졌으면 하지 않는다
-      stageCall('sheetDel:' + sid, key, 'POST', base(bid) + '/stages/' + encodeURIComponent(key) + '/sheets/' + encodeURIComponent(sid) + '/delete', { base_rev: Number(cur.rev) || 0 }, ui('prep_detail', 'sheet_del'),
-        { refocusBusy: '[data-act="sh-del"][data-sid="' + sid + '"]', refocus: after, refocusErr: '[data-act="sh-del"][data-sid="' + sid + '"]',
-          done: function () { shDrop(key, sid); }, live: function () { return Gs.sh.live.deleted(title); } });
+      const body = { base_rev: Number(cur.rev) || 0 };
+      const send = function (seen) {   // 새 메모 확인 뒤에도 같은 본문(seen만 바꿔)으로 다시 보낸다
+        body.seen_memo_no = seen;
+        stageCall('sheetDel:' + sid, key, 'POST', base(bid) + '/stages/' + encodeURIComponent(key) + '/sheets/' + encodeURIComponent(sid) + '/delete', body, ui('prep_detail', 'sheet_del'),
+          { refocusBusy: '[data-act="sh-del"][data-sid="' + sid + '"]', refocus: after, refocusErr: '[data-act="sh-del"][data-sid="' + sid + '"]',
+            onFail: function (code) { if (code === 'STALE_SHEET') shSeenDrop(key, sid); },
+            intercept: function (status, code, det) { if (!shUnseen(status, code)) return false; shMemoAsk(m, true, sid, det, send); return true; },
+            done: function () { shDrop(key, sid); }, live: function () { return Gs.sh.live.deleted(title); } });
+      };
+      send(shSeenOf(m, sid));
     });
   }
   function onSheetMemo(t) {   // 메모는 쌓기만(고치기·지우기 없음)
@@ -2020,6 +2071,13 @@
     stageCall('memo:' + sid, key, 'POST', base(S.selected) + '/stages/' + encodeURIComponent(key) + '/sheets/' + encodeURIComponent(sid) + '/memos', { text: text.replace(/\r\n/g, '\n').trim() }, ui('prep_detail', 'sheet_memo_add'),
       { refocusBusy: '[data-act="sh-memo"][data-sid="' + sid + '"]', refocus: '#ts-sh-' + sid + '-memo', refocusErr: '#ts-sh-' + sid + '-memo',
         done: function () { if (S.st.memo) delete S.st.memo[mk]; }, live: function () { return Gs.sh.live.memo; } });
+  }
+  // 금리 칸(기준금리·가산금리): 커서가 들어오면 숫자만 고치게 '%'·앞 '+'를 떼고, 빠지면 '2.15%'·가산금리 양수는 '+0.5%'로 보인다(사용자 12-06). 초안은 onSheetInput이 숫자만 담는다.
+  function onSheetFocus(e) {
+    const t = e && e.target, pt = root.preptask, f = t && t.getAttribute ? str(t.getAttribute('data-sh')) : '';
+    if (!pt || !pt.RATE_FIELDS || pt.RATE_FIELDS.indexOf(f) < 0 || t.tagName !== 'INPUT') return;
+    const v = e.type === 'focusin' ? pt.rateClean(t.value) : pt.rateInputShow(f, t.value);
+    if (v !== t.value) t.value = v;
   }
   function onSheetMemoToggle(t) {   // 이전 메모 펼침 — 다시 그리지 않고 그 자리에서, 기억은 S.st.open
     const n = stageNow(), sid = shSid(t);
@@ -3630,6 +3688,8 @@
     r.addEventListener('input', onInput);
     r.addEventListener('change', onChange);
     r.addEventListener('keydown', onStepKey);
+    r.addEventListener('focusin', onSheetFocus);    // 위원회 금리 칸 '%'·'+' 표기(사용자 12-06)
+    r.addEventListener('focusout', onSheetFocus);
     // 제출서류 표: 줄을 두 번 누르거나 Enter = 창(동작 칸 없음). 위임 하나씩.
     r.addEventListener('dblclick', onSdDbl);
     r.addEventListener('mousedown', onSdDown);

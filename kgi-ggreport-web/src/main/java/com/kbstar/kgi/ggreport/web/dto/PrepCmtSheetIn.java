@@ -5,7 +5,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.List;
 
 /**
- * 위원회 승인안(091) 요청 — 저장(set_name·rows·base_rev)·삭제(base_rev)·메모(text). 사람·화면·시각은 서버가 정한다.
+ * 위원회 승인안(091) 요청 — 저장(set_name·rows·base_rev·seen_memo_no)·삭제(base_rev·seen_memo_no)·메모(text). 사람·화면·시각은 서버가 정한다.
  * 모르는 키는 무시. 전역 SNAKE_CASE 에 의존. 숫자는 문자열로 받는다(부동소수 없이).
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -14,6 +14,11 @@ public class PrepCmtSheetIn {
     private List<Row> rows;    // rows — 행 전체(전체 교체)
     private Integer baseRev;   // base_rev — 화면이 본 세트 개정
     private String text;       // text — 메모
+    /** seen_memo_no — 저장·삭제 때 화면이 본 그 항목의 최대 memo_no(사용자 12-06). Object 로 받아 서버가 정수만 거른다(문자열·소수 400). */
+    private Object seenMemoNo;
+
+    public Object getSeenMemoNo() { return seenMemoNo; }
+    public void setSeenMemoNo(Object v) { this.seenMemoNo = v; }
 
     public String getSetName() { return setName; }
     public void setSetName(String v) { this.setName = v; }

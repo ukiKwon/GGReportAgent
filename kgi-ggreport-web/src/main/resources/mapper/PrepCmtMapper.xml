@@ -39,6 +39,19 @@
     SELECT MAX(m.MEMO_NO) FROM BID_PREP_CMT_MEMO m
      WHERE m.BID_CASE_ID = #{bidCaseId} AND m.STEP_CD = #{stepCd} AND m.SET_NO = #{setNo}
   </select>
+  <!-- 새 메모 확인(사용자 12-06): 사번은 WHERE 비교에만 쓰고 SELECT 하지 않는다. ACTOR_EMP_NO 는 NOT NULL(091). -->
+  <select id="selectUnseenMemos" resultType="PrepCmtMemo" flushCache="true">
+    SELECT m.SET_NO, m.MEMO_NO, m.MEMO_TEXT, m.ACTOR_NAME, m.SAVED_AT
+      FROM BID_PREP_CMT_MEMO m
+     WHERE m.BID_CASE_ID = #{bidCaseId} AND m.STEP_CD = #{stepCd} AND m.SET_NO = #{setNo}
+       AND m.MEMO_NO &gt; #{seen} AND m.ACTOR_EMP_NO &lt;&gt; #{empNo}
+     ORDER BY m.MEMO_NO DESC
+  </select>
+  <select id="selectMyMemoKeys" resultType="PrepCmtMemo" flushCache="true">
+    SELECT m.SET_NO, m.MEMO_NO
+      FROM BID_PREP_CMT_MEMO m
+     WHERE m.BID_CASE_ID = #{bidCaseId} AND m.STEP_CD = #{stepCd} AND m.ACTOR_EMP_NO = #{empNo}
+  </select>
   <insert id="insertSet">
     INSERT INTO BID_PREP_CMT_SET (BID_CASE_ID, STEP_CD, SET_NO, REV_NO, CHANGE_CD, SET_NAME, DELETED_YN, ROW_CNT,
                                   ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT)

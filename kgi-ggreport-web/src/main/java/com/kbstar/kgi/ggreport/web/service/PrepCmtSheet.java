@@ -12,15 +12,17 @@ import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
  * 위원회 승인안(사용자 12-05, 091) — 입력 검사·같은 값·완료 판정 입력·상세 응답 모양(순수, DB 없음).
- * 종류: FIN_COMMITTEE = RATE(구분·A·B·비고, 연 %, 소수 3자리, -99.999~99.999) / BIZ_COMMITTEE = AMOUNT(구분·1~4년, 억원, 0 이상, 소수 2자리, 9,999,999.99 까지).
+ * 종류: FIN_COMMITTEE = RATE(구분·A·B·비고, 연 %, 소수 2자리(12-06 — 그 전에 저장된 셋째 자리 값은 그대로 보인다), -99.99~99.99) / BIZ_COMMITTEE = AMOUNT(구분·1~4년, 억원, 0 이상, 소수 2자리, 9,999,999.99 까지).
  * 글 칸: 앞뒤 공백 제거, 제어·서식 문자 400, 길이(코드 포인트) 400, 개인정보 모양 422. 한 줄 칸은 줄바꿈 400, 메모만 줄바꿈 허용.
  * 오류 메시지는 입력값을 되풀이하지 않고 field·row(보낸 순번)를 싣는다.
  */
@@ -34,7 +36,8 @@ final class PrepCmtSheet {
      * 바꿀 때: 이 상수를 true 로 바꾸면 정규식이 앞의 '-' 를 받고 하한이 -{@link #AMT_MAX} 가 된다(DB 열은 이미 음수를 담을 수 있다).
      */
     static final boolean AMT_ALLOW_NEGATIVE = false;
-    private static final Pattern RATE_RX = Pattern.compile("-?\\d{1,2}(?:\\.\\d{1,3})?");
+    /** 금리 — 소수 둘째 자리까지(사용자 12-06). 앞 '+' 는 받는다(화면이 떼서 보내지만 방어). DB 열(091) 정밀도 셋째 자리는 그대로. */
+    private static final Pattern RATE_RX = Pattern.compile("[+-]?\\d{1,2}(?:\\.\\d{1,2})?");
     private static final Pattern AMT_RX = Pattern.compile((AMT_ALLOW_NEGATIVE ? "-?" : "")
             + "(?:\\d{1,7}|\\d{1,3}(?:,\\d{3}){1,2})(?:\\.\\d{1,2})?");
     private static final String MEMO_FAIL = "메모를 남기지 못했습니다. ";
@@ -107,14 +110,25 @@ final class PrepCmtSheet {
         return t;
     }
 
-    /** 금리 — 비면 null, 형식 밖 400. 저장값은 소수 셋째 자리. */
+    /** 금리 — 비면 null, 형식 밖(셋째 자리 포함) 400. 저장값은 DB 열에 맞춰 scale 3(셋째 자리는 늘 0). */
     static BigDecimal rate(String raw, String label, String field, int row, String fail) {
         String s = raw == null ? "" : raw.trim();
         if (s.isEmpty()) { return null; }
         if (!RATE_RX.matcher(s).matches()) {
-            throw bad(400, "BAD_VALUE", fail + row + "번째 줄 " + label + "는 숫자만 적으세요(예: 0.25, -0.10). 소수 셋째 자리까지, -99.999~99.999 안에서 적습니다.", field, row);
+            throw bad(400, "BAD_VALUE", fail + row + "번째 줄 " + label + "는 숫자만 적으세요(예: 0.25, -0.10). 소수 둘째 자리까지, -99.99~99.99 안에서 적습니다.", field, row);
         }
         return new BigDecimal(s).setScale(3, RoundingMode.UNNECESSARY);
+    }
+
+    /**
+     * 금리 표시 — 소수 둘째 자리("2.15", "0.50"). 12-06 전에 셋째 자리까지 저장된 값(예: 2.155)만 셋째 자리로 그대로 보인다
+     * (반올림해 보이면 실제 저장값과 달라진다). 화면이 받은 값을 그대로 다시 보내도 새 규칙(둘째 자리)에 걸리지 않게 한다.
+     */
+    static String rateText(BigDecimal v) {
+        if (v == null) { return null; }
+        BigDecimal three = v.setScale(3, RoundingMode.HALF_UP);
+        BigDecimal two = three.setScale(2, RoundingMode.DOWN);
+        return two.compareTo(three) == 0 ? two.toPlainString() : three.toPlainString();
     }
 
     /** 금액(억원) — 비면 null, 0 이상·소수 둘째 자리·쉼표는 세 자리 묶음만·9,999,999.99 까지. 형식·범위 밖 400. */
@@ -207,14 +221,66 @@ final class PrepCmtSheet {
         return v == null ? null : v.setScale(scale, RoundingMode.HALF_UP).toPlainString();
     }
 
-    /** 상세 stages.{위원회}.sheets — 지운 세트는 싣지 않는다. 이름만 싣고 사번은 싣지 않는다. */
+    /**
+     * 저장·삭제 본문의 seen_memo_no(화면이 본 그 항목의 최대 memo_no, 사용자 12-06 새 메모 확인) — 없으면 0.
+     * JSON 정수만 받는다(문자열·소수·음수·int 범위 밖은 400 BAD_VALUE).
+     */
+    static int seenMemoNo(PrepCmtSheetIn in) {
+        Object v = in == null ? null : in.getSeenMemoNo();
+        if (v == null) { return 0; }
+        if (v instanceof Integer || v instanceof Long || v instanceof Short || v instanceof Byte) {
+            long n = ((Number) v).longValue();
+            if (n >= 0 && n <= Integer.MAX_VALUE) { return (int) n; }
+        }
+        throw bad(400, "BAD_VALUE", "seen_memo_no는 0 이상의 정수여야 합니다.", "seen_memo_no", null);
+    }
+
+    /**
+     * 409 MEMO_UNSEEN — 화면이 본 뒤 다른 담당자가 남긴 메모(최신 먼저)와 그 항목의 최대 메모 번호.
+     * 메모 글·이름·시각만 싣고 사번은 싣지 않는다(감사에는 이 내용이 남지 않는다 — 컨트롤러가 BLOCKED 한 줄만).
+     */
+    static ApiException memoUnseen(List<PrepCmtMemo> fresh, int maxMemoNo) {
+        List<Map<String, Object>> ms = new ArrayList<Map<String, Object>>();
+        for (PrepCmtMemo x : fresh) { ms.add(memoView(x)); }
+        Map<String, Object> d = new LinkedHashMap<String, Object>();
+        d.put("code", "MEMO_UNSEEN");
+        d.put("message", "이 화면을 연 뒤 다른 담당자가 메모 " + fresh.size() + "개를 남겼습니다. 메모를 확인한 뒤 다시 시도하세요.");
+        d.put("memos", ms);
+        d.put("max_memo_no", maxMemoNo);
+        return ApiException.withDetail(409, d);
+    }
+
+    /** 요청자가 쓴 메모의 (세트, 메모 번호) 열쇠 — {@link #view(String, List, List, List, Set)} 의 mine 판정용. 사번은 SQL 비교에만 쓰고 여기 오지 않는다. */
+    static Set<String> mineKeys(List<PrepCmtMemo> mine) {
+        Set<String> s = new HashSet<String>();
+        if (mine != null) { for (PrepCmtMemo m : mine) { s.add(memoKey(m.getSetNo(), m.getMemoNo())); } }
+        return s;
+    }
+
+    private static String memoKey(int setNo, int memoNo) { return setNo + ":" + memoNo; }
+
+    private static Map<String, Object> memoView(PrepCmtMemo x) {
+        Map<String, Object> m = new LinkedHashMap<String, Object>();
+        m.put("memo_no", x.getMemoNo()); m.put("text", x.getMemoText()); m.put("by_name", x.getActorName()); m.put("at", x.getSavedAt());
+        return m;
+    }
+
+    /** 상세 stages.{위원회}.sheets — mine 표시 없이(요청자를 모를 때). */
     static List<Map<String, Object>> view(String kind, List<PrepCmtSet> sets, List<PrepCmtRow> liveRows, List<PrepCmtMemo> memos) {
+        return view(kind, sets, liveRows, memos, null);
+    }
+
+    /**
+     * 상세 stages.{위원회}.sheets — 지운 세트는 싣지 않는다. 이름만 싣고 사번은 싣지 않는다.
+     * mineKeys 가 null 이 아니면 메모마다 "mine"(요청자가 쓴 메모인지, 사용자 12-06)을 싣는다.
+     */
+    static List<Map<String, Object>> view(String kind, List<PrepCmtSet> sets, List<PrepCmtRow> liveRows, List<PrepCmtMemo> memos, Set<String> mineKeys) {
         Map<Integer, List<Map<String, Object>>> rowsBy = new HashMap<Integer, List<Map<String, Object>>>();
         for (PrepCmtRow r : liveRows) {
             Map<String, Object> m = new LinkedHashMap<String, Object>();
             m.put("row_no", r.getRowNo()); m.put("kind", r.getKindText());
             if (RATE.equals(kind)) {
-                m.put("base_rate", fmt(r.getBaseRate(), 3)); m.put("add_rate", fmt(r.getAddRate(), 3)); m.put("note", r.getNoteText());
+                m.put("base_rate", rateText(r.getBaseRate())); m.put("add_rate", rateText(r.getAddRate())); m.put("note", r.getNoteText());
             } else {
                 m.put("y1", fmt(r.getAmtY1(), 2)); m.put("y2", fmt(r.getAmtY2(), 2)); m.put("y3", fmt(r.getAmtY3(), 2)); m.put("y4", fmt(r.getAmtY4(), 2));
             }
@@ -222,8 +288,8 @@ final class PrepCmtSheet {
         }
         Map<Integer, List<Map<String, Object>>> memosBy = new HashMap<Integer, List<Map<String, Object>>>();
         for (PrepCmtMemo x : memos) {
-            Map<String, Object> m = new LinkedHashMap<String, Object>();
-            m.put("memo_no", x.getMemoNo()); m.put("text", x.getMemoText()); m.put("by_name", x.getActorName()); m.put("at", x.getSavedAt());
+            Map<String, Object> m = memoView(x);
+            if (mineKeys != null) { m.put("mine", mineKeys.contains(memoKey(x.getSetNo(), x.getMemoNo()))); }
             listOf(memosBy, x.getSetNo()).add(m);
         }
         List<Map<String, Object>> out = new ArrayList<Map<String, Object>>();
