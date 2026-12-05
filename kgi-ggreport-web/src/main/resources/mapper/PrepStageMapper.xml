@@ -3,7 +3,7 @@
 <!-- BID_PREP_STAGE(079). 양쪽 방언 같은 문장. 행 수 제한 구문 없음(11g) — 이력 상한은 서비스가 자른다. 사번(ACTOR_EMP_NO)은 읽지 않는다(응답에 싣지 않음). -->
 <mapper namespace="com.kbstar.kgi.ggreport.web.mapper.PrepStageMapper">
   <sql id="cols">p.BID_CASE_ID, p.STEP_CD, p.REV_NO, p.CHANGE_CD, p.HOLD_CD, p.MAT_ID, p.MAT_SNAP_NO, p.RESULT_CD, p.AGENDA_NO,
-         p.DONE_YN, p.DONE_SRC, p.FACT_DATE, p.ACTOR_NAME, p.EMP_VERIFIED, p.SCREEN_ID, p.BUTTON_ID, p.UI_VALID, p.SAVED_AT</sql>
+         p.DONE_YN, p.DONE_SRC, p.ACTOR_NAME, p.EMP_VERIFIED, p.SCREEN_ID, p.BUTTON_ID, p.UI_VALID, p.SAVED_AT</sql>
 
   <select id="selectCurrentOf" resultType="PrepStage" flushCache="true">
     SELECT <include refid="cols"/> FROM BID_PREP_STAGE p
@@ -29,16 +29,11 @@
     SELECT <include refid="cols"/> FROM BID_PREP_STAGE p WHERE p.BID_CASE_ID = #{bidCaseId}
      ORDER BY p.SAVED_AT DESC, p.STEP_CD, p.REV_NO DESC
   </select>
-  <select id="selectBoardClosedAt" resultType="string" flushCache="true">
-    SELECT MAX(l.LOGGED_AT) FROM BOARD_MATERIAL_LOG l
-      JOIN BOARD_MATERIAL m ON m.MATERIAL_ID = l.MATERIAL_ID
-     WHERE m.BID_CASE_ID = #{bidCaseId} AND l.EVENT_CD IN ('RESULT', 'CONFIRM')
-  </select>
   <insert id="insertStage">
     INSERT INTO BID_PREP_STAGE (BID_CASE_ID, STEP_CD, REV_NO, CHANGE_CD, HOLD_CD, MAT_ID, MAT_SNAP_NO, RESULT_CD, AGENDA_NO,
-                                DONE_YN, DONE_SRC, FACT_DATE, ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT)
+                                DONE_YN, DONE_SRC, ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT)
     VALUES (#{bidCaseId}, #{stepCd}, #{revNo}, #{changeCd}, #{holdCd}, #{matId,jdbcType=NUMERIC}, #{matSnapNo,jdbcType=NUMERIC},
             #{resultCd,jdbcType=VARCHAR}, #{agendaNo,jdbcType=VARCHAR}, #{doneYn}, #{doneSrc,jdbcType=VARCHAR},
-            #{factDate,jdbcType=VARCHAR}, #{actorEmpNo}, #{actorName}, #{empVerified}, #{screenId}, #{buttonId}, #{uiValid}, #{savedAt})
+            #{actorEmpNo}, #{actorName}, #{empVerified}, #{screenId}, #{buttonId}, #{uiValid}, #{savedAt})
   </insert>
 </mapper>

@@ -82,12 +82,9 @@ public class PrepAttachService {
     static final String KIND_SUBMIT = "SUBMIT";
     /** 위원회 자료·결과 문서(NEXT 143 단계 4) — 재무(FIN)·사업(BIZ) 위원회 단계 자료. 업로드는 이 단계가 명시 '대상 아님'이면 409 STAGE_NON_TARGET. */
     static final String KIND_FIN_DOC = "FIN_DOC", KIND_FIN_RES = "FIN_RES", KIND_BIZ_DOC = "BIZ_DOC", KIND_BIZ_RES = "BIZ_RES";
-    /** 제시 금리 승인 문서(NEXT 145, 영업관리부 승인 증빙) — 단계 RATE_PRE. 명시 '대상 아님'이면 업로드 409 STAGE_NON_TARGET(추정 NA 는 막지 않는다).
-     *  개인정보 관문(NEXT 137)은 이 종류에도 기존 경고만 동작한다(차단 없음 — 137 범위로 이월, 137 이 들어오면 docCount 기준도 맞춘다). */
-    static final String KIND_RATE_PRE = "RATE_PRE";
     private static final java.util.Set<String> UPLOAD_KINDS = java.util.Collections.unmodifiableSet(new java.util.HashSet<>(
             java.util.Arrays.asList(TASK_T3, TASK_T4, KIND_NOTICE, KIND_BOARD_ADD, KIND_BOARD_RES,
-                    KIND_FIN_DOC, KIND_FIN_RES, KIND_BIZ_DOC, KIND_BIZ_RES, KIND_RATE_PRE)));
+                    KIND_FIN_DOC, KIND_FIN_RES, KIND_BIZ_DOC, KIND_BIZ_RES)));
     private static final Pattern STORE_KEY = Pattern.compile("[0-9a-f]{32}");
 
     private final PrepMapper mapper;
@@ -461,7 +458,6 @@ public class PrepAttachService {
         if (KIND_BOARD_ADD.equals(task) || KIND_BOARD_RES.equals(task)) { return PrepSteps.BOARD; }
         if (KIND_FIN_DOC.equals(task) || KIND_FIN_RES.equals(task)) { return PrepSteps.FIN_COMMITTEE; }
         if (KIND_BIZ_DOC.equals(task) || KIND_BIZ_RES.equals(task)) { return PrepSteps.BIZ_COMMITTEE; }
-        if (KIND_RATE_PRE.equals(task)) { return PrepSteps.RATE_PRE; }   // 명시 개정이 NON_TARGET 일 때만 막는다(isNonTarget 은 명시 개정만 본다)
         return null;
     }
 

@@ -332,8 +332,7 @@ public class BoardWriteLimitFilterTest {
     @Test
     public void 단계_개최_여부_PUT은_16KB_한도다() throws Exception {
         String[] paths = {"/bidcases/B1/prep/stages/BOARD/hold", "/BIDCASES/B1/prep//stages//FIN_COMMITTEE//hold/",
-                "/bidcases/B1/prep/stages/BIZ_COMMITTEE/hold;x=1", "/bidcases/B1/prep/stages/BOARD/approval", "/bidcases/B1/prep/stages/BOARD",
-                "/bidcases/B1/prep/stages/RATE_PRE/approval", "/BIDCASES/B1/prep//stages//RATE_PRE//approval/"};   // NEXT 145 금리 승인 끝점
+                "/bidcases/B1/prep/stages/BIZ_COMMITTEE/hold;x=1", "/bidcases/B1/prep/stages/BOARD/approval", "/bidcases/B1/prep/stages/BOARD"};
         for (String p : paths) {
             MockHttpServletResponse res = filter("PUT", p, (int) BoardWriteLimitFilter.COPY_MAX + 1, true);
             assertEquals(p, 413, res.getStatus());
