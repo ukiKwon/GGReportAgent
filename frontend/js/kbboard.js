@@ -3157,6 +3157,7 @@
   function chOnChange(d, t) {
     if (d.busy || !t) return;
     if (t.name === 'tc-mode') { chSwitchMode(d, t.value); return; }
+    if (t.id === 'tc-skip') { chSkipSet(d, !!t.checked); return; }
     if (t.id === 'tc-alltag') {   // 구분 한꺼번에 정하기(수정 창) — 고른 구분을 모든 항목에 적용하고 칸을 다시 그린다
       const tag = t.value; t.value = '';
       if (!tag) return;
@@ -3242,9 +3243,10 @@
     const kind0 = edit ? (av.edit.on ? 'edit' : 'approval') : 'approval';
     const active = edit ? sets[kind0] : items;
     const w = document.createElement('div');
-    w.innerHTML = edit ? tc.editDialogHtml({ kind: kind0, items: active, mode: mode, role: roleNow(), reason: '', n: items.length, avail: av }, chCtx()) : tc.dialogHtml({ mode: mode, items: items, reason: '', role: roleNow() }, chCtx());
+    const skipOk = !edit && tc.skipAvail(gs.data);   // NEXT 140 — 서버 approval_skip_available === true 일 때만 체크 칸(수정하기 두 칸 창에는 없다)
+    w.innerHTML = edit ? tc.editDialogHtml({ kind: kind0, items: active, mode: mode, role: roleNow(), reason: '', n: items.length, avail: av }, chCtx()) : tc.dialogHtml({ mode: mode, items: items, reason: '', role: roleNow(), skipAvail: skipOk, skip: false }, chCtx());
     // 바로 반영 칸은 사유·결재 없이 반영하므로 mode 를 'DIRECT'로 두고 kind 로만 갈래를 안다(검사·본문·글자). apprMode = 결재 칸이 쓸 모드
-    const ov = w.firstChild, d = { overlay: ov, mode: edit && kind0 === 'edit' ? 'DIRECT' : mode, apprMode: mode, kind: edit ? kind0 : 'approval', items: active, sets: edit ? sets : null, reason: '', busy: false, gone: false, done: false, added: added };
+    const ov = w.firstChild, d = { overlay: ov, mode: edit && kind0 === 'edit' ? 'DIRECT' : mode, apprMode: mode, kind: edit ? kind0 : 'approval', items: active, sets: edit ? sets : null, reason: '', skip: false, busy: false, gone: false, done: false, added: added };
     chd = d;
     ov.addEventListener('click', function (ev) {
       const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
@@ -3275,19 +3277,48 @@
     }) : Promise.resolve();
     return Promise.all([loadGoals(), extra]);
   }
+  // NEXT 140 — '결재 건너뛰기(시연)' 체크 반영: 경고 문구·사유 '(선택)' 표시를 바꾼다
+  function chSkipSet(d, on) {
+    d.skip = !!on;
+    const l = chq(d, 'tc-skipl'), h = chq(d, 'tc-skiph'), rl = chq(d, 'tc-rl'), re = chq(d, 'tc-re'), rt = chq(d, 'tc-reason');
+    if (l) l.classList.toggle('on', d.skip);
+    if (h) { h.innerHTML = tc.skipHintHtml(d.skip); h.classList.toggle('warn', d.skip); }
+    if (rl) rl.innerHTML = tc.reasonLabelHtml(d.skip);
+    if (re) re.textContent = '';
+    if (d.skip && rt) rt.removeAttribute('aria-invalid');   // 사유가 선택이 되면 '사유를 적으세요' 표시도 걷는다
+    chSkipDlgHint(d);
+  }
+  // 창 위 안내('결재가 끝날 때까지 … 고칠 수 없습니다')는 '바로 승인' 경고와 어긋나므로 체크 중에는 숨기고(hidden = 읽기 흐름에서도 빠짐) 해제하면 되살린다
+  function chSkipDlgHint(d) {
+    const dh = d.overlay.querySelector('.dlg-note .dlg-hint');
+    if (dh) dh.hidden = !!d.skip;
+  }
+  // 서버가 꺼졌거나 꺼진 것으로 확인되면 체크 칸을 걷고 안내한다(제출은 하지 않는다)
+  function chSkipOff(d, msg) {
+    d.skip = false;
+    const b = chq(d, 'tc-skipbox'); if (b && b.parentNode) b.parentNode.removeChild(b);
+    const rl = chq(d, 'tc-rl'); if (rl) rl.innerHTML = tc.reasonLabelHtml(false);
+    chSkipDlgHint(d);
+    const te = chq(d, 'tc-err'); if (te) te.textContent = msg || tc.SKIP_OFF_MSG;
+    const go = chq(d, 'tc-go'); if (go && go.focus) go.focus();
+  }
   function submitChange(d) {
     if (chd !== d || d.busy || d.gone) return;
     chClearErrors(d);
-    const v = tc.validate(d.items, { mode: d.mode, reason: d.reason });
+    if (d.skip && !tc.skipAvail(gs.data)) { chSkipOff(d, tc.SKIP_OFF_MSG); return; }   // 그사이 다시 읽은 설정이 꺼져 있으면 보내지 않는다
+    const so = { mode: d.mode, reason: d.reason, skip: !!d.skip };
+    const v = tc.validate(d.items, so);
     if (!v.ok) { chShowErrors(d, v); return; }
     d.busy = true; chPaintBusy(d);
-    kbb.submitChanges(tc.buildBody(d.items, { mode: d.mode, reason: d.reason }), d.kind === 'edit' ? tc.BTN.values : undefined).then(function (x) {
+    const btn = d.kind === 'edit' ? tc.BTN.values : undefined;
+    kbb.submitChanges(tc.buildBody(d.items, so), so.skip && d.kind !== 'edit' ? tc.BTN.skip : btn).then(function (x) {
       d.busy = false;
       if (!host) return;
       if (!d.gone) chPaintBusy(d);
       if (x && (x.status === 200 || x.status === 201) && x.body) { finishChange(d, x.body); return; }
       const e = tc.errorOf(x, d.items);
       const show = function () { if (d.gone) say(e.item ? e.top + ' ' + e.item.msg : (e.msg || e.top), true); else chShowError(d, e); };   // 닫은 뒤 늦게 온 실패는 띠로
+      if (e.skipOff) { loadGoals().then(function () { if (!d.gone) chSkipOff(d, e.top); else say(e.top, true); }); return; }   // 서버 스위치가 꺼짐 — 다시 읽고 체크 칸을 걷는다
       if (e.refresh) refreshAfterConflict(e, d).then(function () { if (!d.gone) chRepaint(d); show(); });   // STALE·CHANGE_PENDING: 다시 읽고 이전 줄·기록 번호를 새로(고른 동작·칸 값은 그대로)
       else show();
     });

@@ -18,7 +18,7 @@
 
   // ── 이름·문구(규격 5-1) ────────────────────────────────────────────
   tc.MAX_ITEMS = 20; tc.REASON_MAX = 200; tc.MEMO_MAX = 100; tc.ETC_MAX = 50; tc.ETC_CD = 'ETC';
-  tc.BTN = { change: 'submit_target_change', carry: 'carry_targets', term: 'set_term_start', values: 'save_target_values' };   // 서버 TargetUiIds(values = 일괄 창 [수정하기], NEXT 114)
+  tc.BTN = { change: 'submit_target_change', carry: 'carry_targets', term: 'set_term_start', values: 'save_target_values', skip: 'submit_target_change_skip' };   // 서버 TargetUiIds(values = 일괄 창 [수정하기], NEXT 114)
   tc.OPS = ['ADD', 'EDIT', 'CANCEL', 'TO_WATCH', 'TO_GOAL'];
   // NEXT 는 결재함 옛 카드 이름 짓기(cardOpName)용으로만 남긴다: 서버에는 op EDIT + 연도 +1 로 간 옛 요청을 '다음 회차 목표로'로 읽는다. 새 요청 입구는 없다(사용자 11-26).
   const OP_LONG = { ADD: '목표에 넣기', EDIT: '목표 고치기', CANCEL: '목표 기관에서 제외', TO_WATCH: '관심으로 옮기기', TO_GOAL: '목표로 옮기기', NEXT: '다음 회차 목표로' };
@@ -26,6 +26,16 @@
   tc.opLong = function (op) { return has(OP_LONG, op) ? OP_LONG[op] : ''; };
   tc.opShort = function (op) { return has(OP_SHORT, op) ? OP_SHORT[op] : ''; };
   tc.GO_TEXT = { APPROVAL: '결재 요청', DIRECT: '바로 반영' };
+  // NEXT 140 — 시연 '결재 건너뛰기'. 서버 approval_skip_available === true(불리언)이고 결재 모드일 때만 보인다(키 없음·문자열·꺼짐 = 숨김)
+  tc.SKIP_LABEL = '결재 건너뛰기(시연)';
+  tc.SKIP_HINT = '결재 건너뛰기(시연)를 체크하면 결재 요청과 함께 시스템이 승인까지 처리합니다. 시연용 서버에서만 보입니다.';
+  tc.SKIP_WARN_B = '결재 건너뛰기를 체크했습니다.';
+  tc.SKIP_WARN = '[결재 요청]을 누르면 결재자가 승인하지 않아도 시스템이 바로 승인합니다. 결재함에는 \'시연 자동 승인(결재자 미승인)\'으로 남습니다.';
+  tc.SKIP_OPS_MSG = '결재 건너뛰기는 \'목표에 넣기\'·\'목표로 옮기기\'에만 쓸 수 있습니다. 다른 동작을 이번 수정에서 빼거나 체크를 푸세요.';
+  tc.SKIP_OFF_MSG = '이 서버에서 결재 건너뛰기가 꺼져 체크 칸을 없앴습니다. 사유를 적고 [결재 요청]을 누르면 결재자 승인을 거칩니다.';
+  tc.skipAvail = function (data) { return !!data && data.approval_skip_available === true && tc.modeOf(data) === 'APPROVAL'; };
+  tc.reasonLabelHtml = function (opt) { return '사유' + (opt ? '<span class="tc-ropt"> (선택)</span>' : '<span class="dlg-req" aria-hidden="true">*</span><span class="sr-only"> (필수)</span>'); };
+  tc.skipHintHtml = function (on) { return on ? '<b>' + esc(tc.SKIP_WARN_B) + '</b> ' + esc(tc.SKIP_WARN) : esc(tc.SKIP_HINT); };
   tc.APPROVAL_NOW_MSG = '목표 기관에서 제외·옮기기는 결재가 필요합니다. 줄을 고른 뒤 아래 [목표 기관에서 제외]나 [관심 기관으로]로 올리세요. 구분·금고 방식은 결재 없이 바로 바뀝니다.';
   tc.PAST_EDIT_MSG = '지난해 목표는 구분을 고칠 수 없습니다.';
   tc.isPastYear = function (year, y0) { const y = Number(year); return y > 0 && y < Number(y0); };   // 지난해 목표(관심 줄은 연도가 없어 false)
@@ -206,11 +216,13 @@
     const out = { ok: true, top: '', reason: '', items: [] };
     const bad = function (it, f, msg) { out.items.push({ uid: it.uid, f: f, msg: msg }); out.ok = false; };
     if (!items || !items.length) { out.ok = false; out.top = '바꿀 기관을 하나 이상 골라 주세요.'; return out; }
+    const skip = !!o.skip && o.mode === 'APPROVAL';
     if (o.mode === 'APPROVAL') {
       const t = str(o.reason).trim();
-      if (!t) { out.reason = '사유를 적으세요.'; out.ok = false; }
+      if (!t) { if (!skip) { out.reason = '사유를 적으세요.'; out.ok = false; } }   // 건너뛰기 = 사유 선택(서버 TargetChangeService.plan reasonOptional)
       else if (t.length > tc.REASON_MAX) { out.reason = '사유는 ' + tc.REASON_MAX + '자 이내로 적으세요.'; out.ok = false; }
     }
+    if (skip && items.some(function (it) { return it.op !== 'ADD' && it.op !== 'TO_GOAL'; })) { out.top = tc.SKIP_OPS_MSG; out.ok = false; }
     items.forEach(function (it) {
       if (it.op === 'ADD') return;
       if (!it.op) { bad(it, 'op', '동작을 고르세요.'); return; }
@@ -245,7 +257,11 @@
   tc.buildBody = function (items, o) {
     o = o || {};
     const body = {};
-    if (o.mode === 'APPROVAL') body.reason = str(o.reason).trim();
+    if (o.mode === 'APPROVAL') {
+      const r = str(o.reason).trim();
+      if (r || !o.skip) body.reason = r;
+      if (o.skip) body.skip_approval = true;
+    }
     body.items = (items || []).map(toItem);
     return body;
   };
@@ -288,11 +304,16 @@
     }
     if (s === 422) { e.kind = 'field'; e.msg = msg || '개인정보로 보이는 내용이 있습니다.'; return e; }   // 사유 칸 아래에
     if (s === 403 && code === 'NOT_WATCH_OWNER') { e.top = ITEM_MSG.notOwner; e.refresh = true; return e; }   // 항목 번호가 없는 응답도 '영업부서만' 문장으로 오해되지 않게
+    if (s === 403 && code === 'APPROVAL_SKIP_OFF') { e.top = msg || tc.SKIP_OFF_MSG; e.skipOff = true; return e; }   // 그사이 서버가 꺼짐 — 체크 칸을 걷고 목록을 다시 읽는다
     e.top = msg || (s === 400 ? '입력한 내용을 확인하세요.' : (s === 403 ? '목표 기관 변경은 영업부서만 올릴 수 있습니다.' : fallback(s)));
     return e;
   };
   // kind === 'edit'(구분·메모 일괄 수정 창)이고 서버가 바로 반영했으면 수정 알림 문장.
   tc.resultOf = function (body, n, kind, what) {
+    if (body && body.mode === 'AUTO') {
+      const c = Number(body.applied) > 0 ? Number(body.applied) : Number(n);
+      return { mode: 'AUTO', n: c, text: '목표 기관 ' + c + '곳을 반영했습니다. 결재 건너뛰기(시연)라 결재자는 승인하지 않았고, 결재함에 \'시연 자동 승인\'으로 남습니다.' };
+    }
     const direct = !!body && body.mode === 'DIRECT';
     const cnt = direct && Number(body.applied) > 0 ? Number(body.applied) : Number(n);
     return { mode: direct ? 'DIRECT' : 'APPROVAL', n: cnt,
@@ -745,7 +766,7 @@
   };
   // m = { mode, items, reason, role }, o = { years, tags, reasons }. 덮개는 body 직계로 붙이고 dlg.open으로 연다.
   function reasonBoxHtml(m) {   // 사유 칸(결재 요청일 때만)
-    return m.mode === 'APPROVAL' ? '<div class="dlg-f"><label for="tc-reason">사유<span class="dlg-req" aria-hidden="true">*</span><span class="sr-only"> (필수)</span></label>' +
+    return m.mode === 'APPROVAL' ? '<div class="dlg-f"><label for="tc-reason" id="tc-rl">' + tc.reasonLabelHtml(m.skip) + '</label>' +
       '<textarea id="tc-reason" rows="3" maxlength="' + tc.REASON_MAX + '" aria-describedby="tc-rh tc-rc tc-re">' + esc(m.reason || '') + '</textarea>' +
       '<p class="tc-sub"><span id="tc-rh">결재자가 읽습니다. 개인정보를 적지 마세요.</span><span id="tc-rc" class="mono">' + str(m.reason).length + '/' + tc.REASON_MAX + '</span></p><p class="dlg-ferr" id="tc-re"></p></div>' : '';
   }
@@ -753,13 +774,19 @@
     const free = (items || []).filter(function (x) { return !tc.isFixed(x); });
     return free.length >= 2 && free.some(function (x) { return !x.op; }) ? '<div class="tc-all"><label for="tc-allop">고른 목표 줄 모두</label><select id="tc-allop"><option value="">동작 한꺼번에 정하기</option><option value="CANCEL">목표 기관에서 제외</option><option value="TO_WATCH">관심으로 옮기기</option></select></div>' : '';
   }
+  function skipBoxHtml(m) {   // NEXT 140 — m.skipAvail(서버 신호)이고 결재 모드일 때만
+    if (m.mode !== 'APPROVAL' || !m.skipAvail) return '';
+    const on = !!m.skip;
+    return '<div class="tc-skip" id="tc-skipbox"><label class="tc-skipb' + (on ? ' on' : '') + '" id="tc-skipl"><input type="checkbox" id="tc-skip"' + (on ? ' checked' : '') + ' aria-describedby="tc-skiph"> ' + esc(tc.SKIP_LABEL) + '</label>' +
+      '<p class="tc-skiph' + (on ? ' warn' : '') + '" id="tc-skiph" aria-live="polite">' + tc.skipHintHtml(on) + '</p></div>';
+  }
   tc.dialogHtml = function (m, o) {
     const approval = m.mode === 'APPROVAL', items = m.items || [];
     const reasonBox = reasonBoxHtml(m), allop = allopHtml(items);
     return '<div id="tc-dlg" class="modal-overlay" style="display:none" data-kind="approval"><div class="dlg dlg--wide" role="dialog" aria-modal="true" aria-labelledby="tc-t">' +
       '<header class="dlg-bar"><h2 class="dlg-t" id="tc-t" tabindex="-1">' + esc(tc.dlgTitle(m.mode, items.length)) + '</h2><div class="dlg-acts"><button type="button" id="tc-cancel">취소</button><button type="button" id="tc-go" class="dlg-go">' + esc(tc.GO_TEXT[approval ? 'APPROVAL' : 'DIRECT']) + '</button></div></header>' +
       '<div class="dlg-note"><p class="dlg-hint">' + esc(tc.dlgHint(m.mode, m.role)) + '</p><p class="dlg-err" id="tc-err" role="alert"></p></div>' +
-      '<div class="dlg-body">' + reasonBox + allop + '<ol class="tc-items" id="tc-items">' + items.map(function (it, i) { return tc.itemHtml(it, i + 1, o); }).join('') + '</ol></div></div></div>';
+      '<div class="dlg-body">' + reasonBox + allop + '<ol class="tc-items" id="tc-items">' + items.map(function (it, i) { return tc.itemHtml(it, i + 1, o); }).join('') + '</ol>' + skipBoxHtml(m) + '</div></div></div>';
   };
   // 구분·메모 한꺼번에 수정 창(규격 6-4A): 같은 #tc-dlg 뼈대, 사유 칸·동작 칸·연도 칸 없음. 연도는 지금 값 그대로 보낸다.
   function tagOpts(tags, cur) {

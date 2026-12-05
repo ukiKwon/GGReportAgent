@@ -2728,6 +2728,13 @@
   #tc-bd .tc-opt.off b { color:var(--muted); }
   .tc-sub { display:flex; justify-content:space-between; margin:4px 0 0; font-size:14px; color:var(--muted); }
   .tc-all { display:flex; align-items:center; gap:8px; margin:0 0 12px; font-size:14px; }
+  #tc-dlg .tc-skip { margin:16px 0 0; padding-top:12px; border-top:1px solid var(--line); }
+  #tc-dlg .tc-skipb { display:inline-flex; align-items:center; gap:8px; min-height:32px; padding:0 10px; font-size:14px; cursor:pointer; border:1px dashed var(--line-strong); border-radius:var(--r); }
+  #tc-dlg .tc-skipb input { width:16px; height:16px; margin:0; flex:none; accent-color:var(--accent-color); }
+  #tc-dlg .tc-skipb.on { border-style:solid; border-color:var(--orange); color:color-mix(in srgb, var(--orange) 72%, var(--fg)); font-weight:700; background:color-mix(in srgb, var(--orange) 12%, var(--panel)); }
+  #tc-dlg .tc-skiph { margin:8px 0 0; font-size:14px; line-height:1.5; color:var(--muted); word-break:keep-all; }
+  #tc-dlg .tc-skiph.warn { padding:8px 12px; color:color-mix(in srgb, var(--orange) 72%, var(--fg)); border:1px solid var(--orange); border-radius:var(--r); background:color-mix(in srgb, var(--orange) 12%, var(--panel)); }
+  #tc-dlg .tc-ropt { font-weight:400; color:var(--muted); }
   /* [수정하기…] 창 두 칸 세그먼트(사용자 11-25): 각진 2px·1px 선, 켜진 칸은 포인트 16% 틴트 + 글자 700. 라디오 동그라미는 숨기고 label 전체가 눌림 영역(높이 40px) */
   .tc-mode { display:flex; margin:0 0 8px; padding:0; border:0; min-width:0; }
   .tc-mode label { flex:1 1 0; display:flex; flex-direction:column; justify-content:center; gap:0; min-height:40px; padding:4px 12px; cursor:pointer; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--panel); position:relative; }

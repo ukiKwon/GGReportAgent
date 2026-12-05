@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — 결재 건너뛰기(시연)</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+h2.day{font-size:20px;margin:24px 0 8px;border-bottom:2px solid var(--acc);padding-bottom:4px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+code{background:#f0efeb;padding:0 4px;border-radius:2px}
+</style></head><body>
+<header><h1>결재 건너뛰기(시연) 시험 안내</h1><p>(세션) · (커밋 해시) · 계정: 김영업 3918264 · 이영업(팀장) 5047192 · 마스터 8203417</p></header>
+<main>
+<div class="how"><span class="tag t-f">Ctrl+F5</span> 화면만(서버는 이미 올라가 있음) · <span class="tag t-r">설정</span> 이 칸은 <b>시연 키를 켠 PC에서만</b> 보입니다: kgi-ggreport-web/config/application.properties 에 <code>ggreport.bid-target.approval-skip.enabled=true</code> 를 넣고 서버를 다시 띄웁니다(사본 config-envs 는 항상 false, 운영·검증·개발 서버는 켜면 기동 거부).</div>
+<div class="c"><h2>목표 기관 추가 확인 창의 '결재 건너뛰기(시연)'</h2><div class="meta"><span class="tag t-f">Ctrl+F5</span>NEXT 140 · 사용자 12-05</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>김영업 3918264 → 기관 입찰 현황 → 목표 기관 → 입찰 현황판</td><td>[목표 기관 추가]에서 기관을 고르고 [결재 요청 쓰기]로 확인 창을 연다. 맨 아래를 본다</td><td>목록 아래에 점선 틀 '결재 건너뛰기(시연)'와 회색 안내 한 줄이 보인다(시연 키를 켠 서버에서만)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 창</td><td>'결재 건너뛰기(시연)'를 체크한다</td><td>틀이 주황 실선·굵게로 바뀌고, 안내가 주황 경고 상자('[결재 요청]을 누르면 결재자가 승인하지 않아도 시스템이 바로 승인합니다…')로 바뀐다. 창 위의 '결재가 끝날 때까지 잠깁니다' 안내는 숨고 사유가 '(선택)'이 된다. 체크를 풀면 모두 원래대로</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 창</td><td>체크한 채 [결재 요청]을 누른다(시연 데이터가 생기니 시험용 기관으로)</td><td>'목표 기관 n곳을 반영했습니다. 결재 건너뛰기(시연)라 결재자는 승인하지 않았고, 결재함에 시연 자동 승인으로 남습니다.' 기관이 바로 목표로 올라간다. 결재함·감사 화면에 '시연 자동 승인'으로 남는다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>설정에서 키를 지우거나 false 로 두고 재기동</td><td>같은 확인 창을 연다</td><td>'결재 건너뛰기' 칸이 아예 없고 사유는 필수 *. (이 상태에서 칸이 보이면 결함)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>관심 기관 → [목표로 옮기기]</td><td>같은 창에서 체크 칸을 확인한다</td><td>목표에 넣기와 같은 칸이 보이고 동작한다. 목표에서 빼기·관심으로 옮기기 창에는 칸이 없다</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+</main></body></html>
