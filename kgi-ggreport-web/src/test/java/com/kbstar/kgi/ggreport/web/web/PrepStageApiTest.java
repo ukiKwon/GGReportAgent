@@ -610,30 +610,28 @@ public class PrepStageApiTest {
     }
 
     @Test
-    public void 위원회_결과_정상은_저장되고_날짜가_다르면_plan_개정도_더해진다_같은_값은_저장하지_않는다() throws Exception {
+    public void 위원회_결과는_날짜_없이_저장되고_plan을_덮지_않는다_같은_값은_저장하지_않는다() throws Exception {
         String bid = opened(INST);
         assertEquals(200, hold(bid, "FIN_COMMITTEE", "TARGET", 0).getResponse().getStatus());
         assertEquals(200, plan(bid, "FIN_COMMITTEE", day(5), 0).getResponse().getStatus());
-        MvcResult r = res(bid, "FIN_COMMITTEE", "PASSED", "제12호", day(6), 1);   // plan 개최일(5일 뒤)과 다른 날짜
+        MvcResult r = res(bid, "FIN_COMMITTEE", "PASSED", "제12호", day(6), 1);   // meeting_date 는 읽지 않는다(사용자 12-05)
         assertEquals(text(r), 200, r.getResponse().getStatus());
         JsonNode b = json(r);
         assertTrue(b.path("saved").asBoolean());
         assertEquals(2, b.path("rev_no").asInt());
         assertEquals("PASSED", b.path("stage").path("result").path("result_cd").asText());
+        assertEquals(day(5), b.path("stage").path("meeting").path("date").asText());
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_STAGE WHERE BID_CASE_ID=? AND STEP_CD='FIN_COMMITTEE' AND REV_NO=2 AND CHANGE_CD='RESULT'"
                 + " AND RESULT_CD='PASSED' AND AGENDA_NO='제12호' AND BUTTON_ID='result_save'", bid));
-        assertEquals("plan 개정 +1", 1, count("SELECT COUNT(*) FROM BID_PREP_PLAN WHERE BID_CASE_ID=? AND STEP_CD='FIN_COMMITTEE' AND REV_NO=2 AND PLAN_DATE=?", bid, day(6)));
+        assertEquals("plan 개정 없음", 1, count("SELECT COUNT(*) FROM BID_PREP_PLAN WHERE BID_CASE_ID=? AND STEP_CD='FIN_COMMITTEE'", bid));
         assertEquals(1, act(bid, "STAGE_RESULT", "OK", "ST_FIN_COMMITTEE"));
         assertFalse("응답에 사번이 없다", text(r).contains(MEMBER2));
-        MvcResult same = res(bid, "FIN_COMMITTEE", "PASSED", "제12호", null, 2);   // 날짜는 plan 값(6일 뒤)
+        MvcResult same = res(bid, "FIN_COMMITTEE", "PASSED", "제12호", null, 2);
         assertEquals(text(same), 200, same.getResponse().getStatus());
         assertFalse(json(same).path("saved").asBoolean());
         assertEquals(2, rows(bid));   // hold rev 1 + result rev 2
         assertEquals(1, act(bid, "STAGE_SAME", "OK", "ST_FIN_COMMITTEE"));
-        // 결과가 있으면 plan 개최일 PUT 은 409 RESULT_SET, 대상 아님도 409
-        MvcResult lock = plan(bid, "FIN_COMMITTEE", day(9), 2);
-        assertEquals(409, lock.getResponse().getStatus());
-        assertTrue(text(lock).contains("RESULT_SET"));
+        assertEquals("결과가 있어도 개최일은 구획 1 에서 고친다", 200, plan(bid, "FIN_COMMITTEE", day(9), 1).getResponse().getStatus());
         assertTrue(text(hold(bid, "FIN_COMMITTEE", "NON_TARGET", 2)).contains("COMMITTEE_RESULT_SET"));
     }
 
@@ -652,33 +650,26 @@ public class PrepStageApiTest {
     }
 
     @Test
-    public void 위원회_결과_입력_검증_날짜_필수_소문자_의안번호() throws Exception {
+    public void 위원회_결과_입력_검증_소문자_의안번호_날짜는_받지_않는다() throws Exception {
         String bid = opened(INST);
-        assertEquals(200, hold(bid, "FIN_COMMITTEE", "TARGET", 0).getResponse().getStatus());
-        MvcResult none = res(bid, "FIN_COMMITTEE", "PASSED", null, null, 1);   // 날짜 없음
-        assertEquals(400, none.getResponse().getStatus());
-        assertTrue(text(none).contains("MEETING_DATE_REQUIRED"));
-        assertEquals(200, planTbd(bid, "FIN_COMMITTEE", 0).getResponse().getStatus());   // 미정
-        MvcResult tbd = res(bid, "FIN_COMMITTEE", "PASSED", null, null, 1);
-        assertEquals(400, tbd.getResponse().getStatus());
-        assertTrue(text(tbd).contains("MEETING_DATE_REQUIRED"));
+        assertEquals(200, hold(bid, "BIZ_COMMITTEE", "TARGET", 0).getResponse().getStatus());
         for (String bad : new String[]{"passed", "SCHEDULED", "zzz-secret"}) {
-            MvcResult r = res(bid, "FIN_COMMITTEE", bad, null, day(5), 1);
+            MvcResult r = res(bid, "BIZ_COMMITTEE", bad, null, null, 1);
             assertEquals(bad, 400, r.getResponse().getStatus());
             assertFalse(text(r), text(r).contains("zzz-secret"));
         }
         StringBuilder long31 = new StringBuilder();
         for (int i = 0; i < 31; i++) { long31.append('a'); }
-        assertEquals(400, res(bid, "FIN_COMMITTEE", "PASSED", long31.toString(), day(5), 1).getResponse().getStatus());
-        MvcResult pii = res(bid, "FIN_COMMITTEE", "PASSED", "900101-1234567", day(5), 1);   // 가상 주민번호 모양
+        assertEquals(400, res(bid, "BIZ_COMMITTEE", "PASSED", long31.toString(), null, 1).getResponse().getStatus());
+        MvcResult pii = res(bid, "BIZ_COMMITTEE", "PASSED", "900101-1234567", null, 1);   // 가상 주민번호 모양
         assertEquals(422, pii.getResponse().getStatus());
         assertFalse(text(pii), text(pii).contains("900101"));
-        assertEquals(400, res(bid, "FIN_COMMITTEE", "PASSED", "a\\tb", day(5), 1).getResponse().getStatus());   // 제어문자(탭)
-        assertEquals(400, res(bid, "FIN_COMMITTEE", "PASSED", null, "2026-13-45", 1).getResponse().getStatus());   // 날짜 형식
-        assertEquals(409, send(false, bid, "FIN_COMMITTEE", "result", MEMBER2, "{\"result_cd\":\"PASSED\",\"meeting_date\":\"" + day(5) + "\",\"base_rev\":1,\"plan_base_rev\":0}",
-                "prep_detail", "result_save").getResponse().getStatus());   // plan 은 rev 1(미정)
-        assertEquals(404, res(bid, "BOARD", "PASSED", null, day(5), 0).getResponse().getStatus());   // 이사회 결과는 자료 화면 몫
+        assertEquals(400, res(bid, "BIZ_COMMITTEE", "PASSED", "a\\tb", null, 1).getResponse().getStatus());   // 제어문자(탭)
+        assertEquals(404, res(bid, "BOARD", "PASSED", null, null, 0).getResponse().getStatus());   // 이사회 결과는 자료 화면 몫
         assertEquals("거절된 요청은 아무것도 쓰지 않았다", 1, count("SELECT COUNT(*) FROM BID_PREP_STAGE WHERE BID_CASE_ID=?", bid));
+        MvcResult ok = res(bid, "BIZ_COMMITTEE", "PASSED", null, "2026-13-45", 1);   // 개최일이 없어도 결과는 저장된다·날짜 칸은 읽지 않는다(사용자 12-05)
+        assertEquals(text(ok), 200, ok.getResponse().getStatus());
+        assertEquals("plan 을 만들지 않는다", 0, count("SELECT COUNT(*) FROM BID_PREP_PLAN WHERE BID_CASE_ID=? AND STEP_CD='BIZ_COMMITTEE'", bid));
     }
 
     @Test
@@ -694,40 +685,7 @@ public class PrepStageApiTest {
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_STAGE WHERE BID_CASE_ID=?", bid));
     }
 
-    @Test
-    public void done은_필수_구획이_끝나야_409_SECTIONS_OPEN_끝나면_저장_같은_값은_저장하지_않고_구획을_되돌리면_done_stale() throws Exception {
-        String bid = opened(INST);
-        assertEquals(200, hold(bid, "FIN_COMMITTEE", "TARGET", 0).getResponse().getStatus());
-        MvcResult open = doneCall(bid, "FIN_COMMITTEE", 1);
-        assertEquals(409, open.getResponse().getStatus());
-        assertTrue(text(open).contains("SECTIONS_OPEN"));
-        assertEquals(1, act(bid, "STAGE_DONE", "BLOCKED", "ST_FIN_COMMITTEE"));
-        assertEquals(200, plan(bid, "FIN_COMMITTEE", day(5), 0).getResponse().getStatus());
-        MvcResult stillOpen = doneCall(bid, "FIN_COMMITTEE", 1);   // 날짜는 됐지만 결과가 없다
-        assertEquals(409, stillOpen.getResponse().getStatus());
-        assertTrue(text(stillOpen).contains("\"result\""));
-        assertEquals(200, res(bid, "FIN_COMMITTEE", "PASSED", null, null, 1).getResponse().getStatus());
-        assertEquals("OPEN", stageOf(bid, "FIN_COMMITTEE").path("state").asText());
-        MvcResult ok = doneCall(bid, "FIN_COMMITTEE", 2);
-        assertEquals(text(ok), 200, ok.getResponse().getStatus());
-        assertTrue(json(ok).path("saved").asBoolean());
-        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_STAGE WHERE BID_CASE_ID=? AND STEP_CD='FIN_COMMITTEE' AND REV_NO=3 AND CHANGE_CD='DONE'"
-                + " AND DONE_YN=1 AND DONE_SRC='NEXT' AND BUTTON_ID='stage_next'", bid));
-        assertEquals(1, act(bid, "STAGE_DONE", "OK", "ST_FIN_COMMITTEE"));
-        assertEquals("DONE", stageOf(bid, "FIN_COMMITTEE").path("state").asText());
-        MvcResult same = doneCall(bid, "FIN_COMMITTEE", 3);
-        assertEquals(200, same.getResponse().getStatus());
-        assertFalse(json(same).path("saved").asBoolean());
-        assertEquals(1, act(bid, "STAGE_SAME", "OK", "ST_FIN_COMMITTEE"));
-        MvcResult stale = doneCall(bid, "FIN_COMMITTEE", 1);
-        assertEquals(409, stale.getResponse().getStatus());
-        assertTrue(text(stale).contains("STALE_STAGE"));
-        assertEquals(200, res(bid, "FIN_COMMITTEE", "", null, null, 3).getResponse().getStatus());   // 결과를 지우면 구획이 다시 열린다
-        JsonNode st = stageOf(bid, "FIN_COMMITTEE");
-        assertEquals("OPEN", st.path("state").asText());
-        assertTrue(st.path("done").asBoolean());
-        assertTrue(st.path("done_stale").asBoolean());
-    }
+    // 위원회 done 흐름(SECTIONS_OPEN·DONE·같은 값·done_stale)은 사용자 12-05 규칙(개최일 + 승인안)으로 PrepCmtSheetApiTest 의 T3 에서 두 위원회 모두 시험한다.
 
     @Test
     public void 이사회_done은_구획_넷이_끝나야_하고_모두_끝나면_저장된다() throws Exception {

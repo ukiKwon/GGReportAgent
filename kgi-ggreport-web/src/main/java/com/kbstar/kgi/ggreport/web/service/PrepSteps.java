@@ -161,6 +161,8 @@ final class PrepSteps {
     static final String H_TARGET = "TARGET", H_NON_TARGET = "NON_TARGET", H_UNKNOWN = "UNKNOWN";
     static final String DONE_NEXT = "NEXT", DONE_LEGACY = "LEGACY";
     static final String SEC_DATE = "DATE", SEC_MAT_CHECK = "MAT_CHECK", SEC_RESULT = "RESULT", SEC_CELLS = "CELLS";
+    /** 위원회 구획 2 '승인안'(사용자 12-05, 091) — 필수 구획 키. */
+    static final String SEC_SHEET = "SHEET";
 
     /** 개최 여부 판정 입력. 서비스가 모아서 넘긴다(DB 없음). rev = 현재 BID_PREP_STAGE 개정 또는 null. */
     static final class StageIn {
@@ -179,6 +181,8 @@ final class PrepSteps {
         String boardState;                                   // 같은 건 이사회 판정 DONE/NA/OPEN(boardStateForRatePre)
         String boardClosedAt;                                // 이사회 판정에 쓰인 기록 중 가장 늦은 시각(모르면 null)
         int docCount;                                        // 무효 아닌 RATE_PRE 첨부 수
+        boolean sheetReady;                                  // 위원회 — 지우지 않은 승인안에 값 있는 줄 1개 이상(사용자 12-05, PrepCmtSheet.ready)
+        boolean sheetEver;                                   // 위원회 — 그 단계에 승인안을 한 번이라도 만들었는가(지운 것 포함). 옛 완료 유지 판정용(security 12-05)
         StageIn(String step) { this.step = step; }
     }
 
@@ -233,13 +237,18 @@ final class PrepSteps {
                 && r.getMatSnapNo() != null && in.matSnapNo != null && r.getMatSnapNo().equals(in.matSnapNo);
     }
 
-    /** 필수 구획이 끝났는지(선택 구획인 자료·추가·발표·결과 문서는 판정하지 않는다). 키 순서 = 화면 순서. */
+    /** 필수 구획이 끝났는지(위원회: 개최일·승인안 — 결과는 선택, 사용자 12-05. 선택 구획인 자료·추가·발표·결과 문서는 판정하지 않는다). 키 순서 = 화면 순서. */
     static Map<String, Boolean> sections(StageIn in) {
         Map<String, Boolean> out = new LinkedHashMap<String, Boolean>();
         if (RATE_PRE.equals(in.step)) {   // 승인 받음 · 승인일 · 승인 문서 1개 이상(사용자 12-04 "승인일과 승인 문서")
             out.put(SEC_RESULT, in.rev != null && R_APPROVED.equals(in.rev.getResultCd()));
             out.put(SEC_DATE, in.rev != null && in.rev.getFactDate() != null && !in.rev.getFactDate().isEmpty());
             out.put(SEC_DOC, in.docCount > 0);
+            return out;
+        }
+        if (FIN_COMMITTEE.equals(in.step) || BIZ_COMMITTEE.equals(in.step)) {   // 사용자 12-05 — 위원회: 개최일(미정은 끝난 것이 아님) + 승인안. 결과 등록·결과 문서는 선택 구획
+            out.put(SEC_DATE, in.planDate != null && !in.planDate.isEmpty());
+            out.put(SEC_SHEET, in.sheetReady);
             return out;
         }
         boolean dated = (in.planDate != null && !in.planDate.isEmpty()) || in.planTbd;
@@ -265,14 +274,27 @@ final class PrepSteps {
         if (!H_TARGET.equals(h.cd)) { return OPEN; }
         if (RATE_PRE.equals(in.step)) { return sections(in).containsValue(Boolean.FALSE) ? OPEN : DONE; }   // [다음] 완료 표시를 쓰지 않는다 — 문서를 지우면 OPEN
         if (!doneMarked(in, h)) { return OPEN; }
-        return legacyDone(in, h) || !sections(in).containsValue(Boolean.FALSE) ? DONE : OPEN;
+        return legacyDone(in, h) || cmtLegacyDone(in) || !sections(in).containsValue(Boolean.FALSE) ? DONE : OPEN;
     }
 
     /** 완료 표시가 남았는데 필수 구획이 다시 열렸는가(옛 완료는 해당 없음). */
     static boolean doneStale(StageIn in) {
         if (RATE_PRE.equals(in.step)) { return false; }
         Hold h = hold(in);
-        return H_TARGET.equals(h.cd) && doneMarked(in, h) && !legacyDone(in, h) && sections(in).containsValue(Boolean.FALSE);
+        return H_TARGET.equals(h.cd) && doneMarked(in, h) && !legacyDone(in, h) && !cmtLegacyDone(in) && sections(in).containsValue(Boolean.FALSE);
+    }
+
+    /**
+     * 위원회 옛 완료 유지(팀 결정 12-05, security 3번) — [다음]으로 완료 표시가 있고(호출자가 doneMarked 확인), 그 단계에 승인안을 한 번도 만들지 않았고,
+     * 옛 기준(개최일 또는 미정 + 결과 등록)을 만족하면 DONE 으로 본다. 새 건은 done() 이 새 구획(개최일·승인안)을 요구하므로 이 길로 완료를 새로 얻지 못한다.
+     * 승인안을 한 번이라도 만들면(지웠어도) 새 규칙만 따른다.
+     */
+    private static boolean cmtLegacyDone(StageIn in) {
+        if (!FIN_COMMITTEE.equals(in.step) && !BIZ_COMMITTEE.equals(in.step)) { return false; }
+        if (in.sheetEver || in.rev == null) { return false; }
+        boolean dated = (in.planDate != null && !in.planDate.isEmpty()) || in.planTbd;
+        boolean result = in.rev.getResultCd() != null && !in.rev.getResultCd().isEmpty();
+        return dated && result;
     }
 
     private static boolean doneMarked(StageIn in, Hold h) {

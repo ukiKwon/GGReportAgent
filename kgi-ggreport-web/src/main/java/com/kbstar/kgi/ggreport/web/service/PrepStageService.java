@@ -9,6 +9,7 @@ import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.dto.PrepStageIn;
 import com.kbstar.kgi.ggreport.web.mapper.PrepBoardMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
+import com.kbstar.kgi.ggreport.web.mapper.PrepCmtMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepStageMapper;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
 import com.kbstar.kgi.ggreport.web.support.PrepUiIds;
@@ -36,8 +37,8 @@ import java.util.Objects;
 /**
  * [단계 4] 구획 끝점 3개 추가 — mat-check(이사회 자료 확인) · 위원회 result(결과) · done([다음] 완료). 모두 같은 관문·개정·STALE_STAGE·같은 값 saved:false 규칙이다.
  * mat-check: 이사회·TARGET 일 때만, 자료가 그 건의 '현재 자료'(PrepMeetingDates.currentMaterial)이고 snap 이 현재 버전일 때만(다른 건 자료 400 BAD_MATERIAL, 낡은 snap 409 STALE_MATERIAL).
- * result: 위원회·TARGET 일 때만, PASSED|REJECTED(빈 값이면 결과 지움), 개최일 필수(plan 개최일 또는 meeting_date — 미정·없음은 400 MEETING_DATE_REQUIRED), 의안번호는 이사회 의결과 같은 검사
- * (30자·제어문자 400·개인정보 422), 날짜가 plan 과 다르면 plan 개정도 같은 트랜잭션에서 더한다. done: TARGET·필수 구획이 모두 끝났을 때만(아니면 409 SECTIONS_OPEN), DONE_SRC=NEXT.
+ * result: 위원회·TARGET 일 때만, PASSED|REJECTED(빈 값이면 결과 지움), 날짜를 받지 않는다(사용자 12-05 — 개최일은 구획 1 plan 에만 있고 결과 저장은 plan 을 덮어쓰지 않는다),
+ * 의안번호는 이사회 의결과 같은 검사(30자·제어문자 400·개인정보 422). done: TARGET·필수 구획이 모두 끝났을 때만(아니면 409 SECTIONS_OPEN), DONE_SRC=NEXT.
  * 상세 응답용 {@link #stagesView} 는 이름만 싣고 사번은 싣지 않는다(security L3).
  *
  * [단계 3a] 5·6·7단계(재무·사업 위원회·이사회) 개최 여부 고르기(NEXT 143 단계 3a, 079 BID_PREP_STAGE). 한 줄 = 그 단계의 완전한 현재 모습 한 개정(추가 전용).
@@ -61,11 +62,12 @@ public class PrepStageService {
     private final PrepMapper preps;
     private final PrepMeetingDates meetings;
     private final PrepAudit audit;
+    private final PrepCmtMapper sheets;   // 091 위원회 승인안(읽기만 — 쓰기는 PrepCmtSheetService)
 
     public PrepStageService(PrepWriteGate gate, PrepStageMapper stages, PrepBoardMapper boardMarks, PrepMapper preps,
-                            PrepMeetingDates meetings, PrepAudit audit) {
+                            PrepMeetingDates meetings, PrepAudit audit, PrepCmtMapper sheets) {
         this.gate = gate; this.stages = stages; this.boardMarks = boardMarks; this.preps = preps;
-        this.meetings = meetings; this.audit = audit;
+        this.meetings = meetings; this.audit = audit; this.sheets = sheets;
     }
 
     /** 감사 TASK_CD(ST_ + 단계) — 컨트롤러용. 세 단계가 아니면 null(원문을 저장하지 않는다). */
@@ -97,8 +99,8 @@ public class PrepStageService {
         PrepWriteGate.requireHoldChangeAllowed(step, g.state, PrepSteps.H_NON_TARGET.equals(to) || PrepSteps.H_NON_TARGET.equals(from.cd));
         boolean doneMarked = cur != null ? cur.getDoneYn() == 1 : from.legacyDone;
         if (PrepSteps.H_NON_TARGET.equals(to)) { requireNoRecordsForNonTarget(bidCaseId, step, cur); }
-        if (PrepSteps.H_UNKNOWN.equals(to) && (doneMarked || hasRecord(cur))) {
-            throw coded(409, "HAS_RECORDS", "결과·자료 확인·완료 기록이 있어 '아직 모름'으로 되돌릴 수 없습니다.");
+        if (PrepSteps.H_UNKNOWN.equals(to) && (doneMarked || hasRecord(cur) || hasSheets(bidCaseId, step))) {
+            throw coded(409, "HAS_RECORDS", "결과·승인안·자료 확인·완료 기록이 있어 '아직 모름'으로 되돌릴 수 없습니다.");
         }
         PrepStage n = new PrepStage();   // 기준(현재 개정 또는 추정값)의 구획 기록을 그대로 이어받는다 — 이번 개정은 개최 여부만 바꾼다
         n.setBidCaseId(bidCaseId); n.setStepCd(step); n.setRevNo(curRev + 1); n.setChangeCd(CHANGE_HOLD); n.setHoldCd(to);
@@ -155,7 +157,10 @@ public class PrepStageService {
         return outWithStage(bidCaseId, step, true, n, g, n.getRevNo());
     }
 
-    /** PUT …/stages/{FIN_COMMITTEE|BIZ_COMMITTEE}/result — 위원회 결과(빈 값이면 지움). 날짜가 plan 과 다르면 plan 개정도 같은 트랜잭션에서. */
+    /**
+     * PUT …/stages/{FIN_COMMITTEE|BIZ_COMMITTEE}/result — 위원회 결과(빈 값이면 지움). 사용자 12-05: 날짜를 받지 않는다 —
+     * 개최일은 구획 1(BID_PREP_PLAN)에만 있고, 결과 저장은 plan 을 덮어쓰지 않는다(meeting_date·plan_base_rev 는 읽지 않는다). 개최일이 미정·없음이어도 저장한다.
+     */
     @Transactional
     public Map<String, Object> result(SysUser me, Actor actor, BoardUiIds.Ui ui, String bidCaseId, String stepRaw, PrepStageIn in) {
         PrepWriteGate.Opened g = gate.open(me, bidCaseId);
@@ -173,39 +178,23 @@ public class PrepStageService {
             if (rawAgenda.indexOf('\n') >= 0 || rawAgenda.indexOf('\r') >= 0) { throw coded(400, "BAD_VALUE", "의안번호에 쓸 수 없는 문자가 있습니다."); }
             agenda = BoardMaterialService.checkedText(rawAgenda, BoardMaterialService.MAX_AGENDA_NO, "의안번호", false);   // 30자·제어문자 400, 개인정보 모양 422(068 이사회와 같은 규칙)
         }
-        String reqDate = clear ? null : PrepPlanService.parseDate(in.getMeetingDate());
         PrepStage cur = stages.selectCurrentOne(bidCaseId, step);
         int curRev = cur == null ? 0 : cur.getRevNo();
         if (curRev != base) { throw stale(); }
-        PrepMeetingDates.Meeting pm = meetings.resolveOne(bidCaseId, step, false);   // BID_PREP 잠금 안 — plan 쓰기도 같은 잠금이라 일반 읽기로 충분
-        if (in.getPlanBaseRev() != null && pm.rev != in.getPlanBaseRev().intValue()) { throw PrepMeetingDates.stale(); }
         PrepSteps.StageIn sin = stageIn(bidCaseId, step, cur, g.marks);
         PrepSteps.Hold from = PrepSteps.hold(sin);
         requireTarget(from);
-        String date = null;
-        if (!clear) {
-            date = reqDate != null ? reqDate : pm.date;   // 미정이면 pm.date 가 null
-            if (date == null) { throw coded(400, "MEETING_DATE_REQUIRED", "개최일을 입력하세요. 개최일이 미정이면 결과를 저장할 수 없습니다."); }
-        }
         String taskCd = "ST_" + step;
-        boolean planChange = !clear && (pm.tbd || !date.equals(pm.date));
         String curRes = cur == null || cur.getResultCd() == null || cur.getResultCd().isEmpty() ? null : cur.getResultCd();
-        boolean sameStage = Objects.equals(curRes, clear ? null : rc) && Objects.equals(cur == null ? null : cur.getAgendaNo(), agenda);
-        if (sameStage && !planChange) {
+        if (Objects.equals(curRes, clear ? null : rc) && Objects.equals(cur == null ? null : cur.getAgendaNo(), agenda)) {
             audit.record(bidCaseId, ACT_SAME, "OK", g.state, taskCd, actor, ui);
             return outWithStage(bidCaseId, step, false, cur, g, curRev);
         }
-        if (planChange) { meetings.append(bidCaseId, step, pm.rev, date, false, pm.date, me, actor, ui); }
-        PrepStage saved = cur;
-        int rev = curRev;
-        if (!sameStage) {
-            PrepStage n = follow(bidCaseId, step, cur, from, CHANGE_RESULT, me, actor, ui);
-            n.setResultCd(clear ? null : rc); n.setAgendaNo(agenda);
-            insert(n);
-            saved = n; rev = n.getRevNo();
-        }
+        PrepStage n = follow(bidCaseId, step, cur, from, CHANGE_RESULT, me, actor, ui);
+        n.setResultCd(clear ? null : rc); n.setAgendaNo(agenda);
+        insert(n);
         audit.record(bidCaseId, ACT_RESULT, "OK", g.state, taskCd, actor, ui);
-        return outWithStage(bidCaseId, step, true, saved, g, rev);
+        return outWithStage(bidCaseId, step, true, n, g, n.getRevNo());
     }
 
     /** POST …/stages/{step}/done — [다음] 완료. TARGET 이고 필수 구획이 모두 끝났을 때만(아니면 409 SECTIONS_OPEN). */
@@ -326,6 +315,9 @@ public class PrepStageService {
             Map<String, Object> rs = new LinkedHashMap<String, Object>();
             rs.put("result_cd", cur == null ? null : cur.getResultCd()); rs.put("agenda_no", cur == null ? null : cur.getAgendaNo());
             m.put("result", rs);
+            String kind = PrepCmtSheet.kindOf(step);   // 사용자 12-05 — 구획 2 승인안(지운 세트 제외, 이름만·사번 없음)
+            m.put("sheet_kind", kind);
+            m.put("sheets", PrepCmtSheet.view(kind, sheets.selectCurrentSets(bid, step), sheets.selectCurrentRows(bid, step), sheets.selectMemos(bid, step)));
         }
         m.put("can_edit", canEdit);
         String[] block = PrepSteps.H_NON_TARGET.equals(h.cd) ? null : nonTargetBlock(bid, step, cur);
@@ -530,6 +522,45 @@ public class PrepStageService {
         return m;
     }
 
+    // ---- 사용자 12-05: 위원회 승인안(091) — PrepCmtSheetService 가 관문(gate.open) 뒤 같은 트랜잭션에서 부른다.
+    //      public 으로 둔다: 다른 빈이 프록시를 거쳐 부르므로 package-private 이면 프록시 필드가 비어 NPE 위험.
+
+    /** 승인안 쓰기 전제 — 그 단계 개최 여부가 TARGET(아니면 409 STAGE_NON_TARGET / HOLD_UNKNOWN). */
+    public void requireCmtTarget(String bid, String step, Map<String, String> marks) {
+        PrepStage cur = stages.selectCurrentOne(bid, step);
+        requireTarget(PrepSteps.hold(stageIn(bid, step, cur, marks)));
+    }
+
+    /**
+     * 승인안 생성 전제(qa P3-2, 팀 결정 12-05) — 그 위원회의 구획 1 개최일자가 저장돼 있어야 한다(날짜 또는 '미정' plan).
+     * 화면은 개최일자를 저장하기 전에는 구획 2 를 숨기므로, API 로 먼저 만든 보이지 않는 승인안이 대상 아님·아직 모름 전환을 막지 않게 한다.
+     * 없으면 409 PLAN_REQUIRED. 호출자가 BID_PREP 잠금 안에서 부른다.
+     */
+    public void requireCmtPlan(String bid, String step) {
+        PrepMeetingDates.Meeting mt = meetings.resolveOne(bid, step, false);
+        if (mt.date == null && !mt.tbd) {
+            throw coded(409, "PLAN_REQUIRED", "먼저 개최일자(날짜 또는 미정)를 저장한 뒤 승인안을 만드세요.");
+        }
+    }
+
+    /** 승인안 쓰기 뒤 그 단계의 상세 모습(stage). 관문을 지났으니 can_edit=true. 사번 없음. */
+    public Map<String, Object> stageAfterWrite(String bid, String step, Map<String, String> marks) {
+        PrepMeetingDates.Meeting mt = meetings.resolve(Collections.singletonList(bid)).get(bid).get(step);
+        return stageView(bid, step, stages.selectCurrentOne(bid, step), marks, mt, true);
+    }
+
+    /**
+     * 현황판 칸 저장(PrepBoardService)용 — 위원회 단계에 지우지 않은 승인안이 있는가(security 12-05: 추정 TARGET 에서 만든 승인안을
+     * 현황판 칸 NA·미표시로 우회해 대상 아님으로 만드는 것을 막는다). 위원회가 아니면 false. 호출자가 BID_PREP 잠금 안에서 부른다.
+     */
+    public boolean hasLiveSheets(String bid, String step) {
+        return hasSheets(bid, step);
+    }
+
+    private boolean hasSheets(String bid, String step) {
+        return PrepCmtSheet.kindOf(step) != null && PrepCmtSheet.liveCount(sheets.selectCurrentSets(bid, step)) > 0;
+    }
+
     private static boolean hasRecord(PrepStage r) {
         return r != null && (hasResult(r) || r.getMatId() != null);
     }
@@ -560,6 +591,8 @@ public class PrepStageService {
             }
         } else if (hasResult(cur)) {
             return new String[]{"COMMITTEE_RESULT_SET", "위원회 결과가 등록되어 대상 아님으로 바꿀 수 없습니다."};
+        } else if (hasSheets(bid, step)) {   // 사용자 12-05 — 승인안이 있으면 대상 아님으로 숨기지 않는다
+            return new String[]{"SHEETS_EXIST", "승인안이 있어 대상 아님으로 바꿀 수 없습니다. 승인안을 삭제한 뒤 바꾸세요."};
         }
         return null;
     }
@@ -584,6 +617,11 @@ public class PrepStageService {
             Map<String, PrepSteps.Task> tasks = new HashMap<String, PrepSteps.Task>();
             tasks.put("T5", new PrepSteps.Task("REQUIRED", preps.countBoardConfirmed(bid) > 0 ? "DONE" : "TODO"));
             in.tasks = tasks;
+        }
+        String kind = PrepCmtSheet.kindOf(step);   // 사용자 12-05 — 승인안 완료 판정 입력 + 옛 완료 유지 판정(한 번이라도 만들었는가, 지운 것 포함)
+        if (kind != null) {
+            in.sheetReady = PrepCmtSheet.ready(kind, sheets.selectCurrentRows(bid, step));
+            in.sheetEver = !sheets.selectCurrentSets(bid, step).isEmpty();
         }
         return in;
     }

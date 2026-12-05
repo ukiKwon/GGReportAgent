@@ -106,6 +106,10 @@ public class BoardWriteLimitFilter implements Filter {
      */
     private static final Pattern STAGES = Pattern.compile(
             "(?:^|/)bidcases/+[^/]+/+prep/+stages/+[^/]+(?:/+approval|/+hold|/+mat-check|/+result|/+done)?/*$", Pattern.CASE_INSENSITIVE);
+    /** POST·PUT …/stages/{step}/sheets(/{no}(/delete|/memos)) — 위원회 승인안(091). 행 50개 × 글 칸이라 64KB. STAGES 에 안 맞으면 상한 없이 통과하므로 따로 둔다. */
+    static final long SHEET_MAX = 64L * 1024;
+    private static final Pattern SHEETS = Pattern.compile(
+            "(?:^|/)bidcases/+[^/]+/+prep/+stages/+[^/]+/+sheets(?:/+[^/]+(?:/+(?:delete|memos))?)?/*$", Pattern.CASE_INSENSITIVE);
 
     private final AccessLogService accessLog;
     private final int maxMb;
@@ -164,6 +168,7 @@ public class BoardWriteLimitFilter implements Filter {
                 : SUBMIT_DOC.matcher(path).find() ? SUBMIT_DOC_MAX   // post 또는 put(위에서 그 밖의 메서드는 통과)
                 : put && FORM_DRAFT.matcher(path).find() ? FORM_DRAFT_MAX
                 : put && MENU_ORDER.matcher(path).find() ? COPY_MAX
+                : (put || post) && SHEETS.matcher(path).find() ? SHEET_MAX
                 : (put || post) && STAGES.matcher(path).find() ? COPY_MAX
                 : put && SAVE.matcher(path).find() ? SAVE_MAX : -1;
         long len = req.getContentLengthLong();

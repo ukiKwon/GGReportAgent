@@ -237,7 +237,7 @@ public class PrepStepsTest {
         assertEquals("TARGET", PrepSteps.hold(x).cd);
         assertEquals("DONE", PrepSteps.state(x));
         assertEquals(false, PrepSteps.doneStale(x));
-        assertEquals(false, PrepSteps.sections(x).get("RESULT"));   // 구획은 비어 있어도 완료가 유지된다
+        assertEquals(false, PrepSteps.sections(x).get("SHEET"));   // 구획은 비어 있어도 완료가 유지된다
     }
 
     @Test
@@ -251,19 +251,51 @@ public class PrepStepsTest {
     }
 
     @Test
-    public void 새_완료는_필수_구획이_모두_끝나야_DONE_되돌리면_OPEN과_done_stale() {
-        PrepSteps.StageIn x = in("FIN_COMMITTEE", marks(), tasks());
-        com.kbstar.kgi.ggreport.web.domain.PrepStage r = rev("TARGET", 1, "NEXT");
-        x.rev = r;
-        assertEquals("OPEN", PrepSteps.state(x));            // 날짜·결과 없음
-        assertEquals(true, PrepSteps.doneStale(x));
-        x.planTbd = true;                                    // 미정도 개최일자 구획은 끝난 것
-        r.setResultCd("PASSED");
-        assertEquals("DONE", PrepSteps.state(x));
-        assertEquals(false, PrepSteps.doneStale(x));
-        r.setResultCd(null);                                 // 결과를 지우면 다시 열림
-        assertEquals("OPEN", PrepSteps.state(x));
-        assertEquals(true, PrepSteps.doneStale(x));
+    public void 위원회_완료는_개최일_미정_아님과_승인안_결과는_선택() {   // 사용자 12-05 — 두 위원회 같은 규칙
+        for (String s : new String[]{"FIN_COMMITTEE", "BIZ_COMMITTEE"}) {
+            PrepSteps.StageIn x = in(s, marks(), tasks());
+            com.kbstar.kgi.ggreport.web.domain.PrepStage r = rev("TARGET", 1, "NEXT");
+            x.rev = r;
+            assertEquals(s, Arrays.asList("DATE", "SHEET"), new java.util.ArrayList<String>(PrepSteps.sections(x).keySet()));
+            assertEquals(s, "OPEN", PrepSteps.state(x));
+            assertEquals(s, true, PrepSteps.doneStale(x));
+            x.planTbd = true; x.sheetReady = true; x.sheetEver = true;
+            assertEquals(s + " 미정은 개최일로 치지 않는다", "OPEN", PrepSteps.state(x));
+            x.planTbd = false; x.planDate = "2027-03-10";
+            assertEquals(s + " 결과 없이도 완료", "DONE", PrepSteps.state(x));
+            assertEquals(s, false, PrepSteps.doneStale(x));
+            x.sheetReady = false;   // 승인안을 만들었다가 지움(sheetEver 는 true 그대로) — 옛 기준 완료 유지에 해당하지 않는다
+            r.setResultCd("PASSED");
+            assertEquals(s + " 결과는 완료 조건이 아니다", "OPEN", PrepSteps.state(x));
+            assertEquals(s, true, PrepSteps.doneStale(x));
+        }
+    }
+
+    @Test
+    public void 위원회_옛_완료_유지는_승인안을_만든_적이_없고_옛_기준을_만족할_때만() {   // 팀 결정 12-05·security 3번
+        for (String s : new String[]{"FIN_COMMITTEE", "BIZ_COMMITTEE"}) {
+            PrepSteps.StageIn x = in(s, marks(), tasks());
+            com.kbstar.kgi.ggreport.web.domain.PrepStage r = rev("TARGET", 1, "NEXT");   // 옛 규칙(개최일 + 결과)으로 [다음]을 누른 건
+            r.setResultCd("PASSED");
+            x.rev = r;
+            x.planDate = "2027-03-10";
+            assertEquals(s + " 승인안 없이도 옛 완료 유지", "DONE", PrepSteps.state(x));
+            assertEquals(s, false, PrepSteps.doneStale(x));
+            assertEquals(s + " 새 구획은 여전히 열려 있다", false, PrepSteps.sections(x).get("SHEET"));
+            x.planDate = null; x.planTbd = true;
+            assertEquals(s + " 옛 기준은 미정도 개최일로 쳤다", "DONE", PrepSteps.state(x));
+            r.setResultCd(null);
+            assertEquals(s + " 옛 기준도 못 채우면 열림", "OPEN", PrepSteps.state(x));
+            assertEquals(s, true, PrepSteps.doneStale(x));
+            r.setResultCd("REJECTED");
+            x.sheetEver = true;   // 승인안을 한 번이라도 만들면 새 규칙만
+            assertEquals(s + " 승인안을 만든 뒤에는 새 규칙", "OPEN", PrepSteps.state(x));
+            assertEquals(s, true, PrepSteps.doneStale(x));
+            x.sheetEver = false;
+            r.setDoneYn(0);   // 완료 표시가 없으면 옛 기준을 채워도 완료가 아니다
+            assertEquals(s, "OPEN", PrepSteps.state(x));
+            assertEquals(s, false, PrepSteps.doneStale(x));
+        }
     }
 
     @Test

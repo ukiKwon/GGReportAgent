@@ -21,17 +21,18 @@ test('stageKind·stageOf·meetingName: 세 단계만, id로 가른다', function
   assert.deepStrictEqual(pt.COMMITTEE_FILES.FIN_COMMITTEE, { doc: 'FIN_DOC', res: 'FIN_RES' });
 });
 
-test('stageOpenSecs: 이사회 1→2, 2→3·4·5, 5→6 / 위원회 1→3·5', function () {
+test('stageOpenSecs: 이사회 1→2, 2→3·4·5, 5→6 / 위원회 1→2·3·4(미정 저장도 연다)', function () {
   const B = function (o) { return pt.stageOpenSecs('BOARD', Object.assign({ date: false, mat_check: false, result: false, cells: false }, o)); };
   assert.deepStrictEqual(B({}), { date: true, doc: false, add: false, script: false, result: false, marks: false });
   assert.deepStrictEqual(B({ date: true }), { date: true, doc: true, add: false, script: false, result: false, marks: false });
   assert.deepStrictEqual(B({ date: true, mat_check: true }), { date: true, doc: true, add: true, script: true, result: true, marks: false });
   assert.strictEqual(B({ date: true, mat_check: true, result: true }).marks, true);
   assert.strictEqual(B({ result: true }).doc, true, '뒤 구획이 끝나 있으면 앞 구획을 닫지 않는다');
-  const C = function (o) { return pt.stageOpenSecs('COMMITTEE', Object.assign({ date: false, result: false }, o)); };
-  assert.deepStrictEqual(C({}), { date: true, doc: false, add: false, script: false, result: false, marks: false });
-  assert.deepStrictEqual(C({ date: true }), { date: true, doc: false, add: true, script: false, result: true, marks: false });
-  assert.strictEqual(C({ result: true }).result, true);
+  const C = function (o, mt) { return pt.stageOpenSecs('COMMITTEE', Object.assign({ date: false, sheet: false }, o), mt); };
+  assert.deepStrictEqual(C({}), { date: true, sheet: false, add: false, result: false });
+  assert.deepStrictEqual(C({ date: true }), { date: true, sheet: true, add: true, result: true });
+  assert.strictEqual(C({}, { date: null, tbd: true }).sheet, true, '개최일자를 미정으로 저장해도 승인안은 연다(구획 1은 끝나지 않음)');
+  assert.strictEqual(C({ sheet: true }).result, true, '뒤 구획이 끝나 있으면 닫지 않는다');
   assert.strictEqual(pt.stageOpenSecs('BOARD', null).date, true);
 });
 
@@ -44,6 +45,7 @@ test('holdLocks: 서버 block 코드·확인 필요 막힘 추정·이사회 건
   assert.strictEqual(pt.holdLocks('BOARD', b({ mat_check: { material_id: 5 } }), v).UNKNOWN, G.noUnknown);
   assert.strictEqual(pt.holdLocks('COMMITTEE', b({ result: { result_cd: 'PASSED' }, block_non_target: 'COMMITTEE_RESULT_SET' }), v).NON_TARGET, G.block.COMMITTEE_RESULT_SET);
   assert.strictEqual(pt.holdLocks('COMMITTEE', b({ done: true }), v).UNKNOWN, G.noUnknown);
+  assert.strictEqual(pt.holdLocks('COMMITTEE', b({ sheets: [{ set_no: 1 }] }), v).UNKNOWN, G.noUnknown, '승인안이 있으면 확인 필요로 못 돌린다');
   assert.strictEqual(pt.holdLocks('BOARD', b(), { state_cd: 'APPROVAL_PENDING' }).NON_TARGET, G.planLocked);
   const nt = pt.holdLocks('BOARD', b({ hold_cd: 'NON_TARGET' }), { state_cd: 'WRITING' });
   assert.deepStrictEqual([nt.TARGET, nt.UNKNOWN, nt.NON_TARGET], [G.planLocked, G.planLocked, '']);

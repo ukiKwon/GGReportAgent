@@ -615,6 +615,13 @@ public class PrepBoardService {
         String curMark = cur == null ? NONE : cur.getMarkCd();
         boolean same = curMark.equals(mark);
         PrepBoardCheck saved = cur;
+        if (!same && (NA.equals(mark) || NONE.equals(mark))
+                && (PrepSteps.FIN_COMMITTEE.equals(col.cd) || PrepSteps.BIZ_COMMITTEE.equals(col.cd))
+                && stageSvc.hasLiveSheets(bidCaseId, col.cd)) {
+            // security 12-05 — 단계 개정이 없으면 개최 여부를 이 칸으로 추정한다(PrepSteps.hold). 승인안이 있는데 칸을 대상 아님·미표시로 바꾸면
+            // 단계 hold 끝점의 SHEETS_EXIST·HAS_RECORDS 검사를 거치지 않고 대상 아님·아직 모름이 되므로 여기서도 막는다(건 잠금 뒤).
+            throw coded(409, "SHEETS_EXIST", "승인안이 있어 대상 아님·시작 전으로 바꿀 수 없습니다. 승인안을 삭제한 뒤 바꾸세요.");
+        }
         if (!same && stageCol) {
             requireReopenAllowed(inst, bidCaseId, col.cd, mark);
         }

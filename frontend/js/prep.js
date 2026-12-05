@@ -1103,7 +1103,7 @@
   // ════════════════════════════════════════════════════════════════
   // 아래는 DOM 배선 — mount()가 불릴 때만 실행된다(노드 테스트 대상 아님).
   // ════════════════════════════════════════════════════════════════
-  function freshSt() { return { open: {}, busy: {}, err: {}, res: {} }; }   // 5·6·7단계 화면 상태: 연 구획 기억(건|구획)·저장 중·오류·고르는 중인 의결 결과
+  function freshSt() { return { open: {}, busy: {}, err: {}, res: {}, sh: {}, memo: {} }; }   // 5·6·7단계 화면 상태: 연 구획 기억(건|구획)·저장 중·오류·고르는 중인 의결 결과·위원회 승인안 초안(sh)·쓰던 메모(memo)
   function freshState() {
     return { who: '', tab: 'active', query: '', selected: '', rows: [], listState: 'loading', detail: null,
              modal: null, confirm: null, showVoid: false, uploading: false, busy: false,
@@ -1725,12 +1725,15 @@
     S.nextAsk = false; S.nextBusy = false; S.askKind = '';
     const box = el('pp-modal'); box.style.display = 'none'; box.innerHTML = '';
   }
-  // 쓰기 한 번. op: hold·date·mat·result. o: { kind, refocus, refocusBusy, refocusErr, done(res), live(res), onFail(code) }
+  // 쓰기 한 번. op: hold·date·mat·result, 위원회 승인안 'sheet:<sid>'·'sheetDel:<sid>'·'memo:<sid>'(항목마다 저장 중·오류를 가른다 — 문구는 ':' 앞으로 고른다).
+  // o: { kind, refocus, refocusBusy, refocusErr, done(res), live(res), onFail(code) } — refocus는 함수(res)도, refocusErr는 함수(오류 detail)도 받는다.
+  function rfc(x, arg) { return typeof x === 'function' ? x(arg) : x; }
   function stageCall(op, key, method, url, body, via, o) {
     if (!S.selected || S.st.busy[key] || S.busy) return;
-    const id = S.selected, s0 = S, Gs = root.preptask.T.stg;
+    const id = S.selected, s0 = S, Gs = root.preptask.T.stg, plain = typeof o.refocus === 'string' ? o.refocus : '';
+    const n0 = stageNow(), ectx = n0 ? { kind: n0.kind, sk: n0.kind === 'COMMITTEE' ? n0.pt.sheetKind(n0.s, n0.st) : '' } : null;   // 위원회 전용 오류 문구용(요청 시점 단계)
     S.st.busy[key] = op; S.st.err[key] = null;
-    S.refocus = o.refocusBusy || o.refocus || '';
+    S.refocus = o.refocusBusy || plain;
     paintCase();   // 그 컨트롤이 aria-disabled로 잠기고 '저장 중…'이 옆에 뜬다
     req(method, url, body, via).then(function (res) {
       if (s0 !== S || S.selected !== id) return;
@@ -1738,17 +1741,17 @@
       invalidateCache();
       if (o.done) o.done(res);
       S.live = res && res.saved === false ? Gs.live.same : (o.live ? o.live(res) : '');
-      S.refocus = o.refocus || '';
+      S.refocus = rfc(o.refocus, res) || '';
       refreshStages(id);
     }).catch(function (e) {
       if (s0 !== S || S.selected !== id) return;
       delete S.st.busy[key];
       if (e && e.status === 401) { paintGate({ text: T.login }); return; }
-      const code = e && e.detail && typeof e.detail === 'object' ? str(e.detail.code) : '';
-      S.st.err[key] = { op: op, text: root.preptask.stageErrText(op, e && e.status, code, e && e.detail) };
+      const det = e && e.detail && typeof e.detail === 'object' ? e.detail : {}, code = str(det.code);
+      S.st.err[key] = { op: op, text: root.preptask.stageErrText(String(op).split(':')[0], e && e.status, code, e && e.detail, ectx), field: str(det.field), row: Number(det.row) || 0 };
       if (o.onFail) o.onFail(code);
-      S.refocus = o.refocusErr || o.refocus || '';
-      if (e && e.status === 409) refreshStages(id); else paintCase();
+      S.refocus = rfc(o.refocusErr, det) || plain;
+      if (e && (e.status === 409 || (e.status === 404 && code === 'SHEET_NOT_FOUND'))) refreshStages(id); else paintCase();
     });
   }
   // 3값 선택: 고르는 즉시 저장. 비대상으로 바꿀 때만 확인 창(C1)을 한 번 거친다(J12).
@@ -1786,13 +1789,13 @@
     if (!n) return;
     const dEl = el('ts-st-date'), tEl = el('ts-st-tbd');
     const tbd = !!(tEl && tEl.checked), date = str(dEl && dEl.value).trim();
-    const Gs = n.pt.T.stg;
+    const Gs = n.pt.T.stg, sk = n.kind === 'BOARD' ? '' : n.pt.sheetKind(n.s, n.st), mt0 = n.st.meeting || {};
     if (!tbd && !date) { S.st.err[n.s.cd] = { op: 'date', text: Gs.date.needInput }; S.refocus = '#ts-st-date'; paintCase(); return; }
-    const was = !!(n.st.sections && n.st.sections.date === true), nextKey = n.kind === 'BOARD' ? 'doc' : 'result';
+    const was = !!(n.st.sections && n.st.sections.date === true) || (n.kind !== 'BOARD' && !!(mt0.tbd || mt0.date)), nextKey = n.kind === 'BOARD' ? 'doc' : 'sheet';
     stageCall('date', n.s.cd, 'PUT', base(S.selected) + '/plan-dates/' + encodeURIComponent(n.s.cd), { plan_date: tbd ? null : date, tbd: tbd, base_rev: Number(n.st.meeting && n.st.meeting.rev) || 0 }, ui('prep_detail', 'plan_set'),
       { refocus: '#ts-acc-h-' + (was ? 'date' : nextKey), refocusErr: '#ts-st-date',
         done: function () { dropBoardDraft(); if (n.kind === 'BOARD') S.mat = null; },   // 이사회 자료의 날짜 사본도 바뀐다 — 다시 읽는다
-        live: function () { return was ? Gs.live.dateOnly : Gs.live.date(n.pt.secFull(n.kind, n.meet, nextKey)); } });
+        live: function () { return was ? Gs.live.dateOnly : Gs.live.date(n.pt.secFull(n.kind, n.meet, nextKey, sk)); } });
   }
   function onStageMat() {   // 이사회 구획 2 [확인] — 해당 없음 단추는 없다(규칙집)
     const n = stageNow(), b = n && n.kind === 'BOARD' ? stepBoard() : null;
@@ -1801,19 +1804,17 @@
       { refocus: '#ts-acc-h-result', refocusErr: '#ts-mat-ok', onFail: function (code) { if (code === 'BAD_MATERIAL' || code === 'STALE_MATERIAL') S.mat = null; },
         live: function () { return n.pt.T.stg.live.mat(b.snapNo); } });
   }
-  function onStageResult(clear) {   // 위원회 결과 등록·지우기
+  function onStageResult(clear) {   // 위원회 개최 결과 확인(선택) 등록·지우기 — 날짜는 보내지 않는다(사용자 12-05: 개최일은 구획 1이 정본)
     const n = stageNow();
     if (!n || n.kind !== 'COMMITTEE') return;
-    const Gs = n.pt.T.stg, key = n.s.cd, rev = Number(n.st.rev) || 0, planRev = Number(n.st.meeting && n.st.meeting.rev) || 0;
+    const Gs = n.pt.T.stg, key = n.s.cd, rev = Number(n.st.rev) || 0;
     let body;
-    if (clear) body = { result_cd: '', base_rev: rev, plan_base_rev: planRev };   // 의안번호는 보내지 않는다(400 AGENDA_NO_NOT_ALLOWED 방지)
+    if (clear) body = { result_cd: '', base_rev: rev };   // 의안번호는 보내지 않는다(400 AGENDA_NO_NOT_ALLOWED 방지)
     else {
       const picked = document.querySelector('input[name="ts-cm-res"]:checked');
       const rc = picked ? str(picked.value) : str(S.st.res[key]);
-      const date = str(el('ts-cm-date') && el('ts-cm-date').value).trim();
       if (!rc) { S.st.err[key] = { op: 'result', text: Gs.cm.resNeed }; S.refocus = '#ts-cm-res-PASSED'; paintCase(); return; }
-      if (!date) { S.st.err[key] = { op: 'result', text: Gs.cm.dateNeed }; S.refocus = '#ts-cm-date'; paintCase(); return; }
-      body = { result_cd: rc, agenda_no: str(el('ts-cm-agenda') && el('ts-cm-agenda').value).trim(), meeting_date: date, base_rev: rev, plan_base_rev: planRev };
+      body = { result_cd: rc, agenda_no: str(el('ts-cm-agenda') && el('ts-cm-agenda').value).trim(), base_rev: rev };
     }
     stageCall('result', key, 'PUT', base(S.selected) + '/stages/' + encodeURIComponent(key) + '/result', body, ui('prep_detail', 'result_save'),
       { refocus: '#ts-acc-h-result', done: function () { delete S.st.res[key]; dropBoardDraft(); },
@@ -1843,7 +1844,7 @@
       if (!S.nextAsk) return;
       if (e && e.status === 401) { closeAskBox(); paintGate({ text: T.login }); return; }
       const code = e && e.detail && typeof e.detail === 'object' ? str(e.detail.code) : '';
-      const text = n.pt.stageErrText('done', e && e.status, code, e && e.detail);
+      const text = n.pt.stageErrText('done', e && e.status, code, e && e.detail, { kind: n.kind, sk: n.kind === 'COMMITTEE' ? n.pt.sheetKind(n.s, n.st) : '' });
       if ((e && e.status === 403) || (e && e.status === 409 && ['STALE_STAGE', 'STATE_CHANGED', 'CASE_CLOSED', 'STAGE_NON_TARGET', 'HOLD_UNKNOWN'].indexOf(code) >= 0)) {   // 403도 창에 가두지 않고 본문 오류로 보인다
         closeAskBox();
         S.st.err[n.s.cd] = { op: 'done', text: text };
@@ -1864,11 +1865,169 @@
     S.refocus = '#ts-acc-h-' + sec;
     paintCase();
   }
-  function syncTbd() {   // '미정'을 체크하면 날짜 칸을 비우고 끈다(J7) — 고치다 만 값을 되살린 뒤에도 같은 모양
-    const t = el('ts-st-tbd'), d = el('ts-st-date');
+  function syncTbd() {   // '미정'을 체크하면 날짜 칸을 비우고 끈다(J7) — 고치다 만 값을 되살린 뒤에도 같은 모양. 위원회 [달력]도 같이 끈다.
+    const t = el('ts-st-tbd'), d = el('ts-st-date'), c = el('ts-st-cal');
     if (!t || !d) return;
     if (t.checked) d.value = '';
     d.disabled = t.checked;
+    if (c) c.disabled = t.checked;
+  }
+  // 위원회 구획 1 [달력] — 브라우저 날짜 고르기 창(input.showPicker). 지원하지 않거나 막히면 칸으로 커서만 옮긴다(외부 라이브러리 없음).
+  function onStageCal() {
+    const d = el('ts-st-date');
+    if (!d || d.disabled) return;
+    d.focus();
+    try { if (typeof d.showPicker === 'function') d.showPicker(); } catch (e) { /* 그대로 직접 입력 */ }
+  }
+
+  // ── 위원회 구획 2 승인안(사용자 12-05) — POST·PUT …/stages/{단계}/sheets[/{set_no}], …/delete, …/memos. 버튼 id sheet_save·sheet_del·sheet_memo_add.
+  // 저장 전 고친 값(초안)은 S.st.sh[단계] = { d: { sid: { name, rows } }, order: [새 항목 sid…], seq, rv: { sid: 초안을 만든 시점의 항목 rev } }에만 둔다(화면 메모리 — 건을 떠나면 resetSteps가 비운다).
+  // rv는 초안 객체 밖에 둔다(sheetDirty가 초안과 서버 값을 통째로 비교하므로). [저장]의 base_rev는 rv — 그사이 남이 저장하고 목록을 다시 받아도 409 STALE_SHEET가 난다(qa 12-05 P2-1).
+  // 쓰는 중에는 다시 그리지 않는다(커서 유지) — 제안금리·저장 상태·제목만 그 자리에서 textContent로 고친다. 항목 삭제 확인은 dlg.confirm.
+  function shUi(key) {
+    const all = S.st.sh || (S.st.sh = {});
+    return all[key] || (all[key] = { d: {}, order: [], seq: 0 });
+  }
+  function shNow() { const n = stageNow(); return n && n.kind === 'COMMITTEE' ? n : null; }
+  function shSet(n, sid) { return (Array.isArray(n.st.sheets) ? n.st.sheets : []).filter(function (x) { return x && String(x.set_no) === sid; })[0] || null; }
+  function shSid(t) { const v = str(t.getAttribute('data-sid')); return /^n?\d+$/.test(v) ? v : ''; }
+  function shDraft(n, sid) {   // 그 항목의 초안 — 없으면 서버 값으로 만든다
+    const u = shUi(n.s.cd);
+    if (u.d[sid]) return u.d[sid];
+    const set = shSet(n, sid);
+    if (!set) return null;
+    (u.rv || (u.rv = {}))[sid] = Number(set.rev) || 0;   // 초안이 처음 본 rev
+    return (u.d[sid] = n.pt.sheetDraftOf(n.pt.sheetKind(n.s, n.st), set));
+  }
+  function shDrop(key, sid) { const u = shUi(key); delete u.d[sid]; if (u.rv) delete u.rv[sid]; u.order = u.order.filter(function (x) { return x !== sid; }); }
+  function shErrOf(key, sid) { const e = S.st.err[key]; return !!e && ['sheet:', 'sheetDel:', 'memo:'].some(function (p) { return e.op === p + sid; }); }
+  function shFail(n, op, sid, field, row, text, sel) { S.st.err[n.s.cd] = { op: op + ':' + sid, text: text, field: field || '', row: row || 0 }; S.refocus = sel; paintCase(); }
+  function shFieldSel(sid, field, row) {
+    if (field === 'set_name') return '#ts-sh-' + sid + '-nm';
+    if (field === 'text') return '#ts-sh-' + sid + '-memo';
+    return row > 0 && /^[a-z0-9_]+$/.test(field) ? '#ts-sh-' + sid + '-r' + (row - 1) + '-' + field : '#ts-sh-' + sid + '-h';
+  }
+  function shPrevSel(t) {   // 항목을 지운 뒤 커서: 앞 항목 제목, 없으면 [항목 추가]
+    const sec = t.closest ? t.closest('.ts-rset') : null, prev = sec && sec.previousElementSibling;
+    const h = prev && prev.classList.contains('ts-rset') ? prev.querySelector('h5[id]') : null;
+    return h ? '#' + h.id : '[data-act="sh-add"]';
+  }
+  function onSheetInput(t) {
+    const n = shNow(), sid = shSid(t), f = str(t.getAttribute('data-sh'));
+    if (!n || !sid) return;
+    const key = n.s.cd;
+    if (f === 'memo') { (S.st.memo || (S.st.memo = {}))[key + '|' + sid] = t.value; return; }
+    const d = shDraft(n, sid), pt = n.pt, sk = pt.sheetKind(n.s, n.st);
+    if (!d) return;
+    if (f === 'set_name') {
+      d.name = t.value;
+      const tt = document.querySelector('#ts-sh-' + sid + '-h .ts-rset-t'), ti = pt.sheetTitle(sk, d.name);
+      if (tt) { tt.textContent = ti.text; tt.classList.toggle('is-blank', ti.blank); }
+    } else {
+      const j = Number(t.getAttribute('data-row')), r = d.rows[j];
+      if (!r || !Object.prototype.hasOwnProperty.call(r, f)) return;
+      r[f] = t.value;
+      if (f === 'base_rate' || f === 'add_rate') {
+        const o = el('ts-sh-' + sid + '-r' + j + '-sum'), v = pt.rateSum(r.base_rate, r.add_rate);
+        if (o) { o.textContent = v || '—'; o.classList.toggle('is-none', !v); }
+      }
+    }
+    if (t.getAttribute('aria-invalid') === 'true') t.removeAttribute('aria-invalid');
+    const se = el('ts-sh-' + sid + '-st'), set = shSet(n, sid), dirty = pt.sheetDirty(sk, d, set);
+    if (se) { se.textContent = pt.sheetStatus(set, dirty); se.classList.toggle('is-dirty', dirty); }
+  }
+  function onSheetAdd() {
+    const n = shNow();
+    if (!n) return;
+    const key = n.s.cd, u = shUi(key), pt = n.pt;
+    if ((Array.isArray(n.st.sheets) ? n.st.sheets.length : 0) + u.order.length >= pt.SHEET_MAX_SETS) {
+      S.st.err[key] = { op: 'sh-add', text: pt.T.stg.sh.setsMax }; S.refocus = '[data-act="sh-add"]'; paintCase(); return;
+    }
+    const sid = 'n' + (++u.seq);
+    u.d[sid] = { name: '', rows: [pt.sheetEmptyRow(pt.sheetKind(n.s, n.st))] };
+    u.order.push(sid);
+    if (S.st.err[key] && S.st.err[key].op === 'sh-add') S.st.err[key] = null;
+    S.st.open[key + '|sheet'] = true;
+    S.refocus = '#ts-sh-' + sid + '-nm';
+    paintCase();
+  }
+  function onSheetRow(t, add) {   // 행 추가·삭제는 저장 전 편집(확인 창 없음)
+    const n = shNow(), sid = shSid(t);
+    if (!n || !sid) return;
+    const key = n.s.cd, d = shDraft(n, sid), pt = n.pt, sk = pt.sheetKind(n.s, n.st);
+    if (!d) return;
+    if (shErrOf(key, sid)) S.st.err[key] = null;
+    if (add) {
+      if (d.rows.length >= pt.SHEET_MAX_ROWS) { shFail(n, 'sheet', sid, 'rows', 0, pt.T.stg.sh.fail(sk) + pt.T.stg.sh.rowsMax, '[data-act="sh-row-add"][data-sid="' + sid + '"]'); return; }
+      d.rows.push(pt.sheetEmptyRow(sk));
+      S.refocus = '#ts-sh-' + sid + '-r' + (d.rows.length - 1) + '-kind';
+    } else {
+      const j = Number(t.getAttribute('data-row'));
+      if (!(j >= 0 && j < d.rows.length)) return;
+      d.rows.splice(j, 1);
+      S.refocus = d.rows.length > j ? '[data-act="sh-row-del"][data-sid="' + sid + '"][data-row="' + j + '"]' : '[data-act="sh-row-add"][data-sid="' + sid + '"]';
+    }
+    paintCase();
+  }
+  function onSheetSave(t) {
+    const n = shNow(), sid = shSid(t);
+    if (!n || !sid || S.st.busy[n.s.cd]) return;
+    const pt = n.pt, Gs = pt.T.stg, sk = pt.sheetKind(n.s, n.st), key = n.s.cd, isNew = sid.charAt(0) === 'n', set = isNew ? null : shSet(n, sid);
+    if (!isNew && !set) return;
+    const u = shUi(key), d = u.d[sid] || (set ? pt.sheetDraftOf(sk, set) : null);
+    if (!d) return;
+    const rv0 = u.d[sid] && u.rv && Object.prototype.hasOwnProperty.call(u.rv, sid) ? u.rv[sid] : null;   // 초안이 있으면 초안의 rev, 없으면 지금 목록의 rev
+    const bad = pt.sheetCheck(sk, d);
+    if (bad) { shFail(n, 'sheet', sid, bad.field, bad.row, bad.text, shFieldSel(sid, bad.field, bad.row)); return; }
+    const body = pt.sheetBody(sk, d), url = base(S.selected) + '/stages/' + encodeURIComponent(key) + '/sheets', title = pt.sheetTitle(sk, d.name).text;
+    if (!isNew) body.base_rev = rv0 != null ? rv0 : (Number(set.rev) || 0);
+    stageCall('sheet:' + sid, key, isNew ? 'POST' : 'PUT', isNew ? url : url + '/' + encodeURIComponent(sid), body, ui('prep_detail', 'sheet_save'),
+      { refocusBusy: '[data-act="sh-save"][data-sid="' + sid + '"]',
+        refocus: function (res) { const no = res && /^\d+$/.test(str(res.set_no)) ? str(res.set_no) : sid; return '[data-act="sh-save"][data-sid="' + no + '"]'; },
+        refocusErr: function (det) { return shFieldSel(sid, str(det.field), Number(det.row) || 0); },
+        done: function () { shDrop(key, sid); },
+        onFail: function (code) { if (code === 'STALE_SHEET' || code === 'SHEET_NOT_FOUND') shDrop(key, sid); },   // 서버 값이 바뀌었다 — 초안을 버리고 최신 값을 보인다
+        live: function () { return Gs.sh.live.saved(title); } });
+  }
+  function onSheetDel(t) {
+    const n = shNow(), sid = shSid(t);
+    if (!n || !sid || S.st.busy[n.s.cd]) return;
+    const pt = n.pt, Gs = pt.T.stg, sk = pt.sheetKind(n.s, n.st), key = n.s.cd, bid = S.selected, after = shPrevSel(t);
+    if (sid.charAt(0) === 'n') {   // 저장 전 새 항목은 화면에서만 지운다(서버에 없음 — 확인 창 없음)
+      shDrop(key, sid);
+      if (shErrOf(key, sid)) S.st.err[key] = null;
+      S.refocus = after; paintCase(); return;
+    }
+    const set = shSet(n, sid);
+    if (!set || !root.dlg) return;
+    const title = pt.sheetTitle(sk, set.set_name).text;
+    const ask = root.dlg.confirm;
+    ask.call(root.dlg, { title: Gs.sh.delTitle(sk), text: Gs.sh.delBody(title), go: Gs.sh.delGo, danger: true }).then(function (ok) {   // 공통 확인 창(dlg.js) — 소스 규칙상 confirm 호출 표기를 쓰지 않는다
+      const m = shNow(), cur = m && m.s.cd === key && S.selected === bid ? shSet(m, sid) : null;
+      if (!ok || !cur) return;   // 창을 연 사이 건·단계가 바뀌었거나 이미 지워졌으면 하지 않는다
+      stageCall('sheetDel:' + sid, key, 'POST', base(bid) + '/stages/' + encodeURIComponent(key) + '/sheets/' + encodeURIComponent(sid) + '/delete', { base_rev: Number(cur.rev) || 0 }, ui('prep_detail', 'sheet_del'),
+        { refocusBusy: '[data-act="sh-del"][data-sid="' + sid + '"]', refocus: after, refocusErr: '[data-act="sh-del"][data-sid="' + sid + '"]',
+          done: function () { shDrop(key, sid); }, live: function () { return Gs.sh.live.deleted(title); } });
+    });
+  }
+  function onSheetMemo(t) {   // 메모는 쌓기만(고치기·지우기 없음)
+    const n = shNow(), sid = shSid(t);
+    if (!n || !/^\d+$/.test(sid) || S.st.busy[n.s.cd]) return;
+    const key = n.s.cd, Gs = n.pt.T.stg, mk = key + '|' + sid, ta = el('ts-sh-' + sid + '-memo');
+    const text = str(ta ? ta.value : (S.st.memo || {})[mk]);
+    const bad = n.pt.memoCheck(text);
+    if (bad) { shFail(n, 'memo', sid, 'text', 0, bad, '#ts-sh-' + sid + '-memo'); return; }
+    stageCall('memo:' + sid, key, 'POST', base(S.selected) + '/stages/' + encodeURIComponent(key) + '/sheets/' + encodeURIComponent(sid) + '/memos', { text: text.replace(/\r\n/g, '\n').trim() }, ui('prep_detail', 'sheet_memo_add'),
+      { refocusBusy: '[data-act="sh-memo"][data-sid="' + sid + '"]', refocus: '#ts-sh-' + sid + '-memo', refocusErr: '#ts-sh-' + sid + '-memo',
+        done: function () { if (S.st.memo) delete S.st.memo[mk]; }, live: function () { return Gs.sh.live.memo; } });
+  }
+  function onSheetMemoToggle(t) {   // 이전 메모 펼침 — 다시 그리지 않고 그 자리에서, 기억은 S.st.open
+    const n = stageNow(), sid = shSid(t);
+    if (!n || !sid) return;
+    const open = t.getAttribute('aria-expanded') !== 'true', box = el(str(t.getAttribute('aria-controls')));
+    S.st.open[n.s.cd + '|memo-' + sid] = open;
+    t.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (box) box.hidden = !open;
   }
 
   // [다음] 확인 팝업(사용자 11-25: 단계마다 공통) — [넘어가기]면 다음 단계로, [닫기]·Esc·바깥 클릭이면 그대로.
@@ -3363,6 +3522,14 @@
       case 'stage-mat': if (t.getAttribute('aria-disabled') !== 'true') onStageMat(); return;
       case 'stage-result': if (t.getAttribute('aria-disabled') !== 'true') onStageResult(false); return;
       case 'stage-result-clear': if (t.getAttribute('aria-disabled') !== 'true') onStageResult(true); return;
+      case 'stage-cal': onStageCal(); return;                                    // 위원회 구획 1 [달력]
+      case 'sh-add': onSheetAdd(); return;                                       // 위원회 구획 2 승인안
+      case 'sh-del': if (t.getAttribute('aria-disabled') !== 'true') onSheetDel(t); return;
+      case 'sh-row-add': onSheetRow(t, true); return;
+      case 'sh-row-del': onSheetRow(t, false); return;
+      case 'sh-save': if (t.getAttribute('aria-disabled') !== 'true') onSheetSave(t); return;
+      case 'sh-memo': if (t.getAttribute('aria-disabled') !== 'true') onSheetMemo(t); return;
+      case 'sh-memo-tg': onSheetMemoToggle(t); return;
       case 'sd-import': if (t.getAttribute('aria-disabled') !== 'true' && sdNow()) sdImport(sdNow(), 'MANUAL', t.getAttribute('data-where') || ''); return;
       case 'sd-add': if (t.getAttribute('aria-disabled') !== 'true') sdOpenDlg('add', '', t); return;
       case 'sd-orig': onSdOrig(t); return;
@@ -3399,6 +3566,7 @@
   }
   function onInput(e) {
     const t = e.target;
+    if (t && t.getAttribute && t.getAttribute('data-sh')) { onSheetInput(t); return; }   // 위원회 승인안 칸·메모(초안만 고친다)
     if (!t || !t.id) return;
     if (t.id === 'pp-q') { S.query = t.value; paintList(); }
     else if (t.id === 'pp-open-q' && S.modal) {

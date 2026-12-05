@@ -78,6 +78,11 @@ public final class PrepUiIds {
     public static final Set<String> STAGE_RATE_BUTTONS = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(
             RATE_APPROVED, RATE_NON_TARGET, RATE_UNKNOWN)));
 
+    /** 위원회 승인안(사용자 12-05, 091) — prep_detail/sheet_save(새 승인안·저장)·sheet_del(삭제)·sheet_memo_add(메모). 일반 BUTTONS 에는 넣지 않는다. */
+    public static final String SHEET_SAVE = "sheet_save";
+    public static final String SHEET_DEL = "sheet_del";
+    public static final String SHEET_MEMO_ADD = "sheet_memo_add";
+
     /** 관심 기관 제안 확정(NEXT 140 C2b) 감사용 — 지도 팝업·입찰 공고 현황 팝업(map_popover·bid_notice) + watch_prep 만 유효. 일반 BUTTONS 에는 넣지 않는다. */
     public static final Set<String> WATCH_CONFIRM_SCREENS = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList("map_popover", "bid_notice")));
     public static final String WATCH_CONFIRM_BUTTON = "watch_prep";

@@ -1,0 +1,257 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const pt = require('../js/preptask.js');
+const G = pt.T.stg;
+const MARKS = [{ mark_cd: 'DONE', name: '완료' }, { mark_cd: 'IN_PROGRESS', name: '진행' }, { mark_cd: 'NA', name: '비대상' }, { mark_cd: 'NONE', name: '시작 전' }];
+function idxOf(id) { return pt.STEPS.map(function (s) { return s.id; }).indexOf(id); }
+function row(o) { return Object.assign({ bid_case_id: 'B1', institution_name: '청주시', state_cd: 'IN_PROGRESS', ended: false, can_check: true, cells: {} }, o || {}); }
+function view(stages, o) { return Object.assign({ bid_case_id: 'B1', institution_name: '청주시', state_cd: 'IN_PROGRESS', tasks: [], assignees: [], stages: stages,
+  viewer: { is_assignee: true, is_head: false, can_upload: true } }, o || {}); }
+function model(v, id, extra) { return Object.assign({ view: v, history: [], attach: null, role: '영업팀', meEmp: '1', row: row(), marks: MARKS, rowState: 'none', idx: idxOf(id), markBusy: {} }, extra || {}); }
+function cst(o) { return Object.assign({ hold_cd: 'TARGET', hold_inferred: false, rev: 2, state: 'OPEN', sections: { date: true, sheet: false }, done: false, done_stale: false,
+  meeting: { date: '2026-12-18', tbd: false, rev: 1 }, result: { result_cd: null, agenda_no: null }, can_edit: true, block_non_target: null, by_name: null, saved_at: null, sheet_kind: 'RATE', sheets: [] }, o || {}); }
+function ui(o) { return Object.assign({ open: {}, busy: {}, err: {}, res: {}, sh: {}, memo: {} }, o || {}); }
+const RATE_SETS = [{ set_no: 1, rev: 2, set_name: 'MMDA',
+  rows: [{ row_no: 1, kind: '1억 미만', base_rate: '2.150', add_rate: '0.500', note: '기존 유지' }, { row_no: 2, kind: '1억 이상', base_rate: '2.150', add_rate: '-0.100', note: null }],
+  memo_count: 2, memos: [{ memo_no: 2, text: '최신', by_name: '김담당', at: '2026-12-05T05:20:00.000000+00:00' }, { memo_no: 1, text: '처음', by_name: '이영업', at: '2026-12-04T08:05:00+00:00' }],
+  by_name: '김담당', saved_at: '2026-12-05T05:22:00+00:00' }];
+const AMT_SETS = [{ set_no: 3, rev: 1, set_name: '출연금', rows: [{ row_no: 1, kind: '협력사업비', y1: '12.50', y2: '1200.00', y3: null, y4: null }],
+  memo_count: 0, memos: [], by_name: '김담당', saved_at: '2026-12-05T06:00:00+00:00' }];
+const fin = function (st, extra) { return pt.bodyHtml(model(view({ FIN_COMMITTEE: st }), 'FIN_COMMITTEE', extra)); };
+const biz = function (st, extra) { return pt.bodyHtml(model(view({ BIZ_COMMITTEE: st }), 'BIZ_COMMITTEE', extra)); };
+
+test('금리: 천분의 1 정수 덧셈·표기(끝 0은 둘째 자리까지)·형식 밖은 빈 값', function () {
+  assert.strictEqual(pt.rateSum('2.15', '0.5'), '2.65');
+  assert.strictEqual(pt.rateSum('0.1', '0.2'), '0.30');
+  assert.strictEqual(pt.rateSum('2.150', '-0.100'), '2.05');
+  assert.strictEqual(pt.rateSum('-0.05', '0'), '-0.05');
+  assert.strictEqual(pt.rateSum('99.999', '99.999'), '199.998');
+  ['', '0.1%p', '100', '1.2345'].forEach(function (b) { assert.strictEqual(pt.rateSum('3.125', b), '', b); });
+  assert.strictEqual(pt.rateShow('2.150'), '2.15');
+  assert.strictEqual(pt.rateShow('0.500'), '0.50');
+  assert.strictEqual(pt.rateShow('2.125'), '2.125');
+  assert.strictEqual(pt.rateShow(null), '');
+});
+
+test('금액: 0 이상·소수 둘째 자리·9,999,999.99까지, 쉼표는 세 자리 묶음만(security 12-05 상한)', function () {
+  ['0', '12.5', '1200', '1,200', '1,200.75', '9999999.99', '9,999,999.99'].forEach(function (v) { assert.strictEqual(pt.amtOk(v), true, v); });
+  ['-1', '1.234', '12,34', '10000000', '10,000,000', '999,999,999', '1e3', '', ' '].forEach(function (v) { assert.strictEqual(pt.amtOk(v), false, v); });
+  assert.strictEqual(pt.amtShow('1200.00'), '1,200.00');
+  assert.strictEqual(pt.amtShow('9999999.99'), '9,999,999.99');
+  assert.strictEqual(pt.amtShow('12.50'), '12.50');
+  assert.strictEqual(pt.amtShow(null), '');
+});
+
+test('메모 시각: 서버 UTC(마이크로초까지) → 한국 시각 YYYY-MM-DD HH:mm', function () {
+  assert.strictEqual(pt.kstMin('2026-12-05T05:20:00.000000+00:00'), '2026-12-05 14:20');
+  assert.strictEqual(pt.kstMin('2026-12-04T23:30:00Z'), '2026-12-05 08:30');
+  assert.strictEqual(pt.kstMin('x'), '');
+});
+
+test('저장 전 검사·보내는 본문: 이름 필수, 줄 번호는 화면 순서(빈 줄 포함), 빈 칸은 null', function () {
+  const e0 = pt.sheetCheck('RATE', { name: ' ', rows: [] });
+  assert.deepStrictEqual([e0.field, e0.row, e0.text], ['set_name', 0, '금리 승인안을 저장하지 못했습니다. 상품 이름을 적으세요.']);
+  const e1 = pt.sheetCheck('RATE', { name: 'MMDA', rows: [pt.sheetEmptyRow('RATE'), { kind: '1억 이상', base_rate: '2.15', add_rate: '0.1%p', note: '' }] });
+  assert.deepStrictEqual([e1.field, e1.row], ['add_rate', 2]);
+  assert.ok(e1.text.indexOf('금리 승인안을 저장하지 못했습니다. 2번째 줄 가산금리(B)는 숫자만 적으세요(예: 0.25, -0.10).') === 0);
+  const e2 = pt.sheetCheck('AMOUNT', { name: '출연금', rows: [{ kind: '', y1: '-1', y2: '', y3: '', y4: '' }] });
+  assert.deepStrictEqual([e2.field, e2.row], ['y1', 1]);
+  assert.ok(e2.text.indexOf('금액 승인안을 저장하지 못했습니다. 1번째 줄 1년은 0 이상 숫자만 적으세요') === 0);
+  assert.strictEqual(pt.sheetCheck('AMOUNT', { name: '출연금', rows: [{ kind: '기본', y1: '12.5', y2: '1,200', y3: '', y4: '' }] }), null);
+  const many = []; for (let i = 0; i < 51; i += 1) many.push(pt.sheetEmptyRow('RATE'));
+  assert.strictEqual(pt.sheetCheck('RATE', { name: 'a', rows: many }).field, 'rows');
+  assert.deepStrictEqual(pt.sheetBody('RATE', { name: ' MMDA ', rows: [pt.sheetEmptyRow('RATE'), { kind: ' 일반 ', base_rate: ' 2.9 ', add_rate: '', note: '' }] }),
+    { set_name: 'MMDA', rows: [{ kind: null, base_rate: null, add_rate: null, note: null }, { kind: '일반', base_rate: '2.9', add_rate: null, note: null }] });
+  assert.deepStrictEqual(Object.keys(pt.sheetBody('AMOUNT', { name: 'a', rows: [pt.sheetEmptyRow('AMOUNT')] }).rows[0]), ['kind', 'y1', 'y2', 'y3', 'y4']);
+  assert.strictEqual(pt.memoCheck('  '), G.sh.memoNeed);
+  assert.strictEqual(pt.memoCheck('가'.repeat(501)), G.sh.memoMax);
+  assert.strictEqual(pt.memoCheck('가\n나'), '');
+});
+
+test('가격결정위원회 4구획(1 개최일자 · 2 금리 승인안 · 3 담당자 파일 등록 · 4 개최 결과 확인), 회색 구획 없음, 항목 2-1', function () {
+  const h = fin(cst({ sheets: RATE_SETS }));
+  assert.ok(h.indexOf('ts-acc is-none') < 0 && h.indexOf('이 위원회에는 없음') < 0);
+  ['date', 'sheet', 'add', 'result'].forEach(function (k, i) {
+    assert.ok(new RegExp('id="ts-acc-h-' + k + '"[^>]*><svg class="ts-chev"[^>]*><path[^>]*/></svg><span class="ts-acc-n">' + (i + 1) + '</span>').test(h), k);
+  });
+  assert.ok(h.indexOf('<span>금리 승인안</span><span class="ts-acc-sum"><span>승인안 1개</span>') > 0, '필수 구획(선택 칩 없음)·요약');
+  assert.ok(/<h5 id="ts-sh-1-h" tabindex="-1"><span class="ts-rset-n">2-1<\/span><span class="ts-rset-t">MMDA 금리 승인안<\/span><\/h5>/.test(h));
+  assert.ok(/data-act="sh-del" data-sid="1" aria-label="2-1 MMDA 금리 승인안 항목 삭제">항목 삭제</.test(h));
+  assert.ok(/<label for="ts-sh-1-nm">상품 이름<\/label><input type="text" id="ts-sh-1-nm" data-sid="1" data-sh="set_name" maxlength="30" placeholder="예: MMDA" value="MMDA">/.test(h));
+  assert.ok(h.indexOf('<caption>단위: 연 %, 소수 셋째 자리까지</caption>') > 0 && h.indexOf('제안금리(A+B)<span class="u">자동 계산</span>') > 0);
+  assert.ok(/id="ts-sh-1-r0-base_rate" data-sid="1" data-sh="base_rate" data-row="0" inputmode="decimal" maxlength="7" aria-label="1번째 줄 기준금리\(A\)" value="2.150">/.test(h));
+  assert.ok(/<output id="ts-sh-1-r0-sum" aria-label="1번째 줄 제안금리">2.65<\/output>/.test(h) && /<output id="ts-sh-1-r1-sum" aria-label="2번째 줄 제안금리">2.05<\/output>/.test(h));
+  assert.ok(/data-act="sh-row-del" data-sid="1" data-row="1" aria-label="2번째 줄 삭제">삭제</.test(h));
+  assert.ok(/data-act="sh-row-add" data-sid="1" aria-label="2-1 MMDA 금리 승인안 행 추가">/.test(h) && h.indexOf('>행 추가</button>') > 0);
+  assert.ok(/<span class="st" id="ts-sh-1-st" aria-live="polite">저장했습니다 \(김담당, 2026-12-05 14:22\)<\/span>/.test(h));
+  assert.ok(/data-act="sh-save" data-sid="1" aria-label="2-1 MMDA 금리 승인안 저장">저장</.test(h));
+  assert.ok(/data-act="sh-memo" data-sid="1">메모 남기기</.test(h) && /data-act="sh-add">.*항목 추가<\/button>/.test(h));
+  assert.ok(h.indexOf('<p class="ts-memo-t">최신</p><span class="by">김담당, <time>2026-12-05 14:20</time></span>') > 0, '최신 메모 1개, 시각 KST');
+  assert.ok(/data-act="sh-memo-tg" data-sid="1" aria-expanded="false" aria-controls="ts-sh-1-old">/.test(h) && h.indexOf('<span>이전 메모 1개</span>') > 0 && /<ol class="ts-memo-old" id="ts-sh-1-old" hidden>/.test(h));
+  const op = fin(cst({ sheets: RATE_SETS }), { stUi: ui({ open: { 'FIN_COMMITTEE|memo-1': true } }) });
+  assert.ok(/aria-expanded="true" aria-controls="ts-sh-1-old">/.test(op) && /<ol class="ts-memo-old" id="ts-sh-1-old">/.test(op));
+});
+
+test('출연금심의위원회 4구획: 2 금액 승인안 — 구분·1~4년, 억원, 제안금리 칸 없음, 빈 상태', function () {
+  const h = biz(cst({ sheet_kind: 'AMOUNT', sheets: AMT_SETS }));
+  assert.ok(h.indexOf('<span>금액 승인안</span>') > 0 && h.indexOf('ts-acc is-none') < 0);
+  assert.ok(h.indexOf('<caption>단위: 억원, 소수 둘째 자리까지</caption>') > 0 && h.indexOf('제안금리') < 0);
+  assert.ok(/<th scope="col">구분<\/th><th scope="col">1년<\/th><th scope="col">2년<\/th><th scope="col">3년<\/th><th scope="col">4년<\/th>/.test(h));
+  assert.ok(h.indexOf('출연금 금액 승인안') > 0 && /placeholder="예: 협력사업비"/.test(h) && /<label for="ts-sh-3-nm">이름<\/label>/.test(h));
+  assert.ok(/id="ts-sh-3-r0-y2" data-sid="3" data-sh="y2" data-row="0" inputmode="decimal" maxlength="12" aria-label="1번째 줄 2년" value="1200.00">/.test(h));
+  assert.ok(h.indexOf('남긴 메모가 없습니다.') > 0 && h.indexOf('sh-memo-tg') < 0);
+  const e = biz(cst({ sheet_kind: 'AMOUNT' }));
+  assert.ok(e.indexOf('아직 만든 금액 승인안이 없습니다.') > 0 && e.indexOf('만든 승인안 없음') > 0 && e.indexOf('class="ts-rsets"') < 0);
+});
+
+test('보기만(can_edit 거짓): 입력칸·쓰기 단추 없이 글자로, 금리는 둘째 자리까지·금액은 쉼표, 메모는 보인다', function () {
+  const r = fin(cst({ can_edit: false, sheets: RATE_SETS }));
+  ['data-act="sh-add"', 'data-act="sh-del"', 'data-act="sh-save"', 'data-act="sh-row', 'data-act="sh-memo"', '<textarea', 'id="ts-sh-1-nm"'].forEach(function (x) { assert.ok(r.indexOf(x) < 0, x); });
+  assert.ok(/<td class="ro-num">2.15<\/td><td class="ro-num">0.50<\/td><td class="sum"><output id="ts-sh-1-r0-sum" aria-label="1번째 줄 제안금리">2.65<\/output><\/td><td class="ro-memo">기존 유지<\/td>/.test(r));
+  assert.ok(r.indexOf('<p class="ts-memo-t">최신</p>') > 0);
+  const b = biz(cst({ can_edit: false, sheet_kind: 'AMOUNT', sheets: AMT_SETS }));
+  assert.ok(/<td>협력사업비<\/td><td class="ro-num">12.50<\/td><td class="ro-num">1,200.00<\/td><td class="ro-num"><\/td><td class="ro-num"><\/td>/.test(b));
+});
+
+test('J(security 12-05): 이름·구분·비고·메모·작성자는 esc 뒤에 넣고, 메모 줄바꿈은 <br> 없이 pre-wrap, innerHTML·confirm() 없음', function () {
+  const bad = [{ set_no: 7, rev: 1, set_name: '<img src=x onerror=alert(1)>', rows: [{ row_no: 1, kind: '"><b>k</b>', base_rate: '1', add_rate: '1', note: '<i>n</i>' }],
+    memo_count: 1, memos: [{ memo_no: 1, text: '<script>a</script>\n둘째 줄', by_name: '<u>김</u>', at: '2026-12-05T00:00:00Z' }], by_name: '<u>김</u>', saved_at: 'x' }];
+  [fin(cst({ sheets: bad })), fin(cst({ sheets: bad, can_edit: false }))].forEach(function (h, k) {
+    ['<img', '<script', '<u>', '<b>k', '<i>n'].forEach(function (x) { assert.ok(h.indexOf(x) < 0, x + ' ' + k); });
+    assert.ok(h.indexOf('<p class="ts-memo-t">&lt;script&gt;a&lt;/script&gt;\n둘째 줄</p>') > 0, '메모는 esc 뒤 줄바꿈 그대로 ' + k);
+    assert.ok(h.indexOf('&lt;img src=x onerror=alert(1)&gt; 금리 승인안') > 0, k);
+  });
+  const css = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.ok(/\.ts-memo-t \{[^}]*white-space:pre-wrap/.test(css), '메모 글은 pre-wrap');
+  const SRC = fs.readFileSync(path.join(__dirname, '..', 'js', 'preptask.js'), 'utf8');
+  const blk = SRC.slice(SRC.indexOf('pt.sheetSecHtml = function'), SRC.indexOf('pt.stageBodyHtml = function'));
+  assert.ok(blk.length > 500 && blk.indexOf('<br') < 0 && blk.indexOf('innerHTML') < 0);
+  const P = fs.readFileSync(path.join(__dirname, '..', 'js', 'prep.js'), 'utf8');
+  const wb = P.slice(P.indexOf('function shUi(key)'), P.indexOf('function openNextAsk() {'));
+  assert.ok(wb.length > 500 && wb.indexOf('innerHTML') < 0 && !/[^.]confirm\(/.test(wb), 'innerHTML·confirm() 없음(dlg.confirm만)');
+});
+
+test('초안: 고친 값이 서버 값을 이기고 저장 안 한 변경 표시, 새 항목 2-2, 오류 칸 표시, 보기만은 초안 무시', function () {
+  const d = { d: { '1': { name: 'MMDA', rows: [{ kind: '1억 미만', base_rate: '2.150', add_rate: '0.600', note: '기존 유지' }] }, n1: { name: '', rows: [pt.sheetEmptyRow('RATE')] } }, order: ['n1'], seq: 1 };
+  const h = fin(cst({ sheets: RATE_SETS }), { stUi: ui({ sh: { FIN_COMMITTEE: d }, err: { FIN_COMMITTEE: { op: 'sheet:1', text: 'E1', field: 'add_rate', row: 1 } } }) });
+  assert.ok(/<output id="ts-sh-1-r0-sum" aria-label="1번째 줄 제안금리">2.75<\/output>/.test(h) && h.indexOf('id="ts-sh-1-r1-kind"') < 0);
+  assert.ok(/<span class="st is-dirty" id="ts-sh-1-st" aria-live="polite">저장하지 않은 변경이 있습니다.<\/span>/.test(h));
+  assert.ok(/id="ts-sh-1-r0-add_rate"[^>]*aria-invalid="true" aria-describedby="ts-sh-1-err">/.test(h) && h.indexOf('<p class="ts-rt-err" id="ts-sh-1-err" role="alert">E1</p>') > 0);
+  assert.ok(/<span class="ts-rset-n">2-2<\/span><span class="ts-rset-t is-blank">상품 이름을 적으세요<\/span>/.test(h) && h.indexOf('저장한 뒤에 메모를 남길 수 있습니다.') > 0);
+  assert.ok(/data-act="sh-del" data-sid="n1" aria-label="2-2 이름 없는 금리 승인안 항목 삭제">/.test(h));
+  const ro = fin(cst({ sheets: RATE_SETS, can_edit: false }), { stUi: ui({ sh: { FIN_COMMITTEE: d } }) });
+  assert.ok(ro.indexOf('<span class="ts-rset-n">2-2</span>') < 0 && ro.indexOf('>2.65</output>') > 0);
+  const same = fin(cst({ sheets: RATE_SETS }), { stUi: ui({ sh: { FIN_COMMITTEE: { d: { '1': pt.sheetDraftOf('RATE', RATE_SETS[0]) }, order: [], seq: 0 } } }) });
+  assert.ok(/<span class="st" id="ts-sh-1-st"/.test(same), '서버 값과 같으면 변경 없음');
+  const add = fin(cst(), { stUi: ui({ err: { FIN_COMMITTEE: { op: 'sh-add', text: G.sh.setsMax } } }) });
+  assert.ok(/data-act="sh-add" aria-describedby="ts-sh-add-err">/.test(add) && add.indexOf('id="ts-sh-add-err" role="alert"') > 0);
+});
+
+test('구획 1 [달력]: 위원회만·미정이면 꺼짐 / 미정 저장이면 2·3·4가 열리고 구획 1은 끝나지 않는다는 안내', function () {
+  const u = fin(cst({ sections: { date: false, sheet: false }, meeting: { date: null, tbd: true, rev: 1 } }));
+  assert.ok(/id="ts-st-cal" data-act="stage-cal" aria-label="가격결정위원회 개최일자 달력 열기" disabled>/.test(u));
+  assert.ok(u.indexOf('id="ts-acc-h-sheet"') > 0 && u.indexOf('남은 구획') < 0 && u.indexOf(G.date.tbdOpen.replace(/'/g, '&#39;')) > 0);
+});
+
+test('오류 문구·확인 필요 막힘·[다음] 창 남은 구획 이름(위원회 4구획)', function () {
+  const t = pt.stageErrText;
+  // 승인안 400(design 12-05 P2-2): 서버 message는 쓰지 않고 detail.field·row로 화면 문구를 만든다, 못 고르면 기본 문구
+  const CM = { kind: 'COMMITTEE', sk: 'RATE' }, CA = { kind: 'COMMITTEE', sk: 'AMOUNT' };
+  assert.strictEqual(t('sheet', 400, 'BAD_VALUE', { message: '서버 문장', field: 'add_rate', row: 2 }, CM),
+    '금리 승인안을 저장하지 못했습니다. 2번째 줄 가산금리(B)는 숫자만 적으세요(예: 0.25, -0.10). 소수 셋째 자리까지, -99.999~99.999입니다.');
+  assert.strictEqual(t('sheet', 400, 'BAD_VALUE', { message: '서버 문장', field: 'y3', row: 1 }, CA), G.sh.fail('AMOUNT') + G.sh.badAmt(1, '3년'));
+  assert.strictEqual(t('sheet', 400, 'BAD_VALUE', { message: '서버 문장', field: 'y3', row: 1 }), G.sh.fail('AMOUNT') + G.sh.badAmt(1, '3년'), '칸 이름으로 종류를 안다');
+  assert.strictEqual(t('sheet', 400, 'BAD_VALUE', { message: '서버 문장', field: 'rows' }, CA), '금액 승인안을 저장하지 못했습니다. ' + G.sh.rowsMax);
+  ['set_name', 'kind', 'note', 'zz'].forEach(function (f) { assert.strictEqual(t('sheet', 400, 'BAD_VALUE', { message: '서버 문장', field: f, row: 1 }, CM), G.err.sheetBad, f); });
+  assert.strictEqual(t('sheet', 400, 'BAD_VALUE', { message: '서버 문장', field: 'base_rate', row: 0 }, CM), G.err.sheetBad, '줄 번호 없으면 기본');
+  assert.strictEqual(t('sheet', 400, 'BAD_VALUE', {}), G.err.sheetBad);
+  assert.strictEqual(t('memo', 400, 'BAD_VALUE', { message: '서버 문장', field: 'text' }, CM), G.err.memoBad);
+  assert.strictEqual(t('result', 400, 'BAD_VALUE', { message: 'x' }), G.err.agenda, '결과 등록 문구는 그대로');
+  assert.strictEqual(t('memo', 422, 'PII_DETECTED', {}), G.err.piiSheet);
+  assert.strictEqual(t('sheet', 413, '', null), G.err.tooLongSheet);
+  // [저장]에서 난 STALE_SHEET·SHEET_NOT_FOUND는 초안을 버린다는 것을 말한다(qa 12-05 P3-1), 삭제·메모는 그대로
+  assert.strictEqual(t('sheet', 409, 'STALE_SHEET', {}), G.err.staleSheetSave);
+  assert.ok(G.err.staleSheetSave.indexOf('적고 있던 값은 지워졌습니다') > 0 && G.err.sheetGoneSave.indexOf('적고 있던 값은 지워졌습니다') > 0);
+  assert.strictEqual(t('sheet', 404, 'SHEET_NOT_FOUND', {}), G.err.sheetGoneSave);
+  assert.strictEqual(t('sheetDel', 409, 'STALE_SHEET', {}), G.err.staleSheet);
+  assert.strictEqual(t('sheet', 409, 'TOO_MANY_SHEETS', {}), G.err.tooManySheets);
+  assert.strictEqual(t('sheet', 409, 'PLAN_REQUIRED', {}, CM), '항목을 만들지 못했습니다. 개최일자가 저장돼 있지 않습니다. 1 개최일자에서 날짜나 미정을 저장하세요.', '개최일자 저장 전 승인안 생성(서버 12-05)');
+  assert.strictEqual(t('memo', 409, 'TOO_MANY_MEMOS', {}), G.err.tooManyMemos);
+  assert.strictEqual(t('sheetDel', 404, 'SHEET_NOT_FOUND', {}), G.err.sheetGone);
+  assert.strictEqual(t('hold', 409, 'SHEETS_EXIST', {}), G.block.SHEETS_EXIST);
+  assert.strictEqual(t('done', 409, 'SECTIONS_OPEN', { open_sections: ['date', 'sheet'] }), '아직 끝내지 않은 구획이 있어 완료로 표시하지 못했습니다: 1 개최일자, 2 승인안.');
+  // 구획 이름은 종류별(design 12-05 P3-1)
+  assert.strictEqual(t('done', 409, 'SECTIONS_OPEN', { open_sections: ['date', 'sheet'] }, CM), '아직 끝내지 않은 구획이 있어 완료로 표시하지 못했습니다: 1 개최일자, 2 금리 승인안.');
+  assert.strictEqual(t('done', 409, 'SECTIONS_OPEN', { open_sections: ['sheet'] }, CA), '아직 끝내지 않은 구획이 있어 완료로 표시하지 못했습니다: 2 금액 승인안.');
+  // 위원회 결과 등록에는 날짜 칸이 없다(design 12-05 P2-1) — 이사회는 그대로
+  const md = '개최일자를 먼저 적어야 결과를 등록할 수 있습니다. 1 개최일자에서 날짜를 저장하세요.';
+  assert.strictEqual(t('result', 400, 'MEETING_DATE_REQUIRED', {}, CM), md);
+  assert.strictEqual(t('date', 409, 'RESULT_SET', {}, CA), md);
+  assert.strictEqual(t('result', 400, 'MEETING_DATE_REQUIRED', {}, { kind: 'BOARD', sk: '' }), G.err.meetDate);
+  assert.strictEqual(t('date', 409, 'RESULT_SET', {}, { kind: 'BOARD', sk: '' }), G.err.resultSet);
+  const v = { state_cd: 'IN_PROGRESS' };
+  assert.strictEqual(pt.holdLocks('COMMITTEE', { hold_cd: 'TARGET', sheets: [{ set_no: 1 }] }, v).UNKNOWN, G.noUnknown);
+  assert.strictEqual(pt.holdLocks('COMMITTEE', { hold_cd: 'TARGET', block_non_target: 'SHEETS_EXIST' }, v).NON_TARGET, G.block.SHEETS_EXIST);
+  const f = pt.nextAskHtml(idxOf('FIN_COMMITTEE'), { view: view({ FIN_COMMITTEE: cst() }), row: row() });
+  assert.ok(f.indexOf('아직 끝내지 않은 구획: 2 금리 승인안.') > 0);
+  const b = pt.nextAskHtml(idxOf('BIZ_COMMITTEE'), { view: view({ BIZ_COMMITTEE: cst({ sheet_kind: 'AMOUNT', sections: { date: false, sheet: false }, meeting: { date: null, tbd: true, rev: 1 } }) }), row: row() });
+  assert.ok(b.indexOf('아직 끝내지 않은 구획: 1 출연금심의위원회 개최일자, 2 금액 승인안.') > 0);
+  assert.ok(pt.T.cond.stageCommittee.indexOf('2 승인안') > 0 && pt.T.cond.stageCommittee.indexOf('결과 등록') < 0);
+});
+
+test('배선(정적): 승인안 끝점·버튼 id·핸들러, 결과 등록은 날짜를 보내지 않는다, 화면 상태에 초안 자리', function () {
+  const P = fs.readFileSync(path.join(__dirname, '..', 'js', 'prep.js'), 'utf8').replace(/\r\n/g, '\n');
+  assert.ok(P.indexOf("+ '/sheets'") > 0 && /'\/delete'/.test(P) && /'\/memos'/.test(P));
+  ["ui('prep_detail', 'sheet_save')", "ui('prep_detail', 'sheet_del')", "ui('prep_detail', 'sheet_memo_add')"].forEach(function (x) { assert.ok(P.indexOf(x) > 0, x); });
+  ["case 'stage-cal':", "case 'sh-add':", "case 'sh-del':", "case 'sh-row-add':", "case 'sh-row-del':", "case 'sh-save':", "case 'sh-memo':", "case 'sh-memo-tg':"].forEach(function (c) { assert.ok(P.indexOf(c) > 0, c); });
+  assert.ok(/getAttribute\('data-sh'\)/.test(P) && /showPicker/.test(P));
+  const rs = P.slice(P.indexOf('function onStageResult(clear) {'), P.indexOf('function onStageDoneGo() {'));
+  assert.ok(rs.length > 200 && !/meeting_date|plan_base_rev|ts-cm-date/.test(rs));
+  const fs0 = P.slice(P.indexOf('function freshSt()'), P.indexOf('function freshState()'));
+  assert.ok(/sh: \{\}/.test(fs0) && /memo: \{\}/.test(fs0));
+});
+
+// qa 12-05 P2-1: 초안을 만든 뒤 남이 저장하고 내 화면이 목록을 다시 받아도(set.rev 3), [저장]의 base_rev는 초안이 처음 본 rev(2) — 서버가 409 STALE_SHEET로 막는다
+test('승인안 [저장] base_rev: 초안이 있으면 초안을 만든 시점의 rev, 없으면 지금 목록의 rev', function () {
+  const P = fs.readFileSync(path.join(__dirname, '..', 'js', 'prep.js'), 'utf8').replace(/\r\n/g, '\n');
+  const a = P.indexOf('function shUi(key) {'), b = P.indexOf('function onSheetDel(t) {');
+  assert.ok(a > 0 && b > a);
+  const make = function () {
+    const S = { selected: 'B1', st: { busy: {}, err: {}, open: {}, sh: {}, memo: {} } }, calls = [];
+    const n = { pt: pt, s: pt.STEPS[idxOf('FIN_COMMITTEE')], kind: 'COMMITTEE', meet: '가격결정위원회', st: cst({ sheets: JSON.parse(JSON.stringify(RATE_SETS)) }) };
+    const fns = new Function('S', 'stageNow', 'str', 'el', 'document', 'paintCase', 'base', 'stageCall', 'ui',
+      P.slice(a, b) + '\nreturn { onSheetInput: onSheetInput, onSheetSave: onSheetSave, shDrop: shDrop };')(
+      S, function () { return n; }, function (v) { return v == null ? '' : String(v); }, function () { return null; }, { querySelector: function () { return null; } },
+      function () {}, function (id) { return '/api/prep/' + id; },
+      function (op, key, method, url, body, via, o) { calls.push({ op: op, method: method, url: url, body: body, o: o }); }, function (s, btn) { return { s: s, btn: btn }; });
+    const tgt = function (attrs, value) { return { value: value, getAttribute: function (k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; }, removeAttribute: function () {} }; };
+    return { S: S, n: n, calls: calls, f: fns, tgt: tgt };
+  };
+  // 초안 있음: 고친 뒤 목록이 rev 3으로 바뀌어도 base_rev 2
+  const h = make();
+  h.f.onSheetInput(h.tgt({ 'data-sid': '1', 'data-sh': 'set_name' }, 'MMDA 신규'));
+  assert.strictEqual(h.S.st.sh.FIN_COMMITTEE.rv['1'], 2, '초안이 처음 본 rev');
+  h.n.st = cst({ sheets: [Object.assign({}, JSON.parse(JSON.stringify(RATE_SETS[0])), { rev: 3 })] });   // 다른 담당자가 저장 → 내 화면이 목록을 다시 받음
+  h.f.onSheetSave(h.tgt({ 'data-sid': '1' }));
+  assert.strictEqual(h.calls.length, 1);
+  assert.strictEqual(h.calls[0].method, 'PUT');
+  assert.strictEqual(h.calls[0].body.base_rev, 2, '새 목록의 rev(3)가 아니라 초안의 rev');
+  assert.strictEqual(h.calls[0].body.set_name, 'MMDA 신규');
+  // 저장·초안 폐기 뒤에는 rev 기억도 지운다
+  h.f.shDrop('FIN_COMMITTEE', '1');
+  assert.ok(!('1' in h.S.st.sh.FIN_COMMITTEE.rv) && !('1' in h.S.st.sh.FIN_COMMITTEE.d));
+  // 초안 없음: 지금 목록의 rev
+  const k = make();
+  k.n.st = cst({ sheets: [Object.assign({}, JSON.parse(JSON.stringify(RATE_SETS[0])), { rev: 5 })] });
+  k.f.onSheetSave(k.tgt({ 'data-sid': '1' }));
+  assert.strictEqual(k.calls.length, 1);
+  assert.strictEqual(k.calls[0].body.base_rev, 5);
+  // 옛 모양 초안(rv 없음)도 지금 목록의 rev로 — 깨지지 않는다
+  const m = make();
+  m.S.st.sh.FIN_COMMITTEE = { d: { '1': pt.sheetDraftOf('RATE', RATE_SETS[0]) }, order: [], seq: 0 };
+  m.f.onSheetSave(m.tgt({ 'data-sid': '1' }));
+  assert.strictEqual(m.calls[0].body.base_rev, 2);
+});

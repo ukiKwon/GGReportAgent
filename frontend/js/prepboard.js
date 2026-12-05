@@ -367,6 +367,8 @@
       if (code === 'STALE_CHECK') return inst + ' › ' + col + ': 다른 사람이 먼저 바꿨습니다. [새로 고침]으로 지금 값을 본 뒤 다시 고르세요.';
       if (code === 'STATE_CHANGED') return inst + '의 진행 상태가 바뀌어 지금은 체크할 수 없습니다. [새로 고침]으로 확인하세요.';
       if (code === 'NOT_MANUAL') return col + prep.josa(col, '은', '는') + ' 시스템이 채우는 칸이라 직접 바꿀 수 없습니다.';
+      // 위원회 승인안이 있으면 서버가 비대상·시작 전 전환을 막는다(qa 12-05 P2-2) — 새로 고쳐도 계속 막히므로 풀 방법을 말한다
+      if (code === 'SHEETS_EXIST') return '비대상으로 바꾸지 못했습니다. 이 위원회에 승인안 항목이 있습니다. 기관 상세에서 항목을 지운 뒤 다시 고르세요.';
       return T.err400;
     }
     if (status === 403) return inst + '의 담당 영업만 체크할 수 있습니다. 담당이 바뀌었다면 [새로 고침]을 누르세요.';

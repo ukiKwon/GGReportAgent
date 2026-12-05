@@ -2,8 +2,10 @@ package com.kbstar.kgi.ggreport.web.web;
 
 import com.kbstar.kgi.ggreport.web.config.AccessLogInterceptor;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
+import com.kbstar.kgi.ggreport.web.dto.PrepCmtSheetIn;
 import com.kbstar.kgi.ggreport.web.dto.PrepStageIn;
 import com.kbstar.kgi.ggreport.web.service.PrepAudit;
+import com.kbstar.kgi.ggreport.web.service.PrepCmtSheetService;
 import com.kbstar.kgi.ggreport.web.service.PrepService;
 import com.kbstar.kgi.ggreport.web.service.PrepStageService;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
@@ -34,12 +36,13 @@ public class PrepStageController {
     private static final String NO_CASE = "NONE";
 
     private final PrepStageService stages;
+    private final PrepCmtSheetService sheets;
     private final PrepService prep;
     private final PrepAudit audit;
     private final MenuGuard guard;
 
-    public PrepStageController(PrepStageService stages, PrepService prep, PrepAudit audit, MenuGuard guard) {
-        this.stages = stages; this.prep = prep; this.audit = audit; this.guard = guard;
+    public PrepStageController(PrepStageService stages, PrepCmtSheetService sheets, PrepService prep, PrepAudit audit, MenuGuard guard) {
+        this.stages = stages; this.sheets = sheets; this.prep = prep; this.audit = audit; this.guard = guard;
     }
 
     @PutMapping("/bidcases/{bidCaseId}/prep/stages/{stepCd}/hold")
@@ -123,6 +126,48 @@ public class PrepStageController {
         final String bid0 = bidCaseId, step0 = stepCd;
         return section(req, bidCaseId, stepCd, PrepStageService.ACT_HOLD, PrepUiIds.forStageRate(req), new Call() {
             public Map<String, Object> run(SysUser me, Actor actor, BoardUiIds.Ui ui) { return stages.approval(me, actor, ui, bid0, step0, body); }
+        });
+    }
+
+    // ---- 사용자 12-05 — 위원회 구획 2 승인안(091). section() 그대로: 로그인 → UI 헤더 400(관문 앞) → 서비스. 접근 이력·감사에 본문 값을 싣지 않는다. ----
+
+    /** 새 승인안(첫 [저장]). 버튼 sheet_save. 감사 SHEET_ADD. */
+    @PostMapping("/bidcases/{bidCaseId}/prep/stages/{stepCd}/sheets")
+    public ResponseEntity<Map<String, Object>> sheetAdd(@PathVariable String bidCaseId, @PathVariable String stepCd,
+                                                        @RequestBody(required = false) final PrepCmtSheetIn body, HttpServletRequest req) {
+        final String bid0 = bidCaseId, step0 = stepCd;
+        return section(req, bidCaseId, stepCd, PrepCmtSheetService.ACT_ADD, PrepUiIds.forStageButton(req, PrepUiIds.SHEET_SAVE), new Call() {
+            public Map<String, Object> run(SysUser me, Actor actor, BoardUiIds.Ui ui) { return sheets.create(me, actor, ui, bid0, step0, body); }
+        });
+    }
+
+    /** 승인안 저장(이름 + 행 전체 교체). 버튼 sheet_save. 감사 SHEET_SAVE(같은 값이면 STAGE_SAME). */
+    @PutMapping("/bidcases/{bidCaseId}/prep/stages/{stepCd}/sheets/{setNo}")
+    public ResponseEntity<Map<String, Object>> sheetSave(@PathVariable String bidCaseId, @PathVariable String stepCd, @PathVariable String setNo,
+                                                         @RequestBody(required = false) final PrepCmtSheetIn body, HttpServletRequest req) {
+        final String bid0 = bidCaseId, step0 = stepCd, no0 = setNo;
+        return section(req, bidCaseId, stepCd, PrepCmtSheetService.ACT_SAVE, PrepUiIds.forStageButton(req, PrepUiIds.SHEET_SAVE), new Call() {
+            public Map<String, Object> run(SysUser me, Actor actor, BoardUiIds.Ui ui) { return sheets.save(me, actor, ui, bid0, step0, no0, body); }
+        });
+    }
+
+    /** 승인안 삭제(소프트). 버튼 sheet_del. 감사 SHEET_DEL. */
+    @PostMapping("/bidcases/{bidCaseId}/prep/stages/{stepCd}/sheets/{setNo}/delete")
+    public ResponseEntity<Map<String, Object>> sheetDelete(@PathVariable String bidCaseId, @PathVariable String stepCd, @PathVariable String setNo,
+                                                           @RequestBody(required = false) final PrepCmtSheetIn body, HttpServletRequest req) {
+        final String bid0 = bidCaseId, step0 = stepCd, no0 = setNo;
+        return section(req, bidCaseId, stepCd, PrepCmtSheetService.ACT_DEL, PrepUiIds.forStageButton(req, PrepUiIds.SHEET_DEL), new Call() {
+            public Map<String, Object> run(SysUser me, Actor actor, BoardUiIds.Ui ui) { return sheets.delete(me, actor, ui, bid0, step0, no0, body); }
+        });
+    }
+
+    /** 담당자 메모. 버튼 sheet_memo_add. 감사 SHEET_MEMO_ADD. 메모 글은 접근 이력·감사에 싣지 않는다. */
+    @PostMapping("/bidcases/{bidCaseId}/prep/stages/{stepCd}/sheets/{setNo}/memos")
+    public ResponseEntity<Map<String, Object>> sheetMemo(@PathVariable String bidCaseId, @PathVariable String stepCd, @PathVariable String setNo,
+                                                         @RequestBody(required = false) final PrepCmtSheetIn body, HttpServletRequest req) {
+        final String bid0 = bidCaseId, step0 = stepCd, no0 = setNo;
+        return section(req, bidCaseId, stepCd, PrepCmtSheetService.ACT_MEMO, PrepUiIds.forStageButton(req, PrepUiIds.SHEET_MEMO_ADD), new Call() {
+            public Map<String, Object> run(SysUser me, Actor actor, BoardUiIds.Ui ui) { return sheets.memo(me, actor, ui, bid0, step0, no0, body); }
         });
     }
 

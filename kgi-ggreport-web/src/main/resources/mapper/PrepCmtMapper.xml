@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- BID_PREP_CMT_SET·ROW·MEMO(091). 양쪽 방언 같은 문장. 추가 전용 — UPDATE·DELETE 없음. 사번(ACTOR_EMP_NO)은 읽지 않는다. -->
+<mapper namespace="com.kbstar.kgi.ggreport.web.mapper.PrepCmtMapper">
+  <sql id="setCols">s.BID_CASE_ID, s.STEP_CD, s.SET_NO, s.REV_NO, s.CHANGE_CD, s.SET_NAME, s.DELETED_YN, s.ROW_CNT,
+         s.ACTOR_NAME, s.EMP_VERIFIED, s.SCREEN_ID, s.BUTTON_ID, s.UI_VALID, s.SAVED_AT</sql>
+  <sql id="curRev">s.REV_NO = (SELECT MAX(x.REV_NO) FROM BID_PREP_CMT_SET x
+                    WHERE x.BID_CASE_ID = s.BID_CASE_ID AND x.STEP_CD = s.STEP_CD AND x.SET_NO = s.SET_NO)</sql>
+  <sql id="rowCols">r.BID_CASE_ID, r.STEP_CD, r.SET_NO, r.REV_NO, r.ROW_NO, r.KIND_TEXT, r.BASE_RATE, r.ADD_RATE, r.NOTE_TEXT,
+         r.AMT_Y1, r.AMT_Y2, r.AMT_Y3, r.AMT_Y4</sql>
+
+  <select id="selectCurrentSets" resultType="PrepCmtSet" flushCache="true">
+    SELECT <include refid="setCols"/> FROM BID_PREP_CMT_SET s
+     WHERE s.BID_CASE_ID = #{bidCaseId} AND s.STEP_CD = #{stepCd} AND <include refid="curRev"/>
+     ORDER BY s.SET_NO
+  </select>
+  <select id="selectCurrentSet" resultType="PrepCmtSet" flushCache="true">
+    SELECT <include refid="setCols"/> FROM BID_PREP_CMT_SET s
+     WHERE s.BID_CASE_ID = #{bidCaseId} AND s.STEP_CD = #{stepCd} AND s.SET_NO = #{setNo} AND <include refid="curRev"/>
+  </select>
+  <select id="selectCurrentRows" resultType="PrepCmtRow" flushCache="true">
+    SELECT <include refid="rowCols"/> FROM BID_PREP_CMT_ROW r
+      JOIN BID_PREP_CMT_SET s ON s.BID_CASE_ID = r.BID_CASE_ID AND s.STEP_CD = r.STEP_CD AND s.SET_NO = r.SET_NO AND s.REV_NO = r.REV_NO
+     WHERE r.BID_CASE_ID = #{bidCaseId} AND r.STEP_CD = #{stepCd} AND s.DELETED_YN = 0 AND <include refid="curRev"/>
+     ORDER BY r.SET_NO, r.ROW_NO
+  </select>
+  <select id="selectRowsOf" resultType="PrepCmtRow" flushCache="true">
+    SELECT <include refid="rowCols"/> FROM BID_PREP_CMT_ROW r
+     WHERE r.BID_CASE_ID = #{bidCaseId} AND r.STEP_CD = #{stepCd} AND r.SET_NO = #{setNo} AND r.REV_NO = #{revNo}
+     ORDER BY r.ROW_NO
+  </select>
+  <select id="selectMemos" resultType="PrepCmtMemo" flushCache="true">
+    SELECT m.BID_CASE_ID, m.STEP_CD, m.SET_NO, m.MEMO_NO, m.MEMO_TEXT, m.ACTOR_NAME, m.EMP_VERIFIED, m.SAVED_AT
+      FROM BID_PREP_CMT_MEMO m
+     WHERE m.BID_CASE_ID = #{bidCaseId} AND m.STEP_CD = #{stepCd}
+     ORDER BY m.SET_NO, m.MEMO_NO DESC
+  </select>
+  <select id="selectMaxMemoNo" resultType="java.lang.Integer" flushCache="true">
+    SELECT MAX(m.MEMO_NO) FROM BID_PREP_CMT_MEMO m
+     WHERE m.BID_CASE_ID = #{bidCaseId} AND m.STEP_CD = #{stepCd} AND m.SET_NO = #{setNo}
+  </select>
+  <insert id="insertSet">
+    INSERT INTO BID_PREP_CMT_SET (BID_CASE_ID, STEP_CD, SET_NO, REV_NO, CHANGE_CD, SET_NAME, DELETED_YN, ROW_CNT,
+                                  ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT)
+    VALUES (#{bidCaseId}, #{stepCd}, #{setNo}, #{revNo}, #{changeCd}, #{setName}, #{deletedYn}, #{rowCnt},
+            #{actorEmpNo}, #{actorName}, #{empVerified}, #{screenId}, #{buttonId}, #{uiValid}, #{savedAt})
+  </insert>
+  <insert id="insertRow">
+    INSERT INTO BID_PREP_CMT_ROW (BID_CASE_ID, STEP_CD, SET_NO, REV_NO, ROW_NO, KIND_TEXT, BASE_RATE, ADD_RATE, NOTE_TEXT,
+                                  AMT_Y1, AMT_Y2, AMT_Y3, AMT_Y4)
+    VALUES (#{bidCaseId}, #{stepCd}, #{setNo}, #{revNo}, #{rowNo}, #{kindText,jdbcType=VARCHAR},
+            #{baseRate,jdbcType=DECIMAL}, #{addRate,jdbcType=DECIMAL}, #{noteText,jdbcType=VARCHAR},
+            #{amtY1,jdbcType=DECIMAL}, #{amtY2,jdbcType=DECIMAL}, #{amtY3,jdbcType=DECIMAL}, #{amtY4,jdbcType=DECIMAL})
+  </insert>
+  <insert id="insertMemo">
+    INSERT INTO BID_PREP_CMT_MEMO (BID_CASE_ID, STEP_CD, SET_NO, MEMO_NO, MEMO_TEXT,
+                                   ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT)
+    VALUES (#{bidCaseId}, #{stepCd}, #{setNo}, #{memoNo}, #{memoText},
+            #{actorEmpNo}, #{actorName}, #{empVerified}, #{screenId}, #{buttonId}, #{uiValid}, #{savedAt})
+  </insert>
+</mapper>

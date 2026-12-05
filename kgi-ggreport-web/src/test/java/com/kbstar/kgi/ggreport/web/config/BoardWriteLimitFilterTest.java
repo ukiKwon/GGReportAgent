@@ -344,6 +344,19 @@ public class BoardWriteLimitFilterTest {
         }
     }
 
+    // 사용자 12-05 — 위원회 승인안(091) 쓰기는 64KB(STAGES 패턴에 안 맞으면 상한 없이 통과하므로 따로 둔다)
+    @Test
+    public void 위원회_승인안_쓰기는_64KB_한도다() throws Exception {
+        String[][] cases = {{"POST", "/bidcases/B1/prep/stages/FIN_COMMITTEE/sheets"}, {"PUT", "/bidcases/B1/prep/stages/BIZ_COMMITTEE/sheets/3"},
+                {"POST", "/bidcases/B1/prep/stages/FIN_COMMITTEE/sheets/3/delete"}, {"POST", "/BIDCASES/B1/prep//stages/BIZ_COMMITTEE/sheets/3/memos/"}};
+        for (String[] c : cases) {
+            assertEquals(c[1], 413, filter(c[0], c[1], (int) BoardWriteLimitFilter.SHEET_MAX + 1, true).getStatus());
+            assertFalse(lastPassed);
+            assertEquals(c[1], 200, filter(c[0], c[1], (int) BoardWriteLimitFilter.SHEET_MAX, true).getStatus());
+            assertTrue(lastPassed);
+        }
+    }
+
     @Test
     public void 접근_이력_413_경로는_컨텍스트와_경로_매개변수를_뗀_값이다() throws Exception {
         AccessLogService log = org.mockito.Mockito.mock(AccessLogService.class);

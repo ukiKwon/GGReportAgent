@@ -335,6 +335,10 @@ test('saveError: 409 원인별(STALE_CHECK·STATE_CHANGED·NOT_MANUAL)·403·400
   assert.strictEqual(pb.saveError(409, 'NOT_MANUAL', { inst: '청주시', col: '기관 정보 분석' }), '기관 정보 분석은 시스템이 채우는 칸이라 직접 바꿀 수 없습니다.');
   assert.strictEqual(pb.saveError(409, 'NOT_MANUAL', { inst: '청주시', col: '준비' }), '준비는 시스템이 채우는 칸이라 직접 바꿀 수 없습니다.');
   assert.strictEqual(pb.saveError(409, 'WHATEVER', c), pb.T.err400);
+  // 위원회 승인안이 있어 막힘(qa 12-05 P2-2): 새로 고침 안내 대신 풀 방법, 서버 문구는 쓰지 않는다
+  const se = '비대상으로 바꾸지 못했습니다. 이 위원회에 승인안 항목이 있습니다. 기관 상세에서 항목을 지운 뒤 다시 고르세요.';
+  assert.strictEqual(pb.saveError(409, 'SHEETS_EXIST', c), se);
+  assert.strictEqual(pb.saveError(409, 'SHEETS_EXIST', { inst: '청주시', col: 'PT', msg: '서버 문구' }), se);
   assert.strictEqual(pb.saveError(403, '', c), '청주시의 담당 영업만 체크할 수 있습니다. 담당이 바뀌었다면 [새로 고침]을 누르세요.');
   assert.strictEqual(pb.saveError(400, 'BAD_MARK', c), '저장하지 못했습니다. 화면을 새로 고친 뒤 다시 고르세요.');
   assert.strictEqual(pb.saveError(0, '', c), '연결이 끊겨 저장하지 못했습니다. 연결을 확인하고 다시 고르세요.');
