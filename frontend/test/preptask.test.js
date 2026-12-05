@@ -1386,7 +1386,7 @@ test('이사회 입력값 배선: paintCase가 갈아 끼우기 전에 담고 �
   assert.strictEqual((r.match(/dropBoardDraft\(\)/g) || []).length, 1, '실패 때는 버리지 않는다');
   const sw = PREP_SRC.slice(PREP_SRC.indexOf('function onStageDate() {'), PREP_SRC.indexOf('function onStageMat() {')) + PREP_SRC.slice(PREP_SRC.indexOf('function onStageResult(clear) {'), PREP_SRC.indexOf('function onStageDoneGo() {'));
   assert.strictEqual((sw.match(/dropBoardDraft\(\)/g) || []).length, 2, '5·6·7단계 저장은 성공 콜백(done) 안에서만 초안을 버린다');
-  assert.ok(/done: function \(\) \{ dropBoardDraft\(\);/.test(sw) && /done: function \(\) \{ delete S\.st\.res\[key\]; dropBoardDraft\(\);/.test(sw));
+  assert.ok(/done: function \(\) \{\s*dropBoardDraft\(\);/.test(sw) && /done: function \(\) \{ delete S\.st\.res\[key\]; dropBoardDraft\(\);/.test(sw));
   const s = PREP_SRC.slice(PREP_SRC.indexOf('function resetSteps(bd) {'), PREP_SRC.indexOf('function boardHooks() {'));
   assert.ok(s.indexOf('dropBoardDraft();') > 0);
 });

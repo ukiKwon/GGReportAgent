@@ -1359,6 +1359,11 @@
       if (pt.stageKind && pt.stageKind(curStep)) {   // 5·6·7단계(NEXT 143 단계 5): 구획 기억·저장 중·오류, 위원회 자료·결과 문서 표
         model.stUi = S.st;
         if (pt.stageKind(curStep) === 'COMMITTEE') { const sn = stageNow(); if (sn) shSeenSync(sn); }   // 승인안 항목을 처음 그리는 이 시점의 메모 번호를 '본 번호'로(목록을 다시 받아도 올리지 않는다 — 사용자 12-06)
+        if (pt.stageKind(curStep) === 'COMMITTEE' && pt.dateDraftDirty) {   // 접힌 구획 1 머리의 '저장하지 않은 변경 있음'(사용자 12-06) — 방금 담은 날짜 초안으로 판정
+          const sn2 = stageNow(), dk = S.selected + '|' + curStep.id;
+          S.st.dateDirty = {};
+          S.st.dateDirty[curStep.cd] = !!sn2 && !!S.boardDraft && S.boardDraft.key === dk && pt.dateDraftDirty(sn2.st.meeting, S.boardDraft.vals);
+        }
         const cf = pt.COMMITTEE_FILES && pt.COMMITTEE_FILES[curStep.id];
         if (cf) {
           model.cmDoc = filesOf(cf.doc, { title: '', hint: prep.T.fileHint });
@@ -1370,6 +1375,7 @@
       S.draftDomKey = S.selected + '|' + curStep.id;
       S.boardDraft = prep.putBoardDraft(el, S.draftDomKey, S.boardDraft);
       syncTbd();
+      syncDateDirty();   // 되살린 날짜 초안이 저장값과 다르면 [저장] 강조를 다시 건다(사용자 12-06)
       if (S.live) { const lv = el('ts-live'); if (lv) lv.textContent = S.live; S.live = ''; }
     } else {
       box.innerHTML = prep.caseHtml(model);
@@ -1796,7 +1802,11 @@
     const was = !!(n.st.sections && n.st.sections.date === true) || (n.kind !== 'BOARD' && !!(mt0.tbd || mt0.date)), nextKey = n.kind === 'BOARD' ? 'doc' : 'sheet';
     stageCall('date', n.s.cd, 'PUT', base(S.selected) + '/plan-dates/' + encodeURIComponent(n.s.cd), { plan_date: tbd ? null : date, tbd: tbd, base_rev: Number(n.st.meeting && n.st.meeting.rev) || 0 }, ui('prep_detail', 'plan_set'),
       { refocus: '#ts-acc-h-' + (was ? 'date' : nextKey), refocusErr: '#ts-st-date',
-        done: function () { dropBoardDraft(); if (n.kind === 'BOARD') S.mat = null; },   // 이사회 자료의 날짜 사본도 바뀐다 — 다시 읽는다
+        done: function () {
+          dropBoardDraft();
+          if (n.kind === 'BOARD') S.mat = null;   // 이사회 자료의 날짜 사본도 바뀐다 — 다시 읽는다
+          else if (!was) S.st.open[n.s.cd + '|one'] = nextKey;   // 위원회 첫 저장: 한 번에 하나만 펼치므로 열린 구획 2로 옮긴다(커서·알림과 같은 곳, 사용자 12-06)
+        },
         live: function () { return was ? Gs.live.dateOnly : Gs.live.date(n.pt.secFull(n.kind, n.meet, nextKey, sk)); } });
   }
   function onStageMat() {   // 이사회 구획 2 [확인] — 해당 없음 단추는 없다(규칙집)
@@ -1863,7 +1873,10 @@
   function stageSecToggle(t) {   // 구획 제목 단추: 펼침 기억은 S에만 둔다
     const n = stageNow(), sec = str(t.getAttribute('data-sec'));
     if (!n || !/^[a-z]+$/.test(sec)) return;
-    S.st.open[n.s.cd + '|' + sec] = t.getAttribute('aria-expanded') !== 'true';
+    const opening = t.getAttribute('aria-expanded') !== 'true';
+    // 위원회는 한 번에 하나만(사용자 12-06): 다른 구획을 펴면 열려 있던 구획은 접힌다. 적던 값은 paintCase가 담았다가 되살린다(날짜)·S.st.sh에 남는다(승인안).
+    if (n.kind === 'COMMITTEE') S.st.open[n.s.cd + '|one'] = opening ? sec : '';
+    else S.st.open[n.s.cd + '|' + sec] = opening;
     S.refocus = '#ts-acc-h-' + sec;
     paintCase();
   }
@@ -1880,6 +1893,36 @@
     if (!d || d.disabled) return;
     d.focus();
     try { if (typeof d.showPicker === 'function') d.showPicker(); } catch (e) { /* 그대로 직접 입력 */ }
+  }
+  // 위원회 구획 1 [저장] 강조(사용자 12-06, design-reviewer 2026-12-06_0107 6-②): 화면의 날짜·미정이 저장값(stage.meeting)과 다르면
+  // 단추에 is-unsaved, 옆 상태 글자(#ts-st-date-st)에 '저장하지 않은 변경이 있습니다.'. 그린 뒤·입력할 때마다 맞추고, 저장에 성공하면 다시 그려 저절로 풀린다. 이사회는 2차.
+  function dateDirtyNow() {
+    const n = stageNow(), d = el('ts-st-date'), t = el('ts-st-tbd');
+    if (!n || n.kind !== 'COMMITTEE' || !d || !t || !n.pt.dateDirty) return false;
+    return n.pt.dateDirty(n.st.meeting, d.value, t.checked);
+  }
+  function syncDateDirty() {
+    const s = el('ts-st-date-st'), box = el('pp-case'), b = box ? box.querySelector('[data-act="stage-date"]') : null;
+    if (!s || !b) return;
+    const on = dateDirtyNow(), txt = on ? root.preptask.T.stg.sh.dirty : '';
+    b.classList.toggle('is-unsaved', on);
+    s.classList.toggle('is-dirty', on);
+    if (s.textContent !== txt) s.textContent = txt;   // 같은 글을 다시 넣지 않는다(aria-live가 되풀이해 읽지 않게)
+  }
+  // 위원회 구획은 한 번에 하나만 펼친다(사용자 12-06): 다른 구획 본문 안으로 커서가 들어오면(저장·오류 뒤 커서 옮김 등) 그 구획을 펴고 나머지는 접는다.
+  // 머리 단추에 커서만 온 것은 펴지 않는다(누를 때 stageSecToggle). 적던 값은 paintCase가 담았다가 되살린다. 다시 그린 뒤 같은 칸으로 커서를 돌려준다.
+  function onSecFocus(e) {
+    const t = e && e.target, box = el('pp-case');
+    if (!t || !t.closest || !box || !box.contains(t) || S.nextAsk) return;
+    const body = t.closest('.ts-acc-b'), sec = body ? str(body.id).replace(/^ts-acc-b-/, '') : '';
+    if (!/^[a-z]+$/.test(sec)) return;
+    const n = stageNow();
+    if (!n || n.kind !== 'COMMITTEE') return;
+    const hb = el('ts-acc-h-' + sec);
+    if (hb && hb.getAttribute('aria-expanded') === 'true' && box.querySelectorAll('.ts-acc-h > button[aria-expanded="true"]').length === 1) return;   // 이미 그 구획만 열림
+    S.st.open[n.s.cd + '|one'] = sec;
+    S.refocus = focusKey() || '#ts-acc-h-' + sec;
+    paintCase();
   }
 
   // ── 위원회 구획 2 승인안(사용자 12-05) — POST·PUT …/stages/{단계}/sheets[/{set_no}], …/delete, …/memos. 버튼 id sheet_save·sheet_del·sheet_memo_add.
@@ -1971,6 +2014,8 @@
     if (t.getAttribute('aria-invalid') === 'true') t.removeAttribute('aria-invalid');
     const se = el('ts-sh-' + sid + '-st'), set = shSet(n, sid), dirty = pt.sheetDirty(sk, d, set);
     if (se) { se.textContent = pt.sheetStatus(set, dirty); se.classList.toggle('is-dirty', dirty); }
+    const sb = document.querySelector('[data-act="sh-save"][data-sid="' + sid + '"]');   // [저장] 강조(사용자 12-06) — 저장값과 다를 때만
+    if (sb) sb.classList.toggle('is-unsaved', dirty);
   }
   function onSheetAdd() {
     const n = shNow();
@@ -1983,7 +2028,7 @@
     u.d[sid] = { name: '', rows: [pt.sheetEmptyRow(pt.sheetKind(n.s, n.st))] };
     u.order.push(sid);
     if (S.st.err[key] && S.st.err[key].op === 'sh-add') S.st.err[key] = null;
-    S.st.open[key + '|sheet'] = true;
+    S.st.open[key + '|one'] = 'sheet';   // 위원회는 구획을 하나만 펼친다(사용자 12-06)
     S.refocus = '#ts-sh-' + sid + '-nm';
     paintCase();
   }
@@ -2097,7 +2142,8 @@
     const noticeDue = cs.kind === 'notice' && !!c.pt.noticeConfirmDue &&
       c.pt.noticeConfirmDue(S.stepIdx, c.v, c.row, S.boardLoading ? 'loading' : 'none', noticeInfo(c.v, c.row));
     const html = c.pt.nextAskHtml(S.stepIdx, { view: c.v, row: c.row, marks: c.marks, attach: S.detail && S.detail.attach,
-      board: cs.id === 'BOARD_DOC' ? stepBoard() : null, noticeDue: noticeDue });
+      board: cs.id === 'BOARD_DOC' ? stepBoard() : null, noticeDue: noticeDue,
+      dateDirty: dateDirtyNow(), stUi: S.st });   // 위원회 '아직 끝나지 않은 곳' 창: 저장 안 한 날짜(화면 값)·승인안 초안(사용자 12-06)
     if (!html) return;
     S.nextAsk = true;
     S.nextBusy = false;
@@ -2105,8 +2151,8 @@
     const box = el('pp-modal');
     box.innerHTML = html;
     box.style.display = '';
-    // 첫 포커스 = 창이 권하는 동작: 지정(1개)·고른 라디오(여러 개)·일정 등록·넘어가기
-    const first = el('pp-nx-set') && document.querySelector('#pp-modal input[name="ts-ask-file"]:checked') || el('pp-nx-set') || el('pp-nx-sched') || el('pp-st-done') || el('pp-nx-ok');
+    // 첫 포커스 = 창이 권하는 동작: 지정(1개)·고른 라디오(여러 개)·일정 등록·넘어가기. 창이 data-first로 고른 단추가 있으면 그것(위원회 남은 곳 창 = [닫기], 사용자 12-06)
+    const first = box.querySelector('[data-first="1"]') || el('pp-nx-set') && document.querySelector('#pp-modal input[name="ts-ask-file"]:checked') || el('pp-nx-set') || el('pp-nx-sched') || el('pp-st-done') || el('pp-nx-ok');
     if (first) first.focus();
   }
   // 4단계 [지정하고 넘어가기]: 확정본 지정 요청 → 성공하면 알림을 띄우고 다음 단계로, 실패하면 창을 열어 둔 채 원인을 보인다.
@@ -3626,6 +3672,7 @@
     const t = e.target;
     if (t && t.getAttribute && t.getAttribute('data-sh')) { onSheetInput(t); return; }   // 위원회 승인안 칸·메모(초안만 고친다)
     if (!t || !t.id) return;
+    if (t.id === 'ts-st-date') { syncDateDirty(); return; }   // 위원회 개최일자 [저장] 강조(사용자 12-06)
     if (t.id === 'pp-q') { S.query = t.value; paintList(); }
     else if (t.id === 'pp-open-q' && S.modal) {
       S.modal.q = t.value;
@@ -3645,8 +3692,9 @@
       const sa = t.getAttribute('data-act');
       if (sa === 'stage-hold') { onStageHold(t); return; }
       if (sa === 'stage-res-pick') { const nn = stageNow(); if (nn) S.st.res[nn.s.cd] = str(t.value); return; }
-      if (sa === 'stage-tbd') { syncTbd(); return; }
+      if (sa === 'stage-tbd') { syncTbd(); syncDateDirty(); return; }
     }
+    if (t && t.id === 'ts-st-date') { syncDateDirty(); return; }   // 날짜 고르기 창으로 고른 값(input이 안 오는 브라우저 대비)
     if (t && t.id === 'ts-res-cd') { const ag = el('ts-res-agenda'); if (ag) ag.disabled = str(t.value) === 'SCHEDULED'; return; }   // 안건 번호는 가결·부결일 때만
     const emp = t && t.getAttribute ? t.getAttribute('data-emp') : null;
     if (!emp || !S.modal || S.modal.kind !== 'open' || !t.closest('#pp-open-picks')) return;
@@ -3690,6 +3738,7 @@
     r.addEventListener('keydown', onStepKey);
     r.addEventListener('focusin', onSheetFocus);    // 위원회 금리 칸 '%'·'+' 표기(사용자 12-06)
     r.addEventListener('focusout', onSheetFocus);
+    r.addEventListener('focusin', onSecFocus);      // 위원회 구획은 하나만 펼친다 — 다른 구획 안으로 커서가 들어오면 그 구획으로(사용자 12-06)
     // 제출서류 표: 줄을 두 번 누르거나 Enter = 창(동작 칸 없음). 위임 하나씩.
     r.addEventListener('dblclick', onSdDbl);
     r.addEventListener('mousedown', onSdDown);

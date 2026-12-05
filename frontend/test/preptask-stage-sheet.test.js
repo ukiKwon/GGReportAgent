@@ -113,7 +113,8 @@ test('가격결정위원회 4구획(1 개최일자 · 2 금리 승인안 · 3 �
   assert.ok(/data-act="sh-row-del" data-sid="1" data-row="1" aria-label="2번째 줄 삭제">삭제</.test(h));
   assert.ok(/data-act="sh-row-add" data-sid="1" aria-label="2-1 MMDA 금리 승인안 행 추가">/.test(h) && h.indexOf('>행 추가</button>') > 0);
   assert.ok(/<span class="st" id="ts-sh-1-st" aria-live="polite">저장했습니다 \(김담당, 2026-12-05 14:22\)<\/span>/.test(h));
-  assert.ok(/data-act="sh-save" data-sid="1" aria-label="2-1 MMDA 금리 승인안 저장">저장</.test(h));
+  assert.ok(/<button type="button" data-act="sh-save" data-sid="1" aria-label="2-1 MMDA 금리 승인안 저장" aria-describedby="ts-sh-1-st">저장</.test(h), '변경 없으면 강조 없음, 상태 글자를 설명으로 잇는다');
+  assert.ok(h.indexOf('상품마다 승인안을 하나씩 만듭니다') < 0, '구획 2 상시 안내 없음(사용자 12-06)');
   assert.ok(/data-act="sh-memo" data-sid="1">메모 남기기</.test(h) && /data-act="sh-add">.*항목 추가<\/button>/.test(h));
   assert.ok(h.indexOf('<p class="ts-memo-t">최신</p><span class="by">김담당, <time>2026-12-05 14:20</time></span>') > 0, '최신 메모 1개, 시각 KST');
   assert.ok(/data-act="sh-memo-tg" data-sid="1" aria-expanded="false" aria-controls="ts-sh-1-old">/.test(h) && h.indexOf('<span>이전 메모 1개</span>') > 0 && /<ol class="ts-memo-old" id="ts-sh-1-old" hidden>/.test(h));
@@ -131,6 +132,11 @@ test('출연금심의위원회 4구획: 2 금액 승인안 — 구분·1~4년, �
   assert.ok(h.indexOf('남긴 메모가 없습니다.') > 0 && h.indexOf('sh-memo-tg') < 0);
   const e = biz(cst({ sheet_kind: 'AMOUNT' }));
   assert.ok(e.indexOf('아직 만든 금액 승인안이 없습니다.') > 0 && e.indexOf('만든 승인안 없음') > 0 && e.indexOf('class="ts-rsets"') < 0);
+  // 빈 상태: [항목 추가]는 .ts-empty 상자 안, 방법 안내 문장 없음(사용자 12-06, design 5절)
+  assert.ok(/<div class="ts-empty"><p>아직 만든 금액 승인안이 없습니다\.<\/p><button type="button" data-act="sh-add">.*항목 추가<\/button><\/div>/.test(e) && e.indexOf('[항목 추가]를 누르세요') < 0);
+  assert.ok(h.indexOf('<div class="ts-acts"><button type="button" data-act="sh-add">') > 0, '항목이 있으면 [항목 추가]는 목록 밑 그대로');
+  const er = biz(cst({ sheet_kind: 'AMOUNT', can_edit: false }));
+  assert.ok(/<div class="ts-empty"><p>아직 만든 금액 승인안이 없습니다\.<\/p><\/div>/.test(er) && er.indexOf('sh-add') < 0, '보기만은 단추 없음');
 });
 
 test('보기만(can_edit 거짓): 입력칸·쓰기 단추 없이 글자로, 금리는 둘째 자리까지·금액은 쉼표, 메모는 보인다', function () {
@@ -178,10 +184,23 @@ test('초안: 고친 값이 서버 값을 이기고 저장 안 한 변경 표시
   assert.ok(/data-act="sh-add" aria-describedby="ts-sh-add-err">/.test(add) && add.indexOf('id="ts-sh-add-err" role="alert"') > 0);
 });
 
-test('구획 1 [달력]: 위원회만·미정이면 꺼짐 / 미정 저장이면 2·3·4가 열리고 구획 1은 끝나지 않는다는 안내', function () {
+test('구획 1 [달력]: 위원회만·미정이면 꺼짐 / 미정 저장이면 2·3·4가 열리고, 구획 1이 안 끝난 것은 완료 조건 목록이 알린다(안내 문장 없음, 사용자 12-06)', function () {
   const u = fin(cst({ sections: { date: false, sheet: false }, meeting: { date: null, tbd: true, rev: 1 } }));
   assert.ok(/id="ts-st-cal" data-act="stage-cal" aria-label="가격결정위원회 개최일자 달력 열기" disabled>/.test(u));
-  assert.ok(u.indexOf('id="ts-acc-h-sheet"') > 0 && u.indexOf('남은 구획') < 0 && u.indexOf(G.date.tbdOpen.replace(/'/g, '&#39;')) > 0);
+  assert.ok(u.indexOf('id="ts-acc-h-sheet"') > 0 && u.indexOf('남은 구획') < 0 && u.indexOf('이 구획은 끝나지 않습니다') < 0 && u.indexOf('class="ts-note ts-next"') < 0);   // 구획 1 다음 구획 안내 문장(.ts-note.ts-next)만 본다 — 쪽 넘김 [다음] 단추(data-act="ts-next")는 본문 끝에 늘 있다
+  assert.ok(u.indexOf('<li class="is-open">' + pt.CK_OPEN_SVG + '<span class="ts-chk-l">1 개최일자</span><span class="ts-chk-t">미정<') > 0);
+});
+
+test('승인안 [저장] 강조(사용자 12-06): 저장값과 다를 때만 is-unsaved + 상태 글자, 새 항목도, 저장 중에도 모양 유지', function () {
+  const d = { d: { '1': { name: 'MMDA', rows: [{ kind: '1억 미만', base_rate: '2.15', add_rate: '0.6', note: '기존 유지' }] }, n1: { name: '', rows: [pt.sheetEmptyRow('RATE')] } }, order: ['n1'], seq: 1 };
+  const h = fin(cst({ sheets: RATE_SETS }), { stUi: ui({ sh: { FIN_COMMITTEE: d } }) });
+  assert.ok(/<span class="st is-dirty" id="ts-sh-1-st" aria-live="polite">저장하지 않은 변경이 있습니다\.<\/span><button type="button" class="is-unsaved" data-act="sh-save" data-sid="1" aria-label="2-1 MMDA 금리 승인안 저장" aria-describedby="ts-sh-1-st">저장</.test(h));
+  assert.ok(/<button type="button" class="is-unsaved" data-act="sh-save" data-sid="n1"/.test(h), '새 항목은 저장 전이라 강조');
+  const same = fin(cst({ sheets: RATE_SETS }), { stUi: ui({ sh: { FIN_COMMITTEE: { d: { '1': pt.sheetDraftOf('RATE', RATE_SETS[0]) }, order: [], seq: 0 } } }) });
+  assert.ok(same.indexOf('is-unsaved') < 0, '서버 값과 같으면 강조 없음');
+  const busy = fin(cst({ sheets: RATE_SETS }), { stUi: ui({ sh: { FIN_COMMITTEE: d }, busy: { FIN_COMMITTEE: 'sheet:1' } }) });
+  assert.ok(/class="is-unsaved" data-act="sh-save" data-sid="1"[^>]*aria-disabled="true"/.test(busy), '저장 중: 아직 저장 전이라 강조 유지(CSS가 .55로 흐리게)');
+  assert.ok(fin(cst({ sheets: RATE_SETS, can_edit: false }), { stUi: ui({ sh: { FIN_COMMITTEE: d } }) }).indexOf('is-unsaved') < 0, '보기만은 없음');
 });
 
 test('오류 문구·확인 필요 막힘·[다음] 창 남은 구획 이름(위원회 4구획)', function () {
@@ -223,10 +242,12 @@ test('오류 문구·확인 필요 막힘·[다음] 창 남은 구획 이름(위
   const v = { state_cd: 'IN_PROGRESS' };
   assert.strictEqual(pt.holdLocks('COMMITTEE', { hold_cd: 'TARGET', sheets: [{ set_no: 1 }] }, v).UNKNOWN, G.noUnknown);
   assert.strictEqual(pt.holdLocks('COMMITTEE', { hold_cd: 'TARGET', block_non_target: 'SHEETS_EXIST' }, v).NON_TARGET, G.block.SHEETS_EXIST);
+  // [다음] 창(사용자 12-06): 위원회는 '아직 끝나지 않은 곳' 목록 — 구획 번호·이름 + 무엇이 비었는지
   const f = pt.nextAskHtml(idxOf('FIN_COMMITTEE'), { view: view({ FIN_COMMITTEE: cst() }), row: row() });
-  assert.ok(f.indexOf('아직 끝내지 않은 구획: 2 금리 승인안.') > 0);
+  assert.ok(f.indexOf('<span class="ts-chk-l">2 금리 승인안</span><span class="ts-chk-t">만든 승인안이 없습니다. [항목 추가]로 상품마다 하나씩 만드세요.</span>') > 0 && f.indexOf('1 개최일자') < 0 && f.indexOf('아직 끝내지 않은 구획:') < 0);
   const b = pt.nextAskHtml(idxOf('BIZ_COMMITTEE'), { view: view({ BIZ_COMMITTEE: cst({ sheet_kind: 'AMOUNT', sections: { date: false, sheet: false }, meeting: { date: null, tbd: true, rev: 1 } }) }), row: row() });
-  assert.ok(b.indexOf('아직 끝내지 않은 구획: 1 출연금심의위원회 개최일자, 2 금액 승인안.') > 0);
+  assert.ok(b.indexOf('<span class="ts-chk-l">1 개최일자</span>') > 0 && b.indexOf('<span class="ts-chk-l">2 금액 승인안</span><span class="ts-chk-t">만든 승인안이 없습니다. [항목 추가]로 항목마다 하나씩 만드세요.</span>') > 0);
+  assert.ok(b.indexOf('1 개최일자') < b.indexOf('2 금액 승인안'), '구획 번호 순');
   assert.ok(pt.T.cond.stageCommittee.indexOf('2 승인안') > 0 && pt.T.cond.stageCommittee.indexOf('결과 등록') < 0);
 });
 
