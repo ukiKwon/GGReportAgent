@@ -1115,7 +1115,7 @@
       const allDone = rDone && cDone;
       add('result', { show: open.result, done: allDone, glyph: allDone ? 'done' : (rDone || cDone) ? 'prog' : '',
         sum: resPart + ', ' + cellPart,
-        body: pt.boardResultHtml(bR) + (m.resFiles ? str(m.resFiles) : note(T.filesLater)) + pt.resDateHtml(bR) +
+        body: pt.boardResultHtml(bR, { early: true }) + (m.resFiles ? str(m.resFiles) : note(T.filesLater)) + pt.resDateHtml(bR) +
           '<div class="ts-subsec" role="group" aria-labelledby="ts-marks-h"><h5 class="ts-subh" id="ts-marks-h">' + esc(T.secMarks) + '</h5>' +
           markBlock(m, s, { can: gate.can && !ro, why: gate.why }) + '</div>' });
     } else {
@@ -1745,19 +1745,23 @@
     if (!b.confirmed) return note(T.schedNeedDoc);
     return '';
   }
-  pt.boardResultHtml = function (b) {
-    const g = resultGate(b);
+  // o.early = true(단계 화면 구획 5): 자료가 확정되기 전에도 입력 칸을 그린다 — 안내 한 줄만 두고 칸을 숨겨 '의결 결과·의안번호가 안 보인다'는 지적이 났다(사용자 12-07).
+  pt.boardResultHtml = function (b, o) {
+    const early = !!(o && o.early) && !!b && b.state === 'ok' && !b.confirmed;
+    const g = early ? '' : resultGate(b);
     if (g) return g;
     const cur = str(b.resultCd);
-    let h = cur ? resultFact(b) : note(T.resNone);
+    // 확정 전(early): 서버가 409 NOT_CONFIRMED로 거절하므로 칸을 보이되 모두 disabled, 이유 안내는 aria-describedby로 잇는다.
+    const dis = early ? ' disabled aria-describedby="ts-res-why"' : '';
+    let h = (early ? '<p class="ts-note" id="ts-res-why">' + esc(T.schedNeedDoc) + '</p>' : '') + (cur ? resultFact(b) : note(T.resNone));
     if (!b.canResult) return h + note(T.schedView);
-    return h + '<div class="ts-form"><label for="ts-res-cd">' + esc(T.resLabel) + '</label><select id="ts-res-cd">' +
+    return h + '<div class="ts-form"><label for="ts-res-cd">' + esc(T.resLabel) + '</label><select id="ts-res-cd"' + dis + '>' +
       // 등록된 결과가 없으면 '의결 예정'이 기본 — 날짜만 적으려다 가결로 기록되지 않게(11-30, 이사회 자료 화면의 기본값과 같다).
       ['SCHEDULED', 'PASSED', 'REJECTED'].map(function (k) { return '<option value="' + k + '"' + (k === (cur || 'SCHEDULED') ? ' selected' : '') + '>' + esc(T.resNames[k]) + '</option>'; }).join('') + '</select>' +
-      '<label for="ts-res-date">' + esc(T.resDate) + '</label><input type="date" id="ts-res-date" value="' + esc(b.meeting || '') + '">' +
+      '<label for="ts-res-date">' + esc(T.resDate) + '</label><input type="date" id="ts-res-date" value="' + esc(b.meeting || '') + '"' + dis + '>' +
       '<label for="ts-res-agenda">' + esc(T.agendaNo) + '</label><input type="text" id="ts-res-agenda" maxlength="30" placeholder="' + esc(T.agendaPh) + '" value="' + esc(b.agendaNo || '') + '"' +
-        ((cur || 'SCHEDULED') === 'SCHEDULED' ? ' disabled' : '') + '>' +
-      '<button type="button" data-act="board-result"' + (b.resBusy ? ' aria-disabled="true"' : '') + '>' + esc(T.resSave) + '</button>' +
+        ((cur || 'SCHEDULED') === 'SCHEDULED' || early ? ' disabled' : '') + (early ? ' aria-describedby="ts-res-why"' : '') + '>' +
+      '<button type="button" data-act="board-result"' + (b.resBusy ? ' aria-disabled="true"' : '') + dis + '>' + esc(T.resSave) + '</button>' +
       (b.resBusy ? '<span class="ts-saving">' + esc(T.saving) + '</span>' : '') + '</div>' +
       (b.resErr ? '<p class="ap-err" role="alert">' + esc(b.resErr) + '</p>' : '');
   };

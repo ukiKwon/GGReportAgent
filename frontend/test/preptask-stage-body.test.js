@@ -160,6 +160,28 @@ test('이사회: 구획 열림 순서(1→2, 2→3·4·5, 5→6)와 구획 2 [�
   assert.ok(nd.indexOf('등록 전') > 0 && nd.indexOf('실제 개최일로 적습니다') < 0 && nv.indexOf(pt.T.schedView) > 0);
 });
 
+test('이사회 구획 5: 결과 등록 전·자료 확정 전에도 의결 결과·의안번호·실제 개최일·[결과 등록]·결과 문서·부서별 확인이 모두 보인다(사용자 12-07)', function () {
+  const d = body(bst({ sections: { date: true, mat_check: true, result: false, cells: false }, mat_check: { material_id: 12, snap_no: 4 } }), { board: BOARD_OK, resFiles: '<div id="res-files-x">문서</div>' });
+  assert.ok(d.indexOf('<select id="ts-res-cd"') > 0 && d.indexOf('value="PASSED"') > 0 && d.indexOf('value="REJECTED"') > 0, '의결 결과 선택');
+  assert.ok(/<label for="ts-res-agenda">/.test(d) && d.indexOf('id="ts-res-agenda"') > 0, '의안번호 입력');
+  assert.ok(d.indexOf('id="ts-res-date"') > 0, '실제 개최일');
+  assert.ok(d.indexOf('data-act="board-result"') > 0, '[결과 등록]');
+  assert.ok(d.indexOf('res-files-x') > 0, '결과 문서');
+  assert.ok(d.indexOf('<li data-col="BOARD_SECRETARIAT"') > 0, '부서별 확인');
+  assert.ok(d.indexOf(pt.T.schedNeedDoc) > 0 && d.indexOf('id="ts-res-why"') > 0, '확정 전 안내는 그대로 남는다');
+  // 확정 전: 서버가 409 NOT_CONFIRMED로 거절하므로 모두 보이되 비활성 + 안내 연결
+  ['<select id="ts-res-cd" disabled aria-describedby="ts-res-why">', '<input type="date" id="ts-res-date" value="" disabled aria-describedby="ts-res-why">', 'data-act="board-result" disabled aria-describedby="ts-res-why"'].forEach(function (x) { assert.ok(d.indexOf(x) > 0, x); });
+  assert.ok(/id="ts-res-agenda"[^>]*disabled[^>]*aria-describedby="ts-res-why"/.test(d), '의안번호 비활성');
+  // 확정 후: 활성(안내·disabled 없음, 의안번호는 의결 예정이면 기존대로 disabled)
+  const dc = body(bst({ sections: { date: true, mat_check: true, result: false, cells: false }, mat_check: { material_id: 12, snap_no: 4 } }), { board: Object.assign({}, BOARD_OK, { confirmed: true, resultCd: 'PASSED' }) });
+  assert.ok(dc.indexOf('<select id="ts-res-cd">') > 0 && dc.indexOf('ts-res-why') < 0 && /data-act="board-result">/.test(dc) && !/id="ts-res-agenda"[^>]*disabled/.test(dc), '확정 후 활성');
+  // 보기만 하는 사람은 입력 칸 없음, 자료가 없거나 불러오는 중이면 예전처럼 안내만
+  const v = body(bst({ sections: { date: true, mat_check: true, result: false, cells: false } }), { board: Object.assign({}, BOARD_OK, { canResult: false }) });
+  assert.ok(v.indexOf('id="ts-res-cd"') < 0 && v.indexOf('data-act="board-result"') < 0);
+  assert.ok(pt.boardResultHtml({ state: 'none' }, { early: true }).indexOf('ts-res-cd') < 0);
+  assert.ok(pt.boardResultHtml(Object.assign({}, BOARD_OK), undefined).indexOf('ts-res-cd') < 0, '단계 화면 밖(옵션 없음)은 확정 전 안내만');
+});
+
 test('이사회: 자료가 확인 뒤 바뀌면 구획 2가 다시 펴지고 요약이 알린다, 이사회 자료 없음은 안내 + [이사회 자료 작성 열기]', function () {
   const st = bst({ sections: { date: true, mat_check: false, result: false, cells: false }, mat_check_stale: true, mat_check: { material_id: 12, snap_no: 3 } });
   const h = body(st, { board: BOARD_OK });
