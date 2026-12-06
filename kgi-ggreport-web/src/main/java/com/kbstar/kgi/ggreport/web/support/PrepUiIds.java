@@ -71,12 +71,12 @@ public final class PrepUiIds {
     public static final String RESULT_SAVE = "result_save";
     public static final String STAGE_NEXT = "stage_next";
 
-    /** 제시 금리 승인(NEXT 145 3b) — prep_detail/rate_approved·rate_non_target·rate_unknown. 일반 BUTTONS 에는 넣지 않는다(다른 끝점 짝으로 유효해지지 않게). */
+    /** 옛 금리 승인 체크(NEXT 145 3b) 버튼 — 끝점(…/approval)은 12-06 에 없앴다. 이미 쌓인 감사 행 참조용으로만 남긴다(SD_DEL 과 같은 처리). */
     public static final String RATE_APPROVED = "rate_approved";
     public static final String RATE_NON_TARGET = "rate_non_target";
     public static final String RATE_UNKNOWN = "rate_unknown";
-    public static final Set<String> STAGE_RATE_BUTTONS = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(
-            RATE_APPROVED, RATE_NON_TARGET, RATE_UNKNOWN)));
+    /** 금리 승인 구획 1 승인일자 저장(12-06) — prep_detail/rate_date_save. 상태 3값은 hold_* 를 쓴다. 일반 BUTTONS 에는 넣지 않는다. */
+    public static final String RATE_DATE_SAVE = "rate_date_save";
 
     /** 위원회 승인안(사용자 12-05, 091) — prep_detail/sheet_save(새 승인안·저장)·sheet_del(삭제)·sheet_memo_add(메모). 일반 BUTTONS 에는 넣지 않는다. */
     public static final String SHEET_SAVE = "sheet_save";
@@ -106,16 +106,6 @@ public final class PrepUiIds {
         boolean sv = START_SCREEN.equals(s);
         boolean bv = b != null && STAGE_HOLD_BUTTONS.contains(b);
         if (sv && bv) {
-            return new BoardUiIds.Ui(s, b, true);
-        }
-        return new BoardUiIds.Ui(s != null && SCREENS.contains(s) ? s : BoardUiIds.UNKNOWN, BoardUiIds.UNKNOWN, false);
-    }
-
-    /** 금리 승인 끝점 전용(NEXT 145 3b) — 화면 prep_detail 이고 버튼이 세 개 중 하나일 때만 유효. 거절은 컨트롤러(400 UI_ID_REQUIRED). ⚠️ 자기신고 값. */
-    public static BoardUiIds.Ui forStageRate(HttpServletRequest req) {
-        String s = clean(req.getHeader(BoardUiIds.H_SCREEN));
-        String b = clean(req.getHeader(BoardUiIds.H_BUTTON));
-        if (START_SCREEN.equals(s) && b != null && STAGE_RATE_BUTTONS.contains(b)) {
             return new BoardUiIds.Ui(s, b, true);
         }
         return new BoardUiIds.Ui(s != null && SCREENS.contains(s) ? s : BoardUiIds.UNKNOWN, BoardUiIds.UNKNOWN, false);

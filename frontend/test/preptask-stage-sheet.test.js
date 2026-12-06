@@ -339,7 +339,7 @@ test('설명 (i) 말풍선(사용자 12-06): 상시 안내 문장 없이 제목 
 test('[다음] 창 줄 이름표(사용자 12-06): 날짜 줄은 구획 번호·이름, 승인안 줄은 2-n 이름(빈 이름은 이름 없는 …), 접힌 구획의 날짜 변경도 prep이 초안 판정으로 넘김', function () {
   const P = fs.readFileSync(path.join(__dirname, '..', 'js', 'prep.js'), 'utf8');
   const f = P.slice(P.indexOf('function dateDirtyNow() {'), P.indexOf('function syncDateDirty() {'));
-  assert.ok(f.indexOf('S.st.dateDirty[n.s.cd]') > 0 && f.indexOf('if (!d || !t) return') > 0, '칸이 없을 때(구획 접힘) 초안 판정으로');
+  assert.ok(f.indexOf('S.st.dateDirty[n.s.cd]') > 0 && f.indexOf('if (!d || (!t && !rate)) return') > 0, '칸이 없을 때(구획 접힘) 초안 판정으로 — 금리 승인은 미정 체크가 없어 날짜 칸만 본다');
 });
 
 test('팀장 메모(사용자 12-06): can_memo가 참이면 can_edit 거짓이어도 메모 입력·[메모 등록]만, 표·저장·항목 삭제는 읽기 전용 / can_memo 거짓이면 can_edit여도 입력 없음', function () {

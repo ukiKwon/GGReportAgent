@@ -468,7 +468,9 @@ public class PrepCmtSheetApiTest {
     public void T10_위원회가_아닌_단계는_404() throws Exception {
         String bid = opened(INST);
         assertEquals(404, add(bid, "BOARD", RATE_BODY).getResponse().getStatus());
-        assertEquals(404, add(bid, "RATE_PRE", RATE_BODY).getResponse().getStatus());
+        MvcResult rp = add(bid, "RATE_PRE", RATE_BODY);   // 12-06 — 금리 승인도 승인안 단계: 대상을 고르기 전에는 409
+        assertEquals(text(rp), 409, rp.getResponse().getStatus());
+        assertTrue(text(rp).contains("HOLD_UNKNOWN"));
         assertEquals(0, sets(bid));
     }
 

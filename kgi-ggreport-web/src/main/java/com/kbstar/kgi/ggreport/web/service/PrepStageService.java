@@ -4,6 +4,8 @@ import com.kbstar.kgi.ggreport.web.domain.BidPrep;
 import com.kbstar.kgi.ggreport.web.domain.BoardMaterial;
 import com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck;
 import com.kbstar.kgi.ggreport.web.domain.PrepCaseAgg;
+import com.kbstar.kgi.ggreport.web.domain.PrepCmtRow;
+import com.kbstar.kgi.ggreport.web.domain.PrepCmtSet;
 import com.kbstar.kgi.ggreport.web.domain.PrepStage;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.dto.PrepStageIn;
@@ -12,7 +14,6 @@ import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepCmtMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepStageMapper;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
-import com.kbstar.kgi.ggreport.web.support.PrepUiIds;
 import com.kbstar.kgi.ggreport.web.support.Times;
 import com.kbstar.kgi.ggreport.web.web.Actor;
 import com.kbstar.kgi.ggreport.web.web.ApiException;
@@ -73,14 +74,14 @@ public class PrepStageService {
     /** 감사 TASK_CD(ST_ + 단계) — 컨트롤러용. 세 단계가 아니면 null(원문을 저장하지 않는다). */
     public static String taskTag(String stepRaw) {
         String step = PrepSteps.byCode(stepRaw);
-        return step != null && (PrepSteps.isStageStep(step) || PrepSteps.RATE_PRE.equals(step)) ? "ST_" + step : null;
+        return step != null && PrepSteps.isHoldStep(step) ? "ST_" + step : null;
     }
 
     @Transactional
     public Map<String, Object> hold(SysUser me, Actor actor, BoardUiIds.Ui ui, String bidCaseId, String stepRaw, PrepStageIn in) {
         PrepWriteGate.Opened g = gate.open(me, bidCaseId);
         String step = PrepSteps.byCode(stepRaw);
-        if (step == null || !PrepSteps.isStageStep(step)) { throw ApiException.notFound("stage step not found"); }
+        if (step == null || !PrepSteps.isHoldStep(step)) { throw ApiException.notFound("stage step not found"); }   // 12-06 — 금리 승인도 위원회와 같은 3값
         String to = in == null ? null : in.getHoldCd();
         if (to == null || !HOLDS.contains(to)) { throw coded(400, "BAD_VALUE", "hold_cd 가 올바르지 않습니다."); }
         Integer base = in.getBaseRev();
@@ -91,15 +92,21 @@ public class PrepStageService {
         if (curRev != base.intValue()) { throw stale(); }
         PrepSteps.StageIn sin = stageIn(bidCaseId, step, cur, g.marks);
         PrepSteps.Hold from = PrepSteps.hold(sin);
+        boolean rate = PrepSteps.RATE_PRE.equals(step);
+        // 금리 승인은 '고른 값(기록)'끼리 비교한다(12-04 와 같다) — 추정 '대상 아님'을 명시로 고르면 기록을 남기고, 기록 없음에 '확인 필요'는 같은 값
+        String fromCd = rate ? chosenHold(cur) : from.cd;
         String taskCd = "ST_" + step;
-        if (from.cd.equals(to)) {   // 같은 값(추정값 포함) — 저장하지 않는다
+        if (fromCd.equals(to)) {   // 같은 값 — 저장하지 않는다
             audit.record(bidCaseId, ACT_SAME, "OK", g.state, taskCd, actor, ui);
             return out(bidCaseId, step, false, from.cd, curRev, cur);
         }
         PrepWriteGate.requireHoldChangeAllowed(step, g.state, PrepSteps.H_NON_TARGET.equals(to) || PrepSteps.H_NON_TARGET.equals(from.cd));
         boolean doneMarked = cur != null ? cur.getDoneYn() == 1 : from.legacyDone;
         if (PrepSteps.H_NON_TARGET.equals(to)) { requireNoRecordsForNonTarget(bidCaseId, step, cur); }
-        if (PrepSteps.H_UNKNOWN.equals(to) && (doneMarked || hasRecord(cur) || hasSheets(bidCaseId, step))) {
+        boolean records = rate   // 금리 승인: 승인일은 막지 않고(위원회 개최일과 같다) 완료 표시·옛 완료·승인안만 막는다
+                ? doneMarked || PrepSteps.ratePreLegacyDone(sin) || hasSheets(bidCaseId, step)
+                : doneMarked || hasRecord(cur) || hasSheets(bidCaseId, step);
+        if (PrepSteps.H_UNKNOWN.equals(to) && records) {
             throw coded(409, "HAS_RECORDS", "결과·승인안·자료 확인·완료 기록이 있어 '아직 모름'으로 되돌릴 수 없습니다.");
         }
         PrepStage n = new PrepStage();   // 기준(현재 개정 또는 추정값)의 구획 기록을 그대로 이어받는다 — 이번 개정은 개최 여부만 바꾼다
@@ -107,6 +114,8 @@ public class PrepStageService {
         if (cur != null) {
             n.setMatId(cur.getMatId()); n.setMatSnapNo(cur.getMatSnapNo()); n.setResultCd(cur.getResultCd()); n.setAgendaNo(cur.getAgendaNo());
             n.setDoneYn(cur.getDoneYn()); n.setDoneSrc(cur.getDoneSrc());
+            n.setFactDate(cur.getFactDate());   // 087 — 금리 승인 승인일을 이어받는다(위원회·이사회는 늘 NULL)
+            if (rate) { keepRateResult(n, sin); }
         } else {
             n.setDoneYn(from.legacyDone ? 1 : 0); n.setDoneSrc(from.legacyDone ? PrepSteps.DONE_LEGACY : null);
         }
@@ -202,7 +211,7 @@ public class PrepStageService {
     public Map<String, Object> done(SysUser me, Actor actor, BoardUiIds.Ui ui, String bidCaseId, String stepRaw, PrepStageIn in) {
         PrepWriteGate.Opened g = gate.open(me, bidCaseId);
         String step = PrepSteps.byCode(stepRaw);
-        if (step == null || !PrepSteps.isStageStep(step)) { throw ApiException.notFound("stage step not found"); }
+        if (step == null || !PrepSteps.isHoldStep(step)) { throw ApiException.notFound("stage step not found"); }   // 12-06 — 금리 승인도 [다음] 완료
         int base = baseOf(in);
         PrepStage cur = stages.selectCurrentOne(bidCaseId, step);
         int curRev = cur == null ? 0 : cur.getRevNo();
@@ -226,6 +235,7 @@ public class PrepStageService {
         }
         PrepStage n = follow(bidCaseId, step, cur, from, CHANGE_DONE, me, actor, ui);
         n.setDoneYn(1); n.setDoneSrc(PrepSteps.DONE_NEXT);
+        if (PrepSteps.RATE_PRE.equals(step)) { keepRateResult(n, sin); }
         insert(n);
         audit.record(bidCaseId, ACT_DONE, "OK", g.state, taskCd, actor, ui);
         return outWithStage(bidCaseId, step, true, n, g, n.getRevNo());
@@ -250,6 +260,7 @@ public class PrepStageService {
         if (cur != null) {
             n.setMatId(cur.getMatId()); n.setMatSnapNo(cur.getMatSnapNo()); n.setResultCd(cur.getResultCd()); n.setAgendaNo(cur.getAgendaNo());
             n.setDoneYn(cur.getDoneYn()); n.setDoneSrc(cur.getDoneSrc());
+            n.setFactDate(cur.getFactDate());   // 087 — 금리 승인 승인일을 이어받는다(위원회·이사회는 늘 NULL)
         } else {
             n.setDoneYn(from.legacyDone ? 1 : 0); n.setDoneSrc(from.legacyDone ? PrepSteps.DONE_LEGACY : null);
         }
@@ -266,6 +277,7 @@ public class PrepStageService {
 
     /** 끝점 응답 — 3a 의 out + 저장 뒤 그 단계의 상세 모습(stage). 사번은 싣지 않는다. */
     private Map<String, Object> outWithStage(String bid, String step, boolean saved, PrepStage row, PrepWriteGate.Opened g, int rev) {
+        if (PrepSteps.RATE_PRE.equals(step)) { return rateOut(bid, saved, row, rev); }   // 12-06 — 금리 승인은 개최일(plan) 대신 승인일·승인 문서 모양
         Map<String, Object> m = out(bid, step, saved, row == null ? null : row.getHoldCd(), rev, row);
         PrepMeetingDates.Meeting mt = meetings.resolve(Collections.singletonList(bid)).get(bid).get(step);
         PrepStage fresh = stages.selectCurrentOne(bid, step);
@@ -288,7 +300,7 @@ public class PrepStageService {
         for (String step : PrepSteps.MEETING_STEPS) {
             out.put(step, stageView(bid, step, curs.get(step), marks, mt.get(step), canEdit, canMemo));
         }
-        out.put(PrepSteps.RATE_PRE, rateView(bid, confirmedAt, canEdit));   // NEXT 145 3b
+        out.put(PrepSteps.RATE_PRE, rateView(bid, confirmedAt, canEdit, canMemo));   // NEXT 145 — 12-06 위원회와 같은 틀(승인안·메모 포함)
         return out;
     }
 
@@ -330,57 +342,57 @@ public class PrepStageService {
         return m;
     }
 
-    // ---- NEXT 145 단계 3b: 제시 금리 승인(영업관리부) RATE_PRE ----
-    // 결재가 아니다 — 담당 영업의 자기 기록. 근거는 첨부(RATE_PRE)이고 서버는 승인 내용을 확인하지 않는다(self_reported).
-    // C1(IN_PROGRESS 로 묶기)은 적용하지 않는다: 결재 근거·T5·제출 선행조건이 아니다. 이 단계가 결재·제출 선행조건이 되면 requireHoldChangeAllowed 처럼 묶는다(security 답 3).
+    // ---- NEXT 145: 제시 금리 승인(영업관리부) RATE_PRE — 12-06 사용자: 가격결정위원회와 같은 구성 ----
+    // 결재가 아니다 — 담당 영업의 자기 기록(self_reported). 상태 3값은 hold 끝점(위원회와 같다), 구획 1 승인일자는 approved-on(087 FACT_DATE),
+    // 구획 2 금리 승인안은 091 표(STEP_CD 'RATE_PRE' — 가결위 승인안과 값을 서로 가져오지 않는다, 12-05), 구획 3·4 는 첨부(RATE_DOC·RATE_PRE), 완료는 done([다음]).
+    // 12-04 의 PUT …/approval 은 없앴다 — 화면이 부르지 않았고, 남기면 승인안·[다음]·SHEETS_EXIST·HAS_RECORDS 를 건너뛰는 두 번째 쓰기 길이 된다.
+    // 그 끝점이 쓴 개정(CHANGE_CD RATE·RESULT_CD APPROVED)은 PrepSteps.ratePreLegacyDone 으로만 읽고, 새 개정은 그 자격이 있을 때만 RESULT_CD 를 이어받는다(keepRateResult).
+    // C1(IN_PROGRESS 로 묶기)은 적용하지 않는다: 결재 근거·T5·제출 선행조건이 아니다(security 답 3).
+    // 승인안 생성의 PLAN_REQUIRED(개최일자 선행)는 금리 승인에 적용하지 않는다(사용자 12-06) — 대상만 골라 있으면 승인일 없이도 승인안을 만든다.
     public static final String RATE_TASK = "ST_" + PrepSteps.RATE_PRE;
-    static final String CHANGE_RATE = "RATE";
-    static final String CH_APPROVED = "APPROVED", CH_NON_TARGET = "NON_TARGET", CH_UNKNOWN = "UNKNOWN";
-    private static final List<String> RATE_CHOICES = Collections.unmodifiableList(Arrays.asList(CH_APPROVED, CH_NON_TARGET, CH_UNKNOWN));
+    public static final String ACT_DATE = "STAGE_DATE";
+    static final String CHANGE_DATE = "DATE";
 
     /**
-     * PUT …/stages/RATE_PRE/approval. 순서: 관문(403 → BID_PREP 잠금 → 409 STATE_CHANGED → 409 CASE_CLOSED) → 단계 404 → 본문 400(choice·승인일) →
-     * 409 STALE_STAGE → 같은 값 saved:false(STAGE_SAME) → 문서가 있는데 대상 아님 409 RATE_DOC_EXISTS → INSERT(PK 중복 409) + STAGE_HOLD 감사(같은 트랜잭션).
+     * 새 개정이 옛 RESULT_CD(APPROVED)를 이어받는 것은 쓰기 직전 판정(sin)이 '옛 완료'일 때만(security 12-06 (a)). 아니면 null — 자격을 한 번 잃으면 다시 얻지 못한다.
+     * sin 은 쓰기 직전(현재 개정) 기준이다.
+     */
+    private static void keepRateResult(PrepStage n, PrepSteps.StageIn sin) {
+        if (!PrepSteps.ratePreLegacyDone(sin)) { n.setResultCd(null); }
+    }
+
+    /**
+     * PUT …/stages/RATE_PRE/approved-on — 구획 1 승인일자(사용자 12-06 Q1: 실제 승인을 받은 날, '미정' 없음). 빈 문자열이면 지운다.
+     * 순서: 관문(403 → BID_PREP 잠금 → 409 STATE_CHANGED → 409 CASE_CLOSED) → 단계 404 → 본문 400(BAD_DATE 형식) → 409 STALE_STAGE →
+     * 대상 409(STAGE_NON_TARGET·HOLD_UNKNOWN) → 같은 값 saved:false(STAGE_SAME, 범위 검사 없음) → 범위 400(오늘 KST ~ 366일 전) → INSERT + STAGE_DATE 감사(같은 트랜잭션).
+     * 감사·접근 이력에 날짜를 싣지 않는다.
      */
     @Transactional
-    public Map<String, Object> approval(SysUser me, Actor actor, BoardUiIds.Ui ui, String bidCaseId, String stepRaw, PrepStageIn in) {
+    public Map<String, Object> saveApprovedOn(SysUser me, Actor actor, BoardUiIds.Ui ui, String bidCaseId, String stepRaw, PrepStageIn in) {
         PrepWriteGate.Opened g = gate.open(me, bidCaseId);
         String step = PrepSteps.byCode(stepRaw);
         if (!PrepSteps.RATE_PRE.equals(step)) { throw ApiException.notFound("stage step not found"); }
-        if (in == null) { throw coded(400, "BAD_VALUE", "요청 본문이 필요합니다."); }
-        String choice = in.getChoice();
-        if (choice == null || !RATE_CHOICES.contains(choice)) { throw coded(400, "BAD_VALUE", "choice 가 올바르지 않습니다."); }   // 소문자도 400, 입력값을 되풀이하지 않는다
-        String btn = ui == null ? null : ui.getButton();   // 버튼과 choice 가 짝이 아니면 400 — 감사 기록의 버튼이 실제 동작과 어긋나지 않게(security 하)
-        String expectBtn = CH_APPROVED.equals(choice) ? PrepUiIds.RATE_APPROVED : CH_NON_TARGET.equals(choice) ? PrepUiIds.RATE_NON_TARGET : PrepUiIds.RATE_UNKNOWN;
-        if (!expectBtn.equals(btn)) { throw coded(400, "BAD_VALUE", "버튼과 choice 가 맞지 않습니다."); }
-        boolean approved = CH_APPROVED.equals(choice);
-        String raw = in.getApprovedOn();
-        if (!approved && raw != null && !raw.trim().isEmpty()) { throw coded(400, "BAD_VALUE", "승인일은 '승인 받음'일 때만 적습니다."); }
-        LocalDate day = approved ? parseDay(raw) : null;   // 형식만 먼저 — 범위(366일) 검사는 같은 값 재전송 판정 뒤
+        if (in == null || in.getApprovedOn() == null) { throw coded(400, "BAD_DATE", "승인일을 입력하세요."); }
+        String raw = in.getApprovedOn().trim();
+        LocalDate day = raw.isEmpty() ? null : parseDay(raw);   // 형식만 먼저 — 범위(366일)는 같은 값 판정 뒤(저장된 옛 값 재전송 허용)
         String date = day == null ? null : day.toString();
         int base = baseOf(in);
         PrepStage cur = stages.selectCurrentOne(bidCaseId, step);
         int curRev = cur == null ? 0 : cur.getRevNo();
         if (curRev != base) { throw stale(); }
-        String toHold = approved ? PrepSteps.H_TARGET : CH_NON_TARGET.equals(choice) ? PrepSteps.H_NON_TARGET : PrepSteps.H_UNKNOWN;
-        String toResult = approved ? PrepSteps.R_APPROVED : null;
-        if (sameRate(cur, toHold, toResult, date)) {   // 기록 없음(또는 추정 NA)에 UNKNOWN 도 같은 값
+        PrepSteps.StageIn sin = stageIn(bidCaseId, step, cur, g.marks);
+        PrepSteps.Hold from = PrepSteps.hold(sin);
+        requireTarget(from);
+        if (Objects.equals(blankToNull(cur == null ? null : cur.getFactDate()), date)) {
             audit.record(bidCaseId, ACT_SAME, "OK", g.state, RATE_TASK, actor, ui);
             return rateOut(bidCaseId, false, cur, curRev);
         }
         if (day != null) { checkRange(day); }
-        if (PrepSteps.H_NON_TARGET.equals(toHold) && preps.countValidAttachByTask(bidCaseId, PrepAttachService.KIND_RATE_PRE) > 0) {   // 건 잠금 뒤 — 올리기와 줄을 선다
-            throw coded(409, "RATE_DOC_EXISTS", "승인 문서가 있어 대상 아님으로 바꿀 수 없습니다. 문서를 무효로 한 뒤 바꾸세요.");
-        }
-        PrepStage n = new PrepStage();
-        n.setBidCaseId(bidCaseId); n.setStepCd(step); n.setRevNo(curRev + 1); n.setChangeCd(CHANGE_RATE);
-        n.setHoldCd(toHold); n.setResultCd(toResult); n.setFactDate(date); n.setDoneYn(0); n.setDoneSrc(null);
-        n.setActorEmpNo(me.getEmpNo()); n.setActorName(PrepBoardService.actorName(me));
-        n.setEmpVerified(BoardMaterialService.verified(actor));
-        n.setScreenId(ui.getScreen()); n.setButtonId(ui.getButton()); n.setUiValid(ui.isValid() ? 1 : 0);
-        n.setSavedAt(Times.nowIso());
+        PrepStage n = follow(bidCaseId, step, cur, from, CHANGE_DATE, me, actor, ui);
+        n.setFactDate(date);
+        keepRateResult(n, sin);
         insert(n);
-        audit.record(bidCaseId, ACT_HOLD, "OK", g.state, RATE_TASK, actor, ui);   // 감사·접근 이력에 날짜·파일명을 넣지 않는다
+        audit.record(bidCaseId, ACT_DATE, "OK", g.state, RATE_TASK, actor, ui);
         return rateOut(bidCaseId, true, n, n.getRevNo());
     }
 
@@ -411,37 +423,51 @@ public class PrepStageService {
         if (d.isBefore(today.minusDays(366))) { throw coded(400, "BAD_DATE", "승인일은 1년 전부터 오늘까지만 적을 수 있습니다."); }
     }
 
-    private static boolean sameRate(PrepStage cur, String toHold, String toResult, String date) {
-        String h = cur == null || cur.getHoldCd() == null || cur.getHoldCd().isEmpty() ? PrepSteps.H_UNKNOWN : cur.getHoldCd();
-        return h.equals(toHold) && Objects.equals(blankToNull(cur == null ? null : cur.getResultCd()), toResult)
-                && Objects.equals(blankToNull(cur == null ? null : cur.getFactDate()), date);
-    }
-
     private static String blankToNull(String v) { return v == null || v.isEmpty() ? null : v; }
 
-    /** 끝점 응답 — out + 저장 뒤 모습(stage). hold_cd 는 추정을 포함한 지금 값. 사번은 싣지 않는다. */
+    /** 기록된 개최 여부(없거나 비면 UNKNOWN) — 금리 승인 hold 의 같은 값 판정용(추정은 보지 않는다). */
+    private static String chosenHold(PrepStage cur) {
+        String c = cur == null ? null : cur.getHoldCd();
+        return c == null || c.isEmpty() ? PrepSteps.H_UNKNOWN : c;
+    }
+
+    /** 끝점 응답 — out + 저장 뒤 모습(stage). 담당자 경로 전용(can_edit·can_memo true). 사번은 싣지 않는다. */
     private Map<String, Object> rateOut(String bid, boolean saved, PrepStage row, int rev) {
         BidPrep p = preps.selectPrep(bid);   // 건 잠금 뒤의 읽기
-        Map<String, Object> stage = rateView(bid, p == null ? null : p.getConfirmedAt(), true);   // 관문을 지났으니 고칠 수 있다
+        Map<String, Object> stage = rateView(bid, p == null ? null : p.getConfirmedAt(), true, true);
         Map<String, Object> m = out(bid, PrepSteps.RATE_PRE, saved, (String) stage.get("hold_cd"), rev, row);
         m.put("stage", stage);
         return m;
     }
 
-    /** 상세·끝점용 — 건 하나 단일 읽기. */
-    private Map<String, Object> rateView(String bid, String confirmedAt, boolean canEdit) {
+    /** 상세·끝점용 — 건 하나 단일 읽기(승인안 세트·행·메모 포함). */
+    private Map<String, Object> rateView(String bid, String confirmedAt, boolean canEdit, boolean canMemo) {
+        PrepStage cur = stages.selectCurrentOne(bid, PrepSteps.RATE_PRE);
+        List<PrepCmtSet> sets = sheets.selectCurrentSets(bid, PrepSteps.RATE_PRE);
+        List<PrepCmtRow> rows = sheets.selectCurrentRows(bid, PrepSteps.RATE_PRE);
+        PrepSteps.StageIn in = rateInOne(bid, cur, confirmedAt, sets, rows);
+        List<Map<String, Object>> view = PrepCmtSheet.view(PrepCmtSheet.RATE, sets, rows, sheets.selectMemos(bid, PrepSteps.RATE_PRE));
+        String[] block = rateBlock(in.docCount, PrepCmtSheet.liveCount(sets));
+        return rateDetail(in, canEdit, canMemo, view, block == null ? null : block[0]);
+    }
+
+    /** 판정 입력(건 하나) — 추정 입력(이사회 3칸·BOARD 개정·이사회 자료 요약·문서 수) + 승인안 두 표시. */
+    private PrepSteps.StageIn rateInOne(String bid, PrepStage cur, String confirmedAt, List<PrepCmtSet> sets, List<PrepCmtRow> rows) {
         Map<String, PrepBoardCheck> cells = new HashMap<String, PrepBoardCheck>();
         for (String c : PrepSteps.SUBS.get(PrepSteps.BOARD)) {
             PrepBoardCheck k = boardMarks.selectCurrentOne(bid, c);
             if (k != null) { cells.put(c, k); }
         }
         List<PrepCaseAgg> ms = preps.selectBoardMatSummary(bid);
-        PrepSteps.StageIn in = rateIn(stages.selectCurrentOne(bid, PrepSteps.RATE_PRE), confirmedAt, stages.selectCurrentOne(bid, PrepSteps.BOARD),
-                cells, ms.isEmpty() ? null : ms.get(0), preps.countValidAttachByTask(bid, PrepAttachService.KIND_RATE_PRE));
-        return rateDetail(in, canEdit);
+        PrepSteps.StageIn in = rateIn(cur, confirmedAt, stages.selectCurrentOne(bid, PrepSteps.BOARD),
+                cells, ms.isEmpty() ? null : ms.get(0), preps.countValidAttachByTask(bid, PrepAttachService.KIND_RATE_PRE),
+                preps.countValidAttachByTask(bid, PrepAttachService.KIND_RATE_DOC));
+        in.sheetEver = sets != null && !sets.isEmpty();
+        in.sheetReady = PrepCmtSheet.ready(PrepCmtSheet.RATE, rows);
+        return in;
     }
 
-    /** 현황 표용 — 건마다 금리 승인 칸. 질의 3회(단계 현재 개정 전부·이사회 자료 요약·문서 수). checks = 표가 이미 읽은 칸 현재 값(이사회 3칸·저장 시각). */
+    /** 현황 표용 — 건마다 금리 승인 칸. 질의 5회(단계 현재 개정 전부·이사회 자료 요약·승인 문서 수·담당자 파일 수·승인안 표시). checks = 표가 이미 읽은 칸 현재 값(이사회 3칸·저장 시각). */
     public Map<String, Map<String, Object>> rateCells(List<BidPrep> rows, Map<String, Map<String, PrepBoardCheck>> checks) {
         Map<String, Map<String, Object>> out = new HashMap<String, Map<String, Object>>();
         if (rows == null || rows.isEmpty()) { return out; }
@@ -458,20 +484,38 @@ public class PrepStageService {
         for (PrepCaseAgg a : preps.selectBoardMatSummary(null)) { mats.put(a.getBidCaseId(), a); }
         Map<String, Integer> docs = new HashMap<String, Integer>();
         for (PrepCaseAgg a : preps.selectValidAttachCountsByTask(PrepAttachService.KIND_RATE_PRE)) { docs.put(a.getBidCaseId(), Integer.valueOf(a.getCnt())); }
+        Map<String, Integer> extra = new HashMap<String, Integer>();
+        for (PrepCaseAgg a : preps.selectValidAttachCountsByTask(PrepAttachService.KIND_RATE_DOC)) { extra.put(a.getBidCaseId(), Integer.valueOf(a.getCnt())); }
+        Map<String, PrepCaseAgg> flags = new HashMap<String, PrepCaseAgg>();
+        for (PrepCaseAgg a : sheets.selectRateSheetFlags(PrepSteps.RATE_PRE)) { flags.put(a.getBidCaseId(), a); }
         for (BidPrep p : rows) {
             String bid = p.getBidCaseId();
-            out.put(bid, rateCell(rateIn(rate.get(bid), p.getConfirmedAt(), board.get(bid), checks == null ? null : checks.get(bid),
-                    mats.get(bid), docs.containsKey(bid) ? docs.get(bid).intValue() : 0)));
+            PrepSteps.StageIn in = rateIn(rate.get(bid), p.getConfirmedAt(), board.get(bid), checks == null ? null : checks.get(bid),
+                    mats.get(bid), docs.containsKey(bid) ? docs.get(bid).intValue() : 0, extra.containsKey(bid) ? extra.get(bid).intValue() : 0);
+            PrepCaseAgg f = flags.get(bid);
+            in.sheetEver = f != null && f.getCnt() > 0;
+            in.sheetReady = f != null && f.getSubCnt() > 0;
+            out.put(bid, rateCell(in));
         }
         return out;
     }
 
-    /** 판정 입력 조립(순수). 이사회 판정 시각 = 이사회 3칸 저장 시각·BOARD 개정 저장 시각·(확정 자료가 있으면) 확정 시각 중 가장 늦은 것 — 하나라도 모르면 null. */
+    /** 판정 입력 조립(순수) — 담당자 파일 수 없이(0). */
     static PrepSteps.StageIn rateIn(PrepStage rate, String confirmedAt, PrepStage board, Map<String, PrepBoardCheck> cells, PrepCaseAgg mat, int docs) {
+        return rateIn(rate, confirmedAt, board, cells, mat, docs, 0);
+    }
+
+    /**
+     * 판정 입력 조립(순수). 이사회 판정 시각 = 이사회 3칸 저장 시각·BOARD 개정 저장 시각·(확정 자료가 있으면) 확정 시각 중 가장 늦은 것 — 하나라도 모르면 null.
+     * docs = 승인 문서(RATE_PRE, 구획 4) 수, extraDocs = 담당자 파일(RATE_DOC, 구획 3) 수 — 추정 판정에만 더하고 구획 4 doc_count·rateBlock 은 docs 만 센다(security 12-06).
+     * 승인안 표시(sheetReady·sheetEver)는 호출자가 채운다.
+     */
+    static PrepSteps.StageIn rateIn(PrepStage rate, String confirmedAt, PrepStage board, Map<String, PrepBoardCheck> cells, PrepCaseAgg mat, int docs, int extraDocs) {
         PrepSteps.StageIn in = new PrepSteps.StageIn(PrepSteps.RATE_PRE);
         in.rev = rate;
         in.confirmedAt = confirmedAt;
         in.docCount = docs;
+        in.docExtra = extraDocs;
         Map<String, String> marks = new HashMap<String, String>();
         List<String> times = new ArrayList<String>();
         for (String c : PrepSteps.SUBS.get(PrepSteps.BOARD)) {
@@ -486,22 +530,35 @@ public class PrepStageService {
         return in;
     }
 
-    /** 상세 stages.RATE_PRE — 사번 없음. self_reported=true: 담당 자기 기록이고 시스템이 영업관리부 승인을 확인하지 않았다(security 답 1). */
-    static Map<String, Object> rateDetail(PrepSteps.StageIn in, boolean canEdit) {
+    /** 금리 승인을 대상 아님으로 못 바꾸는 이유 {코드, 문구} — 승인 문서(구획 4)가 먼저, 그다음 지우지 않은 승인안. 없으면 null. 담당자 파일(RATE_DOC)은 막지 않는다(위원회 FIN_DOC 과 같다). */
+    static String[] rateBlock(int docs, int liveSheets) {
+        if (docs > 0) { return new String[]{"RATE_DOC_EXISTS", "승인 문서가 있어 대상 아님으로 바꿀 수 없습니다. 문서를 무효로 한 뒤 바꾸세요."}; }
+        if (liveSheets > 0) { return new String[]{"SHEETS_EXIST", "승인안이 있어 대상 아님으로 바꿀 수 없습니다. 승인안을 삭제한 뒤 바꾸세요."}; }
+        return null;
+    }
+
+    /** 상세 stages.RATE_PRE(12-06 — 위원회와 같은 틀 + 승인일·문서 수). 사번 없음. self_reported=true: 담당 자기 기록이고 시스템이 영업관리부 승인을 확인하지 않았다(security 답 1). */
+    static Map<String, Object> rateDetail(PrepSteps.StageIn in, boolean canEdit, boolean canMemo, List<Map<String, Object>> sheetsView, String block) {
         PrepStage cur = in.rev;
+        PrepSteps.Hold h = PrepSteps.hold(in);
         Map<String, Object> m = new LinkedHashMap<String, Object>();
-        m.put("hold_cd", PrepSteps.hold(in).cd);
+        m.put("hold_cd", h.cd);
         m.put("hold_inferred", PrepSteps.ratePreInferred(in));
         m.put("rev", cur == null ? 0 : cur.getRevNo());
         m.put("state", PrepSteps.state(in));
         Map<String, Object> sec = new LinkedHashMap<String, Object>();
         for (Map.Entry<String, Boolean> e : PrepSteps.sections(in).entrySet()) { sec.put(e.getKey().toLowerCase(Locale.ROOT), e.getValue()); }
         m.put("sections", sec);
-        m.put("approved_on", cur != null && PrepSteps.H_TARGET.equals(cur.getHoldCd()) ? cur.getFactDate() : null);
+        m.put("done", (cur != null && cur.getDoneYn() == 1) || PrepSteps.ratePreLegacyDone(in));
+        m.put("done_stale", PrepSteps.doneStale(in));
+        m.put("approved_on", cur != null && PrepSteps.H_TARGET.equals(cur.getHoldCd()) ? blankToNull(cur.getFactDate()) : null);
         m.put("doc_count", in.docCount);
         m.put("self_reported", true);
+        m.put("sheet_kind", PrepCmtSheet.RATE);
+        m.put("sheets", sheetsView == null ? Collections.<Map<String, Object>>emptyList() : sheetsView);
+        m.put("can_memo", canMemo);
         m.put("can_edit", canEdit);
-        m.put("block_non_target", in.docCount > 0 ? "RATE_DOC_EXISTS" : null);
+        m.put("block_non_target", PrepSteps.H_NON_TARGET.equals(h.cd) ? null : block);
         m.put("by_name", cur == null ? null : cur.getActorName());
         m.put("saved_at", cur == null ? null : cur.getSavedAt());
         return m;
@@ -540,6 +597,7 @@ public class PrepStageService {
      * 없으면 409 PLAN_REQUIRED. 호출자가 BID_PREP 잠금 안에서 부른다.
      */
     public void requireCmtPlan(String bid, String step) {
+        if (PrepSteps.RATE_PRE.equals(step)) { return; }   // 사용자 12-06 — 금리 승인은 승인일 없이도 승인안을 만든다(대상 선택만 필요). 위원회는 그대로
         PrepMeetingDates.Meeting mt = meetings.resolveOne(bid, step, false);
         if (mt.date == null && !mt.tbd) {
             throw coded(409, "PLAN_REQUIRED", "먼저 개최일자(날짜 또는 미정)를 저장한 뒤 승인안을 만드세요.");
@@ -553,6 +611,10 @@ public class PrepStageService {
 
     /** 메모 끝점용 — 팀장(담당자 아님)이 쓴 뒤에는 can_edit=false, can_memo=true. */
     public Map<String, Object> stageAfterWrite(String bid, String step, Map<String, String> marks, boolean canEdit) {
+        if (PrepSteps.RATE_PRE.equals(step)) {   // 12-06 — 금리 승인 승인안 쓰기 뒤 모습(팀장 메모 뒤 can_edit=false)
+            BidPrep p = preps.selectPrep(bid);
+            return rateView(bid, p == null ? null : p.getConfirmedAt(), canEdit, true);
+        }
         PrepMeetingDates.Meeting mt = meetings.resolve(Collections.singletonList(bid)).get(bid).get(step);
         return stageView(bid, step, stages.selectCurrentOne(bid, step), marks, mt, canEdit, true);
     }
@@ -585,6 +647,9 @@ public class PrepStageService {
 
     /** 대상 아님으로 바꾸는 것을 막는 이유 {코드, 문구} — 막을 것이 없으면 null(상세의 block_non_target 도 이 코드를 쓴다). */
     private String[] nonTargetBlock(String bid, String step, PrepStage cur) {
+        if (PrepSteps.RATE_PRE.equals(step)) {   // 건 잠금 뒤 — 올리기와 줄을 선다. 옛 APPROVED 가 COMMITTEE_RESULT_SET 으로 막히지 않게 맨 앞
+            return rateBlock(preps.countValidAttachByTask(bid, PrepAttachService.KIND_RATE_PRE), PrepCmtSheet.liveCount(sheets.selectCurrentSets(bid, step)));
+        }
         if (PrepSteps.BOARD.equals(step)) {
             BoardMaterial m = meetings.currentMaterial(bid, false);   // 현재 자료(최신 연도·최신 id) 상태가 먼저
             if (m != null) {
@@ -607,6 +672,11 @@ public class PrepStageService {
 
     /** 판정 입력 — DB 읽기만(건 잠금 뒤라 최신). 손 칸 mark 는 단계 칸(위원회)·이사회 3칸, T5 는 확정 자료 수로 추정한다(PrepService 판정과 같은 근거). */
     private PrepSteps.StageIn stageIn(String bid, String step, PrepStage cur, Map<String, String> caseMarks) {
+        if (PrepSteps.RATE_PRE.equals(step)) {   // 12-06 — 추정 입력(확정·이사회 판정·문서) + 승인안. 손 칸·개최일은 쓰지 않는다
+            BidPrep p = preps.selectPrep(bid);
+            return rateInOne(bid, cur, p == null ? null : p.getConfirmedAt(),
+                    sheets.selectCurrentSets(bid, step), sheets.selectCurrentRows(bid, step));
+        }
         PrepSteps.StageIn in = new PrepSteps.StageIn(step);
         in.rev = cur;
         Map<String, String> marks = new HashMap<String, String>(caseMarks);

@@ -63,6 +63,7 @@ public class PrepCmtSheetTest {
     public void 종류는_위원회만() {
         assertEquals("RATE", PrepCmtSheet.kindOf("FIN_COMMITTEE"));
         assertEquals("AMOUNT", PrepCmtSheet.kindOf("BIZ_COMMITTEE"));
+        assertEquals("RATE", PrepCmtSheet.kindOf("RATE_PRE"));   // 12-06
         assertNull(PrepCmtSheet.kindOf("BOARD"));
         assertNull(PrepCmtSheet.kindOf(null));
     }

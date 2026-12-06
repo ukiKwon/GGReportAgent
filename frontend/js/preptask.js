@@ -45,7 +45,7 @@
     step('INST_ANALYSIS', '기관 정보 분석', 'auto', 'bid', { tasks: ['T1', 'T2'] }),
     step('PROFIT', '수익성분석', 'auto', 'bid', { tasks: ['T3'] }),
     step('FIN_COMMITTEE', '가격결정위원회', 'manual', 'bid'),
-    step('RATE_PRE', '금리 승인', 'auto', 'bid'),   // NEXT 145 — 서버가 계산하는 칸(직접 체크 없음). 본문은 다음 작업
+    step('RATE_PRE', '금리 승인', 'auto', 'bid'),   // NEXT 145 — 칸은 서버가 계산(직접 체크 없음). 본문은 위원회와 같은 4구획(사용자 12-06, stageKind가 위원회 경로에 태운다)
     step('BIZ_COMMITTEE', '출연금심의위원회', 'manual', 'bid'),
     step('BOARD', '이사회 개최 준비 및 결과', 'board', 'bid', { id: 'BOARD_DOC', markLabel: '이사회', tasks: ['T5', 'T6'], subs: [sub('BOARD_SECRETARIAT', '사무국'), sub('BOARD_AUDIT', '감사·감시'), sub('BOARD_COMPLIANCE', '준법')] }),
     step('PROPOSAL', '제안서', 'proposal', 'prep'),
@@ -390,14 +390,15 @@
   // ════════════════════════════════════════════════════════════════
   // 5·6·7단계(가격결정위원회·출연금심의위원회·이사회) — NEXT 143 단계 5, design-reviewer 2026-12-04_0928_a13a58ac.
   // 판정의 정본은 서버 view.stages[x]다 — 화면은 다시 계산하지 않는다(J2). 단계 번호·전체 수는 문구·코드에 쓰지 않는다(J19).
-  // RATE_PRE(금리 승인)는 이 묶음이 읽지도 그리지도 않는다(J20).
+  // 금리 승인(RATE_PRE)도 이 묶음이 위원회와 같은 4구획으로 그린다(사용자 12-06, 2026-12-06_2307 design-reviewer) — 다른 점(승인일자 '미정' 없음·구획 4는 승인 문서만)은 pt.isRatePre와 G.rt로 가른다.
   // ════════════════════════════════════════════════════════════════
   function josaOf(label, withB, without) { return prep.josa(str(label).replace(/\s*\([^)]*\)\s*$/, ''), withB, without); }
   const G = {
     hold: { lead: '상태', TARGET: '대상', NON_TARGET: '비대상', UNKNOWN: '확인 필요' },
     noStage: '이 단계의 상태를 불러오지 못했습니다. [← 제안 준비 현황으로] 돌아가 다시 여세요.',
-    unknownGuide: function (meet) { return '이 건에서 ' + meet + josaOf(meet, '을', '를') + ' 여는지 고르세요. 대상을 고르면 아래에 구획 1이 열리고, 비대상을 고르면 이 단계는 닫힙니다.'; },
-    closedLine: function (meet) { return '이 건에서 ' + meet + josaOf(meet, '을', '를') + ' 열지 않습니다.'; },
+    // rate = 금리 승인(RATE_PRE): '여는지·열지'는 회의에만 맞아 '받는지·받지'로 바꾼다(design 12-06 4절)
+    unknownGuide: function (meet, rate) { return '이 건에서 ' + meet + josaOf(meet, '을', '를') + (rate ? ' 받는지' : ' 여는지') + ' 고르세요. 대상을 고르면 아래에 구획 1이 열리고, 비대상을 고르면 이 단계는 닫힙니다.'; },
+    closedLine: function (meet, rate) { return '이 건에서 ' + meet + josaOf(meet, '을', '를') + (rate ? ' 받지 않습니다.' : ' 열지 않습니다.'); },
     closedCells: function (n) { return '제안 준비 현황 표의 부서별 칸 ' + n + '개도 비대상으로 보입니다.'; },
     closedWho: function (who, at) { return '비대상으로 바꾼 사람: ' + who + (at ? ' · ' + at : ''); },
     closedBack: '나중에 대상으로 바꾸면 전에 적은 구획 기록이 그대로 돌아옵니다.',
@@ -442,13 +443,14 @@
       BOARD_DOC_DONE: '이사회 자료 과제가 완료되어 비대상으로 바꿀 수 없습니다.',
       COMMITTEE_RESULT_SET: '가결·부결 결과가 등록돼 있어 비대상으로 바꿀 수 없습니다. 결과를 지운 뒤 바꾸세요.',
       SHEETS_EXIST: '승인안이 있어 비대상으로 바꿀 수 없습니다. 승인안을 모두 삭제한 뒤 바꾸세요.',
+      RATE_DOC_EXISTS: '담당자 파일이 있어 비대상으로 바꿀 수 없습니다. 3 담당자 파일 등록에서 파일을 모두 지운 뒤 바꾸세요.',   // 금리 승인(RATE_PRE)
     },
     blockDefault: '지금은 비대상으로 바꿀 수 없습니다.',
     noUnknown: '결과·승인안·자료 확인·완료 기록이 있어 확인 필요로 되돌릴 수 없습니다.',
     planLocked: '결재 중이거나 제안서 작성으로 넘어간 건이라 이사회 개최 여부를 바꿀 수 없습니다.',
     secBoard: { date: '이사회 개최일자', doc: '이사회 자료 준비', add: '이사회 추가 자료 등록', script: '이사회 발표 자료 생성', result: '이사회 결과 등록·문서 보관', marks: '부서별 확인' },
     // 위원회 4구획(사용자 12-05): 1 개최일자 → 2 승인안(가격결정위원회 금리·출연금심의위원회 금액) → 3 담당자 파일 등록 → 4 개최 결과 확인
-    secCommittee: function (meet, sk) { return { date: meet + ' 개최일자', sheet: G.sh.title[shk(sk)], add: '담당자 파일 등록', result: '개최 결과 확인' }; },
+    secCommittee: function (meet, sk, rate) { return { date: rate ? G.rt.sec.date : meet + ' 개최일자', sheet: G.sh.title[shk(sk)], add: '담당자 파일 등록', result: rate ? G.rt.sec.result : '개최 결과 확인' }; },
     errSec: { date: '1 개최일자', mat_check: '2 이사회 자료 준비', sheet: '2 승인안', result: '5 결과 등록', cells: '6 부서별 확인' },
     date: {
       label: '개최 예정일', heldLabel: '개최일', tbd: '미정', save: '저장',
@@ -483,7 +485,7 @@
     c3Go: '완료 없이 넘어가기',
     c4Note: '일정 전이면 \'1 이사회 개최일자\'에서 \'미정\'에 체크해 두세요. 적지 않아도 다음 단계로 넘어갈 수 있지만 완료로 표시되지 않습니다.',
     live: {
-      hold: function (meet, v) { return meet + ' 상태를 ' + (G.hold[v] || '') + '(으)로 저장했습니다.' + (v === 'TARGET' ? ' 구획 1 개최일자가 열렸습니다.' : ''); },
+      hold: function (meet, v, rate) { return meet + ' 상태를 ' + (G.hold[v] || '') + '(으)로 저장했습니다.' + (v === 'TARGET' ? (rate ? G.rt.live.holdTail : ' 구획 1 개최일자가 열렸습니다.') : ''); },
       date: function (nextName) { return '개최일자를 저장했습니다. ' + nextName + josaOf(nextName, '이', '가') + ' 열렸습니다.'; },
       dateOnly: '개최일자를 저장했습니다.',
       mat: function (n) { return '이사회 자료 숫자를 확인했습니다(버전 ' + n + ').'; },
@@ -558,7 +560,22 @@
       live: { saved: function (t) { return t + '을 저장했습니다.'; }, deleted: function (t) { return t + '을 삭제했습니다.'; }, memo: '메모를 남겼습니다.' },
     },
   };
+  // 금리 승인(RATE_PRE) 전용 문구(사용자 12-06, design-reviewer 2026-12-06_2307 4절) — 위원회와 다른 것만. 승인일은 실제로 승인받은 날이라 '미정'이 없다.
+  G.rt = {
+    none: '이 단계에는 없음',
+    noUnknown: '승인안이나 완료 기록이 있어 확인 필요로 되돌릴 수 없습니다.',
+    sec: { date: '승인일자', result: '승인 결과 확인' },
+    errSecDate: '1 승인일자',
+    date: { label: '승인일', ariaSave: '승인일자 저장', ariaCal: '승인일자 달력 열기', needInput: '승인일을 적으세요.', sum: ' 승인' },
+    ck: { dateLabel: '승인일자', suffix: ' 승인' },
+    askDateNone: '승인일을 적지 않았습니다.',
+    badDate: '승인일을 다시 확인하세요. 오늘이나 그 전 1년 안의 날짜만 적을 수 있습니다(예: 2026-12-04).',
+    planRequired: '항목을 만들지 못했습니다. 승인일자가 저장돼 있지 않습니다. 1 승인일자에서 날짜를 저장하세요.',
+    res: { sum: function (n) { return n ? '승인 문서 ' + n + '개' : '올린 승인 문서 없음'; } },
+    live: { holdTail: ' 구획 1 승인일자가 열렸습니다.', dateOnly: '승인일자를 저장했습니다.', cleared: '승인일자를 지웠습니다.' },
+  };
   T.stg = G;
+  T.cond.stageRate = '꼭 끝낼 구획 2개(1 승인일자 · 2 금리 승인안)를 끝내고 [다음]을 누르면 완료로 표시됩니다. 3 담당자 파일·4 승인 결과 확인은 선택입니다.';
   T.cond.stageBoard = '꼭 끝낼 구획 4개(1 개최일자 · 2 이사회 자료 준비 · 5 결과 등록 · 6 부서별 확인)를 끝내고 [다음]을 누르면 완료로 표시됩니다. 3·4는 선택입니다.';
   T.cond.stageCommittee = '꼭 끝낼 구획 2개(1 개최일자 · 2 승인안)를 끝내고 [다음]을 누르면 완료로 표시됩니다. 개최일자가 \'미정\'이면 끝나지 않습니다. 3 담당자 파일·4 개최 결과 확인은 선택입니다.';
 
@@ -566,11 +583,24 @@
   pt.SEC_ORDER_CM = ['date', 'sheet', 'add', 'result'];   // 위원회 4구획(사용자 12-05) — 'add' = 담당자 파일 등록(위원회 자료 올리기 블록 그대로)
   pt.secOrder = function (kind) { return kind === 'BOARD' ? pt.SEC_ORDER : pt.SEC_ORDER_CM; };
   pt.SERVER_SEC = { date: 'date', mat_check: 'doc', sheet: 'sheet', result: 'result', cells: 'marks' };   // 서버 sections 키 → 화면 구획 키
-  pt.COMMITTEE_FILES = { FIN_COMMITTEE: { doc: 'FIN_DOC', res: 'FIN_RES' }, BIZ_COMMITTEE: { doc: 'BIZ_DOC', res: 'BIZ_RES' } };
-  // 분기는 id로 한다(순번·인덱스 금지, J1). STEPS의 kind·순서는 그대로 둔다.
+  // 금리 승인(RATE_PRE): 담당자 파일 RATE_DOC · 승인 결과 문서(기존 승인 문서 종류) RATE_PRE
+  pt.COMMITTEE_FILES = { FIN_COMMITTEE: { doc: 'FIN_DOC', res: 'FIN_RES' }, BIZ_COMMITTEE: { doc: 'BIZ_DOC', res: 'BIZ_RES' }, RATE_PRE: { doc: 'RATE_DOC', res: 'RATE_PRE' } };
+  // 분기는 id로 한다(순번·인덱스 금지, J1). STEPS의 kind·순서는 그대로 둔다. 금리 승인(RATE_PRE)도 위원회 경로(사용자 12-06) — 다른 점은 pt.isRatePre로 가른다.
+  pt.isRatePre = function (s) { return !!s && s.id === 'RATE_PRE'; };
   pt.stageKind = function (s) {
     const id = s && s.id;
-    return id === 'BOARD_DOC' ? 'BOARD' : (id === 'FIN_COMMITTEE' || id === 'BIZ_COMMITTEE') ? 'COMMITTEE' : '';
+    return id === 'BOARD_DOC' ? 'BOARD' : (id === 'FIN_COMMITTEE' || id === 'BIZ_COMMITTEE' || id === 'RATE_PRE') ? 'COMMITTEE' : '';
+  };
+  // 구획 1의 날짜 저장값 → { date, tbd, rev }. 위원회는 stage.meeting, 금리 승인은 stage.approved_on('미정' 없음).
+  pt.planDate = function (s, st) {
+    const x = st && typeof st === 'object' ? st : {};
+    if (pt.isRatePre(s)) return { date: str(x.approved_on).slice(0, 10), tbd: false, rev: 0 };
+    return x.meeting && typeof x.meeting === 'object' ? x.meeting : {};
+  };
+  // 오늘(이 PC의 날짜) 'YYYY-MM-DD' — 승인일 입력의 max. 서버가 미래 날짜를 400 BAD_DATE로 거절한다.
+  pt.todayStr = function () {
+    const d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
   };
   pt.stageOf = function (view, s) {
     if (!pt.stageKind(s)) return null;
@@ -583,11 +613,14 @@
     return str(s && s.label).trim();   // 단계 이름에 부서 괄호가 없다(사용자 12-06) — 이름 그대로가 위원회 이름
   };
   // sk = 위원회 승인안 종류(RATE·AMOUNT) — 구획 2 이름에만 쓴다(이사회는 무시)
-  pt.secNames = function (kind, meet, sk) { return kind === 'BOARD' ? G.secBoard : G.secCommittee(meet, sk); };
-  pt.secFull = function (kind, meet, key, sk) { return (pt.secOrder(kind).indexOf(key) + 1) + ' ' + pt.secNames(kind, meet, sk)[key]; };
+  // rate = 금리 승인(구획 1·4 이름이 다르다)
+  pt.secNames = function (kind, meet, sk, rate) { return kind === 'BOARD' ? G.secBoard : G.secCommittee(meet, sk, rate); };
+  pt.secFull = function (kind, meet, key, sk, rate) { return (pt.secOrder(kind).indexOf(key) + 1) + ' ' + pt.secNames(kind, meet, sk, rate)[key]; };
   // 서버 sections → 어느 구획이 열렸나(규칙집: 이사회 1→2, 2→3·4·5, 5→6 / 위원회 1→2·3·4, 사용자 12-05). 뒤 구획이 이미 끝났으면 닫지 않는다.
   // 위원회는 개최일자를 '미정'으로 저장해도 뒤 구획을 연다(mt = stage.meeting) — 미정이면 구획 1은 끝나지 않지만 승인안은 날짜 전에 만든다.
-  pt.stageOpenSecs = function (kind, sec, mt) {
+  // 금리 승인(rate)은 날짜 없이도 대상이면 구획 1~4가 모두 열린다(사용자 12-06 — 승인안은 승인받기 전에 쓰는 문서).
+  pt.stageOpenSecs = function (kind, sec, mt, rate) {
+    if (rate === true && kind !== 'BOARD') return { date: true, sheet: true, add: true, result: true };
     const s = sec || {};
     if (kind === 'BOARD') {
       const doc = s.mat_check === true, result = s.result === true, cells = s.cells === true, date = s.date === true;
@@ -598,11 +631,11 @@
     return { date: true, sheet: o, add: o, result: o };
   };
   // 3값 선택에서 막힌 값과 이유 → { TARGET, NON_TARGET, UNKNOWN } (빈 글자 = 막히지 않음)
-  pt.holdLocks = function (kind, st, v) {
+  pt.holdLocks = function (kind, st, v, rate) {
     const out = { TARGET: '', NON_TARGET: '', UNKNOWN: '' }, x = st || {}, hold = str(x.hold_cd);
     if (hold !== 'NON_TARGET' && x.block_non_target) out.NON_TARGET = G.block[str(x.block_non_target)] || G.blockDefault;
     const hasRec = x.done === true || !!(x.result && str(x.result.result_cd)) || !!(x.mat_check && x.mat_check.material_id != null) || arr(x.sheets).length > 0;
-    if (hold !== 'UNKNOWN' && hasRec) out.UNKNOWN = G.noUnknown;
+    if (hold !== 'UNKNOWN' && hasRec) out.UNKNOWN = rate === true ? G.rt.noUnknown : G.noUnknown;
     if (kind === 'BOARD' && str(v && v.state_cd) !== 'IN_PROGRESS') {
       if (hold === 'NON_TARGET') { out.TARGET = G.planLocked; out.UNKNOWN = G.planLocked; }
       else out.NON_TARGET = G.planLocked;
@@ -625,7 +658,7 @@
   // ctx = { kind: 'BOARD'|'COMMITTEE', sk: 승인안 종류 } — 위원회 전용 문구를 고를 때만 쓴다(없으면 이사회와 같은 문구).
   pt.stageErrText = function (op, status, code, detail, ctx) {
     const E = G.err, c = str(code), d = detail && typeof detail === 'object' ? detail : {}, st = Number(status) || 0;
-    const x = ctx && typeof ctx === 'object' ? ctx : {}, cm = x.kind === 'COMMITTEE', xsk = x.sk === 'RATE' || x.sk === 'AMOUNT' ? x.sk : '';
+    const x = ctx && typeof ctx === 'object' ? ctx : {}, cm = x.kind === 'COMMITTEE', xsk = x.sk === 'RATE' || x.sk === 'AMOUNT' ? x.sk : '', rate = cm && x.rate === true;   // rate = 금리 승인
     if (!st || st >= 500) return E.net;
     if (st === 401) return prep.T.login;
     if (st === 403) return pb.T.infoNotMine;
@@ -636,7 +669,7 @@
     if (st === 400) {
       if (c === 'UI_ID_REQUIRED') return E.ui;
       if (c === 'MEETING_DATE_REQUIRED') return cm ? E.meetDateCm : E.meetDate;
-      if (c === 'BAD_DATE') return E.badDate;
+      if (c === 'BAD_DATE') return rate ? G.rt.badDate : E.badDate;
       if (c === 'BAD_MATERIAL') return E.badMat;
       if (sh && c === 'BAD_VALUE') return sheetBadText(op, d, xsk) || (op === 'memo' ? E.memoBad : E.sheetBad);
       if (op === 'result' && (c === 'BAD_VALUE' || c === 'AGENDA_NO_NOT_ALLOWED')) return E.agenda;
@@ -648,19 +681,19 @@
         case 'STATE_CHANGED': return E.stateChanged;
         case 'CASE_CLOSED': return E.closed;
         case 'PLAN_LOCKED': return G.planLocked;
-        case 'HAS_RECORDS': return G.noUnknown;
+        case 'HAS_RECORDS': return rate ? G.rt.noUnknown : G.noUnknown;
         case 'HOLD_UNKNOWN': return E.holdUnknown;
         case 'STAGE_NON_TARGET': return E.nonTarget;
         case 'RESULT_SET': return cm ? E.meetDateCm : E.resultSet;
         case 'STALE_MATERIAL': return E.staleMat;
         case 'STALE_SHEET': return op === 'sheet' ? E.staleSheetSave : E.staleSheet;
         case 'TOO_MANY_SHEETS': return E.tooManySheets;
-        case 'PLAN_REQUIRED': return E.planRequired;
+        case 'PLAN_REQUIRED': return rate ? G.rt.planRequired : E.planRequired;
         case 'TOO_MANY_MEMOS': return E.tooManyMemos;
         case 'SECTIONS_OPEN': {
           const keys = Array.isArray(d.open_sections) ? d.open_sections : [];
           // 위원회 구획 2는 종류별 제목('2 금리 승인안'·'2 금액 승인안' — design 12-05 P3-1), 종류를 모르면 '2 승인안'
-          return E.sectionsOpen(keys.map(function (k) { return str(k) === 'sheet' && xsk ? '2 ' + G.sh.title[xsk] : G.errSec[str(k)] || ''; }).filter(Boolean));
+          return E.sectionsOpen(keys.map(function (k) { return str(k) === 'sheet' && xsk ? '2 ' + G.sh.title[xsk] : str(k) === 'date' && rate ? G.rt.errSecDate : G.errSec[str(k)] || ''; }).filter(Boolean));
         }
         default: return G.block[c] || '처리하지 못했습니다 (409)';
       }
@@ -713,8 +746,8 @@
   function fileCount(attach, kind) { return arr(attach).filter(function (r) { return r && r.valid && str(r.task_cd) === kind; }).length; }
   function whoWhen(st) { return { who: str(st.by_name).trim(), at: st.saved_at ? prep.stamp(st.saved_at).slice(0, 5) : '' }; }
   // 확인 필요일 때 보여 주는 구획 미리보기(이사회 6구획 · 위원회 4구획, 사용자 12-05 — 회색 '없음' 구획 없음)
-  pt.previewHtml = function (kind, meet, sk) {
-    const names = pt.secNames(kind, meet, sk), opt = kind === 'BOARD' ? ['add', 'script'] : ['add', 'result'];
+  pt.previewHtml = function (kind, meet, sk, rate) {
+    const names = pt.secNames(kind, meet, sk, rate), opt = kind === 'BOARD' ? ['add', 'script'] : ['add', 'result'];
     return '<ol class="ts-preview">' + pt.secOrder(kind).map(function (k) {
       return '<li>' + esc(names[k]) + (opt.indexOf(k) >= 0 ? ' (' + esc(G.opt) + ')' : '') + '</li>';
     }).join('') + '</ol>';
@@ -723,12 +756,13 @@
   pt.stageOkHtml = function (s, v, st) {
     const kind = pt.stageKind(s), meet = pt.meetingName(s), hold = str(st.hold_cd), sec = st.sections || {};
     const p = function (glyph, lead, text) { return '<p class="ts-okline is-note" role="note">' + (glyph ? pb.glyphSvg(glyph) : '') + '<span><b>' + esc(lead) + '</b> ' + esc(text) + '</span></p>'; };
-    if (hold === 'NON_TARGET' || str(st.state) === 'NA') return p('na', G.hold.NON_TARGET, G.closedLine(meet) + (kind === 'BOARD' ? ' ' + G.closedCells((s.subs || []).length) : ''));
+    const rate = pt.isRatePre(s);
+    if (hold === 'NON_TARGET' || str(st.state) === 'NA') return p('na', G.hold.NON_TARGET, G.closedLine(meet, rate) + (kind === 'BOARD' ? ' ' + G.closedCells((s.subs || []).length) : ''));
     if (str(st.state) === 'DONE') {
       const open = Object.keys(sec).some(function (k) { return sec[k] !== true; });
       return p('done', T.cond.done, open ? G.doneLegacy : G.doneLine(Object.keys(sec).length));
     }
-    return p('', T.cond.lead, kind === 'BOARD' ? T.cond.stageBoard : T.cond.stageCommittee);
+    return p('', T.cond.lead, kind === 'BOARD' ? T.cond.stageBoard : rate ? T.cond.stageRate : T.cond.stageCommittee);
   };
   // 쓸 수 없는 사람인가 — 본문(읽기 전용 글자)과 [다음] 창(완료 단추 없음)이 같은 식을 쓴다. gate = pt.markGate 결과.
   pt.stageReadOnly = function (st, gate) { return !st || st.can_edit !== true || !(gate && gate.can); };
@@ -754,7 +788,7 @@
   pt.sheetKind = function (s, st) {
     const k = str(st && st.sheet_kind);
     if (k === 'RATE' || k === 'AMOUNT') return k;
-    return s && s.id === 'BIZ_COMMITTEE' ? 'AMOUNT' : s && s.id === 'FIN_COMMITTEE' ? 'RATE' : '';
+    return s && s.id === 'BIZ_COMMITTEE' ? 'AMOUNT' : s && (s.id === 'FIN_COMMITTEE' || s.id === 'RATE_PRE') ? 'RATE' : '';
   };
   // 금리 표기(사용자 12-06): 값 뒤 '%', 가산금리(B)는 양수 앞 '+'. 입력칸은 커서가 빠지면 '2.15%'·'+0.5%'로 보이고, 들어오면 숫자만 고친다(prep.js focusin·focusout).
   // 붙여넣기로 '%'·'+'가 들어와도 받아 주고, 서버로는 기호를 뗀 숫자 문자열만 보낸다(sheetBody).
@@ -980,7 +1014,8 @@
     if (m.rowState === 'loading') return note(T.rowLoading);
     if (!st) return note(G.noStage);
     const meet = pt.meetingName(s), hold = str(st.hold_cd) || 'UNKNOWN', isB = kind === 'BOARD', sk = isB ? '' : pt.sheetKind(s, st);
-    const sec = st.sections && typeof st.sections === 'object' ? st.sections : {}, mt = st.meeting || {};
+    const rate = !isB && pt.isRatePre(s);   // 금리 승인: 승인일자('미정' 없음)·승인 결과 문서만 있는 구획 4
+    const sec = st.sections && typeof st.sections === 'object' ? st.sections : {}, mt = pt.planDate(s, st);
     const keys = Object.keys(sec), kTotal = keys.length, kDone = keys.filter(function (x) { return sec[x] === true; }).length;
     const busy = (ui.busy || {})[key] || '', err = (ui.err || {})[key] || null;
     const ro = pt.stageReadOnly(st, gate);
@@ -991,7 +1026,7 @@
     if (ro) {   // 읽기 전용: 3값 선택 대신 글자(J6)
       h += '<dl class="ts-facts"><div><dt>' + esc(G.hold.lead) + '</dt><dd>' + esc(G.hold[hold] || G.hold.UNKNOWN) + '</dd></div></dl>' + note(gate.can ? pb.T.infoNotMine : gate.why);
     } else {
-      const lk = pt.holdLocks(kind, st, v), dis = {};
+      const lk = pt.holdLocks(kind, st, v, rate), dis = {};
       ['TARGET', 'NON_TARGET', 'UNKNOWN'].forEach(function (c) { if (lk[c]) dis[c] = true; });
       const why = [lk.NON_TARGET, lk.UNKNOWN, lk.TARGET].filter(function (x, i, a) { return x && a.indexOf(x) === i; });
       h += '<div class="ts-markrow ts-hold"><span class="ts-hold-l" id="ts-hold-l">' + esc(G.hold.lead) + '</span>' +
@@ -1006,7 +1041,7 @@
     // 완료 줄·비대상 줄(상태 사실)은 그대로 stageOkHtml이 그린다. 이사회는 2차에서 바꾼다.
     const cmOpen = !isB && hold === 'TARGET' && str(st.state) !== 'DONE' && str(v.state_cd) !== 'CANCELLED';
     const cond = cmOpen ? pt.condChecksHtml(pt.condChecks(s, st)) : (!isB && hold === 'UNKNOWN') ? '' : pt.condHtml(s, v, m.row, m.marks);
-    if (hold === 'UNKNOWN') return h + (isB ? note(G.unknownGuide(meet)) : '') + pt.previewHtml(kind, meet, sk) + cond;
+    if (hold === 'UNKNOWN') return h + (isB ? note(G.unknownGuide(meet)) : '') + pt.previewHtml(kind, meet, sk, rate) + cond;
     if (hold === 'NON_TARGET') {
       const w = whoWhen(st);
       return h + cond + (w.who ? note(G.closedWho(w.who, w.at)) : '') + (isB ? note(G.closedBack) : '');
@@ -1017,30 +1052,33 @@
       const miss = keys.filter(function (x) { return sec[x] !== true && pt.SERVER_SEC[x]; }).map(function (x) { return pt.secFull(kind, meet, pt.SERVER_SEC[x], sk); });
       h += '<div class="ts-gaps" role="note"><b>' + esc(G.staleHead) + '</b><ul>' + miss.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><p>' + esc(G.staleTail) + '</p></div>';
     }
-    const names = pt.secNames(kind, meet, sk), open = pt.stageOpenSecs(kind, sec, mt), b = m.board || { state: 'loading' };
+    const names = pt.secNames(kind, meet, sk, rate), open = pt.stageOpenSecs(kind, sec, mt, rate), b = m.board || { state: 'loading' };
     const defs = [];
     const add = function (k, o) { o.key = k; defs.push(o); };
     const cmHas = !isB && !!(st.result && str(st.result.result_cd));   // 위원회 결과(선택)가 등록돼 있나
     // 1 개최일자(J7). 위원회는 결과가 있어도 여기서 고치고(사용자 12-05 — 결과 등록에 날짜 없음), 직접 입력 옆에 [달력](showPicker)을 둔다.
     const dateBody = (function () {
       const locked = isB && sec.result === true;
-      const fact = '<dl class="ts-facts"><div><dt>' + esc(locked ? G.date.heldLabel : G.date.label) + '</dt><dd><span class="m">' + esc(mt.tbd ? G.date.tbd : str(mt.date) || '—') + '</span></dd></div></dl>';
+      const dLbl = rate ? G.rt.date.label : G.date.label;
+      const fact = '<dl class="ts-facts"><div><dt>' + esc(locked ? G.date.heldLabel : dLbl) + '</dt><dd><span class="m">' + esc(mt.tbd ? G.date.tbd : str(mt.date) || '—') + '</span></dd></div></dl>';
       if (locked) return fact + note(G.date.locked);
       if (ro) return fact;
-      const nextName = pt.secFull(kind, meet, isB ? 'doc' : 'sheet', sk), eDate = err && err.op === 'date' && err.text;
-      const cal = isB ? '' : '<button type="button" id="ts-st-cal" data-act="stage-cal" aria-label="' + esc(G.date.ariaCal(meet)) + '"' + (mt.tbd ? ' disabled' : '') + '>' + ICO_CAL + esc(G.date.cal) + '</button>';
+      const nextName = pt.secFull(kind, meet, isB ? 'doc' : 'sheet', sk, rate), eDate = err && err.op === 'date' && err.text;
+      const cal = isB ? '' : '<button type="button" id="ts-st-cal" data-act="stage-cal" aria-label="' + esc(rate ? G.rt.date.ariaCal : G.date.ariaCal(meet)) + '"' + (mt.tbd ? ' disabled' : '') + '>' + ICO_CAL + esc(G.date.cal) + '</button>';
       // 위원회(사용자 12-06): 상시 안내·다음 구획 안내(.ts-next)를 빼고 한 줄 입력만. [저장] 옆 상태 글자 자리를 두고 prep.syncDateDirty가 저장값과 다를 때 채운다(is-unsaved).
       const hint = !isB || sec.date === true ? '' : '<p class="ts-note ts-next">' + esc(G.date.next(nextName)) + '</p>';
-      return '<div class="ts-form"><label for="ts-st-date">' + esc(G.date.label) + '</label>' +
-        '<input type="date" id="ts-st-date" value="' + esc(mt.tbd ? '' : str(mt.date)) + '"' + (mt.tbd ? ' disabled' : '') + (eDate ? ' aria-describedby="ts-st-err"' : '') + '>' + cal +
-        '<label class="chk"><input type="checkbox" id="ts-st-tbd" data-act="stage-tbd"' + (mt.tbd ? ' checked' : '') + '>' + esc(G.date.tbd) + '</label>' +
-        '<button type="button" data-act="stage-date" aria-label="' + esc(G.date.ariaSave(meet)) + '"' + (isB ? '' : ' aria-describedby="ts-st-date-st"') + aria('date') + '>' + esc(G.date.save) + '</button>' + saving('date') +
+      // 금리 승인: '미정' 체크 없음, 오늘 이하만(max) — 서버가 미래 날짜를 거절한다
+      return '<div class="ts-form"><label for="ts-st-date">' + esc(dLbl) + '</label>' +
+        '<input type="date" id="ts-st-date" value="' + esc(mt.tbd ? '' : str(mt.date)) + '"' + (rate ? ' max="' + esc(pt.todayStr()) + '"' : '') + (mt.tbd ? ' disabled' : '') + (eDate ? ' aria-describedby="ts-st-err"' : '') + '>' + cal +
+        (rate ? '' : '<label class="chk"><input type="checkbox" id="ts-st-tbd" data-act="stage-tbd"' + (mt.tbd ? ' checked' : '') + '>' + esc(G.date.tbd) + '</label>') +
+        '<button type="button" data-act="stage-date" aria-label="' + esc(rate ? G.rt.date.ariaSave : G.date.ariaSave(meet)) + '"' + (isB ? '' : ' aria-describedby="ts-st-date-st"') + aria('date') + '>' + esc(G.date.save) + '</button>' + saving('date') +
         (isB ? '' : '<span class="st" id="ts-st-date-st" aria-live="polite"></span>') + '</div>' +
         (eDate ? '<p class="ap-err" id="ts-st-err" role="alert">' + esc(err.text) + '</p>' : '') +
         (isB ? note(G.date.noteBoard) : '') + hint;
     })();
     const dDone = sec.date === true;
     const dSum = isB ? (dDone ? (mt.tbd ? G.date.tbd : mt.date ? str(mt.date) + (sec.result === true ? ' 개최' : ' 예정') : G.date.tbd) : G.pending)
+      : rate ? (mt.date ? str(mt.date) + G.rt.date.sum : G.pending)
       : (mt.tbd ? G.date.tbd : mt.date ? str(mt.date) + (cmHas ? ' 개최' : ' 예정') : G.pending);
     // dirty(위원회만): 날짜 초안은 prep.paintCase가 그리기 전에 담아 stUi.dateDirty[단계]로 넘긴다(DOM 값이라 여기서는 모른다).
     add('date', { show: true, done: dDone, glyph: dDone ? 'done' : '', sum: dSum, body: dateBody, dirty: !isB && !ro && (ui.dateDirty || {})[key] === true });
@@ -1087,9 +1125,11 @@
           '<div class="ts-form is-row"><span></span><button type="button" data-act="stage-result" aria-label="' + esc(G.cm.ariaSave(meet)) + '"' + aria('result') + '>' + esc(G.cm.save) + '</button>' +
           (cmHas ? '<button type="button" data-act="stage-result-clear" aria-label="' + esc(G.cm.ariaClear(meet)) + '"' + aria('result') + '>' + esc(G.cm.clear) + '</button>' : '') + saving('result') + '</div>' +
           errP('result');
-      add('result', { show: open.result, opt: true, done: cmHas, glyph: cmHas ? 'done' : '',
-        sum: cmHas ? [resName, str(rs.agenda_no)].filter(Boolean).join(', ') : G.cm.none,
-        body: resBody + (m.cmRes ? str(m.cmRes) : note(T.filesLater)) });
+      // 금리 승인: 입력(의결 결과·의안번호)은 하나도 없고 승인 문서 올리기만 둔다(선택). 문서가 1개 이상이면 ✓.
+      const nRes = rate ? fileCount(m.attach, cf.res) : 0, rDone = rate ? nRes > 0 : cmHas;
+      add('result', { show: open.result, opt: true, done: rDone, glyph: rDone ? 'done' : '',
+        sum: rate ? G.rt.res.sum(nRes) : cmHas ? [resName, str(rs.agenda_no)].filter(Boolean).join(', ') : G.cm.none,
+        body: (rate ? '' : resBody) + (m.cmRes ? str(m.cmRes) : note(T.filesLater)) });
     }
     const order = pt.secOrder(kind), rest = defs.filter(function (d) { return !d.show; }).length, shown = defs.filter(function (d) { return d.show; });
     // 위원회는 구획을 한 번에 하나만 펼친다(사용자 12-06): 기억은 stUi.open['단계|one'] = 구획 키('' = 모두 접힘) 하나. 없거나 보이지 않는 구획이면 처음 남은 필수 구획.
@@ -1217,16 +1257,17 @@
   // 위원회 필수 구획(1 개최일자 · 2 승인안) → [{ label, text, done }]. 이사회·다른 단계는 아직 [](2차). 목록은 서버 값만 보인다 — 저장 안 한 변경은 [저장] 옆 글자가 맡는다.
   pt.condChecks = function (s, st) {
     if (pt.stageKind(s) !== 'COMMITTEE' || !st || typeof st !== 'object') return [];
-    const C = G.ck, sec = st.sections && typeof st.sections === 'object' ? st.sections : {}, mt = st.meeting || {}, sk = shk(pt.sheetKind(s, st));
+    const C = G.ck, sec = st.sections && typeof st.sections === 'object' ? st.sections : {}, mt = pt.planDate(s, st), sk = shk(pt.sheetKind(s, st)), rate = pt.isRatePre(s);
     const no = function (k) { return pt.SEC_ORDER_CM.indexOf(k) + 1; };
     const cmHas = !!(st.result && str(st.result.result_cd)), dDone = sec.date === true, shDone = sec.sheet === true;
-    const dTxt = mt.tbd ? G.date.tbd : str(mt.date) ? str(mt.date) + (cmHas ? ' 개최' : ' 예정') : dDone ? C.done : C.dateNone;
+    const dTxt = rate ? (str(mt.date) ? str(mt.date) + G.rt.ck.suffix : dDone ? C.done : C.dateNone)
+      : mt.tbd ? G.date.tbd : str(mt.date) ? str(mt.date) + (cmHas ? ' 개최' : ' 예정') : dDone ? C.done : C.dateNone;
     const sets = arr(st.sheets).filter(function (x) { return x && typeof x === 'object'; });
     let n = pt.sheetFilledRows(sk, sets);
     // 서버가 끝남이라 했는데 엄격한 셈(금리: 기준·가산 둘 다)이 0이면 글자가 '끝남'만 남아 출연금 화면과 모양이 갈린다 — 한 칸이라도 적은 줄 수로 다시 센다(판정은 그대로 서버).
     if (shDone && !n && sets.length) n = arr(sets).reduce(function (a, x) { return a + arr(x.rows).filter(function (r) { return r && typeof r === 'object' && ['base_rate', 'add_rate', 'y1', 'y2', 'y3', 'y4'].some(function (f) { return str(r[f]).trim() !== ''; }); }).length; }, 0);
     const shTxt = shDone ? (n ? C.shOk[sk](sets.length, n) : C.done) : sets.length ? C.shRows[sk] : C.shNone;   // 서버가 끝남인데 센 줄이 0이면(옛 기록) '끝남'만
-    return [{ label: no('date') + ' ' + C.dateLabel, text: dTxt, done: dDone }, { label: no('sheet') + ' ' + G.sh.title[sk], text: shTxt, done: shDone }];
+    return [{ label: no('date') + ' ' + (rate ? G.rt.ck.dateLabel : C.dateLabel), text: dTxt, done: dDone }, { label: no('sheet') + ' ' + G.sh.title[sk], text: shTxt, done: shDone }];
   };
   pt.condChecksHtml = function (checks) {
     const list = Array.isArray(checks) ? checks : [];
@@ -1254,15 +1295,15 @@
   // 순서: 구획 번호 순 필수 구획(서버 판정) → 저장 안 한 승인안(2-1, 2-2…).
   pt.cmAskLines = function (s, st, o) {
     if (pt.stageKind(s) !== 'COMMITTEE' || !st) return [];
-    const x = o || {}, A = G.ask, sec = st.sections && typeof st.sections === 'object' ? st.sections : {}, mt = st.meeting || {}, sk = shk(pt.sheetKind(s, st)), meet = pt.meetingName(s);
+    const x = o || {}, A = G.ask, sec = st.sections && typeof st.sections === 'object' ? st.sections : {}, mt = pt.planDate(s, st), sk = shk(pt.sheetKind(s, st)), meet = pt.meetingName(s), rate = pt.isRatePre(s);
     const no = function (k) { return pt.SEC_ORDER_CM.indexOf(k) + 1; };
-    const out = [];
-    if (x.dateDirty === true) out.push({ label: no('date') + ' ' + G.ck.dateLabel, text: A.dateDirty });
-    else if (sec.date !== true) out.push({ label: no('date') + ' ' + G.ck.dateLabel, text: mt.tbd ? A.dateTbd : A.dateNone });
+    const out = [], dLbl = no('date') + ' ' + (rate ? G.rt.ck.dateLabel : G.ck.dateLabel);
+    if (x.dateDirty === true) out.push({ label: dLbl, text: A.dateDirty });
+    else if (sec.date !== true) out.push({ label: dLbl, text: rate ? G.rt.askDateNone : mt.tbd ? A.dateTbd : A.dateNone });
     if (Object.prototype.hasOwnProperty.call(sec, 'sheet') && sec.sheet !== true) out.push({ label: no('sheet') + ' ' + G.sh.title[sk], text: arr(st.sheets).length ? A.shRows[sk] : A.shNone[sk] });
     Object.keys(sec).forEach(function (k) {   // 그 밖에 서버가 열렸다고 한 구획(지금은 없음 — 생기면 이름만)
       if (k === 'date' || k === 'sheet' || sec[k] === true || !pt.SERVER_SEC[k]) return;
-      out.push({ label: pt.secFull('COMMITTEE', meet, pt.SERVER_SEC[k], sk), text: A.other });
+      out.push({ label: pt.secFull('COMMITTEE', meet, pt.SERVER_SEC[k], sk, rate), text: A.other });
     });
     const u = x.stUi && x.stUi.sh ? x.stUi.sh[s.cd] : null;
     pt.sheetItems(st, sk, u).forEach(function (it, i) {
@@ -2052,6 +2093,7 @@
       case 'PROFIT': return C.profit;
       case 'BOARD_DOC': return C.stageBoard;
       case 'FIN_COMMITTEE': case 'BIZ_COMMITTEE': return C.stageCommittee;
+      case 'RATE_PRE': return C.stageRate;
       case 'PROPOSAL': return C.proposal;
       case 'SUBMIT_DOCS': return C.submitDocs;
       case 'RESULT': return C.result;
@@ -2764,7 +2806,7 @@
           askBtn('pp-nx-no', T.nextNo) + askBtn('pp-st-done', G.c2Go, true));
       }
       // C3: 필수 구획이 남음 — 기존 문장 + 남은 구획 이름
-      return askBox(title, T.nextAsk(s.label, false) + ' ' + G.c3List(openKeys.map(function (k) { return pt.secFull(kind, meet, pt.SERVER_SEC[k], pt.sheetKind(cur, stg)); })), '',
+      return askBox(title, T.nextAsk(s.label, false) + ' ' + G.c3List(openKeys.map(function (k) { return pt.secFull(kind, meet, pt.SERVER_SEC[k], pt.sheetKind(cur, stg), pt.isRatePre(cur)); })), '',
         askBtn('pp-nx-no', T.nextNo) + askBtn('pp-nx-ok', G.c3Go, true));
     }
     if (x.noticeDue === true) return askBox(title,T.nextAskNotice(s.label), '', askBtn('pp-nx-no', T.nextNo) + askBtn('pp-nx-ok', T.nextOkNotice, true));

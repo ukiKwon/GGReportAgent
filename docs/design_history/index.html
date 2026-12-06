@@ -226,6 +226,7 @@
   <a href="#c172">172 기관 상세 — 위원회 단계 4구획과 승인안</a>
   <a href="#c173">173 입찰 현황판 — 내 관심 기관 탭 단추 정리</a>
   <a href="#c174">174 기관 상세 위원회 — 완료 체크·안내 걷어내기·저장 강조·한 구획만 펼침</a>
+  <a href="#c175">175 기관 상세 — 금리 승인 4구획 본문</a>
   <a href="#c164">164 기관 상세 — 단계 번호를 주제마다 1부터 다시 셈 (2026-12-04)</a>
 </nav>
 
@@ -3317,6 +3318,15 @@
 <div class="col after"><header>후</header><div class="body"><div class="mock"><p style="font-size:12px;margin:0 0 6px">• 두 줄 체크 목록: ✓ 끝남(값 회색) / 빈 네모 남음(라벨 굵게) — 예 '1 개최일자 2026-12-18 예정', '2 금리 승인안 만든 승인안 없음'</p><p style="font-size:12px;margin:0 0 6px">• 저장 안 한 값이 있을 때만 [저장]이 연파랑 12% 바탕 + 2px 파랑 윤곽 + 굵게, 옆에 '저장하지 않은 변경이 있습니다.'</p><p style="font-size:12px;margin:0 0 6px">• 구획은 하나만 펼침(다른 구획을 누르거나 그 칸에 들어가면 앞 구획 접힘), 접힌 머리에 '저장하지 않은 변경 있음'</p><p style="font-size:12px;margin:0">• [다음]에 빈 곳이 있으면 '아직 끝나지 않은 곳이 있습니다' 창(구획별 목록, [닫기] 첫 커서)</p></div></div></div>
 </div>
 <p class="legend-note">상시 안내 8줄 → 0(원문은 docs/화면규칙 기관 상세 '화면 안내문 원문 보관'). 새 색·새 변수 0, 틴트 위 글자 13.4:1, 테두리 6.84:1. 이사회·다른 단계는 2차. 근거: 시안 docs/design/2026-12-06_기관상세_완료체크_저장강조_시안.html, handoff/agents/design-reviewer/2026-12-06_0107_aee01bb3.md, handoff/agents/planner/2026-12-06_0058_a518aae8.md.</p>
+</section>
+<section class="ch" id="c175">
+<h2>175 기관 상세 — 금리 승인 단계를 위원회와 같은 4구획 본문으로 (2026-12-06)</h2>
+<div class="why">왜: 금리 승인 단계는 본문 없이 단계 줄만 있어 승인안(금리 표)·메모·파일을 적을 곳이 없었다. 가격결정위원회와 같은 구성으로 맞춘다(사용자 12-06).</div>
+<div class="ba">
+<div class="col before"><header>전</header><div class="body"><div class="mock"><p style="font-size:12px;margin:0">• 본문 없음 — 왼쪽 단계 줄과 현황 표 칸(승인일)만 있고, 승인 받음 여부는 서버 쪽 저장 끝점으로만 기록</p></div></div></div>
+<div class="col after"><header>후</header><div class="body"><div class="mock"><p style="font-size:12px;margin:0 0 6px">• 4구획: 1 승인일자(입력+[달력], 미정 없음) · 2 금리 승인안(표·항목·메모, 승인일 없이도 작성) · 3 담당자 파일 등록 · 4 승인 결과 확인(승인 문서)</p><p style="font-size:12px;margin:0">• 완료 체크 목록·변경사항 표시·[저장] 강조·한 구획만 펼침·[금리 승인 확인] 창은 가격결정위원회와 동일, 새 색·새 변수 0</p></div></div></div>
+</div>
+<p class="legend-note">서버: 승인일 저장 끝점 추가, 예전 '승인 받음' 끝점 제거, 예전 완료 건은 완료 유지. DB 변경 없음(재기동 필요). 근거: handoff/agents/planner/2026-12-06_2249_aa93e8f9.md, backend-dev/2026-12-06_2305_ae19e78d.md, design-reviewer 2026-12-06 차이표.</p>
 </section>
 
 

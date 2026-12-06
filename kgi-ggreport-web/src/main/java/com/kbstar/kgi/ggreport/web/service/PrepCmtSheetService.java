@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 위원회 구획 2 '승인안'(사용자 12-05, DB 091) — 가격결정위원회 금리 승인 · 출연금심의위원회 금액 승인의 세트·행·메모 쓰기.
+ * 위원회 구획 2 '승인안'(사용자 12-05, DB 091) — 가격결정위원회 금리 승인 · 출연금심의위원회 금액 승인 · 금리 승인 단계(RATE_PRE, 12-06)의 세트·행·메모 쓰기.
  * 순서(단계 구획 끝점과 같다): {@link PrepWriteGate#open}(403 → BID_PREP 잠금 → 409 STATE_CHANGED → 409 CASE_CLOSED) → 단계 404(위원회 밖) →
  * 본문 400/422(seen_memo_no 포함) → 세트 404 SHEET_NOT_FOUND(없음·지움) → 409 STALE_SHEET → 개최 여부 409(STAGE_NON_TARGET·HOLD_UNKNOWN) →
  * (생성만) 개최일자 없음 409 PLAN_REQUIRED → (저장·삭제만) 남의 새 메모 409 MEMO_UNSEEN(사용자 12-06) →
@@ -52,14 +52,14 @@ public class PrepCmtSheetService {
         String step = cmtStep(stepRaw);
         PrepCmtSheet.Parsed p = PrepCmtSheet.parse(PrepCmtSheet.kindOf(step), in);
         stages.requireCmtTarget(bidCaseId, step, g.marks);
-        stages.requireCmtPlan(bidCaseId, step);   // qa P3-2 — 개최일자(날짜·미정) 저장 전에는 만들지 않는다(409 PLAN_REQUIRED)
+        stages.requireCmtPlan(bidCaseId, step);   // qa P3-2 — 위원회는 개최일자(날짜·미정) 저장 전에는 만들지 않는다(409 PLAN_REQUIRED). 금리 승인(RATE_PRE)은 적용하지 않는다(사용자 12-06)
         int live = 0, max = 0;
         for (PrepCmtSet s : sheets.selectCurrentSets(bidCaseId, step)) {
             if (s.getDeletedYn() == 0) { live++; }
             max = Math.max(max, s.getSetNo());
         }
         if (live >= MAX_LIVE_SETS || max >= MAX_SET_NO) {
-            throw PrepWriteGate.coded(409, "TOO_MANY_SHEETS", "승인안을 더 만들지 못했습니다. 한 위원회에 " + MAX_LIVE_SETS + "개까지 만들 수 있습니다.");
+            throw PrepWriteGate.coded(409, "TOO_MANY_SHEETS", "승인안을 더 만들지 못했습니다. 한 단계에 " + MAX_LIVE_SETS + "개까지 만들 수 있습니다.");
         }
         PrepCmtSet n = rev(bidCaseId, step, max + 1, 1, CH_CREATE, p.name, 0, p.rows.size(), me, actor, ui);
         write(n, p.rows);

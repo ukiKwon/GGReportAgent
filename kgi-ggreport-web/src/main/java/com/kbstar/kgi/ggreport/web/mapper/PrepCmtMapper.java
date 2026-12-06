@@ -1,5 +1,6 @@
 package com.kbstar.kgi.ggreport.web.mapper;
 
+import com.kbstar.kgi.ggreport.web.domain.PrepCaseAgg;
 import com.kbstar.kgi.ggreport.web.domain.PrepCmtMemo;
 import com.kbstar.kgi.ggreport.web.domain.PrepCmtRow;
 import com.kbstar.kgi.ggreport.web.domain.PrepCmtSet;
@@ -29,6 +30,11 @@ public interface PrepCmtMapper {
                                         @Param("seen") int seen, @Param("empNo") String empNo);
     /** 요청자(empNo)가 쓴 메모의 SET_NO·MEMO_NO 만 — 상세 memo.mine 표시용. 사번은 WHERE 비교에만 쓴다. */
     List<PrepCmtMemo> selectMyMemoKeys(@Param("bidCaseId") String bidCaseId, @Param("stepCd") String stepCd, @Param("empNo") String empNo);
+    /**
+     * 금리 승인 현황 표 일괄(12-06) — 건마다 CNT = 세트 수(현재 개정, 지운 세트 포함 → '한 번이라도 만들었는가'),
+     * SUB_CNT = 지우지 않은 세트 중 A·B 가 모두 적힌 행이 있는 세트 수(→ PrepCmtSheet.ready 의 RATE 규칙과 같다). RATE 종류 단계에만 쓴다.
+     */
+    List<PrepCaseAgg> selectRateSheetFlags(@Param("stepCd") String stepCd);
     int insertSet(PrepCmtSet s);
     int insertRow(PrepCmtRow r);
     int insertMemo(PrepCmtMemo m);

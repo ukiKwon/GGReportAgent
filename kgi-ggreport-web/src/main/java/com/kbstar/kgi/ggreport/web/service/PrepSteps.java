@@ -29,7 +29,7 @@ final class PrepSteps {
     static final String MEETING = "MEETING", DEADLINE = "DEADLINE";
     static final String START = "START", NOTICE_CHECK = "NOTICE_CHECK", BOARD = "BOARD", RESULT = "RESULT", PROPOSAL_SUBMIT = "PROPOSAL_SUBMIT";
     static final String DONE = "DONE", NA = "NA", OPEN = "OPEN";
-    /** 제시 금리 승인(영업관리부) — NEXT 145 3b. 결재 아님: 담당 자기 기록(승인 받음·대상 아님·확인 필요 + 승인일 + 승인 문서). */
+    /** 제시 금리 승인(영업관리부) — NEXT 145. 결재 아님: 담당 자기 기록. 12-06 사용자: 가결위와 같은 구성(대상/비대상/확인 필요 · 1 승인일자 · 2 금리 승인안 · 3 담당자 파일 · 4 승인 결과 확인(선택) · [다음] 완료). */
     static final String RATE_PRE = "RATE_PRE";
     private static final String CODE = "[A-Z0-9_]{1,17}";
     private static final Set<String> MARKS = new HashSet<String>(Arrays.asList("DONE", "NA", "NONE", "IN_PROGRESS", "WON", "LOST"));
@@ -180,9 +180,10 @@ final class PrepSteps {
         String confirmedAt;                                  // BID_PREP.CONFIRMED_AT(UTC ISO)
         String boardState;                                   // 같은 건 이사회 판정 DONE/NA/OPEN(boardStateForRatePre)
         String boardClosedAt;                                // 이사회 판정에 쓰인 기록 중 가장 늦은 시각(모르면 null)
-        int docCount;                                        // 무효 아닌 RATE_PRE 첨부 수
-        boolean sheetReady;                                  // 위원회 — 지우지 않은 승인안에 값 있는 줄 1개 이상(사용자 12-05, PrepCmtSheet.ready)
-        boolean sheetEver;                                   // 위원회 — 그 단계에 승인안을 한 번이라도 만들었는가(지운 것 포함). 옛 완료 유지 판정용(security 12-05)
+        int docCount;                                        // 무효 아닌 RATE_PRE(구획 4 승인 문서) 첨부 수 — RATE_DOC(담당자 파일)는 세지 않는다
+        int docExtra;                                        // 무효 아닌 RATE_DOC(구획 3 담당자 파일) 첨부 수 — 추정 판정(ratePreInferred)에만 더한다(security 12-06)
+        boolean sheetReady;                                  // 위원회·금리 승인 — 지우지 않은 승인안에 값 있는 줄 1개 이상(사용자 12-05·12-06, PrepCmtSheet.ready)
+        boolean sheetEver;                                   // 위원회·금리 승인 — 그 단계에 승인안을 한 번이라도 만들었는가(지운 것 포함). 옛 완료 유지 판정용(security 12-05)
         StageIn(String step) { this.step = step; }
     }
 
@@ -195,6 +196,9 @@ final class PrepSteps {
 
     /** 세 단계인지(코드 FIN_COMMITTEE / BIZ_COMMITTEE / BOARD). */
     static boolean isStageStep(String step) { return FIN_COMMITTEE.equals(step) || BIZ_COMMITTEE.equals(step) || BOARD.equals(step); }
+
+    /** 개최 여부(hold)·[다음](done) 끝점을 받는 단계 — 세 단계 + 금리 승인(사용자 12-06). isStageStep 은 그대로 둔다(개최일 plan·MEETING_STEPS 용). */
+    static boolean isHoldStep(String step) { return isStageStep(step) || RATE_PRE.equals(step); }
 
     /** 개최 여부 — 개정이 있으면 그 값, 없으면 기존 건 사실 추정(데이터는 고치지 않는다). 첫 쓰기의 기준값도 이 결과다. */
     static Hold hold(StageIn in) {
@@ -240,10 +244,9 @@ final class PrepSteps {
     /** 필수 구획이 끝났는지(위원회: 개최일·승인안 — 결과는 선택, 사용자 12-05. 선택 구획인 자료·추가·발표·결과 문서는 판정하지 않는다). 키 순서 = 화면 순서. */
     static Map<String, Boolean> sections(StageIn in) {
         Map<String, Boolean> out = new LinkedHashMap<String, Boolean>();
-        if (RATE_PRE.equals(in.step)) {   // 승인 받음 · 승인일 · 승인 문서 1개 이상(사용자 12-04 "승인일과 승인 문서")
-            out.put(SEC_RESULT, in.rev != null && R_APPROVED.equals(in.rev.getResultCd()));
+        if (RATE_PRE.equals(in.step)) {   // 사용자 12-06 — 1 승인일자(087 FACT_DATE, '미정' 없음) + 2 금리 승인안(A·B 모두 적힌 줄 1개 이상). 승인 문서(구획 4)는 선택
             out.put(SEC_DATE, in.rev != null && in.rev.getFactDate() != null && !in.rev.getFactDate().isEmpty());
-            out.put(SEC_DOC, in.docCount > 0);
+            out.put(SEC_SHEET, in.sheetReady);
             return out;
         }
         if (FIN_COMMITTEE.equals(in.step) || BIZ_COMMITTEE.equals(in.step)) {   // 사용자 12-05 — 위원회: 개최일(미정은 끝난 것이 아님) + 승인안. 결과 등록·결과 문서는 선택 구획
@@ -272,16 +275,16 @@ final class PrepSteps {
         Hold h = hold(in);
         if (H_NON_TARGET.equals(h.cd)) { return NA; }
         if (!H_TARGET.equals(h.cd)) { return OPEN; }
-        if (RATE_PRE.equals(in.step)) { return sections(in).containsValue(Boolean.FALSE) ? OPEN : DONE; }   // [다음] 완료 표시를 쓰지 않는다 — 문서를 지우면 OPEN
+        if (ratePreLegacyDone(in)) { return DONE; }   // 12-06 — 12-04 방식으로 이미 끝난 금리 승인([다음] 표시 없음)
         if (!doneMarked(in, h)) { return OPEN; }
         return legacyDone(in, h) || cmtLegacyDone(in) || !sections(in).containsValue(Boolean.FALSE) ? DONE : OPEN;
     }
 
-    /** 완료 표시가 남았는데 필수 구획이 다시 열렸는가(옛 완료는 해당 없음). */
+    /** 완료 표시가 남았는데 필수 구획이 다시 열렸는가(옛 완료는 해당 없음). 금리 승인도 12-06 부터 위원회와 같다. */
     static boolean doneStale(StageIn in) {
-        if (RATE_PRE.equals(in.step)) { return false; }
         Hold h = hold(in);
-        return H_TARGET.equals(h.cd) && doneMarked(in, h) && !legacyDone(in, h) && !cmtLegacyDone(in) && sections(in).containsValue(Boolean.FALSE);
+        return H_TARGET.equals(h.cd) && doneMarked(in, h) && !legacyDone(in, h) && !cmtLegacyDone(in) && !ratePreLegacyDone(in)
+                && sections(in).containsValue(Boolean.FALSE);
     }
 
     /**
@@ -295,6 +298,18 @@ final class PrepSteps {
         boolean dated = (in.planDate != null && !in.planDate.isEmpty()) || in.planTbd;
         boolean result = in.rev.getResultCd() != null && !in.rev.getResultCd().isEmpty();
         return dated && result;
+    }
+
+    /**
+     * 금리 승인 옛 완료 유지(팀 결정 12-06, cmtLegacyDone 과 같은 생각) — 12-04 기준(승인 받음 + 승인일 + 승인 문서 1개 이상)을 채웠고
+     * 그 단계에 승인안을 한 번도 만들지 않았으면(지운 것 포함) [다음] 없이도 DONE. RESULT_CD=APPROVED 는 없앤 /approval 끝점만 썼다 —
+     * 새 끝점(hold·approved-on·done)은 쓰기 직전 이 판정이 참일 때만 RESULT_CD 를 이어받는다(security 12-06 (a)): 자격을 한 번 잃으면 null 이 되어 다시 얻지 못한다.
+     * 승인일을 지우거나 승인 문서를 모두 무효로 하면 풀린다(12-04 와 같다). 승인안을 한 번이라도 만들면 새 규칙(승인일·승인안·[다음])만 따른다.
+     */
+    static boolean ratePreLegacyDone(StageIn in) {
+        if (!RATE_PRE.equals(in.step) || in.sheetEver || in.rev == null) { return false; }
+        String d = in.rev.getFactDate();
+        return H_TARGET.equals(in.rev.getHoldCd()) && R_APPROVED.equals(in.rev.getResultCd()) && d != null && !d.isEmpty() && in.docCount > 0;
     }
 
     private static boolean doneMarked(StageIn in, Hold h) {
@@ -343,7 +358,7 @@ final class PrepSteps {
         String c = in.rev == null ? null : in.rev.getHoldCd();
         boolean noChoice = c == null || c.isEmpty() || H_UNKNOWN.equals(c);
         boolean boardClosed = DONE.equals(in.boardState) || NA.equals(in.boardState);
-        return noChoice && in.docCount == 0 && boardClosed && beforeSince(in.confirmedAt) && beforeSince(in.boardClosedAt);
+        return noChoice && in.docCount == 0 && in.docExtra == 0 && boardClosed && beforeSince(in.confirmedAt) && beforeSince(in.boardClosedAt);
     }
 
     /**

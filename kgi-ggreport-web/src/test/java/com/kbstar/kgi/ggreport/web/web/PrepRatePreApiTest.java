@@ -38,7 +38,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /**
- * NEXT 145 3b — 제시 금리 승인(RATE_PRE): PUT /bidcases/{id}/prep/stages/RATE_PRE/approval, 문서 올리기, 추정, 상세·현황 표 모양.
+ * NEXT 145 — 제시 금리 승인(RATE_PRE, 12-06 가격결정위원회와 같은 구성): hold·approved-on·sheets·done 끝점, 문서 올리기, 추정, 옛 완료 유지, 상세·현황 표 모양.
+ * 12-04 의 PUT …/approval 은 없앴다(T5 가 404/405 와 행 0건을 고정한다).
  * 도우미·시드는 PrepStageApiTest 를 따른다. 테스트 트랜잭션이 하나라 409 앞에서 쓴 행은 롤백되지 않는다 — 실패 단언은 그 앞에 쓴 행이 없는 순서로 둔다.
  * ⚠️ X-Emp-No 는 자기신고 — 업무 규칙을 고정할 뿐 사칭 방지가 아니다.
  */
@@ -125,24 +126,56 @@ public class PrepRatePreApiTest {
                 .param("task_cd", kind).header("X-Emp-No", MEMBER2)).andReturn();
     }
 
-    private static String rateBody(String choice, String date, int base) {
-        return "{\"choice\":\"" + choice + "\"," + (date == null ? "" : "\"approved_on\":\"" + date + "\",") + "\"base_rev\":" + base + "}";
-    }
-
-    private static String btn(String choice) {
-        return "APPROVED".equals(choice) ? "rate_approved" : "NON_TARGET".equals(choice) ? "rate_non_target" : "rate_unknown";
-    }
-
-    private MvcResult rate(String emp, String bid, String step, String body, String screen, String button) throws Exception {
-        MockHttpServletRequestBuilder b = put("/bidcases/" + bid + "/prep/stages/" + step + "/approval").contentType(MediaType.APPLICATION_JSON)
-                .content(body).header("X-Emp-No", emp);
+    private MvcResult send(String emp, boolean isPost, String path, String body, String screen, String button) throws Exception {
+        MockHttpServletRequestBuilder b = (isPost ? post(path) : put(path)).contentType(MediaType.APPLICATION_JSON)
+                .content(body == null ? "" : body).header("X-Emp-No", emp);
         if (screen != null) { b = b.header("X-Screen-Id", screen); }
         if (button != null) { b = b.header("X-Button-Id", button); }
         return mockMvc.perform(b).andReturn();
     }
 
-    private MvcResult rate(String bid, String choice, String date, int base) throws Exception {
-        return rate(MEMBER2, bid, "RATE_PRE", rateBody(choice, date, base), "prep_detail", btn(choice));
+    private static String path(String bid, String step) { return "/bidcases/" + bid + "/prep/stages/" + step; }
+
+    private MvcResult hold(String bid, String hold, int base) throws Exception {
+        String btn = "TARGET".equals(hold) ? "hold_target" : "NON_TARGET".equals(hold) ? "hold_non_target" : "hold_unknown";
+        return send(MEMBER2, false, path(bid, "RATE_PRE") + "/hold", "{\"hold_cd\":\"" + hold + "\",\"base_rev\":" + base + "}", "prep_detail", btn);
+    }
+
+    private static String dateBody(String date, int base) {
+        return "{" + (date == null ? "" : "\"approved_on\":\"" + date + "\",") + "\"base_rev\":" + base + "}";
+    }
+
+    private MvcResult dateSave(String emp, String bid, String step, String body, String screen, String button) throws Exception {
+        return send(emp, false, path(bid, step) + "/approved-on", body, screen, button);
+    }
+
+    private MvcResult dateSave(String bid, String date, int base) throws Exception {
+        return dateSave(MEMBER2, bid, "RATE_PRE", dateBody(date, base), "prep_detail", "rate_date_save");
+    }
+
+    private static final String SHEET = "{\"set_name\":\"MMDA\",\"rows\":[{\"kind\":\"1억 미만\",\"base_rate\":\"2.15\",\"add_rate\":\"0.5\",\"note\":\"가상\"}]}";
+
+    private MvcResult addSheet(String emp, String bid) throws Exception {
+        return send(emp, true, path(bid, "RATE_PRE") + "/sheets", SHEET, "prep_detail", "sheet_save");
+    }
+
+    private MvcResult doneCall(String bid, int base) throws Exception {
+        return send(MEMBER2, true, path(bid, "RATE_PRE") + "/done", "{\"base_rev\":" + base + "}", "prep_detail", "stage_next");
+    }
+
+    /** 12-04 방식으로 쓰인 옛 개정(없앤 /approval 이 쓰던 모양). */
+    private void legacyRow(String bid, String date) {
+        jdbc.update("INSERT INTO BID_PREP_STAGE (BID_CASE_ID, STEP_CD, REV_NO, CHANGE_CD, HOLD_CD, RESULT_CD, DONE_YN, FACT_DATE, ACTOR_EMP_NO, ACTOR_NAME,"
+                + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES (?, 'RATE_PRE', 1, 'RATE', 'TARGET', 'APPROVED', 0, ?, ?, 'x', 0, 'prep_detail', 'rate_approved', 0, ?)",
+                bid, date, MEMBER2, Times.nowIso());
+    }
+
+    /** 대상 + 승인일(오늘) + 승인안 1개. 단계 rev 2([다음] 전). */
+    private void ready(String bid) throws Exception {
+        assertEquals(200, status(hold(bid, "TARGET", 0)));
+        assertEquals(200, status(dateSave(bid, Times.todayKst(), 1)));
+        MvcResult s = addSheet(MEMBER2, bid);
+        assertEquals(text(s), 200, status(s));
     }
 
     private JsonNode stage(String bid) throws Exception {
@@ -172,129 +205,175 @@ public class PrepRatePreApiTest {
     // ── 시험 ─────────────────────────────────────────────────────────
 
     @Test
-    public void T1_승인_받음_저장_같은_값은_저장하지_않는다() throws Exception {
+    public void T1_대상_뒤_승인일_저장_같은_값은_저장하지_않는다() throws Exception {
         String bid = opened(INST);
         String today = Times.todayKst();
-        MvcResult r = rate(bid, "APPROVED", today, 0);
+        assertEquals(200, status(hold(bid, "TARGET", 0)));
+        MvcResult r = dateSave(bid, today, 1);
         assertEquals(text(r), 200, status(r));
         JsonNode j = json(r);
         assertTrue(j.path("saved").asBoolean());
-        assertEquals(1, j.path("rev_no").asInt());
+        assertEquals(2, j.path("rev_no").asInt());
         assertEquals("TARGET", j.path("hold_cd").asText());
         JsonNode st = j.path("stage");
         assertEquals("OPEN", st.path("state").asText());
-        assertTrue(st.path("sections").path("result").asBoolean());
         assertTrue(st.path("sections").path("date").asBoolean());
-        assertFalse(st.path("sections").path("doc").asBoolean());
+        assertFalse(st.path("sections").path("sheet").asBoolean());
         assertEquals(today, st.path("approved_on").asText());
         assertTrue(st.path("self_reported").asBoolean());
+        assertEquals("RATE", st.path("sheet_kind").asText());
         assertFalse(st.path("hold_inferred").asBoolean());
         assertFalse(st.path("by_name").isNull());
         assertFalse("응답에 사번이 없다", text(r).contains(MEMBER2));
-        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_STAGE WHERE BID_CASE_ID=? AND STEP_CD='RATE_PRE' AND HOLD_CD='TARGET' AND RESULT_CD='APPROVED'"
-                + " AND FACT_DATE=? AND CHANGE_CD='RATE' AND DONE_YN=0", bid, today));
-        MvcResult same = rate(bid, "APPROVED", today, 1);
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_STAGE WHERE BID_CASE_ID=? AND STEP_CD='RATE_PRE' AND REV_NO=2 AND CHANGE_CD='DATE' AND FACT_DATE=?"
+                + " AND RESULT_CD IS NULL AND DONE_YN=0", bid, today));
+        MvcResult same = dateSave(bid, today, 2);
         assertEquals(text(same), 200, status(same));
         assertFalse(json(same).path("saved").asBoolean());
-        assertEquals(1, rows(bid));
+        assertEquals(2, rows(bid));
         assertEquals(1, act(bid, "STAGE_HOLD", "OK", "ST_RATE_PRE"));
+        assertEquals(1, act(bid, "STAGE_DATE", "OK", "ST_RATE_PRE"));
         assertEquals(1, act(bid, "STAGE_SAME", "OK", "ST_RATE_PRE"));
     }
 
     @Test
-    public void T2_입력_검사는_저장_앞에서_400이고_보낸_날짜를_되풀이하지_않는다() throws Exception {
+    public void T2_승인일_입력_검사는_저장_앞에서_400이고_보낸_날짜를_되풀이하지_않는다() throws Exception {
         String bid = opened(INST);
+        assertEquals(200, status(hold(bid, "TARGET", 0)));
         String[] badDates = {day(1), day(-367), "2026-02-30", "2026/12/01"};
         for (String d : badDates) {
-            MvcResult r = rate(bid, "APPROVED", d, 0);
+            MvcResult r = dateSave(bid, d, 1);
             assertEquals(d, 400, status(r));
             assertTrue(text(r), text(r).contains("BAD_DATE"));
             assertFalse(text(r).contains(d));
         }
-        MvcResult none = rate(bid, "APPROVED", null, 0);
+        MvcResult none = dateSave(bid, null, 1);
         assertEquals(400, status(none));
         assertTrue(text(none).contains("BAD_DATE"));
-        assertEquals(400, status(rate(bid, "NON_TARGET", day(-1), 0)));
-        assertEquals(400, status(rate(bid, "UNKNOWN", day(-1), 0)));
-        assertEquals(400, status(rate(MEMBER2, bid, "RATE_PRE", rateBody("approved", day(-1), 0), "prep_detail", "rate_approved")));
-        assertEquals(400, status(rate(MEMBER2, bid, "RATE_PRE", rateBody("DONE", null, 0), "prep_detail", "rate_approved")));
-        assertEquals(0, rows(bid));
-        assertEquals(200, status(rate(bid, "APPROVED", day(-366), 0)));
-        assertEquals(200, status(rate(bid, "APPROVED", Times.todayKst(), 1)));
+        assertEquals(1, rows(bid));
+        assertEquals(200, status(dateSave(bid, day(-366), 1)));
+        MvcResult clear = dateSave(bid, "", 2);   // 빈 문자열 = 지움
+        assertEquals(text(clear), 200, status(clear));
+        assertTrue(json(clear).path("saved").asBoolean());
+        assertTrue(json(clear).path("stage").path("approved_on").isNull());
+        assertFalse(json(clear).path("stage").path("sections").path("date").asBoolean());
     }
 
     @Test
     public void T3_화면_식별_헤더가_틀리면_400_UI_ID_REQUIRED() throws Exception {
         String bid = opened(INST);
-        String body = rateBody("APPROVED", day(-1), 0);
+        assertEquals(200, status(hold(bid, "TARGET", 0)));
+        String body = dateBody(day(-1), 1);
         MvcResult[] rs = {
-                rate(MEMBER2, bid, "RATE_PRE", body, null, null),
-                rate(MEMBER2, bid, "RATE_PRE", body, "prep_detail", null),
-                rate(MEMBER2, bid, "RATE_PRE", body, "prep_detail", "hold_target"),
-                rate(MEMBER2, bid, "RATE_PRE", body, "prep_dashboard", "rate_approved")};
+                dateSave(MEMBER2, bid, "RATE_PRE", body, null, null),
+                dateSave(MEMBER2, bid, "RATE_PRE", body, "prep_detail", null),
+                dateSave(MEMBER2, bid, "RATE_PRE", body, "prep_detail", "hold_target"),
+                dateSave(MEMBER2, bid, "RATE_PRE", body, "prep_dashboard", "rate_date_save"),
+                dateSave(MEMBER2, bid, "RATE_PRE", body, "prep_detail", "rate_approved")};
         for (MvcResult r : rs) {
             assertEquals(text(r), 400, status(r));
             assertTrue(text(r).contains("UI_ID_REQUIRED"));
         }
-        assertEquals(0, rows(bid));
-        assertEquals(4, act(bid, "STAGE_HOLD", "INVALID", "ST_RATE_PRE"));
+        assertEquals(1, rows(bid));
+        assertEquals(5, act(bid, "STAGE_DATE", "INVALID", "ST_RATE_PRE"));
     }
 
     @Test
     public void T4_담당이_아니거나_없는_건은_403() throws Exception {
         String bid = opened(INST);
         for (String emp : new String[]{MEMBER, LEAD, HEAD, DESIGNER}) {
-            assertEquals(emp, 403, status(rate(emp, bid, "RATE_PRE", rateBody("NON_TARGET", null, 0), "prep_detail", "rate_non_target")));
+            assertEquals(emp, 403, status(dateSave(emp, bid, "RATE_PRE", dateBody(day(-1), 0), "prep_detail", "rate_date_save")));
         }
-        assertEquals(403, status(rate(MEMBER2, "NO-SUCH-CASE", "RATE_PRE", rateBody("NON_TARGET", null, 0), "prep_detail", "rate_non_target")));
+        assertEquals(403, status(dateSave(MEMBER2, "NO-SUCH-CASE", "RATE_PRE", dateBody(day(-1), 0), "prep_detail", "rate_date_save")));
         assertEquals(0, rows(bid));
     }
 
     @Test
-    public void T5_낡은_개정_다른_단계_끝난_건() throws Exception {
+    public void T5_낡은_개정_다른_단계_없앤_끝점_끝난_건() throws Exception {
         String bid = opened(INST);
-        MvcResult stale = rate(bid, "NON_TARGET", null, 3);
+        MvcResult stale = hold(bid, "NON_TARGET", 3);
         assertEquals(text(stale), 409, status(stale));
         assertTrue(text(stale).contains("STALE_STAGE"));
-        assertEquals(404, status(rate(MEMBER2, bid, "FIN_COMMITTEE", rateBody("NON_TARGET", null, 0), "prep_detail", "rate_non_target")));
-        assertEquals(404, status(mockMvc.perform(put("/bidcases/" + bid + "/prep/stages/RATE_PRE/hold").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"hold_cd\":\"TARGET\",\"base_rev\":0}").header("X-Emp-No", MEMBER2)
-                .header("X-Screen-Id", "prep_detail").header("X-Button-Id", "hold_target")).andReturn()));
-        assertEquals(404, status(mockMvc.perform(post("/bidcases/" + bid + "/prep/stages/RATE_PRE/done").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"base_rev\":0}").header("X-Emp-No", MEMBER2)
-                .header("X-Screen-Id", "prep_detail").header("X-Button-Id", "stage_next")).andReturn()));
+        MvcResult unk = dateSave(bid, day(-1), 0);   // 대상을 고르기 전
+        assertEquals(text(unk), 409, status(unk));
+        assertTrue(text(unk).contains("HOLD_UNKNOWN"));
+        assertEquals(404, status(dateSave(MEMBER2, bid, "FIN_COMMITTEE", dateBody(day(-1), 0), "prep_detail", "rate_date_save")));
+        // 12-06 — 없앤 /approval 끝점: 404(또는 정적 자원 처리기의 405), 행은 0건
+        int gone = status(send(MEMBER2, false, path(bid, "RATE_PRE") + "/approval",
+                "{\"choice\":\"APPROVED\",\"approved_on\":\"" + day(-1) + "\",\"base_rev\":0}", "prep_detail", "rate_approved"));
+        assertTrue("approval 끝점은 없다: " + gone, gone == 404 || gone == 405);
+        assertEquals(404, status(send(MEMBER2, false, path(bid, "RATE_PRE") + "/result", "{\"result_cd\":\"PASSED\",\"base_rev\":0}", "prep_detail", "result_save")));
         assertEquals(0, rows(bid));
         String closed = opened("dobong");
         mark(closed, "RESULT", "LOST");
-        MvcResult c = rate(closed, "NON_TARGET", null, 0);
+        MvcResult c = hold(closed, "NON_TARGET", 0);
         assertEquals(text(c), 409, status(c));
         assertTrue(text(c).contains("CASE_CLOSED"));
         assertEquals(0, rows(closed));
     }
 
     @Test
-    public void T6_문서_흐름_대상_아님이면_업로드_거절_문서가_있으면_대상_아님_거절() throws Exception {
+    public void T6_완료는_승인일과_승인안과_다음이고_문서는_선택이다() throws Exception {
         String bid = opened(INST);
-        assertEquals(200, status(rate(bid, "NON_TARGET", null, 0)));
-        MvcResult up = upload(bid, "RATE_PRE");
-        assertEquals(text(up), 409, status(up));
-        assertTrue(text(up).contains("STAGE_NON_TARGET"));
+        String today = Times.todayKst();
+        assertEquals(200, status(hold(bid, "TARGET", 0)));
+        // 사용자 12-06 — 금리 승인은 승인일 없이도 승인안을 만든다(위원회의 PLAN_REQUIRED 는 적용하지 않는다)
+        MvcResult first = addSheet(MEMBER2, bid);
+        assertEquals(text(first), 200, status(first));
+        MvcResult early = doneCall(bid, 1);
+        assertEquals(text(early), 409, status(early));
+        assertTrue(text(early).contains("SECTIONS_OPEN"));
+        assertTrue(text(early).contains("date"));
+        assertFalse(text(early).contains("\"sheet\""));
+        assertEquals(200, status(dateSave(bid, today, 1)));
+        JsonNode open = stage(bid);
+        assertEquals("OPEN", open.path("state").asText());
+        assertTrue(open.path("sections").path("date").asBoolean());
+        assertTrue(open.path("sections").path("sheet").asBoolean());
+        assertFalse(open.path("done").asBoolean());
+        assertTrue(boardRow(bid).path("cells").path("RATE_PRE").path("approved_on").isNull());
+        MvcResult d = doneCall(bid, 2);
+        assertEquals(text(d), 200, status(d));
+        assertTrue(json(d).path("saved").asBoolean());
+        assertEquals("DONE", json(d).path("stage").path("state").asText());
+        assertTrue(json(d).path("stage").path("done").asBoolean());
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_STAGE WHERE BID_CASE_ID=? AND STEP_CD='RATE_PRE' AND REV_NO=3 AND CHANGE_CD='DONE'"
+                + " AND DONE_YN=1 AND DONE_SRC='NEXT' AND FACT_DATE=? AND RESULT_CD IS NULL", bid, today));
+        assertEquals(1, act(bid, "STAGE_DONE", "OK", "ST_RATE_PRE"));
+        JsonNode cell = boardRow(bid).path("cells").path("RATE_PRE");
+        assertEquals("DONE", cell.path("state").asText());
+        assertEquals(today, cell.path("approved_on").asText());
         assertEquals(0, count("SELECT COUNT(*) FROM BID_PREP_ATTACH WHERE BID_CASE_ID=? AND TASK_CD='RATE_PRE'", bid));
-        assertEquals(200, status(rate(bid, "APPROVED", Times.todayKst(), 1)));
-        assertEquals(text(up), 201, status(upload(bid, "RATE_PRE")));
-        JsonNode st = stage(bid);
-        assertEquals("DONE", st.path("state").asText());
-        assertEquals(1, st.path("doc_count").asInt());
-        assertEquals("RATE_DOC_EXISTS", st.path("block_non_target").asText());
-        MvcResult nt = rate(bid, "NON_TARGET", null, 2);
-        assertEquals(text(nt), 409, status(nt));
-        assertTrue(text(nt).contains("RATE_DOC_EXISTS"));
-        assertEquals(2, rows(bid));
-        assertEquals(200, status(rate(bid, "UNKNOWN", null, 2)));
-        JsonNode after = stage(bid);
-        assertEquals("UNKNOWN", after.path("hold_cd").asText());
-        assertEquals("OPEN", after.path("state").asText());
-        assertFalse(after.path("hold_inferred").asBoolean());
+        assertFalse(json(doneCall(bid, 3)).path("saved").asBoolean());
+        // 승인안을 지우면 완료 표시는 남고 구획이 다시 열린다
+        MvcResult del = send(MEMBER2, true, path(bid, "RATE_PRE") + "/sheets/1/delete", "{\"base_rev\":1}", "prep_detail", "sheet_del");
+        assertEquals(text(del), 200, status(del));
+        JsonNode stale = stage(bid);
+        assertEquals("OPEN", stale.path("state").asText());
+        assertTrue(stale.path("done").asBoolean());
+        assertTrue(stale.path("done_stale").asBoolean());
+        MvcResult back = hold(bid, "UNKNOWN", 3);
+        assertEquals(text(back), 409, status(back));
+        assertTrue(text(back).contains("HAS_RECORDS"));
+    }
+
+    @Test
+    public void T6b_승인안은_대상만_골라_있으면_승인일_없이_만들어진다_위원회는_여전히_PLAN_REQUIRED() throws Exception {
+        String bid = opened(INST);
+        MvcResult none = addSheet(MEMBER2, bid);   // 대상을 고르기 전
+        assertEquals(text(none), 409, status(none));
+        assertTrue(text(none).contains("HOLD_UNKNOWN"));
+        assertEquals(200, status(hold(bid, "TARGET", 0)));
+        MvcResult ok = addSheet(MEMBER2, bid);
+        assertEquals(text(ok), 200, status(ok));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_CMT_SET WHERE BID_CASE_ID=? AND STEP_CD='RATE_PRE'", bid));
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_PREP_STAGE WHERE BID_CASE_ID=? AND STEP_CD='RATE_PRE' AND FACT_DATE IS NOT NULL", bid));
+        // 위원회(가결위)는 개최일자 저장 전에는 승인안을 못 만든다
+        MvcResult fin0 = send(MEMBER2, false, path(bid, "FIN_COMMITTEE") + "/hold", "{\"hold_cd\":\"TARGET\",\"base_rev\":0}", "prep_detail", "hold_target");
+        assertEquals(text(fin0), 200, status(fin0));
+        MvcResult fin = send(MEMBER2, true, path(bid, "FIN_COMMITTEE") + "/sheets", SHEET, "prep_detail", "sheet_save");
+        assertEquals(text(fin), 409, status(fin));
+        assertTrue(text(fin).contains("PLAN_REQUIRED"));
     }
 
     @Test
@@ -319,21 +398,24 @@ public class PrepRatePreApiTest {
         assertEquals("NA", st.path("state").asText());
         assertEquals(0, st.path("rev").asInt());
         assertTrue(st.path("by_name").isNull());
-        MvcResult same = rate(bid, "UNKNOWN", null, 0);
+        MvcResult same = hold(bid, "UNKNOWN", 0);
         assertEquals(text(same), 200, status(same));
         assertFalse(json(same).path("saved").asBoolean());
         assertEquals(0, rows(bid));
-        JsonNode ap = json(rate(bid, "APPROVED", Times.todayKst(), 0)).path("stage");
+        MvcResult tg = hold(bid, "TARGET", 0);
+        assertEquals(text(tg), 200, status(tg));
+        JsonNode ap = stage(bid);
         assertEquals("TARGET", ap.path("hold_cd").asText());
         assertFalse(ap.path("hold_inferred").asBoolean());
         assertEquals("OPEN", ap.path("state").asText());
-        MvcResult back = rate(bid, "UNKNOWN", null, 1);
+        MvcResult back = hold(bid, "UNKNOWN", 1);
         assertTrue(json(back).path("saved").asBoolean());
         JsonNode inf = stage(bid);
         assertEquals("NON_TARGET", inf.path("hold_cd").asText());
         assertTrue(inf.path("hold_inferred").asBoolean());
         assertEquals("NA", inf.path("state").asText());
-        JsonNode ex = json(rate(bid, "NON_TARGET", null, 2)).path("stage");
+        assertEquals(200, status(hold(bid, "NON_TARGET", 2)));
+        JsonNode ex = stage(bid);
         assertEquals("NA", ex.path("state").asText());
         assertFalse(ex.path("hold_inferred").asBoolean());
     }
@@ -367,11 +449,13 @@ public class PrepRatePreApiTest {
     @Test
     public void T12_상세_응답_키와_순서() throws Exception {
         String bid = opened(INST);
-        assertEquals(200, status(rate(bid, "APPROVED", Times.todayKst(), 0)));
+        ready(bid);
         JsonNode st = stage(bid);
-        assertEquals(Arrays.asList("hold_cd", "hold_inferred", "rev", "state", "sections", "approved_on", "doc_count", "self_reported",
-                "can_edit", "block_non_target", "by_name", "saved_at"), names(st));
-        assertEquals(Arrays.asList("result", "date", "doc"), names(st.path("sections")));
+        assertEquals(Arrays.asList("hold_cd", "hold_inferred", "rev", "state", "sections", "done", "done_stale", "approved_on", "doc_count", "self_reported",
+                "sheet_kind", "sheets", "can_memo", "can_edit", "block_non_target", "by_name", "saved_at"), names(st));
+        assertEquals(Arrays.asList("date", "sheet"), names(st.path("sections")));
+        assertEquals(1, st.path("sheets").size());
+        assertEquals("MMDA", st.path("sheets").get(0).path("set_name").asText());
         MvcResult r = mockMvc.perform(get("/bidcases/" + bid + "/prep").header("X-Emp-No", MEMBER2)).andReturn();
         assertFalse("상세 stages 에 사번이 없다", json(r).path("stages").toString().contains(MEMBER2));
     }
@@ -397,8 +481,9 @@ public class PrepRatePreApiTest {
         assertEquals("OPEN", cell.path("state").asText());
         assertTrue(cell.path("approved_on").isNull());
         String today = Times.todayKst();
-        assertEquals(200, status(rate(bid, "APPROVED", today, 0)));
-        assertEquals(201, status(upload(bid, "RATE_PRE")));
+        ready(bid);
+        assertEquals("승인일·승인안이 있어도 [다음] 전에는 열림", "OPEN", boardRow(bid).path("cells").path("RATE_PRE").path("state").asText());
+        assertEquals(200, status(doneCall(bid, 2)));
         JsonNode done = boardRow(bid).path("cells").path("RATE_PRE");
         assertEquals("DONE", done.path("state").asText());
         assertEquals(today, done.path("approved_on").asText());
@@ -462,17 +547,30 @@ public class PrepRatePreApiTest {
     }
 
     @Test
-    public void T17_버튼과_choice가_짝이_아니면_400이고_저장하지_않는다() throws Exception {
+    public void T17_대상_아님_막기와_파일_막기() throws Exception {
         String bid = opened(INST);
-        MvcResult[] rs = {
-                rate(MEMBER2, bid, "RATE_PRE", rateBody("NON_TARGET", null, 0), "prep_detail", "rate_approved"),
-                rate(MEMBER2, bid, "RATE_PRE", rateBody("APPROVED", day(-1), 0), "prep_detail", "rate_unknown"),
-                rate(MEMBER2, bid, "RATE_PRE", rateBody("UNKNOWN", null, 0), "prep_detail", "rate_non_target")};
-        for (MvcResult r : rs) {
-            assertEquals(text(r), 400, status(r));
-            assertTrue(text(r), text(r).contains("BAD_VALUE"));
+        ready(bid);
+        assertEquals("SHEETS_EXIST", stage(bid).path("block_non_target").asText());
+        MvcResult sh = hold(bid, "NON_TARGET", 2);
+        assertEquals(text(sh), 409, status(sh));
+        assertTrue(text(sh).contains("SHEETS_EXIST"));
+        assertEquals(201, status(upload(bid, "RATE_PRE")));
+        MvcResult doc = hold(bid, "NON_TARGET", 2);
+        assertEquals(text(doc), 409, status(doc));
+        assertTrue(text(doc).contains("RATE_DOC_EXISTS"));
+        assertEquals(2, rows(bid));
+        // 담당자 파일(RATE_DOC)은 대상 아님으로 바꾸는 것을 막지 않는다
+        String other = opened("dobong");
+        assertEquals(200, status(hold(other, "TARGET", 0)));
+        assertEquals(201, status(upload(other, "RATE_DOC")));
+        assertEquals(200, status(hold(other, "NON_TARGET", 1)));
+        // 명시 대상 아님이면 두 종류 모두 업로드 거절
+        for (String kind : new String[]{"RATE_PRE", "RATE_DOC"}) {
+            MvcResult up = upload(other, kind);
+            assertEquals(text(up), 409, status(up));
+            assertTrue(text(up).contains("STAGE_NON_TARGET"));
         }
-        assertEquals(0, rows(bid));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ATTACH WHERE BID_CASE_ID=? AND TASK_CD IN ('RATE_PRE','RATE_DOC')", other));
     }
 
     @Test
@@ -491,15 +589,117 @@ public class PrepRatePreApiTest {
     public void T19_저장된_승인일이_366일을_넘어도_같은_값_재전송은_저장하지_않는다() throws Exception {
         String bid = opened(INST);
         String old = day(-400);
-        jdbc.update("INSERT INTO BID_PREP_STAGE (BID_CASE_ID, STEP_CD, REV_NO, CHANGE_CD, HOLD_CD, RESULT_CD, DONE_YN, FACT_DATE, ACTOR_EMP_NO, ACTOR_NAME,"
-                + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES (?, 'RATE_PRE', 1, 'RATE', 'TARGET', 'APPROVED', 0, ?, ?, 'x', 0, 'prep_detail', 'x', 0, ?)",
-                bid, old, MEMBER2, Times.nowIso());
-        MvcResult same = rate(bid, "APPROVED", old, 1);
+        legacyRow(bid, old);
+        MvcResult same = dateSave(bid, old, 1);
         assertEquals(text(same), 200, status(same));
         assertFalse(json(same).path("saved").asBoolean());
         assertEquals(1, rows(bid));
-        MvcResult other = rate(bid, "APPROVED", day(-399), 1);   // 다른 값은 범위 검사를 그대로 받는다
+        MvcResult other = dateSave(bid, day(-399), 1);   // 다른 값은 범위 검사를 그대로 받는다
         assertEquals(text(other), 400, status(other));
         assertTrue(text(other).contains("BAD_DATE"));
+    }
+
+    // ── 12-06 위원회와 같은 구성으로 바꾸며 더한 시험 ──────────────────────────
+
+    @Test
+    public void T20_옛_완료는_유지되고_다음_쓰기에서_옛_표시를_이어받는_것은_자격이_있을_때만() throws Exception {
+        String bid = opened(INST);
+        String today = Times.todayKst();
+        legacyRow(bid, today);
+        assertEquals(201, status(upload(bid, "RATE_PRE")));
+        JsonNode st = stage(bid);
+        assertEquals("DONE", st.path("state").asText());
+        assertTrue(st.path("done").asBoolean());
+        assertFalse(st.path("done_stale").asBoolean());
+        assertFalse(st.path("sections").path("sheet").asBoolean());
+        JsonNode cell = boardRow(bid).path("cells").path("RATE_PRE");
+        assertEquals("DONE", cell.path("state").asText());
+        assertEquals(today, cell.path("approved_on").asText());
+        assertFalse("옛 완료는 [다음]이 필요 없다", json(doneCall(bid, 1)).path("saved").asBoolean());
+        // 쓰기 직전에 자격이 있으므로 RESULT_CD 를 이어받아 DONE 이 유지된다
+        assertEquals(200, status(dateSave(bid, day(-1), 1)));
+        assertEquals("DONE", stage(bid).path("state").asText());
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_STAGE WHERE BID_CASE_ID=? AND STEP_CD='RATE_PRE' AND REV_NO=2 AND CHANGE_CD='DATE' AND RESULT_CD='APPROVED'", bid));
+        MvcResult back = hold(bid, "UNKNOWN", 2);
+        assertEquals(text(back), 409, status(back));
+        assertTrue(text(back).contains("HAS_RECORDS"));
+        // 승인안을 만들면 새 규칙(승인안 + [다음])
+        MvcResult s = addSheet(MEMBER2, bid);
+        assertEquals(text(s), 200, status(s));
+        JsonNode now = stage(bid);
+        assertEquals("OPEN", now.path("state").asText());
+        assertTrue(now.path("sections").path("sheet").asBoolean());
+        assertEquals(200, status(doneCall(bid, 2)));
+        assertEquals("DONE", stage(bid).path("state").asText());
+        // 새 [다음] 개정은 옛 표시를 이어받지 않는다
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_STAGE WHERE BID_CASE_ID=? AND STEP_CD='RATE_PRE' AND REV_NO=3 AND CHANGE_CD='DONE' AND RESULT_CD IS NULL", bid));
+    }
+
+    @Test
+    public void T21_옛_자격을_잃으면_다시_얻지_못한다_문서를_무효로_한_뒤_쓰고_문서를_다시_올려도_완료가_아니다() throws Exception {
+        String bid = opened(INST);
+        legacyRow(bid, day(-3));
+        assertEquals("문서가 없으면 옛 기준도 아니다", "OPEN", stage(bid).path("state").asText());
+        assertEquals(201, status(upload(bid, "RATE_PRE")));
+        assertEquals("DONE", stage(bid).path("state").asText());
+        long attachId = jdbc.queryForObject("SELECT ATTACH_ID FROM BID_PREP_ATTACH WHERE BID_CASE_ID=? AND TASK_CD='RATE_PRE'", Long.class, bid);
+        MvcResult v = postJson("/bidcases/" + bid + "/prep/attachments/" + attachId + "/void", MEMBER2, "{\"reason\":\"잘못 올림\"}");
+        assertEquals(text(v), 200, status(v));
+        assertEquals("OPEN", stage(bid).path("state").asText());
+        // 자격이 없는 상태에서 쓰면 RESULT_CD 를 이어받지 않는다(security 12-06 (a))
+        assertEquals(200, status(dateSave(bid, day(-2), 1)));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_STAGE WHERE BID_CASE_ID=? AND STEP_CD='RATE_PRE' AND REV_NO=2 AND RESULT_CD IS NULL", bid));
+        assertEquals(201, status(upload(bid, "RATE_PRE")));
+        JsonNode st = stage(bid);
+        assertEquals("문서를 다시 올려도 옛 완료로 돌아가지 않는다", "OPEN", st.path("state").asText());
+        assertFalse(st.path("done").asBoolean());
+        assertEquals("새 개정 어디에도 옛 표시가 없다", 0, count("SELECT COUNT(*) FROM BID_PREP_STAGE WHERE BID_CASE_ID=? AND STEP_CD='RATE_PRE' AND RESULT_CD IS NOT NULL AND REV_NO>1", bid));
+    }
+
+    @Test
+    public void T22_팀장_메모와_새_메모_확인() throws Exception {
+        String bid = opened(INST);
+        ready(bid);
+        MvcResult m = send(LEAD, true, path(bid, "RATE_PRE") + "/sheets/1/memos", "{\"text\":\"가상 지시\"}", "prep_detail", "sheet_memo_add");
+        assertEquals(text(m), 200, status(m));
+        assertEquals(1, act(bid, "SHEET_MEMO_ADD", "OK", "ST_RATE_PRE"));
+        assertFalse(json(m).path("stage").path("can_edit").asBoolean());
+        assertTrue(json(m).path("stage").path("can_memo").asBoolean());
+        MvcResult blocked = send(MEMBER2, false, path(bid, "RATE_PRE") + "/sheets/1",
+                "{\"set_name\":\"MMDA\",\"rows\":[{\"kind\":\"1억 미만\",\"base_rate\":\"2.20\",\"add_rate\":\"0.5\"}],\"base_rev\":1,\"seen_memo_no\":0}",
+                "prep_detail", "sheet_save");
+        assertEquals(text(blocked), 409, status(blocked));
+        assertTrue(text(blocked).contains("MEMO_UNSEEN"));
+        assertEquals(403, status(dateSave(LEAD, bid, "RATE_PRE", dateBody(day(-1), 2), "prep_detail", "rate_date_save")));
+    }
+
+    @Test
+    public void T23_가결위와_승인안이_섞이지_않고_담당자_파일은_구획_4_문서_수에_세지_않는다() throws Exception {
+        String bid = opened(INST);
+        ready(bid);
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_CMT_SET WHERE BID_CASE_ID=? AND STEP_CD='RATE_PRE'", bid));
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_PREP_CMT_SET WHERE BID_CASE_ID=? AND STEP_CD='FIN_COMMITTEE'", bid));
+        MvcResult r = mockMvc.perform(get("/bidcases/" + bid + "/prep").header("X-Emp-No", MEMBER2)).andReturn();
+        assertEquals(0, json(r).path("stages").path("FIN_COMMITTEE").path("sheets").size());
+        assertEquals(201, status(upload(bid, "RATE_DOC")));
+        JsonNode st = stage(bid);
+        assertEquals(0, st.path("doc_count").asInt());
+        assertEquals("SHEETS_EXIST", st.path("block_non_target").asText());
+    }
+
+    @Test
+    public void T24_담당자_파일만_있어도_추정_대상_아님으로_읽지_않는다() throws Exception {
+        String bid = opened(INST);
+        oldCase(bid);
+        boardNa(bid, OLD);
+        assertTrue(stage(bid).path("hold_inferred").asBoolean());   // 파일 없음 — 추정 대상 아님
+        assertEquals(201, status(upload(bid, "RATE_DOC")));          // 추정 NA 는 업로드를 막지 않는다
+        JsonNode st = stage(bid);
+        assertEquals("UNKNOWN", st.path("hold_cd").asText());
+        assertFalse(st.path("hold_inferred").asBoolean());
+        assertEquals("OPEN", st.path("state").asText());
+        JsonNode cell = boardRow(bid).path("cells").path("RATE_PRE");   // 일괄 경로도 같다
+        assertEquals("OPEN", cell.path("state").asText());
+        assertFalse(cell.path("inferred").asBoolean());
     }
 }

@@ -52,6 +52,16 @@
       FROM BID_PREP_CMT_MEMO m
      WHERE m.BID_CASE_ID = #{bidCaseId} AND m.STEP_CD = #{stepCd} AND m.ACTOR_EMP_NO = #{empNo}
   </select>
+  <!-- 12-06 금리 승인 현황 표 일괄: CNT=세트 수(지운 것 포함), SUB_CNT=값 있는(A·B) 살아 있는 세트 수. PrepCmtSheet.ready(RATE) 와 같은 규칙. -->
+  <select id="selectRateSheetFlags" resultType="PrepCaseAgg" flushCache="true">
+    SELECT s.BID_CASE_ID, COUNT(*) AS CNT,
+           SUM(CASE WHEN s.DELETED_YN = 0 AND EXISTS (SELECT 1 FROM BID_PREP_CMT_ROW r
+                     WHERE r.BID_CASE_ID = s.BID_CASE_ID AND r.STEP_CD = s.STEP_CD AND r.SET_NO = s.SET_NO AND r.REV_NO = s.REV_NO
+                       AND r.BASE_RATE IS NOT NULL AND r.ADD_RATE IS NOT NULL) THEN 1 ELSE 0 END) AS SUB_CNT
+      FROM BID_PREP_CMT_SET s
+     WHERE s.STEP_CD = #{stepCd} AND <include refid="curRev"/>
+     GROUP BY s.BID_CASE_ID
+  </select>
   <insert id="insertSet">
     INSERT INTO BID_PREP_CMT_SET (BID_CASE_ID, STEP_CD, SET_NO, REV_NO, CHANGE_CD, SET_NAME, DELETED_YN, ROW_CNT,
                                   ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT)

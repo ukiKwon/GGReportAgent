@@ -642,6 +642,8 @@
     FIN_RES: { title: '', empty: '', hint: T.fileHint, pick: false },
     BIZ_DOC: { title: '', empty: '', hint: T.fileHint, pick: false },
     BIZ_RES: { title: '', empty: '', hint: T.fileHint, pick: false },
+    RATE_DOC: { title: '', empty: '', hint: T.fileHint, pick: false },   // 금리 승인 담당자 파일(구획 3)
+    RATE_PRE: { title: '', empty: '', hint: T.fileHint, pick: false },   // 금리 승인 결과 문서(구획 4, 기존 승인 문서 종류)
   };
 
   function fileActions(r, a) {
@@ -1362,7 +1364,7 @@
         if (pt.stageKind(curStep) === 'COMMITTEE' && pt.dateDraftDirty) {   // 접힌 구획 1 머리의 '저장하지 않은 변경 있음'(사용자 12-06) — 방금 담은 날짜 초안으로 판정
           const sn2 = stageNow(), dk = S.selected + '|' + curStep.id;
           S.st.dateDirty = {};
-          S.st.dateDirty[curStep.cd] = !!sn2 && !!S.boardDraft && S.boardDraft.key === dk && pt.dateDraftDirty(sn2.st.meeting, S.boardDraft.vals);
+          S.st.dateDirty[curStep.cd] = !!sn2 && !!S.boardDraft && S.boardDraft.key === dk && pt.dateDraftDirty(pt.planDate(sn2.s, sn2.st), S.boardDraft.vals);
         }
         const cf = pt.COMMITTEE_FILES && pt.COMMITTEE_FILES[curStep.id];
         if (cf) {
@@ -1738,7 +1740,7 @@
   function stageCall(op, key, method, url, body, via, o) {
     if (!S.selected || S.st.busy[key] || S.busy) return;
     const id = S.selected, s0 = S, Gs = root.preptask.T.stg, plain = typeof o.refocus === 'string' ? o.refocus : '';
-    const n0 = stageNow(), ectx = n0 ? { kind: n0.kind, sk: n0.kind === 'COMMITTEE' ? n0.pt.sheetKind(n0.s, n0.st) : '' } : null;   // 위원회 전용 오류 문구용(요청 시점 단계)
+    const n0 = stageNow(), ectx = n0 ? { kind: n0.kind, sk: n0.kind === 'COMMITTEE' ? n0.pt.sheetKind(n0.s, n0.st) : '', rate: n0.pt.isRatePre(n0.s) } : null;   // 위원회 전용 오류 문구용(요청 시점 단계)
     S.st.busy[key] = op; S.st.err[key] = null;
     S.refocus = o.refocusBusy || plain;
     paintCase();   // 그 컨트롤이 aria-disabled로 잠기고 '저장 중…'이 옆에 뜬다
@@ -1767,7 +1769,7 @@
     const n = stageNow();
     if (!n || !HOLD_BTN[to]) return;
     stageCall('hold', n.s.cd, 'PUT', base(S.selected) + '/stages/' + encodeURIComponent(n.s.cd) + '/hold', { hold_cd: to, base_rev: Number(n.st.rev) || 0 }, ui('prep_detail', HOLD_BTN[to]),
-      { refocus: '#ts-hold-' + to, refocusErr: '#ts-hold-' + str(n.st.hold_cd), live: function () { return n.pt.T.stg.live.hold(n.meet, to); } });
+      { refocus: '#ts-hold-' + to, refocusErr: '#ts-hold-' + str(n.st.hold_cd), live: function () { return n.pt.T.stg.live.hold(n.meet, to, n.pt.isRatePre(n.s)); } });
   }
   function onStageHold(t) {
     const n = stageNow();
@@ -1792,9 +1794,18 @@
     closeAskBox();
     stageHoldSave(to);
   }
+  // 금리 승인 구획 1 [저장] — 개최일이 아니라 승인일(PUT …/stages/<단계>/approved-on). '미정'이 없고, 저장값이 있을 때 입력을 비우면 지움('')으로 보낸다.
+  function onRateDate(n) {
+    const Gs = n.pt.T.stg, key = n.s.cd, date = str(el('ts-st-date') && el('ts-st-date').value).trim(), saved = str(n.pt.planDate(n.s, n.st).date);
+    if (!date && !saved) { S.st.err[key] = { op: 'date', text: Gs.rt.date.needInput }; S.refocus = '#ts-st-date'; paintCase(); return; }
+    stageCall('date', key, 'PUT', base(S.selected) + '/stages/' + encodeURIComponent(key) + '/approved-on', { approved_on: date, base_rev: Number(n.st.rev) || 0 }, ui('prep_detail', 'rate_date_save'),
+      { refocus: '#ts-acc-h-date', refocusErr: '#ts-st-date', done: function () { dropBoardDraft(); },
+        live: function () { return date ? Gs.rt.live.dateOnly : Gs.rt.live.cleared; } });   // 뒤 구획은 대상만 고르면 이미 보이므로 '열림' 알림 대신 저장·지움 알림만
+  }
   function onStageDate() {
     const n = stageNow();
     if (!n) return;
+    if (n.pt.isRatePre(n.s)) { onRateDate(n); return; }
     const dEl = el('ts-st-date'), tEl = el('ts-st-tbd');
     const tbd = !!(tEl && tEl.checked), date = str(dEl && dEl.value).trim();
     const Gs = n.pt.T.stg, sk = n.kind === 'BOARD' ? '' : n.pt.sheetKind(n.s, n.st), mt0 = n.st.meeting || {};
@@ -1856,7 +1867,7 @@
       if (!S.nextAsk) return;
       if (e && e.status === 401) { closeAskBox(); paintGate({ text: T.login }); return; }
       const code = e && e.detail && typeof e.detail === 'object' ? str(e.detail.code) : '';
-      const text = n.pt.stageErrText('done', e && e.status, code, e && e.detail, { kind: n.kind, sk: n.kind === 'COMMITTEE' ? n.pt.sheetKind(n.s, n.st) : '' });
+      const text = n.pt.stageErrText('done', e && e.status, code, e && e.detail, { kind: n.kind, sk: n.kind === 'COMMITTEE' ? n.pt.sheetKind(n.s, n.st) : '', rate: n.pt.isRatePre(n.s) });
       if ((e && e.status === 403) || (e && e.status === 409 && ['STALE_STAGE', 'STATE_CHANGED', 'CASE_CLOSED', 'STAGE_NON_TARGET', 'HOLD_UNKNOWN'].indexOf(code) >= 0)) {   // 403도 창에 가두지 않고 본문 오류로 보인다
         closeAskBox();
         S.st.err[n.s.cd] = { op: 'done', text: text };
@@ -1900,8 +1911,9 @@
     const n = stageNow(), d = el('ts-st-date'), t = el('ts-st-tbd');
     if (!n || n.kind !== 'COMMITTEE' || !n.pt.dateDirty) return false;
     // 구획 1이 접혀 있으면 칸이 화면에 없다 — 다시 그리기 전에 담아 둔 초안 판정(S.st.dateDirty)을 쓴다. 없으면 [다음] 창에서 '1 개최일자 변경사항' 줄이 빠진다.
-    if (!d || !t) return !!(S.st && S.st.dateDirty && S.st.dateDirty[n.s.cd] === true);
-    return n.pt.dateDirty(n.st.meeting, d.value, t.checked);
+    const rate = n.pt.isRatePre(n.s);   // 금리 승인은 '미정' 체크가 없다
+    if (!d || (!t && !rate)) return !!(S.st && S.st.dateDirty && S.st.dateDirty[n.s.cd] === true);
+    return n.pt.dateDirty(n.pt.planDate(n.s, n.st), d.value, rate ? false : t.checked);
   }
   function syncDateDirty() {
     const s = el('ts-st-date-st'), box = el('pp-case'), b = box ? box.querySelector('[data-act="stage-date"]') : null;

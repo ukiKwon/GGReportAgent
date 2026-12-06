@@ -119,13 +119,16 @@ public class PrepStageController {
         });
     }
 
-    /** NEXT 145 3b — 제시 금리 승인(영업관리부) 담당 기록. 결재가 아니다. 버튼 rate_approved|rate_non_target|rate_unknown. 감사 STAGE_HOLD·STAGE_SAME, TASK_CD ST_RATE_PRE. 접근 이력에 날짜를 싣지 않는다. */
-    @PutMapping("/bidcases/{bidCaseId}/prep/stages/{stepCd}/approval")
-    public ResponseEntity<Map<String, Object>> approval(@PathVariable String bidCaseId, @PathVariable String stepCd,
-                                                        @RequestBody(required = false) final PrepStageIn body, HttpServletRequest req) {
+    /**
+     * 12-06 — 금리 승인 구획 1 승인일자(087 FACT_DATE, 실제 받은 날·'미정' 없음, 빈 값이면 지움). 버튼 rate_date_save. 감사 STAGE_DATE(같은 값이면 STAGE_SAME), TASK_CD ST_RATE_PRE.
+     * 접근 이력·감사에 날짜를 싣지 않는다. 12-04 의 PUT …/approval 은 없앴다(화면 미사용 — 승인안·[다음]을 건너뛰는 쓰기 길을 남기지 않는다).
+     */
+    @PutMapping("/bidcases/{bidCaseId}/prep/stages/{stepCd}/approved-on")
+    public ResponseEntity<Map<String, Object>> approvedOn(@PathVariable String bidCaseId, @PathVariable String stepCd,
+                                                          @RequestBody(required = false) final PrepStageIn body, HttpServletRequest req) {
         final String bid0 = bidCaseId, step0 = stepCd;
-        return section(req, bidCaseId, stepCd, PrepStageService.ACT_HOLD, PrepUiIds.forStageRate(req), new Call() {
-            public Map<String, Object> run(SysUser me, Actor actor, BoardUiIds.Ui ui) { return stages.approval(me, actor, ui, bid0, step0, body); }
+        return section(req, bidCaseId, stepCd, PrepStageService.ACT_DATE, PrepUiIds.forStageButton(req, PrepUiIds.RATE_DATE_SAVE), new Call() {
+            public Map<String, Object> run(SysUser me, Actor actor, BoardUiIds.Ui ui) { return stages.saveApprovedOn(me, actor, ui, bid0, step0, body); }
         });
     }
 

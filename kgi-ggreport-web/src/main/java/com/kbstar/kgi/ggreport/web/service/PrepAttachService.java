@@ -83,11 +83,13 @@ public class PrepAttachService {
     static final String KIND_SUBMIT = "SUBMIT";
     /** 위원회 자료·결과 문서(NEXT 143 단계 4) — 재무(FIN)·사업(BIZ) 위원회 단계 자료. 업로드는 이 단계가 명시 '대상 아님'이면 409 STAGE_NON_TARGET. */
     static final String KIND_FIN_DOC = "FIN_DOC", KIND_FIN_RES = "FIN_RES", KIND_BIZ_DOC = "BIZ_DOC", KIND_BIZ_RES = "BIZ_RES";
-    /** 제시 금리 승인 문서(NEXT 145 3b) — 명시 '대상 아님'이면 409 STAGE_NON_TARGET, 끝난 건이면 409 CASE_CLOSED. 개인정보 관문(NEXT 137)은 아직 경고만(차단 없음). */
+    /** 제시 금리 승인 문서(NEXT 145 3b, 12-06 부터 구획 4 '승인 결과 확인'·선택) — 명시 '대상 아님'이면 409 STAGE_NON_TARGET, 끝난 건이면 409 CASE_CLOSED. 개인정보 관문(NEXT 137)은 아직 경고만(차단 없음). */
     static final String KIND_RATE_PRE = "RATE_PRE";
+    /** 금리 승인 구획 3 담당자 파일(12-06, 위원회 FIN_DOC 과 같은 규칙) — 명시 '대상 아님'이면 409 STAGE_NON_TARGET. 완료·대상 아님 막기에는 쓰지 않고, 추정 판정(ratePreInferred)에만 문서 수로 더한다. */
+    static final String KIND_RATE_DOC = "RATE_DOC";
     private static final java.util.Set<String> UPLOAD_KINDS = java.util.Collections.unmodifiableSet(new java.util.HashSet<>(
             java.util.Arrays.asList(TASK_T3, TASK_T4, KIND_NOTICE, KIND_BOARD_ADD, KIND_BOARD_RES,
-                    KIND_FIN_DOC, KIND_FIN_RES, KIND_BIZ_DOC, KIND_BIZ_RES, KIND_RATE_PRE)));
+                    KIND_FIN_DOC, KIND_FIN_RES, KIND_BIZ_DOC, KIND_BIZ_RES, KIND_RATE_PRE, KIND_RATE_DOC)));
     private static final Pattern STORE_KEY = Pattern.compile("[0-9a-f]{32}");
 
     private final PrepMapper mapper;
@@ -474,7 +476,7 @@ public class PrepAttachService {
         if (KIND_BOARD_ADD.equals(task) || KIND_BOARD_RES.equals(task)) { return PrepSteps.BOARD; }
         if (KIND_FIN_DOC.equals(task) || KIND_FIN_RES.equals(task)) { return PrepSteps.FIN_COMMITTEE; }
         if (KIND_BIZ_DOC.equals(task) || KIND_BIZ_RES.equals(task)) { return PrepSteps.BIZ_COMMITTEE; }
-        if (KIND_RATE_PRE.equals(task)) { return PrepSteps.RATE_PRE; }
+        if (KIND_RATE_PRE.equals(task) || KIND_RATE_DOC.equals(task)) { return PrepSteps.RATE_PRE; }
         return null;
     }
 

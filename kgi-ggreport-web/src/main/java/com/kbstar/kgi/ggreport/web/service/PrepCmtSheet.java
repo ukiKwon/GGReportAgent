@@ -44,9 +44,10 @@ final class PrepCmtSheet {
 
     private PrepCmtSheet() { }
 
-    /** 단계 → 승인안 종류(위원회가 아니면 null). */
+    /** 단계 → 승인안 종류(승인안 단계가 아니면 null). 금리 승인(RATE_PRE)도 RATE(사용자 12-06) — 091 표를 STEP_CD 로 나눠 쓰므로 가결위 승인안과 값이 섞이지 않는다(12-05 규칙 유지). */
     static String kindOf(String step) {
-        return PrepSteps.FIN_COMMITTEE.equals(step) ? RATE : PrepSteps.BIZ_COMMITTEE.equals(step) ? AMOUNT : null;
+        return PrepSteps.FIN_COMMITTEE.equals(step) || PrepSteps.RATE_PRE.equals(step) ? RATE
+                : PrepSteps.BIZ_COMMITTEE.equals(step) ? AMOUNT : null;
     }
 
     private static String saveFail(String kind) {

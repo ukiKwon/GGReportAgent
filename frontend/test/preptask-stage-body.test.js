@@ -406,9 +406,11 @@ test('완료 조건 문안·J1·J19·J20: id로 가르고 번호·RATE_PRE 없�
   assert.strictEqual(pt.condText(pt.STEPS[idxOf('FIN_COMMITTEE')], view({})), pt.T.cond.stageCommittee);
   assert.ok(pt.T.cond.board === undefined && pt.T.secSched === undefined && pt.T.secResDoc === undefined && pt.T.schedNone === undefined && pt.boardSchedHtml === undefined);
   const SRC = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'preptask.js'), 'utf8');
-  // J20 = 이 묶음이 RATE_PRE를 건드리지 않는다. 파일 전체가 아니라 이 묶음 구간(pt.T = T; 뒤 ~ [stage-block-end])만 본다(다른 세션이 STEPS에 RATE_PRE를 넣어도 막지 않게).
+  // J20(12-06 바뀜): 금리 승인(RATE_PRE)도 이 묶음이 그린다(위원회와 같은 4구획). 그래도 단계 id 글자는 흩뿌리지 않고 pt.isRatePre·stageKind·sheetKind·COMMITTEE_FILES 네 곳으로만 가른다(주석 제외, condText는 이 구간 밖).
   const blkSrc = SRC.slice(SRC.indexOf('  pt.T = T;'), SRC.indexOf('// [stage-block-end]'));
-  assert.ok(blkSrc.length > 1000 && blkSrc.replace(/\/\/.*$/gm, '').indexOf('RATE_PRE') < 0, 'RATE_PRE는 이 묶음의 코드에 없다(J20, 주석 제외)');
+  const idHits = (blkSrc.replace(/\/\/.*$/gm, '').match(/RATE_PRE/g) || []).length;
+  assert.ok(blkSrc.length > 1000 && idHits >= 4 && idHits <= 6, 'RATE_PRE 글자는 분기 몇 곳에만(주석 제외) — ' + idHits);
+  assert.strictEqual(pt.stageKind(pt.STEPS[idxOf('RATE_PRE')]), 'COMMITTEE');
   assert.ok(SRC.indexOf('8단계') < 0);
   const h = body(bst());
   assert.ok(/data-act="ts-prev">이전: [^<]+</.test(h) && /class="ts-go" data-act="ts-next">다음: 제안서</.test(h));

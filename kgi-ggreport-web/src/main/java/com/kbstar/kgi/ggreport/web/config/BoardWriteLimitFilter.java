@@ -101,11 +101,11 @@ public class BoardWriteLimitFilter implements Filter {
     private static final Pattern MENU_ORDER = Pattern.compile("(?:^|/)menu-order/+[^/]+/*$", Pattern.CASE_INSENSITIVE);
 
     /**
-     * PUT /bidcases/{id}/prep/stages/{step}(/hold|/approval) — 5·6·7단계 개최 여부(NEXT 143 단계 3a)·금리 승인(3b 예정). 본문이 작다(고른 값·개정 번호). 16KB(security P1-2:
-     * 패턴과 맞지 않는 경로는 상한 없이 통과하므로 후속 끝점 approval 도 미리 넣는다). 중간 빈 세그먼트('//')·끝 '/'도 같은 경로로 친다.
+     * PUT /bidcases/{id}/prep/stages/{step}(/hold|/approved-on|/done …) — 5·6·7단계 개최 여부(NEXT 143 단계 3a)·금리 승인(승인일 12-06). 본문이 작다(고른 값·개정 번호). 16KB(security P1-2:
+     * 패턴과 맞지 않는 경로는 상한 없이 통과하므로 후속 끝점도 미리 넣는다. 없앤 /approval 도 큰 본문을 끊으려고 남긴다). 중간 빈 세그먼트('//')·끝 '/'도 같은 경로로 친다.
      */
     private static final Pattern STAGES = Pattern.compile(
-            "(?:^|/)bidcases/+[^/]+/+prep/+stages/+[^/]+(?:/+approval|/+hold|/+mat-check|/+result|/+done)?/*$", Pattern.CASE_INSENSITIVE);
+            "(?:^|/)bidcases/+[^/]+/+prep/+stages/+[^/]+(?:/+approval|/+approved-on|/+hold|/+mat-check|/+result|/+done)?/*$", Pattern.CASE_INSENSITIVE);
     /** POST·PUT …/stages/{step}/sheets(/{no}(/delete|/memos)) — 위원회 승인안(091). 행 50개 × 글 칸이라 64KB. STAGES 에 안 맞으면 상한 없이 통과하므로 따로 둔다. */
     static final long SHEET_MAX = 64L * 1024;
     private static final Pattern SHEETS = Pattern.compile(

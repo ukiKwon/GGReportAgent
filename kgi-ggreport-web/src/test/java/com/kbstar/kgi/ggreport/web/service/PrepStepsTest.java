@@ -358,12 +358,13 @@ public class PrepStepsTest {
     }
 
     @Test
-    public void 금리_승인은_가격결정위원회_바로_뒤_목표일_단계이고_세_단계_끝점_대상이_아니다() {
+    public void 금리_승인은_가격결정위원회_바로_뒤_목표일_단계이고_개최일_세_단계가_아니다() {
         assertEquals(PrepSteps.ORDER.indexOf("FIN_COMMITTEE") + 1, PrepSteps.ORDER.indexOf("RATE_PRE"));
         assertEquals("RATE_PRE", PrepSteps.byCode("RATE_PRE"));
         assertEquals("TARGET", PrepSteps.planKind("RATE_PRE"));
         assertEquals(Arrays.asList("BOARD", "PROPOSAL_SUBMIT"), PrepSteps.fallback("RATE_PRE"));
         assertEquals(false, PrepSteps.isStageStep("RATE_PRE"));
+        assertEquals(true, PrepSteps.isHoldStep("RATE_PRE"));   // 12-06 — hold·done 끝점은 받는다(개최일 plan 용 isStageStep 은 그대로)
         assertEquals("OPEN", st("RATE_PRE", marks("RATE_PRE", "DONE"), tasks()));   // 옛 4인자는 손 칸을 보지 않는다
     }
 
@@ -384,21 +385,36 @@ public class PrepStepsTest {
     }
 
     @Test
-    public void 금리_승인_체크가_추정을_덮고_되돌리면_다시_추정() {
-        PrepSteps.StageIn x = rate(approved("2026-11-20"), "NA", OLD, OLD, 0);
+    public void 금리_승인은_승인일과_승인안과_다음으로_끝나고_옛_완료는_승인안이_없을_때만_남는다() {
+        PrepSteps.StageIn x = rate(rev("TARGET", 0, null), "NA", OLD, OLD, 0);
         assertEquals("TARGET", PrepSteps.hold(x).cd);
         assertEquals(false, PrepSteps.ratePreInferred(x));
-        assertEquals("OPEN", PrepSteps.state(x));                        // 문서 없음
-        assertEquals(Arrays.asList("RESULT", "DATE", "DOC"), new java.util.ArrayList<String>(PrepSteps.sections(x).keySet()));
-        assertEquals(false, PrepSteps.sections(x).get("DOC"));
-        x.docCount = 1;
+        assertEquals(Arrays.asList("DATE", "SHEET"), new java.util.ArrayList<String>(PrepSteps.sections(x).keySet()));
+        assertEquals("OPEN", PrepSteps.state(x));
+        x.rev.setFactDate("2026-12-05"); x.sheetReady = true;
+        assertEquals("구획이 다 끝나도 [다음] 전에는 열림", "OPEN", PrepSteps.state(x));
+        x.rev.setDoneYn(1); x.rev.setDoneSrc("NEXT");
         assertEquals("DONE", PrepSteps.state(x));
         assertEquals(false, PrepSteps.doneStale(x));
-        x.docCount = 0;
-        x.rev = rev("UNKNOWN", 0, null);                                 // 되돌림
+        x.sheetReady = false;
+        assertEquals("OPEN", PrepSteps.state(x));
+        assertEquals(true, PrepSteps.doneStale(x));
+        PrepSteps.StageIn old = rate(approved("2026-11-20"), "NA", OLD, OLD, 1);   // 12-04 방식으로 끝난 건
+        assertEquals(true, PrepSteps.ratePreLegacyDone(old));
+        assertEquals("DONE", PrepSteps.state(old));
+        assertEquals(false, PrepSteps.doneStale(old));
+        old.docCount = 0;
+        assertEquals("문서가 없으면 옛 기준도 아님", "OPEN", PrepSteps.state(old));
+        old.docCount = 1; old.sheetEver = true;
+        assertEquals("승인안을 한 번 만들면 새 규칙만", "OPEN", PrepSteps.state(old));
+        x.rev = rev("UNKNOWN", 0, null); x.docCount = 0;                   // 되돌림 — 12-04 추정 그대로
         assertEquals("NA", PrepSteps.state(x));
         assertEquals(true, PrepSteps.ratePreInferred(x));
-        x.rev = rev("NON_TARGET", 0, null);                              // 명시 대상 아님
+        x.docExtra = 1;                                                    // security 12-06 — 담당자 파일(RATE_DOC)도 추정을 막는다
+        assertEquals(false, PrepSteps.ratePreInferred(x));
+        assertEquals("OPEN", PrepSteps.state(x));
+        x.docExtra = 0;
+        x.rev = rev("NON_TARGET", 0, null);
         assertEquals("NA", PrepSteps.state(x));
         assertEquals(false, PrepSteps.ratePreInferred(x));
     }

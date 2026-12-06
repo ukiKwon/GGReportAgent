@@ -69,7 +69,8 @@ public class PrepRatePreRulesTest {
         PrepSteps.StageIn newer = PrepStageService.rateIn(null, OLD, b, cells("NA", "NA", "NA", OLD), null, 0);
         assertEquals("NA", newer.boardState);
         assertFalse("P1-1 — 이사회 개정이 새로우면 추정하지 않는다", PrepSteps.ratePreInferred(newer));
-        Map<String, Object> d = PrepStageService.rateDetail(PrepStageService.rateIn(null, OLD, null, cells("NA", "NA", "NA", OLD), null, 0), false);
+        Map<String, Object> d = PrepStageService.rateDetail(PrepStageService.rateIn(null, OLD, null, cells("NA", "NA", "NA", OLD), null, 0), false, false,
+                java.util.Collections.<Map<String, Object>>emptyList(), null);
         assertEquals("NON_TARGET", d.get("hold_cd"));
         assertEquals(true, d.get("hold_inferred"));
         assertEquals(true, d.get("self_reported"));

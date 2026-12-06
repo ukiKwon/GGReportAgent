@@ -42,9 +42,10 @@ test('배선(정적): 끝점·머리글 이름표·핸들러', function () {
   assert.ok(/sa === 'stage-hold'/.test(PREP_SRC) && /sa === 'stage-tbd'/.test(PREP_SRC) && /sa === 'stage-res-pick'/.test(PREP_SRC));
   assert.ok(PREP_SRC.indexOf('function refreshStages(id)') > 0 && /S\.stSeq = \+\+reqSeq/.test(PREP_SRC), 'S.seq와 따로 센다');
   assert.ok(/if \(kind === 'hold'\) \{/.test(PREP_SRC) && /function onStageHoldGo\(\)/.test(PREP_SRC));
-  // 이 묶음(const HOLD_BTN ~ 기존 함수 openNextAsk 앞)만 본다 — 다른 세션이 prep.js의 다른 곳에 RATE_PRE를 넣어도 막지 않게
+  // 이 묶음(const HOLD_BTN ~ 기존 함수 openNextAsk 앞)만 본다. 금리 승인(12-06)도 이 묶음이 다루지만 단계 id 글자는 쓰지 않고 pt.isRatePre로만 가른다.
   const wblk = PREP_SRC.slice(PREP_SRC.indexOf('const HOLD_BTN = '), PREP_SRC.indexOf('function openNextAsk() {'));
-  assert.ok(wblk.length > 1000 && !/RATE_PRE/.test(wblk), 'RATE_PRE는 이 묶음이 건드리지 않는다');
+  assert.ok(wblk.length > 1000 && !/RATE_PRE/.test(wblk) && /isRatePre/.test(wblk), '단계 id 글자 없이 pt.isRatePre로 가른다');
+  assert.ok(/'\/approved-on'/.test(wblk) && /ui\('prep_detail', 'rate_date_save'\)/.test(wblk), '금리 승인 승인일 저장: …/approved-on, 버튼 id rate_date_save');
   const blk = PREP_SRC.slice(PREP_SRC.indexOf('function stageNow()'), PREP_SRC.indexOf('function syncTbd()'));
   assert.ok(!/confirm\(/.test(blk) && !/\d+\s*단계/.test(blk.replace(/\/\/.*$/gm, '')), 'confirm() 없음, 코드에 단계 번호 없음');
 });
