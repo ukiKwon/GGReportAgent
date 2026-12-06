@@ -1157,7 +1157,7 @@ test('이사회 일정은 plan-dates로(옛 meeting-date 일정 등록은 없다
   assert.ok(SRC.indexOf('8단계') < 0 && SRC.indexOf('boardSchedHtml') < 0);
   // 발표 대본 자리: '샘플 필요!' 상자가 아니라 [대본 Word 만들기…] 구간(NEXT 113 ⑤) — 새 구획 안에도 그대로(이전 시험에서 보존)
   const h = pt.bodyHtml(model(SB({ sections: { date: true, mat_check: true, result: false, cells: false } }), idxOf('BOARD_DOC'), { board: { state: 'ok', id: 12, statusName: '작성 중', snapNo: 4, confirmed: false, html: 'x', resultCd: '', meeting: '', canResult: false, canMeeting: true },
-    stUi: { open: { 'BOARD|script': true }, busy: {}, err: {}, res: {} } }));   // 구획 1·2 끝남 → 4가 나타나고, 선택 구획은 기본 접힘이라 펼쳐 둔다
+    stUi: { open: { 'BOARD|one': 'script' }, busy: {}, err: {}, res: {} } }));   // 구획 1·2 끝남 → 4가 나타나고, 선택 구획은 기본 접힘이라 펼쳐 둔다(이사회도 한 번에 하나만 — 12-07 기억 키 '단계|one')
   assert.ok(h.indexOf('id="ts-acc-b-script"') > 0 && h.indexOf('id="ts-acc-b-script" hidden') < 0, '구획 4(발표 자료 생성)가 열린 상태');
   const sc = h.slice(h.indexOf('id="ts-acc-b-script"'));
   assert.ok(sc.indexOf('샘플 필요!') < 0 && sc.indexOf('class="ts-need"') < 0 && SRC.indexOf('needScript') < 0);
@@ -1171,7 +1171,7 @@ function scriptBlock(v, board, script) { return pt.scriptBlockHtml(model(v, idxO
 test('대본 구간: 설명·상태 한 줄(확정·확정 전·없음·불러오지 못함·읽는 중)·단추·결과 줄·T6', function () {
   const v = view('IN_PROGRESS');
   const ok = scriptBlock(v, BOARD_OK);
-  assert.ok(ok.indexOf(pt.T.scriptHint) >= 0 && ok.indexOf('숫자는 확정된 이사회 자료(버전 4)에서 가져옵니다.') >= 0);
+  assert.ok(pt.T.scriptHint === undefined && ok.indexOf('이사회 자료의 숫자와 기관 정보를 넣어 발표 대본 Word 초안을 만듭니다.') < 0 && ok.indexOf('숫자는 확정된 이사회 자료(버전 4)에서 가져옵니다.') >= 0);
   assert.ok(/data-act="script-open">대본 Word 만들기…</.test(ok) && /<p class="st-line" id="ts-script-line" role="status"><\/p>/.test(ok));
   assert.ok(ok.indexOf('data-task="T6"') > 0 && ok.indexOf(pt.T.scriptTaskNote) >= 0, '담당이면 T6 안내 한 줄');
   assert.ok(ok.indexOf(pt.T.scriptViewNote) < 0, '담당 영업에게는 숫자 안내가 없다');
@@ -1326,7 +1326,7 @@ test('7단계 확정 후: 일정·결과의 결과 칸·결과 문서 보관·�
   // 안건 번호 입력: 라벨·maxlength 30·placeholder·미리 채움, 의결 예정이면 비활성
   assert.ok(/<label for="ts-res-agenda">안건 번호<\/label><input type="text" id="ts-res-agenda" maxlength="30" placeholder="제2026-12호"[^>]*value="" disabled>/.test(h), '의결 예정이면 비활성');
   const hp = pt.boardResultHtml(Object.assign({}, base, { resultCd: 'PASSED', agendaNo: '제2026-12호"' }));
-  assert.ok(/id="ts-res-agenda"[^>]*value="제2026-12호&quot;"><span/.test(hp) && hp.indexOf('disabled') < 0, '기존 값 미리 채움(이스케이프)');
+  assert.ok(/id="ts-res-agenda"[^>]*value="제2026-12호&quot;"><button/.test(hp) && hp.indexOf('disabled') < 0 && hp.indexOf('ts-res-agenda-h') < 0, '기존 값 미리 채움(이스케이프), 안건 번호 안내 문장 없음(12-07)');
   assert.ok(/AGENDA_NO_NOT_ALLOWED/.test(PREP_SRC) && /b\.agenda_no = str\(agEl\.value\)\.trim\(\)/.test(PREP_SRC) && /agendaNo: str\(d\.agenda_no\)/.test(PREP_SRC));
   assert.ok(/t\.id === 'ts-res-cd'[^\n]*ag\.disabled = str\(t\.value\) === 'SCHEDULED'/.test(PREP_SRC));
   // 배선: 이사회 자료 화면의 의결 결과와 같은 주소, 일정 등록은 '의결 예정'
@@ -1603,8 +1603,9 @@ test('F7 완료 조건 줄: 단계 모두 제목 바로 아래, 완료 전·완�
   });
   // 옛 안내 키·호출은 없다, 함께 다듬은 문구
   assert.ok(pt.T.manualHint === undefined && pt.T.groupHint === undefined && SRC.indexOf('T.manualHint') < 0 && SRC.indexOf('T.groupHint') < 0);
-  assert.strictEqual(pt.T.boardHint, '이사회 자료는 이사회 자료 작성 화면에서 만들고 확정합니다.');
-  assert.ok(pt.bodyHtml(model(SB(), idxOf('BOARD_DOC'), { board: { state: 'none' } })).indexOf(pt.T.boardHint) > 0);
+  // 12-07: 이사회 구획 2의 상시 안내 문장은 화면에서 뺐다(원문 '이사회 자료는 이사회 자료 작성 화면에서 만들고 확정합니다.')
+  assert.strictEqual(pt.T.boardHint, undefined);
+  assert.ok(pt.bodyHtml(model(SB(), idxOf('BOARD_DOC'), { board: { state: 'none' } })).indexOf('이사회 자료는 이사회 자료 작성 화면에서 만들고 확정합니다.') < 0);
   assert.strictEqual(pt.T.noticeNote(2), '공고 자료(입찰 예정일·공고일·접수 마감일·공고 링크)에 빠진 것은 없습니다. 위에 붉게 표시한 2건은 확인만 하면 됩니다.');
   assert.strictEqual(pt.T.noticeNoteView(2), '공고 자료(입찰 예정일·공고일·접수 마감일·공고 링크)에 빠진 것은 없습니다. 위에 붉게 표시한 2건을 확인하세요.');
   // 7단계 구획 제목은 '이사회 자료 준비'(사용자 11-27), 메뉴 화면을 가리키는 안내 문구의 '이사회 자료 작성'은 메뉴 이름 그대로
@@ -1623,7 +1624,7 @@ test('F8 결과 문서 밑 개최일 줄: 결과 뒤 개최일·결과 전 일�
   assert.ok(sched.indexOf('<dt>이사회 날짜(예정)</dt><dd><span class="m">2026-12-03</span></dd>') > 0 && sched.indexOf('<dt>개최일</dt>') < 0);
   assert.ok(pt.resDateHtml(Object.assign({}, base, { resultCd: '' })).indexOf('이사회 날짜(예정)') > 0, '결과 전에 일정만 있는 경우');
   const none = pt.resDateHtml(Object.assign({}, base, { resultCd: '', meeting: '' }));
-  assert.ok(none.indexOf('<dt>개최일</dt><dd>등록 전</dd>') > 0 && none.indexOf('<p class="ts-note">개최일은 결과를 등록할 때 실제 개최일로 적습니다.</p>') > 0);
+  assert.ok(none.indexOf('<dt>개최일</dt><dd>등록 전</dd>') > 0 && none.indexOf('개최일은 결과를 등록할 때') < 0 && none.indexOf(pt.T.schedView) < 0, '날짜 없음: 등록 전만(안내 dateNoneNote는 12-07에 삭제, 원문 \'개최일은 결과를 등록할 때 실제 개최일로 적습니다.\')');
   const view2 = pt.resDateHtml(Object.assign({}, base, { resultCd: '', meeting: '', canResult: false }));
   assert.ok(view2.indexOf('등록 전') > 0 && view2.indexOf(pt.T.schedView) > 0 && view2.indexOf('개최일은 위') < 0);
   assert.ok(pt.resDateHtml(Object.assign({}, base, { meeting: '<b>' })).indexOf('&lt;b&gt;') > 0 && pt.resDateHtml(Object.assign({}, base, { meeting: '<b>' })).indexOf('<b>') < 0, '날짜 값도 이스케이프');
@@ -1631,7 +1632,7 @@ test('F8 결과 문서 밑 개최일 줄: 결과 뒤 개최일·결과 전 일�
   assert.strictEqual(pt.resDateHtml(undefined), '');
   // 본문: 이사회 구획 5 안에서 결과 문서 뒤, 개최일 줄
   const h = pt.bodyHtml(model(SB({ sections: { date: true, mat_check: true, result: true, cells: false } }), idxOf('BOARD_DOC'), { board: base, resFiles: '<div class="pp-files" data-kind="BOARD_RES"></div>' }));
-  const files = h.indexOf('data-kind="BOARD_RES"'), date = h.indexOf('<dt>개최일</dt><dd><span class="m">2026-12-03</span></dd>'), marks = h.indexOf('부서별 확인</span>');
+  const files = h.indexOf('data-kind="BOARD_RES"'), date = h.indexOf('<dt>개최일</dt><dd><span class="m">2026-12-03</span></dd>'), marks = h.indexOf('id="ts-acc-h-marks"');   // 상단 체크 목록(12-07)에도 '6 부서별 확인</span>'이 있어 구획 머리 id로 찾는다
   assert.ok(files > 0 && date > files && marks > date, '결과 문서 → 개최일 → 부서별 확인');
   assert.ok(h.indexOf('<div><dt>안건 번호</dt><dd>등록 전</dd></div>') > date, '결과 뒤 번호 없음 = 등록 전');
   const hv = pt.bodyHtml(model(SB({ sections: { date: true, mat_check: true, result: true, cells: false } }), idxOf('BOARD_DOC'), { board: Object.assign({}, base, { agendaNo: '제2026-12호' }), resFiles: '' }));

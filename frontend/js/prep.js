@@ -1361,7 +1361,7 @@
       if (pt.stageKind && pt.stageKind(curStep)) {   // 5·6·7단계(NEXT 143 단계 5): 구획 기억·저장 중·오류, 위원회 자료·결과 문서 표
         model.stUi = S.st;
         if (pt.stageKind(curStep) === 'COMMITTEE') { const sn = stageNow(); if (sn) shSeenSync(sn); }   // 승인안 항목을 처음 그리는 이 시점의 메모 번호를 '본 번호'로(목록을 다시 받아도 올리지 않는다 — 사용자 12-06)
-        if (pt.stageKind(curStep) === 'COMMITTEE' && pt.dateDraftDirty) {   // 접힌 구획 1 머리의 '저장하지 않은 변경 있음'(사용자 12-06) — 방금 담은 날짜 초안으로 판정
+        if (pt.stageKind(curStep) && pt.dateDraftDirty) {   // (위원회·이사회 12-07) 접힌 구획 1 머리의 '저장하지 않은 변경 있음'(사용자 12-06) — 방금 담은 날짜 초안으로 판정
           const sn2 = stageNow(), dk = S.selected + '|' + curStep.id;
           S.st.dateDirty = {};
           S.st.dateDirty[curStep.cd] = !!sn2 && !!S.boardDraft && S.boardDraft.key === dk && pt.dateDraftDirty(pt.planDate(sn2.s, sn2.st), S.boardDraft.vals);
@@ -1816,7 +1816,7 @@
         done: function () {
           dropBoardDraft();
           if (n.kind === 'BOARD') S.mat = null;   // 이사회 자료의 날짜 사본도 바뀐다 — 다시 읽는다
-          else if (!was) S.st.open[n.s.cd + '|one'] = nextKey;   // 위원회 첫 저장: 한 번에 하나만 펼치므로 열린 구획 2로 옮긴다(커서·알림과 같은 곳, 사용자 12-06)
+          if (!was) S.st.open[n.s.cd + '|one'] = nextKey;   // 첫 저장: 한 번에 하나만 펼치므로 열린 구획 2로 옮긴다(커서·알림과 같은 곳, 위원회 12-06·이사회 12-07)
         },
         live: function () { return was ? Gs.live.dateOnly : Gs.live.date(n.pt.secFull(n.kind, n.meet, nextKey, sk)); } });
   }
@@ -1825,6 +1825,7 @@
     if (!n || !b || b.state !== 'ok') return;
     stageCall('mat', n.s.cd, 'PUT', base(S.selected) + '/stages/' + encodeURIComponent(n.s.cd) + '/mat-check', { material_id: Number(b.id), snap_no: Number(b.snapNo), base_rev: Number(n.st.rev) || 0 }, ui('prep_detail', 'mat_check'),
       { refocus: '#ts-acc-h-result', refocusErr: '#ts-mat-ok', onFail: function (code) { if (code === 'BAD_MATERIAL' || code === 'STALE_MATERIAL') S.mat = null; },
+        done: function () { S.st.open[n.s.cd + '|one'] = 'result'; },   // 한 번에 하나만 펼침(이사회 12-07): [확인] 뒤 다음 필수 구획 5 결과 등록으로
         live: function () { return n.pt.T.stg.live.mat(b.snapNo); } });
   }
   function onStageResult(clear) {   // 위원회 개최 결과 확인(선택) 등록·지우기 — 날짜는 보내지 않는다(사용자 12-05: 개최일은 구획 1이 정본)
@@ -1885,9 +1886,8 @@
     const n = stageNow(), sec = str(t.getAttribute('data-sec'));
     if (!n || !/^[a-z]+$/.test(sec)) return;
     const opening = t.getAttribute('aria-expanded') !== 'true';
-    // 위원회는 한 번에 하나만(사용자 12-06): 다른 구획을 펴면 열려 있던 구획은 접힌다. 적던 값은 paintCase가 담았다가 되살린다(날짜)·S.st.sh에 남는다(승인안).
-    if (n.kind === 'COMMITTEE') S.st.open[n.s.cd + '|one'] = opening ? sec : '';
-    else S.st.open[n.s.cd + '|' + sec] = opening;
+    // 위원회(사용자 12-06)·이사회(12-07)는 한 번에 하나만: 다른 구획을 펴면 열려 있던 구획은 접힌다. 적던 값은 paintCase가 담았다가 되살린다(날짜·결과 칸)·S.st.sh에 남는다(승인안).
+    S.st.open[n.s.cd + '|one'] = opening ? sec : '';
     S.refocus = '#ts-acc-h-' + sec;
     paintCase();
   }
@@ -1909,7 +1909,7 @@
   // 단추에 is-unsaved, 옆 상태 글자(#ts-st-date-st)에 '저장하지 않은 변경이 있습니다.'. 그린 뒤·입력할 때마다 맞추고, 저장에 성공하면 다시 그려 저절로 풀린다. 이사회는 2차.
   function dateDirtyNow() {
     const n = stageNow(), d = el('ts-st-date'), t = el('ts-st-tbd');
-    if (!n || n.kind !== 'COMMITTEE' || !n.pt.dateDirty) return false;
+    if (!n || !n.pt.dateDirty) return false;   // 위원회·이사회(12-07)
     // 구획 1이 접혀 있으면 칸이 화면에 없다 — 다시 그리기 전에 담아 둔 초안 판정(S.st.dateDirty)을 쓴다. 없으면 [다음] 창에서 '1 개최일자 변경사항' 줄이 빠진다.
     const rate = n.pt.isRatePre(n.s);   // 금리 승인은 '미정' 체크가 없다
     if (!d || (!t && !rate)) return !!(S.st && S.st.dateDirty && S.st.dateDirty[n.s.cd] === true);
@@ -1931,7 +1931,7 @@
     const body = t.closest('.ts-acc-b'), sec = body ? str(body.id).replace(/^ts-acc-b-/, '') : '';
     if (!/^[a-z]+$/.test(sec)) return;
     const n = stageNow();
-    if (!n || n.kind !== 'COMMITTEE') return;
+    if (!n) return;   // 위원회·이사회(12-07)
     const hb = el('ts-acc-h-' + sec);
     if (hb && hb.getAttribute('aria-expanded') === 'true' && box.querySelectorAll('.ts-acc-h > button[aria-expanded="true"]').length === 1) return;   // 이미 그 구획만 열림
     S.st.open[n.s.cd + '|one'] = sec;
@@ -2227,7 +2227,7 @@
     if (!S.nextAsk || S.nextBusy) return;
     closeAskBox();
     const n = stageNow();
-    if (n) { S.st.open[n.s.cd + '|date'] = true; S.refocus = '#ts-st-date'; paintCase(); return; }
+    if (n) { S.st.open[n.s.cd + '|one'] = 'date'; S.refocus = '#ts-st-date'; paintCase(); return; }
     const b = el('pp-case').querySelector('[data-act="ts-next"]'); if (b) b.focus();
   }
   function closeNextAsk(go) {
