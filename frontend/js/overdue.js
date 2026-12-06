@@ -108,14 +108,14 @@
     if (!it || !d || typeof d.openDetail !== 'function') return false;
     const grp = opener && opener.closest ? opener.closest('details.ov-grp') : null, code = grp ? grp.getAttribute('data-group') : '';
     const order = grp ? Array.prototype.map.call(grp.querySelectorAll('.ov-open'), function (b) { return b.dataset.id; }) : [];
-    return d.openDetail(it.rec, { opener: opener, fallback: '#ov-toggle', noteView: function () { return ov.state.view; },
+    return d.openDetail(it.rec, { opener: opener, goalBtn: true, fallback: '#ov-toggle', noteView: function () { return ov.state.view; },
       refocus: function () {
         const p = ov.pickRefocus(order, id, function (x) { return !!openBtn(x); });
         return p.kind === 'group' ? groupHead(code) : openBtn(p.id);
       } });
   };
 
-  ov.HINT_WATCH = '관심 지역이 없어 모든 시·도를 접어 두었습니다. 전국 지역별 화면에서 지역 카드의 별을 누르면 그 지역이 맨 위에 펼쳐집니다.';
+  ov.HINT_WATCH = '관심 지역이 없어 모든 시·도를 접어 두었습니다.';
 
   // ctx = { watched: [지역코드], opened: Set|null, snap, today }. snap이 없으면 모든 경과 건이 미처리다.
   ov.listHtml = function (summary, view, ctx) {
@@ -140,7 +140,7 @@
     return html;
   };
 
-  ov.HINT_POP = '관심 지역이 없어 최근에 지난 순으로 골랐습니다. 전국 지역별 화면에서 지역 카드의 별을 누르면 그 지역 건이 먼저 나옵니다. 관심 지역은 PC마다 따로 저장됩니다.';
+  ov.HINT_POP = '관심 지역이 없어 최근에 지난 순으로 골랐습니다.';
 
   // 팝업에 채울 값 전부(순수). 상위 5건: 관심 지역 먼저, 최근에 지난 순, 확인 중은 뒤.
   // dest: 'notice'면 안내 줄의 목적지가 입찰 공고 현황의 [공고 예정일 경과] 탭, 아니면 '이 더 있습니다'만(목적지 없음).

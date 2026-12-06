@@ -94,20 +94,20 @@
   nav.CATEGORIES = [
     { id: HOME_CAT, title: '시작화면', headOnly: true, items: [   // headOnly = 사이드바에 그리지 않는다(app.drawNav가 거른다). 권한·탭·pruneTabs 판정은 이 항목으로 한다
       soon('', '시작화면', '', '', false, HOME_ID, HOME_ROLES, 'map', true)] },
-    // 영업 흐름 순서 = 입찰 공고 → 목표 기관 → 기관(사용자 11-29, 영업팀 피드백 — 11-23 순서(대시보드 → 기관 → 입찰 공고)를 뒤집음). soloSubs: '목표 기관'처럼 항목이 하나인 소제목도 그린다(showSubs의 '각 2개 이상' 규칙 면제).
-    { id: 'scan', title: '기관·입찰 현황', subs: ['입찰 공고', '목표 기관', '기관'], soloSubs: true, items: [
-      soon('목표 기관', '입찰 현황판', '', '', false, DASH_ID, undefined, 'map', true),   // 옛 소제목 '대시보드' → '목표 기관'(11-29). id·key는 그대로
-      soon('기관', '기관 사업계획', '', '', false, PLANS_ID, undefined, 'map', true, PLANS_TEAMS),   // 실제 화면(plans.js) — 배지 없음, 노출 = map 키 AND 영업팀·전산팀(디자이너·마스터 포함). front = 구현 항목(전국 지역별)보다 앞
-      live('기관', '전국 지역별', 'regions'),
-      live('입찰 공고', '예상 공고현황', 'map'),   // 옛 '전국 지도' — 화면·키(map)·id는 그대로, 이름만 바뀌어 입찰 공고로 옮김(사용자 11-23) (11-25 '예상 공고현황' — 지도는 아직 공고 전인 기관의 예상 시기만)
-      soon('입찰 공고', '입찰 공고 현황', '', '', false, NOTICE_ID, undefined, 'map', true),   // 실제 화면(dashboard.js, #notice-root) — 배지 없음, 노출은 입찰 현황판과 같이 서버 map 키 전원(11-09 타팀 공유). front = 같은 소제목의 예상 공고현황(구현 항목)보다 앞(11-29 흐름 순서: 공고 현황 → 예상 공고현황)
+    // 메뉴 개편(사용자 12-06): 기관 입찰 현황 = 입찰 공고(대시보드·공고 자동 수집) → 기관 선정(목표/관심 기관 설정) → 보유 현황(은행별 선정). '전국 지역별'은 없앴고 '기관 사업계획'은 영업추진 준비 › 연관 업무로 옮겼다. id·key는 그대로.
+    // soloSubs: 항목이 하나인 소제목도 그린다(showSubs의 '각 2개 이상' 규칙 면제).
+    { id: 'scan', title: '기관 입찰 현황', subs: ['입찰 공고', '기관 선정', '보유 현황'], soloSubs: true, items: [
+      soon('기관 선정', '목표/관심 기관 설정', '', '', false, DASH_ID, undefined, 'map', true),   // 옛 '입찰 현황판'. id·key는 그대로
+      live('보유 현황', '은행별 선정 현황', 'map'),   // 옛 '예상 공고현황'(옛 '전국 지도') — 화면·키(map)·id는 그대로, 이름·소제목만 바뀜(12-06)
+      soon('입찰 공고', '대시보드', '', '', false, NOTICE_ID, undefined, 'map', true),   // 옛 '입찰 공고 현황' — 실제 화면(dashboard.js, #notice-root), 배지 없음, 노출은 서버 map 키 전원(11-09 타팀 공유). front = 같은 소제목의 구현·준비중 항목보다 앞
       Object.assign(soon('입찰 공고', '공고 자동 수집', undefined, '', false, COLLECT_NOTICE_ID, COLLECT_NOTICE_ROLES), { allowMaster: true })] },   // 준비중 배지 — 전산팀·전산팀장·관리자(사용자 11-23)
     // 소제목 '제안 준비'·'연관 업무'는 항목이 하나씩이지만 soloSubs로 그린다(사용자 11-27). 둘 다 보여야 그려지므로 '이사회 자료 작성'만 보이는 재무·디자이너·마스터에게는 소제목 없이 항목만 나온다.
     // 협약준비 단위 task는 메뉴 없이 제안 준비 현황 → 기관 상세 단계에서 진행한다(사용자 11-24).
-    { id: 'plan', title: '영업 추진 준비', subs: ['제안 준비', '연관 업무'], soloSubs: true, items: [
+    { id: 'plan', title: '영업추진 준비', subs: ['제안 준비', '연관 업무'], soloSubs: true, items: [
       soon('제안 준비', '대시보드', '', '', false, PREP_ID, TEAM_ROLES),   // 메뉴 이름 대시보드(사용자 12-04 — 메뉴만, 화면 머리·탭 제목은 '제안 준비 현황' 유지)
       soon('연관 업무', '이사회 자료 작성', '',
-           '수익성 분석표(엑셀)의 수치를 이사회 자료(워드)의 정해진 자리에 자동으로 채웁니다.', true, BOARD_ID)] },
+           '수익성 분석표(엑셀)의 수치를 이사회 자료(워드)의 정해진 자리에 자동으로 채웁니다.', true, BOARD_ID),
+      soon('연관 업무', '기관 사업계획', '', '', false, PLANS_ID, undefined, 'map', undefined, PLANS_TEAMS)] },   // 옛 기관·입찰 현황 › 기관에서 옮김(12-06). 실제 화면(plans.js) — 배지 없음, 노출 = map 키 AND 영업팀·전산팀(디자이너·마스터 포함). 이사회 자료 작성 뒤
     // 결재함이 머리 띠로 가며(11-23) '진행·결재'에 한 항목만 남아 소제목이 사라지지 않게 '진행·작성'으로 합쳤다(팀 기본값).
     { id: 'manage', title: '제안서 작성·관리', subs: ['진행·작성', '검토·제출'], items: [
       live('진행·작성', '제안서 진행 현황', 'workflow'),
@@ -270,7 +270,7 @@
   // 항목이 1개인 소제목·시작화면·결재함·시스템 관리는 묶음이 아니다.
   nav.ORDER_GROUPS = [
     { id: 'scan.notice', cat: 'scan', sub: '입찰 공고' },
-    { id: 'scan.inst', cat: 'scan', sub: '기관' },
+    { id: 'plan.relate', cat: 'plan', sub: '연관 업무' },   // 12-06: 기관 사업계획이 옮겨 와 항목이 2개가 됐다. 옛 scan.inst(소제목 '기관')는 없어졌다 — 서버 menu-order-catalog.json도 같아야 한다
     { id: 'manage.work', cat: 'manage', sub: '진행·작성' },
     { id: 'manage.review', cat: 'manage', sub: '검토·제출' },
     { id: 'relate', cat: 'relate', sub: '' },
@@ -421,8 +421,8 @@
     return '';
   };
 
-  // topbar(기관 분류·CSV·지도 색상)와 임박 TOP5는 지도·지역별에서만 의미가 있다.
-  nav.SHOWS_MAP_CONTROLS = ['map', 'regions'];
+  // topbar(기관 분류·CSV·지도 색상)와 임박 TOP5는 지도에서만 의미가 있다.
+  nav.SHOWS_MAP_CONTROLS = ['map'];
   nav.showsMapControls = function (tab) { return nav.SHOWS_MAP_CONTROLS.indexOf(tab) >= 0; };
 
   // 접근 이력에 보낼 화면 이름. 서버(/auth/screen)는 메뉴 키 꼴만 받는다: 이사회 자료는 업무 메뉴 'tasks'의 하위 'tasks:board',

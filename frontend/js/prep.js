@@ -41,10 +41,10 @@
     forbidden: function (roleLabel) {
       return '이 화면은 영업팀·영업팀장·영업부장이 쓰는 화면입니다. 지금 계정(' + (roleLabel || '소속 없음') + ')으로는 볼 수 없습니다.';
     },
-    emptyActive: '제안 확정한 기관이 없습니다. 입찰 현황판에서 올해 목표 기관을 고르고 표 위 [제안 사전준비]를 누르면 여기에 나타납니다.',
+    emptyActive: '제안 확정한 기관이 없습니다. 목표/관심 기관 설정에서 올해 목표 기관을 고르고 표 위 [제안 사전준비]를 누르면 여기에 나타납니다.',
     emptyClosed: '취소하거나 중단한 건이 없습니다.',
     emptyQuery: function (q) { return '\'' + q + '\'와 맞는 기관이 없습니다.'; },
-    openMap: '입찰 현황판 열기',
+    openMap: '목표/관심 기관 설정 열기',
     pick: '왼쪽 목록에서 기관을 고르세요. 진행 단계와 준비 과제가 여기에 보입니다.',
     noView: '이 건의 상세를 볼 수 없습니다. 영업팀장·영업부장은 모든 건을, 영업팀은 확정됨 건(승인 대기 중에는 신청자도)을, 그 밖에는 담당자(중단된 건은 옛 담당자)만 볼 수 있습니다.',
     noViewShort: '열람 권한 없음',
@@ -85,7 +85,7 @@
     uncheckConfirm: '사전준비 승인 요청 뒤입니다. 완료를 취소하면 사전준비 승인·작성 시작이 막힙니다.',
     closeAsk: '적은 내용이 사라집니다. 닫을까요?',
     startBlocked: {
-      NOT_GOAL_TARGET: '올해 목표 기관이 아니어서 사전준비를 시작할 수 없습니다. 입찰 현황판에서 목표 기관으로 지정한 뒤 시작하세요.',
+      NOT_GOAL_TARGET: '올해 목표 기관이 아니어서 사전준비를 시작할 수 없습니다. 목표/관심 기관 설정에서 목표 기관으로 지정한 뒤 시작하세요.',
       GOAL_CHANGE_PENDING: '목표 기관 변경 결재가 진행 중이라 사전준비를 시작할 수 없습니다. 결재가 끝난 뒤 시작하세요.',
     },
     fileHint: 'HWPX·PDF·xlsx·docx, 한 파일 30MB 이하',
@@ -353,7 +353,7 @@
   // 확인 줄(팝오버·현황판 공용). 첫 포커스는 [확정하기]가 아니라 호출 쪽이 정한다.
   prep.popConfirmHtml = function (name) {
     return '<div class="pop-confirm" role="group" aria-label="제안 확정 확인">' +
-      '<div>' + esc(name) + esc(prep.josa(name, '을', '를')) + ' 제안 대상으로 확정합니다. 확정하면 [영업 추진 준비 › 대시보드]에 이 기관의 준비 건이 생깁니다. ' +
+      '<div>' + esc(name) + esc(prep.josa(name, '을', '를')) + ' 제안 대상으로 확정합니다. 확정하면 [영업추진 준비 › 대시보드]에 이 기관의 준비 건이 생깁니다. ' +
       '담당자 지정 전까지 확정한 사람·영업팀장이 취소할 수 있습니다.</div>' +
       '<div class="tm-actions"><button type="button" data-pp-pop="cancel">취소</button>' +
       '<button type="button" class="pp-next-btn" data-pp-pop="go">확정하기</button></div>' +
@@ -1126,6 +1126,16 @@
   function clearQueryBox() { const q = el('pp-q'); if (q) q.value = ''; }
   function base(id) { return '/bidcases/' + encodeURIComponent(id) + '/prep'; }
   function ui(screen, button) { return { screen: screen, button: button }; }
+  // 제안서 담당자 가리기·열람 요청·배정 상자(12-07) 컨트롤러 — proposalaccess.js가 없으면 null(지금 화면 그대로)
+  let paCtl = null;
+  let openDirect = false;   // prep.openCaseDirect가 부르는 동안만 true — 메뉴에 없어도 화면만 연다
+  function PA() {
+    const m = root.proposalaccess;
+    if (!m || !m.ctl) return null;
+    if (!paCtl) paCtl = m.ctl({ S: function () { return S; }, req: req, ui: ui, doc: document, repaint: repaintKeep,
+      reload: function (id) { if (S.selected === id) loadDetail(id); }, flash: function (t) { setFlash(t); }, err: function (t) { setPerr(t); } });
+    return paCtl;
+  }
 
   // 모든 호출은 이 함수 하나로. 실패하면 Error에 status·detail을 달아 던진다(네트워크 실패는 status 없음).
   function req(method, url, body, u, form) {
@@ -1168,6 +1178,14 @@
   // 현황판·지도 상세 팝업의 [확정]이 쓰는 공용 요청. 화면 머리글(X-Screen-Id·X-Button-Id)을 싣고, 성공·실패 모두 진행 중 캐시를 비운다.
   prep.postConfirm = function (institutionId, screen) {
     return req('POST', '/preps', { institution_id: institutionId }, ui(screen, 'confirm')).then(
+      function (j) { invalidateCache(); return j; },
+      function (e) { invalidateCache(); throw e; });
+  };
+
+  // 관심 기관 제안 준비 시작(♥ 등록 + 시작을 한 번에, 12-07). POST /preps/watch/begin { institution_id } — 201 신규 · 200 이미 있음 · 409 RETRY·WATCH_PREP_OFF 등.
+  // 화면 머리글 X-Screen-Id(map_popover|bid_notice|bid_board)·X-Button-Id watch_prep. postConfirm과 같게 진행 중 캐시를 비운다. 성공 본문에 bid_case_id.
+  prep.postWatchBegin = function (institutionId, screen) {
+    return req('POST', '/preps/watch/begin', { institution_id: institutionId }, ui(screen, 'watch_prep')).then(
       function (j) { invalidateCache(); return j; },
       function (e) { invalidateCache(); throw e; });
   };
@@ -1332,8 +1350,11 @@
       const bd = S.board || {};
       model.row = bd.row || null; model.marks = bd.marks || []; model.rowState = S.boardLoading ? 'loading' : 'none';
       const ni = noticeInfo(d.view, model.row);   // 입찰공고확인 판정을 그 줄에 적는다 — '지금 할 단계'보다 먼저
+      model.access = d.access || null; model.pa = S.pa || null;   // 제안서 담당자 가리기(12-07): 가려진 구간의 내용은 caseHtml이 아예 그리지 않는다
       if (S.stepIdx < 0) S.stepIdx = pt.defaultIdx(d.view, model.row, model.marks);
+      if (model.access && root.proposalaccess && S.stepAuto) S.stepIdx = root.proposalaccess.accessibleIdx(pt, S.stepIdx, model.access, d.view, model.row, model.marks);   // 처음 보일 단계가 가려진 구간이면 열린 구간으로(직접 고른 단계는 그대로)
       model.idx = S.stepIdx; model.markBusy = S.markBusy;
+      const paVeil = !!(model.access && root.proposalaccess && (root.proposalaccess.level(model.access, pt.phaseOf(S.stepIdx)) === 'NONE' || root.proposalaccess.noneAll(model.access)));
       const curStep = pt.STEPS[pt.clampIdx(S.stepIdx)];
       const filesOf = function (kind, o) {   // 첨부 목록을 받았을 때만(담당자 지정 뒤, 볼 수 있는 사람)
         if (!Array.isArray(d.attach)) return '';
@@ -1378,7 +1399,8 @@
       S.boardDraft = prep.putBoardDraft(el, S.draftDomKey, S.boardDraft);
       syncTbd();
       syncDateDirty();   // 되살린 날짜 초안이 저장값과 다르면 [저장] 강조를 다시 건다(사용자 12-06)
-      if (S.live) { const lv = el('ts-live'); if (lv) lv.textContent = S.live; S.live = ''; }
+      if (model.access && root.proposalaccess) root.proposalaccess.afterPaint(box, model.access, pt.phaseOf(S.stepIdx));   // 열람 허가(READ) 구간은 입력·저장 단추를 없앤다
+      if (S.live) { const lv = el('ts-live'); if (lv) lv.textContent = paVeil ? '' : S.live; S.live = ''; }   // 가려진 구간은 단계 이름·상태를 읽어 주지 않는다
     } else {
       box.innerHTML = prep.caseHtml(model);
     }
@@ -1414,7 +1436,7 @@
     const act = a.getAttribute('data-act');
     if (!act) return '';
     let sel = '[data-act="' + act + '"]';
-    ['data-col', 'data-mk', 'data-task', 'data-ph', 'data-attach', 'data-grp', 'data-item', 'data-where'].forEach(function (k) {
+    ['data-col', 'data-mk', 'data-task', 'data-ph', 'data-attach', 'data-grp', 'data-item', 'data-where', 'data-emp', 'data-req'].forEach(function (k) {
       const val = a.getAttribute(k);
       if (val && /^[\w:.-]+$/.test(val)) sel += '[' + k + '="' + val + '"]';
     });
@@ -2235,6 +2257,7 @@
     S.nextAsk = false;
     const kind = S.askKind; S.askKind = '';
     const box = el('pp-modal'); box.style.display = 'none'; box.innerHTML = '';
+    if (kind === 'pa') { if (PA()) PA().dlgClosed(); return; }   // 열람 결재 요청 창(12-07) — 연 단추로 포커스를 돌려준다
     if (kind === 'hold') {   // C1 [닫기]·Esc: 저장하지 않고 라디오를 원래 값으로 되돌린다
       const n = stageNow();
       S.refocus = '#ts-hold-' + str(n && n.st.hold_cd);
@@ -2345,10 +2368,12 @@
           ? req('GET', base(id) + '/history', undefined, ui('prep_history', 'history_open')).catch(function () { return []; })
           : Promise.resolve([]),
         wantAttach ? req('GET', base(id) + '/attachments', undefined, ui('prep_detail', 'refresh')).catch(function () { return null; }) : Promise.resolve(null),
-      ]).then(function (r) { return { view: view, history: Array.isArray(r[0]) ? r[0] : [], attach: Array.isArray(r[1]) ? r[1] : null }; });
+        PA() ? PA().load(id) : Promise.resolve(null),   // 구간별 열람 수준(12-07) — 상세를 그리기 전에 받아 가려질 구간의 내용이 DOM에 들어가지 않게 한다. 응답이 없으면 null = 지금 화면 그대로
+      ]).then(function (r) { return { view: view, history: Array.isArray(r[0]) ? r[0] : [], attach: Array.isArray(r[1]) ? r[1] : null, access: r[2] || null }; });
     }).then(function (d) {
       if (token !== S.seq) return;
       S.detail = d;
+      if (PA()) PA().afterDetail(id, d.access);   // 영업 개설 팀: 제안서 담당자 배정 상자 현황
       paintCase();
       if (!S.board) loadBoardRow(id, '');                 // 지도·현황판에서 바로 연 건: 표의 그 줄을 받아 온다
       else if (!popup) loadBoardRow(id, S.board.scope);   // 쓰기 뒤: 체크 권한·자동 칸이 바뀌었을 수 있다
@@ -3613,6 +3638,7 @@
     }
     const act = t.getAttribute('data-act');
     const cd = t.getAttribute('data-task');
+    if (act && act.indexOf('pa-') === 0) { if (PA()) PA().onAct(act, t); return; }   // 제안서 담당자 가리기·열람 요청·배정 상자(12-07)
     switch (act) {
       case 'open-map': goNav('board'); return;
       case 'ts-phase': {
@@ -3721,6 +3747,7 @@
   }
   function onChange(e) {
     const t = e.target;
+    if (t && t.getAttribute && /^pa-/.test(t.getAttribute('data-act') || '')) { if (PA()) PA().onChange(t.getAttribute('data-act'), t); return; }   // 배정 상자 후보·건너뛰기 체크(12-07)
     if (t && t.id === 'pp-file') { onFileChosen(); return; }
     if (t && t.getAttribute && t.getAttribute('data-act') === 'sd-check') { onSdCheck(t); return; }   // 제출서류 '준비됨' 체크칸
     if (t && t.getAttribute) {   // 5·6·7단계 라디오·미정 체크(NEXT 143 단계 5)
@@ -3874,9 +3901,16 @@
     S.boardName = '';
     resetSteps(null);
     clearQueryBox();
-    const ok = !!(root.app && root.app.openNavItem && root.app.openNavItem(root.nav.PREP_ID));
+    const ok = !!(root.app && root.app.openNavItem && root.app.openNavItem(root.nav.PREP_ID)) ||
+      (openDirect && !!(root.app && root.app.openScreenDirect && root.app.openScreenDirect(root.nav.PREP_ID)));   // 담당 건 카드: 메뉴에 없어도 화면만 연다
     if (!ok) { S.flash = ''; S.pendingCase = false; S.view = 'board'; }
     return ok;
+  };
+
+  // 작업함 '내가 담당인 건' 카드가 부른다(12-07): openCase와 같되, 제안 준비 메뉴가 안 보이는 계정(전산팀·디자이너)도 화면을 연다. 열람 가능 여부는 서버가 건별로 판정한다.
+  prep.openCaseDirect = function (bid, flash) {
+    openDirect = true;
+    try { return prep.openCase(bid, flash); } finally { openDirect = false; }
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = prep;

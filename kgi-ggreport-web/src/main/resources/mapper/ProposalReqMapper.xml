@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 제안서 담당자 배정·구간 열람 요청(092). ANSI 문장(양쪽 방언 공통, 동적 SQL 없음). 조회는 flushCache(시험이 JdbcTemplate 으로 값을 바꾼다). -->
+<mapper namespace="com.kbstar.kgi.ggreport.web.mapper.ProposalReqMapper">
+
+  <sql id="cols">REQ_ID, BID_CASE_ID, KIND_CD, SECTION_CD, SUBJECT_EMP_NO, REQUESTER_EMP_NO, APPROVER_EMP_NO, STATUS_CD,
+    OPEN_KEY, CREATED_AT, CLOSED_AT, CLOSE_CAUSE_CD</sql>
+
+  <insert id="insert">
+    INSERT INTO BID_PROPOSAL_REQ (REQ_ID, BID_CASE_ID, KIND_CD, SECTION_CD, SUBJECT_EMP_NO, REQUESTER_EMP_NO, APPROVER_EMP_NO,
+                                  STATUS_CD, OPEN_KEY, CREATED_AT)
+    VALUES (#{reqId}, #{bidCaseId}, #{kindCd}, #{sectionCd,jdbcType=VARCHAR}, #{subjectEmpNo}, #{requesterEmpNo}, #{approverEmpNo},
+            'PENDING', #{openKey,jdbcType=VARCHAR}, #{createdAt})
+  </insert>
+
+  <select id="selectByReq" resultType="ProposalReq" flushCache="true">
+    SELECT <include refid="cols"/> FROM BID_PROPOSAL_REQ WHERE REQ_ID = #{reqId}
+  </select>
+
+  <select id="countOpenKey" resultType="int" flushCache="true">
+    SELECT COUNT(*) FROM BID_PROPOSAL_REQ WHERE OPEN_KEY = #{openKey}
+  </select>
+
+  <select id="selectPendingInvolving" resultType="ProposalReq" flushCache="true">
+    SELECT <include refid="cols"/> FROM BID_PROPOSAL_REQ
+     WHERE BID_CASE_ID = #{bidCaseId} AND STATUS_CD = 'PENDING'
+       AND (SUBJECT_EMP_NO = #{empNo} OR REQUESTER_EMP_NO = #{empNo} OR APPROVER_EMP_NO = #{empNo})
+     ORDER BY REQ_ID
+  </select>
+
+  <select id="selectPendingCasesOf" resultType="string" flushCache="true">
+    SELECT DISTINCT BID_CASE_ID FROM BID_PROPOSAL_REQ
+     WHERE STATUS_CD = 'PENDING'
+       AND (SUBJECT_EMP_NO = #{empNo} OR REQUESTER_EMP_NO = #{empNo} OR APPROVER_EMP_NO = #{empNo})
+     ORDER BY BID_CASE_ID
+  </select>
+
+  <select id="selectApprovedViews" resultType="ProposalReq" flushCache="true">
+    SELECT <include refid="cols"/> FROM BID_PROPOSAL_REQ
+     WHERE BID_CASE_ID = #{bidCaseId} AND SUBJECT_EMP_NO = #{subjectEmpNo} AND KIND_CD = 'VIEW' AND STATUS_CD = 'APPROVED'
+     ORDER BY REQ_ID
+  </select>
+
+  <select id="countApprovedView" resultType="int" flushCache="true">
+    SELECT COUNT(*) FROM BID_PROPOSAL_REQ
+     WHERE BID_CASE_ID = #{bidCaseId} AND SUBJECT_EMP_NO = #{subjectEmpNo} AND KIND_CD = 'VIEW' AND STATUS_CD = 'APPROVED'
+       AND SECTION_CD = #{sectionCd}
+  </select>
+
+  <select id="selectPendingAssigns" resultType="ProposalReq" flushCache="true">
+    SELECT <include refid="cols"/> FROM BID_PROPOSAL_REQ
+     WHERE BID_CASE_ID = #{bidCaseId} AND STATUS_CD = 'PENDING' AND KIND_CD IN ('ASSIGN_IT', 'ASSIGN_DS')
+     ORDER BY REQ_ID
+  </select>
+
+  <update id="closePending">
+    UPDATE BID_PROPOSAL_REQ
+       SET STATUS_CD = #{statusCd}, OPEN_KEY = NULL, CLOSED_AT = #{closedAt}, CLOSE_CAUSE_CD = #{causeCd}
+     WHERE REQ_ID = #{reqId} AND STATUS_CD = 'PENDING'
+  </update>
+
+  <update id="approveView">
+    UPDATE BID_PROPOSAL_REQ
+       SET STATUS_CD = 'APPROVED', CLOSED_AT = #{closedAt}, CLOSE_CAUSE_CD = #{causeCd}
+     WHERE REQ_ID = #{reqId} AND STATUS_CD = 'PENDING' AND KIND_CD = 'VIEW'
+  </update>
+
+  <update id="revokeApproved">
+    UPDATE BID_PROPOSAL_REQ
+       SET STATUS_CD = 'REVOKED', OPEN_KEY = NULL, CLOSED_AT = #{closedAt}, CLOSE_CAUSE_CD = #{causeCd}
+     WHERE REQ_ID = #{reqId} AND STATUS_CD = 'APPROVED' AND KIND_CD = 'VIEW'
+  </update>
+</mapper>

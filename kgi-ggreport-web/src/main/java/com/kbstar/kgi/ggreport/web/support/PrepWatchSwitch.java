@@ -20,11 +20,11 @@ public class PrepWatchSwitch {
     private volatile Boolean forTest;
 
     public PrepWatchSwitch(@Value("${ggreport.prep.watch.enabled:false}") boolean property) {
-        // C3 커밋 때 이 막음을 푼다 — C3(관심→목표 전환 TO_GOAL 연결 이전)가 들어오기 전에는 설정이 true여도 켜지지 않는다(security W2)
+        // C3'-3 — 관심→목표 전환 연결이 들어와 설정값을 그대로 따른다(security W2 막음 해제)
         if (property) {
-            LOG.error("C3 적용 전이라 관심 기관 제안 준비 스위치를 켤 수 없다 — 무시하고 꺼짐");
+            LOG.warn("ggreport.prep.watch.enabled=true — 관심 기관 제안 준비가 열려 있다");
         }
-        this.property = false;
+        this.property = property;
     }
 
     public boolean isOn() {

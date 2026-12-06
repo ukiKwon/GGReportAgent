@@ -654,7 +654,7 @@
     const lab = o.hasWatch === false ? '목표' : '목표·관심';
     let inner;
     if (which === 'rest') inner = '<b>그 밖의 기관</b> ' + mono(o.total) + '곳';
-    else if (!o.total) inner = esc(o.marks ? '조건에 맞는 ' + lab + ' 기관이 없습니다.' : lab + ' 기관이 없습니다. 입찰 현황판에서 ' + lab + ' 기관으로 넣을 수 있습니다.');
+    else if (!o.total) inner = esc(o.marks ? '조건에 맞는 ' + lab + ' 기관이 없습니다.' : lab + ' 기관이 없습니다. 목표/관심 기관 설정에서 ' + lab + ' 기관으로 넣을 수 있습니다.');
     else inner = '<b>' + lab + '</b> ' + mono(o.total) + '곳' + (o.hasWatch === false ? '' : ' (목표 ' + mono(o.goal) + ' · 관심 ' + mono(o.watch) + ')');
     return '<li role="presentation" class="pl-gh" id="' + esc(o.id || '') + '">' + inner + '</li>';
   };

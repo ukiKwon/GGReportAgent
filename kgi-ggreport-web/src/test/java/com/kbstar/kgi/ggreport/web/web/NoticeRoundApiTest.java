@@ -238,7 +238,6 @@ public class NoticeRoundApiTest {
     @Test
     public void 전산팀에_기관_수정_예외를_줘도_저장은_403() throws Exception {
         userPerm(IT, "map", 1, 1);
-        userPerm(IT, "regions", 1, 1);
         int before = denied(IT, PATH);
         MvcResult r = save(IT, "save", INST, body(null, 0, "IN_PROGRESS", null, null));
         assertEquals(403, r.getResponse().getStatus());
@@ -247,9 +246,8 @@ public class NoticeRoundApiTest {
     }
 
     @Test
-    public void 영업팀도_수정_권한을_모두_끄면_403() throws Exception {
+    public void 영업팀도_수정_권한을_끄면_403() throws Exception {
         userPerm(SALES, "map", 1, 0);
-        userPerm(SALES, "regions", 1, 0);
         assertEquals(403, save(SALES, "save", INST, body(null, 0, "IN_PROGRESS", null, null)).getResponse().getStatus());
         assertFalse(current(SALES).path("can_edit").asBoolean());
         assertEquals(0, logRows());

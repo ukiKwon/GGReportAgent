@@ -28,10 +28,22 @@ public final class ApprovalTypes {
     /** 목표 기관 변경(NEXT 105) — 팀원 → 영업팀장, 영업팀장 → 영업부장. 영업부장은 결재선 밖이어도 반려·취소 가능(사용자 11-20 ③). */
     public static final String TARGET_CHANGE = "TARGET_CHANGE";
 
+    /** 제안서 담당자 배정(사용자 12-07, 092) — 개설 팀이 전산팀원·전산팀장·디자이너를 붙이는 요청. 결재자 = 대상의 팀장(전산팀장 대상은 직속 상위 부장). */
+    public static final String PROPOSAL_ASSIGN = "PROPOSAL_ASSIGN";
+    /** 제안서 담당자의 구간(1 제안 사전준비·3 협약 및 사후관리) 열람 요청(092) — 결재자 = 그 건 영업팀장. */
+    public static final String CASE_VIEW = "CASE_VIEW";
+
+    /**
+     * '지정 결재자 본인만' 승인하는 동의형 유형(직급 규칙 면제 — 대결·관리자 취소 없음). 판정은 ApprovalRequestService.eligibility 한 곳이다.
+     * 승인 시 결재자·대상·요청자·건 상태를 다시 확인한다(ProposalAssignService.applyConsent).
+     */
+    public static final Set<String> CONSENT =
+            Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(PROPOSAL_ASSIGN, CASE_VIEW)));
+
     /** 대결 승인을 허용하지 않는 유형 — 결재자 본인만 승인한다(019 담당자 변경). 기존 유형 동작은 그대로다. */
     public static final Set<String> NO_PROXY =
             Collections.unmodifiableSet(new HashSet<String>(
-                    Arrays.asList(ASSIGNEE_CHANGE, BOARD_SUBMIT, BID_OPEN, PREP_APPROVAL, TARGET_CHANGE)));
+                    Arrays.asList(ASSIGNEE_CHANGE, BOARD_SUBMIT, BID_OPEN, PREP_APPROVAL, TARGET_CHANGE, PROPOSAL_ASSIGN, CASE_VIEW)));
 
     /**
      * NO_PROXY 중 좁은 대결만 여는 유형 — 개설 신청뿐: 원 결재자(신청자의 같은 팀 영업팀장)가 대결 지정으로 미리 등록한
@@ -47,7 +59,8 @@ public final class ApprovalTypes {
 
     /** 영업팀 내부 정보 — 관리자 전체 목록·관리자 취소에서 제외(S7: 판정은 이 한 곳). */
     public static boolean isTeamInternal(String key) {
-        return ASSIGNEE_CHANGE.equals(key) || BOARD_SUBMIT.equals(key) || isPrep(key) || TARGET_CHANGE.equals(key);
+        return ASSIGNEE_CHANGE.equals(key) || BOARD_SUBMIT.equals(key) || isPrep(key) || TARGET_CHANGE.equals(key)
+                || CONSENT.contains(key);
     }
 
     public static final class Type {
@@ -84,7 +97,11 @@ public final class ApprovalTypes {
             new Type(PREP_APPROVAL, "사전준비 승인", true,
                     "담당자 → 영업부장 · 대결 불가"),
             new Type(TARGET_CHANGE, "목표 기관 변경", true,
-                    "영업팀원 → 영업팀장 (영업팀장이 올리면 영업부장) · 대결 불가 · 여러 기관 한 번에 · 영업부장은 결재 없이 바로 반영")));
+                    "영업팀원 → 영업팀장 (영업팀장이 올리면 영업부장) · 대결 불가 · 여러 기관 한 번에 · 영업부장은 결재 없이 바로 반영"),
+            new Type(PROPOSAL_ASSIGN, "제안서 담당자 배정", true,
+                    "개설 영업팀 → 대상의 팀장 (전산팀장 대상은 직속 상위 부장, 디자이너는 그 영업팀장) · 지정 결재자 본인만 · 대결 불가"),
+            new Type(CASE_VIEW, "제안서 구간 열람 요청", true,
+                    "제안서 담당자 → 그 건 영업팀장 · 구간별(1 사전준비·3 협약 및 사후관리) · 지정 결재자 본인만 · 대결 불가")));
 
     public static Type find(String key) {
         for (Type t : ALL) {

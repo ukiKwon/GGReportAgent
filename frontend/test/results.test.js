@@ -212,7 +212,7 @@ test('tableHtml: 헤더 aria-sort·정렬 단추 3개·caption, 거른 결과 0�
   const d2 = results.tableHtml(Object.assign(results.defaultView(), { sortKey: 'inst', sortDir: 'desc' }), data(), C);
   assert.ok(d2.indexOf('aria-sort="descending"><button type="button" class="hb-sort" data-sort="inst">') > 0);
   const empty = results.tableHtml(v, data({ items: [], summary: Object.assign({}, SUM, { target_n: 0 }) }), C);
-  assert.ok(empty.indexOf('2026년 목표 기관이 없습니다. 목표 기관은 입찰 현황판에서 정합니다.') > 0 && empty.indexOf('data-act="dash"') > 0 && empty.indexOf('<table') < 0);
+  assert.ok(empty.indexOf('2026년 목표 기관이 없습니다. 목표 기관은 목표/관심 기관 설정에서 정합니다.') > 0 && empty.indexOf('data-act="dash"') > 0 && empty.indexOf('<table') < 0);
   assert.strictEqual(results.isEmpty(data({ items: [], removed_items: [] })), true);
   assert.strictEqual(results.isEmpty(data({ items: [], removed_items: [{}] })), false);
   assert.strictEqual(results.isEmpty(data({ items: [], truncated: true, removed_items: null })), false);

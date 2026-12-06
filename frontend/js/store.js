@@ -24,10 +24,6 @@
     if (i >= 0) a.splice(i, 1); else a.push(code);
     store.saveWatch(a); return a;
   };
-  store.reorderWatch = function (from, to) {
-    const a = store.loadWatch(); const x = a.splice(from, 1)[0];
-    a.splice(to, 0, x); store.saveWatch(a); return a;
-  };
 
   // 서버 registry에 대응 필드가 없는 것들 — 서버 모드에서도 localStorage overlay가
   // 유일한 저장처다. 서버 필드(name·type·region·term·lastBid·contractEnd)를 overlay가

@@ -892,7 +892,7 @@
   #notify-badge:not(:empty), #appr-badge:not(:empty) { margin-left:2px; background:var(--red); color:#fff;
       border-radius:var(--r); padding:0 7px; font-size:13px; font-family:var(--mono); }
 
-  /* 화면 머리 줄 — 예상 공고현황(2026-11-25): 제목·안내·기준일·입찰 공고 현황 이동. 전국 지역별 탭에서는 제목·안내·이동을 숨기고 상태 줄·기준일만 남긴다(:has) */
+  /* 화면 머리 줄 — 예상 공고현황(2026-11-25): 제목·안내·기준일·입찰 공고 현황 이동(12-06 메뉴 개편: 화면 이름 '은행별 선정', 이동 대상 '대시보드'). 지도 탭이 아니면 제목·안내·이동을 숨긴다(:has) */
   #ticker-strip { display:flex; align-items:center; gap:12px; background:var(--panel); border-bottom:1px solid var(--line); padding:6px 20px; }
   .gph { width:12px; height:12px; display:inline-block; vertical-align:-2px; }
   #legend .gph { width:10px; height:10px; vertical-align:-1px; }
@@ -909,7 +909,6 @@
   /* 탭 프레임 + 진입 스태거 (한 번만, 가볍게) */
   .tab-view { display:none; padding:14px 20px; flex:1 1 auto; min-height:0; }
   .tab-view.active { display:flex; flex-direction:column; }
-  #tab-regions.active { overflow:auto; }
   @keyframes fadeUp { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
   body > header, #topbar, #ticker-strip, #tab-map.active #map-stage {
     animation:fadeUp .5s cubic-bezier(.22,.9,.3,1) backwards; }
@@ -1099,30 +1098,6 @@
   .rk-empty p { margin:0 0 8px; }
   .rk-out { margin:0; padding:10px 14px; border-top:1px solid var(--line); font-size:14px; line-height:1.5; color:var(--muted); word-break:keep-all; }
   /* 시군구 묶음 목록 끝 */
-
-  /* 전국 지역별 — 칩 규칙은 #pin-bar 안으로 좁힌다(.stab.pin 시작화면 탭에 12px·grab이 새던 것, design 11-23) */
-  #pin-bar { display:flex; gap:8px; flex-wrap:wrap; min-height:34px; margin-bottom:12px; }
-  #pin-bar .pin { background:color-mix(in srgb, var(--accent-color) 13%, transparent);
-         border:1px solid color-mix(in srgb, var(--accent-color) 55%, transparent);
-         color:var(--accent-color); border-radius:var(--r); padding:5px 12px; cursor:grab; font-size:14px;
-         transition:background .2s; }
-  #pin-bar .pin:hover { background:color-mix(in srgb, var(--accent-color) 20%, transparent); }
-  #region-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:10px; }
-  .rg-card { position:relative; background:var(--panel); border:1px solid var(--line); border-radius:var(--r);
-             padding:13px 14px; transition:border-color .2s; }
-  .rg-card:has(button.rg-open):hover { border-color:color-mix(in srgb, var(--accent-color) 55%, transparent); }
-  .rg-card .star { position:absolute; top:6px; right:6px; z-index:1; width:24px; height:24px; padding:0; display:inline-flex; align-items:center; justify-content:center; border-color:transparent; background:transparent; color:var(--orange); }
-  .rg-card .star:hover { background:var(--panel2); border-color:var(--line-strong); }
-  .rg-open { display:block; width:100%; padding:0; border:0; border-radius:0; background:none; color:inherit; font:inherit; text-align:left; white-space:normal; }
-  button.rg-open { cursor:pointer; }
-  button.rg-open:hover { background:none; border-color:transparent; }
-  button.rg-open::after { content:""; position:absolute; inset:0; }   /* 카드 전체가 열기 영역. 별(z-index 1)이 위 */
-  .rg-open b { display:block; padding-right:28px; }
-  .rg-sub { display:block; margin-top:6px; font-size:14px; color:var(--muted); }
-  @supports selector(:has(*)) {   /* :has()를 모르는 브라우저는 단추 자체의 공통 포커스 링을 그대로 쓴다 */
-    .rg-card:has(.rg-open:focus-visible) { outline:2px solid var(--accent-color); outline-offset:2px; }   /* 링은 카드 전체에(.stab과 같은 방식) */
-    .rg-open:focus-visible { outline:none; }
-  }
 
   /* ── 이하 서버 모드 탭·모달 — 토큰만 새 팔레트를 타고 흐른다 (정본과 동일 규칙) ── */
   #tab-workflow.active { overflow:auto; gap:12px; }
@@ -1724,6 +1699,60 @@
   .ts-notice { border:1px solid var(--line); border-radius:var(--r); padding:0 14px; }
   .ts-notice .db-sub { margin:10px 0 0; } .ts-notice .db-sec:first-of-type { border-top:0; }
   .ts-acts { align-items:center; }
+  /* 제안서 담당자 가리기·열람 요청·배정 상자(proposalaccess.js, 사용자 12-07 시안). 모양 규칙: 테두리는 행동 단추([결재 요청]·[취소]·[배정 요청]·[해제]·[제출]·[닫기]·[이동])와 구획 틀만, 안내·상태 문구는 테두리·배경 없는 글(색·굵기·기호로만) */
+  .pa-ph { position:relative; overflow:hidden; min-height:260px; margin-top:10px; border:1px solid var(--line-strong); border-radius:var(--r-lg); background:var(--panel); }
+  .pa-ph-h { padding:8px 12px; background:var(--panel2); border-bottom:1px solid var(--line); }
+  .pa-ph-h h3 { margin:0; font-size:16px; font-weight:700; }
+  .pa-inner { padding:10px 12px; display:flex; flex-direction:column; gap:6px; filter:blur(6px); pointer-events:none; user-select:none; }
+  .pa-st { display:grid; grid-template-columns:140px 1fr 90px; gap:10px; align-items:center; padding:10px; border:1px solid var(--line); border-radius:var(--r); background:var(--panel); }
+  .pa-bar { display:block; height:12px; border-radius:var(--r-sm); background:#c3c9d1; }
+  .pa-bar.s { width:30%; } .pa-bar.m { width:55%; } .pa-bar.l { width:80%; }
+  .pa-ov { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:12px; text-align:center; background:rgba(255,255,255,.55); }
+  .pa-ov-t { margin:0; font-size:16px; font-weight:700; color:var(--fg); }
+  .pa-none { margin:12px 0; padding:12px 0; font-size:15px; color:var(--fg); }
+  .pa-ro { margin:10px 0 0; font-size:14px; font-weight:700; color:var(--blue); }
+  .pa-pri, .pa-wait { min-height:32px; padding:0 14px; font-size:14px; font-weight:700; color:#fff; border-radius:var(--r); cursor:pointer; }
+  .pa-pri { background:var(--accent-color); border:1px solid var(--accent-color); }
+  .pa-pri:hover { background:#0a42ad; border-color:#0a42ad; }
+  .pa-wait { background:var(--orange); border:1px solid var(--orange); }
+  .pa-wait:hover { background:#6f4a00; border-color:#6f4a00; }
+  .pa-danger { color:var(--red); border-color:var(--red); }
+  .pa-pri:focus-visible, .pa-wait:focus-visible, .pa-danger:focus-visible, #pa-assign button:focus-visible, .pa-dlg button:focus-visible { outline:2px solid var(--accent-color); outline-offset:2px; }
+  .pa-pri[disabled], .pa-pri[aria-disabled="true"] { color:var(--muted); background:var(--panel2); border:1px dashed var(--line-strong); cursor:not-allowed; }
+  .pa-sec { margin-top:10px; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--panel); }
+  .pa-sec-h { display:grid; grid-template-columns:18px minmax(0,1fr) auto; gap:8px; align-items:center; min-height:36px; padding:6px 10px; background:var(--panel2); border-bottom:1px solid var(--line); border-radius:var(--r) var(--r) 0 0; font-size:15px; font-weight:700; }
+  .pa-n { font:400 14px var(--mono); color:var(--muted); }
+  .pa-sum { font-size:14px; font-weight:400; color:var(--muted); }
+  .pa-ok { color:var(--green); font-weight:700; }
+  .pa-sec-b { display:flex; flex-direction:column; gap:10px; padding:10px 12px 12px; font-size:14px; }
+  .pa-sec.pa-off { border-style:dashed; border-color:var(--line); }
+  .pa-sec.pa-off .pa-sec-h { color:var(--muted); }
+  .pa-sec.pa-off .pa-sec-b { color:var(--muted); background:repeating-linear-gradient(135deg,#f6f7f9,#f6f7f9 8px,#eef1f5 8px,#eef1f5 16px); }
+  .pa-sec.pa-off button[disabled] { border-style:dashed; }
+  .pa-strong { margin:0; font-weight:700; color:var(--fg); }
+  .pa-note { margin:0; font-size:14px; color:var(--muted); }
+  .pa-sub { margin:0; font-size:14px; font-weight:700; }
+  .pa-err { margin:0; min-height:0; font-size:14px; font-weight:700; color:var(--red); }
+  .pa-err:empty { display:none; }
+  .pa-row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  .pa-box { margin:0; font-size:14px; }
+  .pa-chip { font-size:14px; font-weight:700; color:var(--muted); }   /* 종류 글자 — 테두리·배경 없음 */
+  .pa-chip.blue { color:var(--blue); }
+  .pa-gray { color:var(--gray); }
+  .pa-tbl { width:100%; border-collapse:collapse; font-size:14px; }
+  .pa-tbl th, .pa-tbl td { border:1px solid var(--line); padding:5px 8px; text-align:left; }
+  .pa-tbl thead th { background:#eef1f5; color:var(--muted); font-weight:400; }
+  .pa-tbl tr.is-off td { color:var(--muted); }
+  .pa-tbl .pa-chk-c { width:36px; text-align:center; } .pa-tbl .pa-act-c { width:1%; white-space:nowrap; text-align:right; }
+  .pa-skip { display:flex; gap:8px; align-items:flex-start; }
+  .pa-skip input { margin-top:4px; width:16px; height:16px; }
+  .pa-skip small { display:block; font-size:13px; color:var(--muted); }
+  .pa-demo { margin-left:6px; font-size:13px; font-weight:700; color:var(--orange); }
+  .modal-box.pa-dlg { width:min(480px, calc(100vw - 32px)); display:flex; flex-direction:column; gap:10px; }
+  .pa-dlg h3 { margin:0; }
+  .pa-acts { display:flex; justify-content:flex-end; gap:8px; margin-top:4px; }
+  .pa-mycases { margin:0 0 12px; }
+  .pa-mycases[hidden] { display:none; }
   /* 3단계 펼침형(사용자 11-25 시안 B): 과제 내용을 본문에 펼치고, 길면 그 안에서 스크롤 */
   .pp-acts { margin-left:auto; display:inline-flex; flex-wrap:wrap; gap:6px; }
   .pp-task-head .pp-acts .pp-act { margin-left:0; }
@@ -2335,12 +2364,22 @@
   .db-act { flex:none; border-top:1px solid var(--line); padding:14px 24px; display:flex; flex-direction:column; gap:8px; background:color-mix(in srgb, var(--panel) 82%, transparent); }
   .db-act-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
   .db-next { border-color:var(--accent-color); font-size:15px; padding:8px 16px; }
+  .db-start-goal { background:color-mix(in srgb, var(--green) 14%, var(--panel)); border-color:var(--green); color:var(--fg); }   /* 목표 기관의 [제안 준비 시작](12-07) — 기존 --green 14% 틴트 재사용 */
   .db-act .db-why { margin-left:auto; }
   .db-confirm { border:1px dashed var(--line-strong); border-radius:var(--r); padding:12px 14px; font-size:15px; line-height:1.5; word-break:keep-all; }
   .db-confirm .db-act-row { margin-top:8px; }
   .db-confirm .db-cf-b { display:block; margin-top:4px; color:var(--fg); }   /* 공고 전이면 평문 한 줄(굵은 경고·주황 테두리는 11-25에 없앰) */
   .db-goalchip { display:inline-flex; align-items:center; gap:4px; height:26px; padding:0 10px; font-size:14px; color:var(--fg); background:color-mix(in srgb, var(--line) 60%, var(--panel)); border-radius:var(--r); }   /* 현황판 밖 화면의 '목표 기관' 칩: 틴트 없는 회색 */
   .db-goalchip .ck { width:10px; height:10px; fill:none; stroke:var(--fg); stroke-width:1.6; }
+  /* 기관 이름 옆 [목표 기관 +]·[관심 기관 +](사용자 12-07). 새 색·변수 없음 — 켜진 상태는 .db-goalchip과 같은 회색 틴트, 결재 대기는 비활성 회색. 상세 칸은 줄이 길면 줄바꿈, 팝업 머리(52px)는 한 줄 유지 */
+  .db-head.has-gb { flex-wrap:wrap; row-gap:6px; }
+  .dm-bar .db-head.has-gb { flex-wrap:nowrap; }
+  .db-gb { display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .dm-bar .db-gb { flex:none; flex-wrap:nowrap; }
+  .db-gb-b { display:inline-flex; align-items:center; gap:4px; height:28px; padding:0 10px; font-size:14px; white-space:nowrap; }
+  .db-gb-b.on { background:color-mix(in srgb, var(--line) 60%, var(--panel)); }
+  .db-gb-b .ck { width:10px; height:10px; fill:none; stroke:var(--fg); stroke-width:1.6; }
+  .db-gb-b[aria-disabled="true"] { color:var(--muted); background:var(--panel2); cursor:not-allowed; }
   .db-blank { flex:1 1 auto; display:flex; align-items:flex-start; justify-content:center; padding:48px 24px 24px; text-align:center; color:var(--muted); font-size:15px; word-break:keep-all; line-height:1.5; }
   .db-state { padding:18px 20px; font-size:15px; color:var(--muted); word-break:keep-all; line-height:1.5; margin:0; }
   .db-state button { margin-top:8px; }
@@ -4841,7 +4880,7 @@ review, the verdict, and DESIGN.md
               </ol>
               <figure class="ld-mock ld-fm" data-scene="map" data-step="end">
                 <div class="ld-win" aria-hidden="true">
-                  <div class="ld-mock-bar"><b>예상 공고현황</b><span class="ld-fm-tags"><span class="ld-fm-v">예시 자료(가상)</span><span class="ld-now">지금 쓰는 화면</span></span></div>
+                  <div class="ld-mock-bar"><b>은행별 선정 현황</b><span class="ld-fm-tags"><span class="ld-fm-v">예시 자료(가상)</span><span class="ld-now">지금 쓰는 화면</span></span></div>
                   <div class="ld-mock-body ld-fadebox">
                     <div class="ld-mp">
                       <div class="ld-pnl ld-mp-map">
@@ -4868,7 +4907,7 @@ review, the verdict, and DESIGN.md
                     <span class="ld-ptr"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M2 1.5V14.5L5.4 11.4 7.7 16.5 10 15.5 7.7 10.4H12.5Z" fill="#1e2124" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/></svg></span>
                   </div>
                 </div>
-                <figcaption>지도는 시도를 네모 칸으로 줄여 그렸습니다. 같이 쓰는 화면: 입찰 현황판, 입찰 공고 현황, 기관 사업계획<span class="sr-only"> 예상 공고현황 예시 화면(가상 자료). 시도 16곳이 예상 공고 시기 색으로 칠해져 있고, 3개월 안인 충북을 고르자 오른쪽에 충북 기관 4곳이 나왔다: 가나시청 3개월 안, 가나시교육지원청 3~6개월, 다라군청 6개월~1년, 마바의료원 1~2년.</span></figcaption>
+                <figcaption>지도는 시도를 네모 칸으로 줄여 그렸습니다. 같이 쓰는 화면: 목표/관심 기관 설정, 입찰 공고 현황, 기관 사업계획<span class="sr-only"> 은행별 선정 현황 예시 화면(가상 자료). 시도 16곳이 예상 공고 시기 색으로 칠해져 있고, 3개월 안인 충북을 고르자 오른쪽에 충북 기관 4곳이 나왔다: 가나시청 3개월 안, 가나시교육지원청 3~6개월, 다라군청 6개월~1년, 마바의료원 1~2년.</span></figcaption>
               </figure>
               <dl class="ld-gdl">
                 <div><dt>체크로 관리</dt><dd>없음</dd></div>
@@ -5126,8 +5165,7 @@ review, the verdict, and DESIGN.md
   <a class="skip-link" href="#main">본문 바로가기</a>
   <h1><button type="button" id="app-home" class="brand-btn" aria-label="기관영업지원 시스템, 시작화면으로 가기"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><g stroke="currentColor" stroke-width="1.6" fill="none"><line x1="3" y1="2" x2="3" y2="12"/><rect x="1.2" y="4.5" width="3.6" height="4" fill="currentColor" stroke="none"/><line x1="10" y1="1" x2="10" y2="13"/><rect x="8.2" y="3" width="3.6" height="6.5" fill="none"/></g></svg>기관영업지원 시스템</button></h1>
   <div class="tabs">
-    <button class="tab-btn active" data-tab="map" id="tab-btn-map">예상 공고현황</button>
-    <button class="tab-btn" data-tab="regions" id="tab-btn-regions">전국 지역별</button>
+    <button class="tab-btn active" data-tab="map" id="tab-btn-map">은행별 선정 현황</button>
     <!-- 워크플로 탭 — 서버 모드 전용. file:// 폴백에서는 app.applyServerModeUI가 숨긴다. -->
     <button class="tab-btn" data-tab="workflow" id="tab-btn-workflow" style="display:none;">제안서 진행 현황</button>
     <button class="tab-btn" data-tab="chat" id="tab-btn-chat" style="display:none;">대화</button>
@@ -5176,7 +5214,7 @@ review, the verdict, and DESIGN.md
 </div>
 <div id="ticker-strip">
   <div id="map-head">
-    <h2 id="map-h">예상 공고현황</h2>
+    <h2 id="map-h">은행별 선정 현황</h2>
     <p id="map-lede">아직 공고 전인 기관의 예상 시기입니다. 지난 입찰일·약정 만료일로 계산했고 실제 공고일과 다를 수 있습니다.</p>
   </div>
   <p id="data-msg" class="st-line" role="status"></p>
@@ -5194,11 +5232,6 @@ review, the verdict, and DESIGN.md
     </div>
     <div id="rank-panel" style="display:none;"></div>
   </div>
-</section>
-
-<section id="tab-regions" class="tab-view">
-  <div id="pin-bar"></div>
-  <div id="region-grid"></div>
 </section>
 
 <section id="tab-workflow" class="tab-view">
@@ -5232,6 +5265,7 @@ review, the verdict, and DESIGN.md
 <section id="tab-designer" class="tab-view">
   <div id="dg-head"><span id="dg-scope">작업함</span> <span id="dg-who"></span></div>
   <p id="dg-msg" class="st-line st-pad" role="status"></p>
+  <div id="dg-mycases" class="pa-mycases" hidden></div>
   <div id="dg-wrap">
     <div id="dg-list"></div>
     <div id="dg-pane">
@@ -5565,6 +5599,7 @@ review, the verdict, and DESIGN.md
 <script src="js/board-material.js"></script>
 <script src="js/board.js"></script>
 <script src="js/team.js"></script>
+<script src="js/proposalaccess.js"></script>
 <script src="js/prep.js"></script>
 <script src="js/prepboard.js"></script>
 <script src="js/preptask.js"></script>

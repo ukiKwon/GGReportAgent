@@ -35,6 +35,11 @@ test('watchOutcome: 200·201 ok, 403·409·404·그 밖은 문구', () => {
   assert.match(logic.watchOutcome(404, null, 'put').message, /찾을 수 없습니다/);
   assert.match(logic.watchOutcome(0, null, 'put').message, /내 관심에 담지 못했습니다/);
   assert.match(logic.watchOutcome(500, null, 'put').message, /내 관심에 담지 못했습니다/);
+  // 12-07: 관심 건으로 제안 준비 중인 기관은 ♥를 끌 수 없다(409 WATCH_PREP_ACTIVE) — 결재 중 문구보다 먼저
+  const act = logic.watchOutcome(409, { detail: { code: 'WATCH_PREP_ACTIVE' } }, 'delete');
+  assert.strictEqual(act.ok, false);
+  assert.strictEqual(act.message, '제안 준비 중인 관심 기관은 ♥를 끌 수 없습니다. 제안 준비를 중단하거나 목표 기관으로 옮긴 뒤 다시 하세요.');
+  assert.ok(logic.watchOutcome(409, { detail: { code: 'WATCH_PREP_ACTIVE' } }, 'put').message.indexOf('결재 중') < 0);
 });
 
 test('서버 모드: syncWatch는 my-watch만 받아(/watchers 호출 없음) ♥ 기준을 institutionId로 바꾼다', async () => {

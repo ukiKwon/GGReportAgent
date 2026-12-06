@@ -800,6 +800,7 @@
     if (status === 200 || status === 201) return { ok: true, message: '' };
     const verb = op === 'delete' ? '관심에서 뺄 수' : '관심에 담을 수';
     if (status === 403) return { ok: false, message: '권한이 없어 ' + verb + ' 없습니다.' };
+    if (status === 409 && body && body.detail && body.detail.code === 'WATCH_PREP_ACTIVE') return { ok: false, message: '제안 준비 중인 관심 기관은 ♥를 끌 수 없습니다. 제안 준비를 중단하거나 목표 기관으로 옮긴 뒤 다시 하세요.' };   // 12-07: 관심 건으로 제안 준비를 시작한 기관(서버 BidTargetService) — ♥와 [관심 ✔] 공통
     if (status === 409 && body && body.detail && body.detail.code === 'RETRY') return { ok: false, message: '다른 작업과 겹쳐 처리되지 않았을 수 있습니다. 잠시 뒤 다시 눌러 주세요.' };   // 서버 message 는 읽지 않는다
     if (status === 409) return { ok: false, message: '결재 중인 기관이라 지금은 ' + verb + ' 없습니다.' };
     if (status === 404) return { ok: false, message: '서버에서 이 기관을 찾을 수 없습니다.' };

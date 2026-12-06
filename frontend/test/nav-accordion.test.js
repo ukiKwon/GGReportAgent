@@ -228,7 +228,7 @@ test('tabCloseGuard: admin:menus 갈래 — orderDirtyCount·discardOrderDraft·
   const g = APP.slice(APP.indexOf('function tabCloseGuard'), APP.indexOf('function closeNavTab(id)'));
   assert.ok(/id === 'admin:menus' && root\.admin && root\.admin\.orderDirtyCount/.test(g));
   assert.ok(g.indexOf("title: '메뉴 순서 닫기'") > 0 && g.indexOf('root.admin.discardOrderDraft()') > 0);
-  assert.ok(g.indexOf("title: '입찰 현황판 닫기'") > 0);
+  assert.ok(g.indexOf("title: '목표/관심 기관 설정 닫기'") > 0);
   const c = APP.slice(APP.indexOf('function closeNavTab(id)'), APP.indexOf('function closeNavTabNow'));
   assert.ok(/root\.dlg\.confirm\(\{ title: g\.title, text: g\.text, go: '버리고 닫기', cancel: '계속 편집', danger: true \}\)/.test(c));
 });

@@ -18,7 +18,7 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * 공고 상태 기록(037). 조회는 map 조회 권한(전 팀), 저장은 기관 레코드 수정 권한(map·regions edit)과
+ * 공고 상태 기록(037). 조회는 map 조회 권한(전 팀), 저장은 기관 레코드 수정 권한(map edit)과
  * 영업팀·영업팀장·영업부장 역할을 <b>둘 다</b> 통과해야 한다({@link NoticeRoundService#canJudge} — current() 의 can_edit 와 같은 함수).
  * 401/403 은 DENIED 로 접근 이력에 남긴다(본문·쿼리값 없음). 접근 이력 DETAIL 에는 건수·REV·사유 코드만 싣는다(의견 본문 금지).
  * ⚠️ 사번은 X-Emp-No 자기신고일 수 있다 — 앞단 인증 전에는 권한 검사도 보안 경계가 아니다.

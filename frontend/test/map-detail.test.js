@@ -63,7 +63,7 @@ test('popupHtml(11-19 저녁 4-4·11-25): 머리 줄 [주버튼] ┃ [×] 순서
   assert.ok(op.bar.indexOf('id="db-open"') < op.bar.indexOf('id="dm-close"') && op.note.indexOf('이미 제안 사전준비가 진행 중입니다.') > 0);
   const ro = dash.popupHtml(it, { act: 'none', role: '디자이너', readOnly: true, today: TODAY });
   assert.ok(ro.bar.indexOf('dm-edit') < 0 && ro.bar.indexOf('db-next') < 0 && ro.bar.indexOf('id="dm-close"') > 0);
-  assert.ok(dash.paneHtml(it, { act: 'confirm', today: TODAY }).indexOf('<div class="db-act"><div class="db-act-row"><button type="button" id="db-board" aria-label="가람시청 입찰 현황판에서 열기">입찰 현황판에서 열기</button><span class="db-why">') > 0);
+  assert.ok(dash.paneHtml(it, { act: 'confirm', today: TODAY }).indexOf('<div class="db-act"><div class="db-act-row"><button type="button" id="db-board" aria-label="가람시청 목표/관심 기관 설정에서 열기">목표/관심 기관 설정에서 열기</button><span class="db-why">') > 0);
   assert.ok(dash.paneHtml(it, { act: 'confirm', today: TODAY, goal: true }).indexOf('<button type="button" id="db-board" aria-label="가람시청 제안 준비 시작">제안 준비 시작</button>') > 0);   // 목표 기관이면 [제안 준비 시작]   // 입찰 공고 현황 안쪽 칸: 확정 대신 현황판으로(11-25)
   const s = read('js/dashboard.js');
   assert.ok(/bar\.innerHTML = parts\.bar; nt\.innerHTML = parts\.note; pane\.innerHTML = parts\.body;/.test(s) && s.indexOf("m.el.querySelector('#db-do')") > 0);

@@ -252,7 +252,7 @@ test('로그인 팝업: map 갈래 없음 — 입찰 공고 현황 메뉴가 없
 
 test('index.html: 머리 줄·메뉴 이름·테마 창 이름, 경과 패널·티커·굴림 CSS 제거, 팝업 단추 숨김 규칙', () => {
   const html = read('index.html');
-  assert.ok(html.includes('id="tab-btn-map">예상 공고현황</button>') && html.includes('<h2 id="map-h">예상 공고현황</h2>'));
+  assert.ok(html.includes('id="tab-btn-map">은행별 선정 현황</button>') && html.includes('<h2 id="map-h">은행별 선정 현황</h2>'));
   ['id="map-head"', 'id="map-lede"', 'id="map-asof"', 'id="map-out"', 'id="map-to-notice"', 'id="data-msg"'].forEach(k => assert.ok(html.includes(k), k));
   ['id="ticker"', 'id="ov-panel"', 'id="ov-toggle"', 'id="ov-collapse"', 'data-ovmode', 'data-ov=', 'tkRoll', '임박 TOP5', '경과 패널에서 전체 보기', '.rt-notice', '#ticker .', '지역을 섞은 5단'].forEach(k => assert.ok(!html.includes(k), k));
   assert.ok(html.includes('#main:has(> #tab-map.active) #map-head') && html.includes('#region-tip .rt-b {'));

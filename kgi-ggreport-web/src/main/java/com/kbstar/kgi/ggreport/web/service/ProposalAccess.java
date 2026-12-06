@@ -1,0 +1,405 @@
+package com.kbstar.kgi.ggreport.web.service;
+
+import com.kbstar.kgi.ggreport.web.config.BidTargetSettings;
+import com.kbstar.kgi.ggreport.web.domain.BidPrep;
+import com.kbstar.kgi.ggreport.web.domain.ProposalReq;
+import com.kbstar.kgi.ggreport.web.domain.SysUser;
+import com.kbstar.kgi.ggreport.web.mapper.ItAssignMapper;
+import com.kbstar.kgi.ggreport.web.mapper.ProposalReqMapper;
+import com.kbstar.kgi.ggreport.web.mapper.SysUserMapper;
+import com.kbstar.kgi.ggreport.web.support.ApproverRules;
+import com.kbstar.kgi.ggreport.web.support.Ranks;
+import com.kbstar.kgi.ggreport.web.support.Teams;
+import org.springframework.stereotype.Component;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * 제안서 담당자(전산팀원·전산팀장·디자이너)의 배정·열람 판정 한 자리(092, 사용자 12-07). PrepService 에 기대지 않는다(순환 방지) —
+ * 사전준비 쓰기·읽기 관문(3·4단계)이 이 클래스를 부른다. 요청마다 처음부터 판정한다(캐시 없음).
+ *
+ * <p>결재자 해석({@link #targetLead}) — 상신 때 스냅샷, 승인 때 다시 해석해 다르면 409 APPROVER_CHANGED:
+ * 전산팀원 = 대상의 전산팀장(켜짐: 같은 소속 단위의 활성 전산팀장이 정확히 1명 / 꺼짐: 결재선의 첫 활성 전산팀장),
+ * <b>전산팀장 = 대상의 직속 상위 부장</b>(사용자 12-07 최종: 켜짐 = 같은 부서의 활성 IT 부서(DEPT) 부장급 전산팀장이 정확히 1명 /
+ * 꺼짐 = 결재선의 첫 활성 부장급, 둘 다 상위 직급 조건 {@link Ranks#mayApprove}), 디자이너 = 소속 영업팀장({@code sameTeamLead}). 못 정하면 null.
+ * ⚠️ 사번은 X-Emp-No 자기신고 — 업무 규칙이지 사칭 방지가 아니다.
+ */
+@Component
+public class ProposalAccess {
+
+    public static final String KIND_IT = "IT", KIND_DS = "DS";
+    public static final String SEC_PREP = "PREP", SEC_AFTER = "AFTER";
+
+    private final ItAssignMapper items;
+    private final ProposalReqMapper reqs;
+    private final SysUserMapper users;
+    private final BidAssignmentService assignments;
+    private final OrgScope org;
+    private final WatchGate watch;
+    private final BidTargetSettings settings;
+
+    public ProposalAccess(ItAssignMapper items, ProposalReqMapper reqs, SysUserMapper users,
+                          BidAssignmentService assignments, OrgScope org, WatchGate watch, BidTargetSettings settings) {
+        this.items = items;
+        this.reqs = reqs;
+        this.users = users;
+        this.assignments = assignments;
+        this.org = org;
+        this.watch = watch;
+        this.settings = settings;
+    }
+
+    // ── 구간(2단계) ─────────────────────────────────────────────────────
+
+    /** 기관 상세의 세 구간 — PREP(사전준비, PROPOSAL 앞) · PROPOSAL(제안서 작성, PROPOSAL..PT) · AFTER(협약 및 사후관리, PT 뒤). */
+    public enum Sec { PREP, PROPOSAL, AFTER }
+
+    public static final String ACC_NONE = "NONE", ACC_READ = "READ", ACC_WRITE = "WRITE";
+    public static final String B_HEAD = "HEAD", B_DEPT_HEAD = "DEPT_HEAD", B_SALES_ASSIGNEE = "SALES_ASSIGNEE",
+            B_SALES_LEAD = "SALES_LEAD", B_SALES_DEPT_READ = "SALES_DEPT_READ", B_PROPOSAL_ASSIGNEE = "PROPOSAL_ASSIGNEE";
+
+    /** 제안서 담당자 쓰기 칸 — 기본안(security 중-4, 3단계가 쓴다). 확장 지점: 사용자 답이 '포함'이면 SUBMIT_MONITOR·SUBMIT_PROPERTY 를 여기에만 더한다. */
+    public static final Set<String> PROPOSAL_WRITE_COLS = Collections.unmodifiableSet(
+            new HashSet<String>(Arrays.asList("PRESENT_DOC", "SUBMIT_DOCS", "PT")));
+    /** 제안서 담당자 계획 쓰기 단계 — 기본안(3단계가 쓴다). 확장 지점: SUBMIT_APPR 을 여기에만 더한다. PROPOSAL_SUBMIT(영업 제출)은 계획 단계가 아니다. */
+    public static final Set<String> PROPOSAL_PLAN_STEPS = Collections.unmodifiableSet(
+            new HashSet<String>(Arrays.asList("PROPOSAL", "PRESENT_DOC", "SUBMIT_DOCS", "PT")));
+
+    /**
+     * 칸·단계 코드 → 구간. PrepSteps 순서에서 계산한다(묶음 안 칸은 그 묶음의 단계 자리): PROPOSAL 앞 = PREP, PROPOSAL..PT = PROPOSAL, 그 뒤 = AFTER.
+     * 모르는 코드(null·형식 밖 포함)는 null — 호출자는 거부로 읽는다. DB 없음.
+     */
+    public static Sec secOf(String cd) {
+        if (cd == null) {
+            return null;
+        }
+        int i = PrepSteps.ORDER.indexOf(cd);
+        if (i < 0) {
+            for (Map.Entry<String, List<String>> e : PrepSteps.SUBS.entrySet()) {
+                if (e.getValue().contains(cd)) {
+                    i = PrepSteps.ORDER.indexOf(e.getKey());
+                    break;
+                }
+            }
+        }
+        if (i < 0) {
+            return null;
+        }
+        if (i < PrepSteps.ORDER.indexOf("PROPOSAL")) {
+            return Sec.PREP;
+        }
+        return i <= PrepSteps.ORDER.indexOf("PT") ? Sec.PROPOSAL : Sec.AFTER;
+    }
+
+    /**
+     * 이 호출자의 구간별 권한(요청마다 처음부터). 관계없는 호출자(관심 건의 바깥 사람 포함)는 null — 호출자가 404 로 숨긴다.
+     * salesCanSee = 기존 사전준비 열람 규칙(PrepService.requireVisible — 대표·본부장·영업 담당·영업팀장·같은 부서 확정 건 읽기)을 통과했는가.
+     * 이 클래스는 PrepService 에 기대지 않으므로(순환 방지) 그 결과를 호출자가 넘긴다.
+     * 반환: {basis, sections{prep,proposal,after}, view_requests(제안서 담당자만, 그 밖 null), proposal_assign{enabled, reason}}.
+     */
+    public Map<String, Object> accessOf(SysUser me, BidPrep p, boolean salesCanSee) {
+        if (me == null || p == null || me.getEmpNo() == null) {
+            return null;
+        }
+        boolean goal = WatchGate.isGoal(p);
+        if (!goal && !(salesCanSee && watch.insider(me.getEmpNo(), p))) {
+            return null;   // 관심(♥) 건 — ♥ 내부자만
+        }
+        String basis;
+        String prep = ACC_NONE, proposal = ACC_NONE, after = ACC_NONE;
+        Map<String, Object> viewRequests = null;
+        if (salesCanSee) {
+            basis = salesBasis(me, p);
+            String lv = B_SALES_ASSIGNEE.equals(basis) ? ACC_WRITE : ACC_READ;
+            prep = lv;
+            proposal = lv;
+            after = lv;
+        } else if (proposalAssignee(me, p)) {
+            basis = B_PROPOSAL_ASSIGNEE;
+            boolean open = PrepBoardService.CHECK_STATES.contains(p.getStateCd()) && org.mode() != OrgScope.Mode.BROKEN;
+            Map<String, Object> vp = viewRequest(me, p, SEC_PREP, open);
+            Map<String, Object> va = viewRequest(me, p, SEC_AFTER, open);
+            prep = "APPROVED".equals(vp.get("status")) ? ACC_READ : ACC_NONE;
+            after = "APPROVED".equals(va.get("status")) ? ACC_READ : ACC_NONE;
+            proposal = ACC_WRITE;
+            viewRequests = new LinkedHashMap<String, Object>();
+            viewRequests.put("prep", vp);
+            viewRequests.put("after", va);
+        } else {
+            return null;
+        }
+        Map<String, Object> sections = new LinkedHashMap<String, Object>();
+        sections.put("prep", prep);
+        sections.put("proposal", proposal);
+        sections.put("after", after);
+        Map<String, Object> out = new LinkedHashMap<String, Object>();
+        out.put("basis", basis);
+        out.put("sections", sections);
+        out.put("view_requests", viewRequests);
+        out.put("proposal_assign", proposalAssignState(me, p, goal));
+        return out;
+    }
+
+    /** 영업 열람 규칙을 통과한 호출자의 근거 — 담당 영업(쓰기) > 대표·부서장(읽기) > 영업팀장 > 같은 부서 읽기. 모두 읽기 전용(담당 영업만 WRITE). */
+    private String salesBasis(SysUser me, BidPrep p) {
+        String r = trim(me.getRole());
+        boolean sales = BidAssignmentService.MEMBER_ROLE.equals(r) || BidAssignmentService.LEAD_ROLE.equals(r);
+        if (sales && ApproverRules.active(me) && assignments.isActiveAssignee(p.getBidCaseId(), me.getEmpNo())) {
+            return B_SALES_ASSIGNEE;
+        }
+        OrgScope.Reach reach = assignments.reach(me);
+        if (reach != null && reach.all()) {
+            return B_HEAD;
+        }
+        if (reach != null && reach.headLike() && assignments.inReach(p, reach)) {
+            return B_DEPT_HEAD;
+        }
+        if (BidAssignmentService.LEAD_ROLE.equals(r) && assignments.leadsCaseTeam(me, p)) {
+            return B_SALES_LEAD;
+        }
+        return B_SALES_DEPT_READ;
+    }
+
+    /** 제안서 담당자의 구간 열람 요청 현황 — status NONE/PENDING/APPROVED. 사번은 싣지 않는다(결재자 이름만). */
+    private Map<String, Object> viewRequest(SysUser me, BidPrep p, String section, boolean open) {
+        String bid = p.getBidCaseId();
+        String status = "NONE";
+        Long reqId = null;
+        String approverEmp = null;
+        for (ProposalReq r : reqs.selectApprovedViews(bid, me.getEmpNo())) {
+            if (section.equals(r.getSectionCd())) {
+                status = "APPROVED";
+                reqId = r.getReqId();
+                approverEmp = r.getApproverEmpNo();
+                break;
+            }
+        }
+        if ("NONE".equals(status)) {
+            for (ProposalReq r : reqs.selectPendingInvolving(bid, me.getEmpNo())) {
+                if ("VIEW".equals(r.getKindCd()) && me.getEmpNo().equals(r.getSubjectEmpNo()) && section.equals(r.getSectionCd())) {
+                    status = "PENDING";
+                    reqId = r.getReqId();
+                    approverEmp = r.getApproverEmpNo();
+                    break;
+                }
+            }
+        }
+        SysUser approver = null;
+        if (approverEmp != null) {
+            approver = users.selectByEmpNo(approverEmp);
+        } else if (open) {
+            approver = caseLead(p, me.getEmpNo());
+        }
+        boolean resolved = approver != null && !approver.getEmpNo().equals(me.getEmpNo());
+        boolean can = "NONE".equals(status) && open && resolved;
+        Map<String, Object> m = new LinkedHashMap<String, Object>();
+        m.put("status", status);
+        m.put("req_id", reqId);
+        m.put("approver_name", approver == null ? null : approver.getName());
+        m.put("can_request", can);
+        m.put("approval_skip_available", can && settings.isApprovalSkip());
+        return m;
+    }
+
+    /** 제안서 담당자 배정 요청 가능 여부 — enabled / reason(WATCH_CASE · NOT_OPENING_TEAM · STATE · null). */
+    private Map<String, Object> proposalAssignState(SysUser me, BidPrep p, boolean goal) {
+        String reason = null;
+        if (!goal) {
+            reason = "WATCH_CASE";
+        } else if (!openingTeam(me, p)) {
+            reason = "NOT_OPENING_TEAM";
+        } else if (!PrepBoardService.CHECK_STATES.contains(p.getStateCd()) || org.mode() == OrgScope.Mode.BROKEN) {
+            reason = "STATE";
+        }
+        Map<String, Object> m = new LinkedHashMap<String, Object>();
+        m.put("enabled", reason == null);
+        m.put("reason", reason);
+        return m;
+    }
+
+    /** 역할로 본 제안서 담당 종류 — 전산팀·전산팀장 = IT, 디자이너 = DS, 그 밖 null. DB 없음. */
+    public static String kindOfRole(SysUser u) {
+        if (OrgScope.isItRole(u)) {
+            return KIND_IT;
+        }
+        return u != null && Teams.DESIGNER_TEAM.equals(trim(u.getRole())) ? KIND_DS : null;
+    }
+
+    public static boolean isProposalRole(SysUser u) {
+        return kindOfRole(u) != null;
+    }
+
+    /** 역할 이름이 그 종류에 맞는가(역할 변경 때 배정을 유지할지 판정). */
+    static boolean roleFitsKind(String role, String kind) {
+        String r = role == null ? "" : role.trim();
+        if (KIND_IT.equals(kind)) {
+            return OrgScope.IT_MEMBER_ROLE.equals(r) || OrgScope.IT_LEAD_ROLE.equals(r);
+        }
+        return KIND_DS.equals(kind) && Teams.DESIGNER_TEAM.equals(r);
+    }
+
+    /** 배정 대상이 될 수 있는 사람 — ACTIVE ∧ (IT 역할 ∧ (켜짐이면 소속 기능 IT) ∨ 디자이너). */
+    public static boolean proposalMember(SysUser u, boolean orgOn) {
+        if (u == null || !ApproverRules.active(u)) {
+            return false;
+        }
+        String k = kindOfRole(u);
+        if (KIND_IT.equals(k)) {
+            return !orgOn || OrgScope.FN_IT.equals(u.getOrgFuncCd());
+        }
+        return KIND_DS.equals(k);
+    }
+
+    /** 개설 팀 — ACTIVE 영업팀·영업팀장이 그 건의 활성 영업 담당이거나, 영업팀장이 그 건 팀의 팀장(leadsCaseTeam). */
+    public boolean openingTeam(SysUser me, BidPrep p) {
+        if (me == null || p == null || !ApproverRules.active(me)) {
+            return false;
+        }
+        String r = trim(me.getRole());
+        boolean member = BidAssignmentService.MEMBER_ROLE.equals(r);
+        boolean lead = BidAssignmentService.LEAD_ROLE.equals(r);
+        if (!member && !lead) {
+            return false;
+        }
+        return assignments.isActiveAssignee(p.getBidCaseId(), me.getEmpNo()) || (lead && assignments.leadsCaseTeam(me, p));
+    }
+
+    /**
+     * 요청마다 처음부터: 호출자 ACTIVE ∧ 목표(GOAL) 건 ∧ 상태 ∈ CHECK_STATES ∧ 조직 BROKEN 아님 ∧ 활성 배정 행(종류 = 지금 역할) ∧
+     * (IT 면 켜짐일 때 소속 기능 IT). 하나라도 어긋나면 false(fail-closed).
+     */
+    public boolean proposalAssignee(SysUser me, BidPrep p) {
+        if (me == null || p == null || !ApproverRules.active(me) || !WatchGate.isGoal(p)
+                || !PrepBoardService.CHECK_STATES.contains(p.getStateCd())) {
+            return false;
+        }
+        OrgScope.Mode mode = org.mode();
+        if (mode == OrgScope.Mode.BROKEN) {
+            return false;
+        }
+        String kind = items.selectActiveKind(p.getBidCaseId(), me.getEmpNo());
+        return kind != null && kind.equals(kindOfRole(me)) && proposalMember(me, mode != OrgScope.Mode.OFF);
+    }
+
+    /** proposalAssignee ∧ 그 구간(PREP/AFTER)의 승인된 열람 요청이 있음. */
+    public boolean viewGrant(SysUser me, BidPrep p, String section) {
+        return proposalAssignee(me, p) && reqs.countApprovedView(p.getBidCaseId(), me.getEmpNo(), section) > 0;
+    }
+
+    /** 배정 결재자 해석 — 해제(대상의 현재 팀장)·결재 모두 이것만 쓴다. 못 정하면 null. */
+    public SysUser targetLead(SysUser target) {
+        String kind = kindOfRole(target);
+        SysUser lead;
+        if (KIND_IT.equals(kind)) {
+            lead = OrgScope.IT_LEAD_ROLE.equals(trim(target.getRole())) ? directHead(target) : itTeamLead(target);
+        } else if (KIND_DS.equals(kind)) {
+            lead = assignments.sameTeamLead(target);
+        } else {
+            lead = null;
+        }
+        return lead != null && ApproverRules.active(lead) && !lead.getEmpNo().equals(target.getEmpNo()) ? lead : null;
+    }
+
+    /**
+     * 열람 요청 결재자 해석 — 그 건 영업팀장. 활성 영업 담당들의 팀장이 한 명이면 그 사람, 아니면 그 담당 배정을 올린 사람의 팀장.
+     * 활성·영업팀장이고 그 건 팀의 팀장(leadsCaseTeam)이어야 한다 — 상신 때와 승인 때 같은 함수로 다시 해석한다. 못 정하면 null.
+     */
+    public SysUser caseLead(BidPrep p, String subjectEmp) {
+        String bid = p.getBidCaseId();
+        Set<String> leads = new LinkedHashSet<String>();
+        for (String e : assignments.activeEmpNos(bid)) {
+            SysUser l = assignments.teamLeadOfEmp(e);
+            if (l != null) {
+                leads.add(l.getEmpNo());
+            }
+        }
+        SysUser found = null;
+        if (leads.size() == 1) {
+            found = users.selectByEmpNo(leads.iterator().next());
+        } else {
+            String by = items.selectAssignedBy(bid, subjectEmp);
+            found = by == null ? null : assignments.teamLeadOfEmp(by);
+        }
+        return found != null && ApproverRules.active(found) && BidAssignmentService.LEAD_ROLE.equals(trim(found.getRole()))
+                && assignments.leadsCaseTeam(found, p) ? found : null;
+    }
+
+    // ── 내부 ───────────────────────────────────────────────────────────
+
+    /** 전산팀원의 전산팀장 — 켜짐: 같은 소속 단위의 활성 전산팀장이 정확히 1명, 꺼짐: 수동 결재선의 첫 전산팀장. */
+    private SysUser itTeamLead(SysUser target) {
+        List<SysUser> all = users.selectAll();
+        if (org.enabled()) {
+            if (target.getOrgUnitCd() == null) {
+                return null;
+            }
+            SysUser found = null;
+            int n = 0;
+            for (SysUser u : all) {
+                if (ApproverRules.active(u) && OrgScope.IT_LEAD_ROLE.equals(trim(u.getRole()))
+                        && target.getOrgUnitCd().equals(u.getOrgUnitCd()) && !u.getEmpNo().equals(target.getEmpNo())) {
+                    found = u;
+                    n++;
+                }
+            }
+            return n == 1 ? found : null;
+        }
+        if (target.getApproverManual() != 1) {
+            return null;
+        }
+        Map<String, SysUser> byEmp = new HashMap<String, SysUser>();
+        for (SysUser u : all) {
+            byEmp.put(u.getEmpNo(), u);
+        }
+        SysUser l = ApproverRules.firstInChain(target, byEmp, OrgScope.IT_LEAD_ROLE);
+        return l != null && ApproverRules.active(l) ? l : null;
+    }
+
+    /**
+     * 전산팀장의 직속 상위 부장(사용자 12-07). 대상이 이미 부장급이면 '상위 부장'이 없어 null.
+     * 켜짐: 활성 ∧ 전산팀장 역할 ∧ IT 기능 부서(DEPT) 소속 ∧ 부장급 ∧ 대상의 부서 부장({@code headOfDept}) 이 정확히 1명이고 상위 직급일 때.
+     * 꺼짐: 대상의 결재선({@code ApproverRules.chain})에서 처음 만나는 활성 부장급(임원 제외·상위 직급).
+     */
+    private SysUser directHead(SysUser target) {
+        if (ApproverRules.level(target) >= 2) {
+            return null;
+        }
+        List<SysUser> all = users.selectAll();
+        if (org.enabled()) {
+            SysUser found = null;
+            int n = 0;
+            for (SysUser u : all) {
+                if (ApproverRules.active(u) && OrgScope.IT_LEAD_ROLE.equals(trim(u.getRole())) && OrgScope.LV_DEPT.equals(u.getOrgLevel())
+                        && OrgScope.FN_IT.equals(u.getOrgFuncCd()) && ApproverRules.level(u) >= 2
+                        && ApproverRules.headOfDept(target, u) && !u.getEmpNo().equals(target.getEmpNo())) {
+                    found = u;
+                    n++;
+                }
+            }
+            return n == 1 && Ranks.mayApprove(target, found) ? found : null;
+        }
+        Map<String, SysUser> byEmp = new HashMap<String, SysUser>();
+        for (SysUser u : all) {
+            byEmp.put(u.getEmpNo(), u);
+        }
+        for (SysUser u : ApproverRules.chain(target, byEmp)) {
+            if (ApproverRules.active(u) && !Teams.EXEC_ROLE.equals(trim(u.getRole())) && ApproverRules.level(u) >= 2
+                    && Ranks.mayApprove(target, u)) {
+                return u;
+            }
+        }
+        return null;
+    }
+
+    private static String trim(String s) {
+        return s == null ? "" : s.trim();
+    }
+}

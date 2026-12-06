@@ -28,7 +28,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 기관 레코드 쓰기(POST·PUT·/import)는 map·regions 의 '수정' 권한이 필요하다. 영업 계열은 역할 기본으로 가진다.
+ * 기관 레코드 쓰기(POST·PUT·/import)는 map 의 '수정' 권한이 필요하다. 영업 계열은 역할 기본으로 가진다.
  * 시드: 영업팀 3918264 김영업 · 영업팀장 5047192 · 영업부장 2674805 · 디자이너 7130526 · 예산팀 1857403 · 전산팀 4482971 · 관리자 8203417.
  */
 @RunWith(SpringRunner.class)
@@ -92,7 +92,7 @@ public class InstitutionEditPermApiTest {
     public void 영업_계열_세_역할은_기본으로_기관을_추가하고_디자이너는_막힌다() throws Exception {   // 11-19 사용자: 쓰기는 영업만(디자이너 기본값 보기)
         assertEquals(201, create(SALES, "영업팀원기관"));
         assertEquals(201, create("5047192", "영업팀장기관"));
-        assertEquals(201, create("2674805", "영업부장기관"));      // regions 조회는 꺼져 있어도 map 으로 편집
+        assertEquals(201, create("2674805", "영업부장기관"));      // 영업부장도 map 수정 기본값으로 편집
         assertEquals(403, create("7130526", "디자이너기관"));
     }
 
@@ -131,21 +131,20 @@ public class InstitutionEditPermApiTest {
     }
 
     @Test
-    public void 영업_사용자도_두_메뉴의_수정을_모두_끄면_차단된다() throws Exception {
+    public void 영업_사용자도_map_수정을_끄면_차단된다() throws Exception {
         userPerm(SALES, "map", 1, 0);
-        userPerm(SALES, "regions", 1, 0);
         assertEquals(403, create(SALES, "차단된영업"));
     }
 
     @Test
-    public void 한_메뉴만_꺼도_다른_메뉴의_기본으로_통과한다() throws Exception {
-        userPerm(SALES, "map", 1, 0);
-        assertEquals(201, create(SALES, "한쪽만끔"));
+    public void 역할_표에_남은_옛_regions_예외행은_무시되어_map_기본으로_통과한다() throws Exception {
+        userPerm(SALES, "regions", 1, 0);
+        assertEquals(201, create(SALES, "옛행무시"));
     }
 
     @Test
     public void 비영업은_사용자_예외로_켜도_기관_편집이_막힌다() throws Exception {   // 11-19 사용자: 전산·예산 등 보기 전용
-        userPerm(BUDGET, "regions", 1, 1);
+        userPerm(BUDGET, "map", 1, 1);
         assertEquals(403, create(BUDGET, "예외허용기관"));
     }
 
@@ -156,14 +155,12 @@ public class InstitutionEditPermApiTest {
     }
 
     @Test
-    public void 권한_표에는_영업의_map_regions_수정이_역할_기본으로_보이고_부장은_map만이다() throws Exception {
+    public void 권한_표에는_영업의_map_수정이_역할_기본으로_보인다() throws Exception {
         JsonNode lead = perms("5047192");
         assertTrue(edit(lead, "map"));
-        assertTrue(edit(lead, "regions"));
         assertFalse(edit(lead, "knowledge"));
         JsonNode head = perms("2674805");
         assertTrue(edit(head, "map"));
-        assertFalse(edit(head, "regions"));            // 영업부장은 regions 조회가 기본 꺼짐
         assertFalse(edit(perms(BUDGET), "map"));
     }
 
@@ -185,7 +182,7 @@ public class InstitutionEditPermApiTest {
             int code = ((Number) r.get("STATUS_CODE")).intValue();
             if (code == 403 && IT.equals(r.get("EMP_NO"))) {
                 saw403 = true;
-                assertTrue(detail, "no edit permission: map|regions".equals(detail) || "institution edit: sales roles only".equals(detail));
+                assertTrue(detail, "no edit permission: map".equals(detail) || "institution edit: sales roles only".equals(detail));
             }
             if (code == 401 && r.get("EMP_NO") == null) {
                 saw401 = true;

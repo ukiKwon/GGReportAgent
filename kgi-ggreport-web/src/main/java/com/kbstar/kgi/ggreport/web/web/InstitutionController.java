@@ -59,7 +59,7 @@ import java.util.Map;
  * 쓰기 다섯(POST · PUT · {@code /import} · {@code /corpus{,/validate}})은 Task 5B.5,
  * {@code /complete} 는 Task 5B.6 이다 — 이것으로 단계 5-B 의 기관 쪽은 다 찼다.
  *
- * <p>기관 <b>레코드 쓰기 셋</b>(POST · PUT · {@code /import})은 map·regions 의 <b>수정</b> 권한이 필요하다
+ * <p>기관 <b>레코드 쓰기 셋</b>(POST · PUT · {@code /import})은 map 의 <b>수정</b> 권한이 필요하다
  * ({@link MenuGuard#requireInstitutionEdit}, 영업 계열은 역할 기본으로 가짐). 실행 계열({@code /run} 등)은 이번 범위 밖이다.
  */
 @RestController

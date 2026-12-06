@@ -360,7 +360,7 @@
   }
   // ── 올해 목표 기관 집합(사용자 11-19 Q2: 올해 목표 기관은 공고 전에도 [제안 확정]) ──
   // kbboard가 받은 GET /bid-targets 응답을 setGoals로 넘기거나, 없으면 loadGoals가 직접 받는다. 올해(오늘 연도) 응답만 담는다.
-  const goalSt = { year: 0, ids: null, watch: null, st: 'idle', seq: 0 };
+  const goalSt = { year: 0, ids: null, watch: null, st: 'idle', seq: 0, data: null };   // data = 받은 응답 그대로(can_edit·goal_change_mode·pending_goal_items — [목표 기관 +] 단추가 쓴다)
   dash.setGoals = function (data, today) {   // data = { year, items:[{institution_id}] }. 담았으면 true
     const y = (today || todayDate()).getFullYear();
     if (!data || Number(data.year) !== y || !Array.isArray(data.items)) return false;
@@ -368,7 +368,7 @@
     data.items.forEach(function (t) { const id = String(instId(t)); if (id) ids[id] = true; });   // isGoalRec·[제안 확정] 규칙은 목표(items)만 본다 — 관심 기관은 규칙 밖
     (Array.isArray(data.watch_items) ? data.watch_items : []).forEach(function (t) { const id = String(instId(t)); if (id) watch[id] = true; });   // 관심은 별도 집합(막대 '목표·관심 기관' 전환용)
     goalSt.seq += 1;   // 앞서 보낸 loadGoals 응답이 늦게 와서 이 집합을 덮지 못하게(qa 11-19 P3-1)
-    goalSt.year = y; goalSt.ids = ids; goalSt.watch = watch; goalSt.st = 'ok';
+    goalSt.year = y; goalSt.ids = ids; goalSt.watch = watch; goalSt.st = 'ok'; goalSt.data = data;
     return true;
   };
   // 제안 확정 가능 역할(actionKind→prep.popoverAction과 같은 집합) — 아니면 목표 집합을 받지 않는다
@@ -376,7 +376,7 @@
     const P = root.prep, r = role();
     return !!(P && Array.isArray(P.CONFIRM_ROLES) && P.CONFIRM_ROLES.indexOf(r) >= 0);
   }
-  dash.clearGoals = function () { goalSt.seq += 1; goalSt.year = 0; goalSt.ids = null; goalSt.watch = null; goalSt.st = 'idle'; };
+  dash.clearGoals = function () { goalSt.seq += 1; goalSt.year = 0; goalSt.ids = null; goalSt.watch = null; goalSt.st = 'idle'; goalSt.data = null; };
   dash.loadGoals = function () {
     if (!serverMode() || !hasEmp() || !canConfirmRole()) { dash.clearGoals(); return Promise.resolve(); }
     const y = todayDate().getFullYear(), my = ++goalSt.seq;
@@ -384,7 +384,7 @@
     return fetchJson('/bid-targets?year=' + encodeURIComponent(y)).then(function (r) {
       if (my !== goalSt.seq) return;
       if (r.status === 'ok' && dash.setGoals(r.data)) return;
-      goalSt.ids = null; goalSt.watch = null; goalSt.year = 0; goalSt.st = r.status === 'ok' ? 'error' : r.status;   // 못 받으면 지금 규칙 그대로(공고 뒤에만)
+      goalSt.ids = null; goalSt.watch = null; goalSt.data = null; goalSt.year = 0; goalSt.st = r.status === 'ok' ? 'error' : r.status;   // 못 받으면 지금 규칙 그대로(공고 뒤에만)
     });
   };
   // 막대 '목표·관심 기관' 전환용: 올해 목표 + 관심 기관 ID 집합. 목표 데이터를 못 받았으면(권한 없음·오프라인) null → 전환을 숨긴다.
@@ -397,6 +397,37 @@
   dash.isGoalRec = function (rec, goals, today) {
     const t = today || todayDate();
     return !!(goals && goals.ids && Number(goals.year) === t.getFullYear() && goals.ids[String(instId(rec))]);
+  };
+  // ── 기관 이름 옆 [목표 기관 +]·[관심 기관 +] (사용자 12-07) — 입찰 공고 현황 상세 칸 머리와 미처리 기관 정보 팝업 머리 ──
+  // 순수: 한 기관의 두 단추 상태. o = { data: 올해 GET /bid-targets 응답|null, watch: 내 ♥ 여부(true|false, 모르면 null → 응답의 watch_items) }.
+  // goal: 'on'(팀 목표 items에 있음) | 'pending'(목표 결재 대기 — pending_goal_items) | 'add'. 목표 줄에 걸린 EDIT 대기는 items가 먼저라 대기로 세지 않는다.
+  // 목표와 관심은 별개라 둘 다 'on'일 수 있다(교차 확인 창 없음). canGoal = 서버가 쓰기 자격(can_edit)과 결재 방식(goal_change_mode)을 준 역할만.
+  // 응답을 못 받았으면 null — 모르는 상태를 눌러 보게 하지 않고 두 단추를 모두 숨긴다.
+  dash.goalBtnModel = function (rec, o) {
+    o = o || {};
+    const id = String(instId(rec) || ''), d = o.data;
+    if (!id || !d || !Array.isArray(d.items)) return null;
+    const has = function (a) { return Array.isArray(a) && a.some(function (t) { return String(instId(t)) === id; }); };
+    const tc = TC(), mode = tc && tc.modeOf ? tc.modeOf(d) : null;
+    const watch = o.watch === null || o.watch === undefined ? has(d.watch_items) : !!o.watch;
+    return { goal: has(d.items) ? 'on' : has(d.pending_goal_items) ? 'pending' : 'add', watch: watch ? 'on' : 'add', canGoal: !!mode, mode: mode };
+  };
+  function TC() { return isNode ? require('./tchange.js') : root.tchange; }
+  // 마크업. m = goalBtnModel 결과, o.idp = id 앞머리(상세 칸 'db-gb-', 팝업 'dm-gb-' — 다시 그린 뒤 포커스를 id로 되돌린다). 목표 단추는 쓰기 자격이 없으면 아예 없다(전산팀·디자이너는 관심만).
+  dash.goalBtnHtml = function (it, m, o) {
+    if (!m) return '';
+    const idp = (o && o.idp) || 'db-gb-', nm = esc((it && (it.name || (it.rec && it.rec.name))) || '');
+    const ck = '<svg class="ck" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M2 5.5l2 2L8 3"/></svg>';
+    let h = '';
+    if (m.canGoal) {
+      if (m.goal === 'on') h += '<span class="db-goalchip" id="' + idp + 'goal" data-gb="goal" tabindex="-1">' + ck + '목표<span class="sr-only"> 기관입니다</span></span>';
+      else if (m.goal === 'pending') h += '<button type="button" class="db-gb-b" id="' + idp + 'goal" data-gb="goal" aria-disabled="true" title="이 기관은 목표 기관 결재가 올라가 있습니다. 결재가 끝나면 바뀝니다.">목표 결재 대기</button>';
+      else h += '<button type="button" class="db-gb-b" id="' + idp + 'goal" data-gb="goal" aria-haspopup="dialog" aria-label="' + nm + ' 목표 기관 +">목표 기관 +</button>';
+    }
+    h += m.watch === 'on'
+      ? '<button type="button" class="db-gb-b on" id="' + idp + 'watch" data-gb="watch" aria-label="' + nm + ' 관심 (누르면 내 관심 기관에서 뺍니다)">' + ck + '관심</button>'
+      : '<button type="button" class="db-gb-b" id="' + idp + 'watch" data-gb="watch" aria-label="' + nm + ' 관심 기관 +">관심 기관 +</button>';
+    return '<span class="db-gb" role="group" aria-label="' + nm + ' 목표·관심 기관 설정">' + h + '</span>';
   };
   // [제안 확정] 노출 규칙(사용자 11-17 결정 '공고 난 뒤에만') — 한 곳. o = { today: Date, snap: 공고 상태 기록 snap|null }.
   // 담당자 기록이 있으면 기록이 먼저다: 공고 진행 중 → 보임 / 공고 종료·입찰 없음·지연·재공고 대기 → 안 보임.
@@ -445,7 +476,7 @@
   dash.EARLY_WHY = '올해 목표 기관이라 공고 전에도 제안 사전준비를 시작할 수 있습니다.';
   // 확정 확인 상자 문구(사용자 11-25): 굵은 경고·[계속 진행] 분기는 없앴다 — 공고 전이면 평문 한 줄(본문 3)만 더한다. 한 곳에서 정해 현황판 툴바·상세 팝업이 같은 말을 쓴다.
   dash.PREP_CONFIRM_GO = '시작하고 이동';
-  dash.PREP_BODY2 = '확정하면 [영업 추진 준비 › 대시보드]의 이 기관 화면으로 넘어갑니다. 그 화면에서 담당자를 정하면 사전준비가 시작되고, 영업팀장(팀장이 직접 시작하면 영업부장)에게 알림이 갑니다.';
+  dash.PREP_BODY2 = '확정하면 [영업추진 준비 › 대시보드]의 이 기관 화면으로 넘어갑니다. 그 화면에서 담당자를 정하면 사전준비가 시작되고, 영업팀장(팀장이 직접 시작하면 영업부장)에게 알림이 갑니다.';
   dash.PREP_BODY3 = '아직 입찰 공고 전인 기관입니다. 공고가 나면 일정을 다시 확인하세요.';
   dash.CONFIRM_WHY = {
     later: '입찰 공고가 나면 [제안 사전준비]를 쓸 수 있습니다.',
@@ -464,17 +495,27 @@
     if (/open|열기/i.test(k)) return 'open';
     if (/confirm|확정/i.test(k)) {
       if (!o) return 'confirm';
-      return o.wait ? 'wait' : dash.proposeGate(rec, o);
+      if (o.wait) return 'wait';
+      return o.watchStart ? 'start' : dash.proposeGate(rec, o);   // 12-07: 서버 스위치가 켜졌으면(o.watchStart) 공고 판정과 무관하게 모든 기관 [제안 준비 시작]
     }
     return 'none';
   };
-  // 화면(상세 칸·지도 팝업)이 actionKind에 넘기는 값
-  function gateOpts() {
+  // 화면(상세 칸·지도 팝업)이 actionKind에 넘기는 값. startOk = 현황판(bid_board) 밖 화면이면 true — 관심 건 시작은 현황판 밖에서만 연다.
+  function gateOpts(startOk) {
     const n = NR();
     // goals를 아직 못 받았고 받는 중이면 wait — 공고 전 목표 기관의 [제안 확정]이 늦게 나타나 깜빡이는 것을 줄인다(못 받으면 지금 규칙)
     return { today: todayDate(), snap: curSnap(), wait: !!(n && n.state && n.state() === 'loading') || (goalSt.st === 'loading' && !goalSt.ids),
-      goals: { year: goalSt.year, ids: goalSt.ids } };
+      goals: { year: goalSt.year, ids: goalSt.ids }, watchStart: !!(startOk && watchStartOn()) };
   }
+  // 순수: 서버가 GET /bid-targets 최상위에 싣는 watch_prep_enabled — 정확히 true일 때만 새 흐름(false·없음은 지금 동작 그대로).
+  dash.watchPrepOn = function (data) { return !!(data && data.watch_prep_enabled === true); };
+  function watchStartOn() { return serverMode() && hasEmp() && canConfirmRole() && dash.watchPrepOn(btnData()); }
+  // [제안 준비 시작] 옆 보조 안내(공고 판정별). 단추를 막는 말이 아니라 사실 한 줄이다. 판정이 'confirm'이면 안내 없음.
+  dash.START_WHY = { later: '아직 입찰 공고 전입니다. 관심 기관으로 먼저 준비할 수 있습니다.', closed: '이번 회차 공고가 끝났습니다.',
+    past: "접수 기간이 지난 것으로 봅니다. 아직 접수 중이면 공고 상태를 '공고 진행 중'으로 기록하세요.", nobid: "이번 회차는 '입찰 없음'으로 닫혔습니다.",
+    delayed: '공고가 늦어지거나 재공고를 기다리는 중입니다.' };
+  dash.START_ASK = '관심 기관으로 등록한 다음 제안 사전준비를 시작합니다.';
+  function startWhyOf(rec) { const g = dash.proposeGate(rec, gateOpts()); return g === 'confirm' ? '' : (dash.START_WHY[g] || ''); }
 
   // ── 순수: HTML 조각(사용자·서버 값은 전부 esc) ─────────────────────
   function mono(s) { return '<span class="v">' + esc(s) + '</span>'; }
@@ -731,7 +772,7 @@
   // 목록 꼬리 — 날짜 미상만 말한다('1년 뒤 n곳'은 목록 안내 줄·시간표 칸이 맡는다).
   dash.footHtml = function (m) {
     if (!m.unknownN) return '';
-    return '날짜를 확인하지 못한 <b>' + m.unknownN + '</b>곳은 목록에 없습니다. <button type="button" class="db-link" id="db-tomap2">예상 공고현황</button>에서 볼 수 있습니다.';
+    return '날짜를 확인하지 못한 <b>' + m.unknownN + '</b>곳은 목록에 없습니다. <button type="button" class="db-link" id="db-tomap2">은행별 선정 현황</button>에서 볼 수 있습니다.';
   };
 
   // D4 약정 주기 막대. lastBid가 없으면 null(그리지 않고 dl의 '미확인' 칩을 쓴다). pct는 0~100으로 자른다.
@@ -835,7 +876,7 @@
   };
 
   dash.blankHtml = function () {
-    return '<div class="db-blank">왼쪽 목록에서 기관을 고르세요. 기관 정보가 여기에 보입니다. 제안 사전준비는 [입찰 현황판]에서 시작합니다.</div>';
+    return '<div class="db-blank">왼쪽 목록에서 기관을 고르세요. 기관 정보가 여기에 보입니다. 제안 사전준비는 [목표/관심 기관 설정]에서 시작합니다.</div>';
   };
 
   function lastProcNote(rec) {
@@ -936,9 +977,10 @@
     c = c || {};
     const rec = it.rec, srcs = Array.isArray(rec.sources) ? rec.sources : [];
     const oc = ie.isOpenCheck(rec);   // 개원 예정일이 지난 개원 예정 기관 — 입찰 대상이 아니라 날짜 줄·D-day 대신 '개원 확인 필요'
-    const head = '<div class="db-head"><h2 id="' + esc(c.nameId || 'db-name') + '" tabindex="-1">' + esc(it.name) + '</h2>' +
+    const gb = !oc && typeof c.gbHtml === 'string' ? c.gbHtml : '';   // [목표 기관 +]·[관심 기관 +] — 입찰 공고 현황 상세 칸·미처리 기관 정보 팝업만 넘긴다(지도 팝업은 안 넘김). 개원 확인 필요 기관은 입찰 대상이 아니라 없다
+    const head = '<div class="db-head' + (gb ? ' has-gb' : '') + '"><h2 id="' + esc(c.nameId || 'db-name') + '" tabindex="-1">' + esc(it.name) + '</h2>' +
       (oc ? '<span class="db-chk">개원 확인 필요</span>' : it.unknown ?'<span class="dg-day unknown">날짜 미상</span>' : it.notice ? dash.noticeChipHtml(it) : it.overdue ? '<span class="ov-stamp">D+' + it.days + '</span>' : '<span class="dg-day ' + esc(it.band) + '">' + dayText(it.days) + '</span>') +
-      (c.act === 'open' ? '<span class="wf-badge pp-neutral">사전준비 중</span>' : '') + '</div>';
+      (c.act === 'open' ? '<span class="wf-badge pp-neutral">사전준비 중</span>' : '') + gb + '</div>';
     const sub = '<p class="db-sub">' + esc(dash.kindOfRec(rec)) + ' · ' + esc(dash.regionName(rec.region)) + '</p>';
     const why = it.confidence === '확정' ? '— 공고로 확인한 날입니다'
       : it.basis === 'expiry' ? '— 약정 만료일의 6개월 전으로 추정한 날입니다(약정 만료 기준 추정)'
@@ -1054,6 +1096,7 @@
     if (c.act === 'wait') return '<div class="db-act-row"><span class="db-why">[제안 사전준비]를 쓸 수 있는지 확인하는 중입니다.</span></div>';
     if (dash.CONFIRM_WHY[c.act]) return '<div class="db-act-row"><span class="db-why">' + dash.CONFIRM_WHY[c.act] + '</span></div>';
     if (c.act === 'unavailable') return '<div class="db-act-row"><span class="db-why">서버에 연결되면 [제안 사전준비]를 쓸 수 있습니다.</span></div>';
+    if (c.act === 'start') return c.startConfirm ? startBoxHtml(it, c, false) : '<div class="db-act-row">' + startBtnHtml(it, c, false) + (c.startWhy ? '<span class="db-why">' + esc(c.startWhy) + '</span>' : '') + '</div>';
     if (c.act === 'open') return '<div class="db-act-row"><button type="button" class="db-next" id="db-open">사전준비 열기</button><span class="db-why">이미 제안 사전준비가 진행 중입니다.</span></div>';
     if (c.act === 'confirm') {
       // 확정(제안 사전준비)은 입찰 현황판에서만 한다(사용자 11-25). 그 밖의 화면은 목표 기관이면 [제안 준비 시작](앞에 '목표 기관' 칩), 아니면 [입찰 현황판에서 열기]
@@ -1071,8 +1114,17 @@
     return (c.goal ? '<span class="db-goalchip">' + CK_SVG + '목표 기관</span>' : '') +
       (c.goal
         ? '<button type="button" id="db-board" aria-label="' + esc(it.name) + ' 제안 준비 시작">제안 준비 시작</button>'
-        : '<button type="button" id="db-board" aria-label="' + esc(it.name) + ' 입찰 현황판에서 열기">입찰 현황판에서 열기</button>') +
-      (c.goal ? '' : '<span class="db-why">목표 기관이 아닙니다. 입찰 현황판의 [목표 기관 추가]로 넣은 뒤 제안 사전준비를 합니다.</span>');
+        : '<button type="button" id="db-board" aria-label="' + esc(it.name) + ' 목표/관심 기관 설정에서 열기">목표/관심 기관 설정에서 열기</button>') +
+      (c.goal ? '' : '<span class="db-why">목표 기관이 아닙니다. 목표/관심 기관 설정의 [목표 기관 추가]로 넣은 뒤 제안 사전준비를 합니다.</span>');
+  }
+  // [제안 준비 시작](12-07, 서버 스위치 watch_prep_enabled===true일 때 현황판 밖 모든 기관 하단). 목표 기관만 초록(db-start-goal), 아니면 기본 강조(db-next). 팝업은 확인 상자가 열린 동안 비활성.
+  function startBtnHtml(it, c, popup) {
+    return '<button type="button" class="db-next db-start' + (c.goal ? ' db-start-goal' : '') + '" id="db-start" aria-label="' + esc(it.name) + ' 제안 준비 시작"' + (popup && c.startConfirm ? ' disabled' : '') + '>제안 준비 시작</button>';
+  }
+  // 관심 등록 + 시작 확인 상자(목표 기관 아닌 기관만). [확인]·[취소]만 둔다 — 인라인, confirm() 아님.
+  function startBoxHtml(it, c, popup) {
+    return '<div class="db-confirm' + (popup ? ' dm-confirm' : '') + '"' + (popup ? ' id="dm-confirm"' : '') + ' role="group" aria-labelledby="db-st-t"><span id="db-st-t">' + esc(dash.START_ASK) + '</span>' +
+      '<div class="db-act-row"><button type="button" class="db-next" id="db-start-ok"' + (c.busy ? ' disabled' : '') + '>' + (c.busy ? '시작하는 중…' : '확인') + '</button><button type="button" id="db-start-cancel"' + (c.busy ? ' disabled' : '') + '>취소</button></div></div>';
   }
   // 확정 확인 상자(현황판 상세 팝업 = popup, 상세 칸 = 아님). 본문 1·2, 공고 전이면 평문 본문 3 — 굵은 경고·[계속 진행]은 없다.
   function confirmBoxHtml(it, c, popup) {
@@ -1092,6 +1144,7 @@
     if (c.act === 'wait') return { main: '', why: '[제안 사전준비]를 쓸 수 있는지 확인하는 중입니다.', confirm: '' };
     if (dash.CONFIRM_WHY[c.act]) return { main: '', why: dash.CONFIRM_WHY[c.act], confirm: '' };
     if (c.act === 'unavailable') return { main: '', why: '서버에 연결되면 [제안 사전준비]를 쓸 수 있습니다.', confirm: '' };
+    if (c.act === 'start') return { main: startBtnHtml(it, c, true), why: c.startConfirm ? '' : esc(c.startWhy || ''), confirm: c.startConfirm ? startBoxHtml(it, c, true) : '' };
     if (c.act === 'open') return { main: '<button type="button" class="db-next" id="db-open">사전준비 열기</button>', why: '이미 제안 사전준비가 진행 중입니다.', confirm: '' };
     if (c.act === 'confirm') {
       if (!c.board) return { main: boardOpenHtml(it, c), why: '', confirm: '' };   // 현황판 밖(지도 팝업·포털 상세): 확정 없이 현황판으로 안내
@@ -1271,7 +1324,7 @@
 
   function paneAct(it, ctx, actives) {
     if (dash.isViewOnly()) return 'none';   // 보기 전용: 개원 확인의 [기관 정보 변경]도 [제안 확정]도 없다(recCompEnd가 같은 값으로 비교하므로 여기서 정한다)
-    return ie.isOpenCheck(it.rec) ? 'opencheck' : dash.actionKind(it.rec, ctx, actives, root.prep, gateOpts());
+    return ie.isOpenCheck(it.rec) ? 'opencheck' : dash.actionKind(it.rec, ctx, actives, root.prep, gateOpts(true));
   }
   function renderPane() {
     const el = $('db-pane');
@@ -1283,7 +1336,7 @@
     const ctx = actCtx();
     const act = paneAct(it, ctx, actives);
     st.act = act;
-    if (act !== 'confirm') st.confirm = false;   // 판정이 잠깐 바뀌면 열어 둔 확인 상자도 닫는다 — 남겨 두면 나중에 저절로 다시 뜬다
+    if (act !== 'confirm' && act !== 'start') st.confirm = false;   // 판정이 잠깐 바뀌면 열어 둔 확인 상자도 닫는다 — 남겨 두면 나중에 저절로 다시 뜬다
     // 같은 기관을 다시 그릴 때는 본문 스크롤을 지킨다(기록 도착으로 act가 바뀌어도 맨 위로 튀지 않게). 다른 기관이면 맨 위.
     const body0 = el.querySelector ? el.querySelector('.db-pane-body') : null;
     const scrollTop0 = body0 && st.paneSel === st.sel ? body0.scrollTop : 0;
@@ -1293,9 +1346,13 @@
     recSync(it);
     st.comp = false; st.compLater = false;   // 상세를 통째로 다시 그리면 조합도 끊긴다 — 미룬 다시 그리기 표시를 남기지 않는다
     el.innerHTML = dash.paneHtml(it, { act: act, goal: dash.isGoalRec(it.rec, { year: goalSt.year, ids: goalSt.ids }), early: act === 'confirm' && dash.proposeEarly(it.rec, gateOpts()), confirm: st.confirm && act === 'confirm', busy: st.busy,
+      startConfirm: st.confirm && act === 'start', startWhy: act === 'start' ? startWhyOf(it.rec) : '',
       kb: dash.kbEntry(it.rec, root.KB_VERIFIED), next: dash.kbEntry(it.rec, root.KB_NEXT), role: ctx.role, today: todayDate(), headHtml: headSection(it),
-      recordHtml: ie.isOpenCheck(it.rec) ? '' : recViewHtml(boardRc), bank: dash.isViewOnly() ? dash.lockBank(bankView(it.rec)) : bankView(it.rec) });
+      recordHtml: ie.isOpenCheck(it.rec) ? '' : recViewHtml(boardRc), bank: dash.isViewOnly() ? dash.lockBank(bankView(it.rec)) : bankView(it.rec),
+      gbHtml: gbMarkup(it, 'db-gb-'),
+      infoEditHtml: dash.isViewOnly() ? '' : '<button type="button" id="db-info-edit" class="db-sec-act">기관 정보 수정</button>' });
     if (st.confirm && act === 'confirm') { const b = $('db-do'); if (b) b.focus(); }
+    else if (st.confirm && act === 'start') { const b = $('db-start-ok'); if (b) b.focus(); }
     else if (keep) { const t = $(keep.id); if (t && t.focus) { t.focus(); try { if (keep.s != null) t.setSelectionRange(keep.s, keep.e); } catch (e) { /* 날짜 칸 등 */ } } }
     if (scrollTop0) { const b1 = el.querySelector('.db-pane-body'); if (b1) b1.scrollTop = scrollTop0; }   // 포커스가 끌어간 스크롤을 원래 자리로
   }
@@ -1529,6 +1586,176 @@
     if (e) { st.err = isErr ? msg : ''; renderBanner(); }
   }
 
+  // ── 기관 이름 옆 [목표 기관 +]·[관심 기관 +] (사용자 12-07) ──
+  // 자료: 올해 GET /bid-targets. 영업팀·영업팀장은 loadGoals가 goalSt.data에, 그 밖의 역할(영업부장·디자이너·전산팀)은 gbOwnFetch가 btnX에 따로 담는다(목표 집합·막대 전환에는 쓰지 않는다).
+  // [관심 기관 +]는 지도의 ♥와 같은 요청(render.toggleWatch, 결재 없음), [목표 기관 +]는 목표 결재 요청 창(tchange.js ADD)을 이 화면에서 연다.
+  const btnX = { data: null, seq: 0 };
+  const gb = { busy: false, dlg: null };
+  function btnData() {
+    const y = todayDate().getFullYear();
+    if (goalSt.st === 'ok' && goalSt.data && Number(goalSt.year) === y) return goalSt.data;
+    return btnX.data && Number(btnX.data.year) === y ? btnX.data : null;
+  }
+  function watchNow(rec) {   // 지도와 같은 내 ♥ 목록(render.watch)을 받았으면 그것, 아니면 null(응답의 watch_items를 쓴다)
+    const R = root.render, id = String((rec && rec.institutionId) || '');
+    return R && R.watch && R.watch.st === 'ready' && R.watch.mine && typeof R.watch.mine.has === 'function' && id ? R.watch.mine.has(id) : null;
+  }
+  function gbModel(rec) {
+    if (!rec || !serverMode() || !hasEmp()) return null;   // 로컬 모드는 서버 요청이 없어 단추를 두지 않는다
+    return dash.goalBtnModel(rec, { data: btnData(), watch: watchNow(rec) });
+  }
+  function gbMarkup(it, idp) { return it && it.rec ? dash.goalBtnHtml(it, gbModel(it.rec), { idp: idp }) : ''; }
+  function gbOwnFetch() {
+    const y = todayDate().getFullYear(), my = ++btnX.seq;
+    return fetchJson('/bid-targets?year=' + encodeURIComponent(y)).then(function (r) {
+      if (my !== btnX.seq) return;
+      btnX.data = r.status === 'ok' && r.data && Number(r.data.year) === y && Array.isArray(r.data.items) ? r.data : null;
+    });
+  }
+  // 단추 자료를 다시 받는다(처리 뒤·열 때). 영업팀·영업팀장은 loadGoals(목표 집합도 같이 갱신), 그 밖은 따로. 내 ♥ 목록은 아직 못 받았으면 같이 받는다.
+  function gbOwnLoad() {
+    if (!serverMode() || !hasEmp()) { btnX.seq += 1; btnX.data = null; return Promise.resolve(); }
+    return gbOwnFetch();
+  }
+  function gbSyncWatch() {   // 내 ♥ 목록(render.watch)을 아직 못 받았을 때만 받는다. 못 받으면 응답의 watch_items를 쓴다
+    const R = root.render;
+    if (!serverMode() || !hasEmp() || !R || typeof R.syncWatch !== 'function' || (R.watch && R.watch.st === 'ready')) return Promise.resolve();
+    return Promise.resolve(R.syncWatch()).then(function () {}, function () {});
+  }
+  function gbRefresh() {
+    return Promise.all([canConfirmRole() ? dash.loadGoals() : gbOwnLoad(), gbSyncWatch()]).then(function () {});
+  }
+  function gbRepaint() { if (host && M && !st.comp && selItem()) renderPane(); }
+  function gbEnvPane() {
+    const it = selItem();
+    return it ? { rec: it.rec, screen: 'bid_notice', flash: flash, repaint: gbRepaint, alive: function () { return !!host; }, scope: function () { return host; } } : null;
+  }
+  function gbEnvPop(m) {
+    return { rec: m.rec, screen: ['bid_board', 'map_popover', 'bid_notice'].indexOf(m.screen) >= 0 ? m.screen : 'bid_notice', flash: dmFlash, repaint: dmRepaint, alive: function () { return dm.cur === m; }, scope: function () { return m.el; } };
+  }
+  function gbFocus(env, kind) {
+    const s = env.scope && env.scope(), t = s && s.querySelector ? s.querySelector('[data-gb="' + kind + '"]') : null;
+    if (t && t.focus) t.focus();
+  }
+  function gbClick(btn, env) {
+    const kind = btn.getAttribute('data-gb');
+    if (!env || !env.rec || btn.getAttribute('aria-disabled') === 'true' || btn.disabled) return;   // 결재 대기 단추는 눌러도 아무 일 없다
+    if (kind === 'watch') gbToggleWatch(env);
+    else if (kind === 'goal') gbOpenAdd(btn, env);
+  }
+  function gbToggleWatch(env) {
+    const R = root.render, rec = env.rec;
+    if (!R || typeof R.toggleWatch !== 'function' || typeof R.watchOn !== 'function' || !R.watchOn()) { env.flash('관심 기관을 바꿀 수 없습니다. 서버에 연결된 뒤 다시 누르세요.', true); return; }
+    if (gb.busy) return;
+    gb.busy = true;
+    const ready = R.watch && R.watch.st === 'ready' ? Promise.resolve(true) : Promise.resolve(R.syncWatch());   // 켜졌는지 모르는 채 누르면 반대로 보내지 않게 먼저 내 ♥ 목록을 받는다
+    ready.then(function () {
+      const was = watchNow(rec) === true;
+      return R.toggleWatch(rec, null).then(function (o) { return { o: o, was: was }; });
+    }).then(function (x) {
+      gb.busy = false;
+      if (!env.alive()) return null;
+      if (!x.o.ok) { env.flash(x.o.message, true); return null; }   // 막힘 안내(결재 중 등)는 render.toggleWatch의 기존 문장 그대로
+      if (x.o.skipped) return null;
+      env.flash(rec.name + (x.was ? ' — 내 관심 기관에서 뺐습니다.' : ' — 내 관심 기관에 담았습니다.'), false);
+      return gbRefresh().then(function () { if (env.alive()) { env.repaint(); gbFocus(env, 'watch'); } });
+    }, function () { gb.busy = false; });
+  }
+  // [목표 기관 +] — tchange.js 일괄 요청 창을 한 기관(ADD)으로 연다. 구분은 비워 '확인 필요'(사용자 12-04), 연도는 올해. 결재 방식이면 사유를 받고 팀장(팀장은 부장) 결재, 바로 반영 방식(영업부장)이면 사유 없이 반영.
+  function gbOpenAdd(opener, env) {
+    const tc = TC(), D = btnData(), dl = root.dlg, rec = env.rec;
+    if (gb.dlg || !tc || !dl || !D) return;
+    const mode = tc.modeOf(D), id = String(rec.institutionId || '');
+    if (!mode) return;
+    if (!id) { env.flash('서버에 등록되지 않은 기관이라 목표 기관으로 요청할 수 없습니다.', true); return; }
+    const year = Number(D.year) || todayDate().getFullYear();
+    const item = tc.addItem(1, { id: id, name: rec.name || '', regionName: dash.regionName(rec.region), year: year, tag: '', tagName: '확인 필요', memo: '' });
+    const w = document.createElement('div');
+    w.innerHTML = tc.dialogHtml({ mode: mode, items: [item], reason: '', role: role(), skipAvail: tc.skipAvail(D), skip: false }, { years: [year], tags: [], reasons: [], terms: {} });
+    const ov = w.firstChild;
+    const d = { ov: ov, mode: mode, item: item, reason: '', skip: false, busy: false, gone: false, done: false, env: env };
+    gb.dlg = d;
+    const q = function (i) { return ov.querySelector('#' + i); };
+    const setErr = function (t) { const e = q('tc-err'); if (e) e.textContent = t || ''; };
+    const paintBusy = function () {
+      const go = q('tc-go'), body = ov.querySelector('.dlg-body'), box = ov.querySelector('.dlg');
+      if (go) { dl.setDisabled(go, d.busy); go.textContent = d.busy ? '올리는 중…' : tc.GO_TEXT[d.mode]; }
+      if (body) body.inert = !!d.busy;
+      if (box) box.setAttribute('aria-busy', d.busy ? 'true' : 'false');
+      if (d.busy) { const t = q('tc-t'); if (t && t.focus) t.focus(); }
+    };
+    const skipSet = function (on) {   // '결재 건너뛰기(시연)' 체크: 경고 문구·사유 '(선택)' 표시를 바꾼다(kbboard chSkipSet과 같다)
+      d.skip = !!on;
+      const l = q('tc-skipl'), h = q('tc-skiph'), rl = q('tc-rl'), re = q('tc-re'), dh = ov.querySelector('.dlg-note .dlg-hint');
+      if (l) l.classList.toggle('on', d.skip);
+      if (h) { h.innerHTML = tc.skipHintHtml(d.skip); h.classList.toggle('warn', d.skip); }
+      if (rl) rl.innerHTML = tc.reasonLabelHtml(d.skip);
+      if (re) re.textContent = '';
+      if (dh) dh.hidden = !!d.skip;
+    };
+    const finish = function (body) {
+      const res = tc.resultOf(body, 1, 'approval');
+      d.done = true;
+      dl.close(ov, { restore: false });
+      if (env.alive()) env.flash(res.text, false);
+      gbRefresh().then(function () { if (env.alive()) { env.repaint(); gbFocus(env, 'goal'); } });
+    };
+    const submit = function () {
+      if (d.busy || d.gone) return;
+      setErr('');
+      const so = { mode: d.mode, reason: d.reason, skip: !!d.skip };
+      const v = tc.validate([d.item], so);
+      if (!v.ok) {
+        if (v.top) setErr(v.top);
+        if (v.reason) { const t = q('tc-reason'), p = q('tc-re'); if (p) p.textContent = v.reason; if (t) { t.setAttribute('aria-invalid', 'true'); if (t.focus) t.focus(); } }
+        return;
+      }
+      d.busy = true; paintBusy();
+      fetch('/bid-targets/changes', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Screen-Id': env.screen, 'X-Button-Id': so.skip ? tc.BTN.skip : tc.BTN.change }, body: JSON.stringify(tc.buildBody([d.item], so)) })
+        .then(function (r) { return r.json().catch(function () { return null; }).then(function (b) { return { status: r.status, body: b }; }); }, function () { return { status: 0, body: null }; })
+        .then(function (x) {
+          d.busy = false;
+          if (d.gone) { if (!(x.status === 200 || x.status === 201)) gbRefresh().then(function () { if (env.alive()) env.repaint(); }); return; }
+          paintBusy();
+          if ((x.status === 200 || x.status === 201) && x.body) { finish(x.body); return; }
+          const e = tc.errorOf(x, [d.item]);
+          if (e.skipOff) {   // 그사이 서버가 건너뛰기를 껐다 — 체크 칸을 걷고 안내한다
+            d.skip = false; const b = q('tc-skipbox'); if (b && b.parentNode) b.parentNode.removeChild(b);
+            const rl = q('tc-rl'); if (rl) rl.innerHTML = tc.reasonLabelHtml(false);
+            setErr(e.top || tc.SKIP_OFF_MSG);
+            const go = q('tc-go'); if (go && go.focus) go.focus();
+            return;
+          }
+          if (e.kind === 'field') { const re = q('tc-re'), t = q('tc-reason'); if (re) re.textContent = e.msg; if (t) { t.setAttribute('aria-invalid', 'true'); if (t.focus) t.focus(); } return; }
+          setErr(e.item ? e.top + ' ' + e.item.msg : (e.msg || e.top));
+          const go = q('tc-go'); if (go && go.focus) go.focus();
+          if (x.status === 409 || x.status === 403) gbRefresh().then(function () { if (env.alive()) env.repaint(); });   // 그사이 결재가 걸렸거나 이미 목표 — 뒤 화면의 단추를 새 상태로
+        });
+    };
+    ov.addEventListener('click', function (ev) {
+      const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
+      if (!b || d.gone) return;
+      if (b.id === 'tc-cancel' || b.classList.contains('tc-x')) dl.requestClose(ov);   // 항목이 하나뿐이라 [이번 수정에서 빼기]도 창을 닫는다
+      else if (b.id === 'tc-go') submit();
+    });
+    ov.addEventListener('change', function (ev) { if (!d.busy && ev.target && ev.target.id === 'tc-skip') skipSet(!!ev.target.checked); });
+    ov.addEventListener('input', function (ev) {
+      const t = ev.target;
+      if (d.busy || !t || t.id !== 'tc-reason') return;
+      d.reason = t.value;
+      const c = q('tc-rc'); if (c) c.textContent = t.value.length + '/' + tc.REASON_MAX;
+      const re = q('tc-re'); if (re) re.textContent = '';
+      t.removeAttribute('aria-invalid');
+    });
+    document.body.appendChild(ov);   // 덮개는 body 직계여야 dlg가 나머지 화면을 inert로 막는다
+    if (opener && opener.focus && document.body.contains(opener)) opener.focus();   // 닫으면 이 단추로 돌아온다(dlg가 연 순간의 포커스를 기억)
+    dl.open(ov, {
+      isDirty: function () { return !!String(d.reason).trim(); },
+      onClose: function () { d.gone = true; if (ov.parentNode) ov.parentNode.removeChild(ov); if (gb.dlg === d) gb.dlg = null; },
+      restoreFallback: function () { const s = env.scope && env.scope(); return s && s.querySelector ? s.querySelector('[data-gb="goal"]') || s.querySelector('[data-gb="watch"]') : null; }
+    });
+  }
+
   function renderAll() { if (!M) return; renderBanner(); renderNotice(); renderStrip(); renderList(); renderPane(); }
 
   function select(key, focusLb) {
@@ -1594,17 +1821,50 @@
       .then(function (r) { return r.json().catch(function () { return null; }).then(function (body) { return { r: r, body: body }; }); });
   };
 
+  // 관심 기관 제안 준비 시작 POST /preps/watch/begin (12-07). postConfirm과 같은 반환 모양 { r:{ok,status}, body } — 201·200은 ok(body.bid_case_id), 409 등은 confirmFail이 받는다.
+  dash.postWatchBegin = function (id, screen) {
+    const P = root.prep;
+    if (P && P.postWatchBegin) {
+      return P.postWatchBegin(id, screen).then(function (j) {
+        return { r: { ok: true, status: 200 }, body: (j && Object.keys(j).length) ? j : null };
+      }, function (e) {
+        if (e && e.status) return { r: { ok: false, status: e.status }, body: { detail: e.detail } };
+        throw e;
+      });
+    }
+    return fetch('/preps/watch/begin', { method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Screen-Id': screen, 'X-Button-Id': 'watch_prep' },
+      body: JSON.stringify({ institution_id: id }) })
+      .then(function (r) { return r.json().catch(function () { return null; }).then(function (body) { return { r: r, body: body }; }); });
+  };
+  dash.WATCH_FAIL = {
+    WATCH_PREP_OFF: '관심 기관으로 제안 준비를 시작하는 기능이 아직 켜져 있지 않습니다. 목표 기관으로 진행하거나 관리자에게 문의하세요.',
+    RETRY: '다른 작업과 겹쳐 처리되지 않았을 수 있습니다. 잠시 뒤 다시 눌러 주세요.',
+    WATCH_PREP_ACTIVE: '이미 제안 준비 중인 관심 기관입니다. 제안 준비 현황에서 확인하세요.' };
   // [제안 확정] 실패 응답 → { again: 이미 진행 중이라 목록을 다시 받아야 함, msg: 화면 문구 }. 현황판·지도 상세 팝업 공용.
   dash.confirmFail = function (x) {
     const e = root.errtext ? root.errtext.parse(x.body && x.body.detail) : { code: '', message: '' };
     if (e.code === 'PREP_ALREADY_ACTIVE') return { again: true, msg: '' };
+    if (Object.prototype.hasOwnProperty.call(dash.WATCH_FAIL, e.code)) return { again: false, msg: dash.WATCH_FAIL[e.code] };   // 관심 기관 제안 준비 시작(watch/begin) 409 코드
     const known = root.prep && root.prep.ERR_BY_CODE && root.prep.ERR_BY_CODE[e.code];
     const msg = (known && (known.message || known.text)) || e.message ||
       ((x.r.status === 401 || x.r.status === 403) ? '제안 사전준비를 시작할 권한이 없습니다(' + x.r.status + '). 로그인 사번과 권한을 확인하세요.'
         : '제안 사전준비를 시작하지 못했습니다(오류 ' + x.r.status + '). 잠시 뒤 다시 시도하세요.');
     return { again: false, msg: String(msg) };
   };
-  dash.goPrep = goPrep;   // 입찰 현황판의 [제안 사전준비]가 확정 뒤·이미 진행 중일 때 그 기관의 사전준비 화면으로 간다
+  // 목표 기관의 [제안 준비 시작]: 그 기관의 제안 준비 현황(영업추진 준비 화면)으로 간다. 진행 중 건이 있으면 호출부가 goPrep으로 그 건을 바로 연다(12-07: 현황판 이동 폐기).
+  dash.openPrepBoard = function () {
+    const P = root.prep, A = root.app;
+    return !!(P && A && A.openNavItem && P.SOON_ID && A.openNavItem(P.SOON_ID));
+  };
+  // 관심 등록+시작 뒤: 내 ♥ 목록·목표/관심 자료를 다시 받는다(단추 상태·막대 전환이 따라온다). 실패해도 흐름은 그대로.
+  function startRefresh() {
+    const R = root.render, none = function () {};
+    return Promise.all([
+      (canConfirmRole() ? dash.loadGoals() : gbOwnLoad()),
+      R && typeof R.syncWatch === 'function' ? Promise.resolve(R.syncWatch()).then(none, none) : null]).then(none, none);
+  }
+  dash.goPrep = goPrep;   //입찰 현황판의 [제안 사전준비]가 확정 뒤·이미 진행 중일 때 그 기관의 사전준비 화면으로 간다
   // 입찰 공고 현황의 [제안 확정]은 없앴다(사용자 11-25: 확정은 입찰 현황판에서만). 이 화면과 지도 팝업·포털 상세는 목표 기관이면 [제안 준비 시작], 아니면 [입찰 현황판에서 열기]로 현황판의 그 기관 줄로 데려간다.
   dash.openBoard = function (rec) {
     const A = root.app, N = root.nav, K = root.kbboard;
@@ -1616,7 +1876,7 @@
 
   const SKELETON =
     '<section id="db-root" aria-label="입찰 공고 현황">' +
-    '<div class="db-top"><h2>입찰 공고 현황</h2><span class="sub">전국 공고와 입찰 예정(예상 공고현황과 같은 기관)</span><span class="meta">기준일 <b id="db-asof"></b></span></div>' +
+    '<div class="db-top"><h2>입찰 공고 현황</h2><span class="sub">전국 공고와 입찰 예정(은행별 선정 현황과 같은 기관)</span><span class="meta">기준일 <b id="db-asof"></b></span></div>' +
     '<section class="pnl db-nb" id="db-notice" aria-labelledby="db-nb-h" hidden></section>' +
     '<div id="db-flash" class="db-flash" role="status"></div><div id="db-err" class="db-state db-banner" role="alert" style="display:none"></div>' +
     '<section class="pnl db-kq" id="db-tl" aria-labelledby="db-kq-h"></section>' +
@@ -1723,8 +1983,9 @@
   function onKey(e) {
     if (e.key === 'Escape' && st.rec.cf && !st.rec.busy) { recCfNo(boardRc); return; }
     if (e.key === 'Escape' && st.confirm) {
+      if (st.busy) return;
       st.confirm = false; renderPane();
-      const b = $('db-cf'); if (b) b.focus();
+      const b = $('db-cf') || $('db-start'); if (b) b.focus();
       return;
     }
     // 탭: ←→·Home·End로 움직이고 선택하면 바로 바뀐다.
@@ -1753,6 +2014,28 @@
     select(opts[i].getAttribute('data-key'), lb);
   }
 
+  // [제안 준비 시작] 확인(목표 기관 아님): POST /preps/watch/begin → ♥ 등록과 시작을 한 번에. 201·200이면 bid_case_id 건의 기관 상세로, 409 등은 confirmFail 문구.
+  function doStartPane() {
+    const it = selItem(), id = it && it.rec && it.rec.institutionId;
+    if (!it || st.busy) return;
+    if (!id) { flash('서버에 등록되지 않은 기관이라 제안 준비를 시작할 수 없습니다.', true); return; }
+    st.busy = true; renderPane();
+    dash.postWatchBegin(id, 'bid_notice').then(function (x) {
+      st.busy = false; st.confirm = false;
+      if (x.r.ok) {
+        const ref = startRefresh().then(function () { return loadProgress(); });
+        if (x.body && goPrep(x.body)) return;
+        flash(it.name + ' — 관심 기관으로 등록하고 제안 사전준비를 시작했습니다. 사전준비 화면을 열지 못했으니 [영업추진 준비 › 대시보드]에서 이 기관을 여세요.', false);
+        renderPane(); return ref;
+      }
+      const f = dash.confirmFail(x);
+      if (f.again) {   // 이미 진행 중(409 PREP_ALREADY_ACTIVE): 오류 없이 그 건으로 이동
+        return loadProgress().then(function () { const p = activeFor(it.rec); if (p && goPrep(p)) return; if (p && p.can_view === false) flash(prepNoViewMsg(p, ''), true); });
+      }
+      flash(f.msg, true); renderPane();
+    }).catch(function () { st.busy = false; flash('서버에 연결하지 못했습니다. 서버가 켜져 있는지 확인하세요.', true); renderPane(); });
+  }
+
   function onClick(e) {
     const t = e.target;
     if (!t || !t.closest) return;
@@ -1771,8 +2054,19 @@
     }
     const btn = t.closest('button');
     if (!btn) return;
-    if (dash.isViewOnly() && ['db-edit', 'bk-edit', 'db-cf', 'db-do'].indexOf(btn.id) >= 0) return;   // 보기 전용: 버튼이 없어도 함수가 한 번 더 막는다
+    if (btn.getAttribute('data-gb')) { gbClick(btn, gbEnvPane()); return; }   // [목표 기관 +]·[관심 기관 +] — 보기 전용 역할도 내 관심은 담을 수 있다(목표 단추는 모델이 이미 숨김)
+    if (dash.isViewOnly() && ['db-edit', 'db-info-edit', 'bk-edit', 'db-cf', 'db-do', 'db-start', 'db-start-ok'].indexOf(btn.id) >= 0) return;   // 보기 전용: 버튼이 없어도 함수가 한 번 더 막는다
     switch (btn.id) {
+      // [제안 준비 시작](12-07, 서버 스위치 켜짐): 목표 기관이면 제안 준비 현황으로, 아니면 인라인 확인 창 → [확인]이 관심 등록+시작
+      case 'db-start': {
+        const it = selItem();
+        if (!it || st.busy) break;
+        if (dash.isGoalRec(it.rec, { year: goalSt.year, ids: goalSt.ids })) { if (!dash.openPrepBoard()) flash('제안 준비 현황을 열 수 없습니다. 왼쪽 메뉴의 [영업추진 준비]에서 여세요.', true); }
+        else { st.confirm = true; renderPane(); }
+        break;
+      }
+      case 'db-start-cancel': if (st.busy) break; st.confirm = false; renderPane(); { const b = $('db-start'); if (b) b.focus(); } break;
+      case 'db-start-ok': doStartPane(); break;
       case 'db-nb-wait': showWait(); break;
       case 'db-nb-more': { const lb = $('db-nlb'); if (lb) { if (lb.scrollIntoView) lb.scrollIntoView({ block: 'nearest' }); lb.focus(); } break; }
       case 'db-chk': {
@@ -1782,6 +2076,8 @@
         renderList(); { const b = $('db-chk'); if (b) b.focus(); } break;
       }
       case 'db-edit': { const it = st.sel ? findItem(st.sel) : null; if (it && root.app && root.app.openEdit) root.app.openEdit(it.rec, { from: 'bid_notice', focus: 'status' }); break; }
+      // [기관 정보 수정]: 금고 약정 편집은 상세의 #bk-edit가 따로 있어 noBank를 주지 않는다. 닫힌 뒤 선택·스크롤은 renderPane(st.paneSel)이 지키고 포커스는 이 단추로 돌린다.
+      case 'db-info-edit': { const it = selItem(); if (it && root.app && root.app.openEdit) root.app.openEdit(it.rec, { from: 'bid_notice', opener: btn }); break; }
       case 'db-rec-save': recSave(boardRc, false); break;
       case 'db-rec-cf-yes': st.rec.cf = null; recSave(boardRc, true); break;
       case 'db-rec-cf-no': recCfNo(boardRc); break;
@@ -1790,8 +2086,8 @@
       case 'bk-edit': { const it = selItem(); if (it && root.app && root.app.openEdit) root.app.openEdit(it.rec, { from: 'bid_notice', focus: 'bank' }); break; }
       case 'bk-retry': { const it = selItem(), b = BC(); if (it && b) b.load(recId(it)); break; }
       case 'db-clear': case 'db-clear-w': st.q = ''; st.region = ''; st.type = ''; fillFilters(); renderList(); { const q = $('db-q'); if (q) q.focus(); } break;
-      case 'db-board': { const it = findItem(st.sel); if (!(it && dash.openBoard(it.rec))) flash('입찰 현황판을 열 수 없습니다. 왼쪽 메뉴의 [입찰 현황판]에서 여세요.', true); break; }   // 확정은 현황판에서만(사용자 11-25) — 이 화면에는 확정 단추가 없다
-      case 'db-open': { const it = findItem(st.sel); const p = it && activeFor(it.rec); if (!goPrep(p)) flash(prepNoViewMsg(p, '이 기관의 사전준비 건을 열지 못했습니다. 메뉴의 [영업 추진 준비 › 대시보드]에서 여세요.'), true); break; }
+      case 'db-board': { const it = findItem(st.sel); if (!(it && dash.openBoard(it.rec))) flash('목표/관심 기관 설정을 열 수 없습니다. 왼쪽 메뉴의 [목표/관심 기관 설정]에서 여세요.', true); break; }   // 확정은 현황판에서만(사용자 11-25) — 이 화면에는 확정 단추가 없다
+      case 'db-open': { const it = findItem(st.sel); const p = it && activeFor(it.rec); if (!goPrep(p)) flash(prepNoViewMsg(p, '이 기관의 사전준비 건을 열지 못했습니다. 메뉴의 [영업추진 준비 › 대시보드]에서 여세요.'), true); break; }
       // 눌린 버튼은 다시 그려져 사라진다 — 포커스를 같은 뜻의 새 요소로 돌려 키보드 사용자가 맥락을 잃지 않게 한다.
       case 'db-widen': { setWindow(btn.getAttribute('data-win'), true); const r = host.querySelector('#db-per input:checked'); if (r) r.focus(); break; }
       case 'db-kq-find': { const q = $('db-q'); if (q) { if (q.scrollIntoView) q.scrollIntoView({ block: 'nearest' }); q.focus(); } break; }
@@ -1905,18 +2201,19 @@
     const keepEl = bk && a && bk.contains && bk.contains(a) ? a : null;
     if (bk && bk.parentNode) bk.parentNode.removeChild(bk);
     const ctx = actCtx();
-    let act = dash.actionKind(m.rec, ctx, dash.activePreps(m.preps), root.prep, gateOpts());
+    let act = dash.actionKind(m.rec, ctx, dash.activePreps(m.preps), root.prep, gateOpts(m.screen !== 'bid_board'));   // 현황판(bid_board) 팝업은 [제안 사전준비] 그대로, 그 밖(지도·포털·미처리)은 서버 스위치가 켜지면 [제안 준비 시작]
     if (m.prepSt === 'loading' && act !== 'unavailable') act = 'wait';   // 진행 중인지 모르는 동안 [제안 확정]을 보였다 바꾸지 않는다
     if (m.readOnly) act = 'none';   // 보기 전용: [제안 확정]·[사전준비 열기] 없음(전산팀은 prep.canView 밖이라 이미 none이지만 규칙으로 한 번 더 막는다)
-    else if (m.noConfirm && act === 'confirm') act = 'noconfirm';   // 협약 성과 화면에서 연 상세: [제안 확정] 없이 이유 글만
+    else if (m.noConfirm && (act === 'confirm' || act === 'start')) act = 'noconfirm';   // 협약 성과 화면에서 연 상세: [제안 확정] 없이 이유 글만
     const raw =root.render && root.render.popRawHtml ? root.render.popRawHtml(m.rec) : '';
     const parts = dash.popupHtml(m.it, {
-      act: act, board: m.screen === 'bid_board', goal: dash.isGoalRec(m.rec, { year: goalSt.year, ids: goalSt.ids }), early: act === 'confirm' && dash.proposeEarly(m.rec, gateOpts()), status: act === 'confirm' ? dash.proposeStatus(m.rec, gateOpts()) : '', confirm: m.confirm && act === 'confirm', busy: m.busy, kb: dash.kbEntry(m.rec, root.KB_VERIFIED), next: dash.kbEntry(m.rec, root.KB_NEXT), role: ctx.role, today: todayDate(),
+      act: act, board: m.screen === 'bid_board', goal: dash.isGoalRec(m.rec, { year: goalSt.year, ids: goalSt.ids }), early: act === 'confirm' && dash.proposeEarly(m.rec, gateOpts()), status: act === 'confirm' ? dash.proposeStatus(m.rec, gateOpts()) : '', confirm: m.confirm && act === 'confirm', busy: m.busy, startConfirm: m.confirm && act === 'start', startWhy: act === 'start' ? startWhyOf(m.rec) : '', kb: dash.kbEntry(m.rec, root.KB_VERIFIED), next: dash.kbEntry(m.rec, root.KB_NEXT), role: ctx.role, today: todayDate(),
       headHtml: root.headcard ? root.headcard.paneSection(m.rec, dmHeadEnv(m)) : undefined,
       recordHtml: ie.isOpenCheck(m.rec) ? '' : recViewHtml(dmRc(m)), bank: m.readOnly ? dash.lockBank(bankView(m.rec)) : bankView(m.rec),
       nameId: 'dm-name', readOnly: m.readOnly, back: dmBackInfo(m), editing: !!m.bankEdit,   // 보기 전용: 머리 줄에는 ×만(주버튼은 act 'none'이라 없다). back = 스택 단계(약정 편집 → 읽기 → 목록)
       tailHtml: raw ? '<div class="db-sec"><details class="pop-raw"><summary>원본 정보</summary>' + raw + '</details></div>' : '',
       extraHtml: dmHeadExtra(m, act),
+      gbHtml: m.goalBtn ? gbMarkup(m.it, 'dm-gb-') : '',   // 지도 팝업(opts.goalBtn 없음)에는 번지지 않는다
     });
     bar.innerHTML = parts.bar; nt.innerHTML = parts.note; pane.innerHTML = parts.body;
     if (m.leaveAsk) nt.innerHTML = dash.leaveBoxHtml(m.leaveAsk === 'close' || (m.leaveAsk === 'exit' && !(m.back && m.back.go)), dmLeaveWhat(m, m.leaveAsk));   // 이탈 확인 상자가 확정 확인 상자 자리를 쓴다
@@ -1937,6 +2234,7 @@
     // 확정 확인 상자가 펼쳐지면 [제안 확정]은 비활성이라 포커스를 상자의 [확정하기]로 옮긴다(닫으면 [제안 확정]으로 돌아간다, dmClick db-cancel·dmKey Esc)
     // [확정하기]로 포커스를 옮기는 것은 상자가 막 펼쳐질 때 한 번뿐 — 약정·기록 응답으로 다시 그릴 때마다 옮기면 [취소]에 있던 포커스가 끌려가 Enter 한 번에 확정이 나간다(qa 11-19 P2-1)
     if (m.confirm && m.confirmFocus && act === 'confirm') { m.confirmFocus = false; const b = m.el.querySelector('#db-do'); if (b) b.focus(); }
+    if (m.confirm && m.confirmFocus && act === 'start') { m.confirmFocus = false; const b = m.el.querySelector('#db-start-ok'); if (b) b.focus(); }
     // 현황판 줄의 [제안 확정]으로 열었으면(opts.focus === 'confirm') 팝업의 [제안 확정]이 그려지는 순간 한 번만 포커스를 옮긴다. 받는 중(wait)에는 기다린다.
     // 사용자가 팝업 안에서 이미 다른 요소로 포커스를 옮겼으면(초기 포커스 대상 #dm-name·#dm-box가 아니면) 끌고 가지 않고 포기한다(qa 11-17 P3-6).
     const fa = document.activeElement;
@@ -1971,11 +2269,37 @@
         if (x.r.ok) {
           m.changed = true;   // 닫을 때 현황판(kbboard)의 준비 중 제안·단계 집계를 다시 받게 한다
           if (goPrep(x.body)) { dash.closeDetail(false); return; }   // 사전준비 화면으로 간다(지도 팝업은 닫는다)
-          dmFlash(m.it.name + '의 제안 사전준비를 시작했습니다. 사전준비 화면을 열지 못했으니 [영업 추진 준비 › 대시보드]에서 이 기관을 열어 담당자를 정하세요.', false);
+          dmFlash(m.it.name + '의 제안 사전준비를 시작했습니다. 사전준비 화면을 열지 못했으니 [영업추진 준비 › 대시보드]에서 이 기관을 열어 담당자를 정하세요.', false);
           return dmLoadPreps(m).then(function () { dmRender(); });
         }
         const f = dash.confirmFail(x);
         if (f.again) {   // 이미 진행 중(409 PREP_ALREADY_ACTIVE): 오류 없이 그 건으로 이동한다. 못 열면 버튼이 [사전준비 열기]로 바뀐다
+          return dmLoadPreps(m).then(function () { if (dm.cur !== m) return; const p = dmActives(m); if (p && goPrep(p)) dash.closeDetail(false); else if (p && p.can_view === false) { dmFlash(prepNoViewMsg(p, ''), true); dmRender(); } });
+        }
+        dmFlash(f.msg, true);
+        dmRender();
+      })
+      .catch(function () { if (dm.cur !== m) return; m.busy = false; dmFlash('서버에 연결하지 못했습니다. 서버가 켜져 있는지 확인하세요.', true); dmRender(); });
+  }
+
+  // 팝업의 [제안 준비 시작] 확인(목표 기관 아님) → POST /preps/watch/begin. 흐름은 dmDoConfirm과 같다(성공이면 그 건의 기관 상세로, 409는 confirmFail 문구).
+  function dmDoStart(m) {
+    const id = m.rec.institutionId;
+    if (!id || m.busy) return;
+    m.busy = true; dmRender();
+    dash.postWatchBegin(id, m.screen)
+      .then(function (x) {
+        if (dm.cur !== m) return;
+        m.busy = false; m.confirm = false;
+        if (x.r.ok) {
+          m.changed = true;
+          startRefresh();
+          if (x.body && goPrep(x.body)) { dash.closeDetail(false); return; }
+          dmFlash(m.it.name + ' — 관심 기관으로 등록하고 제안 사전준비를 시작했습니다. 사전준비 화면을 열지 못했으니 [영업추진 준비 › 대시보드]에서 이 기관을 여세요.', false);
+          return dmLoadPreps(m).then(function () { dmRender(); });
+        }
+        const f = dash.confirmFail(x);
+        if (f.again) {
           return dmLoadPreps(m).then(function () { if (dm.cur !== m) return; const p = dmActives(m); if (p && goPrep(p)) dash.closeDetail(false); else if (p && p.can_view === false) { dmFlash(prepNoViewMsg(p, ''), true); dmRender(); } });
         }
         dmFlash(f.msg, true);
@@ -2050,9 +2374,11 @@
     const btn = t.closest('button');
     if (!btn) return;
     if (btn.getAttribute('data-hx') && m.headExtra && typeof m.headExtra.onClick === 'function') { if (!m.readOnly && !btn.disabled) m.headExtra.onClick(btn, m); return; }   // 현황판이 끼운 머리 단추(NEXT 114)
-    if (m.readOnly && ['dm-edit', 'bk-edit', 'db-cf', 'db-do', 'db-open'].indexOf(btn.id) >= 0) return;   // 보기 전용: 버튼이 없어도 함수가 한 번 더 막는다
+    if (btn.getAttribute('data-gb')) { if (m.goalBtn) gbClick(btn, gbEnvPop(m)); return; }   // [목표 기관 +]·[관심 기관 +](미처리 기관 정보 팝업만 — 지도 팝업은 단추가 없다)
+    if (m.readOnly && ['dm-edit', 'bk-edit', 'db-cf', 'db-do', 'db-open'].indexOf(btn.id) >= 0) return;
+    if (m.readOnly && (btn.id === 'db-start' || btn.id === 'db-start-ok')) return;   // 보기 전용: 버튼이 없어도 함수가 한 번 더 막는다
     if (m.readOnly && btn.id === 'dm-info-edit') return;
-    if (m.noConfirm && (btn.id === 'db-cf' || btn.id === 'db-do')) return;   // 협약 성과 화면: 버튼이 없어도 함수가 한 번 더 막는다
+    if (m.noConfirm && (btn.id === 'db-cf' || btn.id === 'db-do' || btn.id === 'db-start' || btn.id === 'db-start-ok')) return;   // 협약 성과 화면: 버튼이 없어도 함수가 한 번 더 막는다
     switch (btn.id) {
       case 'dm-close': case 'dm-back': case 'bk-done': dmBack(m); break;
       case 'dm-leave-drop':
@@ -2081,8 +2407,15 @@
       case 'db-cf': m.confirm = true; m.confirmFocus = true; dmRender(); break;
       case 'db-cancel': m.confirm = false; dmRender(); { const b = m.el.querySelector('#db-cf'); if (b) b.focus(); } break;
       case 'db-do': dmDoConfirm(m); break;
-      case 'db-open': { const p = dmActives(m); if (p && goPrep(p)) dash.closeDetail(false); else dmFlash(prepNoViewMsg(p, '이 기관의 사전준비 건을 열지 못했습니다. 메뉴의 [영업 추진 준비 › 대시보드]에서 여세요.'), true); break; }
-      case 'db-board': if (dash.openBoard(m.rec)) dash.closeDetail(false); else dmFlash('입찰 현황판을 열 수 없습니다. 왼쪽 메뉴의 [입찰 현황판]에서 여세요.', true); break;   // 현황판 밖 팝업: 확정 없이 현황판으로
+      // [제안 준비 시작](12-07): 목표 기관이면 제안 준비 현황으로(진행 중 건은 db-open), 아니면 확인 상자 → [확인]이 관심 등록+시작
+      case 'db-start':
+        if (dash.isGoalRec(m.rec, { year: goalSt.year, ids: goalSt.ids })) { if (dash.openPrepBoard()) dash.closeDetail(false); else dmFlash('제안 준비 현황을 열 수 없습니다. 왼쪽 메뉴의 [영업추진 준비]에서 여세요.', true); }
+        else { m.confirm = true; m.confirmFocus = true; dmRender(); }
+        break;
+      case 'db-start-cancel': if (m.busy) break; m.confirm = false; dmRender(); { const b = m.el.querySelector('#db-start'); if (b) b.focus(); } break;
+      case 'db-start-ok': dmDoStart(m); break;
+      case 'db-open': { const p = dmActives(m); if (p && goPrep(p)) dash.closeDetail(false); else dmFlash(prepNoViewMsg(p, '이 기관의 사전준비 건을 열지 못했습니다. 메뉴의 [영업추진 준비 › 대시보드]에서 여세요.'), true); break; }
+      case 'db-board': if (dash.openBoard(m.rec)) dash.closeDetail(false); else dmFlash('목표/관심 기관 설정을 열 수 없습니다. 왼쪽 메뉴의 [목표/관심 기관 설정]에서 여세요.', true); break;   // 현황판 밖 팝업: 확정 없이 현황판으로
       default: break;
     }
   }
@@ -2095,7 +2428,7 @@
       if (m.busy) return;
       if (m.rc && m.rc.busy) return;   // 기록 저장 중
       if (m.rc && m.rc.cf) { recCfNo(dmRc(m)); return; }   // 기록 확인 상자만 닫고 [기록 저장]으로
-      if (m.confirm) { m.confirm = false; dmRender(); const b = m.el.querySelector('#db-cf'); if (b) b.focus(); return; }
+      if (m.confirm) { m.confirm = false; dmRender(); const b = m.el.querySelector('#db-cf') || m.el.querySelector('#db-start'); if (b) b.focus(); return; }
       if (m.leaveAsk) { m.leaveAsk = false; dmRender(); const f = dmLeaveKeep(m); if (f && f.focus) f.focus(); return; }   // 이탈 확인 상자만 닫는다
       dmBack(m);   // 약정 편집 → 기관 상세 → (협약 목록) → 닫기. 한 번에 한 단계
       return;
@@ -2122,7 +2455,7 @@
     if (typeof document === 'undefined' || !rec) return false;
     if (dm.cur) dash.closeDetail(false);
     const m = { rec: rec, it: dash.itemForRec(rec, todayDate()), opener: (opts && opts.opener) || document.activeElement,
-      screen: (opts && opts.screen) || 'map_popover', fallback: (opts && opts.fallback) || '', refocus: (opts && opts.refocus) || null, back: opts && opts.back && typeof opts.back.go === 'function' ? opts.back : null, focus: (opts && opts.focus) || '', noConfirm: !!(opts && opts.noConfirm), changed: false, readOnly: dash.isViewOnly(), bankEdit: null, leaveAsk: false, leaveFocus: false,
+      screen: (opts && opts.screen) || 'map_popover', fallback: (opts && opts.fallback) || '', refocus: (opts && opts.refocus) || null, back: opts && opts.back && typeof opts.back.go === 'function' ? opts.back : null, focus: (opts && opts.focus) || '', noConfirm: !!(opts && opts.noConfirm), goalBtn: !!(opts && opts.goalBtn), changed: false, readOnly: dash.isViewOnly(), bankEdit: null, leaveAsk: false, leaveFocus: false,
       preps: null, prepSt: 'offline', confirm: false, busy: false, down: null, el: null,
       rc: recFresh(''), rcx: null, comp: false, compLater: false, flashMsg: '', noteView: opts && typeof opts.noteView === 'function' ? opts.noteView : null,
       headExtra: opts && opts.headExtra && typeof opts.headExtra.html === 'function' ? opts.headExtra : null };
@@ -2155,7 +2488,11 @@
     }, true);
     bankWatch();
     dmLoadPreps(m);   // 상태를 받는 동안 'wait'로 그리고, 도착하면 다시 그린다
-    dash.loadGoals().then(function () { if (dm.cur === m) dmRender(); });   // 올해 목표 기관 여부 — 공고 전 [제안 확정] 판정
+    dash.loadGoals().then(function () {   // 올해 목표 기관 여부 — 공고 전 [제안 확정] 판정
+      if (dm.cur === m) dmRender();
+      if (m.goalBtn && !canConfirmRole()) gbOwnLoad().then(function () { if (dm.cur === m) dmRender(); });   // loadGoals가 비우는 역할(영업부장·디자이너·전산팀)은 단추 자료를 따로 받는다
+    });
+    if (m.goalBtn) gbSyncWatch().then(function () { if (dm.cur === m) dmRender(); });   // 내 ♥ 목록(지도와 같은 자료)
     const nrm = NR();
     if (nrm && nrm.onChange) { m.offNr = nrm.onChange(function () { if (dm.cur === m) dmRender(); }); if (nrm.ensure) nrm.ensure(); }
     dmRender();
@@ -2270,7 +2607,10 @@
       if (host && M) renderStrip();   // 목표·관심 전환은 목표 데이터를 받은 뒤에만 보인다
       const it = host && M ? selItem() : null;
       if (it && $('db-pane') && !st.comp && st.act !== undefined && st.act !== paneAct(it, actCtx(), dash.activePreps(st.preps))) renderPane();
+      else gbRepaint();   // 목표 응답이 도착했으면 [목표 기관 +] 단추를 상세 칸 머리에 그린다
+      if (!canConfirmRole()) gbOwnLoad().then(gbRepaint);   // loadGoals가 비우는 역할은 단추 자료를 따로 받는다
     });
+    gbSyncWatch().then(gbRepaint);   // 내 ♥ 목록(지도와 같은 자료)
   };
 
   // 기관 편집 저장 뒤 서버 목록이 바뀌면 현황판(열려 있을 때만)을 다시 그린다.
@@ -2295,6 +2635,7 @@
     if (w === stWho) return;
     stWho = w;
     dash.clearGoals();   // 앞 계정의 올해 목표 집합과 늦은 응답을 버린다(qa 11-19 P3-1)
+    btnX.seq += 1; btnX.data = null;   // [목표 기관 +] 단추 자료도(영업팀·영업팀장 밖 역할이 따로 받은 것)
     st.sel = ''; st.q = ''; st.region = ''; st.type = ''; st.confirm = false; st.drafts = {}; st.rec = recFresh(''); st.kqScope = 'all';
     if (host && M) refreshData();   // refreshData가 필터 칸도 다시 채운다
   };

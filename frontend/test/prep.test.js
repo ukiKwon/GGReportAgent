@@ -43,17 +43,16 @@ test('nav 노출(입찰 현황판): 고정 id soon:현황판, 서버 map 키가 
     const it = find(ALL_ON, { role: role }, nav.DASH_ID);
     assert.ok(it, role || '(역할 없음)');
     assert.strictEqual(nav.badgeOf(it), '');
-    assert.strictEqual(it.label, '입찰 현황판');
-    assert.strictEqual(it.sub, '목표 기관');
+    assert.strictEqual(it.label, '목표/관심 기관 설정');   // 12-06 개편(옛 입찰 현황판)
+    assert.strictEqual(it.sub, '기관 선정');
   });
   assert.ok(find(ALL_ON, { role: '영업팀', master: true }, nav.DASH_ID));
   // map 키가 꺼지면 사라진다(권한은 서버가 정한다)
   assert.strictEqual(find(Object.assign({}, ALL_ON, { map: false }), { role: '영업팀' }, nav.DASH_ID), null);
-  // 소제목 순서가 입찰 공고(공고 현황·예상 공고현황) → 목표 기관(현황판) → 기관(사업계획·지역별)이라 영업팀에서는 세 번째 항목이다
+  // 소제목 순서가 입찰 공고(대시보드) → 기관 선정(목표/관심 기관 설정) → 보유 현황(은행별 선정)이라 영업팀에서는 두 번째 항목이다(12-06)
   const scan = nav.build(ALL_ON, { role: '영업팀' }).filter(function (c) { return c.id === 'scan'; })[0].items;
-  assert.strictEqual(scan[2].id, nav.DASH_ID);
-  assert.strictEqual(scan[2].front, true);
-  assert.strictEqual(scan[3].id, nav.PLANS_ID);
+  assert.strictEqual(scan[1].id, nav.DASH_ID);
+  assert.strictEqual(scan[1].front, true);
   // 접근 이력은 기록하지 않는다(서버 메뉴 키 꼴이 아니다)
   assert.strictEqual(nav.screenName(nav.DASH_ID, 'soon:이사회 자료'), null);
 });
@@ -88,7 +87,7 @@ test('app.js: showSoon이 사전준비·현황판 분기를 처리하고, 시작
   assert.ok(APP_SRC.indexOf("document.getElementById('pp-root').style.display") > 0);
   assert.ok(APP_SRC.indexOf('itemId === root.nav.DASH_ID') > 0);
   assert.ok(APP_SRC.indexOf('root.kbboard.mount(dashEl)') > 0);   // 입찰 현황판 본체는 kbboard(국민은행 상태), 공고 목록은 입찰 공고 현황(dashboard)으로 분리(11-16)
-  assert.ok(APP_SRC.indexOf('입찰 현황판은 준비 중입니다.') > 0);
+  assert.ok(APP_SRC.indexOf('목표/관심 기관 설정은 준비 중입니다.') > 0);
   assert.ok(APP_SRC.indexOf('root.prep.onProfileChange()') > 0);
   assert.ok(/app\.openNavItem = function \(id\)/.test(APP_SRC));
   // ① 시작화면: enterApp·세션이 있는 채로 연 첫 그림에서 켜고, paintTabs 끝에서 한 번 적용한다
@@ -469,7 +468,7 @@ test('입찰 현황판(dashboard.js)이 기대하는 root.prep 계약: popoverAc
 test('popConfirmHtml: 확인 줄 문구와 조사, 기관명 이스케이프', function () {
   const h = prep.popConfirmHtml('노원구청');
   assert.ok(h.indexOf('노원구청을 제안 대상으로 확정합니다.') > 0);
-  assert.ok(h.indexOf('[영업 추진 준비 › 대시보드]') > 0);
+  assert.ok(h.indexOf('[영업추진 준비 › 대시보드]') > 0);
   assert.ok(h.indexOf('data-pp-pop="go"') > 0 && h.indexOf('data-pp-pop="cancel"') > 0);
   assert.ok(prep.popConfirmHtml('한국도로공사').indexOf('한국도로공사를 제안') > 0);
   assert.strictEqual(prep.popConfirmHtml('<script>x</script>').indexOf('<script>'), -1);
@@ -696,7 +695,7 @@ test('시작 막힘 사유(start_blocked_reason): 단추 대신 안내 한 줄, 
     return caseOf(viewOf('CONFIRMED', { tasks: [], viewer: vw }));
   };
   const a = mk('NOT_GOAL_TARGET');
-  assert.ok(a.indexOf('올해 목표 기관이 아니어서 사전준비를 시작할 수 없습니다. 입찰 현황판에서 목표 기관으로 지정한 뒤 시작하세요.') > 0);
+  assert.ok(a.indexOf('올해 목표 기관이 아니어서 사전준비를 시작할 수 없습니다. 목표/관심 기관 설정에서 목표 기관으로 지정한 뒤 시작하세요.') > 0);
   assert.ok(a.indexOf('prep-start-open') < 0 && a.indexOf(prep.T.startOnlyOwner) < 0);
   const b = mk('GOAL_CHANGE_PENDING');
   assert.ok(b.indexOf('목표 기관 변경 결재가 진행 중이라 사전준비를 시작할 수 없습니다. 결재가 끝난 뒤 시작하세요.') > 0 && b.indexOf('prep-start-open') < 0);
@@ -739,9 +738,9 @@ test('담당자 지정 제출이 POST /bidcases/X/prep/start 로 나간다(base(
 });
 
 test('빈 상태 안내: 제안 확정은 입찰 현황판에서만 — 지역별 공고현황 안내 없음, 단추는 입찰 현황판으로', function () {
-  assert.ok(prep.T.emptyActive.indexOf('입찰 현황판에서') > 0 && prep.T.emptyActive.indexOf('지역별 공고현황') < 0);
+  assert.ok(prep.T.emptyActive.indexOf('목표/관심 기관 설정에서') > 0 && prep.T.emptyActive.indexOf('지역별 공고현황') < 0);
   assert.ok(prep.T.emptyActive.indexOf('[제안 사전준비]') > 0 && prep.T.emptyActive.indexOf('[제안 확정]') < 0 && /나타납니다\.$/.test(prep.T.emptyActive));
-  assert.strictEqual(prep.T.openMap, '입찰 현황판 열기');
+  assert.strictEqual(prep.T.openMap, '목표/관심 기관 설정 열기');
   assert.ok(!/openNavItem\('map'\)/.test(SRC), '지도로 가는 이동 코드가 없다');
 });
 

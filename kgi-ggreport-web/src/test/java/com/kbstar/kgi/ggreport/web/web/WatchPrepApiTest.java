@@ -206,14 +206,19 @@ public class WatchPrepApiTest {
     }
 
     @Test
-    public void W2_설정이_true여도_C3_전에는_꺼짐이고_setForTest_true만_켠다() throws Exception {
+    public void W2_스위치는_설정값을_따르고_setForTest가_우선한다() throws Exception {
         PrepWatchSwitch s = new PrepWatchSwitch(true);
-        assertFalse(s.isOn());
-        s.setForTest(Boolean.TRUE);
         assertTrue(s.isOn());
-        s.setForTest(null);
+        s.setForTest(Boolean.FALSE);
         assertFalse(s.isOn());
-        assertFalse(new PrepWatchSwitch(false).isOn());
+        s.setForTest(null);
+        assertTrue(s.isOn());
+        PrepWatchSwitch off = new PrepWatchSwitch(false);
+        assertFalse(off.isOn());
+        off.setForTest(Boolean.TRUE);
+        assertTrue(off.isOn());
+        off.setForTest(null);
+        assertFalse(off.isOn());
     }
 
     @Test
@@ -436,7 +441,7 @@ public class WatchPrepApiTest {
     }
 
     @Test
-    public void 설정_사본은_모두_관심_기관_제안_준비가_꺼져_있다() throws Exception {
+    public void 설정_사본은_out_local만_관심_기관_제안_준비가_켜져_있다() throws Exception {
         for (String env : new String[] {"prod", "stg", "dev", "local", "out-local"}) {
             File f = new File("config-envs/" + env + "/application.properties");   // surefire 작업 폴더 = kgi-ggreport-web
             assertTrue("설정 사본 없음: " + env, f.isFile());
@@ -444,7 +449,7 @@ public class WatchPrepApiTest {
             try (Reader r = new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8)) {
                 p.load(r);
             }
-            assertEquals(env, "false", String.valueOf(p.getProperty("ggreport.prep.watch.enabled")).trim());
+            assertEquals(env, "out-local".equals(env) ? "true" : "false", String.valueOf(p.getProperty("ggreport.prep.watch.enabled")).trim());
         }
     }
 }

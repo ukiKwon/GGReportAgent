@@ -17,40 +17,64 @@
      WHERE p.BID_CASE_ID = #{bidCaseId} AND p.ORIGIN_CD = 'GOAL'
   </select>
 
+  <!-- 092 — IT 전용 조회는 KIND_CD = 'IT' 만 본다(디자이너 DS 행은 옛 IT 화면·열람 판정에 섞이지 않는다). 종류 무관 조회는 …Any/…All 이름. -->
   <select id="selectActiveEmps" resultType="string" flushCache="true">
+    SELECT EMP_NO FROM BID_IT_ASSIGNMENT
+     WHERE BID_CASE_ID = #{bidCaseId} AND ACTIVE_YN = 1 AND KIND_CD = 'IT'
+     ORDER BY ASSIGNED_AT, EMP_NO
+  </select>
+
+  <select id="selectActiveEmpsAll" resultType="string" flushCache="true">
     SELECT EMP_NO FROM BID_IT_ASSIGNMENT
      WHERE BID_CASE_ID = #{bidCaseId} AND ACTIVE_YN = 1
      ORDER BY ASSIGNED_AT, EMP_NO
   </select>
 
+  <select id="selectActiveKind" resultType="string" flushCache="true">
+    SELECT KIND_CD FROM BID_IT_ASSIGNMENT
+     WHERE BID_CASE_ID = #{bidCaseId} AND EMP_NO = #{empNo} AND ACTIVE_YN = 1
+  </select>
+
+  <select id="selectAssignedBy" resultType="string" flushCache="true">
+    SELECT ASSIGNED_BY FROM BID_IT_ASSIGNMENT
+     WHERE BID_CASE_ID = #{bidCaseId} AND EMP_NO = #{empNo} AND ACTIVE_YN = 1
+  </select>
+
   <select id="selectActiveCasesOf" resultType="string" flushCache="true">
+    SELECT BID_CASE_ID FROM BID_IT_ASSIGNMENT
+     WHERE EMP_NO = #{empNo} AND ACTIVE_YN = 1 AND KIND_CD = 'IT'
+     ORDER BY BID_CASE_ID
+  </select>
+
+  <select id="selectActiveCasesOfAny" resultType="string" flushCache="true">
     SELECT BID_CASE_ID FROM BID_IT_ASSIGNMENT
      WHERE EMP_NO = #{empNo} AND ACTIVE_YN = 1
      ORDER BY BID_CASE_ID
   </select>
 
-  <!-- 내 건 목록(/me/it-cases)용 — 활성 배정이 있는 목표(GOAL) 건 번호. 상태·열람 근거는 서비스가 건마다 다시 판정한다. -->
+  <!-- 내 건 목록(/me/it-cases)용 — 활성 IT 배정이 있는 목표(GOAL) 건 번호. 상태·열람 근거는 서비스가 건마다 다시 판정한다. -->
   <select id="selectActiveGoalCaseIds" resultType="string" flushCache="true">
     SELECT DISTINCT a.BID_CASE_ID
       FROM BID_IT_ASSIGNMENT a
       JOIN BID_PREP p ON p.BID_CASE_ID = a.BID_CASE_ID AND p.ORIGIN_CD = 'GOAL'
-     WHERE a.ACTIVE_YN = 1
+     WHERE a.ACTIVE_YN = 1 AND a.KIND_CD = 'IT'
      ORDER BY a.BID_CASE_ID
   </select>
 
   <select id="selectAssignedAt" resultType="string" flushCache="true">
     SELECT ASSIGNED_AT FROM BID_IT_ASSIGNMENT
-     WHERE BID_CASE_ID = #{bidCaseId} AND EMP_NO = #{empNo} AND ACTIVE_YN = 1
+     WHERE BID_CASE_ID = #{bidCaseId} AND EMP_NO = #{empNo} AND ACTIVE_YN = 1 AND KIND_CD = 'IT'
   </select>
 
   <insert id="insertAssign">
-    INSERT INTO BID_IT_ASSIGNMENT (BID_CASE_ID, EMP_NO, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT)
-    VALUES (#{bidCaseId}, #{empNo}, 1, #{by}, #{now})
+    INSERT INTO BID_IT_ASSIGNMENT (BID_CASE_ID, EMP_NO, KIND_CD, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT, REQ_ID)
+    VALUES (#{bidCaseId}, #{empNo}, #{kindCd}, 1, #{by}, #{now}, #{reqId,jdbcType=BIGINT})
   </insert>
 
   <update id="reactivate">
     UPDATE BID_IT_ASSIGNMENT
-       SET ACTIVE_YN = 1, ASSIGNED_BY = #{by}, ASSIGNED_AT = #{now}, RELEASED_BY = NULL, RELEASED_AT = NULL
+       SET ACTIVE_YN = 1, KIND_CD = #{kindCd}, ASSIGNED_BY = #{by}, ASSIGNED_AT = #{now}, REQ_ID = #{reqId,jdbcType=BIGINT},
+           RELEASED_BY = NULL, RELEASED_AT = NULL
      WHERE BID_CASE_ID = #{bidCaseId} AND EMP_NO = #{empNo} AND ACTIVE_YN = 0
   </update>
 
@@ -62,9 +86,9 @@
 
   <insert id="insertLog">
     INSERT INTO BID_IT_ASSIGN_LOG (BID_CASE_ID, ACTION_CD, TARGET_EMP_NO, ACTOR_EMP_NO, EMP_VERIFIED,
-                                   SCREEN_ID, BUTTON_ID, UI_VALID, CAUSE_CD, LOGGED_AT)
+                                   SCREEN_ID, BUTTON_ID, UI_VALID, CAUSE_CD, REQ_ID, LOGGED_AT)
     VALUES (#{bidCaseId}, #{actionCd}, #{targetEmpNo}, #{actorEmpNo}, #{verified},
-            #{screenId}, #{buttonId}, #{uiValid}, #{causeCd}, #{now})
+            #{screenId}, #{buttonId}, #{uiValid}, #{causeCd}, #{reqId,jdbcType=BIGINT}, #{now})
   </insert>
 
   <select id="selectChecks" resultType="PrepBoardCheck" flushCache="true">
@@ -74,7 +98,29 @@
        AND c.REV_NO = (SELECT MAX(x.REV_NO) FROM BID_PREP_CHECK x WHERE x.BID_CASE_ID = c.BID_CASE_ID AND x.COL_CD = c.COL_CD)
   </select>
 
-  <select id="countDesignFinal" resultType="int" flushCache="true">
+  <select id="selectAssignedAtAny" resultType="string" flushCache="true">
+    SELECT ASSIGNED_AT FROM BID_IT_ASSIGNMENT
+     WHERE BID_CASE_ID = #{bidCaseId} AND EMP_NO = #{empNo} AND ACTIVE_YN = 1
+  </select>
+
+  <!-- 092 제안서 작업 공간 전용 — 허용 목록(IN)에 든 칸·단계만. 행위자 열은 읽지 않는다. -->
+  <select id="selectChecksOfCols" resultType="PrepBoardCheck" flushCache="true">
+    SELECT c.BID_CASE_ID, c.COL_CD, c.REV_NO, c.MARK_CD, c.MARK_DATE
+      FROM BID_PREP_CHECK c
+     WHERE c.BID_CASE_ID = #{bidCaseId}
+       AND c.COL_CD IN <foreach collection="cols" item="cd" open="(" separator="," close=")">#{cd}</foreach>
+       AND c.REV_NO = (SELECT MAX(x.REV_NO) FROM BID_PREP_CHECK x WHERE x.BID_CASE_ID = c.BID_CASE_ID AND x.COL_CD = c.COL_CD)
+  </select>
+
+  <select id="selectPlansOfSteps" resultType="PrepPlanDate" flushCache="true">
+    SELECT p.BID_CASE_ID, p.STEP_CD, p.REV_NO, p.KIND_CD, p.PLAN_DATE, p.DATE_TBD_YN
+      FROM BID_PREP_PLAN p
+     WHERE p.BID_CASE_ID = #{bidCaseId}
+       AND p.STEP_CD IN <foreach collection="steps" item="st" open="(" separator="," close=")">#{st}</foreach>
+       AND p.REV_NO = (SELECT MAX(x.REV_NO) FROM BID_PREP_PLAN x WHERE x.BID_CASE_ID = p.BID_CASE_ID AND x.STEP_CD = p.STEP_CD)
+  </select>
+
+  <select id="countDesignFinal"resultType="int" flushCache="true">
     SELECT COUNT(*) FROM TASKS
      WHERE BID_CASE_ID = #{bidCaseId} AND TEAM = #{team} AND STATUS = #{status}
   </select>

@@ -36,7 +36,6 @@ public final class Menus {
      */
     public static final List<MenuDefinition> MENUS = Collections.unmodifiableList(Arrays.asList(
             new MenuDefinition("map", "기관·입찰 현황", false),
-            new MenuDefinition("regions", "전국 지역별", false),
             new MenuDefinition("workflow", "제안서 진행 현황", true),
             new MenuDefinition("chat", "AI 대화", true),
             new MenuDefinition("knowledge", "지식 검색", true),
@@ -47,7 +46,7 @@ public final class Menus {
     public static final List<String> MENU_KEYS = menuKeys();
 
     /**
-     * 접근 이력 화면 이름 허용 목록(전체 이름, NEXT 70 F-2). 메뉴 키 8개 + 시스템 관리 보기 4개 + 하위 화면.
+     * 접근 이력 화면 이름 허용 목록(전체 이름, NEXT 70 F-2). 메뉴 키 7개 + 시스템 관리 보기 4개 + 하위 화면.
      * 프런트 nav.screenName 이 보내는 값과 맞춘다 — 새 화면 이름을 쓰면 여기도 더한다.
      */
     public static final List<String> SCREENS = screens();
@@ -76,7 +75,7 @@ public final class Menus {
     /**
      * 켜진 것만 적고 나머지는 꺼진 것으로 채운다.
      *
-     * <p>{@code map}·{@code regions} 는 누구나 본다 — 이 시스템의 기본 화면이다.
+     * <p>{@code map} 은 누구나 본다 — 이 시스템의 기본 화면이다.
      */
     private static Map<String, Boolean> row(String... on) {
         Map<String, Boolean> base = new LinkedHashMap<>();
@@ -84,7 +83,6 @@ public final class Menus {
             base.put(key, Boolean.FALSE);
         }
         base.put("map", Boolean.TRUE);
-        base.put("regions", Boolean.TRUE);
         for (String key : on) {
             base.put(key, Boolean.TRUE);
         }
@@ -105,15 +103,10 @@ public final class Menus {
         // 디자이너: 받은 것을 열어보고 작업물을 올린다. 워크플로 현황판은 필요 없다.
         out.put(Teams.DESIGNER_TEAM, row("chat", "knowledge", "tasks", "approvals"));
         // 영업부장: 전국 지도 · 결재함 · 대화 + 워크플로(2026-11-10 사용자 확정 — 참여결정 3단·게이트 승인 화면).
-        // 지역별은 보지 않는다 — 결재에 필요한 맥락은 결재함 카드
-        // 안에 통째로 실려 오고, 나머지는 켜고 싶으면 전산팀이 권한관리에서 켠다.
-        Map<String, Boolean> head = row("approvals", "chat", "workflow");
-        head.put("regions", Boolean.FALSE);
-        out.put(Teams.FINAL_APPROVER, head);
+        // 결재에 필요한 맥락은 결재함 카드 안에 통째로 실려 오고, 나머지는 켜고 싶으면 전산팀이 권한관리에서 켠다.
+        out.put(Teams.FINAL_APPROVER, row("approvals", "chat", "workflow"));
         // 임원(대표·본부장, 조직 개편 12-03): 결재하지 않고 보기만 한다(Q5) — 결재함 없이 대화·워크플로 현황. {@link #allRoles}·/menus 는 Teams.ROLES 만 돌아 응답 계약은 그대로다.
-        Map<String, Boolean> exec = row("chat", "workflow");
-        exec.put("regions", Boolean.FALSE);
-        out.put(Teams.EXEC_ROLE, exec);
+        out.put(Teams.EXEC_ROLE, row("chat", "workflow"));
         // 전산팀이 시스템 운영자를 겸한다(사용자 확정). 전산팀장도 관리자다(2026-11-15 사용자 답 ⓐ, NEXT 84) —
         // 단 이 기본 격자가 아니라 ROLE_MENUS 저장값(db 033)으로 켠다. 이 격자는 골든 04·05·server/menus.py 와 같아야 한다.
         out.get("전산팀").put(ADMIN_MENU, Boolean.TRUE);

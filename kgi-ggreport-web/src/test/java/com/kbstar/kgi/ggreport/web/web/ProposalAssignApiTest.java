@@ -1,0 +1,474 @@
+package com.kbstar.kgi.ggreport.web.web;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kbstar.kgi.ggreport.web.AppTest;
+import com.kbstar.kgi.ggreport.web.config.BidTargetSettings;
+import com.kbstar.kgi.ggreport.web.support.TestGoals;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.support.EncodedResource;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceUtils;
+import org.springframework.jdbc.datasource.init.ScriptUtils;
+import org.springframework.test.context.junit4.SpringRunner;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Transactional;
+
+import javax.sql.DataSource;
+import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+
+/**
+ * 092 제안서 담당자 배정(결재형)·구간 열람 요청 1단계 — 결재자 해석(전산팀원=전산팀장, 전산팀장=직속 상위 부장, 디자이너=영업팀장), 지정 결재자 본인만 승인,
+ * LEAD_SELF 즉시 반영, 건너뛰기, 반려·취소, 해제 연쇄, 퇴직 연쇄. 준비는 ItAssignApiTest 와 같다(L01 가상 시드, 스위치 켬, 건 A 진행 중).
+ * 등장인물: 김영업 3918264(담당 영업)·강팀장 5047192(영업팀장, 담당 아님, 디자이너·영업팀원의 팀장)·권전산 4482971(IT)·오전산 6295038(같은 팀 IT 팀장)·
+ * 조은우 8892046(다른 IT 팀장)·남전산 6731049(IT 부서 부장)·박디자이너 7130526·박영업 2674805(영업부장)·마스터 8203417(관리자).
+ * ⚠️ X-Emp-No 는 자기신고다 — 업무 규칙을 고정하는 시험이지 사칭 방지가 아니다.
+ */
+@RunWith(SpringRunner.class)
+@AppTest
+@Transactional
+public class ProposalAssignApiTest {
+
+    private static final String SALES = "3918264";
+    private static final String LEAD = "5047192";
+    private static final String HEAD = "2674805";
+    private static final String IT = "4482971";
+    private static final String IT_LEAD = "6295038";
+    private static final String IT_LEAD_OTHER = "8892046";
+    private static final String IT_HEAD = "6731049";
+    private static final String DESIGNER = "7130526";
+    private static final String ADMIN = "8203417";
+    private static final String INST = "nowon";
+
+    @Autowired private MockMvc mockMvc;
+    @Autowired private JdbcTemplate jdbc;
+    @Autowired private DataSource dataSource;
+    @Autowired private BidTargetSettings settings;
+    private final ObjectMapper om = new ObjectMapper();
+
+    private String bid;
+
+    @Before
+    public void 준비() throws Exception {
+        TestGoals.seedThisYear(jdbc, INST);
+        Connection c = DataSourceUtils.getConnection(dataSource);
+        try {
+            ScriptUtils.executeSqlScript(c, new EncodedResource(new ClassPathResource("db-local/oracle/L01_org_users.sql"), StandardCharsets.UTF_8));
+        } finally {
+            DataSourceUtils.releaseConnection(c, dataSource);
+        }
+        jdbc.update("UPDATE COMMON_CODE SET ENABLED = 1 WHERE CODE_GROUP = 'ORG_MODE' AND CODE = 'ENFORCE'");
+        flushCache();
+        MvcResult r = postJson("/preps", SALES, "{\"institution_id\":\"" + INST + "\"}");
+        assertEquals(r.getResponse().getContentAsString(), 201, r.getResponse().getStatus());
+        bid = json(r).path("bid_case_id").asText();
+        jdbc.update("UPDATE BID_PREP SET STATE_CD = 'IN_PROGRESS' WHERE BID_CASE_ID = ?", bid);
+        jdbc.update("INSERT INTO BID_ASSIGN_CASE (BID_CASE_ID, GROUP_VER, CREATED_BY, CREATED_AT, UPDATED_BY, UPDATED_AT) VALUES (?, 1, ?, ?, ?, ?)",
+                bid, SALES, "2026-12-04T00:00:00+09:00", SALES, "2026-12-04T00:00:00+09:00");
+        jdbc.update("INSERT INTO BID_ASSIGNMENT (BID_CASE_ID, EMP_NO, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT) VALUES (?, ?, 1, ?, ?)",
+                bid, SALES, SALES, "2026-12-04T00:00:00+09:00");
+        flushCache();
+    }
+
+    @After
+    public void 스위치_복원() {
+        settings.setApprovalSkip(false);
+    }
+
+    // ── 도우미 ───────────────────────────────────────────────────────
+
+    private void flushCache() throws Exception {
+        mockMvc.perform(post("/bidcases").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"institution_id\":\"dobong\"}").header("X-User-Id", "dave")).andReturn();
+    }
+
+    private JsonNode json(MvcResult r) throws Exception {
+        return om.readTree(r.getResponse().getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    private MvcResult postJson(String path, String emp, String body) throws Exception {
+        return mockMvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body).header("X-Emp-No", emp)).andReturn();
+    }
+
+    private MvcResult putJson(String path, String emp, String body) throws Exception {
+        return mockMvc.perform(put(path).contentType(MediaType.APPLICATION_JSON).content(body).header("X-Emp-No", emp)).andReturn();
+    }
+
+    private MvcResult deleteAs(String path, String emp) throws Exception {
+        return mockMvc.perform(delete(path).header("X-Emp-No", emp)).andReturn();
+    }
+
+    private MvcResult requestAssign(String actor, String target, String extra) throws Exception {
+        return postJson("/bidcases/" + bid + "/proposal-assignees/requests", actor,
+                "{\"emp_no\":\"" + target + "\"" + (extra == null ? "" : "," + extra) + "}");
+    }
+
+    private long created(MvcResult r) throws Exception {
+        assertEquals(r.getResponse().getContentAsString(), 201, r.getResponse().getStatus());
+        return json(r).path("req_id").asLong();
+    }
+
+    private MvcResult decide(long id, String emp, String decision) throws Exception {
+        return postJson("/approval-requests/" + id + "/decide", emp,
+                "{\"decision\":\"" + decision + "\",\"comment\":\"" + ("REJECT".equals(decision) ? "비밀사유" : "") + "\"}");
+    }
+
+    private int activeRows(String emp) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM BID_IT_ASSIGNMENT WHERE BID_CASE_ID = ? AND EMP_NO = ? AND ACTIVE_YN = 1",
+                Integer.class, bid, emp).intValue();
+    }
+
+    private String reqCol(long id, String col) {
+        return jdbc.queryForObject("SELECT " + col + " FROM BID_PROPOSAL_REQ WHERE REQ_ID = ?", String.class, id);
+    }
+
+    private void assignDone(String target, String approver) throws Exception {
+        long id = created(requestAssign(SALES, target, null));
+        assertEquals(200, decide(id, approver, "APPROVE").getResponse().getStatus());
+    }
+
+    // ── 배정 ─────────────────────────────────────────────────────────
+
+    @Test
+    public void 전산팀원은_그_팀_전산팀장이_결재하고_지정_결재자_밖은_403() throws Exception {
+        long id = created(requestAssign(SALES, IT, "\"reason\":\"급한 건\""));
+        assertEquals(IT_LEAD, reqCol(id, "APPROVER_EMP_NO"));
+        assertEquals("PENDING", reqCol(id, "STATUS_CD"));
+        assertEquals(0, activeRows(IT));
+        assertEquals(403, decide(id, IT_LEAD_OTHER, "APPROVE").getResponse().getStatus());
+        assertEquals(403, decide(id, HEAD, "APPROVE").getResponse().getStatus());
+        assertEquals(403, decide(id, SALES, "APPROVE").getResponse().getStatus());   // 요청자 본인
+        assertEquals(409, requestAssign(SALES, IT, null).getResponse().getStatus());   // PROPOSAL_REQ_PENDING
+        assertEquals(200, decide(id, IT_LEAD, "APPROVE").getResponse().getStatus());
+        assertEquals(1, activeRows(IT));
+        assertEquals("IT", jdbc.queryForObject("SELECT KIND_CD FROM BID_IT_ASSIGNMENT WHERE BID_CASE_ID = ? AND EMP_NO = ?", String.class, bid, IT));
+        assertEquals(Long.valueOf(id), jdbc.queryForObject("SELECT REQ_ID FROM BID_IT_ASSIGNMENT WHERE BID_CASE_ID = ? AND EMP_NO = ?", Long.class, bid, IT));
+        assertEquals("APPROVED", reqCol(id, "STATUS_CD"));
+        assertNull(reqCol(id, "OPEN_KEY"));
+        assertEquals(409, requestAssign(SALES, IT, null).getResponse().getStatus());   // ASSIGNED_ALREADY
+    }
+
+    @Test
+    public void 전산팀장_대상은_직속_상위_부장이_결재한다() throws Exception {
+        long id = created(requestAssign(SALES, IT_LEAD, null));
+        assertEquals(IT_HEAD, reqCol(id, "APPROVER_EMP_NO"));
+        assertEquals(403, decide(id, IT_LEAD_OTHER, "APPROVE").getResponse().getStatus());   // 다른 전산팀장(같은 직급)은 결재자가 아니다
+        assertEquals(200, decide(id, IT_HEAD, "APPROVE").getResponse().getStatus());
+        assertEquals(1, activeRows(IT_LEAD));
+    }
+
+    @Test
+    public void 디자이너는_소속_영업팀장이_결재하고_그_팀장이_요청하면_바로_반영된다() throws Exception {
+        long id = created(requestAssign(SALES, DESIGNER, null));
+        assertEquals(LEAD, reqCol(id, "APPROVER_EMP_NO"));
+        assertEquals(200, decide(id, LEAD, "APPROVE").getResponse().getStatus());
+        assertEquals("DS", jdbc.queryForObject("SELECT KIND_CD FROM BID_IT_ASSIGNMENT WHERE BID_CASE_ID = ? AND EMP_NO = ?", String.class, bid, DESIGNER));
+        assertEquals(200, deleteAs("/bidcases/" + bid + "/proposal-assignees/" + DESIGNER, SALES).getResponse().getStatus());
+        // 팀장 본인 요청 = LEAD_SELF(결재 행 없음), skip 이면 400
+        MvcResult skip = requestAssign(LEAD, DESIGNER, "\"skip_approval\":true");
+        assertEquals(400, skip.getResponse().getStatus());
+        MvcResult direct = requestAssign(LEAD, DESIGNER, null);
+        assertEquals(direct.getResponse().getContentAsString(), 201, direct.getResponse().getStatus());
+        assertEquals("DIRECT", json(direct).path("mode").asText());
+        assertEquals(1, activeRows(DESIGNER));
+        java.util.List<String> causes = jdbc.queryForList("SELECT CAUSE_CD FROM BID_IT_ASSIGN_LOG WHERE BID_CASE_ID = ? AND ACTION_CD = 'DS_ASSIGN' AND TARGET_EMP_NO = ? ORDER BY LOG_ID",
+                String.class, bid, DESIGNER);
+        assertEquals("LEAD_SELF", causes.get(causes.size() - 1));
+    }
+
+    @Test
+    public void 비개설_사람은_404_관심_건은_막힌다() throws Exception {
+        assertEquals(404, requestAssign(IT, IT, null).getResponse().getStatus());
+        assertEquals(404, requestAssign(HEAD, IT, null).getResponse().getStatus());
+        jdbc.update("UPDATE BID_PREP SET ORIGIN_CD = 'WATCH', ORIGIN_EMP_NO = ? WHERE BID_CASE_ID = ?", SALES, bid);
+        flushCache();
+        assertEquals(409, requestAssign(SALES, IT, null).getResponse().getStatus());   // ♥ 내부자 WATCH_APPROVAL_BLOCKED
+        assertEquals(404, requestAssign(IT, IT, null).getResponse().getStatus());
+    }
+
+    // ── 건너뛰기 ─────────────────────────────────────────────────────
+
+    @Test
+    public void 스위치_꺼짐이면_skip은_403_켜짐이면_자동_승인_쪽지_없음() throws Exception {
+        assertEquals(403, requestAssign(SALES, IT, "\"skip_approval\":true").getResponse().getStatus());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM BID_PROPOSAL_REQ", Integer.class).intValue());
+        settings.setApprovalSkip(true);
+        MvcResult r = requestAssign(SALES, IT, "\"skip_approval\":true");
+        assertEquals(r.getResponse().getContentAsString(), 201, r.getResponse().getStatus());
+        assertEquals("AUTO", json(r).path("mode").asText());
+        long id = json(r).path("req_id").asLong();
+        assertEquals(1, activeRows(IT));
+        assertEquals("DEMO_SKIP", reqCol(id, "CLOSE_CAUSE_CD"));
+        assertEquals(SALES, jdbc.queryForObject("SELECT ACTED_BY FROM APPROVAL_STEP WHERE REQ_ID = ?", String.class, id));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT IN (?, ?)", Integer.class, IT, IT_LEAD).intValue());
+        assertEquals(0, jdbc.queryForObject("SELECT EMP_VERIFIED FROM BID_IT_ASSIGN_LOG WHERE REQ_ID = ? AND ACTION_CD = 'IT_ASSIGN'", Integer.class, id).intValue());
+        assertTrue(json(r).path("request").path("auto_approved").asBoolean());
+    }
+
+    // ── 반려·취소 ────────────────────────────────────────────────────
+
+    @Test
+    public void 반려하면_열린_키가_풀려_다시_요청되고_쪽지에_사유가_없다() throws Exception {
+        long id = created(requestAssign(SALES, IT, null));
+        assertEquals(200, decide(id, IT_LEAD, "REJECT").getResponse().getStatus());
+        assertEquals("REJECTED", reqCol(id, "STATUS_CD"));
+        assertNull(reqCol(id, "OPEN_KEY"));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM NOTIFICATIONS WHERE CONTENT LIKE '%비밀사유%'", Integer.class).intValue());
+        long id2 = created(requestAssign(SALES, IT, null));
+        MvcResult c = postJson("/approval-requests/" + id2 + "/cancel", SALES, "{}");
+        assertEquals(c.getResponse().getContentAsString(), 200, c.getResponse().getStatus());
+        assertEquals("CANCELLED", reqCol(id2, "STATUS_CD"));
+        assertNull(reqCol(id2, "OPEN_KEY"));
+        assertEquals(403, postJson("/approval-requests/" + id2 + "/cancel", ADMIN, "{}").getResponse().getStatus());
+    }
+
+    // ── 해제·열람 요청 연쇄 ──────────────────────────────────────────
+
+    @Test
+    public void 열람_요청_허가는_배정_해제와_함께_거둬진다() throws Exception {
+        assignDone(IT, IT_LEAD);
+        MvcResult v = postJson("/bidcases/" + bid + "/view-requests", IT, "{\"section_cd\":\"PREP\"}");
+        long vid = created(v);
+        assertEquals(LEAD, reqCol(vid, "APPROVER_EMP_NO"));
+        assertEquals(409, postJson("/bidcases/" + bid + "/view-requests", IT, "{\"section_cd\":\"PREP\"}").getResponse().getStatus());
+        assertEquals(400, postJson("/bidcases/" + bid + "/view-requests", IT, "{\"section_cd\":\"X\"}").getResponse().getStatus());
+        assertEquals(404, postJson("/bidcases/" + bid + "/view-requests", IT_LEAD_OTHER, "{\"section_cd\":\"PREP\"}").getResponse().getStatus());
+        assertEquals(403, decide(vid, SALES, "APPROVE").getResponse().getStatus());
+        assertEquals(200, decide(vid, LEAD, "APPROVE").getResponse().getStatus());
+        assertEquals("APPROVED", reqCol(vid, "STATUS_CD"));
+        long after = created(postJson("/bidcases/" + bid + "/view-requests", IT, "{\"section_cd\":\"AFTER\"}"));
+        // 대상의 현재 팀장(전산팀장 오전산)도 해제할 수 있다 — 개설 팀이 아닌 결재자
+        assertEquals(200, deleteAs("/bidcases/" + bid + "/proposal-assignees/" + IT, IT_LEAD).getResponse().getStatus());
+        assertEquals("REVOKED", reqCol(vid, "STATUS_CD"));
+        assertNull(reqCol(vid, "OPEN_KEY"));
+        assertEquals("CANCELLED", reqCol(after, "STATUS_CD"));
+        assertEquals("ASSIGN_GONE", reqCol(after, "CLOSE_CAUSE_CD"));
+        assertEquals("TARGET_LEAD", jdbc.queryForObject("SELECT CAUSE_CD FROM BID_IT_ASSIGN_LOG WHERE BID_CASE_ID = ? AND ACTION_CD = 'IT_RELEASE'", String.class, bid));
+        assertEquals(404, postJson("/bidcases/" + bid + "/view-requests", IT, "{\"section_cd\":\"PREP\"}").getResponse().getStatus());
+    }
+
+    @Test
+    public void 결재자가_퇴직하면_진행_중_요청이_취소된다() throws Exception {
+        long id = created(requestAssign(SALES, IT, null));
+        assertEquals(200, putJson("/sysadmin/users/" + IT_LEAD + "/status", ADMIN, "{\"status\":\"RETIRED\"}").getResponse().getStatus());
+        assertEquals("CANCELLED", reqCol(id, "STATUS_CD"));
+        assertEquals("APPROVER_GONE", reqCol(id, "CLOSE_CAUSE_CD"));
+        assertEquals("CANCELLED", jdbc.queryForObject("SELECT STATUS FROM APPROVAL_REQUEST WHERE REQ_ID = ?", String.class, id));
+    }
+
+    @Test
+    public void 감사와_쪽지_제목에_사번과_사유가_없다() throws Exception {
+        long id = created(requestAssign(SALES, IT, "\"reason\":\"비밀사유\""));
+        String title = jdbc.queryForObject("SELECT TITLE FROM APPROVAL_REQUEST WHERE REQ_ID = ?", String.class, id);
+        assertFalse(title.contains(IT) || title.contains("비밀사유"));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM NOTIFICATIONS WHERE CONTENT LIKE '%비밀사유%' OR CONTENT LIKE ?", Integer.class, "%" + IT + "%").intValue());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM BID_PROPOSAL_REQ WHERE OPEN_KEY LIKE '%비밀사유%'", Integer.class).intValue());
+    }
+
+    // ── 2단계: 읽기 API (access · proposal-workspace · me/proposal-cases) ──
+
+    /** null 값이 JSON null 로 오든 키가 생략되든(서버의 null 직렬화 설정에 따라) 같게 본다. */
+    private static boolean nullish(JsonNode n) {
+        return n == null || n.isNull() || n.isMissingNode();
+    }
+
+    private MvcResult getAs(String path, String emp) throws Exception {
+        return mockMvc.perform(get(path).header("X-Emp-No", emp)).andReturn();
+    }
+
+    @Test
+    public void access_배정된_전산팀원은_제안서_WRITE_나머지_NONE_담당_영업은_전부_WRITE() throws Exception {
+        assignDone(IT, IT_LEAD);
+        MvcResult r = getAs("/bidcases/" + bid + "/access", IT);
+        assertEquals(r.getResponse().getContentAsString(), 200, r.getResponse().getStatus());
+        JsonNode a = json(r).path("access");
+        assertEquals(bid, json(r).path("bid_case_id").asText());
+        assertEquals("PROPOSAL_ASSIGNEE", a.path("basis").asText());
+        assertEquals("NONE", a.path("sections").path("prep").asText());
+        assertEquals("WRITE", a.path("sections").path("proposal").asText());
+        assertEquals("NONE", a.path("sections").path("after").asText());
+        assertEquals("NONE", a.path("view_requests").path("prep").path("status").asText());
+        assertTrue(a.path("view_requests").path("prep").path("can_request").asBoolean());
+        assertTrue(a.path("view_requests").path("prep").path("approver_name").isTextual());   // 결재자 = 그 건 영업팀장(이름만, 사번 없음)
+        assertFalse(a.path("proposal_assign").path("enabled").asBoolean());   // 전산팀원은 개설 팀이 아니다
+        assertEquals("NOT_OPENING_TEAM", a.path("proposal_assign").path("reason").asText());
+
+        JsonNode s = json(getAs("/bidcases/" + bid + "/access", SALES)).path("access");
+        assertEquals("SALES_ASSIGNEE", s.path("basis").asText());
+        assertEquals("WRITE", s.path("sections").path("prep").asText());
+        assertEquals("WRITE", s.path("sections").path("after").asText());
+        assertTrue(nullish(s.path("view_requests")));
+        assertTrue(s.path("proposal_assign").path("enabled").asBoolean());
+        assertTrue(nullish(s.path("proposal_assign").path("reason")));
+
+        assertEquals(404, getAs("/bidcases/" + bid + "/access", IT_LEAD_OTHER).getResponse().getStatus());   // 관계없는 사람
+        assertEquals(404, getAs("/bidcases/NO-SUCH-CASE/access", SALES).getResponse().getStatus());
+    }
+
+    @Test
+    public void access_관심_건은_내부자만_200이고_배정은_WATCH_CASE로_막힌다() throws Exception {
+        jdbc.update("UPDATE BID_PREP SET ORIGIN_CD = 'WATCH', ORIGIN_EMP_NO = ? WHERE BID_CASE_ID = ?", SALES, bid);
+        flushCache();
+        MvcResult r = getAs("/bidcases/" + bid + "/access", SALES);
+        assertEquals(r.getResponse().getContentAsString(), 200, r.getResponse().getStatus());
+        JsonNode pa = json(r).path("access").path("proposal_assign");
+        assertFalse(pa.path("enabled").asBoolean());
+        assertEquals("WATCH_CASE", pa.path("reason").asText());
+        assertEquals(404, getAs("/bidcases/" + bid + "/access", IT_LEAD_OTHER).getResponse().getStatus());
+        assertEquals(404, getAs("/bidcases/" + bid + "/access", LEAD).getResponse().getStatus());   // 관심 건은 영업팀장도 ♥ 내부자가 아니면 404
+    }
+
+    @Test
+    public void access_영업부장은_세_구간_모두_READ() throws Exception {
+        MvcResult r = getAs("/bidcases/" + bid + "/access", HEAD);
+        assertEquals(r.getResponse().getContentAsString(), 200, r.getResponse().getStatus());
+        JsonNode sec = json(r).path("access").path("sections");
+        assertEquals("READ", sec.path("prep").asText());
+        assertEquals("READ", sec.path("proposal").asText());
+        assertEquals("READ", sec.path("after").asText());
+        assertTrue(nullish(json(r).path("access").path("view_requests")));
+        assertFalse(json(r).path("access").path("proposal_assign").path("enabled").asBoolean());
+    }
+
+    @Test
+    public void workspace_제안서_구간만_오고_NONE_구간_키는_아예_없다() throws Exception {
+        assignDone(IT, IT_LEAD);
+        MvcResult r = getAs("/bidcases/" + bid + "/proposal-workspace", IT);
+        assertEquals(r.getResponse().getContentAsString(), 200, r.getResponse().getStatus());
+        JsonNode w = json(r);
+        assertFalse(w.has("prep"));
+        assertFalse(w.has("after"));
+        assertTrue(w.has("proposal"));
+        assertEquals("PROPOSAL", w.path("proposal").path("section_cd").asText());
+        String body = r.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        for (String forbidden : new String[]{"FIN_COMMITTEE", "BIZ_COMMITTEE", "BOARD_AUDIT", "NOTICE_CHECK", "RESULT", "PRIORITY_NEGO", "CEREMONY", "AFTER_CARE"}) {
+            assertFalse(forbidden, body.contains(forbidden));
+        }
+        boolean presentDocWritable = false, monitorWritable = true;
+        for (JsonNode c : w.path("proposal").path("cells")) {
+            if ("PRESENT_DOC".equals(c.path("col_cd").asText())) {
+                presentDocWritable = c.path("writable").asBoolean();
+            }
+            if ("SUBMIT_MONITOR".equals(c.path("col_cd").asText())) {
+                monitorWritable = c.path("writable").asBoolean();
+            }
+        }
+        assertTrue(presentDocWritable);
+        assertFalse(monitorWritable);
+        assertTrue(w.path("proposal").path("plans").isArray());
+        // 사번·행위자 이름 열은 싣지 않는다
+        assertFalse(body.contains(IT) || body.contains(SALES));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID = ? AND ACTION_CD = 'PW_VIEW' AND OUTCOME = 'OK'",
+                Integer.class, bid).intValue());
+        // 제안서 담당자가 아니면 404 — 담당 영업·관계없는 사람 모두
+        assertEquals(404, getAs("/bidcases/" + bid + "/proposal-workspace", SALES).getResponse().getStatus());
+        assertEquals(404, getAs("/bidcases/" + bid + "/proposal-workspace", IT_LEAD_OTHER).getResponse().getStatus());
+    }
+
+    @Test
+    public void workspace_허가받은_구간의_칸만_더해진다() throws Exception {
+        assignDone(IT, IT_LEAD);
+        // 1구간(PREP) — 영업팀장 승인으로 허가
+        long vid = created(postJson("/bidcases/" + bid + "/view-requests", IT, "{\"section_cd\":\"PREP\"}"));
+        JsonNode pending = json(getAs("/bidcases/" + bid + "/access", IT)).path("access").path("view_requests").path("prep");
+        assertEquals("PENDING", pending.path("status").asText());
+        assertEquals(vid, pending.path("req_id").asLong());
+        assertFalse(pending.path("can_request").asBoolean());
+        assertEquals(200, decide(vid, LEAD, "APPROVE").getResponse().getStatus());
+        JsonNode w = json(getAs("/bidcases/" + bid + "/proposal-workspace", IT));
+        assertTrue(w.has("prep"));
+        assertFalse(w.has("after"));
+        assertEquals("PREP", w.path("prep").path("section_cd").asText());
+        assertFalse(w.path("prep").has("plans"));
+        assertEquals("READ", w.path("access").path("sections").path("prep").asText());
+        assertEquals("NONE", w.path("access").path("sections").path("after").asText());
+        assertEquals("APPROVED", w.path("access").path("view_requests").path("prep").path("status").asText());
+        // 3구간(AFTER) — 시연 건너뛰기(켜짐)로 허가
+        settings.setApprovalSkip(true);
+        MvcResult skip = postJson("/bidcases/" + bid + "/view-requests", IT, "{\"section_cd\":\"AFTER\",\"skip_approval\":true}");
+        assertEquals(skip.getResponse().getContentAsString(), 201, skip.getResponse().getStatus());
+        JsonNode w2 = json(getAs("/bidcases/" + bid + "/proposal-workspace", IT));
+        assertTrue(w2.has("prep"));
+        assertTrue(w2.has("after"));
+        assertEquals("AFTER", w2.path("after").path("section_cd").asText());
+        assertEquals("READ", w2.path("access").path("sections").path("after").asText());
+        // 배정을 풀면 허가도 거둬져 404
+        assertEquals(200, deleteAs("/bidcases/" + bid + "/proposal-assignees/" + IT, SALES).getResponse().getStatus());
+        assertEquals(404, getAs("/bidcases/" + bid + "/proposal-workspace", IT).getResponse().getStatus());
+    }
+
+    @Test
+    public void 내_제안서_담당_건_목록은_담당자만_채워진다() throws Exception {
+        assertEquals(0, json(getAs("/me/proposal-cases", IT)).path("items").size());
+        assignDone(IT, IT_LEAD);
+        MvcResult r = getAs("/me/proposal-cases", IT);
+        assertEquals(r.getResponse().getContentAsString(), 200, r.getResponse().getStatus());
+        JsonNode items = json(r).path("items");
+        assertEquals(1, items.size());
+        assertEquals(bid, items.get(0).path("bid_case_id").asText());
+        assertEquals("IT", items.get(0).path("kind_cd").asText());
+        assertEquals("GOAL", items.get(0).path("origin_cd").asText());
+        assertTrue(items.get(0).path("institution_name").isTextual());
+        assertEquals(INST, items.get(0).path("institution_id").asText());
+        assertTrue(items.get(0).has("proposal_due_date") || nullish(items.get(0).path("proposal_due_date")));   // 공고 마감일이 없으면 null(키 생략 가능)
+        assertEquals("WRITE", items.get(0).path("access").path("sections").path("proposal").asText());
+        assertEquals("NONE", items.get(0).path("access").path("sections").path("prep").asText());
+        assertEquals(0, json(getAs("/me/proposal-cases", SALES)).path("items").size());
+        assertEquals(200, getAs("/me/it-cases", IT).getResponse().getStatus());   // 기존 끝점은 그대로
+    }
+
+    @Test
+    public void 배정_현황은_pending에_사번과_can_release를_싣고_assignees에도_can_release를_싣는다() throws Exception {
+        assignDone(IT, IT_LEAD);
+        long id = created(requestAssign(SALES, DESIGNER, null));
+        MvcResult r = getAs("/bidcases/" + bid + "/proposal-assignees", SALES);
+        assertEquals(r.getResponse().getContentAsString(), 200, r.getResponse().getStatus());
+        JsonNode j = json(r);
+        assertEquals(1, j.path("assignees").size());
+        assertEquals(IT, j.path("assignees").get(0).path("emp_no").asText());
+        assertTrue(j.path("assignees").get(0).path("can_release").asBoolean());   // 개설 팀
+        assertEquals(1, j.path("pending").size());
+        assertEquals(id, j.path("pending").get(0).path("req_id").asLong());
+        assertEquals(DESIGNER, j.path("pending").get(0).path("emp_no").asText());
+        assertTrue(j.path("pending").get(0).path("can_release").asBoolean());   // 요청자 본인
+        // 요청자가 아닌 사람은 요청 취소 불가, 개설 팀이 아니면 해제 불가(대표·부장 읽기 범위가 열려 있을 때만 200)
+        MvcResult h = getAs("/bidcases/" + bid + "/proposal-assignees", HEAD);
+        if (h.getResponse().getStatus() == 200) {
+            assertFalse(json(h).path("assignees").get(0).path("can_release").asBoolean());
+            assertFalse(json(h).path("pending").get(0).path("can_release").asBoolean());
+        }
+        // 접근 이력 DETAIL 에는 사번이 없다
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM ACCESS_LOG WHERE DETAIL LIKE ?", Integer.class, "%" + DESIGNER + "%").intValue());
+    }
+
+    @Test
+    public void secOf는_PrepSteps_순서로_구간을_가른다() {
+        org.junit.Assert.assertEquals(com.kbstar.kgi.ggreport.web.service.ProposalAccess.Sec.PREP, com.kbstar.kgi.ggreport.web.service.ProposalAccess.secOf("BOARD_AUDIT"));
+        org.junit.Assert.assertEquals(com.kbstar.kgi.ggreport.web.service.ProposalAccess.Sec.PREP, com.kbstar.kgi.ggreport.web.service.ProposalAccess.secOf("RATE_PRE"));
+        org.junit.Assert.assertEquals(com.kbstar.kgi.ggreport.web.service.ProposalAccess.Sec.PROPOSAL, com.kbstar.kgi.ggreport.web.service.ProposalAccess.secOf("PROPOSAL"));
+        org.junit.Assert.assertEquals(com.kbstar.kgi.ggreport.web.service.ProposalAccess.Sec.PROPOSAL, com.kbstar.kgi.ggreport.web.service.ProposalAccess.secOf("SUBMIT_MONITOR"));
+        org.junit.Assert.assertEquals(com.kbstar.kgi.ggreport.web.service.ProposalAccess.Sec.PROPOSAL, com.kbstar.kgi.ggreport.web.service.ProposalAccess.secOf("PROPOSAL_SUBMIT"));
+        org.junit.Assert.assertEquals(com.kbstar.kgi.ggreport.web.service.ProposalAccess.Sec.PROPOSAL, com.kbstar.kgi.ggreport.web.service.ProposalAccess.secOf("PT"));
+        org.junit.Assert.assertEquals(com.kbstar.kgi.ggreport.web.service.ProposalAccess.Sec.AFTER, com.kbstar.kgi.ggreport.web.service.ProposalAccess.secOf("RESULT"));
+        org.junit.Assert.assertEquals(com.kbstar.kgi.ggreport.web.service.ProposalAccess.Sec.AFTER, com.kbstar.kgi.ggreport.web.service.ProposalAccess.secOf("RATE_APPROVAL"));
+        assertNull(com.kbstar.kgi.ggreport.web.service.ProposalAccess.secOf("NOPE"));
+        assertNull(com.kbstar.kgi.ggreport.web.service.ProposalAccess.secOf(null));
+    }
+}

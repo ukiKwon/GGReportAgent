@@ -89,6 +89,10 @@ public class MenuOrderMergeTest {
         assertNotNull(c.group("relate"));
         assertNull(c.group("sys"));
         assertNull(c.group("plan"));
+        assertNull(c.group("scan.inst"));   // 12-06 없어진 묶음
+        assertNotNull(c.group("plan.relate"));
+        assertEquals("soon:이사회 자료", c.group("plan.relate").getDefaultIds().get(0));
+        assertEquals(2, c.group("scan.notice").getDefaultIds().size());
         assertEquals("soon:협약 성과 관리", c.group("relate").getDefaultIds().get(0));
         assertTrue(c.group("relate").isImpl("soon:협약 성과 관리"));
         assertFalse(c.group("relate").isImpl("soon:협약 이력"));

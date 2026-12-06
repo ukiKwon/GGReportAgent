@@ -25,11 +25,6 @@ test('toggleWatch: 추가/제거 토글 + 순서 유지', () => {
   assert.deepStrictEqual(store.toggleWatch('11'), ['41']); // 재토글 제거
   assert.strictEqual(store.isWatched('41'), true);
 });
-test('reorderWatch: 자리 이동', () => {
-  freshLS();
-  store.toggleWatch('11'); store.toggleWatch('41'); store.toggleWatch('28');
-  assert.deepStrictEqual(store.reorderWatch(2, 0), ['28','11','41']);
-});
 test('applyEdits: 이름 매칭 병합', () => {
   freshLS();
   store.setEdit('X구청', { contractEnd:'2027-05-01' });

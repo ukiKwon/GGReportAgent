@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const nav = require('../js/nav.js');
 
-const ALL_ON = { map: true, regions: true, workflow: true, tasks: true, chat: true, knowledge: true, approvals: true, admin: true };
+const ALL_ON = { map: true, workflow: true, tasks: true, chat: true, knowledge: true, approvals: true, admin: true };
 function sub(built, cat, s) {
   const c = built.filter(function (x) { return x.id === cat; })[0];
   return c ? c.items.filter(function (i) { return (i.sub || '') === s; }).map(function (i) { return i.id; }) : [];
@@ -13,11 +13,12 @@ function allIds(built) { const o = []; built.forEach(function (c) { c.items.forE
 
 test('applyOrder: 서버 순서를 따른다 — 그 소제목 안에서만, 소제목·대분류·showSubs 불변, 입력 불변', function () {
   const built = nav.build(ALL_ON, { role: '전산팀' });   // 공고 자동 수집까지 보인다
-  assert.deepStrictEqual(sub(built, 'scan', '입찰 공고'), ['soon:입찰 공고 현황', 'map', 'soon:공고 자동 수집']);
+  assert.deepStrictEqual(sub(built, 'scan', '입찰 공고'), ['soon:입찰 공고 현황', 'soon:공고 자동 수집']);
   const snap = JSON.stringify(built);
-  const out = nav.applyOrder(built, [{ group_id: 'scan.notice', item_ids: ['map', 'soon:입찰 공고 현황', 'soon:공고 자동 수집'] }]);
-  assert.deepStrictEqual(sub(out, 'scan', '입찰 공고'), ['map', 'soon:입찰 공고 현황', 'soon:공고 자동 수집']);
-  assert.deepStrictEqual(sub(out, 'scan', '기관'), sub(built, 'scan', '기관'));
+  const out = nav.applyOrder(built, [{ group_id: 'scan.notice', item_ids: ['soon:공고 자동 수집', 'soon:입찰 공고 현황'] }]);
+  assert.deepStrictEqual(sub(out, 'scan', '입찰 공고'), ['soon:공고 자동 수집', 'soon:입찰 공고 현황']);
+  assert.deepStrictEqual(sub(out, 'scan', '기관 선정'), sub(built, 'scan', '기관 선정'));
+  assert.deepStrictEqual(sub(out, 'scan', '보유 현황'), ['map']);
   assert.deepStrictEqual(out.map(function (c) { return c.id + ':' + c.showSubs; }), built.map(function (c) { return c.id + ':' + c.showSubs; }));
   assert.deepStrictEqual(out.map(function (c) { return c.items.map(function (i) { return i.sub; }); }),
     built.map(function (c) { return c.items.map(function (i) { return i.sub; }); }));   // 소제목 자리 배열이 그대로
@@ -25,26 +26,29 @@ test('applyOrder: 서버 순서를 따른다 — 그 소제목 안에서만, 소
 });
 
 test('applyOrder: 서버 순서에 없는 항목은 코드 기본 자리에 남는다', function () {
-  const built = nav.build(ALL_ON, { role: '전산팀' });
-  const out = nav.applyOrder(built, [{ group_id: 'scan.notice', item_ids: ['soon:공고 자동 수집', 'soon:입찰 공고 현황'] }]);   // map 누락
-  assert.deepStrictEqual(sub(out, 'scan', '입찰 공고'), ['soon:공고 자동 수집', 'map', 'soon:입찰 공고 현황']);
+  const built = nav.build(ALL_ON, { role: '영업팀' });
+  assert.deepStrictEqual(sub(built, 'relate', ''), ['soon:협약 성과 관리', 'soon:입찰 결과 등록', 'soon:협약 이력']);
+  const out = nav.applyOrder(built, [{ group_id: 'relate', item_ids: ['soon:협약 이력', 'soon:협약 성과 관리'] }]);   // 입찰 결과 등록 누락
+  assert.deepStrictEqual(sub(out, 'relate', ''), ['soon:협약 이력', 'soon:입찰 결과 등록', 'soon:협약 성과 관리']);   // 누락 항목은 제 자리(가운데)에 남는다
 });
 
 test('applyOrder: 안 보이는 항목은 서버 순서에 있어도 나타나지 않고, 보이고 숨기는 판정은 그대로다', function () {
   const built = nav.build(ALL_ON, { role: '영업팀장' });   // 공고 자동 수집은 전산팀만
-  const out = nav.applyOrder(built, [{ group_id: 'scan.notice', item_ids: ['soon:공고 자동 수집', 'map', 'soon:입찰 공고 현황'] }]);
-  assert.deepStrictEqual(sub(out, 'scan', '입찰 공고'), ['map', 'soon:입찰 공고 현황']);
+  const out = nav.applyOrder(built, [{ group_id: 'scan.notice', item_ids: ['soon:공고 자동 수집', 'soon:입찰 공고 현황'] }]);
+  assert.deepStrictEqual(sub(out, 'scan', '입찰 공고'), ['soon:입찰 공고 현황']);
   assert.deepStrictEqual(allIds(out).sort(), allIds(built).sort());
 });
 
 test('applyOrder: 다른 묶음의 id·중복·문자열 아닌 값·모르는 묶음·시스템 관리는 무시한다', function () {
   const built = nav.build(ALL_ON, { role: '전산팀' });
   const out = nav.applyOrder(built, [
-    { group_id: 'scan.inst', item_ids: ['map', 'regions', 'soon:기관 사업계획'] },   // map 은 다른 소제목 — 건드리지 않는다
-    { group_id: 'scan.notice', item_ids: ['map', 'map', 5, null, 'soon:입찰 공고 현황'] },
+    { group_id: 'scan.inst', item_ids: ['map', 'soon:기관 사업계획'] },   // 없어진 묶음(12-06) — 무시한다
+    { group_id: 'scan.notice', item_ids: ['map', 'map', 5, null, 'soon:공고 자동 수집', 'soon:입찰 공고 현황'] },   // map 은 다른 소제목 — 건드리지 않는다
     { group_id: 'sys', item_ids: ['admin:menus', 'admin:users'] },
     { group_id: 'nope', item_ids: ['x'] }]);
-  assert.deepStrictEqual(sub(out, 'scan', '기관'), ['regions', 'soon:기관 사업계획']);   // 두 항목이 서로 자리를 맞바꾼다(기본: 기관 사업계획, regions)
+  assert.deepStrictEqual(sub(out, 'scan', '입찰 공고'), ['soon:공고 자동 수집', 'soon:입찰 공고 현황']);   // 두 항목이 서로 자리를 맞바꾼다
+  assert.deepStrictEqual(sub(out, 'scan', '보유 현황'), ['map']);
+  assert.deepStrictEqual(sub(out, 'plan', '연관 업무'), sub(built, 'plan', '연관 업무'));   // plan.relate 묶음은 보내지 않았으니 그대로
   assert.deepStrictEqual(allIds(out).sort(), allIds(built).sort());
   assert.deepStrictEqual(out.filter(function (c) { return c.id === 'sys'; })[0].items, built.filter(function (c) { return c.id === 'sys'; })[0].items);
 });

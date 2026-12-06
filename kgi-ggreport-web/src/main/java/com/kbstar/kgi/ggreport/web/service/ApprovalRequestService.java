@@ -11,6 +11,7 @@ import com.kbstar.kgi.ggreport.web.dto.ApprovalIn;
 import com.kbstar.kgi.ggreport.web.dto.BoardMaterialIn;
 import com.kbstar.kgi.ggreport.web.dto.MenuDefinition;
 import com.kbstar.kgi.ggreport.web.dto.PrepIn;
+import com.kbstar.kgi.ggreport.web.dto.ProposalReqIn;
 import com.kbstar.kgi.ggreport.web.dto.SysAdminIn;
 import com.kbstar.kgi.ggreport.web.dto.TargetChangeIn;
 import com.kbstar.kgi.ggreport.web.mapper.ApprovalRequestMapper;
@@ -70,6 +71,7 @@ public class ApprovalRequestService {
     private final TargetChangeService targetChanges;
     private final OrgScope org;   // 조직 개편 U2 — 결재선 끝(Q5)·부장 범위(headCovers)
     private final WatchGate watch;   // 140 C2 D3 — 관심 기관 건은 결재를 올리지 않는다(409 WATCH_APPROVAL_BLOCKED)
+    private final ProposalAssignService proposals;   // 092 — 제안서 담당자 배정·구간 열람 요청(동의형 CONSENT 유형)
 
     /** 쪽지 종류 — 결재자에게 가는 알림 / 상신자에게 가는 결과. 쪽지함이 둘 다 결재함으로 이어 준다. */
     public static final String KIND_ALERT = "결재알림";
@@ -82,7 +84,8 @@ public class ApprovalRequestService {
                                   PermChangeLogMapper changeLog, NotificationCommandService notes,
                                   BidAssignmentService assignments, BoardMaterialService materials,
                                   PrepService prep, PrepAudit prepAudit, TargetChangeService targetChanges,
-                                  OrgScope org, WatchGate watch) {
+                                  OrgScope org, WatchGate watch, ProposalAssignService proposals) {
+        this.proposals = proposals;
         this.watch = watch;
         this.org = org;
         this.targetChanges = targetChanges;
@@ -299,6 +302,75 @@ public class ApprovalRequestService {
         return out;
     }
 
+    /**
+     * 제안서 담당자 배정 요청(092, PROPOSAL_ASSIGN) — 개설 팀이 전산팀원·전산팀장·디자이너를 붙인다. ⚠️ 첫 DB 문장 = 건 행 잠금(lockCase).
+     * 결재자는 서버가 정한다(본문의 결재자는 받지 않는다 — {@link ProposalAccess#targetLead}). 요청자 = 결재자(대상의 팀장)면 결재 없이 즉시 반영(mode=DIRECT, LEAD_SELF),
+     * skip_approval + 스위치 켜짐이면 시연 자동 승인(mode=AUTO, 처리자 = 요청자, 쪽지 없음), 그 밖은 결재 요청(mode=APPROVAL).
+     */
+    @Transactional
+    public Map<String, Object> submitProposalAssign(String bidCaseId, ProposalReqIn in, Actor actor, BoardUiIds.Ui ui) {
+        boolean skip = in != null && Boolean.TRUE.equals(in.getSkipApproval());
+        if (skip) proposals.requireSkipOn();   // 설정만 보는 검사(DB 문장 아님) → 첫 DB 문장은 여전히 아래 잠금
+        String state = proposals.lockCase(bidCaseId);
+        SysUser me = callers.require(actor);
+        ProposalAssignService.Plan plan = proposals.planAssign(me, bidCaseId, state, in, skip);
+        if (plan.isDirect()) {
+            proposals.applyDirect(plan, me, actor, ui);
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("mode", "DIRECT");
+            out.put("bid_case_id", bidCaseId);
+            out.put("req_id", null);
+            return out;
+        }
+        return submitConsent(plan, me, actor, ui, skip);
+    }
+
+    /**
+     * 구간 열람 요청(092, CASE_VIEW) — 그 건 활성 제안서 담당자 본인이 구간(PREP·AFTER)별로 영업팀장에게 요청한다. 결재자 = 그 건 영업팀장(서버가 정한다).
+     * 건너뛰기는 배정과 같은 스위치(사용자 12-07)로 허용한다. 승인 = 그 구간 읽기 허가(감사 VIEW_GRANT).
+     */
+    @Transactional
+    public Map<String, Object> submitCaseView(String bidCaseId, ProposalReqIn in, Actor actor, BoardUiIds.Ui ui) {
+        boolean skip = in != null && Boolean.TRUE.equals(in.getSkipApproval());
+        if (skip) proposals.requireSkipOn();
+        String state = proposals.lockCase(bidCaseId);
+        SysUser me = callers.require(actor);
+        ProposalAssignService.Plan plan = proposals.planView(me, bidCaseId, state, in, skip);
+        return submitConsent(plan, me, actor, ui, skip);
+    }
+
+    /** 동의형 요청 한 건을 만든다 — 요청·결재선(지정 결재자 한 단계) 행 + 요청 상태 행. skip 이면 같은 트랜잭션에서 승인(처리자 = 요청자, 의견 = 고정 문구, 쪽지 없음). */
+    private Map<String, Object> submitConsent(ProposalAssignService.Plan plan, SysUser me, Actor actor, BoardUiIds.Ui ui, boolean skip) {
+        ApprovalRequest r = new ApprovalRequest();
+        r.setReqType(plan.getReqType());
+        r.setRequesterEmpNo(me.getEmpNo());
+        r.setTitle(plan.getTitle());   // 기관명 + 유형(+구간)만 — 사유·사번 없음
+        r.setPayload(write(plan.getPayload()));
+        r.setStatus("PENDING");
+        r.setCurrentStep(1);
+        r.setCreatedAt(Times.nowIso());
+        requests.insert(r);
+        ApprovalStep s = step(1, "LINE", plan.getApprover().getEmpNo());
+        s.setReqId(r.getReqId());
+        requests.insertStep(s);
+        proposals.claim(plan, r.getReqId(), me, actor, ui, r.getCreatedAt());
+        Map<String, Object> out = new LinkedHashMap<>();
+        if (skip) {
+            String now = Times.nowIso();
+            requireOne(requests.updateStep(s.getStepId(), "APPROVED", me.getEmpNo(), 0, TargetChangeService.AUTO_COMMENT, now));
+            String note = proposals.applyAuto(plan, r.getReqId(), me, actor, ui);
+            requireOne(requests.updateRequest(r.getReqId(), "APPROVED", 1, note, now));
+            out.put("mode", "AUTO");
+        } else {
+            notifyStep(r, s, me);
+            out.put("mode", "APPROVAL");
+        }
+        out.put("bid_case_id", plan.getBidCaseId());
+        out.put("req_id", r.getReqId());
+        out.put("request", view(requests.selectById(r.getReqId()), me));
+        return out;
+    }
+
     /** 회수 — 담당자 누구나, 결재 전(PENDING)일 때만. 요청은 CANCELLED, 자료는 DRAFT. */
     @Transactional
     public Map<String, Object> withdrawBoardSubmit(String materialId, Actor actor) {
@@ -447,6 +519,10 @@ public class ApprovalRequestService {
     public Map<String, Object> decide(Long id, ApprovalIn.Decision in, Actor actor, BoardUiIds.Ui prepUi) {
         SysUser me = callers.require(actor);
         ApprovalRequest r = require(id);
+        if (ApprovalTypes.CONSENT.contains(r.getReqType())) {   // 092 — 건 선잠금 뒤 다시 읽는다(연쇄 취소·해제와 직렬화). 상태 판정·updateStep 보다 먼저
+            proposals.lockCaseOf(id);
+            r = require(id);
+        }
         if (!"PENDING".equals(r.getStatus())) {
             throw new ApiException(409, "이미 처리된 요청입니다.");
         }
@@ -464,7 +540,8 @@ public class ApprovalRequestService {
         if (ApprovalTypes.BOARD_SUBMIT.equals(r.getReqType())) {   // 이사회 자료 제출 결재 의견: 제어문자 400·개인정보 422(security S2). 다른 유형은 기존 동작 유지
             String checked = BoardMaterialService.checkedText(comment, 500, "의견", !approve);
             comment = checked == null ? "" : checked;
-        } else if (ApprovalTypes.isPrep(r.getReqType()) || ApprovalTypes.TARGET_CHANGE.equals(r.getReqType())) {   // 사전준비·목표 변경 결재 의견도 같은 규칙(제어문자 400·개인정보 422)
+        } else if (ApprovalTypes.isPrep(r.getReqType()) || ApprovalTypes.TARGET_CHANGE.equals(r.getReqType())
+                || ApprovalTypes.CONSENT.contains(r.getReqType())) {   // 사전준비·목표 변경·제안서 담당자(092) 결재 의견도 같은 규칙(제어문자 400·개인정보 422)
             String checked = BoardMaterialService.checkedText(comment, 500, "의견", !approve);
             comment = checked == null ? "" : checked;
         }
@@ -497,7 +574,12 @@ public class ApprovalRequestService {
             } else if (ApprovalTypes.PREP_APPROVAL.equals(r.getReqType())) {
                 prep.afterPlanEnded(id, readPayloadBid(r), "PLAN_REJECT", comment, me, actor != null && actor.isVerified() ? 1 : 0);
             }
-            notifyResult(r, requester, me, "반려되었습니다" + (comment.isEmpty() ? "" : " — 사유: " + comment));
+            boolean consent = ApprovalTypes.CONSENT.contains(r.getReqType());
+            if (consent) {
+                proposals.afterEnded(id, "REJECTED", ProposalAssignService.CAUSE_REJECT, me, actor, prepUi);   // 요청 행 닫기·열린 키 비움
+            }
+            // 제안서 담당자 유형(092)은 쪽지에 반려 사유를 싣지 않는다(사유는 결재 카드·payload 에만)
+            notifyResult(r, requester, me, "반려되었습니다" + (comment.isEmpty() || consent ? "" : " — 사유: " + comment));
         } else if (cur.getStepNo() < steps.size()) {
             requireOne(requests.updateRequest(id, "PENDING", cur.getStepNo() + 1, null, null));
             for (ApprovalStep s : steps) {
@@ -528,6 +610,10 @@ public class ApprovalRequestService {
     public Map<String, Object> cancel(Long id, Actor actor, BoardUiIds.Ui prepUi) {
         SysUser me = callers.require(actor);
         ApprovalRequest r = require(id);
+        if (ApprovalTypes.CONSENT.contains(r.getReqType())) {   // 092 — decide 와 같다: 건 선잠금 뒤 다시 읽는다
+            proposals.lockCaseOf(id);
+            r = require(id);
+        }
         boolean own = r.getRequesterEmpNo().equals(me.getEmpNo());
         boolean target = ApprovalTypes.TARGET_CHANGE.equals(r.getReqType());
         boolean headCancel = !own && target && headOverride(me, users.selectByEmpNo(r.getRequesterEmpNo()));   // 사용자 11-20 ③
@@ -560,6 +646,9 @@ public class ApprovalRequestService {
         }
         if (ApprovalTypes.ASSIGNEE_CHANGE.equals(r.getReqType())) {
             assignments.releasePending(r);          // 그 요청이 잡고 있던 선점만 푼다(다른 요청의 선점은 그대로)
+        }
+        if (ApprovalTypes.CONSENT.contains(r.getReqType())) {
+            proposals.afterEnded(id, "CANCELLED", ProposalAssignService.CAUSE_CANCEL, me, actor, prepUi);   // 요청 행 닫기·열린 키 비움(요청자 본인만 도달 — isTeamInternal)
         }
         if (ApprovalTypes.BOARD_SUBMIT.equals(r.getReqType())) {
             materials.afterSubmitEnded(id, readPayloadMaterialId(r), "WITHDRAW", me.getEmpNo(),
@@ -782,6 +871,9 @@ public class ApprovalRequestService {
         if ("ADMIN".equals(step.getKind())) {
             return permissions.canAdmin(me.getEmpNo()) ? "SELF" : null;
         }
+        if (ApprovalTypes.CONSENT.contains(reqType)) {   // 092 동의형 — 직급·대결·관리자 규칙 없이 지정 결재자 본인만(요청자·임원 거부는 위에서 이미 걸렀다)
+            return me.getEmpNo().equals(step.getApproverEmpNo()) ? "SELF" : null;
+        }
         String how;
         if (me.getEmpNo().equals(step.getApproverEmpNo())) {
             how = Ranks.mayApprove(requester, me) ? "SELF" : null;
@@ -845,6 +937,9 @@ public class ApprovalRequestService {
         }
         if (ApprovalTypes.TARGET_CHANGE.equals(r.getReqType())) {
             return targetChanges.apply(r, decider, actor, prepUi);   // 반영 행 화면·버튼 = 결재 화면(PrepUiIds), 수정자 = 결재자
+        }
+        if (ApprovalTypes.CONSENT.contains(r.getReqType())) {
+            return proposals.applyConsent(r, decider, actor, prepUi);   // 092 — 상태·결재자·대상·요청자·상한 재확인 후 배정 반영 / 열람 허가(어긋나면 409 로 승인째 롤백)
         }
         if (!ApprovalTypes.PERM_REQUEST.equals(r.getReqType())) {
             return null;
@@ -1014,6 +1109,10 @@ public class ApprovalRequestService {
             m.put("target_items", targetChanges.itemsOf(r.getReqId(), ownPending));   // 기관·동작·이전→이후(사번 없음). 사유 = payload.reason
             auto = "APPROVED".equals(r.getStatus()) && targetChanges.autoApproved(r.getReqId());
             m.put("auto_approved", auto);   // NEXT 140 — 이 유형에만 키를 싣는다(다른 유형 응답 모양 그대로)
+        } else if (ApprovalTypes.CONSENT.contains(r.getReqType())) {
+            m.put("proposal_req", proposals.viewOf(r.getReqId()));   // 092 — 종류·구간·대상 이름·상태(사번 없음)
+            auto = "APPROVED".equals(r.getStatus()) && proposals.autoApproved(r.getReqId());
+            m.put("auto_approved", auto);
         }
         List<Map<String, Object>> sv = new ArrayList<>();
         for (ApprovalStep s : steps) {

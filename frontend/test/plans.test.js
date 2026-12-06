@@ -41,7 +41,7 @@ test('plans.SOON_ID는 nav의 기관 사업계획 항목 id(고정 또는 자동
   const all = nav.CATEGORIES.reduce(function (a, c) { return a.concat(c.items); }, []);
   const it = all.filter(function (i) { return i.label === '기관 사업계획'; })[0];
   assert.ok(it);
-  assert.strictEqual(it.sub, '기관');
+  assert.strictEqual(it.sub, '연관 업무');   // 12-06: 영업추진 준비 › 연관 업무로 이동
   assert.strictEqual(it.id || 'soon:' + it.label, plans.SOON_ID);
 });
 
@@ -769,7 +769,7 @@ test('groupHeadHtml: 위 묶음 머리(목표 n · 관심 n), 0곳 안내 두 �
   const top = plans.groupHeadHtml('top', { id: 'pl-gh-top', goal: 8, watch: 4, total: 12, marks: 12, hasWatch: true });
   assert.ok(top.indexOf('<li role="presentation" class="pl-gh" id="pl-gh-top"><b>목표·관심</b> <span class="v">12</span>곳 (목표 <span class="v">8</span> · 관심 <span class="v">4</span>)</li>') === 0);
   assert.ok(plans.groupHeadHtml('top', { id: 'x', goal: 8, watch: 0, total: 8, marks: 8, hasWatch: false }).indexOf('<b>목표</b> <span class="v">8</span>곳</li>') >= 0);
-  assert.ok(plans.groupHeadHtml('top', { id: 'x', total: 0, marks: 0, hasWatch: true }).indexOf('목표·관심 기관이 없습니다. 입찰 현황판에서 목표·관심 기관으로 넣을 수 있습니다.') >= 0);
+  assert.ok(plans.groupHeadHtml('top', { id: 'x', total: 0, marks: 0, hasWatch: true }).indexOf('목표·관심 기관이 없습니다. 목표/관심 기관 설정에서 목표·관심 기관으로 넣을 수 있습니다.') >= 0);
   assert.ok(plans.groupHeadHtml('top', { id: 'x', total: 0, marks: 5, hasWatch: true }).indexOf('조건에 맞는 목표·관심 기관이 없습니다.') >= 0);
   assert.ok(plans.groupHeadHtml('rest', { id: 'pl-gh-rest', total: 300 }).indexOf('<b>그 밖의 기관</b> <span class="v">300</span>곳') >= 0);
 });

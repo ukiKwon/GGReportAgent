@@ -1,0 +1,37 @@
+--------------------------------------------------------------------------------
+-- kgi-ggreport-web — Oracle 정본 (092) : 제안서 담당자 배정(결재형)·구간 열람 요청 (사용자 12-07)
+-- 무엇: BID_IT_ASSIGNMENT 에 종류(KIND_CD IT/DS)·결재 요청 번호(REQ_ID) 칸, BID_IT_ASSIGN_LOG 에 결재 요청 번호 칸, 새 표 BID_PROPOSAL_REQ(배정·열람 요청 상태).
+-- 사유·본문은 이 표에 없다(사유는 APPROVAL_REQUEST.PAYLOAD 에만). LEAD_SELF 즉시 반영은 요청 행이 없다. 외래키 없음.
+-- OPEN_KEY: 같은 배정·열람 요청이 동시에 둘 열리지 않게 하는 유일 키(NULL 은 여러 행 허용).
+--   배정 'bid|A|emp'(PENDING 동안) · 열람 구간별 'bid|VP|emp'·'bid|VA|emp'(PENDING·APPROVED 동안)
+-- DB 권한(DBA): BID_PROPOSAL_REQ = SELECT, INSERT, UPDATE. 기존 두 표 권한은 그대로.
+-- 11g 호환: IDENTITY·CHECK 없음. 멱등하지 않다 — 091 뒤 한 번만(085·086·088~090 은 예약 번호 — 나중에 생기면 적용 순서가 092 보다 뒤가 된다, 표가 겹치지 않아 순서 무관).
+-- 배포 순서: DB 먼저(DBA), 서버 나중 — 092 없이 새 서버를 올리면 배정·열람 요청 끝점이 500.
+-- 확인: SELECT COUNT(*) FROM BID_PROPOSAL_REQ;  -- 적용 직후 0
+-- 되돌리기(서버 먼저, 데이터 소멸, 운영 금지): DROP TABLE BID_PROPOSAL_REQ; ALTER TABLE BID_IT_ASSIGN_LOG DROP (REQ_ID); ALTER TABLE BID_IT_ASSIGNMENT DROP (REQ_ID, KIND_CD);
+--------------------------------------------------------------------------------
+
+ALTER TABLE BID_IT_ASSIGNMENT ADD (KIND_CD VARCHAR2(10 CHAR) DEFAULT 'IT' NOT NULL);
+ALTER TABLE BID_IT_ASSIGNMENT ADD (REQ_ID NUMBER(19));
+ALTER TABLE BID_IT_ASSIGN_LOG ADD (REQ_ID NUMBER(19));
+
+CREATE TABLE BID_PROPOSAL_REQ (
+    REQ_ID           NUMBER(19)         NOT NULL,   -- = APPROVAL_REQUEST.REQ_ID
+    BID_CASE_ID      VARCHAR2(64 CHAR)  NOT NULL,
+    KIND_CD          VARCHAR2(12 CHAR)  NOT NULL,   -- ASSIGN_IT / ASSIGN_DS / VIEW
+    SECTION_CD       VARCHAR2(10 CHAR),             -- VIEW 만: PREP(1구간) / AFTER(3구간)
+    SUBJECT_EMP_NO   VARCHAR2(7 CHAR)   NOT NULL,   -- 배정 대상 / 열람 요청자
+    REQUESTER_EMP_NO VARCHAR2(7 CHAR)   NOT NULL,
+    APPROVER_EMP_NO  VARCHAR2(7 CHAR)   NOT NULL,   -- 상신 때 해석한 결재자(스냅샷)
+    STATUS_CD        VARCHAR2(10 CHAR)  NOT NULL,   -- PENDING / APPROVED / REJECTED / CANCELLED / REVOKED
+    OPEN_KEY         VARCHAR2(90 CHAR),
+    CREATED_AT       VARCHAR2(40 CHAR)  NOT NULL,
+    CLOSED_AT        VARCHAR2(40 CHAR),
+    CLOSE_CAUSE_CD   VARCHAR2(20 CHAR),             -- APPROVAL / DEMO_SKIP / REJECT / CANCEL / ASSIGN_GONE / USER_RETIRED / USER_LOCKED / ROLE_CHANGE / ORG_CHANGE / APPROVER_GONE / REQUESTER_GONE
+    CONSTRAINT PK_BID_PROPOSAL_REQ PRIMARY KEY (REQ_ID),
+    CONSTRAINT UK_BPR_OPEN UNIQUE (OPEN_KEY)
+);
+CREATE INDEX IDX_BPR_CASE ON BID_PROPOSAL_REQ (BID_CASE_ID, KIND_CD, STATUS_CD);
+CREATE INDEX IDX_BPR_SUBJ ON BID_PROPOSAL_REQ (SUBJECT_EMP_NO, STATUS_CD);
+CREATE INDEX IDX_BPR_REQR ON BID_PROPOSAL_REQ (REQUESTER_EMP_NO, STATUS_CD);
+CREATE INDEX IDX_BPR_APPR ON BID_PROPOSAL_REQ (APPROVER_EMP_NO, STATUS_CD);

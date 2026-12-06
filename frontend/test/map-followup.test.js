@@ -181,8 +181,4 @@ test('F: .ov-open은 transition:none', () => {
   assert.ok(/\.ov-item \.ov-open \{[^}]*transition:none/.test(read('index.html')));
 });
 
-test('G: 지역 카드 마크업은 코드·이름을 이스케이프하고, 포커스 복귀에 셀렉터 문자열 연결이 없다', () => {
-  const h = render.regionCardHtml('1"><img src=x onerror=1>', { drillable: true, on: false, count: 2 });
-  assert.ok(!h.includes('<img') && h.includes('&lt;img') && h.includes('&quot;'));
-  assert.ok(!/querySelector\('\.star\[data-code="' \+ focusCode/.test(read('js/render.js')));
-});
+// G(지역 카드 마크업 이스케이프)는 12-06 전국 지역별 화면 삭제로 함께 없앴다(regionCardHtml 폐기).

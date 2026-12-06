@@ -13,6 +13,7 @@
   const prep = isNode ? require('./prep.js') : root.prep;
   const te = isNode ? require('./tblempty.js') : root.tblEmpty;
   const errtext = isNode ? require('./errtext.js') : root.errtext;
+  const pxa = isNode ? require('./proposalaccess.js') : root.proposalaccess;   // 제안서 담당자 가리기·열람 요청(12-07) — 없거나 m.access가 없으면 지금 화면 그대로
 
   function esc(s) { return logic.esc(s == null ? '' : s); }
   function str(v) { return v == null ? '' : String(v); }
@@ -1488,7 +1489,7 @@
     return '<div class="ts-phases" role="group" aria-label="' + esc(T.phasesNav) + '">' + model.map(function (p) {
       return '<button type="button" class="ts-phase" data-act="ts-phase" data-ph="' + esc(p.key) + '" aria-pressed="' + (p.current ? 'true' : 'false') + '">' +
         '<span class="ts-pno">' + p.no + '</span><span class="ts-pname">' + esc(p.label) + '</span>' +
-        '<span class="ts-cnt">' + p.done + '/' + p.total + '<span class="sr-only"> 단계 완료</span></span></button>';
+        (p.veil ? '<span class="sr-only">' + esc(pxa.T.veiled) + '</span>' : '<span class="ts-cnt">' + p.done + '/' + p.total + '<span class="sr-only"> 단계 완료</span></span>') + '</button>';   // 가려진 구간은 진행 숫자도 보이지 않는다
     }).join('') + '</div>';
   };
 
@@ -2864,8 +2865,17 @@
   pt.caseHtml = function (m) {
     const v = m.view || {};
     const idx = pt.clampIdx(m.idx);
+    // 제안서 담당자 가리기(12-07): 권한은 역할이 아니라 m.access(서버 /bidcases/{id}/access)만 본다. m.access가 없으면(응답 없음·404) 아래 분기는 모두 건너뛴다.
+    const acc = pxa && m.access ? m.access : null, phk = pt.phaseOf(idx), lvl = acc ? pxa.level(acc, phk) : '';
+    if (acc && pxa.noneAll(acc)) return prep.caseHeadHtml(m) + pxa.noAssignHtml();
+    const pm = pt.phaseModel(v, m.row, m.marks, idx);
+    if (acc) pm.forEach(function (p) { p.veil = pxa.level(acc, p.key) === 'NONE'; });
+    if (lvl === 'NONE') {   // 실제 단계·값은 DOM에 넣지 않는다 — 자리표시 막대와 요청 단추뿐
+      return prep.caseHeadHtml(m) + pt.phasesHtml(pm) + pxa.veilHtml(phk, pt.phaseLabel(phk), acc) + '<div id="ts-live" class="sr-only" role="status"></div>';
+    }
     return prep.caseHeadHtml(m) + prep.caseNoticeHtml(m) +
-      pt.phasesHtml(pt.phaseModel(v, m.row, m.marks, idx)) +
+      pt.phasesHtml(pm) +
+      (acc && lvl === 'READ' ? pxa.roHtml(acc, phk) : '') + (acc && phk === 'prep' ? pxa.assignBoxHtml(acc, m.pa) : '') +
       '<div class="ts-detail"><nav class="ts-steps" id="ts-steps" aria-label="' + esc(T.stepsNav(pt.phaseLabel(pt.phaseOf(idx)))) + '">' +
       pt.stepsHtml(pt.stepsModel(v, m.row, m.marks, idx)) + '</nav>' +
       '<section class="ts-body" id="ts-body" aria-labelledby="ts-step-title">' + pt.bodyHtml(m) + '</section></div>' +

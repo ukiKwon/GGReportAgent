@@ -8,7 +8,7 @@
   const menuRules = {};
 
   // server/menus.py의 MENUS와 같은 순서·같은 목록이어야 한다.
-  menuRules.MENU_KEYS = ['map', 'regions', 'workflow', 'chat', 'knowledge',
+  menuRules.MENU_KEYS = ['map', 'workflow', 'chat', 'knowledge',
     'tasks', 'approvals', 'admin'];
   // file://에서는 API가 없어 열 수 없는 것들.
   menuRules.SERVER_ONLY = ['workflow', 'chat', 'knowledge', 'tasks', 'approvals', 'admin'];
@@ -25,8 +25,8 @@
       if (!serverMode && menuRules.SERVER_ONLY.indexOf(key) >= 0) on = false;
       out[key] = on;
     });
-    // 지도·지역별은 서버가 없어도 도는 화면이라, 응답이 없을 때도 남긴다.
-    if (!menus) { out.map = true; out.regions = true; }
+    // 지도는 서버가 없어도 도는 화면이라, 응답이 없을 때도 남긴다.
+    if (!menus) { out.map = true; }
     return out;
   };
 

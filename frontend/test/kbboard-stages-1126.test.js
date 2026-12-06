@@ -170,9 +170,9 @@ test('소스: 끝난 건 단추도 단계 거르기 단추, aria-disabled는 눌
   assert.ok(K.indexOf("'.hb-stgs button[data-stage=\"'") > 0 && K.indexOf('class="hb-fin"') > 0);   // 새 단추 클래스는 hb-fin
   ['제안 확정했습니다', '확정하고 제안 준비 현황으로', "'확정하는 중…'"].forEach(function (w) { assert.strictEqual(K.indexOf(w), -1, w); });
   ['이미 제안 확정되어', '제안 확정하지 못했습니다', "'확정하고 이동'", '제안 확정했습니다', '지역별 공고현황'].forEach(function (w) { assert.strictEqual(D.indexOf(w), -1, w); });
-  assert.ok(D.indexOf('예상 공고현황에서 보기') < 0 && D.indexOf('id="db-map"') < 0 && D.indexOf("case 'db-map'") < 0 && D.indexOf('예상 공고현황과 같은 기관') > 0);   // 12-04: db-map 단추·클릭 처리 삭제(db-tomap2 글 링크는 유지)
-  assert.ok(D.indexOf('aria-label="\' + esc(it.name) + \' 제안 준비 시작">제안 준비 시작</button>') > 0 && D.indexOf('입찰 현황판에서 열기">입찰 현황판에서 열기</button>') > 0);   // 목표 기관이면 [제안 준비 시작], 아니면 [입찰 현황판에서 열기]
-  assert.ok(dash.footHtml({ unknownN: 2 }).indexOf('id="db-tomap2">예상 공고현황</button>') > 0);
+  assert.ok(D.indexOf('예상 공고현황에서 보기') < 0 && D.indexOf('id="db-map"') < 0 && D.indexOf("case 'db-map'") < 0 && D.indexOf('은행별 선정 현황과 같은 기관') > 0);   // 12-04: db-map 단추·클릭 처리 삭제(db-tomap2 글 링크는 유지)
+  assert.ok(D.indexOf('aria-label="\' + esc(it.name) + \' 제안 준비 시작">제안 준비 시작</button>') > 0 && D.indexOf('목표/관심 기관 설정에서 열기">목표/관심 기관 설정에서 열기</button>') > 0);   // 목표 기관이면 [제안 준비 시작], 아니면 [목표/관심 기관 설정에서 열기]
+  assert.ok(dash.footHtml({ unknownN: 2 }).indexOf('id="db-tomap2">은행별 선정 현황</button>') > 0);
 });
 
 test('.hb-stgs .ft 에는 padding-bottom이 없다(단계 칸 아래 여백 8px로 맞춤, 사용자 11-27 a안)', function () {

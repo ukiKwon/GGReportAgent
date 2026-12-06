@@ -273,6 +273,68 @@
     return cols;
   };
 
+  // 메뉴 관리 '역할별 보이기' 표의 열(12-07) — 왼쪽 메뉴(nav.CATEGORIES)의 모든 항목을 보인다(준비중 포함).
+  //  · kind 'key'  : 서버 메뉴 키가 있는 항목 — 체크로 켜고 끈다(menuColumns 와 같은 규칙, 키 하나에 열 하나).
+  //                  map 키는 여러 메뉴가 같이 쓰므로 이름을 '기관 입찰 현황 묶음(…)'으로 하고 members 에 묶인 항목 이름을 둔다.
+  //  · kind 'code' : 서버 키가 없는 항목(soon) — 현재 역할별 실제 노출만 읽기 전용으로 보인다(체크 칸 없음).
+  //                  rule = '정하는 것' 짧은 글. 노출 계산은 nav.build·limitToRole 을 그대로 쓴다(새 규칙 없음).
+  admin.codeRule = function (it) {
+    if (it.withKey) return '서버 키 ' + it.withKey + '에 묶임' + ((it.onlyTeams || it.onlyRoles) ? ' + 코드 고정(' + (it.onlyTeams ? '팀' : '역할') + ')' : '');
+    if (it.onlyRoles) return '코드 고정(역할)';
+    return it.visibleWithTasks ? '코드 고정(영업 계열 또는 작업함)' : '코드 고정(영업 계열)';
+  };
+  admin.menuMatrix = function (serverMenus, categories) {
+    const have = {};
+    (serverMenus || []).forEach(function (m) { have[m.key] = m; });
+    const members = {};   // 서버 키 → 그 키에 묶인 항목 이름(nav 순서)
+    (categories || []).forEach(function (cat) {
+      cat.items.forEach(function (it) {
+        const k = it.key || it.withKey;
+        if (!k) return;
+        members[k] = members[k] || [];
+        if (members[k].indexOf(it.label) < 0) members[k].push(it.label);
+      });
+    });
+    const used = {};
+    const cols = [];
+    (categories || []).forEach(function (cat) {
+      cat.items.forEach(function (it) {
+        if (it.key) {
+          if (!have[it.key] || used[it.key]) return;
+          used[it.key] = true;
+          let label = it.key === ADMIN_MENU ? '시스템 관리' : it.label;
+          const grp = members[it.key] || [];
+          if (it.key === 'map') label = '기관 입찰 현황 묶음(' + grp.join('·') + ')';
+          cols.push({ kind: 'key', key: it.key, label: label, group: cat.title, serverOnly: !!have[it.key].server_only,
+            members: it.key === 'map' ? grp : [] });
+          return;
+        }
+        const id = it.id || 'soon:' + it.label;
+        if (used[id]) return;
+        used[id] = true;
+        cols.push({ kind: 'code', key: id, label: it.label, group: cat.title, serverOnly: false,
+          badge: it.tag === '' ? '' : (it.tag || '준비중'), rule: admin.codeRule(it) });
+      });
+    });
+    (serverMenus || []).forEach(function (m) {
+      if (!used[m.key]) cols.push({ kind: 'key', key: m.key, label: m.label, group: '기타', serverOnly: !!m.server_only, members: [] });
+    });
+    return cols;
+  };
+  // 한 역할의 현재 노출 — 서버 키 칸(cells)으로 nav.build + limitToRole 을 돌려 보이는 항목 id 집합을 만든다.
+  admin.visibleIdsFor = function (cells, role, navApi) {
+    const ids = {};
+    if (!navApi) return ids;
+    const ctx = { role: role, master: false };
+    const built = navApi.limitToRole(navApi.build(cells || {}, ctx), ctx);
+    built.forEach(function (cat) { cat.items.forEach(function (i) { ids[i.id] = true; }); });
+    return ids;
+  };
+  function navOf() {
+    if (root.nav) return root.nav;
+    return (typeof require === 'function' && typeof module !== 'undefined') ? require('./nav.js') : null;
+  }
+
   // 같은 그룹이 이어지는 구간을 묶는다(표 머리글의 colspan).
   admin.groupSpans = function (cols) {
     const out = [];
@@ -537,20 +599,32 @@
       container.innerHTML = '<p class="wf-empty">역할 정보를 불러오지 못했습니다.</p>';
       return;
     }
-    const cols = admin.menuColumns(payload.menus, root.nav && root.nav.CATEGORIES);
+    const navApi = navOf();
+    const cols = admin.menuMatrix(payload.menus, navApi && navApi.CATEGORIES);
     const selfRole = (opts && opts.selfRole) || '';
     const hasSelf = !!selfRole && g.rows.some(function (r) { return r.role === selfRole; });
+    const hasCode = cols.some(function (c) { return c.kind === 'code'; });
     container.innerHTML =
       (hasSelf ? '<p class="ad-note" id="mg-self-note" style="margin:0 0 8px">본인 역할(' + esc(rl(selfRole)) + ') 줄은 다른 역할의 관리자가 바꿉니다.</p>' : '') +
       '<table class="ad-grid"' + (hasSelf ? ' aria-describedby="mg-self-note"' : '') + '><thead><tr><th rowspan="2" scope="col">역할</th>' +
       admin.groupSpans(cols).map(function (s) { return '<th colspan="' + s.span + '" scope="colgroup">' + esc(s.group) + '</th>'; }).join('') +
       '</tr><tr>' + cols.map(function (m) {
+        if (m.kind === 'code') {
+          return '<th scope="col" class="mg-code" style="background:var(--panel2);color:var(--muted);font-weight:normal">' + esc(m.label) +
+            (m.badge ? ' <span class="ad-badge muted">' + esc(m.badge) + '</span>' : '') +
+            '<br><span class="ad-so" style="font-size:13px">' + esc(m.rule) + ' · 읽기 전용</span></th>';
+        }
         return '<th scope="col"' + (m.serverOnly ? ' title="서버 모드에서만 열립니다"' : '') + '>' +
           esc(m.label) + (m.serverOnly ? ' <span class="ad-so">*</span>' : '') + '</th>';
       }).join('') + '</tr></thead><tbody>' +
       g.rows.map(function (r) {
         const mine = hasSelf && r.role === selfRole;
+        const vis = admin.visibleIdsFor(r.cells, r.role, navApi);
         return '<tr><th scope="row">' + esc(rl(r.role)) + (mine ? ' <span class="ad-badge">본인 역할</span>' : '') + '</th>' + cols.map(function (m) {
+          if (m.kind === 'code') {
+            return '<td class="mg-code" data-code-role="' + esc(r.role) + '" data-code-id="' + esc(m.key) +
+              '" style="background:var(--panel2);color:var(--muted)">' + (vis[m.key] ? '보임' : '안 보임') + '</td>';
+          }
           const on = r.cells[m.key] ? ' checked' : '';
           return '<td><input type="checkbox" data-role="' + esc(r.role) +
             '" data-menu="' + esc(m.key) + '"' + on + (mine ? ' disabled aria-describedby="mg-self-note"' : '') +
@@ -558,8 +632,22 @@
         }).join('') + '</tr>';
       }).join('') + '</tbody></table>' +
       '<p class="ad-note"><span class="ad-so">*</span> 표시는 서버 모드 전용입니다 — ' +
-      'file://로 열면 켜져 있어도 보이지 않습니다.</p>';
+      'file://로 열면 켜져 있어도 보이지 않습니다.</p>' +
+      (hasCode ? '<p class="ad-note" id="mg-code-note">회색 열은 서버 키가 없는 메뉴입니다 — 체크로 바꿀 수 없고, 위 체크 상태와 코드에 정해 둔 역할·팀 규칙으로 지금 보이는지만 나타냅니다. ' +
+        '준비중 메뉴도 왼쪽 메뉴에는 보입니다.</p>' : '');
   };
+
+  // 체크가 바뀌면 회색 열(읽기 전용 노출)을 새 값으로 다시 계산한다.
+  function refreshCodeCells(container, roles) {
+    const navApi = navOf();
+    if (!navApi) return;
+    const cache = {};
+    container.querySelectorAll('td[data-code-role]').forEach(function (td) {
+      const role = td.dataset.codeRole;
+      if (!cache[role]) cache[role] = admin.visibleIdsFor((roles || {})[role], role, navApi);
+      td.textContent = cache[role][td.dataset.codeId] ? '보임' : '안 보임';
+    });
+  }
 
   function collect() {
     const out = {};
@@ -577,6 +665,7 @@
     el('ad-grid').querySelectorAll('input[type=checkbox]').forEach(function (box) {
       box.onchange = function () {
         draft = collect();
+        refreshCodeCells(el('ad-grid'), draft);
         say(admin.lockCheck(draft), true);
       };
     });

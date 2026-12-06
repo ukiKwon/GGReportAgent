@@ -4,14 +4,14 @@
     {
       "id": "scan.notice",
       "title": "입찰 공고",
-      "default_ids": ["soon:입찰 공고 현황", "map", "soon:공고 자동 수집"],
-      "tier": { "soon:입찰 공고 현황": "IMPL", "map": "IMPL", "soon:공고 자동 수집": "SOON" }
+      "default_ids": ["soon:입찰 공고 현황", "soon:공고 자동 수집"],
+      "tier": { "soon:입찰 공고 현황": "IMPL", "soon:공고 자동 수집": "SOON" }
     },
     {
-      "id": "scan.inst",
-      "title": "기관",
-      "default_ids": ["soon:기관 사업계획", "regions"],
-      "tier": { "soon:기관 사업계획": "IMPL", "regions": "IMPL" }
+      "id": "plan.relate",
+      "title": "연관 업무",
+      "default_ids": ["soon:이사회 자료", "soon:기관 사업계획"],
+      "tier": { "soon:이사회 자료": "IMPL", "soon:기관 사업계획": "IMPL" }
     },
     {
       "id": "manage.work",

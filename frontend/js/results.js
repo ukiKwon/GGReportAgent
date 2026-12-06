@@ -314,7 +314,7 @@
     return '<div class="rs-filters">' + h + '</div>';
   };
   results.emptyHtml = function (year) {
-    return '<div class="db-state"><p>' + esc(year) + '년 목표 기관이 없습니다. 목표 기관은 입찰 현황판에서 정합니다.</p><button type="button" class="rs-btn" data-act="dash">입찰 현황판 열기</button></div>';
+    return '<div class="db-state"><p>' + esc(year) + '년 목표 기관이 없습니다. 목표 기관은 목표/관심 기관 설정에서 정합니다.</p><button type="button" class="rs-btn" data-act="dash">목표/관심 기관 설정 열기</button></div>';
   };
   results.loadingHtml = function () { return '<p class="db-state">협약 성과를 불러오는 중입니다…</p>'; };
   // 오류 → { html, alert, hideYear }. 403·401 은 일반 안내(alert 아님, 연도 선택 숨김), 그 밖은 alert + [다시 시도].

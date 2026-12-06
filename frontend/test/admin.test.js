@@ -104,24 +104,89 @@ test('permChanges: 바뀐 메뉴만 서버 형식으로 돌려준다', function 
 
 test('menuColumns: 사이드바의 대표 메뉴 순서·이름으로 열을 만든다(옛 라벨을 쓰지 않는다)', function () {
   const server = [
-    { key: 'map', label: '전국 지도', server_only: false }, { key: 'regions', label: '전국 지역별', server_only: false },
+    { key: 'map', label: '전국 지도', server_only: false },
     { key: 'workflow', label: '워크플로', server_only: true }, { key: 'chat', label: '대화', server_only: true },
     { key: 'knowledge', label: '지식', server_only: true }, { key: 'tasks', label: '작업함', server_only: true },
     { key: 'approvals', label: '결재함', server_only: true }, { key: 'admin', label: '권한관리', server_only: true }];
   const cols = admin.menuColumns(server, nav.CATEGORIES);
   assert.deepStrictEqual(cols.map(function (c) { return c.key; }),
-    ['regions', 'map', 'workflow', 'tasks', 'chat', 'knowledge', 'approvals', 'admin']);   // 결재함은 머리 띠 단독 항목(공통 도구 뒤, 11-23)
+    ['map', 'workflow', 'tasks', 'chat', 'knowledge', 'approvals', 'admin']);   // 결재함은 머리 띠 단독 항목(공통 도구 뒤, 11-23)
   assert.strictEqual(cols.filter(function (c) { return c.key === 'knowledge'; })[0].label, '지식 검색');
   assert.strictEqual(cols.filter(function (c) { return c.key === 'workflow'; })[0].label, '제안서 진행 현황');
   assert.strictEqual(cols[cols.length - 1].label, '시스템 관리');          // 4개 보기가 한 열
   assert.strictEqual(cols[cols.length - 1].group, '시스템 관리');
   assert.deepStrictEqual(admin.groupSpans(cols).map(function (s) { return s.group + ':' + s.span; }),
-    ['기관·입찰 현황:2', '제안서 작성·관리:2', '공통 도구:2', '결재함:1', '시스템 관리:1']);   // 결재함은 머리 띠 단독 항목(11-23)
+    ['기관 입찰 현황:1', '제안서 작성·관리:2', '공통 도구:2', '결재함:1', '시스템 관리:1']);   // 결재함은 머리 띠 단독 항목(11-23)
 });
 
 test('menuColumns: 사이드바에 없는 새 메뉴 키도 빠지지 않는다', function () {
   const cols = admin.menuColumns([{ key: 'map', label: '전국 지도' }, { key: 'newone', label: '신규' }], nav.CATEGORIES);
-  assert.deepStrictEqual(cols.map(function (c) { return c.key + '/' + c.group; }), ['map/기관·입찰 현황', 'newone/기타']);
+  assert.deepStrictEqual(cols.map(function (c) { return c.key + '/' + c.group; }), ['map/기관 입찰 현황', 'newone/기타']);
+});
+
+const SERVER7 = [
+  { key: 'map', label: '전국 지도', server_only: false },
+  { key: 'workflow', label: '워크플로', server_only: true }, { key: 'chat', label: '대화', server_only: true },
+  { key: 'knowledge', label: '지식', server_only: true }, { key: 'tasks', label: '작업함', server_only: true },
+  { key: 'approvals', label: '결재함', server_only: true }, { key: 'admin', label: '권한관리', server_only: true }];
+
+test('menuMatrix: 왼쪽 메뉴의 모든 항목이 열로 나온다 — 서버 키 7개는 체크, 나머지는 읽기 전용(준비중 표시 포함)', function () {
+  const cols = admin.menuMatrix(SERVER7, nav.CATEGORIES);
+  assert.deepStrictEqual(cols.filter(function (c) { return c.kind === 'key'; }).map(function (c) { return c.key; }).sort(),
+    ['admin', 'approvals', 'chat', 'knowledge', 'map', 'tasks', 'workflow']);
+  const byKey = {};
+  cols.forEach(function (c) { byKey[c.key] = c; });
+  // 서버 키가 없는 항목은 준비중·코드 고정 항목까지 전부 열이 된다
+  [nav.HOME_ID, nav.DASH_ID, nav.NOTICE_ID, nav.COLLECT_NOTICE_ID, nav.PREP_ID, nav.BOARD_ID, nav.PLANS_ID, nav.TEAM_ID, nav.RESULTS_ID,
+    'soon:협약 이력', 'soon:입찰 결과 등록', 'soon:사내 업무 키워드 조회'].forEach(function (id) {
+    assert.ok(byKey[id] && byKey[id].kind === 'code', id);
+  });
+  assert.strictEqual(byKey['soon:협약 이력'].badge, '준비중');
+  assert.strictEqual(byKey[nav.NOTICE_ID].badge, '');          // 이미 열리는 화면은 배지 없음
+  assert.strictEqual(byKey[nav.NOTICE_ID].rule, '서버 키 map에 묶임');
+  assert.strictEqual(byKey[nav.PLANS_ID].rule, '서버 키 map에 묶임 + 코드 고정(팀)');
+  assert.strictEqual(byKey[nav.HOME_ID].rule, '서버 키 map에 묶임 + 코드 고정(역할)');
+  assert.strictEqual(byKey[nav.COLLECT_NOTICE_ID].rule, '코드 고정(역할)');
+  assert.strictEqual(byKey['soon:협약 이력'].rule, '코드 고정(영업 계열)');
+  // map 열은 항목 하나가 아니라 묶음임이 이름에 드러난다
+  assert.ok(byKey.map.label.indexOf('기관 입찰 현황 묶음(') === 0);
+  ['시작화면', '대시보드', '목표/관심 기관 설정', '은행별 선정', '기관 사업계획', '협약 성과 관리'].forEach(function (n) {
+    assert.ok(byKey.map.label.indexOf(n) >= 0, n);
+  });
+  assert.strictEqual(byKey.admin.label, '시스템 관리');
+});
+
+test('menuMatrix: 서버에 없는 키는 체크 열을 만들지 않고, 새 서버 키는 기타로 남는다', function () {
+  const cols = admin.menuMatrix([{ key: 'map', label: '전국 지도' }, { key: 'newone', label: '신규' }], nav.CATEGORIES);
+  const keys = cols.filter(function (c) { return c.kind === 'key'; }).map(function (c) { return c.key + '/' + c.group; });
+  assert.deepStrictEqual(keys, ['map/기관 입찰 현황', 'newone/기타']);
+});
+
+test('visibleIdsFor: nav.build·limitToRole 규칙 그대로 역할별 실제 노출을 읽는다', function () {
+  const sales = admin.visibleIdsFor({ map: true, tasks: true }, '영업팀', nav);
+  assert.ok(sales[nav.NOTICE_ID] && sales[nav.PLANS_ID] && sales[nav.PREP_ID] && sales[nav.HOME_ID]);
+  assert.ok(!sales[nav.COLLECT_NOTICE_ID]);                        // 공고 자동 수집은 전산팀 계열만
+  const it = admin.visibleIdsFor({ map: true }, '전산팀', nav);
+  assert.ok(it[nav.COLLECT_NOTICE_ID] && it[nav.PLANS_ID]);
+  assert.ok(!it[nav.PREP_ID]);                                     // 제안 준비 대시보드는 영업 계열만
+  const fin = admin.visibleIdsFor({ map: true, tasks: true }, '예산팀', nav);
+  assert.ok(fin[nav.BOARD_ID] && !fin[nav.PLANS_ID] && !fin[nav.NOTICE_ID]);   // ROLE_CATS: 재무는 영업추진 준비만, 기관 사업계획은 팀 제외
+  assert.deepStrictEqual(admin.visibleIdsFor({ map: false }, '영업팀', nav)[nav.NOTICE_ID], undefined);   // 키를 끄면 묶인 항목이 같이 빠진다
+  assert.deepStrictEqual(admin.visibleIdsFor({ map: true }, '영업팀', null), {});
+});
+
+test('render: 서버 키 열만 체크 칸이 있고 회색 열은 읽기 전용 노출만 보인다', function () {
+  const box = { innerHTML: '' };
+  admin.render(box, { menus: SERVER7, roles: {
+    '영업팀': { map: true, workflow: true, chat: false, knowledge: false, tasks: true, approvals: false, admin: false },
+    '전산팀': { map: false, workflow: false, chat: false, knowledge: false, tasks: false, approvals: false, admin: true } } }, {});
+  const html = box.innerHTML;
+  assert.strictEqual((html.match(/type="checkbox"/g) || []).length, 2 * 7);          // 역할 2 × 서버 키 7
+  assert.ok(html.indexOf('기관 입찰 현황 묶음(') >= 0 && html.indexOf('mg-code-note') >= 0);
+  assert.ok(html.indexOf('data-code-role="영업팀" data-code-id="' + nav.NOTICE_ID + '"') >= 0);
+  assert.ok(html.indexOf('>보임</td>') >= 0);
+  assert.ok(html.indexOf('>안 보임</td>') >= 0);                                     // 전산팀은 map 이 꺼져 묶인 항목이 안 보인다
+  assert.ok(html.indexOf('준비중') >= 0);
 });
 
 test('formatTime: UTC ISO(마이크로초 포함)를 한국시간으로', function () {

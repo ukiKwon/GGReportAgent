@@ -643,7 +643,7 @@
     const isHome = !!(root.nav && itemId === root.nav.HOME_ID);             // 시작화면 = 로그인 뒤 포털(portal.js, #pt-root)
     const homeReady = isHome && !!(root.portal && root.portal.mount);
     if (isDash && !dashReady) {
-      document.getElementById('soon-note').textContent = '입찰 현황판은 준비 중입니다.';
+      document.getElementById('soon-note').textContent = '목표/관심 기관 설정은 준비 중입니다.';
     }
     if (isHome && !homeReady) {
       document.getElementById('soon-note').textContent = '시작화면은 준비 중입니다.';
@@ -779,6 +779,14 @@
     const found = findNavItem(id);
     return found ? openNavItem(found) : false;
   };
+  // 담당 건 카드([제안서 작성으로 이동])처럼 그 자체가 진입로인 곳이 메뉴에 없는 항목(제안 준비)의 화면만 연다. 메뉴 노출 규칙은 바꾸지 않고(탭도 만들지 않음), 건별 열람 판정은 서버가 한다.
+  app.openScreenDirect = function (id) {
+    let found = null;
+    ((root.nav && root.nav.CATEGORIES) || []).forEach(function (c) { c.items.forEach(function (it) { if (it.id === id) found = it; }); });
+    if (!found || !found.soon) return false;
+    app.showSoon(found.id, found.label, found.tag, found.note);
+    return true;
+  };
   app.findNavItem = findNavItem;   // overdue.js 팝업이 '입찰 공고 현황 메뉴가 보이는가'를 판정한다(영업 계열 밖은 지도로 떨어짐)
 
   // 계정의 시작화면 id(nav.homeIdFor): 대상 역할 = 포털, 재무 = 이사회 자료 작성, 마스터·그 밖 = null. 맨 앞 고정 탭(pinId)도 같은 id다.
@@ -817,7 +825,7 @@
       let n = 0;
       try { n = root.kbboard.draftCount(); } catch (e) { n = 0; }
       const text = root.nav.closeGuardText(id, n);
-      if (text) return { title: '입찰 현황판 닫기', text: text, discard: function () { if (root.kbboard.unmount) root.kbboard.unmount(); } };   // 버린 draft·beforeunload 경고를 같이 거둔다(탭만 닫으면 남던 빈틈)
+      if (text) return { title: '목표/관심 기관 설정 닫기', text: text, discard: function () { if (root.kbboard.unmount) root.kbboard.unmount(); } };   // 버린 draft·beforeunload 경고를 같이 거둔다(탭만 닫으면 남던 빈틈)
     }
     if (id === 'admin:menus' && root.admin && root.admin.orderDirtyCount) {   // 메뉴 순서의 저장 안 한 변경(소제목 수)
       let n = 0;

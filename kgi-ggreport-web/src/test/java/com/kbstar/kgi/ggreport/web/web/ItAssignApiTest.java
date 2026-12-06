@@ -129,8 +129,19 @@ public class ItAssignApiTest {
         return mockMvc.perform(delete(path).header("X-Emp-No", emp)).andReturn();
     }
 
+    /** 092 — 배정은 결재 요청이다(옛 POST /it-assignees 는 409 USE_ASSIGN_REQUEST). 요청만 올린다(결재 전). */
     private MvcResult assignAs(String actor, String target) throws Exception {
-        return postJson("/bidcases/" + bid + "/it-assignees", actor, "{\"emp_no\":\"" + target + "\"}");
+        return postJson("/bidcases/" + bid + "/proposal-assignees/requests", actor, "{\"emp_no\":\"" + target + "\"}");
+    }
+
+    /** 요청을 올리고 대상의 팀장(approver)이 승인해 활성 배정까지 만든다. 요청 응답을 돌려준다. */
+    private MvcResult assignViaApproval(String actor, String target, String approver) throws Exception {
+        MvcResult r = assignAs(actor, target);
+        assertEquals(r.getResponse().getContentAsString(), 201, r.getResponse().getStatus());
+        long id = json(r).path("req_id").asLong();
+        MvcResult d = postJson("/approval-requests/" + id + "/decide", approver, "{\"decision\":\"APPROVE\"}");
+        assertEquals(d.getResponse().getContentAsString(), 200, d.getResponse().getStatus());
+        return r;
     }
 
     private int viewStatus(String emp) throws Exception {
@@ -138,8 +149,7 @@ public class ItAssignApiTest {
     }
 
     private void assignIt() throws Exception {
-        MvcResult r = assignAs(SALES, IT);
-        assertEquals(r.getResponse().getContentAsString(), 201, r.getResponse().getStatus());
+        assignViaApproval(SALES, IT, IT_LEAD);
     }
 
     private static Set<String> keys(JsonNode n) {
@@ -179,15 +189,17 @@ public class ItAssignApiTest {
     // ── 배정: 담당 영업만 ───────────────────────────────────────────
 
     @Test
-    public void 배정은_그_건의_활성_영업_담당만_다른_사람은_403() throws Exception {
-        assertEquals(403, assignAs(LEAD, IT).getResponse().getStatus());      // 같은 팀 영업팀장이지만 담당이 아님
-        assertEquals(403, assignAs(HEAD, IT).getResponse().getStatus());      // 영업부장
-        assertEquals(403, assignAs(IT, IT).getResponse().getStatus());        // IT 본인
-        assertEquals(403, assignAs(IT_LEAD, IT).getResponse().getStatus());
+    public void 배정_요청은_개설_팀만_다른_사람은_404_옛_POST는_409() throws Exception {
+        assertEquals(404, assignAs(HEAD, IT).getResponse().getStatus());      // 영업부장
+        assertEquals(404, assignAs(IT, IT).getResponse().getStatus());        // IT 본인
+        assertEquals(404, assignAs(IT_LEAD, IT).getResponse().getStatus());
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM BID_IT_ASSIGNMENT WHERE BID_CASE_ID = ?", Integer.class, bid).intValue());
-        assertTrue("실패도 감사에 남는다", auditCount("IT_ASSIGN", "DENIED", LEAD) >= 1);
-        assertEquals(401, mockMvc.perform(post("/bidcases/" + bid + "/it-assignees").contentType(MediaType.APPLICATION_JSON)
+        assertTrue("실패도 감사에 남는다", auditCount("PA_REQUEST", "HIDDEN", HEAD) >= 1);
+        assertEquals(401, mockMvc.perform(post("/bidcases/" + bid + "/proposal-assignees/requests").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"emp_no\":\"" + IT + "\"}")).andReturn().getResponse().getStatus());
+        MvcResult old = postJson("/bidcases/" + bid + "/it-assignees", SALES, "{\"emp_no\":\"" + IT + "\"}");
+        assertEquals(409, old.getResponse().getStatus());
+        assertTrue(old.getResponse().getContentAsString(StandardCharsets.UTF_8).contains("USE_ASSIGN_REQUEST"));
     }
 
     @Test
@@ -195,22 +207,23 @@ public class ItAssignApiTest {
         assertEquals(400, assignAs(SALES, "abc").getResponse().getStatus());
         MvcResult notIt = assignAs(SALES, LEAD);   // 영업 사번
         assertEquals(400, notIt.getResponse().getStatus());
-        assertTrue(notIt.getResponse().getContentAsString(StandardCharsets.UTF_8).contains("NOT_IT_MEMBER"));
+        assertTrue(notIt.getResponse().getContentAsString(StandardCharsets.UTF_8).contains("NOT_PROPOSAL_MEMBER"));
         assertEquals(400, assignAs(SALES, "9999999").getResponse().getStatus());   // 없는 사번
-        assertEquals(404, postJson("/bidcases/no-such-case/it-assignees", SALES, "{\"emp_no\":\"" + IT + "\"}").getResponse().getStatus());
+        assertEquals(404, postJson("/bidcases/no-such-case/proposal-assignees/requests", SALES, "{\"emp_no\":\"" + IT + "\"}").getResponse().getStatus());
 
         MvcResult ok = assignAs(SALES, IT);
         assertEquals(ok.getResponse().getContentAsString(), 201, ok.getResponse().getStatus());
-        JsonNode body = json(ok);
-        assertEquals(1, body.path("assignees").size());
-        assertEquals(IT, body.path("assignees").get(0).path("emp_no").asText());
-        assertEquals(2, body.path("notified_count").asInt());   // 배정된 IT 직원 + 그 팀 IT 팀장
-        assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND = '사전준비알림' AND RECIPIENT IN (?, ?) AND CONTENT LIKE '[IT 배정]%'",
-                Integer.class, IT, IT_LEAD).intValue());
+        assertEquals("APPROVAL", json(ok).path("mode").asText());
+        assertEquals(0, activeRows(IT));   // 결재 전에는 배정이 없다
+        assertEquals(409, assignAs(SALES, IT).getResponse().getStatus());   // PROPOSAL_REQ_PENDING
+        long id = json(ok).path("req_id").asLong();
+        assertEquals(200, postJson("/approval-requests/" + id + "/decide", IT_LEAD, "{\"decision\":\"APPROVE\"}").getResponse().getStatus());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND = '사전준비알림' AND RECIPIENT = ? AND CONTENT LIKE '[IT 배정]%'",
+                Integer.class, IT).intValue());
         assertEquals(1, activeRows(IT));
-        assertEquals(409, assignAs(SALES, IT).getResponse().getStatus());
-        assertEquals(Arrays.asList("MANUAL"), logCauses("IT_ASSIGN", IT));
-        assertEquals(1, auditTasks("IT_ASSIGN", SALES).size());
+        assertEquals(409, assignAs(SALES, IT).getResponse().getStatus());   // ASSIGNED_ALREADY
+        assertEquals(Arrays.asList("APPROVAL"), logCauses("IT_ASSIGN", IT));
+        assertEquals(1, auditTasks("IT_ASSIGN", IT_LEAD).size());
     }
 
     @Test
@@ -230,8 +243,7 @@ public class ItAssignApiTest {
 
     @Test
     public void 다른_부서_다른_팀_IT도_붙일_수_있다() throws Exception {
-        MvcResult r = assignAs(SALES, IT_OTHER);   // 조은우 팀(법원 IT 팀)의 직원
-        assertEquals(r.getResponse().getContentAsString(), 201, r.getResponse().getStatus());
+        assignViaApproval(SALES, IT_OTHER, IT_LEAD_OTHER);   // 조은우 팀(법원 IT 팀)의 직원 — 결재자는 그 팀의 전산팀장
         assertEquals(200, viewStatus(IT_OTHER));
     }
 
@@ -421,7 +433,7 @@ public class ItAssignApiTest {
         assignIt();
         assertEquals(200, viewStatus(IT));
         assertEquals(200, viewStatus(IT_LEAD));
-        assertEquals(403, deleteAs("/bidcases/" + bid + "/it-assignees/" + IT, LEAD).getResponse().getStatus());   // 담당 영업만
+        assertEquals(404, deleteAs("/bidcases/" + bid + "/it-assignees/" + IT, IT_LEAD_OTHER).getResponse().getStatus());   // 개설 팀·대상의 팀장만(그 밖은 404)
         assertEquals(200, viewStatus(IT));
         MvcResult r = deleteAs("/bidcases/" + bid + "/it-assignees/" + IT, SALES);
         assertEquals(r.getResponse().getContentAsString(), 200, r.getResponse().getStatus());
@@ -518,9 +530,7 @@ public class ItAssignApiTest {
     public void 꺼짐에서는_역할만_보고_옛_결재선으로_팀장을_가른다() throws Exception {
         setEnforce(0);
         flushCache();
-        MvcResult a = assignAs(SALES, IT);
-        assertEquals(a.getResponse().getContentAsString(), 201, a.getResponse().getStatus());
-        assertEquals(2, json(a).path("notified_count").asInt());   // 권전산 + 결재선의 첫 전산팀장(오전산)
+        assignViaApproval(SALES, IT, IT_LEAD);   // 꺼짐: 결재자 = 결재선의 첫 전산팀장(오전산)
         assertEquals(200, viewStatus(IT));
         MvcResult lead = getAs("/bidcases/" + bid + "/proposal-view", IT_LEAD);
         assertEquals(200, lead.getResponse().getStatus());

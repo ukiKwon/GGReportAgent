@@ -13,10 +13,9 @@
   // 내 정보(myinfo)는 메뉴 항목이 아니라 숨은 탭 버튼으로 열린다 — 이 표에는 이름 대응만 둔다.
   const SCREENS = [
     ['home', 'soon:시작화면', '시작화면'],
-    ['bid-status', 'soon:현황판', '입찰 현황판'],
+    ['bid-status', 'soon:현황판', '목표/관심 기관 설정'],
     ['org-plans', 'soon:기관 사업계획', '기관 사업계획'],
-    ['regions', 'regions', '전국 지역별'],
-    ['notice-forecast', 'map', '예상 공고현황'],
+    ['notice-forecast', 'map', '은행별 선정 현황'],
     ['notices', 'soon:입찰 공고 현황', '입찰 공고 현황'],
     ['notice-collect', 'soon:공고 자동 수집', '공고 자동 수집'],
     ['proposal-prep', 'soon:사전준비', '제안 준비 현황'],

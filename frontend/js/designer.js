@@ -995,7 +995,18 @@
     // 폴링하지 않는다 — 워크플로의 2초 폴링은 그래프가 도는 중이라 필요한 것이고,
     // 디자이너 목록은 조작할 때만 바뀐다.
     loadTasks().then(loadDetail);
+    mountMyCases();
   };
+
+  // 제안서 담당자로 배정된 건 카드 '내가 담당인 건'(12-07, 시안 10장). 응답이 없으면(404·오류) 카드는 없다 = 지금 화면 그대로.
+  // 건이 없을 때의 한 줄 안내는 전산팀·전산팀장·디자이너에게만(표시용 — 권한 판정이 아니다. 담당 건 목록은 서버가 정한다).
+  function mountMyCases() {
+    const pa = root.proposalaccess, host = el('dg-mycases');
+    if (!pa || !pa.mountMyCases || !host) return;
+    const team = (profile().team || '').trim();
+    const showEmpty = ['전산팀', '전산팀장', roles.DESIGNER].indexOf(team) >= 0;
+    pa.mountMyCases(host, { showEmpty: showEmpty, open: function (bid) { return !!(root.prep && root.prep.openCaseDirect && root.prep.openCaseDirect(bid)); } });
+  }
 
   designer.unmount = function () { /* 폴링·스트림이 없어 정리할 것이 없다 */ };
 

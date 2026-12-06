@@ -10,6 +10,7 @@ import com.kbstar.kgi.ggreport.web.mapper.BidTargetMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
 import com.kbstar.kgi.ggreport.web.mapper.SysUserMapper;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
+import com.kbstar.kgi.ggreport.web.support.PrepWatchSwitch;
 import com.kbstar.kgi.ggreport.web.support.Teams;
 import com.kbstar.kgi.ggreport.web.support.Times;
 import com.kbstar.kgi.ggreport.web.web.Actor;
@@ -65,11 +66,12 @@ public class BidTargetService {
     private final BidTargetSettings settings;
     private final InstScope scope;
     private final PrepOriginService origins;   // 140 C3'-2 — 관심 건 전환(PrepOriginService 는 이 서비스에 기대지 않는다)
+    private final PrepWatchSwitch watchSwitch;   // 140 C3'-3 — 화면용 watch_prep_enabled(읽기만)
     private final TransactionTemplate readTx, writeTx;
 
     public BidTargetService(BidTargetMapper mapper, SysUserMapper users, PermissionService permissions, PrepMapper preps,
                             BidTargetSettings settings, InstScope scope, PlatformTransactionManager txm,
-                            PrepOriginService origins,
+                            PrepOriginService origins, PrepWatchSwitch watchSwitch,
                             @Value("${ggreport.bid-board.delay-days:30}") int delayDays) {
         if (delayDays < 1 || delayDays > 180) throw new IllegalStateException("ggreport.bid-board.delay-days must be between 1 and 180");
         this.mapper = mapper;
@@ -80,6 +82,7 @@ public class BidTargetService {
         this.settings = settings;
         this.scope = scope;
         this.origins = origins;
+        this.watchSwitch = watchSwitch;
         // 기본 전파(REQUIRED): 컨트롤러에서 부르면 트랜잭션 밖이라 execute 마다 새 트랜잭션. carry() 에 @Transactional 을 붙이지 않는다(S2).
         this.readTx = new TransactionTemplate(txm);
         this.readTx.setReadOnly(true);
@@ -282,6 +285,7 @@ public class BidTargetService {
         out.put("multi_subject", settings.isMultiSubject());                            // 화면이 '입찰 대상'·1+2금고 나누기를 보일지
         out.put("watch_items", watch);
         out.put("pending_goal_items", pendingGoalItems(pendAll, year));   // NEXT 114 — 줄이 없는 기관의 '목표 기관 결재 대기' 표시용(팀 공유)
+        out.put("watch_prep_enabled", watchSwitch.isOn());                              // 140 C3'-3 — 관심 기관 제안 준비 스위치(화면은 true 일 때만 새 흐름)
         out.put("goal_change_mode", goalMode);                                          // 목표 넣기 버튼: DIRECT|APPROVAL|null
         out.put("approval_skip_on", settings.isApprovalSkip());                         // NEXT 140 — '시연 모드: 결재 건너뛰기 켜짐' 표시(전원)
         out.put("approval_skip_available", settings.isApprovalSkip() && "APPROVAL".equals(goalMode));   // 확인 상자 체크박스를 보일지
@@ -1072,6 +1076,7 @@ public class BidTargetService {
         }
         Map<String, Object> out = new LinkedHashMap<String, Object>();
         out.put("items", items); out.put("n", items.size());
+        out.put("watch_prep_enabled", watchSwitch.isOn());   // 140 C3'-3 — 화면은 이 값이 true 일 때만 관심 기관 제안 준비 흐름을 켠다
         return out;
     }
 

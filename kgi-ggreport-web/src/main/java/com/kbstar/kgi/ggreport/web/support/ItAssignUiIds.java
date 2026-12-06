@@ -13,6 +13,10 @@ public final class ItAssignUiIds {
     public static final String ASSIGN_SCREEN = "prep_detail";
     public static final String BUTTON_ASSIGN = "it_assign";
     public static final String BUTTON_RELEASE = "it_release";
+    /** 092 제안서 담당자 배정 요청·해제·열람 요청 — 같은 화면(prep_detail)의 버튼. forAssign(req, 버튼)으로 거른다. */
+    public static final String BUTTON_PROPOSAL_REQUEST = "proposal_assign";
+    public static final String BUTTON_PROPOSAL_RELEASE = "proposal_release";
+    public static final String BUTTON_VIEW_REQUEST = "view_request";
     public static final String VIEW_SCREEN = "it_proposal";
     public static final String BUTTON_VIEW = "proposal_view";
 

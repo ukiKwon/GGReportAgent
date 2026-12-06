@@ -46,7 +46,7 @@ public class MenuGuard {
     }
 
     /**
-     * 기관 레코드 편집 문지기 — map·regions 중 하나라도 조회+수정이면 통과({@link PermissionService#canEditInstitution}).
+     * 기관 레코드 편집 문지기 — map 이 조회+수정이면 통과({@link PermissionService#canEditInstitution}).
      * 401(사번 없음)/403(권한 없음)은 DENIED 로 접근 이력에 남기되 본문·쿼리값은 남기지 않는다.
      * ⚠️ X-Emp-No 자기신고라 위조 가능하다. 앞단 인증 전에는 보안 경계가 아니다.
      */
@@ -66,7 +66,7 @@ public class MenuGuard {
 
     /**
      * 기관 레코드 편집(PUT /institutions/{id}·POST /institutions/import) — 수정 권한 AND 영업 계열.
-     * 사용자 11-19: 전산팀·전산팀장은 시스템 전체 보기 전용 — 사용자별 예외(USER_MENU_PERMS map/regions can_edit)로도
+     * 사용자 11-19: 전산팀·전산팀장은 시스템 전체 보기 전용 — 사용자별 예외(USER_MENU_PERMS map can_edit)로도
      * 기관 편집이 열리지 않게 공고 상태·금고 약정·목표 기관과 같은 이중 검사({@link HeadRules#isSales})를 건다.
      */
     public Actor requireInstitutionEditSales(HttpServletRequest req) {

@@ -26,6 +26,7 @@ import java.util.List;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
@@ -221,6 +222,21 @@ public class WatchBeginApiTest {
         assertEquals("WATCH_PREP_OFF", json(r).path("detail").path("code").asText());
         assertEquals(0, count("SELECT COUNT(*) FROM INST_BID_TARGET WHERE WATCH_EMP_NO=? AND INSTITUTION_ID=?", OWNER, "nosuchinst"));
         assertEquals(preps, prepRows());
+    }
+
+    @Test
+    public void B5c_watch_prep_enabled_키는_스위치를_그대로_따른다() throws Exception {
+        for (boolean on : new boolean[] {true, false}) {
+            watchSwitch.setForTest(Boolean.valueOf(on));
+            MvcResult t = mockMvc.perform(as(get("/bid-targets"), OWNER)).andReturn();
+            assertEquals(raw(t), 200, t.getResponse().getStatus());
+            assertTrue(raw(t), json(t).has("watch_prep_enabled"));
+            assertEquals(raw(t), on, json(t).path("watch_prep_enabled").asBoolean());
+            MvcResult w = mockMvc.perform(as(get("/my-watch"), OWNER)).andReturn();
+            assertEquals(raw(w), 200, w.getResponse().getStatus());
+            assertTrue(raw(w), json(w).has("watch_prep_enabled"));
+            assertEquals(raw(w), on, json(w).path("watch_prep_enabled").asBoolean());
+        }
     }
 
     @Test

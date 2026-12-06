@@ -32,7 +32,7 @@ test('orderMove: 한 칸 교환, 묶음 끝·준비중 경계·모르는 id 는 
 
 test('orderSections: 카탈로그 묶음 7개가 사이드바 위계로, 마스터에게 안 보이는 제안팀도 나온다', function () {
   const secs = admin.orderSections(GROUPS, null, nav);
-  assert.deepStrictEqual(secs.map(function (s) { return s.cat_id; }), ['scan', 'manage', 'relate', 'tools']);
+  assert.deepStrictEqual(secs.map(function (s) { return s.cat_id; }), ['scan', 'plan', 'manage', 'relate', 'tools']);   // 12-06: scan.inst → plan.relate(연관 업무) — 서버 카탈로그가 같아야 통과
   assert.deepStrictEqual(secs.reduce(function (n, s) { return n + s.groups.length; }, 0), 7);
   const work = find(secs, 'manage.work');
   const team = work.items.filter(function (i) { return i.id === 'soon:제안팀'; })[0];
@@ -41,23 +41,23 @@ test('orderSections: 카탈로그 묶음 7개가 사이드바 위계로, 마스�
 });
 
 test('orderSections: 준비중 경계(split)·끝/경계 단추 끔·옮김 표시', function () {
-  const g = find(admin.orderSections(GROUPS, null, nav), 'scan.notice');   // 입찰 공고 현황, 예상 공고현황(map), 공고 자동 수집(준비중)
-  assert.strictEqual(g.split, 2);
+  const g = find(admin.orderSections(GROUPS, null, nav), 'scan.notice');   // 대시보드(옛 입찰 공고 현황), 공고 자동 수집(준비중)
+  assert.strictEqual(g.split, 1);
   assert.strictEqual(g.items[0].upOff, true);
-  assert.strictEqual(g.items[1].downOff, true); assert.strictEqual(g.items[1].downWhy, true);
-  assert.strictEqual(g.items[2].upOff, true); assert.strictEqual(g.items[2].upWhy, true);
-  assert.strictEqual(g.items[2].downOff, true);
+  assert.strictEqual(g.items[0].downOff, true); assert.strictEqual(g.items[0].downWhy, true);
+  assert.strictEqual(g.items[1].upOff, true); assert.strictEqual(g.items[1].upWhy, true);
+  assert.strictEqual(g.items[1].downOff, true);
   assert.ok(g.items.every(function (i) { return i.moved === false; }));
-  const draft = { 'scan.notice': ['map', 'soon:입찰 공고 현황', 'soon:공고 자동 수집'] };
+  const draft = { 'scan.notice': ['soon:공고 자동 수집', 'soon:입찰 공고 현황'] };
   const g2 = find(admin.orderSections(GROUPS, draft, nav), 'scan.notice');
-  assert.deepStrictEqual(g2.items.map(function (i) { return i.moved; }), [true, true, false]);
+  assert.deepStrictEqual(g2.items.map(function (i) { return i.moved; }), [true, true]);
   assert.strictEqual(g2.dirty, true);
 });
 
 test('orderHtml: ol·role=group·aria-labelledby·단추 이름·막힌 단추 aria-describedby·이스케이프', function () {
   const html = admin.orderHtml(admin.orderSections(GROUPS, null, nav));
   assert.ok(html.indexOf('<ol class="mo-items">') > 0 && html.indexOf('role="group" aria-labelledby="mo-sub-scan.notice"') > 0);
-  assert.ok(html.indexOf('aria-label="입찰 공고 현황 아래로"') > 0);   // 이름 + 방향
+  assert.ok(html.indexOf('aria-label="대시보드 아래로"') > 0);   // 이름 + 방향
   assert.ok(html.indexOf('disabled aria-describedby="mo-split-scan.notice"') > 0);
   assert.ok(html.indexOf('여기부터 준비중 — 만들어진 메뉴 위로 올릴 수 없습니다') > 0);
   assert.ok(html.indexOf('aria-labelledby="mo-cat-relate"') > 0);   // 소제목 없는 묶음은 대분류 제목으로
@@ -69,7 +69,7 @@ test('orderHtml: ol·role=group·aria-labelledby·단추 이름·막힌 단추 a
 
 test('orderDirty: 바뀐 묶음만, 기본 순서와 같으면 toDefault, rev 를 싣는다', function () {
   const groups = GROUPS.map(function (g) { return Object.assign({}, g); });
-  groups[0].rev = 3; groups[0].item_ids = ['map', 'soon:입찰 공고 현황', 'soon:공고 자동 수집']; groups[0].custom = true;
+  groups[0].rev = 3; groups[0].item_ids = ['soon:공고 자동 수집', 'soon:입찰 공고 현황']; groups[0].custom = true;
   const draft = {};
   groups.forEach(function (g) { draft[g.group_id] = g.item_ids.slice(); });
   assert.deepStrictEqual(admin.orderDirty(groups, draft), []);
@@ -86,7 +86,7 @@ test('문구: 옮김·저장 실패(마침표 겹침 없음)', function () {
 });
 
 test('이력: menu_order:* 항목·값 라벨, 대상은 전 직원 공통, 다른 항목은 거른다, 기존 라벨은 그대로', function () {
-  assert.strictEqual(admin.permItemLabel('menu_order:scan.notice', nav), '메뉴 순서 — 기관·입찰 현황 / 입찰 공고');
+  assert.strictEqual(admin.permItemLabel('menu_order:scan.notice', nav), '메뉴 순서 — 기관 입찰 현황 / 입찰 공고');
   assert.strictEqual(admin.permItemLabel('menu_order:zzz', nav), '메뉴 순서 — zzz');
   assert.strictEqual(admin.permItemLabel('user:APPROVER'), '상위 결재자');
   assert.strictEqual(admin.permValueLabel('menu_order:scan.notice', 'v1:DEFAULT', true), '기본 순서');

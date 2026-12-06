@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>시안 — 제안서 담당자 가리기·열람 요청 (2026-12-07)</title>
+<style>
+:root { --bg:#d9dee5; --panel:#fff; --panel2:#f6f7f9; --line:#9aa3ad; --line-strong:#4f5963; --fg:#1e2124; --muted:#464c53;
+  --red:#bd2c0f; --orange:#8a5c00; --blue:#0a65ab; --green:#1d6f3a; --gray:#5c6670; --accent-color:#0b50d0; --r-sm:2px; --r:4px; --r-lg:6px;
+  --font-text:"KB Text","Malgun Gothic","Segoe UI",sans-serif; --font-display:"KB Display","KB Text","Malgun Gothic","Segoe UI",sans-serif;
+  --mono:"KB Text",Consolas,"Malgun Gothic",monospace; }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; background:var(--bg); color:var(--fg); font:400 15px/1.5 var(--font-text); }
+:focus-visible { outline:2px solid var(--accent-color); outline-offset:2px; }
+.mk { max-width:1200px; margin:0 auto; padding:20px 24px 56px; }
+.mk-h { margin:0 0 4px; font:700 22px/1.3 var(--font-display); }
+.mk-p { margin:0 0 12px; font-size:14px; color:var(--muted); max-width:80ch; }
+.toc { background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r-lg); padding:12px 18px; margin:12px 0 8px; }
+.toc h2 { margin:0 0 6px; font:700 16px var(--font-display); }
+.toc ol { margin:0; padding-left:22px; columns:2; column-gap:30px; font-size:14px; }
+.toc a { color:var(--blue); }
+.fig { margin:32px 0 0; }
+.fig > h2 { margin:0; font:700 18px var(--font-display); }
+.cap { margin:2px 0 10px; font-size:14px; color:var(--muted); }
+.cap b { color:var(--fg); }
+.cap .tag { display:inline-block; font-size:13px; font-weight:700; color:var(--blue); margin-right:8px; }
+.stage { position:relative; background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r-lg); padding:16px; display:flex; flex-direction:column; gap:12px; }
+.stage.narrow { max-width:760px; }
+
+/* 기관 머리 */
+.ih { display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding-bottom:10px; border-bottom:1px solid var(--line); }
+.ih h3 { margin:0; font:700 18px var(--font-display); }
+/* 안내·상태 문구: 테두리·배경 없음(버튼과 구분). 색·굵기·기호로만 표시 */
+.chip { display:inline; font-size:14px; font-weight:700; color:var(--muted); }
+.chip.green { color:var(--green); }
+.chip.blue { color:var(--blue); }
+.chip.orange { color:var(--orange); }
+.chip.gray { color:var(--gray); font-weight:400; }
+.me { margin-left:auto; font-size:14px; color:var(--muted); }
+
+/* 구간(3개) */
+.ph { border:1px solid var(--line-strong); border-radius:var(--r-lg); background:var(--panel); position:relative; overflow:hidden; }
+.ph-h { display:flex; align-items:center; gap:10px; padding:8px 12px; background:var(--panel2); border-bottom:1px solid var(--line); }
+.ph-h h3 { margin:0; font:700 16px var(--font-display); }
+.ph-n { font:400 14px var(--mono); color:var(--muted); }
+.ph-h .end { margin-left:auto; font-size:14px; color:var(--muted); display:flex; gap:8px; align-items:center; }
+.ph-b { padding:10px 12px; display:flex; flex-direction:column; gap:6px; }
+.st { display:grid; grid-template-columns:28px minmax(0,1fr) auto; gap:8px; align-items:center; padding:6px 10px; border:1px solid var(--line); border-radius:var(--r); background:var(--panel); font-size:14px; }
+.st .no { font:400 14px var(--mono); color:var(--muted); }
+.st .sum { color:var(--muted); }
+.st .sum .ok { color:var(--green); font-weight:700; }
+.st.ph-ro { background:var(--panel2); }
+
+/* 가림(블러) */
+.ph.veil .ph-inner { filter:blur(6px); pointer-events:none; user-select:none; }
+.veil-ov { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px;
+  background:rgba(255,255,255,.55); text-align:center; padding:12px; }
+.veil-ov p { margin:0; font:700 16px var(--font-display); color:var(--fg); }
+.veil-ov .sub { font:400 14px var(--font-text); color:var(--fg); }
+.bar { display:block; height:12px; border-radius:2px; background:#c3c9d1; }
+.bar.s { width:30%; } .bar.m { width:55%; } .bar.l { width:80%; }
+.ph-ro-tag { margin-left:8px; }
+
+button { font:inherit; font-size:14px; color:var(--fg); background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r);
+  min-height:32px; padding:0 14px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; }
+button:hover { background:var(--panel2); border-color:var(--fg); }
+button.pri { background:var(--accent-color); border-color:var(--accent-color); color:#fff; font-weight:700; }
+button.pri:hover { background:#0a42ad; }
+button[disabled] { color:var(--muted); border-style:dashed; cursor:not-allowed; background:var(--panel2); }
+button.wait { background:var(--orange); border-color:var(--orange); color:#fff; font-weight:700; }
+button.wait:hover { background:#6f4a00; border-color:#6f4a00; }
+button.danger { color:var(--red); border-color:var(--red); }
+input[type=text], select { font:inherit; font-size:14px; color:var(--fg); background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r); padding:5px 10px; min-height:32px; }
+
+/* 구획(번호 붙은 틀) */
+.sec { border:1px solid var(--line-strong); border-radius:var(--r); background:var(--panel); }
+.sec-h { display:grid; grid-template-columns:18px minmax(0,1fr) auto; gap:8px; align-items:center; min-height:36px; padding:6px 10px; background:var(--panel2); border-bottom:1px solid var(--line); border-radius:var(--r) var(--r) 0 0; font-weight:700; font-size:15px; }
+.sec-h .n { font:400 14px var(--mono); color:var(--muted); }
+.sec-h .sum { font-weight:400; font-size:14px; color:var(--muted); }
+.sec-b { padding:10px 12px 12px; display:flex; flex-direction:column; gap:10px; font-size:14px; }
+.sec.off { border-style:dashed; border-color:var(--line); }
+.sec.off .sec-h { color:var(--muted); }
+.sec.off .sec-b { color:var(--muted); background:repeating-linear-gradient(135deg,#f6f7f9,#f6f7f9 8px,#eef1f5 8px,#eef1f5 16px); }
+.sub-t { margin:0; font:700 14px var(--font-display); }
+table { width:100%; border-collapse:collapse; font-size:14px; }
+th, td { border:1px solid var(--line); padding:5px 8px; text-align:left; }
+thead th { background:#eef1f5; color:var(--muted); font-weight:400; }
+.note { margin:0; font-size:14px; color:var(--muted); }
+.row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.box { padding:2px 0; }
+.ro-banner { display:flex; align-items:center; gap:6px; font-size:14px; color:var(--blue); font-weight:700; }
+
+/* 창(대화상자) */
+.dlg-wrap { background:rgba(30,33,36,.45); border-radius:var(--r-lg); padding:36px 16px; display:flex; justify-content:center; }
+.dlg { width:480px; max-width:100%; background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r-lg); padding:16px; display:flex; flex-direction:column; gap:10px; }
+.dlg h3 { margin:0; font:700 17px var(--font-display); }
+.dlg .acts { display:flex; justify-content:flex-end; gap:8px; margin-top:4px; }
+.skip { display:flex; gap:8px; align-items:flex-start; padding:2px 0; }
+.skip input { margin-top:4px; width:16px; height:16px; }
+.skip small { display:block; color:var(--muted); font-size:13px; }
+.demo-tag { font-size:13px; color:var(--orange); font-weight:700; margin-left:6px; }
+
+/* 입찰 공고 현황 상세 칸 */
+.det { border:1px solid var(--line-strong); border-radius:var(--r); max-width:560px; }
+.det dl { display:grid; grid-template-columns:7em minmax(0,1fr); gap:6px 10px; margin:0; padding:10px 12px; font-size:14px; }
+.det dt { color:var(--muted); } .det dd { margin:0; }
+
+/* 선택 박스 */
+.pick { background:var(--panel); border:2px solid var(--accent-color); border-radius:var(--r-lg); padding:14px 18px; margin-top:36px; }
+.pick h2 { margin:0 0 8px; font:700 18px var(--font-display); }
+.pick h3 { margin:12px 0 4px; font:700 15px var(--font-display); }
+.pick ul { margin:0; padding-left:20px; font-size:14px; display:grid; gap:4px; }
+.pick .rec { color:var(--green); font-weight:700; }
+@media (max-width:900px){ .toc ol { columns:1; } }
+</style>
+</head>
+<body>
+<div class="mk">
+<h1 class="mk-h">시안 — 제안서 담당자 가리기 · 열람 요청 · 담당자 배정 상자</h1>
+<p class="mk-p">실제 화면이 아니라 모양 견본입니다(2026-12-07, 1280px 기준). 기관명·사람·숫자는 모두 가상입니다. 모든 단추는 눌러도 아무 일도 일어나지 않습니다. 맨 아래 '고를 점' 3가지에 답해 주세요.</p>
+
+<nav class="toc" aria-label="시안 목차">
+<h2>목차</h2>
+<ol>
+<li><a href="#f1">배정 전 — 제안서 담당자가 아닌 전산·디자이너 (해당 없음)</a></li>
+<li><a href="#f2">제안서 담당자 — 2번만 열림, 1·3번 흐림</a></li>
+<li><a href="#f3">[결재 요청] 창 — 결재 건너뛰기 체크</a></li>
+<li><a href="#f4">결재 대기 중 (구간별 상태 다름)</a></li>
+<li><a href="#f5">열람 허가 후 — 읽기 전용 (구간별)</a></li>
+<li><a href="#f6">영업 담당 시점의 '제안서 담당자 배정' 상자 (후보·대기·배정됨)</a></li>
+<li><a href="#f7">관심(♥) 건 — 상자 비활성</a></li>
+<li><a href="#f8">대표·본부장 — 모두 열림</a></li>
+<li><a href="#f9">입찰 공고 현황 상세 칸 — 담당자로 지정된 전산·디자이너</a></li>
+<li><a href="#f10">디자이너·전산팀의 진입로 — 작업함 '내가 담당인 건'</a></li>
+<li><a href="#pick">확정된 사항</a></li>
+</ol>
+</nav>
+
+<!-- ① -->
+<section class="fig" id="f1">
+<h2>① 배정 전 — 담당자가 아닌 전산·디자이너</h2>
+<p class="cap"><span class="tag">보이는 때</span><b>전산팀·디자이너</b>가 이 건의 제안서 담당자로 배정되지 <b>않은</b> 상태. 이 건은 목록·기관 상세에 나오지 않습니다(기존 규칙 그대로) — 열람 요청 개념도 없음. 아래는 '해당 없음' 안내 한 줄.</p>
+<div class="stage narrow">
+  <p class="note" style="font-size:15px;color:var(--fg)">담당자 배정 후 확인할 수 있습니다.</p>
+</div>
+</section>
+
+<!-- ② -->
+<section class="fig" id="f2">
+<h2>② 제안서 담당자 — 2번만 열림, 1·3번 흐림</h2>
+<p class="cap"><span class="tag">보이는 때</span>전산팀원·전산팀장·디자이너가 <b>제안서 담당자로 배정된</b> 목표 건 · 열람 허가 <b>전</b>. 2번 '제안서 작성'만 읽고 수정, 1번·3번은 흐리게(아래 내용은 자리표시 막대뿐 — 실제 값은 화면에 아예 내려오지 않음).</p>
+<div class="stage" id="m2"></div>
+</section>
+
+<!-- ③ -->
+<section class="fig" id="f3">
+<h2>③ [결재 요청] 창</h2>
+<p class="cap"><span class="tag">보이는 때</span>② 에서 구간 가운데의 [결재 요청]을 눌렀을 때. 그 건의 <b>영업팀장</b>에게 결재 요청이 갑니다. [결재 건너뛰기]는 시연용 설정이 켜진 환경에서만 보입니다(목표 결재 요청 창의 '건너뛰기'와 같은 모양).</p>
+<div class="dlg-wrap">
+ <div class="dlg" role="dialog" aria-label="열람 요청">
+  <h3>열람 결재 요청</h3>
+  <p class="note">가람시청 · 2026 금고 입찰 건 — <b>제안 사전준비 구간</b>을 읽기만 할 수 있도록 요청합니다. (구간마다 따로 요청: 협약 및 사후관리 구간은 그 구간의 [결재 요청]에서 올립니다.)</p>
+  <div class="box">결재자: 영업팀장 <b>한결재</b> <span class="note">(이 건의 영업팀장)</span></div>
+  <label for="r3">요청 사유 (선택)</label>
+  <input type="text" id="r3" value="가격 제안 근거 확인 필요">
+  <label class="skip"><input type="checkbox" checked><span><b>결재 건너뛰기</b><span class="demo-tag">시연용</span><small>켜면 바로 승인된 것으로 처리됩니다. 처리자는 요청자(나)로 기록됩니다.</small></span></label>
+  <div class="acts"><button>닫기</button><button class="pri">제출</button></div>
+ </div>
+</div>
+</section>
+
+<!-- ④ -->
+<section class="fig" id="f4">
+<h2>④ 결재 대기 중 — 구간별로 다름</h2>
+<p class="cap"><span class="tag">보이는 때</span>요청은 <b>구간마다 따로</b> 올립니다. 예: 1번 구간은 영업팀장이 아직 처리하지 않아 <b>대기 중</b>(대기 문구 + [결재 요청 취소]), 3번 구간은 아직 요청 전이라 [결재 요청]이 보입니다.</p>
+<div class="stage" id="m4"></div>
+</section>
+
+<!-- ⑤ -->
+<section class="fig" id="f5">
+<h2>⑤ 열람 허가 후 — 읽기 전용 (구간별)</h2>
+<p class="cap"><span class="tag">보이는 때</span>구간별로 상태가 다를 수 있습니다. 예: 1번 구간은 승인(또는 건너뛰기)되어 흐림이 풀리고 <b>읽기 전용</b>(입력·저장·삭제 단추 없음, 파란 안내 글), 3번 구간은 아직 <b>대기 중</b>. 2번은 그대로 수정 가능.</p>
+<div class="stage" id="m5"></div>
+</section>
+
+<!-- ⑥ -->
+<section class="fig" id="f6">
+<h2>⑥ 영업 담당 시점 — '제안서 담당자 배정' 상자 (2번 구간 1번 항목)</h2>
+<p class="cap"><span class="tag">보이는 때</span>개설 팀의 <b>영업 담당</b>이 목표 건의 '제안서 작성' 구간을 열었을 때, 1번 구획. 아래 3가지 상태를 나란히 보여 줍니다(실제로는 한 시점에 한 상태).</p>
+
+<p class="sub-t" style="margin:8px 0 4px">6-a. 후보 고르기 (아직 요청 없음 · 배정 인원 0)</p>
+<div class="sec">
+ <div class="sec-h"><span class="n">1</span><span>제안서 담당자 배정</span><span class="sum">배정 0 / 10명</span></div>
+ <div class="sec-b">
+  <p class="note">결재자: 대상이 속한 팀의 <b>팀장</b>이 승인합니다. 대상이 <b>전산팀장</b>이면 그 <b>직속 상위자인 부장</b>이 승인합니다(전산팀원은 전산팀장, 디자이너는 그 건의 영업팀장 승인 — 변동 없음).</p>
+  <table>
+   <thead><tr><th style="width:36px"><span style="position:absolute;left:-9999px">선택</span></th><th>이름</th><th>소속</th><th>종류</th><th>승인할 사람</th></tr></thead>
+   <tbody>
+    <tr><td><input type="checkbox" aria-label="김전산 선택" checked></td><td>김전산</td><td>전산팀</td><td><span class="chip">IT</span></td><td>전산팀장 박정보</td></tr>
+    <tr><td><input type="checkbox" aria-label="박정보 선택"></td><td>박정보 (전산팀장)</td><td>전산팀</td><td><span class="chip">IT</span></td><td>직속 상위 부장 오부장</td></tr>
+    <tr><td><input type="checkbox" aria-label="이디자 선택"></td><td>이디자</td><td>디자인팀</td><td><span class="chip blue">디자인</span></td><td>영업팀장 한결재</td></tr>
+   </tbody>
+  </table>
+  <label class="skip"><input type="checkbox"><span><b>결재 건너뛰기</b><span class="demo-tag">시연용</span><small>켜면 바로 배정됩니다. 처리자는 요청자로 기록됩니다.</small></span></label>
+  <div class="row"><button class="pri">배정 요청 (1명)</button><span class="note">요청하면 승인할 사람에게 결재가 갑니다.</span></div>
+ </div>
+</div>
+
+<p class="sub-t" style="margin:16px 0 4px">6-b. 결재 대기 중 요청이 있음</p>
+<div class="sec">
+ <div class="sec-h"><span class="n">1</span><span>제안서 담당자 배정</span><span class="sum">배정 0 / 10명 · 대기 2건</span></div>
+ <div class="sec-b">
+  <p class="sub-t">결재 대기 중</p>
+  <table>
+   <thead><tr><th>대상</th><th>종류</th><th>결재자</th><th>요청일</th><th style="width:100px"></th></tr></thead>
+   <tbody>
+    <tr><td>김전산 (전산팀)</td><td><span class="chip">IT</span></td><td>전산팀장 박정보</td><td>12-07</td><td><button>결재 요청 취소</button></td></tr>
+    <tr><td>박정보 (전산팀장)</td><td><span class="chip">IT</span></td><td>직속 상위 부장 오부장</td><td>12-07</td><td><button>결재 요청 취소</button></td></tr>
+   </tbody>
+  </table>
+  <p class="note">후보 목록은 아래에 그대로 둡니다(대기 중인 사람은 회색 '대기 중' 글자, 선택 불가).</p>
+ </div>
+</div>
+
+<p class="sub-t" style="margin:16px 0 4px">6-c. 배정됨</p>
+<div class="sec">
+ <div class="sec-h"><span class="n">1</span><span>제안서 담당자 배정</span><span class="sum"><span style="color:var(--green);font-weight:700">✓</span> 배정 2 / 10명</span></div>
+ <div class="sec-b">
+  <p class="sub-t">현재 배정된 사람</p>
+  <table>
+   <thead><tr><th>이름</th><th>소속</th><th>종류</th><th>배정일</th><th style="width:90px"></th></tr></thead>
+   <tbody>
+    <tr><td>김전산</td><td>전산팀</td><td><span class="chip">IT</span></td><td>2026-12-07</td><td><button class="danger">해제</button></td></tr>
+    <tr><td>이디자</td><td>디자인팀</td><td><span class="chip blue">디자인</span></td><td>2026-12-07</td><td><button class="danger">해제</button></td></tr>
+   </tbody>
+  </table>
+  <p class="note">[해제]는 그 사람의 <b>팀장</b> 또는 <b>영업 담당</b>에게만 보입니다. 그 밖의 사람에게는 단추가 없습니다.</p>
+  <p class="sub-t">후보 추가</p>
+  <div class="row"><select aria-label="후보"><option>박정보 (전산팀장) — 승인: 직속 상위 부장 오부장</option></select><button>배정 요청</button></div>
+ </div>
+</div>
+</section>
+
+<!-- ⑦ -->
+<section class="fig" id="f7">
+<h2>⑦ 관심(♥) 건 — 상자 비활성</h2>
+<p class="cap"><span class="tag">보이는 때</span>목표가 아니라 <b>관심 건</b>일 때. 배정 상자는 회색 점선·단추 없음, 결재 요청 개념도 없음(전산·디자이너는 아직 담당자가 될 수 없으므로 흐림 화면 자체가 나오지 않음).</p>
+<div class="sec off">
+ <div class="sec-h"><span class="n">1</span><span>제안서 담당자 배정</span><span class="sum">사용할 수 없음</span></div>
+ <div class="sec-b">
+  <p style="margin:0"><b>목표 기관이 되면 지정할 수 있습니다.</b></p>
+  <div class="row"><button disabled aria-disabled="true">배정 요청</button></div>
+ </div>
+</div>
+</section>
+
+<!-- ⑧ -->
+<section class="fig" id="f8">
+<h2>⑧ 대표·본부장 — 모두 열림</h2>
+<p class="cap"><span class="tag">보이는 때</span>대표·본부장은 가리지 않습니다. 결재 요청 단추도 없고, 읽기 전용 안내도 없이 평소 화면 그대로.</p>
+<div class="stage" id="m8"></div>
+</section>
+
+<!-- ⑨ -->
+<section class="fig" id="f9">
+<h2>⑨ 입찰 공고 현황 상세 칸 — 담당자로 지정된 전산·디자이너</h2>
+<p class="cap"><span class="tag">보이는 때</span>입찰 공고 현황에서 한 건을 눌러 오른쪽(또는 아래) 상세 칸이 열렸을 때, 내가 <b>제안서 담당자</b>로 지정된 건. 단추는 '제안 준비로 이동' 하나뿐(그 안에서도 2번만 열림 — ②).</p>
+<div class="det">
+ <div class="ph-h"><h3>가람시청 2026 금고 입찰</h3><span class="end"><span class="chip green">목표</span></span></div>
+ <dl>
+  <dt>공고일</dt><dd>2026-11-20</dd>
+  <dt>제안 마감</dt><dd>2026-12-22 17:00</dd>
+  <dt>영업 담당</dt><dd>정영업 (영업1팀)</dd>
+  <dt>내 역할</dt><dd><span class="chip">제안서 담당자 · IT</span></dd>
+ </dl>
+ <div style="padding:0 12px 12px" class="row"><button class="pri">제안 준비로 이동 →</button><span class="note">제안서 작성 구간만 열립니다.</span></div>
+</div>
+</section>
+
+<!-- ⑩ -->
+<section class="fig" id="f10">
+<h2>⑩ 디자이너·전산팀의 진입로 — 작업함 '내가 담당인 건'</h2>
+<p class="cap"><span class="tag">보이는 때</span>제안서 담당자로 배정된 전산·디자이너가 작업함(또는 시작화면)을 열었을 때 카드 한 장. 건마다 [제안서 작성으로 이동]만 단추이고, 나머지는 일반 글입니다.</p>
+<div class="stage narrow">
+ <div class="sec">
+  <div class="sec-h"><span class="n">&nbsp;</span><span>내가 담당인 건</span><span class="sum">3건</span></div>
+  <div class="sec-b">
+   <table>
+    <thead><tr><th>기관</th><th>내 역할</th><th>제안 마감</th><th style="width:190px"></th></tr></thead>
+    <tbody>
+     <tr><td>가람시청</td><td>IT</td><td>2026-12-22</td><td><button class="pri">제안서 작성으로 이동</button></td></tr>
+     <tr><td>나래구청</td><td>디자인</td><td>2027-01-10</td><td><button class="pri">제안서 작성으로 이동</button></td></tr>
+     <tr><td>다온군청</td><td>IT</td><td>2027-01-24</td><td><button class="pri">제안서 작성으로 이동</button></td></tr>
+    </tbody>
+   </table>
+   <p class="note">담당 건이 없으면 '담당으로 배정된 건이 없습니다.' 한 줄만 보입니다.</p>
+  </div>
+ </div>
+</div>
+</section>
+
+<section class="pick" id="pick" aria-labelledby="pick-h">
+<h2 id="pick-h">확정된 사항 (사용자 12-07)</h2>
+<ul>
+ <li><b>열람 요청은 구간별</b> — 1번 구간·3번 구간이 각자 흐림 한가운데에 [결재 요청]을 두고, 상태(대기·허가)도 구간마다 따로 갑니다.</li>
+ <li><b>흐림 문구</b>는 '상세 내용 확인이 필요하시면' 그대로.</li>
+ <li><b>[결재 요청] 위치</b>는 구간마다 흐림 한가운데(머리 줄 공용 단추 없음).</li>
+ <li><b>결재자</b>: 전산팀원은 전산팀장, 전산팀장은 직속 상위 부장, 디자이너는 그 건의 영업팀장.</li>
+ <li><b>모양 규칙</b>: 테두리 있는 것은 행동 단추([결재 요청]·[결재 요청 취소]·[배정 요청]·[해제]·[제출]·[닫기]·[제안서 작성으로 이동])뿐. 안내·상태 문구는 테두리·배경 없는 글(색·기호만).</li>
+</ul>
+<p class="note" style="margin-top:10px">접근성: 흐림 영역은 aria-hidden, 가운데 문구·단추만 읽히고 포커스 테두리가 보입니다. 글자 대비는 기존 색(4.5:1 이상). 흐림 아래에는 실제 값이 없습니다.</p>
+</section>
+</div>
+
+<script>
+(function(){
+  function bars(){ return '<span class="bar l"></span><span class="bar m"></span><span class="bar s"></span>'; }
+  function steps(names, mode){
+    return names.map(function(n,i){
+      var sum = mode==='ph' ? bars() : '<span class="sum"><span class="ok">✓</span> 완료</span>';
+      return '<div class="st'+(mode==='ro'?' ph-ro':'')+'"><span class="no">'+(i+1)+'</span><span>'+n+'</span>'+(mode==='ph'?'<span style="width:140px;display:grid;gap:4px">'+bars()+'</span>':sum)+'</div>';
+    }).join('');
+  }
+  var P1=['담당자 지정','입찰 설명회 참석','가격 정보 수집','위원회 안건 준비','이사회 승인'];
+  var P3=['결과 발표 확인','협약 체결','협약 이행 점검'];
+  var P2=['제안서 작성','내부 검토','가격결정위원회','제출 최종 확인'];
+  function p2body(canEdit){
+    return '<div class="sec"><div class="sec-h"><span class="n">1</span><span>제안서 담당자 배정</span><span class="sum"><span style="color:var(--green);font-weight:700">✓</span> 배정 2 / 10명</span></div>'+
+      '<div class="sec-b"><span class="note">김전산(IT) · 이디자(디자인) 배정됨 — 자세한 모양은 ⑥</span></div></div>'+
+      '<div class="sec"><div class="sec-h"><span class="n">2</span><span>제안서 파일</span><span class="sum">1건 업로드</span></div>'+
+      '<div class="sec-b"><div class="row">'+(canEdit?'<button>파일 올리기</button><button>저장</button>':'<span class="note">가람시청_제안서_v3.docx</span>')+'</div></div></div>'+
+      '<div class="sec"><div class="sec-h"><span class="n">3</span><span>작성 메모</span><span class="sum">입력 가능</span></div>'+
+      '<div class="sec-b"><input type="text" value="가격 항목 표 정리 중" '+(canEdit?'':'readonly')+'></div></div>';
+  }
+  /* mode: open | veil | ro   waiting: 대기 */
+  function phase(n,title,names,mode,waiting,body,tag){
+    var ov='';
+    if(mode==='veil'){
+      ov='<div class="veil-ov">'+(waiting?'<p>상세 내용 확인</p><button class="wait">결재 요청 취소</button>'
+                :'<p>상세 내용 확인이 필요하시면</p><button class="pri">결재 요청</button>')+'</div>';
+    }
+    var inner = body || steps(names, mode==='veil'?'ph':(mode==='ro'?'ro':'ok'));
+    return '<div class="ph'+(mode==='veil'?' veil':'')+'"><div class="ph-h"><span class="ph-n">'+n+'</span><h3>'+title+'</h3>'+
+      '<span class="end">'+(tag||'')+'</span></div>'+
+      '<div class="ph-b"'+(mode==='veil'?'':'')+'><div class="ph-inner"'+(mode==='veil'?' aria-hidden="true"':'')+'>'+inner+'</div></div>'+ov+'</div>';
+  }
+  function head(who, extra){
+    return '<div class="ih"><h3>가람시청 · 2026 금고 입찰</h3><span class="chip green">목표</span>'+(extra||'')+'<span class="me">'+who+'</span></div>';
+  }
+  var rw='<span class="chip blue">수정 가능</span>';
+  var roTag='<span class="chip blue">읽기 전용</span>';
+  function roBanner(){ return '<div class="ro-banner">ⓘ 열람 허가됨 — 이 구간은 읽기만 할 수 있습니다. (승인: 영업팀장 한결재 · 12-07)</div>'; }
+  function set(id, html){ document.getElementById(id).innerHTML = html; }
+  set('m2', head('김전산 (전산팀 · 제안서 담당자)')+
+    phase('1','제안 사전준비',P1,'veil',false)+phase('2','제안서 작성',P2,'open',false,p2body(true),rw)+phase('3','협약 및 사후관리',P3,'veil',false));
+  set('m4', head('김전산 (전산팀 · 제안서 담당자)')+
+    phase('1','제안 사전준비',P1,'veil',true)+phase('2','제안서 작성',P2,'open',false,p2body(true),rw)+phase('3','협약 및 사후관리',P3,'veil',false));
+  set('m5', head('김전산 (전산팀 · 제안서 담당자)')+
+    phase('1','제안 사전준비',P1,'ro',false,roBanner()+steps(P1,'ro'),roTag)+phase('2','제안서 작성',P2,'open',false,p2body(true),rw)+phase('3','협약 및 사후관리',P3,'veil',true));
+  set('m8', head('대표 · 본부장')+
+    phase('1','제안 사전준비',P1,'open',false)+phase('2','제안서 작성',P2,'open',false,p2body(true),rw)+phase('3','협약 및 사후관리',P3,'open',false));
+})();
+</script>
+</body>
+</html>

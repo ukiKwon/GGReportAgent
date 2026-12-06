@@ -30,7 +30,6 @@ ADMIN_MENU = "admin"
 # server_only=True면 `file://`에서는 켜져 있어도 숨는다(API가 없으므로).
 MENUS: tuple[dict, ...] = (
     {"key": "map", "label": "전국 지도", "server_only": False},
-    {"key": "regions", "label": "전국 지역별", "server_only": False},
     {"key": "workflow", "label": "워크플로", "server_only": True},
     {"key": "chat", "label": "대화", "server_only": True},
     {"key": "knowledge", "label": "지식", "server_only": True},
@@ -42,7 +41,7 @@ MENUS: tuple[dict, ...] = (
 MENU_KEYS: tuple[str, ...] = tuple(m["key"] for m in MENUS)
 
 # 누구나 보는 것 — 지도와 지역별은 이 시스템의 기본 화면이다.
-_COMMON = {"map": True, "regions": True}
+_COMMON = {"map": True}
 
 
 def _row(**on: bool) -> dict:
@@ -66,7 +65,7 @@ def _defaults() -> dict[str, dict]:
     # 영업부장: **전국 지도 · 결재함 · 대화** 셋만(사용자가 직접 고른 조합).
     # 워크플로 현황판도 지역별도 보지 않는다 — 결재에 필요한 맥락은 결재함 카드
     # 안에 통째로 실려 오고, 나머지는 켜고 싶으면 전산팀이 권한관리에서 켠다.
-    out[FINAL_APPROVER] = _row(regions=False, approvals=True, chat=True)
+    out[FINAL_APPROVER] = _row(approvals=True, chat=True)
     # 전산팀이 시스템 운영자를 겸한다(사용자 확정).
     out["전산팀"][ADMIN_MENU] = True
     return out

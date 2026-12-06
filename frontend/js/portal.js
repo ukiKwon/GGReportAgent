@@ -52,11 +52,11 @@
     checkNeeded: '공고 확인 필요', noDeadline: '마감일 미확인', na: '해당 없음', lapsed: '추정일 지남', nextCheck: '다음 확인', delayed: '지연·재공고 대기',
     doneHead: function (n) { return '공고 종료 ' + n + '곳'; },
     emptyAll: '1년 안에 다가오는 입찰이 없습니다.',
-    emptyAllNote: '공고 예정일이나 협약 종료일이 확인된 기관만 이 표에 나옵니다. 전체 기관은 [전국 지역별]에서 봅니다.',
+    emptyAllNote: '공고 예정일이나 협약 종료일이 확인된 기관만 이 표에 나옵니다. 전체 기관은 [은행별 선정 현황]에서 봅니다.',
     emptyOrg: '이 유형에는 해당하는 기관이 없습니다.',
     emptyMode: function (m, month) { return m === 'month' ? month + '월에 접수 마감인 기관이 없습니다.' : (m === 'kb' ? '1년 안에 협약이 끝나는 국민은행 금고 기관이 없습니다.' : '1년 안에 협약이 끝나는 다른 은행 금고 기관이 없습니다.'); },
     capNote: function (n) { return '앞의 ' + n + '곳만 보입니다. 위 탭이나 거르기로 줄여 보세요.'; },
-    listFoot: '국민은행 목표 기관은 입찰 현황판에서 관리합니다.', listFootBtn: '입찰 현황판 열기',
+    listFoot: '국민은행 목표 기관은 목표/관심 기관 설정에서 관리합니다.', listFootBtn: '목표/관심 기관 설정 열기',
     schedEmpty: function (d) { return d + '일 안에 공고나 접수 마감 일정이 없습니다.'; }, schedFootBtn: '입찰 공고 현황 열기',
     waitAllEmpty: '기다리는 결재나 확인할 일이 없습니다.', none: '없음',
     grp: { appr: '처리할 결재', mine: '내가 올린 결재', judge: '공고 경과 판정', assign: '나에게 배정된 일', due: '예상 공고일 확인' },
@@ -66,7 +66,7 @@
     noRecDue: function (n) { return n + '은(는) 기관 목록에 없어 상세를 열 수 없습니다. 입찰 공고 현황에서 찾아 보세요.'; },
     noApprovals: '결재함을 열 수 없습니다. 위쪽 [결재함] 단추에서 여세요.',
     noNotice: '입찰 공고 현황을 열 수 없습니다. 왼쪽 메뉴의 [입찰 공고 현황]에서 여세요.',
-    noDash: '입찰 현황판을 열 수 없습니다. 왼쪽 메뉴에서 여세요.', noTasks: '작업함을 열 수 없습니다. 왼쪽 메뉴의 [작업함]에서 여세요.',
+    noDash: '목표/관심 기관 설정을 열 수 없습니다. 왼쪽 메뉴에서 여세요.', noTasks: '작업함을 열 수 없습니다. 왼쪽 메뉴의 [작업함]에서 여세요.',
     noRec: '기관 정보를 찾지 못했습니다. 시작화면을 다시 열어 주세요.'
   };
   P.URLS = { bank: '/bank-contracts/summary', perms: '/approval-requests/my-perms', inbox: '/approval-requests?box=inbox',

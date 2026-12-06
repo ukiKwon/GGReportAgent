@@ -5,7 +5,7 @@ const app = require('../js/menu_rules.js');
 // 서버가 준 역할별 메뉴(GET /menus?role=)를 실제 탭 노출로 바꾸는 규칙.
 // DOM 없이 규칙만 고정한다 — 이 규칙이 틀리면 사람이 볼 것을 못 보거나 반대가 된다.
 
-const MENUS = { map: true, regions: true, workflow: false, chat: true,
+const MENUS = { map: true, workflow: false, chat: true,
                 knowledge: true, tasks: true, approvals: false, admin: false };
 
 test('visibleTabs: 서버가 켠 것만 보인다', function () {
@@ -19,7 +19,7 @@ test('visibleTabs: file://에서는 서버 전용 메뉴가 전부 꺼진다', f
   // API가 없으므로 켜져 있어도 열 수 없다 — 기존 applyServerModeUI 규칙을 잇는다.
   const v = app.visibleTabs(MENUS, false);
   assert.strictEqual(v.map, true);
-  assert.strictEqual(v.regions, true);
+  assert.strictEqual(v.regions, undefined);   // 전국 지역별(regions)은 12-06 삭제 — 서버가 키를 보내도 지어내지 않는다
   assert.strictEqual(v.chat, false);
   assert.strictEqual(v.knowledge, false);
   assert.strictEqual(v.tasks, false);
@@ -38,9 +38,9 @@ test('visibleTabs: 모르는 키는 지어내지 않는다', function () {
   assert.strictEqual(v.낯선메뉴, undefined);
 });
 
-test('MENU_KEYS: 백엔드 정의와 같은 순서·같은 목록', function () {
+test('MENU_KEYS: 백엔드 정의와 같은 순서·같은 목록(regions 제외)', function () {
   assert.deepStrictEqual(app.MENU_KEYS,
-    ['map', 'regions', 'workflow', 'chat', 'knowledge', 'tasks', 'approvals', 'admin']);
+    ['map', 'workflow', 'chat', 'knowledge', 'tasks', 'approvals', 'admin']);   // 12-06: regions 삭제 — 서버 menus.py(MENU_KEYS)와 맞출 때 같이 본다
 });
 
 test('tabButtonId: 탭 버튼 id 규칙', function () {

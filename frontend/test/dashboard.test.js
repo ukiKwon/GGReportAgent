@@ -504,7 +504,7 @@ test('actionKind(5번째 인자): 기록 받는 중은 wait, 사전준비가 있
   const nc = dash.actParts(it, { act: 'noconfirm' });
   assert.strictEqual(nc.main, '');
   assert.strictEqual(nc.why, '협약 성과 화면에서는 제안 사전준비를 시작하지 않습니다.');
-  assert.ok(dash.blankHtml().indexOf('왼쪽 목록에서 기관을 고르세요. 기관 정보가 여기에 보입니다. 제안 사전준비는 [입찰 현황판]에서 시작합니다.') >= 0);
+  assert.ok(dash.blankHtml().indexOf('왼쪽 목록에서 기관을 고르세요. 기관 정보가 여기에 보입니다. 제안 사전준비는 [목표/관심 기관 설정]에서 시작합니다.') >= 0);
 });
 
 test('actHtml: 서버 없음은 버튼 없이 안내, 권한 밖은 한 줄 안내, 확인 줄은 조사 함수', function () {
@@ -525,7 +525,7 @@ test('actHtml(11-25): 확정 확인 상자 = 본문 1·2(+공고 전이면 평�
   const it = dash.model([rec('부산광역시', '26', 40)], TODAY).upcoming[0];
   const e = dash.actHtml(it, { act: 'confirm', confirm: true, early: true, board: true });
   assert.ok(e.indexOf('class="db-confirm" role="group" aria-labelledby="db-cf-t" aria-describedby="db-cf-d"') >= 0);
-  assert.ok(e.indexOf('<span id="db-cf-t">부산광역시를 제안 대상으로 확정합니다. 확정하면 [영업 추진 준비 › 대시보드]의 이 기관 화면으로 넘어갑니다. 그 화면에서 담당자를 정하면 사전준비가 시작되고, 영업팀장(팀장이 직접 시작하면 영업부장)에게 알림이 갑니다.</span>') >= 0);
+  assert.ok(e.indexOf('<span id="db-cf-t">부산광역시를 제안 대상으로 확정합니다. 확정하면 [영업추진 준비 › 대시보드]의 이 기관 화면으로 넘어갑니다. 그 화면에서 담당자를 정하면 사전준비가 시작되고, 영업팀장(팀장이 직접 시작하면 영업부장)에게 알림이 갑니다.</span>') >= 0);
   assert.ok(e.indexOf('<span class="db-cf-b" id="db-cf-d">아직 입찰 공고 전인 기관입니다. 공고가 나면 일정을 다시 확인하세요.</span>') >= 0);
   assert.ok(e.indexOf('id="db-do">시작하고 이동</button><button type="button" id="db-cancel">취소</button>') >= 0);
   ['계속 진행', '확정하기', 'db-cf-warn', 'early', '아직 공고 확인 전입니다', '개설 신청', '취소할 수 있습니다'].forEach(function (s) { assert.ok(e.indexOf(s) < 0, s); });
@@ -548,9 +548,9 @@ test('actHtml(11-25): 확정 확인 상자 = 본문 1·2(+공고 전이면 평�
 test('actHtml/actParts(11-25 A): 현황판 밖 화면 = 목표 기관이면 칩+[제안 준비 시작], 아니면 [입찰 현황판에서 열기], 현황판(board)만 [제안 사전준비]', function () {
   const it = dash.model([rec('부산광역시', '26', 40)], TODAY).upcoming[0];
   const off = dash.actHtml(it, { act: 'confirm' });
-  assert.ok(off.indexOf('<button type="button" id="db-board" aria-label="부산광역시 입찰 현황판에서 열기">입찰 현황판에서 열기</button><span class="db-why">목표 기관이 아닙니다. 입찰 현황판의 [목표 기관 추가]로 넣은 뒤 제안 사전준비를 합니다.</span>') >= 0 && off.indexOf('db-goalchip') < 0 && off.indexOf('id="db-cf"') < 0);
+  assert.ok(off.indexOf('<button type="button" id="db-board" aria-label="부산광역시 목표/관심 기관 설정에서 열기">목표/관심 기관 설정에서 열기</button><span class="db-why">목표 기관이 아닙니다. 목표/관심 기관 설정의 [목표 기관 추가]로 넣은 뒤 제안 사전준비를 합니다.</span>') >= 0 && off.indexOf('db-goalchip') < 0 && off.indexOf('id="db-cf"') < 0);
   const goal = dash.actHtml(it, { act: 'confirm', goal: true });
-  assert.ok(goal.indexOf('<span class="db-goalchip"><svg class="ck"') >= 0 && goal.indexOf('</svg>목표 기관</span><button type="button" id="db-board" aria-label="부산광역시 제안 준비 시작">제안 준비 시작</button>') >= 0 && goal.indexOf('입찰 현황판에서 열기') < 0);
+  assert.ok(goal.indexOf('<span class="db-goalchip"><svg class="ck"') >= 0 && goal.indexOf('</svg>목표 기관</span><button type="button" id="db-board" aria-label="부산광역시 제안 준비 시작">제안 준비 시작</button>') >= 0 && goal.indexOf('목표/관심 기관 설정에서 열기') < 0);
   const pOff = dash.actParts(it, { act: 'confirm', goal: true });
   assert.ok(pOff.main.indexOf('id="db-board"') >= 0 && pOff.main.indexOf('db-goalchip') >= 0 && pOff.confirm === '' && pOff.why === '');
   const pBoard = dash.actParts(it, { act: 'confirm', board: true });
@@ -565,11 +565,97 @@ test('actHtml/actParts(11-25 A): 현황판 밖 화면 = 목표 기관이면 칩+
   assert.ok(kb.indexOf('kbb.revealGoal = function (id)') > 0 && kb.indexOf('if (tc.selCount(gs.sel) === 0 && tc.pickable(r))') > 0);   // 고른 기관이 0곳일 때만 그 줄을 골라 둔다
 });
 
+// ── 12-07: 관심 기관에서도 [제안 준비 시작] — 서버 스위치 watch_prep_enabled===true일 때만 새 흐름 ──
+test('watchPrepOn: 정확히 true일 때만 켠다(false·없음·문자열은 지금 동작)', function () {
+  assert.strictEqual(dash.watchPrepOn({ watch_prep_enabled: true }), true);
+  [{ watch_prep_enabled: false }, {}, null, undefined, { watch_prep_enabled: 'true' }, { watch_prep_enabled: 1 }].forEach(function (d) { assert.strictEqual(dash.watchPrepOn(d), false); });
+});
+
+test('actionKind: watchStart면 공고 판정과 무관하게 start, 꺼짐·사전준비 중·권한 없음은 그대로', function () {
+  const r = rec('가', '11', 40, { institutionId: 'I1' });   // 공고 전(later)
+  const srv = { serverMode: true, role: '영업팀' };
+  const on = { today: TODAY, snap: null, watchStart: true };
+  assert.strictEqual(dash.actionKind(r, srv, [], stubPrep, on), 'start');
+  assert.strictEqual(dash.actionKind(r, srv, [], stubPrep, { today: TODAY, snap: null, watchStart: false }), 'later');   // 스위치 꺼짐 = 기존 동작
+  assert.strictEqual(dash.actionKind(r, srv, [], stubPrep, { today: TODAY, snap: null }), 'later');
+  assert.strictEqual(dash.actionKind(r, srv, [], stubPrep, Object.assign({ wait: true }, on)), 'wait');
+  assert.strictEqual(dash.actionKind(r, srv, [{ institution_id: 'I1', state_cd: 'CONFIRMED' }], stubPrep, on), 'open');
+  assert.strictEqual(dash.actionKind(r, { serverMode: true, role: '영업부장' }, [], stubPrep, on), 'none');
+  assert.strictEqual(dash.actionKind(r, { serverMode: false, role: '영업팀' }, [], stubPrep, on), 'unavailable');
+});
+
+test('actHtml/actParts(start): 목표 기관만 초록 클래스, 보조 안내는 단추 옆, 비목표는 확인 상자([확인]·[취소])', function () {
+  const it = dash.model([rec('공주시청', '11', 40)], TODAY).upcoming[0];
+  const non = dash.actHtml(it, { act: 'start', startWhy: dash.START_WHY.later });
+  assert.ok(non.indexOf('id="db-start"') >= 0 && non.indexOf('db-start-goal') < 0 && non.indexOf('>제안 준비 시작</button><span class="db-why">') >= 0 && non.indexOf('db-board') < 0);
+  assert.ok(dash.actHtml(it, { act: 'start', goal: true }).indexOf('db-start db-start-goal') >= 0);
+  const box = dash.actHtml(it, { act: 'start', startConfirm: true });
+  assert.ok(box.indexOf('관심 기관으로 등록한 다음 제안 사전준비를 시작합니다.') >= 0 && box.indexOf('id="db-start-ok">확인</button>') >= 0 && box.indexOf('id="db-start-cancel">취소</button>') >= 0 && box.indexOf('id="db-start"') < 0);
+  assert.ok(dash.actHtml(it, { act: 'start', startConfirm: true, busy: true }).indexOf('id="db-start-ok" disabled>시작하는 중…</button>') >= 0);
+  const p = dash.actParts(it, { act: 'start', startConfirm: true, startWhy: 'x' });
+  assert.ok(p.main.indexOf('id="db-start" ') >= 0 && p.main.indexOf(' disabled') >= 0 && p.confirm.indexOf('id="dm-confirm"') >= 0 && p.why === '');
+  assert.strictEqual(dash.actParts(it, { act: 'start', startWhy: 'a<b' }).why, 'a&lt;b');
+  ['later', 'past', 'closed', 'nobid', 'delayed'].forEach(function (g) { assert.ok(dash.START_WHY[g], g); });
+  assert.ok(dash.actHtml(it, { act: 'later' }).indexOf('입찰 공고가 나면 [제안 사전준비]를 쓸 수 있습니다.') >= 0);   // 스위치 꺼짐: 기존 문구 그대로
+});
+
+test('postWatchBegin/confirmFail: 201·200은 ok, 409 코드는 사용자 문구, PREP_ALREADY_ACTIVE는 again', async function () {
+  // errtext가 있는 브라우저 환경처럼 dashboard.js를 새로 불러 confirmFail이 오류 코드를 읽게 한다(map-detail.test.js loadFresh와 같은 방식)
+  const file = require.resolve('../js/dashboard.js'), saved = require.cache[file], hadSelf = Object.prototype.hasOwnProperty.call(global, 'self'), prevSelf = global.self;
+  delete require.cache[file];
+  global.self = { errtext: require('../js/errtext.js') };
+  let dash;
+  try { dash = require('../js/dashboard.js'); }
+  finally { if (hadSelf) global.self = prevSelf; else delete global.self; if (saved) require.cache[file] = saved; else delete require.cache[file]; }
+  const prev = global.fetch, calls = [];
+  let status = 201, body = { bid_case_id: 'B1' };
+  global.fetch = function (url, init) { calls.push({ url: url, init: init }); return Promise.resolve({ ok: status < 300, status: status, json: function () { return Promise.resolve(body); } }); };
+  try {
+    let x = await dash.postWatchBegin('I1', 'bid_notice');
+    assert.strictEqual(calls[0].url, '/preps/watch/begin');
+    assert.strictEqual(calls[0].init.headers['X-Screen-Id'], 'bid_notice');
+    assert.strictEqual(calls[0].init.headers['X-Button-Id'], 'watch_prep');
+    assert.strictEqual(JSON.parse(calls[0].init.body).institution_id, 'I1');
+    assert.strictEqual(x.r.ok, true); assert.strictEqual(x.body.bid_case_id, 'B1');
+    status = 200;
+    assert.strictEqual((await dash.postWatchBegin('I1', 'map_popover')).r.ok, true);
+    status = 409;
+    for (const code of ['WATCH_PREP_OFF', 'RETRY', 'WATCH_PREP_ACTIVE']) {
+      body = { detail: { code: code } };
+      x = await dash.postWatchBegin('I1', 'bid_notice');
+      const f = dash.confirmFail(x);
+      assert.strictEqual(x.r.ok, false);
+      assert.ok(f.again === false && f.msg === dash.WATCH_FAIL[code] && f.msg.length > 10, code);
+    }
+    body = { detail: { code: 'PREP_ALREADY_ACTIVE' } };
+    assert.strictEqual(dash.confirmFail(await dash.postWatchBegin('I1', 'bid_notice')).again, true);
+  } finally { global.fetch = prev; }
+});
+
+test('dashboard.js: 비목표 [확인]은 begin만 부르고, 목표는 제안 준비 현황으로, 현황판(bid_board)은 start를 열지 않는다', function () {
+  const k = fs.readFileSync(path.join(ROOT, 'js', 'dashboard.js'), 'utf8');
+  assert.ok(k.indexOf("dash.postWatchBegin(id, 'bid_notice')") > 0 && k.indexOf('dash.postWatchBegin(id, m.screen)') > 0);
+  assert.ok(k.indexOf("gateOpts(m.screen !== 'bid_board')") > 0 && k.indexOf('gateOpts(true)') > 0);
+  assert.ok(k.indexOf("case 'db-start':") > 0 && k.indexOf('dash.openPrepBoard()') > 0);
+  assert.ok(k.indexOf("case 'db-board': { const it = findItem(st.sel); if (!(it && dash.openBoard(it.rec)))") > 0);   // 스위치 꺼짐 경로(옛 단추) 유지
+  assert.ok(k.indexOf('dash.goalBtnModel = function') > 0 && k.indexOf('db-info-edit') > 0);   // gb*·기관 정보 수정 유지
+});
+
 test('josaEul: 받침 유무', function () {
   assert.strictEqual(dash.josaEul('부산광역시'), '를');
   assert.strictEqual(dash.josaEul('노원구청'), '을');
   assert.strictEqual(dash.josaEul('서울특별시'), '를');
   assert.strictEqual(dash.josaEul(''), '를');
+});
+
+test('paneHtml: infoEditHtml(db-info-edit)이 기관 정보 절 머리에 들어가고, 주지 않으면(보기 전용) 없다', function () {
+  const it = dash.model([rec('부산광역시', '26', 40, { lastBid: '2024-09-24', term: 4 })], TODAY).upcoming[0];
+  const btn = '<button type="button" id="db-info-edit" class="db-sec-act">기관 정보 수정</button>';
+  const h = dash.paneHtml(it, { act: 'none', infoEditHtml: btn });
+  assert.strictEqual((h.match(/id="db-info-edit"/g) || []).length, 1);
+  assert.ok(h.indexOf('<div class="db-sec-h"><h3>기관 정보</h3>' + btn) >= 0);
+  assert.ok(dash.paneHtml(it, { act: 'none', infoEditHtml: '' }).indexOf('db-info-edit') < 0);
+  assert.ok(dash.paneHtml(it, { act: 'none' }).indexOf('db-info-edit') < 0);
 });
 
 // ── 지자체 상세 '행안부 금고지정 현황' 바로가기 · 저장 뒤 보기 이동 안내 ───────────────────
@@ -629,7 +715,7 @@ test('소스: 저장 뒤 안내(P3-8)·사번 바뀐 뒤 이력 재요청(N-1)·
 
 test('소스: renderPane 스크롤·포커스 보존, 판정이 confirm을 벗어나면 확인 상자 해제, 조합이 끝나면 act 재판정(qa P2-3·P3-1·P3-3)', function () {
   const src = fs.readFileSync(path.join(ROOT, 'js/dashboard.js'), 'utf8');
-  assert.ok(/st\.act = act;\s*if \(act !== 'confirm'\) st\.confirm = false;/.test(src));                                     // P3-3
+  assert.ok(/st\.act = act;\s*if \(act !== 'confirm' && act !== 'start'\) st\.confirm = false;/.test(src));                                   // P3-3
   assert.ok(/st\.paneSel === st\.sel \? body0\.scrollTop : 0/.test(src) && /b1\.scrollTop = scrollTop0/.test(src));            // P2-3: 같은 기관일 때만 스크롤을 지킨다
   assert.ok(!/\/\^db-rec-\/\.test\(a0\.id\)/.test(src));                                                                       // 포커스 보존이 db-rec-에만 묶이지 않는다(#db-map·bk-* 등 id 있는 요소)
   assert.ok(/function recCompEnd\(\) \{[\s\S]{0,500}st\.act !== paneAct\(it, actCtx\(\)[\s\S]{0,60}renderPane\(\)/.test(src));   // P3-1

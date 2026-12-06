@@ -7,14 +7,10 @@ import com.kbstar.kgi.ggreport.web.dto.ItAssignIn;
 import com.kbstar.kgi.ggreport.web.mapper.ItAssignMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
 import com.kbstar.kgi.ggreport.web.mapper.SysUserMapper;
-import com.kbstar.kgi.ggreport.web.support.ApproverRules;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
-import com.kbstar.kgi.ggreport.web.support.MenuPerms;
 import com.kbstar.kgi.ggreport.web.support.Teams;
-import com.kbstar.kgi.ggreport.web.support.Times;
 import com.kbstar.kgi.ggreport.web.web.Actor;
 import com.kbstar.kgi.ggreport.web.web.ApiException;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -77,9 +73,10 @@ public class ItAssignService {
     private final OrgScope org;
     private final PrepAudit audit;
     private final NotificationCommandService notes;
+    private final ProposalAssignService proposals;   // 092 — 해제·자동 해제·연쇄는 이 서비스가 맡는다(건 선잠금·열람 요청 연쇄 포함)
 
     public ItAssignService(ItAssignMapper mapper, SysUserMapper users, BidAssignmentService assignments, PrepMapper prepMapper,
-                           OrgScope org, PrepAudit audit, NotificationCommandService notes) {
+                           OrgScope org, PrepAudit audit, NotificationCommandService notes, ProposalAssignService proposals) {
         this.mapper = mapper;
         this.users = users;
         this.assignments = assignments;
@@ -87,6 +84,7 @@ public class ItAssignService {
         this.org = org;
         this.audit = audit;
         this.notes = notes;
+        this.proposals = proposals;
     }
 
     // ── 배정 조회·배정·해제(담당 영업만) ─────────────────────────────────
@@ -130,136 +128,45 @@ public class ItAssignService {
     }
 
     /**
-     * POST — 담당 영업이 IT 직원 한 명을 붙인다. 순서: 영업 역할 403 → 건 없음·관심 건 404 → 비담당 403 → 사전준비 행 잠금·상태 409 STATE_CHANGED →
-     * 입력 400(형식·NOT_IT_MEMBER) → 이미 배정 409 IT_ASSIGNED_ALREADY → 상한 400 TOO_MANY_IT_ASSIGNEES. 쓰기·로그·감사·쪽지는 한 트랜잭션.
+     * POST — <b>닫힘</b>(092, 사용자 12-07): 제안서 담당자 배정은 결재를 거친다. 영업 역할 403 이후 409 USE_ASSIGN_REQUEST 로 새 끝점
+     * {@code POST /bidcases/{id}/proposal-assignees/requests} 를 안내한다(DB 문장 없음).
      */
     @Transactional
     public Map<String, Object> assign(SysUser me, String bid, ItAssignIn in, Actor actor, BoardUiIds.Ui ui) {
         requireSalesRole(me);
-        BidPrep head = headOf(bid);
-        if (head == null) {
-            throw ApiException.notFound("bid case not found");
-        }
-        requireSalesAssignee(me, bid);
-        String state = prepMapper.selectStateForUpdate(bid);   // 첫 쓰기 전 잠금 — 중단·종료와 동시 배정을 직렬화
-        if (state == null || !PrepBoardService.CHECK_STATES.contains(state)) {
-            throw coded(409, "STATE_CHANGED", "이 건은 지금 IT 담당자를 붙일 수 있는 상태가 아닙니다.");
-        }
-        OrgScope.Mode mode = org.mode();
-        if (mode == OrgScope.Mode.BROKEN) {
-            throw coded(409, "ORG_BROKEN", "조직 설정이 올바르지 않아 지금은 IT 담당자를 붙일 수 없습니다. 시스템 관리자에게 알려 주세요.");
-        }
-        boolean on = mode != OrgScope.Mode.OFF;
-        String emp = in == null || in.getEmpNo() == null ? null : in.getEmpNo().trim();
-        if (!MenuPerms.isEmpNo(emp)) {
-            throw new ApiException(400, "사번(숫자 7자리) 형식이 아닙니다.");
-        }
-        SysUser target = users.selectByEmpNo(emp);
-        if (target == null || !isAssignable(target, on)) {
-            throw coded(400, "NOT_IT_MEMBER", "IT 담당자는 사용 중인 IT 소속 직원만 지정할 수 있습니다.");
-        }
-        List<String> have = mapper.selectActiveEmps(bid);
-        if (have.contains(emp)) {
-            throw coded(409, "IT_ASSIGNED_ALREADY", "이미 이 건에 배정된 IT 담당자입니다.");
-        }
-        if (have.size() >= MAX_IT_ASSIGNEES) {
-            throw coded(400, "TOO_MANY_IT_ASSIGNEES", "IT 담당자는 한 건에 " + MAX_IT_ASSIGNEES + "명까지 지정할 수 있습니다.");
-        }
-        String now = Times.nowIso();
-        String by = actorEmp(actor, me.getEmpNo());
-        if (mapper.reactivate(bid, emp, by, now) == 0) {
-            try {
-                mapper.insertAssign(bid, emp, by, now);
-            } catch (DuplicateKeyException e) {   // 동시 배정 — 한쪽만 성공
-                throw coded(409, "IT_ASSIGNED_ALREADY", "이미 이 건에 배정된 IT 담당자입니다.");
-            }
-        }
-        log(bid, ACT_ASSIGN, emp, actor, by, ui, CAUSE_MANUAL, now);
-        audit.record(bid, ACT_ASSIGN, "OK", state, null, actor, ui);
-        Set<String> to = new LinkedHashSet<String>();
-        to.add(emp);
-        to.addAll(leadsOf(target, on));
-        to.remove(me.getEmpNo());
-        String inst = head.getInstitutionName() == null ? "" : head.getInstitutionName();
-        String body = "[IT 배정] " + me.getName() + "님이 '" + inst + "' 건의 제안서 작성 담당 IT로 " + target.getName()
-                + "님을 지정했습니다. [시작 화면 › 결재·확인 대기 › 제안서 작성 배정]에서 확인하세요.";
-        for (String r : to) {
-            notes.create(r, PrepService.KIND_START_NOTICE, body, null, null, null, null, me.getName());
-        }
-        Map<String, Object> out = assigneeMap(bid);
-        out.put("notified_count", to.size());
-        return out;
+        throw coded(409, "USE_ASSIGN_REQUEST", "제안서 담당자는 결재 요청으로 배정합니다. 배정 요청 기능을 쓰세요.");
     }
-
-    /** DELETE — 담당 영업이 IT 직원 한 명을 뗀다. 활성 행이 없으면 404. 해제하면 그 사람의 다음 요청부터 열람이 닫힌다. */
-    @Transactional
-    public Map<String, Object> release(SysUser me, String bid, String empNo, Actor actor, BoardUiIds.Ui ui) {
-        requireSalesRole(me);
-        BidPrep head = headOf(bid);
-        if (head == null) {
-            throw ApiException.notFound("bid case not found");
-        }
-        requireSalesAssignee(me, bid);
-        if (!MenuPerms.isEmpNo(empNo)) {
-            throw ApiException.notFound("assignment not found");
-        }
-        String now = Times.nowIso();
-        String by = actorEmp(actor, me.getEmpNo());
-        if (mapper.release(bid, empNo, by, now) != 1) {
-            throw ApiException.notFound("assignment not found");
-        }
-        log(bid, ACT_RELEASE, empNo, actor, by, ui, CAUSE_MANUAL, now);
-        audit.record(bid, ACT_RELEASE, "OK", head.getStateCd(), CAUSE_MANUAL, actor, ui);
-        // 해제된 IT 직원 본인에게만 쪽지(팀장 제외). 자동 해제 경로(releaseAllFor)는 보내지 않는다. 같은 트랜잭션.
-        SysUser released = users.selectByEmpNo(empNo);
-        if (released != null && !empNo.equals(me.getEmpNo())) {
-            String inst = head.getInstitutionName() == null ? "" : head.getInstitutionName();
-            String body = "[" + inst + "] 건의 IT 담당 지정이 해제되었습니다. 이 건의 제안서 작성 진행은 더 이상 보이지 않습니다.";
-            notes.create(empNo, PrepService.KIND_START_NOTICE, body, null, null, null, null, me.getName());
-        }
-        return assigneeMap(bid);
-    }
-
-    // ── 자동 해제(잠금·퇴직·역할 변경·소속 변경, S5) ───────────────────
 
     /**
-     * 그 사람의 활성 IT 배정을 모두 푼다. 부르는 쪽 트랜잭션에 참여한다(계정 변경이 되돌아가면 해제도 되돌아간다).
-     * 배정마다 BID_IT_ASSIGN_LOG(IT_RELEASE, CAUSE_CD) + 사전준비 감사(IT_RELEASE, TASK_CD=원인). 풀 배정이 없으면 아무것도 하지 않는다.
+     * DELETE — 092 부터 {@link ProposalAssignService#release} 로 위임한다(개설 팀 또는 대상의 현재 팀장, 건 선잠금, 열람 허가·요청 연쇄).
+     * 관계없는 호출자·활성 행 없음은 404.
+     */
+    @Transactional
+    public Map<String, Object> release(SysUser me, String bid, String empNo, Actor actor, BoardUiIds.Ui ui) {
+        return proposals.release(me, bid, empNo, actor, ui);
+    }
+
+    // ── 자동 해제(잠금·퇴직·역할 변경·소속 변경, S5) — 092 부터 ProposalAssignService 로 위임 ──────
+
+    /**
+     * 그 사람의 활성 배정(IT·DS)을 모두 푼다 + 그 사람이 대상·요청자·결재자인 진행 중 요청을 취소한다. 부르는 쪽 트랜잭션에 참여한다(계정 변경이
+     * 되돌아가면 해제도 되돌아간다). 건마다 번호 오름차순으로 건을 잠근 뒤 처리한다. 구현은 {@link ProposalAssignService#releaseAllFor}.
      */
     @Transactional
     public int releaseAllFor(String empNo, String cause, Actor actor, BoardUiIds.Ui ui) {
-        if (!MenuPerms.isEmpNo(empNo)) {
-            return 0;
-        }
-        String now = Times.nowIso();
-        String by = actorEmp(actor, empNo);
-        int n = 0;
-        for (String bid : mapper.selectActiveCasesOf(empNo)) {
-            if (mapper.release(bid, empNo, by, now) != 1) {
-                continue;
-            }
-            log(bid, ACT_RELEASE, empNo, actor, by, ui, cause, now);
-            BidPrep p = prepMapper.selectPrep(bid);
-            audit.record(bid, ACT_RELEASE, "OK", p == null ? NONE : p.getStateCd(), cause, actor, ui);
-            n++;
-        }
-        return n;
+        return proposals.releaseAllFor(empNo, cause, actor, ui);
     }
 
-    /** 역할이 바뀐 사용자 — IT 역할에서 IT 가 아닌 역할로 가면 풀고, 그대로 IT 이면 아무것도 하지 않는다. */
+    /** 역할이 바뀐 사용자 — 바뀐 역할이 배정 종류에 맞지 않으면 풀고 연쇄 취소한다(역할이 그대로면 아무것도 하지 않는다). */
     @Transactional
     public void onRoleChange(String empNo, String oldRole, String newRole, Actor actor, BoardUiIds.Ui ui) {
-        if (isItRoleName(oldRole) && !isItRoleName(newRole)) {
-            releaseAllFor(empNo, CAUSE_ROLE, actor, ui);
-        }
+        proposals.onRoleChange(empNo, oldRole, newRole, actor, ui);
     }
 
     /** 소속이 바뀐 사용자 — IT 역할이 IT 가 아닌 단위로(또는 소속 없음으로) 옮기면 푼다. */
     @Transactional
     public void onOrgChange(SysUser before, boolean newUnitIsIt, Actor actor, BoardUiIds.Ui ui) {
-        if (before != null && OrgScope.isItRole(before) && !newUnitIsIt) {
-            releaseAllFor(before.getEmpNo(), CAUSE_ORG, actor, ui);
-        }
+        proposals.onOrgChange(before, newUnitIsIt, actor, ui);
     }
 
     // ── 읽기 전용 '제안서 작성' 보기 ─────────────────────────────────────
@@ -460,35 +367,6 @@ public class ItAssignService {
         return u != null && "ACTIVE".equals(u.getStatus()) && OrgScope.isItRole(u) && (!on || OrgScope.FN_IT.equals(u.getOrgFuncCd()));
     }
 
-    private static boolean isItRoleName(String role) {
-        String r = role == null ? "" : role.trim();
-        return OrgScope.IT_MEMBER_ROLE.equals(r) || OrgScope.IT_LEAD_ROLE.equals(r);
-    }
-
-    /** 배정된 IT 직원의 팀 IT 팀장 — 켜짐: 같은 소속 단위의 활성 전산팀장, 꺼짐: 수동 결재선의 첫 전산팀장. */
-    private Set<String> leadsOf(SysUser a, boolean on) {
-        Set<String> out = new LinkedHashSet<String>();
-        List<SysUser> all = users.selectAll();
-        if (on) {
-            for (SysUser u : all) {
-                if (ApproverRules.active(u) && OrgScope.IT_LEAD_ROLE.equals(roleOf(u)) && a.getOrgUnitCd() != null
-                        && a.getOrgUnitCd().equals(u.getOrgUnitCd())) {
-                    out.add(u.getEmpNo());
-                }
-            }
-        } else if (a.getApproverManual() == 1) {
-            Map<String, SysUser> byEmp = new HashMap<String, SysUser>();
-            for (SysUser u : all) {
-                byEmp.put(u.getEmpNo(), u);
-            }
-            SysUser l = ApproverRules.firstInChain(a, byEmp, OrgScope.IT_LEAD_ROLE);
-            if (l != null && ApproverRules.active(l)) {
-                out.add(l.getEmpNo());
-            }
-        }
-        return out;
-    }
-
     private Map<String, Object> assigneeMap(String bid) {
         List<Map<String, Object>> rows = new ArrayList<Map<String, Object>>();
         for (String e : mapper.selectActiveEmps(bid)) {
@@ -531,16 +409,6 @@ public class ItAssignService {
         if (!assignments.isActiveAssignee(bid, me.getEmpNo())) {
             throw new ApiException(403, "IT 담당자는 이 건의 담당 영업만 지정할 수 있습니다.");
         }
-    }
-
-    private void log(String bid, String action, String target, Actor actor, String by, BoardUiIds.Ui ui, String cause, String now) {
-        mapper.insertLog(bid, action, target, by, actor != null && actor.isVerified() ? 1 : 0,
-                ui.getScreen(), ui.getButton(), ui.isValid() ? 1 : 0, cause, now);
-    }
-
-    /** 행위자 사번 — 시스템 경로(사번 없음)는 fallback(대상 본인)으로 채워 NOT NULL 칸을 지킨다. */
-    private static String actorEmp(Actor actor, String fallback) {
-        return actor != null && actor.isKnown() ? actor.getEmpNo() : fallback;
     }
 
     private static boolean containsEmp(List<SysUser> rows, String emp) {

@@ -8,7 +8,7 @@ import java.util.Map;
  *
  * <p>⚠️ {@code roles} 의 키는 <b>한글 역할명</b>이고 값의 키는 메뉴 key 다.
  * Jackson 의 snake_case 변환은 POJO 프로퍼티에만 적용되고 <b>Map 키는 건드리지
- * 않는다</b> — 그래서 {@code map}·{@code regions} 같은 메뉴 키가 그대로 나간다.
+ * 않는다</b> — 그래서 {@code map}·{@code workflow} 같은 메뉴 키가 그대로 나간다.
  */
 public class MenusResponse {
 

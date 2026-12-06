@@ -2949,7 +2949,7 @@
     const s = prepState();
     if (s.hidden || gs.prepBusy) return;
     if (!s.on) { flash(s.why, '', 'info'); return; }   // 꺼짐: 아무것도 실행하지 않고 이유만 상태 줄에
-    if (s.open) { if (!openPrepOf(s.e.id)) flash(prepFailMsg(s.e.id, '이 기관의 사전준비 건을 열지 못했습니다. 메뉴의 [영업 추진 준비 › 대시보드]에서 여세요.')); return; }
+    if (s.open) { if (!openPrepOf(s.e.id)) flash(prepFailMsg(s.e.id, '이 기관의 사전준비 건을 열지 못했습니다. 메뉴의 [영업추진 준비 › 대시보드]에서 여세요.')); return; }
     if (!root.dlg || !root.dlg.confirm) return;
     const e = s.e, lines = [e.name + tc.eul(e.name) + ' 제안 대상으로 확정합니다.', dash.PREP_BODY2];   // 상세 팝업의 확인 상자와 같은 문구(dashboard.js 한 곳)
     if (s.early) lines.push(dash.PREP_BODY3);
@@ -2966,13 +2966,13 @@
       paintPrep();
       if (x.r.ok) {
         if (dash.goPrep(x.body)) return;   // 사전준비 화면으로(도착 화면의 상태 줄은 prep.js 몫)
-        say(e.name + '의 제안 사전준비를 시작했습니다. 사전준비 화면을 열지 못했으니 [영업 추진 준비 › 대시보드]에서 이 기관을 열어 담당자를 정하세요.', false);
+        say(e.name + '의 제안 사전준비를 시작했습니다. 사전준비 화면을 열지 못했으니 [영업추진 준비 › 대시보드]에서 이 기관을 열어 담당자를 정하세요.', false);
         loadProgress();
         return;
       }
       const f = dash.confirmFail(x);
       if (f.again) {   // 409 PREP_ALREADY_ACTIVE — 오류 없이 그 건으로 이동
-        loadProgress().then(function () { if (host && !openPrepOf(e.id)) say(prepFailMsg(e.id, '이미 사전준비 중인 기관입니다. 메뉴의 [영업 추진 준비 › 대시보드]에서 여세요.'), false); });
+        loadProgress().then(function () { if (host && !openPrepOf(e.id)) say(prepFailMsg(e.id, '이미 사전준비 중인 기관입니다. 메뉴의 [영업추진 준비 › 대시보드]에서 여세요.'), false); });
         return;
       }
       say(String(f.msg || '').indexOf(e.name) >= 0 ? f.msg : e.name + ' 제안 사전준비: ' + f.msg, true);   // 고른 줄이 화면 밖일 수 있어 기관 이름을 붙인다(design 11-25 P3-2)
@@ -3529,7 +3529,7 @@
   function openPrepFromBulk(d) {   // 막힌 기관이 하나면 그 건, 둘 이상이면 제안 준비 목록만 연다. 열람 권한이 없으면(can_view 거짓) 이유를 상태 줄로
     if (d.busy || d.gone) return;
     const all = d.blocked || [], bl = all.filter(function (b) { return !tc.prepNoView(b.prep); }), one = bl.length === 1 ? bl[0] : null;   // 볼 수 있는 건만 센다
-    const fb = one ? '이 기관의 제안 준비 화면을 열지 못했습니다. 메뉴의 [영업 추진 준비 › 대시보드]에서 여세요.' : '제안 준비 화면을 열지 못했습니다. 메뉴의 [영업 추진 준비 › 대시보드]에서 여세요.';
+    const fb = one ? '이 기관의 제안 준비 화면을 열지 못했습니다. 메뉴의 [영업추진 준비 › 대시보드]에서 여세요.' : '제안 준비 화면을 열지 못했습니다. 메뉴의 [영업추진 준비 › 대시보드]에서 여세요.';
     const can = bl.length > 0 && !!root.prep && !!root.app && !!root.app.openNavItem && !!root.prep.SOON_ID;   // dash.goPrep이 false를 돌려주는 조건(열기 전에 확인해 창을 닫지 않는다, qa 11-27 P3-2)
     if (!can) {   // 창은 그대로 두고 이유를 창 안 상태 줄에(포커스는 지금 자리 유지)
       const first = all[0], te = chq(d, 'tc-bd-err');
@@ -4012,8 +4012,8 @@
   // 위→아래(design 11-19 4-4): 제목 줄 → 오류(#hb-err) → 요약 띠 → 결과 알림(#hb-note) → 목표 표(#hb-goals). 협약 구획은 팝업. 표·띠 안쪽은 renderGoals가 채운다.
   const WAIT = '<p class="db-state" aria-busy="true">불러오는 중입니다…</p>';
   const SKELETON =
-    '<section id="hb-root" aria-label="입찰 현황판">' +
-    '<div class="hb-top"><h2>입찰 현황판</h2><select id="hb-year" aria-label="목표 연도"></select>' +
+    '<section id="hb-root" aria-label="목표/관심 기관 설정">' +
+    '<div class="hb-top"><h2>목표/관심 기관 설정</h2><select id="hb-year" aria-label="목표 연도"></select>' +
     '<span class="ro" id="hb-ro" hidden>' + esc(kbb.GOAL_MSG.roTop) + '</span>' +
     '<span class="meta">기준일 <b id="hb-asof"></b></span><button type="button" id="hb-ours-btn" aria-haspopup="dialog" aria-disabled="true">협약 중인 기관</button>' +
     '<button type="button" id="hb-prep" aria-haspopup="dialog" aria-disabled="true" aria-describedby="hb-prep-why" title="표에서 기관 하나를 고르면 켜집니다." hidden>제안 사전준비</button><span id="hb-prep-why" class="sr-only">표에서 기관 하나를 고르면 켜집니다.</span>' +   // 사용자 11-25 B: 기관 하나를 고를 때만 켜진다(paintSel이 칠한다)

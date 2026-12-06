@@ -460,7 +460,7 @@ test('HTML: 이름·은행은 이스케이프, 단계 칩 모양, 날짜 표기(
   const e1 = portal.tableHtml([], { caption: 'c', mode: 'month', org: 'all', month: 11, total: 10 });
   assert.ok(e1.indexOf('11월에 접수 마감인 기관이 없습니다.') > 0 && e1.indexOf('data-pt-unfilter') > 0);
   const e2 = portal.tableHtml([], { caption: 'c', mode: 'all', org: 'all', total: 0 });
-  assert.ok(e2.indexOf('1년 안에 다가오는 입찰이 없습니다.') > 0 && e2.indexOf('[전국 지역별]에서 봅니다') > 0);
+  assert.ok(e2.indexOf('1년 안에 다가오는 입찰이 없습니다.') > 0 && e2.indexOf('[은행별 선정 현황]에서 봅니다') > 0);
   assert.ok(portal.tableHtml([], { mode: 'all', org: '법원', total: 5 }).indexOf('이 유형에는 해당하는 기관이 없습니다.') > 0);
   assert.ok(e1.indexOf('<caption class="sr-only">c</caption>') > 0 && e1.indexOf('<th scope="col">기관</th>') > 0);
   // 열 머리 정렬(11-19 저녁): 네 열은 .hb-sort 버튼, 정렬된 열에만 aria-sort, 기관 열은 글자만
@@ -599,7 +599,7 @@ test('nav 시작화면: 첫 분류 단독 항목(headOnly — 사이드바에는
   });
   assert.ok(!nav.build(ALL_ON, { role: '영업팀', master: true }).some(function (c) { return c.id === 'home'; }));
   assert.ok(!nav.build(Object.assign({}, ALL_ON, { map: false }), { role: '영업팀' }).some(function (c) { return c.id === 'home'; }));
-  assert.ok(nav.build(ALL_ON, { role: '영업팀' }).some(function (c) { return c.id === 'scan' && items([c], 'scan').some(function (i) { return i.id === nav.DASH_ID; }); }));   // 입찰 현황판은 메뉴에 그대로(순서는 11-29부터 입찰 공고 뒤라 맨 앞이 아니다)
+  assert.ok(nav.build(ALL_ON, { role: '영업팀' }).some(function (c) { return c.id === 'scan' && items([c], 'scan').some(function (i) { return i.id === nav.DASH_ID; }); }));   // 목표/관심 기관 설정은 메뉴에 그대로(순서는 11-29부터 입찰 공고 뒤라 맨 앞이 아니다)
   assert.strictEqual(nav.screenName(nav.HOME_ID, 'soon:이사회 자료'), null);                    // 접근 이력 기록 안 함(soon: 항목)
 });
 test('nav.accordionOf: 단독 항목은 null, 그 밖은 categoryOf와 같다 — 시작화면이 다른 분류의 열림을 닫지 않는다', function () {
