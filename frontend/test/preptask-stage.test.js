@@ -91,7 +91,7 @@ test('문구: 조사·단계 번호 없음·한 낱말 비대상', function () {
   assert.ok(G.live.date('5 가격결정위원회 결과 등록·문서 보관').indexOf('보관이 열렸습니다.') > 0);
   assert.strictEqual(G.live.done('이사회 개최 준비 및 결과'), '이사회 개최 준비 및 결과를 완료로 표시했습니다.');
   assert.strictEqual(G.live.result('이사회', '가결'), '이사회 결과를 가결로 등록했습니다.');
-  assert.ok(G.c2Body('가격결정위원회(재무)', '출연금심의위원회(사업부)').indexOf('\'가격결정위원회(재무)\'를 완료로 표시하고') === 0);
+  assert.ok(G.c2Body('가격결정위원회', '출연금심의위원회').indexOf('\'가격결정위원회\'를 완료로 표시하고') === 0);
   assert.strictEqual(G.closedCells(3), '제안 준비 현황 표의 부서별 칸 3개도 비대상으로 보입니다.');
   const all = JSON.stringify(G) + G.progress(4, 1) + G.rest(2) + G.unknownGuide('이사회');
   assert.ok(all.indexOf('대상 아님') < 0, '새 문구에 대상 아님 없음');

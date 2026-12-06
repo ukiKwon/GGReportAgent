@@ -25,7 +25,7 @@ test('확인 필요: 3값 선택(확인 필요 고름)·안내·6구획 미리�
   assert.ok(h.indexOf('<b>완료 조건</b>') > h.indexOf('ts-preview'), '완료 조건 줄은 미리보기 뒤');
   const c = cbody(cst({ hold_cd: 'UNKNOWN' }));
   assert.ok(c.indexOf('이 위원회에는 없음') < 0 && c.indexOf('<li>금리 승인안</li>') > 0 && c.indexOf('<li>담당자 파일 등록 (선택)</li>') > 0 && c.indexOf('<li>개최 결과 확인 (선택)</li>') > 0, '위원회 4구획 미리보기(사용자 12-05)');
-  assert.ok(/<h3 class="ts-step-title"[^>]*>가격결정위원회\(재무\)<\/h3><div class="ts-markrow ts-hold">/.test(c), '제목 바로 밑이 상태 줄');
+  assert.ok(/<h3 class="ts-step-title"[^>]*>가격결정위원회<\/h3><div class="ts-markrow ts-hold">/.test(c), '제목 바로 밑이 상태 줄');
   assert.ok(c.indexOf('여는지 고르세요') < 0 && c.indexOf('<b>완료 조건</b>') < 0 && c.indexOf('ts-chk') < 0, '위원회 확인 필요: 상시 안내·완료 조건 줄 없이 미리보기만(사용자 12-06)');
 });
 
@@ -276,7 +276,7 @@ test('F6·C2·C3·C4 [다음] 창', function () {
   const fin = idxOf('FIN_COMMITTEE');
   const c2 = pt.nextAskHtml(fin, { view: view({ FIN_COMMITTEE: cst({ sections: { date: true, result: true } }) }), row: row() });
   const nextLbl = pt.STEPS[fin + 1].label;   // FIN 다음 단계 이름은 STEPS에서 계산(사이에 단계가 끼어도 안 깨진다)
-  assert.ok(c2.indexOf('<h3 id="ts-ask-t">가격결정위원회 확인</h3>') > 0 && c2.indexOf('&#39;가격결정위원회(재무)&#39;를 완료로 표시하고 &#39;' + nextLbl + '&#39; 단계로 넘어갑니다. 누가·언제 완료했는지 남습니다.') > 0);
+  assert.ok(c2.indexOf('<h3 id="ts-ask-t">가격결정위원회 확인</h3>') > 0 && c2.indexOf('&#39;가격결정위원회&#39;를 완료로 표시하고 &#39;' + nextLbl + '&#39; 단계로 넘어갑니다. 누가·언제 완료했는지 남습니다.') > 0);
   // 쓸 수 없는 사람(can_edit 거짓·끝난 건·표 줄 없음)은 완료 단추 없는 공통 창
   const roSt = cst({ can_edit: false, sections: { date: true, result: true } });
   [{ view: view({ FIN_COMMITTEE: roSt }), row: row() }, { view: view({ FIN_COMMITTEE: cst({ sections: { date: true, result: true } }) }, { state_cd: 'CANCELLED' }), row: row() },
@@ -300,7 +300,7 @@ test('위원회 [다음] \'아직 끝나지 않은 곳\' 창(사용자 12-06): �
   assert.ok(a.indexOf('<h3 id="ts-ask-t">가격결정위원회 확인</h3>') > 0 && a.indexOf('아직 끝나지 않은 곳이 있습니다') < 0, '제목은 <단계 이름> 확인');
   const bz = pt.nextAskHtml(idxOf('BIZ_COMMITTEE'), { view: view({ BIZ_COMMITTEE: cst({ sheet_kind: 'AMOUNT' }) }), row: row() });
   assert.ok(bz.indexOf('<h3 id="ts-ask-t">출연금심의위원회 확인</h3>') > 0);
-  assert.ok(a.indexOf('&#39;가격결정위원회(재무)&#39;를 완료로 표시하려면 아래를 채우세요. 지금 넘어가면 이 단계는 완료로 표시되지 않습니다.') > 0);
+  assert.ok(a.indexOf('&#39;가격결정위원회&#39;를 완료로 표시하려면 아래를 채우세요. 지금 넘어가면 이 단계는 완료로 표시되지 않습니다.') > 0);
   assert.ok(a.indexOf('aria-describedby="ts-ask-d ts-ask-list"') > 0 && a.indexOf('<div class="ts-chk is-stack" id="ts-ask-list" role="group" aria-label="끝나지 않은 곳">') > 0);
   assert.ok(a.indexOf('<li class="is-open">' + pt.CK_OPEN_SVG + '<span class="ts-chk-l">1 개최일자</span><span class="ts-chk-t">개최 예정일을 적지 않았습니다.</span></li>') > 0);
   assert.ok(a.indexOf('<span class="ts-chk-l">2 금리 승인안</span><span class="ts-chk-t">만든 승인안이 없습니다. [항목 추가]로 상품마다 하나씩 만드세요.</span>') > 0);
@@ -312,7 +312,7 @@ test('위원회 [다음] \'아직 끝나지 않은 곳\' 창(사용자 12-06): �
   // 금액(출연금심의위원회)
   const biz = idxOf('BIZ_COMMITTEE');
   const b = pt.nextAskHtml(biz, { view: view({ BIZ_COMMITTEE: cst({ sheet_kind: 'AMOUNT', sections: { date: true, sheet: false }, meeting: { date: '2026-12-18', tbd: false, rev: 1 }, sheets: [{ set_no: 2, rows: [] }] }) }), row: row() });
-  assert.ok(b.indexOf('&#39;출연금심의위원회(사업부)&#39;') > 0 || b.indexOf('출연금심의위원회') > 0);
+  assert.ok(b.indexOf('&#39;출연금심의위원회&#39;') > 0);
   assert.ok(b.indexOf('<span class="ts-chk-l">2 금액 승인안</span><span class="ts-chk-t">1~4년 중 한 칸이라도 금액을 적은 줄이 없습니다.</span>') > 0 && b.indexOf('1 개최일자') < 0, '끝난 구획은 줄 없음');
   // 모두 끝났지만 저장 안 한 변경: 날짜(넘어가면 사라짐)·승인안 초안(2-1 이름)
   const done = cst({ sections: { date: true, sheet: true }, meeting: { date: '2026-12-18', tbd: false, rev: 1 }, sheet_kind: 'RATE',

@@ -53,9 +53,9 @@ final class PrepBoardColumns {
                 new Col("NOTICE_CHECK", "입찰공고확인", null, NOTICE),
                 new Col("INST_ANALYSIS", "기관 정보 분석", null, AUTO),          // T1
                 new Col("PROFIT", "수익성분석", null, AUTO),                    // T3
-                new Col("FIN_COMMITTEE", "가격결정위원회(재무)", null, MANUAL),
-                new Col("RATE_PRE", "금리 승인(영업관리부)", null, COMPUTED),   // NEXT 145 — 단계 기록에서 계산(사용자 12-04: 가격결정위원회 바로 뒤)
-                new Col("BIZ_COMMITTEE", "출연금심의위원회(사업부)", null, MANUAL),
+                new Col("FIN_COMMITTEE", "가격결정위원회", null, MANUAL),
+                new Col("RATE_PRE", "금리 승인", null, COMPUTED),   // NEXT 145 — 단계 기록에서 계산(사용자 12-04: 가격결정위원회 바로 뒤)
+                new Col("BIZ_COMMITTEE", "출연금심의위원회", null, MANUAL),
                 new Col("BOARD_SECRETARIAT", "사무국", "BOARD", MANUAL),
                 new Col("BOARD_AUDIT", "감사·감시", "BOARD", MANUAL),
                 new Col("BOARD_COMPLIANCE", "준법", "BOARD", MANUAL),
@@ -68,7 +68,7 @@ final class PrepBoardColumns {
                 new Col("PT", "PT", null, MANUAL),
                 new Col("RESULT", "결과발표", null, MANUAL),
                 new Col("PRIORITY_NEGO", "우선협상", null, MANUAL),
-                new Col("AGREE_LEGAL", "협약서(법률)", null, MANUAL),
+                new Col("AGREE_LEGAL", "협약서", null, MANUAL),
                 new Col("CONTRACT_AUDIT", "감사·감시", "CONTRACT_APPR", MANUAL),
                 new Col("CONTRACT_STRATEGY", "전략", "CONTRACT_APPR", MANUAL),
                 new Col("CONTRACT_PROPERTY", "재산상이익", "CONTRACT_APPR", MANUAL),

@@ -391,7 +391,7 @@ public class PrepRatePreApiTest {
         assertEquals(fin + 1, rp);
         assertEquals("COMPUTED", cols.get(rp).path("kind").asText());
         assertFalse(cols.get(rp).path("editable").asBoolean());
-        assertEquals("금리 승인(영업관리부)", cols.get(rp).path("label").asText());
+        assertEquals("금리 승인", cols.get(rp).path("label").asText());
         JsonNode cell = boardRow(bid).path("cells").path("RATE_PRE");
         assertEquals(Arrays.asList("state", "hold_cd", "inferred", "approved_on"), names(cell));
         assertEquals("OPEN", cell.path("state").asText());

@@ -77,8 +77,8 @@ test('PHASES·STEPS: 구간 3개, 20단계(담당자 지정 + 현업 단계 — 
     assert.ok(k >= last, s.label + ' 구간이 앞으로 돌아가지 않는다');
     last = k;
   });
-  assert.deepStrictEqual(pt.phaseIdxs('bid').map(function (i) { return pt.STEPS[i].label; }), ['담당자 지정', '입찰공고확인', '기관 정보 분석', '수익성분석', '가격결정위원회(재무)', '금리 승인(영업관리부)', '출연금심의위원회(사업부)', '이사회 개최 준비 및 결과']);
-  assert.deepStrictEqual(pt.phaseIdxs('agree').map(function (i) { return pt.STEPS[i].label; }), ['결과발표', '우선협상', '협약서(법률)', '협약체결품의', '사후 관리', '협약식']);
+  assert.deepStrictEqual(pt.phaseIdxs('bid').map(function (i) { return pt.STEPS[i].label; }), ['담당자 지정', '입찰공고확인', '기관 정보 분석', '수익성분석', '가격결정위원회', '금리 승인', '출연금심의위원회', '이사회 개최 준비 및 결과']);
+  assert.deepStrictEqual(pt.phaseIdxs('agree').map(function (i) { return pt.STEPS[i].label; }), ['결과발표', '우선협상', '협약서', '협약체결품의', '사후 관리', '협약식']);
   assert.strictEqual(pt.STEPS[pt.STEPS.length - 1].label, '협약식', '엑셀 칸 순서 그대로 협약식이 마지막');
   assert.strictEqual(pt.phaseIdxs('prep').length, 6);
   assert.deepStrictEqual(pt.phaseIdxs('prep').map(function (i) { return pt.STEPS[i].label; }), ['제안서', '발표자료', '제출서류', '제안서제출품의', '제안서 제출', 'PT']);
@@ -160,7 +160,7 @@ test('STEPS.tasks: 준비 과제 T1~T6가 단계에 한 번씩 걸린다', funct
 });
 
 test('colLabel: 칸 이름, 묶음 칸은 \'묶음 › 칸\'', function () {
-  assert.strictEqual(pt.colLabel('FIN_COMMITTEE'), '가격결정위원회(재무)');
+  assert.strictEqual(pt.colLabel('FIN_COMMITTEE'), '가격결정위원회');
   assert.strictEqual(pt.colLabel('CONTRACT_AUDIT'), '협약체결품의 › 감사·감시');
   assert.strictEqual(pt.colLabel('BOARD_AUDIT'), '이사회 › 감사·감시');
   assert.strictEqual(pt.colLabel('ATM'), '사후 관리 › ATM');
@@ -264,7 +264,7 @@ test('phaseModel·phaseEntryIdx: 구간 숫자와 구간 단추가 데려갈 단
 test('stepsModel·stepsHtml: 지금 구간의 단계만, 번호는 그 주제 안 순번(안 A), 탭 정지는 지금 단계 하나', function () {
   const v = view('IN_PROGRESS');
   const m = pt.stepsModel(v, row(), MARKS, idxOf('AGREE_LEGAL'));
-  assert.deepStrictEqual(m.map(function (x) { return x.label; }), ['결과발표', '우선협상', '협약서(법률)', '협약체결품의', '사후 관리', '협약식']);
+  assert.deepStrictEqual(m.map(function (x) { return x.label; }), ['결과발표', '우선협상', '협약서', '협약체결품의', '사후 관리', '협약식']);
   assert.deepStrictEqual(m.map(function (x) { return x.no; }), [1, 2, 3, 4, 5, 6]);
   const h = pt.stepsHtml(m);
   assert.strictEqual((h.match(/tabindex="0"/g) || []).length, 1);
@@ -288,9 +288,9 @@ test('stepKey: 같은 구간 안에서만 움직인다', function () {
 });
 
 test('liveText: 기관, 구간 n단계 이름, 상태', function () {
-  assert.strictEqual(pt.liveText(view('IN_PROGRESS'), row(), MARKS, idxOf('FIN_COMMITTEE')), '청주시, 제안 사전준비 5단계 가격결정위원회(재무), 진행');
+  assert.strictEqual(pt.liveText(view('IN_PROGRESS'), row(), MARKS, idxOf('FIN_COMMITTEE')), '청주시, 제안 사전준비 5단계 가격결정위원회, 진행');
   // 안 A: 두 번째 이후 주제는 그 주제 안 순번으로 낭독한다
-  assert.ok(pt.liveText(view('IN_PROGRESS'), row(), MARKS, idxOf('AGREE_LEGAL')).indexOf('협약 및 사후 관리 3단계 협약서(법률)') > 0);
+  assert.ok(pt.liveText(view('IN_PROGRESS'), row(), MARKS, idxOf('AGREE_LEGAL')).indexOf('협약 및 사후 관리 3단계 협약서') > 0);
   assert.ok(pt.liveText(view('IN_PROGRESS'), row(), MARKS, idxOf('SUBMIT_DOCS')).indexOf('제안서 작성 3단계 제출서류') > 0);
 });
 
@@ -344,7 +344,7 @@ test('bodyHtml 손 칸: 상태 단추 4개(눌린 값 하나)·마지막 체크�
   assert.strictEqual((h.match(/aria-pressed="true"/g) || []).length, 1);
   assert.ok(/data-mk="IN_PROGRESS" aria-pressed="true"/.test(h));
   assert.ok(/마지막 체크 2026-11-21 김영업/.test(h));
-  assert.ok(/data-act="ts-prev">이전: 결과발표</.test(h) && /data-act="ts-next">다음: 협약서\(법률\)</.test(h));
+  assert.ok(/data-act="ts-prev">이전: 결과발표</.test(h) && /data-act="ts-next">다음: 협약서</.test(h));
 });
 
 test('상태 단추·읽기 전용 글자: 글리프 없는 상태에 빈 자리 span 없음, 단추·글자 min-width 108px 가운데', function () {
@@ -830,7 +830,7 @@ test('CSS: 구간 줄·상태 단추 규칙이 있고, 없앤 경로 2 규칙은
 
 test('제안서 단계: 제안 사전준비 구간에 안 끝난 단계가 있으면 알리기만 한다(막지 않음)', function () {
   const v = view('IN_PROGRESS', { viewer: { is_assignee: true, can_request_plan_approval: true } });
-  assert.deepStrictEqual(pt.openBefore(v, row(), MARKS), ['기관 정보 분석', '수익성분석', '가격결정위원회(재무)', '금리 승인(영업관리부)', '출연금심의위원회(사업부)', '이사회 개최 준비 및 결과']);
+  assert.deepStrictEqual(pt.openBefore(v, row(), MARKS), ['기관 정보 분석', '수익성분석', '가격결정위원회', '금리 승인', '출연금심의위원회', '이사회 개최 준비 및 결과']);
   const h = pt.bodyHtml(model(v, idxOf('PROPOSAL')));
   assert.ok(h.indexOf('제안 사전준비 구간에 아직 안 끝난 단계가 있습니다: 기관 정보 분석, 수익성분석') >= 0);
   assert.ok(/data-act="plan-ask"/.test(h) && !/data-act="plan-ask"[^>]*disabled/.test(h), '단추는 그대로 켜져 있다');
@@ -846,11 +846,11 @@ test('제안서 단계: 제안 사전준비 구간에 안 끝난 단계가 있�
 // ── 11-25 추가: [다음] 확인 팝업·입찰공고확인 본문·담당자 지정 ──
 test('[다음]: 채운 강조 단추, 확인 팝업 문구는 다음 단계 이름을 담는다', function () {
   const h = pt.bodyHtml(model(view('IN_PROGRESS'), idxOf('FIN_COMMITTEE')));
-  assert.ok(/<button type="button" class="ts-go" data-act="ts-next">다음: 금리 승인\(영업관리부\)</.test(h));
+  assert.ok(/<button type="button" class="ts-go" data-act="ts-next">다음: 금리 승인</.test(h));
   const a = pt.nextAskHtml(idxOf('FIN_COMMITTEE'));
   assert.ok(/role="dialog" aria-modal="true"/.test(a));
   // 사실대로: 넘어가는 것만으로는 지금 단계가 완료로 표시되지 않는다(F7). '저장'했다고 말하지 않는다.
-  assert.ok(a.indexOf('&#39;금리 승인(영업관리부)&#39; 단계로 넘어갑니다. 넘어가는 것만으로는 지금 단계가 완료로 표시되지 않습니다.') > 0 && a.indexOf('저장') < 0);
+  assert.ok(a.indexOf('&#39;금리 승인&#39; 단계로 넘어갑니다. 넘어가는 것만으로는 지금 단계가 완료로 표시되지 않습니다.') > 0 && a.indexOf('저장') < 0);
   assert.ok(/id="pp-nx-no">닫기</.test(a) && /id="pp-nx-ok" class="ts-go">넘어가기</.test(a));
   // 지금 단계가 이미 닫혔으면 첫 문장만
   const closedRow = row({ cells: { FIN_COMMITTEE: { mark_cd: 'DONE' } } });
