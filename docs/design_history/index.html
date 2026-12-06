@@ -227,6 +227,7 @@
   <a href="#c173">173 입찰 현황판 — 내 관심 기관 탭 단추 정리</a>
   <a href="#c174">174 기관 상세 위원회 — 완료 체크·안내 걷어내기·저장 강조·한 구획만 펼침</a>
   <a href="#c175">175 기관 상세 — 금리 승인 4구획 본문</a>
+  <a href="#c176">176 기관 상세 이사회 — 위원회 형식·결과+부서별 확인 합침</a>
   <a href="#c164">164 기관 상세 — 단계 번호를 주제마다 1부터 다시 셈 (2026-12-04)</a>
 </nav>
 
@@ -3327,6 +3328,15 @@
 <div class="col after"><header>후</header><div class="body"><div class="mock"><p style="font-size:12px;margin:0 0 6px">• 4구획: 1 승인일자(입력+[달력], 미정 없음) · 2 금리 승인안(표·항목·메모, 승인일 없이도 작성) · 3 담당자 파일 등록 · 4 승인 결과 확인(승인 문서)</p><p style="font-size:12px;margin:0">• 완료 체크 목록·변경사항 표시·[저장] 강조·한 구획만 펼침·[금리 승인 확인] 창은 가격결정위원회와 동일, 새 색·새 변수 0</p></div></div></div>
 </div>
 <p class="legend-note">서버: 승인일 저장 끝점 추가, 예전 '승인 받음' 끝점 제거, 예전 완료 건은 완료 유지. DB 변경 없음(재기동 필요). 근거: handoff/agents/planner/2026-12-06_2249_aa93e8f9.md, backend-dev/2026-12-06_2305_ae19e78d.md, design-reviewer 2026-12-06 차이표.</p>
+</section>
+<section class="ch" id="c176">
+<h2>176 기관 상세 이사회 — 위원회 형식·완료 줄 정리·결과+부서별 확인 합침 (2026-12-07)</h2>
+<div class="why">왜: 이사회가 위원회와 같은 문법(체크 목록·한 구획만 펼침·변경사항 표시)을 쓰고, 부서별 확인이 결과 등록 전에는 보이지 않던 문제를 없애려고(사용자 12-07).</div>
+<div class="ba">
+<div class="col before"><header>전</header><div class="body"><div class="mock"><p style="font-size:12px;margin:0 0 6px">• 완료 문구 '완료로 표시됨 / 꼭 끝낼 구획 k개를 모두 끝내고 [다음]을 눌렀습니다.' + 구획 5 결과 등록과 6 부서별 확인이 따로(6은 결과 뒤에만 열림)</p></div></div></div>
+<div class="col after"><header>후</header><div class="body"><div class="mock"><p style="font-size:12px;margin:0 0 6px">• 상단 체크 목록 3줄(1 개최일자 · 2 이사회 자료 준비 · 5 개최 결과 확인), 끝난 줄은 연한 초록 바탕 + ✓, 모두 끝나면 '체크표시 모두 완료됨 (*필수 항목)'</p><p style="font-size:12px;margin:0">• 5 개최 결과 확인 한 구획 안에 결과 등록·결과 문서·실제 개최일 + 소제목 '부서별 확인'(칸별 체크). 한 구획만 펼침</p></div></div></div>
+</div>
+<p class="legend-note">서버 변경 없음(Ctrl+F5). 새 hex 0, --green 14% 틴트 예외 1곳(DESIGN.md). 근거: 사용자 12-07, handoff/agents/frontend-dev/2026-12-07_*.</p>
 </section>
 
 

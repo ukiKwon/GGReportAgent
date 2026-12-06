@@ -362,7 +362,7 @@
     dateSched: '이사회 날짜(예정)',
     dateNone: '등록 전',
     noticeGuide: '이 화면에서는 고치지 않습니다. 고칠 것이 있으면 아래 화면 중 한 곳에서 고친 뒤 돌아오세요.',
-    noticeNav: [['board', '입찰 현황판'], ['notice', '입찰 공고 현황']],
+    noticeNav: [['board', '목표/관심 기관 설정'], ['notice', '입찰 공고 현황']],
     // [다음]·기록에 관한 설명은 제목 아래 '완료 조건' 줄(T.cond.notice)로 옮겼다
     noticeOk: '공고 자료(입찰 예정일·공고일·접수 마감일·공고 링크)에 빠진 것이 없습니다.',
     noticeOkView: '공고 자료(입찰 예정일·공고일·접수 마감일·공고 링크)에 빠진 것이 없습니다.',
@@ -415,11 +415,10 @@
       srDone: ' (끝남)', srOpen: ' (아직 안 끝남)',
       allDone: '체크표시 모두 완료됨 (*필수 항목)',   // 필수가 모두 끝난 완료 상태에서만 목록 아래에 한 줄(사용자 12-07)
       dateLabel: '개최일자', done: '끝남', dateNone: '적지 않음',
-      // 이사회 필수 구획 1·2·5·6(사용자 12-07)
+      // 이사회 필수 구획 1·2·5(사용자 12-07 — 5 개최 결과 확인 안에 결과 등록과 부서별 확인이 함께 있다)
       bd: {
         matOk: function (n) { return n ? '숫자 확인함(버전 ' + n + ')' : '숫자 확인함'; }, matStale: '확인 뒤 자료가 바뀜, 다시 확인', matNone: '숫자 확인 전',
-        // 구획 5(결과 등록)·6(부서별 확인)은 상단 목록에서 한 줄로 합쳐 보인다(사용자 12-07). 본문 구획은 그대로 둘이다.
-        label56: '5·6 결과 등록·부서별 확인',
+        // 결과 등록과 부서별 확인은 한 구획 '5 개최 결과 확인'(사용자 12-07 오후). 서버 sections.result·cells 판정은 그대로, 끝남은 둘 다 true일 때.
         resOk: '결과 등록함', resNone: '결과 등록 전',
         cellsOk: '부서별 확인 완료', cellsNone: '부서별 확인 전', cellsPart: function (t, k) { return '부서별 확인 ' + t + '칸 중 ' + k + '칸'; },
       },
@@ -444,7 +443,7 @@
       bdDateNone: '개최 예정일을 적지 않았습니다. 일정 전이면 \'미정\'에 체크하고 [저장]을 누르세요.',   // 옛 C4 창 안내 '일정 전이면 1 이사회 개최일자에서 미정에 체크해 두세요'를 이어받는다
       bdMat: '수익성 분석표에서 옮겨 온 숫자를 원본과 맞춰 본 뒤 [확인]을 누르세요.',
       bdMatStale: '확인한 뒤 이사회 자료가 바뀌었습니다. 바뀐 숫자를 보고 다시 [확인]을 누르세요.',
-      bd56: '5·6 결과 등록·부서별 확인',
+      bd56: '5 개최 결과 확인',
       bdResult: '의결 결과(가결·부결)를 등록하지 않았습니다.',
       bdCells: '부서별 칸을 모두 기록하지 않았습니다.',
     },
@@ -459,10 +458,10 @@
     blockDefault: '지금은 비대상으로 바꿀 수 없습니다.',
     noUnknown: '결과·승인안·자료 확인·완료 기록이 있어 확인 필요로 되돌릴 수 없습니다.',
     planLocked: '결재 중이거나 제안서 작성으로 넘어간 건이라 이사회 개최 여부를 바꿀 수 없습니다.',
-    secBoard: { date: '이사회 개최일자', doc: '이사회 자료 준비', add: '이사회 추가 자료 등록', script: '이사회 발표 자료 생성', result: '이사회 결과 등록·문서 보관', marks: '부서별 확인' },
+    secBoard: { date: '이사회 개최일자', doc: '이사회 자료 준비', add: '이사회 추가 자료 등록', script: '이사회 발표 자료 생성', result: '개최 결과 확인' },   // 결과 등록·결과 문서·실제 개최일·부서별 확인이 한 구획(사용자 12-07)
     // 위원회 4구획(사용자 12-05): 1 개최일자 → 2 승인안(가격결정위원회 금리·출연금심의위원회 금액) → 3 담당자 파일 등록 → 4 개최 결과 확인
     secCommittee: function (meet, sk, rate) { return { date: rate ? G.rt.sec.date : meet + ' 개최일자', sheet: G.sh.title[shk(sk)], add: '담당자 파일 등록', result: rate ? G.rt.sec.result : '개최 결과 확인' }; },
-    errSec: { date: '1 개최일자', mat_check: '2 이사회 자료 준비', sheet: '2 승인안', result: '5 결과 등록', cells: '6 부서별 확인' },
+    errSec: { date: '1 개최일자', mat_check: '2 이사회 자료 준비', sheet: '2 승인안', result: '5 개최 결과 확인', cells: '5 개최 결과 확인' },
     date: {
       label: '개최 예정일', heldLabel: '개최일', tbd: '미정', save: '저장',
       ariaSave: function (meet) { return meet + ' 개최일자 저장'; },
@@ -584,13 +583,13 @@
   };
   T.stg = G;
   T.cond.stageRate = '꼭 끝낼 구획 2개(1 승인일자 · 2 금리 승인안)를 끝내고 [다음]을 누르면 완료로 표시됩니다. 3 담당자 파일·4 승인 결과 확인은 선택입니다.';
-  T.cond.stageBoard = '꼭 끝낼 구획 4개(1 개최일자 · 2 이사회 자료 준비 · 5 결과 등록 · 6 부서별 확인)를 끝내고 [다음]을 누르면 완료로 표시됩니다. 3·4는 선택입니다.';
+  T.cond.stageBoard = '꼭 끝낼 구획 3개(1 개최일자 · 2 이사회 자료 준비 · 5 개최 결과 확인)를 끝내고 [다음]을 누르면 완료로 표시됩니다. 3·4는 선택입니다.';
   T.cond.stageCommittee = '꼭 끝낼 구획 2개(1 개최일자 · 2 승인안)를 끝내고 [다음]을 누르면 완료로 표시됩니다. 개최일자가 \'미정\'이면 끝나지 않습니다. 3 담당자 파일·4 개최 결과 확인은 선택입니다.';
 
-  pt.SEC_ORDER = ['date', 'doc', 'add', 'script', 'result', 'marks'];
+  pt.SEC_ORDER = ['date', 'doc', 'add', 'script', 'result'];   // 이사회 5구획(사용자 12-07 오후): 5 개최 결과 확인 = 결과 등록 + 부서별 확인
   pt.SEC_ORDER_CM = ['date', 'sheet', 'add', 'result'];   // 위원회 4구획(사용자 12-05) — 'add' = 담당자 파일 등록(위원회 자료 올리기 블록 그대로)
   pt.secOrder = function (kind) { return kind === 'BOARD' ? pt.SEC_ORDER : pt.SEC_ORDER_CM; };
-  pt.SERVER_SEC = { date: 'date', mat_check: 'doc', sheet: 'sheet', result: 'result', cells: 'marks' };   // 서버 sections 키 → 화면 구획 키
+  pt.SERVER_SEC = { date: 'date', mat_check: 'doc', sheet: 'sheet', result: 'result', cells: 'result' };   // 서버 sections 키 → 화면 구획 키
   // 금리 승인(RATE_PRE): 담당자 파일 RATE_DOC · 승인 결과 문서(기존 승인 문서 종류) RATE_PRE
   pt.COMMITTEE_FILES = { FIN_COMMITTEE: { doc: 'FIN_DOC', res: 'FIN_RES' }, BIZ_COMMITTEE: { doc: 'BIZ_DOC', res: 'BIZ_RES' }, RATE_PRE: { doc: 'RATE_DOC', res: 'RATE_PRE' } };
   // 분기는 id로 한다(순번·인덱스 금지, J1). STEPS의 kind·순서는 그대로 둔다. 금리 승인(RATE_PRE)도 위원회 경로(사용자 12-06) — 다른 점은 pt.isRatePre로 가른다.
@@ -633,7 +632,8 @@
     if (kind === 'BOARD') {
       const doc = s.mat_check === true, result = s.result === true, cells = s.cells === true, date = s.date === true;
       const o345 = doc || result || cells;
-      return { date: true, doc: date || o345, add: o345, script: o345, result: o345, marks: result || cells };
+      // 부서별 확인은 5 개최 결과 확인 안으로 들어갔다 — 예전에는 결과 등록 뒤에만 열려 사용자 화면에서 보이지 않았다(사용자 12-07)
+      return { date: true, doc: date || o345, add: o345, script: o345, result: o345 };
     }
     const m = mt || {}, o = s.date === true || s.sheet === true || s.result === true || m.tbd === true || !!str(m.date);
     return { date: true, sheet: o, add: o, result: o };
@@ -701,7 +701,7 @@
         case 'SECTIONS_OPEN': {
           const keys = Array.isArray(d.open_sections) ? d.open_sections : [];
           // 위원회 구획 2는 종류별 제목('2 금리 승인안'·'2 금액 승인안' — design 12-05 P3-1), 종류를 모르면 '2 승인안'
-          return E.sectionsOpen(keys.map(function (k) { return str(k) === 'sheet' && xsk ? '2 ' + G.sh.title[xsk] : str(k) === 'date' && rate ? G.rt.errSecDate : G.errSec[str(k)] || ''; }).filter(Boolean));
+          return E.sectionsOpen(keys.map(function (k) { return str(k) === 'sheet' && xsk ? '2 ' + G.sh.title[xsk] : str(k) === 'date' && rate ? G.rt.errSecDate : G.errSec[str(k)] || ''; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }));
         }
         default: return G.block[c] || '처리하지 못했습니다 (409)';
       }
@@ -1106,15 +1106,18 @@
       const nAdd = fileCount(m.attach, 'BOARD_ADD'), t6 = tasksOf(v, { tasks: ['T6'] })[0], t6done = !!t6 && t6.state === 'DONE';
       add('add', { show: open.add, opt: true, sum: nAdd ? '파일 ' + nAdd + '개' : '올린 파일 없음', body: m.addFiles ? str(m.addFiles) : note(T.filesLater) });
       add('script', { show: open.script, opt: true, glyph: t6done ? 'done' : '', sum: t6done ? '완료로 표시함' : '필요할 때 만듭니다', body: pt.scriptBlockHtml(m) });
-      // 5 결과 등록·문서 보관(J9) — 의결 결과는 이사회 자료의 결과 칸을 그대로 쓴다
-      const rDone = sec.result === true, bR = Object.assign({}, b, { canResult: b.canResult === true && !ro, canMeeting: false });
-      add('result', { show: open.result, done: rDone, glyph: rDone ? 'done' : '',
-        sum: rDone ? ([T.resNames[str(b.resultCd)] || '', b.meeting ? b.meeting + ' 개최' : '', str(b.agendaNo)].filter(Boolean).join(', ') || '결과 등록함') : G.pending,
-        body: pt.boardResultHtml(bR) + (m.resFiles ? str(m.resFiles) : note(T.filesLater)) + pt.resDateHtml(bR) });
-      // 6 부서별 확인
-      const g = pt.groupCount(m.row, s), kk = g.done + g.na, cDone = sec.cells === true;
-      add('marks', { show: open.marks, done: cDone, glyph: cDone ? 'done' : '', sum: kk === g.total ? g.total + '칸 모두 기록함' : g.total + '칸 중 ' + kk + '칸 기록',
-        body: markBlock(m, s, { can: gate.can && !ro, why: gate.why }) });
+      // 5 개최 결과 확인(사용자 12-07 오후) — 위원회 '4 개최 결과 확인'과 같은 한 구획. 위: 결과 등록·결과 문서·실제 개최일(J9, 의결 결과는 이사회 자료의 결과 칸을 그대로 쓴다),
+      // 아래: 부서별 확인(옛 구획 6 본문 그대로). 서버 sections.result·cells 판정은 그대로 — 끝남은 둘 다 true일 때.
+      const rDone = sec.result === true, cDone = sec.cells === true, bR = Object.assign({}, b, { canResult: b.canResult === true && !ro, canMeeting: false });
+      const g = pt.groupCount(m.row, s), kk = g.done + g.na, B = G.ck.bd;
+      const resPart = rDone ? ([T.resNames[str(b.resultCd)] || '', b.meeting ? b.meeting + ' 개최' : '', str(b.agendaNo)].filter(Boolean).join(', ') || B.resOk) : B.resNone;
+      const cellPart = cDone ? B.cellsOk : g.total ? B.cellsPart(g.total, kk) : B.cellsNone;
+      const allDone = rDone && cDone;
+      add('result', { show: open.result, done: allDone, glyph: allDone ? 'done' : (rDone || cDone) ? 'prog' : '',
+        sum: resPart + ', ' + cellPart,
+        body: pt.boardResultHtml(bR) + (m.resFiles ? str(m.resFiles) : note(T.filesLater)) + pt.resDateHtml(bR) +
+          '<div class="ts-subsec" role="group" aria-labelledby="ts-marks-h"><h5 class="ts-subh" id="ts-marks-h">' + esc(T.secMarks) + '</h5>' +
+          markBlock(m, s, { can: gate.can && !ro, why: gate.why }) + '</div>' });
     } else {
       const cf = pt.COMMITTEE_FILES[s.id] || {}, nDoc = fileCount(m.attach, cf.doc), shDone = sec.sheet === true;
       // 2 승인안(사용자 12-05) — 가격결정위원회 금리·출연금심의위원회 금액. 필수 구획(서버 sections.sheet).
@@ -1264,7 +1267,7 @@
       }).length;
     }, 0);
   };
-  // 이사회 필수 구획(1 개최일자 · 2 이사회 자료 준비 · 5 결과 등록 · 6 부서별 확인, 사용자 12-07) → [{ label, text, done }]. o = { row }(6 부서별 확인 칸 수에만 쓴다).
+  // 이사회 필수 구획(1 개최일자 · 2 이사회 자료 준비 · 5 개최 결과 확인, 사용자 12-07) → [{ label, text, done }]. o = { row }(부서별 확인 칸 수에만 쓴다).
   // 끝남은 서버 sections 그대로, 글자는 meeting·mat_check로 만든다(결과 값은 서버 stages에 없어 '등록함/등록 전').
   function boardChecks(s, st, o) {
     const C = G.ck, B = C.bd, sec = st.sections && typeof st.sections === 'object' ? st.sections : {}, mt = pt.planDate(s, st), mc = st.mat_check && typeof st.mat_check === 'object' ? st.mat_check : {};
@@ -1274,9 +1277,9 @@
     const mTxt = mDone ? B.matOk(Number(mc.snap_no) || 0) : st.mat_check_stale === true ? B.matStale : B.matNone;
     let cTxt = cDone ? B.cellsOk : B.cellsNone;
     if (!cDone && o && o.row) { const g = pt.groupCount(o.row, s), kk = g.done + g.na; if (g.total) cTxt = kk === g.total ? B.cellsOk : B.cellsPart(g.total, kk); }
-    // 5 결과 등록 · 6 부서별 확인은 한 줄(사용자 12-07): 끝남은 두 구획이 모두 끝났을 때만. 서버 sections 판정은 그대로.
+    // 5 개최 결과 확인(결과 등록 + 부서별 확인, 사용자 12-07): 끝남은 sections.result·cells가 모두 true일 때만. 서버 판정은 그대로.
     return [{ label: no('date') + ' ' + name.date, text: dTxt, done: dDone }, { label: no('doc') + ' ' + name.doc, text: mTxt, done: mDone },
-      { label: B.label56, text: (rDone ? B.resOk : B.resNone) + ', ' + cTxt, done: rDone && cDone }];
+      { label: no('result') + ' ' + name.result, text: (rDone ? B.resOk : B.resNone) + ', ' + cTxt, done: rDone && cDone }];
   }
   // 위원회 필수 구획(1 개최일자 · 2 승인안) → [{ label, text, done }]. 목록은 서버 값만 보인다 — 저장 안 한 변경은 [저장] 옆 글자가 맡는다.
   pt.condChecks = function (s, st, o) {
@@ -1328,7 +1331,7 @@
     if (x.dateDirty === true) out.push({ label: lab('date'), text: A.dateDirty });
     else if (sec.date !== true) out.push({ label: lab('date'), text: A.bdDateNone });
     if (sec.mat_check !== true && Object.prototype.hasOwnProperty.call(sec, 'mat_check')) out.push({ label: lab('mat_check'), text: st.mat_check_stale === true ? A.bdMatStale : A.bdMat });
-    // 5 결과 등록 · 6 부서별 확인은 상단 목록처럼 한 줄(사용자 12-07) — 비어 있는 쪽 글만 이어 붙인다.
+    // 5 개최 결과 확인(결과 등록 + 부서별 확인)은 상단 목록처럼 한 줄(사용자 12-07) — 비어 있는 쪽 글만 이어 붙인다.
     const has = function (k) { return Object.prototype.hasOwnProperty.call(sec, k); };
     const rOpen = sec.result !== true && has('result'), cOpen = sec.cells !== true && has('cells');
     if (rOpen || cOpen) out.push({ label: A.bd56, text: (rOpen ? A.bdResult : '') + (rOpen && cOpen ? ' ' : '') + (cOpen ? A.bdCells : '') });

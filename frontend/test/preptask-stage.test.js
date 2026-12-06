@@ -21,12 +21,12 @@ test('stageKind·stageOf·meetingName: 세 단계만, id로 가른다', function
   assert.deepStrictEqual(pt.COMMITTEE_FILES.FIN_COMMITTEE, { doc: 'FIN_DOC', res: 'FIN_RES' });
 });
 
-test('stageOpenSecs: 이사회 1→2, 2→3·4·5, 5→6 / 위원회 1→2·3·4(미정 저장도 연다)', function () {
+test('stageOpenSecs: 이사회 1→2, 2→3·4·5(5 개최 결과 확인 = 결과 등록 + 부서별 확인) / 위원회 1→2·3·4(미정 저장도 연다)', function () {
   const B = function (o) { return pt.stageOpenSecs('BOARD', Object.assign({ date: false, mat_check: false, result: false, cells: false }, o)); };
-  assert.deepStrictEqual(B({}), { date: true, doc: false, add: false, script: false, result: false, marks: false });
-  assert.deepStrictEqual(B({ date: true }), { date: true, doc: true, add: false, script: false, result: false, marks: false });
-  assert.deepStrictEqual(B({ date: true, mat_check: true }), { date: true, doc: true, add: true, script: true, result: true, marks: false });
-  assert.strictEqual(B({ date: true, mat_check: true, result: true }).marks, true);
+  assert.deepStrictEqual(B({}), { date: true, doc: false, add: false, script: false, result: false });
+  assert.deepStrictEqual(B({ date: true }), { date: true, doc: true, add: false, script: false, result: false });
+  assert.deepStrictEqual(B({ date: true, mat_check: true }), { date: true, doc: true, add: true, script: true, result: true });
+  assert.strictEqual(B({ date: true, mat_check: true, result: true }).marks, undefined, '부서별 확인은 따로 열리지 않고 구획 5 안에 있다');
   assert.strictEqual(B({ result: true }).doc, true, '뒤 구획이 끝나 있으면 앞 구획을 닫지 않는다');
   const C = function (o, mt) { return pt.stageOpenSecs('COMMITTEE', Object.assign({ date: false, sheet: false }, o), mt); };
   assert.deepStrictEqual(C({}), { date: true, sheet: false, add: false, result: false });
@@ -77,7 +77,9 @@ test('stageErrText: 코드 → 문구, 모르는 코드는 상태 번호', funct
   assert.strictEqual(t('mat', 409, 'STALE_MATERIAL', {}), G.err.staleMat);
   assert.strictEqual(t('hold', 409, 'BOARD_DOC_IN_FLIGHT', {}), G.block.BOARD_DOC_IN_FLIGHT);
   assert.strictEqual(t('done', 409, 'SECTIONS_OPEN', { open_sections: ['date', 'result', 'x'] }),
-    '아직 끝내지 않은 구획이 있어 완료로 표시하지 못했습니다: 1 개최일자, 5 결과 등록.');
+    '아직 끝내지 않은 구획이 있어 완료로 표시하지 못했습니다: 1 개최일자, 5 개최 결과 확인.');
+  assert.strictEqual(t('done', 409, 'SECTIONS_OPEN', { open_sections: ['result', 'cells'] }),
+    '아직 끝내지 않은 구획이 있어 완료로 표시하지 못했습니다: 5 개최 결과 확인.', '결과·부서별 칸은 한 구획이라 이름이 한 번만');
   assert.strictEqual(t('hold', 409, 'WHAT', {}), '처리하지 못했습니다 (409)');
   assert.strictEqual(t('hold', 418, '', null), '처리하지 못했습니다 (418)');
 });
@@ -96,7 +98,7 @@ test('문구: 조사·단계 번호 없음·한 낱말 비대상', function () {
   const all = JSON.stringify(G) + G.progress(4, 1) + G.unknownGuide('이사회');
   assert.ok(all.indexOf('대상 아님') < 0, '새 문구에 대상 아님 없음');
   assert.ok(!/\d+\s*단계/.test(all), '문구에 단계 번호가 없다(J19)');
-  assert.ok(pt.T.cond.stageBoard.indexOf('4개') > 0 && pt.T.cond.stageCommittee.indexOf('2개') > 0);
+  assert.ok(pt.T.cond.stageBoard.indexOf('3개') > 0 && pt.T.cond.stageBoard.indexOf('5 개최 결과 확인') > 0 && pt.T.cond.stageCommittee.indexOf('2개') > 0);
 });
 
 test('holdAskHtml(C1): 제목·본문·[닫기] 다음 .ts-go [비대상으로 바꾸기]', function () {

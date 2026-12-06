@@ -904,7 +904,7 @@ test('bodyHtml 입찰공고확인: 기관정보 내용(읽기 전용)·누락 �
   assert.ok(g.indexOf('확인이 필요한 항목 1건') > 0 && g.indexOf('<li>공고 링크 없음</li>') > 0 && g.indexOf(pt.T.noticeGapsNo) > 0);
   assert.ok(g.indexOf('<div class="ts-notice"><div class="db-sec">공고 진행</div></div>') > 0);
   assert.strictEqual((g.match(/data-act="go-nav"/g) || []).length, 2);
-  assert.ok(/data-nav="board">입찰 현황판</.test(g) && /data-nav="notice">입찰 공고 현황</.test(g) && !/data-nav="map"/.test(g) && g.indexOf('지역별 공고현황') < 0);
+  assert.ok(/data-nav="board">목표\/관심 기관 설정</.test(g) && /data-nav="notice">입찰 공고 현황</.test(g) && !/data-nav="map"/.test(g) && g.indexOf('지역별 공고현황') < 0);
   assert.ok(!/data-act="mark"/.test(g), '이 단계에서는 고치지 않는다');
   const ok = pt.bodyHtml(model(view('IN_PROGRESS'), 1, { row: todoRow, notice: { state: 'ok', html: '', gaps: [] } }));
   assert.ok(ok.indexOf('공고 자료(입찰 예정일·공고일·접수 마감일·공고 링크)에 빠진 것이 없습니다.</span>') > 0 && noCond(ok).indexOf('[다음]을 누르면') < 0 && ok.indexOf('확인이 필요한 항목') < 0, '[다음]·기록 설명은 완료 조건 줄로 옮겼다');
@@ -1304,8 +1304,9 @@ test('대본 배선: 단추 → 창(dlg.open·body 직계) → POST board-script
 test('7단계 확정 후: 일정·결과의 결과 칸·결과 문서 보관·부서별 확인', function () {
   const base = { state: 'ok', id: 12, confirmed: true, html: '', resultCd: 'SCHEDULED', meeting: '2026-12-03', canResult: true };
   const h = pt.bodyHtml(model(SB({ sections: { date: true, mat_check: true, result: true, cells: false } }), idxOf('BOARD_DOC'), { board: base, resFiles: '<div class="pp-files" data-kind="BOARD_RES"></div>' }));
-  const at = ['id="ts-acc-h-result"', 'id="ts-acc-h-marks"'].map(function (x) { return h.indexOf(x); });   // 상단 체크 목록은 5·6을 한 줄로 합쳐(12-07) 구획 머리 id로 찾는다
+  const at = ['id="ts-acc-h-result"', 'id="ts-marks-h"'].map(function (x) { return h.indexOf(x); });   // 부서별 확인은 5 개최 결과 확인 안의 소구획(12-07 오후) — 구획 머리 뒤, 같은 구획 본문 안
   assert.ok(at[0] > 0 && at[0] < at[1]);
+  assert.ok(h.indexOf('id="ts-acc-h-marks"') < 0 && at[1] > h.indexOf('id="ts-acc-b-result"') && at[1] < h.indexOf('</section>', h.indexOf('id="ts-acc-b-result"')), '별도 구획 6 없이 구획 5 본문 안');
   assert.ok(/<select id="ts-res-cd">/.test(h) && /<option value="SCHEDULED" selected>의결 예정</.test(h) && /<option value="PASSED">가결</.test(h) && /<option value="REJECTED">부결</.test(h));
   assert.ok(/<input type="date" id="ts-res-date" value="2026-12-03">/.test(h) && /data-act="board-result">결과 등록</.test(h) && h.indexOf('<label for="ts-res-date">실제 개최일</label>') > 0);
   assert.strictEqual((h.match(/<li data-col="BOARD_/g) || []).length, 3, '표의 체크 칸 3개는 그대로');
@@ -1632,7 +1633,7 @@ test('F8 결과 문서 밑 개최일 줄: 결과 뒤 개최일·결과 전 일�
   assert.strictEqual(pt.resDateHtml(undefined), '');
   // 본문: 이사회 구획 5 안에서 결과 문서 뒤, 개최일 줄
   const h = pt.bodyHtml(model(SB({ sections: { date: true, mat_check: true, result: true, cells: false } }), idxOf('BOARD_DOC'), { board: base, resFiles: '<div class="pp-files" data-kind="BOARD_RES"></div>' }));
-  const files = h.indexOf('data-kind="BOARD_RES"'), date = h.indexOf('<dt>개최일</dt><dd><span class="m">2026-12-03</span></dd>'), marks = h.indexOf('id="ts-acc-h-marks"');   // 상단 체크 목록(12-07)에도 '6 부서별 확인</span>'이 있어 구획 머리 id로 찾는다
+  const files = h.indexOf('data-kind="BOARD_RES"'), date = h.indexOf('<dt>개최일</dt><dd><span class="m">2026-12-03</span></dd>'), marks = h.indexOf('id="ts-marks-h"');   // 구획 5 안 부서별 확인 소제목(12-07 오후)
   assert.ok(files > 0 && date > files && marks > date, '결과 문서 → 개최일 → 부서별 확인');
   assert.ok(h.indexOf('<div><dt>안건 번호</dt><dd>등록 전</dd></div>') > date, '결과 뒤 번호 없음 = 등록 전');
   const hv = pt.bodyHtml(model(SB({ sections: { date: true, mat_check: true, result: true, cells: false } }), idxOf('BOARD_DOC'), { board: Object.assign({}, base, { agendaNo: '제2026-12호' }), resFiles: '' }));
