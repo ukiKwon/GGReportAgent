@@ -542,7 +542,7 @@
       badAmt: function (n, label) { return n + '번째 줄 ' + label + '은 0 이상 숫자만 적으세요(예: 12.5, 1,200). 소수 둘째 자리까지, 9,999,999.99까지입니다.'; },
       rowsMax: '표의 줄은 50개까지 적을 수 있습니다.',
       setsMax: '승인안은 20개까지 만들 수 있습니다. 쓰지 않는 승인안을 삭제한 뒤 추가하세요.',
-      memoHead: '담당자 메모', memoNew: '메모 새로 쓰기', memoGo: '메모 남기기', memoNone: '남긴 메모가 없습니다.', memoLater: '저장한 뒤에 메모를 남길 수 있습니다.',
+      memoHead: '담당자 메모', memoNew: '메모 새로 쓰기', memoGo: '메모 등록', memoNone: '남긴 메모가 없습니다.', memoLater: '저장한 뒤에 메모를 남길 수 있습니다.',
       memoNeed: '메모를 남기지 못했습니다. 메모를 적으세요.', memoMax: '메모를 남기지 못했습니다. 메모는 500자까지 적을 수 있습니다.',
       older: function (n) { return '이전 메모 ' + n + '개'; },
       // 담당자 메모 확인(사용자 12-06, planner 2026-12-06_0008 4절): 표 위 상시 안내 + [저장]·[항목 삭제] 때 남이 새로 쓴 메모 확인 창(409 MEMO_UNSEEN)
@@ -926,8 +926,8 @@
       const me = err && err.op === 'memo:' + sid && err.text ? err : null;
       // 순서(사용자 12-06): 제목 → 상시 안내(값을 고칠 수 있는 사람만) → 최신 메모 → [이전 메모 n개] → 메모 입력. 블록 전체가 표·[저장] 줄 아래에 온다(itemHtml).
       // 입력칸은 서버 can_memo(팀장 포함)를 따르고, 없으면 값 고치기 권한(ro)을 따른다.
-      let s = '<div class="ts-memo"><p class="ts-memo-h">' + esc(H.memoHead) + '</p>';
-      if (!ro) s += '<p class="ts-memo-guide" id="' + id(sid, 'mg') + '">' + esc(H.memoGuide) + '</p>';
+      // 상시 안내 문장은 화면에서 뺐다(사용자 12-06) — 제목 옆 (i) 말풍선으로(값을 고칠 수 있는 사람에게만).
+      let s = '<div class="ts-memo"><div class="ts-memo-hd"><p class="ts-memo-h">' + esc(H.memoHead) + '</p>' + (ro ? '' : pt.tipHtml(id(sid, 'mg'), H.memoGuide, lbl + ' ' + H.memoHead + ' 설명')) + '</div>';
       s += ms.length ? memoItemHtml(ms[0]) : note(H.memoNone);
       if (ms.length > 1) {
         const open = (ui.open || {})[key + '|memo-' + sid] === true, oid = id(sid, 'old');
@@ -1183,6 +1183,12 @@
     if (ii.chief === false) out.push({ label: T.chkChief, text: T.instUnknown, bad: true });
     return out;
   };
+  // 작은 설명 단추 (i) + 말풍선(공통, 사용자 12-06) — 사용 설명 문장을 상시로 두지 않고 제목 옆에 둔다. id = 말풍선 id(화면 안에서 하나), text = 설명, label = 단추 이름('… 설명').
+  // 열기: 마우스 올림·키보드 포커스(CSS)·누르기(prep.onTipClick이 aria-expanded 전환), 닫기: Esc(prep.onTipKey). 설명 글자는 esc()한다.
+  pt.tipHtml = function (id, text, label) {
+    return '<span class="ts-tip-w"><button type="button" class="ts-tip" data-act="tip" aria-expanded="false" aria-describedby="' + esc(id) + '" aria-label="' + esc(label) + '"><span aria-hidden="true">i</span></button>' +
+      '<span class="ts-tip-b" id="' + esc(id) + '" role="tooltip">' + esc(text) + '</span></span>';
+  };
   // 체크 모양(네모 안의 ✓) — 글자색을 따른다.
   pt.CK_SVG = '<svg class="ts-ck" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M4.4 8.3l2.4 2.4 4.8-5.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   pt.noticeChecksHtml = function (checks) {
@@ -1214,7 +1220,10 @@
     const no = function (k) { return pt.SEC_ORDER_CM.indexOf(k) + 1; };
     const cmHas = !!(st.result && str(st.result.result_cd)), dDone = sec.date === true, shDone = sec.sheet === true;
     const dTxt = mt.tbd ? G.date.tbd : str(mt.date) ? str(mt.date) + (cmHas ? ' 개최' : ' 예정') : dDone ? C.done : C.dateNone;
-    const sets = arr(st.sheets).filter(function (x) { return x && typeof x === 'object'; }), n = pt.sheetFilledRows(sk, sets);
+    const sets = arr(st.sheets).filter(function (x) { return x && typeof x === 'object'; });
+    let n = pt.sheetFilledRows(sk, sets);
+    // 서버가 끝남이라 했는데 엄격한 셈(금리: 기준·가산 둘 다)이 0이면 글자가 '끝남'만 남아 출연금 화면과 모양이 갈린다 — 한 칸이라도 적은 줄 수로 다시 센다(판정은 그대로 서버).
+    if (shDone && !n && sets.length) n = arr(sets).reduce(function (a, x) { return a + arr(x.rows).filter(function (r) { return r && typeof r === 'object' && ['base_rate', 'add_rate', 'y1', 'y2', 'y3', 'y4'].some(function (f) { return str(r[f]).trim() !== ''; }); }).length; }, 0);
     const shTxt = shDone ? (n ? C.shOk[sk](sets.length, n) : C.done) : sets.length ? C.shRows[sk] : C.shNone;   // 서버가 끝남인데 센 줄이 0이면(옛 기록) '끝남'만
     return [{ label: no('date') + ' ' + C.dateLabel, text: dTxt, done: dDone }, { label: no('sheet') + ' ' + G.sh.title[sk], text: shTxt, done: shDone }];
   };

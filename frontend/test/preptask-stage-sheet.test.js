@@ -115,7 +115,7 @@ test('가격결정위원회 4구획(1 개최일자 · 2 금리 승인안 · 3 �
   assert.ok(/<span class="st" id="ts-sh-1-st" aria-live="polite">저장했습니다 \(김담당, 2026-12-05 14:22\)<\/span>/.test(h));
   assert.ok(/<button type="button" data-act="sh-save" data-sid="1" aria-label="2-1 MMDA 금리 승인안 저장" aria-describedby="ts-sh-1-st">저장</.test(h), '변경 없으면 강조 없음, 상태 글자를 설명으로 잇는다');
   assert.ok(h.indexOf('상품마다 승인안을 하나씩 만듭니다') < 0, '구획 2 상시 안내 없음(사용자 12-06)');
-  assert.ok(/data-act="sh-memo" data-sid="1">메모 남기기</.test(h) && /data-act="sh-add">.*항목 추가<\/button>/.test(h));
+  assert.ok(/data-act="sh-memo" data-sid="1">메모 등록</.test(h) && /data-act="sh-add">.*항목 추가<\/button>/.test(h));
   assert.ok(h.indexOf('<p class="ts-memo-t">최신</p><span class="by">김담당, <time>2026-12-05 14:20</time></span>') > 0, '최신 메모 1개, 시각 KST');
   assert.ok(/data-act="sh-memo-tg" data-sid="1" aria-expanded="false" aria-controls="ts-sh-1-old">/.test(h) && h.indexOf('<span>이전 메모 1개</span>') > 0 && /<ol class="ts-memo-old" id="ts-sh-1-old" hidden>/.test(h));
   const op = fin(cst({ sheets: RATE_SETS }), { stUi: ui({ open: { 'FIN_COMMITTEE|memo-1': true } }) });
@@ -311,22 +311,40 @@ test('담당자 메모 배치(사용자 12-06 오후): 이름 → 표 → [행 �
   const sec = h.slice(h.indexOf('<section class="ts-rset" id="ts-sh-1"'), h.indexOf('</section>', h.indexOf('id="ts-sh-1"')));
   const at = function (x) { const i = sec.indexOf(x); assert.ok(i > 0, x); return i; };
   const order = [at('id="ts-sh-1-h"'), at('id="ts-sh-1-nm"'), at('<table class="ts-rt"'), at('data-act="sh-save"'), at('<p class="ts-memo-h">담당자 메모</p>'),
-    at('<p class="ts-memo-guide" id="ts-sh-1-mg">담당자 메모는 이 항목에 대한 지시 사항입니다. 값을 고치기 전에 최신 메모를 확인하세요.</p>'),
+    at('<span class="ts-tip-b" id="ts-sh-1-mg" role="tooltip">담당자 메모는 이 항목에 대한 지시 사항입니다. 값을 고치기 전에 최신 메모를 확인하세요.</span>'),
     at('<p class="ts-memo-t">최신</p>'), at('data-act="sh-memo-tg"'), at('id="ts-sh-1-memo"')];
   order.forEach(function (v, i) { if (i) assert.ok(order[i - 1] < v, '순서 ' + i); });
   const r = fin(cst({ can_edit: false, sheets: RATE_SETS }));
-  assert.ok(r.indexOf('ts-memo-guide') < 0, '보기만은 상시 안내 없음');
+  assert.ok(r.indexOf('ts-memo-guide') < 0 && r.indexOf('ts-tip') < 0, '보기만은 안내·(i) 없음');
   assert.ok(r.indexOf('<p class="ts-memo-t">최신</p>') > r.indexOf('<table class="ts-rt is-ro"'), '보기만도 메모가 표 아래');
   assert.ok(r.indexOf('id="ts-sh-1-memo"') < 0 && r.indexOf('data-act="sh-memo"') < 0, 'can_memo 없으면 can_edit를 따른다 — 입력 없음');
   const nw = fin(cst(), { stUi: ui({ sh: { FIN_COMMITTEE: { d: { n1: { name: '', rows: [pt.sheetEmptyRow('RATE')] } }, order: ['n1'], seq: 1 } } }) });
   assert.ok(nw.indexOf('저장한 뒤에 메모를 남길 수 있습니다.') > nw.indexOf('id="ts-sh-n1-nm"') && nw.indexOf('ts-memo-guide') < 0, '새 항목은 안내 대신 저장 뒤 메모 안내');
   const css = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  assert.ok(/\.ts-memo \{[^}]*border-top:1px dashed/.test(css) && /\.ts-memo-guide \{/.test(css));
+  assert.ok(/\.ts-memo \{[^}]*border-top:1px dashed/.test(css) && /\.ts-tip-b \{/.test(css));
 });
 
-test('팀장 메모(사용자 12-06): can_memo가 참이면 can_edit 거짓이어도 메모 입력·[메모 남기기]만, 표·저장·항목 삭제는 읽기 전용 / can_memo 거짓이면 can_edit여도 입력 없음', function () {
+test('설명 (i) 말풍선(사용자 12-06): 상시 안내 문장 없이 제목 옆 단추, aria-expanded·aria-describedby·role=tooltip, 위원회 화면 본문에 안내 문장이 따로 없음', function () {
+  const h = fin(cst({ sheets: RATE_SETS }));
+  const hd = h.slice(h.indexOf('<div class="ts-memo-hd">'), h.indexOf('</div>', h.indexOf('<div class="ts-memo-hd">')));
+  assert.ok(/<p class="ts-memo-h">담당자 메모<\/p><span class="ts-tip-w"><button type="button" class="ts-tip" data-act="tip" aria-expanded="false" aria-describedby="ts-sh-1-mg" aria-label="1-1 MMDA 금리 승인안 담당자 메모 설명">/.test(hd) || /<p class="ts-memo-h">담당자 메모<\/p><span class="ts-tip-w"><button type="button" class="ts-tip" data-act="tip" aria-expanded="false" aria-describedby="ts-sh-1-mg" aria-label="[^"]+ 담당자 메모 설명">/.test(hd));
+  assert.ok(hd.indexOf('role="tooltip"') > 0 && h.indexOf('<p class="ts-memo-guide"') < 0);
+  assert.strictEqual(pt.tipHtml('x"y', '<b>&', '설명'), '<span class="ts-tip-w"><button type="button" class="ts-tip" data-act="tip" aria-expanded="false" aria-describedby="x&quot;y" aria-label="설명"><span aria-hidden="true">i</span></button><span class="ts-tip-b" id="x&quot;y" role="tooltip">&lt;b&gt;&amp;</span></span>', 'esc');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.ok(/\.ts-tip:focus-visible \+ \.ts-tip-b/.test(css) && /\.ts-tip\[aria-expanded="true"\] \+ \.ts-tip-b/.test(css) && /\.ts-tip-w:hover \.ts-tip-b/.test(css) && /\.ts-tip-w\.is-off/.test(css));
+  const P = fs.readFileSync(path.join(__dirname, '..', 'js', 'prep.js'), 'utf8');
+  assert.ok(P.indexOf("case 'tip': onTipClick(t); return;") > 0 && /e\.key !== 'Escape'\) return;\n    const w = e\.target/.test(P.replace(/\r\n/g, '\n')) && P.indexOf("r.addEventListener('keydown', onTipKey)") > 0);
+});
+
+test('[다음] 창 줄 이름표(사용자 12-06): 날짜 줄은 구획 번호·이름, 승인안 줄은 2-n 이름(빈 이름은 이름 없는 …), 접힌 구획의 날짜 변경도 prep이 초안 판정으로 넘김', function () {
+  const P = fs.readFileSync(path.join(__dirname, '..', 'js', 'prep.js'), 'utf8');
+  const f = P.slice(P.indexOf('function dateDirtyNow() {'), P.indexOf('function syncDateDirty() {'));
+  assert.ok(f.indexOf('S.st.dateDirty[n.s.cd]') > 0 && f.indexOf('if (!d || !t) return') > 0, '칸이 없을 때(구획 접힘) 초안 판정으로');
+});
+
+test('팀장 메모(사용자 12-06): can_memo가 참이면 can_edit 거짓이어도 메모 입력·[메모 등록]만, 표·저장·항목 삭제는 읽기 전용 / can_memo 거짓이면 can_edit여도 입력 없음', function () {
   const m = fin(cst({ can_edit: false, can_memo: true, sheets: RATE_SETS }));
-  assert.ok(m.indexOf('id="ts-sh-1-memo"') > 0 && /data-act="sh-memo" data-sid="1"[^>]*>메모 남기기</.test(m));
+  assert.ok(m.indexOf('id="ts-sh-1-memo"') > 0 && /data-act="sh-memo" data-sid="1"[^>]*>메모 등록</.test(m));
   assert.ok(m.indexOf('<table class="ts-rt is-ro"') > 0 && m.indexOf('data-act="sh-save"') < 0 && m.indexOf('data-act="sh-del"') < 0 && m.indexOf('data-act="sh-row-add"') < 0 && m.indexOf('data-act="sh-add"') < 0);
   assert.ok(m.indexOf('ts-memo-guide') < 0 && m.indexOf('메모는 팀장도') < 0, '보조 문구·상시 안내 없음');
   const n = fin(cst({ can_edit: true, can_memo: false, sheets: RATE_SETS }));

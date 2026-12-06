@@ -73,6 +73,25 @@ test('위원회 완료 조건 목록(사용자 12-06): 제목·상태 줄 아래
   assert.ok(b.indexOf('<b>완료 조건</b>') > 0 && b.indexOf('class="ts-last"') > 0 && b.indexOf('ts-cond') < 0);
 });
 
+test('완료 조건 목록 형식 일치(사용자 12-06): 가격결정위원회와 출연금심의위원회가 같은 구조·같은 문구 규칙(날짜 예정(끝남), 승인안 n개 + 적은 줄 n개)', function () {
+  const mk = function (id, sk, rows) {
+    const s = pt.STEPS[idxOf(id)];
+    return pt.condChecksHtml(pt.condChecks(s, cst({ sheet_kind: sk, sections: { date: true, sheet: true }, meeting: { date: '2026-12-24', tbd: false, rev: 1 }, sheets: [{ set_no: 1, rev: 1, set_name: 'X', rows: rows, memos: [] }] })));
+  };
+  const fin = mk('FIN_COMMITTEE', 'RATE', [{ kind: 'a', base_rate: '2.15', add_rate: '0.5' }]);
+  const biz = mk('BIZ_COMMITTEE', 'AMOUNT', [{ kind: 'a', y1: '3' }]);
+  assert.ok(fin.indexOf('<span class="ts-chk-l">1 개최일자</span><span class="ts-chk-t">2026-12-24 예정<span class="sr-only"> (끝남)</span></span>') > 0);
+  assert.ok(biz.indexOf('<span class="ts-chk-l">1 개최일자</span><span class="ts-chk-t">2026-12-24 예정<span class="sr-only"> (끝남)</span></span>') > 0);
+  assert.ok(fin.indexOf('<span class="ts-chk-l">2 금리 승인안</span><span class="ts-chk-t">승인안 1개, 기준·가산금리를 적은 줄 1개<span class="sr-only"> (끝남)</span>') > 0);
+  assert.ok(biz.indexOf('<span class="ts-chk-l">2 금액 승인안</span><span class="ts-chk-t">승인안 1개, 금액을 적은 줄 1개<span class="sr-only"> (끝남)</span>') > 0);
+  // 라벨·값·sr-only 틀이 같다(종류 이름만 다름)
+  const frame = function (h) { return h.replace(/기준·가산금리를|금액을/g, 'V').replace(/금리|금액/g, 'K'); };
+  assert.strictEqual(frame(fin), frame(biz));
+  // 서버가 끝남이라 했는데 기준·가산금리 중 한쪽만 적힌 줄뿐이어도 '끝남'만 남지 않고 줄 수를 쓴다
+  const half = mk('FIN_COMMITTEE', 'RATE', [{ kind: 'a', base_rate: '2.15', add_rate: '' }]);
+  assert.ok(half.indexOf('승인안 1개, 기준·가산금리를 적은 줄 1개') > 0);
+});
+
 test('위원회 날짜 끝남 → 2·3·4 열림, 4 개최 결과 확인(선택·날짜 없음), 결과 있으면 [결과 지우기], 결과가 있어도 개최일은 구획 1에서 고친다', function () {
   const st = cst({ sections: { date: true, sheet: false }, meeting: { date: '2026-12-18', tbd: false, rev: 1 } });
   const h = cbody(st);

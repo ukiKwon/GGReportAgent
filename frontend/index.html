@@ -1823,7 +1823,13 @@
   /* 담당자 메모는 표·[저장] 줄 아래(사용자 12-06 오후) — 위 점선으로 편집 영역과 가른다 */
   .ts-memo { display:flex; flex-direction:column; gap:8px; padding-top:12px; border-top:1px dashed var(--line); }
   .ts-memo-h { margin:0; font-size:14px; font-weight:700; color:var(--muted); }
-  .ts-memo-guide { margin:0; font-size:14px; line-height:1.5; color:var(--fg); }
+  .ts-memo-hd { display:flex; align-items:center; gap:6px; }
+  /* 작은 설명 (i) 단추 + 말풍선(공통, 사용자 12-06 — 사용 설명 문장은 화면에 상시로 두지 않고 제목 옆으로). 마우스 올림·키보드 포커스·누르기(터치) 모두 열고, Esc로 닫는다 */
+  .ts-tip-w { position:relative; display:inline-flex; }
+  .ts-tip { display:inline-flex; align-items:center; justify-content:center; min-width:24px; min-height:24px; padding:0 4px; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--panel); color:var(--fg); font-size:13px; font-weight:700; font-style:italic; line-height:1; cursor:help; }
+  .ts-tip-b { display:none; position:absolute; z-index:20; left:0; top:calc(100% + 6px); width:max-content; max-width:min(320px, 80vw); padding:8px 10px; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--panel); color:var(--fg); font-size:14px; font-weight:400; font-style:normal; line-height:1.5; white-space:normal; }
+  .ts-tip-w:hover .ts-tip-b, .ts-tip:focus-visible + .ts-tip-b, .ts-tip[aria-expanded="true"] + .ts-tip-b { display:block; }
+  .ts-tip-w.is-off .ts-tip-b { display:none; }
   .ts-memo > .ts-memo-item { border-left:3px solid var(--accent-color); }
   .ts-memo-in { display:flex; align-items:flex-start; gap:8px; }
   .ts-memo-in textarea { flex:1; min-height:56px; resize:vertical; line-height:1.5; }

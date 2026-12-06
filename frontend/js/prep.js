@@ -1898,7 +1898,9 @@
   // 단추에 is-unsaved, 옆 상태 글자(#ts-st-date-st)에 '저장하지 않은 변경이 있습니다.'. 그린 뒤·입력할 때마다 맞추고, 저장에 성공하면 다시 그려 저절로 풀린다. 이사회는 2차.
   function dateDirtyNow() {
     const n = stageNow(), d = el('ts-st-date'), t = el('ts-st-tbd');
-    if (!n || n.kind !== 'COMMITTEE' || !d || !t || !n.pt.dateDirty) return false;
+    if (!n || n.kind !== 'COMMITTEE' || !n.pt.dateDirty) return false;
+    // 구획 1이 접혀 있으면 칸이 화면에 없다 — 다시 그리기 전에 담아 둔 초안 판정(S.st.dateDirty)을 쓴다. 없으면 [다음] 창에서 '1 개최일자 변경사항' 줄이 빠진다.
+    if (!d || !t) return !!(S.st && S.st.dateDirty && S.st.dateDirty[n.s.cd] === true);
     return n.pt.dateDirty(n.st.meeting, d.value, t.checked);
   }
   function syncDateDirty() {
@@ -3562,6 +3564,26 @@
     });
   }
 
+  // 작은 설명 (i) 단추(preptask.tipHtml) — 누르면 말풍선을 열고 닫는다(aria-expanded). Esc는 열린 것·마우스 올림·포커스로 보이는 것까지 닫는다(.is-off).
+  function onTipClick(btn) {
+    const w = btn.closest ? btn.closest('.ts-tip-w') : null, on = btn.getAttribute('aria-expanded') !== 'true';
+    btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+    if (w && w.classList) w.classList.remove('is-off');
+  }
+  function onTipKey(e) {
+    if (!e || e.key !== 'Escape') return;
+    const w = e.target && e.target.closest ? e.target.closest('.ts-tip-w') : null;
+    if (!w) return;
+    const b = w.querySelector('.ts-tip');
+    if (b) b.setAttribute('aria-expanded', 'false');
+    w.classList.add('is-off');
+    e.stopPropagation();
+  }
+  function onTipOver(e) {
+    const w = e && e.target && e.target.closest ? e.target.closest('.ts-tip-w.is-off') : null;
+    if (w && !w.contains(e.relatedTarget)) w.classList.remove('is-off');   // 밖에서 다시 들어올 때만 되살린다
+  }
+
   // ── 이벤트(#pp-root에 한 번만 위임) ──
   function onClick(e) {
     const t = e.target && e.target.closest ? e.target.closest('button, a') : null;
@@ -3634,6 +3656,7 @@
       case 'sh-save': if (t.getAttribute('aria-disabled') !== 'true') onSheetSave(t); return;
       case 'sh-memo': if (t.getAttribute('aria-disabled') !== 'true') onSheetMemo(t); return;
       case 'sh-memo-tg': onSheetMemoToggle(t); return;
+      case 'tip': onTipClick(t); return;
       case 'sd-import': if (t.getAttribute('aria-disabled') !== 'true' && sdNow()) sdImport(sdNow(), 'MANUAL', t.getAttribute('data-where') || ''); return;
       case 'sd-add': if (t.getAttribute('aria-disabled') !== 'true') sdOpenDlg('add', '', t); return;
       case 'sd-orig': onSdOrig(t); return;
@@ -3736,7 +3759,9 @@
     r.addEventListener('input', onInput);
     r.addEventListener('change', onChange);
     r.addEventListener('keydown', onStepKey);
-    r.addEventListener('focusin', onSheetFocus);    // 위원회 금리 칸 '%'·'+' 표기(사용자 12-06)
+    r.addEventListener('keydown', onTipKey);        // (i) 설명 말풍선 Esc 닫기
+    r.addEventListener('mouseover', onTipOver);
+    r.addEventListener('focusin', onSheetFocus);   // 위원회 금리 칸 '%'·'+' 표기(사용자 12-06)
     r.addEventListener('focusout', onSheetFocus);
     r.addEventListener('focusin', onSecFocus);      // 위원회 구획은 하나만 펼친다 — 다른 구획 안으로 커서가 들어오면 그 구획으로(사용자 12-06)
     // 제출서류 표: 줄을 두 번 누르거나 Enter = 창(동작 칸 없음). 위임 하나씩.
