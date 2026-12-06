@@ -570,18 +570,26 @@ public class PrepService {
         if (mapper.countGoalForYear(inst, year, BidSubjects.MAIN_BANK) > 0) {
             throw coded(409, "ALREADY_GOAL", ALREADY_GOAL_MSG);
         }
-        if (w.getBidCaseId() != null) {
-            BidPrep old = mapper.selectPrep(w.getBidCaseId());
-            if (old != null && !CANCELLED.equals(old.getStateCd())) {
-                throw coded(409, "PREP_ALREADY_ACTIVE", "이 관심 기관에는 이미 진행 중인 제안 준비가 있습니다.");
-            }
+        // 140 C3'-2 K11: ♥ 연결은 '내 관심 출처 진행 중 건'일 때만 의미(begin 과 같은 판정). 그 밖은 새 건으로 연결을 옮긴다
+        if (myLiveWatchCase(me, w) != null) {
+            throw coded(409, "PREP_ALREADY_ACTIVE", "이 관심 기관에는 이미 진행 중인 제안 준비가 있습니다.");
         }
+        boolean relinked = w.getBidCaseId() != null;
         String bid = createWatchCase(me, actor, inst, title, w, ui);
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("bid_case_id", bid);
         m.put("state_cd", CONFIRMED);
         m.put("origin_cd", "WATCH");
+        m.put("relinked", relinked);
         return m;
+    }
+
+    /** 140 C3'-2 K11·S8 — ♥ 에 이어진 건이 '내가 만든 관심 출처 + 활성 상태'면 그 건, 아니면 null(목표 건·남의 건·끝난 건·없는 건). */
+    private BidPrep myLiveWatchCase(SysUser me, BidTarget w) {
+        if (w.getBidCaseId() == null) return null;
+        BidPrep old = mapper.selectPrep(w.getBidCaseId());
+        return old != null && PrepNobidService.ACTIVE_STATES.contains(old.getStateCd()) && "WATCH".equals(old.getOriginCd())
+                && me.getEmpNo().equals(old.getOriginEmpNo()) ? old : null;
     }
 
     /** 관심 기관 제안 준비 입력 — {기관 id, 공고명(없으면 null)}. DB 를 읽지 않는다(잠금이 첫 DB 문장이어야 하므로). 기관 id 형식도 여기서 판정(security R3). */
@@ -634,18 +642,16 @@ public class PrepService {
             throw ApiException.notFound("institution not found");   // 첫 DB 문장 — 같은 요청 두 번은 여기서 줄 선다
         }
         BidTarget w = links.myLiveWatch(inst, me.getEmpNo());
-        if (w != null && w.getBidCaseId() != null) {
-            BidPrep old = mapper.selectPrep(w.getBidCaseId());
-            // R4: 내가 만든 관심 출처 건만 돌려준다(목표 건·남의 건은 제외). 활성 목록 통일은 C3'-2(security S8)
-            if (old != null && !CANCELLED.equals(old.getStateCd()) && me.getEmpNo().equals(old.getOriginEmpNo()) && "WATCH".equals(old.getOriginCd())) {
-                return beginOut(old.getBidCaseId(), old.getStateCd(), old.getOriginCd(), true, false, links.goalRequest(inst, me.getEmpNo()));
-            }
+        BidPrep old = w == null ? null : myLiveWatchCase(me, w);   // R4·S8: 내가 만든 관심 출처 활성 건만(confirmFromWatch 와 같은 판정)
+        if (old != null) {
+            return beginOut(old.getBidCaseId(), old.getStateCd(), old.getOriginCd(), true, false, links.goalRequest(inst, me.getEmpNo()), false);
         }
         int year = LocalDate.parse(Times.todayKst()).getYear();
         if (mapper.countGoalForYear(inst, year, BidSubjects.MAIN_BANK) > 0) {
             throw coded(409, "ALREADY_GOAL", ALREADY_GOAL_MSG);
         }
         boolean created = false;
+        boolean relinked = w != null && w.getBidCaseId() != null;   // ♥ 에 다른(끝난·목표·남의) 건이 이어져 있었다 — 새 건으로 옮긴다
         if (w == null) {
             links.ensureMyWatch(inst, actor, ui);
             w = links.myLiveWatch(inst, me.getEmpNo());
@@ -655,16 +661,17 @@ public class PrepService {
             created = true;
         }
         String bid = createWatchCase(me, actor, inst, title, w, ui);
-        return beginOut(bid, CONFIRMED, "WATCH", false, created, links.goalRequest(inst, me.getEmpNo()));
+        return beginOut(bid, CONFIRMED, "WATCH", false, created, links.goalRequest(inst, me.getEmpNo()), relinked);
     }
 
-    private static Map<String, Object> beginOut(String bid, String state, String origin, boolean existing, boolean watchCreated, boolean[] gr) {
+    private static Map<String, Object> beginOut(String bid, String state, String origin, boolean existing, boolean watchCreated, boolean[] gr, boolean relinked) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("bid_case_id", bid);
         m.put("state_cd", state);
         m.put("origin_cd", origin);
         m.put("existing", existing);
         m.put("watch_created", watchCreated);
+        m.put("relinked", relinked);            // 140 C3'-2 — 새 건이 ♥ 의 옛 연결(다른 건)을 옮겨 받았다
         m.put("goal_request_pending", gr[0]);   // 이 기관에 결재 중인 목표 기관 설정이 있다
         m.put("goal_request_mine", gr[1]);      // 그 결재를 내가 올렸다(요청자 사번은 싣지 않는다)
         return m;

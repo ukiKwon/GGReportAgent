@@ -10,6 +10,7 @@ import com.kbstar.kgi.ggreport.web.domain.PrepCaseAgg;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -160,6 +161,16 @@ public interface PrepMapper {
 
     /** 입찰 대상(064)·공고명 — BID_CASE_ID·BID_SUBJECT_*·BID_TITLE 만 채운 BidPrep. 건이 없으면 null. NEXT 125. */
     BidPrep selectBidSubject(@Param("bidCaseId") String bidCaseId);
+
+    /** 140 C3'-2 — 관심 건 → 목표 건(한 방향·가드). 0행이면 이미 목표이거나 없음. */
+    int promoteOrigin(@Param("bidCaseId") String bidCaseId, @Param("by") String by, @Param("now") String now);
+
+    /** 140 C3'-2 S1 — 요청자의 진행 중 관심 건 수(일반 읽기, 스위치 꺼짐 가드용). states = PrepNobidService.ACTIVE_STATES */
+    int countLiveWatchCases(@Param("institutionId") String institutionId, @Param("empNo") String empNo,
+                            @Param("states") Collection<String> states);
+
+    /** 140 C3'-2 S3·A2 — 그 기관의 모든 건(번호·상태·출처·주인·입찰 대상 코드) 잠금 읽기. 기관 잠금 안에서만. */
+    List<BidPrep> lockCasesOfInstitution(@Param("institutionId") String institutionId);
 
     // ── 이력·감사 ───────────────────────────────────────────────────────
 

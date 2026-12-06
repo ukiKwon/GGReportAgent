@@ -23,6 +23,12 @@ public interface BidTargetMapper {
     List<BidTarget> selectActiveByInst(@Param("institutionId") String institutionId);
     BidTarget selectLatestTarget(@Param("institutionId") String institutionId, @Param("targetNo") int targetNo);
     int selectMaxTargetNo(@Param("institutionId") String institutionId);
+    /** 140 C3'-2 E3 — 결재 요청 때 본 REV(승인 재검사가 '연결만 바뀜'을 가린다). */
+    BidTarget selectTargetRev(@Param("institutionId") String institutionId, @Param("targetNo") int targetNo, @Param("revNo") int revNo);
+    /** 140 C3'-2 S3 — 스냅샷 행 수. 표는 INSERT 전용이라 잠금 읽기 행 수와 같으면 스냅샷이 최신이다. */
+    int countTargetRows(@Param("institutionId") String institutionId);
+    /** 140 C3'-2 S3 — 잠금 읽기(행 수만 쓴다). 기관 잠금 뒤에서만. */
+    List<Integer> lockTargetRows(@Param("institutionId") String institutionId);
     int insertRow(BidTarget row);
     List<BidTarget> selectActiveByYear(@Param("year") int year);
     /** 061 — 남의 관심 기록(WATCH_EMP_NO 가 empNo 가 아닌 WATCH 행)은 SQL 에서 걸러 한도(RowBounds)가 목표 이력을 못 밀어내게 한다. */

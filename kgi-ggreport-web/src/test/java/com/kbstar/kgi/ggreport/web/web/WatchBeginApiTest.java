@@ -241,6 +241,8 @@ public class WatchBeginApiTest {
         MvcResult r = begin(ASSIGNEE, WATCH_INST);
         assertEquals(raw(r), 403, r.getResponse().getStatus());
         assertEquals(acts0 + 1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD='WATCH_CONFIRM' AND OUTCOME='DENIED'"));
+        assertTrue("qa P3 Q6 — 지도 메뉴 403 도 접근 이력에 남는다",
+                count("SELECT COUNT(*) FROM ACCESS_LOG WHERE EMP_NO=? AND REQ_PATH='/preps/watch/begin' AND STATUS_CODE=403", ASSIGNEE) >= 1);
         assertEquals(0, watchRows(ASSIGNEE, WATCH_INST));
         assertEquals(0, count("SELECT COUNT(*) FROM BID_PREP WHERE ORIGIN_CD='WATCH'"));
     }
@@ -300,9 +302,9 @@ public class WatchBeginApiTest {
         assertFalse("요청자 사번이 본문에 없다", raw(r).contains(ASSIGNEE));
     }
 
-    /** ⚠️ 알려진 한계 — C3'-2 E3 에서 기대값 재검토: 본인 ♥ 의 목표 전환 결재가 걸려 있어도 /preps/watch 가 막히지 않는 것은 이번 단위의 현재 동작이다. */
+    /** 본인 ♥ 의 목표 전환 결재가 걸려 있어도 /preps/watch 는 막히지 않는다(사용자 12-04 밤). C3'-2 에서 승인 쪽이 ♥ 연결 REV 를 받아 주므로(E3) 더는 알려진 한계가 아니다 — WatchGoalCarryApiTest G8. */
     @Test
-    public void B11_알려진_한계_C3_2_E3_에서_기대값_재검토_본인_하트_TO_GOAL_결재_중에도_201_begin은_200_existing() throws Exception {
+    public void B11_본인_하트_TO_GOAL_결재_중에도_201_begin은_200_existing() throws Exception {
         MvcResult h = heart(OWNER, WATCH_INST);
         assertTrue(raw(h), h.getResponse().getStatus() == 200 || h.getResponse().getStatus() == 201);
         int no = jdbc.queryForObject("SELECT MAX(b.TARGET_NO) FROM INST_BID_TARGET b WHERE b.INSTITUTION_ID=? AND b.WATCH_EMP_NO=?"
@@ -319,5 +321,147 @@ public class WatchBeginApiTest {
         assertTrue(json(r).path("existing").asBoolean());
         assertTrue(json(r).path("goal_request_pending").asBoolean());
         assertTrue(json(r).path("goal_request_mine").asBoolean());
+    }
+
+    // ── 140 C3'-2 — qa P3 Q1~Q8 보강(정본: handoff/agents/backend-dev/2026-12-06_2256_a88769f7.md '4. 테스트') ──────────────
+    // Q4b(BidCaseCommandService.create 가 RuntimeException)·Q5(CannotAcquireLockException)는 @SpyBean 이 AppTest 의 단일 컨텍스트 규칙을 깨므로 여기 두지 않았다.
+    // Q5 는 WatchBeginRetryTest(컨텍스트 없는 컨트롤러 시험), Q4b 는 건너뜀 — 보고서 참조.
+
+    private MvcResult unconfirm(String emp, String bid) throws Exception {
+        return mockMvc.perform(as(post("/bidcases/" + bid + "/prep/unconfirm").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"가상 취소\"}"), emp)).andReturn();
+    }
+
+    private List<String> accessDetails(String like) {
+        return jdbc.queryForList("SELECT DETAIL FROM ACCESS_LOG WHERE DETAIL LIKE ? ORDER BY LOG_ID", String.class, like);
+    }
+
+    /** ♥ 의 최신 줄이 잇고 있는 건 번호(없으면 null). */
+    private String heartCase(String emp, String inst) {
+        List<String> l = jdbc.queryForList("SELECT b.BID_CASE_ID FROM INST_BID_TARGET b WHERE b.INSTITUTION_ID=? AND b.WATCH_EMP_NO=? AND b.KIND_CD='WATCH'"
+                + " AND b.REV_NO=(SELECT MAX(n.REV_NO) FROM INST_BID_TARGET n WHERE n.INSTITUTION_ID=b.INSTITUTION_ID AND n.TARGET_NO=b.TARGET_NO)", String.class, inst, emp);
+        return l.isEmpty() ? null : l.get(0);
+    }
+
+    @Test
+    public void Q1_형식_밖_기관_id는_begin_공백_포함도_confirm_슬래시_포함도_400이고_쓰기가_없다() throws Exception {
+        int preps = prepRows();
+        int targets = count("SELECT COUNT(*) FROM INST_BID_TARGET");
+        assertEquals(400, begin(OWNER, instBody("a b"), "bid_board", "watch_prep").getResponse().getStatus());
+        assertEquals(400, confirmWatch(OWNER, "a/b").getResponse().getStatus());
+        assertEquals(preps, prepRows());
+        assertEquals(targets, count("SELECT COUNT(*) FROM INST_BID_TARGET"));
+    }
+
+    @Test
+    public void Q2_같은_요청을_다시_하면_접근_이력에_WATCH_EXISTING_watch_created_0이_남는다() throws Exception {
+        MvcResult first = begin(OWNER, WATCH_INST);
+        assertEquals(raw(first), 201, first.getResponse().getStatus());
+        String bid = json(first).path("bid_case_id").asText();
+        assertEquals(200, begin(OWNER, WATCH_INST).getResponse().getStatus());
+        boolean found = false;
+        for (String d : accessDetails("prep case=" + bid + "%")) {
+            if (d.contains("code=WATCH_EXISTING") && d.contains("watch_created=0")) {
+                found = true;
+            }
+        }
+        assertTrue(accessDetails("prep case=" + bid + "%").toString(), found);
+    }
+
+    @Test
+    public void Q3a_begin_뒤_확정_취소하고_다시_begin하면_201_새_건이고_하트가_새_건에_이어진다() throws Exception {
+        MvcResult first = begin(OWNER, WATCH_INST);
+        assertEquals(raw(first), 201, first.getResponse().getStatus());
+        String bid1 = json(first).path("bid_case_id").asText();
+        MvcResult un = unconfirm(OWNER, bid1);
+        assertEquals(raw(un), 200, un.getResponse().getStatus());
+        MvcResult again = begin(OWNER, WATCH_INST);
+        assertEquals(raw(again), 201, again.getResponse().getStatus());
+        String bid2 = json(again).path("bid_case_id").asText();
+        assertFalse(json(again).path("existing").asBoolean());
+        assertFalse("끝난 건이 아니라 연결 없던 ♥ 라 옮김이 아니다", json(again).path("relinked").asBoolean());
+        assertTrue(!bid1.equals(bid2));
+        assertEquals(bid2, heartCase(OWNER, WATCH_INST));
+    }
+
+    @Test
+    public void Q3b_P2a_하트가_목표_건에_이어져_있으면_begin도_confirm도_201_새_건으로_연결을_옮기고_begin은_relinked_1이_남는다() throws Exception {
+        MvcResult first = begin(OWNER, WATCH_INST);
+        assertEquals(raw(first), 201, first.getResponse().getStatus());
+        String bid1 = json(first).path("bid_case_id").asText();
+        assertEquals(1, jdbc.update("UPDATE BID_PREP SET ORIGIN_CD='GOAL' WHERE BID_CASE_ID=?", bid1));   // 옛 자료 흉내(12-04 이전: ♥ 가 목표 건을 가리킴)
+        MvcResult again = begin(OWNER, WATCH_INST);
+        assertEquals(raw(again), 201, again.getResponse().getStatus());
+        String bid2 = json(again).path("bid_case_id").asText();
+        assertTrue(json(again).path("relinked").asBoolean());
+        assertTrue(!bid1.equals(bid2));
+        assertEquals("WATCH", jdbc.queryForObject("SELECT ORIGIN_CD FROM BID_PREP WHERE BID_CASE_ID=?", String.class, bid2));
+        assertEquals(bid2, heartCase(OWNER, WATCH_INST));
+        boolean found = false;
+        for (String d : accessDetails("prep case=" + bid2 + "%")) {
+            if (d.contains("relinked=1")) {
+                found = true;
+            }
+        }
+        assertTrue(accessDetails("prep case=" + bid2 + "%").toString(), found);
+
+        assertEquals(1, jdbc.update("UPDATE BID_PREP SET ORIGIN_CD='GOAL' WHERE BID_CASE_ID=?", bid2));
+        MvcResult c = confirmWatch(OWNER, WATCH_INST);   // /preps/watch 도 같은 판정(K11)
+        assertEquals(raw(c), 201, c.getResponse().getStatus());
+        assertTrue(json(c).path("relinked").asBoolean());
+        assertEquals(json(c).path("bid_case_id").asText(), heartCase(OWNER, WATCH_INST));
+        boolean foundConfirm = false;   // P3-2 — /preps/watch 접근 이력에도 relinked=1(건 번호 외 정보 없음)
+        for (String d : accessDetails("prep case=" + json(c).path("bid_case_id").asText() + "%")) {
+            if (d.contains("code=WATCH_CONFIRM") && d.contains("relinked=1")) {
+                foundConfirm = true;
+            }
+        }
+        assertTrue(accessDetails("prep case=" + json(c).path("bid_case_id").asText() + "%").toString(), foundConfirm);
+    }
+
+    @Test
+    public void P2b_내_관심_진행_건이면_begin은_200_existing_confirm은_409_PREP_ALREADY_ACTIVE() throws Exception {
+        MvcResult first = begin(OWNER, WATCH_INST);
+        assertEquals(raw(first), 201, first.getResponse().getStatus());
+        assertEquals(200, begin(OWNER, WATCH_INST).getResponse().getStatus());
+        MvcResult c = confirmWatch(OWNER, WATCH_INST);
+        assertEquals(raw(c), 409, c.getResponse().getStatus());
+        assertEquals("PREP_ALREADY_ACTIVE", json(c).path("detail").path("code").asText());
+    }
+
+    @Test
+    public void Q4a_내년_목표_기관에_내_TO_WATCH_결재가_대기면_begin은_409_CHANGE_PENDING_하트도_건도_0() throws Exception {
+        jdbc.update("INSERT INTO INST_BID_TARGET (INSTITUTION_ID, TARGET_NO, REV_NO, ACTION_CD, KIND_CD, TARGET_YEAR, TAG_CD, MEMO, OWNER_EMP_NO, OWNER_NAME,"
+                + " CANCEL_REASON_CD, CANCEL_REASON_ETC, EDITOR_EMP_NO, EDITOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT, WATCH_EMP_NO)"
+                + " VALUES (?,1,1,'SAVE','GOAL',?,'NEW',NULL,NULL,NULL,NULL,NULL,'3918264','김영업',0,'bid_board','seed',1,'2026-11-18T00:00:00+09:00',NULL)",
+                WATCH_INST, y() + 1);
+        MvcResult tw = change(OWNER, "{\"reason\":\"가상 관심으로\",\"items\":[{\"institution_id\":\"" + WATCH_INST
+                + "\",\"op_cd\":\"TO_WATCH\",\"target_no\":1,\"base_rev_no\":1}]}");
+        assertTrue(raw(tw), tw.getResponse().getStatus() < 300);
+        int preps = prepRows();
+        MvcResult r = begin(OWNER, WATCH_INST);
+        assertEquals(raw(r), 409, r.getResponse().getStatus());
+        assertEquals("CHANGE_PENDING", json(r).path("detail").path("code").asText());
+        assertEquals(0, watchRows(OWNER, WATCH_INST));
+        assertEquals(preps, prepRows());
+    }
+
+    @Test
+    public void Q7_신규_begin의_하트_첫_줄에_화면_bid_board_버튼_watch_prep이_남는다() throws Exception {
+        MvcResult r = begin(OWNER, WATCH_INST);
+        assertEquals(raw(r), 201, r.getResponse().getStatus());
+        assertEquals(1, count("SELECT COUNT(*) FROM INST_BID_TARGET WHERE INSTITUTION_ID=? AND WATCH_EMP_NO=? AND REV_NO=1 AND SCREEN_ID='bid_board' AND BUTTON_ID='watch_prep'",
+                WATCH_INST, OWNER));
+    }
+
+    @Test
+    public void Q8_올해_목표_기관_409의_접근_이력은_코드만_남기고_기관_id가_없다() throws Exception {
+        MvcResult r = begin(OWNER, GOAL_INST);
+        assertEquals(raw(r), 409, r.getResponse().getStatus());
+        List<String> d = accessDetails("prep watch begin%");
+        assertTrue(d.toString(), d.contains("prep watch begin 409 ALREADY_GOAL"));
+        for (String s : d) {
+            assertFalse(s, s.contains(GOAL_INST));
+        }
     }
 }

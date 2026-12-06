@@ -64,10 +64,12 @@ public class BidTargetService {
     private final int delayDays;
     private final BidTargetSettings settings;
     private final InstScope scope;
+    private final PrepOriginService origins;   // 140 C3'-2 — 관심 건 전환(PrepOriginService 는 이 서비스에 기대지 않는다)
     private final TransactionTemplate readTx, writeTx;
 
     public BidTargetService(BidTargetMapper mapper, SysUserMapper users, PermissionService permissions, PrepMapper preps,
                             BidTargetSettings settings, InstScope scope, PlatformTransactionManager txm,
+                            PrepOriginService origins,
                             @Value("${ggreport.bid-board.delay-days:30}") int delayDays) {
         if (delayDays < 1 || delayDays > 180) throw new IllegalStateException("ggreport.bid-board.delay-days must be between 1 and 180");
         this.mapper = mapper;
@@ -77,6 +79,7 @@ public class BidTargetService {
         this.delayDays = delayDays;
         this.settings = settings;
         this.scope = scope;
+        this.origins = origins;
         // 기본 전파(REQUIRED): 컨트롤러에서 부르면 트랜잭션 밖이라 execute 마다 새 트랜잭션. carry() 에 @Transactional 을 붙이지 않는다(S2).
         this.readTx = new TransactionTemplate(txm);
         this.readTx.setReadOnly(true);
@@ -485,6 +488,7 @@ public class BidTargetService {
         if (!watch && !valueEdit) {
             requireDirect(actor, cur);   // 목표 넣기·연도·주 담당 = 결재(관심·구분·메모는 바로, NEXT 114). 결재 중 잠금은 위 requireNoPending
             requireDirectScope(users.selectByEmpNo(actor.getEmpNo()), inst);   // U2c — 켜짐: 내 부서 기관만
+            if (cur == null) requireNoGoalRequest(inst, subj[0], p.aim, actor.getEmpNo());   // 140 C3'-2 — 새 목표(바로 넣기)도 금고별 결재 하나, 역할 검사 뒤(S4)
         }
         int newNo = cur == null ? mapper.selectMaxTargetNo(inst) + 1 : cur.getTargetNo();
         int newRev = cur == null ? 1 : cur.getRevNo() + 1;
@@ -549,9 +553,14 @@ public class BidTargetService {
                 && BidSubjects.MAIN_BANK.equals(cur.getBidSubjectCd() == null ? BidSubjects.MAIN_BANK : cur.getBidSubjectCd()) ? closedCheck(inst, today, cur.getTagCd()) : null;
         requireDirect(actor, cur);   // 옮기기는 어느 방향이든 목표가 바뀐다
         requireDirectScope(users.selectByEmpNo(actor.getEmpNo()), inst);   // U2c
+        if (!toWatch) requireNoGoalRequest(inst, cur.getBidSubjectCd(), cur.getAimRankCd(), actor.getEmpNo());   // 140 C3'-2 — 역할 검사 뒤(S4)
         if (toWatch) requireNoActivePrep(inst);   // 11-27 — 제안 준비 중인 기관은 관심으로 옮길 수 없다
         if (cur.getRevNo() + 1 > NO_MAX) throw conflict("LIMIT", LIMIT_MSG, cur);
+        // 140 C3'-2 — 관심→목표: 옮긴 사람(= ♥ 주인)의 진행 중 관심 건만 이 목표 줄로 옮긴다. 아니면 연결을 비운다(C2b 잠복 결함: WATCH 건 연결이 목표 줄에 남았다)
+        PrepOriginService.Carry carry = toWatch ? null : origins.carryFor(inst, actor.getEmpNo(), cur, year, cur.getBidSubjectCd(), thisYear);
+        boolean carryOk = carry != null && carry.ok();
         if (toWatch) clearForWatch(cur);   // 관심 행 = 대상 없음(MAIN_BANK)·기타 이름 없음·공고 연결 없음(앞 REV 에 연결 이력이 남는다)
+        else cur.setBidCaseId(carryOk ? carry.bid : null);
         cur.setRevNo(cur.getRevNo() + 1);
         cur.setActionCd(ACTION_MOVE);
         cur.setKindCd(to);
@@ -560,6 +569,15 @@ public class BidTargetService {
         cur.setCancelReasonCd(null);
         cur.setCancelReasonEtc(null);
         Map<String, Object> out = insert(cur, actor, ui);
+        if (carry != null) {
+            if (carryOk) {
+                origins.promote(carry.bid, null, actor, ui);
+            } else if (origins.keep(carry, true, actor, ui)   // ♥ 자체가 목표가 됐으므로 관심 건이 기댈 새 ♥ 가 필요(E6)
+                    && !rewatchFor(inst, actor.getEmpNo(), carry.bid, actor, ui)) {
+                origins.recordKeep(carry.bid, PrepOriginService.KEEP_NOHEART, actor, ui);   // S7
+            }
+            out.put("watch_prep", carryOk ? "CARRIED" : "KEPT");   // 건 번호는 싣지 않는다
+        }
         if (warning != null) out.put("warning", warning);
         return out;
     }
@@ -650,6 +668,71 @@ public class BidTargetService {
         for (BidTargetReqItem x : mapper.selectPendingItemsByInst(inst)) {
             if (TargetChangeService.OP_TO_WATCH.equals(x.getOpCd()) && empNo.equals(x.getRequesterEmpNo())) throw pendingConflict(null);
         }
+    }
+
+    static final String GOAL_REQ_MINE_MSG = "이 금고에 내가 올린 목표 기관 결재가 이미 진행 중입니다. 결재가 끝난 뒤 다시 요청해 주세요.";
+    static final String GOAL_REQ_OTHER_MSG = "이 기관의 같은 금고에 다른 담당자가 올린 목표 기관 결재가 진행 중입니다. 먼저 올린 결재가 반려·회수된 뒤 다시 요청해 주세요.";
+
+    static boolean isGoalRequestOp(String op) { return TargetChangeService.OP_ADD.equals(op) || TargetChangeService.OP_TO_GOAL.equals(op); }
+
+    /**
+     * 140 C3'-2 — 결재 중인 목표 기관 설정(ADD·TO_GOAL): [0] 같은(겹치는) 금고 칸에 있음, [1] 그중 empNo 가 올린 것이 있음.
+     * group == null 이면 금고 무관(begin 안내용 — R5). 요청자 사번은 밖으로 내지 않는다.
+     */
+    static boolean[] goalRequestOf(List<BidTargetReqItem> pend, String empNo, String group, boolean multi) {
+        boolean any = false, mine = false;
+        for (BidTargetReqItem x : pend) {
+            if (!isGoalRequestOp(x.getOpCd())) continue;
+            if (group != null && !BidTargetKeys.rankOverlap(group, BidTargetKeys.rankGroup(x.getBidSubjectCd(), BidTargetKeys.itemAim(x), multi))) continue;
+            any = true;
+            if (empNo != null && empNo.equals(x.getRequesterEmpNo())) mine = true;
+        }
+        return new boolean[]{any, mine};
+    }
+
+    /**
+     * 사용자 12-04 밤 ⓑ — 한 기관·한 금고 칸에 결재 중인 목표 기관 설정은 하나(연도·요청자 무관). 기관 잠금 안, 역할 검사 뒤(S4).
+     * 409 GOAL_REQUEST_PENDING {code, message, mine}. 요청자 사번·건 정보는 싣지 않는다.
+     */
+    void requireNoGoalRequest(String inst, String subject, String aim, String empNo) {
+        boolean multi = settings.isMultiSubject();
+        boolean[] g = goalRequestOf(mapper.selectPendingItemsByInst(inst), empNo, BidTargetKeys.rankGroup(subject, aim, multi), multi);
+        if (!g[0]) return;
+        Map<String, Object> d = new LinkedHashMap<String, Object>();
+        d.put("code", "GOAL_REQUEST_PENDING");
+        d.put("message", g[1] ? GOAL_REQ_MINE_MSG : GOAL_REQ_OTHER_MSG);
+        d.put("mine", g[1]);
+        throw ApiException.withDetail(409, d);
+    }
+
+    /** E7 — ♥ 는 남기고 관심 건 연결만 비우는 새 REV. 기관 잠금 안. */
+    void unlinkWatchRow(BidTarget w, Actor actor, BoardUiIds.Ui ui) {
+        if (w.getRevNo() + 1 > NO_MAX) throw conflict("LIMIT", LIMIT_MSG, null);
+        w.setRevNo(w.getRevNo() + 1); w.setActionCd(ACTION_SAVE); w.setBidCaseId(null);
+        w.setCancelReasonCd(null); w.setCancelReasonEtc(null);
+        insert(w, actor, ui, null);
+    }
+
+    /**
+     * E6 — ♥ 가 목표로 옮겨졌는데 관심 건을 못 옮겼을 때 그 건이 기댈 새 ♥. 기관 잠금 안.
+     * S7: 요청자의 TO_WATCH 결재가 진행 중이면 만들지 않고 false(호출자가 WATCH_KEEP_NOHEART 감사를 남긴다). 만들었으면 true.
+     */
+    boolean rewatchFor(String inst, String empNo, String bid, Actor actor, BoardUiIds.Ui ui) {
+        for (BidTargetReqItem x : mapper.selectPendingItemsByInst(inst)) {
+            if (TargetChangeService.OP_TO_WATCH.equals(x.getOpCd()) && empNo.equals(x.getRequesterEmpNo())) return false;
+        }
+        checkWatchOverlap(inst, 0, empNo);
+        int newNo = mapper.selectMaxTargetNo(inst) + 1;
+        if (newNo > NO_MAX) throw conflict("LIMIT", LIMIT_MSG, null);
+        BidTarget row = new BidTarget();
+        row.setInstitutionId(inst); row.setTargetNo(newNo); row.setRevNo(1);
+        row.setActionCd(ACTION_SAVE); row.setKindCd(BidTargetRules.KIND_WATCH); row.setTargetYear(null); row.setTagCd(null);
+        row.setMemo(null); row.setOwnerEmpNo(null); row.setOwnerName(null); row.setAimRankCd(null); row.setAimRankEtc(null);
+        row.setBidSubjectCd(BidSubjects.MAIN_BANK); row.setBidSubjectEtc(null); row.setBidCaseId(bid);
+        row.setCancelReasonCd(null); row.setCancelReasonEtc(null); row.setCarryFromNo(null); row.setCarryBasisCd(null);
+        row.setWatchEmpNo(empNo);
+        insert(row, actor, ui, null);
+        return true;
     }
 
     /** 고치기 — 대상은 바꿀 수 없다(보냈으면 지금 값과 같아야). 기타가 아닌 건에 이름이 오면 400. */

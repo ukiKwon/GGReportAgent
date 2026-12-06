@@ -174,4 +174,64 @@ public class ApiExceptionHandlerTest {
         assertTrue(s.startsWith("java.lang.IllegalArgumentException"));
         assertFalse(s.contains("secret") || s.contains("root="));
     }
+
+    /** 140 C3'-2 K10 — 잠금 경합 패자(MySQL 1213/1205·Oracle ORA-60 → PessimisticLockingFailureException)는 500 이 아니라 409 RETRY. */
+    @Test
+    public void 잠금_경합_패자는_409_RETRY_객체이고_참조_머리글이_있으며_원인_문구가_본문에_없다() {
+        ApiExceptionHandler prod = new ApiExceptionHandler(false);
+        Exception[] losers = {
+                new org.springframework.dao.DeadlockLoserDataAccessException("x-secret-1", new java.sql.SQLException("ORA-00060 SECRET_T")),
+                new org.springframework.dao.CannotAcquireLockException("x-secret-2"),
+                new org.springframework.dao.PessimisticLockingFailureException("x-secret-3")};
+        for (Exception e : losers) {
+            ResponseEntity<Map<String, Object>> r = prod.handleLockLoser(e);
+            assertEquals(409, r.getStatusCodeValue());
+            assertEquals(Collections.singleton("detail"), r.getBody().keySet());
+            Map<?, ?> d = (Map<?, ?>) detail(r);
+            assertEquals("RETRY", d.get("code"));
+            assertEquals(com.kbstar.kgi.ggreport.web.service.PrepOriginService.RETRY_MSG, d.get("message"));
+            assertEquals(2, d.size());                                   // code, message 만
+            assertEquals(8, r.getHeaders().getFirst("X-Error-Ref").length());
+            String body = String.valueOf(r.getBody());
+            assertFalse(body, body.contains("secret") || body.contains("ORA-") || body.contains("SECRET_T"));
+        }
+    }
+
+    @Test
+    public void 잠금_경합_패자_로그는_ERROR_한_줄_원문_없음_스택은_DEBUG에만() {
+        Logger lg = (Logger) LoggerFactory.getLogger(ApiExceptionHandler.class);
+        ListAppender<ILoggingEvent> logs = new ListAppender<>();
+        logs.start();
+        Level old = lg.getLevel();
+        lg.setLevel(Level.DEBUG);
+        lg.addAppender(logs);
+        try {
+            ResponseEntity<Map<String, Object>> r = new ApiExceptionHandler(false)
+                    .handleLockLoser(new org.springframework.dao.CannotAcquireLockException("x-secret-lock"));
+            String ref = r.getHeaders().getFirst("X-Error-Ref");
+            ILoggingEvent error = null, debug = null;
+            for (ILoggingEvent e : logs.list) {
+                if (e.getLevel() == Level.ERROR) error = e;
+                if (e.getLevel() == Level.DEBUG) debug = e;
+            }
+            String line = error.getFormattedMessage();
+            assertTrue(line, line.contains("ref=" + ref));
+            assertFalse(line, line.contains("x-secret-lock") || line.contains("\n"));
+            assertNull("ERROR 줄에는 스택이 없다", error.getThrowableProxy());
+            assertTrue("스택은 DEBUG 줄에만", debug.getThrowableProxy() != null && debug.getFormattedMessage().contains(ref));
+        } finally {
+            lg.detachAppender(logs);
+            lg.setLevel(old);
+            logs.stop();
+        }
+    }
+
+    /** 처리기 선택 — PessimisticLockingFailureException 은 DataAccessException(500)보다 구체적인 처리기를 가진다(애노테이션으로 고정). */
+    @Test
+    public void 잠금_경합_처리기는_PessimisticLockingFailureException_전용_ExceptionHandler다() throws Exception {
+        java.lang.reflect.Method m = ApiExceptionHandler.class.getMethod("handleLockLoser", Exception.class);
+        org.springframework.web.bind.annotation.ExceptionHandler a = m.getAnnotation(org.springframework.web.bind.annotation.ExceptionHandler.class);
+        assertEquals(1, a.value().length);
+        assertEquals(org.springframework.dao.PessimisticLockingFailureException.class, a.value()[0]);
+    }
 }

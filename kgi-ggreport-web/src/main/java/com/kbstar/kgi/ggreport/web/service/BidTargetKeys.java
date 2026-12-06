@@ -136,6 +136,26 @@ final class BidTargetKeys {
         return out;
     }
 
+    static final String RANK_ANY = "ANY";
+
+    /**
+     * 140 C3'-2(사용자 12-04 밤 ⓑ) — 금고 칸: 다중 대상이 켜져 있고 MAIN_BANK 의 FIRST/SECOND 일 때만 그 값, 그 밖(미정·단수·주거래·기타·꺼짐)은 ANY(모든 칸과 겹침).
+     * 3-B(SLOT_PENDING 금고 구분)는 보류 — 이 함수는 GOAL_REQUEST_PENDING 판정만 쓴다.
+     */
+    static String rankGroup(String subject, String aim, boolean multi) {
+        String s = subject == null ? BidSubjects.MAIN_BANK : subject;
+        if (!multi || !BidSubjects.MAIN_BANK.equals(s)) return RANK_ANY;
+        return "FIRST".equals(aim) || "SECOND".equals(aim) ? aim : RANK_ANY;
+    }
+
+    static boolean rankOverlap(String a, String b) { return RANK_ANY.equals(a) || RANK_ANY.equals(b) || a.equals(b); }
+
+    /** 결재 중 항목이 반영될 금고 순위 — ADD/EDIT 는 요청 값, 그 밖(TO_GOAL 등)은 요청 값이 있으면 그것, 없으면 이전 값. */
+    static String itemAim(BidTargetReqItem x) {
+        if ("ADD".equals(x.getOpCd()) || "EDIT".equals(x.getOpCd())) return x.getAimRankCd();
+        return x.getAimRankCd() != null ? x.getAimRankCd() : x.getBaseAimRankCd();
+    }
+
     /** 금고 약정 줄을 그 건의 순위로 거른다 — 1·2금고 건은 그 순위 줄만, 그 밖(미정·단수·주거래·기타)은 모두. */
     static List<BankContract> linesFor(List<BankContract> lines, String aim) {
         if (lines == null || !("FIRST".equals(aim) || "SECOND".equals(aim))) return lines;

@@ -185,7 +185,8 @@ public class PrepController {
             logSuccessAuditFailure("WATCH_CONFIRM", bid, e);
             throw e;
         }
-        req.setAttribute(AccessLogInterceptor.DETAIL, "prep case=" + bid + " state=CONFIRMED code=WATCH_CONFIRM");   // 기관 id·공고명·사번 없음
+        req.setAttribute(AccessLogInterceptor.DETAIL, "prep case=" + bid + " state=CONFIRMED code=WATCH_CONFIRM"
+                + " relinked=" + (Boolean.TRUE.equals(out.get("relinked")) ? 1 : 0));   // 기관 id·공고명·사번 없음
         return out;
     }
 
@@ -223,14 +224,9 @@ public class PrepController {
             throw e;
         } catch (RuntimeException e) {
             if (e instanceof org.springframework.dao.PessimisticLockingFailureException) {   // 잠금 경합 패자 — 반영 여부 불명이라 다시 확인하게 한다
-                String ref = java.util.UUID.randomUUID().toString().substring(0, 8);
-                LOG.error("잠금 경합 패자 ref={} {}", ref, ApiExceptionHandler.oneLine(e));
-                LOG.debug("잠금 경합 패자 상세 ref={}", ref, e);
                 auditFailure(NO_CASE, "WATCH_CONFIRM", "ERROR", null, null, null, actor, ui);
-                Map<String, Object> d = new LinkedHashMap<>();
-                d.put("code", "RETRY");
-                d.put("message", "다른 작업과 동시에 처리되어 반영되지 않았을 수 있습니다. 새로 고쳐 확인한 뒤 다시 시도해 주세요.");
-                throw ApiException.withDetail(409, d);
+                req.setAttribute(AccessLogInterceptor.DETAIL, "prep watch begin 409 RETRY");   // 기관 id 없음
+                throw e;   // 전역 handleLockLoser — 409 RETRY + X-Error-Ref
             }
             auditFailure(NO_CASE, "WATCH_CONFIRM", "ERROR", null, null, null, actor, ui);
             throw e;
@@ -246,7 +242,8 @@ public class PrepController {
             }
         }
         req.setAttribute(AccessLogInterceptor.DETAIL, "prep case=" + bid + " code=" + (existing ? "WATCH_EXISTING" : "WATCH_BEGIN")
-                + " watch_created=" + (Boolean.TRUE.equals(out.get("watch_created")) ? 1 : 0));   // 기관 id·공고명·사번 없음
+                + " watch_created=" + (Boolean.TRUE.equals(out.get("watch_created")) ? 1 : 0)
+                + " relinked=" + (Boolean.TRUE.equals(out.get("relinked")) ? 1 : 0));   // 기관 id·공고명·사번 없음
         return ResponseEntity.status(existing ? HttpStatus.OK : HttpStatus.CREATED).body(out);
     }
 

@@ -63,7 +63,7 @@
     root.render.drawNational();
   };
   app.onTabChange = function (tab) {
-    // 기관 분류·CSV·지도 색상과 임박 TOP5는 지도·지역별에서만 의미가 있다 —
+    // 기관 분류·CSV·지도 색상과 임박 TOP5는 지도에서만 의미가 있다 —
     // 다른 화면(워크플로 등)에서 '기관 분류 선택'이 보이면 그 화면과 무관한 조작처럼 읽힌다.
     const mapControls = root.nav ? root.nav.showsMapControls(tab) : true;
     ['topbar', 'ticker-strip'].forEach(function (id) {
@@ -72,8 +72,7 @@
     });
     if (app.syncNavActive) app.syncNavActive(tab);
     if (tab !== 'soon' && root.portal && root.portal.unmount) root.portal.unmount();   // 시작화면을 떠나면 구독·요청을 거둔다(soon 안 다른 화면은 showSoon이 처리)
-    if (tab === 'regions') { root.render.drawRegionGrid(); root.render.drawPinBar(); }
-    else if (tab === 'map') { root.render.applyWatchStyles(); }
+    if (tab === 'map') { root.render.applyWatchStyles(); }
     // 탭을 벗어나면 폴링·스트림을 멈춘다(백그라운드에서 계속 돌지 않게).
     [['workflow', root.workflow], ['chat', root.chat], ['knowledge', root.knowledge],
      ['designer', root.designer], ['approvals', root.approvals], ['admin', root.admin], ['myinfo', root.myinfo]]
@@ -494,7 +493,13 @@
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(root.serverdata.toServerRow(rec)),
         }).then(function (r) {
-          if (r.status === 409) { root.dlg.invalid(fieldOf('name'), '이미 등록된 기관명입니다. 기존 기관을 편집하세요.', { focus: true }); return; }
+          if (r.status === 409) {   // 잠금 경합(detail.code RETRY)이면 이름 중복이 아니다 — 본문을 읽어 가른다. 저장 단추는 아래 마지막 then 에서 다시 켜진다
+            return r.json().catch(function () { return null; }).then(function (b) {
+              const d = b && b.detail, code = d && typeof d === 'object' && typeof d.code === 'string' ? d.code : '';
+              if (code === 'RETRY') setErr('다른 작업과 겹쳐 저장되지 않았을 수 있습니다. 목록을 새로 고쳐 확인한 뒤 다시 저장하세요.');
+              else root.dlg.invalid(fieldOf('name'), '이미 등록된 기관명입니다. 기존 기관을 편집하세요.', { focus: true });
+            });
+          }
           if (!r.ok) { setErr('기관을 추가하지 못했습니다 (' + r.status + '). 잠시 뒤 다시 저장하세요.'); return; }
           const local = {};
           root.store.LOCAL_ONLY_FIELDS.forEach(function (f) {

@@ -144,16 +144,10 @@ public class TargetLinkService {
 
     /**
      * 140 C3'-1 — 그 기관에 결재 중인 목표 기관 설정(ADD·TO_GOAL): [0] 있음, [1] empNo 가 올린 것이 있음. 요청자 사번은 밖으로 내지 않는다(설계 E11).
-     * 이 기관의 어떤 목표(ADD·TO_GOAL) 결재든(연도·금고 무관) 센다 — 안내 문구 계약, 기획 확인 필요. C3'-2 에서 BidTargetService.goalRequestOf 로 옮긴다.
+     * 이 기관의 어떤 목표(ADD·TO_GOAL) 결재든(연도·금고 무관, R5) 센다 — 판정은 BidTargetService.goalRequestOf 하나(140 C3'-2).
      */
     public boolean[] goalRequest(String inst, String empNo) {
-        boolean any = false, mine = false;
-        for (BidTargetReqItem x : mapper.selectPendingItemsByInst(inst)) {
-            if (!TargetChangeService.OP_ADD.equals(x.getOpCd()) && !TargetChangeService.OP_TO_GOAL.equals(x.getOpCd())) continue;
-            any = true;
-            if (empNo != null && empNo.equals(x.getRequesterEmpNo())) mine = true;
-        }
-        return new boolean[]{any, mine};
+        return BidTargetService.goalRequestOf(mapper.selectPendingItemsByInst(inst), empNo, null, targets.multiSubject());
     }
 
     /**

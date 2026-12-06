@@ -101,6 +101,18 @@ public class ApiExceptionHandler {
         return ResponseEntity.status(e.getStatus()).body(detail(detail));
     }
 
+    /** 140 C3'-2 — 잠금 경합 패자(MySQL 1213/1205 등 PessimisticLockingFailureException) → 409 RETRY. ERROR 로그·X-Error-Ref 유지. 메시지·원인은 로그에만(본문 없음). */
+    @ExceptionHandler(org.springframework.dao.PessimisticLockingFailureException.class)
+    public ResponseEntity<Map<String, Object>> handleLockLoser(Exception e) {
+        String ref = java.util.UUID.randomUUID().toString().substring(0, 8);
+        log.error("잠금 경합 패자 ref={} {}", ref, oneLine(e));
+        log.debug("잠금 경합 패자 상세 ref={}", ref, e);
+        Map<String, Object> d = new java.util.LinkedHashMap<>();
+        d.put("code", "RETRY");
+        d.put("message", com.kbstar.kgi.ggreport.web.service.PrepOriginService.RETRY_MSG);
+        return ResponseEntity.status(409).header("X-Error-Ref", ref).body(detail(d));
+    }
+
     /** 처리되지 않은 내부 예외 — 스택트레이스는 로그에만, 응답은 {@code {"detail": …}} 로 통일. */
     @ExceptionHandler({IllegalStateException.class, IllegalArgumentException.class,
             DataAccessException.class, UncheckedIOException.class,

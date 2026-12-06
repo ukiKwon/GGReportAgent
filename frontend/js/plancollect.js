@@ -67,6 +67,7 @@
   // HTTP 오류 → 문구. code = 서버 detail.code(있을 때만: BUSY·BLOCKED_NO_URL·BLOCKED_BAD_CONFIG). 서버 message 는 쓰지 않는다.
   pc.errorText = function (status, code, ctx) {   // ctx 'keys' = 선택한 요청만 보내는 동작(내려받기·수집 중 표시·실행) — 사유 칸이 없다
     const s = Number(status) || 0, c = str(code);
+    if (s === 409 && c === 'RETRY') return '다른 작업과 겹쳐 처리하지 못했습니다. 잠시 뒤 다시 누르세요.';   // 잠금 경합 — 반영되지 않았을 수 있다
     if (s === 0) return '요청을 보내지 못했습니다(연결 실패). 잠시 뒤 다시 누르세요.';
     if (s === 401) return '로그인이 필요합니다. 사번으로 다시 로그인해 주세요.';
     if (s === 403 && c === 'LEAD_ONLY') return '목록 내려받기는 개발부서 팀장만 할 수 있습니다. 팀장에게 요청하세요.';   // 일반 403 보다 먼저 — 팀원은 이 화면을 이미 쓰고 있다
@@ -368,6 +369,10 @@
   // kind 'scan' | 'import'. 서버 message 는 쓰지 않는다 — 상태·detail.code 만.
   pc.inboxErrorText = function (status, code, kind) {
     const s = Number(status) || 0, c = str(code);
+    if (s === 409 && c === 'RETRY') {   // 잠금 경합 — 고정 문구. 반입은 앞 파일이 들어갔을 수 있어 확인 안내를 덧붙인다
+      const base = pc.errorText(s, c, '');
+      return kind === 'import' ? base + ' 앞에서 반입한 파일은 들어갔을 수 있습니다. [폴더 확인]으로 다시 확인하세요.' : base;
+    }
     if (s === 409) return '다른 폴더 확인이나 반입이 진행 중입니다. 잠시 뒤 다시 누르세요.';   // '다른 사람'이라고 쓰지 않는다(RPA 가 돌 때도 맞는 문장)
     if (s === 503 && c === 'PLAN_INBOX_OFF') return '반입 폴더가 설정되지 않아 폴더 확인을 닫았습니다.';
     if (s === 503 && c === 'PLAN_INBOX_BAD_CONFIG') return '반입 폴더를 열 수 없습니다(503). 서버의 반입 폴더 설정과 폴더 권한을 확인하세요.';
@@ -575,7 +580,7 @@
         return;
       }
       if (r.ok) { say(pc.resultText(res && res.result_cd) + ' 목록을 다시 불러왔습니다.', true); st.ask = null; load(function () { focusRowAt(idx); }); pc.refreshBadge(true); return; }
-      say(pc.errorText(r.status, r.code), true);
+      say(pc.errorText(r.status, r.code, ''), true);
       if (r.status === 400) { a.invalid = true; paint(); focusSel('#cr-reason'); }
       else { st.ask = null; load(); }
     });
@@ -751,7 +756,7 @@
         }
         if (d.gone) say(msg, true); else { d.err = msg; if (r.status === 400 && r.code === 'BAD_FILES') d.locked = true; paintIbDlg(d); }   // 보내는 중에 창을 닫았으면 띠로
         ibSync();
-        if (r.status === 0 || r.status >= 500) load();   // 앞 파일은 들어갔을 수 있다 — 요청 목록은 다시 받는다
+        if (r.status === 0 || r.status >= 500 || r.code === 'RETRY') load();   // 앞 파일은 들어갔을 수 있다 — 요청 목록은 다시 받는다
         return;
       }
       const list = arr(r.data && r.data.results);

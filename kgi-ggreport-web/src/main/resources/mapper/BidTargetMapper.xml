@@ -116,6 +116,18 @@
     SELECT <include refid="cols"/> <include refid="from"/>
      WHERE b.INSTITUTION_ID = #{institutionId} AND b.TARGET_NO = #{targetNo} AND <include refid="latest"/>
   </select>
+  <!-- 140 C3'-2 E3 — 결재 요청 때 본 REV -->
+  <select id="selectTargetRev" resultMap="row" flushCache="true">
+    SELECT <include refid="cols"/> <include refid="from"/>
+     WHERE b.INSTITUTION_ID = #{institutionId} AND b.TARGET_NO = #{targetNo} AND b.REV_NO = #{revNo}
+  </select>
+  <!-- 140 C3'-2 S3 — INST_BID_TARGET 은 INSERT 전용 → 행 수가 같으면 스냅샷이 최신. UPDATE/DELETE 를 넣으면 이 전제가 깨진다 -->
+  <select id="countTargetRows" resultType="int" flushCache="true">
+    SELECT COUNT(*) FROM INST_BID_TARGET WHERE INSTITUTION_ID = #{institutionId}
+  </select>
+  <select id="lockTargetRows" resultType="int" flushCache="true">
+    SELECT REV_NO FROM INST_BID_TARGET WHERE INSTITUTION_ID = #{institutionId} FOR UPDATE
+  </select>
   <select id="selectMaxTargetNo" resultType="int" flushCache="true">
     SELECT COALESCE(MAX(TARGET_NO), 0) FROM INST_BID_TARGET WHERE INSTITUTION_ID = #{institutionId}
   </select>

@@ -406,4 +406,29 @@
      WHERE BID_CASE_ID = #{bidCaseId} AND TASK_CD = #{taskCd} AND REF_ATTACH_ID IS NOT NULL
   </update>
 
+  <!-- 140 C3'-2 — 관심 건 → 목표 건(한 방향). GOAL→WATCH UPDATE 는 두지 않는다. ORIGIN_EMP_NO 는 시작한 사람 기록으로 남긴다 -->
+  <update id="promoteOrigin">
+    UPDATE BID_PREP SET ORIGIN_CD = 'GOAL', UPDATED_BY = #{by}, UPDATED_AT = #{now}
+     WHERE BID_CASE_ID = #{bidCaseId} AND ORIGIN_CD = 'WATCH'
+  </update>
+
+  <!-- 140 C3'-2 S1 — 관심 전용(통계 아님). 스위치 꺼짐일 때 잠금 읽기를 건너뛸지 정하는 일반 읽기 -->
+  <select id="countLiveWatchCases" resultType="int" flushCache="true">
+    SELECT COUNT(*) FROM BID_PREP
+     WHERE INSTITUTION_ID = #{institutionId} AND ORIGIN_CD = 'WATCH' AND ORIGIN_EMP_NO = #{empNo}
+       AND STATE_CD IN <foreach collection="states" item="s" open="(" separator="," close=")">#{s}</foreach>
+  </select>
+
+  <!-- 140 C3'-2 S3·A2 — 승인 트랜잭션의 이른 스냅샷과 무관하게 최신(잠금 읽기, BID_PREP 행만 잠근다). 기관 잠금 뒤에서만.
+       BID_SUBJECT_CD 는 BID_CASES 의 상관 서브쿼리(일반 읽기 — 한계: MySQL RR 에서는 이른 스냅샷일 수 있다. 입찰 대상은 건이 만들어질 때 정해져 거의 바뀌지 않는다).
+       출처 NULL 은 목표로 본다(자바에서 판정). -->
+  <select id="lockCasesOfInstitution" resultType="BidPrep" flushCache="true">
+    SELECT p.BID_CASE_ID, p.INSTITUTION_ID, p.STATE_CD, p.ORIGIN_CD, p.ORIGIN_EMP_NO,
+           (SELECT c.BID_SUBJECT_CD FROM BID_CASES c WHERE c.BID_CASE_ID = p.BID_CASE_ID) AS BID_SUBJECT_CD
+      FROM BID_PREP p
+     WHERE p.INSTITUTION_ID = #{institutionId}
+     ORDER BY p.BID_CASE_ID
+       FOR UPDATE
+  </select>
+
 </mapper>

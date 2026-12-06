@@ -649,6 +649,8 @@
         return;
       }
       cur.error = m.actError('decide', x);
+      const rp = x.status === 409 ? errtext.parse(x.body && x.body.detail) : null;
+      if (rp && rp.code === 'RETRY') cur.error = { type: 'box', title: '다른 작업과 겹쳐 처리되지 않았을 수 있습니다.', hint: '결재함을 새로 고쳐 확인한 뒤 다시 시도해 주세요.', btns: [['inbox', '결재함으로']] };   // 잠금 경합 — '이미 처리된 제출' 이 아니다
       paintReviewPane();
       const t = cur.error.type === 'field' ? el('ap-rv-comment') : el('bd-m-acterr');
       if (t) t.focus();

@@ -432,6 +432,7 @@
     if (status === 401) return { field: false, text: hc.TEXT.login };
     if (status === 403) return { field: false, text: hc.TEXT.denied };   // 서버 403에는 비활성 사용자도 있다 — 카드 403과 같은 문구(qa 11-20 P3-4)
     if (status === 404) return { field: false, text: p.code === 'FEATURE_OFF' ? hc.TEXT.off : hc.TEXT.notfound };
+    if (status === 409 && p.code === 'RETRY') return { field: false, text: '다른 작업과 겹쳐 처리되지 않았을 수 있습니다. 새로 고쳐 확인한 뒤 다시 시도해 주세요.' };   // 잠금 경합 — 기관장이 비었다는 뜻이 아니다. 호출부가 카드를 다시 읽는다
     if (status === 409) return { field: false, text: hc.TEXT.docxEmpty };
     if (status >= 500) return { field: false, text: hc.TEXT.docxServer };
     return { field: false, text: '처리하지 못했습니다 (' + status + ')' };

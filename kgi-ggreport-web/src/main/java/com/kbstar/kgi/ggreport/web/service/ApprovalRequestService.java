@@ -1009,7 +1009,9 @@ public class ApprovalRequestService {
         }
         boolean auto = false;
         if (ApprovalTypes.TARGET_CHANGE.equals(r.getReqType())) {
-            m.put("target_items", targetChanges.itemsOf(r.getReqId()));   // 기관·동작·이전→이후(사번 없음). 사유 = payload.reason
+            // 140 C3'-2 K9 — '관심 건이 함께 넘어옴' 안내는 결재 신청자 본인·결재 중일 때만(결재자·부장 결재함·끝난 뒤에는 null)
+            boolean ownPending = me != null && me.getEmpNo() != null && me.getEmpNo().equals(r.getRequesterEmpNo()) && "PENDING".equals(r.getStatus());
+            m.put("target_items", targetChanges.itemsOf(r.getReqId(), ownPending));   // 기관·동작·이전→이후(사번 없음). 사유 = payload.reason
             auto = "APPROVED".equals(r.getStatus()) && targetChanges.autoApproved(r.getReqId());
             m.put("auto_approved", auto);   // NEXT 140 — 이 유형에만 키를 싣는다(다른 유형 응답 모양 그대로)
         }

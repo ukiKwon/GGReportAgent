@@ -72,6 +72,8 @@ public class PrepOriginGuardTest {
         ALLOWED.put("PrepMapper.xml#selectPrep", "건 하나 읽기(건 번호) — ORIGIN_CD 는 읽는 칸일 뿐, 열람은 WatchGate(140 C2)");
         ALLOWED.put("PrepMapper.xml#lockPrep", "건 하나 잠금 읽기(건 번호) — ORIGIN_CD 는 읽는 칸일 뿐");
         ALLOWED.put("PrepMapper.xml#selectWatchList", "관심 전용 목록 — ORIGIN_CD='WATCH' + 주인·활성 담당 SQL 조건(140 C2)");
+        ALLOWED.put("PrepMapper.xml#countLiveWatchCases", "관심 전용 건수(요청자의 진행 중 관심 건) — ORIGIN_CD='WATCH' 가 SQL 조건, 스위치 꺼짐 가드용 일반 읽기(140 C3'-2 S1)");
+        ALLOWED.put("PrepMapper.xml#lockCasesOfInstitution", "그 기관의 모든 건 잠금 읽기 — 출처 판정은 자바에서(관심=요청자 건·목표=그 밖, NULL=목표), 통계 아님(140 C3'-2 S3)");
         // <sql> 조각 — 목표 기록(INST_BID_TARGET) 한 행마다 연결 건의 대상·순위·제목 칸만 읽는다. 건을 세거나 늘리지 않는다.
         ALLOWED.put("BidTargetMapper.xml#from", "목표 행에 연결된 건의 칸 조인(LEFT JOIN) — 행을 늘리지 않음");
         ALLOWED.put("BidTargetMapper.xml#itemFrom", "결재 항목 행에 연결된 건의 칸 조인(LEFT JOIN) — 행을 늘리지 않음");

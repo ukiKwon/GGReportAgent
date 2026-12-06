@@ -28,6 +28,7 @@ import java.util.*;
  * 잠금: 상신·바로 반영의 첫 DB 문장 = 기관 행 FOR UPDATE(정렬 순서, 교착 방지) — MySQL RR 일관 읽기가 잠금 뒤에 시작(BidTargetService.save 규칙).
  * ⚠️ 승인 경로(ApprovalRequestService.decide)는 요청·사용자를 먼저 읽어 일관 읽기 시점이 잠금보다 이르다. 결재 중인 기관은 모든 쓰기가
  *    CHANGE_PENDING 으로 막혀 그 사이 바뀐 행이 없고, 같은 REV PK(DuplicateKey→409)가 마지막 방어선이다.
+ *    단 결재 중인 기관도 ♥ 연결 REV(관심 건 시작·중단)는 쓰일 수 있다(140 C3') — 관심→목표 승인은 requireFreshTargets(S3)·linkOnlySince(E3)로 본다.
  * ⚠️ 역할·사번은 X-Emp-No 자기신고 위의 업무 규칙(보안 경계 아님). 오류 detail 에는 item_no·기관 이름만(입력값 없음).
  */
 @Service
@@ -52,10 +53,12 @@ public class TargetChangeService {
     private final BidAssignmentService assignments;
     private final SysUserMapper users;
     private final OrgScope org;   // 조직 개편 U2 — 부장 결재 범위(headCovers)
+    private final PrepOriginService origins;   // 140 C3'-2 — 관심 건 → 목표 건 전환(BidTargetService 에 기대지 않아 순환 없음)
 
     public TargetChangeService(BidTargetMapper mapper, BidTargetService targets, BidAssignmentService assignments, SysUserMapper users,
-                               OrgScope org) {
+                               OrgScope org, PrepOriginService origins) {
         this.org = org;
+        this.origins = origins;
         this.mapper = mapper;
         this.targets = targets;
         this.assignments = assignments;
@@ -252,6 +255,7 @@ public class TargetChangeService {
             p.subject = s[0]; p.subjectEtc = s[1];
             BidTargetKeys.requireRankFits(p.subject, p.aim);
             if (BidSubjects.MAIN_BANK.equals(p.subject) && p.toYear.intValue() == thisYear) p.warnCd = warnFor(p.inst, today, p.tag);
+            targets.requireNoGoalRequest(p.inst, p.subject, p.aim, requesterEmp);   // 140 C3'-2 — 금고별 목표 결재 하나(상신·바로 반영·시연 공통, SLOT_PENDING 보다 먼저)
             return p;
         }
         BidTarget cur = mapper.selectLatestTarget(p.inst, it.getTargetNo().intValue());
@@ -309,6 +313,7 @@ public class TargetChangeService {
                 p.aim = mainTo ? cur.getAimRankCd() : null; p.aimEtc = mainTo ? cur.getAimRankEtc() : null;
                 p.tag = cur.getTagCd();   // 072 security 3 — 관심 행의 지금 구분을 요청 항목에 스냅샷(반영은 행의 구분을 그대로 잇는다 — write 는 p.tag 를 쓰지 않는다)
                 if (mainTo && p.toYear.intValue() == thisYear) p.warnCd = warnFor(p.inst, today, cur.getTagCd());
+                targets.requireNoGoalRequest(p.inst, p.subject, p.aim, requesterEmp);   // 140 C3'-2 — 금고별 목표 결재 하나(ADD 와 같은 자리)
                 return p;
             }
         }
@@ -368,8 +373,9 @@ public class TargetChangeService {
         List<Map<String, Object>> done = new ArrayList<Map<String, Object>>();
         int aims = 0;
         StringBuilder flips = new StringBuilder();   // 072 — 입찰↔수의계약 전>후 구분 코드(접근 이력용, 개인정보 아님)
+        Set<String> carried = new HashSet<String>();   // E8 — 한 요청에서 옮긴 관심 건(같은 건을 두 항목이 옮기지 않게)
         for (Planned p : plan.items) {
-            done.add(write(p, actor, ui, null, plan.requesterEmp)); if (p.aimEdit != null) aims++;
+            done.add(write(p, actor, ui, null, plan.requesterEmp, carried)); if (p.aimEdit != null) aims++;
             if (p.tagFlip != null) { if (flips.length() > 0) flips.append(','); flips.append(p.tagFlip); }
         }
         Map<String, Object> out = new LinkedHashMap<String, Object>();
@@ -389,7 +395,8 @@ public class TargetChangeService {
     @Transactional
     public Map<String, Object> applyAuto(Plan plan, Long reqId, SysUser me, Actor actor, BoardUiIds.Ui ui) {
         List<Map<String, Object>> done = new ArrayList<Map<String, Object>>();
-        for (Planned p : plan.items) done.add(write(p, actor, ui, reqId, plan.requesterEmp));
+        Set<String> carried = new HashSet<String>();   // E8
+        for (Planned p : plan.items) done.add(write(p, actor, ui, reqId, plan.requesterEmp, carried));
         recordAct(reqId, ACT_APPROVE, BASIS_DEMO_SKIP, me, actor, ui);
         Map<String, Object> out = new LinkedHashMap<String, Object>();
         out.put("applied", done.size());
@@ -433,8 +440,24 @@ public class TargetChangeService {
             catch (ApiException e) { throw withItem(e, x.getItemNo(), x.getInstitutionName()); }
         }
         checkSlots(plans, r.getReqId());   // NEXT 125 — 승인 때 키 재검사(자기 요청은 결재 중 칸에서 뺀다)
-        for (Planned p : plans) write(p, actor, ui, r.getReqId(), r.getRequesterEmpNo());
+        Set<String> carried = new HashSet<String>();   // E8
+        for (Planned p : plans) write(p, actor, ui, r.getReqId(), r.getRequesterEmpNo(), carried);
         return "목표 기관 변경 반영: " + plans.size() + "건";
+    }
+
+    /**
+     * E3 — 관심→목표 결재 중 그 ♥ 에 생긴 REV 가 관심 건 연결·비우기뿐이면 같은 기록으로 본다. 연결(BID_CASE_ID) 외 값이 하나라도 다르면 ITEM_CHANGED(S10: ownerName 포함).
+     * 호출 전에 requireFreshTargets 로 스냅샷이 최신임을 확인한다.
+     */
+    private boolean linkOnlySince(BidTargetReqItem x, BidTarget cur) {
+        if (!BidTargetRules.KIND_WATCH.equals(BidTargetRules.kindOf(cur)) || cur.getRevNo() <= x.getBaseRevNo().intValue()) return false;
+        BidTarget b = mapper.selectTargetRev(x.getInstitutionId(), x.getTargetNo().intValue(), x.getBaseRevNo().intValue());
+        return b != null && Objects.equals(b.getTargetYear(), cur.getTargetYear()) && Objects.equals(b.getTagCd(), cur.getTagCd())
+                && Objects.equals(b.getMemo(), cur.getMemo()) && Objects.equals(b.getOwnerEmpNo(), cur.getOwnerEmpNo())
+                && Objects.equals(b.getOwnerName(), cur.getOwnerName())
+                && Objects.equals(b.getAimRankCd(), cur.getAimRankCd()) && Objects.equals(b.getAimRankEtc(), cur.getAimRankEtc())
+                && Objects.equals(b.getBidSubjectCd(), cur.getBidSubjectCd()) && Objects.equals(b.getBidSubjectEtc(), cur.getBidSubjectEtc())
+                && Objects.equals(b.getWatchEmpNo(), cur.getWatchEmpNo());
     }
 
     private Planned replan(BidTargetReqItem x, LocalDate today, BankContractRules.CodeCheck codes, String requesterEmp) {
@@ -444,8 +467,11 @@ public class TargetChangeService {
         if (!OP_ADD.equals(p.op)) {
             BidTarget cur = x.getTargetNo() == null ? null : mapper.selectLatestTarget(p.inst, x.getTargetNo().intValue());
             if (cur != null) BidTargetService.requireWatchOwner(cur, requesterEmp);   // 061 중-1 — ITEM_CHANGED 의 latest 로 남의 관심 기록이 새지 않게 먼저
+            boolean watchToGoal = OP_TO_GOAL.equals(p.op) && BidTargetRules.KIND_WATCH.equals(x.getBaseKindCd());
+            if (watchToGoal) origins.requireFreshTargets(p.inst);   // S3 — 결재 중에도 ♥ 연결 REV 가 생길 수 있다(140 C3'), 이 트랜잭션 스냅샷이 낡았으면 409 RETRY
             if (cur == null || BidTargetService.ACTION_CANCEL.equals(cur.getActionCd()) || x.getBaseRevNo() == null
-                    || cur.getRevNo() != x.getBaseRevNo().intValue() || !BidTargetRules.kindOf(cur).equals(x.getBaseKindCd())) {
+                    || (cur.getRevNo() != x.getBaseRevNo().intValue() && !(watchToGoal && linkOnlySince(x, cur)))
+                    || !BidTargetRules.kindOf(cur).equals(x.getBaseKindCd())) {
                 throw BidTargetService.conflict("ITEM_CHANGED", CHANGED_MSG, cur);
             }
             p.cur = cur;
@@ -503,8 +529,17 @@ public class TargetChangeService {
     }
 
     /** 한 항목을 INST_BID_TARGET 한 행으로. 같은 요청에 같은 기관의 여러 ADD 가 있어도 항목마다 MAX+1 을 다시 읽어 번호가 겹치지 않는다. */
-    private Map<String, Object> write(Planned p, Actor actor, BoardUiIds.Ui ui, Long reqId, String watchOwner) {
+    private Map<String, Object> write(Planned p, Actor actor, BoardUiIds.Ui ui, Long reqId, String watchOwner, Set<String> carried) {
         BidTarget row;
+        // 140 C3'-2 — 요청자(바로 반영이면 본인)의 진행 중 관심 건만 이 목표 줄로. 남의 관심 건·결재자의 관심 건은 그대로(K1)
+        PrepOriginService.Carry carry = null;
+        if (BidTargetService.isGoalRequestOp(p.op)) {
+            carry = origins.carryFor(p.inst, watchOwner, OP_TO_GOAL.equals(p.op) ? p.cur : null, p.toYear, p.subject,
+                    LocalDate.parse(Times.todayKst()).getYear());
+            if (carry != null && !carried.add(carry.bid)) carry = null;   // E8 — 한 요청에서 같은 건을 두 항목이 옮기지 않게(앞 항목만)
+        }
+        boolean carryOk = carry != null && carry.ok();
+        if (carryOk && OP_ADD.equals(p.op) && carry.watch != null) targets.unlinkWatchRow(carry.watch, actor, ui);   // E7 — ♥ 는 남기고 연결만 비움
         // 같은 요청에 같은 기관의 여러 ADD 가 있어도 항목마다 MAX+1 을 다시 읽어 번호가 겹치지 않는다(앞 ADD 행이 먼저 INSERT 됨, 066)
         boolean fillCaseRank = OP_EDIT.equals(p.op) && targets.checkRankLock(p.cur, p.aim);   // 순위 잠금 재확인(같은 잠금 안 — 앞 판정과 같다). 미정→값이면 공고 순위도 채운다
         if (OP_ADD.equals(p.op)) {
@@ -514,7 +549,10 @@ public class TargetChangeService {
             row.setRevNo(1);
         } else {
             row = p.cur;
-            row.setRevNo(p.cur.getRevNo() + 1);
+            // P2-1 — 같은 요청의 앞 ADD 가 unlinkWatchRow 로 ♥ 에 새 REV 를 이미 썼을 수 있어, replan 때 잡은 cur 의 REV 가 아니라 기관 잠금 안 최신 REV 기준으로 +1(기본키 충돌 방지). 세 경로가 모두 이 write 를 쓴다
+            BidTarget latest = OP_TO_GOAL.equals(p.op) ? mapper.selectLatestTarget(p.inst, p.cur.getTargetNo()) : null;
+            int baseRev = latest != null && latest.getRevNo() > p.cur.getRevNo() ? latest.getRevNo() : p.cur.getRevNo();
+            row.setRevNo(baseRev + 1);
         }
         if (row.getTargetNo() > BidTargetService.NO_MAX || row.getRevNo() > BidTargetService.NO_MAX) {
             throw BidTargetService.conflict("LIMIT", BidTargetService.LIMIT_MSG, p.cur);
@@ -526,7 +564,7 @@ public class TargetChangeService {
             row.setAimRankCd(p.aim);
             row.setAimRankEtc(p.aimEtc);
             if (OP_ADD.equals(p.op)) {   // 새 건 — 대상·공고 연결(연결은 제안 확정 때 새 REV 로 적는다). 고치기는 건의 대상·연결을 그대로 이어간다
-                row.setBidSubjectCd(p.subject); row.setBidSubjectEtc(p.subjectEtc); row.setBidCaseId(null);
+                row.setBidSubjectCd(p.subject); row.setBidSubjectEtc(p.subjectEtc); row.setBidCaseId(carryOk ? carry.bid : null);
             }
             row.setWatchEmpNo(null);
         } else if (OP_CANCEL.equals(p.op)) {
@@ -539,10 +577,22 @@ public class TargetChangeService {
         } else {
             row.setActionCd(BidTargetService.ACTION_MOVE); row.setKindCd(BidTargetRules.KIND_GOAL); row.setTargetYear(p.toYear);
             row.setWatchEmpNo(null);   // 관심→목표 = 팀 목표
-            row.setBidSubjectCd(p.subject); row.setBidSubjectEtc(p.subjectEtc); row.setAimRankCd(p.aim); row.setAimRankEtc(p.aimEtc); row.setBidCaseId(null);
+            row.setBidSubjectCd(p.subject); row.setBidSubjectEtc(p.subjectEtc); row.setAimRankCd(p.aim); row.setAimRankEtc(p.aimEtc); row.setBidCaseId(carryOk ? carry.bid : null);
         }
         Map<String, Object> out = targets.insert(row, actor, ui, reqId);
         if (fillCaseRank) mapper.updateCaseRankIfNull(p.cur.getBidCaseId(), p.aim);
+        if (carry != null) {
+            if (carryOk) {
+                if (p.aim != null) mapper.updateCaseRankIfNull(carry.bid, p.aim);
+                origins.promote(carry.bid, reqId, actor, ui);   // 같은 트랜잭션 — 실패하면 반영 전체가 되돌아간다
+            } else if (origins.keep(carry, OP_TO_GOAL.equals(p.op), actor, ui)) {   // true = ♥ 자체가 목표로 옮겨져 사라졌다(TO_GOAL)
+                if (!targets.rewatchFor(p.inst, watchOwner, carry.bid, actor, ui)) {
+                    origins.recordKeep(carry.bid, PrepOriginService.KEEP_NOHEART, actor, ui);   // S7 — 요청자의 목표→관심 결재 진행 중이라 새 ♥ 를 만들지 않음
+                }
+            }
+            origins.notifyOwner(watchOwner, actor.getEmpNo(), carry.bid, carry.keep);
+            out.put("watch_prep", carryOk ? "CARRIED" : "KEPT");   // 건 번호 없음
+        }
         return out;
     }
 
@@ -560,9 +610,14 @@ public class TargetChangeService {
         mapper.insertReqAct(a);
     }
 
-    /** 결재 카드 — 기관·동작·이전→이후. 사번은 넣지 않는다. */
-    public List<Map<String, Object>> itemsOf(Long reqId) {
+    /**
+     * 결재 카드 — 기관·동작·이전→이후. 사번은 넣지 않는다.
+     * 140 C3'-2 K9(A4) — watch_prep·watch_prep_reason 키는 늘 두고, showCarry(조회자 = 요청자 && PENDING)일 때만 값(CARRIED|KEPT, 못 옮기는 이유 코드). 아니면 null.
+     * 호출처가 showCarry 를 반드시 넘긴다(기본값으로 관심 건 정보가 새지 않게 인자 하나짜리는 없다). 값은 읽기 전용 미리보기 — 승인 때 다시 판정한다.
+     */
+    public List<Map<String, Object>> itemsOf(Long reqId, boolean showCarry) {
         List<Map<String, Object>> out = new ArrayList<Map<String, Object>>();
+        int thisYear = LocalDate.parse(Times.todayKst()).getYear();
         for (BidTargetReqItem x : mapper.selectReqItems(reqId)) {
             Map<String, Object> m = new LinkedHashMap<String, Object>();
             m.put("item_no", x.getItemNo());
@@ -602,6 +657,10 @@ public class TargetChangeService {
             m.put("owner_name", x.getOwnerName());
             m.put("cancel_reason_name", BidTargetRules.CANCEL_ETC.equals(x.getCancelReasonCd()) ? x.getCancelReasonEtc() : x.getCancelReasonName());
             m.put("warn_cd", x.getWarnCd());
+            String[] pv = showCarry && BidTargetService.isGoalRequestOp(x.getOpCd())
+                    ? origins.preview(x.getInstitutionId(), x.getRequesterEmpNo(), x.getToYear(), subj, thisYear) : null;
+            m.put("watch_prep", pv == null ? null : pv[0]);          // CARRIED | KEPT | null(옮길 관심 건 없음·보이지 않는 조회자)
+            m.put("watch_prep_reason", pv == null ? null : pv[1]);   // KEPT 일 때 WATCH_KEEP_* 코드(건 번호 없음)
             out.add(m);
         }
         return out;
