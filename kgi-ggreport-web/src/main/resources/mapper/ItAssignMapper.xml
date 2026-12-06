@@ -120,7 +120,7 @@
        AND p.REV_NO = (SELECT MAX(x.REV_NO) FROM BID_PREP_PLAN x WHERE x.BID_CASE_ID = p.BID_CASE_ID AND x.STEP_CD = p.STEP_CD)
   </select>
 
-  <select id="countDesignFinal"resultType="int" flushCache="true">
+  <select id="countDesignFinal" resultType="int" flushCache="true">
     SELECT COUNT(*) FROM TASKS
      WHERE BID_CASE_ID = #{bidCaseId} AND TEAM = #{team} AND STATUS = #{status}
   </select>
