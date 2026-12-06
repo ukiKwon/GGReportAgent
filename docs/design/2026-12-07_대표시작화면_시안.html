@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시안 · 대표 시작화면 — 기관별 진행·일정표·첫 진입 팝업·기관 상세(보기만) (2026-12-07)</title>
+<style>
+:root{--bg:#d9dee5;--panel:#fff;--panel2:#f6f7f9;--line:#9aa3ad;--line-strong:#4f5963;--fg:#1e2124;--muted:#464c53;
+ --red:#bd2c0f;--accent-color:#0b50d0;--bk-kb-edge:#545045;--ld-head:#eef1f5;--r:4px;--r-sm:2px;--r-lg:6px;
+ --mono:"KB Text",Consolas,"Malgun Gothic",monospace;--font-text:"KB Text","Malgun Gothic","Segoe UI",sans-serif;
+ --font-display:"KB Display","KB Text","Malgun Gothic","Segoe UI",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--font-text)}
+.wrap{max-width:1320px;margin:0 auto;padding:20px 20px 56px}
+h1{margin:0 0 6px;font:700 20px var(--font-display);letter-spacing:-.01em}
+.lead{margin:0;max-width:80ch}
+.pick{margin:12px 0 0;padding:10px 14px;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);max-width:100ch}
+.pick p{margin:0}.pick p+p{margin-top:4px}
+.scene{margin-top:28px}
+.scene>h2{margin:0 0 4px;font:700 16px var(--font-display);letter-spacing:-.01em}
+.scene>.sub{margin:0 0 10px;font-size:14px;color:var(--muted);max-width:90ch}
+.hscroll{overflow-x:auto;padding-bottom:4px}
+.trio{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.col>h3{margin:0 0 6px;font-size:14px;font-weight:700}
+.col>h3 span{font-weight:400;color:var(--muted)}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.g{width:12px;height:12px;flex:none;vertical-align:-1px}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent-color);outline-offset:2px}
+.btn{min-height:28px;padding:2px 10px;font-size:14px;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r);cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--panel2);border-color:var(--fg)}
+.btn[aria-expanded=true]{background:var(--panel2);border-color:var(--fg);font-weight:700}
+.ro{display:inline-flex;align-items:center;height:22px;padding:0 6px;font-size:13px;color:var(--muted);border:1px solid var(--muted);border-radius:var(--r);white-space:nowrap}
+
+/* 판(패널) */
+.pane{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);overflow:hidden}
+.ph{min-height:40px;display:flex;align-items:center;gap:8px;padding:0 14px;background:var(--ld-head);border-bottom:1px solid var(--line)}
+.ph h3{margin:0;font:700 16px var(--font-display);letter-spacing:-.01em;white-space:nowrap}
+.ph .n{font:400 14px var(--mono)}
+.ph .r{margin-left:auto;display:flex;gap:6px;align-items:center}
+.ph .note{font-size:14px;color:var(--muted);white-space:nowrap}
+
+/* 1280 틀 */
+.frame{width:1280px;display:grid;grid-template-columns:248px minmax(0,1fr);grid-template-rows:40px auto;border:1px solid var(--line-strong);border-radius:var(--r-lg);overflow:hidden;background:var(--bg)}
+.hdr{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:0 16px;background:var(--bk-kb-edge);color:var(--panel)}
+.hdr .app{font:700 16px var(--font-display)}
+.hdr .me{margin-left:auto;font-size:14px}
+.menu{background:var(--panel2);border-right:1px solid var(--line);padding:8px 0}
+.menu a{display:block;height:36px;line-height:36px;padding:0 16px;text-decoration:none;font-size:15px;color:var(--fg)}
+.menu a[aria-current=page]{background:var(--panel);font-weight:700}
+.home{padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.home-top{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+.home-top h2{margin:0;font:700 20px var(--font-display);letter-spacing:-.01em}
+.home-top .meta{font-size:14px;color:var(--muted)}
+.home-top .meta b{font:400 14px var(--mono);color:var(--fg)}
+.home-top .btn{margin-left:auto}
+
+/* 요약 숫자 — 카드 4장 대신 한 줄 */
+.sum{display:flex;flex-wrap:wrap;margin:0;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg)}
+.sum div{display:flex;align-items:baseline;gap:8px;padding:8px 16px;border-right:1px solid var(--line)}
+.sum div:last-child{border-right:0}
+.sum dt{font-size:14px;color:var(--muted)}
+.sum dd{margin:0;font:700 20px var(--mono)}
+.sum dd small{font:400 14px var(--font-text);color:var(--muted);margin-left:2px}
+
+/* 기관별 표 */
+.tscroll{overflow-x:auto}
+.mx{width:100%;min-width:760px;border-collapse:collapse;font-size:14px}
+.mx th,.mx td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle;white-space:nowrap}
+.mx thead th{background:var(--panel2);border-bottom:1px solid var(--line-strong);font-weight:700;line-height:18px}
+.mx tbody th{font-weight:400}
+.orgbtn{all:unset;cursor:pointer;font-weight:700;font-size:15px;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px;border-radius:var(--r-sm)}
+.orgbtn:hover{text-decoration-color:var(--fg)}
+.orgbtn:focus-visible{outline:2px solid var(--accent-color);outline-offset:2px}
+.who{display:block;font-size:13px;color:var(--muted);line-height:18px}
+.bar{display:inline-block;width:80px;height:8px;background:var(--panel2);border:1px solid var(--line-strong);border-radius:var(--r-sm);overflow:hidden;vertical-align:middle;margin-right:6px}
+.bar i{display:block;height:100%;background:var(--muted)}
+.pct{font:700 14px var(--mono)}
+.frac{font:400 13px var(--mono);color:var(--muted);margin-left:4px}
+.nx b{display:block;font-size:14px;line-height:18px}
+.dt{font:400 14px var(--mono)}
+.dn{font:700 13px var(--mono);margin-left:6px}
+.dn.over{color:var(--fg)}
+.dn.soon{color:var(--red)}
+.duebox{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 6px;border:1px dashed var(--line-strong);border-radius:var(--r)}
+.duebox.done{border-color:var(--line);color:var(--muted);background:var(--panel2)}
+.tbd{display:inline-flex;align-items:center;height:22px;padding:0 6px;font-size:14px;color:var(--muted);border:1px dashed var(--muted);border-radius:var(--r)}
+.na{color:var(--muted)}
+tr.end td,tr.end th{color:var(--muted);background:var(--panel2)}
+tr.end .orgbtn{color:var(--fg)}
+.mxnote{margin:0;padding:6px 14px 8px;font-size:14px;color:var(--muted)}
+
+/* 상태 칩 — 색만으로 구분하지 않음(아이콘+글) */
+.chip{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 6px;font-size:13px;font-weight:700;border:1px solid var(--line-strong);border-radius:var(--r);white-space:nowrap}
+.chip.over{background:var(--fg);border-color:var(--fg);color:var(--panel)}
+.chip.soon{color:var(--red);border-color:var(--red);background:color-mix(in srgb,var(--red) 8%,var(--panel))}
+.chip.run{font-weight:400}
+.chip.end{font-weight:400;color:var(--muted);border-color:var(--line);background:var(--panel2)}
+
+/* 달력 */
+.calbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--ld-head)}
+.calbar h3{margin:0 8px 0 0;font:700 16px var(--font-display);letter-spacing:-.01em;min-width:9em}
+.key{margin-left:auto;display:flex;flex-wrap:wrap;gap:12px;font-size:14px;color:var(--muted);align-items:center}
+.key span{display:inline-flex;align-items:center;gap:4px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--fg);flex:none}
+.dot.due{background:transparent;border:1.5px dashed var(--fg);width:10px;height:10px}
+.cal{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px}
+.cal th{height:32px;background:var(--panel2);border-bottom:1px solid var(--line-strong);font-weight:700}
+.cal td{vertical-align:top;height:96px;padding:4px 4px 6px;border:1px solid var(--line)}
+.cal.short td{height:84px}
+.cal tr td:first-child{border-left:0}.cal tr td:last-child{border-right:0}
+.cal td.out{background:var(--panel2)}
+.cal td.out .day,.cal td.past .day{color:var(--muted)}
+.cal td.today{box-shadow:inset 0 4px 0 var(--fg)}
+.day{display:flex;align-items:baseline;gap:6px;padding:0 2px;font:400 14px/20px var(--mono)}
+.day .tag{font:700 13px var(--font-text)}
+.day .hol{font:400 13px var(--font-text);color:var(--muted)}
+.cal ul{list-style:none;margin:0;padding:0}
+.ev{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:6px;width:100%;margin-top:3px;padding:1px 4px;min-height:24px;border:1px solid transparent;border-radius:var(--r);cursor:pointer;line-height:20px;font-size:13px}
+.ev .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ev .t b{font-weight:700}
+.ev:hover{border-color:var(--line-strong);background:var(--panel)}
+.ev:focus-visible{outline:2px solid var(--accent-color);outline-offset:0}
+.ev.due{border:1px dashed var(--line-strong)}
+.ev.done{color:var(--muted);background:var(--panel2)}
+.ev.done .dot{background:var(--line)}
+.ev.done.due{border-color:var(--line)}
+.ev.done .dot.due{background:transparent;border-color:var(--line)}
+.ev.over{font-weight:700}
+.calfoot{margin:0;padding:6px 14px 8px;font-size:14px;color:var(--muted)}
+
+/* 팝업·창 */
+.pop{width:720px;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);overflow:hidden}
+.pop.wide{width:860px}
+.pop .ph{justify-content:flex-start}
+.pop .body{padding:12px 14px}
+.pop .body p{margin:0 0 8px;font-size:14px}
+.pop .foot{display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
+.pop .foot .sp{margin-left:auto}
+dialog.dlg{padding:0;border:1px solid var(--line-strong);border-radius:var(--r-lg);width:min(560px,calc(100vw - 32px));color:var(--fg)}
+dialog.dlg::backdrop{background:color-mix(in srgb,var(--fg) 45%,transparent)}
+.det{width:520px}
+.det dl{display:grid;grid-template-columns:92px minmax(0,1fr);gap:6px 12px;margin:0 0 12px;font-size:14px}
+.det dt{color:var(--muted)}
+.det dd{margin:0}
+.det table{width:100%;border-collapse:collapse;font-size:14px}
+.det th,.det td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+.det thead th{background:var(--panel2);border-bottom:1px solid var(--line-strong)}
+.det tbody th{font-weight:400}
+.det tr.done td,.det tr.done th{color:var(--muted)}
+.det .rnote{margin:12px 0 0;font-size:14px;color:var(--muted)}
+
+/* 400px */
+.mob{width:400px;border:1px solid var(--line-strong);border-radius:var(--r-lg);overflow:hidden;background:var(--bg)}
+.mob .hdr{height:44px;gap:8px}
+.mob .hdr .app{font-size:15px}
+.mob .hdr .me{font-size:13px}
+.mob .home{padding:12px}
+.mob .home-top h2{font-size:18px}
+.mob .home-top .btn{margin-left:0;min-height:40px;width:100%}
+.mob .sum div{flex:1 1 50%;border-right:0;border-bottom:1px solid var(--line);padding:6px 12px}
+.mob .sum dd{font-size:18px}
+.mob .btn{min-height:40px}
+
+/* 상태 3가지 */
+.state{padding:10px 14px;font-size:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.state .btn{margin-left:auto}
+.state.err{color:var(--fg)}
+.state.err b{color:var(--red)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;padding:10px 14px;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);max-width:120ch}
+.legend div{display:flex;align-items:center;gap:8px;font-size:14px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="tri" viewBox="0 0 12 12"><path d="M6 2 11 10.5H1Z" fill="currentColor"/></symbol>
+ <symbol id="clk" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6 3.4V6l1.8 1.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+ <symbol id="chk" viewBox="0 0 12 12"><path d="M2.5 6.4 5 8.8 9.6 3.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+<div class="wrap">
+<h1>대표 시작화면 시안</h1>
+<p class="lead">대표(직위가 '대표'인 계정)는 별도 메뉴 없이 시작화면에서 기관별 진행과 주요 일정을 봅니다. 보기만 하고 쓰기 단추는 없습니다. 목표 기관만 셉니다(관심 기관은 넣지 않습니다). 기관·사람·날짜는 모두 가상입니다(오늘 = 2026-12-07 월).</p>
+<div class="pick">
+ <p><b>골라 주실 것</b> — 첫 진입 팝업: 안 A(이번 주·다음 주 2주 + [오늘 그만 보기], 권장) 또는 안 B(한 달 전체 + [닫기]만). 3절.</p>
+ <p><b>확인해 주실 것</b> — 상태 칩 이름 '날짜 지남·7일 안·진행 중·끝남'이 맞는지, 표에서 끝난 기관을 맨 아래에 회색으로 남기는 것이 맞는지.</p>
+ <p>기관 이름이나 달력의 일정을 누르면 기관 상세(보기만) 창이 열립니다.</p>
+</div>
+
+<section class="scene" aria-labelledby="s0">
+ <h2 id="s0">0. 표시 견본 — 색만으로 구분하지 않습니다</h2>
+ <div class="legend">
+  <div><span class="chip over"><svg class="g" aria-hidden="true"><use href="#clk"/></svg>날짜 지남</span>잡힌 일정 날짜가 지났는데 아직 마침이 아님</div>
+  <div><span class="chip soon"><svg class="g" aria-hidden="true"><use href="#tri"/></svg>7일 안</span>다음 일정이 7일 안</div>
+  <div><span class="chip run">진행 중</span>그 밖</div>
+  <div><span class="chip end"><svg class="g" aria-hidden="true"><use href="#chk"/></svg>끝남</span>협약식까지 마침</div>
+  <div><span class="duebox"><span class="dt">12-21</span></span>제출 마감(점선, 회의 아님)</div>
+  <div><span class="dot" aria-hidden="true"></span>회의·PT·협약식 <span class="dot due" aria-hidden="true"></span>제출 마감</div>
+ </div>
+</section>
+
+<section class="scene" aria-labelledby="s1">
+ <h2 id="s1">1. 대표 시작화면 전체(1280px)</h2>
+ <p class="sub">[일정표 보기]를 누르면 표 위에 월 달력이 펼쳐집니다. 다시 누르면 접힙니다. 표는 '날짜 지남' → 가까운 일정 순, 끝난 기관은 맨 아래입니다.</p>
+ <div class="hscroll">
+ <div class="frame">
+  <div class="hdr"><span class="app">금고 입찰 현황</span><span class="me">기관영업그룹 김대표</span></div>
+  <nav class="menu" aria-label="업무 메뉴"><a href="#s1" aria-current="page">시작화면</a><a href="#s1">입찰 현황판</a><a href="#s1">제안 준비 현황</a><a href="#s1">협약 성과 관리</a></nav>
+  <main class="home">
+   <div class="home-top"><h2>기관별 진행과 주요 일정</h2><span class="ro">보기만</span><span class="meta">기준 <b>2026-12-07 (월) 09:00</b></span>
+    <button class="btn" type="button" id="calToggle" aria-expanded="false" aria-controls="calA">일정표 보기</button></div>
+   <dl class="sum" id="sumA"></dl>
+   <section class="pane" id="calA" hidden aria-labelledby="calA-h"></section>
+   <section class="pane" aria-labelledby="tA">
+    <div class="ph"><h3 id="tA">기관별 진행</h3><span class="n" id="cntA"></span><span class="r"><span class="note">날짜 지남 먼저, 가까운 일정 순</span></span></div>
+    <div class="tscroll"><table class="mx"><caption class="sr-only">기관별 단계, 진행률, 다음 주요 일정, 제출 마감, 상태. 날짜 지남 먼저, 가까운 일정 순, 끝난 기관은 맨 아래</caption>
+     <thead><tr><th scope="col">기관</th><th scope="col">단계</th><th scope="col">진행</th><th scope="col">다음 주요 일정</th><th scope="col">제출 마감</th><th scope="col">상태</th></tr></thead>
+     <tbody id="bodyA"></tbody></table></div>
+    <p class="mxnote">진행 = 마친 단계 ÷ 해당 단계('해당 없음' 제외). 목표 기관만 셉니다. 관심 기관은 넣지 않습니다.</p>
+   </section>
+  </main>
+ </div>
+ </div>
+</section>
+
+<section class="scene" aria-labelledby="s2">
+ <h2 id="s2">2. 일정표(월 달력) — 보기만</h2>
+ <p class="sub">이전 달·다음 달로 넘겨 볼 수 있습니다. 끝난 일정은 회색 바탕에 ✓, 날짜가 지났는데 마침이 아닌 일정은 굵게 남습니다. 일정을 누르면 그 기관 상세가 보기만으로 열립니다.</p>
+ <section class="pane" id="calB" style="max-width:1032px" aria-labelledby="calB-h"></section>
+</section>
+
+<section class="scene" aria-labelledby="s3">
+ <h2 id="s3">3. 대표 첫 진입 팝업 — 입찰공고 팝업 자리에 일정표</h2>
+ <p class="sub">대표가 그날 처음 들어올 때 한 번 뜹니다. 아래는 팝업 안쪽 모양만 그렸습니다(실제로는 화면 가운데 창, Esc로 닫힘, 닫으면 시작화면으로 포커스가 돌아감).</p>
+ <div class="trio">
+  <div class="col"><h3>안 A <span>— 이번 주·다음 주 2주, [오늘 그만 보기] (권장: 지금 입찰공고 팝업과 같은 방식)</span></h3>
+   <div class="pop">
+    <div class="ph"><h3 id="popA-h">이번 주와 다음 주 일정</h3><span class="ro">보기만</span><span class="r"><span class="note">12-06 ~ 12-19</span></span></div>
+    <div id="popA"></div>
+    <div class="foot"><span class="note" style="font-size:14px;color:var(--muted)" id="popA-n"></span><button class="btn sp" type="button">일정표 보기</button><button class="btn" type="button">오늘 그만 보기</button><button class="btn" type="button">닫기</button></div>
+   </div></div>
+  <div class="col"><h3>안 B <span>— 한 달 전체, [닫기]만 (들어올 때마다 뜸)</span></h3>
+   <div class="pop wide">
+    <div class="ph"><h3>2026년 12월 일정</h3><span class="ro">보기만</span></div>
+    <div id="popB"></div>
+    <div class="foot"><button class="btn sp" type="button">닫기</button></div>
+   </div></div>
+ </div>
+</section>
+
+<section class="scene" aria-labelledby="s4">
+ <h2 id="s4">4. 기관 상세 — 보기만 창</h2>
+ <p class="sub">표의 기관 이름이나 달력의 일정을 누르면 이 창이 뜹니다. 쓰기 단추는 없고 [닫기]만 있습니다. 아래는 가나군을 연 모양입니다.</p>
+ <div class="pop det" id="detStatic"></div>
+</section>
+
+<section class="scene" aria-labelledby="s5">
+ <h2 id="s5">5. 폭 400px(휴대폰) — 표는 가로 스크롤 안</h2>
+ <p class="sub">왼쪽 메뉴는 접히고(이번 시안 범위 밖), 요약 숫자는 두 줄, 표는 좌우로 밀어서 봅니다. 표 영역은 Tab으로 들어가 화살표로 밀 수 있습니다.</p>
+ <div class="mob">
+  <div class="hdr"><span class="app">금고 입찰 현황</span><span class="me">기관영업그룹 김대표</span></div>
+  <div class="home">
+   <div class="home-top"><h2>기관별 진행과 주요 일정</h2><span class="ro">보기만</span><button class="btn" type="button" aria-expanded="false">일정표 보기</button></div>
+   <dl class="sum" id="sumM"></dl>
+   <section class="pane" aria-labelledby="tM">
+    <div class="ph"><h3 id="tM">기관별 진행</h3><span class="n" id="cntM"></span></div>
+    <div class="tscroll" role="region" aria-label="기관별 진행 표, 좌우로 밀어서 보기" tabindex="0"><table class="mx"><caption class="sr-only">기관별 단계, 진행률, 다음 주요 일정, 제출 마감, 상태</caption>
+     <thead><tr><th scope="col">기관</th><th scope="col">단계</th><th scope="col">진행</th><th scope="col">다음 주요 일정</th><th scope="col">제출 마감</th><th scope="col">상태</th></tr></thead>
+     <tbody id="bodyM"></tbody></table></div>
+   </section>
+  </div>
+ </div>
+</section>
+
+<section class="scene" aria-labelledby="s6">
+ <h2 id="s6">6. 표의 상태 3가지</h2>
+ <p class="sub">표와 달력이 같은 문장을 씁니다(달력은 '기관별 진행' 대신 '일정').</p>
+ <div style="display:flex;flex-direction:column;gap:12px;max-width:760px">
+  <section class="pane" aria-labelledby="st1"><div class="ph"><h3 id="st1">기관별 진행</h3><span class="n">0곳</span></div>
+   <p class="state">아직 준비 중인 목표 기관이 없습니다. 담당 영업이 입찰 준비를 시작하면 여기에 보입니다.</p></section>
+  <section class="pane" aria-labelledby="st2" aria-busy="true"><div class="ph"><h3 id="st2">기관별 진행</h3></div>
+   <p class="state" role="status">기관별 진행을 불러오는 중입니다.</p></section>
+  <section class="pane" aria-labelledby="st3"><div class="ph"><h3 id="st3">기관별 진행</h3></div>
+   <p class="state err" role="alert"><b>불러오지 못했습니다.</b> 서버 연결이 끊겼습니다. 잠시 뒤 다시 불러오고, 계속되면 시스템 담당자에게 알려 주세요.<button class="btn" type="button">다시 불러오기</button></p></section>
+ </div>
+</section>
+</div>
+
+<dialog class="dlg" id="dlg" aria-labelledby="dlg-h"></dialog>
+
+<script>
+(function(){
+var TODAY=new Date(2026,11,7);
+var WD=['일','월','화','수','목','금','토'];
+var TYPES=[['price','가격결정위원회'],['fund','출연금심의위원회'],['board','이사회'],['due','제출 마감'],['pt','PT'],['sign','협약식']];
+var HOL={'2026-12-25':'성탄절','2027-01-01':'신정'};
+// [날짜, 마침여부] / null = 미정 / 'na' = 해당 없음
+var ORGS=[
+ {id:'gana',nm:'가나군',who:'지자체팀 홍길동',stage:'9 제안서',done:11,total:18,ev:{price:['2026-11-24',1],fund:['2026-12-03',1],board:['2026-12-15',0],due:['2026-12-21',0],pt:['2026-12-28',0],sign:null}},
+ {id:'haga',nm:'하가대학교',who:'공공기관팀 정우성',stage:'11 PT 준비',done:12,total:16,ev:{price:['2026-11-20',1],fund:'na',board:['2026-11-27',1],due:['2026-12-04',1],pt:['2026-12-09',0],sign:['2026-12-24',0]}},
+ {id:'dara',nm:'다라시',who:'지자체팀 김영희',stage:'10 제출서류',done:14,total:19,ev:{price:['2026-11-17',1],fund:['2026-11-20',1],board:['2026-11-25',1],due:['2026-12-08',0],pt:['2026-12-16',0],sign:['2026-12-30',0]}},
+ {id:'maba',nm:'마바구',who:'지자체팀 이철수',stage:'5 가격결정위원회',done:8,total:19,ev:{price:['2026-12-03',0],fund:null,board:['2026-12-10',0],due:['2026-12-23',0],pt:['2027-01-06',0],sign:null}},
+ {id:'tapa',nm:'타파군',who:'지자체팀 최수진',stage:'6 출연금심의위원회',done:10,total:17,ev:{price:['2026-11-30',1],fund:['2026-12-11',0],board:['2026-12-17',0],due:['2026-12-29',0],pt:['2027-01-12',0],sign:null}},
+ {id:'nada',nm:'나다교육청',who:'공공기관팀 한지민',stage:'7 이사회',done:9,total:18,ev:{price:['2026-11-27',1],fund:'na',board:['2026-12-18',0],due:['2026-12-24',0],pt:['2026-12-30',0],sign:null}},
+ {id:'kata',nm:'카타시',who:'지자체팀 홍길동',stage:'4 수익성분석',done:5,total:19,ev:{price:['2026-12-02',0],fund:null,board:null,due:null,pt:null,sign:null}},
+ {id:'jacha',nm:'자차군',who:'지자체팀 박민수',stage:'3 기관 정보 분석',done:3,total:19,ev:{price:null,fund:null,board:null,due:['2027-01-12',0],pt:null,sign:null}},
+ {id:'paha',nm:'파하군',who:'지자체팀 김영희',stage:'협약 체결 마침',done:19,total:19,ev:{price:['2026-10-20',1],fund:['2026-10-27',1],board:['2026-11-05',1],due:['2026-11-13',1],pt:['2026-11-20',1],sign:['2026-12-02',1]}},
+ {id:'geo',nm:'거너대학교',who:'공공기관팀 정우성',stage:'협약 체결 마침',done:16,total:16,ev:{price:['2026-10-22',1],fund:'na',board:['2026-10-30',1],due:['2026-11-10',1],pt:['2026-11-18',1],sign:['2026-11-30',1]}}
+];
+function P(s){var a=s.split('-');return new Date(+a[0],a[1]-1,+a[2]);}
+function key(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function md(d){return String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function full(d){return md(d)+' ('+WD[d.getDay()]+')';}
+function spoken(d){return (d.getMonth()+1)+'월 '+d.getDate()+'일 '+WD[d.getDay()]+'요일';}
+function diff(d){return Math.round((d-TODAY)/864e5);}
+function dn(n){return n===0?'오늘':(n>0?'D-'+n:'D+'+(-n));}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function evs(o){var r=[];TYPES.forEach(function(t){var v=o.ev[t[0]];if(v&&v!=='na')r.push({org:o,type:t[0],label:t[1],d:P(v[0]),done:!!v[1]});});return r;}
+function state(o){
+ var e=evs(o),open=e.filter(function(x){return!x.done;});
+ if(o.done===o.total&&!open.length)return'end';
+ if(open.some(function(x){return x.d<TODAY;}))return'over';
+ var n=nextEv(o);if(n&&diff(n.d)<=7)return'soon';return'run';}
+function nextEv(o){var open=evs(o).filter(function(x){return!x.done;}).sort(function(a,b){return a.d-b.d;});return open[0]||null;}
+var CHIP={over:['over','#clk','날짜 지남'],soon:['soon','#tri','7일 안'],run:['run','','진행 중'],end:['end','#chk','끝남']};
+function chip(s){var c=CHIP[s];return'<span class="chip '+c[0]+'">'+(c[1]?'<svg class="g" aria-hidden="true"><use href="'+c[1]+'"/></svg>':'')+c[2]+'</span>';}
+var RANK={over:0,soon:1,run:1,end:3};
+var SORTED=ORGS.slice().sort(function(a,b){
+ var ra=RANK[state(a)],rb=RANK[state(b)];if(ra!==rb)return ra-rb;
+ var na=nextEv(a),nb=nextEv(b);if(!na&&!nb)return 0;if(!na)return 1;if(!nb)return-1;return na.d-nb.d;});
+
+function rowHTML(o){
+ var s=state(o),n=nextEv(o),dv=o.ev.due,pct=Math.round(o.done/o.total*100);
+ var nx=n?'<b>'+n.label+'</b><span class="dt">'+full(n.d)+'</span><span class="dn '+(s==='over'?'over':(diff(n.d)<=7?'soon':''))+'">'+dn(diff(n.d))+'</span>'
+   :(s==='end'?'<span class="na">없음</span>':'<span class="tbd">미정</span>');
+ var due;
+ if(dv==='na')due='<span class="na">해당 없음</span>';
+ else if(!dv)due='<span class="tbd">미정</span>';
+ else{var d=P(dv[0]);due=dv[1]?'<span class="duebox done"><svg class="g" aria-hidden="true"><use href="#chk"/></svg><span class="dt">'+md(d)+'</span><span class="sr-only"> 마침</span></span>'
+   :'<span class="duebox"><span class="dt">'+full(d)+'</span><span class="dn '+(diff(d)<=7?'soon':'')+'">'+dn(diff(d))+'</span></span>';}
+ return'<tr class="'+(s==='end'?'end':'')+'"><th scope="row"><button type="button" class="orgbtn" data-id="'+o.id+'" aria-haspopup="dialog">'+esc(o.nm)+'</button><span class="who">'+esc(o.who)+'</span></th>'
+  +'<td>'+esc(o.stage)+'</td>'
+  +'<td><span class="bar" aria-hidden="true"><i style="width:'+pct+'%"></i></span><span class="pct">'+pct+'%</span><span class="frac">'+o.done+'/'+o.total+'</span></td>'
+  +'<td class="nx">'+nx+'</td><td>'+due+'</td><td>'+chip(s)+'</td></tr>';}
+function sumHTML(){
+ var run=ORGS.filter(function(o){return state(o)!=='end';}).length,end=ORGS.length-run,soon=0,over=0;
+ ORGS.forEach(function(o){evs(o).forEach(function(e){if(e.done)return;var k=diff(e.d);if(k<0)over++;else if(k<=7)soon++;});});
+ return'<div><dt>준비 중 기관</dt><dd>'+run+'<small>곳</small></dd></div><div><dt>7일 안 일정</dt><dd>'+soon+'<small>건</small></dd></div><div><dt>날짜 지난 일정</dt><dd>'+over+'<small>건</small></dd></div><div><dt>끝난 기관</dt><dd>'+end+'<small>곳</small></dd></div>';}
+['A','M'].forEach(function(k){
+ document.getElementById('body'+k).innerHTML=SORTED.map(rowHTML).join('');
+ document.getElementById('sum'+k).innerHTML=sumHTML();
+ document.getElementById('cnt'+k).textContent=ORGS.length+'곳';});
+
+// 달력 칸
+var ALL=[];ORGS.forEach(function(o){ALL=ALL.concat(evs(o));});
+function gridHTML(start,weeks,month,cls){
+ var h='<table class="cal '+(cls||'')+'"><thead><tr>'+WD.map(function(w){return'<th scope="col" abbr="'+w+'요일">'+w+'</th>';}).join('')+'</tr></thead><tbody>';
+ var d=new Date(start);
+ for(var w=0;w<weeks;w++){h+='<tr>';
+  for(var i=0;i<7;i++){
+   var k=key(d),out=month!=null&&d.getMonth()!==month,isT=k===key(TODAY),past=d<TODAY;
+   var list=ALL.filter(function(e){return key(e.d)===k;});
+   var lab=(out||month==null&&d.getDate()===1)?(d.getMonth()+1)+'/'+d.getDate():d.getDate();
+   h+='<td class="'+(out?'out ':'')+(isT?'today ':'')+(past&&!isT?'past':'')+'"'+(isT?' aria-current="date"':'')+'><div class="day"><span class="sr-only">'+spoken(d)+(isT?', 오늘':'')+(list.length?', 일정 '+list.length+'건':'')+'</span><span aria-hidden="true">'+lab+'</span>'+(isT?'<span class="tag" aria-hidden="true">오늘</span>':'')+(HOL[k]?'<span class="hol">'+HOL[k]+'</span>':'')+'</div>';
+   if(list.length){h+='<ul>'+list.map(function(e){
+     var over=!e.done&&e.d<TODAY,c='ev'+(e.type==='due'?' due':'')+(e.done?' done':'')+(over?' over':'');
+     var st=e.done?', 마침':(over?', 날짜 지남':'');
+     return'<li><button type="button" class="'+c+'" data-id="'+e.org.id+'" aria-haspopup="dialog" aria-label="'+esc(e.org.nm)+' '+e.label+st+', 기관 상세 보기"><span class="dot'+(e.type==='due'?' due':'')+'" aria-hidden="true"></span>'
+      +(e.done?'<svg class="g" aria-hidden="true"><use href="#chk"/></svg>':(over?'<svg class="g" aria-hidden="true"><use href="#clk"/></svg>':''))
+      +'<span class="t" aria-hidden="true"><b>'+esc(e.org.nm)+'</b> '+e.label+'</span></button></li>';}).join('')+'</ul>';}
+   h+='</td>';d.setDate(d.getDate()+1);}
+  h+='</tr>';}
+ return h+'</tbody></table>';}
+function monthStart(y,m){var f=new Date(y,m,1);f.setDate(1-f.getDay());return f;}
+function weeksIn(y,m){var f=new Date(y,m,1),days=new Date(y,m+1,0).getDate();return Math.ceil((f.getDay()+days)/7);}
+var KEYHTML='<span class="key"><span><span class="dot" aria-hidden="true"></span>회의·PT·협약식</span><span><span class="dot due" aria-hidden="true"></span>제출 마감</span><span><svg class="g" aria-hidden="true"><use href="#chk"/></svg>마침(회색)</span><span><svg class="g" aria-hidden="true"><use href="#clk"/></svg>날짜 지남</span></span>';
+function makeCal(el){
+ var y=TODAY.getFullYear(),m=TODAY.getMonth(),id=el.id;
+ function draw(announce){
+  var n=ALL.filter(function(e){return e.d.getFullYear()===y&&e.d.getMonth()===m;}).length;
+  el.innerHTML='<div class="calbar"><h3 id="'+id+'-h">'+y+'년 '+(m+1)+'월 일정</h3>'
+   +'<button class="btn" type="button" data-nav="-1">이전 달</button><button class="btn" type="button" data-nav="0">이번 달</button><button class="btn" type="button" data-nav="1">다음 달</button>'+KEYHTML+'</div>'
+   +gridHTML(monthStart(y,m),weeksIn(y,m),m)
+   +'<p class="calfoot">이 달 일정 '+n+'건. 일정을 누르면 기관 상세가 보기만으로 열립니다.</p>'
+   +'<p class="sr-only" aria-live="polite" id="'+id+'-live"></p>';
+  if(announce){var lv=document.getElementById(id+'-live');setTimeout(function(){lv.textContent=y+'년 '+(m+1)+'월, 일정 '+n+'건';},30);
+   var b=el.querySelector('[data-nav="'+announce+'"]');if(b)b.focus();}}
+ el.addEventListener('click',function(ev){var b=ev.target.closest('[data-nav]');if(!b)return;var v=+b.dataset.nav;
+  if(v===0){y=TODAY.getFullYear();m=TODAY.getMonth();}else{m+=v;if(m<0){m=11;y--;}if(m>11){m=0;y++;}}draw(b.dataset.nav);});
+ draw();}
+makeCal(document.getElementById('calA'));makeCal(document.getElementById('calB'));
+var tg=document.getElementById('calToggle'),cA=document.getElementById('calA');
+tg.addEventListener('click',function(){var open=tg.getAttribute('aria-expanded')==='true';tg.setAttribute('aria-expanded',String(!open));cA.hidden=open;tg.textContent=open?'일정표 보기':'일정표 접기';});
+
+// 팝업 안 A(2주)·안 B(한 달)
+var wk=new Date(TODAY);wk.setDate(wk.getDate()-wk.getDay());
+document.getElementById('popA').innerHTML=gridHTML(wk,2,null,'short');
+var c2=0,end2=new Date(wk);end2.setDate(end2.getDate()+14);ALL.forEach(function(e){if(e.d>=wk&&e.d<end2)c2++;});
+document.getElementById('popA-n').textContent='2주 일정 '+c2+'건';
+document.getElementById('popB').innerHTML=gridHTML(monthStart(2026,11),weeksIn(2026,11),11,'short');
+
+// 기관 상세(보기만)
+function detHTML(o,inDialog){
+ var s=state(o),pct=Math.round(o.done/o.total*100);
+ var rows=TYPES.map(function(t){var v=o.ev[t[0]];
+  if(v==='na')return'<tr><th scope="row">'+t[1]+'</th><td class="na">해당 없음</td><td></td></tr>';
+  if(!v)return'<tr><th scope="row">'+t[1]+'</th><td><span class="tbd">미정</span></td><td></td></tr>';
+  var d=P(v[0]),over=!v[1]&&d<TODAY;
+  return'<tr class="'+(v[1]?'done':'')+'"><th scope="row">'+t[1]+'</th><td class="dt">'+full(d)+'</td><td>'+(v[1]?'<svg class="g" aria-hidden="true"><use href="#chk"/></svg> 마침':(over?'<b>날짜 지남</b> '+dn(diff(d)):dn(diff(d))))+'</td></tr>';}).join('');
+ return'<div class="ph"><h3 id="'+(inDialog?'dlg-h':'det-h')+'">'+esc(o.nm)+' 기관 상세</h3><span class="ro">보기만</span></div>'
+  +'<div class="body"><dl><dt>담당</dt><dd>'+esc(o.who)+'</dd><dt>지금 단계</dt><dd>'+esc(o.stage)+'</dd>'
+  +'<dt>진행</dt><dd><span class="bar" aria-hidden="true"><i style="width:'+pct+'%"></i></span><span class="pct">'+pct+'%</span><span class="frac">'+o.done+'/'+o.total+'</span></dd><dt>상태</dt><dd>'+chip(s)+'</dd></dl>'
+  +'<table><caption class="sr-only">'+esc(o.nm)+' 주요 일정</caption><thead><tr><th scope="col">일정</th><th scope="col">날짜</th><th scope="col">오늘 기준</th></tr></thead><tbody>'+rows+'</tbody></table>'
+  +'<p class="rnote">대표 계정은 보기만 할 수 있습니다. 고칠 내용은 담당 영업에게 알려 주세요.</p></div>'
+  +'<div class="foot"><button class="btn sp" type="button" data-close'+(inDialog?' autofocus':'')+'>닫기</button></div>';}
+document.getElementById('detStatic').innerHTML=detHTML(ORGS[0],false);
+document.getElementById('detStatic').setAttribute('aria-labelledby','det-h');
+var dlg=document.getElementById('dlg'),opener=null;
+document.addEventListener('click',function(ev){
+ var b=ev.target.closest('[data-id]');
+ if(b){var o=ORGS.filter(function(x){return x.id===b.dataset.id;})[0];if(!o)return;opener=b;dlg.innerHTML='<div class="pop det" style="width:auto;border:0">'+detHTML(o,true)+'</div>';dlg.showModal();return;}
+ if(ev.target.closest('dialog [data-close]'))dlg.close();});
+dlg.addEventListener('close',function(){if(opener&&document.contains(opener))opener.focus();});
+dlg.addEventListener('click',function(ev){if(ev.target===dlg)dlg.close();});
+})();
+</script>
+</body>
+</html>
