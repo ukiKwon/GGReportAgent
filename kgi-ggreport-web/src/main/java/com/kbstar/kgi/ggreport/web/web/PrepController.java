@@ -189,6 +189,67 @@ public class PrepController {
         return out;
     }
 
+    /**
+     * 140 C3'-1 — [제안 사전준비] 확인(관심 기관 등록 + 관심 기관 제안 준비 시작). 새 건 201, 이미 진행 중인 내 관심 건 200(쓰기 없음).
+     * 감사: 새 건만 WATCH_CONFIRM(화면 map_popover|bid_notice|bid_board / 버튼 watch_prep). ♥ 를 켰으면 그 ♥ 행에도 화면·버튼이 남는다.
+     * 접근 이력 DETAIL: 건 번호·코드·♥ 켬 여부만(기관 id·공고명·사번·본문 없음).
+     * 지도 메뉴 조회 권한 필요(/my-watch 와 같음, security R2). 잠금 경합 패자는 409 RETRY(security R1).
+     */
+    @PostMapping("/preps/watch/begin")
+    public ResponseEntity<Map<String, Object>> beginWatch(@RequestBody PrepIn.WatchConfirm body, HttpServletRequest req) {
+        Actor actor = Actor.of(req);
+        BoardUiIds.Ui ui = PrepUiIds.forWatchConfirm(req);
+        SysUser me;
+        try {
+            me = guard.requireActiveUser(req);
+            guard.require(req, "map");   // /my-watch 와 같은 지도 메뉴 조회 권한
+        } catch (ApiException e) {
+            if (e.getStatus() == 403) {
+                auditFailure(NO_CASE, "WATCH_CONFIRM", "DENIED", null, null, null, actor, ui);
+            }
+            throw e;
+        }
+        Map<String, Object> out;
+        try {
+            out = prep.beginFromWatch(me, actor, body, ui);
+        } catch (ApiException e) {
+            if (e.getStatus() != 401) {
+                auditFailure(NO_CASE, "WATCH_CONFIRM", PrepAudit.outcomeOf(e.getStatus()), null, null, null, actor, ui);
+            }
+            if (e.getStatus() == 403) {
+                throw guard.denied(req, e);
+            }
+            req.setAttribute(AccessLogInterceptor.DETAIL, failDetail("prep watch begin", e));   // 상태·코드만
+            throw e;
+        } catch (RuntimeException e) {
+            if (e instanceof org.springframework.dao.PessimisticLockingFailureException) {   // 잠금 경합 패자 — 반영 여부 불명이라 다시 확인하게 한다
+                String ref = java.util.UUID.randomUUID().toString().substring(0, 8);
+                LOG.error("잠금 경합 패자 ref={} {}", ref, ApiExceptionHandler.oneLine(e));
+                LOG.debug("잠금 경합 패자 상세 ref={}", ref, e);
+                auditFailure(NO_CASE, "WATCH_CONFIRM", "ERROR", null, null, null, actor, ui);
+                Map<String, Object> d = new LinkedHashMap<>();
+                d.put("code", "RETRY");
+                d.put("message", "다른 작업과 동시에 처리되어 반영되지 않았을 수 있습니다. 새로 고쳐 확인한 뒤 다시 시도해 주세요.");
+                throw ApiException.withDetail(409, d);
+            }
+            auditFailure(NO_CASE, "WATCH_CONFIRM", "ERROR", null, null, null, actor, ui);
+            throw e;
+        }
+        String bid = String.valueOf(out.get("bid_case_id"));
+        boolean existing = Boolean.TRUE.equals(out.get("existing"));
+        if (!existing) {
+            try {
+                audit.record(bid, "WATCH_CONFIRM", "OK", NO_CASE, null, actor, ui);
+            } catch (RuntimeException e) {
+                logSuccessAuditFailure("WATCH_CONFIRM", bid, e);
+                throw e;
+            }
+        }
+        req.setAttribute(AccessLogInterceptor.DETAIL, "prep case=" + bid + " code=" + (existing ? "WATCH_EXISTING" : "WATCH_BEGIN")
+                + " watch_created=" + (Boolean.TRUE.equals(out.get("watch_created")) ? 1 : 0));   // 기관 id·공고명·사번 없음
+        return ResponseEntity.status(existing ? HttpStatus.OK : HttpStatus.CREATED).body(out);
+    }
+
     /** 내가 볼 수 있는 관심 기관 제안 준비(NEXT 140 C2b) — 목표 목록·숫자와 분리. ♥ 주인·활성 담당만 본다. */
     @GetMapping("/preps/watch")
     public List<Map<String, Object>> watchList(HttpServletRequest req) {

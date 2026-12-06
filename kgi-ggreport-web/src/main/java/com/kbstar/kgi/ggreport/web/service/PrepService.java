@@ -540,30 +540,22 @@ public class PrepService {
 
     /** 관심 건 제출 칸 409 문구(Q-13, 추가 설계 12-04 0010 3절). 상단 [목표 기관 설정] 단추는 프런트 C4 몫 — 그 전에는 안내만 간다. */
     static final String WATCH_NEEDS_GOAL_MSG = "제안서 제출부터는 목표 기관 건으로 기록합니다. 화면 위 [목표 기관 설정]을 눌러 팀장 결재를 올려 주세요.";
+    static final String ALREADY_GOAL_MSG = "이 기관은 올해 목표 기관입니다. 제안 준비 현황(기관 상세)에서 이어 가세요.";
     static final String WATCH_NEEDS_GOAL_OTHER_MSG = "제안서 제출부터는 목표 기관 건으로 기록합니다. ♥를 켠 담당자가 화면 위 [목표 기관 설정]으로 요청해야 합니다.";
 
     /**
      * 관심 기관(♥)에서 제안 확정 — 늘 새 건(기존 건을 되살리거나 연결하지 않는다: TASKS·자료·회의록이 붙은 건에 관심 행을 잇지 않는다, security C2b).
      * 목표 통계 밖(ORIGIN_CD=WATCH, ORIGIN_EMP_NO=확정자). ♥ 에 이 건을 잇는 새 REV 를 같은 트랜잭션에서 쓴다.
-     * 순서: 역할(403) → 입력(400) → 스위치(409 WATCH_PREP_OFF) → 기관 잠금(404, 첫 DB 문장) → 내 ♥ 없음(409 NOT_WATCHING) → 그 ♥ 결재 중(409 CHANGE_PENDING)
-     * → 올해 목표·목표 결재 중(409 ALREADY_GOAL) → 이미 진행 중인 관심 건(409 PREP_ALREADY_ACTIVE) → 쓰기.
+     * 순서: 역할(403) → 입력(400) → 스위치(409 WATCH_PREP_OFF) → 기관 잠금(404, 첫 DB 문장) → 내 ♥ 없음(409 NOT_WATCHING)
+     * → 올해 금고 목표 '확정'(409 ALREADY_GOAL) → 이미 진행 중인 관심 건(409 PREP_ALREADY_ACTIVE) → 쓰기.
+     * 목표 결재 대기(누구의 것이든)는 막지 않는다(사용자 12-04 밤 — 140 C3'-1). ⚠️ 대기 중인 내 ♥ TO_GOAL 은 이 REV 때문에 승인 시 ITEM_CHANGED — C3'-2(E3) 전에는 스위치를 풀지 않는다.
      * ⚠️ X-Emp-No 자기신고 위의 업무 규칙. 오류 문구에 기관·번호·사번을 싣지 않는다.
      */
     @Transactional
     public Map<String, Object> confirmFromWatch(SysUser me, Actor actor, PrepIn.WatchConfirm in, BoardUiIds.Ui ui) {
         requireSales(me);
-        if (in == null) {
-            throw new ApiException(400, "기관을 선택하세요.");
-        }
-        if (in.getBidCaseId() != null || in.getTargetNo() != null) {
-            throw new ApiException(400, "관심 기관 제안 확정에는 기관만 보냅니다.");
-        }
-        String inst = in.getInstitutionId() == null ? "" : in.getInstitutionId().trim();
-        if (inst.isEmpty() || inst.length() > 64) {
-            throw new ApiException(400, "기관을 선택하세요.");
-        }
-        String title = BankContractRules.text(in.getBidTitle(), 200, TITLE_MSG);
-        screenTitle(title);
+        String[] v = watchInput(in);
+        String inst = v[0], title = v[1];
         if (!watchSwitch.isOn()) {
             throw coded(409, "WATCH_PREP_OFF", "지금은 관심 기관에서 제안 준비를 시작할 수 없습니다.");
         }
@@ -575,11 +567,8 @@ public class PrepService {
         if (w == null) {
             throw coded(409, "NOT_WATCHING", "관심 기관(♥)으로 둔 기관에서만 시작할 수 있습니다.");
         }
-        if (mapper.countPendingOfTarget(inst, w.getTargetNo()) > 0) {
-            throw coded(409, "CHANGE_PENDING", "이 관심 기관은 목표 전환 결재가 진행 중입니다.");
-        }
-        if (mapper.countGoalForYear(inst, year, BidSubjects.MAIN_BANK) > 0 || mapper.countPendingGoalForYear(inst, year, BidSubjects.MAIN_BANK) > 0) {
-            throw coded(409, "ALREADY_GOAL", "이 기관은 올해 목표 기관이거나 목표 결재가 진행 중입니다. 입찰 현황판에서 제안 확정해 주세요.");
+        if (mapper.countGoalForYear(inst, year, BidSubjects.MAIN_BANK) > 0) {
+            throw coded(409, "ALREADY_GOAL", ALREADY_GOAL_MSG);
         }
         if (w.getBidCaseId() != null) {
             BidPrep old = mapper.selectPrep(w.getBidCaseId());
@@ -587,6 +576,33 @@ public class PrepService {
                 throw coded(409, "PREP_ALREADY_ACTIVE", "이 관심 기관에는 이미 진행 중인 제안 준비가 있습니다.");
             }
         }
+        String bid = createWatchCase(me, actor, inst, title, w, ui);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("bid_case_id", bid);
+        m.put("state_cd", CONFIRMED);
+        m.put("origin_cd", "WATCH");
+        return m;
+    }
+
+    /** 관심 기관 제안 준비 입력 — {기관 id, 공고명(없으면 null)}. DB 를 읽지 않는다(잠금이 첫 DB 문장이어야 하므로). 기관 id 형식도 여기서 판정(security R3). */
+    private String[] watchInput(PrepIn.WatchConfirm in) {
+        if (in == null) {
+            throw new ApiException(400, "기관을 선택하세요.");
+        }
+        if (in.getBidCaseId() != null || in.getTargetNo() != null) {
+            throw new ApiException(400, "관심 기관 제안 확정에는 기관만 보냅니다.");
+        }
+        String inst = in.getInstitutionId() == null ? "" : in.getInstitutionId().trim();
+        if (inst.isEmpty() || inst.length() > 64 || !InstitutionHeadService.validInstId(inst)) {
+            throw new ApiException(400, "기관을 선택하세요.");
+        }
+        String title = BankContractRules.text(in.getBidTitle(), 200, TITLE_MSG);
+        screenTitle(title);
+        return new String[]{inst, title};
+    }
+
+    /** 관심 출처 새 건 + ♥ 연결 REV. 부른 쪽이 기관 잠금을 잡았다. */
+    private String createWatchCase(SysUser me, Actor actor, String inst, String title, BidTarget w, BoardUiIds.Ui ui) {
         String bid = commands.create(inst).getBidCaseId();
         if (title != null && mapper.updateCaseTitleIfBlank(bid, title) == 1) {
             audit.record(bid, "CASE_TITLE", "OK", CONFIRMED, null, actor, ui);   // 손으로 쓴 공고명의 입력자(security C3) — 같은 트랜잭션
@@ -596,10 +612,61 @@ public class PrepService {
         org.stampCaseDept(bid, me, OrgScope.BASIS_CREATOR, now);   // 144 U1 — 확정자 부서(목표 경로와 같다)
         log(bid, "CONFIRM", null, CONFIRMED, null, null, null, me, actor);
         links.linkWatch(w, bid, actor, ui);   // ♥ 에 이 건을 잇는 새 REV(다른 칸 그대로)
+        return bid;
+    }
+
+    /**
+     * 140 C3'-1(사용자 12-04 밤·12-06) — [제안 사전준비] 확인: 내 ♥ 가 없으면 켜고(결재 없음) 관심 출처 제안 준비 건을 만든다. 한 트랜잭션(중간 실패 시 ♥ 도 남지 않음).
+     * 멱등: 내 ♥ 에 이어진 진행 중 관심 건(내가 만든 관심 출처)이 있으면 그 건을 돌려준다(existing=true, 쓰기 없음) — 올해 목표가 된 뒤에도(security S5a·R4).
+     * 순서: 역할 403 → 입력 400(형식 밖 기관 id 포함) → 스위치 409 WATCH_PREP_OFF → 기관 잠금 404(첫 DB 문장) → 기존 건 200
+     * → 올해 금고 목표 확정 409 ALREADY_GOAL → ♥ 켬(409 CHANGE_PENDING·LIMIT) → 새 건(409 LIMIT).
+     * 목표 결재 대기는 막지 않고 goal_request_pending·goal_request_mine 으로만 알린다(요청자 사번 없음). ⚠️ X-Emp-No 자기신고 위의 업무 규칙.
+     */
+    @Transactional
+    public Map<String, Object> beginFromWatch(SysUser me, Actor actor, PrepIn.WatchConfirm in, BoardUiIds.Ui ui) {
+        requireSales(me);
+        String[] v = watchInput(in);
+        String inst = v[0], title = v[1];
+        if (!watchSwitch.isOn()) {
+            throw coded(409, "WATCH_PREP_OFF", "지금은 관심 기관에서 제안 준비를 시작할 수 없습니다.");
+        }
+        if (mapper.lockInstitution(inst) == null) {
+            throw ApiException.notFound("institution not found");   // 첫 DB 문장 — 같은 요청 두 번은 여기서 줄 선다
+        }
+        BidTarget w = links.myLiveWatch(inst, me.getEmpNo());
+        if (w != null && w.getBidCaseId() != null) {
+            BidPrep old = mapper.selectPrep(w.getBidCaseId());
+            // R4: 내가 만든 관심 출처 건만 돌려준다(목표 건·남의 건은 제외). 활성 목록 통일은 C3'-2(security S8)
+            if (old != null && !CANCELLED.equals(old.getStateCd()) && me.getEmpNo().equals(old.getOriginEmpNo()) && "WATCH".equals(old.getOriginCd())) {
+                return beginOut(old.getBidCaseId(), old.getStateCd(), old.getOriginCd(), true, false, links.goalRequest(inst, me.getEmpNo()));
+            }
+        }
+        int year = LocalDate.parse(Times.todayKst()).getYear();
+        if (mapper.countGoalForYear(inst, year, BidSubjects.MAIN_BANK) > 0) {
+            throw coded(409, "ALREADY_GOAL", ALREADY_GOAL_MSG);
+        }
+        boolean created = false;
+        if (w == null) {
+            links.ensureMyWatch(inst, actor, ui);
+            w = links.myLiveWatch(inst, me.getEmpNo());
+            if (w == null) {
+                throw new IllegalStateException("watch not created");   // 500 일반 문구 — 판정 불일치 방어
+            }
+            created = true;
+        }
+        String bid = createWatchCase(me, actor, inst, title, w, ui);
+        return beginOut(bid, CONFIRMED, "WATCH", false, created, links.goalRequest(inst, me.getEmpNo()));
+    }
+
+    private static Map<String, Object> beginOut(String bid, String state, String origin, boolean existing, boolean watchCreated, boolean[] gr) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("bid_case_id", bid);
-        m.put("state_cd", CONFIRMED);
-        m.put("origin_cd", "WATCH");
+        m.put("state_cd", state);
+        m.put("origin_cd", origin);
+        m.put("existing", existing);
+        m.put("watch_created", watchCreated);
+        m.put("goal_request_pending", gr[0]);   // 이 기관에 결재 중인 목표 기관 설정이 있다
+        m.put("goal_request_mine", gr[1]);      // 그 결재를 내가 올렸다(요청자 사번은 싣지 않는다)
         return m;
     }
 

@@ -1,0 +1,323 @@
+package com.kbstar.kgi.ggreport.web.web;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kbstar.kgi.ggreport.web.AppTest;
+import com.kbstar.kgi.ggreport.web.config.BidTargetSettings;
+import com.kbstar.kgi.ggreport.web.support.PrepOpenApprovalSwitch;
+import com.kbstar.kgi.ggreport.web.support.PrepWatchSwitch;
+import com.kbstar.kgi.ggreport.web.support.TestGoals;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.junit4.SpringRunner;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+
+/**
+ * NEXT 140 C3'-1 — POST /preps/watch/begin ([제안 사전준비] 확인) 시험 B1~B11(B12 전역 RETRY 는 이번 단위 밖이라 생략).
+ * 정본: handoff/agents/backend-dev/2026-12-06_1235_a50c8ce0.md '4. 테스트'. 시드·도우미는 WatchPrepApiTest 와 같다.
+ * 영업팀 김영업 3918264(OWNER)·윤서준 3361829(ASSIGNEE), 디자이너 7130526. 목표 기관 nowon(올해 목표 시드), 관심 기관 dobong.
+ * ⚠️ X-Emp-No 는 자기신고다 — 여기서 고정하는 것은 업무 규칙이지 사칭 방지가 아니다.
+ */
+@RunWith(SpringRunner.class)
+@AppTest
+@Transactional
+public class WatchBeginApiTest {
+
+    private static final String OWNER = "3918264";
+    private static final String ASSIGNEE = "3361829";
+    private static final String DESIGNER = "7130526";
+    private static final String GOAL_INST = "nowon";
+    private static final String WATCH_INST = "dobong";
+
+    @Autowired private MockMvc mockMvc;
+    @Autowired private JdbcTemplate jdbc;
+    @Autowired private PrepOpenApprovalSwitch openApproval;
+    @Autowired private PrepWatchSwitch watchSwitch;
+    @Autowired private BidTargetSettings targetSettings;
+    private final ObjectMapper om = new ObjectMapper();
+
+    @Before
+    public void 바탕() {
+        openApproval.setForTest(false);
+        watchSwitch.setForTest(Boolean.TRUE);
+        targetSettings.setApprovalRequired(true);
+        TestGoals.seedThisYear(jdbc, GOAL_INST);
+    }
+
+    @After
+    public void 되돌리기() {
+        openApproval.setForTest(false);
+        watchSwitch.setForTest(null);
+        targetSettings.setApprovalRequired(true);
+    }
+
+    // ── 도우미 ───────────────────────────────────────────────────────
+
+    private static MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder b, String emp) {
+        return emp == null ? b : b.header("X-Emp-No", emp);
+    }
+
+    private JsonNode json(MvcResult r) throws Exception {
+        return om.readTree(r.getResponse().getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    private String raw(MvcResult r) throws Exception {
+        return r.getResponse().getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    private int count(String sql, Object... args) {
+        return jdbc.queryForObject(sql, Integer.class, args);
+    }
+
+    private static String instBody(String inst) {
+        return "{\"institution_id\":\"" + inst + "\"}";
+    }
+
+    /** begin 호출 — 화면·버튼을 지정한다. */
+    private MvcResult begin(String emp, String body, String screen, String button) throws Exception {
+        MockHttpServletRequestBuilder b = post("/preps/watch/begin").contentType(MediaType.APPLICATION_JSON).content(body);
+        if (screen != null) {
+            b = b.header("X-Screen-Id", screen);
+        }
+        if (button != null) {
+            b = b.header("X-Button-Id", button);
+        }
+        return mockMvc.perform(as(b, emp)).andReturn();
+    }
+
+    private MvcResult begin(String emp, String inst) throws Exception {
+        return begin(emp, instBody(inst), "bid_board", "watch_prep");
+    }
+
+    private MvcResult heart(String emp, String inst) throws Exception {
+        return mockMvc.perform(as(put("/institutions/" + inst + "/my-watch")
+                .header("X-Screen-Id", "map_popover").header("X-Button-Id", "toggle_watch_heart"), emp)).andReturn();
+    }
+
+    private MvcResult confirmWatch(String emp, String inst) throws Exception {
+        return mockMvc.perform(as(post("/preps/watch").contentType(MediaType.APPLICATION_JSON).content(instBody(inst))
+                .header("X-Screen-Id", "map_popover").header("X-Button-Id", "watch_prep"), emp)).andReturn();
+    }
+
+    private MvcResult change(String emp, String body) throws Exception {
+        return mockMvc.perform(as(post("/bid-targets/changes").contentType(MediaType.APPLICATION_JSON).content(body)
+                .header("X-Screen-Id", "bid_board").header("X-Button-Id", "submit_target_change"), emp)).andReturn();
+    }
+
+    private int y() {
+        return Integer.parseInt(com.kbstar.kgi.ggreport.web.support.Times.todayKst().substring(0, 4));
+    }
+
+    /** emp 의 기관 ♥ 행 수(모든 REV). */
+    private int watchRows(String emp, String inst) {
+        return count("SELECT COUNT(*) FROM INST_BID_TARGET WHERE INSTITUTION_ID=? AND WATCH_EMP_NO=?", inst, emp);
+    }
+
+    private int prepRows() {
+        return count("SELECT COUNT(*) FROM BID_PREP");
+    }
+
+    private void userPerm(String emp, String menu, int view, int edit) {
+        jdbc.update("DELETE FROM USER_MENU_PERMS WHERE EMP_NO=? AND MENU_KEY=?", emp, menu);
+        jdbc.update("INSERT INTO USER_MENU_PERMS (EMP_NO, MENU_KEY, CAN_VIEW, CAN_WRITE, CAN_EDIT, CAN_APPROVE, UPDATED_AT)"
+                + " VALUES (?,?,?,0,?,0,'2026-11-17T00:00:00+00:00')", emp, menu, view, edit);   // @Transactional 롤백으로 원복
+    }
+
+    // ── 시험 ────────────────────────────────────────────────────────
+
+    @Test
+    public void B1_신규는_201_출처_WATCH_하트_연결_감사_OK_접근기록에_기관_id가_없다() throws Exception {
+        MvcResult r = begin(OWNER, WATCH_INST);
+        assertEquals(raw(r), 201, r.getResponse().getStatus());
+        JsonNode out = json(r);
+        String bid = out.path("bid_case_id").asText();
+        assertFalse(out.path("existing").asBoolean());
+        assertTrue(out.path("watch_created").asBoolean());
+        assertEquals("WATCH", out.path("origin_cd").asText());
+        assertEquals("WATCH", jdbc.queryForObject("SELECT ORIGIN_CD FROM BID_PREP WHERE BID_CASE_ID=?", String.class, bid));
+        assertEquals(OWNER, jdbc.queryForObject("SELECT ORIGIN_EMP_NO FROM BID_PREP WHERE BID_CASE_ID=?", String.class, bid));
+        assertEquals("♥ 의 최신 REV 가 건에 이어진다", 1, count("SELECT COUNT(*) FROM INST_BID_TARGET b WHERE b.INSTITUTION_ID=? AND b.WATCH_EMP_NO=? AND b.BID_CASE_ID=?"
+                + " AND b.REV_NO=(SELECT MAX(n.REV_NO) FROM INST_BID_TARGET n WHERE n.INSTITUTION_ID=b.INSTITUTION_ID AND n.TARGET_NO=b.TARGET_NO)", WATCH_INST, OWNER, bid));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='WATCH_CONFIRM' AND OUTCOME='OK'"
+                + " AND SCREEN_ID='bid_board' AND BUTTON_ID='watch_prep'", bid));
+        String detail = jdbc.queryForList("SELECT DETAIL FROM ACCESS_LOG WHERE DETAIL LIKE 'prep case=" + bid + "%'", String.class).toString();
+        assertTrue(detail, detail.contains("code=WATCH_BEGIN") && detail.contains("watch_created=1"));
+        assertFalse("기관 id 가 접근 기록에 없다", detail.contains(WATCH_INST));
+    }
+
+    @Test
+    public void B2_같은_요청을_다시_하면_200_existing_쓰기_변화_없음() throws Exception {
+        MvcResult first = begin(OWNER, WATCH_INST);
+        assertEquals(raw(first), 201, first.getResponse().getStatus());
+        String bid = json(first).path("bid_case_id").asText();
+        int preps = prepRows();
+        int targets = count("SELECT COUNT(*) FROM INST_BID_TARGET");
+        int acts = count("SELECT COUNT(*) FROM BID_PREP_ACT");
+        MvcResult again = begin(OWNER, WATCH_INST);
+        assertEquals(raw(again), 200, again.getResponse().getStatus());
+        assertTrue(json(again).path("existing").asBoolean());
+        assertFalse(json(again).path("watch_created").asBoolean());
+        assertEquals(bid, json(again).path("bid_case_id").asText());
+        assertEquals(preps, prepRows());
+        assertEquals(targets, count("SELECT COUNT(*) FROM INST_BID_TARGET"));
+        assertEquals("기존 건 응답에는 새 감사를 쓰지 않는다", acts, count("SELECT COUNT(*) FROM BID_PREP_ACT"));
+    }
+
+    @Test
+    public void B3_하트를_미리_켜_두었으면_201_watch_created_false() throws Exception {
+        int s = heart(OWNER, WATCH_INST).getResponse().getStatus();
+        assertTrue(s == 200 || s == 201);
+        MvcResult r = begin(OWNER, WATCH_INST);
+        assertEquals(raw(r), 201, r.getResponse().getStatus());
+        assertFalse(json(r).path("watch_created").asBoolean());
+        assertFalse(json(r).path("existing").asBoolean());
+        assertEquals("WATCH", json(r).path("origin_cd").asText());
+    }
+
+    @Test
+    public void B4_올해_목표_기관은_409_ALREADY_GOAL_하트도_건도_만들지_않는다() throws Exception {
+        int preps = prepRows();
+        MvcResult r = begin(OWNER, GOAL_INST);
+        assertEquals(raw(r), 409, r.getResponse().getStatus());
+        assertEquals("ALREADY_GOAL", json(r).path("detail").path("code").asText());
+        assertEquals(0, watchRows(OWNER, GOAL_INST));
+        assertEquals(preps, prepRows());
+    }
+
+    @Test
+    public void B5_스위치가_꺼져_있으면_409_WATCH_PREP_OFF() throws Exception {
+        watchSwitch.setForTest(Boolean.FALSE);
+        int preps = prepRows();
+        MvcResult r = begin(OWNER, WATCH_INST);
+        assertEquals(raw(r), 409, r.getResponse().getStatus());
+        assertEquals("WATCH_PREP_OFF", json(r).path("detail").path("code").asText());
+        assertEquals(0, watchRows(OWNER, WATCH_INST));
+        assertEquals(preps, prepRows());
+    }
+
+    @Test
+    public void B5b_스위치가_꺼져_있으면_없는_기관_id_여도_404가_아니라_409_WATCH_PREP_OFF() throws Exception {
+        watchSwitch.setForTest(Boolean.FALSE);
+        int preps = prepRows();
+        MvcResult r = begin(OWNER, "nosuchinst");
+        assertEquals(raw(r), 409, r.getResponse().getStatus());
+        assertEquals("WATCH_PREP_OFF", json(r).path("detail").path("code").asText());
+        assertEquals(0, count("SELECT COUNT(*) FROM INST_BID_TARGET WHERE WATCH_EMP_NO=? AND INSTITUTION_ID=?", OWNER, "nosuchinst"));
+        assertEquals(preps, prepRows());
+    }
+
+    @Test
+    public void B6_디자이너는_403이고_접근기록과_감사에_DENIED가_남는다() throws Exception {
+        int acts0 = count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD='WATCH_CONFIRM' AND OUTCOME='DENIED'");
+        MvcResult r = begin(DESIGNER, WATCH_INST);
+        assertEquals(raw(r), 403, r.getResponse().getStatus());
+        assertEquals(acts0 + 1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD='WATCH_CONFIRM' AND OUTCOME='DENIED'"));
+        assertTrue(count("SELECT COUNT(*) FROM ACCESS_LOG WHERE EVENT_TYPE='DENIED' AND EMP_NO=? AND REQ_PATH='/preps/watch/begin' AND STATUS_CODE=403", DESIGNER) >= 1);
+        assertEquals(0, watchRows(DESIGNER, WATCH_INST));
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_PREP WHERE ORIGIN_CD='WATCH'"));
+    }
+
+    @Test
+    public void B6b_지도_메뉴_조회_권한이_없는_영업_직원은_403_DENIED_하트_0행() throws Exception {
+        userPerm(ASSIGNEE, "map", 0, 0);
+        int acts0 = count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD='WATCH_CONFIRM' AND OUTCOME='DENIED'");
+        MvcResult r = begin(ASSIGNEE, WATCH_INST);
+        assertEquals(raw(r), 403, r.getResponse().getStatus());
+        assertEquals(acts0 + 1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD='WATCH_CONFIRM' AND OUTCOME='DENIED'"));
+        assertEquals(0, watchRows(ASSIGNEE, WATCH_INST));
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_PREP WHERE ORIGIN_CD='WATCH'"));
+    }
+
+    @Test
+    public void B7_입력_오류_본문_target_no_bid_case_id_빈_본문은_400_없는_기관은_404() throws Exception {
+        assertEquals(400, begin(OWNER, "{\"institution_id\":\"" + WATCH_INST + "\",\"target_no\":1}", "bid_board", "watch_prep").getResponse().getStatus());
+        assertEquals(400, begin(OWNER, "{\"institution_id\":\"" + WATCH_INST + "\",\"bid_case_id\":\"x\"}", "bid_board", "watch_prep").getResponse().getStatus());
+        assertEquals(400, begin(OWNER, "{}", "bid_board", "watch_prep").getResponse().getStatus());
+        assertEquals(404, begin(OWNER, "nosuchinst").getResponse().getStatus());
+        assertEquals(0, watchRows(OWNER, WATCH_INST));
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_PREP WHERE ORIGIN_CD='WATCH'"));
+    }
+
+    @Test
+    public void B8_begin_뒤_올해_목표가_생기면_주인은_200_existing_다른_영업은_409_ALREADY_GOAL() throws Exception {
+        MvcResult r = begin(OWNER, WATCH_INST);
+        assertEquals(raw(r), 201, r.getResponse().getStatus());
+        String bid = json(r).path("bid_case_id").asText();
+        assertTrue("목표 시드", TestGoals.seedThisYear(jdbc, WATCH_INST) != null);
+        MvcResult own = begin(OWNER, WATCH_INST);
+        assertEquals(raw(own), 200, own.getResponse().getStatus());
+        assertTrue(json(own).path("existing").asBoolean());
+        assertEquals(bid, json(own).path("bid_case_id").asText());
+        MvcResult other = begin(ASSIGNEE, WATCH_INST);
+        assertEquals(raw(other), 409, other.getResponse().getStatus());
+        assertEquals("ALREADY_GOAL", json(other).path("detail").path("code").asText());
+    }
+
+    @Test
+    public void B9_화면_이름_3종은_유효하고_버튼이_confirm_이면_UNKNOWN_으로_남기되_거절하지_않는다() throws Exception {
+        String[] screens = {"map_popover", "bid_notice", "bid_board"};
+        String[] insts = {WATCH_INST, "mapo", "jung"};
+        for (int i = 0; i < screens.length; i++) {
+            MvcResult r = begin(OWNER, instBody(insts[i]), screens[i], "watch_prep");
+            assertEquals(screens[i] + " " + raw(r), 201, r.getResponse().getStatus());
+            String bid = json(r).path("bid_case_id").asText();
+            assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='WATCH_CONFIRM' AND OUTCOME='OK'"
+                    + " AND SCREEN_ID=? AND BUTTON_ID='watch_prep' AND UI_VALID=1", bid, screens[i]));
+        }
+        MvcResult c = begin(OWNER, instBody("jongno"), "bid_board", "confirm");
+        assertEquals(raw(c), 201, c.getResponse().getStatus());
+        String bid = json(c).path("bid_case_id").asText();
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='WATCH_CONFIRM' AND OUTCOME='OK'"
+                + " AND BUTTON_ID='UNKNOWN' AND UI_VALID=0", bid));
+    }
+
+    @Test
+    public void B10_남이_올린_올해_ADD_결재가_있어도_201_pending_true_mine_false_본문에_상대_사번_없음() throws Exception {
+        MvcResult add = change(ASSIGNEE, "{\"reason\":\"가상 추가\",\"items\":[{\"institution_id\":\"" + WATCH_INST
+                + "\",\"op_cd\":\"ADD\",\"tag_cd\":\"NEW\",\"target_year\":" + y() + "}]}");
+        assertTrue(raw(add), add.getResponse().getStatus() < 300);
+        MvcResult r = begin(OWNER, WATCH_INST);
+        assertEquals(raw(r), 201, r.getResponse().getStatus());
+        assertTrue(json(r).path("goal_request_pending").asBoolean());
+        assertFalse(json(r).path("goal_request_mine").asBoolean());
+        assertFalse("요청자 사번이 본문에 없다", raw(r).contains(ASSIGNEE));
+    }
+
+    /** ⚠️ 알려진 한계 — C3'-2 E3 에서 기대값 재검토: 본인 ♥ 의 목표 전환 결재가 걸려 있어도 /preps/watch 가 막히지 않는 것은 이번 단위의 현재 동작이다. */
+    @Test
+    public void B11_알려진_한계_C3_2_E3_에서_기대값_재검토_본인_하트_TO_GOAL_결재_중에도_201_begin은_200_existing() throws Exception {
+        MvcResult h = heart(OWNER, WATCH_INST);
+        assertTrue(raw(h), h.getResponse().getStatus() == 200 || h.getResponse().getStatus() == 201);
+        int no = jdbc.queryForObject("SELECT MAX(b.TARGET_NO) FROM INST_BID_TARGET b WHERE b.INSTITUTION_ID=? AND b.WATCH_EMP_NO=?"
+                + " AND b.REV_NO=(SELECT MAX(n.REV_NO) FROM INST_BID_TARGET n WHERE n.INSTITUTION_ID=b.INSTITUTION_ID AND n.TARGET_NO=b.TARGET_NO)",
+                Integer.class, WATCH_INST, OWNER);
+        int rev = jdbc.queryForObject("SELECT MAX(REV_NO) FROM INST_BID_TARGET WHERE INSTITUTION_ID=? AND TARGET_NO=?", Integer.class, WATCH_INST, no);
+        MvcResult tg = change(OWNER, "{\"reason\":\"가상 목표 전환\",\"items\":[{\"institution_id\":\"" + WATCH_INST
+                + "\",\"op_cd\":\"TO_GOAL\",\"target_no\":" + no + ",\"base_rev_no\":" + rev + ",\"target_year\":" + y() + "}]}");
+        assertTrue(raw(tg), tg.getResponse().getStatus() < 300);   // 결재 대기 — 승인은 하지 않는다
+        MvcResult c = confirmWatch(OWNER, WATCH_INST);
+        assertEquals("예전에는 409 CHANGE_PENDING " + raw(c), 201, c.getResponse().getStatus());
+        MvcResult r = begin(OWNER, WATCH_INST);
+        assertEquals(raw(r), 200, r.getResponse().getStatus());
+        assertTrue(json(r).path("existing").asBoolean());
+        assertTrue(json(r).path("goal_request_pending").asBoolean());
+        assertTrue(json(r).path("goal_request_mine").asBoolean());
+    }
+}

@@ -83,14 +83,14 @@ public final class PrepUiIds {
     public static final String SHEET_DEL = "sheet_del";
     public static final String SHEET_MEMO_ADD = "sheet_memo_add";
 
-    /** 관심 기관 제안 확정(NEXT 140 C2b) 감사용 — 지도 팝업·입찰 공고 현황 팝업(map_popover·bid_notice) + watch_prep 만 유효. 일반 BUTTONS 에는 넣지 않는다. */
-    public static final Set<String> WATCH_CONFIRM_SCREENS = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList("map_popover", "bid_notice")));
+    /** 관심 기관 제안 준비(NEXT 140 C2b·C3'-1) 감사용 — 지도 팝업·입찰 공고 현황 팝업·입찰 현황판 '내 관심 기관' 탭(map_popover·bid_notice·bid_board) + watch_prep 만 유효. 일반 BUTTONS 에는 넣지 않는다. */
+    public static final Set<String> WATCH_CONFIRM_SCREENS = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList("map_popover", "bid_notice", "bid_board")));
     public static final String WATCH_CONFIRM_BUTTON = "watch_prep";
 
     private PrepUiIds() {
     }
 
-    /** [관심 기관 제안 준비] 전용 — 화면이 map_popover|bid_notice 이고 버튼이 watch_prep 일 때만 그 값, 아니면 UNKNOWN·ui_valid=false. 거절(400)하지 않는다(forConfirm 과 같다). ⚠️ 자기신고 값. */
+    /** [관심 기관 제안 준비] 전용 — 화면이 map_popover|bid_notice|bid_board 이고 버튼이 watch_prep 일 때만 그 값, 아니면 UNKNOWN·ui_valid=false. 거절(400)하지 않는다(forConfirm 과 같다). ⚠️ 자기신고 값. */
     public static BoardUiIds.Ui forWatchConfirm(HttpServletRequest req) {
         String s = clean(req.getHeader(BoardUiIds.H_SCREEN));
         String b = clean(req.getHeader(BoardUiIds.H_BUTTON));

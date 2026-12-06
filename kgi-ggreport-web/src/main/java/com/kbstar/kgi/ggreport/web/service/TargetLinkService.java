@@ -1,6 +1,7 @@
 package com.kbstar.kgi.ggreport.web.service;
 
 import com.kbstar.kgi.ggreport.web.domain.BidTarget;
+import com.kbstar.kgi.ggreport.web.domain.BidTargetReqItem;
 import com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck;
 import com.kbstar.kgi.ggreport.web.domain.TargetCaseRef;
 import com.kbstar.kgi.ggreport.web.dto.BidTargetLinkIn;
@@ -139,6 +140,28 @@ public class TargetLinkService {
         w.setRevNo(w.getRevNo() + 1); w.setActionCd(BidTargetService.ACTION_SAVE); w.setBidCaseId(bid);
         w.setCancelReasonCd(null); w.setCancelReasonEtc(null);
         targets.insert(w, actor, ui, null);
+    }
+
+    /**
+     * 140 C3'-1 — 그 기관에 결재 중인 목표 기관 설정(ADD·TO_GOAL): [0] 있음, [1] empNo 가 올린 것이 있음. 요청자 사번은 밖으로 내지 않는다(설계 E11).
+     * 이 기관의 어떤 목표(ADD·TO_GOAL) 결재든(연도·금고 무관) 센다 — 안내 문구 계약, 기획 확인 필요. C3'-2 에서 BidTargetService.goalRequestOf 로 옮긴다.
+     */
+    public boolean[] goalRequest(String inst, String empNo) {
+        boolean any = false, mine = false;
+        for (BidTargetReqItem x : mapper.selectPendingItemsByInst(inst)) {
+            if (!TargetChangeService.OP_ADD.equals(x.getOpCd()) && !TargetChangeService.OP_TO_GOAL.equals(x.getOpCd())) continue;
+            any = true;
+            if (empNo != null && empNo.equals(x.getRequesterEmpNo())) mine = true;
+        }
+        return new boolean[]{any, mine};
+    }
+
+    /**
+     * 140 C3'-1 — 내 ♥ 켜기(멱등). 부른 쪽이 기관 잠금을 잡은 트랜잭션 안(watchOn 이 같은 행을 다시 잠가도 같은 트랜잭션).
+     * 내 목표→관심 결재 중이면 409 CHANGE_PENDING, 번호 한도 409 LIMIT 그대로. ♥ 행의 BUTTON_ID=watch_prep 은 begin 출처 표지.
+     */
+    public void ensureMyWatch(String inst, Actor actor, BoardUiIds.Ui ui) {
+        targets.watchOn(inst, null, actor, ui);
     }
 
     /** 옛 경로(스위치 꺼짐에서만) — 올해 살아 있는 MAIN_BANK 목표 건 중 연결 없고 그 건 결재 중 아닌 것이 딱 1개이면 잇는다. 잇지 않으면 false. */
