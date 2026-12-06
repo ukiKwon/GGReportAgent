@@ -1693,7 +1693,10 @@
   .ts-chk .ts-chk-l { flex:none; min-width:7.5em; color:inherit; }
   .ts-ck { flex:none; margin-top:2px; }
   /* 완료 조건 목록(사용자 12-06, design-reviewer 2026-12-06_0107 6-①) — 끝남 ✓ / 남음 빈 네모 + 굵은 라벨. 빨강(is-bad)은 2단계 사실 경고에만 */
-  .ts-chk li.is-done .ts-chk-t { color:var(--muted); }
+  /* 끝난 줄 초록 하이라이트(사용자 12-07, DESIGN '--green 시작화면 확정 칩 전용'의 사용자 예외) — 연한 초록 틴트 + ✓ 아이콘(색만으로 알리지 않음, sr-only '(끝남)' 유지). 글자 --fg 13.2:1, ✓ 초록 5.0:1(틴트 위) */
+  .ts-chk li.is-done { padding:2px 6px; border-radius:var(--r); background:color-mix(in srgb, var(--green) 14%, var(--panel)); }
+  .ts-chk li.is-done .ts-chk-t { color:var(--fg); }
+  .ts-chk li.is-done .ts-ck { color:var(--green); }
   .ts-chk li.is-open .ts-ck { color:var(--line-strong); }
   .ts-chk li.is-open .ts-chk-l { font-weight:600; }
   .ts-chk.is-stack li { display:grid; grid-template-columns:15px minmax(0,1fr); column-gap:8px; }   /* [다음] 남은 곳 창: 라벨 위·문장 아래 */

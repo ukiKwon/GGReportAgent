@@ -63,7 +63,13 @@ test('위원회 완료 조건 목록(사용자 12-06): 제목·상태 줄 아래
   assert.strictEqual(pt.condChecks(pt.STEPS[idxOf('BIZ_COMMITTEE')], cst({ sheet_kind: 'AMOUNT', sections: { date: false, sheet: true }, sheets: [] }))[1].text, '끝남', '서버가 끝남인데 센 줄이 0이면 끝남만');
   assert.strictEqual(pt.condChecks(pt.STEPS[idxOf('BIZ_COMMITTEE')], cst({ sheet_kind: 'AMOUNT', sheets: [{ set_no: 2, rows: [] }] }))[1].text, '1~4년 금액을 적은 줄 없음');
   assert.deepStrictEqual(pt.condChecks(pt.STEPS[idxOf('BOARD_DOC')], bst()).map(function (x) { return [x.label, x.text, x.done]; }),
-    [['1 이사회 개최일자', '적지 않음', false], ['2 이사회 자료 준비', '숫자 확인 전', false], ['5 이사회 결과 등록·문서 보관', '결과 등록 전', false], ['6 부서별 확인', '기록하지 않은 칸 있음', false]], '이사회 필수 구획 1·2·5·6(사용자 12-07)');
+    [['1 이사회 개최일자', '적지 않음', false], ['2 이사회 자료 준비', '숫자 확인 전', false], ['5·6 결과 등록·부서별 확인', '결과 등록 전, 부서별 확인 전', false]], '이사회 필수 구획 1·2·5·6 — 5·6은 한 줄(사용자 12-07)');
+  // 5·6 한 줄: 끝남은 두 구획이 모두 끝났을 때만, 글은 한 문장
+  const m56 = function (sec, o) { return pt.condChecks(pt.STEPS[idxOf('BOARD_DOC')], bst({ sections: Object.assign({ date: true, mat_check: true, result: false, cells: false }, sec) }), o)[2]; };
+  assert.deepStrictEqual([m56({ result: true }).text, m56({ result: true }).done], ['결과 등록함, 부서별 확인 전', false], '결과만 끝남이면 ✓ 없음');
+  assert.deepStrictEqual([m56({ cells: true }).text, m56({ cells: true }).done], ['결과 등록 전, 부서별 확인 완료', false], '부서별 확인만 끝남이면 ✓ 없음');
+  assert.deepStrictEqual([m56({ result: true, cells: true }).text, m56({ result: true, cells: true }).done], ['결과 등록함, 부서별 확인 완료', true]);
+  assert.strictEqual(m56({ result: true }, { row: row({ cells: { A: { mark_cd: 'DONE' } } }) }).text.indexOf('결과 등록함, 부서별 확인 '), 0);
   // 대상일 때만: 비대상·끝난 건에는 없다. 완료(DONE)에는 목록을 그대로 두고 아래 한 줄만 더한다(사용자 12-07)
   const dn = cbody(cst({ state: 'DONE', done: true, sections: { date: true, sheet: true } }));
   assert.ok(dn.indexOf('<div class="ts-chk ts-cond" role="group" aria-label="완료 조건, 꼭 끝낼 2개 중 2개 끝남">') > 0 && dn.indexOf('<p class="ts-chk-all">체크표시 모두 완료됨 (*필수 항목)</p>') > dn.indexOf('</ul>'));
@@ -75,11 +81,12 @@ test('위원회 완료 조건 목록(사용자 12-06): 제목·상태 줄 아래
   // 이사회도 같은 형식(사용자 12-07): 문장·진행 글자 대신 필수 4구획 체크 목록
   const b = body(bst());
   assert.ok(b.indexOf('<b>완료 조건</b>') < 0 && b.indexOf('꼭 끝낼 구획 4개(') < 0 && b.indexOf('class="ts-last"') < 0);
-  assert.ok(b.indexOf('<div class="ts-chk ts-cond" role="group" aria-label="완료 조건, 꼭 끝낼 4개 중 0개 끝남">') > b.indexOf('id="ts-hold-l"') && b.indexOf('class="ts-chk ts-cond"') < b.indexOf('class="ts-secs"'));
-  assert.ok(b.indexOf('<span class="ts-chk-l">5 이사회 결과 등록·문서 보관</span><span class="ts-chk-t">결과 등록 전<') > 0 && b.indexOf('ts-chk-all') < 0);
+  assert.ok(b.indexOf('<div class="ts-chk ts-cond" role="group" aria-label="완료 조건, 꼭 끝낼 3개 중 0개 끝남">') > b.indexOf('id="ts-hold-l"') && b.indexOf('class="ts-chk ts-cond"') < b.indexOf('class="ts-secs"'));
+  assert.ok(/<span class="ts-chk-l">5·6 결과 등록·부서별 확인<\/span><span class="ts-chk-t">결과 등록 전, 부서별 확인 \d+칸 중 0칸</.test(b) && b.indexOf('ts-chk-all') < 0, '건 행이 있으면 부서별 칸 수가 글에 든다');
+  assert.ok(b.indexOf('<span class="ts-chk-l">6 부서별 확인</span><span class="ts-chk-t">') < 0, '상단 목록에 6 단독 줄 없음(본문 구획 머리는 그대로)');
   const bd = body(bst({ state: 'DONE', done: true, sections: { date: true, mat_check: true, result: true, cells: true }, meeting: { date: '2026-12-18', tbd: false, rev: 1 }, mat_check: { material_id: 12, snap_no: 4 } }),
     { row: row({ cells: { A: { mark_cd: 'DONE' } } }) });
-  assert.ok(bd.indexOf('aria-label="완료 조건, 꼭 끝낼 4개 중 4개 끝남"') > 0 && bd.indexOf('<p class="ts-chk-all">체크표시 모두 완료됨 (*필수 항목)</p>') > 0 && bd.indexOf('완료로 표시됨') < 0);
+  assert.ok(bd.indexOf('aria-label="완료 조건, 꼭 끝낼 3개 중 3개 끝남"') > 0 && bd.indexOf('<p class="ts-chk-all">체크표시 모두 완료됨 (*필수 항목)</p>') > 0 && bd.indexOf('완료로 표시됨') < 0);
   assert.ok(bd.indexOf('2026-12-18 개최') > 0 && bd.indexOf('숫자 확인함(버전 4)') > 0);
   // 비대상 줄은 그대로
   assert.ok(body(bst({ hold_cd: 'NON_TARGET', state: 'NA' })).indexOf('ts-chk') < 0);
@@ -182,7 +189,7 @@ test('완료·완료 뒤 다시 열림·예전 체크', function () {
   // 이사회도 '다시 열린 구획' 묶음을 그리지 않는다(사용자 12-07) — 목록의 빈 네모가 대신한다
   const stale = body(bst({ state: 'DONE', done: true, done_stale: true, sections: { date: true, mat_check: true, result: false, cells: true } }), { board: BOARD_OK });
   assert.ok(stale.indexOf('class="ts-gaps"') < 0 && stale.indexOf('다시 열린 구획이 있습니다') < 0 && stale.indexOf('구획을 끝내고 [다음]을 다시 누르면 완료로 돌아옵니다.') < 0);
-  assert.ok(stale.indexOf('<li class="is-open">' + pt.CK_OPEN_SVG + '<span class="ts-chk-l">5 이사회 결과 등록·문서 보관</span>') > 0 && stale.indexOf('ts-chk-all') < 0 && stale.indexOf('예전 체크로') < 0);
+  assert.ok(stale.indexOf('<li class="is-open">' + pt.CK_OPEN_SVG + '<span class="ts-chk-l">5·6 결과 등록·부서별 확인</span><span class="ts-chk-t">결과 등록 전, 부서별 확인 완료') > 0 && stale.indexOf('ts-chk-all') < 0 && stale.indexOf('예전 체크로') < 0);
 });
 
 test('읽기 전용·상태 없음·불러오는 중·저장 중·오류', function () {
@@ -314,7 +321,7 @@ test('F6·C2·C3·C4 [다음] 창', function () {
   const c3 = pt.nextAskHtml(at, { view: view({ BOARD: bst({ sections: { date: true, mat_check: false, result: false, cells: false } }) }), row: row(), board: BOARD_OK });
   assert.ok(c3.indexOf('<h3 id="ts-ask-t">' + pt.STEPS[at].label + ' 확인</h3>') > 0 && c3.indexOf('아직 끝내지 않은 구획:') < 0);
   assert.ok(c3.indexOf('<span class="ts-chk-l">2 이사회 자료 준비</span><span class="ts-chk-t">수익성 분석표에서 옮겨 온 숫자를 원본과 맞춰 본 뒤 [확인]을 누르세요.</span>') > 0, '구획 2 안내는 이 창 줄로(사용자 12-07)');
-  assert.ok(c3.indexOf('<span class="ts-chk-l">5 이사회 결과 등록·문서 보관</span><span class="ts-chk-t">의결 결과(가결·부결)를 등록하지 않았습니다.</span>') > 0 && c3.indexOf('<span class="ts-chk-l">6 부서별 확인</span><span class="ts-chk-t">부서별 칸을 모두 기록하지 않았습니다.</span>') > 0 && c3.indexOf('1 이사회 개최일자') < 0, '끝난 구획은 줄 없음');
+  assert.ok(c3.indexOf('<span class="ts-chk-l">5·6 결과 등록·부서별 확인</span><span class="ts-chk-t">의결 결과(가결·부결)를 등록하지 않았습니다. 부서별 칸을 모두 기록하지 않았습니다.</span>') > 0 && c3.indexOf('1 이사회 개최일자') < 0, '끝난 구획은 줄 없음, 5·6은 한 줄(사용자 12-07)');
   assert.ok(/<button type="button" id="pp-nx-no" data-first="1">닫기<\/button><button type="button" id="pp-nx-ok">완료 없이 넘어가기<\/button>/.test(c3) && c3.indexOf('pp-st-done') < 0 && c3.indexOf('ts-go') < 0);
   const fin = idxOf('FIN_COMMITTEE');
   const c2 = pt.nextAskHtml(fin, { view: view({ FIN_COMMITTEE: cst({ sections: { date: true, result: true } }) }), row: row() });
@@ -377,7 +384,7 @@ test('위원회 [다음] \'아직 끝나지 않은 곳\' 창(사용자 12-06): �
   const bAsk = function (st, o) { return pt.nextAskHtml(idxOf('BOARD_DOC'), Object.assign({ view: view({ BOARD: st }), row: row(), board: BOARD_OK }, o || {})); };
   const bd = bAsk(bst({ sections: { date: true, mat_check: false, result: false, cells: false } }), { dateDirty: true });
   assert.ok(bd.indexOf('id="ts-ask-list"') > 0 && bd.indexOf('아직 끝내지 않은 구획:') < 0 && bd.indexOf('<span class="ts-chk-l">1 이사회 개최일자</span><span class="ts-chk-t">변경사항이 있습니다. 저장하지 않고 넘어가면 사라집니다.</span>') > 0);
-  assert.ok(bd.indexOf('1 이사회 개최일자') < bd.indexOf('2 이사회 자료 준비') && bd.indexOf('2 이사회 자료 준비') < bd.indexOf('5 이사회 결과 등록') && bd.indexOf('5 이사회 결과 등록') < bd.indexOf('6 부서별 확인'));
+  assert.ok(bd.indexOf('1 이사회 개최일자') < bd.indexOf('2 이사회 자료 준비') && bd.indexOf('2 이사회 자료 준비') < bd.indexOf('5·6 결과 등록·부서별 확인'));
   assert.ok(bd.indexOf('&#39;이사회&#39;를 완료로 표시하려면 아래를 채우세요.') > 0 || bd.indexOf('완료로 표시하려면 아래를 채우세요. 지금 넘어가면 이 단계는 완료로 표시되지 않습니다.') > 0);
   const bstale = bAsk(bst({ sections: { date: true, mat_check: true, result: true, cells: true }, mat_check_stale: false }));
   assert.ok(bstale.indexOf('id="pp-st-done" class="ts-go">완료하고 넘어가기<') > 0 && bstale.indexOf('ts-ask-list') < 0, '모두 끝나고 변경 없으면 C2 그대로');
@@ -456,6 +463,12 @@ test('배선(정적, 사용자 12-06): 날짜 [저장] 강조 동기화·승인�
   assert.ok(/\.ts-chk li\.is-open \.ts-ck \{ color:var\(--line-strong\); \}/.test(css) && /\.ts-chk\.is-stack li \{/.test(css) && /\.ts-acc-dirty \{/.test(css));
   assert.ok(!/\.is-unsaved[^{]*\{[^}]*background:\s*var\(--accent-color\)\s*[;}]/.test(css), '채운 파랑 금지');
   assert.ok(/\.ts-chk \.ts-chk-all \{ margin:8px 0 0; padding-top:8px; border-top:1px solid var\(--line\); font-size:14px; color:var\(--muted\); \}/.test(css), '완료 한 줄(사용자 12-07): 새 hex 없이 기존 변수만');
+  // 끝난 줄 초록 하이라이트(사용자 12-07): 틴트 바탕 + ✓ 초록 + 글자 --fg, 새 hex·직접 모서리 값 없음, 안 끝난 줄·사실 경고(is-bad)는 그대로
+  const dn = /\.ts-chk li\.is-done \{([^}]*)\}/.exec(css), dnT = /\.ts-chk li\.is-done \.ts-chk-t \{([^}]*)\}/.exec(css), dnC = /\.ts-chk li\.is-done \.ts-ck \{([^}]*)\}/.exec(css);
+  assert.ok(dn && /background:color-mix\(in srgb, var\(--green\) 14%, var\(--panel\)\)/.test(dn[1]) && /border-radius:var\(--r\)/.test(dn[1]) && !/#[0-9a-fA-F]{3,6}/.test(dn[1]), '연한 초록 틴트(12~16%), 새 hex 없음, 모서리 변수');
+  assert.ok(dnT && /color:var\(--fg\)/.test(dnT[1]) && dnC && /color:var\(--green\)/.test(dnC[1]), '글자 --fg·✓ 초록');
+  assert.ok(/\.ts-chk li\.is-bad \{ color:var\(--red\); font-weight:600; \}/.test(css) && !/\.ts-chk li\.is-open[^{]*\{[^}]*background/.test(css), '안 끝난 줄·사실 경고 모양 그대로');
+  assert.ok(/\.ts-chk li\.is-open \.ts-ck \{ color:var\(--line-strong\); \}/.test(css));
 });
 
 test('완료 조건 문안·J1·J19·J20: id로 가르고 번호·RATE_PRE 없음, 세 단계 모두 쪽 넘김 단추는 그대로', function () {

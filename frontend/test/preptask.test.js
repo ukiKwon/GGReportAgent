@@ -1304,7 +1304,7 @@ test('대본 배선: 단추 → 창(dlg.open·body 직계) → POST board-script
 test('7단계 확정 후: 일정·결과의 결과 칸·결과 문서 보관·부서별 확인', function () {
   const base = { state: 'ok', id: 12, confirmed: true, html: '', resultCd: 'SCHEDULED', meeting: '2026-12-03', canResult: true };
   const h = pt.bodyHtml(model(SB({ sections: { date: true, mat_check: true, result: true, cells: false } }), idxOf('BOARD_DOC'), { board: base, resFiles: '<div class="pp-files" data-kind="BOARD_RES"></div>' }));
-  const at = ['이사회 결과 등록·문서 보관</span>', '부서별 확인</span>'].map(function (x) { return h.indexOf(x); });
+  const at = ['id="ts-acc-h-result"', 'id="ts-acc-h-marks"'].map(function (x) { return h.indexOf(x); });   // 상단 체크 목록은 5·6을 한 줄로 합쳐(12-07) 구획 머리 id로 찾는다
   assert.ok(at[0] > 0 && at[0] < at[1]);
   assert.ok(/<select id="ts-res-cd">/.test(h) && /<option value="SCHEDULED" selected>의결 예정</.test(h) && /<option value="PASSED">가결</.test(h) && /<option value="REJECTED">부결</.test(h));
   assert.ok(/<input type="date" id="ts-res-date" value="2026-12-03">/.test(h) && /data-act="board-result">결과 등록</.test(h) && h.indexOf('<label for="ts-res-date">실제 개최일</label>') > 0);

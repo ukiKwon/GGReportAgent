@@ -418,8 +418,10 @@
       // 이사회 필수 구획 1·2·5·6(사용자 12-07)
       bd: {
         matOk: function (n) { return n ? '숫자 확인함(버전 ' + n + ')' : '숫자 확인함'; }, matStale: '확인 뒤 자료가 바뀜, 다시 확인', matNone: '숫자 확인 전',
+        // 구획 5(결과 등록)·6(부서별 확인)은 상단 목록에서 한 줄로 합쳐 보인다(사용자 12-07). 본문 구획은 그대로 둘이다.
+        label56: '5·6 결과 등록·부서별 확인',
         resOk: '결과 등록함', resNone: '결과 등록 전',
-        cellsAll: function (t) { return t + '칸 모두 기록함'; }, cellsPart: function (t, k) { return t + '칸 중 ' + k + '칸 기록'; }, cellsOk: '모두 기록함', cellsNone: '기록하지 않은 칸 있음',
+        cellsOk: '부서별 확인 완료', cellsNone: '부서별 확인 전', cellsPart: function (t, k) { return '부서별 확인 ' + t + '칸 중 ' + k + '칸'; },
       },
       shNone: '만든 승인안 없음',
       shRows: { RATE: '기준·가산금리를 모두 적은 줄 없음', AMOUNT: '1~4년 금액을 적은 줄 없음' },
@@ -442,6 +444,7 @@
       bdDateNone: '개최 예정일을 적지 않았습니다. 일정 전이면 \'미정\'에 체크하고 [저장]을 누르세요.',   // 옛 C4 창 안내 '일정 전이면 1 이사회 개최일자에서 미정에 체크해 두세요'를 이어받는다
       bdMat: '수익성 분석표에서 옮겨 온 숫자를 원본과 맞춰 본 뒤 [확인]을 누르세요.',
       bdMatStale: '확인한 뒤 이사회 자료가 바뀌었습니다. 바뀐 숫자를 보고 다시 [확인]을 누르세요.',
+      bd56: '5·6 결과 등록·부서별 확인',
       bdResult: '의결 결과(가결·부결)를 등록하지 않았습니다.',
       bdCells: '부서별 칸을 모두 기록하지 않았습니다.',
     },
@@ -1270,9 +1273,10 @@
     const dTxt = mt.tbd ? G.date.tbd : str(mt.date) ? str(mt.date) + (rDone ? ' 개최' : ' 예정') : dDone ? C.done : C.dateNone;
     const mTxt = mDone ? B.matOk(Number(mc.snap_no) || 0) : st.mat_check_stale === true ? B.matStale : B.matNone;
     let cTxt = cDone ? B.cellsOk : B.cellsNone;
-    if (o && o.row) { const g = pt.groupCount(o.row, s), kk = g.done + g.na; if (g.total) cTxt = kk === g.total ? B.cellsAll(g.total) : B.cellsPart(g.total, kk); }
+    if (!cDone && o && o.row) { const g = pt.groupCount(o.row, s), kk = g.done + g.na; if (g.total) cTxt = kk === g.total ? B.cellsOk : B.cellsPart(g.total, kk); }
+    // 5 결과 등록 · 6 부서별 확인은 한 줄(사용자 12-07): 끝남은 두 구획이 모두 끝났을 때만. 서버 sections 판정은 그대로.
     return [{ label: no('date') + ' ' + name.date, text: dTxt, done: dDone }, { label: no('doc') + ' ' + name.doc, text: mTxt, done: mDone },
-      { label: no('result') + ' ' + name.result, text: rDone ? B.resOk : B.resNone, done: rDone }, { label: no('marks') + ' ' + name.marks, text: cTxt, done: cDone }];
+      { label: B.label56, text: (rDone ? B.resOk : B.resNone) + ', ' + cTxt, done: rDone && cDone }];
   }
   // 위원회 필수 구획(1 개최일자 · 2 승인안) → [{ label, text, done }]. 목록은 서버 값만 보인다 — 저장 안 한 변경은 [저장] 옆 글자가 맡는다.
   pt.condChecks = function (s, st, o) {
@@ -1324,8 +1328,10 @@
     if (x.dateDirty === true) out.push({ label: lab('date'), text: A.dateDirty });
     else if (sec.date !== true) out.push({ label: lab('date'), text: A.bdDateNone });
     if (sec.mat_check !== true && Object.prototype.hasOwnProperty.call(sec, 'mat_check')) out.push({ label: lab('mat_check'), text: st.mat_check_stale === true ? A.bdMatStale : A.bdMat });
-    if (sec.result !== true && Object.prototype.hasOwnProperty.call(sec, 'result')) out.push({ label: lab('result'), text: A.bdResult });
-    if (sec.cells !== true && Object.prototype.hasOwnProperty.call(sec, 'cells')) out.push({ label: lab('cells'), text: A.bdCells });
+    // 5 결과 등록 · 6 부서별 확인은 상단 목록처럼 한 줄(사용자 12-07) — 비어 있는 쪽 글만 이어 붙인다.
+    const has = function (k) { return Object.prototype.hasOwnProperty.call(sec, k); };
+    const rOpen = sec.result !== true && has('result'), cOpen = sec.cells !== true && has('cells');
+    if (rOpen || cOpen) out.push({ label: A.bd56, text: (rOpen ? A.bdResult : '') + (rOpen && cOpen ? ' ' : '') + (cOpen ? A.bdCells : '') });
     return out;
   }
   pt.cmAskLines = function (s, st, o) {
