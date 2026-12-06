@@ -506,6 +506,151 @@ public class PrepCmtSheetApiTest {
         }
     }
 
+    // ── T12b 팀장 메모(사용자 12-06 '팀장님도 담당자 메모를') ─────────────────
+
+    private MvcResult memoBy(String emp, String bid, String step, String no, String text) throws Exception {
+        return send(true, base(bid, step) + "/sheets/" + no + "/memos", emp,
+                "{\"text\":" + om.writeValueAsString(text) + "}", "prep_detail", "sheet_memo_add");
+    }
+
+    @Test
+    public void T12b_이_건_팀의_영업팀장은_메모만_쓰고_표_저장_삭제_생성은_403() throws Exception {
+        String bid = opened(INST);
+        assertEquals(200, hold(bid, FIN, "TARGET", 0).getResponse().getStatus());
+        assertEquals(200, planTbd(bid, FIN, 0).getResponse().getStatus());
+        assertEquals(200, add(bid, FIN, RATE_BODY).getResponse().getStatus());
+        MvcResult m = memoBy(LEAD, bid, FIN, "1", "팀장 가상 메모");
+        assertEquals(text(m), 200, m.getResponse().getStatus());
+        assertEquals(1, json(m).path("memo_no").asInt());
+        assertFalse("팀장이 쓴 뒤에도 can_edit 는 false", json(m).path("stage").path("can_edit").asBoolean());
+        assertTrue(json(m).path("stage").path("can_memo").asBoolean());
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_CMT_MEMO WHERE BID_CASE_ID=? AND STEP_CD='FIN_COMMITTEE' AND ACTOR_EMP_NO=?", bid, LEAD));
+        assertEquals(1, act(bid, "SHEET_MEMO_ADD", "OK", "ST_FIN_COMMITTEE"));
+        // 표 저장·삭제·새 승인안·개최 여부는 팀장에게 여전히 403
+        MvcResult sv = send(false, base(bid, FIN) + "/sheets/1", LEAD, rateSave(1, null, "2.0"), "prep_detail", "sheet_save");
+        assertEquals(403, sv.getResponse().getStatus());
+        assertEquals(403, send(true, base(bid, FIN) + "/sheets/1/delete", LEAD, "{\"base_rev\":1}", "prep_detail", "sheet_del").getResponse().getStatus());
+        assertEquals(403, add(LEAD, bid, FIN, RATE_BODY).getResponse().getStatus());
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_CMT_SET WHERE BID_CASE_ID=?", bid));
+        assertEquals(1, act(bid, "SHEET_SAVE", "DENIED", "ST_FIN_COMMITTEE"));
+        // 담당자의 다음 저장은 팀장 메모를 '새 메모'로 본다(담당자 메모가 아니므로) — 자기 메모는 세지 않는 규칙 그대로
+        MvcResult blocked = send(false, base(bid, FIN) + "/sheets/1", MEMBER2, rateSave(1, "0", "2.0"), "prep_detail", "sheet_save");
+        assertEquals(text(blocked), 409, blocked.getResponse().getStatus());
+        assertTrue(text(blocked).contains("MEMO_UNSEEN"));
+    }
+
+    @Test
+    public void T12c_일반_조회자_부장_디자이너는_메모도_같은_403_상세의_can_memo는_담당자와_팀장만_true() throws Exception {
+        String bid = opened(INST);
+        assertEquals(200, hold(bid, BIZ, "TARGET", 0).getResponse().getStatus());
+        assertEquals(200, planTbd(bid, BIZ, 0).getResponse().getStatus());
+        assertEquals(200, add(bid, BIZ, AMT_BODY).getResponse().getStatus());
+        String first = null;
+        for (String emp : new String[]{MEMBER, HEAD, DESIGNER}) {
+            MvcResult r = memoBy(emp, bid, BIZ, "1", "가상");
+            assertEquals(emp, 403, r.getResponse().getStatus());
+            if (first == null) { first = text(r); }
+            assertEquals(first, text(r));
+            assertTrue(text(r), text(r).contains("이 입찰 건의 담당자·팀장만 쓸 수 있습니다."));
+        }
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_PREP_CMT_MEMO WHERE BID_CASE_ID=?", bid));
+        assertEquals(3, act(bid, "SHEET_MEMO_ADD", "DENIED", "ST_BIZ_COMMITTEE"));
+        assertTrue(stageOf(MEMBER2, bid, BIZ).path("can_memo").asBoolean());
+        assertTrue(stageOf(LEAD, bid, BIZ).path("can_memo").asBoolean());
+        assertFalse(stageOf(LEAD, bid, BIZ).path("can_edit").asBoolean());
+        MvcResult h = mockMvc.perform(get("/bidcases/" + bid + "/prep").header("X-Emp-No", HEAD)).andReturn();
+        if (h.getResponse().getStatus() == 200) {   // 부장은 읽기 전용 열람이 켜진 설정에서만 열린다
+            assertFalse(json(h).path("stages").path(BIZ).path("can_memo").asBoolean());
+        }
+    }
+
+    // ── T12d~f 메모 음성(security 12-06 하-1·하-3) ────────────────────
+
+    private static final String MEMO_DENY_MSG = "이 입찰 건의 담당자·팀장만 쓸 수 있습니다.";
+    private static final String LEAD2 = "5640327";    // 다른 영업팀장(시드: 이 건의 담당 팀 아님)
+    private static final String LEAD_B = "9990001";   // 가상 영업팀장 — 기본 시드에 없어 시험 안에서 만든다(4159283 은 개발 PC 전용 L01 시드라 시험 DB 에 없음)
+
+    private void seedLeadB() throws Exception {
+        jdbc.update("INSERT INTO USERS (EMP_NO, NAME, ROLE, POSITION_TITLE, APPROVAL_GRADE, STATUS, FAILED_LOGINS, CREATED_AT, UPDATED_AT)"
+                + " VALUES (?, '가상팀장', '영업팀장', '팀장', 'TEAM_LEAD', 'ACTIVE', 0, '2026-12-06T00:00:00.000000+00:00', '2026-12-06T00:00:00.000000+00:00')", LEAD_B);
+        flushCache();
+    }
+
+    /** JdbcTemplate 로 값을 바꾼 뒤 MyBatis 1차 캐시를 비운다(MyBatis 쓰기 한 번) — OrgScopeApiTest 와 같은 방식. */
+    private void flushCache() throws Exception {
+        mockMvc.perform(post("/bidcases").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"institution_id\":\"dobong\"}").header("X-User-Id", "dave")).andReturn();
+    }
+
+    /** 목표 건 + 위원회 한도 안의 승인안 1개(메모 대상) — 담당자 MEMBER2. */
+    private String bidWithSheet() throws Exception {
+        String bid = opened(INST);
+        assertEquals(200, hold(bid, FIN, "TARGET", 0).getResponse().getStatus());
+        assertEquals(200, planTbd(bid, FIN, 0).getResponse().getStatus());
+        assertEquals(200, add(bid, FIN, RATE_BODY).getResponse().getStatus());
+        return bid;
+    }
+
+    private int memoRows(String bid) {
+        return count("SELECT COUNT(*) FROM BID_PREP_CMT_MEMO WHERE BID_CASE_ID=?", bid);
+    }
+
+    @Test
+    public void T12d_다른_팀_다른_부서_팀장은_메모도_같은_403_문구는_메모_전용_쓰지_않는다() throws Exception {
+        String bid = bidWithSheet();
+        seedLeadB();
+        for (String emp : new String[]{LEAD2, LEAD_B}) {
+            MvcResult r = memoBy(emp, bid, FIN, "1", "가상");
+            assertEquals(emp + text(r), 403, r.getResponse().getStatus());
+            assertTrue(text(r), text(r).contains(MEMO_DENY_MSG));
+        }
+        // 이 건 팀 팀장은 같은 건에 쓸 수 있다 — 위 거절이 건 문제가 아님을 같이 본다
+        assertEquals(200, memoBy(LEAD, bid, FIN, "1", "가상 팀장").getResponse().getStatus());
+        assertEquals(1, memoRows(bid));
+        assertEquals(2, act(bid, "SHEET_MEMO_ADD", "DENIED", "ST_FIN_COMMITTEE"));
+        assertFalse("타 팀 팀장의 can_memo 는 false(상세가 열리면)", canMemoOrFalse(LEAD2, bid));
+    }
+
+    /** 상세가 열리지 않으면(403·404) false — 열리면 can_memo 값. */
+    private boolean canMemoOrFalse(String emp, String bid) throws Exception {
+        MvcResult r = mockMvc.perform(get("/bidcases/" + bid + "/prep").header("X-Emp-No", emp)).andReturn();
+        return r.getResponse().getStatus() == 200 && json(r).path("stages").path(FIN).path("can_memo").asBoolean();
+    }
+
+    @Test
+    public void T12e_관심_건은_팀장도_메모_403_담당자는_계속_쓴다() throws Exception {
+        String bid = bidWithSheet();
+        jdbc.update("UPDATE BID_PREP SET ORIGIN_CD='WATCH', ORIGIN_EMP_NO=? WHERE BID_CASE_ID=?", MEMBER2, bid);
+        flushCache();
+        MvcResult r = memoBy(LEAD, bid, FIN, "1", "가상");
+        assertEquals(text(r), 403, r.getResponse().getStatus());
+        assertTrue(text(r), text(r).contains(MEMO_DENY_MSG));
+        assertEquals(0, memoRows(bid));
+        assertEquals(1, act(bid, "SHEET_MEMO_ADD", "DENIED", "ST_FIN_COMMITTEE"));
+        assertEquals(200, memoBy(MEMBER2, bid, FIN, "1", "가상 담당").getResponse().getStatus());
+        assertFalse(canMemoOrFalse(LEAD, bid));
+    }
+
+    @Test
+    public void T12f_취소된_건과_끝난_건은_팀장_메모도_409_쓰지_않는다() throws Exception {
+        // 끝난 건(탈락 표시) — CASE_CLOSED
+        String closed = bidWithSheet();
+        markCell(closed, "RESULT", "LOST");
+        flushCache();
+        MvcResult c = memoBy(LEAD, closed, FIN, "1", "가상");
+        assertEquals(text(c), 409, c.getResponse().getStatus());
+        assertTrue(text(c), text(c).contains("CASE_CLOSED"));
+        assertEquals(0, memoRows(closed));
+        // 취소된 건 — STATE_CHANGED
+        String cancelled = bidWithSheet();
+        jdbc.update("UPDATE BID_PREP SET STATE_CD='CANCELLED' WHERE BID_CASE_ID=?", cancelled);
+        flushCache();
+        MvcResult x = memoBy(LEAD, cancelled, FIN, "1", "가상");
+        assertEquals(text(x), 409, x.getResponse().getStatus());
+        assertTrue(text(x), text(x).contains("STATE_CHANGED"));
+        assertEquals(0, memoRows(cancelled));
+    }
+
     // ── T13 본문 상한 ───────────────────────────────────────────────
 
     @Test

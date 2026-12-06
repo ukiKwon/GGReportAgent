@@ -1497,7 +1497,7 @@ test('F4 확정본 지정 창(파일 1개): 문구·단추 순서·채운 주버
   const v = view('IN_PROGRESS');
   const h = pt.nextAskHtml(PROFIT_IDX, { view: v, row: row(), marks: MARKS, attach: [att(7, '수익성<b>.xlsx')] });
   assert.ok(/class="modal-box tm-modal-box ts-ask" role="dialog" aria-modal="true" aria-labelledby="ts-ask-t" aria-describedby="ts-ask-d"/.test(h));
-  assert.ok(h.indexOf('<h3 id="ts-ask-t">확정본 지정</h3>') > 0);
+  assert.ok(h.indexOf('<h3 id="ts-ask-t">' + pt.STEPS[PROFIT_IDX].label + ' 확인</h3>') > 0);
   assert.ok(h.indexOf('&#39;수익성&lt;b&gt;.xlsx&#39; 파일을 수익성 분석표 확정본으로 지정하시겠습니까?') > 0, '파일 이름은 이스케이프');
   assert.ok(h.indexOf('확정본을 지정해야 &#39;수익성분석&#39; 단계가 완료로 표시됩니다. 지정하지 않고 넘어가도 나중에 이 단계의 파일 목록에서 지정할 수 있습니다.') > 0);
   assert.ok(/<p id="ts-ask-err" class="ap-err" role="alert"><\/p>/.test(h));

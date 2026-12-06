@@ -212,13 +212,13 @@ test('펼침 기억(위원회, 사용자 12-06): 한 번에 하나만 — stUi.o
   assert.ok(/id="ts-acc-h-date"[^>]*aria-expanded="true"/.test(bo) && /id="ts-acc-h-doc"[^>]*aria-expanded="true"/.test(bo), '이사회는 여럿 펼침 가능');
 });
 
-test('접힌 구획 머리 \'저장하지 않은 변경 있음\'(위원회, 사용자 12-06): 접혀 있을 때만 글자로, 펼친 구획·보기만은 없음', function () {
+test('접힌 구획 머리 \'변경사항 있음\'(위원회, 사용자 12-06): 접혀 있을 때만 글자로, 펼친 구획·보기만은 없음', function () {
   const sets = [{ set_no: 1, rev: 2, set_name: 'MMDA', rows: [{ kind: 'a', base_rate: '2.15', add_rate: '0.5', note: null }], memos: [] }];
   const st = cst({ sections: { date: true, sheet: false }, meeting: { date: '2026-12-18', tbd: false, rev: 1 }, sheets: sets, sheet_kind: 'RATE' });
   const draft = { d: { '1': { name: 'MMDA', rows: [{ kind: 'a', base_rate: '2.15', add_rate: '0.7', note: '' }] } }, order: [], seq: 0 };
   const ui = function (one, dd) { const u = { open: {}, busy: {}, err: {}, res: {}, sh: { FIN_COMMITTEE: draft }, dateDirty: { FIN_COMMITTEE: dd === true } }; if (one !== undefined) u.open['FIN_COMMITTEE|one'] = one; return u; };
   const head = function (h, k) { const a = h.indexOf('id="ts-acc-h-' + k + '"'); return h.slice(a, h.indexOf('</button>', a)); };
-  const mark = '<span class="ts-acc-dirty"><span class="sr-only">, </span>저장하지 않은 변경 있음</span>';
+  const mark = '<span class="ts-acc-dirty"><span class="sr-only">, </span>변경사항 있음</span>';
   const a = pt.bodyHtml(model(view({ FIN_COMMITTEE: st }), 'FIN_COMMITTEE', { stUi: ui('date', true) }));
   assert.ok(head(a, 'sheet').indexOf(mark) > 0, '접힌 구획 2(초안 있음)');
   assert.ok(head(a, 'date').indexOf('ts-acc-dirty') < 0, '펼친 구획 1은 [저장] 옆 글자가 맡는다');
@@ -242,7 +242,7 @@ test('접힌 구획 머리 \'저장하지 않은 변경 있음\'(위원회, 사�
 test('F6·C2·C3·C4 [다음] 창', function () {
   const at = idxOf('BOARD_DOC');
   const sched = pt.nextAskHtml(at, { view: view({ BOARD: bst() }), row: row(), board: BOARD_OK });
-  assert.ok(sched.indexOf('<h3 id="ts-ask-t">이사회 일정</h3>') > 0 && sched.indexOf('>이사회 일정 전인가요?</p>') > 0);
+  assert.ok(sched.indexOf('<h3 id="ts-ask-t">' + pt.STEPS[at].label + ' 확인</h3>') > 0 && sched.indexOf('>이사회 일정 전인가요?</p>') > 0);
   assert.ok(sched.indexOf('일정 전이면 &#39;1 이사회 개최일자&#39;에서 &#39;미정&#39;에 체크해 두세요.') > 0);
   assert.ok(/<button type="button" id="pp-nx-ok">일정 전이라 넘어가기<\/button><button type="button" id="pp-nx-sched" class="ts-go">개최일자 적기<\/button>/.test(sched) && sched.indexOf('id="pp-nx-no"') < 0);
   assert.strictEqual(pt.schedAsk(at, BOARD_OK, bst()), true);
@@ -257,7 +257,7 @@ test('F6·C2·C3·C4 [다음] 창', function () {
   const fin = idxOf('FIN_COMMITTEE');
   const c2 = pt.nextAskHtml(fin, { view: view({ FIN_COMMITTEE: cst({ sections: { date: true, result: true } }) }), row: row() });
   const nextLbl = pt.STEPS[fin + 1].label;   // FIN 다음 단계 이름은 STEPS에서 계산(사이에 단계가 끼어도 안 깨진다)
-  assert.ok(c2.indexOf('<h3 id="ts-ask-t">다음 단계로</h3>') > 0 && c2.indexOf('&#39;가격결정위원회(재무)&#39;를 완료로 표시하고 &#39;' + nextLbl + '&#39; 단계로 넘어갑니다. 누가·언제 완료했는지 남습니다.') > 0);
+  assert.ok(c2.indexOf('<h3 id="ts-ask-t">가격결정위원회 확인</h3>') > 0 && c2.indexOf('&#39;가격결정위원회(재무)&#39;를 완료로 표시하고 &#39;' + nextLbl + '&#39; 단계로 넘어갑니다. 누가·언제 완료했는지 남습니다.') > 0);
   // 쓸 수 없는 사람(can_edit 거짓·끝난 건·표 줄 없음)은 완료 단추 없는 공통 창
   const roSt = cst({ can_edit: false, sections: { date: true, result: true } });
   [{ view: view({ FIN_COMMITTEE: roSt }), row: row() }, { view: view({ FIN_COMMITTEE: cst({ sections: { date: true, result: true } }) }, { state_cd: 'CANCELLED' }), row: row() },
@@ -278,7 +278,9 @@ test('위원회 [다음] \'아직 끝나지 않은 곳\' 창(사용자 12-06): �
   const fin = idxOf('FIN_COMMITTEE'), cur = pt.STEPS[fin];
   const ask = function (st, o) { return pt.nextAskHtml(fin, Object.assign({ view: view({ FIN_COMMITTEE: st }), row: row() }, o || {})); };
   const a = ask(cst());
-  assert.ok(a.indexOf('<h3 id="ts-ask-t">아직 끝나지 않은 곳이 있습니다</h3>') > 0);
+  assert.ok(a.indexOf('<h3 id="ts-ask-t">가격결정위원회 확인</h3>') > 0 && a.indexOf('아직 끝나지 않은 곳이 있습니다') < 0, '제목은 <단계 이름> 확인');
+  const bz = pt.nextAskHtml(idxOf('BIZ_COMMITTEE'), { view: view({ BIZ_COMMITTEE: cst({ sheet_kind: 'AMOUNT' }) }), row: row() });
+  assert.ok(bz.indexOf('<h3 id="ts-ask-t">출연금심의위원회 확인</h3>') > 0);
   assert.ok(a.indexOf('&#39;가격결정위원회(재무)&#39;를 완료로 표시하려면 아래를 채우세요. 지금 넘어가면 이 단계는 완료로 표시되지 않습니다.') > 0);
   assert.ok(a.indexOf('aria-describedby="ts-ask-d ts-ask-list"') > 0 && a.indexOf('<div class="ts-chk is-stack" id="ts-ask-list" role="group" aria-label="끝나지 않은 곳">') > 0);
   assert.ok(a.indexOf('<li class="is-open">' + pt.CK_OPEN_SVG + '<span class="ts-chk-l">1 개최일자</span><span class="ts-chk-t">개최 예정일을 적지 않았습니다.</span></li>') > 0);
@@ -298,15 +300,15 @@ test('위원회 [다음] \'아직 끝나지 않은 곳\' 창(사용자 12-06): �
     sheets: [{ set_no: 1, rev: 2, set_name: 'MMDA', rows: [{ kind: 'a', base_rate: '2.15', add_rate: '0.5', note: null }], memos: [] }] });
   assert.ok(ask(done).indexOf('id="pp-st-done" class="ts-go">완료하고 넘어가기<') > 0, '변경 없으면 C2 그대로');
   const dd = ask(done, { dateDirty: true });
-  assert.ok(dd.indexOf('<span class="ts-chk-l">1 개최일자</span><span class="ts-chk-t">적은 날짜를 아직 저장하지 않았습니다. 넘어가면 고친 값이 사라집니다.</span>') > 0 && dd.indexOf('pp-st-done') < 0);
+  assert.ok(dd.indexOf('<span class="ts-chk-l">1 개최일자</span><span class="ts-chk-t">변경사항이 있습니다. 저장하지 않고 넘어가면 사라집니다.</span>') > 0 && dd.indexOf('pp-st-done') < 0);
   const sh = { sh: { FIN_COMMITTEE: { d: { '1': { name: 'MMDA', rows: [{ kind: 'a', base_rate: '2.15', add_rate: '0.7', note: '' }] }, n1: { name: '', rows: [] } }, order: ['n1'], seq: 1 } } };
   const sd = ask(done, { stUi: sh });
-  assert.ok(sd.indexOf('<span class="ts-chk-l">2-1 MMDA 금리 승인안</span><span class="ts-chk-t">저장하지 않은 변경이 있습니다.</span>') > 0);
+  assert.ok(sd.indexOf('<span class="ts-chk-l">2-1 MMDA 금리 승인안</span><span class="ts-chk-t">변경사항이 있습니다. [저장]을 누르세요.</span>') > 0);
   assert.ok(sd.indexOf('<span class="ts-chk-l">2-2 이름 없는 금리 승인안</span>') > 0, '새 항목도 저장 전 변경');
-  assert.ok(sd.indexOf('넘어가면 고친 값이 사라집니다') < 0, '승인안 초안은 건을 떠나기 전까지 남는다');
+  assert.ok(sd.indexOf('사라집니다') < 0, '승인안 초안은 건을 떠나기 전까지 남는다');
   // 줄 순서: 구획 번호 순 필수 구획 → 저장 안 한 승인안
   const both = ask(cst(), { dateDirty: true, stUi: { sh: { FIN_COMMITTEE: { d: { n1: { name: 'X', rows: [] } }, order: ['n1'], seq: 1 } } } });
-  assert.ok(both.indexOf('적은 날짜를 아직') < both.indexOf('만든 승인안이 없습니다') && both.indexOf('만든 승인안이 없습니다') < both.indexOf('2-1 X 금리 승인안'));
+  assert.ok(both.indexOf('저장하지 않고 넘어가면 사라집니다') < both.indexOf('만든 승인안이 없습니다') && both.indexOf('만든 승인안이 없습니다') < both.indexOf('2-1 X 금리 승인안'));
   // 쓸 수 없는 사람·이사회는 기존 창
   assert.ok(ask(cst({ can_edit: false })).indexOf('아직 끝나지 않은 곳') < 0);
   const bd = pt.nextAskHtml(idxOf('BOARD_DOC'), { view: view({ BOARD: bst({ sections: { date: true, mat_check: false, result: false, cells: false } }) }), row: row(), board: BOARD_OK, dateDirty: true });

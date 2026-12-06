@@ -1988,7 +1988,7 @@ public class PrepService {
         viewer.put("is_watch_owner", watch.isOwner(me.getEmpNo(), p));   // 140 C2b — 화면이 '관심 기관 · 통계 밖'·[중단] 안내에 쓴다
         viewer.put("can_upload", assignee && taskState);   // 첨부 올리기(71) — 활성 담당자, 과제 행이 있는 상태
         m.put("viewer", viewer);
-        m.put("stages", stageSvc.stagesView(bid, p.getStateCd(), p.getConfirmedAt(), assignee));   // 143 단계 4 + 145 3b — FIN_COMMITTEE·BIZ_COMMITTEE·BOARD·RATE_PRE (사번 없음)
+        m.put("stages", stageSvc.stagesView(bid, p.getStateCd(), p.getConfirmedAt(), assignee, !assignee && leadMemoReader(me, p)));   // 143 단계 4 + 145 3b — FIN_COMMITTEE·BIZ_COMMITTEE·BOARD·RATE_PRE (사번 없음)
         return m;
     }
 
@@ -2162,6 +2162,20 @@ public class PrepService {
      */
     boolean ownTeamLead(SysUser me, BidPrep p) {
         return WatchGate.isGoal(p) && isLead(me) && assignments.leadsCaseTeam(me, p);   // 140 C2 — 관심 건에는 '그 건 팀장' 자격이 없다
+    }
+
+    /**
+     * 위원회 승인안 메모(사용자 12-06 '팀장님도 담당자 메모를') — 활성 담당자가 아니어도 이 건 팀의 영업팀장이 상세를 읽을 수 있으면 메모만 쓴다.
+     * 새 규칙 없이 기존 판정 두 개의 곱이다: 팀장 자격({@link #ownTeamLead}) + 상세 열람({@link #canSee}). 부장·일반 영업·디자이너·타 팀 팀장은 false.
+     * PrepWriteGate 가 BID_PREP 잠금 뒤에 부른다. ⚠️ 사번은 자기신고다.
+     */
+    boolean leadMemoReader(SysUser me, String bidCaseId) {
+        BidPrep p = bidCaseId == null || bidCaseId.isEmpty() || bidCaseId.length() > 64 ? null : mapper.selectPrep(bidCaseId);
+        return p != null && leadMemoReader(me, p);
+    }
+
+    boolean leadMemoReader(SysUser me, BidPrep p) {
+        return isLead(me) && ownTeamLead(me, p) && canSee(me, p);
     }
 
     /** 확정 취소 권한(상태 무관) — 영업팀·영업팀장 중 확정한 사람, 또는 그 건 팀의 영업팀장(teamLead). 영업부장·디자이너는 없다. */

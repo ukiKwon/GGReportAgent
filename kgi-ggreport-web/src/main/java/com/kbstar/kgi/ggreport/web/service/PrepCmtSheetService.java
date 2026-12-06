@@ -25,7 +25,7 @@ import java.util.Map;
  * 본문 400/422(seen_memo_no 포함) → 세트 404 SHEET_NOT_FOUND(없음·지움) → 409 STALE_SHEET → 개최 여부 409(STAGE_NON_TARGET·HOLD_UNKNOWN) →
  * (생성만) 개최일자 없음 409 PLAN_REQUIRED → (저장·삭제만) 남의 새 메모 409 MEMO_UNSEEN(사용자 12-06) →
  * 같은 값 saved:false(STAGE_SAME) → 한도 409 → INSERT(PK 중복도 409) + 감사(같은 트랜잭션).
- * 세 표 모두 추가 전용: 저장·삭제는 새 개정(삭제 = DELETED_YN 1, 행·메모 보존), 메모는 쌓기만. 권한은 단계 쓰기 권한(활성 담당) 그대로.
+ * 세 표 모두 추가 전용: 저장·삭제는 새 개정(삭제 = DELETED_YN 1, 행·메모 보존), 메모는 쌓기만. 권한은 단계 쓰기 권한(활성 담당) 그대로 — 단 메모만 그 건을 읽는 자기 팀 영업팀장도 쓴다(사용자 12-06, {@link PrepService#leadMemoReader}).
  * 감사·접근 이력에 이름·숫자·메모 글을 싣지 않는다(누가·언제·어느 세트는 개정 표에 남는다). ⚠️ 사번·화면·버튼은 자기신고다.
  */
 @Service
@@ -39,8 +39,10 @@ public class PrepCmtSheetService {
     private final PrepCmtMapper sheets;
     private final PrepAudit audit;
 
-    public PrepCmtSheetService(PrepWriteGate gate, PrepStageService stages, PrepCmtMapper sheets, PrepAudit audit) {
-        this.gate = gate; this.stages = stages; this.sheets = sheets; this.audit = audit;
+    private final PrepService prep;   // 메모 끝점의 팀장 허용 판정(leadMemoReader) — 새 규칙 없이 상세 열람 판정을 쓴다
+
+    public PrepCmtSheetService(PrepWriteGate gate, PrepStageService stages, PrepCmtMapper sheets, PrepAudit audit, PrepService prep) {
+        this.gate = gate; this.stages = stages; this.sheets = sheets; this.audit = audit; this.prep = prep;
     }
 
     /** POST …/stages/{위원회}/sheets — 새 승인안(첫 [저장]). */
@@ -106,10 +108,16 @@ public class PrepCmtSheetService {
         return out(bidCaseId, step, true, n.getSetNo(), n.getRevNo(), n.getSavedAt(), g);
     }
 
-    /** POST …/sheets/{set_no}/memos — 메모 쌓기(수정·삭제 없음). 작성자·시각은 서버가 적는다. */
+    /**
+     * POST …/sheets/{set_no}/memos — 메모 쌓기(수정·삭제 없음). 작성자·시각은 서버가 적는다.
+     * 쓸 수 있는 사람(사용자 12-06): 활성 담당자 + 그 건을 읽는 자기 팀 영업팀장({@link PrepService#leadMemoReader}). 그 밖은 담당 아님과 같은 403.
+     * 팀장이 쓴 메모도 같은 SHEET_MEMO_ADD 로 남고 작성자는 팀장 사번·이름이다. 새 메모 확인(MEMO_UNSEEN)은 저장·삭제에만 걸려 여기엔 없다.
+     */
     @Transactional
     public Map<String, Object> memo(SysUser me, Actor actor, BoardUiIds.Ui ui, String bidCaseId, String stepRaw, String setNoRaw, PrepCmtSheetIn in) {
-        PrepWriteGate.Opened g = gate.open(me, bidCaseId);
+        PrepWriteGate.Opened g = gate.open(me, bidCaseId, new PrepWriteGate.ExtraWriter() {
+            public boolean allowed(SysUser who, String bid) { return prep.leadMemoReader(who, bid); }
+        });
         String step = cmtStep(stepRaw);
         String text = PrepCmtSheet.memo(in == null ? null : in.getText());
         PrepCmtSet cur = live(bidCaseId, step, setNoRaw);
@@ -193,7 +201,7 @@ public class PrepCmtSheetService {
         Map<String, Object> m = new LinkedHashMap<String, Object>();
         m.put("bid_case_id", bid); m.put("step_cd", step); m.put("saved", saved);
         m.put("set_no", setNo); m.put("set_rev", setRev); m.put("saved_at", savedAt);
-        m.put("stage", stages.stageAfterWrite(bid, step, g.marks));
+        m.put("stage", stages.stageAfterWrite(bid, step, g.marks, g.assignee));   // 팀장이 쓴 메모 뒤에는 can_edit=false(can_memo=true)
         return m;
     }
 

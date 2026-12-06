@@ -20,12 +20,15 @@ import java.util.Map;
 @Component
 public class PrepWriteGate {
     static final String DENY = "이 입찰 건의 담당자만 바꿀 수 있습니다.";
+    /** 메모 끝점(extra 있음) 전용 403 문구 — 모든 거절 사유에 같은 문구(담당 여부를 가르지 않는다). */
+    static final String MEMO_DENY = "이 입찰 건의 담당자·팀장만 쓸 수 있습니다.";
 
     /** 관문을 통과한 건의 잠근 상태와 끝난 건 판정에 쓴 4칸 mark(추정 판정에 다시 쓴다). */
     static final class Opened {
         final String state;
         final Map<String, String> marks;
-        Opened(String state, Map<String, String> marks) { this.state = state; this.marks = marks; }
+        final boolean assignee;   // true = 활성 담당자. false = extra(메모 끝점의 팀장)로 통과
+        Opened(String state, Map<String, String> marks, boolean assignee) { this.state = state; this.marks = marks; this.assignee = assignee; }
     }
 
     private final PrepMapper preps;
@@ -35,18 +38,35 @@ public class PrepWriteGate {
         this.preps = preps; this.assignments = assignments;
     }
 
+    /** 활성 담당자가 아닌 사람에게 한 가지 행위(메모)만 허용하는 추가 판정(사용자 12-06 '팀장도 담당자 메모') — PrepService 의 열람 판정을 그대로 쓴다. */
+    interface ExtraWriter {
+        boolean allowed(SysUser me, String bidCaseId);
+    }
+
     Opened open(SysUser me, String bidCaseId) {
-        if (!PrepBoardService.canList(me)) { throw new ApiException(403, DENY); }
+        return open(me, bidCaseId, null);
+    }
+
+    /**
+     * 같은 관문에 '활성 담당자 또는 extra 가 허용한 사람'을 통과시킨다(extra 는 BID_PREP 잠금 뒤에 부른다). 그 밖은 담당 아님과 같은 403.
+     * 메모 끝점만 쓴다 — 나머지 쓰기는 {@link #open(SysUser, String)} 그대로 활성 담당자만.
+     */
+    Opened open(SysUser me, String bidCaseId, ExtraWriter extra) {
+        String deny = extra != null ? MEMO_DENY : DENY;
+        if (!PrepBoardService.canList(me)) { throw new ApiException(403, deny); }
         boolean wellFormed = bidCaseId != null && bidCaseId.matches("[A-Za-z0-9._-]{1,64}");
         String state = wellFormed ? preps.selectStateForUpdate(bidCaseId) : null;   // 이 트랜잭션의 첫 문장 — 앞에 일반 SELECT 를 넣지 말 것
-        if (state == null || !assignments.isActiveAssignee(bidCaseId, me.getEmpNo())) { throw new ApiException(403, DENY); }
+        boolean assignee = state != null && assignments.isActiveAssignee(bidCaseId, me.getEmpNo());
+        if (state == null || !(assignee || (extra != null && extra.allowed(me, bidCaseId)))) {
+            throw new ApiException(403, deny);
+        }
         if (!PrepBoardService.CHECK_STATES.contains(state)) {
             throw coded(409, "STATE_CHANGED", "그 사이 상태가 바뀌었습니다. 새로 고친 뒤 다시 시도하세요.");
         }
         Map<String, String> marks = new HashMap<String, String>();
         for (PrepBoardCheck k : preps.selectStageMarksOf(bidCaseId)) { marks.put(k.getColCd(), k.getMarkCd()); }
         if (PrepStage5.isFinal(marks)) { throw coded(409, "CASE_CLOSED", "끝난 건은 고칠 수 없습니다."); }
-        return new Opened(state, marks);
+        return new Opened(state, marks, assignee);
     }
 
     /** C1 — 이사회가 비대상으로 들어가거나 나오는 변경은 건 상태가 IN_PROGRESS 일 때만(결재 중·승인 뒤에는 결재 근거가 바뀌지 않게). 위원회는 해당 없음. */

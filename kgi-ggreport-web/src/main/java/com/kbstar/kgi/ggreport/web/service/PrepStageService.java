@@ -270,27 +270,29 @@ public class PrepStageService {
         PrepMeetingDates.Meeting mt = meetings.resolve(Collections.singletonList(bid)).get(bid).get(step);
         PrepStage fresh = stages.selectCurrentOne(bid, step);
         m.put("hold_cd", fresh == null ? PrepSteps.hold(stageIn(bid, step, null, g.marks)).cd : fresh.getHoldCd());
-        m.put("stage", stageView(bid, step, fresh, g.marks, mt, true));
+        m.put("stage", stageView(bid, step, fresh, g.marks, mt, true, true));
         return m;
     }
 
     /** 상세 응답용 — 세 단계의 판정·구획·개최일. 이름만 싣고 사번은 싣지 않는다(security L3). 읽기만 한다. */
-    public Map<String, Object> stagesView(String bid, String caseState, String confirmedAt, boolean assignee) {
+    public Map<String, Object> stagesView(String bid, String caseState, String confirmedAt, boolean assignee, boolean leadMemo) {
         Map<String, String> marks = new HashMap<String, String>();
         for (PrepBoardCheck k : preps.selectStageMarksOf(bid)) { marks.put(k.getColCd(), k.getMarkCd()); }
-        boolean canEdit = assignee && PrepBoardService.CHECK_STATES.contains(caseState) && !PrepStage5.isFinal(marks);
+        boolean open = PrepBoardService.CHECK_STATES.contains(caseState) && !PrepStage5.isFinal(marks);
+        boolean canEdit = assignee && open;
+        boolean canMemo = (assignee || leadMemo) && open;   // 12-06 — 위원회 승인안 메모는 활성 담당자 + 그 건을 읽는 자기 팀 영업팀장
         Map<String, PrepMeetingDates.Meeting> mt = meetings.resolve(Collections.singletonList(bid)).get(bid);
         Map<String, PrepStage> curs = new HashMap<String, PrepStage>();
         for (PrepStage s : stages.selectCurrentOf(bid)) { curs.put(s.getStepCd(), s); }
         Map<String, Object> out = new LinkedHashMap<String, Object>();
         for (String step : PrepSteps.MEETING_STEPS) {
-            out.put(step, stageView(bid, step, curs.get(step), marks, mt.get(step), canEdit));
+            out.put(step, stageView(bid, step, curs.get(step), marks, mt.get(step), canEdit, canMemo));
         }
         out.put(PrepSteps.RATE_PRE, rateView(bid, confirmedAt, canEdit));   // NEXT 145 3b
         return out;
     }
 
-    private Map<String, Object> stageView(String bid, String step, PrepStage cur, Map<String, String> marks, PrepMeetingDates.Meeting mt, boolean canEdit) {
+    private Map<String, Object> stageView(String bid, String step, PrepStage cur, Map<String, String> marks, PrepMeetingDates.Meeting mt, boolean canEdit, boolean canMemo) {
         PrepSteps.StageIn sin = stageIn(bid, step, cur, marks);
         PrepSteps.Hold h = PrepSteps.hold(sin);
         Map<String, Object> m = new LinkedHashMap<String, Object>();
@@ -318,6 +320,7 @@ public class PrepStageService {
             String kind = PrepCmtSheet.kindOf(step);   // 사용자 12-05 — 구획 2 승인안(지운 세트 제외, 이름만·사번 없음)
             m.put("sheet_kind", kind);
             m.put("sheets", PrepCmtSheet.view(kind, sheets.selectCurrentSets(bid, step), sheets.selectCurrentRows(bid, step), sheets.selectMemos(bid, step)));
+            m.put("can_memo", canMemo);   // 12-06 — 담당자 또는 자기 팀 영업팀장. 표 저장·삭제·결과·개최일은 can_edit(담당자만)
         }
         m.put("can_edit", canEdit);
         String[] block = PrepSteps.H_NON_TARGET.equals(h.cd) ? null : nonTargetBlock(bid, step, cur);
@@ -545,8 +548,13 @@ public class PrepStageService {
 
     /** 승인안 쓰기 뒤 그 단계의 상세 모습(stage). 관문을 지났으니 can_edit=true. 사번 없음. */
     public Map<String, Object> stageAfterWrite(String bid, String step, Map<String, String> marks) {
+        return stageAfterWrite(bid, step, marks, true);
+    }
+
+    /** 메모 끝점용 — 팀장(담당자 아님)이 쓴 뒤에는 can_edit=false, can_memo=true. */
+    public Map<String, Object> stageAfterWrite(String bid, String step, Map<String, String> marks, boolean canEdit) {
         PrepMeetingDates.Meeting mt = meetings.resolve(Collections.singletonList(bid)).get(bid).get(step);
-        return stageView(bid, step, stages.selectCurrentOne(bid, step), marks, mt, true);
+        return stageView(bid, step, stages.selectCurrentOne(bid, step), marks, mt, canEdit, true);
     }
 
     /**

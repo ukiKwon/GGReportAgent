@@ -335,7 +335,9 @@
     resFilesHint: '이사회 의결서·결과 통보 같은 결과 문서를 올려 보관합니다. PDF·HWPX·DOCX·XLSX.',
     resFilesEmpty: '아직 올린 결과 문서가 없습니다.',
     filesLater: '담당자 지정이 끝나면 담당 영업이 올리고, 담당 영업·영업팀장·영업부장이 봅니다.',
-    nextAskTitle: '다음 단계로',
+    // [다음] 확인 창 제목은 모두 '<지금 단계 이름> 확인'(사용자 12-06). 이름은 화면 제목에 보이는 단계 이름(STEPS label) 그대로.
+    // 위원회는 괄호 부서 표기를 뺀 이름('가격결정위원회 확인' — 사용자 예시), 그 밖은 단계 이름(label) 그대로.
+    nextAskTitle: function (cur) { return (cur && pt.stageKind(cur) === 'COMMITTEE' ? pt.meetingName(cur) : str(cur && cur.label)) + ' 확인'; },
     // 넘어가는 것만으로는 완료로 표시되지 않는다 — 2단계(입찰공고확인)만 넘어가면서 '확인 완료'를 기록한다(prep.js closeNextAsk)
     nextAsk: function (label, closed) { return '\'' + label + '\' 단계로 넘어갑니다.' + (closed ? '' : ' 넘어가는 것만으로는 지금 단계가 완료로 표시되지 않습니다.'); },
     nextAskNotice: function (label) { return '\'' + label + '\' 단계로 넘어가면서 입찰공고확인을 \'확인 완료\'로 기록합니다. 누가·언제 확인했는지 남습니다.'; },
@@ -343,7 +345,6 @@
     nextOk: '넘어가기',
     nextOkNotice: '확인하고 넘어가기',
     // 4단계 [다음]: 확정본 지정 확인(F4)
-    askSetTitle: '확정본 지정',
     askSetOne: function (f) { return '\'' + f + '\' 파일을 수익성 분석표 확정본으로 지정하시겠습니까?'; },
     askSetMany: function (n) { return '올린 수익성 분석표 ' + n + '개 중 확정본으로 지정할 파일을 고르세요.'; },
     askSetLegend: '확정본으로 지정할 파일',
@@ -354,7 +355,6 @@
     askSetBusy: '지정하는 중…',
     askSetFail: function (why) { return '확정본으로 지정하지 못했습니다. ' + why; },
     // 7단계 [다음]: 이사회 일정 확인(F6)
-    askSchedTitle: '이사회 일정',
     askSchedQ: '이사회 일정 전인가요?',
     askSchedNote: '일정 전이면 \'1 이사회 개최일자\'에서 \'미정\'에 체크해 두세요. 적지 않아도 다음 단계로 넘어갈 수 있지만 완료로 표시되지 않습니다.',
     askSchedSkip: '일정 전이라 넘어가기',
@@ -411,7 +411,7 @@
     none: '이 위원회에는 없음',
     opt: '선택',
     pending: '아직 끝나지 않음',
-    secDirty: '저장하지 않은 변경 있음',   // 접힌 구획 머리(위원회, 사용자 12-06 — 구획은 한 번에 하나만 펼치고, 접혀도 적던 값은 남긴다)
+    secDirty: '변경사항 있음',   // 접힌 구획 머리(위원회, 사용자 12-06 — 구획은 한 번에 하나만 펼치고, 접혀도 적던 값은 남긴다)
     // 완료 조건 목록(사용자 12-06, design-reviewer 2026-12-06_0107 4·6-①) — 위원회 5·6단계부터. 끝남·남음은 서버 sections, 값 글자는 meeting·sheets로 만든다.
     // 상시 안내 문장(완료 조건 문장·구획 안내)은 화면에서 뺐다 — 원문은 docs/화면규칙/제안 준비 현황 - 기관 상세.md '화면 안내문 원문 보관'.
     ck: {
@@ -424,16 +424,15 @@
     },
     // [다음] '아직 끝나지 않은 곳' 창(사용자 12-06, design-reviewer 2026-12-06_0107 4·6-③) — 위원회만. 단추 [닫기](첫 커서)·[완료 없이 넘어가기] 둘 다 보통 단추.
     ask: {
-      title: '아직 끝나지 않은 곳이 있습니다',
       body: function (cur) { return '\'' + cur + '\'' + josaOf(cur, '을', '를') + ' 완료로 표시하려면 아래를 채우세요. 지금 넘어가면 이 단계는 완료로 표시되지 않습니다.'; },
       list: '끝나지 않은 곳',
       dateNone: '개최 예정일을 적지 않았습니다.',
       dateTbd: '\'미정\'으로 저장돼 있습니다. 날짜가 정해지면 적고 [저장]을 누르세요.',
       // 날짜 초안은 단계를 옮기면 버려진다(prep.putBoardDraft가 건|단계가 다르면 버림) — 그래서 사라진다고 말한다. 승인안 초안은 건을 떠나기 전까지 남는다.
-      dateDirty: '적은 날짜를 아직 저장하지 않았습니다. 넘어가면 고친 값이 사라집니다.',
+      dateDirty: '변경사항이 있습니다. 저장하지 않고 넘어가면 사라집니다.',
       shNone: { RATE: '만든 승인안이 없습니다. [항목 추가]로 상품마다 하나씩 만드세요.', AMOUNT: '만든 승인안이 없습니다. [항목 추가]로 항목마다 하나씩 만드세요.' },
       shRows: { RATE: '기준금리(A)와 가산금리(B)를 모두 적은 줄이 없습니다.', AMOUNT: '1~4년 중 한 칸이라도 금액을 적은 줄이 없습니다.' },
-      shDirty: '저장하지 않은 변경이 있습니다.',
+      shDirty: '변경사항이 있습니다. [저장]을 누르세요.',
       other: '아직 끝나지 않았습니다.',
     },
     block: {
@@ -535,7 +534,7 @@
       sum: function (n) { return n ? '승인안 ' + n + '개' : '만든 승인안 없음'; },
       noName: function (k) { return '이름 없는 ' + G.sh.title[shk(k)]; },
       add: '항목 추가', del: '항목 삭제', rowAdd: '행 추가', rowDel: '삭제', save: '저장',
-      dirty: '저장하지 않은 변경이 있습니다.',
+      dirty: '변경사항 있음',
       saved: function (who, at) { const w = [who, at].filter(Boolean).join(', '); return '저장했습니다' + (w ? ' (' + w + ')' : ''); },
       fail: function (k) { return G.sh.title[shk(k)] + '을 저장하지 못했습니다. '; },
       needName: function (k) { return G.sh.nameLabel[shk(k)] + '을 적으세요.'; },
@@ -883,6 +882,7 @@
   pt.sheetSecHtml = function (o) {
     const k = shk(o.sk), H = G.sh, cols = pt.SHEET_COLS[k], key = str(o.key), ro = o.ro === true, ui = o.ui || {};
     const busy = str(o.busy), err = o.err && typeof o.err === 'object' ? o.err : null, isRate = k === 'RATE';
+    const canMemo = o.st && typeof o.st.can_memo === 'boolean' ? o.st.can_memo : !ro;
     const items = pt.sheetItems(o.st, k, ro ? null : (ui.sh || {})[key]);
     const dis = function (op) { return busy === op ? ' aria-disabled="true"' : ''; };
     const saving = function (op) { return busy === op ? '<span class="ts-saving">' + esc(T.saving) + '</span>' : ''; };
@@ -924,7 +924,8 @@
       if (!it.set) return ro ? '' : '<div class="ts-memo">' + note(H.memoLater) + '</div>';
       const ms = arr(it.set.memos), cnt = Math.max(Number(it.set.memo_count) || 0, ms.length), mid = id(sid, 'merr');
       const me = err && err.op === 'memo:' + sid && err.text ? err : null;
-      // 순서(사용자 12-06): 제목 → 상시 안내(쓸 수 있는 사람만) → 최신 메모 → [이전 메모 n개] → 메모 입력. 블록 전체가 표보다 위에 온다(itemHtml).
+      // 순서(사용자 12-06): 제목 → 상시 안내(값을 고칠 수 있는 사람만) → 최신 메모 → [이전 메모 n개] → 메모 입력. 블록 전체가 표·[저장] 줄 아래에 온다(itemHtml).
+      // 입력칸은 서버 can_memo(팀장 포함)를 따르고, 없으면 값 고치기 권한(ro)을 따른다.
       let s = '<div class="ts-memo"><p class="ts-memo-h">' + esc(H.memoHead) + '</p>';
       if (!ro) s += '<p class="ts-memo-guide" id="' + id(sid, 'mg') + '">' + esc(H.memoGuide) + '</p>';
       s += ms.length ? memoItemHtml(ms[0]) : note(H.memoNone);
@@ -933,7 +934,7 @@
         s += '<button type="button" class="ts-memo-tg" data-act="sh-memo-tg"' + at(sid) + ' aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="' + oid + '">' + ICO_CHEV + '<span>' + esc(H.older(cnt - 1)) + '</span></button>' +
           '<ol class="ts-memo-old" id="' + oid + '"' + (open ? '' : ' hidden') + '>' + ms.slice(1).map(function (x) { return '<li>' + memoItemHtml(x) + '</li>'; }).join('') + '</ol>';
       }
-      if (!ro) {
+      if (canMemo) {
         s += '<div class="ts-memo-in"><textarea id="' + id(sid, 'memo') + '"' + at(sid, 'memo') + ' maxlength="' + pt.MEMO_MAX + '" rows="2" aria-label="' + esc(lbl + ' ' + H.memoNew) + '"' +
           (me ? ' aria-invalid="true" aria-describedby="' + mid + '"' : '') + '>' + esc((ui.memo || {})[key + '|' + sid] || '') + '</textarea>' +
           '<button type="button" data-act="sh-memo"' + at(sid) + dis('memo:' + sid) + '>' + esc(H.memoGo) + '</button>' + saving('memo:' + sid) + '</div>' +
@@ -955,7 +956,6 @@
       let s = '<section class="ts-rset" id="' + id(sid) + '" aria-labelledby="' + hid + '"><div class="ts-rset-h"><h5 id="' + hid + '" tabindex="-1"><span class="ts-rset-n">' + no + '</span>' +
         '<span class="ts-rset-t' + (t.blank ? ' is-blank' : '') + '">' + esc(t.text) + '</span></h5>' +
         (ro ? '' : '<button type="button" class="end" data-act="sh-del"' + at(sid) + ' aria-label="' + esc(lbl + ' ' + H.del) + '"' + dis('sheetDel:' + sid) + '>' + esc(H.del) + '</button>' + saving('sheetDel:' + sid)) + '</div>';
-      s += memoHtml(it, lbl);   // 담당자 메모(지시 사항)를 이름·표보다 먼저 읽게 한다(사용자 12-06)
       if (!ro) s += '<div class="ts-rset-name"><label for="' + id(sid, 'nm') + '">' + esc(H.nameLabel[k]) + '</label><input type="text" id="' + id(sid, 'nm') + '"' + at(sid, 'set_name') +
         ' maxlength="30" placeholder="' + esc(H.namePh[k]) + '" value="' + esc(it.d.name) + '"' + inv('set_name') + '></div>';
       s += '<table class="ts-rt' + (ro ? ' is-ro' : '') + '" aria-labelledby="' + hid + '"><caption>' + esc(H.unit[k]) + '</caption>' + colgroup + thead + '<tbody>' + body + '</tbody></table>';
@@ -965,7 +965,7 @@
         '<span class="st' + (it.dirty ? ' is-dirty' : '') + '" id="' + id(sid, 'st') + '" aria-live="polite">' + esc(pt.sheetStatus(it.set, it.dirty)) + '</span>' +
         // 저장하지 않은 변경이 있을 때만 [저장] 강조(사용자 12-06, design 6-②) — 색만으로 알리지 않게 옆 상태 글자를 aria-describedby로 잇는다. 입력 중에는 prep.onSheetInput이 class를 맞춘다.
         '<button type="button"' + (it.dirty ? ' class="is-unsaved"' : '') + ' data-act="sh-save"' + at(sid) + ' aria-label="' + esc(lbl + ' ' + H.save) + '" aria-describedby="' + id(sid, 'st') + '"' + dis('sheet:' + sid) + '>' + esc(H.save) + '</button>' + saving('sheet:' + sid) + '</div>';
-      return s + '</section>';
+      return s + memoHtml(it, lbl) + '</section>';   // 담당자 메모는 표·[저장] 줄 아래(사용자 12-06 오후 — 오전의 '표 위' 배치를 되돌림)
     }
     const addErr = err && err.op === 'sh-add' && err.text ? '<p class="ts-rt-err" id="ts-sh-add-err" role="alert">' + esc(err.text) + '</p>' : '';
     // 상시 안내(구획 설명·빈 상태 방법)는 뺐다(사용자 12-06). 빈 상태면 [항목 추가]를 .ts-empty 상자 안에 둔다(design 12-06 5절).
@@ -2714,6 +2714,7 @@
     const i = pt.clampIdx(idx);
     const s = pt.STEPS[i + 1];
     if (!s) return '';
+    const cur = pt.STEPS[i], title = T.nextAskTitle(cur);   // 모든 [다음] 확인 창 제목: '<지금 단계 이름> 확인'(사용자 12-06)
     const files = pt.confirmAskFiles(i, x.view, x.attach);
     if (files) {
       const one = files.length === 1;
@@ -2721,40 +2722,40 @@
       const tail = '<p class="tm-note">' + esc(T.askSetNote) + '</p>';
       const acts = askBtn('pp-nx-no', T.nextNo) + askBtn('pp-nx-skip', T.askSetSkip) +
         askBtn('pp-nx-set', T.askSetGo, true, ' data-attach="' + esc(str(files[0].attach_id)) + '"');
-      if (one) return askBox(T.askSetTitle, T.askSetOne(str(files[0].name)), (piiBadge(files[0]) ? '<p class="tm-note">' + piiBadge(files[0]) + '</p>' : '') + tail + err, acts);
+      if (one) return askBox(title,T.askSetOne(str(files[0].name)), (piiBadge(files[0]) ? '<p class="tm-note">' + piiBadge(files[0]) + '</p>' : '') + tail + err, acts);
       const list = '<div class="modal-scroll tm-m-body"><fieldset class="tm-fs"><legend>' + esc(T.askSetLegend) + '</legend>' + files.map(function (r, k) {
         const who = r.uploaded_by && r.uploaded_by.name ? r.uploaded_by.name : '';
         return '<div><label><input type="radio" name="ts-ask-file" value="' + esc(str(r.attach_id)) + '"' + (k === 0 ? ' checked' : '') + '> ' + esc(str(r.name)) + '</label><br>' +
           '<span class="pp-fsize">' + esc(prep.stamp(r.uploaded_at)) + (who ? ' · ' + esc(who) : '') + '</span>' + (piiBadge(r) ? ' ' + piiBadge(r) : '') + '</div>';
       }).join('') + '</fieldset></div>';
-      return askBox(T.askSetTitle, T.askSetMany(files.length), list + tail + err, acts);
+      return askBox(title, T.askSetMany(files.length), list + tail + err, acts);
     }
-    const cur = pt.STEPS[i], stg = pt.stageOf(x.view, cur);
+    const stg = pt.stageOf(x.view, cur);
     if (stg && str(stg.hold_cd) === 'TARGET' && str(stg.state) !== 'DONE' && !pt.stageReadOnly(stg, pt.markGate(x.view, x.row, x.rowState))) {   // 쓸 수 없는 사람은 아래 공통 창(완료 단추 없음)
       if (pt.schedAsk(i, x.board, stg)) {   // C4
-        return askBox(T.askSchedTitle, T.askSchedQ, '<p class="tm-note">' + esc(T.askSchedNote) + '</p>',
+        return askBox(title,T.askSchedQ, '<p class="tm-note">' + esc(T.askSchedNote) + '</p>',
           askBtn('pp-nx-ok', T.askSchedSkip) + askBtn('pp-nx-sched', T.askSchedGo, true));
       }
       const kind = pt.stageKind(cur), meet = pt.meetingName(cur), sc = stg.sections || {};
       if (kind === 'COMMITTEE') {   // 위원회(사용자 12-06): 필수 구획이 남았거나 저장 안 한 변경(날짜·승인안 초안)이 있으면 '아직 끝나지 않은 곳' 창. 첫 커서 [닫기], 두 단추 모두 보통 단추.
         const lines = pt.cmAskLines(cur, stg, { dateDirty: x.dateDirty === true, stUi: x.stUi });
         if (lines.length) {
-          return askBox(G.ask.title, G.ask.body(cur.label), pt.askListHtml(lines),
+          return askBox(title, G.ask.body(cur.label), pt.askListHtml(lines),
             askBtn('pp-nx-no', T.nextNo, false, ' data-first="1"') + askBtn('pp-nx-ok', G.c3Go), 'ts-ask-list');
         }
       }
       const openKeys = Object.keys(sc).filter(function (k) { return sc[k] !== true && pt.SERVER_SEC[k]; });
       if (!openKeys.length) {   // C2: 필수 구획을 다 끝냄
-        return askBox(T.nextAskTitle, G.c2Body(cur.label, s.label), '<p id="ts-ask-err" class="ap-err" role="alert"></p>',
+        return askBox(title, G.c2Body(cur.label, s.label), '<p id="ts-ask-err" class="ap-err" role="alert"></p>',
           askBtn('pp-nx-no', T.nextNo) + askBtn('pp-st-done', G.c2Go, true));
       }
       // C3: 필수 구획이 남음 — 기존 문장 + 남은 구획 이름
-      return askBox(T.nextAskTitle, T.nextAsk(s.label, false) + ' ' + G.c3List(openKeys.map(function (k) { return pt.secFull(kind, meet, pt.SERVER_SEC[k], pt.sheetKind(cur, stg)); })), '',
+      return askBox(title, T.nextAsk(s.label, false) + ' ' + G.c3List(openKeys.map(function (k) { return pt.secFull(kind, meet, pt.SERVER_SEC[k], pt.sheetKind(cur, stg)); })), '',
         askBtn('pp-nx-no', T.nextNo) + askBtn('pp-nx-ok', G.c3Go, true));
     }
-    if (x.noticeDue === true) return askBox(T.nextAskTitle, T.nextAskNotice(s.label), '', askBtn('pp-nx-no', T.nextNo) + askBtn('pp-nx-ok', T.nextOkNotice, true));
+    if (x.noticeDue === true) return askBox(title,T.nextAskNotice(s.label), '', askBtn('pp-nx-no', T.nextNo) + askBtn('pp-nx-ok', T.nextOkNotice, true));
     const closed = pt.stepState(pt.STEPS[i], x.view, x.row, x.marks).closed;
-    return askBox(T.nextAskTitle, T.nextAsk(s.label, closed), '', askBtn('pp-nx-no', T.nextNo) + askBtn('pp-nx-ok', T.nextOk, true));
+    return askBox(title, T.nextAsk(s.label, closed), '', askBtn('pp-nx-no', T.nextNo) + askBtn('pp-nx-ok', T.nextOk, true));
   };
 
   // ── 상세 전체 ────────────────────────────────────────────────────

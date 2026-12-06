@@ -172,7 +172,7 @@ test('초안: 고친 값이 서버 값을 이기고 저장 안 한 변경 표시
   const h = fin(cst({ sheets: RATE_SETS }), { stUi: ui({ sh: { FIN_COMMITTEE: d }, err: { FIN_COMMITTEE: { op: 'sheet:1', text: 'E1', field: 'add_rate', row: 1 } } }) });
   assert.ok(/<output id="ts-sh-1-r0-sum" aria-label="1번째 줄 제안금리">2.75%<\/output>/.test(h) && h.indexOf('id="ts-sh-1-r1-kind"') < 0);
   assert.ok(/id="ts-sh-1-r0-add_rate"[^>]*value="\+0.6%"/.test(h), '초안은 적은 자릿수 그대로 + %');
-  assert.ok(/<span class="st is-dirty" id="ts-sh-1-st" aria-live="polite">저장하지 않은 변경이 있습니다.<\/span>/.test(h));
+  assert.ok(/<span class="st is-dirty" id="ts-sh-1-st" aria-live="polite">변경사항 있음<\/span>/.test(h));
   assert.ok(/id="ts-sh-1-r0-add_rate"[^>]*aria-invalid="true" aria-describedby="ts-sh-1-err">/.test(h) && h.indexOf('<p class="ts-rt-err" id="ts-sh-1-err" role="alert">E1</p>') > 0);
   assert.ok(/<span class="ts-rset-n">2-2<\/span><span class="ts-rset-t is-blank">상품 이름을 적으세요<\/span>/.test(h) && h.indexOf('저장한 뒤에 메모를 남길 수 있습니다.') > 0);
   assert.ok(/data-act="sh-del" data-sid="n1" aria-label="2-2 이름 없는 금리 승인안 항목 삭제">/.test(h));
@@ -194,7 +194,7 @@ test('구획 1 [달력]: 위원회만·미정이면 꺼짐 / 미정 저장이면
 test('승인안 [저장] 강조(사용자 12-06): 저장값과 다를 때만 is-unsaved + 상태 글자, 새 항목도, 저장 중에도 모양 유지', function () {
   const d = { d: { '1': { name: 'MMDA', rows: [{ kind: '1억 미만', base_rate: '2.15', add_rate: '0.6', note: '기존 유지' }] }, n1: { name: '', rows: [pt.sheetEmptyRow('RATE')] } }, order: ['n1'], seq: 1 };
   const h = fin(cst({ sheets: RATE_SETS }), { stUi: ui({ sh: { FIN_COMMITTEE: d } }) });
-  assert.ok(/<span class="st is-dirty" id="ts-sh-1-st" aria-live="polite">저장하지 않은 변경이 있습니다\.<\/span><button type="button" class="is-unsaved" data-act="sh-save" data-sid="1" aria-label="2-1 MMDA 금리 승인안 저장" aria-describedby="ts-sh-1-st">저장</.test(h));
+  assert.ok(/<span class="st is-dirty" id="ts-sh-1-st" aria-live="polite">변경사항 있음<\/span><button type="button" class="is-unsaved" data-act="sh-save" data-sid="1" aria-label="2-1 MMDA 금리 승인안 저장" aria-describedby="ts-sh-1-st">저장</.test(h));
   assert.ok(/<button type="button" class="is-unsaved" data-act="sh-save" data-sid="n1"/.test(h), '새 항목은 저장 전이라 강조');
   const same = fin(cst({ sheets: RATE_SETS }), { stUi: ui({ sh: { FIN_COMMITTEE: { d: { '1': pt.sheetDraftOf('RATE', RATE_SETS[0]) }, order: [], seq: 0 } } }) });
   assert.ok(same.indexOf('is-unsaved') < 0, '서버 값과 같으면 강조 없음');
@@ -306,21 +306,33 @@ test('승인안 [저장] base_rev: 초안이 있으면 초안을 만든 시점�
 });
 
 // ── 담당자 메모 확인(사용자 12-06, planner 2026-12-06_0008 4절) ─────────────────
-test('담당자 메모 배치: 제목 → 상시 안내 → 최신 메모 → 이전 메모 → 메모 입력이 이름·표보다 위, 보기만은 안내 없이 표 위', function () {
+test('담당자 메모 배치(사용자 12-06 오후): 이름 → 표 → [행 추가]·[저장] 줄 → 메모(제목·상시 안내·최신·이전·입력), 보기만은 안내 없이 표 아래', function () {
   const h = fin(cst({ sheets: RATE_SETS }));
   const sec = h.slice(h.indexOf('<section class="ts-rset" id="ts-sh-1"'), h.indexOf('</section>', h.indexOf('id="ts-sh-1"')));
   const at = function (x) { const i = sec.indexOf(x); assert.ok(i > 0, x); return i; };
-  const order = [at('id="ts-sh-1-h"'), at('<p class="ts-memo-h">담당자 메모</p>'),
+  const order = [at('id="ts-sh-1-h"'), at('id="ts-sh-1-nm"'), at('<table class="ts-rt"'), at('data-act="sh-save"'), at('<p class="ts-memo-h">담당자 메모</p>'),
     at('<p class="ts-memo-guide" id="ts-sh-1-mg">담당자 메모는 이 항목에 대한 지시 사항입니다. 값을 고치기 전에 최신 메모를 확인하세요.</p>'),
-    at('<p class="ts-memo-t">최신</p>'), at('data-act="sh-memo-tg"'), at('id="ts-sh-1-memo"'), at('id="ts-sh-1-nm"'), at('<table class="ts-rt"'), at('data-act="sh-save"')];
+    at('<p class="ts-memo-t">최신</p>'), at('data-act="sh-memo-tg"'), at('id="ts-sh-1-memo"')];
   order.forEach(function (v, i) { if (i) assert.ok(order[i - 1] < v, '순서 ' + i); });
   const r = fin(cst({ can_edit: false, sheets: RATE_SETS }));
   assert.ok(r.indexOf('ts-memo-guide') < 0, '보기만은 상시 안내 없음');
-  assert.ok(r.indexOf('<p class="ts-memo-t">최신</p>') < r.indexOf('<table class="ts-rt is-ro"'), '보기만도 메모가 표 위');
+  assert.ok(r.indexOf('<p class="ts-memo-t">최신</p>') > r.indexOf('<table class="ts-rt is-ro"'), '보기만도 메모가 표 아래');
+  assert.ok(r.indexOf('id="ts-sh-1-memo"') < 0 && r.indexOf('data-act="sh-memo"') < 0, 'can_memo 없으면 can_edit를 따른다 — 입력 없음');
   const nw = fin(cst(), { stUi: ui({ sh: { FIN_COMMITTEE: { d: { n1: { name: '', rows: [pt.sheetEmptyRow('RATE')] } }, order: ['n1'], seq: 1 } } }) });
-  assert.ok(nw.indexOf('저장한 뒤에 메모를 남길 수 있습니다.') < nw.indexOf('id="ts-sh-n1-nm"') && nw.indexOf('ts-memo-guide') < 0, '새 항목은 안내 대신 저장 뒤 메모 안내');
+  assert.ok(nw.indexOf('저장한 뒤에 메모를 남길 수 있습니다.') > nw.indexOf('id="ts-sh-n1-nm"') && nw.indexOf('ts-memo-guide') < 0, '새 항목은 안내 대신 저장 뒤 메모 안내');
   const css = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  assert.ok(/\.ts-memo \{[^}]*border-bottom:1px dashed/.test(css) && /\.ts-memo-guide \{/.test(css));
+  assert.ok(/\.ts-memo \{[^}]*border-top:1px dashed/.test(css) && /\.ts-memo-guide \{/.test(css));
+});
+
+test('팀장 메모(사용자 12-06): can_memo가 참이면 can_edit 거짓이어도 메모 입력·[메모 남기기]만, 표·저장·항목 삭제는 읽기 전용 / can_memo 거짓이면 can_edit여도 입력 없음', function () {
+  const m = fin(cst({ can_edit: false, can_memo: true, sheets: RATE_SETS }));
+  assert.ok(m.indexOf('id="ts-sh-1-memo"') > 0 && /data-act="sh-memo" data-sid="1"[^>]*>메모 남기기</.test(m));
+  assert.ok(m.indexOf('<table class="ts-rt is-ro"') > 0 && m.indexOf('data-act="sh-save"') < 0 && m.indexOf('data-act="sh-del"') < 0 && m.indexOf('data-act="sh-row-add"') < 0 && m.indexOf('data-act="sh-add"') < 0);
+  assert.ok(m.indexOf('ts-memo-guide') < 0 && m.indexOf('메모는 팀장도') < 0, '보조 문구·상시 안내 없음');
+  const n = fin(cst({ can_edit: true, can_memo: false, sheets: RATE_SETS }));
+  assert.ok(n.indexOf('id="ts-sh-1-memo"') < 0 && n.indexOf('data-act="sh-save"') > 0);
+  const e = fin(cst({ can_edit: false, can_memo: true, sheets: [Object.assign({}, RATE_SETS[0], { memos: [{ memo_no: 1, text: '<b>x</b>\n둘째', by_name: '김', at: '2026-12-05T05:20:00Z' }], memo_count: 1 })] }));
+  assert.ok(e.indexOf('<p class="ts-memo-t">&lt;b&gt;x&lt;/b&gt;\n둘째</p>') > 0, 'esc 뒤 줄바꿈 그대로(pre-wrap)');
 });
 
 test('새 메모 확인 창 글: 최신부터·작성자, 한국 시각·본문, n개, 10개 넘으면 나머지 안내, max는 서버 값(글자 그대로 — 창이 textContent로 넣는다)', function () {
