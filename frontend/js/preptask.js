@@ -425,6 +425,7 @@
     // [다음] '아직 끝나지 않은 곳' 창(사용자 12-06, design-reviewer 2026-12-06_0107 4·6-③) — 위원회만. 단추 [닫기](첫 커서)·[완료 없이 넘어가기] 둘 다 보통 단추.
     ask: {
       body: function (cur) { return '\'' + cur + '\'' + josaOf(cur, '을', '를') + ' 완료로 표시하려면 아래를 채우세요. 지금 넘어가면 이 단계는 완료로 표시되지 않습니다.'; },
+      bodyDone: function (cur) { return '\'' + cur + '\'에 저장하지 않은 변경이 있습니다. 아래를 [저장]하지 않고 넘어가면 반영되지 않습니다.'; },
       list: '끝나지 않은 곳',
       dateNone: '개최 예정일을 적지 않았습니다.',
       dateTbd: '\'미정\'으로 저장돼 있습니다. 날짜가 정해지면 적고 [저장]을 누르세요.',
@@ -1012,7 +1013,7 @@
     }
     h += cond;
     if (str(st.state) === 'DONE') { const w = whoWhen(st); if (w.who) h += note(G.lastSave(w.who, w.at)); }
-    if (st.done_stale === true) {
+    if (st.done_stale === true && isB) {   // 위원회는 이 안내를 걸어냈다(사용자 12-06 — 뜻을 모르겠다). 원문: G.staleHead/G.staleTail
       const miss = keys.filter(function (x) { return sec[x] !== true && pt.SERVER_SEC[x]; }).map(function (x) { return pt.secFull(kind, meet, pt.SERVER_SEC[x], sk); });
       h += '<div class="ts-gaps" role="note"><b>' + esc(G.staleHead) + '</b><ul>' + miss.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul><p>' + esc(G.staleTail) + '</p></div>';
     }
@@ -2740,7 +2741,9 @@
       return askBox(title, T.askSetMany(files.length), list + tail + err, acts);
     }
     const stg = pt.stageOf(x.view, cur);
-    if (stg && str(stg.hold_cd) === 'TARGET' && str(stg.state) !== 'DONE' && !pt.stageReadOnly(stg, pt.markGate(x.view, x.row, x.rowState))) {   // 쓸 수 없는 사람은 아래 공통 창(완료 단추 없음)
+    // 위원회는 이미 '완료 표시(DONE)'인 단계에서도 저장 안 한 변경·다시 열린 구획이 있으면 목록 창을 띄운다(사용자 12-06 지적: DONE이면 공통 창으로 빠져 줄이 안 보였다).
+    const cmDone = pt.stageKind(cur) === 'COMMITTEE' && str(stg && stg.state) === 'DONE';
+    if (stg && str(stg.hold_cd) === 'TARGET' && (str(stg.state) !== 'DONE' || cmDone) && !pt.stageReadOnly(stg, pt.markGate(x.view, x.row, x.rowState))) {   // 쓸 수 없는 사람은 아래 공통 창(완료 단추 없음)
       if (pt.schedAsk(i, x.board, stg)) {   // C4
         return askBox(title,T.askSchedQ, '<p class="tm-note">' + esc(T.askSchedNote) + '</p>',
           askBtn('pp-nx-ok', T.askSchedSkip) + askBtn('pp-nx-sched', T.askSchedGo, true));
@@ -2749,10 +2752,12 @@
       if (kind === 'COMMITTEE') {   // 위원회(사용자 12-06): 필수 구획이 남았거나 저장 안 한 변경(날짜·승인안 초안)이 있으면 '아직 끝나지 않은 곳' 창. 첫 커서 [닫기], 두 단추 모두 보통 단추.
         const lines = pt.cmAskLines(cur, stg, { dateDirty: x.dateDirty === true, stUi: x.stUi });
         if (lines.length) {
-          return askBox(title, G.ask.body(cur.label), pt.askListHtml(lines),
-            askBtn('pp-nx-no', T.nextNo, false, ' data-first="1"') + askBtn('pp-nx-ok', G.c3Go), 'ts-ask-list');
+          const stillDone = cmDone && stg.done_stale !== true;   // 완료 표시가 그대로인 채 저장 안 한 변경만 있음 — '완료로 표시되지 않습니다' 문구는 틀리다
+          return askBox(title, stillDone ? G.ask.bodyDone(cur.label) : G.ask.body(cur.label), pt.askListHtml(lines),
+            askBtn('pp-nx-no', T.nextNo, false, ' data-first="1"') + askBtn('pp-nx-ok', stillDone ? T.nextOk : G.c3Go), 'ts-ask-list');
         }
       }
+      if (cmDone) return askBox(title, T.nextAsk(s.label, true), '', askBtn('pp-nx-no', T.nextNo) + askBtn('pp-nx-ok', T.nextOk, true));   // 변경 없는 완료 단계 = 공통 창
       const openKeys = Object.keys(sc).filter(function (k) { return sc[k] !== true && pt.SERVER_SEC[k]; });
       if (!openKeys.length) {   // C2: 필수 구획을 다 끝냄
         return askBox(title, G.c2Body(cur.label, s.label), '<p id="ts-ask-err" class="ap-err" role="alert"></p>',

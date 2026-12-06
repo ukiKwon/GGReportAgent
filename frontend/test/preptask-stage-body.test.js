@@ -337,6 +337,47 @@ test('위원회 [다음] \'아직 끝나지 않은 곳\' 창(사용자 12-06): �
     pt.dateDirty({ date: null, tbd: true }, '', true), pt.dateDirty({ date: null, tbd: false }, '', true), pt.dateDirty({ date: null, tbd: false }, ' ', false)], [false, true, false, true, false]);
 });
 
+test('위원회 [다음] 사용자 12-06 지적: 완료 표시(DONE)·다시 열림(done_stale) 상태에서도 저장 안 한 변경 줄이 뜬다', function () {
+  const fin = idxOf('FIN_COMMITTEE');
+  const ask = function (st, o) { return pt.nextAskHtml(fin, Object.assign({ view: view({ FIN_COMMITTEE: st }), row: row() }, o || {})); };
+  const mt = { date: '2026-12-18', tbd: false, rev: 1 };
+  const sets = [{ set_no: 1, rev: 2, set_name: 'MMDA', rows: [{ kind: 'a', base_rate: '2.15', add_rate: '0.5', note: null }], memos: [] }];
+  const dirtyUi = { sh: { FIN_COMMITTEE: { d: { '1': { name: 'MMDA', rows: [{ kind: 'a', base_rate: '2.15', add_rate: '0.7', note: '' }] } }, order: [], seq: 0 } } };
+  const DATE = '<span class="ts-chk-l">1 개최일자</span><span class="ts-chk-t">변경사항이 있습니다. 저장하지 않고 넘어가면 사라집니다.</span>';
+  const SHEET = '<span class="ts-chk-l">2-1 MMDA 금리 승인안</span><span class="ts-chk-t">변경사항이 있습니다. [저장]을 누르세요.</span>';
+  // (a) DONE + done_stale(구획 다시 열림): 제목·열린 구획 줄·변경 줄
+  const a = ask(cst({ state: 'DONE', done: true, done_stale: true, sections: { date: false, sheet: true }, meeting: { date: null, tbd: false, rev: 1 }, sheets: sets }), { dateDirty: true });
+  assert.ok(a.indexOf('<h3 id="ts-ask-t">가격결정위원회 확인</h3>') > 0 && a.indexOf(DATE) > 0 && a.indexOf('pp-st-done') < 0 && a.indexOf('완료 없이 넘어가기') > 0);
+  const a2 = ask(cst({ state: 'DONE', done: true, done_stale: true, sections: { date: false, sheet: true }, meeting: { date: null, tbd: false, rev: 1 }, sheets: sets }));
+  assert.ok(a2.indexOf('개최 예정일을 적지 않았습니다.') > 0, '다시 열린 구획도 줄로');
+  const a3 = ask(cst({ state: 'OPEN', done_stale: true, sections: { date: false, sheet: true }, meeting: { date: null, tbd: false, rev: 1 }, sheets: sets }), { dateDirty: true });
+  assert.ok(a3.indexOf(DATE) > 0 && a3.indexOf('완료로 표시되지 않습니다') > 0, 'OPEN+done_stale도 줄');
+  // (b) 개최일자 변경 안 저장(접힘·펼침 모두 prep가 dateDirty로 넘긴다) — DONE이어도 줄
+  const b = ask(cst({ state: 'DONE', done: true, sections: { date: true, sheet: true }, meeting: mt, sheets: sets }), { dateDirty: true });
+  assert.ok(b.indexOf(DATE) > 0 && b.indexOf('id="ts-ask-list"') > 0 && b.indexOf('완료로 표시되지 않습니다') < 0 && /id="pp-nx-ok">넘어가기</.test(b) && b.indexOf('data-first="1"') > 0, 'DONE 그대로인 변경은 완료로 표시되지 않는다는 말을 하지 않는다');
+  // (c) 승인안 표 변경 안 저장 — DONE
+  const c = ask(cst({ state: 'DONE', done: true, sections: { date: true, sheet: true }, meeting: mt, sheets: sets }), { stUi: dirtyUi });
+  assert.ok(c.indexOf(SHEET) > 0 && c.indexOf('1 개최일자') < 0);
+  // (d) 필수 구획 모두 끝 + 변경만(OPEN) — C2 대신 목록 창
+  const d = ask(cst({ sections: { date: true, sheet: true }, meeting: mt, sheets: sets }), { dateDirty: true, stUi: dirtyUi });
+  assert.ok(d.indexOf(DATE) > 0 && d.indexOf(SHEET) > 0 && d.indexOf('pp-st-done') < 0);
+  // (e) DONE이고 변경 없음 = 공통 창(완료 단추 없음), 변경 있으면 위 창 — 어느 쪽이든 확인 창은 뜬다(빈 문자열 아님)
+  const e = ask(cst({ state: 'DONE', done: true, sections: { date: true, sheet: true }, meeting: mt, sheets: sets }));
+  assert.ok(e.indexOf('<h3 id="ts-ask-t">가격결정위원회 확인</h3>') > 0 && e.indexOf('id="ts-ask-list"') < 0 && e.indexOf('pp-st-done') < 0 && e.indexOf('id="pp-nx-ok"') > 0);
+  // 쓸 수 없는 사람은 DONE이어도 목록 없음
+  assert.ok(ask(cst({ state: 'DONE', done: true, can_edit: false, sections: { date: true, sheet: true } }), { dateDirty: true }).indexOf('id="ts-ask-list"') < 0);
+});
+
+test('위원회 단계에서는 \'완료 표시 뒤 다시 열린 구획이 있습니다\' 안내 묶음을 그리지 않는다(사용자 12-06), 이사회는 그대로', function () {
+  const st = cst({ state: 'OPEN', done: false, done_stale: true, sections: { date: false, sheet: true } });
+  const h = cbody(st, 'FIN_COMMITTEE');
+  assert.ok(h.indexOf('다시 열린 구획이 있습니다') < 0 && h.indexOf('구획을 끝내고 [다음]을 다시 누르면 완료로 돌아옵니다.') < 0, '위원회 stale 안내 삭제');
+  assert.ok(h.indexOf('class="ts-gaps"') < 0);
+  // 서버값(done_stale) 판정은 그대로: 왼쪽 목록 낭독 글에 남는다
+  const sm = pt.stepState(pt.STEPS[idxOf('FIN_COMMITTEE')], view({ FIN_COMMITTEE: cst({ done_stale: true, sections: { date: false, sheet: true } }) }), row(), []);
+  assert.ok(String(sm.sr).indexOf('완료 표시 뒤 다시 열림') > 0);
+});
+
 test('배선(정적, 사용자 12-06): 날짜 [저장] 강조 동기화·승인안 [저장] class·[다음] 창에 초안 넘김·첫 커서 data-first·구획 하나만 펼침', function () {
   const P = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'prep.js'), 'utf8').replace(/\r\n/g, '\n');
   const pc = P.slice(P.indexOf('function paintCase() {'), P.indexOf('function afterPaint() {'));
