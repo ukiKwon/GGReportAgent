@@ -2381,9 +2381,11 @@
   .db-gb { display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap; }
   .dm-bar .db-gb { flex:none; flex-wrap:nowrap; }
   .db-gb-b { display:inline-flex; align-items:center; gap:4px; height:28px; padding:0 10px; font-size:14px; white-space:nowrap; }
-  .db-gb-b.on { background:color-mix(in srgb, var(--line) 60%, var(--panel)); }
+  .db-gb-b.on { background:color-mix(in srgb, var(--bk-kb) 24%, var(--panel)); }   /* 관심 켜짐 = 연한 노랑(사용자 12-07). DESIGN.md '국민은행 CI 색' 절에 예외 한 줄 필요(메인 처리) */
   .db-gb-b .ck { width:10px; height:10px; fill:none; stroke:var(--fg); stroke-width:1.6; }
-  .db-gb-b[aria-disabled="true"] { color:var(--muted); background:var(--panel2); cursor:not-allowed; }
+  .db-gb-b[aria-disabled="true"] { color:var(--orange); border-color:var(--orange); background:color-mix(in srgb, var(--orange) 18%, transparent); cursor:not-allowed; }   /* 목표 결재 중 = 주황 칩(.nt-kind.approval과 같은 규칙) */
+  .db-gb .db-goalchip { color:var(--fg); background:color-mix(in srgb, var(--green) 14%, var(--panel)); box-shadow:inset 0 0 0 1px var(--green); }   /* 목표 결재 완료 = 초록 틴트(.db-start-goal과 같은 14%). 이 묶음 안 칩만 */
+  .db-gb .db-goalchip .ck { stroke:var(--green); }
   .db-blank { flex:1 1 auto; display:flex; align-items:flex-start; justify-content:center; padding:48px 24px 24px; text-align:center; color:var(--muted); font-size:15px; word-break:keep-all; line-height:1.5; }
   .db-state { padding:18px 20px; font-size:15px; color:var(--muted); word-break:keep-all; line-height:1.5; margin:0; }
   .db-state button { margin-top:8px; }

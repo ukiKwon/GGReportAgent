@@ -229,6 +229,7 @@
   <a href="#c175">175 기관 상세 — 금리 승인 4구획 본문</a>
   <a href="#c176">176 기관 상세 이사회 — 위원회 형식·결과+부서별 확인 합침</a>
   <a href="#c164">164 기관 상세 — 단계 번호를 주제마다 1부터 다시 셈 (2026-12-04)</a>
+  <a href="#c177">177 입찰 공고 대시보드 — 목표·관심 단추 색 (관심 켜짐 노랑·목표 완료 초록·결재 중 주황) (2026-12-07)</a>
 </nav>
 
 <section class="ch" id="c1">
@@ -3337,6 +3338,23 @@
 <div class="col after"><header>후</header><div class="body"><div class="mock"><p style="font-size:12px;margin:0 0 6px">• 상단 체크 목록 3줄(1 개최일자 · 2 이사회 자료 준비 · 5 개최 결과 확인), 끝난 줄은 연한 초록 바탕 + ✓, 모두 끝나면 '체크표시 모두 완료됨 (*필수 항목)'</p><p style="font-size:12px;margin:0">• 5 개최 결과 확인 한 구획 안에 결과 등록·결과 문서·실제 개최일 + 소제목 '부서별 확인'(칸별 체크). 한 구획만 펼침</p></div></div></div>
 </div>
 <p class="legend-note">서버 변경 없음(Ctrl+F5). 새 hex 0, --green 14% 틴트 예외 1곳(DESIGN.md). 근거: 사용자 12-07, handoff/agents/frontend-dev/2026-12-07_*.</p>
+</section>
+<section class="ch" id="c177">
+<h2>177 입찰 공고 대시보드 — 목표·관심 단추 색과 문구 (2026-12-07)</h2>
+<div class="why">왜: 관심을 켠 단추, 목표 결재가 끝난 칩, 결재 중인 단추가 모두 같은 회색이라 지금 어떤 상태인지 한눈에 안 보였다(사용자 12-07). 상태마다 색을 다르게 하고, 단추 문구와 팝업 안내도 동작에 맞췄다.</div>
+<div class="ba">
+<div class="col before"><header>전</header><div class="body"><div class="mock">
+<div class="sw"><span style="display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px;font-size:14px;border-radius:4px;border:1px solid #4f5963;background:#c2c9ce;color:#1e2124">✓ 관심</span> 관심 켜짐: 회색 틴트</div>
+<div class="sw"><span style="display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 10px;font-size:14px;border-radius:4px;background:#c2c9ce;color:#1e2124">✓ 목표</span> 목표 결재 완료: 회색 칩(테두리 없음)</div>
+<div class="sw"><span style="display:inline-flex;align-items:center;height:28px;padding:0 10px;font-size:14px;border-radius:4px;border:1px solid #9aa3ad;background:#f6f7f9;color:#464c53;cursor:not-allowed">목표 결재 대기</span> 결재 중: 회색 비활성(근사 색)</div>
+<p style="font-size:12px;margin:8px 0 0">• 팝업: '이전' 칸이 관심이어도 '목표·관심 아님'. 부장에게 '결재 없이 바로 반영합니다…' 안내 문구, 단추는 '바로 반영'. 관심 단추는 일부 기관에만</p></div></div></div>
+<div class="col after"><header>후</header><div class="body"><div class="mock">
+<div class="sw"><span style="display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px;font-size:14px;border-radius:4px;border:1px solid #4f5963;background:#ffefc2;color:#1e2124">✓ 관심</span> 관심 켜짐: 연한 노랑(--bk-kb 24%)</div>
+<div class="sw"><span style="display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 10px;font-size:14px;border-radius:4px;box-shadow:inset 0 0 0 1px #1d6f3a;background:#dfebe3;color:#1e2124"><b style="color:#1d6f3a">✓</b> 목표</span> 목표 결재 완료: 초록 14% 틴트 + 테두리</div>
+<div class="sw"><span style="display:inline-flex;align-items:center;height:28px;padding:0 10px;font-size:14px;border-radius:4px;border:1px solid #8a5c00;background:#eae2d1;color:#8a5c00;cursor:not-allowed">목표 결재 중</span> 결재 중: 주황 18% 틴트 칩</div>
+<p style="font-size:12px;margin:8px 0 0">• 팝업: '이전' 칸이 관심이면 '관심 기관(목표 아님)'. 부장 안내 문구 삭제, 부장 단추 '목표에 넣기'(팀원·팀장은 '결재 요청' + 시연 체크). 관심 단추를 모든 기관에 둠, 개원 확인 필요 기관은 관심 단추만</p></div></div></div>
+</div>
+<p class="legend-note">숫자(흰 패널 기준): 관심 눌림 글자 14.2:1, 면 대비 1.14:1(그래서 ✓·글자·aria-label이 함께 전한다). 목표 완료 글자 13.2:1, ✓와 테두리 5.1:1. 결재 중 주황 글자 4.51:1(통과, 여유 작음). 새 hex 0, 새 변수 0 — --bk-kb 24%·--green 14% 틴트는 DESIGN.md 예외로 올림. 서버: 시연 자동 승인 기록의 승인자 = 그 건의 결재자(팀원→팀장, 팀장→부장). 근거: 사용자 12-07, handoff/agents/frontend-dev/2026-12-07_1152_a99fbbdb.md.</p>
 </section>
 
 

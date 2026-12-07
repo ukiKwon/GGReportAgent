@@ -282,9 +282,10 @@ public class ApprovalRequestService {
         requests.insertStep(s);
         targetChanges.claim(plan, r.getReqId(), me, actor, ui, r.getCreatedAt());
         if (skip) {
-            // NEXT 140 — 시연 자동 승인: 처리자(ACTED_BY) = 요청자, 의견 = 고정 문구, 반영, APPROVE/DEMO_SKIP 감사, 요청 APPROVED. 쪽지 없음(결재자는 누르지 않았다)
+            // 사용자 12-07 — 시연 자동 승인은 '그 건의 실제 결재자가 승인한 것'으로 남긴다: 처리자(ACTED_BY)·승인 감사 행위자·목표 행 수정자 = prepare 가 정한 결재자
+            // (팀원→영업팀장, 영업팀장→영업부장). 꼬리표 = 제목 머리·단계 의견 AUTO_COMMENT·감사 근거 DEMO_SKIP(EMP_VERIFIED=0). 누른 사람 = SUBMIT 감사 행·접근 이력. 쪽지 없음
             String now = Times.nowIso();
-            requireOne(requests.updateStep(s.getStepId(), "APPROVED", me.getEmpNo(), 0, TargetChangeService.AUTO_COMMENT, now));
+            requireOne(requests.updateStep(s.getStepId(), "APPROVED", plan.getApprover().getEmpNo(), 0, TargetChangeService.AUTO_COMMENT, now));
             Map<String, Object> done = targetChanges.applyAuto(plan, r.getReqId(), me, actor, ui);
             requireOne(requests.updateRequest(r.getReqId(), "APPROVED", 1, TargetChangeService.autoNote(plan.size()), now));
             Map<String, Object> auto = new LinkedHashMap<>();

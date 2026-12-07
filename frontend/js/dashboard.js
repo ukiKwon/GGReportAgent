@@ -406,8 +406,8 @@
   dash.goalBtnModel = function (rec, o) {
     o = o || {};
     const id = String(instId(rec) || ''), d = o.data;
-    if (!id || !d || !Array.isArray(d.items)) return null;
-    const has = function (a) { return Array.isArray(a) && a.some(function (t) { return String(instId(t)) === id; }); };
+    if (!d || !Array.isArray(d.items)) return null;   // id 없는 기관도 단추는 보인다(누르면 '서버에 등록되지 않은 기관' 안내 — 사용자 12-07 '모든 기관')
+    const has = function (a) { return !!id && Array.isArray(a) && a.some(function (t) { return String(instId(t)) === id; }); };
     const tc = TC(), mode = tc && tc.modeOf ? tc.modeOf(d) : null;
     const watch = o.watch === null || o.watch === undefined ? has(d.watch_items) : !!o.watch;
     return { goal: has(d.items) ? 'on' : has(d.pending_goal_items) ? 'pending' : 'add', watch: watch ? 'on' : 'add', canGoal: !!mode, mode: mode };
@@ -419,9 +419,9 @@
     const idp = (o && o.idp) || 'db-gb-', nm = esc((it && (it.name || (it.rec && it.rec.name))) || '');
     const ck = '<svg class="ck" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M2 5.5l2 2L8 3"/></svg>';
     let h = '';
-    if (m.canGoal) {
+    if (m.canGoal && !(o && o.noGoal)) {   // o.noGoal: 개원 확인 필요 기관은 입찰 대상이 아니라 관심 단추만
       if (m.goal === 'on') h += '<span class="db-goalchip" id="' + idp + 'goal" data-gb="goal" tabindex="-1">' + ck + '목표<span class="sr-only"> 기관입니다</span></span>';
-      else if (m.goal === 'pending') h += '<button type="button" class="db-gb-b" id="' + idp + 'goal" data-gb="goal" aria-disabled="true" title="이 기관은 목표 기관 결재가 올라가 있습니다. 결재가 끝나면 바뀝니다.">목표 결재 대기</button>';
+      else if (m.goal === 'pending') h += '<button type="button" class="db-gb-b" id="' + idp + 'goal" data-gb="goal" aria-disabled="true" title="이 기관은 목표 기관 결재가 올라가 있습니다. 결재가 끝나면 바뀝니다.">목표 결재 중</button>';
       else h += '<button type="button" class="db-gb-b" id="' + idp + 'goal" data-gb="goal" aria-haspopup="dialog" aria-label="' + nm + ' 목표 기관 +">목표 기관 +</button>';
     }
     h += m.watch === 'on'
@@ -977,7 +977,7 @@
     c = c || {};
     const rec = it.rec, srcs = Array.isArray(rec.sources) ? rec.sources : [];
     const oc = ie.isOpenCheck(rec);   // 개원 예정일이 지난 개원 예정 기관 — 입찰 대상이 아니라 날짜 줄·D-day 대신 '개원 확인 필요'
-    const gb = !oc && typeof c.gbHtml === 'string' ? c.gbHtml : '';   // [목표 기관 +]·[관심 기관 +] — 입찰 공고 현황 상세 칸·미처리 기관 정보 팝업만 넘긴다(지도 팝업은 안 넘김). 개원 확인 필요 기관은 입찰 대상이 아니라 없다
+    const gb = typeof c.gbHtml === 'string' ? c.gbHtml : '';   // [목표 기관 +]·[관심 기관 +] — 입찰 공고 현황 상세 칸·미처리 기관 정보 팝업만 넘긴다(지도 팝업은 안 넘김). 모든 기관에 둔다(사용자 12-07) — 개원 확인 필요 기관은 gbMarkup이 관심 단추만 만든다
     const head = '<div class="db-head' + (gb ? ' has-gb' : '') + '"><h2 id="' + esc(c.nameId || 'db-name') + '" tabindex="-1">' + esc(it.name) + '</h2>' +
       (oc ? '<span class="db-chk">개원 확인 필요</span>' : it.unknown ?'<span class="dg-day unknown">날짜 미상</span>' : it.notice ? dash.noticeChipHtml(it) : it.overdue ? '<span class="ov-stamp">D+' + it.days + '</span>' : '<span class="dg-day ' + esc(it.band) + '">' + dayText(it.days) + '</span>') +
       (c.act === 'open' ? '<span class="wf-badge pp-neutral">사전준비 중</span>' : '') + gb + '</div>';
@@ -1604,7 +1604,7 @@
     if (!rec || !serverMode() || !hasEmp()) return null;   // 로컬 모드는 서버 요청이 없어 단추를 두지 않는다
     return dash.goalBtnModel(rec, { data: btnData(), watch: watchNow(rec) });
   }
-  function gbMarkup(it, idp) { return it && it.rec ? dash.goalBtnHtml(it, gbModel(it.rec), { idp: idp }) : ''; }
+  function gbMarkup(it, idp) { return it && it.rec ? dash.goalBtnHtml(it, gbModel(it.rec), { idp: idp, noGoal: ie.isOpenCheck(it.rec) }) : ''; }
   function gbOwnFetch() {
     const y = todayDate().getFullYear(), my = ++btnX.seq;
     return fetchJson('/bid-targets?year=' + encodeURIComponent(y)).then(function (r) {
@@ -1670,8 +1670,10 @@
     if (!id) { env.flash('서버에 등록되지 않은 기관이라 목표 기관으로 요청할 수 없습니다.', true); return; }
     const year = Number(D.year) || todayDate().getFullYear();
     const item = tc.addItem(1, { id: id, name: rec.name || '', regionName: dash.regionName(rec.region), year: year, tag: '', tagName: '확인 필요', memo: '' });
+    const gm0 = gbModel(rec); if (gm0 && gm0.watch === 'on') item.add.wasWatch = true;   // '이전' 칸이 내 관심 기관 상태를 말하게
+    const goText = mode === 'DIRECT' ? '목표에 넣기' : '';   // 영업부장은 결재 없이 바로 반영(사용자 12-07) — 단추 글자도 동작대로. 팀원·팀장은 기본 '결재 요청'
     const w = document.createElement('div');
-    w.innerHTML = tc.dialogHtml({ mode: mode, items: [item], reason: '', role: role(), skipAvail: tc.skipAvail(D), skip: false }, { years: [year], tags: [], reasons: [], terms: {} });
+    w.innerHTML = tc.dialogHtml({ mode: mode, items: [item], reason: '', role: role(), skipAvail: tc.skipAvail(D), skip: false, goText: goText, noHint: mode === 'DIRECT' }, { years: [year], tags: [], reasons: [], terms: {} });
     const ov = w.firstChild;
     const d = { ov: ov, mode: mode, item: item, reason: '', skip: false, busy: false, gone: false, done: false, env: env };
     gb.dlg = d;
@@ -1679,7 +1681,7 @@
     const setErr = function (t) { const e = q('tc-err'); if (e) e.textContent = t || ''; };
     const paintBusy = function () {
       const go = q('tc-go'), body = ov.querySelector('.dlg-body'), box = ov.querySelector('.dlg');
-      if (go) { dl.setDisabled(go, d.busy); go.textContent = d.busy ? '올리는 중…' : tc.GO_TEXT[d.mode]; }
+      if (go) { dl.setDisabled(go, d.busy); go.textContent = d.busy ? '올리는 중…' : (goText || tc.GO_TEXT[d.mode]); }
       if (body) body.inert = !!d.busy;
       if (box) box.setAttribute('aria-busy', d.busy ? 'true' : 'false');
       if (d.busy) { const t = q('tc-t'); if (t && t.focus) t.focus(); }
@@ -1697,7 +1699,8 @@
       const res = tc.resultOf(body, 1, 'approval');
       d.done = true;
       dl.close(ov, { restore: false });
-      if (env.alive()) env.flash(res.text, false);
+      const txt = res.mode === 'DIRECT' ? (env.rec.name || '') + ' — 목표에 넣었습니다. 넣은 기록(누가·언제)은 남습니다.' : res.text;   // 이 팝업만 '목표에 넣었습니다'(tc.resultOf 기본 문구는 다른 창용)
+      if (env.alive()) env.flash(txt, false);
       gbRefresh().then(function () { if (env.alive()) { env.repaint(); gbFocus(env, 'goal'); } });
     };
     const submit = function () {

@@ -38,10 +38,10 @@ public class TargetChangeService {
     private static final Set<String> OPS = new HashSet<String>(Arrays.asList(OP_ADD, OP_EDIT, OP_CANCEL, OP_TO_WATCH, OP_TO_GOAL));
     public static final String ACT_SUBMIT = "SUBMIT", ACT_APPROVE = "APPROVE", ACT_REJECT = "REJECT", ACT_CANCEL = "CANCEL";
     public static final String BASIS_REQUESTER = "REQUESTER", BASIS_LINE = "LINE", BASIS_HEAD = "HEAD";
-    public static final String BASIS_DEMO_SKIP = "DEMO_SKIP";   // NEXT 140 — 시연 자동 승인(행위자 = 요청자, 결재자 미승인). ACTOR_BASIS 10자, CHECK 없음
+    public static final String BASIS_DEMO_SKIP = "DEMO_SKIP";   // NEXT 140 — 시연 자동 승인. 12-07 사용자: 행위자 = 그 건의 결재자(EMP_VERIFIED=0), 누른 사람은 SUBMIT 행. ACTOR_BASIS 10자, CHECK 없음
     public static final String AUTO_TITLE_PREFIX = "[시연 자동 승인] ";
-    public static final String AUTO_LABEL = "시연 자동 승인(결재자 미승인)";
-    public static final String AUTO_COMMENT = "결재 건너뛰기(시험·시연): 요청자가 체크해 시스템이 승인 처리함 — 결재자는 승인하지 않았습니다.";
+    public static final String AUTO_LABEL = "시연 자동 승인";
+    public static final String AUTO_COMMENT = "시연 자동 승인 — 결재 건너뛰기로 처리했습니다";
     private static final Set<String> SKIP_OPS = new HashSet<String>(Arrays.asList(OP_ADD, OP_TO_GOAL));
     public static final String DIRECT_ROLE = BidTargetService.DIRECT_ROLE, DIRECT_VALUE_EDIT = BidTargetService.DIRECT_VALUE_EDIT;   // NEXT 114
     private static final String CHANGED_MSG = "결재를 올린 뒤 이 기관의 목표 기록이 바뀌었습니다. 반려하고 다시 요청해 주세요.";
@@ -389,15 +389,24 @@ public class TargetChangeService {
     }
 
     /**
-     * NEXT 140 — 시연 자동 승인 반영. submitTargetChange 가 같은 트랜잭션·같은 기관 잠금 안에서, plan(잠금 안 검사)·claim(상신 감사) 직후에 부른다.
-     * 행: 수정자 = 요청자(actor), APPROVAL_REQ_ID = 요청 번호. 감사: APPROVE / DEMO_SKIP / 행위자 = 요청자 / 화면·버튼.
+     * NEXT 140 — 시연 자동 승인 반영. submitTargetChange 가 같은 트랜잭션·같은 기관 잠금 안에서, plan·prepare(결재자)·claim(상신 감사) 직후에 부른다.
+     * 사용자 12-07 — 기록은 '결재자가 승인한 것'으로: 행 수정자·관심 건 전환·APPROVE 감사 행위자 = plan.approver(자기신고 확인 아님 → EMP_VERIFIED=0),
+     * 근거 DEMO_SKIP, 화면·버튼 = 요청자가 실제로 누른 값. 쪽지 발신자는 요청자로 보아 요청자에게 쪽지를 보내지 않는다(지금과 같다).
      */
     @Transactional
     public Map<String, Object> applyAuto(Plan plan, Long reqId, SysUser me, Actor actor, BoardUiIds.Ui ui) {
+        SysUser approver = plan.approver;
+        Actor as = approver == null ? Actor.anonymous() : Actor.claimed(approver.getEmpNo());   // verified=false
+        if (!as.isKnown()) {   // 방어 — prepare 가 먼저 400 을 낸다. 사번 형식이 어긋나도 요청자 이름으로 대신 남기지 않는다(트랜잭션째 롤백)
+            Map<String, Object> d = new LinkedHashMap<String, Object>();
+            d.put("code", "APPROVER_NOT_RESOLVED");
+            d.put("message", "결재자를 정할 수 없습니다 — 시스템 관리자에게 상위 결재자 지정을 요청하세요.");
+            throw ApiException.withDetail(400, d);
+        }
         List<Map<String, Object>> done = new ArrayList<Map<String, Object>>();
         Set<String> carried = new HashSet<String>();   // E8
-        for (Planned p : plan.items) done.add(write(p, actor, ui, reqId, plan.requesterEmp, carried));
-        recordAct(reqId, ACT_APPROVE, BASIS_DEMO_SKIP, me, actor, ui);
+        for (Planned p : plan.items) done.add(write(p, as, ui, reqId, plan.requesterEmp, carried, plan.requesterEmp));
+        recordAct(reqId, ACT_APPROVE, BASIS_DEMO_SKIP, approver, as, ui);
         Map<String, Object> out = new LinkedHashMap<String, Object>();
         out.put("applied", done.size());
         out.put("items", done);
@@ -530,6 +539,11 @@ public class TargetChangeService {
 
     /** 한 항목을 INST_BID_TARGET 한 행으로. 같은 요청에 같은 기관의 여러 ADD 가 있어도 항목마다 MAX+1 을 다시 읽어 번호가 겹치지 않는다. */
     private Map<String, Object> write(Planned p, Actor actor, BoardUiIds.Ui ui, Long reqId, String watchOwner, Set<String> carried) {
+        return write(p, actor, ui, reqId, watchOwner, carried, actor.getEmpNo());
+    }
+
+    /** notifyFrom = 관심 건 쪽지에서 '한 사람'(같으면 쪽지 없음). 시연 자동 승인은 행위자가 결재자여도 요청자로 넘겨 쪽지를 보내지 않는다. */
+    private Map<String, Object> write(Planned p, Actor actor, BoardUiIds.Ui ui, Long reqId, String watchOwner, Set<String> carried, String notifyFrom) {
         BidTarget row;
         // 140 C3'-2 — 요청자(바로 반영이면 본인)의 진행 중 관심 건만 이 목표 줄로. 남의 관심 건·결재자의 관심 건은 그대로(K1)
         PrepOriginService.Carry carry = null;
@@ -590,7 +604,7 @@ public class TargetChangeService {
                     origins.recordKeep(carry.bid, PrepOriginService.KEEP_NOHEART, actor, ui);   // S7 — 요청자의 목표→관심 결재 진행 중이라 새 ♥ 를 만들지 않음
                 }
             }
-            origins.notifyOwner(watchOwner, actor.getEmpNo(), carry.bid, carry.keep);
+            origins.notifyOwner(watchOwner, notifyFrom, carry.bid, carry.keep);
             out.put("watch_prep", carryOk ? "CARRIED" : "KEPT");   // 건 번호 없음
         }
         return out;

@@ -1387,7 +1387,7 @@ public class TargetChangeApiTest {
     }
 
     @Test
-    public void S2_S3_영업_ADD_건너뛰기는_AUTO_승인_결재자_미승인_표시_감사_2행() throws Exception {
+    public void S2_S3_영업_ADD_건너뛰기는_AUTO_승인_결재자_이름_기록_시연_표시_감사_2행() throws Exception {
         settings.setApprovalSkip(true);
         try {
             MvcResult r = skip(SALES, req(null, item("jongno", "ADD", "tag_cd", "NEW", "target_year", y() + 1)));
@@ -1399,15 +1399,15 @@ public class TargetChangeApiTest {
             assertEquals("APPROVED", jdbc.queryForObject("SELECT STATUS FROM APPROVAL_REQUEST WHERE REQ_ID=?", String.class, id));
             assertTrue(jdbc.queryForObject("SELECT TITLE FROM APPROVAL_REQUEST WHERE REQ_ID=?", String.class, id).startsWith("[시연 자동 승인] "));
             assertEquals(LEAD, jdbc.queryForObject("SELECT APPROVER_EMP_NO FROM APPROVAL_STEP WHERE REQ_ID=?", String.class, id));
-            assertEquals(SALES, jdbc.queryForObject("SELECT ACTED_BY FROM APPROVAL_STEP WHERE REQ_ID=?", String.class, id));
+            assertEquals(LEAD, jdbc.queryForObject("SELECT ACTED_BY FROM APPROVAL_STEP WHERE REQ_ID=?", String.class, id));   // 12-07 — 처리자 = 실제 결재자
             assertEquals(0, count("SELECT ACTED_AS_DEPUTY FROM APPROVAL_STEP WHERE REQ_ID=?", id));
-            assertTrue(jdbc.queryForObject("SELECT COMMENT_TEXT FROM APPROVAL_STEP WHERE REQ_ID=?", String.class, id).contains("결재자는 승인하지 않았습니다"));
+            assertTrue(jdbc.queryForObject("SELECT COMMENT_TEXT FROM APPROVAL_STEP WHERE REQ_ID=?", String.class, id).contains("시연 자동 승인 — 결재 건너뛰기로 처리했습니다"));
             // S3 — 목표 행·감사 2행
-            assertEquals(1, count("SELECT COUNT(*) FROM INST_BID_TARGET WHERE INSTITUTION_ID='jongno' AND KIND_CD='GOAL' AND EDITOR_EMP_NO=? AND APPROVAL_REQ_ID=?", SALES, id));
+            assertEquals(1, count("SELECT COUNT(*) FROM INST_BID_TARGET WHERE INSTITUTION_ID='jongno' AND KIND_CD='GOAL' AND EDITOR_EMP_NO=? AND APPROVAL_REQ_ID=?", LEAD, id));
             assertEquals(1, count("SELECT COUNT(*) FROM INST_BID_TARGET_REQ_ACT WHERE REQ_ID=? AND ACT_CD='SUBMIT' AND ACTOR_BASIS='REQUESTER' AND ACTOR_EMP_NO=?"
                     + " AND SCREEN_ID='map_popover' AND BUTTON_ID=? AND UI_VALID=1", id, SALES, SKIP_BTN));
-            assertEquals(1, count("SELECT COUNT(*) FROM INST_BID_TARGET_REQ_ACT WHERE REQ_ID=? AND ACT_CD='APPROVE' AND ACTOR_BASIS='DEMO_SKIP' AND ACTOR_EMP_NO=?"
-                    + " AND SCREEN_ID='map_popover' AND BUTTON_ID=? AND UI_VALID=1", id, SALES, SKIP_BTN));
+            assertEquals(1, count("SELECT COUNT(*) FROM INST_BID_TARGET_REQ_ACT WHERE REQ_ID=? AND ACT_CD='APPROVE' AND ACTOR_BASIS='DEMO_SKIP' AND ACTOR_EMP_NO=? AND EMP_VERIFIED=0"
+                    + " AND SCREEN_ID='map_popover' AND BUTTON_ID=? AND UI_VALID=1", id, LEAD, SKIP_BTN));
             assertEquals(2, count("SELECT COUNT(*) FROM INST_BID_TARGET_REQ_ACT WHERE REQ_ID=?", id));
             // S4 — 접근 이력
             String d = lastPostDetail();
@@ -1417,7 +1417,7 @@ public class TargetChangeApiTest {
     }
 
     @Test
-    public void S5_영업팀장_건너뛰기는_결재자_부장_처리자_본인() throws Exception {
+    public void S5_영업팀장_건너뛰기는_결재자_부장_처리자_부장() throws Exception {
         settings.setApprovalSkip(true);
         try {
             MvcResult r = skip(LEAD, req(null, item("jongno", "ADD", "tag_cd", "NEW", "target_year", y() + 1)));
@@ -1425,7 +1425,7 @@ public class TargetChangeApiTest {
             assertEquals("AUTO", json(r).path("mode").asText());
             long id = json(r).path("request").path("req_id").asLong();
             assertEquals(HEAD, jdbc.queryForObject("SELECT APPROVER_EMP_NO FROM APPROVAL_STEP WHERE REQ_ID=?", String.class, id));
-            assertEquals(LEAD, jdbc.queryForObject("SELECT ACTED_BY FROM APPROVAL_STEP WHERE REQ_ID=?", String.class, id));
+            assertEquals(HEAD, jdbc.queryForObject("SELECT ACTED_BY FROM APPROVAL_STEP WHERE REQ_ID=?", String.class, id));
         } finally { settings.setApprovalSkip(false); }
     }
 
@@ -1483,8 +1483,8 @@ public class TargetChangeApiTest {
             for (JsonNode it : json(getAs(SALES, "/approval-requests?box=mine")).path("items")) if (it.path("req_id").asLong() == id) mine = it;
             assertNotNull(mine);
             assertTrue(mine.path("auto_approved").asBoolean());
-            assertTrue(mine.path("steps").get(0).path("approver_name").asText().contains("시연 자동 승인(결재자 미승인)"));
-            assertEquals(SALES, mine.path("steps").get(0).path("acted_by").asText());
+            assertTrue(mine.path("steps").get(0).path("approver_name").asText().contains("시연 자동 승인"));
+            assertEquals(LEAD, mine.path("steps").get(0).path("acted_by").asText());
             for (JsonNode it : json(getAs(LEAD, "/approval-requests?box=inbox")).path("items")) assertNotEquals(id, it.path("req_id").asLong());
             assertEquals(notes, count("SELECT COUNT(*) FROM NOTIFICATIONS"));
         } finally { settings.setApprovalSkip(false); }
@@ -1577,6 +1577,50 @@ public class TargetChangeApiTest {
             assertEquals(raw(r), 422, status(r));
             assertFalse(raw(r).contains("1234-5678"));
             assertEquals(0, reqRows());
+        } finally { settings.setApprovalSkip(false); }
+    }
+
+    /** 사용자 12-07 — 건너뛰기 기록은 실제 결재자 이름, 누른 사람은 SUBMIT 행·접근 이력. */
+    @Test
+    public void S17_건너뛰기_기록은_결재자_이름_누른_사람은_SUBMIT_행() throws Exception {
+        settings.setApprovalSkip(true);
+        try {
+            MvcResult r = skip(SALES, req(null, item("jongno", "ADD", "tag_cd", "NEW", "target_year", y() + 1)));
+            assertEquals(raw(r), 200, status(r));
+            assertEquals("AUTO", json(r).path("mode").asText());
+            long id = json(r).path("request").path("req_id").asLong();
+            String leadName = jdbc.queryForObject("SELECT NAME FROM USERS WHERE EMP_NO=?", String.class, LEAD);
+            assertEquals(LEAD, jdbc.queryForObject("SELECT ACTED_BY FROM APPROVAL_STEP WHERE REQ_ID=?", String.class, id));
+            assertEquals(1, count("SELECT COUNT(*) FROM INST_BID_TARGET_REQ_ACT WHERE REQ_ID=? AND ACT_CD='APPROVE' AND ACTOR_BASIS='DEMO_SKIP'"
+                    + " AND ACTOR_EMP_NO=? AND ACTOR_NAME=? AND EMP_VERIFIED=0 AND BUTTON_ID=?", id, LEAD, leadName, SKIP_BTN));
+            assertEquals(1, count("SELECT COUNT(*) FROM INST_BID_TARGET_REQ_ACT WHERE REQ_ID=? AND ACT_CD='SUBMIT' AND ACTOR_EMP_NO=?", id, SALES));
+            JsonNode req = json(r).path("request");
+            assertEquals(leadName, req.path("steps").get(0).path("acted_by_name").asText());
+            assertTrue(req.path("auto_approved").asBoolean());
+            assertEquals(SALES, jdbc.queryForList("SELECT EMP_NO FROM ACCESS_LOG WHERE EVENT_TYPE='API' AND HTTP_METHOD='POST' ORDER BY LOG_ID DESC", String.class).get(0));
+            assertFalse(lastPostDetail().contains(LEAD));
+        } finally { settings.setApprovalSkip(false); }
+    }
+
+    @Test
+    public void S18_일반_승인과_구분된다() throws Exception {
+        settings.setApprovalSkip(true);
+        try {
+            MvcResult n = change(SALES, req("일반 상신", item("mapo", "ADD", "tag_cd", "NEW", "target_year", y() + 1)));
+            assertEquals(raw(n), 200, status(n));
+            long normal = json(n).path("request").path("req_id").asLong();
+            MvcResult d = decide(LEAD, normal, "APPROVE", null);
+            assertEquals(raw(d), 200, status(d));
+            long auto = skipAddSales();
+            assertEquals(1, count("SELECT COUNT(*) FROM INST_BID_TARGET_REQ_ACT WHERE REQ_ID=? AND ACT_CD='APPROVE' AND ACTOR_BASIS='LINE'", normal));
+            assertEquals(0, count("SELECT COUNT(*) FROM INST_BID_TARGET_REQ_ACT WHERE REQ_ID=? AND ACTOR_BASIS='DEMO_SKIP'", normal));
+            assertEquals(0, count("SELECT COUNT(*) FROM INST_BID_TARGET_REQ_ACT WHERE REQ_ID=? AND ACTOR_BASIS='LINE'", auto));
+            assertEquals(1, count("SELECT COUNT(*) FROM INST_BID_TARGET_REQ_ACT WHERE REQ_ID=? AND ACT_CD='APPROVE' AND ACTOR_BASIS='DEMO_SKIP'", auto));
+            for (JsonNode it : json(getAs(SALES, "/approval-requests?box=mine")).path("items")) {
+                long rid = it.path("req_id").asLong();
+                if (rid == normal) assertFalse(it.path("auto_approved").asBoolean());
+                if (rid == auto) assertTrue(it.path("auto_approved").asBoolean());
+            }
         } finally { settings.setApprovalSkip(false); }
     }
 }

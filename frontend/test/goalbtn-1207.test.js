@@ -32,7 +32,7 @@ test('네 상태: 없음 → 둘 다 +, 팀 목표 → 목표 ✔, 결재 대기
   assert.ok(on.indexOf('class="db-goalchip"') > 0 && on.indexOf('목표<span class="sr-only"> 기관입니다</span>') > 0 && on.indexOf('목표 기관 +') < 0);
   assert.ok(on.indexOf('class="db-gb-b on" id="db-gb-watch"') > 0 && on.indexOf('관심</button>') > 0 && on.indexOf('관심 기관 +') < 0);
   const pend = dash.goalBtnHtml(IT, dash.goalBtnModel(REC, { data: data({ pending_goal_items: ids(['I1']) }) }), { idp: 'db-gb-' });
-  assert.ok(pend.indexOf('aria-disabled="true"') > 0 && pend.indexOf('>목표 결재 대기</button>') > 0 && pend.indexOf('aria-haspopup') < 0);
+  assert.ok(pend.indexOf('aria-disabled="true"') > 0 && pend.indexOf('>목표 결재 중</button>') > 0 && pend.indexOf('aria-haspopup') < 0);
 });
 
 test('이미 목표인 줄의 EDIT 결재 대기는 대기로 세지 않는다(목표 ✔가 먼저)', function () {
@@ -63,7 +63,7 @@ test('역할별 노출: 쓰기 자격(can_edit·결재 방식)이 없으면 [관
   assert.strictEqual(dash.goalBtnModel(REC, { data: data({ goal_change_mode: 'NONE' }) }).canGoal, false);   // 모르는 방식은 막는다(tc.modeOf)
   assert.strictEqual(dash.goalBtnModel(REC, { data: data({ goal_change_mode: 'DIRECT' }) }).mode, 'DIRECT');   // 영업부장: 바로 반영
   assert.strictEqual(dash.goalBtnModel(REC, { data: null }), null);
-  assert.strictEqual(dash.goalBtnModel({}, { data: data() }), null);
+  assert.deepStrictEqual(dash.goalBtnModel({}, { data: data() }), { goal: 'add', watch: 'add', canGoal: true, mode: 'APPROVAL' });   // id 없는 기관도 단추는 보인다(누르면 '서버에 등록되지 않은 기관' 안내)
   assert.strictEqual(dash.goalBtnHtml(IT, null, {}), '');
   assert.ok(D.indexOf('if (!rec || !serverMode() || !hasEmp()) return null;') > 0);   // 로컬 모드는 단추 없음
 });
@@ -132,4 +132,36 @@ test('접근성·자료: 창은 dlg.js가 연다(포커스 가둠·Esc), 닫으�
   const css = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   assert.ok(css.indexOf('.db-head.has-gb { flex-wrap:wrap;') > 0 && css.indexOf('.dm-bar .db-head.has-gb { flex-wrap:nowrap; }') > 0);   // 상세 칸은 줄바꿈, 팝업 머리는 한 줄
   assert.ok(css.indexOf('.db-gb-b[aria-disabled="true"]') > 0);
+});
+
+test('12-07 보정: 이전 칸(관심 기관), 팝업 문구·단추 글자(부장 DIRECT = 목표에 넣기), 모든 기관 단추, 상태 색', function () {
+  const item = tc.addItem(1, { id: 'I1', name: '가람시청', regionName: '서울', year: 2026, tag: '', tagName: '확인 필요', memo: '' });
+  assert.ok(tc.beforeHtml(item).indexOf('목표·관심 아님') >= 0);
+  item.add.wasWatch = true;
+  assert.ok(tc.beforeHtml(item).indexOf('관심 기관(목표 아님)') >= 0);
+  const ctx = { years: [2026], tags: [], reasons: [], terms: {} };
+  const dr = tc.dialogHtml({ mode: 'DIRECT', items: [item], role: '영업부장', goText: '목표에 넣기', noHint: true }, ctx);
+  assert.ok(dr.indexOf('id="tc-go" class="dlg-go">목표에 넣기</button>') > 0);
+  assert.ok(dr.indexOf('영업부장은 결재 없이 바로 반영합니다') < 0 && dr.indexOf('class="dlg-hint"') < 0);
+  const plain = tc.dialogHtml({ mode: 'DIRECT', items: [item], role: '영업부장' }, ctx);   // 다른 호출자는 그대로
+  assert.ok(plain.indexOf('>바로 반영</button>') > 0 && plain.indexOf('영업부장은 결재 없이 바로 반영합니다') > 0);
+  const ap = tc.dialogHtml({ mode: 'APPROVAL', items: [item], role: '영업팀' }, ctx);   // 팀원·팀장: 결재 요청
+  assert.ok(ap.indexOf('>결재 요청</button>') > 0);
+  assert.ok(D.indexOf("const gm0 = gbModel(rec); if (gm0 && gm0.watch === 'on') item.add.wasWatch = true;") > 0);
+  assert.ok(D.indexOf("mode === 'DIRECT' ? '목표에 넣기' : ''") > 0 && D.indexOf('goText: goText, noHint: mode === \'DIRECT\'') > 0);
+  assert.ok(D.indexOf('(goText || tc.GO_TEXT[d.mode])') > 0 && D.indexOf('목표에 넣었습니다.') > 0);
+  // 개원 확인 필요 기관: 관심만. 단추 마크업 조각은 모든 기관에 붙는다
+  const m = dash.goalBtnModel(REC, { data: data() });
+  const oc = dash.goalBtnHtml(IT, m, { idp: 'db-gb-', noGoal: true });
+  assert.ok(oc.indexOf('data-gb="goal"') < 0 && oc.indexOf('data-gb="watch"') > 0);
+  assert.ok(D.indexOf('noGoal: ie.isOpenCheck(it.rec)') > 0);
+  const pane = dash.paneHtml(Object.assign({}, IT, { rec: Object.assign({}, REC, { openCheckNeeded: true, opStatus: '개원 예정' }) }), { act: 'none', today: TODAY, gbHtml: oc });
+  assert.ok(pane.indexOf('db-gb') > 0);
+  // id 없는 기관도 단추
+  const noid = dash.goalBtnHtml(IT, dash.goalBtnModel({ name: '무등록' }, { data: data() }), { idp: 'db-gb-' });
+  assert.ok(noid.indexOf('data-gb="goal"') > 0 && noid.indexOf('data-gb="watch"') > 0);
+  // 색
+  const css = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.ok(css.indexOf('.db-gb-b.on { background:color-mix(in srgb, var(--bk-kb) 24%') > 0);
+  assert.ok(css.indexOf('.db-gb .db-goalchip {') > 0 && css.indexOf('.db-gb-b[aria-disabled="true"] { color:var(--orange)') > 0);
 });

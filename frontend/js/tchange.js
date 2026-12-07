@@ -776,6 +776,7 @@
     return Object.keys(s).map(Number).sort(function (a, b) { return a - b; });
   }
   tc.beforeHtml = function (it) {
+    if (it.add && it.add.wasWatch) return '관심 기관(목표 아님)';
     if (it.add || !it.snap) return '목표·관심 아님';
     const s = it.snap, tag = str(s.tagName || s.tagCd) ? esc(s.tagName || s.tagCd) : '구분 정하지 않음';
     if (s.kind === 'WATCH') return '관심 기관 · ' + tag;
@@ -840,8 +841,8 @@
     const approval = m.mode === 'APPROVAL', items = m.items || [];
     const reasonBox = reasonBoxHtml(m), allop = allopHtml(items);
     return '<div id="tc-dlg" class="modal-overlay" style="display:none" data-kind="approval"><div class="dlg dlg--wide" role="dialog" aria-modal="true" aria-labelledby="tc-t">' +
-      '<header class="dlg-bar"><h2 class="dlg-t" id="tc-t" tabindex="-1">' + esc(tc.dlgTitle(m.mode, items.length)) + '</h2><div class="dlg-acts"><button type="button" id="tc-cancel">취소</button><button type="button" id="tc-go" class="dlg-go">' + esc(tc.GO_TEXT[approval ? 'APPROVAL' : 'DIRECT']) + '</button></div></header>' +
-      '<div class="dlg-note"><p class="dlg-hint">' + esc(tc.dlgHint(m.mode, m.role)) + '</p><p class="dlg-err" id="tc-err" role="alert"></p></div>' +
+      '<header class="dlg-bar"><h2 class="dlg-t" id="tc-t" tabindex="-1">' + esc(tc.dlgTitle(m.mode, items.length)) + '</h2><div class="dlg-acts"><button type="button" id="tc-cancel">취소</button><button type="button" id="tc-go" class="dlg-go">' + esc(m.goText || tc.GO_TEXT[approval ? 'APPROVAL' : 'DIRECT']) + '</button></div></header>' +
+      '<div class="dlg-note">' + (m.noHint ? '' : '<p class="dlg-hint">' + esc(tc.dlgHint(m.mode, m.role)) + '</p>') + '<p class="dlg-err" id="tc-err" role="alert"></p></div>' +
       '<div class="dlg-body">' + reasonBox + allop + '<ol class="tc-items" id="tc-items">' + items.map(function (it, i) { return tc.itemHtml(it, i + 1, o); }).join('') + '</ol>' + skipBoxHtml(m) + '</div></div></div>';
   };
   // 구분·메모 한꺼번에 수정 창(규격 6-4A): 같은 #tc-dlg 뼈대, 사유 칸·동작 칸·연도 칸 없음. 연도는 지금 값 그대로 보낸다.
