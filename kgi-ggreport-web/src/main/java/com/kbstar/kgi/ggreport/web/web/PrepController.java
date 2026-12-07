@@ -532,8 +532,12 @@ public class PrepController {
     /** 제출서류 목록(1) — 열람: 활성 담당자·자기 팀 영업팀장·영업부장(그 밖은 404). */
     @GetMapping("/bidcases/{bidCaseId}/prep/submit-docs")
     public Map<String, Object> submitDocList(@PathVariable String bidCaseId, HttpServletRequest req) {
-        return run(req, bidCaseId, "SD_LIST", "SUBMIT", null, PrepUiIds.forSubmitDoc(req, PrepUiIds.SD_OPEN), false,
+        Map<String, Object> out = run(req, bidCaseId, "SD_LIST", "SUBMIT", null, PrepUiIds.forSubmitDoc(req, PrepUiIds.SD_OPEN), false,
                 me -> submitDocs.list(me, bidCaseId));
+        if ("PROPOSAL_ASSIGNEE".equals(out.get("view_basis"))) {   // 150 — 제안서 담당자 읽기 경로 표시(사번·본문 없음)
+            req.setAttribute(AccessLogInterceptor.DETAIL, req.getAttribute(AccessLogInterceptor.DETAIL) + " via=proposal");
+        }
+        return out;
     }
 
     /** 제출서류 여러 줄 추가(2) — 활성 담당자. */

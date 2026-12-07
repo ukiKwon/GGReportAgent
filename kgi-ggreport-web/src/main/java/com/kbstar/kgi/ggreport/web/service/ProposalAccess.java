@@ -12,10 +12,8 @@ import com.kbstar.kgi.ggreport.web.support.Ranks;
 import com.kbstar.kgi.ggreport.web.support.Teams;
 import org.springframework.stereotype.Component;
 
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -66,12 +64,9 @@ public class ProposalAccess {
     public static final String B_HEAD = "HEAD", B_DEPT_HEAD = "DEPT_HEAD", B_SALES_ASSIGNEE = "SALES_ASSIGNEE",
             B_SALES_LEAD = "SALES_LEAD", B_SALES_DEPT_READ = "SALES_DEPT_READ", B_PROPOSAL_ASSIGNEE = "PROPOSAL_ASSIGNEE";
 
-    /** 제안서 담당자 쓰기 칸 — 기본안(security 중-4, 3단계가 쓴다). 확장 지점: 사용자 답이 '포함'이면 SUBMIT_MONITOR·SUBMIT_PROPERTY 를 여기에만 더한다. */
-    public static final Set<String> PROPOSAL_WRITE_COLS = Collections.unmodifiableSet(
-            new HashSet<String>(Arrays.asList("PRESENT_DOC", "SUBMIT_DOCS", "PT")));
-    /** 제안서 담당자 계획 쓰기 단계 — 기본안(3단계가 쓴다). 확장 지점: SUBMIT_APPR 을 여기에만 더한다. PROPOSAL_SUBMIT(영업 제출)은 계획 단계가 아니다. */
-    public static final Set<String> PROPOSAL_PLAN_STEPS = Collections.unmodifiableSet(
-            new HashSet<String>(Arrays.asList("PROPOSAL", "PRESENT_DOC", "SUBMIT_DOCS", "PT")));
+    /** 제안서 담당자 쓰기 칸·계획 단계 — 사용자 12-07: 전산·디자이너는 '제안서 작성' 구간을 읽기만(쓰기·업로드는 영업, 담당자 작업은 '제안서 작성' 메뉴). 화면 writable 표시용, 쓰기 관문 없음. */
+    public static final Set<String> PROPOSAL_WRITE_COLS = Collections.emptySet();
+    public static final Set<String> PROPOSAL_PLAN_STEPS = Collections.emptySet();
 
     /**
      * 칸·단계 코드 → 구간. PrepSteps 순서에서 계산한다(묶음 안 칸은 그 묶음의 단계 자리): PROPOSAL 앞 = PREP, PROPOSAL..PT = PROPOSAL, 그 뒤 = AFTER.

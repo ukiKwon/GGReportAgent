@@ -377,7 +377,7 @@ public class ProposalAssignApiTest {
                 monitorWritable = c.path("writable").asBoolean();
             }
         }
-        assertTrue(presentDocWritable);
+        assertFalse(presentDocWritable);   // 사용자 12-07: 담당자는 제안서 작성 구간 읽기만
         assertFalse(monitorWritable);
         assertTrue(w.path("proposal").path("plans").isArray());
         // 사번·행위자 이름 열은 싣지 않는다
