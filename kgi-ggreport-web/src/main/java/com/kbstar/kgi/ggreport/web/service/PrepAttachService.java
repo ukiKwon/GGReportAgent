@@ -87,9 +87,12 @@ public class PrepAttachService {
     static final String KIND_RATE_PRE = "RATE_PRE";
     /** 금리 승인 구획 3 담당자 파일(12-06, 위원회 FIN_DOC 과 같은 규칙) — 명시 '대상 아님'이면 409 STAGE_NON_TARGET. 완료·대상 아님 막기에는 쓰지 않고, 추정 판정(ratePreInferred)에만 문서 수로 더한다. */
     static final String KIND_RATE_DOC = "RATE_DOC";
+    /** 제안서 작성 구간 4단계 재편(12-07) — 3단계 '제안서 품의 자료'. 공고(NOTICE·T4)와 별개 종류라 공고 추출·평가표에 읽히지 않는다. 업로드 권한·상태는 다른 종류와 같고, 끝난 건은 409 CASE_CLOSED. (2단계는 자동 연계라 올리는 종류 없음) */
+    static final String KIND_PROP_APPR = "PROP_APPR";
     private static final java.util.Set<String> UPLOAD_KINDS = java.util.Collections.unmodifiableSet(new java.util.HashSet<>(
             java.util.Arrays.asList(TASK_T3, TASK_T4, KIND_NOTICE, KIND_BOARD_ADD, KIND_BOARD_RES,
-                    KIND_FIN_DOC, KIND_FIN_RES, KIND_BIZ_DOC, KIND_BIZ_RES, KIND_RATE_PRE, KIND_RATE_DOC)));
+                    KIND_FIN_DOC, KIND_FIN_RES, KIND_BIZ_DOC, KIND_BIZ_RES, KIND_RATE_PRE, KIND_RATE_DOC,
+                    KIND_PROP_APPR)));
     private static final Pattern STORE_KEY = Pattern.compile("[0-9a-f]{32}");
 
     private final PrepMapper mapper;
@@ -175,6 +178,8 @@ public class PrepAttachService {
         requireRoom(bidCaseId, data.length);
         if (KIND_RATE_PRE.equals(task)) {   // 건 잠금 뒤 — 끝난 건(탈락·협약 완료)에 문서를 올려 금리 승인 상태가 바뀌지 않게(security P2). 다른 종류는 기존 동작 그대로
             requireRateCaseOpen(bidCaseId, "끝난 건에는 금리 승인 문서를 올릴 수 없습니다.");
+        } else if (KIND_PROP_APPR.equals(task)) {   // 12-07 — 끝난 건에 제안서 서류를 올려 2·3단계 판정이 바뀌지 않게
+            requireRateCaseOpen(bidCaseId, "끝난 건에는 제안서 서류를 올릴 수 없습니다.");
         }
         String stageStep = stageStepOf(task);   // 건 잠금 뒤 — 해당 단계의 '명시' 개정이 NON_TARGET 이면 막는다(추정 NA 는 막지 않음, 개정 없으면 기존 동작)
         if (stageStep != null && meetings.isNonTarget(bidCaseId, stageStep, true)) {
@@ -443,6 +448,9 @@ public class PrepAttachService {
         }
         if (KIND_RATE_PRE.equals(a.getTaskCd())) {   // 건 잠금 뒤 — 끝난 건의 금리 승인 문서를 무효로 해 승인 상태가 바뀌지 않게(업로드와 같은 판정, security 하)
             requireRateCaseOpen(bidCaseId, "끝난 건의 금리 승인 문서는 삭제할 수 없습니다.");
+        }
+        if (KIND_PROP_APPR.equals(a.getTaskCd())) {
+            requireRateCaseOpen(bidCaseId, "끝난 건의 제안서 서류는 삭제할 수 없습니다.");
         }
         if (mapper.countRefUse(bidCaseId, id) > 0) {
             throw coded(409, "ATTACH_IN_USE", "확정본으로 지정된 첨부는 삭제할 수 없습니다. 먼저 확정본 지정을 해제하세요.");
