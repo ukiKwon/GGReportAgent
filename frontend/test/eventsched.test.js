@@ -57,7 +57,24 @@ test('칸 값: 참석 글자·부장 부서 줄임(외 n)·수정일자 날짜�
   assert.strictEqual(es.modifiedText('2026-12-05'), '2026-12-05'); assert.strictEqual(es.modifiedText('2026-12-05T10:11:12+09:00'), '2026-12-05');
   assert.strictEqual(es.modifiedText(null), '—'); assert.strictEqual(es.modifiedText('어제'), '—');
   assert.strictEqual(es.isEditable(R1), true); assert.strictEqual(es.isEditable(R3), false); assert.strictEqual(es.isEditable(R5), false);
-  assert.ok(es.noEditReason(R5).indexOf('범위 밖') >= 0 && es.noEditReason(R3).indexOf('고칠 수 없습니다') >= 0);
+  // 2: 임원 / 영업 두 글, '확인 전인 건만' 문구 없음, 담당 영업 이름(없으면 생략)
+  assert.strictEqual(es.noEditReason(R3, true), '이 화면은 보기만 합니다. 시각·장소·참석은 담당 영업·영업팀장·영업부장이 고칩니다.');
+  assert.strictEqual(es.noEditReason(R3, false), '이 행사는 고칠 수 없습니다. 이 건의 담당이 아닙니다. 담당 영업(김영희)에게 고쳐 달라고 하세요.');
+  assert.strictEqual(es.noEditReason(R5, false), '이 행사는 고칠 수 없습니다. 이 건의 담당이 아닙니다. 담당 영업에게 고쳐 달라고 하세요.');
+  assert.ok(es.noEditReason(R3, false).indexOf('확인 전') < 0 && es.noEditReason(R3, true).indexOf('확인 전') < 0 && es.OUTSIDE_MSG === undefined);
+});
+
+test('보기만 안내: 임원이고 고칠 수 있는 줄이 없을 때만, 안내 글 두 가지, ro 줄 보조 글·aria-description', function () {
+  assert.strictEqual(es.isReadOnly({ rows: [R3, R5] }, true), true);
+  assert.strictEqual(es.isReadOnly({ rows: [R3, R1] }, true), false, '고칠 수 있는 줄이 하나라도 있으면 보기만 아님');
+  assert.strictEqual(es.isReadOnly({ rows: [R3] }, false), false, '임원이 아니면 보기만 표지 없음');
+  assert.strictEqual(es.introText(true), '행사의 시각·장소·참석을 봅니다. 고치는 것은 담당 영업·영업팀장·영업부장입니다.');
+  assert.strictEqual(es.introText(false), '행사의 시각·장소·참석·메모를 고칩니다.');
+  assert.ok(es.isExecCtx({ role: '임원', master: false }) && !es.isExecCtx({ role: '임원', master: true }) && !es.isExecCtx({ role: '영업부장' }) && !es.isExecCtx(null));
+  const h = es.bodyHtml({ kind: 'all', pastEx: false }, DATA, TODAY);
+  assert.ok(/<tr class="evs-row past ro"[^>]*data-evs-case="B3"[^>]*aria-description="보기만"/.test(h) || /<tr class="evs-row ro[^"]*"[^>]*data-evs-case="B3"[^>]*aria-description="보기만"/.test(h), 'ro 줄 aria-description');
+  assert.ok(h.indexOf('<span class="evs-rohint">보기만</span>') > 0);
+  assert.ok(!/data-evs-case="B1"[^>]*aria-description/.test(h), '고칠 수 있는 줄에는 없음');
 });
 
 test('표 마크업: 열 이름(고치기·마지막 변경 없음)·행 더블클릭용 속성·미기입·부장 칸 title·범위 밖 줄은 누를 수 없음', function () {
@@ -115,6 +132,21 @@ test('수정 팝업 마크업: 날짜 읽기 전용 안내·첫 입력 시각·[
   const q = es.editHtml(R1, DATA.dept_options, TODAY);
   assert.ok(q.indexOf('name="evs-dept" value="D1" disabled') > 0, '부장이 참석이 아니면 부서 체크는 잠긴다');
   assert.ok(q.indexOf('role="dialog"') > 0 && q.indexOf('aria-modal="true"') > 0 && q.indexOf('aria-labelledby="evs-edit-t"') > 0);
+  // 10: 연도 포함 날짜, 11: 자리표시, 4: 부서 안내(부장 참석 아니면 보임, 참석이면 hidden)
+  assert.ok(p.indexOf('2026-12-12 (토)') > 0 && p.indexOf('placeholder="예: 14:30"') > 0);
+  assert.ok(/id="evs-dept-hint">부장 참석을 고르면 부서를 고를 수 있습니다/.test(q) && /id="evs-dept-hint" hidden>/.test(p));
+});
+
+test('6: 부서 목록에 없는 저장된 부서는 체크한 채 (사용 안 함)으로 남는다 — 이름은 개수가 같을 때만 쓴다', function () {
+  const same = ev({ attend_dept_head: 'ATTEND', attend_dept_cds: ['D1', 'OLD'], attend_dept_names: ['지자체영업부', '옛부서'] });
+  const p = es.editHtml(same, DATA.dept_options, TODAY);
+  assert.ok(p.indexOf('name="evs-dept" value="OLD" checked> 옛부서 (사용 안 함)') > 0);
+  assert.ok(p.indexOf('name="evs-dept" value="D1" checked') > 0);
+  const fewer = ev({ attend_dept_head: 'ATTEND', attend_dept_cds: ['D1', 'OLD'], attend_dept_names: ['지자체영업부'] });
+  assert.ok(es.editHtml(fewer, DATA.dept_options, TODAY).indexOf('value="OLD" checked> OLD (사용 안 함)') > 0, '이름이 어긋나면 코드를 보인다');
+  const bad = ev({ attend_dept_head: 'ATTEND', attend_dept_cds: ['"><x'], attend_dept_names: [] });
+  assert.ok(es.editHtml(bad, DATA.dept_options, TODAY).indexOf('<x') < 0, '모양이 틀린 코드는 그리지 않는다');
+  assert.strictEqual(es.formToBody({ time: '', dept: 'ATTEND', depts: ['D1', 'OLD'] }, same).body.attend_dept_cds.join(','), 'D1,OLD', '그대로 저장 본문에 실린다');
 });
 
 test('입력 검증·PUT 본문: 통째로 보내고 base_rev 포함, 시각·장소·메모·부서 규칙', function () {
@@ -141,6 +173,12 @@ test('서버 오류 코드 → 칸, 저장 응답 합치기(입력 불변)', fun
   assert.strictEqual(out.base_rev, 1); assert.strictEqual(out.start_time, '10:00'); assert.strictEqual(out.modified_on, '2026-12-07'); assert.strictEqual(out.bid_case_id, 'B1');
   assert.strictEqual(R1.base_rev, 0); assert.strictEqual(R1.start_time, null);
   assert.strictEqual(es.applySaved(R1, null).place, null);
+  // 9: 바뀐 내용이 없거나(saved:false) 수정일이 null 이면 기존 수정일을 지킨다
+  const had = ev({ modified_on: '2026-12-05' });
+  assert.strictEqual(es.applySaved(had, { base_rev: 3, modified_on: null }, true).modified_on, '2026-12-05');
+  assert.strictEqual(es.applySaved(had, { base_rev: 3, modified_on: '2026-12-07' }, false).modified_on, '2026-12-05');
+  assert.strictEqual(es.applySaved(had, { base_rev: 3, modified_on: '2026-12-07' }, true).modified_on, '2026-12-07');
+  assert.strictEqual(es.applySaved(had, { base_rev: 3, modified_on: '2026-12-07' }).modified_on, '2026-12-07');
 });
 
 test('오류 마크업: 403·401 은 일반 안내, 그 밖은 사유 + [다시 불러오기], 서버 글은 쓰지 않음', function () {
@@ -150,7 +188,22 @@ test('오류 마크업: 403·401 은 일반 안내, 그 밖은 사유 + [다시 
   assert.ok(e500.indexOf('서버 오류(500)입니다') > 0 && e500.indexOf('data-evs-act="retry"') > 0 && e500.indexOf('서버글') < 0);
   assert.ok(es.errorHtml({ code: 0 }).indexOf('서버에 연결되지 않았습니다') > 0);
   assert.ok(es.errorHtml({ code: 200, parse: true }).indexOf('서버 응답을 읽지 못했습니다') > 0 && es.errorHtml({ code: 200, parse: true }).indexOf('오류 200') < 0);
-  assert.ok(es.STALE_MSG === '다른 사람이 먼저 고쳤습니다. 다시 불러온 뒤 고치세요.');
+  assert.strictEqual(es.STALE_MSG, '일정을 저장하지 못했습니다. 다른 사람이 먼저 이 행사를 고쳤습니다. 새로 불러온 목록에서 다시 고치세요.');
+  assert.strictEqual(es.SAVE_FAIL_MSG, '일정을 저장하지 못했습니다. 서버에 연결되지 않았습니다. 잠시 뒤 [저장]을 다시 누르세요.');
+  assert.strictEqual(es.UNAUTH_MSG, '일정을 저장하지 못했습니다. 로그인이 끝났습니다. 다시 로그인한 뒤 고치세요.');
+  assert.strictEqual(es.FORBID_MSG, '일정을 저장하지 못했습니다. 이 행사를 고칠 권한이 없습니다. 담당 영업·그 팀 영업팀장·그 부서 영업부장에게 고쳐 달라고 하세요.');
+  assert.strictEqual(es.TIME_MSG, '시작 시각은 14:30처럼 시:분으로 적어 주세요.');
+  assert.strictEqual(es.formToBody({ time: '24:00', dept: 'UNSET' }, R1).errors.time, es.TIME_MSG);
+});
+
+test('7: 저장 중에는 닫기를 막고(Esc·바깥 클릭·[취소]) [저장] 은 저장 중…·aria-busy, 오류로 닫힌 뒤 행으로 포커스, 404 는 다시 불러옴', function () {
+  assert.ok(/root\.dlg\.requestClose = guard/.test(SRC) && /if \(o === ov && cur\.saving\) return;/.test(SRC), 'requestClose 를 저장 동안만 감싼다');
+  assert.ok(/root\.dlg\.requestClose === guard\) root\.dlg\.requestClose = origClose/.test(SRC), '응답 때 되돌린다');
+  assert.ok(SRC.indexOf("sv.textContent = '저장 중…'") > 0 && SRC.indexOf("sv.setAttribute('aria-busy', 'true')") > 0 && SRC.indexOf("sv.textContent = '저장'") > 0);
+  assert.ok(/r\.code === 404\) \{[\s\S]{0,200}load\(es\.BTN\.refresh\)/.test(SRC), '404 는 목록을 다시 불러온다');
+  assert.ok(/pendingFocus = \{ bid: cur\.bid, ev: cur\.ev \}/.test(SRC) && SRC.indexOf('restoreFocus();') > 0);
+  assert.ok(/input\[name="evs-dept"\]:not\(:disabled\)/.test(SRC), '부서 오류는 첫 쓸 수 있는 체크박스로 포커스');
+  assert.ok(/es\.applySaved\(x, r\.data\.event, r\.data\.saved\)/.test(SRC));
 });
 
 test('eventsched.js 소스: alert·confirm 없음, 서버 글을 innerHTML 로 쓰지 않음, 저장은 PUT + 화면·버튼 머리글, 공통 창(dlg) 사용', function () {
@@ -177,8 +230,12 @@ test('app.js·index.html 연결: showSoon 분기·해제·계정 변경·resetSc
   assert.ok(a > 0 && b > a && a > HTML.indexOf('/* 임원 시작화면 끝 */'));
   const css = HTML.slice(a, b).replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(css), '새 hex 금지(토큰만)');
-  (css.match(/font-size:\s*(\d+)px/g) || []).forEach(function (m) { assert.ok(Number(m.match(/(\d+)/)[1]) >= 12, m); });
-  (css.match(/font:[^;}]*?(\d+)px/g) || []).forEach(function (m) { assert.ok(Number(m.match(/(\d+)px/)[1]) >= 12, m); });
+  (css.match(/font-size:\s*(\d+)px/g) || []).forEach(function (m) { assert.ok(Number(m.match(/(\d+)/)[1]) >= 13, '13px 미만 금지 ' + m); });
+  (css.match(/font:[^;}]*?(\d+)px/g) || []).forEach(function (m) { assert.ok(Number(m.match(/(\d+)px/)[1]) >= 13, '13px 미만 금지 ' + m); });
+  assert.ok(/\.evs-nm\s*\{[^}]*word-break:\s*keep-all/.test(css) && /\.evs-depts \.eh-ck:has\(input:disabled\)\s*\{[^}]*color:\s*var\(--muted\)/.test(css));
+  assert.ok(/\.eh-who\s*\{[^}]*word-break:\s*keep-all/.test(HTML) && /\.eh-tt thead tr \+ tr th\s*\{[^}]*font-size:\s*14px/.test(HTML));
+  assert.ok(/\.eh-yes\s*\{[^}]*font-weight:\s*700/.test(HTML) && /\.eh-abs\s*\{[^}]*font-weight:\s*400[^}]*var\(--muted\)/.test(HTML));
+  assert.ok(HTML.slice(a, b).indexOf('최소 14px(보조 글 13px, DESIGN 83행 ③)') > 0);
   assert.ok(!/background:\s*var\(--accent-color\)\s*[;}]/.test(css) && !/box-shadow/.test(css) && !/border-radius\s*:\s*[^;}]*\b(50%|[3-9]px)/.test(css));
   assert.ok(!/Malgun|Consolas/.test(css));
 });

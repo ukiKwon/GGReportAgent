@@ -320,4 +320,7 @@ test('index.html: #exec-root 한 개, exechome.js 는 results.js 뒤·admin.js·
   (css.match(/font:[^;}]*?(\d+)px/g) || []).forEach(function (m) { assert.ok(Number(m.match(/(\d+)px/)[1]) >= 12, m); });
   assert.ok(!/background:\s*var\(--accent-color\)\s*[;}]/.test(css) && !/box-shadow/.test(css));
   assert.ok(!/Malgun|Consolas/.test(css));
+  assert.ok(/\.eh-tt thead tr \+ tr th\s*\{[^}]*font-size:\s*14px/.test(css), '표 둘째 머리줄은 14px');
+  assert.ok(/\.eh-yes\s*\{[^}]*font-weight:\s*700[^}]*var\(--fg\)/.test(css) && /\.eh-abs\s*\{[^}]*font-weight:\s*400[^}]*var\(--muted\)/.test(css), '참석은 굵게, 불참은 옅게');
+  assert.ok(/\.eh-who\s*\{[^}]*word-break:\s*keep-all/.test(css));
 });

@@ -3472,11 +3472,11 @@
   .eh-mxnote { margin:0; padding:6px 14px 8px; border-top:1px solid var(--line); }
   .rs-tt.eh-tt th, .rs-tt.eh-tt td { height:auto; padding:6px 10px; line-height:18px; white-space:normal; overflow:visible; text-overflow:clip; }
   .rs-tt.eh-tt thead th { position:static; }
-  .eh-tt thead tr + tr th { font-weight:400; font-size:13px; }
+  .eh-tt thead tr + tr th { font-weight:400; font-size:14px; }
   .eh-tt thead th.eh-grp { border-left:1px solid var(--line); border-right:1px solid var(--line); }
   .eh-tt tr.fin th, .eh-tt tr.fin td { background:var(--panel2); color:var(--muted); }
   .eh-tt tr.fin .hb-nm { color:var(--fg); }
-  .eh-who { display:block; font-size:13px; line-height:18px; font-weight:400; color:var(--muted); }
+  .eh-who { display:block; font-size:13px; line-height:18px; font-weight:400; color:var(--muted); word-break:keep-all; }
   .eh-bar { display:inline-block; width:64px; height:8px; background:var(--panel2); border:1px solid var(--line-strong); border-radius:var(--r-sm); overflow:hidden; vertical-align:middle; margin-right:6px; }
   .eh-bar i { display:block; height:100%; background:var(--muted); }
   .eh-pct { font:700 14px var(--mono); }
@@ -3495,7 +3495,8 @@
   .eh-dsub { display:block; font:400 13px var(--mono); color:var(--muted); }
   .eh-tm { font:400 14px var(--mono); }
   .eh-place { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .eh-yes { font-weight:700; }
+  .eh-yes { font-weight:700; color:var(--fg); }
+  .eh-abs { font-weight:400; color:var(--muted); }
   .eh-no { color:var(--muted); }
   .eh-evt tbody.past th.eh-dcell, .eh-evt tbody.past td { color:var(--muted); background:var(--panel2); }
   .eh-evt tbody.past .hb-nm { color:var(--fg); font-weight:400; }
@@ -3543,7 +3544,7 @@
   .eh-det tr.done th, .eh-det tr.done td { color:var(--muted); }
   .eh-det .rnote { margin:12px 0 0; font-size:14px; color:var(--muted); }
   /* 임원 시작화면 끝 */
-  /* 행사 일정 관리 시작 — #tab-soon 안 #evs-root(js/eventsched.js)와 수정 팝업(#evs-edit). 표·거르기·칩은 '임원 시작화면' 블록(.eh-*)과 협약 성과 관리 문법을 그대로 쓴다. 새 hex·새 변수·box-shadow 없음, 최소 12px(보조 글 13px) */
+  /* 행사 일정 관리 시작 — #tab-soon 안 #evs-root(js/eventsched.js)와 수정 팝업(#evs-edit). 표·거르기·칩은 '임원 시작화면' 블록(.eh-*)과 협약 성과 관리 문법을 그대로 쓴다. 새 hex·새 변수·box-shadow 없음, 최소 14px(보조 글 13px, DESIGN 83행 ③) */
   #evs-root { width:100%; flex:1 0 auto; display:flex; flex-direction:column; gap:12px; align-self:stretch; }
   #evs-root > p.db-why, #evs-root > p.st-line { margin:0; }
   .rs-tt.eh-tt td.eh-nw { white-space:nowrap; }
@@ -3555,8 +3556,11 @@
   .evs-tt tbody tr.past td { color:var(--muted); background:var(--panel2); }
   .evs-tt tbody tr.cx td { color:var(--muted); }
   .evs-tt tbody tr.evs-out td { color:var(--muted); }
-  .evs-nm { font-weight:700; }
+  .evs-nm { font-weight:700; word-break:keep-all; }
   .evs-tt tbody tr.past .evs-nm { font-weight:400; }
+  .evs-rohint { display:block; font-size:13px; line-height:18px; color:var(--muted); }
+  .evs-f [hidden] { display:none; }
+  .evs-depts .eh-ck:has(input:disabled) { color:var(--muted); cursor:default; }
   .evs-dlg .dlg-body { display:flex; flex-direction:column; gap:4px; }
   .evs-f { display:flex; flex-direction:column; align-items:flex-start; gap:4px; margin:0 0 10px; }
   .evs-fl { font-size:14px; font-weight:700; }

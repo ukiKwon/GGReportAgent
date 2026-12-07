@@ -269,7 +269,7 @@
 
   function attendHtml(v) {
     const t = pick(eh.ATTEND_LABEL, str(v));
-    return t ? '<span class="eh-yes">' + E(t) + '</span>' : '<span class="eh-no" aria-label="설정 안 함">—</span>';
+    return t ? '<span class="' + (t === '불참' ? 'eh-abs' : 'eh-yes') + '">' + E(t) + '</span>' : '<span class="eh-no" aria-label="설정 안 함">—</span>';
   }
   function eventRowHtml(e, g, idx, today) {
     const id = str(e.bid_case_id), d = g.date, past = !!d && d < today, cx = e.event_status === 'CANCELLED';
