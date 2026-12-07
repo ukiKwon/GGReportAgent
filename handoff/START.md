@@ -129,3 +129,6 @@
 ## 이 파일의 규칙
 - 작업 한 바퀴를 끝내며 사용자에게 '다음 단계·남은 질문·권장 순서'를 말했다면 같은 내용을 이 파일에 덮어쓴다(CLAUDE.md 4절). 해소한 과제는 여기서도 뺀다.
 - 에이전트 보고서는 SubagentStop 훅이 `handoff/agents/<역할>/`에 자동 저장한다. 사람이 읽는 정리는 `docs/pm_history/`(에이전트별 일괄 정리)·`docs/design_history/`(화면 전/후).
+
+**★★★★★ 12-07 저녁 (59 세션) — 행사 일정 관리 날짜 칸, 서버는 끝(ef4e98c2)·화면은 다른 PC에서 이어서 (사용자 12-07).** 예정 날짜도 행사 일정 관리에서 고치는 것으로 결정(잠금 예외·쪽지 없음). 서버 전체 mvn 3895/0, 8080은 이 변경 전 war라 재기동 필요(DB 변경 없음). **첫 일: frontend-dev-write로 eventsched.js 수정 팝업 날짜 칸 — 규격 handoff/agents/design-reviewer/2026-12-07_1825_aec5ab71.md.** 주의: 날짜 없는 대상 행은 plan_date·tbd·plan_base_rev 세 키를 빼고 보내기, 목록 can_edit_date=false면 이사회 날짜 칸 잠금, 오류 코드별 붉은 문구. 끝나면 qa → design_history 전/후 장 → 시험 안내. 이사회 개최일 권한 해제는 상수 EventScheduleService.BOARD_DATE_ASSIGNEE_ONLY_RULE. a4(148 잠금 재개)에 넘길 3가지는 NEXT 151. 열린 질문: 날짜 없음/미정 칩 구분, 미기입 쪽지 스위치는 사용자 화면 확인 뒤 켬, 엑셀 출력(화면 확정 뒤). 머리 띠 [주요 일정]은 e5b9d533(시험 안내 docs/시험안내/2026-12-07_1800_59_머리띠_주요일정.html, 사용자 실화면 확인 대기). 기록 handoff/sessions/2026-12-07_exec_59.md.
+
