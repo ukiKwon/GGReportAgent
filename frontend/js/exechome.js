@@ -138,20 +138,10 @@
     const start = fromDayNum(first - dow);
     return { start: start, weeks: eh.gridWeeks(start, n), last: eh.addDays(start, n * 7 - 1) };
   };
-  eh.monthRange = function (y, m0) { const m = eh.monthWeeks(y, m0); return { from: m.start, to: m.last }; };
   eh.byDate = function (items) {
     const m = Object.create(null);
     (items || []).forEach(function (x) { (m[x.date] = m[x.date] || []).push(x); });
     return m;
-  };
-  // 행사를 이미 받은 기간(loaded={from,to})이 필요한 기간(need)을 덮으면 null. 아니면 합친 기간(366일 이내) 또는 필요한 기간만.
-  eh.needRange = function (loaded, need) {
-    if (loaded && loaded.from && loaded.to) {
-      if (loaded.from <= need.from && loaded.to >= need.to) return null;
-      const from = loaded.from < need.from ? loaded.from : need.from, to = loaded.to > need.to ? loaded.to : need.to;
-      if (eh.diffDays(to, from) <= 366) return { from: from, to: to };
-    }
-    return { from: need.from, to: need.to };
   };
   eh.popupSpan = function (today) { const from = eh.sundayOf(today); return { from: from, to: eh.addDays(from, 13) }; };
   eh.popupItems = function (cases, events, today) {
@@ -329,6 +319,8 @@
   function itemHtml(x, interactive) {
     const cls = 'eh-ev' + (x.due ? ' due' : '') + (x.done ? ' done' : '');
     const inner = '<span class="eh-dot' + (x.due ? ' due' : '') + '" aria-hidden="true"></span>' + (x.done ? CHK : '') + '<span class="t"><b>' + E(x.name) + '</b> ' + E(x.label) + '</span>';
+    // 머리 띠 일정표(maincal.js)는 칩에 자기 속성을 단다: x.btnAttr(이미 이스케이프된 속성 문자열)·x.aria·x.sel.
+    if (interactive && x.btnAttr) return '<li><button type="button" class="' + cls + (x.sel ? ' sel' : '') + '" ' + x.btnAttr + ' aria-pressed="' + (x.sel ? 'true' : 'false') + '" aria-label="' + esc(x.aria || (x.name + ' ' + x.label)) + '">' + inner + '</button></li>';
     if (!interactive || !ID_RE.test(x.caseId)) return '<li><span class="' + cls + '">' + inner + (x.done ? '<span class="sr-only"> 마침</span>' : '') + '</span></li>';
     return '<li><button type="button" class="' + cls + '" data-eh-case="' + esc(x.caseId) + '" aria-haspopup="dialog" aria-label="' + esc(x.name + ' ' + x.label + (x.done ? ', 마침' : '') + ', 요약 창 열기') + '">' + inner + '</button></li>';
   }
@@ -344,7 +336,12 @@
         const lab = (out || (opt.month == null && d.slice(8) === '01')) ? (+d.slice(5, 7)) + '/' + (+d.slice(8)) : String(+d.slice(8));
         h += '<td class="' + (out ? 'out ' : '') + (isT ? 'today ' : '') + (past && !isT ? 'past' : '') + '"' + (isT ? ' aria-current="date"' : '') + '><div class="eh-day"><span class="sr-only">' +
           esc(eh.spoken(d) + (isT ? ', 오늘' : '') + (list.length ? ', 일정 ' + list.length + '건' : '')) + '</span><span aria-hidden="true">' + lab + '</span>' + (isT ? '<span class="eh-todaytag" aria-hidden="true">오늘</span>' : '') + '</div>';
-        if (list.length) h += '<ul>' + list.map(function (x) { return itemHtml(x, !!opt.interactive); }).join('') + '</ul>';
+        if (list.length) {
+          // opt.maxShow: 하루에 이만큼만 보이고 넘으면 '+n건'(누르면 펼침, data-eh-more=날짜). opt.openDays = {날짜: true} 는 펼친 날.
+          const cut = opt.maxShow && list.length > opt.maxShow, exp = !!(opt.openDays && opt.openDays[d]), shown = cut && !exp ? list.slice(0, opt.maxShow) : list;
+          h += '<ul>' + shown.map(function (x) { return itemHtml(x, !!opt.interactive); }).join('') +
+            (cut ? '<li><button type="button" class="eh-ev more" data-eh-more="' + esc(d) + '" aria-expanded="' + exp + '">' + (exp ? '접기' : '+' + (list.length - opt.maxShow) + '건') + '</button></li>' : '') + '</ul>';
+        }
         h += '</td>';
       });
       h += '</tr>';
@@ -352,14 +349,7 @@
     return h + '</tbody></table>';
   };
   const KEY = '<span class="eh-key"><span><span class="eh-dot" aria-hidden="true"></span>회의·행사</span><span><span class="eh-dot due" aria-hidden="true"></span>제출 마감</span><span>' + CHK + '마침(회색)</span></span>';
-  // v = {y, m(0~11)}. state: 'ok' | 'loading' | 'error'(행사 못 받음 → 제출 마감만)
-  eh.calendarHtml = function (v, items, today, state) {
-    const mw = eh.monthWeeks(v.y, v.m), pre = v.y + '-' + pad2(v.m + 1);
-    const n = (items || []).filter(function (x) { return x.date.slice(0, 7) === pre; }).length;
-    const foot = state === 'error' ? '행사를 불러오지 못해 제출 마감만 보입니다.' : (state === 'loading' ? '행사를 불러오는 중입니다…' : '이 달 일정 ' + n + '건. 일정을 누르면 기관 요약 창이 보기만으로 열립니다.');
-    return '<div class="eh-calbar"><h3 id="eh-cal-h">' + v.y + '년 ' + (v.m + 1) + '월 일정</h3><button type="button" data-eh-nav="-1">이전 달</button><button type="button" data-eh-nav="0">이번 달</button><button type="button" data-eh-nav="1">다음 달</button>' + KEY + '</div>' +
-      eh.gridHtml(mw.weeks, items, today, { month: v.m, interactive: true, labelledby: 'eh-cal-h' }) + '<p class="eh-calfoot">' + esc(foot) + '</p>';
-  };
+  eh.keyHtml = KEY;   // 범례(회의·행사 / 제출 마감 / 마침) — 머리 띠 일정표(maincal.js)가 같이 쓴다
   eh.summaryInnerHtml = function (m) {
     const stateH = function (r) { return r.state === 'done' ? CHK + ' 마침' : (r.state === 'days' ? esc(eh.dn(r.days)) : '—'); };
     const rows = m.rows.length ? m.rows.map(function (r) {
@@ -389,20 +379,20 @@
   // ── DOM ─────────────────────────────────────────────────────────────
   const SK_CASES =
     '<div class="db-head eh-head"><h2 id="eh-title" tabindex="-1">기관별 일정</h2><span class="eh-ro">보기만</span><span id="eh-meta" class="db-why"></span>' +
-    '<span class="eh-acts"><button type="button" id="eh-cal-btn" aria-expanded="false" aria-controls="eh-cal">일정표 보기</button><button type="button" id="eh-sw">행사별 일정 확인</button></span></div>' +
+    '<span class="eh-acts"><button type="button" id="eh-sw">행사별 일정 확인</button></span></div>' +
     '<p class="db-why eh-range" id="eh-range"></p><p class="db-why">소속·관리 부서 기관이 어디까지 왔는지 봅니다.</p>' +
-    '<section class="eh-pane" id="eh-cal" hidden aria-label="일정표(월 달력)"></section><div id="eh-live" class="sr-only" role="status" aria-live="polite"></div><div id="eh-body" aria-busy="false"></div>';
+    '<div id="eh-live" class="sr-only" role="status" aria-live="polite"></div><div id="eh-body" aria-busy="false"></div>';
   const SK_EVENTS =
     '<div class="db-head eh-head"><h2 id="eh-title" tabindex="-1">행사별 일정</h2><span class="eh-ro">보기만</span><span id="eh-meta" class="db-why"></span>' +
     '<span class="eh-acts"><button type="button" id="eh-sw">기관별 일정 확인</button></span></div>' +
     '<p class="db-why eh-range" id="eh-range"></p><p class="db-why">내가 참석할 행사의 날짜·시간·장소를 봅니다.</p>' +
     '<div id="eh-live" class="sr-only" role="status" aria-live="polite"></div><div id="eh-body" aria-busy="false"></div>';
 
-  let S = null, G = null, host = null, kind = null, ac = null, seq = 0, SUM = null, POP = null, pendingCal = false, pendingEntry = '';
+  let S = null, G = null, host = null, kind = null, ac = null, seq = 0, SUM = null, POP = null, pendingEntry = '';
   function $(id) { return host ? host.querySelector('#' + id) : null; }
   function serverOk() { try { return !!(root.store && root.store.isServerMode()) && !!((root.store.loadSession() || {}).emp); } catch (e) { return false; } }
   function whoNow() { try { return String((root.store.loadSession() || {}).emp || ''); } catch (e) { return ''; } }
-  function freshState(who) { return { who: who || '', excl: true, dir: 'asc', kind: 'all', mine: null, pastEx: true, evDir: 'asc', calOpen: false, calY: 0, calM: 0, calLoading: false, view: 'idle', evState: 'idle', err: null }; }
+  function freshState(who) { return { who: who || '', excl: true, dir: 'asc', kind: 'all', mine: null, pastEx: true, evDir: 'asc', view: 'idle', evState: 'idle', err: null }; }
   function ensureG() { const who = whoNow(); if (!G || G.who !== who) G = { who: who, cases: null, casesP: null, events: null }; return G; }
   function todayNow() { return ymd(G && G.cases && G.cases.today) || ymd(G && G.events && G.events.today) || logic.localDateStr(new Date()); }
   function skipWho(who) { return 'exec.' + str(who); }
@@ -438,7 +428,6 @@
     const my = ++seq, g = ensureG();
     g.cases = null; g.events = null;
     S.view = 'loading'; S.evState = 'loading'; S.err = null;
-    if (pendingCal) { S.calOpen = true; pendingCal = false; }
     paintCases();
     if (!serverOk()) { const r = { status: 'error', code: 0 }; casesDone(my, r); eventsDone(my, r); return; }
     loadCases(eh.SCREEN.cases, button).then(function (r) { casesDone(my, r); });
@@ -466,35 +455,6 @@
       body.innerHTML = eh.casesBodyHtml(S, g.cases, S.evState === 'ok' ? g.events : null, today, S.evState);
       if (range) range.innerHTML = eh.rangeHtml(g.cases.scope, eh.visibleCases(g.cases.rows, S.excl).length);
     } else { body.innerHTML = eh.errorHtml(S.err, '기관별 일정을'); if (range) range.innerHTML = ''; }
-    paintCal();
-  }
-  function paintCal() {
-    const box = $('eh-cal'), btn = $('eh-cal-btn');
-    if (!box || !btn || !S) return;
-    btn.setAttribute('aria-expanded', S.calOpen ? 'true' : 'false');
-    btn.textContent = S.calOpen ? '일정표 접기' : '일정표 보기';
-    box.hidden = !S.calOpen;
-    if (!S.calOpen) return;
-    const today = todayNow();
-    if (!S.calY) { S.calY = +today.slice(0, 4); S.calM = +today.slice(5, 7) - 1; }
-    const g = G;
-    box.innerHTML = eh.calendarHtml({ y: S.calY, m: S.calM }, eh.calendarItems(g && g.cases, g && g.events, today), today, S.calLoading || S.evState === 'loading' ? 'loading' : (S.evState === 'error' ? 'error' : 'ok'));
-  }
-  function navCal(v) {
-    const today = todayNow();
-    if (v === 0) { S.calY = +today.slice(0, 4); S.calM = +today.slice(5, 7) - 1; }
-    else { S.calM += v; if (S.calM < 0) { S.calM = 11; S.calY -= 1; } if (S.calM > 11) { S.calM = 0; S.calY += 1; } }
-    const need = eh.needRange(ensureG().events, eh.monthRange(S.calY, S.calM)), my = seq;
-    S.calLoading = !!need && serverOk();
-    paintCal(); refocus('[data-eh-nav="' + v + '"]');
-    announce(S.calY + '년 ' + (S.calM + 1) + '월');
-    if (S.calLoading) {
-      loadEvents(need, eh.SCREEN.cases, eh.BTN.summary).then(function (r) {
-        if (my !== seq || !host || kind !== 'cases') return;
-        S.calLoading = false; if (!okRows(r)) S.evState = 'error';
-        paintCases();
-      });
-    }
   }
 
   // ── 행사표 ──
@@ -539,7 +499,6 @@
     const b = t.closest('button');
     if (b && host.contains(b)) {
       if (b.hasAttribute('data-eh-case')) { openSummary(b.getAttribute('data-eh-case'), b); return; }
-      if (b.id === 'eh-cal-btn') { S.calOpen = !S.calOpen; paintCal(); return; }
       if (b.id === 'eh-sw') { goScreen(kind === 'events' ? 'cases' : 'events'); return; }
       const act = b.getAttribute('data-eh-act');
       if (act === 'retry') { if (kind === 'events') startEvents(eh.BTN.refresh); else startCases(eh.BTN.refresh); return; }
@@ -558,7 +517,6 @@
         announce('행사 종류 ' + (S.kind === 'all' ? '전체' : eh.EVENT_LABEL[S.kind]) + ', 행사 ' + evResult().list.length + '건');
         return;
       }
-      if (b.hasAttribute('data-eh-nav')) { navCal(Number(b.getAttribute('data-eh-nav'))); return; }
       return;
     }
     const tr = t.closest('tr[data-eh-row]');
@@ -607,21 +565,13 @@
   };
   eh.onProfileChange = function () {
     if (typeof document === 'undefined') return;
-    S = null; G = null; pendingCal = false; pendingEntry = '';
+    S = null; G = null; pendingEntry = '';
     closeSummary(); closePopup();
     const was = host, k = kind;
     eh.unmount();
     if (was && was.style.display !== 'none') eh.mount(was, k);
   };
   eh.isMounted = function () { return !!host; };
-  // 팝업의 [일정표 보기] — 이미 기관별 진행 화면이면 달력만 펼치고, 아니면 그 화면을 열면서 펼친다.
-  eh.showCalendar = function () {
-    if (host && kind === 'cases' && S) { S.calOpen = true; paintCal(); const b = $('eh-cal-btn'); if (b && b.focus) b.focus(); return true; }
-    pendingCal = true;
-    const A = root.app;
-    if (!(A && A.openNavItem && A.openNavItem(eh.CASES_ID))) { pendingCal = false; return false; }
-    return true;
-  };
 
   // ── 요약 창(기관 이름·달력 일정·행사 줄을 누르면) — 공통 팝업 틀(dlg.js), 덮개는 body 직계 ──
   function closeSummary() { if (SUM && root.dlg) root.dlg.close(SUM.overlay, { restore: false }); SUM = null; }
@@ -663,7 +613,12 @@
       if (!b) return;
       if (b.id === 'eh-pop-skip') { try { root.store.skipOverdueToday(skipWho(cur.who), cur.date); } catch (e) { /* 저장소가 막혀도 팝업은 닫힌다 */ } root.dlg.requestClose(ov); }
       else if (b.id === 'eh-pop-close') root.dlg.requestClose(ov);
-      else if (b.id === 'eh-pop-cal') { cur.after = null; root.dlg.close(ov, { restore: false }); eh.showCalendar(); }   // 경과 팝업은 이어 띄우지 않는다(화면을 옮기는 길)
+      else if (b.id === 'eh-pop-cal') {   // 팝업을 닫고 머리 띠와 같은 월 달력 창을 연다. 경과 팝업은 그 창이 닫힌 뒤에 이어진다(qa P2-5).
+        const after = cur.after; cur.after = null;
+        root.dlg.close(ov, { restore: false });
+        const M = root.maincal;
+        if (!(M && M.open && M.open({ button: 'cal_from_popup', after: after }))) { if (typeof after === 'function') after(); }
+      }
     });
     root.dlg.open(ov, { focus: ov.querySelector('#eh-pop-close'), onClose: function () {
       if (ov.parentNode) ov.parentNode.removeChild(ov);

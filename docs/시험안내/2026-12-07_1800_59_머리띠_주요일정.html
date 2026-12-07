@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — 머리 띠 [주요 일정]</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+</style></head><body>
+<header><h1>머리 띠 [주요 일정] 시험 안내</h1><p>세션 59 · 서버 d75cd2f2(읽기 API, 이미 8080에 올라가 있음) + 화면 커밋(색인 참고) · 계정: 김영업 3918264 · 이영업(팀장) 5047192 · 김대표 1290574 · 정예산(재무) 1857403 · 전산 4482971 · 디자이너 7130526</p></header>
+<main>
+<div class="how"><span class="tag t-f">Ctrl+F5</span> 화면만 바뀜. 서버는 이미 올라가 있습니다.</div>
+<div class="c"><h2>1. 단추와 창</h2><div class="meta"><span class="tag t-f">Ctrl+F5</span></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>아무 계정 로그인</td><td>머리 띠를 본다. 단추에 마우스를 올려 본다</td><td>제일 왼쪽(결재함 앞)에 글자만 있는 [주요 일정]. 설명 말풍선·숫자 배지 없음. 결재함이 없는 계정도 같은 자리</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>[주요 일정] 클릭</td><td>창을 본다. [이전 달][이번 달][다음 달], Esc</td><td>화면 이동 없이 '주요 일정 · 2026년 12월' 창. 오늘 칸 표시, 하루 3건부터 '+n건'(누르면 펼침), 칩을 누르면 아래에 요약. Esc로 닫히고 포커스가 단추로 돌아옴. 1280px에서 가로 넘침 없음</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>일정 칩</td><td>칩을 누른다</td><td>기관·행사·날짜가 보이고, 시각·장소는 값이 있을 때만 줄이 나온다('미기입'이라고 쓰지 않음)</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+<div class="c"><h2>2. 역할별 범위(창 머리 아래 '보는 범위' 한 줄)</h2><div class="meta"><span class="tag t-f">Ctrl+F5</span></div>
+<table><tr><th>계정</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>김영업(영업팀원)</td><td>창을 열고 [팀 일정]으로 바꾼다</td><td>기본 '보는 범위: 내 담당', 전환하면 팀 일정이 더 보인다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>이영업(팀장)·부장·본부장·대표</td><td>창을 연다</td><td>팀 / 부서 / 지정 부서 / 전체 범위</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>재무(정예산)</td><td>창을 연다</td><td>가격결정위원회·이사회만, 제출 마감은 없음</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>디자이너(제안서 담당으로 배정된 건)</td><td>창을 연다</td><td>그 건의 제안발표·제출 마감만. 이사회·위원회·협약식 날짜는 보이지 않음(사용자 12-07: 가려도 됨)</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+<div class="c"><h2>3. 기관별 일정·2주 팝업</h2><div class="meta"><span class="tag t-f">Ctrl+F5</span></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>대표 → 기관별 일정</td><td>화면을 본다</td><td>[일정표 보기]와 펼침 달력이 없다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>2주 팝업(2주 안에 일정이 있을 때만 뜸)</td><td>[일정표 보기]</td><td>팝업이 닫히고 같은 달력 창이 열린다. 영업부장은 달력을 닫은 뒤 경과 팝업이 이어진다</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+</main></body></html>

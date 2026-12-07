@@ -106,18 +106,17 @@ test('달력 칸: 2026-12 는 11-29(일)부터 5주, 두 주 팝업 범위', fun
   const m = eh.monthWeeks(2026, 11);
   assert.strictEqual(m.start, '2026-11-29'); assert.strictEqual(m.weeks.length, 5); assert.strictEqual(m.last, '2027-01-02');
   assert.strictEqual(m.weeks[0].length, 7); assert.strictEqual(m.weeks[4][6], '2027-01-02');
-  assert.deepStrictEqual(eh.monthRange(2026, 11), { from: '2026-11-29', to: '2027-01-02' });
+  assert.strictEqual(eh.monthRange, undefined, '월 범위 다시 받기는 머리 띠 일정표(서버 /me/calendar)로 옮겼다');
   assert.deepStrictEqual(eh.popupSpan(TODAY), { from: '2026-12-06', to: '2026-12-19' });
   const g = eh.gridWeeks('2026-12-06', 2);
   assert.strictEqual(g.length, 2); assert.strictEqual(g[1][6], '2026-12-19');
 });
 
-test('행사 기간 다시 받기(needRange): 이미 덮였으면 null, 넓히되 366일을 넘으면 필요한 만큼만', function () {
-  const loaded = { from: '2026-11-06', to: '2027-04-06' };
-  assert.strictEqual(eh.needRange(loaded, { from: '2026-11-29', to: '2027-01-02' }), null);
-  assert.deepStrictEqual(eh.needRange(loaded, { from: '2027-05-02', to: '2027-06-05' }), { from: '2026-11-06', to: '2027-06-05' });
-  assert.deepStrictEqual(eh.needRange(loaded, { from: '2028-01-02', to: '2028-02-05' }), { from: '2028-01-02', to: '2028-02-05' });
-  assert.deepStrictEqual(eh.needRange(null, { from: '2026-11-29', to: '2027-01-02' }), { from: '2026-11-29', to: '2027-01-02' });
+test('기관별 일정 화면에는 [일정표 보기]·월 달력 펼침이 없다(머리 띠로 통합), 팝업 [일정표 보기]는 maincal 을 연다', function () {
+  const SRC = fs.readFileSync(path.join(__dirname, '..', 'js', 'exechome.js'), 'utf8');
+  assert.ok(SRC.indexOf('eh-cal-btn') < 0 && SRC.indexOf('일정표 접기') < 0 && SRC.indexOf('id="eh-cal"') < 0 && SRC.indexOf('calOpen') < 0 && SRC.indexOf('pendingCal') < 0);
+  assert.strictEqual(eh.calendarHtml, undefined); assert.strictEqual(eh.showCalendar, undefined); assert.strictEqual(eh.needRange, undefined);
+  assert.ok(/root\.maincal/.test(SRC) && SRC.indexOf("button: 'cal_from_popup'") > 0 && /after: after/.test(SRC), '팝업 → 달력 창, 경과 팝업은 달력 창이 닫힌 뒤');
 });
 
 test('행사표 거르기·묶기: 종류·지난 행사·내 참석, 같은 날 묶음, 날짜 미정은 맨 아래', function () {
@@ -196,9 +195,18 @@ test('행사표 마크업: 미기입 꼬리표·참석 –·날짜 미정·취�
 
 test('달력·팝업 마크업: 보기만, 팝업은 누를 곳 없는 칸, 이스케이프', function () {
   const items = eh.calendarItems(CASES, EVENTS, TODAY);
-  const cal = eh.calendarHtml({ y: 2026, m: 11 }, items, TODAY, 'ok');
-  assert.ok(cal.indexOf('2026년 12월 일정') > 0 && cal.indexOf('data-eh-nav="-1"') > 0 && cal.indexOf('aria-current="date"') > 0 && cal.indexOf('data-eh-case="B2"') > 0);
-  assert.ok(eh.calendarHtml({ y: 2026, m: 11 }, items, TODAY, 'error').indexOf('불러오지 못해') > 0);
+  const cal = eh.gridHtml(eh.monthWeeks(2026, 11).weeks, items, TODAY, { month: 11, interactive: true, labelledby: 'x' });
+  assert.ok(cal.indexOf('aria-current="date"') > 0 && cal.indexOf('data-eh-case="B2"') > 0);
+  // 하루 maxShow 건을 넘으면 '+n건' 단추(누르면 펼침), openDays 에 든 날은 전부 + '접기'
+  const many = [1, 2, 3, 4].map(function (i) { return { caseId: 'C' + i, name: '기관' + i, label: '이사회', date: '2026-12-10', due: false, done: false }; });
+  const g3 = eh.gridHtml(eh.monthWeeks(2026, 11).weeks, many, TODAY, { month: 11, interactive: true, maxShow: 2 });
+  assert.ok(g3.indexOf('data-eh-more="2026-12-10"') > 0 && g3.indexOf('+2건') > 0 && g3.indexOf('기관3') < 0 && g3.indexOf('aria-expanded="false"') > 0);
+  const g4 = eh.gridHtml(eh.monthWeeks(2026, 11).weeks, many, TODAY, { month: 11, interactive: true, maxShow: 2, openDays: { '2026-12-10': true } });
+  assert.ok(g4.indexOf('기관4') > 0 && g4.indexOf('>접기<') > 0);
+  assert.strictEqual(eh.gridHtml(eh.monthWeeks(2026, 11).weeks, many.slice(0, 2), TODAY, { month: 11, interactive: true, maxShow: 2 }).indexOf('data-eh-more'), -1, '두 건까지는 그대로');
+  // 칩에 자기 속성을 다는 길(머리 띠 일정표): 이스케이프된 속성·aria-pressed
+  const chip = eh.gridHtml(eh.monthWeeks(2026, 11).weeks, [{ caseId: 'X', name: '<b>가</b>', label: '이사회', date: '2026-12-10', due: false, done: false, btnAttr: 'data-mc-i="0"', sel: true }], TODAY, { month: 11, interactive: true });
+  assert.ok(chip.indexOf('data-mc-i="0"') > 0 && chip.indexOf('aria-pressed="true"') > 0 && chip.indexOf('<b>가') < 0);
   const p = eh.popupHtml({ today: TODAY, items: eh.popupItems(CASES, EVENTS, TODAY) });
   assert.ok(p.indexOf('이번 주와 다음 주 일정') > 0 && p.indexOf('오늘 그만 보기') > 0 && p.indexOf('id="eh-pop-cal"') > 0);
   assert.ok(p.indexOf('data-eh-case') < 0, '팝업의 일정 칸은 단추가 아니다');

@@ -90,7 +90,7 @@
   // 흩어져 있었다 — 서버 전용 목록(SERVER_ONLY_IDS)과 소속 문자열 비교
   // (applyDesignerUI). 이제 서버가 역할별 값을 주고 menu_rules가 계산한다.
   // 쪽지함 버튼은 탭이 아니지만 서버 전용이라 같이 토글한다.
-  app.SERVER_ONLY_IDS = ['btn-notify'];
+  app.SERVER_ONLY_IDS = ['btn-notify', 'btn-cal'];   // 머리 띠 [주요 일정]도 서버(/me/calendar)가 있어야 한다
 
   app.applyServerModeUI = function () {
     const on = root.store.isServerMode();
@@ -292,6 +292,7 @@
     if (root.results && root.results.onProfileChange) root.results.onProfileChange();   // 협약 성과 응답·거르기도 앞 사용자의 것을 버린다
     if (root.exechome && root.exechome.onProfileChange) root.exechome.onProfileChange();   // 기관별 진행 현황·행사표 응답·거르기·열린 요약 창도 앞 사용자의 것을 버린다
     if (root.eventsched && root.eventsched.onProfileChange) root.eventsched.onProfileChange();   // 행사 일정 관리 목록·거르기·열린 수정 창도 같다
+    if (root.maincal && root.maincal.onProfileChange) root.maincal.onProfileChange();   // 머리 띠 주요 일정 창·응답도 앞 사용자의 것을 버린다
     app.applyMenuPermissions();
     if (app.paintUserArea) app.paintUserArea();
     // 워크플로 탭이 이미 그려져 있으면 승인·반려 버튼의 권한 표시를 새 계정에 맞춘다.
@@ -725,6 +726,7 @@
   // 내 정보 저장·계정 전환기(onProfileChanged)에는 걸지 않는다 — 같은 사람이 설정을 고칠 때 열어 둔 탭을 닫으면 안 된다.
   app.resetScreens = function () {
     if (root.exechome && root.exechome.cancelPopupChain) root.exechome.cancelPopupChain();   // closeAll 이 임원 팝업 onClose 로 앞 계정의 경과 팝업을 잇지 않게 연쇄를 먼저 끊는다
+    if (root.maincal && root.maincal.reset) root.maincal.reset();   // 머리 띠 주요 일정 창도 같다 — 이어 부를 경과 팝업을 버리고 닫고 상태를 비운다
     if (root.overdue && root.overdue.closePopup) root.overdue.closePopup(false);
     if (root.dashboard && root.dashboard.closeDetail) root.dashboard.closeDetail(false);
     if (root.dlg && root.dlg.closeAll) root.dlg.closeAll();   // 공통 팝업 틀 창은 스택·inert까지 정리하며 닫는다(qa 11-20 P2-2)
@@ -1321,6 +1323,7 @@
     // ⚙ 설정 → 내 정보. 사이드바 메뉴가 아니라 숨은 탭 버튼으로 연다 — 메뉴 키를 늘리지 않는다.
     byId('btn-settings').addEventListener('click', function () { byId('tab-btn-myinfo').click(); });
     byId('btn-logout').addEventListener('click', app.logout);
+    if (root.maincal && root.maincal.wire) root.maincal.wire();   // 머리 띠 [주요 일정] → 월 달력 창(화면 이동 없음)
 
     // 첫 화면: 세션이 있으면 바로 앱, 없으면 로그인(마크업 기본값이 "보임"이라 깜빡임이 없다).
     // 세션이 있으면 로그인 화면은 처음부터 숨겨지므로 히어로를 켜지 않고(destroy는 안전한 no-op), 없으면 mount한다.
