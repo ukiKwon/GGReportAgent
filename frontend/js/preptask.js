@@ -431,10 +431,13 @@
     if (view && view.proposal_final_state === 'unknown') return { state: 'unknown', list: [] };   // 서버가 파일 목록을 못 읽었다 = '아직 없음'이 아니라 '확인할 수 없음'(12-07 서버 proposal_final_state)
     return Array.isArray(a) ? { state: 'ok', list: a.filter(function (x) { return x && typeof x === 'object'; }) } : { state: 'unknown', list: [] };
   };
-  // 발표 일시·장소(가칭 view.presentation { at, place } — 읽기만, 입력·저장은 행사 일정 작업이 맡는다)
+  // 발표 일시·장소(서버 계약 view.presentation { date 'yyyy-MM-dd'|null, start_time 'HH:mm'|null, place|null } — 읽기만, 입력·저장은 일정관리가 맡는다)
+  // 서버가 못 읽었거나(presentation 이 null·없음, presentation_state 'unknown') 열람 허가 경로면 state 'unknown'. at = 화면 표시용 '날짜[ 시간]'.
   pt.ptInfoOf = function (view) {
     const p = view && view.presentation;
-    return p && typeof p === 'object' ? { state: 'ok', at: str(p.at).trim(), place: str(p.place).trim() } : { state: 'unknown', at: '', place: '' };
+    if (!p || typeof p !== 'object' || view.presentation_state === 'unknown') return { state: 'unknown', date: '', start_time: '', place: '', at: '' };
+    const date = dayOf(p.date), hm = /^(\d{2}:\d{2})/.exec(str(p.start_time).trim()), time = date && hm ? hm[1] : '';
+    return { state: 'ok', date: date, start_time: time, place: str(p.place).trim(), at: date ? date + (time ? ' ' + time : '') : '' };
   };
   // 제출 마감일(제안서 단계의 목표일: GET …/prep/plan-dates 의 steps[PROPOSAL]). pd = prep.js의 S.pd { state, d, busy, err }
   pt.planDueOf = function (pd) {
@@ -495,8 +498,8 @@
         return [{ label: K.apprLbl, text: n < 0 ? K.unknown : n > 0 ? K.apprN(n) : K.apprNone, done: n >= pt.PREP4.apprMin && n > 0 }];
       }
       case 'PT': {
-        const p = pt.ptInfoOf(view), marked = str(f.ptMark) === 'DONE', both = p.state === 'ok' && !!p.at && !!p.place;
-        const text = both ? p.at + ' · ' + p.place : marked ? K.ptMarked : p.state !== 'ok' ? K.unknown : p.at ? K.ptAtOnly : p.place ? K.ptPlaceOnly : K.ptNone;
+        const p = pt.ptInfoOf(view), marked = str(f.ptMark) === 'DONE', both = p.state === 'ok' && !!p.date && !!p.place;   // 완료 = 날짜 + 장소(시간은 조건 아님)
+        const text = both ? p.at + ' · ' + p.place : marked ? K.ptMarked : p.state !== 'ok' ? K.unknown : p.date ? K.ptAtOnly : p.place ? K.ptPlaceOnly : K.ptNone;
         return [{ label: K.ptLbl, text: text, done: both || marked }];
       }
       default: return [];

@@ -123,7 +123,20 @@ test('B5 4단계: 확인할 수 없음은 체크 목록에만, 본문은 —', f
   assert.ok(pt.p4PtHtml(view()).indexOf('확인할 수 없음') < 0);
   assert.strictEqual((pt.p4PtHtml(view()).match(/—/g) || []).length, 2);
   assert.strictEqual(pt.p4Checks(stepOf('PT'), view())[0].text, '확인할 수 없음');
-  assert.ok(pt.p4PtHtml(view({ presentation: { at: '2026-12-20 14:00', place: '3층' } })).indexOf('2026-12-20 14:00') > 0);
+  assert.ok(pt.p4PtHtml(view({ presentation: { date: '2026-12-20', start_time: '14:00', place: '3층' } })).indexOf('2026-12-20 14:00') > 0);
+});
+
+test('B6 발표 일시·장소 계약 모양(date·start_time·place): 날짜+장소 완료, 날짜만 미완, 시간 없으면 날짜만, null·unknown 은 확인할 수 없음', function () {
+  const s = stepOf('PT');
+  const txt = function (v) { return pt.p4Checks(s, v)[0].text; };
+  assert.strictEqual(pt.p4Done(s, view({ presentation: { date: '2026-12-20', start_time: null, place: '시청' } })), true, '시간은 완료 조건이 아니다');
+  assert.strictEqual(pt.p4Done(s, view({ presentation: { date: '2026-12-20', start_time: '14:00', place: null } })), false);
+  assert.strictEqual(txt(view({ presentation: { date: '2026-12-20', start_time: null, place: '시청' } })), '2026-12-20 · 시청');
+  const h = pt.p4PtHtml(view({ presentation: { date: '2026-12-20', start_time: null, place: '시청' } }));
+  assert.ok(h.indexOf('<span class="m">2026-12-20</span>') > 0 && h.indexOf('20 ') < 0);
+  assert.strictEqual(txt(view({ presentation: null })), '확인할 수 없음');
+  assert.strictEqual(txt(view({ presentation: { date: '2026-12-20', start_time: '14:00', place: '시청' }, presentation_state: 'unknown' })), '확인할 수 없음');
+  assert.strictEqual(pt.ptInfoOf(view({ presentation: null })).state, 'unknown');
 });
 
 // ── C. 불필요한 호출 줄이기 ──

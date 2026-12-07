@@ -131,12 +131,12 @@ test('3단계 완료 조건: 품의 자료(PROP_APPR 유효 파일) 1건 이상,
 test('4단계 완료 조건: 발표 일시와 장소가 모두 있어야 완료, 옛 PT 칸 완료·비대상 표시도 인정한다', function () {
   const s = stepOf('PT');
   const v = function (p, f) { return view({ presentation: p, prep4: f }); };
-  assert.strictEqual(pt.p4Done(s, v({ at: '2026-12-20 14:00', place: '3층 회의실' })), true);
-  assert.strictEqual(lines('PT', v({ at: '2026-12-20 14:00', place: '3층 회의실' }))[0][1], '2026-12-20 14:00 · 3층 회의실');
-  assert.strictEqual(pt.p4Done(s, v({ at: '2026-12-20 14:00', place: '' })), false);
-  assert.strictEqual(lines('PT', v({ at: '2026-12-20 14:00', place: '' }))[0][1], '일시만 적음');
-  assert.strictEqual(lines('PT', v({ at: '', place: '시청' }))[0][1], '장소만 적음');
-  assert.strictEqual(lines('PT', v({ at: '', place: '' }))[0][1], '아직 적지 않음');
+  assert.strictEqual(pt.p4Done(s, v({ date: '2026-12-20', start_time: '14:00', place: '3층 회의실' })), true);
+  assert.strictEqual(lines('PT', v({ date: '2026-12-20', start_time: '14:00', place: '3층 회의실' }))[0][1], '2026-12-20 14:00 · 3층 회의실');
+  assert.strictEqual(pt.p4Done(s, v({ date: '2026-12-20', start_time: '14:00', place: null })), false);
+  assert.strictEqual(lines('PT', v({ date: '2026-12-20', start_time: '14:00', place: null }))[0][1], '일시만 적음');
+  assert.strictEqual(lines('PT', v({ date: null, start_time: null, place: '시청' }))[0][1], '장소만 적음');
+  assert.strictEqual(lines('PT', v({ date: null, start_time: null, place: null }))[0][1], '아직 적지 않음');
   assert.strictEqual(lines('PT', view())[0][1], '확인할 수 없음', '서버가 아직 안 실으면');
   assert.strictEqual(pt.p4Done(s, v(undefined, { ptMark: 'DONE' })), true);
   const row = function (mk) { return { cells: { PT: { mark_cd: mk } } }; };
@@ -249,7 +249,7 @@ test('XSS: 확정본 파일 이름·결재자·발표 일시·장소는 이스�
   const evil = '<img src=x onerror=alert(1)>';
   const w = pt.bodyHtml(model(view({ proposal_final: [{ name: evil, approved_at: '2026-12-15T10:00:00+09:00', approver_name: evil }] }), 'PREP_WRITE'));
   assert.ok(w.indexOf('<img') < 0 && w.indexOf('&lt;img src=x onerror=alert(1)&gt;') > 0);
-  const p = pt.bodyHtml(model(view({ presentation: { at: evil, place: evil } }), 'PT'));
+  const p = pt.bodyHtml(model(view({ presentation: { date: '2026-12-20', start_time: '14:00', place: evil } }), 'PT'));
   assert.ok(p.indexOf('<img') < 0 && p.indexOf('&lt;img') > 0);
 });
 
@@ -263,10 +263,10 @@ test('3단계 본문: 품의 자료 목록(PROP_APPR)만 — 기관 제출 기�
 });
 
 test('4단계 본문: 발표 일시·발표 장소 읽기용(입력칸·저장 없음), 없으면 —', function () {
-  const h = pt.bodyHtml(model(view({ presentation: { at: '2026-12-20 14:00', place: '3층 회의실' } }), 'PT'));
+  const h = pt.bodyHtml(model(view({ presentation: { date: '2026-12-20', start_time: '14:00', place: '3층 회의실' } }), 'PT'));
   assert.ok(h.indexOf('<dt>발표 일시</dt><dd><span class="m">2026-12-20 14:00</span></dd>') > 0 && h.indexOf('<dt>발표 장소</dt><dd><span class="m">3층 회의실</span></dd>') > 0);
   assert.ok(h.indexOf('<input') < 0 && h.indexOf('저장') < 0 && h.indexOf('data-act="mark"') < 0);
-  const e = pt.bodyHtml(model(view({ presentation: { at: '', place: '' } }), 'PT'));
+  const e = pt.bodyHtml(model(view({ presentation: { date: null, start_time: null, place: null } }), 'PT'));
   assert.ok(e.indexOf('<dd>—</dd>') > 0);
   assert.ok(pt.bodyHtml(model(view(), 'PT')).indexOf('확인할 수 없음') > 0);
 });
