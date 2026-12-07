@@ -6,7 +6,8 @@ import java.util.List;
 
 /**
  * 행사 일정 한 건 저장(NEXT 151 ②) — 통째 바꾸기: 보낸 값이 그대로 새 개정이 된다(null = 비움/설정 안 됨). 전역 SNAKE_CASE.
- * 예정 날짜(plan_date)는 받지 않는다 — BID_PREP_PLAN 정본, 기관 상세에서 고친다(보내도 무시). 사람·화면·시각은 서버가 정한다.
+ * 예정 날짜는 plan_base_rev 를 보낼 때만 바꾼다(정본 BID_PREP_PLAN — 기관 상세 plan-dates 와 같은 개정). plan_base_rev 가 없으면 plan_date·tbd 는 무시(옛 화면 호환).
+ * plan_base_rev 를 보내면 plan_date 가 있거나 tbd=true 여야 한다(날짜 지우기는 이 화면에서 불가 — 400 DATE_REQUIRED). 사람·화면·시각은 서버가 정한다.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class EventSchedIn {
@@ -18,6 +19,9 @@ public class EventSchedIn {
     private List<String> attendDeptCds; // attend_dept_cds: ATTEND 일 때만 1~10개(dept_options 의 dept_cd)
     private String memo;               // memo: 500자 이하, 줄바꿈 허용
     private Integer baseRev;           // base_rev: 화면이 본 개정(처음이면 0)
+    private String planDate;           // plan_date: yyyy-MM-dd (plan_base_rev 있을 때만, 비우면 DATE_REQUIRED — tbd 가 아니면)
+    private Boolean tbd;               // tbd: 미정 — 위원회 2·이사회만 (plan_base_rev 있을 때만)
+    private Integer planBaseRev;       // plan_base_rev: 화면이 본 plan 개정(없으면 0). null = 날짜를 건드리지 않음
 
     public String getStartTime() { return startTime; }
     public void setStartTime(String v) { this.startTime = v; }
@@ -35,4 +39,10 @@ public class EventSchedIn {
     public void setMemo(String v) { this.memo = v; }
     public Integer getBaseRev() { return baseRev; }
     public void setBaseRev(Integer v) { this.baseRev = v; }
+    public String getPlanDate() { return planDate; }
+    public void setPlanDate(String v) { this.planDate = v; }
+    public Boolean getTbd() { return tbd; }
+    public void setTbd(Boolean v) { this.tbd = v; }
+    public Integer getPlanBaseRev() { return planBaseRev; }
+    public void setPlanBaseRev(Integer v) { this.planBaseRev = v; }
 }

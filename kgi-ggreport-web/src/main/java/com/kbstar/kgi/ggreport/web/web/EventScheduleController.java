@@ -7,6 +7,7 @@ import com.kbstar.kgi.ggreport.web.service.EventRemindService;
 import com.kbstar.kgi.ggreport.web.service.EventScheduleService;
 import com.kbstar.kgi.ggreport.web.service.ExecHomeService;
 import com.kbstar.kgi.ggreport.web.service.PrepAudit;
+import com.kbstar.kgi.ggreport.web.service.PrepPlanService;
 import com.kbstar.kgi.ggreport.web.service.PrepService;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
 import com.kbstar.kgi.ggreport.web.support.ExecHomeUiIds;
@@ -105,36 +106,48 @@ public class EventScheduleController {
         BoardUiIds.Ui ui = ExecHomeUiIds.of(req, ExecHomeUiIds.EVSCHED_SAVE);
         String bid = caseKey(bidCaseId);
         String task = EventScheduleService.taskTag(eventCd);   // 모르는 행사는 NULL(원문 저장 안 함)
+        // 날짜를 보낸 요청(plan_base_rev 있음)이면 실패도 SCHED_SET(기관 상세 plan-dates 와 같은 코드·TASK 태그)로 한 줄 더 남긴다(security S3)
+        // 모르는 행사 코드(task == null)는 SCHED_SET 줄을 남기지 않는다(qa P3-3)
+        String dateTask = task != null && body != null && body.getPlanBaseRev() != null ? PrepPlanService.taskTag(eventCd) : null;
         SysUser me;
         try {
             me = guard.requireActiveUser(req);
         } catch (ApiException e) {
-            if (e.getStatus() == 403) { fail(bid, EventScheduleService.ACT_SET, "DENIED", null, task, actor, ui); }
+            if (e.getStatus() == 403) { failSave(bid, "DENIED", null, task, dateTask, actor, ui); }
             throw e;
         }
         String before;
         try {
             before = NO_CASE.equals(bid) ? NO_CASE : prep.stateOf(bidCaseId);
         } catch (RuntimeException e) {
-            fail(bid, EventScheduleService.ACT_SET, "ERROR", NO_CASE, task, actor, ui);
+            failSave(bid, "ERROR", NO_CASE, task, dateTask, actor, ui);
             throw e;
         }
         Map<String, Object> out;
         try {
             out = svc.save(me, actor, ui, bidCaseId, eventCd, body);
         } catch (ApiException e) {
-            if (e.getStatus() != 401) { fail(bid, EventScheduleService.ACT_SET, PrepAudit.outcomeOf(e.getStatus()), before, task, actor, ui); }
+            if (e.getStatus() != 401) { failSave(bid, PrepAudit.outcomeOf(e.getStatus()), before, task, dateTask, actor, ui); }
             if (e.getStatus() == 403) { throw guard.denied(req, e); }
             throw e;
         } catch (RuntimeException e) {
             LOG.error("행사 일정 저장 실패(응답 500): case={} cause={}", bid, e.getClass().getSimpleName());
-            fail(bid, EventScheduleService.ACT_SET, "ERROR", before, task, actor, ui);
+            failSave(bid, "ERROR", before, task, dateTask, actor, ui);
             throw e;
         }
         boolean saved = Boolean.TRUE.equals(out.get("saved"));
+        boolean dateOnly = Boolean.TRUE.equals(out.get("date_saved")) && !Boolean.TRUE.equals(out.get("fields_saved"));
+        String code = dateOnly ? PrepPlanService.ACT_SET : saved ? EventScheduleService.ACT_SET : EventScheduleService.ACT_SAME;   // 날짜만 저장됐으면 SCHED_SET
         req.setAttribute(AccessLogInterceptor.DETAIL, "event-sched case=" + bid + " state=" + before
-                + " code=" + (saved ? EventScheduleService.ACT_SET : EventScheduleService.ACT_SAME) + " ev=" + (task == null ? "-" : task));
+                + " code=" + code + " ev=" + (task == null ? "-" : task)
+                + " date=" + (Boolean.TRUE.equals(out.get("date_saved")) ? 1 : 0));   // 날짜 값은 싣지 않는다
         return noStore(out);
+    }
+
+    /** 저장 실패 감사 — EVSCHED_SET 한 줄 + 날짜 요청이면 SCHED_SET 한 줄(값은 싣지 않는다). */
+    private void failSave(String bid, String outcome, String before, String task, String dateTask, Actor actor, BoardUiIds.Ui ui) {
+        fail(bid, EventScheduleService.ACT_SET, outcome, before, task, actor, ui);
+        if (dateTask != null) { fail(bid, PrepPlanService.ACT_SET, outcome, before, dateTask, actor, ui); }
     }
 
     private static ResponseEntity<Map<String, Object>> noStore(Map<String, Object> out) {

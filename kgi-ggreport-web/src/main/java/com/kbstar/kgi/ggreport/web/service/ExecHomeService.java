@@ -81,6 +81,7 @@ public class ExecHomeService {
         final Map<String, String> holds = new HashMap<String, String>();
         final Set<String> emps = new HashSet<String>();                  // 활성 담당 사번(응답에 싣지 않는다 — canEdit 판정용)
         final Map<String, String> planSaved = new HashMap<String, String>();   // 행사 → plan 현재 개정 저장 시각(수정일자)
+        final Map<String, Integer> planRev = new HashMap<String, Integer>();   // 행사 → plan 현재 개정 번호(없으면 0 — 이사회 옛 자료 날짜도 0)
 
         Snap(BidPrep p, Map<String, String> states, String caseStatus, List<String> names, Map<String, String> marks) {
             this.p = p;
@@ -270,9 +271,11 @@ public class ExecHomeService {
                 m.put("in_scope", !limited);
                 if (manage) {
                     m.put("base_rev", es == null ? 0 : es.getRevNo());
+                    m.put("plan_base_rev", s.planRev.containsKey(ev) ? s.planRev.get(ev).intValue() : 0);   // ④ 날짜 저장 낙관적 잠금
                     m.put("attend_dept_cds", deptCds);
                     m.put("memo", mayEdit && es != null ? es.getMemo() : null);   // F11 — 고칠 수 있는 사람에게만
                     m.put("can_edit", editableNow);
+                    m.put("can_edit_date", editableNow && !EventScheduleService.boardDateDenied(ev, me, s.emps));   // 이사회 날짜는 담당만(S1)
                 }
                 rows.add(m);
                 if (seen.add(bid) && PrepBoardService.AUDIT_ROW_STATES.contains(p.getStateCd())) {
@@ -493,6 +496,7 @@ public class ExecHomeService {
             for (String ev : EventSchedules.EVENTS) {
                 PrepPlanDate d = pl.get(ev);
                 if (d != null && d.getSavedAt() != null) { s.planSaved.put(ev, d.getSavedAt()); }
+                if (d != null) { s.planRev.put(ev, Integer.valueOf(d.getRevNo())); }
             }
             out.add(s);
         }

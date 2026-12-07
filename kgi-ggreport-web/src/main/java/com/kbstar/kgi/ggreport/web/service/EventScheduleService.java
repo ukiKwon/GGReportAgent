@@ -2,9 +2,11 @@ package com.kbstar.kgi.ggreport.web.service;
 
 import com.kbstar.kgi.ggreport.web.domain.BidAssigneeView;
 import com.kbstar.kgi.ggreport.web.domain.BidPrep;
+import com.kbstar.kgi.ggreport.web.domain.BoardMaterial;
 import com.kbstar.kgi.ggreport.web.domain.EventSched;
 import com.kbstar.kgi.ggreport.web.domain.OrgUnit;
 import com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck;
+import com.kbstar.kgi.ggreport.web.domain.PrepPlanDate;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.dto.EventSchedIn;
 import com.kbstar.kgi.ggreport.web.mapper.BidAssignmentMapper;
@@ -28,10 +30,13 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 행사 일정 한 건 저장(NEXT 151 ②, 094) — 시각·장소·참석(대표·본부장·부장+부서)·메모. 예정 날짜는 받지 않는다(BID_PREP_PLAN 정본).
+ * 행사 일정 한 건 저장(NEXT 151 ②, 094 · ④ 예정 날짜) — 시각·장소·참석(대표·본부장·부장+부서)·메모 + plan_base_rev 가 있으면 예정 날짜.
+ * 날짜는 정본 BID_PREP_PLAN 에 PrepMeetingDates.append 로 쓴다(기관 상세 plan-dates 와 같은 개정·같은 사본 동기화) — 날짜만 바뀌면 BID_EVENT_SCHED 줄은 더하지 않는다.
  * 순서: ⓪ 임원·영업 밖 403(DB 없음) → ① 건 행 FOR UPDATE(첫 문장) → ② 건 없음 403 · 관심 건 404 · 권한(canEdit) 403 → ③ 행사 코드 404 →
  * ④ 화면·버튼 400 UI_ID_REQUIRED → ⑤ 값 400 → ⑥ 상태 409 STATE_CHANGED → 끝난 건 409 CASE_CLOSED → 대상 아님 409 STAGE_NON_TARGET →
- * ⑦ 개정 409 STALE_EVENT → ⑧ 같은 값이면 저장 없이 EVSCHED_SAME → ⑨ INSERT(PK 중복도 409) + EVSCHED_SET 감사(같은 트랜잭션).
+ * ⑥' 날짜가 바뀌면 이사회는 담당만 403 BOARD_DATE_ASSIGNEE_ONLY(S1) · PT·협약식 첫 날짜 409 FIRST_DATE_ELSEWHERE(S6) · 이사회 의결 결과가 있으면 409 RESULT_SET →
+ * ⑦ 개정 409 STALE_EVENT → plan 개정 409 STALE_PLAN →
+ * ⑧ 둘 다 같은 값이면 저장 없이 EVSCHED_SAME → ⑨ plan 개정(+이사회 사본)·SCHED_SET 감사 / 일정 INSERT(PK 중복도 409)·EVSCHED_SET 감사(같은 트랜잭션).
  * 148 팀장 확인 잠금(PrepLeadLock)은 부르지 않는다 — 행사 일정은 잠금 예외(사용자 12-07). 결과 값(FACT_DATE·이사회 결과·자료)은 쓰지 않는다.
  * 상세 이력 = 개정 줄(누가·언제·화면·버튼·바뀐 칸·전후 값). 감사·접근 이력에는 값·이름을 넣지 않는다. 쪽지 없음(사용자 12-07 변경 쪽지 폐기).
  * ⚠️ 사번은 X-Emp-No 자기신고 — 권한 검사는 업무 규칙이지 사칭 방지가 아니다.
@@ -42,6 +47,18 @@ public class EventScheduleService {
     public static final String ACT_SET = "EVSCHED_SET", ACT_SAME = "EVSCHED_SAME", ACT_LIST = "EVSCHED_LIST", ACT_LIST_ROW = "EVSCHED_ROW";
     static final String DENY = "이 행사 일정을 고칠 권한이 없습니다.";
     private static final String LV_DEPT = "DEPT";
+
+    /**
+     * 이사회 날짜는 그 건의 활성 담당만 바꾼다(security S1 — 이사회 날짜는 자료 사본·MEETING 이력까지 쓰고, 이사회 자료 쓰기는 담당만·부장 불가가 확정 규칙).
+     * 팀장·부장에게도 열려면(사용자 '나중에 변경 가능하게') 이 값을 false 로 바꾸면 끝이다 — 분기는 requireDateAllowed 한 곳뿐.
+     * 시험(EventScheduleApiTest)은 이 상수를 직접 읽어 기대를 바꾼다 — 시험은 고칠 곳이 없다.
+     */
+    public static final boolean BOARD_DATE_ASSIGNEE_ONLY_RULE = true;
+    /**
+     * PT·협약식의 첫 날짜(plan 개정도 날짜도 없는 상태)는 기관 상세에서 먼저 정한다(security S6, 화면 규칙 '행에 날짜가 있어야 보임').
+     * 이 화면에서 첫 날짜를 허용하려면 false 로 바꾼다 — 분기는 requireDateAllowed 한 곳뿐.
+     */
+    public static final boolean FIRST_DATE_ELSEWHERE_RULE = true;
 
     private final PrepMapper preps;
     private final BidAssignmentMapper assignMapper;
@@ -87,6 +104,7 @@ public class EventScheduleService {
         }
         Map<String, String> depts = deptNames();
         EventSchedules.Input v = EventSchedules.validate(in, depts.keySet());
+        EventSchedules.DateIn dv = EventSchedules.validateDate(in, ev);   // plan_base_rev 없으면 날짜 그대로(옛 화면 호환)
         if (!PrepBoardService.CHECK_STATES.contains(state)) {
             throw EventSchedules.coded(409, "STATE_CHANGED", "그 사이 상태가 바뀌었습니다. 새로 고친 뒤 다시 시도하세요.");
         }
@@ -97,11 +115,30 @@ public class EventScheduleService {
                 || (EventSchedules.CEREMONY.equals(ev) && PrepBoardService.NA.equals(marks.get(EventSchedules.CEREMONY)))) {
             throw EventSchedules.coded(409, "STAGE_NON_TARGET", "대상 아님으로 정한 단계라 행사 일정을 적을 수 없습니다.");
         }
+        // 지금 날짜 — PrepPlanService.save 와 같은 값(개정이 없으면 이사회는 옛 자료 날짜, rev 0). 건 행 잠금 뒤라 일반 읽기로 충분.
+        PrepMeetingDates.Meeting pm = meetings.resolveOne(bidCaseId, ev, false);
+        boolean dateChanged = dv.touch && !((pm.date == null ? dv.date == null : pm.date.equals(dv.date)) && pm.tbd == dv.tbd);
+        if (dateChanged) {
+            requireDateAllowed(ev, me, active, pm);
+            if (PrepSteps.BOARD.equals(ev)) {   // 실제 개최일은 결과 값 — 잠금 유지(사용자 12-07). PrepPlanService.save 와 같은 규칙
+                BoardMaterial cm = meetings.currentMaterial(bidCaseId, false);
+                if (cm != null && (BoardMaterialService.PASSED.equals(cm.getResultCd()) || BoardMaterialService.REJECTED.equals(cm.getResultCd()))) {
+                    throw EventSchedules.coded(409, "RESULT_SET", "의결 결과가 등록된 이사회입니다. 개최일은 이사회 자료의 결과 등록에서 고치세요.");
+                }
+            }
+        }
         EventSched cur = mapper.selectCurrentOne(bidCaseId, ev);
         int curRev = cur == null ? 0 : cur.getRevNo();
         if (curRev != v.baseRev) { throw stale(); }
+        if (dv.touch && pm.rev != dv.baseRev) { throw PrepMeetingDates.stale(); }   // 409 STALE_PLAN — 기관 상세에서 막 고친 날짜를 덮지 않는다
         String changed = EventSchedules.changed(cur, v);
         boolean same = changed.isEmpty();
+        PrepPlanDate planRow = pm.row;
+        if (dateChanged) {
+            planRow = meetings.append(bidCaseId, ev, pm.rev, dv.date, dv.tbd, pm.date, me, actor, ui);   // 이력 = plan 개정 줄(전·후·누가·화면·버튼)
+            if (PrepSteps.BOARD.equals(ev)) { meetings.syncCopy(bidCaseId, dv.date, me, actor); }
+            audit.record(bidCaseId, PrepPlanService.ACT_SET, "OK", state, PrepPlanService.taskTag(ev), actor, ui);
+        }
         EventSched saved = cur;
         if (!same) {
             EventSched n = new EventSched();
@@ -130,17 +167,40 @@ public class EventScheduleService {
             }
             saved = n;
         }
-        audit.record(bidCaseId, same ? ACT_SAME : ACT_SET, "OK", state, EventSchedules.auditTask(ev), actor, ui);
+        if (!same || !dateChanged) {   // 날짜만 바뀌면 SCHED_SET 한 줄, 아무것도 안 바뀌면 EVSCHED_SAME
+            audit.record(bidCaseId, same ? ACT_SAME : ACT_SET, "OK", state, EventSchedules.auditTask(ev), actor, ui);
+        }
         Map<String, Object> out = new LinkedHashMap<String, Object>();
         out.put("bid_case_id", bidCaseId);
         out.put("event_cd", ev);
-        out.put("saved", !same);
-        out.put("event", viewOf(saved, depts));
+        out.put("saved", !same || dateChanged);
+        out.put("date_saved", dateChanged);
+        out.put("fields_saved", !same);   // 접근 이력 code 구분용(날짜만 저장 = SCHED_SET)
+        out.put("event", viewOf(saved, depts, planRow, dateChanged ? dv.date : pm.date, dateChanged ? dv.tbd : pm.tbd));
         return out;
     }
 
+    /** 이사회 날짜 규칙(S1) 한 곳 — 이사회이고 담당 전용 규칙이 켜져 있는데 내가 활성 담당이 아니면 true. 저장·목록(can_edit_date)이 함께 쓴다. */
+    public static boolean boardDateDenied(String ev, SysUser me, Set<String> active) {
+        return BOARD_DATE_ASSIGNEE_ONLY_RULE && PrepSteps.BOARD.equals(ev) && !active.contains(me.getEmpNo());
+    }
+
+    /**
+     * 날짜를 바꿀 때만 부르는 행사별 예외 규칙 — 한곳에 모았다(상수로 한 줄에 푼다).
+     * S1: 이사회는 활성 담당만(BOARD_DATE_ASSIGNEE_ONLY_RULE) → 403 BOARD_DATE_ASSIGNEE_ONLY. 나머지 5개 행사는 canEdit 그대로(팀장·부장 가능).
+     * S6: PT·협약식 첫 날짜(plan 개정·날짜 없음)는 409 FIRST_DATE_ELSEWHERE(FIRST_DATE_ELSEWHERE_RULE).
+     */
+    private static void requireDateAllowed(String ev, SysUser me, Set<String> active, PrepMeetingDates.Meeting pm) {
+        if (boardDateDenied(ev, me, active)) {
+            throw EventSchedules.coded(403, "BOARD_DATE_ASSIGNEE_ONLY", "이사회 개최일은 담당 영업만 바꿀 수 있습니다.");
+        }
+        if (FIRST_DATE_ELSEWHERE_RULE && (EventSchedules.PT.equals(ev) || EventSchedules.CEREMONY.equals(ev)) && pm.row == null && pm.date == null) {
+            throw EventSchedules.coded(409, "FIRST_DATE_ELSEWHERE", "날짜는 기관 상세에서 먼저 정해 주세요.");
+        }
+    }
+
     /** 저장 응답의 행사 값 — 사번·바뀐 칸·사람 이름 없음(상세 이력은 DB 에만). */
-    private static Map<String, Object> viewOf(EventSched s, Map<String, String> depts) {
+    private static Map<String, Object> viewOf(EventSched s, Map<String, String> depts, PrepPlanDate plan, String planDate, boolean tbd) {
         List<String> cds = s == null ? new ArrayList<String>() : EventSchedules.splitCds(s.getAttendDeptCds());
         List<String> names = new ArrayList<String>();
         for (String c : cds) {
@@ -156,7 +216,10 @@ public class EventScheduleService {
         m.put("attend_dept_cds", cds);
         m.put("attend_dept_names", names);
         m.put("memo", s == null ? null : s.getMemo());
-        m.put("modified_on", s == null ? null : EventSchedules.kstDay(s.getSavedAt()));
+        m.put("plan_date", planDate);
+        m.put("tbd", tbd);
+        m.put("plan_base_rev", plan == null ? 0 : plan.getRevNo());
+        m.put("modified_on", EventSchedules.modifiedOn(s == null ? null : s.getSavedAt(), plan == null ? null : plan.getSavedAt()));
         return m;
     }
 

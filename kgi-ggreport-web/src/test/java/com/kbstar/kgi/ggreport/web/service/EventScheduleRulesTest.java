@@ -163,6 +163,57 @@ public class EventScheduleRulesTest {
         assertFalse(EventSchedules.canEdit(member("T1"), null, true, NONE));
     }
 
+    private static EventSchedIn dateIn(Integer planBase, String date, Boolean tbd) {
+        EventSchedIn i = new EventSchedIn();
+        i.setBaseRev(0);
+        i.setPlanBaseRev(planBase);
+        i.setPlanDate(date);
+        i.setTbd(tbd);
+        return i;
+    }
+
+    private static void expectDateCode(final String code, final EventSchedIn in, final String ev) {
+        expectCode(code, new Runnable() { public void run() { EventSchedules.validateDate(in, ev); } });
+    }
+
+    @Test
+    public void 날짜는_plan_base_rev가_없으면_건드리지_않는다() {
+        assertFalse(EventSchedules.validateDate(dateIn(null, "2030-01-01", null), "PT").touch);
+        assertFalse(EventSchedules.validateDate(null, "PT").touch);
+        EventSchedules.DateIn d = EventSchedules.validateDate(dateIn(2, EventScheduleRulesTest.today(5), null), "PT");
+        assertTrue(d.touch);
+        assertEquals(2, d.baseRev);
+        assertEquals(EventScheduleRulesTest.today(5), d.date);
+        assertFalse(d.tbd);
+    }
+
+    private static String today(int plus) {
+        return java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul")).plusDays(plus).toString();
+    }
+
+    @Test
+    public void 날짜_입력_오류는_400_코드로_거부한다() {
+        expectDateCode("BAD_VALUE", dateIn(-1, today(5), null), "PT");                 // plan_base_rev 음수
+        expectDateCode("TBD_NOT_ALLOWED", dateIn(0, null, Boolean.TRUE), "PT");         // 미정은 세 단계만
+        expectDateCode("TBD_NOT_ALLOWED", dateIn(0, null, Boolean.TRUE), "RATE_PRE");
+        expectDateCode("TBD_NOT_ALLOWED", dateIn(0, null, Boolean.TRUE), "CEREMONY");
+        expectDateCode("BAD_VALUE", dateIn(0, today(5), Boolean.TRUE), "BOARD");        // 미정 + 날짜
+        expectDateCode("BAD_DATE", dateIn(0, "2026-02-30", null), "PT");
+        expectDateCode("BAD_DATE", dateIn(0, "abc", null), "PT");
+    }
+
+    @Test
+    public void 날짜를_지우는_입력은_DATE_REQUIRED_미정만_날짜_없이_통과() {
+        expectDateCode("DATE_REQUIRED", dateIn(0, null, null), "PT");       // plan_date 키 누락(S2)
+        expectDateCode("DATE_REQUIRED", dateIn(0, "  ", Boolean.FALSE), "BOARD");
+        for (String ev : new String[]{"FIN_COMMITTEE", "BIZ_COMMITTEE", "BOARD"}) {
+            EventSchedules.DateIn d = EventSchedules.validateDate(dateIn(0, "", Boolean.TRUE), ev);
+            assertTrue(d.touch);
+            assertTrue(d.tbd);
+            assertNull(d.date);
+        }
+    }
+
     @Test
     public void 쓰기_후보_역할과_관리_목록_열람_대상() {
         assertTrue(EventSchedules.mayWriteRole(member("T1")));

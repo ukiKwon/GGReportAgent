@@ -28,6 +28,7 @@ import java.util.regex.Pattern;
  * 행사 = 가격결정위원회·금리 승인·출연금심의위원회·이사회·제안 발표(PT)·협약식(사용자 12-07, 금리 승인도 모이는 행사).
  * 예정일의 정본은 BID_PREP_PLAN(위원회·이사회·PT·협약식 EVENT, 금리 승인 TARGET) — 여기서는 읽은 값을 판정만 한다.
  * ② — 시각·장소·참석(대표·본부장 세 값, 부장 = 상태 + 부서 목록)·메모 검증, 쓰기 권한(canEdit), 내 참석(myAttend), 미기입 쪽지 단계.
+ * ④ — 예정 날짜 입력(validateDate, plan_base_rev 가 있을 때만). 날짜는 팀장 확인 잠금(148)의 예외(사용자 12-07).
  * ⚠️ 사번은 X-Emp-No 자기신고 — execViewer·canEdit 는 업무 규칙(실수 방지)이지 사칭 방지가 아니다.
  */
 final class EventSchedules {
@@ -331,6 +332,40 @@ final class EventSchedules {
         }
         if (!eq(cur == null ? null : cur.getMemo(), v.memo)) { ch.add(CH_MEMO); }
         return String.join(",", ch);
+    }
+
+    // ── ④ 예정 날짜 입력 ─────────────────────────────────────────────
+
+    /** 예정 날짜 입력 — touch=false 면 날짜를 건드리지 않는다. */
+    static final class DateIn {
+        final boolean touch, tbd;
+        final String date;
+        final int baseRev;
+
+        DateIn(boolean touch, String date, boolean tbd, int baseRev) {
+            this.touch = touch;
+            this.date = date;
+            this.tbd = tbd;
+            this.baseRev = baseRev;
+        }
+    }
+
+    static final DateIn NO_DATE = new DateIn(false, null, false, -1);
+
+    /**
+     * plan-dates PUT 과 같은 규칙: 미정은 세 단계(위원회 2·이사회)만, 미정이면 날짜 비움, 날짜는 PrepPlanService.parseDate(엄격·1년 전~3년 뒤).
+     * plan_base_rev 가 있으면 날짜가 있거나 tbd=true 여야 한다 — 날짜 키 누락으로 정본이 지워지지 않게(security S2, 지우기는 기관 상세에서). 입력값을 되풀이하지 않는다.
+     */
+    static DateIn validateDate(EventSchedIn in, String ev) {
+        if (in == null || in.getPlanBaseRev() == null) { return NO_DATE; }
+        int base = in.getPlanBaseRev().intValue();
+        if (base < 0) { throw coded(400, "BAD_VALUE", "plan_base_rev가 올바르지 않습니다."); }
+        boolean tbd = Boolean.TRUE.equals(in.getTbd());
+        if (tbd && !PrepSteps.isStageStep(ev)) { throw coded(400, "TBD_NOT_ALLOWED", "이 행사는 미정을 고를 수 없습니다."); }
+        String date = PrepPlanService.parseDate(in.getPlanDate());
+        if (tbd && date != null) { throw coded(400, "BAD_VALUE", "미정이면 날짜를 비워야 합니다."); }
+        if (!tbd && date == null) { throw coded(400, "DATE_REQUIRED", "예정 날짜를 적어 주세요. 날짜를 지우는 것은 기관 상세에서 합니다."); }
+        return new DateIn(true, date, tbd, base);
     }
 
     // ── ② 미기입 쪽지 ────────────────────────────────────────────────

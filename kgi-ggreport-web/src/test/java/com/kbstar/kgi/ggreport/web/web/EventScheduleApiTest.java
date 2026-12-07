@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.kbstar.kgi.ggreport.web.AppTest;
 import com.kbstar.kgi.ggreport.web.service.EventRemindService;
+import com.kbstar.kgi.ggreport.web.service.EventScheduleService;
 import com.kbstar.kgi.ggreport.web.support.TestGoals;
 import org.junit.Before;
 import org.junit.Test;
@@ -423,5 +424,430 @@ public class EventScheduleApiTest {
         remind.sweep(today(0));
         assertEquals("받는 사람이 없으면 차지하지 않는다", 0, count("SELECT COUNT(*) FROM BID_EVENT_REMIND WHERE BID_CASE_ID = ?", bid));
         assertEquals(0, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT = ? AND KIND = ?", SALES, "행사일정"));
+    }
+
+    // ── ④ 예정 날짜(plan_base_rev) — 정본 BID_PREP_PLAN, 기관 상세와 같은 개정 ─────────────────
+
+    /** 통째 바꾸기 본문에 날짜 칸을 더한다 — null 이면 그 키를 보내지 않는다. */
+    private String withDate(String json, String planDate, Integer planBase, Boolean tbd) throws Exception {
+        ObjectNode n = (ObjectNode) om.readTree(json);
+        if (planDate != null) { n.put("plan_date", planDate); }
+        if (tbd != null) { n.put("tbd", tbd.booleanValue()); }
+        if (planBase != null) { n.put("plan_base_rev", planBase.intValue()); }
+        return n.toString();
+    }
+
+    private int planRows(String step) {
+        return count("SELECT COUNT(*) FROM BID_PREP_PLAN WHERE BID_CASE_ID = ? AND STEP_CD = ?", bid, step);
+    }
+
+    private int act(String action, String task, String outcome) {
+        return count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD = ? AND TASK_CD = ? AND OUTCOME = ? AND BID_CASE_ID = ?", action, task, outcome, bid);
+    }
+
+    private JsonNode stepOf(JsonNode planView, String step) {
+        for (JsonNode n : planView.path("steps")) {
+            if (step.equals(n.path("step_cd").asText())) { return n; }
+        }
+        return null;
+    }
+
+    private MvcResult planView(String emp) throws Exception {
+        return getAs("/bidcases/" + bid + "/prep/plan-dates", emp, "prep_detail", "plan_open");
+    }
+
+    /** PT 계획일 today(10)(rev 1) 뒤 SALES 가 행사 일정 화면에서 today(12)로 옮긴다(rev 2). */
+    private MvcResult movePt() throws Exception {
+        planPt(today(10));
+        return putAs("PT", SALES, withDate(fullBody(0), today(12), 1, null), true);
+    }
+
+    @Test
+    public void D1_행사_일정에서_날짜를_고치면_plan_개정이_쌓이고_감사가_둘_남는다() throws Exception {
+        planPt(today(10));
+        int setBefore = act("SCHED_SET", "EV_PT", "OK");
+        MvcResult r = putAs("PT", SALES, withDate(fullBody(0), today(12), 1, null), true);
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        JsonNode b = json(r);
+        assertTrue(b.path("saved").asBoolean());
+        assertTrue(b.path("date_saved").asBoolean());
+        assertEquals(today(12), b.path("event").path("plan_date").asText());
+        assertEquals(2, b.path("event").path("plan_base_rev").asInt());
+        assertEquals(1, b.path("event").path("base_rev").asInt());
+        assertEquals(2, count("SELECT MAX(REV_NO) FROM BID_PREP_PLAN WHERE BID_CASE_ID = ? AND STEP_CD = 'PT'", bid));
+        assertEquals(today(12), jdbc.queryForObject("SELECT PLAN_DATE FROM BID_PREP_PLAN WHERE BID_CASE_ID = ? AND STEP_CD = 'PT' AND REV_NO = 2", String.class, bid));
+        assertEquals(today(10), jdbc.queryForObject("SELECT PREV_PLAN_DATE FROM BID_PREP_PLAN WHERE BID_CASE_ID = ? AND STEP_CD = 'PT' AND REV_NO = 2", String.class, bid));
+        assertEquals("event_sched", jdbc.queryForObject("SELECT SCREEN_ID FROM BID_PREP_PLAN WHERE BID_CASE_ID = ? AND STEP_CD = 'PT' AND REV_NO = 2", String.class, bid));
+        assertEquals(setBefore + 1, act("SCHED_SET", "EV_PT", "OK"));
+        assertEquals(1, act("EVSCHED_SET", "EVS_PT", "OK"));
+        assertNoEmpNo(text(r));
+    }
+
+    @Test
+    public void D2_기관_상세_날짜와_행사_일정_날짜가_같은_값이다() throws Exception {
+        assertEquals(200, movePt().getResponse().getStatus());
+        JsonNode v = json(planView(SALES));
+        JsonNode pt = stepOf(v, "PT");
+        assertNotNull(pt);
+        assertEquals(today(12), pt.path("plan_date").asText());
+        assertEquals(2, pt.path("rev_no").asInt());
+        boolean fromEventSched = false;
+        for (JsonNode h : v.path("history")) {
+            if ("PT".equals(h.path("step_cd").asText()) && "event_sched".equals(h.path("screen_id").asText())) { fromEventSched = true; }
+        }
+        assertTrue("날짜 이력에 '행사 일정 화면에서 바꿈'이 보여야 한다", fromEventSched);
+    }
+
+    @Test
+    public void D3_목록_행에_바뀐_날짜와_plan_base_rev가_실린다() throws Exception {
+        assertEquals(200, movePt().getResponse().getStatus());
+        JsonNode pt = rowOf(json(getAs("/event-schedules", SALES, "event_sched", "tab_open")), bid, "PT");
+        assertNotNull(pt);
+        assertEquals(today(12), pt.path("plan_date").asText());
+        assertEquals(2, pt.path("plan_base_rev").asInt());
+    }
+
+    @Test
+    public void D4_날짜만_바꾸면_일정_표에_줄을_더하지_않고_SCHED_SET만_남는다() throws Exception {
+        assertEquals(200, movePt().getResponse().getStatus());
+        int setBefore = act("SCHED_SET", "EV_PT", "OK");
+        int evBefore = act("EVSCHED_SET", "EVS_PT", "OK");
+        MvcResult r = putAs("PT", SALES, withDate(fullBody(1), today(13), 2, null), true);
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertTrue(json(r).path("saved").asBoolean());
+        assertTrue(json(r).path("date_saved").asBoolean());
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_EVENT_SCHED WHERE BID_CASE_ID = ?", bid));
+        assertEquals(evBefore, act("EVSCHED_SET", "EVS_PT", "OK"));
+        assertEquals(setBefore + 1, act("SCHED_SET", "EV_PT", "OK"));
+        assertEquals(3, planRows("PT"));
+    }
+
+    @Test
+    public void D5_낡은_plan_base_rev는_409_STALE_PLAN이고_아무것도_바뀌지_않는다() throws Exception {
+        assertEquals(200, movePt().getResponse().getStatus());
+        MvcResult r = putAs("PT", SALES, withDate(fullBody(1), today(14), 1, null), true);
+        assertEquals(text(r), 409, r.getResponse().getStatus());
+        assertEquals("STALE_PLAN", json(r).path("detail").path("code").asText());
+        assertEquals(2, planRows("PT"));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_EVENT_SCHED WHERE BID_CASE_ID = ?", bid));
+        assertEquals(1, act("EVSCHED_SET", "EVS_PT", "BLOCKED"));
+        assertEquals("S3: 날짜를 보낸 실패는 SCHED_SET 도 남는다", 1, act("SCHED_SET", "EV_PT", "BLOCKED"));
+    }
+
+    @Test
+    public void D6_plan_base_rev가_없으면_날짜를_건드리지_않는다_옛_화면_호환() throws Exception {
+        planPt(today(10));
+        MvcResult r = putAs("PT", SALES, withDate(fullBody(0), today(30), null, null), true);
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertFalse(json(r).path("date_saved").asBoolean());
+        assertEquals(1, planRows("PT"));
+        assertEquals(today(10), json(r).path("event").path("plan_date").asText());
+    }
+
+    @Test
+    public void D6b_plan_base_rev만_보내고_날짜가_없으면_400_DATE_REQUIRED() throws Exception {
+        planPt(today(10));
+        MvcResult r = putAs("PT", SALES, withDate(fullBody(0), null, 1, null), true);
+        assertEquals(text(r), 400, r.getResponse().getStatus());
+        assertEquals("DATE_REQUIRED", json(r).path("detail").path("code").asText());
+        MvcResult blank = putAs("PT", SALES, withDate(fullBody(0), "", 1, null), true);
+        assertEquals(text(blank), 400, blank.getResponse().getStatus());
+        assertEquals("DATE_REQUIRED", json(blank).path("detail").path("code").asText());
+        assertEquals(1, planRows("PT"));
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_EVENT_SCHED WHERE BID_CASE_ID = ?", bid));
+    }
+
+    @Test
+    public void D7_PT에_미정은_400_TBD_NOT_ALLOWED() throws Exception {
+        planPt(today(10));
+        MvcResult r = putAs("PT", SALES, withDate(fullBody(0), null, 1, Boolean.TRUE), true);
+        assertEquals(text(r), 400, r.getResponse().getStatus());
+        assertEquals("TBD_NOT_ALLOWED", json(r).path("detail").path("code").asText());
+        assertEquals(1, planRows("PT"));
+    }
+
+    @Test
+    public void D8_잘못된_날짜는_400_BAD_DATE이고_입력값을_되풀이하지_않는다() throws Exception {
+        planPt(today(10));
+        String far = LocalDate.now(ZoneId.of("Asia/Seoul")).plusYears(4).toString();
+        for (String bad : new String[]{"2026-02-30", far, "abc"}) {
+            MvcResult r = putAs("PT", SALES, withDate(fullBody(0), bad, 1, null), true);
+            String t = text(r);
+            assertEquals(t, 400, r.getResponse().getStatus());
+            assertEquals("BAD_DATE", json(r).path("detail").path("code").asText());
+            assertFalse(t.contains(bad));
+        }
+        assertEquals(1, planRows("PT"));
+    }
+
+    @Test
+    public void D9_같은_팀_팀장도_행사_날짜를_바꾼다_기관_상세_plan_dates는_403() throws Exception {
+        planPt(today(10));
+        MvcResult r = putAs("PT", LEAD, withDate(fullBody(0), today(12), 1, null), true);
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertEquals(2, planRows("PT"));
+        MvcResult planDates = mockMvc.perform(put("/bidcases/" + bid + "/prep/plan-dates/PT").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plan_date\":\"" + today(14) + "\",\"base_rev\":2}").header("X-Emp-No", LEAD)).andReturn();
+        assertEquals("권한 차이를 고정한다", 403, planDates.getResponse().getStatus());
+    }
+
+    @Test
+    public void D10_다른_팀_팀장_대표_본부장은_날짜를_못_바꾼다() throws Exception {
+        planPt(today(10));
+        for (String e : new String[]{OTHER_LEAD, CEO, EXEC_HEAD}) {
+            MvcResult r = putAs("PT", e, withDate(fullBody(0), today(12), 1, null), true);
+            assertEquals(e + " " + text(r), 403, r.getResponse().getStatus());
+        }
+        assertEquals(1, planRows("PT"));
+        assertTrue("S3: 날짜를 보낸 거부도 SCHED_SET/DENIED 로 남는다",
+                count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD = 'SCHED_SET' AND TASK_CD = 'EV_PT' AND OUTCOME = 'DENIED' AND ACTOR_EMP_NO = ?", OTHER_LEAD) >= 1);
+    }
+
+    @Test
+    public void D11_이사회_날짜는_담당이_바꾸면_plan_dates와_같은_값() throws Exception {
+        MvcResult r = putAs("BOARD", SALES, withDate(fullBody(0), today(15), 0, null), true);
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertTrue(json(r).path("date_saved").asBoolean());
+        assertEquals(today(15), json(r).path("event").path("plan_date").asText());
+        assertEquals(today(15), json(planView(SALES)).path("board_meeting_date").asText());
+        assertEquals(1, act("SCHED_SET", "EV_BOARD", "OK"));
+    }
+
+    @Test
+    public void D12_이사회_의결_결과가_있으면_날짜는_409_RESULT_SET_장소만_바꾸면_200() throws Exception {
+        MvcResult c = mockMvc.perform(post("/board-materials").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"bid_case_id\":\"" + bid + "\",\"year\":" + LocalDate.now(ZoneId.of("Asia/Seoul")).getYear() + "}")
+                .header("X-Emp-No", SALES).header("X-Screen-Id", "board_write").header("X-Button-Id", "create")).andReturn();
+        assertEquals("준비: 이사회 자료 " + text(c), 201, c.getResponse().getStatus());
+        long id = json(c).path("material_id").asLong();
+        jdbc.update("UPDATE BOARD_MATERIAL SET RESULT_CD = 'PASSED' WHERE MATERIAL_ID = ?", id);
+        saveOk("PT", SALES, fullBody(0));   // MyBatis 1차 캐시를 비운다(JDBC 로 바꾼 결과를 읽게)
+        MvcResult r = putAs("BOARD", SALES, withDate(fullBody(0), today(16), 0, null), true);
+        assertEquals(text(r), 409, r.getResponse().getStatus());
+        assertEquals("RESULT_SET", json(r).path("detail").path("code").asText());
+        assertEquals(0, planRows("BOARD"));
+        MvcResult place = putAs("BOARD", SALES, body("10:00", "별관", "UNSET", "UNSET", "UNSET", null, null, 0), true);
+        assertEquals(text(place), 200, place.getResponse().getStatus());
+    }
+
+    @Test
+    public void D13_진행_전_상태는_409_STATE_CHANGED이고_plan은_그대로() throws Exception {
+        planPt(today(10));
+        jdbc.update("UPDATE BID_PREP SET STATE_CD = 'CONFIRMED' WHERE BID_CASE_ID = ?", bid);
+        flushCache();
+        MvcResult r = putAs("PT", SALES, withDate(fullBody(0), today(12), 1, null), true);
+        assertEquals(text(r), 409, r.getResponse().getStatus());
+        assertEquals("STATE_CHANGED", json(r).path("detail").path("code").asText());
+        assertEquals(1, planRows("PT"));
+    }
+
+    @Test
+    public void D14_날짜를_앞당기면_새_날짜_기준으로_미기입_쪽지가_간다() throws Exception {
+        planPt(today(20));
+        remind.sweep(today(0));
+        assertEquals("20일 뒤는 쪽지 구간 밖", 0, count("SELECT COUNT(*) FROM BID_EVENT_REMIND WHERE BID_CASE_ID = ?", bid));
+        MvcResult r = putAs("PT", SALES, withDate(body(null, null, "UNSET", "UNSET", "UNSET", null, null, 0), today(5), 1, null), true);
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        remind.sweep(today(0));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_EVENT_REMIND WHERE BID_CASE_ID = ? AND EVENT_CD = 'PT' AND STAGE_CD = 'D7'", bid));
+        assertEquals(1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT = ? AND KIND = ?", SALES, "행사일정"));
+    }
+
+    @Test
+    public void S1_이사회_날짜는_담당만_팀장_부장은_403이고_자료와_이력이_그대로() throws Exception {
+        int logBefore = count("SELECT COUNT(*) FROM BOARD_MATERIAL_LOG");
+        for (String e : new String[]{LEAD, HEAD}) {
+            MvcResult r = putAs("BOARD", e, withDate(fullBody(0), today(15), 0, null), true);
+            if (EventScheduleService.BOARD_DATE_ASSIGNEE_ONLY_RULE) {
+                assertEquals(e + " " + text(r), 403, r.getResponse().getStatus());
+                assertEquals("BOARD_DATE_ASSIGNEE_ONLY", json(r).path("detail").path("code").asText());
+                assertTrue(text(r).contains("이사회 개최일은 담당 영업만 바꿀 수 있습니다."));
+                assertEquals(0, planRows("BOARD"));
+                assertEquals(logBefore, count("SELECT COUNT(*) FROM BOARD_MATERIAL_LOG"));
+            } else {
+                assertEquals(e + " " + text(r), 200, r.getResponse().getStatus());
+                break;   // 상수를 풀면 팀장이 먼저 바꾸고 낡은 개정 때문에 다음 사람은 409 — 한 명만 본다
+            }
+        }
+        // 나머지 5개 행사는 설계대로 팀장·부장도 가능 — 금리 승인으로 확인
+        MvcResult rate = putAs("RATE_PRE", HEAD, withDate(fullBody(0), today(11), 0, null), true);
+        assertEquals(text(rate), 200, rate.getResponse().getStatus());
+    }
+
+    @Test
+    public void S6_PT_협약식_첫_날짜는_409_FIRST_DATE_ELSEWHERE() throws Exception {
+        for (String ev : new String[]{"PT", "CEREMONY"}) {
+            MvcResult r = putAs(ev, SALES, withDate(fullBody(0), today(10), 0, null), true);
+            if (EventScheduleService.FIRST_DATE_ELSEWHERE_RULE) {
+                assertEquals(ev + " " + text(r), 409, r.getResponse().getStatus());
+                assertEquals("FIRST_DATE_ELSEWHERE", json(r).path("detail").path("code").asText());
+                assertTrue(text(r).contains("날짜는 기관 상세에서 먼저 정해 주세요."));
+                assertEquals(0, planRows(ev));
+            } else {
+                assertEquals(ev + " " + text(r), 200, r.getResponse().getStatus());
+            }
+        }
+    }
+
+    @Test
+    public void 위원회는_미정을_고를_수_있고_날짜가_비워진다() throws Exception {
+        MvcResult r = putAs("FIN_COMMITTEE", SALES, withDate(fullBody(0), null, 0, Boolean.TRUE), true);
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertTrue(json(r).path("date_saved").asBoolean());
+        assertTrue(json(r).path("event").path("tbd").asBoolean());
+        assertTrue(json(r).path("event").path("plan_date").isNull());
+        assertEquals(1, planRows("FIN_COMMITTEE"));
+    }
+
+    @Test
+    public void 금리_승인_날짜는_TG_태그로_감사된다() throws Exception {
+        MvcResult r = putAs("RATE_PRE", SALES, withDate(fullBody(0), today(9), 0, null), true);
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertEquals(today(9), json(r).path("event").path("plan_date").asText());
+        assertEquals(1, act("SCHED_SET", "TG_RATE_PRE", "OK"));
+    }
+
+    // ── qa 보완(12-07): 닫힌 건·결과 있는 이사회·자료 사본 동기화·같은 날짜·can_edit_date·감사 범위 ──────────
+
+    private long createMaterial() throws Exception {
+        MvcResult c = mockMvc.perform(post("/board-materials").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"bid_case_id\":\"" + bid + "\",\"year\":" + LocalDate.now(ZoneId.of("Asia/Seoul")).getYear() + "}")
+                .header("X-Emp-No", SALES).header("X-Screen-Id", "board_write").header("X-Button-Id", "create")).andReturn();
+        assertEquals("준비: 이사회 자료 " + text(c), 201, c.getResponse().getStatus());
+        return json(c).path("material_id").asLong();
+    }
+
+    private String copyDate(long id) {
+        Object d = jdbc.queryForMap("SELECT MEETING_DATE FROM BOARD_MATERIAL WHERE MATERIAL_ID=?", id).get("MEETING_DATE");
+        return d == null ? null : String.valueOf(d).substring(0, 10);
+    }
+
+    private int meetingLogs(long id) {
+        return count("SELECT COUNT(*) FROM BOARD_MATERIAL_LOG WHERE MATERIAL_ID=? AND EVENT_CD='MEETING'", id);
+    }
+
+    @Test
+    public void Q1_끝난_건은_날짜_변경도_409_CASE_CLOSED() throws Exception {
+        planPt(today(10));
+        jdbc.update("INSERT INTO BID_PREP_CHECK (BID_CASE_ID, COL_CD, REV_NO, MARK_CD, PREV_MARK_CD, MARK_DATE, ACTOR_EMP_NO, ACTOR_NAME,"
+                + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES (?, 'RESULT', 1, 'LOST', NULL, ?, ?, 'x', 0, 'prep_detail', 'x', 0, ?)",
+                bid, today(0), SALES, "2026-12-07T00:00:00+09:00");
+        flushCache();
+        MvcResult r = putAs("PT", SALES, withDate(fullBody(0), today(12), 1, null), true);
+        assertEquals(text(r), 409, r.getResponse().getStatus());
+        assertEquals("CASE_CLOSED", json(r).path("detail").path("code").asText());
+        assertEquals(1, planRows("PT"));
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_EVENT_SCHED WHERE BID_CASE_ID = ?", bid));
+    }
+
+    @Test
+    public void Q2_취소된_건은_409_STATE_CHANGED() throws Exception {
+        planPt(today(10));
+        jdbc.update("UPDATE BID_PREP SET STATE_CD = 'CANCELLED' WHERE BID_CASE_ID = ?", bid);
+        flushCache();
+        MvcResult r = putAs("PT", SALES, withDate(fullBody(0), today(12), 1, null), true);
+        assertEquals(text(r), 409, r.getResponse().getStatus());
+        assertEquals("STATE_CHANGED", json(r).path("detail").path("code").asText());
+        assertEquals(1, planRows("PT"));
+    }
+
+    @Test
+    public void Q3_결과_있는_이사회도_같은_날짜면_장소만_저장되고_date_saved_false() throws Exception {
+        assertEquals(200, putAs("BOARD", SALES, withDate(fullBody(0), today(16), 0, null), true).getResponse().getStatus());
+        long id = createMaterial();
+        jdbc.update("UPDATE BOARD_MATERIAL SET RESULT_CD = 'PASSED' WHERE MATERIAL_ID = ?", id);
+        saveOk("PT", SALES, fullBody(0));   // MyBatis 1차 캐시를 비운다
+        MvcResult r = putAs("BOARD", SALES, withDate(body("10:00", "별관", "UNSET", "UNSET", "UNSET", null, null, 1), today(16), 1, null), true);
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertTrue(json(r).path("saved").asBoolean());
+        assertFalse(json(r).path("date_saved").asBoolean());
+        assertEquals("별관", json(r).path("event").path("place").asText());
+        assertEquals(1, planRows("BOARD"));
+    }
+
+    @Test
+    public void Q4_이사회_자료가_있으면_담당의_날짜_변경이_사본과_MEETING_이력에_따라간다() throws Exception {
+        assertEquals(200, putAs("BOARD", SALES, withDate(fullBody(0), today(15), 0, null), true).getResponse().getStatus());
+        long id = createMaterial();
+        assertEquals(today(15), copyDate(id));
+        int before = meetingLogs(id);
+        MvcResult r = putAs("BOARD", SALES, withDate(fullBody(1), today(17), 1, null), true);
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertTrue(json(r).path("date_saved").asBoolean());
+        assertEquals(today(17), copyDate(id));
+        assertEquals(before + 1, meetingLogs(id));
+    }
+
+    @Test
+    public void Q5_이사회_자료가_있어도_팀장은_403이고_사본과_이력이_그대로() throws Exception {
+        assertEquals(200, putAs("BOARD", SALES, withDate(fullBody(0), today(15), 0, null), true).getResponse().getStatus());
+        long id = createMaterial();
+        int before = meetingLogs(id);
+        int allBefore = count("SELECT COUNT(*) FROM BOARD_MATERIAL_LOG");
+        MvcResult r = putAs("BOARD", LEAD, withDate(fullBody(1), today(17), 1, null), true);
+        if (EventScheduleService.BOARD_DATE_ASSIGNEE_ONLY_RULE) {
+            assertEquals(text(r), 403, r.getResponse().getStatus());
+            assertEquals(today(15), copyDate(id));
+            assertEquals(before, meetingLogs(id));
+            assertEquals(allBefore, count("SELECT COUNT(*) FROM BOARD_MATERIAL_LOG"));
+            assertEquals(1, planRows("BOARD"));
+        } else {
+            assertEquals(text(r), 200, r.getResponse().getStatus());
+        }
+    }
+
+    @Test
+    public void Q6_같은_날짜에_다른_칸만_바꾸면_plan_개정은_그대로_EVSCHED_SET만_남는다() throws Exception {
+        planPt(today(10));
+        saveOk("PT", SALES, fullBody(0));
+        int setBefore = act("SCHED_SET", "EV_PT", "OK");
+        int evBefore = act("EVSCHED_SET", "EVS_PT", "OK");
+        MvcResult r = putAs("PT", SALES, withDate(body("14:00", "다른 장소", "ATTEND", "UNSET", "ATTEND", new String[]{"D_INST_SALES", "D_INST_IT"}, MEMO, 1), today(10), 1, null), true);
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertTrue(json(r).path("saved").asBoolean());
+        assertFalse(json(r).path("date_saved").asBoolean());
+        assertEquals(1, planRows("PT"));
+        assertEquals(setBefore, act("SCHED_SET", "EV_PT", "OK"));
+        assertEquals(evBefore + 1, act("EVSCHED_SET", "EVS_PT", "OK"));
+    }
+
+    @Test
+    public void Q7_같은_날짜에_같은_칸이면_saved_false() throws Exception {
+        planPt(today(10));
+        saveOk("PT", SALES, fullBody(0));
+        MvcResult r = putAs("PT", SALES, withDate(fullBody(1), today(10), 1, null), true);
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertFalse(json(r).path("saved").asBoolean());
+        assertFalse(json(r).path("date_saved").asBoolean());
+        assertEquals(1, planRows("PT"));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_EVENT_SCHED WHERE BID_CASE_ID = ?", bid));
+    }
+
+    @Test
+    public void Q8_모르는_행사에_plan_base_rev를_보내도_404이고_SCHED_SET_감사는_없다() throws Exception {
+        MvcResult r = putAs("PROFIT", SALES, withDate(fullBody(0), today(12), 0, null), true);
+        assertEquals(text(r), 404, r.getResponse().getStatus());
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD = 'SCHED_SET' AND BID_CASE_ID = ?", bid));
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_EVENT_SCHED WHERE BID_CASE_ID = ?", bid));
+    }
+
+    @Test
+    public void Q9_목록의_can_edit_date는_이사회만_담당으로_좁혀진다() throws Exception {
+        planPt(today(10));
+        assertEquals(200, putAs("BOARD", SALES, withDate(fullBody(0), today(10), 0, null), true).getResponse().getStatus());
+        assertEquals(200, putAs("RATE_PRE", SALES, withDate(fullBody(0), today(9), 0, null), true).getResponse().getStatus());
+        JsonNode sales = json(getAs("/event-schedules", SALES, "event_sched", "tab_open"));
+        assertTrue(rowOf(sales, bid, "BOARD").path("can_edit_date").asBoolean());
+        assertTrue(rowOf(sales, bid, "PT").path("can_edit_date").asBoolean());
+        JsonNode lead = json(getAs("/event-schedules", LEAD, "event_sched", "tab_open"));
+        JsonNode board = rowOf(lead, bid, "BOARD");
+        assertNotNull(board);
+        assertTrue(board.path("can_edit").asBoolean());
+        assertEquals(!EventScheduleService.BOARD_DATE_ASSIGNEE_ONLY_RULE, board.path("can_edit_date").asBoolean());
+        assertTrue(rowOf(lead, bid, "PT").path("can_edit_date").asBoolean());
+        assertTrue(rowOf(lead, bid, "RATE_PRE").path("can_edit_date").asBoolean());
+        JsonNode ceo = rowOf(json(getAs("/event-schedules", CEO, "event_sched", "tab_open")), bid, "BOARD");
+        assertNotNull(ceo);
+        assertFalse(ceo.path("can_edit_date").asBoolean());
     }
 }
