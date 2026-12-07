@@ -233,7 +233,7 @@ public class PrepProposalFinalApiTest {
 
     // ── 1구간 판정용 새 키(proposal_assignee_count·prop_appr_count·proposal_due·proposal_final_state) ──
 
-    private static final String SALES_HEAD = "3806152";   // 영업부장
+    private static final String SALES_HEAD = "2674805";   // 영업부장 박영업 — 김영업(T_SALES_LOCAL)의 부서 D_INST_SALES 소속(정사업 3806152 는 D_INST_BIZ 라 조직 켜짐에서 404)
 
     private JsonNode detailAs(String emp) throws Exception {
         MvcResult d = getAs(prepPath(), emp);
