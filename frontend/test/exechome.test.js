@@ -149,7 +149,7 @@ test('요약 창 모델: 행사+제출 마감을 날짜순, 날짜 미정은 뒤
   assert.ok(!m5.rows.some(function (r) { return r.label === '제출 마감'; }));
   const m3 = eh.summaryModel('B3', null, EVENTS, TODAY);   // 기관별 진행을 안 불러온 상태(행사표에서 열기)
   assert.strictEqual(m3.hasCase, false); assert.strictEqual(m3.name, '자차군'); assert.strictEqual(m3.rows.length, 1);
-  assert.strictEqual(m3.rows[0].when, '미정');
+  assert.strictEqual(m3.rows[0].when, '확인 필요');
 });
 
 test('기관별 진행 표 마크업: 가운데 정렬 머리·정렬 단추·빈 표 1행·이스케이프·null 글자 없음·완료 거르기 표시', function () {
@@ -180,7 +180,7 @@ test('행사표 마크업: 미기입 꼬리표·참석 –·날짜 미정·취�
   const h = eh.eventsBodyHtml(v, EVENTS, TODAY);
   assert.ok(h.indexOf('colspan="3"') > 0 && h.indexOf('>대표<') > 0 && h.indexOf('>본부장<') > 0 && h.indexOf('>부장<') > 0);
   assert.ok(h.indexOf('class="rs-chip none">미기입<') > 0, '시각·장소가 비면 미기입');
-  assert.ok(h.indexOf('class="rs-chip none">미정<') > 0, '날짜 없는 행사는 미정');
+  assert.ok(h.indexOf('class="rs-chip none">확인 필요<') > 0 && h.indexOf('class="rs-chip none">미정<') < 0, '날짜 없는 행사는 확인 필요');
   assert.ok(h.indexOf('class="rs-chip none">취소<') > 0);
   assert.ok(h.indexOf('aria-label="설정 안 함">—<') > 0, '참석 UNSET 은 —');
   assert.ok(h.indexOf('id="eh-mine"') > 0 && h.indexOf('disabled') > 0, '내 참석 정보가 없으면 거르기를 쓸 수 없다');

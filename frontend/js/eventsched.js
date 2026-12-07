@@ -45,8 +45,7 @@
   const EV_RE = /^[A-Z_]{2,30}$/;
   const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
   const MISS = '<span class="rs-chip none">미기입</span>';
-  const TBD = '<span class="rs-chip none">미정</span>';
-  const NODATE = '<span class="rs-chip none">날짜 없음</span>';
+  const NODATE = '<span class="rs-chip none">확인 필요</span>';   // 날짜 없는 행은 '미정' 체크와 상관없이 이 하나(사용자 12-07)
   const DASH = '—';
   function str(v) { return v == null ? '' : String(v); }
   function E(v) { return esc(str(v)); }
@@ -181,7 +180,7 @@
     const bid = str(e.bid_case_id), ev = str(e.event_cd), d = ymd(e.plan_date), past = !!d && d < today, cx = e.event_status === 'CANCELLED';
     const inScope = e.in_scope !== false && ID_RE.test(bid) && EV_RE.test(ev);
     const cls = (inScope ? 'evs-row' : 'evs-out') + (past ? ' past' : '') + (cx ? ' cx' : '') + (inScope && !es.isEditable(e) ? ' ro' : '');
-    const dcell = d ? '<span class="eh-d">' + esc(d.slice(5)) + ' <span class="eh-dw">(' + esc(eh.weekday(d)) + ')</span></span><span class="sr-only">' + esc(eh.spoken(d)) + '</span><span class="eh-dsub">' + (past ? '지남' : esc(eh.dn(eh.diffDays(d, today)))) + '</span>' : (e.tbd === true ? TBD : NODATE);
+    const dcell = d ? '<span class="eh-d">' + esc(d.slice(5)) + ' <span class="eh-dw">(' + esc(eh.weekday(d)) + ')</span></span><span class="sr-only">' + esc(eh.spoken(d)) + '</span><span class="eh-dsub">' + (past ? '지남' : esc(eh.dn(eh.diffDays(d, today)))) + '</span>' : NODATE;
     const miss = d ? MISS : '<span aria-label="아직 적을 차례가 아님">' + DASH + '</span>';
     const tm = str(e.start_time) ? '<span class="eh-tm">' + E(e.start_time) + '</span>' : miss;
     const pl = str(e.place) ? '<div class="eh-place" title="' + E(e.place) + '">' + E(e.place) + '</div>' : miss;
@@ -214,7 +213,7 @@
       '<section class="eh-pane">' + filters + '<div class="eh-tscroll"><table class="rs-tt eh-tt evs-tt" aria-label="행사 일정 관리. 날짜, 시간, 행사, 기관, 장소, 참석(대표·본부장·부장), 수정일자. 행을 더블클릭하거나 행에서 Enter를 누르면 수정 창이 열림">' +
       '<colgroup><col style="width:9%"><col style="width:7%"><col style="width:14%"><col style="width:16%"><col style="width:15%"><col style="width:7%"><col style="width:8%"><col style="width:12%"><col style="width:12%"></colgroup>' +
       head + '<tbody>' + body + '</tbody></table></div>' +
-      '<p class="eh-mxnote db-why">행을 더블클릭하거나 행에서 Enter를 누르면 수정 창이 열립니다. 참석 칸의 — 는 아직 설정하지 않은 것입니다. 시간·장소가 비어 있으면 \'미기입\'입니다. 날짜를 정하지 않은 행사는 \'날짜 없음\', 미정으로 둔 행사는 \'미정\'입니다. 날짜가 지난 행사는 회색 바탕입니다.</p></section>' + note;
+      '<p class="eh-mxnote db-why">행을 더블클릭하거나 행에서 Enter를 누르면 수정 창이 열립니다. 참석 칸의 — 는 아직 설정하지 않은 것입니다. 시간·장소가 비어 있으면 \'미기입\'입니다. 날짜가 없는 행사는 \'확인 필요\'입니다. 날짜가 지난 행사는 회색 바탕입니다.</p></section>' + note;
   };
   es.rangeHtml = function (data) {
     return '보는 범위 <b>' + E(eh.scopeText(data && data.scope)) + '</b>' + (data && ymd(data.from) ? ' · 조회 기간 <b>' + esc(ymd(data.from) + ' ~ ' + ymd(data.to)) + '</b>' : '');

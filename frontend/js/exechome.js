@@ -40,7 +40,8 @@
     desc: '<svg viewBox="0 0 8 8" aria-hidden="true"><path d="M1.5 3L4 5.5 6.5 3"/></svg>' };
   const CHK = '<svg class="eh-g" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.8 9.6 3.4"/></svg>';
   const MISS = '<span class="rs-chip none">미기입</span>';
-  const TBD = '<span class="rs-chip none">미정</span>';
+  const TBD = '<span class="rs-chip none">미정</span>';   // 기관별 일정 표의 다음 주요 일정·제출 마감 칸
+  const NODATE = '<span class="rs-chip none">확인 필요</span>';   // 날짜 없는 행사 줄(사용자 12-07)
   function str(v) { return v == null ? '' : String(v); }
   function E(v) { return esc(str(v)); }
   function num(v) { const n = Number(v); return isFinite(n) ? n : 0; }
@@ -167,7 +168,7 @@
     if (!eh.mineAvailable(rows)) return false;
     return v.mine === null || v.mine === undefined ? true : !!v.mine;
   };
-  // 같은 날 묶음(날짜 순, 방향 적용), 날짜 미정은 방향과 무관하게 맨 아래. 묶음 안은 서버 순서(기관 이름 → 행사 순서)를 그대로.
+  // 같은 날 묶음(날짜 순, 방향 적용), 날짜 없는 행사는 방향과 무관하게 맨 아래. 묶음 안은 서버 순서(기관 이름 → 행사 순서)를 그대로.
   eh.groupEvents = function (list, dir) {
     const sign = dir === 'desc' ? -1 : 1;
     const by = Object.create(null), keys = [], undated = [];
@@ -191,7 +192,7 @@
     evs.forEach(function (e) {
       const d = ymd(e.plan_date), past = !!d && d < today;
       rows.push({ s: d ? dayNum(d) : 9e15, label: (pick(eh.EVENT_LABEL, str(e.event_cd)) || str(e.event_cd)) + (e.event_status === 'CANCELLED' ? ' (취소)' : ''),
-        when: d ? eh.fullDate(d) + (str(e.start_time) ? ' ' + str(e.start_time) : ' 시간 미기입') : '미정', place: str(e.place) || '미기입',
+        when: d ? eh.fullDate(d) + (str(e.start_time) ? ' ' + str(e.start_time) : ' 시간 미기입') : '확인 필요', place: str(e.place) || '미기입',
         state: !d ? 'none' : (past ? 'done' : 'days'), days: d ? eh.diffDays(d, today) : NaN, done: past });
     });
     if (row && row.case_status !== 'DROPPED') {
@@ -267,7 +268,7 @@
     if (idx === 0) {
       dcell = '<th scope="rowgroup" rowspan="' + g.items.length + '" class="eh-dcell">' + (d
         ? '<span class="eh-d">' + esc(d.slice(5)) + ' <span class="eh-dw">(' + esc(eh.weekday(d)) + ')</span></span><span class="sr-only">' + esc(eh.spoken(d)) + '</span><span class="eh-dsub">' + (past ? '지남' : esc(eh.dn(eh.diffDays(d, today)))) + '</span>'
-        : TBD) + '</th>';
+        : NODATE) + '</th>';
     }
     const miss = d ? MISS : '<span aria-label="아직 적을 차례가 아님">—</span>';
     const tm = str(e.start_time) ? '<span class="eh-tm">' + E(e.start_time) + '</span>' : miss;
@@ -360,7 +361,7 @@
       : '<table aria-label="' + E(m.name) + ' 일정"><thead><tr><th scope="col">일정</th><th scope="col">날짜·시간</th><th scope="col">장소</th><th scope="col">오늘 기준</th></tr></thead><tbody>' + rows + '</tbody></table>' +
         (m.failed ? '<p class="rnote" role="alert">행사를 불러오지 못해 제출 마감만 보입니다.</p>' : '') +
         (!m.rows.length && !m.failed ? tbl.noteHtml('잡힌 일정이 없습니다.') : '') +
-        (m.span ? '<p class="rnote">행사는 ' + esc(m.span.from + ' ~ ' + m.span.to) + ' 사이만 보입니다. 날짜가 아직 없는 행사는 미정으로 보입니다.</p>' : '') +
+        (m.span ? '<p class="rnote">행사는 ' + esc(m.span.from + ' ~ ' + m.span.to) + ' 사이만 보입니다. 날짜가 아직 없는 행사는 \'확인 필요\'로 보입니다.</p>' : '') +
         (!m.hasCase ? '<p class="rnote">단계·진행·제출 마감은 \'기관별 일정\'에서 볼 수 있습니다.</p>' : '');
     return '<div class="dlg dlg--wide eh-det" role="dialog" aria-modal="true" aria-labelledby="eh-sum-t"><header class="dlg-bar"><h2 class="dlg-t" id="eh-sum-t" tabindex="-1">' + E(m.name) + ' 요약</h2><span class="eh-ro">보기만</span></header>' +
       '<div class="dlg-body">' + dl + tableH + '<p class="rnote">보기만 할 수 있습니다. 고칠 내용은 담당 영업에게 알려 주세요.</p></div>' +
@@ -507,7 +508,7 @@
         if (b.getAttribute('data-eh-sort') === 'cases') S.dir = S.dir === 'asc' ? 'desc' : 'asc'; else S.evDir = S.evDir === 'asc' ? 'desc' : 'asc';
         repaint(); refocus('[data-eh-sort]');
         const d = DIR[(kind === 'events' ? S.evDir : S.dir) === 'desc' ? 'desc' : 'asc'];
-        announce((kind === 'events' ? '날짜' : '다음 주요 일정') + ' 기준 ' + d[3] + '으로 정렬했습니다. ' + d[2] + ', ' + (kind === 'events' ? '날짜 미정은' : '일정 없는 기관은') + ' 맨 아래.');
+        announce((kind === 'events' ? '날짜' : '다음 주요 일정') + ' 기준 ' + d[3] + '으로 정렬했습니다. ' + d[2] + ', ' + (kind === 'events' ? '날짜 확인 필요 행사는' : '일정 없는 기관은') + ' 맨 아래.');
         return;
       }
       if (b.hasAttribute('data-eh-kind')) {

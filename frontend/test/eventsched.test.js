@@ -84,8 +84,9 @@ test('표 마크업: 열 이름(고치기·마지막 변경 없음)·행 더블�
   assert.ok(h.indexOf('colspan="3"') > 0);
   assert.ok(h.indexOf('data-evs-case="B1" data-evs-ev="BOARD" tabindex="0" aria-keyshortcuts="Enter"') > 0);
   assert.ok(h.indexOf('class="rs-chip none">미기입<') > 0, '시각·장소가 비면 미기입');
-  assert.ok(h.indexOf('class="rs-chip none">날짜 없음<') > 0 && h.indexOf('class="rs-chip none">미정<') < 0, '날짜도 미정도 없으면 날짜 없음');
-  assert.ok(es.bodyHtml({ kind: 'all', pastEx: true }, { rows: [ev({ plan_date: null, tbd: true })] }, TODAY).indexOf('class="rs-chip none">미정<') > 0, '미정 체크한 행사는 미정');
+  assert.ok(h.indexOf('class="rs-chip none">확인 필요<') > 0 && h.indexOf('class="rs-chip none">미정<') < 0 && h.indexOf('날짜 없음') < 0, '날짜 없는 행은 확인 필요');
+  const tbdH = es.bodyHtml({ kind: 'all', pastEx: true }, { rows: [ev({ plan_date: null, tbd: true })] }, TODAY);
+  assert.ok(tbdH.indexOf('class="rs-chip none">확인 필요<') > 0 && tbdH.indexOf('class="rs-chip none">미정<') < 0, '미정 체크한 행사도 확인 필요');
   assert.ok(h.indexOf('title="지자체영업부, IT개발부, 재무부" aria-label="참석 부서 지자체영업부, IT개발부, 재무부"') > 0, '여러 부서는 전체를 title·aria-label 로');
   assert.ok(h.indexOf('지자체영업부 외 2') > 0 && h.indexOf('2026-12-05') > 0);
   assert.ok(h.indexOf('지남') > 0, '지난 행사를 포함하면 날짜 칸에 지남');
