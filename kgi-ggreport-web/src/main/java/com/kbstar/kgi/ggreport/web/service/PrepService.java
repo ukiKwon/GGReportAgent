@@ -161,6 +161,7 @@ public class PrepService {
     private final ProposalAccess proposalAccess;      // 150 4단계 — 상세·이력 PREP 열람 허가 판정(읽기만)
     private final TaskFileService taskFiles;          // NEXT 148 2차 — 제안서 확정본(디자이너 최종본) 파일 목록(읽기만)
     private final EventSchedReader eventSched;        // a4 — 4단계 '제안발표(PT)' 일시·장소(읽기만, 권한 판정 없음 — detail 이 열람 확인 뒤 부른다)
+    private final PrepSubmitService submits;          // 12-07 — 제안서 [제출] 팀장 확인: 상세 proposal_submit·목록 제출 칸 읽기 규칙·중단 가드
 
     public PrepService(PrepMapper mapper, BidAssignmentService assignments, BidAssignmentMapper assignMapper,
                        SysUserMapper users, ApprovalRequestMapper requests, BidCaseMapper bidCases,
@@ -168,7 +169,9 @@ public class PrepService {
                        NotificationCommandService notes, PrepOpenApprovalSwitch openApproval, PrepAudit audit,
                        BidTargetSettings targetSettings, TargetLinkService links, BidTargetService targetSvc,
                        OrgScope org, WatchGate watch, PrepStageMapper stages, PrepWatchSwitch watchSwitch, PrepStageService stageSvc,
-                       ProposalAccess proposalAccess, TaskFileService taskFiles, EventSchedReader eventSched) {
+                       ProposalAccess proposalAccess, TaskFileService taskFiles, EventSchedReader eventSched,
+                       PrepSubmitService submits) {
+        this.submits = submits;
         this.eventSched = eventSched;
         this.taskFiles = taskFiles;
         this.proposalAccess = proposalAccess;
@@ -222,6 +225,7 @@ public class PrepService {
             b.put(k.getColCd(), k);
         }
         Map<String, Integer> targetOf = targetIndex(mapper.selectLinkedTargets());   // NEXT 125 S3b
+        Set<String> pendingSubmit = submits.pendingByCase();   // 12-07 — 제출 칸 읽기 규칙(진행 = 결재 중일 때만), 질의 1회
         OrgScope.Reach reach = assignments.reach(me);   // 조직 개편 U2 — 꺼짐이면 deptCds=null(거르지 않음)
         boolean filter = reach != null && reach.deptCds != null;
         Map<String, String> caseDepts = filter ? assignments.caseDepts() : null;
@@ -265,7 +269,7 @@ public class PrepService {
             m.put("bid_rank_cd", p.getBidRankCd());                                  // 065 — 건의 금고 순위(null = 미정·해당 없음)
             m.put("bid_rank_name", p.getBidRankName());
             Map<String, Object> mv = new LinkedHashMap<>();
-            mv.put("submit", markView(sc.get("PROPOSAL_SUBMIT")));
+            mv.put("submit", submitMarkView(sc.get("PROPOSAL_SUBMIT"), pendingSubmit.contains(p.getBidCaseId())));
             mv.put("result", markView(sc.get("RESULT")));
             mv.put("ceremony", markView(sc.get("CEREMONY")));
             mv.put("agree_legal", markView(sc.get("AGREE_LEGAL")));
@@ -297,6 +301,17 @@ public class PrepService {
         return m;
     }
 
+    /** 제안서 제출 칸 — 읽기 규칙 하나(PrepSubmitService.status): 완료만 제출, 진행은 결재 중 요청이 있을 때만, 그 밖은 시작 전(날짜 없음). */
+    private static Map<String, Object> submitMarkView(PrepBoardCheck c, boolean pending) {
+        String st = PrepSubmitService.status(c == null ? null : c.getMarkCd(), pending);
+        boolean done = PrepSubmitService.S_SUBMITTED.equals(st);
+        boolean prog = PrepSubmitService.S_PENDING.equals(st);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("mark_cd", done ? "DONE" : prog ? "IN_PROGRESS" : "NONE");
+        m.put("marked_on", done || (prog && c != null && "IN_PROGRESS".equals(c.getMarkCd())) ? c.getMarkDate() : null);
+        return m;
+    }
+
     /** 상세(6) — 담당자·영업부장(과 CONFIRMED·CANCELLED 의 확정자·영업팀장). 그 밖은 404(건이 없는 것과 같은 응답). 읽을 때 사실 판정을 다시 맞춘다. */
     @Transactional
     public Map<String, Object> detail(SysUser me, String bidCaseId) {
@@ -315,6 +330,8 @@ public class PrepService {
         out.put("proposal_assignee_count", s.grant ? null : Integer.valueOf(mapper.countActiveItAssign(bidCaseId)));
         out.put("prop_appr_count", s.grant ? null : Integer.valueOf(mapper.countValidAttachByTask(bidCaseId, "PROP_APPR")));
         out.put("proposal_due", s.grant ? null : mapper.selectProposalPlanDate(bidCaseId));
+        // 12-07 — [제출] 팀장 확인 상태·기관 제출일·버튼 판정. 허가 열람은 2구간 값이라 통째 null(반려 상태·사유 키 없음 — 사유는 쪽지)
+        out.put("proposal_submit", s.grant ? null : submits.viewOf(me, p));
         // a4 — 4단계 '제안발표(PT)' 일시·장소 {date, start_time, place}(없으면 각 null). 허가 열람은 2구간 값이라 통째 null. 읽기 실패는 상세를 500 으로 만들지 않고 state=unknown.
         Map<String, Object> pres = null;
         String presState = null;
@@ -406,6 +423,9 @@ public class PrepService {
                 cycleConfirmer = l.getActorEmpNo();
             } else if ("FORM_CONFIRM".equals(l.getEventCd())) {
                 formConfirmer = l.getActorEmpNo();
+            }
+            if (s.grant && PrepSubmitService.isSubmitEvent(l.getEventCd())) {
+                continue;   // security M3 — 1구간 허가 열람자에게 2구간(제출 확인·기관 제출일) 줄을 내지 않는다
             }
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("event_cd", l.getEventCd());
@@ -1014,6 +1034,9 @@ public class PrepService {
         if (APPROVAL_PENDING.equals(p.getStateCd())) {
             throw coded(409, "PLAN_PENDING", "사전준비 승인 요청이 진행 중입니다. 먼저 회수하거나 반려된 뒤 중단하세요.");
         }
+        if (submits.hasPending(bidCaseId)) {   // security M5 ① — 결재 중 제출 확인이 고아로 남지 않게
+            throw coded(409, "SUBMIT_PENDING", "제안서 제출 팀장 확인이 진행 중입니다. 먼저 요청을 취소하거나 결과가 난 뒤 중단하세요.");
+        }
         if (!IN_PROGRESS.equals(p.getStateCd()) && !WRITABLE.equals(p.getStateCd()) && !WRITING.equals(p.getStateCd())) {
             throw stateChanged();
         }
@@ -1036,6 +1059,11 @@ public class PrepService {
             audit.record(bidCaseId, "TARGET_UNLINK", "OK", p.getStateCd(), null, actor, ui);   // 감사 대칭(security) — 같은 트랜잭션
         }
         return stateOut(bidCaseId, CANCELLED);
+    }
+
+    /** 기관 제출일 적기(12-07) — PrepSubmitService 로 넘긴다. PrepController 생성자를 늘리지 않으려는 위임(시험이 컨트롤러를 직접 만든다). */
+    public Map<String, Object> submittedOn(SysUser me, Actor actor, String bidCaseId, PrepIn.SubmitDate in, BoardUiIds.Ui ui) {
+        return submits.setSubmittedOn(me, actor, bidCaseId, in, ui);
     }
 
     // ── 개설 신청·승인(BID_OPEN) ─────────────────────────────────────────
@@ -1257,7 +1285,7 @@ public class PrepService {
             throw new ApiException(422, "사유에 개인정보로 보이는 값이 있습니다. 지우고 다시 입력하세요.");   // 검출값은 싣지 않는다
         }
         Map<String, List<String>> r = assignments.changeDirect(bidCaseId, in == null ? null : in.getAddEmpNos(),
-                in == null ? null : in.getRemoveEmpNos(), reason, me, actor);
+                in == null ? null : in.getRemoveEmpNos(), reason, me, actor, ui);
         List<String> added = r.get("added");
         List<String> removed = r.get("removed");
         List<String> remaining = r.get("remaining");

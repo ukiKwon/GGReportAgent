@@ -210,4 +210,25 @@ public class PrepIn {
         public Object getChecked() { return checked; }
         public void setChecked(Object v) { this.checked = v; }
     }
+
+    /** {@code POST …/prep/proposal-submit} — 제안서 [제출]. skip_approval 은 시연 스위치 켜짐일 때만(꺼짐이면 403 APPROVAL_SKIP_OFF). */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class SubmitReq {
+        private Boolean skipApproval;
+
+        public Boolean getSkipApproval() { return skipApproval; }
+        public void setSkipApproval(Boolean v) { this.skipApproval = v; }
+    }
+
+    /** {@code PUT …/prep/proposal-submit/submitted-on} — 기관 제출일(yyyy-MM-dd, 오늘 이후 불가) + base_rev. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class SubmitDate {
+        private String submittedOn;
+        private Integer baseRev;
+
+        public String getSubmittedOn() { return submittedOn; }
+        public void setSubmittedOn(String v) { this.submittedOn = v; }
+        public Integer getBaseRev() { return baseRev; }
+        public void setBaseRev(Integer v) { this.baseRev = v; }
+    }
 }

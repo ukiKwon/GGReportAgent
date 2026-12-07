@@ -64,7 +64,7 @@ final class PrepBoardColumns {
                 new Col("SUBMIT_DOCS", "제출서류", null, MANUAL),               // 조건부 수동 — 다음 단계에 상세 [확인]
                 new Col("SUBMIT_MONITOR", "감시", "SUBMIT_APPR", MANUAL),
                 new Col("SUBMIT_PROPERTY", "재산상이익", "SUBMIT_APPR", MANUAL),
-                new Col("PROPOSAL_SUBMIT", "제안서 제출", null, MANUAL),         // NEXT 120 ① — 담당 영업 체크(이름·날짜 자동, 사용자 11-26)
+                new Col("PROPOSAL_SUBMIT", "제안서 제출", null, AUTO),           // 12-07 — [제출] 영업팀장 확인 결과(직접 체크 409 NOT_MANUAL). 옛 손 체크 값은 PrepSubmitService.status 규칙으로 읽는다
                 new Col("PT", "PT", null, MANUAL),
                 new Col("RESULT", "결과발표", null, MANUAL),
                 new Col("PRIORITY_NEGO", "우선협상", null, MANUAL),

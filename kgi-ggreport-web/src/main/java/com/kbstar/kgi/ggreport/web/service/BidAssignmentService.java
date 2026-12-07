@@ -15,6 +15,7 @@ import com.kbstar.kgi.ggreport.web.mapper.BoardMaterialMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
 import com.kbstar.kgi.ggreport.web.mapper.SysUserMapper;
 import com.kbstar.kgi.ggreport.web.support.ApproverRules;
+import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
 import com.kbstar.kgi.ggreport.web.support.MenuPerms;
 import com.kbstar.kgi.ggreport.web.support.LegacyFlowSwitch;
 import com.kbstar.kgi.ggreport.web.support.Ranks;
@@ -78,10 +79,12 @@ public class BidAssignmentService {
     private final PrepMapper prepMapper;
     private final OrgScope org;
     private final WatchGate watch;   // 140 C2 — 관심 기관 건 열람 관문(범위 판정보다 먼저)
+    private final PrepSubmitLedger submitLedger;   // 12-07 — 담당 해제 시 대기 중인 제출 확인 요청 자동 취소(M5). 매퍼만 쓰는 장부라 순환 없음
 
     public BidAssignmentService(BidAssignmentMapper mapper, SysUserMapper users, ApprovalRequestMapper requests,
                                 BoardMaterialMapper materials, LegacyFlowSwitch legacy, PrepMapper prepMapper,
-                                OrgScope org, WatchGate watch) {
+                                OrgScope org, WatchGate watch, PrepSubmitLedger submitLedger) {
+        this.submitLedger = submitLedger;
         this.watch = watch;
         this.mapper = mapper;
         this.users = users;
@@ -420,7 +423,7 @@ public class BidAssignmentService {
      */
     @Transactional
     public Map<String, List<String>> changeDirect(String bidCaseId, List<String> addIn, List<String> removeIn, String reason,
-                                                  SysUser me, Actor actor) {
+                                                  SysUser me, Actor actor, BoardUiIds.Ui ui) {
         ChangePlan plan = planChange(bidCaseId, addIn, removeIn, me, false);
         if (PrepService.CANCELLED.equals(prepMapper.selectStateForUpdate(bidCaseId))) {
             throw coded(409, "PREP_CANCELLED", "중단된 건이라 담당자를 바꿀 수 없습니다.");
@@ -444,7 +447,7 @@ public class BidAssignmentService {
             mapper.insertLog(bidCaseId, ACTION_ADD, e, null, reason, d, verified, now);
         }
         handoverMaterials(bidCaseId, plan.getRemove(), plan.getAdd(), null, d, verified, now);
-        cancelPendingSubmit(bidCaseId);
+        cancelPendingSubmit(bidCaseId, me, actor, ui);
         List<String> remaining = new ArrayList<>();
         for (BidAssigneeView v : mapper.selectActiveAssignees(bidCaseId)) {
             remaining.add(v.getEmpNo());
@@ -478,7 +481,7 @@ public class BidAssignmentService {
      * 첫 문장(bumpVersion)이 GROUP_VER·선점 확인과 잠금을 겸한다.
      */
     @Transactional
-    public String applyChange(ApprovalRequest r, SysUser decider, Actor actor) {
+    public String applyChange(ApprovalRequest r, SysUser decider, Actor actor, BoardUiIds.Ui ui) {
         JsonNode p = readPayload(r.getPayload());
         String bid = p.path("bid_case_id").asText("");
         int ver = p.path("group_ver").asInt(-1);
@@ -560,7 +563,7 @@ public class BidAssignmentService {
             mapper.insertLog(bid, ACTION_ADD, e, r.getReqId(), reason, d, verified, now);
         }
         handoverMaterials(bid, remove, add, r.getReqId(), d, verified, now);
-        cancelPendingSubmit(bid);
+        cancelPendingSubmit(bid, decider, actor, ui);
         return "담당자 변경 반영: 추가 " + add.size() + "명, 해제 " + remove.size() + "명";
     }
 
@@ -626,9 +629,12 @@ public class BidAssignmentService {
         return false;
     }
 
-    /** 021(제출 흐름) 후크 — 담당자가 바뀌면 대기 중인 제출 확정을 취소한다. 019 에서는 자리만이다. */
-    public void cancelPendingSubmit(String bidCaseId) {
-        // 021 에서 구현한다.
+    /**
+     * 담당이 바뀐 뒤(건 행 잠금 안) — 요청자가 더는 활성 담당이 아닌 '제안서 제출 팀장 확인'(PREP_LEAD_CHECK) 대기 요청을 자동 취소한다(security M5, 사용자 12-07).
+     * 잠금 순서 = 건 → 결재 행. 쪽지 없음. 이사회 자료 제출(021)은 여기서 다루지 않는다(기존과 같다).
+     */
+    public void cancelPendingSubmit(String bidCaseId, SysUser by, Actor actor, BoardUiIds.Ui ui) {
+        submitLedger.cancelForGoneRequesters(bidCaseId, by, actor, ui);
     }
 
     // ── 내부 ───────────────────────────────────────────────────────────

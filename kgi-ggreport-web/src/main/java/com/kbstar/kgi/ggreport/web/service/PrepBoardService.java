@@ -118,13 +118,14 @@ public class PrepBoardService {
     private final PrepDocMapper docs;
     private final TargetLinkService links;   // NEXT 125 S3b C1 — 목표 건 연결 조회(결과 되돌리기 판정)
     private final PrepStageService stageSvc; // NEXT 145 3b — 금리 승인 칸(계산 칸) 일괄 읽기
+    private final PrepSubmitService submits; // 12-07 — 제안서 제출 칸 = [제출] 팀장 확인 결과(결재 중 판정)
 
     public PrepBoardService(PrepMapper preps, PrepBoardMapper mapper, PrepService prep, BidAssignmentService assignments,
                             NoticeRoundService notices, PrepAudit audit, ExtCheckMapper extChecks, PrepDocMapper docs,
-                            TargetLinkService links, PrepStageService stageSvc) {
+                            TargetLinkService links, PrepStageService stageSvc, PrepSubmitService submits) {
         this.preps = preps; this.mapper = mapper; this.prep = prep; this.assignments = assignments;
         this.notices = notices; this.audit = audit; this.extChecks = extChecks; this.docs = docs; this.links = links;
-        this.stageSvc = stageSvc;
+        this.stageSvc = stageSvc; this.submits = submits;
     }
 
     /** 띠 판정 입력 — 현재 체크 값(칸 → 값). */
@@ -368,6 +369,7 @@ public class PrepBoardService {
         Map<String, String> noticeNames = codeNames("NOTICE_STATUS");
         String today = Times.todayKst();
         Map<String, PrepDocCount> docCounts = docCounts();   // NEXT 133: 11단계 제출서류 숫자 — 질의 1회, 읽기 실패면 null(칸 숫자만 비움)
+        Set<String> pendingSubmit = submits.pendingByCase();   // 12-07 — 제출 칸 진행(결재 중) 판정, 질의 1회
         Map<String, Map<String, Object>> rateCells;   // NEXT 145 3b — 질의 3회, 칸 값 4키만. 읽기 실패면 표 전체 500 대신 그 칸만 '확인 필요'(docCounts 와 같은 방식)
         try {
             rateCells = stageSvc.rateCells(ordered, checks);
@@ -415,6 +417,8 @@ public class PrepBoardService {
             for (PrepBoardColumns.Col c : PrepBoardColumns.ALL) {
                 if (PrepBoardColumns.NOTICE.equals(c.kind)) {
                     cells.put(c.cd, noticeCell(main ? notice.get(p.getInstitutionId()) : null, noticeNames, ck.get(c.cd), hideNames));   // 수집 공고 근거는 금고 건에만(125 Q3 답 전 권장값)
+                } else if (PrepSubmitLedger.COL.equals(c.cd)) {   // 12-07 — AUTO 칸 중 제출: 팀장 확인 결과(manualCell 과 같은 키)
+                    cells.put(c.cd, submitCell(ck.get(c.cd), pendingSubmit.contains(bid), hideNames));
                 } else if (PrepBoardColumns.AUTO.equals(c.kind)) {
                     cells.put(c.cd, autoCell(c.cd, p, ts, st, designFinal.contains(bid)));
                 } else if (PrepBoardColumns.COMPUTED.equals(c.kind)) {
@@ -522,6 +526,19 @@ public class PrepBoardService {
         m.put("mark_cd", mark);
         m.put("marked_on", date);
         m.put("source", source);
+        return m;
+    }
+
+    /** 제안서 제출 칸(12-07) — 읽기 규칙 PrepSubmitService.status 하나. 날짜·이름은 그 값의 행일 때만(옛 진행은 시작 전·날짜 없음). */
+    static Map<String, Object> submitCell(PrepBoardCheck c, boolean pending, boolean hideName) {
+        String st = PrepSubmitService.status(c == null ? null : c.getMarkCd(), pending);
+        boolean done = PrepSubmitService.S_SUBMITTED.equals(st);
+        boolean prog = PrepSubmitService.S_PENDING.equals(st);
+        boolean own = c != null && (done || (prog && IN_PROGRESS.equals(c.getMarkCd())));
+        Map<String, Object> m = cell(done ? DONE : prog ? IN_PROGRESS : NONE, own ? c.getMarkDate() : null, PrepBoardColumns.AUTO);
+        m.put("rev_no", c == null ? 0 : c.getRevNo());
+        m.put("by_name", own && !hideName ? c.getActorName() : null);
+        m.put("emp_verified", own && c.getEmpVerified() == 1);
         return m;
     }
 

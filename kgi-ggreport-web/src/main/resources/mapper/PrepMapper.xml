@@ -321,7 +321,14 @@
   <select id="selectLog" resultType="BidPrepLogView">
     SELECT l.EVENT_CD,
            CASE WHEN l.EVENT_CD = 'WRITE_START' AND l.REQ_ID IS NOT NULL
-                THEN '제안서 작성 시작(사전준비 승인)' ELSE c.CODE_NAME END AS EVENT_NAME,
+                THEN '제안서 작성 시작(사전준비 승인)'
+                WHEN l.EVENT_CD = 'LEAD_CHECK_SUBMIT' THEN '제안서 제출 — 팀장 확인 요청'
+                WHEN l.EVENT_CD = 'LEAD_CHECK_APPROVE' THEN '제안서 제출 — 팀장 확인 승인'
+                WHEN l.EVENT_CD = 'LEAD_CHECK_REJECT' THEN '제안서 제출 — 팀장 확인 반려'
+                WHEN l.EVENT_CD = 'LEAD_CHECK_WITHDRAW' THEN '제안서 제출 — 확인 요청 취소'
+                WHEN l.EVENT_CD = 'LEAD_CHECK_CANCEL' THEN '제안서 제출 — 담당 해제로 요청 자동 취소'
+                WHEN l.EVENT_CD = 'SUBMIT_DATE_SET' THEN '기관 제출일 기록'
+                ELSE c.CODE_NAME END AS EVENT_NAME,
            l.FROM_STATE, l.TO_STATE, l.TASK_CD, l.REQ_ID, l.REASON,
            l.ACTOR_EMP_NO, u.NAME AS ACTOR_NAME, l.EMP_VERIFIED, l.LOGGED_AT
       FROM BID_PREP_LOG l

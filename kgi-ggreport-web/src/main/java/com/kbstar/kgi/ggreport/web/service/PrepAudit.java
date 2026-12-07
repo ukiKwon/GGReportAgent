@@ -94,6 +94,9 @@ public class PrepAudit {
         if (ApprovalTypes.PREP_APPROVAL.equals(reqType)) {
             return "PLAN_" + verb;
         }
+        if (ApprovalTypes.PREP_LEAD_CHECK.equals(reqType)) {
+            return "LEAD_CHECK_" + verb;   // 제안서 [제출] 팀장 확인 — WITHDRAW·APPROVE·REJECT·DECIDE(최대 19자, ACTION_CD 30)
+        }
         return null;
     }
 

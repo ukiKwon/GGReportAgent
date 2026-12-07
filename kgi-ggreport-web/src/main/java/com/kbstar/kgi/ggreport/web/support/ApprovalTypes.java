@@ -32,6 +32,8 @@ public final class ApprovalTypes {
     public static final String PROPOSAL_ASSIGN = "PROPOSAL_ASSIGN";
     /** 제안서 담당자의 구간(1 제안 사전준비·3 협약 및 사후관리) 열람 요청(092) — 결재자 = 그 건 영업팀장. */
     public static final String CASE_VIEW = "CASE_VIEW";
+    /** 제안서 [제출] 영업팀장 확인(사용자 12-07) — 담당 영업 → 같은 팀 영업팀장(영업팀장이 올리거나 담당에 있으면 영업부장) · 대결 불가. 사전준비 유형(isPrep)으로 감사한다. */
+    public static final String PREP_LEAD_CHECK = "PREP_LEAD_CHECK";
 
     /**
      * '지정 결재자 본인만' 승인하는 동의형 유형(직급 규칙 면제 — 대결·관리자 취소 없음). 판정은 ApprovalRequestService.eligibility 한 곳이다.
@@ -43,7 +45,7 @@ public final class ApprovalTypes {
     /** 대결 승인을 허용하지 않는 유형 — 결재자 본인만 승인한다(019 담당자 변경). 기존 유형 동작은 그대로다. */
     public static final Set<String> NO_PROXY =
             Collections.unmodifiableSet(new HashSet<String>(
-                    Arrays.asList(ASSIGNEE_CHANGE, BOARD_SUBMIT, BID_OPEN, PREP_APPROVAL, TARGET_CHANGE, PROPOSAL_ASSIGN, CASE_VIEW)));
+                    Arrays.asList(ASSIGNEE_CHANGE, BOARD_SUBMIT, BID_OPEN, PREP_APPROVAL, TARGET_CHANGE, PROPOSAL_ASSIGN, CASE_VIEW, PREP_LEAD_CHECK)));
 
     /**
      * NO_PROXY 중 좁은 대결만 여는 유형 — 개설 신청뿐: 원 결재자(신청자의 같은 팀 영업팀장)가 대결 지정으로 미리 등록한
@@ -54,7 +56,7 @@ public final class ApprovalTypes {
 
     /** 사전준비(NEXT 70)가 쓰는 유형 — 영업팀 내부 정보라 관리자 전체 목록·타인 취소에서 제외한다. */
     public static boolean isPrep(String key) {
-        return BID_OPEN.equals(key) || PREP_APPROVAL.equals(key);
+        return BID_OPEN.equals(key) || PREP_APPROVAL.equals(key) || PREP_LEAD_CHECK.equals(key);
     }
 
     /** 영업팀 내부 정보 — 관리자 전체 목록·관리자 취소에서 제외(S7: 판정은 이 한 곳). */
@@ -101,7 +103,9 @@ public final class ApprovalTypes {
             new Type(PROPOSAL_ASSIGN, "제안서 담당자 배정", true,
                     "개설 영업팀 → 대상의 팀장 (전산팀장 대상은 직속 상위 부장, 디자이너는 그 영업팀장) · 지정 결재자 본인만 · 대결 불가"),
             new Type(CASE_VIEW, "제안서 구간 열람 요청", true,
-                    "제안서 담당자 → 그 건 영업팀장 · 구간별(1 사전준비·3 협약 및 사후관리) · 지정 결재자 본인만 · 대결 불가")));
+                    "제안서 담당자 → 그 건 영업팀장 · 구간별(1 사전준비·3 협약 및 사후관리) · 지정 결재자 본인만 · 대결 불가"),
+            new Type(PREP_LEAD_CHECK, "제안서 제출 팀장 확인", true,
+                    "담당 영업 → 같은 팀 영업팀장 (영업팀장이 올리거나 담당에 있으면 영업부장) · 대결 불가")));
 
     public static Type find(String key) {
         for (Type t : ALL) {

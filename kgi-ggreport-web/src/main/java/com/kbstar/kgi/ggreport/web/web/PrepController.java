@@ -13,6 +13,7 @@ import com.kbstar.kgi.ggreport.web.service.PrepScriptService;
 import com.kbstar.kgi.ggreport.web.service.PrepService;
 import com.kbstar.kgi.ggreport.web.service.PrepSubmitDocService;
 import com.kbstar.kgi.ggreport.web.service.PrepSubmitImportService;
+import com.kbstar.kgi.ggreport.web.service.PrepSubmitService;
 import com.kbstar.kgi.ggreport.web.service.ScriptAiFields;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
 import com.kbstar.kgi.ggreport.web.support.PrepUiIds;
@@ -358,6 +359,27 @@ public class PrepController {
     public Map<String, Object> startWriting(@PathVariable String bidCaseId, HttpServletRequest req) {
         Actor actor = Actor.of(req);
         return run(req, bidCaseId, "START_WRITING", null, me -> prep.startWriting(me, actor, bidCaseId));
+    }
+
+    /** 제안서 [제출](12-07, PREP_LEAD_CHECK) — 활성 담당 영업 → 영업팀장 확인 결재. 201 {req_id,status,auto_approved}. 성공 감사는 서비스(같은 트랜잭션), 실패 줄은 run. */
+    @PostMapping("/bidcases/{bidCaseId}/prep/proposal-submit")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Map<String, Object> proposalSubmit(@PathVariable String bidCaseId, @RequestBody(required = false) PrepIn.SubmitReq body,
+                                              HttpServletRequest req) {
+        Actor actor = Actor.of(req);
+        BoardUiIds.Ui ui = PrepUiIds.forSubmitDoc(req, PrepUiIds.PROPOSAL_SUBMIT_BUTTON);
+        return run(req, bidCaseId, PrepSubmitService.EV_SUBMIT, PrepSubmitService.TASK, null, ui, true,
+                me -> approvals.submitProposalSubmit(bidCaseId, body, actor, ui));
+    }
+
+    /** 기관 제출일 적기(12-07) — 팀장 확인 뒤, 활성 담당 영업. 본문 {submitted_on, base_rev}. 감사·이력에 날짜 값을 싣지 않는다. */
+    @PutMapping("/bidcases/{bidCaseId}/prep/proposal-submit/submitted-on")
+    public Map<String, Object> proposalSubmittedOn(@PathVariable String bidCaseId, @RequestBody(required = false) PrepIn.SubmitDate body,
+                                                   HttpServletRequest req) {
+        Actor actor = Actor.of(req);
+        BoardUiIds.Ui ui = PrepUiIds.forSubmitDoc(req, PrepUiIds.SUBMITTED_ON_BUTTON);
+        return run(req, bidCaseId, PrepSubmitService.EV_DATE, PrepSubmitService.DATE_TASK, null, ui, true,
+                me -> prep.submittedOn(me, actor, bidCaseId, body, ui));
     }
 
     /** 이력(16). */

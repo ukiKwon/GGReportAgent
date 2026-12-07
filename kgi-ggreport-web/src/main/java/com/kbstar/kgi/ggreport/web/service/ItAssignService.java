@@ -73,10 +73,13 @@ public class ItAssignService {
     private final OrgScope org;
     private final PrepAudit audit;
     private final NotificationCommandService notes;
+    private final PrepSubmitLedger submitLedger;
     private final ProposalAssignService proposals;   // 092 — 해제·자동 해제·연쇄는 이 서비스가 맡는다(건 선잠금·열람 요청 연쇄 포함)
 
     public ItAssignService(ItAssignMapper mapper, SysUserMapper users, BidAssignmentService assignments, PrepMapper prepMapper,
-                           OrgScope org, PrepAudit audit, NotificationCommandService notes, ProposalAssignService proposals) {
+                           OrgScope org, PrepAudit audit, NotificationCommandService notes, ProposalAssignService proposals,
+                           PrepSubmitLedger submitLedger) {
+        this.submitLedger = submitLedger;   // 매퍼만 쓰는 장부 — 순환 없음
         this.mapper = mapper;
         this.users = users;
         this.assignments = assignments;
@@ -208,6 +211,7 @@ public class ItAssignService {
             ck.put(c.getColCd(), c);
         }
         boolean designFinal = mapper.countDesignFinal(bid, Teams.DESIGNER_TEAM, Teams.FINAL_STATUS) > 0;
+        boolean submitPending = submitLedger.pendingOf(bid) != null;
         List<Map<String, Object>> steps = new ArrayList<Map<String, Object>>();
         for (String[] s : STEPS) {
             Map<String, Object> st = new LinkedHashMap<String, Object>();
@@ -215,7 +219,7 @@ public class ItAssignService {
             st.put("label", stepLabel(s[0]));
             List<Map<String, Object>> cells = new ArrayList<Map<String, Object>>();
             for (int i = 1; i < s.length; i++) {
-                cells.add(cell(s[i], ck.get(s[i]), p, designFinal));
+                cells.add(cell(s[i], ck.get(s[i]), p, designFinal, submitPending));
             }
             st.put("cells", cells);
             steps.add(st);
@@ -331,11 +335,16 @@ public class ItAssignService {
     }
 
     /** 칸 하나 — 제안서(PROPOSAL)는 디자이너 작업 최종완료로 자동, 나머지는 담당 영업의 체크(없으면 시작 전). 날짜는 시작 전이면 null. */
-    private static Map<String, Object> cell(String colCd, PrepBoardCheck c, BidPrep p, boolean designFinal) {
+    private static Map<String, Object> cell(String colCd, PrepBoardCheck c, BidPrep p, boolean designFinal, boolean submitPending) {
         String mark;
         String date = null;
         if ("PROPOSAL".equals(colCd)) {
             mark = designFinal ? DONE : PrepService.WRITING.equals(p.getStateCd()) ? IN_PROGRESS : NONE;
+        } else if (PrepSubmitLedger.COL.equals(colCd)) {
+            // 제안서 제출 칸 — PrepSubmitService.status 읽기 규칙(DONE 만 완료, 진행은 결재 중 요청이 있을 때만, 그 밖은 시작 전)
+            String st = PrepSubmitService.status(PrepSubmitLedger.markOf(c), submitPending);
+            mark = PrepSubmitService.S_SUBMITTED.equals(st) ? DONE : PrepSubmitService.S_PENDING.equals(st) ? IN_PROGRESS : NONE;
+            date = NONE.equals(mark) || c == null ? null : c.getMarkDate();
         } else {
             mark = c == null || c.getMarkCd() == null ? NONE : c.getMarkCd();
             date = c == null || NONE.equals(mark) ? null : c.getMarkDate();

@@ -63,7 +63,8 @@ public class PrepBoardServiceTest {
         audit = mock(PrepAudit.class);
         links = mock(TargetLinkService.class);
         svc = new PrepBoardService(preps, mapper, mock(PrepService.class), assignments,
-                mock(NoticeRoundService.class), audit, mock(ExtCheckMapper.class), mock(com.kbstar.kgi.ggreport.web.mapper.PrepDocMapper.class), links, mock(PrepStageService.class));
+                mock(NoticeRoundService.class), audit, mock(ExtCheckMapper.class), mock(com.kbstar.kgi.ggreport.web.mapper.PrepDocMapper.class), links, mock(PrepStageService.class),
+                mock(PrepSubmitService.class));
         me = new SysUser();
         me.setEmpNo("3361829");
         me.setName("윤서준");
@@ -332,7 +333,7 @@ public class PrepBoardServiceTest {
         assertFalse(PrepBoardColumns.byCode("RATE_PRE").editable());
         assertEquals("적용 금리 확인", PrepBoardColumns.byCode("RATE_APPROVAL").label);
         assertNotNull(PrepBoardColumns.byCode("PROPOSAL_SUBMIT"));
-        assertTrue(PrepBoardColumns.byCode("PROPOSAL_SUBMIT").editable());
+        assertFalse(PrepBoardColumns.byCode("PROPOSAL_SUBMIT").editable());   // 12-07 AUTO
         assertEquals("CK_PROPOSAL_SUBMIT", PrepBoardColumns.auditTask("PROPOSAL_SUBMIT"));   // 감사 TASK_CD(20자) 안
         assertNull(PrepBoardColumns.byCode("BOARD"));          // T5 칸 없음
         assertNull(PrepBoardColumns.byCode("SUBMIT_APPR"));    // 묶음 머리 — 칸 아님

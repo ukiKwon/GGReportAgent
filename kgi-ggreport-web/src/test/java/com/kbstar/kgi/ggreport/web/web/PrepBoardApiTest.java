@@ -158,7 +158,7 @@ public class PrepBoardApiTest {
             if ("PROPOSAL_SUBMIT".equals(c.path("col_cd").asText())) {
                 hasSubmit = true;
                 assertEquals("제안서 제출", c.path("label").asText());
-                assertTrue(c.path("editable").asBoolean());
+                assertFalse(c.path("editable").asBoolean());   // 12-07 — [제출] 팀장 확인으로만(AUTO)
                 assertEquals(4, c.path("marks").size());
             }
             if ("RESULT".equals(c.path("col_cd").asText())) {
@@ -209,7 +209,7 @@ public class PrepBoardApiTest {
     }
 
     @Test
-    public void S3a_결과발표_칸만_선정_탈락을_받고_제안서_제출_칸은_체크되며_건_상태_키가_목록에_실린다() throws Exception {
+    public void S3a_결과발표_칸만_선정_탈락을_받고_제안서_제출_칸은_직접_체크가_409_NOT_MANUAL이며_옛_완료는_제출로_읽히고_건_상태_키가_목록에_실린다() throws Exception {
         String bid = opened(INST);
         assertEquals(200, check(MEMBER2, bid, "RESULT", mark("WON", 0)).getResponse().getStatus());
         MvcResult bad = check(MEMBER2, bid, "RESULT", mark("DONE", 1));   // 새 저장은 옛 완료를 받지 않는다
@@ -217,8 +217,12 @@ public class PrepBoardApiTest {
         assertEquals("BAD_MARK", json(bad).path("detail").path("code").asText());
         assertEquals(400, check(MEMBER2, bid, "PT", mark("WON", 0)).getResponse().getStatus());   // 다른 칸은 선정·탈락 불가
         assertEquals(400, check(MEMBER2, bid, "ATM", mark("LOST", 0)).getResponse().getStatus());
-        assertEquals(200, check(MEMBER2, bid, "PROPOSAL_SUBMIT", mark("DONE", 0)).getResponse().getStatus());
-        assertEquals(1, actByCol(bid, "DASH_CHECK", "OK", "CK_PROPOSAL_SUBMIT"));
+        MvcResult ps = check(MEMBER2, bid, "PROPOSAL_SUBMIT", mark("DONE", 0));   // 12-07 — 직접 체크 불가
+        assertEquals(409, ps.getResponse().getStatus());
+        assertEquals("NOT_MANUAL", json(ps).path("detail").path("code").asText());
+        jdbc.update("INSERT INTO BID_PREP_CHECK (BID_CASE_ID, COL_CD, REV_NO, MARK_CD, PREV_MARK_CD, MARK_DATE, ACTOR_EMP_NO, ACTOR_NAME,"
+                + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES (?, 'PROPOSAL_SUBMIT', 1, 'DONE', NULL, ?, ?, '윤서준', 0, 'seed', 'seed', 1, ?)",
+                bid, com.kbstar.kgi.ggreport.web.support.Times.todayKst(), MEMBER2, com.kbstar.kgi.ggreport.web.support.Times.nowIso());   // 옛 손 체크 완료 = 제출(읽기 규칙)
 
         JsonNode p = preps(MEMBER, bid);
         assertEquals("CONTRACT_PLANNED", p.path("stage5_cd").asText());      // 선정 + 협약 전

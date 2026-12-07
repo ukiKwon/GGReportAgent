@@ -87,6 +87,10 @@ public final class PrepUiIds {
     public static final Set<String> WATCH_CONFIRM_SCREENS = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList("map_popover", "bid_notice", "bid_board")));
     public static final String WATCH_CONFIRM_BUTTON = "watch_prep";
 
+    /** 제안서 [제출](사용자 12-07) — prep_detail/proposal_submit, 기관 제출일 저장 — prep_detail/submitted_on_set. 일반 BUTTONS 에는 넣지 않는다(L1). forSubmitDoc 로 거른다. */
+    public static final String PROPOSAL_SUBMIT_BUTTON = "proposal_submit";
+    public static final String SUBMITTED_ON_BUTTON = "submitted_on_set";
+
     private PrepUiIds() {
     }
 

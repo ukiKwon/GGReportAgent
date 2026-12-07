@@ -35,6 +35,15 @@
     SELECT <include refid="rcols"/> FROM APPROVAL_REQUEST WHERE STATUS = 'PENDING' ORDER BY REQ_ID
   </select>
 
+  <select id="selectPendingByType" resultType="ApprovalRequest" flushCache="true">
+    SELECT <include refid="rcols"/> FROM APPROVAL_REQUEST WHERE STATUS = 'PENDING' AND REQ_TYPE = #{type} ORDER BY REQ_ID
+  </select>
+
+  <!-- 잠금 읽기(현재 읽기) — REPEATABLE READ 의 낡은 스냅샷을 건너뛰어 다른 트랜잭션이 방금 커밋한 대기 요청도 본다. 양쪽 방언 공통(집계 없음). -->
+  <select id="selectPendingByTypeForUpdate" resultType="ApprovalRequest" flushCache="true">
+    SELECT <include refid="rcols"/> FROM APPROVAL_REQUEST WHERE STATUS = 'PENDING' AND REQ_TYPE = #{type} ORDER BY REQ_ID FOR UPDATE
+  </select>
+
   <select id="selectAll" resultType="ApprovalRequest">
     SELECT <include refid="rcols"/> FROM APPROVAL_REQUEST ORDER BY REQ_ID DESC
   </select>
