@@ -11511,13 +11511,13 @@
     {
       "id": "Q-2026-12-07-a4-due1",
       "askedAt": "2026-12-07",
-      "status": "open",
-      "answeredAt": "",
+      "status": "answered",
+      "answeredAt": "2026-12-07",
       "appliedRef": "",
       "source": "a4(수기)",
       "summary": "대시보드: 내부 마감일은 몇 개인지(시안 docs/design/2026-12-07_제안준비현황_표재기획_시안2.html)",
       "options": "ⓐ 건마다 하나 — 제안서 작성·구비서류·품의 세 칸이 같은 날짜(권장, 지금 1단계에서 정하는 값) / ⓑ 칸마다 따로 정함",
-      "answer": "",
+      "answer": "[12-07] 건마다 하나(ⓐ).",
       "next": [
         "다른 PC에서 대시보드 구현 전에 다시 묻는다(START a4 절)"
       ]
@@ -11525,13 +11525,13 @@
     {
       "id": "Q-2026-12-07-a4-duetext",
       "askedAt": "2026-12-07",
-      "status": "open",
-      "answeredAt": "",
+      "status": "answered",
+      "answeredAt": "2026-12-07",
       "appliedRef": "",
       "source": "a4(수기)",
       "summary": "대시보드: 앞 세 칸에 내부 마감일 날짜를 적을지",
       "options": "ⓐ 칸마다 날짜를 적음(시안 확정안) / ⓑ 색만 쓰고 날짜는 마우스를 올리면 보임",
-      "answer": "",
+      "answer": "[12-07] 칸 안에 날짜를 적되 '마감일' 글자를 한 줄, 그 밑 줄에 날짜로 개행(ⓐ 변형).",
       "next": [
         "다른 PC에서 대시보드 구현 전에 다시 묻는다(START a4 절)"
       ]
@@ -11539,13 +11539,13 @@
     {
       "id": "Q-2026-12-07-a4-auto1",
       "askedAt": "2026-12-07",
-      "status": "open",
-      "answeredAt": "",
+      "status": "answered",
+      "answeredAt": "2026-12-07",
       "appliedRef": "",
       "source": "a4(수기)",
       "summary": "대시보드: 사전준비 구간 머리의 '자동' 글자",
       "options": "ⓐ 여기도 뺌(권장) / ⓑ 사전준비 구간은 그대로 둠",
-      "answer": "",
+      "answer": "[12-07 밤, 4c 세션 전달] 모든 머리글에서 '자동' 뺌(ⓐ). 같은 전달: 제출일은 두 줄(시안3 비교 나-1), 늦은 칸은 붉은 채움에 반대 없음.",
       "next": [
         "다른 PC에서 대시보드 구현 전에 다시 묻는다(START a4 절)"
       ]
@@ -11553,13 +11553,13 @@
     {
       "id": "Q-2026-12-07-a4-late",
       "askedAt": "2026-12-07",
-      "status": "open",
-      "answeredAt": "",
+      "status": "answered",
+      "answeredAt": "2026-12-07",
       "appliedRef": "",
       "source": "a4(수기)",
       "summary": "대시보드: 지연 칸의 세기",
       "options": "ⓐ 붉은 채움 + 흰 글자(시안) / ⓑ 옅은 붉은 바탕 + 붉은 테두리",
-      "answer": "",
+      "answer": "[12-07] 일단 권장안(ⓐ 붉은 채움+흰 글자)대로 하고 시안을 보여 달라.",
       "next": [
         "다른 PC에서 대시보드 구현 전에 다시 묻는다(START a4 절)"
       ]

@@ -231,4 +231,19 @@ public class PrepIn {
         public Integer getBaseRev() { return baseRev; }
         public void setBaseRev(Integer v) { this.baseRev = v; }
     }
+
+    /** {@code POST …/prep/proposal-submit/reopen} — 확정 취소. section_cd = 누른 구간(PREP|PROPOSAL, 기록용 — 해제는 두 구간 함께), reason 1~200자, skip_approval 은 시연 스위치 켜짐일 때만. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ReopenReq {
+        private String sectionCd;
+        private String reason;
+        private Boolean skipApproval;
+
+        public String getSectionCd() { return sectionCd; }
+        public void setSectionCd(String v) { this.sectionCd = v; }
+        public String getReason() { return reason; }
+        public void setReason(String v) { this.reason = v; }
+        public Boolean getSkipApproval() { return skipApproval; }
+        public void setSkipApproval(Boolean v) { this.skipApproval = v; }
+    }
 }

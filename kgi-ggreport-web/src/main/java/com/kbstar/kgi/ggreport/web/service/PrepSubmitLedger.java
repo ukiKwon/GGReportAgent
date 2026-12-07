@@ -37,6 +37,8 @@ public class PrepSubmitLedger {
     public static final String DATE_COL = "SUBMIT_DATE";
     public static final String TASK = "CK_PROPOSAL_SUBMIT";
     public static final String EV_CANCEL = "LEAD_CHECK_CANCEL";
+    public static final String REOPEN_TASK = "CK_PROPOSAL_REOPEN";
+    public static final String EV_REOPEN_CANCEL = "LEAD_REOPEN_CANCEL";
     static final String GONE_NOTE = "담당 해제로 자동 취소";
     private static final String ID = "[A-Za-z0-9._-]{1,64}";
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -109,6 +111,32 @@ public class PrepSubmitLedger {
         return null;
     }
 
+    /** 그 건의 진행 중 확정 취소 요청(건당 최대 1 — REOPEN_PENDING 으로 막는다). */
+    public ApprovalRequest reopenPendingOf(String bid) {
+        if (bid == null) {
+            return null;
+        }
+        for (ApprovalRequest r : requests.selectPendingByType(ApprovalTypes.PREP_LEAD_REOPEN)) {
+            if (bid.equals(payloadBid(r))) {
+                return r;
+            }
+        }
+        return null;
+    }
+
+    /** 잠금 읽기(현재 읽기)로 그 건의 진행 중 요청이 있는지 본다 — 호출자가 건 행을 먼저 잠근 뒤(중단 abort) 쓴다. 낡은 스냅샷을 건너뛴다. */
+    public boolean hasPendingLocked(String bid, String type) {
+        if (bid == null) {
+            return false;
+        }
+        for (ApprovalRequest r : requests.selectPendingByTypeForUpdate(type)) {
+            if (bid.equals(payloadBid(r))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** 진행 중 확인 요청이 있는 건 번호 — 목록·현황표 일괄용(질의 1회). */
     public Set<String> pendingCases() {
         Set<String> out = new HashSet<String>();
@@ -133,29 +161,35 @@ public class PrepSubmitLedger {
         int n = 0;
         int verified = BoardMaterialService.verified(actor);
         String now = Times.nowIso();
-        // 잠금 읽기: 호출 트랜잭션이 이미 스냅샷을 잡았어도 다른 트랜잭션이 방금 커밋한 대기 요청을 놓치지 않는다(제출 쪽도 건 행을 먼저 잠그므로 직렬화된다).
-        for (ApprovalRequest r : requests.selectPendingByTypeForUpdate(ApprovalTypes.PREP_LEAD_CHECK)) {
-            if (!bid.equals(payloadBid(r)) || assigns.countActive(bid, r.getRequesterEmpNo()) > 0) {
-                continue;
-            }
-            for (ApprovalStep s : requests.selectSteps(r.getReqId())) {
-                if ("PENDING".equals(s.getStatus())) {
-                    requests.updateStep(s.getStepId(), "SKIPPED", null, 0, null, now);
+        for (String type : new String[] {ApprovalTypes.PREP_LEAD_CHECK, ApprovalTypes.PREP_LEAD_REOPEN}) {
+            boolean check = ApprovalTypes.PREP_LEAD_CHECK.equals(type);
+            // 잠금 읽기: 호출 트랜잭션이 이미 스냅샷을 잡았어도 다른 트랜잭션이 방금 커밋한 대기 요청을 놓치지 않는다(상신 쪽도 건 행을 먼저 잠그므로 직렬화된다).
+            for (ApprovalRequest r : requests.selectPendingByTypeForUpdate(type)) {
+                if (!bid.equals(payloadBid(r)) || assigns.countActive(bid, r.getRequesterEmpNo()) > 0) {
+                    continue;
                 }
+                for (ApprovalStep s : requests.selectSteps(r.getReqId())) {
+                    if ("PENDING".equals(s.getStatus())) {
+                        requests.updateStep(s.getStepId(), "SKIPPED", null, 0, null, now);
+                    }
+                }
+                if (requests.updateRequest(r.getReqId(), "CANCELLED", r.getCurrentStep(), GONE_NOTE, now) != 1) {
+                    continue;
+                }
+                if (check) {   // 확정 취소는 칸을 건드리지 않는다(DONE 유지 — 제출은 여전히 유효)
+                    PrepBoardCheck cur = current(bid);
+                    if (PrepBoardService.IN_PROGRESS.equals(markOf(cur))) {
+                        write(bid, COL, cur, PrepBoardService.NONE, Times.todayKst(), by.getEmpNo(), PrepBoardService.actorName(by),
+                                verified, ui);
+                    }
+                }
+                String ev = check ? EV_CANCEL : EV_REOPEN_CANCEL;
+                BidPrep p = preps.selectPrep(bid);
+                String st = p == null ? null : p.getStateCd();
+                preps.insertLog(bid, ev, st, st, COL, r.getReqId(), null, by.getEmpNo(), verified, now);
+                audit.record(bid, ev, "OK", st, check ? TASK : REOPEN_TASK, actor, ui);
+                n++;
             }
-            if (requests.updateRequest(r.getReqId(), "CANCELLED", r.getCurrentStep(), GONE_NOTE, now) != 1) {
-                continue;
-            }
-            PrepBoardCheck cur = current(bid);
-            if (PrepBoardService.IN_PROGRESS.equals(markOf(cur))) {
-                write(bid, COL, cur, PrepBoardService.NONE, Times.todayKst(), by.getEmpNo(), PrepBoardService.actorName(by),
-                        verified, ui);
-            }
-            BidPrep p = preps.selectPrep(bid);
-            String st = p == null ? null : p.getStateCd();
-            preps.insertLog(bid, EV_CANCEL, st, st, COL, r.getReqId(), null, by.getEmpNo(), verified, now);
-            audit.record(bid, EV_CANCEL, "OK", st, TASK, actor, ui);
-            n++;
         }
         return n;
     }

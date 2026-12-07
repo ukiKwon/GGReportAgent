@@ -90,6 +90,8 @@ public final class PrepUiIds {
     /** 제안서 [제출](사용자 12-07) — prep_detail/proposal_submit, 기관 제출일 저장 — prep_detail/submitted_on_set. 일반 BUTTONS 에는 넣지 않는다(L1). forSubmitDoc 로 거른다. */
     public static final String PROPOSAL_SUBMIT_BUTTON = "proposal_submit";
     public static final String SUBMITTED_ON_BUTTON = "submitted_on_set";
+    /** 확정 취소 요청(사용자 12-07) — prep_detail/proposal_reopen. 일반 BUTTONS 에는 넣지 않는다(L1). forSubmitDoc 로 거른다. */
+    public static final String PROPOSAL_REOPEN_BUTTON = "proposal_reopen";
 
     private PrepUiIds() {
     }

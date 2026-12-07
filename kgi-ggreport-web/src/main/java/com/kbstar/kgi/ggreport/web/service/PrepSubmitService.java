@@ -11,6 +11,7 @@ import com.kbstar.kgi.ggreport.web.mapper.ItAssignMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepDocMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
 import com.kbstar.kgi.ggreport.web.mapper.SysUserMapper;
+import com.kbstar.kgi.ggreport.web.support.ApprovalTypes;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
 import com.kbstar.kgi.ggreport.web.support.Teams;
 import com.kbstar.kgi.ggreport.web.support.Times;
@@ -46,6 +47,16 @@ public class PrepSubmitService {
     public static final String EV_CANCEL = PrepSubmitLedger.EV_CANCEL;
     public static final String EV_DATE = "SUBMIT_DATE_SET";
     public static final String S_NONE = "NONE", S_PENDING = "PENDING", S_SUBMITTED = "SUBMITTED";
+    public static final String REOPEN_TASK = PrepSubmitLedger.REOPEN_TASK;
+    public static final String EV_REOPEN_SUBMIT = "LEAD_REOPEN_SUBMIT";
+    public static final String EV_REOPEN_APPROVE = "LEAD_REOPEN_APPROVE";
+    public static final String EV_REOPEN_REJECT = "LEAD_REOPEN_REJECT";
+    public static final String EV_REOPEN_WITHDRAW = "LEAD_REOPEN_WITHDRAW";
+    public static final String EV_REOPEN_CANCEL = PrepSubmitLedger.EV_REOPEN_CANCEL;
+    /** 확정 취소 상신 응답 status — 결재 대기 / 시연 자동 승인으로 바로 풀림. 상세 status 값(NONE·PENDING·SUBMITTED)은 바꾸지 않는다. */
+    public static final String R_PENDING = "REOPEN_PENDING", R_DONE = "REOPENED";
+    private static final String REOPEN_NOT_ALLOWED = "이 건의 담당 영업만 확정 취소를 요청할 수 있습니다.";
+    private static final int REASON_MAX = 200;
 
     private static final String ID = "[A-Za-z0-9._-]{1,64}";
     private static final String DAY = "\\d{4}-\\d{2}-\\d{2}";
@@ -180,6 +191,134 @@ public class PrepSubmitService {
         return t.length() > 180 ? t.substring(0, 180) : t;
     }
 
+    /** 확정 취소 상신 판정 결과(잠금 안에서만 만든다). */
+    public static final class ReopenPlan {
+        public final SysUser approver;
+        public final int checkRev;
+        public final String sectionCd;
+        public final String reason;
+
+        ReopenPlan(SysUser approver, int checkRev, String sectionCd, String reason) {
+            this.approver = approver;
+            this.checkRev = checkRev;
+            this.sectionCd = sectionCd;
+            this.reason = reason;
+        }
+    }
+
+    /**
+     * 확정 취소 상신 판정(건 잠금 뒤). 순서: 403(없음·남의 건·임원·영업 밖 — 같은 문구) → 400 UI_ID_REQUIRED → 400 BAD_VALUE(section_cd) →
+     * 400/422 사유(checkedText) → 409 WATCH_APPROVAL_BLOCKED → 409 STATE_CHANGED → 409 CASE_CLOSED → 409 NOT_SUBMITTED → 409 REOPEN_PENDING →
+     * 결재자(400 APPROVER_NOT_RESOLVED, 결재선은 [제출]과 같다).
+     */
+    public ReopenPlan planReopen(SysUser me, BidPrep p, PrepIn.ReopenReq in, BoardUiIds.Ui ui) {
+        if (!mayWrite(me, p)) {
+            throw new ApiException(403, REOPEN_NOT_ALLOWED);
+        }
+        if (ui == null || !ui.isValid()) {
+            throw uiRequired();
+        }
+        String sec = in == null || in.getSectionCd() == null ? "" : in.getSectionCd().trim();
+        if (!"PREP".equals(sec) && !"PROPOSAL".equals(sec)) {
+            throw coded(400, "BAD_VALUE", "section_cd는 PREP 또는 PROPOSAL이어야 합니다.");
+        }
+        String raw = in.getReason() == null ? "" : in.getReason().trim();
+        if (raw.isEmpty()) {
+            throw coded(400, "REASON_REQUIRED", "확정 취소 사유를 적어 주세요.");
+        }
+        String reason = BoardMaterialService.checkedText(raw, REASON_MAX, "사유", true);   // 길이·제어문자 400, 개인정보 422
+        watch.requireNoWatchApproval(p);
+        if (!PrepBoardService.CHECK_STATES.contains(p.getStateCd())) {
+            throw stateChanged();
+        }
+        String bid = p.getBidCaseId();
+        if (PrepStage5.isFinal(marksOf(preps.selectStageMarksOfForUpdate(bid)))) {
+            throw coded(409, "CASE_CLOSED", "결과가 정해진(끝난) 건이라 확정 취소할 수 없습니다.");
+        }
+        PrepBoardCheck cur = ledger.current(bid);
+        if (!PrepBoardService.DONE.equals(PrepSubmitLedger.markOf(cur))) {
+            throw coded(409, "NOT_SUBMITTED", "영업팀장 확인이 끝난 건만 확정 취소를 요청할 수 있습니다.");
+        }
+        if (ledger.reopenPendingOf(bid) != null) {
+            throw coded(409, "REOPEN_PENDING", "확정 취소 결재가 진행 중입니다.");
+        }
+        boolean leadInvolved = BidAssignmentService.LEAD_ROLE.equals(BoardAccess.role(me)) || assignments.anyActiveLead(bid);
+        SysUser approver = leadInvolved ? assignments.resolveApprover(me, true) : assignments.sameTeamLead(me);
+        if (approver == null) {
+            throw coded(400, "APPROVER_NOT_RESOLVED", "결재자를 정할 수 없습니다 — 시스템 관리자에게 상위 결재자 지정을 요청하세요.");
+        }
+        return new ReopenPlan(approver, cur.getRevNo(), sec, reason);
+    }
+
+    public String reopenTitleOf(String bid) {
+        String n = preps.selectInstitutionNameByBid(bid);
+        String t = "확정 취소(제출 확인 해제) — " + (n == null ? "" : n.trim());
+        return t.length() > 180 ? t.substring(0, 180) : t;
+    }
+
+    /** 요청·단계 행을 만든 뒤 — 칸은 그대로(DONE, 잠금 유지), 이력·성공 감사만(사유는 싣지 않는다 — payload·결재 카드에만). */
+    public void claimReopen(BidPrep p, Long reqId, SysUser me, Actor actor, BoardUiIds.Ui ui) {
+        String bid = p.getBidCaseId();
+        int v = BoardMaterialService.verified(actor);
+        preps.insertLog(bid, EV_REOPEN_SUBMIT, p.getStateCd(), p.getStateCd(), PrepSubmitLedger.COL, reqId, null, me.getEmpNo(), v, Times.nowIso());
+        audit.record(bid, EV_REOPEN_SUBMIT, "OK", p.getStateCd(), REOPEN_TASK, actor, ui);
+    }
+
+    /**
+     * 확정 취소 승인 반영(같은 트랜잭션 — 예외면 승인째 롤백). 역할·담당 판정은 apply 와 같다. 확인 칸이 DONE 이고 개정이 payload check_rev 와
+     * 같아야 한다(아니면 409 STATE_CHANGED). 새 개정 NONE 행 → 상세 status NONE → [제출]로 다시 팀장 확인. 기관 제출일 가짜 칸은 건드리지 않는다(가정 A4).
+     */
+    public String applyReopen(ApprovalRequest r, SysUser decider, Actor actor, BoardUiIds.Ui ui, boolean auto) {
+        BidPrep p = lockCaseOf(r);
+        if (p == null) {
+            throw stateChanged();
+        }
+        watch.requireNoWatchApproval(p);
+        String bid = p.getBidCaseId();
+        if (!auto) {
+            String dRole = BoardAccess.role(decider);
+            boolean head = BidAssignmentService.HEAD_ROLE.equals(dRole);
+            if ((!head && !BidAssignmentService.LEAD_ROLE.equals(dRole)) || assignments.isActiveAssignee(bid, decider.getEmpNo())) {
+                throw new ApiException(403, "이 확정 취소를 승인할 수 없습니다.");
+            }
+            if (leadInvolved(r, bid) && !head) {
+                throw coded(409, "APPROVER_ROLE_MISMATCH",
+                        "영업팀장이 관련된 확정 취소는 영업부장만 승인할 수 있습니다. 반려하거나 요청을 취소한 뒤 다시 올리세요.");
+            }
+        }
+        if (!assignments.isActiveAssignee(bid, r.getRequesterEmpNo())) {
+            throw coded(409, "REQUESTER_GONE", "요청한 담당자가 담당에서 빠져 승인할 수 없습니다. 반려하세요.");
+        }
+        if (!PrepBoardService.CHECK_STATES.contains(p.getStateCd())) {
+            throw stateChanged();
+        }
+        PrepBoardCheck cur = null;
+        Map<String, String> marks = new HashMap<String, String>();
+        for (PrepBoardCheck k : preps.selectStageMarksOfForUpdate(bid)) {
+            marks.put(k.getColCd(), k.getMarkCd());
+            if (PrepSubmitLedger.COL.equals(k.getColCd())) {
+                cur = k;
+            }
+        }
+        if (PrepStage5.isFinal(marks)) {
+            throw coded(409, "CASE_CLOSED", "결과가 정해진(끝난) 건이라 확정 취소할 수 없습니다.");
+        }
+        int rev = PrepSubmitLedger.payloadRev(r);
+        if (cur == null || !PrepBoardService.DONE.equals(cur.getMarkCd()) || rev <= 0 || cur.getRevNo() != rev) {
+            throw stateChanged();
+        }
+        int v = auto ? 0 : BoardMaterialService.verified(actor);
+        ledger.write(bid, PrepSubmitLedger.COL, cur, PrepBoardService.NONE, Times.todayKst(), decider.getEmpNo(),
+                PrepBoardService.actorName(decider), v, ui);
+        preps.insertLog(bid, EV_REOPEN_APPROVE, p.getStateCd(), p.getStateCd(), PrepSubmitLedger.COL, r.getReqId(),
+                auto ? TargetChangeService.AUTO_LABEL : null, decider.getEmpNo(), v, Times.nowIso());
+        if (auto) {
+            audit.record(bid, EV_REOPEN_APPROVE, "OK", p.getStateCd(), ProposalAssignService.CAUSE_DEMO_SKIP,
+                    Actor.claimed(decider.getEmpNo()), ui);
+        }
+        return auto ? "시연 자동 승인 — 확정 취소" : "확정 취소 — 제출 확인 해제";
+    }
+
     /** 요청·단계 행을 만든 뒤 같은 트랜잭션에서 — 진행 행 + 이력 + 성공 감사(요청자 OK, 건너뛰기여도 OK — M4 ③). */
     public void claim(BidPrep p, Long reqId, SysUser me, Actor actor, BoardUiIds.Ui ui) {
         String bid = p.getBidCaseId();
@@ -260,7 +399,8 @@ public class PrepSubmitService {
         int v = BoardMaterialService.verified(actor);
         PrepBoardCheck cur = ledger.current(bid);
         int rev = PrepSubmitLedger.payloadRev(r);
-        if (PrepBoardService.IN_PROGRESS.equals(PrepSubmitLedger.markOf(cur)) && (rev <= 0 || cur.getRevNo() == rev)) {
+        if (ApprovalTypes.PREP_LEAD_CHECK.equals(r.getReqType())
+                && PrepBoardService.IN_PROGRESS.equals(PrepSubmitLedger.markOf(cur)) && (rev <= 0 || cur.getRevNo() == rev)) {
             ledger.write(bid, PrepSubmitLedger.COL, cur, PrepBoardService.NONE, Times.todayKst(), me.getEmpNo(),
                     PrepBoardService.actorName(me), v, ui);
         }
@@ -328,11 +468,38 @@ public class PrepSubmitService {
         m.put("can_set_submitted_on", submitted && writer && goal && openState);
         m.put("submit_block", block);
         m.put("approval_skip_available", canSubmit && settings.isApprovalSkip());
+        ApprovalRequest reo = submitted ? ledger.reopenPendingOf(bid) : null;
+        boolean canReopen = submitted && reo == null && writer && goal && openState
+                && !PrepStage5.isFinal(marksOf(preps.selectStageMarksOf(bid)));
+        m.put("reopen_pending_req_id", reo == null ? null : reo.getReqId());
+        m.put("can_reopen", canReopen);
+        m.put("can_cancel_reopen", reo != null && me != null && me.getEmpNo() != null && me.getEmpNo().equals(reo.getRequesterEmpNo()));
+        m.put("reopen_skip_available", canReopen && settings.isApprovalSkip());
+        m.put("lead_locked", submitted);   // 잠금 판정 재료(DONE = 확인 유효, 확정 취소 대기 중에도 true). 쓰기 차단은 아직 없다(PrepLeadLock 보류)
         return m;
     }
 
     public boolean hasPending(String bid) {
         return ledger.pendingOf(bid) != null;
+    }
+
+    public boolean hasReopenPending(String bid) {
+        return ledger.reopenPendingOf(bid) != null;
+    }
+
+    /** 건 행을 이미 잠근 호출자(중단)용 — 잠금 읽기로 대기 확인 요청이 있는지 본다. */
+    public boolean hasPendingLocked(String bid) {
+        return ledger.hasPendingLocked(bid, ApprovalTypes.PREP_LEAD_CHECK);
+    }
+
+    /** 건 행을 이미 잠근 호출자(중단)용 — 잠금 읽기로 대기 확정 취소 요청이 있는지 본다. */
+    public boolean hasReopenPendingLocked(String bid) {
+        return ledger.hasPendingLocked(bid, ApprovalTypes.PREP_LEAD_REOPEN);
+    }
+
+    /** 앞으로 PrepLeadLock 이 쓸 판정 — 확인 유효(DONE)면 잠김. 확정 취소 대기 중에도 DONE 이라 잠김(사용자 D). */
+    public boolean isLeadLocked(String bid) {
+        return PrepBoardService.DONE.equals(PrepSubmitLedger.markOf(ledger.current(bid)));
     }
 
     public Set<String> pendingByCase() {
@@ -349,7 +516,7 @@ public class PrepSubmitService {
 
     /** 허가 열람 이력에서 뺄 사건(M3). */
     public static boolean isSubmitEvent(String ev) {
-        return ev != null && (ev.startsWith("LEAD_CHECK_") || EV_DATE.equals(ev));
+        return ev != null && (ev.startsWith("LEAD_CHECK_") || ev.startsWith("LEAD_REOPEN_") || EV_DATE.equals(ev));
     }
 
     /**

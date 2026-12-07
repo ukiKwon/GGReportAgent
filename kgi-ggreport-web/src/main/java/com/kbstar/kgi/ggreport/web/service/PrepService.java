@@ -1034,8 +1034,11 @@ public class PrepService {
         if (APPROVAL_PENDING.equals(p.getStateCd())) {
             throw coded(409, "PLAN_PENDING", "사전준비 승인 요청이 진행 중입니다. 먼저 회수하거나 반려된 뒤 중단하세요.");
         }
-        if (submits.hasPending(bidCaseId)) {   // security M5 ① — 결재 중 제출 확인이 고아로 남지 않게
+        if (submits.hasPendingLocked(bidCaseId)) {   // 잠금 읽기(건 행은 위에서 잠겼다) — security M5 ① — 결재 중 제출 확인이 고아로 남지 않게
             throw coded(409, "SUBMIT_PENDING", "제안서 제출 팀장 확인이 진행 중입니다. 먼저 요청을 취소하거나 결과가 난 뒤 중단하세요.");
+        }
+        if (submits.hasReopenPendingLocked(bidCaseId)) {   // 확정 취소 결재가 고아로 남지 않게(SUBMIT_PENDING 과 같은 이유)
+            throw coded(409, "REOPEN_PENDING", "확정 취소 결재가 진행 중입니다. 먼저 요청을 취소하거나 결과가 난 뒤 중단하세요.");
         }
         if (!IN_PROGRESS.equals(p.getStateCd()) && !WRITABLE.equals(p.getStateCd()) && !WRITING.equals(p.getStateCd())) {
             throw stateChanged();

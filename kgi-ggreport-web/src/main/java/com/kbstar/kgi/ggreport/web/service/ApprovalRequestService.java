@@ -422,6 +422,54 @@ public class ApprovalRequestService {
         return out;
     }
 
+    /**
+     * 확정 취소(사용자 12-07, PREP_LEAD_REOPEN) — 승인된 [제출]을 되돌리는 결재. 결재선은 [제출]과 같다. ⚠️ 첫 DB 문장 = 건 행 잠금(lockCase).
+     * payload = bid_case_id(DB 원값)·check_rev(지금 DONE 행 개정)·section_cd·reason. skip + 스위치 켜짐이면 같은 트랜잭션에서 시연 자동 승인(쪽지 없음).
+     */
+    @Transactional
+    public Map<String, Object> submitProposalReopen(String bidCaseId, PrepIn.ReopenReq in, Actor actor, BoardUiIds.Ui ui) {
+        boolean skip = in != null && Boolean.TRUE.equals(in.getSkipApproval());
+        if (skip) submits.requireSkipOn();   // 설정만 보는 검사(DB 문장 아님)
+        BidPrep p = submits.lockCase(bidCaseId);
+        SysUser me = callers.require(actor);
+        PrepSubmitService.ReopenPlan plan = submits.planReopen(me, p, in, ui);   // p 가 null 이면 여기서 403
+        String bid = p.getBidCaseId();
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("bid_case_id", bid);
+        payload.put("check_rev", plan.checkRev);
+        payload.put("section_cd", plan.sectionCd);
+        payload.put("reason", plan.reason);
+        String title = submits.reopenTitleOf(bid);
+        ApprovalRequest r = new ApprovalRequest();
+        r.setReqType(ApprovalTypes.PREP_LEAD_REOPEN);
+        r.setRequesterEmpNo(me.getEmpNo());
+        r.setTitle(skip ? TargetChangeService.AUTO_TITLE_PREFIX + title : title);
+        r.setPayload(write(payload));
+        r.setStatus("PENDING");
+        r.setCurrentStep(1);
+        r.setCreatedAt(Times.nowIso());
+        requests.insert(r);
+        ApprovalStep s = step(1, "LINE", plan.approver.getEmpNo());
+        s.setReqId(r.getReqId());
+        requests.insertStep(s);
+        submits.claimReopen(p, r.getReqId(), me, actor, ui);
+        boolean auto = false;
+        if (skip) {
+            String now = Times.nowIso();
+            requireOne(requests.updateStep(s.getStepId(), "APPROVED", plan.approver.getEmpNo(), 0, TargetChangeService.AUTO_COMMENT, now));
+            String note = submits.applyReopen(r, plan.approver, actor, ui, true);
+            requireOne(requests.updateRequest(r.getReqId(), "APPROVED", 1, note, now));
+            auto = true;
+        } else {
+            notifyStep(r, s, me);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("req_id", r.getReqId());
+        out.put("status", auto ? PrepSubmitService.R_DONE : PrepSubmitService.R_PENDING);
+        out.put("auto_approved", auto);
+        return out;
+    }
+
     /** 회수 — 담당자 누구나, 결재 전(PENDING)일 때만. 요청은 CANCELLED, 자료는 DRAFT. */
     @Transactional
     public Map<String, Object> withdrawBoardSubmit(String materialId, Actor actor) {
@@ -573,7 +621,7 @@ public class ApprovalRequestService {
         if (ApprovalTypes.CONSENT.contains(r.getReqType())) {   // 092 — 건 선잠금 뒤 다시 읽는다(연쇄 취소·해제와 직렬화). 상태 판정·updateStep 보다 먼저
             proposals.lockCaseOf(id);
             r = require(id);
-        } else if (ApprovalTypes.PREP_LEAD_CHECK.equals(r.getReqType())) {   // 12-07 — 같은 이유(담당 해제 자동 취소와 직렬화, 잠금 순서 건 → 결재 행)
+        } else if (ApprovalTypes.LEAD.contains(r.getReqType())) {   // 12-07 — 같은 이유(담당 해제 자동 취소와 직렬화, 잠금 순서 건 → 결재 행) · 확정 취소 포함
             submits.lockCaseOf(r);
             r = require(id);
         }
@@ -629,6 +677,8 @@ public class ApprovalRequestService {
                 prep.afterPlanEnded(id, readPayloadBid(r), "PLAN_REJECT", comment, me, actor != null && actor.isVerified() ? 1 : 0);
             } else if (ApprovalTypes.PREP_LEAD_CHECK.equals(r.getReqType())) {
                 submits.afterEnded(r, PrepSubmitService.EV_REJECT, me, actor, prepUi);   // 반려 사유는 아래 쪽지로만(이력에 싣지 않는다)
+            } else if (ApprovalTypes.PREP_LEAD_REOPEN.equals(r.getReqType())) {
+                submits.afterEnded(r, PrepSubmitService.EV_REOPEN_REJECT, me, actor, prepUi);   // DONE 유지, 이력만
             }
             boolean consent = ApprovalTypes.CONSENT.contains(r.getReqType());
             if (consent) {
@@ -669,7 +719,7 @@ public class ApprovalRequestService {
         if (ApprovalTypes.CONSENT.contains(r.getReqType())) {   // 092 — decide 와 같다: 건 선잠금 뒤 다시 읽는다
             proposals.lockCaseOf(id);
             r = require(id);
-        } else if (ApprovalTypes.PREP_LEAD_CHECK.equals(r.getReqType())) {
+        } else if (ApprovalTypes.LEAD.contains(r.getReqType())) {
             submits.lockCaseOf(r);
             r = require(id);
         }
@@ -719,6 +769,8 @@ public class ApprovalRequestService {
             prep.afterPlanEnded(id, readPayloadBid(r), "PLAN_WITHDRAW", null, me, actor != null && actor.isVerified() ? 1 : 0);
         } else if (ApprovalTypes.PREP_LEAD_CHECK.equals(r.getReqType())) {
             submits.afterEnded(r, PrepSubmitService.EV_WITHDRAW, me, actor, prepUi);   // 요청자 본인만 도달(isTeamInternal)
+        } else if (ApprovalTypes.PREP_LEAD_REOPEN.equals(r.getReqType())) {
+            submits.afterEnded(r, PrepSubmitService.EV_REOPEN_WITHDRAW, me, actor, prepUi);   // DONE 유지, 이력만
         }
         if (!own) {      // 남이 취소했을 때만 알린다
             notifyResult(r, users.selectByEmpNo(r.getRequesterEmpNo()), me, headCancel ? "영업부장이 취소했습니다" : "관리자가 취소했습니다");
@@ -999,6 +1051,9 @@ public class ApprovalRequestService {
         if (ApprovalTypes.PREP_LEAD_CHECK.equals(r.getReqType())) {
             return submits.apply(r, decider, actor, prepUi, false);   // 12-07 — 역할·담당·상태·빠진 과정 재확인 후 제출 완료(어긋나면 승인째 롤백)
         }
+        if (ApprovalTypes.PREP_LEAD_REOPEN.equals(r.getReqType())) {
+            return submits.applyReopen(r, decider, actor, prepUi, false);   // 12-07 — 역할·담당·상태·개정 재확인 후 제출 확인 해제(어긋나면 승인째 롤백)
+        }
         if (ApprovalTypes.TARGET_CHANGE.equals(r.getReqType())) {
             return targetChanges.apply(r, decider, actor, prepUi);   // 반영 행 화면·버튼 = 결재 화면(PrepUiIds), 수정자 = 결재자
         }
@@ -1177,7 +1232,7 @@ public class ApprovalRequestService {
             m.put("proposal_req", proposals.viewOf(r.getReqId()));   // 092 — 종류·구간·대상 이름·상태(사번 없음)
             auto = "APPROVED".equals(r.getStatus()) && proposals.autoApproved(r.getReqId());
             m.put("auto_approved", auto);
-        } else if (ApprovalTypes.PREP_LEAD_CHECK.equals(r.getReqType())) {
+        } else if (ApprovalTypes.LEAD.contains(r.getReqType())) {
             auto = "APPROVED".equals(r.getStatus()) && PrepSubmitService.autoApproved(r);   // 제목 머리(서버만 씀)
             m.put("auto_approved", auto);
         }
@@ -1203,7 +1258,7 @@ public class ApprovalRequestService {
         boolean pending = "PENDING".equals(r.getStatus());
         String how = pending && requester != null
                 ? eligibility(me, requester, current(steps, r), r) : null;
-        m.put("can_decide", how != null && (!ApprovalTypes.PREP_LEAD_CHECK.equals(r.getReqType()) || submits.mayDecide(me, r)));   // L4 — 승인 가능(역할 판정 포함)
+        m.put("can_decide", how != null && (!ApprovalTypes.LEAD.contains(r.getReqType()) || submits.mayDecide(me, r)));   // L4 — 승인 가능(역할 판정 포함)
         m.put("can_reject", how != null);   // 서버는 결재선 자격(eligibility)만 있으면 반려를 허용한다(승인과 달리 mayDecide 를 보지 않는다) — 반려 단추는 이 키로
         m.put("acting_as_deputy", "DEPUTY".equals(how));
         boolean teamInternal = ApprovalTypes.isTeamInternal(r.getReqType());   // S7

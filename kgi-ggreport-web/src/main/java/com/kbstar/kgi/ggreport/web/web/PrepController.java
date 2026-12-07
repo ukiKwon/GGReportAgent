@@ -372,6 +372,17 @@ public class PrepController {
                 me -> approvals.submitProposalSubmit(bidCaseId, body, actor, ui));
     }
 
+    /** 확정 취소(12-07, PREP_LEAD_REOPEN) — 활성 담당 영업 → 영업팀장 결재. 본문 {section_cd, reason, skip_approval}. 201 {req_id,status,auto_approved}. 감사·이력에 사유를 싣지 않는다. */
+    @PostMapping("/bidcases/{bidCaseId}/prep/proposal-submit/reopen")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Map<String, Object> proposalReopen(@PathVariable String bidCaseId, @RequestBody(required = false) PrepIn.ReopenReq body,
+                                              HttpServletRequest req) {
+        Actor actor = Actor.of(req);
+        BoardUiIds.Ui ui = PrepUiIds.forSubmitDoc(req, PrepUiIds.PROPOSAL_REOPEN_BUTTON);
+        return run(req, bidCaseId, PrepSubmitService.EV_REOPEN_SUBMIT, PrepSubmitService.REOPEN_TASK, null, ui, true,
+                me -> approvals.submitProposalReopen(bidCaseId, body, actor, ui));
+    }
+
     /** 기관 제출일 적기(12-07) — 팀장 확인 뒤, 활성 담당 영업. 본문 {submitted_on, base_rev}. 감사·이력에 날짜 값을 싣지 않는다. */
     @PutMapping("/bidcases/{bidCaseId}/prep/proposal-submit/submitted-on")
     public Map<String, Object> proposalSubmittedOn(@PathVariable String bidCaseId, @RequestBody(required = false) PrepIn.SubmitDate body,
