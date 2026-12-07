@@ -11507,6 +11507,62 @@
       "next": [
         "설계 반영 → 다른 PC에서 구현"
       ]
+    },
+    {
+      "id": "Q-2026-12-07-a4-due1",
+      "askedAt": "2026-12-07",
+      "status": "open",
+      "answeredAt": "",
+      "appliedRef": "",
+      "source": "a4(수기)",
+      "summary": "대시보드: 내부 마감일은 몇 개인지(시안 docs/design/2026-12-07_제안준비현황_표재기획_시안2.html)",
+      "options": "ⓐ 건마다 하나 — 제안서 작성·구비서류·품의 세 칸이 같은 날짜(권장, 지금 1단계에서 정하는 값) / ⓑ 칸마다 따로 정함",
+      "answer": "",
+      "next": [
+        "다른 PC에서 대시보드 구현 전에 다시 묻는다(START a4 절)"
+      ]
+    },
+    {
+      "id": "Q-2026-12-07-a4-duetext",
+      "askedAt": "2026-12-07",
+      "status": "open",
+      "answeredAt": "",
+      "appliedRef": "",
+      "source": "a4(수기)",
+      "summary": "대시보드: 앞 세 칸에 내부 마감일 날짜를 적을지",
+      "options": "ⓐ 칸마다 날짜를 적음(시안 확정안) / ⓑ 색만 쓰고 날짜는 마우스를 올리면 보임",
+      "answer": "",
+      "next": [
+        "다른 PC에서 대시보드 구현 전에 다시 묻는다(START a4 절)"
+      ]
+    },
+    {
+      "id": "Q-2026-12-07-a4-auto1",
+      "askedAt": "2026-12-07",
+      "status": "open",
+      "answeredAt": "",
+      "appliedRef": "",
+      "source": "a4(수기)",
+      "summary": "대시보드: 사전준비 구간 머리의 '자동' 글자",
+      "options": "ⓐ 여기도 뺌(권장) / ⓑ 사전준비 구간은 그대로 둠",
+      "answer": "",
+      "next": [
+        "다른 PC에서 대시보드 구현 전에 다시 묻는다(START a4 절)"
+      ]
+    },
+    {
+      "id": "Q-2026-12-07-a4-late",
+      "askedAt": "2026-12-07",
+      "status": "open",
+      "answeredAt": "",
+      "appliedRef": "",
+      "source": "a4(수기)",
+      "summary": "대시보드: 지연 칸의 세기",
+      "options": "ⓐ 붉은 채움 + 흰 글자(시안) / ⓑ 옅은 붉은 바탕 + 붉은 테두리",
+      "answer": "",
+      "next": [
+        "다른 PC에서 대시보드 구현 전에 다시 묻는다(START a4 절)"
+      ]
     }
   ]
 }
