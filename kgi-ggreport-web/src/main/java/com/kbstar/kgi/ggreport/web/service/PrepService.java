@@ -154,13 +154,16 @@ public class PrepService {
     private final PrepStageMapper stages;             // 143 단계 3a — 이사회 개최 여부(079). 읽기만(T5 NOT_APPLICABLE 판정)
     private final PrepWatchSwitch watchSwitch;        // 140 C2b — 관심 기관 제안 준비(확정·시작) 스위치(기본 꺼짐)
     private final PrepStageService stageSvc;          // 143 단계 4 — 상세 응답 stages(5·6·7단계 판정·구획, 읽기만)
+    private final ProposalAccess proposalAccess;      // 150 4단계 — 상세·이력 PREP 열람 허가 판정(읽기만)
 
     public PrepService(PrepMapper mapper, BidAssignmentService assignments, BidAssignmentMapper assignMapper,
                        SysUserMapper users, ApprovalRequestMapper requests, BidCaseMapper bidCases,
                        BidCaseCommandService commands, ApprovalDeputyService deputies,
                        NotificationCommandService notes, PrepOpenApprovalSwitch openApproval, PrepAudit audit,
                        BidTargetSettings targetSettings, TargetLinkService links, BidTargetService targetSvc,
-                       OrgScope org, WatchGate watch, PrepStageMapper stages, PrepWatchSwitch watchSwitch, PrepStageService stageSvc) {
+                       OrgScope org, WatchGate watch, PrepStageMapper stages, PrepWatchSwitch watchSwitch, PrepStageService stageSvc,
+                       ProposalAccess proposalAccess) {
+        this.proposalAccess = proposalAccess;
         this.stageSvc = stageSvc;
         this.watchSwitch = watchSwitch;
         this.stages = stages;
@@ -289,18 +292,31 @@ public class PrepService {
     /** 상세(6) — 담당자·영업부장(과 CONFIRMED·CANCELLED 의 확정자·영업팀장). 그 밖은 404(건이 없는 것과 같은 응답). 읽을 때 사실 판정을 다시 맞춘다. */
     @Transactional
     public Map<String, Object> detail(SysUser me, String bidCaseId) {
-        BidPrep p = visible(me, bidCaseId);
+        Seen s = visibleOrPrepGrant(me, bidCaseId);
+        BidPrep p = s.p;
         List<BidPrepTask> tasks = mapper.selectTasks(bidCaseId);
         if (TASK_STATES.contains(p.getStateCd())) {
             tasks = syncFacts(p, tasks);
         }
-        return view(me, p, tasks);
+        Map<String, Object> out = view(me, p, tasks);
+        if (s.grant) {   // 150 4단계 — 허가로 연 상세: 읽기 전용(viewer.* 는 활성 영업 담당 기준이라 모두 false), 사번 가림
+            out.put("open_request", null);   // 지명자 사번·직위·신청 의견 — 1구간 열람 범위 밖(볼 수 없는 사람에게 null 을 주는 기존 모양과 같다)
+            scrubEmpNos(out);
+            out.put("view_basis", VIEW_GRANT_PREP);
+        }
+        return out;
     }
 
     /** 이력(16) — 상세와 같은 열람 규칙. 사유 칸은 {@link #canSeeReason} 으로 가린다(가리는 것은 응답뿐, BID_PREP_LOG 원본은 그대로). */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> history(SysUser me, String bidCaseId) {
-        visible(me, bidCaseId);
+        return historyView(me, bidCaseId).getRows();
+    }
+
+    /** 이력(16) + 허가 여부 — 판정은 여기서 한 번. 허가 경로면 actor_emp_no 를 가린다(사유는 canSeeReason 이 이미 가림). */
+    @Transactional(readOnly = true)
+    public HistoryView historyView(SysUser me, String bidCaseId) {
+        Seen s = visibleOrPrepGrant(me, bidCaseId);
         List<Map<String, Object>> out = new ArrayList<>();
         String cycleConfirmer = null;   // 바로 앞 CONFIRM 의 행위자 — 그 확정을 취소한 UNCONFIRM 의 당사자(LOG_ID 오름차순이라 먼저 잡힌다)
         String formConfirmer = null;    // 바로 앞 FORM_CONFIRM 의 행위자 — 그 양식 확정을 취소한 FORM_UNCONFIRM 의 당사자
@@ -327,7 +343,10 @@ public class PrepService {
             m.put("logged_at", l.getLoggedAt());
             out.add(m);
         }
-        return out;
+        if (s.grant) {
+            scrubEmpNos(out);
+        }
+        return new HistoryView(out, s.grant);
     }
 
     // ── 제안 확정·취소·중단 ───────────────────────────────────────────────
@@ -1649,6 +1668,61 @@ public class PrepService {
             throw ApiException.notFound("prep not found");
         }
         return p;
+    }
+
+    /** 허가로 연 상세의 표시값(view_basis) — 컨트롤러가 감사·입찰 없음 처리에 쓴다. */
+    public static final String VIEW_GRANT_PREP = "PROPOSAL_GRANT_PREP";
+
+    /** 150 4단계 열람 판정 결과 — 건 + 허가로만 통과했는가(한 번만 판정). */
+    private static final class Seen {
+        final BidPrep p;
+        final boolean grant;
+        Seen(BidPrep p, boolean grant) { this.p = p; this.grant = grant; }
+    }
+
+    /** 상세·이력만: canSee ∨ 제안서 담당자의 1구간(PREP) 열람 허가. 대본 Word·입찰 없음(requireVisible)·대시보드(boardCanSee)는 canSee 그대로. 없거나 못 보면 404. */
+    private Seen visibleOrPrepGrant(SysUser me, String bidCaseId) {
+        BidPrep p = bidCaseId == null || bidCaseId.isEmpty() || bidCaseId.length() > 64 ? null : mapper.selectPrep(bidCaseId);
+        if (p != null) {
+            if (canSee(me, p)) {
+                return new Seen(p, false);
+            }
+            if (proposalAccess.viewGrant(me, p, ProposalAccess.SEC_PREP)) {
+                return new Seen(p, true);
+            }
+        }
+        throw ApiException.notFound("prep not found");
+    }
+
+    /**
+     * 허가 열람 응답의 사번 가리기(security 12-07 B-1) — 키가 emp_no 이거나 _emp_no 로 끝나면 값만 null(키 유지, 이름은 둔다). 안쪽 Map·List 까지 내려간다.
+     * 키 이름 규칙이라 새 칸이 생겨도 따라간다. ⚠️ 사번은 X-Emp-No 자기신고 식별자이기도 하다 — 노출 최소화 목적.
+     */
+    @SuppressWarnings("unchecked")
+    static void scrubEmpNos(Object node) {
+        if (node instanceof Map) {
+            for (Map.Entry<String, Object> e : ((Map<String, Object>) node).entrySet()) {
+                String k = e.getKey();
+                if ("emp_no".equals(k) || (k != null && k.endsWith("_emp_no"))) {
+                    e.setValue(null);
+                } else {
+                    scrubEmpNos(e.getValue());
+                }
+            }
+        } else if (node instanceof List) {
+            for (Object o : (List<Object>) node) {
+                scrubEmpNos(o);
+            }
+        }
+    }
+
+    /** 이력 + 허가 여부(한 호출에서 판정 — security B-2). */
+    public static final class HistoryView {
+        private final List<Map<String, Object>> rows;
+        private final boolean grant;
+        HistoryView(List<Map<String, Object>> rows, boolean grant) { this.rows = rows; this.grant = grant; }
+        public List<Map<String, Object>> getRows() { return rows; }
+        public boolean isGrant() { return grant; }
     }
 
     private boolean canSee(SysUser me, BidPrep p) {

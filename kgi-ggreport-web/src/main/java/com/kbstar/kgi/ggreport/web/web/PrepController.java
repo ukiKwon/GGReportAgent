@@ -306,13 +306,25 @@ public class PrepController {
         return run(req, bidCaseId, "ASSIGNEE_CHANGE", null, null, ui, true, me -> prep.changeAssignees(me, actor, bidCaseId, body, ui));
     }
 
-    /** 상세(6) — PrepView + nobid_notice(입찰 없음 알림, 048). 비담당은 404. 접근 이력 DETAIL 끝에 nobid=Y|N|-(읽기 실패) 만 붙인다. */
+    static final String GRANT_TASK = "VIEW_GRANT_PREP";
+
+    /** 상세(6) — PrepView + nobid_notice(입찰 없음 알림, 048). 비담당은 404. 접근 이력 DETAIL 끝에 nobid=Y|N|-(읽기 실패) 만 붙인다. 허가 열람(150 4단계)은 nobid=G·via=grant, 감사 TASK_CD=VIEW_GRANT_PREP. */
     @GetMapping("/bidcases/{bidCaseId}/prep")
     public Map<String, Object> detail(@PathVariable String bidCaseId, HttpServletRequest req) {
-        Map<String, Object> out = run(req, bidCaseId, "VIEW", null,
-                me -> withSubmitDocs(bidCaseId, withNobid(me, bidCaseId, prep.detail(me, bidCaseId))));
+        final String[] grant = {null};
+        Map<String, Object> out = run(req, bidCaseId, "VIEW", null, null, PrepUiIds.of(req), false, () -> grant[0], me -> {
+            Map<String, Object> d = prep.detail(me, bidCaseId);
+            if (PrepService.VIEW_GRANT_PREP.equals(d.get("view_basis"))) {   // 150 4단계 허가 열람 — 입찰 없음 알림은 닫힘(nobid.view 가 requireVisible 로 404 를 던진다)
+                grant[0] = GRANT_TASK;
+                Map<String, Object> c = new LinkedHashMap<String, Object>(d);
+                c.put("nobid_notice", null);
+                return withSubmitDocs(bidCaseId, c);   // 숫자 3개만(사번·이름 없음)
+            }
+            return withSubmitDocs(bidCaseId, withNobid(me, bidCaseId, d));
+        });
         Object n = out.get("nobid_notice");
-        String flag = n instanceof Map ? (Boolean.TRUE.equals(((Map<?, ?>) n).get("applicable")) ? "Y" : "N") : "-";
+        String flag = grant[0] != null ? "G"   // 허가 경로 — '-'(읽기 실패)와 구분
+                : n instanceof Map ? (Boolean.TRUE.equals(((Map<?, ?>) n).get("applicable")) ? "Y" : "N") : "-";
         req.setAttribute(AccessLogInterceptor.DETAIL, req.getAttribute(AccessLogInterceptor.DETAIL) + " nobid=" + flag);
         return out;
     }
@@ -351,7 +363,14 @@ public class PrepController {
     /** 이력(16). */
     @GetMapping("/bidcases/{bidCaseId}/prep/history")
     public List<Map<String, Object>> history(@PathVariable String bidCaseId, HttpServletRequest req) {
-        return run(req, bidCaseId, "HISTORY", null, me -> prep.history(me, bidCaseId));
+        final String[] grant = {null};
+        return run(req, bidCaseId, "HISTORY", null, null, PrepUiIds.of(req), false, () -> grant[0], me -> {
+            PrepService.HistoryView h = prep.historyView(me, bidCaseId);   // 판정·가리기·감사 표시가 한 호출의 같은 결과(security B-2)
+            if (h.isGrant()) {
+                grant[0] = GRANT_TASK;
+            }
+            return h.getRows();
+        });
     }
 
     /**
@@ -700,6 +719,12 @@ public class PrepController {
      */
     private <T> T run(HttpServletRequest req, String bid, String action, String taskCd, Long attachId,
                       BoardUiIds.Ui ui, boolean okInService, Function<SysUser, T> fn) {
+        return run(req, bid, action, taskCd, attachId, ui, okInService, null, fn);
+    }
+
+    /** okTask — 성공 줄의 TASK_CD 를 fn 실행 뒤에 정한다(150 4단계 허가 열람 VIEW_GRANT_PREP). null 이거나 값이 null 이면 taskCd 그대로. */
+    private <T> T run(HttpServletRequest req, String bid, String action, String taskCd, Long attachId,
+                      BoardUiIds.Ui ui, boolean okInService, Supplier<String> okTask, Function<SysUser, T> fn) {
         Actor actor = Actor.of(req);
         String auditBid = caseKey(bid);   // 경로 원문이 형식 밖이면 NONE — 감사 칸에 자유 문구를 넣지 않는다(security 11-15)
         SysUser me;
@@ -740,13 +765,15 @@ public class PrepController {
         }
         if (!okInService) {
             try {
-                audit.record(bid, action, "OK", before, taskCd, aid, actor, ui);
+                String ot = okTask == null ? null : okTask.get();
+                audit.record(bid, action, "OK", before, ot != null ? ot : taskCd, aid, actor, ui);
             } catch (RuntimeException e) {
                 logSuccessAuditFailure(action, bid, e);
                 throw e;
             }
         }
-        req.setAttribute(AccessLogInterceptor.DETAIL, "prep case=" + bid + " state=" + before + " code=" + action);
+        boolean viaGrant = okTask != null && okTask.get() != null;
+        req.setAttribute(AccessLogInterceptor.DETAIL, "prep case=" + bid + " state=" + before + " code=" + action + (viaGrant ? " via=grant" : ""));
         return out;
     }
 

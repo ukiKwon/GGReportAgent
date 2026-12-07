@@ -90,4 +90,35 @@ public class PrepServiceRulesTest {
         assertNull(idx.get("CASE-C"));
         assertEquals(0, PrepService.targetIndex(Collections.<BidTarget>emptyList()).size());
     }
+
+    /** 150 4단계 — 허가 열람 응답의 사번 가리기: emp_no·*_emp_no 키만 값 null(키 유지), 이름·검증 표시는 그대로. 중첩 Map·List 까지. */
+    @Test
+    public void scrubEmpNos_단위() {
+        Map<String, Object> person = new java.util.LinkedHashMap<String, Object>();
+        person.put("emp_no", "1000001");
+        person.put("name", "가상인");
+        person.put("position", "과장");
+        Map<String, Object> done = new java.util.LinkedHashMap<String, Object>();
+        done.put("done_by", person);
+        done.put("requester_emp_no", "1000002");
+        java.util.List<Object> list = new java.util.ArrayList<Object>();
+        list.add(done);
+        Map<String, Object> root = new java.util.LinkedHashMap<String, Object>();
+        root.put("tasks", list);
+        root.put("x_emp_no", "1000003");
+        root.put("emp_verified", Boolean.TRUE);
+        root.put("name", "그대로");
+        PrepService.scrubEmpNos(root);
+        assertEquals(true, root.containsKey("x_emp_no"));
+        assertNull(root.get("x_emp_no"));
+        assertEquals(Boolean.TRUE, root.get("emp_verified"));
+        assertEquals("그대로", root.get("name"));
+        assertEquals(true, person.containsKey("emp_no"));
+        assertNull(person.get("emp_no"));
+        assertEquals("가상인", person.get("name"));
+        assertEquals("과장", person.get("position"));
+        assertNull(done.get("requester_emp_no"));
+        PrepService.scrubEmpNos(null);   // 널·문자열은 무시
+        PrepService.scrubEmpNos("1000001");
+    }
 }
