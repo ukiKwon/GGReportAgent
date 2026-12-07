@@ -524,5 +524,93 @@ public class PrepProposalSubmitApiTest {
         assertEquals(body(rej), 200, status(rej));
     }
 
+    // ── 148 S2 제안 준비 현황 재료(proposal_prep) ───────────────────
+
+    private JsonNode boardRow(String emp) throws Exception {
+        MvcResult r = mockMvc.perform(get("/prep-board?scope=mine").header("X-Emp-No", emp)).andReturn();
+        assertEquals(body(r), 200, status(r));
+        JsonNode b = json(r);
+        assertEquals(3, b.path("due_soon_days").asInt());
+        for (JsonNode row : b.path("rows")) {
+            if (bid.equals(row.path("bid_case_id").asText())) { return row; }
+        }
+        throw new AssertionError("현황 표에 건이 없다");
+    }
+
+    private String day(int plusDays) { return LocalDate.parse(Times.todayKst()).plusDays(plusDays).toString(); }
+
+    /** 작성 중이지만 완료된 칸은 하나도 없는 상태(디자이너 최종완료·서류·품의 없음). */
+    private void writingOnly() throws Exception {
+        jdbc.update("UPDATE BID_PREP SET STATE_CD = 'WRITING' WHERE BID_CASE_ID = ?", bid);
+        flushCache();
+    }
+
+    private void assertThreeStates(JsonNode pp, String want) {
+        assertEquals(want, pp.path("proposal").path("state").asText());
+        assertEquals(want, pp.path("docs").path("state").asText());
+        assertEquals(want, pp.path("appr").path("state").asText());
+    }
+
+    @Test
+    public void S2_A1_현황_표_재료는_내부_마감_세_칸_완료_행사_날짜를_싣고_기존_칸은_그대로다() throws Exception {
+        ready();
+        plan("BOARD", "TARGET", "2026-12-10");
+        JsonNode row = boardRow(SALES);
+        JsonNode pp = row.path("proposal_prep");
+        assertTrue(pp.path("known").asBoolean());
+        assertEquals(DUE, pp.path("due_internal").asText());
+        assertFalse(pp.path("due_internal_tbd").asBoolean());
+        assertTrue(pp.path("proposal").path("done").asBoolean());
+        assertEquals("DONE", pp.path("proposal").path("state").asText());
+        assertEquals(2, pp.path("docs").path("total").asInt());
+        assertTrue(pp.path("docs").path("done").asBoolean());
+        assertTrue(pp.path("appr").path("done").asBoolean());
+        assertEquals("NONE", pp.path("submit").path("status").asText());
+        assertEquals("2026-12-10", pp.path("events").path("board").asText());
+        assertTrue(pp.path("events").path("fin_committee").isNull());
+        assertEquals("DONE", row.path("cells").path("PROPOSAL").path("mark_cd").asText());
+        assertEquals("AUTO", row.path("cells").path("PROPOSAL").path("source").asText());
+    }
+
+    @Test
+    public void S2_A3_내부_마감이_어제면_미완료_세_칸이_모두_OVERDUE이고_날짜는_하나다() throws Exception {
+        writingOnly();
+        jdbc.update("INSERT INTO BID_PREP_PLAN (BID_CASE_ID, STEP_CD, REV_NO, KIND_CD, PLAN_DATE, PREV_PLAN_DATE, ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED,"
+                        + " SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT, DATE_TBD_YN) VALUES (?,?,?,?,?,NULL,?,?,0,?,?,0,?,0)",
+                bid, "PROPOSAL", 1, "TARGET", day(-1), SALES, "김영업", "prep_detail", "plan_set", "2026-12-05T00:00:00+09:00");
+        JsonNode pp = boardRow(SALES).path("proposal_prep");
+        assertEquals(day(-1), pp.path("due_internal").asText());
+        assertThreeStates(pp, "OVERDUE");
+    }
+
+    @Test
+    public void S2_A4_내부_마감이_오늘_3일_뒤면_세_칸이_DUE_SOON이다() throws Exception {
+        writingOnly();
+        jdbc.update("INSERT INTO BID_PREP_PLAN (BID_CASE_ID, STEP_CD, REV_NO, KIND_CD, PLAN_DATE, PREV_PLAN_DATE, ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED,"
+                        + " SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT, DATE_TBD_YN) VALUES (?,?,?,?,?,NULL,?,?,0,?,?,0,?,0)",
+                bid, "PROPOSAL", 1, "TARGET", day(3), SALES, "김영업", "prep_detail", "plan_set", "2026-12-05T00:00:00+09:00");
+        assertThreeStates(boardRow(SALES).path("proposal_prep"), "DUE_SOON");
+    }
+
+    @Test
+    public void S2_A5_내부_마감을_미정으로_저장한_건은_날짜_null_tbd_true_PROGRESS다() throws Exception {
+        writingOnly();
+        jdbc.update("INSERT INTO BID_PREP_PLAN (BID_CASE_ID, STEP_CD, REV_NO, KIND_CD, PLAN_DATE, PREV_PLAN_DATE, ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED,"
+                        + " SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT, DATE_TBD_YN) VALUES (?,?,?,?,NULL,NULL,?,?,0,?,?,0,?,1)",
+                bid, "PROPOSAL", 1, "TARGET", SALES, "김영업", "prep_detail", "plan_set", "2026-12-05T00:00:00+09:00");
+        JsonNode pp = boardRow(SALES).path("proposal_prep");
+        assertTrue(pp.path("due_internal").isNull());
+        assertTrue(pp.path("due_internal_tbd").asBoolean());
+        assertThreeStates(pp, "PROGRESS");
+    }
+
+    @Test
+    public void S2_A9_영업부서가_아니면_목록이_403이고_새_키가_새지_않는다() throws Exception {
+        MvcResult r = mockMvc.perform(get("/prep-board?scope=mine").header("X-Emp-No", IT)).andReturn();
+        assertEquals(403, status(r));
+        assertFalse(body(r).contains("proposal_prep"));
+        assertFalse(body(r).contains("due_soon_days"));
+    }
+
     // 담당 해제 자동 취소와 동시 상신의 경합(FOR UPDATE 잠금 읽기)은 단일 트랜잭션 MockMvc 시험으로 두 스레드를 만들 수 없어 생략 — 보고서 참조.
 }

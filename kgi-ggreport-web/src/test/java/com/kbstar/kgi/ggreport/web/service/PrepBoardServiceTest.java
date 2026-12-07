@@ -1,12 +1,16 @@
 package com.kbstar.kgi.ggreport.web.service;
 
 import com.kbstar.kgi.ggreport.web.domain.BidPrep;
+import com.kbstar.kgi.ggreport.web.domain.EventSched;
 import com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck;
+import com.kbstar.kgi.ggreport.web.domain.PrepDocCount;
+import com.kbstar.kgi.ggreport.web.domain.PrepPlanDate;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.dto.PrepBoardIn;
 import com.kbstar.kgi.ggreport.web.mapper.ExtCheckMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepBoardMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
+import com.kbstar.kgi.ggreport.web.mapper.PrepPlanMapper;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
 import com.kbstar.kgi.ggreport.web.support.PrepBoardUiIds;
 import com.kbstar.kgi.ggreport.web.web.Actor;
@@ -15,11 +19,13 @@ import org.junit.Before;
 import org.junit.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
+import org.springframework.dao.DataRetrievalFailureException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -30,6 +36,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
@@ -52,6 +59,9 @@ public class PrepBoardServiceTest {
     private PrepAudit audit;
     private PrepBoardService svc;
     private TargetLinkService links;
+    private PrepPlanMapper plans;
+    private PrepService prepSvc;
+    private EventSchedReader events;
     private SysUser me;
     private BoardUiIds.Ui ui;
 
@@ -62,9 +72,12 @@ public class PrepBoardServiceTest {
         assignments = mock(BidAssignmentService.class);
         audit = mock(PrepAudit.class);
         links = mock(TargetLinkService.class);
-        svc = new PrepBoardService(preps, mapper, mock(PrepService.class), assignments,
+        plans = mock(PrepPlanMapper.class);
+        prepSvc = mock(PrepService.class);
+        events = mock(EventSchedReader.class);
+        svc = new PrepBoardService(preps, mapper, prepSvc, assignments,
                 mock(NoticeRoundService.class), audit, mock(ExtCheckMapper.class), mock(com.kbstar.kgi.ggreport.web.mapper.PrepDocMapper.class), links, mock(PrepStageService.class),
-                mock(PrepSubmitService.class));
+                mock(PrepSubmitService.class), plans, events);
         me = new SysUser();
         me.setEmpNo("3361829");
         me.setName("윤서준");
@@ -527,5 +540,342 @@ public class PrepBoardServiceTest {
         assertNull(PrepBoardService.scopeTag("x"));
         assertNull(PrepBoardService.scopeTag(null));
         assertEquals("SCOPE_TEAM", PrepBoardService.scopeTag("team"));
+    }
+
+    // ── 148 S2 제안 준비 현황 재료(proposal_prep) — today=2026-12-08, soon=3 ──────────────────
+    private static final String TODAY = "2026-12-08";
+
+    private static String cs(boolean done, boolean active, String due, int soon) {
+        return PrepBoardService.cellState(done, active, due, TODAY, soon);
+    }
+
+    @Test
+    public void S2_U1_U10_칸_상태_계산() {
+        assertEquals("DONE", cs(true, true, "2020-01-01", 3));            // U1 완료가 우선
+        assertEquals("NONE", cs(false, false, "2026-12-01", 3));          // U2 시작 전은 지연 아님
+        assertEquals("PROGRESS", cs(false, true, null, 3));               // U3
+        assertEquals("OVERDUE", cs(false, true, "2026-12-07", 3));        // U4
+        assertEquals("DUE_SOON", cs(false, true, "2026-12-08", 3));       // U5 당일
+        assertEquals("DUE_SOON", cs(false, true, "2026-12-11", 3));       // U6 정확히 3일 뒤
+        assertEquals("PROGRESS", cs(false, true, "2026-12-12", 3));       // U7
+        assertEquals("PROGRESS", cs(false, true, "2026-13-45", 3));       // U8 파싱 실패
+        assertEquals("PROGRESS", cs(false, true, "2026-12-09", 0));       // U9
+        assertEquals("DUE_SOON", cs(false, true, "2026-12-08", 0));       // U10
+    }
+
+    private static BidPrep prepOf(String state) {
+        BidPrep p = new BidPrep();
+        p.setBidCaseId(BID);
+        p.setStateCd(state);
+        return p;
+    }
+
+    private static PrepPlanDate planRow(String step, String date, int tbd) {
+        PrepPlanDate d = new PrepPlanDate();
+        d.setBidCaseId(BID);
+        d.setStepCd(step);
+        d.setPlanDate(date);
+        d.setDateTbdYn(tbd);
+        return d;
+    }
+
+    private static Map<String, PrepPlanDate> planOf(PrepPlanDate... rows) {
+        Map<String, PrepPlanDate> m = new HashMap<String, PrepPlanDate>();
+        for (PrepPlanDate d : rows) { m.put(d.getBidCaseId() + "|" + d.getStepCd(), d); }
+        return m;
+    }
+
+    private static PrepDocCount docCount(int total, int ready) {
+        PrepDocCount c = new PrepDocCount();
+        c.setBidCaseId(BID);
+        c.setReqTotal(total);
+        c.setReqReady(ready);
+        return c;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> sub(Map<String, Object> pp, String key) {
+        return (Map<String, Object>) pp.get(key);
+    }
+
+    private static Map<String, Object> pp(String state, Map<String, PrepBoardCheck> ck, boolean reopen, Map<String, PrepDocCount> docCounts,
+                                          Map<String, PrepPlanDate> planOf, Map<String, EventSched> ev, boolean canView, boolean known) {
+        return PrepBoardService.proposalPrep(prepOf(state), ck, false, reopen, null, false, docCounts,
+                Collections.<String, Integer>emptyMap(), planOf, ev, canView, known, TODAY, 3);
+    }
+
+    @Test
+    public void S2_U11_U12_내부_마감_없음과_미정() {
+        Map<String, PrepBoardCheck> none = Collections.<String, PrepBoardCheck>emptyMap();
+        Map<String, Object> a = pp("WRITING", none, false, Collections.<String, PrepDocCount>emptyMap(),
+                Collections.<String, PrepPlanDate>emptyMap(), Collections.<String, EventSched>emptyMap(), true, true);
+        assertNull(a.get("due_internal"));                                // U11
+        assertEquals(Boolean.FALSE, a.get("due_internal_tbd"));
+        Map<String, Object> b = pp("WRITING", none, false, Collections.<String, PrepDocCount>emptyMap(),
+                planOf(planRow("PROPOSAL", null, 1)), Collections.<String, EventSched>emptyMap(), true, true);
+        assertNull(b.get("due_internal"));                                // U12
+        assertEquals(Boolean.TRUE, b.get("due_internal_tbd"));
+        assertEquals("PROGRESS", sub(b, "proposal").get("state"));        // 미정이면 임박·지연 없음
+    }
+
+    @Test
+    public void S2_U13_U15_구비서류_완료_판정() {
+        Map<String, PrepBoardCheck> none = Collections.<String, PrepBoardCheck>emptyMap();
+        Map<String, PrepPlanDate> noPlan = Collections.<String, PrepPlanDate>emptyMap();
+        Map<String, EventSched> noEv = Collections.<String, EventSched>emptyMap();
+        Map<String, Object> a = pp("WRITING", none, false, null, noPlan, noEv, true, true);   // U13 읽기 실패
+        assertNull(sub(a, "docs").get("ready"));
+        assertNull(sub(a, "docs").get("total"));
+        assertEquals(Boolean.FALSE, sub(a, "docs").get("done"));
+        Map<String, PrepDocCount> zero = new HashMap<String, PrepDocCount>();
+        zero.put(BID, docCount(0, 0));
+        assertEquals(Boolean.FALSE, sub(pp("WRITING", none, false, zero, noPlan, noEv, true, true), "docs").get("done"));   // U14
+        Map<String, PrepDocCount> full = new HashMap<String, PrepDocCount>();
+        full.put(BID, docCount(2, 2));
+        assertEquals(Boolean.TRUE, sub(pp("WRITING", none, false, full, noPlan, noEv, true, true), "docs").get("done"));   // U15
+    }
+
+    @Test
+    public void S2_U16_확정_취소_대기는_제출_상태_REOPEN_PENDING이고_칸_상태는_DONE() {
+        PrepBoardCheck c = new PrepBoardCheck();
+        c.setBidCaseId(BID);
+        c.setColCd(PrepSubmitLedger.COL);
+        c.setMarkCd("DONE");
+        c.setMarkDate("2026-12-08");
+        Map<String, PrepBoardCheck> ck = new HashMap<String, PrepBoardCheck>();
+        ck.put(PrepSubmitLedger.COL, c);
+        Map<String, Object> out = pp("WRITING", ck, true, Collections.<String, PrepDocCount>emptyMap(),
+                Collections.<String, PrepPlanDate>emptyMap(), Collections.<String, EventSched>emptyMap(), true, true);
+        assertEquals("REOPEN_PENDING", sub(out, "submit").get("status"));
+        assertEquals("DONE", sub(out, "submit").get("state"));
+        assertEquals(Boolean.TRUE, sub(out, "submit").get("reopen_pending"));
+        assertEquals("2026-12-08", sub(out, "submit").get("approved_on"));
+        assertEquals("DONE", c.getMarkCd());                              // 입력을 건드리지 않는다
+    }
+
+    @Test
+    public void S2_U17_상세를_못_여는_줄은_PT_시각_장소만_가린다() {
+        EventSched e = new EventSched();
+        e.setBidCaseId(BID);
+        e.setEventCd("PT");
+        e.setStartTime("14:00");
+        e.setPlace("본점 회의실");
+        Map<String, EventSched> ev = new HashMap<String, EventSched>();
+        ev.put(BID + "|PT", e);
+        Map<String, PrepPlanDate> plan = planOf(planRow("PT", "2026-12-20", 0));
+        Map<String, PrepBoardCheck> none = Collections.<String, PrepBoardCheck>emptyMap();
+        Map<String, Object> hidden = pp("WRITING", none, false, Collections.<String, PrepDocCount>emptyMap(), plan, ev, false, true);
+        assertNull(sub(hidden, "pt").get("time"));
+        assertNull(sub(hidden, "pt").get("place"));
+        assertEquals("2026-12-20", sub(hidden, "pt").get("date"));
+        Map<String, Object> shown = pp("WRITING", none, false, Collections.<String, PrepDocCount>emptyMap(), plan, ev, true, true);
+        assertEquals("14:00", sub(shown, "pt").get("time"));
+        assertEquals("본점 회의실", sub(shown, "pt").get("place"));
+    }
+
+    @Test
+    public void S2_U18_일정_읽기_실패면_known_false이고_품의_건수_읽기_실패면_count_null() {
+        Map<String, Object> out = pp("WRITING", Collections.<String, PrepBoardCheck>emptyMap(), false, null,
+                Collections.<String, PrepPlanDate>emptyMap(), Collections.<String, EventSched>emptyMap(), true, false);
+        assertEquals(Boolean.FALSE, out.get("known"));
+        assertEquals(Integer.valueOf(0), sub(out, "appr").get("count"));   // known 과 무관 — 건수는 품의 질의 성공 여부만 따른다
+        Map<String, Object> noCnt = PrepBoardService.proposalPrep(prepOf("WRITING"), Collections.<String, PrepBoardCheck>emptyMap(), false, false,
+                null, false, Collections.<String, PrepDocCount>emptyMap(), null,
+                Collections.<String, PrepPlanDate>emptyMap(), Collections.<String, EventSched>emptyMap(), true, true, TODAY, 3);
+        assertEquals(Boolean.TRUE, noCnt.get("known"));
+        assertNull(sub(noCnt, "appr").get("count"));
+        assertEquals("PROGRESS", sub(noCnt, "appr").get("state"));
+    }
+
+    private static PrepBoardCheck check(String col, String mark, String date) {
+        PrepBoardCheck c = new PrepBoardCheck();
+        c.setBidCaseId(BID);
+        c.setColCd(col);
+        c.setMarkCd(mark);
+        c.setMarkDate(date);
+        return c;
+    }
+
+    private static Map<String, Object> ppFull(String state, Map<String, PrepBoardCheck> ck, boolean pending, Map<String, PrepDocCount> docCounts,
+                                              Map<String, Integer> apprCnt, Map<String, PrepPlanDate> planOf, boolean canView) {
+        return PrepBoardService.proposalPrep(prepOf(state), ck, pending, false, "2026-12-01", false, docCounts, apprCnt, planOf,
+                Collections.<String, EventSched>emptyMap(), canView, true, TODAY, 3);
+    }
+
+    @Test
+    public void S2_F1_서류_숫자를_못_읽으면_docs_state는_PROGRESS이고_숫자는_null() {
+        Map<String, PrepBoardCheck> none = Collections.<String, PrepBoardCheck>emptyMap();
+        Map<String, PrepPlanDate> late = planOf(planRow("PROPOSAL", "2026-12-01", 0));   // 내부 마감 지남
+        Map<String, Object> out = ppFull("WRITING", none, false, null, Collections.<String, Integer>emptyMap(), late, true);
+        assertEquals("PROGRESS", sub(out, "docs").get("state"));         // 모름 = 칠하지 않음(OVERDUE 아님)
+        assertNull(sub(out, "docs").get("ready"));
+        assertNull(sub(out, "docs").get("total"));
+        assertEquals("OVERDUE", sub(out, "proposal").get("state"));      // 다른 칸은 그대로
+    }
+
+    @Test
+    public void S2_F2_결과가_난_건과_시작_전은_지연이_칠해지지_않는다() {
+        Map<String, PrepPlanDate> late = planOf(planRow("PROPOSAL", "2026-12-01", 0));
+        Map<String, PrepDocCount> docs = Collections.<String, PrepDocCount>emptyMap();
+        Map<String, Integer> cnt = Collections.<String, Integer>emptyMap();
+        Map<String, PrepBoardCheck> lost = new HashMap<String, PrepBoardCheck>();
+        lost.put("RESULT", check("RESULT", "LOST", "2026-12-05"));
+        Map<String, Object> a = ppFull("WRITING", lost, false, docs, cnt, late, true);
+        assertEquals("NONE", sub(a, "proposal").get("state"));
+        assertEquals("NONE", sub(a, "docs").get("state"));
+        assertEquals("NONE", sub(a, "appr").get("state"));
+        assertEquals("NONE", sub(a, "submit").get("state"));
+        Map<String, PrepBoardCheck> contracted = new HashMap<String, PrepBoardCheck>();
+        contracted.put("CEREMONY", check("CEREMONY", "DONE", "2026-12-05"));
+        assertEquals("NONE", sub(ppFull("WRITING", contracted, false, docs, cnt, late, true), "docs").get("state"));
+        // active=false 경로(시작 전·취소) — 지연 없음
+        Map<String, PrepBoardCheck> none = Collections.<String, PrepBoardCheck>emptyMap();
+        Map<String, Object> pre = ppFull("CONFIRMED", none, false, docs, cnt, late, true);
+        assertEquals("NONE", sub(pre, "proposal").get("state"));
+        assertEquals("NONE", sub(pre, "docs").get("state"));
+        assertEquals("NONE", sub(pre, "appr").get("state"));
+        assertEquals("NONE", sub(pre, "submit").get("state"));
+        assertEquals(Boolean.FALSE, sub(pre, "proposal").get("started"));
+    }
+
+    @Test
+    public void S2_F3_제출_칸_상태는_내부_마감_기준이다() {
+        Map<String, PrepDocCount> docs = Collections.<String, PrepDocCount>emptyMap();
+        Map<String, Integer> cnt = Collections.<String, Integer>emptyMap();
+        Map<String, PrepBoardCheck> none = Collections.<String, PrepBoardCheck>emptyMap();
+        Map<String, PrepBoardCheck> inProg = new HashMap<String, PrepBoardCheck>();
+        inProg.put(PrepSubmitLedger.COL, check(PrepSubmitLedger.COL, "NONE", null));
+        // 결재 중(PENDING) + 내부 마감 어제 → OVERDUE (기관 마감은 2026-12-01 로 지났어도 기준 아님)
+        Map<String, Object> over = ppFull("WRITING", inProg, true, docs, cnt, planOf(planRow("PROPOSAL", "2026-12-07", 0)), true);
+        assertEquals("PENDING", sub(over, "submit").get("status"));
+        assertEquals("OVERDUE", sub(over, "submit").get("state"));
+        assertEquals("2026-12-01", sub(over, "submit").get("due_notice"));   // 정보로는 계속 싣는다
+        // 내부 마감 3일 뒤 → DUE_SOON
+        assertEquals("DUE_SOON", sub(ppFull("WRITING", inProg, true, docs, cnt, planOf(planRow("PROPOSAL", "2026-12-11", 0)), true), "submit").get("state"));
+        // 미제출 + 내부 마감 없음 → PROGRESS (기관 마감이 지났어도 칠하지 않음)
+        assertEquals("PROGRESS", sub(ppFull("WRITING", none, false, docs, cnt, Collections.<String, PrepPlanDate>emptyMap(), true), "submit").get("state"));
+    }
+
+    @Test
+    public void S2_P3_제출_완료_줄은_제출일과_승인일을_싣고_상세를_못_여는_줄은_제출일을_비운다() {
+        Map<String, PrepBoardCheck> ck = new HashMap<String, PrepBoardCheck>();
+        ck.put(PrepSubmitLedger.COL, check(PrepSubmitLedger.COL, "DONE", "2026-12-06"));
+        ck.put(PrepSubmitLedger.DATE_COL, check(PrepSubmitLedger.DATE_COL, "DONE", "2026-12-05"));
+        Map<String, PrepDocCount> docs = Collections.<String, PrepDocCount>emptyMap();
+        Map<String, Integer> cnt = new HashMap<String, Integer>();
+        cnt.put(BID, Integer.valueOf(2));
+        Map<String, PrepPlanDate> plan = planOf(planRow("PROPOSAL", "2026-12-20", 0), planRow("PT", "2026-12-21", 0));
+        Map<String, Object> shown = ppFull("WRITING", ck, false, docs, cnt, plan, true);
+        assertEquals("DONE", sub(shown, "submit").get("state"));
+        assertEquals("2026-12-06", sub(shown, "submit").get("approved_on"));
+        assertEquals("2026-12-05", sub(shown, "submit").get("submitted_on"));
+        assertEquals(Integer.valueOf(2), sub(shown, "appr").get("count"));
+        assertEquals("2026-12-20", shown.get("due_internal"));
+        Map<String, Object> hidden = ppFull("WRITING", ck, false, docs, cnt, plan, false);
+        assertNull(sub(hidden, "submit").get("submitted_on"));
+        assertNull(sub(hidden, "appr").get("count"));
+        assertNull(hidden.get("due_internal"));
+        assertEquals(Boolean.FALSE, hidden.get("due_internal_tbd"));
+        assertEquals("2026-12-21", sub(hidden, "pt").get("date"));         // 날짜는 유지
+        assertEquals("DONE", sub(hidden, "submit").get("state"));          // 상태는 유지
+        assertEquals("2026-12-06", sub(hidden, "submit").get("approved_on"));
+    }
+
+    // ── list() 단위 — 질의별 실패, hideNames, 상세를 못 여는 진행 줄 ──────────────────
+    private SysUser leadUser() {
+        SysUser lead = new SysUser();
+        lead.setEmpNo("3361829");
+        lead.setName("윤서준");
+        lead.setRole(BidAssignmentService.MEMBER_ROLE);
+        return lead;
+    }
+
+    private BidPrep goalPrep(String state) {
+        BidPrep p = prepOf(state);
+        p.setOriginCd("GOAL");
+        return p;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> onlyPrep(Map<String, Object> out) {
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) out.get("rows");
+        assertEquals(1, rows.size());
+        return (Map<String, Object>) rows.get(0).get("proposal_prep");
+    }
+
+    private void stubBoard(String state, boolean canView) {
+        when(preps.selectList()).thenReturn(Collections.singletonList(goalPrep(state)));
+        when(prepSvc.boardCanSee(any(SysUser.class), any(BidPrep.class))).thenReturn(canView);
+        when(plans.selectCurrentBySteps(anyList())).thenReturn(Collections.<PrepPlanDate>emptyList());
+        when(events.currentAll()).thenReturn(Collections.<String, EventSched>emptyMap());
+        when(preps.selectValidAttachCountsByTask("PROP_APPR")).thenReturn(Collections.<com.kbstar.kgi.ggreport.web.domain.PrepCaseAgg>emptyList());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void S2_A8_일정_질의가_실패해도_목록은_나오고_proposal_prep_known_false() {
+        stubBoard("WRITING", true);
+        when(plans.selectCurrentBySteps(anyList())).thenThrow(new DataRetrievalFailureException("fail"));
+        Map<String, Object> out = svc.list(leadUser(), false, "dept");
+        Map<String, Object> pr = onlyPrep(out);
+        assertNotNull(pr);
+        assertEquals(Boolean.FALSE, pr.get("known"));
+        assertEquals(Integer.valueOf(0), sub(pr, "appr").get("count"));   // 품의 질의는 살아 있다
+        assertEquals(3, out.get("due_soon_days"));
+        assertNotNull(((List<Map<String, Object>>) out.get("rows")).get(0).get("cells"));   // 다른 키는 그대로
+    }
+
+    @Test
+    public void S2_A8b_행사_질의만_실패해도_나머지는_살아_있다() {
+        stubBoard("WRITING", true);
+        when(events.currentAll()).thenThrow(new IllegalStateException("fail"));   // RuntimeException 전반을 잡는다
+        Map<String, Object> pr = onlyPrep(svc.list(leadUser(), false, "dept"));
+        assertEquals(Boolean.TRUE, pr.get("known"));
+        assertEquals(Integer.valueOf(0), sub(pr, "appr").get("count"));
+        assertNull(sub(pr, "pt").get("time"));
+    }
+
+    @Test
+    public void S2_A8c_품의_건수_질의만_실패하면_appr_count만_null이다() {
+        stubBoard("WRITING", true);
+        when(preps.selectValidAttachCountsByTask("PROP_APPR")).thenThrow(new DataRetrievalFailureException("fail"));
+        Map<String, Object> pr = onlyPrep(svc.list(leadUser(), false, "dept"));
+        assertEquals(Boolean.TRUE, pr.get("known"));
+        assertNull(sub(pr, "appr").get("count"));
+        assertEquals(Boolean.FALSE, sub(pr, "appr").get("done"));
+    }
+
+    @Test
+    public void S2_P3_이름을_가리는_줄은_proposal_prep이_통째_null이다() {
+        stubBoard("CANCELLED", false);   // 끝난 건 + 상세를 못 연다 → hideNames
+        assertNull(onlyPrep(svc.list(leadUser(), true, "dept")));
+    }
+
+    @Test
+    public void S2_P3_상세를_못_여는_진행_줄은_시각_장소_내부_마감_건수를_비우고_날짜는_남긴다() {
+        stubBoard("WRITING", false);
+        when(plans.selectCurrentBySteps(anyList())).thenReturn(java.util.Arrays.asList(
+                planRow("PT", "2026-12-20", 0), planRow("PROPOSAL", "2026-12-18", 0)));
+        EventSched e = new EventSched();
+        e.setBidCaseId(BID);
+        e.setEventCd("PT");
+        e.setStartTime("14:00");
+        e.setPlace("본점 회의실");
+        Map<String, EventSched> ev = new HashMap<String, EventSched>();
+        ev.put(BID + "|PT", e);
+        when(events.currentAll()).thenReturn(ev);
+        com.kbstar.kgi.ggreport.web.domain.PrepCaseAgg agg = new com.kbstar.kgi.ggreport.web.domain.PrepCaseAgg();
+        agg.setBidCaseId(BID);
+        agg.setCnt(3);
+        when(preps.selectValidAttachCountsByTask("PROP_APPR")).thenReturn(Collections.singletonList(agg));
+        Map<String, Object> pr = onlyPrep(svc.list(leadUser(), false, "dept"));
+        assertNotNull(pr);                                                  // 진행 줄은 통째 null 아님
+        assertNull(sub(pr, "pt").get("time"));
+        assertNull(sub(pr, "pt").get("place"));
+        assertEquals("2026-12-20", sub(pr, "pt").get("date"));
+        assertNull(pr.get("due_internal"));
+        assertNull(sub(pr, "appr").get("count"));
+        assertNull(sub(pr, "submit").get("submitted_on"));
+        assertEquals(Boolean.TRUE, sub(pr, "appr").get("done"));            // 상태는 유지
     }
 }

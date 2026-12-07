@@ -10,6 +10,8 @@ import java.util.List;
 @Mapper
 public interface PrepPlanMapper {
     List<PrepPlanDate> selectCurrentAll();
+    /** 12-08 148 S2 — 현황 표용: 목표 여부와 상관없이 지정 단계의 현재 값 전부(내부 마감·행사 날짜). */
+    List<PrepPlanDate> selectCurrentBySteps(@Param("steps") List<String> steps);
     List<PrepPlanDate> selectCurrentOf(@Param("bidCaseId") String bidCaseId);
     PrepPlanDate selectCurrentOne(@Param("bidCaseId") String bidCaseId, @Param("stepCd") String stepCd);
     List<PrepPlanDate> selectHistory(@Param("bidCaseId") String bidCaseId);

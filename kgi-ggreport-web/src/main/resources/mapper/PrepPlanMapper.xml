@@ -11,6 +11,11 @@
     SELECT <include refid="cols"/> FROM BID_PREP_PLAN p <include refid="cur"/>
      WHERE EXISTS (SELECT 1 FROM BID_PREP g WHERE g.BID_CASE_ID = p.BID_CASE_ID AND g.ORIGIN_CD = 'GOAL')
   </select>
+  <!-- 148 S2 — 위 selectCurrentAll 은 목표(GOAL) 건만이라 현황 표에 쓰면 그 밖의 건 날짜가 빈다. 단계 목록만 거르고 건은 거르지 않는다. 현황판 행은 호출자가 GOAL 로 거른다. 관심 건 일정을 WatchGate 없이 다른 곳에서 재사용 금지. -->
+  <select id="selectCurrentBySteps" resultType="PrepPlanDate" flushCache="true">
+    SELECT <include refid="cols"/> FROM BID_PREP_PLAN p <include refid="cur"/>
+     WHERE p.STEP_CD IN <foreach collection="steps" item="s" open="(" separator="," close=")">#{s}</foreach>
+  </select>
   <!-- 140 C2 F4 — 위 selectCurrentAll 은 전체 목표일(129 '오늘 할 일'·팀장 진행률)용이라 목표(GOAL) 건만. 관심 건은 selectCurrentOf 로 본인·담당만 -->
   <select id="selectCurrentOf" resultType="PrepPlanDate" flushCache="true">
     SELECT <include refid="cols"/> FROM BID_PREP_PLAN p <include refid="cur"/> WHERE p.BID_CASE_ID = #{bidCaseId}

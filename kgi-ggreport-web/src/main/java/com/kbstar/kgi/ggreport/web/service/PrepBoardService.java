@@ -4,17 +4,21 @@ import com.kbstar.kgi.ggreport.web.domain.BankContractCode;
 import com.kbstar.kgi.ggreport.web.domain.BidPrep;
 import com.kbstar.kgi.ggreport.web.domain.BidTarget;
 import com.kbstar.kgi.ggreport.web.domain.BidPrepTask;
+import com.kbstar.kgi.ggreport.web.domain.EventSched;
 import com.kbstar.kgi.ggreport.web.domain.ExtCheck;
 import com.kbstar.kgi.ggreport.web.domain.PrepBoardBank;
 import com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck;
 import com.kbstar.kgi.ggreport.web.domain.PrepBoardRef;
+import com.kbstar.kgi.ggreport.web.domain.PrepCaseAgg;
 import com.kbstar.kgi.ggreport.web.domain.PrepDocCount;
+import com.kbstar.kgi.ggreport.web.domain.PrepPlanDate;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.dto.PrepBoardIn;
 import com.kbstar.kgi.ggreport.web.mapper.ExtCheckMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepBoardMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepDocMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
+import com.kbstar.kgi.ggreport.web.mapper.PrepPlanMapper;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
 import com.kbstar.kgi.ggreport.web.support.Teams;
 import com.kbstar.kgi.ggreport.web.support.Times;
@@ -23,6 +27,7 @@ import com.kbstar.kgi.ggreport.web.web.ApiException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -119,14 +124,24 @@ public class PrepBoardService {
     private final TargetLinkService links;   // NEXT 125 S3b C1 — 목표 건 연결 조회(결과 되돌리기 판정)
     private final PrepStageService stageSvc; // NEXT 145 3b — 금리 승인 칸(계산 칸) 일괄 읽기
     private final PrepSubmitService submits; // 12-07 — 제안서 제출 칸 = [제출] 팀장 확인 결과(결재 중 판정)
+    private final PrepPlanMapper plans;      // 12-08 S2 — 내부 마감일·행사 날짜(BID_PREP_PLAN 현재 값, 모든 건)
+    private final EventSchedReader events;   // 12-08 S2 — PT 시각·장소(BID_EVENT_SCHED 현재 값)
+    /** 임박 기준(일) — 내부 마감 n일 전부터 임박(사용자 12-07 결정, 기본 3). 0~30으로 자른다. */
+    @Value("${ggreport.prep-board.due-soon-days:3}")
+    private int dueSoonDays = 3;
 
     public PrepBoardService(PrepMapper preps, PrepBoardMapper mapper, PrepService prep, BidAssignmentService assignments,
                             NoticeRoundService notices, PrepAudit audit, ExtCheckMapper extChecks, PrepDocMapper docs,
-                            TargetLinkService links, PrepStageService stageSvc, PrepSubmitService submits) {
+                            TargetLinkService links, PrepStageService stageSvc, PrepSubmitService submits,
+                            PrepPlanMapper plans, EventSchedReader events) {
         this.preps = preps; this.mapper = mapper; this.prep = prep; this.assignments = assignments;
         this.notices = notices; this.audit = audit; this.extChecks = extChecks; this.docs = docs; this.links = links;
-        this.stageSvc = stageSvc; this.submits = submits;
+        this.stageSvc = stageSvc; this.submits = submits; this.plans = plans; this.events = events;
     }
+
+    /** 현황 표가 읽는 일정 단계 — 내부 마감(PROPOSAL)·PT·가결위·출심위·이사회·협약식. */
+    static final List<String> PLAN_STEPS = Collections.unmodifiableList(Arrays.asList(
+            "PROPOSAL", "PT", PrepSteps.FIN_COMMITTEE, PrepSteps.BIZ_COMMITTEE, PrepSteps.BOARD, "CEREMONY"));
 
     /** 띠 판정 입력 — 현재 체크 값(칸 → 값). */
     private static Map<String, String> stageInput(Map<String, PrepBoardCheck> ck) {
@@ -378,6 +393,32 @@ public class PrepBoardService {
             LOG.warn("금리 승인 칸을 읽지 못했다(현황 표는 그대로, 그 칸만 확인 필요): cause={}", e.getClass().getSimpleName());
             rateCells = Collections.<String, Map<String, Object>>emptyMap();
         }
+        // 12-08 S2 — 제안 준비 재료(proposal_prep): 질의 3회. 읽기 실패면 known=false 로 그 재료만 비운다(표 전체 500 금지, docCounts 와 같은 방식)
+        // 질의마다 따로 읽는다 — 하나가 실패해도 나머지는 살린다. known = 일정(plans) 읽기 성공, 품의 건수 읽기 실패는 apprCnt == null(appr.count null)
+        Map<String, PrepPlanDate> planOf;
+        Map<String, EventSched> eventOf;
+        Map<String, Integer> apprCnt;
+        boolean prepKnown = true;
+        try {
+            planOf = planIndex(plans.selectCurrentBySteps(PLAN_STEPS));
+        } catch (RuntimeException e) {
+            LOG.warn("제안 준비 일정을 읽지 못했다(현황 표는 그대로): cause={}", e.getClass().getSimpleName());
+            planOf = Collections.<String, PrepPlanDate>emptyMap();
+            prepKnown = false;
+        }
+        try {
+            eventOf = events.currentAll();
+        } catch (RuntimeException e) {
+            LOG.warn("제안 준비 행사 시각을 읽지 못했다(현황 표는 그대로): cause={}", e.getClass().getSimpleName());
+            eventOf = Collections.<String, EventSched>emptyMap();
+        }
+        try {
+            apprCnt = countIndex(preps.selectValidAttachCountsByTask("PROP_APPR"));
+        } catch (RuntimeException e) {
+            LOG.warn("제안 준비 품의 건수를 읽지 못했다(현황 표는 그대로): cause={}", e.getClass().getSimpleName());
+            apprCnt = null;
+        }
+        int soon = Math.max(0, Math.min(30, dueSoonDays));
         Map<String, List<Map<String, Object>>> banksByInst = currentBanksByInst(LocalDate.parse(today));   // P3-8: 기관별 묶음 1회
         List<Map<String, Object>> rows = new ArrayList<Map<String, Object>>();
         for (BidPrep p : ordered) {
@@ -431,6 +472,9 @@ public class PrepBoardService {
                 }
             }
             m.put("cells", cells);
+            m.put("proposal_prep", hideNames ? null : proposalPrep(p, ck, pendingSubmit.contains(bid), reopenPendingSubmit.contains(bid),
+                    main ? noticeDue.get(p.getInstitutionId()) : null, designFinal.contains(bid), docCounts, apprCnt, planOf, eventOf,
+                    canView, prepKnown, today, soon));   // 끝난·시작 전 줄 중 상세를 못 여는 줄은 통째 null, 다른 팀 진행 줄은 PT 시각·장소만 null
             Map<String, String> mk = stageInput(ck);   // 띠 판정 입력 — 현재 체크 값(칸 → 값)
             m.put("case_status", PrepStage5.status(p.getStateCd(), p.getOpenedAt(), mk));   // ACTIVE|DROPPED|CONTRACTED|STOPPED|UNCONFIRMED
             String rc = PrepStage5.resultCd(mk.get("RESULT"));
@@ -444,6 +488,7 @@ public class PrepBoardService {
         out.put("marks", marks());
         out.put("result_marks", resultMarks());
         out.put("today", today);
+        out.put("due_soon_days", soon);   // 12-08 S2 — 임박 기준(서버 설정, 기본 3)
         out.put("scope", scope);
         out.put("scope_default", defaultScope(me));
         out.put("team_resolved", teamResolved);
@@ -549,6 +594,111 @@ public class PrepBoardService {
         m.put("submit_status", PrepSubmitService.cellStatus(st, reo));   // NONE|PENDING|SUBMITTED|REOPEN_PENDING
         m.put("reopen_pending", reo);
         m.put("status_label", reo ? PrepSubmitService.REOPEN_PENDING_LABEL : null);
+        return m;
+    }
+
+    /** 148 S2 — 칸 상태. 규칙은 지시서 3-1. today·due 는 YYYY-MM-DD, 파싱 실패 due 는 null 로 취급. */
+    static String cellState(boolean done, boolean active, String due, String today, int soonDays) {
+        if (done) { return "DONE"; }
+        if (!active) { return "NONE"; }
+        if (due == null) { return "PROGRESS"; }
+        LocalDate d;
+        LocalDate t;
+        try {
+            d = LocalDate.parse(due);
+            t = LocalDate.parse(today);
+        } catch (DateTimeParseException ex) {
+            return "PROGRESS";
+        }
+        if (d.isBefore(t)) { return "OVERDUE"; }
+        if (!d.isAfter(t.plusDays(soonDays))) { return "DUE_SOON"; }
+        return "PROGRESS";
+    }
+
+    static Map<String, Object> proposalPrep(BidPrep p, Map<String, PrepBoardCheck> ck, boolean pending, boolean reopenPending,
+                                            String dueNotice, boolean designFinal,
+                                            Map<String, PrepDocCount> docCounts, Map<String, Integer> apprCnt,
+                                            Map<String, PrepPlanDate> planOf, Map<String, EventSched> eventOf,
+                                            boolean canView, boolean known, String today, int soonDays) {
+        String bid = p.getBidCaseId();
+        // 결과가 난 건(탈락·협약 완료)은 진행 중이 아니다 — list() 의 case_status 와 같은 판정(PrepStage5.status)
+        boolean active = PrepService.WRITING.equals(p.getStateCd())
+                && PrepStage5.ST_ACTIVE.equals(PrepStage5.status(p.getStateCd(), p.getOpenedAt(), stageInput(ck)));
+        PrepPlanDate dp = planOf.get(bid + "|PROPOSAL");
+        String due = planDay(planOf, bid, "PROPOSAL");
+        Map<String, Object> out = new LinkedHashMap<String, Object>();
+        out.put("known", known);
+        out.put("due_internal", canView ? due : null);   // 상세를 못 여는 줄은 내부 마감·결재 건수·제출일을 비운다(상태·날짜 events 는 유지)
+        out.put("due_internal_tbd", canView && due == null && dp != null && dp.getDateTbdYn() == 1);
+        Map<String, Object> prop = new LinkedHashMap<String, Object>();
+        prop.put("state", cellState(designFinal, active, due, today, soonDays));
+        prop.put("done", designFinal);
+        prop.put("started", active);
+        out.put("proposal", prop);
+        PrepDocCount dc = docCounts == null ? null : docCounts.get(bid);
+        Integer total = docCounts == null ? null : Integer.valueOf(dc == null ? 0 : dc.getReqTotal());
+        Integer ready = docCounts == null ? null : Integer.valueOf(dc == null ? 0 : dc.getReqReady());
+        boolean docsDone = total != null && total.intValue() > 0 && ready.intValue() >= total.intValue();
+        Map<String, Object> docs = new LinkedHashMap<String, Object>();
+        docs.put("state", docCounts == null ? (active ? "PROGRESS" : "NONE") : cellState(docsDone, active, due, today, soonDays));   // 숫자를 못 읽었으면 모름 = 칠하지 않음
+        docs.put("done", docsDone);
+        docs.put("ready", ready);
+        docs.put("total", total);
+        out.put("docs", docs);
+        int cnt = apprCnt != null && apprCnt.containsKey(bid) ? apprCnt.get(bid).intValue() : 0;
+        boolean apprDone = cnt > 0;
+        Map<String, Object> appr = new LinkedHashMap<String, Object>();
+        appr.put("state", apprCnt == null ? (active ? "PROGRESS" : "NONE") : cellState(apprDone, active, due, today, soonDays));
+        appr.put("done", apprDone);
+        appr.put("count", apprCnt != null && canView ? Integer.valueOf(cnt) : null);
+        out.put("appr", appr);
+        PrepBoardCheck sc = ck.get(PrepSubmitLedger.COL);
+        String st = PrepSubmitService.status(sc == null ? null : sc.getMarkCd(), pending);
+        boolean submitted = PrepSubmitService.S_SUBMITTED.equals(st);
+        PrepBoardCheck sd = submitted ? ck.get(PrepSubmitLedger.DATE_COL) : null;
+        Map<String, Object> sub = new LinkedHashMap<String, Object>();
+        sub.put("state", cellState(submitted, active, due, today, soonDays));   // 내부 마감(세 칸과 같은 값) 기준 — 내부 관문이라 일관(팀 결정). 기관 마감은 due_notice 로 정보만
+        sub.put("status", PrepSubmitService.cellStatus(st, submitted && reopenPending));
+        sub.put("reopen_pending", submitted && reopenPending);
+        sub.put("approved_on", submitted ? sc.getMarkDate() : null);
+        sub.put("submitted_on", sd == null || !canView ? null : sd.getMarkDate());
+        sub.put("due_notice", dueNotice);
+        out.put("submit", sub);
+        EventSched e = eventOf.get(bid + "|PT");
+        Map<String, Object> pt = new LinkedHashMap<String, Object>();
+        pt.put("date", planDay(planOf, bid, "PT"));
+        pt.put("time", canView && e != null ? e.getStartTime() : null);
+        pt.put("place", canView && e != null ? e.getPlace() : null);
+        out.put("pt", pt);
+        Map<String, Object> ev = new LinkedHashMap<String, Object>();
+        ev.put("fin_committee", planDay(planOf, bid, PrepSteps.FIN_COMMITTEE));
+        ev.put("biz_committee", planDay(planOf, bid, PrepSteps.BIZ_COMMITTEE));
+        ev.put("board", planDay(planOf, bid, PrepSteps.BOARD));
+        ev.put("ceremony", planDay(planOf, bid, "CEREMONY"));
+        out.put("events", ev);
+        return out;
+    }
+
+    private static String planDay(Map<String, PrepPlanDate> planOf, String bid, String step) {
+        PrepPlanDate d = planOf.get(bid + "|" + step);
+        String s = d == null ? null : d.getPlanDate();
+        if (s == null || s.length() < 10) { return null; }
+        try {
+            return LocalDate.parse(s.substring(0, 10)).toString();
+        } catch (DateTimeParseException ex) {
+            return null;   // 형식 밖 — 원문을 내보내지 않는다
+        }
+    }
+
+    private static Map<String, PrepPlanDate> planIndex(List<PrepPlanDate> rows) {
+        Map<String, PrepPlanDate> m = new HashMap<String, PrepPlanDate>();
+        for (PrepPlanDate d : rows) { m.put(d.getBidCaseId() + "|" + d.getStepCd(), d); }
+        return m;
+    }
+
+    private static Map<String, Integer> countIndex(List<PrepCaseAgg> rows) {
+        Map<String, Integer> m = new HashMap<String, Integer>();
+        for (PrepCaseAgg a : rows) { m.put(a.getBidCaseId(), Integer.valueOf(a.getCnt())); }
         return m;
     }
 
