@@ -99,7 +99,7 @@ test('사번 null·open_request null·nobid_notice null 상세도 caseHtml이 �
     assignees: [{ emp_no: null, name: '김영업' }],
     tasks: [{ task_cd: 'T3', name: '수익성', kind_cd: 'REQUIRED', judge_cd: 'FACT', state: 'DONE', done_by: { emp_no: null, name: '이완료' }, done_at: '2026-12-07T09:00:00', can_check: false }],
     viewer: { is_assignee: false, is_head: false, can_upload: false } };
-  const idx = pt.STEPS.map(function (s) { return s.id; }).indexOf('PROPOSAL');
+  const idx = pt.STEPS.map(function (s) { return s.id; }).indexOf('PREP_PLAN');
   const h = pt.caseHtml({ view: v, history: [], attach: null, role: '전산팀', meEmp: '9', row: null, marks: [], rowState: 'none', idx: idx, markBusy: {}, access: null });
   assert.ok(typeof h === 'string' && h.indexOf('ts-detail') > 0);
   assert.ok(h.indexOf('[object Object]') < 0 && h.indexOf('null') < 0);

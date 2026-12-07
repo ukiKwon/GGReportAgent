@@ -1,0 +1,326 @@
+'use strict';
+// 제안서 작성 구간 6단계 → 4단계(사용자 12-07, 시안 docs/design/2026-12-07_제안서작성_4단계_시안.html 3판)
+//   1 담당자 및 마감일정 · 2 제안서 및 제출서류 작성 · 3 제안서 품의 · 4 제안 발표 — 단계 정의·완료 조건 판정·본문 구조·배선(정적).
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const pt = require('../js/preptask.js');
+const pa = require('../js/proposalaccess.js');
+const prep = require('../js/prep.js');
+
+const ROOT = path.join(__dirname, '..');
+function src(rel) { return fs.readFileSync(path.join(ROOT, rel), 'utf8').replace(/\r\n/g, '\n'); }
+const PREP_SRC = src('js/prep.js');
+const HTML = src('index.html');
+
+const MARKS = [{ mark_cd: 'DONE', name: '완료' }, { mark_cd: 'IN_PROGRESS', name: '진행' }, { mark_cd: 'NA', name: '비대상' }, { mark_cd: 'NONE', name: '시작 전' }];
+function idxOf(id) { return pt.STEPS.map(function (s) { return s.id; }).indexOf(id); }
+function stepOf(id) { return pt.STEPS[idxOf(id)]; }
+function view(over) {
+  return Object.assign({ bid_case_id: 'B1', institution_id: 'I1', institution_name: '가람시', state_cd: 'IN_PROGRESS', state_name: '', progress: { done: 1, total: 3 },
+    confirmed_by: { emp_no: '1', name: '김영업' }, confirmed_at: '2026-12-01T10:00:00+09:00', assignees: [{ emp_no: '1', name: '김영업' }], tasks: [], open_request: null,
+    viewer: { is_assignee: true, is_head: false, can_unconfirm: false, can_request_open: false, can_withdraw_open: false, can_request_plan_approval: true, can_start_writing: false, can_cancel: false, can_upload: true } }, over || {});
+}
+function model(v, id, extra) {
+  return Object.assign({ view: v, history: [], attach: null, role: '영업팀', meEmp: '1', row: null, marks: MARKS, rowState: 'none', idx: idxOf(id), markBusy: {} }, extra || {});
+}
+const PD_OK = { state: 'ok', d: { can_edit: true, steps: [{ step_cd: 'PROPOSAL', plan_date: '2026-12-18', rev_no: 2 }] } };
+// 체크 목록의 줄 → [label, text, done]
+function lines(id, v) { return pt.p4Checks(stepOf(id), v).map(function (c) { return [c.label, c.text, c.done]; }); }
+
+test('STEPS: 제안서 작성 구간은 4단계, 이름·id, 옛 6단계 id는 새 단계로 대응한다', function () {
+  const ids = pt.phaseIdxs('prep').map(function (i) { return pt.STEPS[i].id; });
+  assert.deepStrictEqual(ids, ['PREP_PLAN', 'PREP_WRITE', 'PREP_APPR', 'PT']);
+  assert.deepStrictEqual(pt.phaseIdxs('prep').map(function (i) { return pt.STEPS[i].label; }), ['담당자 및 마감일정', '제안서 및 제출서류 작성', '제안서 품의', '제안 발표']);
+  assert.strictEqual(pt.LEGACY_STEP.PROPOSAL, 'PREP_WRITE');
+  assert.strictEqual(pt.LEGACY_STEP.PRESENT_DOC, 'PREP_WRITE');
+  assert.strictEqual(pt.LEGACY_STEP.SUBMIT_APPR, 'PREP_APPR');
+  assert.strictEqual(pt.LEGACY_STEP.PROPOSAL_SUBMIT, 'PREP_APPR');
+  assert.strictEqual(pt.LEGACY_STEP.PT, 'PT');
+  assert.strictEqual(pt.stepRef('SUBMIT_DOCS'), '제안서 작성 2단계');
+  assert.strictEqual(pt.stepRef('PT'), '제안서 작성 4단계');
+  assert.deepStrictEqual(pt.P4_IDS.map(function (id) { return pt.isPrep4(stepOf(id)); }), [true, true, true, true]);
+  assert.strictEqual(pt.isPrep4(stepOf('START')), false);
+  assert.deepStrictEqual(stepOf('PREP_WRITE').cells.map(function (c) { return c.cd; }), ['PROPOSAL', 'PRESENT_DOC', 'SUBMIT_DOCS']);
+  assert.strictEqual(stepOf('PREP_WRITE').tasks.join(','), 'T4');
+});
+
+test('1단계 완료 조건: 제안서 담당자 1명 이상 + 제출 마감일, 읽을 수 없으면 완료로 세지 않고 \'확인할 수 없음\'', function () {
+  const s = stepOf('PREP_PLAN');
+  const v = function (p4) { return view({ prep4: p4 }); };
+  assert.strictEqual(pt.p4Done(s, v({ asg: 1, due: { state: 'ok', date: '2026-12-18' } })), true);
+  assert.deepStrictEqual(lines('PREP_PLAN', v({ asg: 2, due: { state: 'ok', date: '2026-12-18' } })), [['제안서 담당자', '배정 2명', true], ['제출 마감일', '2026-12-18', true]]);
+  assert.strictEqual(pt.p4Done(s, v({ asg: 0, due: { state: 'ok', date: '2026-12-18' } })), false);
+  assert.strictEqual(lines('PREP_PLAN', v({ asg: 0, due: { state: 'ok', date: '' } }))[0][1], '아직 배정 없음');
+  assert.strictEqual(lines('PREP_PLAN', v({ asg: 0, due: { state: 'ok', date: '' } }))[1][1], '아직 정하지 않음');
+  const unk = v({ asg: -1, due: { state: 'ok', date: '2026-12-18' } });
+  assert.strictEqual(pt.p4Done(s, unk), false);
+  assert.strictEqual(lines('PREP_PLAN', unk)[0][1], '확인할 수 없음');
+  const unk2 = v({ asg: 2, due: { state: 'unknown' } });
+  assert.strictEqual(pt.p4Done(s, unk2), false);
+  assert.strictEqual(lines('PREP_PLAN', unk2)[1][1], '확인할 수 없음');
+  assert.strictEqual(pt.p4Done(s, view()), false, 'view.prep4가 없어도 죽지 않는다');
+});
+
+test('PREP4.salesCounts: 기본은 영업 담당을 세지 않고, 켜면 영업 담당도 제안서 담당자로 센다(한 줄 설정)', function () {
+  const v = view({ assignees: [{ emp_no: '1', name: '김영업' }] });
+  const asg = { assign: { id: 'B1', state: 'ok', d: { assignees: [{ emp_no: 'E1' }, { emp_no: 'E2' }] } } };
+  assert.strictEqual(pt.PREP4.salesCounts, false);
+  assert.strictEqual(pt.assignCount(null, false, v), -1, '목록을 못 받았으면 모름');
+  assert.strictEqual(pt.assignCount(asg, false, v), 2);
+  assert.strictEqual(pt.assignCount({ assign: { state: 'loading' } }, false, v), -1);
+  assert.strictEqual(pt.assignCount(null, true, v), 1);
+  assert.strictEqual(pt.assignCount(asg, true, v), 3);
+  assert.strictEqual(pt.prep4Facts(v, { pa: asg }).asg, 2);
+  pt.PREP4.salesCounts = true;
+  try { assert.strictEqual(pt.prep4Facts(v, { pa: null }).asg, 1); } finally { pt.PREP4.salesCounts = false; }
+});
+
+test('2단계 완료 조건: 제안서 확정본 1건 이상(자동 연계) + 필수 제출서류 모두 준비', function () {
+  const s = stepOf('PREP_WRITE');
+  const fin = [{ name: '가람시_제안서_확정본.pdf', kind: 'PROP_FINAL', approved_at: '2026-12-15T10:00:00+09:00', approver_name: '최영업', task_id: 7 }];
+  const ok = view({ proposal_final: fin, prep4: { docs: { m: 8, n: 8 } } });
+  assert.strictEqual(pt.p4Done(s, ok), true);
+  assert.deepStrictEqual(lines('PREP_WRITE', ok), [['제안서 확정본', '결재 마친 1건 들어옴', true], ['제출서류 준비', '필수 8개 모두 준비됨', true]]);
+  const none = view({ proposal_final: [], prep4: { docs: { m: 8, n: 8 } } });
+  assert.strictEqual(pt.p4Done(s, none), false);
+  assert.strictEqual(lines('PREP_WRITE', none)[0][1], '결재 마친 확정본 아직 없음');
+  const unk = view({ prep4: { docs: { m: 8, n: 8 } } });   // 서버가 아직 proposal_final을 싣지 않음
+  assert.strictEqual(pt.p4Done(s, unk), false);
+  assert.strictEqual(lines('PREP_WRITE', unk)[0][1], '확인할 수 없음');
+  const part = view({ proposal_final: fin, prep4: { docs: { m: 8, n: 6 } } });
+  assert.strictEqual(pt.p4Done(s, part), false);
+  assert.strictEqual(lines('PREP_WRITE', part)[1][1], '필수 8개 중 6개 준비');
+  assert.strictEqual(lines('PREP_WRITE', view({ proposal_final: fin, prep4: { docs: { m: 0, n: 0 } } }))[1][1], '필수 서류 없음');
+  assert.strictEqual(pt.p4Done(s, view({ proposal_final: fin, prep4: { docs: { m: 0, n: 0 } } })), false, '필수 0개는 끝난 것이 아니다');
+  assert.strictEqual(lines('PREP_WRITE', view({ proposal_final: fin }))[1][1], '확인할 수 없음');
+});
+
+test('prep4Facts: 제출서류 숫자(살아 있는 목록 → 현황 줄 칸), 품의 자료 수, 마감일 정리', function () {
+  const v = view();
+  const sd = { state: 'ok', d: { items: [], unused_items: [], summary: { req_total: 2, req_ready: 1 } } };
+  assert.deepStrictEqual(pt.prep4Facts(v, { sd: sd }).docs, { m: 2, n: 1 });
+  const row = { cells: { SUBMIT_DOCS: { docs_required: 3, docs_ready: 3 } } };
+  assert.deepStrictEqual(pt.prep4Facts(v, { row: row }).docs, { m: 3, n: 3 });
+  assert.strictEqual(pt.prep4Facts(v, {}).docs, null);
+  const attach = [{ valid: true, task_cd: 'PROP_APPR' }, { valid: false, task_cd: 'PROP_APPR' }, { valid: true, task_cd: 'T3' }, { valid: true, task_cd: 'PROP_APPR' }];
+  assert.strictEqual(pt.apprCount(attach), 2);
+  assert.strictEqual(pt.apprCount(null), -1);
+  const due = pt.planDueOf(PD_OK);
+  assert.deepStrictEqual([due.state, due.date, due.rev, due.canEdit], ['ok', '2026-12-18', 2, true]);
+  assert.strictEqual(pt.planDueOf(null).state, 'unknown');
+  assert.strictEqual(pt.planDueOf({ state: 'loading' }).state, 'loading');
+  assert.strictEqual(pt.planDueOf({ state: 'err' }).state, 'unknown');
+  assert.strictEqual(pt.planDueOf({ state: 'ok', d: { steps: [] } }).state, 'unknown', 'PROPOSAL 단계가 없으면 모름');
+  assert.strictEqual(pt.prep4Facts(v, { row: { cells: { PT: { mark_cd: 'DONE' } } }, marks: MARKS }).ptMark, 'DONE');
+});
+
+test('3단계 완료 조건: 품의 자료(PROP_APPR 유효 파일) 1건 이상, 기준 건수는 PREP4.apprMin', function () {
+  const s = stepOf('PREP_APPR');
+  assert.strictEqual(pt.p4Done(s, view({ prep4: { apprN: 1 } })), true);
+  assert.deepStrictEqual(lines('PREP_APPR', view({ prep4: { apprN: 1 } })), [['품의 자료', '1건 올림', true]]);
+  assert.strictEqual(pt.p4Done(s, view({ prep4: { apprN: 0 } })), false);
+  assert.strictEqual(lines('PREP_APPR', view({ prep4: { apprN: 0 } }))[0][1], '아직 올리지 않음');
+  assert.strictEqual(lines('PREP_APPR', view({ prep4: { apprN: -1 } }))[0][1], '확인할 수 없음');
+  assert.strictEqual(lines('PREP_APPR', view())[0][1], '확인할 수 없음');
+  pt.PREP4.apprMin = 2;
+  try { assert.strictEqual(pt.p4Done(s, view({ prep4: { apprN: 1 } })), false); assert.strictEqual(pt.p4Done(s, view({ prep4: { apprN: 2 } })), true); } finally { pt.PREP4.apprMin = 1; }
+});
+
+test('4단계 완료 조건: 발표 일시와 장소가 모두 있어야 완료, 옛 PT 칸 완료·비대상 표시도 인정한다', function () {
+  const s = stepOf('PT');
+  const v = function (p, f) { return view({ presentation: p, prep4: f }); };
+  assert.strictEqual(pt.p4Done(s, v({ at: '2026-12-20 14:00', place: '3층 회의실' })), true);
+  assert.strictEqual(lines('PT', v({ at: '2026-12-20 14:00', place: '3층 회의실' }))[0][1], '2026-12-20 14:00 · 3층 회의실');
+  assert.strictEqual(pt.p4Done(s, v({ at: '2026-12-20 14:00', place: '' })), false);
+  assert.strictEqual(lines('PT', v({ at: '2026-12-20 14:00', place: '' }))[0][1], '일시만 적음');
+  assert.strictEqual(lines('PT', v({ at: '', place: '시청' }))[0][1], '장소만 적음');
+  assert.strictEqual(lines('PT', v({ at: '', place: '' }))[0][1], '아직 적지 않음');
+  assert.strictEqual(lines('PT', view())[0][1], '확인할 수 없음', '서버가 아직 안 실으면');
+  assert.strictEqual(pt.p4Done(s, v(undefined, { ptMark: 'DONE' })), true);
+  const row = function (mk) { return { cells: { PT: { mark_cd: mk } } }; };
+  assert.deepStrictEqual([pt.stepState(s, view(), row('DONE'), MARKS).closed, pt.stepState(s, view(), row('DONE'), MARKS).glyph], [true, 'done']);
+  assert.deepStrictEqual([pt.stepState(s, view(), row('NA'), MARKS).closed, pt.stepState(s, view(), row('NA'), MARKS).glyph], [true, 'na']);
+  assert.strictEqual(pt.stepState(s, view(), row('IN_PROGRESS'), MARKS).closed, false);
+});
+
+test('stepState: 새 4단계는 완료 조건(view.prep4)이 끝남을 정한다(글리프·숫자)', function () {
+  const s = stepOf('PREP_PLAN');
+  const st = function (p4) { return pt.stepState(s, view({ prep4: p4 }), null, MARKS); };
+  assert.deepStrictEqual([st({ asg: 1, due: { state: 'ok', date: '2026-12-18' } }).glyph, st({ asg: 1, due: { state: 'ok', date: '2026-12-18' } }).closed], ['done', true]);
+  assert.deepStrictEqual(st({ asg: 1, due: { state: 'ok', date: '' } }), { glyph: 'prog', text: '할 일', cnt: '완료 1/2', closed: false });
+  assert.deepStrictEqual(st({}), { glyph: '', text: '할 일', cnt: '완료 0/2', closed: false });
+});
+
+test('본문 맨 위: 모든 새 단계는 제목 바로 아래 완료 조건 체크 목록(.ts-chk.ts-cond)만, 손 체크 단추·표 칸 목록·작성 시작 단추가 없다', function () {
+  pt.P4_IDS.forEach(function (id) {
+    const h = pt.bodyHtml(model(view({ prep4: { asg: 1, due: { state: 'ok', date: '2026-12-18' }, docs: { m: 2, n: 2 }, apprN: 1 } }), id, { pd: PD_OK }));
+    assert.ok(h.indexOf('</h3><div class="ts-chk ts-cond" role="group" aria-label="완료 조건, 꼭 끝낼 ') > 0, id + ' — 제목 바로 아래 체크 목록');
+    ['ts-subs', 'ts-mk', 'ts-markrow', 'data-act="mark"', 'ts-hold', 'data-act="start-ask"', '제안서 작성하기', '제안서 작성 중입니다.', '아직 안 끝난 단계', 'class="pp-next"'].forEach(function (x) {
+      assert.ok(h.indexOf(x) < 0, id + ' — ' + x + ' 없음');
+    });
+    assert.ok(h.indexOf('<div class="ts-pager">') > 0, id + ' 이전·다음은 그대로');
+  });
+  // 끝난 조건은 ✓ + is-done(초록), 남은 조건은 ○ + is-open
+  const done = pt.bodyHtml(model(view({ prep4: { apprN: 1 } }), 'PREP_APPR'));
+  assert.ok(/<li class="is-done">/.test(done) && done.indexOf('<p class="ts-chk-all">체크표시 모두 완료됨 (*필수 항목)</p>') > 0);
+  const open = pt.bodyHtml(model(view({ prep4: { apprN: 0 } }), 'PREP_APPR'));
+  assert.ok(/<li class="is-open">/.test(open) && open.indexOf('ts-chk-all') < 0);
+  // 옛 완료 조건 줄(ts-okline)은 없다
+  assert.ok(pt.condHtml(stepOf('PREP_WRITE'), view(), null, MARKS) === '');
+});
+
+test('1단계 본문: 배정 상자 맨 아래 제출 마감일, 사전준비 승인 요청 줄(작성하기·작성 중 줄 없음), 마감일 칸 상태', function () {
+  const v = view({ prep4: { asg: 1, due: { state: 'ok', date: '2026-12-18' } } });
+  const h = pt.bodyHtml(model(v, 'PREP_PLAN', { pd: PD_OK }));
+  assert.ok(/data-act="plan-ask"/.test(h) && !/start-ask/.test(h));
+  assert.ok(/<input id="pd-date" type="date" value="2026-12-18"/.test(h) && /data-act="pd-save"/.test(h), '영업(담당)은 입력·[저장]');
+  assert.ok(h.indexOf('<label class="pa-sub" for="pd-date">제안서 제출 마감일</label>') > 0);
+  assert.ok(h.indexOf('미정') < 0, '미정 체크 없음');
+  // 읽기만(can_edit 아님): 값만
+  const ro = pt.bodyHtml(model(v, 'PREP_PLAN', { pd: { state: 'ok', d: { can_edit: false, steps: [{ step_cd: 'PROPOSAL', plan_date: '2026-12-18', rev_no: 2 }] } } }));
+  assert.ok(ro.indexOf('id="pd-date"') < 0 && ro.indexOf('data-act="pd-save"') < 0 && ro.indexOf('2026-12-18</p>') > 0);
+  // 값 없음·불러오는 중·못 읽음
+  assert.ok(pt.bodyHtml(model(v, 'PREP_PLAN', { pd: { state: 'ok', d: { can_edit: false, steps: [{ step_cd: 'PROPOSAL', plan_date: null, rev_no: 0 }] } } })).indexOf('아직 정하지 않음</p>') > 0);
+  assert.ok(pt.bodyHtml(model(v, 'PREP_PLAN', { pd: { state: 'loading' } })).indexOf('마감일을 불러오는 중입니다…') > 0);
+  const bad = pt.bodyHtml(model(v, 'PREP_PLAN', { pd: { state: 'err' } }));
+  assert.ok(bad.indexOf('마감일을 확인할 수 없습니다.') > 0 && /data-act="pd-retry"/.test(bad));
+  // 오류 줄·저장 중
+  const err = pt.bodyHtml(model(v, 'PREP_PLAN', { pd: Object.assign({}, PD_OK, { err: '<b>x</b>' }) }));
+  assert.ok(err.indexOf('<b>x</b>') < 0 && err.indexOf('&lt;b&gt;x&lt;/b&gt;') > 0 && /id="pd-err" role="alert"/.test(err), '오류 문구는 이스케이프');
+  const busy = pt.bodyHtml(model(v, 'PREP_PLAN', { pd: Object.assign({}, PD_OK, { busy: true }) }));
+  assert.ok(/aria-disabled="true">저장 중…<\/button>/.test(busy) && /id="pd-date" type="date" value="2026-12-18" readonly/.test(busy));
+  // 서버 값 이스케이프
+  const evil = pt.bodyHtml(model(v, 'PREP_PLAN', { pd: { state: 'ok', d: { can_edit: true, steps: [{ step_cd: 'PROPOSAL', plan_date: '"><script>x', rev_no: 1 }] } } }));
+  assert.ok(evil.indexOf('<script>') < 0);
+  // 담당자 지정 전·끝난 건
+  assert.ok(pt.bodyHtml(model(view({ state_cd: 'CONFIRMED' }), 'PREP_PLAN')).indexOf(pt.T.proposalLater) >= 0);
+  assert.ok(pt.bodyHtml(model(view({ state_cd: 'CANCELLED' }), 'PREP_PLAN')).indexOf('data-act="plan-ask"') < 0);
+});
+
+test('배정 상자: 담당자 표는 소속|이름|업무 순서, 마감일 칸이 상자 맨 아래에 붙고 꺼진 상자·상자 없음은 마감일을 따로 한 상자로', function () {
+  const acc = pa.parseAccess({ access: { basis: 'SALES_ASSIGNEE', sections: { prep: 'WRITE', proposal: 'WRITE', after: 'WRITE' }, view_requests: null, proposal_assign: { enabled: true, reason: '' } } });
+  const d = pa.parseAssignees({ assignees: [{ emp_no: 'E1', name: '김전산', org_label: '전산팀', kind_cd: 'IT' }], pending: [{ req_id: 'R5', subject_name: '박정보', kind_cd: 'IT', approver_name: '오부장' }], candidates: [], can_request: false, max_assignees: 10 });
+  const st = { assign: { id: 'B1', state: 'ok', d: d }, sel: [], skip: false };
+  const box = pa.assignBoxHtml(acc, st, '<div class="pa-due">EXTRA</div>');
+  assert.ok(box.indexOf('<th>소속</th><th>이름</th><th>업무</th>') > 0, '현재 배정된 사람 표 머리');
+  assert.ok(box.indexOf('<td>전산팀</td><td>김전산</td>') > 0, '칸 순서');
+  assert.ok(box.indexOf('<th>대상</th><th>업무</th>') > 0 && box.indexOf('종류') < 0, '대기 표도 업무, 종류 글자는 없다');
+  assert.ok(/<div class="pa-due">EXTRA<\/div><\/div><\/div>$/.test(box), '마감일 칸은 상자 맨 아래');
+  assert.ok(pa.assignBoxHtml(acc, { assign: { state: 'loading' } }, 'EX').indexOf('EX</div></div>') > 0);
+  assert.ok(pa.assignBoxHtml(acc, { assign: { state: 'err' } }, 'EX').indexOf('EX</div></div>') > 0);
+  assert.ok(pa.assignBoxHtml(acc, st).indexOf('undefined') < 0, 'extra 없이도 그대로');
+  // 꺼진 상자는 마감일이 따로 한 상자
+  const off = pa.parseAccess({ access: { basis: 'SALES_ASSIGNEE', sections: { prep: 'WRITE', proposal: 'WRITE', after: 'WRITE' }, view_requests: null, proposal_assign: { enabled: false, reason: 'WATCH' } } });
+  const h = pt.bodyHtml(model(view(), 'PREP_PLAN', { access: off, pd: PD_OK }));
+  assert.ok(h.indexOf('pa-off') > 0 && h.indexOf('id="pd-sec"') > 0 && h.indexOf('class="pa-due"') > 0);
+  // 켜진 상자: 같은 .pa-sec 안(별도 pd-sec 없음)
+  const on = pt.bodyHtml(model(view(), 'PREP_PLAN', { access: acc, pa: st, pd: PD_OK }));
+  assert.ok(on.indexOf('id="pa-assign"') > 0 && on.indexOf('id="pd-sec"') < 0 && on.indexOf('class="pa-due"') > on.indexOf('id="pa-assign"'));
+});
+
+test('2단계 본문: 제안서 확정본 표(파일 이름|결재 완료일|결재자), 0건일 때만 [내 작업함으로 가기], 내려받기 없음, 올리기·지우기 단추 없음', function () {
+  const fin = [{ name: '가람시_제안서_확정본.pdf', kind: 'PROP_FINAL', approved_at: '2026-12-15T10:00:00+09:00', approver_name: '최영업 팀장', task_id: 7 }];
+  const one = pt.bodyHtml(model(view({ proposal_final: fin }), 'PREP_WRITE'));
+  assert.ok(one.indexOf('<th>파일 이름</th><th>결재 완료일</th><th>결재자</th>') > 0);
+  assert.ok(one.indexOf('<td>가람시_제안서_확정본.pdf</td><td>2026-12-15</td><td>최영업 팀장</td>') > 0);
+  assert.ok(one.indexOf('data-nav="tasks"') < 0, '1건 이상이면 단추 없음');
+  assert.ok(one.indexOf('내려받기') < 0 && one.indexOf('data-act="download"') < 0 && one.indexOf('data-act="upload"') < 0);
+  assert.ok(one.indexOf('class="tb-empty"') < 0);
+  const none = pt.bodyHtml(model(view({ proposal_final: [] }), 'PREP_WRITE'));
+  assert.ok(/<button type="button" data-act="go-nav" data-nav="tasks">내 작업함으로 가기<\/button>/.test(none), '0건이면 단추');
+  assert.ok((none.match(/class="tb-empty"/g) || []).length === 1, '빈 표도 머리줄 + 빈 행 1줄');
+  assert.ok(none.indexOf('<th>파일 이름</th>') > 0);
+  const unk = pt.bodyHtml(model(view(), 'PREP_WRITE'));
+  assert.ok(unk.indexOf('data-nav="tasks"') > 0 && unk.indexOf('class="ts-note">확인할 수 없음</p>') > 0, '확인 불가도 단추');
+  // 영업이 아닌 열람자에게도 같은 단추
+  assert.ok(pt.bodyHtml(model(view({ proposal_final: [], viewer: { is_assignee: false } }), 'PREP_WRITE')).indexOf('data-nav="tasks"') > 0);
+  // 순수 표: 비어 있어도 '없음' 글자를 쓰지 않는다
+  const t = pt.finalDocsHtml({ state: 'ok', list: [] });
+  assert.ok(t.indexOf('없음') < 0 && t.indexOf('<tr class="tb-empty"><td><span class="sr-only">비어 있음</span></td><td></td><td></td></tr>') > 0);
+  assert.ok(pt.finalDocsHtml({ state: 'unknown', list: [] }).indexOf('확인할 수 없음') > 0);
+  assert.ok(pt.finalDocsHtml(null).indexOf('data-nav="tasks"') > 0, '모양이 이상해도 죽지 않는다');
+  // 서류 목록 절은 확정본 표 뒤에 그대로
+  assert.ok(one.indexOf('data-step="SUBMIT_DOCS"') > one.indexOf('>제안서 확정본</h4>'));
+});
+
+test('XSS: 확정본 파일 이름·결재자·발표 일시·장소는 이스케이프한다', function () {
+  const evil = '<img src=x onerror=alert(1)>';
+  const w = pt.bodyHtml(model(view({ proposal_final: [{ name: evil, approved_at: '2026-12-15T10:00:00+09:00', approver_name: evil }] }), 'PREP_WRITE'));
+  assert.ok(w.indexOf('<img') < 0 && w.indexOf('&lt;img src=x onerror=alert(1)&gt;') > 0);
+  const p = pt.bodyHtml(model(view({ presentation: { at: evil, place: evil } }), 'PT'));
+  assert.ok(p.indexOf('<img') < 0 && p.indexOf('&lt;img') > 0);
+});
+
+test('3단계 본문: 품의 자료 목록(PROP_APPR)만 — 기관 제출 기록·표 칸 묶음 없음, 첨부 목록을 못 받은 담당자는 안내', function () {
+  const files = '<div class="pp-files" data-kind="PROP_APPR">FILES</div>';
+  const h = pt.bodyHtml(model(view(), 'PREP_APPR', { apprFiles: files }));
+  assert.ok(h.indexOf('<h4 class="ts-sec-h">제안서 품의 자료</h4>' + files) > 0);
+  ['기관 제출 기록', '제안 준비 현황 표 칸', 'ts-subs', '감시', '재산상이익'].forEach(function (x) { assert.ok(h.indexOf(x) < 0, x + ' 없음'); });
+  assert.ok(pt.bodyHtml(model(view(), 'PREP_APPR')).indexOf('담당자 화면에서는 파일 이름만 볼 수 있습니다.') > 0);
+  assert.ok(pt.bodyHtml(model(view({ state_cd: 'CONFIRMED' }), 'PREP_APPR')).indexOf(prep.T.tasksLater) > 0);
+});
+
+test('4단계 본문: 발표 일시·발표 장소 읽기용(입력칸·저장 없음), 없으면 —', function () {
+  const h = pt.bodyHtml(model(view({ presentation: { at: '2026-12-20 14:00', place: '3층 회의실' } }), 'PT'));
+  assert.ok(h.indexOf('<dt>발표 일시</dt><dd><span class="m">2026-12-20 14:00</span></dd>') > 0 && h.indexOf('<dt>발표 장소</dt><dd><span class="m">3층 회의실</span></dd>') > 0);
+  assert.ok(h.indexOf('<input') < 0 && h.indexOf('저장') < 0 && h.indexOf('data-act="mark"') < 0);
+  const e = pt.bodyHtml(model(view({ presentation: { at: '', place: '' } }), 'PT'));
+  assert.ok(e.indexOf('<dd>—</dd>') > 0);
+  assert.ok(pt.bodyHtml(model(view(), 'PT')).indexOf('확인할 수 없음') > 0);
+});
+
+test('prep.endHtml(view, ctx, { noStart: true }): 작성하기·작성 중 줄을 빼고 사전준비 승인 요청은 남긴다, 옵션이 없으면 기존과 같다', function () {
+  const v = function (state, vw) { return view({ state_cd: state, viewer: Object.assign({ is_assignee: true, can_request_plan_approval: true }, vw || {}) }); };
+  const ns = { noStart: true };
+  const a = prep.endHtml(v('IN_PROGRESS'), {}, ns);
+  assert.ok(/data-act="plan-ask"/.test(a) && !/start-ask/.test(a) && a.indexOf('제안서 작성하기') < 0);
+  assert.ok(/data-act="start-ask"/.test(prep.endHtml(v('IN_PROGRESS'), {})), '옵션 없으면 그대로');
+  const p = prep.endHtml(v('APPROVAL_PENDING'), {}, ns);
+  assert.ok(p.indexOf('tm-pendbox') > 0 && !/start-ask/.test(p));
+  assert.ok(/data-act="start-ask"/.test(prep.endHtml(v('APPROVAL_PENDING'), {})));
+  assert.strictEqual(prep.endHtml(v('WRITABLE', { can_start_writing: true }), {}, ns), '');
+  assert.ok(/data-act="start-ask"/.test(prep.endHtml(v('WRITABLE', { can_start_writing: true }), {})));
+  assert.strictEqual(prep.endHtml(v('WRITING'), {}, ns), '');
+  assert.ok(/data-act="to-workflow"/.test(prep.endHtml(v('WRITING'), {})));
+  // 확인 줄은 그대로
+  assert.ok(/data-act="plan-ok"/.test(prep.endHtml(v('IN_PROGRESS'), { confirm: { kind: 'plan' } }, ns)));
+});
+
+test('FILE_KINDS: 품의 자료 PROP_APPR만 등록(확정본 지정 없음), 제안서 확정본 PROP_FINAL은 등록하지 않는다', function () {
+  assert.strictEqual(prep.FILE_KINDS.PROP_APPR.pick, false);
+  assert.strictEqual(prep.FILE_KINDS.PROP_FINAL, undefined);
+  const rows = [{ attach_id: 1, name: '품의.pdf', size_bytes: 10, valid: true, task_cd: 'PROP_APPR', uploaded_at: '2026-12-07T10:00:00+09:00', uploaded_by: { name: '김영업' } },
+    { attach_id: 2, name: '수익성.xlsx', size_bytes: 10, valid: true, task_cd: null, uploaded_at: '2026-12-07T10:00:00+09:00' }];
+  const h = prep.filesHtml({ rows: rows, viewer: { can_upload: true }, task: 'PROP_APPR', title: '' });
+  assert.ok(h.indexOf('data-kind="PROP_APPR"') > 0 && h.indexOf('품의.pdf') > 0 && h.indexOf('수익성.xlsx') < 0 && h.indexOf('data-act="setconfirm"') < 0);
+});
+
+test('caseHtml: 전산·디자이너 담당자는 구간 막대 아래 [작업함으로 이동] 안내(읽기 전용 pa-ro 앞), 영업 담당과 다른 구간에는 없다', function () {
+  const mk = function (basis) { return pa.parseAccess({ access: { basis: basis, sections: { prep: 'NONE', proposal: 'WRITE', after: 'NONE' }, view_requests: null, proposal_assign: null } }); };
+  const h = pt.caseHtml(model(view({ viewer: { is_assignee: false } }), 'PREP_PLAN', { access: mk('PROPOSAL_ASSIGNEE') }));
+  assert.ok(h.indexOf('class="pa-asg-ro"') > 0 && h.indexOf('class="pa-asg-ro"') < h.indexOf('class="ts-detail"'));
+  assert.ok(/<button type="button" data-act="go-nav" data-nav="tasks">작업함으로 이동<\/button>/.test(h));
+  assert.ok(h.indexOf('제안서 작성은 작업함에서 진행해 주세요.') > 0 && h.indexOf('이 구간은 읽기만 할 수 있습니다.') > 0);
+  assert.strictEqual((h.match(/class="pa-asg-ro"/g) || []).length, 1, '한 번만');
+  assert.ok(pt.caseHtml(model(view(), 'PREP_PLAN', { access: mk('SALES_ASSIGNEE') })).indexOf('pa-asg-ro') < 0);
+  assert.ok(pt.caseHtml(model(view(), 'PREP_PLAN', {})).indexOf('pa-asg-ro') < 0, 'access 없으면 그대로');
+  assert.ok(pt.caseHtml(model(view({ viewer: { is_assignee: false } }), 'START', { access: mk('PROPOSAL_ASSIGNEE') })).indexOf('pa-asg-ro') < 0, '제안 사전준비 구간에는 없다');
+  // 읽기 전용 잠금이 이동·다시 시도 단추를 지우지 않는다
+  const own = fs.readFileSync(path.join(ROOT, 'js', 'proposalaccess.js'), 'utf8');
+  assert.ok(/KEEP_ACT = \[[^\]]*'go-nav'[^\]]*'pd-retry'/.test(own));
+});
+
+test('배선(정적): prep.js 마감일 불러오기·저장·초안·goNav(작업함)·단계 id, index.html CSS', function () {
+  assert.ok(/req\('GET', base\(id\) \+ '\/plan-dates', undefined, ui\('prep_detail', 'plan_open'\)\)/.test(PREP_SRC), '마감일 불러오기');
+  assert.ok(/req\('PUT', base\(id\) \+ '\/plan-dates\/PROPOSAL', \{ plan_date: date, tbd: false, base_rev: f\.rev \}, ui\('prep_detail', 'plan_set'\)\)/.test(PREP_SRC), '저장: 미정 없음·개정 번호');
+  assert.ok(/case 'pd-save':/.test(PREP_SRC) && /case 'pd-retry':/.test(PREP_SRC));
+  assert.ok(prep.BOARD_DRAFT_IDS.indexOf('pd-date') >= 0, '다시 그려도 쓰던 날짜가 남는다');
+  assert.ok(/S\.pd = null;/.test(PREP_SRC.slice(PREP_SRC.indexOf('function resetSteps(bd) {'), PREP_SRC.indexOf('function boardHooks() {'))), '건을 떠나면 비운다');
+  assert.ok(/d\.view\.prep4 = pt\.prep4Facts\(d\.view,/.test(PREP_SRC), 'paintCase가 사실을 적는다');
+  assert.ok(PREP_SRC.indexOf("curStep.id === 'PREP_WRITE'") > 0 && PREP_SRC.indexOf("curStep.id === 'PREP_APPR'") > 0 && PREP_SRC.indexOf("curStep.id === 'SUBMIT_DOCS'") < 0);
+  assert.ok(/tasks: 'tasks'/.test(PREP_SRC) && PREP_SRC.indexOf('작업함을 열 수 없습니다. 왼쪽 메뉴의 [작업함]에서 여세요.') > 0, 'goNav 작업함');
+  assert.ok(/\.pa-due \{/.test(HTML) && /\.pa-asg-ro \{/.test(HTML), '새 CSS');
+  assert.ok(/\.pa-tbl th, \.pa-tbl td \{[^}]*text-align:center;/.test(HTML), '표 머리·칸 가운데');
+});

@@ -33,7 +33,8 @@
     release: '해제', releaseOk: '해제 확인', releaseNo: '취소', pickMax: function (n) { return '한 건에 ' + n + '명까지 고를 수 있습니다.'; },
     okAsgReq: function (n) { return n + '명의 배정 결재 요청을 올렸습니다.'; }, okAsgNow: function (n) { return n + '명을 배정했습니다.'; }, okRelease: '배정을 해제했습니다.',
     mcTitle: '내가 담당인 건', mcEmpty: '담당으로 배정된 건이 없습니다.', mcGo: '제안서 작성으로 이동', mcFail: '제안 준비 화면을 열 수 없습니다. 메뉴 권한을 확인해 주세요.',
-    cols: { kind: '종류', org: '소속', name: '이름', lead: '승인할 사람', inst: '기관', role: '내 역할', state: '상태', at: '배정일', target: '대상', approver: '결재자' },
+    asgRo: 'ⓘ 제안서 작성은 작업함에서 진행해 주세요.', asgRo2: '작업 상황 확인과 파일 공유도 작업함에서 합니다. 이 구간은 읽기만 할 수 있습니다.', asgGo: '작업함으로 이동',
+    cols: { kind: '업무', org: '소속', name: '이름', lead: '승인할 사람', inst: '기관', role: '내 역할', state: '상태', at: '배정일', target: '대상', approver: '결재자' },
   };
   pa.KIND = { IT: 'IT', DS: '디자인' };
   pa.PHASE_SEC = { bid: 'prep', prep: 'proposal', agree: 'after' };   // 구간 키(preptask.PHASES) → access.sections 키
@@ -173,8 +174,15 @@
     const vr = acc && acc.view ? acc.view[pa.PHASE_SEC[phaseKey]] : null;
     return '<p class="pa-ro" role="note">' + esc(pa.T.ro(vr ? vr.approver_name : '')) + '</p>';
   };
+  // 제안서 담당자(전산·디자이너) 화면의 상단 안내 안 A(12-07): 구간 막대 바로 아래에 한 번만. 올리기·체크 단추가 없고 작업은 작업함에서 한다.
+  pa.isAssigneeOnly = function (acc) { return !!acc && acc.basis === 'PROPOSAL_ASSIGNEE'; };
+  pa.asgRoHtml = function () {
+    const T = pa.T;
+    return '<div class="pa-asg-ro"><p class="pa-ro" role="note">' + esc(T.asgRo) + ' ' + esc(T.asgRo2) + '</p>' +
+      '<button type="button" data-act="go-nav" data-nav="tasks">' + esc(T.asgGo) + '</button></div>';
+  };
   // 읽기 전용 구간: 입력·저장·삭제 단추를 없애고 칸을 잠근다. 보기 전용 단추(이전·다음·펼침·내려받기·안내 등)는 남긴다.
-  const KEEP_ACT = ['ts-prev', 'ts-next', 'ts-phase', 'go-nav', 'tip', 'doc-toggle', 'download', 'st-sec', 'toggle-void', 'sd-orig', 'sh-memo-tg'];
+  const KEEP_ACT = ['ts-prev', 'ts-next', 'ts-phase', 'go-nav', 'tip', 'doc-toggle', 'download', 'st-sec', 'toggle-void', 'sd-orig', 'sh-memo-tg', 'pd-retry'];
   pa.lockReadOnly = function (box) {
     if (!box || !box.querySelectorAll) return;
     Array.prototype.slice.call(box.querySelectorAll('button')).forEach(function (b) {
@@ -201,8 +209,10 @@
   };
 
   // 제안서 담당자 배정 상자(영업 개설 팀) — acc.assign이 없으면 상자 자체가 없다. st = prep 상태의 pa 조각 { assign:{state,d}, sel, skip, relAsk, busy, err }
-  pa.assignBoxHtml = function (acc, st) {
+  // extra = 상자 맨 아래에 붙일 마크업(호출자가 이미 이스케이프한 것 — 1단계의 제출 마감일 칸). 켜진 상자의 불러오는 중·오류·정상 상태에만 붙는다.
+  pa.assignBoxHtml = function (acc, st, extra) {
     const T = pa.T, a = acc && acc.assign;
+    const ex = extra ? String(extra) : '';
     if (!a) return '';
     const head = function (sum) { return '<div class="pa-sec-h"><span class="pa-n">1</span><span>' + esc(T.asgTitle) + '</span><span class="pa-sum">' + sum + '</span></div>'; };
     if (!a.enabled) {
@@ -211,10 +221,10 @@
         '<div class="pa-row"><button type="button" disabled aria-disabled="true">배정 요청</button></div></div></div>';
     }
     const p = st || {}, as = p.assign;
-    if (!as || as.state === 'loading') return '<div class="pa-sec" id="pa-assign">' + head('') + '<div class="pa-sec-b"><p class="pa-note" role="status">' + esc(T.asgLoading) + '</p></div></div>';
+    if (!as || as.state === 'loading') return '<div class="pa-sec" id="pa-assign">' + head('') + '<div class="pa-sec-b"><p class="pa-note" role="status">' + esc(T.asgLoading) + '</p>' + ex + '</div></div>';
     if (as.state === 'err' || !as.d) {
       return '<div class="pa-sec" id="pa-assign">' + head('') + '<div class="pa-sec-b"><p class="pa-note" role="alert">' + esc(T.asgFail) + '</p>' +
-        '<div class="pa-row"><button type="button" data-act="pa-asg-retry">' + esc(T.retry) + '</button></div></div></div>';
+        '<div class="pa-row"><button type="button" data-act="pa-asg-retry">' + esc(T.retry) + '</button></div>' + ex + '</div></div>';
     }
     const d = as.d, n = d.assignees.length, full = n >= d.max;
     const sum = (n > 0 ? '<span class="pa-ok" aria-hidden="true">✓</span> ' : '') + esc('배정 ' + n + ' / ' + d.max + '명' + (d.pending.length ? ' · 대기 ' + d.pending.length + '건' : ''));
@@ -227,13 +237,13 @@
         }).join('') + '</tbody></table>';
     }
     if (n) {
-      b += '<p class="pa-sub">' + esc(T.asgCur) + '</p><table class="pa-tbl"><caption class="sr-only">' + esc(T.asgCur) + '</caption><thead><tr><th>' + esc(T.cols.name) + '</th><th>' + esc(T.cols.org) + '</th><th>' + esc(T.cols.kind) + '</th><th class="pa-act-c"><span class="sr-only">동작</span></th></tr></thead><tbody>' +
+      b += '<p class="pa-sub">' + esc(T.asgCur) + '</p><table class="pa-tbl"><caption class="sr-only">' + esc(T.asgCur) + '</caption><thead><tr><th>' + esc(T.cols.org) + '</th><th>' + esc(T.cols.name) + '</th><th>' + esc(T.cols.kind) + '</th><th class="pa-act-c"><span class="sr-only">동작</span></th></tr></thead><tbody>' +
         d.assignees.map(function (x) {
           const asking = p.relAsk === x.emp_no;
           const act = !d.can_request ? '' : (asking
             ? '<button type="button" class="pa-danger" data-act="pa-asg-rel" data-emp="' + esc(x.emp_no) + '">' + esc(T.releaseOk) + '</button> <button type="button" data-act="pa-asg-rel-no" data-emp="' + esc(x.emp_no) + '">' + esc(T.releaseNo) + '</button>'
             : '<button type="button" class="pa-danger" data-act="pa-asg-rel" data-emp="' + esc(x.emp_no) + '" aria-label="' + esc(x.name + ' ' + T.release) + '">' + esc(T.release) + '</button>');
-          return '<tr><td>' + esc(x.name) + '</td><td>' + esc(x.org_label) + '</td><td>' + kindChip(x.kind_cd) + '</td><td class="pa-act-c">' + act + '</td></tr>';
+          return '<tr><td>' + esc(x.org_label) + '</td><td>' + esc(x.name) + '</td><td>' + kindChip(x.kind_cd) + '</td><td class="pa-act-c">' + act + '</td></tr>';
         }).join('') + '</tbody></table>';
     }
     if (d.can_request) {
@@ -260,7 +270,7 @@
       }
     }
     b += '<p class="pa-err" id="pa-asg-err" role="alert">' + esc(p.err || '') + '</p>';
-    return '<div class="pa-sec" id="pa-assign">' + head(sum) + '<div class="pa-sec-b">' + b + '</div></div>';
+    return '<div class="pa-sec" id="pa-assign">' + head(sum) + '<div class="pa-sec-b">' + b + ex + '</div></div>';
   };
 
   // 열람 결재 요청 창. m = { inst, secName, approver, skip }, v = { reason, skipOn }

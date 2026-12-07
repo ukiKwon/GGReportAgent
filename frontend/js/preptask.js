@@ -37,9 +37,12 @@
   // 사용자 11-30: 이사회는 한 단계 '이사회 개최 준비 및 결과'(자료 준비·추가 자료·발표 대본·일정·결과·결과 문서·부서별 확인), ATM~금리승인은 한 단계 '사후 관리'.
   // markLabel = 부서별 칸의 접근 이름·저장 알림에 쓰는 짧은 묶음 이름(제안 준비 현황 표의 묶음 이름과 같다).
   function step(cd, label, kind, ph, o) {
-    return Object.assign({ cd: cd, id: cd, label: label, kind: kind, ph: ph, tasks: [], subs: null }, o || {});
+    return Object.assign({ cd: cd, id: cd, label: label, kind: kind, ph: ph, tasks: [], subs: null, cells: [] }, o || {});
   }
   function sub(cd, label) { return { cd: cd, label: label }; }
+  // 제안서 작성 구간 4단계(사용자 12-07): 옛 6단계의 서버 칸(cells)은 화면에 그리지 않는다 — 옛 칸 코드·이름·묶음(grp)을 대응·데이터용으로만 둔다(colLabel·시험이 본다).
+  function cell(cd, label, grp) { return { cd: cd, label: label, grp: grp || '' }; }
+  const CELL_GRP_LABEL = { SUBMIT_APPR: '제안서제출품의' };
   pt.STEPS = [
     step('', '담당자 지정', 'start', 'bid', { id: 'START' }),
     step('NOTICE_CHECK', '입찰공고확인', 'notice', 'bid'),
@@ -49,12 +52,10 @@
     step('RATE_PRE', '금리 승인', 'auto', 'bid'),   // NEXT 145 — 칸은 서버가 계산(직접 체크 없음). 본문은 위원회와 같은 4구획(사용자 12-06, stageKind가 위원회 경로에 태운다)
     step('BIZ_COMMITTEE', '출연금심의위원회', 'manual', 'bid'),
     step('BOARD', '이사회 개최 준비 및 결과', 'board', 'bid', { id: 'BOARD_DOC', markLabel: '이사회', tasks: ['T5', 'T6'], subs: [sub('BOARD_SECRETARIAT', '사무국'), sub('BOARD_AUDIT', '감사·감시'), sub('BOARD_COMPLIANCE', '준법')] }),
-    step('PROPOSAL', '제안서', 'proposal', 'prep'),
-    step('PRESENT_DOC', '발표자료', 'manual', 'prep'),
-    step('SUBMIT_DOCS', '제출서류', 'manual', 'prep', { tasks: ['T4'] }),
-    step('SUBMIT_APPR', '제안서제출품의', 'group', 'prep', { subs: [sub('SUBMIT_MONITOR', '감시'), sub('SUBMIT_PROPERTY', '재산상이익')] }),
-    step('PROPOSAL_SUBMIT', '제안서 제출', 'manual', 'prep'),
-    step('PT', 'PT', 'manual', 'prep'),
+    step('', '담당자 및 마감일정', 'plan', 'prep', { id: 'PREP_PLAN' }),
+    step('', '제안서 및 제출서류 작성', 'write', 'prep', { id: 'PREP_WRITE', tasks: ['T4'], cells: [cell('PROPOSAL', '제안서'), cell('PRESENT_DOC', '발표자료'), cell('SUBMIT_DOCS', '제출서류')] }),
+    step('', '제안서 품의', 'appr', 'prep', { id: 'PREP_APPR', cells: [cell('SUBMIT_MONITOR', '감시', 'SUBMIT_APPR'), cell('SUBMIT_PROPERTY', '재산상이익', 'SUBMIT_APPR'), cell('PROPOSAL_SUBMIT', '제안서 제출')] }),
+    step('', '제안 발표', 'manual', 'prep', { id: 'PT', cells: [cell('PT', 'PT')] }),
     step('RESULT', '결과발표', 'manual', 'agree'),
     step('PRIORITY_NEGO', '우선협상', 'manual', 'agree'),
     step('AGREE_LEGAL', '협약서', 'manual', 'agree'),
@@ -84,7 +85,10 @@
     return pt.phaseIdxs(pt.STEPS[i].ph).indexOf(i) + 1;
   };
   pt.phaseSize = function (key) { return pt.phaseIdxs(key).length; };
-  pt.stepRef = function (id) {
+  // 옛 6단계 id → 새 4단계 id(12-07). 옛 id로 부르는 곳(문구·기록)이 새 단계를 가리키게 한다.
+  pt.LEGACY_STEP = { PROPOSAL: 'PREP_WRITE', PRESENT_DOC: 'PREP_WRITE', SUBMIT_DOCS: 'PREP_WRITE', SUBMIT_APPR: 'PREP_APPR', PROPOSAL_SUBMIT: 'PREP_APPR', PT: 'PT' };
+  pt.stepRef = function (id0) {
+    const id = Object.prototype.hasOwnProperty.call(pt.LEGACY_STEP, id0) ? pt.LEGACY_STEP[id0] : id0;
     const at = pt.STEPS.findIndex(function (s) { return s.id === id; });
     return at < 0 ? '' : pt.phaseLabel(pt.STEPS[at].ph) + ' ' + pt.stepNo(at) + '단계';
   };
@@ -96,6 +100,8 @@
       if (s.cd && s.cd === cd && !s.subs) return s.label;
       const x = (s.subs || []).filter(function (y) { return y.cd === cd; })[0];
       if (x) return (s.markLabel || s.label) + ' › ' + x.label;
+      const y = (s.cells || []).filter(function (z) { return z.cd === cd; })[0];   // 제안서 작성 구간의 옛 서버 칸(12-07)
+      if (y) return y.grp ? (CELL_GRP_LABEL[y.grp] || y.grp) + ' › ' + y.label : y.label;
     }
     return str(cd);
   };
@@ -384,6 +390,109 @@
     resultRecheck: '추가 확인 필요, 선정·탈락을 골라 주세요',
   };
   pt.T = T;
+
+  // ════════════════════════════════════════════════════════════════
+  // 제안서 작성 구간 4단계(사용자 12-07, 시안 docs/design/2026-12-07_제안서작성_4단계_시안.html 3판, design-reviewer 2026-12-07_1114_ab87f688·1053_a7745ab7)
+  //   1 담당자 및 마감일정(PREP_PLAN) · 2 제안서 및 제출서류 작성(PREP_WRITE) · 3 제안서 품의(PREP_APPR) · 4 제안 발표(PT)
+  //   단계마다 본문 맨 위(제목 바로 아래)에는 완료 조건 체크 목록만 둔다(위원회와 같은 .ts-chk.ts-cond). 손으로 고르는 완료/비대상 단추·표 칸 목록(.ts-subs)·[제안서 작성하기]는 그리지 않는다.
+  //   끝남 판정에 쓰는 사실은 prep.js paintCase가 view.prep4에 적어 둔다(pt.prep4Facts). 읽을 수 없으면 -1·null·'unknown'으로 두고 완료로 세지 않는다('확인할 수 없음').
+  // ════════════════════════════════════════════════════════════════
+  // (가) 영업 담당도 '제안서 담당자'로 셀지 = salesCounts · (다) 품의 자료 몇 건이면 끝인지 = apprMin — 답에 따라 이 한 줄만 바꾼다.
+  pt.PREP4 = { salesCounts: false, apprMin: 1, apprKind: 'PROP_APPR' };
+  pt.P4_IDS = ['PREP_PLAN', 'PREP_WRITE', 'PREP_APPR', 'PT'];
+  pt.isPrep4 = function (s) { return !!s && pt.P4_IDS.indexOf(s.id) >= 0; };
+  T.p4 = {
+    unknown: '확인할 수 없음', retry: '다시 시도',
+    asgLbl: '제안서 담당자', asgN: function (n) { return '배정 ' + n + '명'; }, asgNone: '아직 배정 없음',
+    dueLbl: '제출 마감일', dueNone: '아직 정하지 않음',
+    finalLbl: '제안서 확정본', finalN: function (n) { return '결재 마친 ' + n + '건 들어옴'; }, finalNone: '결재 마친 확정본 아직 없음',
+    docsLbl: '제출서류 준비', docsSome: function (m, n) { return '필수 ' + m + '개 중 ' + n + '개 준비'; }, docsAll: function (m) { return '필수 ' + m + '개 모두 준비됨'; }, docsNone: '필수 서류 없음',
+    apprLbl: '품의 자료', apprN: function (n) { return n + '건 올림'; }, apprNone: '아직 올리지 않음',
+    ptLbl: '발표 일시·장소', ptNone: '아직 적지 않음', ptAtOnly: '일시만 적음', ptPlaceOnly: '장소만 적음', ptMarked: '완료로 표시됨',
+    finalHead: '제안서 확정본', finalNote: '작업함에서 결재까지 마친 확정본이 여기에 자동으로 들어옵니다. 이 목록에서는 올리거나 지울 수 없습니다.',
+    finalCols: ['파일 이름', '결재 완료일', '결재자'], goTasks: '내 작업함으로 가기',
+    dueHead: '제안서 제출 마감일', dueSave: '저장', dueSaving: '저장 중…', dueSaved: '제안서 제출 마감일을 저장했습니다.',dueNeed: '마감일을 고르세요. 이 날짜는 미정으로 둘 수 없습니다.',
+    dueLoading: '마감일을 불러오는 중입니다…', dueFail: '마감일을 확인할 수 없습니다.', dueRef: function (d) { return '공고상 접수 마감: ' + d + ' (공고 자료, 참고)'; },
+    apprHead: '제안서 품의 자료', filesHidden: '담당자 화면에서는 파일 이름만 볼 수 있습니다.',
+    ptAt: '발표 일시', ptPlace: '발표 장소', ptEmpty: '—',
+  };
+  function dayOf(iso) { const m = /^(\d{4}-\d{2}-\d{2})/.exec(str(iso)); return m ? m[1] : ''; }
+  // 제안서 담당자 수. pa = prep.js의 S.pa(배정 상자 현황). 목록을 못 받았으면 -1(영업 담당을 세는 설정이면 영업 담당 수).
+  pt.assignCount = function (pa, sales, view) {
+    const d = pa && pa.assign && pa.assign.state === 'ok' && pa.assign.d && Array.isArray(pa.assign.d.assignees) ? pa.assign.d : null;
+    const sl = sales && view && Array.isArray(view.assignees) ? view.assignees.filter(function (a) { return a && str(a.name); }).length : 0;
+    if (!d) return sl > 0 ? sl : -1;
+    return d.assignees.length + sl;
+  };
+  // 제안서 확정본(서버가 view.proposal_final 배열로 줌, 행 = name·kind·approved_at·approver_name·task_id). 확정본 연계 원천은 이 한 함수만 본다.
+  pt.proposalFinalOf = function (view) {
+    const a = view && view.proposal_final;
+    return Array.isArray(a) ? { state: 'ok', list: a.filter(function (x) { return x && typeof x === 'object'; }) } : { state: 'unknown', list: [] };
+  };
+  // 발표 일시·장소(가칭 view.presentation { at, place } — 읽기만, 입력·저장은 행사 일정 작업이 맡는다)
+  pt.ptInfoOf = function (view) {
+    const p = view && view.presentation;
+    return p && typeof p === 'object' ? { state: 'ok', at: str(p.at).trim(), place: str(p.place).trim() } : { state: 'unknown', at: '', place: '' };
+  };
+  // 제출 마감일(제안서 단계의 목표일: GET …/prep/plan-dates 의 steps[PROPOSAL]). pd = prep.js의 S.pd { state, d, busy, err }
+  pt.planDueOf = function (pd) {
+    const p = pd && typeof pd === 'object' ? pd : {};
+    const base = { busy: !!p.busy, err: str(p.err) };
+    if (p.state === 'ok' && p.d && typeof p.d === 'object') {
+      const st = arr(p.d.steps).filter(function (x) { return x && x.step_cd === 'PROPOSAL'; })[0];
+      if (st) return Object.assign(base, { state: 'ok', date: str(st.plan_date).slice(0, 10), rev: Number(st.rev_no) || 0, canEdit: p.d.can_edit === true });
+    }
+    return Object.assign(base, { state: p.state === 'loading' ? 'loading' : 'unknown', date: '', rev: 0, canEdit: false });
+  };
+  // 필수 제출서류 { m(필수 수), n(준비된 수) } | null. 살아 있는 목록(S.sd)이 있으면 그 값, 없으면 현황 줄의 서버 칸.
+  pt.docsOf = function (x) {
+    const sd = x && x.sd;
+    if (sd && sd.state === 'ok' && sd.d) { const mdl = pt.sdModel(sd.d); return { m: mdl.req.m, n: mdl.req.n }; }
+    const c = x && x.row && x.row.cells && x.row.cells.SUBMIT_DOCS;
+    if (c && typeof c === 'object' && c.docs_required != null && c.docs_ready != null) return { m: Number(c.docs_required) || 0, n: Number(c.docs_ready) || 0 };
+    return null;
+  };
+  // 품의 자료(PROP_APPR 유효 파일) 수. 첨부 목록을 못 받았으면 -1.
+  pt.apprCount = function (attach) {
+    if (!Array.isArray(attach)) return -1;
+    return attach.filter(function (r) { return r && r.valid && r.task_cd === pt.PREP4.apprKind; }).length;
+  };
+  // o = { pa, pd, sd, row, marks, attach } → prep.js paintCase가 view.prep4에 적는다
+  pt.prep4Facts = function (view, o) {
+    const x = o || {};
+    return { asg: pt.assignCount(x.pa, pt.PREP4.salesCounts, view), due: pt.planDueOf(x.pd), docs: pt.docsOf(x), apprN: pt.apprCount(x.attach),
+      ptMark: pt.cellState(x.row, 'PT', x.marks).mark };
+  };
+  // 새 4단계의 완료 조건 → [{ label, text, done }]. 줄 글자는 design-reviewer 1114.
+  pt.p4Checks = function (s, view) {
+    const K = T.p4, f = view && view.prep4 && typeof view.prep4 === 'object' ? view.prep4 : {};
+    const known = function (n) { return typeof n === 'number' && n >= 0; };
+    switch (s && s.id) {
+      case 'PREP_PLAN': {
+        const asg = known(f.asg) ? f.asg : -1, due = f.due && f.due.state === 'ok' ? f.due : null;
+        return [{ label: K.asgLbl, text: asg < 0 ? K.unknown : asg > 0 ? K.asgN(asg) : K.asgNone, done: asg > 0 },
+          { label: K.dueLbl, text: !due ? K.unknown : due.date ? due.date : K.dueNone, done: !!(due && due.date) }];
+      }
+      case 'PREP_WRITE': {
+        const fin = pt.proposalFinalOf(view), nf = fin.list.length, dm = f.docs && typeof f.docs === 'object' ? f.docs : null;
+        const docsDone = !!dm && dm.m > 0 && dm.n >= dm.m;
+        return [{ label: K.finalLbl, text: fin.state !== 'ok' ? K.unknown : nf ? K.finalN(nf) : K.finalNone, done: fin.state === 'ok' && nf > 0 },
+          { label: K.docsLbl, text: !dm ? K.unknown : dm.m < 1 ? K.docsNone : docsDone ? K.docsAll(dm.m) : K.docsSome(dm.m, dm.n), done: docsDone }];
+      }
+      case 'PREP_APPR': {
+        const n = known(f.apprN) ? f.apprN : -1;
+        return [{ label: K.apprLbl, text: n < 0 ? K.unknown : n > 0 ? K.apprN(n) : K.apprNone, done: n >= pt.PREP4.apprMin && n > 0 }];
+      }
+      case 'PT': {
+        const p = pt.ptInfoOf(view), marked = str(f.ptMark) === 'DONE', both = p.state === 'ok' && !!p.at && !!p.place;
+        const text = both ? p.at + ' · ' + p.place : marked ? K.ptMarked : p.state !== 'ok' ? K.unknown : p.at ? K.ptAtOnly : p.place ? K.ptPlaceOnly : K.ptNone;
+        return [{ label: K.ptLbl, text: text, done: both || marked }];
+      }
+      default: return [];
+    }
+  };
+  pt.p4All = function (checks) { return arr(checks).length > 0 && arr(checks).every(function (c) { return c.done; }); };
+  pt.p4Done = function (s, view) { return pt.p4All(pt.p4Checks(s, view)); };
 
   // ════════════════════════════════════════════════════════════════
   // 5·6·7단계(가격결정위원회·출연금심의위원회·이사회) — NEXT 143 단계 5, design-reviewer 2026-12-04_0928_a13a58ac.
@@ -1395,6 +1504,16 @@
     }
     const stg = pt.stageOf(v, s);
     if (stg) { stageState(out, stg); return out; }
+    if (pt.isPrep4(s)) {   // 제안서 작성 구간 4단계(12-07): 완료 조건 목록(v.prep4 사실)이 끝남을 정한다. 4단계는 옛 PT 칸을 완료로 표시했거나 대상 아님으로 고른 건도 인정한다.
+      const ck = pt.p4Checks(s, v), k = ck.filter(function (c) { return c.done; }).length;
+      let done = pt.p4All(ck), na = false;
+      if (s.id === 'PT') { const c = pt.cellState(row, 'PT', marks); if (c.mark === 'DONE') done = true; na = c.mark === 'NA'; }
+      out.closed = done || na;
+      out.glyph = done ? 'done' : na ? 'na' : k > 0 ? 'prog' : '';
+      out.text = done ? T.stDone : na ? G.hold.NON_TARGET : T.stTodo;
+      if (!out.closed && ck.length > 1) out.cnt = '완료 ' + k + '/' + ck.length;
+      return out;
+    }
     if (s.kind === 'start') {
       const sc = str(v.state_cd);
       if (sc === 'CONFIRMED' || sc === '') out.text = T.stTodo;
@@ -2156,6 +2275,7 @@
   pt.condHtml = function (s, view, row, marks) {
     const v = view || {};
     if (str(v.state_cd) === 'CANCELLED') return '';
+    if (pt.isPrep4(s)) return '';   // 새 4단계는 완료 조건 체크 목록(pt.p4BodyHtml)이 대신한다(12-07)
     const stg = pt.stageOf(v, s);
     if (stg) return pt.stageOkHtml(s, v, stg);   // 5·6·7단계는 서버 stages로 그린다
     const text = pt.condText(s, v);
@@ -2476,7 +2596,7 @@
     const left = mdl.lim.items_left == null ? null : Number(mdl.lim.items_left);
     const full = edit && ((left !== null && left <= 0) || (mdl.lim.rows_left != null && Number(mdl.lim.rows_left) <= 0));
     const marked = str(x.marked);
-    const open = !!edit && (marked !== 'DONE' && marked !== 'NA');
+    const open = !!edit && !x.noMark && (marked !== 'DONE' && marked !== 'NA');   // x.noMark: 새 4단계는 손 체크 칸이 없어 [완료 체크로 가기]도 없다(12-07)
     const m = mdl.req.m, n = mdl.req.n;
     // ① 머리: 제목 + 요약 + 단추
     let sum = '';
@@ -2485,7 +2605,7 @@
       sum = '<span class="sd-sum' + (all ? ' is-full' : '') + '"><span>' + sdGlyphText(all ? K.reqAll(m) : K.reqSum(m, n), all) + '</span>' +
         '<span class="sd-pg" aria-hidden="true"><i style="width:' + Math.max(0, Math.min(100, Math.round(n * 100 / m))) + '%"></i></span>' +
         (all && open ? '<button type="button" data-act="sd-gomark">' + esc(K.goMark) + '</button>' : '') +
-        (all && !edit && marked !== 'DONE' && marked !== 'NA' ? '<span class="ts-note">' + esc(K.markByOwner) + '</span>' : '') + '</span>';
+        (all && !edit && !x.noMark && marked !== 'DONE' && marked !== 'NA' ?'<span class="ts-note">' + esc(K.markByOwner) + '</span>' : '') + '</span>';
     }
     const acts = edit ? '<div class="ts-acts"><button type="button" data-act="sd-import"' + (busyImp ? ' aria-disabled="true"' : '') + '>' +
       esc(busyImp ? K.importing : lr ? K.importAgain : K.importGo) + '</button><button type="button" data-act="sd-add"' + (full ? ' aria-disabled="true"' : '') + '>' + esc(K.add) + '</button></div>' : '';
@@ -2701,6 +2821,72 @@
       '<div class="dlg-note"><p class="dlg-err" id="sd-err" role="alert"></p></div><div class="dlg-body">' + body + '</div></div></div>';
   };
 
+  // ── 제안서 작성 구간 4단계 본문(12-07) ──
+  // 제안서 확정본 표(읽기 전용) — 확정본 연계 목록을 그리는 유일한 곳. 머리값·칸 모두 가운데, 비어 있어도 머리줄 + 빈 행 1줄.
+  // 0건(또는 확인 불가)일 때만 표 아래에 [내 작업함으로 가기]. 내려받기 단추는 없다.
+  pt.finalDocsHtml = function (r) {
+    const K = T.p4, ok = !!r && r.state === 'ok', list = ok ? r.list : [];
+    const rows = list.map(function (x) {
+      return '<tr><td>' + esc(str(x.name)) + '</td><td>' + esc(dayOf(x.approved_at)) + '</td><td>' + esc(str(x.approver_name)) + '</td></tr>';
+    }).join('');
+    return '<div class="ts-sec"><h4 class="ts-sec-h">' + esc(K.finalHead) + '</h4>' + note(K.finalNote) +
+      '<table class="pa-tbl"><caption class="sr-only">' + esc(K.finalHead) + '</caption><thead><tr>' + K.finalCols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') +
+      '</tr></thead><tbody>' + (rows || te.rowHtml(3)) + '</tbody></table>' +
+      (ok ? '' : '<p class="ts-note">' + esc(K.unknown) + '</p>') +
+      (list.length ? '' : '<div class="ts-acts"><button type="button" data-act="go-nav" data-nav="tasks">' + esc(K.goTasks) + '</button></div>') + '</div>';
+  };
+  // 제안서 제출 마감일 칸(배정 상자 맨 아래). 영업(담당)만 고친다 — 서버 can_edit. 미정 체크 없음.
+  pt.dueBoxHtml = function (m) {
+    const d = pt.planDueOf(m && m.pd), K = T.p4;
+    let b;
+    if (d.state === 'loading') b = '<p class="pa-note" role="status">' + esc(K.dueLoading) + '</p>';
+    else if (d.state !== 'ok') b = '<p class="pa-note" role="alert">' + esc(K.dueFail) + '</p><div class="pa-row"><button type="button" data-act="pd-retry">' + esc(K.retry) + '</button></div>';
+    else if (d.canEdit) {
+      b = '<div class="ts-form"><label class="pa-sub" for="pd-date">' + esc(K.dueHead) + '</label><input id="pd-date" type="date" value="' + esc(d.date) + '"' + (d.busy ? ' readonly' : '') + ' aria-describedby="pd-err">' +
+        '<button type="button" data-act="pd-save"' + (d.busy ? ' aria-disabled="true"' : '') + '>' + esc(d.busy ? K.dueSaving : K.dueSave) + '</button></div>';
+    } else b = '<p class="pa-sub">' + esc(K.dueHead) + '</p><p class="pa-note">' + esc(d.date || K.dueNone) + '</p>';
+    const ref = m && str(m.dueRef) ? '<p class="pa-note" id="pd-ref">' + esc(K.dueRef(str(m.dueRef))) + '</p>' : '';
+    return '<div class="pa-due">' + b + ref + '<p class="pa-err" id="pd-err" role="alert">' + esc(d.err) + '</p></div>';
+  };
+  // 1단계: 배정 상자(+ 맨 아래 마감일) → 사전준비 승인 요청 줄(제안서 작성하기·작성 중 줄은 그리지 않는다)
+  pt.p4PlanHtml = function (m, v) {
+    const due = pt.dueBoxHtml(m);
+    let box = pxa && m.access ? pxa.assignBoxHtml(m.access, m.pa, due) : '';
+    if (!box || box.indexOf('class="pa-due"') < 0) box += '<div class="pa-sec" id="pd-sec"><div class="pa-sec-b">' + due + '</div></div>';   // 배정 상자가 없거나 꺼진 건: 마감일은 따로 한 상자
+    const sc = str(v.state_cd);
+    const end = PROPOSAL_STATES.indexOf(sc) >= 0 ? prep.endHtml(v, { confirm: m.confirm, withdrawing: m.withdrawing }, { noStart: true }) : (sc === 'CANCELLED' ? '' : note(T.proposalLater));
+    return box + end;
+  };
+  // 2단계: 제안서 확정본(자동 연계, 읽기 전용) → 제출서류 목록
+  pt.p4WriteHtml = function (m, v) {
+    const sdm = pt.sdLater(v) ? { state: 'later' } : m.submitDocs;
+    return pt.finalDocsHtml(pt.proposalFinalOf(v)) + pt.submitDocsHtml(sdm, { marked: '', noMark: true, ended: str(v.state_cd) === 'CANCELLED' || !!(m.row && m.row.ended) });
+  };
+  // 3단계: 제안서 품의 자료 올리기(m.apprFiles = prep.js가 만든 목록 표)
+  pt.p4ApprHtml = function (m, v) {
+    const K = T.p4;
+    const files = m.apprFiles ? str(m.apprFiles) : note(pb.PRE_OPEN_STATES.indexOf(str(v.state_cd)) >= 0 ? prep.T.tasksLater : K.filesHidden);
+    return sec(K.apprHead, files);
+  };
+  // 4단계: 발표 일시·장소(읽기용 — 입력·저장은 행사 일정 작업이 채운다)
+  pt.p4PtHtml = function (v) {
+    const K = T.p4, p = pt.ptInfoOf(v);
+    const val = function (x) { return x ? '<span class="m">' + esc(x) + '</span>' : esc(K.ptEmpty); };
+    return '<dl class="ts-facts"><div><dt>' + esc(K.ptAt) + '</dt><dd>' + val(p.at) + '</dd></div><div><dt>' + esc(K.ptPlace) + '</dt><dd>' + val(p.place) + '</dd></div></dl>' +
+      (p.state === 'ok' ? '' : note(K.unknown));
+  };
+  // 새 4단계 본문: 완료 조건 체크 목록(끝난 조건은 ✓ + 초록) → 단계 본문
+  pt.p4BodyHtml = function (m, s) {
+    const v = m.view || {}, ck = pt.p4Checks(s, v);
+    const top = pt.condChecksHtml(ck, pt.p4All(ck) ? G.ck.allDone : '');
+    switch (s.id) {
+      case 'PREP_PLAN': return top + pt.p4PlanHtml(m, v);
+      case 'PREP_WRITE': return top + pt.p4WriteHtml(m, v);
+      case 'PREP_APPR': return top + pt.p4ApprHtml(m, v);
+      default: return top + pt.p4PtHtml(v);
+    }
+  };
+
   // m: prep.caseHtml과 같은 모델 + { row, marks, rowState, idx, markBusy }
   pt.bodyHtml = function (m) {
     const v = m.view || {};
@@ -2710,8 +2896,9 @@
     const gate = pt.markGate(v, m.row, m.rowState);
     const ctx = { confirm: m.confirm, withdrawing: m.withdrawing };
     const sk = pt.stageKind(s);   // 5·6·7단계 — 본문과 완료 조건 줄은 stageBodyHtml이 상태 줄 뒤에 그린다
+    const p4 = pt.isPrep4(s);     // 제안서 작성 구간 4단계(12-07) — 본문 맨 위 완료 조건 체크 목록은 p4BodyHtml이 그린다
     let h = '<div class="ts-pos">' + esc(pt.phaseLabel(s.ph)) + ' · ' + pt.stepNo(idx) + ' / ' + pt.phaseSize(s.ph) + '</div>' +
-      '<h3 class="ts-step-title" id="ts-step-title" tabindex="-1">' + esc(s.label) + '</h3>' + (sk ? '' : pt.condHtml(s, v, m.row, m.marks));
+      '<h3 class="ts-step-title" id="ts-step-title" tabindex="-1">' + esc(s.label) + '</h3>' + (sk || p4 ? '' : pt.condHtml(s, v, m.row, m.marks));
     if (s.kind === 'start') {
       const sc = str(v.state_cd);
       if (sc === 'CONFIRMED' || sc === 'OPEN_PENDING') h += note(T.startHint) + prep.endHtml(v, ctx);
@@ -2759,7 +2946,10 @@
       h += note(T.noticeGuide) + '<div class="ts-acts">' + T.noticeNav.map(function (n) {
         return '<button type="button" data-act="go-nav" data-nav="' + n[0] + '">' + esc(n[1]) + '</button>';
       }).join('') + '</div>';
+    } else if (p4) {
+      h += pt.p4BodyHtml(m, s);
     } else if (s.id === 'SUBMIT_DOCS') {
+      // (옛 6단계 분기 — 12-07부터 새 4단계에서는 도달하지 않는다. 정리는 cleaner 몫)
       // 제출서류: 서류 목록 절(.ts-sec.sd는 submitDocsHtml이 스스로 그린다) + 완료 체크 절. 준비 과제 카드(tasksBlock)는 쓰지 않는다.
       const sdm = pt.sdLater(v) ? { state: 'later' } : m.submitDocs;
       h += pt.submitDocsHtml(sdm, { marked: pt.cellState(m.row, s.cd, m.marks).mark, ended: str(v.state_cd) === 'CANCELLED' || !!(m.row && m.row.ended) }) +
@@ -2876,7 +3066,7 @@
     }
     return prep.caseHeadHtml(m) + prep.caseNoticeHtml(m) +
       pt.phasesHtml(pm) +
-      (acc && lvl === 'READ' ? pxa.roHtml(acc, phk) : '') + (acc && phk === 'prep' ? pxa.assignBoxHtml(acc, m.pa) : '') +
+      (acc && phk === 'prep' && pxa.isAssigneeOnly(acc) ? pxa.asgRoHtml() : '') + (acc && lvl === 'READ' ? pxa.roHtml(acc, phk) : '') +
       '<div class="ts-detail"><nav class="ts-steps" id="ts-steps" aria-label="' + esc(T.stepsNav(pt.phaseLabel(pt.phaseOf(idx)))) + '">' +
       pt.stepsHtml(pt.stepsModel(v, m.row, m.marks, idx)) + '</nav>' +
       '<section class="ts-body" id="ts-body" aria-labelledby="ts-step-title">' + pt.bodyHtml(m) + '</section></div>' +

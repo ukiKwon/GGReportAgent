@@ -99,7 +99,7 @@ test('폴백: access가 없으면(응답 없음·404) 화면은 access 키가 �
   assert.strictEqual(a, b);
   assert.ok(a.indexOf('pa-veil') < 0 && a.indexOf('pa-assign') < 0 && a.indexOf('ts-detail') > 0);
   // 제안서 작성 구간에도 상자 없음
-  assert.ok(pt.caseHtml(model(idxOf('PROPOSAL'), null)).indexOf('pa-assign') < 0);
+  assert.ok(pt.caseHtml(model(idxOf('PREP_PLAN'), null)).indexOf('pa-assign') < 0);
 });
 
 test('ctl.load: 404·오류·모양이 다른 응답은 모두 null', async function () {
@@ -149,10 +149,15 @@ const ASG = {
 test('배정 상자: 영업 개설 팀(access.proposal_assign)에게만, 관심 건은 비활성 문구', function () {
   const on = acc({ prep: 'WRITE', proposal: 'WRITE', after: 'WRITE' }, null, { enabled: true, reason: '' });
   const asg = { assign: { id: 'B1', state: 'ok', d: pa.parseAssignees(ASG) }, sel: [], skip: false };
-  const h = pt.caseHtml(model(idxOf('PROPOSAL'), on, { pa: asg }));
+  const h = pt.caseHtml(model(idxOf('PREP_PLAN'), on, { pa: asg }));
   assert.ok(h.indexOf('id="pa-assign"') > 0 && h.indexOf('제안서 담당자 배정') > 0);
-  const none = pt.caseHtml(model(idxOf('PROPOSAL'), acc({ prep: 'WRITE', proposal: 'WRITE', after: 'WRITE' }, null, null), { pa: asg }));
+  // 12-07: 배정 상자는 구간 머리가 아니라 1단계 본문 안에 있고, 상자 맨 아래에 제출 마감일 칸이 붙는다
+  assert.ok(h.indexOf('id="ts-body"') < h.indexOf('id="pa-assign"') && h.indexOf('id="pa-assign"') < h.indexOf('class="pa-due"'), '배정 상자는 본문 안, 마감일은 그 아래');
+  // 다른 단계 본문에는 상자가 없다
+  assert.ok(pt.caseHtml(model(idxOf('PREP_WRITE'), on, { pa: asg })).indexOf('id="pa-assign"') < 0);
+  const none = pt.caseHtml(model(idxOf('PREP_PLAN'), acc({ prep: 'WRITE', proposal: 'WRITE', after: 'WRITE' }, null, null), { pa: asg }));
   assert.ok(none.indexOf('pa-assign') < 0, 'proposal_assign 없으면 상자 없음');
+  assert.ok(none.indexOf('id="pd-sec"') > 0 && none.indexOf('class="pa-due"') > 0, '상자가 없으면 마감일은 따로 한 상자');
   const off = pa.assignBoxHtml(acc({ prep: 'WRITE', proposal: 'WRITE', after: 'WRITE' }, null, { enabled: false, reason: 'WATCH' }), null);
   assert.ok(off.indexOf('목표 기관이 되면 지정할 수 있습니다.') > 0 && off.indexOf('pa-off') > 0 && off.indexOf('disabled') > 0 && off.indexOf('pa-asg-req') < 0);
 });
@@ -197,7 +202,7 @@ test('accessibleIdx: 처음 보일 단계가 가려진 구간이면 열린 구�
   const a = acc(MEMBER, { prep: REQ('NONE'), after: REQ('NONE') }, null);
   const i = pa.accessibleIdx(pt, 0, a, view(), null, []);
   assert.strictEqual(pt.phaseOf(i), 'prep');
-  assert.strictEqual(pa.accessibleIdx(pt, idxOf('PROPOSAL'), a, view(), null, []), idxOf('PROPOSAL'));
+  assert.strictEqual(pa.accessibleIdx(pt, idxOf('PREP_PLAN'), a, view(), null, []), idxOf('PREP_PLAN'));
   assert.strictEqual(pa.accessibleIdx(pt, 0, null, view(), null, []), 0, 'access 없으면 그대로');
 });
 

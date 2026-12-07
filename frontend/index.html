@@ -1711,6 +1711,10 @@
   .pa-ov-t { margin:0; font-size:16px; font-weight:700; color:var(--fg); }
   .pa-none { margin:12px 0; padding:12px 0; font-size:15px; color:var(--fg); }
   .pa-ro { margin:10px 0 0; font-size:14px; font-weight:700; color:var(--blue); }
+  .pa-asg-ro { margin:0 0 10px; } .pa-asg-ro .pa-ro { margin:0 0 6px; }
+  .pa-due { display:flex; flex-direction:column; gap:4px; margin-top:4px; padding-top:10px; border-top:1px solid var(--line); }
+  .pa-sec-b > .pa-due:first-child { margin-top:0; padding-top:0; border-top:0; }
+  .pa-due .ts-form label.pa-sub { color:var(--fg); }   /* .ts-form label(회색)보다 우선 */
   .pa-pri, .pa-wait { min-height:32px; padding:0 14px; font-size:14px; font-weight:700; color:#fff; border-radius:var(--r); cursor:pointer; }
   .pa-pri { background:var(--accent-color); border:1px solid var(--accent-color); }
   .pa-pri:hover { background:#0a42ad; border-color:#0a42ad; }
@@ -1740,7 +1744,7 @@
   .pa-chip.blue { color:var(--blue); }
   .pa-gray { color:var(--gray); }
   .pa-tbl { width:100%; border-collapse:collapse; font-size:14px; }
-  .pa-tbl th, .pa-tbl td { border:1px solid var(--line); padding:5px 8px; text-align:left; }
+  .pa-tbl th, .pa-tbl td { border:1px solid var(--line); padding:5px 8px; text-align:center; }
   .pa-tbl thead th { background:#eef1f5; color:var(--muted); font-weight:400; }
   .pa-tbl tr.is-off td { color:var(--muted); }
   .pa-tbl .pa-chk-c { width:36px; text-align:center; } .pa-tbl .pa-act-c { width:1%; white-space:nowrap; text-align:right; }

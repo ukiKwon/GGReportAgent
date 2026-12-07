@@ -508,7 +508,7 @@ test('완료 조건 문안·J1·J19·J20: id로 가르고 번호·RATE_PRE 없�
   assert.strictEqual(pt.stageKind(pt.STEPS[idxOf('RATE_PRE')]), 'COMMITTEE');
   assert.ok(SRC.indexOf('8단계') < 0);
   const h = body(bst());
-  assert.ok(/data-act="ts-prev">이전: [^<]+</.test(h) && /class="ts-go" data-act="ts-next">다음: 제안서</.test(h));
+  assert.ok(/data-act="ts-prev">이전: [^<]+</.test(h) && /class="ts-go" data-act="ts-next">다음: 담당자 및 마감일정</.test(h));
   const bs = pt.STEPS[idxOf('BOARD_DOC')];
   assert.ok(h.indexOf('<div class="ts-pos">' + pt.phaseLabel(bs.ph) + ' · ' + pt.stepNo(idxOf('BOARD_DOC')) + ' / ' + pt.phaseSize(bs.ph) + '</div>') === 0, '위치 줄은 본문 맨 앞 그대로(숫자는 pt에서 계산 — J19)');
   // 12-06 화면에서 뺀 위원회 상시 안내 문구는 문구 묶음에도 남기지 않는다(원문은 화면규칙 '화면 안내문 원문 보관')
