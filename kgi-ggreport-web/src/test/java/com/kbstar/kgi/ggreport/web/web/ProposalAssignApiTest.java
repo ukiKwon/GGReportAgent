@@ -181,9 +181,16 @@ public class ProposalAssignApiTest {
         assertEquals(200, decide(id, LEAD, "APPROVE").getResponse().getStatus());
         assertEquals("DS", jdbc.queryForObject("SELECT KIND_CD FROM BID_IT_ASSIGNMENT WHERE BID_CASE_ID = ? AND EMP_NO = ?", String.class, bid, DESIGNER));
         assertEquals(200, deleteAs("/bidcases/" + bid + "/proposal-assignees/" + DESIGNER, SALES).getResponse().getStatus());
-        // 팀장 본인 요청 = LEAD_SELF(결재 행 없음), skip 이면 400
+        // 팀장 본인 요청 = LEAD_SELF(결재 행 없음). skip 은 스위치 꺼짐이면 403 APPROVAL_SKIP_OFF(먼저 검사), 켜짐이면 400 APPROVAL_SKIP_NOT_NEEDED
+        MvcResult off = requestAssign(LEAD, DESIGNER, "\"skip_approval\":true");
+        assertEquals(off.getResponse().getContentAsString(), 403, off.getResponse().getStatus());
+        assertEquals("APPROVAL_SKIP_OFF", json(off).path("detail").path("code").asText());
+        settings.setApprovalSkip(true);   // @After 가 false 로 되돌린다
         MvcResult skip = requestAssign(LEAD, DESIGNER, "\"skip_approval\":true");
-        assertEquals(400, skip.getResponse().getStatus());
+        assertEquals(skip.getResponse().getContentAsString(), 400, skip.getResponse().getStatus());
+        assertEquals("APPROVAL_SKIP_NOT_NEEDED", json(skip).path("detail").path("code").asText());
+        assertEquals(0, activeRows(DESIGNER));
+        settings.setApprovalSkip(false);
         MvcResult direct = requestAssign(LEAD, DESIGNER, null);
         assertEquals(direct.getResponse().getContentAsString(), 201, direct.getResponse().getStatus());
         assertEquals("DIRECT", json(direct).path("mode").asText());
