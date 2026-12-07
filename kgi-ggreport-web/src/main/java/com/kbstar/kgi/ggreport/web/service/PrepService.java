@@ -160,6 +160,7 @@ public class PrepService {
     private final PrepStageService stageSvc;          // 143 단계 4 — 상세 응답 stages(5·6·7단계 판정·구획, 읽기만)
     private final ProposalAccess proposalAccess;      // 150 4단계 — 상세·이력 PREP 열람 허가 판정(읽기만)
     private final TaskFileService taskFiles;          // NEXT 148 2차 — 제안서 확정본(디자이너 최종본) 파일 목록(읽기만)
+    private final EventSchedReader eventSched;        // a4 — 4단계 '제안발표(PT)' 일시·장소(읽기만, 권한 판정 없음 — detail 이 열람 확인 뒤 부른다)
 
     public PrepService(PrepMapper mapper, BidAssignmentService assignments, BidAssignmentMapper assignMapper,
                        SysUserMapper users, ApprovalRequestMapper requests, BidCaseMapper bidCases,
@@ -167,7 +168,8 @@ public class PrepService {
                        NotificationCommandService notes, PrepOpenApprovalSwitch openApproval, PrepAudit audit,
                        BidTargetSettings targetSettings, TargetLinkService links, BidTargetService targetSvc,
                        OrgScope org, WatchGate watch, PrepStageMapper stages, PrepWatchSwitch watchSwitch, PrepStageService stageSvc,
-                       ProposalAccess proposalAccess, TaskFileService taskFiles) {
+                       ProposalAccess proposalAccess, TaskFileService taskFiles, EventSchedReader eventSched) {
+        this.eventSched = eventSched;
         this.taskFiles = taskFiles;
         this.proposalAccess = proposalAccess;
         this.stageSvc = stageSvc;
@@ -313,6 +315,20 @@ public class PrepService {
         out.put("proposal_assignee_count", s.grant ? null : Integer.valueOf(mapper.countActiveItAssign(bidCaseId)));
         out.put("prop_appr_count", s.grant ? null : Integer.valueOf(mapper.countValidAttachByTask(bidCaseId, "PROP_APPR")));
         out.put("proposal_due", s.grant ? null : mapper.selectProposalPlanDate(bidCaseId));
+        // a4 — 4단계 '제안발표(PT)' 일시·장소 {date, start_time, place}(없으면 각 null). 허가 열람은 2구간 값이라 통째 null. 읽기 실패는 상세를 500 으로 만들지 않고 state=unknown.
+        Map<String, Object> pres = null;
+        String presState = null;
+        if (!s.grant) {
+            presState = "ok";
+            try {
+                pres = eventSched.presentation(bidCaseId);
+            } catch (RuntimeException e) {
+                LOG.warn("presentation read failed type={}", e.getClass().getSimpleName());   // 값·사번은 싣지 않는다
+                presState = "unknown";
+            }
+        }
+        out.put("presentation", pres);
+        out.put("presentation_state", presState);   // "ok"|"unknown"(행사 표 읽기 실패) — 허가 열람은 null
         if (s.grant) {   // 150 4단계 — 허가로 연 상세: 읽기 전용(viewer.* 는 활성 영업 담당 기준이라 모두 false), 사번 가림
             out.put("open_request", null);   // 지명자 사번·직위·신청 의견 — 1구간 열람 범위 밖(볼 수 없는 사람에게 null 을 주는 기존 모양과 같다)
             scrubEmpNos(out);

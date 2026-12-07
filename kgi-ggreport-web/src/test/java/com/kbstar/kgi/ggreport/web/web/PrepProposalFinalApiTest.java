@@ -300,4 +300,61 @@ public class PrepProposalFinalApiTest {
         flushCache();
         assertEquals("ok", detailAsSales().path("proposal_final_state").asText());
     }
+
+    // ── a4 — 4단계 '제안발표(PT)' 일시·장소(presentation·presentation_state) ──
+
+    private void ptDate(String day) {
+        jdbc.update("INSERT INTO BID_PREP_PLAN (BID_CASE_ID, STEP_CD, REV_NO, KIND_CD, PLAN_DATE, PREV_PLAN_DATE, ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED,"
+                        + " SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT, DATE_TBD_YN) VALUES (?,?,?,?,?,NULL,?,?,0,?,?,0,?,0)",
+                bid, "PT", 1, "EVENT", day, SALES, "김영업", "prep_detail", "plan_set", "2026-12-05T00:00:00+09:00");
+    }
+
+    private void ptSched(String time, String place) {
+        jdbc.update("INSERT INTO BID_EVENT_SCHED (BID_CASE_ID, EVENT_CD, REV_NO, START_TIME, PLACE, ATTEND_CEO_CD, ATTEND_EXEC_CD, ATTEND_DEPT_CD,"
+                        + " CHANGED_CD, ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES (?,?,?,?,?,?,?,?,?,?,?,0,?,?,0,?)",
+                bid, "PT", 1, time, place, "UNSET", "UNSET", "UNSET", "TIME,PLACE", SALES, "김영업", "event_sched", "event_save", "2026-12-05T00:00:00+09:00");
+    }
+
+    @Test
+    public void 발표_값_없으면_각_null_state_ok() throws Exception {
+        JsonNode o = detailAsSales();
+        assertTrue(o.path("presentation").isObject());
+        assertTrue(o.path("presentation").has("date") && o.path("presentation").path("date").isNull());
+        assertTrue(o.path("presentation").has("start_time") && o.path("presentation").path("start_time").isNull());
+        assertTrue(o.path("presentation").has("place") && o.path("presentation").path("place").isNull());
+        assertEquals("ok", o.path("presentation_state").asText());
+    }
+
+    @Test
+    public void 발표_값_있으면_날짜_시각_장소() throws Exception {
+        ptDate("2026-12-20");
+        ptSched("14:30", "가상 본점 대회의실");
+        flushCache();
+        JsonNode o = detailAsSales();
+        assertEquals("2026-12-20", o.path("presentation").path("date").asText());
+        assertEquals("14:30", o.path("presentation").path("start_time").asText());
+        assertEquals("가상 본점 대회의실", o.path("presentation").path("place").asText());
+        assertEquals("ok", o.path("presentation_state").asText());
+        assertEquals("2026-12-20", detailAs(SALES_HEAD).path("presentation").path("date").asText());
+    }
+
+    @Test
+    public void 발표_열람_허가자는_null() throws Exception {
+        ptDate("2026-12-20");
+        ptSched("14:30", "가상 본점 대회의실");
+        designTask("최종완료");
+        dsnFinalAct();
+        long aid = created(postJson("/bidcases/" + bid + "/proposal-assignees/requests", SALES, "{\"emp_no\":\"" + IT + "\"}"));
+        assertEquals(200, status(decide(aid, IT_LEAD, "APPROVE")));
+        long vid = created(postJson("/bidcases/" + bid + "/view-requests", IT, "{\"section_cd\":\"PREP\"}"));
+        assertEquals(200, status(decide(vid, LEAD, "APPROVE")));
+        MvcResult d = getAs(prepPath(), IT);
+        assertEquals(body(d), 200, status(d));
+        JsonNode o = json(d);
+        assertEquals("PROPOSAL_GRANT_PREP", o.path("view_basis").asText());
+        String text = body(d);
+        assertTrue(text, o.has("presentation") && o.path("presentation").isNull());
+        assertTrue(text, o.has("presentation_state") && o.path("presentation_state").isNull());
+        assertFalse(text, text.contains("가상 본점 대회의실"));
+    }
 }
