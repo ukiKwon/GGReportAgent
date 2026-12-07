@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>시안 — 제안서 담당자 2구간 읽기 안내 (2026-12-07)</title>
+<style>
+:root { --bg:#d9dee5; --panel:#fff; --panel2:#f6f7f9; --line:#9aa3ad; --line-strong:#4f5963; --fg:#1e2124; --muted:#464c53;
+  --red:#bd2c0f; --orange:#8a5c00; --blue:#0a65ab; --green:#1d6f3a; --gray:#5c6670; --accent-color:#0b50d0; --r-sm:2px; --r:4px; --r-lg:6px;
+  --font-text:"KB Text","Malgun Gothic","Segoe UI",sans-serif; --font-display:"KB Display","KB Text","Malgun Gothic","Segoe UI",sans-serif;
+  --mono:"KB Text",Consolas,"Malgun Gothic",monospace; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:400 15px/1.5 var(--font-text); }
+:focus-visible { outline:2px solid var(--accent-color); outline-offset:2px; }
+.mk { max-width:1200px; margin:0 auto; padding:20px 24px 56px; }
+.mk-h { margin:0 0 4px; font:700 22px/1.3 var(--font-display); }
+.mk-p { margin:0 0 4px; font-size:14px; color:var(--muted); max-width:80ch; }
+.mk-p b { color:var(--fg); }
+.fig { margin:32px 0 0; }
+.fig > h2 { margin:0; font:700 18px var(--font-display); }
+.cap { margin:2px 0 10px; font-size:14px; color:var(--muted); }
+.cap b { color:var(--fg); }
+.stage { background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r-lg); padding:16px; }
+
+/* 기관 머리(모양 예시) */
+.ih { display:flex; align-items:center; gap:12px; padding-bottom:10px; border-bottom:1px solid var(--line); }
+.ih h3 { margin:0; font:700 18px var(--font-display); }
+.ih .me { margin-left:auto; font-size:14px; color:var(--muted); }
+
+/* index.html 1606–1615 옮김 */
+.ts-phases { display:flex; gap:6px; margin:10px 0; }
+.ts-phase { flex:1 1 0; min-width:0; display:flex; align-items:center; gap:8px; min-height:40px; padding:6px 12px; text-align:left; font:inherit; font-size:15px; color:var(--fg);
+  background:var(--panel2); border:1px solid var(--line); border-radius:var(--r); cursor:pointer; }
+.ts-phase[aria-pressed="true"] { background:var(--panel); border-color:var(--accent-color); box-shadow:inset 0 -4px 0 var(--accent-color); font-weight:700; }
+.ts-pno { flex:0 0 auto; width:20px; height:20px; display:inline-flex; align-items:center; justify-content:center; font:700 14px var(--mono); color:var(--muted);
+  border:1px solid var(--line); border-radius:var(--r); background:var(--panel); }
+.ts-phase[aria-pressed="true"] .ts-pno { color:var(--accent-color); border-color:var(--accent-color); }
+
+/* index.html 1713·1733·1737 옮김 + 새 클래스 한 줄 */
+.pa-ro { margin:10px 0 0; font-size:14px; font-weight:700; color:var(--blue); }
+.pa-note { margin:0; font-size:14px; color:var(--muted); }
+.pa-row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+.pa-asg-ro { margin-top:10px; } .pa-asg-ro .pa-ro { margin:0; }
+
+/* 단계 틀(1616–1651 옮김, 줄임) */
+.ts-detail { display:grid; grid-template-columns:256px minmax(0,1fr); gap:12px; align-items:start; margin-top:10px; }
+.ts-steps { padding:4px; background:var(--panel2); border:1px solid var(--line); border-radius:var(--r); }
+.ts-steps ol { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:1px; }
+.ts-step { display:grid; grid-template-columns:22px minmax(0,1fr); align-items:center; gap:6px; width:100%; min-height:36px;
+  padding:6px 8px; text-align:left; font:inherit; font-size:15px; color:var(--fg); background:transparent; border:0; border-radius:var(--r); cursor:pointer; }
+.ts-step[aria-current="step"] { background:var(--panel); box-shadow:inset 3px 0 0 var(--accent-color); font-weight:700; }
+.ts-no { font:400 14px var(--mono); color:var(--muted); text-align:right; }
+.ts-body { min-width:0; display:flex; flex-direction:column; gap:12px; padding:14px 16px; background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r); }
+.ts-step-title { margin:0; font:700 16px var(--font-display); }
+.ts-note { margin:0; font-size:14px; color:var(--muted); }
+.ts-pager { display:flex; justify-content:space-between; gap:8px; padding-top:12px; border-top:1px solid var(--line); }
+table { width:100%; border-collapse:collapse; font-size:14px; }
+th, td { border:1px solid var(--line); padding:5px 8px; text-align:center; vertical-align:middle; }
+thead th { background:#eef1f5; color:var(--muted); font-weight:400; }
+
+button { font:inherit; font-size:14px; color:var(--fg); background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r);
+  min-height:32px; padding:0 14px; cursor:pointer; white-space:nowrap; }
+button:hover { background:var(--panel2); border-color:var(--fg); }
+.ts-pager button { font-weight:700; }
+.diff { margin:10px 0 0; font-size:14px; }
+.diff b { color:var(--blue); }
+</style>
+</head>
+<body>
+<main class="mk">
+  <h1 class="mk-h">제안서 담당자(전산·디자이너) — 2 제안서 작성 구간 읽기 안내</h1>
+  <p class="mk-p"><b>골라 주실 것 1:</b> 담당자가 2구간을 열었을 때 안내를 둘지(안 A·안 B) 지금처럼 두지 않을지(안 0).</p>
+  <p class="mk-p"><b>골라 주실 것 2:</b> 안내를 둔다면 [작업함으로 이동] 단추까지 둘지(안 A), 메뉴 위치만 글로 알릴지(안 B). 팀 권장은 안 A입니다.</p>
+  <p class="mk-p">기관 이름·서류 이름은 모양 예시입니다. 색·글자 크기는 실제 화면(index.html) 값을 그대로 옮겼습니다.</p>
+
+  <!-- 안 0 -->
+  <section class="fig" aria-labelledby="f0">
+    <h2 id="f0">안 0 — 지금 화면(안내 없음)</h2>
+    <p class="cap">담당자로 로그인해 2구간 → 제출서류 단계를 연 모습. 쓰기 단추만 사라지고 이유는 나오지 않습니다.</p>
+    <div class="stage">
+      <div class="ih"><h3>(예시) ○○시 금고</h3><span class="me">목표 기관</span></div>
+      <div class="ts-phases">
+        <button type="button" class="ts-phase" aria-pressed="false"><span class="ts-pno">1</span><span>제안 사전준비</span></button>
+        <button type="button" class="ts-phase" aria-pressed="true"><span class="ts-pno">2</span><span>제안서 작성</span></button>
+        <button type="button" class="ts-phase" aria-pressed="false"><span class="ts-pno">3</span><span>협약 및 사후 관리</span></button>
+      </div>
+      <div class="ts-detail">
+        <nav class="ts-steps" aria-label="제안서 작성 단계"><ol>
+          <li><button type="button" class="ts-step"><span class="ts-no">1</span><span>제안서</span></button></li>
+          <li><button type="button" class="ts-step"><span class="ts-no">2</span><span>발표자료</span></button></li>
+          <li><button type="button" class="ts-step" aria-current="step"><span class="ts-no">3</span><span>제출서류</span></button></li>
+          <li><button type="button" class="ts-step"><span class="ts-no">4</span><span>제안서제출품의</span></button></li>
+          <li><button type="button" class="ts-step"><span class="ts-no">5</span><span>제안서 제출</span></button></li>
+          <li><button type="button" class="ts-step"><span class="ts-no">6</span><span>PT</span></button></li>
+        </ol></nav>
+        <section class="ts-body">
+          <h4 class="ts-step-title">제출서류</h4>
+          <p class="ts-note">이 화면에는 파일을 올리지 않습니다. 목록과 체크는 이 건의 담당 영업이 합니다.</p>
+          <table><thead><tr><th>서류</th><th>부수</th><th>준비</th></tr></thead>
+            <tbody><tr><td>(예시) 서류 1</td><td>1</td><td><input type="checkbox" disabled checked aria-label="서류 1 준비"></td></tr>
+            <tr><td>(예시) 서류 2</td><td>2</td><td><input type="checkbox" disabled aria-label="서류 2 준비"></td></tr></tbody></table>
+          <div class="ts-pager"><button type="button">이전 단계</button><button type="button">다음 단계</button></div>
+        </section>
+      </div>
+    </div>
+    <p class="diff">무엇이 다른지: 기준 화면. 단추가 왜 없는지, 작업은 어디서 하는지 알 수 없습니다.</p>
+  </section>
+
+  <!-- 안 A -->
+  <section class="fig" aria-labelledby="fa">
+    <h2 id="fa">안 A — 구간 머리 안내 + [작업함으로 이동] (권장)</h2>
+    <p class="cap">구간 막대 바로 아래 한 곳에만. 2구간 안에서 단계를 옮겨도 그대로 보입니다.</p>
+    <div class="stage">
+      <div class="ih"><h3>(예시) ○○시 금고</h3><span class="me">목표 기관</span></div>
+      <div class="ts-phases">
+        <button type="button" class="ts-phase" aria-pressed="false"><span class="ts-pno">1</span><span>제안 사전준비</span></button>
+        <button type="button" class="ts-phase" aria-pressed="true"><span class="ts-pno">2</span><span>제안서 작성</span></button>
+        <button type="button" class="ts-phase" aria-pressed="false"><span class="ts-pno">3</span><span>협약 및 사후 관리</span></button>
+      </div>
+      <div class="pa-row pa-asg-ro" role="note">
+        <p class="pa-ro">ⓘ 이 구간은 읽기만 할 수 있습니다. 확정본은 담당 영업이 올립니다.</p>
+        <p class="pa-note">작업 상황 확인과 파일 공유는 작업함에서 합니다.</p>
+        <button type="button" data-act="go-nav" data-nav="tasks">작업함으로 이동</button>
+      </div>
+      <div class="ts-detail">
+        <nav class="ts-steps" aria-label="제안서 작성 단계"><ol>
+          <li><button type="button" class="ts-step"><span class="ts-no">1</span><span>제안서</span></button></li>
+          <li><button type="button" class="ts-step"><span class="ts-no">2</span><span>발표자료</span></button></li>
+          <li><button type="button" class="ts-step" aria-current="step"><span class="ts-no">3</span><span>제출서류</span></button></li>
+          <li><button type="button" class="ts-step"><span class="ts-no">4</span><span>제안서제출품의</span></button></li>
+          <li><button type="button" class="ts-step"><span class="ts-no">5</span><span>제안서 제출</span></button></li>
+          <li><button type="button" class="ts-step"><span class="ts-no">6</span><span>PT</span></button></li>
+        </ol></nav>
+        <section class="ts-body">
+          <h4 class="ts-step-title">제출서류</h4>
+          <p class="ts-note">이 화면에는 파일을 올리지 않습니다. 목록과 체크는 이 건의 담당 영업이 합니다.</p>
+          <table><thead><tr><th>서류</th><th>부수</th><th>준비</th></tr></thead>
+            <tbody><tr><td>(예시) 서류 1</td><td>1</td><td><input type="checkbox" disabled checked aria-label="서류 1 준비"></td></tr>
+            <tr><td>(예시) 서류 2</td><td>2</td><td><input type="checkbox" disabled aria-label="서류 2 준비"></td></tr></tbody></table>
+          <div class="ts-pager"><button type="button">이전 단계</button><button type="button">다음 단계</button></div>
+        </section>
+      </div>
+    </div>
+    <p class="diff">무엇이 다른지: <b>이유(확정본 자리)와 갈 곳을 한 번 알리고, 한 번 눌러 작업함으로 갑니다.</b> 제출서류 절 안에는 아무것도 더하지 않습니다.</p>
+  </section>
+
+  <!-- 안 B -->
+  <section class="fig" aria-labelledby="fb">
+    <h2 id="fb">안 B — 구간 머리 안내(글만)</h2>
+    <p class="cap">같은 자리, 단추 없이 메뉴 위치를 글로 알립니다.</p>
+    <div class="stage">
+      <div class="ih"><h3>(예시) ○○시 금고</h3><span class="me">목표 기관</span></div>
+      <div class="ts-phases">
+        <button type="button" class="ts-phase" aria-pressed="false"><span class="ts-pno">1</span><span>제안 사전준비</span></button>
+        <button type="button" class="ts-phase" aria-pressed="true"><span class="ts-pno">2</span><span>제안서 작성</span></button>
+        <button type="button" class="ts-phase" aria-pressed="false"><span class="ts-pno">3</span><span>협약 및 사후 관리</span></button>
+      </div>
+      <div class="pa-row pa-asg-ro" role="note">
+        <p class="pa-ro">ⓘ 이 구간은 읽기만 할 수 있습니다. 확정본은 담당 영업이 올립니다.</p>
+        <p class="pa-note">작업 상황 확인과 파일 공유는 [제안서 작성·관리 › 작업함]에서 합니다.</p>
+      </div>
+      <div class="ts-detail">
+        <nav class="ts-steps" aria-label="제안서 작성 단계"><ol>
+          <li><button type="button" class="ts-step"><span class="ts-no">1</span><span>제안서</span></button></li>
+          <li><button type="button" class="ts-step"><span class="ts-no">2</span><span>발표자료</span></button></li>
+          <li><button type="button" class="ts-step" aria-current="step"><span class="ts-no">3</span><span>제출서류</span></button></li>
+          <li><button type="button" class="ts-step"><span class="ts-no">4</span><span>제안서제출품의</span></button></li>
+          <li><button type="button" class="ts-step"><span class="ts-no">5</span><span>제안서 제출</span></button></li>
+          <li><button type="button" class="ts-step"><span class="ts-no">6</span><span>PT</span></button></li>
+        </ol></nav>
+        <section class="ts-body">
+          <h4 class="ts-step-title">제출서류</h4>
+          <p class="ts-note">이 화면에는 파일을 올리지 않습니다. 목록과 체크는 이 건의 담당 영업이 합니다.</p>
+          <table><thead><tr><th>서류</th><th>부수</th><th>준비</th></tr></thead>
+            <tbody><tr><td>(예시) 서류 1</td><td>1</td><td><input type="checkbox" disabled checked aria-label="서류 1 준비"></td></tr>
+            <tr><td>(예시) 서류 2</td><td>2</td><td><input type="checkbox" disabled aria-label="서류 2 준비"></td></tr></tbody></table>
+          <div class="ts-pager"><button type="button">이전 단계</button><button type="button">다음 단계</button></div>
+        </section>
+      </div>
+    </div>
+    <p class="diff">무엇이 다른지: 안 A와 문구가 같고 단추만 없습니다. 메뉴는 사용자가 직접 찾아 엽니다.</p>
+  </section>
+</main>
+</body>
+</html>
