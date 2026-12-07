@@ -186,8 +186,18 @@
       if (x.tagName === 'SELECT' || x.type === 'checkbox' || x.type === 'radio' || x.type === 'file') x.disabled = true; else x.readOnly = true;
     });
   };
+  // 제안서 담당자(basis PROPOSAL_ASSIGNEE)는 열린 구간을 모두 읽기만 한다(사용자 12-07). 서버 sections가 WRITE여도 화면은 잠근다. 서버가 READ로 바꾸면 같은 결과.
+  pa.lockLevel = function (acc, phaseKey) {
+    const lv = pa.level(acc, phaseKey);
+    return acc && acc.basis === 'PROPOSAL_ASSIGNEE' && lv && lv !== 'NONE' ? 'READ' : lv;
+  };
   pa.afterPaint = function (box, acc, phaseKey) {
-    if (box && acc && pa.level(acc, phaseKey) === 'READ') pa.lockReadOnly(box.querySelector('#ts-body'));
+    if (box && acc && pa.lockLevel(acc, phaseKey) === 'READ') pa.lockReadOnly(box.querySelector('#ts-body'));
+  };
+  pa.GRANT_PREP = 'PROPOSAL_GRANT_PREP';
+  // 허가로 연 상세(view.view_basis)는 어느 구간이든 읽기 전용 — access 응답을 못 받았을 때의 안전장치
+  pa.afterPaintGrant = function (box, view) {
+    if (box && view && view.view_basis === pa.GRANT_PREP) pa.lockReadOnly(box.querySelector('#ts-body'));
   };
 
   // 제안서 담당자 배정 상자(영업 개설 팀) — acc.assign이 없으면 상자 자체가 없다. st = prep 상태의 pa 조각 { assign:{state,d}, sel, skip, relAsk, busy, err }

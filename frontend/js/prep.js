@@ -527,7 +527,7 @@
   // ── 입찰 없음 알림(NEXT 98-1, design 11-19 6장) — 서버 view.nobid_notice(PrepNobidService.view)를 읽는 순수 함수 ──
   // applicable=true일 때만 대상. mode 'popup'(팝업) | 'fact_only'(사실 줄만) | 'none'. 날짜·기록자는 서버가 map 권한자에게만 주고, 없으면 괄호를 통째로 뺀다.
   prep.nobidOf = function (view) {
-    const n = view && view.nobid_notice;
+    const n = view && view.view_basis !== 'PROPOSAL_GRANT_PREP' ? view.nobid_notice : null;   // 허가로 연 상세는 알림·[계속 작성] 없음(서버가 null, 한 겹 더)
     return n && typeof n === 'object' && n.applicable === true ? n : null;
   };
   prep.nobidPopup = function (view) {
@@ -1400,6 +1400,7 @@
       syncTbd();
       syncDateDirty();   // 되살린 날짜 초안이 저장값과 다르면 [저장] 강조를 다시 건다(사용자 12-06)
       if (model.access && root.proposalaccess) root.proposalaccess.afterPaint(box, model.access, pt.phaseOf(S.stepIdx));   // 열람 허가(READ) 구간은 입력·저장 단추를 없앤다
+      if (root.proposalaccess && root.proposalaccess.afterPaintGrant) root.proposalaccess.afterPaintGrant(box, d.view);   // 허가로 연 상세는 전 구간 읽기 전용
       if (S.live) { const lv = el('ts-live'); if (lv) lv.textContent = paVeil ? '' : S.live; S.live = ''; }   // 가려진 구간은 단계 이름·상태를 읽어 주지 않는다
     } else {
       box.innerHTML = prep.caseHtml(model);
@@ -2362,7 +2363,7 @@
       const tasks = (view && view.tasks) || [];
       // 사용자 11-25: '기관 정보 요약' 과제의 화면 이름
       tasks.forEach(function (t) { if (t && t.task_cd === 'T1') t.name = prep.T1_NAME; });
-      const wantAttach = tasks.length > 0 && !!(vw.is_assignee || vw.is_head || myRole() === prep.LEAD);
+      const wantAttach = tasks.length > 0 && !!(vw.is_assignee || vw.is_head || myRole() === prep.LEAD) && !(view && view.view_basis === 'PROPOSAL_GRANT_PREP');   // 허가 열람은 첨부 목록이 404
       return Promise.all([
         view && view.state_cd === 'CANCELLED'
           ? req('GET', base(id) + '/history', undefined, ui('prep_history', 'history_open')).catch(function () { return []; })
@@ -2609,6 +2610,7 @@
   function onScriptOpen() {
     const pt = root.preptask, dl = root.dlg, id = S.selected;
     if (!id || !pt || !pt.scriptDialogHtml || !dl || !dl.open || el('bs-dlg')) return;
+    if (S.detail && S.detail.view && S.detail.view.view_basis === 'PROPOSAL_GRANT_PREP') return;   // 허가 열람은 대본 Word가 404
     const sc = S.script && S.script.bid === id ? S.script : (S.script = { bid: id, vals: {}, line: '', err: false, busy: false, aiMarks: {}, ai: null, opening: false });
     if (!sc.aiMarks) sc.aiMarks = {};
     if (sc.opening) return;
@@ -3129,7 +3131,7 @@
       sd.state = 'ok'; sd.status = 0; sd.d = d && typeof d === 'object' ? d : {};
       const mdl = root.preptask.sdModel(sd.d);
       if (sd.src && sd.src.runId !== mdl.runId) sd.src = null;   // 가져오기를 다시 했으면 옛 원문은 버린다
-      if (!sd.src && mdl.runId > 0 && Object.keys(sd.open).some(function (k) { return sd.open[k]; })) sdLoadSrc(sd, mdl.runId);
+      if (!sd.src && mdl.runId > 0 && !mdl.noSrc && Object.keys(sd.open).some(function (k) { return sd.open[k]; })) sdLoadSrc(sd, mdl.runId);
       if (x.refocus) S.refocus = x.refocus;
       const imp = sd.d.import || {};
       if (!sd.autoTried && sd.d.can_edit === true && imp.auto_ready === true) { sd.autoTried = true; sdImport(sd, 'AUTO'); return; }
@@ -3207,7 +3209,7 @@
   // 준비됨 체크칸 — 고른 값을 바로 두고 저장한다. 실패하면 되돌린다. 성공은 상태 줄을 쓰지 않는다(체크칸이 스스로 읽힌다).
   function onSdCheck(t) {
     const sd = sdNow();
-    if (!sd || sd.state !== 'ok') return;
+    if (!sd || sd.state !== 'ok' || !root.preptask.sdModel(sd.d).canCheck) return;
     const id = sdId(t.getAttribute('data-item')), it = id ? sdItem(sd, id) : null;
     if (!it || sd.busy[id] || t.getAttribute('aria-disabled') === 'true') {   // 저장 중에는 진행 중인 값(want)을 그대로 둔다 — 옛 값으로 되돌리지 않는다
       const b = sd.busy[id];
@@ -3241,6 +3243,7 @@
     const sd = sdNow();
     if (!sd || sd.state !== 'ok' || t.getAttribute('aria-disabled') === 'true') return;
     const g = Number(t.getAttribute('data-grp')) || 0, mdl = root.preptask.sdModel(sd.d);
+    if (mdl.noSrc) return;
     sd.open[g] = !sd.open[g];
     if (sd.open[g] && (!sd.src || sd.src.state === 'err') && mdl.runId > 0) sdLoadSrc(sd, mdl.runId);
     S.refocus = '[data-act="sd-orig"][data-grp="' + g + '"]';

@@ -2348,7 +2348,8 @@
     let runId = 0;
     extract.forEach(function (it) { const r = Number(it.src_run_id); if (r > runId) runId = r; });
     const all0 = sdReq(items);
-    return { canEdit: x.can_edit === true, editBlock: str(x.edit_block), items: items, unused: unused, all: all, imp: imp, sm: sm, lim: lim,
+    return { canEdit: x.can_edit === true, canCheck: x.can_check == null ? x.can_edit === true : x.can_check === true,
+      noSrc: str(x.view_basis) === 'PROPOSAL_ASSIGNEE', editBlock: str(x.edit_block), items: items, unused: unused, all: all, imp: imp, sm: sm, lim: lim,
       groups: groups, hasGroups: hasGroups, extract: extract, runId: runId, naReasons: arr(x.na_reasons),
       req: { m: sm.req_total != null ? Number(sm.req_total) || 0 : all0.m, n: sm.req_ready != null ? Number(sm.req_ready) || 0 : all0.n } };
   };
@@ -2431,7 +2432,7 @@
     let ck;
     if (un || na) {
       ck = '<td><span aria-hidden="true">—</span><span class="sr-only">' + esc(un ? T.sd.srUnused : T.sd.srOff) + '</span></td>';
-    } else if (o.edit) {
+    } else if (o.check) {
       ck = '<td class="sd-ckc"><label class="sd-ck"><input type="checkbox" data-act="sd-check" data-item="' + esc(id) + '"' + (it.checked === true ? ' checked' : '') +
         (busy ? ' aria-disabled="true"' : '') + ' aria-label="' + esc(name + ' ' + T.sd.stReady) + '"></label></td>';
     } else {
@@ -2529,7 +2530,7 @@
     }
     h += '<p class="st-line' + (sd.line && sd.lineErr ? ' st-err' : '') + '" id="sd-line" role="' + (sd.line && sd.lineErr ? 'alert' : 'status') + '">' + esc(sd.line || '') + '</p>';
     const busy = sd.busy || {};
-    const rowO = { edit: edit, busy: busy, openId: sd.openItem, imported: mdl.extract.length > 0 };
+    const rowO = { edit: edit, check: mdl.canCheck, busy: busy, openId: sd.openItem, imported: mdl.extract.length > 0 };
     // ⑨ 묶음 상자들 / 목록 0건
     if (!listed) {
       let msg;
@@ -2549,7 +2550,7 @@
         const gsum = !q.m ? esc(K.grpNone) : q.n >= q.m ? pb.glyphSvg('done') + bn(K.grpAll(q.m)) : bn(K.grpSum(q.m, q.n));
         const isOpen = !!(sd.open && sd.open[g.n]);
         let btn = '', orig = '';
-        if (mdl.runId > 0) {
+        if (mdl.runId > 0 && !mdl.noSrc) {   // 담당자 경로는 원문 줄이 404 — 단추를 그리지 않는다
           const rows = srcOk ? (srcOk.get(mdl.hasGroups ? g.key : '\u0000all') || []) : null;
           const oid = 'sd-g' + g.n + '-o';
           const label = isOpen ? K.origHide(rows ? rows.length : null) : K.origShow(rows ? rows.length : null);
