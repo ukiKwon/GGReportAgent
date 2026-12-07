@@ -217,12 +217,12 @@ test('첫 진입 팝업 게이트: 임원 계열 + 2주 일정 1건 이상 + 오
 test('nav: 임원은 일정관리 두 항목 + 기존 이사회 자료 작성, 영업부장은 제안 준비·일정관리·연관 업무, 그 밖은 안 보인다', function () {
   const plan = function (v, ctx) { const c = nav.build(v, ctx).filter(function (x) { return x.id === 'plan'; })[0]; return c || null; };
   const exec = plan(ALL_ON, { role: '임원' });
-  assert.deepStrictEqual(exec.items.map(function (i) { return i.id; }), [nav.EXEC_EVENTS_ID, nav.EXEC_CASES_ID, nav.BOARD_ID]);   // 일정관리 안 순서 = 행사별 일정 → 기관별 일정(12-07 오후). 이사회 자료 작성은 원래 임원에게도 보이던 기존 항목
+  assert.deepStrictEqual(exec.items.map(function (i) { return i.id; }), [nav.EXEC_EVENTS_ID, nav.EXEC_CASES_ID, nav.EVENT_MANAGE_ID, nav.BOARD_ID]);   // 일정관리 안 순서 = 행사별 일정 → 기관별 일정(12-07 오후). 이사회 자료 작성은 원래 임원에게도 보이던 기존 항목
   assert.strictEqual(exec.showSubs, true);   // 보이는 소제목이 일정관리·연관 업무 둘이고 plan 은 soloSubs 라 소제목이 그려진다
   assert.deepStrictEqual(exec.items.map(function (i) { return i.label; }).slice(0, 2), ['행사별 일정', '기관별 일정']);
   exec.items.slice(0, 2).forEach(function (i) { assert.strictEqual(i.sub, '일정관리'); assert.strictEqual(nav.badgeOf(i), ''); });
   const head = plan(ALL_ON, { role: '영업부장' });
-  assert.deepStrictEqual(head.items.map(function (i) { return i.id; }), [nav.PREP_ID, nav.EXEC_EVENTS_ID, nav.EXEC_CASES_ID, nav.BOARD_ID, nav.PLANS_ID]);
+  assert.deepStrictEqual(head.items.map(function (i) { return i.id; }), [nav.PREP_ID, nav.EXEC_EVENTS_ID, nav.EXEC_CASES_ID, nav.EVENT_MANAGE_ID, nav.BOARD_ID, nav.PLANS_ID]);
   assert.strictEqual(head.showSubs, true);
   ['영업팀', '영업팀장', '디자이너', '전산팀', '전산팀장', '예산팀', '예산팀장', ''].forEach(function (role) {
     const c = plan(ALL_ON, { role: role });

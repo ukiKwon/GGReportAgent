@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — 행사 일정 관리</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+code{background:#f0efeb;padding:0 4px;border-radius:2px}
+</style></head><body>
+<header><h1>행사 일정 관리 시험 안내</h1><p>세션 59 · 서버 83d9ca8b(DB 094 적용 끝) + 화면 커밋(색인 참고) · 계정: 김영업 3918264 · 이영업(팀장) 5047192 · 영업부장 · 김대표(대표) 1290574</p></header>
+<main>
+<div class="how"><span class="tag t-f">Ctrl+F5</span> 화면만 · <span class="tag t-r">재기동</span> 서버 바뀜 · <span class="tag t-n">시험 없음</span><br>서버(83d9ca8b)와 DB 094는 이미 올라가 있어 Ctrl+F5만 하면 됩니다. 행사 <b>날짜</b>는 이 화면에서 고치지 않습니다(기관 상세에서 고침) — 여기서는 시간·장소·참석·메모를 넣습니다.</div>
+
+<div class="c"><h2>1. 메뉴와 목록</h2><div class="meta"><span class="tag t-f">Ctrl+F5</span></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>김영업(영업팀원) 로그인</td><td>왼쪽 메뉴 '영업추진 준비'를 본다</td><td>소제목 '일정관리' 아래 '행사 일정 관리' 하나가 보인다(행사별 일정·기관별 일정은 없음)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>대표·본부장·영업부장</td><td>같은 메뉴를 본다</td><td>'일정관리' 아래 행사별 일정 → 기관별 일정 → 행사 일정 관리 순</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>김영업 → 행사 일정 관리</td><td>표를 본다</td><td>열: 날짜·시간·행사·기관·장소·참석(대표·본부장·부장)·수정일자. '고치기' 열 없음. 시간·장소가 비면 '미기입', 참석은 처음에 '—', 수정일자는 날짜만(없으면 '—'). 행사 이름 '제안발표(PT)'가 줄바꿈 없이 보인다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 화면</td><td>행사 종류 단추, '지난 행사는 제외' 체크</td><td>기본은 지난 행사 제외. 종류를 누르면 그 종류만 남고, 0건이어도 머리줄과 빈 행 1줄이 보인다</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+
+<div class="c"><h2>2. 고치기(행 더블클릭)</h2><div class="meta"><span class="tag t-f">Ctrl+F5</span></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>김영업 → 자기 담당 건의 행</td><td>행을 더블클릭(또는 행을 Tab으로 잡고 Enter)</td><td>수정 팝업이 열린다. 날짜는 읽기만('날짜는 기관 상세에서 고칩니다.'), 첫 커서는 시작 시각 칸. 단추는 [취소][저장]</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>수정 팝업</td><td>시작 시각 14:00, 장소 입력, 대표 '참석', 본부장 '불참', 부장 '참석' → 부서 체크 2개 → [저장]</td><td>팝업이 닫히고 그 행이 바뀐다: 시간·장소, 대표 '참석', 본부장 '불참', 부장 칸 '○○부 외 1'(마우스를 올리면 두 부서 모두), 수정일자 = 오늘. 위에 성공 문장이 잠깐 보인다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>수정 팝업</td><td>시각에 25:00, 장소에 101자 이상을 넣고 [저장]</td><td>저장되지 않고 그 칸 옆에 이유가 보인다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>창 두 개(같은 계정)</td><td>같은 행을 두 창에서 열고 한쪽 저장 뒤 다른 쪽 저장</td><td>나중 쪽은 '다른 사람이 먼저 고쳤습니다. 다시 불러온 뒤 고치세요.'가 나오고 목록이 새로 읽힌다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>대표 → 행사 일정 관리</td><td>아무 행이나 더블클릭</td><td>팝업이 열리지 않고 상태 줄에 고칠 수 없는 이유 한 줄(대표·본부장은 보기만)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>이영업(팀장)·영업부장</td><td>자기 팀·부서 건을 고치고, 다른 팀·부서 건을 더블클릭</td><td>자기 범위 건은 저장된다. 범위 밖 건은 열리지 않는다</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+
+<div class="c"><h2>3. 임원 화면에 반영되는지</h2><div class="meta"><span class="tag t-f">Ctrl+F5</span></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>대표 → 행사별 일정(첫 화면)</td><td>위 2에서 고친 행사를 찾는다</td><td>시간·장소가 '미기입'이 아니라 넣은 값으로, 참석 세 칸이 넣은 값(부장 칸은 부서 이름)으로 보인다</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+
+<div class="c"><h2>아직 안 된 것</h2><div class="meta"><span class="tag t-n">시험 없음</span></div>
+<table><tr><th>항목</th><th colspan="3">내용</th></tr>
+<tr><td>미기입 안내 쪽지</td><td colspan="3">꺼져 있습니다. 이 화면을 확인하신 뒤 켭니다(사용자 12-07) — 켜는 방법은 따로 안내</td></tr>
+<tr><td>머리 띠 [주요 일정]</td><td colspan="3">모든 사용자용 달력 단추 — 서버 적용 중, 화면은 다음(NEXT 152)</td></tr>
+<tr><td>날짜 고치기</td><td colspan="3">이 화면에서 날짜까지 고치는 것은 팀장 확인 잠금(NEXT 148)과 함께 다룹니다</td></tr>
+<tr><td>엑셀 출력</td><td colspan="3">화면이 모두 확정되면 다시 여쭙니다</td></tr>
+</table></div>
+</main></body></html>

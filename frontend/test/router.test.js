@@ -15,11 +15,12 @@ const API_FIRST = ['accounts', 'approvals', 'approval-requests', 'approval-deput
   'bank-contracts', 'bid-targets', 'bidcases', 'board-docs', 'board-forms', 'board-materials', 'board-minutes', 'consistency',
   'design-tasks', 'documents', 'ext-checks', 'inbox', 'institutions', 'institution-heads', 'institution-plans', 'llm', 'me',
   'menus', 'my-watch', 'notice-rounds', 'notifications', 'plan-collect', 'prep-board', 'preps', 'sysadmin', 'tasks', 'workflow',
+  'event-schedules', 'exec-home',   // 12-07 행사 일정 관리·임원 시작화면 서버 경로 — 주소 이름이 겹치지 않는지 본다
   'index.html', 'js', 'fonts', 'geo', 'data', 'vendor', 'test', 'error'];
 
 // 즐겨찾기로 남는 주소라 바꾸면 알려 준다(planner §4 표 그대로).
 const GOLDEN = ['intro', 'login', 'home', 'bid-status', 'org-plans', 'notice-forecast', 'notices', 'notice-collect',
-  'proposal-prep', 'org-progress', 'event-table', 'board-writing', 'proposals', 'my-tasks', 'proposal-team', 'co-writing', 'internal-review', 'final-submit',
+  'proposal-prep', 'org-progress', 'event-manage', 'event-table','board-writing', 'proposals', 'my-tasks', 'proposal-team', 'co-writing', 'internal-review', 'final-submit',
   'bid-results', 'contract-history', 'contract-performance', 'deadlines', 'request-log', 'ai-chat', 'knowledge', 'keyword-search',
   'approval-box', 'my-info', 'admin', 'admin/users', 'admin/permissions', 'admin/menus', 'admin/access-log', 'admin/plan-collect'];
 

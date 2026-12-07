@@ -73,6 +73,7 @@
     if (app.syncNavActive) app.syncNavActive(tab);
     if (tab !== 'soon' && root.portal && root.portal.unmount) root.portal.unmount();   // 시작화면을 떠나면 구독·요청을 거둔다(soon 안 다른 화면은 showSoon이 처리)
     if (tab !== 'soon' && root.exechome && root.exechome.unmount) root.exechome.unmount();   // 기관별 진행 현황·행사표도 같다
+    if (tab !== 'soon' && root.eventsched && root.eventsched.unmount) root.eventsched.unmount();   // 행사 일정 관리도 같다
     if (tab === 'map') { root.render.applyWatchStyles(); }
     // 탭을 벗어나면 폴링·스트림을 멈춘다(백그라운드에서 계속 돌지 않게).
     [['workflow', root.workflow], ['chat', root.chat], ['knowledge', root.knowledge],
@@ -290,6 +291,7 @@
     if (root.plans && root.plans.onProfileChange) root.plans.onProfileChange();   // 기관 사업계획 현황·상세 캐시도 같다
     if (root.results && root.results.onProfileChange) root.results.onProfileChange();   // 협약 성과 응답·거르기도 앞 사용자의 것을 버린다
     if (root.exechome && root.exechome.onProfileChange) root.exechome.onProfileChange();   // 기관별 진행 현황·행사표 응답·거르기·열린 요약 창도 앞 사용자의 것을 버린다
+    if (root.eventsched && root.eventsched.onProfileChange) root.eventsched.onProfileChange();   // 행사 일정 관리 목록·거르기·열린 수정 창도 같다
     app.applyMenuPermissions();
     if (app.paintUserArea) app.paintUserArea();
     // 워크플로 탭이 이미 그려져 있으면 승인·반려 버튼의 권한 표시를 새 계정에 맞춘다.
@@ -671,6 +673,10 @@
     const execEl = document.getElementById('exec-root');
     if (execEl) execEl.style.display = execKind ? '' : 'none';
     if (execKind) document.getElementById('soon-plain').style.display = 'none';   // (soon-plain 숨김 줄에 섞지 않는다 — isPlans 줄 보존)
+    const evsReady = !!(root.nav && itemId === root.nav.EVENT_MANAGE_ID && root.eventsched && root.eventsched.mount);   // 행사 일정 관리(eventsched.js, #evs-root)
+    const evsEl = document.getElementById('evs-root');
+    if (evsEl) evsEl.style.display = evsReady ? '' : 'none';
+    if (evsReady) document.getElementById('soon-plain').style.display = 'none';
     navActiveId = itemId;
     app.onTabChange('soon');
     if (isBoard) root.board.mount();
@@ -684,6 +690,8 @@
     else if (root.portal && root.portal.unmount) root.portal.unmount();   // 시작화면이 아닌 준비중 화면으로 옮기면 해제
     if (execKind && execEl) root.exechome.mount(execEl, execKind);
     else if (root.exechome && root.exechome.unmount) root.exechome.unmount();   // 두 화면이 아닌 준비중 화면으로 옮기면 해제
+    if (evsReady && evsEl) root.eventsched.mount(evsEl);
+    else if (root.eventsched && root.eventsched.unmount) root.eventsched.unmount();
   };
 
   // 로그인(또는 세션이 있는 채로 다시 연 첫 그림) 뒤 시작화면 — 포털이 보이는 대상 역할(영업 계열·디자이너·전산팀)이고 아직 지도만 보고 있으면 시작화면(포털).
@@ -723,6 +731,7 @@
     document.querySelectorAll('.modal-overlay').forEach(function (ov) { ov.style.display = 'none'; });
     overduePending = null; navHoming = false;
     ['portal', 'kbboard', 'dashboard', 'plans', 'results'].forEach(function (k) { const m = root[k]; if (m && m.unmount) m.unmount(); });
+    if (root.eventsched && root.eventsched.unmount) root.eventsched.unmount();   // 앞 계정의 행사 일정 관리(열린 수정 창은 dlg.closeAll 이 이미 닫았다)
     if (root.exechome && root.exechome.unmount) root.exechome.unmount();   // 앞 계정의 기관별 진행 현황·행사표(열린 요약 창·팝업은 dlg.closeAll 이 이미 닫았다)
     if (root.render && root.render.clearSelection) root.render.clearSelection();   // 앞 계정이 지도에서 고른 기관 링·순위 카드 강조도 지운다(qa P3-3)
     if (root.render && root.render.state && root.render.state.currentRegion && app.backToNational) app.backToNational();

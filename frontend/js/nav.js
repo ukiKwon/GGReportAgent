@@ -60,6 +60,9 @@
   const EXEC_CASES_ID = 'soon:기관별 진행 현황';
   const EXEC_EVENTS_ID = 'soon:행사표';
   const EXEC_ROLES = [roles.EXEC, roles.FINAL_APPROVER];
+  // 행사 일정 관리(NEXT 151, eventsched.js) — 서버 EventSchedules.manageViewer 와 같다: 쓰기 후보(영업팀·영업팀장·영업부장) + 대표·본부장('임원', 보기만, 서버 can_edit=false). 마스터 제외. 서버 map 키 AND 역할.
+  const EVENT_MANAGE_ID = 'soon:행사 일정 관리';
+  const EVENT_MANAGE_ROLES = TEAM_ROLES.concat([roles.EXEC]);
   // 로그인 뒤 첫 화면(맨 앞 고정 탭) = 행사별 일정(사용자 12-07 오후). '첫 화면이 무엇인가'는 이 별칭 한 곳에서만 정한다.
   const EXEC_HOME_ID = EXEC_EVENTS_ID;
   // 첫 화면으로 보내는 역할. 영업부장을 포털(시작화면)에 남기려면 여기서 roles.FINAL_APPROVER 만 뺀다(메뉴 노출은 EXEC_ROLES 가 따로 정한다).
@@ -118,6 +121,7 @@
       soon('제안 준비', '대시보드', '', '', false, PREP_ID, TEAM_ROLES),   // 메뉴 이름 대시보드(사용자 12-04 — 메뉴만, 화면 머리·탭 제목은 '제안 준비 현황' 유지)
       soon('일정관리', '행사별 일정', '', '', false, EXEC_EVENTS_ID, EXEC_ROLES, 'map'),   // 실제 화면(exechome.js, #exec-root) — 배지 없음, 노출 = map 키 AND 임원·영업부장(마스터 제외). 이 두 항목은 첫 화면(고정 탭)이 행사별 일정
       soon('일정관리', '기관별 일정', '', '', false, EXEC_CASES_ID, EXEC_ROLES, 'map'),
+      soon('일정관리', '행사 일정 관리', '', '', false, EVENT_MANAGE_ID, EVENT_MANAGE_ROLES, 'map'),   // 실제 화면(eventsched.js, #evs-root) — 영업팀원·팀장·부장은 고치기, 대표·본부장은 보기만
       soon('연관 업무', '이사회 자료 작성', '',
            '수익성 분석표(엑셀)의 수치를 이사회 자료(워드)의 정해진 자리에 자동으로 채웁니다.', true, BOARD_ID),
       soon('연관 업무', '기관 사업계획', '', '', false, PLANS_ID, undefined, 'map', undefined, PLANS_TEAMS)] },   // 옛 기관·입찰 현황 › 기관에서 옮김(12-06). 실제 화면(plans.js) — 배지 없음, 노출 = map 키 AND 영업팀·전산팀(디자이너·마스터 포함). 이사회 자료 작성 뒤
@@ -161,6 +165,7 @@
   nav.EXEC_CASES_ID = EXEC_CASES_ID;
   nav.EXEC_EVENTS_ID = EXEC_EVENTS_ID;
   nav.EXEC_HOME_ID = EXEC_HOME_ID;
+  nav.EVENT_MANAGE_ID = EVENT_MANAGE_ID;
   nav.EXEC_ROLES = EXEC_ROLES;
   nav.COLLECT_NOTICE_ID = COLLECT_NOTICE_ID;
   nav.COLLECT_NOTICE_ROLES = COLLECT_NOTICE_ROLES;

@@ -23,10 +23,10 @@
   eh.TRUNC_MSG = '기관이 많아 일부만 보입니다. 보이지 않는 기관이 있을 수 있으니 개발부서에 알려 주세요.';
   eh.TRUNC_EVENTS_MSG = '행사가 많아 일부만 보입니다. 보이지 않는 행사가 있을 수 있으니 개발부서에 알려 주세요.';
   eh.EVENT_CODES = ['FIN_COMMITTEE', 'RATE_PRE', 'BIZ_COMMITTEE', 'BOARD', 'PT', 'CEREMONY'];
-  eh.EVENT_LABEL = { FIN_COMMITTEE: '가격결정위원회', RATE_PRE: '금리 승인', BIZ_COMMITTEE: '출연금심의위원회', BOARD: '이사회', PT: '제안 발표', CEREMONY: '협약식' };
+  eh.EVENT_LABEL = { FIN_COMMITTEE: '가격결정위원회', RATE_PRE: '금리 승인', BIZ_COMMITTEE: '출연금심의위원회', BOARD: '이사회', PT: '제안발표(PT)', CEREMONY: '협약식' };
   eh.STEP_LABEL = { START: '담당자 지정', NOTICE_CHECK: '입찰공고확인', INST_ANALYSIS: '기관 정보 분석', PROFIT: '수익성분석', FIN_COMMITTEE: '가격결정위원회',
     RATE_PRE: '금리 승인', BIZ_COMMITTEE: '출연금심의위원회', BOARD: '이사회', PROPOSAL: '제안서', PRESENT_DOC: '발표자료', SUBMIT_DOCS: '제출서류',
-    SUBMIT_APPR: '제안서 품의', PROPOSAL_SUBMIT: '제안서 제출', PT: '제안 발표', RESULT: '결과발표', PRIORITY_NEGO: '우선협상', AGREE_LEGAL: '협약서',
+    SUBMIT_APPR: '제안서 품의', PROPOSAL_SUBMIT: '제안서 제출', PT: '제안발표(PT)', RESULT: '결과발표', PRIORITY_NEGO: '우선협상', AGREE_LEGAL: '협약서',
     CONTRACT_APPR: '협약체결품의', AFTER_CARE: '사후 관리', CEREMONY: '협약식' };
   eh.CASE_LABEL = { CONTRACTED: '입찰 및 협약 완료', DROPPED: '입찰 종료(미선정)' };
   eh.ATTEND_LABEL = Object.freeze({});   // 서버 ② 가 참석·불참 코드를 확정하면 여기에 {코드: '참석'} 을 더한다. 모르는 값은 '–'(지어내지 않는다)
@@ -284,7 +284,7 @@
     const pl = str(e.place) ? '<div class="eh-place" title="' + E(e.place) + '">' + E(e.place) + '</div>' : miss;
     const label = E(pick(eh.EVENT_LABEL, str(e.event_cd)) || e.event_cd) + (cx ? ' <span class="rs-chip none">취소</span>' : '');
     const who = eh.whoText(e.assignee_names);
-    return '<tr' + (ID_RE.test(id) ? ' data-eh-row="' + esc(id) + '"' : '') + (cx ? ' class="cx"' : '') + '>' + dcell + '<td>' + tm + '</td><td>' + label + '</td><td>' + nameBtn(id, e.institution_name) +
+    return '<tr' + (ID_RE.test(id) ? ' data-eh-row="' + esc(id) + '"' : '') + (cx ? ' class="cx"' : '') + '>' + dcell + '<td>' + tm + '</td><td class="eh-nw">' + label + '</td><td>' + nameBtn(id, e.institution_name) +
       (who ? '<span class="eh-who">담당 ' + E(who) + '</span>' : '') + '</td><td>' + pl + '</td><td>' + attendHtml(e.attend_ceo) + '</td><td>' + attendHtml(e.attend_exec_head) + '</td><td>' + attendHtml(e.attend_dept_head) + '</td></tr>';
   }
   // v = {kind, mine(null=자동), pastEx, evDir}. events = /exec-home/events 응답.

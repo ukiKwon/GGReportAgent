@@ -3543,6 +3543,28 @@
   .eh-det tr.done th, .eh-det tr.done td { color:var(--muted); }
   .eh-det .rnote { margin:12px 0 0; font-size:14px; color:var(--muted); }
   /* 임원 시작화면 끝 */
+  /* 행사 일정 관리 시작 — #tab-soon 안 #evs-root(js/eventsched.js)와 수정 팝업(#evs-edit). 표·거르기·칩은 '임원 시작화면' 블록(.eh-*)과 협약 성과 관리 문법을 그대로 쓴다. 새 hex·새 변수·box-shadow 없음, 최소 12px(보조 글 13px) */
+  #evs-root { width:100%; flex:1 0 auto; display:flex; flex-direction:column; gap:12px; align-self:stretch; }
+  #evs-root > p.db-why, #evs-root > p.st-line { margin:0; }
+  .rs-tt.eh-tt td.eh-nw { white-space:nowrap; }
+  .eh-seg button { white-space:nowrap; }
+  .evs-tt tbody tr.evs-row { cursor:pointer; }
+  .evs-tt tbody tr.evs-row.ro { cursor:default; }
+  .evs-tt tbody tr.evs-row:hover td { background:var(--panel2); }
+  .evs-tt tbody tr.evs-row:focus-visible { outline:2px solid var(--accent-color); outline-offset:-2px; }
+  .evs-tt tbody tr.past td { color:var(--muted); background:var(--panel2); }
+  .evs-tt tbody tr.cx td { color:var(--muted); }
+  .evs-tt tbody tr.evs-out td { color:var(--muted); }
+  .evs-nm { font-weight:700; }
+  .evs-tt tbody tr.past .evs-nm { font-weight:400; }
+  .evs-dlg .dlg-body { display:flex; flex-direction:column; gap:4px; }
+  .evs-f { display:flex; flex-direction:column; align-items:flex-start; gap:4px; margin:0 0 10px; }
+  .evs-fl { font-size:14px; font-weight:700; }
+  .evs-ro { font:400 14px var(--mono); }
+  .evs-f input[type=text], .evs-f textarea { width:100%; box-sizing:border-box; min-height:32px; padding:4px 8px; font:inherit; font-size:14px; color:var(--fg); background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r); }
+  .evs-f textarea { resize:vertical; white-space:pre-wrap; }
+  .evs-depts { display:flex; flex-wrap:wrap; gap:4px 14px; }
+  /* 행사 일정 관리 끝 */
 
   /* 공고 상태 기록(noticerec.js) 시작 — 규격 design-reviewer 11-16 abc6228b 6-E. 새 hex 없음(토큰만), 최소 11px, 채운 주버튼 없음. */
   .ov-stamp.is-line { background:transparent; color:var(--fg); border-color:var(--muted); font-weight:400; }
@@ -5518,6 +5540,7 @@ review, the verdict, and DESIGN.md
   <div id="plans-root" style="display:none;"></div>
   <div id="results-root" style="display:none;"></div>
   <div id="exec-root" style="display:none;"></div>
+  <div id="evs-root" style="display:none;"></div>
   <div id="pt-root" style="display:none;"></div>
 </section>
 </main>
@@ -5720,6 +5743,7 @@ review, the verdict, and DESIGN.md
 <script src="js/plancollect.js"></script>
 <script src="js/results.js"></script>
 <script src="js/exechome.js"></script>
+<script src="js/eventsched.js"></script>
 <script src="js/admin.js"></script>
 <script src="js/myinfo.js"></script>
 <script src="js/export.js"></script>
