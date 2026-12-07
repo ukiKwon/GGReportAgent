@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>시안 — 제안 준비 현황 목록 표: 제안서 작성 칸 정리 (2026-12-07)</title>
+<style>
+/* 토큰: frontend/index.html :root 값 그대로 */
+:root { --bg:#d9dee5; --panel:#ffffff; --panel2:#f6f7f9; --line:#9aa3ad; --line-strong:#4f5963; --fg:#1e2124; --muted:#464c53;
+  --red:#bd2c0f; --orange:#8a5c00; --blue:#0a65ab; --gray:#5c6670; --accent-color:#0b50d0;
+  --mono:"KB Text",Consolas,"Malgun Gothic",monospace; --font-text:"KB Text","Malgun Gothic","Segoe UI",sans-serif;
+  --font-display:"KB Display","KB Text","Malgun Gothic","Segoe UI",sans-serif; --r-lg:6px; --r:4px; --r-sm:2px; color-scheme:light; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:400 15px/1.5 var(--font-text); }
+:focus-visible { outline:2px solid var(--accent-color); outline-offset:2px; }
+/* 시안 틀(실화면 아님) — 2026-12-07_제안서작성_4단계_시안.html 과 같은 틀 */
+.mk { max-width:1280px; margin:0 auto; padding:20px 24px 64px; }
+.mk-h { margin:0 0 6px; font:700 22px/1.3 var(--font-display); }
+.mk-p { margin:0 0 4px; font-size:14px; color:var(--muted); max-width:90ch; }
+.mk-p b { color:var(--fg); }
+.part { margin:40px 0 0; padding-top:12px; border-top:2px solid var(--line-strong); }
+.part > h2 { margin:0 0 2px; font:700 20px var(--font-display); }
+.cap { margin:2px 0 10px; font-size:14px; color:var(--muted); max-width:96ch; }
+.cap b { color:var(--fg); }
+.stage { background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r-lg); padding:16px; display:flex; flex-direction:column; gap:10px; }
+.diff { margin:12px 0 0; padding:0 0 0 18px; font-size:14px; color:var(--fg); max-width:96ch; }
+.diff li { margin:2px 0; }
+.tbd { display:inline-block; margin-left:6px; padding:0 6px; font-size:14px; font-weight:700; color:var(--orange); border:1px dashed var(--orange); border-radius:var(--r); }
+/* 시안 전용: 예시 줄 이름표 칸, 접은 구간 칸 */
+.pb-t .mk-lab { width:132px; padding:4px 10px 4px 0; text-align:right; font-size:14px; line-height:18px; color:var(--muted); background:var(--panel); border:0; border-right:1px solid var(--line-strong); }
+.pb-t thead th.mk-lab { background:var(--panel); border-bottom:0; }
+.pb-t col.c-lab { width:132px; } .pb-t col.c-fold { width:112px; }
+.pb-t th.pb-fold, .pb-t td.pb-fold { background:var(--panel2); color:var(--muted); border-left:1px solid var(--line-strong); border-right:1px solid var(--line-strong); }
+.pb-t td.pb-fold { font-size:14px; }
+/* index.html .pb-* 옮김 (1557~1601줄, 1973~1974줄) */
+.pb-scroll { overflow:auto; background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r-lg); }
+.pb-t { border-collapse:separate; border-spacing:0; table-layout:fixed; width:max-content; font-size:14px; }
+.pb-t col.c-name { width:196px; } .pb-t col.c-mk { width:76px; }
+.pb-t thead th { box-sizing:border-box; padding:4px 4px; line-height:16px; font-weight:700; color:var(--muted); text-align:center; vertical-align:middle; word-break:keep-all; overflow-wrap:anywhere;
+  background:var(--panel2); border-right:1px solid var(--line); border-bottom:1px solid var(--line); }
+.pb-t thead tr:first-child th { height:32px; }
+.pb-t thead tr:nth-child(2) th { height:40px; border-bottom-color:var(--line-strong); }
+.pb-t thead tr:first-child th[rowspan="2"] { height:72px; vertical-align:middle; border-bottom-color:var(--line-strong); }
+.pb-t thead th.pb-grp { color:var(--fg); }
+.pb-t thead .pb-auto { display:block; font-weight:400; }
+.pb-t thead th.pb-corner { text-align:center; padding-left:4px; border-right-color:var(--line-strong); }
+.pb-t .gs { border-left:1px solid var(--line-strong); }
+.pb-t tbody th { box-sizing:border-box; padding:5px 10px; text-align:left; font-weight:400; vertical-align:middle;
+  background:var(--panel); border-right:1px solid var(--line-strong); border-bottom:1px solid var(--line); }
+.pb-t td { box-sizing:border-box; height:48px; padding:0; text-align:center; vertical-align:middle; background:var(--panel); border-right:1px solid var(--line); border-bottom:1px solid var(--line); }
+.pb-t td[data-mk="DONE"] { background:color-mix(in srgb, var(--blue) 10%, var(--panel)); }
+.pb-t td[data-mk="IN_PROGRESS"] { background:color-mix(in srgb, var(--orange) 10%, var(--panel)); }
+.pb-in, .pb-mk { display:grid; grid-template-rows:16px 16px; row-gap:2px; align-content:center; justify-items:center; width:100%; height:47px; box-sizing:border-box; }
+.pb-mk { padding:0; font:inherit; font-size:14px; color:var(--fg); background:transparent; border:0; border-radius:0; cursor:pointer; }
+.pb-mk:hover { background:color-mix(in srgb, var(--fg) 6%, transparent); }
+.pb-t td:focus-visible, .pb-t tbody th:focus-visible, .pb-mk:focus-visible, .pb-nm:focus-visible { outline:2px solid var(--accent-color); outline-offset:-2px; }
+.pb-g { width:14px; height:14px; flex:none; fill:none; stroke:currentColor; stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round; }
+.pb-g.done { color:var(--blue); } .pb-g.prog { color:var(--orange); } .pb-g.na { color:var(--muted); }
+.pb-d { font:400 14px/16px var(--mono); color:var(--muted); }
+.pb-n { font:400 14px/16px var(--mono); color:var(--fg); white-space:nowrap; }
+.pb-r1 { display:inline-flex; align-items:center; justify-content:center; gap:4px; height:16px; }
+.pb-nm { padding:0; font:inherit; font-size:15px; font-weight:700; line-height:20px; text-align:inherit; color:var(--accent-color); background:none; border:0; text-decoration:underline; text-underline-offset:2px; overflow-wrap:anywhere; cursor:pointer; }
+.wf-badge { border-radius:var(--r); padding:2px 8px; font-size:14px; border:1px solid; white-space:nowrap; }
+.wf-badge.pp-neutral { color:var(--fg); border-color:var(--line-strong); background:var(--panel2); }
+.pb-chip { display:inline-block; margin-left:4px; vertical-align:middle; padding:0 8px; line-height:18px; }
+.pb-who { display:block; font-size:14px; line-height:18px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pb-t tr.is-ended th, .pb-t tr.is-ended td { color:var(--muted); background:var(--panel); }
+.pb-t tr.is-ended td.pb-fold { background:var(--panel2); }
+.pb-t tr.is-ended .pb-g { color:var(--muted); }
+.pb-legend { display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin:0; font-size:14px; color:var(--muted); }
+.pb-legend .pb-g { margin-right:4px; vertical-align:-3px; }
+.pb-legend .sw0 { display:inline-block; width:14px; height:14px; margin-right:4px; vertical-align:-3px; border:1px solid var(--line-strong); border-radius:var(--r-sm); }
+.pb-legend .pb-lh { color:var(--fg); font-weight:700; }
+</style>
+</head>
+<body>
+<main class="mk">
+  <h1 class="mk-h">제안 준비 현황 목록 표: 제안서 작성 칸 정리</h1>
+  <p class="mk-p"><b>보실 것:</b> 같은 다섯 줄(작성 중 · 품의까지 끝남 · 탈락해 끝남 · 옛 손 체크가 남음 · 빈 표)이 ① 지금 → ② 권장안 → ③ 대안에서 어떻게 보이는지.</p>
+  <p class="mk-p"><b>골라 주실 것:</b> ② 권장안(5칸, 서류 n/m 유지)과 ③ 대안(상세 4단계와 1:1, 4칸) 중 하나. 주황 점선 표시는 따로 여쭐 질문과 닿는 곳입니다.</p>
+  <p class="mk-p">기관·사람 이름과 날짜는 모양 예시입니다. 색·글자 크기·칸 너비(76px)는 실제 화면(index.html) 값을 옮겼습니다. 제안 사전준비와 협약 쪽 칸은 접어 두었습니다(실제로는 그대로 보입니다).</p>
+
+  <!-- ① 지금 -->
+  <section class="part" aria-labelledby="p1">
+    <h2 id="p1">① 지금: 제안서 작성 7칸</h2>
+    <p class="cap">머리에 '자동'이 붙은 제안서 칸만 시스템이 채우고, 나머지 6칸은 담당 영업이 칸을 눌러 고릅니다(마우스를 올리면 바탕이 회색으로 바뀌는 칸).</p>
+    <div class="stage">
+      <div class="pb-scroll">
+        <table class="pb-t" aria-label="지금 목록 표 (예시)">
+          <colgroup><col class="c-lab"><col class="c-name"><col class="c-fold"><col class="c-mk"><col class="c-mk"><col class="c-mk"><col class="c-mk"><col class="c-mk"><col class="c-mk"><col class="c-mk"><col class="c-fold"></colgroup>
+          <thead>
+            <tr><th class="mk-lab" rowspan="2" scope="col">예시 줄</th><th class="pb-corner" rowspan="2" scope="col">기관</th>
+              <th class="pb-fold" rowspan="2" scope="col">입찰공고확인~이사회<span class="pb-auto">9칸 접음</span></th>
+              <th rowspan="2" scope="col">제안서<span class="pb-auto">자동</span></th>
+              <th rowspan="2" scope="col">발표자료</th>
+              <th rowspan="2" scope="col">제출서류</th>
+              <th class="pb-grp gs" colspan="2" scope="colgroup">제안서제출품의</th>
+              <th rowspan="2" scope="col">제안서 제출</th>
+              <th rowspan="2" scope="col">PT</th>
+              <th class="pb-fold" rowspan="2" scope="col">결과발표~협약식<span class="pb-auto">13칸 접음</span></th></tr>
+            <tr><th class="gs" scope="col">감시</th><th scope="col">재산상<wbr>이익</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="mk-lab">작성 중</td>
+              <th scope="row"><button type="button" class="pb-nm">(예시) ○○시 금고</button><span class="wf-badge pp-neutral pb-chip">내 담당</span><span class="pb-who">담당 (예시) 김영업</span></th>
+              <td class="pb-fold">…</td>
+              <td class="is-auto"><span class="pb-in"></span></td>
+              <td data-mk="IN_PROGRESS"><button type="button" class="pb-mk" aria-label="(예시) ○○시 금고 발표자료: 진행, 12-03"><svg class="pb-g prog" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2.3 10.2 9.6H1.8Z"/></svg><span class="pb-d">12-03</span></button></td>
+              <td><button type="button" class="pb-mk" aria-label="(예시) ○○시 금고 제출서류: 시작 전, 필수 서류 8개 중 3개 준비됨"><span class="pb-r1"><span class="pb-n">3/8</span></span></button></td>
+              <td class="gs"><button type="button" class="pb-mk" aria-label="(예시) ○○시 금고 감시: 시작 전"></button></td>
+              <td><button type="button" class="pb-mk" aria-label="(예시) ○○시 금고 재산상이익: 시작 전"></button></td>
+              <td><button type="button" class="pb-mk" aria-label="(예시) ○○시 금고 제안서 제출: 시작 전"></button></td>
+              <td><button type="button" class="pb-mk" aria-label="(예시) ○○시 금고 PT: 시작 전"></button></td>
+              <td class="pb-fold">…</td>
+            </tr>
+            <tr>
+              <td class="mk-lab">품의까지 끝남</td>
+              <th scope="row"><button type="button" class="pb-nm">(예시) △△군 금고</button><span class="pb-who">담당 (예시) 이영업</span></th>
+              <td class="pb-fold">…</td>
+              <td class="is-auto" data-mk="DONE"><span class="pb-in"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">11-20</span></span></td>
+              <td data-mk="DONE"><button type="button" class="pb-mk" aria-label="(예시) △△군 금고 발표자료: 완료, 11-27"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">11-27</span></button></td>
+              <td data-mk="DONE"><button type="button" class="pb-mk" aria-label="(예시) △△군 금고 제출서류: 완료, 11-27"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">11-27</span></button></td>
+              <td class="gs" data-mk="DONE"><button type="button" class="pb-mk" aria-label="(예시) △△군 금고 감시: 완료, 12-01"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">12-01</span></button></td>
+              <td data-mk="DONE"><button type="button" class="pb-mk" aria-label="(예시) △△군 금고 재산상이익: 완료, 12-01"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">12-01</span></button></td>
+              <td data-mk="DONE"><button type="button" class="pb-mk" aria-label="(예시) △△군 금고 제안서 제출: 완료, 12-02"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">12-02</span></button></td>
+              <td><button type="button" class="pb-mk" aria-label="(예시) △△군 금고 PT: 시작 전"></button></td>
+              <td class="pb-fold">…</td>
+            </tr>
+            <tr class="is-ended">
+              <td class="mk-lab">탈락해 끝남</td>
+              <th scope="row"><button type="button" class="pb-nm">(예시) □□구 금고</button><span class="wf-badge pp-neutral pb-chip">탈락</span><span class="pb-who">담당 (예시) 박영업</span></th>
+              <td class="pb-fold">…</td>
+              <td><span class="pb-in"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">10-15</span></span></td>
+              <td><span class="pb-in"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">10-20</span></span></td>
+              <td><span class="pb-in"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">10-20</span></span></td>
+              <td class="gs"><span class="pb-in"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">10-24</span></span></td>
+              <td><span class="pb-in"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">10-24</span></span></td>
+              <td><span class="pb-in"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">10-27</span></span></td>
+              <td><span class="pb-in"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">11-05</span></span></td>
+              <td class="pb-fold">…</td>
+            </tr>
+            <tr>
+              <td class="mk-lab">손 체크가 많은 건<br>(②③의 '옛 체크')</td>
+              <th scope="row"><button type="button" class="pb-nm">(예시) ◇◇대학교 주거래은행</button><span class="pb-who">담당 (예시) 최영업</span></th>
+              <td class="pb-fold">…</td>
+              <td class="is-auto" data-mk="DONE"><span class="pb-in"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">11-25</span></span></td>
+              <td data-mk="DONE"><button type="button" class="pb-mk" aria-label="(예시) ◇◇대학교 주거래은행 발표자료: 완료, 11-28"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">11-28</span></button></td>
+              <td data-mk="IN_PROGRESS"><button type="button" class="pb-mk" aria-label="(예시) ◇◇대학교 주거래은행 제출서류: 진행, 11-29, 필수 서류 8개 중 5개 준비됨"><span class="pb-r1"><svg class="pb-g prog" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2.3 10.2 9.6H1.8Z"/></svg><span class="pb-n">5/8</span></span><span class="pb-d">11-29</span></button></td>
+              <td class="gs" data-mk="DONE"><button type="button" class="pb-mk" aria-label="(예시) ◇◇대학교 주거래은행 감시: 완료, 12-02"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">12-02</span></button></td>
+              <td data-mk="DONE"><button type="button" class="pb-mk" aria-label="(예시) ◇◇대학교 주거래은행 재산상이익: 완료, 12-02"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">12-02</span></button></td>
+              <td data-mk="DONE"><button type="button" class="pb-mk" aria-label="(예시) ◇◇대학교 주거래은행 제안서 제출: 완료, 12-03"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">12-03</span></button></td>
+              <td data-mk="IN_PROGRESS"><button type="button" class="pb-mk" aria-label="(예시) ◇◇대학교 주거래은행 PT: 진행, 12-04"><svg class="pb-g prog" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2.3 10.2 9.6H1.8Z"/></svg><span class="pb-d">12-04</span></button></td>
+              <td class="pb-fold">…</td>
+            </tr>
+            <tr>
+              <td class="mk-lab">빈 표일 때</td>
+              <th scope="row">&nbsp;</th><td class="pb-fold"></td><td></td><td></td><td></td><td class="gs"></td><td></td><td></td><td></td><td class="pb-fold"></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="pb-legend"><span class="pb-lh">표시</span><span><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg>완료</span><span><svg class="pb-g prog" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2.3 10.2 9.6H1.8Z"/></svg>진행</span><span><i class="sw0"></i>시작 전</span><span>머리에 '자동'이 붙은 칸은 시스템이 채웁니다</span><span>체크한 날은 저장한 날로 자동 기록됩니다</span></p>
+    </div>
+    <ul class="diff">
+      <li>상세 화면의 제안서 작성은 이미 4단계(담당자 및 마감일정 · 제안서 및 제출서류 작성 · 제안서 품의 · 제안 발표)이고 전부 자동 완료인데, 목록은 옛 7칸에 손 체크라 같은 건이 두 화면에서 다르게 보일 수 있습니다.</li>
+      <li>감시·재산상이익·제안서 제출 세 칸은 상세에서 이미 없앤 칸입니다(품의 자료가 올라가면 끝).</li>
+    </ul>
+  </section>
+
+  <!-- ② 권장안 (다) -->
+  <section class="part" aria-labelledby="p2">
+    <h2 id="p2">② 권장안: 5칸, 모두 자동</h2>
+    <p class="cap">칸 머리에 모두 '자동'이 붙고, 칸을 눌러 고르는 메뉴가 없습니다(마우스를 올려도 바탕이 바뀌지 않습니다). 제안서·발표자료·제출서류는 그대로 두고, 새 이름 '제안서 품의'·'제안 발표'는 상세 단계 이름과 같습니다.</p>
+    <div class="stage">
+      <div class="pb-scroll">
+        <table class="pb-t" aria-label="권장안 목록 표 (예시)">
+          <colgroup><col class="c-lab"><col class="c-name"><col class="c-fold"><col class="c-mk"><col class="c-mk"><col class="c-mk"><col class="c-mk"><col class="c-mk"><col class="c-fold"></colgroup>
+          <thead>
+            <tr><th class="mk-lab" rowspan="2" scope="col">예시 줄</th><th class="pb-corner" rowspan="2" scope="col">기관</th>
+              <th class="pb-fold" rowspan="2" scope="col">입찰공고확인~이사회<span class="pb-auto">9칸 접음</span></th>
+              <th rowspan="2" scope="col">제안서<span class="pb-auto">자동</span></th>
+              <th rowspan="2" scope="col">발표자료<span class="pb-auto">자동</span></th>
+              <th rowspan="2" scope="col">제출서류<span class="pb-auto">자동</span></th>
+              <th rowspan="2" scope="col">제안서 품의<span class="pb-auto">자동</span></th>
+              <th rowspan="2" scope="col">제안 발표<span class="pb-auto">자동</span></th>
+              <th class="pb-fold" rowspan="2" scope="col">결과발표~협약식<span class="pb-auto">13칸 접음</span></th></tr>
+            <tr></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="mk-lab">작성 중</td>
+              <th scope="row"><button type="button" class="pb-nm">(예시) ○○시 금고</button><span class="wf-badge pp-neutral pb-chip">내 담당</span><span class="pb-who">담당 (예시) 김영업</span></th>
+              <td class="pb-fold">…</td>
+              <td class="is-auto" title="디자이너 작업 결과로 시스템이 채웁니다."><span class="pb-in"></span></td>
+              <td class="is-auto" title="제안서 확정본이 들어오고 필수 제출서류가 모두 준비되면 시스템이 채웁니다."><span class="pb-in"></span></td>
+              <td class="is-auto" title="필수 서류 8개 중 3개 준비. 모두 준비되면 시스템이 채웁니다."><span class="pb-in"><span class="pb-r1"><span class="pb-n">3/8</span></span></span></td>
+              <td class="is-auto" title="제안서 품의 자료를 올리면 시스템이 채웁니다."><span class="pb-in"></span></td>
+              <td class="is-auto" title="발표 일시와 장소를 적으면 시스템이 채웁니다."><span class="pb-in"></span></td>
+              <td class="pb-fold">…</td>
+            </tr>
+            <tr>
+              <td class="mk-lab">품의까지 끝남</td>
+              <th scope="row"><button type="button" class="pb-nm">(예시) △△군 금고</button><span class="pb-who">담당 (예시) 이영업</span></th>
+              <td class="pb-fold">…</td>
+              <td class="is-auto" data-mk="DONE"><span class="pb-in"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">11-20</span></span></td>
+              <td class="is-auto" data-mk="DONE"><span class="pb-in"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">11-27</span></span></td>
+              <td class="is-auto" data-mk="DONE"><span class="pb-in"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">11-27</span></span></td>
+              <td class="is-auto" data-mk="DONE"><span class="pb-in"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">12-01</span></span></td>
+              <td class="is-auto"><span class="pb-in"></span></td>
+              <td class="pb-fold">…</td>
+            </tr>
+            <tr class="is-ended">
+              <td class="mk-lab">탈락해 끝남</td>
+              <th scope="row"><button type="button" class="pb-nm">(예시) □□구 금고</button><span class="wf-badge pp-neutral pb-chip">탈락</span><span class="pb-who">담당 (예시) 박영업</span></th>
+              <td class="pb-fold">…</td>
+              <td class="is-auto"><span class="pb-in"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">10-15</span></span></td>
+              <td class="is-auto"><span class="pb-in"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">10-20</span></span></td>
+              <td class="is-auto"><span class="pb-in"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">10-20</span></span></td>
+              <td class="is-auto"><span class="pb-in"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">10-24</span></span></td>
+              <td class="is-auto"><span class="pb-in"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">11-05</span></span></td>
+              <td class="pb-fold">…</td>
+            </tr>
+            <tr>
+              <td class="mk-lab">옛 손 체크가 남음</td>
+              <th scope="row"><button type="button" class="pb-nm">(예시) ◇◇대학교 주거래은행</button><span class="pb-who">담당 (예시) 최영업</span></th>
+              <td class="pb-fold">…</td>
+              <td class="is-auto" data-mk="DONE"><span class="pb-in"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">11-25</span></span></td>
+              <td class="is-auto"><span class="pb-in"></span></td>
+              <td class="is-auto"><span class="pb-in"><span class="pb-r1"><span class="pb-n">5/8</span></span></span></td>
+              <td class="is-auto"><span class="pb-in"></span></td>
+              <td class="is-auto"><span class="pb-in"></span></td>
+              <td class="pb-fold">…</td>
+            </tr>
+            <tr>
+              <td class="mk-lab">빈 표일 때</td>
+              <th scope="row">&nbsp;</th><td class="pb-fold"></td><td></td><td></td><td></td><td></td><td></td><td class="pb-fold"></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="pb-legend"><span class="pb-lh">표시</span><span><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg>완료</span><span><svg class="pb-g prog" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2.3 10.2 9.6H1.8Z"/></svg>진행</span><span><i class="sw0"></i>시작 전</span><span>머리에 '자동'이 붙은 칸은 시스템이 채웁니다</span><span>체크한 날은 저장한 날로 자동 기록됩니다</span></p>
+    </div>
+    <ul class="diff">
+      <li><b>발표자료·제출서류</b>는 제안서 확정본이 들어오고 필수 서류가 모두 준비된 날 함께 ✓가 됩니다. 덜 됐으면 제출서류 칸에 '준비된 수/필수 수'(예: 3/8)가 보입니다.</li>
+      <li><b>제안서 품의</b>는 품의 자료를 올리면 ✓, <b>제안 발표</b>는 발표 일시와 장소를 적으면 ✓가 됩니다. 담당 영업이 목록에서 따로 체크할 칸이 없습니다.</li>
+      <li>'제출' 상태(건이 제출로 바뀌는 때)는 품의 자료가 올라간 때로 봅니다<span class="tbd">질문 Q1</span> · 관심 기관 건을 목표 기관으로 바꿔야 하는 때는 품의 자료를 올리기 전입니다<span class="tbd">질문 Q2</span></li>
+      <li>옛 손 체크(◇◇대학교 줄의 발표자료 ✓·감시 ✓·제안서 제출 ✓ 12-03·PT △)는 지우지 않고 기록으로 남지만 이 표에는 보이지 않습니다. 이 건을 계속 '제출'로 볼지<span class="tbd">질문 Q1</span></li>
+      <li>담당자·마감일 칸은 목록에 생기지 않습니다(상세 1단계에서만 봅니다).</li>
+    </ul>
+  </section>
+
+  <!-- ③ 대안 (가) -->
+  <section class="part" aria-labelledby="p3">
+    <h2 id="p3">③ 대안: 상세 4단계와 1:1, 4칸</h2>
+    <p class="cap">상세 화면의 단계 4개가 그대로 칸 4개가 됩니다. 모두 자동이라 눌러 고르는 칸이 없습니다.</p>
+    <div class="stage">
+      <div class="pb-scroll">
+        <table class="pb-t" aria-label="대안 목록 표 (예시)">
+          <colgroup><col class="c-lab"><col class="c-name"><col class="c-fold"><col class="c-mk"><col class="c-mk"><col class="c-mk"><col class="c-mk"><col class="c-fold"></colgroup>
+          <thead>
+            <tr><th class="mk-lab" rowspan="2" scope="col">예시 줄</th><th class="pb-corner" rowspan="2" scope="col">기관</th>
+              <th class="pb-fold" rowspan="2" scope="col">입찰공고확인~이사회<span class="pb-auto">9칸 접음</span></th>
+              <th rowspan="2" scope="col">담당자<wbr>·마감<span class="pb-auto">자동</span></th>
+              <th rowspan="2" scope="col">제안서 작성<span class="pb-auto">자동</span></th>
+              <th rowspan="2" scope="col">제안서 품의<span class="pb-auto">자동</span></th>
+              <th rowspan="2" scope="col">제안 발표<span class="pb-auto">자동</span></th>
+              <th class="pb-fold" rowspan="2" scope="col">결과발표~협약식<span class="pb-auto">13칸 접음</span></th></tr>
+            <tr></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="mk-lab">작성 중</td>
+              <th scope="row"><button type="button" class="pb-nm">(예시) ○○시 금고</button><span class="wf-badge pp-neutral pb-chip">내 담당</span><span class="pb-who">담당 (예시) 김영업</span></th>
+              <td class="pb-fold">…</td>
+              <td class="is-auto" data-mk="DONE" title="제안서 담당자와 제출 마감일을 모두 정하면 시스템이 채웁니다."><span class="pb-in"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">11-18</span></span></td>
+              <td class="is-auto" title="제안서 확정본이 들어오고 필수 제출서류가 모두 준비되면 시스템이 채웁니다."><span class="pb-in"></span></td>
+              <td class="is-auto" title="제안서 품의 자료를 올리면 시스템이 채웁니다."><span class="pb-in"></span></td>
+              <td class="is-auto" title="발표 일시와 장소를 적으면 시스템이 채웁니다."><span class="pb-in"></span></td>
+              <td class="pb-fold">…</td>
+            </tr>
+            <tr>
+              <td class="mk-lab">품의까지 끝남</td>
+              <th scope="row"><button type="button" class="pb-nm">(예시) △△군 금고</button><span class="pb-who">담당 (예시) 이영업</span></th>
+              <td class="pb-fold">…</td>
+              <td class="is-auto" data-mk="DONE"><span class="pb-in"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">11-10</span></span></td>
+              <td class="is-auto" data-mk="DONE"><span class="pb-in"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">11-27</span></span></td>
+              <td class="is-auto" data-mk="DONE"><span class="pb-in"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">12-01</span></span></td>
+              <td class="is-auto"><span class="pb-in"></span></td>
+              <td class="pb-fold">…</td>
+            </tr>
+            <tr class="is-ended">
+              <td class="mk-lab">탈락해 끝남</td>
+              <th scope="row"><button type="button" class="pb-nm">(예시) □□구 금고</button><span class="wf-badge pp-neutral pb-chip">탈락</span><span class="pb-who">담당 (예시) 박영업</span></th>
+              <td class="pb-fold">…</td>
+              <td class="is-auto"><span class="pb-in"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">10-01</span></span></td>
+              <td class="is-auto"><span class="pb-in"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">10-20</span></span></td>
+              <td class="is-auto"><span class="pb-in"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">10-24</span></span></td>
+              <td class="is-auto"><span class="pb-in"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">11-05</span></span></td>
+              <td class="pb-fold">…</td>
+            </tr>
+            <tr>
+              <td class="mk-lab">옛 손 체크가 남음</td>
+              <th scope="row"><button type="button" class="pb-nm">(예시) ◇◇대학교 주거래은행</button><span class="pb-who">담당 (예시) 최영업</span></th>
+              <td class="pb-fold">…</td>
+              <td class="is-auto" data-mk="DONE"><span class="pb-in"><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg><span class="pb-d">11-12</span></span></td>
+              <td class="is-auto"><span class="pb-in"></span></td>
+              <td class="is-auto"><span class="pb-in"></span></td>
+              <td class="is-auto"><span class="pb-in"></span></td>
+              <td class="pb-fold">…</td>
+            </tr>
+            <tr>
+              <td class="mk-lab">빈 표일 때</td>
+              <th scope="row">&nbsp;</th><td class="pb-fold"></td><td></td><td></td><td></td><td></td><td class="pb-fold"></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="pb-legend"><span class="pb-lh">표시</span><span><svg class="pb-g done" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></svg>완료</span><span><svg class="pb-g prog" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2.3 10.2 9.6H1.8Z"/></svg>진행</span><span><i class="sw0"></i>시작 전</span><span>머리에 '자동'이 붙은 칸은 시스템이 채웁니다</span><span>체크한 날은 저장한 날로 자동 기록됩니다</span></p>
+    </div>
+    <ul class="diff">
+      <li>상세 화면과 칸이 하나씩 맞아 읽기 쉽고, <b>담당자·마감</b> 칸이 새로 생깁니다.</li>
+      <li>대신 제안서·발표자료·제출서류가 '제안서 작성' 한 칸으로 합쳐져, 제안서는 끝났는데 서류가 몇 개 남았는지(②의 5/8)가 목록에서 보이지 않습니다. ◇◇대학교 줄은 제안서가 끝났어도 빈칸입니다.</li>
+      <li>서버의 진행률 계산(단계 수)과 구간 경계도 함께 바뀌어, ②보다 고치는 범위가 넓고 되돌리기 어렵습니다. '제출' 상태·관심 기관 건의 기준은 ②와 같습니다<span class="tbd">질문 Q1·Q2</span></li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>
