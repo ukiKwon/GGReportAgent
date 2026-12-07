@@ -241,7 +241,7 @@
     const m = has(MARK_NAMES, c.mark_cd) ? c.mark_cd : 'NONE';
     const name = pb.markName(marks, m);
     const d = pb.fullDate(c.marked_on);
-    if (info.kind === 'AUTO') return head + name + (d ? ', ' + d : '') + ', 자동, 시스템이 채움';
+    if (info.kind === 'AUTO') return head + name + (d ? ', ' + d : '') + ', 시스템이 채움';
     const ds = info.cd === 'SUBMIT_DOCS' ? pb.docState(c, m) : null;
     const dtail = !ds ? '' : ds.state === 'empty' ? ', 제출서류 목록 아직 없음' : ds.state === 'short' ? ', 필수 서류 ' + ds.req + '개 중 ' + ds.ready + '개 준비됨' : ds.state === 'all' ? ', 필수 서류 모두 준비됨' : '';
     const tail = (pb.preOpen(row) ? T.ariaPre : '') + (pb.needRecheck(row, info.cd) && (m === 'DONE' || m === 'IN_PROGRESS') ? ', ' + T.recheck : '') + dtail;
@@ -406,7 +406,7 @@
   // ── 마크업 ───────────────────────────────────────────────────────
   pb.legendHtml = function (hasPre) {
     return '<span class="pb-lh">표시</span><span>' + pb.glyphSvg('done') + '완료</span><span>' + pb.glyphSvg('prog') + '진행</span><span>' + pb.glyphSvg('na') + '비대상</span>' +
-      '<span><i class="sw0"></i>시작 전</span><span>머리에 \'자동\'이 붙은 칸은 시스템이 채웁니다</span><span>체크한 날은 저장한 날로 자동 기록됩니다</span>' +
+      '<span><i class="sw0"></i>시작 전</span><span>체크한 날은 저장한 날로 자동 기록됩니다</span>' +
       (hasPre ? '<span><i class="sw-pre"></i>' + esc(T.legendPre) + '</span>' : '');
   };
 
@@ -419,10 +419,10 @@
     let r1 = '<th class="pb-corner" rowspan="2" scope="col">기관</th>';
     h.top.forEach(function (t) {
       if (t.type === 'group') r1 += '<th class="pb-grp gs" colspan="' + t.span + '" scope="colgroup">' + esc(t.label) + '</th>';
-      else r1 += '<th rowspan="2" scope="col">' + headLabel(t.label) + (t.auto ? '<span class="pb-auto">자동</span>' : '') + '</th>';
+      else r1 += '<th rowspan="2" scope="col">' + headLabel(t.label) + '</th>';
     });
     const r2 = h.sub.map(function (s) {
-      return '<th scope="col"' + (s.gs ? ' class="gs"' : '') + '>' + headLabel(s.label) + (s.auto ? '<span class="pb-auto">자동</span>' : '') + '</th>';
+      return '<th scope="col"' + (s.gs ? ' class="gs"' : '') + '>' + headLabel(s.label) + '</th>';
     }).join('');
     return '<thead><tr>' + r1 + '</tr><tr>' + r2 + '</tr></thead>';
   };

@@ -116,7 +116,7 @@ test('cellAria: 색·글리프가 아니라 말로 전한다', function () {
   const r = row();
   assert.strictEqual(pb.cellAria(r, infoOf('BOARD_SECRETARIAT'), { mark_cd: 'DONE', marked_on: '2026-11-20', by_name: '김영업' }, MARKS, ''), '청주시 이사회 › 사무국: 완료, 2026-11-20 김영업 체크');
   assert.strictEqual(pb.cellAria(r, infoOf('PT'), { mark_cd: 'NONE' }, MARKS, ''), '청주시 PT: 시작 전');
-  assert.strictEqual(pb.cellAria(r, infoOf('INST_ANALYSIS'), { mark_cd: 'DONE', marked_on: '2026-11-18' }, MARKS, ''), '청주시 기관 정보 분석: 완료, 2026-11-18, 자동, 시스템이 채움');
+  assert.strictEqual(pb.cellAria(r, infoOf('INST_ANALYSIS'), { mark_cd: 'DONE', marked_on: '2026-11-18' }, MARKS, ''), '청주시 기관 정보 분석: 완료, 2026-11-18, 시스템이 채움');
   assert.strictEqual(pb.cellAria(r, infoOf('NOTICE_CHECK'), { notice_status_name: '공고 진행 중' }, MARKS, ''), '청주시 입찰공고확인: 공고 진행 중, 공고 판정에서 가져옴');
   assert.ok(pb.cellAria(r, infoOf('NOTICE_CHECK'), {}, MARKS, '').indexOf('공고 상태 없음') > 0);
   assert.ok(pb.cellAria(r, infoOf('PT'), { mark_cd: 'DONE' }, MARKS, '').indexOf('V') < 0);
@@ -219,7 +219,7 @@ test('tableHtml: 머리 2줄·행마다 이름 칸 + 27칸·aria 수·끝난 행
   assert.strictEqual((head.match(/<tr>/g) || []).length, 2);
   assert.strictEqual((head.match(/<th /g) || []).length, 1 + 17 + 14);
   assert.ok(head.indexOf('colspan="3" scope="colgroup">이사회') > 0 && head.indexOf('rowspan="2" scope="col">입찰공고확인') > 0);
-  assert.ok(head.indexOf('<span class="pb-auto">자동</span>') > 0);
+  assert.ok(head.indexOf('자동') < 0 && head.indexOf('pb-auto') < 0, '머리글에 \'자동\' 없음(사용자 12-07)');
   assert.strictEqual((h.match(/<td /g) || []).length, 2 * 27);
   assert.strictEqual((h.match(/<th scope="row"/g) || []).length, 2);
   assert.ok(h.indexOf('aria-rowcount="4"') > 0 && h.indexOf('aria-colcount="28"') > 0 && h.indexOf('role="grid"') > 0 && h.indexOf('aria-labelledby="pb-title"') > 0);
@@ -469,7 +469,8 @@ test('menuHtml: 4가지 값(키 1~4)·현재 값 aria-checked·마지막 체크 
 
 test('legendHtml: 완료·진행·대상 아님·시작 전 + 자동·날짜 안내(글자 아이콘 없음)', function () {
   const l = pb.legendHtml();
-  ['완료', '진행', '비대상', '시작 전', '머리에 \'자동\'이 붙은 칸은 시스템이 채웁니다', '체크한 날은 저장한 날로 자동 기록됩니다'].forEach(function (s) { assert.ok(l.indexOf(s) > 0, s); });
+  ['완료', '진행', '비대상', '시작 전', '체크한 날은 저장한 날로 자동 기록됩니다'].forEach(function (s) { assert.ok(l.indexOf(s) > 0, s); });
+  assert.ok(l.indexOf('머리에') < 0);
   assert.strictEqual((l.match(/<svg /g) || []).length, 3);
 });
 
