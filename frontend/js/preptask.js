@@ -55,7 +55,7 @@
     step('', '담당자 및 마감일정', 'plan', 'prep', { id: 'PREP_PLAN' }),
     step('', '제안서 및 제출서류 작성', 'write', 'prep', { id: 'PREP_WRITE', tasks: ['T4'], cells: [cell('PROPOSAL', '제안서'), cell('PRESENT_DOC', '발표자료'), cell('SUBMIT_DOCS', '제출서류')] }),
     step('', '제안서 품의', 'appr', 'prep', { id: 'PREP_APPR', cells: [cell('SUBMIT_MONITOR', '감시', 'SUBMIT_APPR'), cell('SUBMIT_PROPERTY', '재산상이익', 'SUBMIT_APPR'), cell('PROPOSAL_SUBMIT', '제안서 제출')] }),
-    step('', '제안 발표', 'manual', 'prep', { id: 'PT', cells: [cell('PT', 'PT')] }),
+    step('', '제안발표(PT)', 'manual', 'prep', { id: 'PT', cells: [cell('PT', 'PT')] }),
     step('RESULT', '결과발표', 'manual', 'agree'),
     step('PRIORITY_NEGO', '우선협상', 'manual', 'agree'),
     step('AGREE_LEGAL', '협약서', 'manual', 'agree'),

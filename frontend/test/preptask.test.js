@@ -81,7 +81,7 @@ test('PHASES·STEPS: 구간 3개, 18단계(담당자 지정 + 현업 단계 — 
   assert.deepStrictEqual(pt.phaseIdxs('agree').map(function (i) { return pt.STEPS[i].label; }), ['결과발표', '우선협상', '협약서', '협약체결품의', '사후 관리', '협약식']);
   assert.strictEqual(pt.STEPS[pt.STEPS.length - 1].label, '협약식', '엑셀 칸 순서 그대로 협약식이 마지막');
   assert.strictEqual(pt.phaseIdxs('prep').length, 4);
-  assert.deepStrictEqual(pt.phaseIdxs('prep').map(function (i) { return pt.STEPS[i].label; }), ['담당자 및 마감일정', '제안서 및 제출서류 작성', '제안서 품의', '제안 발표']);
+  assert.deepStrictEqual(pt.phaseIdxs('prep').map(function (i) { return pt.STEPS[i].label; }), ['담당자 및 마감일정', '제안서 및 제출서류 작성', '제안서 품의', '제안발표(PT)']);
   assert.deepStrictEqual(pt.phaseIdxs('prep').map(function (i) { return pt.STEPS[i].id; }), ['PREP_PLAN', 'PREP_WRITE', 'PREP_APPR', 'PT']);
 });
 

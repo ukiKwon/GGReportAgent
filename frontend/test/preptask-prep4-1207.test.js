@@ -32,7 +32,7 @@ function lines(id, v) { return pt.p4Checks(stepOf(id), v).map(function (c) { ret
 test('STEPS: 제안서 작성 구간은 4단계, 이름·id, 옛 6단계 id는 새 단계로 대응한다', function () {
   const ids = pt.phaseIdxs('prep').map(function (i) { return pt.STEPS[i].id; });
   assert.deepStrictEqual(ids, ['PREP_PLAN', 'PREP_WRITE', 'PREP_APPR', 'PT']);
-  assert.deepStrictEqual(pt.phaseIdxs('prep').map(function (i) { return pt.STEPS[i].label; }), ['담당자 및 마감일정', '제안서 및 제출서류 작성', '제안서 품의', '제안 발표']);
+  assert.deepStrictEqual(pt.phaseIdxs('prep').map(function (i) { return pt.STEPS[i].label; }), ['담당자 및 마감일정', '제안서 및 제출서류 작성', '제안서 품의', '제안발표(PT)']);
   assert.strictEqual(pt.LEGACY_STEP.PROPOSAL, 'PREP_WRITE');
   assert.strictEqual(pt.LEGACY_STEP.PRESENT_DOC, 'PREP_WRITE');
   assert.strictEqual(pt.LEGACY_STEP.SUBMIT_APPR, 'PREP_APPR');
