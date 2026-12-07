@@ -88,9 +88,9 @@ test('cellModel: kind·mark별 모양(공고·자동·손 칸, 틴트, 누를 �
   const notice = pb.cellModel(infoOf('NOTICE_CHECK'), r, { source: 'NOTICE', mark_cd: null, notice_status_name: ' 공고 진행 중 ' }, '2026-11-23');
   assert.strictEqual(notice.mark, ''); assert.strictEqual(notice.noticeText, '공고 진행 중'); assert.strictEqual(notice.button, false); assert.strictEqual(notice.tint, '');
   const auto = pb.cellModel(infoOf('INST_ANALYSIS'), r, { source: 'AUTO', mark_cd: 'DONE', marked_on: '2026-11-18' }, '2026-11-23');
-  assert.strictEqual(auto.glyph, 'done'); assert.strictEqual(auto.date, '11-18'); assert.strictEqual(auto.button, false); assert.strictEqual(auto.tint, 'DONE');
+  assert.strictEqual(auto.glyph, 'done'); assert.strictEqual(auto.date, ''); assert.strictEqual(auto.button, false); assert.strictEqual(auto.tint, 'DONE');
   const done = pb.cellModel(infoOf('BOARD_SECRETARIAT'), r, { mark_cd: 'DONE', marked_on: '2026-11-22', rev_no: 3 }, '2026-11-23');
-  assert.strictEqual(done.button, true); assert.strictEqual(done.revNo, 3); assert.strictEqual(done.tint, 'DONE'); assert.strictEqual(done.date, '11-22');
+  assert.strictEqual(done.button, true); assert.strictEqual(done.revNo, 3); assert.strictEqual(done.tint, 'DONE'); assert.strictEqual(done.date, '');
   const prog = pb.cellModel(infoOf('PT'), r, { mark_cd: 'IN_PROGRESS', marked_on: '2026-11-22' }, '2026-11-23');
   assert.strictEqual(prog.glyph, 'prog'); assert.strictEqual(prog.tint, 'IN_PROGRESS');
   const na = pb.cellModel(infoOf('PT'), r, { mark_cd: 'NA', marked_on: '2026-11-22' }, '2026-11-23');
@@ -127,7 +127,8 @@ test('cellHtml: 손 칸 버튼·자동 칸 읽기 전용·글리프는 SVG(V·�
   const r = row({ institution_name: evil, cells: {} });
   const btn = pb.cellHtml({ info: infoOf('PT'), row: r, cell: { mark_cd: 'DONE', marked_on: '2026-11-22', by_name: evil }, marks: MARKS, today: '2026-11-23', r: 0, c: 14 });
   assert.ok(btn.indexOf('<button type="button" class="pb-mk" tabindex="-1" aria-haspopup="menu" aria-expanded="false"') > 0);
-  assert.ok(btn.indexOf('<svg class="pb-g done"') > 0 && btn.indexOf('<span class="pb-d">11-22</span>') > 0);
+  assert.ok(btn.indexOf('<svg class="pb-g done"') > 0 && btn.indexOf('pb-d') < 0, '완료 칸은 ✓만(저장한 날은 말풍선·aria에)');
+  assert.ok(/ title="[^"]*체크한 날 2026-11-22/.test(btn));
   assert.ok(btn.indexOf('data-mk="DONE"') > 0 && btn.indexOf('data-col="PT"') > 0 && btn.indexOf('data-r="0" data-c="14"') > 0);
   assert.ok(btn.indexOf('<img') < 0 && btn.indexOf('&lt;img') > 0);
   const auto = pb.cellHtml({ info: infoOf('PROFIT'), row: r, cell: { mark_cd: 'IN_PROGRESS' }, marks: MARKS, today: '', r: 0, c: 3 });
@@ -142,7 +143,7 @@ test('cellHtml: 손 칸 버튼·자동 칸 읽기 전용·글리프는 SVG(V·�
 });
 
 // 제출서류 칸(단계 id SUBMIT_DOCS): 필수 서류 숫자 — 사용자 12-03 '다 되면 체크만, 미달이면 n/m, 완료 표시는 손으로'. 숫자는 서버 칸 docs_listed·docs_required·docs_ready.
-test('제출서류 칸: 미달이면 n/m, 필수가 다 체크되면 ✓만(날짜·완료 바탕 없음), 완료로 표시된 건은 ✓+날짜+바탕', function () {
+test('제출서류 칸: 미달이면 n/m, 필수가 다 체크되면 ✓만(날짜·완료 바탕 없음), 완료로 표시된 건은 ✓+바탕', function () {
   const r = row({ cells: {} }), SD = infoOf('SUBMIT_DOCS');
   const html = function (cell) { return pb.cellHtml({ info: SD, row: r, cell: cell, marks: MARKS, today: '2026-12-03', r: 0, c: 10 }); };
   const short = html({ mark_cd: 'NONE', docs_listed: 19, docs_required: 7, docs_ready: 5 });
@@ -157,7 +158,7 @@ test('제출서류 칸: 미달이면 n/m, 필수가 다 체크되면 ✓만(날�
   assert.ok(progAll.indexOf('pb-g done') > 0 && progAll.indexOf('pb-g prog') < 0 && progAll.indexOf('pb-d') < 0 && progAll.indexOf('data-mk=') < 0 && progAll.indexOf('pb-n') < 0, '진행 + 다 체크: ✓만');
   const doneAll = html({ mark_cd: 'DONE', marked_on: '2026-12-02', docs_listed: 19, docs_required: 7, docs_ready: 7 });
   assert.strictEqual((doneAll.match(/pb-g done/g) || []).length, 1, '손 표시가 이미 완료면 ✓를 두 번 그리지 않는다');
-  assert.ok(doneAll.indexOf('data-mk="DONE"') > 0 && doneAll.indexOf('<span class="pb-d">12-02</span>') > 0, '완료로 표시된 건: 날짜와 바탕');
+  assert.ok(doneAll.indexOf('data-mk="DONE"') > 0 && doneAll.indexOf('pb-d') < 0, '완료로 표시된 건: 바탕만, 저장한 날은 칸에 없다');
   const doneShort = html({ mark_cd: 'DONE', marked_on: '2026-12-02', docs_listed: 19, docs_required: 7, docs_ready: 5 });
   assert.ok(doneShort.indexOf('pb-n">5/7') > 0 && doneShort.indexOf('data-mk="DONE"') > 0, '완료인데 부족하면 둘 다 보인다');
   // 서류 표시가 없는 경우: 목록 0건·필수 0개·대상 아님·값 없음(읽기 실패)
@@ -199,13 +200,68 @@ test('headLabel: esc 먼저, 괄호 앞과 \'위원회\' 앞에 <wbr> — 머리
   assert.ok(head.indexOf('출연금심의<wbr>위원회</th>') > 0);
 });
 
-test('CSS: 칸 열 76px, 머리 세로 가운데, 칸 안 2줄 grid', function () {
+test('CSS: 칸 열 76px, 머리 세로 가운데, 칸 안 네모(타일) grid', function () {
   assert.ok(/col\.c-mk \{ width:76px; \}/.test(HTML));
   assert.ok(!/col\.c-mk \{ width:60px; \}/.test(HTML));
   assert.ok(/thead th\[rowspan="2"\] \{[^}]*vertical-align:middle;/.test(HTML));
   assert.ok(!/thead th\[rowspan="2"\] \{[^}]*vertical-align:bottom;/.test(HTML));
   assert.ok(/thead th\.pb-corner \{[^}]*vertical-align:middle;/.test(HTML));
-  assert.ok(/\.pb-in, \.pb-mk \{[^}]*grid-template-rows:16px 16px;[^}]*height:47px;/.test(HTML));
+  assert.ok(/\.pb-in, \.pb-mk \{[^}]*grid-auto-rows:16px;[^}]*min-height:54px;[^}]*border-radius:var\(--r-lg\);/.test(HTML));
+});
+
+// ── 시안 A4 1단계(사용자 12-08): 날짜 칸 진행 '예정 △', 저장일 미표시, 금리 승인 ──
+const RATE_COL = { col_cd: 'RATE_PRE', label: '금리 승인', group: null, kind: 'COMPUTED', editable: false };
+const rateInfo = pb.colInfos([RATE_COL], {})[0];
+function rateHtml(cell, o) { return pb.cellHtml({ info: rateInfo, row: row(o), cell: cell, marks: MARKS, today: '2026-12-08', r: 0, c: 1 }); }
+function rateAria(cell) { return pb.cellAria(row(), rateInfo, cell, MARKS, '2026-12-08'); }
+
+test('진행 칸: 날짜 칸은 \'예정 △\', 그 밖은 △만 — 저장한 날은 칸에 없고 말풍선·aria에 남는다', function () {
+  assert.deepStrictEqual(pb.DATE_COLS, ['FIN_COMMITTEE', 'RATE_PRE', 'BIZ_COMMITTEE', 'PT', 'CEREMONY']);
+  const cell = { mark_cd: 'IN_PROGRESS', marked_on: '2026-11-22', by_name: '김영업' };
+  const html = function (cd) { return pb.cellHtml({ info: infoOf(cd), row: row(), cell: cell, marks: MARKS, today: '2026-11-23', r: 0, c: 1 }); };
+  ['FIN_COMMITTEE', 'BIZ_COMMITTEE', 'PT', 'CEREMONY'].forEach(function (cd) {
+    const h = html(cd);
+    assert.ok(h.indexOf('<span class="pb-plan">예정<svg class="pb-g prog"') > 0 && h.indexOf('pb-d') < 0 && h.indexOf('data-mk="IN_PROGRESS"') > 0, cd);
+    assert.ok(/ title="[^"]*체크한 날 2026-11-22 · 체크한 사람 김영업/.test(h), cd);
+  });
+  const other = html('BOARD_AUDIT');
+  assert.ok(other.indexOf('pb-g prog') > 0 && other.indexOf('예정') < 0 && other.indexOf('pb-d') < 0);
+  assert.strictEqual(pb.cellAria(row(), infoOf('FIN_COMMITTEE'), cell, MARKS, ''), '청주시 가격결정위원회: 진행, 예정일 미정, 2026-11-22 김영업 체크');
+  assert.strictEqual(pb.cellAria(row(), infoOf('BOARD_AUDIT'), cell, MARKS, ''), '청주시 이사회 › 감사·감시: 진행, 2026-11-22 김영업 체크');
+});
+
+test('금리 승인: 승인 \'MM-DD ✓\'(날짜 없으면 ✓)·진행 \'예정 △\'·비대상 —·시작 전 빈칸, 늘 읽기 전용', function () {
+  const done = rateHtml({ state: 'DONE', hold_cd: 'TARGET', approved_on: '2026-11-19' });
+  assert.ok(done.indexOf('<span class="pb-r1"><span class="pb-dt">11-19</span><svg class="pb-g done"') > 0 && done.indexOf('data-mk="DONE"') > 0 && done.indexOf('pb-d"') < 0);
+  assert.ok(rateHtml({ state: 'DONE', hold_cd: 'TARGET', approved_on: '2025-12-30' }).indexOf('<span class="pb-dt">2025</span>') > 0, '다른 해는 YYYY');
+  const noDate = rateHtml({ state: 'DONE', hold_cd: 'TARGET', approved_on: null });
+  assert.ok(noDate.indexOf('pb-g done') > 0 && noDate.indexOf('pb-dt') < 0);
+  const prog = rateHtml({ state: 'OPEN', hold_cd: 'TARGET', approved_on: null });
+  assert.ok(prog.indexOf('<span class="pb-plan">예정<svg class="pb-g prog"') > 0 && prog.indexOf('data-mk="IN_PROGRESS"') > 0);
+  [{ state: 'NA', hold_cd: 'NON_TARGET' }, { state: 'OPEN', hold_cd: 'NON_TARGET' }].forEach(function (c) {
+    const h = rateHtml(c);
+    assert.ok(h.indexOf('pb-g na') > 0 && h.indexOf('data-mk=') < 0);
+  });
+  [{ state: 'OPEN', hold_cd: 'UNKNOWN' }, {}, null].forEach(function (c) {
+    const h = rateHtml(c);
+    assert.ok(h.indexOf('<span class="pb-in"></span>') > 0 && h.indexOf('data-mk=') < 0, JSON.stringify(c));
+  });
+  [done, noDate, prog].forEach(function (h) { assert.ok(h.indexOf('aria-readonly="true"') > 0 && h.indexOf('<button') < 0); });
+  const ended = rateHtml({ state: 'DONE', hold_cd: 'TARGET', approved_on: '2026-11-19' }, { ended: true });
+  assert.ok(ended.indexOf('data-mk=') < 0 && ended.indexOf('11-19') > 0, '끝난 줄은 칸 색 없음');
+});
+
+test('금리 승인 aria·말풍선·머리: 말로 전하고 \'승인일\' 작은 말은 그 칸 머리에만', function () {
+  assert.strictEqual(rateAria({ state: 'DONE', approved_on: '2026-11-19' }), '청주시 금리 승인: 승인, 2026-11-19');
+  assert.strictEqual(rateAria({ state: 'DONE', approved_on: null }), '청주시 금리 승인: 승인, 승인일 미입력');
+  assert.strictEqual(rateAria({ state: 'OPEN', hold_cd: 'TARGET' }), '청주시 금리 승인: 진행 중, 승인 예정일 미정');
+  assert.strictEqual(rateAria({ state: 'NA', hold_cd: 'NON_TARGET' }), '청주시 금리 승인: 비대상');
+  assert.strictEqual(rateAria({ state: 'OPEN', hold_cd: 'UNKNOWN' }), '청주시 금리 승인: 시작 전');
+  const t = pb.infoText(row(), rateInfo, { state: 'DONE', approved_on: '2026-11-19' }, MARKS);
+  assert.ok(t.indexOf('승인일 2026-11-19') > 0 && t.indexOf(pb.T.infoRate) > 0 && t.indexOf('체크') < 0, t);
+  const head = pb.headHtml([RATE_COL, col('PT', 'PT')], {});
+  assert.ok(head.indexOf('금리 승인<span class="pb-hk">승인일</span></th>') > 0);
+  assert.strictEqual((head.match(/pb-hk/g) || []).length, 1);
 });
 
 // ── 표 전체 ──
@@ -229,6 +285,7 @@ test('tableHtml: 머리 2줄·행마다 이름 칸 + 27칸·aria 수·끝난 행
   assert.ok(h.indexOf('<button type="button" class="pb-nm" data-pb="open" tabindex="-1">청주시</button>') > 0);
   assert.ok(h.indexOf('<span class="pb-nm-t">진주시</span>') > 0, '상세를 볼 수 없으면 링크가 아니라 글자');
   assert.ok(h.indexOf('>내 담당</span>') > 0 && h.indexOf('>확정 취소</span>') > 0);
+  assert.ok(h.indexOf('pb-chip is-mine">내 담당</span>') > 0 && h.indexOf('is-mine">확정 취소') < 0);
   assert.ok(h.indexOf('담당 김영업') > 0);
   // 끝난 행 B2에는 눌러 체크하는 버튼이 없다 — 버튼은 B1의 손 칸(27 - 공고 1 - 자동 3 = 23)뿐
   assert.strictEqual((h.match(/class="pb-mk"/g) || []).length, 23);
@@ -469,9 +526,10 @@ test('menuHtml: 4가지 값(키 1~4)·현재 값 aria-checked·마지막 체크 
 
 test('legendHtml: 완료·진행·대상 아님·시작 전 + 자동·날짜 안내(글자 아이콘 없음)', function () {
   const l = pb.legendHtml();
-  ['완료', '진행', '비대상', '시작 전', '체크한 날은 저장한 날로 자동 기록됩니다'].forEach(function (s) { assert.ok(l.indexOf(s) > 0, s); });
-  assert.ok(l.indexOf('머리에') < 0);
-  assert.strictEqual((l.match(/<svg /g) || []).length, 3);
+  ['완료', '진행', '비대상', '시작 전', '위원회·금리 승인·PT·협약식 칸은 \'예정 ', '금리 승인 날짜는 승인일'].forEach(function (s) { assert.ok(l.indexOf(s) > 0, s); });
+  assert.ok(l.indexOf('머리에') < 0 && l.indexOf('△') < 0 && l.indexOf('자동') < 0);
+  assert.ok(l.indexOf('<i class="sw s-d"></i>') > 0 && l.indexOf('<i class="sw s-p"></i>') > 0 && l.indexOf('<i class="sw"></i>시작 전') > 0);
+  assert.strictEqual((l.match(/<svg /g) || []).length, 4);
 });
 
 // ── 개설 승인 전 줄(NEXT 102) ──
@@ -570,7 +628,7 @@ test('S3a 체크 메뉴: RESULT는 columns[].marks(선정·탈락·대상 아님
 test('S3a 결과발표 칸: 선정·탈락은 글리프 대신 이름 글자(색만으로 구분하지 않음)', function () {
   const merged = pb.mergeResultMarks(MARKS, RES_MARKS);
   const won = pb.cellHtml({ info: info28('RESULT'), row: row(), cell: { mark_cd: 'WON', marked_on: '2026-11-22', by_name: '김영업' }, marks: merged, today: '2026-11-23', r: 0, c: 15 });
-  assert.ok(/<span class="pb-tx pb-won">선정<\/span>/.test(won) && won.indexOf('<svg') < 0 && won.indexOf('11-22') > 0);
+  assert.ok(/<span class="pb-tx pb-won">선정<\/span>/.test(won) && won.indexOf('<svg') < 0 && won.indexOf('<span class="pb-d">11-22</span>') > 0);
   assert.ok(won.indexOf('aria-label="청주시 결과발표: 선정, 2026-11-22 김영업 체크"') > 0);
   const lost = pb.cellHtml({ info: info28('RESULT'), row: row({ can_check: false }), cell: { mark_cd: 'LOST' }, marks: merged, today: '', r: 0, c: 15 });
   assert.ok(/<span class="pb-tx pb-lost">탈락<\/span>/.test(lost) && lost.indexOf('aria-readonly="true"') > 0);
@@ -641,13 +699,15 @@ test('legendHtml(hasPre): 개설 전 줄이 있을 때만 빗금 견본 + 문구
   assert.ok(on.indexOf('<i class="sw-pre"></i>개설 승인 전 — 담당이 정해지면 체크합니다') > 0);
   assert.strictEqual(pb.legendHtml(false), pb.legendHtml());
   assert.ok(pb.legendHtml().indexOf('sw-pre') < 0);
-  assert.strictEqual((on.match(/<svg /g) || []).length, 3);
+  assert.strictEqual((on.match(/<svg /g) || []).length, 4);
 });
 
 test('index.html·소스: .pb-t td.is-pre·.sw-pre 규칙(새 hex 없음), #pb-ro·범례를 JS가 매번 채운다', function () {
-  assert.ok(HTML.indexOf('.pb-t td.is-pre {') > 0 && HTML.indexOf('.pb-legend .sw-pre {') > 0);
+  const pre = '.pb-t td.is-pre > .pb-in, .pb-t td.is-pre > .pb-mk {';
+  const prog = '.pb-t td[data-mk="IN_PROGRESS"] > .pb-in, .pb-t td[data-mk="IN_PROGRESS"] > .pb-mk {';
+  assert.ok(HTML.indexOf(pre) > 0 && HTML.indexOf(prog) > 0 && HTML.indexOf('.pb-legend .sw-pre {') > 0);
   // is-pre 규칙은 값 칸 색(data-mk) 규칙보다 뒤에 있어야 빗금(image)이 shorthand에 지워지지 않는다
-  assert.ok(HTML.indexOf('.pb-t td.is-pre {') > HTML.indexOf('.pb-t td[data-mk="IN_PROGRESS"] {'));
+  assert.ok(HTML.indexOf(pre) > HTML.indexOf(prog));
   assert.ok(SRC.indexOf('pb.roText(B.data.rows)') > 0 && SRC.indexOf('pb.legendHtml(!!(B.data') > 0);
 });
 
@@ -712,9 +772,20 @@ test('index.html: 표 마크업·script 순서·CSS 규칙(들어간 경우에�
   const a = HTML.indexOf('#pp-board {'), b = HTML.indexOf('.pb-back {');
   assert.ok(a > 0 && b > a, 'pb CSS 블록');
   const css = HTML.slice(a, b + 200);
-  assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(css.replace(/\/\*[\s\S]*?\*\//g, '')), '새 hex 금지(토큰만)');
+  // 사용자 12-08 A4 예외: 새 hex는 #pp-board 변수 규칙과 #tab-soon:has 규칙 두 곳에만
+  const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const vars = bare.match(/#pp-board \{ --pb-line:[^}]*\}/);
+  assert.ok(vars, '색 변수 규칙');
+  assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(bare.replace(vars[0], '')), '새 hex 금지(변수 규칙 밖)');
+  assert.ok(HTML.indexOf('#tab-soon:has(> #pp-root:not([style*="none"]) > #pp-board:not([hidden])) { background:#eef1f5; }') > 0);
   (css.match(/font-size:\s*(\d+)px/g) || []).forEach(function (m) { assert.ok(Number(m.match(/(\d+)/)[1]) >= 12, m); });
-  assert.ok(!/box-shadow:\s*0\s/.test(css), '번지는 그림자 금지');
+  // 바깥 그림자는 예외 목록만: 카드 · 눌린 범위 단추 · 검색칸 포커스 · 고정 머리
+  assert.deepStrictEqual(bare.match(/box-shadow:\s*0\s[^;]*;/g), [
+    'box-shadow:0 1px 2px rgba(30,33,36,.05), 0 10px 28px -14px rgba(30,33,36,.22);',
+    'box-shadow:0 0 0 1px var(--pb-hline), 0 1px 2px rgba(30,33,36,.14);',
+    'box-shadow:0 0 0 1px var(--accent-color), 0 0 0 4px color-mix(in srgb, var(--accent-color) 18%, transparent);',
+    'box-shadow:0 6px 10px -8px rgba(30,33,36,.25);']);
+  assert.ok(!/\.wf-badge\s*\{|#pp-root\s*\{|\.tabs[ .]/.test(bare), '공용 배지·#pp-root·탭은 건드리지 않는다');
 });
 
 test('조회 범위 세그먼트 마크업: 그룹 이름·단추 3개·aria-pressed·안내 줄, 담당자 select 없음, #pb-q는 그 뒤', function () {

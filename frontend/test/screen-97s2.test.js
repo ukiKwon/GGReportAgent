@@ -22,9 +22,26 @@ function rules() {
   return out;
 }
 
+// DESIGN 12-08 #pp-board 예외(사용자, 제안 준비 현황 목록만) — 선택자가 모두 #pp-board로 시작하는 규칙의 정해진 값만 허용한다.
+function isPpBoard(sel) { return sel.split(',').every(function (s) { return /^#pp-board(?![\w-])/.test(s.trim()); }); }
+const PB_RADIUS = /^border-radius\s*:\s*(6|8|12)px\s*$/;
+const PB_SHADOWS = [
+  '0 1px 2px rgba(30,33,36,.05), 0 10px 28px -14px rgba(30,33,36,.22)',   // 카드
+  '0 0 0 1px var(--pb-hline), 0 1px 2px rgba(30,33,36,.14)',              // 눌린 조회 범위 단추
+];
+const PB_HEAD_SEL = '.pb-t thead th[rowspan="2"], .pb-t thead tr:nth-child(2) th';
+const PB_HEAD_SHADOW = '0 6px 10px -8px rgba(30,33,36,.25)';              // 고정 머리
+
 test('모서리: 3px 이상 직접 값 없음, 원(50%)은 점 2곳만', function () {
   const vals = (css().match(/border-radius\s*:\s*[^;}]+/g) || []);
-  const bad = vals.filter(function (v) { return /(^|[^\d.-])([3-9]|\d{2,})(\.\d+)?px/.test(v.replace(/var\([^)]*\)/g, '')); });
+  const bad = [];
+  rules().forEach(function (r) {
+    (r.body.match(/border-radius\s*:\s*[^;}]+/g) || []).forEach(function (v) {
+      if (!/(^|[^\d.-])([3-9]|\d{2,})(\.\d+)?px/.test(v.replace(/var\([^)]*\)/g, ''))) return;
+      if (isPpBoard(r.sel) && PB_RADIUS.test(v.trim())) return;
+      bad.push(r.sel + ' | ' + v);
+    });
+  });
   assert.deepStrictEqual(bad, []);
   assert.strictEqual(vals.filter(function (v) { return /50%/.test(v); }).length, 2);   // .lg-tl li::before, .nt-dot
 });
@@ -41,10 +58,15 @@ test('그림자·떠오름·유리 없음: backdrop-filter·블러 그림자·ho
   const c = css();
   assert.ok(!/backdrop-filter/.test(c));
   assert.ok(!/rgba\(\s*8\s*,\s*12\s*,\s*24/.test(c));
-  (c.match(/box-shadow\s*:\s*[^;}]+/g) || []).forEach(function (decl) {
-    decl.replace(/^box-shadow\s*:\s*/, '').split(/,(?![^()]*\))/).forEach(function (part) {
-      const nums = part.replace(/\([^)]*\)/g, '').trim().split(/\s+/).filter(function (t) { return /^-?[\d.]+(px)?$/.test(t); });
-      assert.ok(nums.length < 3 || parseFloat(nums[2]) === 0, '블러 있는 그림자: ' + decl);
+  rules().forEach(function (r) {
+    (r.body.match(/box-shadow\s*:\s*[^;}]+/g) || []).forEach(function (decl) {
+      const value = decl.replace(/^box-shadow\s*:\s*/, '').trim();
+      if (isPpBoard(r.sel) && PB_SHADOWS.indexOf(value) >= 0) return;        // DESIGN 12-08 #pp-board 예외
+      if (r.sel === PB_HEAD_SEL && value === PB_HEAD_SHADOW) return;         // DESIGN 12-08 #pp-board 예외(.pb-t는 그 화면 전용)
+      value.split(/,(?![^()]*\))/).forEach(function (part) {
+        const nums = part.replace(/\([^)]*\)/g, '').trim().split(/\s+/).filter(function (t) { return /^-?[\d.]+(px)?$/.test(t); });
+        assert.ok(nums.length < 3 || parseFloat(nums[2]) === 0, '블러 있는 그림자: ' + r.sel + ' | ' + decl);
+      });
     });
   });
   const moving = rules().filter(function (r) {

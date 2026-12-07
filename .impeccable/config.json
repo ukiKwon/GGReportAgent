@@ -319,6 +319,33 @@
         ],
         "createdAt": "2026-12-07T04:23:32.755Z",
         "reason": "59 session: mockup copies the app's existing sidebar current-item accent bar (DESIGN.md selection = inner accent bar), not a new card accent"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/2026-12-08_제안준비현황_디자인_시안A2.html"
+        ],
+        "createdAt": "2026-12-07T15:50:46.809Z",
+        "reason": "user confirmed 12-08: 표 안 네모칸 간격은 시안 C 수준으로(좁은 상태 타일 의도). 실제 적용 때 design-reviewer가 다시 봄"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/2026-12-08_제안준비현황_디자인_시안A3.html"
+        ],
+        "createdAt": "2026-12-07T15:56:17.718Z",
+        "reason": "user confirmed 12-08: 표 안 네모칸 간격은 시안 C 수준(A2 계승). 실제 적용 때 design-reviewer가 다시 봄"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/2026-12-08_제안준비현황_디자인_시안A4.html"
+        ],
+        "createdAt": "2026-12-07T16:03:49.032Z",
+        "reason": "user confirmed 12-08: 표 안 네모칸 간격은 시안 C 수준(A2 계승). 실제 적용 때 design-reviewer가 다시 봄"
       }
     ]
   }

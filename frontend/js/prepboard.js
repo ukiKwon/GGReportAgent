@@ -64,6 +64,7 @@
     infoAuto: '사전준비 과제에서 시스템이 채웁니다.',
     infoAutoProposal: '디자이너 작업 결과로 시스템이 채웁니다.',
     infoNotice: '공고 판정에서 가져옵니다.',
+    infoRate: '기관 상세 금리 승인에 적은 내용으로 채웁니다.',
     infoNoCheck: '아직 체크하지 않았습니다.',
     chipPre: '개설 전',
     ariaPre: ', 개설 승인 뒤 담당 영업이 체크',
@@ -193,6 +194,17 @@
   };
 
   // ── 칸 모양 ──────────────────────────────────────────────────────
+  // 날짜가 곧 내용인 칸(사용자 12-08): 진행이면 '예정 △'(예정일 원천은 아직 없다).
+  pb.DATE_COLS = ['FIN_COMMITTEE', 'RATE_PRE', 'BIZ_COMMITTEE', 'PT', 'CEREMONY'];
+  // 금리 승인 칸(서버 계산 — state·hold_cd·approved_on, mark_cd 없음) → { mark, date(YYYY-MM-DD 또는 '') }. date = 영업관리부가 승인한 날(저장한 날이 아니다).
+  pb.rateState = function (cell) {
+    const c = cell && typeof cell === 'object' ? cell : {};
+    if (c.state === 'NA' || c.hold_cd === 'NON_TARGET') return { mark: 'NA', date: '' };
+    if (c.state === 'DONE') return { mark: 'DONE', date: pb.fullDate(c.approved_on) };
+    if (c.state === 'OPEN' && c.hold_cd === 'TARGET') return { mark: 'IN_PROGRESS', date: '' };
+    return { mark: 'NONE', date: '' };
+  };
+  const RATE_NAMES = { DONE: '승인', IN_PROGRESS: '진행 중', NA: '비대상', NONE: '시작 전' };
   // 제출서류 칸의 필수 서류 숫자(서버 칸 docs_listed·docs_required·docs_ready — PrepBoardService.putDocCounts). 값이 없으면(읽기 실패) null.
   // 완료 표시는 담당 영업이 손으로 한다 — 필수가 다 체크돼도 이 숫자는 완료 표시를 바꾸지 않는다(사용자 12-03).
   // → null | { state: 'empty'(목록 0건) | 'none'(필수 0개) | 'short'(n/m) | 'all'(필수 모두 체크), listed, req, ready }
@@ -204,7 +216,8 @@
     const state = listed < 1 ? 'empty' : req < 1 ? 'none' : ready >= req ? 'all' : 'short';
     return { state: state, listed: listed, req: req, ready: ready };
   };
-  // → { cd, kind, mark, glyph, date, button, tint, pre, revNo, noticeText, docs }
+  // → { cd, kind, mark, glyph, date, plan, rate, button, tint, pre, revNo, noticeText, docs }
+  // 저장한 날은 완료·진행 칸에 보이지 않는다(사용자 12-07·12-08) — 말풍선·aria에만. 예외: 끝난 건의 결과발표(11-27), 금리 승인의 승인일.
   // docs: 제출서류 칸에서 서류 숫자를 보일 때만(state 'short'·'all') 값이 있다. 'all'이면 손 표시가 완료일 때는 글리프를 두 번 그리지 않는다.
   // button: 담당(can_check)이 누를 수 있는 손 칸. 끝난 행은 모두 읽기 전용이고 칸 색도 없다.
   pb.cellModel = function (info, row, cell, today) {
@@ -212,15 +225,19 @@
     const r = row || {};
     const kind = info.kind;
     const ended = !!r.ended;
-    const mark = kind === 'NOTICE' ? '' : has(MARK_NAMES, c.mark_cd) ? c.mark_cd : 'NONE';
+    const rate = info.cd === 'RATE_PRE' ? pb.rateState(c) : null;
+    const mark = kind === 'NOTICE' ? '' : rate ? rate.mark : has(MARK_NAMES, c.mark_cd) ? c.mark_cd : 'NONE';
     const recheck = kind === 'MANUAL' && pb.needRecheck(r, info.cd) && (mark === 'DONE' || mark === 'IN_PROGRESS');
     const ds = info.cd === 'SUBMIT_DOCS' && kind === 'MANUAL' ? pb.docState(c, mark) : null;
     // 사용자 결정 (가): 손 표시가 완료가 아닌데 필수가 다 체크됐으면 ✓만 — 손 표시 글리프(△)·날짜·바탕은 보이지 않는다.
     const onlyCheck = !!ds && ds.state === 'all' && mark !== 'DONE';
+    const savedDateHidden = (mark === 'DONE' || mark === 'IN_PROGRESS') && !(ended && info.cd === 'RESULT');
     return {
       docs: ds && ds.state === 'short' ? ds : null,
+      rate: !!rate,
+      plan: mark === 'IN_PROGRESS' && pb.DATE_COLS.indexOf(info.cd) >= 0,
       cd: info.cd, kind: kind, mark: mark, glyph: onlyCheck ? 'done' : recheck ? 'prog' : pb.glyphKind(mark), recheck: recheck,
-      date: !onlyCheck && mark && mark !== 'NONE' ? pb.dateText(c.marked_on, today) : '',
+      date: rate ? pb.dateText(rate.date, today) : !onlyCheck && !savedDateHidden && mark && mark !== 'NONE' ? pb.dateText(c.marked_on, today) : '',
       button: kind === 'MANUAL' && info.editable && r.can_check === true && !ended,
       tint: !onlyCheck && !ended && !recheck && (mark === 'DONE' || mark === 'IN_PROGRESS') ? mark : '',
       pre: kind === 'MANUAL' && pb.preOpen(r),
@@ -238,6 +255,10 @@
       const t = str(c.notice_status_name).trim();
       return head + (t || '공고 상태 없음') + ', 공고 판정에서 가져옴';
     }
+    if (info.cd === 'RATE_PRE') {
+      const rs = pb.rateState(c);
+      return head + RATE_NAMES[rs.mark] + (rs.mark === 'DONE' ? ', ' + (rs.date || '승인일 미입력') : rs.mark === 'IN_PROGRESS' ? ', 승인 예정일 미정' : '');
+    }
     const m = has(MARK_NAMES, c.mark_cd) ? c.mark_cd : 'NONE';
     const name = pb.markName(marks, m);
     const d = pb.fullDate(c.marked_on);
@@ -247,7 +268,8 @@
     const tail = (pb.preOpen(row) ? T.ariaPre : '') + (pb.needRecheck(row, info.cd) && (m === 'DONE' || m === 'IN_PROGRESS') ? ', ' + T.recheck : '') + dtail;
     if (m === 'NONE') return head + name + tail;
     const by = str(c.by_name).trim();
-    return head + name + (d ? ', ' + d + (by ? ' ' + by + ' 체크' : '') : '') + tail;
+    const plan = m === 'IN_PROGRESS' && pb.DATE_COLS.indexOf(info.cd) >= 0 ? ', 예정일 미정' : '';
+    return head + name + plan + (d ? ', ' + d + (by ? ' ' + by + ' 체크' : '') : '') + tail;
   };
 
   // ── 정보 줄(칸을 고르면 아래에 글자로 보인다) ─────────────────────────
@@ -268,6 +290,13 @@
     if (info.kind === 'NOTICE') {
       parts.push({ l: '공고 상태', v: str(c.notice_status_name).trim() || '없음' });
       return { parts: parts, tail: '— ' + T.infoNotice };
+    }
+    if (info.cd === 'RATE_PRE') {
+      const rs = pb.rateState(c);
+      parts.push({ l: '표시', v: RATE_NAMES[rs.mark] });
+      if (rs.mark === 'DONE') parts.push({ l: '승인일', v: rs.date || '미입력', mono: !!rs.date });
+      if (rs.mark === 'IN_PROGRESS') parts.push({ l: '승인 예정일', v: '미정' });
+      return { parts: parts, tail: '— ' + T.infoRate };
     }
     const m = has(MARK_NAMES, c.mark_cd) ? c.mark_cd : 'NONE';
     parts.push({ l: '표시', v: pb.markName(marks, m) });
@@ -405,9 +434,11 @@
 
   // ── 마크업 ───────────────────────────────────────────────────────
   pb.legendHtml = function (hasPre) {
-    return '<span class="pb-lh">표시</span><span>' + pb.glyphSvg('done') + '완료</span><span>' + pb.glyphSvg('prog') + '진행</span><span>' + pb.glyphSvg('na') + '비대상</span>' +
-      '<span><i class="sw0"></i>시작 전</span><span>체크한 날은 저장한 날로 자동 기록됩니다</span>' +
-      (hasPre ? '<span><i class="sw-pre"></i>' + esc(T.legendPre) + '</span>' : '');
+    return '<span class="pb-lh">표시</span><span><i class="sw s-d"></i>' + pb.glyphSvg('done') + '완료</span>' +
+      '<span><i class="sw s-p"></i>' + pb.glyphSvg('prog') + '진행 — 위원회·금리 승인·PT·협약식 칸은 \'예정 ' + pb.glyphSvg('prog') + '\'</span>' +
+      '<span><i class="sw"></i>시작 전</span><span>' + pb.glyphSvg('na') + '비대상</span>' +
+      (hasPre ? '<span><i class="sw-pre"></i>' + esc(T.legendPre) + '</span>' : '') +
+      '<span class="pb-lnote">금리 승인 날짜는 승인일, 비대상·결과발표 아래 날짜는 체크를 저장한 날입니다</span>';
   };
 
   // 열 머리 글자: esc 먼저, 그다음 '위원회' 앞(가격결정|위원회, 출연금심의|위원회)과 괄호 앞에 줄 바꿈 허용점(<wbr>) — 68px 칸에서 긴 이름이 글자 중간에서 끊기지 않게(사용자 11-27 새 이름)
@@ -419,7 +450,7 @@
     let r1 = '<th class="pb-corner" rowspan="2" scope="col">기관</th>';
     h.top.forEach(function (t) {
       if (t.type === 'group') r1 += '<th class="pb-grp gs" colspan="' + t.span + '" scope="colgroup">' + esc(t.label) + '</th>';
-      else r1 += '<th rowspan="2" scope="col">' + headLabel(t.label) + '</th>';
+      else r1 += '<th rowspan="2" scope="col">' + headLabel(t.label) + (t.cd === 'RATE_PRE' ? '<span class="pb-hk">승인일</span>' : '') + '</th>';
     });
     const r2 = h.sub.map(function (s) {
       return '<th scope="col"' + (s.gs ? ' class="gs"' : '') + '>' + headLabel(s.label) + '</th>';
@@ -441,10 +472,12 @@
     }
     const txt = pb.markText(o.marks, m.mark);   // 선정·탈락은 글리프 대신 글자
     let first = txt ? '<span class="pb-tx pb-' + (m.mark === 'WON' ? 'won' : 'lost') + '">' + esc(txt) + '</span>' : pb.glyphSvg(m.glyph);
-    if (m.docs) {   // 제출서류 칸 미달: 첫 줄 = 손 표시 글리프 + n/m, 둘째 줄 = 날짜. 다 체크됐으면 cellModel이 ✓ 하나만 두었다(날짜·바탕 없음, 완료면 ✓+날짜+바탕).
+    if (m.docs) {   // 제출서류 칸 미달: 손 표시 글리프 + n/m. 다 체크됐으면 cellModel이 ✓ 하나만 두었다(완료 표시면 ✓+바탕).
       first = '<span class="pb-r1">' + first + '<span class="pb-n">' + esc(m.docs.ready + '/' + m.docs.req) + '</span></span>';
     }
-    const inner = first + (m.recheck ? '<span class="pb-rc">' + esc(T.recheckShort) + '</span>' : m.date ? '<span class="pb-d">' + esc(m.date) + '</span>' : '');
+    if (m.plan) first = '<span class="pb-plan">예정' + first + '</span>';
+    if (m.rate && m.date) first = '<span class="pb-r1"><span class="pb-dt">' + esc(m.date) + '</span>' + first + '</span>';   // 'MM-DD ✓' 한 줄
+    const inner = first + (m.recheck ? '<span class="pb-rc">' + esc(T.recheckShort) + '</span>' : !m.rate && m.date ? '<span class="pb-d">' + esc(m.date) + '</span>' : '');
     const ttl = tip;
     if (m.button) {
       return '<td role="gridcell"' + (o.saving ? ' aria-busy="true"' : '') + at + '><button type="button" class="pb-mk" tabindex="-1" aria-haspopup="menu" aria-expanded="false"' +
@@ -459,7 +492,7 @@
     const names = (Array.isArray(row.assignee_names) ? row.assignee_names : []).filter(Boolean);
     const chip = row.ended ? '<span class="wf-badge pp-neutral pb-chip">' + esc(str(row.state_name).trim() || T.chipEnded) + '</span>'
       : pb.preOpen(row) ? '<span class="wf-badge pp-neutral pb-chip">' + T.chipPre + '</span>'
-      : row.is_mine === true ? '<span class="wf-badge pp-neutral pb-chip">' + T.chipMine + '</span>' : '';
+      : row.is_mine === true ? '<span class="wf-badge pp-neutral pb-chip is-mine">' + T.chipMine + '</span>' : '';
     const nm = row.can_view === false ? '<span class="pb-nm-t">' + esc(row.institution_name) + '</span>'
       : '<button type="button" class="pb-nm" data-pb="open" tabindex="-1">' + esc(row.institution_name) + '</button>';
     const rowTip = esc(pb.infoText(row, null, null, o.marks));   // 상태·입찰 예정일(추정)·현재 금고·볼 수 없는 이유
