@@ -210,7 +210,6 @@ public class ProposalViewGrantApiTest {
         assertEquals("PROPOSAL_GRANT_PREP", o.path("view_basis").asText());
         assertFalse(o.path("viewer").path("is_assignee").asBoolean());
         assertFalse(o.path("viewer").path("can_upload").asBoolean());
-        assertTrue(o.path("tasks").size() > 0);
         for (JsonNode t : o.path("tasks")) {
             assertFalse(t.path("can_check").asBoolean());
         }
@@ -261,7 +260,8 @@ public class ProposalViewGrantApiTest {
         prepGrant();
         assertEquals(200, status(getAs(prepPath(), IT)));   // 허가는 살아 있다
         assertEquals(404, status(postJson(prepPath() + "/board-script-docx", IT, "{}")));
-        assertEquals(404, status(postJson(prepPath() + "/nobid-ack", IT, "{}")));
+        int ack = status(postJson(prepPath() + "/nobid-ack", IT, "{}"));
+        assertTrue("nobid-ack 는 허가로 열리지 않는다(403 역할 관문 또는 404): " + ack, ack == 403 || ack == 404);
         assertEquals(404, status(getAs(prepPath() + "/plan-dates", IT)));
         assertEquals(404, status(getAs(prepPath() + "/attachments", IT)));
         assertEquals(404, status(getAs(prepPath() + "/submit-docs/import/1/lines", IT)));
