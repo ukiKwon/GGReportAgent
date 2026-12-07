@@ -319,7 +319,10 @@
   </insert>
 
   <select id="selectLog" resultType="BidPrepLogView">
-    SELECT l.EVENT_CD, c.CODE_NAME AS EVENT_NAME, l.FROM_STATE, l.TO_STATE, l.TASK_CD, l.REQ_ID, l.REASON,
+    SELECT l.EVENT_CD,
+           CASE WHEN l.EVENT_CD = 'WRITE_START' AND l.REQ_ID IS NOT NULL
+                THEN '제안서 작성 시작(사전준비 승인에 따라 자동)' ELSE c.CODE_NAME END AS EVENT_NAME,
+           l.FROM_STATE, l.TO_STATE, l.TASK_CD, l.REQ_ID, l.REASON,
            l.ACTOR_EMP_NO, u.NAME AS ACTOR_NAME, l.EMP_VERIFIED, l.LOGGED_AT
       FROM BID_PREP_LOG l
       LEFT JOIN COMMON_CODE c ON c.CODE_GROUP = 'PREP_EVENT' AND c.CODE = l.EVENT_CD
