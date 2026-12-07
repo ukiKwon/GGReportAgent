@@ -63,7 +63,8 @@ test('nav.homeItemId(시작화면): 영업 계열·디자이너·전산팀 + 지
     const built = nav.build(x.visible || ALL_ON, { role: role, master: !!x.master });
     return nav.homeItemId(built, x.active === undefined ? 'map' : x.active, x.tabs || [{ id: 'map', label: '전국 지도' }], { role: role, master: !!x.master });
   }
-  ['영업팀', '영업팀장', '영업부장', '디자이너'].forEach(function (r) { assert.strictEqual(home(r), nav.HOME_ID, r); });
+  ['영업팀', '영업팀장', '디자이너'].forEach(function (r) { assert.strictEqual(home(r), nav.HOME_ID, r); });
+  assert.strictEqual(home('영업부장'), nav.EXEC_CASES_ID);   // 12-07: 대표·본부장·부장의 첫 화면은 기관별 진행 현황(docs/화면규칙/시작화면.md)
   assert.strictEqual(home('영업팀', { active: null, tabs: [] }), nav.HOME_ID);
   // 전산팀·전산팀장은 시작화면을 본다(보기 전용, 사용자 11-19)
   ['전산팀', '전산팀장'].forEach(function (r) { assert.strictEqual(home(r), nav.HOME_ID, r); });

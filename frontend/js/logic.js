@@ -468,6 +468,12 @@
     return !!(o && o.sales && o.count > 0 && !o.skipped);
   };
 
+  // 대표·본부장·영업부장 첫 진입 팝업(2026-12-07 안 A): 임원 계열 + 이번 주·다음 주 2주 일정 1건 이상 + 오늘 그만 보기 안 눌렀을 때만.
+  // 오늘 그만 보기 키는 경과 팝업의 store.isOverdueSkipped/skipOverdueToday 에 'exec.'+사번을 넣어 따로 쓴다(store.js 불변, 경과 팝업과 키가 섞이지 않는다).
+  logic.shouldShowExecPopup = function (o) {
+    return !!(o && o.exec && o.count > 0 && !o.skipped);
+  };
+
   logic.REQUIRED_FIELDS = ['name','type','region'];
 
   logic.validateRecord = function (rec) {

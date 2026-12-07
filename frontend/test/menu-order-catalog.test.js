@@ -49,13 +49,14 @@ test('카탈로그 기본 순서는 서버 검증 규칙을 스스로 지킨다(
   });
 });
 
-test('빠짐 방지: 항목이 2개 이상인 소제목(시작화면·결재함·시스템 관리 제외)은 모두 묶음이다', function () {
+test('빠짐 방지: 항목이 2개 이상인 소제목(시작화면·결재함·시스템 관리·순서 고정 소제목 제외)은 모두 묶음이다', function () {
   nav.CATEGORIES.forEach(function (cat) {
     if (cat.headOnly || cat.last) return;
     const subs = {};
     cat.items.forEach(function (i) { subs[i.sub || ''] = (subs[i.sub || ''] || 0) + 1; });
     Object.keys(subs).forEach(function (s) {
       const covered = nav.ORDER_GROUPS.some(function (m) { return m.cat === cat.id && m.sub === s; });
+      if ((cat.fixedSubs || []).indexOf(s) >= 0) { assert.ok(!covered, cat.id + '/' + s + ' 는 순서 고정이라 묶음이 아니다'); return; }   // 12-07 plan/일정관리: 서버 카탈로그에 넣지 않는다(서버 변경 없이)
       if (subs[s] >= 2) assert.ok(covered, cat.id + '/' + s + ' 가 카탈로그 묶음에 없다');
       else assert.ok(!covered, cat.id + '/' + s + ' 항목 1개는 묶음이 아니다');
     });

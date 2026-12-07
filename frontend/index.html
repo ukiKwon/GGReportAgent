@@ -3446,6 +3446,103 @@
   @media (max-width:1169px) { .rs-tp { overflow-x:auto; } }
   @media (max-width:880px) { .rs-band { grid-template-columns:1fr 1fr; } .rs-band .hb-k:nth-child(3) { border-left:0; } .rs-band .hb-k:nth-child(n+3) { border-top:1px solid var(--line); } }
   /* 협약 성과 관리 끝 */
+  /* 임원 시작화면 시작 — #tab-soon 안 #exec-root(기관별 진행 현황·행사표 한 틀 공유)와 요약 창(#eh-sum)·첫 진입 팝업(#eh-pop). 정본 시안 docs/design/2026-12-07_대표시작화면_시안3A.html. 새 hex·새 변수·box-shadow 없음(토큰만), 최소 12px. 표·띠·정렬 단추·칩은 협약 성과 관리 문법(.rs-tt·.rs-band·.hb-k·.hb-sort·.hb-nm·.rs-chip.none)을 그대로 쓴다 */
+  #exec-root { width:100%; flex:1 0 auto; display:flex; flex-direction:column; gap:12px; align-self:stretch; }
+  #exec-root .v { font-family:var(--mono); }
+  .eh-head { flex-wrap:wrap; }
+  .eh-acts { margin-left:auto; display:flex; gap:6px; }
+  .eh-ro { display:inline-flex; align-items:center; height:22px; padding:0 6px; font-size:13px; color:var(--muted); border:1px solid var(--muted); border-radius:var(--r); white-space:nowrap; }
+  .eh-range { margin:0; }
+  .eh-range b { color:var(--fg); font-weight:700; }
+  #exec-root > p.db-why { margin:0; }
+  .rs-band.eh-band { grid-template-columns:repeat(2, minmax(0, 240px)); width:max-content; max-width:100%; }
+  .eh-pane { background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r-lg); overflow:clip; }
+  .eh-fbar { display:flex; align-items:center; flex-wrap:wrap; gap:6px 14px; min-height:40px; padding:4px 14px; border-bottom:1px solid var(--line); }
+  .eh-ck { display:inline-flex; align-items:center; gap:6px; min-height:28px; font-size:14px; cursor:pointer; }
+  .eh-ck input { width:16px; height:16px; margin:0; }
+  .eh-cnt { margin-left:auto; font:400 14px var(--mono); }
+  .eh-filters { display:flex; flex-direction:column; gap:6px; padding:8px 14px; border-bottom:1px solid var(--line); }
+  .eh-frow { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; }
+  .eh-fl { min-width:5em; font-size:14px; color:var(--muted); }
+  .eh-seg { display:inline-flex; flex-wrap:wrap; gap:4px; }
+  .eh-seg button { min-height:28px; padding:2px 10px; font-size:14px; border-color:var(--line); }
+  .eh-seg button:hover { border-color:var(--fg); }
+  .eh-seg button[aria-pressed=true] { border-color:var(--fg); background:var(--panel2); font-weight:700; }
+  .eh-tscroll { overflow-x:auto; }
+  .eh-mxnote { margin:0; padding:6px 14px 8px; border-top:1px solid var(--line); }
+  .rs-tt.eh-tt th, .rs-tt.eh-tt td { height:auto; padding:6px 10px; line-height:18px; white-space:normal; overflow:visible; text-overflow:clip; }
+  .rs-tt.eh-tt thead th { position:static; }
+  .eh-tt thead tr + tr th { font-weight:400; font-size:13px; }
+  .eh-tt thead th.eh-grp { border-left:1px solid var(--line); border-right:1px solid var(--line); }
+  .eh-tt tr.fin th, .eh-tt tr.fin td { background:var(--panel2); color:var(--muted); }
+  .eh-tt tr.fin .hb-nm { color:var(--fg); }
+  .eh-who { display:block; font-size:13px; line-height:18px; font-weight:400; color:var(--muted); }
+  .eh-bar { display:inline-block; width:64px; height:8px; background:var(--panel2); border:1px solid var(--line-strong); border-radius:var(--r-sm); overflow:hidden; vertical-align:middle; margin-right:6px; }
+  .eh-bar i { display:block; height:100%; background:var(--muted); }
+  .eh-pct { font:700 14px var(--mono); }
+  .eh-frac { margin-left:4px; font:400 13px var(--mono); color:var(--muted); }
+  .eh-nx b { display:block; font-size:14px; line-height:18px; }
+  .eh-dt { font:400 14px var(--mono); }
+  .eh-dn { margin-left:6px; font:400 13px var(--mono); color:var(--muted); }
+  .eh-due { display:inline-flex; align-items:center; gap:6px; min-height:24px; padding:0 6px; border:1px dashed var(--line-strong); border-radius:var(--r); }
+  .eh-due.done { border-color:var(--line); color:var(--muted); background:var(--panel2); }
+  .eh-g { width:12px; height:12px; flex:none; fill:none; stroke:currentColor; stroke-width:1.4; vertical-align:-1px; }
+  .eh-evt tbody + tbody > tr:first-child > * { border-top:2px solid var(--line-strong); }
+  .eh-evt tbody tr[data-eh-row] { cursor:pointer; }
+  .eh-evt th.eh-dcell { background:var(--panel); border-right:1px solid var(--line); }
+  .eh-d { display:block; font:700 14px var(--mono); }
+  .eh-dw { font:400 13px var(--font-text); color:var(--muted); }
+  .eh-dsub { display:block; font:400 13px var(--mono); color:var(--muted); }
+  .eh-tm { font:400 14px var(--mono); }
+  .eh-place { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .eh-yes { font-weight:700; }
+  .eh-no { color:var(--muted); }
+  .eh-evt tbody.past th.eh-dcell, .eh-evt tbody.past td { color:var(--muted); background:var(--panel2); }
+  .eh-evt tbody.past .hb-nm { color:var(--fg); font-weight:400; }
+  .eh-evt tr.cx td { color:var(--muted); }
+  .eh-calbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 14px; border-bottom:1px solid var(--line); background:var(--panel2); }
+  .eh-calbar h3 { margin:0 8px 0 0; font-size:16px; min-width:9em; }
+  .eh-key { margin-left:auto; display:flex; flex-wrap:wrap; align-items:center; gap:12px; font-size:14px; color:var(--muted); }
+  .eh-key > span { display:inline-flex; align-items:center; gap:4px; }
+  .eh-dot { display:inline-block; width:8px; height:8px; flex:none; border-radius:var(--r-sm); background:var(--fg); }
+  .eh-dot.due { width:10px; height:10px; background:transparent; border:1.5px dashed var(--fg); }
+  .eh-cal { width:100%; border-collapse:collapse; table-layout:fixed; font-size:14px; }
+  .eh-cal th { height:32px; background:var(--panel2); border-bottom:1px solid var(--line-strong); font-weight:700; }
+  .eh-cal td { vertical-align:top; height:96px; padding:4px 4px 6px; border:1px solid var(--line); }
+  .eh-cal.short td { height:84px; }
+  .eh-cal tr td:first-child { border-left:0; }
+  .eh-cal tr td:last-child { border-right:0; }
+  .eh-cal td.out { background:var(--panel2); }
+  .eh-cal td.out .eh-day, .eh-cal td.past .eh-day { color:var(--muted); }
+  .eh-cal td.today { border-top:4px solid var(--fg); }
+  .eh-day { display:flex; align-items:baseline; gap:6px; padding:0 2px; font:400 14px/20px var(--mono); }
+  .eh-todaytag { font:700 13px var(--font-text); }
+  .eh-cal ul { list-style:none; margin:0; padding:0; }
+  .eh-ev { all:unset; box-sizing:border-box; display:flex; align-items:center; gap:6px; width:100%; min-height:24px; margin-top:3px; padding:1px 4px; border:1px solid transparent; border-radius:var(--r); font-size:13px; line-height:20px; }
+  button.eh-ev { cursor:pointer; }
+  button.eh-ev:hover { border-color:var(--line-strong); background:var(--panel); }
+  button.eh-ev:focus-visible { outline:2px solid var(--accent-color); outline-offset:0; }
+  .eh-ev.due { border:1px dashed var(--line-strong); }
+  .eh-ev.done { color:var(--muted); background:var(--panel2); }
+  .eh-ev.done .eh-dot { background:var(--line); }
+  .eh-ev.done.due { border-color:var(--line); }
+  .eh-ev.done .eh-dot.due { background:transparent; border-color:var(--line); }
+  .eh-ev .t { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .eh-ev .t b { font-weight:700; }
+  .eh-calfoot { margin:0; padding:6px 14px 8px; font-size:14px; color:var(--muted); }
+  .eh-note { margin-left:auto; font-size:14px; color:var(--muted); }
+  .eh-fn { margin-right:auto; font-size:14px; color:var(--muted); }
+  #eh-pop .dlg-body { padding:0; }
+  .eh-det dl { display:grid; grid-template-columns:92px minmax(0, 1fr); gap:6px 12px; margin:0 0 12px; font-size:14px; }
+  .eh-det dt { color:var(--muted); }
+  .eh-det dd { margin:0; }
+  .eh-det table { width:100%; border-collapse:collapse; font-size:14px; }
+  .eh-det th, .eh-det td { padding:6px 8px; border-bottom:1px solid var(--line); text-align:center; }
+  .eh-det thead th { background:var(--panel2); border-bottom:1px solid var(--line-strong); }
+  .eh-det tbody th { font-weight:400; }
+  .eh-det tr.done th, .eh-det tr.done td { color:var(--muted); }
+  .eh-det .rnote { margin:12px 0 0; font-size:14px; color:var(--muted); }
+  /* 임원 시작화면 끝 */
 
   /* 공고 상태 기록(noticerec.js) 시작 — 규격 design-reviewer 11-16 abc6228b 6-E. 새 hex 없음(토큰만), 최소 11px, 채운 주버튼 없음. */
   .ov-stamp.is-line { background:transparent; color:var(--fg); border-color:var(--muted); font-weight:400; }
@@ -5420,6 +5517,7 @@ review, the verdict, and DESIGN.md
   <div id="notice-root" style="display:none;"></div>
   <div id="plans-root" style="display:none;"></div>
   <div id="results-root" style="display:none;"></div>
+  <div id="exec-root" style="display:none;"></div>
   <div id="pt-root" style="display:none;"></div>
 </section>
 </main>
@@ -5621,6 +5719,7 @@ review, the verdict, and DESIGN.md
 <script src="js/deputy.js"></script>
 <script src="js/plancollect.js"></script>
 <script src="js/results.js"></script>
+<script src="js/exechome.js"></script>
 <script src="js/admin.js"></script>
 <script src="js/myinfo.js"></script>
 <script src="js/export.js"></script>

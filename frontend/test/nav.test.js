@@ -228,7 +228,7 @@ test('3단 구조: 대분류 7개 이름·소속(시작화면 단독 + 정의 �
   nav.CATEGORIES.forEach(function (c) { by[c.id] = c.items.map(function (i) { return (i.sub || '') + '>' + i.label; }); });
   assert.deepStrictEqual(by.scan, ['기관 선정>목표/관심 기관 설정', '보유 현황>은행별 선정 현황',
     '입찰 공고>대시보드', '입찰 공고>공고 자동 수집']);   // 12-06 메뉴 개편
-  assert.deepStrictEqual(by.plan, ['제안 준비>대시보드', '연관 업무>이사회 자료 작성', '연관 업무>기관 사업계획']);   // 협약준비 task 21칸은 메뉴에서 삭제(11-24)
+  assert.deepStrictEqual(by.plan, ['제안 준비>대시보드', '일정관리>기관별 진행 현황', '일정관리>행사표', '연관 업무>이사회 자료 작성', '연관 업무>기관 사업계획']);   // 협약준비 task 21칸은 메뉴에서 삭제(11-24), 일정관리는 12-07(임원·영업부장 전용)
   assert.deepStrictEqual(by.manage, ['진행·작성>제안서 진행 현황', '진행·작성>작업함', '진행·작성>제안팀 구성·배정',
     '진행·작성>공동 작성·버전 관리', '검토·제출>내부 검토 의견', '검토·제출>최종 확인·제출']);
   assert.deepStrictEqual(by.apprbox, ['>결재함']);
@@ -304,7 +304,7 @@ test('준비중 항목의 실제 id(명시 id 또는 soon:라벨)는 정의 전�
   const labels = [];
   nav.CATEGORIES.forEach(function (c) { c.items.forEach(function (i) { if (!i.key) labels.push(i.id || 'soon:' + i.label); }); });
   assert.strictEqual(new Set(labels).size, labels.length);
-  assert.strictEqual(labels.length, 17);   // home 1·scan 3(목표/관심 기관 설정·대시보드·공고 자동 수집)·plan 3(12-06 기관 사업계획 이동)·manage 4·relate 3(협약 성과 관리 11-20)·tools 3
+  assert.strictEqual(labels.length, 19);   // 12-07 일정관리 2항목(기관별 진행 현황·행사표) 추가. home 1·scan 3(목표/관심 기관 설정·대시보드·공고 자동 수집)·plan 3(12-06 기관 사업계획 이동)·manage 4·relate 3(협약 성과 관리 11-20)·tools 3
 });
 
 test('입찰 공고 현황: id는 soon:입찰 공고 현황 고정(NOTICE_ID), 배지 없음(실제 화면 — 11-16)', function () {
@@ -409,7 +409,8 @@ test('준비중 배지 규칙(공동 작성·버전 관리로 대표 확인): �
 test('plan·manage의 중분류(subs) 정의와 협약·관계 관리의 평평한 구조', function () {
   const by = {};
   nav.CATEGORIES.forEach(function (c) { by[c.id] = c; });
-  assert.deepStrictEqual(by.plan.subs, ['제안 준비', '연관 업무']);
+  assert.deepStrictEqual(by.plan.subs, ['제안 준비', '일정관리', '연관 업무']);   // 12-07: 일정관리(임원·영업부장 전용, 순서 고정 소제목)
+  assert.deepStrictEqual(by.plan.fixedSubs, ['일정관리']);
   assert.strictEqual(by.plan.soloSubs, true);   // 항목 하나씩인 소제목도 그린다(11-27)
   assert.deepStrictEqual(by.manage.subs, ['진행·작성', '검토·제출']);   // 결재함 머리 띠로(11-23)
   assert.strictEqual(by.relate.subs, undefined);

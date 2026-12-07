@@ -72,6 +72,7 @@
     });
     if (app.syncNavActive) app.syncNavActive(tab);
     if (tab !== 'soon' && root.portal && root.portal.unmount) root.portal.unmount();   // 시작화면을 떠나면 구독·요청을 거둔다(soon 안 다른 화면은 showSoon이 처리)
+    if (tab !== 'soon' && root.exechome && root.exechome.unmount) root.exechome.unmount();   // 기관별 진행 현황·행사표도 같다
     if (tab === 'map') { root.render.applyWatchStyles(); }
     // 탭을 벗어나면 폴링·스트림을 멈춘다(백그라운드에서 계속 돌지 않게).
     [['workflow', root.workflow], ['chat', root.chat], ['knowledge', root.knowledge],
@@ -288,6 +289,7 @@
     if (root.prep && root.prep.onProfileChange) root.prep.onProfileChange();      // 제안서 사전준비·지도 팝오버 캐시도 같다
     if (root.plans && root.plans.onProfileChange) root.plans.onProfileChange();   // 기관 사업계획 현황·상세 캐시도 같다
     if (root.results && root.results.onProfileChange) root.results.onProfileChange();   // 협약 성과 응답·거르기도 앞 사용자의 것을 버린다
+    if (root.exechome && root.exechome.onProfileChange) root.exechome.onProfileChange();   // 기관별 진행 현황·행사표 응답·거르기·열린 요약 창도 앞 사용자의 것을 버린다
     app.applyMenuPermissions();
     if (app.paintUserArea) app.paintUserArea();
     // 워크플로 탭이 이미 그려져 있으면 승인·반려 버튼의 권한 표시를 새 계정에 맞춘다.
@@ -642,6 +644,7 @@
     const noticeReady = isNotice && !!(root.dashboard && root.dashboard.mount);
     const isHome = !!(root.nav && itemId === root.nav.HOME_ID);             // 시작화면 = 로그인 뒤 포털(portal.js, #pt-root)
     const homeReady = isHome && !!(root.portal && root.portal.mount);
+    const execKind = root.exechome && root.exechome.kindOf ? root.exechome.kindOf(itemId) : null;   // 기관별 진행 현황('cases')·행사표('events') = 대표·본부장·영업부장 화면(exechome.js, #exec-root)
     if (isDash && !dashReady) {
       document.getElementById('soon-note').textContent = '목표/관심 기관 설정은 준비 중입니다.';
     }
@@ -665,6 +668,9 @@
     if (isResults) document.getElementById('soon-plain').style.display = 'none';   // (soon-plain 숨김 줄에 섞지 않는다 — isPlans 줄 보존)
     const homeEl = document.getElementById('pt-root');
     if (homeEl) homeEl.style.display = homeReady ? '' : 'none';
+    const execEl = document.getElementById('exec-root');
+    if (execEl) execEl.style.display = execKind ? '' : 'none';
+    if (execKind) document.getElementById('soon-plain').style.display = 'none';   // (soon-plain 숨김 줄에 섞지 않는다 — isPlans 줄 보존)
     navActiveId = itemId;
     app.onTabChange('soon');
     if (isBoard) root.board.mount();
@@ -676,6 +682,8 @@
     if (isResults && resultsEl) root.results.mount(resultsEl);
     if (homeReady && homeEl) root.portal.mount(homeEl);
     else if (root.portal && root.portal.unmount) root.portal.unmount();   // 시작화면이 아닌 준비중 화면으로 옮기면 해제
+    if (execKind && execEl) root.exechome.mount(execEl, execKind);
+    else if (root.exechome && root.exechome.unmount) root.exechome.unmount();   // 두 화면이 아닌 준비중 화면으로 옮기면 해제
   };
 
   // 로그인(또는 세션이 있는 채로 다시 연 첫 그림) 뒤 시작화면 — 포털이 보이는 대상 역할(영업 계열·디자이너·전산팀)이고 아직 지도만 보고 있으면 시작화면(포털).
@@ -685,7 +693,11 @@
   function flushOverdue() {
     const a = overduePending;
     overduePending = null;
-    if (a && root.overdue && root.overdue.onLogin) root.overdue.onLogin(a.ctx, a.id);
+    if (!a) return;
+    const next = function () { if (root.overdue && root.overdue.onLogin) root.overdue.onLogin(a.ctx, a.id); };
+    // 대표·본부장·영업부장: 이번 주·다음 주 2주 일정 팝업(exechome.onLogin)이 먼저. 대상이 아니거나 안 뜨면 next 를 바로 부르고, 떴으면 닫힌 뒤 부른다(영업부장의 경과 팝업을 잃지 않는다).
+    if (root.exechome && root.exechome.onLogin) root.exechome.onLogin(a.ctx, a.id, next);
+    else next();
   }
   function applyHome(settled) {
     if (!pendingHome || !root.nav) return;
@@ -693,6 +705,7 @@
     if (settled === false) { flushOverdue(); return; }   // 권한 응답 실패: 시작화면은 다음 성공 응답까지 기다리고, 경과 팝업만 먼저 띄운다(영원히 미뤄지지 않게)
     pendingHome = false;
     // 재무의 시작화면(이사회 자료 작성)은 포털 본체가 필요 없다 — 포털 본체 가드는 포털이 시작화면인 계정에만 건다.
+    if (homeId() === root.nav.EXEC_CASES_ID && !(root.exechome && root.exechome.mount)) { flushOverdue(); return; }   // 기관별 진행 현황이 첫 화면인 계정(임원·영업부장)은 exechome 본체가 없으면 경과 팝업만 먼저(아래 포털 가드 줄은 원문 보존)
     if (homeId() !== root.nav.BOARD_ID && !(root.portal && root.portal.mount)) { flushOverdue(); return; }
     const id = root.nav.homeItemId(navBuilt, navActiveId, navTabs, navContext());
     const item = id ? findNavItem(id) : null;
@@ -703,12 +716,14 @@
   // 로그아웃·로그인 때 화면을 처음(지도 한 장)으로 되돌린다(사용자 11-19: 앞 계정의 탭·화면이 다음 계정에 이어지던 버그).
   // 내 정보 저장·계정 전환기(onProfileChanged)에는 걸지 않는다 — 같은 사람이 설정을 고칠 때 열어 둔 탭을 닫으면 안 된다.
   app.resetScreens = function () {
+    if (root.exechome && root.exechome.cancelPopupChain) root.exechome.cancelPopupChain();   // closeAll 이 임원 팝업 onClose 로 앞 계정의 경과 팝업을 잇지 않게 연쇄를 먼저 끊는다
     if (root.overdue && root.overdue.closePopup) root.overdue.closePopup(false);
     if (root.dashboard && root.dashboard.closeDetail) root.dashboard.closeDetail(false);
     if (root.dlg && root.dlg.closeAll) root.dlg.closeAll();   // 공통 팝업 틀 창은 스택·inert까지 정리하며 닫는다(qa 11-20 P2-2)
     document.querySelectorAll('.modal-overlay').forEach(function (ov) { ov.style.display = 'none'; });
     overduePending = null; navHoming = false;
     ['portal', 'kbboard', 'dashboard', 'plans', 'results'].forEach(function (k) { const m = root[k]; if (m && m.unmount) m.unmount(); });
+    if (root.exechome && root.exechome.unmount) root.exechome.unmount();   // 앞 계정의 기관별 진행 현황·행사표(열린 요약 창·팝업은 dlg.closeAll 이 이미 닫았다)
     if (root.render && root.render.clearSelection) root.render.clearSelection();   // 앞 계정이 지도에서 고른 기관 링·순위 카드 강조도 지운다(qa P3-3)
     if (root.render && root.render.state && root.render.state.currentRegion && app.backToNational) app.backToNational();
     if (root.admin && root.admin.discardOrderDraft) root.admin.discardOrderDraft();   // 저장 안 한 메뉴 순서 변경은 조용히 버린다(다음 로그인에 이어지지 않게, qa 11-30 P2-1)
@@ -1165,7 +1180,7 @@
     // 다만 시작화면이 열리기 전에 띄우면 화면이 팝업 뒤에서 바뀌므로, 메뉴 권한이 오기 전에는 미뤄 두고 applyHome이 시작화면을 연 뒤에 띄운다
     // (applyHome이 onProfileChanged 안에서 바로 불릴 수 있어 그 전에 정해 둔다).
     const args = { ctx: navContext(), id: session.emp || session.id || '' };
-    const deferOverdue = root.nav.expectsHome(args.ctx, !!(root.portal && root.portal.mount));
+    const deferOverdue = root.nav.expectsHome(args.ctx, !!(root.portal && root.portal.mount)) || root.nav.expectsExecHome(args.ctx, !!(root.exechome && root.exechome.mount));
     overduePending = deferOverdue ? args : null;
     app.onProfileChanged();
     if (!deferOverdue && root.overdue && root.overdue.onLogin) root.overdue.onLogin(args.ctx, args.id);
