@@ -1628,7 +1628,7 @@ public class PrepService {
 
     /**
      * 사전준비 승인 승인 후처리(같은 트랜잭션). 영업부장만. 필수 과제를 다시 판정해 미완료면 409 NOT_READY(승인째 되돌아간다).
-     * 승인 = 승인 기록 + WRITABLE 전이뿐이다. 오케스트레이터 5번 게이트(초안을 검토하고 쓰기 단계로 넘어오는 승인)는 다른 승인이라
+     * 승인 = 승인 기록 + 작성 시작(WRITING 전이·세 팀 작업 생성, 12-07)이다. 오케스트레이터 5번 게이트(초안을 검토하고 쓰기 단계로 넘어오는 승인)는 다른 승인이라
      * 여기서 resume 하지 않는다(사용자 결정 2026-11-11, qa P2-1) — 그 게이트는 기존 /checkpoint 로 따로 승인한다.
      */
     @Transactional
@@ -1647,10 +1647,17 @@ public class PrepService {
             throw notReady(ev);
         }
         String now = Times.nowIso();
+        int verified = BoardMaterialService.verified(actor);
         requireTransit(mapper.approvePlan(bid, r.getReqId(), decider.getEmpNo(), now));
         mapper.insertLog(bid, "PLAN_APPROVE", APPROVAL_PENDING, WRITABLE, null, r.getReqId(), null,
-                decider.getEmpNo(), BoardMaterialService.verified(actor), now);
-        return "사전준비 승인 반영 — 작성 가능";
+                decider.getEmpNo(), verified, now);
+        // 12-07 사용자 — 승인 즉시 작성 시작: WRITABLE→WRITING + 세 팀 작업. 같은 트랜잭션이라 실패하면 승인째 롤백.
+        // 자동 시작 표지 = WRITE_START 행의 REQ_ID(수동 작성하기는 NULL), 행위자 = 승인자. WRITE_BY 도 승인자.
+        requireTransit(mapper.markWriting(bid, decider.getEmpNo(), now));
+        commands.createTasksForBidCase(bid);   // 멱등, 관심 건은 0건(목표 전환 때 만든다)
+        mapper.insertLog(bid, "WRITE_START", WRITABLE, WRITING, null, r.getReqId(), null,
+                decider.getEmpNo(), verified, now);
+        return "사전준비 승인 반영 — 제안서 작성 시작";
     }
 
     // ── 제안서 작성하기 ──────────────────────────────────────────────────

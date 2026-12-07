@@ -235,7 +235,7 @@ public class PrepApiTest {
         long r3 = planReq(bid, MEMBER2);
         assertEquals(200, postUi("/approval-requests/" + r3 + "/decide", HEAD, decision("APPROVE", null),
                 "approvals_inbox", "approve").getResponse().getStatus());
-        assertEquals("WRITABLE", state(bid));
+        assertEquals("WRITING", state(bid));
         assertEquals(1, acts(bid, "PLAN_APPROVE"));
         assertEquals(1, act(bid, "PLAN_APPROVE", "OK", HEAD, "approvals_inbox", "approve", 1, "APPROVAL_PENDING"));
     }
@@ -519,26 +519,38 @@ public class PrepApiTest {
     }
 
     @Test
-    public void 기획승인_승인은_작성_가능이고_작성하기는_세_팀_작업을_만들며_재호출은_409() throws Exception {
+    public void 기획승인_승인은_바로_작성_중이고_세_팀_작업을_만들며_작성하기는_409() throws Exception {
         String bid = opened(INST);
         makeReady(bid);
         long req = planReq(bid, MEMBER2);
         assertEquals(403, decide(LEAD, req, "APPROVE", null).getResponse().getStatus());   // 결재자는 영업부장 고정
         assertEquals(200, decide(HEAD, req, "APPROVE", null).getResponse().getStatus());
-        assertEquals("WRITABLE", state(bid));
+        assertEquals("WRITING", state(bid));
+        assertEquals(3, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=?", bid));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_LOG WHERE BID_CASE_ID=? AND EVENT_CD='PLAN_APPROVE'", bid));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_LOG WHERE BID_CASE_ID=? AND EVENT_CD='WRITE_START' AND ACTOR_EMP_NO=? AND REQ_ID=?",
+                bid, HEAD, req));
 
         String path = "/bidcases/" + bid + "/prep/start-writing";
         assertEquals(403, postJson(path, MEMBER, "").getResponse().getStatus());
         assertEquals(403, postJson(path, HEAD, "").getResponse().getStatus());
-        assertEquals(0, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=?", bid));
-        MvcResult ok = postJson(path, MEMBER2, "");
-        assertEquals(200, ok.getResponse().getStatus());
-        assertEquals("WRITING", json(ok).path("state_cd").asText());
-        assertEquals(3, json(ok).path("created_tasks").asInt());
+        assertEquals(409, postJson(path, MEMBER2, "").getResponse().getStatus());   // 이미 작성 중
         assertEquals("WRITING", state(bid));
         assertEquals(3, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=?", bid));
-        assertEquals(409, postJson(path, MEMBER2, "").getResponse().getStatus());
+    }
+
+    @Test
+    public void 승인_전에_작업이_있어도_중복_생성하지_않는다() throws Exception {
+        String bid = opened(INST);
+        makeReady(bid);
+        long req = planReq(bid, MEMBER2);
+        assertEquals(0, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=?", bid));
+        // 한 팀 작업을 미리 만들어 둔다(createTasksForBidCase 는 있는 팀을 건너뛴다)
+        jdbc.update("INSERT INTO TASKS (TASK_ID, BID_CASE_ID, TEAM, STATUS, PROGRESS_PCT) VALUES (?,?,?,?,0)",
+                "task-prepdup-" + bid, bid, "영업", "대기");
+        assertEquals(1, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=?", bid));
+        assertEquals(200, decide(HEAD, req, "APPROVE", null).getResponse().getStatus());
+        assertEquals("WRITING", state(bid));
         assertEquals(3, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=?", bid));
     }
 
@@ -555,6 +567,7 @@ public class PrepApiTest {
         assertEquals("IN_PROGRESS", state(bid));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_LOG WHERE BID_CASE_ID=? AND EVENT_CD='PLAN_WITHDRAW'", bid));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_LOG WHERE BID_CASE_ID=? AND EVENT_CD='PLAN_REJECT'", bid));
+        assertEquals(0, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=?", bid));   // 반려·회수는 작업을 만들지 않는다
     }
 
     // ── 중단 ─────────────────────────────────────────────────────────
@@ -719,7 +732,7 @@ public class PrepApiTest {
                 "prep-gate-run", INST, "PENDING_APPROVAL", "rfi", "기획승인", INST, now, now);
         long req = planReq(bid, MEMBER2);
         assertEquals(200, decide(HEAD, req, "APPROVE", null).getResponse().getStatus());
-        assertEquals("WRITABLE", state(bid));
+        assertEquals("WRITING", state(bid));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_LOG WHERE BID_CASE_ID=? AND EVENT_CD='PLAN_APPROVE'", bid));
         assertEquals("PENDING_APPROVAL", jdbc.queryForObject("SELECT STATUS FROM ORCH_RUN WHERE RUN_ID=?", String.class, "prep-gate-run"));
         assertEquals("기획승인", jdbc.queryForObject("SELECT PENDING_GATE FROM ORCH_RUN WHERE RUN_ID=?", String.class, "prep-gate-run"));
@@ -731,6 +744,10 @@ public class PrepApiTest {
         makeReady(bid);
         long req = planReq(bid, MEMBER2);
         assertEquals(200, decide(HEAD, req, "APPROVE", null).getResponse().getStatus());
+        // 승인은 바로 작성 중이 되므로, 승인 전부터 있던 작성 가능 건(기존 데이터)을 흉내 낸다
+        jdbc.update("DELETE FROM TASKS WHERE BID_CASE_ID=?", bid);
+        jdbc.update("UPDATE BID_PREP SET STATE_CD='WRITABLE' WHERE BID_CASE_ID=?", bid);
+        flushCache();
         MvcResult before = getAs("/bidcases/" + bid + "/prep", MEMBER2);
         assertTrue(json(before).path("viewer").path("can_start_writing").asBoolean());
 
@@ -841,7 +858,9 @@ public class PrepApiTest {
         assertEquals("PLAN_PENDING", json(pending).path("detail").path("code").asText());
         assertEquals("APPROVAL_PENDING", state(bid));
         assertEquals(200, decide(HEAD, req, "APPROVE", null).getResponse().getStatus());
-        assertEquals("WRITABLE", state(bid));
+        assertEquals("WRITING", state(bid));   // 승인은 바로 작성 중
+        jdbc.update("UPDATE BID_PREP SET STATE_CD='WRITABLE' WHERE BID_CASE_ID=?", bid);   // 작성 가능(기존 건)에서 중단하는 경로를 유지
+        flushCache();
         assertEquals(422, postJson(path, LEAD, "{\"reason\":\"연락처 010-1234-5678\"}").getResponse().getStatus());
         assertEquals("WRITABLE", state(bid));
         assertEquals(200, postJson(path, LEAD, "{\"reason\":\"미참여 결정\"}").getResponse().getStatus());   // 작성 가능에서 중단
@@ -856,7 +875,6 @@ public class PrepApiTest {
         makeReady(b3);
         long r3 = planReq(b3, MEMBER2);
         assertEquals(200, decide(HEAD, r3, "APPROVE", null).getResponse().getStatus());
-        assertEquals(200, postJson("/bidcases/" + b3 + "/prep/start-writing", MEMBER2, "").getResponse().getStatus());
         assertEquals("WRITING", state(b3));
         assertEquals(404, postJson("/bidcases/" + b3 + "/prep/cancel", LEAD2, "{\"reason\":\"미참여 결정\"}").getResponse().getStatus());   // 다른 팀 팀장(11-27)
         assertEquals("WRITING", state(b3));
