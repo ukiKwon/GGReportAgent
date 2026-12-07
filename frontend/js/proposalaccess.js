@@ -37,7 +37,7 @@
     asgRo: 'ⓘ 제안서 작성은 작업함에서 진행해 주세요.', asgRo2: '작업 상황 확인과 파일 공유도 작업함에서 합니다. 이 구간은 읽기만 할 수 있습니다.', asgGo: '작업함으로 이동',
     cols: { kind: '업무', org: '소속', name: '이름', lead: '승인할 사람', inst: '기관', role: '내 역할', state: '상태', at: '배정일', target: '대상', approver: '결재자' },
   };
-  pa.KIND = { IT: 'IT', DS: '디자인' };
+  pa.KIND = { IT: '전산', DS: '디자인' };
   pa.PHASE_SEC = { bid: 'prep', prep: 'proposal', agree: 'after' };   // 구간 키(preptask.PHASES) → access.sections 키
   pa.VIEW_CD = { bid: 'PREP', agree: 'AFTER' };                          // 열람 요청 body의 section_cd
   pa.MAX_DEFAULT = 10;

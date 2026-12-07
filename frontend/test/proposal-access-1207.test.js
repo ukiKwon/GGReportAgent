@@ -229,7 +229,7 @@ test('내가 담당인 건 카드: 건마다 [제안서 작성으로 이동], �
     { bid_case_id: 'B2', institution_name: '<i>나래</i>', state_name: '', kind_cd: 'DS', assigned_at: '' }];
   const h = pa.myCasesHtml(items, false);
   assert.ok(h.indexOf('내가 담당인 건') > 0 && h.indexOf('2건') > 0 && h.indexOf('data-act="pa-go-case" data-bid="B1"') > 0 && h.indexOf('data-bid="B2"') > 0);
-  assert.ok(h.indexOf('2026-12-07') > 0 && h.indexOf('<i>나래</i>') < 0 && h.indexOf('>IT<') > 0 && h.indexOf('>디자인<') > 0);
+  assert.ok(h.indexOf('2026-12-07') > 0 && h.indexOf('<i>나래</i>') < 0 && h.indexOf('>전산<') > 0 && h.indexOf('>디자인<') > 0);
   assert.strictEqual(pa.myCasesHtml([], false), '');
   assert.ok(pa.myCasesHtml([], true).indexOf('담당으로 배정된 건이 없습니다.') > 0);
   const host = function () { return { innerHTML: 'x', hidden: false, onclick: null, querySelector: function () { return null; } }; };
