@@ -530,14 +530,14 @@ public class PrepApiTest {
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_LOG WHERE BID_CASE_ID=? AND EVENT_CD='PLAN_APPROVE'", bid));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_LOG WHERE BID_CASE_ID=? AND EVENT_CD='WRITE_START' AND ACTOR_EMP_NO=? AND REQ_ID=?",
                 bid, HEAD, req));
-        // 자동 작성 시작 행의 이력 문구(사용자 12-07 a4p) — REQ_ID 가 있는 WRITE_START 만 '(사전준비 승인에 따라 자동)'
+        // 자동 작성 시작 행의 이력 문구(사용자 12-07 a4p) — REQ_ID 가 있는 WRITE_START 만 '(사전준비 승인)'
         String autoLabel = null;
         for (JsonNode h : json(getAs("/bidcases/" + bid + "/prep/history", HEAD))) {
             if ("WRITE_START".equals(h.path("event_cd").asText())) {
                 autoLabel = h.path("event_name").asText();
             }
         }
-        assertEquals("제안서 작성 시작(사전준비 승인에 따라 자동)", autoLabel);
+        assertEquals("제안서 작성 시작(사전준비 승인)", autoLabel);
 
         String path = "/bidcases/" + bid + "/prep/start-writing";
         assertEquals(403, postJson(path, MEMBER, "").getResponse().getStatus());
