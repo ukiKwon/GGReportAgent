@@ -15,10 +15,10 @@ import java.util.Set;
  */
 public final class ExecHomeUiIds {
 
-    public static final String CASES = "CASES", EVENTS = "EVENTS";
-    public static final String S_HOME = "exec_home", S_EVENTS = "exec_events";
+    public static final String CASES = "CASES", EVENTS = "EVENTS", EVSCHED_LIST = "EVSCHED_LIST", EVSCHED_SAVE = "EVSCHED_SAVE";
+    public static final String S_HOME = "exec_home", S_EVENTS = "exec_events", S_EVSCHED = "event_sched";
     public static final String B_TAB = "tab_open", B_REFRESH = "refresh", B_POPUP = "auto_popup",
-            B_SUMMARY = "summary_open", B_EVENTS = "events_open";
+            B_SUMMARY = "summary_open", B_EVENTS = "events_open", B_EDIT_SAVE = "edit_save";
 
     /** "끝점|화면" → 허용 버튼. */
     private static final Map<String, Set<String>> ALLOWED;
@@ -28,6 +28,8 @@ public final class ExecHomeUiIds {
         m.put(CASES + "|" + S_HOME, set(B_TAB, B_REFRESH));
         m.put(EVENTS + "|" + S_HOME, set(B_POPUP, B_SUMMARY));
         m.put(EVENTS + "|" + S_EVENTS, set(B_TAB, B_EVENTS, B_REFRESH, B_SUMMARY));
+        m.put(EVSCHED_LIST + "|" + S_EVSCHED, set(B_TAB, B_REFRESH));   // NEXT 151 ② 행사 일정 관리 목록
+        m.put(EVSCHED_SAVE + "|" + S_EVSCHED, set(B_EDIT_SAVE));        // 행 더블클릭 → 수정 팝업의 [저장]
         ALLOWED = Collections.unmodifiableMap(m);
     }
 

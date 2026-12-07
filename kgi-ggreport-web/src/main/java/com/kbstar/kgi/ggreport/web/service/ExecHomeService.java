@@ -2,6 +2,7 @@ package com.kbstar.kgi.ggreport.web.service;
 
 import com.kbstar.kgi.ggreport.web.domain.BidPrep;
 import com.kbstar.kgi.ggreport.web.domain.BidPrepTask;
+import com.kbstar.kgi.ggreport.web.domain.EventSched;
 import com.kbstar.kgi.ggreport.web.domain.ExtCheck;
 import com.kbstar.kgi.ggreport.web.domain.OrgUnit;
 import com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck;
@@ -31,13 +32,11 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * NEXT 147 커밋 ① — 대표·본부장·영업부장 시작화면 읽기 2개(기관별 진행 / 행사표). <b>보기만</b>: 쓰기·쪽지 훑기 없음(security F9).
- * 범위 = OrgScope.reach 그대로(대표 ALL · 영업부장 켜짐 자기 부서/꺼짐 전체 · 본부장 켜짐 지정 부서/꺼짐 없음 — 넓히지 않음) + 목표 건만(관심 제외) + 중단·확정 취소(CANCELLED) 제외.
- * 진행 건은 대시보드와 같이 목표 건마다 1줄(PrepBoardService.list 337-345 와 같은 묶음).
- * 진행률 = PrepSteps.states(칸·과제) 위에 위원회 2·금리 승인·이사회를 PrepStageService.stagesView 의 state 로 덮어쓴 값 — 기관 상세와 같은 판정(preptask.js:390).
- * 응답에 사번·메모·장소 원문을 싣지 않는다(security (c)). 커밋 ①에는 시각·장소·참석자 자료가 없다(094 전) — null/UNSET.
- * 참석은 직위별 세 값(대표·본부장·부장: 설정 안 됨/참석/불참) — ②에서 채움(사용자 12-07). ①은 모두 UNSET, my_attend 는 null.
- * 건 수 상한 CASE_CAP(security F13) — 건마다 stagesView 를 부른다(N+1, 상한으로 묶음).
+ * NEXT 147·151 — 대표·본부장·영업부장 시작화면 읽기 2개(기관별 진행 / 행사표) + 행사 일정 관리 목록(manageEvents). <b>읽기만</b>: 쓰기·쪽지 훑기 없음(security F9).
+ * 범위 = OrgScope.reach 그대로(넓히지 않음) + 목표 건만 + 중단·확정 취소 제외. 진행 건은 목표 건마다 1줄.
+ * ② — 시각·장소·참석(세 값)·수정일자는 BID_EVENT_SCHED(094) 현재 개정. 행사표(임원)에는 메모·사번을 싣지 않는다(security (c)).
+ *   영업부장은 '내 부서가 참석으로 적힌 행사'를 범위 밖 줄(in_scope=false, 기관명·행사·일시·장소·참석만)로 더 본다(security F6, 켜짐·DEPT 일 때만).
+ *   관리 목록은 영업 계열(+임원 보기만) — 내가 담당인 건은 범위와 무관하게 싣고(쓰기 후보 역할만 — security N1), 메모는 고칠 수 있는 사람에게만(F11).
  * ⚠️ 사번은 X-Emp-No 자기신고 — 범위 판정은 업무 규칙이지 사칭 방지가 아니다.
  */
 @Service
@@ -50,6 +49,7 @@ public class ExecHomeService {
     static final int CASE_CAP = 100;
     static final String DENY = "이 화면을 볼 권한이 없습니다.";
     static final String BASIS_NOTICE = "notice", BASIS_EXPIRY = "expiry";
+    private static final String LV_DEPT = "DEPT";
 
     /** 응답 본문 + 감사할 건({건 번호, 상태}) + 요약 줄 TASK_CD(SCOPE_{kind}). */
     public static final class Result {
@@ -79,6 +79,8 @@ public class ExecHomeService {
         final Map<String, String> dates = new HashMap<String, String>();
         final Set<String> tbd = new HashSet<String>();
         final Map<String, String> holds = new HashMap<String, String>();
+        final Set<String> emps = new HashSet<String>();                  // 활성 담당 사번(응답에 싣지 않는다 — canEdit 판정용)
+        final Map<String, String> planSaved = new HashMap<String, String>();   // 행사 → plan 현재 개정 저장 시각(수정일자)
 
         Snap(BidPrep p, Map<String, String> states, String caseStatus, List<String> names, Map<String, String> marks) {
             this.p = p;
@@ -101,7 +103,8 @@ public class ExecHomeService {
     private static final class Pick {
         final List<BidPrep> cases;
         final boolean truncated;
-        Pick(List<BidPrep> cases, boolean truncated) { this.cases = cases; this.truncated = truncated; }
+        final Set<String> extra;   // 범위(inReach) 밖인데 extra 로 실린 건
+        Pick(List<BidPrep> cases, boolean truncated, Set<String> extra) { this.cases = cases; this.truncated = truncated; this.extra = extra; }
     }
 
     private final PrepMapper preps;
@@ -112,9 +115,11 @@ public class ExecHomeService {
     private final PrepService prep;
     private final PrepStageService stageSvc;
     private final BidAssignmentService assignments;
+    private final EventSchedReader reader;
 
     public ExecHomeService(PrepMapper preps, PrepBoardMapper board, PrepPlanMapper plans, ExtCheckMapper extChecks,
-                           OrgUnitMapper units, PrepService prep, PrepStageService stageSvc, BidAssignmentService assignments) {
+                           OrgUnitMapper units, PrepService prep, PrepStageService stageSvc, BidAssignmentService assignments,
+                           EventSchedReader reader) {
         this.preps = preps;
         this.board = board;
         this.plans = plans;
@@ -123,6 +128,7 @@ public class ExecHomeService {
         this.prep = prep;
         this.stageSvc = stageSvc;
         this.assignments = assignments;
+        this.reader = reader;
     }
 
     // ── 기관별 진행 ────────────────────────────────────────────────
@@ -133,7 +139,7 @@ public class ExecHomeService {
         String today = Times.todayKst();
         OrgScope.Reach reach = assignments.reach(me);
         Map<String, Map<String, String>> marks = marksByCase();
-        Pick pick = pick(reach, marks);
+        Pick pick = pick(reach, marks, Collections.<String>emptySet());
         List<Snap> snaps = snaps(pick.cases, marks);
         Map<String, String> notice = noticeDeadlines();
         List<Map<String, Object>> rows = new ArrayList<Map<String, Object>>();
@@ -182,22 +188,48 @@ public class ExecHomeService {
         return new Result(out, audited, scopeTag(reach));
     }
 
-    // ── 행사표 ─────────────────────────────────────────────────────
+    // ── 행사표(임원) · 행사 일정 관리(영업) ───────────────────────────
 
     @Transactional(readOnly = true)
     public Result events(SysUser me, String fromRaw, String toRaw) {
         requireViewer(me);   // 403 이 400 보다 먼저
+        return buildEvents(me, fromRaw, toRaw, false);
+    }
+
+    /** 행사 일정 관리 목록(NEXT 151 ②) — 영업 계열 + 시작화면 대상(대표·본부장은 can_edit=false). 그 밖 403. */
+    @Transactional(readOnly = true)
+    public Result manageEvents(SysUser me, String fromRaw, String toRaw) {
+        if (!EventSchedules.manageViewer(me)) { throw new ApiException(403, DENY); }
+        return buildEvents(me, fromRaw, toRaw, true);
+    }
+
+    private Result buildEvents(SysUser me, String fromRaw, String toRaw, boolean manage) {
         String today = Times.todayKst();
         String[] range = EventSchedules.range(fromRaw, toRaw, today);
         OrgScope.Reach reach = assignments.reach(me);
         Map<String, Map<String, String>> marks = marksByCase();
-        Pick pick = pick(reach, marks);
+        Map<String, EventSched> sched = reader.currentAll();
+        List<OrgUnit> enabled = units.selectEnabled();
+        Map<String, String> unitNames = new HashMap<String, String>();
+        for (OrgUnit u : enabled) { unitNames.put(u.getUnitCd(), u.getUnitName()); }
+        String myDept = myDept(me, reach);
+        // N1(security 12-07): 남은 배정 건 경로는 쓰기 후보 역할(영업팀·팀장·부장)에게만 — 본부장·대표는 범위 밖 남은 배정 건을 관리 목록에서 보지 않는다.
+        Set<String> extra = manage
+                ? (EventSchedules.mayWriteRole(me) ? myAssigned(me) : Collections.<String>emptySet())
+                : attendExtra(me, reach, myDept, sched);
+        Pick pick = pick(reach, marks, extra);
         List<Snap> snaps = snaps(pick.cases, marks);
+        Map<String, Set<String>> reminds = manage ? reader.remindsSince(range[0]) : Collections.<String, Set<String>>emptyMap();
         List<Map<String, Object>> rows = new ArrayList<Map<String, Object>>();
         List<String[]> audited = new ArrayList<String[]>();
         Set<String> seen = new HashSet<String>();
         for (Snap s : snaps) {
             BidPrep p = s.p;
+            String bid = p.getBidCaseId();
+            boolean outside = pick.extra.contains(bid);
+            boolean limited = !manage && outside;                                   // 임원 행사표의 범위 밖 참석 줄(F6)
+            boolean mayEdit = manage && EventSchedules.canEdit(me, reach, !outside, s.emps);
+            boolean editableNow = mayEdit && PrepBoardService.CHECK_STATES.contains(p.getStateCd()) && !PrepStage5.isFinal(s.marks);
             for (String ev : EventSchedules.EVENTS) {
                 if (PrepSteps.NA.equals(s.states.get(ev))) { continue; }   // 대상 아님 단계는 줄이 없다
                 String date = s.dates.get(ev);
@@ -207,30 +239,44 @@ public class ExecHomeService {
                 } else if (date.compareTo(range[0]) < 0 || date.compareTo(range[1]) > 0) {
                     continue;
                 }
+                EventSched es = sched.get(EventSchedReader.key(bid, ev));
+                String ceo = attendOf(es == null ? null : es.getAttendCeoCd());
+                String exec = attendOf(es == null ? null : es.getAttendExecCd());
+                String dept = attendOf(es == null ? null : es.getAttendDeptCd());
+                List<String> deptCds = es == null ? Collections.<String>emptyList() : EventSchedules.splitCds(es.getAttendDeptCds());
+                if (limited && (myDept == null || !EventSchedules.ATTEND.equals(dept) || !deptCds.contains(myDept))) { continue; }
                 String st = EventSchedules.eventStatus(date, tbd, today, s.caseStatus);
                 Map<String, Object> m = new LinkedHashMap<String, Object>();
-                m.put("bid_case_id", p.getBidCaseId());
-                m.put("institution_id", p.getInstitutionId());
+                m.put("bid_case_id", bid);
+                m.put("institution_id", limited ? null : p.getInstitutionId());
                 m.put("institution_name", p.getInstitutionName());
-                m.put("assignee_names", s.names);
+                m.put("assignee_names", limited ? Collections.<String>emptyList() : s.names);
                 m.put("event_cd", ev);
                 m.put("plan_date", date);
                 m.put("tbd", tbd);
-                m.put("start_time", null);                                  // 094(커밋 ②) 전 — 미기입
-                m.put("place", null);
-                m.put("attendees_state", EventSchedules.ATTEND_UNSET);
-                m.put("attendees", Collections.<Map<String, Object>>emptyList());
-                // 참석은 직위별 세 값(설정 안 됨/참석/불참) — ②에서 채움(사용자 12-07). ①은 저장 자리가 없어 모두 UNSET.
-                m.put("attend_ceo", EventSchedules.ATTEND_UNSET);
-                m.put("attend_exec_head", EventSchedules.ATTEND_UNSET);
-                m.put("attend_dept_head", EventSchedules.ATTEND_UNSET);
-                m.put("my_attend", null);
+                m.put("start_time", es == null ? null : es.getStartTime());
+                m.put("place", es == null ? null : es.getPlace());
+                m.put("attendees_state", EventSchedules.ATTEND_UNSET);                  // ① 호환 — 폐기 예정(사용자 12-07: 개인별 참석자 없음)
+                m.put("attendees", Collections.<Map<String, Object>>emptyList());       // ① 호환 — 폐기 예정
+                m.put("attend_ceo", ceo);
+                m.put("attend_exec_head", exec);
+                m.put("attend_dept_head", dept);
+                m.put("attend_dept_names", namesOf(deptCds, unitNames));
+                m.put("my_attend", manage ? null : EventSchedules.myAttend(me, ceo, exec, dept, deptCds, myDept));
+                m.put("modified_on", EventSchedules.modifiedOn(es == null ? null : es.getSavedAt(), s.planSaved.get(ev)));
                 m.put("event_status", st);
-                m.put("remind", null);
+                m.put("remind", manage ? remindOf(reminds, bid, ev, date) : null);
                 m.put("case_status", s.caseStatus);
+                m.put("in_scope", !limited);
+                if (manage) {
+                    m.put("base_rev", es == null ? 0 : es.getRevNo());
+                    m.put("attend_dept_cds", deptCds);
+                    m.put("memo", mayEdit && es != null ? es.getMemo() : null);   // F11 — 고칠 수 있는 사람에게만
+                    m.put("can_edit", editableNow);
+                }
                 rows.add(m);
-                if (seen.add(p.getBidCaseId()) && PrepBoardService.AUDIT_ROW_STATES.contains(p.getStateCd())) {
-                    audited.add(new String[]{p.getBidCaseId(), p.getStateCd()});
+                if (seen.add(bid) && PrepBoardService.AUDIT_ROW_STATES.contains(p.getStateCd())) {
+                    audited.add(new String[]{bid, p.getStateCd()});
                 }
             }
         }
@@ -242,6 +288,7 @@ public class ExecHomeService {
         out.put("to", range[1]);
         out.put("scope", scopeOf(reach));
         out.put("truncated", pick.truncated);
+        if (manage) { out.put("dept_options", deptOptions(enabled)); }
         out.put("rows", rows);
         return new Result(out, audited, scopeTag(reach));
     }
@@ -269,6 +316,77 @@ public class ExecHomeService {
         if (!EventSchedules.execViewer(me)) { throw new ApiException(403, DENY); }
     }
 
+    private static String attendOf(String v) { return v == null ? EventSchedules.ATTEND_UNSET : v; }
+
+    /** 영업부장의 부서 — 켜짐 DEPT 범위의 그 부서, 아니면 사람의 소속(꺼짐 ALL — 추측: 영업부장은 DEPT 단위에 소속, L01_org_users.sql:15·27). 그 밖 null. */
+    static String myDept(SysUser me, OrgScope.Reach reach) {
+        if (me == null || !BidAssignmentService.HEAD_ROLE.equals(me.getRole() == null ? "" : me.getRole().trim())) { return null; }
+        if (reach != null && reach.kind == OrgScope.Kind.DEPT && reach.deptCds != null && reach.deptCds.size() == 1) {
+            return reach.deptCds.iterator().next();
+        }
+        return me.getOrgUnitCd();
+    }
+
+    /** 영업부장(켜짐·DEPT)의 범위 밖 참석 건 — 부장 칸 ATTEND 이고 내 부서가 목록에 있는 행사의 건. 그 밖 빈 집합(F6: 목표 건 거르기는 pick 이 먼저 한다). */
+    private static Set<String> attendExtra(SysUser me, OrgScope.Reach reach, String myDept, Map<String, EventSched> sched) {
+        if (myDept == null || reach == null || reach.kind != OrgScope.Kind.DEPT || reach.mode != OrgScope.Mode.ON) {
+            return Collections.emptySet();
+        }
+        Set<String> out = new HashSet<String>();
+        for (EventSched s : sched.values()) {
+            if (EventSchedules.ATTEND.equals(s.getAttendDeptCd()) && EventSchedules.splitCds(s.getAttendDeptCds()).contains(myDept)) {
+                out.add(s.getBidCaseId());
+            }
+        }
+        return out;
+    }
+
+    /** 내가 활성 담당인 건 — 관리 목록은 범위(BROKEN 등)와 무관하게 내 건을 싣는다(쓰기 후보 역할만 부른다 — N1). */
+    private Set<String> myAssigned(SysUser me) {
+        Set<String> out = new HashSet<String>();
+        for (PrepBoardRef a : board.selectActiveAssignees()) {
+            if (me.getEmpNo().equals(a.getEmpNo())) { out.add(a.getBidCaseId()); }
+        }
+        return out;
+    }
+
+    private static List<String> namesOf(List<String> cds, Map<String, String> unitNames) {
+        List<String> out = new ArrayList<String>();
+        for (String c : cds) {
+            String n = unitNames.get(c);
+            if (n != null) { out.add(n); }   // 사용 중이 아닌 부서는 이름을 내지 않는다
+        }
+        return out;
+    }
+
+    private static Map<String, Object> remindOf(Map<String, Set<String>> reminds, String bid, String ev, String date) {
+        if (date == null) { return null; }
+        Set<String> st = reminds.get(EventSchedReader.key(bid, ev) + "|" + date);
+        Map<String, Object> m = new LinkedHashMap<String, Object>();
+        m.put("d7_sent", st != null && st.contains(EventSchedules.REMIND_D7));
+        m.put("d3_sent", st != null && st.contains(EventSchedules.REMIND_D3));
+        return m;
+    }
+
+    private static List<Map<String, Object>> deptOptions(List<OrgUnit> enabled) {
+        List<OrgUnit> ds = new ArrayList<OrgUnit>();
+        for (OrgUnit u : enabled) {
+            if (LV_DEPT.equals(u.getUnitLevel())) { ds.add(u); }
+        }
+        Collections.sort(ds, new Comparator<OrgUnit>() {
+            @Override
+            public int compare(OrgUnit a, OrgUnit b) { return a.getSortNo() - b.getSortNo(); }
+        });
+        List<Map<String, Object>> out = new ArrayList<Map<String, Object>>();
+        for (OrgUnit u : ds) {
+            Map<String, Object> m = new LinkedHashMap<String, Object>();
+            m.put("dept_cd", u.getUnitCd());
+            m.put("dept_name", u.getUnitName());
+            out.add(m);
+        }
+        return out;
+    }
+
     private Map<String, Map<String, String>> marksByCase() {
         Map<String, Map<String, String>> out = new HashMap<String, Map<String, String>>();
         for (PrepBoardCheck c : board.selectCurrent()) {
@@ -279,22 +397,26 @@ public class ExecHomeService {
         return out;
     }
 
-    /** 범위 안 목표 건(CANCELLED 제외, 진행 건은 목표 건마다 최근 1건). CASE_CAP 을 넘으면 잘라 truncated. */
-    private Pick pick(OrgScope.Reach reach, Map<String, Map<String, String>> marks) {
+    /** 범위 안 목표 건 + extra(범위 밖이어도 실을 건). CANCELLED 제외, 진행 건은 목표 건마다 최근 1건. CASE_CAP 을 넘으면 잘라 truncated. */
+    private Pick pick(OrgScope.Reach reach, Map<String, Map<String, String>> marks, Set<String> extra) {
         Map<String, String> caseDepts = reach.deptCds == null ? null : assignments.caseDepts();
         Map<String, Integer> targetOf = PrepService.targetIndex(preps.selectLinkedTargets());
         Set<String> activeKeys = new HashSet<String>();
         List<BidPrep> out = new ArrayList<BidPrep>();
+        Set<String> extraIn = new HashSet<String>();
         boolean truncated = false;
         for (BidPrep p : preps.selectList()) {   // CONFIRMED_AT DESC, GOAL 만(PrepMapper.xml:27)
-            if (!WatchGate.isGoal(p) || PrepService.CANCELLED.equals(p.getStateCd())) { continue; }
+            if (!WatchGate.isGoal(p) || PrepService.CANCELLED.equals(p.getStateCd())) { continue; }   // F6 — 목표 건 거르기가 extra 보다 먼저
             Map<String, String> mk = marks.containsKey(p.getBidCaseId()) ? marks.get(p.getBidCaseId()) : Collections.<String, String>emptyMap();
             if (!PrepStage5.isFinal(mk) && !activeKeys.add(PrepBoardService.rowKey(p, targetOf))) { continue; }
-            if (!assignments.inReach(p, reach, caseDepts)) { continue; }
+            boolean in = assignments.inReach(p, reach, caseDepts);
+            boolean ex = !in && extra.contains(p.getBidCaseId());
+            if (!in && !ex) { continue; }
             if (out.size() >= CASE_CAP) { truncated = true; break; }
             out.add(p);
+            if (ex) { extraIn.add(p.getBidCaseId()); }
         }
-        return new Pick(out, truncated);
+        return new Pick(out, truncated, extraIn);
     }
 
     private List<Snap> snaps(List<BidPrep> cases, Map<String, Map<String, String>> marks) {
@@ -310,10 +432,15 @@ public class ExecHomeService {
             }
         }
         Map<String, List<String>> names = new HashMap<String, List<String>>();
+        Map<String, Set<String>> emps = new HashMap<String, Set<String>>();
         Map<String, Map<String, PrepPlanDate>> planOf = new HashMap<String, Map<String, PrepPlanDate>>();
         if (!ids.isEmpty()) {
             for (PrepBoardRef a : board.selectActiveAssignees()) {
-                if (!ids.contains(a.getBidCaseId()) || a.getName() == null) { continue; }
+                if (!ids.contains(a.getBidCaseId())) { continue; }
+                Set<String> es = emps.get(a.getBidCaseId());
+                if (es == null) { es = new HashSet<String>(); emps.put(a.getBidCaseId(), es); }
+                if (a.getEmpNo() != null) { es.add(a.getEmpNo()); }
+                if (a.getName() == null) { continue; }
                 List<String> l = names.get(a.getBidCaseId());
                 if (l == null) { l = new ArrayList<String>(); names.put(a.getBidCaseId(), l); }
                 l.add(a.getName());
@@ -339,6 +466,7 @@ public class ExecHomeService {
             Map<String, String> states = new LinkedHashMap<String, String>(PrepSteps.states(p.getStateCd(), mk, tk));
             Snap s = new Snap(p, states, PrepStage5.status(p.getStateCd(), p.getOpenedAt(), mk),
                     names.containsKey(bid) ? names.get(bid) : Collections.<String>emptyList(), mk);
+            if (emps.containsKey(bid)) { s.emps.addAll(emps.get(bid)); }
             Map<String, Object> sv = stageSvc.stagesView(bid, p.getStateCd(), p.getConfirmedAt(), false, false);   // 읽기만(상세와 같은 판정)
             for (String step : EventSchedules.STAGE_EVENTS) {
                 Object o = sv.get(step);
@@ -361,6 +489,10 @@ public class ExecHomeService {
                 PrepPlanDate d = pl.get(step);
                 String y = d == null ? null : EventSchedules.ymd(d.getPlanDate());
                 if (y != null) { s.dates.put(step, y); }
+            }
+            for (String ev : EventSchedules.EVENTS) {
+                PrepPlanDate d = pl.get(ev);
+                if (d != null && d.getSavedAt() != null) { s.planSaved.put(ev, d.getSavedAt()); }
             }
             out.add(s);
         }

@@ -1,22 +1,34 @@
 package com.kbstar.kgi.ggreport.web.service;
 
+import com.kbstar.kgi.ggreport.web.domain.EventSched;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
+import com.kbstar.kgi.ggreport.web.dto.EventSchedIn;
 import com.kbstar.kgi.ggreport.web.web.ApiException;
 
+import java.text.Normalizer;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
- * NEXT 147·151 — 행사(6종) 규칙의 순수 함수 자리(DB 없음). 커밋 ①은 임원 시작화면 읽기만 쓴다.
+ * NEXT 147·151 — 행사(6종) 규칙의 순수 함수 자리(DB 없음).
  * 행사 = 가격결정위원회·금리 승인·출연금심의위원회·이사회·제안 발표(PT)·협약식(사용자 12-07, 금리 승인도 모이는 행사).
  * 예정일의 정본은 BID_PREP_PLAN(위원회·이사회·PT·협약식 EVENT, 금리 승인 TARGET) — 여기서는 읽은 값을 판정만 한다.
- * ⚠️ 사번은 X-Emp-No 자기신고 — execViewer 는 업무 규칙(실수 방지)이지 사칭 방지가 아니다.
+ * ② — 시각·장소·참석(대표·본부장 세 값, 부장 = 상태 + 부서 목록)·메모 검증, 쓰기 권한(canEdit), 내 참석(myAttend), 미기입 쪽지 단계.
+ * ⚠️ 사번은 X-Emp-No 자기신고 — execViewer·canEdit 는 업무 규칙(실수 방지)이지 사칭 방지가 아니다.
  */
 final class EventSchedules {
 
@@ -27,23 +39,89 @@ final class EventSchedules {
     /** 판정·개최일을 stagesView 에서 읽는 행사(위원회 2·금리 승인·이사회). */
     static final List<String> STAGE_EVENTS = Collections.unmodifiableList(Arrays.asList(
             PrepSteps.FIN_COMMITTEE, PrepSteps.RATE_PRE, PrepSteps.BIZ_COMMITTEE, PrepSteps.BOARD));
+    /** 쪽지 본문용 이름(서버 값만 — security F4). frontend exechome.js 26행과 같은 이름. */
+    static final Map<String, String> LABEL;
 
     static final String ST_SCHEDULED = "SCHEDULED", ST_TBD = "TBD", ST_UNSET = "UNSET", ST_PAST = "PAST", ST_CANCELLED = "CANCELLED";
-    static final String ATTEND_UNSET = "UNSET";
+    static final String ATTEND_UNSET = "UNSET", ATTEND = "ATTEND", ABSENT = "ABSENT";
+    static final List<String> ATTEND_CODES = Collections.unmodifiableList(Arrays.asList(ATTEND_UNSET, ATTEND, ABSENT));
     static final int DEFAULT_BACK_DAYS = 31, DEFAULT_AHEAD_DAYS = 120, MAX_RANGE_DAYS = 366;
+    static final int PLACE_MAX = 100, MEMO_MAX = 500, DEPT_MAX = 10;
+    private static final int RAW_TEXT_CAP = 5000, RAW_LIST_CAP = 50;
+    static final String REMIND_D7 = "D7", REMIND_D3 = "D3";
+    static final String CH_TIME = "TIME", CH_PLACE = "PLACE", CH_CEO = "ATTEND_CEO", CH_EXEC = "ATTEND_EXEC", CH_DEPT = "ATTEND_DEPT", CH_MEMO = "MEMO";
     private static final String DAY = "\\d{4}-\\d{2}-\\d{2}";
+    private static final Pattern TIME = Pattern.compile("([01][0-9]|2[0-3]):[0-5][0-9]");
+    private static final Pattern DEPT_CD = Pattern.compile("[A-Za-z0-9_]{1,30}");
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
     static final String BAD_RANGE = "BAD_RANGE";
     private static final String BAD_RANGE_MSG = "조회 기간이 올바르지 않습니다. 시작일과 종료일(yyyy-MM-dd)을 함께, 366일 이내로 보내 주세요.";
+
+    static {
+        Map<String, String> l = new LinkedHashMap<String, String>();
+        l.put(PrepSteps.FIN_COMMITTEE, "가격결정위원회");
+        l.put(PrepSteps.RATE_PRE, "금리 승인");
+        l.put(PrepSteps.BIZ_COMMITTEE, "출연금심의위원회");
+        l.put(PrepSteps.BOARD, "이사회");
+        l.put(PT, "제안 발표");
+        l.put(CEREMONY, "협약식");
+        LABEL = Collections.unmodifiableMap(l);
+    }
 
     private EventSchedules() { }
 
     static boolean isEventStep(String step) { return step != null && EVENTS.contains(step); }
 
+    /** 경로 값 → 행사 코드(정확히 일치할 때만, 아니면 null — 원문을 쓰지 않는다). */
+    static String eventOf(String raw) { return raw != null && EVENTS.contains(raw) ? raw : null; }
+
+    /** 감사 TASK_CD(최대 17자, 20자 안). */
+    static String auditTask(String ev) { return "EVS_" + ev; }
+
     /** 시작화면 탭 대상 — ACTIVE 이고 대표(직위 정확히 '대표')·본부장·영업부장. 그 밖(영업팀·영업팀장·대표 아닌 임원·잠긴 계정)은 false. */
     static boolean execViewer(SysUser u) {
         if (u == null || !"ACTIVE".equals(u.getStatus())) { return false; }
-        String r = u.getRole() == null ? "" : u.getRole().trim();
-        return OrgScope.isCeo(u) || OrgScope.isExecHead(u) || BidAssignmentService.HEAD_ROLE.equals(r);
+        return OrgScope.isCeo(u) || OrgScope.isExecHead(u) || BidAssignmentService.HEAD_ROLE.equals(role(u));
+    }
+
+    /** 쓰기 후보 역할 — ACTIVE·임원 아님·영업팀/영업팀장/영업부장(사용자 12-07: 대표·본부장은 보기만, security F1 남은 배정 경로 차단). */
+    static boolean mayWriteRole(SysUser u) {
+        if (u == null || !"ACTIVE".equals(u.getStatus()) || OrgScope.isExecRole(u)) { return false; }
+        String r = role(u);
+        return BidAssignmentService.MEMBER_ROLE.equals(r) || BidAssignmentService.LEAD_ROLE.equals(r) || BidAssignmentService.HEAD_ROLE.equals(r);
+    }
+
+    /** 행사 일정 관리 목록을 볼 수 있는 사람 — 영업 계열 + 시작화면 대상(대표·본부장은 can_edit=false 로 보기만). */
+    static boolean manageViewer(SysUser u) { return mayWriteRole(u) || execViewer(u); }
+
+    /**
+     * 그 건의 행사를 고칠 수 있는가(사용자 12-07: 담당 영업·그 팀 영업팀장·그 부서 영업부장).
+     * 부장은 headLike 가 아니라 DEPT 를 명시(security F2) — 소속 꺼짐(ALL)·BROKEN(SELF) 부장은 담당일 때만.
+     * caseInReach = BidAssignmentService.inReach(건, reach) 결과. active = 그 건 활성 담당 사번.
+     */
+    static boolean canEdit(SysUser me, OrgScope.Reach reach, boolean caseInReach, Set<String> active) {
+        if (!mayWriteRole(me)) { return false; }
+        if (active.contains(me.getEmpNo())) { return true; }
+        if (reach == null) { return false; }
+        String r = role(me);
+        if (BidAssignmentService.LEAD_ROLE.equals(r) && reach.kind == OrgScope.Kind.TEAM && reach.team != null) {
+            for (String e : active) {
+                if (reach.team.contains(e)) { return true; }
+            }
+            return false;
+        }
+        return BidAssignmentService.HEAD_ROLE.equals(r) && reach.kind == OrgScope.Kind.DEPT && caseInReach;
+    }
+
+    /** 내 참석 — 대표 = 대표 칸, 본부장 = 본부장 칸, 영업부장 = 내 부서가 목록에 있으면 ATTEND(없으면 부장 칸이 UNSET 일 때 UNSET, 그 밖 ABSENT). 그 밖 null. */
+    static String myAttend(SysUser me, String ceo, String exec, String dept, List<String> deptCds, String myDept) {
+        if (OrgScope.isCeo(me)) { return ceo; }
+        if (OrgScope.isExecHead(me)) { return exec; }
+        if (me != null && BidAssignmentService.HEAD_ROLE.equals(role(me))) {
+            if (myDept != null && deptCds.contains(myDept)) { return ATTEND; }
+            return ATTEND_UNSET.equals(dept) ? ATTEND_UNSET : ABSENT;
+        }
+        return null;
     }
 
     /** '입찰 및 협약 완료된 건' = 협약 완료 + 미선정(사용자 12-07). */
@@ -56,6 +134,24 @@ final class EventSchedules {
         if (s == null || s.length() < 10) { return null; }
         String d = s.substring(0, 10);
         return d.matches(DAY) ? d : null;
+    }
+
+    /** 저장 시각(UTC ISO, Times.nowIso) → KST 날짜. 형식 밖이면 앞 10자리. */
+    static String kstDay(String iso) {
+        if (iso == null) { return null; }
+        try {
+            return OffsetDateTime.parse(iso).atZoneSameInstant(KST).toLocalDate().toString();
+        } catch (DateTimeParseException e) {
+            return ymd(iso);
+        }
+    }
+
+    /** 화면 '수정일자' — 시각·장소·참석·메모 개정과 예정일(plan) 개정 중 늦은 날(KST). 둘 다 없으면 null. */
+    static String modifiedOn(String schedSavedAt, String planSavedAt) {
+        String a = kstDay(schedSavedAt), b = kstDay(planSavedAt);
+        if (a == null) { return b; }
+        if (b == null) { return a; }
+        return a.compareTo(b) >= 0 ? a : b;
     }
 
     /**
@@ -108,10 +204,166 @@ final class EventSchedules {
         return best;
     }
 
-    static ApiException badRange() {
-        Map<String, Object> d = new LinkedHashMap<String, Object>();
-        d.put("code", BAD_RANGE);
-        d.put("message", BAD_RANGE_MSG);
-        return ApiException.withDetail(400, d);
+    // ── ② 입력 검증 ──────────────────────────────────────────────────
+
+    /** 검증을 마친 값. */
+    static final class Input {
+        final String startTime, place, memo, ceo, exec, dept;
+        final List<String> deptCds;
+        final int baseRev;
+
+        Input(String startTime, String place, String memo, String ceo, String exec, String dept, List<String> deptCds, int baseRev) {
+            this.startTime = startTime;
+            this.place = place;
+            this.memo = memo;
+            this.ceo = ceo;
+            this.exec = exec;
+            this.dept = dept;
+            this.deptCds = deptCds;
+            this.baseRev = baseRev;
+        }
     }
+
+    /** 통째 바꾸기 입력 검증 — 400 코드 BAD_VALUE·BAD_TIME·BAD_PLACE·BAD_MEMO·BAD_ATTEND·BAD_DEPT. 오류 문구에 입력값을 싣지 않는다(F10). */
+    static Input validate(EventSchedIn in, Collection<String> deptOptions) {
+        if (in == null) { throw coded(400, "BAD_VALUE", "저장할 값이 없습니다."); }
+        Integer base = in.getBaseRev();
+        if (base == null || base.intValue() < 0) { throw coded(400, "BAD_VALUE", "base_rev가 필요합니다."); }
+        String time = normTime(in.getStartTime());
+        String place = normPlace(in.getPlace());
+        String memo = normMemo(in.getMemo());
+        String ceo = attendCd(in.getAttendCeo());
+        String exec = attendCd(in.getAttendExecHead());
+        String dept = attendCd(in.getAttendDeptHead());
+        List<String> cds = deptCds(in.getAttendDeptCds(), deptOptions);
+        boolean attend = ATTEND.equals(dept);
+        if (attend && cds.isEmpty() || !attend && !cds.isEmpty()) {
+            throw coded(400, "BAD_ATTEND", "부장 참석이면 부서를 하나 이상 고르고, 참석이 아니면 부서를 비워 주세요.");
+        }
+        return new Input(time, place, memo, ceo, exec, dept, cds, base.intValue());
+    }
+
+    static String normTime(String raw) {
+        String s = raw == null ? "" : raw.trim();
+        if (s.isEmpty()) { return null; }
+        if (!TIME.matcher(s).matches()) { throw coded(400, "BAD_TIME", "시작 시각은 00:00~23:59(HH:mm)로 적어 주세요."); }
+        return s;
+    }
+
+    /** NFKC 뒤 앞뒤 공백 제거, 제어·서식(양방향·폭 없는 문자)·줄/문단 구분 문자 거부, 100자(코드 포인트) 이하. */
+    static String normPlace(String raw) {
+        if (raw == null) { return null; }
+        if (raw.length() > RAW_TEXT_CAP) { throw badPlace(); }
+        String s = Normalizer.normalize(raw, Normalizer.Form.NFKC).trim();
+        if (s.isEmpty()) { return null; }
+        if (hasBadChar(s, false) || s.codePointCount(0, s.length()) > PLACE_MAX) { throw badPlace(); }
+        return s;
+    }
+
+    /** 줄바꿈(\n)만 허용하고 그 밖 제어·서식 문자는 거부, 500자 이하. 원문 모양을 지키려고 NFKC 는 하지 않는다. */
+    static String normMemo(String raw) {
+        if (raw == null) { return null; }
+        if (raw.length() > RAW_TEXT_CAP) { throw badMemo(); }
+        String s = raw.replace("\r\n", "\n").trim();
+        if (s.isEmpty()) { return null; }
+        if (hasBadChar(s, true) || s.codePointCount(0, s.length()) > MEMO_MAX) { throw badMemo(); }
+        return s;
+    }
+
+    static boolean hasBadChar(String s, boolean allowNewline) {
+        for (int i = 0; i < s.length(); ) {
+            int cp = s.codePointAt(i);
+            i += Character.charCount(cp);
+            if (allowNewline && cp == '\n') { continue; }
+            int t = Character.getType(cp);
+            if (t == Character.CONTROL || t == Character.FORMAT || t == Character.LINE_SEPARATOR
+                    || t == Character.PARAGRAPH_SEPARATOR || t == Character.SURROGATE) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static String attendCd(String raw) {
+        if (raw == null) { return ATTEND_UNSET; }
+        if (!ATTEND_CODES.contains(raw)) { throw coded(400, "BAD_ATTEND", "참석은 설정 안 됨·참석·불참 중 하나여야 합니다."); }
+        return raw;
+    }
+
+    /** 부서 코드 — 사용 중인 부서(DEPT) 목록 안, 겹침은 하나로, 최대 10. */
+    static List<String> deptCds(List<String> raw, Collection<String> options) {
+        if (raw == null || raw.isEmpty()) { return Collections.emptyList(); }
+        if (raw.size() > RAW_LIST_CAP) { throw badDept(); }
+        Set<String> out = new LinkedHashSet<String>();
+        for (String r : raw) {
+            String c = r == null ? "" : r.trim();
+            if (!DEPT_CD.matcher(c).matches() || !options.contains(c)) { throw badDept(); }
+            out.add(c);
+        }
+        if (out.size() > DEPT_MAX) { throw badDept(); }
+        return new ArrayList<String>(out);
+    }
+
+    static List<String> splitCds(String s) {
+        if (s == null || s.trim().isEmpty()) { return Collections.emptyList(); }
+        List<String> out = new ArrayList<String>();
+        for (String p : s.split(",")) {
+            String c = p.trim();
+            if (!c.isEmpty() && !out.contains(c)) { out.add(c); }
+        }
+        return out;
+    }
+
+    static String joinCds(List<String> cds) {
+        return cds == null || cds.isEmpty() ? null : String.join(",", cds);
+    }
+
+    /** 현재 개정과 입력의 다른 칸(고정 순서, 쉼표). 같으면 "". 부서는 집합으로 비교(순서만 바뀐 것은 변경 아님). */
+    static String changed(EventSched cur, Input v) {
+        List<String> ch = new ArrayList<String>();
+        if (!eq(cur == null ? null : cur.getStartTime(), v.startTime)) { ch.add(CH_TIME); }
+        if (!eq(cur == null ? null : cur.getPlace(), v.place)) { ch.add(CH_PLACE); }
+        if (!eq(cur == null ? ATTEND_UNSET : cur.getAttendCeoCd(), v.ceo)) { ch.add(CH_CEO); }
+        if (!eq(cur == null ? ATTEND_UNSET : cur.getAttendExecCd(), v.exec)) { ch.add(CH_EXEC); }
+        if (!eq(cur == null ? ATTEND_UNSET : cur.getAttendDeptCd(), v.dept)
+                || !new HashSet<String>(splitCds(cur == null ? null : cur.getAttendDeptCds())).equals(new HashSet<String>(v.deptCds))) {
+            ch.add(CH_DEPT);
+        }
+        if (!eq(cur == null ? null : cur.getMemo(), v.memo)) { ch.add(CH_MEMO); }
+        return String.join(",", ch);
+    }
+
+    // ── ② 미기입 쪽지 ────────────────────────────────────────────────
+
+    /** 남은 날 → 단계: 0~3 D3, 4~7 D7, 그 밖 null(처음 훑는 날이 이미 D-2 면 D3 만). */
+    static String remindStage(long days) {
+        if (days < 0 || days > 7) { return null; }
+        return days <= 3 ? REMIND_D3 : REMIND_D7;
+    }
+
+    /** 미기입 = 시각 또는 장소가 비었다(사용자 12-07 '시각·장소가 비면'). 참석은 보지 않는다. */
+    static boolean missing(EventSched es) {
+        return es == null || es.getStartTime() == null || es.getPlace() == null;
+    }
+
+    // ── 공통 ───────────────────────────────────────────────────────
+
+    static ApiException badRange() { return coded(400, BAD_RANGE, BAD_RANGE_MSG); }
+
+    private static ApiException badPlace() { return coded(400, "BAD_PLACE", "장소는 줄바꿈·제어 문자 없이 100자 이내로 적어 주세요."); }
+
+    private static ApiException badMemo() { return coded(400, "BAD_MEMO", "메모는 제어 문자 없이 500자 이내로 적어 주세요."); }
+
+    private static ApiException badDept() { return coded(400, "BAD_DEPT", "부장 참석 부서는 목록에서 10개 이내로 골라 주세요."); }
+
+    static ApiException coded(int status, String code, String message) {
+        Map<String, Object> d = new LinkedHashMap<String, Object>();
+        d.put("code", code);
+        d.put("message", message);
+        return ApiException.withDetail(status, d);
+    }
+
+    private static boolean eq(String a, String b) { return a == null ? b == null : a.equals(b); }
+
+    private static String role(SysUser u) { return u.getRole() == null ? "" : u.getRole().trim(); }
 }

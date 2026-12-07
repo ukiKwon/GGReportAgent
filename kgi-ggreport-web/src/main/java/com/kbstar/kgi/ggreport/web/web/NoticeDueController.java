@@ -2,6 +2,7 @@ package com.kbstar.kgi.ggreport.web.web;
 
 import com.kbstar.kgi.ggreport.web.config.AccessLogInterceptor;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
+import com.kbstar.kgi.ggreport.web.service.EventRemindService;
 import com.kbstar.kgi.ggreport.web.service.NoticeDueService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,10 +25,12 @@ public class NoticeDueController {
     private static final Logger LOG = LoggerFactory.getLogger(NoticeDueController.class);
 
     private final NoticeDueService due;
+    private final EventRemindService eventRemind;   // NEXT 151 ② — 영업이 매일 여는 시작화면에서 행사 미기입 쪽지도 훑는다
     private final MenuGuard guard;
 
-    public NoticeDueController(NoticeDueService due, MenuGuard guard) {
+    public NoticeDueController(NoticeDueService due, EventRemindService eventRemind, MenuGuard guard) {
         this.due = due;
+        this.eventRemind = eventRemind;
         this.guard = guard;
     }
 
@@ -51,8 +54,16 @@ public class NoticeDueController {
         } catch (RuntimeException e) {   // 쪽지 실패가 화면을 막지 않는다 — 내용은 로그에 남기지 않는다
             LOG.warn("notice-due sweep fail {}", e.getClass().getSimpleName());
         }
+        Integer evSwept = null;
+        try {
+            if (eventRemind.sweepGate()) {
+                evSwept = eventRemind.sweepNow();
+            }
+        } catch (RuntimeException e) {
+            LOG.warn("event-remind sweep fail {}", e.getClass().getSimpleName());
+        }
         req.setAttribute(AccessLogInterceptor.DETAIL, "notice_due n=" + ((List<?>) out.get("items")).size()
-                + (swept == null ? "" : " sweep_sent=" + swept) + " code=NOTICE_DUE");
+                + (swept == null ? "" : " sweep_sent=" + swept) + (evSwept == null ? "" : " ev_sweep_sent=" + evSwept) + " code=NOTICE_DUE");
         return ResponseEntity.ok()
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .header(HttpHeaders.PRAGMA, "no-cache")

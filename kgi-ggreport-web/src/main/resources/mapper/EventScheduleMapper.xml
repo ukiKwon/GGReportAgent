@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- BID_EVENT_SCHED·BID_EVENT_REMIND(094). 양쪽 방언 같은 문장. 추가 전용. 행 수 제한 구문 없음(11g). -->
+<mapper namespace="com.kbstar.kgi.ggreport.web.mapper.EventScheduleMapper">
+  <sql id="cols">s.BID_CASE_ID, s.EVENT_CD, s.REV_NO, s.START_TIME, s.PLACE, s.ATTEND_CEO_CD, s.ATTEND_EXEC_CD, s.ATTEND_DEPT_CD,
+         s.ATTEND_DEPT_CDS, s.MEMO, s.CHANGED_CD, s.ACTOR_NAME, s.EMP_VERIFIED, s.SCREEN_ID, s.BUTTON_ID, s.UI_VALID, s.SAVED_AT</sql>
+  <sql id="cur">JOIN (SELECT BID_CASE_ID, EVENT_CD, MAX(REV_NO) AS MAX_REV FROM BID_EVENT_SCHED GROUP BY BID_CASE_ID, EVENT_CD) m
+        ON m.BID_CASE_ID = s.BID_CASE_ID AND m.EVENT_CD = s.EVENT_CD AND m.MAX_REV = s.REV_NO</sql>
+
+  <!-- 목표(GOAL) 건만 — 관심 건은 행사표·쪽지 대상이 아니다(PrepPlanMapper.selectCurrentAll 과 같은 거르기) -->
+  <select id="selectCurrentAll" resultType="EventSched" flushCache="true">
+    SELECT <include refid="cols"/> FROM BID_EVENT_SCHED s <include refid="cur"/>
+     WHERE EXISTS (SELECT 1 FROM BID_PREP g WHERE g.BID_CASE_ID = s.BID_CASE_ID AND g.ORIGIN_CD = 'GOAL')
+  </select>
+  <select id="selectCurrentOne" resultType="EventSched" flushCache="true">
+    SELECT <include refid="cols"/> FROM BID_EVENT_SCHED s
+     WHERE s.BID_CASE_ID = #{bidCaseId} AND s.EVENT_CD = #{eventCd}
+       AND s.REV_NO = (SELECT MAX(x.REV_NO) FROM BID_EVENT_SCHED x WHERE x.BID_CASE_ID = #{bidCaseId} AND x.EVENT_CD = #{eventCd})
+  </select>
+  <select id="selectHistory" resultType="EventSched" flushCache="true">
+    SELECT <include refid="cols"/>, s.ACTOR_EMP_NO FROM BID_EVENT_SCHED s WHERE s.BID_CASE_ID = #{bidCaseId}
+     ORDER BY s.SAVED_AT DESC, s.EVENT_CD, s.REV_NO DESC
+  </select>
+  <insert id="insertSched">
+    INSERT INTO BID_EVENT_SCHED (BID_CASE_ID, EVENT_CD, REV_NO, START_TIME, PLACE, ATTEND_CEO_CD, ATTEND_EXEC_CD, ATTEND_DEPT_CD,
+                                 ATTEND_DEPT_CDS, MEMO, CHANGED_CD, ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT)
+    VALUES (#{bidCaseId}, #{eventCd}, #{revNo}, #{startTime,jdbcType=VARCHAR}, #{place,jdbcType=VARCHAR}, #{attendCeoCd}, #{attendExecCd}, #{attendDeptCd},
+            #{attendDeptCds,jdbcType=VARCHAR}, #{memo,jdbcType=VARCHAR}, #{changedCd}, #{actorEmpNo}, #{actorName,jdbcType=VARCHAR}, #{empVerified},
+            #{screenId}, #{buttonId}, #{uiValid}, #{savedAt})
+  </insert>
+
+  <select id="selectRemindsSince" resultType="EventRemind" flushCache="true">
+    SELECT BID_CASE_ID, EVENT_CD, EVENT_DATE, STAGE_CD FROM BID_EVENT_REMIND WHERE EVENT_DATE &gt;= #{fromDate}
+  </select>
+  <select id="countRemind" resultType="int" flushCache="true">
+    SELECT COUNT(*) FROM BID_EVENT_REMIND
+     WHERE BID_CASE_ID = #{bidCaseId} AND EVENT_CD = #{eventCd} AND EVENT_DATE = #{eventDate} AND STAGE_CD = #{stageCd}
+  </select>
+  <insert id="insertRemind">
+    INSERT INTO BID_EVENT_REMIND (BID_CASE_ID, EVENT_CD, EVENT_DATE, STAGE_CD, SENT_COUNT, SENT_AT)
+    VALUES (#{bidCaseId}, #{eventCd}, #{eventDate}, #{stageCd}, #{sentCount}, #{sentAt})
+  </insert>
+</mapper>

@@ -214,7 +214,7 @@ public class ExecHomeApiTest {
         assertNotNull(pt);
         assertEquals(d, pt.path("plan_date").asText());
         assertEquals("SCHEDULED", pt.path("event_status").asText());
-        assertTrue("대표도 자동 참석이 아니다 — ②에서 채움", pt.path("my_attend").isNull());
+        assertEquals("대표도 자동 참석이 아니다 — 정하지 않으면 설정 안 됨", "UNSET", pt.path("my_attend").asText());
         assertTrue(pt.path("ceo_attends").isMissingNode());
         assertEquals("UNSET", pt.path("attend_ceo").asText());
         assertEquals("UNSET", pt.path("attend_exec_head").asText());
@@ -229,7 +229,7 @@ public class ExecHomeApiTest {
 
         JsonNode headPt = rowOf(json(getAs("/exec-home/events", HEAD, "exec_events", "events_open")), bid, "PT");
         assertNotNull(headPt);
-        assertTrue("부장의 내 참석도 ②에서 채운다", headPt.path("my_attend").isNull());
+        assertEquals("부장 칸을 정하지 않았으면 설정 안 됨", "UNSET", headPt.path("my_attend").asText());
         assertNull(rowOf(json(getAs("/exec-home/events", HEAD_OTHER, "exec_events", "events_open")), bid, "PT"));
 
         JsonNode c = rowOf(json(getAs("/exec-home/cases", CEO, "exec_home", "tab_open")), bid, null);
