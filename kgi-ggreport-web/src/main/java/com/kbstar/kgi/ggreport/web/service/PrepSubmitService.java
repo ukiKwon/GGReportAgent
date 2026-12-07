@@ -506,6 +506,21 @@ public class PrepSubmitService {
         return ledger.pendingCases();
     }
 
+    /** 확정 취소 결재 대기 중인 건 번호(질의 1회) — 현황판·목록 제출 칸의 '취소 대기' 표기용. */
+    public Set<String> reopenPendingByCase() {
+        return ledger.reopenPendingCases();
+    }
+
+    /**
+     * 제출 칸 표기 상태(새 키 submit_status) — 기존 status 4값에 REOPEN_PENDING 추가. 확정 취소 대기는 mark_cd 가 DONE 그대로이므로
+     * SUBMITTED 일 때만 REOPEN_PENDING 으로 바뀐다(옛 키·값 의미 불변).
+     */
+    public static String cellStatus(String status, boolean reopenPending) {
+        return S_SUBMITTED.equals(status) && reopenPending ? R_PENDING : status;
+    }
+
+    public static final String REOPEN_PENDING_LABEL = "취소 대기";
+
     /** 읽기 규칙 하나 — DONE = SUBMITTED, 결재 중 요청이 있으면 PENDING, 그 밖 NONE(옛 진행·대상 아님 포함). */
     public static String status(String mark, boolean pending) {
         if (PrepBoardService.DONE.equals(mark)) {

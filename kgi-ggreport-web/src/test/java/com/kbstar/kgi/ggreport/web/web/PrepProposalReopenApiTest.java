@@ -32,6 +32,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /**
  * 12-08 확정 취소(PREP_LEAD_REOPEN) — 승인된 제안서 [제출]을 담당 영업이 요청하고 영업팀장이 승인해 되돌린다. 준비는 PrepProposalSubmitApiTest 와 같다(복사 — 그 파일은 고치지 않는다).
@@ -521,6 +522,71 @@ public class PrepProposalReopenApiTest {
         MvcResult r = postJson(prepPath() + "/cancel", LEAD, "{\"reason\":\"가상 중단 사유\"}");
         assertEquals(body(r), 409, status(r));
         assertEquals("REOPEN_PENDING", code(r));
+    }
+
+    private JsonNode boardSubmitCell() throws Exception {
+        MvcResult r = mockMvc.perform(get("/prep-board").header("X-Emp-No", SALES)).andReturn();
+        assertEquals(body(r), 200, status(r));
+        for (JsonNode row : json(r).path("rows")) {
+            if (bid.equals(row.path("bid_case_id").asText())) { return row.path("cells").path("PROPOSAL_SUBMIT"); }
+        }
+        throw new AssertionError("현황판에 건이 없다");
+    }
+
+    private JsonNode listSubmitMark() throws Exception {
+        for (JsonNode row : json(mockMvc.perform(get("/preps").header("X-Emp-No", SALES)).andReturn())) {
+            if (bid.equals(row.path("bid_case_id").asText())) { return row.path("marks").path("submit"); }
+        }
+        throw new AssertionError("목록에 건이 없다");
+    }
+
+    private MvcResult putResult(String mark) throws Exception {
+        return mockMvc.perform(put("/bidcases/" + bid + "/prep/board-checks/RESULT").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"mark_cd\":\"" + mark + "\",\"base_rev\":0}").header("X-Emp-No", SALES)
+                .header("X-Screen-Id", "prep_dashboard").header("X-Button-Id", "dash_check")).andReturn();
+    }
+
+    private int resultRows() { return count("SELECT COUNT(*) FROM BID_PREP_CHECK WHERE BID_CASE_ID=? AND COL_CD='RESULT'", bid); }
+
+    @Test
+    public void R25_확정_취소_대기_중_현황판과_목록의_제출_칸은_취소_대기_표기_DONE_유지() throws Exception {
+        submitted();
+        JsonNode before = boardSubmitCell();
+        assertEquals("SUBMITTED", before.path("submit_status").asText());
+        assertFalse(before.path("reopen_pending").asBoolean());
+        assertTrue(before.path("status_label").isNull());
+        created(reopen(SALES, OK_BODY));
+        JsonNode cell = boardSubmitCell();
+        assertEquals("DONE", cell.path("mark_cd").asText());
+        assertEquals("REOPEN_PENDING", cell.path("submit_status").asText());
+        assertTrue(cell.path("reopen_pending").asBoolean());
+        assertEquals("취소 대기", cell.path("status_label").asText());
+        JsonNode mark = listSubmitMark();
+        assertEquals("DONE", mark.path("mark_cd").asText());
+        assertEquals("REOPEN_PENDING", mark.path("submit_status").asText());
+        assertEquals("취소 대기", mark.path("status_label").asText());
+    }
+
+    @Test
+    public void R26_확정_취소_대기_중_결과_칸_저장은_409_REOPEN_PENDING_결과_행_0() throws Exception {
+        submitted();
+        created(reopen(SALES, OK_BODY));
+        MvcResult r = putResult("WON");
+        assertEquals(body(r), 409, status(r));
+        assertEquals("REOPEN_PENDING", code(r));
+        assertEquals(0, resultRows());
+    }
+
+    @Test
+    public void R27_대기가_반려로_풀리면_결과_칸_저장_200() throws Exception {
+        submitted();
+        long id = created(reopen(SALES, OK_BODY));
+        assertEquals(409, status(putResult("WON")));
+        assertEquals(200, status(decide(id, LEAD, "REJECT", "사유 부족")));
+        MvcResult r = putResult("WON");
+        assertEquals(body(r), 200, status(r));
+        assertEquals(1, resultRows());
+        assertEquals("SUBMITTED", boardSubmitCell().path("submit_status").asText());
     }
 
     @Test

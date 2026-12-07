@@ -226,6 +226,7 @@ public class PrepService {
         }
         Map<String, Integer> targetOf = targetIndex(mapper.selectLinkedTargets());   // NEXT 125 S3b
         Set<String> pendingSubmit = submits.pendingByCase();   // 12-07 — 제출 칸 읽기 규칙(진행 = 결재 중일 때만), 질의 1회
+        Set<String> reopenPendingSubmit = submits.reopenPendingByCase();   // 12-08 — 확정 취소 대기 표기, 질의 1회
         OrgScope.Reach reach = assignments.reach(me);   // 조직 개편 U2 — 꺼짐이면 deptCds=null(거르지 않음)
         boolean filter = reach != null && reach.deptCds != null;
         Map<String, String> caseDepts = filter ? assignments.caseDepts() : null;
@@ -269,7 +270,7 @@ public class PrepService {
             m.put("bid_rank_cd", p.getBidRankCd());                                  // 065 — 건의 금고 순위(null = 미정·해당 없음)
             m.put("bid_rank_name", p.getBidRankName());
             Map<String, Object> mv = new LinkedHashMap<>();
-            mv.put("submit", submitMarkView(sc.get("PROPOSAL_SUBMIT"), pendingSubmit.contains(p.getBidCaseId())));
+            mv.put("submit", submitMarkView(sc.get("PROPOSAL_SUBMIT"), pendingSubmit.contains(p.getBidCaseId()), reopenPendingSubmit.contains(p.getBidCaseId())));
             mv.put("result", markView(sc.get("RESULT")));
             mv.put("ceremony", markView(sc.get("CEREMONY")));
             mv.put("agree_legal", markView(sc.get("AGREE_LEGAL")));
@@ -302,13 +303,17 @@ public class PrepService {
     }
 
     /** 제안서 제출 칸 — 읽기 규칙 하나(PrepSubmitService.status): 완료만 제출, 진행은 결재 중 요청이 있을 때만, 그 밖은 시작 전(날짜 없음). */
-    private static Map<String, Object> submitMarkView(PrepBoardCheck c, boolean pending) {
+    private static Map<String, Object> submitMarkView(PrepBoardCheck c, boolean pending, boolean reopenPending) {
         String st = PrepSubmitService.status(c == null ? null : c.getMarkCd(), pending);
         boolean done = PrepSubmitService.S_SUBMITTED.equals(st);
         boolean prog = PrepSubmitService.S_PENDING.equals(st);
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("mark_cd", done ? "DONE" : prog ? "IN_PROGRESS" : "NONE");
         m.put("marked_on", done || (prog && c != null && "IN_PROGRESS".equals(c.getMarkCd())) ? c.getMarkDate() : null);
+        boolean reo = done && reopenPending;   // 12-08 — mark_cd 는 DONE 그대로, 새 키만 더한다
+        m.put("submit_status", PrepSubmitService.cellStatus(st, reo));   // NONE|PENDING|SUBMITTED|REOPEN_PENDING
+        m.put("reopen_pending", reo);
+        m.put("status_label", reo ? PrepSubmitService.REOPEN_PENDING_LABEL : null);
         return m;
     }
 

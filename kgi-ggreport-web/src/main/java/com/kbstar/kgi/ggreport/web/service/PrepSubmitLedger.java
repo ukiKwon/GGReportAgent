@@ -139,8 +139,17 @@ public class PrepSubmitLedger {
 
     /** 진행 중 확인 요청이 있는 건 번호 — 목록·현황표 일괄용(질의 1회). */
     public Set<String> pendingCases() {
+        return pendingCases(ApprovalTypes.PREP_LEAD_CHECK);
+    }
+
+    /** 진행 중 확정 취소 요청이 있는 건 번호 — 목록·현황표 일괄용(질의 1회). */
+    public Set<String> reopenPendingCases() {
+        return pendingCases(ApprovalTypes.PREP_LEAD_REOPEN);
+    }
+
+    private Set<String> pendingCases(String type) {
         Set<String> out = new HashSet<String>();
-        for (ApprovalRequest r : requests.selectPendingByType(ApprovalTypes.PREP_LEAD_CHECK)) {
+        for (ApprovalRequest r : requests.selectPendingByType(type)) {
             String b = payloadBid(r);
             if (!b.isEmpty()) {
                 out.add(b);

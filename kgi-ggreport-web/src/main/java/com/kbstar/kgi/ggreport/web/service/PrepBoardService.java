@@ -370,6 +370,7 @@ public class PrepBoardService {
         String today = Times.todayKst();
         Map<String, PrepDocCount> docCounts = docCounts();   // NEXT 133: 11단계 제출서류 숫자 — 질의 1회, 읽기 실패면 null(칸 숫자만 비움)
         Set<String> pendingSubmit = submits.pendingByCase();   // 12-07 — 제출 칸 진행(결재 중) 판정, 질의 1회
+        Set<String> reopenPendingSubmit = submits.reopenPendingByCase();   // 12-08 — 확정 취소 대기 표기, 질의 1회
         Map<String, Map<String, Object>> rateCells;   // NEXT 145 3b — 질의 3회, 칸 값 4키만. 읽기 실패면 표 전체 500 대신 그 칸만 '확인 필요'(docCounts 와 같은 방식)
         try {
             rateCells = stageSvc.rateCells(ordered, checks);
@@ -418,7 +419,7 @@ public class PrepBoardService {
                 if (PrepBoardColumns.NOTICE.equals(c.kind)) {
                     cells.put(c.cd, noticeCell(main ? notice.get(p.getInstitutionId()) : null, noticeNames, ck.get(c.cd), hideNames));   // 수집 공고 근거는 금고 건에만(125 Q3 답 전 권장값)
                 } else if (PrepSubmitLedger.COL.equals(c.cd)) {   // 12-07 — AUTO 칸 중 제출: 팀장 확인 결과(manualCell 과 같은 키)
-                    cells.put(c.cd, submitCell(ck.get(c.cd), pendingSubmit.contains(bid), hideNames));
+                    cells.put(c.cd, submitCell(ck.get(c.cd), pendingSubmit.contains(bid), reopenPendingSubmit.contains(bid), hideNames));
                 } else if (PrepBoardColumns.AUTO.equals(c.kind)) {
                     cells.put(c.cd, autoCell(c.cd, p, ts, st, designFinal.contains(bid)));
                 } else if (PrepBoardColumns.COMPUTED.equals(c.kind)) {
@@ -531,6 +532,11 @@ public class PrepBoardService {
 
     /** 제안서 제출 칸(12-07) — 읽기 규칙 PrepSubmitService.status 하나. 날짜·이름은 그 값의 행일 때만(옛 진행은 시작 전·날짜 없음). */
     static Map<String, Object> submitCell(PrepBoardCheck c, boolean pending, boolean hideName) {
+        return submitCell(c, pending, false, hideName);
+    }
+
+    /** reopenPending: 확정 취소 결재 대기(12-08) — mark_cd 는 DONE 그대로, 새 키 submit_status·reopen_pending·status_label 만 더한다. */
+    static Map<String, Object> submitCell(PrepBoardCheck c, boolean pending, boolean reopenPending, boolean hideName) {
         String st = PrepSubmitService.status(c == null ? null : c.getMarkCd(), pending);
         boolean done = PrepSubmitService.S_SUBMITTED.equals(st);
         boolean prog = PrepSubmitService.S_PENDING.equals(st);
@@ -539,6 +545,10 @@ public class PrepBoardService {
         m.put("rev_no", c == null ? 0 : c.getRevNo());
         m.put("by_name", own && !hideName ? c.getActorName() : null);
         m.put("emp_verified", own && c.getEmpVerified() == 1);
+        boolean reo = done && reopenPending;
+        m.put("submit_status", PrepSubmitService.cellStatus(st, reo));   // NONE|PENDING|SUBMITTED|REOPEN_PENDING
+        m.put("reopen_pending", reo);
+        m.put("status_label", reo ? PrepSubmitService.REOPEN_PENDING_LABEL : null);
         return m;
     }
 
@@ -597,6 +607,9 @@ public class PrepBoardService {
         PrepBoardColumns.Col col = PrepBoardColumns.byCode(colRaw);
         if (col == null) {
             throw ApiException.notFound("board column not found");
+        }
+        if ("RESULT".equals(col.cd) && submits.hasReopenPendingLocked(bidCaseId)) {   // 12-08 — 확정 취소 대기 중에는 결과(입찰 끝남 표시) 저장 금지. 건 행 잠금 뒤 잠금 읽기(PrepService.abort 와 같은 방식)
+            throw coded(409, "REOPEN_PENDING", "확정 취소 결재가 진행 중입니다. 요청을 취소하거나 결재가 끝난 뒤 결과를 적으세요.");
         }
         if (STAGE_COLS.contains(col.cd)) {   // 140 C2b D6 — Q-2026-12-01-13: 제출·결과·협약식·협약서 기록은 목표 건으로만(관심 건은 [목표 기관 설정] 안내)
             BidPrep o = preps.selectPrep(bidCaseId);   // 건 잠금 뒤의 읽기 — 첫 문장 규칙 유지(위 ① 잠금이 먼저)
