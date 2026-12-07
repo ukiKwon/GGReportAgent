@@ -224,5 +224,80 @@ public class PrepProposalFinalApiTest {
         assertFalse(text, text.contains(SALES));
         assertFalse(text, text.contains(LEAD));
         assertFalse(text, text.contains(FILE_NAME));
+        // 150 — 허가 열람은 1구간 판정 숫자·날짜·확정본 상태가 모두 null(2구간 값이 새지 않는다). 키는 있고 값만 null.
+        assertTrue(text, o.has("proposal_assignee_count") && o.path("proposal_assignee_count").isNull());
+        assertTrue(text, o.has("prop_appr_count") && o.path("prop_appr_count").isNull());
+        assertTrue(text, o.has("proposal_due") && o.path("proposal_due").isNull());
+        assertTrue(text, o.has("proposal_final_state") && o.path("proposal_final_state").isNull());
+    }
+
+    // ── 1구간 판정용 새 키(proposal_assignee_count·prop_appr_count·proposal_due·proposal_final_state) ──
+
+    private static final String SALES_HEAD = "3806152";   // 영업부장
+
+    private JsonNode detailAs(String emp) throws Exception {
+        MvcResult d = getAs(prepPath(), emp);
+        assertEquals(body(d), 200, status(d));
+        return json(d);
+    }
+
+    private void itAssign(String emp, int active) {
+        jdbc.update("INSERT INTO BID_IT_ASSIGNMENT (BID_CASE_ID, EMP_NO, KIND_CD, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT, REQ_ID) VALUES (?,?,?,?,?,?,NULL)",
+                bid, emp, "IT", active, SALES, "2026-12-05T00:00:00+09:00");
+    }
+
+    private void propAppr(String storeKey, int valid) {
+        jdbc.update("INSERT INTO BID_PREP_ATTACH (BID_CASE_ID, TASK_CD, ORIG_NAME, EXT_CD, SIZE_BYTES, SHA256, STORE_KEY, PII_STATE,"
+                        + " VALID_YN, UPLOADED_BY, UPLOADED_AT, UPLOADED_VERIFIED) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                bid, "PROP_APPR", "가상.pdf", "pdf", 10, "0000000000000000000000000000000000000000000000000000000000000000",
+                storeKey, "CHECKED", valid, SALES, "2026-12-05T00:00:00+09:00", 0);
+    }
+
+    @Test
+    public void 활성_담당자만_센다_영업_담당과_영업부장_같은_값() throws Exception {
+        assertEquals(0, detailAsSales().path("proposal_assignee_count").asInt(-1));
+        itAssign(IT, 1);
+        itAssign(IT_LEAD, 0);   // 해제된 행은 세지 않는다
+        flushCache();
+        assertEquals(1, detailAsSales().path("proposal_assignee_count").asInt(-1));
+        assertEquals(1, detailAs(SALES_HEAD).path("proposal_assignee_count").asInt(-1));
+    }
+
+    @Test
+    public void 승인_대기_요청은_담당자_수에_넣지_않는다() throws Exception {
+        created(postJson("/bidcases/" + bid + "/proposal-assignees/requests", SALES, "{\"emp_no\":\"" + IT + "\"}"));
+        JsonNode o = detailAsSales();
+        assertTrue(o.path("proposal_assignee_count").isNumber());
+        assertEquals(0, o.path("proposal_assignee_count").asInt(-1));
+    }
+
+    @Test
+    public void 제안서_서류_유효_첨부만_센다() throws Exception {
+        propAppr("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb01", 1);
+        propAppr("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb02", 0);
+        flushCache();
+        assertEquals(1, detailAsSales().path("prop_appr_count").asInt(-1));
+        assertEquals(1, detailAs(SALES_HEAD).path("prop_appr_count").asInt(-1));
+    }
+
+    @Test
+    public void 제안서_계획일은_저장_전_null_저장_뒤_같은_값() throws Exception {
+        assertTrue(detailAsSales().path("proposal_due").isNull());
+        String day = java.time.LocalDate.parse(com.kbstar.kgi.ggreport.web.support.Times.todayKst()).plusDays(5).toString();
+        MvcResult r = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(prepPath() + "/plan-dates/PROPOSAL")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"plan_date\":\"" + day + "\",\"base_rev\":0}")
+                .header("X-Emp-No", SALES).header("X-Screen-Id", "prep_detail").header("X-Button-Id", "plan_set")).andReturn();
+        assertEquals(body(r), 200, status(r));
+        flushCache();
+        assertEquals(day, detailAsSales().path("proposal_due").asText());
+        assertEquals(day, detailAs(SALES_HEAD).path("proposal_due").asText());
+    }
+
+    @Test
+    public void 확정본_목록_정상이면_state_ok() throws Exception {
+        assertEquals("ok", detailAsSales().path("proposal_final_state").asText());
+        designTask("최종완료");
+        flushCache();
+        assertEquals("ok", detailAsSales().path("proposal_final_state").asText());
     }
 }

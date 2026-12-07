@@ -226,6 +226,12 @@ public interface PrepMapper {
     /** 그 건의 그 과제에서 무효가 아닌 첨부 수 — T4(RFP_ATTACH) 판정. */
     int countValidAttachByTask(@Param("bidCaseId") String bidCaseId, @Param("taskCd") String taskCd);
 
+    /** 상세용 숫자 — ItAssignMapper.selectActiveEmpsAll 과 같은 조건(ACTIVE_YN=1)을 센다. 사번·이름 없음. */
+    int countActiveItAssign(@Param("bidCaseId") String bidCaseId);
+
+    /** 제안서 단계(PROPOSAL)의 현재 계획일. 없으면 null. */
+    String selectProposalPlanDate(@Param("bidCaseId") String bidCaseId);
+
     /** NEXT 145 — 그 과제의 무효 아닌 첨부 수, 건별(현황 표 일괄 읽기). cnt 만 채운다. */
     List<PrepCaseAgg> selectValidAttachCountsByTask(@Param("taskCd") String taskCd);
 

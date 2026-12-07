@@ -306,7 +306,13 @@ public class PrepService {
         }
         Map<String, Object> out = view(me, p, tasks);
         // NEXT 148 2차 — 제안서 확정본(디자이너 최종본, 영업부장 최종 결재 끝) 자동 연계. 허가로 연 상세는 1구간 밖이라 빈 배열. 사번 키 없음.
-        out.put("proposal_final", s.grant ? Collections.<Map<String, Object>>emptyList() : proposalFinal(bidCaseId));
+        String[] pfState = { "ok" };
+        out.put("proposal_final", s.grant ? Collections.<Map<String, Object>>emptyList() : proposalFinal(bidCaseId, pfState));
+        out.put("proposal_final_state", s.grant ? null : pfState[0]);   // "ok"|"unknown"(파일 목록 읽기 실패) — 허가 열람은 null
+        // 1구간 준비 판정용 숫자·날짜(이름·사번 없음). 허가 열람은 2구간 값이라 null.
+        out.put("proposal_assignee_count", s.grant ? null : Integer.valueOf(mapper.countActiveItAssign(bidCaseId)));
+        out.put("prop_appr_count", s.grant ? null : Integer.valueOf(mapper.countValidAttachByTask(bidCaseId, "PROP_APPR")));
+        out.put("proposal_due", s.grant ? null : mapper.selectProposalPlanDate(bidCaseId));
         if (s.grant) {   // 150 4단계 — 허가로 연 상세: 읽기 전용(viewer.* 는 활성 영업 담당 기준이라 모두 false), 사번 가림
             out.put("open_request", null);   // 지명자 사번·직위·신청 의견 — 1구간 열람 범위 밖(볼 수 없는 사람에게 null 을 주는 기존 모양과 같다)
             scrubEmpNos(out);
@@ -319,7 +325,7 @@ public class PrepService {
      * 제안서 확정본 목록 — 디자이너 작업이 최종완료일 때 그 작업 폴더의 파일. 최종완료 작업이 없거나 파일을 못 읽으면 빈 목록(상세 전체를 500 으로 만들지 않는다).
      * 내려받기는 기존 /tasks/{task_id}/files/{name}. 결재자는 TASKS.FINAL_APPROVER 표시 이름(사번 아님).
      */
-    private List<Map<String, Object>> proposalFinal(String bidCaseId) {
+    private List<Map<String, Object>> proposalFinal(String bidCaseId, String[] state) {
         List<Map<String, Object>> rows = new ArrayList<>();
         Map<String, Object> t = mapper.selectDesignFinalTask(bidCaseId);
         if (t == null) {
@@ -336,6 +342,7 @@ public class PrepService {
             files = taskFiles.listing(taskId);
         } catch (RuntimeException e) {
             LOG.warn("proposal-final listing failed type={}", e.getClass().getSimpleName());   // 파일 이름·본문은 싣지 않는다
+            state[0] = "unknown";
             return rows;
         }
         for (TaskFileEntry f : files) {

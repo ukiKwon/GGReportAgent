@@ -374,6 +374,18 @@
      WHERE BID_CASE_ID = #{bidCaseId} AND TASK_CD = #{taskCd} AND VALID_YN = 1
   </select>
 
+  <!-- 상세용 숫자 — ItAssignMapper.selectActiveEmpsAll 과 같은 조건(ACTIVE_YN=1). 사번·이름 없음 -->
+  <select id="countActiveItAssign" resultType="int" flushCache="true">
+    SELECT COUNT(*) FROM BID_IT_ASSIGNMENT WHERE BID_CASE_ID = #{bidCaseId} AND ACTIVE_YN = 1
+  </select>
+
+  <!-- 제안서 단계(PROPOSAL)의 현재 계획일(최신 개정). PrepPlanMapper 와 같은 문장 -->
+  <select id="selectProposalPlanDate" resultType="string" flushCache="true">
+    SELECT PLAN_DATE FROM BID_PREP_PLAN
+     WHERE BID_CASE_ID = #{bidCaseId} AND STEP_CD = 'PROPOSAL'
+       AND REV_NO = (SELECT MAX(x.REV_NO) FROM BID_PREP_PLAN x WHERE x.BID_CASE_ID = #{bidCaseId} AND x.STEP_CD = 'PROPOSAL')
+  </select>
+
   <!-- NEXT 145 3b — 현황 표 일괄 읽기(숫자만, 파일 이름·사람 없음) -->
   <select id="selectValidAttachCountsByTask" resultType="PrepCaseAgg" flushCache="true">
     SELECT BID_CASE_ID, COUNT(*) AS CNT FROM BID_PREP_ATTACH
