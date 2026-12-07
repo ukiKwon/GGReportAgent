@@ -705,7 +705,7 @@
     if (settled === false) { flushOverdue(); return; }   // 권한 응답 실패: 시작화면은 다음 성공 응답까지 기다리고, 경과 팝업만 먼저 띄운다(영원히 미뤄지지 않게)
     pendingHome = false;
     // 재무의 시작화면(이사회 자료 작성)은 포털 본체가 필요 없다 — 포털 본체 가드는 포털이 시작화면인 계정에만 건다.
-    if (homeId() === root.nav.EXEC_CASES_ID && !(root.exechome && root.exechome.mount)) { flushOverdue(); return; }   // 기관별 진행 현황이 첫 화면인 계정(임원·영업부장)은 exechome 본체가 없으면 경과 팝업만 먼저(아래 포털 가드 줄은 원문 보존)
+    if (homeId() === root.nav.EXEC_HOME_ID && !(root.exechome && root.exechome.mount)) { flushOverdue(); return; }   // 행사별 일정이 첫 화면인 계정(임원·영업부장)은 exechome 본체가 없으면 경과 팝업만 먼저(아래 포털 가드 줄은 원문 보존)
     if (homeId() !== root.nav.BOARD_ID && !(root.portal && root.portal.mount)) { flushOverdue(); return; }
     const id = root.nav.homeItemId(navBuilt, navActiveId, navTabs, navContext());
     const item = id ? findNavItem(id) : null;
@@ -901,7 +901,7 @@
       const tabAttrs = ' role="tab" aria-selected="' + (on ? 'true' : 'false') + '" tabindex="' + ((on || (!hasActive && i === 0)) ? '0' : '-1') + '"' + (pin ? '' : ' aria-keyshortcuts="Delete"');   // 닫을 수 있는 탭은 Delete로도 닫힘을 낭독기에 알림(design P3)
       if (pin) {
         return '<div class="stab pin' + (on ? ' active' : '') + '" role="presentation" data-tab-id="' + esc(t.id) +
-          '" title="시작화면 (닫을 수 없음)"><button type="button" class="stab-tab"' + tabAttrs + '>' + homeIco + '<span class="stab-label">' + esc(t.label) + '</span><span class="sr-only"> (고정 탭)</span></button></div>';
+          '" title="' + (pid === root.nav.EXEC_HOME_ID ? esc(t.label) + ' (닫을 수 없음)' : '시작화면 (닫을 수 없음)') + '"><button type="button" class="stab-tab"' + tabAttrs + '>' + homeIco + '<span class="stab-label">' + esc(t.label) + '</span><span class="sr-only"> (고정 탭)</span></button></div>';
       }
       return '<div class="stab' + (on ? ' active' : '') + '" role="presentation" data-tab-id="' + esc(t.id) +
         '" title="' + esc(t.label) + '"><button type="button" class="stab-tab"' + tabAttrs + '><span class="stab-label">' + esc(t.label) + '</span></button>' +
@@ -977,6 +977,7 @@
     // 머리 띠 제목 단추: 시작화면을 보고 있으면 현재 위치 표시(aria-current)
     const hb = document.getElementById('app-home');
     if (hb) { if (homeId() && navActiveId === homeId()) hb.setAttribute('aria-current', 'page'); else hb.removeAttribute('aria-current'); }
+    if (hb) hb.setAttribute('aria-label', '기관영업지원 시스템, ' + (homeId() === root.nav.EXEC_HOME_ID ? '행사별 일정으로 가기' : '시작화면으로 가기'));   // 임원·영업부장에게는 '시작화면'이라는 글자를 보이지 않는다(첫 화면 = 행사별 일정)
     const apb = document.getElementById('btn-appr');   // 결재함 화면이 열려 있으면 머리 띠 단추가 '지금 화면'
     if (apb) { if (navActiveId === 'approvals') apb.setAttribute('aria-current', 'page'); else apb.removeAttribute('aria-current'); }
     // 항목 구성이 바뀌어 DOM을 새로 만들면 '전국 지도' 옆 미처리 배지도 사라지므로 다시 단다.

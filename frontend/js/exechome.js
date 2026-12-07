@@ -309,7 +309,7 @@
     }).join('') : '<tbody>' + tbl.rowHtml(8) + '</tbody>';
     const note = groups.length ? '' : tbl.noteHtml('고른 조건에 맞는 행사가 없습니다.', '<button type="button" data-eh-act="clear">거르기 지우기</button>');
     return (events && events.truncated ? '<p class="pl-warn" role="note">' + esc(eh.TRUNC_EVENTS_MSG) + '</p>' : '') +
-      '<section class="eh-pane">' + filters + '<div class="eh-tscroll"><table class="rs-tt eh-tt eh-evt" aria-label="행사표. 날짜, 시간, 행사, 기관, 장소, 참석(대표·본부장·부장). 같은 날 행사는 날짜 칸을 합침">' +
+      '<section class="eh-pane">' + filters + '<div class="eh-tscroll"><table class="rs-tt eh-tt eh-evt" aria-label="행사별 일정. 날짜, 시간, 행사, 기관, 장소, 참석(대표·본부장·부장). 같은 날 행사는 날짜 칸을 합침">' +
       '<colgroup><col style="width:11%"><col style="width:9%"><col style="width:14%"><col style="width:14%"><col style="width:18%"><col style="width:10%"><col style="width:10%"><col style="width:14%"></colgroup>' + head + body + '</table></div>' +
       '<p class="eh-mxnote db-why">참석 칸의 — 는 아직 설정하지 않은 것입니다. 시간·장소가 비어 있으면 \'미기입\'입니다. 같은 날 행사는 날짜 칸을 합칩니다. 날짜가 지난 행사는 회색 바탕입니다.</p></section>' + note;
   };
@@ -371,7 +371,7 @@
         (m.failed ? '<p class="rnote" role="alert">행사를 불러오지 못해 제출 마감만 보입니다.</p>' : '') +
         (!m.rows.length && !m.failed ? tbl.noteHtml('잡힌 일정이 없습니다.') : '') +
         (m.span ? '<p class="rnote">행사는 ' + esc(m.span.from + ' ~ ' + m.span.to) + ' 사이만 보입니다. 날짜가 아직 없는 행사는 미정으로 보입니다.</p>' : '') +
-        (!m.hasCase ? '<p class="rnote">단계·진행·제출 마감은 \'기관별 진행 현황\'에서 볼 수 있습니다.</p>' : '');
+        (!m.hasCase ? '<p class="rnote">단계·진행·제출 마감은 \'기관별 일정\'에서 볼 수 있습니다.</p>' : '');
     return '<div class="dlg dlg--wide eh-det" role="dialog" aria-modal="true" aria-labelledby="eh-sum-t"><header class="dlg-bar"><h2 class="dlg-t" id="eh-sum-t" tabindex="-1">' + E(m.name) + ' 요약</h2><span class="eh-ro">보기만</span></header>' +
       '<div class="dlg-body">' + dl + tableH + '<p class="rnote">보기만 할 수 있습니다. 고칠 내용은 담당 영업에게 알려 주세요.</p></div>' +
       '<footer class="dlg-foot"><button type="button" data-eh-close>닫기</button></footer></div>';
@@ -388,13 +388,13 @@
 
   // ── DOM ─────────────────────────────────────────────────────────────
   const SK_CASES =
-    '<div class="db-head eh-head"><h2 id="eh-title" tabindex="-1">기관별 진행 현황</h2><span class="eh-ro">보기만</span><span id="eh-meta" class="db-why"></span>' +
-    '<span class="eh-acts"><button type="button" id="eh-cal-btn" aria-expanded="false" aria-controls="eh-cal">일정표 보기</button><button type="button" id="eh-sw">행사표 확인</button></span></div>' +
+    '<div class="db-head eh-head"><h2 id="eh-title" tabindex="-1">기관별 일정</h2><span class="eh-ro">보기만</span><span id="eh-meta" class="db-why"></span>' +
+    '<span class="eh-acts"><button type="button" id="eh-cal-btn" aria-expanded="false" aria-controls="eh-cal">일정표 보기</button><button type="button" id="eh-sw">행사별 일정 확인</button></span></div>' +
     '<p class="db-why eh-range" id="eh-range"></p><p class="db-why">소속·관리 부서 기관이 어디까지 왔는지 봅니다.</p>' +
     '<section class="eh-pane" id="eh-cal" hidden aria-label="일정표(월 달력)"></section><div id="eh-live" class="sr-only" role="status" aria-live="polite"></div><div id="eh-body" aria-busy="false"></div>';
   const SK_EVENTS =
-    '<div class="db-head eh-head"><h2 id="eh-title" tabindex="-1">행사표</h2><span class="eh-ro">보기만</span><span id="eh-meta" class="db-why"></span>' +
-    '<span class="eh-acts"><button type="button" id="eh-sw">기관별 진행 확인</button></span></div>' +
+    '<div class="db-head eh-head"><h2 id="eh-title" tabindex="-1">행사별 일정</h2><span class="eh-ro">보기만</span><span id="eh-meta" class="db-why"></span>' +
+    '<span class="eh-acts"><button type="button" id="eh-sw">기관별 일정 확인</button></span></div>' +
     '<p class="db-why eh-range" id="eh-range"></p><p class="db-why">내가 참석할 행사의 날짜·시간·장소를 봅니다.</p>' +
     '<div id="eh-live" class="sr-only" role="status" aria-live="polite"></div><div id="eh-body" aria-busy="false"></div>';
 
@@ -465,7 +465,7 @@
     else if (S.view === 'ok' && g && g.cases) {
       body.innerHTML = eh.casesBodyHtml(S, g.cases, S.evState === 'ok' ? g.events : null, today, S.evState);
       if (range) range.innerHTML = eh.rangeHtml(g.cases.scope, eh.visibleCases(g.cases.rows, S.excl).length);
-    } else { body.innerHTML = eh.errorHtml(S.err, '기관별 진행 현황을'); if (range) range.innerHTML = ''; }
+    } else { body.innerHTML = eh.errorHtml(S.err, '기관별 일정을'); if (range) range.innerHTML = ''; }
     paintCal();
   }
   function paintCal() {
@@ -523,12 +523,12 @@
     if (meta) meta.textContent = g && g.events ? '기준 ' + eh.fullDate(today) : '';
     if (S.view === 'loading') { body.innerHTML = '<p class="db-state">불러오는 중입니다…</p>'; if (range) range.innerHTML = ''; }
     else if (S.view === 'ok' && g && g.events) { body.innerHTML = eh.eventsBodyHtml(S, g.events, today); if (range) range.innerHTML = eh.eventsRangeHtml(g.events); }
-    else { body.innerHTML = eh.errorHtml(S.err, '행사표를'); if (range) range.innerHTML = ''; }
+    else { body.innerHTML = eh.errorHtml(S.err, '행사별 일정을'); if (range) range.innerHTML = ''; }
   }
   function repaint() { if (kind === 'events') paintEvents(); else paintCases(); }
   function goScreen(k) {
     const A = root.app;
-    if (k === 'events') pendingEntry = eh.BTN.events;   // 기관별 진행의 [행사표 확인]으로 들어왔다는 표시(서버 버튼 id events_open)
+    if (k === 'events') pendingEntry = eh.BTN.events;   // 기관별 일정의 [행사별 일정 확인]으로 들어왔다는 표시(서버 버튼 id events_open)
     if (!(A && A.openNavItem && A.openNavItem(k === 'events' ? eh.EVENTS_ID : eh.CASES_ID))) pendingEntry = '';
   }
 

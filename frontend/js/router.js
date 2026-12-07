@@ -19,8 +19,8 @@
     ['notices', 'soon:입찰 공고 현황', '입찰 공고 현황'],
     ['notice-collect', 'soon:공고 자동 수집', '공고 자동 수집'],
     ['proposal-prep', 'soon:사전준비', '제안 준비 현황'],
-    ['org-progress', 'soon:기관별 진행 현황', '기관별 진행 현황'],   // 12-07 대표·본부장·영업부장 첫 화면(exechome.js). 서버 API 첫 마디 exec-home 과 겹치지 않게 org-progress
-    ['event-table', 'soon:행사표', '행사표'],
+    ['org-progress', 'soon:기관별 진행 현황', '기관별 일정'],   // 12-07 대표·본부장·영업부장 화면(exechome.js). 서버 API 첫 마디 exec-home 과 겹치지 않게 org-progress. 주소·id 는 옛 이름 그대로, 글자만 '기관별 일정'
+    ['event-table', 'soon:행사표', '행사별 일정'],   // 대표·본부장·영업부장의 첫 화면(고정 탭)
     ['board-writing', 'soon:이사회 자료', '이사회 자료 작성'],
     ['proposals', 'workflow', '제안서 진행 현황'],
     ['my-tasks', 'tasks', '작업함'],

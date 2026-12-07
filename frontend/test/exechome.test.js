@@ -217,12 +217,12 @@ test('첫 진입 팝업 게이트: 임원 계열 + 2주 일정 1건 이상 + 오
 test('nav: 임원은 일정관리 두 항목 + 기존 이사회 자료 작성, 영업부장은 제안 준비·일정관리·연관 업무, 그 밖은 안 보인다', function () {
   const plan = function (v, ctx) { const c = nav.build(v, ctx).filter(function (x) { return x.id === 'plan'; })[0]; return c || null; };
   const exec = plan(ALL_ON, { role: '임원' });
-  assert.deepStrictEqual(exec.items.map(function (i) { return i.id; }), [nav.EXEC_CASES_ID, nav.EXEC_EVENTS_ID, nav.BOARD_ID]);   // 이사회 자료 작성은 원래 임원에게도 보이던 기존 항목
+  assert.deepStrictEqual(exec.items.map(function (i) { return i.id; }), [nav.EXEC_EVENTS_ID, nav.EXEC_CASES_ID, nav.BOARD_ID]);   // 일정관리 안 순서 = 행사별 일정 → 기관별 일정(12-07 오후). 이사회 자료 작성은 원래 임원에게도 보이던 기존 항목
   assert.strictEqual(exec.showSubs, true);   // 보이는 소제목이 일정관리·연관 업무 둘이고 plan 은 soloSubs 라 소제목이 그려진다
-  assert.deepStrictEqual(exec.items.map(function (i) { return i.label; }).slice(0, 2), ['기관별 진행 현황', '행사표']);
+  assert.deepStrictEqual(exec.items.map(function (i) { return i.label; }).slice(0, 2), ['행사별 일정', '기관별 일정']);
   exec.items.slice(0, 2).forEach(function (i) { assert.strictEqual(i.sub, '일정관리'); assert.strictEqual(nav.badgeOf(i), ''); });
   const head = plan(ALL_ON, { role: '영업부장' });
-  assert.deepStrictEqual(head.items.map(function (i) { return i.id; }), [nav.PREP_ID, nav.EXEC_CASES_ID, nav.EXEC_EVENTS_ID, nav.BOARD_ID, nav.PLANS_ID]);
+  assert.deepStrictEqual(head.items.map(function (i) { return i.id; }), [nav.PREP_ID, nav.EXEC_EVENTS_ID, nav.EXEC_CASES_ID, nav.BOARD_ID, nav.PLANS_ID]);
   assert.strictEqual(head.showSubs, true);
   ['영업팀', '영업팀장', '디자이너', '전산팀', '전산팀장', '예산팀', '예산팀장', ''].forEach(function (role) {
     const c = plan(ALL_ON, { role: role });
@@ -238,9 +238,10 @@ test('nav: 임원은 일정관리 두 항목 + 기존 이사회 자료 작성, �
   assert.deepStrictEqual(nav.EXEC_ROLES, ['임원', '영업부장']);
 });
 
-test('nav.homeIdFor·homeItemId·expectsExecHome: 임원·영업부장의 첫 화면은 기관별 진행 현황, 나머지는 그대로', function () {
-  assert.strictEqual(nav.homeIdFor({ role: '임원' }), nav.EXEC_CASES_ID);
-  assert.strictEqual(nav.homeIdFor({ role: '영업부장' }), nav.EXEC_CASES_ID);
+test('nav.homeIdFor·homeItemId·expectsExecHome: 임원·영업부장의 첫 화면은 행사별 일정, 나머지는 그대로', function () {
+  assert.strictEqual(nav.EXEC_HOME_ID, nav.EXEC_EVENTS_ID);
+  assert.strictEqual(nav.homeIdFor({ role: '임원' }), nav.EXEC_EVENTS_ID);
+  assert.strictEqual(nav.homeIdFor({ role: '영업부장' }), nav.EXEC_EVENTS_ID);
   assert.strictEqual(nav.homeIdFor({ role: '영업팀' }), nav.HOME_ID);
   assert.strictEqual(nav.homeIdFor({ role: '디자이너' }), nav.HOME_ID);
   assert.strictEqual(nav.homeIdFor({ role: '예산팀' }), nav.BOARD_ID);
@@ -248,8 +249,8 @@ test('nav.homeIdFor·homeItemId·expectsExecHome: 임원·영업부장의 첫 �
   assert.strictEqual(nav.homeIdFor({ role: '' }), null);
   const tabs = [{ id: 'map', label: '전국 지도' }];
   const first = function (role, v) { const c = { role: role }; return nav.homeItemId(nav.build(v || ALL_ON, c), 'map', tabs, c); };
-  assert.strictEqual(first('임원'), nav.EXEC_CASES_ID);
-  assert.strictEqual(first('영업부장'), nav.EXEC_CASES_ID);
+  assert.strictEqual(first('임원'), nav.EXEC_EVENTS_ID);
+  assert.strictEqual(first('영업부장'), nav.EXEC_EVENTS_ID);
   assert.strictEqual(first('임원', Object.assign({}, ALL_ON, { map: false })), null);
   assert.strictEqual(nav.expectsHome({ role: '임원' }, true), false);       // 포털이 아니다
   assert.strictEqual(nav.expectsExecHome({ role: '임원' }, true), true);
@@ -260,8 +261,23 @@ test('nav.homeIdFor·homeItemId·expectsExecHome: 임원·영업부장의 첫 �
   assert.strictEqual(nav.isExecViewer({ role: '임원' }), true);
   assert.strictEqual(nav.isExecViewer({ role: '영업부장' }), true);
   assert.strictEqual(nav.isExecViewer({ role: '영업팀장' }), false);
-  const pin = nav.openTab([], { id: nav.EXEC_CASES_ID, label: '기관별 진행 현황' }, null, undefined, nav.EXEC_CASES_ID);
-  assert.strictEqual(nav.closeTab(pin.tabs, nav.EXEC_CASES_ID, nav.EXEC_CASES_ID, nav.EXEC_CASES_ID).tabs.length, 1, '고정 탭은 닫히지 않는다');
+  const H = nav.EXEC_HOME_ID;
+  const pin = nav.openTab([], { id: H, label: '행사별 일정' }, null, undefined, H);
+  assert.strictEqual(nav.closeTab(pin.tabs, H, H, H).tabs.length, 1, '고정 탭(행사별 일정)은 닫히지 않는다');
+  const two = nav.openTab(pin.tabs, { id: nav.EXEC_CASES_ID, label: '기관별 일정' }, H, undefined, H).tabs;
+  assert.strictEqual(two.length, 2);
+  assert.strictEqual(nav.closeTab(two, nav.EXEC_CASES_ID, nav.EXEC_CASES_ID, H).tabs.length, 1, '기관별 일정은 일반 탭이라 닫을 수 있다');
+});
+
+test('팝업 2주 창 경계(사용자 보고: 팝업이 안 뜸): 오늘 월요일 12-07 이면 창은 12-06(일)~12-19(토), 12-21(월) 이사회 한 건뿐이면 0건이라 안 뜬다', function () {
+  assert.deepStrictEqual(eh.popupSpan(TODAY), { from: '2026-12-06', to: '2026-12-19' });
+  const board = ev({ bid_case_id: 'B9', institution_name: '라마시', event_cd: 'BOARD', plan_date: '2026-12-21' });
+  const only = eh.popupItems({ rows: [] }, { today: TODAY, rows: [board] }, TODAY);
+  assert.strictEqual(only.length, 0);
+  assert.strictEqual(logic.shouldShowExecPopup({ exec: true, count: only.length, skipped: false }), false);
+  const edge = eh.popupItems({ rows: [] }, { today: TODAY, rows: [ev({ plan_date: '2026-12-19' }), ev({ plan_date: '2026-12-20' }), ev({ plan_date: '2026-12-06' })] }, TODAY);
+  assert.deepStrictEqual(edge.map(function (x) { return x.date; }).sort(), ['2026-12-06', '2026-12-19']);   // 12-19(토)까지 포함, 12-20(일)은 밖
+  assert.strictEqual(eh.popupItems({ rows: [] }, { today: '2026-12-14', rows: [board] }, '2026-12-14').length, 1);   // 한 주 뒤(12-14)면 12-21 이 창 안
 });
 
 test('exechome.js 소스: 읽기만(쓰기 요청 없음), confirm 없음, 서버 글을 innerHTML 로 쓰지 않음, 화면·버튼 머리글 사용', function () {
@@ -281,7 +297,9 @@ test('app.js 연결: showSoon 분기·onTabChange 해제·계정 변경·resetSc
   assert.ok(/\['portal', 'kbboard', 'dashboard', 'plans', 'results'\]\.forEach/.test(APP), '기존 배열 줄 보존');
   assert.ok(/root\.exechome && root\.exechome\.unmount\) root\.exechome\.unmount\(\);[^\n]*\n\s*if \(root\.render && root\.render\.clearSelection\)/.test(APP));
   assert.ok(/root\.nav\.expectsHome\(args\.ctx, !!\(root\.portal && root\.portal\.mount\)\) \|\| root\.nav\.expectsExecHome\(args\.ctx, !!\(root\.exechome && root\.exechome\.mount\)\)/.test(APP));
-  assert.ok(APP.indexOf("homeId() === root.nav.EXEC_CASES_ID && !(root.exechome && root.exechome.mount)") > 0);
+  assert.ok(APP.indexOf("homeId() === root.nav.EXEC_HOME_ID && !(root.exechome && root.exechome.mount)") > 0);
+  assert.ok(APP.indexOf("homeId() === root.nav.EXEC_CASES_ID") < 0, '첫 화면 판정은 EXEC_HOME_ID 한 곳');
+  assert.ok(APP.indexOf("'시작화면 (닫을 수 없음)'") > 0 && APP.indexOf('EXEC_HOME_ID ? esc(t.label)') > 0, '임원 고정 탭 이름은 행사별 일정');
   assert.ok(APP.indexOf('if (homeId() !== root.nav.BOARD_ID && !(root.portal && root.portal.mount)) { flushOverdue(); return; }') > 0, '포털 가드 줄은 원문 보존');
   assert.ok(/root\.exechome\.onLogin\(a\.ctx, a\.id, next\)/.test(APP));
   assert.ok(APP.indexOf('root.exechome.cancelPopupChain()') > 0 && APP.indexOf('root.exechome.cancelPopupChain()') < APP.indexOf('root.dlg.closeAll()'), '팝업 연쇄 끊기는 closeAll 앞');

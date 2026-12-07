@@ -228,7 +228,7 @@ test('3단 구조: 대분류 7개 이름·소속(시작화면 단독 + 정의 �
   nav.CATEGORIES.forEach(function (c) { by[c.id] = c.items.map(function (i) { return (i.sub || '') + '>' + i.label; }); });
   assert.deepStrictEqual(by.scan, ['기관 선정>목표/관심 기관 설정', '보유 현황>은행별 선정 현황',
     '입찰 공고>대시보드', '입찰 공고>공고 자동 수집']);   // 12-06 메뉴 개편
-  assert.deepStrictEqual(by.plan, ['제안 준비>대시보드', '일정관리>기관별 진행 현황', '일정관리>행사표', '연관 업무>이사회 자료 작성', '연관 업무>기관 사업계획']);   // 협약준비 task 21칸은 메뉴에서 삭제(11-24), 일정관리는 12-07(임원·영업부장 전용)
+  assert.deepStrictEqual(by.plan, ['제안 준비>대시보드', '일정관리>행사별 일정', '일정관리>기관별 일정','연관 업무>이사회 자료 작성', '연관 업무>기관 사업계획']);   // 협약준비 task 21칸은 메뉴에서 삭제(11-24), 일정관리는 12-07(임원·영업부장 전용)
   assert.deepStrictEqual(by.manage, ['진행·작성>제안서 진행 현황', '진행·작성>작업함', '진행·작성>제안팀 구성·배정',
     '진행·작성>공동 작성·버전 관리', '검토·제출>내부 검토 의견', '검토·제출>최종 확인·제출']);
   assert.deepStrictEqual(by.apprbox, ['>결재함']);
@@ -304,7 +304,7 @@ test('준비중 항목의 실제 id(명시 id 또는 soon:라벨)는 정의 전�
   const labels = [];
   nav.CATEGORIES.forEach(function (c) { c.items.forEach(function (i) { if (!i.key) labels.push(i.id || 'soon:' + i.label); }); });
   assert.strictEqual(new Set(labels).size, labels.length);
-  assert.strictEqual(labels.length, 19);   // 12-07 일정관리 2항목(기관별 진행 현황·행사표) 추가. home 1·scan 3(목표/관심 기관 설정·대시보드·공고 자동 수집)·plan 3(12-06 기관 사업계획 이동)·manage 4·relate 3(협약 성과 관리 11-20)·tools 3
+  assert.strictEqual(labels.length, 19);   // 12-07 일정관리 2항목(행사별 일정·기관별 일정) 추가. home 1·scan 3(목표/관심 기관 설정·대시보드·공고 자동 수집)·plan 3(12-06 기관 사업계획 이동)·manage 4·relate 3(협약 성과 관리 11-20)·tools 3
 });
 
 test('입찰 공고 현황: id는 soon:입찰 공고 현황 고정(NOTICE_ID), 배지 없음(실제 화면 — 11-16)', function () {
@@ -648,4 +648,18 @@ test('기관 입찰 현황 경계(12-06): 역할 없음(GUEST)은 소제목 입�
 test('기관 입찰 현황 경계(11-29): 시험이 쓰는 ALL_ON은 복사본만 바꾼다(원본 map 유지)', function () {
   mapOff();
   assert.strictEqual(ALL_ON.map, true);
+});
+
+test('일정관리 소제목(12-07 오후): 대표·본부장(임원)·영업부장 모두 소제목이 그려지고 행사별 일정 → 기관별 일정 순서, 다른 분류·역할 규칙은 그대로', function () {
+  ['임원', '영업부장'].forEach(function (role) {
+    const plan = nav.build({ map: true }, { role: role }).filter(function (c) { return c.id === 'plan'; })[0];   // map 키만(이사회 자료 작성 등 tasks 항목 없음) — 일정관리가 유일한 소제목
+    const sched = plan.items.filter(function (i) { return i.sub === '일정관리'; });
+    assert.deepStrictEqual(sched.map(function (i) { return i.label; }), ['행사별 일정', '기관별 일정'], role);
+    assert.strictEqual(plan.showSubs, true, role + ': 소제목 일정관리가 보인다');
+  });
+  const exec = nav.build({ map: true }, { role: '임원' }).filter(function (c) { return c.id === 'plan'; })[0];
+  assert.deepStrictEqual(exec.items.map(function (i) { return i.sub; }), ['일정관리', '일정관리']);
+  // 영업팀은 일정관리가 없으므로 plan 의 소제목 규칙(보이는 소제목 둘 이상)이 그대로
+  const sales = nav.build({ map: true }, { role: '영업팀' }).filter(function (c) { return c.id === 'plan'; })[0];
+  assert.ok(!sales.items.some(function (i) { return i.sub === '일정관리'; }));
 });

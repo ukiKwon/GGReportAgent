@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시안 · 머리 띠 [일정표] 단추와 월 달력 창 (2026-12-07)</title>
+<style>
+:root{--bg:#d9dee5;--panel:#fff;--panel2:#f6f7f9;--line:#9aa3ad;--line-strong:#4f5963;--fg:#1e2124;--muted:#464c53;
+ --red:#bd2c0f;--accent-color:#0b50d0;--bk-kb-edge:#545045;--ld-head:#eef1f5;--r:4px;--r-sm:2px;--r-lg:6px;
+ --mono:"KB Text",Consolas,"Malgun Gothic",monospace;--font-text:"KB Text","Malgun Gothic","Segoe UI",sans-serif;
+ --font-display:"KB Display","KB Text","Malgun Gothic","Segoe UI",sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--font-text)}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent-color);outline-offset:2px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.btn{min-height:28px;padding:2px 10px;font-size:14px;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r);cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--panel2);border-color:var(--fg)}
+.btn[aria-pressed=true]{background:var(--panel2);border-color:var(--fg);font-weight:700;box-shadow:inset 0 -2px 0 var(--fg)}
+.ro{display:inline-flex;align-items:center;height:22px;padding:0 6px;font-size:13px;color:var(--muted);border:1px solid var(--muted);border-radius:var(--r);white-space:nowrap}
+
+/* 시안 전용 띠 */
+.proto{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:6px;padding:8px 16px;background:#fff7d6;border-bottom:2px solid var(--line-strong)}
+.proto .row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.proto b{font:700 15px var(--font-display)}
+.proto .lab{font-size:14px;color:var(--muted);min-width:7.5em}
+.proto .grp{display:inline-flex;flex-wrap:wrap;gap:4px}
+.proto .tagx{margin-left:auto;font-size:13px;color:var(--muted);border:1px dashed var(--muted);border-radius:var(--r);padding:0 6px;line-height:20px}
+
+/* 앱 틀 */
+.frame{max-width:1280px;margin:0 auto;background:var(--bg)}
+.hdr{min-height:40px;display:flex;align-items:center;gap:12px;padding:4px 16px;background:var(--bk-kb-edge);color:var(--panel)}
+.hdr .app{font:700 16px var(--font-display)}
+.tools{margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.hb{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:2px 10px;font-size:14px;background:transparent;color:var(--panel);border:1px solid var(--panel2);border-radius:var(--r);cursor:pointer;white-space:nowrap}
+.hb:hover{background:var(--fg)}
+.hb:focus-visible{outline:2px solid var(--panel);outline-offset:2px}
+.hb .n{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:18px;padding:0 5px;font:700 13px var(--mono);background:var(--red);color:var(--panel);border-radius:9px}
+.hb.plain{border-color:transparent}
+.hb.plain:hover{border-color:var(--panel2)}
+.tools .who{font-size:14px;margin:0 4px}
+/* 단추 자리: 안 A = 일정표가 결재함 왼쪽, 안 B = 쪽지함 오른쪽 */
+.tools [data-b=cal]{order:1}.tools [data-b=appr]{order:2}.tools [data-b=msg]{order:3}.tools .who{order:4}.tools [data-b=out]{order:5}.tools [data-b=set]{order:6}
+.tools[data-lay=B] [data-b=cal]{order:3}.tools[data-lay=B] [data-b=appr]{order:1}.tools[data-lay=B] [data-b=msg]{order:2}
+.layout{display:grid;grid-template-columns:200px minmax(0,1fr);min-height:420px}
+.side{padding:10px 8px 16px;background:var(--panel2);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
+.nav-cat{display:block;padding:9px 10px;font:700 16px var(--font-text);color:var(--fg)}
+.nav-cat.on{color:var(--accent-color)}
+.nav-item{display:block;padding:7px 10px 7px 18px;font-size:16px;color:color-mix(in srgb,var(--fg) 70%,var(--muted))}
+.nav-item.cur{background:var(--panel);box-shadow:inset 3px 0 0 var(--accent-color);color:var(--fg);font-weight:700;border-radius:var(--r)}
+.main{min-width:0;padding:16px;display:flex;flex-direction:column;gap:12px}
+.head{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+.head h2{margin:0;font:700 20px var(--font-display);letter-spacing:-.01em}
+.head .head-r{margin-left:auto;display:flex;gap:6px}
+.desc{margin:0;font-size:14px;color:var(--muted)}
+.pane{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);overflow:hidden}
+.mx{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px}
+.mx th,.mx td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:center}
+.mx thead th{background:var(--panel2);border-bottom:1px solid var(--line-strong);font-weight:700}
+.mx tbody tr:last-child td{border-bottom:0}
+.hint{margin:0;padding:6px 14px 8px;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}
+
+/* 일정표 창 */
+dialog.dlg{padding:0;border:1px solid var(--line-strong);border-radius:var(--r-lg);width:min(960px,calc(100vw - 32px));max-height:calc(100vh - 32px);color:var(--fg);background:var(--panel)}
+dialog.dlg[open]{display:flex;flex-direction:column}
+dialog.dlg::backdrop{background:color-mix(in srgb,var(--fg) 45%,transparent)}
+.ph{min-height:44px;display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:6px 14px;background:var(--ld-head);border-bottom:1px solid var(--line)}
+.ph h3{margin:0 8px 0 0;font:700 16px var(--font-display);letter-spacing:-.01em}
+.ph .sp{margin-left:auto}
+.scope{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;padding:8px 14px;border-bottom:1px solid var(--line);font-size:14px}
+.scope b{font-weight:700}
+.scope .seg{display:inline-flex;gap:4px;margin-left:auto}
+.dbody{overflow:auto;min-height:0}
+.cal{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px}
+.cal th{height:32px;background:var(--panel2);border-bottom:1px solid var(--line-strong);font-weight:700;text-align:center}
+.cal td{vertical-align:top;height:84px;padding:4px 4px 6px;border:1px solid var(--line);min-width:0}
+.cal tr td:first-child{border-left:0}.cal tr td:last-child{border-right:0}
+.cal td.out{background:var(--panel2)}
+.cal td.out .day,.cal td.past .day{color:var(--muted)}
+.cal td.today{box-shadow:inset 0 4px 0 var(--fg)}
+.day{display:flex;align-items:baseline;gap:6px;padding:0 2px;font:400 14px/20px var(--mono)}
+.day .tag{font:700 13px var(--font-text)}
+.cal ul{list-style:none;margin:0;padding:0}
+.ev{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:5px;width:100%;margin-top:3px;padding:1px 4px;min-height:24px;border:1px solid transparent;border-radius:var(--r);cursor:pointer;line-height:20px;font-size:13px}
+.ev .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ev .t b{font-weight:700}
+.ev:hover{border-color:var(--line-strong);background:var(--panel)}
+.ev:focus-visible{outline:2px solid var(--accent-color);outline-offset:0}
+.ev.due{border:1px dashed var(--line-strong)}
+.ev.done{color:var(--muted);background:var(--panel2)}
+.ev.sel{border-color:var(--fg);background:var(--panel2);box-shadow:inset 0 -2px 0 var(--fg)}
+.ev.more{font-weight:700;color:var(--muted);padding-left:6px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--fg);flex:none}
+.dot.due{background:transparent;border:1.5px dashed var(--fg);width:10px;height:10px}
+.ev.done .dot{background:var(--line)}
+.ev.done .dot.due{background:transparent;border-color:var(--line)}
+.sumbox{padding:10px 14px;border-top:1px solid var(--line-strong);background:var(--panel2)}
+.sumbox h4{margin:0 0 6px;font:700 14px var(--font-display)}
+.sumbox dl{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);gap:4px 12px;margin:0;font-size:14px}
+.sumbox dt{color:var(--muted)}
+.sumbox dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.mi{display:inline-flex;align-items:center;height:22px;padding:0 6px;font-size:14px;color:var(--muted);border:1px dashed var(--muted);border-radius:var(--r)}
+.empty{margin:0;font-size:14px;color:var(--muted)}
+.dnote{margin:0;padding:6px 14px;font-size:14px;color:var(--muted);background:var(--panel2);border-top:1px solid var(--line)}
+.dfoot{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;padding:8px 14px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
+.dfoot span{display:inline-flex;align-items:center;gap:4px}
+
+/* 고를 것 */
+.assume{max-width:1280px;margin:16px auto 40px;padding:12px 16px;background:var(--panel);border:1px dashed var(--line-strong);border-radius:var(--r-lg)}
+.assume h2{margin:0 0 6px;font:700 16px var(--font-display)}
+.assume ol{margin:0;padding-left:22px;font-size:14px}
+.assume li+li{margin-top:6px}
+.assume p{margin:0 0 8px;font-size:14px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<div class="proto" role="region" aria-label="시안 전용 띠">
+ <div class="row"><b>시안 — 머리 띠 [일정표] 단추와 월 달력 창</b><span class="tagx">시안 전용 띠 — 실제 화면에는 없음</span></div>
+ <div class="row"><span class="lab">단추 자리</span><span class="grp" role="group" aria-label="단추 자리 안 바꿔 보기">
+  <button type="button" class="btn" data-lay="A" aria-pressed="true">안 A · 결재함 왼쪽</button>
+  <button type="button" class="btn" data-lay="B" aria-pressed="false">안 B · 쪽지함 오른쪽</button></span></div>
+ <div class="row"><span class="lab">보는 사람</span><span class="grp" role="group" aria-label="보는 사람 바꿔 보기" id="roleGrp"></span></div>
+ <div class="row"><span class="lab">'기관별 일정' 단추</span><span class="grp" role="group" aria-label="기관별 일정 단추 바꿔 보기">
+  <button type="button" class="btn" data-old="1" aria-pressed="true">지금 · [일정표 보기] 있음</button>
+  <button type="button" class="btn" data-old="0" aria-pressed="false">통합 · 머리 띠로만</button></span></div>
+</div>
+
+<div class="frame">
+ <header class="hdr">
+  <span class="app">기관영업지원 시스템</span>
+  <div class="tools" id="tools" data-lay="A">
+   <button type="button" class="hb" data-b="cal" id="calBtn" aria-haspopup="dialog">일정표</button>
+   <button type="button" class="hb" data-b="appr" id="apprBtn">결재함 <span class="n" aria-label="처리할 결재 3건">3</span></button>
+   <button type="button" class="hb" data-b="msg">쪽지함 <span class="n" aria-label="안 읽은 쪽지 2건">2</span></button>
+   <span class="who" id="who"></span>
+   <button type="button" class="hb plain" data-b="out">로그아웃</button>
+   <button type="button" class="hb plain" data-b="set">설정</button>
+  </div>
+ </header>
+ <div class="layout">
+  <nav class="side" aria-label="업무 메뉴">
+   <span class="nav-cat">기관 입찰 현황</span>
+   <span class="nav-cat on">영업추진 준비</span>
+   <span class="nav-item cur">기관별 일정</span>
+   <span class="nav-item">행사표</span>
+   <span class="nav-cat">제안서 작성·관리</span>
+   <span class="nav-cat">공통 도구</span>
+  </nav>
+  <main class="main">
+   <div class="head"><h2>기관별 일정</h2><span class="ro">보기만</span>
+    <div class="head-r"><button type="button" class="btn" id="oldBtn" aria-haspopup="dialog">일정표 보기</button><button type="button" class="btn">행사표 확인</button></div></div>
+   <p class="desc">(시안: 임원 화면 '기관별 일정'의 일부입니다. 머리 띠 [일정표]를 눌러 보세요.)</p>
+   <section class="pane"><table class="mx"><caption class="sr-only">기관별 일정 일부</caption>
+    <thead><tr><th scope="col">기관</th><th scope="col">단계</th><th scope="col">다음 주요 일정</th></tr></thead>
+    <tbody><tr><td>영천시청</td><td>10 제출서류</td><td>12-08 (화) 금리 승인</td></tr>
+    <tr><td>공주시청</td><td>6 출연금심의위원회</td><td>12-10 (목) 출연금심의위원회</td></tr></tbody></table>
+    <p class="hint">시안에서는 표를 두 줄만 보입니다. 단추를 누르면 화면 이동 없이 달력 창만 열립니다.</p></section>
+  </main>
+ </div>
+</div>
+
+<section class="assume" aria-labelledby="as-h">
+ <h2 id="as-h">고를 것</h2>
+ <p>위쪽 노란 띠에서 안을 바꿔 가며 눌러 보시고 두 가지를 골라 주세요. 일정은 모두 가상 자료입니다.</p>
+ <ol>
+  <li><b>단추 자리</b> — 안 A는 [일정표]가 결재함 왼쪽, 안 B는 쪽지함 오른쪽입니다. 숫자 배지(처리할 일)가 있는 단추 둘이 붙어 있고 숫자 없는 [일정표]가 한쪽 끝에 놓이는 안 A는 찾기 쉽고, 안 B는 '결재함·쪽지함' 묶음을 그대로 두고 맨 뒤에 덧붙입니다. 결재함이 없는 역할(영업팀원·디자이너)은 어느 안이든 [일정표][쪽지함]만 남습니다. 권장: 안 A.</li>
+  <li><b>'기관별 일정'의 [일정표 보기] 단추</b>를 없애고 머리 띠로 통합할지 — 지금은 같은 달력이 두 군데에서 열려 헷갈릴 수 있습니다. 통합하면 달력 입구는 머리 띠 하나이고 어느 화면에서나 열립니다(2주 팝업의 [일정표 보기]도 같은 창을 엽니다). 권장: 통합.</li>
+ </ol>
+</section>
+
+<dialog class="dlg" id="dlg" aria-labelledby="dlg-h"></dialog>
+
+<script>
+(function(){
+var TODAY=new Date(2026,11,7),WD=['일','월','화','수','목','금','토'];
+var KNAME={price:'가격결정위원회',fund:'출연금심의위원회',rate:'금리 승인',board:'이사회',pt:'제안 발표',sign:'협약식',due:'제출 마감'};
+// 기관(가상). dept=소속 부서, team=담당 팀
+var ORG={
+ yc:{nm:'영천시청',dept:'jj',team:'jt1'},
+ gj:{nm:'공주시청',dept:'jj',team:'jt2'},
+ db:{nm:'도봉구청',dept:'jj',team:'jt1'},
+ sp:{nm:'사립학교교직원연금공단',dept:'gg',team:'gt'},
+ nw:{nm:'노원구청',dept:'it',team:'it'}};
+// asg = 제안서 담당으로 배정된 건(전산·디자이너). t/pl null = 미기입
+var EV=[
+ {id:1,d:'2026-12-02',k:'sign',o:'db',t:'11:00',pl:'도봉구청 대회의실'},
+ {id:2,d:'2026-12-03',k:'price',o:'yc',t:'16:00',pl:'본점 18층 회의실'},
+ {id:3,d:'2026-12-08',k:'rate',o:'yc',t:'10:00',pl:'본점 12층 회의실'},
+ {id:4,d:'2026-12-08',k:'due',o:'yc',asg:1},
+ {id:5,d:'2026-12-09',k:'pt',o:'sp',t:'14:00',pl:'공단 본관 3층',asg:1},
+ {id:6,d:'2026-12-10',k:'board',o:'db',t:null,pl:null},
+ {id:7,d:'2026-12-10',k:'fund',o:'gj',t:'10:00',pl:null},
+ {id:8,d:'2026-12-10',k:'pt',o:'nw',t:'15:00',pl:'노원구청 3층 소회의실'},
+ {id:9,d:'2026-12-10',k:'due',o:'db',asg:1},
+ {id:10,d:'2026-12-15',k:'board',o:'yc',t:'09:30',pl:'본점 이사회실'},
+ {id:11,d:'2026-12-16',k:'pt',o:'gj',t:'14:00',pl:'공주시청 3층 소회의실',asg:1},
+ {id:12,d:'2026-12-18',k:'price',o:'sp',t:'11:00',pl:'본점 18층 회의실'},
+ {id:13,d:'2027-01-06',k:'board',o:'nw',t:'09:30',pl:'본점 이사회실'},
+ {id:14,d:'2027-01-14',k:'sign',o:'yc',t:null,pl:null}];
+var ROLES={
+ team:{lb:'영업팀원',me:'지자체1팀 김영희',appr:0,tog:1,
+  scope:function(v){return v==='mine'?'내가 담당인 목표 건(영천시청)':'지자체영업부 지자체1팀 전체(영천시청·도봉구청)';},
+  f:function(e,v){return v==='mine'?e.o==='yc':ORG[e.o].team==='jt1';}},
+ lead:{lb:'영업팀장',me:'지자체1팀 이팀장',appr:1,scope:function(){return '지자체1팀 전체(영천시청·도봉구청)';},f:function(e){return ORG[e.o].team==='jt1';}},
+ dept:{lb:'영업부장',me:'지자체영업부 박부장',appr:1,scope:function(){return '지자체영업부(지자체1팀·2팀)';},f:function(e){return ORG[e.o].dept==='jj';}},
+ hq:{lb:'본부장',me:'기관영업본부 이본부장',appr:1,scope:function(){return '기관영업부·기관IT개발부';},f:function(){return true;}},
+ ceo:{lb:'대표',me:'기관영업그룹 김대표',appr:1,scope:function(){return '기관영업그룹 전체';},f:function(){return true;}},
+ dev:{lb:'전산',me:'개발부서 최전산',appr:1,note:1,scope:function(){return '배정된 건의 제안 발표·제출 마감';},f:function(e){return !!e.asg;}},
+ des:{lb:'디자이너',me:'개발부서 한디자인',appr:0,note:1,scope:function(){return '배정된 건의 제안 발표·제출 마감';},f:function(e){return !!e.asg;}},
+ fin:{lb:'재무',me:'재무부서 정재무',appr:1,scope:function(){return '가격결정위원회·이사회만(전체 기관)';},f:function(e){return e.k==='price'||e.k==='board';}},
+ adm:{lb:'관리자',me:'관리자',appr:1,ro:1,scope:function(){return '전체 행사(보기만)';},f:function(){return true;}}};
+var ORDER=['team','lead','dept','hq','ceo','dev','des','fin','adm'];
+var ST={lay:'A',role:'team',view:'mine',y:2026,m:11,sel:null,open:{}};
+var $=function(i){return document.getElementById(i);},dlg=$('dlg'),opener=null;
+function P(s){var a=s.split('-');return new Date(+a[0],a[1]-1,+a[2]);}
+function key(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function md(d){return String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function items(){var r=ROLES[ST.role];return EV.filter(function(e){return r.f(e,ST.view);});}
+
+function chip(e){
+ var d=P(e.d),done=d<TODAY,due=e.k==='due',o=ORG[e.o];
+ return '<li><button type="button" class="ev'+(due?' due':'')+(done?' done':'')+(ST.sel===e.id?' sel':'')+'" data-e="'+e.id+'" title="'+esc(o.nm+' '+KNAME[e.k])+'" aria-label="'+esc(o.nm+' '+KNAME[e.k]+(done?', 지남':'')+', 요약 보기')+'"><span class="dot'+(due?' due':'')+'" aria-hidden="true"></span><span class="t" aria-hidden="true"><b>'+KNAME[e.k]+'</b> '+esc(o.nm)+'</span></button></li>';}
+function grid(){
+ var all=items(),f=new Date(ST.y,ST.m,1),days=new Date(ST.y,ST.m+1,0).getDate(),weeks=Math.ceil((f.getDay()+days)/7);
+ var d=new Date(f);d.setDate(1-f.getDay());
+ var h='<table class="cal"><caption class="sr-only">'+ST.y+'년 '+(ST.m+1)+'월 일정표</caption><thead><tr>'+WD.map(function(w){return '<th scope="col" abbr="'+w+'요일">'+w+'</th>';}).join('')+'</tr></thead><tbody>';
+ for(var w=0;w<weeks;w++){h+='<tr>';
+  for(var i=0;i<7;i++){
+   var k=key(d),out=d.getMonth()!==ST.m,isT=k===key(TODAY),past=d<TODAY&&!isT;
+   var list=all.filter(function(e){return e.d===k;}).sort(function(a,b){return (a.t||'99')<(b.t||'99')?-1:1;});
+   var exp=!!ST.open[k],show=(list.length>2&&!exp)?list.slice(0,2):list;
+   h+='<td class="'+(out?'out ':'')+(isT?'today ':'')+(past?'past':'')+'"'+(isT?' aria-current="date"':'')+'><div class="day"><span class="sr-only">'+(d.getMonth()+1)+'월 '+d.getDate()+'일 '+WD[d.getDay()]+'요일'+(isT?', 오늘':'')+(list.length?', 일정 '+list.length+'건':'')+'</span><span aria-hidden="true">'+(out?(d.getMonth()+1)+'/':'')+d.getDate()+'</span>'+(isT?'<span class="tag" aria-hidden="true">오늘</span>':'')+'</div>';
+   if(list.length){h+='<ul>'+show.map(chip).join('');
+    if(list.length>2)h+='<li><button type="button" class="ev more" data-more="'+k+'" aria-expanded="'+exp+'">'+(exp?'접기':'+'+(list.length-2)+'건')+'</button></li>';
+    h+='</ul>';}
+   h+='</td>';d.setDate(d.getDate()+1);}
+  h+='</tr>';}
+ return h+'</tbody></table>';}
+function sumbox(){
+ var e=EV.filter(function(x){return x.id===ST.sel;})[0];
+ if(!e||items().indexOf(e)<0)return '<p class="empty">일정을 누르면 여기에 요약이 보입니다.</p>';
+ var d=P(e.d),due=e.k==='due',mi='<span class="mi">미기입</span>';
+ return '<h4>'+esc(ORG[e.o].nm)+' · '+KNAME[e.k]+'</h4><dl><dt>기관</dt><dd>'+esc(ORG[e.o].nm)+'</dd><dt>행사</dt><dd>'+KNAME[e.k]+'</dd>'
+  +'<dt>날짜</dt><dd>'+d.getFullYear()+'-'+md(d)+' ('+WD[d.getDay()]+')</dd><dt>시간</dt><dd>'+(due?'–':(e.t||mi))+'</dd>'
+  +'<dt>장소</dt><dd>'+(due?'–':(e.pl?esc(e.pl):mi))+'</dd></dl>';}
+function render(focusSel){
+ var r=ROLES[ST.role],n=items().filter(function(e){return P(e.d).getFullYear()===ST.y&&P(e.d).getMonth()===ST.m;}).length;
+ dlg.innerHTML='<div class="ph"><h3 id="dlg-h">일정표 · '+ST.y+'년 '+(ST.m+1)+'월</h3>'
+  +'<button class="btn" type="button" data-nav="-1">이전 달</button><button class="btn" type="button" data-nav="0">이번 달</button><button class="btn" type="button" data-nav="1">다음 달</button>'
+  +(r.ro?'<span class="ro">보기만</span>':'')+'<button class="btn sp" type="button" data-close>닫기</button></div>'
+  +'<div class="scope"><span>보는 범위: <b>'+esc(r.scope(ST.view))+'</b></span><span>이 달 일정 '+n+'건</span>'
+  +(r.tog?'<span class="seg" role="group" aria-label="일정 범위"><button type="button" class="btn" data-view="mine" aria-pressed="'+(ST.view==='mine')+'">내 담당</button><button type="button" class="btn" data-view="team" aria-pressed="'+(ST.view==='team')+'">팀 일정</button></span>':'')+'</div>'
+  +'<div class="dbody">'+grid()+'<div class="sumbox" aria-live="polite">'+sumbox()+'</div></div>'
+  +(r.note?'<p class="dnote">배정된 건의 제안 발표·제출 마감만 보입니다.</p>':'')
+  +'<div class="dfoot"><span><span class="dot" aria-hidden="true"></span>회의·행사</span><span><span class="dot due" aria-hidden="true"></span>제출 마감</span><span>회색 = 지난 일정</span><span>일정을 누르면 위 요약 칸에 자세히 보입니다.</span></div>';}
+function refocus(sel){var b=dlg.querySelector(sel);if(b)b.focus();}
+function openCal(from){opener=from;render();dlg.showModal();}
+
+dlg.addEventListener('click',function(ev){
+ if(ev.target===dlg){dlg.close();return;}
+ var b=ev.target.closest('button');if(!b)return;
+ if(b.hasAttribute('data-close')){dlg.close();return;}
+ if(b.dataset.nav!==undefined){var v=+b.dataset.nav;
+  if(v===0){ST.y=TODAY.getFullYear();ST.m=TODAY.getMonth();}else{ST.m+=v;if(ST.m<0){ST.m=11;ST.y--;}if(ST.m>11){ST.m=0;ST.y++;}}
+  render();refocus('[data-nav="'+b.dataset.nav+'"]');return;}
+ if(b.dataset.view){ST.view=b.dataset.view;ST.sel=null;render();refocus('[data-view="'+b.dataset.view+'"]');return;}
+ if(b.dataset.more){var k=b.dataset.more;ST.open[k]=!ST.open[k];render();refocus('[data-more="'+k+'"]');return;}
+ if(b.dataset.e){ST.sel=+b.dataset.e;render();refocus('[data-e="'+ST.sel+'"]');}});
+dlg.addEventListener('close',function(){if(opener&&document.contains(opener))opener.focus();});
+
+$('calBtn').addEventListener('click',function(){openCal($('calBtn'));});
+$('oldBtn').addEventListener('click',function(){openCal($('oldBtn'));});
+
+function paint(){
+ var r=ROLES[ST.role];
+ $('tools').setAttribute('data-lay',ST.lay);
+ $('apprBtn').hidden=!r.appr;
+ $('who').textContent=r.me;
+ Array.prototype.forEach.call(document.querySelectorAll('[data-lay]:not(#tools)'),function(b){b.setAttribute('aria-pressed',String(b.dataset.lay===ST.lay));});
+ Array.prototype.forEach.call(document.querySelectorAll('[data-role]'),function(b){b.setAttribute('aria-pressed',String(b.dataset.role===ST.role));});}
+$('roleGrp').innerHTML=ORDER.map(function(k){return '<button type="button" class="btn" data-role="'+k+'" aria-pressed="false">'+ROLES[k].lb+'</button>';}).join('');
+document.addEventListener('click',function(ev){
+ if(ev.target.closest('dialog'))return;
+ var l=ev.target.closest('[data-lay]:not(#tools)');if(l){ST.lay=l.dataset.lay;paint();return;}
+ var r=ev.target.closest('[data-role]');if(r){ST.role=r.dataset.role;ST.view='mine';ST.sel=null;ST.open={};paint();return;}
+ var o=ev.target.closest('[data-old]');if(o){var on=o.dataset.old==='1';$('oldBtn').hidden=!on;
+  Array.prototype.forEach.call(document.querySelectorAll('[data-old]'),function(b){b.setAttribute('aria-pressed',String(b===o));});}});
+paint();
+})();
+</script>
+</body>
+</html>
