@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — 제안서 작성 구간 4단계</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+h2.day{font-size:20px;margin:24px 0 8px;border-bottom:2px solid var(--acc);padding-bottom:4px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+code{background:#f0efeb;padding:0 4px;border-radius:2px}
+</style></head><body>
+<header><h1>제안서 작성 구간 4단계 시험 안내</h1><p>a4 · 화면 829e3cad·5582a92a · 서버 399d2dec·f60dbe25 · 계정: 김영업 3918264 · 이영업(팀장) 5047192 · 마스터 8203417</p></header>
+<main>
+<div class="how"><span class="tag t-f">Ctrl+F5</span> 화면만 · <span class="tag t-r">재기동</span> 서버 바뀜(main이 8080 재기동 뒤) · <span class="tag t-n">시험 없음</span><br>
+이 안내는 서버가 함께 바뀌어 <b>8080 재기동 뒤</b>에 보실 수 있습니다. 화면 시험(자동)은 통과했지만 실제 브라우저에서는 아직 확인하지 못했습니다. 모양이 시안(<code>docs/design/2026-12-07_제안서작성_4단계_시안.html</code>)과 다르면 알려 주세요.</div>
+
+<div class="c"><h2>제안서 작성 구간이 6단계에서 4단계로 바뀜</h2><div class="meta"><span class="tag t-r">재기동</span>829e3cad</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>김영업 → 제안 준비 현황 → 진행 중인 기관 클릭 → 구간 막대 [2 제안서 작성]</td><td>왼쪽 단계 목록을 본다</td><td>단계가 4개: 담당자 및 마감일정 / 제안서 및 제출서류 작성 / 제안서 품의 / 제안 발표. 구간 막대 숫자가 n/4</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 곳, 각 단계</td><td>단계를 하나씩 눌러 본문 맨 위를 본다</td><td>제목 바로 아래에 위원회·이사회 단계와 같은 '완료 조건' 체크 목록. 끝난 조건은 체크 + 초록. '완료/비대상' 단추는 어디에도 없음</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>제안 준비 현황 목록 표</td><td>표의 '제안서'·'발표자료' 등 옛 칸을 눌러 기관 상세로 들어간다</td><td>새 4단계 중 맞는 단계가 열림(오류 없이)</td><td class="chk"><input type="checkbox"></td></tr></table></div>
+
+<div class="c"><h2>1단계 담당자 및 마감일정</h2><div class="meta"><span class="tag t-r">재기동</span>829e3cad·5582a92a</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>김영업 → 기관 상세 → 2 제안서 작성 → 1단계</td><td>'제안서 담당자 배정' 상자를 본다</td><td>표 열이 소속 | 이름 | 업무 순. '결재자: 대상이 속한 팀의 팀장이 승인합니다…' 문구가 있음. 상자 맨 아래에 '제안서 제출 마감일' 날짜 칸과 [저장]</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 곳</td><td>마감일을 고르고 [저장]</td><td>저장되고, 위 체크 목록의 '제출 마감일'이 체크 + 초록으로 바뀜</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 곳</td><td>전산·디자이너 담당자가 1명 이상 배정되고 마감일도 있는 건을 본다</td><td>1단계가 완료(왼쪽 목록에 체크). 영업 담당자만 있고 전산·디자이너 배정이 없으면 완료가 아님</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 곳</td><td>화면 아래쪽을 본다</td><td>'제안 사전준비 구간에 아직 안 끝난 단계가 있습니다…' 안내가 없음. [제안서 작성하기] 단추는 건이 '작성 가능' 상태일 때만 보임(기존 건용 임시)</td><td class="chk"><input type="checkbox"></td></tr></table></div>
+
+<div class="c"><h2>2단계 제안서 및 제출서류 작성 — '제안서 확정본' 자동 연계</h2><div class="meta"><span class="tag t-r">재기동</span>829e3cad·f60dbe25</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>김영업 → 기관 상세 → 2 제안서 작성 → 2단계</td><td>'제안서 확정본' 묶음을 본다(디자이너 최종본이 아직 없는 건)</td><td>표 머리줄(파일 이름 | 결재 완료일 | 결재자)과 빈 줄 1개. 아래에 [내 작업함으로 가기] 단추. 올리기 단추는 없음</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 곳</td><td>[내 작업함으로 가기]를 누른다</td><td>작업함 화면으로 이동</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 곳(디자이너 작업이 영업팀장·영업부장 결재까지 끝난 건)</td><td>'제안서 확정본' 표를 본다</td><td>디자이너 최종본 파일 이름·결재 완료일·결재자 이름이 보이고 [내 작업함으로 가기]는 사라짐. 체크 목록의 '제안서 확정본'이 초록</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 곳</td><td>제출서류 목록에서 필수 서류를 모두 '준비'로 체크</td><td>확정본도 있으면 2단계 완료</td><td class="chk"><input type="checkbox"></td></tr></table></div>
+
+<div class="c"><h2>3단계 제안서 품의 · 4단계 제안 발표</h2><div class="meta"><span class="tag t-r">재기동</span>829e3cad·399d2dec</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>김영업 → 기관 상세 → 2 제안서 작성 → 3단계</td><td>본문을 본다</td><td>품의 자료 묶음만 있음. '기관 제출 기록'·'제안 준비 현황 표 칸'은 없음</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 곳</td><td>품의 자료 파일을 1개 올린다</td><td>목록에 보이고 3단계가 완료로 바뀜</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>이영업(팀장) → 같은 건 3단계</td><td>파일 올리기를 시도</td><td>올리기는 건 담당 영업만 가능(팀장은 열람만)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>김영업 → 4단계</td><td>본문을 본다</td><td>'발표 일시'·'발표 장소' 읽기 자리만 보임. <b>아직 입력할 수 없고 '확인할 수 없음'으로 나오는 것이 정상</b>(행사 일정 작업이 채울 예정)</td><td class="chk"><input type="checkbox"></td></tr></table></div>
+
+<div class="c"><h2>전산·디자이너 담당자와 열람 허가자가 보는 모습</h2><div class="meta"><span class="tag t-r">재기동</span>829e3cad·5582a92a</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>제안서 담당자로 배정된 전산팀원 또는 디자이너 → 그 건의 기관 상세 → 2 제안서 작성</td><td>구간 막대 아래를 본다</td><td>'ⓘ 제안서 작성은 작업함에서 진행해 주세요.' 안내와 [작업함으로 이동] 단추. 마감일 [저장]·파일 올리기·체크는 할 수 없음(읽기만)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>1구간 열람 허가만 받은 전산팀원 → 그 건의 기관 상세 → [2 제안서 작성]</td><td>구간을 눌러 본다</td><td>2구간 내용(배정 상자·확정본·제출서류·품의 자료)은 보이지 않고 '확인할 수 없습니다' 안내만 보임</td><td class="chk"><input type="checkbox"></td></tr></table></div>
+
+<div class="c"><h2>아직 안 된 것(알고 보시면 됩니다)</h2><div class="meta"><span class="tag t-n">시험 없음</span></div>
+<table><tr><th>항목</th><th colspan="3">상태</th></tr>
+<tr><td>사전준비 승인 시 작업 자동 생성</td><td colspan="3">서버 적용 중. 적용되면 영업부장이 사전준비를 승인하는 즉시 건이 '작성 중'이 되고 세 팀 작업이 작업함에 생깁니다. 그 전까지는 '작성 가능' 건에서 [제안서 작성하기]를 눌러야 작업이 생깁니다.</td></tr>
+<tr><td>4단계 발표 일시·장소 입력</td><td colspan="3">행사 일정 관리 작업(59 세션)에서 채웁니다.</td></tr>
+<tr><td>부장·대표 화면의 1·3단계</td><td colspan="3">담당자 수·품의 자료 수를 읽지 못해 '확인할 수 없음'으로 보일 수 있습니다(영업 담당 화면과 숫자가 다름). 별도 작업.</td></tr>
+<tr><td>제안 준비 현황 목록 표의 칸</td><td colspan="3">옛 칸(감시·재산상이익·제안서 제출 등)이 아직 그대로입니다. 세 칸 빼기와 발표자료·제출서류 자동 완료는 별도 작업.</td></tr>
+<tr><td>업무 칸 글자</td><td colspan="3">전산 담당의 업무 칸이 아직 'IT'로 보입니다.</td></tr></table></div>
+</main></body></html>
