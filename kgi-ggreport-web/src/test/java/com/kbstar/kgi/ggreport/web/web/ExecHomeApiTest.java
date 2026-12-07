@@ -1,0 +1,258 @@
+package com.kbstar.kgi.ggreport.web.web;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kbstar.kgi.ggreport.web.AppTest;
+import com.kbstar.kgi.ggreport.web.support.TestGoals;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.support.EncodedResource;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceUtils;
+import org.springframework.jdbc.datasource.init.ScriptUtils;
+import org.springframework.test.context.junit4.SpringRunner;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Transactional;
+
+import javax.sql.DataSource;
+import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.regex.Pattern;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+
+/**
+ * NEXT 147 커밋 ① — GET /exec-home/cases · /exec-home/events. 준비는 ProposalAssignApiTest 와 같다(L01 가상 시드, 조직 켬, 건 A 진행 중, 김영업 담당).
+ * 등장인물(모두 가상): 김대표 1290574(대표) · 백수아 1473958(본부장, 지정 D_INST_SALES·D_INST_IT) · 박영업 2674805(영업부장 D_INST_SALES) ·
+ * 정사업 3806152(영업부장 D_INST_BIZ) · 김영업 3918264(영업팀, 담당) · 강팀장 5047192(영업팀장).
+ * ⚠️ X-Emp-No 는 자기신고다 — 업무 규칙을 고정하는 시험이지 사칭 방지가 아니다.
+ */
+@RunWith(SpringRunner.class)
+@AppTest
+@Transactional
+public class ExecHomeApiTest {
+
+    private static final String CEO = "1290574";
+    private static final String EXEC_HEAD = "1473958";
+    private static final String HEAD = "2674805";
+    private static final String HEAD_OTHER = "3806152";
+    private static final String SALES = "3918264";
+    private static final String LEAD = "5047192";
+    private static final String INST = "nowon";
+    private static final Pattern EMP7 = Pattern.compile("(?<![0-9])[0-9]{7}(?![0-9])");
+
+    @Autowired private MockMvc mockMvc;
+    @Autowired private JdbcTemplate jdbc;
+    @Autowired private DataSource dataSource;
+    private final ObjectMapper om = new ObjectMapper();
+
+    private String bid;
+
+    @Before
+    public void 준비() throws Exception {
+        TestGoals.seedThisYear(jdbc, INST);
+        Connection c = DataSourceUtils.getConnection(dataSource);
+        try {
+            ScriptUtils.executeSqlScript(c, new EncodedResource(new ClassPathResource("db-local/oracle/L01_org_users.sql"), StandardCharsets.UTF_8));
+        } finally {
+            DataSourceUtils.releaseConnection(c, dataSource);
+        }
+        jdbc.update("UPDATE COMMON_CODE SET ENABLED = 1 WHERE CODE_GROUP = 'ORG_MODE' AND CODE = 'ENFORCE'");
+        flushCache();
+        MvcResult r = mockMvc.perform(post("/preps").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"institution_id\":\"" + INST + "\"}").header("X-Emp-No", SALES)).andReturn();
+        assertEquals(r.getResponse().getContentAsString(), 201, r.getResponse().getStatus());
+        bid = json(r).path("bid_case_id").asText();
+        jdbc.update("UPDATE BID_PREP SET STATE_CD = 'IN_PROGRESS' WHERE BID_CASE_ID = ?", bid);
+        jdbc.update("INSERT INTO BID_ASSIGN_CASE (BID_CASE_ID, GROUP_VER, CREATED_BY, CREATED_AT, UPDATED_BY, UPDATED_AT) VALUES (?, 1, ?, ?, ?, ?)",
+                bid, SALES, "2026-12-04T00:00:00+09:00", SALES, "2026-12-04T00:00:00+09:00");
+        jdbc.update("INSERT INTO BID_ASSIGNMENT (BID_CASE_ID, EMP_NO, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT) VALUES (?, ?, 1, ?, ?)",
+                bid, SALES, SALES, "2026-12-04T00:00:00+09:00");
+        flushCache();
+        assertEquals("준비: 건 부서가 확정자(김영업)의 부서여야 한다", "D_INST_SALES",
+                jdbc.queryForObject("SELECT DEPT_CD FROM BID_CASE_DEPT WHERE BID_CASE_ID = ?", String.class, bid));
+    }
+
+    // ── 도우미 ───────────────────────────────────────────────────────
+
+    private void flushCache() throws Exception {
+        mockMvc.perform(post("/bidcases").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"institution_id\":\"dobong\"}").header("X-User-Id", "dave")).andReturn();
+    }
+
+    private JsonNode json(MvcResult r) throws Exception {
+        return om.readTree(r.getResponse().getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    private MvcResult getAs(String path, String emp, String screen, String button) throws Exception {
+        return mockMvc.perform(get(path).header("X-Emp-No", emp).header("X-Screen-Id", screen).header("X-Button-Id", button)).andReturn();
+    }
+
+    private static JsonNode rowOf(JsonNode body, String bidCaseId, String eventCd) {
+        for (JsonNode n : body.path("rows")) {
+            if (bidCaseId.equals(n.path("bid_case_id").asText()) && (eventCd == null || eventCd.equals(n.path("event_cd").asText()))) {
+                return n;
+            }
+        }
+        return null;
+    }
+
+    private int count(String sql, Object... args) {
+        return jdbc.queryForObject(sql, Integer.class, args).intValue();
+    }
+
+    private static String today(int plus) {
+        return LocalDate.now(ZoneId.of("Asia/Seoul")).plusDays(plus).toString();
+    }
+
+    private void planPt(String date) throws Exception {
+        MvcResult r = mockMvc.perform(put("/bidcases/" + bid + "/prep/plan-dates/PT").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plan_date\":\"" + date + "\",\"base_rev\":0}").header("X-Emp-No", SALES)).andReturn();
+        assertEquals("준비: PT 계획일 저장 " + r.getResponse().getContentAsString(), 200, r.getResponse().getStatus());
+    }
+
+    /** 사번·7자리 숫자가 응답에 없는지 — 건 번호·기관 번호 값은 빼고 본다(security (c)). */
+    private static void assertNoEmpNo(String body) {
+        for (String e : new String[]{CEO, EXEC_HEAD, HEAD, HEAD_OTHER, SALES, LEAD}) {
+            assertFalse("응답에 사번이 실렸다", body.contains(e));
+        }
+        String s = body.replaceAll("\"(bid_case_id|institution_id)\":\"[^\"]*\"", "");
+        assertFalse("응답에 7자리 숫자가 있다", EMP7.matcher(s).find());
+    }
+
+    // ── 기관별 진행 ──────────────────────────────────────────────────
+
+    @Test
+    public void 대표는_전체_목표_건을_보고_사번_없이_no_store로_받으며_감사가_남는다() throws Exception {
+        MvcResult r = getAs("/exec-home/cases", CEO, "exec_home", "tab_open");
+        String body = r.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertEquals(body, 200, r.getResponse().getStatus());
+        assertEquals("no-store", r.getResponse().getHeader("Cache-Control"));
+        JsonNode b = json(r);
+        assertEquals("ALL", b.path("scope").path("kind").asText());
+        assertTrue(b.path("scope").path("all").asBoolean());
+        JsonNode row = rowOf(b, bid, null);
+        assertNotNull("대표에게 건이 보여야 한다", row);
+        assertEquals("ACTIVE", row.path("case_status").asText());
+        assertFalse(row.path("completed").asBoolean());
+        assertTrue(row.path("steps_applicable").asInt() > 0);
+        assertTrue(row.path("steps_done").asInt() >= 0);
+        assertNoEmpNo(body);
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD = 'EXEC_HOME_ROW' AND BID_CASE_ID = ? AND ACTOR_EMP_NO = ?", bid, CEO));
+        assertEquals("exec_home", jdbc.queryForObject("SELECT SCREEN_ID FROM BID_PREP_ACT WHERE ACTION_CD = 'EXEC_HOME_ROW' AND BID_CASE_ID = ?", String.class, bid));
+        assertEquals("tab_open", jdbc.queryForObject("SELECT BUTTON_ID FROM BID_PREP_ACT WHERE ACTION_CD = 'EXEC_HOME_ROW' AND BID_CASE_ID = ?", String.class, bid));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD = 'EXEC_HOME_ROW' AND BID_CASE_ID = ? AND UI_VALID = 1", bid));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD = 'EXEC_HOME_LIST' AND OUTCOME = 'OK' AND TASK_CD = 'SCOPE_ALL' AND ACTOR_EMP_NO = ?", CEO));
+    }
+
+    @Test
+    public void 부장은_자기_부서만_본부장은_지정_부서만_본다() throws Exception {
+        JsonNode head = json(getAs("/exec-home/cases", HEAD, "exec_home", "tab_open"));
+        assertEquals("DEPT", head.path("scope").path("kind").asText());
+        assertNotNull(rowOf(head, bid, null));
+        MvcResult other = getAs("/exec-home/cases", HEAD_OTHER, "exec_home", "tab_open");
+        assertEquals(200, other.getResponse().getStatus());
+        assertNull("다른 부서 부장에게는 안 보인다", rowOf(json(other), bid, null));
+        JsonNode exec = json(getAs("/exec-home/cases", EXEC_HEAD, "exec_home", "tab_open"));
+        assertEquals("MULTI", exec.path("scope").path("kind").asText());
+        assertTrue(exec.path("scope").path("dept_names").size() > 0);
+        assertNotNull(rowOf(exec, bid, null));
+    }
+
+    @Test
+    public void 영업_팀원과_팀장은_403이고_거부가_감사에_남는다() throws Exception {
+        assertEquals(403, getAs("/exec-home/cases", SALES, "exec_home", "tab_open").getResponse().getStatus());
+        assertEquals(403, getAs("/exec-home/cases", LEAD, "exec_home", "tab_open").getResponse().getStatus());
+        assertEquals(403, getAs("/exec-home/events", SALES, "exec_events", "events_open").getResponse().getStatus());
+        assertTrue(count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD = 'EXEC_HOME_LIST' AND OUTCOME = 'DENIED' AND ACTOR_EMP_NO = ?", SALES) >= 1);
+        assertTrue(count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD = 'EXEC_EVENTS_LIST' AND OUTCOME = 'DENIED' AND ACTOR_EMP_NO = ?", SALES) >= 1);
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD = 'EXEC_HOME_ROW' AND ACTOR_EMP_NO = ?", SALES));
+    }
+
+    @Test
+    public void 잠긴_영업부장과_대표가_아닌_임원은_403() throws Exception {
+        jdbc.update("UPDATE USERS SET STATUS = 'LOCKED' WHERE EMP_NO = ?", HEAD);
+        jdbc.update("UPDATE USERS SET POSITION_TITLE = '전무' WHERE EMP_NO = ?", CEO);
+        flushCache();
+        assertEquals(403, getAs("/exec-home/cases", HEAD, "exec_home", "tab_open").getResponse().getStatus());
+        assertEquals(403, getAs("/exec-home/cases", CEO, "exec_home", "tab_open").getResponse().getStatus());
+    }
+
+    @Test
+    public void 관심_건은_빠진다() throws Exception {
+        jdbc.update("UPDATE BID_PREP SET ORIGIN_CD = 'WATCH', ORIGIN_EMP_NO = ? WHERE BID_CASE_ID = ?", SALES, bid);
+        flushCache();
+        assertNull(rowOf(json(getAs("/exec-home/cases", CEO, "exec_home", "tab_open")), bid, null));
+        assertNull(rowOf(json(getAs("/exec-home/events", CEO, "exec_events", "events_open")), bid, null));
+    }
+
+    // ── 행사표 ─────────────────────────────────────────────────────
+
+    @Test
+    public void 행사표는_계획일을_보이고_참석은_모두_설정_안_됨이며_시각_장소는_비어_있다() throws Exception {
+        String d = today(10);
+        planPt(d);
+        MvcResult r = getAs("/exec-home/events", CEO, "exec_events", "events_open");
+        String body = r.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertEquals(body, 200, r.getResponse().getStatus());
+        assertEquals("no-store", r.getResponse().getHeader("Cache-Control"));
+        JsonNode pt = rowOf(json(r), bid, "PT");
+        assertNotNull(pt);
+        assertEquals(d, pt.path("plan_date").asText());
+        assertEquals("SCHEDULED", pt.path("event_status").asText());
+        assertTrue("대표도 자동 참석이 아니다 — ②에서 채움", pt.path("my_attend").isNull());
+        assertTrue(pt.path("ceo_attends").isMissingNode());
+        assertEquals("UNSET", pt.path("attend_ceo").asText());
+        assertEquals("UNSET", pt.path("attend_exec_head").asText());
+        assertEquals("UNSET", pt.path("attend_dept_head").asText());
+        assertTrue(pt.path("start_time").isNull());
+        assertTrue(pt.path("place").isNull());
+        assertEquals("UNSET", pt.path("attendees_state").asText());
+        assertEquals(0, pt.path("attendees").size());
+        assertNoEmpNo(body);
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD = 'EXEC_EVENTS_ROW' AND BID_CASE_ID = ? AND ACTOR_EMP_NO = ?", bid, CEO));
+        assertEquals("events_open", jdbc.queryForObject("SELECT BUTTON_ID FROM BID_PREP_ACT WHERE ACTION_CD = 'EXEC_EVENTS_ROW' AND BID_CASE_ID = ?", String.class, bid));
+
+        JsonNode headPt = rowOf(json(getAs("/exec-home/events", HEAD, "exec_events", "events_open")), bid, "PT");
+        assertNotNull(headPt);
+        assertTrue("부장의 내 참석도 ②에서 채운다", headPt.path("my_attend").isNull());
+        assertNull(rowOf(json(getAs("/exec-home/events", HEAD_OTHER, "exec_events", "events_open")), bid, "PT"));
+
+        JsonNode c = rowOf(json(getAs("/exec-home/cases", CEO, "exec_home", "tab_open")), bid, null);
+        assertEquals("PT", c.path("next_event").path("event_cd").asText());
+        assertEquals(d, c.path("next_event").path("date").asText());
+    }
+
+    @Test
+    public void 기간이_잘못되면_400이고_입력값을_되풀이하지_않으며_범위_밖은_빠진다() throws Exception {
+        planPt(today(10));
+        String[] bad = {"?from=2099-01-02&to=2099-01-01", "?from=2099-01-02", "?from=2026-02-30&to=2026-03-01",
+                "?from=2026-01-01&to=2027-01-03", "?from=abc&to=2099-01-01"};
+        for (String q : bad) {
+            MvcResult r = getAs("/exec-home/events" + q, CEO, "exec_events", "refresh");
+            String body = r.getResponse().getContentAsString(StandardCharsets.UTF_8);
+            assertEquals(q + " " + body, 400, r.getResponse().getStatus());
+            assertEquals("BAD_RANGE", json(r).path("detail").path("code").asText());
+            assertFalse(body.contains("2099-01-02"));
+            assertFalse(body.contains("abc"));
+        }
+        MvcResult out = getAs("/exec-home/events?from=" + today(20) + "&to=" + today(30), CEO, "exec_events", "refresh");
+        assertEquals(200, out.getResponse().getStatus());
+        assertNull(rowOf(json(out), bid, "PT"));
+        assertEquals(today(20), json(out).path("from").asText());
+    }
+}

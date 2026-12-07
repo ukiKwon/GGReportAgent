@@ -1,0 +1,402 @@
+package com.kbstar.kgi.ggreport.web.service;
+
+import com.kbstar.kgi.ggreport.web.domain.BidPrep;
+import com.kbstar.kgi.ggreport.web.domain.BidPrepTask;
+import com.kbstar.kgi.ggreport.web.domain.ExtCheck;
+import com.kbstar.kgi.ggreport.web.domain.OrgUnit;
+import com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck;
+import com.kbstar.kgi.ggreport.web.domain.PrepBoardRef;
+import com.kbstar.kgi.ggreport.web.domain.PrepPlanDate;
+import com.kbstar.kgi.ggreport.web.domain.SysUser;
+import com.kbstar.kgi.ggreport.web.mapper.ExtCheckMapper;
+import com.kbstar.kgi.ggreport.web.mapper.OrgUnitMapper;
+import com.kbstar.kgi.ggreport.web.mapper.PrepBoardMapper;
+import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
+import com.kbstar.kgi.ggreport.web.mapper.PrepPlanMapper;
+import com.kbstar.kgi.ggreport.web.support.Times;
+import com.kbstar.kgi.ggreport.web.web.ApiException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * NEXT 147 커밋 ① — 대표·본부장·영업부장 시작화면 읽기 2개(기관별 진행 / 행사표). <b>보기만</b>: 쓰기·쪽지 훑기 없음(security F9).
+ * 범위 = OrgScope.reach 그대로(대표 ALL · 영업부장 켜짐 자기 부서/꺼짐 전체 · 본부장 켜짐 지정 부서/꺼짐 없음 — 넓히지 않음) + 목표 건만(관심 제외) + 중단·확정 취소(CANCELLED) 제외.
+ * 진행 건은 대시보드와 같이 목표 건마다 1줄(PrepBoardService.list 337-345 와 같은 묶음).
+ * 진행률 = PrepSteps.states(칸·과제) 위에 위원회 2·금리 승인·이사회를 PrepStageService.stagesView 의 state 로 덮어쓴 값 — 기관 상세와 같은 판정(preptask.js:390).
+ * 응답에 사번·메모·장소 원문을 싣지 않는다(security (c)). 커밋 ①에는 시각·장소·참석자 자료가 없다(094 전) — null/UNSET.
+ * 참석은 직위별 세 값(대표·본부장·부장: 설정 안 됨/참석/불참) — ②에서 채움(사용자 12-07). ①은 모두 UNSET, my_attend 는 null.
+ * 건 수 상한 CASE_CAP(security F13) — 건마다 stagesView 를 부른다(N+1, 상한으로 묶음).
+ * ⚠️ 사번은 X-Emp-No 자기신고 — 범위 판정은 업무 규칙이지 사칭 방지가 아니다.
+ */
+@Service
+public class ExecHomeService {
+
+    public static final String ACT_CASES = "EXEC_HOME_LIST";
+    public static final String ACT_CASES_ROW = "EXEC_HOME_ROW";
+    public static final String ACT_EVENTS = "EXEC_EVENTS_LIST";
+    public static final String ACT_EVENTS_ROW = "EXEC_EVENTS_ROW";
+    static final int CASE_CAP = 100;
+    static final String DENY = "이 화면을 볼 권한이 없습니다.";
+    static final String BASIS_NOTICE = "notice", BASIS_EXPIRY = "expiry";
+
+    /** 응답 본문 + 감사할 건({건 번호, 상태}) + 요약 줄 TASK_CD(SCOPE_{kind}). */
+    public static final class Result {
+        public final Map<String, Object> body;
+        public final List<String[]> audited;
+        public final String scopeTag;
+
+        Result(Map<String, Object> body, List<String[]> audited, String scopeTag) {
+            this.body = body;
+            this.audited = audited;
+            this.scopeTag = scopeTag;
+        }
+
+        public int rowCount() {
+            Object r = body.get("rows");
+            return r instanceof List ? ((List<?>) r).size() : 0;
+        }
+    }
+
+    /** 건 하나의 판정 모음(두 API 공통). */
+    static final class Snap {
+        final BidPrep p;
+        final Map<String, String> states;
+        final String caseStatus;
+        final List<String> names;
+        final Map<String, String> marks;
+        final Map<String, String> dates = new HashMap<String, String>();
+        final Set<String> tbd = new HashSet<String>();
+        final Map<String, String> holds = new HashMap<String, String>();
+
+        Snap(BidPrep p, Map<String, String> states, String caseStatus, List<String> names, Map<String, String> marks) {
+            this.p = p;
+            this.states = states;
+            this.caseStatus = caseStatus;
+            this.names = names;
+            this.marks = marks;
+        }
+
+        /** 대상 아님(NA) 단계를 뺀 행사 날짜. */
+        Map<String, String> liveDates() {
+            Map<String, String> m = new HashMap<String, String>();
+            for (Map.Entry<String, String> e : dates.entrySet()) {
+                if (!PrepSteps.NA.equals(states.get(e.getKey()))) { m.put(e.getKey(), e.getValue()); }
+            }
+            return m;
+        }
+    }
+
+    private static final class Pick {
+        final List<BidPrep> cases;
+        final boolean truncated;
+        Pick(List<BidPrep> cases, boolean truncated) { this.cases = cases; this.truncated = truncated; }
+    }
+
+    private final PrepMapper preps;
+    private final PrepBoardMapper board;
+    private final PrepPlanMapper plans;
+    private final ExtCheckMapper extChecks;
+    private final OrgUnitMapper units;
+    private final PrepService prep;
+    private final PrepStageService stageSvc;
+    private final BidAssignmentService assignments;
+
+    public ExecHomeService(PrepMapper preps, PrepBoardMapper board, PrepPlanMapper plans, ExtCheckMapper extChecks,
+                           OrgUnitMapper units, PrepService prep, PrepStageService stageSvc, BidAssignmentService assignments) {
+        this.preps = preps;
+        this.board = board;
+        this.plans = plans;
+        this.extChecks = extChecks;
+        this.units = units;
+        this.prep = prep;
+        this.stageSvc = stageSvc;
+        this.assignments = assignments;
+    }
+
+    // ── 기관별 진행 ────────────────────────────────────────────────
+
+    @Transactional(readOnly = true)
+    public Result cases(SysUser me) {
+        requireViewer(me);
+        String today = Times.todayKst();
+        OrgScope.Reach reach = assignments.reach(me);
+        Map<String, Map<String, String>> marks = marksByCase();
+        Pick pick = pick(reach, marks);
+        List<Snap> snaps = snaps(pick.cases, marks);
+        Map<String, String> notice = noticeDeadlines();
+        List<Map<String, Object>> rows = new ArrayList<Map<String, Object>>();
+        List<String[]> audited = new ArrayList<String[]>();
+        for (Snap s : snaps) {
+            BidPrep p = s.p;
+            int[] g = PrepSteps.progress(s.states);
+            Map<String, Object> m = new LinkedHashMap<String, Object>();
+            m.put("bid_case_id", p.getBidCaseId());
+            m.put("institution_id", p.getInstitutionId());
+            m.put("institution_name", p.getInstitutionName());
+            m.put("bid_subject_name", BidSubjects.label(p));
+            m.put("assignee_names", s.names);
+            m.put("step_cd", PrepSteps.firstOpen(s.states));            // 처음 OPEN 단계(없으면 null)
+            m.put("steps_done", g[0]);
+            m.put("steps_applicable", g[2]);
+            m.put("pct", PrepSteps.pct(g[0], g[2]));
+            String[] nx = PrepStage5.ST_DROPPED.equals(s.caseStatus) ? null : EventSchedules.nextEvent(s.liveDates(), today);
+            Map<String, Object> next = null;
+            if (nx != null) {
+                next = new LinkedHashMap<String, Object>();
+                next.put("event_cd", nx[0]);
+                next.put("date", nx[1]);
+            }
+            m.put("next_event", next);
+            String n = notice.get(p.getInstitutionId());
+            String exp = p.getContractEnd() == null || p.getContractEnd().trim().isEmpty() ? null : p.getContractEnd().trim();
+            Map<String, Object> due = new LinkedHashMap<String, Object>();
+            due.put("date", n != null ? n : exp);
+            due.put("basis", n != null ? BASIS_NOTICE : exp != null ? BASIS_EXPIRY : null);
+            due.put("done", "DONE".equals(s.marks.get(PrepSteps.PROPOSAL_SUBMIT)));
+            m.put("submit_deadline", due);
+            m.put("case_status", s.caseStatus);
+            m.put("completed", EventSchedules.completed(s.caseStatus));
+            rows.add(m);
+            if (PrepBoardService.AUDIT_ROW_STATES.contains(p.getStateCd())) {
+                audited.add(new String[]{p.getBidCaseId(), p.getStateCd()});
+            }
+        }
+        Map<String, Object> out = new LinkedHashMap<String, Object>();
+        out.put("as_of", Times.nowIso());
+        out.put("today", today);
+        out.put("scope", scopeOf(reach));
+        out.put("truncated", pick.truncated);
+        out.put("rows", rows);
+        return new Result(out, audited, scopeTag(reach));
+    }
+
+    // ── 행사표 ─────────────────────────────────────────────────────
+
+    @Transactional(readOnly = true)
+    public Result events(SysUser me, String fromRaw, String toRaw) {
+        requireViewer(me);   // 403 이 400 보다 먼저
+        String today = Times.todayKst();
+        String[] range = EventSchedules.range(fromRaw, toRaw, today);
+        OrgScope.Reach reach = assignments.reach(me);
+        Map<String, Map<String, String>> marks = marksByCase();
+        Pick pick = pick(reach, marks);
+        List<Snap> snaps = snaps(pick.cases, marks);
+        List<Map<String, Object>> rows = new ArrayList<Map<String, Object>>();
+        List<String[]> audited = new ArrayList<String[]>();
+        Set<String> seen = new HashSet<String>();
+        for (Snap s : snaps) {
+            BidPrep p = s.p;
+            for (String ev : EventSchedules.EVENTS) {
+                if (PrepSteps.NA.equals(s.states.get(ev))) { continue; }   // 대상 아님 단계는 줄이 없다
+                String date = s.dates.get(ev);
+                boolean tbd = s.tbd.contains(ev);
+                if (date == null) {
+                    if (!EventSchedules.undatedVisible(ev, s.holds.get(ev), tbd)) { continue; }
+                } else if (date.compareTo(range[0]) < 0 || date.compareTo(range[1]) > 0) {
+                    continue;
+                }
+                String st = EventSchedules.eventStatus(date, tbd, today, s.caseStatus);
+                Map<String, Object> m = new LinkedHashMap<String, Object>();
+                m.put("bid_case_id", p.getBidCaseId());
+                m.put("institution_id", p.getInstitutionId());
+                m.put("institution_name", p.getInstitutionName());
+                m.put("assignee_names", s.names);
+                m.put("event_cd", ev);
+                m.put("plan_date", date);
+                m.put("tbd", tbd);
+                m.put("start_time", null);                                  // 094(커밋 ②) 전 — 미기입
+                m.put("place", null);
+                m.put("attendees_state", EventSchedules.ATTEND_UNSET);
+                m.put("attendees", Collections.<Map<String, Object>>emptyList());
+                // 참석은 직위별 세 값(설정 안 됨/참석/불참) — ②에서 채움(사용자 12-07). ①은 저장 자리가 없어 모두 UNSET.
+                m.put("attend_ceo", EventSchedules.ATTEND_UNSET);
+                m.put("attend_exec_head", EventSchedules.ATTEND_UNSET);
+                m.put("attend_dept_head", EventSchedules.ATTEND_UNSET);
+                m.put("my_attend", null);
+                m.put("event_status", st);
+                m.put("remind", null);
+                m.put("case_status", s.caseStatus);
+                rows.add(m);
+                if (seen.add(p.getBidCaseId()) && PrepBoardService.AUDIT_ROW_STATES.contains(p.getStateCd())) {
+                    audited.add(new String[]{p.getBidCaseId(), p.getStateCd()});
+                }
+            }
+        }
+        Collections.sort(rows, EVENT_ORDER);
+        Map<String, Object> out = new LinkedHashMap<String, Object>();
+        out.put("as_of", Times.nowIso());
+        out.put("today", today);
+        out.put("from", range[0]);
+        out.put("to", range[1]);
+        out.put("scope", scopeOf(reach));
+        out.put("truncated", pick.truncated);
+        out.put("rows", rows);
+        return new Result(out, audited, scopeTag(reach));
+    }
+
+    /** 날짜 오름차순(없음은 맨 뒤) → 기관 이름 → 행사 순서. 화면이 다시 정렬할 수 있다. */
+    static final Comparator<Map<String, Object>> EVENT_ORDER = new Comparator<Map<String, Object>>() {
+        @Override
+        public int compare(Map<String, Object> a, Map<String, Object> b) {
+            String da = (String) a.get("plan_date"), db = (String) b.get("plan_date");
+            if (da == null && db != null) { return 1; }
+            if (da != null && db == null) { return -1; }
+            if (da != null) {
+                int c = da.compareTo(db);
+                if (c != 0) { return c; }
+            }
+            int c = String.valueOf(a.get("institution_name")).compareTo(String.valueOf(b.get("institution_name")));
+            if (c != 0) { return c; }
+            return EventSchedules.EVENTS.indexOf(a.get("event_cd")) - EventSchedules.EVENTS.indexOf(b.get("event_cd"));
+        }
+    };
+
+    // ── 공통 ───────────────────────────────────────────────────────
+
+    private static void requireViewer(SysUser me) {
+        if (!EventSchedules.execViewer(me)) { throw new ApiException(403, DENY); }
+    }
+
+    private Map<String, Map<String, String>> marksByCase() {
+        Map<String, Map<String, String>> out = new HashMap<String, Map<String, String>>();
+        for (PrepBoardCheck c : board.selectCurrent()) {
+            Map<String, String> m = out.get(c.getBidCaseId());
+            if (m == null) { m = new HashMap<String, String>(); out.put(c.getBidCaseId(), m); }
+            m.put(c.getColCd(), c.getMarkCd());
+        }
+        return out;
+    }
+
+    /** 범위 안 목표 건(CANCELLED 제외, 진행 건은 목표 건마다 최근 1건). CASE_CAP 을 넘으면 잘라 truncated. */
+    private Pick pick(OrgScope.Reach reach, Map<String, Map<String, String>> marks) {
+        Map<String, String> caseDepts = reach.deptCds == null ? null : assignments.caseDepts();
+        Map<String, Integer> targetOf = PrepService.targetIndex(preps.selectLinkedTargets());
+        Set<String> activeKeys = new HashSet<String>();
+        List<BidPrep> out = new ArrayList<BidPrep>();
+        boolean truncated = false;
+        for (BidPrep p : preps.selectList()) {   // CONFIRMED_AT DESC, GOAL 만(PrepMapper.xml:27)
+            if (!WatchGate.isGoal(p) || PrepService.CANCELLED.equals(p.getStateCd())) { continue; }
+            Map<String, String> mk = marks.containsKey(p.getBidCaseId()) ? marks.get(p.getBidCaseId()) : Collections.<String, String>emptyMap();
+            if (!PrepStage5.isFinal(mk) && !activeKeys.add(PrepBoardService.rowKey(p, targetOf))) { continue; }
+            if (!assignments.inReach(p, reach, caseDepts)) { continue; }
+            if (out.size() >= CASE_CAP) { truncated = true; break; }
+            out.add(p);
+        }
+        return new Pick(out, truncated);
+    }
+
+    private List<Snap> snaps(List<BidPrep> cases, Map<String, Map<String, String>> marks) {
+        Set<String> ids = new HashSet<String>();
+        for (BidPrep p : cases) { ids.add(p.getBidCaseId()); }
+        Map<String, List<BidPrepTask>> tasks = new HashMap<String, List<BidPrepTask>>();
+        if (!ids.isEmpty()) {
+            for (BidPrepTask t : board.selectAllTasks()) {
+                if (!ids.contains(t.getBidCaseId())) { continue; }
+                List<BidPrepTask> l = tasks.get(t.getBidCaseId());
+                if (l == null) { l = new ArrayList<BidPrepTask>(); tasks.put(t.getBidCaseId(), l); }
+                l.add(t);
+            }
+        }
+        Map<String, List<String>> names = new HashMap<String, List<String>>();
+        Map<String, Map<String, PrepPlanDate>> planOf = new HashMap<String, Map<String, PrepPlanDate>>();
+        if (!ids.isEmpty()) {
+            for (PrepBoardRef a : board.selectActiveAssignees()) {
+                if (!ids.contains(a.getBidCaseId()) || a.getName() == null) { continue; }
+                List<String> l = names.get(a.getBidCaseId());
+                if (l == null) { l = new ArrayList<String>(); names.put(a.getBidCaseId(), l); }
+                l.add(a.getName());
+            }
+            for (PrepPlanDate d : plans.selectCurrentAll()) {
+                if (!ids.contains(d.getBidCaseId())) { continue; }
+                Map<String, PrepPlanDate> m = planOf.get(d.getBidCaseId());
+                if (m == null) { m = new HashMap<String, PrepPlanDate>(); planOf.put(d.getBidCaseId(), m); }
+                m.put(d.getStepCd(), d);
+            }
+        }
+        List<Snap> out = new ArrayList<Snap>();
+        for (BidPrep p : cases) {
+            String bid = p.getBidCaseId();
+            Map<String, String> mk = marks.containsKey(bid) ? marks.get(bid) : Collections.<String, String>emptyMap();
+            List<BidPrepTask> ts = tasks.containsKey(bid) ? tasks.get(bid) : Collections.<BidPrepTask>emptyList();
+            Map<String, String> tst = ts.isEmpty() ? Collections.<String, String>emptyMap() : prep.boardTaskStates(p, ts);
+            Map<String, PrepSteps.Task> tk = new HashMap<String, PrepSteps.Task>();
+            for (BidPrepTask t : ts) {
+                String st = tst.get(t.getTaskCd());
+                if (st != null) { tk.put(t.getTaskCd(), new PrepSteps.Task(t.getKindCd(), st)); }
+            }
+            Map<String, String> states = new LinkedHashMap<String, String>(PrepSteps.states(p.getStateCd(), mk, tk));
+            Snap s = new Snap(p, states, PrepStage5.status(p.getStateCd(), p.getOpenedAt(), mk),
+                    names.containsKey(bid) ? names.get(bid) : Collections.<String>emptyList(), mk);
+            Map<String, Object> sv = stageSvc.stagesView(bid, p.getStateCd(), p.getConfirmedAt(), false, false);   // 읽기만(상세와 같은 판정)
+            for (String step : EventSchedules.STAGE_EVENTS) {
+                Object o = sv.get(step);
+                if (!(o instanceof Map)) { continue; }
+                Map<?, ?> v = (Map<?, ?>) o;
+                Object st = v.get("state");
+                if (st instanceof String) { states.put(step, (String) st); }
+                Object h = v.get("hold_cd");
+                if (h instanceof String) { s.holds.put(step, (String) h); }
+                Object mt = v.get("meeting");   // 위원회·이사회만 — 대상 아님이면 date null(PrepMeetingDates.resolve)
+                if (mt instanceof Map) {
+                    Object d = ((Map<?, ?>) mt).get("date");
+                    String y = EventSchedules.ymd(d == null ? null : String.valueOf(d));
+                    if (y != null) { s.dates.put(step, y); }
+                    if (Boolean.TRUE.equals(((Map<?, ?>) mt).get("tbd"))) { s.tbd.add(step); }
+                }
+            }
+            Map<String, PrepPlanDate> pl = planOf.containsKey(bid) ? planOf.get(bid) : Collections.<String, PrepPlanDate>emptyMap();
+            for (String step : new String[]{PrepSteps.RATE_PRE, EventSchedules.PT, EventSchedules.CEREMONY}) {   // 금리 승인 = 목표일(TARGET), PT·협약식 = EVENT
+                PrepPlanDate d = pl.get(step);
+                String y = d == null ? null : EventSchedules.ymd(d.getPlanDate());
+                if (y != null) { s.dates.put(step, y); }
+            }
+            out.add(s);
+        }
+        return out;
+    }
+
+    private Map<String, Object> scopeOf(OrgScope.Reach r) {
+        Map<String, Object> m = new LinkedHashMap<String, Object>();
+        m.put("kind", r.kind.name());
+        m.put("all", r.deptCds == null);
+        List<String> deptNames = new ArrayList<String>();
+        if (r.deptCds != null && !r.deptCds.isEmpty()) {
+            for (OrgUnit u : units.selectEnabled()) {
+                if (r.deptCds.contains(u.getUnitCd())) { deptNames.add(u.getUnitName()); }
+            }
+        }
+        m.put("dept_names", deptNames);
+        return m;
+    }
+
+    static String scopeTag(OrgScope.Reach r) {
+        return "SCOPE_" + r.kind.name();   // 최대 11자(SCOPE_MULTI) — TASK_CD 20자 안
+    }
+
+    /** 기관 → 공고 제출 마감일(PrepBoardService.noticeDeadlines 와 같은 규칙 — 그 메서드가 private 이라 복제). 형식이 틀린 값은 버린다. */
+    private Map<String, String> noticeDeadlines() {
+        Map<String, String> m = new HashMap<String, String>();
+        for (ExtCheck c : extChecks.selectLatestNoticeDeadlines()) {
+            String d = c.getDeadlineAt() == null ? "" : c.getDeadlineAt().trim();
+            if (c.getInstitutionId() == null || d.isEmpty()) { continue; }
+            try {
+                m.put(c.getInstitutionId(), LocalDate.parse(d).toString());
+            } catch (DateTimeParseException e) {
+                // 형식 밖 — 버린다
+            }
+        }
+        return m;
+    }
+}

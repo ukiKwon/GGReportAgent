@@ -205,55 +205,71 @@ dialog.dlg::backdrop{background:color-mix(in srgb,var(--fg) 45%,transparent)}
 .assume li+li{margin-top:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 
+.nav-sub{padding:8px 10px 2px;font-size:13px;font-weight:700;color:var(--muted)}
+.range .first{margin-left:12px;font-size:13px;color:var(--muted)}
+
+.xl{border-style:dashed;opacity:.55;cursor:not-allowed;background:transparent}
+.xl:hover{background:transparent;border-color:var(--line-strong)}
+.dpv,.pk{position:relative}
+.tip{display:none;position:absolute;bottom:100%;left:50%;transform:translateX(-50%);z-index:5;white-space:nowrap;background:var(--fg);color:var(--panel);font:400 13px var(--font-text);padding:2px 8px;border-radius:var(--r);font-weight:400}
+.dpv:hover .tip,.dpv:focus .tip,.pk:hover .tip,.pk:focus .tip{display:block}
+.dpv:focus-visible{outline:2px solid var(--accent-color);outline-offset:2px;border-radius:var(--r-sm)}
+.mx thead th.grp{border-left:1px solid var(--line);border-right:1px solid var(--line)}
+.mx thead tr+tr th{font-weight:400;font-size:13px}
+.mx thead th.me{font-weight:700}
+.conf{margin:0 0 8px;padding:6px 10px;font-size:14px;background:var(--panel2);border:1px solid var(--line);border-radius:var(--r)}
+.dpick{display:flex;flex-direction:column;align-items:flex-start;gap:2px;font-size:13px;text-align:left;padding:4px}
+.dpick label{display:flex;gap:4px;align-items:center;white-space:nowrap}
+.dpick input{width:15px;height:15px;margin:0;accent-color:var(--fg)}
+.dpick .sep{border-top:1px solid var(--line);padding-top:3px;margin-top:2px}
+.dpbtn{display:flex;gap:4px;margin-top:4px}
+.ar .sep{border-left:1px solid var(--line);padding-left:16px}
+
 .note1{margin:0;padding:8px 14px;font-size:14px;background:var(--panel);border:1px solid var(--line-strong);border-left:4px solid var(--fg);border-radius:var(--r-lg)}
 .lockt{display:inline-flex;align-items:center;height:20px;margin-top:2px;padding:0 6px;font-size:13px;color:var(--muted);border:1px dashed var(--muted);border-radius:var(--r);white-space:nowrap}
 .mx td .who2{display:block;font-size:13px;color:var(--muted);line-height:18px}
-.linkb{all:unset;cursor:pointer;font-size:13px;color:var(--accent-color);text-decoration:underline;text-underline-offset:3px;border-radius:var(--r-sm)}
-.linkb:focus-visible{outline:2px solid var(--accent-color);outline-offset:2px}
 .mx tr.cancel td,.mx tr.cancel th{background:var(--panel2);color:var(--muted)}
 .mx tr.cancel .nm{text-decoration:line-through}
 .evtb tbody{border-top:1px solid var(--line)}
 .evtb tbody.past td{background:var(--panel2);color:var(--muted)}
 .evtb tbody.past .orgbtn{color:var(--fg);font-weight:400}
-.evtb td.pl{overflow:hidden}
+.evtb tbody tr[data-ev]{cursor:pointer}
+.evtb tbody tr[data-ev]:hover td{background:var(--panel2)}
+.evtb tbody tr[data-ev]:focus-visible{outline:2px solid var(--accent-color);outline-offset:-2px}
 .evtb .place{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .evtb .dsub{display:block;font:400 13px var(--mono);color:var(--muted)}
 .evtb .d{display:block;font:700 14px var(--mono)}
 .evtb .dw{font:400 13px var(--font-text);color:var(--muted)}
-.evtb .l1{display:block}
-.evtb .yes{font-weight:700}
-.evtb tr.editrow td,.evtb tr.histrow td{text-align:left;background:var(--panel2);padding:12px 14px;border-bottom:1px solid var(--line)}
-.evtb tr.editrow td{border-left:3px solid var(--fg)}
-.hist{width:100%;border-collapse:collapse;font-size:13px}
-.hist th,.hist td{padding:4px 8px;border-bottom:1px solid var(--line);text-align:center;background:var(--panel)}
-.hist thead th{background:var(--ld-head);font-weight:700}
-.ef .efh{font:700 15px var(--font-display);margin-bottom:8px}
-.ef .efh span{font:400 13px var(--font-text);color:var(--muted);margin-left:6px}
-.efg{display:flex;flex-wrap:wrap;gap:10px 20px;margin-bottom:10px}
+.evtb thead th.grp{border-left:1px solid var(--line);border-right:1px solid var(--line)}
+.evtb thead tr+tr th{font-weight:400;font-size:13px}
+.pk{all:unset;box-sizing:border-box;display:inline-block;min-width:44px;min-height:28px;padding:2px 6px;line-height:22px;text-align:center;cursor:pointer;border:1px solid transparent;border-radius:var(--r);position:relative}
+.pk:hover{border-color:var(--line-strong);background:var(--panel)}
+.pk:focus-visible{outline:2px solid var(--accent-color);outline-offset:1px}
+.pk.yes{font-weight:700}
+.pks{width:100%;min-height:28px;font:inherit;font-size:14px;padding:2px 2px;border:1px solid var(--line-strong);border-radius:var(--r);background:var(--panel);color:var(--fg)}
 .fld{display:flex;flex-direction:column;gap:2px;font-size:14px}
-.fld>label,.fld .lb{color:var(--muted);font-size:13px}
+.fld>label{color:var(--muted);font-size:13px}
 .fld .row{display:flex;align-items:center;gap:10px}
 .fld.wide{flex:1 1 320px}
-.ef input[type=text],.ef input[type=date],.ef input[type=time],.ef input[type=search],.ef textarea,.srch{min-height:30px;padding:3px 8px;font:inherit;font-size:14px;color:var(--fg);background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r)}
+.efg{display:flex;flex-wrap:wrap;gap:10px 20px;margin-bottom:10px}
+.ef input[type=text],.ef input[type=date],.ef input[type=time],.ef textarea,.srch{min-height:30px;padding:3px 8px;font:inherit;font-size:14px;color:var(--fg);background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r)}
 .ef textarea{width:100%;min-height:52px;resize:vertical}
 .ef input[type=text]{width:100%}
 .ef fieldset{margin:0 0 10px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel)}
 .ef legend{padding:0 6px;font-size:13px;color:var(--muted)}
 .ar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;min-height:32px;font-size:14px}
 .ar .al{width:56px;font-weight:700}
-.ar .fix{color:var(--muted);font-size:13px}
 .ar label{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
 .ar input{width:16px;height:16px;margin:0;accent-color:var(--fg)}
-.ar .sep{border-left:1px solid var(--line);padding-left:16px}
 .err{margin:0 0 8px;font-size:14px;color:var(--red);font-weight:700}
 .err:empty{display:none}
 .btn.pri{background:var(--fg);color:var(--panel);border-color:var(--fg);font-weight:700}
 .btn.pri:hover{background:var(--muted)}
 .saved{margin:0;padding:10px 14px;font-size:14px;background:var(--panel);border:1px solid var(--line-strong);border-left:4px solid var(--fg);border-radius:var(--r-lg);display:flex;gap:10px;align-items:flex-start}
 .saved .sb{flex:1}
-.saved .sb b{font-weight:700}
 .srch{width:200px}
-.fl2{font-size:14px;color:var(--muted)}
+.nav-sub{padding:8px 10px 2px;font-size:13px;font-weight:700;color:var(--muted)}
+.conf{margin:0 0 8px;padding:6px 10px;font-size:14px;background:var(--panel2);border:1px solid var(--line);border-radius:var(--r)}
 </style>
 </head>
 <body>
@@ -263,7 +279,7 @@ dialog.dlg::backdrop{background:color-mix(in srgb,var(--fg) 45%,transparent)}
 
 <div class="proto" role="region" aria-label="시안 전용 띠">
  <b>시안 — 행사 일정 관리 (영업 담당 화면)</b>
- <a href="2026-12-07_대표시작화면_시안3A.html">시작화면 시안3A(버튼 연결)에서 같은 목록 보기</a>
+ <a href="2026-12-07_대표시작화면_시안3A.html">시안3A(버튼 연결)에서 같은 목록 보기</a>
  <a href="2026-12-07_대표시작화면_시안3B.html">시안3B(왼쪽 메뉴 탭)</a>
  <span class="tagx">시안 전용 — 실제 화면에는 없음</span>
 </div>
@@ -276,8 +292,14 @@ dialog.dlg::backdrop{background:color-mix(in srgb,var(--fg) 45%,transparent)}
    <div class="nav-items" hidden><span class="nav-item muted">(시안: 항목 생략)</span></div>
    <button type="button" class="nav-cat has-active" data-toggle aria-expanded="true">영업추진 준비<svg class="chev" aria-hidden="true"><use href="#chev"/></svg></button>
    <div class="nav-items">
-    <button type="button" class="nav-item">제안 준비 현황</button>
+    <div class="nav-sub">제안 준비</div>
     <button type="button" class="nav-item">대시보드</button>
+    <div class="nav-sub">연관 업무</div>
+    <button type="button" class="nav-item">이사회 자료 작성</button>
+    <button type="button" class="nav-item">기관 사업계획</button>
+    <div class="nav-sub">일정관리</div>
+    <button type="button" class="nav-item">기관별 진행 현황</button>
+    <button type="button" class="nav-item">행사표</button>
     <button type="button" class="nav-item" aria-current="page">행사 일정 관리</button>
    </div>
    <button type="button" class="nav-cat" data-toggle aria-expanded="false">제안서 작성·관리<svg class="chev" aria-hidden="true"><use href="#chev"/></svg></button>
@@ -291,22 +313,24 @@ dialog.dlg::backdrop{background:color-mix(in srgb,var(--fg) 45%,transparent)}
    <div class="tabbar" role="tablist" aria-label="열어 둔 화면"><button type="button" class="stab" role="tab" aria-selected="true">행사 일정 관리</button></div>
    <main class="home">
     <div class="head"><div class="head-l"><h2 id="ttl" tabindex="-1">행사 일정 관리</h2><span class="meta">기준 <b>2026-12-07 (월) 09:00</b></span></div></div>
-    <p class="desc">입찰 건별 행사의 예정 날짜·시각·장소·참석자를 고칩니다. 대표·본부장·부장은 시작화면 행사표에서 같은 목록을 보기만 합니다.</p>
+    <p class="desc">입찰 건별 행사의 예정 날짜·시각·장소·참석을 고칩니다. 대표·본부장·부장은 '일정관리 › 행사표'에서 같은 목록을 보기만 합니다.</p>
     <p class="note1">팀장 확인 뒤에도 행사 일정(예정 날짜·시각·장소·참석자)은 여기서 고칠 수 있습니다. 결과(승인일자·실제 개최일·의결 결과·문서)는 잠금 그대로입니다.</p>
     <div id="saved"></div>
     <section class="pane" aria-label="행사 목록">
      <div class="filters">
       <div class="frow"><span class="fl">행사 종류</span><div class="seg" role="group" aria-label="행사 종류로 거르기" id="seg"></div></div>
       <div class="frow">
-       <label class="ck"><input type="checkbox" id="ckMi"> 미기입만 보기</label><span class="hid" id="miH"></span>
+       <label class="ck"><input type="checkbox" id="ckMi"> 미기입만 보기</label>
        <label class="ck"><input type="checkbox" id="ckPast" checked> 지난 행사는 제외</label><span class="hid" id="pastH"></span>
        <label class="ck" for="q">기관 이름</label><input type="search" id="q" class="srch" placeholder="기관 이름 검색" autocomplete="off">
        <span class="cnt" id="cnt"></span>
       </div>
      </div>
+     <p class="mxnote" style="border-top:0;border-bottom:1px solid var(--line)">고칠 행을 두 번 누르면 수정 창이 열립니다. 대표·본부장·부장 칸을 누르면 그 자리에서 바로 바꿀 수 있습니다.</p>
      <div class="tscroll" id="tbl"></div>
-     <p class="mxnote">한 줄 = 한 입찰 건의 행사 1개. 위원회·이사회의 예정 날짜는 기관 상세의 개최일자와 같은 값입니다. 날짜가 지난 행사는 회색 바탕이고 고칠 수 있습니다. 미기입은 점선 꼬리표로 보입니다.</p>
+     <p class="mxnote">한 줄 = 한 입찰 건의 행사 1개. 위원회·이사회의 예정 날짜는 기관 상세의 개최일자와 같은 값입니다. 참석 칸의 '–'는 아직 설정하지 않은 것입니다. 날짜가 지난 행사는 회색 바탕이고 고칠 수 있습니다. 미기입은 점선 꼬리표로 보입니다.</p>
     </section>
+    <p class="desc">누가·언제·무엇을 바꿨는지는 화면에 보이지 않고 기록으로 보관합니다.</p>
     <p class="sr-only" aria-live="polite" id="live"></p>
    </main>
   </div>
@@ -314,54 +338,62 @@ dialog.dlg::backdrop{background:color-mix(in srgb,var(--fg) 45%,transparent)}
 </div>
 
 <section class="assume" aria-labelledby="as-h">
+ <p class="conf"><b>확정된 것(가정 아님):</b> 누가 고치나 = 담당 영업·영업팀장·영업부장 / 일정이 바뀌어도 대표에게 쪽지를 보내지 않음(임원은 시작화면 행사표와 첫 진입 팝업으로 봄) / 메뉴 위치 = '영업추진 준비' 아래 '일정관리' / 부장 칸은 한 칸(참석하는 부장의 소속 부서를 보임).</p>
  <h2 id="as-h">아직 정해지지 않아 가정으로 그린 것</h2>
  <ol>
-  <li><b>누가 고칠 수 있는지</b>는 미정입니다. 그 건 담당 영업·영업팀장·영업부장이 고친다고 가정했습니다(시안은 로그인한 김영희가 목록 전체를 고치는 것으로 그렸고, 임원은 시작화면에서 보기만 합니다).</li>
-  <li><b>일정이 바뀌면 대표에게도 쪽지를 보내는지</b>는 미정입니다. 보내지 않는다고 가정했습니다(대표는 시작화면 첫 진입 팝업의 2주 일정으로 봅니다). 쪽지는 바뀐 줄의 참석 본부장·부장(빠진 사람 포함), 담당 영업, 영업팀장에게 갑니다.</li>
-  <li><b>메뉴 위치</b>는 '영업추진 준비' 분류 아래(제안 준비 현황·대시보드 다음)로 가정했습니다.</li>
-  <li><b>미기입 쪽지</b>는 7일 전(담당 영업), 3일 전(담당 영업+영업팀장)에 가는 것으로 가정했습니다. 기준은 이 화면의 예정 날짜입니다.</li>
+  <li><b>엑셀 출력</b>은 화면이 확정된 뒤 다시 정합니다.</li>
+  <li><b>미기입 안내 쪽지</b>는 7일 전(담당 영업), 3일 전(담당 영업+영업팀장)에 가는 것으로 가정했습니다. 기준은 이 화면의 예정 날짜입니다.</li>
  </ol>
 </section>
 
+<dialog class="dlg" id="dlg" aria-labelledby="dlg-h"></dialog>
+
 <script>
 (function(){
-var TODAY=new Date(2026,11,7),NOW='12-07 10:45',ME='지자체팀 김영희';
+var TODAY=new Date(2026,11,7),TODAYS='12-07';
 var WD=['일','월','화','수','목','금','토'];
 var KINDS=[['all','전체'],['price','가격결정위원회'],['rate','금리 승인'],['fund','출연금심의위원회'],['board','이사회'],['pt','제안 발표'],['sign','협약식']];
 var KNAME={};KINDS.forEach(function(k){KNAME[k[0]]=k[1];});
-var DEPTS=['지자체영업부','공공기관영업부','자금부','영업기획부'];
-var HEAD={'지자체영업부':'박부장','공공기관영업부':'최부장','자금부':'한부장','영업기획부':'윤부장'};
 var ORGS={dara:{nm:'다라시',who:'지자체팀 김영희'},haga:{nm:'하가대학교',who:'공공기관팀 정우성'},maba:{nm:'마바구',who:'지자체팀 이철수',lock:1},tapa:{nm:'타파군',who:'지자체팀 최수진',lock:1},
  gana:{nm:'가나군',who:'지자체팀 홍길동'},jacha:{nm:'자차군',who:'지자체팀 박민수'},paha:{nm:'파하군',who:'지자체팀 김영희'},geo:{nm:'거너대학교',who:'공공기관팀 정우성'}};
-var J='지자체영업부',G='공공기관영업부',F='자금부',B='영업기획부';
+var POS=['대표','본부장','부장'];
+// att = [대표, 본부장, 부장] : null = '–'(설정 안 함), 1 = 참석, 0 = 불참
 var EV=[
- {id:'e0',d:'2026-12-02',t:'11:00',k:'sign',o:'paha',pl:'파하군청 대회의실',hq:1,dp:[J],none:0,memo:'',last:['지자체팀 김영희','11-28 09:30'],hist:[]},
- {id:'e1',d:'2026-12-03',t:'16:00',k:'price',o:'maba',pl:'본점 18층 회의실',hq:1,dp:[J],none:0,memo:'',last:['지자체팀 이철수','11-30 13:05'],hist:[]},
- {id:'e2',d:'2026-12-08',t:'10:00',k:'rate',o:'dara',pl:'본점 12층 회의실',hq:0,dp:[J,F],none:0,memo:'',last:['지자체팀 김영희','12-04 17:40'],hist:[]},
- {id:'e3',d:'2026-12-09',t:'14:00',k:'pt',o:'haga',pl:'하가대학교 본관 3층',hq:1,dp:[G],none:0,memo:'',last:['공공기관팀 정우성','12-05 10:20'],hist:[{who:'공공기관팀 정우성',when:'12-05 10:20',what:'시각 15:00 → 14:00'}]},
- {id:'e4',d:'2026-12-10',t:null,k:'board',o:'maba',pl:null,hq:1,dp:[J,F],none:0,memo:'',last:['지자체팀 이철수','12-06 11:20'],hist:[{who:'지자체팀 이철수',when:'12-06 11:20',what:'장소 본점 이사회실 → 미기입'},{who:'지자체팀 이철수',when:'12-04 16:10',what:'예정 날짜 12-11 → 12-10'}]},
- {id:'e5',d:'2026-12-11',t:'10:00',k:'fund',o:'tapa',pl:null,hq:0,dp:[J],none:0,memo:'',last:['지자체팀 최수진','12-03 15:00'],hist:[]},
- {id:'e6',d:'2026-12-15',t:'09:30',k:'board',o:'gana',pl:'본점 이사회실',hq:1,dp:[J,F,B],none:0,memo:'',last:['지자체팀 홍길동','12-01 09:10'],hist:[]},
- {id:'e7',d:'2026-12-16',t:'14:00',k:'pt',o:'dara',pl:'다라시청 3층 소회의실',hq:1,dp:[J,F],none:0,memo:'',last:['지자체팀 김영희','12-02 14:00'],hist:[]},
- {id:'e8',d:'2026-12-24',t:'11:00',k:'sign',o:'haga',pl:null,hq:1,dp:[G],none:0,memo:'',last:['공공기관팀 정우성','12-05 18:00'],hist:[{who:'공공기관팀 정우성',when:'12-05 18:00',what:'본부장 불참 → 참석'}]},
- {id:'e9',d:'2026-12-30',t:null,k:'sign',o:'dara',pl:null,hq:null,dp:[],none:0,memo:'',last:null,hist:[]},
- {id:'e10',d:null,t:null,k:'price',o:'jacha',pl:null,hq:null,dp:[],none:0,memo:'',last:null,hist:[]},
+ {id:'e0',d:'2026-12-02',t:'11:00',k:'sign',o:'paha',pl:'파하군청 대회의실',att:[1,1,['지자체영업부']],memo:'',last:'11-28'},
+ {id:'e1',d:'2026-12-03',t:'16:00',k:'price',o:'maba',pl:'본점 18층 회의실',att:[1,1,['지자체영업부']],memo:'',last:'11-30'},
+ {id:'e2',d:'2026-12-08',t:'10:00',k:'rate',o:'dara',pl:'본점 12층 회의실',att:[1,0,['지자체영업부','자금부']],memo:'',last:'12-04'},
+ {id:'e3',d:'2026-12-09',t:'14:00',k:'pt',o:'haga',pl:'하가대학교 본관 3층',att:[1,1,['공공기관영업부']],memo:'',last:'12-05'},
+ {id:'e4',d:'2026-12-10',t:null,k:'board',o:'maba',pl:null,att:[1,1,['지자체영업부','자금부']],memo:'',last:'12-06'},
+ {id:'e5',d:'2026-12-11',t:'10:00',k:'fund',o:'tapa',pl:null,att:[1,0,['지자체영업부']],memo:'',last:'12-03'},
+ {id:'e6',d:'2026-12-15',t:'09:30',k:'board',o:'gana',pl:'본점 이사회실',att:[1,1,['지자체영업부','자금부','영업기획부']],memo:'',last:'12-01'},
+ {id:'e7',d:'2026-12-16',t:'14:00',k:'pt',o:'dara',pl:'다라시청 3층 소회의실',att:[1,1,['지자체영업부','자금부']],memo:'',last:'12-02'},
+ {id:'e8',d:'2026-12-24',t:'11:00',k:'sign',o:'haga',pl:null,att:[1,1,['공공기관영업부']],memo:'',last:'12-05'},
+ {id:'e9',d:'2026-12-30',t:null,k:'sign',o:'dara',pl:null,att:[null,null,null],memo:'',last:null},
+ {id:'e10',d:null,t:null,k:'price',o:'jacha',pl:null,att:[null,null,null],memo:'',last:null},
  {id:'e11',cancel:1,k:'sign',o:'geo'}
 ];
-var ST={kind:'all',mi:false,pastEx:true,q:'',dir:'asc',edit:null,hist:{}};
-var tbl=document.getElementById('tbl'),live=document.getElementById('live');
+var ST={kind:'all',mi:false,pastEx:true,q:'',dir:'asc',pk:null};
+var tbl=document.getElementById('tbl'),live=document.getElementById('live'),dlg=document.getElementById('dlg'),opener=null;
 function P(s){var a=s.split('-');return new Date(+a[0],a[1]-1,+a[2]);}
 function md(d){return String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function diff(d){return Math.round((d-TODAY)/864e5);}
 function dn(n){return n===0?'오늘':(n>0?'D-'+n:'D+'+(-n));}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function say(t){live.textContent='';setTimeout(function(){live.textContent=t;},30);}
-function attMissing(e){return e.hq===null&&!e.dp.length&&!e.none;}
-function attLine(e){if(attMissing(e))return null;var p=['대표'];if(e.hq===1)p.push('본부장');if(e.dp.length)p.push('부장 '+e.dp.length+'명');if(e.none)p.push('부장 없음');return p.join(', ');}
-function attFull(e){if(attMissing(e))return '미기입';var l=attLine(e);return e.dp.length?l+'('+e.dp.join('·')+')':l;}
-function fmtD(e){return e.d?md(P(e.d)):'미정';}
+function byId(id){return EV.filter(function(x){return x.id===id;})[0];}
+function attTxt(v){return v===1?'참석':(v===0?'불참':'–');}
+var DEPTS=['지자체영업부','공공기관영업부','자금부','영업기획부'];
+function depTxt(v){if(v===null)return '–';if(v===0)return '불참';return v[0]+(v.length>1?' 외 '+(v.length-1):'');}
+function depFull(v){return Array.isArray(v)?v.join(', '):depTxt(v);}
+function depGroup(cur){return DEPTS.map(function(d){return '<label><input type="checkbox" data-dp value="'+d+'"'+(Array.isArray(cur)&&cur.indexOf(d)>=0?' checked':'')+'> '+d+'</label>';}).join('')
+  +'<label class="sep"><input type="checkbox" data-dpx value="0"'+(cur===0?' checked':'')+'> 불참</label><label><input type="checkbox" data-dpx value="n"'+(cur===null?' checked':'')+'> 설정 안 함(–)</label>';}
+function readDp(root){var a=[];Array.prototype.forEach.call(root.querySelectorAll('[data-dp]:checked'),function(c){a.push(c.value);});if(a.length)return a;return root.querySelector('[data-dpx][value="0"]:checked')?0:null;}
+function dpExcl(ev){var t=ev.target;if(!t.matches||!(t.matches('[data-dp]')||t.matches('[data-dpx]')))return;var root=t.closest('[data-dpg]');if(!root)return;
+  if(t.matches('[data-dp]')&&t.checked)Array.prototype.forEach.call(root.querySelectorAll('[data-dpx]'),function(c){c.checked=false;});
+  if(t.matches('[data-dpx]')&&t.checked)Array.prototype.forEach.call(root.querySelectorAll('input'),function(c){if(c!==t)c.checked=false;});}
+function same(a,b){return JSON.stringify(a)===JSON.stringify(b);}
 function isPast(e){return e.d&&P(e.d)<TODAY;}
-function isMissing(e){return !e.cancel&&(!e.d||!e.t||!e.pl||attMissing(e));}
+function isMissing(e){return !e.cancel&&(!e.d||!e.t||!e.pl||(e.att[0]===null&&e.att[1]===null&&e.att[2]===null));}
 function sentText(e){if(!e.d)return '';var n=diff(P(e.d));if(n<0)return '';if(n<=3)return '3일 전 안내함(팀장 포함)';if(n<=7)return '7일 전 안내함';return '';}
 function mi(e){var s=sentText(e);return '<span class="mi">미기입</span>'+(s?'<span class="sent">'+s+'</span>':'');}
 
@@ -380,52 +412,38 @@ function filtered(){
   return 0;});
  return {list:list,pastHid:pastHid};}
 
+function attCell(e,i){
+ var v=e.att[i],isOpen=ST.pk&&ST.pk.id===e.id&&ST.pk.i===i;
+ if(i===2){
+  if(isOpen)return '<td><div class="dpick" data-dpg role="group" aria-label="부장 참석 부서 고르기">'+depGroup(v)+'<div class="dpbtn"><button type="button" class="btn pri" data-dp-apply>적용</button><button type="button" class="btn" data-dp-close>닫기</button></div></div></td>';
+  var full=depFull(v);
+  return '<td><button type="button" class="pk'+(Array.isArray(v)?' yes':'')+'" data-pk="'+e.id+'" data-i="2" title="'+esc(full)+'" aria-label="부장 '+esc(full)+(v===null?' 설정 안 함':'')+', 바꾸기">'+esc(depTxt(v))+(Array.isArray(v)&&v.length>1?'<span class="tip" aria-hidden="true">'+esc(full)+'</span>':'')+'</button></td>';}
+ var lab=POS[i]+' '+attTxt(v)+(v===null?' 설정 안 함':'');
+ if(isOpen){
+  return '<td><select class="pks" data-pks aria-label="'+POS[i]+' 참석 고르기"><option value=""'+(v===null?' selected':'')+'>–</option><option value="1"'+(v===1?' selected':'')+'>참석</option><option value="0"'+(v===0?' selected':'')+'>불참</option></select></td>';}
+ return '<td><button type="button" class="pk'+(v===1?' yes':'')+'" data-pk="'+e.id+'" data-i="'+i+'" aria-label="'+lab+', 바꾸기">'+attTxt(v)+'</button></td>';}
+
 function rowHTML(e){
  var o=ORGS[e.o],orgcell='<td><button type="button" class="orgbtn" data-org="'+e.o+'">'+esc(o.nm)+'</button><span class="who2">담당 '+esc(o.who.split(' ')[1])+'</span>'+(o.lock?'<span class="lockt">팀장 확인 뒤 잠금</span>':'')+'</td>';
- if(e.cancel)return '<tr class="cancel"><td><span class="tbd">–</span></td><td>–</td><td>'+KNAME[e.k]+' <span class="nm">(취소)</span></td>'+orgcell+'<td colspan="3">미선정으로 끝난 건 — 남은 행사 취소(쪽지 없음)</td><td><span class="sr-only">고치기 없음</span>–</td></tr>';
+ if(e.cancel)return '<tbody><tr class="cancel"><td>–</td><td>–</td><td>'+KNAME[e.k]+' <span class="nm">(취소)</span></td>'+orgcell+'<td colspan="4">미선정으로 끝난 건 — 남은 행사 취소(수정 없음)</td><td>–</td></tr></tbody>';
  var d=e.d?P(e.d):null,past=isPast(e);
  var dc=d?'<span class="d">'+md(d)+' <span class="dw">('+WD[d.getDay()]+')</span></span><span class="sr-only">'+(d.getMonth()+1)+'월 '+d.getDate()+'일</span><span class="dsub">'+(past?'지남':dn(diff(d)))+'</span>':'<span class="tbd">미정</span>';
  var tm=e.t?'<span class="dt">'+e.t+'</span>':(d?mi(e):'<span aria-label="날짜가 정해진 뒤 적음">–</span>');
  var pl=e.pl?'<div class="place" title="'+esc(e.pl)+'">'+esc(e.pl)+'</div>':(d?mi(e):'<span aria-label="날짜가 정해진 뒤 적음">–</span>');
- var al=attLine(e),at=al?'<span class="l1">'+esc(al)+'</span><span class="who2">'+esc(e.dp.join(', '))+'</span>':(d?mi(e):'<span class="mi">미기입</span>');
  var kind=KNAME[e.k]+(e.k==='rate'?'<span class="who2">승인일자(실제): –</span>':'');
- var last=e.last?'<span class="l1">'+esc(e.last[0].split(' ')[1])+'</span><span class="who2">'+e.last[1]+'</span>':'<span class="na">기록 없음</span>';
- last+='<button type="button" class="linkb" data-hist="'+e.id+'" aria-expanded="'+!!ST.hist[e.id]+'">변경 이력'+(e.hist.length?' '+e.hist.length+'건':'')+'</button>';
- var h='<tbody class="'+(past?'past':'')+'"><tr><td>'+dc+'</td><td>'+tm+'</td><td>'+kind+'</td>'+orgcell+'<td>'+pl+'</td><td>'+at+'</td><td>'+last+'</td>'
-  +'<td><button type="button" class="btn" data-edit="'+e.id+'" aria-expanded="'+(ST.edit===e.id)+'">고치기<span class="sr-only"> '+esc(o.nm)+' '+KNAME[e.k]+'</span></button></td></tr>';
- if(ST.hist[e.id]){
-  h+='<tr class="histrow"><td colspan="8"><table class="hist"><caption class="sr-only">'+esc(o.nm)+' '+KNAME[e.k]+' 변경 이력</caption><thead><tr><th scope="col">누가</th><th scope="col">언제</th><th scope="col">무엇을 (전 → 후)</th></tr></thead><tbody>'
-   +(e.hist.length?e.hist.map(function(x){return '<tr><td>'+esc(x.who)+'</td><td>'+x.when+'</td><td>'+esc(x.what)+'</td></tr>';}).join(''):'<tr><td colspan="3">변경 이력이 없습니다.</td></tr>')+'</tbody></table></td></tr>';}
- if(ST.edit===e.id)h+=formHTML(e);
- return h+'</tbody>';}
-
-function formHTML(e){
- var o=ORGS[e.o],id=e.id,same=(e.k==='price'||e.k==='fund'||e.k==='board');
- return '<tr class="editrow"><td colspan="8"><form class="ef" data-form="'+id+'" novalidate aria-label="'+esc(o.nm)+' '+KNAME[e.k]+' 일정 고치기">'
-  +'<div class="efh">'+esc(o.nm)+' · '+KNAME[e.k]+(same?'<span>예정 날짜는 기관 상세의 개최일자와 같은 값입니다.</span>':'')+(o.lock?'<span>팀장 확인 뒤 잠금 건이지만 행사 일정은 고칠 수 있습니다.</span>':'')+'</div>'
-  +'<div class="efg"><div class="fld"><label for="fd'+id+'">예정 날짜</label><div class="row"><input type="date" id="fd'+id+'" name="d" value="'+(e.d||'')+'"'+(e.d?'':' disabled')+'><label class="ck"><input type="checkbox" name="tbd"'+(e.d?'':' checked')+'> 미정</label></div></div>'
-  +'<div class="fld"><label for="ft'+id+'">시각</label><input type="time" id="ft'+id+'" name="t" value="'+(e.t||'')+'"></div>'
-  +'<div class="fld wide"><label for="fp'+id+'">장소</label><input type="text" id="fp'+id+'" name="pl" maxlength="60" value="'+esc(e.pl||'')+'" placeholder="예: 본점 18층 회의실"></div></div>'
-  +'<fieldset><legend>참석자</legend>'
-  +'<div class="ar"><span class="al">대표</span><span class="fix">늘 참석(고정 표시)</span></div>'
-  +'<div class="ar"><span class="al">본부장</span><label><input type="radio" name="hq" value="1"'+(e.hq===1?' checked':'')+'> 참석</label><label><input type="radio" name="hq" value="0"'+(e.hq===0?' checked':'')+'> 불참</label></div>'
-  +'<div class="ar"><span class="al">부장</span>'+DEPTS.map(function(dp){return '<label><input type="checkbox" name="dp" value="'+dp+'"'+(e.dp.indexOf(dp)>=0?' checked':'')+(e.none?' disabled':'')+'> '+dp+'</label>';}).join('')
-  +'<label class="sep"><input type="checkbox" name="none"'+(e.none?' checked':'')+'> 부장 참석 없음</label></div></fieldset>'
-  +'<div class="fld wide" style="margin-bottom:10px"><label for="fm'+id+'">메모</label><textarea id="fm'+id+'" name="memo" maxlength="200">'+esc(e.memo)+'</textarea></div>'
-  +'<p class="err" role="alert" data-err></p>'
-  +'<div style="display:flex;gap:6px"><button type="submit" class="btn pri">저장</button><button type="button" class="btn" data-cancel>취소</button></div>'
-  +'</form></td></tr>';}
+ return '<tbody class="'+(past?'past':'')+'"><tr data-ev="'+e.id+'" tabindex="0" aria-label="'+esc(o.nm)+' '+KNAME[e.k]+', 두 번 누르거나 Enter로 수정 창 열기"><td>'+dc+'</td><td>'+tm+'</td><td>'+kind+'</td>'+orgcell+'<td>'+pl+'</td>'
+  +attCell(e,0)+attCell(e,1)+attCell(e,2)+'<td>'+(e.last?'<span class="dt">'+e.last+'</span>':'–')+'</td></tr></tbody>';}
 
 function draw(){
  var r=filtered(),t=ST.dir==='desc'?['descending','▼','먼 날짜 순']:['ascending','▲','가까운 날짜 순'];
  document.getElementById('cnt').textContent='행사 '+r.list.length+'건';
  document.getElementById('pastH').textContent=ST.pastEx?'지난 행사 '+r.pastHid+'건 숨김':'';
- document.getElementById('miH').textContent='';
  Array.prototype.forEach.call(document.getElementById('seg').children,function(b){b.setAttribute('aria-pressed',String(b.dataset.kind===ST.kind));});
- var body=r.list.length?r.list.map(rowHTML).join(''):'<tbody><tr class="emptyrow"><td colspan="8">고른 조건에 맞는 행사가 없습니다. <button type="button" class="btn" data-clear>거르기 지우기</button></td></tr></tbody>';
- tbl.innerHTML='<table class="mx evtb"><caption class="sr-only">행사 일정 목록. 예정 날짜, 시각, 행사, 기관, 장소, 참석자, 마지막 변경, 고치기. 예정 날짜 머리글 단추로 순서를 바꿀 수 있음</caption>'
-  +'<colgroup><col style="width:10%"><col style="width:9%"><col style="width:12%"><col style="width:13%"><col style="width:14%"><col style="width:15%"><col style="width:15%"><col style="width:12%"></colgroup>'
-  +'<thead><tr><th scope="col" aria-sort="'+t[0]+'"><button type="button" class="sortbtn" data-sort>예정 날짜<span class="arr" aria-hidden="true">'+t[1]+'</span><span class="sr-only">, '+t[2]+'</span></button></th><th scope="col">시각</th><th scope="col">행사</th><th scope="col">기관</th><th scope="col">장소</th><th scope="col">참석자</th><th scope="col">마지막 변경</th><th scope="col">고치기</th></tr></thead>'+body+'</table>';}
+ var body=r.list.length?r.list.map(rowHTML).join(''):'<tbody><tr class="emptyrow"><td colspan="9">고른 조건에 맞는 행사가 없습니다. <button type="button" class="btn" data-clear>거르기 지우기</button></td></tr></tbody>';
+ tbl.innerHTML='<table class="mx evtb"><caption class="sr-only">행사 일정 목록. 예정 날짜, 시각, 행사, 기관, 장소, 참석(대표·본부장·부장), 수정일자. 예정 날짜 머리글 단추로 순서를 바꿀 수 있음</caption>'
+  +'<colgroup><col style="width:10%"><col style="width:8%"><col style="width:12%"><col style="width:13%"><col style="width:14%"><col style="width:6%"><col style="width:7%"><col style="width:17%"><col style="width:13%"></colgroup>'
+  +'<thead><tr><th scope="col" rowspan="2" aria-sort="'+t[0]+'"><button type="button" class="sortbtn" data-sort>예정 날짜<span class="arr" aria-hidden="true">'+t[1]+'</span><span class="sr-only">, '+t[2]+'</span></button></th><th scope="col" rowspan="2">시각</th><th scope="col" rowspan="2">행사</th><th scope="col" rowspan="2">기관</th><th scope="col" rowspan="2">장소</th><th scope="colgroup" colspan="3" class="grp">참석</th><th scope="col" rowspan="2">수정일자</th></tr>'
+  +'<tr><th scope="col">대표</th><th scope="col">본부장</th><th scope="col">부장</th></tr></thead>'+body+'</table>';}
 
 document.getElementById('seg').innerHTML=KINDS.map(function(k){return '<button type="button" data-kind="'+k[0]+'" aria-pressed="false">'+k[1]+'</button>';}).join('');
 document.getElementById('seg').addEventListener('click',function(ev){var b=ev.target.closest('[data-kind]');if(!b)return;ST.kind=b.dataset.kind;draw();say('행사 종류 '+KNAME[ST.kind]+', 행사 '+filtered().list.length+'건');});
@@ -434,55 +452,73 @@ ckMi.addEventListener('change',function(){ST.mi=ckMi.checked;draw();say('미기�
 ckPast.addEventListener('change',function(){ST.pastEx=ckPast.checked;draw();say('지난 행사 '+(ST.pastEx?'제외':'포함')+', 행사 '+filtered().list.length+'건');});
 q.addEventListener('input',function(){ST.q=q.value;draw();say('행사 '+filtered().list.length+'건');});
 
-function closeEdit(id){ST.edit=null;draw();var b=tbl.querySelector('[data-edit="'+id+'"]');if(b)b.focus();}
+// ---- 수정 창 ----
+function dlgHTML(e){
+ var o=ORGS[e.o],same=(e.k==='price'||e.k==='fund'||e.k==='board');
+ function radios(i){var nm='a'+i;return '<div class="ar"><span class="al">'+POS[i]+'</span>'
+  +[['','–'],['1','참석'],['0','불참']].map(function(x){var cur=(e.att[i]===null?'':String(e.att[i]));return '<label><input type="radio" name="'+nm+'" value="'+x[0]+'"'+(cur===x[0]?' checked':'')+'> '+x[1]+'</label>';}).join('')+'</div>';}
+ return '<form class="ef" novalidate><div class="pop"><div class="ph"><h3 id="dlg-h">행사 일정 수정</h3></div><div class="body">'
+  +'<div class="det"><dl><dt>기관</dt><dd>'+esc(o.nm)+(o.lock?' <span class="lockt">팀장 확인 뒤 잠금</span>':'')+'</dd><dt>행사</dt><dd>'+KNAME[e.k]+'</dd></dl></div>'
+  +(o.lock?'<p class="desc" style="margin-bottom:8px">팀장 확인 뒤 잠금 건이지만 행사 일정은 고칠 수 있습니다.</p>':'')
+  +(same?'<p class="desc" style="margin-bottom:8px">예정 날짜는 기관 상세의 개최일자와 같은 값입니다.</p>':'')
+  +'<div class="efg"><div class="fld"><label for="fd">예정 날짜</label><div class="row"><input type="date" id="fd" name="d" value="'+(e.d||'')+'"'+(e.d?'':' disabled')+'><label class="ck"><input type="checkbox" name="tbd"'+(e.d?'':' checked')+'> 미정</label></div></div>'
+  +'<div class="fld"><label for="ft">시각</label><input type="time" id="ft" name="t" value="'+(e.t||'')+'"></div>'
+  +'<div class="fld wide"><label for="fp">장소</label><input type="text" id="fp" name="pl" maxlength="60" value="'+esc(e.pl||'')+'" placeholder="예: 본점 18층 회의실"></div></div>'
+  +'<fieldset><legend>참석</legend>'+radios(0)+radios(1)+'<div class="ar" data-dpg><span class="al">부장</span>'+depGroup(e.att[2])+'</div>'+'</fieldset>'
+  +'<div class="fld wide" style="margin-bottom:10px"><label for="fm">메모</label><textarea id="fm" name="memo" maxlength="200">'+esc(e.memo)+'</textarea></div>'
+  +'<p class="err" role="alert" data-err></p></div>'
+  +'<div class="foot"><button type="submit" class="btn pri sp">저장</button><button type="button" class="btn" data-cancel>취소</button></div></div></form>';}
+function openEdit(id,from){
+ var e=byId(id);if(!e||e.cancel)return;
+ opener=from;dlg.innerHTML=dlgHTML(e);dlg.dataset.ev=id;dlg.showModal();
+ var f=dlg.querySelector('input:not([disabled])');if(f)f.focus();}
+dlg.addEventListener('change',function(ev){
+ dpExcl(ev);
+ var f=ev.target.closest('form');if(!f)return;
+ if(ev.target.name==='tbd'){f.elements.d.disabled=ev.target.checked;if(ev.target.checked)f.elements.d.value='';}});
+dlg.addEventListener('click',function(ev){if(ev.target.closest('[data-cancel]')){dlg.close();}});
+dlg.addEventListener('close',function(){var id=dlg.dataset.ev,r=tbl.querySelector('[data-ev="'+id+'"]');if(r)r.focus();else if(opener&&document.contains(opener))opener.focus();});
+dlg.addEventListener('submit',function(ev){
+ ev.preventDefault();
+ var f=ev.target,e=byId(dlg.dataset.ev),err=f.querySelector('[data-err]');
+ var tbd=f.elements.tbd.checked,dv=f.elements.d.value;
+ if(!tbd&&!dv){err.textContent='예정 날짜를 넣거나 \'미정\'을 체크해 주세요.';f.elements.d.disabled=false;f.elements.d.focus();return;}
+ var nw={d:tbd?null:dv,t:f.elements.t.value||null,pl:f.elements.pl.value.trim()||null,memo:f.elements.memo.value.trim(),att:[0,1].map(function(i){var v=f.querySelector('[name=a'+i+']:checked');return !v||v.value===''?null:+v.value;}).concat([readDp(f.querySelector('[data-dpg]'))])};
+ var changed=(nw.d!==e.d)||(nw.t!==e.t)||(nw.pl!==e.pl)||(nw.memo!==e.memo)||[0,1,2].some(function(i){return !same(nw.att[i],e.att[i]);});
+ if(!changed){err.textContent='바뀐 내용이 없습니다. 고친 뒤 저장하거나 [취소]를 눌러 주세요.';return;}
+ e.d=nw.d;e.t=nw.t;e.pl=nw.pl;e.memo=nw.memo;e.att=nw.att;e.last=TODAYS;
+ var o=ORGS[e.o];
+ document.getElementById('saved').innerHTML='<div class="saved" role="status"><div class="sb"><b>저장했습니다 —</b> 대표·본부장·부장은 시작화면 행사표와 첫 진입 팝업에서 바뀐 일정을 봅니다. ('+esc(o.nm)+' '+KNAME[e.k]+')</div><button type="button" class="btn" id="svClose">닫기</button></div>';
+ dlg.close();draw();var r=tbl.querySelector('[data-ev="'+e.id+'"]');if(r)r.focus();});
+document.getElementById('saved').addEventListener('click',function(ev){if(ev.target.closest('#svClose'))document.getElementById('saved').innerHTML='';});
+
+// ---- 표 안 동작 ----
 tbl.addEventListener('click',function(ev){
  var b;
  if(ev.target.closest('[data-sort]')){ST.dir=ST.dir==='asc'?'desc':'asc';draw();tbl.querySelector('[data-sort]').focus();say('예정 날짜 기준으로 '+(ST.dir==='asc'?'가까운 날짜 순':'먼 날짜 순')+' 정렬, 미정은 맨 아래');return;}
  if(ev.target.closest('[data-clear]')){ST.kind='all';ST.mi=false;ST.pastEx=false;ST.q='';q.value='';ckMi.checked=false;ckPast.checked=false;draw();document.getElementById('seg').firstChild.focus();return;}
- if((b=ev.target.closest('[data-hist]'))){var id=b.dataset.hist;ST.hist[id]=!ST.hist[id];draw();var nb=tbl.querySelector('[data-hist="'+id+'"]');if(nb)nb.focus();return;}
- if((b=ev.target.closest('[data-edit]'))){var id2=b.dataset.edit;if(ST.edit===id2){closeEdit(id2);return;}ST.edit=id2;draw();var f=tbl.querySelector('[data-form="'+id2+'"] input:not([disabled])');if(f)f.focus();return;}
- if((b=ev.target.closest('[data-cancel]'))){closeEdit(ST.edit);return;}
+ if(ev.target.closest('[data-dp-apply]')){var pa=ST.pk,ea=byId(pa.id),va=readDp(ev.target.closest('[data-dpg]'));ST.pk=null;if(!same(ea.att[2],va)){ea.att[2]=va;ea.last=TODAYS;say(ORGS[ea.o].nm+' '+KNAME[ea.k]+' 부장 '+depFull(va)+'(으)로 바꿨습니다. 수정일자 '+TODAYS);}draw();var ba=tbl.querySelector('[data-pk="'+pa.id+'"][data-i="2"]');if(ba)ba.focus();return;}
+ if(ev.target.closest('[data-dp-close]')){var pc=ST.pk;ST.pk=null;draw();var bc=tbl.querySelector('[data-pk="'+pc.id+'"][data-i="2"]');if(bc)bc.focus();return;}
+ if((b=ev.target.closest('[data-pk]'))){ST.pk={id:b.dataset.pk,i:+b.dataset.i};draw();if(ST.pk.i===2){var cb=tbl.querySelector('[data-dpg] input');if(cb)cb.focus();}else{var s=tbl.querySelector('[data-pks]');if(s){s.focus();try{if(s.showPicker)s.showPicker();}catch(x){}}}return;}
+});
+tbl.addEventListener('dblclick',function(ev){
+ if(ev.target.closest('.pk,select,.orgbtn,.sortbtn,.btn'))return;
+ var tr=ev.target.closest('tr[data-ev]');if(tr)openEdit(tr.dataset.ev,tr);});
+tbl.addEventListener('keydown',function(ev){
+ if(ev.key==='Escape'&&ST.pk&&ev.target.closest&&ev.target.closest('[data-dpg]')){var pe=ST.pk;ST.pk=null;draw();var be=tbl.querySelector('[data-pk="'+pe.id+'"][data-i="2"]');if(be)be.focus();return;}
+ if(ev.key==='Enter'&&ev.target.matches('tr[data-ev]')){ev.preventDefault();openEdit(ev.target.dataset.ev,ev.target);return;}
+ if(ev.key==='Escape'&&ev.target.matches('[data-pks]')&&ST.pk){var p=ST.pk;ST.pk=null;draw();var b=tbl.querySelector('[data-pk="'+p.id+'"][data-i="'+p.i+'"]');if(b)b.focus();}
 });
 tbl.addEventListener('change',function(ev){
- var f=ev.target.closest('form');if(!f)return;
- if(ev.target.name==='tbd'){f.elements.d.disabled=ev.target.checked;if(ev.target.checked)f.elements.d.value='';}
- if(ev.target.name==='none'){Array.prototype.forEach.call(f.querySelectorAll('[name=dp]'),function(c){c.disabled=ev.target.checked;if(ev.target.checked)c.checked=false;});}
- if(ev.target.name==='dp'&&ev.target.checked){f.elements.none.checked=false;}
-});
-tbl.addEventListener('submit',function(ev){
- ev.preventDefault();
- var f=ev.target,e=EV.filter(function(x){return x.id===f.dataset.form;})[0],err=f.querySelector('[data-err]');
- var tbd=f.elements.tbd.checked,dv=f.elements.d.value;
- if(!tbd&&!dv){err.textContent='예정 날짜를 넣거나 \'미정\'을 체크해 주세요.';f.elements.d.disabled=false;f.elements.d.focus();return;}
- var none=f.elements.none.checked,dp=[];
- Array.prototype.forEach.call(f.querySelectorAll('[name=dp]'),function(c){if(c.checked)dp.push(c.value);});
- var hqv=f.querySelector('[name=hq]:checked'),nw={d:tbd?null:dv,t:f.elements.t.value||null,pl:f.elements.pl.value.trim()||null,hq:hqv?+hqv.value:null,dp:dp,none:none?1:0,memo:f.elements.memo.value.trim()};
- var old={d:e.d,t:e.t,pl:e.pl,hq:e.hq,dp:e.dp.slice(),none:e.none,memo:e.memo};
- var ch=[],core=false;
- function tryc(lbl,a,b,isCore){if(a!==b){ch.push(lbl+' '+a+' → '+b);if(isCore)core=true;}}
- tryc('예정 날짜',fmtD(old),fmtD(nw),1);
- tryc('시각',old.t||'미기입',nw.t||'미기입',1);
- tryc('장소',old.pl||'미기입',nw.pl||'미기입',1);
- var oa=attFull(old),na=attFull(nw);
- tryc('참석자',oa,na,1);
- tryc('메모',old.memo||'없음',nw.memo||'없음',0);
- if(!ch.length){err.textContent='바뀐 내용이 없습니다. 고친 뒤 저장하거나 [취소]를 눌러 주세요.';return;}
- e.d=nw.d;e.t=nw.t;e.pl=nw.pl;e.hq=nw.hq;e.dp=nw.dp;e.none=nw.none;e.memo=nw.memo;
- ch.forEach(function(c){e.hist.unshift({who:ME,when:NOW,what:c});});
- e.last=[ME,NOW];
- // 쪽지 보낼 사람 미리보기(대표 제외 가정)
- var o=ORGS[e.o],rec=[];
- if(core){
-  if(old.hq===1||nw.hq===1)rec.push('본부장 이본부장'+(nw.hq===1?'':'(빠짐)'));
-  var du=old.dp.concat(nw.dp.filter(function(x){return old.dp.indexOf(x)<0;}));
-  if(du.length)rec.push('부장 '+du.map(function(x){return x.replace('영업부','').replace('부','')+' '+HEAD[x]+(nw.dp.indexOf(x)<0?'(빠짐)':'');}).join(', '));
-  rec.push('담당 영업 '+o.who.split(' ')[1]);rec.push('영업팀장 정팀장');}
- document.getElementById('saved').innerHTML='<div class="saved" role="status"><div class="sb"><b>저장했습니다 — '+esc(o.nm)+' '+KNAME[e.k]+'.</b> '+esc(ch.join(' / '))+'<br>'
-  +(core?'쪽지 보낼 사람(미리보기): '+esc(rec.join(' · '))+' — 대표는 보내지 않음(가정).':'메모만 바뀌어 쪽지는 보내지 않습니다.')+'</div><button type="button" class="btn" id="svClose">닫기</button></div>';
- closeEdit(e.id);});
-document.getElementById('saved').addEventListener('click',function(ev){if(ev.target.closest('#svClose'))document.getElementById('saved').innerHTML='';});
+ dpExcl(ev);
+ var s=ev.target.closest('[data-pks]');if(!s||!ST.pk)return;
+ var p=ST.pk,e=byId(p.id),v=s.value===''?null:+s.value;ST.pk=null;
+ if(e.att[p.i]!==v){e.att[p.i]=v;e.last=TODAYS;say(ORGS[e.o].nm+' '+KNAME[e.k]+' '+POS[p.i]+' '+attTxt(v)+'(으)로 바꿨습니다. 수정일자 '+TODAYS);}
+ draw();var b=tbl.querySelector('[data-pk="'+p.id+'"][data-i="'+p.i+'"]');if(b)b.focus();});
+tbl.addEventListener('focusout',function(ev){
+ if(!ev.target.matches('[data-pks]')||!ST.pk)return;
+ var p=ST.pk;setTimeout(function(){if(ST.pk&&ST.pk.id===p.id&&ST.pk.i===p.i&&!document.activeElement.matches('[data-pks]')){ST.pk=null;draw();}},0);});
 
-// 기관 이름 단추: 시안에서는 안내만
 document.addEventListener('click',function(ev){
  var n=ev.target.closest('[data-toggle]');
  if(n){var open=n.getAttribute('aria-expanded')==='true';n.setAttribute('aria-expanded',String(!open));var nx=n.nextElementSibling;if(nx&&nx.classList.contains('nav-items'))nx.hidden=open;}
