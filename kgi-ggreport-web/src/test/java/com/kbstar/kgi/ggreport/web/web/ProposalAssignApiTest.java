@@ -223,9 +223,19 @@ public class ProposalAssignApiTest {
         long id = json(r).path("req_id").asLong();
         assertEquals(1, activeRows(IT));
         assertEquals("DEMO_SKIP", reqCol(id, "CLOSE_CAUSE_CD"));
-        assertEquals(SALES, jdbc.queryForObject("SELECT ACTED_BY FROM APPROVAL_STEP WHERE REQ_ID = ?", String.class, id));
+        // 사용자 12-07 — 처리자·이력·감사 행위자 = 그 건의 실제 결재자(IT 대상의 팀장), 누른 사람(요청자) = 요청 이력
+        assertEquals(IT_LEAD, jdbc.queryForObject("SELECT ACTED_BY FROM APPROVAL_STEP WHERE REQ_ID = ?", String.class, id));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT IN (?, ?)", Integer.class, IT, IT_LEAD).intValue());
         assertEquals(0, jdbc.queryForObject("SELECT EMP_VERIFIED FROM BID_IT_ASSIGN_LOG WHERE REQ_ID = ? AND ACTION_CD = 'IT_ASSIGN'", Integer.class, id).intValue());
+        assertEquals(IT_LEAD, jdbc.queryForObject("SELECT ACTOR_EMP_NO FROM BID_IT_ASSIGN_LOG WHERE REQ_ID = ? AND ACTION_CD = 'IT_ASSIGN'", String.class, id));
+        assertEquals(SALES, jdbc.queryForObject("SELECT ACTOR_EMP_NO FROM BID_IT_ASSIGN_LOG WHERE REQ_ID = ? AND ACTION_CD = 'PA_REQUEST'", String.class, id));
+        assertEquals(SALES, jdbc.queryForObject("SELECT ASSIGNED_BY FROM BID_IT_ASSIGNMENT WHERE BID_CASE_ID = ? AND EMP_NO = ?", String.class, bid, IT));
+        java.util.Map<String, Object> aud = jdbc.queryForMap("SELECT ACTOR_EMP_NO, EMP_VERIFIED FROM BID_PREP_ACT WHERE BID_CASE_ID = ? AND ACTION_CD = 'IT_ASSIGN' AND TASK_CD = 'DEMO_SKIP'", bid);
+        assertEquals(IT_LEAD, aud.get("ACTOR_EMP_NO"));
+        assertEquals(0, ((Number) aud.get("EMP_VERIFIED")).intValue());
+        // 앞선 403 시도가 남긴 DENIED 행이 함께 있어 OUTCOME='OK'(성공한 상신)만 센다 — 요청자 SALES 만 1건, 결재자 행은 없다
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID = ? AND ACTION_CD = 'PA_REQUEST' AND OUTCOME = 'OK' AND ACTOR_EMP_NO = ?", Integer.class, bid, SALES).intValue());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID = ? AND ACTION_CD = 'PA_REQUEST' AND OUTCOME = 'OK' AND ACTOR_EMP_NO <> ?", Integer.class, bid, SALES).intValue());
         assertTrue(json(r).path("request").path("auto_approved").asBoolean());
     }
 

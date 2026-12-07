@@ -306,7 +306,7 @@ public class ApprovalRequestService {
     /**
      * 제안서 담당자 배정 요청(092, PROPOSAL_ASSIGN) — 개설 팀이 전산팀원·전산팀장·디자이너를 붙인다. ⚠️ 첫 DB 문장 = 건 행 잠금(lockCase).
      * 결재자는 서버가 정한다(본문의 결재자는 받지 않는다 — {@link ProposalAccess#targetLead}). 요청자 = 결재자(대상의 팀장)면 결재 없이 즉시 반영(mode=DIRECT, LEAD_SELF),
-     * skip_approval + 스위치 켜짐이면 시연 자동 승인(mode=AUTO, 처리자 = 요청자, 쪽지 없음), 그 밖은 결재 요청(mode=APPROVAL).
+     * skip_approval + 스위치 켜짐이면 시연 자동 승인(mode=AUTO, 처리자 = 결재자(12-07), 쪽지 없음), 그 밖은 결재 요청(mode=APPROVAL).
      */
     @Transactional
     public Map<String, Object> submitProposalAssign(String bidCaseId, ProposalReqIn in, Actor actor, BoardUiIds.Ui ui) {
@@ -340,7 +340,7 @@ public class ApprovalRequestService {
         return submitConsent(plan, me, actor, ui, skip);
     }
 
-    /** 동의형 요청 한 건을 만든다 — 요청·결재선(지정 결재자 한 단계) 행 + 요청 상태 행. skip 이면 같은 트랜잭션에서 승인(처리자 = 요청자, 의견 = 고정 문구, 쪽지 없음). */
+    /** 동의형 요청 한 건을 만든다 — 요청·결재선(지정 결재자 한 단계) 행 + 요청 상태 행. skip 이면 같은 트랜잭션에서 승인(처리자 = 결재자, 의견 = 고정 문구, 쪽지 없음). */
     private Map<String, Object> submitConsent(ProposalAssignService.Plan plan, SysUser me, Actor actor, BoardUiIds.Ui ui, boolean skip) {
         ApprovalRequest r = new ApprovalRequest();
         r.setReqType(plan.getReqType());
@@ -358,7 +358,8 @@ public class ApprovalRequestService {
         Map<String, Object> out = new LinkedHashMap<>();
         if (skip) {
             String now = Times.nowIso();
-            requireOne(requests.updateStep(s.getStepId(), "APPROVED", me.getEmpNo(), 0, TargetChangeService.AUTO_COMMENT, now));
+            // 사용자 12-07 — 처리자(ACTED_BY) = 그 건의 실제 결재자(plan.approver). 누른 사람 = 요청 이력(PA_REQUEST/PV_REQUEST)·접근 이력
+            requireOne(requests.updateStep(s.getStepId(), "APPROVED", plan.getApprover().getEmpNo(), 0, TargetChangeService.AUTO_COMMENT, now));
             String note = proposals.applyAuto(plan, r.getReqId(), me, actor, ui);
             requireOne(requests.updateRequest(r.getReqId(), "APPROVED", 1, note, now));
             out.put("mode", "AUTO");

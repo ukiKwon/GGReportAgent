@@ -408,13 +408,20 @@ public class ProposalAssignService {
     }
 
     /**
-     * 시연 자동 승인 — 요청 직후 같은 트랜잭션(결재 단계는 호출 쪽이 APPROVED·ACTED_BY=요청자로 처리). 원인 DEMO_SKIP, 쪽지 없음.
+     * 시연 자동 승인 — 요청 직후 같은 트랜잭션(결재 단계는 호출 쪽이 APPROVED·ACTED_BY=결재자로 처리). 원인 DEMO_SKIP, 쪽지 없음.
+     * 사용자 12-07 — 이력 행위자·감사 행위자 = 그 건의 결재자(plan.approver, 자기신고 확인 아님 → EMP_VERIFIED=0). 누른 사람(요청자)은 요청 이력(claim)·접근 이력에 남는다.
+     * 배정 행의 ASSIGNED_BY 는 일반 승인과 같이 요청자. 결재자 사번이 Actor 형식이 아니면 400 APPROVER_NOT_RESOLVED(전체 롤백).
      * 반환 = 요청 결과 메모(사번 없음).
      */
     @Transactional
-    public String applyAuto(Plan plan, Long reqId, SysUser me, Actor actor, BoardUiIds.Ui ui) {
+    public String applyAuto(Plan plan, Long reqId, SysUser me, Actor asRequester, BoardUiIds.Ui ui) {
+        SysUser approver = plan.approver;
+        Actor actor = approver == null ? Actor.anonymous() : Actor.claimed(approver.getEmpNo());   // verified=false
+        if (!actor.isKnown()) {   // 방어 — planAssign·planView 가 먼저 400 을 낸다. 요청자 이름으로 대신 남기지 않는다
+            throw coded(400, "APPROVER_NOT_RESOLVED", "결재자를 정할 수 없습니다 — 시스템 관리자에게 상위 결재자 지정을 요청하세요.");
+        }
         String now = Times.nowIso();
-        String by = actorEmp(actor, me.getEmpNo());
+        String by = actor.getEmpNo();
         if (plan.isAssign()) {
             String kind = plan.assignKind();
             activate(plan.bid, plan.subject.getEmpNo(), kind, me.getEmpNo(), now, reqId);
