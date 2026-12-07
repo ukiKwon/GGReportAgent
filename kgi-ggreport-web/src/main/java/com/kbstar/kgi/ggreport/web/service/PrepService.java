@@ -15,6 +15,7 @@ import com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.config.BidTargetSettings;
 import com.kbstar.kgi.ggreport.web.dto.PrepIn;
+import com.kbstar.kgi.ggreport.web.dto.TaskFileEntry;
 import com.kbstar.kgi.ggreport.web.mapper.ApprovalRequestMapper;
 import com.kbstar.kgi.ggreport.web.mapper.BidAssignmentMapper;
 import com.kbstar.kgi.ggreport.web.mapper.BidCaseMapper;
@@ -31,6 +32,8 @@ import com.kbstar.kgi.ggreport.web.support.Times;
 import com.kbstar.kgi.ggreport.web.support.Pii;
 import com.kbstar.kgi.ggreport.web.web.Actor;
 import com.kbstar.kgi.ggreport.web.web.ApiException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -134,6 +137,7 @@ public class PrepService {
     }
 
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final Logger LOG = LoggerFactory.getLogger(PrepService.class);
 
     private final PrepMapper mapper;
     private final BidAssignmentService assignments;
@@ -155,6 +159,7 @@ public class PrepService {
     private final PrepWatchSwitch watchSwitch;        // 140 C2b — 관심 기관 제안 준비(확정·시작) 스위치(기본 꺼짐)
     private final PrepStageService stageSvc;          // 143 단계 4 — 상세 응답 stages(5·6·7단계 판정·구획, 읽기만)
     private final ProposalAccess proposalAccess;      // 150 4단계 — 상세·이력 PREP 열람 허가 판정(읽기만)
+    private final TaskFileService taskFiles;          // NEXT 148 2차 — 제안서 확정본(디자이너 최종본) 파일 목록(읽기만)
 
     public PrepService(PrepMapper mapper, BidAssignmentService assignments, BidAssignmentMapper assignMapper,
                        SysUserMapper users, ApprovalRequestMapper requests, BidCaseMapper bidCases,
@@ -162,7 +167,8 @@ public class PrepService {
                        NotificationCommandService notes, PrepOpenApprovalSwitch openApproval, PrepAudit audit,
                        BidTargetSettings targetSettings, TargetLinkService links, BidTargetService targetSvc,
                        OrgScope org, WatchGate watch, PrepStageMapper stages, PrepWatchSwitch watchSwitch, PrepStageService stageSvc,
-                       ProposalAccess proposalAccess) {
+                       ProposalAccess proposalAccess, TaskFileService taskFiles) {
+        this.taskFiles = taskFiles;
         this.proposalAccess = proposalAccess;
         this.stageSvc = stageSvc;
         this.watchSwitch = watchSwitch;
@@ -299,12 +305,61 @@ public class PrepService {
             tasks = syncFacts(p, tasks);
         }
         Map<String, Object> out = view(me, p, tasks);
+        // NEXT 148 2차 — 제안서 확정본(디자이너 최종본, 영업부장 최종 결재 끝) 자동 연계. 허가로 연 상세는 1구간 밖이라 빈 배열. 사번 키 없음.
+        out.put("proposal_final", s.grant ? Collections.<Map<String, Object>>emptyList() : proposalFinal(bidCaseId));
         if (s.grant) {   // 150 4단계 — 허가로 연 상세: 읽기 전용(viewer.* 는 활성 영업 담당 기준이라 모두 false), 사번 가림
             out.put("open_request", null);   // 지명자 사번·직위·신청 의견 — 1구간 열람 범위 밖(볼 수 없는 사람에게 null 을 주는 기존 모양과 같다)
             scrubEmpNos(out);
             out.put("view_basis", VIEW_GRANT_PREP);
         }
         return out;
+    }
+
+    /**
+     * 제안서 확정본 목록 — 디자이너 작업이 최종완료일 때 그 작업 폴더의 파일. 최종완료 작업이 없거나 파일을 못 읽으면 빈 목록(상세 전체를 500 으로 만들지 않는다).
+     * 내려받기는 기존 /tasks/{task_id}/files/{name}. 결재자는 TASKS.FINAL_APPROVER 표시 이름(사번 아님).
+     */
+    private List<Map<String, Object>> proposalFinal(String bidCaseId) {
+        List<Map<String, Object>> rows = new ArrayList<>();
+        Map<String, Object> t = mapper.selectDesignFinalTask(bidCaseId);
+        if (t == null) {
+            return rows;
+        }
+        String taskId = mapCell(t, "TASK_ID");
+        if (taskId == null) {
+            return rows;
+        }
+        String approver = mapCell(t, "FINAL_APPROVER");
+        String at = mapper.selectDesignFinalAt(bidCaseId);
+        List<TaskFileEntry> files;
+        try {
+            files = taskFiles.listing(taskId);
+        } catch (RuntimeException e) {
+            LOG.warn("proposal-final listing failed type={}", e.getClass().getSimpleName());   // 파일 이름·본문은 싣지 않는다
+            return rows;
+        }
+        for (TaskFileEntry f : files) {
+            String name = f.getName();
+            int dot = name == null ? -1 : name.lastIndexOf('.');
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("name", name);
+            m.put("kind", dot < 0 ? "" : name.substring(dot + 1).toLowerCase(java.util.Locale.ROOT));
+            m.put("approved_at", at);
+            m.put("approver_name", approver);
+            m.put("task_id", taskId);
+            rows.add(m);
+        }
+        return rows;
+    }
+
+    /** 맵 결과의 칸 — 방언에 따라 열 이름 대소문자가 다르다(MySQL 은 쓴 그대로, Oracle 은 대문자). */
+    private static String mapCell(Map<String, Object> row, String key) {
+        for (Map.Entry<String, Object> e : row.entrySet()) {
+            if (key.equalsIgnoreCase(e.getKey())) {
+                return e.getValue() == null ? null : String.valueOf(e.getValue());
+            }
+        }
+        return null;
     }
 
     /** 이력(16) — 상세와 같은 열람 규칙. 사유 칸은 {@link #canSeeReason} 으로 가린다(가리는 것은 응답뿐, BID_PREP_LOG 원본은 그대로). */

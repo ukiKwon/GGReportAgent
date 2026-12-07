@@ -33,6 +33,12 @@ public interface PrepMapper {
     /** NEXT 120 ①·125 — 띠 칸·건 상태 판정 입력: 제안서 제출·결과발표·협약식·협약서 4칸의 현재 값(전체 건, 칸마다 최대 REV). PrepStage5 가 쓴다. */
     List<PrepBoardCheck> selectStageMarks();
 
+    /** 디자이너 작업이 최종완료인 행(TASK_ID·FINAL_APPROVER 키의 맵, 없으면 null) — 제안서 확정본 자동 연계(읽기만). */
+    java.util.Map<String, Object> selectDesignFinalTask(@Param("bidCaseId") String bidCaseId);
+
+    /** 디자이너 최종 결재(DSN_FINAL·OK) 중 가장 늦은 기록 시각. 기록이 없으면 null. */
+    String selectDesignFinalAt(@Param("bidCaseId") String bidCaseId);
+
     /** selectStageMarks 의 건 하나 판. */
     List<PrepBoardCheck> selectStageMarksOf(@Param("bidCaseId") String bidCaseId);
 

@@ -55,6 +55,17 @@
        AND NOT EXISTS (SELECT 1 FROM BID_PREP_CHECK n WHERE n.BID_CASE_ID = k.BID_CASE_ID AND n.COL_CD = k.COL_CD AND n.REV_NO &gt; k.REV_NO)
   </select>
 
+  <!-- 제안서 확정본 자동 연계(NEXT 148 2차) — 디자이너 작업이 영업부장 최종 결재까지 끝난(최종완료) 건. 읽기만. 결재 시각 열은 없어 BID_PREP_ACT 의 DSN_FINAL OK 최신 시각을 따로 읽는다. 양쪽 방언 같은 문장. -->
+  <select id="selectDesignFinalTask" resultType="map" flushCache="true">
+    SELECT TASK_ID, FINAL_APPROVER FROM TASKS
+     WHERE BID_CASE_ID = #{bidCaseId} AND TEAM = '디자이너' AND STATUS = '최종완료'
+  </select>
+
+  <select id="selectDesignFinalAt" resultType="string" flushCache="true">
+    SELECT MAX(LOGGED_AT) FROM BID_PREP_ACT
+     WHERE BID_CASE_ID = #{bidCaseId} AND ACTION_CD = 'DSN_FINAL' AND OUTCOME = 'OK'
+  </select>
+
   <!-- 위 질의의 건 하나 판(결재 중 건 잠금·순위 잠금 등이 쓴다). -->
   <select id="selectStageMarksOf" resultType="PrepBoardCheck" flushCache="true">
     SELECT k.BID_CASE_ID, k.COL_CD, k.REV_NO, k.MARK_CD, k.MARK_DATE FROM BID_PREP_CHECK k
