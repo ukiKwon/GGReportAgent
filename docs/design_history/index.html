@@ -234,6 +234,7 @@
   <a href="#c179">179 대표·본부장·영업부장 시작화면 — 영업추진 준비 › 일정관리(기관별 진행 현황·행사표)·첫 진입 2주 일정 팝업 (2026-12-07)</a>
   <a href="#c180">180 행사 일정 관리 — 행 더블클릭 수정 팝업(시간·장소·참석), 수정일자 (2026-12-07)</a>
   <a href="#c181">181 머리 띠 [주요 일정] 단추와 월 달력 창 — 모든 사용자 (2026-12-07)</a>
+  <a href="#c182">182 행사 일정 관리 — 수정 팝업에서 예정 날짜·미정 고치기 (2026-12-07)</a>
 </nav>
 
 <section class="ch" id="c1">
@@ -3444,5 +3445,23 @@
 
 <p class="foot">추가 규칙: 이 파일은 화면(마크업·CSS·문구·메뉴)이 바뀌는 커밋마다 새 장(section.ch)을 아래에 이어 붙이고, design-reviewer가 커밋 전 확인합니다(CLAUDE.md 5절). 근거 보고서: handoff/agents/design-reviewer/.</p>
 </div>
+<section class="ch" id="c182">
+<h2>182 행사 일정 관리 — 수정 팝업에서 예정 날짜·미정 고치기 (2026-12-07)</h2>
+<div class="why">왜: 대표·본부장·부장 일정에 맞춰 행사 날짜가 자주 바뀌는데 날짜만은 기관 상세로 건너가 고쳐야 했다(사용자 12-07).</div>
+<div class="ba">
+<div class="col before"><header>전</header><div class="body"><div class="mock">
+<p style="font-size:12px;margin:0 0 6px">• 수정 팝업 맨 위 날짜는 고칠 수 없는 글자, 옆에 '날짜는 기관 상세에서 고칩니다.'</p>
+<p style="font-size:12px;margin:0 0 6px">• 목록에서 날짜를 안 정한 행사와 미정으로 둔 행사가 둘 다 '미정'</p>
+</div></div></div>
+<div class="col after"><header>후</header><div class="body"><div class="mock">
+<p style="font-size:12px;margin:0 0 6px">• 팝업 맨 위 '예정 날짜' 입력 칸. 가격결정위원회·출연금심의위원회·이사회는 옆에 '미정' 체크</p>
+<p style="font-size:12px;margin:0 0 6px">• 날짜를 비우거나 저장할 수 없는 날짜 변경이면 [저장]을 누른 뒤 칸 아래 붉은 줄</p>
+<p style="font-size:12px;margin:0 0 6px">• 이사회 담당이 아닌 사람은 날짜 칸이 회색으로 꺼지고 시각·장소·참석만 고친다</p>
+<p style="font-size:12px;margin:0 0 6px">• 날짜를 저장하면 목록을 다시 불러오고, 목록에서 빠지면 이유가 상태 줄에 남는다</p>
+<p style="font-size:12px;margin:0 0 6px">• 안 정한 행사는 '날짜 없음', 미정으로 둔 행사는 '미정'</p>
+</div></div></div>
+</div>
+<p class="legend-note">근거: handoff/agents/design-reviewer/2026-12-07_1825_aec5ab71.md(규격), docs/화면규칙/행사 일정 관리.md. 새 색·변수 없음. 실제 화면 확인은 아직.</p>
+</section>
 </body>
 </html>

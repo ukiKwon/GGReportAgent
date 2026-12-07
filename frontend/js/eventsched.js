@@ -1,10 +1,10 @@
 (function (root) {
   'use strict';
-  // 행사 일정 관리(NEXT 151 ②, 2026-12-07): 영업팀원·영업팀장·영업부장은 행사의 시각·장소·참석·메모를 고치고, 대표·본부장은 보기만 한다.
+  // 행사 일정 관리(NEXT 151 ②, 2026-12-07): 영업팀원·영업팀장·영업부장은 행사의 날짜·시각·장소·참석·메모를 고치고, 대표·본부장은 보기만 한다.
   // 서버: GET /event-schedules(목록, 화면 event_sched · 버튼 tab_open|refresh) · PUT /bidcases/{건}/events/{행사}(한 건 통째 저장, 버튼 edit_save, base_rev 필수).
-  //   ExecHomeUiIds 허용 목록과 1:1(시험이 서버 소스와 대조). 오류 본문은 {detail:{code,message}} — 400 BAD_* 칸 옆 표시, 409 STALE_EVENT 등 다시 불러오기, 403·404 고정 안내.
+  //   ExecHomeUiIds 허용 목록과 1:1(시험이 서버 소스와 대조). 오류 본문은 {detail:{code,message}} — 400 BAD_* 칸 옆 표시, 409 STALE_EVENT 등 다시 불러오기, 403·404 고정 안내(이사회 담당 아님 403 은 팝업 유지).
   // 규칙: docs/화면규칙/행사 일정 관리.md 사용자 결정 12-07 — '고치기' 열 없음(행 더블클릭·Enter로 수정 팝업), 쪽지 UI 없음, 수정일자는 날짜만.
-  // 날짜는 이번 서버가 받지 않는다(기관 상세에서 고침) — 팝업에는 읽기 전용으로만 보인다. 모든 서버 글은 esc/textContent 로만 쓴다(보안 N8).
+  // 예정 날짜(④)는 plan_date·tbd·plan_base_rev 세 키로 보낸다. 날짜가 원래 없고 그대로면, 또는 can_edit_date=false 면 세 키를 모두 뺀다. 모든 서버 글은 esc/textContent 로만 쓴다(보안 N8).
   // 순수 부분(날짜·거르기·*Html·검증)은 node 테스트 대상, DOM 부분(mount 이하)은 브라우저 전용. 날짜·거르기 도우미는 exechome.js 것을 쓴다.
   const isNode = typeof require === 'function' && typeof module !== 'undefined';
   const logic = isNode ? require('./logic.js') : root.logic;
@@ -21,10 +21,17 @@
   es.STALE_MSG = '일정을 저장하지 못했습니다. 다른 사람이 먼저 이 행사를 고쳤습니다. 새로 불러온 목록에서 다시 고치세요.';
   es.ATTEND_LABEL = { UNSET: '—', ATTEND: '참석', ABSENT: '불참' };
   // 고칠 수 없는 행을 열었을 때: 임원은 화면 전체가 보기만, 영업 쪽은 이 건의 담당이 아닌 경우(담당 이름은 noEditReason 이 끼운다).
-  es.NOEDIT_EXEC_MSG = '이 화면은 보기만 합니다. 시각·장소·참석은 담당 영업·영업팀장·영업부장이 고칩니다.';
+  es.NOEDIT_EXEC_MSG = '이 화면은 보기만 합니다. 날짜·시각·장소·참석은 담당 영업·영업팀장·영업부장이 고칩니다.';
   es.NOEDIT_MSG = '이 행사는 고칠 수 없습니다. 이 건의 담당이 아닙니다.';
-  es.INTRO_EXEC = '행사의 시각·장소·참석을 봅니다. 고치는 것은 담당 영업·영업팀장·영업부장입니다.';
-  es.INTRO_EDIT = '행사의 시각·장소·참석·메모를 고칩니다.';
+  es.INTRO_EXEC = '행사의 날짜·시각·장소·참석을 봅니다. 고치는 것은 담당 영업·영업팀장·영업부장입니다.';
+  es.INTRO_EDIT = '행사의 날짜·시각·장소·참석·메모를 고칩니다.';
+  // 예정 날짜 칸의 오류·저장 안내(design-reviewer 12-07 규격 5·6절)
+  es.DATE_REQ_MSG = '예정 날짜를 연·월·일까지 모두 적어 주세요. 날짜를 지우려면 기관 상세에서 하세요.';
+  es.BAD_DATE_MSG = '예정 날짜를 확인해 주세요. 1년 전부터 3년 뒤까지 적을 수 있습니다.';
+  es.TBD_MSG = '이 행사는 미정을 고를 수 없습니다. 예정 날짜를 적어 주세요.';
+  es.STALE_PLAN_MSG = '일정을 저장하지 못했습니다. 그 사이 다른 사람이 이 행사의 예정 날짜를 바꿨습니다. 새로 불러온 목록에서 날짜를 확인한 뒤 다시 고치세요.';
+  es.FIRST_DATE_MSG = '일정을 저장하지 못했습니다. 이 행사는 아직 예정 날짜가 없습니다. 날짜는 기관 상세에서 먼저 정하세요.';
+  es.TBD_EVENTS = ['FIN_COMMITTEE', 'BIZ_COMMITTEE', 'BOARD'];   // '미정'을 고를 수 있는 행사(서버 isStageStep)
   es.RO_HINT = '보기만';
   es.DEPT_HINT = '부장 참석을 고르면 부서를 고를 수 있습니다';
   es.SAVE_FAIL_MSG = '일정을 저장하지 못했습니다. 서버에 연결되지 않았습니다. 잠시 뒤 [저장]을 다시 누르세요.';
@@ -39,6 +46,7 @@
   const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
   const MISS = '<span class="rs-chip none">미기입</span>';
   const TBD = '<span class="rs-chip none">미정</span>';
+  const NODATE = '<span class="rs-chip none">날짜 없음</span>';
   const DASH = '—';
   function str(v) { return v == null ? '' : String(v); }
   function E(v) { return esc(str(v)); }
@@ -77,9 +85,19 @@
   };
 
   // ── 순수: 수정 팝업 입력 → PUT 본문 ───────────────────────────────
-  // f = {time, place, ceo, exec, dept, depts[], memo}. 서버 검증(EventSchedules.validate)과 같은 틀의 문구. 통째로 보낸다(안 보낸 칸은 서버가 비움).
+  // f = {date, tbd, dateBad, time, place, ceo, exec, dept, depts[], memo}. 서버 검증(EventSchedules.validate·validateDate)과 같은 틀의 문구. 통째로 보낸다(안 보낸 칸은 서버가 비움).
+  // 예정 날짜만 예외: plan_base_rev 를 안 보내면 서버가 날짜를 그대로 둔다.
   es.formToBody = function (f, row) {
     const errors = {};
+    let dateKeys = null;
+    if (row && row.can_edit_date !== false) {
+      const date = str(f.date), tbd = f.tbd === true;
+      // 처음에 날짜·미정이 있었거나 사용자가 넣었을 때만 건드린다(dateBad = 연·월·일을 적다 만 칸).
+      if (ymd(row.plan_date) || row.tbd === true || date || tbd || f.dateBad === true) {
+        if (!tbd && !date) errors.date = es.DATE_REQ_MSG;
+        dateKeys = { plan_date: tbd ? null : date, tbd: tbd, plan_base_rev: typeof row.plan_base_rev === 'number' ? row.plan_base_rev : 0 };
+      }
+    }
     const time = str(f.time).trim(), place = str(f.place).trim(), memo = str(f.memo).replace(/\r\n/g, '\n').trim();
     if (time && !TIME_RE.test(time)) errors.time = es.TIME_MSG;
     if (/[\r\n\u0000-\u001f]/.test(place) || Array.from(place).length > 100) errors.place = '장소는 줄바꿈 없이 100자 이내로 적어 주세요.';
@@ -90,13 +108,51 @@
     if (dept === 'ATTEND' && !depts.length) errors.dept = '부장 참석이면 부서를 하나 이상 골라 주세요.';
     if (depts.length > 10) errors.dept = '부장 참석 부서는 10개 이내로 골라 주세요.';
     const bad = Object.keys(errors).length > 0;
-    return { ok: !bad, errors: errors, body: bad ? null : {
+    return { ok: !bad, errors: errors, body: bad ? null : Object.assign({
       start_time: time || null, place: place || null, attend_ceo: ok(f.ceo), attend_exec_head: ok(f.exec), attend_dept_head: dept,
-      attend_dept_cds: depts, memo: memo || null, base_rev: row && typeof row.base_rev === 'number' ? row.base_rev : 0 } };
+      attend_dept_cds: depts, memo: memo || null, base_rev: row && typeof row.base_rev === 'number' ? row.base_rev : 0 }, dateKeys) };
   };
+  // 날짜 칸을 끄는 조건: 날짜를 바꿀 수 없는 행(can_edit_date=false)이거나 미정 체크.
+  es.dateDisabled = function (row, tbd) { return !!(row && row.can_edit_date === false) || !!tbd; };
   // 서버 오류 코드 → 팝업 칸. 모르는 코드는 팝업 맨 아래 한 줄(generic).
   es.fieldOfCode = function (code) {
-    return { BAD_TIME: 'time', BAD_PLACE: 'place', BAD_MEMO: 'memo', BAD_ATTEND: 'dept', BAD_DEPT: 'dept' }[str(code)] || 'generic';
+    return { BAD_TIME: 'time', BAD_PLACE: 'place', BAD_MEMO: 'memo', BAD_ATTEND: 'dept', BAD_DEPT: 'dept',
+      BAD_DATE: 'date', DATE_REQUIRED: 'date', TBD_NOT_ALLOWED: 'date' }[str(code)] || 'generic';
+  };
+  // 400 문구: 날짜 코드는 화면 상수, BAD_DATE 와 그 밖은 서버 글(비면 기본 글).
+  es.fieldMsg = function (code, message) {
+    if (code === 'DATE_REQUIRED') return es.DATE_REQ_MSG;
+    if (code === 'TBD_NOT_ALLOWED') return es.TBD_MSG;
+    return str(message) || (code === 'BAD_DATE' ? es.BAD_DATE_MSG : '입력한 값을 확인해 주세요.');
+  };
+  // 팝업을 두고 날짜 칸에 붉게 보일 거부(403 이사회 담당 아님·409 결과 등록). 아니면 ''. row = 팝업을 열 때의 행(처음 값).
+  es.dateBlockMsg = function (status, code, row) {
+    const board = status === 403 && code === 'BOARD_DATE_ASSIGNEE_ONLY', result = status === 409 && code === 'RESULT_SET';
+    if (!board && !result) return '';
+    const d = ymd(row && row.plan_date), init = row && row.tbd === true ? '미정' : (d ? d + '(' + eh.weekday(d) + ')' : '빈 칸');
+    const josa = d && !(row && row.tbd === true) ? '로' : '으로';   // '…일(토)' 뒤는 '로', '미정'·'빈 칸' 뒤는 '으로'
+    if (result) return '이 이사회는 의결 결과가 등록되어 개최일을 여기서 바꿀 수 없습니다. 날짜를 처음 값 ' + init + josa + ' 되돌리고 저장하거나, 개최일은 기관 상세 이사회 단계의 \'개최 결과 확인\'에서 고치세요.';
+    const names = Array.isArray(row && row.assignee_names) ? row.assignee_names.map(str).filter(Boolean) : [];
+    return '이사회 개최일은 담당 영업' + (names.length ? '(' + names[0] + ')' : '') + '만 바꿀 수 있습니다. 날짜를 처음 값 ' + init + josa + ' 되돌리면 시각·장소·참석은 저장됩니다.';
+  };
+  // 409 로 팝업을 닫고 다시 불러올 때의 상태 줄 문구.
+  es.conflictMsg = function (code, message) {
+    if (code === 'STALE_PLAN') return es.STALE_PLAN_MSG;
+    if (code === 'FIRST_DATE_ELSEWHERE') return es.FIRST_DATE_MSG;
+    return code === 'STALE_EVENT' || !message ? es.STALE_MSG : message;
+  };
+  // 날짜가 저장된 뒤의 안내. ev = 저장 응답의 event, v = {from, to, today, pastEx}. keep = 접지 않음(목록에서 안 보이게 된 경우).
+  es.dateSavedNote = function (name, ev, v) {
+    const head = name + ' 일정을 저장했습니다. ';
+    const d = ymd(ev && ev.plan_date), from = ymd(v && v.from), to = ymd(v && v.to);
+    if (d && ((from && d < from) || (to && d > to))) {
+      return { text: head + '조회 기간(' + from + ' ~ ' + to + ') 밖의 날짜(' + d + ')로 옮겨 이 목록에서 빠졌습니다. 기관 상세에서 볼 수 있습니다.', keep: true };
+    }
+    if (d && v && v.pastEx && d < v.today) {
+      return { text: head + '새 예정 날짜가 지난 날이라 \'지난 행사는 제외\'에 걸려 목록에서 숨겨졌습니다. 체크를 풀면 보입니다.', keep: true };
+    }
+    const when = d ? (+d.slice(5, 7)) + '월 ' + (+d.slice(8, 10)) + '일(' + eh.weekday(d) + ')' : '미정';
+    return { text: head + '예정 날짜를 ' + when + (d ? '로' : '으로') + ' 바꿨습니다.', keep: false };
   };
   // 저장 응답의 event 칸을 목록 행에 합친다(사번·이름 없음). 입력은 바뀌지 않는다.
   // 바뀐 내용이 없어(saved:false) 수정일이 비어 오거나 event.modified_on 이 null 이면 기존 수정일을 지키지 않고 지우면 거짓이 되므로 그대로 둔다.
@@ -104,7 +160,7 @@
     const o = Object.assign({}, row);
     if (!ev) return o;
     const keepMod = saved === false || ev.modified_on == null;
-    ['base_rev', 'start_time', 'place', 'attend_ceo', 'attend_exec_head', 'attend_dept_head', 'attend_dept_cds', 'attend_dept_names', 'memo', 'modified_on'].forEach(function (k) {
+    ['plan_date', 'tbd', 'plan_base_rev', 'base_rev', 'start_time','place', 'attend_ceo', 'attend_exec_head', 'attend_dept_head', 'attend_dept_cds', 'attend_dept_names', 'memo', 'modified_on'].forEach(function (k) {
       if (k === 'modified_on' && keepMod) return;
       if (Object.prototype.hasOwnProperty.call(ev, k)) o[k] = ev[k];
     });
@@ -125,7 +181,7 @@
     const bid = str(e.bid_case_id), ev = str(e.event_cd), d = ymd(e.plan_date), past = !!d && d < today, cx = e.event_status === 'CANCELLED';
     const inScope = e.in_scope !== false && ID_RE.test(bid) && EV_RE.test(ev);
     const cls = (inScope ? 'evs-row' : 'evs-out') + (past ? ' past' : '') + (cx ? ' cx' : '') + (inScope && !es.isEditable(e) ? ' ro' : '');
-    const dcell = d ? '<span class="eh-d">' + esc(d.slice(5)) + ' <span class="eh-dw">(' + esc(eh.weekday(d)) + ')</span></span><span class="sr-only">' + esc(eh.spoken(d)) + '</span><span class="eh-dsub">' + (past ? '지남' : esc(eh.dn(eh.diffDays(d, today)))) + '</span>' : TBD;
+    const dcell = d ? '<span class="eh-d">' + esc(d.slice(5)) + ' <span class="eh-dw">(' + esc(eh.weekday(d)) + ')</span></span><span class="sr-only">' + esc(eh.spoken(d)) + '</span><span class="eh-dsub">' + (past ? '지남' : esc(eh.dn(eh.diffDays(d, today)))) + '</span>' : (e.tbd === true ? TBD : NODATE);
     const miss = d ? MISS : '<span aria-label="아직 적을 차례가 아님">' + DASH + '</span>';
     const tm = str(e.start_time) ? '<span class="eh-tm">' + E(e.start_time) + '</span>' : miss;
     const pl = str(e.place) ? '<div class="eh-place" title="' + E(e.place) + '">' + E(e.place) + '</div>' : miss;
@@ -150,12 +206,15 @@
     const head = '<thead><tr><th scope="col" rowspan="2">날짜</th><th scope="col" rowspan="2">시간</th><th scope="col" rowspan="2">행사</th><th scope="col" rowspan="2">기관</th><th scope="col" rowspan="2">장소</th>' +
       '<th scope="colgroup" colspan="3" class="eh-grp">참석</th><th scope="col" rowspan="2">수정일자</th></tr><tr><th scope="col">대표</th><th scope="col">본부장</th><th scope="col">부장</th></tr></thead>';
     const body = r.list.length ? r.list.map(function (e) { return rowHtml(e, today); }).join('') : tbl.rowHtml(9);
-    const note = r.list.length ? '' : tbl.noteHtml('고른 조건에 맞는 행사가 없습니다.', '<button type="button" data-evs-act="clear">거르기 지우기</button>');
+    // PT·협약식은 날짜가 있어야 목록에 나온다 — 골라서 0건일 때만 알린다(지난 행사가 숨겨져 0건이면 사실이 아니므로 기본 글).
+    const noDated = r.pastHid ? '' : v.kind === 'PT' ? eh.EVENT_LABEL.PT + '가' : v.kind === 'CEREMONY' ? eh.EVENT_LABEL.CEREMONY + '이' : '';
+    const emptyText = noDated ? '날짜가 정해진 ' + noDated + ' 없습니다. 날짜는 기관 상세에서 정하면 이 목록에 나옵니다.' : '고른 조건에 맞는 행사가 없습니다.';
+    const note = r.list.length ? '' : tbl.noteHtml(emptyText,'<button type="button" data-evs-act="clear">거르기 지우기</button>');
     return (data && data.truncated ? '<p class="pl-warn" role="note">' + esc(eh.TRUNC_EVENTS_MSG) + '</p>' : '') +
       '<section class="eh-pane">' + filters + '<div class="eh-tscroll"><table class="rs-tt eh-tt evs-tt" aria-label="행사 일정 관리. 날짜, 시간, 행사, 기관, 장소, 참석(대표·본부장·부장), 수정일자. 행을 더블클릭하거나 행에서 Enter를 누르면 수정 창이 열림">' +
       '<colgroup><col style="width:9%"><col style="width:7%"><col style="width:14%"><col style="width:16%"><col style="width:15%"><col style="width:7%"><col style="width:8%"><col style="width:12%"><col style="width:12%"></colgroup>' +
       head + '<tbody>' + body + '</tbody></table></div>' +
-      '<p class="eh-mxnote db-why">행을 더블클릭하거나 행에서 Enter를 누르면 수정 창이 열립니다. 참석 칸의 — 는 아직 설정하지 않은 것입니다. 시간·장소가 비어 있으면 \'미기입\'입니다. 날짜가 지난 행사는 회색 바탕입니다.</p></section>' + note;
+      '<p class="eh-mxnote db-why">행을 더블클릭하거나 행에서 Enter를 누르면 수정 창이 열립니다. 참석 칸의 — 는 아직 설정하지 않은 것입니다. 시간·장소가 비어 있으면 \'미기입\'입니다. 날짜를 정하지 않은 행사는 \'날짜 없음\', 미정으로 둔 행사는 \'미정\'입니다. 날짜가 지난 행사는 회색 바탕입니다.</p></section>' + note;
   };
   es.rangeHtml = function (data) {
     return '보는 범위 <b>' + E(eh.scopeText(data && data.scope)) + '</b>' + (data && ymd(data.from) ? ' · 조회 기간 <b>' + esc(ymd(data.from) + ' ~ ' + ymd(data.to)) + '</b>' : '');
@@ -175,10 +234,12 @@
     }).join('');
     return '<div class="evs-f"><span class="evs-fl" id="evs-l-' + key + '">' + esc(label) + '</span><div class="eh-seg" id="evs-g-' + key + '" role="group" aria-labelledby="evs-l-' + key + '">' + b + '</div></div>';
   }
-  // 수정 팝업. depts = dept_options[{dept_cd,dept_name}]. 날짜는 읽기 전용 표시(서버가 날짜를 받지 않는다).
+  // 수정 팝업. depts = dept_options[{dept_cd,dept_name}]. can_edit_date=false 면 날짜·미정은 처음 값을 보여 주되 끈다.
   es.editHtml = function (row, depts, today) {
     const d = ymd(row.plan_date), picked = Array.isArray(row.attend_dept_cds) ? row.attend_dept_cds.map(str) : [];
-    const dateText = d ? d + ' (' + eh.weekday(d) + ')' : '미정';
+    const tbd = row.tbd === true;
+    const tbdBox = es.TBD_EVENTS.indexOf(str(row.event_cd)) < 0 ? '' :
+      '<label class="eh-ck"><input type="checkbox" id="evs-tbd" aria-label="예정 날짜 미정"' + (tbd ? ' checked' : '') + (es.dateDisabled(row, false) ? ' disabled' : '') + '> 미정</label>';
     const dept = str(row.attend_dept_head) === 'ATTEND' || str(row.attend_dept_head) === 'ABSENT' ? str(row.attend_dept_head) : 'UNSET';
     const known = (Array.isArray(depts) ? depts : []).filter(function (o) { return o && ID_RE.test(str(o.dept_cd)); });
     const optHtml = function (cd, name, checked) {
@@ -196,7 +257,7 @@
     return '<div id="evs-edit" class="modal-overlay" style="display:none;"><div class="dlg dlg--wide evs-dlg" role="dialog" aria-modal="true" aria-labelledby="evs-edit-t">' +
       '<header class="dlg-bar"><h2 class="dlg-t" id="evs-edit-t" tabindex="-1">' + E(row.institution_name) + ' · ' + E(labelOf(str(row.event_cd))) + ' 수정</h2></header>' +
       '<div class="dlg-body">' +
-      '<div class="evs-f"><span class="evs-fl">날짜</span><span class="evs-ro" id="evs-date">' + E(dateText) + '</span><span class="db-why">날짜는 기관 상세에서 고칩니다.</span></div>' +
+      '<div class="evs-f"><label class="evs-fl" for="evs-date">예정 날짜</label><div class="evs-dline"><input type="date" id="evs-date" value="' + (tbd ? '' : E(d)) + '"' + (es.dateDisabled(row, tbd) ? ' disabled' : '') + '>' + tbdBox + '</div></div>' +
       '<div class="evs-f"><label class="evs-fl" for="evs-time">시작 시각</label><input type="text" id="evs-time" inputmode="numeric" maxlength="5" placeholder="예: 14:30" autocomplete="off" value="' + E(row.start_time) + '"></div>' +
       '<div class="evs-f"><label class="evs-fl" for="evs-place">장소</label><input type="text" id="evs-place" maxlength="100" autocomplete="off" value="' + E(row.place) + '"></div>' +
       attGroup('ceo', '대표 참석', ceo) + attGroup('exec', '본부장 참석', exec) + attGroup('dept', '부장 참석', dept) +
@@ -223,12 +284,12 @@
   function announce(text) { const l = $('evs-live'); if (!l) return; l.textContent = ''; setTimeout(function () { if (host && l.isConnected) l.textContent = text; }, 30); }
   function refocus(sel) { const el = host ? host.querySelector(sel) : null; if (el && el.focus) el.focus(); }
   function clearMsgTimer() { if (msgTimer) { clearTimeout(msgTimer); msgTimer = null; } }
-  // 상태 줄: 성공·안내는 8초 뒤 접히고, 오류는 다음 동작까지 남는다.
-  function line(text, isErr) {
+  // 상태 줄: 성공·안내는 8초 뒤 접히고, 오류와 keep 안내는 다음 동작까지 남는다.
+  function line(text, isErr, opts) {
     const n = $('evs-msg'); if (!n) return;
     clearMsgTimer();
     if (root.dlg && root.dlg.line) root.dlg.line(n, text, isErr); else n.textContent = text || '';
-    if (text && !isErr) msgTimer = setTimeout(function () { msgTimer = null; const m = $('evs-msg'); if (m && root.dlg && root.dlg.line) root.dlg.line(m, '', false); }, es.MSG_HIDE_MS);
+    if (text && !isErr && !(opts && opts.keep)) msgTimer = setTimeout(function () { msgTimer = null; const m = $('evs-msg'); if (m && root.dlg && root.dlg.line) root.dlg.line(m, '', false); }, es.MSG_HIDE_MS);
   }
 
   function send(method, url, button, body) {
@@ -283,14 +344,15 @@
     const val = function (id) { const n = ov.querySelector('#' + id); return n ? n.value : ''; };
     const att = function (k) { const b = ov.querySelector('[data-evs-att="' + k + '"][aria-pressed="true"]'); return b ? b.getAttribute('data-v') : 'UNSET'; };
     const depts = Array.prototype.map.call(ov.querySelectorAll('input[name="evs-dept"]:checked'), function (c) { return c.value; });
-    return { time: val('evs-time'), place: val('evs-place'), ceo: att('ceo'), exec: att('exec'), dept: att('dept'), depts: depts, memo: val('evs-memo') };
+    const dn = ov.querySelector('#evs-date'), tb = ov.querySelector('#evs-tbd');
+    return { date: val('evs-date'), tbd: !!(tb && tb.checked), dateBad: !!(dn && dn.validity && dn.validity.badInput), time: val('evs-time'),place: val('evs-place'), ceo: att('ceo'), exec: att('exec'), dept: att('dept'), depts: depts, memo: val('evs-memo') };
   }
   function clearFieldErrors(ov) {
-    ['evs-time', 'evs-place', 'evs-memo', 'evs-depts'].forEach(function (id) { const n = ov.querySelector('#' + id); if (n && root.dlg) root.dlg.clearInvalid(n); });
+    ['evs-date', 'evs-time', 'evs-place','evs-memo', 'evs-depts'].forEach(function (id) { const n = ov.querySelector('#' + id); if (n && root.dlg) root.dlg.clearInvalid(n); });
     const m = ov.querySelector('#evs-edit-msg'); if (m && root.dlg) root.dlg.line(m, '', false);
   }
   function showFieldError(ov, key, msg) {
-    const id = { time: 'evs-time', place: 'evs-place', memo: 'evs-memo', dept: 'evs-depts' }[key];
+    const id = { date: 'evs-date', time: 'evs-time',place: 'evs-place', memo: 'evs-memo', dept: 'evs-depts' }[key];
     const n = id ? ov.querySelector('#' + id) : null;
     if (n && root.dlg) { root.dlg.invalid(n, msg, {}); return n; }
     const m = ov.querySelector('#evs-edit-msg'); if (m && root.dlg) root.dlg.line(m, msg, true);
@@ -298,7 +360,8 @@
   }
   // 칸 오류 뒤 포커스: 부서 오류는 칸 묶음(포커스 못 받음) 대신 고를 수 있는 첫 부서 체크박스로.
   function focusField(ov, key, n) {
-    const t = key === 'dept' ? ov.querySelector('input[name="evs-dept"]:not(:disabled)') || n : n;
+    // 날짜 칸이 미정 체크로 꺼져 있으면 체크로 보낸다.
+    const t = key === 'dept' ? ov.querySelector('input[name="evs-dept"]:not(:disabled)') || n : key === 'date' && n && n.disabled ? ov.querySelector('#evs-tbd') : n;
     if (t && t.focus) t.focus();
   }
   // 팝업이 오류로 닫힌 뒤 목록이 다시 그려지면 그 행(없으면 표 제목)으로 포커스를 돌린다.
@@ -336,8 +399,15 @@
         if (k === 'dept') setDeptEnabled();
       }
     });
+    const dateEl = ov.querySelector('#evs-date'), tbdEl = ov.querySelector('#evs-tbd');
+    // 미정: 체크하면 날짜를 비우고 끈다. 해제는 켜기만(날짜를 바꿀 수 없는 행은 계속 꺼 둔다).
+    if (tbdEl) tbdEl.addEventListener('change', function () {
+      root.dlg.clearInvalid(dateEl);
+      if (tbdEl.checked) dateEl.value = '';
+      dateEl.disabled = es.dateDisabled(row, tbdEl.checked);
+    });
     root.dlg.open(ov, {
-      focus: ov.querySelector('#evs-time'),
+      focus: row.can_edit_date === false ? ov.querySelector('#evs-time') : (dateEl.disabled && tbdEl ? tbdEl : dateEl),
       isDirty: function () { return !cur.saving && JSON.stringify(readForm(ov)) !== first; },
       restoreFallback: function () { return host ? host.querySelector('tr[data-evs-case="' + cur.bid + '"][data-evs-ev="' + cur.ev + '"]') || $('evs-refresh') : null; },
       onClose: function () { if (ov.parentNode) ov.parentNode.removeChild(ov); if (EDIT === cur) EDIT = null; }
@@ -376,6 +446,12 @@
           G.data.rows = G.data.rows.map(function (x) { return es.rowKey(x) === cur.bid + '|' + cur.ev ? es.applySaved(x, r.data.event, r.data.saved) : x; });
         }
         const nm = str(row.institution_name) + ' ' + labelOf(cur.ev);
+        if (r.data.date_saved === true) {   // 행 순서·조회 기간은 서버 기준 — 안내를 정한 뒤 다시 불러온다
+          const d = (my && my.data) || {};
+          const note = es.dateSavedNote(nm, r.data.event, { from: d.from, to: d.to, today: todayNow(), pastEx: S.pastEx });
+          closeEdit(false); pendingFocus = { bid: cur.bid, ev: cur.ev }; load(es.BTN.refresh); line(note.text, false, { keep: note.keep }); announce(note.text);
+          return;
+        }
         closeEdit(false); paint();
         refocus('tr[data-evs-case="' + cur.bid + '"][data-evs-ev="' + cur.ev + '"]');
         const msg = r.data.saved === false ? '바뀐 내용이 없어 저장하지 않았습니다.' : nm + ' 일정을 저장했습니다.';
@@ -384,13 +460,18 @@
       }
       const g = ov.querySelector('#evs-edit-msg');
       if (r.code === 400) {
-        const key = es.fieldOfCode(r.dcode), n = showFieldError(ov, key, r.message || '입력한 값을 확인해 주세요.');
+        const key = es.fieldOfCode(r.dcode), n = showFieldError(ov, key, es.fieldMsg(r.dcode, r.message));
         focusField(ov, key, n);
+        return;
+      }
+      const blocked = es.dateBlockMsg(r.code, r.dcode, row);
+      if (blocked) {   // 날짜만 못 바꾸는 상태 — 팝업과 입력을 둔다
+        focusField(ov, 'date', showFieldError(ov, 'date', blocked));
         return;
       }
       if (r.code === 401) { if (g) root.dlg.line(g, es.UNAUTH_MSG, true); return; }   // 입력을 지키려고 팝업은 둔다
       if (r.code === 409) {   // 다른 사람이 먼저 고쳤거나 상태가 바뀜 — 팝업을 닫고 목록을 다시 불러온 뒤 그 행으로 돌아간다
-        const m = r.dcode === 'STALE_EVENT' || !r.message ? es.STALE_MSG : r.message;
+        const m = es.conflictMsg(r.dcode, r.message);
         closeEdit(false); pendingFocus = { bid: cur.bid, ev: cur.ev }; load(es.BTN.refresh); line(m, true); announce(m);
         return;
       }

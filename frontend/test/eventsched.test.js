@@ -58,7 +58,7 @@ test('칸 값: 참석 글자·부장 부서 줄임(외 n)·수정일자 날짜�
   assert.strictEqual(es.modifiedText(null), '—'); assert.strictEqual(es.modifiedText('어제'), '—');
   assert.strictEqual(es.isEditable(R1), true); assert.strictEqual(es.isEditable(R3), false); assert.strictEqual(es.isEditable(R5), false);
   // 2: 임원 / 영업 두 글, '확인 전인 건만' 문구 없음, 담당 영업 이름(없으면 생략)
-  assert.strictEqual(es.noEditReason(R3, true), '이 화면은 보기만 합니다. 시각·장소·참석은 담당 영업·영업팀장·영업부장이 고칩니다.');
+  assert.strictEqual(es.noEditReason(R3, true), '이 화면은 보기만 합니다. 날짜·시각·장소·참석은 담당 영업·영업팀장·영업부장이 고칩니다.');
   assert.strictEqual(es.noEditReason(R3, false), '이 행사는 고칠 수 없습니다. 이 건의 담당이 아닙니다. 담당 영업(김영희)에게 고쳐 달라고 하세요.');
   assert.strictEqual(es.noEditReason(R5, false), '이 행사는 고칠 수 없습니다. 이 건의 담당이 아닙니다. 담당 영업에게 고쳐 달라고 하세요.');
   assert.ok(es.noEditReason(R3, false).indexOf('확인 전') < 0 && es.noEditReason(R3, true).indexOf('확인 전') < 0 && es.OUTSIDE_MSG === undefined);
@@ -68,8 +68,8 @@ test('보기만 안내: 임원이고 고칠 수 있는 줄이 없을 때만, 안
   assert.strictEqual(es.isReadOnly({ rows: [R3, R5] }, true), true);
   assert.strictEqual(es.isReadOnly({ rows: [R3, R1] }, true), false, '고칠 수 있는 줄이 하나라도 있으면 보기만 아님');
   assert.strictEqual(es.isReadOnly({ rows: [R3] }, false), false, '임원이 아니면 보기만 표지 없음');
-  assert.strictEqual(es.introText(true), '행사의 시각·장소·참석을 봅니다. 고치는 것은 담당 영업·영업팀장·영업부장입니다.');
-  assert.strictEqual(es.introText(false), '행사의 시각·장소·참석·메모를 고칩니다.');
+  assert.strictEqual(es.introText(true), '행사의 날짜·시각·장소·참석을 봅니다. 고치는 것은 담당 영업·영업팀장·영업부장입니다.');
+  assert.strictEqual(es.introText(false), '행사의 날짜·시각·장소·참석·메모를 고칩니다.');
   assert.ok(es.isExecCtx({ role: '임원', master: false }) && !es.isExecCtx({ role: '임원', master: true }) && !es.isExecCtx({ role: '영업부장' }) && !es.isExecCtx(null));
   const h = es.bodyHtml({ kind: 'all', pastEx: false }, DATA, TODAY);
   assert.ok(/<tr class="evs-row past ro"[^>]*data-evs-case="B3"[^>]*aria-description="보기만"/.test(h) || /<tr class="evs-row ro[^"]*"[^>]*data-evs-case="B3"[^>]*aria-description="보기만"/.test(h), 'ro 줄 aria-description');
@@ -84,7 +84,8 @@ test('표 마크업: 열 이름(고치기·마지막 변경 없음)·행 더블�
   assert.ok(h.indexOf('colspan="3"') > 0);
   assert.ok(h.indexOf('data-evs-case="B1" data-evs-ev="BOARD" tabindex="0" aria-keyshortcuts="Enter"') > 0);
   assert.ok(h.indexOf('class="rs-chip none">미기입<') > 0, '시각·장소가 비면 미기입');
-  assert.ok(h.indexOf('class="rs-chip none">미정<') > 0, '날짜 없는 행사는 미정');
+  assert.ok(h.indexOf('class="rs-chip none">날짜 없음<') > 0 && h.indexOf('class="rs-chip none">미정<') < 0, '날짜도 미정도 없으면 날짜 없음');
+  assert.ok(es.bodyHtml({ kind: 'all', pastEx: true }, { rows: [ev({ plan_date: null, tbd: true })] }, TODAY).indexOf('class="rs-chip none">미정<') > 0, '미정 체크한 행사는 미정');
   assert.ok(h.indexOf('title="지자체영업부, IT개발부, 재무부" aria-label="참석 부서 지자체영업부, IT개발부, 재무부"') > 0, '여러 부서는 전체를 title·aria-label 로');
   assert.ok(h.indexOf('지자체영업부 외 2') > 0 && h.indexOf('2026-12-05') > 0);
   assert.ok(h.indexOf('지남') > 0, '지난 행사를 포함하면 날짜 칸에 지남');
@@ -119,9 +120,12 @@ test('이스케이프: 장소·기관·메모의 태그는 글자로만(보안 N
   assert.ok(odd.indexOf('data-evs-case') < 0, '모양이 틀린 건 번호는 열 수 있는 행으로 만들지 않는다');
 });
 
-test('수정 팝업 마크업: 날짜 읽기 전용 안내·첫 입력 시각·[취소][저장] 순서·세 값 단추·부서 체크·메모', function () {
+test('수정 팝업 마크업: 예정 날짜 칸·시각·[취소][저장] 순서·세 값 단추·부서 체크·메모', function () {
   const p = es.editHtml(R2, DATA.dept_options, TODAY);
-  assert.ok(p.indexOf('날짜는 기관 상세에서 고칩니다.') > 0 && p.indexOf('id="evs-date"') > 0 && p.indexOf('12-12 (토)') > 0);
+  assert.ok(p.indexOf('날짜는 기관 상세에서 고칩니다.') < 0 && p.indexOf('<label class="evs-fl" for="evs-date">예정 날짜</label>') > 0);
+  assert.ok(p.indexOf('<input type="date" id="evs-date" value="2026-12-12">') > 0);
+  assert.ok(p.indexOf('id="evs-tbd"') < 0, 'PT 는 미정 체크가 없다');
+  assert.ok(p.indexOf('id="evs-date"') < p.indexOf('id="evs-time"'));
   assert.ok(p.indexOf('id="evs-time"') > 0 && p.indexOf('value="14:00"') > 0 && p.indexOf('id="evs-place"') > 0 && p.indexOf('maxlength="100"') > 0);
   assert.ok(p.indexOf('id="evs-time"') < p.indexOf('id="evs-cancel"'), '첫 입력 칸이 [취소]보다 앞');
   assert.ok(p.indexOf('id="evs-cancel"') < p.indexOf('id="evs-save"'), '[취소][저장] 순서');
@@ -133,7 +137,7 @@ test('수정 팝업 마크업: 날짜 읽기 전용 안내·첫 입력 시각·[
   assert.ok(q.indexOf('name="evs-dept" value="D1" disabled') > 0, '부장이 참석이 아니면 부서 체크는 잠긴다');
   assert.ok(q.indexOf('role="dialog"') > 0 && q.indexOf('aria-modal="true"') > 0 && q.indexOf('aria-labelledby="evs-edit-t"') > 0);
   // 10: 연도 포함 날짜, 11: 자리표시, 4: 부서 안내(부장 참석 아니면 보임, 참석이면 hidden)
-  assert.ok(p.indexOf('2026-12-12 (토)') > 0 && p.indexOf('placeholder="예: 14:30"') > 0);
+  assert.ok(p.indexOf('placeholder="예: 14:30"') > 0);
   assert.ok(/id="evs-dept-hint">부장 참석을 고르면 부서를 고를 수 있습니다/.test(q) && /id="evs-dept-hint" hidden>/.test(p));
 });
 
@@ -146,24 +150,97 @@ test('6: 부서 목록에 없는 저장된 부서는 체크한 채 (사용 안 �
   assert.ok(es.editHtml(fewer, DATA.dept_options, TODAY).indexOf('value="OLD" checked> OLD (사용 안 함)') > 0, '이름이 어긋나면 코드를 보인다');
   const bad = ev({ attend_dept_head: 'ATTEND', attend_dept_cds: ['"><x'], attend_dept_names: [] });
   assert.ok(es.editHtml(bad, DATA.dept_options, TODAY).indexOf('<x') < 0, '모양이 틀린 코드는 그리지 않는다');
-  assert.strictEqual(es.formToBody({ time: '', dept: 'ATTEND', depts: ['D1', 'OLD'] }, same).body.attend_dept_cds.join(','), 'D1,OLD', '그대로 저장 본문에 실린다');
+  assert.strictEqual(es.formToBody({ date: '2026-12-10', time: '', dept: 'ATTEND', depts: ['D1', 'OLD'] }, same).body.attend_dept_cds.join(','), 'D1,OLD', '그대로 저장 본문에 실린다');
 });
 
 test('입력 검증·PUT 본문: 통째로 보내고 base_rev 포함, 시각·장소·메모·부서 규칙', function () {
-  const f = { time: ' 14:30 ', place: ' 본점 ', ceo: 'ATTEND', exec: 'UNSET', dept: 'ATTEND', depts: ['D1', 'D2'], memo: ' 안내\r\n둘째 ' };
+  const f = { date: '2026-12-12', time: ' 14:30 ',place: ' 본점 ', ceo: 'ATTEND', exec: 'UNSET', dept: 'ATTEND', depts: ['D1', 'D2'], memo: ' 안내\r\n둘째 ' };
   const v = es.formToBody(f, R2);
   assert.strictEqual(v.ok, true);
-  assert.deepStrictEqual(v.body, { start_time: '14:30', place: '본점', attend_ceo: 'ATTEND', attend_exec_head: 'UNSET', attend_dept_head: 'ATTEND', attend_dept_cds: ['D1', 'D2'], memo: '안내\n둘째', base_rev: 2 });
-  const empty = es.formToBody({ time: '', place: '', ceo: 'x', exec: '', dept: 'ABSENT', depts: ['D1'], memo: '' }, R1);
-  assert.deepStrictEqual(empty.body, { start_time: null, place: null, attend_ceo: 'UNSET', attend_exec_head: 'UNSET', attend_dept_head: 'ABSENT', attend_dept_cds: [], memo: null, base_rev: 0 });
+  assert.deepStrictEqual(v.body, { start_time: '14:30', place: '본점', attend_ceo: 'ATTEND', attend_exec_head: 'UNSET', attend_dept_head: 'ATTEND', attend_dept_cds: ['D1', 'D2'], memo: '안내\n둘째', base_rev: 2, plan_date: '2026-12-12', tbd: false, plan_base_rev: 0 });
+  const empty = es.formToBody({ date: '2026-12-10', time: '',place: '', ceo: 'x', exec: '', dept: 'ABSENT', depts: ['D1'], memo: '' }, R1);
+  assert.deepStrictEqual(empty.body, { start_time: null, place: null, attend_ceo: 'UNSET', attend_exec_head: 'UNSET', attend_dept_head: 'ABSENT', attend_dept_cds: [], memo: null, base_rev: 0, plan_date: '2026-12-10', tbd: false, plan_base_rev: 0 });
   assert.ok(es.formToBody({ time: '24:00', dept: 'UNSET' }, R1).errors.time);
   assert.ok(es.formToBody({ time: '9:5', dept: 'UNSET' }, R1).errors.time);
   assert.ok(es.formToBody({ time: '', place: 'a\nb', dept: 'UNSET' }, R1).errors.place);
   assert.ok(es.formToBody({ time: '', place: new Array(102).join('가'), dept: 'UNSET' }, R1).errors.place);
   assert.ok(es.formToBody({ time: '', memo: new Array(502).join('가'), dept: 'UNSET' }, R1).errors.memo);
   assert.ok(es.formToBody({ time: '', dept: 'ATTEND', depts: [] }, R1).errors.dept);
-  assert.strictEqual(es.formToBody({ time: '', dept: 'ATTEND', depts: ['D1'] }, R1).ok, true);
-  assert.strictEqual(es.formToBody({ time: '23:59', place: new Array(101).join('가'), dept: 'UNSET' }, R1).ok, true, '100자는 통과');
+  assert.strictEqual(es.formToBody({ date: '2026-12-10', time: '', dept: 'ATTEND', depts: ['D1'] }, R1).ok, true);
+  assert.strictEqual(es.formToBody({ date: '2026-12-10', time: '23:59',place: new Array(101).join('가'), dept: 'UNSET' }, R1).ok, true, '100자는 통과');
+});
+
+test('예정 날짜 본문: 날짜 없는 행은 세 키 없음·있는 행은 늘 보냄·지우면 오류·미정은 null', function () {
+  const keys = ['plan_date', 'tbd', 'plan_base_rev'];
+  const none = es.formToBody({ date: '', tbd: false, place: '본점', dept: 'UNSET' }, ev({ event_cd: 'RATE_PRE', plan_date: null, plan_base_rev: 0 }));
+  assert.strictEqual(none.ok, true);
+  keys.forEach(function (k) { assert.ok(!(k in none.body), k); });
+  const has = ev({ plan_base_rev: 3 });
+  const same = es.formToBody({ date: '2026-12-10', tbd: false, time: '10:00', dept: 'UNSET' }, has).body;
+  assert.deepStrictEqual([same.plan_date, same.tbd, same.plan_base_rev], ['2026-12-10', false, 3]);
+  assert.strictEqual(es.formToBody({ date: '', tbd: false, dept: 'UNSET' }, has).errors.date, es.DATE_REQ_MSG);
+  const tbd = es.formToBody({ date: '', tbd: true, dept: 'UNSET' }, has).body;
+  assert.deepStrictEqual([tbd.plan_date, tbd.tbd, tbd.plan_base_rev], [null, true, 3]);
+  assert.strictEqual(es.formToBody({ date: '', tbd: false, dept: 'UNSET' }, ev({ plan_date: null, tbd: true })).errors.date, es.DATE_REQ_MSG, '미정을 풀고 비우면 오류');
+  assert.strictEqual(es.formToBody({ date: '', dateBad: true, dept: 'UNSET' }, ev({ plan_date: null })).errors.date, es.DATE_REQ_MSG, '적다 만 날짜는 조용히 버리지 않는다');
+});
+
+test('예정 날짜 본문: 날짜 없는 위원회 행에서 미정만 체크하면 세 키를 보낸다', function () {
+  const v = es.formToBody({ date: '', tbd: true, dept: 'UNSET' }, ev({ event_cd: 'FIN_COMMITTEE', plan_date: null }));
+  assert.strictEqual(v.ok, true);
+  assert.deepStrictEqual([v.body.plan_date, v.body.tbd, v.body.plan_base_rev], [null, true, 0]);
+});
+
+test('날짜 저장 뒤 안내: 새 날짜가 조회 기간의 첫날·끝날이면 기간 밖이 아니다', function () {
+  const v = { from: '2026-11-06', to: '2027-04-06', today: TODAY, pastEx: false };
+  [v.from, v.to].forEach(function (d) { assert.strictEqual(es.dateSavedNote('가', { plan_date: d }, v).keep, false, d); });
+});
+
+test('can_edit_date=false: 날짜·미정은 처음 값을 보이며 꺼지고 세 키를 보내지 않는다', function () {
+  const row = ev({ can_edit_date: false, plan_base_rev: 2 });
+  const p = es.editHtml(row, DATA.dept_options, TODAY);
+  assert.ok(p.indexOf('<input type="date" id="evs-date" value="2026-12-10" disabled>') > 0);
+  assert.ok(p.indexOf('id="evs-tbd" aria-label="예정 날짜 미정" disabled>') > 0);
+  assert.strictEqual(es.dateDisabled(row, false), true, '미정 해제가 켜지 않는다');
+  assert.strictEqual(es.dateDisabled(R1, false), false); assert.strictEqual(es.dateDisabled(R1, true), true);
+  const body = es.formToBody({ date: '2026-12-10', tbd: false, place: '본점', dept: 'UNSET' }, row).body;
+  ['plan_date', 'tbd', 'plan_base_rev'].forEach(function (k) { assert.ok(!(k in body), k); });
+  assert.strictEqual(body.place, '본점');
+  const t = es.editHtml(ev({ plan_date: null, tbd: true }), [], TODAY);
+  assert.ok(t.indexOf('<input type="date" id="evs-date" value="" disabled>') > 0 && t.indexOf('aria-label="예정 날짜 미정" checked> 미정') > 0);
+});
+
+test('날짜 거부·충돌 문구: 이사회 담당 아님·결과 등록은 팝업에, STALE_PLAN·첫 날짜는 다시 불러오기', function () {
+  const row = ev({ plan_date: '2026-12-20' });
+  const a = es.dateBlockMsg(403, 'BOARD_DATE_ASSIGNEE_ONLY', row);
+  assert.ok(a.indexOf('담당 영업(김영희)만') > 0 && a.indexOf('처음 값 2026-12-20(일)로 되돌리면') > 0);
+  assert.ok(es.dateBlockMsg(403, 'BOARD_DATE_ASSIGNEE_ONLY', ev({ assignee_names: [], plan_date: null, tbd: true })).indexOf('담당 영업만 바꿀 수 있습니다. 날짜를 처음 값 미정으로') > 0);
+  assert.ok(es.dateBlockMsg(409, 'RESULT_SET', row).indexOf('의결 결과가 등록되어') > 0);
+  assert.strictEqual(es.dateBlockMsg(403, '', row), ''); assert.strictEqual(es.dateBlockMsg(409, 'STALE_PLAN', row), '');
+  assert.strictEqual(es.conflictMsg('STALE_PLAN', '서버글'), es.STALE_PLAN_MSG);
+  assert.strictEqual(es.conflictMsg('FIRST_DATE_ELSEWHERE', ''), es.FIRST_DATE_MSG);
+  assert.strictEqual(es.conflictMsg('STALE_EVENT', '서버글'), es.STALE_MSG);
+  assert.strictEqual(es.conflictMsg('CASE_CLOSED', '끝난 건'), '끝난 건');
+  ['BAD_DATE', 'DATE_REQUIRED', 'TBD_NOT_ALLOWED'].forEach(function (c) { assert.strictEqual(es.fieldOfCode(c), 'date', c); });
+  assert.strictEqual(es.fieldMsg('DATE_REQUIRED', '서버글'), es.DATE_REQ_MSG);
+  assert.strictEqual(es.fieldMsg('BAD_DATE', '서버글'), '서버글'); assert.strictEqual(es.fieldMsg('BAD_DATE', ''), es.BAD_DATE_MSG);
+});
+
+test('날짜 저장 뒤 안내·응답 합치기·PT/협약식 0건 문구', function () {
+  const v = { from: '2026-11-06', to: '2027-04-06', today: TODAY, pastEx: true };
+  assert.deepStrictEqual(es.dateSavedNote('가 이사회', { plan_date: '2026-12-27' }, v), { text: '가 이사회 일정을 저장했습니다. 예정 날짜를 12월 27일(일)로 바꿨습니다.', keep: false });
+  assert.ok(es.dateSavedNote('가', { plan_date: null, tbd: true }, v).text.indexOf('미정으로') > 0);
+  const out = es.dateSavedNote('가', { plan_date: '2027-05-05' }, v);
+  assert.ok(out.keep && out.text.indexOf('조회 기간(2026-11-06 ~ 2027-04-06) 밖의 날짜(2027-05-05)로 옮겨') > 0);
+  const past = es.dateSavedNote('가', { plan_date: '2026-12-01' }, v);
+  assert.ok(past.keep && past.text.indexOf('지난 날') > 0);
+  assert.strictEqual(es.dateSavedNote('가', { plan_date: '2026-12-01' }, Object.assign({}, v, { pastEx: false })).keep, false);
+  const merged = es.applySaved(R1, { plan_date: null, tbd: true, plan_base_rev: 4 }, true);
+  assert.deepStrictEqual([merged.plan_date, merged.tbd, merged.plan_base_rev], [null, true, 4]);
+  const empty = function (kind) { return es.bodyHtml({ kind: kind, pastEx: true }, { rows: [] }, TODAY); };
+  assert.ok(empty('PT').indexOf('날짜가 정해진 제안발표(PT)가 없습니다.') > 0);
+  assert.ok(empty('CEREMONY').indexOf('날짜가 정해진 협약식이 없습니다.') > 0);
+  assert.ok(empty('BOARD').indexOf('고른 조건에 맞는 행사가 없습니다.') > 0);
 });
 
 test('서버 오류 코드 → 칸, 저장 응답 합치기(입력 불변)', function () {

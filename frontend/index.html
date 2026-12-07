@@ -3573,7 +3573,11 @@
   .evs-dlg .dlg-body { display:flex; flex-direction:column; gap:4px; }
   .evs-f { display:flex; flex-direction:column; align-items:flex-start; gap:4px; margin:0 0 10px; }
   .evs-fl { font-size:14px; font-weight:700; }
-  .evs-ro { font:400 14px var(--mono); }
+  .evs-dline { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; }
+  .evs-f input[type=date] { width:160px; min-height:32px; box-sizing:border-box; }
+  .evs-dline .dlg-ferr { flex-basis:100%; order:9; margin:0; }
+  .evs-f input[type=date]:disabled { color:var(--muted); background:var(--panel2); border-color:var(--line); cursor:not-allowed; }
+  .evs-dline .eh-ck:has(input:disabled) { color:var(--muted); cursor:default; }
   .evs-f input[type=text], .evs-f textarea { width:100%; box-sizing:border-box; min-height:32px; padding:4px 8px; font:inherit; font-size:14px; color:var(--fg); background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r); }
   .evs-f textarea { resize:vertical; white-space:pre-wrap; }
   .evs-depts { display:flex; flex-wrap:wrap; gap:4px 14px; }
