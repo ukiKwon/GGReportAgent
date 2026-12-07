@@ -18,13 +18,14 @@
     veilAsk: '상세 내용 확인이 필요하시면', veilWait: '상세 내용 확인', veilWaitSr: ' 결재 대기 중', veilNo: '이 구간의 상세 내용은 확인할 수 없습니다.',
     btnReq: '결재 요청', btnCancel: '결재 요청 취소', veiled: '상세 내용 가려짐',
     noAssign: '담당자 배정 후 확인할 수 있습니다.',
+    roRole: 'ⓘ 이 구간은 읽기만 할 수 있습니다.',   // 역할로 연 열람(부장·팀장 등) — '허가'가 아니다
     ro: function (who) { return 'ⓘ 열람 허가됨 — 이 구간은 읽기만 할 수 있습니다.' + (who ? ' (승인: ' + who + ')' : ''); },
     vdTitle: '열람 결재 요청',
     vdBody: function (inst, sec) { return (inst ? inst + ' — ' : '') + sec + ' 구간을 읽기만 할 수 있도록 요청합니다. (구간마다 따로 요청합니다.)'; },
     vdApprover: '결재자', vdLead: '(이 건의 영업팀장)', vdReason: '요청 사유 (선택)', close: '닫기', submit: '제출', submitBusy: '제출하는 중…',
     skipLbl: '결재 건너뛰기', skipDemo: '시연용', skipView: '켜면 바로 승인된 것으로 처리됩니다. 처리자는 요청자(나)로 기록됩니다.', skipAsg: '켜면 바로 배정됩니다. 처리자는 요청자로 기록됩니다.',
     okViewReq: '열람 결재 요청을 올렸습니다. 승인되면 볼 수 있습니다.', okViewAuto: '열람이 허가되었습니다.', okCancel: '결재 요청을 취소했습니다.',
-    asgTitle: '제안서 담당자 배정', asgOff: '목표 기관이 되면 지정할 수 있습니다.', asgOffSum: '사용할 수 없음', asgLoading: '배정 현황을 불러오는 중입니다…',
+    asgTitle: '제안서 담당자 배정', asgOff: '목표 기관이 되면 지정할 수 있습니다.', asgOffTeam: '담당자 배정은 이 건을 연 영업팀에서 합니다.', asgOffOther: '지금은 지정할 수 없습니다.', asgOffSum: '사용할 수 없음', asgLoading: '배정 현황을 불러오는 중입니다…',
     asgFail: '배정 현황을 불러오지 못했습니다.', retry: '다시 시도',
     asgNote: '결재자: 대상이 속한 팀의 팀장이 승인합니다. 대상이 전산팀장이면 그 직속 상위자인 부장이 승인합니다(전산팀원은 전산팀장, 디자이너는 그 건의 영업팀장 승인).',
     asgPending: '결재 대기 중', asgCur: '현재 배정된 사람', asgAdd: '후보 추가', asgFull: function (n) { return '제안서 담당자는 한 건에 ' + n + '명까지 지정할 수 있습니다. 더 지정하려면 먼저 해제하세요.'; },
@@ -127,7 +128,7 @@
     return {
       assignees: arr(j.assignees).filter(function (x) { return x && x.emp_no != null; }).map(function (x) { return { emp_no: str(x.emp_no), name: str(x.name), org_label: str(x.org_label), kind_cd: str(x.kind_cd) }; }),
       pending: arr(j.pending).filter(Boolean).map(function (x) { return { req_id: x.req_id == null ? '' : str(x.req_id), subject_name: str(x.subject_name), kind_cd: str(x.kind_cd), approver_name: str(x.approver_name) }; }),
-      candidates: arr(j.candidates).filter(function (x) { return x && x.emp_no != null; }).map(function (x) { return { emp_no: str(x.emp_no), name: str(x.name), kind_cd: str(x.kind_cd), approver_name: str(x.approver_name), resolved: x.approver_resolved !== false }; }),
+      candidates: arr(j.candidates).filter(function (x) { return x && x.emp_no != null; }).map(function (x) { return { emp_no: str(x.emp_no), name: str(x.name), org_label: str(x.org_label), kind_cd: str(x.kind_cd), approver_name: str(x.approver_name), resolved: x.approver_resolved !== false }; }),   // org_label: 서버 후보 응답에 아직 없음([이관: 백엔드]) — 오면 소속 칸이 채워진다
       can_request: j.can_request === true, skip: j.approval_skip_available === true, max: max > 0 ? Math.floor(max) : pa.MAX_DEFAULT,
     };
   };
@@ -172,7 +173,11 @@
   // 허가된(읽기 전용) 구간 머리 안내 — 파란 글, 테두리 없음
   pa.roHtml = function (acc, phaseKey) {
     const vr = acc && acc.view ? acc.view[pa.PHASE_SEC[phaseKey]] : null;
-    return '<p class="pa-ro" role="note">' + esc(pa.T.ro(vr ? vr.approver_name : '')) + '</p>';
+    return '<p class="pa-ro" role="note">' + esc(pa.isGrantRead(acc, vr) ? pa.T.ro(vr ? vr.approver_name : '') : pa.T.roRole) + '</p>';
+  };
+  // 열람 '허가'(구간별 열람 결재가 승인됨)로 읽는 중인가. 부장·팀장 같은 역할 열람(HEAD 등)은 허가가 아니다.
+  pa.isGrantRead = function (acc, vr) {
+    return !!vr && vr.status === 'APPROVED' || !!acc && /GRANT/.test(str(acc.basis));
   };
   // 제안서 담당자(전산·디자이너) 화면의 상단 안내 안 A(12-07): 구간 막대 바로 아래에 한 번만. 올리기·체크 단추가 없고 작업은 작업함에서 한다.
   pa.isAssigneeOnly = function (acc) { return !!acc && acc.basis === 'PROPOSAL_ASSIGNEE'; };
@@ -212,6 +217,14 @@
     return !!view && view.view_basis === pa.GRANT_PREP && phaseKey === 'prep';
   };
 
+  // 배정 상자가 꺼진 사유(서버 proposal_assign.reason: WATCH_CASE | NOT_OPENING_TEAM | STATE)별 문구. 한글이 든 사유는 그대로, 모르는 코드는 일반 문구.
+  pa.offText = function (reason) {
+    const r = str(reason), T = pa.T;
+    if (/[가-힣]/.test(r)) return r;
+    if (r.indexOf('WATCH') === 0) return T.asgOff;           // 관심 기관(WATCH_CASE) = 목표 기관이 아님
+    if (r === 'NOT_OPENING_TEAM') return T.asgOffTeam;
+    return T.asgOffOther;
+  };
   // 제안서 담당자 배정 상자(영업 개설 팀) — acc.assign이 없으면 상자 자체가 없다. st = prep 상태의 pa 조각 { assign:{state,d}, sel, skip, relAsk, busy, err }
   // extra = 상자 맨 아래에 붙일 마크업(호출자가 이미 이스케이프한 것 — 1단계의 제출 마감일 칸). 켜진 상자의 불러오는 중·오류·정상 상태에만 붙는다.
   pa.assignBoxHtml = function (acc, st, extra) {
@@ -220,7 +233,7 @@
     if (!a) return '';
     const head = function (sum) { return '<div class="pa-sec-h"><span class="pa-n">1</span><span>' + esc(T.asgTitle) + '</span><span class="pa-sum">' + sum + '</span></div>'; };
     if (!a.enabled) {
-      const why = /[가-힣]/.test(a.reason) ? a.reason : T.asgOff;
+      const why = pa.offText(a.reason);
       return '<div class="pa-sec pa-off" id="pa-assign">' + head(esc(T.asgOffSum)) + '<div class="pa-sec-b"><p class="pa-strong">' + esc(why) + '</p>' +
         '<div class="pa-row"><button type="button" disabled aria-disabled="true">배정 요청</button></div></div></div>';
     }
@@ -232,7 +245,7 @@
     }
     const d = as.d, n = d.assignees.length, full = n >= d.max;
     const sum = (n > 0 ? '<span class="pa-ok" aria-hidden="true">✓</span> ' : '') + esc('배정 ' + n + ' / ' + d.max + '명' + (d.pending.length ? ' · 대기 ' + d.pending.length + '건' : ''));
-    let b = '<p class="pa-note">' + esc(T.asgNote) + '</p>';
+    let b = '';   // 결재자 안내(asgNote)는 시안대로 후보 표 아래·[배정 요청] 위(12-07 qa)
     if (d.pending.length) {
       b += '<p class="pa-sub">' + esc(T.asgPending) + '</p><table class="pa-tbl"><caption class="sr-only">' + esc(T.asgPending) + '</caption><thead><tr><th>' + esc(T.cols.target) + '</th><th>' + esc(T.cols.kind) + '</th><th>' + esc(T.cols.approver) + '</th><th class="pa-act-c"><span class="sr-only">동작</span></th></tr></thead><tbody>' +
         d.pending.map(function (x) {
@@ -256,15 +269,16 @@
         const rows = pa.candidateRows(d);
         const sel = arr(p.sel);
         const cnt = rows.filter(function (r) { return !r.off && sel.indexOf(r.c.emp_no) >= 0; }).length;
-        b += '<p class="pa-sub">' + esc(n || d.pending.length ? T.asgAdd : T.asgTitle) + '</p>';
+        b += '<p class="pa-sub">' + esc(T.asgAdd) + '</p>';   // 상자 머리와 같은 '제안서 담당자 배정'을 소제목으로 또 쓰지 않는다
         if (!rows.length) b += '<p class="pa-note">' + esc(T.asgNoCand) + '</p>';
         else {
-          b += '<table class="pa-tbl" id="pa-cand"><caption class="sr-only">' + esc(T.asgAdd) + '</caption><thead><tr><th class="pa-chk-c"><span class="sr-only">선택</span></th><th>' + esc(T.cols.name) + '</th><th>' + esc(T.cols.kind) + '</th><th>' + esc(T.cols.lead) + '</th></tr></thead><tbody>' +
+          b += '<table class="pa-tbl" id="pa-cand"><caption class="sr-only">' + esc(T.asgAdd) + '</caption><thead><tr><th class="pa-chk-c"><span class="sr-only">선택</span></th><th>' + esc(T.cols.org) + '</th><th>' + esc(T.cols.name) + '</th><th>' + esc(T.cols.kind) + '</th><th>' + esc(T.cols.lead) + '</th></tr></thead><tbody>' +
             rows.map(function (r) {
               const c = r.c, off = !!r.off;
               return '<tr' + (off ? ' class="is-off"' : '') + '><td class="pa-chk-c"><input type="checkbox" data-act="pa-asg-pick" data-emp="' + esc(c.emp_no) + '" aria-label="' + esc(c.name + ' 선택') + '"' + (off ? ' disabled' : '') + (!off && sel.indexOf(c.emp_no) >= 0 ? ' checked' : '') + '></td>' +
-                '<td>' + esc(c.name) + '</td><td>' + kindChip(c.kind_cd) + '</td><td>' + (r.off === 'wait' ? '<span class="pa-gray">' + esc(T.asgWaiting) + '</span>' : (r.off === 'nolead' ? '<span class="pa-gray">' + esc(T.asgNoLead) + '</span>' : esc(c.approver_name))) + '</td></tr>';
-            }).join('') + '</tbody></table>';
+                '<td>' + (c.org_label ? esc(c.org_label) : '—') + '</td><td>' + esc(c.name) + '</td><td>' + kindChip(c.kind_cd) + '</td><td>' + (r.off === 'wait' ? '<span class="pa-gray">' + esc(T.asgWaiting) + '</span>' : (r.off === 'nolead' ? '<span class="pa-gray">' + esc(T.asgNoLead) + '</span>' : esc(c.approver_name))) + '</td></tr>';
+            }).join('') + '</tbody></table>' +
+            '<p class="pa-note">' + esc(T.asgNote) + '</p>';
           if (d.skip) {
             b += '<label class="pa-skip"><input type="checkbox" data-act="pa-skip"' + (p.skip ? ' checked' : '') + '><span><b>' + esc(T.skipLbl) + '</b><span class="pa-demo">' + esc(T.skipDemo) + '</span><small>' + esc(T.skipAsg) + '</small></span></label>';
           }

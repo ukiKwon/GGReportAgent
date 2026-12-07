@@ -428,6 +428,7 @@
   // 제안서 확정본(서버가 view.proposal_final 배열로 줌, 행 = name·kind·approved_at·approver_name·task_id). 확정본 연계 원천은 이 한 함수만 본다.
   pt.proposalFinalOf = function (view) {
     const a = view && view.proposal_final;
+    if (view && view.proposal_final_state === 'unknown') return { state: 'unknown', list: [] };   // 서버가 파일 목록을 못 읽었다 = '아직 없음'이 아니라 '확인할 수 없음'(12-07 서버 proposal_final_state)
     return Array.isArray(a) ? { state: 'ok', list: a.filter(function (x) { return x && typeof x === 'object'; }) } : { state: 'unknown', list: [] };
   };
   // 발표 일시·장소(가칭 view.presentation { at, place } — 읽기만, 입력·저장은 행사 일정 작업이 맡는다)
@@ -459,9 +460,18 @@
     return attach.filter(function (r) { return r && r.valid && r.task_cd === pt.PREP4.apprKind; }).length;
   };
   // o = { pa, pd, sd, row, marks, attach } → prep.js paintCase가 view.prep4에 적는다
+  // 서버 상세 숫자(12-07): proposal_assignee_count·prop_appr_count(int|null)·proposal_due(문자열|null). number·문자열이면 그 값, 키가 없으면(undefined = 옛 서버) 기존 방식.
+  // 화면에서 방금 읽은 살아 있는 값(배정 상자·첨부 목록·plan-dates)이 있으면 그 값이 먼저다 — 배정·업로드·저장 뒤 상세를 다시 받기 전의 낡은 서버 숫자를 피한다.
+  function cnt0(n) { return typeof n === 'number' && isFinite(n) && n >= 0 ? Math.floor(n) : -1; }
   pt.prep4Facts = function (view, o) {
-    const x = o || {};
-    return { asg: pt.assignCount(x.pa, pt.PREP4.salesCounts, view), due: pt.planDueOf(x.pd), docs: pt.docsOf(x), apprN: pt.apprCount(x.attach),
+    const x = o || {}, v = view && typeof view === 'object' ? view : {};
+    const liveAsg = pt.assignCount(x.pa, pt.PREP4.salesCounts, view), liveAppr = pt.apprCount(x.attach);
+    let due = pt.planDueOf(x.pd);
+    if (due.state !== 'ok') {
+      if (typeof v.proposal_due === 'string' && dayOf(v.proposal_due)) due = Object.assign({}, due, { state: 'ok', date: dayOf(v.proposal_due), rev: 0, canEdit: false });
+      else if (v.proposal_due === null && v.view_basis !== 'PROPOSAL_GRANT_PREP') due = Object.assign({}, due, { state: 'ok', date: '', rev: 0, canEdit: false });   // 서버가 '정하지 않음'으로 답함(허가 열람의 null은 값 없음이라 제외)
+    }
+    return { asg: liveAsg >= 0 ? liveAsg : cnt0(v.proposal_assignee_count), due: due, docs: pt.docsOf(x), apprN: liveAppr >= 0 ? liveAppr : cnt0(v.prop_appr_count),
       ptMark: pt.cellState(x.row, 'PT', x.marks).mark };
   };
   // 새 4단계의 완료 조건 → [{ label, text, done }]. 줄 글자는 design-reviewer 1114.
@@ -2873,8 +2883,7 @@
   pt.p4PtHtml = function (v) {
     const K = T.p4, p = pt.ptInfoOf(v);
     const val = function (x) { return x ? '<span class="m">' + esc(x) + '</span>' : esc(K.ptEmpty); };
-    return '<dl class="ts-facts"><div><dt>' + esc(K.ptAt) + '</dt><dd>' + val(p.at) + '</dd></div><div><dt>' + esc(K.ptPlace) + '</dt><dd>' + val(p.place) + '</dd></div></dl>' +
-      (p.state === 'ok' ? '' : note(K.unknown));
+    return '<dl class="ts-facts"><div><dt>' + esc(K.ptAt) + '</dt><dd>' + val(p.at) + '</dd></div><div><dt>' + esc(K.ptPlace) + '</dt><dd>' + val(p.place) + '</dd></div></dl>';   // 읽지 못했을 때의 '확인할 수 없음'은 위 체크 목록 한 곳에만(12-07 qa) — 본문은 '—'
   };
   // 새 4단계 본문: 완료 조건 체크 목록(끝난 조건은 ✓ + 초록) → 단계 본문
   pt.p4BodyHtml = function (m, s) {

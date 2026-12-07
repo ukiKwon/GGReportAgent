@@ -1389,7 +1389,7 @@
         // 기관장 '미확인' 판정에 headcard의 조회 결과가 필요하다 — 3단계와 같은 한 기관 조회를 2단계에서도 한 번 시작한다(같은 기관이면 다시 읽지 않는다)
         try {
           const hcm = root.headcard, hid = str(d.view && d.view.institution_id);
-          if (hcm && hcm.gate && hcm.ensure && hid && !hcm.gate({ institutionId: hid }, hcEnv())) hcm.ensure(hid, repaintKeep, myEmp());
+          if (prep.wantInstExtras(d.view) && hcm && hcm.gate && hcm.ensure && hid && !hcm.gate({ institutionId: hid }, hcEnv())) hcm.ensure(hid, repaintKeep, myEmp());
         } catch (e) { /* 기관장 조회 실패는 판정에서 '모름'으로 둔다 */ }
         model.noticeFiles = filesOf('NOTICE', { title: '', hint: pt.T.noticeFilesHint, empty: pt.T.noticeFilesEmpty });
       }
@@ -1604,7 +1604,9 @@
     const pt = root.preptask, hc = root.headcard;
     const docs = {};
     const has = function (cd) { return (v.tasks || []).some(function (t) { return t && t.task_cd === cd && (t.state === 'TODO' || t.state === 'DONE'); }); };
-    if (has('T1')) {
+    const extras = prep.wantInstExtras(v);   // 담당자·열람 허가자는 양식·기관장 카드가 막혀 있다 — 부르지 않고 '불러오지 못함' 줄로 둔다
+    if (has('T1') && !extras) docs.T1 = { state: 'err', html: '', empty: false };
+    else if (has('T1')) {
       if (!S.sum && S.selected) loadSummary(S.selected);
       const sm = S.sum || { state: 'loading' };
       // 아직 한 번도 저장하지 않았으면(판 0) 단추 이름이 [작성하기]다(사용자 11-25)
@@ -1613,7 +1615,7 @@
     if (has('T2')) {
       const id = str(v.institution_id);
       let html = '';
-      try { html = hc && hc.paneSection && id ? hc.paneSection({ institutionId: id }, hcEnv()) : ''; } catch (e) { html = ''; }
+      try { html = extras && hc && hc.paneSection && id ? hc.paneSection({ institutionId: id }, hcEnv()) : ''; } catch (e) { html = ''; }
       docs.T2 = { state: html ? 'ok' : 'err', html: html };
     }
     return docs;
@@ -2385,16 +2387,26 @@
     if (access && access.sections && access.sections.proposal === 'NONE') return false;
     return true;
   };
+  // 상세를 연 근거가 제안서 담당자(전산·디자이너, PROPOSAL_ASSIGNEE)이거나 1구간 열람 허가(PROPOSAL_GRANT_PREP)면 현황 표의 그 줄(prep/board)·기관 요약 양식·기관장 카드는 서버가
+  // 403·404(+실패 감사 DENIED)로 막는다 — 처음부터 부르지 않는다(감사 소음, 12-07). 그 밖(근거 없음·옛 서버 포함)은 지금처럼 부른다.
+  prep.NO_SIDE_BASIS = ['PROPOSAL_ASSIGNEE', 'PROPOSAL_GRANT_PREP'];
+  prep.wantBoardRow = function (view) {
+    return !(view && typeof view === 'object' && prep.NO_SIDE_BASIS.indexOf(view.view_basis) >= 0);
+  };
+  prep.wantInstExtras = function (view) { return prep.wantBoardRow(view); };   // forms/INST_SUMMARY·headcard — 같은 규칙
   function pdNow() { return S.pd && S.pd.bid === S.selected ? S.pd : null; }
+  // o.keep: 저장 뒤 다시 읽는 동안 지금 칸(입력·[저장])을 그대로 두고(비활성) 끝나면 o.refocus 로 포커스를 돌려준다(12-07 qa P3)
   function loadPlanDue(id, o) {
     const pt = root.preptask, v = S.detail && S.detail.view, x = o || {};
     if (!pt || !v || pt.sdLater(v) || str(v.state_cd) === 'CANCELLED') return;   // 담당자 지정 전·끝난 건은 마감일 칸이 없다(그리지도 않는다)
     if (!x.force && S.pd && S.pd.bid === id && S.pd.state === 'ok') return;
-    const pd = { bid: id, state: 'loading', d: null, busy: false, err: str(x.err) };
+    const keep = x.keep === true && S.pd && S.pd.bid === id && S.pd.state === 'ok' && S.pd.d;
+    const pd = keep ? { bid: id, state: 'ok', d: S.pd.d, busy: true, err: str(x.err) } : { bid: id, state: 'loading', d: null, busy: false, err: str(x.err) };
     S.pd = pd;
     req('GET', base(id) + '/plan-dates', undefined, ui('prep_detail', 'plan_open')).then(function (d) {
       if (S.pd !== pd) return;
-      pd.state = 'ok'; pd.d = d && typeof d === 'object' ? d : {};
+      pd.state = 'ok'; pd.d = d && typeof d === 'object' ? d : {}; pd.busy = false;
+      if (x.refocus) S.refocus = x.refocus;
       repaintKeep();
     }).catch(function (e) {
       if (S.pd !== pd) return;
@@ -2417,14 +2429,14 @@
       invalidateCache(); dropBoardDraft();
       setFlash(pt.T.p4.dueSaved);
       S.refocus = '#pd-date';
-      loadPlanDue(id, { force: true });   // 새 개정 번호를 다시 받는다
+      loadPlanDue(id, { force: true, keep: true, refocus: '#pd-date' });   // 새 개정 번호를 다시 받는다 — 읽는 동안 입력칸은 그대로(비활성), 끝나면 입력칸으로 포커스
     }).catch(function (e) {
       if (s0 !== S || S.selected !== id || S.pd !== pd) return;
       if (e && e.status === 401) { paintGate({ text: T.login }); return; }
       const det = e && e.detail && typeof e.detail === 'object' ? e.detail : {};
       const msg = pt.stageErrText('date', e && e.status, str(det.code), e && e.detail, null);
       S.refocus = '#pd-date';
-      if (e && e.status === 409) { loadPlanDue(id, { force: true, err: msg }); return; }   // 그 사이 바뀜 — 최신 값을 다시 받고 오류 줄은 남긴다
+      if (e && e.status === 409) { dropBoardDraft(); loadPlanDue(id, { force: true, keep: true, refocus: '#pd-date', err: msg }); return; }   // 그 사이 바뀜 — 쓰던 초안은 버리고(안 버리면 옛 입력이 최신 값 위에 되살아난다) 서버 최신 값을 보여 주며 오류 줄을 남긴다
       pd.busy = false; pd.err = msg;
       paintCase();
     });
@@ -2455,7 +2467,8 @@
       S.detail = d;
       if (PA()) PA().afterDetail(id, d.access);   // 영업 개설 팀: 제안서 담당자 배정 상자 현황
       paintCase();   // 마감일은 paintCase 가 1단계(PREP_PLAN)를 그릴 때 건마다 한 번 받는다(12-07 qa P2-3)
-      if (!S.board) loadBoardRow(id, '');                 // 지도·현황판에서 바로 연 건: 표의 그 줄을 받아 온다
+      if (!prep.wantBoardRow(d.view)) { /* 전산·디자이너 담당자·열람 허가자: board 는 403(DENIED 감사)이라 부르지 않는다 */ }
+      else if (!S.board) loadBoardRow(id, '');            // 지도·현황판에서 바로 연 건: 표의 그 줄을 받아 온다
       else if (!popup) loadBoardRow(id, S.board.scope);   // 쓰기 뒤: 체크 권한·자동 칸이 바뀌었을 수 있다
       if (popup) maybeNobid();
     }).catch(function (e) {
