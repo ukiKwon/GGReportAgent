@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — 제안 준비 현황 — 표 겉모양 시안 A4</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+h2.day{font-size:20px;margin:24px 0 8px;border-bottom:2px solid var(--acc);padding-bottom:4px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+code{background:#f0efeb;padding:0 4px;border-radius:2px}
+</style></head><body>
+<header><h1>제안 준비 현황 — 표 겉모양 시안 A4 시험 안내</h1><p>(세션) · (커밋 해시) · 계정: 김영업 3918264 · 이영업(팀장) 5047192 · 마스터 8203417</p></header>
+<main>
+<header><h1>제안 준비 현황 — 표 겉모양 시안 A4 시험 안내</h1><p>bb · 91261a1a · 계정: 김영업 3918264 · 이영업(팀장) 5047192 · 마스터 8203417</p></header>
+<main>
+<div class="how"><span class="tag t-r">재기동</span> 화면 파일만 바뀌었지만 8080은 서버 묶음(war)에서 화면을 내주므로, 91261a1a 이후로 다시 빌드·기동한 뒤 Ctrl+F5. 비교용 시안: <code>docs/design/2026-12-08_제안준비현황_디자인_시안A4.html</code></div>
+<div class="c"><h2>표와 주변 바탕을 시안 A4로(흰 카드·옅은 고른 선·칸 안 네모), 금리 승인 칸 승인일</h2><div class="meta"><span class="tag t-r">재기동</span>91261a1a</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>김영업 → 영업추진 준비 › 제안 준비 › 대시보드</td><td>화면을 연다</td><td>옅은 회청 바탕 위 흰 카드(둥근 모서리·옅은 그림자) 안에 도구 줄·표·범례. 시안 A4와 같은 느낌</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 화면 표</td><td>테두리를 본다</td><td>본문 선은 모두 같은 옅은 1px, 머리글만 한 단계 진한 1px. 굵었다 얇았다 하지 않음</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 화면 표</td><td>완료·진행 칸을 본다</td><td>칸 안 둥근 네모로 칠해짐(칸 사이 흰 틈). 완료 = ✓만(저장한 날 안 보임, 마우스를 올리면 말풍선에). 진행 = 베이지 바탕 △, 위원회·금리 승인·PT·협약식 칸은 '예정 △'. 시작 전 = 빈칸</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 화면 '금리 승인' 칸(머리 아래 작은 글자 '승인일')</td><td>기관 상세에서 금리 승인을 끝낸 건, 받기로 정하고 진행 중인 건을 본다</td><td>끝난 건 = '승인일자 ✓'(예: 11-19 ✓), 진행 중 = '예정 △', 대상 아님 = —. 칸은 누를 수 없음. (이전에는 늘 빈칸이었음)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 화면</td><td>표를 아래·오른쪽으로 민다, 줄에 마우스를 올린다</td><td>머리와 기관 칸이 고정되고 머리 아래 옅은 그림자. 올린 줄이 옅게 밝아지고 기관 이름에 밑줄. 체크할 수 있는 칸에만 테두리 강조</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 화면 도구 줄</td><td>[내 작업][팀 작업][부서 작업] 누르기, 검색칸에 기관 이름 입력</td><td>누른 단추가 흰 바탕·굵게로 구분됨. 검색칸에 돋보기, 누르면 파란 테두리. 거르기는 전과 같음</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>표에서 기관 이름 클릭 → 기관 상세</td><td>상세 화면을 본다</td><td>기관 상세 모양은 바뀌지 않음(바탕도 원래 회색으로 돌아옴). 다른 메뉴 화면도 변화 없음</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+<div class="c"><h2>아직 안 된 것(2단계)</h2><div class="meta"><span class="tag t-n">시험 없음</span></div>마감일 두 줄·임박(노랑)·지연(빨강) 칸, 위원회 칸의 '날짜 △'(예정일), 제출일 괄호는 서버 S2 값과 함께 다음 작업(NEXT 153).</div>
+</main></body></html>

@@ -236,6 +236,7 @@
   <a href="#c181">181 머리 띠 [주요 일정] 단추와 월 달력 창 — 모든 사용자 (2026-12-07)</a>
   <a href="#c182">182 행사 일정 관리 — 수정 팝업에서 예정 날짜·미정 고치기 (2026-12-07)</a>
   <a href="#c183">183 제안 준비 현황 — 표 머리의 '자동' 글자 빼기 (2026-12-07)</a>
+  <a href="#c184">184 제안 준비 현황 — 표 겉모양 시안 A4(흰 카드·옅은 고른 선·칸 안 네모), 금리 승인 '승인일 ✓' (2026-12-08)</a>
 </nav>
 
 <section class="ch" id="c1">
@@ -3471,6 +3472,26 @@
 <div class="col before"><header>전</header><div class="body"><div class="mock"><p style="font-size:12px;margin:0">• 일부 머리글 아래에 작은 글씨 '자동', 표 아래 범례에 '머리에 자동이 붙은 칸은 시스템이 채웁니다'</p></div></div></div>
 <div class="col after"><header>후</header><div class="body"><div class="mock"><p style="font-size:12px;margin:0">• 머리글은 칸 이름만, 범례 문장도 없음</p></div></div></div>
 </div>
+</section>
+<section class="ch" id="c184">
+<h2>184 제안 준비 현황 — 표 겉모양 시안 A4(흰 카드·옅은 고른 선·칸 안 네모), 금리 승인 '승인일 ✓' (2026-12-08)</h2>
+<div class="why">왜: 사용자가 12-08에 시안 A → A2 → A3 → A4를 거쳐 표 겉모양을 골랐다(칸 간격은 시안 C 정도). 진행 칸 아래 찍힌 '저장한 날'이 예정일로 읽혔고, 금리 승인 칸은 서버 값을 읽지 못해 늘 빈칸이었다. 완료 칸의 저장한 날도 표에서 뺀다(사용자 12-07).</div>
+<div class="ba">
+<div class="col before"><header>전</header><div class="body"><div class="mock">
+<p style="font-size:12px;margin:0 0 6px">• 회색 바탕(#d9dee5) 위 진한 테두리(#4f5963) 상자 하나. 칸 경계는 회색 선(#9aa3ad, 흰색 대비 2.56:1), 머리 아래는 더 진한 선 두 겹</p>
+<p style="font-size:12px;margin:0 0 6px">• 완료·진행은 칸 전체를 연하게 칠함. 완료 ✓·진행 △ 아래에 작은 글씨로 '저장한 날'(진행 칸에서는 예정일처럼 읽힘)</p>
+<p style="font-size:12px;margin:0 0 6px">• 금리 승인 칸은 늘 빈칸(낭독도 '시작 전')</p>
+<p style="font-size:12px;margin:0">• 범위 단추는 붙은 세 칸, 검색칸은 맨 입력칸, 줄 높이 48px, 기관 이름 늘 밑줄</p>
+</div></div></div>
+<div class="col after"><header>후</header><div class="body"><div class="mock">
+<p style="font-size:12px;margin:0 0 6px">• 표가 보일 때 화면 바탕은 옅은 회청(#eef1f5), 표는 흰 카드 한 장(모서리 12px, 옅은 그림자). 기관 상세로 가면 원래 바탕</p>
+<p style="font-size:12px;margin:0 0 6px">• 몸통 선은 옅은 회색 하나(#dde1e6), 머리 선도 하나(#aeb6bf)로 고름. 고정 머리 아래 그림자 한 줄</p>
+<p style="font-size:12px;margin:0 0 6px">• 상태는 칸 안 둥근 네모(6px)로 칠하고 네모 사이 3px 흰 틈. 완료 = 파랑 10% + ✓만(저장한 날은 말풍선·낭독에만). 진행 = 베이지(#f6eedd) — 가격결정위원회·금리 승인·출연금심의위원회·PT·협약식은 검은 보통 글자 '예정 △', 그 밖은 △만</p>
+<p style="font-size:12px;margin:0 0 6px">• 금리 승인: 승인받으면 '11-19 ✓'(기관 상세 금리 승인 1의 승인일), 승인일 미입력이면 ✓만, 받기로 정했으면 '예정 △', 대상 아님 —, 그 밖 빈칸. 머리 아래 작은 말 '승인일'</p>
+<p style="font-size:12px;margin:0">• 범위 단추는 옅은 트랙 안 세 단추(눌린 것은 흰 바탕 + 굵게 + 윤곽), 검색칸은 돋보기 + 테두리, '내 담당' 칩은 포인트색 연하게, 기관 이름 밑줄은 hover·포커스 때만, 줄 높이 62px</p>
+</div></div></div>
+</div>
+<p class="legend-note">나아진 점: ① 칸 경계가 옅고 고르게 바뀌어 상태 색이 앞에 선다. ② 진행 칸 날짜를 예정일로 잘못 읽는 일이 없다. ③ 금리 승인 칸이 실제 승인일을 보인다. 숫자: 진행 칸 글자 14.0:1, 보조 글자 5.81:1, 완료 ✓ 5.25:1, 진행 △ 5.0:1, 몸통 선 1.31:1(사용자 선택), 포커스 링 6.84:1. 한 화면에 보이는 줄은 약 23% 준다(48 → 62px). 근거: docs/화면규칙/제안 준비 현황.md '사용자 결정 12-08', docs/design/2026-12-08_제안준비현황_디자인_시안A4.html, handoff/agents/design-reviewer/2026-12-08_0117_a398e454.md, DESIGN.md 12-08 예외. 커밋 91261a1a. 실제 화면 확인은 아직.</p>
 </section>
 </body>
 </html>
