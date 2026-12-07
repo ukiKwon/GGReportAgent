@@ -1223,7 +1223,7 @@
   function resetSteps(bd) {
     S.board = bd && bd.row ? { row: bd.row, marks: Array.isArray(bd.marks) ? bd.marks : [], scope: str(bd.scope) } : null;
     S.boardLoading = false; S.boardSeq = ++reqSeq; S.stepIdx = -1; S.stepAuto = true; S.markBusy = {}; S.live = '';
-    S.sum = null; S.foldOpen = {}; S.res = null; S.sc = null; S.pd = null;   // 3단계 펼침 내용(기관 정보 요약 응답)·다시 편 과제 / 제안서 작성 1단계 제출 마감일(12-07)
+    S.sum = null; S.foldOpen = {}; S.res = null; S.sc = null; S.pd = null; S.sub = null;   // 3단계 펼침 내용(기관 정보 요약 응답)·다시 편 과제 / 제안서 작성 1단계 제출 마감일(12-07)
     S.mat = null;                    // 7단계 이사회 자료
     dropScript();                   // 7단계 발표 대본 입력값 — 이 건의 상세를 떠나면 비운다(화면 메모리에만 있다)
     dropSd();                       // 제출서류 단계의 목록·열린 창(단계 id SUBMIT_DOCS) — 이 건을 떠나면 비운다
@@ -1358,6 +1358,7 @@
       model.row = bd.row || null; model.marks = bd.marks || []; model.rowState = S.boardLoading ? 'loading' : 'none';
       const ni = noticeInfo(d.view, model.row);   // 입찰공고확인 판정을 그 줄에 적는다 — '지금 할 단계'보다 먼저
       model.access = d.access || null; model.pa = S.pa || null;   // 제안서 담당자 가리기(12-07): 가려진 구간의 내용은 caseHtml이 아예 그리지 않는다
+      model.sub = S.sub && S.sub.bid === S.selected ? S.sub : null;   // 3단계 아래 [제출] 상자의 누르는 중·부족한 과정(12-07)
       model.pd = pdNow(); model.dueRef = '';   // 제안서 작성 1단계 제출 마감일(12-07, 공고상 접수 마감 참고 줄은 아직 값을 받지 않는다)
       const setP4Facts = function () {
         if (d.view && typeof d.view === 'object' && pt.prep4Facts) {   // 제안서 작성 4단계의 끝남 판정에 쓰는 사실(12-07) — 단계 목록·구간 숫자보다 먼저
@@ -2441,6 +2442,35 @@
       paintCase();
     });
   }
+  // 3단계 아래 [제출](12-07): 영업팀장 확인을 올린다(POST …/proposal-submit, 본문 {}). 성공하면 상세를 다시 읽고 대기 줄(#ts-sub-state)로 포커스.
+  // 다시 읽는 동안(loading 그리기)은 afterPaint 를 부르지 않으므로 S.refocus 가 끝난 그리기까지 남는다(doAct 와 같은 방식).
+  function onSubmit() {
+    const pt = root.preptask, s0 = S, id = S.selected, v = S.detail && S.detail.view;
+    if (!pt || !id || !v || (S.sub && S.sub.bid === id && S.sub.busy)) return;
+    if (pt.submitOf(v, v.prep4).state !== 'on') return;
+    const sb = { bid: id, busy: true, err: '', missing: [] };
+    S.sub = sb; S.refocus = '[data-act="sub-go"]';
+    paintCase();
+    req('POST', base(id) + '/proposal-submit', {}, ui('prep_detail', 'proposal_submit')).then(function () {
+      if (s0 !== S || S.selected !== id || S.sub !== sb) return;
+      S.sub = null; invalidateCache(); dropBoardDraft();
+      setFlash(pt.T.p4.subOk);
+      S.refocus = '#ts-sub-state';
+      loadDetail(id);
+    }).catch(function (e) {
+      if (s0 !== S || S.selected !== id || S.sub !== sb) return;
+      if (e && e.status === 401) { paintGate({ text: T.login }); return; }
+      const det = e && e.detail && typeof e.detail === 'object' ? e.detail : {}, code = str(det.code);
+      if (e && e.status === 409 && (code === 'SUBMIT_PENDING' || code === 'ALREADY_SUBMITTED')) {   // 그 사이 상태가 바뀜 — 다시 읽어 지금 상태를 보인다
+        S.sub = null; invalidateCache(); S.refocus = '#ts-sub-state'; loadDetail(id); return;
+      }
+      sb.busy = false;
+      sb.missing = e && e.status === 409 && code === 'SUBMIT_INCOMPLETE' && Array.isArray(det.missing) ? det.missing : [];
+      sb.err = sb.missing.length ? '' : pt.submitErrText(e && e.status, code);
+      S.refocus = '[data-act="sub-go"]';
+      paintCase();
+    });
+  }
 
   // o.popup: 건을 연 경우에만 true(목록 선택·화면 열림·다시 시도). 쓰기 뒤 재조회는 옵션 없음 = 입찰 없음 팝업을 또 띄우지 않는다.
   function loadDetail(id, o) {
@@ -2588,13 +2618,15 @@
       return req('POST', base(S.selected) + '/start-writing', {}, ui('prep_detail', 'start_writing'));
     }, T.okStart, { focusTitle: true, where: 'start' });
   }
-  function onWithdraw(reqId) {
+  // o(선택): { okText, refocus } — 주면 성공 문구·포커스를 바꾼다([제출] 요청 취소). 없으면 예전 그대로(개설 신청 회수).
+  function onWithdraw(reqId, o) {
     if (S.busy || S.withdrawing) return;
     S.withdrawing = true;
     paintCase();            // 버튼이 '회수하는 중…'으로 바뀐다
+    const x = o || {};
     const p = doAct(function () {
       return req('POST', '/approval-requests/' + encodeURIComponent(reqId) + '/cancel', {}, ui('prep_detail', 'withdraw'));
-    }, T.okWithdraw, { focusTitle: true, where: 'withdraw' });
+    }, x.okText || T.okWithdraw, x.refocus ? { refocus: x.refocus, where: 'withdraw' } : { focusTitle: true, where: 'withdraw' });
     if (p) p.then(function () {
       S.withdrawing = false;
       if (S.detail && !S.detail.loading && !S.detail.err) paintCase();
@@ -3768,6 +3800,8 @@
       case 'start-ok': onStartOk(); return;
       case 'start-no': cancelConfirm('[data-act="start-ask"]'); return;
       case 'withdraw': onWithdraw(t.getAttribute('data-req')); return;
+      case 'sub-go': if (t.getAttribute('aria-disabled') !== 'true') onSubmit(); return;   // 3단계 아래 [제출](12-07)
+      case 'sub-cancel': if (t.getAttribute('aria-disabled') !== 'true') onWithdraw(t.getAttribute('data-req'), { okText: root.preptask && root.preptask.T.p4.subCancelOk, refocus: '[data-act="sub-go"]' }); return;
       case 'unconfirm-open': openModal('unconfirm'); return;
       case 'abort-open': openModal('abort'); return;
       case 'open-request-open': openModal('open'); return;

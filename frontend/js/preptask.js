@@ -416,6 +416,13 @@
     dueLoading: '마감일을 불러오는 중입니다…', dueFail: '마감일을 확인할 수 없습니다.', dueRef: function (d) { return '공고상 접수 마감: ' + d + ' (공고 자료, 참고)'; },
     apprHead: '제안서 품의 자료', filesHidden: '담당자 화면에서는 파일 이름만 볼 수 있습니다.',
     ptAt: '발표 일시', ptPlace: '발표 장소', ptEmpty: '—',
+    // [제출] = 영업팀장 확인을 올리는 일(12-07). 승인되면 제출 완료. 단추 옆에 사전 설명 문구는 두지 않는다.
+    subGo: '제출', subBusy: '제출하는 중…', subCancel: '요청 취소',
+    subNot: '아직 제출하지 않았습니다.', subDone: function (d) { return d ? '제출함 · ' + d : '제출함'; }, subPend: '영업팀장 확인 대기',
+    subOk: '영업팀장 확인을 올렸습니다.', subCancelOk: '제출 요청을 취소했습니다.',
+    subFail: '제출하지 못했습니다. 아래 과정을 먼저 끝내세요.', subFailGeneric: '제출하지 못했습니다. 끝나지 않은 과정이 있습니다. 화면을 새로 고쳐 확인하세요.',
+    subErrPerm: '제출은 이 건의 담당 영업만 할 수 있습니다.', subErrGone: '이 건의 제출 상태가 바뀌었습니다. 화면을 새로 고쳐 확인하세요.',
+    subErr400: '제출하지 못했습니다. 화면을 새로 고쳐 다시 시도하세요.', subErrNet: '연결이 끊겨 제출하지 못했습니다. 연결을 확인하고 다시 누르세요.',
   };
   function dayOf(iso) { const m = /^(\d{4}-\d{2}-\d{2})/.exec(str(iso)); return m ? m[1] : ''; }
   // 제안서 담당자 수. pa = prep.js의 S.pa(배정 상자 현황). 목록을 못 받았으면 -1(영업 담당을 세는 설정이면 영업 담당 수).
@@ -2876,11 +2883,62 @@
     const sdm = pt.sdLater(v) ? { state: 'later' } : m.submitDocs;
     return pt.finalDocsHtml(pt.proposalFinalOf(v)) + pt.submitDocsHtml(sdm, { marked: '', noMark: true, ended: str(v.state_cd) === 'CANCELLED' || !!(m.row && m.row.ended) });
   };
-  // 3단계: 제안서 품의 자료 올리기(m.apprFiles = prep.js가 만든 목록 표)
+  // 3단계 아래 [제출] 상자(12-07). 서버 view.proposal_submit = { status NONE|PENDING|SUBMITTED, submitted_on, pending_req_id, can_submit, can_cancel }.
+  // 키가 없거나(옛 서버) null(열람 허가 경로)이면 상자를 아예 그리지 않는다.
+  pt.WARN_SVG = '<svg class="ts-ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 15 14H1Z"/><path d="M8 6.5v3.4M8 11.8v.1"/></svg>';
+  pt.submitOf = function (view, f) {
+    const v = view && typeof view === 'object' ? view : {};
+    const ps = v.proposal_submit && typeof v.proposal_submit === 'object' ? v.proposal_submit : null;
+    if (!ps) return { state: 'hidden' };
+    const st = str(ps.status);
+    if (st === 'SUBMITTED') return { state: 'done', at: dayOf(ps.submitted_on) };
+    if (st === 'PENDING') return { state: 'pending', reqId: str(ps.pending_req_id), canCancel: ps.can_cancel === true && !!str(ps.pending_req_id) };
+    if (st !== 'NONE') return { state: 'hidden' };
+    if (ps.can_submit !== true) return { state: 'view' };
+    const n = f && typeof f.apprN === 'number' ? f.apprN : -1;
+    return { state: n >= pt.PREP4.apprMin && n > 0 ? 'on' : 'off' };
+  };
+  pt.submitErrText = function (status, code) {
+    const K = T.p4;
+    if (status === 400) return K.subErr400;
+    if (status === 403) return K.subErrPerm;
+    if (status === 409) return code === 'SUBMIT_INCOMPLETE' ? K.subFailGeneric : K.subErrGone;
+    if (status === 404) return K.subErrGone;
+    return K.subErrNet;
+  };
+  pt.submitErrHtml = function (sb) {
+    const K = T.p4, miss = arr(sb && sb.missing);
+    const list = miss.filter(function (x) { return x && typeof x === 'object' && str(x.label).trim(); });
+    const err = str(sb && sb.err);
+    let head = '';
+    if (list.length) head = K.subFail;
+    else if (miss.length) head = K.subFailGeneric;   // 과정은 있다는데 이름이 없다 — 빈 상자·무표시로 두지 않는다
+    else if (err) head = err;
+    else return '';
+    return '<div class="ts-sub-err" id="ts-sub-err" role="alert">' + pt.WARN_SVG + '<div><p class="ts-sub-h">' + esc(head) + '</p>' +
+      (list.length ? '<ul>' + list.map(function (x) { const d = str(x.detail).trim(); return '<li>' + esc(str(x.label).trim()) + (d ? '<span class="ts-sub-d"> — ' + esc(d) + '</span>' : '') + '</li>'; }).join('') + '</ul>' : '') +
+      '</div></div>';
+  };
+  pt.submitBoxHtml = function (m, v) {
+    const K = T.p4, s = pt.submitOf(v, v && v.prep4), sb = m && m.sub && typeof m.sub === 'object' ? m.sub : {};
+    const wrap = function (inner) { return '<div class="ts-sub">' + inner + '</div>'; };
+    if (s.state === 'hidden') return '';
+    if (s.state === 'done') return wrap('<p class="ts-sub-done" id="ts-sub-state" tabindex="-1">' + pt.CK_SVG + '<span>' + esc(K.subDone(s.at)) + '</span></p>');
+    if (s.state === 'pending') {
+      return wrap('<p class="ts-sub-pend" id="ts-sub-state" tabindex="-1">' + pt.CK_OPEN_SVG + '<span>' + esc(K.subPend) + '</span></p>' +
+        (s.canCancel ? '<div class="ts-acts"><button type="button" data-act="sub-cancel" data-req="' + esc(s.reqId) + '"' + (m && m.withdrawing ? ' aria-disabled="true"' : '') + '>' + esc(K.subCancel) + '</button></div>' : ''));
+    }
+    if (s.state === 'view') return wrap('<p class="ts-note">' + esc(K.subNot) + '</p>');
+    const busy = sb.busy === true, err = pt.submitErrHtml(sb);
+    return wrap('<div class="ts-acts"><button type="button" class="pa-pri ts-sub-go" data-act="sub-go"' + (busy || s.state === 'off' ? ' aria-disabled="true"' : '') +
+      (busy ? ' aria-busy="true"' : '') + (err ? ' aria-describedby="ts-sub-err"' : '') + '>' + esc(busy ? K.subBusy : K.subGo) + '</button></div>' + err);
+  };
+  // 3단계: 제안서 품의 자료 올리기(m.apprFiles = prep.js가 만든 목록 표) + 그 아래 [제출] 상자
   pt.p4ApprHtml = function (m, v) {
     const K = T.p4;
-    const files = m.apprFiles ? str(m.apprFiles) : note(pb.PRE_OPEN_STATES.indexOf(str(v.state_cd)) >= 0 ? prep.T.tasksLater : K.filesHidden);
-    return sec(K.apprHead, files);
+    const pre = pb.PRE_OPEN_STATES.indexOf(str(v.state_cd)) >= 0;
+    const files = m.apprFiles ? str(m.apprFiles) : note(pre ? prep.T.tasksLater : K.filesHidden);
+    return sec(K.apprHead, files + (pre || str(v.state_cd) === 'CANCELLED' ? '' : pt.submitBoxHtml(m, v)));
   };
   // 4단계: 발표 일시·장소(읽기용 — 입력·저장은 행사 일정 작업이 채운다)
   pt.p4PtHtml = function (v) {

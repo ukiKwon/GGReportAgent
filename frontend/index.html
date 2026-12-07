@@ -1699,6 +1699,17 @@
   .ts-notice { border:1px solid var(--line); border-radius:var(--r); padding:0 14px; }
   .ts-notice .db-sub { margin:10px 0 0; } .ts-notice .db-sec:first-of-type { border-top:0; }
   .ts-acts { align-items:center; }
+  /* 제안서 품의 아래 [제출] 상자(12-07): 상태 한 줄 또는 단추, 부족한 과정은 붉은 상자(아이콘+머리말+목록이라 색만으로 전하지 않는다) */
+  .ts-sub { display:flex; flex-direction:column; gap:8px; margin-top:12px; padding-top:12px; border-top:1px solid var(--line); }
+  .ts-sub .ts-acts:empty { display:none; }
+  .ts-sub-done { display:flex; align-items:center; gap:8px; margin:0; font-size:15px; font-weight:700; color:var(--green); }
+  .ts-sub-pend { display:flex; align-items:center; gap:8px; margin:0; font-size:15px; font-weight:700; color:var(--orange); }
+  .ts-sub-done:focus-visible, .ts-sub-pend:focus-visible { outline:2px solid var(--accent-color); outline-offset:2px; }
+  .ts-sub-err { display:flex; align-items:flex-start; gap:8px; padding:8px 12px; color:var(--red); border:1px solid var(--red); border-radius:var(--r); background:color-mix(in srgb, var(--red) 8%, var(--panel)); }
+  .ts-sub-err .ts-ic { flex:none; width:15px; height:15px; margin-top:3px; fill:none; stroke:currentColor; stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round; }
+  .ts-sub-h { margin:0; font-size:14px; font-weight:700; }
+  .ts-sub-err ul { margin:4px 0 0; padding-left:18px; font-size:14px; }
+  .ts-sub-d { color:var(--muted); }
   /* 제안서 담당자 가리기·열람 요청·배정 상자(proposalaccess.js, 사용자 12-07 시안). 모양 규칙: 테두리는 행동 단추([결재 요청]·[취소]·[배정 요청]·[해제]·[제출]·[닫기]·[이동])와 구획 틀만, 안내·상태 문구는 테두리·배경 없는 글(색·굵기·기호로만) */
   .pa-ph { position:relative; overflow:hidden; min-height:260px; margin-top:10px; border:1px solid var(--line-strong); border-radius:var(--r-lg); background:var(--panel); }
   .pa-ph-h { padding:8px 12px; background:var(--panel2); border-bottom:1px solid var(--line); }
