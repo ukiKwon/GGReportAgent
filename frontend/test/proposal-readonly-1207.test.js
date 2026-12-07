@@ -99,10 +99,45 @@ test('사번 null·open_request null·nobid_notice null 상세도 caseHtml이 �
     assignees: [{ emp_no: null, name: '김영업' }],
     tasks: [{ task_cd: 'T3', name: '수익성', kind_cd: 'REQUIRED', judge_cd: 'FACT', state: 'DONE', done_by: { emp_no: null, name: '이완료' }, done_at: '2026-12-07T09:00:00', can_check: false }],
     viewer: { is_assignee: false, is_head: false, can_upload: false } };
-  const idx = pt.STEPS.map(function (s) { return s.id; }).indexOf('PREP_PLAN');
+  const idx = pt.STEPS.map(function (s) { return s.id; }).indexOf('START');   // 1구간(열람 허가가 연 구간) 단계 — 2구간은 아래 시험에서 가려진다(qa P2-5)
   const h = pt.caseHtml({ view: v, history: [], attach: null, role: '전산팀', meEmp: '9', row: null, marks: [], rowState: 'none', idx: idx, markBusy: {}, access: null });
   assert.ok(typeof h === 'string' && h.indexOf('ts-detail') > 0);
   assert.ok(h.indexOf('[object Object]') < 0 && h.indexOf('null') < 0);
+});
+
+test('grantVeil·caseHtml(qa P2-5): 1구간 열람 허가 + access null 이면 2구간 단계 본문(배정 상자·제출서류·확정본 표·품의 자료)을 그리지 않고 가리개만', function () {
+  assert.strictEqual(pa.grantVeil({ view_basis: 'PROPOSAL_GRANT_PREP' }, 'prep'), true);
+  assert.strictEqual(pa.grantVeil({ view_basis: 'PROPOSAL_GRANT_PREP' }, 'bid'), false, '1구간은 그대로');
+  assert.strictEqual(pa.grantVeil({ view_basis: 'PROPOSAL_ASSIGNEE' }, 'prep'), false);
+  assert.strictEqual(pa.grantVeil({}, 'prep'), false);
+  assert.strictEqual(pa.grantVeil(null, 'prep'), false);
+  const v = { bid_case_id: 'B1', institution_id: 'I1', institution_name: '가람시', state_cd: 'IN_PROGRESS', progress: { done: 1, total: 3 }, view_basis: 'PROPOSAL_GRANT_PREP',
+    open_request: null, assignees: [{ emp_no: '1', name: '김영업' }], tasks: [], viewer: { is_assignee: false, is_head: false, can_upload: false } };
+  ['PREP_PLAN', 'PREP_WRITE', 'PREP_APPR', 'PT'].forEach(function (id) {
+    const idx = pt.STEPS.map(function (s) { return s.id; }).indexOf(id);
+    const h = pt.caseHtml({ view: v, history: [], attach: null, role: '전산팀', meEmp: '9', row: null, marks: [], rowState: 'none', idx: idx, markBusy: {}, access: null, pd: { state: 'ok', d: { can_edit: true, steps: [] } } });
+    assert.ok(h.indexOf('id="pa-veil"') > 0 && h.indexOf('이 구간의 상세 내용은 확인할 수 없습니다.') > 0, id + ' — 가리개');
+    ['pa-assign', 'pa-due', 'pd-date', 'class="ts-sec sd"', 'class="ts-body"', 'ts-detail', 'pa-tbl', 'data-act="pa-view"'].forEach(function (x) {
+      assert.ok(h.indexOf(x) < 0, id + ' — ' + x + ' 없음');
+    });
+  });
+});
+
+test('wantPlanDue(qa P2-3): 1단계(PREP_PLAN)를 열었을 때만, 허가 열람·2구간 NONE 은 부르지 않는다', function () {
+  const some = { sections: { prep: 'WRITE', proposal: 'WRITE', after: 'NONE' } };
+  assert.strictEqual(prep.wantPlanDue({ state_cd: 'IN_PROGRESS' }, 'PREP_PLAN', null), true, '응답 없음 = 지금 그대로');
+  assert.strictEqual(prep.wantPlanDue({ state_cd: 'IN_PROGRESS' }, 'PREP_PLAN', some), true);
+  ['START', 'PREP_WRITE', 'PREP_APPR', 'PT', 'PROFIT', ''].forEach(function (id) { assert.strictEqual(prep.wantPlanDue({ state_cd: 'IN_PROGRESS' }, id, some), false, id + ' — 다른 단계'); });
+  assert.strictEqual(prep.wantPlanDue({ view_basis: 'PROPOSAL_GRANT_PREP' }, 'PREP_PLAN', some), false);
+  assert.strictEqual(prep.wantPlanDue({ view_basis: 'PROPOSAL_GRANT_PREP' }, 'PREP_PLAN', null), false);
+  assert.strictEqual(prep.wantPlanDue({ state_cd: 'IN_PROGRESS' }, 'PREP_PLAN', { sections: { prep: 'WRITE', proposal: 'NONE', after: 'NONE' } }), false);
+  assert.strictEqual(prep.wantPlanDue(null, 'PREP_PLAN', some), false);
+});
+
+test('배선(정적, qa P2-3·P2-5): 마감일은 상세 열 때가 아니라 paintCase 가, 가려진 구간은 제출서류 목록을 받지 않는다', function () {
+  assert.ok(!/loadPlanDue\(id\);\s*\/\/ 제안서 작성 1단계/.test(SRC), 'loadDetail 의 무조건 호출 없음');
+  assert.ok(/prep\.wantPlanDue\(d\.view, curStep\.id, model\.access\)/.test(SRC) && /if \(!pdNow\(\) && /.test(SRC), '1단계 + 아직 안 받은 때만');
+  assert.ok(/curStep\.id === 'PREP_WRITE' && !paVeil\) model\.submitDocs = stepSubmitDocs\(\)/.test(SRC), '가려진 구간은 submit-docs 조회 없음');
 });
 
 test('배선(정적): prep.js 가드', function () {

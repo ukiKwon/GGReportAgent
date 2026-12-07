@@ -746,13 +746,17 @@ test('prep.js 제출서류 보완(qa 12-04): AUTO 1회·실패 뒤 다시 받기
   assert.ok(/'data-where'/.test(PREP_SRC) && /\[data-where="new"\]/.test(PREP_SRC) && /sdImport\(sdNow\(\), 'MANUAL', t\.getAttribute\('data-where'\)/.test(PREP_SRC), '새 공고 상자 안 단추를 포커스 키가 구분');
 });
 
-test('bodyHtml 담당자 및 마감일정(PREP_PLAN): 준비 중 건이면 승인 요청 줄만(작성 시작·작성 중 줄 없음), 담당자 지정 전이면 안내만', function () {
+test('bodyHtml 담당자 및 마감일정(PREP_PLAN): 준비 중 건이면 승인 요청 줄만(작성 시작·작성 중 줄 없음), 작성 가능 건만 [제안서 작성하기](임시 — startBtn), 담당자 지정 전이면 안내만', function () {
   const h = pt.bodyHtml(model(view('IN_PROGRESS', { viewer: { is_assignee: true, can_request_plan_approval: true } }), idxOf('PREP_PLAN')));
   assert.ok(/data-act="plan-ask"/.test(h) && !/data-act="start-ask"/.test(h) && h.indexOf('제안서 작성하기') < 0);
   const w = pt.bodyHtml(model(view('WRITING'), idxOf('PREP_PLAN')));
   assert.ok(!/data-act="to-workflow"/.test(w) && w.indexOf('제안서 작성 중입니다.') < 0 && !/start-ask/.test(w));
-  const wr = pt.bodyHtml(model(view('WRITABLE', { viewer: { is_assignee: true, can_start_writing: true } }), idxOf('PREP_PLAN')));
-  assert.ok(!/start-ask/.test(wr) && wr.indexOf('제안서 작성하기') < 0);
+  const wv = view('WRITABLE', { viewer: { is_assignee: true, can_start_writing: true } });
+  const wr = pt.bodyHtml(model(wv, idxOf('PREP_PLAN')));
+  assert.ok(/data-act="start-ask"/.test(wr) && wr.indexOf('제안서 작성하기') > 0, '작성 가능 건은 기존 단추(사용자 결정 대기 — qa P1-1)');
+  assert.strictEqual(pt.PREP4.startBtn, true);
+  pt.PREP4.startBtn = false;
+  try { assert.ok(!/start-ask/.test(pt.bodyHtml(model(wv, idxOf('PREP_PLAN')))), '스위치를 끄면 어디에도 없다'); } finally { pt.PREP4.startBtn = true; }
   const c = pt.bodyHtml(model(view('CONFIRMED'), idxOf('PREP_PLAN')));
   assert.ok(c.indexOf(pt.T.proposalLater) >= 0 && !/plan-ask/.test(c));
   const last = pt.bodyHtml(model(view('IN_PROGRESS'), pt.STEPS.length - 1));

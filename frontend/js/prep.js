@@ -748,11 +748,13 @@
 
   // ctx: { confirm: null | { kind: 'plan'|'start' } }
   // o.noStart(12-07, 제안서 작성 구간 4단계): [제안서 작성하기]와 '제안서 작성 중' 줄을 그리지 않는다 — [사전준비 승인 요청]·확인 줄·승인 대기 안내는 그대로.
+  // o.startOnlyWritable(12-07 qa P1-1 임시 조치 — 사용자 결정 대기): noStart와 같되 WRITABLE(작성 가능)일 때만 [제안서 작성하기]+확인 줄을 그린다(세 팀 작업을 만드는 start-writing 의 유일한 길).
   prep.endHtml = function (view, ctx, o) {
     const v = view || {};
     const vw = v.viewer || {};
     const c = (ctx && ctx.confirm) || null;
-    const noStart = !!(o && o.noStart);
+    const onlyW = !!(o && o.startOnlyWritable);
+    const noStart = !!(o && o.noStart) || onlyW;
     const warn = prep.nobidWarnText(v);   // 입찰 없음 알림 대상이면 확인 줄 맨 앞 주의 한 줄
     switch (v.state_cd) {
       case 'CONFIRMED': {
@@ -791,7 +793,7 @@
         return '<div class="tm-pendbox" role="note"><div>' + esc(T.planPending) + '</div></div>' +
           (noStart ? '' : '<div class="pp-end">' + disabledNext('start-ask', '제안서 작성하기', T.planNoStart, 'pp-why-start') + '</div>');
       case 'WRITABLE':
-        if (noStart) return '';
+        if (noStart && !onlyW) return '';
         return '<div class="pp-end">' + (vw.can_start_writing
           ? '<div class="pp-end-row">' + btn('start-ask', '제안서 작성하기', { cls: 'pp-next-btn' }) + '</div>'
           : disabledNext('start-ask', '제안서 작성하기', vw.is_assignee ? T.startNoYet : T.startOnlyAssignee, 'pp-why-start')) +
@@ -1357,14 +1359,22 @@
       const ni = noticeInfo(d.view, model.row);   // 입찰공고확인 판정을 그 줄에 적는다 — '지금 할 단계'보다 먼저
       model.access = d.access || null; model.pa = S.pa || null;   // 제안서 담당자 가리기(12-07): 가려진 구간의 내용은 caseHtml이 아예 그리지 않는다
       model.pd = pdNow(); model.dueRef = '';   // 제안서 작성 1단계 제출 마감일(12-07, 공고상 접수 마감 참고 줄은 아직 값을 받지 않는다)
-      if (d.view && typeof d.view === 'object' && pt.prep4Facts) {   // 제안서 작성 4단계의 끝남 판정에 쓰는 사실(12-07) — 단계 목록·구간 숫자보다 먼저
-        d.view.prep4 = pt.prep4Facts(d.view, { pa: S.pa, pd: model.pd, sd: sdNow(), row: model.row, marks: model.marks, attach: d.attach });
-      }
+      const setP4Facts = function () {
+        if (d.view && typeof d.view === 'object' && pt.prep4Facts) {   // 제안서 작성 4단계의 끝남 판정에 쓰는 사실(12-07) — 단계 목록·구간 숫자보다 먼저
+          d.view.prep4 = pt.prep4Facts(d.view, { pa: S.pa, pd: model.pd, sd: sdNow(), row: model.row, marks: model.marks, attach: d.attach });
+        }
+      };
+      setP4Facts();
       if (S.stepIdx < 0) S.stepIdx = pt.defaultIdx(d.view, model.row, model.marks);
       if (model.access && root.proposalaccess && S.stepAuto) S.stepIdx = root.proposalaccess.accessibleIdx(pt, S.stepIdx, model.access, d.view, model.row, model.marks);   // 처음 보일 단계가 가려진 구간이면 열린 구간으로(직접 고른 단계는 그대로)
       model.idx = S.stepIdx; model.markBusy = S.markBusy;
-      const paVeil = !!(model.access && root.proposalaccess && (root.proposalaccess.level(model.access, pt.phaseOf(S.stepIdx)) === 'NONE' || root.proposalaccess.noneAll(model.access)));
+      const PAX = root.proposalaccess;
+      const paVeil = !!(PAX && ((model.access && (PAX.level(model.access, pt.phaseOf(S.stepIdx)) === 'NONE' || PAX.noneAll(model.access))) || (!model.access && PAX.grantVeil && PAX.grantVeil(d.view, pt.phaseOf(S.stepIdx)))));
       const curStep = pt.STEPS[pt.clampIdx(S.stepIdx)];
+      if (!pdNow() && prep.wantPlanDue(d.view, curStep.id, model.access)) {   // 제안서 작성 1단계 제출 마감일(12-07 qa P2-3) — 1단계를 실제로 연 때만, 같은 건은 이미 받은 값을 쓴다
+        loadPlanDue(S.selected);
+        model.pd = pdNow(); setP4Facts();
+      }
       const filesOf = function (kind, o) {   // 첨부 목록을 받았을 때만(담당자 지정 뒤, 볼 수 있는 사람)
         if (!Array.isArray(d.attach)) return '';
         return prep.filesHtml(Object.assign({ rows: d.attach, viewer: (d.view && d.view.viewer) || {}, meEmp: myEmp(), role: myRole(), stateCd: d.view.state_cd,
@@ -1402,7 +1412,7 @@
           model.cmRes = filesOf(cf.res, { title: '', hint: prep.T.fileHint });
         }
       }
-      if (curStep.id === 'PREP_WRITE') model.submitDocs = stepSubmitDocs();   // 제출서류 목록(GET …/prep/submit-docs) — 제안서 및 제출서류 작성 단계(옛 SUBMIT_DOCS)를 처음 열 때 한 번 받는다
+      if (curStep.id === 'PREP_WRITE' && !paVeil) model.submitDocs = stepSubmitDocs();   // 제출서류 목록(GET …/prep/submit-docs) — 제안서 및 제출서류 작성 단계(옛 SUBMIT_DOCS)를 처음 열 때 한 번 받는다
       if (curStep.id === 'PREP_APPR') model.apprFiles = filesOf(pt.PREP4.apprKind, { title: '', hint: prep.T.fileHint });   // 제안서 품의 자료(PROP_APPR) 목록·올리기
       box.innerHTML = pt.caseHtml(model);
       S.draftDomKey = S.selected + '|' + curStep.id;
@@ -2367,6 +2377,14 @@
 
   // ── 제안서 작성 1단계 '제안서 제출 마감일'(12-07) — GET·PUT …/prep/plan-dates 의 PROPOSAL 단계(목표일). 영업(담당)만 고치며 '미정'은 없다. ──
   // S.pd = { bid, state('loading'|'ok'|'err'), d(GET 응답), busy, err } — 건을 떠나면 resetSteps가 비운다. GET은 접근 이력이 남으므로 건마다 한 번(저장·다시 시도 때만 다시).
+  // 마감일 조회(GET)는 접근 감사가 남으므로 제안서 작성 구간 1단계(PREP_PLAN)를 실제로 연 때만 부른다(12-07 qa P2-3).
+  // 1구간 열람 허가(view_basis PROPOSAL_GRANT_PREP)이거나 2구간 접근(access.sections.proposal)이 NONE 인 사람은 서버가 404 이므로 부르지 않는다(칸은 '확인할 수 없음').
+  prep.wantPlanDue = function (view, stepId, access) {
+    if (stepId !== 'PREP_PLAN' || !view || typeof view !== 'object') return false;
+    if (view.view_basis === 'PROPOSAL_GRANT_PREP') return false;
+    if (access && access.sections && access.sections.proposal === 'NONE') return false;
+    return true;
+  };
   function pdNow() { return S.pd && S.pd.bid === S.selected ? S.pd : null; }
   function loadPlanDue(id, o) {
     const pt = root.preptask, v = S.detail && S.detail.view, x = o || {};
@@ -2436,8 +2454,7 @@
       if (token !== S.seq) return;
       S.detail = d;
       if (PA()) PA().afterDetail(id, d.access);   // 영업 개설 팀: 제안서 담당자 배정 상자 현황
-      loadPlanDue(id);   // 제안서 작성 1단계 제출 마감일(12-07) — 건마다 한 번
-      paintCase();
+      paintCase();   // 마감일은 paintCase 가 1단계(PREP_PLAN)를 그릴 때 건마다 한 번 받는다(12-07 qa P2-3)
       if (!S.board) loadBoardRow(id, '');                 // 지도·현황판에서 바로 연 건: 표의 그 줄을 받아 온다
       else if (!popup) loadBoardRow(id, S.board.scope);   // 쓰기 뒤: 체크 권한·자동 칸이 바뀌었을 수 있다
       if (popup) maybeNobid();

@@ -271,6 +271,30 @@ test('4단계 본문: 발표 일시·발표 장소 읽기용(입력칸·저장 �
   assert.ok(pt.bodyHtml(model(view(), 'PT')).indexOf('확인할 수 없음') > 0);
 });
 
+test('prep.endHtml(view, ctx, { startOnlyWritable: true }): WRITABLE 에서만 [제안서 작성하기]·확인 줄, IN_PROGRESS·APPROVAL_PENDING·WRITING 에는 없다(qa P1-1 임시)', function () {
+  const v = function (state, vw) { return view({ state_cd: state, viewer: Object.assign({ is_assignee: true, can_request_plan_approval: true }, vw || {}) }); };
+  const so = { startOnlyWritable: true };
+  const w = prep.endHtml(v('WRITABLE', { can_start_writing: true }), {}, so);
+  assert.ok(/data-act="start-ask"/.test(w) && w.indexOf('제안서 작성하기') > 0 && w.indexOf('pp-next-btn') > 0);
+  assert.ok(/data-act="start-ok"/.test(prep.endHtml(v('WRITABLE', { can_start_writing: true }), { confirm: { kind: 'start' } }, so)), '확인창 흐름 그대로');
+  const a = prep.endHtml(v('IN_PROGRESS'), {}, so);
+  assert.ok(/data-act="plan-ask"/.test(a) && !/start-ask/.test(a) && a.indexOf('제안서 작성하기') < 0);
+  assert.ok(!/start-ask/.test(prep.endHtml(v('APPROVAL_PENDING'), {}, so)));
+  assert.strictEqual(prep.endHtml(v('WRITING'), {}, so), '');
+  // 1단계 본문 배선: 스위치 true → 작성 가능 건에 단추, false → 어디에도 없다
+  const wv = view({ state_cd: 'WRITABLE', viewer: { is_assignee: true, can_start_writing: true } });
+  assert.ok(/data-act="start-ask"/.test(pt.bodyHtml(model(wv, 'PREP_PLAN', { pd: PD_OK }))));
+  ['IN_PROGRESS', 'APPROVAL_PENDING', 'WRITING'].forEach(function (s) {
+    assert.ok(!/start-ask|to-workflow/.test(pt.bodyHtml(model(view({ state_cd: s }), 'PREP_PLAN', { pd: PD_OK }))), s + ' — 없음');
+  });
+  pt.PREP4.startBtn = false;
+  try {
+    ['WRITABLE', 'IN_PROGRESS', 'APPROVAL_PENDING', 'WRITING'].forEach(function (s) {
+      assert.ok(!/start-ask|to-workflow/.test(pt.bodyHtml(model(view({ state_cd: s, viewer: { is_assignee: true, can_start_writing: true } }), 'PREP_PLAN', { pd: PD_OK }))), s + ' — 스위치 off 면 없음');
+    });
+  } finally { pt.PREP4.startBtn = true; }
+});
+
 test('prep.endHtml(view, ctx, { noStart: true }): 작성하기·작성 중 줄을 빼고 사전준비 승인 요청은 남긴다, 옵션이 없으면 기존과 같다', function () {
   const v = function (state, vw) { return view({ state_cd: state, viewer: Object.assign({ is_assignee: true, can_request_plan_approval: true }, vw || {}) }); };
   const ns = { noStart: true };

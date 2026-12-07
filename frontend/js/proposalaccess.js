@@ -207,6 +207,10 @@
   pa.afterPaintGrant = function (box, view) {
     if (box && view && view.view_basis === pa.GRANT_PREP) pa.lockReadOnly(box.querySelector('#ts-body'));
   };
+  // 1구간(제안 사전준비) 열람 허가자는 2구간(phaseKey 'prep' = 제안서 작성) 본문을 보지 못한다 — access 응답이 없어도(null) view_basis만으로 가린다(12-07 qa P2-5).
+  pa.grantVeil = function (view, phaseKey) {
+    return !!view && view.view_basis === pa.GRANT_PREP && phaseKey === 'prep';
+  };
 
   // 제안서 담당자 배정 상자(영업 개설 팀) — acc.assign이 없으면 상자 자체가 없다. st = prep 상태의 pa 조각 { assign:{state,d}, sel, skip, relAsk, busy, err }
   // extra = 상자 맨 아래에 붙일 마크업(호출자가 이미 이스케이프한 것 — 1단계의 제출 마감일 칸). 켜진 상자의 불러오는 중·오류·정상 상태에만 붙는다.

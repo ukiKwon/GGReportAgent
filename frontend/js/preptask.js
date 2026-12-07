@@ -398,7 +398,8 @@
   //   끝남 판정에 쓰는 사실은 prep.js paintCase가 view.prep4에 적어 둔다(pt.prep4Facts). 읽을 수 없으면 -1·null·'unknown'으로 두고 완료로 세지 않는다('확인할 수 없음').
   // ════════════════════════════════════════════════════════════════
   // (가) 영업 담당도 '제안서 담당자'로 셀지 = salesCounts · (다) 품의 자료 몇 건이면 끝인지 = apprMin — 답에 따라 이 한 줄만 바꾼다.
-  pt.PREP4 = { salesCounts: false, apprMin: 1, apprKind: 'PROP_APPR' };
+  // startBtn: 사용자 결정 대기(12-07 qa P1-1) — true 면 1단계 맨 아래에 '작성 가능(WRITABLE)' 건일 때만 [제안서 작성하기]를 그린다(세 팀 작업을 만드는 유일한 길). false 면 어디에도 그리지 않는다.
+  pt.PREP4 = { salesCounts: false, apprMin: 1, apprKind: 'PROP_APPR', startBtn: true };
   pt.P4_IDS = ['PREP_PLAN', 'PREP_WRITE', 'PREP_APPR', 'PT'];
   pt.isPrep4 = function (s) { return !!s && pt.P4_IDS.indexOf(s.id) >= 0; };
   T.p4 = {
@@ -2848,13 +2849,13 @@
     const ref = m && str(m.dueRef) ? '<p class="pa-note" id="pd-ref">' + esc(K.dueRef(str(m.dueRef))) + '</p>' : '';
     return '<div class="pa-due">' + b + ref + '<p class="pa-err" id="pd-err" role="alert">' + esc(d.err) + '</p></div>';
   };
-  // 1단계: 배정 상자(+ 맨 아래 마감일) → 사전준비 승인 요청 줄(제안서 작성하기·작성 중 줄은 그리지 않는다)
+  // 1단계: 배정 상자(+ 맨 아래 마감일) → 사전준비 승인 요청 줄(작성 중 줄은 그리지 않는다. [제안서 작성하기]는 pt.PREP4.startBtn 이 켜져 있고 WRITABLE 일 때만)
   pt.p4PlanHtml = function (m, v) {
     const due = pt.dueBoxHtml(m);
     let box = pxa && m.access ? pxa.assignBoxHtml(m.access, m.pa, due) : '';
     if (!box || box.indexOf('class="pa-due"') < 0) box += '<div class="pa-sec" id="pd-sec"><div class="pa-sec-b">' + due + '</div></div>';   // 배정 상자가 없거나 꺼진 건: 마감일은 따로 한 상자
     const sc = str(v.state_cd);
-    const end = PROPOSAL_STATES.indexOf(sc) >= 0 ? prep.endHtml(v, { confirm: m.confirm, withdrawing: m.withdrawing }, { noStart: true }) : (sc === 'CANCELLED' ? '' : note(T.proposalLater));
+    const end = PROPOSAL_STATES.indexOf(sc) >= 0 ? prep.endHtml(v, { confirm: m.confirm, withdrawing: m.withdrawing }, pt.PREP4.startBtn ? { startOnlyWritable: true } : { noStart: true }) : (sc === 'CANCELLED' ? '' : note(T.proposalLater));
     return box + end;
   };
   // 2단계: 제안서 확정본(자동 연계, 읽기 전용) → 제출서류 목록
@@ -3061,7 +3062,9 @@
     if (acc && pxa.noneAll(acc)) return prep.caseHeadHtml(m) + pxa.noAssignHtml();
     const pm = pt.phaseModel(v, m.row, m.marks, idx);
     if (acc) pm.forEach(function (p) { p.veil = pxa.level(acc, p.key) === 'NONE'; });
-    if (lvl === 'NONE') {   // 실제 단계·값은 DOM에 넣지 않는다 — 자리표시 막대와 요청 단추뿐
+    const grantVeil = !acc && !!pxa && pxa.grantVeil(v, phk);   // 1구간 열람 허가자 + 응답 없음 → 2구간은 가림(12-07 qa P2-5, veilHtml 은 열람 요청 길 없이 '확인할 수 없습니다')
+    if (grantVeil) pm.forEach(function (p) { if (p.key === phk) p.veil = true; });
+    if (lvl === 'NONE' || grantVeil) {   // 실제 단계·값은 DOM에 넣지 않는다 — 자리표시 막대와 요청 단추뿐
       return prep.caseHeadHtml(m) + pt.phasesHtml(pm) + pxa.veilHtml(phk, pt.phaseLabel(phk), acc) + '<div id="ts-live" class="sr-only" role="status"></div>';
     }
     return prep.caseHeadHtml(m) + prep.caseNoticeHtml(m) +
