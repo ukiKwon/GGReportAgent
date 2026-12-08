@@ -54,9 +54,8 @@ import java.util.List;
  * <p>결재 흐름(임시저장·제출·결재)이 여기 있다 — 골든 {@code 15}~{@code 23}.
  * 작업 상세({@code GET /tasks/{id}})·파일·대화는 아직 없다.
  *
- * <p>⚠️ <b>{@code X-User-Id} 헤더가 필수다.</b> 누가 한 요청인지가 담당·결재자로 그대로
- * 박히므로 기본값을 주지 않는다 — 빠지면 400 이지, 익명으로 진행되지 않는다.
- * 한글 이름은 이 헤더에 못 실어서(ASCII 전용) 본문의 {@code by} 가 헤더를 이긴다.
+ * <p>⚠️ <b>{@code X-User-Id} 헤더는 필수다</b>(빠지면 400 — 예전 계약). 단 쓰기(임시저장·파일·제출)의 신원은
+ * {@link TeamTaskGate} 가 X-Emp-No 와 USERS 로 정한다 — 헤더·본문의 {@code by} 는 담당 비교·선점에 쓰지 않는다.
  */
 @RestController
 @RequestMapping("/tasks")
@@ -72,10 +71,13 @@ public class TaskController {
     private final DesignGate gate;
     private final DesignReviewService design;
     private final DocCheckService docChecks;
+    private final TeamTaskGate writers;
 
     public TaskController(TaskQueryService tasks, TaskCommandService commands,
                           TaskFileService files, HandoffService handoffs, MenuGuard guard,
-                          DesignGate gate, DesignReviewService design, DocCheckService docChecks) {
+                          DesignGate gate, DesignReviewService design, DocCheckService docChecks,
+                          TeamTaskGate writers) {
+        this.writers = writers;
         this.docChecks = docChecks;
         this.gate = gate;
         this.design = design;
@@ -118,7 +120,7 @@ public class TaskController {
     // ⚠️ 경로 위생은 support/TaskFiles 가 끝낸다. 여기서 파일명을 다시 조립하지 말 것.
 
     /**
-     * 업로드. {@code multipart} 라 {@code by} 도 폼 필드로 온다(본문이 JSON 이 아니다).
+     * 업로드({@code multipart}). 폼의 {@code by} 는 받지 않는다 — 신원은 {@link TeamTaskGate} 가 정한다.
      *
      * <p>{@code 201} 이고, 같은 이름을 덮어썼으면 응답의 {@code replaced} 로 알린다 —
      * <b>조용히 덮어쓰지 않는다.</b>
@@ -127,13 +129,11 @@ public class TaskController {
     @ResponseStatus(HttpStatus.CREATED)
     public TaskFileEntry upload(@PathVariable String taskId,
                                 @RequestParam("file") MultipartFile file,
-                                @RequestParam(name = "by", required = false) String by,
                                 @RequestHeader("X-User-Id") String userId,
                                 HttpServletRequest req) throws IOException {
-        // 디자이너 작업은 등록된 활성 디자이너 + 담당 본인만(security M2) — 서버가 정한 문자열이 by 를 대신한다. 세 팀 작업은 그대로.
-        String forced = gate.designerWriteActor(req, taskId);
-        return files.save(taskId, forced != null ? forced : actor(by, userId),
-                file.getOriginalFilename(), file.getBytes());
+        // 누가 올렸는지는 서버가 정한다(TeamTaskGate — 디자이너 작업은 M2 그대로). 폼의 by·X-User-Id 는 쓰지 않는다.
+        String actor = writers.writeActor(req, taskId);
+        return files.save(taskId, actor, file.getOriginalFilename(), file.getBytes());
     }
 
     @GetMapping("/{taskId}/files")
@@ -166,26 +166,14 @@ public class TaskController {
                 .body(new FileSystemResource(file));
     }
 
-    /** 삭제. {@code DELETE} 는 본문을 싣지 않는 관행이라 {@code by} 를 쿼리로 받는다. */
+    /** 삭제. 쿼리의 {@code by} 는 받지 않는다. */
     @DeleteMapping("/{taskId}/files/{name}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteFile(@PathVariable String taskId,
                            @PathVariable String name,
-                           @RequestParam(name = "by", required = false) String by,
                            @RequestHeader("X-User-Id") String userId,
                            HttpServletRequest req) {
-        String forced = gate.designerWriteActor(req, taskId);   // 디자이너 작업만 신원 검사(M2)
-        files.remove(taskId, forced != null ? forced : actor(by, userId), name);
-    }
-
-    /**
-     * 이 요청을 실제로 한 사람. <b>{@code by} 가 헤더를 이긴다</b> —
-     * {@code X-User-Id} 에는 ASCII 만 실을 수 있어 한글 이름은 본문·폼으로 온다.
-     * ({@code TaskCommandService} 의 같은 규칙 — 그쪽은 JSON 본문이라 거기서 푼다.)
-     */
-    private static String actor(String by, String userId) {
-        String trimmed = by == null ? "" : by.trim();
-        return trimmed.isEmpty() ? userId : trimmed;
+        files.remove(taskId, writers.writeActor(req, taskId), name);   // 신원은 서버가 정한다(TeamTaskGate)
     }
 
     /** 임시저장 — 골든 {@code 15}. 기록을 남기지 않고, 첫 저장이 담당을 선점한다. */
@@ -194,16 +182,13 @@ public class TaskController {
                       @RequestBody TaskDraftIn body,
                       @RequestHeader("X-User-Id") String userId,
                       HttpServletRequest req) {
-        String forced = gate.designerWriteActor(req, taskId);   // 디자이너 작업만 신원 검사(M2)
-        if (forced != null) {
-            body.setBy(forced);
-        }
+        body.setBy(writers.writeActor(req, taskId));   // 서버가 정한 신원으로 덮어쓴다 — 요청 by 무시
         return commands.patchDraft(taskId, body, userId);
     }
 
     /**
      * 제출 — 골든 {@code 16}. 본문은 <b>없어도 된다</b>(원본 {@code TaskActorIn | None}).
-     * 한글 이름 담당자만 {@code {"by": …}} 를 싣는다.
+     * 본문의 {@code by} 는 와도 쓰지 않는다 — 신원은 {@link TeamTaskGate} 가 정한다.
      */
     @PostMapping("/{taskId}/submit")
     public Task submit(@PathVariable String taskId,
@@ -220,7 +205,7 @@ public class TaskController {
             auditOpenFindings(taskId, req);
             return done;
         }
-        Task done = commands.submit(taskId, body == null ? null : body.getBy(), userId);
+        Task done = commands.submit(taskId, writers.writeActor(req, taskId), userId);   // 요청 by 무시
         auditOpenFindings(taskId, req);
         return done;
     }

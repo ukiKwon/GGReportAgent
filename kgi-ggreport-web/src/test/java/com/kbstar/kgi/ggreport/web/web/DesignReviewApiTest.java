@@ -396,10 +396,12 @@ public class DesignReviewApiTest {
         assertEquals("본인은 by 가 달라도 서버가 정한 신원으로 통과한다", 200, mockMvc.perform(MockMvcRequestBuilders
                 .patch("/tasks/" + tid + "/draft").header("X-User-Id", "web-user").header("X-Emp-No", DESIGNER)
                 .contentType(MediaType.APPLICATION_JSON).content(draftBody)).andReturn().getResponse().getStatus());
-        // 세 팀 작업은 사번 없이도 예전처럼(by 가 담당과 같으면) 저장된다 — 이 흐름의 무인증은 NEXT 35 몫(security R1)
+        // 세 팀 작업도 사번이 필요하다(TeamTaskGate) — 없으면 401, 담당 본인(김영업 3918264)은 by 가 달라도 서버가 정한 신원으로 저장된다
         String salesTask = jdbc.queryForObject("SELECT TASK_ID FROM TASKS WHERE BID_CASE_ID=? AND TEAM='영업'", String.class, bid);
-        assertEquals(200, mockMvc.perform(MockMvcRequestBuilders.patch("/tasks/" + salesTask + "/draft").header("X-User-Id", "web-user")
+        assertEquals(401, mockMvc.perform(MockMvcRequestBuilders.patch("/tasks/" + salesTask + "/draft").header("X-User-Id", "web-user")
                 .contentType(MediaType.APPLICATION_JSON).content("{\"by\":\"김영업\",\"content\":\"x\"}")).andReturn().getResponse().getStatus());
+        assertEquals(200, mockMvc.perform(MockMvcRequestBuilders.patch("/tasks/" + salesTask + "/draft").header("X-User-Id", "web-user")
+                .header("X-Emp-No", SALES).contentType(MediaType.APPLICATION_JSON).content(draftBody)).andReturn().getResponse().getStatus());
     }
 
     @Test

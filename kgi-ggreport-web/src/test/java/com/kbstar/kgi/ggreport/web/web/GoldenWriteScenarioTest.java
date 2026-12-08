@@ -69,7 +69,17 @@ public class GoldenWriteScenarioTest {
         APPROVER_EMP.put("23_task2_approve", "6295038");   // 전산팀장
         APPROVER_EMP.put("14_bidcase_detail_confirmed", "3918264");   // 영업팀 — workflow 열람
         APPROVER_EMP.put("25_bidcases_assignee_view", "5047192");     // 영업팀장 — 영업 팀 담당자 목록(dave는 사용자 아님)
+        // 15~23 작성자 'dave' — 세 팀 쓰기는 서버가 사번으로 신원을 정한다(TeamTaskGate). 재생 동안만 팀마다 'dave' 가상 계정을 둔다.
+        APPROVER_EMP.put("15_task0_draft_claim", "7000101");   // 영업팀 dave
+        APPROVER_EMP.put("16_task0_submit", "7000101");
+        APPROVER_EMP.put("18_task1_draft_claim", "7000102");   // 예산팀 dave
+        APPROVER_EMP.put("19_task1_submit", "7000102");
+        APPROVER_EMP.put("21_task2_draft_claim", "7000103");   // 전산팀 dave
+        APPROVER_EMP.put("22_task2_submit", "7000103");
     }
+
+    /** 가상(실제 인물·사번 무관) — 15~23 동안만. 25 는 dave 가 사용자가 아님을 전제하므로 끝나면 지운다. */
+    private static final String[][] DAVES = {{"7000101", "영업팀"}, {"7000102", "예산팀"}, {"7000103", "전산팀"}};
 
     @Before
     public void setUp() {
@@ -156,6 +166,10 @@ public class GoldenWriteScenarioTest {
      * 짝지어 돈다 — 골든 본문에 {@code team} 이 들어 있어 잘못 짝지으면 바로 드러난다.
      */
     private void 결재_3세트를_돈다(JsonNode confirmed) throws Exception {
+        for (String[] d : DAVES) {
+            jdbc.update("INSERT INTO USERS (EMP_NO, NAME, ROLE, POSITION_TITLE, APPROVAL_GRADE, STATUS, FAILED_LOGINS, CREATED_AT, UPDATED_AT) "
+                    + "VALUES (?, 'dave', ?, '사원', 'NONE', 'ACTIVE', 0, '2026-12-08T00:00:00.000000+00:00', '2026-12-08T00:00:00.000000+00:00')", d[0], d[1]);
+        }
         JsonNode taskList = confirmed.path("tasks");
         String[][] steps = {
                 {"15_task0_draft_claim", "16_task0_submit", "17_task0_approve"},
@@ -170,6 +184,7 @@ public class GoldenWriteScenarioTest {
                 play(name, taskId);
             }
         }
+        jdbc.update("DELETE FROM USERS WHERE EMP_NO IN ('7000101','7000102','7000103')");
     }
 
     /**

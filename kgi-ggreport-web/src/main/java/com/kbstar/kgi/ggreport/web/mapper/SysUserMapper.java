@@ -14,6 +14,9 @@ public interface SysUserMapper {
 
     SysUser selectByEmpNo(@Param("empNo") String empNo);
 
+    /** 이름(앞뒤 공백 무시)이 같은 사용자 — 팀 작업 이름 담당의 동명이인 판정(TeamTaskGate). */
+    List<SysUser> selectByName(@Param("name") String name);
+
     int insert(SysUser user);
 
     int updateProfile(@Param("empNo") String empNo, @Param("name") String name, @Param("role") String role,

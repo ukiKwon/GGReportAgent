@@ -21,6 +21,10 @@
     SELECT <include refid="cols"/> <include refid="from"/> WHERE u.EMP_NO = #{empNo}
   </select>
 
+  <select id="selectByName" resultType="SysUser" flushCache="true">
+    SELECT <include refid="cols"/> <include refid="from"/> WHERE TRIM(u.NAME) = #{name} ORDER BY u.EMP_NO
+  </select>
+
   <insert id="insert">
     INSERT INTO USERS (EMP_NO, NAME, ROLE, POSITION_TITLE, APPROVAL_GRADE, STATUS, FAILED_LOGINS, CREATED_AT, UPDATED_AT)
     VALUES (#{empNo}, #{name}, #{role}, #{positionTitle}, #{approvalGrade}, #{status}, 0, #{createdAt}, #{updatedAt})
