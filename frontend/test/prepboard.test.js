@@ -1309,6 +1309,35 @@ test('2단계 제안서 쪽: 마감일 두 줄, 완료·비대상은 색 없음,
   assert.ok(dueHtml(sd, going, cell).indexOf('<span class="pb-r1"><span class="pb-lb">마감일</span><span class="pb-n">1/3</span></span><span class="pb-r1"><span class="pb-dt">12-10</span>') > 0);
 });
 
+test('제출서류 시작 전(손 표시 없음·준비 0): 빈칸, 낭독은 \'시작 전\', 임박·지남 경고는 그대로(사용자 12-08)', function () {
+  const sd = infoOf('SUBMIT_DOCS');
+  const idle = { mark_cd: 'NONE', docs_listed: 5, docs_required: 3, docs_ready: 0 };
+  const at = function (state) { return row({ proposal_prep: prepOf({ docs: { state: state } }) }); };
+  [idle, { mark_cd: 'NONE', docs_listed: 0, docs_required: 0, docs_ready: 0 }, { mark_cd: 'NONE' }].forEach(function (c) {
+    const h = dueHtml(sd, at('PROGRESS'), c);
+    assert.ok(/<button [^>]*><\/button>/.test(h), h);
+    assert.ok(h.indexOf('data-mk=') < 0 && h.indexOf('data-due=') < 0);
+  });
+  const aria = pb.cellAria(at('PROGRESS'), sd, idle, MARKS, '');
+  assert.strictEqual(aria, '청주시 제출서류: 시작 전, 내부 마감일 2026-12-10, 필수 서류 3개 중 0개 준비됨');
+  assert.ok(pb.infoText(at('PROGRESS'), sd, idle, MARKS).indexOf('진행') < 0);
+  [['DUE_SOON', 'soon', '임박'], ['OVERDUE', 'late', '지남']].forEach(function (x) {
+    const h = dueHtml(sd, at(x[0]), idle);
+    assert.ok(h.indexOf('data-due="' + x[1] + '"') > 0 && h.indexOf('pb-flag">' + x[2]) > 0, h);
+    assert.ok(h.indexOf('<span class="pb-lb">마감일</span><span class="pb-dt">12-10</span>') > 0, h);
+    assert.ok(pb.cellAria(at(x[0]), sd, idle, MARKS, '').indexOf('제출서류: ' + x[2] + ',') > 0);
+  });
+  // 서류를 1개 이상 준비했거나 손 표시가 있으면 지금 동작
+  [{ mark_cd: 'NONE', docs_listed: 5, docs_required: 3, docs_ready: 1 }, { mark_cd: 'IN_PROGRESS', docs_listed: 5, docs_required: 3, docs_ready: 0 }].forEach(function (c) {
+    const h = dueHtml(sd, at('PROGRESS'), c);
+    assert.ok(h.indexOf('pb-g prog') > 0 && h.indexOf('data-mk="IN_PROGRESS"') > 0 && h.indexOf('마감일</span>') > 0, h);
+    assert.ok(pb.cellAria(at('PROGRESS'), sd, c, MARKS, '').indexOf('제출서류: 진행,') > 0);
+  });
+  // 다른 열은 그대로
+  const r = row({ proposal_prep: prepOf({ proposal: { state: 'PROGRESS' } }) });
+  assert.ok(dueHtml(infoOf('PROPOSAL'), r, { mark_cd: 'NONE' }).indexOf('pb-g prog') > 0);
+});
+
 test('제출 칸 날짜는 기관 공식 마감일: 진행·임박·지남·완료·취소 대기, 없으면 날짜·색 없음', function () {
   const si = pb.colInfos([col('PROPOSAL_SUBMIT', '제안서 제출', null, 'AUTO')], {})[0];
   const at = function (s, o) { return row(Object.assign({ proposal_prep: prepOf({ due_internal: '2026-12-10', submit: s }) }, o || {})); };

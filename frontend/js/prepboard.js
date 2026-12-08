@@ -333,6 +333,10 @@
     const state = listed < 1 ? 'empty' : req < 1 ? 'none' : ready >= req ? 'all' : 'short';
     return { state: state, listed: listed, req: req, ready: ready };
   };
+  // 제출서류 칸의 '시작 전'(사용자 12-08): 손 표시가 없고 준비된 서류가 0 — 서버 state가 진행이어도 △·바탕·마감일 줄 없이 빈칸. 임박·지남 경고는 그대로.
+  pb.docsIdle = function (cd, mark, cell) {
+    return cd === 'SUBMIT_DOCS' && mark === 'NONE' && !(Number(cell && cell.docs_ready) > 0);
+  };
   // → { cd, kind, mark, glyph, date, plan, rate, button, tint, pre, revNo, noticeText, docs }
   // 저장한 날은 어느 칸에도 보이지 않는다(사용자 12-07·12-08) — 말풍선·aria에만. 칸의 날짜는 승인일·개최일·마감일처럼 업무 날짜이고, 그 이름은 칸 안 작은 줄에 적는다.
   // docs: 제출서류 칸에서 서류 숫자를 보일 때만(state 'short'·'all') 값이 있다. 'all'이면 손 표시가 완료일 때는 글리프를 두 번 그리지 않는다.
@@ -352,7 +356,8 @@
     // 사용자 결정 (가): 손 표시가 완료가 아닌데 필수가 다 체크됐으면 ✓만 — 손 표시 글리프(△)·날짜·바탕은 보이지 않는다.
     const onlyCheck = !!ds && ds.state === 'all' && mark !== 'DONE';
     const level = due ? due.level : '';
-    const side = !!due && (due.type === 'side' || (due.type === 'submit' && due.state !== 'DONE'));   // 진행 중인 제안서 쪽 칸
+    const blank = !level && pb.docsIdle(info.cd, mark, c);
+    const side = !blank && !!due && (due.type === 'side' || (due.type === 'submit' && due.state !== 'DONE'));   // 진행 중인 제안서 쪽 칸
     const dateCol = kind === 'DATE' && !!due;
     // 개최일 칸의 표시: 진행(△·바탕)은 세 칸에 손 표시 '진행'이 있을 때만 — 서버 PROGRESS는 '날짜가 있고 여유 있음'일 뿐(qa 12-08 P2-1)
     const boardProg = dateCol && due.prog === true && !level && due.state !== 'DONE' && due.state !== 'NA';
@@ -363,9 +368,9 @@
     const tint = level ? '' : side ? 'IN_PROGRESS' : dateCol ? (!ended && (dateMark === 'DONE' || dateMark === 'IN_PROGRESS') ? dateMark : '')
       : !onlyCheck && !ended && !recheck && (mark === 'DONE' || mark === 'IN_PROGRESS') ? mark : '';
     return {
-      docs: ds && ds.state === 'short' ? ds : null,
+      docs: !blank && ds && ds.state === 'short' ? ds : null,
       rate: !!rate,
-      due: due, level: level,
+      due: blank ? null : due, level: level,
       plan: boardPlan || (!ended && !level && mark === 'IN_PROGRESS' && pb.DATE_COLS.indexOf(info.cd) >= 0 && !(due && due.date)),   // 끝난 건에는 '예정'을 붙이지 않는다
       cd: info.cd, kind: kind, mark: mark, glyph: glyph, recheck: recheck,
       date: rate ? pb.dateText(rate.date, today) : '',   // 저장한 날은 칸에 없다(사용자 12-08) — 말풍선·aria에만
@@ -398,7 +403,7 @@
     const m = has(MARK_NAMES, c.mark_cd) ? c.mark_cd : 'NONE';
     const name = pb.markName(marks, m);
     const d = pb.fullDate(c.marked_on);
-    const word = v && v.level ? LEVEL_NAMES[v.level] : v && v.state === 'NA' && m !== 'DONE' ? pb.markName(marks, 'NA') : v && (v.type === 'side' || (v.type === 'submit' && v.state !== 'DONE')) ? pb.markName(marks, 'IN_PROGRESS') : name;
+    const word = v && v.level ? LEVEL_NAMES[v.level] : v && v.state === 'NA' && m !== 'DONE' ? pb.markName(marks, 'NA') : v && !pb.docsIdle(info.cd, m, c) && (v.type === 'side' || (v.type === 'submit' && v.state !== 'DONE')) ? pb.markName(marks, 'IN_PROGRESS') : name;
     const extra = dueAria(info, row, c);
     // 제출 칸은 제출일을 이미 말했으면 기록한 날(marked_on)을 또 읽지 않는다(qa 12-08 P3-4)
     const submit = info.cd === 'PROPOSAL_SUBMIT' && row && row.proposal_prep && row.proposal_prep.submit;
