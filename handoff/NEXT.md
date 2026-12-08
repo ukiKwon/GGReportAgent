@@ -821,8 +821,8 @@
 - 자세히: 세션 기록 handoff/sessions/2026-12-08_bb_prep디자인.md, 규격 handoff/agents/design-reviewer/2026-12-08_0117_a398e454.md(6-1 1단계·6-2 2단계·8절 전/후·9절 이관), 적용 보고 handoff/agents/frontend-dev/2026-12-08_0743_ae42a92b.md·_0811_ae42a92b.md, 금리 승인일 조사 handoff/agents/planner/2026-12-08_0050_ab8dd2e4.md, 사용자 결정 docs/화면규칙/제안 준비 현황.md '사용자 결정 12-08', 설계 docs/superpowers/specs/2026-12-08-prepboard-visual-design.md
 
 ### 154. '제안서 작성·관리' 메뉴 정리 — 메뉴·작업함 쓰기 권한 적용 끝, 시안·읽기 권한·화면 남음 (사용자 12-08) [담당: ggreportagent-39]
-- 현재(약 35%): 메뉴 정리·작업함 쓰기 권한·제안팀 서버(ff47764e) 커밋. 담당 후속+영업 잠금 서버는 미커밋·미컴파일(handoff/agents/history/2026-12-08_39_미커밋_서버_담당후속·영업잠금.patch), 제안팀 화면 패치 미적용. 보안 점검은 12-10(목) 한꺼번에(ff47764e 포함, 점검 없이 푸시함).
-- 다음 한 걸음: 서버 컴파일·시험 → 화면(설계 1501 6절은 서버와 같은 커밋)·제안팀 화면 → 작업함(S2) → 제안서 확인(S3) → 읽기 권한. 밀린 것: ff47764e 시험 안내·design_history·화면규칙·로컬 TASKS.ASSIGNEE 대조.
+- 현재: 메뉴 정리·작업함 쓰기 권한·제안팀 서버(ff47764e), 담당 후속+영업 잠금 서버+작업함 예산팀 폐지(805deda3, 서버 4032 통과 — 옛 patch 파일은 적용하지 말 것) 푸시함. [승인 취소] 화면·제안팀 화면 미적용. 보안 점검은 12-10 한꺼번에(805deda3·b07416e5 포함). 남음: 시드 tools/db/samples 예산 2줄·golden/README 예외 문구(handoff/agents/backend-dev/2026-12-08_1707_a44b97d8.md), 백수아→김대표 신고 원인 미확정(handoff/agents/frontend-dev/2026-12-08_1702_a5e15e95.md).
+- 다음 한 걸음: 화면(설계 1501 6절은 서버와 같은 커밋)·제안팀 화면 → 작업함(S2) → 제안서 확인(S3) → 읽기 권한. 밀린 것: ff47764e 시험 안내·design_history·화면규칙·로컬 TASKS.ASSIGNEE 대조.
 - 자세히: handoff/agents/backend-dev/2026-12-08_1501_a0c7def8.md, 2026-12-08_1540_a7f1f1e5.md, 2026-12-08_1337_adf0936e.md, handoff/agents/frontend-dev/2026-12-08_1451_a538d6c4.md, handoff/agents/security/2026-12-08_1051_a12705b1.md
 
 ### 0c-보안. 행사별 일정 보안 재검토 [담당: security] (12-10 목 이후, 사용자 지시)
