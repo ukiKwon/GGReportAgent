@@ -777,6 +777,25 @@ test('caseHtml: 머리(제목·확정 취소)·알림 줄·구간 줄·단계 �
   assert.ok(x.indexOf('<b>x</b>') < 0 && /담당자 지정/.test(x), '이름은 이스케이프, 범위 밖 번호는 첫 단계');
 });
 
+test('협약 완료 건: 머리 배지는 협약 완료 하나, 작성 중 안내 줄은 없다(사용자 12-08)', function () {
+  const v = view('WRITING', { board_result: 'PASSED' });
+  const done = function (cells, extra) { return model(v, 0, Object.assign({ row: row({ cells: cells }) }, extra || {})); };
+  [{ CEREMONY: { mark_cd: 'DONE' } }, { CEREMONY: { mark_cd: 'NA' }, AGREE_LEGAL: { mark_cd: 'DONE' } }].forEach(function (cells) {
+    const m = done(cells);
+    const head = prep.caseHeadHtml(m);
+    assert.ok(head.indexOf('>협약 완료</span>') > 0 && head.indexOf('작성 중') < 0 && head.indexOf('이사회 가결') < 0);
+    assert.ok(prep.caseNoticeHtml(m).indexOf('제안서 작성 중입니다.') < 0);
+  });
+  [done({ CEREMONY: { mark_cd: 'NA' } }),
+   done({ CEREMONY: { mark_cd: 'DONE' }, RESULT: { mark_cd: 'LOST' } }),
+   done({ CEREMONY: { mark_cd: 'DONE' } }, { access: { sections: { after: 'NONE' } } }),
+   model(v, 0, { row: null })].forEach(function (m) {
+    const head = prep.caseHeadHtml(m);
+    assert.ok(head.indexOf('협약 완료') < 0 && head.indexOf('>작성 중</span>') > 0 && head.indexOf('이사회 가결') > 0);
+    assert.ok(prep.caseNoticeHtml(m).indexOf('제안서 작성 중입니다.') >= 0);
+  });
+});
+
 test('prep.caseHtml(옛 한 장 화면)은 조각으로 나눈 뒤에도 같은 내용을 낸다', function () {
   const m = { view: view('IN_PROGRESS'), history: [], attach: null, role: '영업팀', meEmp: '1' };
   const h = prep.caseHtml(m);

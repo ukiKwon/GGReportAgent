@@ -263,6 +263,16 @@
     return null;
   };
   function badgeHtml(b) { return '<span class="wf-badge ' + b.cls + '">' + esc(b.text) + '</span>'; }
+  // 협약 완료 표시(사용자 12-08) — 서버 PrepStage5 와 같은 판정을 현황 줄(m.row.cells)에 적용한다. 표시만: 상태값·권한·단추는 그대로.
+  // 3구간(협약 및 사후 관리)이 가려진 사람에게는 알리지 않는다.
+  prep.contractDone = function (m) {
+    const x = m || {};
+    if (x.access && x.access.sections && x.access.sections.after === 'NONE') return false;
+    const cells = (x.row && x.row.cells) || {};
+    const mark = function (cd) { return cells[cd] ? cells[cd].mark_cd : ''; };
+    if (mark('RESULT') === 'LOST') return false;
+    return mark('CEREMONY') === 'DONE' || (mark('CEREMONY') === 'NA' && mark('AGREE_LEGAL') === 'DONE');
+  };
 
   // ── 목록 ─────────────────────────────────────────────────────────
   prep.listRowModel = function (row) {
@@ -811,8 +821,9 @@
   // 머리: 기관 이름·상태 배지·확정/담당 줄·[확정 취소]/[중단]
   prep.caseHeadHtml = function (m) {
     const v = m.view || {};
-    const badge = prep.stateBadge(v.state_cd, v.state_name);
-    const bt = prep.boardTag(v.board_result);
+    const done = prep.contractDone(m);
+    const badge = done ? { cls: 'ok', text: '협약 완료' } : prep.stateBadge(v.state_cd, v.state_name);
+    const bt = done ? null : prep.boardTag(v.board_result);
     const names = (Array.isArray(v.assignees) ? v.assignees : []).map(function (a) { return str(a.name); }).filter(Boolean);
     const meta = [];
     if (v.confirmed_by && v.confirmed_by.name) {
@@ -829,7 +840,7 @@
     let h = '';
     const nb = prep.nobidOf(v);
     if (nb) h += prep.nobidBannerHtml(nb, !!m.canNotice);   // 입찰 없음 사실 줄 — 단계 막대 뒤, 다음 한 걸음 앞
-    const next = prep.nextLine(v);
+    const next = prep.contractDone(m) ? '' : prep.nextLine(v);   // 끝난 건에는 '다음 한 걸음'이 없다
     if (next) h += '<p class="pp-next">' + esc(next) + '</p>';
     const past = prep.pastOpenLine(v);
     if (past) h += '<p class="pp-next">' + esc(past) + '</p>';
