@@ -29,7 +29,7 @@
 
   login.ACCOUNTS = [
     acct('exec.ceo', '1290574', '김대표', roles.EXEC, '대표'),        // L01 — 화면 '기관영업그룹 김대표'
-    acct('exec.head', '1473958', '백수아', roles.EXEC, '본부장'),     // L01 — 열람 부서 기관영업부·기관IT개발부
+    acct('exec.head', '1473958', '조본부장', roles.EXEC, '본부장'),     // L01 — 열람 부서 기관영업부·기관IT개발부
     acct('sales.member', '3918264', '김영업', '영업팀', roles.MEMBER),
     acct('sales.lead', '5047192', '이영업', '영업팀', roles.LEAD),
     acct('sales.lead2', '5640327', '안재원', '영업팀', roles.LEAD),   // 두 번째 영업팀장 — 개설 신청 '승인할 팀장' 칸 시험용(009 시드에 이미 있음, 11-19 저녁 fa)

@@ -152,7 +152,7 @@ test('stepChips: 결재선을 "누가 · 상태"로, 대결 처리면 처리자�
   const chips = ap.stepChips([
     { approver_name: '이영업', status: 'APPROVED', acted_as_deputy: true, acted_by_name: '박영업' },
     { approver_name: '시스템 관리자', status: 'PENDING' },
-    { approver_name: '백수아', status: 'SKIPPED' }]);
+    { approver_name: '조본부장', status: 'SKIPPED' }]);
   assert.strictEqual(chips[0].text, '이영업 (대결 박영업) · 승인');
   assert.strictEqual(chips[0].tone, 'ok');
   assert.strictEqual(chips[1].text, '시스템 관리자 · 대기');

@@ -19,7 +19,7 @@ test('basicRows: 사번·이름·소속·직급·상위 결재자, 없는 값은
   const rows = mi.basicRows(ME);
   assert.deepStrictEqual(rows.map(function (r) { return r.label; }), ['사번', '이름', '소속', '직급', '상위 결재자']);
   assert.strictEqual(rows[4].value, '이영업 (5047192)');
-  const top = mi.basicRows({ emp_no: '1473958', name: '백수아', role: '대표', position_title: '대표' });
+  const top = mi.basicRows({ emp_no: '1473958', name: '조본부장', role: '대표', position_title: '대표' });
   assert.strictEqual(top[4].value, '없음 (최상위)');
   assert.strictEqual(mi.basicRows({})[1].value, '-');
   assert.strictEqual(mi.basicRows(null)[0].value, '-');
