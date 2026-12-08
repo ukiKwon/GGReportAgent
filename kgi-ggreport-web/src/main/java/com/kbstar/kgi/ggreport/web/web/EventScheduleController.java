@@ -2,6 +2,7 @@ package com.kbstar.kgi.ggreport.web.web;
 
 import com.kbstar.kgi.ggreport.web.config.AccessLogInterceptor;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
+import com.kbstar.kgi.ggreport.web.dto.EventAttendIn;
 import com.kbstar.kgi.ggreport.web.dto.EventSchedIn;
 import com.kbstar.kgi.ggreport.web.service.EventRemindService;
 import com.kbstar.kgi.ggreport.web.service.EventScheduleService;
@@ -26,7 +27,7 @@ import javax.servlet.http.HttpServletRequest;
 import java.util.Map;
 
 /**
- * NEXT 151 ② — 행사 일정 관리. GET /event-schedules(목록) · PUT /bidcases/{id}/events/{eventCd}(한 건 저장).
+ * NEXT 151 ② — 행사 일정 관리. GET /event-schedules(목록) · PUT /bidcases/{id}/events/{eventCd}(한 건 저장). · PUT /bidcases/{id}/events/{eventCd}/my-attend(대표·본부장 내 참석, 12-08)
  * 감사(BID_PREP_ACT): 목록 EVSCHED_LIST(요약, TASK_CD SCOPE_*) + 결재 끝난 건마다 EVSCHED_ROW, 저장 EVSCHED_SET·EVSCHED_SAME(TASK_CD EVS_+행사).
  * 접근 이력 DETAIL 에는 줄 수·코드·건 번호·행사 코드만(시각·장소·메모·이름 없음). 응답은 no-store. 목록 GET 뒤에 미기입 쪽지 훑기를 한 번 돌릴 수 있다(스위치·gap).
  * ⚠️ @Transactional 금지(PrepPlanController 관례 — 실패 감사는 따로 커밋). ⚠️ 사번·화면·버튼은 자기신고다.
@@ -144,7 +145,47 @@ public class EventScheduleController {
         return noStore(out);
     }
 
-    /** 저장 실패 감사 — EVSCHED_SET 한 줄 + 날짜 요청이면 SCHED_SET 한 줄(값은 싣지 않는다). */
+    /** 12-08 — 대표·본부장 '내 참석' 한 칸 저장. 감사 EVSCHED_ATTEND·EVSCHED_ATTEND_SAME(실패는 EVSCHED_ATTEND + 결과 코드). 접근 이력에 값 없음. */
+    @PutMapping("/bidcases/{bidCaseId}/events/{eventCd}/my-attend")
+    public ResponseEntity<Map<String, Object>> saveMyAttend(@PathVariable String bidCaseId, @PathVariable String eventCd,
+                                                            @RequestBody(required = false) EventAttendIn body, HttpServletRequest req) {
+        Actor actor = Actor.of(req);
+        BoardUiIds.Ui ui = ExecHomeUiIds.of(req, ExecHomeUiIds.EVSCHED_ATTEND);
+        String bid = caseKey(bidCaseId);
+        String task = EventScheduleService.taskTag(eventCd);
+        SysUser me;
+        try {
+            me = guard.requireActiveUser(req);
+        } catch (ApiException e) {
+            if (e.getStatus() == 403) { fail(bid, EventScheduleService.ACT_ATTEND, "DENIED", null, task, actor, ui); }
+            throw e;
+        }
+        String before;
+        try {
+            before = NO_CASE.equals(bid) ? NO_CASE : prep.stateOf(bidCaseId);
+        } catch (RuntimeException e) {
+            fail(bid, EventScheduleService.ACT_ATTEND, "ERROR", NO_CASE, task, actor, ui);
+            throw e;
+        }
+        Map<String, Object> out;
+        try {
+            out = svc.saveMyAttend(me, actor, ui, bidCaseId, eventCd, body);
+        } catch (ApiException e) {
+            if (e.getStatus() != 401) { fail(bid, EventScheduleService.ACT_ATTEND, PrepAudit.outcomeOf(e.getStatus()), before, task, actor, ui); }
+            if (e.getStatus() == 403) { throw guard.denied(req, e); }
+            throw e;
+        } catch (RuntimeException e) {
+            LOG.error("내 참석 저장 실패(응답 500): case={} cause={}", bid, e.getClass().getSimpleName());
+            fail(bid, EventScheduleService.ACT_ATTEND, "ERROR", before, task, actor, ui);
+            throw e;
+        }
+        String code = Boolean.TRUE.equals(out.get("saved")) ? EventScheduleService.ACT_ATTEND : EventScheduleService.ACT_ATTEND_SAME;
+        req.setAttribute(AccessLogInterceptor.DETAIL, "event-attend case=" + bid + " state=" + before
+                + " code=" + code + " ev=" + (task == null ? "-" : task));   // 참석 값은 싣지 않는다
+        return noStore(out);
+    }
+
+    /** 저장 실패 감사 —EVSCHED_SET 한 줄 + 날짜 요청이면 SCHED_SET 한 줄(값은 싣지 않는다). */
     private void failSave(String bid, String outcome, String before, String task, String dateTask, Actor actor, BoardUiIds.Ui ui) {
         fail(bid, EventScheduleService.ACT_SET, outcome, before, task, actor, ui);
         if (dateTask != null) { fail(bid, PrepPlanService.ACT_SET, outcome, before, dateTask, actor, ui); }

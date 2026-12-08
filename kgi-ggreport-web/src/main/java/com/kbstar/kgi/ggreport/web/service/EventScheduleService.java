@@ -9,6 +9,7 @@ import com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck;
 import com.kbstar.kgi.ggreport.web.domain.PrepPlanDate;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.dto.EventSchedIn;
+import com.kbstar.kgi.ggreport.web.dto.EventAttendIn;
 import com.kbstar.kgi.ggreport.web.mapper.BidAssignmentMapper;
 import com.kbstar.kgi.ggreport.web.mapper.EventScheduleMapper;
 import com.kbstar.kgi.ggreport.web.mapper.OrgUnitMapper;
@@ -45,7 +46,10 @@ import java.util.Set;
 public class EventScheduleService {
 
     public static final String ACT_SET = "EVSCHED_SET", ACT_SAME = "EVSCHED_SAME", ACT_LIST = "EVSCHED_LIST", ACT_LIST_ROW = "EVSCHED_ROW";
+    /** 12-08 대표·본부장 '내 참석' 저장 감사(ACTION_CD 30자 안). */
+    public static final String ACT_ATTEND = "EVSCHED_ATTEND", ACT_ATTEND_SAME = "EVSCHED_ATTEND_SAME";
     static final String DENY = "이 행사 일정을 고칠 권한이 없습니다.";
+    static final String DENY_ATTEND = "이 행사의 참석 여부를 정할 권한이 없습니다.";
     private static final String LV_DEPT = "DEPT";
 
     /**
@@ -180,7 +184,95 @@ public class EventScheduleService {
         return out;
     }
 
-    /** 이사회 날짜 규칙(S1) 한 곳 — 이사회이고 담당 전용 규칙이 켜져 있는데 내가 활성 담당이 아니면 true. 저장·목록(can_edit_date)이 함께 쓴다. */
+    /**
+     * 사용자 12-08 — 대표·본부장이 자기 참석 칸 하나만 저장한다(대표 → ATTEND_CEO_CD, 본부장 → ATTEND_EXEC_CD, 칸은 서버 직위 판정).
+     * 새 개정 = 현재 개정의 시각·장소·남의 참석·부서·메모를 그대로 복사 + 내 칸만 바꿈. 날짜(BID_PREP_PLAN)는 건드리지 않는다.
+     * 순서: ⓪ 직위 403(DB 없음) → ① 건 행 FOR UPDATE(첫 문장 — save 와 같은 잠금) → ② 건 없음 403 · 관심 건 404 · 범위 밖 403 → ③ 행사 404 →
+     * ④ 화면·버튼 400 UI_ID_REQUIRED → ⑤ 값 400 BAD_ATTEND·BAD_VALUE → ⑥ 409 STATE_CHANGED·CASE_CLOSED·STAGE_NON_TARGET →
+     * ⑦ 409 STALE_EVENT(영업 저장과 같은 개정 번호를 쓴다 — 서로 덮지 않는다) → ⑧ 같으면 EVSCHED_ATTEND_SAME / INSERT + EVSCHED_ATTEND(같은 트랜잭션).
+     * 이력 = 개정 줄(CHANGED_CD ATTEND_CEO|ATTEND_EXEC, 누가·화면·버튼). 감사·접근 이력에는 값을 넣지 않는다. 쪽지 없음.
+     */
+    @Transactional
+    public Map<String, Object> saveMyAttend(SysUser me, Actor actor, BoardUiIds.Ui ui, String bidCaseId, String eventRaw, EventAttendIn in) {
+        String field = EventSchedules.myAttendField(me);
+        if (field == null) { throw new ApiException(403, DENY_ATTEND); }
+        boolean wellFormed = bidCaseId != null && bidCaseId.matches("[A-Za-z0-9._-]{1,64}");
+        String state = wellFormed ? preps.selectStateForUpdate(bidCaseId) : null;   // 이 트랜잭션의 첫 문장 — 앞에 일반 SELECT 를 넣지 말 것
+        if (state == null) { throw new ApiException(403, DENY_ATTEND); }
+        BidPrep p = preps.selectPrep(bidCaseId);
+        if (p == null || !WatchGate.isGoal(p)) { throw ApiException.notFound("event case not found"); }
+        if (!assignments.inReach(p, assignments.reach(me), null)) { throw new ApiException(403, DENY_ATTEND); }   // 대표 = 전체, 본부장 = 지정 부서
+        String ev = EventSchedules.eventOf(eventRaw);
+        if (ev == null) { throw ApiException.notFound("event not found"); }
+        if (ui == null || !ui.isValid()) {
+            throw EventSchedules.coded(400, "UI_ID_REQUIRED", "화면 식별 정보(X-Screen-Id·X-Button-Id)가 필요합니다.");
+        }
+        String attend = EventSchedules.attendRequired(in == null ? null : in.getAttend());
+        Integer base = in == null ? null : in.getBaseRev();
+        if (base == null || base.intValue() < 0) { throw EventSchedules.coded(400, "BAD_VALUE", "base_rev가 필요합니다."); }
+        requireEventOpen(bidCaseId, state, ev);
+        EventSched cur = mapper.selectCurrentOne(bidCaseId, ev);
+        int curRev = cur == null ? 0 : cur.getRevNo();
+        if (curRev != base.intValue()) { throw stale(); }
+        boolean ceo = EventSchedules.FIELD_CEO.equals(field);
+        String unset = EventSchedules.ATTEND_UNSET;
+        String before = cur == null ? unset : (ceo ? cur.getAttendCeoCd() : cur.getAttendExecCd());
+        boolean same = attend.equals(before);
+        EventSched saved = cur;
+        if (!same) {
+            EventSched n = new EventSched();
+            n.setBidCaseId(bidCaseId);
+            n.setEventCd(ev);
+            n.setRevNo(curRev + 1);
+            // ↓ 다른 칸은 현재 개정 그대로(사용자 12-08 '절대 바뀌거나 지워지지 않는다')
+            n.setStartTime(cur == null ? null : cur.getStartTime());
+            n.setPlace(cur == null ? null : cur.getPlace());
+            n.setAttendCeoCd(ceo ? attend : (cur == null ? unset : cur.getAttendCeoCd()));
+            n.setAttendExecCd(ceo ? (cur == null ? unset : cur.getAttendExecCd()) : attend);
+            n.setAttendDeptCd(cur == null ? unset : cur.getAttendDeptCd());
+            n.setAttendDeptCds(cur == null ? null : cur.getAttendDeptCds());
+            n.setMemo(cur == null ? null : cur.getMemo());
+            n.setChangedCd(ceo ? EventSchedules.CH_CEO : EventSchedules.CH_EXEC);
+            n.setActorEmpNo(me.getEmpNo());
+            n.setActorName(PrepBoardService.actorName(me));
+            n.setEmpVerified(BoardMaterialService.verified(actor));
+            n.setScreenId(ui.getScreen());
+            n.setButtonId(ui.getButton());
+            n.setUiValid(1);
+            n.setSavedAt(Times.nowIso());
+            try {
+                mapper.insertSched(n);
+            } catch (DuplicateKeyException e) {
+                throw stale();
+            }
+            saved = n;
+        }
+        audit.record(bidCaseId, same ? ACT_ATTEND_SAME : ACT_ATTEND, "OK", state, EventSchedules.auditTask(ev), actor, ui);
+        Map<String, Object> out = new LinkedHashMap<String, Object>();
+        out.put("bid_case_id", bidCaseId);
+        out.put("event_cd", ev);
+        out.put("saved", !same);
+        out.put("attend_field", field);
+        out.put("my_attend", attend);
+        out.put("base_rev", saved == null ? 0 : saved.getRevNo());
+        return out;   // 메모·장소·사번 없음 — 화면은 저장 뒤 목록을 다시 읽는다
+    }
+
+    /** 끝난 건·취소·대상 아님 차단(save 와 같은 판정·같은 문구). */
+    private void requireEventOpen(String bidCaseId, String state, String ev) {
+        if (!PrepBoardService.CHECK_STATES.contains(state)) {
+            throw EventSchedules.coded(409, "STATE_CHANGED", "그 사이 상태가 바뀌었습니다. 새로 고친 뒤 다시 시도하세요.");
+        }
+        Map<String, String> marks = new HashMap<String, String>();
+        for (PrepBoardCheck k : preps.selectStageMarksOf(bidCaseId)) { marks.put(k.getColCd(), k.getMarkCd()); }
+        if (PrepStage5.isFinal(marks)) { throw EventSchedules.coded(409, "CASE_CLOSED", "끝난 건은 행사 일정을 고칠 수 없습니다."); }
+        if ((EventSchedules.STAGE_EVENTS.contains(ev) && meetings.isNonTarget(bidCaseId, ev, false))
+                || (EventSchedules.CEREMONY.equals(ev) && PrepBoardService.NA.equals(marks.get(EventSchedules.CEREMONY)))) {
+            throw EventSchedules.coded(409, "STAGE_NON_TARGET", "대상 아님으로 정한 단계라 행사 일정을 적을 수 없습니다.");
+        }
+    }
+
+    /** 이사회 날짜 규칙(S1) 한 곳 —이사회이고 담당 전용 규칙이 켜져 있는데 내가 활성 담당이 아니면 true. 저장·목록(can_edit_date)이 함께 쓴다. */
     public static boolean boardDateDenied(String ev, SysUser me, Set<String> active) {
         return BOARD_DATE_ASSIGNEE_ONLY_RULE && PrepSteps.BOARD.equals(ev) && !active.contains(me.getEmpNo());
     }

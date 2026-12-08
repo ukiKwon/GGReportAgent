@@ -125,6 +125,28 @@ final class EventSchedules {
         return null;
     }
 
+    /** 12-08 — 본인 참석 칸 이름(응답 attend_field). */
+    static final String FIELD_CEO = "CEO", FIELD_EXEC_HEAD = "EXEC_HEAD";
+
+    /**
+     * 내 참석 칸 — 대표(OrgScope.isCeo) = CEO, 본부장(isExecHead) = EXEC_HEAD, 그 밖 null.
+     * 서버 직위 판정(역할·결재 등급·직위)이고 화면이 보낸 칸 이름은 받지 않는다. 영업부장 칸은 부서 목록이라 이 경로 밖(사용자 12-08 범위).
+     * ⚠️ X-Emp-No 자기신고 — 업무 규칙이지 사칭 방지가 아니다.
+     */
+    static String myAttendField(SysUser u) {
+        if (OrgScope.isCeo(u)) { return FIELD_CEO; }
+        if (OrgScope.isExecHead(u)) { return FIELD_EXEC_HEAD; }
+        return null;
+    }
+
+    /** '내 참석' 값 — 필수, 세 값 중 하나. 오류 문구에 입력값을 싣지 않는다. */
+    static String attendRequired(String raw) {
+        if (raw == null || !ATTEND_CODES.contains(raw)) {
+            throw coded(400, "BAD_ATTEND", "참석은 설정 안 됨·참석·불참 중 하나여야 합니다.");
+        }
+        return raw;
+    }
+
     /** '입찰 및 협약 완료된 건' = 협약 완료 + 미선정(사용자 12-07). */
     static boolean completed(String caseStatus) {
         return PrepStage5.ST_CONTRACTED.equals(caseStatus) || PrepStage5.ST_DROPPED.equals(caseStatus);

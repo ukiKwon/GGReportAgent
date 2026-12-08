@@ -197,7 +197,11 @@ public class ExecHomeService {
         return buildEvents(me, fromRaw, toRaw, false);
     }
 
-    /** 행사 일정 관리 목록(NEXT 151 ②) — 영업 계열 + 시작화면 대상(대표·본부장은 can_edit=false). 그 밖 403. */
+    /**
+     * '행사별 일정' 통합 목록(NEXT 151 ②, 사용자 12-08) — 영업팀원·팀장·부장·대표·본부장 한 API. 그 밖 403.
+     * 줄 = 범위 ∪ 부장의 '내 부서 참석' 행사(칸 제한 줄, in_scope=false) ∪ 내가 담당인 건(쓰기 후보 역할만 — N1).
+     * 줄마다 can_edit(통째 저장)·can_edit_date·attend_field·can_edit_my_attend(대표·본부장 내 칸)·my_attend·modified_on.
+     */
     @Transactional(readOnly = true)
     public Result manageEvents(SysUser me, String fromRaw, String toRaw) {
         if (!EventSchedules.manageViewer(me)) { throw new ApiException(403, DENY); }
@@ -214,10 +218,11 @@ public class ExecHomeService {
         Map<String, String> unitNames = new HashMap<String, String>();
         for (OrgUnit u : enabled) { unitNames.put(u.getUnitCd(), u.getUnitName()); }
         String myDept = myDept(me, reach);
-        // N1(security 12-07): 남은 배정 건 경로는 쓰기 후보 역할(영업팀·팀장·부장)에게만 — 본부장·대표는 범위 밖 남은 배정 건을 관리 목록에서 보지 않는다.
-        Set<String> extra = manage
-                ? (EventSchedules.mayWriteRole(me) ? myAssigned(me) : Collections.<String>emptySet())
-                : attendExtra(me, reach, myDept, sched);
+        String myField = EventSchedules.myAttendField(me);   // 12-08 대표 CEO · 본부장 EXEC_HEAD · 그 밖 null(서버 직위 판정)
+        // N1(security 12-07): 남은 배정 건 경로는 쓰기 후보 역할(영업팀·팀장·부장)에게만 — 본부장·대표는 범위 밖 남은 배정 건을 보지 않는다.
+        Set<String> mine = manage && EventSchedules.mayWriteRole(me) ? myAssigned(me) : Collections.<String>emptySet();
+        Set<String> extra = new HashSet<String>(attendExtra(me, reach, myDept, sched));   // 12-08 통합: 관리 목록에도 부장 참석 줄
+        extra.addAll(mine);
         Pick pick = pick(reach, marks, extra);
         List<Snap> snaps = snaps(pick.cases, marks);
         Map<String, Set<String>> reminds = manage ? reader.remindsSince(range[0]) : Collections.<String, Set<String>>emptyMap();
@@ -228,9 +233,10 @@ public class ExecHomeService {
             BidPrep p = s.p;
             String bid = p.getBidCaseId();
             boolean outside = pick.extra.contains(bid);
-            boolean limited = !manage && outside;                                   // 임원 행사표의 범위 밖 참석 줄(F6)
+            boolean limited = outside && !mine.contains(bid);                       // 범위 밖 참석 줄(F6) — 내가 담당인 건은 칸 제한 없음
             boolean mayEdit = manage && EventSchedules.canEdit(me, reach, !outside, s.emps);
-            boolean editableNow = mayEdit && PrepBoardService.CHECK_STATES.contains(p.getStateCd()) && !PrepStage5.isFinal(s.marks);
+            boolean caseOpen = PrepBoardService.CHECK_STATES.contains(p.getStateCd()) && !PrepStage5.isFinal(s.marks);
+            boolean editableNow = mayEdit && caseOpen;
             for (String ev : EventSchedules.EVENTS) {
                 if (PrepSteps.NA.equals(s.states.get(ev))) { continue; }   // 대상 아님 단계는 줄이 없다
                 String date = s.dates.get(ev);
@@ -263,19 +269,22 @@ public class ExecHomeService {
                 m.put("attend_exec_head", exec);
                 m.put("attend_dept_head", dept);
                 m.put("attend_dept_names", namesOf(deptCds, unitNames));
-                m.put("my_attend", manage ? null : EventSchedules.myAttend(me, ceo, exec, dept, deptCds, myDept));
+                m.put("my_attend", EventSchedules.myAttend(me, ceo, exec, dept, deptCds, myDept));
                 m.put("modified_on", EventSchedules.modifiedOn(es == null ? null : es.getSavedAt(), s.planSaved.get(ev)));
                 m.put("event_status", st);
-                m.put("remind", manage ? remindOf(reminds, bid, ev, date) : null);
+                m.put("remind", manage && !limited ? remindOf(reminds, bid, ev, date) : null);
                 m.put("case_status", s.caseStatus);
                 m.put("in_scope", !limited);
                 if (manage) {
-                    m.put("base_rev", es == null ? 0 : es.getRevNo());
-                    m.put("plan_base_rev", s.planRev.containsKey(ev) ? s.planRev.get(ev).intValue() : 0);   // ④ 날짜 저장 낙관적 잠금
-                    m.put("attend_dept_cds", deptCds);
+                    // 칸 제한 줄(limited)에는 저장용 개정 번호·부서 코드를 싣지 않는다(security 12-08)
+                    m.put("base_rev", limited ? null : (es == null ? 0 : es.getRevNo()));
+                    m.put("plan_base_rev", limited ? null : (s.planRev.containsKey(ev) ? s.planRev.get(ev).intValue() : 0));   // ④ 날짜 저장 낙관적 잠금
+                    m.put("attend_dept_cds", limited ? Collections.<String>emptyList() : deptCds);
                     m.put("memo", mayEdit && es != null ? es.getMemo() : null);   // F11 — 고칠 수 있는 사람에게만
                     m.put("can_edit", editableNow);
                     m.put("can_edit_date", editableNow && !EventScheduleService.boardDateDenied(ev, me, s.emps));   // 이사회 날짜는 담당만(S1)
+                    m.put("attend_field", myField);   // 12-08 — 내 참석 칸(CEO·EXEC_HEAD·null)
+                    m.put("can_edit_my_attend", myField != null && !outside && caseOpen && !EventSchedules.ST_CANCELLED.equals(st));
                 }
                 rows.add(m);
                 if (seen.add(bid) && PrepBoardService.AUDIT_ROW_STATES.contains(p.getStateCd())) {
