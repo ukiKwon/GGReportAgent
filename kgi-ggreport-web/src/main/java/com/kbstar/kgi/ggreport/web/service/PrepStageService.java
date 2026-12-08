@@ -467,6 +467,17 @@ public class PrepStageService {
         return in;
     }
 
+    /** 현황 표용(12-08) — [다음] 완료 표시가 남은 세 단계("건|단계", 대상인 개정만). 질의 1회. 색 판정에만 쓴다. */
+    public Set<String> doneMeetingStages() {
+        Set<String> out = new HashSet<String>();
+        for (PrepStage s : stages.selectCurrentAll()) {
+            if (PrepSteps.isStageStep(s.getStepCd()) && PrepSteps.H_TARGET.equals(s.getHoldCd()) && s.getDoneYn() == 1) {
+                out.add(s.getBidCaseId() + "|" + s.getStepCd());
+            }
+        }
+        return out;
+    }
+
     /** 현황 표용 — 건마다 금리 승인 칸. 질의 5회(단계 현재 개정 전부·이사회 자료 요약·승인 문서 수·담당자 파일 수·승인안 표시). checks = 표가 이미 읽은 칸 현재 값(이사회 3칸·저장 시각). */
     public Map<String, Map<String, Object>> rateCells(List<BidPrep> rows, Map<String, Map<String, PrepBoardCheck>> checks) {
         Map<String, Map<String, Object>> out = new HashMap<String, Map<String, Object>>();

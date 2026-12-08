@@ -126,6 +126,7 @@ public class PrepBoardService {
     private final PrepSubmitService submits; // 12-07 — 제안서 제출 칸 = [제출] 팀장 확인 결과(결재 중 판정)
     private final PrepPlanMapper plans;      // 12-08 S2 — 내부 마감일·행사 날짜(BID_PREP_PLAN 현재 값, 모든 건)
     private final EventSchedReader events;   // 12-08 S2 — PT 시각·장소(BID_EVENT_SCHED 현재 값)
+    private final PrepMeetingDates meetings; // 12-08 — 위원회·이사회 개최일 단일 읽기(대상 아님·미정·자료 날짜 보완)
     /** 임박 기준(일) — 내부 마감 n일 전부터 임박(사용자 12-07 결정, 기본 3). 0~30으로 자른다. */
     @Value("${ggreport.prep-board.due-soon-days:3}")
     private int dueSoonDays = 3;
@@ -133,15 +134,14 @@ public class PrepBoardService {
     public PrepBoardService(PrepMapper preps, PrepBoardMapper mapper, PrepService prep, BidAssignmentService assignments,
                             NoticeRoundService notices, PrepAudit audit, ExtCheckMapper extChecks, PrepDocMapper docs,
                             TargetLinkService links, PrepStageService stageSvc, PrepSubmitService submits,
-                            PrepPlanMapper plans, EventSchedReader events) {
+                            PrepPlanMapper plans, EventSchedReader events, PrepMeetingDates meetings) {
         this.preps = preps; this.mapper = mapper; this.prep = prep; this.assignments = assignments;
         this.notices = notices; this.audit = audit; this.extChecks = extChecks; this.docs = docs; this.links = links;
-        this.stageSvc = stageSvc; this.submits = submits; this.plans = plans; this.events = events;
+        this.stageSvc = stageSvc; this.submits = submits; this.plans = plans; this.events = events; this.meetings = meetings;
     }
 
-    /** 현황 표가 읽는 일정 단계 — 내부 마감(PROPOSAL)·PT·가결위·출심위·이사회·협약식. */
-    static final List<String> PLAN_STEPS = Collections.unmodifiableList(Arrays.asList(
-            "PROPOSAL", "PT", PrepSteps.FIN_COMMITTEE, PrepSteps.BIZ_COMMITTEE, PrepSteps.BOARD, "CEREMONY"));
+    /** 현황 표가 plan 에서 바로 읽는 일정 단계 — 내부 마감(PROPOSAL)·PT·협약식. 위원회·이사회는 PrepMeetingDates.resolve. */
+    static final List<String> PLAN_STEPS = Collections.unmodifiableList(Arrays.asList("PROPOSAL", "PT", "CEREMONY"));
 
     /** 띠 판정 입력 — 현재 체크 값(칸 → 값). */
     private static Map<String, String> stageInput(Map<String, PrepBoardCheck> ck) {
@@ -418,6 +418,23 @@ public class PrepBoardService {
             LOG.warn("제안 준비 품의 건수를 읽지 못했다(현황 표는 그대로): cause={}", e.getClass().getSimpleName());
             apprCnt = null;
         }
+        Map<String, Map<String, PrepMeetingDates.Meeting>> meetingOf;
+        try {
+            List<String> ids = new ArrayList<String>();
+            for (BidPrep p : ordered) { ids.add(p.getBidCaseId()); }
+            meetingOf = meetings.resolve(ids);
+        } catch (RuntimeException e) {
+            LOG.warn("제안 준비 개최일을 읽지 못했다(현황 표는 그대로): cause={}", e.getClass().getSimpleName());
+            meetingOf = Collections.<String, Map<String, PrepMeetingDates.Meeting>>emptyMap();
+            prepKnown = false;
+        }
+        Set<String> stageDone;   // null = 읽기 실패 → 위원회·이사회 칸은 칠하지 않는다(끝난 단계를 지연으로 칠하지 않게)
+        try {
+            stageDone = stageSvc.doneMeetingStages();
+        } catch (RuntimeException e) {
+            LOG.warn("제안 준비 단계 완료를 읽지 못했다(현황 표는 그대로): cause={}", e.getClass().getSimpleName());
+            stageDone = null;
+        }
         int soon = Math.max(0, Math.min(30, dueSoonDays));
         Map<String, List<Map<String, Object>>> banksByInst = currentBanksByInst(LocalDate.parse(today));   // P3-8: 기관별 묶음 1회
         List<Map<String, Object>> rows = new ArrayList<Map<String, Object>>();
@@ -474,7 +491,7 @@ public class PrepBoardService {
             m.put("cells", cells);
             m.put("proposal_prep", hideNames ? null : proposalPrep(p, ck, pendingSubmit.contains(bid), reopenPendingSubmit.contains(bid),
                     main ? noticeDue.get(p.getInstitutionId()) : null, designFinal.contains(bid), docCounts, apprCnt, planOf, eventOf,
-                    canView, prepKnown, today, soon));   // 끝난·시작 전 줄 중 상세를 못 여는 줄은 통째 null, 다른 팀 진행 줄은 PT 시각·장소만 null
+                    canView, prepKnown, today, soon, meetingOf.get(bid), stageDone));   // 끝난·시작 전 줄 중 상세를 못 여는 줄은 통째 null, 다른 팀 진행 줄은 PT 시각·장소만 null
             Map<String, String> mk = stageInput(ck);   // 띠 판정 입력 — 현재 체크 값(칸 → 값)
             m.put("case_status", PrepStage5.status(p.getStateCd(), p.getOpenedAt(), mk));   // ACTIVE|DROPPED|CONTRACTED|STOPPED|UNCONFIRMED
             String rc = PrepStage5.resultCd(mk.get("RESULT"));
@@ -619,11 +636,14 @@ public class PrepBoardService {
                                             String dueNotice, boolean designFinal,
                                             Map<String, PrepDocCount> docCounts, Map<String, Integer> apprCnt,
                                             Map<String, PrepPlanDate> planOf, Map<String, EventSched> eventOf,
-                                            boolean canView, boolean known, String today, int soonDays) {
+                                            boolean canView, boolean known, String today, int soonDays,
+                                            Map<String, PrepMeetingDates.Meeting> mt, Set<String> stageDone) {
         String bid = p.getBidCaseId();
         // 결과가 난 건(탈락·협약 완료)은 진행 중이 아니다 — list() 의 case_status 와 같은 판정(PrepStage5.status)
-        boolean active = PrepService.WRITING.equals(p.getStateCd())
-                && PrepStage5.ST_ACTIVE.equals(PrepStage5.status(p.getStateCd(), p.getOpenedAt(), stageInput(ck)));
+        boolean running = PrepStage5.ST_ACTIVE.equals(PrepStage5.status(p.getStateCd(), p.getOpenedAt(), stageInput(ck)));
+        boolean active = PrepService.WRITING.equals(p.getStateCd()) && running;
+        // 12-08 — 날짜 칸(위원회·이사회·PT·협약식)은 작성 단계와 무관하게 판정한다. 끝난 건·모르는 상태는 칠하지 않는다.
+        boolean alive = running && PrepStage5.OPEN_STATES.contains(p.getStateCd());
         PrepPlanDate dp = planOf.get(bid + "|PROPOSAL");
         String due = planDay(planOf, bid, "PROPOSAL");
         Map<String, Object> out = new LinkedHashMap<String, Object>();
@@ -664,24 +684,67 @@ public class PrepBoardService {
         sub.put("submitted_on", sd == null || !canView ? null : sd.getMarkDate());
         sub.put("due_notice", dueNotice);
         out.put("submit", sub);
+        Map<String, Object> dueCells = new LinkedHashMap<String, Object>();
+        Map<String, String> meetingDay = new HashMap<String, String>();
+        for (String step : PrepSteps.MEETING_STEPS) {
+            PrepMeetingDates.Meeting x = mt == null ? null : mt.get(step);
+            // 상세를 못 여는 줄에는 이사회 자료에서 보완한 날짜를 싣지 않는다(지금까지 나가지 않던 값)
+            String day = x == null || x.tbd || (x.fromMaterial && !canView) ? null : isoDay(x.date);
+            boolean stDone = stageDone != null && stageDone.contains(bid + "|" + step);
+            boolean allNa = true;
+            List<String> cols = PrepSteps.BOARD.equals(step) ? PrepSteps.SUBS.get(PrepSteps.BOARD) : Collections.singletonList(step);
+            for (String col : cols) {
+                String mark = markOf(ck, col);
+                boolean na = (x != null && x.nonTarget) || NA.equals(mark);
+                allNa = allNa && na;
+                dueCells.put(col, dueCell(na, DONE.equals(mark) || stDone, alive && stageDone != null,
+                        day, x != null && x.tbd, today, soonDays));
+            }
+            meetingDay.put(step, allNa ? null : day);
+        }
+        for (String col : Arrays.asList("PT", "CEREMONY")) {
+            String mark = markOf(ck, col);
+            PrepPlanDate d = planOf.get(bid + "|" + col);
+            dueCells.put(col, dueCell(NA.equals(mark), DONE.equals(mark), alive, planDay(planOf, bid, col),
+                    d != null && d.getDateTbdYn() == 1, today, soonDays));
+        }
+        boolean ptOff = NA.equals(markOf(ck, "PT"));
         EventSched e = eventOf.get(bid + "|PT");
         Map<String, Object> pt = new LinkedHashMap<String, Object>();
-        pt.put("date", planDay(planOf, bid, "PT"));
-        pt.put("time", canView && e != null ? e.getStartTime() : null);
-        pt.put("place", canView && e != null ? e.getPlace() : null);
+        pt.put("date", ptOff ? null : planDay(planOf, bid, "PT"));
+        pt.put("time", canView && !ptOff && e != null ? e.getStartTime() : null);
+        pt.put("place", canView && !ptOff && e != null ? e.getPlace() : null);
         out.put("pt", pt);
         Map<String, Object> ev = new LinkedHashMap<String, Object>();
-        ev.put("fin_committee", planDay(planOf, bid, PrepSteps.FIN_COMMITTEE));
-        ev.put("biz_committee", planDay(planOf, bid, PrepSteps.BIZ_COMMITTEE));
-        ev.put("board", planDay(planOf, bid, PrepSteps.BOARD));
-        ev.put("ceremony", planDay(planOf, bid, "CEREMONY"));
+        ev.put("fin_committee", meetingDay.get(PrepSteps.FIN_COMMITTEE));
+        ev.put("biz_committee", meetingDay.get(PrepSteps.BIZ_COMMITTEE));
+        ev.put("board", meetingDay.get(PrepSteps.BOARD));
+        ev.put("ceremony", NA.equals(markOf(ck, "CEREMONY")) ? null : planDay(planOf, bid, "CEREMONY"));
         out.put("events", ev);
+        out.put("due_cells", dueCells);
         return out;
+    }
+
+    private static String markOf(Map<String, PrepBoardCheck> ck, String col) {
+        PrepBoardCheck c = ck.get(col);
+        return c == null ? NONE : c.getMarkCd();
+    }
+
+    /** 날짜 칸 하나 — 대상 아님이면 날짜를 숨기고 NA. 날짜가 없으면 NONE(완료는 DONE). */
+    private static Map<String, Object> dueCell(boolean na, boolean done, boolean judge, String date, boolean tbd, String today, int soonDays) {
+        Map<String, Object> m = new LinkedHashMap<String, Object>();
+        m.put("date", na ? null : date);
+        m.put("tbd", !na && date == null && tbd);
+        m.put("state", na ? NA : cellState(done, judge && date != null, date, today, soonDays));
+        return m;
     }
 
     private static String planDay(Map<String, PrepPlanDate> planOf, String bid, String step) {
         PrepPlanDate d = planOf.get(bid + "|" + step);
-        String s = d == null ? null : d.getPlanDate();
+        return isoDay(d == null ? null : d.getPlanDate());
+    }
+
+    private static String isoDay(String s) {
         if (s == null || s.length() < 10) { return null; }
         try {
             return LocalDate.parse(s.substring(0, 10)).toString();

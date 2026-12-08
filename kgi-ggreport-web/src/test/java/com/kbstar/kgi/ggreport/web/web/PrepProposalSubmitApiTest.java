@@ -612,5 +612,23 @@ public class PrepProposalSubmitApiTest {
         assertFalse(body(r).contains("due_soon_days"));
     }
 
+    @Test
+    public void DC_A1_작성_전_건도_위원회_PT_날짜로_칠하고_PT를_대상_아님으로_하면_날짜가_빠진다() throws Exception {
+        plan("FIN_COMMITTEE", "EVENT", day(-1));
+        plan("PT", "EVENT", day(2));
+        flushCache();
+        JsonNode pp = boardRow(SALES).path("proposal_prep");
+        assertEquals("OVERDUE", pp.path("due_cells").path("FIN_COMMITTEE").path("state").asText());
+        assertEquals("DUE_SOON", pp.path("due_cells").path("PT").path("state").asText());
+        assertEquals("NONE", pp.path("proposal").path("state").asText());
+        MvcResult r = mockMvc.perform(put("/bidcases/" + bid + "/prep/board-checks/PT").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"mark_cd\":\"NA\",\"base_rev\":0}").header("X-Emp-No", SALES)
+                .header("X-Screen-Id", "prep_dashboard").header("X-Button-Id", "dash_check")).andReturn();
+        assertEquals(body(r), 200, status(r));
+        pp = boardRow(SALES).path("proposal_prep");
+        assertEquals("NA", pp.path("due_cells").path("PT").path("state").asText());
+        assertTrue(pp.path("pt").path("date").isNull());
+    }
+
     // 담당 해제 자동 취소와 동시 상신의 경합(FOR UPDATE 잠금 읽기)은 단일 트랜잭션 MockMvc 시험으로 두 스레드를 만들 수 없어 생략 — 보고서 참조.
 }
