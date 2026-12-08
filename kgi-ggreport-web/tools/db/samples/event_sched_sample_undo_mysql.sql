@@ -1,9 +1,8 @@
 -- 로컬 MySQL 전용 — '행사 일정 관리' 표본(event_sched_sample_mysql.sql) 삭제. 회사 DB·Oracle에는 쓰지 않는다.
--- 지우는 것: 표본 건(BID_CASE_ID 'sample-evs-NN')의 행, 기존 건에 더한 표본 행(ACTOR_NAME·BUTTON_ID = 'sample_evs'),
---           표본 목표·관심 등록(첫 개정의 BUTTON_ID = 'sample_evs' 인 줄 전체), 표본 건의 체크·첨부 행·제출서류,
---           새로 만든 표본 기관 10곳(남은 입찰 건·목표 기록이 없을 때만).
--- 남는 것: 기존 건에서 표본 행사를 화면으로 다시 저장해 생긴 개정(표식이 없다), 표본 행사로 이미 보낸 쪽지,
---          표본 건에 화면에서 만든 양식·작업(TASKS)·감사 줄 등 아래 목록 밖의 표, 화면에서 올린 첨부의 디스크 파일.
+-- 지우는 것(옛 판·새 판 모두): 표본 건(BID_CASE_ID 'sample-evs-NN')의 행, 표식(BUTTON_ID = 'sample_evs') 행,
+--           표본 목표·관심·약정·협약 개시일·공고 회차(첫 개정의 표식이 'sample_evs' 인 줄 전체), 표본 공고 확인(EXT_CHECK),
+--           표본 건의 승인안·제안서 작업·이사회 자료·체크·첨부 행·제출서류, 새로 만든 표본 기관 10곳(남은 입찰 건·목표 기록이 없을 때만).
+-- 남는 것: 표본 행사로 이미 보낸 쪽지, 아래 목록 밖의 표(감사 줄 등), 화면에서 올린 첨부의 디스크 파일.
 -- 실행: evs_sample.cmd undo (샘플 파일까지 지운다)
 SET NAMES utf8mb4;
 START TRANSACTION;
@@ -15,6 +14,39 @@ SELECT INSTITUTION_ID, TARGET_NO FROM INST_BID_TARGET WHERE REV_NO = 1 AND BUTTO
 DELETE b FROM INST_BID_TARGET b JOIN EVS_T t ON t.INSTITUTION_ID = b.INSTITUTION_ID AND t.TARGET_NO = b.TARGET_NO;
 DROP TEMPORARY TABLE EVS_T;
 
+-- 약정·협약 개시일·공고 회차 — 첫 개정이 표본인 줄 전체
+DROP TEMPORARY TABLE IF EXISTS EVS_C;
+CREATE TEMPORARY TABLE EVS_C DEFAULT CHARSET=utf8mb4 AS
+SELECT INSTITUTION_ID, CONTRACT_NO FROM INST_BANK_CONTRACT WHERE REV_NO = 1 AND BUTTON_ID = 'sample_evs';
+DELETE b FROM INST_BANK_CONTRACT b JOIN EVS_C t ON t.INSTITUTION_ID = b.INSTITUTION_ID AND t.CONTRACT_NO = b.CONTRACT_NO;
+DROP TEMPORARY TABLE EVS_C;
+
+DROP TEMPORARY TABLE IF EXISTS EVS_Y;
+CREATE TEMPORARY TABLE EVS_Y DEFAULT CHARSET=utf8mb4 AS
+SELECT INSTITUTION_ID, TARGET_YEAR FROM INST_BID_TERM WHERE REV_NO = 1 AND BUTTON_ID = 'sample_evs';
+DELETE b FROM INST_BID_TERM b JOIN EVS_Y t ON t.INSTITUTION_ID = b.INSTITUTION_ID AND t.TARGET_YEAR = b.TARGET_YEAR;
+DROP TEMPORARY TABLE EVS_Y;
+
+DROP TEMPORARY TABLE IF EXISTS EVS_R;
+CREATE TEMPORARY TABLE EVS_R DEFAULT CHARSET=utf8mb4 AS
+SELECT INSTITUTION_ID, ROUND_SEQ FROM NOTICE_ROUND_LOG WHERE REV_NO = 1 AND BUTTON_ID = 'sample_evs';
+DELETE b FROM NOTICE_ROUND b JOIN EVS_R t ON t.INSTITUTION_ID = b.INSTITUTION_ID AND t.ROUND_SEQ = b.ROUND_SEQ;
+DELETE b FROM NOTICE_ROUND_LOG b JOIN EVS_R t ON t.INSTITUTION_ID = b.INSTITUTION_ID AND t.ROUND_SEQ = b.ROUND_SEQ;
+DROP TEMPORARY TABLE EVS_R;
+
+DELETE FROM EXT_CHECK WHERE BATCH_ID = 'sample_evs';
+
+-- 승인안·제안서 작업·이사회 자료
+DELETE FROM BID_PREP_CMT_MEMO WHERE BID_CASE_ID LIKE 'sample-evs-%';
+DELETE FROM BID_PREP_CMT_ROW  WHERE BID_CASE_ID LIKE 'sample-evs-%';
+DELETE FROM BID_PREP_CMT_SET  WHERE BID_CASE_ID LIKE 'sample-evs-%';
+DELETE g FROM MESSAGES g JOIN TASKS k ON k.TASK_ID = g.TASK_ID WHERE k.BID_CASE_ID LIKE 'sample-evs-%';
+DELETE FROM TASKS WHERE BID_CASE_ID LIKE 'sample-evs-%';
+DELETE s FROM BOARD_MATERIAL_SNAP s JOIN BOARD_MATERIAL m ON m.MATERIAL_ID = s.MATERIAL_ID WHERE m.BID_CASE_ID LIKE 'sample-evs-%';
+DELETE l FROM BOARD_MATERIAL_LOG l JOIN BOARD_MATERIAL m ON m.MATERIAL_ID = l.MATERIAL_ID WHERE m.BID_CASE_ID LIKE 'sample-evs-%';
+DELETE FROM BOARD_MATERIAL_ACT WHERE BID_CASE_ID LIKE 'sample-evs-%';
+DELETE FROM BOARD_MATERIAL     WHERE BID_CASE_ID LIKE 'sample-evs-%';
+
 DELETE s FROM BID_PREP_DOC_SRC s JOIN BID_PREP_DOC_IMPORT r ON r.RUN_ID = s.RUN_ID WHERE r.BID_CASE_ID LIKE 'sample-evs-%';
 DELETE FROM BID_PREP_DOC_IMPORT WHERE BID_CASE_ID LIKE 'sample-evs-%';
 DELETE FROM BID_PREP_DOC_LINK   WHERE BID_CASE_ID LIKE 'sample-evs-%';
@@ -25,6 +57,7 @@ DELETE FROM BID_PREP_ATTACH     WHERE BID_CASE_ID LIKE 'sample-evs-%';
 DELETE FROM BID_EVENT_SCHED WHERE ACTOR_NAME = 'sample_evs' AND BUTTON_ID = 'sample_evs';
 DELETE FROM BID_PREP_PLAN   WHERE ACTOR_NAME = 'sample_evs' AND BUTTON_ID = 'sample_evs';
 DELETE FROM BID_PREP_STAGE  WHERE ACTOR_NAME = 'sample_evs' AND BUTTON_ID = 'sample_evs';
+DELETE FROM BID_PREP_CHECK  WHERE BUTTON_ID = 'sample_evs';
 
 -- 표본 건 전체(화면에서 더 저장한 개정 포함)
 DELETE FROM BID_EVENT_REMIND WHERE BID_CASE_ID LIKE 'sample-evs-%';
@@ -55,4 +88,6 @@ SELECT (SELECT COUNT(*) FROM BID_PREP WHERE BID_CASE_ID LIKE 'sample-evs-%') AS 
        (SELECT COUNT(*) FROM BID_EVENT_SCHED WHERE BUTTON_ID = 'sample_evs') AS 남은_행사_기록,
        (SELECT COUNT(*) FROM INSTITUTIONS WHERE INSTITUTION_ID LIKE 'sample-evs-%') AS 남은_표본_기관,
        (SELECT COUNT(*) FROM INST_BID_TARGET WHERE BUTTON_ID = 'sample_evs') AS 남은_목표_관심,
-       (SELECT COUNT(*) FROM BID_PREP_ATTACH WHERE BID_CASE_ID LIKE 'sample-evs-%') AS 남은_첨부;
+       (SELECT COUNT(*) FROM BID_PREP_ATTACH WHERE BID_CASE_ID LIKE 'sample-evs-%') AS 남은_첨부,
+       (SELECT COUNT(*) FROM INST_BANK_CONTRACT WHERE BUTTON_ID = 'sample_evs') AS 남은_약정,
+       (SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID LIKE 'sample-evs-%') AS 남은_작업;

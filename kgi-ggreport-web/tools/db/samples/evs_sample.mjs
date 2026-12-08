@@ -59,7 +59,15 @@ function precheck() {
     ['BID_PREP_DOC_IMPORT', 'RUN_ID'], ['BID_PREP_PLAN', 'DATE_TBD_YN'], ['BID_PREP_STAGE', 'HOLD_CD'],
     ['BID_EVENT_SCHED', 'ATTEND_DEPT_CDS'], ['BID_EVENT_REMIND', 'BID_CASE_ID'], ['BID_CASE_DEPT', 'DEPT_CD'],
     ['BID_ASSIGN_CASE', 'GROUP_VER'], ['ORG_UNIT', 'FUNC_CD'], ['USERS', 'ORG_UNIT_CD'], ['BOARD_MATERIAL', 'BID_CASE_ID'],
+    ['BOARD_MATERIAL', 'AGENDA_NO'], ['BOARD_MATERIAL_SNAP', 'VALUES_JSON'], ['BID_PREP_STAGE', 'FACT_DATE'],
+    ['BID_PREP_CMT_SET', 'ROW_CNT'], ['BID_PREP_CMT_ROW', 'AMT_Y4'], ['BID_PREP_CMT_MEMO', 'MEMO_TEXT'],
+    ['INST_BANK_CONTRACT', 'TERM_TO'], ['INST_BID_TERM', 'TERM_START'], ['NOTICE_ROUND_LOG', 'ACTIVE_PREP'],
+    ['EXT_CHECK', 'DEADLINE_AT'], ['TASKS', 'FINAL_APPROVER'], ['BID_CASES', 'BID_RANK_CD'],
   ];
+  // apply 는 표본이 없는 DB 에만(항상 새로 만든다)
+  const leftover = command === 'apply'
+    ? "SELECT 'FAIL 이미 표본이 들어 있습니다. 먼저 evs_sample.cmd undo 를 실행하세요.' FROM DUAL WHERE EXISTS (SELECT 1 FROM BID_CASES WHERE BID_CASE_ID LIKE 'sample-evs-%');"
+    : '';
   const wanted = cols.map(([t, c]) => `SELECT '${t}' AS T, '${c}' AS C`).join(' UNION ALL ');
   const sql = `SET NAMES utf8mb4;
 SELECT CONCAT('FAIL 표·칸이 없습니다: ', x.T, '.', x.C, ' (DB 마이그레이션을 최신까지 적용: tools/db/apply-mysql.mjs)')
@@ -71,6 +79,8 @@ SELECT 'FAIL 과제 정의(PREP_TASK_DEF)가 없습니다.' FROM DUAL WHERE NOT 
 SELECT 'FAIL 목표 구분 코드(072)가 없습니다.' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM COMMON_CODE WHERE CODE_GROUP = 'TARGET_TAG' AND CODE = 'NEW_PRIVATE');
 SELECT 'FAIL 결과발표 코드(067)가 없습니다.' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM COMMON_CODE WHERE CODE_GROUP = 'DASH_MARK' AND CODE = 'WON');
 SELECT 'FAIL 기관 시드(003·029)가 없습니다.' FROM DUAL WHERE (SELECT COUNT(*) FROM INSTITUTIONS WHERE INSTITUTION_ID IN ('seongbuk', 'g2b-Z003969')) < 2;
+SELECT 'FAIL 단수 금고 코드(041)가 없습니다.' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM COMMON_CODE WHERE CODE_GROUP = 'BANK_RANK' AND CODE = 'SINGLE');
+${leftover}
 SELECT 'CHECK_END';
 `;
   const r = mysql(sql, ['-N', '-B', '--force']);
