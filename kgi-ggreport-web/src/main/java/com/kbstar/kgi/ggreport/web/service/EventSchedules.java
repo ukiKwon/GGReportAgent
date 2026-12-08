@@ -27,7 +27,7 @@ import java.util.regex.Pattern;
  * NEXT 147·151 — 행사(6종) 규칙의 순수 함수 자리(DB 없음).
  * 행사 = 가격결정위원회·금리 승인·출연금심의위원회·이사회·제안 발표(PT)·협약식(사용자 12-07, 금리 승인도 모이는 행사).
  * 예정일의 정본은 BID_PREP_PLAN(위원회·이사회·PT·협약식 EVENT, 금리 승인 TARGET) — 여기서는 읽은 값을 판정만 한다.
- * ② — 시각·장소·참석(대표·본부장 세 값, 부장 = 상태 + 부서 목록)·메모 검증, 쓰기 권한(canEdit), 내 참석(myAttend), 미기입 쪽지 단계.
+ * ② — 시각·장소·참석(대표·본부장 네 값 UNSET/ATTEND/ABSENT/PENDING(대기),부장 = 상태 + 부서 목록)·메모 검증, 쓰기 권한(canEdit), 내 참석(myAttend), 미기입 쪽지 단계.
  * ④ — 예정 날짜 입력(validateDate, plan_base_rev 가 있을 때만). 날짜는 팀장 확인 잠금(148)의 예외(사용자 12-07).
  * ⚠️ 사번은 X-Emp-No 자기신고 — execViewer·canEdit 는 업무 규칙(실수 방지)이지 사칭 방지가 아니다.
  */
@@ -44,8 +44,9 @@ final class EventSchedules {
     static final Map<String, String> LABEL;
 
     static final String ST_SCHEDULED = "SCHEDULED", ST_TBD = "TBD", ST_UNSET = "UNSET", ST_PAST = "PAST", ST_CANCELLED = "CANCELLED";
-    static final String ATTEND_UNSET = "UNSET", ATTEND = "ATTEND", ABSENT = "ABSENT";
-    static final List<String> ATTEND_CODES = Collections.unmodifiableList(Arrays.asList(ATTEND_UNSET, ATTEND, ABSENT));
+    static final String ATTEND_UNSET = "UNSET", ATTEND = "ATTEND", ABSENT = "ABSENT", PENDING = "PENDING";
+    static final List<String> ATTEND_CODES = Collections.unmodifiableList(Arrays.asList(ATTEND_UNSET, ATTEND, ABSENT, PENDING));
+    private static final String BAD_ATTEND_MSG = "참석은 참석·불참·대기·설정 안 됨 중 하나여야 합니다.";
     static final int DEFAULT_BACK_DAYS = 31, DEFAULT_AHEAD_DAYS = 120, MAX_RANGE_DAYS = 366;
     static final int PLACE_MAX = 100, MEMO_MAX = 500, DEPT_MAX = 10;
     private static final int RAW_TEXT_CAP = 5000, RAW_LIST_CAP = 50;
@@ -114,13 +115,13 @@ final class EventSchedules {
         return BidAssignmentService.HEAD_ROLE.equals(r) && reach.kind == OrgScope.Kind.DEPT && caseInReach;
     }
 
-    /** 내 참석 — 대표 = 대표 칸, 본부장 = 본부장 칸, 영업부장 = 내 부서가 목록에 있으면 ATTEND(없으면 부장 칸이 UNSET 일 때 UNSET, 그 밖 ABSENT). 그 밖 null. */
+    /** 내 참석 — 대표 = 대표 칸, 본부장 = 본부장 칸, 영업부장 = 내 부서가 목록에 있으면 ATTEND(없으면 부장 칸이 UNSET·PENDING 일 때 그 값, 그 밖 ABSENT). 그 밖 null. */
     static String myAttend(SysUser me, String ceo, String exec, String dept, List<String> deptCds, String myDept) {
         if (OrgScope.isCeo(me)) { return ceo; }
         if (OrgScope.isExecHead(me)) { return exec; }
         if (me != null && BidAssignmentService.HEAD_ROLE.equals(role(me))) {
             if (myDept != null && deptCds.contains(myDept)) { return ATTEND; }
-            return ATTEND_UNSET.equals(dept) ? ATTEND_UNSET : ABSENT;
+            return ATTEND_UNSET.equals(dept) || PENDING.equals(dept) ? dept : ABSENT;
         }
         return null;
     }
@@ -139,10 +140,10 @@ final class EventSchedules {
         return null;
     }
 
-    /** '내 참석' 값 — 필수, 세 값 중 하나. 오류 문구에 입력값을 싣지 않는다. */
+    /** '내 참석' 값 — 필수, 네 값(ATTEND_CODES) 중 하나. 오류 문구에 입력값을 싣지 않는다. */
     static String attendRequired(String raw) {
         if (raw == null || !ATTEND_CODES.contains(raw)) {
-            throw coded(400, "BAD_ATTEND", "참석은 설정 안 됨·참석·불참 중 하나여야 합니다.");
+            throw coded(400, "BAD_ATTEND", BAD_ATTEND_MSG);
         }
         return raw;
     }
@@ -309,7 +310,7 @@ final class EventSchedules {
 
     static String attendCd(String raw) {
         if (raw == null) { return ATTEND_UNSET; }
-        if (!ATTEND_CODES.contains(raw)) { throw coded(400, "BAD_ATTEND", "참석은 설정 안 됨·참석·불참 중 하나여야 합니다."); }
+        if (!ATTEND_CODES.contains(raw)) { throw coded(400, "BAD_ATTEND", BAD_ATTEND_MSG); }
         return raw;
     }
 

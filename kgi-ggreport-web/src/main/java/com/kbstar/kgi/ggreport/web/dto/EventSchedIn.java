@@ -13,7 +13,7 @@ import java.util.List;
 public class EventSchedIn {
     private String startTime;          // start_time: HH:mm, null·"" = 비움
     private String place;              // place: 1~100자, null·"" = 비움
-    private String attendCeo;          // attend_ceo: UNSET/ATTEND/ABSENT, null = UNSET
+    private String attendCeo;          // attend_ceo: UNSET/ATTEND/ABSENT/PENDING(대기), null = UNSET (아래 두 칸도 같은 값)
     private String attendExecHead;     // attend_exec_head
     private String attendDeptHead;     // attend_dept_head
     private List<String> attendDeptCds; // attend_dept_cds: ATTEND 일 때만 1~10개(dept_options 의 dept_cd)

@@ -269,6 +269,20 @@ public class EventAttendApiTest {
     }
 
     @Test
+    public void A10_대기_PENDING은_저장되고_부장의_내_참석도_대기() throws Exception {
+        ObjectNode n = (ObjectNode) om.readTree(full(0));
+        n.put("attend_dept_head", "PENDING");
+        n.putArray("attend_dept_cds");
+        assertEquals(200, putFull(SALES, n.toString()).getResponse().getStatus());
+        MvcResult r = attendAs("PT", CEO, attendBody("PENDING", 1), "attend_save");
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertEquals("PENDING", col("ATTEND_CEO_CD", 2));
+        assertEquals("PENDING", col("ATTEND_DEPT_CD", 2));
+        assertEquals("PENDING", listRow(CEO).path("my_attend").asText());
+        assertEquals("PENDING", listRow(HEAD).path("my_attend").asText());
+    }
+
+    @Test
     public void L1_통합_목록의_줄별_본인_칸_표시() throws Exception {
         assertEquals(200, putFull(SALES, full(0)).getResponse().getStatus());
         JsonNode ceo = listRow(CEO);
