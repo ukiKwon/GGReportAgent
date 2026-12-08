@@ -212,8 +212,6 @@
   const BOARD_COLS = ['BOARD_SECRETARIAT', 'BOARD_AUDIT', 'BOARD_COMPLIANCE'];
   const EVENT_NAMES = { FIN_COMMITTEE: '개최일', BIZ_COMMITTEE: '개최일', PT: '일시', CEREMONY: '날짜' };
   const SIDE_KEYS = { PROPOSAL: 'proposal', SUBMIT_DOCS: 'docs', PROPOSAL_SUBMIT: 'submit' };   // appr(품의)은 칸이 둘이라 칠하지 않는다
-  const HEAD_KEYS = { FIN_COMMITTEE: '개최일', RATE_PRE: '승인일', BIZ_COMMITTEE: '개최일', PROPOSAL: '내부 마감일', SUBMIT_DOCS: '내부 마감일',
-    PROPOSAL_SUBMIT: '내부 마감일', PT: '일시', CEREMONY: '날짜' };
   const LEVEL_NAMES = { soon: '임박', late: '지남' };
   function levelOf(state, ended) { return ended ? '' : state === 'OVERDUE' ? 'late' : state === 'DUE_SOON' ? 'soon' : ''; }
   function markOf(cell) { return cell && has(MARK_NAMES, cell.mark_cd) ? cell.mark_cd : 'NONE'; }
@@ -248,7 +246,7 @@
       tbd: t.some(function (v) { return v.tbd; }), known: views[0].known, time: '', prog: prog && !row.ended };
   }
 
-  // 칸 하나의 날짜 재료 → null | { type: event|board|side|date, name, state, level(''|soon|late), date, tbd, known, time }
+  // 칸 하나의 날짜 재료 → null | { type: event|board|side|submit|date, name, state, level(''|soon|late), date, tbd, known, time, sent(submit만) }
   pb.dueView = function (info, row, cell) {
     const pp = row && row.proposal_prep;
     if (!pp) return null;
@@ -264,8 +262,17 @@
         date: state === 'NA' ? '' : pb.fullDate(d.date), tbd: d.tbd === true, known: pp.known !== false,
         time: cd === 'PT' && state !== 'NA' ? str(pp.pt && pp.pt.time) : '' };
     }
-    if (!has(SIDE_KEYS, cd) || pp.known === false || row.ended || mark === 'DONE' || mark === 'NA') return null;
+    if (!has(SIDE_KEYS, cd) || pp.known === false || row.ended || mark === 'NA') return null;
     const s = pp[SIDE_KEYS[cd]];
+    // 제출 칸의 날짜는 내부 마감이 아니라 기관 공식 마감일(서버 state도 이 날로 판정, 사용자 12-08). 없으면 날짜·임박·지남 없음.
+    if (cd === 'PROPOSAL_SUBMIT') {
+      const state = mark === 'DONE' ? 'DONE' : s && ['PROGRESS', 'DUE_SOON', 'OVERDUE'].indexOf(s.state) >= 0 ? s.state : '';
+      if (!state) return null;
+      const date = pb.fullDate(s && s.due_notice);
+      return { type: 'submit', name: '기관 마감일', state: state, level: date ? levelOf(state, false) : '', date: date, tbd: false, known: !!date, time: '',
+        sent: pb.fullDate(s && s.submitted_on) };
+    }
+    if (mark === 'DONE') return null;
     if (!s || ['PROGRESS', 'DUE_SOON', 'OVERDUE'].indexOf(s.state) < 0) return null;
     const open = row.can_view !== false;   // 상세를 못 여는 줄은 서버가 내부 마감을 비운다 — '미입력'으로 말하지 않는다
     return { type: 'side', name: '내부 마감일', state: s.state, level: levelOf(s.state, false), date: open ? pb.fullDate(pp.due_internal) : '',
@@ -282,8 +289,9 @@
     if (status === 'REOPEN_PENDING') parts.push({ l: '', v: '취소 대기' });
     if (v && v.state !== 'NA' && !(v.type === 'board' && v.state === 'DONE')) {
       const want = v.type === 'side' || v.prog === true || (!(row && row.ended) && markOf(cell) === 'IN_PROGRESS');
-      if (v.date) parts.push({ l: v.name, v: v.date + (v.time ? ' ' + v.time : ''), mono: true });
-      else if (v.known && want) parts.push({ l: v.name, v: v.tbd ? '미정' : '미입력' });
+      // 제출 칸의 기관 마감일은 아래에서 한 번만 말한다(끝난 줄에도 나오게)
+      if (v.type !== 'submit' && v.date) parts.push({ l: v.name, v: v.date + (v.time ? ' ' + v.time : ''), mono: true });
+      else if (v.type !== 'submit' && v.known && want) parts.push({ l: v.name, v: v.tbd ? '미정' : '미입력' });
       if (v.level) parts.push({ l: '기한', v: LEVEL_NAMES[v.level] });
     }
     const s = submit && row && row.proposal_prep && row.proposal_prep.submit;
@@ -326,7 +334,7 @@
     return { state: state, listed: listed, req: req, ready: ready };
   };
   // → { cd, kind, mark, glyph, date, plan, rate, button, tint, pre, revNo, noticeText, docs }
-  // 저장한 날은 어느 칸에도 보이지 않는다(사용자 12-07·12-08) — 말풍선·aria에만. 칸의 날짜는 승인일·개최일·내부 마감일처럼 머리에 적힌 날이다.
+  // 저장한 날은 어느 칸에도 보이지 않는다(사용자 12-07·12-08) — 말풍선·aria에만. 칸의 날짜는 승인일·개최일·마감일처럼 업무 날짜이고, 그 이름은 칸 안 작은 줄에 적는다.
   // docs: 제출서류 칸에서 서류 숫자를 보일 때만(state 'short'·'all') 값이 있다. 'all'이면 손 표시가 완료일 때는 글리프를 두 번 그리지 않는다.
   // button: 담당(can_check)이 누를 수 있는 손 칸. 끝난 행은 모두 읽기 전용이고 칸 색도 없다.
   pb.cellModel = function (info, row, cell, today) {
@@ -344,7 +352,7 @@
     // 사용자 결정 (가): 손 표시가 완료가 아닌데 필수가 다 체크됐으면 ✓만 — 손 표시 글리프(△)·날짜·바탕은 보이지 않는다.
     const onlyCheck = !!ds && ds.state === 'all' && mark !== 'DONE';
     const level = due ? due.level : '';
-    const side = !!due && due.type === 'side';
+    const side = !!due && (due.type === 'side' || (due.type === 'submit' && due.state !== 'DONE'));   // 진행 중인 제안서 쪽 칸
     const dateCol = kind === 'DATE' && !!due;
     // 개최일 칸의 표시: 진행(△·바탕)은 세 칸에 손 표시 '진행'이 있을 때만 — 서버 PROGRESS는 '날짜가 있고 여유 있음'일 뿐(qa 12-08 P2-1)
     const boardProg = dateCol && due.prog === true && !level && due.state !== 'DONE' && due.state !== 'NA';
@@ -390,7 +398,7 @@
     const m = has(MARK_NAMES, c.mark_cd) ? c.mark_cd : 'NONE';
     const name = pb.markName(marks, m);
     const d = pb.fullDate(c.marked_on);
-    const word = v && v.level ? LEVEL_NAMES[v.level] : v && v.state === 'NA' && m !== 'DONE' ? pb.markName(marks, 'NA') : v && v.type === 'side' ? pb.markName(marks, 'IN_PROGRESS') : name;
+    const word = v && v.level ? LEVEL_NAMES[v.level] : v && v.state === 'NA' && m !== 'DONE' ? pb.markName(marks, 'NA') : v && (v.type === 'side' || (v.type === 'submit' && v.state !== 'DONE')) ? pb.markName(marks, 'IN_PROGRESS') : name;
     const extra = dueAria(info, row, c);
     // 제출 칸은 제출일을 이미 말했으면 기록한 날(marked_on)을 또 읽지 않는다(qa 12-08 P3-4)
     const submit = info.cd === 'PROPOSAL_SUBMIT' && row && row.proposal_prep && row.proposal_prep.submit;
@@ -579,7 +587,7 @@
       '<span><i class="sw s-l"></i>' + pb.glyphSvg('late') + '지남 — 날짜가 지났는데 완료 전</span>' +
       '<span><i class="sw"></i>시작 전</span><span>' + pb.glyphSvg('na') + '비대상</span>' +
       (hasPre ? '<span><i class="sw-pre"></i>' + esc(T.legendPre) + '</span>' : '') +
-      '<span class="pb-lnote">칸의 날짜는 머리에 적힌 날입니다. 금리 승인은 임박·지남 색이 없습니다</span>';
+      '<span class="pb-lnote">날짜의 뜻은 칸의 작은 말(개최일·승인일·마감일·일시·날짜)로 적고, 이사회는 \'개최일\' 열에 적습니다. 제안서 제출의 마감일은 기관 공식 마감일입니다. 금리 승인은 임박·지남 색이 없습니다</span>';
   };
 
   // 열 머리 글자: esc 먼저, 그다음 '위원회' 앞(가격결정|위원회, 출연금심의|위원회)과 괄호 앞에 줄 바꿈 허용점(<wbr>) — 68px 칸에서 긴 이름이 글자 중간에서 끊기지 않게(사용자 11-27 새 이름)
@@ -591,7 +599,7 @@
     let r1 = '<th class="pb-corner" rowspan="2" scope="col">기관</th>';
     h.top.forEach(function (t) {
       if (t.type === 'group') r1 += '<th class="pb-grp gs" colspan="' + t.span + '" scope="colgroup">' + esc(t.label) + '</th>';
-      else r1 += '<th rowspan="2" scope="col">' + headLabel(t.label) + (has(HEAD_KEYS, t.cd) ? '<span class="pb-hk">' + HEAD_KEYS[t.cd] + '</span>' : '') + '</th>';
+      else r1 += '<th rowspan="2" scope="col">' + headLabel(t.label) + '</th>';
     });
     const r2 = h.sub.map(function (s) {
       return '<th scope="col"' + (s.gs ? ' class="gs"' : '') + '>' + headLabel(s.label) + '</th>';
@@ -607,18 +615,34 @@
     const dt = function (s) { return '<span class="pb-dt">' + esc(s) + '</span>'; };
     const small = function (s) { return '<span class="pb-lb">' + esc(s) + '</span>'; };
     const md = v.date.slice(5), other = !!v.date && pb.dateText(v.date, today) !== md;
+    const row1 = function (s) { return '<span class="pb-r1">' + s + '</span>'; };
+    const day = other ? v.date.slice(2) : md;
     if (v.type === 'side') {
-      // 서류 n/m이 있으면 '임박 n/m'(폭 때문에 글리프 대신 글자)
-      const lines = [m.level ? flag(m.docs ? '<span class="pb-n">' + esc(m.docs.ready + '/' + m.docs.req) + '</span>' : '') : first];
-      if (v.known) lines.push(small('마감일'), v.date ? dt(other ? v.date.slice(2) : md) : small(v.tbd ? '미정' : '미입력'));
+      // 서류 n/m이 있으면 '임박 n/m'(폭 때문에 글리프 대신 글자), 진행이면 이름 줄에 '마감일 n/m'
+      const n = m.docs ? '<span class="pb-n">' + esc(m.docs.ready + '/' + m.docs.req) + '</span>' : '';
+      if (v.known && v.date) {
+        if (m.level) return [flag(n), small('마감일'), dt(day)];
+        return [n ? row1(small('마감일') + n) : small('마감일'), row1(dt(day) + pb.glyphSvg(m.glyph))];
+      }
+      const lines = [m.level ? flag(n) : first];
+      if (v.known) lines.push(small('마감일'), small(v.tbd ? '미정' : '미입력'));
       return lines;
+    }
+    if (v.type === 'submit') {
+      if (v.state === 'DONE') {
+        const sent = v.sent ? row1(small('(' + pb.dateText(v.sent, today) + ' 제출)') + first) : first;
+        return v.date ? [small('마감일'), dt(day), sent] : [sent];
+      }
+      if (!v.date) return null;
+      return m.level ? [flag(''), small('마감일'), dt(day)] : [small('마감일'), row1(dt(day) + first)];
     }
     if (!v.date || v.state === 'NA') return null;
     const year = other ? small(v.date.slice(0, 4) + '년') : '';
+    const name = v.type === 'event' ? small(v.name) : '';   // 개최일 열 칸은 열 이름이 있어 이름 줄이 없다
     const time = v.time ? small(v.time) : '';
-    if (m.level) return [flag(''), year, dt(md), time].filter(Boolean).slice(0, 3);
+    if (m.level) return [flag(''), year, name, dt(md), time].filter(Boolean).slice(0, 4);
     if (!first && v.type !== 'date') return null;   // 시작 전은 빈칸
-    return [year, first ? '<span class="pb-r1">' + dt(md) + first + '</span>' : dt(md), time].filter(Boolean);
+    return [year, name, first ? row1(dt(md) + first) : dt(md), time].filter(Boolean);
   }
 
   // o: { info, row, cell, marks, today, r, c, saving, failed }
@@ -642,9 +666,10 @@
     if (m.rate && m.date) first = '<span class="pb-r1"><span class="pb-dt">' + esc(m.date) + '</span>' + first + '</span>';   // 'MM-DD ✓' 한 줄
     let lines = dueLines(m, first, o.today);
     // 확정 취소 대기만 목록에 적는다(사용자 12-08). '팀장 확인 대기'는 말풍선·aria에만.
-    if (m.cd === 'PROPOSAL_SUBMIT' && o.cell && o.cell.submit_status === 'REOPEN_PENDING' && !(o.row && o.row.ended)) lines = [first, '<span class="pb-wait">취소 대기</span>'];
+    if (!lines && m.rate && m.date) lines = ['<span class="pb-lb">승인일</span>', first];
+    if (m.cd === 'PROPOSAL_SUBMIT' && o.cell && o.cell.submit_status === 'REOPEN_PENDING' && !(o.row && o.row.ended)) lines = (lines || [first]).concat('<span class="pb-wait">취소 대기</span>');
     const inner = lines ? lines.join('') : first + (m.recheck ? '<span class="pb-rc">' + esc(T.recheckShort) + '</span>' : '');
-    const three = lines && lines.length > 2 ? ' three' : '';
+    const three = lines && lines.length > 3 ? ' three four' : lines && lines.length > 2 ? ' three' : '';
     const ttl = tip;
     if (m.button) {
       return '<td role="gridcell"' + (o.saving ? ' aria-busy="true"' : '') + at + '><button type="button" class="pb-mk' + three + '" tabindex="-1" aria-haspopup="menu" aria-expanded="false"' +

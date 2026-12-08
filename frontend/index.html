@@ -1538,7 +1538,7 @@
   /* 영업 추진 준비 › 제안 준비 현황 체크리스트 표(NEXT 102) — 규격 design-reviewer 2026-11-23 ae4db5c1 6-6. 880 미디어는 'screen and'(다른 시험이 첫 '@media (max-width:880px)'를 찾는다) */
   /* 겉모양 = 시안 A4(사용자 12-08 A4 예외, 이 화면만). 새 hex는 아래 두 규칙에만 둔다 — 규격 design-reviewer 2026-12-08_0117_a398e454 6-1 */
   #tab-soon:has(> #pp-root:not([style*="none"]) > #pp-board:not([hidden])) { background:#eef1f5; }   /* 표가 보일 때만. 기관 상세로 가면 --bg */
-  #pp-board { --pb-line:#dde1e6; --pb-hline:#aeb6bf; --pb-prog:#f6eedd; --pb-sub:#5f666e; --pb-wash:#eef1f5; --pb-ended:#fafbfc;
+  #pp-board { --pb-line:#c3cad2; --pb-hline:#aeb6bf; --pb-prog:#f6eedd; --pb-sub:#5f666e; --pb-wash:#eef1f5; --pb-ended:#fafbfc;
     --pb-done:color-mix(in srgb, var(--blue) 10%, var(--panel)); --pb-field:color-mix(in srgb, var(--line-strong) 30%, var(--line)); --pb-soon:#ffd35c; }
   #pp-board { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; gap:0; margin-top:4px; background:var(--panel); border:1px solid var(--pb-line); border-radius:12px; box-shadow:0 1px 2px rgba(30,33,36,.05), 0 10px 28px -14px rgba(30,33,36,.22); overflow:hidden; }
   #pp-board[hidden], #pp-wrap[hidden] { display:none; }
@@ -1574,7 +1574,7 @@
   #pp-board #pb-scroll > button { margin:0 0 20px 20px; }
   .pb-t { border-collapse:separate; border-spacing:0; table-layout:fixed; width:max-content; font-size:14px; }
   .pb-t col.c-name { width:208px; } .pb-t col.c-notice { width:108px; } .pb-t col.c-mk { width:76px; }
-  .pb-t col.c-dl { width:92px; }
+  .pb-t col.c-dl { width:104px; }
   .pb-t thead th { position:sticky; z-index:2; box-sizing:border-box; padding:4px 4px; line-height:17px; font-weight:700; color:var(--muted); text-align:center; vertical-align:middle; word-break:keep-all; overflow-wrap:anywhere;
     background:var(--panel2); border-right:1px solid var(--pb-hline); border-bottom:1px solid var(--pb-hline); }
   .pb-t thead tr:first-child th { top:0; height:34px; }
@@ -1583,12 +1583,9 @@
   .pb-t thead th[rowspan="2"], .pb-t thead tr:nth-child(2) th { box-shadow:0 6px 10px -8px rgba(30,33,36,.25); }   /* 고정 머리 그림자 */
   .pb-t thead th.pb-grp { color:var(--fg); }
   .pb-t thead th.pb-corner { left:0; z-index:4; text-align:center; vertical-align:middle; padding-left:4px; background:var(--pb-wash); color:var(--fg); border-right-color:var(--pb-hline); }
-  .pb-t .pb-hk { display:block; font-size:13px; font-weight:400; color:var(--pb-sub); }
-  .pb-t .gs { border-left:1px solid var(--pb-line); }
-  .pb-t thead .gs { border-left:0; }
   .pb-t tbody th { position:sticky; left:0; z-index:1; box-sizing:border-box; padding:8px 12px 8px 16px; text-align:left; font-weight:400; vertical-align:middle;
     background:var(--panel); border-right:1px solid var(--pb-line); border-bottom:1px solid var(--pb-line); }
-  .pb-t td { box-sizing:border-box; height:62px; padding:3px; text-align:center; vertical-align:middle; background:var(--panel); border-right:0; border-bottom:1px solid var(--pb-line); }
+  .pb-t td { box-sizing:border-box; height:62px; padding:3px; text-align:center; vertical-align:middle; background:var(--panel); border-right:1px solid var(--pb-line); border-bottom:1px solid var(--pb-line); }
   /* 상태는 칸 안쪽 네모를 칠한다(td와 3px 흰 틈) */
   .pb-in, .pb-mk { display:grid; grid-auto-rows:16px; row-gap:2px; align-content:center; justify-items:center; width:100%; min-height:54px; height:auto; padding:3px 2px; box-sizing:border-box; border-radius:var(--r-lg); font-size:14px; line-height:16px; }
   .pb-mk { color:var(--fg); background:transparent; border:0; cursor:pointer; transform:none; box-shadow:none; }
@@ -1600,6 +1597,7 @@
   .pb-t td[data-due="late"] .pb-g, .pb-t td[data-due="late"] .pb-dt, .pb-t td[data-due="late"] .pb-lb, .pb-t td[data-due="late"] .pb-n, .pb-t td[data-due="late"] .pb-wait { color:var(--panel); }
   .pb-t td[data-due="soon"] .pb-lb { color:var(--fg); }   /* 노랑 위 보조 글자는 대비 4.5 이상 */
   .pb-in.three, .pb-mk.three { padding:2px; }
+  .pb-in.four, .pb-mk.four { row-gap:0; }   /* 네 줄(임박 PT 시각·제출 칸 취소 대기) — 줄 틈을 없애 행 높이를 덜 키운다 */
   .pb-flag { font-weight:700; white-space:nowrap; }
   .pb-lb { font-size:13px; line-height:16px; color:var(--pb-sub); white-space:nowrap; }
   .pb-wait { font-size:13px; font-weight:700; line-height:16px; color:var(--orange); white-space:nowrap; }
