@@ -3,8 +3,10 @@ package com.kbstar.kgi.ggreport.web.web;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.service.DesignReviewService;
 import com.kbstar.kgi.ggreport.web.service.PrepAudit;
+import com.kbstar.kgi.ggreport.web.service.ProposalTeamTaskSync;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
 import com.kbstar.kgi.ggreport.web.support.DesignUiIds;
+import com.kbstar.kgi.ggreport.web.support.Teams;
 import org.springframework.stereotype.Component;
 
 import javax.servlet.http.HttpServletRequest;
@@ -25,9 +27,12 @@ public class DesignGate {
     private final MenuGuard guard;
     private final DesignReviewService design;
 
-    public DesignGate(MenuGuard guard, DesignReviewService design) {
+    private final ProposalTeamTaskSync teamSync;
+
+    public DesignGate(MenuGuard guard, DesignReviewService design, ProposalTeamTaskSync teamSync) {
         this.guard = guard;
         this.design = design;
+        this.teamSync = teamSync;
     }
 
     /**
@@ -76,6 +81,11 @@ public class DesignGate {
             return design.requireDesignerOwnerOf(me, taskId);
         } catch (ApiException e) {
             if (e.getStatus() == 403) {
+                String role = me.getRole() == null ? "" : me.getRole().trim();
+                String took = Teams.DESIGNER_TEAM.equals(role) ? teamSync.takeoverIfStale(me, taskId, Actor.of(req)) : null;   // 12-08
+                if (took != null) {
+                    return took;
+                }
                 throw guard.denied(req, e);
             }
             throw e;

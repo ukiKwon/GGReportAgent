@@ -73,8 +73,9 @@ public class MapperStatementBindingTest {
      * + IT 건 배정 1개(ItAssignMapper — DB 082, 조직 개편 U4, 2026-12-04).
      * + 위원회 승인안 1개(PrepCmtMapper — 091, 위원회 승인안, 2026-12-05).
      * + 제안서 담당자 배정·열람 요청 1개(ProposalReqMapper — 092, 2026-12-07).
+     * + 제안서 팀 1개(ProposalTeamMapper — 사유: 새 Mapper 추가, 2026-12-08).
      */
-    private static final int EXPECTED_MAPPER_COUNT = 47;
+    private static final int EXPECTED_MAPPER_COUNT = 48;
 
     @Autowired
     private SqlSessionFactory sqlSessionFactory;

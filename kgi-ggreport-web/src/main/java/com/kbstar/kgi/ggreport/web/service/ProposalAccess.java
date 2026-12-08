@@ -289,6 +289,67 @@ public class ProposalAccess {
         return proposalAssignee(me, p) && reqs.countApprovedView(p.getBidCaseId(), me.getEmpNo(), section) > 0;
     }
 
+    // ── 제안팀 구성·배정(12-08) ─────────────────────────────────────────
+
+    /**
+     * 제안팀 화면 읽기 — 목표 건만(관심 건 false). 담당 영업·그 팀 영업팀장(openingTeam) · 그 건 전산·디자이너 담당(종류 = 지금 역할) ·
+     * 그 담당의 팀장(targetLead) · 조직 범위 안 영업부장·본부장·대표(reachesCase). 그 밖 false — 호출자가 404 로 숨긴다. 상태는 보지 않는다(끝난 건 포함).
+     */
+    public boolean canSeeTeam(SysUser me, BidPrep p) {
+        if (me == null || p == null || me.getEmpNo() == null || !ApproverRules.active(me) || !WatchGate.isGoal(p)) {
+            return false;
+        }
+        String bid = p.getBidCaseId();
+        if (openingTeam(me, p) || assignments.isActiveAssignee(bid, me.getEmpNo())) {
+            return true;
+        }
+        String k = items.selectActiveKind(bid, me.getEmpNo());
+        if (k != null && k.equals(kindOfRole(me))) {
+            return true;
+        }
+        return leadOfAnyMember(me, bid) || assignments.reachesCase(me, bid);
+    }
+
+    /**
+     * 그 종류(IT/DS) 변경을 요청할 수 있는 '부서 팀장' — 호출자가 그 종류의 이 건 담당이면 그 사람의 팀장(전산팀장 담당이면 본인),
+     * 호출자가 그 종류 담당 누군가의 팀장이면 본인. 아니면 null. members = 그 종류의 지금 담당 사번.
+     */
+    public SysUser teamUnitLead(SysUser me, String kind, List<String> members) {
+        if (me == null || !ApproverRules.active(me) || members == null || members.isEmpty()) {
+            return null;
+        }
+        if (members.contains(me.getEmpNo()) && kind.equals(kindOfRole(me))) {
+            if (KIND_IT.equals(kind) && OrgScope.IT_LEAD_ROLE.equals(trim(me.getRole()))) {
+                return me;
+            }
+            return targetLead(me);
+        }
+        for (String e : members) {
+            SysUser u = users.selectByEmpNo(e);
+            SysUser l = u == null ? null : targetLead(u);
+            if (l != null && l.getEmpNo().equals(me.getEmpNo())) {
+                return me;
+            }
+        }
+        return null;
+    }
+
+    /** 이 건 전산·디자이너 담당 누군가의 팀장인가(전산팀장·영업팀장만 계산 — 그 밖 역할은 바로 false). */
+    private boolean leadOfAnyMember(SysUser me, String bid) {
+        String r = trim(me.getRole());
+        if (!OrgScope.IT_LEAD_ROLE.equals(r) && !BidAssignmentService.LEAD_ROLE.equals(r)) {
+            return false;
+        }
+        for (String e : items.selectActiveEmpsAll(bid)) {
+            SysUser u = users.selectByEmpNo(e);
+            SysUser l = u == null ? null : targetLead(u);
+            if (l != null && l.getEmpNo().equals(me.getEmpNo())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** 배정 결재자 해석 — 해제(대상의 현재 팀장)·결재 모두 이것만 쓴다. 못 정하면 null. */
     public SysUser targetLead(SysUser target) {
         String kind = kindOfRole(target);

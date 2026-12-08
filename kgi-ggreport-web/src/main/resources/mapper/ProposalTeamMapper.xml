@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 제안팀 구성·배정(12-08). ANSI 문장(양쪽 방언 공통). 조회는 flushCache(시험이 JdbcTemplate 으로 값을 바꾼다). -->
+<mapper namespace="com.kbstar.kgi.ggreport.web.mapper.ProposalTeamMapper">
+
+  <select id="selectMemberLog" resultType="ProposalTeamLogRow" flushCache="true">
+    SELECT l.ACTION_CD, l.TARGET_EMP_NO, t.NAME AS TARGET_NAME, l.ACTOR_EMP_NO, a.NAME AS ACTOR_NAME,
+           l.EMP_VERIFIED, l.CAUSE_CD, l.REQ_ID, l.LOGGED_AT
+      FROM BID_IT_ASSIGN_LOG l
+      LEFT JOIN USERS t ON t.EMP_NO = l.TARGET_EMP_NO
+      LEFT JOIN USERS a ON a.EMP_NO = l.ACTOR_EMP_NO
+     WHERE l.BID_CASE_ID = #{bidCaseId}
+       AND l.ACTION_CD IN ('IT_ASSIGN', 'IT_RELEASE', 'DS_ASSIGN', 'DS_RELEASE')
+     ORDER BY l.LOG_ID
+  </select>
+
+  <select id="selectPendingTeamReq" resultType="ProposalReq" flushCache="true">
+    SELECT REQ_ID, BID_CASE_ID, KIND_CD, SECTION_CD, SUBJECT_EMP_NO, REQUESTER_EMP_NO, APPROVER_EMP_NO, STATUS_CD,
+           OPEN_KEY, CREATED_AT, CLOSED_AT, CLOSE_CAUSE_CD
+      FROM BID_PROPOSAL_REQ
+     WHERE BID_CASE_ID = #{bidCaseId} AND KIND_CD = #{kindCd} AND STATUS_CD = 'PENDING'
+  </select>
+
+  <update id="updateTaskAssigneeIf">
+    UPDATE TASKS SET ASSIGNEE = #{toAssignee,jdbcType=VARCHAR}
+     WHERE TASK_ID = #{taskId} AND ASSIGNEE = #{fromAssignee}
+  </update>
+</mapper>

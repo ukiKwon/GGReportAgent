@@ -102,6 +102,8 @@ MySQL은 `IDX_BID_CASES_INST`·`IDX_MESSAGES_TASK`를 `CREATE TABLE` 안에 명�
 (`IDX_TASKS_BID_CASE`는 `UK_TASKS_CASE_TEAM`이 앞 칼럼으로 덮는다). 예전의 "잠금 회피"
 목적은 FK 제거로 사라졌고 조회용으로 유지한다.
 
+- 092 `BID_PROPOSAL_REQ.KIND_CD`에 `TEAM_IT`·`TEAM_DS` 값이 추가됨(12-08 제안팀 담당 변경, 코드만 — DDL 변경 없음).
+
 ## 적용 방법
 
 ### 외부망 로컬 (MySQL)

@@ -6,6 +6,7 @@ import com.kbstar.kgi.ggreport.web.mapper.SysUserMapper;
 import com.kbstar.kgi.ggreport.web.mapper.TaskMapper;
 import com.kbstar.kgi.ggreport.web.service.BoardAccess;
 import com.kbstar.kgi.ggreport.web.service.DesignReviewService;
+import com.kbstar.kgi.ggreport.web.service.ProposalTeamTaskSync;
 import com.kbstar.kgi.ggreport.web.support.Teams;
 import org.springframework.stereotype.Component;
 
@@ -32,8 +33,11 @@ public class TeamTaskGate {
     private final MenuGuard guard;
     private final DesignGate designGate;
     private final BoardAccess board;
+    private final ProposalTeamTaskSync teamSync;
 
-    public TeamTaskGate(TaskMapper tasks, SysUserMapper users, MenuGuard guard, DesignGate designGate, BoardAccess board) {
+    public TeamTaskGate(TaskMapper tasks, SysUserMapper users, MenuGuard guard, DesignGate designGate, BoardAccess board,
+                        ProposalTeamTaskSync teamSync) {
+        this.teamSync = teamSync;
         this.tasks = tasks;
         this.users = users;
         this.guard = guard;
@@ -57,6 +61,14 @@ public class TeamTaskGate {
         try {
             return ownerKey(me, t);
         } catch (ApiException e) {
+            // 12-08 — 제안팀에서 빠진 사람이 담당 칸에 남은 경우만 인수. 역할·영업 조직 범위 검사는 인수에도 그대로 건다
+            if (e.getStatus() == 403 && Teams.AUTHORING_TEAMS.contains(t.getTeam()) && isWriterOf(me, t.getTeam())
+                    && (!Teams.DESIGNER_HOME_TEAM.equals(t.getTeam()) || board.inOrgReach(me, t.getBidCaseId()))) {
+                String took = teamSync.takeoverIfStale(me, taskId, Actor.of(req));
+                if (took != null) {
+                    return took;
+                }
+            }
             if (e.getStatus() == 403) {
                 throw guard.denied(req, e);
             }

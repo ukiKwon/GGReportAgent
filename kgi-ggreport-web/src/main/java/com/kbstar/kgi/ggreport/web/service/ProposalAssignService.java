@@ -1,6 +1,9 @@
 package com.kbstar.kgi.ggreport.web.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kbstar.kgi.ggreport.web.config.BidTargetSettings;
+import com.kbstar.kgi.ggreport.web.dto.ProposalTeamIn;
 import com.kbstar.kgi.ggreport.web.domain.ApprovalRequest;
 import com.kbstar.kgi.ggreport.web.domain.ApprovalStep;
 import com.kbstar.kgi.ggreport.web.domain.BidPrep;
@@ -23,6 +26,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -57,6 +61,12 @@ public class ProposalAssignService {
             CAUSE_REJECT = "REJECT", CAUSE_CANCEL = "CANCEL", CAUSE_APPROVER_GONE = "APPROVER_GONE",
             CAUSE_REQUESTER_GONE = "REQUESTER_GONE";
     static final String RK_IT = "ASSIGN_IT", RK_DS = "ASSIGN_DS", RK_VIEW = "VIEW";
+    static final String RK_TEAM_IT = "TEAM_IT", RK_TEAM_DS = "TEAM_DS";
+    public static final String ACT_TEAM_REQUEST = "PT_REQUEST";
+    public static final String DEPT_SALES = "SALES", DEPT_IT = "IT", DEPT_DS = "DS";
+
+    static boolean isTeamKind(String rk) { return RK_TEAM_IT.equals(rk) || RK_TEAM_DS.equals(rk); }
+    static String kindOfTeamReq(String rk) { return RK_TEAM_DS.equals(rk) ? ProposalAccess.KIND_DS : ProposalAccess.KIND_IT; }
     public static final int MAX_ASSIGNEES = 10;
 
     private static final String BID_PATTERN = "[A-Za-z0-9._-]{1,64}";
@@ -74,11 +84,14 @@ public class ProposalAssignService {
     private final BidTargetSettings settings;
     private final PrepAudit audit;
     private final NotificationCommandService notes;
+    private final ProposalTeamTaskSync taskSync;   // 12-08 — 담당이 바뀌면 TASKS 담당 칸을 맞춘다(쓰기 관문 403 방지)
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     public ProposalAssignService(ItAssignMapper items, ProposalReqMapper reqs, ApprovalRequestMapper approvalReqs, SysUserMapper users,
                                  PrepMapper prepMapper, OrgScope org, WatchGate watch, ProposalAccess access,
                                  BidAssignmentService assignments, BidTargetSettings settings, PrepAudit audit,
-                                 NotificationCommandService notes) {
+                                 NotificationCommandService notes, ProposalTeamTaskSync taskSync) {
+        this.taskSync = taskSync;
         this.items = items;
         this.reqs = reqs;
         this.approvalReqs = approvalReqs;
@@ -540,6 +553,336 @@ public class ProposalAssignService {
         return pr != null && CAUSE_DEMO_SKIP.equals(pr.getCloseCauseCd());
     }
 
+    // ── 제안팀 담당 변경(12-08) ──────────────────────────────────────────
+
+    /** 검증을 마친 전산·디자이너 변경 한 건. initial = 그 부서 담당이 없어 기존 배정 요청(PROPOSAL_ASSIGN)으로 넘길 것. */
+    public static final class TeamPlan {
+        private final String bid;
+        private final BidPrep head;
+        private final String state;
+        private final String kind;
+        private final List<String> add;
+        private final List<String> remove;
+        private final SysUser approver;
+        private final boolean direct;
+        private final boolean initial;
+        private final String reason;
+        private final String openKey;
+
+        TeamPlan(String bid, BidPrep head, String state, String kind, List<String> add, List<String> remove, SysUser approver,
+                 boolean direct, boolean initial, String reason, String openKey) {
+            this.bid = bid;
+            this.head = head;
+            this.state = state;
+            this.kind = kind;
+            this.add = add;
+            this.remove = remove;
+            this.approver = approver;
+            this.direct = direct;
+            this.initial = initial;
+            this.reason = reason;
+            this.openKey = openKey;
+        }
+
+        public String getBidCaseId() { return bid; }
+        public SysUser getApprover() { return approver; }
+        public boolean isDirect() { return direct; }
+        public boolean isInitial() { return initial; }
+        public List<String> getAdd() { return add; }
+        public List<String> getRemove() { return remove; }
+        String reqKind() { return ProposalAccess.KIND_DS.equals(kind) ? RK_TEAM_DS : RK_TEAM_IT; }
+
+        /** 제목 — 기관명 + 부서만(사번·사유 없음). */
+        public String getTitle() {
+            String inst = head.getInstitutionName() == null ? "" : head.getInstitutionName();
+            return "[제안팀 담당 변경] " + inst + " · " + (ProposalAccess.KIND_DS.equals(kind) ? "디자이너" : "개발부서");
+        }
+
+        /** 결재 payload — 반영에 필요한 사번 목록(ASSIGNEE_CHANGE 와 같은 관례)·사유. */
+        public Map<String, Object> getPayload() {
+            Map<String, Object> m = new LinkedHashMap<String, Object>();
+            m.put("bid_case_id", bid);
+            m.put("dept_cd", ProposalAccess.KIND_DS.equals(kind) ? DEPT_DS : DEPT_IT);
+            m.put("add_emp_nos", add);
+            m.put("remove_emp_nos", remove);
+            if (reason != null) {
+                m.put("reason", reason);
+            }
+            return m;
+        }
+    }
+
+    /**
+     * 변경 검증 — lockCase 뒤에 부른다. 순서: 건 없음·관심(내부자 409 / 그 밖 404)·볼 수 없음 404 → 부서 400 → 상태 409 → 조직 깨짐 409 → 입력 400 →
+     * (그 부서 담당 0명) 처음 배정: 개설 팀 아님 403 INITIAL_BY_OPENING_TEAM · 한 명 아님 400 INITIAL_ONE →
+     * (1명 이상) checkTeam(403 SAME_DEPT_ONLY · 400 · 409) → 진행 중 409 TEAM_CHANGE_PENDING → 직접 반영에 skip 400 → 사유(결재면 필수) 400·422.
+     */
+    @Transactional
+    public TeamPlan planTeamChange(SysUser me, String bid, String state, ProposalTeamIn in, boolean skip) {
+        BidPrep head = goalHeadOrHide(me, bid);
+        if (!access.canSeeTeam(me, head)) {
+            throw ApiException.notFound("bid case not found");
+        }
+        String dept = in == null || in.getDeptCd() == null ? "" : in.getDeptCd().trim();
+        String kind = DEPT_IT.equals(dept) ? ProposalAccess.KIND_IT : DEPT_DS.equals(dept) ? ProposalAccess.KIND_DS : null;
+        if (kind == null) {
+            throw coded(400, "BAD_DEPT", "부서는 SALES·IT·DS 중 하나여야 합니다.");
+        }
+        requireOpenState(state);
+        OrgScope.Mode mode = org.mode();
+        if (mode == OrgScope.Mode.BROKEN) {
+            throw coded(409, "ORG_BROKEN", "조직 설정이 올바르지 않아 지금은 담당을 바꿀 수 없습니다. 시스템 관리자에게 알려 주세요.");
+        }
+        List<String> add = empList(in.getAddEmpNos());
+        List<String> remove = empList(in.getRemoveEmpNos());
+        if (add.isEmpty() && remove.isEmpty()) {
+            throw coded(400, "NO_CHANGE", "넣거나 뺄 사람을 한 명 이상 지정하세요.");
+        }
+        for (String e : add) {
+            if (remove.contains(e)) {
+                throw coded(400, "BOTH_ADD_REMOVE", "같은 사람을 넣기와 빼기에 함께 지정할 수 없습니다.");
+            }
+        }
+        List<String> all = items.selectActiveEmpsAll(bid);
+        List<String> members = membersOfKind(bid, all, kind);
+        if (members.isEmpty()) {
+            if (!access.openingTeam(me, head)) {
+                throw coded(403, "INITIAL_BY_OPENING_TEAM", "처음 배정은 이 건의 담당 영업이나 그 팀 영업팀장이 요청합니다.");
+            }
+            if (!remove.isEmpty() || add.size() != 1) {
+                throw coded(400, "INITIAL_ONE", "처음 배정은 한 사람씩 요청합니다.");
+            }
+            return new TeamPlan(bid, head, state, kind, add, remove, null, false, true, null, null);
+        }
+        SysUser approver = checkTeam(me, bid, kind, members, all, add, remove, mode != OrgScope.Mode.OFF);
+        String openKey = bid + "|T|" + kind;
+        if (reqs.countOpenKey(openKey) > 0) {
+            throw coded(409, "TEAM_CHANGE_PENDING", "이 부서의 담당 변경 요청이 이미 결재 중입니다.");
+        }
+        boolean direct = approver.getEmpNo().equals(me.getEmpNo());
+        if (skip && direct) {
+            throw coded(400, "APPROVAL_SKIP_NOT_NEEDED", "결재 없이 바로 반영되는 요청입니다. 체크를 풀고 다시 보내 주세요.");
+        }
+        String reason = BoardMaterialService.checkedText(in.getReason(), REASON_MAX, "사유", !direct);
+        return new TeamPlan(bid, head, state, kind, add, remove, approver, direct, false, reason, openKey);
+    }
+
+    /**
+     * 같은 부서 변경 검사 — 요청 때·승인 때 같은 함수. 반환 = 결재자(요청자 본인이면 직접 반영).
+     * 부서 팀장 L = ProposalAccess.teamUnitLead. 넣고 빼는 사람(L 본인 제외)은 모두 targetLead == L 이어야 한다(빠지는 비활성 사용자는 예외).
+     * L 본인이 대상이면 결재자 = targetLead(L)(그 위).
+     */
+    private SysUser checkTeam(SysUser requester, String bid, String kind, List<String> members, List<String> all,
+                              List<String> add, List<String> remove, boolean orgOn) {
+        boolean isMember = members.contains(requester.getEmpNo()) && kind.equals(ProposalAccess.kindOfRole(requester));
+        SysUser lead = access.teamUnitLead(requester, kind, members);
+        if (lead == null) {
+            if (isMember) {
+                throw coded(400, "APPROVER_NOT_RESOLVED", "결재자를 정할 수 없습니다 — 시스템 관리자에게 상위 결재자 지정을 요청하세요.");
+            }
+            throw coded(403, "SAME_DEPT_ONLY", "담당 변경은 같은 부서의 이 건 담당자나 그 팀장만 요청할 수 있습니다.");
+        }
+        for (String e : remove) {
+            if (!members.contains(e)) {
+                throw coded(400, "NOT_MEMBER", "이 부서의 지금 담당이 아닌 사람은 뺄 수 없습니다.");
+            }
+        }
+        for (String e : add) {
+            if (all.contains(e)) {
+                throw coded(409, "ASSIGNED_ALREADY", "이미 이 건에 배정된 제안서 담당자입니다.");
+            }
+            SysUser u = users.selectByEmpNo(e);
+            if (!ProposalAccess.proposalMember(u, orgOn) || !kind.equals(ProposalAccess.kindOfRole(u))) {
+                throw coded(400, "NOT_PROPOSAL_MEMBER", "이 부서 담당으로 넣을 수 없는 사람입니다(사용 중인 같은 부서 직원만).");
+            }
+            if (reqs.countOpenKey(bid + "|A|" + e) > 0) {
+                throw pendingConflict(false);
+            }
+        }
+        boolean leadInvolved = false;
+        List<String> subjects = new ArrayList<String>(add);
+        subjects.addAll(remove);
+        for (String s : subjects) {
+            if (s.equals(lead.getEmpNo())) {
+                leadInvolved = true;
+                continue;
+            }
+            SysUser u = users.selectByEmpNo(s);
+            if (remove.contains(s) && (u == null || !ApproverRules.active(u))) {
+                continue;   // 빠지는 비활성 사용자는 팀 검사 없이
+            }
+            SysUser l = u == null ? null : access.targetLead(u);
+            if (l == null || !l.getEmpNo().equals(lead.getEmpNo())) {
+                throw coded(400, "OTHER_UNIT", "다른 팀 사람은 넣거나 뺄 수 없습니다 — 그 사람의 팀장에게 요청해 주세요.");
+            }
+        }
+        if (members.size() - remove.size() + add.size() < 1) {
+            throw coded(400, "NO_ASSIGNEE_LEFT", "변경 뒤 이 부서 담당이 한 명 이상 남아야 합니다. 모두 빼려면 [해제]를 쓰세요.");
+        }
+        if (all.size() - remove.size() + add.size() > MAX_ASSIGNEES) {
+            throw coded(400, "TOO_MANY_PROPOSAL_ASSIGNEES", "제안서 담당자는 한 건에 " + MAX_ASSIGNEES + "명까지 지정할 수 있습니다.");
+        }
+        SysUser approver = leadInvolved ? access.targetLead(lead) : lead;
+        if (approver == null) {
+            throw coded(400, "APPROVER_NOT_RESOLVED", "결재자를 정할 수 없습니다 — 시스템 관리자에게 상위 결재자 지정을 요청하세요.");
+        }
+        return approver;
+    }
+
+    /** 결재 요청 행을 만든 직후 — 요청 상태 행(SUBJECT = 요청자, 열린 키 bid|T|종류 선점) + 로그·감사. */
+    @Transactional
+    public void claimTeam(TeamPlan plan, Long reqId, SysUser me, Actor actor, BoardUiIds.Ui ui, String now) {
+        try {
+            reqs.insert(reqId, plan.bid, plan.reqKind(), null, me.getEmpNo(), me.getEmpNo(), plan.approver.getEmpNo(), plan.openKey, now);
+        } catch (DuplicateKeyException e) {
+            throw coded(409, "TEAM_CHANGE_PENDING", "이 부서의 담당 변경 요청이 이미 결재 중입니다.");
+        }
+        log(plan.bid, ACT_TEAM_REQUEST, me.getEmpNo(), actor, actorEmp(actor, me.getEmpNo()), ui, CAUSE_MANUAL, reqId, now);
+        audit.record(plan.bid, ACT_TEAM_REQUEST, "OK", plan.state, null, actor, ui);
+    }
+
+    /** 요청자 = 부서 팀장 — 결재 행 없이 반영(원인 LEAD_SELF, 쪽지 보냄). */
+    @Transactional
+    public void applyTeamDirect(TeamPlan plan, SysUser me, Actor actor, BoardUiIds.Ui ui) {
+        applyTeam(plan.bid, plan.head, plan.kind, plan.add, plan.remove, me.getEmpNo(), actor, actorEmp(actor, me.getEmpNo()), ui,
+                CAUSE_LEAD_SELF, null, me, true);
+    }
+
+    /** 시연 자동 승인 — 행위자 = 그 부서 팀장(결재자, EMP_VERIFIED=0), 원인 DEMO_SKIP, 쪽지 없음. 누른 사람은 요청 로그(claimTeam)·접근 이력에 남는다. */
+    @Transactional
+    public String applyTeamAuto(TeamPlan plan, Long reqId, SysUser me, BoardUiIds.Ui ui) {
+        Actor actor = Actor.claimed(plan.approver.getEmpNo());
+        if (!actor.isKnown()) {
+            throw coded(400, "APPROVER_NOT_RESOLVED", "결재자를 정할 수 없습니다 — 시스템 관리자에게 상위 결재자 지정을 요청하세요.");
+        }
+        applyTeam(plan.bid, plan.head, plan.kind, plan.add, plan.remove, me.getEmpNo(), actor, actor.getEmpNo(), ui,
+                CAUSE_DEMO_SKIP, reqId, me, false);
+        requireOne(reqs.closePending(reqId, "APPROVED", CAUSE_DEMO_SKIP, Times.nowIso()));
+        return "제안팀 변경 반영(시연 자동 승인)";
+    }
+
+    /** 최종 승인 반영 — decide 가 건을 먼저 잠근 뒤. 상태·결재자·요청자·구성을 checkTeam 으로 다시 확인(어긋나면 409 — 승인째 롤백). */
+    @Transactional
+    public String applyTeamConsent(ApprovalRequest r, SysUser decider, Actor actor, BoardUiIds.Ui ui) {
+        ProposalReq pr = reqs.selectByReq(r.getReqId());
+        if (pr == null || !"PENDING".equals(pr.getStatusCd()) || !isTeamKind(pr.getKindCd())) {
+            throw new ApiException(409, "이미 처리된 요청입니다.");
+        }
+        String bid = pr.getBidCaseId();
+        BidPrep head = items.selectCaseHead(bid);
+        if (head == null || !PrepBoardService.CHECK_STATES.contains(head.getStateCd())) {
+            throw coded(409, "STATE_CHANGED", "이 건은 지금 반영할 수 있는 상태가 아닙니다. 반려하고 다시 요청해 주세요.");
+        }
+        OrgScope.Mode mode = org.mode();
+        if (mode == OrgScope.Mode.BROKEN) {
+            throw coded(409, "ORG_BROKEN", "조직 설정이 올바르지 않아 지금은 반영할 수 없습니다. 시스템 관리자에게 알려 주세요.");
+        }
+        if (!decider.getEmpNo().equals(pr.getApproverEmpNo())) {
+            throw approverChanged();
+        }
+        SysUser requester = users.selectByEmpNo(pr.getRequesterEmpNo());
+        if (requester == null || !ApproverRules.active(requester)) {
+            throw coded(409, "REQUESTER_CHANGED", "요청한 사람이 더는 이 부서 담당·팀장이 아닙니다. 반려해 주세요.");
+        }
+        JsonNode p = readJson(r.getPayload());
+        List<String> add = textList(p.path("add_emp_nos"));
+        List<String> remove = textList(p.path("remove_emp_nos"));
+        String kind = kindOfTeamReq(pr.getKindCd());
+        List<String> all = items.selectActiveEmpsAll(bid);
+        List<String> members = membersOfKind(bid, all, kind);
+        SysUser approver;
+        try {
+            approver = checkTeam(requester, bid, kind, members, all, add, remove, mode != OrgScope.Mode.OFF);
+        } catch (ApiException e) {
+            throw coded(409, "TEAM_CHANGED", "요청 뒤 담당·팀 구성이 바뀌어 반영할 수 없습니다. 반려하고 다시 요청해 주세요.");
+        }
+        if (!approver.getEmpNo().equals(decider.getEmpNo())) {
+            throw approverChanged();
+        }
+        applyTeam(bid, head, kind, add, remove, requester.getEmpNo(), actor, actorEmp(actor, decider.getEmpNo()), ui,
+                CAUSE_APPROVAL, r.getReqId(), requester, true);
+        requireOne(reqs.closePending(r.getReqId(), "APPROVED", CAUSE_APPROVAL, Times.nowIso()));
+        return "제안팀 변경 반영: 추가 " + add.size() + "명, 해제 " + remove.size() + "명";
+    }
+
+    /** 해제 먼저 → 추가 → TASKS 담당 칸 맞추기. 한 트랜잭션(부르는 쪽). */
+    private void applyTeam(String bid, BidPrep head, String kind, List<String> add, List<String> remove, String assignedBy,
+                           Actor actor, String by, BoardUiIds.Ui ui, String cause, Long reqId, SysUser notifier, boolean notify) {
+        String now = Times.nowIso();
+        String inst = head.getInstitutionName() == null ? "" : head.getInstitutionName();
+        for (String e : remove) {
+            if (items.release(bid, e, by, now) != 1) {
+                throw coded(409, "TEAM_CHANGED", "요청 뒤 담당·팀 구성이 바뀌어 반영할 수 없습니다. 반려하고 다시 요청해 주세요.");
+            }
+            log(bid, kind + "_RELEASE", e, actor, by, ui, cause, reqId, now);
+            audit.record(bid, kind + "_RELEASE", "OK", head.getStateCd(), cause, actor, ui);
+            cascadeOnRelease(bid, e, now, actor, by, ui);
+            if (notify && !e.equals(notifier.getEmpNo())) {
+                notes.create(e, PrepService.KIND_START_NOTICE, "[" + inst + "] 건의 " + (ProposalAccess.KIND_DS.equals(kind) ? "디자이너" : "IT")
+                        + " 담당에서 빠졌습니다. 이 건의 제안서 작성 진행은 더 이상 보이지 않습니다.", null, null, null, null, notifier.getName());
+            }
+        }
+        for (String e : add) {
+            activate(bid, e, kind, assignedBy, now, reqId);
+            log(bid, kind + "_ASSIGN", e, actor, by, ui, cause, reqId, now);
+            audit.record(bid, kind + "_ASSIGN", "OK", head.getStateCd(), cause, actor, ui);
+            if (notify) {
+                SysUser t = users.selectByEmpNo(e);
+                if (t != null) {
+                    notifyAssigned(head, notifier, t, kind);
+                }
+            }
+        }
+        taskSync.onTeamChanged(bid, ProposalTeamTaskSync.taskTeamOfKind(kind), remove, add, actor, ui);
+    }
+
+    private List<String> membersOfKind(String bid, List<String> all, String kind) {
+        List<String> out = new ArrayList<String>();
+        for (String e : all) {
+            if (kind.equals(items.selectActiveKind(bid, e))) {
+                out.add(e);
+            }
+        }
+        return out;
+    }
+
+    /** 사번 목록 정규화 — 형식 400, 중복 제거, 10명 상한 400. */
+    private static List<String> empList(List<String> in) {
+        List<String> out = new ArrayList<String>();
+        if (in == null) {
+            return out;
+        }
+        for (String raw : in) {
+            String e = raw == null ? null : raw.trim();
+            if (!MenuPerms.isEmpNo(e)) {
+                throw new ApiException(400, "사번(숫자 7자리) 형식이 아닙니다.");
+            }
+            if (!out.contains(e)) {
+                out.add(e);
+            }
+        }
+        if (out.size() > MAX_ASSIGNEES) {
+            throw coded(400, "TOO_MANY_PROPOSAL_ASSIGNEES", "한 번에 " + MAX_ASSIGNEES + "명까지 지정할 수 있습니다.");
+        }
+        return out;
+    }
+
+    private static JsonNode readJson(String payload) {
+        try {
+            return JSON.readTree(payload == null ? "{}" : payload);
+        } catch (IOException e) {
+            throw new ApiException(409, "이미 처리된 요청입니다.");
+        }
+    }
+
+    private static List<String> textList(JsonNode n) {
+        List<String> out = new ArrayList<String>();
+        for (JsonNode x : n) {
+            out.add(x.asText());
+        }
+        return out;
+    }
+
     // ── 해제(수동) ──────────────────────────────────────────────────────
 
     /**
@@ -576,6 +919,8 @@ public class ProposalAssignService {
         log(bid, kind + "_RELEASE", empNo, actor, by, ui, cause, null, now);
         audit.record(bid, kind + "_RELEASE", "OK", head.getStateCd(), cause, actor, ui);
         cascadeOnRelease(bid, empNo, now, actor, by, ui);
+        taskSync.onTeamChanged(bid, ProposalTeamTaskSync.taskTeamOfKind(kind), Collections.singletonList(empNo),
+                Collections.<String>emptyList(), actor, ui);
         if (!empNo.equals(me.getEmpNo())) {
             String inst = head.getInstitutionName() == null ? "" : head.getInstitutionName();
             String body = ProposalAccess.KIND_DS.equals(kind)
@@ -636,19 +981,32 @@ public class ProposalAssignService {
                     log(bid, kind + "_RELEASE", empNo, actor, by, ui, cause, null, now);
                     audit.record(bid, kind + "_RELEASE", "OK", stateOf(bid), cause, actor, ui);
                     cascadeOnRelease(bid, empNo, now, actor, by, ui);
+                    taskSync.onTeamChanged(bid, ProposalTeamTaskSync.taskTeamOfKind(kind), Collections.singletonList(empNo),
+                            Collections.<String>emptyList(), actor, ui);
                     released++;
                 }
             }
             for (ProposalReq pr : reqs.selectPendingInvolving(bid, empNo)) {   // 연쇄 뒤 다시 읽는다
                 String c = null;
-                boolean assign = !RK_VIEW.equals(pr.getKindCd());
-                if (empNo.equals(pr.getSubjectEmpNo())
-                        && (newRole == null ? true : assign && !ProposalAccess.roleFitsKind(newRole, RK_DS.equals(pr.getKindCd()) ? ProposalAccess.KIND_DS : ProposalAccess.KIND_IT))) {
-                    c = cause;
-                } else if (assign && empNo.equals(pr.getRequesterEmpNo()) && (newRole == null || !isSalesRole(newRole))) {
-                    c = CAUSE_REQUESTER_GONE;
-                } else if (empNo.equals(pr.getApproverEmpNo())) {
-                    c = CAUSE_APPROVER_GONE;
+                if (isTeamKind(pr.getKindCd())) {   // 12-08 제안팀 변경 — 요청자(= SUBJECT)가 떠나거나 자격 역할이 아니게 되면 취소. 대상(payload)은 승인 때 다시 본다
+                    String tk = kindOfTeamReq(pr.getKindCd());
+                    boolean stays = newRole != null && (ProposalAccess.roleFitsKind(newRole, tk)
+                            || (ProposalAccess.KIND_DS.equals(tk) && BidAssignmentService.LEAD_ROLE.equals(newRole.trim())));
+                    if (empNo.equals(pr.getRequesterEmpNo()) && !stays) {
+                        c = CAUSE_REQUESTER_GONE;
+                    } else if (empNo.equals(pr.getApproverEmpNo())) {
+                        c = CAUSE_APPROVER_GONE;
+                    }
+                } else {
+                    boolean assign = !RK_VIEW.equals(pr.getKindCd());
+                    if (empNo.equals(pr.getSubjectEmpNo())
+                            && (newRole == null ? true : assign && !ProposalAccess.roleFitsKind(newRole, RK_DS.equals(pr.getKindCd()) ? ProposalAccess.KIND_DS : ProposalAccess.KIND_IT))) {
+                        c = cause;
+                    } else if (assign && empNo.equals(pr.getRequesterEmpNo()) && (newRole == null || !isSalesRole(newRole))) {
+                        c = CAUSE_REQUESTER_GONE;
+                    } else if (empNo.equals(pr.getApproverEmpNo())) {
+                        c = CAUSE_APPROVER_GONE;
+                    }
                 }
                 if (c != null) {
                     cancelPending(pr, c, now, actor, by, ui);

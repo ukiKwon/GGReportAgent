@@ -32,6 +32,8 @@ public final class ApprovalTypes {
     public static final String PROPOSAL_ASSIGN = "PROPOSAL_ASSIGN";
     /** 제안서 담당자의 구간(1 제안 사전준비·3 협약 및 사후관리) 열람 요청(092) — 결재자 = 그 건 영업팀장. */
     public static final String CASE_VIEW = "CASE_VIEW";
+    /** 제안팀 담당 변경(사용자 12-08) — 전산·디자이너 담당이 1명 이상인 건에서 같은 부서 담당·팀장이 요청, 그 부서 팀장이 결재(팀장이 바뀌는 대상이면 그 위). 지정 결재자 본인만. */
+    public static final String PROPOSAL_TEAM_CHANGE = "PROPOSAL_TEAM_CHANGE";
     /** 제안서 [제출] 영업팀장 확인(사용자 12-07) — 담당 영업 → 같은 팀 영업팀장(영업팀장이 올리거나 담당에 있으면 영업부장) · 대결 불가. 사전준비 유형(isPrep)으로 감사한다. */
     public static final String PREP_LEAD_CHECK = "PREP_LEAD_CHECK";
     /** 확정 취소(팀장 확인 해제, 사용자 12-07) — 승인된 제안서 [제출](PREP_LEAD_CHECK)을 되돌린다. 결재선·대결 불가는 PREP_LEAD_CHECK 와 같다. 기존 unconfirm(제안 확정 취소)과 다른 것. */
@@ -45,12 +47,13 @@ public final class ApprovalTypes {
      * 승인 시 결재자·대상·요청자·건 상태를 다시 확인한다(ProposalAssignService.applyConsent).
      */
     public static final Set<String> CONSENT =
-            Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(PROPOSAL_ASSIGN, CASE_VIEW)));
+            Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(PROPOSAL_ASSIGN, CASE_VIEW, PROPOSAL_TEAM_CHANGE)));
 
     /** 대결 승인을 허용하지 않는 유형 — 결재자 본인만 승인한다(019 담당자 변경). 기존 유형 동작은 그대로다. */
     public static final Set<String> NO_PROXY =
             Collections.unmodifiableSet(new HashSet<String>(
-                    Arrays.asList(ASSIGNEE_CHANGE, BOARD_SUBMIT, BID_OPEN, PREP_APPROVAL, TARGET_CHANGE, PROPOSAL_ASSIGN, CASE_VIEW, PREP_LEAD_CHECK, PREP_LEAD_REOPEN)));
+                    Arrays.asList(ASSIGNEE_CHANGE, BOARD_SUBMIT, BID_OPEN, PREP_APPROVAL, TARGET_CHANGE, PROPOSAL_ASSIGN, CASE_VIEW, PREP_LEAD_CHECK, PREP_LEAD_REOPEN,
+                            PROPOSAL_TEAM_CHANGE)));
 
     /**
      * NO_PROXY 중 좁은 대결만 여는 유형 — 개설 신청뿐: 원 결재자(신청자의 같은 팀 영업팀장)가 대결 지정으로 미리 등록한
@@ -112,7 +115,9 @@ public final class ApprovalTypes {
             new Type(PREP_LEAD_CHECK, "제안서 제출 팀장 확인", true,
                     "담당 영업 → 같은 팀 영업팀장 (영업팀장이 올리거나 담당에 있으면 영업부장) · 대결 불가"),
             new Type(PREP_LEAD_REOPEN, "확정 취소(팀장 확인 해제)", true,
-                    "담당 영업 → 같은 팀 영업팀장 (영업팀장이 올리거나 담당에 있으면 영업부장) · 대결 불가")));
+                    "담당 영업 → 같은 팀 영업팀장 (영업팀장이 올리거나 담당에 있으면 영업부장) · 대결 불가"),
+            new Type(PROPOSAL_TEAM_CHANGE, "제안팀 담당 변경", true,
+                    "같은 부서 담당·팀장 → 그 부서 팀장 (전산팀장·디자이너는 기존 결재자 규칙, 팀장이 바뀌는 대상이면 그 위) · 지정 결재자 본인만 · 대결 불가")));
 
     public static Type find(String key) {
         for (Type t : ALL) {

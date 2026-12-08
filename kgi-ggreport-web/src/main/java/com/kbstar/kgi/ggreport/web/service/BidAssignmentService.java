@@ -80,10 +80,12 @@ public class BidAssignmentService {
     private final OrgScope org;
     private final WatchGate watch;   // 140 C2 — 관심 기관 건 열람 관문(범위 판정보다 먼저)
     private final PrepSubmitLedger submitLedger;   // 12-07 — 담당 해제 시 대기 중인 제출 확인 요청 자동 취소(M5). 매퍼만 쓰는 장부라 순환 없음
+    private final ProposalTeamTaskSync taskSync;   // 12-08 — 담당이 바뀌면 영업 작업(TASKS) 담당 칸을 맞춘다. 매퍼만 쓰는 컴포넌트라 순환 없음
 
     public BidAssignmentService(BidAssignmentMapper mapper, SysUserMapper users, ApprovalRequestMapper requests,
                                 BoardMaterialMapper materials, LegacyFlowSwitch legacy, PrepMapper prepMapper,
-                                OrgScope org, WatchGate watch, PrepSubmitLedger submitLedger) {
+                                OrgScope org, WatchGate watch, PrepSubmitLedger submitLedger, ProposalTeamTaskSync taskSync) {
+        this.taskSync = taskSync;
         this.submitLedger = submitLedger;
         this.watch = watch;
         this.mapper = mapper;
@@ -447,6 +449,7 @@ public class BidAssignmentService {
             mapper.insertLog(bidCaseId, ACTION_ADD, e, null, reason, d, verified, now);
         }
         handoverMaterials(bidCaseId, plan.getRemove(), plan.getAdd(), null, d, verified, now);
+        taskSync.onTeamChanged(bidCaseId, ProposalTeamTaskSync.SALES_TEAM, plan.getRemove(), plan.getAdd(), actor, ui);
         cancelPendingSubmit(bidCaseId, me, actor, ui);
         List<String> remaining = new ArrayList<>();
         for (BidAssigneeView v : mapper.selectActiveAssignees(bidCaseId)) {
@@ -563,6 +566,7 @@ public class BidAssignmentService {
             mapper.insertLog(bid, ACTION_ADD, e, r.getReqId(), reason, d, verified, now);
         }
         handoverMaterials(bid, remove, add, r.getReqId(), d, verified, now);
+        taskSync.onTeamChanged(bid, ProposalTeamTaskSync.SALES_TEAM, remove, add, actor, ui);
         cancelPendingSubmit(bid, decider, actor, ui);
         return "담당자 변경 반영: 추가 " + add.size() + "명, 해제 " + remove.size() + "명";
     }

@@ -13,6 +13,7 @@ import com.kbstar.kgi.ggreport.web.dto.BoardMaterialIn;
 import com.kbstar.kgi.ggreport.web.dto.MenuDefinition;
 import com.kbstar.kgi.ggreport.web.dto.PrepIn;
 import com.kbstar.kgi.ggreport.web.dto.ProposalReqIn;
+import com.kbstar.kgi.ggreport.web.dto.ProposalTeamIn;
 import com.kbstar.kgi.ggreport.web.dto.SysAdminIn;
 import com.kbstar.kgi.ggreport.web.dto.TargetChangeIn;
 import com.kbstar.kgi.ggreport.web.mapper.ApprovalRequestMapper;
@@ -128,6 +129,26 @@ public class ApprovalRequestService {
     @Transactional
     public Map<String, Object> submitAssigneeChange(ApprovalIn.AssigneeChange in, Actor actor) {
         SysUser me = callers.require(actor);
+        AssigneeDraft d = assigneeChangeDraft(in, me, false);
+        notifyStep(d.r, d.s, me);
+        return view(requests.selectById(d.r.getReqId()), me);
+    }
+
+    /** 담당자 변경 요청 행 묶음(쪽지 전). */
+    private static final class AssigneeDraft {
+        final ApprovalRequest r;
+        final ApprovalStep s;
+        final BidAssignmentService.ChangePlan plan;
+
+        AssigneeDraft(ApprovalRequest r, ApprovalStep s, BidAssignmentService.ChangePlan plan) {
+            this.r = r;
+            this.s = s;
+            this.plan = plan;
+        }
+    }
+
+    /** 기존 submitAssigneeChange 몸통 — 검증·결재선은 planChange, 요청·결재선 행 생성, 선점. auto 면 제목 머리에 시연 자동 승인 표시. */
+    private AssigneeDraft assigneeChangeDraft(ApprovalIn.AssigneeChange in, SysUser me, boolean auto) {
         String reason = in.getReason() == null ? "" : in.getReason().trim();
         if (reason.isEmpty() || reason.length() > 200) {
             throw new ApiException(400, "변경 사유를 1~200자로 입력하세요.");
@@ -151,7 +172,8 @@ public class ApprovalRequestService {
         ApprovalRequest r = new ApprovalRequest();
         r.setReqType(ApprovalTypes.ASSIGNEE_CHANGE);
         r.setRequesterEmpNo(me.getEmpNo());
-        r.setTitle(assignments.changeTitle(plan.getBidCaseId()));
+        String title = assignments.changeTitle(plan.getBidCaseId());
+        r.setTitle(auto ? TargetChangeService.AUTO_TITLE_PREFIX + title : title);
         r.setPayload(write(payload));
         r.setStatus("PENDING");
         r.setCurrentStep(1);
@@ -161,8 +183,7 @@ public class ApprovalRequestService {
         s.setReqId(r.getReqId());
         requests.insertStep(s);
         assignments.claimPending(plan, r.getReqId());
-        notifyStep(r, s, me);
-        return view(requests.selectById(r.getReqId()), me);
+        return new AssigneeDraft(r, s, plan);
     }
 
     /**
@@ -317,6 +338,12 @@ public class ApprovalRequestService {
         if (skip) proposals.requireSkipOn();   // 설정만 보는 검사(DB 문장 아님) → 첫 DB 문장은 여전히 아래 잠금
         String state = proposals.lockCase(bidCaseId);
         SysUser me = callers.require(actor);
+        return proposalAssignLocked(bidCaseId, state, in, me, actor, ui, skip);
+    }
+
+    /** 건을 잠근 뒤의 배정 요청 몸통 — submitProposalAssign·submitTeamChange(처음 배정)가 같이 쓴다. */
+    private Map<String, Object> proposalAssignLocked(String bidCaseId, String state, ProposalReqIn in, SysUser me, Actor actor,
+                                                     BoardUiIds.Ui ui, boolean skip) {
         ProposalAssignService.Plan plan = proposals.planAssign(me, bidCaseId, state, in, skip);
         if (plan.isDirect()) {
             proposals.applyDirect(plan, me, actor, ui);
@@ -327,6 +354,102 @@ public class ApprovalRequestService {
             return out;
         }
         return submitConsent(plan, me, actor, ui, skip);
+    }
+
+    /**
+     * 제안팀 담당 변경(사용자 12-08) — 부서 하나씩. SALES = 기존 담당자 변경 결재(ASSIGNEE_CHANGE, 결재선 그대로) + 건너뛰기.
+     * IT·DS = 그 부서 담당이 없으면 처음 배정(기존 PROPOSAL_ASSIGN·개설 팀 권한 그대로), 있으면 같은 부서 담당·팀장 → 그 부서 팀장(PROPOSAL_TEAM_CHANGE).
+     * 건너뛰기 = 기존 시연 스위치·같은 방식(처리자 = 결재자, EMP_VERIFIED=0, 쪽지 없음). ⚠️ IT·DS 첫 DB 문장 = 건 행 잠금.
+     */
+    @Transactional
+    public Map<String, Object> submitTeamChange(String bidCaseId, ProposalTeamIn in, Actor actor, BoardUiIds.Ui ui) {
+        boolean skip = in != null && Boolean.TRUE.equals(in.getSkipApproval());
+        if (skip) proposals.requireSkipOn();
+        String dept = in == null || in.getDeptCd() == null ? "" : in.getDeptCd().trim();
+        Map<String, Object> out;
+        if (ProposalAssignService.DEPT_SALES.equals(dept)) {
+            out = submitSalesTeamChange(bidCaseId, in, actor, ui, skip);
+        } else {
+            String state = proposals.lockCase(bidCaseId);
+            SysUser me = callers.require(actor);
+            ProposalAssignService.TeamPlan plan = proposals.planTeamChange(me, bidCaseId, state, in, skip);
+            if (plan.isInitial()) {
+                ProposalReqIn one = new ProposalReqIn();
+                one.setEmpNo(plan.getAdd().get(0));
+                one.setReason(in.getReason());
+                one.setSkipApproval(skip);
+                out = proposalAssignLocked(bidCaseId, state, one, me, actor, ui, skip);
+            } else if (plan.isDirect()) {
+                proposals.applyTeamDirect(plan, me, actor, ui);
+                out = new LinkedHashMap<>();
+                out.put("mode", "DIRECT");
+                out.put("bid_case_id", bidCaseId);
+                out.put("req_id", null);
+            } else {
+                out = submitTeamConsent(plan, me, actor, ui, skip);
+            }
+        }
+        out.put("dept_cd", dept);
+        return out;
+    }
+
+    private Map<String, Object> submitSalesTeamChange(String bidCaseId, ProposalTeamIn in, Actor actor, BoardUiIds.Ui ui, boolean skip) {
+        SysUser me = callers.require(actor);
+        ApprovalIn.AssigneeChange a = new ApprovalIn.AssigneeChange();
+        a.setBidCaseId(bidCaseId);
+        a.setAddEmpNos(in.getAddEmpNos());
+        a.setRemoveEmpNos(in.getRemoveEmpNos());
+        a.setReason(in.getReason());
+        AssigneeDraft d = assigneeChangeDraft(a, me, skip);
+        Map<String, Object> out = new LinkedHashMap<>();
+        if (skip) {
+            // 12-07 규칙 그대로 — 처리자(ACTED_BY)·반영 행위자 = planChange 가 정한 결재자(영업팀장 / 팀장 관련이면 영업부장), EMP_VERIFIED=0, 쪽지 없음
+            SysUser approver = d.plan.getApprover();
+            String now = Times.nowIso();
+            requireOne(requests.updateStep(d.s.getStepId(), "APPROVED", approver.getEmpNo(), 0, TargetChangeService.AUTO_COMMENT, now));
+            String note = assignments.applyChange(requests.selectById(d.r.getReqId()), approver, Actor.claimed(approver.getEmpNo()), ui);
+            requireOne(requests.updateRequest(d.r.getReqId(), "APPROVED", 1, TargetChangeService.AUTO_LABEL + " — " + note, now));
+            out.put("mode", "AUTO");
+        } else {
+            notifyStep(d.r, d.s, me);
+            out.put("mode", "APPROVAL");
+        }
+        out.put("bid_case_id", bidCaseId);
+        out.put("req_id", d.r.getReqId());
+        out.put("request", view(requests.selectById(d.r.getReqId()), me));
+        return out;
+    }
+
+    /** 제안팀 변경 결재 한 건 — submitConsent 와 같은 틀(요청·결재선 행 + 요청 상태 행, skip 이면 같은 트랜잭션에서 승인). */
+    private Map<String, Object> submitTeamConsent(ProposalAssignService.TeamPlan plan, SysUser me, Actor actor, BoardUiIds.Ui ui, boolean skip) {
+        ApprovalRequest r = new ApprovalRequest();
+        r.setReqType(ApprovalTypes.PROPOSAL_TEAM_CHANGE);
+        r.setRequesterEmpNo(me.getEmpNo());
+        r.setTitle(plan.getTitle());
+        r.setPayload(write(plan.getPayload()));
+        r.setStatus("PENDING");
+        r.setCurrentStep(1);
+        r.setCreatedAt(Times.nowIso());
+        requests.insert(r);
+        ApprovalStep s = step(1, "LINE", plan.getApprover().getEmpNo());
+        s.setReqId(r.getReqId());
+        requests.insertStep(s);
+        proposals.claimTeam(plan, r.getReqId(), me, actor, ui, r.getCreatedAt());
+        Map<String, Object> out = new LinkedHashMap<>();
+        if (skip) {
+            String now = Times.nowIso();
+            requireOne(requests.updateStep(s.getStepId(), "APPROVED", plan.getApprover().getEmpNo(), 0, TargetChangeService.AUTO_COMMENT, now));
+            String note = proposals.applyTeamAuto(plan, r.getReqId(), me, ui);
+            requireOne(requests.updateRequest(r.getReqId(), "APPROVED", 1, note, now));
+            out.put("mode", "AUTO");
+        } else {
+            notifyStep(r, s, me);
+            out.put("mode", "APPROVAL");
+        }
+        out.put("bid_case_id", plan.getBidCaseId());
+        out.put("req_id", r.getReqId());
+        out.put("request", view(requests.selectById(r.getReqId()), me));
+        return out;
     }
 
     /**
@@ -1057,6 +1180,9 @@ public class ApprovalRequestService {
         if (ApprovalTypes.TARGET_CHANGE.equals(r.getReqType())) {
             return targetChanges.apply(r, decider, actor, prepUi);   // 반영 행 화면·버튼 = 결재 화면(PrepUiIds), 수정자 = 결재자
         }
+        if (ApprovalTypes.PROPOSAL_TEAM_CHANGE.equals(r.getReqType())) {
+            return proposals.applyTeamConsent(r, decider, actor, prepUi);   // 12-08 — 구성·결재자 재확인 뒤 해제·추가·TASKS 맞추기(어긋나면 409 로 승인째 롤백)
+        }
         if (ApprovalTypes.CONSENT.contains(r.getReqType())) {
             return proposals.applyConsent(r, decider, actor, prepUi);   // 092 — 상태·결재자·대상·요청자·상한 재확인 후 배정 반영 / 열람 허가(어긋나면 409 로 승인째 롤백)
         }
@@ -1216,8 +1342,8 @@ public class ApprovalRequestService {
         m.put("decided_at", r.getDecidedAt());
         m.put("result_note", r.getResultNote());
         m.put("payload", read(r.getPayload()));
-        if (ApprovalTypes.ASSIGNEE_CHANGE.equals(r.getReqType())) {
-            m.put("people", peopleOf(read(r.getPayload())));   // 카드가 사번 대신 이름·직위를 보이게(이 유형만)
+        if (ApprovalTypes.ASSIGNEE_CHANGE.equals(r.getReqType()) || ApprovalTypes.PROPOSAL_TEAM_CHANGE.equals(r.getReqType())) {
+            m.put("people", peopleOf(read(r.getPayload())));   // 카드가 사번 대신 이름·직위를 보이게(담당 변경 두 유형만)
         } else if (ApprovalTypes.BID_OPEN.equals(r.getReqType())) {
             m.put("nominees", prep.nomineesOf(r.getPayload()));   // 개설 신청 카드: 지명자 이름·직위(의견은 payload.comment)
         }
