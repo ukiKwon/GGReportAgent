@@ -741,21 +741,41 @@ public class PrepBoardServiceTest {
     }
 
     @Test
-    public void S2_F3_제출_칸_상태는_내부_마감_기준이다() {
-        Map<String, PrepDocCount> docs = Collections.<String, PrepDocCount>emptyMap();
-        Map<String, Integer> cnt = Collections.<String, Integer>emptyMap();
-        Map<String, PrepBoardCheck> none = Collections.<String, PrepBoardCheck>emptyMap();
+    public void S2_F3_제출_칸_상태는_기관_제출_마감_기준이고_세_칸은_내부_마감_기준이다() {
         Map<String, PrepBoardCheck> inProg = new HashMap<String, PrepBoardCheck>();
         inProg.put(PrepSubmitLedger.COL, check(PrepSubmitLedger.COL, "NONE", null));
-        // 결재 중(PENDING) + 내부 마감 어제 → OVERDUE (기관 마감은 2026-12-01 로 지났어도 기준 아님)
-        Map<String, Object> over = ppFull("WRITING", inProg, true, docs, cnt, planOf(planRow("PROPOSAL", "2026-12-07", 0)), true);
+        // 결재 중(PENDING) + 기관 마감 어제, 내부 마감은 한참 뒤 → 제출 칸만 OVERDUE
+        Map<String, Object> over = ppNotice(inProg, true, "2026-12-07", "2026-12-30");
         assertEquals("PENDING", sub(over, "submit").get("status"));
         assertEquals("OVERDUE", sub(over, "submit").get("state"));
-        assertEquals("2026-12-01", sub(over, "submit").get("due_notice"));   // 정보로는 계속 싣는다
-        // 내부 마감 3일 뒤 → DUE_SOON
-        assertEquals("DUE_SOON", sub(ppFull("WRITING", inProg, true, docs, cnt, planOf(planRow("PROPOSAL", "2026-12-11", 0)), true), "submit").get("state"));
-        // 미제출 + 내부 마감 없음 → PROGRESS (기관 마감이 지났어도 칠하지 않음)
-        assertEquals("PROGRESS", sub(ppFull("WRITING", none, false, docs, cnt, Collections.<String, PrepPlanDate>emptyMap(), true), "submit").get("state"));
+        assertEquals("2026-12-07", sub(over, "submit").get("due_notice"));
+        assertEquals("PROGRESS", sub(over, "proposal").get("state"));
+        // 기관 마감 3일 뒤 → DUE_SOON, 4일 뒤 → PROGRESS(내부 마감이 지났어도)
+        assertEquals("DUE_SOON", sub(ppNotice(inProg, true, "2026-12-11", "2026-12-30"), "submit").get("state"));
+        Map<String, Object> later = ppNotice(inProg, true, "2026-12-12", "2026-12-07");
+        assertEquals("PROGRESS", sub(later, "submit").get("state"));
+        assertEquals("OVERDUE", sub(later, "proposal").get("state"));
+        assertEquals("OVERDUE", sub(later, "docs").get("state"));
+        assertEquals("OVERDUE", sub(later, "appr").get("state"));
+    }
+
+    @Test
+    public void S2_F5_기관_마감이_없으면_제출_칸은_PROGRESS이고_시각이_붙으면_날짜로_비교한다() {
+        Map<String, PrepBoardCheck> none = Collections.<String, PrepBoardCheck>emptyMap();
+        Map<String, Object> noNotice = ppNotice(none, false, null, "2026-12-07");   // 주금고가 아닌 건 등
+        assertEquals("PROGRESS", sub(noNotice, "submit").get("state"));
+        assertNull(sub(noNotice, "submit").get("due_notice"));
+        assertEquals("OVERDUE", sub(noNotice, "proposal").get("state"));
+        // 오늘 마감(시각 포함)은 지남이 아니라 임박
+        assertEquals("DUE_SOON", sub(ppNotice(none, false, TODAY + "T00:00:00+09:00", null), "submit").get("state"));
+        assertEquals("OVERDUE", sub(ppNotice(none, false, "2026-12-07 18:00", null), "submit").get("state"));
+    }
+
+    private static Map<String, Object> ppNotice(Map<String, PrepBoardCheck> ck, boolean pending, String dueNotice, String dueInternal) {
+        return PrepBoardService.proposalPrep(prepOf("WRITING"), ck, pending, false, dueNotice, false,
+                Collections.<String, PrepDocCount>emptyMap(), Collections.<String, Integer>emptyMap(),
+                dueInternal == null ? Collections.<String, PrepPlanDate>emptyMap() : planOf(planRow("PROPOSAL", dueInternal, 0)),
+                Collections.<String, EventSched>emptyMap(), true, true, TODAY, 3, null, null);
     }
 
     @Test

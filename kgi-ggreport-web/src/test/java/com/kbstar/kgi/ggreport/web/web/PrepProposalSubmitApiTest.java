@@ -605,6 +605,22 @@ public class PrepProposalSubmitApiTest {
     }
 
     @Test
+    public void S2_A6_제출_칸은_공고_제출_마감으로_판정하고_세_칸은_내부_마감_그대로다() throws Exception {
+        writingOnly();
+        jdbc.update("INSERT INTO BID_PREP_PLAN (BID_CASE_ID, STEP_CD, REV_NO, KIND_CD, PLAN_DATE, PREV_PLAN_DATE, ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED,"
+                        + " SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT, DATE_TBD_YN) VALUES (?,?,?,?,?,NULL,?,?,0,?,?,0,?,0)",
+                bid, "PROPOSAL", 1, "TARGET", day(-1), SALES, "김영업", "prep_detail", "plan_set", "2026-12-05T00:00:00+09:00");
+        jdbc.update("INSERT INTO EXT_CHECK (CHECK_KEY, INSTITUTION_ID, BATCH_ID, CHECK_ID, CHECKED_AT, SOURCE_KIND, SOURCE_SLUG, STATUS_CD,"
+                        + " DEADLINE_AT, IMPORTED_AT) VALUES (?, ?, '2026-12-08_0700_test148', 'c-148-1', ?, 'notice', 'eminwon', 'found', ?, ?)",
+                String.format("s148%028d", 1), INST, "2099-01-01T07:00:00+09:00", day(2), "2099-01-01T07:00:00+09:00");
+        flushCache();
+        JsonNode pp = boardRow(SALES).path("proposal_prep");
+        assertEquals(day(2), pp.path("submit").path("due_notice").asText());
+        assertEquals("DUE_SOON", pp.path("submit").path("state").asText());
+        assertThreeStates(pp, "OVERDUE");
+    }
+
+    @Test
     public void S2_A9_영업부서가_아니면_목록이_403이고_새_키가_새지_않는다() throws Exception {
         MvcResult r = mockMvc.perform(get("/prep-board?scope=mine").header("X-Emp-No", IT)).andReturn();
         assertEquals(403, status(r));

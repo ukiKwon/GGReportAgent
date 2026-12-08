@@ -679,7 +679,7 @@ public class PrepBoardService {
         out.put("appr", appr);
         PrepBoardCheck sd = submitted ? ck.get(PrepSubmitLedger.DATE_COL) : null;
         Map<String, Object> sub = new LinkedHashMap<String, Object>();
-        sub.put("state", cellState(submitted, active, due, today, soonDays));   // 내부 마감(세 칸과 같은 값) 기준 — 내부 관문이라 일관(팀 결정). 기관 마감은 due_notice 로 정보만
+        sub.put("state", cellState(submitted, active, isoDay(dueNotice), today, soonDays));   // 제출 칸만 기관 공식 제출 마감 기준(사용자 12-08), 없으면 임박·지남 없음. 세 칸은 내부 마감
         sub.put("status", PrepSubmitService.cellStatus(st, submitted && reopenPending));
         sub.put("reopen_pending", submitted && reopenPending);
         sub.put("approved_on", submitted ? sc.getMarkDate() : null);
