@@ -363,8 +363,8 @@
         (!m.rows.length && !m.failed ? tbl.noteHtml('잡힌 일정이 없습니다.') : '') +
         (m.span ? '<p class="rnote">행사는 ' + esc(m.span.from + ' ~ ' + m.span.to) + ' 사이만 보입니다. 날짜가 아직 없는 행사는 \'확인 필요\'로 보입니다.</p>' : '') +
         (!m.hasCase ? '<p class="rnote">단계·진행·제출 마감은 \'기관별 일정\'에서 볼 수 있습니다.</p>' : '');
-    return '<div class="dlg dlg--wide eh-det" role="dialog" aria-modal="true" aria-labelledby="eh-sum-t"><header class="dlg-bar"><h2 class="dlg-t" id="eh-sum-t" tabindex="-1">' + E(m.name) + ' 요약</h2><span class="eh-ro">보기만</span></header>' +
-      '<div class="dlg-body">' + dl + tableH + '<p class="rnote">보기만 할 수 있습니다. 고칠 내용은 담당 영업에게 알려 주세요.</p></div>' +
+    return '<div class="dlg dlg--wide eh-det" role="dialog" aria-modal="true" aria-labelledby="eh-sum-t"><header class="dlg-bar"><h2 class="dlg-t" id="eh-sum-t" tabindex="-1">' + E(m.name) + ' 요약</h2></header>' +
+      '<div class="dlg-body">' + dl + tableH + '<p class="rnote">고칠 내용은 담당 영업에게 알려 주세요.</p></div>' +
       '<footer class="dlg-foot"><button type="button" data-eh-close>닫기</button></footer></div>';
   };
   eh.summaryOverlayHtml = function (m) { return '<div id="eh-sum" class="modal-overlay" style="display:none;">' + eh.summaryInnerHtml(m) + '</div>'; };
@@ -372,21 +372,21 @@
   eh.popupHtml = function (p) {
     const sp = eh.popupSpan(p.today);
     return '<div id="eh-pop" class="modal-overlay" style="display:none;"><div class="dlg dlg--wide" role="dialog" aria-modal="true" aria-labelledby="eh-pop-t">' +
-      '<header class="dlg-bar"><h2 class="dlg-t" id="eh-pop-t" tabindex="-1">이번 주와 다음 주 일정</h2><span class="eh-ro">보기만</span><span class="eh-note">' + esc(sp.from.slice(5) + ' ~ ' + sp.to.slice(5)) + '</span></header>' +
+      '<header class="dlg-bar"><h2 class="dlg-t" id="eh-pop-t" tabindex="-1">이번 주와 다음 주 일정</h2><span class="eh-note">' + esc(sp.from.slice(5) + ' ~ ' + sp.to.slice(5)) + '</span></header>' +
       '<div class="dlg-body">' + eh.gridHtml(eh.gridWeeks(sp.from, 2), p.items, p.today, { interactive: false, short: true, labelledby: 'eh-pop-t' }) + '</div>' +
       '<footer class="dlg-foot"><span class="eh-fn">2주 일정 ' + p.items.length + '건</span><button type="button" id="eh-pop-cal">일정표 보기</button><button type="button" id="eh-pop-skip">오늘 그만 보기</button><button type="button" id="eh-pop-close">닫기</button></footer></div></div>';
   };
 
   // ── DOM ─────────────────────────────────────────────────────────────
   const SK_CASES =
-    '<div class="db-head eh-head"><h2 id="eh-title" tabindex="-1">기관별 일정</h2><span class="eh-ro">보기만</span><span id="eh-meta" class="db-why"></span>' +
+    '<div class="db-head eh-head"><h2 id="eh-title" tabindex="-1">기관별 일정</h2><span id="eh-meta" class="db-why"></span>' +
     '<span class="eh-acts"><button type="button" id="eh-sw">행사별 일정 확인</button></span></div>' +
-    '<p class="db-why eh-range" id="eh-range"></p><p class="db-why">소속·관리 부서 기관이 어디까지 왔는지 봅니다.</p>' +
+    '<p class="db-why eh-range" id="eh-range"></p>' +
     '<div id="eh-live" class="sr-only" role="status" aria-live="polite"></div><div id="eh-body" aria-busy="false"></div>';
   const SK_EVENTS =
-    '<div class="db-head eh-head"><h2 id="eh-title" tabindex="-1">행사별 일정</h2><span class="eh-ro">보기만</span><span id="eh-meta" class="db-why"></span>' +
+    '<div class="db-head eh-head"><h2 id="eh-title" tabindex="-1">행사별 일정</h2><span id="eh-meta" class="db-why"></span>' +
     '<span class="eh-acts"><button type="button" id="eh-sw">기관별 일정 확인</button></span></div>' +
-    '<p class="db-why eh-range" id="eh-range"></p><p class="db-why">내가 참석할 행사의 날짜·시간·장소를 봅니다.</p>' +
+    '<p class="db-why eh-range" id="eh-range"></p>' +
     '<div id="eh-live" class="sr-only" role="status" aria-live="polite"></div><div id="eh-body" aria-busy="false"></div>';
 
   let S = null, G = null, host = null, kind = null, ac = null, seq = 0, SUM = null, POP = null, pendingEntry = '';

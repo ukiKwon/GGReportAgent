@@ -540,7 +540,7 @@
     if (vw.lock_reason === 'STATE') {
       return view.state_cd === 'APPROVAL_PENDING' ? { cls: 'wait', text: '승인 중이라 잠김', icon: '' } : { cls: 'fixed', text: '승인 뒤 고정', icon: 'lock' };
     }
-    return { cls: 'src', text: '보기만', icon: '' };
+    return null;
   };
   // → { mode, docx:'confirmed'|'draft'|null, confirm, unconfirm, saveCancel, closeHead, closeFoot }
   isn.headModel = function (view, dirty, o) {
@@ -576,7 +576,7 @@
         out.push({ id: 'fixed', pre: '확정하지 않은 채 사전준비가 승인되어 마지막 저장 판(v' + cur + ')으로 고정되었습니다.', keys: [], post: '', btn: null });
       }
     } else if (vw.lock_reason == null && vw.can_edit !== true) {
-      out.push({ id: 'readonly', pre: '이 건의 영업 담당자만 고칠 수 있습니다. 보기만 합니다.', keys: [], post: '', btn: null });
+      out.push({ id: 'readonly', pre: '이 건의 영업 담당자만 고칠 수 있습니다.', keys: [], post: '', btn: null });
     }
     return out;
   };
@@ -826,7 +826,7 @@
     if (!v || S.loading || S.loadErr) { el.hidden = true; return; }
     el.hidden = false;
     const c = isn.chipOf(v);
-    el.appendChild(chip(c.cls, c.text, c.icon));
+    if (c) el.appendChild(chip(c.cls, c.text, c.icon));
     const cur = Number(v.cur_ver) || 0;
     if (cur > 0) {
       const kids = [num('v' + cur), '판 · ' + (t(v.saved_by_name) ? t(v.saved_by_name) + ' ' : '') + '저장 ', num(isn.kst(v.saved_at))];

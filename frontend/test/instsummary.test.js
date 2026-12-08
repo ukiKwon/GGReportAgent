@@ -274,7 +274,7 @@ test('chipOf: 규격 6-4 칩 표', function () {
   assert.deepStrictEqual(isn.chipOf(viewOf({ confirmed: { ver: 3 }, viewer: { can_edit: false, lock_reason: 'CONFIRMED' } })), { cls: 'done', text: '확정됨', icon: 'check' });
   assert.strictEqual(isn.chipOf(viewOf({ state_cd: 'APPROVAL_PENDING', viewer: { can_edit: false, lock_reason: 'STATE' } })).text, '승인 중이라 잠김');
   assert.deepStrictEqual(isn.chipOf(viewOf({ state_cd: 'WRITABLE', viewer: { can_edit: false, lock_reason: 'STATE' } })), { cls: 'fixed', text: '승인 뒤 고정', icon: 'lock' });
-  assert.strictEqual(isn.chipOf(viewOf({ viewer: { can_edit: false, lock_reason: null } })).text, '보기만');
+  assert.strictEqual(isn.chipOf(viewOf({ viewer: { can_edit: false, lock_reason: null } })), null);
 });
 test('warnLines: 작성 중 낡은 칸·확정 뒤 바뀐 칸·잠김·보기만', function () {
   const stale = isn.warnLines(viewOf({ stale_keys: ['head_name'] }));

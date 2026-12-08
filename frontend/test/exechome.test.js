@@ -193,7 +193,7 @@ test('행사표 마크업: 미기입 꼬리표·참석 –·날짜 미정·취�
   assert.ok(bad.indexOf('<img') < 0 && bad.indexOf('<script') < 0 && bad.indexOf('<b>9') < 0);
 });
 
-test('달력·팝업 마크업: 보기만, 팝업은 누를 곳 없는 칸, 이스케이프', function () {
+test('달력·팝업 마크업: 팝업은 누를 곳 없는 칸, 이스케이프', function () {
   const items = eh.calendarItems(CASES, EVENTS, TODAY);
   const cal = eh.gridHtml(eh.monthWeeks(2026, 11).weeks, items, TODAY, { month: 11, interactive: true, labelledby: 'x' });
   assert.ok(cal.indexOf('aria-current="date"') > 0 && cal.indexOf('data-eh-case="B2"') > 0);
@@ -210,6 +210,7 @@ test('달력·팝업 마크업: 보기만, 팝업은 누를 곳 없는 칸, 이�
   const p = eh.popupHtml({ today: TODAY, items: eh.popupItems(CASES, EVENTS, TODAY) });
   assert.ok(p.indexOf('이번 주와 다음 주 일정') > 0 && p.indexOf('오늘 그만 보기') > 0 && p.indexOf('id="eh-pop-cal"') > 0);
   assert.ok(p.indexOf('data-eh-case') < 0, '팝업의 일정 칸은 단추가 아니다');
+  assert.ok(p.indexOf('보기만') < 0, '제목 옆 꼬리표 없음');
   assert.strictEqual(eh.popupItems(CASES, EVENTS, TODAY).length, 3);   // 12-06~12-19: E1(12-08)·E2(12-10)·B1 마감(12-08). B2 마감 12-23·E3 12-03 은 밖
 });
 
