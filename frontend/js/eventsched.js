@@ -1,6 +1,6 @@
 (function (root) {
   'use strict';
-  // 행사 일정 관리(NEXT 151 ②, 2026-12-07): 영업팀원·영업팀장·영업부장은 행사의 날짜·시각·장소·참석·메모를 고치고, 대표·본부장은 보기만 한다.
+  // 행사별 일정(NEXT 151 ②, 12-08 통합): 영업팀원·영업팀장·영업부장은 행사의 날짜·시각·장소·참석·메모를 고치고, 대표·본부장은 자기 참석 칸만 고친다(PUT …/my-attend, attend_save).
   // 서버: GET /event-schedules(목록, 화면 event_sched · 버튼 tab_open|refresh) · PUT /bidcases/{건}/events/{행사}(한 건 통째 저장, 버튼 edit_save, base_rev 필수).
   //   ExecHomeUiIds 허용 목록과 1:1(시험이 서버 소스와 대조). 오류 본문은 {detail:{code,message}} — 400 BAD_* 칸 옆 표시, 409 STALE_EVENT 등 다시 불러오기, 403·404 고정 안내(이사회 담당 아님 403 은 팝업 유지).
   // 규칙: docs/화면규칙/행사 일정 관리.md 사용자 결정 12-07 — '고치기' 열 없음(행 더블클릭·Enter로 수정 팝업), 쪽지 UI 없음, 수정일자는 날짜만.
@@ -13,18 +13,29 @@
   const esc = logic.esc;
   const es = {};
 
-  // nav.js 의 EVENT_MANAGE_ID 와 같아야 한다(시험이 대조).
-  es.ID = 'soon:행사 일정 관리';
+  // nav.js 의 EXEC_EVENTS_ID 와 같아야 한다(시험이 대조). 12-08: '행사 일정 관리'를 '행사별 일정' 하나로 합쳤다.
+  es.ID = 'soon:행사표';
   es.SCREEN = 'event_sched';
-  es.BTN = { tab: 'tab_open', refresh: 'refresh', save: 'edit_save' };
+  es.BTN = { tab: 'tab_open', refresh: 'refresh', save: 'edit_save', attend: 'attend_save' };
   es.DENIED_MSG = '이 화면은 영업팀·영업팀장·영업부장·대표·본부장만 볼 수 있습니다.';
   es.STALE_MSG = '일정을 저장하지 못했습니다. 다른 사람이 먼저 이 행사를 고쳤습니다. 새로 불러온 목록에서 다시 고치세요.';
-  es.ATTEND_LABEL = { UNSET: '—', ATTEND: '참석', ABSENT: '불참' };
-  // 고칠 수 없는 행을 열었을 때: 임원은 화면 전체가 보기만, 영업 쪽은 이 건의 담당이 아닌 경우(담당 이름은 noEditReason 이 끼운다).
-  es.NOEDIT_EXEC_MSG = '이 화면은 보기만 합니다. 날짜·시각·장소·참석은 담당 영업·영업팀장·영업부장이 고칩니다.';
-  es.NOEDIT_MSG = '이 행사는 고칠 수 없습니다. 이 건의 담당이 아닙니다.';
-  es.INTRO_EXEC = '행사의 날짜·시각·장소·참석을 봅니다. 고치는 것은 담당 영업·영업팀장·영업부장입니다.';
-  es.INTRO_EDIT = '행사의 날짜·시각·장소·참석·메모를 고칩니다.';
+  es.ATTEND_LABEL = { UNSET: '-', ATTEND: '참석', ABSENT: '불참', PENDING: '대기' };
+  es.ATTEND_CHOICES = ['ATTEND', 'ABSENT', 'PENDING'];   // 고를 수 있는 값. 미선택(UNSET)은 선택지가 아니다(12-08)
+  es.OWN_LABEL = { CEO: '대표', EXEC_HEAD: '본부장' };
+  es.OWN_STALE_MSG = '참석을 저장하지 못했습니다. 그 사이 이 행사가 바뀌었습니다. 새로 불러온 목록에서 다시 골라 주세요.';
+  es.OWN_FAIL_MSG = '참석을 저장하지 못했습니다. 서버에 연결되지 않았습니다. 잠시 뒤 [저장]을 다시 누르세요.';
+  es.MAX_RANGE_DAYS = 366;
+  // 조회 기간 검사(서버 BAD_RANGE 와 같은 규칙). 문제 없으면 ''.
+  es.rangeError = function (from, to) {
+    if (!ymd(from) || !ymd(to)) return '시작일과 종료일을 고르세요.';
+    if (from > to) return '시작일이 종료일보다 늦습니다.';
+    if (eh.diffDays(to, from) > es.MAX_RANGE_DAYS) return '조회 기간은 366일 이내로 골라 주세요.';
+    return '';
+  };
+  es.listUrl = function (range) { return range ? '/event-schedules?from=' + encodeURIComponent(range.from) + '&to=' + encodeURIComponent(range.to) : '/event-schedules'; };
+  es.attendCode = function (v) { return es.ATTEND_CHOICES.indexOf(v) >= 0 ? v : 'UNSET'; };
+  // 표에 보일 줄. mine = '참석 행사만 보기'(my_attend === 'ATTEND' 인 줄만, 규칙은 eh.filterEvents).
+  es.filterRows = function (v, rows, today) { return eh.filterEvents(rows, { kind: v.kind, mine: !!v.mine, pastEx: !!v.pastEx }, today); };
   // 예정 날짜 칸의 오류·저장 안내(design-reviewer 12-07 규격 5·6절)
   es.DATE_REQ_MSG = '예정 날짜를 연·월·일까지 모두 적어 주세요. 날짜를 지우려면 기관 상세에서 하세요.';
   es.BAD_DATE_MSG = '예정 날짜를 확인해 주세요. 1년 전부터 3년 뒤까지 적을 수 있습니다.';
@@ -32,7 +43,6 @@
   es.STALE_PLAN_MSG = '일정을 저장하지 못했습니다. 그 사이 다른 사람이 이 행사의 예정 날짜를 바꿨습니다. 새로 불러온 목록에서 날짜를 확인한 뒤 다시 고치세요.';
   es.FIRST_DATE_MSG = '일정을 저장하지 못했습니다. 이 행사는 아직 예정 날짜가 없습니다. 날짜는 기관 상세에서 먼저 정하세요.';
   es.TBD_EVENTS = ['FIN_COMMITTEE', 'BIZ_COMMITTEE', 'BOARD'];   // '미정'을 고를 수 있는 행사(서버 isStageStep)
-  es.RO_HINT = '보기만';
   es.DEPT_HINT = '부장 참석을 고르면 부서를 고를 수 있습니다';
   es.SAVE_FAIL_MSG = '일정을 저장하지 못했습니다. 서버에 연결되지 않았습니다. 잠시 뒤 [저장]을 다시 누르세요.';
   es.UNAUTH_MSG = '일정을 저장하지 못했습니다. 로그인이 끝났습니다. 다시 로그인한 뒤 고치세요.';
@@ -66,17 +76,11 @@
     return { text: es.attendText(code), full: '' };
   };
   es.isEditable = function (row) { return !!row && row.in_scope !== false && row.can_edit === true; };
-  // exec 가 참이면(대표·본부장) 화면 전체가 보기만이라는 글, 아니면 이 건 담당 영업 이름을 끼운 글.
-  es.noEditReason = function (row, exec) {
-    if (exec) return es.NOEDIT_EXEC_MSG;
+  // 영업 계정이 담당 밖 줄을 열려 할 때: 누가 고치는지 알린다(이 건 담당 영업 이름을 끼운다).
+  es.noEditReason = function (row) {
     const names = Array.isArray(row && row.assignee_names) ? row.assignee_names.map(str).filter(Boolean) : [];
-    return es.NOEDIT_MSG + ' 담당 영업' + (names.length ? '(' + names[0] + ')' : '') + '에게 고쳐 달라고 하세요.';
+    return '이 행사는 담당 영업' + (names.length ? '(' + names[0] + ')' : '') + '·그 팀 영업팀장·영업부장이 고칩니다.';
   };
-  // 임원이고 목록에 고칠 수 있는 줄이 하나도 없으면 '보기만' 화면.
-  es.isReadOnly = function (data, exec) {
-    return !!exec && !((data && data.rows) || []).some(function (r) { return r && r.can_edit === true; });
-  };
-  es.introText = function (readOnly) { return readOnly ? es.INTRO_EXEC : es.INTRO_EDIT; };
   es.isExecCtx = function (ctx) { return !!ctx && String(ctx.role || '').trim() === '임원' && !ctx.master; };
   es.rowKey = function (row) { return str(row && row.bid_case_id) + '|' + str(row && row.event_cd); };
   es.findRow = function (data, bid, ev) {
@@ -101,7 +105,7 @@
     if (time && !TIME_RE.test(time)) errors.time = es.TIME_MSG;
     if (/[\r\n\u0000-\u001f]/.test(place) || Array.from(place).length > 100) errors.place = '장소는 줄바꿈 없이 100자 이내로 적어 주세요.';
     if (Array.from(memo).length > 500) errors.memo = '메모는 500자 이내로 적어 주세요.';
-    const ok = function (v) { return v === 'ATTEND' || v === 'ABSENT' ? v : 'UNSET'; };
+    const ok = es.attendCode;
     const dept = ok(f.dept);
     const depts = dept === 'ATTEND' ? (Array.isArray(f.depts) ? f.depts.map(str).filter(Boolean) : []) : [];
     if (dept === 'ATTEND' && !depts.length) errors.dept = '부장 참석이면 부서를 하나 이상 골라 주세요.';
@@ -167,69 +171,90 @@
   };
 
   // ── 순수: 마크업 ───────────────────────────────────────────────────
+  const PEN = '<svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M8.2 1.6l2.2 2.2-6.3 6.3-2.7.5.5-2.7z M7 2.8l2.2 2.2"/></svg>';
+  const NOPICK = '<span class="eh-no" aria-label="고르지 않음">-</span>';
+  function attendCls(code) { return code === 'ABSENT' ? 'eh-abs' : code === 'PENDING' ? 'eh-wait' : 'eh-yes'; }
   function attendHtml(code) {
-    const t = es.attendText(code);
-    return t === DASH ? '<span class="eh-no" aria-label="설정 안 함">' + DASH + '</span>' : '<span class="' + (code === 'ABSENT' ? 'eh-abs' : 'eh-yes') + '">' + E(t) + '</span>';
+    return es.attendCode(code) === 'UNSET' ? NOPICK : '<span class="' + attendCls(code) + '">' + E(es.attendText(code)) + '</span>';
   }
   function deptHtml(row) {
-    const c = es.deptCell(row);
-    if (c.text === DASH) return '<span class="eh-no" aria-label="설정 안 함">' + DASH + '</span>';
-    return '<span class="' + (str(row && row.attend_dept_head) === 'ABSENT' ? 'eh-abs' : 'eh-yes') + '"' + (c.full ? ' title="' + E(c.full) + '" aria-label="참석 부서 ' + E(c.full) + '"' : '') + '>' + E(c.text) + '</span>';
+    const c = es.deptCell(row), code = str(row && row.attend_dept_head);
+    if (es.attendCode(code) === 'UNSET') return NOPICK;
+    return '<span class="' + attendCls(code) + '"' + (c.full ? ' title="' + E(c.full) + '" aria-label="참석 부서 ' + E(c.full) + '"' : '') + '>' + E(c.text) + '</span>';
   }
-  function rowHtml(e, today) {
-    const bid = str(e.bid_case_id), ev = str(e.event_cd), d = ymd(e.plan_date), past = !!d && d < today, cx = e.event_status === 'CANCELLED';
+  // 대표·본부장 칸: 서버가 내 칸이고 고칠 수 있다고 한 줄만 단추(값 + 연필), 그 밖은 글자.
+  function ownCell(e, field, code) {
+    const bid = str(e.bid_case_id), ev = str(e.event_cd);
+    if (e.can_edit_my_attend !== true || e.attend_field !== field || !ID_RE.test(bid) || !EV_RE.test(ev)) return attendHtml(code);
+    const say = str(e.institution_name) + ' ' + labelOf(ev) + ', ' + es.OWN_LABEL[field] + ' 참석 ' + (es.attendCode(code) === 'UNSET' ? '고르지 않음' : es.attendText(code)) + ', 변경';
+    return '<button type="button" class="att-b1" data-evs-own="' + esc(bid) + '" data-evs-ev="' + esc(ev) + '" aria-haspopup="dialog" aria-label="' + E(say) + '">' + attendHtml(code) + PEN + '</button>';
+  }
+  function rowHtml(e, g, idx, today, viewer) {
+    const bid = str(e.bid_case_id), ev = str(e.event_cd), d = g.date, past = !!d && d < today, cx = e.event_status === 'CANCELLED';
     const inScope = e.in_scope !== false && ID_RE.test(bid) && EV_RE.test(ev);
-    const cls = (inScope ? 'evs-row' : 'evs-out') + (past ? ' past' : '') + (cx ? ' cx' : '') + (inScope && !es.isEditable(e) ? ' ro' : '');
-    const dcell = d ? '<span class="eh-d">' + esc(d.slice(5)) + ' <span class="eh-dw">(' + esc(eh.weekday(d)) + ')</span></span><span class="sr-only">' + esc(eh.spoken(d)) + '</span><span class="eh-dsub">' + (past ? '지남' : esc(eh.dn(eh.diffDays(d, today)))) + '</span>' : NODATE;
+    const editable = inScope && es.isEditable(e);
+    const cls = (inScope ? (editable ? 'evs-row' : 'evs-plain') : 'evs-out') + (cx ? ' cx' : '');
+    const dcell = idx !== 0 ? '' : '<th scope="rowgroup" rowspan="' + g.items.length + '" class="eh-dcell">' + (d ? '<span class="eh-d">' + esc(d.slice(5)) + ' <span class="eh-dw">(' + esc(eh.weekday(d)) + ')</span></span><span class="sr-only">' + esc(eh.spoken(d)) + '</span><span class="eh-dsub">' + (past ? '지남' : esc(eh.dn(eh.diffDays(d, today)))) + '</span>' : NODATE) + '</th>';
     const miss = d ? MISS : '<span aria-label="아직 적을 차례가 아님">' + DASH + '</span>';
     const tm = str(e.start_time) ? '<span class="eh-tm">' + E(e.start_time) + '</span>' : miss;
     const pl = str(e.place) ? '<div class="eh-place" title="' + E(e.place) + '">' + E(e.place) + '</div>' : miss;
     const who = eh.whoText(e.assignee_names);
-    const ro = inScope && !es.isEditable(e);
-    const attrs = inScope ? ' data-evs-case="' + esc(bid) + '" data-evs-ev="' + esc(ev) + '" tabindex="0" aria-keyshortcuts="Enter"' + (ro ? ' aria-description="' + es.RO_HINT + '"' : '') : '';
-    return '<tr class="' + cls + '"' + attrs + '><td>' + dcell + '</td><td>' + tm + '</td><td class="eh-nw">' + E(labelOf(ev)) + (cx ? ' <span class="rs-chip none">취소</span>' : '') +
-      '</td><td><span class="evs-nm">' + E(e.institution_name) + '</span>' + (who ? '<span class="eh-who">담당 ' + E(who) + '</span>' : '') + '</td><td>' + pl +
-      '</td><td class="eh-nw">' + attendHtml(e.attend_ceo) + '</td><td class="eh-nw">' + attendHtml(e.attend_exec_head) + '</td><td>' + deptHtml(e) +
-      '</td><td class="eh-nw"><span class="eh-tm">' + E(es.modifiedText(e.modified_on)) + '</span>' + (ro ? '<span class="evs-rohint">' + es.RO_HINT + '</span>' : '') + '</td></tr>';
+    const attrs = !inScope ? '' : ' data-evs-case="' + esc(bid) + '" data-evs-ev="' + esc(ev) + '"' + (editable ? ' tabindex="0" aria-keyshortcuts="Enter"' : '');
+    const name = viewer && inScope ? '<button type="button" class="hb-nm" data-evs-sum="' + esc(bid) + '" aria-haspopup="dialog">' + E(e.institution_name) + '</button>' : '<span class="evs-nm">' + E(e.institution_name) + '</span>';
+    return '<tr class="' + cls + '"' + attrs + '>' + dcell + '<td>' + tm + '</td><td class="eh-nw">' + E(labelOf(ev)) + (cx ? ' <span class="rs-chip none">취소</span>' : '') +
+      '</td><td>' + name + (who ? '<span class="eh-who">담당 ' + E(who) + '</span>' : '') + '</td><td>' + pl +
+      '</td><td class="eh-nw">' + ownCell(e, 'CEO', e.attend_ceo) + '</td><td class="eh-nw">' + ownCell(e, 'EXEC_HEAD', e.attend_exec_head) + '</td><td>' + deptHtml(e) +
+      '</td><td class="eh-nw"><span class="eh-tm">' + E(es.modifiedText(e.modified_on)) + '</span></td></tr>';
   }
-  // v = {kind, pastEx}. data = GET /event-schedules 응답. 거르기 종류·지난 행사 숨김 수는 행사별 일정과 같은 규칙(eh.filterEvents).
+  // v = {kind, pastEx, mine, dir, viewer(대표·본부장·영업부장), fromIn, toIn, rangeErr}. data = GET /event-schedules 응답.
   es.bodyHtml = function (v, data, today) {
     const rows = (data && data.rows) || [];
-    const r = eh.filterEvents(rows, { kind: v.kind, mine: false, pastEx: !!v.pastEx }, today);
-    const seg = [['all', '전체']].concat(eh.EVENT_CODES.map(function (c) { return [c, eh.EVENT_LABEL[c]]; })).map(function (k) {
+    const viewer = !!v.viewer;
+    const r = es.filterRows({ kind: v.kind, pastEx: v.pastEx, mine: viewer && v.mine }, rows, today);
+    const from = v.fromIn != null ? v.fromIn : ymd(data && data.from), to = v.toIn != null ? v.toIn : ymd(data && data.to);
+    const bad = v.rangeErr ? ' aria-invalid="true"' : '';
+    const period = '<div class="eh-frow"><span class="eh-fl" id="evs-pd-l">조회 기간</span><span class="evs-pd" role="group" aria-labelledby="evs-pd-l"><input type="date" id="evs-from" aria-label="시작일" value="' + E(from) + '"' + bad + '><span aria-hidden="true">~</span>' +
+      '<input type="date" id="evs-to" aria-label="종료일" value="' + E(to) + '"' + bad + '><button type="button" data-evs-act="range">조회</button></span>' + (v.rangeErr ? '<p class="evs-pderr" role="alert">' + E(v.rangeErr) + '</p>' : '') + '</div>';
+    const mineBox = viewer ? '<label class="eh-ck"><input type="checkbox" id="evs-mine"' + (v.mine ? ' checked' : '') + '> 참석 행사만 보기</label>' + (v.mine && r.mineHid ? '<span class="db-why">다른 행사 ' + r.mineHid + '건 숨김</span>' : '') : '';
+    const seg =[['all', '전체']].concat(eh.EVENT_CODES.map(function (c) { return [c, eh.EVENT_LABEL[c]]; })).map(function (k) {
       return '<button type="button" data-evs-kind="' + esc(k[0]) + '" aria-pressed="' + (k[0] === (v.kind || 'all')) + '">' + esc(k[1]) + '</button>';
     }).join('');
-    const filters = '<div class="eh-filters"><div class="eh-frow"><span class="eh-fl">행사 종류</span><div class="eh-seg" role="group" aria-label="행사 종류로 거르기">' + seg + '</div></div>' +
-      '<div class="eh-frow"><label class="eh-ck"><input type="checkbox" id="evs-pastex"' + (v.pastEx ? ' checked' : '') + '> 지난 행사는 제외</label><span class="db-why">' + (v.pastEx ? '지난 행사 ' + r.pastHid + '건 숨김' : '') + '</span>' +
+    const filters = '<div class="eh-filters">' + period + '<div class="eh-frow"><span class="eh-fl">행사 종류</span><div class="eh-seg" role="group" aria-label="행사 종류로 거르기">' + seg + '</div></div>' +
+      '<div class="eh-frow">' + mineBox + '<label class="eh-ck"><input type="checkbox" id="evs-pastex"' + (v.pastEx ? ' checked' : '') + '> 지난 행사는 제외</label><span class="db-why">' + (v.pastEx ? '지난 행사 ' + r.pastHid + '건 숨김' : '') + '</span>' +
       '<span class="eh-cnt">행사 ' + r.list.length + '건</span></div></div>';
-    const head = '<thead><tr><th scope="col" rowspan="2">날짜</th><th scope="col" rowspan="2">시간</th><th scope="col" rowspan="2">행사</th><th scope="col" rowspan="2">기관</th><th scope="col" rowspan="2">장소</th>' +
-      '<th scope="colgroup" colspan="3" class="eh-grp">참석</th><th scope="col" rowspan="2">수정일자</th></tr><tr><th scope="col">대표</th><th scope="col">본부장</th><th scope="col">부장</th></tr></thead>';
-    const body = r.list.length ? r.list.map(function (e) { return rowHtml(e, today); }).join('') : tbl.rowHtml(9);
+    const desc = v.dir === 'desc';
+    const field = rows.reduce(function (a, e) { return a || (es.OWN_LABEL[e.attend_field] ? e.attend_field : ''); }, '');
+    const mineTh = function (k) { return field === k ? ' class="evs-mine"' : ''; };
+    const head = '<thead><tr><th scope="col" rowspan="2" aria-sort="' + (desc ? 'descending' : 'ascending') + '"><button type="button" class="hb-sort" data-evs-act="sort">날짜<svg viewBox="0 0 8 8" aria-hidden="true"><path d="' + (desc ? 'M1.5 3L4 5.5 6.5 3' : 'M1.5 5L4 2.5 6.5 5') + '"/></svg><span class="sr-only">,' + (desc ? '먼 날짜 순' : '가까운 날짜 순') + '</span></button></th><th scope="col" rowspan="2">시간</th><th scope="col" rowspan="2">행사</th><th scope="col" rowspan="2">기관</th><th scope="col" rowspan="2">장소</th>' +
+      '<th scope="colgroup" colspan="3" class="eh-grp">참석</th><th scope="col" rowspan="2">수정일자</th></tr><tr><th scope="col"' + mineTh('CEO') + '>대표</th><th scope="col"' + mineTh('EXEC_HEAD') + '>본부장</th><th scope="col">부장</th></tr></thead>';
+    const body = r.list.length ? eh.groupEvents(r.list, v.dir).map(function (g) {
+      return '<tbody class="' + (g.date && g.date < today ? 'past' : '') + '">' + g.items.map(function (e, i) { return rowHtml(e, g, i, today, viewer); }).join('') + '</tbody>';
+    }).join('') : '<tbody>' + tbl.rowHtml(9) + '</tbody>';
+    const canEdit = rows.some(es.isEditable), canOwn = rows.some(function (e) { return e.can_edit_my_attend === true; });
+    const help = (canEdit ? '행을 더블클릭하거나 행에서 Enter를 누르면 수정 창이 열립니다. ' : '') + (canOwn && field ? es.OWN_LABEL[field] + ' 칸을 누르면 참석을 고르는 창이 열립니다. ' : '');
     // PT·협약식은 날짜가 있어야 목록에 나온다 — 골라서 0건일 때만 알린다(지난 행사가 숨겨져 0건이면 사실이 아니므로 기본 글).
     const noDated = r.pastHid ? '' : v.kind === 'PT' ? eh.EVENT_LABEL.PT + '가' : v.kind === 'CEREMONY' ? eh.EVENT_LABEL.CEREMONY + '이' : '';
     const emptyText = noDated ? '날짜가 정해진 ' + noDated + ' 없습니다. 날짜는 기관 상세에서 정하면 이 목록에 나옵니다.' : '고른 조건에 맞는 행사가 없습니다.';
     const note = r.list.length ? '' : tbl.noteHtml(emptyText,'<button type="button" data-evs-act="clear">거르기 지우기</button>');
     return (data && data.truncated ? '<p class="pl-warn" role="note">' + esc(eh.TRUNC_EVENTS_MSG) + '</p>' : '') +
-      '<section class="eh-pane">' + filters + '<div class="eh-tscroll"><table class="rs-tt eh-tt evs-tt" aria-label="행사 일정 관리. 날짜, 시간, 행사, 기관, 장소, 참석(대표·본부장·부장), 수정일자. 행을 더블클릭하거나 행에서 Enter를 누르면 수정 창이 열림">' +
-      '<colgroup><col style="width:9%"><col style="width:7%"><col style="width:14%"><col style="width:16%"><col style="width:15%"><col style="width:7%"><col style="width:8%"><col style="width:12%"><col style="width:12%"></colgroup>' +
-      head + '<tbody>' + body + '</tbody></table></div>' +
-      '<p class="eh-mxnote db-why">행을 더블클릭하거나 행에서 Enter를 누르면 수정 창이 열립니다. 참석 칸의 — 는 아직 설정하지 않은 것입니다. 시간·장소가 비어 있으면 \'미기입\'입니다. 날짜가 없는 행사는 \'확인 필요\'입니다. 날짜가 지난 행사는 회색 바탕입니다.</p></section>' + note;
+      '<section class="eh-pane">' + filters + '<div class="eh-tscroll"><table class="rs-tt eh-tt eh-evt evs-tt" aria-label="행사별 일정. 날짜, 시간, 행사, 기관, 장소, 참석(대표·본부장·부장), 수정일자. 같은 날 행사는 날짜 칸을 합침">' +
+      '<colgroup><col style="width:9%"><col style="width:7%"><col style="width:14%"><col style="width:16%"><col style="width:15%"><col style="width:9%"><col style="width:9%"><col style="width:11%"><col style="width:10%"></colgroup>' +
+      head + body + '</table></div>' +
+      '<p class="eh-mxnote db-why">' + help + '참석 칸의 - 는 아직 고르지 않은 것입니다. 시간·장소가 비어 있으면 \'미기입\'입니다. 날짜가 없는 행사는 \'확인 필요\'입니다. 날짜가 지난 행사는 회색 바탕입니다.</p></section>' + note;
   };
-  es.rangeHtml = function (data) {
-    return '보는 범위 <b>' + E(eh.scopeText(data && data.scope)) + '</b>' + (data && ymd(data.from) ? ' · 조회 기간 <b>' + esc(ymd(data.from) + ' ~ ' + ymd(data.to)) + '</b>' : '');
-  };
+  es.rangeHtml = function (data) { return '보는 범위 <b>' + E(eh.scopeText(data && data.scope)) + '</b>'; };
   // r = {code, parse}. 서버 글은 쓰지 않는다 — 403·401 은 일반 안내, 그 밖은 [다시 불러오기].
   es.errorHtml = function (r) {
     const code = r && r.code ? Number(r.code) : 0;
     if (code === 403) return '<p class="db-state">' + esc(es.DENIED_MSG) + '</p>';
     if (code === 401) return '<p class="db-state">로그인한 뒤 다시 열어 주세요.</p>';
     const why = r && r.parse ? '서버 응답을 읽지 못했습니다' : (code ? '서버 오류(' + code + ')입니다' : '서버에 연결되지 않았습니다');
-    return '<div class="db-state" role="alert"><p>' + esc('행사 일정 관리를 불러오지 못했습니다. ' + why + '. [다시 불러오기]를 누르세요.') + '</p><button type="button" data-evs-act="retry">다시 불러오기</button></div>';
+    return '<div class="db-state" role="alert"><p>' + esc('행사별 일정을 불러오지 못했습니다. ' + why + '. [다시 불러오기]를 누르세요.') + '</p><button type="button" data-evs-act="retry">다시 불러오기</button></div>';
   };
 
   function attGroup(key, label, cur) {
-    const b = [['UNSET', '설정 안 함'], ['ATTEND', '참석'], ['ABSENT', '불참']].map(function (k) {
-      return '<button type="button" data-evs-att="' + key + '" data-v="' + k[0] + '" aria-pressed="' + (k[0] === cur) + '">' + k[1] + '</button>';
+    const b = es.ATTEND_CHOICES.map(function (k) {
+      return '<button type="button" data-evs-att="' + key + '" data-v="' + k + '" aria-pressed="' + (k === cur) + '">' + es.ATTEND_LABEL[k] + '</button>';
     }).join('');
     return '<div class="evs-f"><span class="evs-fl" id="evs-l-' + key + '">' + esc(label) + '</span><div class="eh-seg" id="evs-g-' + key + '" role="group" aria-labelledby="evs-l-' + key + '">' + b + '</div></div>';
   }
@@ -239,7 +264,7 @@
     const tbd = row.tbd === true;
     const tbdBox = es.TBD_EVENTS.indexOf(str(row.event_cd)) < 0 ? '' :
       '<label class="eh-ck"><input type="checkbox" id="evs-tbd" aria-label="예정 날짜 미정"' + (tbd ? ' checked' : '') + (es.dateDisabled(row, false) ? ' disabled' : '') + '> 미정</label>';
-    const dept = str(row.attend_dept_head) === 'ATTEND' || str(row.attend_dept_head) === 'ABSENT' ? str(row.attend_dept_head) : 'UNSET';
+    const dept = es.attendCode(str(row.attend_dept_head));
     const known = (Array.isArray(depts) ? depts : []).filter(function (o) { return o && ID_RE.test(str(o.dept_cd)); });
     const optHtml = function (cd, name, checked) {
       return '<label class="eh-ck"><input type="checkbox" name="evs-dept" value="' + esc(cd) + '"' + (checked ? ' checked' : '') + (dept === 'ATTEND' ? '' : ' disabled') + '> ' + E(name) + '</label>';
@@ -251,8 +276,8 @@
     const extra = picked.map(function (cd, i) { return { cd: cd, name: aligned ? nms[i] : cd }; }).filter(function (x) {
       return ID_RE.test(x.cd) && !known.some(function (o) { return str(o.dept_cd) === x.cd; });
     }).map(function (x) { return optHtml(x.cd, x.name + ' (사용 안 함)', true); }).join('');
-    const ceo = str(row.attend_ceo) === 'ATTEND' || str(row.attend_ceo) === 'ABSENT' ? str(row.attend_ceo) : 'UNSET';
-    const exec = str(row.attend_exec_head) === 'ATTEND' || str(row.attend_exec_head) === 'ABSENT' ? str(row.attend_exec_head) : 'UNSET';
+    const ceo = es.attendCode(str(row.attend_ceo));
+    const exec = es.attendCode(str(row.attend_exec_head));
     return '<div id="evs-edit" class="modal-overlay" style="display:none;"><div class="dlg dlg--wide evs-dlg" role="dialog" aria-modal="true" aria-labelledby="evs-edit-t">' +
       '<header class="dlg-bar"><h2 class="dlg-t" id="evs-edit-t" tabindex="-1">' + E(row.institution_name) + ' · ' + E(labelOf(str(row.event_cd))) + ' 수정</h2></header>' +
       '<div class="dlg-body">' +
@@ -266,19 +291,34 @@
       '<footer class="dlg-foot"><button type="button" id="evs-cancel">취소</button><button type="button" id="evs-save" class="dlg-go">저장</button></footer></div></div>';
   };
 
+  // 대표·본부장 '내 참석' 작은 창. 미선택이면 아무것도 눌려 있지 않고 [저장] 은 꺼져 있다.
+  es.ownHtml = function (row) {
+    const field = row.attend_field === 'EXEC_HEAD' ? 'EXEC_HEAD' : 'CEO';
+    const cur = es.attendCode(str(field === 'CEO' ? row.attend_ceo : row.attend_exec_head)), d = ymd(row.plan_date);
+    const picks = es.ATTEND_CHOICES.map(function (k) { return '<button type="button" data-evs-pick="' + k + '" aria-pressed="' + (k === cur) + '">' + es.ATTEND_LABEL[k] + '</button>'; }).join('');
+    return '<div id="evs-own" class="modal-overlay" style="display:none;"><div class="dlg evs-own-dlg" role="dialog" aria-modal="true" aria-labelledby="evs-own-t">' +
+      '<header class="dlg-bar"><h2 class="dlg-t" id="evs-own-t" tabindex="-1">' + es.OWN_LABEL[field] + ' 참석</h2></header><div class="dlg-body">' +
+      '<dl class="evs-own-ctx"><dt>기관</dt><dd><b>' + E(row.institution_name) + '</b></dd><dt>행사</dt><dd>' + E(labelOf(str(row.event_cd))) + '</dd><dt>날짜</dt><dd>' + (d ? E(d + '(' + eh.weekday(d) + ')') : '확인 필요') +
+      '</dd><dt>시간</dt><dd>' + (E(row.start_time) || '미기입') + '</dd><dt>장소</dt><dd>' + (E(row.place) || '미기입') + '</dd></dl>' +
+      '<div class="evs-own-pick"><div class="eh-seg" role="group" aria-label="참석 여부">' + picks + '</div></div><p id="evs-own-msg" class="st-line" role="status"></p></div>' +
+      '<footer class="dlg-foot"><button type="button" id="evs-own-cancel">취소</button><button type="button" id="evs-own-save" class="dlg-go"' + (cur === 'UNSET' ? ' disabled' : '') + '>저장</button></footer></div></div>';
+  };
+
   // ── DOM ─────────────────────────────────────────────────────────────
   const SK =
-    '<div class="db-head eh-head"><h2 id="evs-title" tabindex="-1">행사 일정 관리</h2><span id="evs-ro-slot"></span><span id="evs-meta" class="db-why"></span>' +
-    '<span class="eh-acts"><button type="button" id="evs-refresh">새로 고침</button></span></div>' +
-    '<p class="db-why eh-range" id="evs-range"></p><p class="db-why" id="evs-intro">' + es.INTRO_EDIT + '</p>' +
+    '<div class="db-head eh-head"><h2 id="evs-title" tabindex="-1">행사별 일정</h2><span id="evs-meta" class="db-why"></span>' +
+    '<span class="eh-acts"><button type="button" id="evs-cases" hidden>기관별 일정 확인</button><button type="button" id="evs-refresh">새로 고침</button></span></div>' +
+    '<p class="db-why eh-range" id="evs-range"></p>' +
     '<p id="evs-msg" class="st-line" role="status"></p><div id="evs-live" class="sr-only" role="status" aria-live="polite"></div><div id="evs-body" aria-busy="false"></div>';
 
-  let S = null, G = null, host = null, ac = null, seq = 0, EDIT = null, msgTimer = null, pendingFocus = null;
+  let S = null, G = null, host = null, ac = null, seq = 0, EDIT = null, OWN = null, msgTimer = null, pendingFocus = null;
+  function viewerNow() { try { return !!(root.nav && root.nav.isExecViewer(root.app.navContext())); } catch (e) { return false; } }
   function $(id) { return host ? host.querySelector('#' + id) : null; }
   function serverOk() { try { return !!(root.store && root.store.isServerMode()) && !!((root.store.loadSession() || {}).emp); } catch (e) { return false; } }
   function execNow() { try { return es.isExecCtx(root.app && root.app.navContext ? root.app.navContext() : null); } catch (e) { return false; } }
   function whoNow() { try { return String((root.store.loadSession() || {}).emp || ''); } catch (e) { return ''; } }
-  function freshState(who) { return { who: who || '', kind: 'all', pastEx: true, view: 'idle', err: null }; }
+  function freshState(who) { return { who: who || '', kind: 'all', pastEx: true, mine: false, dir: 'asc', range: null, fromIn: null, toIn: null, rangeErr: '', view: 'idle', err: null }; }
+  function shown() { return es.filterRows({ kind: S.kind, pastEx: S.pastEx, mine: viewerNow() && S.mine }, (G && G.data && G.data.rows) || [], todayNow()).list.length; }
   function todayNow() { return ymd(G && G.data && G.data.today) || logic.localDateStr(new Date()); }
   function announce(text) { const l = $('evs-live'); if (!l) return; l.textContent = ''; setTimeout(function () { if (host && l.isConnected) l.textContent = text; }, 30); }
   function refocus(sel) { const el = host ? host.querySelector(sel) : null; if (el && el.focus) el.focus(); }
@@ -315,27 +355,35 @@
     g.data = null; S.view = 'loading'; S.err = null;
     paint();
     if (!serverOk()) { done(my, g, { status: 'error', code: 0 }); return; }
-    send('GET', '/event-schedules', button).then(function (r) { done(my, g, r); });
+    send('GET', es.listUrl(S.range), button).then(function (r) { done(my, g, r); });
   }
   function done(my, g, r) {
     if (my !== seq || !host || g !== G) return;
     if (okRows(r)) { g.data = r.data; S.view = 'ok'; S.err = null; } else { S.view = r.status === 'denied' ? 'denied' : 'error'; S.err = r.status === 'ok' ? { status: 'error', code: 0, parse: true } : r; }   // 200 인데 rows 가 없으면 '응답을 읽지 못했습니다'
     paint();
     restoreFocus();
-    if (S.view === 'ok') announce('행사 ' + eh.filterEvents(g.data.rows, { kind: S.kind, mine: false, pastEx: S.pastEx }, todayNow()).list.length + '건');
+    if (S.view === 'ok') announce('행사 ' + shown() + '건');
+  }
+  function search() {
+    const a = $('evs-from'), b = $('evs-to');
+    const from = a ? a.value : '', to = b ? b.value : '';
+    S.fromIn = from; S.toIn = to; S.rangeErr = es.rangeError(from, to);
+    if (S.rangeErr) { paint(); refocus('#evs-from'); return; }
+    S.range = { from: from, to: to }; S.fromIn = null; S.toIn = null;
+    if (to < todayNow()) S.pastEx = false;   // 지난 기간을 조회하면 '지난 행사 제외'가 결과를 모두 숨기지 않게
+    pendingFocus = { sel: '[data-evs-act="range"]' };
+    load(es.BTN.refresh);
   }
   function paint() {
     if (!host || !S) return;
     const body = $('evs-body'); if (!body) return;
     const today = todayNow(), meta = $('evs-meta'), range = $('evs-range');
     body.setAttribute('aria-busy', S.view === 'loading' ? 'true' : 'false');
-    const roOnly = S.view === 'ok' && G && G.data ? es.isReadOnly(G.data, execNow()) : false;
-    const slot = $('evs-ro-slot'), intro = $('evs-intro');
-    if (slot) slot.innerHTML = roOnly ? '<span class="eh-ro">' + es.RO_HINT + '</span>' : '';
-    if (intro) intro.textContent = es.introText(roOnly);
+    const viewer = viewerNow(), cases = $('evs-cases');
+    if (cases) cases.hidden = !viewer;
     if (meta) meta.textContent = G && G.data ? '기준 ' + eh.fullDate(today) : '';
     if (S.view === 'loading') { body.innerHTML = '<p class="db-state">불러오는 중입니다…</p>'; if (range) range.innerHTML = ''; }
-    else if (S.view === 'ok' && G && G.data) { body.innerHTML = es.bodyHtml(S, G.data, today); if (range) range.innerHTML = es.rangeHtml(G.data); }
+    else if (S.view === 'ok' && G && G.data) { body.innerHTML = es.bodyHtml(Object.assign({}, S, { viewer: viewer }), G.data, today); if (range) range.innerHTML = es.rangeHtml(G.data); }
     else { body.innerHTML = es.errorHtml(S.err); if (range) range.innerHTML = ''; }
   }
 
@@ -367,14 +415,66 @@
   function restoreFocus() {
     const f = pendingFocus; pendingFocus = null;
     if (!f || !host) return;
-    const sel = 'tr[data-evs-case="' + f.bid + '"][data-evs-ev="' + f.ev + '"]';
+    const sel = f.sel || (f.own ? 'button[data-evs-own="' : 'tr[data-evs-case="') + f.bid + '"][data-evs-ev="' + f.ev + '"]';
     refocus(host.querySelector(sel) ? sel : '#evs-title');
   }
   function closeEdit(restore) { if (EDIT && root.dlg) root.dlg.close(EDIT.overlay, { restore: restore !== false }); EDIT = null; }
+  function closeOwn(restore) { if (OWN && root.dlg) root.dlg.close(OWN.overlay, { restore: restore !== false }); OWN = null; }
+  function openOwn(row) {
+    if (!root.dlg || typeof document === 'undefined' || !row || row.can_edit_my_attend !== true) return;
+    closeOwn(false);
+    const w = document.createElement('div');
+    w.innerHTML = es.ownHtml(row);
+    const ov = w.firstChild, cur = { overlay: ov, bid: str(row.bid_case_id), ev: str(row.event_cd), saving: false };
+    const picked = function () { const b = ov.querySelector('[data-evs-pick][aria-pressed="true"]'); return b ? b.getAttribute('data-evs-pick') : ''; };
+    const first = picked();
+    document.body.appendChild(ov);
+    OWN = cur;
+    ov.addEventListener('click', function (ev) {
+      const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
+      if (!b || !ov.contains(b)) return;
+      if (b.id === 'evs-own-cancel') { root.dlg.requestClose(ov); return; }
+      if (b.id === 'evs-own-save') { saveOwn(cur, row, picked()); return; }
+      if (b.hasAttribute('data-evs-pick') && !cur.saving) {
+        Array.prototype.forEach.call(ov.querySelectorAll('[data-evs-pick]'), function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        ov.querySelector('#evs-own-save').disabled = false;
+      }
+    });
+    root.dlg.open(ov, {
+      focus: ov.querySelector('[data-evs-pick][aria-pressed="true"]') || ov.querySelector('[data-evs-pick]'),
+      isDirty: function () { return !cur.saving && picked() !== first; },
+      restoreFallback: function () { return host ? host.querySelector('button[data-evs-own="' + cur.bid + '"][data-evs-ev="' + cur.ev + '"]') || $('evs-refresh') : null; },
+      onClose: function () { if (ov.parentNode) ov.parentNode.removeChild(ov); if (OWN === cur) OWN = null; }
+    });
+  }
+  function saveOwn(cur, row, attend) {
+    if (cur.saving || es.ATTEND_CHOICES.indexOf(attend) < 0) return;
+    const sv = cur.overlay.querySelector('#evs-own-save'), my = G;
+    cur.saving = true; sv.disabled = true; sv.setAttribute('aria-busy', 'true');
+    const url = '/bidcases/' + encodeURIComponent(cur.bid) + '/events/' + encodeURIComponent(cur.ev) + '/my-attend';
+    send('PUT', url, es.BTN.attend, { attend: attend, base_rev: typeof row.base_rev === 'number' ? row.base_rev : 0 }).then(function (r) {
+      cur.saving = false; sv.disabled = false; sv.removeAttribute('aria-busy');
+      if (!host || my !== G) return;   // 계정이 바뀌었거나 화면을 떠났다
+      const open = OWN === cur;
+      const reload = function (text, isErr) {
+        if (open) closeOwn(false);
+        pendingFocus = { own: true, bid: cur.bid, ev: cur.ev };
+        load(es.BTN.refresh); line(text, isErr); announce(text);
+      };
+      const name = str(row.institution_name) + ' ' + labelOf(cur.ev);
+      if (r.status === 'ok' && r.data) { reload(r.data.saved === false ? '바뀐 내용이 없어 저장하지 않았습니다.' : name + ' 참석을 \'' + es.attendText(attend) + '\'(으)로 저장했습니다.', false); return; }
+      if (r.code === 409) { reload(r.dcode === 'STALE_EVENT' || !r.message ? es.OWN_STALE_MSG : r.message, true); return; }
+      if (r.code === 404) { reload(es.GONE_MSG, true); return; }
+      if (r.code === 403) { reload('참석을 저장하지 못했습니다. 이 행사의 참석을 정할 권한이 없습니다.', true); return; }
+      const m = open ? cur.overlay.querySelector('#evs-own-msg') : null;
+      const text = r.code === 401 ? es.UNAUTH_MSG : es.OWN_FAIL_MSG;
+      if (m) root.dlg.line(m, text, true); else line(text, true);
+    });
+  }
 
   function openEdit(row, opener) {
     if (!root.dlg || typeof document === 'undefined') return;
-    if (!es.isEditable(row)) { const why = es.noEditReason(row, execNow()); line(why, false); announce(why); return; }
+    if (!es.isEditable(row)) { if (!execNow() && row.in_scope !== false) { const why = es.noEditReason(row); line(why, false); announce(why); } return; }
     closeEdit(false);
     const w = document.createElement('div');
     w.innerHTML = es.editHtml(row, G && G.data && G.data.dept_options, todayNow());
@@ -455,6 +555,8 @@
         refocus('tr[data-evs-case="' + cur.bid + '"][data-evs-ev="' + cur.ev + '"]');
         const msg = r.data.saved === false ? '바뀐 내용이 없어 저장하지 않았습니다.' : nm + ' 일정을 저장했습니다.';
         line(msg, false); announce(msg);
+        // 영업부장의 '참석 행사만 보기'는 서버가 계산한 my_attend 를 쓰므로 저장 뒤 다시 받는다.
+        if (viewerNow() && r.data.saved !== false) { pendingFocus = { bid: cur.bid, ev: cur.ev }; load(es.BTN.refresh); }
         return;
       }
       const g = ov.querySelector('#evs-edit-msg');
@@ -496,7 +598,12 @@
     if (b.id === 'evs-refresh') { load(es.BTN.refresh); return; }
     const act = b.getAttribute('data-evs-act');
     if (act === 'retry') { load(es.BTN.refresh); return; }
-    if (act === 'clear') { S.kind = 'all'; S.pastEx = false; paint(); refocus('[data-evs-kind="all"]'); announce('거르기를 지웠습니다.'); return; }
+    if (act === 'clear') { S.kind = 'all'; S.pastEx = false; S.mine = false; paint(); refocus('[data-evs-kind="all"]'); announce('거르기를 지웠습니다.'); return; }
+    if (act === 'range') { search(); return; }
+    if (act === 'sort') { S.dir = S.dir === 'asc' ? 'desc' : 'asc'; paint(); refocus('[data-evs-act="sort"]'); announce(S.dir === 'asc' ? '가까운 날짜 순' : '먼 날짜 순'); return; }
+    if (b.id === 'evs-cases') { if (root.app && root.app.openNavItem && root.nav) root.app.openNavItem(root.nav.EXEC_CASES_ID); return; }
+    if (b.hasAttribute('data-evs-sum')) { if (eh.openSummary) eh.openSummary(b.getAttribute('data-evs-sum'), b); return; }
+    if (b.hasAttribute('data-evs-own')) { openOwn(es.findRow(G && G.data, b.getAttribute('data-evs-own'), b.getAttribute('data-evs-ev'))); return; }
     if (b.hasAttribute('data-evs-kind')) {
       const k = b.getAttribute('data-evs-kind');
       S.kind = k === 'all' || eh.EVENT_CODES.indexOf(k) >= 0 ? k : 'all';
@@ -509,10 +616,12 @@
     return tr && host && host.contains(tr) ? { tr: tr, row: es.findRow(G && G.data, tr.getAttribute('data-evs-case'), tr.getAttribute('data-evs-ev')) } : null;
   }
   function onDbl(e) {
+    if (e.target && e.target.closest && e.target.closest('button, input')) return;   // 칸 안의 단추는 제 동작만
     const x = rowOf(e.target);
     if (x && x.row) openEdit(x.row, x.tr);
   }
   function onKey(e) {
+    if (e.key === 'Enter' && e.target && (e.target.id === 'evs-from' || e.target.id === 'evs-to')) { e.preventDefault(); search(); return; }
     if (e.key !== 'Enter' || !e.target || e.target.tagName !== 'TR') return;   // 행에 포커스가 있을 때만(안의 단추·입력은 제 동작)
     const x = rowOf(e.target);
     if (x && x.row) { e.preventDefault(); openEdit(x.row, x.tr); }
@@ -521,6 +630,9 @@
     const t = e.target;
     if (!t || !S || !host) return;
     if (t.id === 'evs-pastex') { S.pastEx = !!t.checked; paint(); refocus('#evs-pastex'); announce('지난 행사 ' + (S.pastEx ? '제외' : '포함')); }
+    else if (t.id === 'evs-mine') { S.mine = !!t.checked; paint(); refocus('#evs-mine'); announce('참석 행사만 ' +(S.mine ? '보기' : '보기 해제') + ', 행사 ' + shown() + '건'); }
+    else if (t.id === 'evs-from') S.fromIn = t.value;
+    else if (t.id === 'evs-to') S.toIn = t.value;
   }
 
   es.mount = function (el) {
@@ -546,6 +658,7 @@
     pendingFocus = null;
     clearMsgTimer();
     closeEdit(false);
+    closeOwn(false);
     if (ac) ac.abort();
     ac = null;
     if (host) host.innerHTML = '';

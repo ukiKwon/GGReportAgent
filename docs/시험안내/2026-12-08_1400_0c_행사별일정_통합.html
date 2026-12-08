@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — 행사별 일정 통합</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+h2.day{font-size:20px;margin:24px 0 8px;border-bottom:2px solid var(--acc);padding-bottom:4px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+code{background:#f0efeb;padding:0 4px;border-radius:2px}
+</style></head><body>
+<header><h1>행사별 일정 통합 시험 안내</h1><p>0c · 커밋 전 · 계정: 김대표 1290574 · 본부장 1473958 · 영업부장 2674805 · 김영업(영업팀원) 3918264</p></header>
+<main>
+<div class="how"><span class="tag t-f">Ctrl+F5</span> 화면만 · <span class="tag t-r">재기동</span> 서버 바뀜(main이 8080 재기동 뒤) · <span class="tag t-n">시험 없음</span></div>
+<div class="c"><h2>첫 탭·메뉴 통합</h2><div class="meta"><span class="tag t-f">Ctrl+F5</span><span class="tag t-r">재기동</span></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>김대표·본부장·영업부장 → 로그인 직후</td><td>맨 앞 고정 탭을 본다</td><td>탭 글자는 '시작화면', 화면 제목은 '행사별 일정'</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>위 세 계정과 김영업 → 왼쪽 메뉴 일정관리</td><td>메뉴를 보고 [행사별 일정]을 누른다</td><td>'행사 일정 관리' 메뉴는 없고 '행사별 일정' 하나만 보이며 눌러서 열림</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>아무 위 계정 → 주소창</td><td>주소 끝을 <code>#/event-manage</code>로 바꿔 Enter</td><td>행사별 일정 화면이 열림</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+<div class="c"><h2>조회 기간</h2><div class="meta"><span class="tag t-f">Ctrl+F5</span><span class="tag t-r">재기동</span></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>김영업 → 행사별 일정 위쪽 조회 기간</td><td>시작일·종료일을 고르고 [조회]</td><td>그 기간의 행사만 표에 나옴</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 곳</td><td>시작일을 종료일보다 늦게, 또는 1년 넘게 고르고 [조회]</td><td>칸 아래 빨간 안내가 나오고 조회되지 않음</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+<div class="c"><h2>대표·본부장 — 내 참석 고치기</h2><div class="meta"><span class="tag t-f">Ctrl+F5</span><span class="tag t-r">재기동</span></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>김대표 → 참석의 대표 칸</td><td>연한 색 바탕 값 + 연필 버튼을 누른다</td><td>기관·행사·날짜·시간·장소와 '참석 / 불참 / 대기'가 있는 작은 창이 열림('-' 선택지는 없음, 아직 안 고른 행사는 [저장]이 흐림)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 창</td><td>'대기'를 고르고 [저장]</td><td>저장 안내가 뜨고 그 칸이 '대기'. Ctrl+F5 뒤에도 유지('—'로 바뀌지 않음)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>본부장 → 참석의 본부장 칸</td><td>'참석'을 고르고 [저장]</td><td>본부장 칸만 '참석'. 대표·부장 칸은 버튼이 아님</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+<div class="c"><h2>참석 행사만 보기</h2><div class="meta"><span class="tag t-f">Ctrl+F5</span><span class="tag t-r">재기동</span></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>김대표·본부장 → 행사별 일정</td><td>[참석 행사만 보기]를 켠다</td><td>내 참석이 '참석'인 행사만 남고(대기·불참·'-' 제외) 숨긴 건수가 보임. 끄면 다시 전부</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>영업부장 → 행사별 일정</td><td>[참석 행사만 보기]를 켠다</td><td>부장 칸이 참석인 내 부서 행사가 남음</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+<div class="c"><h2>영업 수정 창</h2><div class="meta"><span class="tag t-f">Ctrl+F5</span><span class="tag t-r">재기동</span></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>김영업 → 담당 기관의 행사 줄</td><td>줄을 더블클릭</td><td>수정 창의 참석 선택지가 참석·불참·대기 3개</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 창</td><td>참석 하나를 '대기'로 고르고 [저장]</td><td>표의 그 칸에 '대기'가 보임('-'는 아직 고르지 않은 칸에만)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>영업부장 → 수정할 수 있는 행사 줄</td><td>부장 참석을 고르고 저장한 뒤 표를 본다</td><td>고른 값(참석이면 부서 이름)이 보이고 '—'로 남지 않음</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+</main></body></html>

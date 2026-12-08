@@ -647,7 +647,8 @@
     const noticeReady = isNotice && !!(root.dashboard && root.dashboard.mount);
     const isHome = !!(root.nav && itemId === root.nav.HOME_ID);             // 시작화면 = 로그인 뒤 포털(portal.js, #pt-root)
     const homeReady = isHome && !!(root.portal && root.portal.mount);
-    const execKind = root.exechome && root.exechome.kindOf ? root.exechome.kindOf(itemId) : null;   // 기관별 진행 현황('cases')·행사표('events') = 대표·본부장·영업부장 화면(exechome.js, #exec-root)
+    const evsReady = !!(root.nav && itemId === root.nav.EXEC_EVENTS_ID && root.eventsched && root.eventsched.mount);   // 행사별 일정(eventsched.js, #evs-root) — 12-08 통합, 영업 3역할·대표·본부장
+    const execKind = !evsReady && root.exechome && root.exechome.kindOf ? root.exechome.kindOf(itemId) : null;   // 기관별 일정('cases') = 대표·본부장·영업부장 화면(exechome.js, #exec-root)
     if (isDash && !dashReady) {
       document.getElementById('soon-note').textContent = '목표/관심 기관 설정은 준비 중입니다.';
     }
@@ -674,7 +675,6 @@
     const execEl = document.getElementById('exec-root');
     if (execEl) execEl.style.display = execKind ? '' : 'none';
     if (execKind) document.getElementById('soon-plain').style.display = 'none';   // (soon-plain 숨김 줄에 섞지 않는다 — isPlans 줄 보존)
-    const evsReady = !!(root.nav && itemId === root.nav.EVENT_MANAGE_ID && root.eventsched && root.eventsched.mount);   // 행사 일정 관리(eventsched.js, #evs-root)
     const evsEl = document.getElementById('evs-root');
     if (evsEl) evsEl.style.display = evsReady ? '' : 'none';
     if (evsReady) document.getElementById('soon-plain').style.display = 'none';
@@ -912,7 +912,7 @@
       const tabAttrs = ' role="tab" aria-selected="' + (on ? 'true' : 'false') + '" tabindex="' + ((on || (!hasActive && i === 0)) ? '0' : '-1') + '"' + (pin ? '' : ' aria-keyshortcuts="Delete"');   // 닫을 수 있는 탭은 Delete로도 닫힘을 낭독기에 알림(design P3)
       if (pin) {
         return '<div class="stab pin' + (on ? ' active' : '') + '" role="presentation" data-tab-id="' + esc(t.id) +
-          '" title="' + (pid === root.nav.EXEC_HOME_ID ? esc(t.label) + ' (닫을 수 없음)' : '시작화면 (닫을 수 없음)') + '"><button type="button" class="stab-tab"' + tabAttrs + '>' + homeIco + '<span class="stab-label">' + esc(t.label) + '</span><span class="sr-only"> (고정 탭)</span></button></div>';
+          '" title="시작화면 (닫을 수 없음)"><button type="button" class="stab-tab"' + tabAttrs + '>' + homeIco + '<span class="stab-label">' + (pid === root.nav.EXEC_HOME_ID ? '시작화면' : esc(t.label)) + '</span><span class="sr-only"> (고정 탭)</span></button></div>';
       }
       return '<div class="stab' + (on ? ' active' : '') + '" role="presentation" data-tab-id="' + esc(t.id) +
         '" title="' + esc(t.label) + '"><button type="button" class="stab-tab"' + tabAttrs + '><span class="stab-label">' + esc(t.label) + '</span></button>' +
@@ -988,7 +988,7 @@
     // 머리 띠 제목 단추: 시작화면을 보고 있으면 현재 위치 표시(aria-current)
     const hb = document.getElementById('app-home');
     if (hb) { if (homeId() && navActiveId === homeId()) hb.setAttribute('aria-current', 'page'); else hb.removeAttribute('aria-current'); }
-    if (hb) hb.setAttribute('aria-label', '기관영업지원 시스템, ' + (homeId() === root.nav.EXEC_HOME_ID ? '행사별 일정으로 가기' : '시작화면으로 가기'));   // 임원·영업부장에게는 '시작화면'이라는 글자를 보이지 않는다(첫 화면 = 행사별 일정)
+    if (hb) hb.setAttribute('aria-label', '기관영업지원 시스템, 시작화면으로 가기');   // 12-08: 임원·영업부장의 고정 탭 글자도 '시작화면'(화면 제목은 행사별 일정)
     const apb = document.getElementById('btn-appr');   // 결재함 화면이 열려 있으면 머리 띠 단추가 '지금 화면'
     if (apb) { if (navActiveId === 'approvals') apb.setAttribute('aria-current', 'page'); else apb.removeAttribute('aria-current'); }
     // 항목 구성이 바뀌어 DOM을 새로 만들면 '전국 지도' 옆 미처리 배지도 사라지므로 다시 단다.

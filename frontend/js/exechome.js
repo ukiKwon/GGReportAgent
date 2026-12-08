@@ -5,7 +5,7 @@
   // 서버: ExecHomeController — GET /exec-home/cases · GET /exec-home/events?from=&to= (읽기만, 쓰기 요청 없음). 화면 X-Screen-Id exec_home|exec_events · 버튼 X-Button-Id 는
   //   ExecHomeUiIds 허용 목록과 1:1(자기신고, 시험이 서버 소스와 대조). X-Emp-No 는 app.js 의 fetch 덮개가 붙인다.
   // 판정은 서버가 한다 — 범위(대표 전체·본부장 지정 부서·부장 자기 부서)·완료 여부(completed)·다음 일정(next_event). 화면은 정렬·D-n·이번 주 수·달력 칸만 계산한다.
-  // 지금 서버가 주는 값만 그린다: 참석 세 칸은 UNSET→'–', 시각·장소는 비면 '미기입'(날짜 없으면 '–'). 참석 코드·시각·장소는 서버 커밋 ② 뒤에 ATTEND_LABEL 한 줄로 켠다.
+  // 지금 서버가 주는 값만 그린다: 참석 세 칸은 UNSET→'—', 시각·장소는 비면 '미기입'(날짜 없으면 '—'). '행사별 일정' 화면은 12-08 통합으로 eventsched.js 가 연다.
   // 순수 부분(날짜·정렬·거르기·달력 칸·*Html)은 node 테스트 대상, DOM 부분(mount 이하)은 브라우저 전용.
   const isNode = typeof require === 'function' && typeof module !== 'undefined';
   const logic = isNode ? require('./logic.js') : root.logic;
@@ -29,7 +29,7 @@
     SUBMIT_APPR: '제안서 품의', PROPOSAL_SUBMIT: '제안서 제출', PT: '제안발표(PT)', RESULT: '결과발표', PRIORITY_NEGO: '우선협상', AGREE_LEGAL: '협약서',
     CONTRACT_APPR: '협약체결품의', AFTER_CARE: '사후 관리', CEREMONY: '협약식' };
   eh.CASE_LABEL = { CONTRACTED: '입찰 및 협약 완료', DROPPED: '입찰 종료(미선정)' };
-  eh.ATTEND_LABEL = Object.freeze({});   // 서버 ② 가 참석·불참 코드를 확정하면 여기에 {코드: '참석'} 을 더한다. 모르는 값은 '–'(지어내지 않는다)
+  eh.ATTEND_LABEL = Object.freeze({ ATTEND: '참석', ABSENT: '불참', PENDING: '대기' });   // UNSET·모르는 값은 '—'(지어내지 않는다)
 
   // ── 순수: 값 도우미 ────────────────────────────────────────────────
   const WD = ['일', '월', '화', '수', '목', '금', '토'];
@@ -157,16 +157,10 @@
       if (f.kind && f.kind !== 'all' && e.event_cd !== f.kind) return;
       const d = ymd(e.plan_date);
       if (f.pastEx && d && d < today) { pastHid += 1; return; }
-      if (f.mine && e.my_attend !== true) { mineHid += 1; return; }
+      if (f.mine && e.my_attend !== 'ATTEND') { mineHid += 1; return; }   // 서버 my_attend 는 코드 글자 — 대기·불참·미선택은 참석이 아니다
       list.push(e);
     });
     return { list: list, pastHid: pastHid, mineHid: mineHid };
-  };
-  // 서버가 내 참석(true/false)을 하나라도 주면 '내가 참석하는 행사만 보기'를 쓸 수 있다(지금은 전부 null → 비활성).
-  eh.mineAvailable = function (rows) { return (rows || []).some(function (e) { return e.my_attend === true || e.my_attend === false; }); };
-  eh.effectiveMine = function (v, rows) {
-    if (!eh.mineAvailable(rows)) return false;
-    return v.mine === null || v.mine === undefined ? true : !!v.mine;
   };
   // 같은 날 묶음(날짜 순, 방향 적용), 날짜 없는 행사는 방향과 무관하게 맨 아래. 묶음 안은 서버 순서(기관 이름 → 행사 순서)를 그대로.
   eh.groupEvents = function (list, dir) {
@@ -260,7 +254,13 @@
 
   function attendHtml(v) {
     const t = pick(eh.ATTEND_LABEL, str(v));
-    return t ? '<span class="' + (t === '불참' ? 'eh-abs' : 'eh-yes') + '">' + E(t) + '</span>' : '<span class="eh-no" aria-label="설정 안 함">—</span>';
+    return t ? '<span class="' + (t === '불참' ? 'eh-abs' : t === '대기' ? 'eh-wait' : 'eh-yes') + '">' + E(t) + '</span>' : '<span class="eh-no" aria-label="설정 안 함">—</span>';
+  }
+  // 부장 칸: 참석이고 부서 이름이 있으면 '첫 부서 외 n'(전체는 title·aria-label).
+  function deptAttendHtml(e) {
+    const names = (Array.isArray(e.attend_dept_names) ? e.attend_dept_names : []).map(str).filter(Boolean);
+    if (e.attend_dept_head !== 'ATTEND' || !names.length) return attendHtml(e.attend_dept_head);
+    return '<span class="eh-yes" title="' + E(names.join(', ')) + '" aria-label="참석 부서 ' + E(names.join(', ')) + '">' + E(names.length === 1 ? names[0] : names[0] + ' 외 ' + (names.length - 1)) + '</span>';
   }
   function eventRowHtml(e, g, idx, today) {
     const id = str(e.bid_case_id), d = g.date, past = !!d && d < today, cx = e.event_status === 'CANCELLED';
@@ -276,20 +276,20 @@
     const label = E(pick(eh.EVENT_LABEL, str(e.event_cd)) || e.event_cd) + (cx ? ' <span class="rs-chip none">취소</span>' : '');
     const who = eh.whoText(e.assignee_names);
     return '<tr' + (ID_RE.test(id) ? ' data-eh-row="' + esc(id) + '"' : '') + (cx ? ' class="cx"' : '') + '>' + dcell + '<td>' + tm + '</td><td class="eh-nw">' + label + '</td><td>' + nameBtn(id, e.institution_name) +
-      (who ? '<span class="eh-who">담당 ' + E(who) + '</span>' : '') + '</td><td>' + pl + '</td><td>' + attendHtml(e.attend_ceo) + '</td><td>' + attendHtml(e.attend_exec_head) + '</td><td>' + attendHtml(e.attend_dept_head) + '</td></tr>';
+      (who ? '<span class="eh-who">담당 ' + E(who) + '</span>' : '') + '</td><td>' + pl + '</td><td>' + attendHtml(e.attend_ceo) + '</td><td>' + attendHtml(e.attend_exec_head) + '</td><td>' + deptAttendHtml(e) + '</td></tr>';
   }
   // v = {kind, mine(null=자동), pastEx, evDir}. events = /exec-home/events 응답.
   eh.eventsBodyHtml = function (v, events, today) {
     const rows = (events && events.rows) || [];
-    const mineOn = eh.effectiveMine(v, rows), avail = eh.mineAvailable(rows);
+    const mineOn = !!v.mine;
     const r = eh.filterEvents(rows, { kind: v.kind, mine: mineOn, pastEx: !!v.pastEx }, today);
     const t = DIR[v.evDir === 'desc' ? 'desc' : 'asc'];
     const seg = [['all', '전체']].concat(eh.EVENT_CODES.map(function (c) { return [c, eh.EVENT_LABEL[c]]; })).map(function (k) {
       return '<button type="button" data-eh-kind="' + esc(k[0]) + '" aria-pressed="' + (k[0] === (v.kind || 'all')) + '">' + esc(k[1]) + '</button>';
     }).join('');
     const filters = '<div class="eh-filters"><div class="eh-frow"><span class="eh-fl">행사 종류</span><div class="eh-seg" role="group" aria-label="행사 종류로 거르기">' + seg + '</div></div>' +
-      '<div class="eh-frow"><label class="eh-ck"><input type="checkbox" id="eh-mine"' + (mineOn ? ' checked' : '') + (avail ? '' : ' disabled') + '> 내가 참석하는 행사만 보기</label>' +
-      '<span class="db-why">' + (avail ? (mineOn ? '다른 행사 ' + r.mineHid + '건 숨김' : '') : '참석 설정이 아직 없어 쓸 수 없습니다') + '</span>' +
+      '<div class="eh-frow"><label class="eh-ck"><input type="checkbox" id="eh-mine"' + (mineOn ? ' checked' : '') + '> 참석 행사만 보기</label>' +
+      '<span class="db-why">' + (mineOn ? '다른 행사 ' + r.mineHid + '건 숨김' : '') + '</span>' +
       '<label class="eh-ck"><input type="checkbox" id="eh-pastex"' + (v.pastEx ? ' checked' : '') + '> 지난 행사는 제외</label><span class="db-why">' + (v.pastEx ? '지난 행사 ' + r.pastHid + '건 숨김' : '') + '</span>' +
       '<span class="eh-cnt">행사 ' + r.list.length + '건</span></div></div>';
     const head = '<thead><tr><th scope="col" rowspan="2" aria-sort="' + t[0] + '">' + sortTh('날짜', 'events', v.evDir) + '</th><th scope="col" rowspan="2">시간</th><th scope="col" rowspan="2">행사</th><th scope="col" rowspan="2">기관</th><th scope="col" rowspan="2">장소</th>' +
@@ -474,7 +474,7 @@
   }
   function evResult() {
     const rows = (G && G.events && G.events.rows) || [];
-    return eh.filterEvents(rows, { kind: S.kind, mine: eh.effectiveMine(S, rows), pastEx: S.pastEx }, todayNow());
+    return eh.filterEvents(rows, { kind: S.kind, mine: !!S.mine, pastEx: S.pastEx }, todayNow());
   }
   function paintEvents() {
     if (!host || kind !== 'events' || !S) return;
@@ -530,7 +530,7 @@
       S.excl = !!t.checked; repaint(); refocus('#eh-excl');
       announce('기관 ' + eh.visibleCases((G && G.cases && G.cases.rows) || [], S.excl).length + '곳 표시' + (S.excl ? ', 완료 기관 숨김' : ', 완료 기관 포함'));
     } else if (t.id === 'eh-mine') {
-      S.mine = !!t.checked; repaint(); refocus('#eh-mine'); announce('내가 참석하는 행사만 ' + (S.mine ? '보기' : '보기 해제') + ', 행사 ' + evResult().list.length + '건');
+      S.mine = !!t.checked; repaint(); refocus('#eh-mine'); announce('참석 행사만 ' +(S.mine ? '보기' : '보기 해제') + ', 행사 ' + evResult().list.length + '건');
     } else if (t.id === 'eh-pastex') {
       S.pastEx = !!t.checked; repaint(); refocus('#eh-pastex'); announce('지난 행사 ' + (S.pastEx ? '제외' : '포함') + ', 행사 ' + evResult().list.length + '건');
     }
@@ -601,7 +601,10 @@
     }
   }
 
-  // ── 첫 진입 팝업(안 A) — 로그인 뒤 첫 화면이 열린 다음 app.flushOverdue 가 부른다 ──
+  // '행사별 일정'(eventsched.js)의 기관 이름 → 같은 요약 창. 저장 뒤에 낡은 값을 보이지 않게 행사 자료는 다시 받는다.
+  eh.openSummary = function (caseId, opener) { ensureG().events = null; openSummary(caseId, opener); };
+
+  // ── 첫 진입 팝업(안 A) —로그인 뒤 첫 화면이 열린 다음 app.flushOverdue 가 부른다 ──
   function closePopup() { if (POP && root.dlg) { POP.after = null; root.dlg.close(POP.overlay, { restore: false }); } POP = null; }
   function showPopup(p, who, dateStr, after) {
     const w = document.createElement('div');

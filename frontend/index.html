@@ -3602,7 +3602,6 @@
   .rs-tt.eh-tt td.eh-nw { white-space:nowrap; }
   .eh-seg button { white-space:nowrap; }
   .evs-tt tbody tr.evs-row { cursor:pointer; }
-  .evs-tt tbody tr.evs-row.ro { cursor:default; }
   .evs-tt tbody tr.evs-row:hover td { background:var(--panel2); }
   .evs-tt tbody tr.evs-row:focus-visible { outline:2px solid var(--accent-color); outline-offset:-2px; }
   .evs-tt tbody tr.past td { color:var(--muted); background:var(--panel2); }
@@ -3610,7 +3609,6 @@
   .evs-tt tbody tr.evs-out td { color:var(--muted); }
   .evs-nm { font-weight:700; word-break:keep-all; }
   .evs-tt tbody tr.past .evs-nm { font-weight:400; }
-  .evs-rohint { display:block; font-size:13px; line-height:18px; color:var(--muted); }
   .evs-f [hidden] { display:none; }
   .evs-depts .eh-ck:has(input:disabled) { color:var(--muted); cursor:default; }
   .evs-dlg .dlg-body { display:flex; flex-direction:column; gap:4px; }
@@ -3624,6 +3622,22 @@
   .evs-f input[type=text], .evs-f textarea { width:100%; box-sizing:border-box; min-height:32px; padding:4px 8px; font:inherit; font-size:14px; color:var(--fg); background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r); }
   .evs-f textarea { resize:vertical; white-space:pre-wrap; }
   .evs-depts { display:flex; flex-wrap:wrap; gap:4px 14px; }
+  /* 12-08 통합 '행사별 일정' — 조회 기간 줄, 본인 참석 칸(연한 강조 바탕 = 고칠 수 있음), 작은 창 */
+  .evs-pd { display:inline-flex; align-items:center; gap:6px; }
+  .evs-pd input[type=date] { width:150px; min-height:30px; box-sizing:border-box; }
+  .evs-pd input[aria-invalid=true] { border-color:var(--red); }
+  .evs-pderr { flex-basis:100%; margin:0; font-size:14px; color:var(--red); }
+  .eh-wait { color:var(--fg); }
+  .eh-tt thead th.evs-mine { color:var(--fg); border-bottom:2px solid var(--fg); }
+  .att-b1 { display:inline-flex; align-items:center; justify-content:center; gap:6px; width:100%; min-height:30px; padding:2px 8px; font-size:14px; background:color-mix(in srgb, var(--accent-color) 12%, var(--panel)); border:1px solid color-mix(in srgb, var(--accent-color) 55%, var(--line-strong)); border-radius:var(--r); }
+  .att-b1:hover { background:color-mix(in srgb, var(--accent-color) 20%, var(--panel)); border-color:var(--accent-color); }
+  .att-b1 svg { flex:none; width:12px; height:12px; fill:none; stroke:currentColor; stroke-width:1.3; stroke-linejoin:round; }
+  .evs-own-dlg { width:min(440px, calc(100vw - 32px)); }
+  .evs-own-ctx { display:grid; grid-template-columns:92px minmax(0, 1fr); gap:6px 12px; margin:0 0 14px; font-size:14px; }
+  .evs-own-ctx dt { color:var(--muted); }
+  .evs-own-ctx dd { margin:0; }
+  .evs-own-pick { display:flex; justify-content:center; }
+  .evs-own-pick button, .evs-f .eh-seg button { min-width:64px; text-align:center; }
   /* 행사 일정 관리 끝 */
   /* 주요 일정 시작 — 머리 띠 [주요 일정] 단추(#btn-cal)와 월 달력 창(#mc-win, js/maincal.js). 승인 시안 docs/design/2026-12-07_머리띠_일정표_시안.html 안 A. 격자·칩·범례는 '임원 시작화면' 블록(.eh-*)을 그대로 쓴다. 새 hex·새 변수·box-shadow 없음, 최소 13px */
   body.is-guest #btn-cal { display:none !important; }
