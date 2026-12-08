@@ -25,13 +25,15 @@ const USAGE = `사용법: node apply-mysql.mjs [옵션]
                        이미 적용 기록이 있는 DB 에서만 쓴다(없으면 --baseline 먼저).
 
 로컬 전용 시드(src/test/resources/db-local/mysql/L*.sql, 가상 데이터 — 운영 금지):
-  (옵션 없음)          번호 파일을 다 적용한 뒤 자동 적용 대상(L01_org_users.sql)을 '한 번만' 적용하고
-                       SCHEMA_MIGRATION 에 L01 로 기록한다. 080·081·082 가 적용돼 있어야 하며 아니면 건너뛴다.
+  (옵션 없음)          번호 파일을 다 적용한 뒤 자동 적용 대상(L01_org_users.sql, L03_org_exec_name.sql)을 '한 번만'
+                       적용하고 SCHEMA_MIGRATION 에 L01·L03 으로 기록한다. 080·081·082 가 적용돼 있어야 하며 아니면 건너뛴다.
                        호스트가 localhost/127.0.0.1/::1 이 아니면 시드는 건너뛴다(번호 파일만 적용).
   --no-local-seed      시드를 적용하지 않는다
   --local-seed <ID,ID> 자동 대상이 아닌 시드를 지금 적용(예: --local-seed L02 = 조직 범위 스위치 켜기,
                        --local-seed L09 = 끄기). L02·L09 는 기록 없이 매번 실행된다. localhost 가 아니면 거부.
-  --mark-local-seed <ID>  손으로 이미 적용한 시드를 '실행 없이' 기록(L01 만. 실제 계정이 있을 때만 기록).
+                       L02 직전에는 ops/org_case_dept_backfill.sql(건의 부서 백필, 멱등)을 자동으로 돌리고,
+                       L02 가 멈추면 어느 가드 조건에 걸렸는지와 해당 사번·건 ID 를 알려 준다.
+  --mark-local-seed <ID>  손으로 이미 적용한 시드를 '실행 없이' 기록(L01·L03. 실제 흔적이 있을 때만 기록).
                        L01 이 가드(중복 키 오류)로 멈출 때 쓴다. --dry-run 과 함께 쓰면 검사만 한다.
   --seed-dir <폴더>    시드 폴더(기본: 이 저장소의 src/test/resources/db-local/mysql)
 
@@ -311,7 +313,10 @@ export const LOCAL_SEEDS = [
   // auto: 옵션 없이 자동 적용 / record: 적용 기록을 남겨 한 번만 / probe: --mark-local-seed 가 '정말 적용돼 있나' 확인하는 검사
   { id: 'L01', file: 'L01_org_users.sql', auto: true, record: true, requires: ORG_REQUIRES,
     probe: `SELECT IF((SELECT COUNT(*) FROM USERS WHERE EMP_NO IN (${L01_EMP_NOS.map((n) => `'${n}'`).join(',')}))=${L01_EMP_NOS.length},1,0);` },
-  { id: 'L02', file: 'L02_org_enforce_on.sql', auto: false, record: false, requires: ORG_REQUIRES, probe: null },   // 스위치 켜기 — 명시할 때만, 매번 실행
+  // 배열 순서 = 실행 순서. L03 은 L01 바로 뒤(L02 가 가드로 멈춰도 이름은 맞춰지게).
+  { id: 'L03', file: 'L03_org_exec_name.sql', auto: true, record: true, requires: ORG_REQUIRES,
+    probe: "SELECT IF((SELECT COUNT(*) FROM USERS WHERE EMP_NO='1473958' AND NAME='조본부장')=1,1,0);" },
+  { id: 'L02', file: 'L02_org_enforce_on.sql', auto: false, record: false, requires: ORG_REQUIRES, probe: null, backfill: true },   // 스위치 켜기 — 명시할 때만, 매번 실행
   { id: 'L09', file: 'L09_org_enforce_off.sql', auto: false, record: false, requires: ORG_REQUIRES, probe: null },  // 스위치 끄기
 ];
 
@@ -382,9 +387,106 @@ function loadSeedFiles(dir) {
   });
 }
 
+// ---------- L02 앞뒤: 건의 부서 백필 · 가드 진단 ----------
+
+/** ops/org_case_dept_backfill.sql 의 '<실행시각>' 형식: 현지 시각 + 오프셋('2026-12-03T10:00:00+09:00'). */
+export function isoNow(d = new Date()) {
+  const p = (n) => String(n).padStart(2, '0');
+  const off = -d.getTimezoneOffset();
+  const abs = Math.abs(off);
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
+    + `${off < 0 ? '-' : '+'}${p(Math.floor(abs / 60))}:${p(abs % 60)}`;
+}
+
+export function fillBackfillSql(text, now) {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/.test(String(now))) throw new Error('실행시각 형식이 올바르지 않습니다');
+  if (!String(text).includes("'<실행시각>'")) throw new Error("백필 SQL 에 '<실행시각>' 자리가 없습니다");
+  return String(text).split('<실행시각>').join(now);
+}
+
+const L01_MARKER_SQL = "SELECT COUNT(*) FROM USERS WHERE EMP_NO = '1290574';";
+const CASE_DEPT_COUNT_SQL = 'SELECT COUNT(*) FROM BID_CASE_DEPT;';
+
+/** L02 직전 백필. → 종료 코드. L01 흔적이 없는 DB 는 건드리지 않는다(L02 가드가 멈추고 진단이 알려 준다). */
+async function runBackfill(ctx, io, log, err) {
+  const ask = async (sql) => {
+    const r = await io.query(sql);
+    if (r.code !== 0) throw new Error(String(r.stderr || '').trim() || '조회 실패');
+    return Number(String(r.stdout).trim());
+  };
+  try {
+    if (!(await ask(L01_MARKER_SQL))) { log('건의 부서 백필: L01 가상 계정이 없어 실행하지 않습니다.'); return 0; }
+    if (!ctx.backfillSql) { err('중단: 백필 SQL(ops/org_case_dept_backfill.sql)을 읽지 못했습니다. L02 를 실행하지 않았습니다.'); return 1; }
+    const sql = fillBackfillSql(ctx.backfillSql, ctx.now || isoNow());
+    const before = await ask(CASE_DEPT_COUNT_SQL);
+    const r = await io.runSql(Buffer.from(sql, 'utf8'));
+    if (r.code !== 0) { err(`중단: 건의 부서 백필 실패 — L02 를 실행하지 않았습니다.\n${String(r.stderr || '').trim()}`); return 1; }
+    log(`건의 부서 백필(ops/org_case_dept_backfill.sql): ${(await ask(CASE_DEPT_COUNT_SQL)) - before}건 추가`);
+    return 0;
+  } catch (e) {
+    err(`중단: 건의 부서 백필 확인 실패 — L02 를 실행하지 않았습니다.\n${e.message}`);
+    return 1;
+  }
+}
+
+/**
+ * L02 가드 조건별 읽기 전용 점검. from 은 L02_org_enforce_on.sql 의 조건과 같은 문장(시험이 대조한다) — L02 를 고치면 여기도.
+ * select + from 의 결과 행이 있으면 그 조건에 걸린 것이다.
+ */
+export const L02_GUARD_CHECKS = [
+  { code: 'L01', title: 'L01 가상 계정(김대표 1290574)이 없음', select: "SELECT '1290574'",
+    from: "FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM USERS WHERE EMP_NO = '1290574')",
+    fix: '옵션 없이 한 번 실행해 L01 을 적용하세요(손으로 적용했다면 기록·계정 상태를 확인).' },
+  { code: 'P1', title: '사용 중인 소속 단위가 없는 조직 대상 사용자', select: 'SELECT u.EMP_NO',
+    from: "FROM USERS u WHERE u.STATUS = 'ACTIVE' AND u.ROLE IN ('영업팀', '영업팀장', '영업부장', '디자이너', '전산팀', '전산팀장', '임원') AND NOT EXISTS (SELECT 1 FROM ORG_UNIT o WHERE o.UNIT_CD = u.ORG_UNIT_CD AND o.ENABLED = 1)",
+    fix: '시스템 관리에서 그 사번의 소속을 지정하거나, 시험용으로 만든 계정이면 비활성화하세요.' },
+  { code: 'P2', title: '역할과 소속 단위가 맞지 않음', select: "SELECT CONCAT(u.EMP_NO, ' (', u.ROLE, ' / ', o.UNIT_CD, ')')",
+    from: "FROM USERS u JOIN ORG_UNIT o ON o.UNIT_CD = u.ORG_UNIT_CD AND o.ENABLED = 1 WHERE u.STATUS = 'ACTIVE' AND u.ROLE IN ('영업팀', '영업팀장', '영업부장', '디자이너', '전산팀', '전산팀장', '임원', '예산팀', '예산팀장') AND NOT ( (u.ROLE IN ('영업팀', '영업팀장') AND o.UNIT_LEVEL = 'TEAM' AND o.FUNC_CD = 'SALES') OR (u.ROLE = '영업부장' AND o.UNIT_LEVEL = 'DEPT' AND o.FUNC_CD = 'SALES') OR (u.ROLE = '디자이너' AND o.FUNC_CD = 'SALES' AND o.UNIT_LEVEL IN ('DEPT', 'TEAM')) OR (u.ROLE IN ('전산팀', '전산팀장') AND o.FUNC_CD = 'IT' AND o.UNIT_LEVEL IN ('DEPT', 'TEAM')) OR (u.ROLE = '임원' AND o.UNIT_LEVEL = 'GROUP') OR (u.ROLE IN ('예산팀', '예산팀장') AND o.UNIT_LEVEL <> 'GROUP'))",
+    fix: '역할에 맞는 단위로 소속을 옮기세요(영업팀·팀장=영업 팀, 영업부장=영업 부서, 전산=IT, 임원=그룹).' },
+  { code: 'P3', title: '영업팀원의 결재자가 없거나 다른 팀', select: "SELECT CONCAT(u.EMP_NO, ' (결재자 ', IFNULL(u.APPROVER_EMP_NO, '없음'), ')')",
+    from: "FROM USERS u LEFT JOIN USERS a ON a.EMP_NO = u.APPROVER_EMP_NO WHERE u.STATUS = 'ACTIVE' AND u.ROLE = '영업팀' AND (a.EMP_NO IS NULL OR a.ORG_UNIT_CD IS NULL OR u.ORG_UNIT_CD IS NULL OR a.ORG_UNIT_CD <> u.ORG_UNIT_CD)",
+    fix: '결재라인에서 같은 팀의 팀장을 결재자로 지정하세요.' },
+  { code: 'P3B', title: '영업팀장의 결재자가 상위 부서의 부장이 아님', select: "SELECT CONCAT(u.EMP_NO, ' (결재자 ', IFNULL(u.APPROVER_EMP_NO, '없음'), ')')",
+    from: "FROM USERS u LEFT JOIN ORG_UNIT o ON o.UNIT_CD = u.ORG_UNIT_CD AND o.ENABLED = 1 LEFT JOIN USERS a ON a.EMP_NO = u.APPROVER_EMP_NO WHERE u.STATUS = 'ACTIVE' AND u.ROLE = '영업팀장' AND (o.UNIT_CD IS NULL OR a.EMP_NO IS NULL OR a.ORG_UNIT_CD IS NULL OR a.ORG_UNIT_CD <> o.PARENT_CD)",
+    fix: '결재라인에서 그 팀의 상위 부서 부장을 결재자로 지정하세요.' },
+  { code: 'P4', title: '부서 기록이 없는 사전준비 건(백필로 부서를 못 정함)', select: "SELECT CONCAT(p.BID_CASE_ID, ' (확정자 ', IFNULL(p.CONFIRMED_BY, '없음'), ')')",
+    from: "FROM BID_PREP p WHERE p.STATE_CD <> 'CANCELLED' AND NOT EXISTS (SELECT 1 FROM BID_CASE_DEPT d WHERE d.BID_CASE_ID = p.BID_CASE_ID)",
+    fix: "확정자·배정자에게 영업 부서 소속이 없는 건입니다. 부서를 사람이 정해 넣으세요(기관영업부 D_INST_SALES, 기관사업부 D_INST_BIZ 등):\n"
+      + "      INSERT INTO BID_CASE_DEPT (BID_CASE_ID, DEPT_CD, BASIS_CD, STAMPED_BY, STAMPED_AT) VALUES ('<건ID>', '<부서코드>', 'BF_MANUAL', NULL, '<지금 시각>');" },
+  { code: 'P5', title: "결재자가 '임원'으로 지정된 사용자", select: "SELECT CONCAT(u.EMP_NO, ' (결재자 ', a.EMP_NO, ')')",
+    from: "FROM USERS u JOIN USERS a ON a.EMP_NO = u.APPROVER_EMP_NO WHERE u.STATUS = 'ACTIVE' AND a.ROLE = '임원'",
+    fix: '임원은 결재하지 않습니다. 결재라인을 부장까지로 바꾸세요.' },
+  { code: 'P6', title: '열람 부서 지정의 주인이 본부장이 아니거나 범위가 부서가 아님', select: "SELECT CONCAT(s.EMP_NO, ' (', s.UNIT_CD, ')')",
+    from: "FROM USER_ORG_SCOPE s LEFT JOIN USERS u ON u.EMP_NO = s.EMP_NO LEFT JOIN ORG_UNIT o ON o.UNIT_CD = s.UNIT_CD WHERE u.EMP_NO IS NULL OR NOT (u.ROLE = '임원' AND u.POSITION_TITLE = '본부장' AND u.APPROVAL_GRADE = 'DEPT_HEAD') OR o.UNIT_CD IS NULL OR o.UNIT_LEVEL <> 'DEPT'",
+    fix: '그 열람 부서 지정(USER_ORG_SCOPE)을 지우거나 계정을 임원·본부장·DEPT_HEAD 로 맞추세요.' },
+  { code: 'P7', title: '대표(임원·EXECUTIVE·직위 대표)가 정확히 1명이 아님',
+    select: "SELECT CONCAT('대표 ', COUNT(*), '명: ', IFNULL(GROUP_CONCAT(u.EMP_NO), '없음'))",
+    from: "FROM USERS u WHERE u.STATUS = 'ACTIVE' AND u.ROLE = '임원' AND u.APPROVAL_GRADE = 'EXECUTIVE' AND u.POSITION_TITLE = '대표'",
+    having: 'HAVING COUNT(*) <> 1', fix: '대표 계정이 1명이 되게 직위·등급·상태를 맞추세요.' },
+];
+
+export const guardCheckSql = (c) => `${c.select} ${c.from}${c.having ? ' ' + c.having : ''};`;
+
+/** L02 가 멈춘 뒤: 걸린 조건·사번/건 ID·조치를 출력. SELECT 만 한다. */
+export async function diagnoseL02(io, err = console.error) {
+  err('L02 가드 점검(읽기 전용):');
+  let hit = 0, failed = 0;
+  for (const c of L02_GUARD_CHECKS) {
+    const r = await io.query(guardCheckSql(c));
+    if (r.code !== 0) { failed++; err(`  [${c.code}] 점검 실패: ${String(r.stderr || '').trim() || '오류'}`); continue; }
+    const rows = String(r.stdout).split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    if (rows.length === 0) continue;
+    hit++;
+    err(`  [${c.code}] ${c.title} — ${rows.slice(0, 20).join(', ')}${rows.length > 20 ? ` 외 ${rows.length - 20}건` : ''}`);
+    err(`      조치: ${c.fix}`);
+  }
+  if (hit) err('조치한 뒤 --local-seed L02 를 다시 실행하세요. 스위치는 켜지 않았습니다.');
+  else if (!failed) err('  걸린 가드 조건이 없습니다 — 위의 mysql 오류 메시지를 확인하세요.');
+}
+
 /**
  * 시드 적용 단계. io: { runSql(buf)→{code,stderr}, query(sql)→{code,stdout,stderr}, analyze(f,recorded)→{commit,commentOnly}|null, who }
- * ctx: { opt, seedFiles, seedApplied, migApplied(Set), dryRun, tableReady(함수: 기록표 보장) }
+ * ctx: { opt, seedFiles, seedApplied, migApplied(Set), dryRun, backfillSql(L02 직전 백필 원문), now(시험용) }
  * → 종료 코드(0 정상, 1 실패, 2 중단)
  */
 export async function applyLocalSeeds(ctx, io, log = console.log, err = console.error) {
@@ -406,13 +508,22 @@ export async function applyLocalSeeds(ctx, io, log = console.log, err = console.
     return 2;
   }
   if (plan.run.length === 0) return 0;
-  if (dryRun) { log('[dry-run] 로컬 시드 적용 예정:'); for (const r of plan.run) log(`  ${r.f.file}`); return 0; }
+  if (dryRun) {
+    log('[dry-run] 로컬 시드 적용 예정:');
+    for (const r of plan.run) log(`  ${r.f.file}${r.def.backfill ? ' (직전에 ops/org_case_dept_backfill.sql 실행 — dry-run 은 실행 안 함)' : ''}`);
+    return 0;
+  }
   for (const { def, f } of plan.run) {
+    if (def.backfill) {
+      const code = await runBackfill(ctx, io, log, err);
+      if (code !== 0) return code;
+    }
     log(`로컬 시드 적용 중 ${f.file} ...`);
     const r = await io.runSql(f.buf);
     if (r.code !== 0) {
       err(`중단: ${f.file}\n${String(r.stderr || '').trim()}`);
       if (def.record) err(`기록하지 않았습니다. 가드(중복 키 오류)는 '이미 적용됐거나 실데이터 DB'라는 뜻입니다. 이 DB 에 손으로 이미 적용했다면 --mark-local-seed ${def.id} 로 기록만 하세요.`);
+      if (def.id === 'L02') await diagnoseL02(io, err);
       return 1;
     }
     if (def.record) {
@@ -432,7 +543,7 @@ export async function markLocalSeeds(ctx, io, log = console.log, err = console.e
   const targets = [];
   for (const id of opt.markLocalSeed) {
     const def = LOCAL_SEEDS.find((d) => d.id === id);
-    if (!def.record || !def.probe) { err(`중단: ${id} 는 기록 없이 매번 실행하는 스위치라 기록할 수 없습니다(--mark-local-seed 는 L01 만).`); return 2; }
+    if (!def.record || !def.probe) { err(`중단: ${id} 는 기록 없이 매번 실행하는 스위치라 기록할 수 없습니다(--mark-local-seed 는 L01·L03 만).`); return 2; }
     const f = byId.get(id);
     if (!f) { err(`중단: 시드 파일(${def.file})이 없습니다.`); return 2; }
     if (seedApplied.has(id)) { log(`이미 기록됨: ${id}`); continue; }
@@ -832,7 +943,9 @@ export async function main(argv) {
     if (opt.baseline) return await doBaseline(cfg, files, applied, opt);
     if (opt.markApplied) return await doMarkApplied(cfg, files, applied, opt);
 
-    const seedCtx = (dryRun, migSet) => ({ opt, seedFiles: loadSeedFiles(seedDir), seedApplied, migApplied: migSet, dryRun });
+    let backfillSql = null;
+    try { backfillSql = readFileSync(path.join(dir, 'ops', 'org_case_dept_backfill.sql'), 'utf8'); } catch { /* L02 를 돌릴 때만 필요 — 그때 알린다 */ }
+    const seedCtx = (dryRun, migSet) => ({ opt, seedFiles: loadSeedFiles(seedDir), seedApplied, migApplied: migSet, dryRun, backfillSql });
     if (opt.markLocalSeed) {
       if (applied.size === 0) { console.error('중단: 번호 파일 적용 기록이 비어 있습니다. 먼저 번호 파일을 적용(또는 --baseline)하세요.'); return 2; }
       return await markLocalSeeds(seedCtx(opt.dryRun, new Set(applied.keys())), seedIo);
