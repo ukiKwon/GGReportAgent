@@ -2,7 +2,7 @@
 // 로컬 MySQL 전용 시연 표본 넣기/지우기. 외부 패키지 없음. 비밀번호는 받지도 저장하지도 않는다(mysql -p 가 직접 묻는다).
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -15,6 +15,7 @@ const USAGE = `사용법: evs_sample.cmd <check|apply|undo> [옵션]
   --user <계정>        (GG_DB_USER, 기본 root)
   --db <DB 이름>       (GG_DB_NAME, 기본 ggreportdb)
   --upload-dir <폴더>  서버의 ggreport.prep-attach-dir (GG_PREP_ATTACH_DIR, 기본 kgi-ggreport-web/data/prep-attach)
+  --output-root <폴더> 서버의 ggreport.output-root — 제안서 확정본 파일 자리 (GG_OUTPUT_ROOT, 기본 C:/ggreport-out-local)
 비밀번호는 mysql 이 묻는다(apply 는 점검·넣기 두 번).`;
 
 const opt = {
@@ -24,6 +25,7 @@ const opt = {
   user: process.env.GG_DB_USER || 'root',
   db: process.env.GG_DB_NAME || 'ggreportdb',
   'upload-dir': process.env.GG_PREP_ATTACH_DIR || path.resolve(HERE, '../../../data/prep-attach'),
+  'output-root': process.env.GG_OUTPUT_ROOT || 'C:/ggreport-out-local',
 };
 const argv = process.argv.slice(2);
 const command = argv.shift();
@@ -62,7 +64,7 @@ function precheck() {
     ['BOARD_MATERIAL', 'AGENDA_NO'], ['BOARD_MATERIAL_SNAP', 'VALUES_JSON'], ['BID_PREP_STAGE', 'FACT_DATE'],
     ['BID_PREP_CMT_SET', 'ROW_CNT'], ['BID_PREP_CMT_ROW', 'AMT_Y4'], ['BID_PREP_CMT_MEMO', 'MEMO_TEXT'],
     ['INST_BANK_CONTRACT', 'TERM_TO'], ['INST_BID_TERM', 'TERM_START'], ['NOTICE_ROUND_LOG', 'ACTIVE_PREP'],
-    ['EXT_CHECK', 'DEADLINE_AT'], ['TASKS', 'FINAL_APPROVER'], ['BID_CASES', 'BID_RANK_CD'],
+    ['EXT_CHECK', 'DEADLINE_AT'], ['TASKS', 'FINAL_APPROVER'], ['BID_CASES', 'BID_RANK_CD'], ['BID_IT_ASSIGNMENT', 'KIND_CD'],
   ];
   // apply 는 표본이 없는 DB 에만(항상 새로 만든다)
   const leftover = command === 'apply'
@@ -80,6 +82,10 @@ SELECT 'FAIL 목표 구분 코드(072)가 없습니다.' FROM DUAL WHERE NOT EXI
 SELECT 'FAIL 결과발표 코드(067)가 없습니다.' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM COMMON_CODE WHERE CODE_GROUP = 'DASH_MARK' AND CODE = 'WON');
 SELECT 'FAIL 기관 시드(003·029)가 없습니다.' FROM DUAL WHERE (SELECT COUNT(*) FROM INSTITUTIONS WHERE INSTITUTION_ID IN ('seongbuk', 'g2b-Z003969')) < 2;
 SELECT 'FAIL 단수 금고 코드(041)가 없습니다.' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM COMMON_CODE WHERE CODE_GROUP = 'BANK_RANK' AND CODE = 'SINGLE');
+SELECT 'FAIL 전산팀(ACTIVE) 계정이 없습니다.' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM USERS WHERE ROLE IN ('전산팀', '전산팀장') AND STATUS = 'ACTIVE');
+SELECT 'FAIL 디자이너(ACTIVE) 계정이 없습니다.' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM USERS WHERE ROLE = '디자이너' AND STATUS = 'ACTIVE');
+SELECT 'FAIL 부서 기관영업부·기관사업부(081)가 없습니다.' FROM DUAL
+ WHERE (SELECT COUNT(DISTINCT UNIT_NAME) FROM ORG_UNIT WHERE UNIT_NAME IN ('기관영업부', '기관사업부') AND UNIT_LEVEL = 'DEPT' AND ENABLED = 1) < 2;
 ${leftover}
 SELECT 'CHECK_END';
 `;
@@ -148,31 +154,137 @@ function sampleDocx() {
   ]);
 }
 
+// ---------- 공고문 HWPX(선정 평가표가 든 가상 문서) ----------
+function sampleHwpx() {
+  const rows = [['평가항목', '세부항목', '배점'], ['금융기관의 대내외적 신용도', '신용평가 등급', '25'], ['예금 금리', '정기예금·수시입출금 금리', '22'],
+    ['주민 이용 편의성', '지점·자동화기기 설치', '24'], ['금고업무 관리능력', '전산시스템 구축·운영', '22'], ['지역사회 기여', '협력사업 계획', '7'], ['합계', '', '100']];
+  const para = (t) => `<hp:p><hp:run><hp:t>${t}</hp:t></hp:run></hp:p>`;
+  const tbl = rows.map((r, y) => `<hp:tr>${r.map((t, x) => `<hp:tc><hp:subList>${para(t)}</hp:subList><hp:cellAddr colAddr="${x}" rowAddr="${y}"/><hp:cellSpan colSpan="1" rowSpan="1"/></hp:tc>`).join('')}</hp:tr>`).join('');
+  const sec = '<?xml version="1.0" encoding="UTF-8"?><hs:sec xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section" xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph">'
+    + `${para('샘플·시험용 공고문 — 실제 공고가 아닙니다.')}<hp:p><hp:run><hp:tbl>${tbl}</hp:tbl></hp:run></hp:p></hs:sec>`;
+  return zip([['mimetype', 'application/hwp+zip'], ['Contents/section0.xml', sec]]);
+}
+
+// ---------- 행사 시각·참석 배치 ----------
+// 본점 행사와 기관 방문 행사. 같은 날·시각·장소는 한 자리(참석도 같게). 한 사람은 자리 사이에 2시간 + 이동시간(서울 1, 지방 3)을 둔다.
+// 이사회를 먼저 정한다: 대표나 본부장 중 한 명 이상, 부장 1~2명.
+const FAR = new Set([11, 12, 13, 14, 15, 21, 22]);
+const HQ_TIME = { FIN_COMMITTEE: '10:00', RATE_PRE: '09:30', BIZ_COMMITTEE: '14:00', BOARD: '15:00' };
+const OUT_TIMES = ['09:30', '11:00', '14:00', '16:00'];
+
+function attendanceSql(mainSql) {
+  let seed = 20261208;
+  const rnd = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+  const sittings = new Map();
+  let cases = 0;
+  for (const line of mainSql.split('\n')) {
+    const no = /^\s*\(\s*(\d+),/.exec(line);
+    const d = line.match(/'2026-\d\d-\d\d'/g);
+    if (!no || !d || d.length !== 7) continue;
+    cases += 1;
+    const n = Number(no[1]);
+    const dates = d.map((x) => x.slice(1, -1));
+    const events = [['FIN_COMMITTEE', dates[0]], ['RATE_PRE', dates[1]], ['BIZ_COMMITTEE', dates[2]], ['BOARD', dates[3]], ['PT', dates[5]], ['CEREMONY', dates[6]]];
+    for (const [ev, date] of events) {
+      const outside = !HQ_TIME[ev];
+      const time = outside ? OUT_TIMES[(n * 3 + (ev === 'PT' ? 0 : 1)) % 4] : HQ_TIME[ev];
+      const key = `${date}|${time}|${outside ? `X${n}-${ev}` : ev}`;
+      if (!sittings.has(key)) sittings.set(key, { date, time, ev, site: outside ? `X${n}` : 'HQ', level: outside && FAR.has(n) ? 3 : 1, rows: [] });
+      sittings.get(key).rows.push(n);
+    }
+  }
+  if (cases !== 24) fail(`날짜표를 읽지 못했습니다(${cases}/24).`);
+
+  const busy = { CEO: [], EXE: [], D1: [], D2: [] };
+  const minutes = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+  const free = (who, s) => busy[who].every((o) => {
+    if (o.date !== s.date) return true;
+    const gap = 120 + (o.site === s.site ? 0 : Math.max(o.level, s.level) * 60);
+    return Math.abs(minutes(o.time) - minutes(s.time)) >= gap;
+  });
+  const take = (who, s, want) => {
+    if (!want || !free(who, s)) return 0;
+    busy[who].push(s);
+    return 1;
+  };
+  const ordered = [...sittings.entries()].sort(([ka, a], [kb, b]) => (a.ev === 'BOARD' ? 0 : 1) - (b.ev === 'BOARD' ? 0 : 1) || ka.localeCompare(kb));
+  const values = [];
+  for (const [, s] of ordered) {
+    const board = s.ev === 'BOARD';
+    let ceo = rnd() < 0.4;
+    const exe = rnd() < 0.6;
+    if (board && !ceo && !exe) ceo = true;
+    let d1 = rnd() < 0.55;
+    const d2 = rnd() < 0.45;
+    if (board && !d1 && !d2) d1 = true;
+    const a = [take('CEO', s, ceo), take('EXE', s, exe), take('D1', s, d1), take('D2', s, d2)];
+    for (const n of s.rows) values.push(`(${n},'${s.ev}','${s.time}',${a.join(',')})`);
+  }
+  return `DROP TEMPORARY TABLE IF EXISTS EVS_ATT;
+CREATE TEMPORARY TABLE EVS_ATT (NO INT NOT NULL, EVENT_CD VARCHAR(20) NOT NULL, START_TIME VARCHAR(5) NOT NULL,
+    CEO SMALLINT NOT NULL, EXE SMALLINT NOT NULL, D1 SMALLINT NOT NULL, D2 SMALLINT NOT NULL, PRIMARY KEY (NO, EVENT_CD)) DEFAULT CHARSET=utf8mb4;
+INSERT INTO EVS_ATT VALUES
+${values.join(',\n')};`;
+}
+
+// ---------- 파일 ----------
 const doc = sampleDocx();
-const sha = createHash('sha256').update(doc).digest('hex');
-const target = path.join(path.resolve(opt['upload-dir']), STORE_KEY);
-const isOurs = () => createHash('sha256').update(readFileSync(target)).digest('hex') === sha;
+const hwpx = sampleHwpx();
+const hashOf = (b) => createHash('sha256').update(b).digest('hex');
+const sha = hashOf(doc);
+const sha2 = hashOf(hwpx);
+const STORE_KEY2 = 'e5a4e5a4e5a4e5a4e5a4e5a4e5a4e5a4';
+const FINAL_NAME = '샘플_제안서_확정본.docx';
+const attachDir = path.resolve(opt['upload-dir']);
+const stored = [[path.join(attachDir, STORE_KEY), doc], [path.join(attachDir, STORE_KEY2), hwpx]];
+const isSame = (file, data) => hashOf(readFileSync(file)) === hashOf(data);
+
+// SQL 결과의 'EVSDIR~기관명~작업id~' 줄을 걷어 내고 확정본 파일 경로를 만든다
+function splitDirs(out) {
+  const files = [];
+  for (const m of out.matchAll(/EVSDIR~([^~\r\n]+)~(sample-evs-[0-9a-z-]+)~/g)) {
+    if (/[\\/]|\.\./.test(m[1])) continue;
+    files.push(path.resolve(opt['output-root'], m[1], 'design', m[2], FINAL_NAME));
+  }
+  return { files, text: out.split('\n').filter((l) => !l.includes('EVSDIR~')).join('\n') };
+}
 
 if (command === 'check') {
   precheck();
 } else if (command === 'apply') {
   precheck();
-  if (existsSync(target) && !isOurs()) fail(`같은 이름의 다른 파일이 있어 멈춥니다(아무것도 넣지 않음): ${target}`);
-  mkdirSync(path.dirname(target), { recursive: true });
-  if (!existsSync(target)) writeFileSync(target, doc);
-  console.log(`샘플 파일: ${target}`);
-  const sql = `${sqlFile('event_sched_sample_mysql.sql')}\nSET @s_sha = '${sha}';\nSET @s_size = ${doc.length};\n${sqlFile('event_sched_sample_attach_mysql.sql')}`;
+  mkdirSync(attachDir, { recursive: true });
+  for (const [file, data] of stored) {
+    if (existsSync(file) && !isSame(file, data)) fail(`같은 이름의 다른 파일이 있어 멈춥니다(아무것도 넣지 않음): ${file}`);
+  }
+  for (const [file, data] of stored) if (!existsSync(file)) writeFileSync(file, data);
+  console.log(`샘플 첨부 폴더: ${attachDir}`);
+  const main = sqlFile('event_sched_sample_mysql.sql').replace(/\r\n/g, '\n');
+  const body = main.replace('-- @@EVS_ATT@@', () => attendanceSql(main));
+  const sql = `${body}\nSET @s_sha = '${sha}';\nSET @s_size = ${doc.length};\nSET @s2_sha = '${sha2}';\nSET @s2_size = ${hwpx.length};\n${sqlFile('event_sched_sample_attach_mysql.sql')}`;
   const r = mysql(sql, ['--table']);
-  console.log(r.out);
-  if (r.code !== 0) fail('넣는 중 오류가 났습니다. 원인을 고친 뒤 apply 를 다시 실행하거나 undo 하세요.');
-  console.log('넣기 완료. 서버 설정의 prep-attach-dir 이 위 폴더와 같아야 내려받기가 됩니다.');
+  const { files, text } = splitDirs(r.out);
+  console.log(text);
+  if (r.code !== 0) fail('넣는 중 오류가 났습니다. 원인을 고친 뒤 undo 하고 apply 를 다시 실행하세요.');
+  for (const file of files) {
+    mkdirSync(path.dirname(file), { recursive: true });
+    if (!existsSync(file)) writeFileSync(file, doc);
+  }
+  console.log(`제안서 확정본 파일 ${files.length}개: ${path.resolve(opt['output-root'])}`);
+  console.log('넣기 완료. 서버 설정의 prep-attach-dir·output-root 가 위 폴더들과 같아야 목록과 내려받기가 됩니다.');
 } else {
   const r = mysql(sqlFile('event_sched_sample_undo_mysql.sql'), ['--table']);
-  console.log(r.out);
+  const { files, text } = splitDirs(r.out);
+  console.log(text);
   if (r.code !== 0) fail('지우는 중 오류가 났습니다. 샘플 파일은 그대로 두었습니다.');
-  if (existsSync(target) && isOurs()) {
-    unlinkSync(target);
-    console.log(`샘플 파일 삭제: ${target}`);
+  for (const [file, data] of stored) if (existsSync(file) && isSame(file, data)) unlinkSync(file);
+  for (const file of files) {
+    if (!existsSync(file) || !isSame(file, doc)) continue;
+    unlinkSync(file);
+    let dir = path.dirname(file);
+    for (let i = 0; i < 3; i++, dir = path.dirname(dir)) {   // 작업 폴더 → design → 기관 폴더, 비었을 때만
+      try { rmdirSync(dir); } catch { break; }
+    }
   }
   console.log('지우기 완료.');
 }

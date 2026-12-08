@@ -4,6 +4,7 @@ SET NAMES utf8mb4;
 START TRANSACTION;
 
 SET @key = 'e5a3e5a3e5a3e5a3e5a3e5a3e5a3e5a3';
+SET @key2 = 'e5a4e5a4e5a4e5a4e5a4e5a4e5a4e5a4';   -- 공고문 HWPX(선정 평가표가 든 샘플). @s2_sha·@s2_size
 SET @at = '2026-11-05T01:00:00.000000+00:00';
 
 DROP TEMPORARY TABLE IF EXISTS EVS_AT;
@@ -26,12 +27,13 @@ SELECT a.BID, a.KIND,
                           WHEN 'BIZ_DOC' THEN '출연금심의위원회_자료' WHEN 'BIZ_RES' THEN '출연금심의위원회_결과'
                           WHEN 'BOARD_ADD' THEN '이사회_추가자료' WHEN 'BOARD_RES' THEN '이사회_결과'
                           WHEN 'RATE_DOC' THEN '금리승인_자료' WHEN 'RATE_PRE' THEN '금리승인_결과' ELSE '제안서품의' END,
-              '_', LEFT(COALESCE(i.NAME_KO, p.INSTITUTION_ID), 60), '.docx'),
-       'docx', @s_size, @s_sha, @key, 'CHECKED', NULL, 1, p.CONFIRMED_BY, @at, 0
+              '_', LEFT(COALESCE(i.NAME_KO, p.INSTITUTION_ID), 60), IF(a.KIND = 'NOTICE', '.hwpx', '.docx')),
+       IF(a.KIND = 'NOTICE', 'hwpx', 'docx'), IF(a.KIND = 'NOTICE', @s2_size, @s_size), IF(a.KIND = 'NOTICE', @s2_sha, @s_sha),
+       IF(a.KIND = 'NOTICE', @key2, @key), 'CHECKED', NULL, 1, p.CONFIRMED_BY, @at, 0
   FROM EVS_AT a
   JOIN BID_PREP p ON p.BID_CASE_ID = a.BID
   LEFT JOIN INSTITUTIONS i ON i.INSTITUTION_ID = p.INSTITUTION_ID
- WHERE NOT EXISTS (SELECT 1 FROM BID_PREP_ATTACH x WHERE x.BID_CASE_ID = a.BID AND x.TASK_CD = a.KIND AND x.STORE_KEY = @key);
+ WHERE NOT EXISTS (SELECT 1 FROM BID_PREP_ATTACH x WHERE x.BID_CASE_ID = a.BID AND x.TASK_CD = a.KIND AND x.STORE_KEY IN (@key, @key2));
 
 -- T3 확정본 지정(서버의 FACT 판정과 같은 조건: 이 건 T3 첨부 + 해시 일치)
 UPDATE BID_PREP_TASK t
@@ -43,6 +45,10 @@ UPDATE BID_PREP_TASK t
 
 COMMIT;
 
-SELECT COUNT(*) AS 첨부_행, COUNT(DISTINCT BID_CASE_ID) AS 첨부_있는_건 FROM BID_PREP_ATTACH WHERE STORE_KEY = @key;
+SELECT COUNT(*) AS 첨부_행, COUNT(DISTINCT BID_CASE_ID) AS 첨부_있는_건 FROM BID_PREP_ATTACH WHERE STORE_KEY IN (@key, @key2);
+-- 제안서 확정본 파일을 놓을 자리(evs_sample.mjs 가 읽는다)
+SELECT CONCAT('EVSDIR~', i.NAME_KO, '~', k.TASK_ID, '~') AS DIR
+  FROM TASKS k JOIN BID_PREP p ON p.BID_CASE_ID = k.BID_CASE_ID JOIN INSTITUTIONS i ON i.INSTITUTION_ID = p.INSTITUTION_ID
+ WHERE k.BID_CASE_ID LIKE 'sample-evs-%' AND k.TEAM = '디자이너';
 DROP TEMPORARY TABLE IF EXISTS EVS_AT;
 DROP TEMPORARY TABLE IF EXISTS EVS_K;
