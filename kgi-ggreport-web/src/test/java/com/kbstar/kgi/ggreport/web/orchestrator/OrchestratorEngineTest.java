@@ -104,10 +104,10 @@ public class OrchestratorEngineTest {
         assertEquals("기획승인", orchestrator.pendingGate("dobong"));
         assertFalse(orchestrator.hasFailed("dobong"));
 
-        // 팬아웃은 **부모 1 + 자식 3**을 남긴다(순차 실행이어도 기록의 모양은 같다).
-        assertEquals(4, countSteps(run.getRunId(), OrchNode.DRAFT));
-        assertEquals(3, countChildren(run.getRunId()));
-        assertEquals("영업/전산/예산", String.join("/", visited("draft-role")));
+        // 팬아웃은 **부모 1 + 자식 2**(영업·전산, 12-08)를 남긴다(순차 실행이어도 기록의 모양은 같다).
+        assertEquals(3, countSteps(run.getRunId(), OrchNode.DRAFT));
+        assertEquals(2, countChildren(run.getRunId()));
+        assertEquals("영업/전산", String.join("/", visited("draft-role")));
     }
 
     /** 3단 게이트를 전부 승인하면 끝까지 간다. <b>결재 한 번에 게이트 하나씩</b>이다. */
@@ -159,8 +159,8 @@ public class OrchestratorEngineTest {
 
         assertEquals("반려했는데 다음 게이트로 넘어갔다", "기획승인",
                 orchestrator.pendingGate("dobong"));
-        assertEquals("3팀이 다시 쓰지 않았다(부모 1 + 자식 3)",
-                draftsBefore + 4, countSteps(run.getRunId(), OrchNode.DRAFT));
+        assertEquals("작업 팀이 다시 쓰지 않았다(부모 1 + 자식 2)",
+                draftsBefore + 3, countSteps(run.getRunId(), OrchNode.DRAFT));
     }
 
     /** 이관반려는 <b>기획승인</b>으로 돌아간다(3팀 재작성이 아니다). */

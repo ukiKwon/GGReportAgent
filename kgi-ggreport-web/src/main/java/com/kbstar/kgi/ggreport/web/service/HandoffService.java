@@ -102,12 +102,12 @@ public class HandoffService {
             }
             row.setContact(Teams.inboxName(row.getTeam(), recipients));
             row.setFiles(filesOf(outputRoot, institutionName, row));
-            // 결재까지 끝나야 넘어갈 수 있다(계획 I). 디자이너 작업도 이 목록에 섞여
-            // 오므로 최종완료도 끝난 것으로 본다 — 안 그러면 자기 자신을 기다린다.
+            // 결재까지 끝났는지(계획 I). 디자이너 작업도 이 목록에 섞여 오므로 최종완료도 끝난 것으로 본다 — 안 그러면 자기 자신을 기다린다.
             row.setWorking(!Teams.APPROVED_STATUS.equals(row.getStatus())
                     && !Teams.FINAL_STATUS.equals(row.getStatus()));
             teams.add(row);
-            if (row.isWorking()) {
+            // waiting_on = 디자이너 제출을 막는 팀 — 12-08 영업만(재무·전산은 카드에 '작성 중'으로 실리되 기다리지 않는다)
+            if (row.isWorking() && Teams.DESIGN_PREREQ_TEAMS.contains(row.getTeam())) {
                 waitingOn.add(row.getTeam());
             }
         }

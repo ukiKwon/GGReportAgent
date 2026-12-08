@@ -177,17 +177,40 @@ public class DesignReviewApiTest {
     }
 
     @Test
-    public void 한_팀이라도_2차완료가_아니면_409이고_팀_이름만_싣는다() throws Exception {
+    public void 영업이_2차완료가_아니면_409이고_팀_이름만_싣는다() throws Exception {
         newCase(false);
-        jdbc.update("UPDATE TASKS SET STATUS='1차완료' WHERE BID_CASE_ID=? AND TEAM='전산'", bid);
+        jdbc.update("UPDATE TASKS SET STATUS='1차완료' WHERE BID_CASE_ID=? AND TEAM='영업'", bid);
         MockHttpServletResponse r = call("/bidcases/" + bid + "/design-task", DESIGNER, null);
         assertEquals(409, r.getStatus());
         assertEquals("TEAMS_NOT_DONE", code(r));
         String text = r.getContentAsString(StandardCharsets.UTF_8);
-        assertTrue(text.contains("전산"));
-        assertFalse("담당 이름은 싣지 않는다", text.contains("오전산"));
+        assertTrue(text.contains("영업"));
+        assertFalse(text.contains("전산"));
+        assertFalse("담당 이름은 싣지 않는다", text.contains("김영업"));
         assertEquals(0, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=? AND TEAM='디자이너'", bid));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='DSN_OPEN' AND OUTCOME='BLOCKED'", bid));
+    }
+
+    @Test
+    public void 전산_예산이_작성중이어도_영업이_2차완료면_자리를_열_수_있다() throws Exception {
+        newCase(false);
+        jdbc.update("UPDATE TASKS SET STATUS='작성중' WHERE BID_CASE_ID=? AND TEAM IN ('전산','예산')", bid);
+        assertTrue(get("/design-tasks/ready", DESIGNER).getContentAsString(StandardCharsets.UTF_8).contains(bid));
+        assertEquals(201, call("/bidcases/" + bid + "/design-task", DESIGNER, null).getStatus());
+    }
+
+    @Test
+    public void 전산_예산이_작성중이어도_완료할_수_있다() throws Exception {
+        jdbc.update("UPDATE TASKS SET STATUS='작성중' WHERE BID_CASE_ID=? AND TEAM IN ('전산','예산')", bid);
+        assertEquals(200, complete(DESIGNER).getStatus());
+    }
+
+    @Test
+    public void 영업이_2차완료가_아니면_완료는_409다() throws Exception {
+        jdbc.update("UPDATE TASKS SET STATUS='1차완료' WHERE BID_CASE_ID=? AND TEAM='영업'", bid);
+        MockHttpServletResponse r = complete(DESIGNER);
+        assertEquals(409, r.getStatus());
+        assertEquals("TEAMS_NOT_DONE", code(r));
     }
 
     @Test
@@ -322,8 +345,10 @@ public class DesignReviewApiTest {
         // 디자이너 작업(@Before)이 이미 있다. 예전에는 TASKS 행이 4건이라 409 였다(security N4).
         MockHttpServletResponse r = call("/bidcases/" + bid + "/finalize", HEAD, "{\"approved\":false}");
         assertEquals(200, r.getStatus());
-        assertEquals("세 팀 작업은 작성중으로 돌아간다", 3, count(
-                "SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=? AND TEAM IN ('영업','전산','예산') AND STATUS='작성중'", bid));
+        assertEquals("두 팀 작업은 작성중으로 돌아간다", 2, count(
+                "SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=? AND TEAM IN ('영업','전산') AND STATUS='작성중'", bid));
+        assertEquals("옛 예산 작업은 건드리지 않는다", 1, count(
+                "SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=? AND TEAM='예산' AND STATUS='2차완료'", bid));
         assertEquals("디자이너 작업은 건드리지 않는다", "작성중", status(tid));
         // 세 팀 중 하나가 2차완료가 아니면 여전히 409
         jdbc.update("UPDATE TASKS SET STATUS='1차완료' WHERE BID_CASE_ID=? AND TEAM='전산'", bid);
@@ -400,6 +425,9 @@ public class DesignReviewApiTest {
         String salesTask = jdbc.queryForObject("SELECT TASK_ID FROM TASKS WHERE BID_CASE_ID=? AND TEAM='영업'", String.class, bid);
         assertEquals(401, mockMvc.perform(MockMvcRequestBuilders.patch("/tasks/" + salesTask + "/draft").header("X-User-Id", "web-user")
                 .contentType(MediaType.APPLICATION_JSON).content("{\"by\":\"김영업\",\"content\":\"x\"}")).andReturn().getResponse().getStatus());
+        assertEquals("승인이 끝난 영업 작업은 잠긴다(12-08)", 409, mockMvc.perform(MockMvcRequestBuilders.patch("/tasks/" + salesTask + "/draft").header("X-User-Id", "web-user")
+                .header("X-Emp-No", SALES).contentType(MediaType.APPLICATION_JSON).content(draftBody)).andReturn().getResponse().getStatus());
+        jdbc.update("UPDATE TASKS SET STATUS='작성중' WHERE TASK_ID=?", salesTask);
         assertEquals(200, mockMvc.perform(MockMvcRequestBuilders.patch("/tasks/" + salesTask + "/draft").header("X-User-Id", "web-user")
                 .header("X-Emp-No", SALES).contentType(MediaType.APPLICATION_JSON).content(draftBody)).andReturn().getResponse().getStatus());
     }

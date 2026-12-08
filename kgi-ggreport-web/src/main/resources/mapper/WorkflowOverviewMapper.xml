@@ -48,10 +48,12 @@
   </select>
 
   <select id="selectAssignees" resultMap="overviewPair">
+    <bind name="retiredTeam" value="@com.kbstar.kgi.ggreport.web.support.Teams@RETIRED_TASK_TEAM"/>
     SELECT DISTINCT b.INSTITUTION_ID AS INSTITUTION_ID, t.ASSIGNEE AS VAL
       FROM TASKS t
       JOIN BID_CASES b ON b.BID_CASE_ID = t.BID_CASE_ID
      WHERE t.ASSIGNEE IS NOT NULL
+       AND t.TEAM &lt;&gt; #{retiredTeam}
        AND NOT EXISTS (SELECT 1 FROM BID_PREP wp WHERE wp.BID_CASE_ID = b.BID_CASE_ID AND wp.ORIGIN_CD &lt;&gt; 'GOAL')
      ORDER BY b.INSTITUTION_ID, t.ASSIGNEE
   </select>

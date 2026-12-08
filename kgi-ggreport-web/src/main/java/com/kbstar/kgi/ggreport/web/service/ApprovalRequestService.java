@@ -400,7 +400,50 @@ public class ApprovalRequestService {
         a.setAddEmpNos(in.getAddEmpNos());
         a.setRemoveEmpNos(in.getRemoveEmpNos());
         a.setReason(in.getReason());
+        return salesChangeAfterDraft(assigneeChangeDraft(a, me, skip), me, ui, skip, bidCaseId);
+    }
+
+    /**
+     * 사전준비 상세의 담당자 변경(POST /bidcases/{id}/prep/assignees/change, 사용자 12-08 — 11-25 '결재 없는 변경'을 대신한다).
+     * 목표 건 = 기존 담당자 변경 결재(ASSIGNEE_CHANGE, 결재선 그대로: 팀원 → 그 팀 영업팀장, 영업팀장이 관련되면 영업부장) + skip_approval·시연 스위치면
+     * 같은 트랜잭션 자동 승인(처리자·반영 행위자 = 결재자, EMP_VERIFIED=0, 쪽지 없음 — 12-07 규칙). 관심 건(♥) = 결재를 올리지 않는다(140 C2 D3) →
+     * 11-25 즉시 변경(skip 이면 400 APPROVAL_SKIP_NOT_NEEDED). 처음 지정(사전준비 시작·개설)은 이 경로가 아니다(담당이 없으면 409 NOT_ASSIGNED).
+     * 순서: skip 스위치 403 → 관문(403·404·409) → 사유 400·422 → planChange(400·409) → 요청·결재선 행. 성공 감사 = BID_PREP_ACT ASSIGNEE_CHANGE OK
+     * (TASK_CD APPROVAL_REQ | DEMO_SKIP, 행위자 = 누른 사람)를 같은 트랜잭션에서. 실패 줄은 PrepController.
+     */
+    @Transactional
+    public Map<String, Object> submitPrepAssigneeChange(SysUser me, Actor actor, String bidCaseId, PrepIn.AssigneeChange in, BoardUiIds.Ui ui) {
+        boolean skip = in != null && Boolean.TRUE.equals(in.getSkipApproval());
+        if (skip) proposals.requireSkipOn();   // 403 APPROVAL_SKIP_OFF — 설정만 본다
+        BidPrep p = prep.lockForAssigneeChange(me, bidCaseId);
+        if (!WatchGate.isGoal(p)) {
+            if (skip) {
+                Map<String, Object> d = new LinkedHashMap<>();
+                d.put("code", "APPROVAL_SKIP_NOT_NEEDED");
+                d.put("message", "관심 건의 담당자 변경은 결재 없이 바로 반영됩니다. 체크를 풀고 다시 보내 주세요.");
+                throw ApiException.withDetail(400, d);
+            }
+            return prep.changeAssignees(me, actor, bidCaseId, in, ui);
+        }
+        ApprovalIn.AssigneeChange a = new ApprovalIn.AssigneeChange();
+        a.setBidCaseId(bidCaseId);
+        a.setAddEmpNos(in == null ? null : in.getAddEmpNos());
+        a.setRemoveEmpNos(in == null ? null : in.getRemoveEmpNos());
+        a.setReason(in == null ? null : in.getReason());
         AssigneeDraft d = assigneeChangeDraft(a, me, skip);
+        Map<String, Object> out = salesChangeAfterDraft(d, me, ui, skip, bidCaseId);
+        if (skip) {
+            out.put("added_count", d.plan.getAdd().size());
+            out.put("removed_count", d.plan.getRemove().size());
+            out.put("assignee_count", assignments.activeEmpNos(bidCaseId).size());
+        }
+        out.put("can_view", prep.canViewPrep(me, bidCaseId));
+        prepAudit.record(bidCaseId, "ASSIGNEE_CHANGE", "OK", p.getStateCd(), skip ? "DEMO_SKIP" : "APPROVAL_REQ", actor, ui);
+        return out;
+    }
+
+    /** 담당자 변경 결재 행을 만든 뒤 — skip 이면 같은 트랜잭션에서 승인·반영(12-07 규칙), 아니면 결재자에게 알림. 제안팀 화면·사전준비 상세 공용. */
+    private Map<String, Object> salesChangeAfterDraft(AssigneeDraft d, SysUser me, BoardUiIds.Ui ui, boolean skip, String bidCaseId) {
         Map<String, Object> out = new LinkedHashMap<>();
         if (skip) {
             // 12-07 규칙 그대로 — 처리자(ACTED_BY)·반영 행위자 = planChange 가 정한 결재자(영업팀장 / 팀장 관련이면 영업부장), EMP_VERIFIED=0, 쪽지 없음
@@ -1136,6 +1179,14 @@ public class ApprovalRequestService {
 
     private static final String IT_TEAM = "전산";
 
+    private static List<String> textsOf(JsonNode array) {
+        List<String> out = new ArrayList<>();
+        for (JsonNode n : array) {
+            out.add(n.asText());
+        }
+        return out;
+    }
+
     /** 상신 때 전산팀장이 관리자여서 ADMIN 단계를 붙이지 않은 권한 신청인가(payload 는 서버가 만든 값만 담는다). */
     private static boolean adminByLine(ApprovalRequest r) {
         return ApprovalTypes.PERM_REQUEST.equals(r.getReqType())
@@ -1160,7 +1211,12 @@ public class ApprovalRequestService {
     /** 최종 승인 후처리. 권한 신청이면 신청한 사용자의 권한을 반영하고 변경 이력에 요청 번호를 남긴다. */
     private String applyApproved(ApprovalRequest r, SysUser decider, Actor actor, BoardUiIds.Ui prepUi) {
         if (ApprovalTypes.ASSIGNEE_CHANGE.equals(r.getReqType())) {
-            return assignments.applyChange(r, decider, actor, prepUi);
+            String note = assignments.applyChange(r, decider, actor, prepUi);
+            // 사용자 12-08 — 결재 승인으로 반영되면 들어온 사람·빠진 사람에게 알린다. 시연 건너뛰기는 applyChange 를 직접 불러 여기를 지나지 않는다(쪽지 없음, 12-07)
+            JsonNode p = read(r.getPayload());
+            prep.notifyAssigneeApplied(p.path("bid_case_id").asText(""), textsOf(p.path("add_emp_nos")),
+                    textsOf(p.path("remove_emp_nos")), decider);
+            return note;
         }
         if (ApprovalTypes.BOARD_SUBMIT.equals(r.getReqType())) {
             return materials.applyConfirm(r, decider, actor);

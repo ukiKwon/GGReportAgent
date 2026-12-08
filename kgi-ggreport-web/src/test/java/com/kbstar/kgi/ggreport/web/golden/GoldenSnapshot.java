@@ -84,6 +84,11 @@ public final class GoldenSnapshot {
                 Collections.unmodifiableMap(h), body);
     }
 
+    /** 기대 본문만 바꾼 사본 — Java 가 의도적으로 벗어난 자리에만 쓴다(골든 README). 골든 파일은 그대로다. */
+    public GoldenSnapshot withBody(JsonNode newBody) {
+        return new GoldenSnapshot(name, method, url, status, requestBody, headers, newBody);
+    }
+
     public static GoldenSnapshot load(Path file) {
         try {
             JsonNode root = MAPPER.readTree(file.toFile());

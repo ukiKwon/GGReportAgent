@@ -65,21 +65,23 @@ public class GoldenWriteScenarioTest {
         APPROVER_EMP.put("13_participation_tier3", "2674805");   // 영업부장
         APPROVER_EMP.put("24_bidcase_finalize", "2674805");      // 영업부장
         APPROVER_EMP.put("17_task0_approve", "5047192");   // 영업팀장
-        APPROVER_EMP.put("20_task1_approve", "9026715");   // 예산팀장
         APPROVER_EMP.put("23_task2_approve", "6295038");   // 전산팀장
         APPROVER_EMP.put("14_bidcase_detail_confirmed", "3918264");   // 영업팀 — workflow 열람
         APPROVER_EMP.put("25_bidcases_assignee_view", "5047192");     // 영업팀장 — 영업 팀 담당자 목록(dave는 사용자 아님)
-        // 15~23 작성자 'dave' — 세 팀 쓰기는 서버가 사번으로 신원을 정한다(TeamTaskGate). 재생 동안만 팀마다 'dave' 가상 계정을 둔다.
+        // 15~23 작성자 'dave'(18~20 예산 세트는 12-08부터 재생하지 않는다) — 작업 팀 쓰기는 서버가 사번으로 신원을 정한다(TeamTaskGate). 재생 동안만 팀마다 'dave' 가상 계정을 둔다.
         APPROVER_EMP.put("15_task0_draft_claim", "7000101");   // 영업팀 dave
         APPROVER_EMP.put("16_task0_submit", "7000101");
-        APPROVER_EMP.put("18_task1_draft_claim", "7000102");   // 예산팀 dave
-        APPROVER_EMP.put("19_task1_submit", "7000102");
         APPROVER_EMP.put("21_task2_draft_claim", "7000103");   // 전산팀 dave
         APPROVER_EMP.put("22_task2_submit", "7000103");
     }
 
     /** 가상(실제 인물·사번 무관) — 15~23 동안만. 25 는 dave 가 사용자가 아님을 전제하므로 끝나면 지운다. */
-    private static final String[][] DAVES = {{"7000101", "영업팀"}, {"7000102", "예산팀"}, {"7000103", "전산팀"}};
+    private static final String[][] DAVES = {{"7000101", "영업팀"}, {"7000103", "전산팀"}};
+
+    /** 12-08 의도된 차이 — 예산 작업 없음(골든 README). 기대 본문에서만 뺀다. */
+    private static final java.util.Set<String> WITHOUT_RETIRED = new java.util.HashSet<String>(java.util.Arrays.asList(
+            "13_participation_tier3", "14_bidcase_detail_confirmed", "24_bidcase_finalize",
+            "29_timeline_after", "30_workflow_status"));
 
     @Before
     public void setUp() {
@@ -103,18 +105,18 @@ public class GoldenWriteScenarioTest {
         play("12_participation_tier2", bidCaseId);
 
         JsonNode confirmed = play("13_participation_tier3", bidCaseId);
-        // 3단 결재가 통과한 그 순간 팀별 작업 3건이 생긴다 — 골든 본문이 이미 이걸
+        // 3단 결재가 통과한 그 순간 팀별 작업 2건(영업·전산)이 생긴다 — 골든 본문이 이미 이걸
         // 대조하지만, 깨졌을 때 무엇이 틀렸는지 한 줄로 보이게 따로 확인한다.
         assertEquals("참여확정이 아니다", "참여확정",
                 confirmed.path("participation_status").asText());
-        assertEquals("팀별 작업이 3건이 아니다", 3, confirmed.path("tasks").size());
-        assertEquals("작업 정렬이 팀 이름순이 아니다(영업·예산·전산)",
-                "영업/예산/전산", teamsOf(confirmed));
+        assertEquals("팀별 작업이 2건이 아니다", 2, confirmed.path("tasks").size());
+        assertEquals("작업 정렬이 팀 이름순이 아니다(영업·전산)",
+                "영업/전산", teamsOf(confirmed));
 
         play("14_bidcase_detail_confirmed", bidCaseId);
         참여확정_직후_쪽지가_한_건_남는다();
 
-        결재_3세트를_돈다(confirmed);
+        결재_2세트를_돈다(confirmed);
         제출이_각_팀장에게_결재요청을_보낸다();
 
         // ③ 최종 확정 → 그 뒤의 조회 5종. 확정이 기관 단계를 7로 올리므로 25~30 이
@@ -126,7 +128,7 @@ public class GoldenWriteScenarioTest {
         assertEquals("5047192", jdbc.queryForObject(actSql, String.class, bidCaseId, "DECISION_T2"));
         assertEquals("2674805", jdbc.queryForObject(actSql, String.class, bidCaseId, "DECISION_T3"));
         assertEquals("2674805", jdbc.queryForObject(actSql, String.class, bidCaseId, "FINALIZE_APPROVE"));
-        확정이_3팀_초안을_제안서로_묶는다();
+        확정이_작업팀_초안을_제안서로_묶는다();
         play("25_bidcases_assignee_view", null);
         play("26_tasks_team_view", null);
         play("27_notifications_sales", null);
@@ -145,7 +147,8 @@ public class GoldenWriteScenarioTest {
      * {@code 영업팀} 으로 새면 팀장 결재함이 영원히 비고 아무도 그걸 모른다.
      */
     private void 제출이_각_팀장에게_결재요청을_보낸다() throws Exception {
-        for (String lead : new String[]{"영업팀장", "예산팀장", "전산팀장"}) {
+        assertEquals("예산팀장에게 결재요청이 갔다", 0, inboxOf("예산팀장").size());
+        for (String lead : new String[]{"영업팀장", "전산팀장"}) {
             JsonNode inbox = inboxOf(lead);
             assertEquals(lead + " 결재함이 1건이 아니다", 1, inbox.size());
             assertEquals(lead + " 쪽지 종류가 다르다",
@@ -157,7 +160,7 @@ public class GoldenWriteScenarioTest {
     }
 
     /**
-     * 골든 {@code 15}~{@code 23} — 작업 3건을 각각 임시저장 → 제출 → 결재.
+     * 골든 {@code 15}~{@code 23} — 작업 2건(영업·전산)을 각각 임시저장 → 제출 → 결재. 18~20(예산)은 12-08부터 재생하지 않는다.
      *
      * <p>⚠️ <b>어느 작업이 {@code task0} 인지는 골든 파일 이름이 정한다.</b> URL 은
      * 셋 다 {@code /tasks/task-<ID>/…} 로 똑같이 정규화돼 있어 URL 만으로는 구분되지
@@ -165,11 +168,10 @@ public class GoldenWriteScenarioTest {
      * 의 {@code tasks} 배열 순서(= 팀 이름순 영업·예산·전산)다. 그래서 그 순서로
      * 짝지어 돈다 — 골든 본문에 {@code team} 이 들어 있어 잘못 짝지으면 바로 드러난다.
      */
-    private void 결재_3세트를_돈다(JsonNode confirmed) throws Exception {
+    private void 결재_2세트를_돈다(JsonNode confirmed) throws Exception {
         JsonNode taskList = confirmed.path("tasks");
         String[][] steps = {
                 {"15_task0_draft_claim", "16_task0_submit", "17_task0_approve"},
-                {"18_task1_draft_claim", "19_task1_submit", "20_task1_approve"},
                 {"21_task2_draft_claim", "22_task2_submit", "23_task2_approve"},
         };
         for (int i = 0; i < steps.length; i++) {
@@ -230,6 +232,9 @@ public class GoldenWriteScenarioTest {
         if (emp != null) {
             snapshot = snapshot.withHeader("X-Emp-No", emp);
         }
+        if (WITHOUT_RETIRED.contains(name)) {
+            snapshot = snapshot.withBody(withoutRetiredTeam(snapshot.body()));
+        }
         GoldenRunner.Result result = runner.run(snapshot);
         if (!result.passed()) {
             fail(name + " 이 골든과 다르다:\n" + result.failure());
@@ -237,8 +242,46 @@ public class GoldenWriteScenarioTest {
         return result.rawBody();
     }
 
+    /** 기대 본문에서 옛 예산 팀 원소와 예산 제출 타임라인 1건을 뺀 사본. 안 읽은 쪽지 수(30)도 그 1건만큼 줄인다. */
+    private static JsonNode withoutRetiredTeam(JsonNode body) {
+        JsonNode copy = body.deepCopy();
+        strip(copy);
+        if (copy.has("notifications_unread")) {
+            ((com.fasterxml.jackson.databind.node.ObjectNode) copy)
+                    .put("notifications_unread", copy.get("notifications_unread").asInt() - 1);   // 예산 제출 결재요청 쪽지
+        }
+        return copy;
+    }
+
+    private static void strip(JsonNode node) {
+        if (node.isArray()) {
+            com.fasterxml.jackson.databind.node.ArrayNode arr = (com.fasterxml.jackson.databind.node.ArrayNode) node;
+            for (int i = arr.size() - 1; i >= 0; i--) {
+                if (isRetired(arr.get(i))) {
+                    arr.remove(i);
+                } else {
+                    strip(arr.get(i));
+                }
+            }
+        } else if (node.isObject()) {
+            java.util.Iterator<JsonNode> it = node.elements();
+            while (it.hasNext()) {
+                strip(it.next());
+            }
+        }
+    }
+
+    private static boolean isRetired(JsonNode e) {
+        if (!e.isObject()) {
+            return false;
+        }
+        String retired = com.kbstar.kgi.ggreport.web.support.Teams.RETIRED_TASK_TEAM;
+        return retired.equals(e.path("team").asText(null))
+                || e.path("content").asText("").contains(" " + retired + " 작업물 ");
+    }
+
     /**
-     * 최종 확정은 <b>3팀 초안을 제안서 PPTX 로 묶는다</b>(단계 5 Task 5.2).
+     * 최종 확정은 <b>작업 팀(영업·전산) 초안을 제안서 PPTX 로 묶는다</b>(단계 5 Task 5.2).
      * 골든 {@code 24}~{@code 30} 은 이 파일도, {@code pptx_path} 도 보지 않는다 —
      * 그래서 여기서 따로 확인한다.
      *
@@ -247,7 +290,7 @@ public class GoldenWriteScenarioTest {
      * <b>전산팀 초안이 오류도 경고도 없이 빠졌다</b>(원본 테스트도 {@code "IT"} 로
      * 넣어 못 잡았다). 이관하며 고친 자리이므로 회귀를 여기서 막는다.
      */
-    private void 확정이_3팀_초안을_제안서로_묶는다() throws Exception {
+    private void 확정이_작업팀_초안을_제안서로_묶는다() throws Exception {
         JsonNode artifacts = new ObjectMapper().readTree(bodyOf(
                 MockMvcRequestBuilders.get("/institutions/dobong/artifacts")));
         String pptxPath = artifacts.path("pptx_path").asText(null);
@@ -277,11 +320,12 @@ public class GoldenWriteScenarioTest {
             in.close();
         }
 
-        assertEquals("표지 + 배점표 + 3팀 = 5장이어야 한다(전산 파트가 빠지면 4장이다)",
-                5, slideCount(pptx));
-        for (String team : new String[]{"영업 파트", "전산 파트", "예산 파트"}) {
+        assertEquals("표지 + 배점표 + 2팀 = 4장이어야 한다(전산 파트가 빠지면 3장이다)",
+                4, slideCount(pptx));
+        for (String team : new String[]{"영업 파트", "전산 파트"}) {
             assertEquals(team + " 슬라이드가 없다: " + texts, true, texts.contains(team));
         }
+        assertEquals("예산 파트 슬라이드가 남았다: " + texts, false, texts.contains("예산 파트"));
     }
 
     private static int slideCount(java.io.File pptx) throws Exception {

@@ -52,8 +52,8 @@ public class BidCaseCommandService {
     /** 마지막 단계. 여기서 '참여'면 확정이다. */
     private static final int FINAL_TIER = 3;
 
-    /** 최종 확정이 걸린 작업 수 = 작성 3팀. */
-    private static final int TEAM_COUNT = 3;
+    /** 최종 확정이 걸린 작업 수 = 작업 팀(영업·전산, 12-08). */
+    private static final int TEAM_COUNT = Teams.TASK_TEAMS.size();
     /** 최종 확정 뒤의 기관 단계(원본 {@code UPDATE institutions SET stage = 7}). */
     private static final int FINALIZED_STAGE = 7;
 
@@ -206,10 +206,10 @@ public class BidCaseCommandService {
         if (bidCase == null) {
             throw ApiException.notFound("bid case not found");
         }
-        // 디자이너 작업 자리(TEAM='디자이너', NEXT 100 ⑥)가 열려 있어도 확정 판단은 세 팀(AUTHORING_TEAMS)만 본다.
+        // 디자이너 작업 자리·옛 예산 작업이 남아 있어도 확정 판단은 작업 팀(TASK_TEAMS = 영업·전산, 12-08)만 본다.
         List<TaskSummary> summaries = new ArrayList<TaskSummary>();
         for (TaskSummary s : tasks.selectSummaries(bidCaseId)) {
-            if (Teams.AUTHORING_TEAMS.contains(s.getTeam())) {
+            if (Teams.TASK_TEAMS.contains(s.getTeam())) {
                 summaries.add(s);
             }
         }
@@ -256,7 +256,7 @@ public class BidCaseCommandService {
         }
         Set<String> existing = new HashSet<String>(tasks.selectTeams(bidCaseId));
         List<String> created = new ArrayList<String>();
-        for (String team : Teams.AUTHORING_TEAMS) {
+        for (String team : Teams.TASK_TEAMS) {   // 12-08 예산 작업은 만들지 않는다
             if (existing.contains(team)) {
                 continue;
             }

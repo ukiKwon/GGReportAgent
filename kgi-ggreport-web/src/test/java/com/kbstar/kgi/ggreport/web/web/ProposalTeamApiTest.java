@@ -194,6 +194,9 @@ public class ProposalTeamApiTest {
         assertEquals(1, activeIt(IT2));
         assertEquals("문태양", assignee(t));
         assertEquals(200, draft(t, IT2));
+        // 12-08 — 승인 반영이면 요청자가 스스로 빠져도 해제 쪽지를 받고(처리한 본인만 제외), 들어온 사람은 지정 쪽지 한 번
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT = ? AND CONTENT LIKE '%담당에서 빠졌습니다%'", Integer.class, IT).intValue());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT = ? AND CONTENT LIKE '[IT 배정]%'", Integer.class, IT2).intValue());
     }
 
     @Test
@@ -273,6 +276,7 @@ public class ProposalTeamApiTest {
         assertEquals("ASSIGNEE_CHANGE", jdbc.queryForObject("SELECT REQ_TYPE FROM APPROVAL_REQUEST WHERE REQ_ID = ?", String.class, id));
         expect(200, decide(id, LEAD));
         assertEquals("김영업", assignee(t));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT = ? AND CONTENT LIKE '[담당자 지정]%'", Integer.class, SALES2).intValue());
     }
 
     // ── 열람 ─────────────────────────────────────────────────────────

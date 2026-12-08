@@ -77,8 +77,11 @@
   };
 
   // ── 이관 패키지 (기능 ①·②) ─────────────────────────────────────────
+  // 예산팀은 실제로 없다(2026-12-08 사용자) — 남아 있는 옛 작업도 작업함에는 그리지 않는다.
+  function isWorkTeam(team) { return team !== '예산'; }
+
   designer.handoffRows = function (payload) {
-    return (((payload || {}).teams) || []).map(function (t) {
+    return (((payload || {}).teams) || []).filter(function (t) { return isWorkTeam(t.team); }).map(function (t) {
       const content = t.draft_content || '';
       return {
         team: t.team,
@@ -126,9 +129,9 @@
   // 규칙 자체를 화면에서 다시 정의하지는 않는다.
   designer.waitingOn = function (payload) {
     const p = payload || {};
-    if (Array.isArray(p.waiting_on)) return p.waiting_on;
+    if (Array.isArray(p.waiting_on)) return p.waiting_on.filter(isWorkTeam);
     return (p.teams || []).filter(function (t) { return t.working; })
-      .map(function (t) { return t.team; });
+      .map(function (t) { return t.team; }).filter(isWorkTeam);
   };
 
   designer.canSubmit = function (task, files, handoff) {
@@ -150,7 +153,12 @@
     if ((files || []).length === 0) return '작업물을 하나 이상 업로드한 뒤 제출할 수 있습니다.';
     const waiting = handoff ? designer.waitingOn(handoff) : [];
     if (waiting.length) {
-      return waiting.join('·') + '팀이 아직 작업 중입니다 — 끝난 뒤에 제출할 수 있습니다.';
+      const names = waiting.map(function (t) {
+        const label = roles.partLabel(t);
+        return label === t ? t + '팀' : label;
+      });
+      const josa = /파트$/.test(names[names.length - 1]) ? '가' : '이';
+      return names.join(', ') + josa + ' 아직 작업 중입니다 — 끝난 뒤에 제출할 수 있습니다.';
     }
     return '';
   };
@@ -200,8 +208,8 @@
     const ready = designer.packageReady(payload);
     container.innerHTML =
       '<div class="dg-pkg-head">' + (ready
-        ? '<span class="dg-tag ok">전 팀 승인완료</span>'
-        : '<span class="dg-tag work">일부 팀이 아직 승인 전입니다</span>') +
+        ? '<span class="dg-tag ok">전 파트 승인완료</span>'
+        : '<span class="dg-tag work">일부 파트가 아직 승인 전입니다</span>') +
       (payload.pptx_path
         ? ' <span class="dg-pptx">📦 ' + esc(payload.pptx_path) + '</span>' : '') +
       '</div>' +
@@ -216,7 +224,7 @@
             }).join('') + '</div>'
           : '<div class="dg-team-files none">받은 파일 없음</div>';
         return '<div class="dg-card' + (r.ready ? ' ready' : '') + '">' +
-          '<div class="dg-card-head"><b>' + esc(r.team) + '</b>' +
+          '<div class="dg-card-head"><b>' + esc(roles.partLabel(r.team)) + '</b>' +
           '<span class="' + r.tag.cls + '">' + esc(r.tag.text) + '</span>' +
           (r.author ? '<span class="dg-who">' + esc(r.author) + '</span>' : '') +
           '<button class="dg-ask" data-to="' + esc(r.contact) + '">문의</button></div>' +
@@ -468,7 +476,10 @@
   // 예전에는 '디자이너 작업함'으로 굳어 있어 영업팀 담당자가 들어와도 그렇게 보였다.
   designer.headline = function (prof) {
     const team = ((prof || {}).team || '').trim();
-    return team ? team + ' 작업함' : '작업함';
+    if (!team) return '작업함';
+    const key = /팀장$/.test(team) ? team.slice(0, -1) : team;   // 팀장도 같은 파트의 작업함이다
+    const label = roles.partLabel(key);
+    return (label === key ? team : label) + ' 작업함';
   };
 
   // 제출하면 누구에게 가는지 — server/teams.py의 lead_of와 같은 규칙이다.

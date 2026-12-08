@@ -742,13 +742,21 @@ public class PrepSubmitDocApiTest {
         assertEquals(0, count("SELECT CHECKED_YN FROM BID_PREP_DOC_ITEM WHERE ITEM_ID=?", id));
     }
 
+    /** 12-08 — 담당자 변경은 팀장 결재. 요청하고 영업팀장이 승인한다. */
+    private void changeAndApprove(String path, String emp, String body) throws Exception {
+        MvcResult r = postJson(path, emp, body);
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        MvcResult d = postJson("/approval-requests/" + json(r).path("req_id").asLong() + "/decide", LEAD, "{\"decision\":\"APPROVE\",\"comment\":null}");
+        assertEquals(text(d), 200, d.getResponse().getStatus());
+    }
+
     @Test
     public void 담당자가_바뀌면_옛_담당자는_못_고치고_새_담당자가_옛_항목을_고친다() throws Exception {
         String bid = opened();
         long id = addOne(bid, "옛 담당이 적은 서류", "REQ");
         String path = "/bidcases/" + bid + "/prep/assignees/change";
-        assertEquals(200, postJson(path, MEMBER2, "{\"add_emp_nos\":" + arr(MEMBER) + ",\"reason\":\"함께 맡음\"}").getResponse().getStatus());
-        assertEquals(200, postJson(path, MEMBER, "{\"remove_emp_nos\":" + arr(MEMBER2) + ",\"reason\":\"업무 조정\"}").getResponse().getStatus());
+        changeAndApprove(path, MEMBER2, "{\"add_emp_nos\":" + arr(MEMBER) + ",\"reason\":\"함께 맡음\"}");
+        changeAndApprove(path, MEMBER, "{\"remove_emp_nos\":" + arr(MEMBER2) + ",\"reason\":\"업무 조정\"}");
         assertEquals(404, add(bid, MEMBER2, "새 서류", "REQ").getResponse().getStatus());
         MvcResult r = editRaw(bid, MEMBER, id, editBody(1, "새 담당이 고친 서류", "REQ", null, null, null));
         assertEquals(text(r), 200, r.getResponse().getStatus());

@@ -69,7 +69,7 @@ public class HandoffApiTest {
         }
         assertFalse("자기 팀이 들어가면 안 된다 — 자기가 쓴 것을 받을 이유가 없다",
                 teams.contains(myTeam));
-        assertEquals("나머지 작성 2팀이 와야 한다", 2, teams.size());
+        assertEquals("나머지 작업 팀 1곳이 와야 한다(12-08 영업·전산)", 1, teams.size());
         for (String agentTeam : new String[]{"RFI분석", "취합", "검증"}) {
             assertFalse("에이전트 단계는 사람 작성물이 없어 빈 카드가 된다: " + agentTeam,
                     teams.contains(agentTeam));
@@ -97,19 +97,25 @@ public class HandoffApiTest {
 
     /**
      * {@code waiting_on} 은 디자이너 제출을 막는 근거이자 <b>"왜 제출할 수 없는지"</b>를
-     * 설명하는 문구의 재료다. 결재 전에는 팀이 남아 있어야 한다.
+     * 설명하는 문구의 재료다. 사용자 12-08: 디자이너 선행 조건은 영업팀장 승인 하나라 영업만 남는다(전산·예산은 working 이어도 기다리지 않는다).
      */
     @Test
-    public void 결재_전에는_waiting_on에_팀이_남는다() throws Exception {
+    public void 결재_전에는_waiting_on에_영업만_남는다() throws Exception {
         List<JsonNode> tasks = 참여확정까지_진행한다();
-        JsonNode handoff = handoffOf(tasks.get(0).path("task_id").asText());
+        JsonNode other = null;
+        for (JsonNode t : tasks) {
+            if (!"영업".equals(t.path("team").asText())) {
+                other = t;
+            }
+        }
+        JsonNode handoff = handoffOf(other.path("task_id").asText());
 
         List<String> waiting = new ArrayList<>();
         for (JsonNode team : handoff.path("waiting_on")) {
             waiting.add(team.asText());
         }
-        assertEquals("아직 아무도 결재를 안 받았으므로 실린 2팀이 그대로 남는다",
-                2, waiting.size());
+        assertEquals("영업 결재 전이므로 영업만 남는다", Collections.singletonList("영업"), waiting);
+        assertEquals(1, handoff.path("teams").size());
 
         for (JsonNode team : handoff.path("teams")) {
             assertTrue(team.path("team").asText() + " 이 working 이 아니다",
@@ -132,7 +138,7 @@ public class HandoffApiTest {
     // ── 준비 ──────────────────────────────────────────────────────────
 
     /**
-     * 공고 생성 → 참여결정 3단. 그 순간 팀별 작업 3건이 생긴다.
+     * 공고 생성 → 참여결정 3단. 그 순간 팀별 작업 2건(영업·전산)이 생긴다.
      *
      * <p>본문 모양은 골든 {@code 10}~{@code 13} 에서 그대로 가져왔다 —
      * {@code {tier, role, by, choice}} 다. 손으로 지어내면 400 이 난다(실제로 겪었다).
@@ -168,7 +174,7 @@ public class HandoffApiTest {
         for (JsonNode task : confirmed.path("tasks")) {
             tasks.add(task);
         }
-        assertEquals("팀별 작업이 3건이 아니다", 3, tasks.size());
+        assertEquals("팀별 작업이 2건이 아니다", 2, tasks.size());
         return Collections.unmodifiableList(tasks);
     }
 

@@ -38,10 +38,10 @@ public class DeliverableAssembler {
      * 빠진다.</b> 오류도 경고도 없이 슬라이드 한 장이 없어질 뿐이라 아무도 모른다
      * (원본 테스트 {@code test_assembler.py} 도 {@code "IT"} 로 넣어 못 잡았다).
      *
-     * <p>{@link Teams#AUTHORING_TEAMS} 를 쓴다 — 팀 이름의 정본은 한 곳이어야 한다는
+     * <p>{@link Teams#TASK_TEAMS} 를 쓴다 — 팀 이름의 정본은 한 곳이어야 한다는
      * 것이 {@code server/teams.py} 를 만든 이유이기도 하다.
      */
-    private static final List<String> TEAM_ORDER = Teams.AUTHORING_TEAMS;
+    private static final List<String> TEAM_ORDER = Teams.TASK_TEAMS;   // 12-08 — 옛 예산 작업 초안은 싣지 않는다
 
     private final AppProperties properties;
     private final InstitutionMapper institutions;

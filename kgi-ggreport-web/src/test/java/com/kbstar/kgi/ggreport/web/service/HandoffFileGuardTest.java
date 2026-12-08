@@ -107,14 +107,15 @@ public class HandoffFileGuardTest {
     @Test
     public void 가드에_걸린_팀도_문의처와_상태는_실린다() {
         when(tasks.selectHandoffTeams(anyString(), anyString())).thenReturn(
-                new ArrayList<>(Collections.singletonList(team("전산", ".."))));
+                new ArrayList<>(Collections.singletonList(team("영업", ".."))));
 
         HandoffResponse out = service.of("task-aaaaaaaa");
 
         HandoffTeam row = out.getTeams().get(0);
-        assertEquals("전산팀", row.getContact());
+        assertEquals("영업팀", row.getContact());
         assertTrue("아직 결재 전이므로 working 이어야 한다", row.isWorking());
-        assertEquals(Collections.singletonList("전산"), out.getWaitingOn());
+        // 12-08 — waiting_on 은 디자이너 선행 팀(영업)만 담는다.
+        assertEquals(Collections.singletonList("영업"), out.getWaitingOn());
     }
 
     /** 에이전트 단계는 애초에 목록에 안 들어간다 — 격리 이전 단계에서 걸러진다. */

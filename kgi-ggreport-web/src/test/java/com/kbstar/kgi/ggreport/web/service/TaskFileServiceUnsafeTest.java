@@ -55,6 +55,7 @@ public class TaskFileServiceUnsafeTest {
         properties = new AppProperties();
         properties.setOutputRoot(tmp.getRoot().getAbsolutePath());
         docChecks = mock(DocCheckService.class);
+        when(docChecks.currentStatus(anyString())).thenReturn("작성중");   // 12-08 — 영업 팀도 쓰기 직전 상태를 다시 본다
         TaskFiles.save(properties.getOutputRoot(), INST, TID, "a.pptx", "OLD".getBytes(StandardCharsets.UTF_8));
     }
 

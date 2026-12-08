@@ -120,10 +120,10 @@ const HANDOFF = {
     { team: '영업', task_id: 't-sales', status: '2차완료', assignee: '김 차장',
       approver: '박 수석', draft_content: '영업팀 승인 작성물', contact: '영업팀',
       working: false, files: [] },
-    { team: '예산', task_id: 't-budget', status: '작성중', assignee: '정 대리',
-      approver: null, draft_content: '', contact: '예산팀', working: true, files: [] },
+    { team: '전산', task_id: 't-it', status: '작성중', assignee: '정 대리',
+      approver: null, draft_content: '', contact: '전산팀', working: true, files: [] },
   ],
-  waiting_on: ['예산'],
+  waiting_on: ['전산'],
   scoring: null, coverage: null,
 };
 
@@ -202,10 +202,10 @@ const HANDOFF2 = {
     { team: '영업', task_id: 't-sales', status: '1차완료', assignee: '김 차장',
       draft_content: '영업 초안', contact: '영업팀', working: false,
       files: [{ name: '지점현황.pdf', size: 2048, uploaded_at: '2026-08-05T01:00:00+00:00' }] },
-    { team: '예산', task_id: 't-budget', status: '작성중', assignee: '정 대리',
-      draft_content: '', contact: '예산팀', working: true, files: [] },
+    { team: '전산', task_id: 't-it', status: '작성중', assignee: '정 대리',
+      draft_content: '', contact: '전산팀', working: true, files: [] },
   ],
-  waiting_on: ['예산'],
+  waiting_on: ['전산'],
 };
 
 test('handoffRows: 팀이 올린 파일이 함께 온다', function () {
@@ -217,8 +217,8 @@ test('handoffRows: 팀이 올린 파일이 함께 온다', function () {
 });
 
 test('waitingOn: 아직 작업 중인 팀 이름을 준다', function () {
-  assert.deepStrictEqual(dg.waitingOn(HANDOFF2), ['예산']);
-  assert.deepStrictEqual(dg.waitingOn(HANDOFF), ['예산']);   // 위 HANDOFF는 예산이 작성중
+  assert.deepStrictEqual(dg.waitingOn(HANDOFF2), ['전산']);
+  assert.deepStrictEqual(dg.waitingOn(HANDOFF), ['전산']);   // 위 HANDOFF는 전산이 작성중
   assert.deepStrictEqual(dg.waitingOn(null), []);
 });
 
@@ -242,7 +242,7 @@ test('canSubmit: handoff를 모르면 파일 조건만 본다(예전 호출부 �
 
 test('submitBlockReason: 못 누르는 이유를 한 문장으로 말한다', function () {
   assert.match(dg.submitBlockReason({ status: '작성중' }, [], HANDOFF2), /작업물/);
-  assert.match(dg.submitBlockReason({ status: '작성중' }, [{ name: 'a' }], HANDOFF2), /예산/);
+  assert.match(dg.submitBlockReason({ status: '작성중' }, [{ name: 'a' }], HANDOFF2), /전산 파트가/);
   assert.match(dg.submitBlockReason({ status: '1차완료' }, [{ name: 'a' }], HANDOFF2), /제출/);
   const ok = { teams: [], waiting_on: [] };
   assert.strictEqual(dg.submitBlockReason({ status: '작성중' }, [{ name: 'a' }], ok), '');
@@ -282,9 +282,9 @@ test('teamOf: 빈 값도 안전하다', function () {
 // 있었다. 김 차장(영업팀)이 들어와도 그렇게 보였다.
 
 test('headline: 내 소속으로 말한다', function () {
-  assert.strictEqual(dg.headline({ name: '김 차장', team: '영업팀' }), '영업팀 작업함');
+  assert.strictEqual(dg.headline({ name: '김 차장', team: '영업팀' }), '영업 추진 및 마케팅 파트 작업함');
   assert.strictEqual(dg.headline({ name: '최 디자이너', team: '디자이너' }), '디자이너 작업함');
-  assert.strictEqual(dg.headline({ name: '권 차장', team: '전산팀장' }), '전산팀장 작업함');
+  assert.strictEqual(dg.headline({ name: '권 차장', team: '전산팀장' }), '전산 파트 작업함');
 });
 
 test('headline: 소속이 없으면 그냥 작업함', function () {
@@ -366,4 +366,19 @@ test('wireBodyToggles: 다시 그려 짧아지면 접힘 표시가 사라진다'
 test('wireBodyToggles: 컨테이너가 없으면 조용히 넘어간다', function () {
   assert.doesNotThrow(function () { dg.wireBodyToggles(null); });
   assert.doesNotThrow(function () { dg.wireBodyToggles({}); });
+});
+
+test('작업함: 예산 작업은 그리지 않고 기다리지도 않는다', function () {
+  const p = { teams: [{ team: '영업', status: '2차완료' }, { team: '예산', status: '작성중', working: true }], waiting_on: ['예산'] };
+  assert.deepStrictEqual(dg.handoffRows(p).map(function (r) { return r.team; }), ['영업']);
+  assert.deepStrictEqual(dg.waitingOn(p), []);
+  assert.strictEqual(dg.packageReady(p), true);
+});
+
+test('작업함: 카드와 머리는 파트 이름으로, 문의 수신자 값은 그대로', function () {
+  const box = {};
+  dg.renderHandoff(box, { teams: [{ team: '영업', contact: '영업팀', status: '작성중' }] });
+  assert.ok(box.innerHTML.indexOf('<b>영업 추진 및 마케팅 파트</b>') >= 0);
+  assert.ok(box.innerHTML.indexOf('data-to="영업팀"') >= 0);
+  assert.strictEqual(dg.headline({ team: '영업부장' }), '영업부장 작업함');
 });

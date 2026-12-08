@@ -207,7 +207,7 @@ public class OrchestratorEngine {
         }
 
         Map<String, Object> merged = new LinkedHashMap<String, Object>();
-        for (String role : com.kbstar.kgi.ggreport.web.support.Teams.AUTHORING_TEAMS) {
+        for (String role : com.kbstar.kgi.ggreport.web.support.Teams.TASK_TEAMS) {   // 12-08 영업·전산만
             Map<String, Object> childState = new LinkedHashMap<String, Object>(state);
             childState.put("role", role);
             OrchStep child = beginStep(run, node, role, childState, parent.getStepId());

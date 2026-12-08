@@ -51,9 +51,11 @@
   </select>
 
   <select id="selectSummaries" resultMap="taskSummary">
+    <bind name="retiredTeam" value="@com.kbstar.kgi.ggreport.web.support.Teams@RETIRED_TASK_TEAM"/>
     SELECT TASK_ID, TEAM, STATUS, PROGRESS_PCT, ASSIGNEE, APPROVER
       FROM TASKS
      WHERE BID_CASE_ID = #{bidCaseId}
+       AND TEAM &lt;&gt; #{retiredTeam}
      ORDER BY TEAM
   </select>
 
@@ -117,10 +119,12 @@
        디자이너가 받아야 할 본문이고, 한 공고의 팀 수는 많아야 서너 개다.
   -->
   <select id="selectHandoffTeams" resultMap="handoffTeam">
+    <bind name="retiredTeam" value="@com.kbstar.kgi.ggreport.web.support.Teams@RETIRED_TASK_TEAM"/>
     SELECT TASK_ID, TEAM, STATUS, ASSIGNEE, APPROVER, DRAFT_CONTENT
       FROM TASKS
      WHERE BID_CASE_ID = #{bidCaseId}
        AND TEAM &lt;&gt; #{excludeTeam}
+       AND TEAM &lt;&gt; #{retiredTeam}
      ORDER BY SEQ_NO
   </select>
 
@@ -138,10 +142,12 @@
        Oracle 은 보장하지 않으니 명시한다 — 빼면 화면 순서가 조용히 달라진다.
   -->
   <select id="selectStatusTasks" resultMap="workflowStatusTask">
+    <bind name="retiredTeam" value="@com.kbstar.kgi.ggreport.web.support.Teams@RETIRED_TASK_TEAM"/>
     SELECT T.TASK_ID, T.TEAM, T.STATUS, T.PROGRESS_PCT, T.ASSIGNEE
       FROM TASKS T
       JOIN BID_CASES B ON B.BID_CASE_ID = T.BID_CASE_ID
      WHERE B.INSTITUTION_ID = #{institutionId}
+       AND T.TEAM &lt;&gt; #{retiredTeam}
      ORDER BY T.TEAM
   </select>
 
@@ -211,6 +217,7 @@
     ⚠️ DRAFT_CONTENT 를 싣지 않는다 — 작업함이 100건이면 CLOB 100개가 따라온다.
   -->
   <select id="selectListForTeam" resultMap="taskListRow">
+    <bind name="retiredTeam" value="@com.kbstar.kgi.ggreport.web.support.Teams@RETIRED_TASK_TEAM"/>
     SELECT T.TASK_ID, T.TEAM, T.STATUS, T.PROGRESS_PCT, T.ASSIGNEE, T.APPROVER,
            T.BID_CASE_ID, B.INSTITUTION_ID, I.NAME_KO AS INSTITUTION_NAME, I.STAGE,
            COALESCE(B.CONFIRMED_DATE, B.EXPECTED_DATE) AS BID_DATE,
@@ -219,6 +226,7 @@
       JOIN BID_CASES B ON B.BID_CASE_ID = T.BID_CASE_ID
       JOIN INSTITUTIONS I ON I.INSTITUTION_ID = B.INSTITUTION_ID
      WHERE T.TEAM = #{team}
+       AND T.TEAM &lt;&gt; #{retiredTeam}
     <if test="statuses != null and statuses.size() > 0">
        AND T.STATUS IN
        <foreach collection="statuses" item="s" open="(" separator="," close=")">

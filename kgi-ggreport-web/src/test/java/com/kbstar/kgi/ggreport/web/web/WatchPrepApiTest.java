@@ -424,8 +424,17 @@ public class WatchPrepApiTest {
         assertEquals(raw(byLead), 404, byLead.getResponse().getStatus());
         int toLead0 = count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT=? AND KIND=?", LEAD, NOTICE_KIND);
         int toHead0 = count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT=? AND KIND=?", HEAD, NOTICE_KIND);
+        targetSettings.setApprovalSkip(true);
+        try {   // 12-08 — 관심 건은 결재가 없으니 건너뛰기를 받지 않는다
+            MvcResult skip = postJson("/bidcases/" + bid + "/prep/assignees/change", OWNER, body.replace("}", ",\"skip_approval\":true}"));
+            assertEquals(raw(skip), 400, skip.getResponse().getStatus());
+            assertEquals("APPROVAL_SKIP_NOT_NEEDED", json(skip).path("detail").path("code").asText());
+        } finally {
+            targetSettings.setApprovalSkip(false);
+        }
         MvcResult r = postJson("/bidcases/" + bid + "/prep/assignees/change", OWNER, body);
         assertEquals(raw(r), 200, r.getResponse().getStatus());
+        assertEquals("DIRECT", json(r).path("mode").asText());
         assertEquals(toLead0, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT=? AND KIND=?", LEAD, NOTICE_KIND));
         assertEquals(toHead0, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT=? AND KIND=?", HEAD, NOTICE_KIND));
     }

@@ -33,6 +33,27 @@ public final class Teams {
             Collections.unmodifiableList(Arrays.asList("영업", "전산", "예산"));
 
     /**
+     * 디자이너 작업 시작·완료·제출의 선행 팀(사용자 12-08) — 담당 영업 작업이 영업팀장 승인(2차완료)이면 된다. 디자이너는 그 영업 확정본으로 작업한다.
+     * 재무(예산)·전산 승인은 기다리지 않는다(그 전 규칙은 세 팀 모두 2차완료). AUTHORING_TEAMS 자체는 바꾸지 않는다(역할·참여확정·확정 판단이 쓴다).
+     */
+    public static final List<String> DESIGN_PREREQ_TEAMS =
+            Collections.unmodifiableList(Arrays.asList("영업"));
+
+    /**
+     * 작업함(TASKS)에 사람 작업을 만드는 팀 — 영업·전산(사용자 12-08: '예산'팀은 실재하지 않는다).
+     * 참여확정·작성 시작·5단계 팬아웃·최종 확정 판단·제안서 취합이 쓴다.
+     * {@link #AUTHORING_TEAMS} 는 그대로다 — 예산팀·예산팀장 역할·메뉴(/menus)·결재함이 그 목록에서 나온다.
+     */
+    public static final List<String> TASK_TEAMS =
+            Collections.unmodifiableList(Arrays.asList("영업", "전산"));
+
+    /**
+     * 더는 작업을 만들지 않는 옛 팀 값(12-08). 이미 쌓인 TASKS 행은 지우지 않고 작업함 조회에서만 뺀다 —
+     * TaskMapper.xml·WorkflowOverviewMapper.xml 이 &lt;bind&gt; 로 이 값을 읽는다. 결재함·id 직접 조회는 거르지 않는다.
+     */
+    public static final String RETIRED_TASK_TEAM = "예산";
+
+    /**
      * 사람이 아니라 <b>에이전트가 도는 단계</b>의 이름. 이쪽도 {@code TASKS} 행을
      * 갖지만 사람 작성물이 없어, 팀 목록을 그냥 뽑으면 사람 작성물 자리에 섞인다.
      */
@@ -108,6 +129,16 @@ public final class Teams {
 
     public static boolean isWorking(String status) {
         return WORKING_STATUSES.contains(status);
+    }
+
+    /**
+     * 승인 뒤 잠그는 팀(사용자 12-08) — 영업 작업이 영업팀장 승인(2차완료)이면 파일 올리기·지우기·임시저장을 막는다(409 TASK_LOCKED).
+     * 결재자가 [승인 취소]로 작성중으로 되돌린다. 전산·예산과 1차완료(결재 대기)는 지금 잠그지 않는다(요청 범위 밖).
+     */
+    public static final String APPROVAL_LOCK_TEAM = DESIGNER_HOME_TEAM;
+
+    public static boolean isApprovalLocked(String team, String status) {
+        return APPROVAL_LOCK_TEAM.equals(team) && APPROVED_STATUS.equals(status);
     }
 
     /**

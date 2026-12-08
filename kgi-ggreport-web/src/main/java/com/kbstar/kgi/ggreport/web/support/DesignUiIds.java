@@ -14,11 +14,12 @@ import java.util.Set;
 public final class DesignUiIds {
 
     public static final Set<String> SCREENS = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(
-            "design_work", "design_review", "approvals_inbox", "notify_inbox")));
+            "design_work", "design_review", "approvals_inbox", "notify_inbox", "task_work")));   // task_work = 팀 작업함(doccheck.js 와 같은 이름)
     public static final Set<String> BUTTONS = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(
             "design_open", "design_complete", "design_revise", "design_comment", "design_ack", "design_view",
             "forward", "finalize", "return", "approve", "reject", "submit",
-            "doc_check_submit_anyway")));   // 점검 확인창의 [미확인 n건 무시하고 제출] — DSN_COMPLETE 감사가 UNKNOWN 이 되지 않게(NEXT 106)
+            "doc_check_submit_anyway",   // 점검 확인창의 [미확인 n건 무시하고 제출] — DSN_COMPLETE 감사가 UNKNOWN 이 되지 않게(NEXT 106)
+            "task_reopen")));            // 영업 작업 [승인 취소](12-08) — TASK_REOPEN 감사
 
     private DesignUiIds() {
     }

@@ -265,7 +265,7 @@ public class DesignReviewService {
 
     // ── 준비된 건 · 작업 자리 열기 ────────────────────────────────────────────
 
-    /** [디자인 작업 시작] 후보 — 세 팀이 모두 2차완료이고 디자이너 작업이 아직 없는 건. 디자이너·영업팀장·영업부장. */
+    /** [디자인 작업 시작] 후보 — 담당 영업 작업이 2차완료(영업팀장 승인, 12-08)이고 디자이너 작업이 아직 없는 건. 디자이너·영업팀장·영업부장. */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> ready(SysUser me) {
         String role = roleOf(me);
@@ -274,7 +274,7 @@ public class DesignReviewService {
         }
         List<Map<String, Object>> out = new ArrayList<Map<String, Object>>();
         OrgScope.Reach reach = orgAssign.reach(me);
-        for (DesignReadyCase c : mapper.selectReady(Teams.AUTHORING_TEAMS, Teams.AUTHORING_TEAMS.size(),
+        for (DesignReadyCase c : mapper.selectReady(Teams.DESIGN_PREREQ_TEAMS, Teams.DESIGN_PREREQ_TEAMS.size(),
                 Teams.APPROVED_STATUS, Teams.DESIGNER_TEAM)) {
             if (!orgAssign.inReachCase(c.getBidCaseId(), reach)) {
                 continue;   // 켜짐: 내 부서 건만(디자이너·팀장·부장, Q3) — 꺼짐은 deptCds=null 이라 모두 통과
@@ -289,7 +289,7 @@ public class DesignReviewService {
     }
 
     /**
-     * 디자인 작업 자리 열기 — 세 팀이 모두 2차완료일 때 디자이너 작업(TASKS 행)을 만든다. 이미 있으면 created=false(동시 생성은 UK 중복을 잡는다).
+     * 디자인 작업 자리 열기 — 담당 영업 작업이 2차완료일 때(12-08, 재무·전산은 보지 않는다) 디자이너 작업(TASKS 행)을 만든다. 이미 있으면 created=false(동시 생성은 UK 중복을 잡는다).
      * 세 번째 팀 승인 때 자동으로 만들지 않는다(골든 23 뒤 작업이 4건이 되어 30_workflow_status 골든이 깨진다).
      */
     @Transactional
@@ -632,6 +632,21 @@ public class DesignReviewService {
         return blank(raw) ? null : checkedText(raw, MAX_REASON, "사유", "REASON_REQUIRED");
     }
 
+    /**
+     * 영업 작업 [승인 취소](12-08) 뒤 — 진행 중(대기·작성중) 디자이너 작업의 디자이너에게 사번 쪽지 1건(sender '시스템', M3·M4). 사유는 싣지 않는다.
+     * 받는 사번을 못 정하면 보내지 않는다(이름으로 보내지 않는다). 부르는 쪽 트랜잭션 — 디자이너 TASKS 행은 이미 잠겨 있다.
+     */
+    public boolean notifySalesReopened(String designerTaskId, String designerAssignee, TaskContext salesCtx) {
+        String to = designerEmpOf(designerTaskId, mapper.selectMaxRound(designerTaskId), designerAssignee);
+        if (to == null) {
+            return false;
+        }
+        notifications.create(to, "쪽지",
+                salesCtx.getInstitutionName() + " 영업 작업의 승인이 취소되어 다시 작성 중입니다 — 다시 승인된 뒤에 [디자인 작업 완료]를 할 수 있습니다. 바뀐 영업 작업물을 확인해 주세요.",
+                salesCtx.getInstitutionId(), designerTaskId, null, salesCtx.getStage(), NotificationCommandService.SYSTEM_SENDER);
+        return true;
+    }
+
     /** 디자이너 앞 쪽지의 사번 — 그 회차를 연 사람, 회차가 없는 옛 작업은 담당 문자열이 ACTIVE 디자이너 한 명으로 정해질 때만. 못 정하면 null(쪽지 생략, 이름으로 보내지 않는다). */
     private String designerEmpOf(String taskId, int round, String assignee) {
         if (round > 0) {
@@ -751,14 +766,14 @@ public class DesignReviewService {
         return null;
     }
 
-    /** 아직 2차완료가 아닌 팀(없는 팀도 포함) — 팀 이름만. */
+    /** 디자이너 선행 팀(Teams.DESIGN_PREREQ_TEAMS = 영업) 중 아직 2차완료가 아닌 팀(작업이 없는 팀도 포함) — 팀 이름만. 12-08: 재무(예산)·전산은 보지 않는다. */
     private List<String> pendingTeams(String bidCaseId) {
         Map<String, String> st = new HashMap<String, String>();
         for (TaskSummary s : tasks.selectSummaries(bidCaseId)) {
             st.put(s.getTeam(), s.getStatus());
         }
         List<String> pending = new ArrayList<String>();
-        for (String team : Teams.AUTHORING_TEAMS) {
+        for (String team : Teams.DESIGN_PREREQ_TEAMS) {
             if (!Teams.APPROVED_STATUS.equals(st.get(team))) {
                 pending.add(team);
             }
@@ -853,7 +868,7 @@ public class DesignReviewService {
 
     private static ApiException teamsNotDone(List<String> pending) {
         return coded(409, "TEAMS_NOT_DONE", "아직 승인되지 않은 팀이 있습니다: " + String.join(", ", pending)
-                + " — 각 팀장 결재가 끝난 뒤에 진행할 수 있습니다.");
+                + " — 영업팀장 결재가 끝난 뒤에 진행할 수 있습니다.");
     }
 
     private static ApiException roundClosed() {

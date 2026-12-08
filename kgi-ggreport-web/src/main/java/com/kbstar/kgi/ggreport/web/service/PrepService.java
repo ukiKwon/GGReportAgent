@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kbstar.kgi.ggreport.web.domain.ApprovalRequest;
 import com.kbstar.kgi.ggreport.web.domain.ApprovalStep;
+import com.kbstar.kgi.ggreport.web.domain.BidAssignCase;
 import com.kbstar.kgi.ggreport.web.domain.BidAssigneeView;
 import com.kbstar.kgi.ggreport.web.domain.BidCase;
 import com.kbstar.kgi.ggreport.web.domain.BidPrep;
@@ -1256,18 +1257,12 @@ public class PrepService {
     }
 
     /**
-     * 담당자 변경(결재 없음, 사용자 결정 2026-11-25) — 바꾼 즉시 반영하고 쪽지함으로 알린다.
-     * 받는 사람: 새로 들어온 사람·빠진 사람·남은 담당자·바꾼 사람의 같은 팀 영업팀장(바꾼 본인은 뺀다). 쪽지에는 인원 수만 싣고 사유·사번은 싣지 않는다
-     * (사유는 배정 이력 BID_ASSIGN_LOG 에 남는다). 받을 사람이 없어도(혼자 담당·팀장 본인) 변경은 된다.
-     *
-     * <p>바꿀 수 있는 사람(security 11-25 F1) — 결재가 없으므로 변경 신청보다 좁다: <b>지금 담당자</b>, 또는 <b>이 건의 팀장</b>
-     * (확정자·지금 담당자 중 누군가의 같은 팀 영업팀장 — 사전준비 시작 권한과 같은 기준, 다른 팀 팀장은 403).
-     * 사용자 11-25: 담당 아닌 같은 팀 팀장의 자기 추가는 결재 없이 허용(NEXT 121 F1 결정 — 옛 '승인자=수혜자 거부'는 잇지 않는다).
-     * 상태(F5): 사전준비 중·작성 가능·작성 중인 건만. 기획 승인 대기 중에는 409(결재 중인 구성을 바꾸지 않는다), 사전준비 행이 없는 옛 건은 404.
-     * 성공 감사 줄(F2)은 같은 트랜잭션에서 쓴다 — 감사가 실패하면 변경 전체가 되돌아간다(500).</p>
+     * 담당자 변경 공통 관문(사용자 12-08) — 목표 건 결재형({@link ApprovalRequestService#submitPrepAssigneeChange})과 관심 건 즉시형({@link #changeAssignees})이 같이 쓴다.
+     * 순서·응답은 11-25 그대로: 영업 역할 아님 403 → 사전준비 행 잠금·열람(못 보면 404) → 기획 승인 대기 409 PLAN_PENDING → 상태 409 →
+     * 지금 담당자가 아니면 목표 건은 이 건의 영업팀장(security 11-25 F1), 관심 건은 ♥ 주인(140 C2b D5)만, 아니면 403. 반환 = 잠근 사전준비 행.
      */
     @Transactional
-    public Map<String, Object> changeAssignees(SysUser me, Actor actor, String bidCaseId, PrepIn.AssigneeChange in, BoardUiIds.Ui ui) {
+    public BidPrep lockForAssigneeChange(SysUser me, String bidCaseId) {
         requireSales(me);
         BidPrep p = bidCaseId == null || bidCaseId.isEmpty() || bidCaseId.length() > 64 ? null : mapper.lockPrep(bidCaseId);
         if (p == null || !canSee(me, p)) {
@@ -1281,13 +1276,56 @@ public class PrepService {
             throw stateChanged();
         }
         List<String> current = assignments.activeEmpNos(bidCaseId);
-        boolean assignee = current.contains(me.getEmpNo());
-        if (!assignee) {
+        if (!current.contains(me.getEmpNo())) {
             boolean allowed = WatchGate.isGoal(p) ? isLead(me) && isCaseLead(me, p, current) : watch.isOwner(me.getEmpNo(), p);   // 관심 건은 ♥ 주인(140 C2b D5)
             if (!allowed) {
                 throw new ApiException(403, "담당자 변경은 지금 담당자 또는 이 건의 영업팀장만 할 수 있습니다.");
             }
         }
+        return p;
+    }
+
+    /**
+     * 영업 담당 변경이 결재 승인으로 반영됐을 때(사용자 12-08) — 들어온 사람·빠진 사람에게 쪽지(처리한 본인 제외).
+     * 기관명과 지정·해제만 싣는다(사유·다른 사람 사번·이름 없음). 승인과 같은 트랜잭션.
+     */
+    @Transactional
+    public void notifyAssigneeApplied(String bidCaseId, List<String> added, List<String> removed, SysUser decider) {
+        String name = mapper.selectInstitutionNameByBid(bidCaseId);
+        String inst = name == null ? "" : name;
+        for (String emp : added) {
+            if (!emp.equals(decider.getEmpNo())) {
+                notes.create(emp, KIND_START_NOTICE, "[담당자 지정] '" + inst + "' 건의 영업 담당으로 지정되었습니다.",
+                        null, null, null, null, decider.getName());
+            }
+        }
+        for (String emp : removed) {
+            if (!emp.equals(decider.getEmpNo())) {
+                notes.create(emp, KIND_START_NOTICE, "[담당자 해제] '" + inst + "' 건의 영업 담당에서 해제되었습니다.",
+                        null, null, null, null, decider.getName());
+            }
+        }
+    }
+
+    /** 이 사람이 지금 이 건 상세를 볼 수 있나 — 담당자 변경 응답의 can_view(스스로 빠졌으면 false, 11-27). */
+    public boolean canViewPrep(SysUser me, String bidCaseId) {
+        BidPrep p = bidCaseId == null ? null : mapper.selectPrep(bidCaseId);
+        return p != null && canSee(me, p);
+    }
+
+    /**
+     * 관심 건(♥) 담당자 변경 — 결재 없이 바로 반영하고 쪽지함으로 알린다(11-25 규칙. 관심 건은 결재를 올리지 않는다, 140 C2 D3).
+     * 목표 건은 12-08부터 팀장 결재라 여기 오면 409 USE_ASSIGNEE_APPROVAL(방어 — 컨트롤러는 결재 서비스로 보낸다).
+     * 받는 사람: 새로 들어온 사람·빠진 사람·남은 담당자(바꾼 본인 제외, 팀장·부장에게는 보내지 않는다 — 140 C2b D4). 쪽지에는 인원 수만.
+     * 성공 감사 줄은 같은 트랜잭션(security 11-25 F2).
+     */
+    @Transactional
+    public Map<String, Object> changeAssignees(SysUser me, Actor actor, String bidCaseId, PrepIn.AssigneeChange in, BoardUiIds.Ui ui) {
+        BidPrep p = lockForAssigneeChange(me, bidCaseId);
+        if (WatchGate.isGoal(p)) {
+            throw coded(409, "USE_ASSIGNEE_APPROVAL", "목표 건의 담당자 변경은 팀장 결재로 합니다. 화면을 새로 고친 뒤 다시 하세요.");
+        }
+        String before = p.getStateCd();
         String reason = BoardMaterialService.checkedText(in == null ? null : in.getReason(), 200, "변경 사유", true);
         if (!Pii.scan(reason).isEmpty()) {
             throw new ApiException(422, "사유에 개인정보로 보이는 값이 있습니다. 지우고 다시 입력하세요.");   // 검출값은 싣지 않는다
@@ -1301,22 +1339,6 @@ public class PrepService {
         to.addAll(added);
         to.addAll(removed);
         to.addAll(remaining);
-        if (WatchGate.isGoal(p)) {   // 140 C2b D4 — 관심 건 알림은 담당자(추가·해제·남은 사람)에게만, 팀장·부장에게는 보내지 않는다
-            SysUser lead = assignments.sameTeamLead(me);
-            if (lead != null) {
-                to.add(lead.getEmpNo());
-            }
-            if (isLead(me)) {   // 영업팀장이 바꾼 경우 그 위 결재자(영업부장)에게도 알린다(사용자 결정 2026-11-25, security 하-1). 못 찾으면 조용히 건너뛴다.
-                try {
-                    SysUser head = assignments.resolveApprover(me, true);
-                    if (head != null && head.getEmpNo() != null) {
-                        to.add(head.getEmpNo());
-                    }
-                } catch (ApiException e) {
-                    // 영업부장을 정하지 못하면 그 몫만 건너뛴다(변경 자체는 성공)
-                }
-            }
-        }
         to.remove(me.getEmpNo());
         String inst = mapper.selectInstitutionNameByBid(bidCaseId);
         String body = "[담당자 변경] " + me.getName() + "님이 '" + (inst == null ? "" : inst) + "' 담당자를 바꿨습니다(추가 "
@@ -1325,14 +1347,26 @@ public class PrepService {
             notes.create(emp, KIND_START_NOTICE, body, null, null, null, null, me.getName());
         }
         Map<String, Object> out = new LinkedHashMap<>();
+        out.put("mode", "DIRECT");
         out.put("bid_case_id", bidCaseId);
         out.put("added_count", added.size());
         out.put("removed_count", removed.size());
         out.put("assignee_count", remaining.size());
         out.put("notified_count", to.size());
-        out.put("can_view", canSee(me, mapper.selectPrep(bidCaseId)));   // 스스로 빠졌거나 담당이 모두 다른 팀이 되면 상세는 더 못 본다(11-27)
+        out.put("can_view", canViewPrep(me, bidCaseId));   // 스스로 빠졌거나 담당이 모두 다른 팀이 되면 상세는 더 못 본다(11-27)
         audit.record(bidCaseId, "ASSIGNEE_CHANGE", "OK", before, null, actor, ui);   // 같은 트랜잭션 — 감사 줄이 실패하면 변경 전체가 되돌아간다
         return out;
+    }
+
+    /** 이 건에 진행 중(PENDING)인 담당자 변경 결재 번호 — 끝난(반려·취소·승인) 요청의 낡은 선점이면 null. */
+    private Long pendingAssigneeChange(String bid) {
+        BidAssignCase c = assignMapper.selectCase(bid);
+        Long id = c == null ? null : c.getPendingReqId();
+        if (id == null) {
+            return null;
+        }
+        ApprovalRequest r = requests.selectById(id);
+        return r != null && "PENDING".equals(r.getStatus()) ? id : null;
     }
 
     /** 이 건의 팀장인가 — 확정자 또는 지금 담당자 중 누군가의 같은 팀 영업팀장이 나(사전준비 시작 권한과 같은 결재선 기준). */
@@ -2189,6 +2223,9 @@ public class PrepService {
         viewer.put("can_cancel", goal ? canCancel(me, p, teamLead) : (watch.isOwner(me.getEmpNo(), p) && ABORTABLE.contains(p.getStateCd())));   // 관심 건은 ♥ 주인(D5)
         viewer.put("is_watch_owner", watch.isOwner(me.getEmpNo(), p));   // 140 C2b — 화면이 '관심 기관 · 통계 밖'·[중단] 안내에 쓴다
         viewer.put("can_upload", assignee && taskState);   // 첨부 올리기(71) — 활성 담당자, 과제 행이 있는 상태
+        viewer.put("assignee_change_mode", goal ? "APPROVAL" : "DIRECT");                         // 12-08 — 목표 건 담당자 변경은 팀장 결재, 관심 건은 즉시
+        viewer.put("assignee_change_skip_available", goal && targetSettings.isApprovalSkip());    // 시연 '결재 건너뛰기' 체크 상자를 보일지
+        viewer.put("assignee_change_pending_req_id", goal ? pendingAssigneeChange(bid) : null);   // 진행 중 담당자 변경 결재 번호(없으면 null)
         m.put("viewer", viewer);
         m.put("stages", stageSvc.stagesView(bid, p.getStateCd(), p.getConfirmedAt(), assignee, !assignee && leadMemoReader(me, p)));   // 143 단계 4 + 145 3b — FIN_COMMITTEE·BIZ_COMMITTEE·BOARD·RATE_PRE (사번 없음)
         return m;

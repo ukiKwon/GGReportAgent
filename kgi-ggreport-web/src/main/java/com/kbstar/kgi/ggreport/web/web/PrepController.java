@@ -295,8 +295,8 @@ public class PrepController {
     }
 
     /**
-     * 담당자 변경(결재 없음 — 쪽지함 알림, 사용자 11-25). 현재 담당자·영업팀장. 감사 행위 ASSIGNEE_CHANGE(성공·실패 모두 BID_PREP_ACT).
-     * 접근 이력에는 인원 수만 남긴다(사번·사유 제외).
+     * 담당자 변경(사용자 12-08) — 목표 건은 팀장 결재(ASSIGNEE_CHANGE, skip_approval = 시연 건너뛰기), 관심 건은 11-25 즉시 변경 그대로.
+     * 현재 담당자·이 건의 영업팀장(관심 건은 ♥ 주인). 감사 행위 ASSIGNEE_CHANGE(성공 줄은 서비스 같은 트랜잭션, 실패 줄은 여기). 접근 이력에는 사번·사유를 남기지 않는다.
      */
     @PostMapping("/bidcases/{bidCaseId}/prep/assignees/change")
     public Map<String, Object> changeAssignees(@PathVariable String bidCaseId, @RequestBody(required = false) PrepIn.AssigneeChange body,
@@ -304,7 +304,7 @@ public class PrepController {
         Actor actor = Actor.of(req);
         BoardUiIds.Ui ui = PrepUiIds.forAssigneeChange(req);   // prep_detail/assignee_change 만 유효
         // 성공 감사 줄은 서비스가 같은 트랜잭션에서 쓴다(security 11-25 F2) — 여기서는 실패 줄만 남긴다
-        return run(req, bidCaseId, "ASSIGNEE_CHANGE", null, null, ui, true, me -> prep.changeAssignees(me, actor, bidCaseId, body, ui));
+        return run(req, bidCaseId, "ASSIGNEE_CHANGE", null, null, ui, true, me -> approvals.submitPrepAssigneeChange(me, actor, bidCaseId, body, ui));
     }
 
     static final String GRANT_TASK = "VIEW_GRANT_PREP";

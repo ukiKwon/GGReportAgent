@@ -55,13 +55,16 @@ public class PrepIn {
         public void setTargetNo(Object v) { this.targetNo = v; }
     }
 
-    /** {@code POST /bidcases/{id}/prep/assignees/change} — 결재 없는 담당자 변경(더할 사람·뺄 사람·사유). */
+    /** {@code POST /bidcases/{id}/prep/assignees/change} — 담당자 변경(더할 사람·뺄 사람·사유). 12-08: 목표 건은 팀장 결재, skip_approval = 시연 결재 건너뛰기(스위치 켜짐만). 관심 건은 즉시. */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class AssigneeChange {
         private List<String> addEmpNos = new ArrayList<>();
         private List<String> removeEmpNos = new ArrayList<>();
         private String reason;
+        private Boolean skipApproval;
 
+        public Boolean getSkipApproval() { return skipApproval; }
+        public void setSkipApproval(Boolean v) { this.skipApproval = v; }
         public List<String> getAddEmpNos() { return addEmpNos; }
         public void setAddEmpNos(List<String> v) { this.addEmpNos = v; }
         public List<String> getRemoveEmpNos() { return removeEmpNos; }

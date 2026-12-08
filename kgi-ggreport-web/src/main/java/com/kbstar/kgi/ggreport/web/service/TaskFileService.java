@@ -72,15 +72,9 @@ public class TaskFileService {
             requireSafe(ex);
         }
         return TaskFileLocks.with(taskId, name, () -> {
-            // 줄무늬 잠금 안, 디스크에 쓰기 직전에 다시 확인 — 앞선 검사 뒤 [디자인 작업 완료]가 들어왔으면 쓰지 않는다(qa P2-3).
+            // 줄무늬 잠금 안, 디스크에 쓰기 직전에 다시 확인 — 앞선 검사 뒤 [디자인 작업 완료]·영업 승인(12-08)이 들어왔으면 쓰지 않는다(qa P2-3).
             // ⚠️ 이 읽기와 쓰기 사이의 아주 좁은 틈은 남는다(TASKS 행 잠금을 쓰는 동안 쥐지는 않는다).
-            if (Teams.DESIGNER_TEAM.equals(ctx.getTeam())) {
-                String latest = docChecks.currentStatus(taskId);
-                if (latest == null) {
-                    throw ApiException.notFound("task not found");
-                }
-                requireEditable(ctx.getTeam(), latest);
-            }
+            recheckEditable(taskId, ctx.getTeam());
             TaskFileEntry saved;
             try {
                 saved = TaskFiles.save(properties.getOutputRoot(), ctx.getInstitutionName(), taskId, name, data);
@@ -156,6 +150,7 @@ public class TaskFileService {
             throw ApiException.badRequest(rejected.getMessage());
         }
         boolean removed = TaskFileLocks.with(taskId, safe, () -> {
+            recheckEditable(taskId, ctx.getTeam());   // 지우기 직전에도 같은 재확인(12-08)
             boolean r;
             try {
                 r = TaskFiles.remove(properties.getOutputRoot(), ctx.getInstitutionName(), taskId, safe);
@@ -197,6 +192,22 @@ public class TaskFileService {
             throw DesignReviewService.coded(409, "TASK_LOCKED",
                     "의견을 받는 중이거나 확정된 작업은 파일을 바꿀 수 없습니다. 먼저 [다시 수정]을 눌러 주세요.");
         }
+        if (Teams.isApprovalLocked(team, status)) {   // 영업 작업 2차완료(사용자 12-08)
+            throw DesignReviewService.coded(409, "TASK_LOCKED",
+                    "승인이 끝난 영업 작업은 파일을 바꿀 수 없습니다. 고쳐야 하면 결재한 분께 [승인 취소]를 요청해 주세요.");
+        }
+    }
+
+    /** 줄무늬 잠금 안 재확인 — 디자이너 작업·승인 잠금 팀만(다른 팀은 읽기를 늘리지 않는다). 작업이 사라졌으면 404. */
+    private void recheckEditable(String taskId, String team) {
+        if (!Teams.DESIGNER_TEAM.equals(team) && !Teams.APPROVAL_LOCK_TEAM.equals(team)) {
+            return;
+        }
+        String latest = docChecks.currentStatus(taskId);
+        if (latest == null) {
+            throw ApiException.notFound("task not found");
+        }
+        requireEditable(team, latest);
     }
 
     /** 미배정이면 선점, 남의 것이면 403. {@code TaskCommandService} 와 같은 관행이다. */

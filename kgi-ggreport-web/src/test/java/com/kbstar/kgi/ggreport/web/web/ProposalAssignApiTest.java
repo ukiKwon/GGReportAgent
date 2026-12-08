@@ -475,6 +475,42 @@ public class ProposalAssignApiTest {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM ACCESS_LOG WHERE DETAIL LIKE ?", Integer.class, "%" + DESIGNER + "%").intValue());
     }
 
+    // ── 12-08: 개설 팀은 빈 자리만 ─────────────────────────────────────
+
+    @Test
+    public void 담당이_있는_부서에는_개설_팀이_더_붙일_수_없다() throws Exception {
+        assignDone(IT, IT_LEAD);
+        MvcResult r = requestAssign(SALES, IT_LEAD, null);
+        assertEquals(409, r.getResponse().getStatus());
+        assertEquals("DEPT_FILLED", json(r).path("detail").path("code").asText());
+        assertEquals(0, activeRows(IT_LEAD));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM BID_PROPOSAL_REQ WHERE BID_CASE_ID = ? AND SUBJECT_EMP_NO = ?",
+                Integer.class, bid, IT_LEAD).intValue());
+        created(requestAssign(SALES, DESIGNER, null));   // 빈 부서는 그대로
+    }
+
+    @Test
+    public void 같은_부서의_처음_배정이_결재_중이면_다른_사람은_409() throws Exception {
+        created(requestAssign(SALES, IT, null));
+        MvcResult other = requestAssign(SALES, IT_LEAD, null);
+        assertEquals(409, other.getResponse().getStatus());
+        assertEquals("DEPT_INITIAL_PENDING", json(other).path("detail").path("code").asText());
+        MvcResult same = requestAssign(SALES, IT, null);
+        assertEquals(409, same.getResponse().getStatus());
+        assertEquals("PROPOSAL_REQ_PENDING", json(same).path("detail").path("code").asText());
+    }
+
+    @Test
+    public void 후보와_vacant_kinds는_빈_부서만_보여_준다() throws Exception {
+        assignDone(IT, IT_LEAD);
+        JsonNode j = json(getAs("/bidcases/" + bid + "/proposal-assignees", SALES));
+        assertEquals(1, j.path("vacant_kinds").size());
+        assertEquals("DS", j.path("vacant_kinds").get(0).asText());
+        for (JsonNode c : j.path("candidates")) {
+            assertEquals("DS", c.path("kind_cd").asText());
+        }
+    }
+
     @Test
     public void secOf는_PrepSteps_순서로_구간을_가른다() {
         org.junit.Assert.assertEquals(com.kbstar.kgi.ggreport.web.service.ProposalAccess.Sec.PREP, com.kbstar.kgi.ggreport.web.service.ProposalAccess.secOf("BOARD_AUDIT"));

@@ -105,6 +105,16 @@ roles.EXEC_POSITIONS = ['대표', '본부장'];
     return Object.prototype.hasOwnProperty.call(DISPLAY, text) ? DISPLAY[text] : text;
   };
 
+  // 작업함 표시 전용(2026-12-08 사용자) — 영업·전산은 '파트'로 부른다. 저장·API 값은 그대로다. 모르는 값은 그대로 돌려준다.
+  const PARTS = {
+    '영업': '영업 추진 및 마케팅 파트', '영업팀': '영업 추진 및 마케팅 파트',
+    '전산': '전산 파트', '전산팀': '전산 파트'
+  };
+  roles.partLabel = function (value) {
+    const text = value == null ? '' : String(value);
+    return Object.prototype.hasOwnProperty.call(PARTS, text) ? PARTS[text] : text;
+  };
+
   // ── 조직표(2026-12 개편) — 서버 081_org_units.sql 의 화면 쪽 짝. 값은 L01·081 과 같아야 한다.
   // 화면 표기용이다(권한 판단에 쓰지 않는다). 서버가 org_label 을 주면 서버 값이 이긴다.
   roles.ORG_UNITS = [

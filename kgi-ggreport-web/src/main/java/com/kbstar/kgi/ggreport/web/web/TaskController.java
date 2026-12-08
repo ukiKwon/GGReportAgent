@@ -6,6 +6,8 @@ import com.kbstar.kgi.ggreport.web.domain.TaskActorIn;
 import com.kbstar.kgi.ggreport.web.domain.TaskApprovalIn;
 import com.kbstar.kgi.ggreport.web.domain.TaskDraftIn;
 import com.kbstar.kgi.ggreport.web.domain.TaskDetail;
+import com.kbstar.kgi.ggreport.web.domain.TaskReopenIn;
+import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
 import com.kbstar.kgi.ggreport.web.dto.HandoffResponse;
 import com.kbstar.kgi.ggreport.web.dto.TaskFileEntry;
 import com.kbstar.kgi.ggreport.web.dto.TaskListRow;
@@ -44,6 +46,7 @@ import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 역할별 작업 목록 — <b>기관 횡단</b>이다. 골든 {@code 26}.
@@ -236,5 +239,38 @@ public class TaskController {
             }
             throw e;
         }
+    }
+
+    /**
+     * 영업 작업 [승인 취소](사용자 12-08) — 2차완료 → 작성중. 본문 {@code {"reason":"..."}} 필수. 401/403(메뉴)은 MenuGuard(결재와 같은 approvals),
+     * 결재자·건·디자이너 판정은 서비스. 실패도 BID_PREP_ACT 에 TASK_REOPEN 한 줄(사유 없음), 403 은 접근 이력 DENIED.
+     * 건 번호는 트랜잭션 밖에서 먼저 읽는다 — 서비스의 첫 DB 문장이 건 행 잠금이어야 하기 때문이다.
+     */
+    @PostMapping("/{taskId}/reopen")
+    public Map<String, Object> reopen(@PathVariable String taskId,
+                                      @RequestBody(required = false) TaskReopenIn body,
+                                      HttpServletRequest req) {
+        SysUser me = guard.requireUser(req, "approvals");
+        Actor actor = Actor.of(req);
+        BoardUiIds.Ui ui = DesignUiIds.of(req);
+        try {
+            Task t = design.taskOf(taskId);
+            if (t == null) {
+                throw ApiException.notFound("task not found");
+            }
+            return commands.reopen(taskId, t.getBidCaseId(), body == null ? null : body.getReason(), me, actor, ui);
+        } catch (ApiException e) {
+            commands.auditReopenFailure(taskId, e.getStatus(), actor, ui);
+            if (e.getStatus() == 403) {
+                throw guard.denied(req, e);
+            }
+            throw e;
+        }
+    }
+
+    /** 작업함 버튼 판단 재료(12-08) — locked(파일·임시저장 잠김)·can_reopen(지금 사람이 [승인 취소] 가능). 읽기만 한다. 사번 없으면 401. */
+    @GetMapping("/{taskId}/approval-state")
+    public Map<String, Object> approvalState(@PathVariable String taskId, HttpServletRequest req) {
+        return commands.approvalState(taskId, guard.requireActiveUser(req));
     }
 }

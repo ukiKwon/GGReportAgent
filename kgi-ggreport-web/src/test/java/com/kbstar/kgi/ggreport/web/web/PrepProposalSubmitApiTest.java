@@ -336,8 +336,9 @@ public class PrepProposalSubmitApiTest {
     public void 요청자가_담당에서_빠지면_대기_요청이_자동_취소된다() throws Exception {
         ready();
         long id = created(submit(SALES, "{}"));
+        settings.setApprovalSkip(true);   // 12-08 — 담당자 변경은 결재. 시연 건너뛰기로 같은 요청에서 반영
         MvcResult ch = postJson(prepPath() + "/assignees/change", LEAD,
-                "{\"add_emp_nos\":[\"" + LEAD + "\"],\"remove_emp_nos\":[\"" + SALES + "\"],\"reason\":\"인사 이동\"}");
+                "{\"add_emp_nos\":[\"" + LEAD + "\"],\"remove_emp_nos\":[\"" + SALES + "\"],\"reason\":\"인사 이동\",\"skip_approval\":true}");
         assertEquals(body(ch), 200, status(ch));
         assertEquals("CANCELLED", jdbc.queryForObject("SELECT STATUS FROM APPROVAL_REQUEST WHERE REQ_ID = ?", String.class, id));
         assertEquals("담당 해제로 자동 취소", jdbc.queryForObject("SELECT RESULT_NOTE FROM APPROVAL_REQUEST WHERE REQ_ID = ?", String.class, id));

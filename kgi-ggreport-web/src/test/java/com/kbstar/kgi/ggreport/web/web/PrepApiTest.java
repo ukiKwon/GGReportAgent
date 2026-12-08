@@ -526,7 +526,7 @@ public class PrepApiTest {
         assertEquals(403, decide(LEAD, req, "APPROVE", null).getResponse().getStatus());   // 결재자는 영업부장 고정
         assertEquals(200, decide(HEAD, req, "APPROVE", null).getResponse().getStatus());
         assertEquals("WRITING", state(bid));
-        assertEquals(3, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=?", bid));
+        assertEquals(2, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=?", bid));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_LOG WHERE BID_CASE_ID=? AND EVENT_CD='PLAN_APPROVE'", bid));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_LOG WHERE BID_CASE_ID=? AND EVENT_CD='WRITE_START' AND ACTOR_EMP_NO=? AND REQ_ID=?",
                 bid, HEAD, req));
@@ -544,7 +544,7 @@ public class PrepApiTest {
         assertEquals(403, postJson(path, HEAD, "").getResponse().getStatus());
         assertEquals(409, postJson(path, MEMBER2, "").getResponse().getStatus());   // 이미 작성 중
         assertEquals("WRITING", state(bid));
-        assertEquals(3, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=?", bid));
+        assertEquals(2, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=?", bid));
     }
 
     @Test
@@ -559,7 +559,7 @@ public class PrepApiTest {
         assertEquals(1, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=?", bid));
         assertEquals(200, decide(HEAD, req, "APPROVE", null).getResponse().getStatus());
         assertEquals("WRITING", state(bid));
-        assertEquals(3, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=?", bid));
+        assertEquals(2, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=?", bid));
     }
 
     @Test
@@ -889,7 +889,7 @@ public class PrepApiTest {
         assertEquals(200, postJson("/bidcases/" + b3 + "/prep/cancel", LEAD, "{\"reason\":\"미참여 결정\"}").getResponse().getStatus());
         assertEquals("CANCELLED", state(b3));
         assertEquals(0, count("SELECT COUNT(*) FROM BID_ASSIGNMENT WHERE BID_CASE_ID=? AND ACTIVE_YN=1", b3));
-        assertEquals(3, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=?", b3));   // 만든 작업은 기록으로 남는다
+        assertEquals(2, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=?", b3));   // 만든 작업은 기록으로 남는다
     }
 
     // ── NEXT 70 화면 후속(열람 범위·지명자 이름·완료 조건·상태명, 사용자 결정 2026-11-11) ─────

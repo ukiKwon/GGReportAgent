@@ -502,6 +502,25 @@ public class PrepSubmitService {
         return PrepBoardService.DONE.equals(PrepSubmitLedger.markOf(ledger.current(bid)));
     }
 
+    /**
+     * 영업 작업 [승인 취소](12-08) 가드 — 제안서 제출 확인이 결재 중(SUBMIT_PENDING)·확인 끝(ALREADY_SUBMITTED, 확정 취소 대기 포함)·
+     * 결과 확정(CASE_CLOSED)이면 그 코드, 아니면 null. locked=true 는 건 행을 이미 잠근 호출자(잠금 읽기), false 는 화면 플래그용 읽기.
+     */
+    public String taskReopenBlock(String bid, boolean locked) {
+        boolean pending = locked ? ledger.hasPendingLocked(bid, ApprovalTypes.PREP_LEAD_CHECK) : ledger.pendingOf(bid) != null;
+        if (pending) {
+            return "SUBMIT_PENDING";
+        }
+        if (isLeadLocked(bid)) {
+            return "ALREADY_SUBMITTED";
+        }
+        List<PrepBoardCheck> marks = locked ? preps.selectStageMarksOfForUpdate(bid) : preps.selectStageMarksOf(bid);
+        if (PrepStage5.isFinal(marksOf(marks))) {
+            return "CASE_CLOSED";
+        }
+        return null;
+    }
+
     public Set<String> pendingByCase() {
         return ledger.pendingCases();
     }
