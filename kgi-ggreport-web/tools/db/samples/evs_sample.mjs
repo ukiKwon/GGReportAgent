@@ -16,6 +16,7 @@ const USAGE = `사용법: evs_sample.cmd <check|apply|undo> [옵션]
   --db <DB 이름>       (GG_DB_NAME, 기본 ggreportdb)
   --upload-dir <폴더>  서버의 ggreport.prep-attach-dir (GG_PREP_ATTACH_DIR, 기본 kgi-ggreport-web/data/prep-attach)
   --output-root <폴더> 서버의 ggreport.output-root — 제안서 확정본 파일 자리 (GG_OUTPUT_ROOT, 기본 C:/ggreport-out-local)
+  --with-pending       참석 값에 '대기'를 섞는다(apply 전용, 기본은 참석·불참만)
 비밀번호는 mysql 이 묻는다(apply 는 점검·넣기 두 번).`;
 
 const opt = {
@@ -29,6 +30,9 @@ const opt = {
 };
 const argv = process.argv.slice(2);
 const command = argv.shift();
+const pendingAt = argv.indexOf('--with-pending');   // 값 없는 옵션
+const withPending = pendingAt >= 0;
+if (withPending) argv.splice(pendingAt, 1);
 for (let i = 0; i < argv.length; i += 2) {
   const k = argv[i].replace(/^--/, '');
   if (!argv[i].startsWith('--') || !(k in opt) || argv[i + 1] === undefined) fail(`알 수 없는 옵션: ${argv[i]}\n${USAGE}`);
@@ -202,27 +206,59 @@ function attendanceSql(mainSql) {
     const gap = 120 + (o.site === s.site ? 0 : Math.max(o.level, s.level) * 60);
     return Math.abs(minutes(o.time) - minutes(s.time)) >= gap;
   });
+  // 겹치면 ABSENT. 갈 수 있으면 want — ATTEND·PENDING 은 그 시간을 잡아 둔다.
   const take = (who, s, want) => {
-    if (!want || !free(who, s)) return 0;
+    if (want === 'ABSENT' || !free(who, s)) return 'ABSENT';
     busy[who].push(s);
-    return 1;
+    return want;
+  };
+  // --with-pending: 갈 수 있으면 참석 또는 대기. 기본: 참석 또는 불참(rate = 참석 비율)
+  const maybe = (rate) => {
+    if (withPending) return rnd() < 0.3 ? 'PENDING' : 'ATTEND';
+    return rnd() < rate ? 'ATTEND' : 'ABSENT';
   };
   const ordered = [...sittings.entries()].sort(([ka, a], [kb, b]) => (a.ev === 'BOARD' ? 0 : 1) - (b.ev === 'BOARD' ? 0 : 1) || ka.localeCompare(kb));
   const values = [];
   for (const [, s] of ordered) {
     const board = s.ev === 'BOARD';
-    let ceo = rnd() < 0.4;
-    const exe = rnd() < 0.6;
-    if (board && !ceo && !exe) ceo = true;
-    let d1 = rnd() < 0.55;
-    const d2 = rnd() < 0.45;
-    if (board && !d1 && !d2) d1 = true;
-    const a = [take('CEO', s, ceo), take('EXE', s, exe), take('D1', s, d1), take('D2', s, d2)];
-    for (const n of s.rows) values.push(`(${n},'${s.ev}','${s.time}',${a.join(',')})`);
+    // 이사회: 대표·본부장 중 한 명은 반드시 참석(이사회를 먼저 정하므로 겹침이 없다)
+    const sure = board ? (rnd() < 0.5 ? 'CEO' : 'EXE') : null;
+    const ceo = take('CEO', s, sure === 'CEO' ? 'ATTEND' : maybe(0.4));
+    const exe = take('EXE', s, sure === 'EXE' ? 'ATTEND' : maybe(0.6));
+    // 부장 칸은 하나(상태 + 참석 부서 목록)라 대기는 부서 코드 없이 줄 전체로 적는다
+    const wait = withPending && !board && rnd() < 0.3;
+    let want1;
+    let want2;
+    if (withPending) {
+      const pick = rnd();   // 0.4 미만 영업만, 0.7 미만 사업만, 그 밖 둘 다
+      want1 = pick < 0.4 || pick >= 0.7;
+      want2 = pick >= 0.4;
+    } else {
+      want1 = rnd() < 0.55;
+      want2 = rnd() < 0.45;
+      if (board && !want1 && !want2) want1 = true;
+    }
+    let d1 = 0;
+    let d2 = 0;
+    let dept = 'ABSENT';
+    if (wait) {
+      const a1 = take('D1', s, 'PENDING');
+      const a2 = take('D2', s, 'PENDING');
+      if (a1 === 'PENDING' || a2 === 'PENDING') dept = 'PENDING';
+    } else {
+      const f1 = free('D1', s);
+      const f2 = free('D2', s);
+      // 원하는 부서가 겹치면 남은 부서가 간다
+      if (f1 && (want1 || (withPending && !f2))) d1 = take('D1', s, 'ATTEND') === 'ATTEND' ? 1 : 0;
+      if (f2 && (want2 || (withPending && !f1))) d2 = take('D2', s, 'ATTEND') === 'ATTEND' ? 1 : 0;
+      if (d1 || d2) dept = 'ATTEND';
+    }
+    for (const n of s.rows) values.push(`(${n},'${s.ev}','${s.time}','${ceo}','${exe}','${dept}',${d1},${d2})`);
   }
   return `DROP TEMPORARY TABLE IF EXISTS EVS_ATT;
 CREATE TEMPORARY TABLE EVS_ATT (NO INT NOT NULL, EVENT_CD VARCHAR(20) NOT NULL, START_TIME VARCHAR(5) NOT NULL,
-    CEO SMALLINT NOT NULL, EXE SMALLINT NOT NULL, D1 SMALLINT NOT NULL, D2 SMALLINT NOT NULL, PRIMARY KEY (NO, EVENT_CD)) DEFAULT CHARSET=utf8mb4;
+    CEO VARCHAR(8) NOT NULL, EXE VARCHAR(8) NOT NULL, DEPT VARCHAR(8) NOT NULL, D1 SMALLINT NOT NULL, D2 SMALLINT NOT NULL,
+    PRIMARY KEY (NO, EVENT_CD)) DEFAULT CHARSET=utf8mb4;
 INSERT INTO EVS_ATT VALUES
 ${values.join(',\n')};`;
 }
@@ -253,6 +289,12 @@ if (command === 'check') {
   precheck();
 } else if (command === 'apply') {
   precheck();
+  if (withPending) {
+    const screen = path.resolve(HERE, '../../../../frontend/js/eventsched.js');
+    if (!existsSync(screen) || !/PENDING\s*:\s*'대기'/.test(readFileSync(screen, 'utf8'))) {
+      console.warn("경고: 화면에 '대기' 표시가 아직 없습니다 — '—'로 보이고 영업이 그 행사를 저장하면 지워집니다.");
+    }
+  }
   mkdirSync(attachDir, { recursive: true });
   for (const [file, data] of stored) {
     if (existsSync(file) && !isSame(file, data)) fail(`같은 이름의 다른 파일이 있어 멈춥니다(아무것도 넣지 않음): ${file}`);
