@@ -86,7 +86,7 @@ test('비영업 팀: 구현 화면 + 예외(이사회 부의·pending 키) 외 �
   });
 });
 
-test('준비중 id: 명시 id 외에는 soon:라벨, 전부 서로 다르고 16개(시작화면·협약 성과 관리 포함)', function () {
+test('준비중 id: 명시 id 외에는 soon:라벨, 전부 서로 다르고 15개(시작화면·협약 성과 관리 포함)', function () {
   const built = nav.build(ALL_ON, { role: '영업팀장' });
   const all = [];
   built.forEach(function (c) { c.items.forEach(function (i) { all.push(i.id); }); });
@@ -94,7 +94,7 @@ test('준비중 id: 명시 id 외에는 soon:라벨, 전부 서로 다르고 16�
   assert.deepStrictEqual(items(built, 'relate').map(function (i) { return i.id; }),
     ['soon:협약 성과 관리', 'soon:입찰 결과 등록', 'soon:협약 이력']);   // 협약 성과 관리 front(11-29, 서버 카탈로그 relate 기본 순서)
   const soonIds = all.filter(function (id) { return id.indexOf('soon:') === 0; });
-  assert.strictEqual(soonIds.length, 17);   // 12-07 행사 일정 관리(영업팀원·팀장·부장·임원) 추가 — 영업팀장도 본다. 36 − 협약준비 task 19 − 이사회 발표 대본 1 (plan은 제안 준비 현황·이사회 자료 작성 2개, 사용자 11-24)
+  assert.strictEqual(soonIds.length, 15);   // 12-08 공동 작성·내부 검토 의견은 관리자만(−2). 12-07 행사 일정 관리(영업팀원·팀장·부장·임원) 추가 — 영업팀장도 본다. 36 − 협약준비 task 19 − 이사회 발표 대본 1 (plan은 제안 준비 현황·이사회 자료 작성 2개, 사용자 11-24)
   // 이사회 부의: 라벨은 바뀌어도 id는 고정(board.SOON_ID)
   const board = items(built, 'plan').filter(function (i) { return i.id === 'soon:이사회 자료'; })[0];
   assert.ok(board && board.label === '이사회 자료 작성');
@@ -230,7 +230,7 @@ test('3단 구조: 대분류 7개 이름·소속(시작화면 단독 + 정의 �
     '입찰 공고>대시보드', '입찰 공고>공고 자동 수집']);   // 12-06 메뉴 개편
   assert.deepStrictEqual(by.plan, ['제안 준비>대시보드', '일정관리>행사별 일정', '일정관리>기관별 일정', '일정관리>행사 일정 관리', '연관 업무>이사회 자료 작성', '연관 업무>기관 사업계획']);   // 협약준비 task 21칸은 메뉴에서 삭제(11-24), 일정관리는 12-07(임원·영업부장 전용)
   assert.deepStrictEqual(by.manage, ['진행·작성>제안서 진행 현황', '진행·작성>작업함', '진행·작성>제안팀 구성·배정',
-    '진행·작성>공동 작성·버전 관리', '검토·제출>내부 검토 의견', '검토·제출>최종 확인·제출']);
+    '진행·작성>공동 작성·버전 관리', '검토·제출>내부 검토 의견', '검토·제출>제안서 확인']);
   assert.deepStrictEqual(by.apprbox, ['>결재함']);
   assert.deepStrictEqual(by.relate, ['>입찰 결과 등록', '>협약 이력', '>협약 성과 관리']);
   assert.deepStrictEqual(by.tools, ['알림·소통>일정·마감 알림', '알림·소통>요청 이력·소통',
@@ -291,10 +291,12 @@ test('이사회 자료 작성: 영업 계열이 아니어도 tasks 조회 권한
   assert.ok(hasBoard(ALL_ON, { role: '영업팀' }));
   assert.ok(hasBoard(noTasks, { role: '영업팀' }));
   // 다른 준비중 항목은 영업 계열이 아니면 tasks가 있어도 안 보인다(예외: 이사회 부의, pending 키 항목,
-  // 서버 map 키로 보이는 입찰 현황판·입찰 공고 현황 — 11-16 공고 현황도 타팀 공유, map 키 AND 영업·전산팀인 기관 사업계획 — 11-17)
+  // 서버 map 키로 보이는 입찰 현황판·입찰 공고 현황 — 11-16 공고 현황도 타팀 공유, map 키 AND 영업·전산팀인 기관 사업계획 — 11-17,
+  // 관리자 전용 공동 작성·내부 검토 의견 — 12-08)
+  const ADMIN_ONLY = ['soon:공동 작성·버전 관리', 'soon:내부 검토 의견'];
   const others = nav.build(ALL_ON, { role: '전산팀' }).reduce(function (n, c) {
     return n + c.items.filter(function (i) {
-      return i.soon && !i.pending && i.id !== 'soon:이사회 자료' && i.id !== nav.DASH_ID && i.id !== nav.NOTICE_ID && i.id !== nav.PLANS_ID && i.id !== nav.HOME_ID && i.id !== nav.RESULTS_ID && i.id !== nav.COLLECT_NOTICE_ID;
+      return i.soon && !i.pending && ADMIN_ONLY.indexOf(i.id) < 0 && i.id !== 'soon:이사회 자료' && i.id !== nav.DASH_ID && i.id !== nav.NOTICE_ID && i.id !== nav.PLANS_ID && i.id !== nav.HOME_ID && i.id !== nav.RESULTS_ID && i.id !== nav.COLLECT_NOTICE_ID;
     }).length;
   }, 0);
   assert.strictEqual(others, 0);
@@ -358,17 +360,17 @@ test('제안팀 구성·배정: 영업팀·영업팀장·영업부장에게만 �
   assert.strictEqual(find(ALL_ON, { role: '영업팀', master: true }), null);
   assert.strictEqual(find(ALL_ON, { role: '전산팀', master: true }), null);
   ['전산팀', '예산팀', '예산팀장', ''].forEach(function (role) { assert.strictEqual(find(ALL_ON, { role: role }), null, role); });
-  // 디자이너는 같은 중분류(작성)의 공동 작성·버전 관리는 그대로 본다
-  assert.ok(items(nav.build(ALL_ON, { role: '디자이너' }), 'manage').some(function (i) { return i.id === 'soon:공동 작성·버전 관리'; }));
+  // 디자이너는 검토·제출의 제안서 확인을 본다
+  assert.ok(items(nav.build(ALL_ON, { role: '디자이너' }), 'manage').some(function (i) { return i.id === 'soon:최종 확인·제출'; }));
   assert.ok(nav.roleIn(nav.TEAM_ROLES, { role: ' 영업팀 ' }));
   assert.ok(!nav.roleIn(nav.TEAM_ROLES, undefined));
 });
 
-test('제안팀 구성·배정: 영업팀·디자이너 모두 제안서 작성·관리 소제목 유지(디자이너는 작성 중분류에 작업함·공동 작성 2개가 남는다, showSubs)', function () {
+test('제안팀 구성·배정: 영업팀·디자이너 모두 제안서 작성·관리 소제목 유지(검토·제출이 한 항목이어도 soloSubs, showSubs)', function () {
   const built = nav.build(ALL_ON, { role: '영업팀' });
   assert.strictEqual(built.filter(function (c) { return c.id === 'manage'; })[0].showSubs, true);
   const designer = nav.build(ALL_ON, { role: '디자이너' });
-  assert.strictEqual(designer.filter(function (c) { return c.id === 'manage'; })[0].showSubs, true);   // 작성 중분류에 작업함·공동 작성 2개가 남는다
+  assert.strictEqual(designer.filter(function (c) { return c.id === 'manage'; })[0].showSubs, true);   // 검토·제출은 제안서 확인 하나(soloSubs)
 });
 
 // ── 메뉴 재편(NEXT 69): 추가 검증 ─────────────────────────────────────────
@@ -391,8 +393,8 @@ test('PREP_ID: soon:사전준비로 고정, 영업 추진 준비(plan)의 제안
   assert.strictEqual(nav.categoryOf(built, nav.PREP_ID), 'plan');
 });
 
-test('준비중 배지 규칙(공동 작성·버전 관리로 대표 확인): 배지 "준비중", 영업 계열에게만(tasks가 있는 예산·전산팀에는 안 보인다). 제안 준비 현황은 배지 없음', function () {
-  const labels = ['공동 작성·버전 관리'];
+test('준비중 배지 규칙(제안서 확인으로 대표 확인): 배지 "준비중", 영업 계열에게만(tasks가 있는 예산·전산팀에는 안 보인다). 제안 준비 현황은 배지 없음', function () {
+  const labels = ['제안서 확인'];
   function find(ctx, label) {
     const hit = [];
     nav.build(ALL_ON, ctx).forEach(function (c) { c.items.forEach(function (i) { if (i.label === label) hit.push(i); }); });
@@ -418,17 +420,33 @@ test('plan·manage의 중분류(subs) 정의와 협약·관계 관리의 평평�
 });
 
 // qa 69 후속: 실서버 키 조합·경계값·줄바꿈 CSS 고정
-test('영업부장(작업함 키 없음): 진행·작성 소분류에 제안서 진행·제안팀·공동 작성이 남아 소제목 유지', function () {
+test('영업부장(작업함 키 없음): 진행·작성 소분류에 제안서 진행·제안팀이 남아 소제목 유지', function () {
   const built = nav.build({ map: true, workflow: true, approvals: true, chat: true }, { role: '영업부장' });
   const manage = built.filter(function (c) { return c.id === 'manage'; })[0];
   assert.strictEqual(manage.showSubs, true);
   assert.deepStrictEqual(manage.items.filter(function (i) { return i.sub === '진행·작성'; }).map(function (i) { return i.id; }),
-    ['workflow', 'soon:제안팀', 'soon:공동 작성·버전 관리']);
+    ['workflow', 'soon:제안팀']);
 });
 
-test('디자이너 tasks 없음: 진행·작성에 제안서 진행·공동 작성이 남아 소제목 유지(결재함 머리 띠 뒤, 11-23)', function () {
+test('디자이너 tasks 없음: 진행·작성·검토·제출이 한 항목씩이어도 소제목 유지(soloSubs, 12-08)', function () {
   const built = nav.build(Object.assign({}, ALL_ON, { tasks: false }), { role: '디자이너' });
   assert.strictEqual(built.filter(function (c) { return c.id === 'manage'; })[0].showSubs, true);
+});
+
+test('제안서 작성·관리 역할별 노출(12-08): 공동 작성·내부 검토 의견은 관리자만, 제안서 확인은 영업 계열·마스터', function () {
+  function manage(ctx) { return nav.build(ALL_ON, ctx).filter(function (c) { return c.id === 'manage'; })[0]; }
+  function labels(ctx) { return manage(ctx).items.map(function (i) { return i.label; }); }
+  assert.deepStrictEqual(labels({ role: '', master: true }),
+    ['제안서 진행 현황', '작업함', '공동 작성·버전 관리', '내부 검토 의견', '제안서 확인']);
+  ['전산팀', '전산팀장'].forEach(function (role) {
+    assert.deepStrictEqual(labels({ role: role }), ['제안서 진행 현황', '작업함', '공동 작성·버전 관리', '내부 검토 의견'], role);
+  });
+  assert.deepStrictEqual(labels({ role: '영업팀' }), ['제안서 진행 현황', '작업함', '제안팀 구성·배정', '제안서 확인']);
+  assert.deepStrictEqual(labels({ role: '디자이너' }), ['제안서 진행 현황', '작업함', '제안서 확인']);
+  [{ role: '', master: true }, { role: '전산팀' }, { role: '전산팀장' }, { role: '영업팀' }, { role: '디자이너' }].forEach(function (ctx) {
+    assert.strictEqual(manage(ctx).showSubs, true, ctx.role || '마스터');
+    manage(ctx).items.filter(function (i) { return i.soon && i.id !== nav.TEAM_ID; }).forEach(function (i) { assert.strictEqual(nav.badgeOf(i), '준비중', i.label); });
+  });
 });
 
 test('영업팀: 영업추진 준비는 소제목 2개(제안 준비 › 대시보드, 연관 업무 › 이사회 자료 작성·기관 사업계획)를 그린다 (11-27, 12-06)', function () {

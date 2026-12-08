@@ -11,6 +11,7 @@
   //     디자이너(영업팀 소속) + 마스터. 예외: visibleWithTasks('이사회 자료 작성')는 작업함 조회 권한이 있어도 보인다.
   //     키가 있는데 준비중인 항목(pending: AI 대화·지식 검색)은 서버 키(v[key])가 켠 사람에게 보인다.
   //     onlyRoles가 있는 항목(제안팀 구성·배정·제안서 사전준비)은 그 역할(영업팀·영업팀장·영업부장)에게만 보인다 — 디자이너·마스터 제외.
+  //     공동 작성·버전 관리·내부 검토 의견(onlyRoles+allowMaster)은 관리자(전산팀·전산팀장·마스터)에게만 보인다 — 영업 계열·디자이너 숨김(12-08).
   //     영업 추진 준비의 단위 task(협약준비 업무 21칸)는 메뉴가 없다(사용자 11-24) — 제안 준비 현황에서 기관을 눌러 들어가는 상세(preptask.js)에서 단계별로 진행한다. 영업 추진 준비는 소제목 '제안 준비'(제안 준비 현황)와 '연관 업무'(이사회 자료 작성)를 항목 하나씩이어도 그린다(soloSubs, 사용자 11-27).
   //     withKey가 있는 항목(입찰 현황판·입찰 공고 현황)은 그 서버 키(map)가 켜진 사람 전원에게 보이고, front면 같은 중분류의 맨 앞에 놓인다.
   //     공고 자동 수집(onlyRoles+allowMaster, 서버 키 없음)은 전산팀·전산팀장과 관리자(마스터)에게만 보인다 — 영업 계열·디자이너·재무 제외(사용자 11-23).
@@ -80,6 +81,10 @@
   // 공고 자동 수집 — 아직 만들지 않은 기능(준비중 배지). 노출 = 전산팀·전산팀장 + 관리자(allowMaster, 사용자 11-23 '관리자도 당연히'). 서버 메뉴 키는 쓰지 않는다.
   const COLLECT_NOTICE_ID = 'soon:공고 자동 수집';
   const COLLECT_NOTICE_ROLES = ['전산팀', '전산팀장'];
+  // 공동 작성·버전 관리·내부 검토 의견(준비중) — 관리자(전산팀·전산팀장 + allowMaster)만 본다(12-08). id 는 'soon:라벨' 그대로.
+  const MANAGE_ADMIN_ROLES = ['전산팀', '전산팀장'];
+  // 제안서 확인(옛 '최종 확인·제출') — 서버 순서 카탈로그·저장 순서·주소(final-submit)가 이 id 를 쓴다. 라벨만 바뀜(12-08).
+  const PROPOSAL_CHECK_ID = 'soon:최종 확인·제출';
   // 협약 성과 관리(NEXT 104, results.js) — results.SOON_ID와 같아야 한다. 노출 = map 키 AND 영업팀·전산팀(서버 canView와 같음, 재무 제외).
   const RESULTS_ID = 'soon:협약 성과 관리';
   // 시작화면(포털, portal.js) — 사이드바 메뉴에는 그리지 않는다(headOnly). 머리 띠 제목 '기관영업지원 시스템'과 탭 맨 앞 고정 탭으로만 연다.
@@ -126,12 +131,13 @@
            '수익성 분석표(엑셀)의 수치를 이사회 자료(워드)의 정해진 자리에 자동으로 채웁니다.', true, BOARD_ID),
       soon('연관 업무', '기관 사업계획', '', '', false, PLANS_ID, undefined, 'map', undefined, PLANS_TEAMS)] },   // 옛 기관·입찰 현황 › 기관에서 옮김(12-06). 실제 화면(plans.js) — 배지 없음, 노출 = map 키 AND 영업팀·전산팀(디자이너·마스터 포함). 이사회 자료 작성 뒤
     // 결재함이 머리 띠로 가며(11-23) '진행·결재'에 한 항목만 남아 소제목이 사라지지 않게 '진행·작성'으로 합쳤다(팀 기본값).
-    { id: 'manage', title: '제안서 작성·관리', subs: ['진행·작성', '검토·제출'], items: [
+    { id: 'manage', title: '제안서 작성·관리', subs: ['진행·작성', '검토·제출'], soloSubs: true, items: [   // soloSubs: 검토·제출이 한 항목이어도 소제목 유지(12-08)
       live('진행·작성', '제안서 진행 현황', 'workflow'),
       live('진행·작성', '작업함', 'tasks'),
       soon('진행·작성', '제안팀 구성·배정', '', '', false, TEAM_ID, TEAM_ROLES),
-      soon('진행·작성', '공동 작성·버전 관리'),
-      soon('검토·제출', '내부 검토 의견'), soon('검토·제출', '최종 확인·제출')] },
+      Object.assign(soon('진행·작성', '공동 작성·버전 관리', undefined, '', false, undefined, MANAGE_ADMIN_ROLES), { allowMaster: true }),
+      Object.assign(soon('검토·제출', '내부 검토 의견', undefined, '', false, undefined, MANAGE_ADMIN_ROLES), { allowMaster: true }),
+      soon('검토·제출', '제안서 확인', undefined, '', false, PROPOSAL_CHECK_ID)] },
     { id: 'relate', title: '협약·관계 관리', items: [
       soon('', '입찰 결과 등록'), soon('', '협약 이력'),
       soon('', '협약 성과 관리', '', '', false, RESULTS_ID, undefined, 'map', true, PLANS_TEAMS)] },   // 실제 화면(results.js, 05) — front: 서버 카탈로그(menu-order-catalog.json) relate 기본 순서가 구현 항목 먼저(11-29)

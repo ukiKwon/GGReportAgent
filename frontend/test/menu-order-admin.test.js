@@ -30,7 +30,7 @@ test('orderMove: 한 칸 교환, 묶음 끝·준비중 경계·모르는 id 는 
   assert.strictEqual(admin.orderMove(ids, 'zz', 1, soon), null);
 });
 
-test('orderSections: 카탈로그 묶음 7개가 사이드바 위계로, 마스터에게 안 보이는 제안팀도 나온다', function () {
+test('orderSections: 카탈로그 묶음 7개가 사이드바 위계로, 마스터에게 안 보이는 제안팀도 나온다(권한과 무관하게 정의 전체)', function () {
   const secs = admin.orderSections(GROUPS, null, nav);
   assert.deepStrictEqual(secs.map(function (s) { return s.cat_id; }), ['scan', 'plan', 'manage', 'relate', 'tools']);   // 12-06: scan.inst → plan.relate(연관 업무) — 서버 카탈로그가 같아야 통과
   assert.deepStrictEqual(secs.reduce(function (n, s) { return n + s.groups.length; }, 0), 7);
