@@ -84,13 +84,18 @@
   pb.T = T;
 
   // ── 날짜·시각 ────────────────────────────────────────────────────
-  // 칸 안 날짜: 올해면 MM-DD, 다른 해면 YYYY(main 결정 4). 전체 날짜는 정보 줄·메뉴 머리에 나온다.
-  pb.dateText = function (d, today) {
-    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(str(d));
+  // 칸의 날짜 줄은 해와 상관없이 MM-DD. 올해가 아니면 이름 줄 앞에 'YY년'(yearText)을 붙인다. 전체 날짜는 말풍선·낭독에 나온다.
+  pb.dateText = function (d) {
+    const m = /^\d{4}-(\d{2}-\d{2})/.exec(str(d));
+    return m ? m[1] : '';
+  };
+  // 올해가 아니면 'YY년', 올해이거나 읽을 수 없으면 ''
+  pb.yearText = function (d, today) {
+    const m = /^(\d{4})-\d{2}-\d{2}/.exec(str(d));
     if (!m) return '';
     const y = /^(\d{4})/.exec(str(today));
     const thisYear = y ? y[1] : String(new Date().getFullYear());
-    return m[1] === thisYear ? m[2] + '-' + m[3] : m[1];
+    return m[1] === thisYear ? '' : m[1].slice(2) + '년';
   };
   pb.fullDate = function (d) {
     const m = /^(\d{4}-\d{2}-\d{2})/.exec(str(d));
@@ -373,7 +378,8 @@
       due: blank ? null : due, level: level,
       plan: boardPlan || (!ended && !level && mark === 'IN_PROGRESS' && pb.DATE_COLS.indexOf(info.cd) >= 0 && !(due && due.date)),   // 끝난 건에는 '예정'을 붙이지 않는다
       cd: info.cd, kind: kind, mark: mark, glyph: glyph, recheck: recheck,
-      date: rate ? pb.dateText(rate.date, today) : '',   // 저장한 날은 칸에 없다(사용자 12-08) — 말풍선·aria에만
+      date: rate ? pb.dateText(rate.date) : '',   // 저장한 날은 칸에 없다(사용자 12-08) — 말풍선·aria에만
+      year: rate ? pb.yearText(rate.date, today) : '',
       button: kind === 'MANUAL' && info.editable && r.can_check === true && !ended,
       tint: tint,
       pre: kind === 'MANUAL' && pb.preOpen(r),
@@ -619,15 +625,15 @@
     const flag = function (num) { return '<span class="pb-r1 pb-flag">' + (num ? '' : pb.glyphSvg(m.level)) + LEVEL_NAMES[m.level] + num + '</span>'; };
     const dt = function (s) { return '<span class="pb-dt">' + esc(s) + '</span>'; };
     const small = function (s) { return '<span class="pb-lb">' + esc(s) + '</span>'; };
-    const md = v.date.slice(5), other = !!v.date && pb.dateText(v.date, today) !== md;
+    const md = pb.dateText(v.date), yy = pb.yearText(v.date, today);
+    const named = function (s) { return small(yy ? yy + ' ' + s : s); };   // 올해가 아니면 'YY년 이름'
     const row1 = function (s) { return '<span class="pb-r1">' + s + '</span>'; };
-    const day = other ? v.date.slice(2) : md;
     if (v.type === 'side') {
       // 서류 n/m이 있으면 '임박 n/m'(폭 때문에 글리프 대신 글자), 진행이면 이름 줄에 '마감일 n/m'
       const n = m.docs ? '<span class="pb-n">' + esc(m.docs.ready + '/' + m.docs.req) + '</span>' : '';
       if (v.known && v.date) {
-        if (m.level) return [flag(n), small('마감일'), dt(day)];
-        return [n ? row1(small('마감일') + n) : small('마감일'), row1(dt(day) + pb.glyphSvg(m.glyph))];
+        if (m.level) return [flag(n), named('마감일'), dt(md)];
+        return [n ? row1(named('마감일') + n) : named('마감일'), row1(dt(md) + pb.glyphSvg(m.glyph))];
       }
       const lines = [m.level ? flag(n) : first];
       if (v.known) lines.push(small('마감일'), small(v.tbd ? '미정' : '미입력'));
@@ -635,19 +641,19 @@
     }
     if (v.type === 'submit') {
       if (v.state === 'DONE') {
-        const sent = v.sent ? row1(small('(' + pb.dateText(v.sent, today) + ' 제출)') + first) : first;
-        return v.date ? [small('마감일'), dt(day), sent] : [sent];
+        const sent = v.sent ? row1(small('(' + pb.dateText(v.sent) + ' 제출)') + first) : first;   // 제출한 해는 말풍선·낭독의 전체 날짜가 말한다
+        return v.date ? [named('마감일'), dt(md), sent] : [sent];
       }
       if (!v.date) return null;
-      return m.level ? [flag(''), small('마감일'), dt(day)] : [small('마감일'), row1(dt(day) + first)];
+      return m.level ? [flag(''), named('마감일'), dt(md)] : [named('마감일'), row1(dt(md) + first)];
     }
     if (!v.date || v.state === 'NA') return null;
-    const year = other ? small(v.date.slice(0, 4) + '년') : '';
-    const name = v.type === 'event' ? small(v.name) : '';   // 개최일 열 칸은 열 이름이 있어 이름 줄이 없다
+    // 개최일 열 칸은 열 이름이 있어 이름 줄이 없다 — 올해가 아니면 'YY년'만
+    const name = v.type === 'event' ? named(v.name) : yy ? small(yy) : '';
     const time = v.time ? small(v.time) : '';
-    if (m.level) return [flag(''), year, name, dt(md), time].filter(Boolean).slice(0, 4);
+    if (m.level) return [flag(''), name, dt(md), time].filter(Boolean);
     if (!first && v.type !== 'date') return null;   // 시작 전은 빈칸
-    return [year, name, first ? row1(dt(md) + first) : dt(md), time].filter(Boolean);
+    return [name, first ? row1(dt(md) + first) : dt(md), time].filter(Boolean);
   }
 
   // o: { info, row, cell, marks, today, r, c, saving, failed }
@@ -671,7 +677,7 @@
     if (m.rate && m.date) first = '<span class="pb-r1"><span class="pb-dt">' + esc(m.date) + '</span>' + first + '</span>';   // 'MM-DD ✓' 한 줄
     let lines = dueLines(m, first, o.today);
     // 확정 취소 대기만 목록에 적는다(사용자 12-08). '팀장 확인 대기'는 말풍선·aria에만.
-    if (!lines && m.rate && m.date) lines = ['<span class="pb-lb">승인일</span>', first];
+    if (!lines && m.rate && m.date) lines = ['<span class="pb-lb">' + esc(m.year ? m.year + ' 승인일' : '승인일') + '</span>', first];
     if (m.cd === 'PROPOSAL_SUBMIT' && o.cell && o.cell.submit_status === 'REOPEN_PENDING' && !(o.row && o.row.ended)) lines = (lines || [first]).concat('<span class="pb-wait">취소 대기</span>');
     const inner = lines ? lines.join('') : first + (m.recheck ? '<span class="pb-rc">' + esc(T.recheckShort) + '</span>' : '');
     const three = lines && lines.length > 3 ? ' three four' : lines && lines.length > 2 ? ' three' : '';

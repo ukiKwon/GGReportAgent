@@ -72,11 +72,16 @@ test('colInfos: 묶음 이름이 없는 groups 키는 키 이름을 쓰고, 손 
 });
 
 // ── 날짜 ──
-test('dateText: 올해는 MM-DD, 다른 해는 YYYY, 읽을 수 없으면 빈 글자', function () {
-  assert.strictEqual(pb.dateText('2026-11-20', '2026-11-23'), '11-20');
-  assert.strictEqual(pb.dateText('2025-12-30', '2026-11-23'), '2025');
-  assert.strictEqual(pb.dateText('2027-01-02T00:00:00', '2026-11-23'), '2027');
-  ['', null, undefined, 'abc', '2026/11/20'].forEach(function (v) { assert.strictEqual(pb.dateText(v, '2026-11-23'), ''); });
+test('dateText는 늘 MM-DD, yearText는 올해가 아닐 때만 YY년, 읽을 수 없으면 빈 글자', function () {
+  assert.strictEqual(pb.dateText('2026-11-20'), '11-20');
+  assert.strictEqual(pb.dateText('2025-12-30'), '12-30');
+  assert.strictEqual(pb.yearText('2026-11-20', '2026-11-23'), '');
+  assert.strictEqual(pb.yearText('2025-12-30', '2026-11-23'), '25년');
+  assert.strictEqual(pb.yearText('2027-01-02T00:00:00', '2026-11-23'), '27년');
+  ['', null, undefined, 'abc', '2026/11/20'].forEach(function (v) {
+    assert.strictEqual(pb.dateText(v), '');
+    assert.strictEqual(pb.yearText(v, '2026-11-23'), '');
+  });
   assert.strictEqual(pb.fullDate('2026-11-20T10:00'), '2026-11-20');
   assert.strictEqual(pb.fullDate('x'), '');
   assert.strictEqual(pb.hm(new Date(2026, 10, 23, 9, 5)), '09:05');
@@ -234,7 +239,7 @@ test('진행 칸: 날짜 칸은 \'예정 △\', 그 밖은 △만 — 저장한 
 test('금리 승인: 승인 \'MM-DD ✓\'(날짜 없으면 ✓)·진행 \'예정 △\'·비대상 —·시작 전 빈칸, 늘 읽기 전용', function () {
   const done = rateHtml({ state: 'DONE', hold_cd: 'TARGET', approved_on: '2026-11-19' });
   assert.ok(done.indexOf('<span class="pb-r1"><span class="pb-dt">11-19</span><svg class="pb-g done"') > 0 && done.indexOf('data-mk="DONE"') > 0 && done.indexOf('pb-d"') < 0);
-  assert.ok(rateHtml({ state: 'DONE', hold_cd: 'TARGET', approved_on: '2025-12-30' }).indexOf('<span class="pb-dt">2025</span>') > 0, '다른 해는 YYYY');
+  assert.ok(rateHtml({ state: 'DONE', hold_cd: 'TARGET', approved_on: '2025-12-30' }).indexOf('<span class="pb-lb">25년 승인일</span><span class="pb-r1"><span class="pb-dt">12-30</span><svg class="pb-g done"') > 0, '다른 해는 이름 줄에 YY년');
   const noDate = rateHtml({ state: 'DONE', hold_cd: 'TARGET', approved_on: null });
   assert.ok(noDate.indexOf('pb-g done') > 0 && noDate.indexOf('pb-dt') < 0);
   const prog = rateHtml({ state: 'OPEN', hold_cd: 'TARGET', approved_on: null });
@@ -1220,7 +1225,7 @@ test('2단계 행사 칸: 날짜 △·임박·지남, 완료는 색 없음, 시�
   assert.ok(done.indexOf('data-due=') < 0 && done.indexOf('<span class="pb-dt">12-02</span><svg class="pb-g done"') > 0);
   assert.ok(dueHtml(fin, at(dc('PROGRESS', '2026-12-18')), { mark_cd: 'NONE' }).indexOf('<span class="pb-in"></span>') > 0);
   const next = dueHtml(fin, at(dc('PROGRESS', '2027-01-05')), prog);
-  assert.ok(next.indexOf('<span class="pb-lb">2027년</span><span class="pb-lb">개최일</span>') > 0 && next.indexOf('>01-05</span>') > 0);
+  assert.ok(next.indexOf('<span class="pb-lb">27년 개최일</span><span class="pb-r1"><span class="pb-dt">01-05</span>') > 0 && next.indexOf('2027년</span>') < 0);
   // 이름 한 줄 + 날짜·표시 한 줄, 임박은 임박/이름/날짜(사용자 12-08 안 A)
   const NAME = '<span class="pb-lb">개최일</span>';
   assert.ok(far.indexOf(NAME + '<span class="pb-r1"><span class="pb-dt">12-18</span>') > 0);
@@ -1373,6 +1378,60 @@ test('2단계 제출 칸: 목록에는 \'취소 대기\'만, \'팀장 확인 대
   const p = dueHtml(si, row({ proposal_prep: prepOf({ submit: { state: 'PROGRESS' } }) }), { mark_cd: 'IN_PROGRESS', submit_status: 'PENDING' });
   assert.ok(p.slice(p.indexOf('<span class="pb-in')).indexOf('대기') < 0);
   assert.ok(/ title="[^"]*팀장 확인 대기/.test(p));
+});
+
+test('올해가 아닌 날짜: 모든 날짜 칸이 \'YY년 이름\' + \'MM-DD\', 임박·지남에도 해와 PT 시각이 남는다(12-08)', function () {
+  const has2 = function (h, s) { assert.ok(h.indexOf(s) > 0, s + ' :: ' + h); };
+  const dt = '<span class="pb-dt">12-30</span>';
+  const lb = function (s) { return '<span class="pb-lb">' + s + '</span>'; };
+  // 칸 글자(말풍선·aria 속성 제외)에는 네 자리 해·YY-MM-DD가 없다
+  const clean = function (h) { const body = h.replace(/ (title|aria-label)="[^"]*"/g, ''); assert.ok(!/20\d\d|\d\d-\d\d-\d\d/.test(body), body); };
+
+  // PT: 지남·임박 네 줄(표시·YY년 일시·날짜·시각)
+  [['OVERDUE', '지남'], ['DUE_SOON', '임박']].forEach(function (x) {
+    const r = row({ proposal_prep: prepOf({ pt: { time: '14:00' }, due_cells: { PT: dc(x[0], '2025-12-30') } }) });
+    const h = dueHtml(infoOf('PT'), r, { mark_cd: 'IN_PROGRESS' });
+    has2(h, x[1] + '</span>' + lb('25년 일시') + dt + lb('14:00'));
+    has2(h, 'class="pb-mk three four"');
+    clean(h);
+  });
+  // 행사 칸(날짜)·완료
+  const cer = row({ proposal_prep: prepOf({ due_cells: { CEREMONY: dc('DONE', '2025-12-30') } }) });
+  const ch = dueHtml(infoOf('CEREMONY'), cer, { mark_cd: 'DONE' });
+  has2(ch, lb('25년 날짜') + '<span class="pb-r1">' + dt);
+  clean(ch);
+
+  // 이사회 개최일 열: 'YY년' / 'MM-DD'
+  const cols = pb.viewColumns(COLUMNS);
+  const info = pb.colInfos(cols, GROUPS)[8];
+  [['OVERDUE', '지남</span>'], ['DONE', '']].forEach(function (x) {
+    const d = dc(x[0], '2025-12-30');
+    const h = dueHtml(info, row({ proposal_prep: prepOf({ due_cells: { BOARD_SECRETARIAT: d, BOARD_AUDIT: d, BOARD_COMPLIANCE: d } }) }), undefined);
+    has2(h, x[1] + lb('25년'));
+    has2(h, dt);
+    clean(h);
+  });
+
+  // 제안서 쪽 내부 마감일: 진행·지남
+  const sd = infoOf('SUBMIT_DOCS');
+  const cell = { mark_cd: 'IN_PROGRESS', docs_listed: 5, docs_required: 3, docs_ready: 1 };
+  ['PROGRESS', 'OVERDUE'].forEach(function (state) {
+    const h = dueHtml(sd, row({ proposal_prep: prepOf({ due_internal: '2025-12-30', docs: { state: state } }) }), cell);
+    has2(h, lb('25년 마감일'));
+    has2(h, dt);
+    clean(h);
+  });
+
+  // 제출 칸: 마감일 해는 이름 줄, 제출일은 늘 MM-DD(전체 날짜는 낭독·말풍선)
+  const si = pb.colInfos([col('PROPOSAL_SUBMIT', '제안서 제출', null, 'AUTO')], {})[0];
+  const sent = row({ proposal_prep: prepOf({ submit: { state: 'DONE', due_notice: '2025-12-30', submitted_on: '2025-12-28' } }) });
+  const ok = dueHtml(si, sent, { mark_cd: 'DONE' });
+  has2(ok, lb('25년 마감일') + dt + '<span class="pb-r1">' + lb('(12-28 제출)'));
+  has2(ok, '제출일 2025-12-28');
+  clean(ok);
+  const late = dueHtml(si, row({ proposal_prep: prepOf({ submit: { state: 'OVERDUE', due_notice: '2025-12-30' } }) }), { mark_cd: 'IN_PROGRESS' });
+  has2(late, '지남</span>' + lb('25년 마감일') + dt);
+  clean(late);
 });
 
 test('2단계 저장 직후: applyMark가 그 칸의 날짜 상태를 다시 정하고 이전 값을 돌려준다', function () {
