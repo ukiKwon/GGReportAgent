@@ -650,8 +650,11 @@ public class PrepBoardService {
         out.put("known", known);
         out.put("due_internal", canView ? due : null);   // 상세를 못 여는 줄은 내부 마감·결재 건수·제출일을 비운다(상태·날짜 events 는 유지)
         out.put("due_internal_tbd", canView && due == null && dp != null && dp.getDateTbdYn() == 1);
+        PrepBoardCheck sc = ck.get(PrepSubmitLedger.COL);
+        String st = PrepSubmitService.status(sc == null ? null : sc.getMarkCd(), pending);
+        boolean submitted = PrepSubmitService.S_SUBMITTED.equals(st);   // 확정 취소 대기도 포함 — 제출을 마친 건은 세 칸도 지남·임박 없이 DONE
         Map<String, Object> prop = new LinkedHashMap<String, Object>();
-        prop.put("state", cellState(designFinal, active, due, today, soonDays));
+        prop.put("state", cellState(designFinal || submitted, active, due, today, soonDays));
         prop.put("done", designFinal);
         prop.put("started", active);
         out.put("proposal", prop);
@@ -660,7 +663,8 @@ public class PrepBoardService {
         Integer ready = docCounts == null ? null : Integer.valueOf(dc == null ? 0 : dc.getReqReady());
         boolean docsDone = total != null && total.intValue() > 0 && ready.intValue() >= total.intValue();
         Map<String, Object> docs = new LinkedHashMap<String, Object>();
-        docs.put("state", docCounts == null ? (active ? "PROGRESS" : "NONE") : cellState(docsDone, active, due, today, soonDays));   // 숫자를 못 읽었으면 모름 = 칠하지 않음
+        docs.put("state", docCounts == null && !submitted ? (active ? "PROGRESS" : "NONE")
+                : cellState(docsDone || submitted, active, due, today, soonDays));   // 숫자를 못 읽었으면 모름 = 칠하지 않음
         docs.put("done", docsDone);
         docs.put("ready", ready);
         docs.put("total", total);
@@ -668,13 +672,11 @@ public class PrepBoardService {
         int cnt = apprCnt != null && apprCnt.containsKey(bid) ? apprCnt.get(bid).intValue() : 0;
         boolean apprDone = cnt > 0;
         Map<String, Object> appr = new LinkedHashMap<String, Object>();
-        appr.put("state", apprCnt == null ? (active ? "PROGRESS" : "NONE") : cellState(apprDone, active, due, today, soonDays));
+        appr.put("state", apprCnt == null && !submitted ? (active ? "PROGRESS" : "NONE")
+                : cellState(apprDone || submitted, active, due, today, soonDays));
         appr.put("done", apprDone);
         appr.put("count", apprCnt != null && canView ? Integer.valueOf(cnt) : null);
         out.put("appr", appr);
-        PrepBoardCheck sc = ck.get(PrepSubmitLedger.COL);
-        String st = PrepSubmitService.status(sc == null ? null : sc.getMarkCd(), pending);
-        boolean submitted = PrepSubmitService.S_SUBMITTED.equals(st);
         PrepBoardCheck sd = submitted ? ck.get(PrepSubmitLedger.DATE_COL) : null;
         Map<String, Object> sub = new LinkedHashMap<String, Object>();
         sub.put("state", cellState(submitted, active, due, today, soonDays));   // 내부 마감(세 칸과 같은 값) 기준 — 내부 관문이라 일관(팀 결정). 기관 마감은 due_notice 로 정보만

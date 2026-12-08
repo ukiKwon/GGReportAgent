@@ -783,6 +783,27 @@ public class PrepBoardServiceTest {
         assertEquals("2026-12-06", sub(hidden, "submit").get("approved_on"));
     }
 
+    @Test
+    public void S2_F4_제출을_마친_건은_내부_마감이_지나도_세_칸이_DONE이고_done_값은_사실대로다() {
+        Map<String, PrepBoardCheck> ck = new HashMap<String, PrepBoardCheck>();
+        ck.put(PrepSubmitLedger.COL, check(PrepSubmitLedger.COL, "DONE", "2026-12-06"));
+        Map<String, PrepPlanDate> late = planOf(planRow("PROPOSAL", "2026-12-01", 0));
+        Map<String, Object> out = ppFull("WRITING", ck, false, Collections.<String, PrepDocCount>emptyMap(),
+                Collections.<String, Integer>emptyMap(), late, true);
+        for (String key : new String[] {"proposal", "docs", "appr", "submit"}) {
+            assertEquals(key, "DONE", sub(out, key).get("state"));
+        }
+        assertEquals(Boolean.FALSE, sub(out, "proposal").get("done"));
+        assertEquals(Boolean.FALSE, sub(out, "docs").get("done"));
+        assertEquals(Boolean.FALSE, sub(out, "appr").get("done"));
+        // 확정 취소 대기 + 서류 숫자를 못 읽음 — 제출 칸과 같이 DONE
+        Map<String, Object> reopen = pp("WRITING", ck, true, null, late, Collections.<String, EventSched>emptyMap(), true, true);
+        assertEquals("REOPEN_PENDING", sub(reopen, "submit").get("status"));
+        for (String key : new String[] {"proposal", "docs", "appr", "submit"}) {
+            assertEquals(key, "DONE", sub(reopen, key).get("state"));
+        }
+    }
+
     // ── list() 단위 — 질의별 실패, hideNames, 상세를 못 여는 진행 줄 ──────────────────
     private SysUser leadUser() {
         SysUser lead = new SysUser();

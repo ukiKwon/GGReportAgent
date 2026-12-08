@@ -94,7 +94,7 @@ test('cellModel: kind·mark별 모양(공고·자동·손 칸, 틴트, 누를 �
   const prog = pb.cellModel(infoOf('PT'), r, { mark_cd: 'IN_PROGRESS', marked_on: '2026-11-22' }, '2026-11-23');
   assert.strictEqual(prog.glyph, 'prog'); assert.strictEqual(prog.tint, 'IN_PROGRESS');
   const na = pb.cellModel(infoOf('PT'), r, { mark_cd: 'NA', marked_on: '2026-11-22' }, '2026-11-23');
-  assert.strictEqual(na.glyph, 'na'); assert.strictEqual(na.tint, ''); assert.strictEqual(na.date, '11-22');
+  assert.strictEqual(na.glyph, 'na'); assert.strictEqual(na.tint, ''); assert.strictEqual(na.date, '');
   const none = pb.cellModel(infoOf('PT'), r, { mark_cd: 'NONE', marked_on: '2026-11-22' }, '2026-11-23');
   assert.strictEqual(none.glyph, ''); assert.strictEqual(none.date, ''); assert.strictEqual(none.button, true);
   // 모르는 값·빈 값은 시작 전
@@ -196,8 +196,8 @@ test('headLabel: esc 먼저, 괄호 앞과 \'위원회\' 앞에 <wbr> — 머리
   assert.strictEqual(pb.headLabel('A<b>(x)'), 'A&lt;b&gt;<wbr>(x)');
   assert.strictEqual(pb.headLabel('사무국'), '사무국');
   const head = pb.headHtml(COLUMNS, GROUPS);
-  assert.ok(head.indexOf('rowspan="2" scope="col">가격결정<wbr>위원회</th>') > 0);
-  assert.ok(head.indexOf('출연금심의<wbr>위원회</th>') > 0);
+  assert.ok(head.indexOf('rowspan="2" scope="col">가격결정<wbr>위원회<span class="pb-hk">개최일</span></th>') > 0);
+  assert.ok(head.indexOf('출연금심의<wbr>위원회<span class="pb-hk">개최일</span></th>') > 0);
 });
 
 test('CSS: 칸 열 76px, 머리 세로 가운데, 칸 안 네모(타일) grid', function () {
@@ -261,7 +261,7 @@ test('금리 승인 aria·말풍선·머리: 말로 전하고 \'승인일\' 작�
   assert.ok(t.indexOf('승인일 2026-11-19') > 0 && t.indexOf(pb.T.infoRate) > 0 && t.indexOf('체크') < 0, t);
   const head = pb.headHtml([RATE_COL, col('PT', 'PT')], {});
   assert.ok(head.indexOf('금리 승인<span class="pb-hk">승인일</span></th>') > 0);
-  assert.strictEqual((head.match(/pb-hk/g) || []).length, 1);
+  assert.strictEqual((head.match(/pb-hk/g) || []).length, 2);
 });
 
 // ── 12-08 마무리(NEXT 153): 끝난 줄·자동 칸·표 안 금리 승인 ──
@@ -292,7 +292,7 @@ test('저장한 날 숨김: 끝난 줄의 완료 칸, 제안서 제출(자동) �
 test('표에 금리 승인 칸: 머리 \'승인일\' 1개, 개설 전 줄에도 빗금 없는 읽기 전용(손 칸 빗금 23 유지)', function () {
   const cols = COLUMNS.slice(0, 4).concat([RATE_COL], COLUMNS.slice(4));
   const h = pb.tableHtml({ columns: cols, groups: GROUPS, marks: MARKS, rows: [row({ state_cd: 'CONFIRMED', can_check: false })], today: '2026-12-08', pending: {}, failed: {} });
-  assert.strictEqual((h.match(/pb-hk/g) || []).length, 1);
+  assert.strictEqual((h.match(/pb-hk/g) || []).length, 7);
   assert.strictEqual((h.match(/<td /g) || []).length, 28);
   assert.strictEqual((h.match(/is-pre/g) || []).length, 23);
   const td = (h.match(/<td [^>]*data-col="RATE_PRE"[^>]*>/) || [''])[0];
@@ -301,7 +301,7 @@ test('표에 금리 승인 칸: 머리 \'승인일\' 1개, 개설 전 줄에도 
 
 test('디자인 P3(12-08): 범례 세모는 낭독 말이 있고, 강제 색 검색칸 포커스·시작 전 견본 테두리', function () {
   const l = pb.legendHtml();
-  assert.ok(/칸은 '예정 <svg [^>]*><path [^>]*\/><\/svg><span class="sr-only">세모<\/span>'/.test(l), l);
+  assert.ok(/없으면 '예정 <svg[^>]*><path [^>]*\/><\/svg><span class="sr-only">세모<\/span>'/.test(l), l);
   assert.ok(HTML.indexOf('@media (forced-colors:active) { #pp-board .pb-q:focus-within { outline:2px solid Highlight; } }') > 0);
   assert.ok(/#pp-board #pb-legend \.sw \{[^}]*border:1px solid var\(--pb-hline\);/.test(HTML));
 });
@@ -568,10 +568,10 @@ test('menuHtml: 4가지 값(키 1~4)·현재 값 aria-checked·마지막 체크 
 
 test('legendHtml: 완료·진행·대상 아님·시작 전 + 자동·날짜 안내(글자 아이콘 없음)', function () {
   const l = pb.legendHtml();
-  ['완료', '진행', '비대상', '시작 전', '위원회·금리 승인·PT·협약식 칸은 \'예정 ', '금리 승인 날짜는 승인일'].forEach(function (s) { assert.ok(l.indexOf(s) > 0, s); });
-  assert.ok(l.indexOf('머리에') < 0 && l.indexOf('△') < 0 && l.indexOf('자동') < 0);
+  ['완료', '진행', '비대상', '시작 전', '진행 — 날짜가 있으면 \'12-15 ', '없으면 \'예정 ', '임박 — 날짜 3일 안', '지남 — 날짜가 지났는데 완료 전', '금리 승인은 임박·지남 색이 없습니다'].forEach(function (s) { assert.ok(l.indexOf(s) > 0, s); });
+  assert.ok(l.indexOf('△') < 0 && l.indexOf('자동') < 0);
   assert.ok(l.indexOf('<i class="sw s-d"></i>') > 0 && l.indexOf('<i class="sw s-p"></i>') > 0 && l.indexOf('<i class="sw"></i>시작 전') > 0);
-  assert.strictEqual((l.match(/<svg /g) || []).length, 4);
+  assert.strictEqual((l.match(/<svg /g) || []).length, 7);
 });
 
 // ── 개설 승인 전 줄(NEXT 102) ──
@@ -650,8 +650,8 @@ test('S3a 28칸: colInfos가 columns[].marks를 싣고, 표의 칸 수·colgroup
   assert.strictEqual((h.match(/<td /g) || []).length, 2 * 28);
   assert.strictEqual((h.match(/<col /g) || []).length, 29);
   assert.ok(h.indexOf('aria-colcount="29"') > 0 && h.indexOf('aria-rowcount="4"') > 0);
-  assert.ok(h.indexOf('data-col="PROPOSAL_SUBMIT"') > 0 && h.indexOf('>제안서 제출</th>') > 0, '새 칸은 머리와 몸통에 있다');
-  assert.ok(/<th [^>]*rowspan="2"[^>]*>제안서 제출<\/th>/.test(h), '묶음 없는 칸은 rowspan 2');
+  assert.ok(h.indexOf('data-col="PROPOSAL_SUBMIT"') > 0 && h.indexOf('>제안서 제출<span class="pb-hk">내부 마감일</span></th>') > 0, '새 칸은 머리와 몸통에 있다');
+  assert.ok(/<th [^>]*rowspan="2"[^>]*>제안서 제출<span class="pb-hk">내부 마감일<\/span><\/th>/.test(h), '묶음 없는 칸은 rowspan 2');
 });
 
 test('S3a 체크 메뉴: RESULT는 columns[].marks(선정·탈락·대상 아님·시작 전), 다른 칸은 기존 4개, marks가 없는 옛 서버는 기존 4개', function () {
@@ -670,7 +670,7 @@ test('S3a 체크 메뉴: RESULT는 columns[].marks(선정·탈락·대상 아님
 test('S3a 결과발표 칸: 선정·탈락은 글리프 대신 이름 글자(색만으로 구분하지 않음)', function () {
   const merged = pb.mergeResultMarks(MARKS, RES_MARKS);
   const won = pb.cellHtml({ info: info28('RESULT'), row: row(), cell: { mark_cd: 'WON', marked_on: '2026-11-22', by_name: '김영업' }, marks: merged, today: '2026-11-23', r: 0, c: 15 });
-  assert.ok(/<span class="pb-tx pb-won">선정<\/span>/.test(won) && won.indexOf('<svg') < 0 && won.indexOf('<span class="pb-d">11-22</span>') > 0);
+  assert.ok(/<span class="pb-tx pb-won">선정<\/span>/.test(won) && won.indexOf('<svg') < 0 && won.indexOf('pb-d') < 0);
   assert.ok(won.indexOf('aria-label="청주시 결과발표: 선정, 2026-11-22 김영업 체크"') > 0);
   const lost = pb.cellHtml({ info: info28('RESULT'), row: row({ can_check: false }), cell: { mark_cd: 'LOST' }, marks: merged, today: '', r: 0, c: 15 });
   assert.ok(/<span class="pb-tx pb-lost">탈락<\/span>/.test(lost) && lost.indexOf('aria-readonly="true"') > 0);
@@ -709,7 +709,7 @@ test('S3a result_recheck: 옛 완료·진행이 남은 결과발표 칸에만 \'
   assert.strictEqual(em.tint, '');
   const eh = pb.cellHtml({ info: info28('RESULT'), row: re, cell: { mark_cd: 'DONE', marked_on: '2026-11-10' }, marks: merged, today: '2026-11-23', r: 0, c: 15 });
   assert.ok(eh.indexOf('pb-rc') < 0 && eh.indexOf('추가확인') < 0 && eh.indexOf('title="추가 확인') < 0 && eh.indexOf('추가 확인 필요') < 0);
-  assert.ok(eh.indexOf('pb-d') > 0, '날짜는 남는다');
+  assert.ok(eh.indexOf('pb-d') < 0, '결과발표 아래 저장한 날 없음');
   assert.ok(pb.cellAria(re, info28('RESULT'), { mark_cd: 'DONE' }, merged, '').indexOf('추가 확인 필요') < 0);
   assert.ok(!pb.infoParts(re, info28('RESULT'), { mark_cd: 'DONE' }, merged).parts.some(function (p) { return p.l === '안내' && p.v.indexOf('추가 확인') >= 0; }));
   assert.strictEqual(pb.cellModel(info28('PT'), rc, { mark_cd: 'DONE' }, '').recheck, false, '다른 칸은 해당 없음');
@@ -741,7 +741,7 @@ test('legendHtml(hasPre): 개설 전 줄이 있을 때만 빗금 견본 + 문구
   assert.ok(on.indexOf('<i class="sw-pre"></i>개설 승인 전 — 담당이 정해지면 체크합니다') > 0);
   assert.strictEqual(pb.legendHtml(false), pb.legendHtml());
   assert.ok(pb.legendHtml().indexOf('sw-pre') < 0);
-  assert.strictEqual((on.match(/<svg /g) || []).length, 4);
+  assert.strictEqual((on.match(/<svg /g) || []).length, 7);
 });
 
 test('index.html·소스: .pb-t td.is-pre·.sw-pre 규칙(새 hex 없음), #pb-ro·범례를 JS가 매번 채운다', function () {
@@ -1194,4 +1194,142 @@ test('P3-b 소스: boardName은 freshState에서 시작하고 toBoardState·open
   assert.ok(t.indexOf("S.boardName = '';") > 0, 'toBoardState');
   const o = PREP_SRC.slice(PREP_SRC.indexOf('S.pendingCase = true;'), PREP_SRC.indexOf('S.pendingCase = true;') + 80);
   assert.ok(/S\.pendingCase = true;\s*S\.boardName = '';/.test(o), 'openCase');
+});
+
+// ── 2단계: 날짜·임박·지남(사용자 12-08) ──
+function dc(state, date, tbd) { return { state: state, date: date || null, tbd: !!tbd }; }
+function prepOf(o) {
+  return Object.assign({ known: true, due_internal: '2026-12-10', due_internal_tbd: false, proposal: { state: 'NONE' }, docs: { state: 'NONE' },
+    appr: { state: 'NONE' }, submit: { state: 'NONE' }, pt: { time: null }, due_cells: {} }, o || {});
+}
+function dueHtml(info, r, cell) { return pb.cellHtml({ info: info, row: r, cell: cell, marks: MARKS, today: '2026-12-08', r: 0, c: 1 }); }
+
+test('2단계 행사 칸: 날짜 △·임박·지남, 완료는 색 없음, 시작 전은 빈칸, 다른 해는 해 줄', function () {
+  const fin = infoOf('FIN_COMMITTEE');
+  const at = function (d, o) { return row(Object.assign({ can_check: false, proposal_prep: prepOf({ due_cells: { FIN_COMMITTEE: d } }) }, o || {})); };
+  const prog = { mark_cd: 'IN_PROGRESS' };
+  const far = dueHtml(fin, at(dc('PROGRESS', '2026-12-18')), prog);
+  assert.ok(far.indexOf('<span class="pb-dt">12-18</span><svg class="pb-g prog"') > 0 && far.indexOf('data-mk="IN_PROGRESS"') > 0 && far.indexOf('예정<svg') < 0);
+  const soon = dueHtml(fin, at(dc('DUE_SOON', '2026-12-10')), prog);
+  assert.ok(soon.indexOf('data-due="soon"') > 0 && soon.indexOf('<span class="pb-r1 pb-flag"><svg class="pb-g soon"') > 0 && soon.indexOf('<span class="pb-dt">12-10</span>') > 0 && soon.indexOf('data-mk=') < 0);
+  const late = dueHtml(fin, at(dc('OVERDUE', '2026-12-05')), { mark_cd: 'NONE' });
+  assert.ok(late.indexOf('data-due="late"') > 0 && late.indexOf('>지남</span>') > 0);
+  const done = dueHtml(fin, at(dc('OVERDUE', '2026-12-02')), { mark_cd: 'DONE' });
+  assert.ok(done.indexOf('data-due=') < 0 && done.indexOf('<span class="pb-dt">12-02</span><svg class="pb-g done"') > 0);
+  assert.ok(dueHtml(fin, at(dc('PROGRESS', '2026-12-18')), { mark_cd: 'NONE' }).indexOf('<span class="pb-in"></span>') > 0);
+  const next = dueHtml(fin, at(dc('PROGRESS', '2027-01-05')), prog);
+  assert.ok(next.indexOf('<span class="pb-lb">2027년</span>') > 0 && next.indexOf('>01-05</span>') > 0);
+  const na = dueHtml(fin, at(dc('NA')), prog);
+  assert.ok(na.indexOf('pb-g na') > 0 && na.indexOf('pb-dt') < 0 && na.indexOf('data-mk=') < 0);
+  const tbd = dueHtml(fin, at(dc('NONE', null, true)), prog);
+  assert.ok(tbd.indexOf('<span class="pb-plan">예정<svg') > 0);
+  assert.strictEqual(pb.cellAria(at(dc('NONE', null, true)), fin, prog, MARKS, ''), '청주시 가격결정위원회: 진행, 개최일 미정');
+});
+
+test('2단계 PT: 지남 세 줄(시각), 낭독은 날짜 이름과 완료 전', function () {
+  const r = row({ proposal_prep: prepOf({ pt: { time: '14:00' }, due_cells: { PT: dc('OVERDUE', '2026-12-05') } }) });
+  const h = dueHtml(infoOf('PT'), r, { mark_cd: 'IN_PROGRESS' });
+  assert.ok(h.indexOf('class="pb-mk three"') > 0 && h.indexOf('<span class="pb-lb">14:00</span>') > 0);
+  assert.strictEqual(pb.cellAria(r, infoOf('PT'), { mark_cd: 'IN_PROGRESS' }, MARKS, ''), '청주시 PT: 지남, 일시 2026-12-05 14:00, 완료 전');
+});
+
+test('2단계 이사회: 개최일 칸은 준법 오른쪽(colspan 4), 세 칸은 날짜 없이, 상태는 가장 급한 것', function () {
+  const cols = pb.viewColumns(COLUMNS);
+  assert.strictEqual(COLUMNS.length, 27, '원본은 바꾸지 않는다');
+  assert.strictEqual(cols.length, 28);
+  assert.strictEqual(cols[8].col_cd, 'BOARD_DATE');
+  assert.strictEqual(cols[7].col_cd, 'BOARD_COMPLIANCE');
+  assert.strictEqual(pb.viewColumns(cols).length, 28);
+  assert.deepStrictEqual(pb.viewColumns([col('PT', 'PT')]).length, 1);
+  assert.strictEqual(pb.headModel(cols, GROUPS).top.filter(function (t) { return t.group === 'BOARD'; })[0].span, 4);
+  const table = pb.tableHtml({ columns: cols, groups: GROUPS, marks: MARKS, rows: [row({ state_cd: 'CONFIRMED', can_check: false })], today: '2026-12-08', pending: {}, failed: {} });
+  assert.strictEqual((table.match(/<td /g) || []).length, 28);
+  assert.ok(table.indexOf('aria-colcount="29"') > 0);
+  assert.strictEqual((table.match(/is-pre/g) || []).length, 23, '개최일 칸에는 빗금이 없다');
+
+  const info = pb.colInfos(cols, GROUPS)[8];
+  const make = function (a, b, c, o) {
+    return row(Object.assign({ proposal_prep: prepOf({ due_cells: { BOARD_SECRETARIAT: a, BOARD_AUDIT: b, BOARD_COMPLIANCE: c } }) }, o || {}));
+  };
+  const d = '2026-12-10';
+  const mixed = make(dc('DUE_SOON', d), dc('OVERDUE', d), dc('DONE', d));
+  assert.strictEqual(pb.dueView(info, mixed, null).state, 'OVERDUE');
+  const soon = make(dc('DUE_SOON', d), dc('DONE', d), dc('NA'));
+  const h = dueHtml(info, soon, undefined);
+  assert.ok(h.indexOf('aria-readonly="true"') > 0 && h.indexOf('<button') < 0 && h.indexOf('data-due="soon"') > 0 && h.indexOf('>12-10</span>') > 0);
+  assert.strictEqual(pb.cellAria(soon, info, undefined, MARKS, ''), '청주시 이사회 › 개최일: 임박, 이사회 개최일 2026-12-10');
+  assert.ok(dueHtml(info, make(dc('DONE', d), dc('DONE', d), dc('NA')), undefined).indexOf('<span class="pb-dt">12-10</span><svg class="pb-g done"') > 0);
+  assert.ok(dueHtml(info, make(dc('NA'), dc('NA'), dc('NA')), undefined).indexOf('pb-g na') > 0);
+
+  const three = dueHtml(infoOf('BOARD_AUDIT'), make(dc('OVERDUE', d), dc('OVERDUE', d), dc('OVERDUE', d)), { mark_cd: 'IN_PROGRESS' });
+  assert.ok(three.indexOf('data-due="late"') > 0 && three.indexOf('pb-g late') > 0 && three.indexOf('pb-dt') < 0);
+
+  // qa 12-08 P2-1: 서버 PROGRESS(날짜 있고 여유)라도 손 표시 '진행'이 없으면 날짜만
+  const far = '2026-12-18';
+  const idle = make(dc('PROGRESS', far), dc('PROGRESS', far), dc('PROGRESS', far));
+  const ih = dueHtml(info, idle, undefined);
+  assert.ok(ih.indexOf('<span class="pb-dt">12-18</span>') > 0 && ih.indexOf('<svg') < 0 && ih.indexOf('data-mk=') < 0 && ih.indexOf('예정') < 0, ih);
+  assert.strictEqual(pb.cellAria(idle, info, undefined, MARKS, ''), '청주시 이사회 › 개최일: 시작 전, 이사회 개최일 2026-12-18');
+  const going = make(dc('PROGRESS', far), dc('PROGRESS', far), dc('PROGRESS', far), { cells: { BOARD_AUDIT: { mark_cd: 'IN_PROGRESS' } } });
+  const gh = dueHtml(info, going, undefined);
+  assert.ok(gh.indexOf('<span class="pb-dt">12-18</span><svg class="pb-g prog"') > 0 && gh.indexOf('data-mk="IN_PROGRESS"') > 0, gh);
+  assert.strictEqual(pb.cellAria(going, info, undefined, MARKS, ''), '청주시 이사회 › 개최일: 진행, 이사회 개최일 2026-12-18');
+  const empty = make(dc('NONE'), dc('NONE'), dc('NONE'));
+  assert.strictEqual(pb.cellAria(empty, info, undefined, MARKS, ''), '청주시 이사회 › 개최일: 시작 전');
+});
+
+test('2단계 제안서 쪽: 마감일 두 줄, 완료·비대상은 색 없음, 상세를 못 여는 줄은 날짜 없음, 품의는 칠하지 않음', function () {
+  const sd = infoOf('SUBMIT_DOCS');
+  const cell = { mark_cd: 'NONE', docs_listed: 5, docs_required: 3, docs_ready: 1 };
+  const r = row({ proposal_prep: prepOf({ docs: { state: 'DUE_SOON' }, appr: { state: 'OVERDUE' } }) });
+  const h = dueHtml(sd, r, cell);
+  assert.ok(h.indexOf('pb-flag">임박<span class="pb-n">1/3</span></span><span class="pb-lb">마감일</span><span class="pb-dt">12-10</span>') > 0);
+  assert.ok(h.indexOf('class="pb-mk three"') > 0 && h.indexOf('data-due="soon"') > 0);
+  assert.strictEqual(pb.cellAria(r, sd, cell, MARKS, ''), '청주시 제출서류: 임박, 내부 마감일 2026-12-10, 필수 서류 3개 중 1개 준비됨');
+  assert.ok(dueHtml(sd, r, { mark_cd: 'DONE' }).indexOf('data-due=') < 0);
+  assert.ok(dueHtml(sd, r, { mark_cd: 'NA' }).indexOf('마감일</span>') < 0);
+  const hidden = row({ can_view: false, can_check: false, proposal_prep: prepOf({ due_internal: null, docs: { state: 'OVERDUE' } }) });
+  const hh = dueHtml(sd, hidden, { mark_cd: 'NONE' });
+  assert.ok(hh.indexOf('data-due="late"') > 0 && hh.indexOf('<span class="pb-lb">') < 0 && hh.indexOf('미입력') < 0);
+  const tbd = row({ proposal_prep: prepOf({ due_internal: null, due_internal_tbd: true, proposal: { state: 'PROGRESS' } }) });
+  assert.ok(dueHtml(infoOf('PROPOSAL'), tbd, { mark_cd: 'IN_PROGRESS' }).indexOf('<span class="pb-lb">미정</span>') > 0);
+  ['SUBMIT_MONITOR', 'SUBMIT_PROPERTY'].forEach(function (cd) {
+    assert.ok(dueHtml(infoOf(cd), r, { mark_cd: 'NONE' }).indexOf('data-due=') < 0, cd);
+  });
+});
+
+test('2단계 제출 칸: 목록에는 \'취소 대기\'만, \'팀장 확인 대기\'는 말풍선·낭독에만', function () {
+  const si = pb.colInfos([col('PROPOSAL_SUBMIT', '제안서 제출', null, 'AUTO')], {})[0];
+  const r = row({ proposal_prep: prepOf({ submit: { state: 'DONE', due_notice: '2026-12-20', submitted_on: '2026-12-18' } }) });
+  const cell = { mark_cd: 'DONE', submit_status: 'REOPEN_PENDING' };
+  assert.ok(dueHtml(si, r, cell).indexOf('<span class="pb-wait">취소 대기</span>') > 0);
+  assert.strictEqual(pb.cellAria(r, si, cell, MARKS, ''), '청주시 제안서 제출: 완료, 취소 대기, 기관 마감일 2026-12-20, 제출일 2026-12-18, 시스템이 채움');
+  // qa 12-08 P3-4: 제출일이 있으면 기록한 날을 또 읽지 않고, 없으면 그대로 읽는다
+  const marked = { mark_cd: 'DONE', marked_on: '2026-12-18' };
+  assert.strictEqual(pb.cellAria(r, si, marked, MARKS, ''), '청주시 제안서 제출: 완료, 기관 마감일 2026-12-20, 제출일 2026-12-18, 시스템이 채움');
+  assert.strictEqual(pb.cellAria(row(), si, marked, MARKS, ''), '청주시 제안서 제출: 완료, 2026-12-18, 시스템이 채움');
+  const p = dueHtml(si, row({ proposal_prep: prepOf({ submit: { state: 'PROGRESS' } }) }), { mark_cd: 'IN_PROGRESS', submit_status: 'PENDING' });
+  assert.ok(p.slice(p.indexOf('<span class="pb-in')).indexOf('대기') < 0);
+  assert.ok(/ title="[^"]*팀장 확인 대기/.test(p));
+});
+
+test('2단계 저장 직후: applyMark가 그 칸의 날짜 상태를 다시 정하고 이전 값을 돌려준다', function () {
+  const r = row({ cells: { PT: { mark_cd: 'IN_PROGRESS' } }, proposal_prep: prepOf({ due_cells: { PT: dc('OVERDUE', '2026-12-05') } }) });
+  const prev = pb.applyMark(r, 'PT', 'DONE', '2026-12-08', 3);
+  assert.strictEqual(prev.state, 'OVERDUE');
+  assert.strictEqual(r.proposal_prep.due_cells.PT.state, 'DONE');
+  r.cells.PT = { mark_cd: 'DONE' };
+  pb.applyMark(r, 'PT', 'NONE', '2026-12-08', 3);
+  assert.strictEqual(r.proposal_prep.due_cells.PT.state, 'OVERDUE');
+  assert.strictEqual(pb.applyMark(row(), 'PT', 'DONE', '2026-12-08', 3), null);
+});
+
+test('2단계 CSS·배선: 임박·지남 타일은 background-color(빗금 유지), 열 끼우기는 normalize에서', function () {
+  assert.ok(/td\[data-due="soon"\] > \.pb-mk \{ background-color:var\(--pb-soon\); \}/.test(HTML));
+  assert.ok(/td\[data-due="late"\] > \.pb-mk \{ background-color:var\(--red\); color:var\(--panel\); \}/.test(HTML));
+  assert.ok(/col\.c-dl \{ width:92px; \}/.test(HTML));
+  assert.ok(/td\[data-due="soon"\] \.pb-lb \{ color:var\(--fg\); \}/.test(HTML), '노랑 칸 작은 글자 대비');
+  assert.ok(/td\[data-due="late"\] \.pb-wait \{ color:var\(--panel\); \}/.test(HTML), '붉은 칸 취소 대기 글자');
+  assert.ok(SRC.indexOf('pb.viewColumns(Array.isArray(x.columns)') > 0);
+  assert.ok(pb.legendHtml(false, 5).indexOf('임박 — 날짜 5일 안') > 0);
 });

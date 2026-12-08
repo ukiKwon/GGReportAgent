@@ -1539,7 +1539,7 @@
   /* 겉모양 = 시안 A4(사용자 12-08 A4 예외, 이 화면만). 새 hex는 아래 두 규칙에만 둔다 — 규격 design-reviewer 2026-12-08_0117_a398e454 6-1 */
   #tab-soon:has(> #pp-root:not([style*="none"]) > #pp-board:not([hidden])) { background:#eef1f5; }   /* 표가 보일 때만. 기관 상세로 가면 --bg */
   #pp-board { --pb-line:#dde1e6; --pb-hline:#aeb6bf; --pb-prog:#f6eedd; --pb-sub:#5f666e; --pb-wash:#eef1f5; --pb-ended:#fafbfc;
-    --pb-done:color-mix(in srgb, var(--blue) 10%, var(--panel)); --pb-field:color-mix(in srgb, var(--line-strong) 30%, var(--line)); }
+    --pb-done:color-mix(in srgb, var(--blue) 10%, var(--panel)); --pb-field:color-mix(in srgb, var(--line-strong) 30%, var(--line)); --pb-soon:#ffd35c; }
   #pp-board { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; gap:0; margin-top:4px; background:var(--panel); border:1px solid var(--pb-line); border-radius:12px; box-shadow:0 1px 2px rgba(30,33,36,.05), 0 10px 28px -14px rgba(30,33,36,.22); overflow:hidden; }
   #pp-board[hidden], #pp-wrap[hidden] { display:none; }
   .pb-bar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:14px; }
@@ -1574,6 +1574,7 @@
   #pp-board #pb-scroll > button { margin:0 0 20px 20px; }
   .pb-t { border-collapse:separate; border-spacing:0; table-layout:fixed; width:max-content; font-size:14px; }
   .pb-t col.c-name { width:208px; } .pb-t col.c-notice { width:108px; } .pb-t col.c-mk { width:76px; }
+  .pb-t col.c-dl { width:92px; }
   .pb-t thead th { position:sticky; z-index:2; box-sizing:border-box; padding:4px 4px; line-height:17px; font-weight:700; color:var(--muted); text-align:center; vertical-align:middle; word-break:keep-all; overflow-wrap:anywhere;
     background:var(--panel2); border-right:1px solid var(--pb-hline); border-bottom:1px solid var(--pb-hline); }
   .pb-t thead tr:first-child th { top:0; height:34px; }
@@ -1594,11 +1595,19 @@
   .pb-mk:hover { background:transparent; box-shadow:inset 0 0 0 2px color-mix(in srgb, var(--fg) 30%, transparent); }
   .pb-t td[data-mk="DONE"] > .pb-in, .pb-t td[data-mk="DONE"] > .pb-mk { background:var(--pb-done); }
   .pb-t td[data-mk="IN_PROGRESS"] > .pb-in, .pb-t td[data-mk="IN_PROGRESS"] > .pb-mk { background:var(--pb-prog); }
+  .pb-t td[data-due="soon"] > .pb-in, .pb-t td[data-due="soon"] > .pb-mk { background-color:var(--pb-soon); }
+  .pb-t td[data-due="late"] > .pb-in, .pb-t td[data-due="late"] > .pb-mk { background-color:var(--red); color:var(--panel); }
+  .pb-t td[data-due="late"] .pb-g, .pb-t td[data-due="late"] .pb-dt, .pb-t td[data-due="late"] .pb-lb, .pb-t td[data-due="late"] .pb-n, .pb-t td[data-due="late"] .pb-wait { color:var(--panel); }
+  .pb-t td[data-due="soon"] .pb-lb { color:var(--fg); }   /* 노랑 위 보조 글자는 대비 4.5 이상 */
+  .pb-in.three, .pb-mk.three { padding:2px; }
+  .pb-flag { font-weight:700; white-space:nowrap; }
+  .pb-lb { font-size:13px; line-height:16px; color:var(--pb-sub); white-space:nowrap; }
+  .pb-wait { font-size:13px; font-weight:700; line-height:16px; color:var(--orange); white-space:nowrap; }
   .pb-t td:focus-visible, .pb-t tbody th:focus-visible, .pb-nm:focus-visible { outline:2px solid var(--accent-color); outline-offset:-2px; }
   .pb-mk:focus-visible { outline:2px solid var(--accent-color); outline-offset:1px; }
   .pb-g { width:14px; height:14px; flex:none; fill:none; stroke:currentColor; stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round; }
   #pp-board .pb-g { stroke-width:1.5; }
-  .pb-g.done { color:var(--blue); } .pb-g.prog { color:var(--orange); } .pb-g.na { color:var(--muted); }
+  .pb-g.done { color:var(--blue); } .pb-g.prog { color:var(--orange); } .pb-g.na { color:var(--muted); } .pb-g.soon, .pb-g.late { color:var(--fg); }
   .pb-d { font:400 14px/16px var(--mono); color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap; }
   .pb-t .pb-dt { font:400 14px/16px var(--mono); color:var(--fg); font-variant-numeric:tabular-nums; white-space:nowrap; }
   .pb-t .pb-plan { display:inline-flex; align-items:center; gap:3px; font:400 14px/16px var(--font-text); color:var(--fg); white-space:nowrap; }
@@ -1629,6 +1638,8 @@
   #pp-board #pb-legend .sw { display:inline-block; width:16px; height:16px; margin-right:6px; vertical-align:-3px; box-sizing:border-box; border-radius:var(--r); border:1px solid var(--pb-hline); background:var(--panel); }
   #pp-board #pb-legend .sw.s-d { background:var(--pb-done); border-color:color-mix(in srgb, var(--blue) 25%, var(--panel)); }
   #pp-board #pb-legend .sw.s-p { background:var(--pb-prog); border-color:color-mix(in srgb, var(--orange) 30%, var(--panel)); }
+  #pp-board #pb-legend .sw.s-s { background:var(--pb-soon); border-color:color-mix(in srgb, var(--orange) 45%, var(--panel)); }
+  #pp-board #pb-legend .sw.s-l { background:var(--red); border-color:var(--red); }
   #pp-board #pb-legend .pb-lnote { margin-left:auto; font-size:13px; }
   .pb-menu .mh b { display:block; color:var(--fg); }
   .pb-menu button { justify-content:flex-start; }
