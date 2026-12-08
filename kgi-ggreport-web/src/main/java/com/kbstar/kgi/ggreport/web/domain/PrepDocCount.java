@@ -7,6 +7,7 @@ public class PrepDocCount {
     private int listed;
     private int reqTotal;
     private int reqReady;
+    private String reqDoneAt;
 
     public String getBidCaseId() { return bidCaseId; }
     public void setBidCaseId(String v) { this.bidCaseId = v; }
@@ -16,4 +17,6 @@ public class PrepDocCount {
     public void setReqTotal(int v) { this.reqTotal = v; }
     public int getReqReady() { return reqReady; }
     public void setReqReady(int v) { this.reqReady = v; }
+    public String getReqDoneAt() { return reqDoneAt; }
+    public void setReqDoneAt(String v) { this.reqDoneAt = v; }
 }

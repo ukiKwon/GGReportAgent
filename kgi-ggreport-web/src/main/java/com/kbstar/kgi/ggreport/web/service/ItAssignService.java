@@ -50,7 +50,6 @@ public class ItAssignService {
     /** 제안서 작성 6단계(이름순서 고정) — 단계 코드와 그 안의 칸. 제안서제출품의는 칸이 둘이라 합계 7칸. */
     private static final String[][] STEPS = {
             {"PROPOSAL", "PROPOSAL"},
-            {"PRESENT_DOC", "PRESENT_DOC"},
             {"SUBMIT_DOCS", "SUBMIT_DOCS"},
             {"SUBMIT_APPR", "SUBMIT_MONITOR", "SUBMIT_PROPERTY"},
             {"PROPOSAL_SUBMIT", "PROPOSAL_SUBMIT"},

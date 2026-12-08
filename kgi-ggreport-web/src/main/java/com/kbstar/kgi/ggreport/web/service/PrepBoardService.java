@@ -180,6 +180,12 @@ public class PrepBoardService {
         cell.put("docs_listed", counts == null ? null : (Object) (c == null ? 0 : c.getListed()));
         cell.put("docs_required", counts == null ? null : (Object) (c == null ? 0 : c.getReqTotal()));
         cell.put("docs_ready", counts == null ? null : (Object) (c == null ? 0 : c.getReqReady()));
+        cell.put("docs_done_on", docsDoneOn(c));
+    }
+
+    static String docsDoneOn(PrepDocCount c) {
+        if (c == null || c.getReqTotal() < 1 || c.getReqReady() < c.getReqTotal()) { return null; }
+        return kstDate(c.getReqDoneAt());
     }
 
     /** 점검 불가 사유(check_block) — null 이면 can_check. 상태 먼저, 담당 여부 나중(PUT save 는 반대로 담당 403 이 먼저지만 응답에는 상태가 더 알기 쉽다). */
@@ -473,7 +479,7 @@ public class PrepBoardService {
             m.put("can_check", block == null);
             m.put("check_block", block);
             Map<String, Object> cells = new LinkedHashMap<String, Object>();
-            for (PrepBoardColumns.Col c : PrepBoardColumns.ALL) {
+            for (PrepBoardColumns.Col c : PrepBoardColumns.SHOWN) {
                 if (PrepBoardColumns.NOTICE.equals(c.kind)) {
                     cells.put(c.cd, noticeCell(main ? notice.get(p.getInstitutionId()) : null, noticeNames, ck.get(c.cd), hideNames));   // 수집 공고 근거는 금고 건에만(125 Q3 답 전 권장값)
                 } else if (PrepSubmitLedger.COL.equals(c.cd)) {   // 12-07 — AUTO 칸 중 제출: 팀장 확인 결과(manualCell 과 같은 키)
@@ -992,7 +998,7 @@ public class PrepBoardService {
 
     private static List<Map<String, Object>> columns() {
         List<Map<String, Object>> out = new ArrayList<Map<String, Object>>();
-        for (PrepBoardColumns.Col c : PrepBoardColumns.ALL) {
+        for (PrepBoardColumns.Col c : PrepBoardColumns.SHOWN) {
             Map<String, Object> m = new LinkedHashMap<String, Object>();
             m.put("col_cd", c.cd); m.put("label", c.label); m.put("group", c.group);
             m.put("kind", c.kind); m.put("editable", c.editable());

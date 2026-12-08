@@ -123,7 +123,7 @@ public class ProposalWorkspaceService {
     private Map<String, Object> block(String bid, BidPrep p, ProposalAccess.Sec sec, boolean withPlans) {
         List<PrepBoardColumns.Col> cols = new ArrayList<PrepBoardColumns.Col>();
         List<String> colCds = new ArrayList<String>();
-        for (PrepBoardColumns.Col c : PrepBoardColumns.ALL) {
+        for (PrepBoardColumns.Col c : PrepBoardColumns.SHOWN) {
             if (ProposalAccess.secOf(c.cd) == sec) {
                 cols.add(c);
                 colCds.add(c.cd);

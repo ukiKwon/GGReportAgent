@@ -40,6 +40,7 @@ final class PrepBoardColumns {
 
     static final Map<String, String> GROUPS;
     static final List<Col> ALL;
+    static final List<Col> SHOWN;
     private static final Map<String, Col> BY_CD;
 
     static {
@@ -80,6 +81,9 @@ final class PrepBoardColumns {
                 new Col("RATE_APPROVAL", "적용 금리 확인", "AFTER_CARE", MANUAL),   // 이름만 구분(사용자 12-04 Q-2026-12-04-04), 코드·기록 그대로
                 new Col("CEREMONY", "협약식", null, MANUAL)));
         ALL = Collections.unmodifiableList(l);
+        List<Col> shown = new ArrayList<Col>();
+        for (Col c : l) { if (!"PRESENT_DOC".equals(c.cd)) { shown.add(c); } }
+        SHOWN = Collections.unmodifiableList(shown);
         Map<String, Col> m = new HashMap<String, Col>();
         for (Col c : l) {
             m.put(c.cd, c);

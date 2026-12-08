@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>제안 준비 현황 후속 시험 안내</title>
+<style>body{font:14px/1.6 Arial,"Malgun Gothic",sans-serif;max-width:1000px;margin:32px auto;padding:0 20px;color:#222}header{border-bottom:2px solid #545045;margin-bottom:20px}h1{font-size:24px}section{border:1px solid #ddd;border-radius:6px;padding:14px 18px;margin:12px 0}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ddd;padding:8px;vertical-align:top}th{background:#f3f1ec}code{background:#f3f1ec;padding:1px 4px}</style></head>
+<body><header><h1>제안 준비 현황 후속 시험 안내</h1><p>2026-12-09 · NEXT 153 · 코드 변경 후 확인 항목</p></header>
+<p><strong>주의:</strong> 현재 PC에는 Maven이 없어 Java 테스트와 8080 실화면은 아직 확인되지 않았습니다. 서버 반영 후 Ctrl+F5로 확인합니다.</p>
+<section><h2>대시보드 표시</h2><table><tr><th>확인 위치</th><th>확인할 것</th><th>기대 결과</th></tr>
+<tr><td>영업추진 준비 → 제안 준비 현황</td><td>표 머리와 각 행</td><td><code>발표자료</code> 열이 보이지 않고 기존 열 순서가 유지됩니다.</td></tr>
+<tr><td>제출서류 열</td><td>필수 서류 일부 체크</td><td>n/m만 보이고 완료일은 보이지 않습니다.</td></tr>
+<tr><td>제출서류 열</td><td>필수 서류 모두 체크</td><td><code>완료일 MM-DD ✓</code>가 보입니다. 다른 연도는 <code>YY년 완료일</code>로 보입니다.</td></tr>
+<tr><td>제출서류 열</td><td>체크 해제 후 재체크</td><td>가장 최근 체크 시각의 한국 날짜가 표시됩니다.</td></tr></table></section>
+<section><h2>단계·작업함</h2><table><tr><th>확인 위치</th><th>기대 결과</th></tr>
+<tr><td>제안 준비 단계 진행률</td><td><code>발표자료</code>가 진행률 계산에 포함되지 않습니다.</td></tr>
+<tr><td>IT 작업함</td><td><code>발표자료</code> 작업이 단계 목록에 나타나지 않습니다.</td></tr></table></section>
+<section><h2>자동 검증 결과</h2><p>프론트 회귀 테스트 152개 통과, <code>node --check frontend/js/prepboard.js</code> 통과.</p></section>
+</body></html>

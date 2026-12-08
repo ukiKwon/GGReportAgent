@@ -29,6 +29,7 @@ final class PrepSteps {
     static final String MEETING = "MEETING", DEADLINE = "DEADLINE";
     static final String START = "START", NOTICE_CHECK = "NOTICE_CHECK", BOARD = "BOARD", RESULT = "RESULT", PROPOSAL_SUBMIT = "PROPOSAL_SUBMIT";
     static final String DONE = "DONE", NA = "NA", OPEN = "OPEN";
+    static final Set<String> RETIRED = Collections.unmodifiableSet(Collections.singleton("PRESENT_DOC"));
     /** 제시 금리 승인(영업관리부) — NEXT 145. 결재 아님: 담당 자기 기록. 12-06 사용자: 가결위와 같은 구성(대상/비대상/확인 필요 · 1 승인일자 · 2 금리 승인안 · 3 담당자 파일 · 4 승인 결과 확인(선택) · [다음] 완료). */
     static final String RATE_PRE = "RATE_PRE";
     private static final String CODE = "[A-Z0-9_]{1,17}";
@@ -112,6 +113,7 @@ final class PrepSteps {
 
     /** 한 단계 — DONE(끝, 완료) / NA(끝, 대상 아님) / OPEN. preptask.js pt.stepState 의 closed·glyph 'na' 와 같다. */
     static String state(String step, String caseState, Map<String, String> marks, Map<String, Task> tasks) {
+        if (RETIRED.contains(step)) { return NA; }
         if (START.equals(step)) {   // stepState kind start
             String sc = caseState == null ? "" : caseState;
             return sc.isEmpty() || PrepService.CONFIRMED.equals(sc) || PrepService.OPEN_PENDING.equals(sc)

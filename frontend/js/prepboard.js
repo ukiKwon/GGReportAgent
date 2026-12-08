@@ -358,6 +358,7 @@
     const mark = due && due.type !== 'date' && due.state === 'NA' && raw !== 'DONE' ? 'NA' : raw;
     const recheck = kind === 'MANUAL' && pb.needRecheck(r, info.cd) && (mark === 'DONE' || mark === 'IN_PROGRESS');
     const ds = info.cd === 'SUBMIT_DOCS' && kind === 'MANUAL' ? pb.docState(c, mark) : null;
+    const docsDoneOn = ds && ds.state === 'all' ? pb.fullDate(c.docs_done_on) : '';
     // 사용자 결정 (가): 손 표시가 완료가 아닌데 필수가 다 체크됐으면 ✓만 — 손 표시 글리프(△)·날짜·바탕은 보이지 않는다.
     const onlyCheck = !!ds && ds.state === 'all' && mark !== 'DONE';
     const level = due ? due.level : '';
@@ -374,6 +375,10 @@
       : !onlyCheck && !ended && !recheck && (mark === 'DONE' || mark === 'IN_PROGRESS') ? mark : '';
     return {
       docs: !blank && ds && ds.state === 'short' ? ds : null,
+      docsDoneOn: docsDoneOn,
+      docsDoneDate: docsDoneOn ? pb.dateText(docsDoneOn) : '',
+      docsDoneYear: docsDoneOn ? pb.yearText(docsDoneOn, today) : '',
+      docsDoneLabel: docsDoneOn ? (pb.yearText(docsDoneOn, today) || '') + '\uC644\uB8CC\uC77C' : '',
       rate: !!rate,
       due: blank ? null : due, level: level,
       plan: boardPlan || (!ended && !level && mark === 'IN_PROGRESS' && pb.DATE_COLS.indexOf(info.cd) >= 0 && !(due && due.date)),   // 끝난 건에는 '예정'을 붙이지 않는다
@@ -416,7 +421,8 @@
     const said = !!(submit && pb.fullDate(submit.submitted_on));
     if (info.kind === 'AUTO') return head + word + extra + (d && !said ? ', ' + d : '') + ', 시스템이 채움';
     const ds = info.cd === 'SUBMIT_DOCS' ? pb.docState(c, m) : null;
-    const dtail = !ds ? '' : ds.state === 'empty' ? ', 제출서류 목록 아직 없음' : ds.state === 'short' ? ', 필수 서류 ' + ds.req + '개 중 ' + ds.ready + '개 준비됨' : ds.state === 'all' ? ', 필수 서류 모두 준비됨' : '';
+    const docsDoneAria = ds && ds.state === 'all' ? pb.fullDate(c.docs_done_on) : '';
+    const dtail = !ds ? '' : ds.state === 'empty' ? ', 제출서류 목록 아직 없음' : ds.state === 'short' ? ', 필수 서류 ' + ds.req + '개 중 ' + ds.ready + '개 준비됨' : ds.state === 'all' ? ', 필수 서류 모두 준비됨' + (docsDoneAria ? ', 완료일 ' + docsDoneAria : '') : '';
     const tail = (pb.preOpen(row) ? T.ariaPre : '') + (pb.needRecheck(row, info.cd) && (m === 'DONE' || m === 'IN_PROGRESS') ? ', ' + T.recheck : '') + dtail;
     if (m === 'NONE') return head + word + extra + tail;
     const by = str(c.by_name).trim();
@@ -458,6 +464,11 @@
     parts.push({ l: '표시', v: pb.markName(marks, m) });
     if (pb.needRecheck(r, info.cd) && (m === 'DONE' || m === 'IN_PROGRESS')) parts.push({ l: '안내', v: T.recheck });
     Array.prototype.push.apply(parts, pb.dueParts(info, r, c));
+    if (info.cd === 'SUBMIT_DOCS') {
+      const ds = pb.docState(c, m);
+      const doneOn = ds && ds.state === 'all' ? pb.fullDate(c.docs_done_on) : '';
+      if (doneOn) parts.push({ l: '\uC644\uB8CC\uC77C', v: doneOn, mono: true });
+    }
     if (info.kind === 'AUTO') {
       const d = pb.fullDate(c.marked_on);
       if (m !== 'NONE' && d) parts.push({ l: '기록한 날', v: d, mono: true });
@@ -676,6 +687,10 @@
     if (m.plan) first = '<span class="pb-plan">예정' + first + '</span>';
     if (m.rate && m.date) first = '<span class="pb-r1"><span class="pb-dt">' + esc(m.date) + '</span>' + first + '</span>';   // 'MM-DD ✓' 한 줄
     let lines = dueLines(m, first, o.today);
+    if (m.docsDoneOn) {
+      const doneLine = '<span class="pb-lb">' + esc(m.docsDoneLabel) + '</span><span class="pb-r1"><span class="pb-dt">' + esc(m.docsDoneDate) + '</span>' + pb.glyphSvg('done') + '</span>';
+      lines = lines ? [doneLine].concat(lines) : [doneLine];
+    }
     // 확정 취소 대기만 목록에 적는다(사용자 12-08). '팀장 확인 대기'는 말풍선·aria에만.
     if (!lines && m.rate && m.date) lines = ['<span class="pb-lb">' + esc(m.year ? m.year + ' 승인일' : '승인일') + '</span>', first];
     if (m.cd === 'PROPOSAL_SUBMIT' && o.cell && o.cell.submit_status === 'REOPEN_PENDING' && !(o.row && o.row.ended)) lines = (lines || [first]).concat('<span class="pb-wait">취소 대기</span>');
