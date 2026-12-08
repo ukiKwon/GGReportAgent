@@ -166,10 +166,6 @@ public class GoldenWriteScenarioTest {
      * 짝지어 돈다 — 골든 본문에 {@code team} 이 들어 있어 잘못 짝지으면 바로 드러난다.
      */
     private void 결재_3세트를_돈다(JsonNode confirmed) throws Exception {
-        for (String[] d : DAVES) {
-            jdbc.update("INSERT INTO USERS (EMP_NO, NAME, ROLE, POSITION_TITLE, APPROVAL_GRADE, STATUS, FAILED_LOGINS, CREATED_AT, UPDATED_AT) "
-                    + "VALUES (?, 'dave', ?, '사원', 'NONE', 'ACTIVE', 0, '2026-12-08T00:00:00.000000+00:00', '2026-12-08T00:00:00.000000+00:00')", d[0], d[1]);
-        }
         JsonNode taskList = confirmed.path("tasks");
         String[][] steps = {
                 {"15_task0_draft_claim", "16_task0_submit", "17_task0_approve"},
@@ -177,14 +173,17 @@ public class GoldenWriteScenarioTest {
                 {"21_task2_draft_claim", "22_task2_submit", "23_task2_approve"},
         };
         for (int i = 0; i < steps.length; i++) {
+            String[] d = DAVES[i];
+            jdbc.update("INSERT INTO USERS (EMP_NO, NAME, ROLE, POSITION_TITLE, APPROVAL_GRADE, STATUS, FAILED_LOGINS, CREATED_AT, UPDATED_AT) "
+                    + "VALUES (?, 'dave', ?, '사원', 'NONE', 'ACTIVE', 0, '2026-12-08T00:00:00.000000+00:00', '2026-12-08T00:00:00.000000+00:00')", d[0], d[1]);
             String taskId = taskList.get(i).path("task_id").asText();
             assertEquals("작업 id 모양이 원본(task-token_hex(4))과 다르다",
                     true, taskId.matches("task-[0-9a-f]{8}"));
             for (String name : steps[i]) {
                 play(name, taskId);
             }
+            jdbc.update("DELETE FROM USERS WHERE EMP_NO = ?", d[0]);
         }
-        jdbc.update("DELETE FROM USERS WHERE EMP_NO IN ('7000101','7000102','7000103')");
     }
 
     /**

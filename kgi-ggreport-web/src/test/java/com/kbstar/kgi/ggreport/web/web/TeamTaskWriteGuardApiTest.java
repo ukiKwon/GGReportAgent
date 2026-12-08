@@ -185,6 +185,18 @@ public class TeamTaskWriteGuardApiTest {
     }
 
     @Test
+    public void 다른_팀에_동명이인이_있으면_선점_값은_사번이고_본인은_계속_쓸_수_있다() throws Exception {
+        user("9999984", "김영업", "전산팀");
+        assertEquals(200, draft(sales, SALES, ""));
+        assertEquals(SALES, assignee(sales));
+        assertEquals(200, draft(sales, SALES, ""));
+        assertEquals(404, remove(sales, SALES));   // 신원 통과 뒤 '파일 없음'
+        assertEquals(403, draft(sales, "9999984", "김영업"));
+        assertEquals(200, submit(sales, SALES, ""));
+        assertEquals("1차완료", status(sales));
+    }
+
+    @Test
     public void 사번_담당은_본인만_제출한다() throws Exception {
         assertEquals(403, submit(bud, BUD2, BUD));
         assertEquals("작성중", status(bud));
@@ -193,7 +205,7 @@ public class TeamTaskWriteGuardApiTest {
     }
 
     @Test
-    public void 이름_담당은_같은_팀에서_이름이_하나일_때_본인이다() throws Exception {
+    public void 이름_담당은_전체에서_이름이_하나일_때_본인이다() throws Exception {
         assertEquals(200, draft(it, IT, ""));
         assertEquals(404, remove(it, IT));   // 신원 통과 뒤 '파일 없음' — 디스크에 쓰지 않고 통과를 확인
     }
@@ -203,6 +215,12 @@ public class TeamTaskWriteGuardApiTest {
         user("9999982", "권전산", "전산팀");
         assertEquals(403, draft(it, IT, "권전산"));
         assertEquals(403, draft(it, "9999982", "권전산"));
+    }
+
+    @Test
+    public void 이름_담당은_다른_팀에_동명이인이_있어도_본인이_아니다() throws Exception {
+        user("9999985", "권전산", "예산팀");
+        assertEquals(403, draft(it, IT, "권전산"));
     }
 
     // ── 정상 흐름 ───────────────────────────────────────────────────

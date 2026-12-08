@@ -17,7 +17,7 @@ import javax.servlet.http.HttpServletRequest;
  *   <li>없는 작업 = 404(신원 검사보다 먼저 — 예전 계약 그대로)</li>
  *   <li>디자이너 작업 = {@link DesignGate#designerWriteActor} 그대로(M2)</li>
  *   <li>영업·전산·예산 = 등록된 활성 사용자(401·403) ∧ 역할이 그 팀의 팀원·팀장 ∧ (영업만) 건이 내 조직 범위 안({@link BoardAccess#inOrgReach})
- *       ∧ 미배정이면 선점 / 배정됐으면 담당 본인(사번 일치, 또는 같은 팀 활성 사용자 중 이름이 나 하나)</li>
+ *       ∧ 미배정이면 선점 / 배정됐으면 담당 본인(사번 일치, 또는 전체 활성 사용자 중 이름이 나 하나 — DocCheckService 와 같은 기준)</li>
  * </ul>
  * 통과하면 담당 비교·선점에 쓸 <b>서버가 정한 문자열</b>을 돌려준다 — 요청의 by·X-User-Id 는 쓰지 않는다.
  * 403 은 접근 이력에 DENIED(고정 문구). ⚠️ X-Emp-No 자기신고 위의 업무 규칙이다 — 사칭 방지가 아니다.
@@ -74,7 +74,7 @@ public class TeamTaskGate {
             throw notOwner();
         }
         String name = trimOrNull(me.getName());
-        boolean uniqueName = name != null && activeInTeamNamed(team, name) == 1;
+        boolean uniqueName = name != null && activeNamed(name) == 1;
         String a = trimOrNull(t.getAssignee());
         if (a == null) {
             return uniqueName ? name : me.getEmpNo();   // 선점 값 — 이름이 유일하면 이름(화면·골든 호환), 아니면 사번
@@ -91,11 +91,14 @@ public class TeamTaskGate {
         return r.equals(team + Teams.TEAM_SUFFIX) || r.equals(Teams.leadOf(team));
     }
 
-    /** 같은 팀(부장 포함 — 보수적으로 센다) ACTIVE 중 그 이름인 사람 수. 세션 캐시를 쓰지 않는 조회. */
-    private int activeInTeamNamed(String team, String name) {
+    /**
+     * 전체(팀 무관) ACTIVE 중 그 이름인 사람 수 — 점검 표시(DocCheckService)와 같은 기준이고, 이름으로 가는 쪽지가
+     * 타 팀 동명이인에게 보이지 않게 한다. 세션 캐시를 쓰지 않는 조회.
+     */
+    private int activeNamed(String name) {
         int n = 0;
         for (SysUser u : users.selectByName(name)) {
-            if ("ACTIVE".equals(u.getStatus()) && team.equals(Teams.teamOf(u.getRole()))) {
+            if ("ACTIVE".equals(u.getStatus())) {
                 n++;
             }
         }
