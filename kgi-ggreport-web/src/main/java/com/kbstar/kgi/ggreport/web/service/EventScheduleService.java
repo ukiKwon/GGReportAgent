@@ -188,7 +188,7 @@ public class EventScheduleService {
      * 사용자 12-08 — 대표·본부장이 자기 참석 칸 하나만 저장한다(대표 → ATTEND_CEO_CD, 본부장 → ATTEND_EXEC_CD, 칸은 서버 직위 판정).
      * 새 개정 = 현재 개정의 시각·장소·남의 참석·부서·메모를 그대로 복사 + 내 칸만 바꿈. 날짜(BID_PREP_PLAN)는 건드리지 않는다.
      * 순서: ⓪ 직위 403(DB 없음) → ① 건 행 FOR UPDATE(첫 문장 — save 와 같은 잠금) → ② 건 없음 403 · 관심 건 404 · 범위 밖 403 → ③ 행사 404 →
-     * ④ 화면·버튼 400 UI_ID_REQUIRED → ⑤ 값 400 BAD_ATTEND·BAD_VALUE → ⑥ 409 STATE_CHANGED·CASE_CLOSED·STAGE_NON_TARGET →
+     * ④ 화면·버튼 400 UI_ID_REQUIRED → ⑤ 값 400 BAD_ATTEND·BAD_VALUE → ⑥ 409 STATE_CHANGED·STAGE_NON_TARGET(끝난 건·지난 행사는 허용) →
      * ⑦ 409 STALE_EVENT(영업 저장과 같은 개정 번호를 쓴다 — 서로 덮지 않는다) → ⑧ 같으면 EVSCHED_ATTEND_SAME / INSERT + EVSCHED_ATTEND(같은 트랜잭션).
      * 이력 = 개정 줄(CHANGED_CD ATTEND_CEO|ATTEND_EXEC, 누가·화면·버튼). 감사·접근 이력에는 값을 넣지 않는다. 쪽지 없음.
      */
@@ -210,7 +210,7 @@ public class EventScheduleService {
         String attend = EventSchedules.attendRequired(in == null ? null : in.getAttend());
         Integer base = in == null ? null : in.getBaseRev();
         if (base == null || base.intValue() < 0) { throw EventSchedules.coded(400, "BAD_VALUE", "base_rev가 필요합니다."); }
-        requireEventOpen(bidCaseId, state, ev);
+        requireAttendOpen(bidCaseId, state, ev);
         EventSched cur = mapper.selectCurrentOne(bidCaseId, ev);
         int curRev = cur == null ? 0 : cur.getRevNo();
         if (curRev != base.intValue()) { throw stale(); }
@@ -258,14 +258,13 @@ public class EventScheduleService {
         return out;   // 메모·장소·사번 없음 — 화면은 저장 뒤 목록을 다시 읽는다
     }
 
-    /** 끝난 건·취소·대상 아님 차단(save 와 같은 판정·같은 문구). */
-    private void requireEventOpen(String bidCaseId, String state, String ev) {
+    /** '내 참석' 차단 — 취소 등 상태 밖·대상 아님만(save 와 같은 판정·문구). 끝난 건·지난 행사는 나중에도 고친다(사용자 12-08). */
+    private void requireAttendOpen(String bidCaseId, String state, String ev) {
         if (!PrepBoardService.CHECK_STATES.contains(state)) {
             throw EventSchedules.coded(409, "STATE_CHANGED", "그 사이 상태가 바뀌었습니다. 새로 고친 뒤 다시 시도하세요.");
         }
         Map<String, String> marks = new HashMap<String, String>();
         for (PrepBoardCheck k : preps.selectStageMarksOf(bidCaseId)) { marks.put(k.getColCd(), k.getMarkCd()); }
-        if (PrepStage5.isFinal(marks)) { throw EventSchedules.coded(409, "CASE_CLOSED", "끝난 건은 행사 일정을 고칠 수 없습니다."); }
         if ((EventSchedules.STAGE_EVENTS.contains(ev) && meetings.isNonTarget(bidCaseId, ev, false))
                 || (EventSchedules.CEREMONY.equals(ev) && PrepBoardService.NA.equals(marks.get(EventSchedules.CEREMONY)))) {
             throw EventSchedules.coded(409, "STAGE_NON_TARGET", "대상 아님으로 정한 단계라 행사 일정을 적을 수 없습니다.");

@@ -244,20 +244,25 @@ public class EventAttendApiTest {
     }
 
     @Test
-    public void A8_끝난_건은_409_CASE_CLOSED_취소_건은_409_STATE_CHANGED() throws Exception {
+    public void A8_끝난_건도_내_참석은_저장_취소_건은_409_STATE_CHANGED() throws Exception {
         jdbc.update("INSERT INTO BID_PREP_CHECK (BID_CASE_ID, COL_CD, REV_NO, MARK_CD, PREV_MARK_CD, MARK_DATE, ACTOR_EMP_NO, ACTOR_NAME,"
                 + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES (?, 'RESULT', 1, 'LOST', NULL, ?, ?, 'x', 0, 'prep_detail', 'x', 0, ?)",
                 bid, today(0), SALES, "2026-12-07T00:00:00+09:00");
         flushCache();
         MvcResult closed = attendAs("PT", CEO, attendBody("ATTEND", 0), "attend_save");
-        assertEquals(409, closed.getResponse().getStatus());
-        assertEquals("CASE_CLOSED", json(closed).path("detail").path("code").asText());
+        assertEquals(text(closed), 200, closed.getResponse().getStatus());
+        assertEquals("ATTEND", col("ATTEND_CEO_CD", 1));
+        JsonNode row = listRow(CEO);
+        assertNotNull(row);
+        assertTrue(row.path("can_edit_my_attend").asBoolean());
+        assertFalse(row.path("can_edit").asBoolean());
+        assertFalse("영업은 끝난 건을 고칠 수 없다", listRow(SALES).path("can_edit").asBoolean());
         jdbc.update("UPDATE BID_PREP SET STATE_CD = 'CANCELLED' WHERE BID_CASE_ID = ?", bid);
         flushCache();
         MvcResult cancelled = attendAs("PT", EXEC_HEAD, attendBody("ATTEND", 0), "attend_save");
         assertEquals(409, cancelled.getResponse().getStatus());
         assertEquals("STATE_CHANGED", json(cancelled).path("detail").path("code").asText());
-        assertEquals(0, revs());
+        assertEquals(1, revs());
     }
 
     @Test

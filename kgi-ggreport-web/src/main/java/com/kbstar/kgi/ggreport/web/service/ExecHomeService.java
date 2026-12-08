@@ -284,7 +284,9 @@ public class ExecHomeService {
                     m.put("can_edit", editableNow);
                     m.put("can_edit_date", editableNow && !EventScheduleService.boardDateDenied(ev, me, s.emps));   // 이사회 날짜는 담당만(S1)
                     m.put("attend_field", myField);   // 12-08 — 내 참석 칸(CEO·EXEC_HEAD·null)
-                    m.put("can_edit_my_attend", myField != null && !outside && caseOpen && !EventSchedules.ST_CANCELLED.equals(st));
+                    // 사용자 12-08 — 끝난 건·지난 행사도 내 참석은 고친다(saveMyAttend 와 같은 판정: 상태·대상 아님)
+                    m.put("can_edit_my_attend", myField != null && !outside && PrepBoardService.CHECK_STATES.contains(p.getStateCd())
+                            && !(EventSchedules.CEREMONY.equals(ev) && PrepBoardService.NA.equals(s.marks.get(ev))));
                 }
                 rows.add(m);
                 if (seen.add(bid) && PrepBoardService.AUDIT_ROW_STATES.contains(p.getStateCd())) {
