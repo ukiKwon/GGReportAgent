@@ -162,3 +162,13 @@ test('resetFields: 로그아웃 때 사번·계정 입력을 비운다(요소가
   assert.strictEqual(roleEl.value, '');
   assert.doesNotThrow(function () { login.resetFields(null, undefined); });
 });
+
+test('otherTabChanged: 다른 탭에서 로그인한 사람이 바뀌면 true(같은 사람·다른 키는 false)', function () {
+  const S = function (emp, id) { return JSON.stringify({ mode: 'account', id: id || emp, emp: emp }); };
+  const E = function (o, n, k) { return { key: k || 'tbd.session', oldValue: o, newValue: n }; };
+  assert.strictEqual(login.otherTabChanged(E(S('1473958'), S('1290574'))), true);
+  assert.strictEqual(login.otherTabChanged(E(S('1473958'), null)), true);          // 다른 탭 로그아웃
+  assert.strictEqual(login.otherTabChanged(E(null, S('1290574'))), true);
+  assert.strictEqual(login.otherTabChanged(E(S('1473958', 'exec.head'), S('1473958'))), false);
+  assert.strictEqual(login.otherTabChanged(E('a', 'b', 'tbd.profile')), false);
+});

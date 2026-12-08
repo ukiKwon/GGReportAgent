@@ -150,6 +150,17 @@
     return [team, name].filter(Boolean).join(' ');
   };
 
+  // 세션은 탭끼리 공유된다(localStorage 'tbd.session') — 다른 탭에서 사람이 바뀌면 이 탭의 화면과 X-Emp-No가 어긋난다.
+  function who(raw) {
+    try {
+      const s = JSON.parse(raw);
+      return s && s.mode ? s.mode + '|' + (s.emp || s.id || '') : '';
+    } catch (e) { return ''; }
+  }
+  login.otherTabChanged = function (ev) {
+    return !!ev && ev.key === 'tbd.session' && who(ev.oldValue) !== who(ev.newValue);
+  };
+
   if (typeof module !== 'undefined' && module.exports) module.exports = login;
   else root.login = login;
 })(typeof self !== 'undefined' ? self : this);

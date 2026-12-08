@@ -1252,6 +1252,10 @@
     const view = byId('login-view');
     if (!view || !root.login) return;
     app.installIdentityHeader();
+    // 다른 탭에서 로그인·로그아웃해 사람이 바뀌면 새로 읽는다 — 앞 사람 화면에서 다음 사람 사번으로 요청이 나가지 않게.
+    if (typeof root.addEventListener === 'function') {
+      root.addEventListener('storage', function (ev) { if (root.login.otherTabChanged(ev)) root.location.reload(); });
+    }
     // 사번을 도입하기 전에 로그인한 세션이면 임시 계정의 사번으로 채운다(다시 로그인하지 않아도 되게).
     const prev = root.store.loadSession();
     if (prev && prev.mode === 'account' && !prev.emp) {
