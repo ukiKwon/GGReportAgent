@@ -1556,6 +1556,7 @@
   #pp-board .pb-q:focus-within { border-color:var(--accent-color); box-shadow:0 0 0 1px var(--accent-color), 0 0 0 4px color-mix(in srgb, var(--accent-color) 18%, transparent); }
   #pp-board .pb-q input { width:170px; height:34px; padding:0; border:0; outline:0; background:transparent; font-size:14px; color:var(--fg); }
   #pp-board .pb-q input::placeholder { color:var(--pb-sub); }
+  @media (forced-colors:active) { #pp-board .pb-q:focus-within { outline:2px solid Highlight; } }
   .pb-meta { margin-left:auto; display:inline-flex; align-items:center; gap:12px; color:var(--muted); }
   .pb-meta b { font:400 14px var(--mono); color:var(--fg); }
   #pp-board .pb-meta { gap:14px; }
@@ -1564,6 +1565,7 @@
   #pp-board #pb-refresh:hover { background:var(--panel2); border-color:var(--line); }
   .pb-legend { display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin:0; font-size:14px; color:var(--muted); }
   .pb-legend .pb-g { margin-right:4px; vertical-align:-3px; }
+  .pb-legend .pb-g:has(+ .sr-only) { margin-right:0; }   /* 따옴표 속 △: 닫는 따옴표에 붙인다 */
   #pp-board #pb-scope-note, #pp-board #pb-ro { margin:0; padding:8px 20px; border-bottom:1px solid var(--pb-line); font-size:14px; color:var(--muted); }
   #pb-err:empty { display:none; }
   #pp-board #pb-err:not(:empty) { margin:0; padding:8px 20px; border-bottom:1px solid var(--pb-line); }
@@ -1624,7 +1626,7 @@
   #pb-legend { flex:none; }
   .pb-legend .pb-lh { color:var(--fg); font-weight:700; }   /* 표 아래 범례 머리말 '표시' */
   #pp-board #pb-legend { gap:16px; padding:12px 20px; border-top:1px solid var(--pb-line); background:var(--pb-ended); }
-  #pp-board #pb-legend .sw { display:inline-block; width:16px; height:16px; margin-right:6px; vertical-align:-3px; box-sizing:border-box; border-radius:var(--r); border:1px solid var(--pb-line); background:var(--panel); }
+  #pp-board #pb-legend .sw { display:inline-block; width:16px; height:16px; margin-right:6px; vertical-align:-3px; box-sizing:border-box; border-radius:var(--r); border:1px solid var(--pb-hline); background:var(--panel); }
   #pp-board #pb-legend .sw.s-d { background:var(--pb-done); border-color:color-mix(in srgb, var(--blue) 25%, var(--panel)); }
   #pp-board #pb-legend .sw.s-p { background:var(--pb-prog); border-color:color-mix(in srgb, var(--orange) 30%, var(--panel)); }
   #pp-board #pb-legend .pb-lnote { margin-left:auto; font-size:13px; }

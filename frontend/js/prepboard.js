@@ -235,7 +235,7 @@
     return {
       docs: ds && ds.state === 'short' ? ds : null,
       rate: !!rate,
-      plan: mark === 'IN_PROGRESS' && pb.DATE_COLS.indexOf(info.cd) >= 0,
+      plan: !ended && mark === 'IN_PROGRESS' && pb.DATE_COLS.indexOf(info.cd) >= 0,   // 끝난 건에는 '예정'을 붙이지 않는다
       cd: info.cd, kind: kind, mark: mark, glyph: onlyCheck ? 'done' : recheck ? 'prog' : pb.glyphKind(mark), recheck: recheck,
       date: rate ? pb.dateText(rate.date, today) : !onlyCheck && !savedDateHidden && mark && mark !== 'NONE' ? pb.dateText(c.marked_on, today) : '',
       button: kind === 'MANUAL' && info.editable && r.can_check === true && !ended,
@@ -257,7 +257,7 @@
     }
     if (info.cd === 'RATE_PRE') {
       const rs = pb.rateState(c);
-      return head + RATE_NAMES[rs.mark] + (rs.mark === 'DONE' ? ', ' + (rs.date || '승인일 미입력') : rs.mark === 'IN_PROGRESS' ? ', 승인 예정일 미정' : '');
+      return head + RATE_NAMES[rs.mark] + (rs.mark === 'DONE' ? ', ' + (rs.date || '승인일 미입력') : rs.mark === 'IN_PROGRESS' && !(row && row.ended) ? ', 승인 예정일 미정' : '');
     }
     const m = has(MARK_NAMES, c.mark_cd) ? c.mark_cd : 'NONE';
     const name = pb.markName(marks, m);
@@ -268,7 +268,7 @@
     const tail = (pb.preOpen(row) ? T.ariaPre : '') + (pb.needRecheck(row, info.cd) && (m === 'DONE' || m === 'IN_PROGRESS') ? ', ' + T.recheck : '') + dtail;
     if (m === 'NONE') return head + name + tail;
     const by = str(c.by_name).trim();
-    const plan = m === 'IN_PROGRESS' && pb.DATE_COLS.indexOf(info.cd) >= 0 ? ', 예정일 미정' : '';
+    const plan = !(row && row.ended) && m === 'IN_PROGRESS' && pb.DATE_COLS.indexOf(info.cd) >= 0 ? ', 예정일 미정' : '';
     return head + name + plan + (d ? ', ' + d + (by ? ' ' + by + ' 체크' : '') : '') + tail;
   };
 
@@ -295,7 +295,7 @@
       const rs = pb.rateState(c);
       parts.push({ l: '표시', v: RATE_NAMES[rs.mark] });
       if (rs.mark === 'DONE') parts.push({ l: '승인일', v: rs.date || '미입력', mono: !!rs.date });
-      if (rs.mark === 'IN_PROGRESS') parts.push({ l: '승인 예정일', v: '미정' });
+      if (rs.mark === 'IN_PROGRESS' && !r.ended) parts.push({ l: '승인 예정일', v: '미정' });
       return { parts: parts, tail: '— ' + T.infoRate };
     }
     const m = has(MARK_NAMES, c.mark_cd) ? c.mark_cd : 'NONE';
@@ -435,7 +435,7 @@
   // ── 마크업 ───────────────────────────────────────────────────────
   pb.legendHtml = function (hasPre) {
     return '<span class="pb-lh">표시</span><span><i class="sw s-d"></i>' + pb.glyphSvg('done') + '완료</span>' +
-      '<span><i class="sw s-p"></i>' + pb.glyphSvg('prog') + '진행 — 위원회·금리 승인·PT·협약식 칸은 \'예정 ' + pb.glyphSvg('prog') + '\'</span>' +
+      '<span><i class="sw s-p"></i>' + pb.glyphSvg('prog') + '진행 — 위원회·금리 승인·PT·협약식 칸은 \'예정 ' + pb.glyphSvg('prog') + '<span class="sr-only">세모</span>\'</span>' +
       '<span><i class="sw"></i>시작 전</span><span>' + pb.glyphSvg('na') + '비대상</span>' +
       (hasPre ? '<span><i class="sw-pre"></i>' + esc(T.legendPre) + '</span>' : '') +
       '<span class="pb-lnote">금리 승인 날짜는 승인일, 비대상·결과발표 아래 날짜는 체크를 저장한 날입니다</span>';

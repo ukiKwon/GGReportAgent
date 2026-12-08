@@ -264,6 +264,48 @@ test('금리 승인 aria·말풍선·머리: 말로 전하고 \'승인일\' 작�
   assert.strictEqual((head.match(/pb-hk/g) || []).length, 1);
 });
 
+// ── 12-08 마무리(NEXT 153): 끝난 줄·자동 칸·표 안 금리 승인 ──
+test('끝난 줄의 진행 칸은 △만 — \'예정\' 글자·낭독·말풍선·칸 색 없음(qa 12-08 P2-1)', function () {
+  const cell = { mark_cd: 'IN_PROGRESS', marked_on: '2026-11-22', by_name: '김영업' };
+  const ended = row({ ended: true });
+  ['FIN_COMMITTEE', 'BIZ_COMMITTEE', 'PT', 'CEREMONY'].forEach(function (cd) {
+    const h = pb.cellHtml({ info: infoOf(cd), row: ended, cell: cell, marks: MARKS, today: '2026-11-23', r: 0, c: 1 });
+    assert.ok(h.indexOf('pb-g prog') > 0 && h.indexOf('pb-plan') < 0 && h.indexOf('예정') < 0 && h.indexOf('data-mk=') < 0 && h.indexOf('pb-d') < 0, cd);
+  });
+  assert.strictEqual(pb.cellAria(ended, infoOf('PT'), cell, MARKS, ''), '청주시 PT: 진행, 2026-11-22 김영업 체크');
+  const rate = { state: 'OPEN', hold_cd: 'TARGET', approved_on: null };
+  const h = rateHtml(rate, { ended: true });
+  assert.ok(h.indexOf('<span class="pb-in"><svg class="pb-g prog"') > 0 && h.indexOf('예정') < 0 && h.indexOf('data-mk=') < 0);
+  assert.strictEqual(pb.cellAria(ended, rateInfo, rate, MARKS, ''), '청주시 금리 승인: 진행 중');
+  assert.ok(pb.infoText(ended, rateInfo, rate, MARKS).indexOf('예정') < 0);
+});
+
+test('저장한 날 숨김: 끝난 줄의 완료 칸, 제안서 제출(자동) 칸은 △ 또는 ✓만', function () {
+  assert.strictEqual(pb.cellModel(infoOf('PT'), row({ ended: true }), { mark_cd: 'DONE', marked_on: '2026-11-22' }, '2026-11-23').date, '');
+  const html = function (mark) { return pb.cellHtml({ info: infoOf('PROPOSAL'), row: row(), cell: { mark_cd: mark, marked_on: '2026-11-22', submit_status: 'PENDING' }, marks: MARKS, today: '2026-11-23', r: 0, c: 1 }); };
+  const prog = html('IN_PROGRESS');
+  assert.ok(prog.indexOf('pb-g prog') > 0 && prog.indexOf('예정') < 0 && prog.indexOf('pb-d') < 0);
+  const done = html('DONE');
+  assert.ok(done.indexOf('pb-g done') > 0 && done.indexOf('예정') < 0 && done.indexOf('pb-d') < 0);
+});
+
+test('표에 금리 승인 칸: 머리 \'승인일\' 1개, 개설 전 줄에도 빗금 없는 읽기 전용(손 칸 빗금 23 유지)', function () {
+  const cols = COLUMNS.slice(0, 4).concat([RATE_COL], COLUMNS.slice(4));
+  const h = pb.tableHtml({ columns: cols, groups: GROUPS, marks: MARKS, rows: [row({ state_cd: 'CONFIRMED', can_check: false })], today: '2026-12-08', pending: {}, failed: {} });
+  assert.strictEqual((h.match(/pb-hk/g) || []).length, 1);
+  assert.strictEqual((h.match(/<td /g) || []).length, 28);
+  assert.strictEqual((h.match(/is-pre/g) || []).length, 23);
+  const td = (h.match(/<td [^>]*data-col="RATE_PRE"[^>]*>/) || [''])[0];
+  assert.ok(td.indexOf('aria-readonly="true"') > 0 && td.indexOf('is-pre') < 0, td);
+});
+
+test('디자인 P3(12-08): 범례 세모는 낭독 말이 있고, 강제 색 검색칸 포커스·시작 전 견본 테두리', function () {
+  const l = pb.legendHtml();
+  assert.ok(/칸은 '예정 <svg [^>]*><path [^>]*\/><\/svg><span class="sr-only">세모<\/span>'/.test(l), l);
+  assert.ok(HTML.indexOf('@media (forced-colors:active) { #pp-board .pb-q:focus-within { outline:2px solid Highlight; } }') > 0);
+  assert.ok(/#pp-board #pb-legend \.sw \{[^}]*border:1px solid var\(--pb-hline\);/.test(HTML));
+});
+
 // ── 표 전체 ──
 test('tableHtml: 머리 2줄·행마다 이름 칸 + 27칸·aria 수·끝난 행·이름 링크 여부', function () {
   const rows = [

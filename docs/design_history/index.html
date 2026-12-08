@@ -237,6 +237,7 @@
   <a href="#c182">182 행사 일정 관리 — 수정 팝업에서 예정 날짜·미정 고치기 (2026-12-07)</a>
   <a href="#c183">183 제안 준비 현황 — 표 머리의 '자동' 글자 빼기 (2026-12-07)</a>
   <a href="#c184">184 제안 준비 현황 — 표 겉모양 시안 A4(흰 카드·옅은 고른 선·칸 안 네모), 금리 승인 '승인일 ✓' (2026-12-08)</a>
+  <a href="#c185">185 제안 준비 현황 — 끝난 줄의 '예정' 빼기, 범례 견본 테두리 (2026-12-08)</a>
 </nav>
 
 <section class="ch" id="c1">
@@ -3492,6 +3493,14 @@
 </div></div></div>
 </div>
 <p class="legend-note">나아진 점: ① 칸 경계가 옅고 고르게 바뀌어 상태 색이 앞에 선다. ② 진행 칸 날짜를 예정일로 잘못 읽는 일이 없다. ③ 금리 승인 칸이 실제 승인일을 보인다. 숫자: 진행 칸 글자 14.0:1, 보조 글자 5.81:1, 완료 ✓ 5.25:1, 진행 △ 5.0:1, 몸통 선 1.31:1(사용자 선택), 포커스 링 6.84:1. 한 화면에 보이는 줄은 약 23% 준다(48 → 62px). 근거: docs/화면규칙/제안 준비 현황.md '사용자 결정 12-08', docs/design/2026-12-08_제안준비현황_디자인_시안A4.html, handoff/agents/design-reviewer/2026-12-08_0117_a398e454.md, DESIGN.md 12-08 예외. 커밋 91261a1a. 실제 화면 확인은 아직.</p>
+</section>
+<section class="ch" id="c185">
+<h2>185 제안 준비 현황 — 끝난 줄의 '예정' 빼기, 범례 견본 테두리 (2026-12-08)</h2>
+<div class="why">왜: 취소·중단으로 끝난 건에도 '예정 △'가 떠서 앞으로 할 일처럼 읽혔다.</div>
+<div class="ba">
+<div class="col before"><header>전</header><div class="body"><div class="mock"><p style="font-size:12px;margin:0">• 끝난 줄 진행 칸 '예정 △', 말풍선·낭독 '예정일 미정'. 범례 '시작 전' 견본 테두리가 흐림</p></div></div></div>
+<div class="col after"><header>후</header><div class="body"><div class="mock"><p style="font-size:12px;margin:0">• 끝난 줄은 △만, '예정' 말 없음. 견본 테두리 한 단계 진하게. 강제 색 모드에서 검색칸 포커스 테두리</p></div></div></div>
+</div>
 </section>
 </body>
 </html>
