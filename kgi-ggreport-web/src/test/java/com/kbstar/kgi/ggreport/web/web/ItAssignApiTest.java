@@ -290,7 +290,7 @@ public class ItAssignApiTest {
         assertFalse(v.path("viewer").path("can_edit").asBoolean());
 
         JsonNode steps = v.path("steps");
-        assertEquals(6, steps.size());
+        assertEquals(5, steps.size());
         List<String> stepCds = new ArrayList<String>();
         int cells = 0;
         for (JsonNode s : steps) {
@@ -301,15 +301,10 @@ public class ItAssignApiTest {
                 assertEquals(set("col_cd", "label", "mark_cd", "mark_name", "mark_date"), keys(c));
             }
         }
-        assertEquals(Arrays.asList("PROPOSAL", "PRESENT_DOC", "SUBMIT_DOCS", "SUBMIT_APPR", "PROPOSAL_SUBMIT", "PT"), stepCds);
-        assertEquals(7, cells);
-        assertEquals(2, steps.get(3).path("cells").size());   // 제안서제출품의 = 감시 + 재산상이익
-        JsonNode present = steps.get(1).path("cells").get(0);
-        assertEquals("PRESENT_DOC", present.path("col_cd").asText());
-        assertEquals("DONE", present.path("mark_cd").asText());
-        assertEquals("완료", present.path("mark_name").asText());
-        assertEquals("2026-12-01", present.path("mark_date").asText());
-        JsonNode pt = steps.get(5).path("cells").get(0);
+        assertEquals(Arrays.asList("PROPOSAL", "SUBMIT_DOCS", "SUBMIT_APPR", "PROPOSAL_SUBMIT", "PT"), stepCds);
+        assertEquals(6, cells);
+        assertEquals(2, steps.get(2).path("cells").size());   // 제안서제출품의 = 감시 + 재산상이익
+        JsonNode pt = steps.get(4).path("cells").get(0);
         assertEquals("NONE", pt.path("mark_cd").asText());
         assertTrue(pt.path("mark_date").isNull());
         String raw = r.getResponse().getContentAsString(StandardCharsets.UTF_8);

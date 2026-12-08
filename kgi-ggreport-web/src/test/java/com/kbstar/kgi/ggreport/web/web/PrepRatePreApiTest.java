@@ -464,7 +464,7 @@ public class PrepRatePreApiTest {
     public void T13_현황_표_칸은_계산_칸이고_키는_네_개뿐이다() throws Exception {
         String bid = opened(INST);
         JsonNode cols = board().path("columns");
-        assertEquals(29, cols.size());
+        assertEquals(28, cols.size());
         int fin = -1, rp = -1;
         for (int i = 0; i < cols.size(); i++) {
             String cd = cols.get(i).path("col_cd").asText();
