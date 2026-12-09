@@ -1370,6 +1370,7 @@
       const ni = noticeInfo(d.view, model.row);   // 입찰공고확인 판정을 그 줄에 적는다 — '지금 할 단계'보다 먼저
       model.access = d.access || null; model.pa = S.pa || null;   // 제안서 담당자 가리기(12-07): 가려진 구간의 내용은 caseHtml이 아예 그리지 않는다
       model.sub = S.sub && S.sub.bid === S.selected ? S.sub : null;   // 3단계 아래 [제출] 상자의 누르는 중·부족한 과정(12-07)
+      model.reopen = S.reopen && S.reopen.bid === S.selected ? S.reopen : null;
       model.pd = pdNow(); model.dueRef = '';   // 제안서 작성 1단계 제출 마감일(12-07, 공고상 접수 마감 참고 줄은 아직 값을 받지 않는다)
       const setP4Facts = function () {
         if (d.view && typeof d.view === 'object' && pt.prep4Facts) {   // 제안서 작성 4단계의 끝남 판정에 쓰는 사실(12-07) — 단계 목록·구간 숫자보다 먼저
@@ -2480,6 +2481,24 @@
       sb.err = sb.missing.length ? '' : pt.submitErrText(e && e.status, code);
       S.refocus = '[data-act="sub-go"]';
       paintCase();
+    });
+  }
+
+  function onReopen() {
+    const id = S.selected, ro = S.reopen, s0 = S;
+    if (!id || !ro || ro.bid !== id || ro.busy) return;
+    const reason = str(ro.reason).trim();
+    if (!reason || reason.length > 200) { ro.err = '취소 사유를 1~200자로 입력하세요.'; S.refocus = '#ts-reopen-reason'; paintCase(); return; }
+    ro.busy = true; ro.err = ''; paintCase();
+    req('POST', base(id) + '/proposal-submit/reopen', { section_cd: 'PROPOSAL', reason: reason, skip_approval: false }, ui('prep_detail', 'proposal_reopen')).then(function () {
+      if (s0 !== S || S.selected !== id || S.reopen !== ro) return;
+      S.reopen = null; invalidateCache(); S.refocus = '#ts-sub-state'; loadDetail(id);
+    }).catch(function (e) {
+      if (s0 !== S || S.selected !== id || S.reopen !== ro) return;
+      if (e && e.status === 401) { paintGate({ text: T.login }); return; }
+      if (e && (e.status === 403 || e.status === 404 || e.status === 409)) { S.reopen = null; invalidateCache(); S.refocus = '#ts-sub-state'; loadDetail(id); return; }
+      ro.busy = false; ro.err = e && e.status === 400 ? '취소 사유를 확인하세요.' : '취소 요청을 보내지 못했습니다. 다시 시도하세요.';
+      S.refocus = '#ts-reopen-reason'; paintCase();
     });
   }
 
@@ -3813,6 +3832,10 @@
       case 'withdraw': onWithdraw(t.getAttribute('data-req')); return;
       case 'sub-go': if (t.getAttribute('aria-disabled') !== 'true') onSubmit(); return;   // 3단계 아래 [제출](12-07)
       case 'sub-cancel': if (t.getAttribute('aria-disabled') !== 'true') onWithdraw(t.getAttribute('data-req'), { okText: root.preptask && root.preptask.T.p4.subCancelOk, refocus: '[data-act="sub-go"]' }); return;
+      case 'reopen-open': S.reopen = { bid: S.selected, open: true, reason: '', err: '', busy: false }; S.refocus = '#ts-reopen-reason'; paintCase(); return;
+      case 'reopen-close': S.reopen = null; S.refocus = '[data-act="reopen-open"]'; paintCase(); return;
+      case 'reopen-go': if (t.getAttribute('aria-disabled') !== 'true') onReopen(); return;
+      case 'reopen-cancel': if (t.getAttribute('aria-disabled') !== 'true') onWithdraw(t.getAttribute('data-req'), { okText: '확정 취소 요청을 취소했습니다.', refocus: '#ts-sub-state' }); return;
       case 'unconfirm-open': openModal('unconfirm'); return;
       case 'abort-open': openModal('abort'); return;
       case 'open-request-open': openModal('open'); return;
@@ -3873,6 +3896,7 @@
   }
   function onInput(e) {
     const t = e.target;
+    if (t && t.id === 'ts-reopen-reason' && S.reopen) { S.reopen.reason = t.value; S.reopen.err = ''; t.removeAttribute('aria-invalid'); return; }
     if (t && t.getAttribute && t.getAttribute('data-sh')) { onSheetInput(t); return; }   // 위원회 승인안 칸·메모(초안만 고친다)
     if (!t || !t.id) return;
     if (t.id === 'ts-st-date') { syncDateDirty(); return; }   // 위원회 개최일자 [저장] 강조(사용자 12-06)

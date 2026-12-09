@@ -2891,7 +2891,8 @@
     const ps = v.proposal_submit && typeof v.proposal_submit === 'object' ? v.proposal_submit : null;
     if (!ps) return { state: 'hidden' };
     const st = str(ps.status);
-    if (st === 'SUBMITTED') return { state: 'done', at: dayOf(ps.submitted_on) };
+    if (st === 'SUBMITTED') return { state: 'done', at: dayOf(ps.submitted_on), canReopen: ps.can_reopen === true,
+      reopenReqId: str(ps.reopen_pending_req_id), canCancelReopen: ps.can_cancel_reopen === true };
     if (st === 'PENDING') return { state: 'pending', reqId: str(ps.pending_req_id), canCancel: ps.can_cancel === true && !!str(ps.pending_req_id) };
     if (st !== 'NONE') return { state: 'hidden' };
     if (ps.can_submit !== true) return { state: 'view' };
@@ -2923,7 +2924,18 @@
     const K = T.p4, s = pt.submitOf(v, v && v.prep4), sb = m && m.sub && typeof m.sub === 'object' ? m.sub : {};
     const wrap = function (inner) { return '<div class="ts-sub">' + inner + '</div>'; };
     if (s.state === 'hidden') return '';
-    if (s.state === 'done') return wrap('<p class="ts-sub-done" id="ts-sub-state" tabindex="-1">' + pt.CK_SVG + '<span>' + esc(K.subDone(s.at)) + '</span></p>');
+    if (s.state === 'done') {
+      const ro = m && m.reopen && typeof m.reopen === 'object' ? m.reopen : {};
+      const pending = !!s.reopenReqId;
+      const form = ro.open && !pending ? '<div class="ts-reopen-form"><label for="ts-reopen-reason">취소 사유</label>' +
+        '<textarea id="ts-reopen-reason" maxlength="200" aria-required="true"' + (ro.err ? ' aria-invalid="true" aria-describedby="ts-reopen-error"' : '') + '>' + esc(ro.reason || '') + '</textarea>' +
+        (ro.err ? '<p id="ts-reopen-error" role="alert">' + esc(ro.err) + '</p>' : '') +
+        '<div class="ts-acts"><button type="button" data-act="reopen-close">닫기</button><button type="button" class="pa-pri" data-act="reopen-go"' + (ro.busy ? ' aria-disabled="true" aria-busy="true"' : '') + '>취소 요청 보내기</button></div></div>' : '';
+      return wrap('<p class="ts-sub-done" id="ts-sub-state" tabindex="-1">' + pt.CK_SVG + '<span>' + esc(K.subDone(s.at)) + '</span></p>' +
+        (pending ? '<p class="ts-sub-pend">취소 대기 · 영업팀장 확인 중</p>' +
+          (s.canCancelReopen ? '<div class="ts-acts"><button type="button" data-act="reopen-cancel" data-req="' + esc(s.reopenReqId) + '">요청 취소</button></div>' : '') :
+          (s.canReopen ? '<div class="ts-acts"><button type="button" data-act="reopen-open">확정 취소 요청</button></div>' + form : '')));
+    }
     if (s.state === 'pending') {
       return wrap('<p class="ts-sub-pend" id="ts-sub-state" tabindex="-1">' + pt.CK_OPEN_SVG + '<span>' + esc(K.subPend) + '</span></p>' +
         (s.canCancel ? '<div class="ts-acts"><button type="button" data-act="sub-cancel" data-req="' + esc(s.reqId) + '"' + (m && m.withdrawing ? ' aria-disabled="true"' : '') + '>' + esc(K.subCancel) + '</button></div>' : ''));

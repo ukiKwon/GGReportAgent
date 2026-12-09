@@ -17,6 +17,19 @@ const APP_SRC = src('js/app.js');
 const HTML = src('index.html');
 const JAVA = path.join(ROOT, '..', 'kgi-ggreport-web', 'src', 'main', 'java', 'com', 'kbstar', 'kgi', 'ggreport', 'web', 'service', 'PrepBoardColumns.java');
 
+test('확정 취소 요청과 대기 상태는 서버 권한에 맞게 표시한다', function () {
+  const submitted = { proposal_submit: { status: 'SUBMITTED', submitted_on: '2026-12-08', can_reopen: true } };
+  assert.match(pt.submitBoxHtml({ reopen: { open: true, reason: '자료 수정' } }, submitted), /data-act="reopen-go"/);
+  assert.match(pt.submitBoxHtml({ reopen: { open: true, reason: '자료 수정' } }, submitted), /자료 수정/);
+  const pending = { proposal_submit: { status: 'SUBMITTED', reopen_pending_req_id: 'R1', can_cancel_reopen: true } };
+  assert.match(pt.submitBoxHtml({}, pending), /취소 대기/);
+  assert.match(pt.submitBoxHtml({}, pending), /data-act="reopen-cancel"/);
+  pending.proposal_submit.can_cancel_reopen = false;
+  assert.doesNotMatch(pt.submitBoxHtml({}, pending), /data-act="reopen-cancel"/);
+  submitted.proposal_submit.can_reopen = false;
+  assert.doesNotMatch(pt.submitBoxHtml({}, submitted), /data-act="reopen-open"/);
+});
+
 const MARKS = [{ mark_cd: 'DONE', name: '완료' }, { mark_cd: 'IN_PROGRESS', name: '진행' }, { mark_cd: 'NA', name: '비대상' }, { mark_cd: 'NONE', name: '시작 전' }];
 function row(o) {
   return Object.assign({ bid_case_id: 'B1', institution_name: '청주시', state_cd: 'IN_PROGRESS', state_name: '사전준비 중', ended: false,
