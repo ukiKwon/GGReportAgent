@@ -19,7 +19,7 @@ const API_FIRST = ['accounts', 'approvals', 'approval-requests', 'approval-deput
   'index.html', 'js', 'fonts', 'geo', 'data', 'vendor', 'test', 'error'];
 
 // 즐겨찾기로 남는 주소라 바꾸면 알려 준다(planner §4 표 그대로).
-const GOLDEN = ['intro', 'login', 'home', 'bid-status', 'org-plans', 'notice-forecast', 'notices', 'notice-collect',
+const GOLDEN = ['intro', 'login', 'home', 'bid-status', 'org-plans', 'notice-forecast', 'bank-holdings', 'notices', 'notice-collect',
   'proposal-prep', 'org-progress', 'event-manage', 'event-table','board-writing', 'proposals', 'my-tasks', 'proposal-team', 'co-writing', 'internal-review', 'final-submit',
   'bid-results', 'contract-history', 'contract-performance', 'deadlines', 'request-log', 'ai-chat', 'knowledge', 'keyword-search',
   'approval-box', 'my-info', 'admin', 'admin/users', 'admin/permissions', 'admin/menus', 'admin/access-log', 'admin/plan-collect'];

@@ -18,9 +18,12 @@ public class PrepStageIn {
     // NEXT 145 3b — approval: choice(APPROVED|NON_TARGET|UNKNOWN)·approved_on(yyyy-MM-dd, APPROVED 일 때만)·base_rev
     private String choice;        // choice
     private String approvedOn;    // approved_on
+    private String consultationCd;
 
     public String getChoice() { return choice; }
     public void setChoice(String v) { this.choice = v; }
+    public String getConsultationCd() { return consultationCd; }
+    public void setConsultationCd(String v) { consultationCd = v; }
     public String getApprovedOn() { return approvedOn; }
     public void setApprovedOn(String v) { this.approvedOn = v; }
 

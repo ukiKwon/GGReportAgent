@@ -31,7 +31,7 @@ public class PrepStepsTest {
 
     @Test
     public void 순서는_화면_19단계와_같다() {
-        assertEquals(Arrays.asList("START", "NOTICE_CHECK", "INST_ANALYSIS", "PROFIT", "FIN_COMMITTEE", "RATE_PRE", "BIZ_COMMITTEE", "BOARD",
+        assertEquals(Arrays.asList("START", "NOTICE_CHECK", "INST_ANALYSIS", "PROFIT", "FIN_COMMITTEE", "BIZ_COMMITTEE", "BOARD",
                 "PROPOSAL", "PRESENT_DOC", "SUBMIT_DOCS", "SUBMIT_APPR", "PROPOSAL_SUBMIT", "PT",
                 "RESULT", "PRIORITY_NEGO", "AGREE_LEGAL", "CONTRACT_APPR", "AFTER_CARE", "CEREMONY"), PrepSteps.ORDER);
     }
@@ -87,11 +87,11 @@ public class PrepStepsTest {
 
     @Test
     public void 이사회는_자료_확정과_부서_세_칸이_모두_닫혀야_끝이다() {
-        Map<String, String> na3 = marks("BOARD_SECRETARIAT", "NA", "BOARD_AUDIT", "NA", "BOARD_COMPLIANCE", "NA");
+        Map<String, String> na3 = marks("BOARD_SECRETARIAT", "NA", "BOARD_AUDIT", "NA", "BOARD_MONITOR", "NA", "BOARD_COMPLIANCE", "NA");
         assertEquals("OPEN", st("BOARD", na3, tasks("T5", "REQUIRED", "TODO")));
         assertEquals("NA", st("BOARD", na3, tasks("T5", "REQUIRED", "NOT_APPLICABLE")));
         assertEquals("DONE", st("BOARD", na3, tasks("T5", "REQUIRED", "DONE")));
-        Map<String, String> done3 = marks("BOARD_SECRETARIAT", "DONE", "BOARD_AUDIT", "DONE", "BOARD_COMPLIANCE", "DONE");
+        Map<String, String> done3 = marks("BOARD_SECRETARIAT", "DONE", "BOARD_AUDIT", "DONE", "BOARD_MONITOR", "DONE", "BOARD_COMPLIANCE", "DONE");
         assertEquals("OPEN", st("BOARD", done3, tasks()));
     }
 
@@ -132,7 +132,7 @@ public class PrepStepsTest {
         int[] p = PrepSteps.progress(all);
         assertEquals(2, p[0]);
         assertEquals(1, p[1]);
-        assertEquals(19, p[2]);
+        assertEquals(18, p[2]);
         assertEquals("INST_ANALYSIS", PrepSteps.firstOpen(all));
         for (String s : PrepSteps.ORDER) { all.put(s, "DONE"); }
         assertNull(PrepSteps.firstOpen(all));
@@ -206,7 +206,7 @@ public class PrepStepsTest {
 
     @Test
     public void 이사회_기록_없음_세_칸_모두_NA이고_자료_없음은_비대상() {
-        Map<String, String> na = marks("BOARD_SECRETARIAT", "NA", "BOARD_AUDIT", "NA", "BOARD_COMPLIANCE", "NA");
+        Map<String, String> na = marks("BOARD_SECRETARIAT", "NA", "BOARD_AUDIT", "NA", "BOARD_MONITOR", "NA", "BOARD_COMPLIANCE", "NA");
         PrepSteps.StageIn x = in("BOARD", na, tasks());
         assertEquals("NON_TARGET", PrepSteps.hold(x).cd);
         assertEquals("NA", PrepSteps.state(x));
@@ -216,7 +216,7 @@ public class PrepStepsTest {
 
     @Test
     public void 이사회_기록_없음_옛_DONE은_대상_완료_LEGACY_칸_하나라도_있으면_대상_아무것도_없으면_UNKNOWN() {
-        Map<String, String> done = marks("BOARD_SECRETARIAT", "DONE", "BOARD_AUDIT", "DONE", "BOARD_COMPLIANCE", "NA");
+        Map<String, String> done = marks("BOARD_SECRETARIAT", "DONE", "BOARD_AUDIT", "DONE", "BOARD_MONITOR", "DONE", "BOARD_COMPLIANCE", "NA");
         PrepSteps.StageIn d = in("BOARD", done, tasks("T5", "REQUIRED", "DONE"));
         assertEquals("TARGET", PrepSteps.hold(d).cd);
         assertEquals(true, PrepSteps.hold(d).legacyDone);
@@ -319,7 +319,7 @@ public class PrepStepsTest {
 
     @Test
     public void 이사회_구획5_결과와_구획6_세_칸() {
-        Map<String, String> m = marks("BOARD_SECRETARIAT", "DONE", "BOARD_AUDIT", "NA", "BOARD_COMPLIANCE", "NONE");
+        Map<String, String> m = marks("BOARD_SECRETARIAT", "DONE", "BOARD_AUDIT", "NA", "BOARD_MONITOR", "NA", "BOARD_COMPLIANCE", "NONE");
         PrepSteps.StageIn x = in("BOARD", m, tasks());
         x.rev = rev("TARGET", 0, null);
         assertEquals(false, PrepSteps.sections(x).get("CELLS"));
@@ -358,8 +358,8 @@ public class PrepStepsTest {
     }
 
     @Test
-    public void 금리_승인은_가격결정위원회_바로_뒤_목표일_단계이고_개최일_세_단계가_아니다() {
-        assertEquals(PrepSteps.ORDER.indexOf("FIN_COMMITTEE") + 1, PrepSteps.ORDER.indexOf("RATE_PRE"));
+    public void 종료된_별도_금리_승인_단계는_진행_순서에서_제외하고_기존_코드를_해석한다() {
+        assertEquals(-1, PrepSteps.ORDER.indexOf("RATE_PRE"));
         assertEquals("RATE_PRE", PrepSteps.byCode("RATE_PRE"));
         assertEquals("TARGET", PrepSteps.planKind("RATE_PRE"));
         assertEquals(Arrays.asList("BOARD", "PROPOSAL_SUBMIT"), PrepSteps.fallback("RATE_PRE"));
@@ -442,10 +442,10 @@ public class PrepStepsTest {
 
     @Test
     public void 금리_승인용_이사회_판정은_보수적이다() {
-        Map<String, String> na = marks("BOARD_SECRETARIAT", "NA", "BOARD_AUDIT", "NA", "BOARD_COMPLIANCE", "NA");
+        Map<String, String> na = marks("BOARD_SECRETARIAT", "NA", "BOARD_AUDIT", "NA", "BOARD_MONITOR", "NA", "BOARD_COMPLIANCE", "NA");
         assertEquals("NA", PrepSteps.boardStateForRatePre(null, na, false, false));
         assertEquals("OPEN", PrepSteps.boardStateForRatePre(null, na, false, true));    // 자료가 있으면 대상(옛 완료 아님)
-        Map<String, String> done = marks("BOARD_SECRETARIAT", "DONE", "BOARD_AUDIT", "DONE", "BOARD_COMPLIANCE", "NA");
+        Map<String, String> done = marks("BOARD_SECRETARIAT", "DONE", "BOARD_AUDIT", "DONE", "BOARD_MONITOR", "DONE", "BOARD_COMPLIANCE", "NA");
         assertEquals("DONE", PrepSteps.boardStateForRatePre(null, done, true, true));
         assertEquals("OPEN", PrepSteps.boardStateForRatePre(null, done, false, false));
         assertEquals("NA", PrepSteps.boardStateForRatePre(rev("NON_TARGET", 0, null), done, true, true));
@@ -458,7 +458,7 @@ public class PrepStepsTest {
     public void 금리_승인을_건너뛴_옛_건은_지금_할_단계가_뒤로_가지_않는다() {
         Map<String, String> all = new HashMap<String, String>();
         for (String s : PrepSteps.ORDER) { all.put(s, PrepSteps.DONE); }
-        all.put("RATE_PRE", PrepSteps.NA);
+        all.put("RATE_PRE", PrepSteps.OPEN);
         all.put("PT", PrepSteps.OPEN);
         assertEquals("PT", PrepSteps.firstOpen(all));
     }

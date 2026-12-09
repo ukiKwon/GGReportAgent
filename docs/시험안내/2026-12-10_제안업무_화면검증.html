@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>제안업무 화면 검증</title>
+  <style>
+    body { margin: 28px auto; padding: 0 18px; max-width: 980px; font: 15px/1.6 system-ui, sans-serif; color: #222; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #ccc; padding: 9px; vertical-align: top; text-align: left; }
+    th { background: #f3f1ee; }
+  </style>
+</head>
+<body>
+  <h1>제안업무 화면 검증</h1>
+  <p>2026-12-10 · 새 WAR를 기동하고 화면을 새로고침합니다. 협의대상 저장에는 DB 096이 필요합니다. 제출·결재 동작은 로컬 샘플 건에서 시험합니다.</p>
+  <table>
+    <thead><tr><th>화면</th><th>시험 동작</th><th>기대 결과</th><th>확인</th></tr></thead>
+    <tbody>
+      <tr><td>제안서 작성·관리 → 작업함</td><td><a href="../samples/workflow-qa-s2.pdf">샘플 PDF</a>를 직접 선택해 업로드하고 작업을 다시 엽니다.</td><td>943 B 파일과 ‘찾은 이름 없음’이 표시되고 재조회 후에도 남습니다.</td><td><input type="checkbox" aria-label="작업함 업로드 확인"></td></tr>
+      <tr><td>결재함</td><td>가상 제출 건에서 확정 취소를 요청하고 팀장으로 반려·승인을 각각 시험합니다.</td><td>반려하면 기존 제출이 유지되고, 승인하면 제출 전 상태로 돌아갑니다.</td><td><input type="checkbox" aria-label="승인 취소 확인"></td></tr>
+      <tr><td>제안 사전준비 → 금리승인·출연금심의위원회</td><td>협의대상을 골라 다시 열고, 승인안 제목의 연필을 눌러 이름을 수정합니다.</td><td>협의대상 선택이 유지되고, 연필을 누르면 이름 입력칸이 열립니다.</td><td><input type="checkbox" aria-label="협의대상과 승인안 확인"></td></tr>
+      <tr><td>제안 사전준비 → 이사회 자료 준비</td><td>자료 준비 구획을 엽니다.</td><td>부서별 확인이 맨 위에 배치되고 일상감사·일상감시가 분리됩니다.</td><td><input type="checkbox" aria-label="이사회 부서별 확인"></td></tr>
+      <tr><td>제안서 작성 → 담당자 및 마감일정</td><td>공고가 없는 샘플에서 허용된 담당자로 날짜를 비운 채 다음을 누른 뒤 날짜를 입력합니다.</td><td>안내와 입력 포커스가 표시되고 입력값을 저장할 수 있습니다. 공고 날짜가 있는 건과 미배정 사용자는 읽기 전용입니다.</td><td><input type="checkbox" aria-label="공고 마감일 확인"></td></tr>
+    </tbody>
+  </table>
+</body>
+</html>

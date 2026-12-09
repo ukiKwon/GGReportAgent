@@ -172,6 +172,28 @@ public class PrepStageApiTest {
         throw new AssertionError("T5 과제가 없다");
     }
 
+    @Test
+    public void 금리승인_협의대상_저장과_동시수정_검사_및_다음_개정_유지() throws Exception {
+        String bid = opened(INST);
+        String url = "/bidcases/" + bid + "/prep/stages/FIN_COMMITTEE/consultation";
+        MvcResult invalid = consultation(url, "OTHER", 0);
+        assertEquals(400, invalid.getResponse().getStatus());
+        MvcResult saved = consultation(url, "SUB_ALCO", 0);
+        assertEquals(text(saved), 200, saved.getResponse().getStatus());
+        assertEquals(1, act(bid, "STAGE_CONSULT", "OK", "ST_FIN_COMMITTEE"));
+        assertEquals(409, consultation(url, "LEAD_DEPT", 0).getResponse().getStatus());
+        assertEquals(200, hold(bid, "FIN_COMMITTEE", "TARGET", 1).getResponse().getStatus());
+        MvcResult detail = mockMvc.perform(get("/bidcases/" + bid + "/prep").header("X-Emp-No", MEMBER2)).andReturn();
+        assertEquals("SUB_ALCO", json(detail).path("stages").path("FIN_COMMITTEE").path("consultation_cd").asText());
+    }
+
+    private MvcResult consultation(String url, String choice, int rev) throws Exception {
+        return mockMvc.perform(put(url).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"consultation_cd\":\"" + choice + "\",\"base_rev\":" + rev + "}")
+                .header("X-Emp-No", MEMBER2).header("X-Screen-Id", "prep_detail")
+                .header("X-Button-Id", "consultation_save")).andReturn();
+    }
+
     // ── 저장·감사 ────────────────────────────────────────────────────
 
     @Test
@@ -699,7 +721,7 @@ public class PrepStageApiTest {
         assertEquals(200, matChk(bid, id, curSnap(id), 0).getResponse().getStatus());   // rev 1
         jdbc.update("UPDATE BOARD_MATERIAL SET STATUS_CD='CONFIRMED', RESULT_CD='PASSED', CONFIRMED_SNAP=1, CONFIRMED_BY=?, CONFIRMED_AT=? WHERE MATERIAL_ID=?",
                 LEAD, "2026-11-10T09:00:00+09:00", id);
-        for (String c : new String[]{"BOARD_SECRETARIAT", "BOARD_AUDIT", "BOARD_COMPLIANCE"}) { mark(bid, c, "DONE"); }
+        for (String c : new String[]{"BOARD_SECRETARIAT", "BOARD_AUDIT", "BOARD_MONITOR", "BOARD_COMPLIANCE"}) { mark(bid, c, "DONE"); }
         MvcResult ok = doneCall(bid, "BOARD", 1);
         assertEquals(text(ok), 200, ok.getResponse().getStatus());
         assertEquals("DONE", stageOf(bid, "BOARD").path("state").asText());

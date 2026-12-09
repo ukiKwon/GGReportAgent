@@ -55,6 +55,8 @@
   // 제안팀 구성·배정 — team.SOON_ID와 같아야 한다. 영업팀·영업팀장·영업부장에게만 보인다(디자이너·마스터·타 팀 숨김, 서버 열람 규칙과 같음).
   const TEAM_ID = 'soon:제안팀';
   const TEAM_ROLES = ['영업팀', '영업팀장', '영업부장'];
+  const BANK_HOLDINGS_ID = 'map:holdings';
+  nav.BANK_HOLDINGS_ID = BANK_HOLDINGS_ID;
   // 기관별 일정·행사별 일정(대표·본부장·영업부장, 2026-12-07, exechome.js) — exechome.CASES_ID·EVENTS_ID 와 같아야 한다(시험이 대조). id 는 옛 이름 그대로(글자만 바뀜).
   // 보이는 사람 = 서버 map 키 AND 역할 글자 '임원'(대표·본부장, roles.EXEC) 또는 '영업부장'(마스터 제외). 대표/본부장 직위는 프로필에 없어 역할 글자로만 가른다 — 진짜 판정은 서버(EventSchedules.execViewer)가 403 으로 한다.
   // 서버 메뉴 키를 새로 만들지 않는다(키 8개 동결). 메뉴 순서 카탈로그(menu-order-catalog.json)에도 넣지 않는다 — plan 의 fixedSubs('일정관리')가 순서 고정 소제목이다.
@@ -113,9 +115,10 @@
       soon('', '시작화면', '', '', false, HOME_ID, HOME_ROLES, 'map', true)] },
     // 메뉴 개편(사용자 12-06): 기관 입찰 현황 = 입찰 공고(대시보드·공고 자동 수집) → 기관 선정(목표/관심 기관 설정) → 보유 현황(은행별 선정). '전국 지역별'은 없앴고 '기관 사업계획'은 영업추진 준비 › 연관 업무로 옮겼다. id·key는 그대로.
     // soloSubs: 항목이 하나인 소제목도 그린다(showSubs의 '각 2개 이상' 규칙 면제).
-    { id: 'scan', title: '기관 입찰 현황', subs: ['입찰 공고', '기관 선정', '보유 현황'], soloSubs: true, items: [
+    { id: 'scan', title: '기관 입찰 현황', subs: ['입찰 공고', '기관 선정', '보유 현황'], fixedSubs: ['보유 현황'], soloSubs: true, items: [
       soon('기관 선정', '목표/관심 기관 설정', '', '', false, DASH_ID, undefined, 'map', true),   // 옛 '입찰 현황판'. id·key는 그대로
       live('보유 현황', '은행별 선정 현황', 'map'),   // 옛 '예상 공고현황'(옛 '전국 지도') — 화면·키(map)·id는 그대로, 이름·소제목만 바뀜(12-06)
+      live('보유 현황', '은행별 선정현황(진짜)', 'map', 'holdings'),
       soon('입찰 공고', '대시보드', '', '', false, NOTICE_ID, undefined, 'map', true),   // 옛 '입찰 공고 현황' — 실제 화면(dashboard.js, #notice-root), 배지 없음, 노출은 서버 map 키 전원(11-09 타팀 공유). front = 같은 소제목의 구현·준비중 항목보다 앞
       Object.assign(soon('입찰 공고', '공고 자동 수집', undefined, '', false, COLLECT_NOTICE_ID, COLLECT_NOTICE_ROLES), { allowMaster: true })] },   // 준비중 배지 — 전산팀·전산팀장·관리자(사용자 11-23)
     // 소제목 '제안 준비'·'연관 업무'는 항목이 하나씩이지만 soloSubs로 그린다(사용자 11-27). 둘 다 보여야 그려지므로 '이사회 자료 작성'만 보이는 재무·디자이너·마스터에게는 소제목 없이 항목만 나온다.
@@ -201,6 +204,7 @@
   };
   // 두 화면과 첫 진입 팝업(exechome.onLogin)의 대상 역할.
   nav.isExecViewer = function (ctx) { return nav.roleIn(EXEC_ROLES, ctx); };
+  nav.eventListLabel = function (ctx) { return nav.isExecViewer(ctx) ? '주요 일정' : '행사별 일정'; };
   nav.homeItemId = function (built, activeId, tabs, ctx) {
     const hid = nav.homeIdFor(ctx);
     if (!hid) return null;
@@ -272,7 +276,7 @@
           }
         } else if (it.withKey ? (v[it.withKey] === true && (!it.onlyTeams || nav.teamIn(it.onlyTeams, ctx)) && (!it.onlyRoles || nav.roleIn(it.onlyRoles, ctx)))
                    : it.onlyRoles ? (nav.roleIn(it.onlyRoles, ctx) || (it.allowMaster === true && !!(ctx && ctx.master))) : (sales || (it.visibleWithTasks && v.tasks === true))) {
-          const built = { label: it.label, key: null, sub: sub, id: it.id || 'soon:' + it.label,
+          const built = { label: it.id === EXEC_EVENTS_ID ? nav.eventListLabel(ctx) : it.label, key: null, sub: sub, id: it.id || 'soon:' + it.label,
                           soon: true, tag: it.tag, note: it.note };
           if (it.front) { built.front = true; bySub[sub].front.push(built); } else bySub[sub].soon.push(built);
         }
@@ -463,6 +467,7 @@
   // 그 밖의 준비중 화면('soon:…')과 빈 값은 기록하지 않는다(null).
   nav.screenName = function (id, boardId) {
     if (!id) return null;
+    if (id === BANK_HOLDINGS_ID) return 'map';
     if (boardId && id === boardId) return 'tasks:board';
     if (String(id).indexOf('soon:') === 0) return null;
     return id;

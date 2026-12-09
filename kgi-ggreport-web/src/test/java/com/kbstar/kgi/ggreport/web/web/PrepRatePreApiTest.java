@@ -55,7 +55,7 @@ public class PrepRatePreApiTest {
     private static final String DESIGNER = "7130526";
     private static final String INST = "nowon";
     private static final String OLD = "2026-11-01T01:00:00.000000+00:00";
-    private static final String[] BOARD_CELLS = {"BOARD_SECRETARIAT", "BOARD_AUDIT", "BOARD_COMPLIANCE"};
+    private static final String[] BOARD_CELLS = {"BOARD_SECRETARIAT", "BOARD_AUDIT", "BOARD_MONITOR", "BOARD_COMPLIANCE"};
 
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcTemplate jdbc;
@@ -331,7 +331,7 @@ public class PrepRatePreApiTest {
         assertTrue(open.path("sections").path("date").asBoolean());
         assertTrue(open.path("sections").path("sheet").asBoolean());
         assertFalse(open.path("done").asBoolean());
-        assertTrue(boardRow(bid).path("cells").path("RATE_PRE").path("approved_on").isNull());
+        assertTrue(boardRow(bid).path("cells").path("RATE_PRE").isMissingNode());
         MvcResult d = doneCall(bid, 2);
         assertEquals(text(d), 200, status(d));
         assertTrue(json(d).path("saved").asBoolean());
@@ -340,7 +340,7 @@ public class PrepRatePreApiTest {
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_STAGE WHERE BID_CASE_ID=? AND STEP_CD='RATE_PRE' AND REV_NO=3 AND CHANGE_CD='DONE'"
                 + " AND DONE_YN=1 AND DONE_SRC='NEXT' AND FACT_DATE=? AND RESULT_CD IS NULL", bid, today));
         assertEquals(1, act(bid, "STAGE_DONE", "OK", "ST_RATE_PRE"));
-        JsonNode cell = boardRow(bid).path("cells").path("RATE_PRE");
+        JsonNode cell = stage(bid);
         assertEquals("DONE", cell.path("state").asText());
         assertEquals(today, cell.path("approved_on").asText());
         assertEquals(0, count("SELECT COUNT(*) FROM BID_PREP_ATTACH WHERE BID_CASE_ID=? AND TASK_CD='RATE_PRE'", bid));
@@ -461,38 +461,21 @@ public class PrepRatePreApiTest {
     }
 
     @Test
-    public void T13_현황_표_칸은_계산_칸이고_키는_네_개뿐이다() throws Exception {
+    public void T13_현황표에는_금리승인_열_하나만_표시한다() throws Exception {
         String bid = opened(INST);
         JsonNode cols = board().path("columns");
-        assertEquals(28, cols.size());
-        int fin = -1, rp = -1;
+        assertEquals(30, cols.size());
+        int fin = -1;
         for (int i = 0; i < cols.size(); i++) {
             String cd = cols.get(i).path("col_cd").asText();
+            assertFalse("RATE_PRE".equals(cd));
             if ("FIN_COMMITTEE".equals(cd)) { fin = i; }
-            if ("RATE_PRE".equals(cd)) { rp = i; }
             if ("RATE_APPROVAL".equals(cd)) { assertEquals("적용 금리 확인", cols.get(i).path("label").asText()); }
         }
-        assertEquals(fin + 1, rp);
-        assertEquals("COMPUTED", cols.get(rp).path("kind").asText());
-        assertFalse(cols.get(rp).path("editable").asBoolean());
-        assertEquals("금리 승인", cols.get(rp).path("label").asText());
-        JsonNode cell = boardRow(bid).path("cells").path("RATE_PRE");
-        assertEquals(Arrays.asList("state", "hold_cd", "inferred", "approved_on"), names(cell));
-        assertEquals("OPEN", cell.path("state").asText());
-        assertTrue(cell.path("approved_on").isNull());
-        String today = Times.todayKst();
-        ready(bid);
-        assertEquals("승인일·승인안이 있어도 [다음] 전에는 열림", "OPEN", boardRow(bid).path("cells").path("RATE_PRE").path("state").asText());
-        assertEquals(200, status(doneCall(bid, 2)));
-        JsonNode done = boardRow(bid).path("cells").path("RATE_PRE");
-        assertEquals("DONE", done.path("state").asText());
-        assertEquals(today, done.path("approved_on").asText());
-        assertEquals(4, names(done).size());
-        MvcResult chk = mockMvc.perform(put("/bidcases/" + bid + "/prep/board-checks/RATE_PRE").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"mark_cd\":\"DONE\",\"base_rev\":0}").header("X-Emp-No", MEMBER2)
-                .header("X-Screen-Id", "prep_dashboard").header("X-Button-Id", "dash_check")).andReturn();
-        assertEquals(text(chk), 409, status(chk));
-        assertTrue(text(chk).contains("NOT_MANUAL"));
+        assertTrue(fin >= 0);
+        assertEquals("금리승인", cols.get(fin).path("label").asText());
+        assertEquals("BIZ_COMMITTEE", cols.get(fin + 1).path("col_cd").asText());
+        assertTrue(boardRow(bid).path("cells").path("RATE_PRE").isMissingNode());
     }
 
     // ── qa·security 보강(12-04): 일괄 경로 추정·확정 자료 경로·끝난 건·버튼 짝·오래된 승인일 ──────────────
@@ -506,21 +489,21 @@ public class PrepRatePreApiTest {
     }
 
     @Test
-    public void T14_현황_표_일괄_경로_추정_옛_판정은_추정_새_판정은_확인_필요() throws Exception {
+    public void T14_상세_기록_추정_옛_판정은_추정_새_판정은_확인_필요() throws Exception {
         String oldBid = opened(INST);
         oldCase(oldBid);
         boardNa(oldBid, OLD);
         String newBid = opened("dobong");
         oldCase(newBid);
         boardNa(newBid, Times.nowIso());
-        JsonNode o = boardRow(oldBid).path("cells").path("RATE_PRE");
+        JsonNode o = stage(oldBid);
         assertEquals("NA", o.path("state").asText());
         assertEquals("NON_TARGET", o.path("hold_cd").asText());
-        assertTrue(o.path("inferred").asBoolean());
+        assertTrue(o.path("hold_inferred").asBoolean());
         assertTrue(o.path("approved_on").isNull());
-        JsonNode n = boardRow(newBid).path("cells").path("RATE_PRE");
+        JsonNode n = stage(newBid);
         assertEquals("OPEN", n.path("state").asText());
-        assertFalse(n.path("inferred").asBoolean());
+        assertFalse(n.path("hold_inferred").asBoolean());
     }
 
     @Test
@@ -530,13 +513,11 @@ public class PrepRatePreApiTest {
         boardNa(oldBid, OLD);
         confirmedMaterial(oldBid, OLD);
         assertTrue(stage(oldBid).path("hold_inferred").asBoolean());
-        assertTrue(boardRow(oldBid).path("cells").path("RATE_PRE").path("inferred").asBoolean());
         String newBid = opened("dobong");
         oldCase(newBid);
         boardNa(newBid, OLD);
         confirmedMaterial(newBid, Times.nowIso());
         assertFalse(stage(newBid).path("hold_inferred").asBoolean());
-        assertFalse(boardRow(newBid).path("cells").path("RATE_PRE").path("inferred").asBoolean());
     }
 
     @Test
@@ -612,7 +593,7 @@ public class PrepRatePreApiTest {
         assertTrue(st.path("done").asBoolean());
         assertFalse(st.path("done_stale").asBoolean());
         assertFalse(st.path("sections").path("sheet").asBoolean());
-        JsonNode cell = boardRow(bid).path("cells").path("RATE_PRE");
+        JsonNode cell = stage(bid);
         assertEquals("DONE", cell.path("state").asText());
         assertEquals(today, cell.path("approved_on").asText());
         assertFalse("옛 완료는 [다음]이 필요 없다", json(doneCall(bid, 1)).path("saved").asBoolean());
@@ -698,8 +679,5 @@ public class PrepRatePreApiTest {
         assertEquals("UNKNOWN", st.path("hold_cd").asText());
         assertFalse(st.path("hold_inferred").asBoolean());
         assertEquals("OPEN", st.path("state").asText());
-        JsonNode cell = boardRow(bid).path("cells").path("RATE_PRE");   // 일괄 경로도 같다
-        assertEquals("OPEN", cell.path("state").asText());
-        assertFalse(cell.path("inferred").asBoolean());
     }
 }

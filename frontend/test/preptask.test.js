@@ -77,12 +77,12 @@ function noCond(h) {
 }
 
 // ── 구간·단계 정본 ──
-test('PHASES·STEPS: 구간 3개, 18단계(담당자 지정 + 현업 단계 — 이사회와 사후 관리는 각각 한 단계, 제안서 작성 구간은 4단계 12-07), id 유일, 구간은 이어진 덩어리', function () {
+test('PHASES·STEPS: 구간 3개, 17단계(담당자 지정 + 현업 단계 — 이사회와 사후 관리는 각각 한 단계, 제안서 작성 구간은 4단계 12-07), id 유일, 구간은 이어진 덩어리', function () {
   assert.deepStrictEqual(pt.PHASES.map(function (p) { return p.label; }), ['제안 사전준비', '제안서 작성', '협약 및 사후 관리']);
-  assert.strictEqual(pt.STEPS.length, 18);
+  assert.strictEqual(pt.STEPS.length, 17);
   assert.strictEqual(pt.STEPS[0].id, 'START');
   assert.strictEqual(pt.STEPS[0].label, '담당자 지정');
-  assert.strictEqual(new Set(pt.STEPS.map(function (s) { return s.id; })).size, 18, 'id 유일');
+  assert.strictEqual(new Set(pt.STEPS.map(function (s) { return s.id; })).size, 17, 'id 유일');
   const keys = pt.PHASES.map(function (p) { return p.key; });
   let last = 0;
   pt.STEPS.forEach(function (s) {
@@ -90,7 +90,7 @@ test('PHASES·STEPS: 구간 3개, 18단계(담당자 지정 + 현업 단계 — 
     assert.ok(k >= last, s.label + ' 구간이 앞으로 돌아가지 않는다');
     last = k;
   });
-  assert.deepStrictEqual(pt.phaseIdxs('bid').map(function (i) { return pt.STEPS[i].label; }), ['담당자 지정', '입찰공고확인', '기관 정보 분석', '수익성분석', '가격결정위원회', '금리 승인', '출연금심의위원회', '이사회 개최 준비 및 결과']);
+  assert.deepStrictEqual(pt.phaseIdxs('bid').map(function (i) { return pt.STEPS[i].label; }), ['담당자 지정', '입찰공고확인', '기관 정보 분석', '수익성분석', '금리승인', '출연금심의위원회', '이사회 개최 준비 및 결과']);
   assert.deepStrictEqual(pt.phaseIdxs('agree').map(function (i) { return pt.STEPS[i].label; }), ['결과발표', '우선협상', '협약서', '협약체결품의', '사후 관리', '협약식']);
   assert.strictEqual(pt.STEPS[pt.STEPS.length - 1].label, '협약식', '엑셀 칸 순서 그대로 협약식이 마지막');
   assert.strictEqual(pt.phaseIdxs('prep').length, 4);
@@ -98,20 +98,20 @@ test('PHASES·STEPS: 구간 3개, 18단계(담당자 지정 + 현업 단계 — 
   assert.deepStrictEqual(pt.phaseIdxs('prep').map(function (i) { return pt.STEPS[i].id; }), ['PREP_PLAN', 'PREP_WRITE', 'PREP_APPR', 'PT']);
 });
 
-test('STEPS ↔ 서버 PrepBoardColumns: 칸 코드 29개가 빠짐없이 한 번씩, 이름도 같다', function () {
+test('STEPS ↔ 서버 PrepBoardColumns: 현재 칸 코드 31개가 빠짐없이 한 번씩, 이름도 같다', function () {
   const java = fs.readFileSync(JAVA, 'utf8');
   const cols = [];
   const re = /new Col\("([A-Z0-9_]+)",\s*"([^"]+)",\s*(null|"[A-Z_]+"),/g;
   let m;
-  while ((m = re.exec(java))) cols.push({ cd: m[1], label: m[2], group: m[3] === 'null' ? '' : m[3].replace(/"/g, '') });
-  assert.strictEqual(cols.length, 29);
+  while ((m = re.exec(java))) if (m[1] !== 'RATE_PRE') cols.push({ cd: m[1], label: m[2], group: m[3] === 'null' ? '' : m[3].replace(/"/g, '') });
+  assert.strictEqual(cols.length, 31);
   const mine = {};
   pt.STEPS.forEach(function (s) {
     if (s.subs) s.subs.forEach(function (x) { mine[x.cd] = { label: x.label, group: s.cd }; });
     else if (s.cd) mine[s.cd] = { label: s.label, group: '' };
     (s.cells || []).forEach(function (x) { mine[x.cd] = { label: x.label, group: x.grp }; });   // 제안서 작성 구간 4단계(12-07)는 옛 서버 칸을 cells로 갖는다
   });
-  assert.strictEqual(Object.keys(mine).length, 29);
+  assert.strictEqual(Object.keys(mine).length, 31);
   // 순서도 서버와 같다: 제안서 제출은 재산상이익 바로 뒤·PT 앞
   const order = pt.STEPS.reduce(function (a, s) { return a.concat(s.subs ? s.subs.map(function (x) { return x.cd; }) : s.cd ? [s.cd] : [], (s.cells || []).map(function (x) { return x.cd; })); }, []);
   assert.ok(order.indexOf('PROPOSAL_SUBMIT') === order.indexOf('SUBMIT_PROPERTY') + 1 && order[order.indexOf('PROPOSAL_SUBMIT') + 1] === 'PT');
@@ -175,9 +175,9 @@ test('STEPS.tasks: 준비 과제 T1~T6가 단계에 한 번씩 걸린다', funct
 });
 
 test('colLabel: 칸 이름, 묶음 칸은 \'묶음 › 칸\'', function () {
-  assert.strictEqual(pt.colLabel('FIN_COMMITTEE'), '가격결정위원회');
-  assert.strictEqual(pt.colLabel('CONTRACT_AUDIT'), '협약체결품의 › 감사·감시');
-  assert.strictEqual(pt.colLabel('BOARD_AUDIT'), '이사회 › 감사·감시');
+  assert.strictEqual(pt.colLabel('FIN_COMMITTEE'), '금리승인');
+  assert.strictEqual(pt.colLabel('CONTRACT_AUDIT'), '협약체결품의 › 일상감사');
+  assert.strictEqual(pt.colLabel('BOARD_AUDIT'), '이사회 › 일상감사');
   assert.strictEqual(pt.colLabel('ATM'), '사후 관리 › ATM');
   assert.strictEqual(pt.colLabel('NOPE'), 'NOPE');
 });
@@ -199,7 +199,7 @@ test('stepState: 과제 단계는 과제 상태, 손 칸은 표의 값, 묶음�
   assert.strictEqual(st('PROFIT').closed, false);
   assert.deepStrictEqual(st('FIN_COMMITTEE'), { glyph: 'prog', text: '진행', cnt: '', closed: false });
   assert.deepStrictEqual(st('BIZ_COMMITTEE'), { glyph: '', text: '시작 전', cnt: '', closed: false });
-  assert.deepStrictEqual(st('BOARD_DOC'), { glyph: 'prog', text: '완료 1/4', cnt: '완료 1/4', closed: false });
+  assert.deepStrictEqual(st('BOARD_DOC'), { glyph: 'prog', text: '완료 1/5', cnt: '완료 1/5', closed: false });
   assert.strictEqual(st('NOTICE_CHECK').text, '공고 확인, 확인 완료');
   // 과제가 아직 없으면(담당자 지정 전) 자동 칸은 표의 값
   assert.strictEqual(pt.stepState(pt.STEPS[idxOf('INST_ANALYSIS')], view('CONFIRMED'), row(), MARKS).glyph, 'done');
@@ -208,23 +208,23 @@ test('stepState: 과제 단계는 과제 상태, 손 칸은 표의 값, 묶음�
   assert.deepStrictEqual(st('PREP_APPR'), { glyph: '', text: '할 일', cnt: '', closed: false });
 });
 
-test('stepState 이사회 한 단계: 자료 과제(T5) + 부서별 3칸, 분모는 늘 4, 발표 대본(T6)은 세지 않는다', function () {
+test('stepState 이사회 한 단계: 자료 과제(T5) + 부서별 4칸, 분모는 늘 5, 발표 대본(T6)은 세지 않는다', function () {
   const s = pt.STEPS[idxOf('BOARD_DOC')];
   const tasks = function (t5, t6) { return TASKS.map(function (t) { return t.task_cd === 'T5' ? Object.assign({}, t, { state: t5 }) : t.task_cd === 'T6' ? Object.assign({}, t, { state: t6 || 'TODO' }) : t; }); };
-  const cells = function (a, b, c) { return row({ cells: { BOARD_SECRETARIAT: { mark_cd: a }, BOARD_AUDIT: { mark_cd: b }, BOARD_COMPLIANCE: { mark_cd: c } } }); };
+  const cells = function (a, b, c, d) { return row({ cells: { BOARD_SECRETARIAT: { mark_cd: a }, BOARD_AUDIT: { mark_cd: b }, BOARD_MONITOR: { mark_cd: d || c }, BOARD_COMPLIANCE: { mark_cd: c } } }); };
   const st = function (t5, r, t6) { return pt.stepState(s, view('IN_PROGRESS', { tasks: tasks(t5, t6) }), r, MARKS); };
   const shape = function (x) { return [x.glyph, x.cnt, x.closed]; };
-  assert.deepStrictEqual(shape(st('TODO', cells('NONE', 'NONE', 'NONE'))), ['', '완료 0/4', false]);
-  assert.deepStrictEqual(shape(st('TODO', cells('NONE', 'NONE', 'NONE'), 'DONE')), ['', '완료 0/4', false], 'T6은 세지 않는다');
-  assert.deepStrictEqual(shape(st('DONE', cells('NONE', 'NONE', 'NONE'))), ['prog', '완료 1/4', false], '자료만 확정');
-  assert.deepStrictEqual(shape(st('TODO', cells('DONE', 'DONE', 'DONE'))), ['prog', '완료 3/4', false], '부서별 칸만');
-  assert.deepStrictEqual(shape(st('TODO', cells('NA', 'NONE', 'NONE'))), ['prog', '완료 0/4', false], '칸을 하나라도 골랐으면 진행');
-  assert.deepStrictEqual(shape(st('DONE', cells('DONE', 'NA', 'DONE'))), ['done', '완료 3/4', true]);
-  assert.deepStrictEqual(shape(st('DONE', cells('DONE', 'DONE', 'DONE'))), ['done', '완료 4/4', true]);
-  assert.deepStrictEqual(shape(st('NOT_APPLICABLE', cells('NA', 'NA', 'NA'))), ['na', '완료 0/4', true]);
-  assert.deepStrictEqual(shape(st('NOT_APPLICABLE', cells('DONE', 'NA', 'NA'))), ['done', '완료 1/4', true]);
-  // 과제가 아직 없으면(담당자 지정 전) T5는 0, 분모는 4 그대로
-  assert.deepStrictEqual(shape(pt.stepState(s, view('CONFIRMED'), cells('DONE', 'DONE', 'DONE'), MARKS)), ['prog', '완료 3/4', false]);
+  assert.deepStrictEqual(shape(st('TODO', cells('NONE', 'NONE', 'NONE'))), ['', '완료 0/5', false]);
+  assert.deepStrictEqual(shape(st('TODO', cells('NONE', 'NONE', 'NONE'), 'DONE')), ['', '완료 0/5', false], 'T6은 세지 않는다');
+  assert.deepStrictEqual(shape(st('DONE', cells('NONE', 'NONE', 'NONE'))), ['prog', '완료 1/5', false], '자료만 확정');
+  assert.deepStrictEqual(shape(st('TODO', cells('DONE', 'DONE', 'DONE'))), ['prog', '완료 4/5', false], '부서별 칸만');
+  assert.deepStrictEqual(shape(st('TODO', cells('NA', 'NONE', 'NONE'))), ['prog', '완료 0/5', false], '칸을 하나라도 골랐으면 진행');
+  assert.deepStrictEqual(shape(st('DONE', cells('DONE', 'NA', 'DONE'))), ['done', '완료 4/5', true]);
+  assert.deepStrictEqual(shape(st('DONE', cells('DONE', 'DONE', 'DONE'))), ['done', '완료 5/5', true]);
+  assert.deepStrictEqual(shape(st('NOT_APPLICABLE', cells('NA', 'NA', 'NA'))), ['na', '완료 0/5', true]);
+  assert.deepStrictEqual(shape(st('NOT_APPLICABLE', cells('DONE', 'NA', 'NA'))), ['done', '완료 1/5', true]);
+  // 과제가 아직 없으면(담당자 지정 전) T5는 0, 분모는 5 그대로
+  assert.deepStrictEqual(shape(pt.stepState(s, view('CONFIRMED'), cells('DONE', 'DONE', 'DONE'), MARKS)), ['prog', '완료 4/5', false]);
 });
 
 test('사후 관리 한 단계: ATM·KB카드·전산구축·VIP 지정·금리승인 5칸, 완료 n/5', function () {
@@ -263,7 +263,7 @@ test('phaseModel·phaseEntryIdx: 구간 숫자와 구간 단추가 데려갈 단
   const v = view('IN_PROGRESS');
   const pm = pt.phaseModel(v, row(), MARKS, idxOf('FIN_COMMITTEE'));
   assert.deepStrictEqual(pm.map(function (p) { return [p.key, p.no, p.done, p.total, p.current]; }),
-    [['bid', 1, 2, 8, true], ['prep', 2, 0, 4, false], ['agree', 3, 0, 6, false]]);   // bid 8단계, 끝난 것 = 담당자 지정·입찰공고확인
+    [['bid', 1, 2, 7, true], ['prep', 2, 0, 4, false], ['agree', 3, 0, 6, false]]);   // bid 7단계, 끝난 것 = 담당자 지정·입찰공고확인
   assert.strictEqual(pt.STEPS[pt.phaseEntryIdx('agree', v, row(), MARKS)].id, 'RESULT');
   assert.strictEqual(pt.STEPS[pt.phaseEntryIdx('bid', v, row(), MARKS)].id, 'INST_ANALYSIS');
   assert.strictEqual(pt.STEPS[pt.phaseEntryIdx('prep', v, row(), MARKS)].id, 'PREP_PLAN');
@@ -285,7 +285,7 @@ test('stepsModel·stepsHtml: 지금 구간의 단계만, 번호는 그 주제 �
   const h = pt.stepsHtml(m);
   assert.strictEqual((h.match(/tabindex="0"/g) || []).length, 1);
   assert.strictEqual((h.match(/aria-current="step"/g) || []).length, 1);
-  assert.ok(/data-i="14" tabindex="0" aria-current="step"/.test(h));
+  assert.ok(h.includes('data-i="' + idxOf('AGREE_LEGAL') + '" tabindex="0" aria-current="step"'));
   const first = pt.stepsHtml(pt.stepsModel(v, row(), MARKS, 0));
   assert.ok(/class="ts-step is-ro" data-i="1"/.test(first), '입찰공고확인은 읽기만');
   const withSr = pt.stepsHtml(m.map(function (x) { return Object.assign({}, x, { sr: '확인 필요' }); }));
@@ -304,7 +304,7 @@ test('stepKey: 같은 구간 안에서만 움직인다', function () {
 });
 
 test('liveText: 기관, 구간 n단계 이름, 상태', function () {
-  assert.strictEqual(pt.liveText(view('IN_PROGRESS'), row(), MARKS, idxOf('FIN_COMMITTEE')), '청주시, 제안 사전준비 5단계 가격결정위원회, 진행');
+  assert.strictEqual(pt.liveText(view('IN_PROGRESS'), row(), MARKS, idxOf('FIN_COMMITTEE')), '청주시, 제안 사전준비 5단계 금리승인, 진행');
   // 안 A: 두 번째 이후 주제는 그 주제 안 순번으로 낭독한다
   assert.ok(pt.liveText(view('IN_PROGRESS'), row(), MARKS, idxOf('AGREE_LEGAL')).indexOf('협약 및 사후 관리 3단계 협약서') > 0);
   assert.ok(pt.liveText(view('IN_PROGRESS'), row(), MARKS, idxOf('PREP_WRITE')).indexOf('제안서 작성 2단계 제안서 및 제출서류 작성') > 0);
@@ -312,8 +312,8 @@ test('liveText: 기관, 구간 n단계 이름, 상태', function () {
 
 test('안 A 단계 번호: stepNo·phaseSize·stepRef, 위치 줄, 세 주제의 첫 단계가 모두 1이어도 목록·구간 탭이 구분된다', function () {
   assert.deepStrictEqual(['START', 'PREP_PLAN', 'RESULT'].map(function (id) { return pt.stepNo(idxOf(id)); }), [1, 1, 1]);
-  assert.deepStrictEqual(['bid', 'prep', 'agree'].map(pt.phaseSize), [8, 4, 6]);
-  assert.strictEqual(pt.stepNo(idxOf('BOARD_DOC')), 8);
+  assert.deepStrictEqual(['bid', 'prep', 'agree'].map(pt.phaseSize), [7, 4, 6]);
+  assert.strictEqual(pt.stepNo(idxOf('BOARD_DOC')), 7);
   assert.strictEqual(pt.stepNo(idxOf('CEREMONY')), 6);
   assert.strictEqual(pt.stepRef('PROFIT'), '제안 사전준비 4단계');
   assert.strictEqual(pt.stepRef('PT'), '제안서 작성 4단계');
@@ -321,7 +321,7 @@ test('안 A 단계 번호: stepNo·phaseSize·stepRef, 위치 줄, 세 주제의
   assert.strictEqual(pt.stepRef('PROPOSAL_SUBMIT'), '제안서 작성 3단계');
   assert.strictEqual(pt.stepRef('NOPE'), '');
   // 위치 줄: '주제 · 주제 안 순번 / 그 주제 단계 수'
-  assert.ok(pt.bodyHtml(model(view('IN_PROGRESS'), idxOf('BOARD_DOC'), {})).indexOf('<div class="ts-pos">제안 사전준비 · 8 / 8</div>') >= 0);
+  assert.ok(pt.bodyHtml(model(view('IN_PROGRESS'), idxOf('BOARD_DOC'), {})).indexOf('<div class="ts-pos">제안 사전준비 · 7 / 7</div>') >= 0);
   assert.ok(pt.bodyHtml(model(view('IN_PROGRESS'), idxOf('PREP_PLAN'), {})).indexOf('<div class="ts-pos">제안서 작성 · 1 / 4</div>') >= 0);
   assert.ok(pt.bodyHtml(model(view('IN_PROGRESS'), idxOf('CEREMONY'), {})).indexOf('<div class="ts-pos">협약 및 사후 관리 · 6 / 6</div>') >= 0);
   // 목록은 지금 주제만, 구간 탭 번호는 주제 번호 1·2·3
@@ -329,14 +329,13 @@ test('안 A 단계 번호: stepNo·phaseSize·stepRef, 위치 줄, 세 주제의
   assert.deepStrictEqual(firstNo, [1, 1, 1]);
   const pm = pt.phaseModel(view('IN_PROGRESS'), row(), MARKS, idxOf('RESULT'));
   assert.deepStrictEqual(pm.map(function (p) { return [p.no, p.current]; }), [[1, false], [2, false], [3, true]]);
-  // STEPS 개수: 145 금리 승인 RATE_PRE 추가로 20, 12-07 제안서 작성 구간 6→4단계로 18
-  assert.strictEqual(pt.STEPS.length, 18);
+  assert.strictEqual(pt.STEPS.length, 17);
 });
 
 test('안 A 안내 문장: 번호는 주제 이름 + 주제 안 순번(stepRef)', function () {
   assert.ok(pt.T.boardNone.indexOf('제안 사전준비 4단계에서 수익성 분석표(xlsx)') > 0);
-  assert.ok(pt.T.profitHint.indexOf('제안 사전준비 8단계 \'이사회 개최 준비 및 결과\'에서 합니다') > 0);
-  assert.ok(pt.T.draftFail.indexOf('제안 사전준비 8단계에서 이사회 자료 작성을') > 0);
+  assert.ok(pt.T.profitHint.indexOf('제안 사전준비 7단계 \'이사회 개최 준비 및 결과\'에서 합니다') > 0);
+  assert.ok(pt.T.draftFail.indexOf('제안 사전준비 7단계에서 이사회 자료 작성을') > 0);
   assert.ok(pt.T.scNoFile.indexOf('제안 사전준비 2단계 \'입찰공고확인\'') > 0);
 });
 
@@ -391,9 +390,10 @@ test('bodyHtml 손 칸: 체크할 수 없으면 단추 없이 값과 이유만, 
 
 test('bodyHtml 묶음: 하위 칸마다 한 줄씩 상태 단추', function () {
   const h = pt.bodyHtml(model(view('IN_PROGRESS'), idxOf('CONTRACT_APPR')));
-  assert.strictEqual((h.match(/<li data-col="CONTRACT_/g) || []).length, 4);
-  assert.strictEqual((h.match(/data-act="mark"/g) || []).length, 16);
-  assert.ok(/aria-label="협약체결품의 › 영업점안내 상태"/.test(h));
+  assert.deepStrictEqual(Array.from(h.matchAll(/<li data-col="(CONTRACT_[A-Z]+)"/g), function (m) { return m[1]; }),
+    ['CONTRACT_AUDIT', 'CONTRACT_MONITOR', 'CONTRACT_STRATEGY', 'CONTRACT_PROPERTY', 'CONTRACT_LEGAL', 'CONTRACT_BRANCH']);
+  assert.strictEqual((h.match(/data-act="mark"/g) || []).length, 24);
+  assert.ok(/aria-label="협약체결품의 › 영업점 안내 상태"/.test(h));
   assert.ok(/협약 및 사후 관리 · 4 \/ 6/.test(h));
 });
 
@@ -873,14 +873,14 @@ test('CSS: 구간 줄·상태 단추 규칙이 있고, 없앤 경로 2 규칙은
 
 test('제안서 작성 구간: 제안 사전준비 구간에 안 끝난 단계를 찾는 openBefore는 남아 있지만, 새 4단계 본문에는 그 안내를 그리지 않는다(12-07)', function () {
   const v = view('IN_PROGRESS', { viewer: { is_assignee: true, can_request_plan_approval: true } });
-  assert.deepStrictEqual(pt.openBefore(v, row(), MARKS), ['기관 정보 분석', '수익성분석', '가격결정위원회', '금리 승인', '출연금심의위원회', '이사회 개최 준비 및 결과']);
+  assert.deepStrictEqual(pt.openBefore(v, row(), MARKS), ['기관 정보 분석', '수익성분석', '금리승인', '출연금심의위원회', '이사회 개최 준비 및 결과']);
   const h = pt.bodyHtml(model(v, idxOf('PREP_PLAN')));
   assert.ok(h.indexOf('아직 안 끝난 단계') < 0 && h.indexOf('class="pp-next"') < 0);
   assert.ok(/data-act="plan-ask"/.test(h) && !/data-act="plan-ask"[^>]*disabled/.test(h), '단추는 그대로 켜져 있다');
   assert.deepStrictEqual(pt.openBefore(v, null, MARKS), [], '표의 줄이 없으면 알리지 않는다');
   const done = TASKS.map(function (t) { return Object.assign({}, t, { state: 'DONE' }); });
   const cells = { NOTICE_CHECK: { mark_cd: 'DONE', rev_no: 1 } };
-  ['FIN_COMMITTEE', 'RATE_PRE', 'BIZ_COMMITTEE', 'BOARD_SECRETARIAT', 'BOARD_AUDIT', 'BOARD_COMPLIANCE'].forEach(function (c) { cells[c] = { mark_cd: c === 'BOARD_AUDIT' ? 'NA' : 'DONE' }; });
+  ['FIN_COMMITTEE', 'BIZ_COMMITTEE', 'BOARD_SECRETARIAT', 'BOARD_AUDIT', 'BOARD_MONITOR', 'BOARD_COMPLIANCE'].forEach(function (c) { cells[c] = { mark_cd: c === 'BOARD_AUDIT' ? 'NA' : 'DONE' }; });
   assert.deepStrictEqual(pt.openBefore(view('IN_PROGRESS', { tasks: done }), row({ cells: cells }), MARKS), []);
   assert.ok(pt.bodyHtml(model(view('CANCELLED'), idxOf('PREP_PLAN'))).indexOf('아직 안 끝난 단계') < 0);
 });
@@ -888,11 +888,11 @@ test('제안서 작성 구간: 제안 사전준비 구간에 안 끝난 단계�
 // ── 11-25 추가: [다음] 확인 팝업·입찰공고확인 본문·담당자 지정 ──
 test('[다음]: 채운 강조 단추, 확인 팝업 문구는 다음 단계 이름을 담는다', function () {
   const h = pt.bodyHtml(model(view('IN_PROGRESS'), idxOf('FIN_COMMITTEE')));
-  assert.ok(/<button type="button" class="ts-go" data-act="ts-next">다음: 금리 승인</.test(h));
+  assert.ok(/<button type="button" class="ts-go" data-act="ts-next">다음: 출연금심의위원회</.test(h));
   const a = pt.nextAskHtml(idxOf('FIN_COMMITTEE'));
   assert.ok(/role="dialog" aria-modal="true"/.test(a));
   // 사실대로: 넘어가는 것만으로는 지금 단계가 완료로 표시되지 않는다(F7). '저장'했다고 말하지 않는다.
-  assert.ok(a.indexOf('&#39;금리 승인&#39; 단계로 넘어갑니다. 넘어가는 것만으로는 지금 단계가 완료로 표시되지 않습니다.') > 0 && a.indexOf('저장') < 0);
+  assert.ok(a.indexOf('&#39;출연금심의위원회&#39; 단계로 넘어갑니다. 넘어가는 것만으로는 지금 단계가 완료로 표시되지 않습니다.') > 0 && a.indexOf('저장') < 0);
   assert.ok(/id="pp-nx-no">닫기</.test(a) && /id="pp-nx-ok" class="ts-go">넘어가기</.test(a));
   // 지금 단계가 이미 닫혔으면 첫 문장만
   const closedRow = row({ cells: { FIN_COMMITTEE: { mark_cd: 'DONE' } } });
@@ -926,8 +926,8 @@ test('noticeGaps·noticeOk: 누락·미확인 항목과 단계 완료 판정', f
   assert.strictEqual(pt.stepState(s, v, gap, MARKS).text, '공고 확인, 확인 필요');
   assert.deepStrictEqual(pt.stepState(s, v, todo, MARKS), { glyph: '', text: '공고 확인, 확인 전', cnt: '', closed: false });
   // 표의 줄이 있으면 구간 숫자에 들어가고, 확인 전이면 '지금 할 단계'가 된다
-  assert.strictEqual(pt.phaseModel(v, ok, MARKS, 0)[0].total, 8);
-  assert.strictEqual(pt.phaseModel(v, null, MARKS, 0)[0].total, 7, '줄을 못 받았으면 세지 않는다');
+  assert.strictEqual(pt.phaseModel(v, ok, MARKS, 0)[0].total, 7);
+  assert.strictEqual(pt.phaseModel(v, null, MARKS, 0)[0].total, 6, '줄을 못 받았으면 세지 않는다');
   assert.strictEqual(pt.STEPS[pt.defaultIdx(v, todo, MARKS)].id, 'NOTICE_CHECK');
   // [다음]에서 확인을 적을 때: 누락 없음 + 담당 + 아직 확인 전
   assert.strictEqual(pt.noticeConfirmDue(1, v, todo, 'none', { state: 'ok', gaps: [] }), true);
@@ -1087,7 +1087,7 @@ test('4·7단계 배선: 올린 뒤 자동 초안(자료 만들기 → 엑셀 �
   assert.ok(BOARD_SRC.indexOf('board.openMaterial = function (id) {') > 0 && BOARD_SRC.indexOf('root.app.openNavItem(root.nav.BOARD_ID)') > 0);
   assert.ok(MAT_SRC.indexOf('if (env.write && env.write.dirty && env.write.dirty() > 0) return false;') > 0, '저장 안 한 값이 있으면 열지 않는다');
   ['draftSaved', 'draftSame', 'draftLocked', 'draftFail'].forEach(function (k) { assert.ok(pt.T[k], k); });
-  assert.strictEqual(pt.T.draftSaved(4), '이사회 자료 초안을 버전 4(으)로 저장했습니다. 제안 사전준비 8단계에서 표별로 확인하세요.');
+  assert.strictEqual(pt.T.draftSaved(4), '이사회 자료 초안을 버전 4(으)로 저장했습니다. 제안 사전준비 7단계에서 표별로 확인하세요.');
 });
 
 // ── 11-25 추가(2): 입찰 자료확인 구간 보강 ──
@@ -1346,13 +1346,13 @@ test('대본 배선: 단추 → 창(dlg.open·body 직계) → POST board-script
 test('7단계 확정 후: 일정·결과의 결과 칸·결과 문서 보관·부서별 확인', function () {
   const base = { state: 'ok', id: 12, confirmed: true, html: '', resultCd: 'SCHEDULED', meeting: '2026-12-03', canResult: true };
   const h = pt.bodyHtml(model(SB({ sections: { date: true, mat_check: true, result: true, cells: false } }), idxOf('BOARD_DOC'), { board: base, resFiles: '<div class="pp-files" data-kind="BOARD_RES"></div>' }));
-  const at = ['id="ts-acc-h-result"', 'id="ts-marks-h"'].map(function (x) { return h.indexOf(x); });   // 부서별 확인은 5 개최 결과 확인 안의 소구획(12-07 오후) — 구획 머리 뒤, 같은 구획 본문 안
+  const at = ['id="ts-acc-b-doc"', 'id="ts-marks-h"'].map(function (x) { return h.indexOf(x); });
   assert.ok(at[0] > 0 && at[0] < at[1]);
-  assert.ok(h.indexOf('id="ts-acc-h-marks"') < 0 && at[1] > h.indexOf('id="ts-acc-b-result"') && at[1] < h.indexOf('</section>', h.indexOf('id="ts-acc-b-result"')), '별도 구획 6 없이 구획 5 본문 안');
+  assert.ok(h.indexOf('id="ts-acc-h-marks"') < 0 && at[1] < h.indexOf('</section>', at[0]), '구획 2 본문 안');
   assert.ok(/<select id="ts-res-cd">/.test(h) && /<option value="SCHEDULED" selected>의결 예정</.test(h) && /<option value="PASSED">가결</.test(h) && /<option value="REJECTED">부결</.test(h));
   assert.ok(/<input type="date" id="ts-res-date" value="2026-12-03">/.test(h) && /data-act="board-result">결과 등록</.test(h) && h.indexOf('<label for="ts-res-date">실제 개최일</label>') > 0);
-  assert.strictEqual((h.match(/<li data-col="BOARD_/g) || []).length, 3, '표의 체크 칸 3개는 그대로');
-  assert.ok(/aria-label="이사회 › 사무국 상태"/.test(h));
+  assert.strictEqual((h.match(/<li data-col="BOARD_/g) || []).length, 4, '부서별 체크 칸 네 개');
+  assert.ok(/aria-label="이사회 › 이사회 사무국 상태"/.test(h));
   assert.ok(h.indexOf('data-kind="BOARD_RES"') > 0);
   // 등록된 결과가 없으면 '의결 예정'이 기본(가결이 아니다) — 안건 번호 칸도 잠긴다
   ['', '2026-12-03'].forEach(function (md) {
@@ -1634,15 +1634,15 @@ test('F7 완료 조건 줄: 단계 모두 제목 바로 아래, 완료 전·완�
   const profitDone = pt.condHtml(pt.STEPS[idxOf('PROFIT')], view('IN_PROGRESS', { tasks: TASKS.map(function (t) { return t.task_cd === 'T3' ? Object.assign({}, t, { state: 'DONE' }) : t; }) }), row(), MARKS);
   assert.ok(profitDone.indexOf('<b>완료로 표시됨</b>') > 0 && /<svg class="pb-g done"/.test(profitDone), '자동 판정 단계: 완료로 표시됨');
   const t5na = view('IN_PROGRESS', { tasks: TASKS.map(function (t) { return t.task_cd === 'T5' ? Object.assign({}, t, { state: 'NOT_APPLICABLE' }) : t; }) });
-  const boardNa = pt.condHtml(pt.STEPS[idxOf('BOARD_DOC')], t5na, row({ cells: { BOARD_SECRETARIAT: { mark_cd: 'NA' }, BOARD_AUDIT: { mark_cd: 'NA' }, BOARD_COMPLIANCE: { mark_cd: 'NA' } } }), MARKS);
-  assert.ok(boardNa.indexOf('<b>비대상으로 표시됨</b>') > 0 && /<svg class="pb-g na"/.test(boardNa), '이사회: 자료·3칸 모두 대상 아님 → 대상 아님으로 표시됨');
+  const boardNa = pt.condHtml(pt.STEPS[idxOf('BOARD_DOC')], t5na, row({ cells: { BOARD_SECRETARIAT: { mark_cd: 'NA' }, BOARD_AUDIT: { mark_cd: 'NA' }, BOARD_MONITOR: { mark_cd: 'NA' }, BOARD_COMPLIANCE: { mark_cd: 'NA' } } }), MARKS);
+  assert.ok(boardNa.indexOf('<b>비대상으로 표시됨</b>') > 0 && /<svg class="pb-g na"/.test(boardNa), '이사회: 자료·4칸 모두 대상 아님 → 대상 아님으로 표시됨');
   assert.strictEqual(pt.condHtml(pt.STEPS[idxOf('BOARD_DOC')], v, row({ cells: {} }), MARKS).indexOf('<b>완료 조건</b>') > 0, true, '이사회: 칸이 비면 완료 전');
   assert.strictEqual(txt('NOTICE_CHECK'), '공고 자료에 빠진 것이 없을 때 담당 영업이 [다음]을 누르면 \'확인 완료\'로 표시됩니다. 누가·언제 확인했는지 남습니다.');
   assert.strictEqual(txt('INST_ANALYSIS'), '아래 두 준비 과제에서 모두 [완료로 표시]를 누르면 이 단계도 완료로 표시됩니다.');
   assert.strictEqual(txt('PROFIT'), '수익성 분석표를 올린 뒤 [확정본으로 지정]을 누르면 완료로 표시됩니다. 올리기만 해서는 완료되지 않습니다.');
   assert.strictEqual(txt('BOARD_DOC'), pt.T.cond.stageBoard);
   // 제안서 작성 구간의 옛 3개 문안(PROPOSAL·SUBMIT_DOCS·SUBMIT_APPR)은 새 4단계가 체크 목록을 쓰므로 단계 id가 없어 시험하지 않는다(12-07)
-  assert.ok(txt('CONTRACT_APPR').indexOf('아래 4칸을') > 0, '칸 수는 subs 개수');
+  assert.ok(txt('CONTRACT_APPR').indexOf('아래 6칸을') > 0, '협약체결품의 여섯 항목');
   assert.strictEqual(txt('RESULT'), '담당 영업이 아래에서 \'선정\'이나 \'탈락\'을 고르면 완료로 표시됩니다(해당 없으면 \'비대상\'). 고르는 즉시 저장되고 제안 준비 현황 표에도 보입니다.');
   ['PRIORITY_NEGO', 'AGREE_LEGAL', 'CEREMONY'].forEach(function (id) {
     assert.strictEqual(txt(id), T.manual, id);
@@ -1679,7 +1679,7 @@ test('F8 결과 문서 밑 개최일 줄: 결과 뒤 개최일·결과 전 일�
   // 본문: 이사회 구획 5 안에서 결과 문서 뒤, 개최일 줄
   const h = pt.bodyHtml(model(SB({ sections: { date: true, mat_check: true, result: true, cells: false } }), idxOf('BOARD_DOC'), { board: base, resFiles: '<div class="pp-files" data-kind="BOARD_RES"></div>' }));
   const files = h.indexOf('data-kind="BOARD_RES"'), date = h.indexOf('<dt>개최일</dt><dd><span class="m">2026-12-03</span></dd>'), marks = h.indexOf('id="ts-marks-h"');   // 구획 5 안 부서별 확인 소제목(12-07 오후)
-  assert.ok(files > 0 && date > files && marks > date, '결과 문서 → 개최일 → 부서별 확인');
+  assert.ok(marks > 0 && files > marks && date > files, '구획 2의 부서별 확인 뒤에 결과 문서와 개최일');
   assert.ok(h.indexOf('<div><dt>안건 번호</dt><dd>등록 전</dd></div>') > date, '결과 뒤 번호 없음 = 등록 전');
   const hv = pt.bodyHtml(model(SB({ sections: { date: true, mat_check: true, result: true, cells: false } }), idxOf('BOARD_DOC'), { board: Object.assign({}, base, { agendaNo: '제2026-12호' }), resFiles: '' }));
   assert.ok(hv.indexOf('<div><dt>안건 번호</dt><dd><span class="m">제2026-12호</span></dd></div>') > 0);

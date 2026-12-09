@@ -27,6 +27,7 @@ public interface ExtCheckMapper {
      * 묶음 질의 한 번(기관마다 부르지 않는다). 행 수를 자르지 않는 ROW_NUMBER 한 문장이라 방언 분기가 없다.
      */
     List<ExtCheck> selectLatestNoticeDeadlines();
+    ExtCheck selectLatestNoticeDeadlineOf(@Param("institutionId") String institutionId);
     List<ExtCheckFile> selectFilesByKeys(@Param("keys") List<String> keys);
     ExtCheckFile selectFile(@Param("checkKey") String checkKey, @Param("fileSeq") int fileSeq);
 }

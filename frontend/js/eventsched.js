@@ -650,7 +650,13 @@
     host.addEventListener('change', onChange, opt);
     host.addEventListener('dblclick', onDbl, opt);
     host.addEventListener('keydown', onKey, opt);
-    const h = $('evs-title'); if (h && h.focus) h.focus();
+    const h = $('evs-title');
+    if (h) {
+      if (root.nav && root.nav.eventListLabel && root.app && root.app.navContext) {
+        h.textContent = root.nav.eventListLabel(root.app.navContext());
+      }
+      h.focus();
+    }
     load(es.BTN.tab);
   };
   es.unmount = function () {

@@ -102,13 +102,23 @@
     ) WHERE ROWNUM &lt;= #{limit}
   </select>
 
+  <sql id="noticeDeadlineFilter">SOURCE_KIND = 'notice' AND STATUS_CD = 'found' AND DEADLINE_AT IS NOT NULL</sql>
+  <sql id="noticeDeadlineOrder">CHECKED_AT DESC, IMPORTED_AT DESC, CHECK_KEY</sql>
   <!-- 대시보드 입찰 예정일(NEXT 102 ⑤): 기관마다 공고 마감일이 있는 최신 found 1건. 마감이 지났어도 그대로 돌려준다(형식 검사는 서버). -->
   <select id="selectLatestNoticeDeadlines" resultMap="check" flushCache="true">
     SELECT CHECK_KEY, INSTITUTION_ID, DEADLINE_AT FROM (
       SELECT CHECK_KEY, INSTITUTION_ID, DEADLINE_AT,
-             ROW_NUMBER() OVER (PARTITION BY INSTITUTION_ID ORDER BY CHECKED_AT DESC, IMPORTED_AT DESC, CHECK_KEY) AS RN
+             ROW_NUMBER() OVER (PARTITION BY INSTITUTION_ID ORDER BY <include refid="noticeDeadlineOrder"/>) AS RN
         FROM EXT_CHECK
-       WHERE SOURCE_KIND = 'notice' AND STATUS_CD = 'found' AND DEADLINE_AT IS NOT NULL
+       WHERE <include refid="noticeDeadlineFilter"/>
+    ) T WHERE RN = 1
+  </select>
+  <select id="selectLatestNoticeDeadlineOf" resultMap="check" flushCache="true">
+    SELECT CHECK_KEY, INSTITUTION_ID, DEADLINE_AT FROM (
+      SELECT CHECK_KEY, INSTITUTION_ID, DEADLINE_AT,
+             ROW_NUMBER() OVER (ORDER BY <include refid="noticeDeadlineOrder"/>) AS RN
+        FROM EXT_CHECK
+       WHERE INSTITUTION_ID = #{institutionId} AND <include refid="noticeDeadlineFilter"/>
     ) T WHERE RN = 1
   </select>
 

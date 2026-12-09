@@ -132,6 +132,14 @@ public class PrepStageController {
         });
     }
 
+    @PutMapping("/bidcases/{bidCaseId}/prep/stages/{stepCd}/consultation")
+    public ResponseEntity<Map<String, Object>> consultation(@PathVariable String bidCaseId, @PathVariable String stepCd,
+            @RequestBody(required = false) final PrepStageIn body, HttpServletRequest req) {
+        return section(req, bidCaseId, stepCd, PrepStageService.ACT_CONSULTATION,
+                PrepUiIds.forStageButton(req, "consultation_save"),
+                (me, actor, ui) -> stages.saveConsultation(me, actor, ui, bidCaseId, stepCd, body));
+    }
+
     // ---- 사용자 12-05 — 위원회 구획 2 승인안(091). section() 그대로: 로그인 → UI 헤더 400(관문 앞) → 서비스. 접근 이력·감사에 본문 값을 싣지 않는다. ----
 
     /** 새 승인안(첫 [저장]). 버튼 sheet_save. 감사 SHEET_ADD. */

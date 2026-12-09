@@ -147,12 +147,12 @@ public class PrepBoardApiTest {
     // ── 목록 ─────────────────────────────────────────────────────────
 
     @Test
-    public void D1_목록은_엑셀_27칸에_제안서_제출을_더한_28칸과_아이콘_4값을_주고_행에_가결_부결_키가_없다() throws Exception {
+    public void D1_목록은_현황표_30칸과_아이콘_4값을_주고_행에_가결_부결_키가_없다() throws Exception {
         String bid = opened(INST);
         MvcResult r = list(MEMBER, "scope=team", "open");
         assertEquals(200, r.getResponse().getStatus());
         JsonNode b = json(r);
-        assertEquals(28, b.path("columns").size());
+        assertEquals(30, b.path("columns").size());
         boolean hasSubmit = false;
         for (JsonNode c : b.path("columns")) {
             if ("PROPOSAL_SUBMIT".equals(c.path("col_cd").asText())) {
@@ -197,7 +197,7 @@ public class PrepBoardApiTest {
         assertTrue(row.path("assignee_names").size() == 1);
         assertFalse(row.has("board_result"));
         assertFalse(row.has("detail_cd"));
-        assertEquals(28, row.path("cells").size());
+        assertEquals(30, row.path("cells").size());
         assertEquals("ACTIVE", row.path("case_status").asText());
         assertTrue(row.path("result_cd").isNull());
         assertFalse(row.path("result_recheck").asBoolean());
@@ -206,6 +206,27 @@ public class PrepBoardApiTest {
         assertTrue(fin.path("marked_on").isNull());
         assertEquals(0, fin.path("rev_no").asInt());
         assertEquals("NOTICE", row.path("cells").path("NOTICE_CHECK").path("source").asText());
+    }
+
+    @Test
+    public void 협약체결품의_항목은_요청_순서로_표시하고_각각_저장한다() throws Exception {
+        String bid = opened(INST);
+        assertEquals(200, check(MEMBER2, bid, "CONTRACT_AUDIT", mark("DONE", 0)).getResponse().getStatus());
+        JsonNode before = json(list(MEMBER2, "scope=mine", "open"));
+        java.util.List<String> names = new java.util.ArrayList<>();
+        for (JsonNode col : before.path("columns")) {
+            if ("CONTRACT_APPR".equals(col.path("group").asText())) {
+                names.add(col.path("label").asText());
+            }
+        }
+        assertEquals(java.util.Arrays.asList("일상감사", "일상감시", "전략기획부", "준법추진부", "법률지원부", "영업점 안내"), names);
+        assertEquals("NONE", row(before, bid).path("cells").path("CONTRACT_MONITOR").path("mark_cd").asText());
+        assertEquals(200, check(MEMBER2, bid, "CONTRACT_MONITOR", mark("IN_PROGRESS", 0)).getResponse().getStatus());
+        assertEquals(200, check(MEMBER2, bid, "CONTRACT_LEGAL", mark("NA", 0)).getResponse().getStatus());
+        JsonNode cells = row(json(list(MEMBER2, "scope=mine", "open")), bid).path("cells");
+        assertEquals("DONE", cells.path("CONTRACT_AUDIT").path("mark_cd").asText());
+        assertEquals("IN_PROGRESS", cells.path("CONTRACT_MONITOR").path("mark_cd").asText());
+        assertEquals("NA", cells.path("CONTRACT_LEGAL").path("mark_cd").asText());
     }
 
     @Test

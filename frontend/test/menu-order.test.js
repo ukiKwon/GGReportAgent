@@ -18,7 +18,7 @@ test('applyOrder: 서버 순서를 따른다 — 그 소제목 안에서만, 소
   const out = nav.applyOrder(built, [{ group_id: 'scan.notice', item_ids: ['soon:공고 자동 수집', 'soon:입찰 공고 현황'] }]);
   assert.deepStrictEqual(sub(out, 'scan', '입찰 공고'), ['soon:공고 자동 수집', 'soon:입찰 공고 현황']);
   assert.deepStrictEqual(sub(out, 'scan', '기관 선정'), sub(built, 'scan', '기관 선정'));
-  assert.deepStrictEqual(sub(out, 'scan', '보유 현황'), ['map']);
+  assert.deepStrictEqual(sub(out, 'scan', '보유 현황'), ['map', nav.BANK_HOLDINGS_ID]);
   assert.deepStrictEqual(out.map(function (c) { return c.id + ':' + c.showSubs; }), built.map(function (c) { return c.id + ':' + c.showSubs; }));
   assert.deepStrictEqual(out.map(function (c) { return c.items.map(function (i) { return i.sub; }); }),
     built.map(function (c) { return c.items.map(function (i) { return i.sub; }); }));   // 소제목 자리 배열이 그대로
@@ -47,7 +47,7 @@ test('applyOrder: 다른 묶음의 id·중복·문자열 아닌 값·모르는 �
     { group_id: 'sys', item_ids: ['admin:menus', 'admin:users'] },
     { group_id: 'nope', item_ids: ['x'] }]);
   assert.deepStrictEqual(sub(out, 'scan', '입찰 공고'), ['soon:공고 자동 수집', 'soon:입찰 공고 현황']);   // 두 항목이 서로 자리를 맞바꾼다
-  assert.deepStrictEqual(sub(out, 'scan', '보유 현황'), ['map']);
+  assert.deepStrictEqual(sub(out, 'scan', '보유 현황'), ['map', nav.BANK_HOLDINGS_ID]);
   assert.deepStrictEqual(sub(out, 'plan', '연관 업무'), sub(built, 'plan', '연관 업무'));   // plan.relate 묶음은 보내지 않았으니 그대로
   assert.deepStrictEqual(allIds(out).sort(), allIds(built).sort());
   assert.deepStrictEqual(out.filter(function (c) { return c.id === 'sys'; })[0].items, built.filter(function (c) { return c.id === 'sys'; })[0].items);

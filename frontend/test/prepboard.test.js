@@ -1458,3 +1458,10 @@ test('2단계 CSS·배선: 임박·지남 타일은 background-color(빗금 유�
   assert.ok(SRC.indexOf('pb.viewColumns(Array.isArray(x.columns)') > 0);
   assert.ok(pb.legendHtml(false, 5).indexOf('임박 — 날짜 5일 안') > 0);
 });
+
+test('현황표는 이전 서버 응답에도 금리승인 열만 표시한다', function () {
+  const shown = pb.viewColumns([col('FIN_COMMITTEE', '가격결정위원회'), RATE_COL, col('BIZ_COMMITTEE', '출연금심의위원회')]);
+  assert.deepStrictEqual(shown.map(function (c) { return [c.col_cd, c.label]; }), [
+    ['FIN_COMMITTEE', '금리승인'], ['BIZ_COMMITTEE', '출연금심의위원회'],
+  ]);
+});

@@ -72,7 +72,7 @@ test('협약·관계 관리: 영업 계열·마스터 + 협약 성과 관리 때
 test('둘러보기(역할 없음): 대시보드·목표/관심 기관 설정(서버 map 키 전원)·은행별 선정 현황만, 그 밖의 준비중 없음', function () {
   const built = nav.build(GUEST, { role: '' });
   assert.deepStrictEqual(ids(built), ['scan']);
-  assert.deepStrictEqual(items(built, 'scan').map(function (i) { return i.id; }), ['soon:입찰 공고 현황', 'soon:현황판', 'map']);   // 입찰 공고 → 기관 선정 → 보유 현황(12-06)
+  assert.deepStrictEqual(items(built, 'scan').map(function (i) { return i.id; }), ['soon:입찰 공고 현황', 'soon:현황판', 'map', nav.BANK_HOLDINGS_ID]);
 });
 
 test('비영업 팀: 구현 화면 + 예외(이사회 부의·pending 키) 외 준비중은 없다', function () {
@@ -111,7 +111,7 @@ test('이사회 부의는 영업추진 준비 > 연관 업무 아래"구현 예�
   assert.ok(!items(built, 'scan').some(function (i) { return i.id === 'soon:이사회 자료'; }));
   assert.strictEqual(items(built, 'relate')[1].tag, '준비중');   // [0]은 협약 성과 관리(구현·배지 없음, 11-29)
   assert.deepStrictEqual(items(built, 'scan').map(function (i) { return i.label; }),
-    ['대시보드', '목표/관심 기관 설정', '은행별 선정 현황']);
+    ['대시보드', '목표/관심 기관 설정', '은행별 선정 현황', '은행별 선정현황(진짜)']);
   assert.deepStrictEqual(items(built, 'plan').map(function (i) { return i.label; }),
     ['대시보드', '행사별 일정', '이사회 자료 작성', '기관 사업계획']);   // 12-08 일정관리 › 행사별 일정(영업팀도 본다). 기관 사업계획은 12-06 기관·입찰 현황에서 연관 업무로 옮겼다
 });
@@ -226,7 +226,7 @@ test('3단 구조: 대분류 7개 이름·소속(시작화면 단독 + 정의 �
      'relate:협약·관계 관리', 'tools:공통 도구', 'apprbox:결재함', 'sys:시스템 관리']);
   const by = {};
   nav.CATEGORIES.forEach(function (c) { by[c.id] = c.items.map(function (i) { return (i.sub || '') + '>' + i.label; }); });
-  assert.deepStrictEqual(by.scan, ['기관 선정>목표/관심 기관 설정', '보유 현황>은행별 선정 현황',
+  assert.deepStrictEqual(by.scan, ['기관 선정>목표/관심 기관 설정', '보유 현황>은행별 선정 현황', '보유 현황>은행별 선정현황(진짜)',
     '입찰 공고>대시보드', '입찰 공고>공고 자동 수집']);   // 12-06 메뉴 개편
   assert.deepStrictEqual(by.plan, ['제안 준비>대시보드', '일정관리>행사별 일정', '일정관리>기관별 일정', '연관 업무>이사회 자료 작성', '연관 업무>기관 사업계획']);   // 협약준비 task 21칸은 메뉴에서 삭제(11-24), 일정관리는 12-07, 12-08 통합
   assert.deepStrictEqual(by.manage, ['진행·작성>제안서 진행 현황', '진행·작성>작업함', '진행·작성>제안팀 구성·배정',
@@ -242,8 +242,8 @@ test('3단 구조: 대분류 7개 이름·소속(시작화면 단독 + 정의 �
   assert.strictEqual(keys['tasks:'], 'manage');
   assert.strictEqual(keys['chat:'], 'tools');
   assert.strictEqual(nav.CATEGORIES.filter(function (c) { return c.id === 'sys'; })[0].subs, undefined);
-  // 구현 11개(키 7개, admin은 보기 5개 — 사업계획 수집 요청 11-17; 전국 지역별 regions는 12-06 삭제)
-  assert.strictEqual(Object.keys(keys).length, 11);
+  assert.strictEqual(keys[nav.BANK_HOLDINGS_ID], 'scan');
+  assert.strictEqual(Object.keys(keys).length, 12);
 });
 
 test('영업 계열 표시 순서: 정의 순서 고정, 시스템 관리 맨 아래, 중분류 안에서 구현이 위', function () {
@@ -519,7 +519,7 @@ test('nav.teamIn 경계: 공백 낀 소속은 보이고, 다른 팀·직급만 �
 test('기관 사업계획: 전산팀은 기관 입찰 현황에 대시보드·공고 자동 수집·목표/관심 기관 설정·은행별 선정 현황이, 영업추진 준비에 기관 사업계획이 보이고 다른 준비중은 없다', function () {
   const built = nav.build(ALL_ON, { role: '전산팀' });
   assert.deepStrictEqual(items(built, 'scan').map(function (i) { return i.label; }),
-    ['대시보드', '공고 자동 수집', '목표/관심 기관 설정', '은행별 선정 현황']);
+    ['대시보드', '공고 자동 수집', '목표/관심 기관 설정', '은행별 선정 현황', '은행별 선정현황(진짜)']);
   assert.ok(items(built, 'plan').some(function (i) { return i.id === nav.PLANS_ID; }));
   assert.strictEqual(nav.PLANS_ID, 'soon:기관 사업계획');
 });
@@ -580,7 +580,7 @@ test('기관 입찰 현황 소제목: 입찰 공고 → 기관 선정 → 보유
   const scan = built.filter(function (c) { return c.id === 'scan'; })[0];
   assert.strictEqual(scan.showSubs, true);
   assert.deepStrictEqual(scan.items.map(function (i) { return i.sub + '>' + i.label; }),
-    ['입찰 공고>대시보드', '기관 선정>목표/관심 기관 설정', '보유 현황>은행별 선정 현황']);
+    ['입찰 공고>대시보드', '기관 선정>목표/관심 기관 설정', '보유 현황>은행별 선정 현황', '보유 현황>은행별 선정현황(진짜)']);
   const map = scan.items.filter(function (i) { return i.id === 'map'; })[0];
   assert.strictEqual(map.key, 'map');
   assert.strictEqual(map.label, '은행별 선정 현황');
@@ -596,23 +596,23 @@ function sameSet(a, b) { assert.deepStrictEqual(a.slice().sort(), b.slice().sort
 test('기관 입찰 현황 순서(12-06): 영업팀·팀장·부장은 대시보드 → 목표/관심 기관 설정 → 은행별 선정 현황, 공고 자동 수집은 없다', function () {
   ['영업팀', '영업팀장', '영업부장'].forEach(function (role) {
     assert.deepStrictEqual(scanLabels({ role: role }),
-      ['대시보드', '목표/관심 기관 설정', '은행별 선정 현황'], role);
+      ['대시보드', '목표/관심 기관 설정', '은행별 선정 현황', '은행별 선정현황(진짜)'], role);
   });
 });
 
 test('기관 입찰 현황 순서(12-06): 전산팀·전산팀장·관리자만 공고 자동 수집이 입찰 공고 소제목 끝에 더 보인다', function () {
-  const want = ['대시보드', '공고 자동 수집', '목표/관심 기관 설정', '은행별 선정 현황'];
+  const want = ['대시보드', '공고 자동 수집', '목표/관심 기관 설정', '은행별 선정 현황', '은행별 선정현황(진짜)'];
   assert.deepStrictEqual(scanLabels({ role: '전산팀' }), want);
   assert.deepStrictEqual(scanLabels({ role: '전산팀장' }), want);
   assert.deepStrictEqual(scanLabels({ role: '', master: true }), want);
 });
 
-test('기관 입찰 현황(12-06): 디자이너·재무·역할 없음도 같은 세 항목(map 키 전원)', function () {
-  const three = ['목표/관심 기관 설정', '은행별 선정 현황', '대시보드'];
-  sameSet(scanLabels({ role: '디자이너' }), three);
-  ['예산팀', '예산팀장'].forEach(function (role) { sameSet(scanLabels({ role: role }), three); });
-  sameSet(scanLabels({ role: '' }, GUEST), three);
-  assert.deepStrictEqual(scanLabels({ role: '' }, GUEST), ['대시보드', '목표/관심 기관 설정', '은행별 선정 현황']);
+test('기관 입찰 현황: 디자이너·재무·역할 없음도 같은 지도 항목을 쓴다', function () {
+  const expected = ['목표/관심 기관 설정', '은행별 선정 현황', '은행별 선정현황(진짜)', '대시보드'];
+  sameSet(scanLabels({ role: '디자이너' }), expected);
+  ['예산팀', '예산팀장'].forEach(function (role) { sameSet(scanLabels({ role: role }), expected); });
+  sameSet(scanLabels({ role: '' }, GUEST), expected);
+  assert.deepStrictEqual(scanLabels({ role: '' }, GUEST), ['대시보드', '목표/관심 기관 설정', '은행별 선정 현황', '은행별 선정현황(진짜)']);
 });
 
 test('기관 입찰 현황(12-06): 소제목 순서·목표/관심 기관 설정 소속·고정 id', function () {
@@ -668,11 +668,11 @@ test('기관 입찰 현황 경계(11-29): 시험이 쓰는 ALL_ON은 복사본�
   assert.strictEqual(ALL_ON.map, true);
 });
 
-test('일정관리 소제목(12-07 오후): 대표·본부장(임원)·영업부장 모두 소제목이 그려지고 행사별 일정 → 기관별 일정 순서, 다른 분류·역할 규칙은 그대로', function () {
+test('일정관리 소제목: 대표·본부장·영업부장은 주요 일정 → 기관별 일정, 영업팀원·팀장은 행사별 일정', function () {
   ['임원', '영업부장'].forEach(function (role) {
     const plan = nav.build({ map: true }, { role: role }).filter(function (c) { return c.id === 'plan'; })[0];   // map 키만(이사회 자료 작성 등 tasks 항목 없음) — 일정관리가 유일한 소제목
     const sched = plan.items.filter(function (i) { return i.sub === '일정관리'; });
-    assert.deepStrictEqual(sched.map(function (i) { return i.label; }), ['행사별 일정', '기관별 일정'], role);   // 임원 메뉴 순서: 행사별 → 기관별
+    assert.deepStrictEqual(sched.map(function (i) { return i.label; }), ['주요 일정', '기관별 일정'], role);
     assert.strictEqual(plan.showSubs, true, role + ': 소제목 일정관리가 보인다');
   });
   const exec = nav.build({ map: true }, { role: '임원' }).filter(function (c) { return c.id === 'plan'; })[0];
@@ -680,7 +680,7 @@ test('일정관리 소제목(12-07 오후): 대표·본부장(임원)·영업부
   // 영업팀원·영업팀장은 일정관리 아래 행사별 일정 하나만(서버 manageViewer = 쓰기 후보 영업 3역할 + 대표·본부장)
   ['영업팀', '영업팀장'].forEach(function (role) {
     const sales = nav.build({ map: true }, { role: role }).filter(function (c) { return c.id === 'plan'; })[0];
-    assert.deepStrictEqual(sales.items.filter(function (i) { return i.sub === '일정관리'; }).map(function (i) { return i.id; }), [nav.EXEC_EVENTS_ID], role);
+    assert.deepStrictEqual(sales.items.filter(function (i) { return i.sub === '일정관리'; }).map(function (i) { return [i.id, i.label]; }), [[nav.EXEC_EVENTS_ID, '행사별 일정']], role);
     assert.strictEqual(sales.showSubs, true, role);
   });
   ['디자이너', '전산팀', '전산팀장', '예산팀', '예산팀장', ''].forEach(function (role) {

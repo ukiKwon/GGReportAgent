@@ -24,7 +24,7 @@
   eh.TRUNC_EVENTS_MSG = '행사가 많아 일부만 보입니다. 보이지 않는 행사가 있을 수 있으니 개발부서에 알려 주세요.';
   eh.EVENT_CODES = ['FIN_COMMITTEE', 'RATE_PRE', 'BIZ_COMMITTEE', 'BOARD', 'PT', 'CEREMONY'];
   eh.EVENT_LABEL = { FIN_COMMITTEE: '가격결정위원회', RATE_PRE: '금리 승인', BIZ_COMMITTEE: '출연금심의위원회', BOARD: '이사회', PT: '제안발표(PT)', CEREMONY: '협약식' };
-  eh.STEP_LABEL = { START: '담당자 지정', NOTICE_CHECK: '입찰공고확인', INST_ANALYSIS: '기관 정보 분석', PROFIT: '수익성분석', FIN_COMMITTEE: '가격결정위원회',
+  eh.STEP_LABEL = { START: '담당자 지정', NOTICE_CHECK: '입찰공고확인', INST_ANALYSIS: '기관 정보 분석', PROFIT: '수익성분석', FIN_COMMITTEE: '금리승인',
     RATE_PRE: '금리 승인', BIZ_COMMITTEE: '출연금심의위원회', BOARD: '이사회', PROPOSAL: '제안서', PRESENT_DOC: '발표자료', SUBMIT_DOCS: '제출서류',
     SUBMIT_APPR: '제안서 품의', PROPOSAL_SUBMIT: '제안서 제출', PT: '제안발표(PT)', RESULT: '결과발표', PRIORITY_NEGO: '우선협상', AGREE_LEGAL: '협약서',
     CONTRACT_APPR: '협약체결품의', AFTER_CARE: '사후 관리', CEREMONY: '협약식' };

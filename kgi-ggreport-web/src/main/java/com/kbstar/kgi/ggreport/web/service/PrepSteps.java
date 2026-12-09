@@ -18,7 +18,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 기관 상세 단계(ORDER 20개, RATE_PRE 포함 — 화면 STEPS 는 다음 커밋에서 RATE_PRE 를 추가) —단계 상태·완료 %의 서버 정본(NEXT 129 ①, 사용자 12-01 시안 C).
+ * 기관 상세 진행 순서(ORDER)와 단계 상태·완료율 계산. 기존 RATE_PRE 코드는 일정·이력 호환을 위해 별도로 해석한다.
  * state() 는 frontend/js/preptask.js pt.stepState 의 closed·'na' 판정과 같아야 한다 — 바꾸면 화면과
  * 공용 사례 파일 src/test/resources/prep-step-parity.json 을 같이 바꾼다(PrepStepsParityTest).
  * 지연·주의 판정은 없다(사용자 12-01). 날짜가 없으면 지어내지 않는다(null).
@@ -28,6 +28,7 @@ final class PrepSteps {
     static final String SRC_PLAN = "PLAN", SRC_NOTICE = "NOTICE";
     static final String MEETING = "MEETING", DEADLINE = "DEADLINE";
     static final String START = "START", NOTICE_CHECK = "NOTICE_CHECK", BOARD = "BOARD", RESULT = "RESULT", PROPOSAL_SUBMIT = "PROPOSAL_SUBMIT";
+    static final String FINAL_SUBMIT_DUE = "FINAL_SUBMIT_DUE";   // 공고가 없는 건의 수기 제출일. 단계 목록에는 넣지 않는다.
     static final String DONE = "DONE", NA = "NA", OPEN = "OPEN";
     static final Set<String> RETIRED = Collections.unmodifiableSet(Collections.singleton("PRESENT_DOC"));
     /** 제시 금리 승인(영업관리부) — NEXT 145. 결재 아님: 담당 자기 기록. 12-06 사용자: 가결위와 같은 구성(대상/비대상/확인 필요 · 1 승인일자 · 2 금리 승인안 · 3 담당자 파일 · 4 승인 결과 확인(선택) · [다음] 완료). */
@@ -36,7 +37,7 @@ final class PrepSteps {
     private static final Set<String> MARKS = new HashSet<String>(Arrays.asList("DONE", "NA", "NONE", "IN_PROGRESS", "WON", "LOST"));
 
     static final List<String> ORDER = Collections.unmodifiableList(Arrays.asList(
-            START, NOTICE_CHECK, "INST_ANALYSIS", "PROFIT", "FIN_COMMITTEE", RATE_PRE, "BIZ_COMMITTEE", BOARD,
+            START, NOTICE_CHECK, "INST_ANALYSIS", "PROFIT", "FIN_COMMITTEE", "BIZ_COMMITTEE", BOARD,
             "PROPOSAL", "PRESENT_DOC", "SUBMIT_DOCS", "SUBMIT_APPR", PROPOSAL_SUBMIT, "PT",
             RESULT, "PRIORITY_NEGO", "AGREE_LEGAL", "CONTRACT_APPR", "AFTER_CARE", "CEREMONY"));
     static final Map<String, List<String>> SUBS;        // 묶음 → 칸(preptask.js subs)
@@ -46,9 +47,10 @@ final class PrepSteps {
 
     static {
         Map<String, List<String>> s = new HashMap<String, List<String>>();
-        s.put(BOARD, Arrays.asList("BOARD_SECRETARIAT", "BOARD_AUDIT", "BOARD_COMPLIANCE"));
+        s.put(BOARD, Arrays.asList("BOARD_SECRETARIAT", "BOARD_AUDIT", "BOARD_MONITOR", "BOARD_COMPLIANCE"));
         s.put("SUBMIT_APPR", Arrays.asList("SUBMIT_MONITOR", "SUBMIT_PROPERTY"));
-        s.put("CONTRACT_APPR", Arrays.asList("CONTRACT_AUDIT", "CONTRACT_STRATEGY", "CONTRACT_PROPERTY", "CONTRACT_BRANCH"));
+        s.put("CONTRACT_APPR", Arrays.asList("CONTRACT_AUDIT", "CONTRACT_MONITOR", "CONTRACT_STRATEGY",
+                "CONTRACT_PROPERTY", "CONTRACT_LEGAL", "CONTRACT_BRANCH"));
         s.put("AFTER_CARE", Arrays.asList("ATM", "KB_CARD", "IT_BUILD", "VIP", "RATE_APPROVAL"));
         SUBS = Collections.unmodifiableMap(s);
         Map<String, List<String>> a = new HashMap<String, List<String>>();
@@ -72,7 +74,10 @@ final class PrepSteps {
     private PrepSteps() { }
 
     /** 형식 밖·모르는 단계면 null(가짜 단계·묶음 안 칸도 null). */
-    static String byCode(String raw) { return raw != null && raw.matches(CODE) && ORDER.contains(raw) ? raw : null; }
+    // 기존 일정과 이력에서 사용한 RATE_PRE 코드도 해석한다.
+    static String byCode(String raw) {
+        return raw != null && raw.matches(CODE) && (ORDER.contains(raw) || RATE_PRE.equals(raw)) ? raw : null;
+    }
 
     /** 적을 수 있는 종류 — TARGET / EVENT, 적을 수 없으면 null(START·PROPOSAL_SUBMIT). 이사회는 EVENT. */
     static String planKind(String step) {
@@ -104,7 +109,7 @@ final class PrepSteps {
         Task(String kind, String state) { this.kind = kind; this.state = state; }
     }
 
-    /** ORDER 전 단계(20개)의 상태. marks = 표 줄의 칸 → mark_cd(화면 row.cells 와 같은 값), tasks = 과제 코드 → Task. */
+    /** ORDER 각 단계의 상태. marks = 표의 칸 코드 → mark_cd, tasks = 과제 코드 → Task. */
     static Map<String, String> states(String caseState, Map<String, String> marks, Map<String, Task> tasks) {
         Map<String, String> out = new LinkedHashMap<String, String>();
         for (String s : ORDER) { out.put(s, state(s, caseState, marks, tasks)); }
@@ -330,7 +335,7 @@ final class PrepSteps {
         return new int[]{done, na, subs.size()};
     }
 
-    /** {마친 수, 대상 아님 수, 해당 수(ORDER 20 − 대상 아님)}. */
+    /** {마친 수, 대상 아님 수, 해당 수(ORDER 크기 − 대상 아님)}. */
     static int[] progress(Map<String, String> states) {
         int done = 0, na = 0;
         for (String s : ORDER) { String x = states.get(s); if (DONE.equals(x)) { done++; } else if (NA.equals(x)) { na++; } }

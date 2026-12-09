@@ -214,7 +214,7 @@
 
   // ── 날짜·임박·지남(2단계, 사용자 12-08) ── 상태는 서버 proposal_prep 값을 쓴다. 금리 승인은 색이 없다.
   pb.BOARD_DATE = 'BOARD_DATE';   // 화면에서만 끼우는 읽기 전용 '개최일' 칸(서버 열 정의에는 없다)
-  const BOARD_COLS = ['BOARD_SECRETARIAT', 'BOARD_AUDIT', 'BOARD_COMPLIANCE'];
+  const BOARD_COLS = ['BOARD_SECRETARIAT', 'BOARD_AUDIT', 'BOARD_MONITOR', 'BOARD_COMPLIANCE'];
   const EVENT_NAMES = { FIN_COMMITTEE: '개최일', BIZ_COMMITTEE: '개최일', PT: '일시', CEREMONY: '날짜' };
   const SIDE_KEYS = { PROPOSAL: 'proposal', SUBMIT_DOCS: 'docs', PROPOSAL_SUBMIT: 'submit' };   // appr(품의)은 칸이 둘이라 칠하지 않는다
   const LEVEL_NAMES = { soon: '임박', late: '지남' };
@@ -223,7 +223,9 @@
 
   // '개최일' 칸을 이사회 묶음의 마지막 칸(준법) 오른쪽에 끼운다. 두 번 불러도 하나다.
   pb.viewColumns = function (columns) {
-    const cols = Array.isArray(columns) ? columns.slice() : [];
+    const cols = Array.isArray(columns) ? columns.filter(function (c) { return c && c.col_cd !== 'RATE_PRE'; }).map(function (c) {
+      return c.col_cd === 'FIN_COMMITTEE' ? Object.assign({}, c, { label: '금리승인' }) : c;
+    }) : [];
     if (cols.some(function (c) { return c && c.col_cd === pb.BOARD_DATE; })) return cols;
     let last = -1;
     cols.forEach(function (c, i) { if (c && c.group === 'BOARD') last = i; });
@@ -231,7 +233,7 @@
     return cols;
   };
 
-  // 개최일 칸: 대상인 세 칸에서 모은다. 모두 DONE이면 DONE, 아니면 가장 급한 것, 모두 비대상이면 NA.
+  // 개최일 칸: 대상 부서의 확인 상태를 모은다. 모두 DONE이면 DONE, 아니면 가장 급한 것, 모두 비대상이면 NA.
   function boardDate(row) {
     const views = [];
     let prog = false;

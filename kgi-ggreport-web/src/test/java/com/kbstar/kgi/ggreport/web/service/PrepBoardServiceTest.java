@@ -343,7 +343,7 @@ public class PrepBoardServiceTest {
 
     @Test
     public void U6_열은_엑셀_27칸에_제안서_제출을_더한_28칸이고_묶음_머리는_칸이_아니다() {
-        assertEquals(29, PrepBoardColumns.ALL.size());
+        assertEquals(32, PrepBoardColumns.ALL.size());
         assertEquals("COMPUTED", PrepBoardColumns.byCode("RATE_PRE").kind);
         assertFalse(PrepBoardColumns.byCode("RATE_PRE").editable());
         assertEquals("적용 금리 확인", PrepBoardColumns.byCode("RATE_APPROVAL").label);

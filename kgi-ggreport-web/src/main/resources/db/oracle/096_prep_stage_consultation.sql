@@ -1,0 +1,2 @@
+-- 금리승인 단계의 개정별 협의대상. 기존 행은 미선택(NULL).
+ALTER TABLE BID_PREP_STAGE ADD CONSULTATION_CD VARCHAR2(20 CHAR);

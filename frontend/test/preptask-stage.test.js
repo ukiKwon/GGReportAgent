@@ -17,7 +17,7 @@ test('stageKind·stageOf·meetingName: 세 단계만, id로 가른다', function
   assert.strictEqual(pt.stageOf(v, stepOf('BIZ_COMMITTEE')), null, '객체가 아니면 null');
   assert.strictEqual(pt.stageOf(null, stepOf('BOARD_DOC')), null);
   assert.strictEqual(pt.stageOf({}, stepOf('BOARD_DOC')), null);
-  assert.deepStrictEqual(['BOARD_DOC', 'FIN_COMMITTEE', 'BIZ_COMMITTEE'].map(function (id) { return pt.meetingName(stepOf(id)); }), ['이사회', '가격결정위원회', '출연금심의위원회']);
+  assert.deepStrictEqual(['BOARD_DOC', 'FIN_COMMITTEE', 'BIZ_COMMITTEE'].map(function (id) { return pt.meetingName(stepOf(id)); }), ['이사회', '금리승인', '출연금심의위원회']);
   assert.deepStrictEqual(pt.COMMITTEE_FILES.FIN_COMMITTEE, { doc: 'FIN_DOC', res: 'FIN_RES' });
 });
 
@@ -79,21 +79,21 @@ test('stageErrText: 코드 → 문구, 모르는 코드는 상태 번호', funct
   assert.strictEqual(t('done', 409, 'SECTIONS_OPEN', { open_sections: ['date', 'result', 'x'] }),
     '아직 끝내지 않은 구획이 있어 완료로 표시하지 못했습니다: 1 개최일자, 5 개최 결과 확인.');
   assert.strictEqual(t('done', 409, 'SECTIONS_OPEN', { open_sections: ['result', 'cells'] }),
-    '아직 끝내지 않은 구획이 있어 완료로 표시하지 못했습니다: 5 개최 결과 확인.', '결과·부서별 칸은 한 구획이라 이름이 한 번만');
+    '아직 끝내지 않은 구획이 있어 완료로 표시하지 못했습니다: 5 개최 결과 확인, 2 이사회 자료 준비(부서별 확인).');
   assert.strictEqual(t('hold', 409, 'WHAT', {}), '처리하지 못했습니다 (409)');
   assert.strictEqual(t('hold', 418, '', null), '처리하지 못했습니다 (418)');
 });
 
 test('문구: 조사·단계 번호 없음·한 낱말 비대상', function () {
   assert.strictEqual(G.closedLine('이사회'), '이 건에서 이사회를 열지 않습니다.');
-  assert.strictEqual(G.closedLine('가격결정위원회'), '이 건에서 가격결정위원회를 열지 않습니다.');
+  assert.strictEqual(G.closedLine('금리승인'), '이 건에서 금리승인을 열지 않습니다.');
   assert.strictEqual(G.live.hold('이사회', 'TARGET'), '이사회 상태를 대상(으)로 저장했습니다. 구획 1 개최일자가 열렸습니다.');
   assert.strictEqual(G.live.hold('이사회', 'NON_TARGET'), '이사회 상태를 비대상(으)로 저장했습니다.');
   assert.strictEqual(G.live.date('2 이사회 자료 준비'), '개최일자를 저장했습니다. 2 이사회 자료 준비가 열렸습니다.');
-  assert.ok(G.live.date('5 가격결정위원회 결과 등록·문서 보관').indexOf('보관이 열렸습니다.') > 0);
+  assert.ok(G.live.date('5 금리승인 결과 등록·문서 보관').indexOf('보관이 열렸습니다.') > 0);
   assert.strictEqual(G.live.done('이사회 개최 준비 및 결과'), '이사회 개최 준비 및 결과를 완료로 표시했습니다.');
   assert.strictEqual(G.live.result('이사회', '가결'), '이사회 결과를 가결로 등록했습니다.');
-  assert.ok(G.c2Body('가격결정위원회', '출연금심의위원회').indexOf('\'가격결정위원회\'를 완료로 표시하고') === 0);
+  assert.ok(G.c2Body('금리승인', '출연금심의위원회').indexOf('\'금리승인\'을 완료로 표시하고') === 0);
   assert.strictEqual(G.closedCells(3), '제안 준비 현황 표의 부서별 칸 3개도 비대상으로 보입니다.');
   const all = JSON.stringify(G) + G.progress(4, 1) + G.unknownGuide('이사회');
   assert.ok(all.indexOf('대상 아님') < 0, '새 문구에 대상 아님 없음');

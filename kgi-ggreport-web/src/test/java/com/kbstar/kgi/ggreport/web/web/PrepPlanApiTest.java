@@ -123,6 +123,48 @@ public class PrepPlanApiTest {
         return count("SELECT COUNT(*) FROM BID_PREP_PLAN WHERE BID_CASE_ID=?", bid);
     }
 
+    @Test
+    public void 최종_제출일은_공고가_없을_때만_별도_일정으로_저장한다() throws Exception {
+        String bid = opened(INST), step = "FINAL_SUBMIT_DUE";
+        jdbc.update("UPDATE USERS SET ORG_UNIT_CD='T_SALES_LOCAL' WHERE EMP_NO IN (?, ?)", MEMBER2, LEAD2);
+        assertTrue(json(view(MEMBER2, bid)).path("final_submit_due").path("notice_date").isNull());
+        assertTrue(json(view(MEMBER2, bid)).path("final_submit_due").path("can_edit").asBoolean());
+        assertEquals(400, plan(MEMBER2, bid, step, body(null, 0)).getResponse().getStatus());
+        assertEquals(403, plan(HEAD, bid, step, body(day(7), 0)).getResponse().getStatus());
+        assertEquals(403, plan(LEAD2, bid, step, body(day(7), 0)).getResponse().getStatus());
+        assertEquals(200, plan(MEMBER2, bid, step, body(day(7), 0)).getResponse().getStatus());
+        assertEquals(409, plan(MEMBER2, bid, step, body(day(8), 0)).getResponse().getStatus());
+        JsonNode finalDue = json(view(MEMBER2, bid)).path("final_submit_due");
+        assertEquals(day(7), finalDue.path("plan_date").asText());
+        assertEquals(1, finalDue.path("rev_no").asInt());
+        assertEquals(1, rows(bid));
+
+        jdbc.update("UPDATE USERS SET ORG_UNIT_CD='T_IT_LOCAL' WHERE EMP_NO=?", MEMBER2);
+        JsonNode outside = json(view(MEMBER2, bid));
+        assertTrue(outside.path("can_edit").asBoolean());
+        assertFalse(outside.path("final_submit_due").path("can_edit").asBoolean());
+        assertEquals(403, plan(MEMBER2, bid, step, body(day(8), 1)).getResponse().getStatus());
+        jdbc.update("UPDATE USERS SET ORG_UNIT_CD='T_BIZ_COURT' WHERE EMP_NO=?", MEMBER2);
+        assertTrue(json(view(MEMBER2, bid)).path("final_submit_due").path("can_edit").asBoolean());
+        assertEquals(200, plan(MEMBER2, bid, step, body(day(7), 1)).getResponse().getStatus());
+
+        jdbc.update("INSERT INTO EXT_CHECK (CHECK_KEY, INSTITUTION_ID, BATCH_ID, CHECK_ID, CHECKED_AT, SOURCE_KIND, SOURCE_SLUG, STATUS_CD,"
+                + " DEADLINE_AT, IMPORTED_AT) VALUES (?, ?, 'final-due-test', 'final-due', ?, 'notice', 'eminwon', 'found', ?, ?)",
+                "fd000000000000000000000000000001", INST, Times.nowIso(), day(9), Times.nowIso());
+        assertEquals(day(9), json(view(MEMBER2, bid)).path("final_submit_due").path("notice_date").asText());
+        assertFalse(json(view(MEMBER2, bid)).path("final_submit_due").path("can_edit").asBoolean());
+        MvcResult refused = plan(MEMBER2, bid, step, body(day(8), 1));
+        assertEquals(409, refused.getResponse().getStatus());
+        assertEquals("NOTICE_DUE_EXISTS", json(refused).path("detail").path("code").asText());
+        assertEquals(1, rows(bid));
+
+        jdbc.update("UPDATE BID_CASES SET BID_SUBJECT_CD='FUND_MGMT', BID_RANK_CD=NULL WHERE BID_CASE_ID=?", bid);
+        JsonNode nonBank = json(view(MEMBER2, bid)).path("final_submit_due");
+        assertTrue(nonBank.path("notice_date").isNull());
+        assertTrue(nonBank.path("can_edit").asBoolean());
+        assertEquals(200, plan(MEMBER2, bid, step, body(day(8), 1)).getResponse().getStatus());
+    }
+
     // ── 쓰기 ─────────────────────────────────────────────────────────
 
     @Test
@@ -445,7 +487,7 @@ public class PrepPlanApiTest {
             assertEquals(emp, 200, r.getResponse().getStatus());
             assertEquals("no-store", r.getResponse().getHeader("Cache-Control"));
             JsonNode b = json(r);
-            assertEquals(18, b.path("steps").size());   // 143 단계 2: 이사회가 적을 수 있는 단계로 들어와 16 → 17, 145 3b 금리 승인 목표일 17 → 18
+            assertEquals(17, b.path("steps").size());
             assertTrue(b.has("board_meeting_date"));
             assertNotNull(b.path("history"));
             assertEquals(1, b.path("history").size());

@@ -115,6 +115,7 @@ public class PrepStageService {
             n.setMatId(cur.getMatId()); n.setMatSnapNo(cur.getMatSnapNo()); n.setResultCd(cur.getResultCd()); n.setAgendaNo(cur.getAgendaNo());
             n.setDoneYn(cur.getDoneYn()); n.setDoneSrc(cur.getDoneSrc());
             n.setFactDate(cur.getFactDate());   // 087 — 금리 승인 승인일을 이어받는다(위원회·이사회는 늘 NULL)
+            n.setConsultationCd(cur.getConsultationCd());
             if (rate) { keepRateResult(n, sin); }
         } else {
             n.setDoneYn(from.legacyDone ? 1 : 0); n.setDoneSrc(from.legacyDone ? PrepSteps.DONE_LEGACY : null);
@@ -126,6 +127,32 @@ public class PrepStageService {
         try { stages.insertStage(n); } catch (DuplicateKeyException e) { throw stale(); }
         audit.record(bidCaseId, ACT_HOLD, "OK", g.state, taskCd, actor, ui);
         return out(bidCaseId, step, true, to, n.getRevNo(), n);
+    }
+
+    public static final String ACT_CONSULTATION = "STAGE_CONSULT";
+
+    @Transactional
+    public Map<String, Object> saveConsultation(SysUser me, Actor actor, BoardUiIds.Ui ui, String bid, String step, PrepStageIn in) {
+        PrepWriteGate.Opened g = gate.open(me, bid);
+        if (!PrepSteps.FIN_COMMITTEE.equals(step)) { throw ApiException.notFound("stage step not found"); }
+        String choice = in == null ? null : in.getConsultationCd();
+        if (!"LEAD_DEPT".equals(choice) && !"PRICE_COMMITTEE".equals(choice) && !"SUB_ALCO".equals(choice)) {
+            throw coded(400, "BAD_VALUE", "협의대상을 선택해 주세요.");
+        }
+        int base = baseOf(in);
+        PrepStage cur = stages.selectCurrentOne(bid, step);
+        int rev = cur == null ? 0 : cur.getRevNo();
+        if (rev != base) { throw stale(); }
+        PrepSteps.Hold hold = PrepSteps.hold(stageIn(bid, step, cur, g.marks));
+        if (cur != null && choice.equals(cur.getConsultationCd())) {
+            audit.record(bid, ACT_SAME, "OK", g.state, taskTag(step), actor, ui);
+            return out(bid, step, false, hold.cd, rev, cur);
+        }
+        PrepStage next = follow(bid, step, cur, hold, "CONSULT", me, actor, ui);
+        next.setConsultationCd(choice);
+        insert(next);
+        audit.record(bid, ACT_CONSULTATION, "OK", g.state, taskTag(step), actor, ui);
+        return out(bid, step, true, hold.cd, next.getRevNo(), next);
     }
 
     // ---- 단계 4: 구획 끝점 ----
@@ -261,6 +288,7 @@ public class PrepStageService {
             n.setMatId(cur.getMatId()); n.setMatSnapNo(cur.getMatSnapNo()); n.setResultCd(cur.getResultCd()); n.setAgendaNo(cur.getAgendaNo());
             n.setDoneYn(cur.getDoneYn()); n.setDoneSrc(cur.getDoneSrc());
             n.setFactDate(cur.getFactDate());   // 087 — 금리 승인 승인일을 이어받는다(위원회·이사회는 늘 NULL)
+            n.setConsultationCd(cur.getConsultationCd());
         } else {
             n.setDoneYn(from.legacyDone ? 1 : 0); n.setDoneSrc(from.legacyDone ? PrepSteps.DONE_LEGACY : null);
         }
@@ -320,6 +348,9 @@ public class PrepStageService {
         Map<String, Object> meeting = new LinkedHashMap<String, Object>();
         meeting.put("date", mt == null ? null : mt.date); meeting.put("tbd", mt != null && mt.tbd); meeting.put("rev", mt == null ? 0 : mt.rev);
         m.put("meeting", meeting);
+        if (PrepSteps.FIN_COMMITTEE.equals(step)) {
+            m.put("consultation_cd", cur == null ? null : cur.getConsultationCd());
+        }
         if (PrepSteps.BOARD.equals(step)) {
             m.put("mat_check_stale", PrepSteps.matCheckStale(sin));
             Map<String, Object> mc = new LinkedHashMap<String, Object>();

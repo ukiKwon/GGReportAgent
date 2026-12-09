@@ -31,6 +31,7 @@ public class PrepRatePreRulesTest {
         Map<String, PrepBoardCheck> m = new HashMap<String, PrepBoardCheck>();
         m.put("BOARD_SECRETARIAT", cell("BOARD_SECRETARIAT", m1, at));
         m.put("BOARD_AUDIT", cell("BOARD_AUDIT", m2, at));
+        m.put("BOARD_MONITOR", cell("BOARD_MONITOR", m2, at));
         m.put("BOARD_COMPLIANCE", cell("BOARD_COMPLIANCE", m3, at));
         return m;
     }

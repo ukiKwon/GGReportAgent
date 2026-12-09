@@ -14,6 +14,7 @@ public class PrepStage {
     private int doneYn;
     private String doneSrc;
     private String factDate;   // 087 — RATE_PRE 승인일(yyyy-MM-dd), 그 밖 NULL
+    private String consultationCd;
     private String actorEmpNo;
     private String actorName;
     private int empVerified;
@@ -44,6 +45,8 @@ public class PrepStage {
     public void setDoneYn(int v) { this.doneYn = v; }
     public String getDoneSrc() { return doneSrc; }
     public void setDoneSrc(String v) { this.doneSrc = v; }
+    public String getConsultationCd() { return consultationCd; }
+    public void setConsultationCd(String v) { consultationCd = v; }
     public String getFactDate() { return factDate; }
     public void setFactDate(String v) { this.factDate = v; }
     public String getActorEmpNo() { return actorEmpNo; }

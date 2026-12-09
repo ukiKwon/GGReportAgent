@@ -164,11 +164,11 @@ test('D 저장 뒤 다시 읽는 동안 입력칸을 유지(비활성)하고 끝
   const h = pt.dueBoxHtml({ pd: pd });
   assert.ok(/id="pd-date" type="date" value="2026-12-18" readonly/.test(h) && /aria-disabled="true">저장 중…<\/button>/.test(h));
   // 배선(정적)
-  const lp = PREP_SRC.slice(PREP_SRC.indexOf('function loadPlanDue('), PREP_SRC.indexOf('function onPlanDue()'));
+  const lp = PREP_SRC.slice(PREP_SRC.indexOf('function loadPlanDue('), PREP_SRC.indexOf('function onPlanDue('));
   assert.ok(/x\.keep === true && S\.pd && S\.pd\.bid === id && S\.pd\.state === 'ok' && S\.pd\.d/.test(lp), 'keep: 지금 칸을 남긴다');
-  assert.ok(/state: 'ok', d: S\.pd\.d, busy: true/.test(lp), 'keep 동안 비활성');
-  assert.ok(/pd\.busy = false;\s*if \(x\.refocus\) S\.refocus = x\.refocus;\s*repaintKeep\(\);/.test(lp), '끝나면 포커스');
-  const op = PREP_SRC.slice(PREP_SRC.indexOf('function onPlanDue()'), PREP_SRC.indexOf('// o.popup: 건을 연 경우에만 true'));
-  assert.ok(/loadPlanDue\(id, \{ force: true, keep: true, refocus: '#pd-date' \}\)/.test(op), '저장 성공 뒤');
-  assert.ok(/status === 409\) \{ dropBoardDraft\(\); loadPlanDue\(id, \{ force: true, keep: true, refocus: '#pd-date', err: msg \}\)/.test(op), '409: 초안 버림 + 최신 값 + 오류 줄');
+  assert.ok(lp.includes("state: keep ? 'ok' : 'loading', d: keep || null, busy: !!keep"), 'keep 동안 비활성');
+  assert.ok(lp.indexOf('pd.busy = false;') < lp.indexOf('if (x.refocus) S.refocus = x.refocus;'), '끝나면 포커스');
+  const op = PREP_SRC.slice(PREP_SRC.indexOf('function onPlanDue('), PREP_SRC.indexOf('function onSubmit()'));
+  assert.ok(op.includes('loadPlanDue(id, { force: true, keep: true, refocus: sel, done: afterSave })'), '저장 성공 뒤');
+  assert.ok(/status === 409\) \{[\s\S]+current\.value = current\.defaultValue;[\s\S]+loadPlanDue\(id, \{ force: true, keep: true, refocus: sel, \[errKey\]: msg \}\)/.test(op), '409: 해당 초안 버림 + 최신 값 + 오류 줄');
 });

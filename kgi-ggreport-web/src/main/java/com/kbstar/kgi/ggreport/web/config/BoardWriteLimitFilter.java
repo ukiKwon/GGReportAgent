@@ -105,7 +105,7 @@ public class BoardWriteLimitFilter implements Filter {
      * 패턴과 맞지 않는 경로는 상한 없이 통과하므로 후속 끝점도 미리 넣는다. 없앤 /approval 도 큰 본문을 끊으려고 남긴다). 중간 빈 세그먼트('//')·끝 '/'도 같은 경로로 친다.
      */
     private static final Pattern STAGES = Pattern.compile(
-            "(?:^|/)bidcases/+[^/]+/+prep/+stages/+[^/]+(?:/+approval|/+approved-on|/+hold|/+mat-check|/+result|/+done)?/*$", Pattern.CASE_INSENSITIVE);
+            "(?:^|/)bidcases/+[^/]+/+prep/+stages/+[^/]+(?:/+approval|/+approved-on|/+hold|/+mat-check|/+result|/+done|/+consultation)?/*$", Pattern.CASE_INSENSITIVE);
     /** POST·PUT …/stages/{step}/sheets(/{no}(/delete|/memos)) — 위원회 승인안(091). 행 50개 × 글 칸이라 64KB. STAGES 에 안 맞으면 상한 없이 통과하므로 따로 둔다. */
     static final long SHEET_MAX = 64L * 1024;
     private static final Pattern SHEETS = Pattern.compile(

@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 대시보드 열 정의(NEXT 102) — 엑셀 칸 27칸 + 제안서 제출(PROPOSAL_SUBMIT, NEXT 120 ①) + 금리 승인(RATE_PRE, NEXT 145) = 29칸(사용자 11-20 ①, 11-23 F7, 11-26).
+ * 대시보드 열 정의. ALL에는 기존 코드도 두고, SHOWN에는 현황표에 제공하는 열만 둔다.
  * 묶음 머리(BOARD 이사회·SUBMIT_APPR 제안서제출품의·CONTRACT_APPR 협약체결품의·AFTER_CARE 사후 관리)는 GROUPS 의 표시용이다 — 칸이 아니라서 ALL 에 없고 PUT 도 404 다.
  * NOTICE = 공고 상태 기록(037) 값 그대로·읽기 전용(②), AUTO = 시스템 기록 → 아이콘(고칠 수 없음), MANUAL = 담당 영업 체크(③④⑥).
  * 이사회 진행(T5)은 대시보드에 내지 않는다(security F7 — 노출 축소). SUBMIT_DOCS 는 조건부 수동 체크 — RFP 서류 자동 추출·대조와 [확인]=V 는 다음 단계(⑤).
@@ -54,12 +54,13 @@ final class PrepBoardColumns {
                 new Col("NOTICE_CHECK", "입찰공고확인", null, NOTICE),
                 new Col("INST_ANALYSIS", "기관 정보 분석", null, AUTO),          // T1
                 new Col("PROFIT", "수익성분석", null, AUTO),                    // T3
-                new Col("FIN_COMMITTEE", "가격결정위원회", null, MANUAL),
+                new Col("FIN_COMMITTEE", "금리승인", null, MANUAL),
                 new Col("RATE_PRE", "금리 승인", null, COMPUTED),   // NEXT 145 — 단계 기록에서 계산(사용자 12-04: 가격결정위원회 바로 뒤)
                 new Col("BIZ_COMMITTEE", "출연금심의위원회", null, MANUAL),
-                new Col("BOARD_SECRETARIAT", "사무국", "BOARD", MANUAL),
-                new Col("BOARD_AUDIT", "감사·감시", "BOARD", MANUAL),
-                new Col("BOARD_COMPLIANCE", "준법", "BOARD", MANUAL),
+                new Col("BOARD_SECRETARIAT", "이사회 사무국", "BOARD", MANUAL),
+                new Col("BOARD_AUDIT", "일상감사", "BOARD", MANUAL),
+                new Col("BOARD_MONITOR", "일상감시", "BOARD", MANUAL),
+                new Col("BOARD_COMPLIANCE", "준법추진부", "BOARD", MANUAL),
                 new Col("PROPOSAL", "제안서", null, AUTO),                      // 디자이너 작업 최종완료
                 new Col("PRESENT_DOC", "발표자료", null, MANUAL),
                 new Col("SUBMIT_DOCS", "제출서류", null, MANUAL),               // 조건부 수동 — 다음 단계에 상세 [확인]
@@ -70,10 +71,12 @@ final class PrepBoardColumns {
                 new Col("RESULT", "결과발표", null, MANUAL),
                 new Col("PRIORITY_NEGO", "우선협상", null, MANUAL),
                 new Col("AGREE_LEGAL", "협약서", null, MANUAL),
-                new Col("CONTRACT_AUDIT", "감사·감시", "CONTRACT_APPR", MANUAL),
-                new Col("CONTRACT_STRATEGY", "전략", "CONTRACT_APPR", MANUAL),
-                new Col("CONTRACT_PROPERTY", "재산상이익", "CONTRACT_APPR", MANUAL),
-                new Col("CONTRACT_BRANCH", "영업점안내", "CONTRACT_APPR", MANUAL),
+                new Col("CONTRACT_AUDIT", "일상감사", "CONTRACT_APPR", MANUAL),
+                new Col("CONTRACT_MONITOR", "일상감시", "CONTRACT_APPR", MANUAL),
+                new Col("CONTRACT_STRATEGY", "전략기획부", "CONTRACT_APPR", MANUAL),
+                new Col("CONTRACT_PROPERTY", "준법추진부", "CONTRACT_APPR", MANUAL),
+                new Col("CONTRACT_LEGAL", "법률지원부", "CONTRACT_APPR", MANUAL),
+                new Col("CONTRACT_BRANCH", "영업점 안내", "CONTRACT_APPR", MANUAL),
                 new Col("ATM", "ATM", "AFTER_CARE", MANUAL),
                 new Col("KB_CARD", "KB카드", "AFTER_CARE", MANUAL),
                 new Col("IT_BUILD", "전산구축", "AFTER_CARE", MANUAL),
@@ -82,7 +85,7 @@ final class PrepBoardColumns {
                 new Col("CEREMONY", "협약식", null, MANUAL)));
         ALL = Collections.unmodifiableList(l);
         List<Col> shown = new ArrayList<Col>();
-        for (Col c : l) { if (!"PRESENT_DOC".equals(c.cd)) { shown.add(c); } }
+        for (Col c : l) { if (!"PRESENT_DOC".equals(c.cd) && !PrepSteps.RATE_PRE.equals(c.cd)) { shown.add(c); } }
         SHOWN = Collections.unmodifiableList(shown);
         Map<String, Col> m = new HashMap<String, Col>();
         for (Col c : l) {

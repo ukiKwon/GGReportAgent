@@ -171,12 +171,33 @@ test('본문 맨 위: 모든 새 단계는 제목 바로 아래 완료 조건 �
   assert.ok(pt.condHtml(stepOf('PREP_WRITE'), view(), null, MARKS) === '');
 });
 
-test('1단계 본문: 배정 상자 맨 아래 제출 마감일, 사전준비 승인 요청 줄(작성하기·작성 중 줄 없음), 마감일 칸 상태', function () {
+test('1단계 본문: 수기 제출일과 읽기 전용 공고 제출일, 사전준비 승인 요청 줄', function () {
   const v = view({ prep4: { asg: 1, due: { state: 'ok', date: '2026-12-18' } } });
   const h = pt.bodyHtml(model(v, 'PREP_PLAN', { pd: PD_OK }));
   assert.ok(/data-act="plan-ask"/.test(h) && !/start-ask/.test(h));
   assert.ok(/<input id="pd-date" type="date" value="2026-12-18"/.test(h) && /data-act="pd-save"/.test(h), '영업(담당)은 입력·[저장]');
-  assert.ok(h.indexOf('<label class="pa-sub" for="pd-date">제안서 제출 마감일</label>') > 0);
+  assert.ok(h.indexOf('<label class="pa-sub" for="pd-date">제안서 작성기한</label>') > 0);
+  const manualPd = { state: 'ok', d: Object.assign({}, PD_OK.d, { final_submit_due: { notice_date: null, plan_date: null, rev_no: 0, can_edit: true } }) };
+  const manual = pt.dueBoxHtml({ pd: manualPd });
+  assert.ok(manual.includes('<input id="pd-final-date" type="date" value="" aria-describedby="pd-final-err pd-final-hint">'));
+  assert.ok(manual.includes('data-act="pd-final-save"') && manual.includes('<span class="pa-err" id="pd-final-hint">공고 마감일 미확인'));
+  const missing = pt.dueBoxHtml({ pd: Object.assign({}, manualPd, { finalErr: pt.T.p4.finalDueNeed }) });
+  assert.ok(missing.includes('aria-invalid="true"') && missing.includes('제안서 공고 마감일을 입력하세요.'));
+  const withNotice = pt.dueBoxHtml({ pd: PD_OK, row: { proposal_prep: { submit: { due_notice: '2026-12-22', submitted_on: '2026-12-19' } } } });
+  assert.ok(withNotice.includes('<input id="pd-final-date" type="date" value="2026-12-22" readonly'));
+  assert.ok(withNotice.indexOf('제안서 작성기한') < withNotice.indexOf('제안서 공고 마감일'));
+  assert.strictEqual((withNotice.match(/<input/g) || []).length, 2);
+  assert.ok(!withNotice.includes('2026-12-19'));
+  const stored = manualPd.d.final_submit_due;
+  stored.can_edit = false;
+  const denied = pt.dueBoxHtml({ pd: manualPd });
+  assert.ok(denied.includes('<input id="pd-final-date" type="date" value="" readonly') && !denied.includes('data-act="pd-final-save"'));
+  stored.can_edit = true;
+  stored.plan_date = '2026-12-20';
+  assert.strictEqual(pt.finalDueOf(manualPd).date, '2026-12-20');
+  stored.notice_date = '2026-12-22';
+  assert.strictEqual(pt.finalDueOf(manualPd).date, '2026-12-22');
+  assert.strictEqual(pt.finalDueOf(manualPd).canEdit, false);
   assert.ok(h.indexOf('미정') < 0, '미정 체크 없음');
   // 읽기만(can_edit 아님): 값만
   const ro = pt.bodyHtml(model(v, 'PREP_PLAN', { pd: { state: 'ok', d: { can_edit: false, steps: [{ step_cd: 'PROPOSAL', plan_date: '2026-12-18', rev_no: 2 }] } } }));
@@ -197,6 +218,22 @@ test('1단계 본문: 배정 상자 맨 아래 제출 마감일, 사전준비 �
   // 담당자 지정 전·끝난 건
   assert.ok(pt.bodyHtml(model(view({ state_cd: 'CONFIRMED' }), 'PREP_PLAN')).indexOf(pt.T.proposalLater) >= 0);
   assert.ok(pt.bodyHtml(model(view({ state_cd: 'CANCELLED' }), 'PREP_PLAN')).indexOf('data-act="plan-ask"') < 0);
+});
+
+test('담당자는 최종 제출일을 비워서 다음으로 넘어갈 수 없고 새 입력값은 먼저 저장한다', function () {
+  const pd = { state: 'ok', d: { can_edit: true, final_submit_due: { plan_date: '2026-12-20', can_edit: true } } };
+  const input = { value: '' }, calls = [];
+  const helper = PREP_SRC.slice(PREP_SRC.indexOf('function readyFinalDue('), PREP_SRC.indexOf('function loadPlanDue('));
+  const next = function () {};
+  const ready = new Function('pdNow', 'root', 'S', 'el', 'onPlanDue', 'openNextAsk', helper + '\nreturn readyFinalDue;')(
+    function () { return pd; }, { preptask: pt }, {}, function () { return input; },
+    function (final, done) { calls.push([final, done, input.value]); }, next);
+  assert.strictEqual(ready(), false);
+  input.value = '2026-12-21';
+  assert.strictEqual(ready(), false);
+  assert.deepStrictEqual(calls, [[true, next, ''], [true, next, '2026-12-21']]);
+  input.value = '2026-12-20';
+  assert.strictEqual(ready(), true);
 });
 
 test('배정 상자: 담당자 표는 소속|이름|업무 순서, 마감일 칸이 상자 맨 아래에 붙고 꺼진 상자·상자 없음은 마감일을 따로 한 상자로', function () {
@@ -338,9 +375,10 @@ test('caseHtml: 전산·디자이너 담당자는 구간 막대 아래 [작업�
 
 test('배선(정적): prep.js 마감일 불러오기·저장·초안·goNav(작업함)·단계 id, index.html CSS', function () {
   assert.ok(/req\('GET', base\(id\) \+ '\/plan-dates', undefined, ui\('prep_detail', 'plan_open'\)\)/.test(PREP_SRC), '마감일 불러오기');
-  assert.ok(/req\('PUT', base\(id\) \+ '\/plan-dates\/PROPOSAL', \{ plan_date: date, tbd: false, base_rev: f\.rev \}, ui\('prep_detail', 'plan_set'\)\)/.test(PREP_SRC), '저장: 미정 없음·개정 번호');
-  assert.ok(/case 'pd-save':/.test(PREP_SRC) && /case 'pd-retry':/.test(PREP_SRC));
-  assert.ok(prep.BOARD_DRAFT_IDS.indexOf('pd-date') >= 0, '다시 그려도 쓰던 날짜가 남는다');
+  assert.ok(PREP_SRC.includes("final ? 'FINAL_SUBMIT_DUE' : 'PROPOSAL'"));
+  assert.ok(/req\('PUT', base\(id\) \+ '\/plan-dates\/' \+ step, \{ plan_date: date, tbd: false, base_rev: f\.rev \}, ui\('prep_detail', 'plan_set'\)\)/.test(PREP_SRC), '저장: 미정 없음·개정 번호');
+  assert.ok(/case 'pd-save':/.test(PREP_SRC) && /case 'pd-final-save':/.test(PREP_SRC) && /case 'pd-retry':/.test(PREP_SRC));
+  ['pd-date', 'pd-final-date'].forEach(function (id) { assert.ok(prep.BOARD_DRAFT_IDS.includes(id)); });
   assert.ok(/S\.pd = null;/.test(PREP_SRC.slice(PREP_SRC.indexOf('function resetSteps(bd) {'), PREP_SRC.indexOf('function boardHooks() {'))), '건을 떠나면 비운다');
   assert.ok(/d\.view\.prep4 = pt\.prep4Facts\(d\.view,/.test(PREP_SRC), 'paintCase가 사실을 적는다');
   assert.ok(PREP_SRC.indexOf("curStep.id === 'PREP_WRITE'") > 0 && PREP_SRC.indexOf("curStep.id === 'PREP_APPR'") > 0 && PREP_SRC.indexOf("curStep.id === 'SUBMIT_DOCS'") < 0);

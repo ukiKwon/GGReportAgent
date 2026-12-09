@@ -24,11 +24,11 @@ test('stepState(5·6·7단계): 서버 stages가 정본 — 비대상·완료·�
   assert.strictEqual(c.cnt, '완료 1/2');
 });
 
-test('stepState: stages가 없으면 옛 계산(손 칸·이사회 과제+3칸) 그대로', function () {
+test('stepState: stages가 없으면 옛 계산(손 칸·이사회 과제+4칸) 그대로', function () {
   const r = { cells: { FIN_COMMITTEE: { mark_cd: 'IN_PROGRESS' } } };
   const o = pt.stepState(stepOf('FIN_COMMITTEE'), { state_cd: 'IN_PROGRESS' }, r, [{ mark_cd: 'IN_PROGRESS', name: '진행' }]);
   assert.deepStrictEqual(o, { glyph: 'prog', text: '진행', cnt: '', closed: false });
-  assert.strictEqual(pt.stepState(stepOf('BOARD_DOC'), { state_cd: 'IN_PROGRESS' }, r, []).cnt, '완료 0/4');
+  assert.strictEqual(pt.stepState(stepOf('BOARD_DOC'), { state_cd: 'IN_PROGRESS' }, r, []).cnt, '완료 0/5');
 });
 
 test('stepsModel·stepsHtml: 5·6·7단계는 숫자를 aria-hidden으로 두고 sr 글을 따로, 확인 필요는 글리프·숫자 없이 (확인 필요)', function () {

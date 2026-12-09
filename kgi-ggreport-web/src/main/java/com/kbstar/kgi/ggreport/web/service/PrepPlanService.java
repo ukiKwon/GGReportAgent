@@ -6,6 +6,7 @@ import com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck;
 import com.kbstar.kgi.ggreport.web.domain.PrepPlanDate;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.dto.PrepPlanIn;
+import com.kbstar.kgi.ggreport.web.mapper.ExtCheckMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepPlanMapper;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
@@ -38,6 +39,7 @@ public class PrepPlanService {
     public static final String ACT_SET = "SCHED_SET", ACT_SAME = "SCHED_SAME", ACT_VIEW = "SCHED_VIEW";
     static final int HISTORY_CAP = 100;
     private static final String DENY = "이 입찰 건의 담당자만 날짜를 적을 수 있습니다.";
+    private static final String NOTICE_DUE_DENY = "기관영업부 또는 기관사업부 소속의 이 건 영업 담당자만 공고 마감일을 수정할 수 있습니다.";
 
     private final PrepMapper preps;
     private final PrepPlanMapper mapper;
@@ -45,27 +47,53 @@ public class PrepPlanService {
     private final BidAssignmentService assignments;
     private final PrepAudit audit;
     private final PrepMeetingDates meetings;
+    private final ExtCheckMapper extChecks;
 
     public PrepPlanService(PrepMapper preps, PrepPlanMapper mapper, PrepService prep, BidAssignmentService assignments, PrepAudit audit,
-                           PrepMeetingDates meetings) {
+                           PrepMeetingDates meetings, ExtCheckMapper extChecks) {
         this.preps = preps; this.mapper = mapper; this.prep = prep; this.assignments = assignments; this.audit = audit;
         this.meetings = meetings;
+        this.extChecks = extChecks;
     }
 
     /** 감사 TASK_CD(TG_·EV_ + 단계) — 컨트롤러용. 모르는 단계·적을 수 없는 단계는 null(원문을 저장하지 않는다). PrepSteps 가 패키지 전용이라 여기서 연다. */
     public static String taskTag(String stepRaw) {
-        String step = PrepSteps.byCode(stepRaw);
+        String step = planStep(stepRaw);
         String kind = PrepSteps.planKind(step);
         return step == null ? null : PrepSteps.auditTask(kind == null ? PrepSteps.TARGET : kind, step);
     }
 
+    private static String planStep(String raw) {
+        return PrepSteps.FINAL_SUBMIT_DUE.equals(raw) ? raw : PrepSteps.byCode(raw);
+    }
+
+    private String officialDue(BidPrep bid) {
+        BidPrep subject = preps.selectBidSubject(bid.getBidCaseId());
+        String subjectCode = subject == null ? null : subject.getBidSubjectCd();
+        if (subjectCode != null && !BidSubjects.MAIN_BANK.equals(subjectCode)) { return null; }
+        return PrepBoardService.noticeDeadline(extChecks.selectLatestNoticeDeadlineOf(bid.getInstitutionId()));
+    }
+
+    private static boolean noticeDueSales(SysUser user) {
+        String dept = OrgScope.deptOf(user);
+        return BoardAccess.isSalesLine(user) && ("D_INST_SALES".equals(dept) || "D_INST_BIZ".equals(dept));
+    }
+
+    private boolean isClosed(String bidCaseId) {
+        Map<String, String> marks = new HashMap<String, String>();
+        for (PrepBoardCheck k : preps.selectStageMarksOf(bidCaseId)) { marks.put(k.getColCd(), k.getMarkCd()); }
+        return PrepStage5.isFinal(marks);
+    }
+
     @Transactional
     public Map<String, Object> save(SysUser me, Actor actor, BoardUiIds.Ui ui, String bidCaseId, String stepRaw, PrepPlanIn in) {
+        boolean finalDue = PrepSteps.FINAL_SUBMIT_DUE.equals(stepRaw);
+        if (finalDue && !noticeDueSales(me)) { throw new ApiException(403, NOTICE_DUE_DENY); }
         if (!PrepBoardService.canList(me)) { throw new ApiException(403, DENY); }
         boolean wellFormed = bidCaseId != null && bidCaseId.matches("[A-Za-z0-9._-]{1,64}");
         String state = wellFormed ? preps.selectStateForUpdate(bidCaseId) : null;   // 이 트랜잭션의 첫 문장 — 앞에 일반 SELECT 를 넣지 말 것
         if (state == null || !assignments.isActiveAssignee(bidCaseId, me.getEmpNo())) { throw new ApiException(403, DENY); }
-        String step = PrepSteps.byCode(stepRaw);
+        String step = planStep(stepRaw);
         if (step == null) { throw ApiException.notFound("plan step not found"); }
         String kind = PrepSteps.planKind(step);
         if (kind == null) { throw coded(409, "NOT_PLANNABLE", "이 단계는 날짜를 적지 않습니다."); }
@@ -76,15 +104,17 @@ public class PrepPlanService {
         boolean tbd = in != null && Boolean.TRUE.equals(in.getTbd());
         if (tbd && !stage) { throw coded(400, "TBD_NOT_ALLOWED", "이 단계는 미정을 고를 수 없습니다."); }
         String date = parseDate(in == null ? null : in.getPlanDate());
+        if (finalDue && date == null) { throw coded(400, "BAD_DATE", "제안서 공고 마감일을 입력하세요."); }
         if (tbd && date != null) { throw coded(400, "BAD_VALUE", "미정이면 날짜를 비워야 합니다."); }
         Integer base = in == null ? null : in.getBaseRev();
         if (base == null || base.intValue() < 0) { throw coded(400, "BAD_VALUE", "base_rev가 필요합니다."); }
         if (!PrepBoardService.CHECK_STATES.contains(state)) {
             throw coded(409, "STATE_CHANGED", "그 사이 상태가 바뀌었습니다. 새로 고친 뒤 다시 시도하세요.");
         }
-        Map<String, String> marks = new HashMap<String, String>();   // security P1-a — 끝난 건(탈락·협약 완료)은 읽기만
-        for (PrepBoardCheck k : preps.selectStageMarksOf(bidCaseId)) { marks.put(k.getColCd(), k.getMarkCd()); }
-        if (PrepStage5.isFinal(marks)) { throw coded(409, "CASE_CLOSED", "끝난 건은 날짜를 고칠 수 없습니다."); }
+        if (isClosed(bidCaseId)) { throw coded(409, "CASE_CLOSED", "끝난 건은 날짜를 고칠 수 없습니다."); }
+        if (finalDue && officialDue(preps.selectPrep(bidCaseId)) != null) {
+            throw coded(409, "NOTICE_DUE_EXISTS", "입찰공고에 마감일이 확인되어 직접 수정할 수 없습니다.");
+        }
         if (stage && meetings.isNonTarget(bidCaseId, step, false)) {   // NEXT 143 단계 3a — 대상 아님으로 고른 단계는 날짜를 적지 않는다(다시 '대상'으로 바꾼 뒤)
             throw coded(409, "STAGE_NON_TARGET", "대상 아님으로 정한 단계라 날짜를 적을 수 없습니다.");
         }
@@ -151,8 +181,14 @@ public class PrepPlanService {
         Map<String, Object> out = new LinkedHashMap<String, Object>();
         out.put("bid_case_id", bidCaseId);
         out.put("state_cd", p.getStateCd());
-        out.put("can_edit", PrepBoardService.CHECK_STATES.contains(p.getStateCd())
-                && assignments.isActiveAssignee(bidCaseId, me.getEmpNo()));   // 화면 단추 표시용 — 서버 판정은 save 가 다시 한다
+        boolean canEdit = PrepBoardService.CHECK_STATES.contains(p.getStateCd())
+                && assignments.isActiveAssignee(bidCaseId, me.getEmpNo());
+        out.put("can_edit", canEdit);   // 화면 단추 표시용 — 서버 판정은 save 가 다시 한다
+        Map<String, Object> finalDue = planOf(cur.get(PrepSteps.FINAL_SUBMIT_DUE), PrepSteps.FINAL_SUBMIT_DUE, PrepSteps.TARGET);
+        String noticeDate = officialDue(p);
+        finalDue.put("notice_date", noticeDate);
+        finalDue.put("can_edit", canEdit && noticeDueSales(me) && noticeDate == null && !isClosed(bidCaseId));
+        out.put("final_submit_due", finalDue);
         out.put("board_meeting_date", mt.get(PrepSteps.BOARD).date);   // 옛 키 유지 — 이제 plan 의 이사회 개최일(개정 없으면 옛 자료 날짜)
         out.put("steps", steps);
         out.put("history", hist);

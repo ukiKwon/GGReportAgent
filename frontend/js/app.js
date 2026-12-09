@@ -74,7 +74,12 @@
     if (tab !== 'soon' && root.portal && root.portal.unmount) root.portal.unmount();   // 시작화면을 떠나면 구독·요청을 거둔다(soon 안 다른 화면은 showSoon이 처리)
     if (tab !== 'soon' && root.exechome && root.exechome.unmount) root.exechome.unmount();   // 기관별 진행 현황·행사표도 같다
     if (tab !== 'soon' && root.eventsched && root.eventsched.unmount) root.eventsched.unmount();   // 행사 일정 관리도 같다
-    if (tab === 'map') { root.render.applyWatchStyles(); }
+    if (tab === 'map') {
+      const heading = document.getElementById('map-h');
+      const activeMapTab = document.querySelector('.tab-btn.active[data-tab="map"]');
+      if (heading && activeMapTab) heading.textContent = activeMapTab.textContent;
+      root.render.applyWatchStyles();
+    }
     // 탭을 벗어나면 폴링·스트림을 멈춘다(백그라운드에서 계속 돌지 않게).
     [['workflow', root.workflow], ['chat', root.chat], ['knowledge', root.knowledge],
      ['designer', root.designer], ['approvals', root.approvals], ['admin', root.admin], ['myinfo', root.myinfo]]
@@ -173,6 +178,7 @@
     });
     // 숨기는 순간 그 탭을 보고 있었다면 빈 화면이 남는다 — 지도로 되돌린다.
     app.paintNav(visible);
+    if (root.nav && activeTabKey() === root.nav.BANK_HOLDINGS_ID) activeKey = 'map';
     const back = rules.activeFallback(activeKey, visible);
     if (back) {
       const btn = document.querySelector('.tab-btn[data-tab="' + back + '"]');
@@ -776,6 +782,10 @@
 
   function activateItem(item) {
     if (item.soon) { app.showSoon(item.id, item.label, item.tag, item.note); return; }
+    if (root.nav && item.id === root.nav.BANK_HOLDINGS_ID) {
+      document.getElementById('tab-btn-' + item.id).click();
+      return;
+    }
     if (item.view && root.admin && root.admin.showView) root.admin.showView(item.view);
     const btn = document.getElementById('tab-btn-' + item.key);
     if (btn) btn.click();

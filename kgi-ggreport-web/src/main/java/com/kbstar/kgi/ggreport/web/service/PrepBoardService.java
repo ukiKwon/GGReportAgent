@@ -296,15 +296,19 @@ public class PrepBoardService {
     private Map<String, String> noticeDeadlines() {
         Map<String, String> m = new HashMap<String, String>();
         for (ExtCheck c : extChecks.selectLatestNoticeDeadlines()) {
-            String d = c.getDeadlineAt() == null ? "" : c.getDeadlineAt().trim();
-            if (c.getInstitutionId() == null || d.isEmpty()) { continue; }
-            try {
-                m.put(c.getInstitutionId(), LocalDate.parse(d).toString());
-            } catch (DateTimeParseException e) {
-                // 형식 밖 — 버린다
-            }
+            String d = noticeDeadline(c);
+            if (c.getInstitutionId() != null && d != null) { m.put(c.getInstitutionId(), d); }
         }
         return m;
+    }
+
+    static String noticeDeadline(ExtCheck check) {
+        if (check == null || check.getDeadlineAt() == null) { return null; }
+        try {
+            return LocalDate.parse(check.getDeadlineAt().trim()).toString();
+        } catch (DateTimeParseException e) {
+            return null;
+        }
     }
 
     private static int nullsLast(String a, String b) {
@@ -392,13 +396,6 @@ public class PrepBoardService {
         Map<String, PrepDocCount> docCounts = docCounts();   // NEXT 133: 11단계 제출서류 숫자 — 질의 1회, 읽기 실패면 null(칸 숫자만 비움)
         Set<String> pendingSubmit = submits.pendingByCase();   // 12-07 — 제출 칸 진행(결재 중) 판정, 질의 1회
         Set<String> reopenPendingSubmit = submits.reopenPendingByCase();   // 12-08 — 확정 취소 대기 표기, 질의 1회
-        Map<String, Map<String, Object>> rateCells;   // NEXT 145 3b — 질의 3회, 칸 값 4키만. 읽기 실패면 표 전체 500 대신 그 칸만 '확인 필요'(docCounts 와 같은 방식)
-        try {
-            rateCells = stageSvc.rateCells(ordered, checks);
-        } catch (DataAccessException e) {
-            LOG.warn("금리 승인 칸을 읽지 못했다(현황 표는 그대로, 그 칸만 확인 필요): cause={}", e.getClass().getSimpleName());
-            rateCells = Collections.<String, Map<String, Object>>emptyMap();
-        }
         // 12-08 S2 — 제안 준비 재료(proposal_prep): 질의 3회. 읽기 실패면 known=false 로 그 재료만 비운다(표 전체 500 금지, docCounts 와 같은 방식)
         // 질의마다 따로 읽는다 — 하나가 실패해도 나머지는 살린다. known = 일정(plans) 읽기 성공, 품의 건수 읽기 실패는 apprCnt == null(appr.count null)
         Map<String, PrepPlanDate> planOf;
@@ -486,8 +483,6 @@ public class PrepBoardService {
                     cells.put(c.cd, submitCell(ck.get(c.cd), pendingSubmit.contains(bid), reopenPendingSubmit.contains(bid), hideNames));
                 } else if (PrepBoardColumns.AUTO.equals(c.kind)) {
                     cells.put(c.cd, autoCell(c.cd, p, ts, st, designFinal.contains(bid)));
-                } else if (PrepBoardColumns.COMPUTED.equals(c.kind)) {
-                    cells.put(c.cd, rateCells.containsKey(bid) ? rateCells.get(bid) : PrepStageService.rateCellUnknown());
                 } else {
                     Map<String, Object> mc = manualCell(ck.get(c.cd), hideNames);
                     if ("SUBMIT_DOCS".equals(c.cd)) { putDocCounts(mc, docCounts, bid); }   // 숫자 3개만 — 파일 이름·사람 정보 없음(영업부서 전원 열람)

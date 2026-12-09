@@ -42,7 +42,7 @@ public class ExtCheckLimitSqlTest {
         String m = MapperConfigurations.sql(my, ExtCheckMapper.class, "selectLatestNoticeDeadlines", none);
         String o = MapperConfigurations.sql(or, ExtCheckMapper.class, "selectLatestNoticeDeadlines", none);
         for (String s : new String[]{m, o}) {
-            assertTrue(s, s.contains("ROW_NUMBER() OVER (PARTITION BY INSTITUTION_ID ORDER BY CHECKED_AT DESC, IMPORTED_AT DESC, CHECK_KEY)"));
+            assertTrue(s, s.replace("CHECK_KEY )", "CHECK_KEY)").contains("ROW_NUMBER() OVER (PARTITION BY INSTITUTION_ID ORDER BY CHECKED_AT DESC, IMPORTED_AT DESC, CHECK_KEY)"));
             assertTrue(s, s.contains("SOURCE_KIND = 'notice' AND STATUS_CD = 'found' AND DEADLINE_AT IS NOT NULL"));
             assertFalse(s, s.contains("FETCH FIRST") || s.contains("LIMIT") || s.contains("ROWNUM"));
         }

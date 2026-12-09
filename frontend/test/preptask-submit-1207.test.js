@@ -54,12 +54,12 @@ test('submitBoxHtml: 키 없음·null → 빈 문자열(화면 변화 없음)', 
   assert.strictEqual(pt.submitBoxHtml({}, view({ proposal_submit: null })), '');
 });
 
-test('submitBoxHtml: 켜짐 — [제출] 단추, 사전 설명 문구 없음', function () {
+test('submitBoxHtml: 켜짐 — [제안 준비완료] 단추, 사전 설명 문구 없음', function () {
   const h = box(ps(), 1);
   assert.ok(h.indexOf('data-act="sub-go"') > 0 && h.indexOf('class="pa-pri ts-sub-go"') > 0);
   assert.ok(h.indexOf('aria-disabled') < 0 && h.indexOf('aria-busy') < 0);
   assert.ok(h.indexOf('<p ') < 0 && h.indexOf('ts-note') < 0, '단추 옆·위에 설명 문구 없음');
-  assert.ok(h.indexOf('>제출</button>') > 0);
+  assert.ok(h.indexOf('>제안 준비완료</button>') > 0);
 });
 
 test('submitBoxHtml: 꺼짐(품의 0건)·누르는 중', function () {

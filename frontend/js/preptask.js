@@ -48,10 +48,11 @@
     step('NOTICE_CHECK', '입찰공고확인', 'notice', 'bid'),
     step('INST_ANALYSIS', '기관 정보 분석', 'auto', 'bid', { tasks: ['T1', 'T2'] }),
     step('PROFIT', '수익성분석', 'auto', 'bid', { tasks: ['T3'] }),
-    step('FIN_COMMITTEE', '가격결정위원회', 'manual', 'bid'),
-    step('RATE_PRE', '금리 승인', 'auto', 'bid'),   // NEXT 145 — 칸은 서버가 계산(직접 체크 없음). 본문은 위원회와 같은 4구획(사용자 12-06, stageKind가 위원회 경로에 태운다)
+    step('FIN_COMMITTEE', '금리승인', 'manual', 'bid'),
     step('BIZ_COMMITTEE', '출연금심의위원회', 'manual', 'bid'),
-    step('BOARD', '이사회 개최 준비 및 결과', 'board', 'bid', { id: 'BOARD_DOC', markLabel: '이사회', tasks: ['T5', 'T6'], subs: [sub('BOARD_SECRETARIAT', '사무국'), sub('BOARD_AUDIT', '감사·감시'), sub('BOARD_COMPLIANCE', '준법')] }),
+    step('BOARD', '이사회 개최 준비 및 결과', 'board', 'bid', { id: 'BOARD_DOC', markLabel: '이사회', tasks: ['T5', 'T6'], subs: [
+      sub('BOARD_SECRETARIAT', '이사회 사무국'), sub('BOARD_AUDIT', '일상감사'), sub('BOARD_MONITOR', '일상감시'), sub('BOARD_COMPLIANCE', '준법추진부'),
+    ] }),
     step('', '담당자 및 마감일정', 'plan', 'prep', { id: 'PREP_PLAN' }),
     step('', '제안서 및 제출서류 작성', 'write', 'prep', { id: 'PREP_WRITE', tasks: ['T4'], cells: [cell('PROPOSAL', '제안서'), cell('PRESENT_DOC', '발표자료'), cell('SUBMIT_DOCS', '제출서류')] }),
     step('', '제안서 품의', 'appr', 'prep', { id: 'PREP_APPR', cells: [cell('SUBMIT_MONITOR', '감시', 'SUBMIT_APPR'), cell('SUBMIT_PROPERTY', '재산상이익', 'SUBMIT_APPR'), cell('PROPOSAL_SUBMIT', '제안서 제출')] }),
@@ -59,7 +60,10 @@
     step('RESULT', '결과발표', 'manual', 'agree'),
     step('PRIORITY_NEGO', '우선협상', 'manual', 'agree'),
     step('AGREE_LEGAL', '협약서', 'manual', 'agree'),
-    step('CONTRACT_APPR', '협약체결품의', 'group', 'agree', { subs: [sub('CONTRACT_AUDIT', '감사·감시'), sub('CONTRACT_STRATEGY', '전략'), sub('CONTRACT_PROPERTY', '재산상이익'), sub('CONTRACT_BRANCH', '영업점안내')] }),
+    step('CONTRACT_APPR', '협약체결품의', 'group', 'agree', { subs: [
+      sub('CONTRACT_AUDIT', '일상감사'), sub('CONTRACT_MONITOR', '일상감시'), sub('CONTRACT_STRATEGY', '전략기획부'),
+      sub('CONTRACT_PROPERTY', '준법추진부'), sub('CONTRACT_LEGAL', '법률지원부'), sub('CONTRACT_BRANCH', '영업점 안내'),
+    ] }),
     step('AFTER_CARE', '사후 관리', 'group', 'agree', { subs: [sub('ATM', 'ATM'), sub('KB_CARD', 'KB카드'), sub('IT_BUILD', '전산구축'), sub('VIP', 'VIP 지정'), sub('RATE_APPROVAL', '적용 금리 확인')] }),
     step('CEREMONY', '협약식', 'manual', 'agree'),
   ];
@@ -412,12 +416,15 @@
     ptLbl: '발표 일시·장소', ptNone: '아직 적지 않음', ptAtOnly: '일시만 적음', ptPlaceOnly: '장소만 적음', ptMarked: '완료로 표시됨',
     finalHead: '제안서 확정본', finalNote: '작업함에서 결재까지 마친 확정본이 여기에 자동으로 들어옵니다. 이 목록에서는 올리거나 지울 수 없습니다.',
     finalCols: ['파일 이름', '결재 완료일', '결재자'], goTasks: '내 작업함으로 가기',
-    dueHead: '제안서 제출 마감일', dueSave: '저장', dueSaving: '저장 중…', dueSaved: '제안서 제출 마감일을 저장했습니다.',dueNeed: '마감일을 고르세요. 이 날짜는 미정으로 둘 수 없습니다.',
-    dueLoading: '마감일을 불러오는 중입니다…', dueFail: '마감일을 확인할 수 없습니다.', dueRef: function (d) { return '공고상 접수 마감: ' + d + ' (공고 자료, 참고)'; },
+    dueHead: '제안서 작성기한', dueSave: '저장', dueSaving: '저장 중…', dueSaved: '제안서 작성기한을 저장했습니다.', dueNeed: '작성기한을 고르세요. 이 날짜는 미정으로 둘 수 없습니다.',
+    dueLoading: '마감일을 불러오는 중입니다…', dueFail: '마감일을 확인할 수 없습니다.',
+    finalDueHead: '제안서 공고 마감일', finalDueNone: '공고 마감일 미확인',
+    finalDueNeed: '제안서 공고 마감일을 입력하세요.', finalDueSaved: '제안서 공고 마감일을 저장했습니다.',
+    finalDueLocked: '입찰공고에 마감일이 확인되어 직접 수정할 수 없습니다.',
     apprHead: '제안서 품의 자료', filesHidden: '담당자 화면에서는 파일 이름만 볼 수 있습니다.',
     ptAt: '발표 일시', ptPlace: '발표 장소', ptEmpty: '—',
-    // [제출] = 영업팀장 확인을 올리는 일(12-07). 승인되면 제출 완료. 단추 옆에 사전 설명 문구는 두지 않는다.
-    subGo: '제출', subBusy: '제출하는 중…', subCancel: '요청 취소',
+    // [제안 준비완료]로 영업팀장 확인을 요청한다.
+    subGo: '제안 준비완료', subBusy: '제출하는 중…', subCancel: '요청 취소',
     subNot: '아직 제출하지 않았습니다.', subDone: function (d) { return d ? '제출함 · ' + d : '제출함'; }, subPend: '영업팀장 확인 대기',
     subOk: '영업팀장 확인을 올렸습니다.', subCancelOk: '제출 요청을 취소했습니다.',
     subFail: '제출하지 못했습니다. 아래 과정을 먼저 끝내세요.', subFailGeneric: '제출하지 못했습니다. 끝나지 않은 과정이 있습니다. 화면을 새로 고쳐 확인하세요.',
@@ -455,6 +462,16 @@
       if (st) return Object.assign(base, { state: 'ok', date: str(st.plan_date).slice(0, 10), rev: Number(st.rev_no) || 0, canEdit: p.d.can_edit === true });
     }
     return Object.assign(base, { state: p.state === 'loading' ? 'loading' : 'unknown', date: '', rev: 0, canEdit: false });
+  };
+  pt.finalDueOf = function (pd, row) {
+    const d = pd && pd.state === 'ok' && pd.d;
+    const final = d && d.final_submit_due;
+    const proposal = row && row.proposal_prep;
+    const notice = dayOf(final ? final.notice_date : proposal && proposal.submit && proposal.submit.due_notice);
+    const manual = final ? dayOf(final.plan_date) : '';
+    return { date: notice || manual, notice: notice, rev: final ? Number(final.rev_no) || 0 : 0,
+      canEdit: !!final && !notice && final.can_edit === true && !(row && row.ended),
+      busy: !!(pd && pd.busy), err: str(pd && pd.finalErr) };
   };
   // 필수 제출서류 { m(필수 수), n(준비된 수) } | null. 살아 있는 목록(S.sd)이 있으면 그 값, 없으면 현황 줄의 서버 칸.
   pt.docsOf = function (x) {
@@ -549,7 +566,7 @@
       // 이사회 필수 구획 1·2·5(사용자 12-07 — 5 개최 결과 확인 안에 결과 등록과 부서별 확인이 함께 있다)
       bd: {
         matOk: function (n) { return n ? '숫자 확인함(버전 ' + n + ')' : '숫자 확인함'; }, matStale: '확인 뒤 자료가 바뀜, 다시 확인', matNone: '숫자 확인 전',
-        // 결과 등록과 부서별 확인은 한 구획 '5 개최 결과 확인'(사용자 12-07 오후). 서버 sections.result·cells 판정은 그대로, 끝남은 둘 다 true일 때.
+        // 결과 등록은 구획 5, 부서별 확인은 구획 2에 표시한다.
         resOk: '결과 등록함', resNone: '결과 등록 전',
         cellsOk: '부서별 확인 완료', cellsNone: '부서별 확인 전', cellsPart: function (t, k) { return '부서별 확인 ' + t + '칸 중 ' + k + '칸'; },
       },
@@ -574,7 +591,6 @@
       bdDateNone: '개최 예정일을 적지 않았습니다. 일정 전이면 \'미정\'에 체크하고 [저장]을 누르세요.',   // 옛 C4 창 안내 '일정 전이면 1 이사회 개최일자에서 미정에 체크해 두세요'를 이어받는다
       bdMat: '수익성 분석표에서 옮겨 온 숫자를 원본과 맞춰 본 뒤 [확인]을 누르세요.',
       bdMatStale: '확인한 뒤 이사회 자료가 바뀌었습니다. 바뀐 숫자를 보고 다시 [확인]을 누르세요.',
-      bd56: '5 개최 결과 확인',
       bdResult: '의결 결과(가결·부결)를 등록하지 않았습니다.',
       bdCells: '부서별 칸을 모두 기록하지 않았습니다.',
     },
@@ -589,10 +605,10 @@
     blockDefault: '지금은 비대상으로 바꿀 수 없습니다.',
     noUnknown: '결과·승인안·자료 확인·완료 기록이 있어 확인 필요로 되돌릴 수 없습니다.',
     planLocked: '결재 중이거나 제안서 작성으로 넘어간 건이라 이사회 개최 여부를 바꿀 수 없습니다.',
-    secBoard: { date: '이사회 개최일자', doc: '이사회 자료 준비', add: '이사회 추가 자료 등록', script: '이사회 발표 자료 생성', result: '개최 결과 확인' },   // 결과 등록·결과 문서·실제 개최일·부서별 확인이 한 구획(사용자 12-07)
+    secBoard: { date: '이사회 개최일자', doc: '이사회 자료 준비', add: '이사회 추가 자료 등록', script: '이사회 발표 자료 생성', result: '개최 결과 확인' },
     // 위원회 4구획(사용자 12-05): 1 개최일자 → 2 승인안(가격결정위원회 금리·출연금심의위원회 금액) → 3 담당자 파일 등록 → 4 개최 결과 확인
     secCommittee: function (meet, sk, rate) { return { date: rate ? G.rt.sec.date : meet + ' 개최일자', sheet: G.sh.title[shk(sk)], add: '담당자 파일 등록', result: rate ? G.rt.sec.result : '개최 결과 확인' }; },
-    errSec: { date: '1 개최일자', mat_check: '2 이사회 자료 준비', sheet: '2 승인안', result: '5 개최 결과 확인', cells: '5 개최 결과 확인' },
+    errSec: { date: '1 개최일자', mat_check: '2 이사회 자료 준비', sheet: '2 승인안', result: '5 개최 결과 확인', cells: '2 이사회 자료 준비(부서별 확인)' },
     date: {
       label: '개최 예정일', heldLabel: '개최일', tbd: '미정', save: '저장',
       ariaSave: function (meet) { return meet + ' 개최일자 저장'; },
@@ -666,7 +682,9 @@
     // 위원회 구획 2 승인안(사용자 12-05). 키 = 승인안 종류: RATE(가격결정위원회 금리, 연 %) · AMOUNT(출연금심의위원회 금액, 억원)
     sh: {
       title: { RATE: '금리 승인안', AMOUNT: '금액 승인안' },
-      nameLabel: { RATE: '상품 이름', AMOUNT: '이름' },
+      nameLabel: { RATE: '상품 명', AMOUNT: '항목' },
+      nameEdit: { RATE: '상품 명 수정', AMOUNT: '항목명 수정' },
+      defaultName: { RATE: '', AMOUNT: '금액승인(안)' },
       namePh: { RATE: '예: MMDA', AMOUNT: '예: 출연금' },
       kindPh: { RATE: '', AMOUNT: '예: 협력사업비' },
       unit: { RATE: '단위: 연 %, 소수 둘째 자리까지', AMOUNT: '단위: 억원, 소수 둘째 자리까지' },
@@ -717,10 +735,10 @@
   T.cond.stageBoard = '꼭 끝낼 구획 3개(1 개최일자 · 2 이사회 자료 준비 · 5 개최 결과 확인)를 끝내고 [다음]을 누르면 완료로 표시됩니다. 3·4는 선택입니다.';
   T.cond.stageCommittee = '꼭 끝낼 구획 2개(1 개최일자 · 2 승인안)를 끝내고 [다음]을 누르면 완료로 표시됩니다. 개최일자가 \'미정\'이면 끝나지 않습니다. 3 담당자 파일·4 개최 결과 확인은 선택입니다.';
 
-  pt.SEC_ORDER = ['date', 'doc', 'add', 'script', 'result'];   // 이사회 5구획(사용자 12-07 오후): 5 개최 결과 확인 = 결과 등록 + 부서별 확인
+  pt.SEC_ORDER = ['date', 'doc', 'add', 'script', 'result'];
   pt.SEC_ORDER_CM = ['date', 'sheet', 'add', 'result'];   // 위원회 4구획(사용자 12-05) — 'add' = 담당자 파일 등록(위원회 자료 올리기 블록 그대로)
   pt.secOrder = function (kind) { return kind === 'BOARD' ? pt.SEC_ORDER : pt.SEC_ORDER_CM; };
-  pt.SERVER_SEC = { date: 'date', mat_check: 'doc', sheet: 'sheet', result: 'result', cells: 'result' };   // 서버 sections 키 → 화면 구획 키
+  pt.SERVER_SEC = { date: 'date', mat_check: 'doc', sheet: 'sheet', result: 'result', cells: 'doc' };
   // 금리 승인(RATE_PRE): 담당자 파일 RATE_DOC · 승인 결과 문서(기존 승인 문서 종류) RATE_PRE
   pt.COMMITTEE_FILES = { FIN_COMMITTEE: { doc: 'FIN_DOC', res: 'FIN_RES' }, BIZ_COMMITTEE: { doc: 'BIZ_DOC', res: 'BIZ_RES' }, RATE_PRE: { doc: 'RATE_DOC', res: 'RATE_PRE' } };
   // 분기는 id로 한다(순번·인덱스 금지, J1). STEPS의 kind·순서는 그대로 둔다. 금리 승인(RATE_PRE)도 위원회 경로(사용자 12-06) — 다른 점은 pt.isRatePre로 가른다.
@@ -763,7 +781,6 @@
     if (kind === 'BOARD') {
       const doc = s.mat_check === true, result = s.result === true, cells = s.cells === true, date = s.date === true;
       const o345 = doc || result || cells;
-      // 부서별 확인은 5 개최 결과 확인 안으로 들어갔다 — 예전에는 결과 등록 뒤에만 열려 사용자 화면에서 보이지 않았다(사용자 12-07)
       return { date: true, doc: date || o345, add: o345, script: o345, result: o345 };
     }
     const m = mt || {}, o = s.date === true || s.sheet === true || s.result === true || m.tbd === true || !!str(m.date);
@@ -781,6 +798,8 @@
     }
     return out;
   };
+  pt.RATE_HOLD_BLOCK = '금리 승인 결과와 승인자료가 등록돼 있어 변경할 수 없습니다.';
+  pt.deferHoldWarning = function (s, st) { return !!s && s.cd === 'FIN_COMMITTEE' && !!st && st.hold_cd === 'TARGET'; };
   // 승인안 400 BAD_VALUE → 화면 문구(design 12-05 P2-2: 서버 문장 대신 detail.field·row로 G.sh 문구를 다시 만든다). 못 고르면 ''.
   // 숫자 칸(금리·금액)과 줄 수만 고른다 — 이름·구분·비고·메모는 서버 사유(빈 값·문자·길이)가 여럿이라 기본 문구로 둔다.
   function sheetBadText(op, d, sk) {
@@ -810,11 +829,13 @@
       if (c === 'MEETING_DATE_REQUIRED') return cm ? E.meetDateCm : E.meetDate;
       if (c === 'BAD_DATE') return rate ? G.rt.badDate : E.badDate;
       if (c === 'BAD_MATERIAL') return E.badMat;
+      if (op === 'consultation' && c === 'BAD_VALUE') return '협의대상을 다시 선택해 주세요.';
       if (sh && c === 'BAD_VALUE') return sheetBadText(op, d, xsk) || (op === 'memo' ? E.memoBad : E.sheetBad);
       if (op === 'result' && (c === 'BAD_VALUE' || c === 'AGENDA_NO_NOT_ALLOWED')) return E.agenda;
       return '처리하지 못했습니다 (400)';
     }
     if (st === 409) {
+      if (op === 'hold' && x.deferHold && ['COMMITTEE_RESULT_SET', 'SHEETS_EXIST', 'HAS_RECORDS'].includes(c)) return pt.RATE_HOLD_BLOCK;
       switch (c) {
         case 'STALE_STAGE': case 'STALE_PLAN': return E.stale;
         case 'STATE_CHANGED': return E.stateChanged;
@@ -918,6 +939,7 @@
   // sid = 저장된 항목은 set_no, 새 항목은 'n'+번호. 행 칸 이름은 서버 필드 이름 그대로(오류 detail.field와 맞춘다). 금리는 천분의 1 정수로 더한다(부동소수 오차 없음).
   // 사용자·서버 글(이름·구분·비고·메모·작성자)은 모두 esc() 뒤에 넣는다 — 메모 줄바꿈은 CSS pre-wrap(<br>로 바꾸지 않는다, security 12-05).
   const ICO_PLUS = '<svg class="ts-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2v8M2 6h8"/></svg>';
+  const ICO_PENCIL = '<svg class="ts-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 8.5 8.5 2l1.5 1.5L3.5 10H2zm5-5 1.5 1.5"/></svg>';
   const ICO_CAL = '<svg class="ts-ico" viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="2.5" width="9" height="8" rx="1"/><path d="M1.5 5h9M4 1.2v2.3M8 1.2v2.3"/></svg>';
   const ICO_CHEV = '<svg class="ts-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 7.5 6 4 9.5"/></svg>';
   const RATE_RX = /^-?\d{1,2}(\.\d{1,2})?$/;   // 소수 둘째 자리까지(사용자 12-06) — '%'·앞 '+'는 rateClean으로 뗀 뒤 검사
@@ -991,8 +1013,8 @@
   };
   pt.sheetDirty = function (sk, d, set) { return !set || JSON.stringify(d) !== JSON.stringify(pt.sheetDraftOf(sk, set)); };
   pt.sheetTitle = function (sk, name) {
-    const nm = str(name).trim();
-    return nm ? { text: nm + ' ' + G.sh.title[shk(sk)], blank: false } : { text: G.sh.needName(sk).replace(/\.$/, ''), blank: true };
+    const nm = str(name).trim(), k = shk(sk);
+    return nm ? { text: nm === G.sh.defaultName[k] ? nm : nm + ' ' + G.sh.title[k], blank: false } : { text: G.sh.needName(k).replace(/\.$/, ''), blank: true };
   };
   pt.sheetStatus = function (set, dirty) { return dirty ? G.sh.dirty : set ? G.sh.saved(str(set.by_name).trim(), pt.kstMin(set.saved_at)) : ''; };
   // 저장 전 검사 → null | { field(서버 필드 이름), row(1부터, 이름은 0), text }. 줄 번호는 화면 순서(빈 줄 포함 — 서버 detail.row와 같다).
@@ -1064,7 +1086,8 @@
     const k = shk(o.sk), H = G.sh, cols = pt.SHEET_COLS[k], key = str(o.key), ro = o.ro === true, ui = o.ui || {};
     const busy = str(o.busy), err = o.err && typeof o.err === 'object' ? o.err : null, isRate = k === 'RATE';
     const canMemo = o.st && typeof o.st.can_memo === 'boolean' ? o.st.can_memo : !ro;
-    const items = pt.sheetItems(o.st, k, ro ? null : (ui.sh || {})[key]);
+    const sheetUi = ro ? null : (ui.sh || {})[key];
+    const items = pt.sheetItems(o.st, k, sheetUi);
     const dis = function (op) { return busy === op ? ' aria-disabled="true"' : ''; };
     const saving = function (op) { return busy === op ? '<span class="ts-saving">' + esc(T.saving) + '</span>' : ''; };
     const id = function (sid, tail) { return 'ts-sh-' + sid + (tail ? '-' + tail : ''); };
@@ -1127,6 +1150,7 @@
       const sid = it.sid, no = '2-' + (i + 1), t = pt.sheetTitle(k, it.d.name), hid = id(sid, 'h'), eid = id(sid, 'err');
       const lbl = no + ' ' + (t.blank ? H.noName(k) : t.text);
       const e = err && (err.op === 'sheet:' + sid || err.op === 'sheetDel:' + sid) ? err : null;
+      const nameOpen = (sheetUi && sheetUi.editName === sid) || (e && e.field === 'set_name');
       const inv = function (f, j) {
         const hit = !!e && str(e.field) === f && (j == null ? !(Number(e.row) > 0) : Number(e.row) === j + 1);
         return hit ? ' aria-invalid="true" aria-describedby="' + eid + '"' : '';
@@ -1136,8 +1160,10 @@
         : '<tr class="tb-empty"><td colspan="' + nCol + '"><span class="sr-only">' + esc(H.emptyRow) + '</span></td></tr>';
       let s = '<section class="ts-rset" id="' + id(sid) + '" aria-labelledby="' + hid + '"><div class="ts-rset-h"><h5 id="' + hid + '" tabindex="-1"><span class="ts-rset-n">' + no + '</span>' +
         '<span class="ts-rset-t' + (t.blank ? ' is-blank' : '') + '">' + esc(t.text) + '</span></h5>' +
+        (!ro && !nameOpen ? '<button type="button" class="ts-rset-edit end" data-act="sh-name-edit"' + at(sid) +
+          ' aria-label="' + esc(no + ' ' + H.nameEdit[k]) + '" aria-controls="' + id(sid, 'name') + '" aria-expanded="false">' + ICO_PENCIL + '</button>' : '') +
         (ro ? '' : '<button type="button" class="end" data-act="sh-del"' + at(sid) + ' aria-label="' + esc(lbl + ' ' + H.del) + '"' + dis('sheetDel:' + sid) + '>' + esc(H.del) + '</button>' + saving('sheetDel:' + sid)) + '</div>';
-      if (!ro) s += '<div class="ts-rset-name"><label for="' + id(sid, 'nm') + '">' + esc(H.nameLabel[k]) + '</label><input type="text" id="' + id(sid, 'nm') + '"' + at(sid, 'set_name') +
+      if (!ro) s += '<div class="ts-rset-name" id="' + id(sid, 'name') + '"' + (nameOpen ? '' : ' hidden') + '><label for="' + id(sid, 'nm') + '">' + esc(H.nameLabel[k]) + '</label><input type="text" id="' + id(sid, 'nm') + '"' + at(sid, 'set_name') +
         ' maxlength="30" placeholder="' + esc(H.namePh[k]) + '" value="' + esc(it.d.name) + '"' + inv('set_name') + '></div>';
       s += '<table class="ts-rt' + (ro ? ' is-ro' : '') + '" aria-labelledby="' + hid + '"><caption>' + esc(H.unit[k]) + '</caption>' + colgroup + thead + '<tbody>' + body + '</tbody></table>';
       if (e && e.text) s += '<p class="ts-rt-err" id="' + eid + '" role="alert">' + esc(e.text) + '</p>';
@@ -1154,6 +1180,7 @@
     if (!items.length) return '<div class="ts-empty"><p>' + esc(H.empty[k]) + '</p>' + addBtn + '</div>' + addErr;
     return '<div class="ts-rsets">' + items.map(itemHtml).join('') + '</div>' + (ro ? '' : '<div class="ts-acts">' + addBtn + '</div>' + addErr);
   };
+  pt.CONSULTATION_OPTIONS = [['LEAD_DEPT', '주무부서'], ['PRICE_COMMITTEE', '가격결정위원회'], ['SUB_ALCO', 'Sub-alco']];
   // 5·6·7단계 본문(J1~J13). m = bodyHtml과 같은 모델 + { stUi, cmDoc, cmRes }. gate = markGate 결과. 쪽 넘김은 bodyHtml이 붙인다.
   pt.stageBodyHtml = function (m, s, kind, gate) {
     const v = m.view || {}, key = s.cd, st = pt.stageOf(v, s), ui = m.stUi || {};
@@ -1164,14 +1191,18 @@
     const sec = st.sections && typeof st.sections === 'object' ? st.sections : {}, mt = pt.planDate(s, st);
     const busy = (ui.busy || {})[key] || '', err = (ui.err || {})[key] || null;
     const ro = pt.stageReadOnly(st, gate);
-    const errP = function (op) { return err && err.op === op && err.text ? '<p class="ap-err" role="alert">' + esc(err.text) + '</p>' : ''; };
+    const errP = function (op) {
+      if (!err || err.op !== op || !err.text) return '';
+      const id = key === 'FIN_COMMITTEE' && op === 'hold' && err.text === pt.RATE_HOLD_BLOCK ? ' id="ts-rate-hold-warning"' : '';
+      return '<p class="ap-err" role="alert"' + id + '>' + esc(err.text) + '</p>';
+    };
     const saving = function (op) { return busy === op ? '<span class="ts-saving">' + esc(T.saving) + '</span>' : ''; };
     const aria = function (op) { return busy === op ? ' aria-disabled="true"' : ''; };
     let h = '';
     if (ro) {   // 읽기 전용: 3값 선택 대신 글자(J6)
       h += '<dl class="ts-facts"><div><dt>' + esc(G.hold.lead) + '</dt><dd>' + esc(G.hold[hold] || G.hold.UNKNOWN) + '</dd></div></dl>' + note(gate.can ? pb.T.infoNotMine : gate.why);
     } else {
-      const lk = pt.holdLocks(kind, st, v, rate), dis = {};
+      const lk = pt.deferHoldWarning(s, st) ? {} : pt.holdLocks(kind, st, v, rate), dis = {};
       ['TARGET', 'NON_TARGET', 'UNKNOWN'].forEach(function (c) { if (lk[c]) dis[c] = true; });
       const why = [lk.NON_TARGET, lk.UNKNOWN, lk.TARGET].filter(function (x, i, a) { return x && a.indexOf(x) === i; });
       h += '<div class="ts-markrow ts-hold"><span class="ts-hold-l" id="ts-hold-l">' + esc(G.hold.lead) + '</span>' +
@@ -1180,6 +1211,18 @@
         // 'n개 중 k개 끝남' 글자는 완료 조건 목록의 묶음 이름(aria-label)이 대신한다(위원회 12-06, 이사회 12-07)
         saving('hold') + '</div>' +
         (why.length ? '<div id="ts-hold-why">' + why.map(function (x) { return note(x); }).join('') + '</div>' : '') + errP('hold');
+    }
+    if (key === 'FIN_COMMITTEE') {
+      if (ro) {
+        const choice = pt.CONSULTATION_OPTIONS.find(function (x) { return x[0] === st.consultation_cd; });
+        h += '<dl class="ts-facts"><div><dt>협의대상</dt><dd>' + esc(choice ? choice[1] : '미선택') + '</dd></div></dl>';
+      } else {
+        const disabled = {};
+        if (busy) pt.CONSULTATION_OPTIONS.forEach(function (x) { disabled[x[0]] = true; });
+        h += '<div class="ts-markrow ts-hold"><span class="ts-hold-l" id="ts-consultation-l">협의대상</span>' +
+          pt.segHtml({ name: 'ts-consultation', labelledBy: 'ts-consultation-l', act: 'stage-consultation',
+            value: st.consultation_cd, disabled: disabled, busy: busy === 'consultation', opts: pt.CONSULTATION_OPTIONS }) + saving('consultation') + '</div>' + errP('consultation');
+      }
     }
     h += errP('done');   // [다음] 창에서 완료 저장이 막힌 오류 — 읽기 전용이어도 보인다
     // 위원회(사용자 12-06)·이사회(12-07): 완료 조건 문장 대신 자동 체크 목록(대상일 때. 완료 뒤에도 그대로 두고, 필수가 모두 끝난 완료 상태에서만 아래 한 줄을 더한다).
@@ -1225,30 +1268,28 @@
     // dirty(위원회·이사회): 날짜 초안은 prep.paintCase가 그리기 전에 담아 stUi.dateDirty[단계]로 넘긴다(DOM 값이라 여기서는 모른다). 이사회는 결과 등록 뒤 날짜 칸이 잠기므로 제외.
     add('date', { show: true, done: dDone, glyph: dDone ? 'done' : '', sum: dSum, body: dateBody, dirty: !ro && !(isB && sec.result === true) && (ui.dateDirty || {})[key] === true });
     if (isB) {
-      // 2 이사회 자료 준비 + [확인](J8)
-      const mc = st.mat_check || {}, mDone = sec.mat_check === true, stale = st.mat_check_stale === true;
+      // 2 이사회 자료 준비: 부서별 확인 → 자료 준비와 숫자 확인
+      const mc = st.mat_check || {}, mDone = sec.mat_check === true, cDone = sec.cells === true, stale = st.mat_check_stale === true;
+      const B = G.ck.bd, g = pt.groupCount(m.row, s);
+      const cellPart = cDone ? B.cellsOk : m.row && g.total ? B.cellsPart(g.total, g.done + g.na) : B.cellsNone;
       const snap = b.state === 'ok' ? b.snapNo : (Number(mc.snap_no) || 0);
       const matRow = !ro && b.state === 'ok' && !mDone
         ? '<div class="ts-acts"><button type="button" id="ts-mat-ok" data-act="stage-mat" aria-label="' + esc(G.mat.aria(b.snapNo)) + '"' + aria('mat') + '>' + esc(G.mat.btn) + '</button>' + saving('mat') + '</div>' : '';
-      add('doc', { show: open.doc, done: mDone, glyph: mDone ? 'done' : stale ? 'prog' : '',
-        sum: stale ? G.mat.stale(snap) : mDone ? G.mat.sumOk(Number(mc.snap_no) || snap, b.state === 'ok' && b.confirmed === true) : G.pending,
-        body: (tasksBlock(m, { tasks: ['T5'] }) || '') + pt.boardBlockHtml(b) + matRow + errP('mat') });
+      const matPart = stale ? G.mat.stale(snap) : mDone ? G.mat.sumOk(Number(mc.snap_no) || snap, b.state === 'ok' && b.confirmed === true) : G.pending;
+      add('doc', { show: open.doc, done: mDone && cDone, glyph: mDone && cDone ? 'done' : (mDone || cDone || stale) ? 'prog' : '',
+        sum: matPart + ', ' + cellPart,
+        body: '<div class="ts-subsec" role="group" aria-labelledby="ts-marks-h"><h5 class="ts-subh" id="ts-marks-h">' + esc(T.secMarks) + '</h5>' +
+          markBlock(m, s, { can: gate.can && !ro, why: gate.why }) + '</div>' +
+          (tasksBlock(m, { tasks: ['T5'] }) || '') + pt.boardBlockHtml(b) + matRow + errP('mat') });
       // 3·4 선택 구획
       const nAdd = fileCount(m.attach, 'BOARD_ADD'), t6 = tasksOf(v, { tasks: ['T6'] })[0], t6done = !!t6 && t6.state === 'DONE';
       add('add', { show: open.add, opt: true, sum: nAdd ? '파일 ' + nAdd + '개' : '올린 파일 없음', body: m.addFiles ? str(m.addFiles) : note(T.filesLater) });
       add('script', { show: open.script, opt: true, glyph: t6done ? 'done' : '', sum: t6done ? '완료로 표시함' : '필요할 때 만듭니다', body: pt.scriptBlockHtml(m) });
-      // 5 개최 결과 확인(사용자 12-07 오후) — 위원회 '4 개최 결과 확인'과 같은 한 구획. 위: 결과 등록·결과 문서·실제 개최일(J9, 의결 결과는 이사회 자료의 결과 칸을 그대로 쓴다),
-      // 아래: 부서별 확인(옛 구획 6 본문 그대로). 서버 sections.result·cells 판정은 그대로 — 끝남은 둘 다 true일 때.
-      const rDone = sec.result === true, cDone = sec.cells === true, bR = Object.assign({}, b, { canResult: b.canResult === true && !ro, canMeeting: false });
-      const g = pt.groupCount(m.row, s), kk = g.done + g.na, B = G.ck.bd;
+      // 5 개최 결과 확인: 결과 등록·결과 문서·실제 개최일
+      const rDone = sec.result === true, bR = Object.assign({}, b, { canResult: b.canResult === true && !ro, canMeeting: false });
       const resPart = rDone ? ([T.resNames[str(b.resultCd)] || '', b.meeting ? b.meeting + ' 개최' : '', str(b.agendaNo)].filter(Boolean).join(', ') || B.resOk) : B.resNone;
-      const cellPart = cDone ? B.cellsOk : g.total ? B.cellsPart(g.total, kk) : B.cellsNone;
-      const allDone = rDone && cDone;
-      add('result', { show: open.result, done: allDone, glyph: allDone ? 'done' : (rDone || cDone) ? 'prog' : '',
-        sum: resPart + ', ' + cellPart,
-        body: pt.boardResultHtml(bR, { early: true }) + (m.resFiles ? str(m.resFiles) : note(T.filesLater)) + pt.resDateHtml(bR) +
-          '<div class="ts-subsec" role="group" aria-labelledby="ts-marks-h"><h5 class="ts-subh" id="ts-marks-h">' + esc(T.secMarks) + '</h5>' +
-          markBlock(m, s, { can: gate.can && !ro, why: gate.why }) + '</div>' });
+      add('result', { show: open.result, done: rDone, glyph: rDone ? 'done' : '', sum: resPart,
+        body: pt.boardResultHtml(bR, { early: true }) + (m.resFiles ? str(m.resFiles) : note(T.filesLater)) + pt.resDateHtml(bR) });
     } else {
       const cf = pt.COMMITTEE_FILES[s.id] || {}, nDoc = fileCount(m.attach, cf.doc), shDone = sec.sheet === true;
       // 2 승인안(사용자 12-05) — 가격결정위원회 금리·출연금심의위원회 금액. 필수 구획(서버 sections.sheet).
@@ -1408,9 +1449,9 @@
     const mTxt = mDone ? B.matOk(Number(mc.snap_no) || 0) : st.mat_check_stale === true ? B.matStale : B.matNone;
     let cTxt = cDone ? B.cellsOk : B.cellsNone;
     if (!cDone && o && o.row) { const g = pt.groupCount(o.row, s), kk = g.done + g.na; if (g.total) cTxt = kk === g.total ? B.cellsOk : B.cellsPart(g.total, kk); }
-    // 5 개최 결과 확인(결과 등록 + 부서별 확인, 사용자 12-07): 끝남은 sections.result·cells가 모두 true일 때만. 서버 판정은 그대로.
-    return [{ label: no('date') + ' ' + name.date, text: dTxt, done: dDone }, { label: no('doc') + ' ' + name.doc, text: mTxt, done: mDone },
-      { label: no('result') + ' ' + name.result, text: (rDone ? B.resOk : B.resNone) + ', ' + cTxt, done: rDone && cDone }];
+    return [{ label: no('date') + ' ' + name.date, text: dTxt, done: dDone },
+      { label: no('doc') + ' ' + name.doc, text: mTxt + ', ' + cTxt, done: mDone && cDone },
+      { label: no('result') + ' ' + name.result, text: rDone ? B.resOk : B.resNone, done: rDone }];
   }
   // 위원회 필수 구획(1 개최일자 · 2 승인안) → [{ label, text, done }]. 목록은 서버 값만 보인다 — 저장 안 한 변경은 [저장] 옆 글자가 맡는다.
   pt.condChecks = function (s, st, o) {
@@ -1461,11 +1502,12 @@
     const out = [];
     if (x.dateDirty === true) out.push({ label: lab('date'), text: A.dateDirty });
     else if (sec.date !== true) out.push({ label: lab('date'), text: A.bdDateNone });
-    if (sec.mat_check !== true && Object.prototype.hasOwnProperty.call(sec, 'mat_check')) out.push({ label: lab('mat_check'), text: st.mat_check_stale === true ? A.bdMatStale : A.bdMat });
-    // 5 개최 결과 확인(결과 등록 + 부서별 확인)은 상단 목록처럼 한 줄(사용자 12-07) — 비어 있는 쪽 글만 이어 붙인다.
     const has = function (k) { return Object.prototype.hasOwnProperty.call(sec, k); };
-    const rOpen = sec.result !== true && has('result'), cOpen = sec.cells !== true && has('cells');
-    if (rOpen || cOpen) out.push({ label: A.bd56, text: (rOpen ? A.bdResult : '') + (rOpen && cOpen ? ' ' : '') + (cOpen ? A.bdCells : '') });
+    const pending = [];
+    if (sec.mat_check !== true && has('mat_check')) pending.push(st.mat_check_stale === true ? A.bdMatStale : A.bdMat);
+    if (sec.cells !== true && has('cells')) pending.push(A.bdCells);
+    if (pending.length) out.push({ label: lab('mat_check'), text: pending.join(' ') });
+    if (sec.result !== true && has('result')) out.push({ label: lab('result'), text: A.bdResult });
     return out;
   }
   pt.cmAskLines = function (s, st, o) {
@@ -2856,18 +2898,27 @@
       (ok ? '' : '<p class="ts-note">' + esc(K.unknown) + '</p>') +
       (list.length ? '' : '<div class="ts-acts"><button type="button" data-act="go-nav" data-nav="tasks">' + esc(K.goTasks) + '</button></div>') + '</div>';
   };
-  // 제안서 제출 마감일 칸(배정 상자 맨 아래). 영업(담당)만 고친다 — 서버 can_edit. 미정 체크 없음.
+  // 작성기한과 공고 마감일은 별도 저장한다. 공고가 확인되면 해당 값을 우선한다.
   pt.dueBoxHtml = function (m) {
     const d = pt.planDueOf(m && m.pd), K = T.p4;
     let b;
     if (d.state === 'loading') b = '<p class="pa-note" role="status">' + esc(K.dueLoading) + '</p>';
-    else if (d.state !== 'ok') b = '<p class="pa-note" role="alert">' + esc(K.dueFail) + '</p><div class="pa-row"><button type="button" data-act="pd-retry">' + esc(K.retry) + '</button></div>';
+    else if (d.state !== 'ok') b = '<p class="pa-note" role="alert">' + esc(K.dueFail) + '</p><div class="pa-row"><button type="button" id="pd-retry" data-act="pd-retry">' + esc(K.retry) + '</button></div>';
     else if (d.canEdit) {
       b = '<div class="ts-form"><label class="pa-sub" for="pd-date">' + esc(K.dueHead) + '</label><input id="pd-date" type="date" value="' + esc(d.date) + '"' + (d.busy ? ' readonly' : '') + ' aria-describedby="pd-err">' +
         '<button type="button" data-act="pd-save"' + (d.busy ? ' aria-disabled="true"' : '') + '>' + esc(d.busy ? K.dueSaving : K.dueSave) + '</button></div>';
     } else b = '<p class="pa-sub">' + esc(K.dueHead) + '</p><p class="pa-note">' + esc(d.date || K.dueNone) + '</p>';
-    const ref = m && str(m.dueRef) ? '<p class="pa-note" id="pd-ref">' + esc(K.dueRef(str(m.dueRef))) + '</p>' : '';
-    return '<div class="pa-due">' + b + ref + '<p class="pa-err" id="pd-err" role="alert">' + esc(d.err) + '</p></div>';
+    const f = pt.finalDueOf(m && m.pd, m && m.row);
+    const loading = d.state === 'loading' || (!f.canEdit && m && m.rowState === 'loading');
+    const hint = f.notice ? '' : '<span class="' + (loading ? 'pa-note' : 'pa-err') + '" id="pd-final-hint">' + esc(loading ? K.dueLoading : K.finalDueNone) + '</span>';
+    const finalInput = '<div class="ts-form"><label class="pa-sub" for="pd-final-date">' + esc(K.finalDueHead) +
+      '</label><input id="pd-final-date" type="date" value="' + esc(f.date) + '"' + (f.canEdit && !f.busy ? '' : ' readonly') +
+      (f.notice ? ' data-notice="1"' : '') + (f.err ? ' aria-invalid="true"' : '') +
+      ' aria-describedby="pd-final-err' + (hint ? ' pd-final-hint' : '') + '">' +
+      (f.canEdit ? '<button type="button" data-act="pd-final-save"' + (f.busy ? ' aria-disabled="true"' : '') + '>' +
+        esc(K.dueSave) + '</button>' : '') + hint + '</div><p class="pa-err" id="pd-final-err" role="alert">' + esc(f.err) + '</p>';
+    return '<div class="pa-due">' + b + '<p class="pa-err" id="pd-err" role="alert">' + esc(d.err) + '</p>' +
+      finalInput + '</div>';
   };
   // 1단계: 배정 상자(+ 맨 아래 마감일) → 사전준비 승인 요청 줄(작성 중 줄은 그리지 않는다. [제안서 작성하기]는 pt.PREP4.startBtn 이 켜져 있고 WRITABLE 일 때만)
   pt.p4PlanHtml = function (m, v) {

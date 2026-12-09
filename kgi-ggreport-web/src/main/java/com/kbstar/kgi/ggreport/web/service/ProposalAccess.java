@@ -76,6 +76,9 @@ public class ProposalAccess {
         if (cd == null) {
             return null;
         }
+        if (PrepSteps.RATE_PRE.equals(cd)) {
+            return Sec.PREP;   // 단계 목록에서 빠진 뒤에도 기존 일정은 사전준비 권한으로 본다.
+        }
         int i = PrepSteps.ORDER.indexOf(cd);
         if (i < 0) {
             for (Map.Entry<String, List<String>> e : PrepSteps.SUBS.entrySet()) {

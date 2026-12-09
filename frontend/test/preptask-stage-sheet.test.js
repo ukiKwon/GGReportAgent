@@ -78,7 +78,7 @@ test('메모 시각: 서버 UTC(마이크로초까지) → 한국 시각 YYYY-MM
 
 test('저장 전 검사·보내는 본문: 이름 필수, 줄 번호는 화면 순서(빈 줄 포함), 빈 칸은 null', function () {
   const e0 = pt.sheetCheck('RATE', { name: ' ', rows: [] });
-  assert.deepStrictEqual([e0.field, e0.row, e0.text], ['set_name', 0, '금리 승인안을 저장하지 못했습니다. 상품 이름을 적으세요.']);
+  assert.deepStrictEqual([e0.field, e0.row, e0.text], ['set_name', 0, '금리 승인안을 저장하지 못했습니다. 상품 명을 적으세요.']);
   const e1 = pt.sheetCheck('RATE', { name: 'MMDA', rows: [pt.sheetEmptyRow('RATE'), { kind: '1억 이상', base_rate: '2.15', add_rate: '0.1%p', note: '' }] });
   assert.deepStrictEqual([e1.field, e1.row], ['add_rate', 2]);
   assert.ok(e1.text.indexOf('금리 승인안을 저장하지 못했습니다. 2번째 줄 가산금리(B)는 숫자만 적으세요(예: 0.25, -0.10).') === 0);
@@ -96,7 +96,7 @@ test('저장 전 검사·보내는 본문: 이름 필수, 줄 번호는 화면 �
   assert.strictEqual(pt.memoCheck('가\n나'), '');
 });
 
-test('가격결정위원회 4구획(1 개최일자 · 2 금리 승인안 · 3 담당자 파일 등록 · 4 개최 결과 확인), 회색 구획 없음, 항목 2-1', function () {
+test('금리승인 4구획(1 개최일자 · 2 금리 승인안 · 3 담당자 파일 등록 · 4 개최 결과 확인), 회색 구획 없음, 항목 2-1', function () {
   const h = fin(cst({ sheets: RATE_SETS }));
   assert.ok(h.indexOf('ts-acc is-none') < 0 && h.indexOf('이 위원회에는 없음') < 0);
   ['date', 'sheet', 'add', 'result'].forEach(function (k, i) {
@@ -105,7 +105,8 @@ test('가격결정위원회 4구획(1 개최일자 · 2 금리 승인안 · 3 �
   assert.ok(h.indexOf('<span>금리 승인안</span><span class="ts-acc-sum"><span>승인안 1개</span>') > 0, '필수 구획(선택 칩 없음)·요약');
   assert.ok(/<h5 id="ts-sh-1-h" tabindex="-1"><span class="ts-rset-n">2-1<\/span><span class="ts-rset-t">MMDA 금리 승인안<\/span><\/h5>/.test(h));
   assert.ok(/data-act="sh-del" data-sid="1" aria-label="2-1 MMDA 금리 승인안 항목 삭제">항목 삭제</.test(h));
-  assert.ok(/<label for="ts-sh-1-nm">상품 이름<\/label><input type="text" id="ts-sh-1-nm" data-sid="1" data-sh="set_name" maxlength="30" placeholder="예: MMDA" value="MMDA">/.test(h));
+  assert.ok(/data-act="sh-name-edit" data-sid="1" aria-label="2-1 상품 명 수정"/.test(h));
+  assert.ok(/id="ts-sh-1-name" hidden><label for="ts-sh-1-nm">상품 명<\/label><input type="text" id="ts-sh-1-nm" data-sid="1" data-sh="set_name" maxlength="30" placeholder="예: MMDA" value="MMDA">/.test(h));
   assert.ok(h.indexOf('<caption>단위: 연 %, 소수 둘째 자리까지</caption>') > 0 && h.indexOf('제안금리(A+B)<span class="u">자동 계산</span>') > 0);
   assert.ok(/id="ts-sh-1-r0-base_rate" data-sid="1" data-sh="base_rate" data-row="0" inputmode="decimal" maxlength="7" aria-label="1번째 줄 기준금리\(A\)" value="2.15%">/.test(h));
   assert.ok(/id="ts-sh-1-r0-add_rate"[^>]*value="\+0.50%">/.test(h) && /id="ts-sh-1-r1-add_rate"[^>]*value="-0.10%">/.test(h), '가산금리 양수는 앞 +, 음수는 -');
@@ -127,7 +128,8 @@ test('출연금심의위원회 4구획: 2 금액 승인안 — 구분·1~4년, �
   assert.ok(h.indexOf('<span>금액 승인안</span>') > 0 && h.indexOf('ts-acc is-none') < 0);
   assert.ok(h.indexOf('<caption>단위: 억원, 소수 둘째 자리까지</caption>') > 0 && h.indexOf('제안금리') < 0);
   assert.ok(/<th scope="col">구분<\/th><th scope="col">1년<\/th><th scope="col">2년<\/th><th scope="col">3년<\/th><th scope="col">4년<\/th>/.test(h));
-  assert.ok(h.indexOf('출연금 금액 승인안') > 0 && /placeholder="예: 협력사업비"/.test(h) && /<label for="ts-sh-3-nm">이름<\/label>/.test(h));
+  assert.ok(h.indexOf('출연금 금액 승인안') > 0 && /placeholder="예: 협력사업비"/.test(h) && /<label for="ts-sh-3-nm">항목<\/label>/.test(h));
+  assert.ok(/data-act="sh-name-edit" data-sid="3"/.test(h) && /id="ts-sh-3-name" hidden/.test(h));
   assert.ok(/id="ts-sh-3-r0-y2" data-sid="3" data-sh="y2" data-row="0" inputmode="decimal" maxlength="12" aria-label="1번째 줄 2년" value="1200.00">/.test(h));
   assert.ok(h.indexOf('남긴 메모가 없습니다.') > 0 && h.indexOf('sh-memo-tg') < 0);
   const e = biz(cst({ sheet_kind: 'AMOUNT' }));
@@ -174,7 +176,7 @@ test('초안: 고친 값이 서버 값을 이기고 저장 안 한 변경 표시
   assert.ok(/id="ts-sh-1-r0-add_rate"[^>]*value="\+0.6%"/.test(h), '초안은 적은 자릿수 그대로 + %');
   assert.ok(/<span class="st is-dirty" id="ts-sh-1-st" aria-live="polite">변경사항 있음<\/span>/.test(h));
   assert.ok(/id="ts-sh-1-r0-add_rate"[^>]*aria-invalid="true" aria-describedby="ts-sh-1-err">/.test(h) && h.indexOf('<p class="ts-rt-err" id="ts-sh-1-err" role="alert">E1</p>') > 0);
-  assert.ok(/<span class="ts-rset-n">2-2<\/span><span class="ts-rset-t is-blank">상품 이름을 적으세요<\/span>/.test(h) && h.indexOf('저장한 뒤에 메모를 남길 수 있습니다.') > 0);
+  assert.ok(/<span class="ts-rset-n">2-2<\/span><span class="ts-rset-t is-blank">상품 명을 적으세요<\/span>/.test(h) && h.indexOf('저장한 뒤에 메모를 남길 수 있습니다.') > 0);
   assert.ok(/data-act="sh-del" data-sid="n1" aria-label="2-2 이름 없는 금리 승인안 항목 삭제">/.test(h));
   const ro = fin(cst({ sheets: RATE_SETS, can_edit: false }), { stUi: ui({ sh: { FIN_COMMITTEE: d } }) });
   assert.ok(ro.indexOf('<span class="ts-rset-n">2-2</span>') < 0 && ro.indexOf('>2.65%</output>') > 0);
@@ -186,7 +188,7 @@ test('초안: 고친 값이 서버 값을 이기고 저장 안 한 변경 표시
 
 test('구획 1 [달력]: 위원회만·미정이면 꺼짐 / 미정 저장이면 2·3·4가 열리고, 구획 1이 안 끝난 것은 완료 조건 목록이 알린다(안내 문장 없음, 사용자 12-06)', function () {
   const u = fin(cst({ sections: { date: false, sheet: false }, meeting: { date: null, tbd: true, rev: 1 } }));
-  assert.ok(/id="ts-st-cal" data-act="stage-cal" aria-label="가격결정위원회 개최일자 달력 열기" disabled>/.test(u));
+  assert.ok(/id="ts-st-cal" data-act="stage-cal" aria-label="금리승인 개최일자 달력 열기" disabled>/.test(u));
   assert.ok(u.indexOf('id="ts-acc-h-sheet"') > 0 && u.indexOf('남은 구획') < 0 && u.indexOf('이 구획은 끝나지 않습니다') < 0 && u.indexOf('class="ts-note ts-next"') < 0);   // 구획 1 다음 구획 안내 문장(.ts-note.ts-next)만 본다 — 쪽 넘김 [다음] 단추(data-act="ts-next")는 본문 끝에 늘 있다
   assert.ok(u.indexOf('<li class="is-open">' + pt.CK_OPEN_SVG + '<span class="ts-chk-l">1 개최일자</span><span class="ts-chk-t">미정<') > 0);
 });
@@ -270,7 +272,7 @@ test('승인안 [저장] base_rev: 초안이 있으면 초안을 만든 시점�
   assert.ok(a > 0 && b > a);
   const make = function () {
     const S = { selected: 'B1', st: { busy: {}, err: {}, open: {}, sh: {}, memo: {} } }, calls = [];
-    const n = { pt: pt, s: pt.STEPS[idxOf('FIN_COMMITTEE')], kind: 'COMMITTEE', meet: '가격결정위원회', st: cst({ sheets: JSON.parse(JSON.stringify(RATE_SETS)) }) };
+    const n = { pt: pt, s: pt.STEPS[idxOf('FIN_COMMITTEE')], kind: 'COMMITTEE', meet: '금리승인', st: cst({ sheets: JSON.parse(JSON.stringify(RATE_SETS)) }) };
     const fns = new Function('S', 'stageNow', 'str', 'el', 'document', 'paintCase', 'base', 'stageCall', 'ui',
       P.slice(a, b) + '\nreturn { onSheetInput: onSheetInput, onSheetSave: onSheetSave, shDrop: shDrop };')(
       S, function () { return n; }, function (v) { return v == null ? '' : String(v); }, function () { return null; }, { querySelector: function () { return null; } },
@@ -378,10 +380,10 @@ function memoHarness() {
   const a = P.indexOf('function shUi(key) {'), b = P.indexOf('function onSheetMemo(t) {');
   assert.ok(a > 0 && b > a);
   const S = { selected: 'B1', refocus: '', st: { busy: {}, err: {}, open: {}, sh: {}, memo: {} } }, calls = [], asks = [], answers = [], refreshed = [];
-  const n = { pt: pt, s: pt.STEPS[idxOf('FIN_COMMITTEE')], kind: 'COMMITTEE', meet: '가격결정위원회', st: cst({ sheets: JSON.parse(JSON.stringify(RATE_SETS)) }) };
+  const n = { pt: pt, s: pt.STEPS[idxOf('FIN_COMMITTEE')], kind: 'COMMITTEE', meet: '금리승인', st: cst({ sheets: JSON.parse(JSON.stringify(RATE_SETS)) }) };
   const root = { dlg: { confirm: function (o) { asks.push(o); return Promise.resolve(answers.shift() === true); } } };
   const fns = new Function('S', 'stageNow', 'str', 'el', 'document', 'paintCase', 'base', 'stageCall', 'ui', 'root', 'refreshStages',
-    P.slice(a, b) + '\nreturn { onSheetInput: onSheetInput, onSheetAdd: onSheetAdd, onSheetSave: onSheetSave, onSheetDel: onSheetDel, shSeenSync: shSeenSync };')(
+    P.slice(a, b) + '\nreturn { onSheetInput: onSheetInput, onSheetAdd: onSheetAdd, onSheetNameEdit: onSheetNameEdit, onSheetSave: onSheetSave, onSheetDel: onSheetDel, shSeenSync: shSeenSync };')(
     S, function () { return n; }, function (v) { return v == null ? '' : String(v); }, function () { return null; }, { querySelector: function () { return null; } },
     function () {}, function (id) { return '/api/prep/' + id; },
     function (op, key, method, url, body, via, o) { calls.push({ op: op, method: method, url: url, body: JSON.parse(JSON.stringify(body)), o: o }); },
@@ -391,6 +393,48 @@ function memoHarness() {
 }
 const tick = function () { return new Promise(function (r) { setImmediate(r); }); };
 const NEW_MEMO = { code: 'MEMO_UNSEEN', max_memo_no: 3, memos: [{ memo_no: 3, text: '가산금리 0.10 올림', by_name: '박팀장', at: '2026-12-06T05:20:00Z' }] };
+
+test('금액 승인안 새 항목에 금액승인(안)을 채우고 저장 본문에도 넣는다', function () {
+  const h = memoHarness();
+  h.n.s = pt.STEPS[idxOf('BIZ_COMMITTEE')];
+  h.n.st = cst({ sheet_kind: 'AMOUNT', sheets: [] });
+  h.f.onSheetAdd();
+  const draft = h.S.st.sh.BIZ_COMMITTEE.d.n1;
+  assert.strictEqual(draft.name, '금액승인(안)');
+  assert.strictEqual(pt.sheetTitle('AMOUNT', draft.name).text, '금액승인(안)');
+  assert.strictEqual(h.S.refocus, '#ts-sh-n1-r0-kind');
+  const defaultView = biz(h.n.st, { stUi: h.S.st });
+  assert.ok(/id="ts-sh-n1-name" hidden/.test(defaultView));
+  h.f.onSheetSave(h.tgt({ 'data-sid': 'n1' }));
+  assert.strictEqual(h.calls[0].body.set_name, '금액승인(안)');
+
+  h.f.onSheetNameEdit(h.tgt({ 'data-sid': 'n1' }));
+  assert.strictEqual(h.S.refocus, '#ts-sh-n1-nm');
+  h.f.onSheetInput(h.tgt({ 'data-sid': 'n1', 'data-sh': 'set_name' }, '협력사업비'));
+  const editView = biz(h.n.st, { stUi: h.S.st });
+  assert.ok(/id="ts-sh-n1-name">/.test(editView) && /value="협력사업비"/.test(editView));
+  h.f.onSheetSave(h.tgt({ 'data-sid': 'n1' }));
+  assert.strictEqual(h.calls[1].body.set_name, '협력사업비');
+  h.calls[1].o.done();
+  assert.strictEqual(h.S.st.sh.BIZ_COMMITTEE.editName, undefined);
+  const rate = memoHarness();
+  rate.f.onSheetAdd();
+  assert.strictEqual(rate.S.st.sh.FIN_COMMITTEE.d.n1.name, '');
+  assert.strictEqual(rate.S.refocus, '[data-act="sh-name-edit"][data-sid="n1"]');
+});
+
+test('금리 승인안은 연필로 상품 명을 열어 기존 저장으로 반영한다', function () {
+  const h = memoHarness(), target = h.tgt({ 'data-sid': '1' });
+  h.f.onSheetNameEdit(target);
+  assert.strictEqual(h.S.refocus, '#ts-sh-1-nm');
+  const editing = fin(h.n.st, { stUi: h.S.st });
+  assert.ok(/id="ts-sh-1-name"><label for="ts-sh-1-nm">상품 명<\/label>/.test(editing));
+  h.f.onSheetInput(h.tgt({ 'data-sid': '1', 'data-sh': 'set_name' }, '정기예금'));
+  h.f.onSheetSave(target);
+  assert.strictEqual(h.calls[0].body.set_name, '정기예금');
+  h.calls[0].o.done();
+  assert.ok(/id="ts-sh-1-name" hidden/.test(fin(h.n.st, { stUi: h.S.st })));
+});
 
 test('[저장] seen_memo_no: 처음 그린 시점의 메모 번호, 목록을 다시 받아도 올리지 않는다 → 409 MEMO_UNSEEN 확인 창 → 취소면 초안 유지·재요청 없음, 확인이면 seen을 올려 같은 본문 재요청', async function () {
   const h = memoHarness();
@@ -466,7 +510,7 @@ test('배선(정적): 그릴 때 seen 기억, stageCall intercept, 금리 칸 fo
   const pc = P.slice(P.indexOf('function paintCase() {'), P.indexOf('function afterPaint() {'));
   assert.ok(pc.indexOf('shSeenSync(sn)') > 0, 'paintCase가 위원회 단계를 그릴 때 seen을 기억');
   const sc = P.slice(P.indexOf('function stageCall('), P.indexOf('function stageHoldSave('));
-  assert.ok(sc.indexOf('o.intercept(') > 0 && sc.indexOf('o.intercept(') < sc.indexOf('S.st.err[key] = {'), 'intercept는 오류 줄보다 먼저');
+  assert.ok(sc.indexOf('o.intercept(') > 0 && sc.indexOf('o.intercept(') < sc.indexOf('setStageError(key,'), 'intercept는 오류 줄보다 먼저');
   assert.ok(/addEventListener\('focusin', onSheetFocus\)/.test(P) && /addEventListener\('focusout', onSheetFocus\)/.test(P));
   const fb = P.slice(P.indexOf('function onSheetFocus(e) {'), P.indexOf('function onSheetMemoToggle(t) {'));
   const focus = new Function('root', 'str', fb + '\nreturn onSheetFocus;')({ preptask: pt }, function (v) { return v == null ? '' : String(v); });
