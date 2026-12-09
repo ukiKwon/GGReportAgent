@@ -479,7 +479,7 @@
   dash.PREP_BODY2 = '확정하면 [영업추진 준비 › 대시보드]의 이 기관 화면으로 넘어갑니다. 그 화면에서 담당자를 정하면 사전준비가 시작되고, 영업팀장(팀장이 직접 시작하면 영업부장)에게 알림이 갑니다.';
   dash.PREP_BODY3 = '아직 입찰 공고 전인 기관입니다. 공고가 나면 일정을 다시 확인하세요.';
   dash.CONFIRM_WHY = {
-    later: '입찰 공고가 나면 [제안 사전준비]를 쓸 수 있습니다.',
+    later: '공고 전에도 제안 사전준비를 시작할 수 있습니다. 시작 버튼이 보이지 않으면 기능 설정을 확인해 주세요.',
     closed: '이번 회차 공고가 끝났습니다.',
     past: "접수 기간이 지난 것으로 봅니다. 아직 접수 중이면 공고 상태를 '공고 진행 중'으로 기록하세요.",
     nobid: "이번 회차는 '입찰 없음'으로 닫혔습니다.",
@@ -1117,9 +1117,9 @@
         : '<button type="button" id="db-board" aria-label="' + esc(it.name) + ' 목표/관심 기관 설정에서 열기">목표/관심 기관 설정에서 열기</button>') +
       (c.goal ? '' : '<span class="db-why">목표 기관이 아닙니다. 목표/관심 기관 설정의 [목표 기관 추가]로 넣은 뒤 제안 사전준비를 합니다.</span>');
   }
-  // [제안 준비 시작](12-07, 서버 스위치 watch_prep_enabled===true일 때 현황판 밖 모든 기관 하단). 목표 기관만 초록(db-start-goal), 아니면 기본 강조(db-next). 팝업은 확인 상자가 열린 동안 비활성.
+  // [제안 사전준비 시작](12-09 A안, 서버 스위치 watch_prep_enabled===true일 때 현황판 밖 모든 기관 하단). 팝업은 확인 상자가 열린 동안 비활성.
   function startBtnHtml(it, c, popup) {
-    return '<button type="button" class="db-next db-start' + (c.goal ? ' db-start-goal' : '') + '" id="db-start" aria-label="' + esc(it.name) + ' 제안 준비 시작"' + (popup && c.startConfirm ? ' disabled' : '') + '>제안 준비 시작</button>';
+    return '<button type="button" class="db-next db-start' + (c.goal ? ' db-start-goal' : '') + '" id="db-start" aria-label="' + esc(it.name) + ' 제안 사전준비 시작"' + (popup && c.startConfirm ? ' disabled' : '') + '>제안 사전준비 시작</button>';
   }
   // 관심 등록 + 시작 확인 상자(목표 기관 아닌 기관만). [확인]·[취소]만 둔다 — 인라인, confirm() 아님.
   function startBoxHtml(it, c, popup) {

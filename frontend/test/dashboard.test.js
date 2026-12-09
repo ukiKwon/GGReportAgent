@@ -493,7 +493,7 @@ test('actionKind(5번째 인자): 기록 받는 중은 wait, 사전준비가 있
   assert.strictEqual(dash.actionKind(rec('나', '11', -3, { institutionId: 'I1', receiveTo: plus(5) }), srv, [], stubPrep, o), 'confirm');
   const it = dash.model([r], TODAY).upcoming[0];
   const why = function (k) { return dash.actHtml(it, { act: k }); };
-  assert.ok(why('later').indexOf('입찰 공고가 나면 [제안 사전준비]를 쓸 수 있습니다.') >= 0 && why('later').indexOf('id="db-cf"') < 0 && why('later').indexOf('id="db-map"') < 0 && why('later').indexOf('예상 공고현황에서 보기') < 0);   // 12-04: [예상 공고현황에서 보기] 삭제
+  assert.ok(why('later').indexOf('공고 전에도 제안 사전준비를 시작할 수 있습니다.') >= 0 && why('later').indexOf('id="db-cf"') < 0 && why('later').indexOf('id="db-map"') < 0 && why('later').indexOf('예상 공고현황에서 보기') < 0);   // 12-04: [예상 공고현황에서 보기] 삭제
   ['wait', 'unavailable', 'open', 'closed', 'none'].forEach(function (k) { assert.ok(why(k).indexOf('id="db-map"') < 0, k); });
   assert.ok(dash.actHtml(it, { act: 'confirm', board: true }).indexOf('id="db-map"') < 0 && dash.actHtml(it, { act: 'confirm' }).indexOf('id="db-map"') < 0);
   assert.ok(why('closed').indexOf('이번 회차 공고가 끝났습니다.') >= 0);
@@ -584,10 +584,10 @@ test('actionKind: watchStart면 공고 판정과 무관하게 start, 꺼짐·사
   assert.strictEqual(dash.actionKind(r, { serverMode: false, role: '영업팀' }, [], stubPrep, on), 'unavailable');
 });
 
-test('actHtml/actParts(start): 목표 기관만 초록 클래스, 보조 안내는 단추 옆, 비목표는 확인 상자([확인]·[취소])', function () {
+test('actHtml/actParts(start): A안 제안 사전준비 시작 단추, 보조 안내는 단추 옆, 비목표는 확인 상자([확인]·[취소])', function () {
   const it = dash.model([rec('공주시청', '11', 40)], TODAY).upcoming[0];
   const non = dash.actHtml(it, { act: 'start', startWhy: dash.START_WHY.later });
-  assert.ok(non.indexOf('id="db-start"') >= 0 && non.indexOf('db-start-goal') < 0 && non.indexOf('>제안 준비 시작</button><span class="db-why">') >= 0 && non.indexOf('db-board') < 0);
+  assert.ok(non.indexOf('id="db-start"') >= 0 && non.indexOf('db-start-goal') < 0 && non.indexOf('>제안 사전준비 시작</button><span class="db-why">') >= 0 && non.indexOf('db-board') < 0);
   assert.ok(dash.actHtml(it, { act: 'start', goal: true }).indexOf('db-start db-start-goal') >= 0);
   const box = dash.actHtml(it, { act: 'start', startConfirm: true });
   assert.ok(box.indexOf('관심 기관으로 등록한 다음 제안 사전준비를 시작합니다.') >= 0 && box.indexOf('id="db-start-ok">확인</button>') >= 0 && box.indexOf('id="db-start-cancel">취소</button>') >= 0 && box.indexOf('id="db-start"') < 0);
@@ -596,7 +596,7 @@ test('actHtml/actParts(start): 목표 기관만 초록 클래스, 보조 안내�
   assert.ok(p.main.indexOf('id="db-start" ') >= 0 && p.main.indexOf(' disabled') >= 0 && p.confirm.indexOf('id="dm-confirm"') >= 0 && p.why === '');
   assert.strictEqual(dash.actParts(it, { act: 'start', startWhy: 'a<b' }).why, 'a&lt;b');
   ['later', 'past', 'closed', 'nobid', 'delayed'].forEach(function (g) { assert.ok(dash.START_WHY[g], g); });
-  assert.ok(dash.actHtml(it, { act: 'later' }).indexOf('입찰 공고가 나면 [제안 사전준비]를 쓸 수 있습니다.') >= 0);   // 스위치 꺼짐: 기존 문구 그대로
+  assert.ok(dash.actHtml(it, { act: 'later' }).indexOf('시작 버튼이 보이지 않으면 기능 설정을 확인해 주세요.') >= 0);   // 스위치 꺼짐: 잘못된 공고 대기 안내 대신 설정 확인
 });
 
 test('postWatchBegin/confirmFail: 201·200은 ok, 409 코드는 사용자 문구, PREP_ALREADY_ACTIVE는 again', async function () {

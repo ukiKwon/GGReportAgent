@@ -450,7 +450,7 @@ public class WatchPrepApiTest {
     }
 
     @Test
-    public void 설정_사본은_out_local만_관심_기관_제안_준비가_켜져_있다() throws Exception {
+    public void 설정_사본은_모든_환경에서_관심_기관_제안_준비가_켜져_있다() throws Exception {
         for (String env : new String[] {"prod", "stg", "dev", "local", "out-local"}) {
             File f = new File("config-envs/" + env + "/application.properties");   // surefire 작업 폴더 = kgi-ggreport-web
             assertTrue("설정 사본 없음: " + env, f.isFile());
@@ -458,7 +458,7 @@ public class WatchPrepApiTest {
             try (Reader r = new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8)) {
                 p.load(r);
             }
-            assertEquals(env, "out-local".equals(env) ? "true" : "false", String.valueOf(p.getProperty("ggreport.prep.watch.enabled")).trim());
+            assertEquals(env, "true", String.valueOf(p.getProperty("ggreport.prep.watch.enabled")).trim());
         }
     }
 }

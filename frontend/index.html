@@ -2428,7 +2428,7 @@
   .db-act { flex:none; border-top:1px solid var(--line); padding:14px 24px; display:flex; flex-direction:column; gap:8px; background:color-mix(in srgb, var(--panel) 82%, transparent); }
   .db-act-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
   .db-next { border-color:var(--accent-color); font-size:15px; padding:8px 16px; }
-  .db-start-goal { background:color-mix(in srgb, var(--green) 14%, var(--panel)); border-color:var(--green); color:var(--fg); }   /* 목표 기관의 [제안 준비 시작](12-07) — 기존 --green 14% 틴트 재사용 */
+  .db-start, .db-start-goal { background:var(--accent-color); border-color:var(--accent-color); color:white; font-weight:700; }   /* 공고 전 [제안 사전준비 시작] A안(12-09) */
   .db-act .db-why { margin-left:auto; }
   .db-confirm { border:1px dashed var(--line-strong); border-radius:var(--r); padding:12px 14px; font-size:15px; line-height:1.5; word-break:keep-all; }
   .db-confirm .db-act-row { margin-top:8px; }
@@ -2444,7 +2444,7 @@
   .db-gb-b.on { background:color-mix(in srgb, var(--bk-kb) 24%, var(--panel)); }   /* 관심 켜짐 = 연한 노랑(사용자 12-07). DESIGN.md '국민은행 CI 색' 절에 예외 한 줄 필요(메인 처리) */
   .db-gb-b .ck { width:10px; height:10px; fill:none; stroke:var(--fg); stroke-width:1.6; }
   .db-gb-b[aria-disabled="true"] { color:var(--orange); border-color:var(--orange); background:color-mix(in srgb, var(--orange) 18%, transparent); cursor:not-allowed; }   /* 목표 결재 중 = 주황 칩(.nt-kind.approval과 같은 규칙) */
-  .db-gb .db-goalchip { color:var(--fg); background:color-mix(in srgb, var(--green) 14%, var(--panel)); box-shadow:inset 0 0 0 1px var(--green); }   /* 목표 결재 완료 = 초록 틴트(.db-start-goal과 같은 14%). 이 묶음 안 칩만 */
+  .db-gb .db-goalchip { color:var(--fg); background:color-mix(in srgb, var(--green) 14%, var(--panel)); box-shadow:inset 0 0 0 1px var(--green); }   /* 목표 결재 완료 = 초록 틴트. 이 묶음 안 칩만 */
   .db-gb .db-goalchip .ck { stroke:var(--green); }
   .db-blank { flex:1 1 auto; display:flex; align-items:flex-start; justify-content:center; padding:48px 24px 24px; text-align:center; color:var(--muted); font-size:15px; word-break:keep-all; line-height:1.5; }
   .db-state { padding:18px 20px; font-size:15px; color:var(--muted); word-break:keep-all; line-height:1.5; margin:0; }
