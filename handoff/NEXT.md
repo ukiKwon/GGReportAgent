@@ -830,3 +830,8 @@
 ### 0c-보안. 행사별 일정 보안 재검토 [담당: security] (12-10 목 이후, 사용자 지시)
 - 현재: 끝난 건 참석 수정 허용·통합 화면을 보안 검토 없이 커밋(12-08).
 - 다음: 12-10 이후 security 검토. 자세히: handoff/sessions/2026-12-08_0c_행사별일정.md
+
+### 155. 입찰 현황판의 일부 기관 목표·관심 추가 무반응 (사용자 12-09)
+- 현재: 강원특별자치도영월의료원은 화면 번들에만 있고 `institutionId`가 없다. 서버 기관 시드에도 없다. 두 추가 버튼이 표시되지만 실제 요청에는 서버 기관 ID가 필요하다.
+- 다음 한 걸음: 서버 기관 행·ID 연결을 추가하고 목표·관심 추가를 실화면에서 확인한다. ID 없는 기관의 버튼과 오류 안내도 점검한다.
+- 자세히: `handoff/2026-12-09_summary.md`의 `## Session 13:54`, `frontend/data/institutions_nonmuni.js`, `frontend/js/dashboard.js`의 `gbClick`·`gbOpenAdd`, `frontend/js/render.js`의 `toggleWatch`.
