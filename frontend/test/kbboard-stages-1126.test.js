@@ -132,7 +132,7 @@ test('표 칸: 두 줄(이름 전체+막대 n/5), 공고 전은 지연이 없을
   const a = rowHtml(row('IB', 'NEW', {}, mkCtx({ actOf: function () { return 'later'; } })));
   assert.ok(a.indexOf('<span class="hb-stg two"><span class="lb">제안 준비 전</span><span class="ln2"><span class="hb-pg" aria-hidden="true"><i style="width:20%"></i></span><span class="n">1/5</span><span class="mut">공고 전</span></span></span>') > 0);
   const lt = rowHtml(row('IA', 'RETAIN', {}, mkCtx({ actOf: function () { return 'later'; } })));   // 마감 D-12 → 지연 칩이 있으면 '공고 전'은 눈에 안 보인다(2줄째 폭)
-  assert.ok(lt.indexOf('<span class="hb-late">지연</span><span class="sr-only">입찰 공고가 나면 [제안 사전준비]를 쓸 수 있습니다.</span></span></span>') > 0 && lt.indexOf('<span class="mut">공고 전</span>') < 0 && lt.indexOf('class="hb-stg two" title="') > 0);
+  assert.ok(lt.indexOf('<span class="hb-late">지연</span><span class="sr-only">공고 전에도 제안 사전준비를 시작할 수 있습니다. 시작 버튼이 보이지 않으면 기능 설정을 확인해 주세요.</span></span></span>') > 0 && lt.indexOf('<span class="mut">공고 전</span>') < 0 && lt.indexOf('class="hb-stg two" title="') > 0);
   const b = rowHtml(row('IB', 'NEW', {}, mkCtx({ actOf: function () { return 'past'; } })));   // 5자 이상 글자는 sr-only+title
   assert.ok(b.indexOf('<span class="sr-only">접수 기간이 지난 것으로 봅니다.') > 0 && b.indexOf('class="hb-stg two" title="') > 0 && b.indexOf('<span class="mut">접수 기간 지남</span>') < 0);
   const e = rowHtml(row('IB', 'NEW', { bid_closed: NB }));
