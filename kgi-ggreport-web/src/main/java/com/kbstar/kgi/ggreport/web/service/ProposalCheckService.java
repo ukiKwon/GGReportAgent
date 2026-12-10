@@ -182,7 +182,7 @@ public class ProposalCheckService {
         if (visible == null || !WatchGate.isGoal(visible)) {
             throw notFound();
         }
-        String mark = PrepService.WRITING.equals(visible.getStateCd()) ? null : PrepSubmitLedger.markOf(ledger.current(bid));
+        String mark = PrepService.writeOpen(visible.getStateCd()) ? null : PrepSubmitLedger.markOf(ledger.current(bid));
         if (!pertinent(bid, visible.getStateCd(), PrepSubmitService.status(mark, false))) {
             throw notFound();
         }
@@ -202,7 +202,7 @@ public class ProposalCheckService {
     }
 
     private boolean pertinent(String bid, String state, String status) {
-        return PrepService.WRITING.equals(state) || PrepSubmitService.S_SUBMITTED.equals(status)
+        return PrepService.writeOpen(state) || PrepSubmitService.S_SUBMITTED.equals(status)
                 || PrepSubmitService.R_PENDING.equals(status)
                 || preps.selectLog(bid).stream().anyMatch(log -> PrepSubmitService.EV_APPROVE.equals(log.getEventCd()));
     }

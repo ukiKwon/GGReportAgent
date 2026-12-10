@@ -83,8 +83,8 @@ public class MenuOrderMergeTest {
     public void 실제_카탈로그는_켜져_있고_7개_묶음이다() {
         MenuOrderCatalog c = new MenuOrderCatalog();
         assertTrue(c.isEnabled());
-        assertEquals(2, c.getVersion());
-        assertEquals("v2:", c.versionTag());
+        assertEquals(3, c.getVersion());
+        assertEquals("v3:", c.versionTag());
         assertEquals(7, c.groups().size());
         assertNotNull(c.group("relate"));
         assertNull(c.group("sys"));

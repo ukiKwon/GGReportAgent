@@ -90,7 +90,7 @@ test('B2 배정 상자 배치: 결재자 문구는 표 아래·[배정 요청] �
   const h = pa.assignBoxHtml(a, { assign: { id: 'B1', state: 'ok', d: d }, sel: [], skip: false });
   const note = h.indexOf('결재자: 대상이 속한 팀의 팀장이'), tbl = h.indexOf('id="pa-cand"'), go = h.indexOf('id="pa-asg-go"');
   assert.ok(tbl > 0 && note > tbl && go > note, '표 → 문구 → [배정 요청]');
-  assert.strictEqual((h.match(/제안서 담당자 배정/g) || []).length, 1, '상자 머리 한 번뿐(소제목은 후보 추가)');
+  assert.strictEqual((h.match(/작성 담당자 배정/g) || []).length, 1, '상자 머리 한 번뿐(소제목은 후보 추가)');
   assert.ok(h.indexOf('<p class="pa-sub">후보 추가</p>') > 0);
   assert.ok(h.indexOf('class="pa-sec-b"><p class="pa-note">결재자') < 0, '상자 맨 위에는 문구가 없다');
 });

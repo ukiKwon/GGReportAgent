@@ -171,10 +171,10 @@ test('본문 맨 위: 모든 새 단계는 제목 바로 아래 완료 조건 �
   assert.ok(pt.condHtml(stepOf('PREP_WRITE'), view(), null, MARKS) === '');
 });
 
-test('1단계 본문: 수기 제출일과 읽기 전용 공고 제출일, 사전준비 승인 요청 줄', function () {
+test('1단계 본문: 수기 제출일과 읽기 전용 공고 제출일, 사전준비 승인 요청 줄은 없다', function () {
   const v = view({ prep4: { asg: 1, due: { state: 'ok', date: '2026-12-18' } } });
   const h = pt.bodyHtml(model(v, 'PREP_PLAN', { pd: PD_OK }));
-  assert.ok(/data-act="plan-ask"/.test(h) && !/start-ask/.test(h));
+  assert.ok(!/plan-ask/.test(h) && !/start-ask/.test(h) && h.indexOf('사전준비 승인 요청') < 0);
   assert.ok(/<input id="pd-date" type="date" value="2026-12-18"/.test(h) && /data-act="pd-save"/.test(h), '영업(담당)은 입력·[저장]');
   assert.ok(h.indexOf('<label class="pa-sub" for="pd-date">제안서 작성기한</label>') > 0);
   const manualPd = { state: 'ok', d: Object.assign({}, PD_OK.d, { final_submit_due: { notice_date: null, plan_date: null, rev_no: 0, can_edit: true } }) };
@@ -201,9 +201,9 @@ test('1단계 본문: 수기 제출일과 읽기 전용 공고 제출일, 사전
   assert.ok(h.indexOf('미정') < 0, '미정 체크 없음');
   // 읽기만(can_edit 아님): 값만
   const ro = pt.bodyHtml(model(v, 'PREP_PLAN', { pd: { state: 'ok', d: { can_edit: false, steps: [{ step_cd: 'PROPOSAL', plan_date: '2026-12-18', rev_no: 2 }] } } }));
-  assert.ok(ro.indexOf('id="pd-date"') < 0 && ro.indexOf('data-act="pd-save"') < 0 && ro.indexOf('2026-12-18</p>') > 0);
+  assert.ok(ro.indexOf('id="pd-date"') < 0 && ro.indexOf('data-act="pd-save"') < 0 && ro.indexOf('<div class="ts-form"><span class="pa-sub">제안서 작성기한</span><span>2026-12-18</span></div>') > 0);   // 12-11 날짜 두 줄 맞춤: 읽기 전용도 이름표+값 한 줄
   // 값 없음·불러오는 중·못 읽음
-  assert.ok(pt.bodyHtml(model(v, 'PREP_PLAN', { pd: { state: 'ok', d: { can_edit: false, steps: [{ step_cd: 'PROPOSAL', plan_date: null, rev_no: 0 }] } } })).indexOf('아직 정하지 않음</p>') > 0);
+  assert.ok(pt.bodyHtml(model(v, 'PREP_PLAN', { pd: { state: 'ok', d: { can_edit: false, steps: [{ step_cd: 'PROPOSAL', plan_date: null, rev_no: 0 }] } } })).indexOf('<span>아직 정하지 않음</span>') > 0);
   assert.ok(pt.bodyHtml(model(v, 'PREP_PLAN', { pd: { state: 'loading' } })).indexOf('마감일을 불러오는 중입니다…') > 0);
   const bad = pt.bodyHtml(model(v, 'PREP_PLAN', { pd: { state: 'err' } }));
   assert.ok(bad.indexOf('마감일을 확인할 수 없습니다.') > 0 && /data-act="pd-retry"/.test(bad));
@@ -217,7 +217,7 @@ test('1단계 본문: 수기 제출일과 읽기 전용 공고 제출일, 사전
   assert.ok(evil.indexOf('<script>') < 0);
   // 담당자 지정 전·끝난 건
   assert.ok(pt.bodyHtml(model(view({ state_cd: 'CONFIRMED' }), 'PREP_PLAN')).indexOf(pt.T.proposalLater) >= 0);
-  assert.ok(pt.bodyHtml(model(view({ state_cd: 'CANCELLED' }), 'PREP_PLAN')).indexOf('data-act="plan-ask"') < 0);
+  assert.ok(pt.bodyHtml(model(view({ state_cd: 'CANCELLED' }), 'PREP_PLAN')).indexOf('data-act="plan-ask"') < 0);   // 12-11부터 어느 상태에도 없다
 });
 
 test('담당자는 최종 제출일을 비워서 다음으로 넘어갈 수 없고 새 입력값은 먼저 저장한다', function () {
@@ -315,38 +315,38 @@ test('prep.endHtml(view, ctx, { startOnlyWritable: true }): WRITABLE 에서만 [
   assert.ok(/data-act="start-ask"/.test(w) && w.indexOf('제안서 작성하기') > 0 && w.indexOf('pp-next-btn') > 0);
   assert.ok(/data-act="start-ok"/.test(prep.endHtml(v('WRITABLE', { can_start_writing: true }), { confirm: { kind: 'start' } }, so)), '확인창 흐름 그대로');
   const a = prep.endHtml(v('IN_PROGRESS'), {}, so);
-  assert.ok(/data-act="plan-ask"/.test(a) && !/start-ask/.test(a) && a.indexOf('제안서 작성하기') < 0);
+  assert.ok(!/plan-ask/.test(a) && !/start-ask/.test(a) && a.indexOf('제안서 작성하기') < 0 && a.indexOf('사전준비 승인 요청') < 0);
   assert.ok(!/start-ask/.test(prep.endHtml(v('APPROVAL_PENDING'), {}, so)));
   assert.strictEqual(prep.endHtml(v('WRITING'), {}, so), '');
   // 1단계 본문 배선: 스위치 true → 작성 가능 건에 단추, false → 어디에도 없다
   const wv = view({ state_cd: 'WRITABLE', viewer: { is_assignee: true, can_start_writing: true } });
   assert.ok(/data-act="start-ask"/.test(pt.bodyHtml(model(wv, 'PREP_PLAN', { pd: PD_OK }))));
   ['IN_PROGRESS', 'APPROVAL_PENDING', 'WRITING'].forEach(function (s) {
-    assert.ok(!/start-ask|to-workflow/.test(pt.bodyHtml(model(view({ state_cd: s }), 'PREP_PLAN', { pd: PD_OK }))), s + ' — 없음');
+    assert.ok(!/start-ask|to-tasks/.test(pt.bodyHtml(model(view({ state_cd: s }), 'PREP_PLAN', { pd: PD_OK }))), s + ' — 없음');
   });
   pt.PREP4.startBtn = false;
   try {
     ['WRITABLE', 'IN_PROGRESS', 'APPROVAL_PENDING', 'WRITING'].forEach(function (s) {
-      assert.ok(!/start-ask|to-workflow/.test(pt.bodyHtml(model(view({ state_cd: s, viewer: { is_assignee: true, can_start_writing: true } }), 'PREP_PLAN', { pd: PD_OK }))), s + ' — 스위치 off 면 없음');
+      assert.ok(!/start-ask|to-tasks/.test(pt.bodyHtml(model(view({ state_cd: s, viewer: { is_assignee: true, can_start_writing: true } }), 'PREP_PLAN', { pd: PD_OK }))), s + ' — 스위치 off 면 없음');
     });
   } finally { pt.PREP4.startBtn = true; }
 });
 
-test('prep.endHtml(view, ctx, { noStart: true }): 작성하기·작성 중 줄을 빼고 사전준비 승인 요청은 남긴다, 옵션이 없으면 기존과 같다', function () {
+test('prep.endHtml(view, ctx, { noStart: true }): 작성하기·작성 중 줄을 빼고 승인 대기 안내만 남긴다(사전준비 승인 요청 단추는 어느 경우에도 없다)', function () {
   const v = function (state, vw) { return view({ state_cd: state, viewer: Object.assign({ is_assignee: true, can_request_plan_approval: true }, vw || {}) }); };
   const ns = { noStart: true };
   const a = prep.endHtml(v('IN_PROGRESS'), {}, ns);
-  assert.ok(/data-act="plan-ask"/.test(a) && !/start-ask/.test(a) && a.indexOf('제안서 작성하기') < 0);
-  assert.ok(/data-act="start-ask"/.test(prep.endHtml(v('IN_PROGRESS'), {})), '옵션 없으면 그대로');
+  assert.strictEqual(a, '');
+  assert.ok(/data-act="start-ask"/.test(prep.endHtml(v('IN_PROGRESS'), {})) && !/plan-ask/.test(prep.endHtml(v('IN_PROGRESS'), {})), '옵션 없으면 꺼진 [제안서 작성하기]만');
   const p = prep.endHtml(v('APPROVAL_PENDING'), {}, ns);
   assert.ok(p.indexOf('tm-pendbox') > 0 && !/start-ask/.test(p));
   assert.ok(/data-act="start-ask"/.test(prep.endHtml(v('APPROVAL_PENDING'), {})));
   assert.strictEqual(prep.endHtml(v('WRITABLE', { can_start_writing: true }), {}, ns), '');
   assert.ok(/data-act="start-ask"/.test(prep.endHtml(v('WRITABLE', { can_start_writing: true }), {})));
   assert.strictEqual(prep.endHtml(v('WRITING'), {}, ns), '');
-  assert.ok(/data-act="to-workflow"/.test(prep.endHtml(v('WRITING'), {})));
-  // 확인 줄은 그대로
-  assert.ok(/data-act="plan-ok"/.test(prep.endHtml(v('IN_PROGRESS'), { confirm: { kind: 'plan' } }, ns)));
+  assert.ok(/data-act="to-tasks"/.test(prep.endHtml(v('WRITING'), {})));
+  // 옛 확인 줄 요청이 와도 그리지 않는다
+  assert.ok(!/plan-ok/.test(prep.endHtml(v('IN_PROGRESS'), { confirm: { kind: 'plan' } }, ns)));
 });
 
 test('FILE_KINDS: 품의 자료 PROP_APPR만 등록(확정본 지정 없음), 제안서 확정본 PROP_FINAL은 등록하지 않는다', function () {

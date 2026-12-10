@@ -117,7 +117,11 @@ test('isRoute: #/ 로 시작하는 hash만 우리 주소(랜딩 앵커 #ld-ai·#
 });
 
 test('resolve: 열 수 있는 화면만, 그룹(admin)은 열 수 있는 첫 하위 화면', function () {
-  assert.strictEqual(router.resolve('proposals', function () { return true; }), 'proposals');
+  assert.strictEqual(router.resolve('my-tasks', function () { return true; }), 'my-tasks');
+  assert.strictEqual(router.resolve('my-tasks', function () { return false; }), null);
+  // 12-11 옛 주소 #/proposals(제안서 진행 현황 메뉴 삭제)는 작업함으로 — 표에는 없고 ALIASES 만 있다
+  assert.strictEqual(router.idOf('proposals'), null);
+  assert.strictEqual(router.resolve('proposals', function (n) { return n === 'my-tasks'; }), 'my-tasks');
   assert.strictEqual(router.resolve('proposals', function () { return false; }), null);
   assert.strictEqual(router.resolve('admin', function (n) { return n === 'admin/menus' || n === 'admin/access-log'; }), 'admin/menus');
   assert.strictEqual(router.resolve('admin', function () { return false; }), null);

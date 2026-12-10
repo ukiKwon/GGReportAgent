@@ -138,7 +138,7 @@
       group: function (n) { return '담당 영업이 아래 ' + n + '칸을 모두 \'완료\'나 \'비대상\'으로 고르면 완료로 표시됩니다. 고르는 즉시 저장되고 제안 준비 현황 표에도 보입니다.'; },
     },
     // 이사회 구획 안 상시 안내(boardHint·scriptHint·agendaHint·dateNoneNote·date.noteBoard·date.next·mat.note)는 12-07에 화면에서 뺐다 — 원문은 보고서·docs/화면규칙 '화면 안내문 원문 보관'
-    proposalHint: '필수 준비 과제를 마친 뒤 제안서 작성을 시작합니다. 작성은 [제안서 진행 현황]에서 세 팀이 함께 합니다.',
+    proposalHint: '필수 준비 과제를 마친 뒤 제안서 작성을 시작합니다. 작성은 [작업함]에서 영업·전산·디자이너가 함께 합니다.',
     proposalLater: '담당자 지정이 끝나면 여기에서 제안서 작성을 시작합니다.',
     openBefore: function (names) { return '제안 사전준비 구간에 아직 안 끝난 단계가 있습니다: ' + names.join(', ') + '. 작성 시작을 막지는 않으니 확인만 하세요.'; },
     openBoard: '이사회 자료 작성 열기',
@@ -2907,7 +2907,7 @@
     else if (d.canEdit) {
       b = '<div class="ts-form"><label class="pa-sub" for="pd-date">' + esc(K.dueHead) + '</label><input id="pd-date" type="date" value="' + esc(d.date) + '"' + (d.busy ? ' readonly' : '') + ' aria-describedby="pd-err">' +
         '<button type="button" data-act="pd-save"' + (d.busy ? ' aria-disabled="true"' : '') + '>' + esc(d.busy ? K.dueSaving : K.dueSave) + '</button></div>';
-    } else b = '<p class="pa-sub">' + esc(K.dueHead) + '</p><p class="pa-note">' + esc(d.date || K.dueNone) + '</p>';
+    } else b = '<div class="ts-form"><span class="pa-sub">' + esc(K.dueHead) + '</span><span>' + esc(d.date || K.dueNone) + '</span></div>';
     const f = pt.finalDueOf(m && m.pd, m && m.row);
     const loading = d.state === 'loading' || (!f.canEdit && m && m.rowState === 'loading');
     const hint = f.notice ? '' : '<span class="' + (loading ? 'pa-note' : 'pa-err') + '" id="pd-final-hint">' + esc(loading ? K.dueLoading : K.finalDueNone) + '</span>';
@@ -2920,7 +2920,7 @@
     return '<div class="pa-due">' + b + '<p class="pa-err" id="pd-err" role="alert">' + esc(d.err) + '</p>' +
       finalInput + '</div>';
   };
-  // 1단계: 배정 상자(+ 맨 아래 마감일) → 사전준비 승인 요청 줄(작성 중 줄은 그리지 않는다. [제안서 작성하기]는 pt.PREP4.startBtn 이 켜져 있고 WRITABLE 일 때만)
+  // 1단계: 배정 상자(+ 맨 아래 마감일) → (12-11 사전준비 승인 요청 줄 삭제) 옛 건의 승인 대기 안내·WRITABLE [제안서 작성하기]만 남는다. 작성 중 줄은 그리지 않는다. [제안서 작성하기]는 pt.PREP4.startBtn 이 켜져 있고 WRITABLE 일 때만
   pt.p4PlanHtml = function (m, v) {
     const due = pt.dueBoxHtml(m);
     let box = pxa && m.access ? pxa.assignBoxHtml(m.access, m.pa, due) : '';

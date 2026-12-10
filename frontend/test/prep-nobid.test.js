@@ -128,12 +128,12 @@ test('caseHtml: 입찰 없음 사실 줄은 단계 막대 뒤·다음 한 걸음
   assert.strictEqual(caseOf(view('IN_PROGRESS', notice({ applicable: false, mode: 'none' }))).indexOf('is-nobid'), -1);
 });
 
-test('확인 줄: 사전준비 승인 요청·제안서 작성 시작 확인 줄 맨 앞에만 \'주의:\' 줄(알림 대상일 때만, 매번)', () => {
+test('확인 줄: 제안서 작성 시작 확인 줄 맨 앞에만 \'주의:\' 줄(알림 대상일 때만, 매번) — 사전준비 승인 요청 확인 줄은 12-11에 없어졌다', () => {
   const plan = caseOf(view('IN_PROGRESS'), { confirm: { kind: 'plan' } });
-  const w = plan.indexOf('class="pp-cwarn"'), q = plan.indexOf('영업부장에게 사전준비 승인을 요청합니다.');
-  assert.ok(w > 0 && q > w);
-  assert.ok(plan.indexOf('<div class="pp-confirm" role="group" aria-label="사전준비 승인 요청 확인"><div class="pp-cwarn">') > 0);
-  assert.ok(plain(plan).indexOf('주의: 이 기관의 이번 회차 입찰 공고 상태는 \'입찰 없음(연장·지정)\'입니다(2026-12-01 수정됨).') >= 0);
+  assert.strictEqual(plan.indexOf('aria-label="사전준비 승인 요청 확인"'), -1);
+  const wr = caseOf(view('WRITABLE'), { confirm: { kind: 'start' } });
+  assert.ok(wr.indexOf('<div class="pp-confirm" role="group" aria-label="제안서 작성 시작 확인"><div class="pp-cwarn">') > 0);
+  assert.ok(plain(wr).indexOf('주의: 이 기관의 이번 회차 입찰 공고 상태는 \'입찰 없음(연장·지정)\'입니다(2026-12-01 수정됨).') >= 0);
   const st = caseOf(view('WRITABLE', notice({ mode: 'fact_only' })), { confirm: { kind: 'start' } });
   assert.ok(st.indexOf('class="pp-cwarn"') > 0 && st.indexOf('data-act="start-ok"') > 0);
   assert.strictEqual(caseOf(view('IN_PROGRESS'), { confirm: null }).indexOf('class="pp-cwarn"'), -1);           // 확인 줄이 안 열렸으면 없다

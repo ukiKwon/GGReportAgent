@@ -13,10 +13,15 @@ function items(built, catId) {
   return built.filter(function (c) { return c.id === catId; })[0].items;
 }
 
-test('MENU_KEYS 7개(전국 지역별 regions는 12-06 삭제)는 전부 어딘가의 항목으로 재배치돼 있다(빠진 화면이 없다)', function () {
+// 12-11 사용자 결정: '제안서 진행 현황'(workflow) 메뉴 항목을 빼 숨김 화면으로 둔다(화면·권한 키는 유지).
+const HIDDEN_MENU_KEYS = ['workflow'];
+
+test('MENU_KEYS 7개(전국 지역별 regions는 12-06 삭제)는 숨김 화면(workflow, 12-11)을 뺀 나머지가 어딘가의 항목으로 재배치돼 있다(빠진 화면이 없다)', function () {
   const placed = new Set();
   nav.CATEGORIES.forEach(function (c) { c.items.forEach(function (i) { if (i.key) placed.add(i.key); }); });
-  assert.deepStrictEqual(Array.from(placed).sort(), menuRules.MENU_KEYS.slice().sort());
+  const shown = menuRules.MENU_KEYS.filter(function (k) { return HIDDEN_MENU_KEYS.indexOf(k) < 0; });
+  assert.deepStrictEqual(Array.from(placed).sort(), shown.slice().sort());
+  HIDDEN_MENU_KEYS.forEach(function (k) { assert.strictEqual(placed.has(k), false, k + ' 는 메뉴 항목에 없어야 한다(숨김 화면)'); });
 });
 
 test('같은 화면을 두 항목에 걸지 않는다(화면 = key + view)', function () {
@@ -55,7 +60,7 @@ test('서버가 끈 화면은 하위 항목에서도 사라진다', function () 
   const built = nav.build(v, { role: '영업팀장' });
   const labels = items(built, 'manage').map(function (i) { return i.label; });
   assert.ok(labels.indexOf('결재함') < 0);
-  assert.ok(labels.indexOf('제안서 진행 현황') >= 0);
+  assert.ok(labels.indexOf('제안서 진행 현황') < 0);   // 12-11 메뉴에서 뺐다(화면은 숨겨 둠)
   assert.ok(items(built, 'manage').some(function (i) { return i.label === '작업함'; }));
 });
 
@@ -229,7 +234,7 @@ test('3단 구조: 대분류 7개 이름·소속(시작화면 단독 + 정의 �
   assert.deepStrictEqual(by.scan, ['기관 선정>목표/관심 기관 설정', '보유 현황>은행별 선정 현황', '보유 현황>은행별 선정현황(진짜)',
     '입찰 공고>대시보드', '입찰 공고>공고 자동 수집']);   // 12-06 메뉴 개편
   assert.deepStrictEqual(by.plan, ['제안 준비>대시보드', '일정관리>행사별 일정', '일정관리>기관별 일정', '연관 업무>이사회 자료 작성', '연관 업무>기관 사업계획']);   // 협약준비 task 21칸은 메뉴에서 삭제(11-24), 일정관리는 12-07, 12-08 통합
-  assert.deepStrictEqual(by.manage, ['진행·작성>제안서 진행 현황', '진행·작성>작업함', '진행·작성>제안팀 구성·배정',
+  assert.deepStrictEqual(by.manage, ['진행·작성>제안팀 구성·배정', '진행·작성>작업함',
     '진행·작성>공동 작성·버전 관리', '검토·제출>내부 검토 의견', '검토·제출>제안서 확인']);
   assert.deepStrictEqual(by.apprbox, ['>결재함']);
   assert.deepStrictEqual(by.relate, ['>입찰 결과 등록', '>협약 이력', '>협약 성과 관리']);
@@ -238,12 +243,12 @@ test('3단 구조: 대분류 7개 이름·소속(시작화면 단독 + 정의 �
   // 서버 키·view는 동결
   const keys = {};
   nav.CATEGORIES.forEach(function (c) { c.items.forEach(function (i) { if (i.key) keys[i.key + ':' + (i.view || '')] = c.id; }); });
-  assert.strictEqual(keys['workflow:'], 'manage');
+  assert.strictEqual(keys['workflow:'], undefined);   // 12-11 메뉴 항목 삭제(서버 키 workflow 는 menu_rules 에 그대로)
   assert.strictEqual(keys['tasks:'], 'manage');
   assert.strictEqual(keys['chat:'], 'tools');
   assert.strictEqual(nav.CATEGORIES.filter(function (c) { return c.id === 'sys'; })[0].subs, undefined);
   assert.strictEqual(keys[nav.BANK_HOLDINGS_ID], 'scan');
-  assert.strictEqual(Object.keys(keys).length, 12);
+  assert.strictEqual(Object.keys(keys).length, 11);
 });
 
 test('영업 계열 표시 순서: 정의 순서 고정, 시스템 관리 맨 아래, 중분류 안에서 구현이 위', function () {
@@ -425,12 +430,12 @@ test('plan·manage의 중분류(subs) 정의와 협약·관계 관리의 평평�
 });
 
 // qa 69 후속: 실서버 키 조합·경계값·줄바꿈 CSS 고정
-test('영업부장(작업함 키 없음): 진행·작성 소분류에 제안서 진행·제안팀이 남아 소제목 유지', function () {
+test('영업부장(작업함 키 없음): 진행·작성 소분류에 제안팀만 남아도 소제목 유지', function () {
   const built = nav.build({ map: true, workflow: true, approvals: true, chat: true }, { role: '영업부장' });
   const manage = built.filter(function (c) { return c.id === 'manage'; })[0];
   assert.strictEqual(manage.showSubs, true);
   assert.deepStrictEqual(manage.items.filter(function (i) { return i.sub === '진행·작성'; }).map(function (i) { return i.id; }),
-    ['workflow', 'soon:제안팀']);
+    ['soon:제안팀']);
 });
 
 test('디자이너는 작업함·제안서 확인만 있어도 소제목 유지', function () {
@@ -442,12 +447,12 @@ test('제안서 작성·관리 역할별 노출: 공동 작성·내부 검토 �
   function manage(ctx) { return nav.build(ALL_ON, ctx).filter(function (c) { return c.id === 'manage'; })[0]; }
   function labels(ctx) { return manage(ctx).items.map(function (i) { return i.label; }); }
   assert.deepStrictEqual(labels({ role: '전산팀', master: true }),
-    ['제안서 진행 현황', '작업함', '공동 작성·버전 관리', '내부 검토 의견']);
+    ['작업함', '공동 작성·버전 관리', '내부 검토 의견']);
   ['전산팀', '전산팀장'].forEach(function (role) {
-    assert.deepStrictEqual(labels({ role: role }), ['제안서 진행 현황', '작업함', '공동 작성·버전 관리', '제안서 확인', '내부 검토 의견'], role);
+    assert.deepStrictEqual(labels({ role: role }), ['작업함', '공동 작성·버전 관리', '제안서 확인', '내부 검토 의견'], role);
   });
-  assert.deepStrictEqual(labels({ role: '영업팀' }), ['제안서 진행 현황', '작업함', '제안팀 구성·배정', '제안서 확인']);
-  assert.deepStrictEqual(labels({ role: '디자이너' }), ['제안서 진행 현황', '작업함', '제안서 확인']);
+  assert.deepStrictEqual(labels({ role: '영업팀' }), ['제안팀 구성·배정', '작업함', '제안서 확인']);
+  assert.deepStrictEqual(labels({ role: '디자이너' }), ['작업함', '제안서 확인']);
   [{ role: '', master: true }, { role: '전산팀' }, { role: '전산팀장' }, { role: '영업팀' }, { role: '디자이너' }].forEach(function (ctx) {
     assert.strictEqual(manage(ctx).showSubs, true, ctx.role || '마스터');
     manage(ctx).items.filter(function (i) { return i.label === '공동 작성·버전 관리' || i.label === '내부 검토 의견'; })

@@ -81,6 +81,11 @@ public class PrepService {
     static final Set<String> TASK_STATES = Collections.unmodifiableSet(new HashSet<String>(
             Arrays.asList(IN_PROGRESS, APPROVAL_PENDING, WRITABLE, WRITING)));
 
+    /** 12-11 사용자(병행) — 제안서 작성 구간이 열린 상태 = 개설 뒤 끝나기 전(TASK_STATES). 사전준비 승인 없이 열린다. WRITING 만 보던 곳이 이것을 본다. */
+    public static boolean writeOpen(String state) {
+        return state != null && TASK_STATES.contains(state);
+    }
+
     private static final String ABORT_RELEASE_REASON = "중단으로 담당 해제";
     private static final String CODE_PATTERN = "[A-Z0-9_]{1,20}";   // 과제 코드 형식 — BID_PREP_ACT.TASK_CD(20) 길이와 맞춘다
 
@@ -1211,6 +1216,7 @@ public class PrepService {
         for (BidPrepTask def : mapper.selectEnabledDefs()) {
             mapper.insertTask(bidCaseId, def);
         }
+        commands.createTasksForBidCase(bidCaseId);   // 12-11 병행 — 개설과 함께 작업함 작업(영업·전산). 멱등, 관심 건은 0건(목표 전환 때 promote 가 만든다)
         log(bidCaseId, OPEN_START, CONFIRMED, IN_PROGRESS, null, null, note, me, actor);   // 의견은 사유 칸 — 공개 범위는 canSeeReason(팀장·부장)
         sendStartNotice(me, bidCaseId, targets, notifyTo, watchCase);
         audit.record(bidCaseId, OPEN_START, "OK", CONFIRMED, null, actor, ui);   // 같은 트랜잭션 — 감사 줄이 실패하면 시작 전체가 되돌아간다(500)
@@ -1501,6 +1507,7 @@ public class PrepService {
         for (BidPrepTask def : mapper.selectEnabledDefs()) {
             mapper.insertTask(bid, def);
         }
+        commands.createTasksForBidCase(bid);   // 12-11 병행 — 승인과 같은 트랜잭션(실패하면 승인째 롤백). 멱등
         mapper.insertLog(bid, "OPEN_APPROVE", OPEN_PENDING, IN_PROGRESS, null, r.getReqId(), null, d, verified, now);
         return "개설 승인: 담당자 " + targets.size() + "명 배정";
     }

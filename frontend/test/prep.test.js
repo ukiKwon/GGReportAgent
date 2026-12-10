@@ -229,7 +229,7 @@ test('missingNames·nextLine: 필수·조건부 중 끝나지 않은 것만(준�
   const v = { state_cd: 'IN_PROGRESS', tasks: TASKS };
   assert.deepStrictEqual(prep.missingNames(v), ['기관장 프로필', '수익성 분석표 확정본', '이사회 자료']);
   assert.strictEqual(prep.nextLine(v), '남은 필수 과제: 기관장 프로필, 수익성 분석표 확정본, 이사회 자료');
-  assert.ok(prep.nextLine({ state_cd: 'IN_PROGRESS', tasks: [] }).indexOf('사전준비 승인 요청') >= 0);
+  assert.ok(prep.nextLine({ state_cd: 'IN_PROGRESS', tasks: [] }), '필수 과제를 모두 마쳤습니다.');   // 12-11: [사전준비 승인 요청] 안내 삭제
   assert.ok(prep.nextLine({ state_cd: 'CONFIRMED' }).indexOf('개설 신청') >= 0);
 });
 
@@ -352,7 +352,7 @@ test('QA·디자인 후속: 중단 건 무효 처리 불가, T3 파일만, 확�
     viewer: {}, meEmp: ME });
   assert.ok(h.indexOf('a.xlsx') > 0 && h.indexOf('rfp.pdf') < 0);
   assert.ok(prep.confirmHtml('x', 'a', 'b', 'ok', 'no', '', '완료 취소 확인').indexOf('aria-label="완료 취소 확인"') > 0);
-  assert.ok(caseOf(viewOf('IN_PROGRESS', { viewer: { is_assignee: true, can_request_plan_approval: true } }), { confirm: { kind: 'plan' } }).indexOf('aria-label="사전준비 승인 요청 확인"') > 0);
+  assert.strictEqual(caseOf(viewOf('IN_PROGRESS', { viewer: { is_assignee: true, can_request_plan_approval: true } }), { confirm: { kind: 'plan' } }).indexOf('aria-label="사전준비 승인 요청 확인"'), -1);   // 12-11: 요청 확인 줄 없음
   assert.ok(caseOf(viewOf('WRITABLE', { viewer: { is_assignee: true, can_start_writing: true } }), { confirm: { kind: 'start' } }).indexOf('aria-label="제안서 작성 시작 확인"') > 0);
   assert.ok(caseOf(viewOf('WRITABLE'), { confirm: { kind: 'uncheck', task: 'T1' } }).indexOf('aria-label="완료 취소 확인"') > 0);
   assert.ok(prep.closeConfirmHtml().indexOf('aria-label="닫기 확인"') > 0);
@@ -543,7 +543,7 @@ test('caseHtml: 머리·단계 막대·과제 카드·끝 노드가 상태별로
   assert.ok(h.indexOf('data-act="check" data-task="T2"') > 0);
   assert.ok(h.indexOf('aria-label="\'기관장 프로필\' 완료로 표시"') > 0);
   assert.ok(h.indexOf('준비중</span>') > 0);                       // T6 준비중 배지
-  assert.ok(h.indexOf('필수 과제 3개가 남았습니다') > 0);            // 끝 노드의 꺼진 [사전준비 승인 요청] 이유
+  assert.ok(h.indexOf('필수 과제 3개가 남았습니다') < 0 && h.indexOf('data-act="plan-ask"') < 0);   // 12-11: [사전준비 승인 요청]과 꺼진 사유 없음
   assert.ok(h.indexOf('필수 과제를 마치고 영업부장 사전준비 승인을 받으면 켜집니다.') > 0);
   // 확정본이 끝나야 열리는 T5, 사전준비 헤더 [중단…]은 can_cancel일 때만
   assert.strictEqual(h.indexOf('data-act="abort-open"'), -1);
@@ -583,7 +583,7 @@ test('caseHtml: CONFIRMED·OPEN_PENDING·APPROVAL_PENDING·WRITABLE·WRITING·CA
   assert.ok(wc.indexOf('되돌릴 수 없습니다.') > 0 && wc.indexOf('data-act="start-ok"') > 0);
   // 작성 중
   const wr = caseOf(viewOf('WRITING'));
-  assert.ok(wr.indexOf('제안서 작성 중입니다.') > 0 && wr.indexOf('data-act="to-workflow"') > 0);
+  assert.ok(wr.indexOf('제안서 작성 중입니다.') > 0 && wr.indexOf('data-act="to-tasks"') > 0 && wr.indexOf('작업함 열기') > 0 && wr.indexOf('to-workflow') < 0);
   // 취소·중단: 회색 배너(사유 포함), 동작 없음
   const cx = caseOf(viewOf('CANCELLED', { state_name: '중단(미참여)', tasks: [], viewer: {} }),
     { history: [{ event_cd: 'CANCEL', from_state: 'IN_PROGRESS', reason: '입찰 불참', logged_at: '2026-11-11T10:00:00+09:00' }] });
@@ -598,7 +598,7 @@ test('caseHtml: 사전준비 승인 요청 뒤 [완료 취소]는 확인 줄을 
   assert.ok(asked.indexOf('data-act="uncheck-ok"') > 0 && asked.indexOf('그대로 두기') > 0 && asked.indexOf('data-first="1"') > 0);
   assert.strictEqual(caseOf(v).indexOf('uncheck-ok'), -1);
   const plan = caseOf(viewOf('IN_PROGRESS', { viewer: { is_assignee: true, can_request_plan_approval: true } }), { confirm: { kind: 'plan' } });
-  assert.ok(plan.indexOf('영업부장에게 사전준비 승인을 요청합니다. 요청 중에는 중단할 수 없습니다.') > 0 && plan.indexOf('data-act="plan-ok"') > 0);
+  assert.ok(plan.indexOf('영업부장에게 사전준비 승인을 요청합니다.') < 0 && plan.indexOf('data-act="plan-ok"') < 0, '12-11: 요청 확인 줄 없음');
 });
 
 test('caseHtml: 기관명·파일명·지명자 이름의 <script>는 이스케이프된다', function () {

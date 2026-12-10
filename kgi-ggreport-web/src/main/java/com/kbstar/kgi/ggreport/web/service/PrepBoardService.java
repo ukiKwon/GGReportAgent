@@ -536,7 +536,7 @@ public class PrepBoardService {
         if ("PROFIT".equals(cd)) { return taskCell(ts, st, "T3"); }
         if ("PROPOSAL".equals(cd)) {
             if (designFinal) { return cell(DONE, null, "AUTO"); }
-            return cell(PrepService.WRITING.equals(p.getStateCd()) ? IN_PROGRESS : NONE, null, "AUTO");
+            return cell(PrepService.writeOpen(p.getStateCd()) ? IN_PROGRESS : NONE, null, "AUTO");
         }
         return cell(NONE, null, "AUTO");
     }
@@ -642,7 +642,7 @@ public class PrepBoardService {
         String bid = p.getBidCaseId();
         // 결과가 난 건(탈락·협약 완료)은 진행 중이 아니다 — list() 의 case_status 와 같은 판정(PrepStage5.status)
         boolean running = PrepStage5.ST_ACTIVE.equals(PrepStage5.status(p.getStateCd(), p.getOpenedAt(), stageInput(ck)));
-        boolean active = PrepService.WRITING.equals(p.getStateCd()) && running;
+        boolean active = PrepService.writeOpen(p.getStateCd()) && running;
         // 12-08 — 날짜 칸(위원회·이사회·PT·협약식)은 작성 단계와 무관하게 판정한다. 끝난 건·모르는 상태는 칠하지 않는다.
         boolean alive = running && PrepStage5.OPEN_STATES.contains(p.getStateCd());
         PrepPlanDate dp = planOf.get(bid + "|PROPOSAL");

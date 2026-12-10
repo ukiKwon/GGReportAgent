@@ -79,9 +79,9 @@
     planCannot: '지금은 사전준비 승인을 요청할 수 없습니다.',
     abortNoPlan: '사전준비 승인 요청 중에는 중단할 수 없습니다.',
     writing: '제안서 작성 중입니다.',
-    toWorkflow: '제안서 진행 현황 열기',
+    toTasks: '작업함 열기',
     planConfirm: '영업부장에게 사전준비 승인을 요청합니다. 요청 중에는 중단할 수 없습니다.',
-    startConfirm: '작성을 시작하면 영업·전산·재무 세 팀 작업이 만들어지고 [제안서 진행 현황]에 나타납니다. 되돌릴 수 없습니다.',
+    startConfirm: '작성을 시작하면 영업·전산·디자이너 작업이 만들어지고 [작업함]에 나타납니다. 되돌릴 수 없습니다.',
     uncheckConfirm: '사전준비 승인 요청 뒤입니다. 완료를 취소하면 사전준비 승인·작성 시작이 막힙니다.',
     closeAsk: '적은 내용이 사라집니다. 닫을까요?',
     startBlocked: {
@@ -121,7 +121,7 @@
     okCheck: function (n) { return '\'' + n + '\'를 완료로 표시했습니다.'; },
     okUncheck: function (n) { return '\'' + n + '\'의 완료를 취소했습니다.'; },
     okPlan: '영업부장에게 사전준비 승인을 요청했습니다.',
-    okStart: '제안서 작성을 시작했습니다. 세 팀 작업이 [제안서 진행 현황]에 생겼습니다.',
+    okStart: '제안서 작성을 시작했습니다. 영업·전산·디자이너 작업이 [작업함]에 생겼습니다.',
     okUnconfirm: '제안 확정을 취소했습니다.',
     okAbort: '사전준비를 중단했습니다. 담당 배정이 풀렸습니다.',
     okWithdraw: '개설 신청을 회수했습니다. 담당자를 다시 지명해 [개설 신청]을 올릴 수 있습니다.',
@@ -512,7 +512,7 @@
       case 'OPEN_PENDING': return '영업팀장의 개설 승인을 기다립니다.';
       case 'IN_PROGRESS': {
         const miss = prep.missingNames(v);
-        return miss.length ? '남은 필수 과제: ' + miss.join(', ') : '필수 과제를 모두 마쳤습니다. [사전준비 승인 요청]을 누르세요.';
+        return miss.length ? '남은 필수 과제: ' + miss.join(', ') : '필수 과제를 모두 마쳤습니다.';
       }
       case 'APPROVAL_PENDING': return '영업부장의 사전준비 승인을 기다립니다.';
       case 'WRITABLE': return '사전준비 승인을 받았습니다. [제안서 작성하기]로 작성을 시작하세요.';
@@ -786,19 +786,9 @@
             ? '<div class="pp-end-row"><button type="button" data-act="withdraw" data-req="' + esc(str(rid)) + '"' + (wd ? ' aria-disabled="true"' : '') + '>' +
               (wd ? '회수하는 중…' : '신청 회수') + '</button></div>' : '');
       }
-      case 'IN_PROGRESS': {
-        const miss = prep.missingNames(v);
-        let planWhy = '';
-        if (!vw.can_request_plan_approval) {
-          if (!vw.is_assignee) planWhy = T.planOnlyAssignee;
-          else planWhy = miss.length ? '필수 과제 ' + miss.length + '개가 남았습니다: ' + miss.join(', ') + '.' : T.planCannot;
-        }
-        return '<div class="pp-end">' + (vw.can_request_plan_approval
-          ? '<div class="pp-end-row">' + btn('plan-ask', '사전준비 승인 요청', { cls: 'pp-next-btn' }) + '</div>'
-          : disabledNext('plan-ask', '사전준비 승인 요청', planWhy, 'pp-why-plan')) +
-          (c && c.kind === 'plan' ? confirmHtml(T.planConfirm, 'plan-no', 'plan-ok', '요청 올리기', '취소', '', '사전준비 승인 요청 확인', warn) : '') +
-          (noStart ? '' : disabledNext('start-ask', '제안서 작성하기', T.startNoYet, 'pp-why-start')) + '</div>';
-      }
+      case 'IN_PROGRESS':
+        // 12-11: [사전준비 승인 요청] 단추·꺼진 사유·확인 줄을 없앴다(새 건은 승인 요청 없이 진행). 옛 대기 요청은 아래 APPROVAL_PENDING 분기가 그대로 보여 준다.
+        return noStart ? '' : '<div class="pp-end">' + disabledNext('start-ask', '제안서 작성하기', T.startNoYet, 'pp-why-start') + '</div>';
       case 'APPROVAL_PENDING':
         return '<div class="tm-pendbox" role="note"><div>' + esc(T.planPending) + '</div></div>' +
           (noStart ? '' : '<div class="pp-end">' + disabledNext('start-ask', '제안서 작성하기', T.planNoStart, 'pp-why-start') + '</div>');
@@ -811,7 +801,7 @@
       case 'WRITING':
         if (noStart) return '';
         return '<div class="pp-end"><div class="pp-end-row"><span>' + esc(T.writing) + '</span>' +
-          btn('to-workflow', T.toWorkflow, { cls: 'link-btn' }) + '</div></div>';
+          btn('to-tasks', T.toTasks, { cls: 'link-btn' }) + '</div></div>';
       default:
         return '';
     }
@@ -2716,11 +2706,6 @@
   function askConfirm(kind) { S.confirm = { kind: kind }; paintCase(); }
   function cancelConfirm(refocusSel) { S.confirm = null; S.refocus = refocusSel || ''; paintCase(); }
 
-  function onPlanOk() {
-    return doAct(function () {
-      return req('POST', base(S.selected) + '/plan-approval-requests', {}, ui('prep_detail', 'plan_request'));
-    }, T.okPlan, { refocus: '#pp-case-title', where: 'plan' });
-  }
   function onStartOk() {
     return doAct(function () {
       return req('POST', base(S.selected) + '/start-writing', {}, ui('prep_detail', 'start_writing'));
@@ -3902,9 +3887,6 @@
       case 'uncheck': onUncheckAsk(cd); return;
       case 'uncheck-ok': onCheck(cd, false); return;
       case 'uncheck-no': cancelConfirm(taskSel(cd)); return;
-      case 'plan-ask': askConfirm('plan'); return;
-      case 'plan-ok': onPlanOk(); return;
-      case 'plan-no': cancelConfirm('[data-act="plan-ask"]'); return;
       case 'start-ask': askConfirm('start'); return;
       case 'start-ok': onStartOk(); return;
       case 'start-no': cancelConfirm('[data-act="start-ask"]'); return;
@@ -3951,7 +3933,7 @@
       case 'clearconfirm': onClearConfirmed(t.getAttribute('data-attach')); return;
       case 'void-open': openModal('void', { attachId: t.getAttribute('data-attach'), fileName: attachName(t.getAttribute('data-attach')) }); return;
       case 'toggle-void': S.showVoid = !S.showVoid; S.refocus = '[data-act="toggle-void"]'; paintCase(); return;
-      case 'to-workflow': if (root.app && root.app.openNavItem) root.app.openNavItem('workflow'); return;
+      case 'to-tasks': if (root.app && root.app.openNavItem) root.app.openNavItem('tasks'); return;
       case 'nobid-notice': onNobidNotice(); return;
       case 'nobid-tidy': onNobidTidy(); return;
       case 'nobid-continue': onNobidContinue(); return;

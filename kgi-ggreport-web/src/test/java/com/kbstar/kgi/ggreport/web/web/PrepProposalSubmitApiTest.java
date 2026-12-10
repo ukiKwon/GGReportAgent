@@ -196,6 +196,15 @@ public class PrepProposalSubmitApiTest {
     }
 
     @Test
+    public void 사전준비_중인_IN_PROGRESS_건도_제출을_요청할_수_있다() throws Exception {
+        ready();
+        jdbc.update("UPDATE BID_PREP SET STATE_CD = 'IN_PROGRESS' WHERE BID_CASE_ID = ?", bid);   // 12-11 병행 — 사전준비 승인 없이도
+        flushCache();
+        assertTrue(ps(SALES).path("can_submit").asBoolean());
+        created(submit(SALES, "{}"));
+    }
+
+    @Test
     public void S1_이사회_자료_행이_없어도_요청이_정상_생성된다() throws Exception {
         ready();
         jdbc.update("DELETE FROM BOARD_MATERIAL WHERE BID_CASE_ID = ?", bid);
@@ -223,14 +232,14 @@ public class PrepProposalSubmitApiTest {
         assertEquals(body(r), 409, status(r));
         JsonNode d = json(r).path("detail");
         assertEquals("SUBMIT_INCOMPLETE", d.path("code").asText());
-        String[] want = {"WRITE_NOT_STARTED", "PROPOSAL_ASSIGNEE", "PROPOSAL_DUE", "PROPOSAL_FINAL", "SUBMIT_DOCS", "PROP_APPR"};
+        String[] want = {"PROPOSAL_ASSIGNEE", "PROPOSAL_DUE", "PROPOSAL_FINAL", "SUBMIT_DOCS", "PROP_APPR"};
         assertEquals(want.length, d.path("missing").size());
         for (int i = 0; i < want.length; i++) {
             assertEquals(want[i], d.path("missing").get(i).path("code").asText());
         }
-        assertEquals("사전준비 승인", d.path("missing").get(0).path("label").asText());
+        assertEquals("제안서 담당자 배정(전산·디자이너)", d.path("missing").get(0).path("label").asText());
         assertFalse(d.path("missing").get(0).has("detail"));
-        assertEquals("필수 서류 목록이 없습니다", d.path("missing").get(4).path("detail").asText());
+        assertEquals("필수 서류 목록이 없습니다", d.path("missing").get(3).path("detail").asText());
         assertEquals(0, count("SELECT COUNT(*) FROM APPROVAL_REQUEST WHERE REQ_TYPE = 'PREP_LEAD_CHECK'"));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='LEAD_CHECK_SUBMIT' AND OUTCOME='BLOCKED'", bid));
     }
@@ -683,7 +692,8 @@ public class PrepProposalSubmitApiTest {
         JsonNode pp = boardRow(SALES).path("proposal_prep");
         assertEquals("OVERDUE", pp.path("due_cells").path("FIN_COMMITTEE").path("state").asText());
         assertEquals("DUE_SOON", pp.path("due_cells").path("PT").path("state").asText());
-        assertEquals("NONE", pp.path("proposal").path("state").asText());
+        // 12-11 병행 — 팀 결정 C: 개설 뒤부터 제안서 칸은 진행 중(PrepService.writeOpen)
+        assertEquals("PROGRESS", pp.path("proposal").path("state").asText());
         MvcResult r = mockMvc.perform(put("/bidcases/" + bid + "/prep/board-checks/PT").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"mark_cd\":\"NA\",\"base_rev\":0}").header("X-Emp-No", SALES)
                 .header("X-Screen-Id", "prep_dashboard").header("X-Button-Id", "dash_check")).andReturn();

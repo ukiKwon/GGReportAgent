@@ -133,9 +133,9 @@
       soon('연관 업무', '기관 사업계획', '', '', false, PLANS_ID, undefined, 'map', undefined, PLANS_TEAMS)] },   // 옛 기관·입찰 현황 › 기관에서 옮김(12-06). 실제 화면(plans.js) — 배지 없음, 노출 = map 키 AND 영업팀·전산팀(디자이너·마스터 포함). 이사회 자료 작성 뒤
     // 결재함이 머리 띠로 가며(11-23) '진행·결재'에 한 항목만 남아 소제목이 사라지지 않게 '진행·작성'으로 합쳤다(팀 기본값).
     { id: 'manage', title: '제안서 작성·관리', subs: ['진행·작성', '검토·제출'], soloSubs: true, items: [   // soloSubs: 검토·제출이 한 항목이어도 소제목 유지(12-08)
-      live('진행·작성', '제안서 진행 현황', 'workflow'),
+      // 12-11: '제안서 진행 현황'(workflow)은 메뉴에서 뺐다(화면·서버 키는 그대로 숨겨 둠). 순서 = 제안팀 구성·배정 → 작업함 → 공동 작성·버전 관리.
+      soon('진행·작성', '제안팀 구성·배정', '', '', false, TEAM_ID, TEAM_ROLES, undefined, true),   // front: 작업함(구현 항목)보다 앞 — 서버 카탈로그 manage.work 기본 순서와 같다
       live('진행·작성', '작업함', 'tasks'),
-      soon('진행·작성', '제안팀 구성·배정', '', '', false, TEAM_ID, TEAM_ROLES),
       Object.assign(soon('진행·작성', '공동 작성·버전 관리', undefined, '', false, undefined, MANAGE_ADMIN_ROLES), { allowMaster: true }),
       Object.assign(soon('검토·제출', '내부 검토 의견', undefined, '', false, undefined, MANAGE_ADMIN_ROLES), { allowMaster: true }),
       soon('검토·제출', '제안서 확인', '', '', false, PROPOSAL_CHECK_ID, TEAM_ROLES.concat(VIEW_ONLY_ROLES), undefined, true)] },   // front: 서버 카탈로그 manage.review 기본 순서가 구현 항목(최종 확인·제출) 먼저

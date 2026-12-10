@@ -25,7 +25,7 @@
     vdApprover: '결재자', vdLead: '(이 건의 영업팀장)', vdReason: '요청 사유 (선택)', close: '닫기', submit: '제출', submitBusy: '제출하는 중…',
     skipLbl: '결재 건너뛰기', skipDemo: '시연용', skipView: '켜면 바로 승인된 것으로 처리됩니다. 처리자는 요청자(나)로 기록됩니다.', skipAsg: '켜면 바로 배정됩니다. 처리자는 요청자로 기록됩니다.',
     okViewReq: '열람 결재 요청을 올렸습니다. 승인되면 볼 수 있습니다.', okViewAuto: '열람이 허가되었습니다.', okCancel: '결재 요청을 취소했습니다.',
-    asgTitle: '제안서 담당자 배정', asgOff: '목표 기관이 되면 지정할 수 있습니다.', asgOffTeam: '담당자 배정은 이 건을 연 영업팀에서 합니다.', asgOffOther: '지금은 지정할 수 없습니다.', asgOffSum: '사용할 수 없음', asgLoading: '배정 현황을 불러오는 중입니다…',
+    asgTitle: '작성 담당자 배정', asgOff: '목표 기관이 되면 지정할 수 있습니다.', asgOffTeam: '담당자 배정은 이 건을 연 영업팀에서 합니다.', asgOffOther: '지금은 지정할 수 없습니다.', asgOffSum: '사용할 수 없음', asgLoading: '배정 현황을 불러오는 중입니다…',
     asgFail: '배정 현황을 불러오지 못했습니다.', retry: '다시 시도',
     asgNote: '결재자: 대상이 속한 팀의 팀장이 승인합니다. 대상이 전산팀장이면 그 직속 상위자인 부장이 승인합니다(전산팀원은 전산팀장, 디자이너는 그 건의 영업팀장 승인).',
     asgPending: '결재 대기 중', asgCur: '현재 배정된 사람', asgAdd: '후보 추가', asgFull: function (n) { return '제안서 담당자는 한 건에 ' + n + '명까지 지정할 수 있습니다. 더 지정하려면 먼저 해제하세요.'; },

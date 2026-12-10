@@ -91,6 +91,7 @@
     <foreach collection="pairs" item="p" open="(" separator=" OR " close=")">
       (T.TEAM = #{p.team} AND T.STATUS = #{p.status})
     </foreach>
+       AND NOT EXISTS (SELECT 1 FROM BID_PREP P WHERE P.BID_CASE_ID = T.BID_CASE_ID AND P.STATE_CD = 'CANCELLED')
      ORDER BY I.NAME_KO, T.SEQ_NO
   </select>
 
@@ -227,6 +228,7 @@
       JOIN INSTITUTIONS I ON I.INSTITUTION_ID = B.INSTITUTION_ID
      WHERE T.TEAM = #{team}
        AND T.TEAM &lt;&gt; #{retiredTeam}
+       AND NOT EXISTS (SELECT 1 FROM BID_PREP P WHERE P.BID_CASE_ID = T.BID_CASE_ID AND P.STATE_CD = 'CANCELLED')
     <if test="statuses != null and statuses.size() > 0">
        AND T.STATUS IN
        <foreach collection="statuses" item="s" open="(" separator="," close=")">

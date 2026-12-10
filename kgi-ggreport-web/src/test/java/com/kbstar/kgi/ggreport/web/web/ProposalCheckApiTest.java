@@ -114,16 +114,17 @@ public class ProposalCheckApiTest {
         approved.setEventCd(PrepSubmitService.EV_APPROVE);
         when(preps.selectLog("reopened")).thenReturn(Collections.singletonList(approved));
         when(prep.list(sales)).thenReturn(Arrays.asList(
-                row(BID, "WRITING", true), row("hidden", "WRITING", false),
+                row(BID, "WRITING", true), row("hidden", "WRITING", false), row("prep", "IN_PROGRESS", true),   // 12-11 병행 — 사전준비 중도 나온다
                 row("unsubmitted", "CANCELLED", true), row("reopened", "CANCELLED", true)));
 
         mvc.perform(as(sales, BASE))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
-                .andExpect(jsonPath("$.items", hasSize(2)))
+                .andExpect(jsonPath("$.items", hasSize(3)))
                 .andExpect(jsonPath("$.items[0].final_files[0].name").value(FINAL_FILE))
                 .andExpect(jsonPath("$.items[0].final_files[0].download_url").doesNotExist())
-                .andExpect(jsonPath("$.items[1].bid_case_id").value("reopened"));
+                .andExpect(jsonPath("$.items[1].bid_case_id").value("prep"))
+                .andExpect(jsonPath("$.items[2].bid_case_id").value("reopened"));
     }
 
     @Test

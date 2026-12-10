@@ -338,7 +338,7 @@ public class ItAssignService {
         String mark;
         String date = null;
         if ("PROPOSAL".equals(colCd)) {
-            mark = designFinal ? DONE : PrepService.WRITING.equals(p.getStateCd()) ? IN_PROGRESS : NONE;
+            mark = designFinal ? DONE : PrepService.writeOpen(p.getStateCd()) ? IN_PROGRESS : NONE;
         } else if (PrepSubmitLedger.COL.equals(colCd)) {
             // 제안서 제출 칸 — PrepSubmitService.status 읽기 규칙(DONE 만 완료, 진행은 결재 중 요청이 있을 때만, 그 밖은 시작 전)
             String st = PrepSubmitService.status(PrepSubmitLedger.markOf(c), submitPending);

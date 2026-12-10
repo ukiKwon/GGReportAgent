@@ -150,7 +150,7 @@ test('배정 상자: 영업 개설 팀(access.proposal_assign)에게만, 관심 
   const on = acc({ prep: 'WRITE', proposal: 'WRITE', after: 'WRITE' }, null, { enabled: true, reason: '' });
   const asg = { assign: { id: 'B1', state: 'ok', d: pa.parseAssignees(ASG) }, sel: [], skip: false };
   const h = pt.caseHtml(model(idxOf('PREP_PLAN'), on, { pa: asg }));
-  assert.ok(h.indexOf('id="pa-assign"') > 0 && h.indexOf('제안서 담당자 배정') > 0);
+  assert.ok(h.indexOf('id="pa-assign"') > 0 && h.indexOf('작성 담당자 배정') > 0);
   // 12-07: 배정 상자는 구간 머리가 아니라 1단계 본문 안에 있고, 상자 맨 아래에 제출 마감일 칸이 붙는다
   assert.ok(h.indexOf('id="ts-body"') < h.indexOf('id="pa-assign"') && h.indexOf('id="pa-assign"') < h.indexOf('class="pa-due"'), '배정 상자는 본문 안, 마감일은 그 아래');
   // 다른 단계 본문에는 상자가 없다

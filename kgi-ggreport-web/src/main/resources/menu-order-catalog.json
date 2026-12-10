@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "groups": [
     {
       "id": "scan.notice",
@@ -16,8 +16,8 @@
     {
       "id": "manage.work",
       "title": "진행·작성",
-      "default_ids": ["workflow", "tasks", "soon:제안팀", "soon:공동 작성·버전 관리"],
-      "tier": { "workflow": "IMPL", "tasks": "IMPL", "soon:제안팀": "IMPL", "soon:공동 작성·버전 관리": "SOON" }
+      "default_ids": ["soon:제안팀", "tasks", "soon:공동 작성·버전 관리"],
+      "tier": { "tasks": "IMPL", "soon:제안팀": "IMPL", "soon:공동 작성·버전 관리": "SOON" }
     },
     {
       "id": "manage.review",

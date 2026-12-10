@@ -144,7 +144,7 @@ public class ProposalWorkspaceService {
             String mark;
             String date = null;
             if ("PROPOSAL".equals(c.cd)) {
-                mark = designFinal ? "DONE" : PrepService.WRITING.equals(p.getStateCd()) ? "IN_PROGRESS" : NONE;
+                mark = designFinal ? "DONE" : PrepService.writeOpen(p.getStateCd()) ? "IN_PROGRESS" : NONE;
             } else {
                 PrepBoardCheck row = ck.get(c.cd);
                 mark = row == null || row.getMarkCd() == null ? NONE : row.getMarkCd();

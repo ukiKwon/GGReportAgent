@@ -116,14 +116,14 @@ public class PrepOriginService {
         return new String[]{keep == null ? "CARRIED" : "KEPT", keep};
     }
 
-    /** 출처 GOAL(한 방향 가드 UPDATE)·이력(req_id)·감사(행위자 = 결재자, 결재 화면·버튼), WRITING 이면 미룬 세 팀 작업. 0행이면 롤백. */
+    /** 출처 GOAL(한 방향 가드 UPDATE)·이력(req_id)·감사(행위자 = 결재자, 결재 화면·버튼), 개설 뒤(writeOpen)면 미룬 작업. 0행이면 롤백. */
     public void promote(String bid, Long reqId, Actor actor, BoardUiIds.Ui ui) {
         String now = Times.nowIso();
         if (preps.promoteOrigin(bid, actor.getEmpNo(), now) != 1) throw new IllegalStateException("watch case not promoted");
         BidPrep p = preps.selectPrep(bid);
         preps.insertLog(bid, "WATCH_TO_GOAL", p.getStateCd(), p.getStateCd(), null, reqId, null, actor.getEmpNo(), BoardMaterialService.verified(actor), now);
         audit.record(bid, "WATCH_TO_GOAL", "OK", p.getStateCd(), null, actor, ui);
-        if (PrepService.WRITING.equals(p.getStateCd())) commands.createTasksForBidCase(bid);   // F1 — 관심일 때 미룬 작업
+        if (PrepService.writeOpen(p.getStateCd())) commands.createTasksForBidCase(bid);   // F1 — 관심일 때 미룬 작업(12-11 병행: 개설 뒤면 만든다)
     }
 
     /**

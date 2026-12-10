@@ -1,11 +1,14 @@
 package com.kbstar.kgi.ggreport.web.web;
 
+import com.kbstar.kgi.ggreport.web.domain.BidPrep;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.domain.Task;
+import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
 import com.kbstar.kgi.ggreport.web.mapper.SysUserMapper;
 import com.kbstar.kgi.ggreport.web.mapper.TaskMapper;
 import com.kbstar.kgi.ggreport.web.service.BoardAccess;
 import com.kbstar.kgi.ggreport.web.service.DesignReviewService;
+import com.kbstar.kgi.ggreport.web.service.PrepService;
 import com.kbstar.kgi.ggreport.web.service.ProposalTeamTaskSync;
 import com.kbstar.kgi.ggreport.web.support.Teams;
 import org.springframework.stereotype.Component;
@@ -35,8 +38,11 @@ public class TeamTaskGate {
     private final BoardAccess board;
     private final ProposalTeamTaskSync teamSync;
 
+    private final PrepMapper preps;
+
     public TeamTaskGate(TaskMapper tasks, SysUserMapper users, MenuGuard guard, DesignGate designGate, BoardAccess board,
-                        ProposalTeamTaskSync teamSync) {
+                        ProposalTeamTaskSync teamSync, PrepMapper preps) {
+        this.preps = preps;
         this.teamSync = teamSync;
         this.tasks = tasks;
         this.users = users;
@@ -49,6 +55,14 @@ public class TeamTaskGate {
         Task t = tasks.selectById(taskId);
         if (t == null) {
             throw ApiException.notFound("task not found");
+        }
+        // 12-11 — 중단된 건의 작업은 쓰기 불가(security). BID_PREP 행이 없는 옛 건은 영향 없다. 선례: DesignReviewService.open
+        BidPrep prep = t.getBidCaseId() == null ? null : preps.selectPrep(t.getBidCaseId());
+        if (prep != null && PrepService.CANCELLED.equals(prep.getStateCd())) {
+            java.util.Map<String, Object> d = new java.util.LinkedHashMap<String, Object>();
+            d.put("code", "PREP_CANCELLED");
+            d.put("message", "확정이 취소되거나 중단된 건이라 작업을 고칠 수 없습니다.");
+            throw ApiException.withDetail(409, d);
         }
         if (Teams.DESIGNER_TEAM.equals(t.getTeam())) {
             String forced = designGate.designerWriteActor(req, taskId);

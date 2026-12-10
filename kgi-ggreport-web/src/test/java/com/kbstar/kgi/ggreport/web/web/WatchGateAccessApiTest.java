@@ -117,6 +117,8 @@ public class WatchGateAccessApiTest {
                 .content("{\"emp_nos\":[\"" + ASSIGNEE + "\"]}").header("X-Screen-Id", "prep_detail").header("X-Button-Id", "open_start"), OWNER)).andReturn();
         assertEquals(s.getResponse().getContentAsString(), 200, s.getResponse().getStatus());
         toWatch(bid);
+        // 12-11 병행 — 개설하면 작업 2건이 생긴다. 관심 건은 작업이 없어야 하므로(운영에 없는 SQL 전환 경로) 지운다.
+        jdbc.update("DELETE FROM TASKS WHERE BID_CASE_ID=?", bid);
         return bid;
     }
 

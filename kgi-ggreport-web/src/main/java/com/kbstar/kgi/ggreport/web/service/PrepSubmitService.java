@@ -151,9 +151,7 @@ public class PrepSubmitService {
     /** 빠진 과정 — 순서 고정(화면이 이 순서로 붉은 상자에 나열). detail 은 값이 있을 때만. */
     public List<Map<String, Object>> missing(String bid, String state) {
         List<Map<String, Object>> m = new ArrayList<Map<String, Object>>();
-        if (!PrepService.WRITING.equals(state)) {
-            m.add(item("WRITE_NOT_STARTED", "사전준비 승인", null));
-        }
+        // 12-11 병행 — 사전준비 승인(WRITE_NOT_STARTED)은 더 묻지 않는다. 상태 정합은 plan 의 CHECK_STATES 검사가 맡는다.
         if (preps.countActiveItAssign(bid) < 1) {
             m.add(item("PROPOSAL_ASSIGNEE", "제안서 담당자 배정(전산·디자이너)", null));
         }

@@ -759,11 +759,11 @@ test('prep.js 제출서류 보완(qa 12-04): AUTO 1회·실패 뒤 다시 받기
   assert.ok(/'data-where'/.test(PREP_SRC) && /\[data-where="new"\]/.test(PREP_SRC) && /sdImport\(sdNow\(\), 'MANUAL', t\.getAttribute\('data-where'\)/.test(PREP_SRC), '새 공고 상자 안 단추를 포커스 키가 구분');
 });
 
-test('bodyHtml 담당자 및 마감일정(PREP_PLAN): 준비 중 건이면 승인 요청 줄만(작성 시작·작성 중 줄 없음), 작성 가능 건만 [제안서 작성하기](임시 — startBtn), 담당자 지정 전이면 안내만', function () {
+test('bodyHtml 담당자 및 마감일정(PREP_PLAN): 준비 중 건이면 승인 요청 줄도 없다(작성 시작·작성 중 줄 없음), 작성 가능 건만 [제안서 작성하기](임시 — startBtn), 담당자 지정 전이면 안내만', function () {
   const h = pt.bodyHtml(model(view('IN_PROGRESS', { viewer: { is_assignee: true, can_request_plan_approval: true } }), idxOf('PREP_PLAN')));
-  assert.ok(/data-act="plan-ask"/.test(h) && !/data-act="start-ask"/.test(h) && h.indexOf('제안서 작성하기') < 0);
-  const w = pt.bodyHtml(model(view('WRITING'), idxOf('PREP_PLAN')));
-  assert.ok(!/data-act="to-workflow"/.test(w) && w.indexOf('제안서 작성 중입니다.') < 0 && !/start-ask/.test(w));
+  assert.ok(!/plan-ask/.test(h) && !/data-act="start-ask"/.test(h) && h.indexOf('제안서 작성하기') < 0 && h.indexOf('사전준비 승인 요청') < 0);
+  const w =pt.bodyHtml(model(view('WRITING'), idxOf('PREP_PLAN')));
+  assert.ok(!/data-act="to-tasks"/.test(w) && w.indexOf('제안서 작성 중입니다.') < 0 && !/start-ask/.test(w));
   const wv = view('WRITABLE', { viewer: { is_assignee: true, can_start_writing: true } });
   const wr = pt.bodyHtml(model(wv, idxOf('PREP_PLAN')));
   assert.ok(/data-act="start-ask"/.test(wr) && wr.indexOf('제안서 작성하기') > 0, '작성 가능 건은 기존 단추(사용자 결정 대기 — qa P1-1)');
@@ -876,7 +876,7 @@ test('제안서 작성 구간: 제안 사전준비 구간에 안 끝난 단계�
   assert.deepStrictEqual(pt.openBefore(v, row(), MARKS), ['기관 정보 분석', '수익성분석', '금리승인', '출연금심의위원회', '이사회 개최 준비 및 결과']);
   const h = pt.bodyHtml(model(v, idxOf('PREP_PLAN')));
   assert.ok(h.indexOf('아직 안 끝난 단계') < 0 && h.indexOf('class="pp-next"') < 0);
-  assert.ok(/data-act="plan-ask"/.test(h) && !/data-act="plan-ask"[^>]*disabled/.test(h), '단추는 그대로 켜져 있다');
+  assert.ok(!/plan-ask/.test(h), '사전준비 승인 요청 단추는 없다(12-11)');
   assert.deepStrictEqual(pt.openBefore(v, null, MARKS), [], '표의 줄이 없으면 알리지 않는다');
   const done = TASKS.map(function (t) { return Object.assign({}, t, { state: 'DONE' }); });
   const cells = { NOTICE_CHECK: { mark_cd: 'DONE', rev_no: 1 } };

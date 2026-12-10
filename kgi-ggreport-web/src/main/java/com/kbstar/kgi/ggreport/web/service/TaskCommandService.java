@@ -170,6 +170,7 @@ public class TaskCommandService {
                 && (userId == null || userId.trim().isEmpty())
                 ? approver.getName() : actor(body.getBy(), userId);   // 저장되는 표시명(골든 17·20·23 호환)
         Task task = requireTask(taskId);
+        requireNotCancelled(task.getBidCaseId());   // 12-11 — 중단된 건은 결재도 막는다(security)
         boolean designer = Teams.DESIGNER_TEAM.equals(task.getTeam());
 
         boolean finalStage = isFinalStage(task);
@@ -238,6 +239,17 @@ public class TaskCommandService {
                     ctx.getInstitutionId(), taskId, null, ctx.getStage(), NotificationCommandService.SYSTEM_SENDER);
         }
         return tasks.selectById(taskId);
+    }
+
+    private void requireNotCancelled(String bidCaseId) {
+        BidPrep p = bidCaseId == null ? null : preps.selectPrep(bidCaseId);
+        if (p != null && PrepService.CANCELLED.equals(p.getStateCd())) {
+            throw cancelled();
+        }
+    }
+
+    private static ApiException cancelled() {
+        return DesignReviewService.coded(409, "PREP_CANCELLED", "확정이 취소되거나 중단된 건이라 작업을 처리할 수 없습니다.");
     }
 
     /**
@@ -368,6 +380,9 @@ public class TaskCommandService {
         Task task = requireTask(taskId);
         if (!bidCaseId.equals(task.getBidCaseId())) {
             throw DesignReviewService.stateChanged();
+        }
+        if (prep != null && PrepService.CANCELLED.equals(prep.getStateCd())) {   // 12-11 — 중단된 건은 되돌리기도 막는다(security)
+            throw cancelled();
         }
         TaskContext ctx = requireContext(taskId);
         String block = reopenBlock(task, status, me, prep, ctx.getStage(), true);
