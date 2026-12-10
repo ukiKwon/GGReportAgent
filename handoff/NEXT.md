@@ -850,3 +850,8 @@
 ### 158. kgi-ggreport-web 내부 반입 후 DB 대응 — Oracle 11g (사용자 12-10: 반입 먼저, DB는 할 일로) [담당: planner → backend-dev]
 - 현재: 파일 반입만 먼저 한다(Eclipse + WebLogic 12.2.1.4). DDL(002 등 IDENTITY)과 Mapper 2곳(`AccessLogMapper`·`PermChangeLogMapper`의 oracle 분기)이 12c 문법이라 11g에서 실패한다. 식별자 30자 등 다른 제약, 사내 DB 표준(uploader는 테이블·컬럼명 재정의 — 25번) 적용 여부는 미점검.
 - 다음: 11g 전수 점검 → 대응 설계(커밋된 SQL은 체크섬 때문에 고치지 않는 방식) → DBA 적용. `dependencies.txt`에 hwplib 1.1.9 누락 보충. DB 정의서에서 추정으로 쓴 설명 확인: INSTITUTIONS(STAGE·GIGANLIST_DIR·PPTX_PATH), BID_CASES(SOURCE_SLUG·LAST_SYNCED_AT·RESEARCH_STATUS·FINALIZED_BY), TASKS(ASSIGNEE·APPROVER·FINAL_APPROVER), 알림·메타·문서 점검 코드값. 반입 목록 `docs/2026-12-10_내부반입_목록.md`, 근거 `handoff/agents/backend-dev/2026-12-10_1426_ad7c3fd2.md`.
+
+### 159. '제안 이력' 메뉴 + 팀 코드 관리 + 관심 건 중단/삭제 (사용자 12-10) [담당: design-reviewer·backend-dev(opus) → -write → qa·security]
+- 현재: 결정 확정 — 별도 '제안 이력' 메뉴, 끝난 건은 같은 팀만 열람(부서 전체는 팀장·부서장), 관리자가 팀 등록·사용 중지, 관심 건 멈춤은 [중단(이력에 남기기)]/[삭제(숨김·서버 보존·감사)] 선택. 질문 장부 `Q-2026-12-10-history-*`·`watch-delete` answered.
+- 다음 한 걸음(12-11): 입구 확정(Q-2026-12-11-stop-entry) — 목표/관심 기관 설정(목표·관심 쪽)과 기관 상세 오른쪽 위에 [제안 준비 중단], 목표는 팀장 결재(NEXT 136과 합침). 화면규칙 반영 끝(미커밋). 시안 확정 `docs/design/2026-12-11_제안준비중단_입구_시안B.html`, 서버 최종 설계 `handoff/agents/backend-dev/2026-12-11_0101_adc79137.md`(묶음 1a·1b·2·3, DB 097), security 최종 재확인 진행 → '제안서 확인' 미커밋 변경(PrepController·PrepUiIds·PrepSubmitService·nav.js·index.html)이 커밋된 뒤 -write 적용.
+- 자세히: 계획서 `C:\Users\snrnd\.claude\plans\1-parallel-fern.md`, planner 보고 `handoff/agents/planner/2026-12-10_*`(제안 이력 규칙 초안·충돌 C1~C6).

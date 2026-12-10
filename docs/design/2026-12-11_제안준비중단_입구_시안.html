@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[제안 준비 중단] 입구 2곳 — 시안 (2026-12-11)</title>
+<style>
+:root{
+  --bg:#d9dee5; --panel:#fff; --panel2:#f6f7f9; --line:#9aa3ad; --line-strong:#4f5963;
+  --fg:#1e2124; --muted:#464c53; --accent-color:#0b50d0;
+  --red:#bd2c0f; --orange:#8a5c00; --blue:#0a65ab; --gray:#5c6670;
+  --r-sm:2px; --r:4px; --r-lg:6px;
+  --font-text:"KB Text","Malgun Gothic","Segoe UI",sans-serif;
+  --font-display:"KB Display","KB Text","Malgun Gothic","Segoe UI",sans-serif;
+  --mono:"KB Text",Consolas,"Malgun Gothic",monospace;
+  --band:#545045;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#c9d0d8;color:var(--fg);font:400 15px/1.5 var(--font-text);word-break:keep-all}
+button,input,textarea{font:inherit;font-size:14px;color:var(--fg)}
+:focus-visible{outline:2px solid var(--accent-color);outline-offset:2px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+.doc{max-width:1320px;margin:0 auto;padding:24px 20px 64px}
+.doc > h1{margin:0 0 6px;font:700 20px/1.3 var(--font-display);letter-spacing:-.01em}
+.doc > p{margin:0 0 6px;max-width:76ch;color:var(--muted)}
+.ask{margin:14px 0 28px;padding:14px 18px;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);max-width:84ch}
+.ask h2{margin:0 0 6px;font:700 16px/1.4 var(--font-display)}
+.ask ol{margin:0;padding-left:20px}
+.ask li{margin:2px 0}
+.sec{margin:40px 0 0}
+.sec > h2{margin:0 0 4px;font:700 18px/1.4 var(--font-display);letter-spacing:-.01em}
+.sec > h3{margin:24px 0 4px;font:700 16px/1.4 var(--font-display)}
+.lead{margin:0 0 12px;color:var(--muted);max-width:84ch}
+.cap{margin:8px 0 0;font-size:14px;color:var(--muted);max-width:84ch}
+.scroller{overflow-x:auto;padding-bottom:4px}
+
+/* 평평한 틀(그림자 없음) */
+.frame{width:1280px;border:1px solid var(--line-strong);border-radius:var(--r-lg);background:var(--bg);overflow:hidden}
+.main{padding:14px 20px 0;background:var(--bg)}
+.panel{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);overflow:hidden}
+.top{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.top h2{margin:0;font:700 18px/1.4 var(--font-display)}
+.top .meta{margin-left:auto;font-size:14px;color:var(--muted)}
+.tabs{display:flex;gap:4px;padding:0 16px;border-bottom:1px solid var(--line)}
+.tabs span{padding:10px 12px;border-bottom:4px solid transparent;color:var(--muted);font-size:15px}
+.tabs span.on{color:var(--fg);font-weight:700;border-bottom-color:var(--accent-color)}
+
+table.tt{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px}
+.tt th,.tt td{height:44px;padding:0 10px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400}
+.tt thead th{background:var(--panel2);color:var(--muted);font-weight:700;height:36px}
+.tt tbody th{text-align:left}
+.tt col.ck{width:44px} .tt col.tag{width:140px} .tt col.aim{width:96px} .tt col.due{width:120px} .tt col.bank{width:124px} .tt col.stg{width:168px} .tt col.next{width:200px} .tt col.memo{width:220px}
+.tt tr.picked th,.tt tr.picked td{background:color-mix(in srgb,var(--accent-color) 8%,var(--panel))}
+.tt input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--accent-color)}
+.nm{color:var(--accent-color);font-weight:700}
+.rg{color:var(--muted);font-weight:400;margin-right:6px}
+.stg{display:flex;flex-direction:column;align-items:center;gap:2px;line-height:18px}
+.ln2{display:flex;align-items:center;gap:6px;color:var(--muted)}
+.pg{width:48px;height:6px;border:1px solid var(--line);border-radius:var(--r-sm);overflow:hidden;background:var(--panel)}
+.pg i{display:block;height:100%;background:var(--gray)}
+.n{font:400 14px var(--mono);color:var(--muted)}
+.rej{color:var(--muted);font-size:13px}
+
+.chip{display:inline-flex;align-items:center;gap:4px;padding:0 8px;min-height:20px;font-size:13px;line-height:18px;border:1px solid var(--line-strong);border-radius:var(--r);background:var(--panel2);color:var(--fg);white-space:nowrap;vertical-align:middle}
+.chip.wait{color:var(--orange);border-color:var(--orange);background:color-mix(in srgb,var(--orange) 12%,var(--panel))}
+.chip.watch svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.5}
+.tt .chip{margin-left:6px}
+
+/* 하단 띠 */
+.selbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:72px;padding:8px 16px;font-size:14px;background:color-mix(in srgb,var(--accent-color) 12%,var(--panel));border-top:2px solid var(--accent-color)}
+.selbar .cnt{font-weight:700}
+.selbar .lnk{border:0;background:none;color:var(--muted);padding:0 6px}
+.selbar .sp{flex:1 1 auto}
+.selbar .div{width:1px;height:24px;background:var(--line);margin:0 4px}
+.sb{height:36px;padding:0 16px;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r);cursor:pointer}
+.sb[aria-disabled="true"]{background:var(--panel2);color:var(--muted);border:1px dashed var(--line);cursor:not-allowed}
+.why{flex:1 1 100%;margin:0;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);color:var(--muted)}
+
+/* 기관 상세 */
+.pane{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);padding:16px 20px;margin:0 0 14px}
+.case-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.titlerow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tm-title{margin:0;font:700 16px/1.4 var(--font-display)}
+.badge{display:inline-flex;align-items:center;min-height:24px;padding:0 8px;font-size:14px;border:1px solid var(--line-strong);border-radius:var(--r);background:var(--panel2);white-space:nowrap}
+.badge.wait{color:var(--orange);border-color:var(--orange);background:color-mix(in srgb,var(--orange) 12%,var(--panel))}
+.tm-meta{margin-top:3px;font-size:14px;color:var(--muted)}
+.headact{display:flex;gap:8px;flex:none;align-items:center}
+.btn{height:32px;padding:0 14px;border:1px solid var(--line-strong);border-radius:var(--r);background:var(--panel);cursor:pointer}
+.btn.go{border-color:var(--accent-color);font-weight:700}
+.btn.danger{color:var(--red);border-color:var(--red);background:var(--panel2)}
+.btn[aria-disabled="true"]{background:var(--panel2);color:var(--muted);border:1px dashed var(--line);cursor:not-allowed}
+.link-btn{padding:0;border:0;background:none;color:var(--accent-color);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.strip{margin:12px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel2);font-size:14px}
+.strip.wait{border-color:var(--orange);box-shadow:inset 3px 0 0 var(--orange);background:color-mix(in srgb,var(--orange) 8%,var(--panel))}
+.pp-why{font-size:14px;color:var(--muted)}
+
+/* 창 */
+.stage{width:1280px;padding:32px 0 40px;background:rgba(19,20,22,.5);border-radius:var(--r-lg);display:flex;gap:32px;justify-content:center;align-items:flex-start;flex-wrap:wrap}
+.dlg{width:560px;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);overflow:hidden}
+.dlg-bar{min-height:52px;display:flex;align-items:center;gap:12px;padding:0 24px;background:var(--panel2);border-bottom:1px solid var(--line)}
+.dlg-t{flex:1 1 auto;min-width:0;margin:0;font-size:18px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dlg-meta{font-size:14px;color:var(--muted);white-space:nowrap}
+.dlg-body{padding:16px 24px}
+.dlg-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 24px;border-top:1px solid var(--line)}
+.dlg ul{margin:0 0 12px;padding-left:20px;font-size:14px}
+.dlg li{margin:2px 0}
+.who{margin:0 0 10px;font-size:14px}
+.who b{font-weight:700}
+.prev{margin:0 0 12px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel2);font-size:14px;color:var(--muted)}
+.fld label{display:block;font-size:14px;font-weight:700;margin-bottom:4px}
+.fld label i{font-style:normal;color:var(--red)}
+.fld textarea{width:100%;height:80px;padding:6px 10px;border:1px solid var(--line-strong);border-radius:var(--r);resize:vertical}
+.fld .h{margin:4px 0 0;font-size:14px;color:var(--muted)}
+fieldset{margin:0;padding:0;border:0}
+legend{margin:0 0 8px;font-size:14px;font-weight:700}
+.opt{display:grid;grid-template-columns:20px 1fr;gap:4px 8px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);margin-bottom:8px;cursor:pointer}
+.opt:has(input:checked){border-color:var(--accent-color);box-shadow:inset 3px 0 0 var(--accent-color)}
+.opt.del:has(input:checked){border-color:var(--red);box-shadow:inset 3px 0 0 var(--red)}
+.opt input{margin:3px 0 0;accent-color:var(--accent-color)}
+.opt .d{grid-column:2;font-size:14px;color:var(--muted)}
+.opt .fld{grid-column:2;margin-top:6px}
+.opt:not(:has(input:checked)) .fld{display:none}
+.common{margin:4px 0 0;font-size:14px;color:var(--muted)}
+.go-del{display:none}
+.dlg:has(.o-del:checked) .go-stop{display:none}
+.dlg:has(.o-del:checked) .go-del{display:inline-block}
+
+/* 현황 표 줄 */
+.pbrow{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line);font-size:14px}
+.pbrow:last-child{border-bottom:0}
+.pbrow .who2{color:var(--muted);font-size:13px}
+@media (forced-colors:active){.chip,.badge,.sb,.btn{border-color:CanvasText}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="doc">
+  <h1>[제안 준비 중단] 입구 2곳 — 목표/관심 기관 설정 · 기관 상세</h1>
+  <p>12-11에 정한 대로 [제안 준비 중단] 단추를 두 곳에 그렸습니다. 첫째는 '목표/관심 기관 설정'의 목표 탭과 관심 탭, 둘째는 '제안 준비 현황'에서 기관을 눌러 연 기관 상세의 오른쪽 위입니다. 목표 기관은 팀장 결재를 거치고, 관심 기관은 결재 없이 중단하거나 삭제합니다.</p>
+  <p>기관 이름·날짜·사람 이름은 모두 꾸민 예시입니다. 사무실 PC 폭(1280px)으로 그렸습니다.</p>
+
+  <div class="ask">
+    <h2>보시고 확인해 주실 것</h2>
+    <ol>
+      <li>하단 띠에서 [제안 준비 중단]을 맨 오른쪽에 구분선으로 떼어 둔 자리가 괜찮은지 봐 주세요.</li>
+      <li>목표 기관 건이 결재를 기다리는 동안 표에 '중단 결재 대기'가 보이는 모양을 봐 주세요.</li>
+      <li>'제외할 수 없습니다' 창에서 다른 화면으로 보내지 않고 바로 [제안 준비 중단]을 열게 바꾼 것(4번)을 봐 주세요.</li>
+    </ol>
+  </div>
+
+  <!-- 1 목표 탭 -->
+  <section class="sec" aria-labelledby="s1">
+    <h2 id="s1">1. 목표/관심 기관 설정 — 목표 탭</h2>
+    <p class="lead">줄을 고르면 아래에 하단 띠가 올라옵니다. 고른 기관에 제안 준비 중인 건이 있을 때만 띠 맨 오른쪽에 [제안 준비 중단]이 생깁니다.</p>
+
+    <h3>1-A. 준비 중인 기관 하나를 고름 — 단추가 켜짐</h3>
+    <div class="scroller"><div class="frame"><div class="main"><div class="panel">
+      <div class="top"><h2>목표/관심 기관 설정</h2><span class="meta">기준일 2026-12-11</span></div>
+      <div class="tabs" role="presentation"><span class="on">목표 <b>12</b></span><span>내 관심 기관 <b>4</b></span></div>
+      <table class="tt" aria-label="목표 기관 표(예시)">
+        <colgroup><col class="ck"><col><col class="tag"><col class="aim"><col class="due"><col class="bank"><col class="stg"></colgroup>
+        <thead><tr><th scope="col"><span class="sr-only">고르기</span></th><th scope="col" style="text-align:left">기관</th><th scope="col">구분</th><th scope="col">금고 방식</th><th scope="col">마감까지</th><th scope="col">현 금고 은행</th><th scope="col">준비 단계</th></tr></thead>
+        <tbody>
+          <tr class="picked"><td><input type="checkbox" checked aria-label="나래시청 고르기"></td><th scope="row"><span class="nm"><span class="rg">가나도</span>나래시청</span></th><td>시금고</td><td>단수</td><td>D-94</td><td>다온은행</td>
+            <td><span class="stg"><span>사전준비 진행</span><span class="ln2"><span class="pg"><i style="width:40%"></i></span><span class="n">2/5</span></span></span></td></tr>
+          <tr><td><input type="checkbox" aria-label="다솜군청 고르기"></td><th scope="row"><span class="nm"><span class="rg">가나도</span>다솜군청</span></th><td>군금고</td><td>복수</td><td>D-160</td><td>국민은행</td>
+            <td><span class="stg"><span class="n">—</span></span></td></tr>
+        </tbody>
+      </table>
+      <div class="selbar" role="region" aria-label="고른 기관">
+        <span class="cnt" role="status">목표 기관 1곳 고름</span><button type="button" class="lnk">선택 지우기</button><span class="sp"></span>
+        <button type="button" class="sb" aria-haspopup="dialog">수정하기</button>
+        <button type="button" class="sb" aria-haspopup="dialog" aria-disabled="true" title="제안 준비 중인 기관은 옮길 수 없습니다.">관심 기관으로</button>
+        <button type="button" class="sb" aria-haspopup="dialog" aria-disabled="true" title="제안 준비를 중단해야 목표 기관에서 제외할 수 있습니다.">목표 기관에서 제외</button>
+        <span class="div" aria-hidden="true"></span>
+        <button type="button" class="sb" aria-haspopup="dialog">제안 준비 중단</button>
+      </div>
+    </div></div></div></div>
+    <p class="cap">구분선 오른쪽은 '기관'이 아니라 '제안 준비 건'에 하는 동작입니다. 되돌릴 수 없어서 맨 오른쪽에 두었습니다. 단추 모양은 다른 띠 단추와 같고 빨강은 쓰지 않습니다. 두 곳 이상 고르면 이 단추는 꺼지고 '기관을 한 곳만 골랐을 때 할 수 있습니다'를 알립니다.</p>
+
+    <h3>1-B. 중단 요청을 올린 뒤 — 팀장 결재 대기</h3>
+    <div class="scroller"><div class="frame"><div class="main"><div class="panel">
+      <table class="tt" aria-label="결재 대기 줄(예시)">
+        <colgroup><col class="ck"><col><col class="tag"><col class="aim"><col class="due"><col class="bank"><col class="stg"></colgroup>
+        <tbody>
+          <tr class="picked"><td><input type="checkbox" checked aria-label="나래시청 고르기"></td><th scope="row"><span class="nm"><span class="rg">가나도</span>나래시청</span></th><td>시금고</td><td>단수</td><td>D-94</td><td>다온은행</td>
+            <td><span class="stg"><span class="chip wait">중단 결재 대기</span><span class="ln2"><span class="pg"><i style="width:40%"></i></span><span class="n">2/5</span></span></span></td></tr>
+        </tbody>
+      </table>
+      <div class="selbar" role="region" aria-label="고른 기관">
+        <span class="cnt" role="status">목표 기관 1곳 고름</span><button type="button" class="lnk">선택 지우기</button><span class="sp"></span>
+        <button type="button" class="sb" aria-haspopup="dialog">수정하기</button>
+        <button type="button" class="sb" aria-disabled="true">관심 기관으로</button>
+        <button type="button" class="sb" aria-disabled="true">목표 기관에서 제외</button>
+        <span class="div" aria-hidden="true"></span>
+        <button type="button" class="sb" aria-disabled="true" aria-describedby="w1" title="팀장 결재를 기다리는 중입니다(12-11 요청). 결재가 끝난 뒤 다시 할 수 있습니다.">제안 준비 중단</button>
+        <p class="why" id="w1">팀장 결재를 기다리는 중입니다(12-11 요청). 결재가 끝난 뒤 다시 할 수 있습니다.</p>
+      </div>
+    </div></div></div></div>
+    <p class="cap">꺼진 단추는 점선 테두리이고, Tab으로 닿으며 누르면 이유를 보입니다. 결재를 기다리는 동안 이 건은 읽기 전용입니다. 승인되면 준비 단계 칸이 '중단'으로 바뀌고, [목표 기관에서 제외]가 켜집니다(저절로 빠지지는 않음).</p>
+
+    <h3>1-C. 팀장이 반려한 뒤</h3>
+    <div class="scroller"><div class="frame"><div class="main"><div class="panel">
+      <table class="tt" aria-label="반려 뒤 줄(예시)">
+        <colgroup><col class="ck"><col><col class="tag"><col class="aim"><col class="due"><col class="bank"><col class="stg"></colgroup>
+        <tbody>
+          <tr class="picked"><td><input type="checkbox" checked aria-label="나래시청 고르기"></td><th scope="row"><span class="nm"><span class="rg">가나도</span>나래시청</span></th><td>시금고</td><td>단수</td><td>D-93</td><td>다온은행</td>
+            <td title="12-12 박팀장 반려: 협력 과제까지는 이어 가 주세요."><span class="stg"><span>사전준비 진행</span><span class="ln2"><span class="pg"><i style="width:40%"></i></span><span class="n">2/5</span><span class="rej">· 중단 반려</span></span></span></td></tr>
+        </tbody>
+      </table>
+      <div class="selbar" role="region" aria-label="고른 기관">
+        <span class="cnt" role="status">목표 기관 1곳 고름</span><button type="button" class="lnk">선택 지우기</button><span class="sp"></span>
+        <button type="button" class="sb">수정하기</button>
+        <button type="button" class="sb" aria-disabled="true">관심 기관으로</button>
+        <button type="button" class="sb" aria-disabled="true">목표 기관에서 제외</button>
+        <span class="div" aria-hidden="true"></span>
+        <button type="button" class="sb" aria-haspopup="dialog">제안 준비 중단</button>
+      </div>
+    </div></div></div></div>
+    <p class="cap">반려되면 단추가 다시 켜집니다. 칸에 마우스를 올리면 반려 의견이 보이고, 창을 다시 열면 맨 위에 반려 의견이 나옵니다(3-A 아래).</p>
+  </section>
+
+  <!-- 2 관심 탭 -->
+  <section class="sec" aria-labelledby="s2">
+    <h2 id="s2">2. 목표/관심 기관 설정 — 내 관심 기관 탭</h2>
+    <p class="lead">관심 표에는 준비 단계 열이 없어서, 제안 준비 중인 기관은 이름 뒤에 '제안 준비 중' 칩을 붙입니다. 결재가 없으므로 대기나 반려 상태는 없습니다.</p>
+    <div class="scroller"><div class="frame"><div class="main"><div class="panel">
+      <div class="tabs" role="presentation"><span>목표 <b>12</b></span><span class="on">내 관심 기관 <b>4</b></span></div>
+      <table class="tt" aria-label="관심 기관 표(예시)">
+        <colgroup><col class="ck"><col><col class="tag"><col class="next"><col class="bank"><col class="memo"></colgroup>
+        <thead><tr><th scope="col"><span class="sr-only">고르기</span></th><th scope="col" style="text-align:left">기관</th><th scope="col">구분</th><th scope="col">공고·다음 협약 종료</th><th scope="col">현 금고 은행</th><th scope="col">메모</th></tr></thead>
+        <tbody>
+          <tr class="picked"><td><input type="checkbox" checked aria-label="가람구청 고르기"></td><th scope="row"><span class="nm"><span class="rg">다라시</span>가람구청</span><span class="chip">제안 준비 중</span></th><td>법인카드</td><td>2027-06 종료</td><td>다온은행</td><td style="color:var(--muted)">내년 공고 대비</td></tr>
+          <tr><td><input type="checkbox" aria-label="바다구청 고르기"></td><th scope="row"><span class="nm"><span class="rg">다라시</span>바다구청</span></th><td>구금고</td><td>2028-12 종료</td><td>라온은행</td><td style="color:var(--muted)">—</td></tr>
+        </tbody>
+      </table>
+      <div class="selbar" role="region" aria-label="고른 기관">
+        <span class="cnt" role="status">관심 기관 1곳 고름</span><button type="button" class="lnk">선택 지우기</button><span class="sp"></span>
+        <button type="button" class="sb" aria-haspopup="dialog">목표 기관으로</button>
+        <button type="button" class="sb" aria-disabled="true" title="제안 준비 중인 관심 기관은 뺄 수 없습니다. [제안 준비 중단]으로 중단하거나 삭제한 뒤 빼세요.">관심 기관에서 제외</button>
+        <span class="div" aria-hidden="true"></span>
+        <button type="button" class="sb" aria-haspopup="dialog">제안 준비 중단</button>
+      </div>
+    </div></div></div></div>
+    <p class="cap">관심 기관에서 제외는 준비 중이면 꺼집니다(규칙: 준비 중인 관심 기관은 ♥를 끌 수 없음). 중단하거나 삭제하면 '제안 준비 중' 칩이 사라지고 제외가 켜집니다.</p>
+  </section>
+
+  <!-- 3 창 -->
+  <section class="sec" aria-labelledby="s3">
+    <h2 id="s3">3. 누르면 열리는 창</h2>
+    <h3>3-A. 목표 기관 — 팀장 결재로 올라감</h3>
+    <div class="scroller"><div class="stage">
+      <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="g1t">
+        <div class="dlg-bar"><h3 class="dlg-t" id="g1t">제안 준비 중단 — 나래시청</h3><span class="dlg-meta">목표 기관 · 팀장 결재</span></div>
+        <div class="dlg-body">
+          <p class="who">결재: <b>영업2팀장 박팀장</b></p>
+          <ul>
+            <li>팀장이 승인하면 이 건은 '중단(미참여)'으로 닫히고 되돌릴 수 없습니다. 기록은 제안 이력에 남습니다.</li>
+            <li>결재를 기다리는 동안 이 건은 읽기 전용입니다. 저장·제출을 할 수 없습니다.</li>
+            <li>승인 뒤에 이 기관을 목표 기관에서 제외할 수 있습니다. 저절로 빠지지는 않습니다.</li>
+          </ul>
+          <div class="fld">
+            <label for="g1r">중단 사유 <i aria-hidden="true">*</i><span class="sr-only"> (필수)</span></label>
+            <textarea id="g1r" required aria-describedby="g1h"></textarea>
+            <p class="h" id="g1h">팀장이 결재할 때 이 사유를 봅니다. 사유에는 개인정보를 적지 마세요.</p>
+          </div>
+        </div>
+        <div class="dlg-foot"><button type="button" class="btn">취소</button><button type="button" class="btn go">제안 준비 중단</button></div>
+      </div>
+      <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="g2t">
+        <div class="dlg-bar"><h3 class="dlg-t" id="g2t">제안 준비 중단 — 나래시청</h3><span class="dlg-meta">목표 기관 · 팀장 결재</span></div>
+        <div class="dlg-body">
+          <p class="prev">지난 요청은 12-12 박팀장이 반려했습니다 — "협력 과제까지는 이어 가 주세요."</p>
+          <p class="who">결재: <b>영업2팀장 박팀장</b></p>
+          <div class="fld">
+            <label for="g2r">중단 사유 <i aria-hidden="true">*</i><span class="sr-only"> (필수)</span></label>
+            <textarea id="g2r" required aria-describedby="g2h"></textarea>
+            <p class="h" id="g2h">팀장이 결재할 때 이 사유를 봅니다. 사유에는 개인정보를 적지 마세요.</p>
+          </div>
+        </div>
+        <div class="dlg-foot"><button type="button" class="btn">취소</button><button type="button" class="btn go">제안 준비 중단</button></div>
+      </div>
+    </div></div>
+    <p class="cap">왼쪽은 처음 요청할 때, 오른쪽은 반려 뒤 다시 열었을 때입니다(안내 세 줄은 같아서 오른쪽에서는 생략해 그렸습니다). 사유가 비어 있으면 [제안 준비 중단]은 꺼져 있고, 누르면 사유 칸으로 커서가 옮겨 갑니다. 보내면 '나래시청 제안 준비 중단을 팀장 결재에 올렸습니다. 결재가 끝날 때까지 이 건은 읽기 전용입니다.'를 알립니다.</p>
+
+    <h3>3-B. 관심 기관 — 결재 없이 중단 또는 삭제</h3>
+    <div class="scroller"><div class="stage">
+      <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="w1t">
+        <div class="dlg-bar"><h3 class="dlg-t" id="w1t">제안 준비 중단 — 가람구청 법인카드</h3><span class="dlg-meta">관심 기관 · 결재 없음</span></div>
+        <div class="dlg-body">
+          <fieldset>
+            <legend>어떻게 멈출지 고르세요</legend>
+            <label class="opt">
+              <input type="radio" name="how" checked aria-describedby="ws-d">
+              <b>중단하고 이력에 남기기</b>
+              <span class="d" id="ws-d">그동안 적은 사유·첨부·메모가 제안 이력에 남습니다. 같은 팀 영업 담당이 읽기 전용으로 볼 수 있습니다.</span>
+              <span class="fld">
+                <label for="wr">중단 사유 <i aria-hidden="true">*</i><span class="sr-only"> (필수)</span></label>
+                <textarea id="wr" required aria-describedby="wr-h"></textarea>
+                <span class="h" id="wr-h">사유에는 개인정보를 적지 마세요.</span>
+              </span>
+            </label>
+            <label class="opt del">
+              <input type="radio" name="how" class="o-del" aria-describedby="wd-d">
+              <b>삭제하기</b>
+              <span class="d" id="wd-d">살펴보기만 하고 기록할 것이 없을 때 고르세요. 이 건은 제안 이력에 남지 않고, 내 목록에서도 사라집니다.</span>
+            </label>
+          </fieldset>
+          <p class="common">어느 쪽이든 되돌릴 수 없습니다. 다시 준비하려면 [제안 사전준비]로 새 건을 엽니다.</p>
+        </div>
+        <div class="dlg-foot"><button type="button" class="btn">취소</button><button type="button" class="btn go go-stop">제안 준비 중단</button><button type="button" class="btn danger go-del">삭제하기</button></div>
+      </div>
+      <div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="w2t" aria-describedby="w2b" style="width:440px">
+        <div class="dlg-bar"><h3 class="dlg-t" id="w2t">삭제 확인</h3></div>
+        <div class="dlg-body" id="w2b">
+          <p style="margin:0 0 8px">가람구청 법인카드 건을 삭제하면 제안 이력에 남지 않고 화면에서 되돌릴 수 없습니다.</p>
+          <p style="margin:0;font-size:14px;color:var(--muted)">누가·언제 삭제했는지는 시스템 기록에 남습니다.</p>
+        </div>
+        <div class="dlg-foot"><button type="button" class="btn" autofocus>취소</button><button type="button" class="btn danger">삭제</button></div>
+      </div>
+    </div></div>
+    <p class="cap">'삭제하기'를 고르면 주 단추가 [삭제하기]로 바뀝니다(시안에서 눌러 볼 수 있습니다). 삭제 확인 창은 [취소]에 먼저 커서가 갑니다.</p>
+  </section>
+
+  <!-- 4 막힘 창 -->
+  <section class="sec" aria-labelledby="s4">
+    <h2 id="s4">4. '제외할 수 없습니다' 창 — 그 자리에서 중단으로</h2>
+    <p class="lead">지금은 [목표 기관에서 제외]·[관심 기관으로]가 준비 중이라 막히면 [제안 준비 화면으로 →]로 다른 화면에 보냅니다. 이제 이 화면에도 입구가 있으므로 바로 중단 창을 엽니다.</p>
+    <div class="scroller"><div class="stage">
+      <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="b1t">
+        <div class="dlg-bar"><h3 class="dlg-t" id="b1t">목표 기관에서 제외</h3></div>
+        <div class="dlg-body">
+          <p style="margin:0;font-size:14px">나래시청은 지금 제안을 준비 중입니다(사전준비 진행). 제안 준비를 중단해야 목표 기관에서 제외할 수 있습니다. [제안 준비 중단]을 누르고 사유를 적어 팀장 결재를 받으면 '중단(미참여)'으로 닫히고, 그 뒤 여기서 제외할 수 있습니다.</p>
+        </div>
+        <div class="dlg-foot" style="justify-content:space-between"><button type="button" class="link-btn">제안 준비 화면 열기</button><span style="display:flex;gap:8px"><button type="button" class="btn">닫기</button><button type="button" class="btn go">제안 준비 중단</button></span></div>
+      </div>
+    </div></div>
+    <p class="cap">제안 준비 화면을 볼 수 없는 계정에는 두 단추 대신 지금처럼 '제안 준비 담당에게 중단을 요청하세요.'만 보입니다.</p>
+  </section>
+
+  <!-- 5 기관 상세 -->
+  <section class="sec" aria-labelledby="s5">
+    <h2 id="s5">5. 제안 준비 현황 → 기관 상세 오른쪽 위</h2>
+    <p class="lead">현황 표에는 단추를 넣지 않습니다. 기관 이름을 눌러 연 상세의 머리 오른쪽, 지금 [중단…]이 있던 자리에 [제안 준비 중단]을 둡니다.</p>
+    <div class="scroller"><div class="frame"><div class="main" style="padding-bottom:6px">
+      <section class="pane" aria-labelledby="d1">
+        <div class="case-head">
+          <div><div class="titlerow"><h3 class="tm-title" id="d1">나래시청</h3><span class="badge">사전준비 진행 중</span></div><div class="tm-meta">확정 박팀장 2026-11-02 · 담당 홍길동</div></div>
+          <div class="headact"><button type="button" class="btn" aria-haspopup="dialog">제안 준비 중단</button></div>
+        </div>
+        <p class="cap" style="margin-top:8px">5-A. 목표 기관 건, 진행 중</p>
+      </section>
+      <section class="pane" aria-labelledby="d2">
+        <div class="case-head">
+          <div><div class="titlerow"><h3 class="tm-title" id="d2">나래시청</h3><span class="badge wait">중단 결재 대기</span></div><div class="tm-meta">확정 박팀장 2026-11-02 · 담당 홍길동</div></div>
+          <div class="headact"><button type="button" class="btn">중단 요청 철회</button></div>
+        </div>
+        <div class="strip wait" role="status">12-11 홍길동이 제안 준비 중단을 요청했습니다. 영업2팀장 박팀장의 결재를 기다리는 중이라 이 건은 읽기 전용입니다. 사유: 공고가 내년으로 미뤄짐.</div>
+        <p class="cap">5-B. 결재 대기. [중단 요청 철회]는 요청한 사람에게만 보입니다. 팀장에게는 같은 자리에 [결재함에서 보기]가, 그 밖의 사람에게는 단추가 없습니다.</p>
+      </section>
+      <section class="pane" aria-labelledby="d3">
+        <div class="case-head">
+          <div><div class="titlerow"><h3 class="tm-title" id="d3">나래시청</h3><span class="badge">사전준비 진행 중</span></div><div class="tm-meta">확정 박팀장 2026-11-02 · 담당 홍길동</div></div>
+          <div class="headact"><button type="button" class="btn" aria-haspopup="dialog">제안 준비 중단</button></div>
+        </div>
+        <div class="strip" role="note">12-12 박팀장이 중단 요청을 반려했습니다. 의견: "협력 과제까지는 이어 가 주세요." 계속 준비하거나 사유를 보태 다시 요청할 수 있습니다.</div>
+        <p class="cap">5-C. 반려 뒤. 단추는 그대로 돌아옵니다.</p>
+      </section>
+      <section class="pane" aria-labelledby="d4">
+        <div class="case-head">
+          <div><div class="titlerow"><h3 class="tm-title" id="d4">가람구청</h3><span class="badge">사전준비 진행 중</span><span class="chip watch"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 10.2 1.9 6.3a2.4 2.4 0 0 1 3.4-3.4L6 3.6l.7-.7a2.4 2.4 0 0 1 3.4 3.4Z"/></svg>관심</span></div><div class="tm-meta">법인카드 · 담당 홍길동</div></div>
+          <div class="headact"><button type="button" class="btn" aria-haspopup="dialog">제안 준비 중단</button></div>
+        </div>
+        <p class="cap">5-D. 관심 기관 건. 같은 이름의 단추이고, 누르면 3-B 창(중단 또는 삭제)이 열립니다.</p>
+      </section>
+    </div></div></div>
+
+    <h3>5-E. 현황 표 줄 — '관심' 칩은 유지</h3>
+    <div class="scroller"><div class="frame"><div class="main" style="padding-bottom:14px"><div class="panel">
+      <div class="pbrow"><b class="nm">나래시청</b><span class="chip wait">중단 결재 대기</span><span class="who2">담당 홍길동</span></div>
+      <div class="pbrow"><b class="nm">가람구청</b><span class="chip watch"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 10.2 1.9 6.3a2.4 2.4 0 0 1 3.4-3.4L6 3.6l.7-.7a2.4 2.4 0 0 1 3.4 3.4Z"/></svg>관심</span><span class="who2">법인카드 · 담당 홍길동</span></div>
+    </div></div></div></div>
+    <p class="cap">같은 [제안 준비 중단]이라도 목표 건은 결재로 가고, 관심 건은 바로 멈추며 삭제도 할 수 있습니다. 상세를 열기 전에 어느 쪽인지 알 수 있게 '관심' 칩을 남깁니다. 칩은 글자일 뿐 단추가 아닙니다.</p>
+  </section>
+</div>
+</body>
+</html>

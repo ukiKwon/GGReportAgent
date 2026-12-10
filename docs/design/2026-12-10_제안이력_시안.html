@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>제안 이력 시안 (2026-12-10)</title>
+<style>
+:root{
+  --bg:#d9dee5; --panel:#fff; --panel2:#f6f7f9; --line:#9aa3ad; --line-strong:#4f5963;
+  --fg:#1e2124; --muted:#464c53; --accent-color:#0b50d0;
+  --red:#bd2c0f; --orange:#8a5c00; --blue:#0a65ab; --gray:#5c6670; --green:#1d6f3a;
+  --r-sm:2px; --r:4px; --r-lg:6px;
+  --font-text:"KB Text","Malgun Gothic","Segoe UI",sans-serif;
+  --font-display:"KB Display","KB Text","Malgun Gothic","Segoe UI",sans-serif;
+  --mono:"KB Text",Consolas,"Malgun Gothic",monospace;
+  --head:#eef1f5; --band:#545045;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--head);color:var(--fg);font:400 15px/1.5 var(--font-text);word-break:keep-all}
+button,select,input,textarea{font:inherit;font-size:14px;color:var(--fg)}
+:focus-visible{outline:2px solid var(--accent-color);outline-offset:2px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* 문서 틀 */
+.doc{max-width:1320px;margin:0 auto;padding:24px 20px 64px}
+.doc h1{margin:0 0 6px;font:700 20px/1.3 var(--font-display);letter-spacing:-.01em}
+.doc > p{margin:0 0 6px;max-width:72ch;color:var(--muted)}
+.ask{margin:12px 0 28px;padding:12px 16px;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);max-width:80ch}
+.ask h2{margin:0 0 6px;font:700 16px/1.4 var(--font-display)}
+.ask ol{margin:0;padding-left:20px}
+.sec{margin:36px 0 0}
+.sec > h2{margin:0 0 4px;font:700 16px/1.4 var(--font-display);letter-spacing:-.01em}
+.sec > p.lead{margin:0 0 12px;color:var(--muted);max-width:80ch}
+.frame{width:1280px;overflow:hidden;border:1px solid var(--line-strong);border-radius:var(--r-lg);background:var(--bg)}
+.scroller{overflow-x:auto;padding-bottom:4px}
+.cap{margin:8px 0 0;font-size:14px;color:var(--muted)}
+
+/* 앱 흉내 */
+.band{height:44px;display:flex;align-items:center;gap:16px;padding:0 20px;background:var(--band);color:#fff;font-weight:700;border-bottom:3px solid #ffbc00}
+.band span{margin-left:auto;font-weight:400;font-size:14px;color:#ece6da}
+.app{display:flex;min-height:520px}
+.side{flex:0 0 248px;background:var(--panel2);border-right:1px solid var(--line-strong);padding:12px 0;font-size:16px}
+.side .g{padding:6px 16px;font-weight:700;font-size:14px;color:var(--muted)}
+.side .s{padding:4px 16px 4px 24px;font-size:14px;color:var(--muted)}
+.side a{display:block;padding:8px 16px 8px 32px;color:var(--fg);text-decoration:none}
+.side a[aria-current]{background:var(--panel);font-weight:700;box-shadow:inset 3px 0 0 var(--accent-color)}
+.main{flex:1 1 auto;min-width:0;padding:16px 20px 20px}
+.main h1{margin:0 0 10px;font:700 20px/1.3 var(--font-display);letter-spacing:-.01em}
+
+/* 제안 이력 */
+.ph-board{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);overflow:hidden}
+.pb-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line);font-size:14px}
+.pb-bar label{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
+.pb-bar select,.pb-bar input{height:32px;padding:0 8px;border:1px solid var(--line-strong);border-radius:var(--r);background:var(--panel)}
+.pb-bar input{width:180px;padding:0 10px}
+.scope-fixed{font-weight:700}
+.pb-scope{display:inline-flex;border:1px solid var(--line-strong);border-radius:var(--r);overflow:hidden}
+.pb-sc{height:30px;padding:0 14px;border:0;background:var(--panel);color:var(--muted);cursor:pointer}
+.pb-sc + .pb-sc{border-left:1px solid var(--line-strong)}
+.pb-sc[aria-pressed="true"]{background:color-mix(in srgb,var(--accent-color) 16%,var(--panel));color:var(--fg);font-weight:700}
+.pb-meta{margin-left:auto;color:var(--muted)}
+.pb-meta b{font:700 14px var(--mono);color:var(--fg)}
+.ph-ro{margin:0;padding:8px 16px;border-bottom:1px solid var(--line);font-size:14px;color:var(--muted)}
+
+.ph-t{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:14px}
+.ph-t thead th{position:sticky;top:0;height:40px;padding:4px 8px;background:var(--head);color:var(--muted);font-weight:700;text-align:center;vertical-align:middle;border-bottom:1px solid var(--line-strong)}
+.ph-t th button.srt{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-weight:700}
+.ph-t th button.srt:focus-visible{outline:2px solid var(--accent-color);outline-offset:2px}
+.ph-t th button.srt svg{width:12px;height:12px}
+.ph-t td{padding:8px 10px;min-height:52px;height:52px;border-bottom:1px solid var(--line);text-align:center;vertical-align:baseline}
+.ph-t tbody tr{cursor:pointer}
+.ph-t tbody tr:hover td{background:var(--panel2)}
+.ph-t td.l{text-align:left}
+.ph-t .mono{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ph-nm{all:unset;cursor:pointer;color:var(--fg);font-weight:700}
+.ph-nm:focus-visible{outline:2px solid var(--accent-color);outline-offset:2px}
+tr:hover .ph-nm{text-decoration:underline}
+.clip2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sub{display:block;font-size:13px;color:var(--muted)}
+.off{font-size:13px;color:var(--muted)}
+.dash{color:var(--muted)}
+
+.chip{display:inline-flex;align-items:center;min-height:24px;padding:0 8px;font-size:14px;line-height:22px;border:1px solid var(--line-strong);border-radius:var(--r);white-space:nowrap;font-weight:700}
+.chip.done{color:var(--blue);border-color:var(--blue);background:color-mix(in srgb,var(--blue) 10%,var(--panel))}
+.chip.fail{color:color-mix(in srgb,var(--red) 72%,var(--fg));border-color:var(--red);background:color-mix(in srgb,var(--red) 8%,var(--panel))}
+.chip.stop{color:var(--muted);border-color:var(--gray);background:var(--panel2)}
+.tag{display:inline-flex;align-items:center;min-height:22px;margin-left:6px;padding:0 6px;font-size:13px;line-height:20px;font-weight:400;color:var(--muted);border:1px solid var(--line);border-radius:var(--r);background:var(--panel);vertical-align:1px}
+@media (forced-colors:active){.chip,.tag{border-color:CanvasText}}
+
+.states{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:16px;width:1280px}
+.state{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);overflow:hidden}
+.state h3{margin:0;padding:8px 12px;font-size:14px;font-weight:700;background:var(--head);border-bottom:1px solid var(--line)}
+.state .body{padding:12px}
+.state .loading{margin:0;color:var(--muted);font-size:14px}
+.tb-empty-note{margin:8px 0 0;font-size:14px;color:var(--muted)}
+.st-line{margin:0;font-size:14px;line-height:1.5}
+.st-line.err{color:color-mix(in srgb,var(--red) 72%,var(--fg))}
+.mini{width:100%;border-collapse:separate;border-spacing:0;font-size:14px;table-layout:fixed}
+.mini th{height:32px;background:var(--head);color:var(--muted);border-bottom:1px solid var(--line-strong);font-weight:700}
+.mini td{height:40px;border-bottom:1px solid var(--line)}
+.btn{height:32px;padding:0 14px;border:1px solid var(--line-strong);border-radius:var(--r);background:var(--panel);cursor:pointer}
+.btn:hover{background:var(--panel2);border-color:var(--fg)}
+.btn.go{border-color:var(--accent-color);font-weight:700}
+.btn.danger{color:var(--red);border-color:var(--red);background:var(--panel2)}
+.btn[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
+
+/* 상세 머리 흉내 */
+.dhead{width:1280px;margin-top:16px;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg)}
+.dhead .t{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.dhead .t b{font:700 18px/1.3 var(--font-display)}
+.dhead p{margin:0;padding:8px 16px;font-size:14px;color:var(--muted)}
+
+/* 창 */
+.stage{position:relative;width:1280px;padding:32px 0 40px;background:rgba(19,20,22,.5);border-radius:var(--r-lg);display:flex;gap:40px;justify-content:center;align-items:flex-start}
+.dlg{width:560px;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);overflow:hidden}
+.dlg-bar{min-height:52px;display:flex;align-items:center;gap:12px;padding:0 12px 0 24px;background:var(--panel2);border-bottom:1px solid var(--line)}
+.dlg-t{flex:1 1 auto;min-width:0;margin:0;font-size:18px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dlg-meta{font-size:14px;color:var(--muted)}
+.dlg-acts{display:flex;gap:8px}
+.dlg-body{padding:16px 24px}
+.dlg-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 24px;border-top:1px solid var(--line)}
+fieldset{margin:0;padding:0;border:0}
+legend{margin:0 0 8px;font-size:14px;font-weight:700}
+.opt{display:grid;grid-template-columns:20px 1fr;gap:4px 8px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);margin-bottom:8px;cursor:pointer}
+.opt:has(input:checked){border-color:var(--accent-color);box-shadow:inset 3px 0 0 var(--accent-color)}
+.opt.del:has(input:checked){border-color:var(--red);box-shadow:inset 3px 0 0 var(--red)}
+.opt input{margin:3px 0 0;accent-color:var(--accent-color)}
+.opt b{font-weight:700}
+.opt .d{grid-column:2;font-size:14px;color:var(--muted)}
+.reason{grid-column:2;margin-top:6px}
+.reason label{display:block;font-size:14px;margin-bottom:4px}
+.reason label i{font-style:normal;color:var(--red)}
+.reason textarea{width:100%;height:72px;padding:6px 10px;border:1px solid var(--line-strong);border-radius:var(--r);resize:vertical}
+.reason .h{margin:4px 0 0;font-size:14px;color:var(--muted)}
+.opt:not(:has(input:checked)) .reason{display:none}
+.common{margin:4px 0 0;font-size:14px;color:var(--muted)}
+.go-del{display:none}
+.dlg:has(#o-del:checked) .go-stop{display:none}
+.dlg:has(#o-del:checked) .go-del{display:inline-block}
+.confirm p{margin:0 0 8px}
+.confirm p.sm{font-size:14px;color:var(--muted);margin:0}
+
+/* 관리자 */
+.adm{padding:16px 20px}
+.adm h2{margin:0 0 4px;font:700 16px/1.4 var(--font-display)}
+.ad-note{margin:0 0 10px;font-size:14px;color:var(--muted);max-width:80ch}
+.ad-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px 0 12px;font-size:14px}
+.ad-toolbar label{display:inline-flex;gap:6px;align-items:center;color:var(--muted)}
+.ad-toolbar select,.ad-toolbar input,.ad-table input{height:32px;padding:0 9px;border:1px solid var(--line-strong);border-radius:var(--r);background:var(--panel)}
+.ad-wrap{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);overflow:hidden;max-width:900px}
+.ad-table{width:100%;border-collapse:collapse;font-size:15px}
+.ad-table th,.ad-table td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:center;vertical-align:middle}
+.ad-table thead th{background:var(--panel2);color:var(--muted);font-weight:600}
+.ad-table td.l{text-align:left}
+.ad-table tr.off td{color:var(--muted)}
+.ad-badge{display:inline-block;font-size:14px;padding:1px 8px;border-radius:var(--r);border:1px solid var(--line-strong);color:var(--muted)}
+.ad-badge.ok{color:var(--blue);border-color:var(--blue)}
+.ops{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.why{display:block;width:100%;margin-top:2px;font-size:13px;color:var(--muted)}
+.why a{color:var(--accent-color)}
+.edit{display:flex;gap:6px;align-items:center}
+.edit input{width:160px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="doc">
+  <h1>제안 이력 — 시안</h1>
+  <p>끝난 입찰 건(협약 완료·탈락·중단)을 모아 보는 새 메뉴와, 관심 기관 건을 멈출 때 고르는 창, 관리자 팀 관리 화면입니다.</p>
+  <p>기관 이름·날짜·사유·사람 이름은 모두 꾸민 예시입니다. 사무실 PC 폭(1280px) 그대로 그렸습니다.</p>
+
+  <div class="ask">
+    <h2>보시고 골라 주실 것</h2>
+    <ol>
+      <li>목록의 바깥 모양: 이 시안처럼 평평한 틀로 둘지, '제안 준비 현황'처럼 둥근 그림자 카드로 맞출지</li>
+      <li>멈춤 창의 두 선택지 설명이 업무에서 쓰는 말로 구분되는지</li>
+    </ol>
+  </div>
+
+  <!-- 1 -->
+  <section class="sec" aria-labelledby="s1">
+    <h2 id="s1">1. 제안 이력 — 일반 영업 화면</h2>
+    <p class="lead">자기 팀 건만 봅니다. 범위를 바꾸는 단추가 없고, 팀 이름은 위에 한 번만 보입니다. 마지막 열은 '담당'입니다.</p>
+    <div class="scroller"><div class="frame">
+      <div class="band">금고은행 입찰 현황 <span>김하늘 · 영업1팀</span></div>
+      <div class="app">
+        <nav class="side" aria-label="업무 메뉴">
+          <div class="g">영업 추진 준비</div>
+          <div class="s">제안 준비</div>
+          <a href="#">제안 준비 현황</a>
+          <a href="#" aria-current="page">제안 이력</a>
+          <a href="#">이사회 자료 작성</a>
+        </nav>
+        <main class="main">
+          <h1>제안 이력</h1>
+          <section class="ph-board" aria-label="제안 이력 목록">
+            <div class="pb-bar">
+              <span class="scope-fixed">영업1팀 건</span>
+              <label>연도 <select><option>전체 연도</option><option>2027</option><option>2026</option><option>2025</option><option>2024</option><option>2023</option></select></label>
+              <label>결과 <select><option>전체</option><option>협약 완료</option><option>탈락</option><option>중단</option></select></label>
+              <input type="search" aria-label="기관명으로 찾기" placeholder="기관명 검색">
+              <span class="pb-meta"><b>5</b>건</span>
+            </div>
+            <p class="ph-ro">탈락·협약 완료·중단으로 끝난 건입니다. 줄을 누르면 기관 상세를 읽기 전용으로 엽니다.</p>
+            <table class="ph-t">
+              <colgroup><col style="width:176px"><col style="width:96px"><col><col style="width:60px"><col style="width:88px"><col style="width:100px"><col style="width:168px"><col style="width:104px"></colgroup>
+              <thead><tr>
+                <th scope="col"><button class="srt" type="button">기관<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M3 5l3-3 3 3M3 7l3 3 3-3"/></svg></button></th>
+                <th scope="col">입찰 대상</th>
+                <th scope="col">공고명</th>
+                <th scope="col"><button class="srt" type="button">연도<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M3 5l3-3 3 3M3 7l3 3 3-3"/></svg></button></th>
+                <th scope="col"><button class="srt" type="button">결과<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M3 5l3-3 3 3M3 7l3 3 3-3"/></svg></button></th>
+                <th scope="col" aria-sort="descending"><button class="srt" type="button">끝난 날<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg></button></th>
+                <th scope="col">사유</th>
+                <th scope="col">담당</th>
+              </tr></thead>
+              <tbody>
+                <tr>
+                  <td class="l"><button class="ph-nm" type="button">가람구청<span class="sr-only"> (법인카드, 읽기 전용으로 열기)</span></button><span class="tag">관심</span></td>
+                  <td>법인카드</td>
+                  <td class="l"><span class="clip2" title="2026년 가람구 법인카드 사업자 선정 공고">2026년 가람구 법인카드 사업자 선정 공고</span></td>
+                  <td class="mono">2026</td>
+                  <td><span class="chip stop">중단</span></td>
+                  <td class="mono">2026-11-28</td>
+                  <td class="l"><span class="clip2" title="공고 범위가 본청 카드만이라 참여 이익이 적다고 판단">공고 범위가 본청 카드만이라 참여 이익이 적다고 판단</span></td>
+                  <td>김하늘</td>
+                </tr>
+                <tr>
+                  <td class="l"><button class="ph-nm" type="button">나래시<span class="sr-only"> (1금고, 읽기 전용으로 열기)</span></button></td>
+                  <td>1금고</td>
+                  <td class="l"><span class="clip2" title="나래시 금고 지정 계획 공고">나래시 금고 지정 계획 공고</span></td>
+                  <td class="mono">2026</td>
+                  <td><span class="chip done">협약 완료</span></td>
+                  <td class="mono">2026-11-14</td>
+                  <td><span class="dash">—</span></td>
+                  <td>이도윤</td>
+                </tr>
+                <tr>
+                  <td class="l"><button class="ph-nm" type="button">나래시<span class="sr-only"> (2금고, 읽기 전용으로 열기)</span></button></td>
+                  <td>2금고</td>
+                  <td class="l"><span class="clip2" title="나래시 금고 지정 계획 공고">나래시 금고 지정 계획 공고</span></td>
+                  <td class="mono">2026</td>
+                  <td><span class="chip fail">탈락</span></td>
+                  <td class="mono">2026-10-30</td>
+                  <td><span class="dash">—</span></td>
+                  <td>이도윤</td>
+                </tr>
+                <tr>
+                  <td class="l"><button class="ph-nm" type="button">가람구청<span class="sr-only"> (금고, 읽기 전용으로 열기)</span></button></td>
+                  <td>금고</td>
+                  <td class="l"><span class="clip2" title="가람구 구금고 지정 공고">가람구 구금고 지정 공고</span></td>
+                  <td class="mono">2025</td>
+                  <td><span class="chip done">협약 완료</span></td>
+                  <td class="mono">2025-12-02</td>
+                  <td><span class="dash">—</span></td>
+                  <td>최유나</td>
+                </tr>
+                <tr>
+                  <td class="l"><button class="ph-nm" type="button">라온시 교육청<span class="sr-only"> (자금관리 금융기관, 읽기 전용으로 열기)</span></button></td>
+                  <td>자금관리 금융기관</td>
+                  <td class="l"><span class="clip2" title="라온시 교육청 자금관리 금융기관 선정">라온시 교육청 자금관리 금융기관 선정</span></td>
+                  <td class="mono">2025</td>
+                  <td><span class="chip stop">중단</span></td>
+                  <td class="mono">2025-08-11</td>
+                  <td class="l"><span class="clip2" title="입찰 없음 — 현 금고와 계약 연장">입찰 없음 — 현 금고와 계약 연장</span></td>
+                  <td>김하늘</td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+        </main>
+      </div>
+    </div></div>
+    <p class="cap">같은 기관(나래시 1금고·2금고, 가람구청 두 회차)은 줄이 따로 있습니다. [기관] 머리를 누르면 같은 기관끼리 모입니다.</p>
+  </section>
+
+  <!-- 1b -->
+  <section class="sec" aria-labelledby="s1b">
+    <h2 id="s1b">1-2. 제안 이력 — 영업팀장·부서장 화면 (부서 전체로 넓힌 모습)</h2>
+    <p class="lead">처음에는 [내 팀]이 눌려 있습니다. [부서 전체]를 누르면 바로 옆에 '팀' 선택이 생기고, 마지막 열이 '팀 / 담당' 두 줄이 됩니다. 사용을 멈춘 팀은 '(사용 중지)'로 남습니다.</p>
+    <div class="scroller"><div class="frame">
+      <div class="band">금고은행 입찰 현황 <span>박영호 · 영업1팀장</span></div>
+      <div class="app" style="min-height:0">
+        <nav class="side" aria-label="업무 메뉴">
+          <div class="g">영업 추진 준비</div>
+          <div class="s">제안 준비</div>
+          <a href="#">제안 준비 현황</a>
+          <a href="#" aria-current="page">제안 이력</a>
+          <a href="#">이사회 자료 작성</a>
+        </nav>
+        <main class="main">
+          <h1>제안 이력</h1>
+          <section class="ph-board" aria-label="제안 이력 목록">
+            <div class="pb-bar">
+              <span class="pb-scope" role="group" aria-label="보는 범위">
+                <button class="pb-sc" type="button" aria-pressed="false">내 팀</button>
+                <button class="pb-sc" type="button" aria-pressed="true">부서 전체</button>
+              </span>
+              <label>팀 <select><option>모든 팀</option><option>영업1팀</option><option>영업3팀</option><option>영업2팀 (사용 중지)</option></select></label>
+              <label>연도 <select><option>전체 연도</option><option>2026</option><option>2025</option></select></label>
+              <label>결과 <select><option>전체</option><option>협약 완료</option><option>탈락</option><option>중단</option></select></label>
+              <input type="search" aria-label="기관명으로 찾기" placeholder="기관명 검색">
+              <span class="pb-meta"><b>3</b>건 (예시 일부)</span>
+            </div>
+            <p class="ph-ro">탈락·협약 완료·중단으로 끝난 건입니다. 줄을 누르면 기관 상세를 읽기 전용으로 엽니다.</p>
+            <table class="ph-t">
+              <colgroup><col style="width:176px"><col style="width:96px"><col><col style="width:60px"><col style="width:88px"><col style="width:100px"><col style="width:168px"><col style="width:104px"></colgroup>
+              <thead><tr><th scope="col">기관</th><th scope="col">입찰 대상</th><th scope="col">공고명</th><th scope="col">연도</th><th scope="col">결과</th><th scope="col" aria-sort="descending">끝난 날</th><th scope="col">사유</th><th scope="col">팀 / 담당</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td class="l"><button class="ph-nm" type="button">나래시<span class="sr-only"> (1금고, 읽기 전용으로 열기)</span></button></td>
+                  <td>1금고</td><td class="l"><span class="clip2">나래시 금고 지정 계획 공고</span></td>
+                  <td class="mono">2026</td><td><span class="chip done">협약 완료</span></td><td class="mono">2026-11-14</td>
+                  <td><span class="dash">—</span></td><td>영업1팀<span class="sub">이도윤</span></td>
+                </tr>
+                <tr>
+                  <td class="l"><button class="ph-nm" type="button">다솜군<span class="sr-only"> (군금고, 읽기 전용으로 열기)</span></button></td>
+                  <td>금고</td><td class="l"><span class="clip2">다솜군 군금고 지정 공고</span></td>
+                  <td class="mono">2026</td><td><span class="chip fail">탈락</span></td><td class="mono">2026-09-19</td>
+                  <td><span class="dash">—</span></td><td>영업2팀 <span class="off">(사용 중지)</span><span class="sub">박서준</span></td>
+                </tr>
+                <tr>
+                  <td class="l"><button class="ph-nm" type="button">바름시 교육청<span class="sr-only"> (주거래은행, 읽기 전용으로 열기)</span></button></td>
+                  <td>주거래은행</td><td class="l"><span class="clip2">바름시 교육청 주거래은행 선정 공고</span></td>
+                  <td class="mono">2025</td><td><span class="chip stop">중단</span></td><td class="mono">2025-06-03</td>
+                  <td class="l"><span class="clip2">공고가 취소되어 진행할 수 없음</span></td><td>영업3팀<span class="sub">정민재</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+        </main>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- 1c states -->
+  <section class="sec" aria-labelledby="s1c">
+    <h2 id="s1c">1-3. 상태별 모양과 줄을 눌렀을 때</h2>
+    <p class="lead">불러오는 중과 오류일 때는 빈 표를 그리지 않습니다. 0건으로 잘못 읽히지 않게 하려는 것입니다. 조건에 맞는 건이 없을 때만 머리 줄과 빈 줄 하나를 남깁니다.</p>
+    <div class="scroller"><div class="states">
+      <div class="state"><h3>불러오는 중</h3><div class="body"><p class="loading" aria-busy="true">제안 이력을 불러오는 중입니다.</p></div></div>
+      <div class="state"><h3>조건에 맞는 건 없음</h3><div class="body">
+        <table class="mini"><thead><tr><th>기관</th><th>연도</th><th>결과</th><th>끝난 날</th></tr></thead>
+          <tbody><tr><td><span class="sr-only">비어 있음</span></td><td></td><td></td><td></td></tr></tbody></table>
+        <p class="tb-empty-note">조건에 맞는 건이 없습니다. 연도나 결과를 바꿔 보세요. <button class="btn" type="button">조건 지우기</button></p>
+      </div></div>
+      <div class="state"><h3>불러오지 못함</h3><div class="body">
+        <p class="st-line err" role="alert">제안 이력을 불러오지 못했습니다. 서버가 응답하지 않습니다. [다시 불러오기]를 누르세요.</p>
+        <p style="margin:8px 0 0"><button class="btn" type="button">다시 불러오기</button></p>
+      </div></div>
+    </div></div>
+    <div class="scroller"><div class="dhead">
+      <div class="t"><b>가람구청</b><span class="chip stop">중단</span><span class="tag" style="margin-left:0">읽기 전용</span></div>
+      <p>끝난 건이라 읽기만 할 수 있습니다. 고치거나 파일을 올릴 수 없습니다.</p>
+    </div></div>
+    <p class="cap">기관 상세 머리 예시입니다. 쓰기 단추는 끄지 않고 아예 그리지 않습니다.</p>
+  </section>
+
+  <!-- 2 -->
+  <section class="sec" aria-labelledby="s2">
+    <h2 id="s2">2. 관심 기관 건을 멈출 때</h2>
+    <p class="lead">관심 기관으로 준비하던 건에서 [중단…]을 누르면 열리는 창입니다. 처음에는 '중단하고 이력에 남기기'가 골라져 있습니다. 시안에서 '삭제하기'를 눌러 보면 단추 글자와 색이 바뀝니다. 오른쪽은 [삭제하기]를 누르면 한 번 더 뜨는 확인 창입니다.</p>
+    <div class="scroller"><div class="stage">
+      <div class="dlg" role="dialog" aria-labelledby="d1t" aria-modal="true">
+        <div class="dlg-bar">
+          <h3 class="dlg-t" id="d1t">제안 준비 멈추기 — 가람구청 법인카드</h3>
+          <span class="dlg-meta">관심 기관</span>
+          <div class="dlg-acts">
+            <button class="btn" type="button">취소</button>
+            <button class="btn go go-stop" type="button">중단하기</button>
+            <button class="btn danger go-del" type="button">삭제하기</button>
+          </div>
+        </div>
+        <div class="dlg-body">
+          <fieldset>
+            <legend>어떻게 멈출지 고르세요</legend>
+            <label class="opt">
+              <input type="radio" name="how" id="o-stop" checked aria-describedby="o-stop-d">
+              <b>중단하고 이력에 남기기</b>
+              <span class="d" id="o-stop-d">그동안 적은 사유·첨부·메모가 제안 이력에 남습니다. 같은 팀 영업 담당이 읽기 전용으로 볼 수 있습니다.</span>
+              <span class="reason">
+                <label for="rsn">중단 사유 <i aria-hidden="true">*</i><span class="sr-only"> (필수)</span></label>
+                <textarea id="rsn" required aria-describedby="rsn-h"></textarea>
+                <span class="h" id="rsn-h">사유에는 개인정보를 적지 마세요.</span>
+              </span>
+            </label>
+            <label class="opt del">
+              <input type="radio" name="how" id="o-del" aria-describedby="o-del-d">
+              <b>삭제하기</b>
+              <span class="d" id="o-del-d">살펴보기만 하고 기록할 것이 없을 때 고르세요. 이 건은 제안 이력에 남지 않고, 내 목록에서도 사라집니다.</span>
+            </label>
+          </fieldset>
+          <p class="common">어느 쪽이든 되돌릴 수 없습니다. 다시 준비하려면 [제안 준비 시작]으로 새 건을 엽니다.</p>
+        </div>
+      </div>
+
+      <div class="dlg confirm" role="alertdialog" aria-labelledby="d2t" aria-describedby="d2b" style="width:440px">
+        <div class="dlg-bar"><h3 class="dlg-t" id="d2t">삭제 확인</h3></div>
+        <div class="dlg-body" id="d2b">
+          <p>이 건을 삭제하면 제안 이력에 남지 않고 화면에서 되돌릴 수 없습니다.</p>
+          <p class="sm">누가·언제 삭제했는지는 시스템 기록에 남습니다.</p>
+        </div>
+        <div class="dlg-foot">
+          <button class="btn" type="button" autofocus>취소</button>
+          <button class="btn danger" type="button">삭제</button>
+        </div>
+      </div>
+    </div></div>
+    <p class="cap">목표 기관 건은 이 창을 보지 않고 지금 쓰는 중단 창을 그대로 씁니다.</p>
+  </section>
+
+  <!-- 3 -->
+  <section class="sec" aria-labelledby="s3">
+    <h2 id="s3">3. 시스템 관리 — 팀 관리</h2>
+    <p class="lead">관리자가 부서 아래 팀을 추가하고, 이름을 바꾸고, 사용을 멈춥니다. 사람이 남아 있는 팀은 사용을 멈출 수 없습니다. 이유는 단추 아래에 보입니다.</p>
+    <div class="scroller"><div class="frame">
+      <div class="band">금고은행 입찰 현황 <span>관리자</span></div>
+      <div class="adm">
+        <h2>팀 관리</h2>
+        <p class="ad-note">팀을 추가하거나 이름을 바꾸면 사용자 소속 목록과 제안 이력에 바로 반영됩니다. 바꾼 내용은 관리자 변경 이력에 남습니다.</p>
+        <div class="ad-toolbar">
+          <label>부서 <select><option>영업부</option></select></label>
+          <input aria-label="새 팀 이름" placeholder="새 팀 이름">
+          <button class="btn" type="button">팀 추가</button>
+        </div>
+        <div class="ad-wrap">
+          <table class="ad-table">
+            <thead><tr><th scope="col">팀 이름</th><th scope="col">소속 인원</th><th scope="col">상태</th><th scope="col">동작</th></tr></thead>
+            <tbody>
+              <tr>
+                <td class="l">영업1팀</td><td style="font-family:var(--mono)">5명</td>
+                <td><span class="ad-badge ok">사용 중</span></td>
+                <td><div class="ops"><button class="btn" type="button">이름 바꾸기</button><button class="btn" type="button" aria-disabled="true" aria-describedby="w1">사용 중지</button>
+                  <span class="why" id="w1">소속 5명을 먼저 다른 팀으로 옮기세요. <a href="#">사용자 관리</a></span></div></td>
+              </tr>
+              <tr>
+                <td class="l"><span class="edit"><input aria-label="영업3팀 새 이름" value="영업3팀(공공)"><button class="btn go" type="button">저장</button><button class="btn" type="button">취소</button></span></td>
+                <td style="font-family:var(--mono)">4명</td>
+                <td><span class="ad-badge ok">사용 중</span></td>
+                <td><div class="ops"><span class="why" style="width:auto">이름을 고치는 중</span></div></td>
+              </tr>
+              <tr>
+                <td class="l">영업4팀</td><td style="font-family:var(--mono)">0명</td>
+                <td><span class="ad-badge ok">사용 중</span></td>
+                <td><div class="ops"><button class="btn" type="button">이름 바꾸기</button><button class="btn" type="button">사용 중지</button></div></td>
+              </tr>
+              <tr class="off">
+                <td class="l">영업2팀</td><td style="font-family:var(--mono)">0명</td>
+                <td><span class="ad-badge">사용 중지</span></td>
+                <td><div class="ops"><button class="btn" type="button">다시 사용</button></div></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="cap">[사용 중지]를 누르면 확인 창: "사용 중지하면 사용자 소속 목록에서 빠집니다. 이 팀의 지난 건은 그대로 남고, 제안 이력에는 「영업4팀 (사용 중지)」로 보입니다." [취소][사용 중지]. [다시 사용]은 기획 확정 전 제안입니다.</p>
+      </div>
+    </div></div>
+  </section>
+</div>
+</body>
+</html>
