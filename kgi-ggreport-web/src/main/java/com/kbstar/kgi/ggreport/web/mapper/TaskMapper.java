@@ -147,4 +147,8 @@ public interface TaskMapper {
     int updateStatusAndProgress(@Param("taskId") String taskId,
                                 @Param("status") String status,
                                 @Param("progressPct") int progressPct);
+
+    /** 098 — 마지막 결재 결과(APPROVED/REJECTED/REOPENED). Task 응답·골든에는 싣지 않는다(작업함 목록 표 전용). */
+    int updateLastDecision(@Param("taskId") String taskId, @Param("code") String code,
+                           @Param("empNo") String empNo, @Param("at") String at);
 }

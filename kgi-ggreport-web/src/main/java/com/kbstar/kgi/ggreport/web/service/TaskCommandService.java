@@ -14,6 +14,7 @@ import com.kbstar.kgi.ggreport.web.mapper.SysUserMapper;
 import com.kbstar.kgi.ggreport.web.mapper.TaskMapper;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
 import com.kbstar.kgi.ggreport.web.support.Teams;
+import com.kbstar.kgi.ggreport.web.support.Times;
 import com.kbstar.kgi.ggreport.web.web.Actor;
 import com.kbstar.kgi.ggreport.web.web.ApiException;
 import org.slf4j.Logger;
@@ -40,6 +41,9 @@ import java.util.Map;
 public class TaskCommandService {
 
     private static final Logger LOG = LoggerFactory.getLogger(TaskCommandService.class);
+
+    /** 098 TASKS.LAST_DECISION_CD — 작업함 목록 표(TaskBoardService)가 읽는다. 덮어쓰는 표시용이고 감사는 BID_PREP_ACT. */
+    public static final String D_APPROVED = "APPROVED", D_REJECTED = "REJECTED", D_REOPENED = "REOPENED";
 
     private final TaskMapper tasks;
     private final NotificationMapper notificationMapper;
@@ -170,7 +174,7 @@ public class TaskCommandService {
                 && (userId == null || userId.trim().isEmpty())
                 ? approver.getName() : actor(body.getBy(), userId);   // 저장되는 표시명(골든 17·20·23 호환)
         Task task = requireTask(taskId);
-        requireNotCancelled(task.getBidCaseId());   // 12-11 — 중단된 건은 결재도 막는다(security)
+        BidPrep prep = requireNotCancelled(task.getBidCaseId());   // 12-11 — 중단된 건은 결재도 막는다(security). 감사 STATE_CD 용으로 받아 둔다
         boolean designer = Teams.DESIGNER_TEAM.equals(task.getTeam());
 
         boolean finalStage = isFinalStage(task);
@@ -215,6 +219,14 @@ public class TaskCommandService {
         if (tasks.updateStatusIf(taskId, task.getStatus(), approvedStatus(body.isApproved(), finalStage)) == 0) {
             throw DesignReviewService.stateChanged();   // 그 사이 다른 요청이 상태를 바꿨다(조건부 갱신)
         }
+        // 098 — 반려하면 상태가 '작성중'으로 돌아가 목록에서 구별할 수 없다. 결정한 사람 = 서버가 고른 USERS 행의 사번(X-Emp-No 자기신고 기준).
+        tasks.updateLastDecision(taskId, body.isApproved() ? D_APPROVED : D_REJECTED, approver.getEmpNo(), Times.nowIso());
+        // security F5(12-11) — 영업·전산(·예산) 팀 작업 결재의 덧붙이기 감사. 디자이너 작업은 design.onApprove 가 DSN_* 로 남긴다. 사유·이름 없음.
+        String teamCd = DesignReviewService.teamTaskCd(task.getTeam());
+        if (!designer && teamCd != null) {
+            audit.record(task.getBidCaseId() == null ? "NONE" : task.getBidCaseId(),
+                    body.isApproved() ? A_TASK_APPROVE : A_TASK_REJECT, "OK", stateOf(prep), teamCd, empActor, ui);
+        }
 
         TaskContext ctx = requireContext(taskId);
         if (designer) {
@@ -241,11 +253,12 @@ public class TaskCommandService {
         return tasks.selectById(taskId);
     }
 
-    private void requireNotCancelled(String bidCaseId) {
+    private BidPrep requireNotCancelled(String bidCaseId) {
         BidPrep p = bidCaseId == null ? null : preps.selectPrep(bidCaseId);
         if (p != null && PrepService.CANCELLED.equals(p.getStateCd())) {
             throw cancelled();
         }
+        return p;
     }
 
     private static ApiException cancelled() {
@@ -354,6 +367,8 @@ public class TaskCommandService {
 
     /** BID_PREP_ACT.ACTION_CD — 'TASK_' 접두어(팀 작업 결재 보강용 예약, DesignReviewService 주석)의 첫 사용. TASK_CD 는 TEAM_SALES. */
     public static final String A_TASK_REOPEN = "TASK_REOPEN";
+    /** security F5(12-11) — 팀 작업(영업·전산·예산) 결재 성공의 덧붙이기 감사. TASK_CD = DesignReviewService.teamTaskCd. 사유·이름 없음. */
+    public static final String A_TASK_APPROVE = "TASK_APPROVE", A_TASK_REJECT = "TASK_REJECT";
     /** BidCaseCommandService.FINALIZED_STAGE 와 같은 값 — 옛 흐름 최종 확정 때 기관 단계. */
     private static final int FINALIZED_STAGE = 7;
     private static final String REOPENED_STATUS = "작성중";
@@ -400,6 +415,7 @@ public class TaskCommandService {
         if (tasks.updateStatusIf(taskId, Teams.APPROVED_STATUS, REOPENED_STATUS) == 0) {
             throw DesignReviewService.stateChanged();
         }
+        tasks.updateLastDecision(taskId, D_REOPENED, me.getEmpNo(), Times.nowIso());   // 098
         String who = Teams.FINAL_APPROVER.equals(roleOf(me)) ? "영업부장" : "영업팀장";
         if (task.getAssignee() != null) {
             notifications.create(task.getAssignee(), "쪽지",

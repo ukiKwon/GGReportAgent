@@ -293,4 +293,10 @@
     UPDATE TASKS SET STATUS = #{status}, PROGRESS_PCT = #{progressPct} WHERE TASK_ID = #{taskId}
   </update>
 
+  <!-- 098 — 팀 작업의 마지막 결재 결과(작업함 목록 '내 결재' 칸). approve·reopen 이 같은 트랜잭션에서 덮어쓴다. 사번만, 사유·이름 없음. 감사는 BID_PREP_ACT. -->
+  <update id="updateLastDecision">
+    UPDATE TASKS SET LAST_DECISION_CD = #{code}, LAST_DECIDED_BY = #{empNo,jdbcType=VARCHAR}, LAST_DECIDED_AT = #{at}
+     WHERE TASK_ID = #{taskId}
+  </update>
+
 </mapper>

@@ -19,6 +19,8 @@ import com.kbstar.kgi.ggreport.web.support.DocCheckUiIds;
 import com.kbstar.kgi.ggreport.web.service.TaskCommandService;
 import com.kbstar.kgi.ggreport.web.service.TaskFileService;
 import com.kbstar.kgi.ggreport.web.service.TaskQueryService;
+import com.kbstar.kgi.ggreport.web.service.TaskBoardService;
+import com.kbstar.kgi.ggreport.web.config.AccessLogInterceptor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.FileSystemResource;
@@ -41,6 +43,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
 import java.io.File;
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
@@ -75,11 +78,13 @@ public class TaskController {
     private final DesignReviewService design;
     private final DocCheckService docChecks;
     private final TeamTaskGate writers;
+    private final TaskBoardService boards;
 
     public TaskController(TaskQueryService tasks, TaskCommandService commands,
                           TaskFileService files, HandoffService handoffs, MenuGuard guard,
                           DesignGate gate, DesignReviewService design, DocCheckService docChecks,
-                          TeamTaskGate writers) {
+                          TeamTaskGate writers, TaskBoardService boards) {
+        this.boards = boards;
         this.writers = writers;
         this.docChecks = docChecks;
         this.gate = gate;
@@ -99,6 +104,25 @@ public class TaskController {
             throw ApiException.badRequest("team이 비어 있습니다");
         }
         return tasks.listForTeam(team, status);
+    }
+
+    /**
+     * 작업함 목록 표(사용자 12-11 A안) — 내 업무(scope=mine, 기본)·우리 팀 업무(scope=team, 조직 범위는 TaskBoardService).
+     * 401/403 은 MenuGuard(tasks, 접근 이력 DENIED). /tasks?team= (골든 26)은 그대로다.
+     * 접근 이력 DETAIL = 범위(고정 열거)와 줄 수만 — 이름·건 번호·쿼리 원문 없음(security F9). ⚠️ X-Emp-No 자기신고.
+     */
+    @GetMapping("/board")
+    public Map<String, Object> board(@RequestParam(name = "scope", required = false) String scope,
+                                     HttpServletRequest req, HttpServletResponse res) {
+        SysUser me = guard.requireUser(req, "tasks");
+        String s = scope == null || scope.isEmpty() ? TaskBoardService.SCOPE_MINE : scope;
+        if (!TaskBoardService.SCOPE_MINE.equals(s) && !TaskBoardService.SCOPE_TEAM.equals(s)) {
+            throw ApiException.badRequest("scope 값이 올바르지 않습니다");
+        }
+        res.setHeader("Cache-Control", "no-store");
+        Map<String, Object> out = boards.board(me, s);
+        req.setAttribute(AccessLogInterceptor.DETAIL, "task board scope=" + s + " rows=" + ((List<?>) out.get("items")).size());
+        return out;
     }
 
     /** 작업 상세 — 본문 + 그 작업에 달린 기록. 없으면 404. */

@@ -174,29 +174,174 @@
 
   function el(id) { return document.getElementById(id); }
 
-  const BUCKET_TITLES = [
-    ['requested', '요청받은 작업'], ['working', '작업 중'], ['done', '제출됨'],
-  ];
+  // ── 작업함 목록 표(2026-12-11 A안, GET /tasks/board) ────────────────────
+  // 한 줄 = 내 파트 작업 1건. 부서 칸(영업·개발·디자이너)에 상태와 담당 이름, 결재 상태 2줄, 작업 상태 설명.
+  // '내 상태' 필터·'열기' 열은 없다 — 줄을 누르면 아래에 자세히가 열린다(사용자 12-11). 범위·이름은 서버가 정한다.
+  function own(map, key) { return Object.prototype.hasOwnProperty.call(map, key); }
 
-  designer.renderList = function (container, tasks, today, selectedId) {
-    const b = designer.buckets(tasks);
-    container.innerHTML = BUCKET_TITLES.map(function (pair) {
-      const rows = designer.sortByPriority(b[pair[0]], today);
-      const body = rows.length ? rows.map(function (t) {
-        const p = designer.priority(t, today);
-        const tag = designer.statusTag(t.status);
-        return '<div class="dg-item' + (t.task_id === selectedId ? ' on' : '') +
-          '" data-id="' + esc(t.task_id) + '">' +
-          '<div class="dg-item-head"><b>' + esc(t.institution_name) + '</b>' +
-          '<span class="dg-day ' + p.level + '"' +
-          (p.tentative ? ' title="입찰일이 예상값입니다(확정 아님)"' : '') + '>' +
-          esc(p.label) + (p.tentative ? '?' : '') + '</span></div>' +
-          '<div class="dg-item-sub"><span class="' + tag.cls + '">' + esc(tag.text) + '</span>' +
-          '<span class="dg-files">📎 ' + (t.file_count || 0) + '</span></div></div>';
-      }).join('') : '<p class="wf-empty">없습니다.</p>';
-      return '<div class="dg-bucket"><h4>' + pair[1] + ' <span>' + b[pair[0]].length +
-        '</span></h4>' + body + '</div>';
+  designer.boardUrl = function (scope) {
+    return '/tasks/board?scope=' + (scope === 'team' ? 'team' : 'mine');
+  };
+
+  // 자세히·제출 가드가 읽는 필드만 옛 /tasks 목록 모양으로 맞춘다(status = 내 파트 칸의 상태).
+  designer.boardTasks = function (payload) {
+    const p = payload || {};
+    return (p.items || []).map(function (it) {
+      const mine = (it.depts || []).filter(function (d) { return d.mine_part; })[0] || {};
+      return {
+        task_id: it.task_id, team: p.team || '', status: mine.status || null,
+        institution_id: it.institution_id, institution_name: it.institution_name,
+        bid_date: it.bid_date, schedule_confidence: it.schedule_confidence, is_mine: !!it.is_mine,
+      };
+    });
+  };
+
+  const BOARD_DEPTS = [['영업', '영업부서'], ['전산', '개발부서'], ['디자이너', '디자이너']];
+  const STAGE_CHIP = {
+    REQUESTED: ['요청받음', 'wait', 'tb-wait'], WORKING: ['작업 중', 'work', 'tb-work'],
+    SUBMITTED: ['제출됨', 'chk', 'tb-sent'], APPROVED: ['승인완료', 'ok', 'tb-ok'],
+  };
+  const APPROVAL_LABEL = { APPROVAL: '내 결재', DESIGN_CHECK: '확인 요청', FINAL_SUBMIT: '최종 제출' };
+  const APPROVAL_CHIP = {
+    APPROVAL: { PENDING: ['대기', 'chk', 'tb-clock'], APPROVED: ['승인', 'ok', 'tb-ok'],
+      REJECTED: ['반려', 'rej', 'tb-rej'], REOPENED: ['승인 취소', 'rej', 'tb-rej'] },
+    DESIGN_CHECK: { PENDING: ['확인 중', 'chk', 'tb-clock'], APPROVED: ['확인함', 'ok', 'tb-ok'],
+      REJECTED: ['다시 수정', 'rej', 'tb-rej'] },
+    FINAL_SUBMIT: { PENDING: ['대기', 'chk', 'tb-clock'], APPROVED: ['승인', 'ok', 'tb-ok'],
+      REJECTED: ['반려', 'rej', 'tb-rej'] },
+  };
+  const TURN_TODO = { WRITE: '작성해서 제출', FIX: '반려 사유를 보고 고쳐 다시 제출', SUBMIT_FINAL: '최종 제출 요청' };
+
+  // 부서 칸의 상태 칩. 작업이 없으면 글자만, 모르는 상태는 원문을 그대로(빈칸으로 두지 않는다).
+  designer.stageChip = function (dept) {
+    const s = dept && dept.stage_cd;
+    if (s && own(STAGE_CHIP, s)) return { text: STAGE_CHIP[s][0], cls: STAGE_CHIP[s][1], glyph: STAGE_CHIP[s][2] };
+    if (!dept || s === 'NONE') return { text: '작업 없음', cls: 'none', glyph: '' };
+    return { text: String(dept.status == null ? '상태 미상' : dept.status), cls: 'wait', glyph: 'tb-wait' };
+  };
+
+  // 결재 상태 한 줄. 모르는 종류·상태는 '올리기 전'으로 둔다(없는 결재를 지어내지 않는다).
+  designer.approvalLine = function (a) {
+    const kind = a && own(APPROVAL_LABEL, a.kind) ? a.kind : null;
+    const label = kind ? APPROVAL_LABEL[kind] : '결재';
+    const c = kind && a.state && own(APPROVAL_CHIP[kind], a.state) ? APPROVAL_CHIP[kind][a.state] : null;
+    if (!c) return { label: label, text: '요청 전', cls: 'none', glyph: '', who: '', whoSr: '' };
+    return { label: label, text: c[0], cls: c[1], glyph: c[2],
+      who: a.by_name || a.by_role || '', whoSr: a.state === 'PENDING' ? ' (결재자)' : ' (처리자)' };
+  };
+
+  // 작업 상태 설명 {mine, head, note}. '내 차례'는 서버 turn=MINE 이고 내 업무(is_mine)일 때만.
+  designer.turnLine = function (it, team) {
+    const x = it || {}, ap = x.my_approval || {}, fin = x.final_submit || {};
+    const who = ap.by_name || ap.by_role || '';
+    if (x.turn === 'MINE') {
+      let note = x.todo && own(TURN_TODO, x.todo) ? TURN_TODO[x.todo] : '';
+      if (x.todo === 'FIX' && team === '디자이너') note = '다시 수정 의견을 보고 확정본 다시 업로드';
+      return x.is_mine ? { mine: true, head: '내 차례', note: note } : { mine: false, head: '담당자 차례', note: note };
+    }
+    if (x.turn === 'DONE') return { mine: false, head: '끝남', note: '최종 제출 승인' };
+    const w = x.wait_on;
+    let note = '';
+    if (w === 'SALES_APPROVAL') note = '영업부서 승인을 기다림';
+    else if (w === 'MY_APPROVAL') note = (who ? who + ' ' : '') + (team === '디자이너' ? '확인' : '결재') + ' 대기';
+    else if (w === 'FINAL_APPROVAL') note = '최종 결재 대기';
+    else if (w === 'FINAL_SUBMIT') note = fin.state === 'PENDING' ? '최종 제출 결재' + (fin.by_name ? ' (' + fin.by_name + ')' : '') : '최종 제출을 기다림';
+    else if (w === 'DESIGN') note = '디자이너 작업을 기다림';
+    return { mine: false, head: '기다리는 중', note: note };
+  };
+
+  const BOARD_SPRITE = '<svg width="0" height="0" style="position:absolute" aria-hidden="true">' +
+    '<symbol id="tb-wait" viewBox="0 0 12 12"><path d="M3 6h6"/></symbol>' +
+    '<symbol id="tb-work" viewBox="0 0 12 12"><path d="M2 10l.6-2.4L8.2 2l1.8 1.8-5.6 5.6Z"/></symbol>' +
+    '<symbol id="tb-sent" viewBox="0 0 12 12"><path d="M6 8.6V2.4M3.6 4.8 6 2.4l2.4 2.4M2 10.2h8"/></symbol>' +
+    '<symbol id="tb-clock" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.4"/><path d="M6 3.6V6l1.7 1.2"/></symbol>' +
+    '<symbol id="tb-ok" viewBox="0 0 12 12"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></symbol>' +
+    '<symbol id="tb-rej" viewBox="0 0 12 12"><path d="M4.2 2.4 2 4.6l2.2 2.2"/><path d="M2 4.6h5.2A2.8 2.8 0 0 1 7.2 10.2H5"/></symbol>' +
+    '<symbol id="tb-tri" viewBox="0 0 12 12"><path d="M6 2.3 10.2 9.6H1.8Z"/></symbol></svg>';
+
+  function chipHtml(c) {
+    if (c.cls === 'none') return '<span class="tb-none">' + esc(c.text) + '</span>';
+    return '<span class="tb-chip ' + c.cls + '"><svg class="tb-g" aria-hidden="true"><use href="#' + c.glyph + '"/></svg>' + esc(c.text) + '</span>';
+  }
+
+  function peopleHtml(people) {
+    const list = people || [];
+    if (!list.length) return '<span class="tb-ppl"><span class="tb-pn vac">담당 없음</span></span>';
+    return '<span class="tb-ppl">' + list.map(function (p) {
+      return '<span class="tb-pn' + (p.me ? ' me' : '') + '">' + esc(p.name) + (p.me ? '<span class="sr-only"> (나)</span>' : '') + '</span>';
+    }).join('') + '</span>';
+  }
+
+  function dueHtml(it, today) {
+    const p = designer.priority(it, today);
+    const label = p.label + (p.tentative ? '?' : '');
+    const tip = p.tentative ? ' title="입찰일이 예상값입니다(확정 아님)"' : '';
+    const sr = p.tentative ? '<span class="sr-only"> (예상일)</span>' : '';
+    const main = p.level === 'urgent'
+      ? '<span class="tb-due"' + tip + '><svg class="tb-g" aria-hidden="true"><use href="#tb-tri"/></svg>' + esc(label) + sr + '</span>'
+      : '<span class="tb-mono"' + tip + '>' + esc(label) + sr + '</span>';
+    return main + (it.bid_date ? '<span class="tb-sub tb-mono">' + esc(it.bid_date) + '</span>' : '');
+  }
+
+  function approvalHtml(a) {
+    const l = designer.approvalLine(a);
+    return '<dt>' + esc(l.label) + '</dt><dd>' + chipHtml(l) +
+      (l.who ? '<span class="tb-who">' + esc(l.who) + '<span class="sr-only">' + esc(l.whoSr) + '</span></span>' : '') + '</dd>';
+  }
+
+  function boardRowHtml(it, team, today, selectedId) {
+    const id = it.task_id, on = id === selectedId;
+    const cells = BOARD_DEPTS.map(function (b) {
+      const d = (it.depts || []).filter(function (x) { return x.team === b[0]; })[0] || null;
+      const me = b[0] === team, c = designer.stageChip(d);
+      return '<td' + (me ? ' class="me"' : '') + '><span class="tb-dc">' + chipHtml(c) +
+        (d && c.cls !== 'none' ? peopleHtml(d.people) : '') + '</span>' +
+        (me ? '<span class="sr-only"> (내 파트)</span>' : '') + '</td>';
     }).join('');
+    const t = designer.turnLine(it, team);
+    return '<tr class="tb-row' + (on ? ' on' : '') + '" data-id="' + esc(id) + '">' +
+      '<th scope="row"><button type="button" class="tb-open" data-id="' + esc(id) + '"' + (on ? ' aria-current="true"' : '') + '>' +
+      esc(it.institution_name) + '</button></th><td>' + dueHtml(it, today) + '</td>' + cells +
+      '<td><dl class="tb-ap">' + approvalHtml(it.my_approval) + approvalHtml(it.final_submit) + '</dl></td>' +
+      '<td class="l"><span class="tb-turn ' + (t.mine ? 'mine' : 'wait') + '">' + esc(t.head) + '</span>' +
+      '<span class="tb-desc">' + esc(t.note) + '</span></td></tr>';
+  }
+
+  // payload = GET /tasks/board 응답(없으면 빈 표), scope = 'mine' | 'team'.
+  designer.boardHtml = function (payload, scope, today, selectedId) {
+    const p = payload || {}, counts = p.counts || {}, items = p.items || [], team = p.team || '';
+    const sc = scope === 'team' ? 'team' : 'mine';
+    function scopeBtn(key, text) {
+      return '<button type="button" class="tb-scope" data-scope="' + key + '" aria-pressed="' + (sc === key) + '">' + text +
+        '<span class="tb-n">' + (Number(counts[key]) || 0) + '</span></button>';
+    }
+    const head = '<th scope="col">기관·입찰 건</th><th scope="col">제출 마감</th>' + BOARD_DEPTS.map(function (b) {
+      return b[0] === team
+        ? '<th scope="col" class="me">' + b[1] + '<span class="tb-me-tag">내 파트</span></th>'
+        : '<th scope="col">' + b[1] + '</th>';
+    }).join('') + '<th scope="col">결재 상태</th><th scope="col">작업 상태 설명</th>';
+    const widths = [152, 100, 132, 112, 112, 196, 164];
+    const cols = '<colgroup>' + widths.map(function (w) { return '<col style="width:' + (w / 968 * 100).toFixed(2) + '%">'; }).join('') + '</colgroup>';
+    const body = items.length
+      ? items.map(function (it) { return boardRowHtml(it, team, today, selectedId); }).join('')
+      : '<tr class="tb-empty"><td><span class="sr-only">비어 있음</span>—</td>' + '<td>—</td>'.repeat(6) + '</tr>';
+    const note = items.length ? '' : '<p class="tb-note">' + esc(!team
+      ? '이 계정에는 작업함에서 맡는 제안서 작업이 없습니다.'
+      : sc === 'team' ? '우리 팀 범위에 보이는 제안서 작업이 없습니다.'
+        : '배정받은 제안서 작업이 없습니다. 제안팀 구성·배정에서 담당으로 넣으면 여기에 나타납니다.') + '</p>';
+    const key = '<p class="tb-key"><span>부서 단계</span>' +
+      ['REQUESTED', 'WORKING', 'SUBMITTED', 'APPROVED'].map(function (s) {
+        return chipHtml({ text: STAGE_CHIP[s][0], cls: STAGE_CHIP[s][1], glyph: STAGE_CHIP[s][2] });
+      }).join('<span aria-hidden="true">›</span>') + '<span>반려되면 작업 중으로 돌아가고, 결재 상태 칸에 반려가 남습니다.</span></p>';
+    return BOARD_SPRITE + '<div class="tb-tools"><div class="tb-seg" role="group" aria-label="보는 범위">' +
+      scopeBtn('mine', '내 업무') + scopeBtn('team', '우리 팀 업무') + '</div></div>' +
+      '<div class="tb-w"><table class="tb"><caption class="sr-only">' +
+      (sc === 'team' ? '우리 팀 제안서 작업' : '내가 배정된 제안서 작업') + ', 제출 마감이 가까운 순서</caption>' +
+      cols + '<thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>' + note + key;
+  };
+
+  designer.renderBoard = function (container, payload, scope, today, selectedId) {
+    container.innerHTML = designer.boardHtml(payload, scope, today, selectedId);
   };
 
   designer.renderHandoff = function (container, payload) {
@@ -443,7 +588,9 @@
   };
 
   // ── 배선 ────────────────────────────────────────────────────────────
-  let tasks = [];
+  let tasks = [];            // boardTasks(board) — 자세히·제출이 읽는 옛 목록 모양
+  let board = null;          // GET /tasks/board 응답 원본(표 그리기용)
+  let scope = 'mine';        // 'mine' | 'team'
   let selectedId = null;
   let handoff = null;
   let files = [];
@@ -469,8 +616,6 @@
   // 소속(역할) → tasks.team. 규칙 본체는 roles.js 한 곳에 있다 — 접미사를 떼는
   // 순서를 여기 복제해 두면 `부장`이 생겼을 때처럼 한쪽만 고쳐져 조용히 갈라진다.
   designer.teamOf = function (role) { return roles.teamOf(role); };
-
-  function myTeam() { return designer.teamOf(profile().team); }
 
   // 작업함은 더 이상 디자이너 전용이 아니다(계획 I) — 화면 문구도 소속을 따라간다.
   // 예전에는 '디자이너 작업함'으로 굳어 있어 영업팀 담당자가 들어와도 그렇게 보였다.
@@ -504,11 +649,14 @@
   function fail(msg, sink) { return function () { (sink || dgMsg)(msg, true); }; }
 
   function loadTasks() {
-    return fetch('/tasks?team=' + encodeURIComponent(myTeam())).then(function (r) {
-      if (!r.ok) throw new Error('tasks ' + r.status);
+    const asked = scope;
+    return fetch(designer.boardUrl(asked)).then(function (r) {
+      if (!r.ok) throw new Error('board ' + r.status);
       return r.json();
     }).then(function (body) {
-      tasks = body;
+      if (asked !== scope) return;   // 그 사이 범위를 바꿨으면 버린다
+      board = body;
+      tasks = designer.boardTasks(body);
       if (selectedId && !tasks.filter(function (t) { return t.task_id === selectedId; }).length) {
         selectedId = null;
       }
@@ -543,11 +691,34 @@
     return tasks.filter(function (t) { return t.task_id === selectedId; })[0] || null;
   }
 
+  // 줄을 눌렀을 때 아래 자세히로 포커스를 옮긴다(제목에 tabindex -1, focus()가 화면도 맞춘다).
+  function focusDetail() {
+    const h = el('dg-title');
+    if (!h || !selected()) return;
+    h.setAttribute('tabindex', '-1');
+    h.focus();
+  }
+
   function paint() {
     const today = new Date();
-    designer.renderList(el('dg-list'), tasks, today, selectedId);
-    el('dg-list').querySelectorAll('.dg-item').forEach(function (node) {
-      node.onclick = function () { selectedId = node.dataset.id; dgMsg('', false); dcResetAll(); loadDetail(); };
+    const act = document.activeElement;
+    const had = act && act.closest && act.closest('#dg-list') ? { scope: act.dataset.scope || null, id: act.dataset.id || null } : null;
+    designer.renderBoard(el('dg-list'), board, scope, today, selectedId);
+    el('dg-list').querySelectorAll('.tb-scope').forEach(function (b) {
+      if (had && had.scope && b.dataset.scope === had.scope) b.focus();
+      b.onclick = function () {
+        if (b.dataset.scope === scope) return;
+        scope = b.dataset.scope;
+        loadTasks().then(loadDetail);
+      };
+    });
+    el('dg-list').querySelectorAll('.tb-row').forEach(function (tr) {
+      const btn = tr.querySelector('.tb-open');
+      if (had && had.id && btn && btn.dataset.id === had.id) btn.focus();
+      tr.onclick = function () {
+        selectedId = tr.dataset.id; dgMsg('', false); dcResetAll();
+        loadDetail().then(focusDetail);
+      };
     });
 
     const task = selected();

@@ -1231,9 +1231,9 @@
   .kn-mode-text { font-size:14px; color:var(--muted); margin-left:6px; font-family:var(--mono); }
 
   #tab-designer.active { overflow:hidden; gap:8px; }
-  #dg-wrap { flex:1 1 auto; min-height:0; display:flex; gap:12px; }
-  #dg-list { width:270px; flex:0 0 auto; overflow:auto; }
-  #dg-pane { flex:1 1 auto; min-width:0; overflow:auto; }
+  #dg-wrap { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; gap:12px; overflow:auto; }   /* 12-11 A안: 위 표, 아래 자세히 */
+  #dg-list { flex:0 0 auto; min-width:0; }
+  #dg-pane { flex:0 0 auto; min-width:0; }
   .dg-bucket { margin-bottom:18px; }
   .dg-bucket h4 { margin:0 0 8px; padding-bottom:5px; font-size:16px; color:var(--fg);
                   border-bottom:1px solid var(--line-strong); display:flex; gap:7px;
@@ -1258,6 +1258,58 @@
   .dg-tag.work { border-color:var(--orange); color:var(--orange); }
   .dg-tag.sent { border-color:var(--blue); color:var(--blue); }
   .dg-tag.ok { border-color:var(--accent-color); color:var(--accent-color); }
+  /* 작업함 목록 표(12-11 A안) — 시안 docs/design/2026-12-11_작업함목록_시안.html. 토큰만, 글자 14px 이상 */
+  .tb-tools { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; margin:0 0 12px; }
+  .tb-seg { display:inline-flex; border:1px solid var(--line-strong); border-radius:var(--r-lg); overflow:hidden; background:var(--panel); }
+  .tb-seg button { border:0; border-radius:0; border-left:1px solid var(--line); }
+  .tb-seg button:first-child { border-left:0; }
+  .tb-seg button[aria-pressed="true"] { box-shadow:inset 0 -4px 0 var(--accent-color); font-weight:700; }
+  .tb-n { margin-left:6px; font:700 14px var(--mono); }
+  .tb-w { border:1px solid var(--line-strong); border-radius:var(--r-lg); overflow-x:auto; background:var(--panel); }
+  .tb { border-collapse:collapse; width:100%; min-width:960px; table-layout:fixed; font-size:14px; }
+  .tb th, .tb td { border-top:1px solid var(--line); padding:7px 8px; text-align:center; vertical-align:middle; }
+  .tb thead th { background:var(--panel2); border-top:0; font-weight:700; line-height:1.35; }
+  .tb tbody th { text-align:left; }
+  .tb td.l { text-align:left; }
+  .tb th.me, .tb td.me { box-shadow:inset 3px 0 0 var(--accent-color); }
+  .tb-me-tag { display:block; font-weight:700; color:var(--accent-color); }
+  .tb-row { cursor:pointer; }
+  .tb-row:hover > th, .tb-row:hover > td { background:var(--panel2); }
+  .tb-row.on > th, .tb-row.on > td { background:color-mix(in srgb, var(--accent-color) 7%, var(--panel)); }
+  .tb-open { min-height:24px; padding:0; border:0; background:none; font:inherit; font-weight:700; color:var(--fg);
+             text-align:left; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+  .tb-open:hover { background:none; }
+  .tb-sub { display:block; font-weight:400; color:var(--muted); }
+  .tb-mono { font-family:var(--mono); white-space:nowrap; }
+  .tb-chip { display:inline-flex; align-items:center; gap:4px; min-height:24px; padding:1px 8px; border:1px solid;
+             border-radius:var(--r); line-height:20px; white-space:nowrap; }
+  .tb-chip.wait { color:var(--gray); border-color:var(--gray); background:color-mix(in srgb, var(--gray) 10%, var(--panel)); }
+  .tb-chip.work { color:var(--orange); border-color:var(--orange); background:color-mix(in srgb, var(--orange) 14%, var(--panel)); }
+  .tb-chip.chk { color:var(--blue); border-color:var(--blue); background:color-mix(in srgb, var(--blue) 12%, var(--panel)); }
+  .tb-chip.ok { color:var(--fg); border-color:var(--fg); background:var(--panel); }
+  .tb-chip.rej { color:var(--red); border-color:var(--red); background:color-mix(in srgb, var(--red) 10%, var(--panel)); font-weight:700; }
+  .tb-g { width:12px; height:12px; fill:none; stroke:currentColor; stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round; flex:0 0 auto; }
+  .tb-none { color:var(--muted); }
+  .tb-due { display:inline-flex; align-items:center; gap:4px; padding:0 6px; border:1px solid var(--red); border-radius:var(--r);
+            color:var(--red); font:700 14px/22px var(--mono); white-space:nowrap; }
+  .tb-dc { display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .tb-ppl { display:flex; flex-wrap:wrap; justify-content:center; gap:4px; }
+  .tb-pn { display:inline-flex; align-items:center; min-height:24px; padding:1px 6px; border:1px solid var(--line);
+           border-radius:var(--r); background:var(--panel2); line-height:20px; white-space:nowrap; }
+  .tb-pn.me { border-color:var(--accent-color); background:color-mix(in srgb, var(--accent-color) 7%, var(--panel)); font-weight:700; }
+  .tb-pn.vac { border-style:dashed; background:var(--panel); color:var(--muted); }
+  .tb-ap { margin:0; display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px 6px; align-items:center; text-align:left; }
+  .tb-ap dt { color:var(--muted); white-space:nowrap; }
+  .tb-ap dd { margin:0; display:flex; flex-wrap:wrap; align-items:center; gap:2px 6px; }
+  .tb-who { color:var(--muted); white-space:nowrap; }
+  .tb-turn { display:block; font-weight:700; }
+  .tb-turn.mine::before { content:""; display:inline-block; width:8px; height:8px; margin-right:6px; border-radius:var(--r-sm);
+                          background:var(--accent-color); vertical-align:1px; }
+  .tb-turn.wait { color:var(--muted); font-weight:400; }
+  .tb-desc { display:block; word-break:keep-all; }
+  .tb-empty td { height:38px; color:var(--muted); }
+  .tb-note { margin:8px 0 0; color:var(--muted); }
+  .tb-key { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin:10px 0 0; color:var(--muted); }
   .dg-pkg-head { margin-bottom:8px; }
   .dg-pptx { font-size:14px; color:var(--muted); }
   .dg-card { border:1px solid var(--line-strong); border-radius:var(--r); background:var(--panel);
@@ -2343,8 +2395,6 @@
     .label { font-size:10px; stroke-width:2px; }
     .label .sub { display:none; }
     #rank-panel { flex:none; max-height:40vh; }
-    #dg-wrap { flex-direction:column; }
-    #dg-list { width:auto; max-height:38vh; }
     .ch-row { max-width:100%; }
   }
   /* 입찰 현황판 시작 — #tab-soon 안 #dash-root > #db-root. 규격: design-reviewer 2026-11-11_1627_a41bdf71 §6-A·B·C. 새 hex 없음(토큰만), 채운 버튼 없음, 11px은 축·창 라벨·배지만 */
@@ -5565,7 +5615,7 @@ review, the verdict, and DESIGN.md
   <div id="dg-wrap">
     <div id="dg-list"></div>
     <div id="dg-pane">
-      <p id="dg-empty" class="wf-empty">왼쪽에서 작업을 고르세요.</p>
+      <p id="dg-empty" class="wf-empty">위 표에서 작업을 고르세요.</p>
       <div id="dg-detail" style="display:none;">
         <h3 id="dg-title"></h3>
         <div id="dg-pkg"></div>

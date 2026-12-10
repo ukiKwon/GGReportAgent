@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 작업함 목록 표(사용자 12-11 A안). 양쪽 방언 공통 — ANSI JOIN, 상관 MAX, CASE+EXISTS, UNION ALL 만(창 함수·FETCH FIRST 없음, 11g 호환).
+     조회는 flushCache(시험이 JdbcTemplate 으로 값을 바꾼다). dto 패키지는 type-aliases-package 밖이라 FQN. -->
+<mapper namespace="com.kbstar.kgi.ggreport.web.mapper.TaskBoardMapper">
+
+  <!-- 내 파트 작업 전부 + IS_MINE(사람 기준) + GOAL_CASE(관심 건 판정 — 우리 팀 범위는 목표 건만, WatchGate 와 같은 fail-closed).
+       중단 건 숨김은 selectListForTeam 과 같은 뜻(BID_PREP.STATE_CD = 'CANCELLED' 제외, 사전준비 행 없는 옛 건은 남김). -->
+  <select id="selectRows" resultType="com.kbstar.kgi.ggreport.web.dto.TaskBoardFacts$Row" flushCache="true">
+    <bind name="retiredTeam" value="@com.kbstar.kgi.ggreport.web.support.Teams@RETIRED_TASK_TEAM"/>
+    SELECT T.TASK_ID, T.TEAM, T.STATUS, T.BID_CASE_ID, T.SEQ_NO,
+           B.INSTITUTION_ID, I.NAME_KO AS INSTITUTION_NAME, I.STAGE,
+           COALESCE(B.CONFIRMED_DATE, B.EXPECTED_DATE) AS BID_DATE, B.SCHEDULE_CONFIDENCE,
+           CASE WHEN W.BID_CASE_ID IS NULL OR W.ORIGIN_CD = 'GOAL' THEN 1 ELSE 0 END AS GOAL_CASE,
+           CASE WHEN (T.ASSIGNEE IN <foreach collection="myKeys" item="k" open="(" separator="," close=")">#{k}</foreach>
+           <choose>
+             <when test="salesMember">
+               OR EXISTS (SELECT 1 FROM BID_ASSIGNMENT A WHERE A.BID_CASE_ID = T.BID_CASE_ID AND A.EMP_NO = #{empNo} AND A.ACTIVE_YN = 1)
+             </when>
+             <otherwise>
+               OR EXISTS (SELECT 1 FROM BID_IT_ASSIGNMENT A WHERE A.BID_CASE_ID = T.BID_CASE_ID AND A.EMP_NO = #{empNo}
+                             AND A.ACTIVE_YN = 1 AND A.KIND_CD = #{kindCd})
+             </otherwise>
+           </choose>
+           ) THEN 1 ELSE 0 END AS IS_MINE
+      FROM TASKS T
+      JOIN BID_CASES B ON B.BID_CASE_ID = T.BID_CASE_ID
+      JOIN INSTITUTIONS I ON I.INSTITUTION_ID = B.INSTITUTION_ID
+      LEFT JOIN BID_PREP W ON W.BID_CASE_ID = T.BID_CASE_ID
+     WHERE T.TEAM = #{team}
+       AND T.TEAM &lt;&gt; #{retiredTeam}
+       AND (W.STATE_CD IS NULL OR W.STATE_CD &lt;&gt; 'CANCELLED')
+     ORDER BY T.SEQ_NO
+  </select>
+
+  <select id="selectDeptTasks" resultType="com.kbstar.kgi.ggreport.web.dto.TaskBoardFacts$DeptTask" flushCache="true">
+    SELECT TASK_ID, BID_CASE_ID, TEAM, STATUS, ASSIGNEE, APPROVER, FINAL_APPROVER,
+           LAST_DECISION_CD, LAST_DECIDED_BY, LAST_DECIDED_AT
+      FROM TASKS
+     WHERE BID_CASE_ID IN <foreach collection="bids" item="b" open="(" separator="," close=")">#{b}</foreach>
+       AND TEAM IN <foreach collection="teams" item="t" open="(" separator="," close=")">#{t}</foreach>
+  </select>
+
+  <!-- 제안팀(활성) — 영업 BID_ASSIGNMENT 는 KIND 'SALES' 로, 전산·디자이너는 BID_IT_ASSIGNMENT.KIND_CD(IT/DS). 정렬은 자바에서. -->
+  <select id="selectMembers" resultType="com.kbstar.kgi.ggreport.web.dto.TaskBoardFacts$Member" flushCache="true">
+    SELECT a.BID_CASE_ID, 'SALES' AS KIND_CD, a.EMP_NO, a.ASSIGNED_AT
+      FROM BID_ASSIGNMENT a
+     WHERE a.ACTIVE_YN = 1
+       AND a.BID_CASE_ID IN <foreach collection="bids" item="b" open="(" separator="," close=")">#{b}</foreach>
+    UNION ALL
+    SELECT i.BID_CASE_ID, i.KIND_CD, i.EMP_NO, i.ASSIGNED_AT
+      FROM BID_IT_ASSIGNMENT i
+     WHERE i.ACTIVE_YN = 1
+       AND i.BID_CASE_ID IN <foreach collection="bids" item="b" open="(" separator="," close=")">#{b}</foreach>
+  </select>
+
+  <select id="selectLatestRounds" resultType="com.kbstar.kgi.ggreport.web.dto.TaskBoardFacts$Round" flushCache="true">
+    SELECT R.TASK_ID, R.BID_CASE_ID, R.ROUND_NO, R.OPENED_AT, R.CLOSED_AT, R.CLOSE_CD, R.CLOSED_BY
+      FROM DESIGN_ROUND R
+     WHERE R.BID_CASE_ID IN <foreach collection="bids" item="b" open="(" separator="," close=")">#{b}</foreach>
+       AND R.ROUND_NO = (SELECT MAX(X.ROUND_NO) FROM DESIGN_ROUND X WHERE X.TASK_ID = R.TASK_ID)
+  </select>
+
+  <!-- 열린 회차의 팀장 수신자(REASON_CD='LEAD') — '확인 중' 결재자 이름 후보. 역할 거르기는 자바에서. -->
+  <select id="selectOpenRoundLeads" resultType="com.kbstar.kgi.ggreport.web.dto.TaskBoardFacts$Recip" flushCache="true">
+    SELECT C.TASK_ID, C.EMP_NO
+      FROM DESIGN_ROUND_RECIP C
+      JOIN DESIGN_ROUND R ON R.TASK_ID = C.TASK_ID AND R.ROUND_NO = C.ROUND_NO
+     WHERE R.BID_CASE_ID IN <foreach collection="bids" item="b" open="(" separator="," close=")">#{b}</foreach>
+       AND R.CLOSED_AT IS NULL
+       AND C.REASON_CD = 'LEAD'
+  </select>
+
+  <!-- 최종 제출(PREP_LEAD_CHECK) — 건마다 마지막 이벤트 1줄 + 그 요청이 진행 중이면 처리 전 단계의 결재자. 사유(REASON)는 읽지 않는다. -->
+  <select id="selectFinalSubmit" resultType="com.kbstar.kgi.ggreport.web.dto.TaskBoardFacts$FinalFact" flushCache="true">
+    SELECT L.BID_CASE_ID, L.EVENT_CD, L.ACTOR_EMP_NO, L.LOGGED_AT,
+           R.STATUS AS REQ_STATUS, S.STEP_NO, S.APPROVER_EMP_NO AS PENDING_APPROVER
+      FROM BID_PREP_LOG L
+      LEFT JOIN APPROVAL_REQUEST R ON R.REQ_ID = L.REQ_ID
+      LEFT JOIN APPROVAL_STEP S ON S.REQ_ID = R.REQ_ID AND S.STATUS = 'PENDING'
+     WHERE L.BID_CASE_ID IN <foreach collection="bids" item="b" open="(" separator="," close=")">#{b}</foreach>
+       AND L.EVENT_CD IN <foreach collection="events" item="e" open="(" separator="," close=")">#{e}</foreach>
+       AND L.LOG_ID = (SELECT MAX(X.LOG_ID) FROM BID_PREP_LOG X
+                        WHERE X.BID_CASE_ID = L.BID_CASE_ID
+                          AND X.EVENT_CD IN <foreach collection="events" item="e" open="(" separator="," close=")">#{e}</foreach>)
+  </select>
+</mapper>
