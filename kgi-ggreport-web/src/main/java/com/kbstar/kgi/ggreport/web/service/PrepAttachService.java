@@ -7,6 +7,7 @@ import com.kbstar.kgi.ggreport.web.domain.BidPrepTask;
 import com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.dto.PrepIn;
+import com.kbstar.kgi.ggreport.web.mapper.PrepBoardMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
 import com.kbstar.kgi.ggreport.web.mapper.SysUserMapper;
 import com.kbstar.kgi.ggreport.web.support.Times;
@@ -89,10 +90,15 @@ public class PrepAttachService {
     static final String KIND_RATE_DOC = "RATE_DOC";
     /** 제안서 작성 구간 4단계 재편(12-07) — 3단계 '제안서 품의 자료'. 공고(NOTICE·T4)와 별개 종류라 공고 추출·평가표에 읽히지 않는다. 업로드 권한·상태는 다른 종류와 같고, 끝난 건은 409 CASE_CLOSED. (2단계는 자동 연계라 올리는 종류 없음) */
     static final String KIND_PROP_APPR = "PROP_APPR";
+    /**
+     * 제안서 작성 4단계 제안발표(PT)(12-11) — PT_DOC '발표용 제안서'·PT_SCRIPT '발표 스크립트'. 둘 다 선택 자료(완료 조건 아님), 여러 파일(교체 없음 — 올리기·삭제만).
+     * 확장자는 pptx·pdf·docx 만(PrepAttachInspector.PT_EXTS). 올리기는 활성 담당 영업만(다른 종류와 같음). 끝난 건 409 CASE_CLOSED, 현황표 PT 대상 아님 409 STAGE_NON_TARGET.
+     */
+    static final String KIND_PT_DOC = "PT_DOC", KIND_PT_SCRIPT = "PT_SCRIPT";
     private static final java.util.Set<String> UPLOAD_KINDS = java.util.Collections.unmodifiableSet(new java.util.HashSet<>(
             java.util.Arrays.asList(TASK_T3, TASK_T4, KIND_NOTICE, KIND_BOARD_ADD, KIND_BOARD_RES,
                     KIND_FIN_DOC, KIND_FIN_RES, KIND_BIZ_DOC, KIND_BIZ_RES, KIND_RATE_PRE, KIND_RATE_DOC,
-                    KIND_PROP_APPR)));
+                    KIND_PROP_APPR, KIND_PT_DOC, KIND_PT_SCRIPT)));
     private static final Pattern STORE_KEY = Pattern.compile("[0-9a-f]{32}");
 
     private final PrepMapper mapper;
@@ -100,10 +106,12 @@ public class PrepAttachService {
     private final SysUserMapper users;
     private final AppProperties props;
     private final PrepMeetingDates meetings;   // NEXT 143 단계 4 — 단계 '대상 아님' 읽기(업로드 막기)
+    private final PrepBoardMapper board;       // 12-11 PT 대상 아님(현황표 PT 칸) 읽기
 
     public PrepAttachService(PrepMapper mapper, BidAssignmentService assignments, SysUserMapper users,
-                             AppProperties props, PrepMeetingDates meetings) {
+                             AppProperties props, PrepMeetingDates meetings, PrepBoardMapper board) {
         this.meetings = meetings;
+        this.board = board;
         this.mapper = mapper;
         this.assignments = assignments;
         this.users = users;
@@ -152,7 +160,7 @@ public class PrepAttachService {
         }
         String name = cleanName(file.getOriginalFilename());
         String ext = PrepAttachInspector.extOf(name);
-        PrepAttachInspector.requireAllowedExt(ext);
+        PrepAttachInspector.requireAllowedExt(ext, task);   // task 는 UPLOAD_KINDS 통과 뒤 — PT 종류만 pptx 를 받는다
         byte[] data;
         try {
             data = file.getBytes();
@@ -165,7 +173,7 @@ public class PrepAttachService {
         PrepAttachInspector.checkMagic(ext, data);
         requireRoom(bidCaseId, data.length);
         PrepAttachInspector.rejectBlockedText(name);
-        PrepAttachInspector.Result scan = PrepAttachInspector.inspect(ext, data);   // 느린 검사 — 건 잠금 밖에서
+        PrepAttachInspector.Result scan = PrepAttachInspector.inspect(ext, data, isPtKind(task));   // 느린 검사 — 건 잠금 밖에서
         String sha = sha256(data);
 
         String state = mapper.selectStateForUpdate(bidCaseId);   // 이 뒤부터 같은 건의 올리기·무효·지정이 줄을 선다
@@ -180,6 +188,12 @@ public class PrepAttachService {
             requireRateCaseOpen(bidCaseId, "끝난 건에는 금리 승인 문서를 올릴 수 없습니다.");
         } else if (KIND_PROP_APPR.equals(task)) {   // 12-07 — 끝난 건에 제안서 서류를 올려 2·3단계 판정이 바뀌지 않게
             requireRateCaseOpen(bidCaseId, "끝난 건에는 제안서 서류를 올릴 수 없습니다.");
+        } else if (isPtKind(task)) {   // 12-11 — 끝난 건·대상 아님(현황표 PT)이면 발표 자료를 올리지 못한다(행사 일정 저장과 같은 판정)
+            requireRateCaseOpen(bidCaseId, "끝난 건에는 발표 자료를 올릴 수 없습니다.");
+            PrepBoardCheck pt = board.selectCurrentOne(bidCaseId, EventSchedules.PT);
+            if (pt != null && EventSchedules.nonTargetMark(EventSchedules.PT, pt.getMarkCd())) {
+                throw coded(409, "STAGE_NON_TARGET", "대상 아님으로 정한 단계에는 자료를 올릴 수 없습니다.");
+            }
         }
         String stageStep = stageStepOf(task);   // 건 잠금 뒤 — 해당 단계의 '명시' 개정이 NON_TARGET 이면 막는다(추정 NA 는 막지 않음, 개정 없으면 기존 동작)
         if (stageStep != null && meetings.isNonTarget(bidCaseId, stageStep, true)) {
@@ -452,6 +466,9 @@ public class PrepAttachService {
         if (KIND_PROP_APPR.equals(a.getTaskCd())) {
             requireRateCaseOpen(bidCaseId, "끝난 건의 제안서 서류는 삭제할 수 없습니다.");
         }
+        if (isPtKind(a.getTaskCd())) {
+            requireRateCaseOpen(bidCaseId, "끝난 건의 발표 자료는 삭제할 수 없습니다.");
+        }
         if (mapper.countRefUse(bidCaseId, id) > 0) {
             throw coded(409, "ATTACH_IN_USE", "확정본으로 지정된 첨부는 삭제할 수 없습니다. 먼저 확정본 지정을 해제하세요.");
         }
@@ -477,6 +494,11 @@ public class PrepAttachService {
         Map<String, String> fm = new HashMap<String, String>();
         for (PrepBoardCheck k : mapper.selectStageMarksOfForUpdate(bidCaseId)) { fm.put(k.getColCd(), k.getMarkCd()); }
         if (PrepStage5.isFinal(fm)) { throw coded(409, "CASE_CLOSED", message); }
+    }
+
+    /** 제안발표(PT) 자료 종류인가(PT_DOC·PT_SCRIPT). null 이면 false. */
+    static boolean isPtKind(String task) {
+        return KIND_PT_DOC.equals(task) || KIND_PT_SCRIPT.equals(task);
     }
 
     /** 단계 자료 종류 → 단계 코드(그 밖은 null). */

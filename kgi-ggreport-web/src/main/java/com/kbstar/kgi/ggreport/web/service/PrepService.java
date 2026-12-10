@@ -357,12 +357,26 @@ public class PrepService {
         }
         out.put("presentation", pres);
         out.put("presentation_state", presState);   // "ok"|"unknown"(행사 표 읽기 실패) — 허가 열람은 null
+        // 12-11 — 일시·장소 입력 칸을 그릴지(서버 판정: 담당 영업·그 팀 영업팀장·그 부서 영업부장). 파일 단추는 viewer.can_upload(활성 담당 기준)를 따로 본다.
+        out.put("can_edit_presentation", !s.grant && presentationEditable(me, p));
+        // 12-11 발표 자료 개수(선택 자료 — 완료 조건 아님). 허가 열람은 2구간 값이라 null.
+        out.put("pt_doc_count", s.grant ? null : Integer.valueOf(mapper.countValidAttachByTask(bidCaseId, "PT_DOC")));
+        out.put("pt_script_count", s.grant ? null : Integer.valueOf(mapper.countValidAttachByTask(bidCaseId, "PT_SCRIPT")));
         if (s.grant) {   // 150 4단계 — 허가로 연 상세: 읽기 전용(viewer.* 는 활성 영업 담당 기준이라 모두 false), 사번 가림
             out.put("open_request", null);   // 지명자 사번·직위·신청 의견 — 1구간 열람 범위 밖(볼 수 없는 사람에게 null 을 주는 기존 모양과 같다)
             scrubEmpNos(out);
             out.put("view_basis", VIEW_GRANT_PREP);
         }
         return out;
+    }
+
+    /** 일시·장소 저장 권한 판정(EventScheduleService.save 와 같은 canEdit). 끝난 건·대상 아님은 저장 시 409 로 알린다. */
+    private boolean presentationEditable(SysUser me, BidPrep p) {
+        if (!WatchGate.isGoal(p) || !PrepBoardService.CHECK_STATES.contains(p.getStateCd())) { return false; }
+        OrgScope.Reach reach = assignments.reach(me);
+        Set<String> active = new HashSet<>();
+        for (BidAssigneeView a : assignMapper.selectActiveAssignees(p.getBidCaseId())) { active.add(a.getEmpNo()); }
+        return EventSchedules.canEdit(me, reach, assignments.inReach(p, reach, null), active);
     }
 
     /**

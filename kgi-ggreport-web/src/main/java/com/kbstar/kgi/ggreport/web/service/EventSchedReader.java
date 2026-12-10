@@ -64,6 +64,8 @@ public class EventSchedReader {
         m.put("date", d == null ? null : EventSchedules.ymd(d.getPlanDate()));
         m.put("start_time", s == null ? null : s.getStartTime());
         m.put("place", s == null ? null : s.getPlace());
+        m.put("base_rev", s == null ? 0 : s.getRevNo());          // 12-11 PUT /prep/presentation base_rev (개정 번호만 — 저장자 이름·시각은 싣지 않는다)
+        m.put("plan_base_rev", d == null ? 0 : d.getRevNo());     // PUT plan_base_rev
         return m;
     }
 }

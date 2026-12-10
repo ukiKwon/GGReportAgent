@@ -223,7 +223,7 @@ public class ProposalAssignService {
         List<String> have = items.selectActiveEmpsAll(bid);
         List<Map<String, Object>> pending = new ArrayList<Map<String, Object>>();
         Set<String> pendingSubjects = new TreeSet<String>();
-        Set<String> filledKinds = new TreeSet<String>();   // 12-08 — 담당이 있거나 처음 배정이 결재 중인 부서(개설 팀은 빈 자리만)
+        Set<String> filledKinds = new TreeSet<String>();   // 담당이 있거나 배정이 결재 중인 부서 — vacant_kinds(안내용)만 계산한다. 12-11 사용자: 같은 부서 여러 명 허용 → 후보는 거르지 않는다
         for (String e : have) {
             String k = items.selectActiveKind(bid, e);
             if (k != null) {
@@ -258,13 +258,15 @@ public class ProposalAssignService {
                 }
             });
             for (SysUser u : all) {
-                if (ProposalAccess.proposalMember(u, on) && !have.contains(u.getEmpNo()) && !pendingSubjects.contains(u.getEmpNo())
-                        && !filledKinds.contains(ProposalAccess.kindOfRole(u))) {
+                if (ProposalAccess.proposalMember(u, on) && !have.contains(u.getEmpNo()) && !pendingSubjects.contains(u.getEmpNo())) {
                     SysUser lead = access.targetLead(u);
                     Map<String, Object> m = new LinkedHashMap<String, Object>();
                     m.put("emp_no", u.getEmpNo());
                     m.put("name", u.getName());
                     m.put("kind_cd", ProposalAccess.kindOfRole(u));
+                    m.put("org_label", u.getOrgLabel());          // 12-11 — 화면 검색·표기용(부서 + 팀). 소속 미지정이면 null
+                    m.put("dept_cd", u.getOrgDeptCd());           // ORG_UNIT 부서 코드(TEAM 이면 상위 부서). kind_cd(IT/DS)와 다른 값 체계
+                    m.put("dept_name", deptNameOf(u));
                     m.put("approver_name", lead == null ? null : lead.getName());
                     m.put("approver_resolved", lead != null);
                     cand.add(m);
@@ -278,11 +280,19 @@ public class ProposalAssignService {
                 vacant.add(k);
             }
         }
-        out.put("vacant_kinds", vacant);   // 개설 팀이 처음 배정할 수 있는 부서(IT·DS)
+        out.put("vacant_kinds", vacant);   // 담당도 결재 중 요청도 없는 부서(IT·DS) — 안내용. 12-11 부터 배정 가능 여부와 무관(키는 계약 유지)
         out.put("can_request", opening && open);
         out.put("approval_skip_available", settings.isApprovalSkip());
         out.put("max_assignees", MAX_ASSIGNEES);
         return out;
+    }
+
+    /** 후보 표기용 부서 이름 — TEAM 이면 상위 부서 이름, DEPT 이면 자기 이름, 그 밖·미지정·폐기 부서는 null(dept_cd 와 같이 비는 경우를 맞춘다). */
+    private static String deptNameOf(SysUser u) {
+        if (u.getOrgDeptCd() == null) {
+            return null;
+        }
+        return "TEAM".equals(u.getOrgLevel()) ? u.getOrgParentName() : "DEPT".equals(u.getOrgLevel()) ? u.getOrgUnitName() : null;
     }
 
     /** release() 의 권한 판정과 같은 규칙(DB 쓰기 없음) — 개설 팀이면 true, 아니면 대상의 현재 팀장 본인일 때 true. */
@@ -299,8 +309,8 @@ public class ProposalAssignService {
 
     /**
      * 배정 요청 검증 — 잠금(lockCase) 뒤에 부른다. 순서: 건 없음·관심 건(내부자 409 / 그 밖 404)·비개설 팀 404 → 상태 409 STATE_CHANGED → 조직 깨짐 409 →
-     * 입력 400(형식·NOT_PROPOSAL_MEMBER) → 이미 배정 409 ASSIGNED_ALREADY → 부서 담당 있음 409 DEPT_FILLED → 같은 부서 처음 배정 결재 중 409 DEPT_INITIAL_PENDING →
-     * 상한 400 → 진행 중 요청 409 PROPOSAL_REQ_PENDING →
+     * 입력 400(형식·NOT_PROPOSAL_MEMBER) → 이미 배정 409 ASSIGNED_ALREADY → 상한 400(활성 + 다른 사람의 결재 중 배정 요청) → 진행 중 요청 409 PROPOSAL_REQ_PENDING →
+     * (12-11 사용자 — 같은 부서에 몇 명이든 막지 않는다. 12-08 DEPT_FILLED·DEPT_INITIAL_PENDING 폐지)
      * 결재자 400 APPROVER_NOT_RESOLVED → 직접 반영(LEAD_SELF)에 skip 이면 400 APPROVAL_SKIP_NOT_NEEDED → 사유 400·422.
      */
     @Transactional
@@ -327,10 +337,14 @@ public class ProposalAssignService {
             throw coded(409, "ASSIGNED_ALREADY", "이미 이 건에 배정된 제안서 담당자입니다.");
         }
         String kind = ProposalAccess.KIND_DS.equals(ProposalAccess.kindOfRole(target)) ? ProposalAccess.KIND_DS : ProposalAccess.KIND_IT;
-        requireNoMembers(bid, have, kind);                 // 사용자 12-08 — 개설 팀은 빈 자리만 채운다(409 DEPT_FILLED)
-        requireNoOtherInitialPending(bid, kind, emp);      // 같은 부서의 다른 사람 처음 배정이 결재 중이면 409 DEPT_INITIAL_PENDING
-        if (have.size() >= MAX_ASSIGNEES) {
-            throw coded(400, "TOO_MANY_PROPOSAL_ASSIGNEES", "제안서 담당자는 한 건에 " + MAX_ASSIGNEES + "명까지 지정할 수 있습니다.");
+        int pendingOthers = 0;   // 12-11 — 부서 제한이 풀려 결재 중 요청이 여럿 쌓일 수 있다. 승인 때 상한에 걸리지 않게 요청 때 함께 센다(같은 사람은 아래 열린 키가 답한다)
+        for (ProposalReq pr : reqs.selectPendingAssigns(bid)) {
+            if (!emp.equals(pr.getSubjectEmpNo())) {
+                pendingOthers++;
+            }
+        }
+        if (have.size() + pendingOthers >= MAX_ASSIGNEES) {
+            throw coded(400, "TOO_MANY_PROPOSAL_ASSIGNEES", "제안서 담당자는 한 건에 " + MAX_ASSIGNEES + "명까지 지정할 수 있습니다(결재 중인 요청 포함).");
         }
         String openKey = bid + "|A|" + emp;
         if (reqs.countOpenKey(openKey) > 0) {
@@ -524,8 +538,7 @@ public class ProposalAssignService {
         if (have.contains(subject.getEmpNo())) {
             throw coded(409, "ASSIGNED_ALREADY", "이미 이 건에 배정된 제안서 담당자입니다.");
         }
-        requireNoMembers(bid, have, kind);   // 12-08 — 요청 뒤 그 부서에 담당이 생겼으면 승인째 되돌린다(반려하면 된다)
-        if (have.size() >= MAX_ASSIGNEES) {
+        if (have.size() >= MAX_ASSIGNEES) {   // 12-11 — 부서 막기(DEPT_FILLED) 폐지. 같은 사람·상한만 다시 본다(건 잠금 아래)
             throw coded(400, "TOO_MANY_PROPOSAL_ASSIGNEES", "제안서 담당자는 한 건에 " + MAX_ASSIGNEES + "명까지 지정할 수 있습니다.");
         }
         activate(bid, subject.getEmpNo(), kind, requester.getEmpNo(), now, r.getReqId());
@@ -865,26 +878,6 @@ public class ProposalAssignService {
             }
         }
         return out;
-    }
-
-    /**
-     * 사용자 12-08 — 개설 팀(담당 영업·그 팀 영업팀장)의 배정 요청은 그 부서(전산·디자이너) 담당이 0명일 때만(빈 자리 채우기).
-     * 이미 있으면 409 DEPT_FILLED — 더하거나 바꾸는 것은 제안팀 담당 변경(같은 부서 담당·팀장 → 그 부서 팀장 결재). 요청(planAssign)·승인(applyConsent) 같은 함수.
-     */
-    private void requireNoMembers(String bid, List<String> have, String kind) {
-        if (!membersOfKind(bid, have, kind).isEmpty()) {
-            throw coded(409, "DEPT_FILLED", "이 부서에는 이미 제안서 담당이 있습니다. 더하거나 바꾸려면 [제안팀 구성·배정]에서 그 부서 담당이나 팀장이 담당 변경을 요청합니다.");
-        }
-    }
-
-    /** 같은 부서의 다른 사람 처음 배정 요청이 결재 중이면 409 DEPT_INITIAL_PENDING(같은 사람은 열린 키 검사가 PROPOSAL_REQ_PENDING 으로 답한다). */
-    private void requireNoOtherInitialPending(String bid, String kind, String emp) {
-        String rk = ProposalAccess.KIND_DS.equals(kind) ? RK_DS : RK_IT;
-        for (ProposalReq pr : reqs.selectPendingAssigns(bid)) {
-            if (rk.equals(pr.getKindCd()) && !emp.equals(pr.getSubjectEmpNo())) {
-                throw coded(409, "DEPT_INITIAL_PENDING", "이 부서의 처음 배정 요청이 이미 결재 중입니다. 결재가 끝난 뒤 다시 확인해 주세요.");
-            }
-        }
     }
 
     /** 사번 목록 정규화 — 형식 400, 중복 제거, 10명 상한 400. */

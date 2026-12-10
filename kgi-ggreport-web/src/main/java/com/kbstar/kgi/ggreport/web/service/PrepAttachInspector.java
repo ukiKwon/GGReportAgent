@@ -54,6 +54,15 @@ final class PrepAttachInspector {
     static final Set<String> EXTS = Collections.unmodifiableSet(new HashSet<String>(
             Arrays.asList("xlsx", "docx", "pdf", "hwpx")));
 
+    /**
+     * 12-11 제안발표(PT) 자료(PT_DOC·PT_SCRIPT)만 받는 확장자 — pptx 는 여기서만 열린다(EXTS 에는 없다).
+     * ppt(구형)·pptm·ppsx 는 어디서도 받지 않는다.
+     */
+    static final Set<String> PT_EXTS = Collections.unmodifiableSet(new HashSet<String>(
+            Arrays.asList("pptx", "pdf", "docx")));
+
+    private static final String PPTX_MAIN_CT = "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml";
+
     /** 이 종류가 나오면 저장하지 않는다. 그 밖(이메일·휴대폰)은 경고 후 저장. */
     private static final Set<String> BLOCK_KINDS = Collections.unmodifiableSet(new HashSet<String>(
             Arrays.asList("주민등록번호", "외국인등록번호", "카드번호")));
@@ -111,6 +120,20 @@ final class PrepAttachInspector {
 
     /** 허용 확장자가 아니면 400 UNSUPPORTED_FORMAT. HWP 는 안내 문구를 따로 준다. */
     static void requireAllowedExt(String ext) {
+        requireAllowedExt(ext, null);
+    }
+
+    /** task 가 PT 종류(PT_DOC·PT_SCRIPT)면 PT_EXTS, 아니면 기존 EXTS — 기존 종류의 응답은 바뀌지 않는다. */
+    static void requireAllowedExt(String ext, String task) {
+        if (PrepAttachService.isPtKind(task)) {
+            if (PT_EXTS.contains(ext)) {
+                return;
+            }
+            if ("ppt".equals(ext) || "pptm".equals(ext) || "ppsx".equals(ext)) {
+                throw coded(400, "UNSUPPORTED_FORMAT", "구형·매크로·슬라이드쇼 형식은 올릴 수 없습니다. PPTX·PDF·DOCX로 저장해 올려 주세요.");
+            }
+            throw coded(400, "UNSUPPORTED_FORMAT", "올릴 수 없는 형식입니다. 가능한 형식: pptx, pdf, docx.");
+        }
         if (EXTS.contains(ext)) {
             return;
         }
@@ -150,13 +173,19 @@ final class PrepAttachInspector {
 
     /** 매직 바이트를 통과한 파일을 연다. 거부 사유는 ApiException(400/422). */
     static Result inspect(String ext, byte[] data) {
+        return inspect(ext, data, false);
+    }
+
+    /** pt = 제안발표(PT) 종류 — docx·pptx 에 포함 개체(OLE)·외부 연결 거부를 더한다(기존 종류에는 적용하지 않는다). */
+    static Result inspect(String ext, byte[] data, boolean pt) {
         if ("pdf".equals(ext)) {
             return inspectPdf(data);
         }
-        return inspectZip(ext, data);
+        return inspectZip(ext, data, pt);
     }
 
-    private static Result inspectZip(String ext, byte[] data) {
+    private static Result inspectZip(String ext, byte[] data, boolean pt) {
+        final boolean strict = pt || "pptx".equals(ext);
         ZipGuard.Result z;
         try {
             z = ZipGuard.check(data, ENTRY_MAX, TOTAL_MAX, MAX_CELLS, MAX_ROWS, Integer.MAX_VALUE, MAX_ELEMENTS,
@@ -178,15 +207,130 @@ final class PrepAttachInspector {
             shape = z.names.contains("xl/workbook.xml");
         } else if ("docx".equals(ext)) {
             shape = z.names.contains("word/document.xml");
+        } else if ("pptx".equals(ext)) {
+            shape = z.names.contains("ppt/presentation.xml");
         } else {   // hwpx
             shape = z.names.contains("mimetype") || z.names.contains("contents/content.hpf");
         }
         if (!shape) {
             throw coded(400, "FORMAT_MISMATCH", "파일 내용이 확장자와 맞지 않습니다.");
         }
+        boolean embedded = false;
+        if ("pptx".equals(ext) && !isPptxMain(z.contentTypes)) {   // ppsx·potx 를 이름만 바꾼 파일 거부(security 하-2 — 주 부품 Override 정확 비교)
+            throw coded(400, "FORMAT_MISMATCH", "파일 내용이 확장자와 맞지 않습니다.");
+        }
+        if (strict) {
+            // security 중-1 — 포함 개체(OLE): 콘텐츠 형식에 oleObject 가 있거나, embeddings 폴더에 내부 문서(xlsx·docx·pptx)가 아닌 것이 있으면 거부
+            String ct = z.contentTypes == null ? "" : new String(z.contentTypes, StandardCharsets.UTF_8).toLowerCase(Locale.ROOT);
+            if (ct.contains("oleobject")) {
+                throw coded(400, "ACTIVE_CONTENT", "포함된 개체(OLE)가 있는 파일은 올릴 수 없습니다.");
+            }
+            for (String n : z.names) {   // names 는 소문자·'/' 구분(ZipGuard 정규화)
+                if (n.contains("/embeddings/")) {
+                    if (!(n.endsWith(".xlsx") || n.endsWith(".docx") || n.endsWith(".pptx"))) {
+                        throw coded(400, "ACTIVE_CONTENT", "포함된 개체(OLE)가 있는 파일은 올릴 수 없습니다.");
+                    }
+                    embedded = true;   // 차트용 엑셀 등 — 안쪽은 검사하지 않으므로 아래에서 '검사 못 함'으로 남긴다
+                }
+            }
+            rejectExternalLinks(data);   // security 중-2
+        }
         StringBuilder text = zipText(data);
         boolean truncated = text.length() > TEXT_CAP;
-        return classify(text.toString(), truncated);
+        Result r = classify(text.toString(), truncated);
+        return embedded ? new Result(false, r.warnings) : r;
+    }
+
+    /** [Content_Types].xml 의 PartName="/ppt/presentation.xml" Override 가 슬라이드쇼·서식(ppsx·potx)이 아닌 일반 프레젠테이션인가(정확히 비교). */
+    private static boolean isPptxMain(byte[] contentTypes) {
+        if (contentTypes == null) {
+            return false;
+        }
+        XMLStreamReader r = null;
+        try {
+            r = secureFactory().createXMLStreamReader(new ByteArrayInputStream(contentTypes));
+            while (r.hasNext()) {
+                if (r.next() == XMLStreamConstants.START_ELEMENT && "Override".equals(r.getLocalName())) {
+                    String part = r.getAttributeValue(null, "PartName");
+                    if (part != null && "/ppt/presentation.xml".equalsIgnoreCase(part.trim())) {
+                        return PPTX_MAIN_CT.equals(r.getAttributeValue(null, "ContentType"));
+                    }
+                }
+            }
+        } catch (XMLStreamException | RuntimeException ex) {
+            return false;
+        } finally {
+            closeQuietly(r);
+        }
+        return false;
+    }
+
+    /**
+     * .rels 항목을 읽어 TargetMode="External" 이면서 Type 이 hyperlink 가 아닌 관계(연결된 그림·OLE·원격 서식 등)가 있으면 400 ACTIVE_CONTENT.
+     * 하이퍼링크는 허용한다. ZipGuard 가 이미 .rels 를 엄격 XML 로 확인했으므로 파싱 실패는 건너뛴다.
+     */
+    private static void rejectExternalLinks(byte[] data) {
+        XMLInputFactory f = secureFactory();
+        byte[] buf = new byte[8192];
+        try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(data))) {
+            ZipEntry e;
+            while ((e = in.getNextEntry()) != null) {
+                String n = e.getName().replace('\\', '/').toLowerCase(Locale.ROOT);
+                if (!n.endsWith(".rels")) {
+                    continue;
+                }
+                ByteArrayOutputStream xml = new ByteArrayOutputStream();
+                int rd;
+                while ((rd = in.read(buf)) > 0) {
+                    xml.write(buf, 0, rd);
+                }
+                if (hasExternalNonLink(f, xml.toByteArray())) {
+                    throw coded(400, "ACTIVE_CONTENT", "외부 연결이 들어 있는 파일은 올릴 수 없습니다. 그림·개체를 파일 안에 넣어 저장해 올려 주세요.");
+                }
+            }
+        } catch (IOException | IllegalArgumentException ex) {
+            // 깨진 zip 은 ZipGuard 가 이미 거른다
+        }
+    }
+
+    private static boolean hasExternalNonLink(XMLInputFactory f, byte[] xml) {
+        XMLStreamReader r = null;
+        try {
+            r = f.createXMLStreamReader(new ByteArrayInputStream(xml));
+            while (r.hasNext()) {
+                if (r.next() == XMLStreamConstants.START_ELEMENT && "Relationship".equals(r.getLocalName())) {
+                    String mode = r.getAttributeValue(null, "TargetMode");
+                    if (mode != null && "External".equalsIgnoreCase(mode.trim())) {
+                        String type = r.getAttributeValue(null, "Type");
+                        if (type == null || !type.trim().toLowerCase(Locale.ROOT).endsWith("/hyperlink")) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        } catch (XMLStreamException | RuntimeException ex) {
+            // 이 부분만 건너뛴다
+        } finally {
+            closeQuietly(r);
+        }
+        return false;
+    }
+
+    private static XMLInputFactory secureFactory() {
+        XMLInputFactory f = XMLInputFactory.newInstance();
+        f.setProperty(XMLInputFactory.SUPPORT_DTD, false);
+        f.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
+        return f;
+    }
+
+    private static void closeQuietly(XMLStreamReader r) {
+        if (r != null) {
+            try {
+                r.close();
+            } catch (XMLStreamException ignore) {
+                // 닫기 실패는 판정에 영향 없음
+            }
+        }
     }
 
     private static Result inspectPdf(byte[] data) {

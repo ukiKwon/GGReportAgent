@@ -171,12 +171,9 @@ test('배정 상자 3상태: 후보 고르기·대기·배정됨 + 상한 10·�
   assert.ok(h.indexOf('결재 대기 중') > 0 && h.indexOf('data-act="pa-asg-cancel" data-req="R5"') > 0, '대기');
   assert.ok(h.indexOf('현재 배정된 사람') > 0 && h.indexOf('data-act="pa-asg-rel" data-emp="E1"') > 0, '배정됨');
   assert.ok(h.indexOf('data-emp="E1" aria-label="김전산 선택"') < 0, '이미 배정된 사람은 후보에서 뺀다');
-  assert.ok(/data-emp="E2" aria-label="박정보 선택" disabled/.test(h) && h.indexOf('>대기 중<') > 0, '결재 대기 중인 사람은 선택 불가');
-  assert.ok(/data-emp="E4"[^>]*disabled/.test(h) && h.indexOf('승인할 사람 없음') > 0);
-  assert.ok(/data-emp="E3" aria-label="이디자 선택" checked/.test(h) && h.indexOf('배정 요청 (1명)') > 0 && h.indexOf('한결재') > 0, '후보 고르기·승인할 사람');
+  assert.ok(h.indexOf('id="pa-asg-open"') > 0 && h.indexOf('+ 담당자 추가') > 0 && h.indexOf('pa-cand') < 0 && h.indexOf('data-act="pa-x-lpick"') < 0, '상자에는 후보 표 대신 [+ 담당자 추가]');
   assert.ok(h.indexOf('pa-skip') < 0, '건너뛰기 불가 환경에서는 체크 없음');
-  const sk = box(pa.parseAssignees(Object.assign({}, ASG, { approval_skip_available: true })), { skip: true });
-  assert.ok(sk.indexOf('data-act="pa-skip" checked') > 0 && sk.indexOf('바로 배정됩니다.') > 0 && sk.indexOf('시연용') > 0);
+  assert.ok(box(pa.parseAssignees(Object.assign({}, ASG, { approval_skip_available: true }))).indexOf('pa-skip') < 0, '건너뛰기 체크는 창 안으로 옮김');
   const ten = [];
   for (let i = 0; i < 10; i += 1) ten.push({ emp_no: 'X' + i, name: 'n' + i, org_label: '', kind_cd: 'IT' });
   const full = box(pa.parseAssignees(Object.assign({}, ASG, { assignees: ten })));

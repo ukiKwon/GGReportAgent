@@ -423,6 +423,24 @@
     finalDueLocked: '입찰공고에 마감일이 확인되어 직접 수정할 수 없습니다.',
     apprHead: '제안서 품의 자료', filesHidden: '담당자 화면에서는 파일 이름만 볼 수 있습니다.',
     ptAt: '발표 일시', ptPlace: '발표 장소', ptEmpty: '—',
+    // 12-11 A안: 발표 일시·장소 입력 + 발표 자료 두 칸(design-reviewer 2026-12-11_0156_aa99a44c, 서버 PUT …/prep/presentation). 시각도 필수(사용자 12-11).
+    ptDate: '날짜', ptTime: '시각', ptWhere: '장소', ptNeed: function (list) { return '아직 적지 않은 칸: ' + list.join('·'); },
+    ptHead: '발표 일시·장소', ptDateLbl: '발표 일자', ptTimeLbl: '시작 시각', ptPlaceLbl: '장소', ptPlaceHolder: '예: 기관 본관 3층 중회의실', ptPlaceMax: 100,
+    ptSave: '저장', ptSaving: '저장 중…', ptSaved: '발표 일시·장소를 저장했습니다.', ptDirty: '저장하지 않은 변경이 있습니다.',
+    ptSame: '행사별 일정의 제안발표(PT)와 같은 값입니다. 어느 쪽에서 고쳐도 두 곳에 함께 보입니다.',
+    ptDocHead: '발표용 제안서', ptScriptHead: '발표 스크립트', ptFilesN: function (n) { return n + '건 올라와 있습니다.'; },
+    ptDateNeed: '발표 일자를 고르세요.', ptTimeBad: '시작 시각은 00:00~23:59 사이로 적으세요.', ptPlaceBad: '장소는 100자 이하로, 줄바꿈 없이 적으세요.',
+    ptErr: {
+      net: '연결이 끊겨 저장하지 못했습니다. 연결을 확인하고 다시 누르세요.',
+      perm: '발표 일시·장소는 이 건의 담당 영업·영업팀장·영업부장만 고칠 수 있습니다.',
+      gone: '이 건을 찾을 수 없습니다. 목록에서 다시 여세요.',
+      dateNeed: '발표 일자를 고르세요. 처음 저장할 때는 날짜가 꼭 있어야 합니다.', tbd: '발표 일자는 미정으로 둘 수 없습니다.',
+      ui: '화면을 새로 고친 뒤 다시 시도하세요.',
+      stale: '다른 곳에서 먼저 고쳤습니다. 최신 값을 불러왔으니 적은 값을 확인하고 다시 저장하세요.',
+      changed: '이 건의 상태가 바뀌었습니다. 화면을 새로 읽었으니 확인하고 다시 저장하세요.',
+      closed: '끝난 건이라 고칠 수 없습니다.',
+      nonTarget: '제안발표(PT)가 비대상이라 고칠 수 없습니다. 제안 준비 현황에서 PT 칸을 확인하세요.',
+    },
     // [제안 준비완료]로 영업팀장 확인을 요청한다.
     subGo: '제안 준비완료', subBusy: '제출하는 중…', subCancel: '요청 취소',
     subNot: '아직 제출하지 않았습니다.', subDone: function (d) { return d ? '제출함 · ' + d : '제출함'; }, subPend: '영업팀장 확인 대기',
@@ -449,10 +467,39 @@
   // 서버가 못 읽었거나(presentation 이 null·없음, presentation_state 'unknown') 열람 허가 경로면 state 'unknown'. at = 화면 표시용 '날짜[ 시간]'.
   pt.ptInfoOf = function (view) {
     const p = view && view.presentation;
-    if (!p || typeof p !== 'object' || view.presentation_state === 'unknown') return { state: 'unknown', date: '', start_time: '', place: '', at: '' };
+    if (!p || typeof p !== 'object' || view.presentation_state === 'unknown') return { state: 'unknown', date: '', start_time: '', hm: '', place: '', at: '', rev: 0, planRev: 0, canEdit: false };
     const date = dayOf(p.date), hm = /^(\d{2}:\d{2})/.exec(str(p.start_time).trim()), time = date && hm ? hm[1] : '';
-    return { state: 'ok', date: date, start_time: time, place: str(p.place).trim(), at: date ? date + (time ? ' ' + time : '') : '' };
+    // hm = 날짜와 상관없이 서버 시각(입력 칸용) · rev/planRev = 저장 때 되돌려 보내는 개정 번호 · canEdit = 서버 can_edit_presentation(12-11)
+    return { state: 'ok', date: date, start_time: time, hm: hm ? hm[1] : '', place: str(p.place).trim(), at: date ? date + (time ? ' ' + time : '') : '',
+      rev: Number(p.base_rev) || 0, planRev: Number(p.plan_base_rev) || 0, canEdit: view.can_edit_presentation === true };
   };
+  // 발표 일시·장소 저장 본문(PUT …/prep/presentation, 서버 계약 backend-dev 2026-12-11_0219 4절). vals = { date, time, place }(칸 값) → { err, focus } | { body }.
+  // 시각·장소는 항상 둘 다 보낸다(한쪽만 보내면 다른 쪽이 비워진다). 날짜가 그대로면 plan_base_rev·plan_date를 함께 생략. tbd(미정)는 보내지 않는다.
+  pt.ptSaveBody = function (info, vals) {
+    const K = T.p4, p = info || {}, v = vals || {};
+    const date = str(v.date).trim(), time = str(v.time).trim(), place = str(v.place).trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { err: K.ptDateNeed, focus: '#pt-date' };
+    if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return { err: K.ptTimeBad, focus: '#pt-time' };
+    if (place.length > K.ptPlaceMax || /[\u0000-\u001f\u007f]/.test(place)) return { err: K.ptPlaceBad, focus: '#pt-place' };
+    const body = { base_rev: p.rev || 0, start_time: time, place: place };
+    if (date !== p.date) { body.plan_base_rev = p.planRev || 0; body.plan_date = date; }
+    return { body: body };
+  };
+  // 칸 값이 저장값과 다른가([저장] 강조·'저장하지 않은 변경')
+  pt.ptDirty = function (info, vals) {
+    const p = info || {}, v = vals || {};
+    return str(v.date).trim() !== str(p.date) || str(v.time).trim() !== str(p.hm) || str(v.place).trim() !== str(p.place);
+  };
+  pt.ptErrText = function (status, code) {
+    const E = T.p4.ptErr, st = Number(status) || 0, c = str(code);
+    if (!st || st >= 500) return E.net;
+    if (st === 403) return E.perm;
+    if (st === 404) return E.gone;
+    if (st === 400) return c === 'BAD_TIME' ? T.p4.ptTimeBad : c === 'BAD_PLACE' ? T.p4.ptPlaceBad : c === 'DATE_REQUIRED' ? E.dateNeed : c === 'TBD_NOT_ALLOWED' ? E.tbd : c === 'UI_ID_REQUIRED' ? E.ui : '저장하지 못했습니다 (400). ' + E.ui;
+    if (st === 409) return c === 'STALE_EVENT' || c === 'STALE_PLAN' ? E.stale : c === 'STATE_CHANGED' ? E.changed : c === 'CASE_CLOSED' ? E.closed : c === 'STAGE_NON_TARGET' ? E.nonTarget : '저장하지 못했습니다 (409). ' + E.ui;
+    return '저장하지 못했습니다 (' + st + '). ' + E.ui;
+  };
+  pt.ptErrReload = function (status) { return [403, 404, 409].indexOf(Number(status)) >= 0; };   // 상태·권한·개정이 바뀐 오류는 상세를 다시 읽는다
   // 제출 마감일(제안서 단계의 목표일: GET …/prep/plan-dates 의 steps[PROPOSAL]). pd = prep.js의 S.pd { state, d, busy, err }
   pt.planDueOf = function (pd) {
     const p = pd && typeof pd === 'object' ? pd : {};
@@ -522,8 +569,10 @@
         return [{ label: K.apprLbl, text: n < 0 ? K.unknown : n > 0 ? K.apprN(n) : K.apprNone, done: n >= pt.PREP4.apprMin && n > 0 }];
       }
       case 'PT': {
-        const p = pt.ptInfoOf(view), marked = str(f.ptMark) === 'DONE', both = p.state === 'ok' && !!p.date && !!p.place;   // 완료 = 날짜 + 장소(시간은 조건 아님)
-        const text = both ? p.at + ' · ' + p.place : marked ? K.ptMarked : p.state !== 'ok' ? K.unknown : p.date ? K.ptAtOnly : p.place ? K.ptPlaceOnly : K.ptNone;
+        const p = pt.ptInfoOf(view), marked = str(f.ptMark) === 'DONE', both = p.state === 'ok' && !!p.date && !!p.hm && !!p.place;   // 완료 = 날짜 + 시각 + 장소(사용자 12-11: 시각도 필수)
+        const need = [!p.date && K.ptDate, !p.hm && K.ptTime, !p.place && K.ptWhere].filter(Boolean);
+        const text = both ? p.at + ' · ' + p.place : marked ? K.ptMarked : p.state !== 'ok' ? K.unknown : need.length === 3 ? K.ptNone
+          : p.date && p.hm ? K.ptAtOnly : !p.date && !p.hm && p.place ? K.ptPlaceOnly : K.ptNeed(need);
         return [{ label: K.ptLbl, text: text, done: both || marked }];
       }
       default: return [];
@@ -3003,11 +3052,27 @@
     const files = m.apprFiles ? str(m.apprFiles) : note(pre ? prep.T.tasksLater : K.filesHidden);
     return sec(K.apprHead, files + (pre || str(v.state_cd) === 'CANCELLED' ? '' : pt.submitBoxHtml(m, v)));
   };
-  // 4단계: 발표 일시·장소(읽기용 — 입력·저장은 행사 일정 작업이 채운다)
-  pt.p4PtHtml = function (v) {
-    const K = T.p4, p = pt.ptInfoOf(v);
-    const val = function (x) { return x ? '<span class="m">' + esc(x) + '</span>' : esc(K.ptEmpty); };
-    return '<dl class="ts-facts"><div><dt>' + esc(K.ptAt) + '</dt><dd>' + val(p.at) + '</dd></div><div><dt>' + esc(K.ptPlace) + '</dt><dd>' + val(p.place) + '</dd></div></dl>';   // 읽지 못했을 때의 '확인할 수 없음'은 위 체크 목록 한 곳에만(12-07 qa) — 본문은 '—'
+  // 4단계(12-11 A안): 발표 일시·장소 — 고칠 수 있는 사람(can_edit_presentation)은 입력 칸 + [저장], 그 밖은 읽기용 줄만 / 그 아래 발표 자료 두 칸(발표용 제안서 PT_DOC·발표 스크립트 PT_SCRIPT).
+  // m = 모델 { ptSave: { busy, err }, ptDocFiles, ptScriptFiles(prep.js가 만든 목록 표 HTML) }. m이 없으면(옛 호출) 읽기용 줄만 — 발표 자료 구획도 없다.
+  pt.p4PtHtml = function (v, m) {
+    const K = T.p4, p = pt.ptInfoOf(v), x = m && typeof m === 'object' ? m : null, st = x && x.ptSave && typeof x.ptSave === 'object' ? x.ptSave : {};
+    let h;
+    if (p.state === 'ok' && p.canEdit) {
+      const busy = st.busy === true, ro = busy ? ' readonly' : '';
+      h = '<div class="ts-sec ts-pt" id="pt-sec"><h4 class="ts-sec-h">' + esc(K.ptHead) + '</h4><div class="pt-grid">' +
+        '<label class="pt-k" for="pt-date">' + esc(K.ptDateLbl) + '</label><div class="pt-in"><input id="pt-date" type="date" value="' + esc(p.date) + '"' + ro + '></div>' +
+        '<label class="pt-k" for="pt-time">' + esc(K.ptTimeLbl) + '</label><div class="pt-in"><input id="pt-time" type="time" step="600" value="' + esc(p.hm) + '"' + ro + '></div>' +
+        '<label class="pt-k" for="pt-place">' + esc(K.ptPlaceLbl) + '</label><div class="pt-in"><input id="pt-place" type="text" maxlength="' + K.ptPlaceMax + '" value="' + esc(p.place) + '" placeholder="' + esc(K.ptPlaceHolder) +
+        '" autocomplete="off" aria-describedby="pt-cnt pt-err"' + ro + '><span class="pt-cnt" id="pt-cnt">' + p.place.length + '/' + K.ptPlaceMax + '</span></div></div>' +
+        '<div class="ts-form"><button type="button" id="pt-save" data-act="pt-save"' + (busy ? ' aria-disabled="true" aria-busy="true"' : '') + '>' + esc(busy ? K.ptSaving : K.ptSave) + '</button>' +
+        '<span class="st" id="pt-st" aria-live="polite"></span></div><p class="pa-err" id="pt-err" role="alert">' + esc(str(st.err)) + '</p>' + note(K.ptSame) + '</div>';
+    } else {
+      const val = function (y) { return y ? '<span class="m">' + esc(y) + '</span>' : esc(K.ptEmpty); };
+      h = '<dl class="ts-facts"><div><dt>' + esc(K.ptAt) + '</dt><dd>' + val(p.at) + '</dd></div><div><dt>' + esc(K.ptPlace) + '</dt><dd>' + val(p.place) + '</dd></div></dl>';   // 읽지 못했을 때의 '확인할 수 없음'은 위 체크 목록 한 곳에만(12-07 qa) — 본문은 '—'
+    }
+    if (!x || pb.PRE_OPEN_STATES.indexOf(str(v && v.state_cd)) >= 0) return h;
+    const one = function (head, files, n) { return sec(head, files ? str(files) : (typeof n === 'number' && n >= 0 ? note(K.ptFilesN(n)) : note(K.filesHidden))); };
+    return h + one(K.ptDocHead, x.ptDocFiles, v && v.pt_doc_count) + one(K.ptScriptHead, x.ptScriptFiles, v && v.pt_script_count);
   };
   // 새 4단계 본문: 완료 조건 체크 목록(끝난 조건은 ✓ + 초록) → 단계 본문
   pt.p4BodyHtml = function (m, s) {
@@ -3017,7 +3082,7 @@
       case 'PREP_PLAN': return top + pt.p4PlanHtml(m, v);
       case 'PREP_WRITE': return top + pt.p4WriteHtml(m, v);
       case 'PREP_APPR': return top + pt.p4ApprHtml(m, v);
-      default: return top + pt.p4PtHtml(v);
+      default: return top + pt.p4PtHtml(v, m);
     }
   };
 

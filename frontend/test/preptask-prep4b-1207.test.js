@@ -72,27 +72,25 @@ test('A 확정본: proposal_final_state unknown 이면 확인할 수 없음(아�
 });
 
 // ── B. 실화면 qa ──
-test('B1 후보 추가 표: 선택|소속|이름|업무|승인할 사람, 소속은 org_label(없으면 —)', function () {
-  const a = acc('SALES_ASSIGNEE', null, null, { enabled: true, reason: '' });
+test('B1 담당자 추가 창 표: 선택|소속|이름|업무|승인할 사람, 소속은 org_label(없으면 dept_name, 둘 다 없으면 —)', function () {
   const d = pa.parseAssignees({ assignees: [], pending: [], max_assignees: 10, can_request: true,
     candidates: [{ emp_no: 'E3', name: '이디자', org_label: '디자인팀', kind_cd: 'DS', approver_name: '한결재', approver_resolved: true },
       { emp_no: 'E4', name: '<b>최</b>', kind_cd: 'IT', approver_name: '오', approver_resolved: true }] });
-  const h = pa.assignBoxHtml(a, { assign: { id: 'B1', state: 'ok', d: d }, sel: [], skip: false });
-  assert.ok(/<th class="pa-chk-c"><span class="sr-only">선택<\/span><\/th><th>소속<\/th><th>이름<\/th><th>업무<\/th><th>승인할 사람<\/th>/.test(h));
+  const h = pa.addDialogHtml(d, pa.newAdd());
+  assert.ok(/<th>소속<\/th><th>이름<\/th><th>업무<\/th><th>승인할 사람<\/th>/.test(h));
   assert.ok(h.indexOf('<td>디자인팀</td><td>이디자</td>') > 0);
   assert.ok(h.indexOf('<td>—</td><td>&lt;b&gt;최&lt;/b&gt;</td>') > 0, '소속 없으면 —, 이름은 이스케이프');
 });
 
-test('B2 배정 상자 배치: 결재자 문구는 표 아래·[배정 요청] 위, 상자 머리와 같은 소제목 중복 없음', function () {
+test('B2 배정 상자 배치: 상자에는 [+ 담당자 추가]와 결재자 문구, 후보 표·[배정 요청]은 없다', function () {
   const a = acc('SALES_ASSIGNEE', null, null, { enabled: true, reason: '' });
   const d = pa.parseAssignees({ assignees: [], pending: [], max_assignees: 10, can_request: true,
     candidates: [{ emp_no: 'E3', name: '이디자', kind_cd: 'DS', approver_name: '한결재', approver_resolved: true }] });
   const h = pa.assignBoxHtml(a, { assign: { id: 'B1', state: 'ok', d: d }, sel: [], skip: false });
-  const note = h.indexOf('결재자: 대상이 속한 팀의 팀장이'), tbl = h.indexOf('id="pa-cand"'), go = h.indexOf('id="pa-asg-go"');
-  assert.ok(tbl > 0 && note > tbl && go > note, '표 → 문구 → [배정 요청]');
-  assert.strictEqual((h.match(/작성 담당자 배정/g) || []).length, 1, '상자 머리 한 번뿐(소제목은 후보 추가)');
-  assert.ok(h.indexOf('<p class="pa-sub">후보 추가</p>') > 0);
-  assert.ok(h.indexOf('class="pa-sec-b"><p class="pa-note">결재자') < 0, '상자 맨 위에는 문구가 없다');
+  const btn = h.indexOf('id="pa-asg-open"'), note = h.indexOf('결재자: 대상이 속한 팀의 팀장이');
+  assert.ok(btn > 0 && note > btn, '[+ 담당자 추가] → 결재자 문구');
+  assert.ok(h.indexOf('id="pa-cand"') < 0 && h.indexOf('id="pa-asg-go"') < 0);
+  assert.strictEqual((h.match(/작성 담당자 배정/g) || []).length, 1, '상자 머리 한 번뿐');
 });
 
 test('B3 꺼진 배정 상자 사유별 문구: NOT_OPENING_TEAM · WATCH_CASE · 그 밖', function () {
@@ -129,9 +127,11 @@ test('B5 4단계: 확인할 수 없음은 체크 목록에만, 본문은 —', f
 test('B6 발표 일시·장소 계약 모양(date·start_time·place): 날짜+장소 완료, 날짜만 미완, 시간 없으면 날짜만, null·unknown 은 확인할 수 없음', function () {
   const s = stepOf('PT');
   const txt = function (v) { return pt.p4Checks(s, v)[0].text; };
-  assert.strictEqual(pt.p4Done(s, view({ presentation: { date: '2026-12-20', start_time: null, place: '시청' } })), true, '시간은 완료 조건이 아니다');
+  assert.strictEqual(pt.p4Done(s, view({ presentation: { date: '2026-12-20', start_time: null, place: '시청' } })), false, '시각도 필수(사용자 12-11)');
+  assert.strictEqual(pt.p4Done(s, view({ presentation: { date: '2026-12-20', start_time: '14:00', place: '시청' } })), true);
   assert.strictEqual(pt.p4Done(s, view({ presentation: { date: '2026-12-20', start_time: '14:00', place: null } })), false);
-  assert.strictEqual(txt(view({ presentation: { date: '2026-12-20', start_time: null, place: '시청' } })), '2026-12-20 · 시청');
+  assert.strictEqual(txt(view({ presentation: { date: '2026-12-20', start_time: null, place: '시청' } })), '아직 적지 않은 칸: 시각');
+  assert.strictEqual(txt(view({ presentation: { date: '2026-12-20', start_time: '14:00', place: '시청' } })), '2026-12-20 14:00 · 시청');
   const h = pt.p4PtHtml(view({ presentation: { date: '2026-12-20', start_time: null, place: '시청' } }));
   assert.ok(h.indexOf('<span class="m">2026-12-20</span>') > 0 && h.indexOf('20 ') < 0);
   assert.strictEqual(txt(view({ presentation: null })), '확인할 수 없음');

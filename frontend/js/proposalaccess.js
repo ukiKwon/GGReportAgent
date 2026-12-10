@@ -33,6 +33,11 @@
     asgReq: function (n) { return '배정 요청 (' + n + '명)'; }, asgReqNote: '요청하면 승인할 사람에게 결재가 갑니다.', asgReqNoteSkip: '바로 배정됩니다.',
     release: '해제', releaseOk: '해제 확인', releaseNo: '취소', pickMax: function (n) { return '한 건에 ' + n + '명까지 고를 수 있습니다.'; },
     okAsgReq: function (n) { return n + '명의 배정 결재 요청을 올렸습니다.'; }, okAsgNow: function (n) { return n + '명을 배정했습니다.'; }, okRelease: '배정을 해제했습니다.',
+    asgOpen: '+ 담당자 추가', xTitle: '담당자 추가', xFind: '담당자 찾기', xDept: '부서', xDeptAll: '전체 부서', xDeptNone: '소속 정보 없음', xName: '이름', xNamePh: '이름 검색',
+    xLeft: '검색 결과', xRight: '배정 요청 명단', xAdd: '추가', xRemove: '제외', xCancel: '취소', xRightEmpty: '왼쪽에서 고른 뒤 [추가]를 누르세요.',
+    xNoMatch: function (q) { return q ? "'" + q + "' 검색 결과가 없습니다." : '조건에 맞는 사람이 없습니다.'; },
+    xNoMatchNote: '전산팀·전산팀장·디자이너만 나옵니다. 이미 배정되었거나 결재 중인 사람은 빠집니다.', xClear: '검색 지우기', xAdded: '추가됨', xDup: '이미 추가되었습니다.',
+    xDiscard: '담당자 추가를 저장하지 않고 닫습니다.', xOk: '확인', xKeep: '취소',
     mcTitle: '내가 담당인 건', mcEmpty: '담당으로 배정된 건이 없습니다.', mcGo: '제안서 작성으로 이동', mcFail: '제안 준비 화면을 열 수 없습니다. 메뉴 권한을 확인해 주세요.',
     asgRo: 'ⓘ 제안서 작성은 작업함에서 진행해 주세요.', asgRo2: '작업 상황 확인과 파일 공유도 작업함에서 합니다. 이 구간은 읽기만 할 수 있습니다.', asgGo: '작업함으로 이동',
     cols: { kind: '업무', org: '소속', name: '이름', lead: '승인할 사람', inst: '기관', role: '내 역할', state: '상태', at: '배정일', target: '대상', approver: '결재자' },
@@ -128,7 +133,7 @@
     return {
       assignees: arr(j.assignees).filter(function (x) { return x && x.emp_no != null; }).map(function (x) { return { emp_no: str(x.emp_no), name: str(x.name), org_label: str(x.org_label), kind_cd: str(x.kind_cd) }; }),
       pending: arr(j.pending).filter(Boolean).map(function (x) { return { req_id: x.req_id == null ? '' : str(x.req_id), subject_name: str(x.subject_name), kind_cd: str(x.kind_cd), approver_name: str(x.approver_name) }; }),
-      candidates: arr(j.candidates).filter(function (x) { return x && x.emp_no != null; }).map(function (x) { return { emp_no: str(x.emp_no), name: str(x.name), org_label: str(x.org_label), kind_cd: str(x.kind_cd), approver_name: str(x.approver_name), resolved: x.approver_resolved !== false }; }),   // org_label: 서버 후보 응답에 아직 없음([이관: 백엔드]) — 오면 소속 칸이 채워진다
+      candidates: arr(j.candidates).filter(function (x) { return x && x.emp_no != null; }).map(function (x) { return { emp_no: str(x.emp_no), name: str(x.name), org_label: str(x.org_label), kind_cd: str(x.kind_cd), approver_name: str(x.approver_name), resolved: x.approver_resolved !== false, dept_cd: str(x.dept_cd), dept_name: str(x.dept_name) }; }),   // org_label·dept_name: 서버 후보 응답에 없으면 빈 값(소속 칸 '—', 부서 목록은 '소속 정보 없음'만)
       can_request: j.can_request === true, skip: j.approval_skip_available === true, max: max > 0 ? Math.floor(max) : pa.MAX_DEFAULT,
     };
   };
@@ -143,6 +148,65 @@
       return { c: c, off: wait[c.name] ? 'wait' : (c.resolved ? '' : 'nolead') };
     });
   };
+
+  // ── 담당자 추가 창(좌우 두 목록, 12-11) 상태·규칙 ───────────────────
+  // add = { q, dept, lsel(왼쪽 체크), right(오른쪽 명단 emp_no, 옮긴 순서), rsel(오른쪽 체크), confirm, skip, err, d }
+  pa.DEPT_NONE = '__none__';
+  pa.newAdd = function () { return { q: '', dept: '', lsel: [], right: [], rsel: [], confirm: false, skip: false, err: '', d: null }; };
+  pa.deptList = function (d) {
+    const seen = {}, names = []; let none = false;
+    pa.candidateRows(d).forEach(function (r) {
+      const n = r.c.dept_name;
+      if (!n) { none = true; return; }
+      if (!seen[n]) { seen[n] = true; names.push(n); }
+    });
+    names.sort(function (x, y) { return x.localeCompare(y, 'ko'); });
+    return { names: names, none: none };
+  };
+  // 왼쪽 목록: 이미 배정된 사람은 빠지고, 부서·이름(부분 일치)으로 거른다. 오른쪽 명단에 있는 사람도 남는다(added: true — 같은 사람만 또 못 넣는다, 12-11).
+  // 결재 대기·승인할 사람 없음은 꺼진 줄(off)로 남는다.
+  pa.leftRows = function (d, add) {
+    const inR = {};
+    arr(add.right).forEach(function (e) { inR[e] = true; });
+    const q = str(add.q).trim().toLowerCase(), dp = str(add.dept);
+    return pa.candidateRows(d).filter(function (r) {
+      if (dp === pa.DEPT_NONE) { if (r.c.dept_name) return false; } else if (dp && r.c.dept_name !== dp) return false;
+      return !q || r.c.name.toLowerCase().indexOf(q) >= 0;
+    }).map(function (r) { return { c: r.c, off: r.off, added: !!inR[r.c.emp_no] }; });
+  };
+  pa.rightRows = function (d, add) {
+    const by = {};
+    d.candidates.forEach(function (c) { by[c.emp_no] = c; });
+    return arr(add.right).filter(function (e) { return by[e]; }).map(function (e) { return { c: by[e], off: '' }; });
+  };
+  // 왼쪽에서 체크했고 지금 보이는(꺼지지 않은) 사람, 화면 순서
+  pa.pickedLeft = function (d, add) {
+    const on = {};
+    arr(add.lsel).forEach(function (e) { on[e] = true; });
+    return pa.leftRows(d, add).filter(function (r) { return !r.off && on[r.c.emp_no]; }).map(function (r) { return r.c.emp_no; });
+  };
+  // [추가]: 체크한 새 사람을 오른쪽 맨 아래로. 이미 오른쪽에 있는 사람은 옮기지 않고 '이미 추가되었습니다.'를 남긴다(새 사람은 함께 옮김).
+  // 한 건 상한(max − 이미 배정 − 오른쪽)을 넘는 만큼은 옮기지 않고 안내를 남긴다. 같은 업무 인원 수는 막지 않는다(사용자 12-11).
+  pa.moveRight = function (d, add) {
+    const inR = {};
+    arr(add.right).forEach(function (e) { inR[e] = true; });
+    const pick = pa.pickedLeft(d, add);
+    const fresh = pick.filter(function (e) { return !inR[e]; });
+    const dup = fresh.length < pick.length;
+    const room = Math.max(0, d.max - d.assignees.length - arr(add.right).length);
+    const take = fresh.slice(0, room);
+    add.right = arr(add.right).concat(take);
+    add.lsel = [];
+    add.err = dup ? pa.T.xDup : (take.length < fresh.length ? pa.T.pickMax(d.max) : '');
+    return take.length;
+  };
+  pa.moveLeft = function (add) {
+    const rm = arr(add.rsel);
+    add.right = arr(add.right).filter(function (e) { return rm.indexOf(e) < 0; });
+    add.rsel = []; add.err = '';
+  };
+  // [취소]·Esc: 오른쪽 명단에 사람이 있으면 확인 창, 없으면 바로 닫기
+  pa.cancelAction = function (add) { return add && arr(add.right).length ? 'confirm' : 'close'; };
 
   // ── 마크업 ───────────────────────────────────────────────────────
   function kindChip(k) { const t = pa.KIND[str(k)] || str(k); return '<span class="pa-chip' + (str(k) === 'DS' ? ' blue' : '') + '">' + esc(t) + '</span>'; }
@@ -266,25 +330,10 @@
     if (d.can_request) {
       if (full) b += '<p class="pa-note">' + esc(T.asgFull(d.max)) + '</p>';
       else {
-        const rows = pa.candidateRows(d);
-        const sel = arr(p.sel);
-        const cnt = rows.filter(function (r) { return !r.off && sel.indexOf(r.c.emp_no) >= 0; }).length;
-        b += '<p class="pa-sub">' + esc(T.asgAdd) + '</p>';   // 상자 머리와 같은 '제안서 담당자 배정'을 소제목으로 또 쓰지 않는다
-        if (!rows.length) b += '<p class="pa-note">' + esc(T.asgNoCand) + '</p>';
-        else {
-          b += '<table class="pa-tbl" id="pa-cand"><caption class="sr-only">' + esc(T.asgAdd) + '</caption><thead><tr><th class="pa-chk-c"><span class="sr-only">선택</span></th><th>' + esc(T.cols.org) + '</th><th>' + esc(T.cols.name) + '</th><th>' + esc(T.cols.kind) + '</th><th>' + esc(T.cols.lead) + '</th></tr></thead><tbody>' +
-            rows.map(function (r) {
-              const c = r.c, off = !!r.off;
-              return '<tr' + (off ? ' class="is-off"' : '') + '><td class="pa-chk-c"><input type="checkbox" data-act="pa-asg-pick" data-emp="' + esc(c.emp_no) + '" aria-label="' + esc(c.name + ' 선택') + '"' + (off ? ' disabled' : '') + (!off && sel.indexOf(c.emp_no) >= 0 ? ' checked' : '') + '></td>' +
-                '<td>' + (c.org_label ? esc(c.org_label) : '—') + '</td><td>' + esc(c.name) + '</td><td>' + kindChip(c.kind_cd) + '</td><td>' + (r.off === 'wait' ? '<span class="pa-gray">' + esc(T.asgWaiting) + '</span>' : (r.off === 'nolead' ? '<span class="pa-gray">' + esc(T.asgNoLead) + '</span>' : esc(c.approver_name))) + '</td></tr>';
-            }).join('') + '</tbody></table>' +
-            '<p class="pa-note">' + esc(T.asgNote) + '</p>';
-          if (d.skip) {
-            b += '<label class="pa-skip"><input type="checkbox" data-act="pa-skip"' + (p.skip ? ' checked' : '') + '><span><b>' + esc(T.skipLbl) + '</b><span class="pa-demo">' + esc(T.skipDemo) + '</span><small>' + esc(T.skipAsg) + '</small></span></label>';
-          }
-          b += '<div class="pa-row"><button type="button" class="pa-pri" id="pa-asg-go" data-act="pa-asg-req"' + (cnt === 0 || p.busy ? ' disabled' : '') + '>' + esc(T.asgReq(cnt)) + '</button>' +
-            '<span class="pa-note" id="pa-asg-note">' + esc(p.skip && d.skip ? T.asgReqNoteSkip : T.asgReqNote) + '</span></div>';
-        }
+        const pickable = pa.candidateRows(d).filter(function (r) { return !r.off; }).length;   // 후보 표·체크·[배정 요청]은 [+ 담당자 추가] 창 안으로 옮겼다(12-11)
+        b += '<div class="pa-row"><button type="button" class="pa-pri" id="pa-asg-open" data-act="pa-add-open" aria-haspopup="dialog"' + (pickable ? '' : ' disabled') + '>' + esc(T.asgOpen) + '</button>' +
+          (pickable ? '' : '<span class="pa-note">' + esc(T.asgNoCand) + '</span>') + '</div>' +
+          '<p class="pa-note">' + esc(T.asgNote) + '</p>';
       }
     }
     b += '<p class="pa-err" id="pa-asg-err" role="alert">' + esc(p.err || '') + '</p>';
@@ -302,6 +351,68 @@
       (m.skip ? '<label class="pa-skip"><input type="checkbox" id="pa-dlg-skip"><span><b>' + esc(T.skipLbl) + '</b><span class="pa-demo">' + esc(T.skipDemo) + '</span><small>' + esc(T.skipView) + '</small></span></label>' : '') +
       '<p class="pa-err" id="pa-dlg-err" role="alert"></p>' +
       '<div class="pa-acts"><button type="button" id="pa-dlg-close" data-act="pa-dlg-close">' + esc(T.close) + '</button><button type="button" class="pa-pri" id="pa-dlg-go" data-act="pa-dlg-go">' + esc(T.submit) + '</button></div></div>';
+  };
+
+  // ── 담당자 추가 창(좌우 두 목록) 마크업 ──
+  function xLead(r) { return r.off === 'wait' ? '<span class="pa-gray">' + esc(pa.T.asgWaiting) + '</span>' : (r.off === 'nolead' ? '<span class="pa-gray">' + esc(pa.T.asgNoLead) + '</span>' : esc(r.c.approver_name)); }
+  function xRow(r, act, on) {
+    const c = r.c, off = !!r.off, cls = off ? 'is-off' : ((on ? 'is-on' : '') + (r.added ? ' is-added' : '')).trim();
+    return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td class="pa-chk-c"><input type="checkbox" data-act="' + act + '" data-emp="' + esc(c.emp_no) + '" aria-label="' + esc(c.name + ' 선택') + '"' + (off ? ' disabled' : '') + (on && !off ? ' checked' : '') + '></td>' +
+      '<td>' + (c.org_label || c.dept_name ? esc(c.org_label || c.dept_name) : '—') + '</td><td>' + esc(c.name) + (r.added ? ' <span class="pa-gray pa-xadded">' + esc(pa.T.xAdded) + '</span>' : '') + '</td><td>' + kindChip(c.kind_cd) + '</td><td>' + xLead(r) + '</td></tr>';
+  }
+  function xTable(label, allId, allAct, allOn, allDis, body) {
+    const T = pa.T;
+    return '<div class="pa-xscroll"><table class="pa-tbl" aria-label="' + esc(label) + '"><caption class="sr-only">' + esc(label) + '</caption><thead><tr><th class="pa-chk-c"><input type="checkbox" id="' + allId + '" data-act="' + allAct + '" aria-label="' + esc(label + ' 모두 선택') + '"' + (allOn ? ' checked' : '') + (allDis ? ' disabled' : '') + '></th>' +
+      '<th>' + esc(T.cols.org) + '</th><th>' + esc(T.cols.name) + '</th><th>' + esc(T.cols.kind) + '</th><th>' + esc(T.cols.lead) + '</th></tr></thead><tbody>' + body + '</tbody></table></div>';
+  }
+  function mapOf(list) { const m = {}; arr(list).forEach(function (e) { m[e] = true; }); return m; }
+  pa.leftColHtml = function (d, add) {
+    const T = pa.T, rows = pa.leftRows(d, add), on = mapOf(add.lsel), pickable = rows.filter(function (r) { return !r.off; });
+    let body;
+    if (rows.length) body = rows.map(function (r) { return xRow(r, 'pa-x-lpick', !!on[r.c.emp_no]); }).join('');
+    else {
+      const q = str(add.q).trim();
+      let msg;
+      if (!pa.candidateRows(d).length) msg = '<p>' + esc(T.asgNoCand) + '</p>';
+      else msg = '<p>' + esc(T.xNoMatch(q)) + '</p><p class="pa-note">' + esc(T.xNoMatchNote) + '</p>' + (q || add.dept ? '<button type="button" data-act="pa-x-clear">' + esc(T.xClear) + '</button>' : '');
+      body = '<tr class="pa-xempty"><td colspan="5">' + msg + '</td></tr>';
+    }
+    return '<h4 class="pa-xh" id="pa-xl-h">' + esc(T.xLeft) + ' <span class="pa-xn" aria-live="polite">' + rows.length + '명</span></h4>' +
+      xTable(T.xLeft, 'pa-xl-all', 'pa-x-lall', pickable.length > 0 && pickable.every(function (r) { return on[r.c.emp_no]; }), pickable.length === 0, body);
+  };
+  pa.rightColHtml = function (d, add) {
+    const T = pa.T, rows = pa.rightRows(d, add), on = mapOf(add.rsel);
+    const body = rows.length ? rows.map(function (r) { return xRow(r, 'pa-x-rpick', !!on[r.c.emp_no]); }).join('') : '<tr class="pa-xempty"><td colspan="5">' + esc(T.xRightEmpty) + '</td></tr>';
+    return '<h4 class="pa-xh" id="pa-xr-h">' + esc(T.xRight) + ' <span class="pa-xn" aria-live="polite">' + rows.length + '명</span></h4>' +
+      xTable(T.xRight, 'pa-xr-all', 'pa-x-rall', rows.length > 0 && rows.every(function (r) { return on[r.c.emp_no]; }), rows.length === 0, body);
+  };
+  // 담당자 추가 창. d = parseAssignees 결과, add = pa.newAdd() 상태
+  pa.addDialogHtml = function (d, add) {
+    const T = pa.T, dl = pa.deptList(d), cur = str(add.dept), nR = arr(add.right).length;
+    const opt = function (v, t) { return '<option value="' + esc(v) + '"' + (cur === v ? ' selected' : '') + '>' + esc(t) + '</option>'; };
+    const sel = '<select id="pa-x-dept" data-act="pa-x-dept">' + opt('', T.xDeptAll) + dl.names.map(function (n) { return opt(n, n); }).join('') + (dl.none ? opt(pa.DEPT_NONE, T.xDeptNone) : '') + '</select>';
+    const addOn = pa.pickedLeft(d, add).length > 0, rmOn = arr(add.rsel).length > 0, skipOn = add.skip === true && d.skip;
+    const skip = d.skip ? '<label class="pa-skip"><input type="checkbox" data-act="pa-skip"' + (add.skip ? ' checked' : '') + '><span><b>' + esc(T.skipLbl) + '</b><span class="pa-demo">' + esc(T.skipDemo) + '</span><small>' + esc(T.skipAsg) + '</small></span></label>' : '';
+    return '<div class="modal-box pa-dlg pa-xdlg" role="dialog" aria-modal="true" aria-labelledby="pa-x-t">' +
+      '<h3 id="pa-x-t">' + esc(T.xTitle) + '</h3>' +
+      '<div class="pa-find" role="search" aria-label="' + esc(T.xFind) + '"><label>' + esc(T.xDept) + ' ' + sel + '</label>' +
+      '<label>' + esc(T.xName) + ' <input type="search" id="pa-x-q" data-act="pa-x-q" placeholder="' + esc(T.xNamePh) + '" autocomplete="off" maxlength="40" value="' + esc(add.q) + '"></label></div>' +
+      '<div class="pa-xfer"><section class="pa-xcol" id="pa-xl" aria-labelledby="pa-xl-h">' + pa.leftColHtml(d, add) + '</section>' +
+      '<section class="pa-xcol" id="pa-xr" aria-labelledby="pa-xr-h">' + pa.rightColHtml(d, add) + '</section></div>' +
+      '<div class="pa-xmove"><button type="button" class="pa-xb pa-xb-add' + (addOn ? ' is-on' : '') + '" id="pa-x-add" data-act="pa-x-add"' + (addOn ? '' : ' disabled') + '>' + esc(T.xAdd) + '</button>' +
+      '<button type="button" class="pa-xb pa-xb-rm' + (rmOn ? ' is-on' : '') + '" id="pa-x-rm" data-act="pa-x-rm"' + (rmOn ? '' : ' disabled') + '>' + esc(T.xRemove) + '</button></div>' +
+      '<p class="pa-err" id="pa-x-err" role="alert">' + esc(add.err || '') + '</p>' +
+      '<div class="pa-xfoot"><div class="pa-xnote">' + skip + '<p class="pa-note" id="pa-asg-note">' + esc(skipOn ? T.asgReqNoteSkip : T.asgReqNote) + '</p></div>' +
+      '<button type="button" id="pa-x-cancel" data-act="pa-x-cancel">' + esc(T.xCancel) + '</button>' +
+      '<button type="button" class="pa-pri" id="pa-asg-go" data-act="pa-asg-req"' + (nR ? '' : ' disabled') + '>' + esc(T.asgReq(nR)) + '</button></div></div>';
+  };
+  // 오른쪽 명단이 있는 채 닫으려 할 때의 확인 창([확인]=닫기, [취소]=창으로 돌아가기). 첫 커서는 [취소](DESIGN 111).
+  pa.addConfirmHtml = function () {
+    const T = pa.T;
+    return '<div class="modal-box pa-dlg" role="alertdialog" aria-modal="true" aria-labelledby="pa-xc-t">' +
+      '<p id="pa-xc-t" class="pa-strong">' + esc(T.xDiscard) + '</p>' +
+      '<div class="pa-acts"><button type="button" class="pa-pri" id="pa-x-discard" data-act="pa-x-discard">' + esc(T.xOk) + '</button>' +
+      '<button type="button" id="pa-x-keep" data-act="pa-x-keep">' + esc(T.xKeep) + '</button></div></div>';
   };
 
   // '내가 담당인 건' 카드(작업함). st: 'ok' | 'empty'(showEmpty일 때만)
@@ -345,7 +456,13 @@
         if (S() !== s || s.pa !== p || s.selected !== id) return;
         const d = pa.parseAssignees(j);
         p.assign = { id: id, state: d ? 'ok' : 'err', d: d };
-        if (d) { const ok = {}; pa.candidateRows(d).forEach(function (r) { if (!r.off) ok[r.c.emp_no] = true; }); p.sel = arr(p.sel).filter(function (x) { return ok[x]; }); }
+        if (d && p.add) {   // 열려 있는 담당자 추가 창: 더는 고를 수 없게 된 사람(결재 대기·배정됨)은 명단·체크에서 뺀다
+          const ok = {};
+          pa.candidateRows(d).forEach(function (r) { if (!r.off) ok[r.c.emp_no] = true; });
+          const keep = function (x) { return ok[x]; };
+          p.add.d = d; p.add.right = p.add.right.filter(keep); p.add.rsel = p.add.rsel.filter(keep); p.add.lsel = p.add.lsel.filter(keep);
+          syncAdd();
+        }
         env.repaint();
       }).catch(function () {
         if (S() !== s || s.pa !== p || s.selected !== id) return;
@@ -423,33 +540,103 @@
       });
     }
 
+    // ── 담당자 추가 창(12-11): #pp-modal을 열람 요청 창과 같은 방식으로 쓴다(S.nextAsk·S.askKind='pa', p.dlg.kind='add') ──
+    function addOf() { const p = st(); return p.dlg && p.dlg.kind === 'add' && p.add ? p.add : null; }
+    function dOf() { const p = st(); return (p.assign && p.assign.d) || (p.add && p.add.d) || null; }   // 목록을 다시 받는 사이에도 창이 멈추지 않게 열 때의 사본을 쓴다
+    function toggleIn(list, emp, on) { const i = list.indexOf(emp); if (on && i < 0) list.push(emp); else if (!on && i >= 0) list.splice(i, 1); }
+    function syncAddBtns() {   // 단추·건수·오류만 맞춘다(목록·검색 칸을 다시 그리지 않아 포커스가 유지된다)
+      const p = st(), a = addOf(), d = dOf();
+      if (!a || !d || a.confirm) return;
+      const busy = p.busy === true, nl = pa.pickedLeft(d, a).length, nr = arr(a.rsel).length;
+      const add = el('pa-x-add'), rm = el('pa-x-rm'), go = el('pa-asg-go'), er = el('pa-x-err');
+      if (add) { add.disabled = busy || nl === 0; add.classList.toggle('is-on', !add.disabled); }
+      if (rm) { rm.disabled = busy || nr === 0; rm.classList.toggle('is-on', !rm.disabled); }
+      if (go) { go.disabled = busy || a.right.length === 0; go.textContent = busy ? pa.T.submitBusy : pa.T.asgReq(a.right.length); }
+      if (er) er.textContent = a.err || '';
+    }
+    function syncAdd() {   // 두 목록만 다시 그린다(부서·이름 칸은 그대로)
+      const a = addOf(), d = dOf();
+      if (!a || !d || a.confirm || !el('pa-xl') || !el('pa-xr')) return;
+      el('pa-xl').innerHTML = pa.leftColHtml(d, a);
+      el('pa-xr').innerHTML = pa.rightColHtml(d, a);
+      syncAddBtns();
+    }
+    function openAdd() {
+      const s = S(), p = st(), d = p.assign && p.assign.d;
+      if (!d || !d.can_request || p.busy || s.nextAsk || s.modal || s.nb) return;
+      if (!pa.candidateRows(d).some(function (r) { return !r.off; })) return;
+      p.err = ''; p.add = pa.newAdd(); p.add.d = d; p.dlg = { kind: 'add', opener: env.doc.activeElement };
+      s.nextAsk = true; s.nextBusy = false; s.nextSeq = 0; s.askKind = 'pa';
+      const box = el('pp-modal');
+      box.innerHTML = pa.addDialogHtml(d, p.add); box.style.display = '';
+      syncAddBtns();
+      const f = el('pa-x-q'); if (f && f.focus) f.focus();
+    }
+    function moveAdd(toRight) {
+      const p = st(), a = addOf(), d = dOf();
+      if (!a || !d || p.busy || a.confirm) return;
+      if (toRight) pa.moveRight(d, a); else pa.moveLeft(a);
+      syncAdd();
+      const b = el(toRight ? 'pa-x-add' : 'pa-x-rm');
+      if (b && b.disabled) { const f = el('pa-x-q'); if (f && f.focus) f.focus(); }   // 방금 누른 단추가 꺼져도 포커스가 사라지지 않게
+    }
+    function clearFind() {
+      const a = addOf(); if (!a) return;
+      a.q = ''; a.dept = ''; a.lsel = [];
+      const q = el('pa-x-q'), dp = el('pa-x-dept'); if (q) q.value = ''; if (dp) dp.value = '';
+      syncAdd();
+      if (q && q.focus) q.focus();
+    }
+    function showConfirm() {
+      const a = addOf(); if (!a) return;
+      a.confirm = true; el('pp-modal').innerHTML = pa.addConfirmHtml();
+      const k = el('pa-x-keep'); if (k && k.focus) k.focus();
+    }
+    function backToAdd() {
+      const a = addOf(), d = dOf(); if (!a || !d || !a.confirm) return;
+      a.confirm = false; el('pp-modal').innerHTML = pa.addDialogHtml(d, a); syncAddBtns();
+      const b = el('pa-x-cancel'); if (b && b.focus) b.focus();
+    }
+    function closeAdd() { st().add = null; hideDlg(); refocusOpener(); }
+    function cancelAdd() { const a = addOf(); if (!a || S().nextBusy) return; if (pa.cancelAction(a) === 'confirm') showConfirm(); else closeAdd(); }
+    function discardAdd() { if (addOf() && !S().nextBusy) closeAdd(); }
+    // Esc·바깥 클릭(prep.closeNextAsk가 먼저 부른다): true면 창을 닫지 않고 여기서 처리했다(확인 창 띄우기 / 확인 창에서 돌아가기)
+    c.beforeClose = function () {
+      const a = addOf(); if (!a) return false;
+      if (a.confirm) { backToAdd(); return true; }
+      if (pa.cancelAction(a) === 'confirm') { showConfirm(); return true; }
+      st().add = null;
+      return false;
+    };
+
     function submitAssign() {
-      const s = S(), p = st(), d = p.assign && p.assign.d, id = s.selected;
-      if (!d || p.busy || !id) return;
-      const rows = pa.candidateRows(d).filter(function (r) { return !r.off && p.sel.indexOf(r.c.emp_no) >= 0; });
-      if (!rows.length) return;
-      p.busy = true; p.err = '';
-      const skip = p.skip && d.skip, modes = [];
-      env.repaint();
+      const s = S(), p = st(), a = addOf(), d = dOf(), id = s.selected;
+      if (!a || !d || p.busy || !id || a.confirm || !a.right.length) return;
+      const emps = a.right.slice(), by = {}, modes = [];
+      d.candidates.forEach(function (x) { by[x.emp_no] = x; });
+      p.busy = true; s.nextBusy = true; a.err = ''; p.err = '';
+      const skip = a.skip && d.skip;
+      syncAddBtns();
       (function next(k) {
-        if (k >= rows.length) { finish(); return; }
-        env.req('POST', pa.assignUrl(id), pa.assignBody(rows[k].c.emp_no, '', skip), uiOf(pa.UI.assign)).then(function (res) {
+        if (k >= emps.length) { finish(''); return; }
+        env.req('POST', pa.assignUrl(id), pa.assignBody(emps[k], '', skip), uiOf(pa.UI.assign)).then(function (res) {
           if (S() !== s) return;
           modes.push(str(res && res.mode));
-          p.sel = p.sel.filter(function (x) { return x !== rows[k].c.emp_no; });
+          a.right = a.right.filter(function (x) { return x !== emps[k]; }); a.rsel = a.rsel.filter(function (x) { return x !== emps[k]; });
           next(k + 1);
         }).catch(function (e) {
           if (S() !== s) return;
-          p.err = rows[k].c.name + ': ' + msg(e);
-          finish();
+          finish((by[emps[k]] ? by[emps[k]].name : '') + ': ' + msg(e));   // 실패한 사람부터는 오른쪽 명단에 그대로 남긴다
         });
       })(0);
-      function finish() {
-        p.busy = false;
+      function finish(errText) {
+        p.busy = false; s.nextBusy = false;
         if (modes.length) {
           const now = modes.every(function (m) { return m === 'AUTO' || m === 'DIRECT'; });
           env.flash(now ? pa.T.okAsgNow(modes.length) : pa.T.okAsgReq(modes.length));
         }
+        if (errText) { a.err = errText; syncAdd(); loadAssign(id); return; }   // 창은 열어 둔 채 서버 문구를 보인다
+        p.add = null; hideDlg(); p.dlg = null;
         s.refocus = '#pa-assign';
         loadAssign(id);
       }
@@ -488,29 +675,46 @@
         }
         case 'pa-asg-rel-no': { const emp = t.getAttribute('data-emp') || ''; p.relAsk = ''; s.refocus = '[data-act="pa-asg-rel"][data-emp="' + emp + '"]'; env.repaint(); return; }
         case 'pa-asg-req': if (!t.disabled) submitAssign(); return;
+        case 'pa-add-open': openAdd(); return;
+        case 'pa-x-add': moveAdd(true); return;
+        case 'pa-x-rm': moveAdd(false); return;
+        case 'pa-x-clear': clearFind(); return;
+        case 'pa-x-cancel': cancelAdd(); return;
+        case 'pa-x-discard': discardAdd(); return;
+        case 'pa-x-keep': backToAdd(); return;
         default: return;
       }
     };
-    // 체크칸(후보 고르기·건너뛰기) — 상자를 다시 그리지 않고 단추 글자만 맞춘다
+    // 체크칸·부서 고르기 — 목록을 통째로 다시 그리지 않고 단추 상태만 맞춘다(모두 선택·부서 바꾸기만 목록을 다시 그린다)
     c.onChange = function (act, t) {
-      const p = st(), d = p.assign && p.assign.d;
+      const a = addOf(), d = dOf();
       if (act === 'pa-skip') {
-        p.skip = !!t.checked;
-        const n = el('pa-asg-note'); if (n && d) n.textContent = p.skip && d.skip ? pa.T.asgReqNoteSkip : pa.T.asgReqNote;
+        if (a) a.skip = !!t.checked;
+        const n = el('pa-asg-note'); if (n && d) n.textContent = a && a.skip && d.skip ? pa.T.asgReqNoteSkip : pa.T.asgReqNote;
         return;
       }
-      if (act !== 'pa-asg-pick' || !d) return;
-      const emp = t.getAttribute('data-emp') || '', at = p.sel.indexOf(emp);
-      if (t.checked && at < 0) {
-        if (d.assignees.length + p.sel.length >= d.max) { t.checked = false; p.err = pa.T.pickMax(d.max); const er = el('pa-asg-err'); if (er) er.textContent = p.err; return; }
-        p.sel.push(emp);
-      } else if (!t.checked && at >= 0) p.sel.splice(at, 1);
-      p.err = ''; const er2 = el('pa-asg-err'); if (er2) er2.textContent = '';
-      const go = el('pa-asg-go');
-      if (go) {
-        const cnt = pa.candidateRows(d).filter(function (r) { return !r.off && p.sel.indexOf(r.c.emp_no) >= 0; }).length;
-        go.textContent = pa.T.asgReq(cnt); go.disabled = cnt === 0 || p.busy;
+      if (!a || !d || a.confirm) return;
+      const emp = t.getAttribute ? (t.getAttribute('data-emp') || '') : '';
+      switch (act) {
+        case 'pa-x-lpick': toggleIn(a.lsel, emp, !!t.checked); a.err = ''; syncAddBtns(); return;
+        case 'pa-x-rpick': toggleIn(a.rsel, emp, !!t.checked); syncAddBtns(); return;
+        case 'pa-x-lall': {
+          a.lsel = t.checked ? pa.leftRows(d, a).filter(function (r) { return !r.off; }).map(function (r) { return r.c.emp_no; }) : [];
+          syncAdd(); const f = el('pa-xl-all'); if (f && f.focus) f.focus(); return;
+        }
+        case 'pa-x-rall': {
+          a.rsel = t.checked ? a.right.slice() : [];
+          syncAdd(); const f = el('pa-xr-all'); if (f && f.focus) f.focus(); return;
+        }
+        case 'pa-x-dept': a.dept = str(t.value); a.lsel = []; syncAdd(); return;   // 부서·이름을 바꾸면 왼쪽 체크만 비운다(오른쪽 명단은 그대로)
+        default: return;
       }
+    };
+    c.onInput = function (act, t) {
+      const a = addOf();
+      if (act !== 'pa-x-q' || !a || a.confirm) return;
+      a.q = str(t.value); a.lsel = [];
+      syncAdd();
     };
     return c;
   };

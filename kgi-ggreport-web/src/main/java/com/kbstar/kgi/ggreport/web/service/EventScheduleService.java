@@ -92,8 +92,24 @@ public class EventScheduleService {
         return ev == null ? null : EventSchedules.auditTask(ev);
     }
 
+    /** 12-11 기관 상세 제안발표(PT) 저장이 쓰는 행사 코드(EventSchedules 는 패키지 전용이라 컨트롤러용 공개 상수). */
+    public static final String PT_EVENT = EventSchedules.PT;
+
     @Transactional
     public Map<String, Object> save(SysUser me, Actor actor, BoardUiIds.Ui ui, String bidCaseId, String eventRaw, EventSchedIn in) {
+        return saveInternal(me, actor, ui, bidCaseId, eventRaw, in, false);
+    }
+
+    /**
+     * 12-11 기관 상세 4단계 '제안발표(PT)' 저장 — PT 고정, 참석·메모는 현재 개정 값 보존, 첫 날짜 허용(화면이 기관 상세).
+     * 나머지 순서·권한·감사는 save 와 같다. 응답 event 에는 메모·참석 키를 싣지 않는다(기관 상세 계약, security 하-1).
+     */
+    @Transactional
+    public Map<String, Object> savePresentation(SysUser me, Actor actor, BoardUiIds.Ui ui, String bidCaseId, EventSchedIn in) {
+        return saveInternal(me, actor, ui, bidCaseId, EventSchedules.PT, in, true);
+    }
+
+    private Map<String, Object> saveInternal(SysUser me, Actor actor, BoardUiIds.Ui ui, String bidCaseId, String eventRaw, EventSchedIn in, boolean detail) {
         if (!EventSchedules.mayWriteRole(me)) { throw new ApiException(403, DENY); }
         boolean wellFormed = bidCaseId != null && bidCaseId.matches("[A-Za-z0-9._-]{1,64}");
         String state = wellFormed ? preps.selectStateForUpdate(bidCaseId) : null;   // 이 트랜잭션의 첫 문장 — 앞에 일반 SELECT 를 넣지 말 것
@@ -121,6 +137,7 @@ public class EventScheduleService {
         EventSched cur = mapper.selectCurrentOne(bidCaseId, ev);
         int curRev = cur == null ? 0 : cur.getRevNo();
         if (curRev != baseRev) { throw stale(); }
+        if (detail) { in = EventSchedules.keepOthers(in, cur); }   // validate 전에 — 참석·메모는 현재 값 유지
         Map<String, String> depts = deptNames();
         Set<String> selectableDepts = new HashSet<String>(depts.keySet());
         // 기존 개정의 비활성 부서는 유지할 수 있다. 다른 비활성 부서를 새로 지정할 수 없다.
@@ -130,7 +147,7 @@ public class EventScheduleService {
         PrepMeetingDates.Meeting pm = meetings.resolveOne(bidCaseId, ev, false);
         boolean dateChanged = dv.touch && !((pm.date == null ? dv.date == null : pm.date.equals(dv.date)) && pm.tbd == dv.tbd);
         if (dateChanged) {
-            requireDateAllowed(ev, me, active, pm);
+            requireDateAllowed(ev, me, active, pm, detail);
             if (PrepSteps.BOARD.equals(ev)) {   // 실제 개최일은 결과 값 — 잠금 유지(사용자 12-07). PrepPlanService.save 와 같은 규칙
                 BoardMaterial cm = meetings.currentMaterial(bidCaseId, false);
                 if (cm != null && (BoardMaterialService.PASSED.equals(cm.getResultCd()) || BoardMaterialService.REJECTED.equals(cm.getResultCd()))) {
@@ -184,7 +201,16 @@ public class EventScheduleService {
         out.put("saved", !same || dateChanged);
         out.put("date_saved", dateChanged);
         out.put("fields_saved", !same);   // 접근 이력 code 구분용(날짜만 저장 = SCHED_SET)
-        out.put("event", viewOf(saved, depts, planRow, dateChanged ? dv.date : pm.date, dateChanged ? dv.tbd : pm.tbd));
+        Map<String, Object> evView = viewOf(saved, depts, planRow, dateChanged ? dv.date : pm.date, dateChanged ? dv.tbd : pm.tbd);
+        if (detail) {   // 기관 상세 계약 — 메모·참석(사람·활동)은 싣지 않는다
+            evView.remove("memo");
+            evView.remove("attend_ceo");
+            evView.remove("attend_exec_head");
+            evView.remove("attend_dept_head");
+            evView.remove("attend_dept_cds");
+            evView.remove("attend_dept_names");
+        }
+        out.put("event", evView);
         return out;
     }
 
@@ -295,11 +321,12 @@ public class EventScheduleService {
      * S1: 이사회는 활성 담당만(BOARD_DATE_ASSIGNEE_ONLY_RULE) → 403 BOARD_DATE_ASSIGNEE_ONLY. 나머지 5개 행사는 canEdit 그대로(팀장·부장 가능).
      * S6: PT·협약식 첫 날짜(plan 개정·날짜 없음)는 409 FIRST_DATE_ELSEWHERE(FIRST_DATE_ELSEWHERE_RULE).
      */
-    private static void requireDateAllowed(String ev, SysUser me, Set<String> active, PrepMeetingDates.Meeting pm) {
+    private static void requireDateAllowed(String ev, SysUser me, Set<String> active, PrepMeetingDates.Meeting pm, boolean detail) {
         if (boardDateDenied(ev, me, active)) {
             throw EventSchedules.coded(403, "BOARD_DATE_ASSIGNEE_ONLY", "이사회 개최일은 담당 영업만 바꿀 수 있습니다.");
         }
-        if (FIRST_DATE_ELSEWHERE_RULE && (EventSchedules.PT.equals(ev) || EventSchedules.CEREMONY.equals(ev)) && pm.row == null && pm.date == null) {
+        // detail = 기관 상세에서 온 PT 저장 — '다른 곳'이 바로 여기라 첫 날짜를 허용한다(12-07 canEdit 결정: 팀장·부장 포함)
+        if (FIRST_DATE_ELSEWHERE_RULE && !detail && (EventSchedules.PT.equals(ev) || EventSchedules.CEREMONY.equals(ev)) && pm.row == null && pm.date == null) {
             throw EventSchedules.coded(409, "FIRST_DATE_ELSEWHERE", "날짜는 기관 상세에서 먼저 정해 주세요.");
         }
     }

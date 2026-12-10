@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>담당자 배정 — 좌우 두 목록 창 시안 B2 (2026-12-11)</title>
+<style>
+/* frontend/index.html :root 값 그대로(변수 이름 동결) */
+:root { --bg:#d9dee5; --panel:#ffffff; --panel2:#f6f7f9; --line:#9aa3ad;
+      --line-strong:#4f5963; --fg:#1e2124; --muted:#464c53;
+      --red:#bd2c0f; --orange:#8a5c00; --blue:#0a65ab; --gray:#5c6670; --green:#1d6f3a;
+      --accent-color:#0b50d0;
+      --mono:"KB Text",Consolas,"Malgun Gothic",monospace;
+      --font-text:"KB Text","Malgun Gothic","Segoe UI",sans-serif;
+      --font-display:"KB Display","KB Text","Malgun Gothic","Segoe UI",sans-serif;
+      --r-lg:6px; --r:4px; --r-sm:2px; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.5 var(--font-text); }
+.wrap { max-width:1360px; margin:0 auto; padding:20px 20px 48px; }
+.sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+button, input, select { font:inherit; font-size:14px; color:var(--fg); }
+button { min-height:32px; padding:0 12px; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--panel); cursor:pointer; }
+button:disabled { background:var(--panel2); color:var(--gray); border-color:var(--line); border-style:dashed; cursor:not-allowed; }
+input[type=text], input[type=search], input[type=date], select { height:32px; padding:0 8px; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--panel); accent-color:var(--accent-color); }
+input[type=checkbox] { width:16px; height:16px; margin:0; accent-color:var(--accent-color); }
+:focus-visible { outline:2px solid var(--accent-color); outline-offset:2px; }
+
+/* 시안 틀 */
+.intro { background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r-lg); padding:14px 18px; }
+.intro h1 { margin:0 0 6px; font:700 16px var(--font-display); }
+.intro p { margin:4px 0; color:var(--muted); max-width:78ch; }
+.intro ul { margin:6px 0 0; padding-left:18px; color:var(--muted); }
+.frame { margin-top:24px; }
+.frame-cap { margin:0 0 6px; font-size:15px; font-weight:700; }
+.frame-cap span { font-weight:400; color:var(--muted); }
+.why { margin:6px 0 0; font-size:13px; color:var(--muted); max-width:90ch; }
+.step { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:10px 12px; max-width:880px; }
+.step-h { margin:0 0 2px; font-size:15px; font-weight:700; }
+.boxonly { max-width:880px; }
+
+/* 배정 상자(.pa-sec) — 실제 CSS 값 */
+.pa-sec { margin-top:10px; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--panel); }
+.pa-sec-h { display:grid; grid-template-columns:18px minmax(0,1fr) auto; gap:8px; align-items:center; min-height:36px; padding:6px 10px; background:var(--panel2); border-bottom:1px solid var(--line); border-radius:var(--r) var(--r) 0 0; font-size:15px; font-weight:700; }
+.pa-n { font:400 14px var(--mono); color:var(--muted); }
+.pa-sum { font-size:14px; font-weight:400; color:var(--muted); }
+.pa-sec-b { display:flex; flex-direction:column; gap:10px; padding:10px 12px 12px; font-size:14px; }
+.pa-note { margin:0; font-size:14px; color:var(--muted); }
+.pa-sub { margin:0; font-size:14px; font-weight:700; }
+.pa-chip { font-size:14px; font-weight:700; color:var(--muted); }
+.pa-chip.blue { color:var(--blue); }
+.pa-gray { color:var(--gray); }
+.pa-pri { min-height:32px; padding:0 14px; font-weight:700; color:#fff; background:var(--accent-color); border:1px solid var(--accent-color); border-radius:var(--r); }
+.pa-pri:disabled { color:var(--gray); background:var(--panel2); border:1px dashed var(--line); }
+.pa-tbl { width:100%; border-collapse:collapse; font-size:14px; }
+.pa-tbl th, .pa-tbl td { border:1px solid var(--line); padding:5px 8px; text-align:center; }
+.pa-tbl thead th { background:#eef1f5; color:var(--muted); font-weight:400; }
+.pa-tbl tr.is-off td { color:var(--muted); }
+.pa-tbl .pa-chk-c { width:36px; }
+.pa-tbl .pa-act-c { width:1%; white-space:nowrap; text-align:right; }
+.pa-tbl tr.is-on td { background:color-mix(in srgb, var(--accent-color) 9%, var(--panel)); }
+.pa-none td { padding:14px 10px; text-align:left; color:var(--fg); }
+.pa-none p { margin:0; }
+.pa-none .pa-note { margin-top:2px; }
+.pa-none button { margin-top:8px; }
+.add-row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+
+/* 찾기 줄(부서 + 이름) */
+.pa-find { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; }
+.pa-find label { display:inline-flex; align-items:center; gap:6px; color:var(--muted); }
+.pa-find select { min-width:10.5em; }
+.pa-find input { width:11em; }
+.pa-scroll { overflow:auto; border:1px solid var(--line); }
+.pa-scroll .pa-tbl { border-style:hidden; }
+.pa-scroll thead th { position:sticky; top:0; z-index:1; box-shadow:inset 0 -1px 0 var(--line); }
+
+/* 날짜 두 줄 — 이름표 10em 고정으로 입력란 왼쪽 끝 맞춤 */
+.pa-due { display:flex; flex-direction:column; gap:6px; margin-top:4px; padding-top:10px; border-top:1px solid var(--line); }
+.ts-form { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:15px; }
+.pa-due .ts-form > .pa-sub { flex:0 0 10em; color:var(--fg); font-size:14px; }
+.pa-due input[type=date] { width:10.5em; }
+.pa-due .hint { font-size:14px; color:var(--muted); }
+
+/* 작은 창(공통 팝업 틀 .dlg 흉내) — 폭 880px */
+.backdrop { padding:18px 12px; background:color-mix(in srgb, var(--fg) 45%, transparent); border-radius:var(--r); }
+.dlg { width:min(880px, 100%); margin:0 auto; background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r-lg); display:flex; flex-direction:column; }
+.dlg-bar { min-height:52px; display:flex; align-items:center; gap:12px; padding:0 12px 0 20px; border-bottom:1px solid var(--line); }
+.dlg-t { flex:1 1 auto; margin:0; font-size:16px; font-weight:700; }
+.dlg-body { display:flex; flex-direction:column; gap:12px; padding:14px 20px 16px; }
+.dlg-foot { display:flex; align-items:center; gap:8px; padding:12px 20px; border-top:1px solid var(--line); }
+.dlg-foot .pa-note { margin-right:auto; }
+
+/* 새로 더하는 것 — 좌우 두 목록 */
+.xfer { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; }
+.xfer-col { display:flex; flex-direction:column; gap:6px; min-width:0; height:300px; }
+.xfer-h { margin:0; font-size:14px; font-weight:700; }
+.xfer-h .n { font-weight:400; color:var(--muted); }
+.xfer .pa-scroll { flex:1 1 auto; min-height:0; }
+.xfer .pa-tbl th, .xfer .pa-tbl td { padding:5px 6px; word-break:keep-all; }
+.xfer .pa-tbl td:nth-child(3), .xfer .pa-tbl td:nth-child(4) { white-space:nowrap; }
+.xfer-move { display:flex; justify-content:center; gap:8px; }
+.xfer-empty td { height:180px; text-align:center; vertical-align:middle; color:var(--muted); }
+/* 같은 업무 둘째 사람 — 안내 + 겹친 줄(글자 '(겹침)'과 바탕 두 가지로) */
+.pa-alert { margin:0; padding:6px 10px; border:1px solid var(--red); border-left-width:4px; border-radius:var(--r); color:var(--red); font-weight:700; background:var(--panel); }
+.pa-tbl tr.is-x td { background:color-mix(in srgb, var(--red) 8%, var(--panel)); }
+.pa-x { color:var(--red); font-weight:700; white-space:nowrap; }
+
+.decide { margin-top:24px; background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r-lg); padding:14px 18px; }
+.decide h2 { margin:0 0 8px; font-size:16px; }
+.decide .pa-tbl td { text-align:left; vertical-align:top; }
+.decide .pa-tbl td:first-child { width:12em; font-weight:700; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<section class="intro" aria-labelledby="t-intro">
+<h1 id="t-intro">담당자 배정 상자와 [+ 담당자 추가] 창 — B안 확정판 (B2)</h1>
+<p>기관 상세 › 2 제안서 작성 › 1단계 '담당자 및 마감일정'의 배정 상자입니다. 상자에는 배정 표만 두고, [+ 담당자 추가]를 누르면 열리는 창에서 왼쪽 '검색 결과'에서 골라 오른쪽 '배정 요청 명단'으로 옮긴 뒤 요청합니다.</p>
+<ul>
+<li>찾기는 부서와 이름 두 가지뿐입니다.</li>
+<li>오른쪽으로 옮긴 사람은 왼쪽 목록에서 빠지고, [← 왼쪽으로]로 되돌리면 다시 나타납니다.</li>
+<li>[배정 요청 (n명)]의 n은 오른쪽 명단의 수입니다.</li>
+<li>사람 이름·부서·팀 이름은 모양을 보이기 위한 예시입니다.</li>
+</ul>
+</section>
+
+<!-- ═══ 장면 1 ═══ -->
+<div class="frame">
+<p class="frame-cap">장면 1. 처음 <span>(상자, 그리고 [+ 담당자 추가]를 누르면 열리는 창)</span></p>
+<div class="step">
+  <p class="step-h">1단계 담당자 및 마감일정</p>
+  <div class="pa-sec">
+    <div class="pa-sec-h"><span class="pa-n">1.</span><span>작성 담당자 배정</span><span class="pa-sum">배정 0 / 10명</span></div>
+    <div class="pa-sec-b">
+      <table class="pa-tbl"><caption class="sr-only">배정된 담당자</caption>
+        <thead><tr><th>소속</th><th>이름</th><th>업무</th></tr></thead>
+        <tbody><tr class="pa-none"><td colspan="3"><p class="pa-note">아직 배정된 사람이 없습니다. 전산·디자이너 담당자를 1명 이상 배정해야 이 단계가 끝납니다.</p></td></tr></tbody>
+      </table>
+      <div class="add-row"><button type="button" class="pa-pri" aria-haspopup="dialog">+ 담당자 추가</button></div>
+      <p class="pa-note">결재자: 대상이 속한 팀의 팀장이 승인합니다. 대상이 전산팀장이면 그 직속 상위자인 부장이 승인합니다(전산팀원은 전산팀장, 디자이너는 그 건의 영업팀장 승인).</p>
+      <div class="pa-due">
+        <div class="ts-form"><label class="pa-sub" for="s1-d1">제안서 작성기한</label><input id="s1-d1" type="date" value="2026-12-24"><button type="button">저장</button></div>
+        <div class="ts-form"><label class="pa-sub" for="s1-d2">제안서 공고 마감일</label><input id="s1-d2" type="date" value="2026-12-30" readonly><span class="hint">공고에서 확인한 날짜</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="backdrop" style="margin-top:10px">
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="s1-t">
+    <header class="dlg-bar"><h3 class="dlg-t" id="s1-t">담당자 추가</h3></header>
+    <div class="dlg-body">
+      <div class="pa-find" role="search" aria-label="담당자 찾기">
+        <label>부서 <select><option selected>전체 부서</option><option>전산부</option><option>마케팅부</option><option>소속 정보 없음</option></select></label>
+        <label>이름 <input type="search" placeholder="이름 검색" autocomplete="off"></label>
+      </div>
+      <div class="xfer">
+        <section class="xfer-col" aria-labelledby="s1-lh">
+          <h4 class="xfer-h" id="s1-lh">검색 결과 <span class="n" aria-live="polite">8명</span></h4>
+          <div class="pa-scroll">
+          <table class="pa-tbl" aria-label="검색 결과"><caption class="sr-only">검색 결과 — 전체 부서</caption>
+            <thead><tr><th class="pa-chk-c"><input type="checkbox" aria-label="검색 결과 모두 선택"></th><th>소속</th><th>이름</th><th>업무</th><th>승인할 사람</th></tr></thead>
+            <tbody>
+              <tr><td class="pa-chk-c"><input type="checkbox" aria-label="권전산 선택"></td><td>전산부 IT기획팀</td><td>권전산</td><td><span class="pa-chip">전산</span></td><td>오전산</td></tr>
+              <tr><td class="pa-chk-c"><input type="checkbox" aria-label="문태양 선택"></td><td>전산부 IT기획팀</td><td>문태양</td><td><span class="pa-chip">전산</span></td><td>오전산</td></tr>
+              <tr><td class="pa-chk-c"><input type="checkbox" aria-label="서지안 선택"></td><td>마케팅부 디자인팀</td><td>서지안</td><td><span class="pa-chip blue">디자인</span></td><td>박영업</td></tr>
+              <tr><td class="pa-chk-c"><input type="checkbox" aria-label="양서현 선택"></td><td>전산부 IT개발팀</td><td>양서현</td><td><span class="pa-chip">전산</span></td><td>조은우</td></tr>
+              <tr><td class="pa-chk-c"><input type="checkbox" aria-label="오전산 선택"></td><td>전산부 IT기획팀</td><td>오전산</td><td><span class="pa-chip">전산</span></td><td>정부장</td></tr>
+              <tr><td class="pa-chk-c"><input type="checkbox" aria-label="임하늘 선택"></td><td>마케팅부 디자인팀</td><td>임하늘</td><td><span class="pa-chip blue">디자인</span></td><td>박영업</td></tr>
+              <tr><td class="pa-chk-c"><input type="checkbox" aria-label="한디자 선택"></td><td>—</td><td>한디자</td><td><span class="pa-chip blue">디자인</span></td><td>박영업</td></tr>
+              <tr class="is-off"><td class="pa-chk-c"><input type="checkbox" disabled aria-label="홍지후 선택 — 승인할 사람 없음"></td><td>전산부 IT개발팀</td><td>홍지후</td><td><span class="pa-chip">전산</span></td><td><span class="pa-gray">승인할 사람 없음</span></td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+        <section class="xfer-col" aria-labelledby="s1-rh">
+          <h4 class="xfer-h" id="s1-rh">배정 요청 명단 <span class="n" aria-live="polite">0명</span></h4>
+          <div class="pa-scroll">
+          <table class="pa-tbl" aria-label="배정 요청 명단"><caption class="sr-only">배정 요청 명단</caption>
+            <thead><tr><th class="pa-chk-c"><input type="checkbox" disabled aria-label="배정 요청 명단 모두 선택"></th><th>소속</th><th>이름</th><th>업무</th><th>승인할 사람</th></tr></thead>
+            <tbody><tr class="xfer-empty"><td colspan="5">왼쪽에서 고른 뒤 [오른쪽으로 →]를 누르세요.</td></tr></tbody>
+          </table>
+          </div>
+        </section>
+      </div>
+      <div class="xfer-move"><button type="button" disabled>오른쪽으로 →</button><button type="button" disabled>← 왼쪽으로</button></div>
+    </div>
+    <footer class="dlg-foot"><p class="pa-note">요청하면 승인할 사람에게 결재가 갑니다.</p><button type="button">취소</button><button type="button" class="pa-pri" disabled>배정 요청 (0명)</button></footer>
+  </div>
+</div>
+<p class="why">창이 열리면 포커스는 이름 검색 칸으로 갑니다. 두 이동 단추는 각 목록에서 한 명 이상 체크해야 켜집니다. Esc나 [취소]로 닫으면 오른쪽 명단은 버려지고 포커스는 [+ 담당자 추가]로 돌아옵니다.</p>
+</div>
+
+<!-- ═══ 장면 2 ═══ -->
+<div class="frame">
+<p class="frame-cap">장면 2. 부서를 골라 2명을 오른쪽으로 옮긴 상태 <span>(전산부에서 권전산, 마케팅부에서 서지안을 옮기고 지금 부서 = 마케팅부)</span></p>
+<div class="backdrop">
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="s2-t">
+    <header class="dlg-bar"><h3 class="dlg-t" id="s2-t">담당자 추가</h3></header>
+    <div class="dlg-body">
+      <div class="pa-find" role="search" aria-label="담당자 찾기">
+        <label>부서 <select><option>전체 부서</option><option>전산부</option><option selected>마케팅부</option><option>소속 정보 없음</option></select></label>
+        <label>이름 <input type="search" placeholder="이름 검색" autocomplete="off"></label>
+      </div>
+      <div class="xfer">
+        <section class="xfer-col" aria-labelledby="s2-lh">
+          <h4 class="xfer-h" id="s2-lh">검색 결과 <span class="n" aria-live="polite">1명</span></h4>
+          <div class="pa-scroll">
+          <table class="pa-tbl" aria-label="검색 결과"><caption class="sr-only">검색 결과 — 마케팅부</caption>
+            <thead><tr><th class="pa-chk-c"><input type="checkbox" aria-label="검색 결과 모두 선택"></th><th>소속</th><th>이름</th><th>업무</th><th>승인할 사람</th></tr></thead>
+            <tbody>
+              <tr><td class="pa-chk-c"><input type="checkbox" aria-label="임하늘 선택"></td><td>마케팅부 디자인팀</td><td>임하늘</td><td><span class="pa-chip blue">디자인</span></td><td>박영업</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+        <section class="xfer-col" aria-labelledby="s2-rh">
+          <h4 class="xfer-h" id="s2-rh">배정 요청 명단 <span class="n" aria-live="polite">2명</span></h4>
+          <div class="pa-scroll">
+          <table class="pa-tbl" aria-label="배정 요청 명단"><caption class="sr-only">배정 요청 명단</caption>
+            <thead><tr><th class="pa-chk-c"><input type="checkbox" aria-label="배정 요청 명단 모두 선택"></th><th>소속</th><th>이름</th><th>업무</th><th>승인할 사람</th></tr></thead>
+            <tbody>
+              <tr><td class="pa-chk-c"><input type="checkbox" aria-label="권전산 선택"></td><td>전산부 IT기획팀</td><td>권전산</td><td><span class="pa-chip">전산</span></td><td>오전산</td></tr>
+              <tr><td class="pa-chk-c"><input type="checkbox" aria-label="서지안 선택"></td><td>마케팅부 디자인팀</td><td>서지안</td><td><span class="pa-chip blue">디자인</span></td><td>박영업</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+      </div>
+      <div class="xfer-move"><button type="button" disabled>오른쪽으로 →</button><button type="button" disabled>← 왼쪽으로</button></div>
+    </div>
+    <footer class="dlg-foot"><p class="pa-note">요청하면 승인할 사람에게 결재가 갑니다.</p><button type="button">취소</button><button type="button" class="pa-pri">배정 요청 (2명)</button></footer>
+  </div>
+</div>
+<p class="why">부서를 바꿔도 오른쪽 명단은 그대로입니다. 오른쪽으로 옮긴 사람(서지안)은 마케팅부를 골라도 왼쪽에 다시 나오지 않습니다. 옮긴 줄은 체크가 풀린 채 오른쪽 맨 아래에 붙습니다.</p>
+</div>
+
+<!-- ═══ 장면 2-b ═══ -->
+<div class="frame">
+<p class="frame-cap">장면 2-b. 같은 업무 둘째 사람을 넣은 상태 <span>(기본안: 옮기기는 되지만 붉은 안내가 뜨고 [배정 요청]이 꺼짐)</span></p>
+<div class="backdrop">
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="s2b-t">
+    <header class="dlg-bar"><h3 class="dlg-t" id="s2b-t">담당자 추가</h3></header>
+    <div class="dlg-body">
+      <div class="pa-find" role="search" aria-label="담당자 찾기">
+        <label>부서 <select><option>전체 부서</option><option selected>전산부</option><option>마케팅부</option><option>소속 정보 없음</option></select></label>
+        <label>이름 <input type="search" placeholder="이름 검색" autocomplete="off"></label>
+      </div>
+      <div class="xfer">
+        <section class="xfer-col" aria-labelledby="s2b-lh">
+          <h4 class="xfer-h" id="s2b-lh">검색 결과 <span class="n" aria-live="polite">3명</span></h4>
+          <div class="pa-scroll">
+          <table class="pa-tbl" aria-label="검색 결과"><caption class="sr-only">검색 결과 — 전산부</caption>
+            <thead><tr><th class="pa-chk-c"><input type="checkbox" aria-label="검색 결과 모두 선택"></th><th>소속</th><th>이름</th><th>업무</th><th>승인할 사람</th></tr></thead>
+            <tbody>
+              <tr><td class="pa-chk-c"><input type="checkbox" aria-label="양서현 선택"></td><td>전산부 IT개발팀</td><td>양서현</td><td><span class="pa-chip">전산</span></td><td>조은우</td></tr>
+              <tr><td class="pa-chk-c"><input type="checkbox" aria-label="오전산 선택"></td><td>전산부 IT기획팀</td><td>오전산</td><td><span class="pa-chip">전산</span></td><td>정부장</td></tr>
+              <tr class="is-off"><td class="pa-chk-c"><input type="checkbox" disabled aria-label="홍지후 선택 — 승인할 사람 없음"></td><td>전산부 IT개발팀</td><td>홍지후</td><td><span class="pa-chip">전산</span></td><td><span class="pa-gray">승인할 사람 없음</span></td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+        <section class="xfer-col" aria-labelledby="s2b-rh">
+          <h4 class="xfer-h" id="s2b-rh">배정 요청 명단 <span class="n" aria-live="polite">3명</span></h4>
+          <p class="pa-alert" id="s2b-x" role="alert">전산 담당은 한 번에 1명만 요청할 수 있습니다. 권전산, 문태양 중 1명을 왼쪽으로 옮기세요.</p>
+          <div class="pa-scroll">
+          <table class="pa-tbl" aria-label="배정 요청 명단"><caption class="sr-only">배정 요청 명단 — 전산 2명 겹침</caption>
+            <thead><tr><th class="pa-chk-c"><input type="checkbox" aria-label="배정 요청 명단 모두 선택"></th><th>소속</th><th>이름</th><th>업무</th><th>승인할 사람</th></tr></thead>
+            <tbody>
+              <tr class="is-x"><td class="pa-chk-c"><input type="checkbox" aria-label="권전산 선택 — 전산 겹침"></td><td>전산부 IT기획팀</td><td>권전산 <span class="pa-x">(겹침)</span></td><td><span class="pa-chip">전산</span></td><td>오전산</td></tr>
+              <tr><td class="pa-chk-c"><input type="checkbox" aria-label="서지안 선택"></td><td>마케팅부 디자인팀</td><td>서지안</td><td><span class="pa-chip blue">디자인</span></td><td>박영업</td></tr>
+              <tr class="is-x"><td class="pa-chk-c"><input type="checkbox" aria-label="문태양 선택 — 전산 겹침"></td><td>전산부 IT기획팀</td><td>문태양 <span class="pa-x">(겹침)</span></td><td><span class="pa-chip">전산</span></td><td>오전산</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+      </div>
+      <div class="xfer-move"><button type="button" disabled>오른쪽으로 →</button><button type="button" disabled>← 왼쪽으로</button></div>
+    </div>
+    <footer class="dlg-foot"><p class="pa-note">요청하면 승인할 사람에게 결재가 갑니다.</p><button type="button">취소</button><button type="button" class="pa-pri" disabled aria-describedby="s2b-x">배정 요청 (3명)</button></footer>
+  </div>
+</div>
+<p class="why">서버는 한 업무(전산·디자인)의 처음 배정 결재가 진행 중이면 같은 업무의 다른 사람 요청을 받지 않습니다. 그래서 겹친 채로 보내면 둘째가 실패합니다. 겹친 줄은 '(겹침)' 글자와 붉은 바탕 두 가지로 표시합니다. 한 명을 왼쪽으로 옮기면 안내가 사라지고 [배정 요청]이 다시 켜집니다.</p>
+</div>
+
+<!-- ═══ 장면 3 ═══ -->
+<div class="frame">
+<p class="frame-cap">장면 3. 이름 검색 결과 0건 <span>(부서 = 전체, 이름 = 김 — 오른쪽 명단은 그대로)</span></p>
+<div class="backdrop">
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="s3-t">
+    <header class="dlg-bar"><h3 class="dlg-t" id="s3-t">담당자 추가</h3></header>
+    <div class="dlg-body">
+      <div class="pa-find" role="search" aria-label="담당자 찾기">
+        <label>부서 <select><option selected>전체 부서</option><option>전산부</option><option>마케팅부</option><option>소속 정보 없음</option></select></label>
+        <label>이름 <input type="search" placeholder="이름 검색" autocomplete="off" value="김"></label>
+      </div>
+      <div class="xfer">
+        <section class="xfer-col" aria-labelledby="s3-lh">
+          <h4 class="xfer-h" id="s3-lh">검색 결과 <span class="n" aria-live="polite">0명</span></h4>
+          <div class="pa-scroll">
+          <table class="pa-tbl" aria-label="검색 결과"><caption class="sr-only">검색 결과 — 결과 없음</caption>
+            <thead><tr><th class="pa-chk-c"><input type="checkbox" disabled aria-label="검색 결과 모두 선택"></th><th>소속</th><th>이름</th><th>업무</th><th>승인할 사람</th></tr></thead>
+            <tbody><tr class="pa-none"><td colspan="5">
+              <p>'김' 검색 결과가 없습니다.</p>
+              <p class="pa-note">전산팀·전산팀장·디자이너만 나옵니다. 이미 정해졌거나 결재 중인 업무의 사람, 오른쪽 명단에 있는 사람도 빠집니다.</p>
+              <button type="button">검색 지우기</button>
+            </td></tr></tbody>
+          </table>
+          </div>
+        </section>
+        <section class="xfer-col" aria-labelledby="s3-rh">
+          <h4 class="xfer-h" id="s3-rh">배정 요청 명단 <span class="n" aria-live="polite">2명</span></h4>
+          <div class="pa-scroll">
+          <table class="pa-tbl" aria-label="배정 요청 명단"><caption class="sr-only">배정 요청 명단</caption>
+            <thead><tr><th class="pa-chk-c"><input type="checkbox" aria-label="배정 요청 명단 모두 선택"></th><th>소속</th><th>이름</th><th>업무</th><th>승인할 사람</th></tr></thead>
+            <tbody>
+              <tr><td class="pa-chk-c"><input type="checkbox" aria-label="권전산 선택"></td><td>전산부 IT기획팀</td><td>권전산</td><td><span class="pa-chip">전산</span></td><td>오전산</td></tr>
+              <tr class="is-on"><td class="pa-chk-c"><input type="checkbox" checked aria-label="서지안 선택"></td><td>마케팅부 디자인팀</td><td>서지안</td><td><span class="pa-chip blue">디자인</span></td><td>박영업</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </section>
+      </div>
+      <div class="xfer-move"><button type="button" disabled>오른쪽으로 →</button><button type="button">← 왼쪽으로</button></div>
+    </div>
+    <footer class="dlg-foot"><p class="pa-note">요청하면 승인할 사람에게 결재가 갑니다.</p><button type="button">취소</button><button type="button" class="pa-pri">배정 요청 (2명)</button></footer>
+  </div>
+</div>
+<p class="why">0건이어도 표 머리줄을 남겨 거르기 때문에 비었다는 것을 보입니다. [검색 지우기]는 이름 칸만 비웁니다(부서는 그대로). 오른쪽에서 서지안을 체크해 [← 왼쪽으로]가 켜진 모습입니다.</p>
+</div>
+
+<!-- ═══ 장면 4 ═══ -->
+<div class="frame">
+<p class="frame-cap">장면 4. 배정 요청 뒤 <span>(창이 닫히고 상자 표에 결재 대기 2줄)</span></p>
+<div class="boxonly">
+<div class="pa-sec">
+  <div class="pa-sec-h"><span class="pa-n">1.</span><span>작성 담당자 배정</span><span class="pa-sum">배정 0 / 10명 · 대기 2건</span></div>
+  <div class="pa-sec-b">
+    <table class="pa-tbl"><caption class="sr-only">배정된 담당자와 결재 대기</caption>
+      <thead><tr><th>소속</th><th>이름</th><th>업무</th><th class="pa-act-c"><span class="sr-only">동작</span></th></tr></thead>
+      <tbody>
+        <tr class="is-off"><td>전산부 IT기획팀</td><td>권전산 <span class="pa-gray">(결재 대기, 오전산)</span></td><td><span class="pa-chip">전산</span></td><td class="pa-act-c"><button type="button" aria-label="권전산 결재 요청 취소">결재 요청 취소</button></td></tr>
+        <tr class="is-off"><td>마케팅부 디자인팀</td><td>서지안 <span class="pa-gray">(결재 대기, 박영업)</span></td><td><span class="pa-chip blue">디자인</span></td><td class="pa-act-c"><button type="button" aria-label="서지안 결재 요청 취소">결재 요청 취소</button></td></tr>
+      </tbody>
+    </table>
+    <div class="add-row"><button type="button" disabled aria-describedby="s4-why">+ 담당자 추가</button><span class="pa-note" id="s4-why">전산·디자인 담당이 모두 정해졌거나 결재 중이라 더 고를 사람이 없습니다. 바꾸려면 [제안팀 구성·배정]에서 담당 변경을 요청합니다.</span></div>
+    <p class="pa-note">결재자: 대상이 속한 팀의 팀장이 승인합니다. 대상이 전산팀장이면 그 직속 상위자인 부장이 승인합니다(전산팀원은 전산팀장, 디자이너는 그 건의 영업팀장 승인).</p>
+    <div class="pa-due">
+      <div class="ts-form"><label class="pa-sub" for="s4-d1">제안서 작성기한</label><input id="s4-d1" type="date" value="2026-12-24"><button type="button">저장</button></div>
+      <div class="ts-form"><label class="pa-sub" for="s4-d2">제안서 공고 마감일</label><input id="s4-d2" type="date" value="2026-12-30" readonly><span class="hint">공고에서 확인한 날짜</span></div>
+    </div>
+  </div>
+</div>
+</div>
+<p class="why">배정된 사람과 결재 대기를 한 표에 합칩니다. 결재 대기 줄은 회색 글자와 '(결재 대기, 결재자)' 글로 구분해 색만으로 전하지 않습니다. 승인되면 회색이 풀리고 동작 단추가 [해제]로 바뀝니다. 날짜 두 줄의 이름표는 10em으로 맞춰 입력란 왼쪽 끝이 한 줄에 섭니다. '사전준비 승인 요청' 줄은 없습니다.</p>
+</div>
+
+<section class="decide" aria-labelledby="t-dec">
+<h2 id="t-dec">정할 것</h2>
+<table class="pa-tbl">
+<thead><tr><th>무엇</th><th>시안의 기본안</th><th>다른 길</th></tr></thead>
+<tbody>
+  <tr><td>같은 업무 둘째 사람</td><td>오른쪽으로 옮길 수는 있고, 오른쪽 위 붉은 안내와 줄 표시 '(겹침)'으로 알리며 [배정 요청]을 끕니다(장면 2-b). 서버는 같은 업무의 처음 배정 결재가 진행 중이면 다른 사람 요청을 409로 거절합니다.</td><td>옮기기 자체를 막습니다. 그 사람은 왼쪽에 남고 같은 문구를 왼쪽 위에 띄웁니다. 누르는 순간 막혀 헷갈릴 수 있지만 요청 단추가 꺼질 일은 없습니다.</td></tr>
+  <tr><td>이미 정해진 업무의 후보</td><td>서버(12-08)가 전산이나 디자인 자리가 이미 차 있거나 결재 중이면 그 업무 후보를 아예 보내지 않습니다. 창에는 0건 안내에만 이유를 적습니다.</td><td>창 위에 "전산 담당은 이미 정해져 전산 후보는 나오지 않습니다" 한 줄을 늘 띄웁니다.</td></tr>
+  <tr><td>[취소]로 닫을 때</td><td>오른쪽 명단을 묻지 않고 버립니다(요청 전이라 잃는 것이 적음).</td><td>오른쪽에 1명 이상 있으면 "고른 사람을 버리고 닫을까요?"를 묻습니다.</td></tr>
+  <tr><td>부서 목록</td><td>후보들의 부서만 모아 '전체 부서'와 '소속 정보 없음'을 앞뒤에 둡니다.</td><td>조직 전체 부서를 다 보여 줍니다(후보 0명인 부서도 나옴).</td></tr>
+</tbody>
+</table>
+</section>
+
+</div>
+</body>
+</html>

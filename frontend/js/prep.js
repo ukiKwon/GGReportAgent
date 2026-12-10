@@ -89,6 +89,7 @@
       GOAL_CHANGE_PENDING: '목표 기관 변경 결재가 진행 중이라 사전준비를 시작할 수 없습니다. 결재가 끝난 뒤 시작하세요.',
     },
     fileHint: 'HWPX·PDF·xlsx·docx, 한 파일 30MB 이하',
+    ptFileHint: 'PPTX·PDF·DOCX, 한 파일 30MB 이하, 여러 파일 가능. 올리지 않아도 이 단계는 끝납니다.',   // 제안발표(PT) 발표 자료(12-11) — 선택
     fileEmpty: '아직 올린 파일이 없습니다. 수익성 분석표를 올리고 확정본으로 지정하면 이 과제가 완료됩니다.',
     uploading: '올리는 중…',
     okChangeReq: function (res) {
@@ -643,6 +644,7 @@
     return '<span class="pp-fsize">' + esc(T.piiOk) + '</span>';
   }
   // 첨부 종류: T3(수익성 분석표 — 확정본 지정이 있다) · NOTICE(입찰공고 원본) · BOARD_ADD(이사회 추가 자료) · BOARD_RES(이사회 결과 문서)
+  prep.FILE_ACCEPT = '.hwpx,.pdf,.xlsx,.docx';   // 숨은 파일 입력의 기본 형식(종류가 accept를 따로 주면 그것)
   prep.FILE_KINDS = {
     T3: { title: '수익성 분석표 파일', empty: T.fileEmpty, hint: T.fileHint, pick: true },
     NOTICE: { title: '', empty: '', hint: T.fileHint, pick: false },
@@ -655,6 +657,8 @@
     RATE_DOC: { title: '', empty: '', hint: T.fileHint, pick: false },   // 금리 승인 담당자 파일(구획 3)
     RATE_PRE: { title: '', empty: '', hint: T.fileHint, pick: false },   // 금리 승인 결과 문서(구획 4, 기존 승인 문서 종류)
     PROP_APPR: { title: '', empty: '', hint: T.fileHint, pick: false },   // 제안서 품의 자료(제안서 작성 3단계, 12-07). 제안서 확정본(PROP_FINAL)은 올리지 않고 작업함 결재에서 자동 연계된다.
+    PT_DOC: { title: '', empty: '', hint: T.ptFileHint, pick: false, accept: '.pptx,.pdf,.docx' },      // 제안발표(PT) 발표용 제안서(12-11) — 올리기·삭제만, 교체 없음
+    PT_SCRIPT: { title: '', empty: '', hint: T.ptFileHint, pick: false, accept: '.pptx,.pdf,.docx' },   // 제안발표(PT) 발표 스크립트(12-11)
   };
 
   function fileActions(r, a) {
@@ -1077,7 +1081,7 @@
   // ── 이사회 일정·결과 칸의 저장 전 입력값 ──
   // 상세는 통째로 다시 그려지므로(부서별 확인 체크·업로드·저장 실패 등) 고친 값을 담았다가 되살린다.
   // draft = { key: '건|단계', vals: { 칸 id: 값 } } — find(id)는 요소 또는 null.
-  prep.BOARD_DRAFT_IDS = ['ts-st-date', 'ts-st-tbd', 'ts-res-date', 'ts-res-cd', 'ts-res-agenda', 'ts-cm-date', 'ts-cm-agenda', 'pd-date', 'pd-final-date'];
+  prep.BOARD_DRAFT_IDS = ['ts-st-date', 'ts-st-tbd', 'ts-res-date', 'ts-res-cd', 'ts-res-agenda', 'ts-cm-date', 'ts-cm-agenda', 'pd-date', 'pd-final-date', 'pt-date', 'pt-time', 'pt-place'];
   function draftNow(node) { return node.type === 'checkbox' ? (node.checked ? '1' : '') : str(node.value); }
   function draftBase(node) {   // 화면을 그릴 때의 값
     if (node.type === 'checkbox') return node.defaultChecked ? '1' : '';
@@ -1226,7 +1230,7 @@
   function resetSteps(bd) {
     S.board = bd && bd.row ? { row: bd.row, marks: Array.isArray(bd.marks) ? bd.marks : [], scope: str(bd.scope) } : null;
     S.boardLoading = false; S.boardSeq = ++reqSeq; S.stepIdx = -1; S.stepAuto = true; S.markBusy = {}; S.live = '';
-    S.sum = null; S.foldOpen = {}; S.res = null; S.sc = null; S.pd = null; S.sub = null;   // 3단계 펼침 내용(기관 정보 요약 응답)·다시 편 과제 / 제안서 작성 1단계 제출 마감일(12-07)
+    S.sum = null; S.foldOpen = {}; S.res = null; S.sc = null; S.pd = null; S.sub = null; S.pt = null;   // 3단계 펼침 내용(기관 정보 요약 응답)·다시 편 과제 / 제안서 작성 1단계 제출 마감일(12-07)
     S.mat = null;                    // 7단계 이사회 자료
     dropScript();                   // 7단계 발표 대본 입력값 — 이 건의 상세를 떠나면 비운다(화면 메모리에만 있다)
     dropSd();                       // 제출서류 단계의 목록·열린 창(단계 id SUBMIT_DOCS) — 이 건을 떠나면 비운다
@@ -1365,6 +1369,7 @@
       model.sub = S.sub && S.sub.bid === S.selected ? S.sub : null;   // 3단계 아래 [제출] 상자의 누르는 중·부족한 과정(12-07)
       model.reopen = S.reopen && S.reopen.bid === S.selected ? S.reopen : null;
       model.pd = pdNow();
+      model.ptSave = ptNow();   // 4단계 발표 일시·장소 저장 중·오류(12-11)
       const setP4Facts = function () {
         if (d.view && typeof d.view === 'object' && pt.prep4Facts) {   // 제안서 작성 4단계의 끝남 판정에 쓰는 사실(12-07) — 단계 목록·구간 숫자보다 먼저
           d.view.prep4 = pt.prep4Facts(d.view, { pa: S.pa, pd: model.pd, sd: sdNow(), row: model.row, marks: model.marks, attach: d.attach });
@@ -1420,11 +1425,16 @@
       }
       if (curStep.id === 'PREP_WRITE' && !paVeil) model.submitDocs = stepSubmitDocs();   // 제출서류 목록(GET …/prep/submit-docs) — 제안서 및 서류 단계(옛 SUBMIT_DOCS)를 처음 열 때 한 번 받는다
       if (curStep.id === 'PREP_APPR') model.apprFiles = filesOf(pt.PREP4.apprKind, { title: '', hint: prep.T.fileHint });   // 제안서 품의 자료(PROP_APPR) 목록·올리기
+      if (curStep.id === 'PT') {   // 제안발표(PT) 발표 자료 두 칸(12-11 A안): 발표용 제안서 PT_DOC · 발표 스크립트 PT_SCRIPT
+        model.ptDocFiles = filesOf('PT_DOC', { title: '', hint: prep.T.ptFileHint });
+        model.ptScriptFiles = filesOf('PT_SCRIPT', { title: '', hint: prep.T.ptFileHint });
+      }
       box.innerHTML = pt.caseHtml(model);
       S.draftDomKey = S.selected + '|' + curStep.id;
       S.boardDraft = prep.putBoardDraft(el, S.draftDomKey, S.boardDraft);
       syncTbd();
       syncDateDirty();   // 되살린 날짜 초안이 저장값과 다르면 [저장] 강조를 다시 건다(사용자 12-06)
+      syncPtDirty();     // 4단계 발표 일시·장소 초안도 같게(12-11)
       if (model.access && root.proposalaccess) root.proposalaccess.afterPaint(box, model.access, pt.phaseOf(S.stepIdx));   // 열람 허가(READ) 구간은 입력·저장 단추를 없앤다
       if (root.proposalaccess && root.proposalaccess.afterPaintGrant) root.proposalaccess.afterPaintGrant(box, d.view);   // 허가로 연 상세는 전 구간 읽기 전용
       if (S.live) { const lv = el('ts-live'); if (lv) lv.textContent = paVeil ? '' : S.live; S.live = ''; }   // 가려진 구간은 단계 이름·상태를 읽어 주지 않는다
@@ -2326,6 +2336,7 @@
   }
   function closeNextAsk(go) {
     if (!S.nextAsk || S.nextBusy) return;       // 지정 요청 중에는 Esc·바깥 클릭을 무시한다
+    if (S.askKind === 'pa' && PA() && PA().beforeClose && PA().beforeClose()) return;   // 담당자 추가 창: 명단이 있으면 확인 창, 확인 창이면 창으로 돌아간다(12-11)
     S.nextAsk = false;
     const kind = S.askKind; S.askKind = '';
     const box = el('pp-modal'); box.style.display = 'none'; box.innerHTML = '';
@@ -2521,6 +2532,46 @@
       pd.busy = false; pd[errKey] = msg;
       paintCase();
     });
+  }
+  // ── 제안서 작성 4단계 '제안발표(PT)' 발표 일시·장소 저장(12-11 A안) — PUT …/prep/presentation (서버 계약: backend-dev 2026-12-11_0219 4절) ──
+  // S.pt = { bid, busy, err } — 건을 떠나면 resetSteps가 비운다. 날짜·시각·장소를 한 번에 저장(결재 없음). 적던 값은 BOARD_DRAFT_IDS(pt-date·pt-time·pt-place)로 다시 그려도 남는다.
+  function ptNow() { return S.pt && S.pt.bid === S.selected ? S.pt : null; }
+  function onPtSave() {
+    const pt = root.preptask, v = S.detail && S.detail.view, id = S.selected, s0 = S;
+    if (!pt || !v || !id || (ptNow() && ptNow().busy)) return;
+    const info = pt.ptInfoOf(v), d = el('pt-date'), tm = el('pt-time'), pl = el('pt-place');
+    if (info.state !== 'ok' || !info.canEdit || !d || !tm || !pl) return;
+    const r = pt.ptSaveBody(info, { date: d.value, time: tm.value, place: pl.value });
+    if (r.err) { S.pt = { bid: id, busy: false, err: r.err }; S.refocus = r.focus; paintCase(); return; }
+    const st = S.pt = { bid: id, busy: true, err: '' };
+    S.refocus = '#pt-save';
+    paintCase();
+    req('PUT', base(id) + '/presentation', r.body, ui('prep_detail', 'pt_save')).then(function () {
+      if (s0 !== S || S.selected !== id || S.pt !== st) return;
+      S.pt = null; invalidateCache(); dropBoardDraft();   // 저장한 값이 곧 서버 값 — 초안을 버리고 상세를 다시 읽는다
+      setFlash(pt.T.p4.ptSaved);
+      S.refocus = '#pt-save';
+      loadDetail(id);
+    }).catch(function (e) {
+      if (s0 !== S || S.selected !== id || S.pt !== st) return;
+      if (e && e.status === 401) { paintGate({ text: T.login }); return; }
+      const det = e && e.detail && typeof e.detail === 'object' ? e.detail : {};
+      st.busy = false; st.err = pt.ptErrText(e && e.status, str(det.code));
+      S.refocus = '#pt-save';
+      if (pt.ptErrReload(e && e.status)) { invalidateCache(); loadDetail(id); return; }   // 먼저 고쳐졌거나 상태·권한이 바뀜 — 최신 상세를 읽는다(적은 값은 초안으로, 오류 글은 S.pt로 남는다)
+      paintCase();
+    });
+  }
+  // 칸 값이 저장값과 다르면 [저장]에 is-unsaved·옆 글자, 글자 수도 맞춘다. 칸이 없으면(고칠 수 없는 사람·읽기 잠금) 아무것도 하지 않는다.
+  function syncPtDirty() {
+    const d = el('pt-date'), tm = el('pt-time'), pl = el('pt-place');
+    if (!d || !tm || !pl) return;
+    const c = el('pt-cnt'), b = el('pt-save'), s = el('pt-st'), pt = root.preptask, v = S.detail && S.detail.view;
+    if (c) c.textContent = pl.value.length + '/' + (pt ? pt.T.p4.ptPlaceMax : 100);
+    if (!pt || !v || !b) return;
+    const on = pt.ptDirty(pt.ptInfoOf(v), { date: d.value, time: tm.value, place: pl.value }), txt = on ? pt.T.p4.ptDirty : '';
+    b.classList.toggle('is-unsaved', on);
+    if (s) { s.classList.toggle('is-dirty', on); if (s.textContent !== txt) s.textContent = txt; }   // 같은 글을 다시 넣지 않는다(aria-live 되풀이 방지)
   }
   // 3단계 아래 [제출](12-07): 영업팀장 확인을 올린다(POST …/proposal-submit, 본문 {}). 성공하면 상세를 다시 읽고 대기 줄(#ts-sub-state)로 포커스.
   // 다시 읽는 동안(loading 그리기)은 afterPaint 를 부르지 않으므로 S.refocus 가 끝난 그리기까지 남는다(doAct 와 같은 방식).
@@ -2732,6 +2783,7 @@
     S.upKind = prep.FILE_KINDS[str(kind)] ? str(kind) : 'T3';
     const inp = el('pp-file');
     if (!inp) return;
+    inp.accept = prep.FILE_KINDS[S.upKind].accept || prep.FILE_ACCEPT;   // 발표 자료는 PPTX·PDF·DOCX, 나머지는 기존 형식
     inp.value = '';
     inp.click();
   }
@@ -3289,8 +3341,9 @@
     } else {
       const aid = m.attachId;
       const name = m.fileName;
+      const ar = ((S.detail && S.detail.attach) || []).filter(function (x) { return str(x.attach_id) === str(aid); })[0], ak = ar ? str(ar.task_cd) : '';
       doAct(function () { return req('POST', base(S.selected) + '/attachments/' + encodeURIComponent(aid) + '/void', { reason: reason }, ui('prep_detail', 'attach_void')); },
-        T.okVoid(name), { modal: true, refocus: taskSel('T3'), where: 'void' });
+        T.okVoid(name), { modal: true, refocus: /^PT_/.test(ak) ? '[data-act="upload"][data-kind="' + ak + '"]' : taskSel('T3'), where: 'void' });   // 발표 자료는 그 종류의 [파일 올리기]로(없으면 제목으로)
     }
   }
 
@@ -3872,6 +3925,7 @@
       case 'pd-save': if (t.getAttribute('aria-disabled') !== 'true') onPlanDue(); return;   // 제안서 작성 1단계 제출 마감일(12-07)
       case 'pd-final-save': if (t.getAttribute('aria-disabled') !== 'true') onPlanDue(true); return;
       case 'pd-retry': if (S.selected) loadPlanDue(S.selected, { force: true }); return;
+      case 'pt-save': if (t.getAttribute('aria-disabled') !== 'true') onPtSave(); return;   // 4단계 발표 일시·장소(12-11)
       case 'doc-edit': onDocEdit(cd, t); return;
       case 'doc-toggle': S.foldOpen[cd] = !S.foldOpen[cd]; S.refocus = '[data-act="doc-toggle"][data-task="' + cd + '"]'; paintCase(); return;
       case 'mark': if (t.getAttribute('aria-disabled') !== 'true') onMark(t.getAttribute('data-col'), t.getAttribute('data-mk')); return;
@@ -3958,8 +4012,10 @@
   }
   function onInput(e) {
     const t = e.target;
+    if (t && t.getAttribute && /^pa-/.test(t.getAttribute('data-act') || '')) { if (PA() && PA().onInput) PA().onInput(t.getAttribute('data-act'), t); return; }   // 담당자 추가 창 이름 검색(12-11)
     if (t && t.id === 'ts-reopen-reason' && S.reopen) { S.reopen.reason = t.value; S.reopen.err = ''; t.removeAttribute('aria-invalid'); return; }
     if (t && t.getAttribute && t.getAttribute('data-sh')) { onSheetInput(t); return; }   // 위원회 승인안 칸·메모(초안만 고친다)
+    if (t && (t.id === 'pt-date' || t.id === 'pt-time' || t.id === 'pt-place')) { if (ptNow() && ptNow().err) { ptNow().err = ''; const pe = el('pt-err'); if (pe) pe.textContent = ''; } syncPtDirty(); return; }   // 4단계 발표 일시·장소: 고치기 시작하면 이전 오류 글을 지운다
     if (!t || !t.id) return;
     if (t.id === 'ts-st-date') { syncDateDirty(); return; }   // 위원회 개최일자 [저장] 강조(사용자 12-06)
     if (t.id === 'pp-q') { S.query = t.value; paintList(); }
@@ -3977,6 +4033,7 @@
     const t = e.target;
     if (t && t.getAttribute && /^pa-/.test(t.getAttribute('data-act') || '')) { if (PA()) PA().onChange(t.getAttribute('data-act'), t); return; }   // 배정 상자 후보·건너뛰기 체크(12-07)
     if (t && t.id === 'pp-file') { onFileChosen(); return; }
+    if (t && (t.id === 'pt-date' || t.id === 'pt-time')) { syncPtDirty(); return; }   // 날짜·시각 고르기 창으로 고른 값(input이 안 오는 브라우저 대비)
     if (t && t.getAttribute && t.getAttribute('data-act') === 'sd-check') { onSdCheck(t); return; }   // 제출서류 '준비됨' 체크칸
     if (t && t.getAttribute) {   // 5·6·7단계 라디오·미정 체크(NEXT 143 단계 5)
       const sa = t.getAttribute('data-act');
@@ -4005,7 +4062,7 @@
   }
   function onModalKey(e) {
     if ((!S.modal && !S.nb && !S.nextAsk) || e.key !== 'Tab') return;      // Esc는 wire()의 document 핸들러가 처리
-    const list = Array.prototype.filter.call(el('pp-modal').querySelectorAll('button, input, textarea, a[href]'), function (n) {
+    const list = Array.prototype.filter.call(el('pp-modal').querySelectorAll('button, input, textarea, select, a[href]'), function (n) {
       return !n.disabled && n.getClientRects().length > 0;
     }).filter(function (n, i, arr) {
       // 같은 name의 라디오 묶음은 Tab 정차 지점이 하나 — 고른 것(없으면 첫 번째)만 센다
@@ -4042,7 +4099,7 @@
     inp.type = 'file';
     inp.id = 'pp-file';
     inp.hidden = true;
-    inp.accept = '.hwpx,.pdf,.xlsx,.docx';
+    inp.accept = prep.FILE_ACCEPT;
     inp.setAttribute('aria-hidden', 'true');
     inp.tabIndex = -1;
     r.appendChild(inp);

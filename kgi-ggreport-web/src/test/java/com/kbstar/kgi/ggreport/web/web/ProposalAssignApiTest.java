@@ -475,39 +475,76 @@ public class ProposalAssignApiTest {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM ACCESS_LOG WHERE DETAIL LIKE ?", Integer.class, "%" + DESIGNER + "%").intValue());
     }
 
-    // ── 12-08: 개설 팀은 빈 자리만 ─────────────────────────────────────
+    // ── 12-11: 같은 부서에 몇 명이든(같은 사람 중복·상한만 막는다) ─────────────
 
     @Test
-    public void 담당이_있는_부서에는_개설_팀이_더_붙일_수_없다() throws Exception {
+    public void 담당이_있는_부서에도_개설_팀이_더_붙이고_결재자는_대상의_팀장이다() throws Exception {
         assignDone(IT, IT_LEAD);
-        MvcResult r = requestAssign(SALES, IT_LEAD, null);
-        assertEquals(409, r.getResponse().getStatus());
-        assertEquals("DEPT_FILLED", json(r).path("detail").path("code").asText());
-        assertEquals(0, activeRows(IT_LEAD));
-        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM BID_PROPOSAL_REQ WHERE BID_CASE_ID = ? AND SUBJECT_EMP_NO = ?",
-                Integer.class, bid, IT_LEAD).intValue());
-        created(requestAssign(SALES, DESIGNER, null));   // 빈 부서는 그대로
+        long id = created(requestAssign(SALES, IT_LEAD, null));
+        assertEquals(IT_HEAD, reqCol(id, "APPROVER_EMP_NO"));   // 제안팀 담당 변경 경로와 같은 결재자(전산팀장 → 직속 상위 부장)
+        assertEquals(200, decide(id, IT_HEAD, "APPROVE").getResponse().getStatus());
+        assertEquals(1, activeRows(IT));
+        assertEquals(1, activeRows(IT_LEAD));
+        assertEquals("ASSIGNED_ALREADY", json(requestAssign(SALES, IT_LEAD, null)).path("detail").path("code").asText());
     }
 
     @Test
-    public void 같은_부서의_처음_배정이_결재_중이면_다른_사람은_409() throws Exception {
-        created(requestAssign(SALES, IT, null));
-        MvcResult other = requestAssign(SALES, IT_LEAD, null);
-        assertEquals(409, other.getResponse().getStatus());
-        assertEquals("DEPT_INITIAL_PENDING", json(other).path("detail").path("code").asText());
+    public void 같은_부서_여러_명을_연달아_요청하고_둘_다_승인된다_같은_사람은_409() throws Exception {
+        long a = created(requestAssign(SALES, IT, null));
+        long b = created(requestAssign(SALES, IT_LEAD, null));
         MvcResult same = requestAssign(SALES, IT, null);
         assertEquals(409, same.getResponse().getStatus());
         assertEquals("PROPOSAL_REQ_PENDING", json(same).path("detail").path("code").asText());
+        assertEquals(200, decide(a, IT_LEAD, "APPROVE").getResponse().getStatus());
+        assertEquals(200, decide(b, IT_HEAD, "APPROVE").getResponse().getStatus());   // 승인 때도 부서로 막지 않는다
+        assertEquals(1, activeRows(IT));
+        assertEquals(1, activeRows(IT_LEAD));
     }
 
     @Test
-    public void 후보와_vacant_kinds는_빈_부서만_보여_준다() throws Exception {
+    public void 상한은_결재_중_요청까지_센다() throws Exception {
+        for (int i = 1; i <= 9; i++) {   // 가상 사번 9명 활성 — 개수만 본다
+            jdbc.update("INSERT INTO BID_IT_ASSIGNMENT (BID_CASE_ID, EMP_NO, KIND_CD, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT) VALUES (?, ?, 'IT', 1, ?, ?)",
+                    bid, "100000" + i, SALES, "2026-12-11T00:00:00+09:00");
+        }
+        created(requestAssign(SALES, IT, null));                  // 9 + 결재 중 1 = 10
+        MvcResult over = requestAssign(SALES, DESIGNER, null);
+        assertEquals(400, over.getResponse().getStatus());
+        assertEquals("TOO_MANY_PROPOSAL_ASSIGNEES", json(over).path("detail").path("code").asText());
+    }
+
+    @Test
+    public void 후보는_담당_있는_부서도_보여_주고_vacant_kinds는_빈_부서만() throws Exception {
         assignDone(IT, IT_LEAD);
         JsonNode j = json(getAs("/bidcases/" + bid + "/proposal-assignees", SALES));
         assertEquals(1, j.path("vacant_kinds").size());
         assertEquals("DS", j.path("vacant_kinds").get(0).asText());
+        java.util.Set<String> cand = new java.util.HashSet<String>();
         for (JsonNode c : j.path("candidates")) {
-            assertEquals("DS", c.path("kind_cd").asText());
+            cand.add(c.path("emp_no").asText());
+        }
+        assertTrue(cand.contains(IT_LEAD));      // 같은 IT 부서도 후보
+        assertTrue(cand.contains(DESIGNER));
+        assertFalse(cand.contains(IT));          // 이미 배정된 사람은 빠진다
+    }
+
+    @Test
+    public void 후보는_부서와_소속_표기만_더_싣고_개인정보는_늘지_않는다() throws Exception {
+        JsonNode j = json(getAs("/bidcases/" + bid + "/proposal-assignees", SALES));
+        assertTrue(j.path("candidates").size() > 0);
+        java.util.Set<String> expect = new java.util.HashSet<String>(java.util.Arrays.asList(
+                "emp_no", "name", "kind_cd", "org_label", "dept_cd", "dept_name", "approver_name", "approver_resolved"));
+        for (JsonNode c : j.path("candidates")) {
+            java.util.Set<String> got = new java.util.HashSet<String>();
+            java.util.Iterator<String> it = c.fieldNames();
+            while (it.hasNext()) { got.add(it.next()); }
+            assertEquals(expect, got);
+            if (!c.path("dept_name").isNull()) {
+                assertTrue(c.path("org_label").asText().startsWith(c.path("dept_name").asText()));
+                assertFalse(c.path("dept_cd").isNull());
+            } else {
+                assertTrue(c.path("dept_cd").isNull());
+            }
         }
     }
 

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — 담당자 추가 창·제안발표(PT) 입력</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+</style></head><body>
+<header><h1>담당자 추가 창(좌우 목록) · 제안발표(PT) 일시·장소·발표 자료 시험 안내</h1><p>main · 커밋: 이 파일이 담긴 커밋 · 계정: 김영업 3918264 · 이영업(팀장) 5047192 · 권전산</p></header>
+<main>
+<div class="how"><span class="tag t-r">재기동 완료</span> 8080은 main이 새 서버로 다시 띄웠다. Ctrl+F5로 연다.</div>
+<div class="c"><h2>작성 담당자 배정 — [+ 담당자 추가] 좌우 목록 창</h2><div class="meta"><span class="tag t-r">재기동</span></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>김영업 → 기관 상세 → 2 제안서 작성 → 1단계 '작성 담당자 배정'</td><td>[+ 담당자 추가]를 누른다</td><td>창이 열리고 부서·이름 검색, 왼쪽 '검색 결과', 오른쪽 '배정 요청 명단'이 보인다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 창</td><td>왼쪽에서 한 명 체크 / 오른쪽에서 한 명 체크</td><td>체크하면 [추가]가 파란색, 오른쪽 체크 시 [제외]가 빨간 바탕. 체크가 없으면 둘 다 꺼짐</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 창</td><td>같은 업무(전산) 두 사람을 [추가]</td><td>둘 다 오른쪽으로 옮겨진다(막지 않음)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 창</td><td>이미 오른쪽에 있는 사람을 왼쪽에서 다시 체크해 [추가]</td><td>목록 아래 붉은 글씨 '이미 추가되었습니다.'</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 창</td><td>오른쪽에 사람이 있는 채 [취소]</td><td>'담당자 추가를 저장하지 않고 닫습니다.' [확인]·[취소]. [취소]면 창으로 돌아가고 명단 그대로</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 창</td><td>[배정 요청]</td><td>사람마다 결재 요청이 올라가고 상자 표에 '대기'로 보인다. 이미 전산 담당이 있는 건에도 더 넣을 수 있다</td><td class="chk"><input type="checkbox"></td></tr></table></div>
+<div class="c"><h2>제안발표(PT) — 일시·장소 입력과 발표 자료</h2><div class="meta"><span class="tag t-r">재기동</span></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>김영업 → 기관 상세 → 2 제안서 작성 → 4 제안발표(PT)</td><td>발표 일자·시작 시각·장소를 적고 [저장]</td><td>저장 안내가 뜨고, 세 칸 모두 있으면 체크 줄이 완료로 바뀐다. 시각이 비면 '아직 적지 않은 칸: 시각'</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 곳</td><td>값을 고치고 저장하지 않는다</td><td>[저장]이 강조되고 '저장하지 않은 변경이 있습니다.'</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 곳</td><td>'발표용 제안서'·'발표 스크립트'에 PPTX·PDF·DOCX를 올린다</td><td>목록에 나오고 여러 파일 가능, [교체] 없음, [삭제] 가능. xlsx·ppsx 등은 거절</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>이영업(팀장) → 같은 건</td><td>일시·장소를 고친다</td><td>저장된다. 파일 올리기 단추는 없다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>행사 일정 화면 → 제안발표(PT)</td><td>기관 상세에서 저장한 값을 본다</td><td>같은 일시·장소가 보인다</td><td class="chk"><input type="checkbox"></td></tr></table></div>
+</main></body></html>

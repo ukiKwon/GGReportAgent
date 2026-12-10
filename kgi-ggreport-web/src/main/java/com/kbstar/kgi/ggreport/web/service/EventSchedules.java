@@ -274,6 +274,28 @@ final class EventSchedules {
         return new Input(time, place, memo, ceo, exec, dept, cds);
     }
 
+    /**
+     * 12-11 기관 상세 PT 저장 — 시각·장소·날짜만 입력을 따르고 참석·메모는 현재 개정 값을 그대로 둔다(통째 바꾸기가 남의 칸을 지우지 않게).
+     * 클라이언트가 보낸 참석·메모는 버린다. 시각·장소는 여전히 통째(한쪽만 보내면 다른 쪽이 비워진다 — 프런트는 항상 둘 다 보낸다).
+     */
+    static EventSchedIn keepOthers(EventSchedIn in, EventSched cur) {
+        EventSchedIn o = new EventSchedIn();
+        o.setBaseRev(in.getBaseRev());
+        o.setStartTime(in.getStartTime());
+        o.setPlace(in.getPlace());
+        o.setPlanBaseRev(in.getPlanBaseRev());
+        o.setPlanDate(in.getPlanDate());
+        o.setTbd(in.getTbd());
+        if (cur != null) {
+            o.setAttendCeo(cur.getAttendCeoCd());
+            o.setAttendExecHead(cur.getAttendExecCd());
+            o.setAttendDeptHead(cur.getAttendDeptCd());
+            o.setAttendDeptCds(splitCds(cur.getAttendDeptCds()));
+            o.setMemo(cur.getMemo());
+        }
+        return o;
+    }
+
     static String normTime(String raw) {
         String s = raw == null ? "" : raw.trim();
         if (s.isEmpty()) { return null; }
