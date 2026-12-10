@@ -89,6 +89,7 @@ public final class PrepUiIds {
 
     /** 제안서 [제출](사용자 12-07) — prep_detail/proposal_submit, 기관 제출일 저장 — prep_detail/submitted_on_set. 일반 BUTTONS 에는 넣지 않는다(L1). forSubmitDoc 로 거른다. */
     public static final String PROPOSAL_SUBMIT_BUTTON = "proposal_submit";
+    public static final String PROPOSAL_CHECK_SCREEN = "proposal_check";
     public static final String SUBMITTED_ON_BUTTON = "submitted_on_set";
     /** 확정 취소 요청(사용자 12-07) — prep_detail/proposal_reopen. 일반 BUTTONS 에는 넣지 않는다(L1). forSubmitDoc 로 거른다. */
     public static final String PROPOSAL_REOPEN_BUTTON = "proposal_reopen";
@@ -147,6 +148,16 @@ public final class PrepUiIds {
             return new BoardUiIds.Ui(s, b, true);
         }
         return new BoardUiIds.Ui(s != null && SCREENS.contains(s) ? s : BoardUiIds.UNKNOWN, BoardUiIds.UNKNOWN, false);
+    }
+
+    /** 두 화면이 같은 제출 결재를 요청한다. S3 화면 값은 이 끝점에만 허용한다. */
+    public static BoardUiIds.Ui forProposalSubmit(HttpServletRequest req) {
+        String s = clean(req.getHeader(BoardUiIds.H_SCREEN));
+        String b = clean(req.getHeader(BoardUiIds.H_BUTTON));
+        if (PROPOSAL_CHECK_SCREEN.equals(s) && PROPOSAL_SUBMIT_BUTTON.equals(b)) {
+            return new BoardUiIds.Ui(s, b, true);
+        }
+        return forSubmitDoc(req, PROPOSAL_SUBMIT_BUTTON);
     }
 
     /** 단계 날짜 끝점 전용(NEXT 129 ①) — forSubmitDoc 과 같은 규칙(prep_detail + 정확한 버튼일 때만 유효, 거절하지 않음). ⚠️ 자기신고 값. */

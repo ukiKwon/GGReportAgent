@@ -111,6 +111,12 @@ public class PrepProposalSubmitApiTest {
 
     private MvcResult submit(String emp, String b) throws Exception { return submitTo(prepPath() + "/proposal-submit", emp, b); }
 
+    private MvcResult submitInS3() throws Exception {
+        return mockMvc.perform(post(prepPath() + "/proposal-submit").contentType(MediaType.APPLICATION_JSON).content("{}")
+                .header("X-Emp-No", SALES).header("X-Screen-Id", "proposal_check")
+                .header("X-Button-Id", "proposal_submit")).andReturn();
+    }
+
     private long created(MvcResult r) throws Exception {
         assertEquals(body(r), 201, status(r));
         return json(r).path("req_id").asLong();
@@ -155,6 +161,9 @@ public class PrepProposalSubmitApiTest {
     /** 빠진 과정이 하나도 없는 상태 — 작성 중·전산 1명·제안서 마감일·디자이너 최종완료·필수 서류 2/2·품의 자료 1. */
     private void ready() throws Exception {
         jdbc.update("UPDATE BID_PREP SET STATE_CD = 'WRITING' WHERE BID_CASE_ID = ?", bid);
+        jdbc.update("INSERT INTO BOARD_MATERIAL (BID_CASE_ID, INSTITUTION_ID, BOARD_YEAR, STATUS_CD, RESULT_CD, FORM_ID, FORM_VER,"
+                        + " CUR_SNAP, CREATED_BY, CREATED_AT, UPDATED_BY, UPDATED_AT) VALUES (?, ?, 2026, 'CONFIRMED', 'PASSED', 'default_doc', 0, 0, ?, ?, ?, ?)",
+                bid, INST, SALES, "2026-12-05T00:00:00+09:00", SALES, "2026-12-05T00:00:00+09:00");
         jdbc.update("INSERT INTO BID_IT_ASSIGNMENT (BID_CASE_ID, EMP_NO, KIND_CD, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT, REQ_ID) VALUES (?,?,?,?,?,?,NULL)",
                 bid, IT, "IT", 1, SALES, "2026-12-05T00:00:00+09:00");
         plan("PROPOSAL", "TARGET", DUE);
@@ -170,6 +179,59 @@ public class PrepProposalSubmitApiTest {
     }
 
     // ── 시험 ───────────────────────────────────────────────
+
+    @Test
+    public void 두_화면은_가결된_건의_결재를_공유한다() throws Exception {
+        ready();
+        jdbc.update("UPDATE BOARD_MATERIAL SET RESULT_CD = 'REJECTED' WHERE BID_CASE_ID = ?", bid);
+        flushCache();
+        assertEquals("BOARD_NOT_PASSED", ps(SALES).path("submit_block").asText());
+        assertEquals("BOARD_NOT_PASSED", code(submitInS3()));
+        assertEquals("BOARD_NOT_PASSED", code(submit(SALES, "{}")));
+        jdbc.update("UPDATE BOARD_MATERIAL SET RESULT_CD = 'PASSED' WHERE BID_CASE_ID = ?", bid);
+        flushCache();
+        long id = created(submitInS3());
+        assertEquals(id, ps(SALES).path("pending_req_id").asLong());
+        assertEquals("SUBMIT_PENDING", code(submit(SALES, "{}")));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='LEAD_CHECK_SUBMIT'"
+                + " AND OUTCOME='OK' AND SCREEN_ID='proposal_check' AND UI_VALID=1", bid));
+        jdbc.update("UPDATE BOARD_MATERIAL SET RESULT_CD = 'REJECTED' WHERE BID_CASE_ID = ?", bid);
+        flushCache();
+        assertEquals("BOARD_NOT_PASSED", code(decide(id, LEAD, "APPROVE", "")));
+        assertEquals("PENDING", ps(SALES).path("status").asText());
+        // 이 시험 클래스는 @Transactional 한 트랜잭션이라 409 에서 서비스가 '롤백 표시'만 하고 decide 가 앞서 쓴 단계 승인 행(APPROVAL_STEP)은 남는다
+        // (운영에서는 예외째 되돌아가 요청·단계가 PENDING 그대로다). 그 시험 인공물만 되돌리고 가결로 바꿔 다시 승인한다.
+        jdbc.update("UPDATE APPROVAL_STEP SET STATUS = 'PENDING', ACTED_BY = NULL, ACTED_AT = NULL WHERE REQ_ID = ?", id);
+        jdbc.update("UPDATE APPROVAL_REQUEST SET STATUS = 'PENDING', DECIDED_AT = NULL, RESULT_NOTE = NULL WHERE REQ_ID = ?", id);
+        jdbc.update("UPDATE BOARD_MATERIAL SET RESULT_CD = 'PASSED' WHERE BID_CASE_ID = ?", bid);
+        flushCache();
+        assertEquals(200, status(decide(id, LEAD, "APPROVE", "")));
+        assertEquals("SUBMITTED", ps(SALES).path("status").asText());
+    }
+
+    @Test
+    public void S1_이사회_자료_행이_없는_건은_BOARD_NOT_PASSED로_막힌다() throws Exception {
+        ready();
+        jdbc.update("DELETE FROM BOARD_MATERIAL WHERE BID_CASE_ID = ?", bid);
+        flushCache();
+        assertEquals("BOARD_NOT_PASSED", ps(SALES).path("submit_block").asText());
+        MvcResult r = submit(SALES, "{}");
+        assertEquals(body(r), 409, status(r));
+        assertEquals("BOARD_NOT_PASSED", code(r));
+        assertEquals(0, count("SELECT COUNT(*) FROM APPROVAL_REQUEST WHERE REQ_TYPE = 'PREP_LEAD_CHECK'"));
+    }
+
+    @Test
+    public void S2_시연_건너뛰기도_부결이면_409이고_요청_행이_생기지_않는다() throws Exception {
+        ready();
+        jdbc.update("UPDATE BOARD_MATERIAL SET RESULT_CD = 'REJECTED' WHERE BID_CASE_ID = ?", bid);
+        flushCache();
+        settings.setApprovalSkip(true);
+        MvcResult r = submit(SALES, "{\"skip_approval\":true}");
+        assertEquals(body(r), 409, status(r));
+        assertEquals("BOARD_NOT_PASSED", code(r));
+        assertEquals(0, count("SELECT COUNT(*) FROM APPROVAL_REQUEST WHERE REQ_TYPE = 'PREP_LEAD_CHECK'"));
+    }
 
     @Test
     public void 빠진_과정은_409_SUBMIT_INCOMPLETE_정해진_순서() throws Exception {

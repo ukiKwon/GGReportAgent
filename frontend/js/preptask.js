@@ -2946,12 +2946,15 @@
       reopenReqId: str(ps.reopen_pending_req_id), canCancelReopen: ps.can_cancel_reopen === true };
     if (st === 'PENDING') return { state: 'pending', reqId: str(ps.pending_req_id), canCancel: ps.can_cancel === true && !!str(ps.pending_req_id) };
     if (st !== 'NONE') return { state: 'hidden' };
+    if (ps.submit_block === 'BOARD_NOT_PASSED') return { state: 'board' };
     if (ps.can_submit !== true) return { state: 'view' };
     const n = f && typeof f.apprN === 'number' ? f.apprN : -1;
     return { state: n >= pt.PREP4.apprMin && n > 0 ? 'on' : 'off' };
   };
+  const submitBoardRequired = '이사회 가결 후에 제출 결재를 요청할 수 있습니다.';
   pt.submitErrText = function (status, code) {
     const K = T.p4;
+    if (status === 409 && code === 'BOARD_NOT_PASSED') return submitBoardRequired;
     if (status === 400) return K.subErr400;
     if (status === 403) return K.subErrPerm;
     if (status === 409) return code === 'SUBMIT_INCOMPLETE' ? K.subFailGeneric : K.subErrGone;
@@ -2991,6 +2994,7 @@
       return wrap('<p class="ts-sub-pend" id="ts-sub-state" tabindex="-1">' + pt.CK_OPEN_SVG + '<span>' + esc(K.subPend) + '</span></p>' +
         (s.canCancel ? '<div class="ts-acts"><button type="button" data-act="sub-cancel" data-req="' + esc(s.reqId) + '"' + (m && m.withdrawing ? ' aria-disabled="true"' : '') + '>' + esc(K.subCancel) + '</button></div>' : ''));
     }
+    if (s.state === 'board') return wrap('<p class="ts-note">' + esc(submitBoardRequired) + '</p>');
     if (s.state === 'view') return wrap('<p class="ts-note">' + esc(K.subNot) + '</p>');
     const busy = sb.busy === true, err = pt.submitErrHtml(sb);
     return wrap('<div class="ts-acts"><button type="button" class="pa-pri ts-sub-go" data-act="sub-go"' + (busy || s.state === 'off' ? ' aria-disabled="true"' : '') +

@@ -148,6 +148,9 @@ public class PrepProposalReopenApiTest {
     /** 빠진 과정이 하나도 없는 상태 — 작성 중·전산 1명·제안서 마감일·디자이너 최종완료·필수 서류 2/2·품의 자료 1. */
     private void ready() throws Exception {
         jdbc.update("UPDATE BID_PREP SET STATE_CD = 'WRITING' WHERE BID_CASE_ID = ?", bid);
+        jdbc.update("INSERT INTO BOARD_MATERIAL (BID_CASE_ID, INSTITUTION_ID, BOARD_YEAR, STATUS_CD, RESULT_CD, FORM_ID, FORM_VER,"
+                        + " CUR_SNAP, CREATED_BY, CREATED_AT, UPDATED_BY, UPDATED_AT) VALUES (?, ?, 2026, 'CONFIRMED', 'PASSED', 'default_doc', 0, 0, ?, ?, ?, ?)",
+                bid, INST, SALES, "2026-12-05T00:00:00+09:00", SALES, "2026-12-05T00:00:00+09:00");
         jdbc.update("INSERT INTO BID_IT_ASSIGNMENT (BID_CASE_ID, EMP_NO, KIND_CD, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT, REQ_ID) VALUES (?,?,?,?,?,?,NULL)",
                 bid, IT, "IT", 1, SALES, "2026-12-05T00:00:00+09:00");
         plan("PROPOSAL", "TARGET", DUE);

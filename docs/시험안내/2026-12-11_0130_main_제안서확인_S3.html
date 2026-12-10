@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — 제안서 확인(S3)</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+code{background:#f0efeb;padding:0 4px;border-radius:2px}
+</style></head><body>
+<header><h1>제안서 확인(S3) 시험 안내</h1><p>main(Codex 미완 작업 마무리) · 커밋: 이 파일이 담긴 커밋 · 계정: 김영업 3918264 · 이영업(팀장) 5047192 · 권전산 · 박디자이너</p></header>
+<main>
+<div class="how"><span class="tag t-r">재기동</span> 서버가 바뀌었다(메뉴 카탈로그·제출 결재 검사). main이 8080을 재기동한 뒤 Ctrl+F5로 연다.<br>
+※ 확정본 <b>내려받기</b>는 공증된 사번으로 로그인했을 때만 보인다. 사번만 적어 들어가는 시연 로그인에서는 링크가 없는 것이 정상이다.</div>
+
+<div class="c"><h2>'제안서 확인' 메뉴가 실제 화면으로 열린다</h2><div class="meta"><span class="tag t-r">재기동</span></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>김영업 → 제안서 작성·관리 › 검토·제출</td><td>메뉴 순서를 본다</td><td>'제안서 확인'이 '내부 검토 의견'보다 위에 있고 '준비중' 표시가 없다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>김영업 → 제안서 확인</td><td>목록에서 내 담당 건을 누른다</td><td>팀 확인 상태·결과물 파일·최종 확정본(팀장·부장 승인이 끝난 디자이너 파일)이 보인다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>권전산 / 박디자이너 → 제안서 확인</td><td>배정받은 건을 연다</td><td>파일 이름과 상태만 보인다. 담당자·결재자 이름, [제출 결재 요청] 단추, 내려받기 링크가 없다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>배정 안 된 전산·디자이너</td><td>메뉴를 본다 / 남의 건 주소로 들어간다</td><td>건이 목록에 없고, 직접 들어가면 '찾을 수 없음'</td><td class="chk"><input type="checkbox"></td></tr></table></div>
+
+<div class="c"><h2>제출 결재는 이사회 가결 뒤에만, 두 화면이 같은 요청을 쓴다</h2><div class="meta"><span class="tag t-r">재기동</span></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>김영업 → 제안서 확인 → 이사회 가결 기록이 없는(또는 부결) 건</td><td>[제출 결재 요청]을 본다</td><td>단추가 막혀 있고 '이사회 가결 후에만 제출 결재를 진행할 수 있습니다' 안내</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 건, 가결 뒤</td><td>제안서 확인에서 [제출 결재 요청]</td><td>요청이 올라가고 상태가 '대기'. 기관 상세의 [제안 준비완료]도 같은 '대기'로 보이고 다시 누를 수 없다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>이영업(팀장) → 결재함</td><td>그 요청을 승인한다</td><td>두 화면 모두 '제출 완료'</td><td class="chk"><input type="checkbox"></td></tr></table></div>
+</main></body></html>

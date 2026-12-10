@@ -292,11 +292,11 @@ test('이사회 자료 작성: 영업 계열이 아니어도 tasks 조회 권한
   assert.ok(hasBoard(noTasks, { role: '영업팀' }));
   // 다른 준비중 항목은 영업 계열이 아니면 tasks가 있어도 안 보인다(예외: 이사회 부의, pending 키 항목,
   // 서버 map 키로 보이는 입찰 현황판·입찰 공고 현황 — 11-16 공고 현황도 타팀 공유, map 키 AND 영업·전산팀인 기관 사업계획 — 11-17,
-  // 관리자 전용 공동 작성·내부 검토 의견 — 12-08)
+  // 관리자 전용 공동 작성·내부 검토 의견, 작업함 권한으로 보는 제안서 확인)
   const ADMIN_ONLY = ['soon:공동 작성·버전 관리', 'soon:내부 검토 의견'];
   const others = nav.build(ALL_ON, { role: '전산팀' }).reduce(function (n, c) {
     return n + c.items.filter(function (i) {
-      return i.soon && !i.pending && ADMIN_ONLY.indexOf(i.id) < 0 && i.id !== 'soon:이사회 자료' && i.id !== nav.DASH_ID && i.id !== nav.NOTICE_ID && i.id !== nav.PLANS_ID && i.id !== nav.HOME_ID && i.id !== nav.RESULTS_ID && i.id !== nav.COLLECT_NOTICE_ID;
+      return i.soon && !i.pending && ADMIN_ONLY.indexOf(i.id) < 0 && i.id !== 'soon:이사회 자료' && i.id !== nav.DASH_ID && i.id !== nav.NOTICE_ID && i.id !== nav.PLANS_ID && i.id !== nav.HOME_ID && i.id !== nav.RESULTS_ID && i.id !== nav.COLLECT_NOTICE_ID && i.id !== 'soon:최종 확인·제출';
     }).length;
   }, 0);
   assert.strictEqual(others, 0);
@@ -393,19 +393,24 @@ test('PREP_ID: soon:사전준비로 고정, 영업 추진 준비(plan)의 제안
   assert.strictEqual(nav.categoryOf(built, nav.PREP_ID), 'plan');
 });
 
-test('준비중 배지 규칙(제안서 확인으로 대표 확인): 배지 "준비중", 영업 계열에게만(tasks가 있는 예산·전산팀에는 안 보인다). 제안 준비 현황은 배지 없음', function () {
-  const labels = ['제안서 확인'];
-  function find(ctx, label) {
-    const hit = [];
-    nav.build(ALL_ON, ctx).forEach(function (c) { c.items.forEach(function (i) { if (i.label === label) hit.push(i); }); });
-    return hit[0] || null;
+test('제안서 확인은 배지 없이 기존 ID로 열리며 영업·전산·디자이너에게 표시된다', function () {
+  function find(role, visible) {
+    return nav.build(visible || ALL_ON, { role: role }).flatMap(function (c) { return c.items; })
+      .find(function (item) { return item.label === '제안서 확인'; });
   }
-  labels.forEach(function (l) {
-    const it = find({ role: '영업팀' }, l);
-    assert.ok(it, l);
-    assert.strictEqual(nav.badgeOf(it), '준비중', l);
-    ['예산팀', '전산팀', '전산팀장', ''].forEach(function (role) { assert.strictEqual(find({ role: role }, l), null, l + '/' + role); });
+  ['영업팀', '영업팀장', '영업부장', '전산팀', '전산팀장', '디자이너'].forEach(function (role) {
+    const it = find(role);
+    assert.strictEqual(it.id, 'soon:최종 확인·제출', role);
+    assert.strictEqual(nav.badgeOf(it), '', role);
   });
+  ['예산팀', '예산팀장', ''].forEach(function (role) {
+    assert.strictEqual(find(role), undefined, role);
+  });
+  const noTasks = Object.assign({}, ALL_ON, { tasks: false });
+  ['전산팀', '전산팀장', '디자이너'].forEach(function (role) {
+    assert.strictEqual(find(role, noTasks), undefined, role);
+  });
+  assert.ok(find('영업부장', noTasks));
 });
 
 test('plan·manage의 중분류(subs) 정의와 협약·관계 관리의 평평한 구조', function () {
@@ -428,24 +433,25 @@ test('영업부장(작업함 키 없음): 진행·작성 소분류에 제안서 
     ['workflow', 'soon:제안팀']);
 });
 
-test('디자이너 tasks 없음: 진행·작성·검토·제출이 한 항목씩이어도 소제목 유지(soloSubs, 12-08)', function () {
-  const built = nav.build(Object.assign({}, ALL_ON, { tasks: false }), { role: '디자이너' });
+test('디자이너는 작업함·제안서 확인만 있어도 소제목 유지', function () {
+  const built = nav.build(Object.assign({}, ALL_ON, { workflow: false }), { role: '디자이너' });
   assert.strictEqual(built.filter(function (c) { return c.id === 'manage'; })[0].showSubs, true);
 });
 
-test('제안서 작성·관리 역할별 노출(12-08): 공동 작성·내부 검토 의견은 관리자만, 제안서 확인은 영업 계열·마스터', function () {
+test('제안서 작성·관리 역할별 노출: 공동 작성·내부 검토 의견은 관리자만, 제안서 확인은 영업·전산·디자이너', function () {
   function manage(ctx) { return nav.build(ALL_ON, ctx).filter(function (c) { return c.id === 'manage'; })[0]; }
   function labels(ctx) { return manage(ctx).items.map(function (i) { return i.label; }); }
-  assert.deepStrictEqual(labels({ role: '', master: true }),
-    ['제안서 진행 현황', '작업함', '공동 작성·버전 관리', '내부 검토 의견', '제안서 확인']);
+  assert.deepStrictEqual(labels({ role: '전산팀', master: true }),
+    ['제안서 진행 현황', '작업함', '공동 작성·버전 관리', '내부 검토 의견']);
   ['전산팀', '전산팀장'].forEach(function (role) {
-    assert.deepStrictEqual(labels({ role: role }), ['제안서 진행 현황', '작업함', '공동 작성·버전 관리', '내부 검토 의견'], role);
+    assert.deepStrictEqual(labels({ role: role }), ['제안서 진행 현황', '작업함', '공동 작성·버전 관리', '제안서 확인', '내부 검토 의견'], role);
   });
   assert.deepStrictEqual(labels({ role: '영업팀' }), ['제안서 진행 현황', '작업함', '제안팀 구성·배정', '제안서 확인']);
   assert.deepStrictEqual(labels({ role: '디자이너' }), ['제안서 진행 현황', '작업함', '제안서 확인']);
   [{ role: '', master: true }, { role: '전산팀' }, { role: '전산팀장' }, { role: '영업팀' }, { role: '디자이너' }].forEach(function (ctx) {
     assert.strictEqual(manage(ctx).showSubs, true, ctx.role || '마스터');
-    manage(ctx).items.filter(function (i) { return i.soon && i.id !== nav.TEAM_ID; }).forEach(function (i) { assert.strictEqual(nav.badgeOf(i), '준비중', i.label); });
+    manage(ctx).items.filter(function (i) { return i.label === '공동 작성·버전 관리' || i.label === '내부 검토 의견'; })
+      .forEach(function (i) { assert.strictEqual(nav.badgeOf(i), '준비중', i.label); });
   });
 });
 

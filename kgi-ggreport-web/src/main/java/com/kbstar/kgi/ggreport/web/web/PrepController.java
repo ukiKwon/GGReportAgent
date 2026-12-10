@@ -367,7 +367,7 @@ public class PrepController {
     public Map<String, Object> proposalSubmit(@PathVariable String bidCaseId, @RequestBody(required = false) PrepIn.SubmitReq body,
                                               HttpServletRequest req) {
         Actor actor = Actor.of(req);
-        BoardUiIds.Ui ui = PrepUiIds.forSubmitDoc(req, PrepUiIds.PROPOSAL_SUBMIT_BUTTON);
+        BoardUiIds.Ui ui = PrepUiIds.forProposalSubmit(req);
         return run(req, bidCaseId, PrepSubmitService.EV_SUBMIT, PrepSubmitService.TASK, null, ui, true,
                 me -> approvals.submitProposalSubmit(bidCaseId, body, actor, ui));
     }

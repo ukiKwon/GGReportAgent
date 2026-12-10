@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "groups": [
     {
       "id": "scan.notice",
@@ -22,8 +22,8 @@
     {
       "id": "manage.review",
       "title": "검토·제출",
-      "default_ids": ["soon:내부 검토 의견", "soon:최종 확인·제출"],
-      "tier": { "soon:내부 검토 의견": "SOON", "soon:최종 확인·제출": "SOON" }
+      "default_ids": ["soon:최종 확인·제출", "soon:내부 검토 의견"],
+      "tier": { "soon:최종 확인·제출": "IMPL", "soon:내부 검토 의견": "SOON" }
     },
     {
       "id": "relate",

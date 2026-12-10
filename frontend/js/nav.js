@@ -138,7 +138,7 @@
       soon('진행·작성', '제안팀 구성·배정', '', '', false, TEAM_ID, TEAM_ROLES),
       Object.assign(soon('진행·작성', '공동 작성·버전 관리', undefined, '', false, undefined, MANAGE_ADMIN_ROLES), { allowMaster: true }),
       Object.assign(soon('검토·제출', '내부 검토 의견', undefined, '', false, undefined, MANAGE_ADMIN_ROLES), { allowMaster: true }),
-      soon('검토·제출', '제안서 확인', undefined, '', false, PROPOSAL_CHECK_ID)] },
+      soon('검토·제출', '제안서 확인', '', '', false, PROPOSAL_CHECK_ID, TEAM_ROLES.concat(VIEW_ONLY_ROLES), undefined, true)] },   // front: 서버 카탈로그 manage.review 기본 순서가 구현 항목(최종 확인·제출) 먼저
     { id: 'relate', title: '협약·관계 관리', items: [
       soon('', '입찰 결과 등록'), soon('', '협약 이력'),
       soon('', '협약 성과 관리', '', '', false, RESULTS_ID, undefined, 'map', true, PLANS_TEAMS)] },   // 실제 화면(results.js, 05) — front: 서버 카탈로그(menu-order-catalog.json) relate 기본 순서가 구현 항목 먼저(11-29)
@@ -169,6 +169,7 @@
   nav.PLANS_ID = PLANS_ID;
   nav.PLANS_TEAMS = PLANS_TEAMS;
   nav.RESULTS_ID = RESULTS_ID;
+  nav.PROPOSAL_CHECK_ID = PROPOSAL_CHECK_ID;
   nav.EXEC_CASES_ID = EXEC_CASES_ID;
   nav.EXEC_EVENTS_ID = EXEC_EVENTS_ID;
   nav.EXEC_HOME_ID = EXEC_HOME_ID;
@@ -263,6 +264,8 @@
       const subOrder = (cat.subs || ['']).slice();
       subOrder.forEach(function (s) { bySub[s] = { front: [], live: [], soon: [] }; });
       cat.items.forEach(function (it) {
+        // 전산·디자이너는 작업함 조회 권한으로 배정받은 제안서를 확인한다.
+        if (it.id === PROPOSAL_CHECK_ID && nav.isViewOnly(ctx) && v.tasks !== true) return;
         const sub = it.sub || '';
         if (!bySub[sub]) { bySub[sub] = { front: [], live: [], soon: [] }; subOrder.push(sub); }
         if (it.key) {
