@@ -51,7 +51,7 @@ test('p4PtHtml: 고칠 수 있는 사람(can_edit_presentation)에게는 입력 
   assert.ok(h.indexOf('id="pt-date" type="date" value="2026-12-20"') > 0);
   assert.ok(h.indexOf('id="pt-time" type="time" step="600" value="14:00"') > 0);
   assert.ok(h.indexOf('id="pt-place" type="text" maxlength="100" value="3층 &quot;회의실&quot; &lt;b&gt;"') > 0 && h.indexOf('<b>') < 0);
-  assert.ok(/<label class="pt-k" for="pt-date">발표 일자<\/label>/.test(h) && /for="pt-time">시작 시각</.test(h) && /for="pt-place">장소</.test(h));
+  assert.ok(/<label class="pt-lbl" for="pt-date">발표 일자<\/label>/.test(h) && /for="pt-time">시작 시각</.test(h) && /for="pt-place">장소</.test(h));
   assert.ok(h.indexOf('data-act="pt-save"') > 0 && h.indexOf('id="pt-err" role="alert"') > 0 && h.indexOf('id="pt-cnt"') > 0);
   assert.ok(h.indexOf('행사별 일정의 제안발표(PT)와 같은 값입니다.') > 0);
   assert.ok(h.indexOf('미정') < 0 && h.indexOf('type="checkbox"') < 0 && h.indexOf('교체') < 0, '미정·교체 없음');
@@ -146,4 +146,11 @@ test('배선(정적): 저장 요청 모양·초안 칸·pt-save·accept·삭제 
   assert.ok(/inp\.accept = prep\.FILE_ACCEPT;/.test(PREP_SRC) && /inp\.accept = prep\.FILE_KINDS\[S\.upKind\]\.accept \|\| prep\.FILE_ACCEPT;/.test(PREP_SRC), '종류별 accept');
   assert.ok(PREP_SRC.indexOf("/^PT_/.test(ak)") > 0, '발표 자료 삭제 뒤 포커스는 그 종류의 [파일 올리기]로');
   assert.ok(/\.ts-pt \.pt-grid \{/.test(HTML) && /\.ts-pt button\.is-unsaved \{/.test(HTML) && /\.ts-pt input\[type=time\]/.test(HTML), '새 CSS');
+});
+
+test('PT 입력 줄 라벨은 KPI 띠 .pt-k와 이름이 겹치지 않고 입력과 같은 높이', function () {
+  const PT_SRC = fs.readFileSync(path.join(ROOT, 'js', 'preptask.js'), 'utf8');
+  assert.ok(!/class="pt-k"/.test(PT_SRC));
+  assert.ok(/\.ts-pt \.pt-lbl \{[^}]*align-items:center[^}]*min-height:32px/.test(HTML));
+  assert.ok(!/\.ts-pt \.pt-k\b/.test(HTML));
 });

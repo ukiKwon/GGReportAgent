@@ -1952,7 +1952,7 @@
   .ts-form .st.is-dirty { color:color-mix(in srgb, var(--red) 72%, var(--fg)); font-weight:700; }
   /* 4단계 제안발표(PT) 발표 일시·장소 입력(12-11 A안, design-reviewer 2026-12-11_0156_aa99a44c): 칸 이름 7.5em + 입력, 높이 32. 시각 칸(type=time)은 전역 입력 규칙에 없어 같은 모양을 건다 */
   .ts-pt .pt-grid { display:grid; grid-template-columns:7.5em minmax(0,1fr); gap:8px 12px; align-items:center; }
-  .ts-pt .pt-k { font-size:14px; font-weight:600; color:var(--fg); }
+  .ts-pt .pt-lbl { display:flex; align-items:center; min-height:32px; font-size:14px; font-weight:600; line-height:1.4; color:var(--fg); }   /* 입력 높이(32)와 같은 줄 높이. 클래스 .pt-k는 제안 일정 KPI 띠(height:92px)가 쓰는 이름이라 겹치지 않게 .pt-lbl */
   .ts-pt .pt-in { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
   .ts-pt input[type=date], .ts-pt input[type=time], .ts-pt input[type=text] { min-height:32px; box-sizing:border-box; padding:0 8px; background:var(--panel); color:var(--fg);
     border:1px solid var(--line-strong); border-radius:var(--r); font:inherit; font-size:14px; accent-color:var(--accent-color); caret-color:var(--accent-color); }

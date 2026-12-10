@@ -3060,9 +3060,9 @@
     if (p.state === 'ok' && p.canEdit) {
       const busy = st.busy === true, ro = busy ? ' readonly' : '';
       h = '<div class="ts-sec ts-pt" id="pt-sec"><h4 class="ts-sec-h">' + esc(K.ptHead) + '</h4><div class="pt-grid">' +
-        '<label class="pt-k" for="pt-date">' + esc(K.ptDateLbl) + '</label><div class="pt-in"><input id="pt-date" type="date" value="' + esc(p.date) + '"' + ro + '></div>' +
-        '<label class="pt-k" for="pt-time">' + esc(K.ptTimeLbl) + '</label><div class="pt-in"><input id="pt-time" type="time" step="600" value="' + esc(p.hm) + '"' + ro + '></div>' +
-        '<label class="pt-k" for="pt-place">' + esc(K.ptPlaceLbl) + '</label><div class="pt-in"><input id="pt-place" type="text" maxlength="' + K.ptPlaceMax + '" value="' + esc(p.place) + '" placeholder="' + esc(K.ptPlaceHolder) +
+        '<label class="pt-lbl" for="pt-date">' + esc(K.ptDateLbl) + '</label><div class="pt-in"><input id="pt-date" type="date" value="' + esc(p.date) + '"' + ro + '></div>' +
+        '<label class="pt-lbl" for="pt-time">' + esc(K.ptTimeLbl) + '</label><div class="pt-in"><input id="pt-time" type="time" step="600" value="' + esc(p.hm) + '"' + ro + '></div>' +
+        '<label class="pt-lbl" for="pt-place">' + esc(K.ptPlaceLbl) + '</label><div class="pt-in"><input id="pt-place" type="text" maxlength="' + K.ptPlaceMax + '" value="' + esc(p.place) + '" placeholder="' + esc(K.ptPlaceHolder) +
         '" autocomplete="off" aria-describedby="pt-cnt pt-err"' + ro + '><span class="pt-cnt" id="pt-cnt">' + p.place.length + '/' + K.ptPlaceMax + '</span></div></div>' +
         '<div class="ts-form"><button type="button" id="pt-save" data-act="pt-save"' + (busy ? ' aria-disabled="true" aria-busy="true"' : '') + '>' + esc(busy ? K.ptSaving : K.ptSave) + '</button>' +
         '<span class="st" id="pt-st" aria-live="polite"></span></div><p class="pa-err" id="pt-err" role="alert">' + esc(str(st.err)) + '</p>' + note(K.ptSame) + '</div>';
