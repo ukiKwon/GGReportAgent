@@ -11649,7 +11649,7 @@
     {
       "id": "Q-2026-12-10-import-runmode",
       "askedAt": "2026-12-10",
-      "status": "answered",
+      "status": "done", "appliedRef": "30c7a3bc",
       "answeredAt": "2026-12-10",
       "source": "main(훅 미포착으로 수기)",
       "summary": "내부 Eclipse에서 단독 실행인지 WebLogic 서버 배포인지",
@@ -11662,7 +11662,7 @@
     {
       "id": "Q-2026-12-10-import-11g",
       "askedAt": "2026-12-10",
-      "status": "answered",
+      "status": "done", "appliedRef": "30c7a3bc",
       "answeredAt": "2026-12-10",
       "source": "main(훅 미포착으로 수기)",
       "summary": "11g 대응 작업을 지금 시작할지",
