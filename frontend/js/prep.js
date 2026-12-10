@@ -98,6 +98,19 @@
     },
     changeNote: '담당자를 더하거나 뺍니다(여러 명 가능, 1~10명). 바꾸면 바로 반영되고, 새 담당자·빠진 담당자·남은 담당자·영업팀장에게 쪽지함으로 알립니다.',
     changeWhySame: '바뀐 담당자가 없습니다.',
+    // 관심(♥) 건(사용자 12-11): ♥를 켠 사람이 늘 담당, 혼자 준비한다
+    startModalNoteWatch: '관심 기관 건은 ♥를 켠 사람이 혼자 준비합니다. [사전준비 시작]을 누르면 결재 없이 바로 시작되고, 바로 쓸 수 있습니다.',
+    lockedWho: '담당: 본인 (♥를 켠 사람)',
+    lockedWhoNote: '다른 담당자는 목표 기관으로 옮긴 뒤에 지정할 수 있습니다.',
+    okPrepStartSolo: '사전준비를 시작했습니다. 지금부터 바로 쓸 수 있습니다.',
+    changeNoteWatch: '관심 기관 건은 ♥를 켠 사람이 혼자 준비합니다. 다른 담당자는 더할 수 없고, 빼기만 할 수 있습니다. ♥를 켠 사람은 담당에서 뺄 수 없습니다. 바꾸면 바로 반영되고 쪽지함으로 알립니다.',
+    lockedOwnerTag: '♥를 켠 사람 · 뺄 수 없음',
+    lockedNoOwner: '♥를 켠 사람이 지금 담당에 없습니다. 그 사람이 [내가 다시 맡기]로 돌아올 수 있습니다.',
+    rejoin: '내가 다시 맡기',
+    rejoinReason: '관심 건 주인 담당 복귀',
+    okRejoin: '다시 담당을 맡았습니다. 바로 쓸 수 있습니다.',
+    errWatchSolo: '관심 기관 건은 ♥를 켠 사람 혼자 준비합니다. 다른 담당자는 목표 기관으로 옮긴 뒤 지정할 수 있습니다.',
+    errWatchOwner: '관심 기관 건은 ♥를 켠 사람이 늘 담당입니다. 이 사람은 담당에서 뺄 수 없습니다.',
     okSched: '이사회 일정을 등록했습니다.',
     okResult: '이사회 결과를 등록했습니다.',
     errDate: '날짜를 고르세요.',
@@ -732,10 +745,11 @@
   prep.headActionHtml = function (view, role) {
     const v = view || {};
     const vw = v.viewer || {};
-    if (v.state_cd === 'CONFIRMED' && vw.can_unconfirm) return '<div class="pp-headact">' + btn('unconfirm-open', '확정 취소…') + '</div>';
-    if ((v.state_cd === 'IN_PROGRESS' || v.state_cd === 'WRITABLE' || v.state_cd === 'WRITING') && vw.can_cancel) {
-      return '<div class="pp-headact">' + btn('abort-open', '중단…') + '</div>';
-    }
+    let h = '';
+    if (v.state_cd === 'CONFIRMED' && vw.can_unconfirm) h = btn('unconfirm-open', '확정 취소…');
+    else if ((v.state_cd === 'IN_PROGRESS' || v.state_cd === 'WRITABLE' || v.state_cd === 'WRITING') && vw.can_cancel) h = btn('abort-open', '중단…');
+    if (vw.can_owner_rejoin === true) h = btn('owner-rejoin', T.rejoin, { cls: 'pp-next-btn' }) + h;   // 관심 건 주인이 담당에서 빠진 건(12-11 이전 시작분)
+    if (h) return '<div class="pp-headact">' + h + '</div>';
     if (v.state_cd === 'APPROVAL_PENDING' && str(role).trim() === prep.LEAD) {
       return '<div class="pp-headact">' + btn('abort-open', '중단…', { disabled: true, describedBy: 'pp-why-abort' }) +
         '<span class="pp-why" id="pp-why-abort">' + esc(T.abortNoPlan) + '</span></div>';
@@ -776,7 +790,7 @@
         const ro = v.open_request && v.open_request.status !== 'PENDING' ? nomineeLines(v) : '';
         const newFlow = prep.isNewStartFlow(vw);   // 서버가 can_start_prep를 주면 결재 없는 시작 흐름
         return '<div class="pp-end"><div class="pp-end-row">' + (vw.can_start_prep
-          ? btn('prep-start-open', '담당자 지정', { cls: 'pp-next-btn' })
+          ? btn('prep-start-open', vw.assignee_locked === true ? '사전준비 시작' : '담당자 지정', { cls: 'pp-next-btn' })
           : vw.can_request_open
             ? btn('open-request-open', '개설 신청', { cls: 'pp-next-btn' })
             : '<span class="pp-why">' + esc((newFlow && prep.startBlockedText(vw)) || (newFlow ? T.startOnlyOwner : T.openOnlySales)) + '</span>') + '</div>' +
@@ -892,7 +906,7 @@
   // info: { name, assignees(명), writing, fileName, meEmp }
   prep.modalTitle = function (kind, info) {
     const i = info || {};
-    if (kind === 'open') return (i.change ? '담당자 변경 — ' : i.direct ? '담당자 지정 — ' : '개설 신청 — ') + str(i.name);
+    if (kind === 'open') return (i.change ? '담당자 변경 — ' : i.direct ? (i.locked ? '사전준비 시작 — ' : '담당자 지정 — ') : '개설 신청 — ') + str(i.name);
     if (kind === 'unconfirm') return '제안 확정 취소 — ' + str(i.name);
     if (kind === 'abort') return '사전준비 중단 — ' + str(i.name);
     return '파일 삭제 — ' + str(i.fileName);
@@ -915,7 +929,14 @@
     const kind = m.kind;
     if (kind === 'open') {
       let inner;
-      if (m.candState === 'loading') inner = '<p class="wf-empty">' + esc(T.loading) + '</p>';
+      if (m.locked && m.direct && !m.change) {   // 관심 건 시작 — 사람 고르기·후보 조회 없음, 본인 고정
+        inner = '<p class="tm-lockrow"><b>' + esc(T.lockedWho) + '</b></p><p class="tm-note">' + esc(T.lockedWhoNote) + '</p>';
+      } else if (m.locked && m.change) {         // 관심 건 변경 — 추가 후보 없음, 현재 담당 빼기만
+        const nl = (m.sel || []).length;
+        inner = ((m.owner && (m.cur || []).indexOf(m.owner) < 0) ? '<p class="tm-note">' + esc(T.lockedNoOwner) + '</p>' : '') +
+          '<div class="tm-fs-top"><span id="pp-open-n" class="tm-count" aria-live="polite">' + nl + '/' + prep.MAX + '명</span></div>' +
+          '<div class="tm-picks" id="pp-open-picks">' + prep.openPicksHtml(m, i.meEmp) + '</div>';
+      } else if (m.candState === 'loading') inner = '<p class="wf-empty">' + esc(T.loading) + '</p>';
       else if (m.candState === 'err') inner = '<p class="wf-empty">담당자 후보를 불러오지 못했습니다. 닫고 다시 여세요.</p>';
       else {
         const n = (m.sel || []).length;
@@ -925,14 +946,14 @@
           '<p class="tm-note" id="pp-max-note"' + (n >= prep.MAX ? '' : ' hidden') + '>' + esc(tm.T.maxNote) + '</p>';
       }
       if (m.change) {
-        return '<p class="tm-note">' + esc(T.changeNote) + '</p>' +
+        return '<p class="tm-note">' + esc(m.locked ? T.changeNoteWatch : T.changeNote) + '</p>' +
           '<fieldset class="tm-fs"><legend>담당자</legend>' + inner + '</fieldset>' +
           reasonBlock(m, '변경 사유 (필수)', '사유에는 주민등록번호·카드번호 같은 개인정보를 적지 마세요.');
       }
       return nobidWarnBlock(i.nobidWarn) + (m.direct
-        ? '<p class="tm-note">' + esc(T.startModalNote) + ' 담당자는 1~10명 지정합니다.</p>'
+        ? '<p class="tm-note">' + (m.locked ? esc(T.startModalNoteWatch) : esc(T.startModalNote) + ' 담당자는 1~10명 지정합니다.') + '</p>'
         : '<p class="tm-note">담당자로 일할 사람을 1~10명 지명합니다. 승인되면 지명한 사람이 담당자가 되고 준비 과제가 열립니다. 신청자나 지명자에 영업팀장이 있으면 영업부장이 승인합니다.</p>') +
-        '<fieldset class="tm-fs"><legend>' + (m.direct ? '담당자 지정' : '담당자 지명') + '</legend>' + inner + '</fieldset>' +
+        '<fieldset class="tm-fs"><legend>' + (m.direct ? (m.locked ? '담당자' : '담당자 지정') : '담당자 지명') + '</legend>' + inner + '</fieldset>' +
         reasonBlock(m, '의견 (선택)', '의견에는 주민등록번호·카드번호 같은 개인정보를 적지 마세요.');
     }
     if (kind === 'unconfirm') {
@@ -952,6 +973,7 @@
   };
 
   prep.openPicksHtml = function (m, meEmp) {
+    if (m.locked && m.change) return tm.picksHtml(m.curList || [], m.sel || [], { max: prep.MAX, meEmp: meEmp, lock: m.owner ? [m.owner] : [], lockText: T.lockedOwnerTag });
     return tm.pickListHtml(m.cands || [], m.sel || [], m.q, { max: prep.MAX, describedBy: 'pp-max-note', meEmp: meEmp }, tm.T.noCands, []);
   };
 
@@ -959,7 +981,7 @@
     const go = prep.modalGoLabel(m.kind, !!m.direct, !!m.change);
     const goCls = m.kind === 'abort' || m.kind === 'void' ? ' class="pp-danger"' : (m.kind === 'open' ? ' class="pp-next-btn"' : '');
     return '<div class="modal-box tm-modal-box" role="dialog" aria-modal="true" aria-labelledby="pp-m-title">' +
-      '<h3 id="pp-m-title">' + esc(prep.modalTitle(m.kind, Object.assign({}, info, { direct: !!m.direct, change: !!m.change }))) + '</h3>' +
+      '<h3 id="pp-m-title">' + esc(prep.modalTitle(m.kind, Object.assign({}, info, { direct: !!m.direct, change: !!m.change, locked: !!m.locked }))) + '</h3>' +
       '<div class="modal-scroll tm-m-body">' + prep.modalBodyHtml(m, info) + '<div id="pp-m-err" class="ap-err" role="alert"></div></div>' +
       '<div id="pp-m-confirm"></div>' +
       '<div class="tm-m-actions"><span id="pp-m-why" class="tm-why"></span><button type="button" id="pp-m-cancel">' + esc(prep.modalCancelLabel(m.kind)) + '</button>' +
@@ -971,6 +993,7 @@
     const reason = str(m.reason).trim();
     if (m.kind === 'open') {
       const n = (m.sel || []).length;
+      if (m.locked && m.direct && !m.change) return { canGo: !busy, why: '', count: '' };   // 관심 건 시작 — 고를 것이 없다
       if (m.change) {
         const d = prep.assigneeDiff(m.cur, m.sel);
         const same = !d.add.length && !d.remove.length;
@@ -1005,6 +1028,9 @@
       const by = tasksByCd(tasks);
       const names = (Array.isArray(d.missing) ? d.missing : []).map(function (cd) { return by[cd] ? str(by[cd].name) : ''; }).filter(Boolean);
       return { text: '아직 끝나지 않은 필수 과제가 있습니다' + (names.length ? ': ' + names.join(', ') + '.' : '.'), after: 'reload', code: code };
+    }
+    if (code === 'WATCH_SOLO_ASSIGNEE' || code === 'WATCH_OWNER_FIXED') {   // 12-11 관심 건 — 서버 문구 우선, 화면이 낡았을 수 있어 다시 불러온다
+      return { text: p.message || (code === 'WATCH_OWNER_FIXED' ? T.errWatchOwner : T.errWatchSolo), after: 'closeReload', code: code };
     }
     if (where === 'prepstart') {
       const bad = function (text, after) { return { text: text, after: after, code: code }; };
@@ -2757,6 +2783,15 @@
   function askConfirm(kind) { S.confirm = { kind: kind }; paintCase(); }
   function cancelConfirm(refocusSel) { S.confirm = null; S.refocus = refocusSel || ''; paintCase(); }
 
+  function watchLocked() { return !!(S.detail && S.detail.view && S.detail.view.viewer && S.detail.view.viewer.assignee_locked === true); }
+  // 관심 건 주인이 담당에서 빠진 건(12-11 이전 시작분)의 복귀 — 기존 즉시 변경 끝점(별도 화면 ID 없음)
+  function onOwnerRejoin() {
+    const me = myEmp();
+    if (!me) return;
+    return doAct(function () {
+      return req('POST', base(S.selected) + '/assignees/change', { add_emp_nos: [me], remove_emp_nos: [], reason: T.rejoinReason }, ui('prep_detail', 'assignee_change'));
+    }, T.okRejoin, { focusTitle: true, where: 'change' });
+  }
   function onStartOk() {
     return doAct(function () {
       return req('POST', base(S.selected) + '/start-writing', {}, ui('prep_detail', 'start_writing'));
@@ -3221,14 +3256,18 @@
   function openModal(kind, extra) {
     const opener = document.activeElement;
     S.modal = Object.assign({ kind: kind, reason: '', sel: [], q: '', candState: 'ok', cands: [], closing: false, opener: opener }, extra || {});
-    if (kind === 'open') S.modal.candState = 'loading';
+    if (kind === 'open' && S.modal.locked) {   // 관심 건: 후보 조회 없음. 시작은 본인 고정, 변경은 현재 담당 빼기만
+      S.modal.candState = 'ok';
+      if (S.modal.direct && !S.modal.change) { const me0 = myEmp(); S.modal.sel = me0 ? [me0] : []; }
+      S.modal.selInit = S.modal.sel.slice();
+    } else if (kind === 'open') S.modal.candState = 'loading';
     const box = el('pp-modal');
     box.innerHTML = prep.modalHtml(S.modal, modalInfo());
     box.style.display = '';
     updateModalUi();
     const first = el('pp-reason') || el('pp-open-q');
     if (first) first.focus();
-    if (kind === 'open') {
+    if (kind === 'open' && !S.modal.locked) {
       const m = S.modal;
       req('GET', '/assignment-candidates', undefined, ui('prep_detail', m.direct ? 'open_start' : 'open_request')).then(function (list) {
         if (S.modal !== m) return;
@@ -3271,10 +3310,10 @@
       const picks = el('pp-open-picks');
       if (picks) {
         Array.prototype.forEach.call(picks.querySelectorAll('input[data-emp]'), function (cb) {
-          const off = n >= prep.MAX && !cb.checked;
-          cb.disabled = off;
+          const off = n >= prep.MAX && !cb.checked, lk = cb.hasAttribute('data-lock');
+          cb.disabled = off || lk;
           if (off) cb.setAttribute('aria-describedby', 'pp-max-note'); else cb.removeAttribute('aria-describedby');
-          cb.parentNode.className = 'tm-pick' + (cb.checked ? ' on' : '') + (off ? ' off' : '');
+          cb.parentNode.className = 'tm-pick' + (cb.checked ? ' on' : '') + (off ? ' off' : '') + (lk ? ' lock' : '');
         });
       }
     }
@@ -3327,7 +3366,7 @@
         }, T.okChangeReq, { modal: true, focusTitle: true, where: 'change' });
       } else if (m.direct) {
         doAct(function () { return req('POST', base(S.selected) + '/start', body, ui('prep_detail', 'open_start')); },
-          T.okPrepStart, { modal: true, focusTitle: true, where: 'prepstart' });
+          m.locked ? T.okPrepStartSolo : T.okPrepStart, { modal: true, focusTitle: true, where: 'prepstart' });
       } else {
         doAct(function () { return req('POST', base(S.selected) + '/open-requests', body, ui('prep_detail', 'open_request')); },
           T.okOpen, { modal: true, focusTitle: true, where: 'open' });
@@ -3954,10 +3993,15 @@
       case 'unconfirm-open': openModal('unconfirm'); return;
       case 'abort-open': openModal('abort'); return;
       case 'open-request-open': openModal('open'); return;
-      case 'prep-start-open': openModal('open', { direct: true }); return;
+      case 'prep-start-open': openModal('open', { direct: true, locked: watchLocked() }); return;
+      case 'owner-rejoin': onOwnerRejoin(); return;
       case 'assignee-change': {
-        const as = ((S.detail && S.detail.view && S.detail.view.assignees) || []).map(function (a) { return str(a && a.emp_no); }).filter(Boolean);
-        openModal('open', { change: true, cur: as, sel: as.slice() });
+        const dv = (S.detail && S.detail.view) || {};
+        const as = (dv.assignees || []).map(function (a) { return str(a && a.emp_no); }).filter(Boolean);
+        const lk = watchLocked();
+        openModal('open', { change: true, cur: as, sel: as.slice(), locked: lk,
+          owner: lk && dv.confirmed_by ? str(dv.confirmed_by.emp_no) : '',
+          curList: lk ? (dv.assignees || []).map(function (a) { return { emp_no: str(a && a.emp_no), name: str(a && a.name) }; }) : [] });
         return;
       }
       case 'script-open': onScriptOpen(); return;

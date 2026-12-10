@@ -9,6 +9,7 @@ import com.kbstar.kgi.ggreport.web.service.PermissionService;
 import org.springframework.stereotype.Component;
 
 import javax.servlet.http.HttpServletRequest;
+import java.util.Set;
 
 /**
  * 메뉴 조회 권한 문지기 — {@link AdminGuard} 의 일반형. 호출자가 등록된 활성 사용자이고 그 메뉴를 볼 수 있을 때만 통과.
@@ -125,6 +126,22 @@ public class MenuGuard {
     public SysUser requireUser(HttpServletRequest req, String menuKey) {
         Actor actor = require(req, menuKey);
         return userOf(req, actor);
+    }
+
+    /**
+     * {@link #requireUser} 와 같되, 메뉴가 꺼져 있어도 {@code roles} 중 하나인 ACTIVE 사용자면 통과한다(작업함 읽기 전용 — 사용자 12-11).
+     * 메뉴를 켜지 않는 이유: 같은 'tasks' 키가 /board-forms·/board-docs(양식 업로드 파싱·초안 생성)도 연다 — 그쪽 권한을 늘리지 않는다.
+     * 그 밖의 사용자는 requireUser 그대로(401/403 DENIED, 문구 동일). ⚠️ X-Emp-No 자기신고 — 업무 규칙이지 사칭 방지가 아니다.
+     */
+    public SysUser requireUserOrRole(HttpServletRequest req, String menuKey, Set<String> roles) {
+        Actor actor = Actor.of(req);
+        if (actor.isKnown()) {
+            SysUser u = users.selectByEmpNo(actor.getEmpNo());
+            if (u != null && "ACTIVE".equals(u.getStatus()) && u.getRole() != null && roles.contains(u.getRole().trim())) {
+                return u;
+            }
+        }
+        return requireUser(req, menuKey);
     }
 
     /**

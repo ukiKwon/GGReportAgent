@@ -1218,9 +1218,10 @@ public class PrepService {
         if (blocked != null) {
             throw coded(409, blocked, startBlockedMsg(blocked));
         }
-        List<String> targets = assignments.validateTargets(in == null ? null : in.getEmpNos());
-        String note = BoardMaterialService.checkedText(in == null ? null : in.getComment(), 200, "의견", false);
         boolean watchCase = !WatchGate.isGoal(p);
+        List<String> targets = watchCase ? watchSoloTargets(me, in == null ? null : in.getEmpNos())   // 12-11 — 관심 건은 주인 혼자(emp_nos 생략 가능)
+                : assignments.validateTargets(in == null ? null : in.getEmpNos());
+        String note = BoardMaterialService.checkedText(in == null ? null : in.getComment(), 200, "의견", false);
         Set<String> notifyTo = watchCase ? watchNotifyTargets(me, targets) : startNotifyTargets(me, p, targets);   // 목표 건은 못 정하면 409(쓰기 전). 관심 건은 담당자에게만(D4)
         assignments.requireSameTeam(assignments.teamOfConfirmer(p.getConfirmedBy()), targets);   // 확정자의 팀만(사용자 11-27) — 400 ASSIGNEE_OTHER_TEAM·409 TEAM_NOT_RESOLVED, 쓰기 전
         String now = Times.nowIso();
@@ -1350,6 +1351,7 @@ public class PrepService {
         if (!Pii.scan(reason).isEmpty()) {
             throw new ApiException(422, "사유에 개인정보로 보이는 값이 있습니다. 지우고 다시 입력하세요.");   // 검출값은 싣지 않는다
         }
+        requireWatchSoloChange(p, in);   // 12-11 ②③ — 쓰기 전 400(여기는 관심 건만 온다: 위에서 목표 건을 409 로 돌려보냄)
         Map<String, List<String>> r = assignments.changeDirect(bidCaseId, in == null ? null : in.getAddEmpNos(),
                 in == null ? null : in.getRemoveEmpNos(), reason, me, actor, ui);
         List<String> added = r.get("added");
@@ -2242,7 +2244,11 @@ public class PrepService {
         viewer.put("can_request_plan_approval", goal && assignee && IN_PROGRESS.equals(p.getStateCd()) && ev.ready);   // 관심 건은 C2c 전까지 결재가 막혀 있다
         viewer.put("can_start_writing", assignee && WRITABLE.equals(p.getStateCd()) && ev.ready);
         viewer.put("can_cancel", goal ? canCancel(me, p, teamLead) : (watch.isOwner(me.getEmpNo(), p) && ABORTABLE.contains(p.getStateCd())));   // 관심 건은 ♥ 주인(D5)
-        viewer.put("is_watch_owner", watch.isOwner(me.getEmpNo(), p));   // 140 C2b — 화면이 '관심 기관 · 통계 밖'·[중단] 안내에 쓴다
+        boolean watchOwner = watch.isOwner(me.getEmpNo(), p);
+        viewer.put("is_watch_owner", watchOwner);   // 140 C2b — 화면이 '관심 기관 · 통계 밖'·[중단] 안내에 쓴다
+        viewer.put("watch_case", !goal);                                    // 12-11 — 관심 건이면 담당자 고르기를 잠근다
+        viewer.put("assignee_locked", !goal);                               // true = 시작은 주인 혼자, 담당자 변경은 '주인 다시 넣기·다른 담당 빼기'만
+        viewer.put("can_owner_rejoin", !goal && watchOwner && !assignee && ABORTABLE.contains(p.getStateCd()));   // 12-11 이전에 시작돼 주인이 담당이 아닌 건 — [내가 다시 맡기]
         viewer.put("can_upload", assignee && taskState);   // 첨부 올리기(71) — 활성 담당자, 과제 행이 있는 상태
         viewer.put("assignee_change_mode", goal ? "APPROVAL" : "DIRECT");                         // 12-08 — 목표 건 담당자 변경은 팀장 결재, 관심 건은 즉시
         viewer.put("assignee_change_skip_available", goal && targetSettings.isApprovalSkip());    // 시연 '결재 건너뛰기' 체크 상자를 보일지
@@ -2513,6 +2519,54 @@ public class PrepService {
 
     private static ApiException alreadyActive() {
         return coded(409, "PREP_ALREADY_ACTIVE", "이 기관에는 이미 진행 중인 제안 건이 있습니다.");
+    }
+
+    static final String WATCH_SOLO_MSG = "관심 기관 건은 ♥를 켠 사람 혼자 준비합니다. 다른 담당자는 목표 기관으로 옮긴 뒤 지정할 수 있습니다.";
+    static final String WATCH_OWNER_FIXED_MSG = "관심 기관 건은 ♥를 켠 사람이 늘 담당입니다. 이 사람은 담당에서 뺄 수 없습니다.";
+
+    /**
+     * 사용자 12-11 ①③ — 관심 건 시작 담당 = ♥ 주인 한 명. 비우면 주인, 주인 말고 다른 사번이 하나라도 있으면 400 WATCH_SOLO_ASSIGNEE(쓰기 전, 사번은 싣지 않는다).
+     * 여기 오는 me 는 hasStartAuthority 를 통과한 주인이다(관심 건은 주인만 시작).
+     */
+    private List<String> watchSoloTargets(SysUser me, List<String> empNos) {
+        if (empNos != null) {
+            for (String raw : empNos) {
+                String e = raw == null ? null : raw.trim();
+                if (!me.getEmpNo().equals(e)) {
+                    throw coded(400, "WATCH_SOLO_ASSIGNEE", WATCH_SOLO_MSG);
+                }
+            }
+        }
+        assignments.requireAssignable(me.getEmpNo());   // ACTIVE·영업팀/영업팀장(400, 쓰기 전)
+        List<String> out = new ArrayList<>();
+        out.add(me.getEmpNo());
+        return out;
+    }
+
+    /**
+     * 사용자 12-11 ②③ — 관심 건 담당자 변경: 주인 말고는 추가할 수 없고(400 WATCH_SOLO_ASSIGNEE), 주인은 뺄 수 없다(400 WATCH_OWNER_FIXED).
+     * 주인 자신을 다시 넣기(기존 건 복귀)와 다른 담당 빼기는 허용 — 기존 다른 담당 행은 지우지 않는다.
+     */
+    private static void requireWatchSoloChange(BidPrep p, PrepIn.AssigneeChange in) {
+        String owner = p.getOriginEmpNo();
+        if (in == null) {
+            return;
+        }
+        if (in.getRemoveEmpNos() != null) {
+            for (String raw : in.getRemoveEmpNos()) {
+                if (raw != null && raw.trim().equals(owner)) {
+                    throw coded(400, "WATCH_OWNER_FIXED", WATCH_OWNER_FIXED_MSG);
+                }
+            }
+        }
+        if (in.getAddEmpNos() != null) {
+            for (String raw : in.getAddEmpNos()) {
+                String e = raw == null ? null : raw.trim();
+                if (owner == null || !owner.equals(e)) {
+                    throw coded(400, "WATCH_SOLO_ASSIGNEE", WATCH_SOLO_MSG);
+                }
+            }
+        }
     }
 
     private static ApiException coded(int status, String code, String message) {

@@ -33,6 +33,25 @@
      ORDER BY T.SEQ_NO
   </select>
 
+  <!-- 읽기 전용 작업함(부서장·본부장·대표, 사용자 12-11) — 세 파트 작업. 관심(비GOAL) 건은 SQL 에서 뺀다(140 C2, reachesCase 와 같은 선).
+       범위 판정(건 부서·IT 배정자)은 자바에서. 중단 건 숨김은 selectRows 와 같다. -->
+  <select id="selectViewRows" resultType="com.kbstar.kgi.ggreport.web.dto.TaskBoardFacts$Row" flushCache="true">
+    <bind name="retiredTeam" value="@com.kbstar.kgi.ggreport.web.support.Teams@RETIRED_TASK_TEAM"/>
+    SELECT T.TASK_ID, T.TEAM, T.STATUS, T.BID_CASE_ID, T.SEQ_NO,
+           B.INSTITUTION_ID, I.NAME_KO AS INSTITUTION_NAME, I.STAGE,
+           COALESCE(B.CONFIRMED_DATE, B.EXPECTED_DATE) AS BID_DATE, B.SCHEDULE_CONFIDENCE,
+           1 AS GOAL_CASE, 0 AS IS_MINE
+      FROM TASKS T
+      JOIN BID_CASES B ON B.BID_CASE_ID = T.BID_CASE_ID
+      JOIN INSTITUTIONS I ON I.INSTITUTION_ID = B.INSTITUTION_ID
+      LEFT JOIN BID_PREP W ON W.BID_CASE_ID = T.BID_CASE_ID
+     WHERE T.TEAM IN <foreach collection="teams" item="t" open="(" separator="," close=")">#{t}</foreach>
+       AND T.TEAM &lt;&gt; #{retiredTeam}
+       AND (W.STATE_CD IS NULL OR W.STATE_CD &lt;&gt; 'CANCELLED')
+       AND (W.BID_CASE_ID IS NULL OR W.ORIGIN_CD = 'GOAL')
+     ORDER BY T.SEQ_NO
+  </select>
+
   <select id="selectDeptTasks" resultType="com.kbstar.kgi.ggreport.web.dto.TaskBoardFacts$DeptTask" flushCache="true">
     SELECT TASK_ID, BID_CASE_ID, TEAM, STATUS, ASSIGNEE, APPROVER, FINAL_APPROVER,
            LAST_DECISION_CD, LAST_DECIDED_BY, LAST_DECIDED_AT

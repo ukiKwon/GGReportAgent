@@ -359,10 +359,12 @@
     return list.map(function (c) {
       const checked = !!on[c.emp_no];
       const off = !checked && atMax;
-      return '<label class="tm-pick' + (checked ? ' on' : '') + (off ? ' off' : '') + '">' +
+      const lk = !!(o.lock && o.lock.indexOf(c.emp_no) >= 0);
+      return '<label class="tm-pick' + (checked ? ' on' : '') + (off ? ' off' : '') + (lk ? ' lock' : '') + '">' +
         '<input type="checkbox" data-emp="' + esc(c.emp_no) + '"' + (checked ? ' checked' : '') +
-        (off ? ' disabled aria-describedby="' + esc(o.describedBy || '') + '"' : '') + '>' +
+        (off ? ' disabled aria-describedby="' + esc(o.describedBy || '') + '"' : '') + (lk ? ' disabled data-lock="1"' : '') + '>' +
         '<span class="tm-pick-name">' + esc(c.name) + (o.meEmp && c.emp_no === o.meEmp ? ' <span class="tm-me">(나)</span>' : '') + '</span>' +
+        (lk ? '<span class="tm-me">' + esc(o.lockText || '뺄 수 없음') + '</span>' : '') +
         (c.position_title ? '<span class="tm-pick-pos">' + esc(c.position_title) + '</span>' : '') +
         (c.role ? '<span class="ad-badge">' + esc(roles.roleLabel(c.role)) + '</span>' : '') + '</label>';
     }).join('');

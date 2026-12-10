@@ -12,6 +12,8 @@ public interface TaskBoardMapper {
     List<TaskBoardFacts.Row> selectRows(@Param("team") String team, @Param("myKeys") List<String> myKeys,
                                         @Param("empNo") String empNo, @Param("salesMember") boolean salesMember,
                                         @Param("kindCd") String kindCd);
+    /** 읽기 전용 작업함 — 세 파트 작업 전부(목표 건·중단 아님). IS_MINE 은 0 고정. */
+    List<TaskBoardFacts.Row> selectViewRows(@Param("teams") List<String> teams);
     List<TaskBoardFacts.DeptTask> selectDeptTasks(@Param("bids") List<String> bids, @Param("teams") List<String> teams);
     List<TaskBoardFacts.Member> selectMembers(@Param("bids") List<String> bids);
     List<TaskBoardFacts.Round> selectLatestRounds(@Param("bids") List<String> bids);

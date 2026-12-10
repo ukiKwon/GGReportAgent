@@ -7,6 +7,7 @@ import com.kbstar.kgi.ggreport.web.config.BidTargetSettings;
 import com.kbstar.kgi.ggreport.web.support.PrepOpenApprovalSwitch;
 import com.kbstar.kgi.ggreport.web.support.PrepWatchSwitch;
 import com.kbstar.kgi.ggreport.web.support.TestGoals;
+import com.kbstar.kgi.ggreport.web.support.Times;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -136,12 +137,41 @@ public class WatchPrepApiTest {
         return json(c).path("bid_case_id").asText();
     }
 
-    /** 시작까지 한 관심 건(담당 ASSIGNEE). */
+    /** 시작까지 한 관심 건(12-11 — 담당 = 주인 혼자). */
     private String startedCase() throws Exception {
         String bid = watchCase(OWNER);
-        MvcResult s = start(bid, OWNER, "\"" + ASSIGNEE + "\"");
+        MvcResult s = start(bid, OWNER, "\"" + OWNER + "\"");
         assertEquals(raw(s), 200, s.getResponse().getStatus());
         return bid;
+    }
+
+    /** 12-11 규칙 전에 시작된 기존 관심 건 모양 — 다른 담당(ASSIGNEE)이 있다. ownerActive=false 면 주인은 담당이 아니다(지금 API 로는 못 만듦). */
+    private String legacyStartedCase(boolean ownerActive) throws Exception {
+        String bid = startedCase();
+        String now = Times.nowIso();
+        jdbc.update("INSERT INTO BID_ASSIGNMENT (BID_CASE_ID, EMP_NO, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT) VALUES (?,?,1,?,?)", bid, ASSIGNEE, OWNER, now);
+        if (!ownerActive) {
+            jdbc.update("UPDATE BID_ASSIGNMENT SET ACTIVE_YN=0, RELEASED_BY=?, RELEASED_AT=? WHERE BID_CASE_ID=? AND EMP_NO=?", OWNER, now, bid, OWNER);
+        }
+        flushCache();
+        return bid;
+    }
+
+    /** 직접 JDBC 로 쓴 뒤 MyBatis 세션 캐시 비우기(WatchGateAccessApiTest 와 같은 방식). */
+    private void flushCache() throws Exception {
+        mockMvc.perform(post("/bidcases").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"institution_id\":\"" + GOAL_INST + "\"}").header("X-User-Id", "dave")).andReturn();
+    }
+
+    private MvcResult change(String bid, String emp, String add, String remove) throws Exception {
+        return postJson("/bidcases/" + bid + "/prep/assignees/change", emp,
+                "{\"add_emp_nos\":[" + add + "],\"remove_emp_nos\":[" + remove + "],\"reason\":\"가상 변경\"}");
+    }
+
+    private JsonNode viewer(String bid, String emp) throws Exception {
+        MvcResult r = getAs("/bidcases/" + bid + "/prep", emp);
+        assertEquals(raw(r), 200, r.getResponse().getStatus());
+        return json(r).path("viewer");
     }
 
     private boolean arrayHas(MvcResult r, String bid) throws Exception {
@@ -317,21 +347,30 @@ public class WatchPrepApiTest {
     }
 
     @Test
-    public void B10_B11_시작은_주인만_하고_팀장에게는_404이며_알림은_담당자에게만_간다() throws Exception {
+    public void B10_B11_시작은_주인만_하고_팀장에게는_404이며_다른_사람을_고르면_400_아무것도_쓰지_않는다() throws Exception {
         String bid = watchCase(OWNER);
-        MvcResult byLead = start(bid, LEAD, "\"" + ASSIGNEE + "\"");
-        assertEquals(raw(byLead), 404, byLead.getResponse().getStatus());
-        int toAssignee0 = count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT=? AND KIND=?", ASSIGNEE, NOTICE_KIND);
-        int toLead0 = count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT=? AND KIND=?", LEAD, NOTICE_KIND);
-        int toHead0 = count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT=? AND KIND=?", HEAD, NOTICE_KIND);
-        MvcResult r = start(bid, OWNER, "\"" + ASSIGNEE + "\"");
+        assertEquals(404, start(bid, LEAD, "\"" + LEAD + "\"").getResponse().getStatus());
+        int notes0 = count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND=?", NOTICE_KIND);
+        MvcResult bad = start(bid, OWNER, "\"" + OWNER + "\",\"" + ASSIGNEE + "\"");
+        assertEquals(raw(bad), 400, bad.getResponse().getStatus());
+        assertEquals("WATCH_SOLO_ASSIGNEE", json(bad).path("detail").path("code").asText());
+        assertFalse("사번을 싣지 않는다", raw(bad).contains(ASSIGNEE));
+        assertEquals("CONFIRMED", jdbc.queryForObject("SELECT STATE_CD FROM BID_PREP WHERE BID_CASE_ID=?", String.class, bid));
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_ASSIGN_CASE WHERE BID_CASE_ID=?", bid));
+        MvcResult r = start(bid, OWNER, "");   // emp_nos 비움 = 주인
         assertEquals(raw(r), 200, r.getResponse().getStatus());
-        assertEquals("IN_PROGRESS", json(r).path("state_cd").asText());
-        assertEquals(toAssignee0 + 1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT=? AND KIND=?", ASSIGNEE, NOTICE_KIND));
-        assertEquals("팀장에게는 알리지 않는다", toLead0, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT=? AND KIND=?", LEAD, NOTICE_KIND));
-        assertEquals("부장에게는 알리지 않는다", toHead0, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT=? AND KIND=?", HEAD, NOTICE_KIND));
-        assertEquals("시작한 뒤 팀장도 볼 수 없다", 404, getAs("/bidcases/" + bid + "/prep", LEAD).getResponse().getStatus());
-        assertEquals(200, getAs("/bidcases/" + bid + "/prep", ASSIGNEE).getResponse().getStatus());
+        assertEquals(1, json(r).path("assignee_count").asInt());
+        assertEquals(0, json(r).path("notified_count").asInt());
+        assertTrue(json(r).path("can_view").asBoolean());
+        assertEquals("팀장·부장·다른 팀원에게 알림 없음", notes0, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND=?", NOTICE_KIND));
+        assertEquals(404, getAs("/bidcases/" + bid + "/prep", LEAD).getResponse().getStatus());
+        assertEquals("담당 아닌 팀원은 모른다", 404, getAs("/bidcases/" + bid + "/prep", ASSIGNEE).getResponse().getStatus());
+        JsonNode v = viewer(bid, OWNER);
+        assertTrue(v.path("is_assignee").asBoolean());
+        assertTrue(v.path("can_upload").asBoolean());
+        assertTrue(v.path("watch_case").asBoolean());
+        assertTrue(v.path("assignee_locked").asBoolean());
+        assertFalse(v.path("can_owner_rejoin").asBoolean());
     }
 
     @Test
@@ -345,7 +384,7 @@ public class WatchPrepApiTest {
 
     @Test
     public void B13_중단은_주인만_하고_팀장은_404_다른_담당자는_403이며_중단하면_관심_연결이_비워진다() throws Exception {
-        String bid = startedCase();
+        String bid = legacyStartedCase(true);
         assertEquals("같은 팀 팀장 — 관심 건은 보이지 않는다", 404, cancel(bid, LEAD).getResponse().getStatus());
         assertEquals("주인이 아닌 담당자", 403, cancel(bid, ASSIGNEE).getResponse().getStatus());
         assertEquals("영업 밖 역할", 403, cancel(bid, DESIGNER).getResponse().getStatus());
@@ -380,7 +419,7 @@ public class WatchPrepApiTest {
 
     @Test
     public void B15_B16_제출_칸은_409_WATCH_NEEDS_GOAL이고_다른_칸은_막지_않는다() throws Exception {
-        String bid = startedCase();
+        String bid = legacyStartedCase(true);
         int checks0 = count("SELECT COUNT(*) FROM BID_PREP_CHECK WHERE BID_CASE_ID=?", bid);
         MvcResult r = mockMvc.perform(as(put("/bidcases/" + bid + "/prep/board-checks/PROPOSAL_SUBMIT").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"mark_cd\":\"DONE\",\"base_rev\":0}").header("X-Screen-Id", "prep_dashboard").header("X-Button-Id", "dash_check"), ASSIGNEE)).andReturn();
@@ -417,31 +456,62 @@ public class WatchPrepApiTest {
     }
 
     @Test
-    public void B19_담당자_변경은_주인이_하고_팀장은_404이며_알림은_담당자에게만() throws Exception {
-        String bid = startedCase();
-        String body = "{\"add_emp_nos\":[\"" + OWNER + "\"],\"remove_emp_nos\":[],\"reason\":\"가상 변경\"}";
-        MvcResult byLead = postJson("/bidcases/" + bid + "/prep/assignees/change", LEAD, body);
-        assertEquals(raw(byLead), 404, byLead.getResponse().getStatus());
-        int toLead0 = count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT=? AND KIND=?", LEAD, NOTICE_KIND);
-        int toHead0 = count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT=? AND KIND=?", HEAD, NOTICE_KIND);
+    public void B19_관심_건_담당자_변경_주인_복귀는_되고_다른_사람_추가와_주인_빼기는_400() throws Exception {
+        String bid = legacyStartedCase(false);   // 주인이 담당이 아닌 기존 건
+        assertEquals(404, change(bid, LEAD, "\"" + OWNER + "\"", "").getResponse().getStatus());
+        JsonNode v0 = viewer(bid, OWNER);
+        assertFalse(v0.path("is_assignee").asBoolean());
+        assertTrue(v0.path("can_owner_rejoin").asBoolean());
         targetSettings.setApprovalSkip(true);
         try {   // 12-08 — 관심 건은 결재가 없으니 건너뛰기를 받지 않는다
-            MvcResult skip = postJson("/bidcases/" + bid + "/prep/assignees/change", OWNER, body.replace("}", ",\"skip_approval\":true}"));
+            MvcResult skip = postJson("/bidcases/" + bid + "/prep/assignees/change", OWNER,
+                    "{\"add_emp_nos\":[\"" + OWNER + "\"],\"remove_emp_nos\":[],\"reason\":\"가상 변경\",\"skip_approval\":true}");
             assertEquals(raw(skip), 400, skip.getResponse().getStatus());
             assertEquals("APPROVAL_SKIP_NOT_NEEDED", json(skip).path("detail").path("code").asText());
         } finally {
             targetSettings.setApprovalSkip(false);
         }
-        MvcResult r = postJson("/bidcases/" + bid + "/prep/assignees/change", OWNER, body);
-        assertEquals(raw(r), 200, r.getResponse().getStatus());
-        assertEquals("DIRECT", json(r).path("mode").asText());
+        int act0 = count("SELECT COUNT(*) FROM BID_ASSIGNMENT WHERE BID_CASE_ID=? AND ACTIVE_YN=1", bid);
+        MvcResult other = change(bid, OWNER, "\"" + LEAD + "\"", "");
+        assertEquals(raw(other), 400, other.getResponse().getStatus());
+        assertEquals("WATCH_SOLO_ASSIGNEE", json(other).path("detail").path("code").asText());
+        assertEquals(act0, count("SELECT COUNT(*) FROM BID_ASSIGNMENT WHERE BID_CASE_ID=? AND ACTIVE_YN=1", bid));
+        int toLead0 = count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT=? AND KIND=?", LEAD, NOTICE_KIND);
+        MvcResult back = change(bid, OWNER, "\"" + OWNER + "\"", "");
+        assertEquals(raw(back), 200, back.getResponse().getStatus());
+        assertEquals("DIRECT", json(back).path("mode").asText());
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_ASSIGN_LOG WHERE BID_CASE_ID=? AND ACTION_CD='ADD' AND TARGET_EMP_NO=? AND ACTOR_EMP_NO=?", bid, OWNER, OWNER));
+        assertTrue(count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='ASSIGNEE_CHANGE' AND OUTCOME='OK'", bid) >= 1);
         assertEquals(toLead0, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT=? AND KIND=?", LEAD, NOTICE_KIND));
-        assertEquals(toHead0, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT=? AND KIND=?", HEAD, NOTICE_KIND));
+        assertTrue(viewer(bid, OWNER).path("is_assignee").asBoolean());
+        for (String who : new String[] {OWNER, ASSIGNEE}) {   // 주인 자신도, 기존 다른 담당도 주인을 못 뺀다
+            MvcResult rm = change(bid, who, "", "\"" + OWNER + "\"");
+            assertEquals(who, 400, rm.getResponse().getStatus());
+            assertEquals("WATCH_OWNER_FIXED", json(rm).path("detail").path("code").asText());
+        }
+        MvcResult solo = change(bid, OWNER, "", "\"" + ASSIGNEE + "\"");   // 기존 다른 담당 빼기는 된다
+        assertEquals(raw(solo), 200, solo.getResponse().getStatus());
+        assertEquals(1, json(solo).path("assignee_count").asInt());
+    }
+
+    @Test
+    public void B20_목표로_전환되면_잠금이_풀리고_담당자_변경은_목표_건_규칙을_탄다() throws Exception {
+        String bid = startedCase();
+        jdbc.update("UPDATE BID_PREP SET ORIGIN_CD='GOAL' WHERE BID_CASE_ID=?", bid);   // promote 와 같은 칸(이력·감사는 이 시험 범위 밖 — WatchGoalCarryApiTest)
+        flushCache();
+        JsonNode v = viewer(bid, OWNER);
+        assertFalse(v.path("watch_case").asBoolean());
+        assertFalse(v.path("assignee_locked").asBoolean());
+        assertEquals("APPROVAL", v.path("assignee_change_mode").asText());
+        MvcResult r = change(bid, OWNER, "\"" + ASSIGNEE + "\"", "");
+        assertNotEquals(raw(r), "WATCH_SOLO_ASSIGNEE", json(r).path("detail").path("code").asText());
+        MvcResult rm = change(bid, OWNER, "", "\"" + OWNER + "\"");
+        assertNotEquals(raw(rm), "WATCH_OWNER_FIXED", json(rm).path("detail").path("code").asText());
     }
 
     @Test
     public void 관심_건은_개설_결재와_기획승인_결재를_올릴_수_없다() throws Exception {
-        String bid = startedCase();
+        String bid = legacyStartedCase(true);
         int reqs0 = count("SELECT COUNT(*) FROM APPROVAL_REQUEST");
         MvcResult plan = postJson("/bidcases/" + bid + "/prep/plan-approval-requests", ASSIGNEE, "");
         assertEquals(raw(plan), 409, plan.getResponse().getStatus());

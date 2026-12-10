@@ -155,7 +155,114 @@ public class TaskBoardApiTest {
     public void 사번_없으면_401_범위값이_틀리면_400_메뉴_없으면_403() throws Exception {
         assertEquals(401, raw(null, null).getStatus());
         assertEquals(400, raw(SALES, "bogus").getStatus());
-        assertEquals(403, raw(HEAD, null).getStatus());   // 영업부장 — tasks 메뉴 없음(Menus.java:107)
+        assertEquals(200, raw(HEAD, null).getStatus());            // 영업부장 — 메뉴 없이 읽기 전용(사용자 12-11)
+        jdbc.update("UPDATE USERS SET STATUS='LOCKED' WHERE EMP_NO=?", HEAD);
+        assertEquals(403, raw(HEAD, null).getStatus());            // 비활성은 메뉴 규칙 그대로(DENIED)
+    }
+
+    // ── 읽기 전용(영업부장·임원, 사용자 12-11) ────────────────────────
+
+    private static final String BIZ_HEAD = "3806152", EXEC_HEAD = "1473958", CEO = "1290574", IT_COURT = "6513840";
+
+    private String bidC() {   // 기관사업부 건 + 전산 작업(다른 IT 팀 배정)
+        String c = "bc-bd-c-" + k;
+        bidCase(c, "2027-03-05");
+        task("task-bd-sc-" + k, c, "영업", "작성중", null);
+        task("task-bd-ic-" + k, c, "전산", "작성중", null);
+        itAssign(c, IT_COURT, "IT");
+        caseDept(c, "D_INST_BIZ");
+        return c;
+    }
+
+    @Test
+    public void 부서장은_자기_부서_건만_읽기_전용_기본은_team() throws Exception {
+        orgOn();
+        caseDept(bidA, "D_INST_SALES");
+        caseDept(bidB, "D_INST_BIZ");
+        JsonNode h = board(HEAD, null);
+        assertEquals("team", h.path("scope").asText());
+        assertTrue(h.path("read_only").asBoolean());
+        assertTrue(h.path("team").isNull());
+        assertNotNull(find(h, bidA));
+        assertNull("다른 부서 건", find(h, bidB));
+        assertEquals(0, h.path("counts").path("mine").asInt());
+        JsonNode a = find(h, bidA);
+        assertFalse(a.path("is_mine").asBoolean());
+        assertFalse(a.path("depts").get(0).path("mine_part").asBoolean());
+        assertTrue(a.path("depts").get(1).path("in_scope").asBoolean());
+        assertEquals(itA, a.path("depts").get(1).path("task_id").asText());   // 범위 안 칩
+        assertEquals(0, board(HEAD, "mine").path("items").size());
+        JsonNode b = board(BIZ_HEAD, null);
+        assertNotNull(find(b, bidB));
+        assertNull(find(b, bidA));
+    }
+
+    @Test
+    public void 본부장은_기관영업부_건_전체와_기관IT개발부_배정_전산_작업만() throws Exception {
+        orgOn();
+        caseDept(bidA, "D_INST_SALES");
+        caseDept(bidB, "D_INST_BIZ");
+        String c = bidC();
+        JsonNode e = board(EXEC_HEAD, null);
+        assertNotNull(find(e, bidA));
+        assertNull("기관사업부 건 — IT 근거 없음", find(e, bidB));
+        JsonNode r = find(e, c);
+        assertNotNull("기관사업부 건이라도 기관IT 배정 전산 작업", r);
+        assertEquals("전산", r.path("row_team").asText());
+        JsonNode sales = r.path("depts").get(0);
+        assertFalse(sales.path("in_scope").asBoolean());
+        assertTrue(sales.path("task_id").isNull());
+        assertTrue(sales.path("status").isNull());
+        assertEquals(0, sales.path("people").size());
+        assertTrue(r.path("final_submit").isNull());
+    }
+
+    @Test
+    public void 대표는_전_부서_건() throws Exception {
+        orgOn();
+        caseDept(bidA, "D_INST_SALES");
+        caseDept(bidB, "D_INST_BIZ");
+        String c = bidC();
+        JsonNode t = board(CEO, null);
+        assertNotNull(find(t, bidA));
+        assertNotNull(find(t, bidB));
+        assertNotNull(find(t, c));
+        assertTrue(find(t, c).path("depts").get(0).path("in_scope").asBoolean());
+    }
+
+    @Test
+    public void 읽기_전용_역할은_쓰기가_늘지_않는다() throws Exception {
+        orgOn();
+        caseDept(bidA, "D_INST_SALES");
+        assertEquals(403, mockMvc.perform(as(MockMvcRequestBuilders.post("/tasks/" + salesA + "/submit"), HEAD)).andReturn().getResponse().getStatus());
+        assertEquals(403, mockMvc.perform(as(MockMvcRequestBuilders.patch("/tasks/" + salesA + "/draft"), HEAD)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"body\":\"x\"}")).andReturn().getResponse().getStatus());
+        assertEquals(403, mockMvc.perform(as(MockMvcRequestBuilders.post("/tasks/" + salesA + "/submit"), CEO)).andReturn().getResponse().getStatus());
+        assertEquals("작업함 메뉴를 켜지 않았다 — 양식 화면은 그대로 403", 403,
+                mockMvc.perform(as(MockMvcRequestBuilders.get("/board-forms"), HEAD)).andReturn().getResponse().getStatus());
+        assertEquals("작성중", jdbc.queryForObject("SELECT STATUS FROM TASKS WHERE TASK_ID=?", String.class, salesA));
+    }
+
+    @Test
+    public void 조직표가_고장나면_읽기_전용도_빈_목록() throws Exception {
+        orgOn();
+        caseDept(bidA, "D_INST_SALES");
+        jdbc.update("UPDATE ORG_UNIT SET ENABLED = 0 WHERE UNIT_LEVEL = 'DEPT'");
+        JsonNode h = board(HEAD, null);
+        assertEquals("mine", h.path("scope").asText());
+        assertEquals(0, h.path("items").size());
+        assertEquals(0, board(CEO, "team").path("items").size());
+    }
+
+    @Test
+    public void 읽기_전용도_관심_건은_빠지고_꺼짐의_영업부장은_전부() throws Exception {
+        jdbc.update("INSERT INTO BID_PREP (BID_CASE_ID, INSTITUTION_ID, STATE_CD, CONFIRMED_BY, CONFIRMED_AT, UPDATED_BY, UPDATED_AT, ORIGIN_CD, ORIGIN_EMP_NO)"
+                + " VALUES (?, 'nowon', 'CONFIRMED', ?, ?, ?, ?, 'WATCH', ?)", bidB, LEAD, NOW, LEAD, NOW, LEAD);
+        JsonNode h = board(HEAD, null);            // 조직 꺼짐 — 영업부장 = ALL(옛 규칙)
+        assertNotNull(find(h, bidA));
+        assertNull(find(h, bidB));
+        List<String> d = jdbc.queryForList("SELECT DETAIL FROM ACCESS_LOG WHERE REQ_PATH='/tasks/board' ORDER BY LOG_ID DESC", String.class);
+        assertEquals("task board scope=team rows=" + h.path("items").size(), d.get(0));
     }
 
     // ── 내 업무 / 우리 팀 업무(조직 꺼짐) ──────────────────────────────

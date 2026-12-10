@@ -19,6 +19,8 @@
     btnReq: '결재 요청', btnCancel: '결재 요청 취소', veiled: '상세 내용 가려짐',
     noAssign: '담당자 배정 후 확인할 수 있습니다.',
     roRole: 'ⓘ 이 구간은 읽기만 할 수 있습니다.',   // 역할로 연 열람(부장·팀장 등) — '허가'가 아니다
+    roWatchStart: 'ⓘ 관심 기관 건입니다. [사전준비 시작]을 누르면 바로 쓸 수 있습니다.',
+    roRejoin: 'ⓘ 지금은 읽기만 할 수 있습니다. 위쪽 [내가 다시 맡기]를 누르면 바로 쓸 수 있습니다.',
     ro: function (who) { return 'ⓘ 열람 허가됨 — 이 구간은 읽기만 할 수 있습니다.' + (who ? ' (승인: ' + who + ')' : ''); },
     vdTitle: '열람 결재 요청',
     vdBody: function (inst, sec) { return (inst ? inst + ' — ' : '') + sec + ' 구간을 읽기만 할 수 있도록 요청합니다. (구간마다 따로 요청합니다.)'; },
@@ -235,9 +237,16 @@
       '<div class="pa-ov" role="group" aria-labelledby="pa-veil-t">' + ov + '</div></section>';
   };
   // 허가된(읽기 전용) 구간 머리 안내 — 파란 글, 테두리 없음
-  pa.roHtml = function (acc, phaseKey) {
+  pa.roHtml = function (acc, phaseKey, view) {
     const vr = acc && acc.view ? acc.view[pa.PHASE_SEC[phaseKey]] : null;
-    return '<p class="pa-ro" role="note">' + esc(pa.isGrantRead(acc, vr) ? pa.T.ro(vr ? vr.approver_name : '') : pa.T.roRole) + '</p>';
+    return '<p class="pa-ro" role="note">' + esc(pa.isGrantRead(acc, vr) ? pa.T.ro(vr ? vr.approver_name : '') : (pa.watchRoText(view) || pa.T.roRole)) + '</p>';
+  };
+  // 관심 건 주인의 읽기 안내(12-11): 시작 전이면 [사전준비 시작], 담당에서 빠진 옛 건이면 [내가 다시 맡기]로 안내. 역할이 아니라 서버 viewer 필드만 본다.
+  pa.watchRoText = function (view) {
+    const v = view || {}, vw = v.viewer || {};
+    if (vw.can_owner_rejoin === true) return pa.T.roRejoin;
+    if (vw.is_watch_owner === true && vw.can_start_prep === true && v.state_cd === 'CONFIRMED') return pa.T.roWatchStart;
+    return '';
   };
   // 열람 '허가'(구간별 열람 결재가 승인됨)로 읽는 중인가. 부장·팀장 같은 역할 열람(HEAD 등)은 허가가 아니다.
   pa.isGrantRead = function (acc, vr) {

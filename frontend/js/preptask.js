@@ -119,6 +119,8 @@
     prevNone: '이전 단계 없음',
     nextNone: '마지막 단계',
     startHint: '이 기관을 맡을 담당자를 정합니다. 담당자가 정해지면 준비 과제와 체크 칸이 열립니다.',
+    startHintWatch: '관심 기관 건은 ♥를 켠 사람이 혼자 준비합니다. [사전준비 시작]을 누르면 준비 과제와 체크 칸이 바로 열립니다.',
+    changeAssigneeNoteWatch: '관심 기관 건은 ♥를 켠 사람이 혼자 준비합니다. 다른 담당자는 목표 기관으로 옮긴 뒤에 지정할 수 있고, ♥를 켠 사람은 담당에서 뺄 수 없습니다.',
     startDone: '담당자 지정이 끝났습니다.',
     startEnded: '끝난 건이라 담당자를 지정하지 않습니다.',
     // 단계마다 같은 자리(제목 바로 아래)의 '완료 조건' 줄 문안(design-reviewer 11-27 0003 F7) — 옛 manualHint·groupHint를 대신한다
@@ -3100,20 +3102,21 @@
       '<h3 class="ts-step-title" id="ts-step-title" tabindex="-1">' + esc(s.label) + '</h3>' + (sk || p4 ? '' : pt.condHtml(s, v, m.row, m.marks));
     if (s.kind === 'start') {
       const sc = str(v.state_cd);
-      if (sc === 'CONFIRMED' || sc === 'OPEN_PENDING') h += note(T.startHint) + prep.endHtml(v, ctx);
+      if (sc === 'CONFIRMED' || sc === 'OPEN_PENDING') h += note((v.viewer && v.viewer.assignee_locked === true) ? T.startHintWatch : T.startHint) + prep.endHtml(v, ctx);
       else if (sc === 'CANCELLED') h += note(T.startEnded);
       else {
         // 담당자는 여러 명일 수 있다. 변경은 이 화면에서(사용자 11-25) — 담당자 고르기 창을 지금 담당자가 골라진 채로 연다.
         const as = (Array.isArray(v.assignees) ? v.assignees : []).filter(function (a) { return a && str(a.name); });
         const vw = v.viewer || {};
         // 기획 승인 대기 중에는 서버가 막는다(409) — 단추도 내지 않는다. 팀장은 이 건의 팀장일 때만 서버가 받아 준다.
-        const canChange = ['IN_PROGRESS', 'WRITABLE', 'WRITING'].indexOf(sc) >= 0 && (vw.is_assignee === true || m.role === prep.LEAD);
+        const lockedSolo = vw.assignee_locked === true;   // 관심 건 — 담당이 혼자뿐이면 바꿀 것이 없다(추가 불가·주인 빼기 불가)
+        const canChange = ['IN_PROGRESS', 'WRITABLE', 'WRITING'].indexOf(sc) >= 0 && (vw.is_assignee === true || m.role === prep.LEAD) && (!lockedSolo || as.length > 1);
         h += note(T.startDone) + '<div class="ts-sec"><h4 class="ts-sec-h">' + esc(T.assigneeCount(as.length)) + '</h4>' +
           (as.length ? '<ul class="ts-people">' + as.map(function (a) {
             return '<li><b>' + esc(a.name) + '</b>' + (str(a.position) ? '<span class="ts-note">' + esc(a.position) + '</span>' : '') + '</li>';
           }).join('') + '</ul>' : note(prep.T.noAssignees)) +
           (canChange ? '<div class="ts-acts"><button type="button" data-act="assignee-change">' + esc(T.changeAssignee) + '</button></div>' : '') +
-          note(canChange ? T.changeAssigneeNote : (sc === 'CANCELLED' ? '' : T.changeAssigneeView)) + '</div>';
+          note(lockedSolo && sc !== 'CANCELLED' ? T.changeAssigneeNoteWatch : canChange ? T.changeAssigneeNote : (sc === 'CANCELLED' ? '' : T.changeAssigneeView)) + '</div>';
       }
     } else if (s.kind === 'notice') {
       // 기관정보 팝업과 같은 내용을 읽기 전용으로(m.notice = { state: 'ok'|'none'|'loading', html, gaps } — prep.js가 dashboard.js로 만든다)
@@ -3267,7 +3270,7 @@
     }
     return prep.caseHeadHtml(m) + prep.caseNoticeHtml(m) +
       pt.phasesHtml(pm) +
-      (acc && phk === 'prep' && pxa.isAssigneeOnly(acc) ? pxa.asgRoHtml() : '') + (acc && lvl === 'READ' ? pxa.roHtml(acc, phk) : '') +
+      (acc && phk === 'prep' && pxa.isAssigneeOnly(acc) ? pxa.asgRoHtml() : '') + (acc && lvl === 'READ' ? pxa.roHtml(acc, phk, v) : '') +
       '<div class="ts-detail"><nav class="ts-steps" id="ts-steps" aria-label="' + esc(T.stepsNav(pt.phaseLabel(pt.phaseOf(idx)))) + '">' +
       pt.stepsHtml(pt.stepsModel(v, m.row, m.marks, idx)) + '</nav>' +
       '<section class="ts-body" id="ts-body" aria-labelledby="ts-step-title">' + pt.bodyHtml(m) + '</section></div>' +

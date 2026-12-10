@@ -27,6 +27,10 @@ import java.util.Set;
  * 우리 팀 업무(team) = 내 업무 ∪ 다음 — 영업·디자이너: 건 부서 ∈ 내 부서(reach.deptCds, 꺼짐이면 제한 없음 — 쓰기 관문 TeamTaskGate·디자인 ready 와 같은 선),
  * 전산팀장: 그 건 활성 IT 배정자 ∈ 내 팀원(reach.itPeople), 전산팀원: 없음(내 배정 건만). 조직표 BROKEN·관심(비GOAL) 건은 내 업무만(fail-closed).
  *
+ * <p><b>읽기 전용</b>(사용자 12-11): 영업부장·임원은 파트가 없다(teamOf=null) — 행 = 건 1개, 범위는 OrgScope.reach(headLike) =
+ * BidAssignmentService.reachesCase 와 같은 선. 부서장 = 건 부서 ∈ 자기 부서, 본부장 = 지정 영업 부서 건(건 전체) ∪ 활성 IT 배정자 ∈ 지정 IT 부서 사람(전산 칩만),
+ * 대표·꺼짐의 영업부장 = 목표 건 전부. BROKEN·대표/본부장 아닌 임원은 빈 목록(fail-closed). 쓰기·결재 권한은 늘리지 않는다(TeamTaskGate·approvals 그대로).
+ *
  * <p><b>질의 수</b>(security F3): 사용자 1 + 행 1 + reach 1회(OrgScope.reach) + 건 부서 1회(켜짐) + (전산팀장) 배정 묶음 + 건 500개 묶음마다 5.
  * 건 부서 기록이 없는 옛 건만 inReachCase 로 건별 판정하고, 한 요청에 {@link #FALLBACK_MAX} 건을 넘으면 false.
  *
@@ -46,6 +50,9 @@ public class TaskBoardService {
     private static final int CHUNK = 500;          // Oracle IN 목록 1000 상한
     static final int FALLBACK_MAX = 200;           // 건 부서 기록 없는 옛 건의 건별 판정 상한(security F3 — 반복 호출 부하)
     static final String K_APPROVAL = "APPROVAL", K_DESIGN = "DESIGN_CHECK", K_FINAL = "FINAL_SUBMIT";
+    /** 작업함을 메뉴 없이 읽기 전용으로 여는 역할(사용자 12-11). 범위는 reach 가 정하고, 범위가 없으면 빈 목록. */
+    public static final Set<String> VIEWER_ROLES = Collections.unmodifiableSet(new HashSet<String>(
+            Arrays.asList(Teams.FINAL_APPROVER, Teams.EXEC_ROLE)));
 
     private final TaskBoardMapper mapper;
     private final SysUserMapper users;
@@ -61,10 +68,13 @@ public class TaskBoardService {
 
     public Map<String, Object> board(SysUser me, String scope) {
         String team = teamOf(me);
+        if (team == null) {
+            return viewBoard(me, scope);
+        }
+        String s = SCOPE_TEAM.equals(scope) ? SCOPE_TEAM : SCOPE_MINE;
         Directory dir = new Directory(users.selectAll());
-        List<TaskBoardFacts.Row> rows = team == null ? Collections.<TaskBoardFacts.Row>emptyList()
-                : mapper.selectRows(team, dir.keysOf(me), me.getEmpNo(),
-                        ProposalTeamTaskSync.SALES_TEAM.equals(team), kindOf(team));
+        List<TaskBoardFacts.Row> rows = mapper.selectRows(team, dir.keysOf(me), me.getEmpNo(),
+                ProposalTeamTaskSync.SALES_TEAM.equals(team), kindOf(team));
         OrgScope.Reach reach = rows.isEmpty() ? null : org.reach(me);   // 한 요청에 1회
         boolean on = reach != null && reach.mode != OrgScope.Mode.OFF;
         Map<String, String> caseDepts = on ? org.caseDepts() : Collections.<String, String>emptyMap();
@@ -82,12 +92,100 @@ public class TaskBoardService {
                 teamRows.add(r);
             }
         }
-        List<TaskBoardFacts.Row> pick = SCOPE_TEAM.equals(scope) ? teamRows : mine;
+        List<TaskBoardFacts.Row> pick = SCOPE_TEAM.equals(s) ? teamRows : mine;
         Facts f = load(pick);
         List<Map<String, Object>> items = new ArrayList<Map<String, Object>>();
         for (TaskBoardFacts.Row r : pick) {
-            items.add(item(me, team, r, f, dir, caseDepts));
+            items.add(item(me, team, r, f, dir, caseDepts, null));
         }
+        return finish(s, team, false, mine.size(), teamRows.size(), items);
+    }
+
+    /** 읽기 전용 행 — anchor 행·그 행 파트·건 전체가 범위인가(false = 본부장의 IT 근거만 → 전산 칩만). */
+    static final class View {
+        final TaskBoardFacts.Row row;
+        final String team;
+        final boolean whole;
+
+        View(TaskBoardFacts.Row row, String team, boolean whole) {
+            this.row = row;
+            this.team = team;
+            this.whole = whole;
+        }
+    }
+
+    /** 읽기 전용 작업함(클래스 주석 '읽기 전용'). 내 업무는 늘 0 — 이 역할은 담당·배정이 없다. scope 미지정이면 team(범위 없음이면 mine). */
+    private Map<String, Object> viewBoard(SysUser me, String scope) {
+        OrgScope.Reach reach = org.reach(me);
+        boolean viewer = reach.mode != OrgScope.Mode.BROKEN && reach.headLike();   // BROKEN = fail-closed
+        String s = scope == null ? (viewer ? SCOPE_TEAM : SCOPE_MINE) : scope;
+        List<View> rows = new ArrayList<View>();
+        Map<String, String> caseDepts = Collections.emptyMap();
+        if (viewer) {
+            Map<String, Map<String, TaskBoardFacts.Row>> byBid = new LinkedHashMap<String, Map<String, TaskBoardFacts.Row>>();
+            List<TaskBoardFacts.Row> itRows = new ArrayList<TaskBoardFacts.Row>();
+            for (TaskBoardFacts.Row r : mapper.selectViewRows(DEPTS)) {
+                if (r.getGoalCase() != 1) {
+                    continue;   // 방어(SQL 이 이미 뺀다)
+                }
+                Map<String, TaskBoardFacts.Row> parts = byBid.get(r.getBidCaseId());
+                if (parts == null) {
+                    parts = new HashMap<String, TaskBoardFacts.Row>();
+                    byBid.put(r.getBidCaseId(), parts);
+                }
+                if (!parts.containsKey(r.getTeam())) {
+                    parts.put(r.getTeam(), r);
+                    if (ProposalTeamTaskSync.IT_TEAM.equals(r.getTeam())) {
+                        itRows.add(r);
+                    }
+                }
+            }
+            caseDepts = reach.on() ? org.caseDepts() : Collections.<String, String>emptyMap();
+            Map<String, Set<String>> its = !reach.all() && !reach.itPeople.isEmpty() && !itRows.isEmpty()
+                    ? itAssignees(itRows) : Collections.<String, Set<String>>emptyMap();
+            int[] fallback = {0};
+            for (Map.Entry<String, Map<String, TaskBoardFacts.Row>> e : byBid.entrySet()) {
+                String bid = e.getKey();
+                Map<String, TaskBoardFacts.Row> parts = e.getValue();
+                if (reach.all() || inDeptReach(bid, reach, caseDepts, fallback)) {
+                    for (String d : DEPTS) {   // anchor = 영업 > 전산 > 디자이너 중 있는 것
+                        if (parts.containsKey(d)) {
+                            rows.add(new View(parts.get(d), d, true));
+                            break;
+                        }
+                    }
+                } else if (parts.containsKey(ProposalTeamTaskSync.IT_TEAM) && anyIn(its.get(bid), reach.itPeople)) {
+                    rows.add(new View(parts.get(ProposalTeamTaskSync.IT_TEAM), ProposalTeamTaskSync.IT_TEAM, false));
+                }
+            }
+        }
+        List<View> pick = SCOPE_TEAM.equals(s) ? rows : Collections.<View>emptyList();
+        List<TaskBoardFacts.Row> pr = new ArrayList<TaskBoardFacts.Row>();
+        for (View v : pick) {
+            pr.add(v.row);
+        }
+        Facts f = load(pr);
+        Directory dir = new Directory(users.selectAll());
+        List<Map<String, Object>> items = new ArrayList<Map<String, Object>>();
+        for (View v : pick) {
+            items.add(item(me, v.team, v.row, f, dir, caseDepts, v));
+        }
+        return finish(s, null, true, 0, rows.size(), items);
+    }
+
+    private static boolean anyIn(Set<String> a, Set<String> b) {
+        if (a == null || b == null) {
+            return false;
+        }
+        for (String x : a) {
+            if (b.contains(x)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Map<String, Object> finish(String s, String team, boolean readOnly, int mineN, int teamN, List<Map<String, Object>> items) {
         Collections.sort(items, new Comparator<Map<String, Object>>() {   // 마감 가까운 순, 마감 없음은 뒤(안정 정렬 — 같으면 SEQ_NO 순 유지)
             @Override
             public int compare(Map<String, Object> a, Map<String, Object> b) {
@@ -99,11 +197,12 @@ public class TaskBoardService {
             }
         });
         Map<String, Object> counts = new LinkedHashMap<String, Object>();
-        counts.put("mine", mine.size());
-        counts.put("team", teamRows.size());
+        counts.put("mine", mineN);
+        counts.put("team", teamN);
         Map<String, Object> out = new LinkedHashMap<String, Object>();
-        out.put("scope", SCOPE_TEAM.equals(scope) ? SCOPE_TEAM : SCOPE_MINE);
+        out.put("scope", s);
         out.put("team", team);
+        out.put("read_only", readOnly);
         out.put("counts", counts);
         out.put("items", items);
         return out;
@@ -154,6 +253,11 @@ public class TaskBoardService {
             }
             return false;   // 전산팀원(itPeople 비어 있음)은 여기서 늘 false
         }
+        return inDeptReach(bid, reach, caseDepts, fallback);
+    }
+
+    /** 건 부서 ∈ reach.deptCds(null = 제한 없음). 기록 없는 옛 건만 inReachCase(요청당 FALLBACK_MAX). 쓰기 관문 inOrgReach·reachesCase 와 같은 선. */
+    private boolean inDeptReach(String bid, OrgScope.Reach reach, Map<String, String> caseDepts, int[] fallback) {
         if (reach.deptCds == null) {
             return true;    // 꺼짐(옛 규칙) — 쓰기 관문 inOrgReach 도 true
         }
@@ -281,7 +385,8 @@ public class TaskBoardService {
 
     // ── 한 줄 ──────────────────────────────────────────────────────────
 
-    private Map<String, Object> item(SysUser me, String team, TaskBoardFacts.Row r, Facts f, Directory dir, Map<String, String> caseDepts) {
+    private Map<String, Object> item(SysUser me, String team, TaskBoardFacts.Row r, Facts f, Directory dir,
+                                     Map<String, String> caseDepts, View v) {
         String bid = r.getBidCaseId();
         Map<String, TaskBoardFacts.DeptTask> tasks = f.tasks.containsKey(bid) ? f.tasks.get(bid)
                 : Collections.<String, TaskBoardFacts.DeptTask>emptyMap();
@@ -296,17 +401,21 @@ public class TaskBoardService {
         m.put("bid_date", r.getBidDate());
         m.put("schedule_confidence", r.getScheduleConfidence());
         m.put("is_mine", r.getIsMine() == 1);
+        m.put("row_team", team);
         List<Map<String, Object>> depts = new ArrayList<Map<String, Object>>();
         for (String d : DEPTS) {
             TaskBoardFacts.DeptTask t = tasks.get(d);
-            boolean minePart = d.equals(team);
+            boolean inScope = v == null || v.whole || d.equals(v.team);
+            boolean minePart = v == null && d.equals(team);
             Map<String, Object> dm = new LinkedHashMap<String, Object>();
             dm.put("team", d);
-            dm.put("task_id", minePart && t != null ? t.getTaskId() : null);   // security F2 — 다른 부서 작업 ID 는 내보내지 않는다
-            dm.put("status", t == null ? null : t.getStatus());
-            dm.put("stage_cd", stageCd(d, t == null ? null : t.getStatus()));
+            // security F2 — 쓰는 역할은 내 파트만, 읽기 전용은 범위 안 칩만 작업 ID(작업 읽기 끝점에 신원 검사가 없다 — 범위 밖 ID 는 내보내지 않는다)
+            dm.put("task_id", t != null && (minePart || (v != null && inScope)) ? t.getTaskId() : null);
+            dm.put("status", t == null || !inScope ? null : t.getStatus());
+            dm.put("stage_cd", inScope ? stageCd(d, t == null ? null : t.getStatus()) : null);
             dm.put("mine_part", minePart);
-            dm.put("people", people(me, members.get(d), t, dir));
+            dm.put("in_scope", inScope);
+            dm.put("people", inScope ? people(me, members.get(d), t, dir) : Collections.<Map<String, Object>>emptyList());
             depts.add(dm);
         }
         m.put("depts", depts);
@@ -319,10 +428,10 @@ public class TaskBoardService {
         Map<String, Object> approval = Teams.DESIGNER_TEAM.equals(team)
                 ? designCheck(my, f.rounds.get(r.getTaskId()), f.leads.get(r.getTaskId()), dir)
                 : teamApproval(team, my, dir, bid, caseDepts);
-        Map<String, Object> fin = finalSubmit(f.finals.get(bid), dir);
+        Map<String, Object> fin = v != null && !v.whole ? null : finalSubmit(f.finals.get(bid), dir);   // IT 근거만이면 영업 쪽 제출 상태는 싣지 않는다
         m.put("my_approval", approval);
         m.put("final_submit", fin);
-        String[] t = turn(team, my, tasks, (String) fin.get("state"), (String) approval.get("state"));
+        String[] t = turn(team, my, tasks, fin == null ? null : (String) fin.get("state"), (String) approval.get("state"));
         m.put("turn", t[0]);
         m.put("wait_on", t[1]);
         m.put("todo", t[2]);

@@ -108,20 +108,20 @@ public class TaskController {
 
     /**
      * 작업함 목록 표(사용자 12-11 A안) — 내 업무(scope=mine, 기본)·우리 팀 업무(scope=team, 조직 범위는 TaskBoardService).
-     * 401/403 은 MenuGuard(tasks, 접근 이력 DENIED). /tasks?team= (골든 26)은 그대로다.
+     * 401/403 은 MenuGuard(tasks, 접근 이력 DENIED). 영업부장·임원은 메뉴 없이 읽기 전용으로 통과한다(사용자 12-11). /tasks?team= (골든 26)은 그대로다.
      * 접근 이력 DETAIL = 범위(고정 열거)와 줄 수만 — 이름·건 번호·쿼리 원문 없음(security F9). ⚠️ X-Emp-No 자기신고.
      */
     @GetMapping("/board")
     public Map<String, Object> board(@RequestParam(name = "scope", required = false) String scope,
                                      HttpServletRequest req, HttpServletResponse res) {
-        SysUser me = guard.requireUser(req, "tasks");
-        String s = scope == null || scope.isEmpty() ? TaskBoardService.SCOPE_MINE : scope;
-        if (!TaskBoardService.SCOPE_MINE.equals(s) && !TaskBoardService.SCOPE_TEAM.equals(s)) {
+        SysUser me = guard.requireUserOrRole(req, "tasks", TaskBoardService.VIEWER_ROLES);   // 영업부장·임원 = 읽기 전용(메뉴 안 켬)
+        String s = scope == null || scope.isEmpty() ? null : scope;                         // null = 역할별 기본(쓰는 역할 mine, 읽기 전용 team)
+        if (s != null && !TaskBoardService.SCOPE_MINE.equals(s) && !TaskBoardService.SCOPE_TEAM.equals(s)) {
             throw ApiException.badRequest("scope 값이 올바르지 않습니다");
         }
         res.setHeader("Cache-Control", "no-store");
         Map<String, Object> out = boards.board(me, s);
-        req.setAttribute(AccessLogInterceptor.DETAIL, "task board scope=" + s + " rows=" + ((List<?>) out.get("items")).size());
+        req.setAttribute(AccessLogInterceptor.DETAIL, "task board scope=" + out.get("scope") + " rows=" + ((List<?>) out.get("items")).size());
         return out;
     }
 
