@@ -13,6 +13,7 @@ import com.kbstar.kgi.ggreport.web.dto.EventAttendIn;
 import com.kbstar.kgi.ggreport.web.mapper.BidAssignmentMapper;
 import com.kbstar.kgi.ggreport.web.mapper.EventScheduleMapper;
 import com.kbstar.kgi.ggreport.web.mapper.OrgUnitMapper;
+import com.kbstar.kgi.ggreport.web.mapper.PrepBoardMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
 import com.kbstar.kgi.ggreport.web.support.Times;
@@ -33,7 +34,7 @@ import java.util.Set;
 /**
  * 행사 일정 한 건 저장(NEXT 151 ②, 094 · ④ 예정 날짜) — 시각·장소·참석(대표·본부장·부장+부서)·메모 + plan_base_rev 가 있으면 예정 날짜.
  * 날짜는 정본 BID_PREP_PLAN 에 PrepMeetingDates.append 로 쓴다(기관 상세 plan-dates 와 같은 개정·같은 사본 동기화) — 날짜만 바뀌면 BID_EVENT_SCHED 줄은 더하지 않는다.
- * 순서: ⓪ 임원·영업 밖 403(DB 없음) → ① 건 행 FOR UPDATE(첫 문장) → ② 건 없음 403 · 관심 건 404 · 권한(canEdit) 403 → ③ 행사 코드 404 →
+ * 순서: ⓪ 임원·영업 밖 403(DB 없음) → ① 건 행 FOR UPDATE(첫 문장) → ② 건 없음·관심 건·권한 밖 403 → ③ 행사 코드 404 →
  * ④ 화면·버튼 400 UI_ID_REQUIRED → ⑤ 값 400 → ⑥ 상태 409 STATE_CHANGED → 끝난 건 409 CASE_CLOSED → 대상 아님 409 STAGE_NON_TARGET →
  * ⑥' 날짜가 바뀌면 이사회는 담당만 403 BOARD_DATE_ASSIGNEE_ONLY(S1) · PT·협약식 첫 날짜 409 FIRST_DATE_ELSEWHERE(S6) · 이사회 의결 결과가 있으면 409 RESULT_SET →
  * ⑦ 개정 409 STALE_EVENT → plan 개정 409 STALE_PLAN →
@@ -68,16 +69,18 @@ public class EventScheduleService {
     private final BidAssignmentMapper assignMapper;
     private final BidAssignmentService assignments;
     private final EventScheduleMapper mapper;
+    private final PrepBoardMapper board;
     private final PrepMeetingDates meetings;
     private final OrgUnitMapper units;
     private final PrepAudit audit;
 
     public EventScheduleService(PrepMapper preps, BidAssignmentMapper assignMapper, BidAssignmentService assignments,
-                                EventScheduleMapper mapper, PrepMeetingDates meetings, OrgUnitMapper units, PrepAudit audit) {
+                                EventScheduleMapper mapper, PrepBoardMapper board, PrepMeetingDates meetings, OrgUnitMapper units, PrepAudit audit) {
         this.preps = preps;
         this.assignMapper = assignMapper;
         this.assignments = assignments;
         this.mapper = mapper;
+        this.board = board;
         this.meetings = meetings;
         this.units = units;
         this.audit = audit;
@@ -96,7 +99,7 @@ public class EventScheduleService {
         String state = wellFormed ? preps.selectStateForUpdate(bidCaseId) : null;   // 이 트랜잭션의 첫 문장 — 앞에 일반 SELECT 를 넣지 말 것
         if (state == null) { throw new ApiException(403, DENY); }
         BidPrep p = preps.selectPrep(bidCaseId);
-        if (p == null || !WatchGate.isGoal(p)) { throw ApiException.notFound("event case not found"); }   // security F6 — 관심 건은 행사가 없다
+        if (p == null || !WatchGate.isGoal(p)) { throw new ApiException(403, DENY); }
         OrgScope.Reach reach = assignments.reach(me);
         Set<String> active = new HashSet<String>();
         for (BidAssigneeView a : assignMapper.selectActiveAssignees(bidCaseId)) { active.add(a.getEmpNo()); }
@@ -106,8 +109,7 @@ public class EventScheduleService {
         if (ui == null || !ui.isValid()) {   // 결재 끝난 건의 쓰기 — 누가·어느 화면·어느 버튼(사용자 불변 규칙)
             throw EventSchedules.coded(400, "UI_ID_REQUIRED", "화면 식별 정보(X-Screen-Id·X-Button-Id)가 필요합니다.");
         }
-        Map<String, String> depts = deptNames();
-        EventSchedules.Input v = EventSchedules.validate(in, depts.keySet());
+        int baseRev = EventSchedules.requiredRevision(in);
         EventSchedules.DateIn dv = EventSchedules.validateDate(in, ev);   // plan_base_rev 없으면 날짜 그대로(옛 화면 호환)
         if (!PrepBoardService.CHECK_STATES.contains(state)) {
             throw EventSchedules.coded(409, "STATE_CHANGED", "그 사이 상태가 바뀌었습니다. 새로 고친 뒤 다시 시도하세요.");
@@ -115,10 +117,15 @@ public class EventScheduleService {
         Map<String, String> marks = new HashMap<String, String>();
         for (PrepBoardCheck k : preps.selectStageMarksOf(bidCaseId)) { marks.put(k.getColCd(), k.getMarkCd()); }
         if (PrepStage5.isFinal(marks)) { throw EventSchedules.coded(409, "CASE_CLOSED", "끝난 건은 행사 일정을 고칠 수 없습니다."); }
-        if ((EventSchedules.STAGE_EVENTS.contains(ev) && meetings.isNonTarget(bidCaseId, ev, false))
-                || (EventSchedules.CEREMONY.equals(ev) && PrepBoardService.NA.equals(marks.get(EventSchedules.CEREMONY)))) {
-            throw EventSchedules.coded(409, "STAGE_NON_TARGET", "대상 아님으로 정한 단계라 행사 일정을 적을 수 없습니다.");
-        }
+        requireEventTarget(bidCaseId, ev, marks);
+        EventSched cur = mapper.selectCurrentOne(bidCaseId, ev);
+        int curRev = cur == null ? 0 : cur.getRevNo();
+        if (curRev != baseRev) { throw stale(); }
+        Map<String, String> depts = deptNames();
+        Set<String> selectableDepts = new HashSet<String>(depts.keySet());
+        // 기존 개정의 비활성 부서는 유지할 수 있다. 다른 비활성 부서를 새로 지정할 수 없다.
+        if (cur != null) { selectableDepts.addAll(EventSchedules.splitCds(cur.getAttendDeptCds())); }
+        EventSchedules.Input v = EventSchedules.validate(in, selectableDepts);
         // 지금 날짜 — PrepPlanService.save 와 같은 값(개정이 없으면 이사회는 옛 자료 날짜, rev 0). 건 행 잠금 뒤라 일반 읽기로 충분.
         PrepMeetingDates.Meeting pm = meetings.resolveOne(bidCaseId, ev, false);
         boolean dateChanged = dv.touch && !((pm.date == null ? dv.date == null : pm.date.equals(dv.date)) && pm.tbd == dv.tbd);
@@ -131,9 +138,6 @@ public class EventScheduleService {
                 }
             }
         }
-        EventSched cur = mapper.selectCurrentOne(bidCaseId, ev);
-        int curRev = cur == null ? 0 : cur.getRevNo();
-        if (curRev != v.baseRev) { throw stale(); }
         if (dv.touch && pm.rev != dv.baseRev) { throw PrepMeetingDates.stale(); }   // 409 STALE_PLAN — 기관 상세에서 막 고친 날짜를 덮지 않는다
         String changed = EventSchedules.changed(cur, v);
         boolean same = changed.isEmpty();
@@ -187,7 +191,7 @@ public class EventScheduleService {
     /**
      * 사용자 12-08 — 대표·본부장이 자기 참석 칸 하나만 저장한다(대표 → ATTEND_CEO_CD, 본부장 → ATTEND_EXEC_CD, 칸은 서버 직위 판정).
      * 새 개정 = 현재 개정의 시각·장소·남의 참석·부서·메모를 그대로 복사 + 내 칸만 바꿈. 날짜(BID_PREP_PLAN)는 건드리지 않는다.
-     * 순서: ⓪ 직위 403(DB 없음) → ① 건 행 FOR UPDATE(첫 문장 — save 와 같은 잠금) → ② 건 없음 403 · 관심 건 404 · 범위 밖 403 → ③ 행사 404 →
+     * 순서: ⓪ 직위 403(DB 없음) → ① 건 행 FOR UPDATE(첫 문장 — save 와 같은 잠금) → ② 건 없음·관심 건·범위 밖 403 → ③ 행사 404 →
      * ④ 화면·버튼 400 UI_ID_REQUIRED → ⑤ 값 400 BAD_ATTEND·BAD_VALUE → ⑥ 409 STATE_CHANGED·STAGE_NON_TARGET(끝난 건·지난 행사는 허용) →
      * ⑦ 409 STALE_EVENT(영업 저장과 같은 개정 번호를 쓴다 — 서로 덮지 않는다) → ⑧ 같으면 EVSCHED_ATTEND_SAME / INSERT + EVSCHED_ATTEND(같은 트랜잭션).
      * 이력 = 개정 줄(CHANGED_CD ATTEND_CEO|ATTEND_EXEC, 누가·화면·버튼). 감사·접근 이력에는 값을 넣지 않는다. 쪽지 없음.
@@ -200,7 +204,7 @@ public class EventScheduleService {
         String state = wellFormed ? preps.selectStateForUpdate(bidCaseId) : null;   // 이 트랜잭션의 첫 문장 — 앞에 일반 SELECT 를 넣지 말 것
         if (state == null) { throw new ApiException(403, DENY_ATTEND); }
         BidPrep p = preps.selectPrep(bidCaseId);
-        if (p == null || !WatchGate.isGoal(p)) { throw ApiException.notFound("event case not found"); }
+        if (p == null || !WatchGate.isGoal(p)) { throw new ApiException(403, DENY_ATTEND); }
         if (!assignments.inReach(p, assignments.reach(me), null)) { throw new ApiException(403, DENY_ATTEND); }   // 대표 = 전체, 본부장 = 지정 부서
         String ev = EventSchedules.eventOf(eventRaw);
         if (ev == null) { throw ApiException.notFound("event not found"); }
@@ -265,8 +269,18 @@ public class EventScheduleService {
         }
         Map<String, String> marks = new HashMap<String, String>();
         for (PrepBoardCheck k : preps.selectStageMarksOf(bidCaseId)) { marks.put(k.getColCd(), k.getMarkCd()); }
+        requireEventTarget(bidCaseId, ev, marks);
+    }
+
+    private void requireEventTarget(String bidCaseId, String ev, Map<String, String> marks) {
+        String mark = marks.get(ev);
+        if (EventSchedules.PT.equals(ev)) {
+            // selectStageMarksOf는 진행 종료 판단용 칼럼만 읽으므로 PT는 최신 체크를 따로 읽는다.
+            PrepBoardCheck pt = board.selectCurrentOne(bidCaseId, ev);
+            mark = pt == null ? null : pt.getMarkCd();
+        }
         if ((EventSchedules.STAGE_EVENTS.contains(ev) && meetings.isNonTarget(bidCaseId, ev, false))
-                || (EventSchedules.CEREMONY.equals(ev) && PrepBoardService.NA.equals(marks.get(EventSchedules.CEREMONY)))) {
+                || EventSchedules.nonTargetMark(ev, mark)) {
             throw EventSchedules.coded(409, "STAGE_NON_TARGET", "대상 아님으로 정한 단계라 행사 일정을 적을 수 없습니다.");
         }
     }

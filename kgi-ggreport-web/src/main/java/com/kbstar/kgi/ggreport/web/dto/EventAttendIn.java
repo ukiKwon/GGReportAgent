@@ -7,7 +7,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class EventAttendIn {
-    private String attend;     // attend: UNSET / ATTEND / ABSENT / PENDING(대기) (필수)
+    private String attend;     // attend: ATTEND / ABSENT / PENDING(대기) (필수)
     private Integer baseRev;   // base_rev: 화면이 본 개정(처음이면 0)
 
     public String getAttend() { return attend; }

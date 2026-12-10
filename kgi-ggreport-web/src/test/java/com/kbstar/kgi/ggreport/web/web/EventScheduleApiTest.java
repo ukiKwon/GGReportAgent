@@ -286,7 +286,7 @@ public class EventScheduleApiTest {
     }
 
     @Test
-    public void 모르는_행사와_관심_건은_404_진행_전_상태는_409() throws Exception {
+    public void 모르는_행사는_404_관심_건은_403_진행_전_상태는_409() throws Exception {
         assertEquals(404, putAs("NOPE", SALES, fullBody(0), true).getResponse().getStatus());
         jdbc.update("UPDATE BID_PREP SET STATE_CD = 'CONFIRMED' WHERE BID_CASE_ID = ?", bid);
         flushCache();
@@ -295,7 +295,35 @@ public class EventScheduleApiTest {
         assertEquals("STATE_CHANGED", json(early).path("detail").path("code").asText());
         jdbc.update("UPDATE BID_PREP SET STATE_CD = 'IN_PROGRESS', ORIGIN_CD = 'WATCH', ORIGIN_EMP_NO = ? WHERE BID_CASE_ID = ?", SALES, bid);
         flushCache();
-        assertEquals(404, putAs("PT", SALES, fullBody(0), true).getResponse().getStatus());
+        MvcResult watch = putAs("PT", SALES, fullBody(0), true);
+        assertEquals(403, watch.getResponse().getStatus());
+        assertEquals(text(putAs("PT", HEAD_OTHER, fullBody(0), true)), text(watch));
+    }
+
+    @Test
+    public void 부장은_이전에_선택한_비활성_부서를_유지하며_시각을_고칠_수_있다() throws Exception {
+        saveOk("PT", HEAD, fullBody(0));
+        jdbc.update("UPDATE ORG_UNIT SET ENABLED = 0 WHERE UNIT_CD IN ('D_INST_IT', 'D_INST_BIZ')");
+        flushCache();
+        String retained = body("14:30", "본점 대회의실", "ATTEND", "UNSET", "ATTEND",
+                new String[]{"D_INST_SALES", "D_INST_IT"}, MEMO, 1);
+        MvcResult result = putAs("PT", HEAD, retained, true);
+        assertEquals(text(result), 200, result.getResponse().getStatus());
+        JsonNode event = json(result).path("event");
+        assertEquals("14:30", event.path("start_time").asText());
+        assertEquals("D_INST_IT", event.path("attend_dept_cds").get(1).asText());
+        String added = body("15:00", "본점 대회의실", "ATTEND", "UNSET", "ATTEND",
+                new String[]{"D_INST_SALES", "D_INST_IT", "D_INST_BIZ"}, MEMO, 2);
+        MvcResult rejected = putAs("PT", HEAD, added, true);
+        assertEquals(400, rejected.getResponse().getStatus());
+        assertEquals("BAD_DEPT", json(rejected).path("detail").path("code").asText());
+        assertEquals(2, count("SELECT COUNT(*) FROM BID_EVENT_SCHED WHERE BID_CASE_ID = ?", bid));
+        String removed = body("14:30", "본점 대회의실", "ATTEND", "UNSET", "ATTEND",
+                new String[]{"D_INST_SALES"}, MEMO, 2);
+        saveOk("PT", HEAD, removed);
+        MvcResult stale = putAs("PT", HEAD, retained, true);
+        assertEquals(409, stale.getResponse().getStatus());
+        assertEquals("STALE_EVENT", json(stale).path("detail").path("code").asText());
     }
 
     // ── 목록·행사표 ───────────────────────────────────────────────────

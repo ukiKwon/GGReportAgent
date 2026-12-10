@@ -30,6 +30,7 @@ import java.time.ZoneId;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -199,11 +200,39 @@ public class EventAttendApiTest {
     @Test
     public void A4_같은_값이면_saved_false_개정_없음() throws Exception {
         assertEquals(200, attendAs("PT", CEO, attendBody("ATTEND", 0), "attend_save").getResponse().getStatus());
+        MvcResult unset = attendAs("PT", CEO, attendBody("UNSET", 1), "attend_save");
+        assertEquals(400, unset.getResponse().getStatus());
+        assertEquals("BAD_ATTEND", json(unset).path("detail").path("code").asText());
+        assertEquals("ATTEND", col("ATTEND_CEO_CD", 1));
         MvcResult r = attendAs("PT", CEO, attendBody("ATTEND", 1), "attend_save");
         assertEquals(200, r.getResponse().getStatus());
         assertFalse(json(r).path("saved").asBoolean());
         assertEquals(1, revs());
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD = 'EVSCHED_ATTEND_SAME' AND BID_CASE_ID = ?", bid));
+    }
+
+    @Test
+    public void 관심_건은_본인_참석을_저장할_수_없다() throws Exception {
+        jdbc.update("UPDATE BID_PREP SET ORIGIN_CD = 'WATCH', ORIGIN_EMP_NO = ? WHERE BID_CASE_ID = ?", SALES, bid);
+        flushCache();
+        assertEquals(403, attendAs("PT", CEO, attendBody("ATTEND", 0), "attend_save").getResponse().getStatus());
+        assertEquals(0, revs());
+    }
+
+    @Test
+    public void PT_비대상은_두_저장_경로에서_차단되고_목록에서_숨긴다() throws Exception {
+        jdbc.update("INSERT INTO BID_PREP_CHECK (BID_CASE_ID, COL_CD, REV_NO, MARK_CD, PREV_MARK_CD, MARK_DATE, ACTOR_EMP_NO, ACTOR_NAME,"
+                + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES (?, 'PT', 1, 'NA', NULL, ?, ?, 'x', 0, 'prep_detail', 'x', 0, ?)",
+                bid, today(0), SALES, "2026-12-07T00:00:00+09:00");
+        flushCache();
+        MvcResult own = attendAs("PT", CEO, attendBody("ATTEND", 0), "attend_save");
+        MvcResult full = putFull(SALES, full(0));
+        for (MvcResult result : new MvcResult[]{own, full}) {
+            assertEquals(409, result.getResponse().getStatus());
+            assertEquals("STAGE_NON_TARGET", json(result).path("detail").path("code").asText());
+        }
+        assertNull(listRow(CEO));
+        assertEquals(0, revs());
     }
 
     @Test

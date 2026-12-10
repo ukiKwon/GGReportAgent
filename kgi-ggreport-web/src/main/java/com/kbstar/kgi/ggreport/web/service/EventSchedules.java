@@ -140,12 +140,17 @@ final class EventSchedules {
         return null;
     }
 
-    /** '내 참석' 값 — 필수, 네 값(ATTEND_CODES) 중 하나. 오류 문구에 입력값을 싣지 않는다. */
+    /** '내 참석' 값 — 미선택은 초기 표시이며 저장할 수 없다. */
     static String attendRequired(String raw) {
-        if (raw == null || !ATTEND_CODES.contains(raw)) {
-            throw coded(400, "BAD_ATTEND", BAD_ATTEND_MSG);
+        if (raw == null || ATTEND_UNSET.equals(raw) || !ATTEND_CODES.contains(raw)) {
+            throw coded(400, "BAD_ATTEND", "참석·불참·대기 중 하나를 골라 주세요.");
         }
         return raw;
+    }
+
+    /** PT·협약식은 현황표의 명시적인 비대상 표시를 따른다. */
+    static boolean nonTargetMark(String event, String mark) {
+        return (PT.equals(event) || CEREMONY.equals(event)) && PrepBoardService.NA.equals(mark);
     }
 
     /** '입찰 및 협약 완료된 건' = 협약 완료 + 미선정(사용자 12-07). */
@@ -234,9 +239,8 @@ final class EventSchedules {
     static final class Input {
         final String startTime, place, memo, ceo, exec, dept;
         final List<String> deptCds;
-        final int baseRev;
 
-        Input(String startTime, String place, String memo, String ceo, String exec, String dept, List<String> deptCds, int baseRev) {
+        Input(String startTime, String place, String memo, String ceo, String exec, String dept, List<String> deptCds) {
             this.startTime = startTime;
             this.place = place;
             this.memo = memo;
@@ -244,15 +248,18 @@ final class EventSchedules {
             this.exec = exec;
             this.dept = dept;
             this.deptCds = deptCds;
-            this.baseRev = baseRev;
         }
     }
 
-    /** 통째 바꾸기 입력 검증 — 400 코드 BAD_VALUE·BAD_TIME·BAD_PLACE·BAD_MEMO·BAD_ATTEND·BAD_DEPT. 오류 문구에 입력값을 싣지 않는다(F10). */
-    static Input validate(EventSchedIn in, Collection<String> deptOptions) {
+    static int requiredRevision(EventSchedIn in) {
         if (in == null) { throw coded(400, "BAD_VALUE", "저장할 값이 없습니다."); }
         Integer base = in.getBaseRev();
         if (base == null || base.intValue() < 0) { throw coded(400, "BAD_VALUE", "base_rev가 필요합니다."); }
+        return base.intValue();
+    }
+
+    /** 통째 바꾸기 입력 검증. 오류 문구에 입력값을 싣지 않는다(F10). */
+    static Input validate(EventSchedIn in, Collection<String> deptOptions) {
         String time = normTime(in.getStartTime());
         String place = normPlace(in.getPlace());
         String memo = normMemo(in.getMemo());
@@ -264,7 +271,7 @@ final class EventSchedules {
         if (attend && cds.isEmpty() || !attend && !cds.isEmpty()) {
             throw coded(400, "BAD_ATTEND", "부장 참석이면 부서를 하나 이상 고르고, 참석이 아니면 부서를 비워 주세요.");
         }
-        return new Input(time, place, memo, ceo, exec, dept, cds, base.intValue());
+        return new Input(time, place, memo, ceo, exec, dept, cds);
     }
 
     static String normTime(String raw) {
@@ -314,7 +321,7 @@ final class EventSchedules {
         return raw;
     }
 
-    /** 부서 코드 — 사용 중인 부서(DEPT) 목록 안, 겹침은 하나로, 최대 10. */
+    /** 부서 코드 — 저장 가능한 부서 목록 안, 겹침은 하나로, 최대 10. */
     static List<String> deptCds(List<String> raw, Collection<String> options) {
         if (raw == null || raw.isEmpty()) { return Collections.emptyList(); }
         if (raw.size() > RAW_LIST_CAP) { throw badDept(); }

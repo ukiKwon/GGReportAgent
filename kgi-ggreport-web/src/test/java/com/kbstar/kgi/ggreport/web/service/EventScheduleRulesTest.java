@@ -131,8 +131,8 @@ public class EventScheduleRulesTest {
         EventSchedIn noBase = in("UNSET");
         noBase.setBaseRev(null);
         final EventSchedIn nb = noBase;
-        expectCode("BAD_VALUE", new Runnable() { public void run() { EventSchedules.validate(nb, OPTIONS); } });
-        expectCode("BAD_VALUE", new Runnable() { public void run() { EventSchedules.validate(null, OPTIONS); } });
+        expectCode("BAD_VALUE", new Runnable() { public void run() { EventSchedules.requiredRevision(nb); } });
+        expectCode("BAD_VALUE", new Runnable() { public void run() { EventSchedules.requiredRevision(null); } });
     }
 
     @Test
@@ -257,20 +257,20 @@ public class EventScheduleRulesTest {
     @Test
     public void 바뀐_칸은_고정_순서이고_부서_순서만_바뀐_것은_변경이_아니다() {
         List<String> noCds = Collections.<String>emptyList();
-        EventSchedules.Input blank = new EventSchedules.Input(null, null, null, "UNSET", "UNSET", "UNSET", noCds, 0);
+        EventSchedules.Input blank = new EventSchedules.Input(null, null, null, "UNSET", "UNSET", "UNSET", noCds);
         assertEquals("", EventSchedules.changed(null, blank));
-        EventSchedules.Input timeOnly = new EventSchedules.Input("14:00", null, null, "UNSET", "UNSET", "UNSET", noCds, 0);
+        EventSchedules.Input timeOnly = new EventSchedules.Input("14:00", null, null, "UNSET", "UNSET", "UNSET", noCds);
         assertEquals("TIME", EventSchedules.changed(null, timeOnly));
-        EventSchedules.Input many = new EventSchedules.Input("14:00", "본점", "메모", "ATTEND", "ABSENT", "UNSET", noCds, 0);
+        EventSchedules.Input many = new EventSchedules.Input("14:00", "본점", "메모", "ATTEND", "ABSENT", "UNSET", noCds);
         assertEquals("TIME,PLACE,ATTEND_CEO,ATTEND_EXEC,MEMO", EventSchedules.changed(null, many));
         EventSched cur = new EventSched();
         cur.setAttendCeoCd("UNSET");
         cur.setAttendExecCd("UNSET");
         cur.setAttendDeptCd("ATTEND");
         cur.setAttendDeptCds("A,B");
-        EventSchedules.Input reordered = new EventSchedules.Input(null, null, null, "UNSET", "UNSET", "ATTEND", Arrays.asList("B", "A"), 1);
+        EventSchedules.Input reordered = new EventSchedules.Input(null, null, null, "UNSET", "UNSET", "ATTEND", Arrays.asList("B", "A"));
         assertEquals("", EventSchedules.changed(cur, reordered));
-        EventSchedules.Input other = new EventSchedules.Input(null, null, null, "UNSET", "UNSET", "ATTEND", Arrays.asList("A", "C"), 1);
+        EventSchedules.Input other = new EventSchedules.Input(null, null, null, "UNSET", "UNSET", "ATTEND", Arrays.asList("A", "C"));
         assertEquals("ATTEND_DEPT", EventSchedules.changed(cur, other));
     }
 

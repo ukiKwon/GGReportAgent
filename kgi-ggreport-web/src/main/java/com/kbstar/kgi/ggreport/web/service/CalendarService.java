@@ -369,7 +369,7 @@ public class CalendarService {
             return x == null || x.tbd || x.nonTarget ? null : day(x.date);
         }
         if (PrepSteps.RATE_PRE.equals(ev) && rateOff.contains(bid)) { return null; }
-        if ((EventSchedules.PT.equals(ev) || EventSchedules.CEREMONY.equals(ev)) && PrepBoardService.NA.equals(mk.get(ev))) { return null; }
+        if (EventSchedules.nonTargetMark(ev, mk.get(ev))) { return null; }
         Map<String, PrepPlanDate> pl = plan.get(bid);
         PrepPlanDate d = pl == null ? null : pl.get(ev);
         return d == null ? null : day(d.getPlanDate());
