@@ -4143,7 +4143,8 @@
     if (!wired) wire();
     const who = whoNow();
     if (who !== S.who) { S = freshState(); S.who = who; clearQueryBox(); if (root.prepboard && root.prepboard.reset) root.prepboard.reset(); }
-    if (boardOn()) { if (S.pendingCase) S.pendingCase = false; else toBoardState(); }   // 메뉴로 들어오면 표부터. 지도·현황판이 openCase로 열면 상세
+    const resume = !!(root.app && root.app.isResuming && root.app.isResuming());   // 열어 둔 탭으로 돌아옴 — 쓰던 기관 상세·단계를 이어 간다(12-11)
+    if (boardOn()) { if (S.pendingCase) S.pendingCase = false; else if (!resume) toBoardState(); }   // 새로 열면 표부터. 지도·현황판이 openCase로 열면 상세. 탭으로 돌아오면 그대로
     const md = el('pp-modal'); md.style.display = 'none'; md.innerHTML = ''; S.modal = null; S.nextAsk = false; S.nextBusy = false; S.nextSeq = 0;
     S.nb = null; nbRelease();
     S.confirm = null;

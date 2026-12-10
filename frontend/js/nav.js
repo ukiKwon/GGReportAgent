@@ -119,13 +119,13 @@
       soon('기관 선정', '목표/관심 기관 설정', '', '', false, DASH_ID, undefined, 'map', true),   // 옛 '입찰 현황판'. id·key는 그대로
       live('보유 현황', '은행별 선정 현황', 'map'),   // 옛 '예상 공고현황'(옛 '전국 지도') — 화면·키(map)·id는 그대로, 이름·소제목만 바뀜(12-06)
       live('보유 현황', '은행별 선정현황(진짜)', 'map', 'holdings'),
-      soon('입찰 공고', '대시보드', '', '', false, NOTICE_ID, undefined, 'map', true),   // 옛 '입찰 공고 현황' — 실제 화면(dashboard.js, #notice-root), 배지 없음, 노출은 서버 map 키 전원(11-09 타팀 공유). front = 같은 소제목의 구현·준비중 항목보다 앞
+      Object.assign(soon('입찰 공고', '대시보드', '', '', false, NOTICE_ID, undefined, 'map', true), { tabLabel: '입찰 공고 현황' }),   // 열린 화면 탭·브라우저 제목은 tabLabel(12-11)   // 옛 '입찰 공고 현황' — 실제 화면(dashboard.js, #notice-root), 배지 없음, 노출은 서버 map 키 전원(11-09 타팀 공유). front = 같은 소제목의 구현·준비중 항목보다 앞
       Object.assign(soon('입찰 공고', '공고 자동 수집', undefined, '', false, COLLECT_NOTICE_ID, COLLECT_NOTICE_ROLES), { allowMaster: true })] },   // 준비중 배지 — 전산팀·전산팀장·관리자(사용자 11-23)
     // 소제목 '제안 준비'·'연관 업무'는 항목이 하나씩이지만 soloSubs로 그린다(사용자 11-27). 둘 다 보여야 그려지므로 '이사회 자료 작성'만 보이는 재무·디자이너·마스터에게는 소제목 없이 항목만 나온다.
     // 협약준비 단위 task는 메뉴 없이 제안 준비 현황 → 기관 상세 단계에서 진행한다(사용자 11-24).
     // 12-07: 소제목 '일정관리'(행사별 일정·기관별 일정)를 제안 준비와 연관 업무 사이에 둔다. fixedSubs = 서버 순서 카탈로그에 없는 순서 고정 소제목(menu-order-catalog.test.js 가 인정).
     { id: 'plan', title: '영업추진 준비', subs: ['제안 준비', '일정관리', '연관 업무'], fixedSubs: ['일정관리'], soloSubs: true, items: [
-      soon('제안 준비', '대시보드', '', '', false, PREP_ID, TEAM_ROLES),   // 메뉴 이름 대시보드(사용자 12-04 — 메뉴만, 화면 머리·탭 제목은 '제안 준비 현황' 유지)
+      Object.assign(soon('제안 준비', '대시보드', '', '', false, PREP_ID, TEAM_ROLES), { tabLabel: '제안 준비 현황' }),   // 메뉴 이름 대시보드(사용자 12-04 — 메뉴만, 화면 머리·탭 제목은 '제안 준비 현황' 유지)
       soon('일정관리', '행사별 일정', '', '', false, EXEC_EVENTS_ID, EVENT_LIST_ROLES, 'map'),   // 실제 화면(eventsched.js, #evs-root) — 배지 없음, 노출 = map 키 AND 영업 3역할·임원(마스터 제외)
       soon('일정관리', '기관별 일정', '', '', false, EXEC_CASES_ID, EXEC_ROLES, 'map'),   // exechome.js — 임원·영업부장
       soon('연관 업무', '이사회 자료 작성', '',
@@ -281,6 +281,7 @@
                    : it.onlyRoles ? (nav.roleIn(it.onlyRoles, ctx) || (it.allowMaster === true && !!(ctx && ctx.master))) : (sales || (it.visibleWithTasks && v.tasks === true))) {
           const built = { label: it.id === EXEC_EVENTS_ID ? nav.eventListLabel(ctx) : it.label, key: null, sub: sub, id: it.id || 'soon:' + it.label,
                           soon: true, tag: it.tag, note: it.note };
+          if (it.tabLabel) built.tabLabel = it.tabLabel;   // 열린 화면 탭 이름(메뉴 이름과 다를 때만)
           if (it.front) { built.front = true; bySub[sub].front.push(built); } else bySub[sub].soon.push(built);
         }
       });
@@ -427,11 +428,17 @@
     const list = tabs || [];
     const exists = list.some(function (t) { return t.id === item.id; });
     if (exists) return { tabs: list.slice(), activeId: item.id, full: false };
-    const tab = { id: item.id, label: item.label };
+    const tab = { id: item.id, label: item.tabLabel || item.label };
     if (pin && item.id === pin) return { tabs: [tab].concat(list), activeId: item.id, full: false };   // 시작화면: 맨 앞 고정, 개수 제한에 세지 않는다
     const used = list.filter(function (t) { return t.id !== pin; }).length;
     if (used >= limit) return { tabs: list.slice(), activeId: activeId || null, full: true };
     return { tabs: list.concat([tab]), activeId: item.id, full: false };
+  };
+
+  // 이미 열려 있는 '다른' 탭으로 돌아오는 이동인가. true면 화면은 쓰던 자리(선택·거르기·스크롤)를 이어 간다.
+  // 같은 화면을 다시 누르거나(fresh=머리 띠 제목 '새로 고침') 새로 여는 것은 false — 지금처럼 처음부터.
+  nav.resumeOf = function (tabs, id, activeId, fresh) {
+    return !fresh && !!id && id !== activeId && (tabs || []).some(function (t) { return t.id === id; });
   };
 
   // 닫은 뒤 활성: 닫은 게 활성이 아니면 그대로, 활성이면 오른쪽 이웃 → 왼쪽 이웃 → null.

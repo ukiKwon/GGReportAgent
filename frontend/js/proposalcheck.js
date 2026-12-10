@@ -17,6 +17,11 @@
   };
   const TEAM = { '영업': '영업팀', '영업팀': '영업팀', SALES: '영업팀', '전산': '전산팀', '전산팀': '전산팀', IT: '전산팀' };
   let active = null;
+  let saved = null;   // 화면을 떠날 때의 검색어·상태·열린 건 — 열어 둔 탭으로 돌아올 때만 이어 간다
+  function me() {
+    const s = root.store && root.store.loadSession ? root.store.loadSession() : null;
+    return (s && s.emp) || '';
+  }
 
   function str(value) { return value == null ? '' : String(value); }
   function items(value) { return Array.isArray(value) ? value.filter(Boolean) : []; }
@@ -229,7 +234,9 @@
   proposalcheck.mount = function (el) {
     if (active && active.el === el) return;
     proposalcheck.unmount();
-    const s = active = { el: el, rows: [], query: '', status: '' };
+    const keep = saved && saved.who === me() && root.app && root.app.isResuming && root.app.isResuming() ? saved : null;
+    saved = null;
+    const s = active = { el: el, rows: [], query: keep ? keep.query : '', status: keep ? keep.status : '' };
     el.onclick = function (event) {
       const button = event.target.closest('button');
       if (!button || active !== s) return;
@@ -247,10 +254,12 @@
       paint(s);
       s.el.querySelector('button[type="submit"]').focus();
     };
-    open(s, '');
+    open(s, keep ? keep.id : '');
   };
+  proposalcheck.forget = function () { saved = null; };
   proposalcheck.unmount = function () {
     if (!active) return;
+    saved = { who: me(), query: active.query, status: active.status, id: active.page ? str(active.page.id) : '' };
     active.el.onclick = null;
     active.el.onsubmit = null;
     active.el.innerHTML = '';

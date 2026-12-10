@@ -739,7 +739,7 @@ test('시작화면(11-19): 로그아웃·로그인 초기화, 복원 pending 보
   // 제목 클릭(11-19): 이미 시작화면이어도 조기 return 없이 다시 연다(거르기·정렬·스크롤을 처음으로). 시작화면 id는 계정별(homeId), 고정 탭도 같은 id(pinId)
   const gh = a.slice(a.indexOf('app.goHome = function'), a.indexOf('function closeNavTab'));
   assert.ok(gh.indexOf('navActiveId') < 0 && gh.split('return;').length === 2);   // return은 '시작화면을 열고 끝' 한 곳뿐
-  assert.ok(/const hid = homeId\(\);/.test(gh) && /findNavItem\(hid\)/.test(gh) && /openNavItem\(item\)/.test(gh));
+  assert.ok(/const hid = homeId\(\);/.test(gh) && /findNavItem\(hid\)/.test(gh) && /openNavItem\(item, true\)/.test(gh));
   assert.ok(/function homeId\(\) \{ return root\.nav \? root\.nav\.homeIdFor\(navContext\(\)\) : null; \}/.test(a) && /function pinId\(\) \{ return homeId\(\); \}/.test(a));
   assert.ok(a.indexOf('root.nav.openTab(navTabs, item, navActiveId, undefined, pinId())') > 0 && a.indexOf('root.nav.closeTab(navTabs, id, navActiveId, pinId())') > 0);
   assert.ok(a.indexOf('root.nav.limitToRole(root.nav.build(visible, navContext()), navContext())') > 0);

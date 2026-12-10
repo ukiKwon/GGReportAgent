@@ -327,6 +327,43 @@ test('입찰 공고 현황: id는 soon:입찰 공고 현황 고정(NOTICE_ID), �
   assert.strictEqual(nav.badgeOf(it), '');
 });
 
+function allItems(ctx) {
+  const out = [];
+  nav.build(ALL_ON, ctx).forEach(function (c) { c.items.forEach(function (i) { out.push(i); }); });
+  return out;
+}
+
+test('탭 이름 분리(12-11): 두 대시보드 메뉴 이름은 그대로, 열린 탭 이름은 tabLabel, 없으면 label', function () {
+  const items = allItems({ role: '영업팀장' });
+  const notice = items.filter(function (i) { return i.id === nav.NOTICE_ID; })[0];
+  const prepIt = items.filter(function (i) { return i.id === nav.PREP_ID; })[0];
+  assert.ok(notice && prepIt, '두 항목이 보인다');
+  assert.strictEqual(notice.label, '대시보드');
+  assert.strictEqual(prepIt.label, '대시보드');
+  assert.strictEqual(notice.tabLabel, '입찰 공고 현황');
+  assert.strictEqual(prepIt.tabLabel, '제안 준비 현황');
+  assert.strictEqual(nav.openTab([], notice, null).tabs[0].label, '입찰 공고 현황');
+  assert.strictEqual(nav.openTab([], prepIt, null).tabs[0].label, '제안 준비 현황');
+  const plain = { id: 'soon:행사별 일정', label: '행사별 일정' };
+  assert.strictEqual(nav.openTab([], plain, null).tabs[0].label, '행사별 일정');
+});
+
+test('nav.resumeOf(12-11): 열려 있는 다른 탭으로 돌아올 때만 true', function () {
+  const tabs = [{ id: 'A', label: 'a' }, { id: 'B', label: 'b' }];
+  assert.strictEqual(nav.resumeOf(tabs, 'A', 'B', false), true);
+  assert.strictEqual(nav.resumeOf(tabs, 'A', 'A', false), false);
+  assert.strictEqual(nav.resumeOf(tabs, 'C', 'B', false), false);
+  assert.strictEqual(nav.resumeOf(tabs, 'A', 'B', true), false);
+  assert.strictEqual(nav.resumeOf(null, 'A', null, false), false);
+});
+
+test('app.js 소스(12-11): 제목은 tabLabel, isResuming 노출, 머리 띠 제목은 fresh로 연다', function () {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'app.js'), 'utf8');
+  assert.ok(src.indexOf('item.tabLabel || item.label') > 0);
+  assert.ok(src.indexOf('app.isResuming = function') > 0);
+  assert.ok(src.indexOf('openNavItem(item, true)') > 0);
+});
+
 test('badgeOf: 이사회 자료는 배지 없음, 준비중 항목은 "준비중"(F4)', function () {
   assert.strictEqual(nav.badgeOf({ soon: true, tag: '' }), '');
   assert.strictEqual(nav.badgeOf({ soon: true, tag: '준비중' }), '준비중');

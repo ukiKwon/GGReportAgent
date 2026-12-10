@@ -85,6 +85,8 @@ test('nav.homeItemId(시작화면): 영업 계열·디자이너·전산팀 + 지
 test('app.js: showSoon이 사전준비·현황판 분기를 처리하고, 시작화면 기본값·경과 팝업 억제·계정 변경 처리가 있다', function () {
   assert.ok(APP_SRC.indexOf('itemId === root.prep.SOON_ID') > 0);
   assert.ok(APP_SRC.indexOf('root.prep.mount()') > 0);
+  // 열어 둔 탭으로 돌아오면 표로 되돌리지 않는다(12-11)
+  assert.ok(SRC.indexOf('root.app.isResuming') > 0 && SRC.indexOf('else if (!resume) toBoardState()') > 0);
   assert.ok(APP_SRC.indexOf("document.getElementById('pp-root').style.display") > 0);
   assert.ok(APP_SRC.indexOf('itemId === root.nav.DASH_ID') > 0);
   assert.ok(APP_SRC.indexOf('root.kbboard.mount(dashEl)') > 0);   // 입찰 현황판 본체는 kbboard(국민은행 상태), 공고 목록은 입찰 공고 현황(dashboard)으로 분리(11-16)

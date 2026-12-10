@@ -91,3 +91,12 @@ test('F6 연결: SOON_ID는 nav와 같고 app.js가 세 곳에서 해제·갱신
   assert.ok(/\['portal', 'kbboard', 'dashboard', 'plans', 'results'\]\.forEach[^\n]*\n\s*if \(root\.proposalcheck && root\.proposalcheck\.unmount\) root\.proposalcheck\.unmount\(\)/.test(APP_SRC), 'resetScreens 해제 줄');
   assert.ok(!/'results', 'proposalcheck'\]/.test(APP_SRC), '배열에 proposalcheck 를 섞지 않는다');
 });
+
+test('F7 탭 복귀(12-11): 떠날 때 검색어·열린 건을 기억하고 돌아올 때만 잇는다, 계정이 바뀌면 버린다', function () {
+  const SRC = fs.readFileSync(path.join(ROOT, 'js', 'proposalcheck.js'), 'utf8');
+  assert.ok(SRC.indexOf('root.app.isResuming()') > 0);
+  assert.ok(/saved = \{ who: me\(\), query: active\.query, status: active\.status/.test(SRC));
+  assert.ok(SRC.indexOf('open(s, keep ? keep.id :') > 0);
+  assert.strictEqual(typeof pc.forget, 'function');
+  assert.ok(/proposalcheck\.unmount\(\)[^\n]*\n\s*if \(root\.proposalcheck && root\.proposalcheck\.forget\) root\.proposalcheck\.forget\(\)/.test(APP_SRC), 'resetScreens 가 forget 도 부른다');
+});

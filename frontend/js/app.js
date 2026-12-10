@@ -597,6 +597,8 @@
   let navTabs = [];             // 우측 화면 탭(메모리만, 최대 nav.MAX_TABS)
   let navDomSig = '';           // 항목 구성이 같으면 DOM을 다시 만들지 않는다(전환 애니메이션 보존)
   let noticeTimer = null;
+  let navResume = false;        // activateItem 동안만 true — 이미 열려 있던 다른 탭으로 돌아오는 중(각 화면 mount가 app.isResuming()으로 읽는다)
+  let navScroll = {};           // 탭 id → [{e,id,t,l}] 떠날 때의 스크롤(메모리만)
 
   function navContext() {
     const session = root.store.loadSession();
@@ -748,12 +750,13 @@
     overduePending = null; navHoming = false;
     ['portal', 'kbboard', 'dashboard', 'plans', 'results'].forEach(function (k) { const m = root[k]; if (m && m.unmount) m.unmount(); });
     if (root.proposalcheck && root.proposalcheck.unmount) root.proposalcheck.unmount();   // 앞 계정의 제안서 확인 목록·상세·응답
+    if (root.proposalcheck && root.proposalcheck.forget) root.proposalcheck.forget();   // 앞 계정이 쓰던 검색·열린 상세도 버린다
     if (root.eventsched && root.eventsched.unmount) root.eventsched.unmount();   // 앞 계정의 행사 일정 관리(열린 수정 창은 dlg.closeAll 이 이미 닫았다)
     if (root.exechome && root.exechome.unmount) root.exechome.unmount();   // 앞 계정의 기관별 진행 현황·행사표(열린 요약 창·팝업은 dlg.closeAll 이 이미 닫았다)
     if (root.render && root.render.clearSelection) root.render.clearSelection();   // 앞 계정이 지도에서 고른 기관 링·순위 카드 강조도 지운다(qa P3-3)
     if (root.render && root.render.state && root.render.state.currentRegion && app.backToNational) app.backToNational();
     if (root.admin && root.admin.discardOrderDraft) root.admin.discardOrderDraft();   // 저장 안 한 메뉴 순서 변경은 조용히 버린다(다음 로그인에 이어지지 않게, qa 11-30 P2-1)
-    navTabs = []; navActiveId = null;
+    navTabs = []; navActiveId = null; navScroll = {};
     const mapBtn = document.getElementById('tab-btn-map');
     if (mapBtn) mapBtn.click();   // 지도 탭으로 — onTabChange → syncNavActive가 탭을 [지도] 하나로 다시 채운다
   };
@@ -789,7 +792,39 @@
       body: JSON.stringify({ screen: name }) }).catch(function () { /* 기록 실패가 화면을 막지 않는다 */ });
   }
 
-  function activateItem(item) {
+  app.isResuming = function () { return navResume; };
+  // 떠나는 화면의 스크롤(바깥 + 안쪽 스크롤러)을 탭별로 기억한다. 화면이 숨겨지면 브라우저가 안쪽 스크롤을 0으로 돌려 놓는다.
+  function snapScroll(id) {
+    if (!id) return;
+    const base = document.querySelector('.tab-view.active');
+    if (!base) return;
+    const list = [];
+    [base].concat(Array.prototype.slice.call(base.querySelectorAll('*'))).forEach(function (e) {
+      if (e.scrollTop > 0 || e.scrollLeft > 0) list.push({ e: e, id: e.id || '', t: e.scrollTop, l: e.scrollLeft });
+    });
+    navScroll[id] = list;
+  }
+  // 늦게 그려지는 내용(목록 응답)에 대비해 세 번 맞춘다. 그사이 다른 화면으로 가면 멈춘다.
+  function restoreScroll(id) {
+    const list = navScroll[id];
+    if (!list || !list.length) return;
+    function apply() {
+      if (navActiveId !== id) return;
+      list.forEach(function (s) {
+        const e = s.e.isConnected ? s.e : (s.id ? document.getElementById(s.id) : null);
+        if (e) { e.scrollTop = s.t; e.scrollLeft = s.l; }
+      });
+    }
+    apply();
+    setTimeout(apply, 120);
+    setTimeout(apply, 600);
+  }
+  function activateItem(item, resume) {
+    navResume = !!resume;
+    try { activateItemBody(item); } finally { navResume = false; }
+    if (resume) restoreScroll(item.id);
+  }
+  function activateItemBody(item) {
     if (item.soon) { app.showSoon(item.id, item.label, item.tag, item.note); return; }
     if (root.nav && item.id === root.nav.BANK_HOLDINGS_ID) {
       document.getElementById('tab-btn-' + item.id).click();
@@ -810,13 +845,15 @@
   }
 
   // 사이드바 항목·탭 모두 이 경로로 연다. 새 탭이 필요한데 가득 찼으면 화면을 옮기지 않는다.
-  function openNavItem(item) {
+  function openNavItem(item, fresh) {
     const r = root.nav.openTab(navTabs, item, navActiveId, undefined, pinId());
     if (r.full) {
       showTabNotice('화면은 최대 ' + root.nav.MAX_TABS + '개까지 열어 둘 수 있습니다. 탭을 닫고 다시 열어 주세요.');
       return false;
     }
-    activateItem(item);
+    const resume = root.nav.resumeOf(navTabs, item.id, navActiveId, fresh);   // activateItem 전에 판정(syncNavActive가 탭을 더하기 전)
+    if (item.id !== navActiveId) snapScroll(navActiveId);
+    activateItem(item, resume);
     return true;
   }
   // 다른 화면(지도 팝오버의 '제안 확정' 등)이 사이드바 항목 id로 화면을 연다. 항목이 안 보이거나 탭이 가득 차면 false.
@@ -844,7 +881,7 @@
   app.goHome = function () {
     const hid = homeId();
     const item = hid ? findNavItem(hid) : null;
-    if (item) { openNavItem(item); return; }
+    if (item) { openNavItem(item, true); return; }   // 머리 띠 제목 = 처음부터 다시(새로 고침, 사용자 11-19)
     const mapBtn = document.getElementById('tab-btn-map');
     if (mapBtn && !mapBtn.classList.contains('active')) mapBtn.click();
   };
@@ -898,6 +935,7 @@
     try { closeNavTabBody(id); } finally { routeReplace = false; }
   }
   function closeNavTabBody(id) {
+    delete navScroll[id];
     const at = navTabs.findIndex(function (t) { return t.id === id; });
     const r = root.nav.closeTab(navTabs, id, navActiveId, pinId());
     navTabs = r.tabs;
@@ -905,7 +943,7 @@
     const nb = at >= 0 ? (navTabs[at] || navTabs[at - 1] || null) : null;
     if (id !== navActiveId) { drawTabs(); if (nb) focusTabEl(nb.id); return; }
     const next = r.activeId ? findNavItem(r.activeId) : null;
-    if (next) { activateItem(next); if (nb) focusTabEl(nb.id); return; }
+    if (next) { activateItem(next, true); if (nb) focusTabEl(nb.id); return; }
     drawTabs();
     const mapBtn = document.getElementById('tab-btn-map');   // 마지막 탭을 닫으면 지도로
     if (mapBtn) mapBtn.click();
@@ -1399,7 +1437,7 @@
     if (top) label = r.labelOf(top);
     else if (root.store.loadSession()) {
       const item = navActiveId ? findNavItem(navActiveId) : null;
-      label = item ? item.label : r.labelOf(r.nameOf(navActiveId));
+      label = item ? (item.tabLabel || item.label) : r.labelOf(r.nameOf(navActiveId));
     }
     document.title = label ? label + ' - ' + r.TITLE_SUFFIX : r.TITLE_SUFFIX;
   }

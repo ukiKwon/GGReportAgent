@@ -2568,6 +2568,14 @@
 
   dash.mount = function (el) {
     if (!el) return;
+    if (root.app && root.app.isResuming && root.app.isResuming() && host === el && M && host.querySelector('#db-root')) {
+      // 열어 둔 탭으로 돌아옴 — 화면·보기 탭·초안·열린 상세를 그대로 두고 자료만 새로 고친다(kbboard.mount의 같은 host 재호출과 같은 방식)
+      refreshData();
+      loadProgress();
+      const nrm0 = NR();
+      if (nrm0 && nrm0.load) nrm0.load();
+      return;
+    }
     if (host) dash.unmount();
     host = el;
     ac = typeof AbortController === 'function' ? new AbortController() : null;
