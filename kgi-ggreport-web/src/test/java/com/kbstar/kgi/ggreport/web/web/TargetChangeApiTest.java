@@ -146,6 +146,18 @@ public class TargetChangeApiTest {
     }
     private static String code(MvcResult r) throws Exception { return json(r).path("detail").path("code").asText(); }
 
+    @Test public void 이미_목표인_기관의_같은_연도_대상_ADD는_409이고_기존_내용을_보존한다() throws Exception {
+        baseSeed();
+        final int Y = y();
+        jdbc.update("UPDATE INST_BID_TARGET SET MEMO=? WHERE INSTITUTION_ID='jung' AND TARGET_NO=1 AND REV_NO=1", "기존 목표 메모");
+        MvcResult dup = change(SALES, req("기존 목표 재요청", item("jung", "ADD", "target_year", Y, "tag_cd", "NEW", "memo", "중복 요청 메모")));
+        assertEquals(409, status(dup));
+        assertEquals("DUP_TARGET", code(dup));
+        assertEquals(1, count("SELECT COUNT(*) FROM INST_BID_TARGET WHERE INSTITUTION_ID='jung'"));
+        assertEquals(1, count("SELECT COUNT(*) FROM INST_BID_TARGET WHERE INSTITUTION_ID='jung' AND TARGET_NO=1 AND REV_NO=1 AND TARGET_YEAR=? AND ACTION_CD='SAVE' AND MEMO='기존 목표 메모'", Y));
+        assertEquals(0, count("SELECT COUNT(*) FROM INST_BID_TARGET_REQ_ITEM WHERE INSTITUTION_ID='jung'"));
+    }
+
     /** qa P2-1 — 내 TO_WATCH 결재 중에는 [관심 추가] 단건 저장도 409 CHANGE_PENDING(승인 때 ALREADY_WATCH 로 막히지 않게). */
     @Test public void 내_TO_WATCH_결재_중_관심_추가_단건_저장은_409_행_수_그대로() throws Exception {
         baseSeed();

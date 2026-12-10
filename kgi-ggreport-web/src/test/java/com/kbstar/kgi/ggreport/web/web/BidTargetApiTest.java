@@ -90,10 +90,14 @@ public class BidTargetApiTest {
 
     @Test public void 같은_해_두번째는_409_다른_해는_통과_연도_범위() throws Exception {
         final int Y = y();
-        assertEquals(201, status(send(SALES, PATH, ADD, body())));
-        MvcResult dup = send(SALES, PATH, ADD, body());
+        assertEquals(201, status(send(SALES, PATH, ADD, body("memo", "기존 목표 메모"))));
+        MvcResult dup = send(SALES, PATH, ADD, body("memo", "중복 요청 메모"));
         assertEquals(409, status(dup)); assertEquals("DUP_TARGET", json(dup).path("detail").path("code").asText());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM INST_BID_TARGET WHERE INSTITUTION_ID='jongno'", Integer.class).intValue());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM INST_BID_TARGET WHERE INSTITUTION_ID='jongno' AND TARGET_NO=1 AND REV_NO=1 AND TARGET_YEAR=? AND ACTION_CD='SAVE' AND MEMO='기존 목표 메모'", Integer.class, Y).intValue());
         assertEquals(201, status(send(SALES, PATH, ADD, body("target_year", Y + 1))));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM INST_BID_TARGET WHERE INSTITUTION_ID='jongno' AND TARGET_NO=1 AND REV_NO=1 AND TARGET_YEAR=? AND MEMO='기존 목표 메모'", Integer.class, Y).intValue());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM INST_BID_TARGET WHERE INSTITUTION_ID='jongno' AND TARGET_NO=2 AND REV_NO=1 AND TARGET_YEAR=?", Integer.class, Y + 1).intValue());
         assertEquals(400, status(send(SALES, PATH, ADD, body("target_year", Y - 1))));
         assertEquals(400, status(send(SALES, PATH, ADD, body("target_year", Y + 3))));
     }
