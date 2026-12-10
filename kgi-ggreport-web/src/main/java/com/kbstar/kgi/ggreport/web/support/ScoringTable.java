@@ -42,6 +42,8 @@ public final class ScoringTable {
     private static final int SECTION_MAX = 60 * 1024 * 1024;
     private static final String KEY = "배점";
     private static final Pattern NUM = Pattern.compile("(\\d{1,4})");
+    private static final Pattern PDF_SENTENCE = Pattern.compile("에서|에따라|따라서|하여|에게|합산|산출|(?:함|음|됨)$");
+    private static final Pattern LINE_TOTAL = Pattern.compile("^(?:합\\s*계|총\\s*계|총\\s*점|계)\\s*[|:：]?\\s*(\\d{1,4})(?![\\d,])");
 
     private ScoringTable() {
     }
@@ -405,36 +407,297 @@ public final class ScoringTable {
             PDFTextStripper st = new PDFTextStripper();
             st.setSortByPosition(true);
             int pages = Math.min(doc.getNumberOfPages(), MAX_PDF_PAGES);
+            List<String[]> all = new ArrayList<>();
             for (int p = 1; p <= pages; p++) {
                 st.setStartPage(p);
                 st.setEndPage(p);
-                String[] lines = st.getText(doc).split("\\r?\\n");
-                int at = -1;
-                for (int i = 0; i < lines.length; i++) {
-                    String s = squeeze(lines[i]);
-                    if (s.contains(KEY) && s.length() <= 40 && (s.contains("항목") || s.contains("평가"))) {   // 표 머리 줄
-                        at = i;
+                all.add(st.getText(doc).split("\\r?\\n"));
+            }
+            return fromPageLines(all);
+        }
+    }
+
+    /**
+     * 쪽별 줄에서 배점표를 찾는다. 우선순위 — ①열 이름이 2개 이상 든 머리 줄 ②'숫자+정량/정성'으로 끝나는 줄이 연달아 나오는 곳
+     * ③(약한 머리) '배점'과 '항목'·'평가'가 든 짧은 줄. 한 단계를 모든 쪽에서 본 뒤에야 다음 단계로 간다(앞 쪽의 약한 후보가
+     * 뒤 쪽의 진짜 표를 가리지 않게). 목차 줄·문장형 줄은 어느 단계에서도 시작점이 아니다.
+     */
+    static Result fromPageLines(List<String[]> pages) {
+        for (int tier = 0; tier < 3; tier++) {
+            for (int p = 0; p < pages.size(); p++) {
+                String[] lines = pages.get(p);
+                int from = tocEnd(lines);
+                while (from < lines.length) {
+                    int at = tier == 0 ? strongHeadAt(lines, from) : tier == 1 ? scoreRunAt(lines, from) : weakHeadAt(lines, from);
+                    if (at < 0) {
                         break;
                     }
-                }
-                if (at < 0) {
-                    continue;
-                }
-                List<List<String>> rows = new ArrayList<>();
-                for (int i = at; i < lines.length && rows.size() < MAX_LINES; i++) {
-                    String t = lines[i].trim();
-                    if (t.isEmpty()) {
-                        continue;
+                    Result r = linesResult(pages, p, at);
+                    if (r != null) {
+                        return r;
                     }
-                    List<String> one = new ArrayList<>();
-                    one.add(t.length() > MAX_CELL ? t.substring(0, MAX_CELL) : t);
-                    rows.add(one);
-                }
-                if (rows.size() >= 3) {
-                    return new Result("LINES", rows, null, p);
+                    from = at + 1;   // 배점 줄이 모자란 후보는 버리고 같은 쪽의 다음 후보를 본다
                 }
             }
         }
+        return null;
+    }
+
+    /** 배점 줄 — 끝이 숫자, 숫자+정량/정성(+원문자), '(N점)', '소 계 N'·'계 N'. 목차 줄은 아니다. */
+    private static boolean isScoreLine(String t) {
+        return !isToc(t) && (SCORE_ROW.matcher(t).find() || TRAIL_NUM.matcher(t).find());
+    }
+
+    /** 쪽 앞부분 목차 끝(배타) — 점선·'----'+쪽번호 줄이 둘 이상이면 마지막 그런 줄까지가 목차. 아니면 0. */
+    static int tocEnd(String[] lines) {
+        int n = 0;
+        int last = -1;
+        for (int i = 0; i < lines.length; i++) {
+            String t = lines[i].trim();
+            if (isToc(t) && TOC_PAGE_NO.matcher(t).find()) {
+                n++;
+                last = i;
+            }
+        }
+        return n >= 2 ? last + 1 : 0;
+    }
+
+    private static Result linesResult(List<String[]> pages, int p, int at) {
+        String[] lines = pages.get(p);
+        int end = endOf(lines, at);
+        List<List<String>> rows = new ArrayList<>();
+        addRows(rows, lines, at, end);
+        // 쪽 끝까지 이어졌고 다음 쪽 첫 줄들도 배점 줄이면 다음 쪽으로 이어 붙인다(최대 3쪽)
+        int q = p;
+        while (end == lines.length && q + 1 < pages.size() && q - p < 3 && rows.size() < MAX_LINES) {
+            String[] next = pages.get(q + 1);
+            int seen = 0;
+            int hit = 0;
+            for (int i = 0; i < next.length && seen < 4; i++) {
+                String t = next[i].trim();
+                if (t.isEmpty()) {
+                    continue;
+                }
+                seen++;
+                if (isScoreLine(t)) {
+                    hit++;
+                }
+            }
+            if (hit < 2) {
+                break;
+            }
+            q++;
+            lines = next;
+            end = endOf(lines, -1, 3);
+            addRows(rows, lines, 0, end);
+        }
+        lines = pages.get(p);
+        int page = p + 1;
+        int scored = 0;
+        for (List<String> r : rows) {
+            if (isScoreLine(r.get(0))) {
+                scored++;
+            }
+        }
+        if (rows.size() < 3 || scored < 3) {
+            return null;
+        }
+        StringBuilder hint = new StringBuilder();   // 머리 앞 두 줄 — '(정량 50점 + 정성 50점)' 같은 제목 속 합
+        int back = 0;
+        for (int i = at - 1; i >= 0 && back < 2; i--) {
+            if (!lines[i].trim().isEmpty()) {
+                hint.insert(0, lines[i].trim() + " ");
+                back++;
+            }
+        }
+        hint.append(lines[at].trim());
+        return new Result("LINES", rows, totalOfLines(rows, hint.toString()), page);
+    }
+
+    private static void addRows(List<List<String>> rows, String[] lines, int from, int end) {
+        for (int i = from; i < end && rows.size() < MAX_LINES; i++) {
+            String t = lines[i].trim();
+            if (t.isEmpty()) {
+                continue;
+            }
+            List<String> one = new ArrayList<>();
+            one.add(t.length() > MAX_CELL ? t.substring(0, MAX_CELL) : t);
+            rows.add(one);
+        }
+    }
+
+    private static final Pattern TOC_PAGE_NO = Pattern.compile("\\d\\s*$");
+    private static final String[] HEAD_COLS = {"평가부문", "평가항목", "세부", "배점", "비고", "평가방법", "평가요소", "평가내용"};
+    private static final Pattern TOC_LINE = Pattern.compile("-{3,}|\\.{3,}|…|·{3,}|ㆍ{3,}");
+    private static final Pattern SCORE_ROW = Pattern.compile("\\d(?:\\.\\d+)?\\s*(?:정량|정성)\\S{0,3}\\s*$");
+    private static final Pattern TRAIL_NUM = Pattern.compile("\\d(?:\\.\\d+)?\\s*(?:점\\)?|(?:정량|정성)\\S{0,3})?\\s*$");
+    private static final Pattern TITLE = Pattern.compile("^(?:[가-하]\\.|\\d{1,2}\\.|[Ⅰ-Ⅻ]+\\.?\\s)\\s*\\S.*");
+    private static final Pattern BOX_TITLE = Pattern.compile("^[<《【].*");
+    private static final Pattern SUB_PAREN_START = Pattern.compile("^\\(\\s*(\\d{1,3})\\s*점\\s*\\)");
+    /** 칸 끝의 '(N점)' — 앞이 칸 시작이나 공백일 때만(글자에 붙은 '결과(3점)'은 세부 배점). */
+    private static final Pattern SUB_PAREN_END = Pattern.compile("(?:^|\\s)\\(\\s*(\\d{1,3})\\s*점\\s*\\)\\s*$");
+    private static final Pattern SUB_SOGYE = Pattern.compile("소\\s*계\\s*[|:：]?\\s*(\\d{1,3})\\s*$");
+    private static final Pattern HEAD_SUM = Pattern.compile("(?:정량|정성)?\\s*(\\d{1,3})\\s*점\\s*\\+\\s*(?:정량|정성)?\\s*(\\d{1,3})\\s*점");
+
+    /** 목차 줄 — 점선·'----'·'……' 뒤에 쪽번호가 붙는 줄. */
+    private static boolean isToc(String raw) {
+        return TOC_LINE.matcher(raw).find();
+    }
+
+    /** 열 이름(평가부문·평가항목·세부·배점·비고·평가방법…)이 한 줄에 둘 이상 — 진짜 표 머리 줄. 문장·목차 줄은 아니다. */
+    static int strongHeadAt(String[] lines) {
+        return strongHeadAt(lines, 0);
+    }
+
+    static int strongHeadAt(String[] lines, int from) {
+        for (int i = from; i < lines.length; i++) {
+            if (isToc(lines[i])) {
+                continue;
+            }
+            String s = squeeze(lines[i]);
+            if (s.length() > 60 || PDF_SENTENCE.matcher(s).find()) {
+                continue;
+            }
+            int n = 0;
+            for (String c : HEAD_COLS) {
+                if (s.contains(c)) {
+                    n++;
+                }
+            }
+            if (n >= 2) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** '숫자+정량/정성'으로 끝나는 줄이 이어서 다섯 줄 안에 셋 이상인 첫 줄. */
+    static int scoreRunAt(String[] lines) {
+        return scoreRunAt(lines, 0);
+    }
+
+    static int scoreRunAt(String[] lines, int from) {
+        for (int i = from; i < lines.length; i++) {
+            if (!SCORE_ROW.matcher(lines[i].trim()).find() || isToc(lines[i])) {
+                continue;
+            }
+            int hit = 0;
+            int seen = 0;
+            for (int j = i; j < lines.length && seen < 5; j++) {
+                String t = lines[j].trim();
+                if (t.isEmpty()) {
+                    continue;
+                }
+                seen++;
+                if (SCORE_ROW.matcher(t).find()) {
+                    hit++;
+                }
+            }
+            if (hit >= 3) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** 약한 머리 — '배점'과 '항목'·'평가'가 든 40자 이하 줄. 문장('배점한도'·…에서·…에 따라·…함)·목차 줄은 아니다. */
+    private static int weakHeadAt(String[] lines) {
+        return weakHeadAt(lines, 0);
+    }
+
+    private static int weakHeadAt(String[] lines, int from) {
+        for (int i = from; i < lines.length; i++) {
+            String s = squeeze(lines[i]);
+            if (s.contains(KEY) && s.length() <= 40 && (s.contains("항목") || s.contains("평가"))
+                    && !s.contains("배점한도") && !isToc(lines[i]) && !PDF_SENTENCE.matcher(s).find()) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** 쪽 안의 표 시작 줄 — 열 이름 머리 줄, 없으면 약한 머리. 없으면 -1. (정량/정성 줄 연속은 {@link #fromPageLines}에서 따로 본다.) */
+    static int headAt(String[] lines) {
+        int s = strongHeadAt(lines);
+        return s >= 0 ? s : weakHeadAt(lines);
+    }
+
+    /**
+     * 표 끝(배타) — 머리 뒤 배점 줄이 셋 이상 나온 다음, 점수로 끝나지 않는 새 장 제목('다. …'·'6. …'·'Ⅳ …')이나
+     * '&lt;…&gt;' 상자 제목이 나오면 거기서 끝. 없으면 쪽 끝.
+     */
+    static int endOf(String[] lines, int at) {
+        return endOf(lines, at, 0);
+    }
+
+    /** 이어지는 쪽에서는 앞 쪽에서 센 배점 줄 수를 {@code scored0}으로 넘긴다. */
+    static int endOf(String[] lines, int at, int scored0) {
+        int scored = scored0;
+        for (int i = at + 1; i < lines.length; i++) {
+            String t = lines[i].trim();
+            if (t.isEmpty()) {
+                continue;
+            }
+            if (scored >= 3 && !isToc(t)) {
+                if (BOX_TITLE.matcher(t).matches()) {
+                    return i;
+                }
+                if (TITLE.matcher(t).matches() && !TRAIL_NUM.matcher(t).find()) {
+                    return i;
+                }
+            }
+            if (SCORE_ROW.matcher(t).find() || TRAIL_NUM.matcher(t).find()) {
+                scored++;
+            }
+        }
+        return lines.length;
+    }
+
+    /** LINES 합계 — '계 100'·'합 계 | 100' 처럼 합계 낱말로 시작하는 줄의 첫 숫자. 없으면 null(검산용, 값을 고치지 않는다). */
+    static Integer totalOfLines(List<List<String>> rows) {
+        return totalOfLines(rows, null);
+    }
+
+    /**
+     * 합계 줄이 없으면 부문 소계('소 계 20'·줄 앞뒤의 '(16점)')의 합을 쓰되, 머리 근처 '(정량 50점 + 정성 50점)'의 합과 같거나
+     * (소계가 둘 이상이고) 합이 100일 때만 — 근거가 약하면 null.
+     */
+    static Integer totalOfLines(List<List<String>> rows, String hint) {
+        int subs = 0;
+        int sum = 0;
+        for (List<String> r : rows) {
+            if (r.isEmpty()) continue;
+            String t = r.get(0).trim();
+            Matcher m = LINE_TOTAL.matcher(t);
+            if (m.find()) return Integer.valueOf(m.group(1));
+            Matcher a = SUB_SOGYE.matcher(t);
+            if (a.find()) {
+                subs++;
+                sum += Integer.parseInt(a.group(1));
+                continue;
+            }
+            // 줄 앞 '(16점)', 줄 끝 '(20점)', ' | (20점)' 칸 꼴 — 칸마다 하나. 글자에 붙은 세부 '(3점)'은 제외
+            for (String cell : t.split("\\|")) {
+                String c = cell.trim();
+                Matcher b = SUB_PAREN_START.matcher(c);
+                boolean hit = b.find();
+                if (!hit) {
+                    b = SUB_PAREN_END.matcher(c);
+                    hit = b.find();
+                }
+                if (hit) {
+                    subs++;
+                    sum += Integer.parseInt(b.group(1));
+                }
+            }
+        }
+        Integer head = null;
+        if (hint != null) {
+            Matcher h = HEAD_SUM.matcher(hint);
+            if (h.find()) head = Integer.valueOf(Integer.parseInt(h.group(1)) + Integer.parseInt(h.group(2)));
+        }
+        if (subs >= 1 && head != null && sum == head.intValue()) return head;
+        if (subs >= 2 && sum == 100) return Integer.valueOf(100);
         return null;
     }
 }

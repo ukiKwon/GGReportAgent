@@ -327,6 +327,162 @@ public class SubmitDocRulesTest {
         assertEquals(0, s.piiSkipped);
     }
 
+    // ── 12-11 샘플 7건 보강(가상 문구) ──
+
+    @Test
+    public void 대시_제목_아래_다른_글머리를_자식으로_받고_쉼표_줄을_잇는다() {
+        SubmitDocRules.Parsed p = SubmitDocRules.parse(lines(
+                "(2) 신청서 접수",
+                "- 접수방법 : 방문접수",
+                "- 제출서류 (※ 공문제출)",
+                "․ 신청서 1부(원본 1부)",
+                "․ 제안서 및 증빙서류 각 12부(원본 1부, 사본 11부)",
+                "․ 부속서류 각 1부(원본 1부)",
+                ": 각서 1부, 사용인감확인서 1부,",
+                "법인정관 1부, 손익계산서 1부",
+                "(부속서류는 별도 지참)",
+                "※ 확인자료는 별도 제출",
+                "▶ 별도 제출 항목",
+                "○ 평가 세부항목 가",
+                "(3) 다음 절"), dl());
+        assertTrue(p.found);
+        assertEquals(6, live(p).size());
+        assertEquals("1부(원본 1부)", byName(p, "신청서").copies);
+        assertEquals("각 12부(원본 1부, 사본 11부)", byName(p, "제안서 및 증빙서류").copies);
+        assertEquals("부속서류", byName(p, "각서").group);
+        assertEquals("부속서류", byName(p, "손익계산서").group);
+        for (SubmitDocRules.Doc d : live(p)) {
+            assertFalse(d.name.contains("평가"));
+        }
+    }
+
+    @Test
+    public void 대시_제목은_같은_대시에서_끝난다() {
+        SubmitDocRules.Parsed p = SubmitDocRules.parse(lines(
+                "- 제출서류",
+                "․ 서류가 1부",
+                "- 접수장소 : 별관",
+                "․ 서류나 1부"), dl());
+        assertEquals(1, live(p).size());
+        assertEquals("서류가", live(p).get(0).name);
+    }
+
+    @Test
+    public void 동그라미_제목_다음_첫_삼각은_자식이다() {
+        SubmitDocRules.Parsed p = SubmitDocRules.parse(lines(
+                "○ 제출서류",
+                "▶ 서류가 1부",
+                "▶ 서류나 1부",
+                "○ 다음 항목",
+                "▶ 서류다 1부"), dl());
+        assertEquals(2, live(p).size());
+    }
+
+    @Test
+    public void 표_칸_줄_목록을_서류로_본다() {
+        SubmitDocRules.Parsed p = SubmitDocRules.parse(lines(
+                "1. 제출서류 목록",
+                "구 분",
+                "서 식",
+                "비 고",
+                "평가",
+                "자료",
+                "제안서",
+                "제안서 9부 (원본1부, 사본8부)",
+                "제2호",
+                "발표 자료",
+                "제안서와 별도로 편철",
+                "신용평가등급확인서",
+                "수행인력 현황",
+                "제3-4호",
+                "참가 신청서 1부",
+                "제1호",
+                "서약서 1부",
+                "※ 참가 자격 관련 서류는 별도 봉투",
+                "2. 서류접수 및 제출",
+                "◦ 제출일정 : 공고문 참조"), dl());
+        assertTrue(p.found);
+        assertEquals(5, live(p).size());
+        assertEquals("9부(원본1부, 사본8부)", byName(p, "제안서").copies);
+        assertEquals("제2호", byName(p, "제안서").form);
+        assertEquals("제1호", byName(p, "참가 신청서").form);
+        assertEquals(1, count(p.notes, SubmitDocRules.CAUTION));
+    }
+
+    @Test
+    public void 표_칸_모드도_개인정보_줄은_남기지_않는다() {
+        SubmitDocRules.Parsed p = SubmitDocRules.parse(lines(
+                "1. 제출서류 목록",
+                "서약서 1부",
+                "담당 010-1234-5678 확인서 1부",
+                "위임장 1부",
+                "2. 다음"), dl());
+        assertEquals(2, live(p).size());
+        int pii = 0;
+        for (SubmitDocRules.Src s : p.src) {
+            if (SubmitDocRules.PII.equals(s.role)) {
+                pii++;
+                assertNull(s.text);
+            }
+        }
+        assertEquals(1, pii);
+    }
+
+    @Test
+    public void 표_칸_모드는_두_건_미만이면_버린다() {
+        SubmitDocRules.Parsed p = SubmitDocRules.parse(lines(
+                "1. 제출서류 목록",
+                "서약서 1부",
+                "2. 다음"), dl());
+        assertFalse(p.found);
+    }
+
+    @Test
+    public void 장_제목_안의_구비서류_제목을_고른다() {
+        SubmitDocRules.Parsed p = SubmitDocRules.parse(lines(
+                "Ⅳ 제안서 작성 및 구비서류",
+                "1. 제안서 작성지침",
+                "가. 제안서는 A4 종 방향으로 작성",
+                "나. 제안서는 한글로 작성하며, 약어표를 붙임",
+                "다. 숫자는 소수점 둘째 자리까지",
+                "2. 제안서 작성 및 제출방법",
+                "가. 제안서 구비서류(붙임참조)",
+                "1) 지정신청서(붙임 1호)",
+                "2) 서약서(붙임 2호)",
+                "3) 지정 제안서",
+                "-예금 및 대출금리(붙임 4호)",
+                "-법인카드 포인트 적립률(붙임 5호)",
+                "4) 위임장(대리인 접수 시), 신분증 사본(붙임 6호)",
+                "나. 제출방법",
+                "1) 전자제출"), dl());
+        assertTrue(p.found);
+        assertEquals(6, live(p).size());
+        for (SubmitDocRules.Doc d : live(p)) {
+            assertFalse(d.name.contains("A4"));
+        }
+        assertEquals("붙임 1호", byName(p, "지정신청서").form);
+        byName(p, "지정 제안서 - 예금 및 대출금리");
+        assertEquals("대리인 접수 시", byName(p, "위임장").memo);
+    }
+
+    @Test
+    public void 목차_줄과_주의_줄은_제목이_아니다() {
+        assertFalse(SubmitDocRules.isTitle("Ⅳ. 제안서 작성 및 구비서류 ---------- 10"));
+        assertFalse(SubmitDocRules.isTitle("3. 제출서류 15p"));
+        assertFalse(SubmitDocRules.isTitle("※ 제출서류 밀봉 작업용 인감 지참"));
+        assertTrue(SubmitDocRules.isTitle("□ 금고지정 신청서류"));
+        assertTrue(SubmitDocRules.isTitle("1. 제출서류 목록"));
+        assertTrue(SubmitDocRules.isTitle("□ 제출서류(입찰공고문 참조)"));
+    }
+
+    @Test
+    public void 새_글머리_기호를_머리로_안다() {
+        assertEquals(6, SubmitDocRules.head("ㅇ 서류가").rank);
+        assertEquals(6, SubmitDocRules.head("․ 서류가").rank);
+        assertEquals(6, SubmitDocRules.head("･ 서류가").rank);
+        assertEquals(2, SubmitDocRules.head("❏ 항목").rank);
+    }
+
     private static SubmitDocRules.Doc doc(String name, String copies, String memo, String form, String group, String raw) {
         SubmitDocRules.Doc d = new SubmitDocRules.Doc();
         d.name = name;
@@ -336,5 +492,38 @@ public class SubmitDocRulesTest {
         d.group = group;
         d.raw = raw;
         return d;
+    }
+
+    // ── 표 칸이 한 줄로 붙은 줄('앞 글자○ 항목') ──
+
+    @Test
+    public void 표칸이_붙은_줄은_앞_글자를_묶음_이름표로_떼고_뒤를_서류로_본다() {
+        SubmitDocRules.Parsed p = SubmitDocRules.parse(lines(
+                "제출서류",
+                "제안서○ 제안서 및 발표자료 각1부."), dl());
+        assertEquals(1, live(p).size());
+        SubmitDocRules.Doc d = byName(p, "제안서 및 발표자료");
+        assertEquals("제안서", d.group);
+        assertEquals("각1부", d.copies);
+    }
+
+    @Test
+    public void 주의_문장_뒤_괄호_묶음이름이_붙은_줄도_주의_이어짐이_아니라_새_항목이다() {
+        SubmitDocRules.Parsed p = SubmitDocRules.parse(lines(
+                "제출서류",
+                "※ 제출 서류 겉면에 업체명 표시를 금지",
+                "(입찰참가서류)○ 입찰참가 신청서 1부. [서식 1]"), dl());
+        SubmitDocRules.Doc d = byName(p, "입찰참가 신청서");
+        assertEquals("입찰참가서류", d.group);
+        assertEquals("1부", d.copies);
+    }
+
+    @Test
+    public void 제목_글자가_앞에_붙은_줄도_나눈다() {
+        SubmitDocRules.Parsed p = SubmitDocRules.parse(lines(
+                "제출서류",
+                "제출 서류○ 제안서 원본 1부.(50P 이내)"), dl());
+        assertEquals(1, live(p).size());
+        assertEquals("1부", byName(p, "제안서 원본").copies);
     }
 }

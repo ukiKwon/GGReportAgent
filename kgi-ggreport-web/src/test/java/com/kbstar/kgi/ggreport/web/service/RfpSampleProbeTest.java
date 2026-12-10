@@ -3,8 +3,15 @@ package com.kbstar.kgi.ggreport.web.service;
 import com.kbstar.kgi.ggreport.web.support.NoticeText;
 import com.kbstar.kgi.ggreport.web.support.ScoringTable;
 import kr.dogfoot.hwplib.object.HWPFile;
+import kr.dogfoot.hwplib.object.bodytext.Section;
+import kr.dogfoot.hwplib.object.bodytext.control.Control;
+import kr.dogfoot.hwplib.object.bodytext.control.ControlTable;
+import kr.dogfoot.hwplib.object.bodytext.control.table.Cell;
+import kr.dogfoot.hwplib.object.bodytext.control.table.Row;
+import kr.dogfoot.hwplib.object.bodytext.paragraph.Paragraph;
 import kr.dogfoot.hwplib.reader.HWPReader;
 import kr.dogfoot.hwplib.tool.textextractor.TextExtractMethod;
+import kr.dogfoot.hwplib.tool.textextractor.TextExtractOption;
 import kr.dogfoot.hwplib.tool.textextractor.TextExtractor;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -22,7 +29,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -36,7 +42,15 @@ import java.util.Map;
  */
 public class RfpSampleProbeTest {
 
-    private static final String FONT = "C:/Windows/Fonts/malgun.ttf";
+    private static final String[] FONTS = {"C:/Windows/Fonts/malgun.ttf", "C:/Windows/Fonts/seguisym.ttf"};
+    private static final String[] MARKS = {"□", "○", "-", "·"};   // 그릴 수 없는 줄머리 기호에 나타난 차례대로 붙이는 대리 기호
+    /** Wingdings 위치로 들어온 사적 영역 기호(추정) — chars.tsv 로 실제 코드를 보고 늘린다. */
+    private static final Map<Integer, String> PUA = new HashMap<>();
+    static {
+        PUA.put(0xF06C, "●"); PUA.put(0xF06E, "■"); PUA.put(0xF06F, "□"); PUA.put(0xF071, "□");
+        PUA.put(0xF075, "◆"); PUA.put(0xF0A1, "○"); PUA.put(0xF0A7, "▪"); PUA.put(0xF0B7, "•");
+        PUA.put(0xF09F, "•"); PUA.put(0xF0D8, "▶"); PUA.put(0xF0FC, "✓");
+    }
 
     @Test
     public void probe() throws Exception {
@@ -66,10 +80,16 @@ public class RfpSampleProbeTest {
             try {
                 byte[] bytes = Files.readAllBytes(p);
                 String useExt = ext;
+                byte[] scoreBytes = bytes;
                 if ("hwp".equals(ext)) {
                     try {
-                        bytes = hwpToPdf(bytes);
+                        StringBuilder chars = new StringBuilder("code\tcount\tfirst_line\treplaced_by\n");
+                        List<String> hl = hwpLines(bytes);
+                        bytes = textPdf(hl, chars);
+                        scoreBytes = "false".equalsIgnoreCase(System.getProperty("rfp.join")) ? bytes : textPdf(joinShort(hl), new StringBuilder());
                         Files.write(out.resolve(name + ".pdf"), bytes);
+                        Files.write(out.resolve(name + ".scoring.pdf"), scoreBytes);
+                        write(out.resolve(name + ".chars.tsv"), chars.toString());
                         useExt = "pdf";
                         converted = "Y";
                     } catch (Throwable e) {
@@ -94,7 +114,7 @@ public class RfpSampleProbeTest {
                     // (2) 평가표
                     try {
                         StringBuilder sb = new StringBuilder();
-                        ScoringTable.Timed t0r = ScoringTable.extractTimed(useExt, bytes, 0);
+                        ScoringTable.Timed t0r = ScoringTable.extractTimed(useExt, scoreBytes, 0);
                         ScoringTable.Result r0 = t0r.getResult();
                         int cc = r0 == null ? 0 : r0.getCandidateCount();
                         sb.append("timed_out=").append(t0r.isTimedOut()).append('\n');
@@ -105,7 +125,7 @@ public class RfpSampleProbeTest {
                         }
                         int n = Math.min(Math.max(cc, 1), 5);
                         for (int t = 0; t < n; t++) {
-                            ScoringTable.Timed tr = t == 0 ? t0r : ScoringTable.extractTimed(useExt, bytes, t);
+                            ScoringTable.Timed tr = t == 0 ? t0r : ScoringTable.extractTimed(useExt, scoreBytes, t);
                             ScoringTable.Result r = tr.getResult();
                             sb.append("\n== table=").append(t).append(" timed_out=").append(tr.isTimedOut()).append('\n');
                             if (r == null) {
@@ -180,22 +200,87 @@ public class RfpSampleProbeTest {
 
     // ---- hwp -> 텍스트 PDF ----
 
-    private static byte[] hwpToPdf(byte[] hwpBytes) throws Exception {
+    private static List<String> hwpLines(byte[] hwpBytes) throws Exception {
         File tmp = File.createTempFile("rfpprobe", ".hwp");
-        String text;
+        List<String> raw = null;
+        String text = null;
         try {
             Files.write(tmp.toPath(), hwpBytes);
             HWPFile hwp = HWPReader.fromFile(tmp.getAbsolutePath());
-            text = TextExtractor.extract(hwp, TextExtractMethod.InsertControlTextBetweenParagraphText);
+            try {
+                // 한글→PDF 출력처럼: 문단 글자는 한 줄, 표 한 행은 칸마다 k번째 줄을 공백으로 이어 옆으로 나란히 찍는다.
+                raw = new ArrayList<>();
+                for (Section sec : hwp.getBodyText().getSectionList()) {
+                    paragraphLines(sec.getParagraphs(), raw);
+                }
+            } catch (Throwable e) {
+                raw = null;   // 새 경로가 예외면 기존 TextExtractor 경로로
+            }
+            if (raw == null) {
+                TextExtractOption opt = new TextExtractOption();
+                opt.setMethod(TextExtractMethod.InsertControlTextBetweenParagraphText);
+                opt.setWithControlChar(false);
+                opt.setAppendEndingLF(true);      // 표 칸 문단마다 줄바꿈(섬형 '제안서○ …' 붙음 방지)
+                opt.setInsertParaHead(true);      // 자동 문단 번호('1.'·'가.')를 글자로
+                text = TextExtractor.extract(hwp, opt);
+            }
         } finally {
             tmp.delete();
         }
-        if (text == null) text = "";
-        List<String> lines = Arrays.asList(text.replace("\r\n", "\n").replace('\r', '\n').split("\n", -1));
-        if (!"false".equalsIgnoreCase(System.getProperty("rfp.join"))) {
-            lines = joinShort(lines);
+        if (raw == null) {
+            raw = new ArrayList<>();
+            for (String l : (text == null ? "" : text).replace("\r\n", "\n").replace('\r', '\n').split("\n", -1)) raw.add(l);
         }
-        return textPdf(lines);
+        List<String> out = new ArrayList<>();
+        for (String l : raw) {
+            if (!l.isEmpty() && l.replace("�", "").trim().isEmpty()) continue;   // 깨진 글자뿐인 줄(강원 203~204)
+            out.add(l);
+        }
+        return out;
+    }
+
+    /** 문단들 → 줄. 문단 글자 줄 다음에 그 문단의 표 줄(행마다 칸의 k번째 줄을 공백으로 이어 붙임). */
+    private static void paragraphLines(Paragraph[] paras, List<String> out) {
+        if (paras == null) return;
+        for (Paragraph p : paras) {
+            if (p == null) continue;
+            try {
+                String s = p.getNormalString();
+                if (s != null) out.add(s.replace("\r\n", "\n").replace('\r', '\n').replace('\n', ' '));
+            } catch (Exception e) {
+                // 글자를 못 읽는 문단은 건너뜀
+            }
+            ArrayList<Control> cl = p.getControlList();
+            if (cl == null) continue;
+            for (Control c : cl) {
+                if (!(c instanceof ControlTable)) continue;
+                ArrayList<Row> rows = ((ControlTable) c).getRowList();
+                if (rows == null) continue;
+                for (Row row : rows) {
+                    ArrayList<Cell> cells = row.getCellList();
+                    if (cells == null) continue;
+                    List<List<String>> cols = new ArrayList<>();
+                    int max = 0;
+                    for (Cell cell : cells) {
+                        List<String> cs = new ArrayList<>();
+                        if (cell.getParagraphList() != null) paragraphLines(cell.getParagraphList().getParagraphs(), cs);
+                        cols.add(cs);
+                        max = Math.max(max, cs.size());
+                    }
+                    for (int k = 0; k < max; k++) {
+                        StringBuilder sb = new StringBuilder();
+                        for (List<String> cs : cols) {
+                            if (k >= cs.size()) continue;
+                            String v = cs.get(k).trim();
+                            if (v.isEmpty()) continue;
+                            if (sb.length() > 0) sb.append(' ');
+                            sb.append(v);
+                        }
+                        if (sb.length() > 0) out.add(sb.toString());
+                    }
+                }
+            }
+        }
     }
 
     /** 연속된 짧은 줄(표 칸으로 보이는 것)을 ' | ' 로 이어 한 줄로 — 최대 12칸. */
@@ -231,16 +316,115 @@ public class RfpSampleProbeTest {
         return out;
     }
 
-    private static byte[] textPdf(List<String> lines) throws Exception {
+    private static PDFont fontFor(List<PDFont> fonts, Map<Integer, PDFont> pick, int cp) {
+        if (pick.containsKey(cp)) return pick.get(cp);
+        PDFont hit = null;
+        String s = new String(Character.toChars(cp));
+        for (PDFont f : fonts) {
+            try {
+                f.encode(s);
+                hit = f;
+                break;
+            } catch (Exception e) { /* 다음 글꼴 */ }
+        }
+        pick.put(cp, hit);
+        return hit;
+    }
+
+    /** 제어 문자는 공백. 그릴 글꼴이 있으면 그대로, 없으면 PUA 표 → 줄머리면 나타난 차례대로 □·○·-·· → 그 밖은 '·'. 바꾼 글자와 원래 '?' 는 seen 에 센다. */
+    private static String fix(String s, List<PDFont> fonts, Map<Integer, PDFont> pick, Map<Integer, String> assigned, Map<Integer, int[]> seen, int lineNo) {
+        StringBuilder sb = new StringBuilder(s.length());
+        boolean lead = true;
+        for (int i = 0; i < s.length(); ) {
+            int cp = s.codePointAt(i);
+            i += Character.charCount(cp);
+            if (cp < 0x20 || cp == 0x7f) cp = ' ';
+            if (cp == '?') count(seen, cp, lineNo);
+            String o;
+            if (fontFor(fonts, pick, cp) != null) {
+                o = new String(Character.toChars(cp));
+            } else {
+                count(seen, cp, lineNo);
+                String m = PUA.get(cp);
+                if (m == null && lead) {
+                    m = assigned.get(cp);
+                    if (m == null && assigned.size() < MARKS.length) {
+                        m = MARKS[assigned.size()];
+                        assigned.put(cp, m);
+                    }
+                }
+                o = m != null && fontFor(fonts, pick, m.codePointAt(0)) != null ? m : "·";
+            }
+            sb.append(o);
+            if (cp != ' ') lead = false;
+        }
+        return sb.toString();
+    }
+
+    private static void count(Map<Integer, int[]> seen, int cp, int lineNo) {
+        int[] v = seen.get(cp);
+        if (v == null) seen.put(cp, new int[]{1, lineNo});
+        else v[0]++;
+    }
+
+    private static void show(PDPageContentStream cs, List<PDFont> fonts, Map<Integer, PDFont> pick, String s, float size) throws Exception {
+        PDFont cur = null;
+        StringBuilder run = new StringBuilder();
+        for (int i = 0; i < s.length(); ) {
+            int cp = s.codePointAt(i);
+            i += Character.charCount(cp);
+            PDFont f = fontFor(fonts, pick, cp);
+            if (f != cur && run.length() > 0) {
+                cs.setFont(cur, size);
+                cs.showText(run.toString());
+                run.setLength(0);
+            }
+            cur = f;
+            run.appendCodePoint(cp);
+        }
+        if (run.length() > 0) {
+            cs.setFont(cur, size);
+            cs.showText(run.toString());
+        }
+    }
+
+    private static List<String> wrap(List<PDFont> fonts, Map<Integer, PDFont> pick, String s, float size, float max) throws Exception {
+        List<String> out = new ArrayList<>();
+        StringBuilder cur = new StringBuilder();
+        float w = 0;
+        for (int i = 0; i < s.length(); ) {
+            int cp = s.codePointAt(i);
+            i += Character.charCount(cp);
+            float cw = fontFor(fonts, pick, cp).getStringWidth(new String(Character.toChars(cp))) / 1000f * size;
+            if (w + cw > max && cur.length() > 0) {
+                out.add(cur.toString());
+                cur.setLength(0);
+                w = 0;
+            }
+            cur.appendCodePoint(cp);
+            w += cw;
+        }
+        out.add(cur.toString());
+        return out;
+    }
+
+    private static byte[] textPdf(List<String> lines, StringBuilder chars) throws Exception {
         final float size = 10f, lead = 14f, margin = 40f;
         try (PDDocument doc = new PDDocument()) {
-            PDFont font = PDType0Font.load(doc, new File(FONT));
+            List<PDFont> fonts = new ArrayList<>();
+            for (String f : FONTS) {
+                if (new File(f).isFile()) fonts.add(PDType0Font.load(doc, new File(f)));
+            }
+            Map<Integer, PDFont> pick = new HashMap<>();
+            Map<Integer, String> assigned = new HashMap<>();
+            Map<Integer, int[]> seen = new java.util.TreeMap<>();
             float width = PDRectangle.A4.getWidth() - margin * 2;
-            Map<Character, Float> wcache = new HashMap<>();
             PDPageContentStream cs = null;
             float y = 0;
+            int no = 0;
             for (String line : lines) {
-                for (String seg : wrap(font, clean(font, line), size, width, wcache)) {
+                no++;
+                for (String seg : wrap(fonts, pick, fix(line, fonts, pick, assigned, seen, no), size, width)) {
                     if (cs == null || y < margin) {
                         if (cs != null) cs.close();
                         PDPage page = new PDPage(PDRectangle.A4);
@@ -250,9 +434,8 @@ public class RfpSampleProbeTest {
                     }
                     if (!seg.isEmpty()) {
                         cs.beginText();
-                        cs.setFont(font, size);
                         cs.newLineAtOffset(margin, y);
-                        cs.showText(seg);
+                        show(cs, fonts, pick, seg, size);
                         cs.endText();
                     }
                     y -= lead;
@@ -263,49 +446,13 @@ public class RfpSampleProbeTest {
             } else {
                 cs.close();
             }
+            for (Map.Entry<Integer, int[]> e : seen.entrySet()) {
+                chars.append(String.format("U+%04X\t%d\t%d\t%s%n", e.getKey(), e.getValue()[0], e.getValue()[1],
+                        e.getKey() == '?' ? "(원문 ?)" : (PUA.containsKey(e.getKey()) ? PUA.get(e.getKey()) : assigned.getOrDefault(e.getKey(), "·"))));
+            }
             ByteArrayOutputStream bo = new ByteArrayOutputStream();
             doc.save(bo);
             return bo.toByteArray();
         }
-    }
-
-    /** 제어 문자는 공백으로, 글꼴에 없는 글자는 '?' 로. */
-    private static String clean(PDFont font, String s) {
-        StringBuilder sb = new StringBuilder(s.length());
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (c < 0x20 || c == 0x7f) c = ' ';
-            if (Character.isSurrogate(c)) c = '?';
-            try {
-                font.getStringWidth(String.valueOf(c));
-                sb.append(c);
-            } catch (Exception e) {
-                sb.append('?');
-            }
-        }
-        return sb.toString();
-    }
-
-    private static List<String> wrap(PDFont font, String s, float size, float max, Map<Character, Float> cache) throws Exception {
-        List<String> out = new ArrayList<>();
-        StringBuilder cur = new StringBuilder();
-        float w = 0;
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            Float cw = cache.get(c);
-            if (cw == null) {
-                cw = font.getStringWidth(String.valueOf(c)) / 1000f * size;
-                cache.put(c, cw);
-            }
-            if (w + cw > max && cur.length() > 0) {
-                out.add(cur.toString());
-                cur.setLength(0);
-                w = 0;
-            }
-            cur.append(c);
-            w += cw;
-        }
-        out.add(cur.toString());
-        return out;
     }
 }

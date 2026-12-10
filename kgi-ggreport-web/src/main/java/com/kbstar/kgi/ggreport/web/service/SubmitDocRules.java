@@ -21,6 +21,9 @@ import java.util.regex.Pattern;
  * 부수는 원문 그대로. 참조 줄('기타 …서류', 괄호 밖 '참조·지정하는·요구하는', '⇒')은 안내로. '※'·'☞' 줄과 이어지는 줄은 주의 문구로.
  * 머리 없는 짧은 줄(20자 이하)이 서류 줄 앞에 오면 묶음 이름(여러 줄이면 합침). 번호 줄 아래 '-' 줄은 '부모 - 하위'. ':' 로 시작하는 줄은 앞 서류를 묶음으로 바꾼다.
  * 같은 이름(띄어쓰기·괄호 기호 무시)은 같은 묶음 안에서만 한 번.
+ * (12-11 샘플 7건 보강) 글머리 기호 '․ ‧ ･ ▸ ► ❍ ॰ ㅇ'(급 6)·'❏ ❑'(급 2). 제목이 글머리 기호면 제목 다음 첫 '다른' 기호를 자식 급으로 본다(중랑형 '- 제출서류' 아래 '․').
+ * 쉼표로 끝난 서류 줄 다음의 머리 없는 줄은 이어진 서류 줄. 머리 규칙으로 서류가 0이면 표 칸 줄('n부'·서류 이름 끝말, 2개 이상)로 한 번 더 본다(수치모델형).
+ * 장 제목(Ⅰ·제n장) 구역 안에 서류가 나오는 제목이 또 있으면 바깥 장 제목은 고르지 않는다(강원형). 목차 줄·'※' 줄은 제목이 아니다. '신청서류'도 제목 낱말.
  *
  * <p>개인정보(security 12-01, fail-closed): 파싱 중에는 줄 단위로 걸러내지만(Pii.scanExternalDeep) 묶음 이름으로 합친 다음 줄·제목 줄과 제목 괄호·여러 줄을 합친 글은
  * 줄 단위 검사를 지나가므로, <b>저장 직전에</b> {@link #screen} 이 저장할 글 전부(서류 칸·원문 줄·안내)를 scanExternalDeep + scanLoose 로 다시 본다.
@@ -84,6 +87,7 @@ final class SubmitDocRules {
         final List<Src> src = new ArrayList<>();
         boolean found;
         int dupInFile, tooLong;
+        int stop;                               // 구역이 끝난 줄 번호(0부터, 그 줄은 구역 밖)
 
         int live() {
             int n = 0;
@@ -122,14 +126,14 @@ final class SubmitDocRules {
             {Pattern.compile("^[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]{1,4}\\s*[.)]?\\s*"), 0},
             {Pattern.compile("^제\\s*\\d{1,2}\\s*[장절]\\s*"), 0},
             {Pattern.compile("^\\d{1,2}\\s*\\.(?!\\d)\\s*"), 1},
-            {Pattern.compile("^[□■◆◇▣]\\s*"), 2},
+            {Pattern.compile("^[□■◆◇▣\\u274F\\u2751]\\s*"), 2},
             {Pattern.compile("^" + HAN + "\\s*\\.\\s*"), 2},
             {Pattern.compile("^\\(\\s*\\d{1,2}\\s*\\)\\s*"), 3},
             {Pattern.compile("^\\d{1,2}\\s*\\)\\s*"), 4},
             {Pattern.compile("^\\(\\s*" + HAN + "\\s*\\)\\s*"), 4},
             {Pattern.compile("^" + HAN + "\\s*\\)\\s*"), 4},
             {Pattern.compile("^[\\u2460-\\u2473]\\s*"), 5},
-            {Pattern.compile("^[○◦●·•▪▶▷◎∙ㆍ・]\\s*"), 6},
+            {Pattern.compile("^[○◦●·•▪▶▷◎∙ㆍ・\\u2024\\u2027\\uFF65\\u25B8\\u25BA\\u274D\\u0970\\u3147]\\s*"), 6},
             {Pattern.compile("^[-‐–—―]\\s*"), DASH},
     };
     private static final Pattern FORM_RX = Pattern.compile(
@@ -143,6 +147,11 @@ final class SubmitDocRules {
     private static final Pattern TRAIL_PAREN = Pattern.compile("\\(([^()]{1,60})\\)\\s*\\.?\\s*$");
     private static final Pattern PAREN = Pattern.compile("\\(([^()]{1,80})\\)");
     private static final Pattern WORDY = Pattern.compile("[가-힣A-Za-z]");
+    private static final Pattern TOC_TAIL = Pattern.compile("(?:[.·…‥ㆍ・\\-]{3,}|\\s)\\s*\\d{1,3}\\s*(?:p|P|쪽)?\\s*$");
+    private static final Pattern DOC_TAIL = Pattern.compile(
+            "(?:신청서|제안서|요약서|확인서|증명서|증명원|등본|초본|사본|각서|동의서|서약서|위임장|인감계|재무제표|계획서|명세서|자료|증빙서류)$");
+    private static final Pattern CELL_FORM = Pattern.compile("^제\\s*\\d{1,2}(?:\\s*-\\s*\\d{1,2})?\\s*호$");
+    static final int CELL_MIN = 2;
 
     private SubmitDocRules() {
     }
@@ -165,22 +174,31 @@ final class SubmitDocRules {
     }
 
     static boolean isTitle(String t) {
+        if (t.startsWith("※") || t.startsWith("☞") || t.startsWith("*") || t.startsWith("＊")) return false;   // 주의 문구(중랑형 '※ 제출서류 밀봉 … 지참')
         String sq = squeeze(t);
-        if (!sq.contains("제출서류") && !sq.contains("구비서류")) return false;
+        if (!sq.contains("제출서류") && !sq.contains("구비서류") && !sq.contains("신청서류")) return false;
+        if (TOC_TAIL.matcher(t).find()) return false;                // 목차 줄('… ------ 10'·'… 15p')
         return head(t) != null ? sq.length() <= TITLE_HEAD_MAX : sq.length() <= TITLE_PLAIN_MAX;
     }
 
     /** @throws Late 마감을 넘기면(일부 결과를 내지 않는다). */
     static Parsed parse(List<Line> lines, long deadlineNanos) {
         Map<Integer, Boolean> piiMemo = new HashMap<>();
-        Parsed best = null;
-        int titles = 0;
-        for (int i = 0; i < lines.size() && titles < MAX_TITLES; i++) {
+        List<Parsed> got = new ArrayList<>();
+        List<int[]> at = new ArrayList<>();                      // {제목 줄 번호, 머리 급(없으면 9)}
+        for (int i = 0; i < lines.size() && got.size() < MAX_TITLES; i++) {
             if (System.nanoTime() - deadlineNanos > 0) throw new Late();
-            if (!isTitle(lines.get(i).text.trim())) continue;
-            titles++;
-            Parsed p = section(lines, i, deadlineNanos, piiMemo);
-            if (p.live() > (best == null ? 0 : best.live())) best = p;
+            String tt = lines.get(i).text.trim();
+            if (!isTitle(tt)) continue;
+            Head th = head(tt);
+            got.add(section(lines, i, deadlineNanos, piiMemo));
+            at.add(new int[]{i, th == null ? 9 : th.rank});
+        }
+        Parsed best = null;
+        for (int a = 0; a < got.size(); a++) {
+            Parsed p = got.get(a);
+            if (p.live() == 0 || wrapsInner(a, got, at)) continue;
+            if (best == null || p.live() > best.live()) best = p;   // 같으면 앞 제목(기존과 같음)
         }
         if (best == null) return new Parsed();
         best.found = true;
@@ -188,18 +206,23 @@ final class SubmitDocRules {
         return best;
     }
 
+    /** 장 제목(급 0: Ⅰ·제n장) 구역 안에 서류가 나오는 제목이 또 있으면 바깥 장 제목은 고르지 않는다 — 작성 지침 문장까지 서류로 세지 않게(강원형). */
+    private static boolean wrapsInner(int a, List<Parsed> got, List<int[]> at) {
+        if (at.get(a)[1] != 0) return false;
+        int from = at.get(a)[0], to = got.get(a).stop;
+        for (int b = 0; b < got.size(); b++) {
+            int i = at.get(b)[0];
+            if (b != a && i > from && i < to && got.get(b).live() > 0) return true;
+        }
+        return false;
+    }
+
     private static Parsed section(List<Line> lines, int ti, long dl, Map<Integer, Boolean> piiMemo) {
         Parsed p = new Parsed();
         Line tl = lines.get(ti);
         String tt = tl.text.trim();
-        Head th = head(tt);
-        int endRank = th == null ? 2 : th.rank;
-        p.src.add(new Src(ti + 1, tl.page, TITLE, tt));
-        Matcher tm = PAREN.matcher(tt);
-        while (tm.find()) {
-            String in = tm.group(1).replaceFirst("^[※☞]\\s*", "").trim();
-            if (!in.isEmpty()) p.notes.add(new Note(squeeze(in).contains("참조") ? REF : CAUTION, cut(in, NOTE_MAX), ti + 1));
-        }
+        Scope scope = new Scope(head(tt), tt);
+        addTitle(p, tl, tt, ti);
         String group = null;
         Note caution = null;
         int longRun = 0;
@@ -207,16 +230,31 @@ final class SubmitDocRules {
         List<Doc> parent = null;
         String parentName = null;
         boolean parentDone = false;
+        boolean comma = false;                  // 바로 앞 서류 줄이 쉼표로 끝났다(중랑형 ': 각서 1부, …,' 다음 줄)
         int end = Math.min(lines.size(), ti + 1 + MAX_SECTION_LINES);
+        p.stop = end;
         for (int j = ti + 1; j < end; j++) {
             if (System.nanoTime() - dl > 0) throw new Late();
             Line ln = lines.get(j);
             String t = ln.text.trim();
             if (t.isEmpty()) continue;
             int no = j + 1;
+            boolean cont = comma;
+            comma = false;
             if (pii(t, j, dl, piiMemo)) {
                 p.src.add(new Src(no, ln.page, PII, null));
                 continue;
+            }
+            int cellAt = cellSplit(t);
+            if (cellAt > 0) {                   // 표 칸이 한 줄로 붙음 — '앞 글자(묶음 이름표) + ○ 항목'. 주의 이어짐이 아니라 새 항목
+                String lead = t.substring(0, cellAt).trim();
+                p.src.add(new Src(no, ln.page, GROUP, lead));
+                group = cut(NoticeText.tidy(new StringBuilder(stripParen(lead))), FIELD_MAX);
+                t = t.substring(cellAt).trim();
+                caution = null;
+                longRun = 0;
+                parentName = null;
+                last = null;
             }
             if (t.startsWith("※") || t.startsWith("☞")) {
                 caution = new Note(CAUTION, cut(t.substring(1).trim(), NOTE_MAX), no);
@@ -226,7 +264,10 @@ final class SubmitDocRules {
                 continue;
             }
             Head h = head(t);
-            if (h != null && h.rank <= endRank) break;
+            if (h != null && scope.ends(h, t, true)) {
+                p.stop = j;
+                break;
+            }
             if (h != null) {
                 caution = null;
                 longRun = 0;
@@ -255,7 +296,19 @@ final class SubmitDocRules {
                 }
                 last = made;
                 add(p, made, new Src(no, ln.page, ITEM, t));
+                comma = endsComma(t);
                 continue;
+            }
+            if (cont && last != null && !last.isEmpty() && !t.startsWith("(") && !t.startsWith(":") && !t.startsWith("：") && !isRef(t)) {
+                List<Doc> made = items(t, group, t, no, ln.page, p);
+                if (!made.isEmpty()) {
+                    caution = null;
+                    longRun = 0;
+                    last = made;
+                    add(p, made, new Src(no, ln.page, ITEM, t));
+                    comma = endsComma(t);
+                    continue;
+                }
             }
             if ((t.startsWith(":") || t.startsWith("：")) && last != null && !last.isEmpty()) {
                 group = cut(last.get(0).name, FIELD_MAX);
@@ -264,6 +317,7 @@ final class SubmitDocRules {
                 last = made;
                 parentName = null;
                 add(p, made, new Src(no, ln.page, ITEM, t));
+                comma = endsComma(t);
                 continue;
             }
             if (isFormOnly(t) && last != null && !last.isEmpty()) {
@@ -287,7 +341,7 @@ final class SubmitDocRules {
                 p.src.add(new Src(no, ln.page, REF, t));
                 continue;
             }
-            if (squeeze(t).length() <= GROUP_MAX && groupAhead(lines, j, end, endRank)) {
+            if (squeeze(t).length() <= GROUP_MAX && groupAhead(lines, j, end, scope)) {
                 StringBuilder g = new StringBuilder(t);
                 p.src.add(new Src(no, ln.page, GROUP, t));
                 int k = j + 1;
@@ -315,10 +369,13 @@ final class SubmitDocRules {
                 p.src.add(new Src(no, ln.page, CAUTION, t));
                 continue;
             }
-            if (squeeze(t).length() > LONG_LINE && ++longRun >= 2) break;
+            if (squeeze(t).length() > LONG_LINE && ++longRun >= 2) {
+                p.stop = j;
+                break;
+            }
             p.src.add(new Src(no, ln.page, OTHER, t));
         }
-        return p;
+        return p.live() == 0 ? cells(lines, ti, p.stop, dl, piiMemo, p) : p;
     }
 
     /** 서류 줄 본문 → 서류(쉼표로 나눔). 부수·서식·비고를 떼어 낸다. */
@@ -456,14 +513,148 @@ final class SubmitDocRules {
     }
 
     // ── 도우미 ──
-    private static boolean groupAhead(List<Line> lines, int j, int end, int endRank) {
+
+    /** 구역 끝 판정. 제목이 글머리 기호(급 6·7)면 기호 사이 높낮이가 문서마다 달라서, 제목 다음 첫 '다른' 기호 머리를 자식 급으로 정한다. 번호·□·장 머리(급<6)와 제목과 같은 기호에서는 끝난다. */
+    static final class Scope {
+        final int endRank;
+        final boolean bullet;
+        final char titleMark;
+        int kidRank = -1;
+        char kidMark;
+
+        Scope(Head th, String tt) {
+            endRank = th == null ? 2 : th.rank;
+            bullet = th != null && th.rank >= 6;
+            titleMark = bullet ? mark(tt) : 0;
+        }
+
+        /** commit=false 면 엿보기만(자식 급을 정하지 않는다). */
+        boolean ends(Head h, String t, boolean commit) {
+            if (!bullet) return h.rank <= endRank;                 // 기존 규칙
+            if (h.rank < 6) return true;
+            char m = mark(t);
+            if (m == titleMark) return true;                        // 제목과 같은 기호 = 형제
+            if (kidRank < 0) {
+                if (commit) {
+                    kidRank = h.rank;
+                    kidMark = m;
+                }
+                return false;
+            }
+            return m != kidMark && h.rank <= kidRank;               // 자식 기호는 서류 줄, 다른 기호(같거나 높은 급)는 끝
+        }
+    }
+
+    /** 줄머리 기호 — 대시류는 한 기호로 본다. */
+    static char mark(String t) {
+        char c = t.isEmpty() ? 0 : t.charAt(0);
+        return "-‐–—―".indexOf(c) >= 0 ? '-' : c;
+    }
+
+    private static void addTitle(Parsed p, Line tl, String tt, int ti) {
+        p.src.add(new Src(ti + 1, tl.page, TITLE, tt));
+        Matcher tm = PAREN.matcher(tt);
+        while (tm.find()) {
+            String in = tm.group(1).replaceFirst("^[※☞]\\s*", "").trim();
+            if (!in.isEmpty()) p.notes.add(new Note(squeeze(in).contains("참조") ? REF : CAUTION, cut(in, NOTE_MAX), ti + 1));
+        }
+    }
+
+    static boolean endsComma(String t) {
+        String s = t.trim();
+        return s.endsWith(",") || s.endsWith("，");
+    }
+
+    /** 표 칸 줄 서류 — 머리 없음 · 괄호 뺀 4~40자 · ('n부'로 끝남 또는 서류 이름 끝말) · 참조 줄 아님. */
+    static boolean cellDoc(String t) {
+        if (head(t) != null || t.startsWith("(") || t.startsWith(":") || t.startsWith("：")) return false;
+        String bare = squeeze(t.replaceAll("\\([^()]*\\)", ""));
+        if (bare.length() < 4 || bare.length() > 40 || !WORDY.matcher(bare).find() || isRef(t)) return false;
+        return TAIL_COPIES.matcher(t).find() || DOC_TAIL.matcher(bare).find();
+    }
+
+    /** 머리 규칙으로 서류가 0인 제목에서만 — 표로 된 목록(수치모델형: hwpx 칸이 한 줄씩). '제n호' 칸은 바로 앞 서류의 서식. CELL_MIN 미만이면 버린다. */
+    private static Parsed cells(List<Line> lines, int ti, int stop, long dl, Map<Integer, Boolean> piiMemo, Parsed base) {
+        Parsed p = new Parsed();
+        Line tl = lines.get(ti);
+        addTitle(p, tl, tl.text.trim(), ti);
+        p.stop = stop;
+        boolean prevDoc = false;
+        for (int j = ti + 1; j < stop; j++) {
+            if (System.nanoTime() - dl > 0) throw new Late();
+            Line ln = lines.get(j);
+            String t = ln.text.trim();
+            if (t.isEmpty()) continue;
+            int no = j + 1;
+            if (pii(t, j, dl, piiMemo)) {
+                p.src.add(new Src(no, ln.page, PII, null));
+                prevDoc = false;
+                continue;
+            }
+            if (t.startsWith("※") || t.startsWith("☞")) {
+                p.notes.add(new Note(CAUTION, cut(t.substring(1).trim(), NOTE_MAX), no));
+                p.src.add(new Src(no, ln.page, CAUTION, t));
+                prevDoc = false;
+                continue;
+            }
+            if (prevDoc && !p.docs.isEmpty() && CELL_FORM.matcher(squeeze(t)).matches()) {
+                Doc d = p.docs.get(p.docs.size() - 1);
+                d.form = joinCut(d.form, t, " ");
+                p.src.add(new Src(no, ln.page, FORM, t));
+                prevDoc = false;
+                continue;
+            }
+            if (cellDoc(t)) {
+                List<Doc> made = items(t, null, t, no, ln.page, p);
+                if (!made.isEmpty()) {
+                    add(p, made, new Src(no, ln.page, ITEM, t));
+                    prevDoc = true;
+                    continue;
+                }
+            }
+            p.src.add(new Src(no, ln.page, OTHER, t));
+            prevDoc = false;
+        }
+        return p.live() >= CELL_MIN ? p : base;
+    }
+
+    /** 앞뒤 공백과 감싼 괄호 한 겹을 뺀다. */
+    private static String stripParen(String s) {
+        String r = s.trim();
+        if (r.startsWith("(") && r.endsWith(")") && r.length() >= 2) r = r.substring(1, r.length() - 1).trim();
+        return r;
+    }
+
+    /**
+     * 줄머리가 아닌 자리에 글머리 ○●◦ 가 처음 나오고 그 앞 글자(괄호 뺀)가 2~12자이며 글머리·숫자머리·※ 로 시작하지 않으면 그 위치, 아니면 -1.
+     * 표 칸이 PDF 에서 한 줄로 붙은 모양('제안서○ 제안서 및 발표자료 각1부.')을 [묶음 이름표 + 항목 줄]로 나누는 데 쓴다.
+     */
+    static int cellSplit(String t) {
+        int at = -1;
+        for (int i = 0; i < t.length(); i++) {
+            char c = t.charAt(i);
+            if (c == '○' || c == '●' || c == '◦') {
+                at = i;
+                break;
+            }
+        }
+        if (at <= 0 || t.substring(at + 1).trim().isEmpty()) return -1;
+        String lead = t.substring(0, at).trim();
+        if (lead.isEmpty() || lead.startsWith("※") || lead.startsWith("☞") || head(lead) != null) return -1;
+        String bare = stripParen(lead);
+        if (bare.startsWith("※") || head(bare) != null || !WORDY.matcher(bare).find()) return -1;
+        int n = bare.length();
+        return n >= 2 && n <= 12 ? at : -1;
+    }
+
+    private static boolean groupAhead(List<Line> lines, int j, int end, Scope scope) {
         int shorts = 0;
         for (int k = j; k < end && shorts <= 3; k++) {
             String u = lines.get(k).text.trim();
             if (u.isEmpty()) continue;
             if (k == j && u.startsWith("(")) return false;          // '(' 줄은 묶음을 시작하지 않는다(이어진 비고)
             Head h = head(u);
-            if (h != null) return shorts >= 1 && h.rank > endRank;
+            if (h != null) return shorts >= 1 && !scope.ends(h, u, false);
             if (u.startsWith("※") || squeeze(u).length() > GROUP_MAX) return false;
             shorts++;
         }
