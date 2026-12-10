@@ -855,3 +855,29 @@
 - 현재: 결정 확정 — 별도 '제안 이력' 메뉴, 끝난 건은 같은 팀만 열람(부서 전체는 팀장·부서장), 관리자가 팀 등록·사용 중지, 관심 건 멈춤은 [중단(이력에 남기기)]/[삭제(숨김·서버 보존·감사)] 선택. 질문 장부 `Q-2026-12-10-history-*`·`watch-delete` answered.
 - 다음 한 걸음(12-11): 입구 확정(Q-2026-12-11-stop-entry) — 목표/관심 기관 설정(목표·관심 쪽)과 기관 상세 오른쪽 위에 [제안 준비 중단], 목표는 팀장 결재(NEXT 136과 합침). 화면규칙 반영 끝(미커밋). 시안 확정 `docs/design/2026-12-11_제안준비중단_입구_시안B.html`, 서버 최종 설계 `handoff/agents/backend-dev/2026-12-11_0101_adc79137.md`(묶음 1a·1b·2·3, DB 097), security 최종 재확인 진행 → '제안서 확인' 미커밋 변경(PrepController·PrepUiIds·PrepSubmitService·nav.js·index.html)이 커밋된 뒤 -write 적용.
 - 자세히: 계획서 `C:\Users\snrnd\.claude\plans\1-parallel-fern.md`, planner 보고 `handoff/agents/planner/2026-12-10_*`(제안 이력 규칙 초안·충돌 C1~C6).
+
+### 160. 은행별 보유 현황 — 보유 현황 › 은행별 선정 현황('(진짜)' 자리), 공략 판 B + 이어받기 띠 C + 지도 A 진입 (사용자 12-11) [담당: backend-dev-write(sonnet) → frontend-dev → -write → qa / 병렬 planner]
+- 현재: 데이터 검수(data-auditor 0800), 화면 규격(design-reviewer 0755), 서버 설계(backend-dev 0804: DB 없이 classpath CSV 9판을 메모리에 올림, GET /bank-holdings, 권한 map 재사용, 새 메뉴 키 없음)까지 끝. 팀 결정은 메모리 방식(DB 100번 안 씀). 원자료 corpus/inbox/2026-12-11_lofin365_yearly/(2026판은 corpus/inbox/2026-11-16_lofin365/). 코드 미착수.
+- 다음 한 걸음: main이 CSV를 바이트 그대로 cp → backend-dev-write가 0804 3~5절 적용 → 대상 시험 3종 → frontend-dev(규격 0755) → qa. 병렬로 planner가 일반회계 없음·갈림·은행 3곳 이상의 1·2금고 정의, 2금고 만료일 여부, 메뉴 이름을 정한다. 데이터 후속(전북 2026.01.10, 시군 약 100곳 약정일, 농협 4행)은 경고만 낸다.
+- 자세히: handoff/agents/backend-dev/2026-12-11_0804_a8b34f24.md, handoff/agents/data-auditor/2026-12-11_0800_add11feb.md, handoff/agents/design-reviewer/2026-12-11_0755_a8e5036f.md, 시안 docs/design/2026-12-11_은행별보유현황_시안A·B·C.html. 질문 Q-2026-12-11-bank-map·bank-holdings는 화면 커밋 뒤 done.
+
+### 161. 시험 계정 이름 바꾸기(A대리~H과장, 나머지 I부터) + DB 099 (사용자 12-11) [담당: 단독 바퀴 — backend-dev(sonnet) → backend-dev-write ∥ frontend-dev-write → qa]
+- 현재: 결정 Q-2026-12-11-acct-names(answered). 대상은 시드 009·052·011·db-local, login.js, 화면 시험·Java 시험·server/tests 약 190줄. 미착수.
+- 다음 한 걸음: 다른 쓰기 작업이 없을 때 한 번에 처리(모든 시험 파일과 겹침) → 전체 mvn·node 시험 → 커밋 → 각 PC에 099 적용 안내 → 장부 done.
+- 자세히: handoff/agents/pm/2026-12-11_0752_a9b8f6ee.md 7번, handoff/agents/planner/2026-12-11_0754_a80cb380.md 8번 문안.
+
+### 162. 보안 F2(작업함 읽기 끝점 신원·팀 검사)·F6(approve 조직 범위) — 기존 결함 (security 12-11) [담당: backend-dev(opus, 권한 설계로 상향) → security → backend-dev-write → qa]
+- 현재: F2는 GET /tasks/{id}·/files·/files/{name}·/handoff에 신원·팀 검사가 없어 다른 부서 초안이 보인다. F6는 approve가 조직 범위를 보지 않는다(reopen은 inOrgReach로 봄). 미착수.
+- 다음 한 걸음: F6를 먼저 설계·적용(기다릴 것 없음). F2는 착수 때 Q-2026-12-11-task-read-guard(골든 26·/tasks?team= 동결 해제, SSO와 묶을지)를 묻는다.
+- 자세히: handoff/agents/security/2026-12-11_0231_a0f9a527.md(F2·F6 표, 이관 71~72행), handoff/agents/security/2026-12-11_0200_a80635b1.md 53행.
+
+### 163. 읽기 전용 작업함 — 부서장·본부장·대표 진입 화면 (사용자 12-11) [담당: frontend-dev(sonnet) → -write → qa]
+- 현재: 서버 열람 범위는 060765f3(대표만 전 부서, 본부장은 기관사업부 전산 작업 포함), 화면규칙 df0bfb1f. 화면 진입 미구현.
+- 다음 한 걸음: 162 F2 뒤(같은 읽기 끝점 사용) frontend-dev 패치안. 디자이너·전산이 기관 상세로 가는 길은 미결(planner 0754 6절 ③) — planner 권장안을 먼저 받는다.
+- 자세히: docs/화면규칙/ 작업함 파일, Q-2026-12-11-watch-owner answer.
+- 디자인 후속(design-reviewer 12-11 0806): 담당자 추가 창 [제외] 빨강 채움→보통 단추, hover 새 hex #8f2209→토큰 섞기, 작업함 '내 파트' 파랑 3px 선의 DESIGN 용도 등록 여부 — handoff/agents/design-reviewer/2026-12-11_0806_ad05867f.md 3절.
+
+### 164. ScoringTable PDF 줄 정규식 ReDoS 완화 (security PUSH-GATE 12-11 권고) [담당: backend-dev-write(sonnet) → qa]
+- 현재: PDF 줄에 길이 상한·공백 접기 없이 TRAIL_NUM 등 정규식이 돈다(ScoringTable.java:122-126,405-414,533). 15초 시간 제한 뒤에도 스레드가 계속 돌 수 있다. AttachNoticeBasisSource:279는 시간 제한 없이 extract를 부른다. 차단은 아님.
+- 다음 한 걸음: fromPdf 줄을 NoticeText.MAX_LINE 수준으로 자르고 공백을 접은 뒤 정규식에 넘긴다. 긴 공백 PDF 시험 1건. 선택: RfpSampleProbeTest 기본 출력은 임시 폴더로.
+- 자세히: handoff/agents/security/2026-12-11_*_a71d8400.md 4절 이관.

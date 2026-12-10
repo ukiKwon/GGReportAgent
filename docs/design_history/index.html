@@ -56,6 +56,49 @@
 </head>
 <body>
 <div class="wrap">
+<section class="ch" id="proposal-workflow-20261211">
+  <h2>제안 업무 화면 · 2026-12-11</h2>
+  <table class="t">
+    <thead><tr><th>화면</th><th>전</th><th>후</th><th>왜</th></tr></thead>
+    <tbody>
+      <tr><td>사전준비 승인 요청<br><span class="muted">c864bf0b</span></td><td>1 제안 사전준비와 2 제안서 작성 1단계 아래에 [사전준비 승인 요청] 단추와 안내 줄이 있었다. 승인을 받아야 작업함에 영업 작업이 생겼다.</td><td>단추와 안내 줄을 없앴다. 건을 개설하면 바로 작업함에 작업이 생긴다. 1단계의 ‘제안서 작성기한’과 ‘제안서 공고 마감일’ 두 달력 칸은 왼쪽 끝을 같은 세로선에 맞췄다. 배정 상자 제목은 ‘작성 담당자 배정’이다.</td><td>사전준비와 제안서 작성을 함께 진행할 수 있게 했다(사용자 12-11). 이 구간의 팀장 결재는 [제안 준비완료] 한 곳이다.</td></tr>
+      <tr><td>메뉴 ‘제안서 작성·관리’<br><span class="muted">c864bf0b</span></td><td>진행·작성 아래에 ‘제안서 진행 현황’ 메뉴가 따로 있었다. 기관 상세의 안내 단추를 누르면 그 화면으로 갔다.</td><td>메뉴는 ‘제안팀 구성·배정 → 작업함’ 순서다. 옛 주소 #/proposals와 [작업함 열기]는 작업함을 연다.</td><td>같은 작업 목록이 두 메뉴에 나뉘어 있었다. 메뉴 순서를 직접 바꿔 저장한 사람은 [기본으로]를 한 번 눌러야 새 순서가 보인다.</td></tr>
+      <tr><td>작성 담당자 추가 창<br><span class="muted">87b21736</span></td><td>고른 사람을 따로 모아 볼 목록이 없었다.</td><td>창 폭은 최대 <span class="num">880px</span>이다. 부서·이름으로 거르는 왼쪽 ‘검색 결과’와 오른쪽 ‘배정 요청 명단’이 각각 높이 <span class="num">300px</span>로 나란히 놓이고, 화면 폭이 <span class="num">720px</span> 이하이면 위아래 한 단(각 <span class="num">240px</span>)이 된다. 체크하면 [추가]는 파랑 바탕에 흰 글자(<span class="num">6.84:1</span>), [제외]는 빨강 바탕에 흰 글자(<span class="num">5.95:1</span>)가 되고, 체크가 없으면 둘 다 꺼진다. 이미 오른쪽에 있는 사람을 다시 추가하면 ‘이미 추가되었습니다.’가 뜬다. 명단이 있는 채 [취소]를 누르면 ‘담당자 추가를 저장하지 않고 닫습니다.’를 확인한다. [배정 요청]은 한 사람마다 결재를 올린다.</td><td>여러 사람을 모아 한 번에 요청하려는 것이다(사용자 12-11). 같은 업무를 맡은 두 사람도 넣을 수 있다.</td></tr>
+      <tr><td>4단계 제안발표(PT)<br><span class="muted">87b21736</span></td><td>발표 일시·장소를 적는 칸과 발표 자료 칸이 없었다.</td><td>‘발표 일자·시작 시각·장소’ 칸이 있다. 칸 이름 폭은 <span class="num">7.5em</span>, 입력 높이는 <span class="num">32px</span>다. 저장하지 않은 변경이 있으면 [저장]이 강조되고 ‘저장하지 않은 변경이 있습니다.’가 보인다. 발표 자료는 ‘발표용 제안서’와 ‘발표 스크립트’ 두 칸이다. PPTX·PDF·DOCX만 받고, 한 파일 <span class="num">30MB</span> 이하로 여러 개를 올릴 수 있다. [교체]는 없고 [삭제]만 있으며, 올리지 않아도 단계가 끝난다.</td><td>사용자가 A안을 골랐다(12-11). 일시·장소는 행사 일정의 제안발표(PT)와 같은 값이다.</td></tr>
+      <tr><td>열린 화면 탭 이름<br><span class="muted">72fc1bbd · 7652a3dd</span></td><td>두 ‘대시보드’ 메뉴를 열면 탭과 브라우저 창 제목이 모두 ‘대시보드’라 서로 구분되지 않았다. PT 칸 이름은 KPI 띠와 같은 클래스 이름을 써서 높게 그려질 수 있었다.</td><td>메뉴 이름은 ‘대시보드’ 그대로 두고, 탭과 창 제목은 ‘입찰 공고 현황’·‘제안 준비 현황’으로 바꿨다. PT 칸 이름은 따로 클래스를 두어 입력 높이 <span class="num">32px</span>에 맞췄다.</td><td>탭 두 개가 같은 이름이면 어느 화면인지 알 수 없다(사용자 12-11).</td></tr>
+      <tr><td>탭을 옮길 때 작업 위치<br><span class="muted">72fc1bbd · 7652a3dd</span></td><td>다른 탭에 갔다가 돌아오면 화면이 처음 상태로 다시 그려졌다.</td><td>돌아오면 보던 기관 상세·단계·적던 값·스크롤 위치·검색어가 그대로 남는다. 맨 위 ‘기관영업지원 시스템’ 제목을 누르면 처음부터 다시 열린다. 로그아웃하면 앞 계정의 검색어와 열어 둔 상세가 지워진다.</td><td>적던 내용을 잃지 않게 하려는 것이다.</td></tr>
+      <tr><td>로그인 뒤 지도 탭<br><span class="muted">08b1a0dc</span></td><td>시작화면이 있는 계정도 로그인하거나 로그아웃 뒤 다시 들어오면 ‘은행별 선정 현황’ 탭이 저절로 생겨 남았다.</td><td>시작화면이 열리면 저절로 생긴 지도 탭을 닫는다. 메뉴로 직접 연 탭과 마스터 계정의 첫 화면 지도는 그대로 둔다.</td><td>사용자가 열지 않은 탭이 쌓이지 않게 했다(사용자 12-11).</td></tr>
+      <tr><td>작업함 목록<br><span class="muted">df7be950</span></td><td>‘내 상태’ 필터와 ‘열기’ 열이 있는 목록이었다.</td><td>표 한 장이다. 열은 ‘기관·입찰 건 / 제출 마감 / 영업부서 / 개발부서 / 디자이너 / 결재 상태 / 작업 상태 설명’이다. 내 부서 열 머리에는 ‘내 파트’ 표시와 왼쪽 파랑 <span class="num">3px</span> 선이 붙고, 내 이름은 굵게 보인다. 줄 아무 곳이나 누르면 표 아래에 자세히가 열린다. [내 업무]·[우리 팀 업무] 단추 옆 건수는 표의 줄 수와 같다. 반려된 건은 ‘내 결재 반려’와 결재자 이름, ‘내 차례 · 반려 사유를 보고 고쳐 다시 제출’로 보인다.</td><td>사용자가 A안을 골랐다(12-11). 한 줄에서 부서별 진행과 내 차례를 함께 보게 했다.</td></tr>
+      <tr><td>관심기관(♥) 건 담당<br><span class="muted">060765f3</span></td><td>관심 건도 목표 건처럼 담당자를 찾아 여러 명 지정할 수 있었다.</td><td>시작 안내는 ‘관심 기관 건입니다. [사전준비 시작]을 누르면 바로 쓸 수 있습니다.’이다. 시작 창에는 ‘담당: 본인 (♥를 켠 사람)’만 보이고 사람 고르기 목록이 없다. [담당자 변경…]에는 사람 검색창이 없고, 주인 줄은 잠긴 채 ‘♥를 켠 사람 · 뺄 수 없음’으로 보인다. 주인이 담당에서 빠진 옛 건에는 위쪽에 [내가 다시 맡기] 단추가 있다. 안내 문구는 ‘ⓘ 지금은 읽기만 할 수 있습니다. 위쪽 [내가 다시 맡기]를 누르면 바로 쓸 수 있습니다.’이다.</td><td>관심 건은 ♥ 주인 혼자 준비한다(사용자 12-11). 목표 기관으로 바뀌면 다른 담당을 정상적으로 더할 수 있다.</td></tr>
+      <tr><td>서류 칸 [행 추가]<br><span class="muted">6c218d8c</span></td><td>공고에서 제출서류를 찾지 못하면 [서류 추가] 창에 붙여 넣는 길만 있었다.</td><td>안내 문구 바로 아래와 서류 표 아래에 늘 [행 추가]가 있다. 모양은 출연금심의위원회 행 추가와 같다. ‘직접 적는 서류 (저장 전)’ 표에 이름·부수·비고를 적고 [저장]하면 ‘서류 N개를 추가했습니다’가 뜬다. 이름이 빈 줄이 있으면 ‘N번째 줄의 서류 이름을 적으세요.’가 뜨고 그 칸으로 커서가 간다. 읽기만 하는 사람에게는 [행 추가]가 보이지 않는다.</td><td>서류를 추출하지 못하거나 모자랄 때 담당 영업이 직접 적게 했다(사용자 12-11 정정). [서류 추가] 창은 여러 줄 붙여넣기용으로 그대로 둔다.</td></tr>
+    </tbody>
+  </table>
+  <h3>작업함 목록 (df7be950)</h3>
+  <div class="ba">
+    <div class="col before"><header>전</header><div class="body"><div class="mock">
+      <p class="hint12">내 상태 [전체 ▾]</p>
+      <table class="t"><tr><th>기관·입찰 건</th><th>상태</th><th>열기</th></tr>
+      <tr><td>가나시청</td><td>작성 중</td><td><span class="btn">열기</span></td></tr></table>
+    </div></div></div>
+    <div class="col after"><header>후</header><div class="body"><div class="mock">
+      <p><span class="btn">내 업무 3</span><span class="btn">우리 팀 업무 7</span></p>
+      <table class="t"><tr><th>기관·입찰 건</th><th>제출 마감</th><th style="box-shadow:inset 3px 0 0 var(--teal)">영업부서<br><b class="good">내 파트</b></th><th>개발부서</th><th>결재 상태</th></tr>
+      <tr><td>가나시청</td><td class="num">12-20</td><td style="box-shadow:inset 3px 0 0 var(--teal)"><b>작성 중 · 김예시</b></td><td>요청 전</td><td>내 결재 반려</td></tr></table>
+      <p class="hint12">줄을 누르면 표 아래에 자세히가 열린다</p>
+    </div></div></div>
+  </div>
+  <h3>작성 담당자 추가 창 (87b21736)</h3>
+  <div class="ba">
+    <div class="col before"><header>전</header><div class="body"><div class="mock"><p class="hint12">고른 사람을 모아 볼 목록이 없는 창</p></div></div></div>
+    <div class="col after"><header>후</header><div class="body"><div class="mock">
+      <div class="row"><div class="pop" style="flex:1"><h4>검색 결과</h4>☑ 권예시 · 전산팀</div><div class="pop" style="flex:1"><h4>배정 요청 명단</h4>왼쪽에서 고른 뒤 [추가]를 누르세요.</div></div>
+      <p style="text-align:center;margin-top:8px"><span class="btn" style="background:var(--blue);color:#fff">추가</span><span class="btn dis">제외</span></p>
+      <p class="hint12" style="text-align:right">[취소] [배정 요청]</p>
+    </div></div></div>
+  </div>
+  <p><a href="../시험안내/2026-12-11_0300_main_병행_메뉴정리.html">승인 요청 삭제·메뉴</a> · <a href="../시험안내/2026-12-11_0400_main_담당자추가창_PT입력.html">담당자 추가 창·PT</a> · <a href="../시험안내/2026-12-11_0430_main_탭이름_탭유지.html">탭 이름·위치 유지</a> · <a href="../시험안내/2026-12-11_0500_main_로그아웃_지도탭.html">지도 탭</a> · <a href="../시험안내/2026-12-11_0600_main_작업함목록.html">작업함 표</a> · <a href="../시험안내/2026-12-11_0700_main_관심건혼자_작업함열람범위.html">관심 건 혼자</a> · <a href="../시험안내/2026-12-11_0900_main_제출서류_행추가.html">서류 행 추가</a></p>
+</section>
+
 <section class="ch" id="proposal-workflow-20261210">
   <h2>제안 업무 화면 · 2026-12-10</h2>
   <table class="t">
