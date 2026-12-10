@@ -3,7 +3,6 @@ package com.kbstar.kgi.ggreport.web.service;
 import com.kbstar.kgi.ggreport.web.config.BidTargetSettings;
 import com.kbstar.kgi.ggreport.web.domain.ApprovalRequest;
 import com.kbstar.kgi.ggreport.web.domain.BidPrep;
-import com.kbstar.kgi.ggreport.web.domain.BoardMaterial;
 import com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck;
 import com.kbstar.kgi.ggreport.web.domain.PrepDocCount;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
@@ -48,7 +47,6 @@ public class PrepSubmitService {
     public static final String EV_CANCEL = PrepSubmitLedger.EV_CANCEL;
     public static final String EV_DATE = "SUBMIT_DATE_SET";
     public static final String S_NONE = "NONE", S_PENDING = "PENDING", S_SUBMITTED = "SUBMITTED";
-    public static final String BOARD_NOT_PASSED = "BOARD_NOT_PASSED";
     public static final String REOPEN_TASK = PrepSubmitLedger.REOPEN_TASK;
     public static final String EV_REOPEN_SUBMIT = "LEAD_REOPEN_SUBMIT";
     public static final String EV_REOPEN_APPROVE = "LEAD_REOPEN_APPROVE";
@@ -74,11 +72,10 @@ public class PrepSubmitService {
     private final BidTargetSettings settings;
     private final SysUserMapper users;
     private final PrepSubmitLedger ledger;
-    private final PrepMeetingDates meetings;
 
     public PrepSubmitService(PrepMapper preps, PrepDocMapper docs, ItAssignMapper items, BidAssignmentService assignments,
                              WatchGate watch, PrepAudit audit, BidTargetSettings settings, SysUserMapper users,
-                             PrepSubmitLedger ledger, PrepMeetingDates meetings) {
+                             PrepSubmitLedger ledger) {
         this.preps = preps;
         this.docs = docs;
         this.items = items;
@@ -88,7 +85,6 @@ public class PrepSubmitService {
         this.settings = settings;
         this.users = users;
         this.ledger = ledger;
-        this.meetings = meetings;
     }
 
     /** 시연 건너뛰기 스위치 — 설정만 본다(DB 문장 아님). */
@@ -144,24 +140,12 @@ public class PrepSubmitService {
         if (!miss.isEmpty()) {
             throw incomplete(miss);
         }
-        requirePassedBoard(bid);
         boolean leadInvolved = BidAssignmentService.LEAD_ROLE.equals(BoardAccess.role(me)) || assignments.anyActiveLead(bid);
         SysUser approver = leadInvolved ? assignments.resolveApprover(me, true) : assignments.sameTeamLead(me);
         if (approver == null) {
             throw coded(400, "APPROVER_NOT_RESOLVED", "결재자를 정할 수 없습니다 — 시스템 관리자에게 상위 결재자 지정을 요청하세요.");
         }
         return approver;
-    }
-
-    private boolean boardPassed(String bid, boolean locked) {
-        BoardMaterial material = meetings.currentMaterial(bid, locked);
-        return material != null && BoardMaterialService.PASSED.equals(material.getResultCd());
-    }
-
-    private void requirePassedBoard(String bid) {
-        if (!boardPassed(bid, true)) {
-            throw coded(409, BOARD_NOT_PASSED, "이사회 가결 후에만 제출 결재를 진행할 수 있습니다.");
-        }
     }
 
     /** 빠진 과정 — 순서 고정(화면이 이 순서로 붉은 상자에 나열). detail 은 값이 있을 때만. */
@@ -393,7 +377,6 @@ public class PrepSubmitService {
         if (!miss.isEmpty()) {
             throw incomplete(miss);
         }
-        requirePassedBoard(bid);
         int v = auto ? 0 : BoardMaterialService.verified(actor);
         ledger.write(bid, PrepSubmitLedger.COL, cur, PrepBoardService.DONE, Times.todayKst(), decider.getEmpNo(),
                 PrepBoardService.actorName(decider), v, ui);
@@ -472,8 +455,6 @@ public class PrepSubmitService {
             block = "ALREADY_SUBMITTED";
         } else if (PrepStage5.isFinal(marksOf(preps.selectStageMarksOf(bid)))) {
             block = "CASE_CLOSED";
-        } else if (!boardPassed(bid, false)) {
-            block = BOARD_NOT_PASSED;
         }
         boolean canSubmit = block == null;
         Map<String, Object> m = new LinkedHashMap<String, Object>();

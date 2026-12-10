@@ -181,56 +181,40 @@ public class PrepProposalSubmitApiTest {
     // ── 시험 ───────────────────────────────────────────────
 
     @Test
-    public void 두_화면은_가결된_건의_결재를_공유한다() throws Exception {
+    public void 두_화면은_이사회_결과와_무관하게_같은_결재를_공유한다() throws Exception {
         ready();
         jdbc.update("UPDATE BOARD_MATERIAL SET RESULT_CD = 'REJECTED' WHERE BID_CASE_ID = ?", bid);
         flushCache();
-        assertEquals("BOARD_NOT_PASSED", ps(SALES).path("submit_block").asText());
-        assertEquals("BOARD_NOT_PASSED", code(submitInS3()));
-        assertEquals("BOARD_NOT_PASSED", code(submit(SALES, "{}")));
-        jdbc.update("UPDATE BOARD_MATERIAL SET RESULT_CD = 'PASSED' WHERE BID_CASE_ID = ?", bid);
-        flushCache();
+        assertTrue(ps(SALES).path("can_submit").asBoolean());
         long id = created(submitInS3());
         assertEquals(id, ps(SALES).path("pending_req_id").asLong());
         assertEquals("SUBMIT_PENDING", code(submit(SALES, "{}")));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='LEAD_CHECK_SUBMIT'"
                 + " AND OUTCOME='OK' AND SCREEN_ID='proposal_check' AND UI_VALID=1", bid));
-        jdbc.update("UPDATE BOARD_MATERIAL SET RESULT_CD = 'REJECTED' WHERE BID_CASE_ID = ?", bid);
-        flushCache();
-        assertEquals("BOARD_NOT_PASSED", code(decide(id, LEAD, "APPROVE", "")));
-        assertEquals("PENDING", ps(SALES).path("status").asText());
-        // 이 시험 클래스는 @Transactional 한 트랜잭션이라 409 에서 서비스가 '롤백 표시'만 하고 decide 가 앞서 쓴 단계 승인 행(APPROVAL_STEP)은 남는다
-        // (운영에서는 예외째 되돌아가 요청·단계가 PENDING 그대로다). 그 시험 인공물만 되돌리고 가결로 바꿔 다시 승인한다.
-        jdbc.update("UPDATE APPROVAL_STEP SET STATUS = 'PENDING', ACTED_BY = NULL, ACTED_AT = NULL WHERE REQ_ID = ?", id);
-        jdbc.update("UPDATE APPROVAL_REQUEST SET STATUS = 'PENDING', DECIDED_AT = NULL, RESULT_NOTE = NULL WHERE REQ_ID = ?", id);
-        jdbc.update("UPDATE BOARD_MATERIAL SET RESULT_CD = 'PASSED' WHERE BID_CASE_ID = ?", bid);
-        flushCache();
-        assertEquals(200, status(decide(id, LEAD, "APPROVE", "")));
+        assertEquals(200, status(decide(id, LEAD, "APPROVE", "")));   // 부결 상태에서도 승인된다(이사회 결과는 보지 않는다)
         assertEquals("SUBMITTED", ps(SALES).path("status").asText());
     }
 
     @Test
-    public void S1_이사회_자료_행이_없는_건은_BOARD_NOT_PASSED로_막힌다() throws Exception {
+    public void S1_이사회_자료_행이_없어도_요청이_정상_생성된다() throws Exception {
         ready();
         jdbc.update("DELETE FROM BOARD_MATERIAL WHERE BID_CASE_ID = ?", bid);
         flushCache();
-        assertEquals("BOARD_NOT_PASSED", ps(SALES).path("submit_block").asText());
-        MvcResult r = submit(SALES, "{}");
-        assertEquals(body(r), 409, status(r));
-        assertEquals("BOARD_NOT_PASSED", code(r));
-        assertEquals(0, count("SELECT COUNT(*) FROM APPROVAL_REQUEST WHERE REQ_TYPE = 'PREP_LEAD_CHECK'"));
+        assertTrue(ps(SALES).path("can_submit").asBoolean());
+        created(submit(SALES, "{}"));
+        assertEquals(1, count("SELECT COUNT(*) FROM APPROVAL_REQUEST WHERE REQ_TYPE = 'PREP_LEAD_CHECK'"));
     }
 
     @Test
-    public void S2_시연_건너뛰기도_부결이면_409이고_요청_행이_생기지_않는다() throws Exception {
+    public void S2_시연_건너뛰기도_부결이어도_자동_승인된다() throws Exception {
         ready();
         jdbc.update("UPDATE BOARD_MATERIAL SET RESULT_CD = 'REJECTED' WHERE BID_CASE_ID = ?", bid);
         flushCache();
         settings.setApprovalSkip(true);
         MvcResult r = submit(SALES, "{\"skip_approval\":true}");
-        assertEquals(body(r), 409, status(r));
-        assertEquals("BOARD_NOT_PASSED", code(r));
-        assertEquals(0, count("SELECT COUNT(*) FROM APPROVAL_REQUEST WHERE REQ_TYPE = 'PREP_LEAD_CHECK'"));
+        created(r);
+        assertEquals("SUBMITTED", json(r).path("status").asText());
+        assertEquals(1, count("SELECT COUNT(*) FROM APPROVAL_REQUEST WHERE REQ_TYPE = 'PREP_LEAD_CHECK'"));
     }
 
     @Test

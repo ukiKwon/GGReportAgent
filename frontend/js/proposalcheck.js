@@ -7,7 +7,6 @@
   const STATUS = { NONE: '요청 전', PENDING: '제출 결재 대기', SUBMITTED: '제출 완료', REOPEN_PENDING: '취소 대기' };
   const BLOCK = {
     NOT_ASSIGNEE: '이 입찰의 영업 담당자만 제출 결재를 요청할 수 있습니다.',
-    BOARD_NOT_PASSED: '이사회 가결 후에 제출 결재를 요청할 수 있습니다.',
     WATCH_CASE: '목표 기관으로 등록한 건만 제출 결재를 요청할 수 있습니다.',
     STATE: '현재 단계에서는 제출 결재를 요청할 수 없습니다.',
     SUBMIT_PENDING: '이미 제출 결재를 요청했습니다.',
@@ -34,8 +33,8 @@
   }
   function canSubmit(view, sales) {
     const sub = view.submission || {};
-    return sales && view.read_only === false && sub.can_submit === true && sub.status === 'NONE' &&
-      !sub.submit_block && !items(sub.missing).length;
+    // 12-11: 미충족 조건이 있어도 단추는 보인다 — 누르면 서버 409(SUBMIT_INCOMPLETE)의 빠진 과정을 붉은 상자로 알린다.
+    return sales && view.read_only === false && sub.can_submit === true && sub.status === 'NONE' && !sub.submit_block;
   }
 
   // 현재 입찰 건과 파일 이름에 해당하는 보호된 내려받기 주소만 사용한다.

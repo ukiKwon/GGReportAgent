@@ -1,6 +1,6 @@
 'use strict';
 // 제안서 작성 구간 6단계 → 4단계(사용자 12-07, 시안 docs/design/2026-12-07_제안서작성_4단계_시안.html 3판)
-//   1 담당자 및 마감일정 · 2 제안서 및 제출서류 작성 · 3 제안서 품의 · 4 제안 발표 — 단계 정의·완료 조건 판정·본문 구조·배선(정적).
+//   1 담당자 및 마감일정 · 2 제안서 및 서류 · 3 제안서 품의 · 4 제안 발표 — 단계 정의·완료 조건 판정·본문 구조·배선(정적).
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -32,7 +32,7 @@ function lines(id, v) { return pt.p4Checks(stepOf(id), v).map(function (c) { ret
 test('STEPS: 제안서 작성 구간은 4단계, 이름·id, 옛 6단계 id는 새 단계로 대응한다', function () {
   const ids = pt.phaseIdxs('prep').map(function (i) { return pt.STEPS[i].id; });
   assert.deepStrictEqual(ids, ['PREP_PLAN', 'PREP_WRITE', 'PREP_APPR', 'PT']);
-  assert.deepStrictEqual(pt.phaseIdxs('prep').map(function (i) { return pt.STEPS[i].label; }), ['담당자 및 마감일정', '제안서 및 제출서류 작성', '제안서 품의', '제안발표(PT)']);
+  assert.deepStrictEqual(pt.phaseIdxs('prep').map(function (i) { return pt.STEPS[i].label; }), ['담당자 및 마감일정', '제안서 및 서류', '제안서 품의', '제안발표(PT)']);
   assert.strictEqual(pt.LEGACY_STEP.PROPOSAL, 'PREP_WRITE');
   assert.strictEqual(pt.LEGACY_STEP.PRESENT_DOC, 'PREP_WRITE');
   assert.strictEqual(pt.LEGACY_STEP.SUBMIT_APPR, 'PREP_APPR');

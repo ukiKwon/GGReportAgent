@@ -130,7 +130,7 @@ public class ProposalCheckApiTest {
     public void salesDetailShowsTeamFilesAndSharedSubmissionBlock() throws Exception {
         setTeams(Teams.FINAL_STATUS);
         submission.put("can_submit", false);
-        submission.put("submit_block", PrepSubmitService.BOARD_NOT_PASSED);
+        submission.put("submit_block", "SUBMIT_PENDING");
         mvc.perform(as(sales, DETAIL))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.teams", hasSize(3)))
@@ -141,7 +141,7 @@ public class ProposalCheckApiTest {
                 .andExpect(jsonPath("$.teams[1].files[0].name").value("it.pdf"))
                 .andExpect(jsonPath("$.final_files[0].download_url",
                         endsWith("/download?name=%EC%B5%9C%EC%A2%85%20%2B%EB%B3%B8.pdf")))
-                .andExpect(jsonPath("$.submission.submit_block").value(PrepSubmitService.BOARD_NOT_PASSED))
+                .andExpect(jsonPath("$.submission.submit_block").value("SUBMIT_PENDING"))
                 .andExpect(jsonPath("$.submission.can_submit").value(false));
         verify(audit).record(eq(BID), eq("PROPOSAL_CHECK_VIEW"), eq("OK"), eq("WRITING"), isNull(), any(), any());
     }

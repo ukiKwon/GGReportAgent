@@ -74,11 +74,11 @@ test('submitBoxHtml: can_submit 거짓 → 한 줄 문구만(단추 없음)', fu
   assert.ok(h.indexOf('아직 제출하지 않았습니다.') > 0 && h.indexOf('<button') < 0);
 });
 
-test('submitBoxHtml: 이사회 가결 전 요청을 막고 사유를 표시한다', function () {
-  const h = box(ps({ can_submit: false, submit_block: 'BOARD_NOT_PASSED' }), 3);
-  assert.match(h, /이사회 가결 후에 제출 결재를 요청할 수 있습니다/);
-  assert.doesNotMatch(h, /data-act="sub-go"/);
-  assert.match(pt.submitErrText(409, 'BOARD_NOT_PASSED'), /이사회 가결/);
+test('submitBoxHtml: 가결 기록과 무관하게 단추가 보인다(12-11) — 이사회 막힘 문구는 없다', function () {
+  const h = box(ps({ can_submit: true, submit_block: null }), 3);
+  assert.match(h, /data-act="sub-go"/);
+  assert.doesNotMatch(h, /이사회 가결 후에/);
+  assert.doesNotMatch(pt.submitErrText(409, 'BOARD_NOT_PASSED'), /이사회 가결/);
 });
 
 test('submitBoxHtml: 영업팀장 확인 대기 — 한 줄 + (can_cancel 일 때만) [요청 취소]', function () {

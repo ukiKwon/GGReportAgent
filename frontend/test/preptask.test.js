@@ -94,7 +94,7 @@ test('PHASES·STEPS: 구간 3개, 17단계(담당자 지정 + 현업 단계 — 
   assert.deepStrictEqual(pt.phaseIdxs('agree').map(function (i) { return pt.STEPS[i].label; }), ['결과발표', '우선협상', '협약서', '협약체결품의', '사후 관리', '협약식']);
   assert.strictEqual(pt.STEPS[pt.STEPS.length - 1].label, '협약식', '엑셀 칸 순서 그대로 협약식이 마지막');
   assert.strictEqual(pt.phaseIdxs('prep').length, 4);
-  assert.deepStrictEqual(pt.phaseIdxs('prep').map(function (i) { return pt.STEPS[i].label; }), ['담당자 및 마감일정', '제안서 및 제출서류 작성', '제안서 품의', '제안발표(PT)']);
+  assert.deepStrictEqual(pt.phaseIdxs('prep').map(function (i) { return pt.STEPS[i].label; }), ['담당자 및 마감일정', '제안서 및 서류', '제안서 품의', '제안발표(PT)']);
   assert.deepStrictEqual(pt.phaseIdxs('prep').map(function (i) { return pt.STEPS[i].id; }), ['PREP_PLAN', 'PREP_WRITE', 'PREP_APPR', 'PT']);
 });
 
@@ -307,7 +307,7 @@ test('liveText: 기관, 구간 n단계 이름, 상태', function () {
   assert.strictEqual(pt.liveText(view('IN_PROGRESS'), row(), MARKS, idxOf('FIN_COMMITTEE')), '청주시, 제안 사전준비 5단계 금리승인, 진행');
   // 안 A: 두 번째 이후 주제는 그 주제 안 순번으로 낭독한다
   assert.ok(pt.liveText(view('IN_PROGRESS'), row(), MARKS, idxOf('AGREE_LEGAL')).indexOf('협약 및 사후 관리 3단계 협약서') > 0);
-  assert.ok(pt.liveText(view('IN_PROGRESS'), row(), MARKS, idxOf('PREP_WRITE')).indexOf('제안서 작성 2단계 제안서 및 제출서류 작성') > 0);
+  assert.ok(pt.liveText(view('IN_PROGRESS'), row(), MARKS, idxOf('PREP_WRITE')).indexOf('제안서 작성 2단계 제안서 및 서류') > 0);
 });
 
 test('안 A 단계 번호: stepNo·phaseSize·stepRef, 위치 줄, 세 주제의 첫 단계가 모두 1이어도 목록·구간 탭이 구분된다', function () {
@@ -427,7 +427,7 @@ test('bodyHtml 과제 단계: 그 단계에 걸린 과제만, 체크 단추는 p
   assert.ok(pre.indexOf(prep.T.tasksLater) >= 0 && !/pp-task/.test(pre));
 });
 
-test('bodyHtml 제안서 및 제출서류 작성(PREP_WRITE): 제안서 확정본 표 + 제출서류 목록, 손 체크 절·옛 T4 준비 과제 카드는 없다(12-07)', function () {
+test('bodyHtml 제안서 및 서류(PREP_WRITE): 제안서 확정본 표 + 제출서류 목록, 손 체크 절·옛 T4 준비 과제 카드는 없다(12-07)', function () {
   const h = pt.bodyHtml(model(view('IN_PROGRESS'), idxOf('PREP_WRITE')));
   assert.ok(!/data-act="mark"/.test(h) && h.indexOf('>완료 체크</h4>') < 0, '완료 체크 손 칸·절 없음');
   assert.ok(!/data-task="T4"/.test(h) && !/pp-tasks/.test(h) && h.indexOf('RFP 붙임서류') < 0, '옛 카드 없음');

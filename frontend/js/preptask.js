@@ -54,7 +54,7 @@
       sub('BOARD_SECRETARIAT', '이사회 사무국'), sub('BOARD_AUDIT', '일상감사'), sub('BOARD_MONITOR', '일상감시'), sub('BOARD_COMPLIANCE', '준법추진부'),
     ] }),
     step('', '담당자 및 마감일정', 'plan', 'prep', { id: 'PREP_PLAN' }),
-    step('', '제안서 및 제출서류 작성', 'write', 'prep', { id: 'PREP_WRITE', tasks: ['T4'], cells: [cell('PROPOSAL', '제안서'), cell('PRESENT_DOC', '발표자료'), cell('SUBMIT_DOCS', '제출서류')] }),
+    step('', '제안서 및 서류', 'write', 'prep', { id: 'PREP_WRITE', tasks: ['T4'], cells: [cell('PROPOSAL', '제안서'), cell('PRESENT_DOC', '발표자료'), cell('SUBMIT_DOCS', '제출서류')] }),
     step('', '제안서 품의', 'appr', 'prep', { id: 'PREP_APPR', cells: [cell('SUBMIT_MONITOR', '감시', 'SUBMIT_APPR'), cell('SUBMIT_PROPERTY', '재산상이익', 'SUBMIT_APPR'), cell('PROPOSAL_SUBMIT', '제안서 제출')] }),
     step('', '제안발표(PT)', 'manual', 'prep', { id: 'PT', cells: [cell('PT', 'PT')] }),
     step('RESULT', '결과발표', 'manual', 'agree'),
@@ -397,7 +397,7 @@
 
   // ════════════════════════════════════════════════════════════════
   // 제안서 작성 구간 4단계(사용자 12-07, 시안 docs/design/2026-12-07_제안서작성_4단계_시안.html 3판, design-reviewer 2026-12-07_1114_ab87f688·1053_a7745ab7)
-  //   1 담당자 및 마감일정(PREP_PLAN) · 2 제안서 및 제출서류 작성(PREP_WRITE) · 3 제안서 품의(PREP_APPR) · 4 제안 발표(PT)
+  //   1 담당자 및 마감일정(PREP_PLAN) · 2 제안서 및 서류(PREP_WRITE) · 3 제안서 품의(PREP_APPR) · 4 제안 발표(PT)
   //   단계마다 본문 맨 위(제목 바로 아래)에는 완료 조건 체크 목록만 둔다(위원회와 같은 .ts-chk.ts-cond). 손으로 고르는 완료/비대상 단추·표 칸 목록(.ts-subs)·[제안서 작성하기]는 그리지 않는다.
   //   끝남 판정에 쓰는 사실은 prep.js paintCase가 view.prep4에 적어 둔다(pt.prep4Facts). 읽을 수 없으면 -1·null·'unknown'으로 두고 완료로 세지 않는다('확인할 수 없음').
   // ════════════════════════════════════════════════════════════════
@@ -2946,15 +2946,12 @@
       reopenReqId: str(ps.reopen_pending_req_id), canCancelReopen: ps.can_cancel_reopen === true };
     if (st === 'PENDING') return { state: 'pending', reqId: str(ps.pending_req_id), canCancel: ps.can_cancel === true && !!str(ps.pending_req_id) };
     if (st !== 'NONE') return { state: 'hidden' };
-    if (ps.submit_block === 'BOARD_NOT_PASSED') return { state: 'board' };
     if (ps.can_submit !== true) return { state: 'view' };
     const n = f && typeof f.apprN === 'number' ? f.apprN : -1;
     return { state: n >= pt.PREP4.apprMin && n > 0 ? 'on' : 'off' };
   };
-  const submitBoardRequired = '이사회 가결 후에 제출 결재를 요청할 수 있습니다.';
   pt.submitErrText = function (status, code) {
     const K = T.p4;
-    if (status === 409 && code === 'BOARD_NOT_PASSED') return submitBoardRequired;
     if (status === 400) return K.subErr400;
     if (status === 403) return K.subErrPerm;
     if (status === 409) return code === 'SUBMIT_INCOMPLETE' ? K.subFailGeneric : K.subErrGone;
@@ -2994,7 +2991,6 @@
       return wrap('<p class="ts-sub-pend" id="ts-sub-state" tabindex="-1">' + pt.CK_OPEN_SVG + '<span>' + esc(K.subPend) + '</span></p>' +
         (s.canCancel ? '<div class="ts-acts"><button type="button" data-act="sub-cancel" data-req="' + esc(s.reqId) + '"' + (m && m.withdrawing ? ' aria-disabled="true"' : '') + '>' + esc(K.subCancel) + '</button></div>' : ''));
     }
-    if (s.state === 'board') return wrap('<p class="ts-note">' + esc(submitBoardRequired) + '</p>');
     if (s.state === 'view') return wrap('<p class="ts-note">' + esc(K.subNot) + '</p>');
     const busy = sb.busy === true, err = pt.submitErrHtml(sb);
     return wrap('<div class="ts-acts"><button type="button" class="pa-pri ts-sub-go" data-act="sub-go"' + (busy || s.state === 'off' ? ' aria-disabled="true"' : '') +

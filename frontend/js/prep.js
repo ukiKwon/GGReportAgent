@@ -1428,7 +1428,7 @@
           model.cmRes = filesOf(cf.res, { title: '', hint: prep.T.fileHint });
         }
       }
-      if (curStep.id === 'PREP_WRITE' && !paVeil) model.submitDocs = stepSubmitDocs();   // 제출서류 목록(GET …/prep/submit-docs) — 제안서 및 제출서류 작성 단계(옛 SUBMIT_DOCS)를 처음 열 때 한 번 받는다
+      if (curStep.id === 'PREP_WRITE' && !paVeil) model.submitDocs = stepSubmitDocs();   // 제출서류 목록(GET …/prep/submit-docs) — 제안서 및 서류 단계(옛 SUBMIT_DOCS)를 처음 열 때 한 번 받는다
       if (curStep.id === 'PREP_APPR') model.apprFiles = filesOf(pt.PREP4.apprKind, { title: '', hint: prep.T.fileHint });   // 제안서 품의 자료(PROP_APPR) 목록·올리기
       box.innerHTML = pt.caseHtml(model);
       S.draftDomKey = S.selected + '|' + curStep.id;

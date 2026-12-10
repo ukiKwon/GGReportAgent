@@ -15,10 +15,10 @@ function view(sub, over) {
     teams: [], final_files: [], submission: Object.assign({ status: 'NONE', can_submit: true }, sub || {}) }, over || {});
 }
 
-test('F1 canSubmit: 모든 조건이 맞을 때만 true', function () {
+test('F1 canSubmit: 영업·요청 전·열람 전용 아님이면 미충족이 있어도 true(12-11, 단추는 보인다)', function () {
   assert.strictEqual(pc.canSubmit(view(), true), true);
-  assert.ok(!pc.canSubmit(view({ submit_block: 'BOARD_NOT_PASSED' }), true));
-  assert.ok(!pc.canSubmit(view({ missing: [{ code: 'X', label: '미충족' }] }), true));
+  assert.strictEqual(pc.canSubmit(view({ missing: [{ code: 'X', label: '미충족' }] }), true), true);
+  assert.ok(!pc.canSubmit(view({ submit_block: 'WATCH_CASE' }), true));
   assert.ok(!pc.canSubmit(view({ status: 'PENDING' }), true));
   assert.ok(!pc.canSubmit(view({}, { read_only: true }), true));
   assert.ok(!pc.canSubmit(view(), false));

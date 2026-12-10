@@ -210,7 +210,7 @@ public class ProposalCheckService {
     private Map<String, Object> submission(SysUser me, BidPrep head) {
         Map<String, Object> view = new LinkedHashMap<>(submits.viewOf(me, head));
         boolean canSubmit = Boolean.TRUE.equals(view.get("can_submit"));
-        if (canSubmit || PrepSubmitService.BOARD_NOT_PASSED.equals(view.get("submit_block"))) {
+        if (canSubmit) {
             List<Map<String, Object>> missing = submits.missing(head.getBidCaseId(), head.getStateCd());
             if (!missing.isEmpty()) {
                 view.put("missing", missing);
