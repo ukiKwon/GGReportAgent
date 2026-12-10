@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kbstar.kgi.ggreport.web.mapper.PrepConsultMapper">
+  <select id="selectCurrent" resultType="PrepConsult" flushCache="true">
+    SELECT BID_CASE_ID, REV_NO, CONSULT_TARGET_CD, DEPT_MEMO, ACTOR_EMP_NO, ACTOR_NAME,
+           EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT
+      FROM BID_PREP_CONSULT
+     WHERE BID_CASE_ID = #{bidCaseId}
+       AND REV_NO = (SELECT MAX(REV_NO) FROM BID_PREP_CONSULT WHERE BID_CASE_ID = #{bidCaseId})
+  </select>
+  <insert id="insertConsult">
+    INSERT INTO BID_PREP_CONSULT
+      (BID_CASE_ID, REV_NO, CONSULT_TARGET_CD, DEPT_MEMO, ACTOR_EMP_NO, ACTOR_NAME,
+       EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT)
+    VALUES (#{bidCaseId}, #{revNo}, #{consultTargetCd,jdbcType=VARCHAR}, #{deptMemo,jdbcType=VARCHAR},
+            #{actorEmpNo}, #{actorName}, #{empVerified}, #{screenId}, #{buttonId}, #{uiValid}, #{savedAt})
+  </insert>
+</mapper>

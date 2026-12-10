@@ -15,6 +15,7 @@
   .jump { display:flex; gap:8px; margin:0 0 20px; }
   .jump a { color:var(--blue); background:var(--paper); border:1px solid var(--line); border-radius:4px; padding:7px 14px; text-decoration:none; font-weight:700; }
   section.variant { margin:0 0 30px; background:var(--paper); border:1px solid #727e8a; border-radius:6px; overflow:hidden; }
+  section.variant.selected { border:3px solid var(--blue); }
   .variant-head { background:#27384d; color:#fff; padding:12px 18px; display:flex; justify-content:space-between; gap:12px; align-items:baseline; }
   .variant-head h2 { margin:0; font-size:19px; }.variant-head span { font-size:13px; color:#dce7f7; }
   .case { padding:18px; }.path { color:var(--muted); font-size:13px; margin-bottom:14px; }
@@ -50,8 +51,8 @@
 <body>
 <main class="wrap">
   <h1>제안 사전준비 · 협의대상 시안 A/B/C</h1>
-  <p class="intro">기존 화면의 개최일자 구획을 기준으로 비교합니다. 세 안 모두 별도 금리 승인 단계는 없애고, 가격결정위원회 단계 이름을 금리 승인으로 바꿉니다. 협의대상은 한 가지만 고릅니다. 협의대상의 필수 여부는 확인 중이며, 주무부서 메모는 선택입니다.</p>
-  <nav class="jump" aria-label="시안 이동"><a href="#a">A · 한 줄 선택</a><a href="#b">B · 입력 표</a><a href="#c">C · 선택 카드</a></nav>
+  <p class="intro"><strong>B안 확정.</strong> 기존 화면의 개최일자 구획을 기준으로 비교합니다. 세 안 모두 별도 금리 승인 단계는 없애고, 가격결정위원회 단계 이름을 금리 승인으로 바꿉니다. 협의대상은 한 가지만 고릅니다. 협의대상의 필수 여부는 확인 중이며, 주무부서 메모는 선택입니다.</p>
+  <nav class="jump" aria-label="시안 이동"><a href="#a">A · 한 줄 선택</a><a href="#b">B · 입력 표 ✓ 확정</a><a href="#c">C · 선택 카드</a></nav>
 
   <section class="variant" id="a" data-variant="a">
     <div class="variant-head"><h2>A · 한 줄 선택</h2><span>기존 대상·비대상 선택 방식과 가장 가까움</span></div>
@@ -69,8 +70,8 @@
     </div>
   </section>
 
-  <section class="variant" id="b" data-variant="b">
-    <div class="variant-head"><h2>B · 입력 표</h2><span>날짜·협의대상·메모를 같은 구조에 배치</span></div>
+  <section class="variant selected" id="b" data-variant="b">
+    <div class="variant-head"><h2>B · 입력 표 ✓ 확정</h2><span>날짜·협의대상·메모를 같은 구조에 배치</span></div>
     <div class="case">
       <div class="path">영업추진준비 › 대시보드 › 기관상세 › 1. 제안 사전준비</div>
       <div class="flow"><span>4 수익성분석</span><span class="here">5 금리 승인</span><span class="removed">별도 금리 승인</span><span>6 출연금심의위원회</span><span>7 이사회</span></div>

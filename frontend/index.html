@@ -1918,6 +1918,15 @@
   .ts-acc-b button.is-unsaved[aria-disabled="true"] { opacity:.55; cursor:progress; }   /* 저장 중: 아직 저장 전이라 모양은 유지 */
   .ts-form .st { font-size:14px; color:var(--muted); }
   .ts-form .st.is-dirty { color:color-mix(in srgb, var(--red) 72%, var(--fg)); font-weight:700; }
+  .ts-consult { margin-top:12px; border:1px solid var(--line); border-radius:var(--r); background:var(--panel); overflow:hidden; }
+  .ts-consult-row { display:grid; grid-template-columns:136px minmax(0,1fr); align-items:start; gap:12px; padding:10px 12px; border-bottom:1px solid var(--line); }
+  .ts-consult-row[hidden] { display:none; }
+  .ts-consult-row > label { padding-top:5px; color:var(--muted); font-size:14px; }
+  .ts-consult-row select, .ts-consult-row textarea { width:100%; max-width:520px; font:inherit; color:var(--fg); background:var(--bg); border:1px solid var(--line-strong); border-radius:var(--r); padding:6px 9px; }
+  .ts-consult-row textarea { resize:vertical; min-height:72px; }
+  .ts-consult-actions { display:flex; align-items:center; gap:10px; padding:9px 12px; }
+  .ts-consult-status { margin-top:10px; }
+  .ts-consult-view { margin-top:10px; }
   /* 접힌 구획 머리의 '변경사항 있음'(위원회, 사용자 12-06 — 구획은 하나만 펼치고 접혀도 값은 남긴다). 글자 + 굵기 + 붉은색, 색만으로 알리지 않는다 */
   .ts-acc-dirty { font-weight:700; color:color-mix(in srgb, var(--red) 72%, var(--fg)); }
   /* 담당자 메모는 표·[저장] 줄 아래(사용자 12-06 오후) — 위 점선으로 편집 영역과 가른다 */

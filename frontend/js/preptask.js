@@ -48,8 +48,7 @@
     step('NOTICE_CHECK', '입찰공고확인', 'notice', 'bid'),
     step('INST_ANALYSIS', '기관 정보 분석', 'auto', 'bid', { tasks: ['T1', 'T2'] }),
     step('PROFIT', '수익성분석', 'auto', 'bid', { tasks: ['T3'] }),
-    step('FIN_COMMITTEE', '가격결정위원회', 'manual', 'bid'),
-    step('RATE_PRE', '금리 승인', 'auto', 'bid'),   // NEXT 145 — 칸은 서버가 계산(직접 체크 없음). 본문은 위원회와 같은 4구획(사용자 12-06, stageKind가 위원회 경로에 태운다)
+    step('FIN_COMMITTEE', '금리승인', 'manual', 'bid'),
     step('BIZ_COMMITTEE', '출연금심의위원회', 'manual', 'bid'),
     step('BOARD', '이사회 개최 준비 및 결과', 'board', 'bid', { id: 'BOARD_DOC', markLabel: '이사회', tasks: ['T5', 'T6'], subs: [sub('BOARD_SECRETARIAT', '사무국'), sub('BOARD_AUDIT', '감사·감시'), sub('BOARD_COMPLIANCE', '준법')] }),
     step('', '담당자 및 마감일정', 'plan', 'prep', { id: 'PREP_PLAN' }),
@@ -1154,6 +1153,23 @@
     if (!items.length) return '<div class="ts-empty"><p>' + esc(H.empty[k]) + '</p>' + addBtn + '</div>' + addErr;
     return '<div class="ts-rsets">' + items.map(itemHtml).join('') + '</div>' + (ro ? '' : '<div class="ts-acts">' + addBtn + '</div>' + addErr);
   };
+  // 개최일자와 별도로 저장하는 협의대상. 이전 RATE_PRE 기록은 서버에 남기고 새 단계에서는 FIN_COMMITTEE만 쓴다.
+  pt.consultHtml = function (consult, ro) {
+    const c = consult || {}, d = c.data || {}, target = str(d.consult_target_cd), memo = str(d.dept_memo);
+    const names = { DEPT: '주무부서', PRICE_COMMITTEE: '가격결정위원회', SUB_ALCO: 'Sub-alco' };
+    if (c.state === 'loading' || !c.state) return '<p class="ts-note" id="ts-consult-state">협의대상을 불러오는 중입니다.</p>';
+    if (c.state === 'err') return '<div class="ts-consult-status" id="ts-consult-state" role="alert">협의대상을 불러오지 못했습니다. <button type="button" data-act="consult-retry">다시 불러오기</button></div>';
+    if (ro || d.can_edit !== true) return '<dl class="ts-facts ts-consult-view"><div><dt>협의대상</dt><dd>' + esc(names[target] || '미선택') + '</dd></div>' + (target === 'DEPT' && memo ? '<div><dt>주무부서 메모</dt><dd>' + esc(memo) + '</dd></div>' : '') + '</dl>';
+    const busy = c.busy === true, error = str(c.err);
+    return '<div class="ts-consult" aria-label="협의대상 입력"><div class="ts-consult-row"><label for="ts-consult-target">협의대상</label>' +
+      '<select id="ts-consult-target"' + (busy ? ' disabled' : '') + '><option value="">선택해 주세요</option>' +
+      Object.keys(names).map(function (code) { return '<option value="' + code + '"' + (target === code ? ' selected' : '') + '>' + esc(names[code]) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="ts-consult-row" id="ts-consult-memo"' + (target === 'DEPT' ? '' : ' hidden') + '><label for="ts-consult-note">주무부서 메모 <span class="ts-note">선택</span></label>' +
+      '<textarea id="ts-consult-note" rows="3"' + (busy ? ' disabled' : '') + ' placeholder="담당 부서나 협의 내용을 적어 주세요">' + esc(memo) + '</textarea></div>' +
+      '<div class="ts-consult-actions"><button type="button" data-act="consult-save"' + (busy ? ' aria-disabled="true"' : '') + '>저장</button>' +
+      (busy ? '<span class="ts-saving">저장 중…</span>' : '') + '<span id="ts-consult-state" class="ts-note" aria-live="polite"></span></div>' +
+      (error ? '<p class="ap-err" role="alert">' + esc(error) + '</p>' : '') + '</div>';
+  };
   // 5·6·7단계 본문(J1~J13). m = bodyHtml과 같은 모델 + { stUi, cmDoc, cmRes }. gate = markGate 결과. 쪽 넘김은 bodyHtml이 붙인다.
   pt.stageBodyHtml = function (m, s, kind, gate) {
     const v = m.view || {}, key = s.cd, st = pt.stageOf(v, s), ui = m.stUi || {};
@@ -1206,7 +1222,7 @@
       const dLbl = rate ? G.rt.date.label : G.date.label;
       const fact = '<dl class="ts-facts"><div><dt>' + esc(locked ? G.date.heldLabel : dLbl) + '</dt><dd><span class="m">' + esc(mt.tbd ? G.date.tbd : str(mt.date) || '—') + '</span></dd></div></dl>';
       if (locked) return fact + note(G.date.locked);
-      if (ro) return fact;
+      if (ro) return fact + (key === 'FIN_COMMITTEE' ? pt.consultHtml(m.consult, true) : '');
       const eDate = err && err.op === 'date' && err.text;
       const cal = isB ? '' : '<button type="button" id="ts-st-cal" data-act="stage-cal" aria-label="' + esc(rate ? G.rt.date.ariaCal : G.date.ariaCal(meet)) + '"' + (mt.tbd ? ' disabled' : '') + '>' + ICO_CAL + esc(G.date.cal) + '</button>';
       // 위원회(사용자 12-06)·이사회(12-07): 상시 안내·다음 구획 안내(.ts-next)를 빼고 한 줄 입력만. [저장] 옆 상태 글자 자리를 두고 prep.syncDateDirty가 저장값과 다를 때 채운다(is-unsaved).
@@ -1216,7 +1232,8 @@
         (rate ? '' : '<label class="chk"><input type="checkbox" id="ts-st-tbd" data-act="stage-tbd"' + (mt.tbd ? ' checked' : '') + '>' + esc(G.date.tbd) + '</label>') +
         '<button type="button" data-act="stage-date" aria-label="' + esc(rate ? G.rt.date.ariaSave : G.date.ariaSave(meet)) + '" aria-describedby="ts-st-date-st"' + aria('date') + '>' + esc(G.date.save) + '</button>' + saving('date') +
         '<span class="st" id="ts-st-date-st" aria-live="polite"></span></div>' +
-        (eDate ? '<p class="ap-err" id="ts-st-err" role="alert">' + esc(err.text) + '</p>' : '');
+        (eDate ? '<p class="ap-err" id="ts-st-err" role="alert">' + esc(err.text) + '</p>' : '') +
+        (key === 'FIN_COMMITTEE' ? pt.consultHtml(m.consult, ro) : '');
     })();
     const dDone = sec.date === true;
     const dSum = isB ? (dDone ? (mt.tbd ? G.date.tbd : mt.date ? str(mt.date) + (sec.result === true ? ' 개최' : ' 예정') : G.date.tbd) : G.pending)
