@@ -3,7 +3,7 @@
 ## 2026-12-10 17:45 마무리
 
 - 내부 반입 준비: `docs/2026-12-10_내부반입_목록.md`, `docs/2026-12-10_기동준비_DB정의서.pdf`. DB 대응(Oracle 11g)은 `handoff/NEXT.md` 158.
-- **미커밋 작업이 남아 있다**(NEXT 157 협의대상: `PrepConsult*`, 096 SQL, `frontend/index.html`·`prep.js`·`preptask.js`, 화면규칙, 시안, `src/test/resources/application.properties`). 다음 작업 전에 `git status`로 확인한다.
+- 협의대상(NEXT 157) 초안은 WIP `861ddf6a`에 커밋·푸시됐다(18:00 갱신). 완성·배포 금지 — 서버 시험 미통과·화면 배선 전·096 미적용. 이어갈 자료: `handoff/sessions/2026-12-10_codex_다른PC_인수인계.md`.
 - 사용자 답 대기: 협의대상 필수 여부, 금리승인 명칭 변경 범위(`handoff/questions.json`).
 - 기록: `handoff/2026-12-10_summary.md`의 `## Session 17:45`.
 

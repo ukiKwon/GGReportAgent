@@ -845,9 +845,9 @@
 - 자세히: `docs/design/2026-12-09_공고전_제안사전준비_시안ABC.html`, `docs/시험안내/2026-12-09_기관추가_사전준비A.html`, `handoff/2026-12-09_summary.md`의 `## Session 18:10`.
 
 ### 157. 제안 사전준비 금리승인 단계 통합·개최일자 협의대상 (사용자 12-10) [담당: planner → design-reviewer → backend-dev-write → frontend-dev-write → qa]
-- 현재: RATE_PRE 별도 단계 제거, FIN_COMMITTEE 표시명 '금리승인', 1 개최일자에 협의대상(주무부서·가격결정위원회·Sub-alco) 단일 선택과 주무부서 선택 메모 요건. 과거 RATE_PRE 기록은 보존. 사용자 B안(입력 표) 선택: `docs/design/2026-12-10_제안사전준비_협의대상_시안ABC.html`. 서버·프런트 적용 진행 중. 12-10 17:45 기준 **미커밋·시험 안 함·MySQL 096 적용 여부 미확인**(다른 도구 세션 작성): `PrepConsult*`, `PrepConsultMapper.xml`, 096 SQL, `PrepConsultApiTest`, `src/test/resources/application.properties`, `frontend/index.html`·`js/prep.js`·`js/preptask.js`.
-- 다음: 협의대상 필수 여부·명칭 변경 범위 답을 받아 화면규칙에 반영. 서버 096 MySQL·Oracle 독립 협의 기록과 권한·개정 검증, RATE_PRE 새 흐름/진행률 제외 후 B안 화면 적용·시험·8080 확인. 실제 MySQL 적용은 `tools/db/apply-mysql.mjs` 경로를 따른다.
-- 자세히: `handoff/2026-12-10_summary.md` Session 13:05, `docs/화면규칙/제안 준비 현황 - 기관 상세.md`, `handoff/questions.json`.
+- 현재: RATE_PRE 별도 단계 제거, FIN_COMMITTEE 표시명 '금리승인', 1 개최일자에 협의대상(주무부서·가격결정위원회·Sub-alco) 단일 선택과 주무부서 선택 메모 요건. 과거 RATE_PRE 기록은 보존. 사용자 B안(입력 표) 선택: `docs/design/2026-12-10_제안사전준비_협의대상_시안ABC.html`. 초안은 WIP 커밋 `861ddf6a`(브랜치 `kgi-report-web-dev`, 원격 반영)이며 **완성·배포 금지**: `PrepConsultApiTest` 3건 미통과(Oracle 096 `IDX_BPC_ACTOR` 이름 충돌), 프런트는 API 배선 전, MySQL 096 미적용.
+- 다음: 096 인덱스 충돌 수정·시험 → RATE_PRE 새 흐름/진행률 제외 → B안 화면 배선·시험·8080 확인(권한·개정 검증 포함). 협의대상 필수 여부·명칭 변경 범위 답은 화면규칙에 반영. MySQL 적용은 `tools/db/apply-mysql.mjs` 경로.
+- 자세히: `handoff/sessions/2026-12-10_codex_다른PC_인수인계.md`, `handoff/2026-12-10_summary.md` Session 13:05·18:00, `docs/화면규칙/제안 준비 현황 - 기관 상세.md`, `handoff/questions.json`.
 
 ### 158. kgi-ggreport-web 내부 반입 후 DB 대응 — Oracle 11g (사용자 12-10: 반입 먼저, DB는 할 일로) [담당: planner → backend-dev]
 - 현재: 파일 반입만 먼저 한다(Eclipse + WebLogic 12.2.1.4). DDL(002 등 IDENTITY)과 Mapper 2곳(`AccessLogMapper`·`PermChangeLogMapper`의 oracle 분기)이 12c 문법이라 11g에서 실패한다. 식별자 30자 등 다른 제약, 사내 DB 표준(uploader는 테이블·컬럼명 재정의 — 25번) 적용 여부는 미점검.
