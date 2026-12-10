@@ -1659,7 +1659,10 @@
       if (x.o.skipped) return null;
       env.flash(rec.name + (x.was ? ' — 내 관심 기관에서 뺐습니다.' : ' — 내 관심 기관에 담았습니다.'), false);
       return gbRefresh().then(function () { if (env.alive()) { env.repaint(); gbFocus(env, 'watch'); } });
-    }, function () { gb.busy = false; });
+    }, function () {
+      gb.busy = false;
+      if (env.alive()) env.flash('관심 기관을 바꾸지 못했습니다. 잠시 뒤 다시 누르세요.', true);
+    });
   }
   // [목표 기관 +] — tchange.js 일괄 요청 창을 한 기관(ADD)으로 연다. 구분은 비워 '확인 필요'(사용자 12-04), 연도는 올해. 결재 방식이면 사유를 받고 팀장(팀장은 부장) 결재, 바로 반영 방식(영업부장)이면 사유 없이 반영.
   function gbOpenAdd(opener, env) {
