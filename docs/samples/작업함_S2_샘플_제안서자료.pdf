@@ -1,9 +1,33 @@
-작업함(S2) 샘플 제안서 자료
-============================
-
-이 파일은 로컬 MySQL 작업함의 업로드·파일 목록·권한 확인을 위한 가상 검증 자료입니다.
-실제 제안서, 실제 기관 제출자료, 개인정보를 포함하지 않습니다.
-
-대상 기관: 사립학교교직원연금공단
-검증 화면: 작업함 → 내 작업물 → 파일 업로드
-검증 사용자: 전산팀장
+%PDF-1.4
+%����
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+5 0 obj
+<< /Length 58 >>
+stream
+BT /F1 14 Tf 50 750 Td (S2 SAMPLE - TEST DATA ONLY) Tj ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000247 00000 n 
+0000000317 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+424
+%%EOF

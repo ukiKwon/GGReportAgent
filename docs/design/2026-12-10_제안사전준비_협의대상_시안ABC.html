@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>제안 사전준비 · 협의대상 시안 A/B/C</title>
+<style>
+  :root { --bg:#d9dee5; --paper:#fff; --soft:#f6f7f9; --line:#a2abb5; --ink:#20262c; --muted:#56616c; --blue:#0b50d0; --pale:#eaf1ff; --green:#166b43; }
+  * { box-sizing:border-box; }
+  body { margin:0; color:var(--ink); background:var(--bg); font:15px/1.5 "KB Text","Malgun Gothic",sans-serif; }
+  button,input,select,textarea { font:inherit; }
+  button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+  .wrap { max-width:1180px; margin:auto; padding:28px 24px 60px; }
+  h1 { margin:0; font-size:23px; } .intro { margin:7px 0 20px; color:var(--muted); }
+  .jump { display:flex; gap:8px; margin:0 0 20px; }
+  .jump a { color:var(--blue); background:var(--paper); border:1px solid var(--line); border-radius:4px; padding:7px 14px; text-decoration:none; font-weight:700; }
+  section.variant { margin:0 0 30px; background:var(--paper); border:1px solid #727e8a; border-radius:6px; overflow:hidden; }
+  section.variant.selected { border:3px solid var(--blue); }
+  .variant-head { background:#27384d; color:#fff; padding:12px 18px; display:flex; justify-content:space-between; gap:12px; align-items:baseline; }
+  .variant-head h2 { margin:0; font-size:19px; }.variant-head span { font-size:13px; color:#dce7f7; }
+  .case { padding:18px; }.path { color:var(--muted); font-size:13px; margin-bottom:14px; }
+  .flow { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 18px; }
+  .flow span { border:1px solid var(--line); background:var(--soft); border-radius:4px; padding:6px 10px; font-size:13px; }
+  .flow .here { border-color:var(--blue); color:var(--blue); background:var(--pale); font-weight:700; }
+  .flow .removed { color:#717982; text-decoration:line-through; }
+  .stage-title { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+  .stage-title h3 { margin:0; font-size:19px; }.status { border:1px solid #82a690; color:var(--green); background:#edf8f0; border-radius:4px; padding:4px 10px; font-size:13px; }
+  .pane { border:1px solid var(--line); border-radius:5px; overflow:hidden; }
+  .pane-title { background:var(--soft); border-bottom:1px solid var(--line); padding:10px 14px; font-weight:700; }
+  .pane-body { padding:18px; }.row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin:0 0 18px; }
+  .row label { font-weight:700; min-width:100px; }.date { border:1px solid var(--line); border-radius:3px; padding:8px 10px; min-width:180px; }
+  .muted { color:var(--muted); font-size:13px; }.field-label { display:block; font-weight:700; margin-bottom:8px; }
+  .memo { display:none; margin-top:16px; }.memo.on { display:block; }.memo label { display:block; font-weight:700; margin-bottom:7px; }
+  .memo textarea { display:block; width:100%; min-height:74px; border:1px solid var(--line); border-radius:3px; padding:9px; resize:vertical; }
+  .actions { display:flex; justify-content:flex-end; margin-top:18px; }.save { border:1px solid #164eb0; border-radius:3px; color:#fff; background:var(--blue); padding:8px 20px; }
+  .a-choice { display:inline-flex; gap:0; border:1px solid #8997aa; border-radius:4px; overflow:hidden; }
+  .a-choice label { cursor:pointer; font-weight:400; min-width:auto; border-right:1px solid #8997aa; padding:8px 17px; background:#fff; }
+  .a-choice label:last-child { border-right:0; }.a-choice input { accent-color:var(--blue); margin-right:6px; }
+  .b-row { display:grid; grid-template-columns:220px minmax(230px,1fr); align-items:start; gap:16px; padding:12px 0; border-bottom:1px solid #e1e5e9; }
+  .b-row:last-child { border-bottom:0; }.b-row select { width:min(100%,390px); border:1px solid var(--line); border-radius:3px; background:#fff; padding:8px 10px; }
+  .b-row .memo { margin:0; }.b-row .memo textarea { min-height:46px; }
+  .b-row.memo.on { display:grid; }
+  .c-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }.c-grid label { min-width:0; cursor:pointer; border:1px solid var(--line); border-radius:5px; background:#fff; padding:13px 12px; }
+  .c-grid label:has(input:checked) { border-color:var(--blue); background:var(--pale); box-shadow:inset 0 0 0 1px var(--blue); }
+  .c-grid input { accent-color:var(--blue); margin-right:7px; }.c-grid small { display:block; color:var(--muted); margin:5px 0 0 21px; }
+  .c-grid label:has(input:checked) small { color:#324b73; }
+  .note { margin:12px 0 0; color:var(--muted); font-size:13px; }
+  @media(max-width:760px) { .b-row,.c-grid { display:block; }.c-grid label { display:block; margin-bottom:7px; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>제안 사전준비 · 협의대상 시안 A/B/C</h1>
+  <p class="intro"><strong>B안 확정.</strong> 기존 화면의 개최일자 구획을 기준으로 비교합니다. 세 안 모두 별도 금리 승인 단계는 없애고, 가격결정위원회 단계 이름을 금리 승인으로 바꿉니다. 협의대상은 한 가지만 고릅니다. 협의대상의 필수 여부는 확인 중이며, 주무부서 메모는 선택입니다.</p>
+  <nav class="jump" aria-label="시안 이동"><a href="#a">A · 한 줄 선택</a><a href="#b">B · 입력 표 ✓ 확정</a><a href="#c">C · 선택 카드</a></nav>
+
+  <section class="variant" id="a" data-variant="a">
+    <div class="variant-head"><h2>A · 한 줄 선택</h2><span>기존 대상·비대상 선택 방식과 가장 가까움</span></div>
+    <div class="case">
+      <div class="path">영업추진준비 › 대시보드 › 기관상세 › 1. 제안 사전준비</div>
+      <div class="flow"><span>4 수익성분석</span><span class="here">5 금리 승인</span><span class="removed">별도 금리 승인</span><span>6 출연금심의위원회</span><span>7 이사회</span></div>
+      <div class="stage-title"><h3>5 금리 승인</h3><span class="status">대상</span></div>
+      <div class="pane"><div class="pane-title">1 금리 승인 개최일자</div><div class="pane-body">
+        <div class="row"><label for="a-date">개최일자</label><input class="date" type="date" id="a-date" value="2026-12-22"><span class="muted">미정 □</span></div>
+        <span class="field-label">협의대상</span>
+        <div class="a-choice" role="group" aria-label="협의대상"><label><input type="radio" name="a-target" value="dept">주무부서</label><label><input type="radio" name="a-target" value="committee">가격결정위원회</label><label><input type="radio" name="a-target" value="sub">Sub-alco</label></div><p class="muted">협의대상 필수 여부 확인 중</p>
+        <div class="memo" id="a-memo"><label for="a-note">주무부서 메모 <span class="muted">선택</span></label><textarea id="a-note" placeholder="담당 부서나 협의 내용을 적어 주세요"></textarea></div>
+        <div class="actions"><button class="save" type="button">저장</button></div>
+      </div></div>
+    </div>
+  </section>
+
+  <section class="variant selected" id="b" data-variant="b">
+    <div class="variant-head"><h2>B · 입력 표 ✓ 확정</h2><span>날짜·협의대상·메모를 같은 구조에 배치</span></div>
+    <div class="case">
+      <div class="path">영업추진준비 › 대시보드 › 기관상세 › 1. 제안 사전준비</div>
+      <div class="flow"><span>4 수익성분석</span><span class="here">5 금리 승인</span><span class="removed">별도 금리 승인</span><span>6 출연금심의위원회</span><span>7 이사회</span></div>
+      <div class="stage-title"><h3>5 금리 승인</h3><span class="status">대상</span></div>
+      <div class="pane"><div class="pane-title">1 금리 승인 개최일자</div><div class="pane-body">
+        <div class="b-row"><label for="b-date">개최일자</label><input class="date" type="date" id="b-date" value="2026-12-22"></div>
+        <div class="b-row"><label for="b-target">협의대상 <span class="muted">필수 여부 확인 중</span></label><select id="b-target"><option value="">선택해 주세요</option><option value="dept">주무부서</option><option value="committee">가격결정위원회</option><option value="sub">Sub-alco</option></select></div>
+        <div class="b-row memo" id="b-memo"><label for="b-note">주무부서 메모 <span class="muted">선택</span></label><textarea id="b-note" placeholder="담당 부서나 협의 내용을 적어 주세요"></textarea></div>
+        <div class="actions"><button class="save" type="button">저장</button></div>
+      </div></div>
+    </div>
+  </section>
+
+  <section class="variant" id="c" data-variant="c">
+    <div class="variant-head"><h2>C · 선택 카드</h2><span>선택 내용을 읽기 쉽게 넓게 표시</span></div>
+    <div class="case">
+      <div class="path">영업추진준비 › 대시보드 › 기관상세 › 1. 제안 사전준비</div>
+      <div class="flow"><span>4 수익성분석</span><span class="here">5 금리 승인</span><span class="removed">별도 금리 승인</span><span>6 출연금심의위원회</span><span>7 이사회</span></div>
+      <div class="stage-title"><h3>5 금리 승인</h3><span class="status">대상</span></div>
+      <div class="pane"><div class="pane-title">1 금리 승인 개최일자</div><div class="pane-body">
+        <div class="row"><label for="c-date">개최일자</label><input class="date" type="date" id="c-date" value="2026-12-22"></div>
+        <span class="field-label">협의대상</span>
+        <div class="c-grid"><label><input type="radio" name="c-target" value="dept"><strong>주무부서</strong><small>담당자 메모를 적을 수 있음</small></label><label><input type="radio" name="c-target" value="committee"><strong>가격결정위원회</strong><small>위원회 협의</small></label><label><input type="radio" name="c-target" value="sub"><strong>Sub-alco</strong><small>Sub-alco 협의</small></label></div><p class="muted">협의대상 필수 여부 확인 중</p>
+        <div class="memo" id="c-memo"><label for="c-note">주무부서 메모 <span class="muted">선택</span></label><textarea id="c-note" placeholder="담당 부서나 협의 내용을 적어 주세요"></textarea></div>
+        <div class="actions"><button class="save" type="button">저장</button></div>
+      </div></div>
+    </div>
+  </section>
+  <p class="note">시안은 화면 모양 선택용입니다. 위의 저장 버튼은 실제 데이터를 바꾸지 않습니다. 각 안에서 주무부서를 선택하면 메모 칸이 열립니다.</p>
+</main>
+<script>
+  document.querySelectorAll('[data-variant]').forEach(function (section) {
+    var key = section.dataset.variant;
+    var memo = section.querySelector('#' + key + '-memo');
+    var select = section.querySelector('#' + key + '-target');
+    function update() {
+      var choice = select ? select.value : (section.querySelector('input[name="' + key + '-target"]:checked') || {}).value;
+      memo.classList.toggle('on', choice === 'dept');
+    }
+    section.addEventListener('change', update);
+    update();
+  });
+</script>
+</body>
+</html>

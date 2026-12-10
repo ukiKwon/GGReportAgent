@@ -2,4 +2,4 @@
 # 두 세션이 같은 파일 끝에 동시에 덧붙여도 충돌 대신 양쪽 줄을 모두 살린다.
 handoff/*_summary.md merge=union
 
-/docs/samples/workflow-qa-s2.pdf binary
+docs/samples/*.pdf binary
