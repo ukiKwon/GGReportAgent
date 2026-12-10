@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>은행별 보유 현황 시안 C · 이어받기 띠 (2026-12-11)</title>
+<style>
+:root{--bg:#d9dee5;--panel:#fff;--panel2:#f6f7f9;--line:#9aa3ad;--line-strong:#4f5963;--fg:#1e2124;--muted:#464c53;--red:#bd2c0f;--accent-color:#0b50d0;--bk-kb:#FFBC00;--bk-kb-edge:#545045;--bk-sh:#0046FF;--bk-sh-edge:#00236E;--mono:"KB Text",Consolas,"Malgun Gothic",monospace;--font-text:"KB Text","Malgun Gothic","Segoe UI",sans-serif;--font-display:"KB Display","KB Text","Malgun Gothic","Segoe UI",sans-serif;--r-lg:6px;--r:4px;--r-sm:2px;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 15px/1.55 var(--font-text);font-variant-numeric:tabular-nums;word-break:keep-all}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent-color);outline-offset:2px}
+.v{font-family:var(--mono)}
+.wrap{max-width:1280px;margin:0 auto;padding:20px 20px 48px;display:grid;gap:20px}
+h1{margin:0;font:700 20px/1.35 var(--font-display);letter-spacing:-.01em}
+h2,h3{margin:0;font:700 16px/1.4 var(--font-display);letter-spacing:-.01em}
+p{margin:0}
+.intro{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);padding:16px 20px 18px;display:grid;gap:10px}
+.intro dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:6px 16px}
+.intro dt{font-weight:700;white-space:nowrap}
+.intro dd{margin:0;max-width:86ch}
+.intro .note{font-size:14px;color:var(--muted);max-width:104ch}
+.intro ul{margin:0;padding-left:20px;font-size:14px;color:var(--muted);display:grid;gap:4px;max-width:104ch}
+.scr{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);overflow:clip}
+.scr-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 14px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.asof{font-size:14px;color:var(--muted)}
+.sw{display:inline-block;width:12px;height:12px;flex:none;border:1px solid;border-radius:var(--r-sm)}
+.sw-k{background:var(--bk-kb);border-color:var(--bk-kb-edge);color:var(--fg)}
+.sw-s{background:var(--bk-sh);border-color:var(--bk-sh-edge);color:#fff}
+.sw-x{background:var(--panel);border-color:var(--line-strong);color:var(--fg)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle}
+thead th{background:#eef1f5;font-weight:700;white-space:nowrap;border-bottom:1px solid var(--line-strong)}
+tbody th[scope="row"]{text-align:left;font-weight:400}
+tbody tr:last-child > *{border-bottom:0}
+.tw{border:1px solid var(--line-strong);border-radius:var(--r-lg);overflow:auto}
+.sub{font-size:13px;color:var(--muted)}
+.own{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.lgd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:14px;color:var(--muted)}
+.lgd span{display:inline-flex;align-items:center;gap:6px}
+.up{font-size:13px;font-weight:700;line-height:18px;padding:0 5px;background:var(--panel);border:1px solid var(--red);border-radius:var(--r);color:var(--red);white-space:nowrap}
+.c-pad{padding:14px 16px 16px;display:grid;gap:14px}
+.c-led{border:1px solid var(--line-strong);border-radius:var(--r-lg);overflow:clip}
+.c-row{display:grid;grid-template-columns:210px minmax(0,1fr) 76px 132px 70px;align-items:center;gap:0 10px;padding:5px 12px;border-bottom:1px solid var(--line);font-size:14px}
+.c-row:last-child{border-bottom:0}
+.c-hd{background:#eef1f5;font-weight:700;border-bottom-color:var(--line-strong);text-align:center;position:sticky;top:0;z-index:1}
+.c-sec{padding:8px 12px;background:var(--panel2);border-bottom:1px solid var(--line-strong);border-top:1px solid var(--line-strong);font:700 15px/1.4 var(--font-text)}
+.c-sec:first-of-type{border-top:0}
+.c-grp{background:var(--panel2)}
+.c-trk{position:relative;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));align-items:center;min-height:30px}
+.c-trk::after{content:"";position:absolute;left:75%;top:-6px;bottom:-6px;border-left:2px solid var(--fg)}
+.c-yr{text-align:center;font:400 14px var(--mono)}
+.c-yr.f{color:var(--muted)}
+.c-bar{height:24px;margin:0 1px;padding:0 6px;border:1px solid;border-radius:var(--r-sm);font:700 14px/22px var(--font-text);white-space:nowrap;overflow:hidden}
+.c-fut{height:24px;margin:0 1px 0 4px;padding:0 6px;border:1px dashed var(--line-strong);border-radius:var(--r-sm);background:var(--panel2);font:400 13px/22px var(--mono);text-align:right;white-space:nowrap;overflow:hidden}
+.c-tick{position:absolute;bottom:-3px;height:6px;border-left:2px solid var(--fg)}
+.c-nm{display:flex;align-items:center;gap:6px;min-width:0}
+.c-nm b{font-weight:700}
+.c-child .c-nm{padding-left:22px}
+.c-x{display:inline-flex;align-items:center;gap:6px;padding:0;border:0;background:none;cursor:pointer;font-weight:700;text-align:left}
+.c-x svg{transition:transform .2s}
+.c-x[aria-expanded="true"] svg{transform:rotate(90deg)}
+.c-c{text-align:center}
+.c-names{text-align:left}
+@media (prefers-reduced-motion:reduce){.c-x svg{transition:none}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<section class="intro">
+<h1>은행별 보유 현황 시안 C · 이어받기 띠(기관별 9년 막대)</h1>
+<dl>
+  <dt>이 안이 답하는 질문</dt><dd>누가 누구에게서 가져왔고, 그 뒤 몇 년째 쥐고 있으며, 약정은 언제 끝나는가.</dd>
+  <dt>좋은 점</dt><dd>은행이 바뀐 자리가 막대의 이음매로 보여 이어받은 순서가 그대로 읽힙니다. 이미 정한 기관 상세의 회차 막대와 같은 모양이라 눌러 들어가도 그림이 이어집니다. 위쪽 표에서 9년 동안 은행별로 가져온 곳·내준 곳을 한 번에 봅니다.</dd>
+  <dt>약한 점</dt><dd>226곳이 9년 내내 같은 은행이라 아래쪽은 같은 막대가 되풀이됩니다(시도 묶음으로 접어 둠). 화면이 길고, 약정이 먼저 끝나는 곳을 한눈에 추리기는 B안보다 어렵습니다. 막대는 해 단위이고, 회차 경계는 현 약정이 시작된 해만 눈금으로 표시했습니다.</dd>
+  <dt>해 볼 것</dt><dd>'은행이 바뀐 적 있는 곳'에서 이음매를 보고, 아래 '9년 내내 같은 은행'에서 시도 묶음(예: 부산 15곳)을 눌러 펼쳐 보세요.</dd>
+</dl>
+<p class="note">지도가 아닌 방법으로 '공략 판'(B)과 이 안(C)을 골랐습니다. 버린 후보와 이유:</p>
+<ul>
+  <li>은행 사이 이동 흐름 그림: 9년 동안 1금고가 바뀐 일이 19번(17곳)뿐이라 띠가 실처럼 가늘어집니다. 같은 내용을 이 안 위쪽 '가져온 곳·내준 곳' 표로 담았습니다.</li>
+  <li>만료 시점 × 연속 햇수 점 그림(산점도): 값이 몇 가지뿐이라 점이 겹칩니다. 칸으로 나눈 것이 B안입니다.</li>
+  <li>은행별 면적 그림: 몫은 보이지만 언제 끝나는지, 얼마나 이어 왔는지가 빠집니다.</li>
+  <li>은행 × 시도 숫자 표: 지도(A안)와 같은 내용을 덜 직관적으로 보여 줍니다.</li>
+</ul>
+<p class="note">집계 방법: 행정안전부 「지방자치단체 금고지정 현황」 2018~2026년(각 1월 1일 기준) 파일에서 기관마다 일반회계를 맡은 은행을 1금고로 보고 해마다 이었습니다(243곳). 같은 약정 기간인데 연도 파일끼리 은행이 다르면 뒤 해 파일을 따랐습니다(2019년 서울). 2금고는 2026년 파일에서 특별회계·기금을 1금고와 다른 은행이 맡은 113곳입니다. '연속 n년'은 1월 1일 기준으로 같은 은행이 이어진 햇수이고, 2018년 이전은 자료가 없어 '9년 이상'으로 적습니다. 은행 색은 출처를 확인한 국민·신한만 칠했습니다. 2026.12.31에 끝나는 79곳의 다음 약정 결과는 이 자료에 없습니다.</p>
+</section>
+<section class="scr" id="appC"></section>
+</main>
+<script>
+var BK={n:['농협','농협은행'],s:['신한','신한은행'],w:['우리','우리은행'],k:['국민','국민은행'],b:['부산','부산은행'],i:['iM','iM뱅크(옛 대구은행)'],h:['하나','하나은행'],g:['광주','광주은행'],y:['경남','경남은행'],c:['기업','기업은행'],j:['전북','전북은행'],z:['제주','제주은행']};
+/* 기관 표기: 이름 + 1금고 은행 + 현 약정 시작 해(2자리) + 만료 해(2자리) + (있으면) 2금고 은행 */
+var RAW=[
+['서울','본청s2326 종로구w2326 중구w2326 용산구w2326 성동구s2326 광진구k2326 동대문구k2326 중랑구w2326 성북구w2326 강북구s2326 도봉구k2326 노원구k2326 은평구s2326 서대문구w2326 마포구w2326 양천구w2326 강서구w2326 구로구s2326 금천구w2326 영등포구w2326 동작구k2326 관악구w2326 서초구s2326 강남구s2326 송파구w2326 강동구w2326'],
+['부산','본청b2528k 중구b2528n 서구b2528n 동구b2326k 영도구b2629n 부산진구b2528n 동래구b2427n 남구b2528n 북구b2528n 해운대구b2528n 사하구b2629n 금정구b2427n 강서구n2529b 연제구b2427k 수영구b2528n 사상구b2528k 기장군n2326'],
+['대구','본청i2427n 중구i2528 동구i2528 서구i2528 남구i2326 북구i2528 수성구i2528 달서구i2629 달성군n2629i 군위군n2427'],
+['인천','본청s2326n 중구s2326 동구s2326 미추홀구s2326 연수구s2326 남동구s2326 부평구s2326 계양구s2326 서구h2326 강화군n2528 옹진군n2528'],
+['광주','본청g2528n 동구g2427 서구g2326 남구g2629k 북구g2629k 광산구n2326g'],
+['대전','본청h2629n 동구h2629 중구h2629 서구h2629 유성구h2629 대덕구h2629'],
+['울산','본청y2427n 중구n2628 남구n2527 동구n2628 북구n2628 울주군n2628'],
+['세종','본청n2326h'],
+['경기','본청n2529h 수원시c2326 고양시n2629 성남시n2528 용인시n2629 부천시n2629c 안산시n2528 남양주시n2528 안양시n2427 화성시n2528 평택시n2629 의정부시n2326 시흥시n2528 파주시n2629 김포시n2629 광명시n2326w 광주시n2528 군포시n2528 이천시n2326 양주시n2326 오산시n2326 구리시n2629k 안성시n2528 포천시n2427 의왕시n2326 하남시n2326k 여주시n2528 양평군n2326 동두천시n2528 과천시n2528 가평군n2326 연천군n2427'],
+['강원','본청n2629s 춘천시n2326s 원주시n2528s 강릉시n2427s 동해시n2528 태백시n2427 속초시n2326 삼척시n2326 홍천군n2427 횡성군n2427 영월군n2629 평창군n2528 정선군n2528 철원군n2528 화천군n2629 양구군n2427 인제군n2326 고성군n2326 양양군n2326'],
+['충북','본청n2629s 청주시n2326k 충주시n2427s 제천시n2629s 보은군n2629 옥천군n2629 영동군n2326 증평군n2528 진천군n2629 괴산군n2528 음성군n2528 단양군n2629'],
+['충남','본청n2427h 천안시n2528h 공주시n2427 보령시n2326h 아산시n2427h 서산시n2528 논산시n2629h 계룡시n2528 당진시n2427 금산군n2629 부여군n2326 서천군n2326 청양군n2326 홍성군n2326 예산군n2528 태안군n2427'],
+['전북','본청n2629j 전주시j2628n 군산시n2628j 익산시n2629j 정읍시n2426j 남원시n2528j 김제시n2628j 완주군n2629j 진안군n2426j 무주군n2628j 장수군n2628 임실군n2528 순창군n2426j 고창군n2628j 부안군n2326j'],
+['전남','본청n2426g 목포시g2628n 여수시n2629g 순천시n2426g 나주시n2528g 광양시n2628g 담양군n2326g 곡성군n2629 구례군n2427 고흥군n2427g 보성군n2629g 화순군n2528g 장흥군n2629g 강진군n2527g 해남군n2629g 영암군n2528g 무안군n2629g 함평군n2628g 영광군n2629g 장성군n2629g 완도군n2528 진도군n2629 신안군n2527g'],
+['경북','본청n2326i 포항시i2426n 경주시n2527i 김천시n2528i 안동시n2628s 구미시i2628n 영주시n2628i 영천시n2426i 상주시n2527i 문경시n2426i 경산시i2426n 의성군n2528k 청송군n2326 영양군n2528 영덕군n2629 청도군n2326i 고령군n2528i 성주군n2427i 칠곡군n2629i 예천군n2629 봉화군n2427 울진군n2628k 울릉군n2528'],
+['경남','본청n2628y 창원시y2527n 진주시n2426y 통영시n2527y 사천시n2427y 김해시n2628y 밀양시n2527y 거제시n2628y 양산시n2527y 의령군n2629y 함안군n2629y 창녕군n2427y 고성군n2427y 남해군n2527y 하동군n2527y 산청군n2527y 함양군n2628y 거창군n2527y 합천군n2528y'],
+['제주','본청n2528z']];
+/* 2018~2026년 1월 1일의 1금고 은행(9글자). 여기에 없는 기관은 9년 내내 같은 은행 */
+var HIST={'서울 본청':'wssssssss','서울 성동구':'wssssssss','서울 강북구':'wssssssss','서울 서초구':'wssssssss','서울 강남구':'wssssssss','서울 광진구':'wkkkkkkkk','서울 노원구':'wkkkkkkkk','서울 용산구':'ssssswwww','서울 동대문구':'wwwwwkkkk','서울 도봉구':'wwwwwkkkk','서울 동작구':'wwwwwkkkk','서울 은평구':'wwwwwssss','서울 구로구':'wwwwwssss','인천 서구':'shhhhhhhh','광주 남구':'gkkkggggg','광주 광산구':'nngggnnnn','전남 목포시':'ccggggggg'};
+var XD={'부산 강서구':'2029.05.31','경기 본청':'2029.03.31','경기 부천시':'2029.01.01'};
+var L=[],EV=[];
+RAW.forEach(function(r){r[1].split(' ').forEach(function(t){
+var s2='',c=t.charAt(t.length-1);
+if(c>='a'&&c<='z'){s2=c;t=t.slice(0,-1);}
+var n=t.length,b=t.charAt(n-5),nm=t.slice(0,n-5),key=r[0]+' '+nm,h=HIST[key]||new Array(10).join(b),run=1,y,e=2000+(+t.slice(n-2));
+while(run<9&&h.charAt(8-run)===b)run++;
+L.push({sido:r[0],nm:nm,key:key,b:b,s2:s2,st:2000+(+t.slice(n-4,n-2)),e:e,end:XD[key]||e+'.12.31',h:h,run:run});
+for(y=1;y<9;y++)if(h.charAt(y)!==h.charAt(y-1))EV.push({key:key,year:2018+y,from:h.charAt(y-1),to:h.charAt(y)});
+});});
+function cls(b){return b==='k'||b==='s'?b:'x';}
+function sw(b){return '<i class="sw sw-'+cls(b)+'" aria-hidden="true"></i>';}
+function own(b){return '<span class="own">'+sw(b)+BK[b][0]+'</span>';}
+function runs(h){var o=[],i;for(i=0;i<9;i++){if(o.length&&o[o.length-1][0]===h.charAt(i))o[o.length-1][1]++;else o.push([h.charAt(i),1,2018+i]);}return o;}
+function runTxt(d){return d.run===9?'9년 이상':d.run+'년';}
+function cnt(f){return L.filter(f).length;}
+
+(function(){
+var root=document.getElementById('appC');
+var open={};
+var CAR='<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4 2.5 7.5 6 4 9.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
+var EMPTY='<div></div><div></div><div></div><div></div>';
+function track(d){
+var col=1,h='';
+runs(d.h).forEach(function(x,ix,a){var last=ix===a.length-1;
+  h+='<div class="c-bar sw-'+cls(x[0])+'" style="grid-column:'+col+' / span '+x[1]+'">'+BK[x[0]][0]+(last?' '+runTxt(d):x[1]>1?' '+x[1]+'년':'')+'</div>';col+=x[1];});
+if(d.e>2026)h+='<div class="c-fut" style="grid-column:10 / span '+(d.e-2026)+'">~'+d.e+'</div>';
+if(d.st>2018&&d.st>2027-d.run)h+='<i class="c-tick" style="left:'+((d.st-2018)/12*100)+'%" title="현 약정 시작 '+d.st+'"></i>';
+return '<div class="c-trk">'+h+'</div>';
+}
+function row(d,child){
+return '<div class="c-row'+(child?' c-child':'')+'"><div class="c-nm"><b>'+d.sido+' '+d.nm+'</b></div>'+track(d)+'<div class="c-c v">'+runTxt(d)+'</div><div class="c-c v">'+(d.e===2026?'<span class="up"><span aria-hidden="true">▲</span> '+d.end+'</span>':d.end)+'</div><div class="c-c">'+(d.s2?own(d.s2):'<span class="sub">같음</span>')+'</div></div>';
+}
+function bundle(k,l){
+var b=l[0].b,h='<div class="c-bar sw-'+cls(b)+'" style="grid-column:1 / span 9">'+BK[b][1]+' · 9년 내내 (2018년 이전부터)</div>',y,n;
+for(y=2027;y<=2029;y++){n=l.filter(function(d){return d.e>=y;}).length;if(n)h+='<div class="c-fut" style="grid-column:'+(y-2017)+'">'+n+'곳</div>';}
+var ex=[2026,2027,2028,2029].map(function(y){var n=l.filter(function(d){return d.e===y;}).length;return n?"'"+(y-2000)+' '+n+'곳':'';}).filter(Boolean).join(' · ');
+var n2=l.filter(function(d){return d.s2;}).length;
+var out='<div class="c-row"><div class="c-nm"><button type="button" class="c-x" data-b="'+k+'" aria-expanded="'+(!!open[k])+'">'+CAR+sw(b)+'<span>'+l[0].sido+' <span class="v">'+l.length+'</span>곳</span></button></div><div class="c-trk">'+h+'</div><div class="c-c v">9년 이상</div><div class="c-c sub">'+ex+'</div><div class="c-c sub">'+(n2?n2+'곳 따로':'같음')+'</div></div>';
+if(open[k])out+=l.slice().sort(function(a,b){return a.e-b.e;}).map(function(d){return row(d,true);}).join('');
+return out;
+}
+function sum(){
+var ks=Object.keys(BK).filter(function(k){return EV.some(function(e){return e.from===k||e.to===k;});}).sort(function(a,b){return EV.filter(function(e){return e.to===b;}).length-EV.filter(function(e){return e.to===a;}).length;});
+function names(f){return EV.filter(f).sort(function(a,b){return a.year-b.year;}).map(function(e){return e.key.replace('서울 ','').replace('본청','서울 본청')+'('+e.year+')';}).join(', ')||'없음';}
+return '<div class="tw"><table><thead><tr><th scope="col">은행</th><th scope="col">2018년 1금고</th><th scope="col">2026년 1금고</th><th scope="col">가져온 곳</th><th scope="col">내준 곳</th></tr></thead><tbody>'+ks.map(function(k){
+  return '<tr><th scope="row">'+own(k)+'</th><td class="v">'+cnt(function(d){return d.h.charAt(0)===k;})+'</td><td class="v"><b>'+cnt(function(d){return d.b===k;})+'</b></td><td class="c-names">'+names(function(e){return e.to===k;})+'</td><td class="c-names">'+names(function(e){return e.from===k;})+'</td></tr>';}).join('')+'</tbody></table></div>';
+}
+function render(){
+var ch=L.filter(function(d){return d.run<9;}),same=L.filter(function(d){return d.run===9;});
+var ord=Object.keys(BK).sort(function(a,b){return cnt(function(d){return d.b===b;})-cnt(function(d){return d.b===a;});});
+var chN={};ch.forEach(function(d){chN[d.b]=(chN[d.b]||0)+1;});
+ch.sort(function(a,b){return chN[b.b]-chN[a.b]||ord.indexOf(a.b)-ord.indexOf(b.b)||a.run-b.run;});
+var grp={},keys=[];
+same.forEach(function(d){var k=d.b+'|'+d.sido;if(!grp[k]){grp[k]=[];keys.push(k);}grp[k].push(d);});
+keys.sort(function(a,b){return ord.indexOf(a.charAt(0))-ord.indexOf(b.charAt(0))||grp[b].length-grp[a].length;});
+var yrs='';for(var y=2018;y<=2029;y++)yrs+='<span class="c-yr'+(y>2026?' f':'')+'">'+y+'</span>';
+var chHtml='',prev='';
+ch.forEach(function(d){if(d.b!==prev){prev=d.b;chHtml+='<div class="c-row c-grp"><div class="c-nm">'+sw(d.b)+'<b>지금 '+BK[d.b][1]+' <span class="v">'+chN[d.b]+'</span>곳</b></div>'+EMPTY+'</div>';}chHtml+=row(d,true);});
+var sameHtml='';prev='';
+keys.forEach(function(k){var b=k.charAt(0);if(b!==prev){prev=b;sameHtml+='<div class="c-row c-grp"><div class="c-nm">'+sw(b)+'<b>'+BK[b][1]+' <span class="v">'+same.filter(function(d){return d.b===b;}).length+'</span>곳</b></div>'+EMPTY+'</div>';}sameHtml+=bundle(k,grp[k]);});
+root.innerHTML='<div class="scr-head"><h2>은행별 보유 현황</h2><p class="asof">자료 기준일 <span class="v">2026.01.01</span> · 1금고 <span class="v">243</span>곳의 2018~2026년</p></div>'+
+  '<div class="c-pad"><h3>9년 동안 1금고 은행이 바뀐 일 <span class="v">'+EV.length+'</span>번 · <span class="v">'+ch.length+'</span>곳</h3>'+sum()+
+  '<p class="sub">부산·iM·경남·전북은행은 9년 동안 1금고를 가져오거나 내준 일이 없습니다.</p>'+
+  '<div class="c-led"><div class="c-row c-hd"><span>기관</span><div class="c-trk" style="min-height:0">'+yrs+'</div><span>연속 보유</span><span>약정 만료일</span><span>2금고</span></div>'+
+  '<div class="c-sec">은행이 바뀐 적 있는 곳 <span class="v">'+ch.length+'</span></div>'+chHtml+
+  '<div class="c-sec">9년 내내 같은 은행 <span class="v">'+same.length+'</span> · 시도 묶음을 누르면 기관이 펼쳐집니다</div>'+sameHtml+'</div>'+
+  '<div class="lgd"><span><i class="sw sw-k"></i>국민은행</span><span><i class="sw sw-s"></i>신한은행</span><span><i class="sw sw-x"></i>그 밖의 은행(막대 안 이름으로 구분)</span><span><i class="sw" style="border-style:dashed;background:var(--panel2);width:22px"></i>남은 약정(묶음 줄은 그 해에도 약정이 남는 곳 수)</span><span><i style="display:inline-block;height:14px;border-left:2px solid var(--fg)"></i>지금(2026년 12월)</span><span><i style="display:inline-block;height:6px;border-left:2px solid var(--fg)"></i>막대 아래 짧은 눈금 = 현 약정이 시작된 해</span></div></div>';
+}
+root.addEventListener('click',function(ev){var t=ev.target.closest('[data-b]');if(!t)return;open[t.dataset.b]=!open[t.dataset.b];render();});
+render();
+})();
+</script>
+</body>
+</html>
