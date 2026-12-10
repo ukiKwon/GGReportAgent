@@ -28,7 +28,7 @@ test('sdModel.canCheck: can_check가 없는 옛 응답은 can_edit로 대체, �
 
 test('담당자 응답(can_edit·can_check false, import null, view_basis PROPOSAL_ASSIGNEE): 쓰기 단추·체크칸·원문 단추가 없고 표는 그대로', function () {
   const h = pt.submitDocsHtml(st(list(ASSIGNEE)), CTX);
-  ['data-act="sd-import"', 'data-act="sd-add"', 'type="checkbox"', 'data-act="sd-orig"', 'sd-row'].forEach(function (s) { assert.ok(h.indexOf(s) < 0, s + ' 없음'); });
+  ['data-act="sd-import"', 'data-act="sd-add"', 'data-act="sd-row-add"', 'type="checkbox"', 'data-act="sd-orig"', 'sd-row'].forEach(function (s) { assert.ok(h.indexOf(s) < 0, s + ' 없음'); });
   assert.ok(h.indexOf('사업자등록증') > 0 && h.indexOf('목록과 체크는 이 건의 담당 영업이 합니다.') > 0);
 });
 

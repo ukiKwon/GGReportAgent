@@ -2433,6 +2433,10 @@
   T.sd = {
     secList: '제출서류 목록', secMark: '완료 체크', noGroup: '묶음 없음',
     importGo: '공고문에서 가져오기', importAgain: '공고문에서 다시 가져오기', importing: '가져오는 중…', add: '서류 추가',
+    rowAdd: '행 추가', drCap: '직접 적는 서류 (저장 전)', drDel: '삭제', drDelHead: '줄 삭제', drSave: '저장', drSaving: '저장하는 중…',
+    drNameEmpty: function (j) { return (j + 1) + '번째 줄의 서류 이름을 적으세요.'; },
+    drStopped: function (done, left) { return '서류 ' + done + '개를 추가했습니다. 나머지 ' + left + '개는 저장하지 못해 표에 남겼습니다. '; },
+    drNone: '저장할 서류가 없습니다. 서류 이름을 적으세요.',
     loading: '제출서류 목록을 불러오는 중…',
     loadErr: '제출서류 목록을 불러오지 못했습니다. 서버에 연결되지 않았습니다. 잠시 뒤 이 단계를 다시 여세요.',
     noView: '이 건의 제출서류 목록을 볼 권한이 없습니다.',
@@ -2511,7 +2515,7 @@
           ? f + '에서 글자를 꺼낼 수 없습니다(스캔본이거나 글꼴이 그림으로 들어간 PDF). 같은 공고의 hwpx·docx 파일을 올리거나 [서류 추가]로 적으세요.'
           : SD_FAIL_VIEW;
         case 'NO_SECTION': return edit
-          ? f + '에서 \'제출서류\'나 \'구비서류\' 제목을 찾지 못했습니다. 공고문의 제출서류 부분을 보고 [서류 추가]로 적으세요. 여러 줄을 한 번에 붙여 넣을 수 있습니다.'
+          ? f + '에서 \'제출서류\'나 \'구비서류\' 제목을 찾지 못했습니다. 공고문의 제출서류 부분을 보고 [행 추가]나 [서류 추가]로 적으세요. 여러 줄을 한 번에 붙여 넣을 수 있습니다.'
           : SD_FAIL_VIEW;
         default: return edit   // READ_FAILED·모르는 코드 — 서버는 hwp를 읽지 않는다(hwpx·docx·pdf만)
           ? f + '을 읽지 못했습니다. 시간이 오래 걸려 끊긴 것일 수 있으니 잠시 뒤 [공고문에서 가져오기]를 다시 눌러 보세요. 그래도 되지 않으면(hwp 파일이거나 열 수 없는 파일) 같은 공고의 hwpx·pdf 파일을 올리거나 [서류 추가]로 적으세요.'
@@ -2692,6 +2696,28 @@
     return '<div class="sd-wrap"><table class="ad-table sd-tbl"' + (o.desc ? ' aria-describedby="' + o.desc + '"' : '') + '><caption class="sr-only">' + esc(o.caption) + '</caption>' +
       sdColsHtml() + sdTheadHtml() + '<tbody>' + (rows.length ? rows.map(function (it) { return sdRowHtml(it, o); }).join('') : te.rowHtml(5)) + '</tbody></table></div>';
   }
+  // [행 추가] 초안 표(담당만) — 출연금심의위원회 행 추가(sheetSecHtml)와 같은 .ts-rt 표·.ts-row 줄. rows = sd.draft [{nm,cnt,memo}], left = 더 넣을 수 있는 수(null이면 제한 없음),
+  // errRow = 이름이 빈 줄 번호(없으면 null), busy = 저장 중. 표는 줄이 있을 때만, [행 추가]는 늘 그린다.
+  pt.sdDraftHtml = function (rows0, left, errRow, busy) {
+    const K = T.sd, rows = Array.isArray(rows0) ? rows0 : [];
+    const full = left !== null && left !== undefined && rows.length >= left;
+    const hasErr = typeof errRow === 'number' && errRow >= 0 && errRow < rows.length;
+    const inp = function (j, f, ml, lbl) {
+      return '<td' + (f === 'memo' ? ' class="memo"' : '') + '><input type="text" id="sd-dr' + j + '-' + f + '" data-sd-draft="' + f + '" data-row="' + j + '" maxlength="' + ml + '" aria-label="' + esc((j + 1) + '번째 줄 ' + lbl) + '" value="' + esc(rows[j][f]) + '"' +
+        (hasErr && errRow === j && f === 'nm' ? ' aria-invalid="true" aria-describedby="sd-dr-err"' : '') + '></td>';
+    };
+    const body = rows.map(function (r, j) {
+      return '<tr>' + inp(j, 'nm', 200, K.cols[2]) + inp(j, 'cnt', 30, K.cols[3]) + inp(j, 'memo', 100, K.fMemo) +
+        '<td class="x"><button type="button" data-act="sd-row-del" data-row="' + j + '" aria-label="' + esc((j + 1) + '번째 줄 ' + K.drDel) + '">' + esc(K.drDel) + '</button></td></tr>';
+    }).join('');
+    const table = rows.length
+      ? '<table class="ts-rt sd-draft"><caption>' + esc(K.drCap) + '</caption><colgroup><col><col class="c-n"><col><col class="c-x"></colgroup><thead><tr><th scope="col">' + esc(K.cols[2]) + '</th><th scope="col">' + esc(K.cols[3]) + '</th><th scope="col">' + esc(K.fMemo) + '</th><th scope="col"><span class="sr-only">' + esc(K.drDelHead) + '</span></th></tr></thead><tbody>' + body + '</tbody></table>'
+      : '';
+    const err = hasErr ? '<p class="ts-rt-err" id="sd-dr-err" role="alert">' + esc(K.drNameEmpty(errRow)) + '</p>' : '';
+    const dis = busy ? ' aria-disabled="true"' : '';
+    return table + err + '<div class="ts-row"><button type="button" data-act="sd-row-add"' + (full || busy ? ' aria-disabled="true"' : '') + '>' + ICO_PLUS + esc(K.rowAdd) + '</button>' +
+      (rows.length ? '<button type="button" data-act="sd-row-save"' + dis + '>' + esc(busy ? K.drSaving : K.drSave) + '</button>' : '') + '</div>';
+  };
   function sdGlyphText(txt, done) { return done ? pb.glyphSvg('done') + bn(txt) : bn(txt); }
 
   // 단계 본문의 '제출서류 목록' 절 전체(.ts-sec.sd). sd = { state: 'loading'|'err'|'later'|'ok', status, d(list 응답), open{묶음번호:bool}, src{state,lines}, line, lineErr,
@@ -2709,6 +2735,7 @@
     const listed = mdl.items.length > 0;
     const left = mdl.lim.items_left == null ? null : Number(mdl.lim.items_left);
     const full = edit && ((left !== null && left <= 0) || (mdl.lim.rows_left != null && Number(mdl.lim.rows_left) <= 0));
+    const dleft = full ? 0 : left;   // 초안 줄이 더 넣을 수 있는 수를 넘지 않게 [행 추가]를 막는다
     const marked = str(x.marked);
     const open = !!edit && !x.noMark && (marked !== 'DONE' && marked !== 'NA');   // x.noMark: 새 4단계는 손 체크 칸이 없어 [완료 체크로 가기]도 없다(12-07)
     const m = mdl.req.m, n = mdl.req.n;
@@ -2774,7 +2801,7 @@
       else if (mdl.unused.length) msg = K.emptyUnused;
       else msg = edit ? K.emptyEdit : K.emptyView;
       h += '<div class="sd-wrap"><table class="ad-table sd-tbl"><caption class="sr-only">' + esc(K.capEmpty) + '</caption>' + sdColsHtml() + sdTheadHtml() +
-        '<tbody>' + te.rowHtml(5) + '</tbody></table></div>' + te.noteHtml(msg);
+        '<tbody>' + te.rowHtml(5) + '</tbody></table></div>' + te.noteHtml(msg) + (edit ? pt.sdDraftHtml(sd.draft, dleft, sd.draftErr, sd.draftBusy) : '');
     } else {
       const srcOk = sd.src && sd.src.state === 'ok' ? pt.sdOrigGroups(sd.src.lines, mdl.all) : null;
       const desc = edit ? 'sd-hint' : '';
@@ -2811,6 +2838,7 @@
         }
       });
     }
+    if (edit && listed) h += pt.sdDraftHtml(sd.draft, dleft, sd.draftErr, sd.draftBusy);   // [행 추가] 초안 표(담당만, 목록 아래)
     // ⑩ 묶음에 속하지 않는 참조 안내
     notes.forEach(function (k) {
       if (k && str(k.kind) === 'REF' && str(k.text).trim()) {

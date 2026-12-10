@@ -3702,6 +3702,71 @@
     if (info.rev > 0) st.rev = info.rev;   // 덮어쓰려면 다시 [저장] — 새 판 번호로
     if (info.after === 'reload') loadSd(sd);
   }
+  // [행 추가] 초안 표(담당만) — sd.draft = [{nm,cnt,memo}] 저장 전 편집(확인 창 없음, 위원회 onSheetRow와 같은 방식). 저장은 줄마다 기존 POST …/items를 순차로 보낸다(구분은 REQ 고정 — 서버가 구분을 필수로 받는다).
+  function onSdRow(t, add) {
+    const sd = sdNow();
+    if (!sd) return;
+    const list = sd.draft || (sd.draft = []);
+    if (sd.draftBusy) return;
+    sd.draftErr = null;
+    if (add) {
+      list.push({ nm: '', cnt: '', memo: '' });
+      S.refocus = '#sd-dr' + (list.length - 1) + '-nm';
+    } else {
+      const j = Number(t.getAttribute('data-row'));
+      if (!(j >= 0 && j < list.length)) return;
+      list.splice(j, 1);
+      S.refocus = list.length > j ? '[data-act="sd-row-del"][data-row="' + j + '"]' : '[data-act="sd-row-add"]';
+    }
+    paintCase();
+  }
+  function onSdDraftInput(t) {
+    const sd = sdNow(), j = Number(t.getAttribute('data-row')), f = str(t.getAttribute('data-sd-draft'));
+    const r = sd && sd.draft ? sd.draft[j] : null;
+    if (!r || !Object.prototype.hasOwnProperty.call(r, f)) return;
+    r[f] = t.value;
+    if (t.getAttribute('aria-invalid') === 'true') { t.removeAttribute('aria-invalid'); sd.draftErr = null; const pe = el('sd-dr-err'); if (pe) pe.remove(); }
+  }
+  function onSdRowsSave() {
+    const sd = sdNow(), K = sdK(), pt = root.preptask;
+    if (!sd || sd.draftBusy) return;
+    sd.draft = (sd.draft || []).filter(function (r) { return r.nm.trim() || r.cnt.trim() || r.memo.trim(); });   // 빈 줄은 버린다
+    sd.draftErr = null;
+    if (!sd.draft.length) { sdSay(sd, K.drNone, true); S.refocus = '[data-act="sd-row-add"]'; paintCase(); return; }
+    const bad = sd.draft.findIndex(function (r) { return !r.nm.trim(); });
+    if (bad >= 0) { sd.draftErr = bad; sdSay(sd, K.drNameEmpty(bad), true); S.refocus = '#sd-dr' + bad + '-nm'; paintCase(); return; }
+    sd.draftBusy = true; sdSay(sd, '');
+    let done = 0;
+    const finish = function (text, isErr, refocus) {
+      sd.draftBusy = false;
+      if (text) sdSay(sd, text, isErr);
+      if (done > 0) loadSd(sd, { refocus: refocus }); else { if (refocus) S.refocus = refocus; repaintKeep(); }
+    };
+    const step = function () {
+      if (S.sd !== sd) return;
+      if (!sd.draft.length) { finish(K.okAdd(done), false, '[data-act="sd-row-add"]'); return; }
+      const r = sd.draft[0];
+      const body = { lines: r.nm.trim(), kind_cd: 'REQ', copies_text: r.cnt.trim() || null, memo: r.memo.trim() || null };
+      req('POST', sdUrl(sd.bid, '/items'), body, ui('prep_detail', 'sd_add')).then(function () {
+        if (S.sd !== sd) return;
+        sd.draft.shift(); done++;
+        step();
+      }).catch(function (e) {
+        if (S.sd !== sd) return;
+        if (e && e.status === 401) { sd.draftBusy = false; paintGate({ text: T.login }); return; }
+        const info = pt.sdError('add', e && e.status, e && e.detail, { name: r.nm.trim() });
+        const text = (done > 0 ? K.drStopped(done, sd.draft.length) : '') + info.text;
+        const focus = '#sd-dr0-nm';   // 실패한 줄은 표 맨 위 줄로 남는다
+        if (info.after === 'closeReload') {
+          sd.draftBusy = false; sdSay(sd, text, true); sdFollow(sd, info, focus); return;
+        }
+        if (info.after === 'reload') { sd.draftBusy = false; sdSay(sd, text, true); loadSd(sd, { refocus: focus }); return; }
+        finish(text, true, focus);
+      });
+    };
+    repaintKeep();
+    step();
+  }
   function sdSave(ov) {
     const sd = sdNow(), st = S.sdDlg, pt = root.preptask, dl = root.dlg, K = sdK();
     if (!sd || !st || st.saving || (st.kind !== 'edit' && st.kind !== 'add')) return;
@@ -4022,6 +4087,9 @@
       case 'tip': onTipClick(t); return;
       case 'sd-import': if (t.getAttribute('aria-disabled') !== 'true' && sdNow()) sdImport(sdNow(), 'MANUAL', t.getAttribute('data-where') || ''); return;
       case 'sd-add': if (t.getAttribute('aria-disabled') !== 'true') sdOpenDlg('add', '', t); return;
+      case 'sd-row-add': if (t.getAttribute('aria-disabled') !== 'true') onSdRow(t, true); return;
+      case 'sd-row-del': onSdRow(t, false); return;
+      case 'sd-row-save': if (t.getAttribute('aria-disabled') !== 'true') onSdRowsSave(); return;
       case 'sd-orig': onSdOrig(t); return;
       case 'sd-gomark': onSdGoMark(); return;
       case 'board-result': onBoardResult(); return;
@@ -4058,6 +4126,7 @@
     const t = e.target;
     if (t && t.getAttribute && /^pa-/.test(t.getAttribute('data-act') || '')) { if (PA() && PA().onInput) PA().onInput(t.getAttribute('data-act'), t); return; }   // 담당자 추가 창 이름 검색(12-11)
     if (t && t.id === 'ts-reopen-reason' && S.reopen) { S.reopen.reason = t.value; S.reopen.err = ''; t.removeAttribute('aria-invalid'); return; }
+    if (t && t.getAttribute && t.getAttribute('data-sd-draft')) { onSdDraftInput(t); return; }   // 제출서류 [행 추가] 초안 칸(초안만 고친다)
     if (t && t.getAttribute && t.getAttribute('data-sh')) { onSheetInput(t); return; }   // 위원회 승인안 칸·메모(초안만 고친다)
     if (t && (t.id === 'pt-date' || t.id === 'pt-time' || t.id === 'pt-place')) { if (ptNow() && ptNow().err) { ptNow().err = ''; const pe = el('pt-err'); if (pe) pe.textContent = ''; } syncPtDirty(); return; }   // 4단계 발표 일시·장소: 고치기 시작하면 이전 오류 글을 지운다
     if (!t || !t.id) return;
