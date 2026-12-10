@@ -1,0 +1,12 @@
+{
+  "name": "QA 샘플 기관 ID 없음",
+  "type": "공공기관",
+  "bidKind": "주거래은행",
+  "region": "11",
+  "subRegion": "11010",
+  "contractEnd": "2026-12-09",
+  "confirmed": true,
+  "receiveTo": "2026-12-22",
+  "updatedAt": "2026-12-10",
+  "sources": ["화면 검증용 가상 공고"]
+}
