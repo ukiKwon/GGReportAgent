@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>은행별 선정 현황 개편 시안 (2026-12-11)</title>
+<style>
+:root{--bg:#d9dee5;--panel:#ffffff;--panel2:#f6f7f9;--line:#9aa3ad;--line-strong:#4f5963;--fg:#1e2124;--muted:#464c53;
+--red:#bd2c0f;--orange:#8a5c00;--yellow:#6b6000;--blue:#0a65ab;--gray:#5c6670;--accent-color:#0b50d0;
+--bk-kb:#FFBC00;--bk-kb-ink:#1e2124;--bk-kb-edge:#545045;
+--bk-sh:#0046FF;--bk-sh-edge:#00236E;
+--s0:#fafbfc;--s1:#e8ecf2;--s2:#cfd7e2;--s3:#afbccd;--s4:#8494ab;
+--hatch:repeating-linear-gradient(45deg,#c3cad9 0 2px,#fafbfc 2px 4px);
+--mono:"KB Text",Consolas,"Malgun Gothic",monospace;
+--font-text:"KB Text","Malgun Gothic","Segoe UI",sans-serif;
+--font-display:"KB Display","KB Text","Malgun Gothic","Segoe UI",sans-serif;
+--r-lg:6px;--r:4px;--r-sm:2px;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 15px/1.55 var(--font-text);font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--accent-color);outline-offset:2px}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.v{font-family:var(--mono)}
+.doc{max-width:1360px;margin:0 auto;padding:20px 20px 48px;display:grid;gap:24px}
+h1{margin:0;font:700 20px/1.35 var(--font-display);letter-spacing:-.01em}
+h2{margin:0;font:700 16px/1.4 var(--font-display);letter-spacing:-.01em}
+p{margin:0}
+.pick{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);padding:16px 20px 18px;display:grid;gap:12px}
+.pick .lead{max-width:80ch}
+.qs{margin:0;padding-left:22px;display:grid;gap:14px}
+.qs .q{font-weight:700}
+.qs .hint{margin-top:4px;font-size:14px;color:var(--muted);max-width:86ch}
+.qs .seg{margin-top:6px}
+.chk{margin:0;padding-left:20px;font-size:14px;color:var(--muted);display:grid;gap:4px;max-width:90ch}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line-strong);border-radius:var(--r-lg);overflow:hidden;background:var(--panel);vertical-align:middle}
+.seg button{font:400 14px/1.4 var(--font-text);padding:5px 12px;border:0;border-right:1px solid var(--line);background:none;color:var(--fg);cursor:pointer;white-space:nowrap}
+.seg button:last-child{border-right:0}
+.seg button:hover{background:var(--panel2)}
+.seg button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent-color) 12%,var(--panel));font-weight:700;box-shadow:inset 0 -4px 0 var(--accent-color)}
+.frame{display:grid;gap:8px}
+.frame > p{font-size:14px;color:var(--muted);max-width:92ch}
+.scr{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);overflow:clip}
+.scr-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 14px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.scr-t{margin:0;font:700 20px/1.35 var(--font-display);letter-spacing:-.01em}
+.asof{font-size:14px;color:var(--muted)}
+.demo{margin-left:auto;font:700 14px/22px var(--font-text);padding:0 8px;border:1px dashed var(--line-strong);border-radius:var(--r);background:var(--panel2)}
+.flt{display:grid;gap:8px;padding:10px 16px;background:var(--panel2);border-bottom:1px solid var(--line)}
+.flt-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
+.flt-g{display:inline-flex;align-items:center;gap:8px}
+.flt-l{font-size:14px;color:var(--muted);white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;font:400 14px var(--font-text);color:var(--fg);background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r);cursor:pointer;white-space:nowrap}
+.chip:hover{background:var(--panel2);border-color:var(--fg)}
+.chip[aria-pressed="true"]{background:color-mix(in srgb,var(--accent-color) 12%,var(--panel));border-color:var(--accent-color);box-shadow:inset 0 0 0 1px var(--accent-color);font-weight:700}
+.dot{display:inline-block;width:12px;height:12px;flex:none;border:1px solid;border-radius:var(--r-sm)}
+.bk-kb{background:var(--bk-kb);border-color:var(--bk-kb-edge);color:var(--bk-kb-ink)}
+.bk-sh{background:var(--bk-sh);border-color:var(--bk-sh-edge);color:#fff}
+.bk-un{background:var(--panel);border-color:var(--line-strong);color:var(--fg)}
+.scr-body{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+.map{background:var(--s0);border-right:1px solid var(--line);padding:12px 16px 16px;display:grid;gap:10px;align-content:start}
+.crumb{display:flex;align-items:center;gap:6px;font-size:14px}
+.crumb [aria-current]{font-weight:700}
+.lnk{padding:0;border:0;background:none;font:inherit;color:var(--accent-color);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.tile{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-height:84px;padding:6px 8px;text-align:left;font:400 14px/1.35 var(--font-text);color:var(--fg);background:var(--c,var(--s0));border:1px solid #6d7882;border-radius:var(--r-sm);cursor:pointer;overflow:hidden}
+.tile b{font-weight:700}
+.tile .top{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.tile .o{font-size:13px;color:var(--muted)}
+.tile .yr{font:700 14px var(--mono)}
+.tile.b1{--c:var(--s1)} .tile.b2{--c:var(--s3)} .tile.b3{--c:var(--s4)}
+.tile.bu{background:var(--hatch)}
+.tile.bu .o,.tile.bu .yr{background:var(--s0);padding:0 3px}
+.tile.lb{outline:1px dashed var(--fg);outline-offset:-5px}
+.tile.sel{box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 5px var(--accent-color),inset 0 0 0 7px #fff}
+.strip{align-self:stretch;margin:auto -8px -6px;padding:1px 8px;display:flex;align-items:center;gap:5px;font-size:13px;line-height:1.3;flex-wrap:wrap;border-top:1px solid #6d7882;background:var(--c)}
+.strip.b1{--c:var(--s1)} .strip.b2{--c:var(--s3)} .strip.b3{--c:var(--s4)}
+.strip.bu{background:var(--hatch)}
+.strip.lb{outline:1px dashed var(--fg);outline-offset:-3px}
+.dist{display:flex;align-self:stretch;height:10px;margin-top:auto;border:1px solid #6d7882;border-radius:var(--r-sm);overflow:hidden;background:var(--s0)}
+.dist i{display:block;height:100%}
+.dist i + i{border-left:1px solid #6d7882}
+.run{display:flex;align-items:center;height:16px;margin-top:3px}
+.run .rl{width:12px;height:10px;border:1px dashed var(--fg);border-right:0;border-radius:var(--r-sm) 0 0 var(--r-sm)}
+.run .rb{height:14px;border:1px solid;border-radius:var(--r-sm)}
+.run .rb.cf{border-left:3px solid var(--fg)}
+.run .ru{width:44px;height:14px;background:var(--hatch);border:1px dashed var(--line-strong);border-radius:var(--r-sm)}
+.run-t{font-size:13px;line-height:1.3}
+.run-t .v{font-weight:700}
+.tiles.vb,.lgd.vb{display:none}
+.mapB .tiles.va,.mapB .lgd.va{display:none}
+.mapB .tiles.vb{display:grid}
+.mapB .lgd.vb{display:flex}
+.lgd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:8px 10px;font-size:14px;color:var(--muted);background:var(--panel2);border:1px solid var(--line);border-radius:var(--r)}
+.lgd b{color:var(--fg);font-weight:700;flex-basis:100%}
+.lgd span{display:inline-flex;align-items:center;gap:6px}
+.sw{display:inline-block;width:14px;height:14px;border:1px solid #6d7882;border-radius:var(--r-sm)}
+.sw.lb{outline:1px dashed var(--fg);outline-offset:-4px;width:22px}
+.map-note{font-size:14px;color:var(--muted)}
+.lst{padding:12px 16px 16px;display:grid;gap:10px;align-content:start;min-width:0}
+.lst-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.lst-h h4{margin:0;font:700 16px/1.4 var(--font-display);letter-spacing:-.01em}
+.lst-h .sum{font-size:14px;color:var(--muted)}
+.sort{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--muted)}
+.sort select{font:400 14px var(--font-text);color:var(--fg);padding:4px 8px;border:1px solid var(--line-strong);border-radius:var(--r);background:var(--panel)}
+.tw{border:1px solid var(--line-strong);border-radius:var(--r-lg);overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle}
+thead th{background:#eef1f5;font-weight:700;white-space:nowrap;border-bottom:1px solid var(--line-strong)}
+tbody tr:last-child > *{border-bottom:0}
+tbody th[scope="row"]{text-align:left;font-weight:400;white-space:nowrap}
+.sub{display:block;font-size:13px;color:var(--muted);white-space:nowrap}
+.unk-t{color:var(--muted)}
+.bk{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.nm{display:inline-flex;align-items:center;gap:6px;padding:0;border:0;background:none;font:700 15px/1.4 var(--font-text);color:var(--accent-color);text-align:left;cursor:pointer}
+.nm:hover{text-decoration:underline;text-underline-offset:3px}
+.nm .car{transition:transform .2s}
+.nm[aria-expanded="true"] .car{transform:rotate(90deg)}
+tr.grp th{text-align:left;background:var(--panel2);font-weight:700;border-top:1px solid var(--line-strong);white-space:normal}
+.lst td{white-space:nowrap}
+tr.tlrow > td{padding:12px 14px 16px;text-align:left;background:var(--panel2);white-space:normal}
+tr.tlrow[hidden]{display:none}
+tr.tb-empty td{height:38px}
+.tb-empty-note{font-size:14px;color:var(--muted)}
+.tl-sum{font-size:14px;margin-bottom:10px;max-width:90ch}
+.tl-src{margin-top:8px;font-size:13px;color:var(--muted)}
+.tl-scroll{overflow-x:auto}
+.tl{min-width:600px;padding:0 32px 24px 56px}
+.tl-tracks{position:relative}
+.tl-axis{position:relative;height:22px;border-bottom:1px solid var(--line-strong)}
+.tl-axis i{position:absolute;bottom:0;width:1px;height:5px;background:var(--line-strong)}
+.tl-axis span{position:absolute;bottom:5px;transform:translateX(-50%);font:400 13px var(--mono);color:var(--muted)}
+.tl-lane{position:relative;height:110px;border-bottom:1px solid var(--line)}
+.tl-lab{position:absolute;left:-56px;top:22px;width:50px;font:700 14px/28px var(--font-text)}
+.tl-lane ol{list-style:none;margin:0;padding:0;position:absolute;inset:0}
+.tl-lane li{position:absolute;top:0;padding-top:22px}
+.tl-bar{height:28px;margin-right:2px;display:flex;align-items:center;padding:0 6px;font:700 14px/1 var(--font-text);white-space:nowrap;overflow:hidden;border:1px solid;border-radius:var(--r-sm)}
+.tl-cap{margin-top:4px;display:grid;font-size:13px;line-height:1.35;white-space:nowrap}
+.tl-cap b{font:700 14px/1.35 var(--font-text)}
+.tl-cap .v{color:var(--muted)}
+.tl-cap.r{justify-items:end}
+.tl-unk{background:var(--hatch);border:1px dashed var(--line-strong);color:var(--fg);font-weight:400}
+.tl-unk span,.tl-unkend span{background:var(--panel2);padding:0 4px}
+.tl-unkend{background:var(--hatch);border:1px dashed var(--line-strong);border-right:3px solid var(--bk-kb-edge);color:var(--fg);font-weight:400;justify-content:flex-end}
+.tl-gap{border:0;border-left:1px solid var(--fg);border-right:1px solid var(--fg);background:linear-gradient(var(--fg),var(--fg)) center/100% 1px no-repeat;padding:0;margin-right:0}
+.tl-ann{position:absolute;top:0;left:50%;transform:translateX(-50%);font:700 13px/18px var(--font-text);white-space:nowrap;padding:0 6px;background:var(--panel);border:1px solid var(--fg);border-radius:var(--r-sm)}
+.tl-today{position:absolute;top:0;bottom:0;width:0;border-left:2px solid var(--fg);pointer-events:none}
+.tl-today span{position:absolute;white-space:nowrap;bottom:-22px;left:-18px;font:700 13px/18px var(--font-text);padding:0 4px;background:var(--fg);color:#fff;border-radius:var(--r-sm)}
+.tl-lgd{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:14px;color:var(--muted)}
+.tl-lgd span{display:inline-flex;align-items:center;gap:6px}
+.tl-lgd .k{display:inline-block;width:26px;height:14px;border:1px solid;border-radius:var(--r-sm)}
+.colors{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);padding:16px 20px;display:grid;gap:10px}
+.colors td:nth-child(3),.colors td:nth-child(4),.colors td:nth-child(5){text-align:left}
+.colors .bar{display:inline-block;width:64px;height:22px;border:1px solid;border-radius:var(--r-sm);vertical-align:middle}
+.empty-box{display:grid;gap:8px}
+@media (max-width:1100px){.scr-body{grid-template-columns:1fr}.map{border-right:0;border-bottom:1px solid var(--line)}}
+@media (max-width:880px){.demo,.sort{margin-left:0}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (prefers-reduced-motion:reduce){.nm .car{transition:none}}
+</style>
+</head>
+<body>
+<main class="doc">
+
+<section class="pick" aria-labelledby="pick-h">
+  <h1 id="pick-h">은행별 선정 현황 개편 시안 · 골라 주실 것</h1>
+  <p class="lead">지도에서 바로 '어느 은행이 맡고 있고 얼마나 오래 이어 왔는지'를 보는 화면입니다. 아래 네 장면은 한 화면의 상태이고, 기관명·숫자·날짜는 모두 <b>예시 자료(가상)</b>입니다. 기관명을 누르면 회차 타임라인이 펼쳐지고 접힙니다. 지도 칸과 필터 단추는 모양만 보입니다.</p>
+  <ul class="chk">
+    <li>12-11 답 반영: 견고함은 숫자만('연속 n년 이상 · n회 확인 · 남은 약정 n개월'), 등급 없음. 1금고·2금고는 나눠 세고('1금고 5 · 2금고 2') 금고 필터로 고름. 기관마다 회차 가로 막대 타임라인(은행 대표색)을 펼침.</li>
+  </ul>
+  <ol class="qs">
+    <li><span class="q">지도에 견고함을 어떻게 그릴까요?</span> 단추를 누르면 상태 ②~④의 구 지도가 바뀝니다.
+      <div><div class="seg" role="group" aria-label="지도 견고함 표시 방식">
+        <button type="button" data-opt="A" aria-pressed="true">A 칸 색 = 연속 수행 기간 (권장)</button>
+        <button type="button" data-opt="B" aria-pressed="false">B 칸 안 연속 막대(은행 대표색)</button>
+      </div></div>
+      <p class="hint"><b>A</b>는 칸을 연속 수행 기간 세 구간(4년 미만·4~8년·8년 이상)의 농도로 칠하고, 칸 안에 은행 이름과 '11년'·'2년 이상'을 적습니다. 지금 지도처럼 면 색으로 읽혀 멀리서도 단단한 곳(진한 칸)이 보입니다. <b>B</b>는 칸을 칠하지 않고 칸마다 짧은 막대(은행 대표색, 길이 = 연속 년수)를 넣습니다. 은행이 색으로 바로 보이지만 대표색을 확인한 은행이 두 곳뿐이라 나머지는 흰 막대가 됩니다.</p>
+      <p class="hint">두 안 모두 '최소 n년'(시작일을 몰라 하한만 아는 곳)은 <b>점선 안테두리</b>, '미확인'은 <b>빗금</b>으로 나눠 그립니다. 지금 자료는 대부분 현 약정 1회만 있어서 거의 모든 칸이 '4년 미만 + 점선'으로 보일 것입니다 — 과거 회차를 채울수록 진한 칸이 늘어납니다. 시도 단계(상태 ①)는 한 칸에 기관이 여럿이라 두 안 모두 같은 모양(점유율 칠 + 연속 기간 분포 띠)입니다. 디자인 의견은 <b>A</b>입니다: 지금 지도 조작·면 칠과 같은 방식이고, 은행은 글자로 이미 구분됩니다. '보유 보기 / 견고함 보기' 전환 단추를 따로 두는 안은 한 번에 한쪽만 보여 '누가·얼마나'를 같이 볼 수 없어 뺐습니다.</p></li>
+    <li><span class="q">시도 단계 칸을 무엇으로 칠할까요?</span>
+      <p class="hint">이 시안은 <b>점유율</b>(그 은행이 맡은 곳 ÷ 시도 안 전체)로 칠하고 칸 안에 '우리 6/16곳'(맡은 곳/시도 안 전체)을 적었습니다. 경기(32곳)와 세종(1곳)을 같은 눈금으로 비교하기 위해서입니다. 다른 안은 <b>맡은 기관 수</b>로 칠하는 것입니다(큰 시도가 늘 진하게 보입니다).</p></li>
+  </ol>
+  <h2>확인해 주실 것</h2>
+  <ul class="chk">
+    <li>은행 대표색은 국민은행·신한은행 두 곳만 공식 자료로 확인했습니다. 나머지 10곳은 '대표색 미확인'(흰 막대 + 은행 이름)으로 그렸습니다. 각 은행 CI 안내 페이지를 알려 주시면 같은 방법으로 채웁니다(맨 아래 표).</li>
+  </ul>
+</section>
+
+<section class="frame" aria-labelledby="f1-h">
+  <h2 id="f1-h">상태 ① 전체 보기 (시도 단계)</h2>
+  <p>처음 열었을 때입니다. 칸 색은 가장 많이 맡은 은행의 점유율, 칸 아래 띠는 그 은행이 맡은 곳들의 연속 수행 기간 분포입니다. '시작일 확인 n/m'은 하한이 아닌 실제 기간을 아는 곳 수입니다. 시도를 누르면 시군구로 내려갑니다(지금 지도와 같은 조작).</p>
+  <div id="scr1"></div>
+</section>
+
+<section class="frame" aria-labelledby="f2-h">
+  <h2 id="f2-h">상태 ② 국민은행 선택 + 서울 선택(구청 목록)</h2>
+  <p>은행 칩에서 국민은행을 고르고 서울을 누른 뒤입니다. 지도는 국민은행이 맡은 구만 견고함으로 칠하고, 다른 은행 구는 흰 칸입니다. 표는 남은 약정 짧은 순입니다.</p>
+  <div id="scr2"></div>
+</section>
+
+<section class="frame" aria-labelledby="f3-h">
+  <h2 id="f3-h">상태 ③ 기관 타임라인 펼침 — 세 가지 예</h2>
+  <p>가람구청은 현 약정 1회만 확인되고 그 앞은 이력 미확인, 누리구청은 같은 은행이 두 번 재선정, 다솔구청은 신한은행에서 국민은행으로 바뀌며 확인된 공백이 있고 2금고(우리은행)도 따로 있습니다. 막대 길이는 약정 기간에 비례합니다. 공공기관은 금고 대신 '주거래' 줄 하나로 그립니다.</p>
+  <div id="scr3"></div>
+</section>
+
+<section class="frame" aria-labelledby="f4-h">
+  <h2 id="f4-h">상태 ④ 빈칸 — 은행 미확인 묶음, 시작일 미상, 조건에 맞는 기관 없음</h2>
+  <p>은행을 '전체'로 두고 서울을 고른 상태입니다. 지도 칸은 1금고 은행의 견고함, 칸 아래 줄은 2금고입니다. 은행을 모르는 기관은 빗금 칸이고 지도 수에 넣지 않으며 표 맨 아래 '은행 미확인' 묶음으로 둡니다. 시작일이 없는 약정은 연속 수행을 '미확인'으로 적고 막대를 지어내지 않습니다.</p>
+  <div id="scr4"></div>
+</section>
+
+<section class="colors" aria-labelledby="c-h">
+  <h2 id="c-h">은행 대표색 — 출처 있는 것만</h2>
+  <p class="map-note">행안부 2026 금고지정 현황에 나오는 12개 은행입니다. 출처 없는 색은 만들지 않았습니다. 색이 비슷한 은행이 생겨도 막대 안 회차 글자, 막대 아래 은행 이름, 은행이 바뀌는 자리의 경계로 구분하므로 색만으로 알리지 않습니다. 신한 블루는 화면의 선택 파랑(#0b50d0)과 가까워, 타임라인·지도 칸 안에서는 선택 표시에 파랑 단독을 쓰지 않습니다(흰 띠 + 파랑 심).</p>
+  <div class="tw"><table>
+    <thead><tr><th scope="col">은행</th><th scope="col">시안 표시</th><th scope="col">공식 대표색</th><th scope="col">출처</th><th scope="col">글자·테두리 대비</th></tr></thead>
+    <tbody id="ctab"></tbody>
+  </table></div>
+</section>
+
+</main>
+<script>
+(function(){
+'use strict';
+var TODAY='2026-12-11';
+var BANKS=[['all','전체'],['nh','농협은행'],['sh','신한은행'],['kb','국민은행'],['wr','우리은행'],['hn','하나은행'],['im','iM뱅크'],['bs','부산은행'],['kn','경남은행'],['gj','광주은행'],['jb','전북은행'],['ibk','기업은행'],['jj','제주은행']];
+var NAME={},SHORT={nh:'농협',sh:'신한',kb:'국민',wr:'우리',hn:'하나',im:'iM',bs:'부산',kn:'경남',gj:'광주',jb:'전북',ibk:'기업',jj:'제주'};
+BANKS.forEach(function(b){NAME[b[0]]=b[1];});
+function cls(k){return k==='kb'?'bk-kb':k==='sh'?'bk-sh':'bk-un';}
+function dot(k){return '<span class="dot '+cls(k)+'" aria-hidden="true"></span>';}
+var CAR='<svg class="car" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M4 2.5 7.5 6 4 9.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
+function seg(label,opts,on){
+  return '<div class="flt-g"><span class="flt-l">'+label+'</span><div class="seg" role="group" aria-label="'+label+'">'+
+    opts.map(function(o){return '<button type="button" aria-pressed="'+(o===on)+'">'+o+'</button>';}).join('')+'</div></div>';
+}
+function head(){
+  return '<div class="scr-head"><h3 class="scr-t">은행별 선정 현황</h3>'+
+    '<p class="asof">자료 기준일 <span class="v">2026-01-01</span>(행안부 금고지정 현황) · 직접 입력 최신 확인일 <span class="v">2026-12-08</span></p>'+
+    '<span class="demo">예시 자료(가상)</span></div>';
+}
+function filters(bank){
+  var chips=BANKS.map(function(b){return '<button type="button" class="chip" aria-pressed="'+(b[0]===bank)+'">'+(b[0]==='all'?'':dot(b[0]))+b[1]+'</button>';}).join('');
+  return '<div class="flt"><div class="flt-row"><span class="flt-l">은행</span><div class="chips" role="group" aria-label="은행">'+chips+'</div></div>'+
+    '<div class="flt-row">'+seg('유형',['지자체','교육청','공공기관'],'지자체')+seg('금고',['전체','1금고','2금고'],'전체')+
+    seg('연속 수행',['전체','4년 미만','4~8년','8년 이상','미확인'],'전체')+'</div></div>';
+}
+function band(y){return y==null?'u':y<4?'1':y<8?'2':'3';}
+function yrs(s){return s[2]==='unk'?'미확인':s[1]+(s[2]==='lb'?'년 이상':'년');}
+
+/* ---------- 상태 ① 시도 ---------- */
+var SIDO=[['인천',11,'sh',6],['서울',16,'wr',6],['경기',32,'nh',17],['강원',19,'nh',16],
+['충남',16,'nh',14],['세종',1,'nh',1],['충북',12,'nh',11],['경북',24,'im',13],
+['전북',15,'jb',9],['대전',6,'hn',6],['대구',10,'im',9],['울산',6,'kn',4],
+['광주',6,'gj',5],['전남',23,'nh',20],['경남',19,'kn',12],['부산',17,'bs',16],['제주',3,'nh',2]];
+function step(p){return p<.25?1:p<.5?2:p<.75?3:4;}
+function scr1(){
+  var tiles=SIDO.map(function(s){
+    var n=s[3],u=n>=10?1:0,p8=n>=8?1:0,p48=Math.round(n*0.2),lt=n-u-p8-p48,cf=p8+(p48>0?1:0);
+    var d='';
+    if(lt)d+='<i style="flex:'+lt+';background:var(--s1)"></i>';
+    if(p48)d+='<i style="flex:'+p48+';background:var(--s3)"></i>';
+    if(p8)d+='<i style="flex:'+p8+';background:var(--s4)"></i>';
+    if(u)d+='<i style="flex:'+u+';background:var(--hatch)"></i>';
+    return '<button type="button" class="tile" style="--c:var(--s'+step(n/s[1])+')"><b>'+s[0]+'</b>'+
+      '<span class="top">'+dot(s[2])+SHORT[s[2]]+'&nbsp;<span class="v">'+n+'/'+s[1]+'</span>곳</span>'+
+      '<span class="o">시작일 확인 <span class="v">'+cf+'/'+n+'</span></span>'+
+      '<span class="dist" aria-hidden="true">'+d+'</span>'+
+      '<span class="sr-only"> (연속 4년 미만 '+lt+'곳, 4~8년 '+p48+'곳, 8년 이상 '+p8+'곳, 미확인 '+u+'곳)</span></button>';
+  }).join('');
+  var RANK=[['nh',148,14],['sh',19,9],['wr',17,5],['kb',11,16],['im',12,6],['hn',9,8],['bs',8,9],['gj',7,10],['kn',6,12],['jb',4,11],['ibk',1,3],['jj',0,1]];
+  RANK.sort(function(a,b){return (b[1]+b[2])-(a[1]+a[2]);});
+  var rows=RANK.map(function(r){
+    return '<tr><th scope="row"><button type="button" class="nm">'+dot(r[0])+NAME[r[0]]+'</button></th>'+
+      '<td class="v">'+r[1]+'</td><td class="v">'+r[2]+'</td><td class="v"><b>'+(r[1]+r[2])+'</b></td></tr>';
+  }).join('');
+  return head()+filters('all')+
+  '<div class="scr-body"><div class="map">'+
+    '<nav class="crumb" aria-label="지역 단계"><span aria-current="page">전국</span></nav>'+
+    '<div class="tiles" role="group" aria-label="시도 지도(도식)">'+tiles+'</div>'+
+    '<div class="lgd"><b>칸 색 = 가장 많이 맡은 은행의 점유율</b>'+
+      '<span><i class="sw" style="background:var(--s1)"></i>25% 미만</span><span><i class="sw" style="background:var(--s2)"></i>25~50%</span>'+
+      '<span><i class="sw" style="background:var(--s3)"></i>50~75%</span><span><i class="sw" style="background:var(--s4)"></i>75% 이상</span>'+
+      '<b>칸 아래 띠 = 그 은행이 맡은 곳의 연속 수행 분포</b>'+
+      '<span><i class="sw" style="background:var(--s1)"></i>4년 미만</span><span><i class="sw" style="background:var(--s3)"></i>4~8년</span><span><i class="sw" style="background:var(--s4)"></i>8년 이상</span><span><i class="sw" style="background:var(--hatch)"></i>미확인</span></div>'+
+    '<p class="map-note">은행 미확인 <button type="button" class="lnk">1곳</button>은 지도 수에 넣지 않았습니다. 시안의 지도는 도식이며 실제 화면은 지금 지도 모양과 조작을 그대로 씁니다.</p>'+
+  '</div><div class="lst">'+
+    '<div class="lst-h"><h4>은행별로 맡은 지자체</h4><span class="sum">지자체 <span class="v">243</span>곳 중 은행 확인 <span class="v">242</span>곳</span></div>'+
+    '<div class="tw"><table><thead><tr><th scope="col">은행</th><th scope="col">1금고</th><th scope="col">2금고</th><th scope="col">합계</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+    '<p class="tb-empty-note">은행명을 누르면 그 은행이 맡은 곳만 지도와 목록에 보입니다. 2금고만 맡은 곳도 합계에 들어갑니다.</p>'+
+  '</div></div>';
+}
+
+/* ---------- 서울(예시) 구: [은행, 연속 년수, cf=시작일 확인 | lb=하한 | unk=미확인] ---------- */
+var GU=['가람구','나래구','누리구','다솔구','마루구','바다구','보람구','새봄구','소담구','아라구','온새구','이음구','하늬구','한결구','해솔구','별빛구'];
+var GUD={'가람구':{s1:['kb',2,'lb']},'나래구':{s1:['wr',3,'lb']},'누리구':{s1:['kb',11,'cf']},
+'다솔구':{s1:['kb',6,'cf'],s2:['wr',2,'lb']},'마루구':{s1:['sh',5,'lb'],s2:['kb',1,'lb']},'바다구':{s1:['wr',9,'cf']},
+'보람구':{s1:['kb',4,'lb']},'새봄구':{s1:['kb',3,'lb']},'소담구':{s1:['sh',3,'lb']},'아라구':{s1:['wr',3,'lb'],s2:['kb',null,'unk']},
+'온새구':{s1:['wr',3,'lb']},'이음구':{s1:['sh',7,'cf']},'하늬구':null,'한결구':null,'해솔구':{s1:['wr',3,'lb']},'별빛구':{s1:['wr',3,'lb']}};
+function pickSlot(d,lens){
+  if(!lens) return ['1금고',d.s1];
+  if(d.s1&&d.s1[0]===lens) return ['1금고',d.s1];
+  if(d.s2&&d.s2[0]===lens) return ['2금고',d.s2];
+  return null;
+}
+function tileA(g,lens,sel){
+  var d=GUD[g],sc=g===sel?' sel':'',ac=g===sel?' aria-current="true"':'';
+  if(!d) return '<button type="button" class="tile bu"><b>'+g+'</b><span class="o">은행 미확인</span></button>';
+  var p=pickSlot(d,lens);
+  if(!p) return '<button type="button" class="tile'+sc+'"'+ac+'><b>'+g+'</b><span class="o">다른 은행 ('+SHORT[d.s1[0]]+')</span></button>';
+  var s=p[1],b=band(s[1]);
+  var t='<button type="button" class="tile b'+b+(s[2]==='lb'?' lb':'')+sc+'"'+ac+'><b>'+g+'</b><span class="top">'+dot(s[0])+SHORT[s[0]]+(lens?' '+p[0]:'')+'</span><span class="yr">'+yrs(s)+'</span>';
+  if(!lens&&d.s2){var s2=d.s2;t+='<span class="strip b'+band(s2[1])+(s2[2]==='lb'?' lb':'')+'">2금고 '+dot(s2[0])+SHORT[s2[0]]+' <span class="v">'+yrs(s2)+'</span></span>';}
+  return t+'</button>';
+}
+function run(s){
+  var r=s[2]==='unk'?'<i class="ru"></i>':(s[2]==='lb'?'<i class="rl"></i>':'')+'<i class="rb '+cls(s[0])+(s[2]==='cf'?' cf':'')+'" style="width:'+Math.max(8,Math.min(12,s[1])*8)+'px"></i>';
+  return '<span class="run" aria-hidden="true">'+r+'</span>';
+}
+function tileB(g,lens,sel){
+  var d=GUD[g],sc=g===sel?' sel':'',ac=g===sel?' aria-current="true"':'';
+  if(!d) return '<button type="button" class="tile bu"><b>'+g+'</b><span class="o">은행 미확인</span></button>';
+  var p=pickSlot(d,lens);
+  if(!p) return '<button type="button" class="tile'+sc+'"'+ac+'><b>'+g+'</b><span class="o">다른 은행 ('+SHORT[d.s1[0]]+')</span></button>';
+  var s=p[1];
+  var t='<button type="button" class="tile'+sc+'"'+ac+'><b>'+g+'</b>'+run(s)+'<span class="run-t">'+SHORT[s[0]]+(lens?' '+p[0]:'')+' <span class="v">'+yrs(s)+'</span></span>';
+  if(!lens&&d.s2){t+=run(d.s2)+'<span class="run-t">2금고 '+SHORT[d.s2[0]]+' <span class="v">'+yrs(d.s2)+'</span></span>';}
+  return t+'</button>';
+}
+function guMap(lens,sel,lensName){
+  var lgA='<div class="lgd va"><b>칸 색 = '+(lensName?lensName+'이 ':'1금고 은행이 ')+'끊김 없이 맡아 온 기간'+(lensName?'':' · 칸 아래 줄 = 2금고')+'</b>'+
+    '<span><i class="sw" style="background:var(--s1)"></i>4년 미만</span><span><i class="sw" style="background:var(--s3)"></i>4~8년</span><span><i class="sw" style="background:var(--s4)"></i>8년 이상</span>'+
+    '<span><i class="sw lb" style="background:var(--s1)"></i>점선 안테두리 = 시작일 미상, 최소 n년</span><span><i class="sw" style="background:var(--hatch)"></i>미확인</span>'+(lensName?'<span><i class="sw" style="background:var(--s0)"></i>다른 은행</span>':'')+'</div>';
+  var lgB='<div class="lgd vb"><b>막대 = 끊김 없이 맡아 온 기간(1년 = 8px), 색 = 은행 대표색</b>'+
+    '<span><span class="run"><i class="rb bk-kb cf" style="width:32px"></i></span>왼쪽 굵은 끝 = 시작일 확인</span>'+
+    '<span><span class="run"><i class="rl"></i><i class="rb bk-kb" style="width:24px"></i></span>왼쪽 점선 = 이전 미확인, 최소 n년</span>'+
+    '<span><span class="run"><i class="ru"></i></span>미확인</span></div>';
+  return '<div class="tiles va" role="group" aria-label="서울 구 지도(도식)">'+GU.map(function(g){return tileA(g,lens,sel);}).join('')+'</div>'+
+    '<div class="tiles vb" role="group" aria-label="서울 구 지도(도식)">'+GU.map(function(g){return tileB(g,lens,sel);}).join('')+'</div>'+lgA+lgB;
+}
+
+/* ---------- 타임라인 ---------- */
+var Y0=Date.UTC(2014,0,1),Y1=Date.UTC(2029,0,1);
+function ms(d,plus){var a=d.split('-');return Date.UTC(+a[0],a[1]-1,+a[2]+(plus||0));}
+function pc(t){return ((t-Y0)/(Y1-Y0)*100).toFixed(3)+'%';}
+function segLi(s){
+  var t=s[0],k=s[1],f=s[2],e=s[3],lab=s[4],note=s[5];
+  var L=ms(f),R=ms(e,1),st='left:'+pc(L)+';width:calc('+pc(R)+' - '+pc(L)+')';
+  if(t==='bar') return '<li style="'+st+'"><div class="tl-bar '+cls(k)+'">'+lab+'</div><div class="tl-cap"><b>'+NAME[k]+'</b><span class="v">'+f+'</span><span class="v">~ '+e+'</span></div></li>';
+  if(t==='unk') return note?'<li style="'+st+'"><div class="tl-bar tl-unk"><span>이력 미확인</span></div><div class="tl-cap"><span class="unk-t">'+note+'</span></div></li>':'<li style="'+st+'"><div class="tl-bar tl-unk"><span class="sr-only">'+e+' 이전 이력 미확인</span></div></li>';
+  if(t==='gap') return '<li style="'+st+'"><span class="tl-ann">'+lab+'</span><div class="tl-bar tl-gap" aria-hidden="true"></div><span class="sr-only">'+f+' ~ '+e+'</span></li>';
+  if(t==='unkend') return '<li style="'+st+'"><div class="tl-bar tl-unkend"><span>시작일 미확인</span></div><div class="tl-cap r"><b>'+NAME[k]+'</b><span class="v">만료 '+e+'</span></div></li>';
+  return '';
+}
+var TL_LGD='<div class="tl-lgd"><span><i class="k bk-kb"></i>국민은행</span><span><i class="k bk-sh"></i>신한은행</span><span><i class="k bk-un"></i>대표색 미확인 은행(이름으로 구분)</span><span><i class="k" style="background:var(--hatch);border-style:dashed;border-color:var(--line-strong)"></i>이력 미확인(자료 없음)</span><span><i class="k" style="border:0;border-left:1px solid var(--fg);border-right:1px solid var(--fg);background:linear-gradient(var(--fg),var(--fg)) center/100% 1px no-repeat"></i>확인된 공백</span><span><i class="k" style="width:2px;border:0;background:var(--fg)"></i>오늘</span></div>';
+function timeline(r){
+  if(!r.lanes) return '<p class="tl-sum"><b>'+r.name+'</b> — 금고 은행과 약정 기록이 없습니다. 이 기관의 금고 약정 이력을 입력하면 여기에 회차가 보입니다.</p>';
+  var ax='',y;
+  for(y=2014;y<=2029;y++){var p=pc(Date.UTC(y,0,1));ax+='<i style="left:'+p+'"></i>'+(y%2===0&&y<2029?'<span style="left:'+p+'">'+y+'</span>':'');}
+  var lanes=r.lanes.map(function(l){return '<div class="tl-lane"><span class="tl-lab">'+l.lab+'</span><ol aria-label="'+l.lab+' 회차">'+l.segs.map(segLi).join('')+'</ol></div>';}).join('');
+  return '<p class="tl-sum"><b>'+r.name+'</b> · '+r.sum+'</p>'+
+    '<div class="tl-scroll"><div class="tl"><div class="tl-tracks"><div class="tl-axis" aria-hidden="true">'+ax+'</div>'+lanes+
+    '<div class="tl-today" style="left:'+pc(ms(TODAY))+'" aria-hidden="true"><span>오늘</span></div></div></div></div>'+
+    TL_LGD+'<p class="tl-src">근거: '+r.src+'</p>';
+}
+
+/* ---------- 행 자료(가상) ---------- */
+var ROWS={
+ nuri:{name:'누리구청',bank:'kb',rank:'1금고',ten:'11년 11개월',tenN:'2015-01-01부터',cnt:'3회',cntN:'최초 1 · 재선정 2',left:'20일',leftN:'만료 2026-12-31',
+  sum:'국민은행 1금고 · 연속 11년 11개월 · 3회 선정(최초 1회, 재선정 2회) · 회차별 약정 4년 / 4년 / 4년(진행 중, 남은 20일)',
+  src:'1·2회차 직접 입력(출처 구청 고시, 확인일 2026-11-20), 3회차 행안부 2026-01-01 기준',
+  lanes:[{lab:'1금고',segs:[['bar','kb','2015-01-01','2018-12-31','1회차'],['bar','kb','2019-01-01','2022-12-31','2회차'],['bar','kb','2023-01-01','2026-12-31','3회차']]}]},
+ saebom:{name:'새봄구청',bank:'kb',rank:'1금고',ten:'3년 11개월 이상',tenN:'2023-01-01부터 · 이전 미확인',cnt:'1회',cntN:'이전 미확인',left:'20일',leftN:'만료 2026-12-31',
+  sum:'국민은행 1금고 · 연속 3년 11개월 이상 · 1회 확인(이전 미확인) · 약정 4년(진행 중)',src:'행안부 2026-01-01 기준',
+  lanes:[{lab:'1금고',segs:[['unk','','2014-01-01','2022-12-31','','2023-01-01 이전 자료 없음'],['bar','kb','2023-01-01','2026-12-31','현 약정']]}]},
+ boram:{name:'보람구청',bank:'kb',rank:'1금고',ten:'4년 5개월 이상',tenN:'2022-07-01부터 · 이전 미확인',cnt:'1회',cntN:'이전 미확인',left:'6개월',leftN:'만료 2027-06-30',
+  sum:'국민은행 1금고 · 연속 4년 5개월 이상 · 1회 확인(이전 미확인) · 약정 5년(진행 중)',src:'행안부 2026-01-01 기준',
+  lanes:[{lab:'1금고',segs:[['unk','','2014-01-01','2022-06-30','','2022-07-01 이전 자료 없음'],['bar','kb','2022-07-01','2027-06-30','현 약정']]}]},
+ gara:{name:'가람구청',bank:'kb',rank:'1금고',ten:'2년 11개월 이상',tenN:'2024-01-01부터 · 이전 미확인',cnt:'1회',cntN:'이전 미확인',left:'12개월',leftN:'만료 2027-12-31',
+  sum:'국민은행 1금고 · 연속 2년 11개월 이상 · 1회 확인(이전 미확인) · 약정 4년(진행 중)',src:'행안부 2026-01-01 기준',
+  lanes:[{lab:'1금고',segs:[['unk','','2014-01-01','2023-12-31','','2024-01-01 이전 자료 없음'],['bar','kb','2024-01-01','2027-12-31','현 약정']]}]},
+ dasol:{name:'다솔구청',bank:'kb',rank:'1금고',ten:'6년 9개월',tenN:'2020-03-01부터',cnt:'2회',cntN:'최초 1 · 재선정 1',left:'12개월',leftN:'만료 2027-12-31',
+  sum:'국민은행 1금고 · 연속 6년 9개월 · 2회 선정(최초 1회, 재선정 1회) · 회차별 약정 3년 10개월 / 4년(진행 중) · 그 전 신한은행 4년, 공백 2개월',
+  src:'신한·1회차 직접 입력(출처 구청 고시, 확인일 2026-11-20), 공백은 같은 고시의 약정일 차이, 2회차·2금고 행안부 2026-01-01 기준',
+  lanes:[{lab:'1금고',segs:[['unk','','2014-01-01','2015-12-31','',''],['bar','sh','2016-01-01','2019-12-31','1회차'],['gap','','2020-01-01','2020-02-29','공백 2개월(확인)'],['bar','kb','2020-03-01','2023-12-31','1회차'],['bar','kb','2024-01-01','2027-12-31','2회차']]},
+         {lab:'2금고',segs:[['unk','','2014-01-01','2023-12-31','','2024-01-01 이전 자료 없음'],['bar','wr','2024-01-01','2027-12-31','현 약정']]}]},
+ ara:{name:'아라구청',bank:'kb',rank:'2금고',ten:'미확인',tenN:'시작일 없음',cnt:'미확인',cntN:'',left:'12개월',leftN:'만료 2027-12-31',
+  sum:'국민은행 2금고 · 연속 수행 미확인(시작일 없음) · 만료 2027-12-31만 확인',src:'직접 입력(출처 구 보도자료, 확인일 2026-12-08) — 시작일 칸 비어 있음',
+  lanes:[{lab:'2금고',segs:[['unkend','kb','2014-01-01','2027-12-31']]}]},
+ maru:{name:'마루구청',bank:'kb',rank:'2금고',ten:'1년 11개월 이상',tenN:'2025-01-01부터 · 이전 미확인',cnt:'1회',cntN:'이전 미확인',left:'24개월',leftN:'만료 2028-12-31',
+  sum:'국민은행 2금고 · 연속 1년 11개월 이상 · 1회 확인(이전 미확인) · 약정 4년(진행 중)',src:'행안부 2026-01-01 기준',
+  lanes:[{lab:'2금고',segs:[['unk','','2014-01-01','2024-12-31','','2025-01-01 이전 자료 없음'],['bar','kb','2025-01-01','2028-12-31','현 약정']]}]},
+ nare:{name:'나래구청',bank:'wr',rank:'1금고',ten:'3년 11개월 이상',tenN:'2023-01-01부터 · 이전 미확인',cnt:'1회',cntN:'이전 미확인',left:'20일',leftN:'만료 2026-12-31',
+  sum:'우리은행 1금고 · 연속 3년 11개월 이상 · 1회 확인(이전 미확인)',src:'행안부 2026-01-01 기준',
+  lanes:[{lab:'1금고',segs:[['unk','','2014-01-01','2022-12-31','','2023-01-01 이전 자료 없음'],['bar','wr','2023-01-01','2026-12-31','현 약정']]}]},
+ hanui:{name:'하늬구청',bank:null,rank:'미확인',ten:'미확인',tenN:'',cnt:'미확인',cntN:'',left:'미확인',leftN:''},
+ hangyeol:{name:'한결구청',bank:null,rank:'미확인',ten:'미확인',tenN:'',cnt:'미확인',cntN:'',left:'미확인',leftN:''}
+};
+function cell(v,n){return '<td>'+(/[0-9]/.test(v)?'<span class="v">'+v+'</span>':'<span class="unk-t">'+v+'</span>')+(n?'<span class="sub">'+n+'</span>':'')+'</td>';}
+function row(key,sid,open){
+  var r=ROWS[key],id=sid+'-'+key;
+  return '<tr><th scope="row"><button type="button" class="nm" aria-expanded="'+open+'" aria-controls="'+id+'">'+CAR+r.name+'</button></th>'+
+    '<td>'+(r.bank?'<span class="bk">'+dot(r.bank)+NAME[r.bank]+'</span>':'<span class="unk-t">미확인</span>')+'</td>'+
+    '<td>'+(r.rank==='미확인'?'<span class="unk-t">미확인</span>':r.rank)+'</td>'+
+    cell(r.ten,r.tenN)+cell(r.cnt,r.cntN)+cell(r.left,r.leftN)+'</tr>'+
+    '<tr class="tlrow" id="'+id+'"'+(open?'':' hidden')+'><td colspan="6">'+timeline(r)+'</td></tr>';
+}
+var THEAD='<thead><tr><th scope="col">기관</th><th scope="col">은행</th><th scope="col">금고</th><th scope="col">연속 수행</th><th scope="col">확인 회차</th><th scope="col">남은 약정</th></tr></thead>';
+var KB_ORDER=['nuri','saebom','boram','gara','dasol','ara','maru'];
+function seoulKB(sid,openSet,sel,note){
+  var r1=KB_ORDER.filter(function(k){return ROWS[k].rank==='1금고';}).length;
+  return head()+filters('kb')+
+  '<div class="scr-body"><div class="map">'+
+    '<nav class="crumb" aria-label="지역 단계"><button type="button" class="lnk">전국</button><span aria-hidden="true">›</span><span aria-current="page">서울특별시(예시)</span></nav>'+
+    guMap('kb',sel,'국민은행')+
+    '<p class="map-note">'+(note||'은행 미확인 <button type="button" class="lnk">2곳</button>은 국민은행 수에 넣지 않았습니다.')+'</p>'+
+  '</div><div class="lst">'+
+    '<div class="lst-h"><h4>서울특별시(예시) · 국민은행 <span class="v">'+KB_ORDER.length+'</span>곳</h4>'+
+    '<span class="sum">1금고 <span class="v">'+r1+'</span> · 2금고 <span class="v">'+(KB_ORDER.length-r1)+'</span></span>'+
+    '<label class="sort">정렬 <select><option>남은 약정 짧은 순</option><option>연속 수행 긴 순</option></select></label></div>'+
+    '<div class="tw"><table>'+THEAD+'<tbody>'+KB_ORDER.map(function(k){return row(k,sid,openSet.indexOf(k)>=0);}).join('')+'</tbody></table></div>'+
+  '</div></div>';
+}
+function scr4(){
+  return head()+filters('all')+
+  '<div class="scr-body"><div class="map">'+
+    '<nav class="crumb" aria-label="지역 단계"><button type="button" class="lnk">전국</button><span aria-hidden="true">›</span><span aria-current="page">서울특별시(예시)</span></nav>'+
+    guMap(null,null,null)+
+    '<p class="map-note">은행 미확인 <span class="v">2</span>곳(빗금 칸)은 은행별 수에 넣지 않았습니다.</p>'+
+  '</div><div class="lst">'+
+    '<div class="lst-h"><h4>서울특별시(예시) · 전체 은행</h4><span class="sum">일부만 보임 · 은행 미확인은 맨 아래</span></div>'+
+    '<div class="tw"><table>'+THEAD+'<tbody>'+['nare','gara','ara'].map(function(k){return row(k,'s4',k==='ara');}).join('')+
+      '<tr class="grp"><th scope="rowgroup" colspan="6">은행 미확인 <span class="v">2</span>곳 — 금고 은행 기록이 없어 지도 수에 넣지 않았습니다</th></tr>'+
+      row('hanui','s4',true)+row('hangyeol','s4',false)+'</tbody></table></div>'+
+    '<div class="empty-box"><div class="lst-h"><h4>필터 결과가 0곳일 때</h4><span class="sum">국민은행 · 2금고 · 연속 8년 이상</span></div>'+
+      '<div class="tw"><table>'+THEAD+'<tbody><tr class="tb-empty"><td><span class="sr-only">비어 있음</span></td><td></td><td></td><td></td><td></td><td></td></tr></tbody></table></div>'+
+      '<p class="tb-empty-note">서울특별시(예시)에 국민은행이 2금고를 8년 이상 맡은 기관이 없습니다. <button type="button" class="lnk">연속 수행 조건 풀기</button> 또는 다른 지역을 고르세요.</p></div>'+
+  '</div></div>';
+}
+document.getElementById('scr1').innerHTML='<div class="scr">'+scr1()+'</div>';
+document.getElementById('scr2').innerHTML='<div class="scr">'+seoulKB('s2',[],null)+'</div>';
+document.getElementById('scr3').innerHTML='<div class="scr">'+seoulKB('s3',['gara','nuri','dasol'],'다솔구','줄을 펼치면 그 구 칸에 선택 표시(흰 띠 + 파랑 심, 지금 지도와 같음)가 붙고, 지도에서 칸을 누르면 그 구 기관 줄이 펼쳐집니다.')+'</div>';
+document.getElementById('scr4').innerHTML='<div class="scr">'+scr4()+'</div>';
+
+var CT=[
+ ['kb','국민은행','KB Yellow Positive <span class="v">#FFBC00</span> (PANTONE 130 C, R255 G188 B0)','KB국민카드 CI 소개 card.kbcard.com/SVC/DVIEW/HSJMCXCROCIC0025 (사용자 제공, 2026-12-11 열람) · 저장소 기존 출처 kbfg.com CI','막대 안 잉크 글자 9.6:1. 흰 바탕과 1.69:1이라 테두리 KB Dark Gray #545045(흰 바탕 8.0:1)를 반드시 같이 씀'],
+ ['sh','신한은행','Shinhan Blue <span class="v">#0046FF</span> (PANTONE 2388 C, R0 G70 B255), 테두리 Navy Blue <span class="v">#00236E</span>','신한금융그룹 CI shinhangroup.com/en/about/identity/ci (사용자 제공, 2026-12-11 열람)','막대 안 흰 글자 6.3:1, 흰 바탕과 6.3:1']
+];
+['nh','wr','hn','im','bs','kn','gj','jb','ibk','jj'].forEach(function(k){CT.push([k,NAME[k],'미확인','출처를 찾지 못함 — 만들지 않음','흰 막대 + 테두리 #4f5963(7.1:1) + 잉크 글자']);});
+document.getElementById('ctab').innerHTML=CT.map(function(c){
+  return '<tr><th scope="row">'+c[1]+'</th><td><span class="bar '+cls(c[0])+'"></span></td><td>'+c[2]+'</td><td>'+c[3]+'</td><td>'+c[4]+'</td></tr>';
+}).join('');
+
+document.addEventListener('click',function(e){
+  var b=e.target.closest('.nm[aria-controls]');
+  if(b){var tr=document.getElementById(b.getAttribute('aria-controls'));var o=b.getAttribute('aria-expanded')==='true';b.setAttribute('aria-expanded',String(!o));tr.hidden=o;return;}
+  var s=e.target.closest('[data-opt]');
+  if(s){document.body.classList.toggle('mapB',s.getAttribute('data-opt')==='B');
+    document.querySelectorAll('[data-opt]').forEach(function(x){x.setAttribute('aria-pressed',String(x===s));});}
+});
+})();
+</script>
+</body>
+</html>

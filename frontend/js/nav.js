@@ -441,6 +441,13 @@
     return !fresh && !!id && id !== activeId && (tabs || []).some(function (t) { return t.id === id; });
   };
 
+  // 사용자가 연 적 없이 자동으로 심긴 탭(로그인 때 지도)을 걷어 낸다. 고정 탭(pin)이거나 seedId가 비면 그대로.
+  nav.dropSeedTab = function (tabs, seedId, pinId) {
+    const list = tabs || [];
+    if (!seedId || (pinId && seedId === pinId)) return list.slice();
+    return list.filter(function (t) { return t.id !== seedId; });
+  };
+
   // 닫은 뒤 활성: 닫은 게 활성이 아니면 그대로, 활성이면 오른쪽 이웃 → 왼쪽 이웃 → null.
   nav.closeTab = function (tabs, id, activeId, pinId) {
     const list = tabs || [];

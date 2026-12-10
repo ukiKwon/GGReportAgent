@@ -599,6 +599,7 @@
   let noticeTimer = null;
   let navResume = false;        // activateItem 동안만 true — 이미 열려 있던 다른 탭으로 돌아오는 중(각 화면 mount가 app.isResuming()으로 읽는다)
   let navScroll = {};           // 탭 id → [{e,id,t,l}] 떠날 때의 스크롤(메모리만)
+  let navSeedId = null;         // 로그인·로그아웃 때 resetScreens가 자동으로 심은 지도 탭 id — 사용자가 직접 연 적이 없으면 시작화면이 열릴 때 걷어 낸다
 
   function navContext() {
     const session = root.store.loadSession();
@@ -735,6 +736,11 @@
     const id = root.nav.homeItemId(navBuilt, navActiveId, navTabs, navContext());
     const item = id ? findNavItem(id) : null;
     if (item) { navHoming = true; try { openNavItem(item); } finally { navHoming = false; } }
+    if (item && navSeedId) {   // 시작화면이 열렸으면 자동으로 심긴 지도 탭은 걷어 낸다(마스터처럼 시작화면이 없는 계정은 여기 오지 않아 지도 탭이 그대로다)
+      navTabs = root.nav.dropSeedTab(navTabs, navSeedId, pinId());
+      navSeedId = null;
+      drawTabs();
+    }
     flushOverdue();   // 시작화면이 열린 '뒤에' 경과 팝업을 띄운다(사용자 11-16, design P1-2) — 열기 전에 띄우면 팝업 뒤에서 화면이 바뀌어 포커스가 엇갈린다
   }
 
@@ -759,6 +765,7 @@
     navTabs = []; navActiveId = null; navScroll = {};
     const mapBtn = document.getElementById('tab-btn-map');
     if (mapBtn) mapBtn.click();   // 지도 탭으로 — onTabChange → syncNavActive가 탭을 [지도] 하나로 다시 채운다
+    navSeedId = 'map';            // 이 지도 탭은 사용자가 연 것이 아니다(시작화면이 열리면 걷어 낸다)
   };
 
   // 화면이 바뀔 때마다(어느 경로든) 불린다: 활성 항목 갱신 → 탭 보관 → 그 카테고리만 열기.
@@ -851,6 +858,7 @@
       showTabNotice('화면은 최대 ' + root.nav.MAX_TABS + '개까지 열어 둘 수 있습니다. 탭을 닫고 다시 열어 주세요.');
       return false;
     }
+    if (item.id === navSeedId) navSeedId = null;   // 사용자가 직접 연 화면이 되었다 — 걷어 내지 않는다
     const resume = root.nav.resumeOf(navTabs, item.id, navActiveId, fresh);   // activateItem 전에 판정(syncNavActive가 탭을 더하기 전)
     if (item.id !== navActiveId) snapScroll(navActiveId);
     activateItem(item, resume);
@@ -1106,6 +1114,7 @@
     navOpen = root.nav.settleOpen(navOpen, navBuilt, navActiveId ? root.nav.accordionOf(navBuilt, navActiveId) : null);
     openCat = navOpen.open;
     const cur = navActiveId ? findNavItem(navActiveId) : null;
+    if (!navTabs.length && navActiveId === 'map') navSeedId = 'map';   // 첫 로드·새로고침으로 심기는 지도 탭도 자동으로 심긴 것이다
     if (cur) navTabs = root.nav.openTab(navTabs, cur, navActiveId, undefined, pinId()).tabs;   // 지금 보는 화면은 처음부터 탭으로
     const apprBtn = document.getElementById('btn-appr');   // 결재함 권한(서버 approvals 키·역할 메뉴)이 있을 때만
     if (apprBtn) apprBtn.style.display = findNavItem('approvals') ? '' : 'none';

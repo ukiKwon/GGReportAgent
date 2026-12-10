@@ -102,7 +102,13 @@ test('app.js: showSoon이 사전준비·현황판 분기를 처리하고, 시작
   assert.ok(/root\.nav\.expectsHome\(args\.ctx, !!\(root\.portal && root\.portal\.mount\)\)/.test(APP_SRC));
   assert.ok(/if \(!deferOverdue && root\.overdue && root\.overdue\.onLogin\)/.test(APP_SRC));
   // 홈 자동 열림은 navHoming 표시를 켜고 연다(사이드바 저장값을 덮어쓰지 않게 — nav.navigatedOpen auto)
-  assert.ok(/if \(item\) \{ navHoming = true; try \{ openNavItem\(item\); \} finally \{ navHoming = false; \} \}\s*flushOverdue\(\);/.test(APP_SRC));
+  // 순서: openNavItem(navHoming 표시) → 시드 지도 탭 걷어내기(dropSeedTab) → flushOverdue (사이에 시드 블록이 있어도 된다)
+  assert.ok(/if \(item\) \{ navHoming = true; try \{ openNavItem\(item\); \} finally \{ navHoming = false; \} \}/.test(APP_SRC));
+  const iOpen = APP_SRC.indexOf('if (item) { navHoming = true; try { openNavItem(item); }');
+  const iSeed = APP_SRC.indexOf('if (item && navSeedId) {', iOpen);
+  const iDrop = APP_SRC.indexOf('root.nav.dropSeedTab(', iOpen);
+  const iFlush = APP_SRC.indexOf('flushOverdue();', iOpen);
+  assert.ok(iOpen > 0 && iSeed > iOpen && iDrop > iSeed && iFlush > iDrop);
   assert.ok(/overduePending = deferOverdue \? args : null;\s*app\.onProfileChanged\(\);/.test(APP_SRC));
   // 공용 모달 닫기에서 #pp-modal은 제외(prep.js가 requestClose로 처리)
   assert.ok(/ov\.id !== 'tm-modal' && ov\.id !== 'pp-modal'/.test(APP_SRC));

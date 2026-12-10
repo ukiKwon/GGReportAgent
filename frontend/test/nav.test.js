@@ -738,3 +738,15 @@ test('일정관리 소제목: 대표·본부장·영업부장은 주요 일정 �
   assert.ok(!nav.build(ALL_ON, { role: '임원', master: true }).some(function (c) { return c.items.some(function (i) { return i.id === nav.EXEC_EVENTS_ID; }); }), '마스터는 서버가 막는다');
   assert.ok(!nav.build({ map: false }, { role: '영업팀' }).some(function (c) { return c.items.some(function (i) { return i.id === nav.EXEC_EVENTS_ID; }); }), 'map 키 꺼짐');
 });
+
+test('dropSeedTab: 자동으로 심긴 탭만 걷어 낸다(고정 탭·빈 seed·없는 id는 그대로, 원본은 바꾸지 않는다)', function () {
+  const tabs = [{ id: 'soon:시작화면' }, { id: 'map' }];
+  assert.deepStrictEqual(nav.dropSeedTab(tabs, 'map', 'soon:시작화면'), [{ id: 'soon:시작화면' }]);
+  assert.deepStrictEqual(tabs, [{ id: 'soon:시작화면' }, { id: 'map' }], '원본 불변');
+  const one = [{ id: 'map' }];
+  const same = nav.dropSeedTab(one, null, null);
+  assert.deepStrictEqual(same, one);
+  assert.notStrictEqual(same, one, '복사본');
+  assert.deepStrictEqual(nav.dropSeedTab([{ id: 'map' }], 'map', 'map'), [{ id: 'map' }], '고정 탭은 그대로');
+  assert.deepStrictEqual(nav.dropSeedTab([{ id: 'a' }], 'map', null), [{ id: 'a' }]);
+});
