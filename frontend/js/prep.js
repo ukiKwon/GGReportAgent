@@ -1453,7 +1453,7 @@
       syncTbd();
       syncDateDirty();   // 되살린 날짜 초안이 저장값과 다르면 [저장] 강조를 다시 건다(사용자 12-06)
       syncPtDirty();     // 4단계 발표 일시·장소 초안도 같게(12-11)
-      if (model.access && root.proposalaccess) root.proposalaccess.afterPaint(box, model.access, pt.phaseOf(S.stepIdx));   // 열람 허가(READ) 구간은 입력·저장 단추를 없앤다
+      if (model.access && root.proposalaccess) root.proposalaccess.afterPaint(box, model.access, pt.phaseOf(S.stepIdx), d.view);   // 열람 허가(READ) 구간은 입력·저장 단추를 없앤다(서버가 허용한 담당 배정 단추는 남긴다)
       if (root.proposalaccess && root.proposalaccess.afterPaintGrant) root.proposalaccess.afterPaintGrant(box, d.view);   // 허가로 연 상세는 전 구간 읽기 전용
       if (S.live) { const lv = el('ts-live'); if (lv) lv.textContent = paVeil ? '' : S.live; S.live = ''; }   // 가려진 구간은 단계 이름·상태를 읽어 주지 않는다
     } else {
@@ -3380,7 +3380,7 @@
 
   // ════════════════════════════════════════════════════════════════
   // 제출서류 단계(단계 id SUBMIT_DOCS) — design-reviewer 2026-12-03_0018_a90671f8. 순수 렌더러·문구·오류 매핑은 preptask.js(pt.submitDocsHtml·pt.sdError·pt.sdDialogHtml).
-  // 표에 '동작' 칸이 없다 — 줄을 두 번 누르거나 Enter = 가운데 창. 지우기 없음(미사용으로 옮긴다). 단계 번호는 쓰지 않는다.
+  // 표에 '동작' 칸이 없다 — 줄을 한 번 누르거나 Enter = 가운데 창. 지우기 없음(미사용으로 옮긴다). 단계 번호는 쓰지 않는다.
   // S.sd = { bid, state('loading'|'ok'|'err'), status, d(GET 응답), open{묶음번호:bool}, src{state,lines,runId}, line, lineErr, importing, busy{id:true}, openItem, unusedOpen, autoTried }
   // 가져오기 끝점의 base_run_id는 응답 import.base_run_id를 해석하지 않고 그대로 다시 보낸다.
   // ════════════════════════════════════════════════════════════════
@@ -3560,9 +3560,14 @@
     const sd = sdNow();
     if (sd && t && t.classList && t.classList.contains('sd-unused')) sd.unusedOpen = t.open === true;
   }
-  // ── 줄: 두 번 누르기·Enter·↑↓·Home·End ──
+  // ── 줄: 한 번 누르기·Enter·↑↓·Home·End ──
   const SD_SKIP = 'td.sd-ckc, input, button, a, label, select, textarea';
-  function sdRowOf(e) { const t = e.target; return t && t.closest ? t.closest('tr.sd-row') : null; }
+  // 눌러서 창을 열 줄. '준비됨' 칸·단추·링크를 누른 것이면 null(그 동작만 한다).
+  prep.sdClickRow = function (e) {
+    const t = e && e.target;
+    const tr = t && t.closest ? t.closest('tr.sd-row') : null;
+    return tr && !t.closest(SD_SKIP) ? tr : null;
+  };
   function sdRowEl(id) { const n = sdId(id); return n ? el('pp-case').querySelector('tr.sd-row[data-item="' + n + '"]') : null; }
   function sdRows() {   // 접힌 미사용 칸의 줄은 건너뛴다
     return Array.prototype.filter.call(el('pp-case').querySelectorAll('.ts-sec.sd tr.sd-row'), function (n) {
@@ -3571,14 +3576,9 @@
     });
   }
   function sdOpenRow(tr) { sdOpenDlg(tr.getAttribute('data-unused') === '1' ? 'unused' : 'edit', tr.getAttribute('data-item'), tr); }
-  function onSdDbl(e) {
-    const tr = sdRowOf(e);
-    if (!tr || e.target.closest(SD_SKIP)) return;
-    sdOpenRow(tr);
-  }
-  function onSdDown(e) {   // 두 번 누를 때 글자가 선택되지 않게
-    const tr = sdRowOf(e);
-    if (tr && e.detail > 1 && !e.target.closest(SD_SKIP)) e.preventDefault();
+  function onSdClick(e) {
+    const tr = prep.sdClickRow(e);
+    if (tr) sdOpenRow(tr);
   }
   function onSdKey(e) {
     const tr = e.target && e.target.classList && e.target.classList.contains('sd-row') ? e.target : null;   // 체크칸에서 Enter는 아무 일도 하지 않는다
@@ -3637,7 +3637,10 @@
     const row = it ? sdRowEl(st.id) : null;
     if (row) row.classList.add('is-open');
     sd.openItem = it ? st.id : 0;
+    const openedAt = Date.now();
     ov.addEventListener('click', function (e) {
+      // 줄을 습관대로 두 번 누르면 둘째 클릭이 방금 연 창(바깥이면 닫힘)에 닿는다 — 버린다.
+      if (e.detail > 1 && Date.now() - openedAt < 600) { e.stopPropagation(); return; }
       const b = e.target && e.target.closest ? e.target.closest('button') : null;
       if (!b) return;
       if (b.id === 'sd-m-close') dl.requestClose(ov);
@@ -4194,9 +4197,8 @@
     r.addEventListener('focusin', onSheetFocus);   // 위원회 금리 칸 '%'·'+' 표기(사용자 12-06)
     r.addEventListener('focusout', onSheetFocus);
     r.addEventListener('focusin', onSecFocus);      // 위원회 구획은 하나만 펼친다 — 다른 구획 안으로 커서가 들어오면 그 구획으로(사용자 12-06)
-    // 제출서류 표: 줄을 두 번 누르거나 Enter = 창(동작 칸 없음). 위임 하나씩.
-    r.addEventListener('dblclick', onSdDbl);
-    r.addEventListener('mousedown', onSdDown);
+    // 제출서류 표: 줄을 한 번 누르거나 Enter = 창(동작 칸 없음). 위임 하나씩.
+    r.addEventListener('click', onSdClick);
     r.addEventListener('keydown', onSdKey);
     r.addEventListener('toggle', onSdToggle, true);   // <details>의 toggle은 거품이 일지 않아 잡아서 받는다
     // 파일 고르는 숨은 입력 — 보이는 <button>이 .click()한다(display:none 입력을 label로 감싸지 않는다).

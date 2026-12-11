@@ -21,7 +21,7 @@
     ['notice-collect', 'soon:공고 자동 수집', '공고 자동 수집'],
     ['proposal-prep', 'soon:사전준비', '제안 준비 현황'],
     ['org-progress', 'soon:기관별 진행 현황', '기관별 일정'],   // 12-07 대표·본부장·영업부장 화면(exechome.js). 서버 API 첫 마디 exec-home 과 겹치지 않게 org-progress. 주소·id 는 옛 이름 그대로, 글자만 '기관별 일정'
-    ['event-table', 'soon:행사표', '행사별 일정'],   // 영업 3역할·대표·본부장 화면(임원·영업부장은 첫 화면). 옛 #/event-manage 는 ALIASES 가 여기로 보낸다
+    ['event-table', 'soon:행사표', '주요 일정'],   // 영업 3역할·대표·본부장 화면(임원·영업부장은 첫 화면). 옛 #/event-manage 는 ALIASES 가 여기로 보낸다
     ['board-writing', 'soon:이사회 자료', '이사회 자료 작성'],
     ['my-tasks', 'tasks', '작업함'],
     ['proposal-team', 'soon:제안팀', '제안팀 구성·배정'],
@@ -54,10 +54,10 @@
   // 메뉴 항목이 아닌 화면: 서비스 소개(랜딩)·로그인. nav id가 없다.
   LABEL_BY_NAME.set('intro', '서비스 소개');
   LABEL_BY_NAME.set('login', '로그인');
-  // 합쳐진 옛 주소(즐겨찾기) → 새 주소. 12-08 '행사 일정 관리' → '행사별 일정'.
+  // 합쳐진 옛 주소(즐겨찾기) → 새 주소. 12-08 '행사 일정 관리' → '주요 일정'(12-11 이름 통일).
   // 12-11 '제안서 진행 현황' 메뉴 삭제 → 옛 #/proposals 는 작업함으로.
   const ALIASES = new Map([['event-manage', 'event-table'], ['proposals', 'my-tasks']]);
-  LABEL_BY_NAME.set('event-manage', '행사별 일정');
+  LABEL_BY_NAME.set('event-manage', '주요 일정');
   LABEL_BY_NAME.set('proposals', '작업함');
 
   router.TITLE_SUFFIX = TITLE_SUFFIX;

@@ -118,7 +118,7 @@ test('이사회 부의는 영업추진 준비 > 연관 업무 아래"구현 예�
   assert.deepStrictEqual(items(built, 'scan').map(function (i) { return i.label; }),
     ['대시보드', '목표/관심 기관 설정', '은행별 선정 현황', '은행별 선정현황(진짜)']);
   assert.deepStrictEqual(items(built, 'plan').map(function (i) { return i.label; }),
-    ['대시보드', '행사별 일정', '이사회 자료 작성', '기관 사업계획']);   // 12-08 일정관리 › 행사별 일정(영업팀도 본다). 기관 사업계획은 12-06 기관·입찰 현황에서 연관 업무로 옮겼다
+    ['대시보드', '주요 일정', '이사회 자료 작성', '기관 사업계획']);   // 12-08 일정관리 › 주요 일정(영업팀도 본다). 기관 사업계획은 12-06 기관·입찰 현황에서 연관 업무로 옮겼다
 });
 
 test('showSubs: 영업팀은 scan·plan(소제목 2개, 11-27)·manage·tools true, 평평한 relate·시스템 관리는 false, 예산팀 제안서 작성·관리·둘러보기 기관·입찰 현황은 false', function () {
@@ -233,7 +233,7 @@ test('3단 구조: 대분류 7개 이름·소속(시작화면 단독 + 정의 �
   nav.CATEGORIES.forEach(function (c) { by[c.id] = c.items.map(function (i) { return (i.sub || '') + '>' + i.label; }); });
   assert.deepStrictEqual(by.scan, ['기관 선정>목표/관심 기관 설정', '보유 현황>은행별 선정 현황', '보유 현황>은행별 선정현황(진짜)',
     '입찰 공고>대시보드', '입찰 공고>공고 자동 수집']);   // 12-06 메뉴 개편
-  assert.deepStrictEqual(by.plan, ['제안 준비>대시보드', '일정관리>행사별 일정', '일정관리>기관별 일정', '연관 업무>이사회 자료 작성', '연관 업무>기관 사업계획']);   // 협약준비 task 21칸은 메뉴에서 삭제(11-24), 일정관리는 12-07, 12-08 통합
+  assert.deepStrictEqual(by.plan, ['제안 준비>대시보드', '일정관리>주요 일정', '일정관리>기관별 일정','연관 업무>이사회 자료 작성', '연관 업무>기관 사업계획']);   // 협약준비 task 21칸은 메뉴에서 삭제(11-24), 일정관리는 12-07, 12-08 통합
   assert.deepStrictEqual(by.manage, ['진행·작성>제안팀 구성·배정', '진행·작성>작업함',
     '진행·작성>공동 작성·버전 관리', '검토·제출>내부 검토 의견', '검토·제출>제안서 확인']);
   assert.deepStrictEqual(by.apprbox, ['>결재함']);
@@ -500,7 +500,7 @@ test('제안서 작성·관리 역할별 노출: 공동 작성·내부 검토 �
 test('영업팀: 영업추진 준비는 소제목 2개(제안 준비 › 대시보드, 연관 업무 › 이사회 자료 작성·기관 사업계획)를 그린다 (11-27, 12-06)', function () {
   const plan = nav.build(ALL_ON, { role: '영업팀' }).filter(function (c) { return c.id === 'plan'; })[0];
   assert.deepStrictEqual(plan.items.map(function (i) { return i.sub + '>' + i.label; }),
-    ['제안 준비>대시보드', '일정관리>행사별 일정', '연관 업무>이사회 자료 작성', '연관 업무>기관 사업계획']);   // 12-08: 영업팀원은 일정관리 아래 행사별 일정 하나만
+    ['제안 준비>대시보드', '일정관리>주요 일정', '연관 업무>이사회 자료 작성', '연관 업무>기관 사업계획']);   // 12-08: 영업팀원은 일정관리 아래 주요 일정 하나만
   assert.strictEqual(plan.showSubs, true);
   assert.deepStrictEqual(plan.items.map(function (i) { return i.id; }), [nav.PREP_ID, nav.EXEC_EVENTS_ID, nav.BOARD_ID, nav.PLANS_ID]);
 });
@@ -716,7 +716,7 @@ test('기관 입찰 현황 경계(11-29): 시험이 쓰는 ALL_ON은 복사본�
   assert.strictEqual(ALL_ON.map, true);
 });
 
-test('일정관리 소제목: 대표·본부장·영업부장은 주요 일정 → 기관별 일정, 영업팀원·팀장은 행사별 일정', function () {
+test('일정관리 소제목: 모든 직급이 \'주요 일정\' — 대표·본부장·영업부장은 뒤에 기관별 일정이 붙는다(12-11)', function () {
   ['임원', '영업부장'].forEach(function (role) {
     const plan = nav.build({ map: true }, { role: role }).filter(function (c) { return c.id === 'plan'; })[0];   // map 키만(이사회 자료 작성 등 tasks 항목 없음) — 일정관리가 유일한 소제목
     const sched = plan.items.filter(function (i) { return i.sub === '일정관리'; });
@@ -725,10 +725,10 @@ test('일정관리 소제목: 대표·본부장·영업부장은 주요 일정 �
   });
   const exec = nav.build({ map: true }, { role: '임원' }).filter(function (c) { return c.id === 'plan'; })[0];
   assert.deepStrictEqual(exec.items.map(function (i) { return i.sub; }), ['일정관리', '일정관리']);
-  // 영업팀원·영업팀장은 일정관리 아래 행사별 일정 하나만(서버 manageViewer = 쓰기 후보 영업 3역할 + 대표·본부장)
+  // 영업팀원·영업팀장은 일정관리 아래 주요 일정 하나만(서버 manageViewer = 쓰기 후보 영업 3역할 + 대표·본부장)
   ['영업팀', '영업팀장'].forEach(function (role) {
     const sales = nav.build({ map: true }, { role: role }).filter(function (c) { return c.id === 'plan'; })[0];
-    assert.deepStrictEqual(sales.items.filter(function (i) { return i.sub === '일정관리'; }).map(function (i) { return [i.id, i.label]; }), [[nav.EXEC_EVENTS_ID, '행사별 일정']], role);
+    assert.deepStrictEqual(sales.items.filter(function (i) { return i.sub === '일정관리'; }).map(function (i) { return [i.id, i.label]; }), [[nav.EXEC_EVENTS_ID, '주요 일정']], role);
     assert.strictEqual(sales.showSubs, true, role);
   });
   ['디자이너', '전산팀', '전산팀장', '예산팀', '예산팀장', ''].forEach(function (role) {

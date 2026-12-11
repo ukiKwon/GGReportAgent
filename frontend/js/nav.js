@@ -57,15 +57,15 @@
   const TEAM_ROLES = ['영업팀', '영업팀장', '영업부장'];
   const BANK_HOLDINGS_ID = 'map:holdings';
   nav.BANK_HOLDINGS_ID = BANK_HOLDINGS_ID;
-  // 기관별 일정·행사별 일정(대표·본부장·영업부장, 2026-12-07, exechome.js) — exechome.CASES_ID·EVENTS_ID 와 같아야 한다(시험이 대조). id 는 옛 이름 그대로(글자만 바뀜).
+  // 기관별 일정·주요 일정(대표·본부장·영업부장, 2026-12-07, exechome.js) — exechome.CASES_ID·EVENTS_ID 와 같아야 한다(시험이 대조). id 는 옛 이름 그대로(글자만 바뀜).
   // 보이는 사람 = 서버 map 키 AND 역할 글자 '임원'(대표·본부장, roles.EXEC) 또는 '영업부장'(마스터 제외). 대표/본부장 직위는 프로필에 없어 역할 글자로만 가른다 — 진짜 판정은 서버(EventSchedules.execViewer)가 403 으로 한다.
   // 서버 메뉴 키를 새로 만들지 않는다(키 8개 동결). 메뉴 순서 카탈로그(menu-order-catalog.json)에도 넣지 않는다 — plan 의 fixedSubs('일정관리')가 순서 고정 소제목이다.
   const EXEC_CASES_ID = 'soon:기관별 진행 현황';
   const EXEC_EVENTS_ID = 'soon:행사표';
   const EXEC_ROLES = [roles.EXEC, roles.FINAL_APPROVER];
-  // 행사별 일정(12-08 통합, eventsched.js) — 서버 EventSchedules.manageViewer 와 같다: 영업팀·영업팀장·영업부장 + 대표·본부장('임원'). 마스터 제외. 서버 map 키 AND 역할.
+  // 주요 일정(12-08 통합, 12-11 모든 직급 같은 이름, eventsched.js) — 서버 EventSchedules.manageViewer 와 같다: 영업팀·영업팀장·영업부장 + 대표·본부장('임원'). 마스터 제외. 서버 map 키 AND 역할.
   const EVENT_LIST_ROLES = TEAM_ROLES.concat([roles.EXEC]);
-  // 로그인 뒤 첫 화면(맨 앞 고정 탭) = 행사별 일정(사용자 12-07 오후). '첫 화면이 무엇인가'는 이 별칭 한 곳에서만 정한다.
+  // 로그인 뒤 첫 화면(맨 앞 고정 탭) = 주요 일정(사용자 12-07 오후). '첫 화면이 무엇인가'는 이 별칭 한 곳에서만 정한다.
   const EXEC_HOME_ID = EXEC_EVENTS_ID;
   // 첫 화면으로 보내는 역할. 영업부장을 포털(시작화면)에 남기려면 여기서 roles.FINAL_APPROVER 만 뺀다(메뉴 노출은 EXEC_ROLES 가 따로 정한다).
   const EXEC_HOME_ROLES = EXEC_ROLES.slice();
@@ -123,10 +123,10 @@
       Object.assign(soon('입찰 공고', '공고 자동 수집', undefined, '', false, COLLECT_NOTICE_ID, COLLECT_NOTICE_ROLES), { allowMaster: true })] },   // 준비중 배지 — 전산팀·전산팀장·관리자(사용자 11-23)
     // 소제목 '제안 준비'·'연관 업무'는 항목이 하나씩이지만 soloSubs로 그린다(사용자 11-27). 둘 다 보여야 그려지므로 '이사회 자료 작성'만 보이는 재무·디자이너·마스터에게는 소제목 없이 항목만 나온다.
     // 협약준비 단위 task는 메뉴 없이 제안 준비 현황 → 기관 상세 단계에서 진행한다(사용자 11-24).
-    // 12-07: 소제목 '일정관리'(행사별 일정·기관별 일정)를 제안 준비와 연관 업무 사이에 둔다. fixedSubs = 서버 순서 카탈로그에 없는 순서 고정 소제목(menu-order-catalog.test.js 가 인정).
+    // 12-07: 소제목 '일정관리'(주요 일정·기관별 일정)를 제안 준비와 연관 업무 사이에 둔다. fixedSubs = 서버 순서 카탈로그에 없는 순서 고정 소제목(menu-order-catalog.test.js 가 인정).
     { id: 'plan', title: '영업추진 준비', subs: ['제안 준비', '일정관리', '연관 업무'], fixedSubs: ['일정관리'], soloSubs: true, items: [
       Object.assign(soon('제안 준비', '대시보드', '', '', false, PREP_ID, TEAM_ROLES), { tabLabel: '제안 준비 현황' }),   // 메뉴 이름 대시보드(사용자 12-04 — 메뉴만, 화면 머리·탭 제목은 '제안 준비 현황' 유지)
-      soon('일정관리', '행사별 일정', '', '', false, EXEC_EVENTS_ID, EVENT_LIST_ROLES, 'map'),   // 실제 화면(eventsched.js, #evs-root) — 배지 없음, 노출 = map 키 AND 영업 3역할·임원(마스터 제외)
+      soon('일정관리', '주요 일정', '', '', false, EXEC_EVENTS_ID, EVENT_LIST_ROLES, 'map'),   // 실제 화면(eventsched.js, #evs-root) — 배지 없음, 노출 = map 키 AND 영업 3역할·임원(마스터 제외)
       soon('일정관리', '기관별 일정', '', '', false, EXEC_CASES_ID, EXEC_ROLES, 'map'),   // exechome.js — 임원·영업부장
       soon('연관 업무', '이사회 자료 작성', '',
            '수익성 분석표(엑셀)의 수치를 이사회 자료(워드)의 정해진 자리에 자동으로 채웁니다.', true, BOARD_ID),
@@ -188,7 +188,7 @@
   // 경과 요약 팝업은 이때 잠시 미루고, 실제로 포털이 열리지 않으면(homeItemId가 null) 그때 띄운다.
   // 계정의 시작화면 항목 id(맨 앞 고정 탭이자 제목 클릭 목적지): 대상 역할 = HOME_ID(포털), 재무 = BOARD_ID(이사회 자료 작성), 마스터·그 밖 = null(없음, 제목은 지도로).
   nav.homeIdFor = function (ctx) {
-    if (nav.roleIn(EXEC_HOME_ROLES, ctx)) return EXEC_HOME_ID;   // 12-07: 대표·본부장·부장은 행사별 일정이 첫 화면(영업부장은 HOME_ROLES 에도 들지만 이쪽이 먼저)
+    if (nav.roleIn(EXEC_HOME_ROLES, ctx)) return EXEC_HOME_ID;   // 12-07: 대표·본부장·부장은 주요 일정이 첫 화면(영업부장은 HOME_ROLES 에도 들지만 이쪽이 먼저)
     if (nav.roleIn(HOME_ROLES, ctx)) return HOME_ID;
     if (nav.roleIn(FINANCE_ROLES, ctx)) return BOARD_ID;
     return null;
@@ -199,13 +199,12 @@
     if (hid === BOARD_ID) return true;
     return !!portalReady && hid === HOME_ID;
   };
-  // 임원·영업부장의 첫 화면(행사별 일정) 본체(exechome.mount)가 있을 때 경과 팝업을 미룬다(expectsHome 의 짝). 본체가 없으면 지금처럼 바로 띄운다.
+  // 임원·영업부장의 첫 화면(주요 일정) 본체(exechome.mount)가 있을 때 경과 팝업을 미룬다(expectsHome 의 짝). 본체가 없으면 지금처럼 바로 띄운다.
   nav.expectsExecHome = function (ctx, execReady) {
     return !!execReady && nav.homeIdFor(ctx) === EXEC_HOME_ID;
   };
   // 두 화면과 첫 진입 팝업(exechome.onLogin)의 대상 역할.
   nav.isExecViewer = function (ctx) { return nav.roleIn(EXEC_ROLES, ctx); };
-  nav.eventListLabel = function (ctx) { return nav.isExecViewer(ctx) ? '주요 일정' : '행사별 일정'; };
   nav.homeItemId = function (built, activeId, tabs, ctx) {
     const hid = nav.homeIdFor(ctx);
     if (!hid) return null;
@@ -279,7 +278,7 @@
           }
         } else if (it.withKey ? (v[it.withKey] === true && (!it.onlyTeams || nav.teamIn(it.onlyTeams, ctx)) && (!it.onlyRoles || nav.roleIn(it.onlyRoles, ctx)))
                    : it.onlyRoles ? (nav.roleIn(it.onlyRoles, ctx) || (it.allowMaster === true && !!(ctx && ctx.master))) : (sales || (it.visibleWithTasks && v.tasks === true))) {
-          const built = { label: it.id === EXEC_EVENTS_ID ? nav.eventListLabel(ctx) : it.label, key: null, sub: sub, id: it.id || 'soon:' + it.label,
+          const built = { label: it.label, key: null, sub: sub, id: it.id || 'soon:' + it.label,
                           soon: true, tag: it.tag, note: it.note };
           if (it.tabLabel) built.tabLabel = it.tabLabel;   // 열린 화면 탭 이름(메뉴 이름과 다를 때만)
           if (it.front) { built.front = true; bySub[sub].front.push(built); } else bySub[sub].soon.push(built);

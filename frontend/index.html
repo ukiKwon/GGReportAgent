@@ -2100,12 +2100,10 @@
   .sd-ck input { width:18px; height:18px; margin:0; accent-color:var(--accent-color); cursor:pointer; }
   .sd-ck input:focus-visible { outline:2px solid var(--accent-color); outline-offset:2px; }
   .sd-tbl tr[aria-busy="true"] .sd-ck, .sd-tbl tr[aria-busy="true"] .sd-ck input { cursor:progress; }
-  /* 줄 두 번 누르기(담당만 .sd-row) */
-  .sd-tbl tbody tr.sd-row { cursor:default; }
+  /* 줄 한 번 누르면 수정 창(담당만 .sd-row) */
+  .sd-tbl tbody tr.sd-row { cursor:pointer; }
   .sd-tbl tbody tr.sd-row:hover > *, .sd-tbl tbody tr.sd-row.is-open > * { background:var(--panel2); }
   .sd-tbl tbody tr.sd-row:focus-visible { outline:2px solid var(--accent-color); outline-offset:-2px; }
-  .sd-cue { float:right; margin-left:8px; font-size:14px; font-weight:400; color:var(--muted); visibility:hidden; }
-  .sd-tbl tr.sd-row:hover .sd-cue, .sd-tbl tr.sd-row:focus-visible .sd-cue { visibility:visible; }   /* 한 번 누른 줄에 남지 않게 :focus·.is-open에는 걸지 않는다(사용자 12-01) */
   /* 읽기 전용 '준비됨' 칸 */
   .sd-st { display:inline-flex; align-items:center; gap:4px; font-size:14px; }
   .sd-st.ok { color:var(--blue); } .sd-st.miss { color:var(--orange); font-weight:700; } .sd-st.off { color:var(--muted); }

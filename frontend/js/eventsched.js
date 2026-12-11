@@ -1,6 +1,6 @@
 (function (root) {
   'use strict';
-  // 행사별 일정(NEXT 151 ②, 12-08 통합): 영업팀원·영업팀장·영업부장은 행사의 날짜·시각·장소·참석·메모를 고치고, 대표·본부장은 자기 참석 칸만 고친다(PUT …/my-attend, attend_save).
+  // 주요 일정(NEXT 151 ②, 12-08 통합): 영업팀원·영업팀장·영업부장은 행사의 날짜·시각·장소·참석·메모를 고치고, 대표·본부장은 자기 참석 칸만 고친다(PUT …/my-attend, attend_save).
   // 서버: GET /event-schedules(목록, 화면 event_sched · 버튼 tab_open|refresh) · PUT /bidcases/{건}/events/{행사}(한 건 통째 저장, 버튼 edit_save, base_rev 필수).
   //   ExecHomeUiIds 허용 목록과 1:1(시험이 서버 소스와 대조). 오류 본문은 {detail:{code,message}} — 400 BAD_* 칸 옆 표시, 409 STALE_EVENT 등 다시 불러오기, 403·404 고정 안내(이사회 담당 아님 403 은 팝업 유지).
   // 규칙: docs/화면규칙/행사 일정 관리.md 사용자 결정 12-07 — '고치기' 열 없음(행 더블클릭·Enter로 수정 팝업), 쪽지 UI 없음, 수정일자는 날짜만.
@@ -13,7 +13,7 @@
   const esc = logic.esc;
   const es = {};
 
-  // nav.js 의 EXEC_EVENTS_ID 와 같아야 한다(시험이 대조). 12-08: '행사 일정 관리'를 '행사별 일정' 하나로 합쳤다.
+  // nav.js 의 EXEC_EVENTS_ID 와 같아야 한다(시험이 대조). 12-08: '행사 일정 관리'를 '주요 일정' 하나로 합쳤다.
   es.ID = 'soon:행사표';
   es.SCREEN = 'event_sched';
   es.BTN = { tab: 'tab_open', refresh: 'refresh', save: 'edit_save', attend: 'attend_save' };
@@ -237,7 +237,7 @@
     const emptyText = noDated ? '날짜가 정해진 ' + noDated + ' 없습니다. 날짜는 기관 상세에서 정하면 이 목록에 나옵니다.' : '고른 조건에 맞는 행사가 없습니다.';
     const note = r.list.length ? '' : tbl.noteHtml(emptyText,'<button type="button" data-evs-act="clear">거르기 지우기</button>');
     return (data && data.truncated ? '<p class="pl-warn" role="note">' + esc(eh.TRUNC_EVENTS_MSG) + '</p>' : '') +
-      '<section class="eh-pane">' + filters + '<div class="eh-tscroll"><table class="rs-tt eh-tt eh-evt evs-tt" aria-label="행사별 일정. 날짜, 시간, 행사, 기관, 장소, 참석(대표·본부장·부장), 수정일자. 같은 날 행사는 날짜 칸을 합침">' +
+      '<section class="eh-pane">' + filters + '<div class="eh-tscroll"><table class="rs-tt eh-tt eh-evt evs-tt" aria-label="주요 일정. 날짜, 시간, 행사, 기관, 장소, 참석(대표·본부장·부장), 수정일자. 같은 날 행사는 날짜 칸을 합침">' +
       '<colgroup><col style="width:9%"><col style="width:7%"><col style="width:14%"><col style="width:16%"><col style="width:15%"><col style="width:9%"><col style="width:9%"><col style="width:11%"><col style="width:10%"></colgroup>' +
       head + body + '</table></div>' +
       '<p class="eh-mxnote db-why">' + help + '참석 칸의 - 는 아직 고르지 않은 것입니다. 시간·장소가 비어 있으면 \'미기입\'입니다. 날짜가 없는 행사는 \'확인 필요\'입니다. 날짜가 지난 행사는 회색 바탕입니다.</p></section>' + note;
@@ -249,7 +249,7 @@
     if (code === 403) return '<p class="db-state">' + esc(es.DENIED_MSG) + '</p>';
     if (code === 401) return '<p class="db-state">로그인한 뒤 다시 열어 주세요.</p>';
     const why = r && r.parse ? '서버 응답을 읽지 못했습니다' : (code ? '서버 오류(' + code + ')입니다' : '서버에 연결되지 않았습니다');
-    return '<div class="db-state" role="alert"><p>' + esc('행사별 일정을 불러오지 못했습니다. ' + why + '. [다시 불러오기]를 누르세요.') + '</p><button type="button" data-evs-act="retry">다시 불러오기</button></div>';
+    return '<div class="db-state" role="alert"><p>' + esc('주요 일정을 불러오지 못했습니다. ' + why + '. [다시 불러오기]를 누르세요.') + '</p><button type="button" data-evs-act="retry">다시 불러오기</button></div>';
   };
 
   function attGroup(key, label, cur) {
@@ -306,7 +306,7 @@
 
   // ── DOM ─────────────────────────────────────────────────────────────
   const SK =
-    '<div class="db-head eh-head"><h2 id="evs-title" tabindex="-1">행사별 일정</h2><span id="evs-meta" class="db-why"></span>' +
+    '<div class="db-head eh-head"><h2 id="evs-title" tabindex="-1">주요 일정</h2><span id="evs-meta" class="db-why"></span>' +
     '<span class="eh-acts"><button type="button" id="evs-cases" hidden>기관별 일정 확인</button><button type="button" id="evs-refresh">새로 고침</button></span></div>' +
     '<p class="db-why eh-range" id="evs-range"></p>' +
     '<p id="evs-msg" class="st-line" role="status"></p><div id="evs-live" class="sr-only" role="status" aria-live="polite"></div><div id="evs-body" aria-busy="false"></div>';
@@ -651,12 +651,7 @@
     host.addEventListener('dblclick', onDbl, opt);
     host.addEventListener('keydown', onKey, opt);
     const h = $('evs-title');
-    if (h) {
-      if (root.nav && root.nav.eventListLabel && root.app && root.app.navContext) {
-        h.textContent = root.nav.eventListLabel(root.app.navContext());
-      }
-      h.focus();
-    }
+    if (h) h.focus();
     load(es.BTN.tab);
   };
   es.unmount = function () {

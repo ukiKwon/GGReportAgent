@@ -5,7 +5,7 @@
   // 서버: ExecHomeController — GET /exec-home/cases · GET /exec-home/events?from=&to= (읽기만, 쓰기 요청 없음). 화면 X-Screen-Id exec_home|exec_events · 버튼 X-Button-Id 는
   //   ExecHomeUiIds 허용 목록과 1:1(자기신고, 시험이 서버 소스와 대조). X-Emp-No 는 app.js 의 fetch 덮개가 붙인다.
   // 판정은 서버가 한다 — 범위(대표 전체·본부장 지정 부서·부장 자기 부서)·완료 여부(completed)·다음 일정(next_event). 화면은 정렬·D-n·이번 주 수·달력 칸만 계산한다.
-  // 지금 서버가 주는 값만 그린다: 참석 세 칸은 UNSET→'—', 시각·장소는 비면 '미기입'(날짜 없으면 '—'). '행사별 일정' 화면은 12-08 통합으로 eventsched.js 가 연다.
+  // 지금 서버가 주는 값만 그린다: 참석 세 칸은 UNSET→'—', 시각·장소는 비면 '미기입'(날짜 없으면 '—'). '주요 일정' 화면은 12-08 통합으로 eventsched.js 가 연다.
   // 순수 부분(날짜·정렬·거르기·달력 칸·*Html)은 node 테스트 대상, DOM 부분(mount 이하)은 브라우저 전용.
   const isNode = typeof require === 'function' && typeof module !== 'undefined';
   const logic = isNode ? require('./logic.js') : root.logic;
@@ -304,7 +304,7 @@
     }).join('') : '<tbody>' + tbl.rowHtml(8) + '</tbody>';
     const note = groups.length ? '' : tbl.noteHtml('고른 조건에 맞는 행사가 없습니다.', '<button type="button" data-eh-act="clear">거르기 지우기</button>');
     return (events && events.truncated ? '<p class="pl-warn" role="note">' + esc(eh.TRUNC_EVENTS_MSG) + '</p>' : '') +
-      '<section class="eh-pane">' + filters + '<div class="eh-tscroll"><table class="rs-tt eh-tt eh-evt" aria-label="행사별 일정. 날짜, 시간, 행사, 기관, 장소, 참석(대표·본부장·부장). 같은 날 행사는 날짜 칸을 합침">' +
+      '<section class="eh-pane">' + filters + '<div class="eh-tscroll"><table class="rs-tt eh-tt eh-evt" aria-label="주요 일정. 날짜, 시간, 행사, 기관, 장소, 참석(대표·본부장·부장). 같은 날 행사는 날짜 칸을 합침">' +
       '<colgroup><col style="width:11%"><col style="width:9%"><col style="width:14%"><col style="width:14%"><col style="width:18%"><col style="width:10%"><col style="width:10%"><col style="width:14%"></colgroup>' + head + body + '</table></div>' +
       '<p class="eh-mxnote db-why">참석 칸의 — 는 아직 설정하지 않은 것입니다. 시간·장소가 비어 있으면 \'미기입\'입니다. 같은 날 행사는 날짜 칸을 합칩니다. 날짜가 지난 행사는 회색 바탕입니다.</p></section>' + note;
   };
@@ -384,11 +384,11 @@
   // ── DOM ─────────────────────────────────────────────────────────────
   const SK_CASES =
     '<div class="db-head eh-head"><h2 id="eh-title" tabindex="-1">기관별 일정</h2><span id="eh-meta" class="db-why"></span>' +
-    '<span class="eh-acts"><button type="button" id="eh-sw">행사별 일정 확인</button></span></div>' +
+    '<span class="eh-acts"><button type="button" id="eh-sw">주요 일정 확인</button></span></div>' +
     '<p class="db-why eh-range" id="eh-range"></p>' +
     '<div id="eh-live" class="sr-only" role="status" aria-live="polite"></div><div id="eh-body" aria-busy="false"></div>';
   const SK_EVENTS =
-    '<div class="db-head eh-head"><h2 id="eh-title" tabindex="-1">행사별 일정</h2><span id="eh-meta" class="db-why"></span>' +
+    '<div class="db-head eh-head"><h2 id="eh-title" tabindex="-1">주요 일정</h2><span id="eh-meta" class="db-why"></span>' +
     '<span class="eh-acts"><button type="button" id="eh-sw">기관별 일정 확인</button></span></div>' +
     '<p class="db-why eh-range" id="eh-range"></p>' +
     '<div id="eh-live" class="sr-only" role="status" aria-live="polite"></div><div id="eh-body" aria-busy="false"></div>';
@@ -488,12 +488,12 @@
     if (meta) meta.textContent = g && g.events ? '기준 ' + eh.fullDate(today) : '';
     if (S.view === 'loading') { body.innerHTML = '<p class="db-state">불러오는 중입니다…</p>'; if (range) range.innerHTML = ''; }
     else if (S.view === 'ok' && g && g.events) { body.innerHTML = eh.eventsBodyHtml(S, g.events, today); if (range) range.innerHTML = eh.eventsRangeHtml(g.events); }
-    else { body.innerHTML = eh.errorHtml(S.err, '행사별 일정을'); if (range) range.innerHTML = ''; }
+    else { body.innerHTML = eh.errorHtml(S.err, '주요 일정을'); if (range) range.innerHTML = ''; }
   }
   function repaint() { if (kind === 'events') paintEvents(); else paintCases(); }
   function goScreen(k) {
     const A = root.app;
-    if (k === 'events') pendingEntry = eh.BTN.events;   // 기관별 일정의 [행사별 일정 확인]으로 들어왔다는 표시(서버 버튼 id events_open)
+    if (k === 'events') pendingEntry = eh.BTN.events;   // 기관별 일정의 [주요 일정 확인]으로 들어왔다는 표시(서버 버튼 id events_open)
     if (!(A && A.openNavItem && A.openNavItem(k === 'events' ? eh.EVENTS_ID : eh.CASES_ID))) pendingEntry = '';
   }
 
@@ -605,7 +605,7 @@
     }
   }
 
-  // '행사별 일정'(eventsched.js)의 기관 이름 → 같은 요약 창. 저장 뒤에 낡은 값을 보이지 않게 행사 자료는 다시 받는다.
+  // '주요 일정'(eventsched.js)의 기관 이름 → 같은 요약 창. 저장 뒤에 낡은 값을 보이지 않게 행사 자료는 다시 받는다.
   eh.openSummary = function (caseId, opener) { ensureG().events = null; openSummary(caseId, opener); };
 
   // ── 첫 진입 팝업(안 A) —로그인 뒤 첫 화면이 열린 다음 app.flushOverdue 가 부른다 ──

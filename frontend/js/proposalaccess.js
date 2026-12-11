@@ -261,11 +261,12 @@
   };
   // 읽기 전용 구간: 입력·저장·삭제 단추를 없애고 칸을 잠근다. 보기 전용 단추(이전·다음·펼침·내려받기·안내 등)는 남긴다.
   const KEEP_ACT = ['ts-prev', 'ts-next', 'ts-phase', 'go-nav', 'tip', 'doc-toggle', 'download', 'st-sec', 'toggle-void', 'sd-orig', 'sh-memo-tg', 'pd-retry'];
-  pa.lockReadOnly = function (box) {
+  // keep = 서버가 이 사람에게 허용한 단추(data-act) 목록 — pa.grantedActs
+  pa.lockReadOnly = function (box, keep) {
     if (!box || !box.querySelectorAll) return;
     Array.prototype.slice.call(box.querySelectorAll('button')).forEach(function (b) {
       const a = b.getAttribute('data-act') || '';
-      if (KEEP_ACT.indexOf(a) >= 0 || (b.classList && b.classList.contains('ts-step'))) return;
+      if (KEEP_ACT.indexOf(a) >= 0 || arr(keep).indexOf(a) >= 0 || (b.classList && b.classList.contains('ts-step'))) return;
       if (b.parentNode) b.parentNode.removeChild(b);
     });
     Array.prototype.slice.call(box.querySelectorAll('input, textarea, select')).forEach(function (x) {
@@ -277,8 +278,20 @@
     const lv = pa.level(acc, phaseKey);
     return acc && acc.basis === 'PROPOSAL_ASSIGNEE' && lv && lv !== 'NONE' ? 'READ' : lv;
   };
-  pa.afterPaint = function (box, acc, phaseKey) {
-    if (box && acc && pa.lockLevel(acc, phaseKey) === 'READ') pa.lockReadOnly(box.querySelector('#ts-body'));
+  // 담당자를 정하는 일은 '아직 담당이 아니라서 읽기만'인 사람이 한다(새로 확정한 건의 확정자·팀장, NEXT 165 ①). 이 단추만은 서버 값이 허용하면 남긴다.
+  //   viewer.can_start_prep·can_request_open·can_withdraw_open = 사전준비 시작·옛 개설 신청·회수, access.basis SALES_LEAD = 이 건의 팀장(담당자 변경),
+  //   access.proposal_assign.enabled = 배정 상자(상자 안 단추는 목록 응답의 can_request가 있어야 그려진다).
+  pa.grantedActs = function (acc, view) {
+    const vw = (view && view.viewer) || {}, out = [];
+    if (vw.can_start_prep === true) out.push('prep-start-open');
+    if (vw.can_request_open === true) out.push('open-request-open');
+    if (vw.can_withdraw_open === true) out.push('withdraw');
+    if (acc && acc.basis === 'SALES_LEAD') out.push('assignee-change');
+    if (acc && acc.assign && acc.assign.enabled === true) out.push('pa-add-open', 'pa-asg-rel', 'pa-asg-rel-no', 'pa-asg-cancel', 'pa-asg-retry');
+    return out;
+  };
+  pa.afterPaint = function (box, acc, phaseKey, view) {
+    if (box && acc && pa.lockLevel(acc, phaseKey) === 'READ') pa.lockReadOnly(box.querySelector('#ts-body'), pa.grantedActs(acc, view));
   };
   pa.GRANT_PREP = 'PROPOSAL_GRANT_PREP';
   // 허가로 연 상세(view.view_basis)는 어느 구간이든 읽기 전용 — access 응답을 못 받았을 때의 안전장치

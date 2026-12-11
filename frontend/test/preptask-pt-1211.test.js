@@ -53,7 +53,7 @@ test('p4PtHtml: 고칠 수 있는 사람(can_edit_presentation)에게는 입력 
   assert.ok(h.indexOf('id="pt-place" type="text" maxlength="100" value="3층 &quot;회의실&quot; &lt;b&gt;"') > 0 && h.indexOf('<b>') < 0);
   assert.ok(/<label class="pt-lbl" for="pt-date">발표 일자<\/label>/.test(h) && /for="pt-time">시작 시각</.test(h) && /for="pt-place">장소</.test(h));
   assert.ok(h.indexOf('data-act="pt-save"') > 0 && h.indexOf('id="pt-err" role="alert"') > 0 && h.indexOf('id="pt-cnt"') > 0);
-  assert.ok(h.indexOf('행사별 일정의 제안발표(PT)와 같은 값입니다.') > 0);
+  assert.ok(h.indexOf('주요 일정의 제안발표(PT)와 같은 값입니다.') > 0);
   assert.ok(h.indexOf('미정') < 0 && h.indexOf('type="checkbox"') < 0 && h.indexOf('교체') < 0, '미정·교체 없음');
   assert.ok(h.indexOf('<dl') < 0);
   // 저장 중: 칸은 읽기만, 단추는 aria-disabled, 오류 글은 alert 칸에

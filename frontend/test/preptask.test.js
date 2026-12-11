@@ -520,7 +520,7 @@ test('submitDocsHtml 목록(묶음 있음): 묶음 상자·n/m·출처·원문 �
   assert.strictEqual((h.match(/<th scope="col">/g) || []).length, 15, '표 셋(묶음 둘 + 미사용) × 머리 5열');
   assert.ok(h.indexOf('동작') < 0, '동작 칸 없음');
   // 묶음 상자 안: 서류 이름은 행 머리, 체크칸 접근 이름
-  assert.ok(/<th scope="row">사업자등록증<span class="sd-cue" aria-hidden="true">두 번 눌러 수정<\/span>/.test(h));
+  assert.ok(/<th scope="row">사업자등록증(<span class="sd-meta">|<\/th>)/.test(h), '이름 옆 안내 글 없음(12-11)');
   assert.ok(h.indexOf('aria-label="사업자등록증 준비됨"') > 0 && /data-act="sd-check" data-item="11" checked/.test(h));
   assert.ok(h.indexOf('<span>비고: 대리인 접수 시</span><span>서식: [서식 4]</span>') > 0, '보조 줄은 비고 → 서식 → 직접 추가 순서');
   assert.ok(h.indexOf('<span>직접 추가</span>') > 0, '가져오기가 있는 목록에서 손으로 더한 줄에는 표시');
@@ -531,8 +531,7 @@ test('submitDocsHtml 목록(묶음 있음): 묶음 상자·n/m·출처·원문 �
   // ③ 가져오기 상태 · ⑤ 주의 문구 · ⑥ 안내 · ⑩ 참조 안내
   assert.ok(sdQ(h).indexOf('12-01에 공고 파일 \'정정공고 &lt;b&gt;.pdf\'에서 서류 4개를 가져왔습니다. 묶음 2개로 나눴습니다. 이름이 같은 2개는 건너뛰었습니다.') > 0);
   assert.ok(h.indexOf('<p class="sd-box"><b>공고문 주의 문구</b><q>사본 제출시 &lt;원본대조필&gt;</q></p>') > 0);
-  assert.ok(h.indexOf('<p class="sd-hint" id="sd-hint">줄을 두 번 누르면 수정 창이 열립니다(키보드는 줄로 옮겨 Enter). 필요 없는 서류는 창에서 [미사용으로]를 누르세요.</p>') > 0);
-  assert.ok(h.indexOf('aria-describedby="sd-hint"') > 0);
+  assert.ok(h.indexOf('id="sd-hint"') < 0 && h.indexOf('aria-describedby="sd-hint"') < 0 && h.indexOf('두 번') < 0, '누르는 법 안내 문구는 두지 않는다(12-11)');
   assert.ok(h.indexOf('<div class="sd-box is-ref"><b>공고문 안내</b>(서류로 넣지 않음) <q>기타 제안요청서에서 요구하는 서류</q><p>공고문이 다른 문서에서 정하는 서류가 있다고 적고 있습니다. 그 문서를 보고 필요한 서류를 [서류 추가]로 적으세요.</p></div>') > 0);
   assert.ok(h.indexOf('이 화면에는 파일을 올리지 않습니다.') > 0);
   // 원문 단추: 처음에는 접힘(원문 줄은 눌렀을 때 받는다), aria-expanded
@@ -625,26 +624,25 @@ test('submitDocsHtml 새 공고·미사용: 새 공고 알림(담당 단추·보
   assert.strictEqual((edit.match(/data-act="sd-import"/g) || []).length, 2);
   const view = pt.submitDocsHtml(sdState(Object.assign({}, d, { can_edit: false })), SD_CTX);
   assert.ok(view.indexOf('목록은 이 건의 담당 영업이 다시 가져옵니다.') > 0 && view.split('class="sd-box is-new"')[1].split('</div>')[0].indexOf('data-act') < 0, '보기만: 새 공고 알림에 단추 없음');
-  assert.ok(/<details class="sd-unused"><summary>미사용 서류 <b>1<\/b>개<\/summary>/.test(edit) && edit.indexOf('두 번 눌러 되돌리기') > 0 && edit.indexOf('<span>원래 묶음: 제안서</span>') > 0);
+  assert.ok(/<details class="sd-unused"><summary>미사용 서류 <b>1<\/b>개<\/summary>/.test(edit) && edit.indexOf('<span>원래 묶음: 제안서</span>') > 0);
   assert.ok(/<details class="sd-unused" open>/.test(pt.submitDocsHtml(sdState(d, { unusedOpen: true }), SD_CTX)));
-  assert.ok(edit.indexOf('줄을 두 번 누르면 준비 서류로 되돌릴 수 있습니다.') > 0 && view.indexOf('줄을 두 번 누르면 준비 서류로') < 0, '보기만은 되돌리기 문장을 뺀다');
+  assert.ok(edit.indexOf('줄을 누르면 준비 서류로 되돌릴 수 있습니다.') > 0 && view.indexOf('줄을 누르면 준비 서류로') < 0, '보기만은 되돌리기 문장을 뺀다');
   const ok = pt.submitDocsHtml(sdState(d, { line: '서류 2개를 더했습니다.' }), SD_CTX);
   assert.ok(/<p class="st-line" id="sd-line" role="status">서류 2개를 더했습니다\.<\/p>/.test(ok));
   const err = pt.submitDocsHtml(sdState(d, { line: '실패했습니다.', lineErr: true }), SD_CTX);
   assert.ok(/<p class="st-line st-err" id="sd-line" role="alert">실패했습니다\.<\/p>/.test(err));
 });
 
-test('submitDocsHtml 담당/보기만: tabindex·표시(두 번 눌러)·.sd-row는 담당 줄에만, 보기만은 글자 칸과 단추 없음', function () {
+test('submitDocsHtml 담당/보기만: tabindex·.sd-row는 담당 줄에만, 보기만은 글자 칸과 단추 없음', function () {
   const d = sdImported();
   const edit = pt.submitDocsHtml(sdState(d), SD_CTX);
   const rowsEdit = (edit.match(/<tr[^>]*>/g) || []).filter(function (t) { return /data-item=/.test(t); });
   assert.strictEqual(rowsEdit.length, 5, '준비 4 + 미사용 1');
   rowsEdit.forEach(function (t) { assert.ok(/class="sd-row/.test(t) && /tabindex="0"/.test(t), t); });
   assert.strictEqual((edit.match(/tabindex=/g) || []).length, 5, 'tabindex는 .sd-row에만');
-  assert.strictEqual((edit.match(/class="sd-cue"/g) || []).length, 5);
-  assert.ok(edit.indexOf('두 번 눌러 되돌리기') > 0 && edit.indexOf('data-unused="1"') > 0);
+  assert.ok(edit.indexOf('sd-cue') < 0 && edit.indexOf('두 번') < 0 && edit.indexOf('data-unused="1"') > 0);
   const view = pt.submitDocsHtml(sdState(Object.assign({}, d, { can_edit: false, edit_block: 'NOT_ASSIGNEE' })), SD_CTX);
-  assert.ok(view.indexOf('tabindex=') < 0 && view.indexOf('sd-row') < 0 && view.indexOf('sd-cue') < 0 && view.indexOf('두 번 눌러') < 0, '보기만: 눌리는 모양이 없다');
+  assert.ok(view.indexOf('tabindex=') < 0 && view.indexOf('sd-row') < 0, '보기만: 눌리는 모양이 없다');
   assert.ok(view.indexOf('type="checkbox"') < 0 && view.indexOf('data-act="sd-add"') < 0 && view.indexOf('data-act="sd-row-add"') < 0 && view.indexOf('id="sd-hint"') < 0 && view.indexOf('aria-describedby="sd-hint"') < 0);
   assert.ok(view.indexOf('class="sd-st ok"') > 0 && view.indexOf('>준비 전<') > 0 && view.indexOf('class="sd-st miss"') > 0, '준비됨 / 준비 전(필수는 주황)');
   assert.ok(view.indexOf('이 화면에는 파일을 올리지 않습니다. 목록과 체크는 이 건의 담당 영업이 합니다.') > 0);
@@ -719,28 +717,41 @@ test('sdDialogHtml: 수정·미사용·추가 창의 머리 단추·칸·이스�
   assert.ok(pt.sdDialogHtml({ kind: 'add', item: null, naReasons: nas, groups: [] }).indexOf('id="sd-grp"') < 0, '묶음이 없으면 select 없음');
 });
 
-test('prep.js 제출서류 배선(정적): 두 번 누르기·Enter·방향키·체크·가져오기·원문·창, 요청 머리글 4종, 지우기·삭제 끝점 없음', function () {
-  ['dblclick', 'onSdDbl', 'onSdKey', 'onSdDown', 'SD_SKIP', 'sdOpenDlg', 'onSdCheck', 'sdImport', 'onSdOrig', 'onSdGoMark', 'stepSubmitDocs', 'dropSd'].forEach(function (k) {
+test('제출서류 줄 한 번 누르기(12-11): 줄의 글자 칸은 창, 준비됨 칸·단추·링크·입력은 그 동작만', function () {
+  const row = { name: 'tr' };
+  // closest 흉내: 누른 자리의 조상 중에 있는 것(hits)만 맞는다
+  const at = function (hits) {
+    return { target: { closest: function (sel) {
+      if (sel === 'tr.sd-row') return hits.indexOf('row') >= 0 ? row : null;
+      return sel.split(', ').some(function (s) { return hits.indexOf(s) >= 0; }) ? {} : null;
+    } } };
+  };
+  assert.strictEqual(prep.sdClickRow(at(['row'])), row);
+  ['td.sd-ckc', 'input', 'button', 'a', 'label', 'select', 'textarea'].forEach(function (s) {
+    assert.strictEqual(prep.sdClickRow(at(['row', s])), null, s);
+  });
+  assert.strictEqual(prep.sdClickRow(at([])), null, '줄 밖·보기만 표');
+  assert.ok(/r\.addEventListener\('click', onSdClick\)/.test(PREP_SRC) && PREP_SRC.indexOf('\'dblclick\', onSd') < 0);
+  assert.ok(/e\.key === 'Enter'\) \{ e\.preventDefault\(\); sdOpenRow\(tr\)/.test(PREP_SRC), '키보드 Enter 유지');
+  assert.ok(/e\.detail > 1 && Date\.now\(\) - openedAt < 600/.test(PREP_SRC), '두 번 눌러도 창이 바로 닫히지 않는다');
+});
+
+test('prep.js 제출서류 배선(정적): 한 번 누르기·Enter·방향키·체크·가져오기·원문·창, 요청 머리글 4종, 지우기·삭제 끝점 없음', function () {
+  ['onSdClick', 'onSdKey', 'SD_SKIP','sdOpenDlg', 'onSdCheck', 'sdImport', 'onSdOrig', 'onSdGoMark', 'stepSubmitDocs', 'dropSd'].forEach(function (k) {
     assert.ok(PREP_SRC.indexOf(k) >= 0, k);
   });
   ['sd_import', 'sd_source', 'sd_unuse', 'sd_restore', 'sd_open', 'sd_add', 'sd_edit', 'sd_check'].forEach(function (b) { assert.ok(PREP_SRC.indexOf('\'' + b + '\'') >= 0, b); });
   assert.ok(/'\/import'\), \{ trigger: trigger, base_run_id: imp\.base_run_id \}/.test(PREP_SRC), 'base_run_id는 응답 값을 그대로');
   assert.ok(PREP_SRC.indexOf('sd_del') < 0 && !/submit-docs[^\n]*delete/.test(PREP_SRC), '삭제 끝점은 부르지 않는다');
-  assert.ok(PREP_SRC.indexOf('e.detail > 1') > 0, '두 번 누를 때 글자 선택을 막는다');
   const block = PREP_SRC.slice(PREP_SRC.indexOf('제출서류 단계(단계 id SUBMIT_DOCS)'), PREP_SRC.indexOf('입찰 없음 알림 팝업(NEXT 98-1'));
   assert.ok(block.length > 2000 && block.indexOf('.innerHTML') < 0, '이 구간은 innerHTML에 공고 글을 넣지 않는다(textContent·esc 렌더러만)');
   assert.ok(!/\d+\s*단계/.test(block.replace(/\/\/.*$/gm, '')), '코드(주석 밖)에 단계 번호가 없다');
 });
 
-test('CSS: .sd-* 한 묶음이 .ts-* 묶음 뒤에 연속으로 있고, \'두 번 눌러\' 표시는 :hover·:focus-visible에만 걸린다', function () {
+test('CSS: .sd-* 한 묶음이 .ts-* 묶음 뒤에 연속으로 있고, 누를 수 있는 줄은 pointer', function () {
   const i0 = HTML.indexOf('.ts-sec.sd { gap:12px; padding-top:16px; }'), iEnd = HTML.indexOf('.pb-r1 {'), iTs = HTML.indexOf('.ts-cell { display:inline-flex');
   assert.ok(i0 > iTs && iEnd > i0, '.ts-cell 바로 뒤에 한 묶음');
-  assert.ok(HTML.indexOf('.sd-cue { float:right; margin-left:8px; font-size:14px; font-weight:400; color:var(--muted); visibility:hidden; }') > 0);
-  assert.ok(HTML.indexOf('.sd-tbl tr.sd-row:hover .sd-cue, .sd-tbl tr.sd-row:focus-visible .sd-cue { visibility:visible; }') > 0);
-  const cueRules = HTML.slice(i0, iEnd).split('\n').filter(function (l) { return /\.sd-cue/.test(l) && /visibility:visible/.test(l); });
-  assert.strictEqual(cueRules.length, 1);
-  const sel = cueRules[0].split('{')[0];
-  assert.ok(!/:focus(?!-visible)/.test(sel) && sel.indexOf('.is-open') < 0 && /:hover/.test(sel) && /:focus-visible/.test(sel), ':focus·.is-open에는 걸지 않는다');
+  assert.ok(HTML.indexOf('.sd-tbl tbody tr.sd-row { cursor:pointer; }') > 0 && HTML.indexOf('.sd-cue') < 0);
   assert.ok(HTML.slice(i0, iEnd).indexOf('font-size:13px') < 0 && HTML.slice(i0, iEnd).indexOf('font-size:12px') < 0, '14px 미만 없음');
 });
 

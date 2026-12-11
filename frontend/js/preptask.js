@@ -429,7 +429,7 @@
     ptDate: '날짜', ptTime: '시각', ptWhere: '장소', ptNeed: function (list) { return '아직 적지 않은 칸: ' + list.join('·'); },
     ptHead: '발표 일시·장소', ptDateLbl: '발표 일자', ptTimeLbl: '시작 시각', ptPlaceLbl: '장소', ptPlaceHolder: '예: 기관 본관 3층 중회의실', ptPlaceMax: 100,
     ptSave: '저장', ptSaving: '저장 중…', ptSaved: '발표 일시·장소를 저장했습니다.', ptDirty: '저장하지 않은 변경이 있습니다.',
-    ptSame: '행사별 일정의 제안발표(PT)와 같은 값입니다. 어느 쪽에서 고쳐도 두 곳에 함께 보입니다.',
+    ptSame: '주요 일정의 제안발표(PT)와 같은 값입니다. 어느 쪽에서 고쳐도 두 곳에 함께 보입니다.',
     ptDocHead: '발표용 제안서 (선택)', ptScriptHead: '발표 스크립트 (선택)', ptFilesN: function (n) { return n + '건 올라와 있습니다.'; },
     ptDateNeed: '발표 일자를 고르세요.', ptTimeBad: '시작 시각은 00:00~23:59 사이로 적으세요.', ptPlaceBad: '장소는 100자 이하로, 줄바꿈 없이 적으세요.',
     ptErr: {
@@ -2443,8 +2443,6 @@
     noView: '이 건의 제출서류 목록을 볼 권한이 없습니다.',
     later: '담당자 지정이 끝나면 제출서류 목록을 만들 수 있습니다.',
     cols: ['번호', '준비됨', '서류 이름', '부수', '구분'],
-    cue: '두 번 눌러 수정', cueUnused: '두 번 눌러 되돌리기',
-    hint: '줄을 두 번 누르면 수정 창이 열립니다(키보드는 줄로 옮겨 Enter). 필요 없는 서류는 창에서 [미사용으로]를 누르세요.',
     noUpload: '이 화면에는 파일을 올리지 않습니다.',
     noUploadView: '이 화면에는 파일을 올리지 않습니다. 목록과 체크는 이 건의 담당 영업이 합니다.',
     roEnded: '끝난 건이라 서류 목록을 고치지 않습니다.',
@@ -2493,7 +2491,7 @@
     stReady: '준비됨', stNot: '준비 전',
     metaMemo: function (v) { return '비고: ' + v; }, metaForm: function (v) { return '서식: ' + v; }, metaManual: '직접 추가', metaFrom: function (v) { return '원래 묶음: ' + v; },
     unusedSum: function (k) { return '미사용 서류 ' + k + '개'; },
-    unusedHintEdit: '[미사용으로] 옮긴 서류입니다. 숫자에 넣지 않고, 공고문에서 다시 가져와도 또 들어오지 않습니다. 줄을 두 번 누르면 준비 서류로 되돌릴 수 있습니다.',
+    unusedHintEdit: '[미사용으로] 옮긴 서류입니다. 숫자에 넣지 않고, 공고문에서 다시 가져와도 또 들어오지 않습니다. 줄을 누르면 준비 서류로 되돌릴 수 있습니다.',
     unusedHintView: '[미사용으로] 옮긴 서류입니다. 숫자에 넣지 않고, 공고문에서 다시 가져와도 또 들어오지 않습니다.',
     srOff: ' (해당 없음이라 체크하지 않음)', srUnused: ' (미사용 서류)',
     capGrp: function (g, txt) { return g + ' 묶음 서류 (' + txt + ')'; },
@@ -2684,13 +2682,12 @@
     if (str(it.memo).trim()) meta.push(T.sd.metaMemo(str(it.memo).trim()));
     if (str(it.form_note).trim()) meta.push(T.sd.metaForm(str(it.form_note).trim()));
     if (o.imported && str(it.src_cd) === 'MANUAL' && !un) meta.push(T.sd.metaManual);
-    const cue = o.edit ? '<span class="sd-cue" aria-hidden="true">' + esc(un ? T.sd.cueUnused : T.sd.cue) + '</span>' : '';
     const kind = str(it.kind_cd);
     const kindTd = kind === 'NA' && !str(it.na_reason_cd) ? '<td>' + esc(T.sd.kindNa + ' · ') + '<span class="is-warn">' + esc(T.sd.naNone) + '</span></td>'
       : '<td' + (kind === 'REQ' ? ' class="sd-req"' : '') + '>' + esc(sdKindText(it)) + '</td>';
     return '<tr' + (cls.trim() ? ' class="' + cls.trim() + '"' : '') + (o.edit ? ' tabindex="0"' : '') + ' data-item="' + esc(id) + '"' + (un ? ' data-unused="1"' : '') + (busy ? ' aria-busy="true"' : '') + '>' +
       '<td class="sd-no">' + esc(str(it.position)) + '</td>' + ck +
-      '<th scope="row">' + esc(name) + cue + (meta.length ? '<span class="sd-meta">' + meta.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</span>' : '') + '</th>' +
+      '<th scope="row">' + esc(name) + (meta.length ? '<span class="sd-meta">' + meta.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</span>' : '') + '</th>' +
       '<td class="sd-cnt">' + esc(str(it.copies_text).trim() || '—') + '</td>' + kindTd + '</tr>';
   }
   function sdTableHtml(rows, o) {
@@ -2783,8 +2780,7 @@
     notes.forEach(function (k) {
       if (k && str(k.kind) === 'CAUTION' && str(k.text).trim()) h += '<p class="sd-box"><b>' + esc(K.caution) + '</b><q>' + esc(str(k.text).trim()) + '</q></p>';
     });
-    // ⑥ 안내 · ⑦ 파일 안내 · 읽기 이유 · ⑧ 상태 줄
-    if (edit && listed) h += '<p class="sd-hint" id="sd-hint">' + esc(K.hint) + '</p>';
+    // ⑦ 파일 안내 · 읽기 이유 · ⑧ 상태 줄
     h += '<p class="ts-note">' + esc(edit ? K.noUpload : K.noUploadView) + '</p>';
     if (!edit) {
       const why = x.ended ? K.roEnded : mdl.editBlock === 'STATE' ? K.roState : '';
@@ -2805,7 +2801,6 @@
         '<tbody>' + te.rowHtml(5) + '</tbody></table></div>' + te.noteHtml(msg) + (edit ? pt.sdDraftHtml(sd.draft, dleft, sd.draftErr, sd.draftBusy) : '');
     } else {
       const srcOk = sd.src && sd.src.state === 'ok' ? pt.sdOrigGroups(sd.src.lines, mdl.all) : null;
-      const desc = edit ? 'sd-hint' : '';
       mdl.groups.forEach(function (g) {
         const q = g.req;
         const capTxt = q.m ? K.reqSum(q.m, q.n) : K.grpNone;
@@ -2830,7 +2825,7 @@
         }
         const exG = g.items.filter(function (it) { return str(it.src_cd) === 'EXTRACT'; })[0];
         const from = mdl.hasGroups && exG && g.key ? '<p class="sd-from">' + esc(K.from(pt.sdFileName(imp, exG.src_attach_id), g.key, Number(exG.src_page) > 0 && /\.pdf$/i.test(pt.sdFileName(imp, exG.src_attach_id)) ? Number(exG.src_page) : 0)) + '</p>' : '';
-        const table = sdTableHtml(g.items, Object.assign({ desc: desc, caption: mdl.hasGroups ? K.capGrp(g.title, capTxt) : K.capAll(capTxt) }, rowO));
+        const table = sdTableHtml(g.items, Object.assign({ caption: mdl.hasGroups ? K.capGrp(g.title, capTxt) : K.capAll(capTxt) }, rowO));
         if (mdl.hasGroups) {
           h += '<section class="sd-grp" aria-labelledby="sd-g' + g.n + '-h" data-grp="' + g.n + '"><div class="sd-grp-head"><h5 class="sd-grp-h" id="sd-g' + g.n + '-h">' + esc(g.title) + '</h5>' +
             '<span class="sd-gsum">' + gsum + '</span>' + btn + '</div>' + from + orig + table + '</section>';

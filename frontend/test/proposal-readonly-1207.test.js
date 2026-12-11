@@ -76,6 +76,32 @@ test('afterPaint: 담당자(WRITE 응답)는 쓰기 단추가 지워지고 downl
   assert.deepStrictEqual(rm2, []);
 });
 
+// NEXT 165 ① — 새로 확정한 건의 확정자는 아직 담당이 아니라 READ다. 서버가 허용한 담당 배정 단추는 남긴다.
+function lockedActs(basis, viewer, assign) {
+  const acc = pa.parseAccess({ access: { basis: basis, sections: { prep: basis === 'PROPOSAL_ASSIGNEE' ? 'WRITE' : 'READ', proposal: 'READ', after: 'READ' }, view_requests: null, proposal_assign: assign || null } });
+  const kept = ['prep-start-open', 'open-request-open', 'withdraw', 'assignee-change', 'pa-add-open', 'pa-asg-rel', 'pd-save', 'mark'];
+  const btns = kept.map(function (a) { return node({ 'data-act': a }, 'BUTTON'); });
+  const left = kept.slice();
+  btns.forEach(function (x) { x.parentNode = { removeChild: function (y) { left.splice(left.indexOf(y.attrs['data-act']), 1); } }; });
+  const body = { querySelectorAll: function (sel) { return sel === 'button' ? btns : []; } };
+  pa.afterPaint({ querySelector: function () { return body; } }, acc, 'bid', { viewer: viewer });
+  return left;
+}
+
+test('읽기 전용이어도 담당 배정 권한(서버 값)이 있는 단추는 남는다(NEXT 165 ①)', function () {
+  assert.deepStrictEqual(lockedActs('SALES_DEPT_READ', { can_start_prep: true }), ['prep-start-open']);
+  assert.deepStrictEqual(lockedActs('SALES_DEPT_READ', { can_request_open: true }), ['open-request-open']);
+  assert.deepStrictEqual(lockedActs('SALES_DEPT_READ', { can_withdraw_open: true }), ['withdraw']);
+  assert.deepStrictEqual(lockedActs('SALES_LEAD', { can_start_prep: true }, { enabled: true }), ['prep-start-open', 'assignee-change', 'pa-add-open', 'pa-asg-rel']);
+});
+
+test('읽기 전용 열람자(권한 값 없음)에게는 배정 단추가 계속 숨는다', function () {
+  const no = { can_start_prep: false, can_request_open: false, can_withdraw_open: false };
+  ['SALES_DEPT_READ', 'HEAD', 'DEPT_HEAD', 'PROPOSAL_ASSIGNEE'].forEach(function (b) {
+    assert.deepStrictEqual(lockedActs(b, no, { enabled: false, reason: 'NOT_OPENING_TEAM' }), [], b);
+  });
+});
+
 test('afterPaintGrant: view_basis가 허가면 access 없이도 잠그고, 아니면 그대로', function () {
   const rm = [];
   pa.afterPaintGrant(fakeBox(rm), { view_basis: 'PROPOSAL_GRANT_PREP' });
