@@ -10,6 +10,7 @@ import com.kbstar.kgi.ggreport.web.domain.PrepBoardRef;
 import com.kbstar.kgi.ggreport.web.domain.PrepPlanDate;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.mapper.ExtCheckMapper;
+import com.kbstar.kgi.ggreport.web.mapper.ItAssignMapper;
 import com.kbstar.kgi.ggreport.web.mapper.OrgUnitMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepBoardMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
@@ -82,6 +83,7 @@ public class ExecHomeService {
         final Set<String> emps = new HashSet<String>();                  // 활성 담당 사번(응답에 싣지 않는다 — canEdit 판정용)
         final Map<String, String> planSaved = new HashMap<String, String>();   // 행사 → plan 현재 개정 저장 시각(수정일자)
         final Map<String, Integer> planRev = new HashMap<String, Integer>();   // 행사 → plan 현재 개정 번호(없으면 0 — 이사회 옛 자료 날짜도 0)
+        boolean proposalDue;   // 제안서 작성기한(PROPOSAL)이 적혀 있음
 
         Snap(BidPrep p, Map<String, String> states, String caseStatus, List<String> names, Map<String, String> marks) {
             this.p = p;
@@ -117,10 +119,12 @@ public class ExecHomeService {
     private final PrepStageService stageSvc;
     private final BidAssignmentService assignments;
     private final EventSchedReader reader;
+    private final ItAssignMapper itItems;
 
     public ExecHomeService(PrepMapper preps, PrepBoardMapper board, PrepPlanMapper plans, ExtCheckMapper extChecks,
                            OrgUnitMapper units, PrepService prep, PrepStageService stageSvc, BidAssignmentService assignments,
-                           EventSchedReader reader) {
+                           EventSchedReader reader, ItAssignMapper itItems) {
+        this.itItems = itItems;
         this.preps = preps;
         this.board = board;
         this.plans = plans;
@@ -143,6 +147,7 @@ public class ExecHomeService {
         Pick pick = pick(reach, marks, Collections.<String>emptySet());
         List<Snap> snaps = snaps(pick.cases, marks);
         Map<String, String> notice = noticeDeadlines();
+        Map<String, String> manual = SubmitDue.manualByCase(plans);
         List<Map<String, Object>> rows = new ArrayList<Map<String, Object>>();
         List<String[]> audited = new ArrayList<String[]>();
         for (Snap s : snaps) {
@@ -154,7 +159,8 @@ public class ExecHomeService {
             m.put("institution_name", p.getInstitutionName());
             m.put("bid_subject_name", BidSubjects.label(p));
             m.put("assignee_names", s.names);
-            m.put("step_cd", PrepSteps.firstOpen(s.states));            // 처음 OPEN 단계(없으면 null)
+            boolean propStarted = s.proposalDue && !itItems.selectActiveEmpsAll(p.getBidCaseId()).isEmpty();   // 제안서 1단계 완료(규칙)
+            m.put("step_cd", PrepSteps.currentStep(s.states, propStarted));   // 없으면 null
             m.put("steps_done", g[0]);
             m.put("steps_applicable", g[2]);
             m.put("pct", PrepSteps.pct(g[0], g[2]));
@@ -166,11 +172,11 @@ public class ExecHomeService {
                 next.put("date", nx[1]);
             }
             m.put("next_event", next);
-            String n = notice.get(p.getInstitutionId());
+            SubmitDue sd = SubmitDue.of(p.getBidSubjectCd(), notice.get(p.getInstitutionId()), manual.get(p.getBidCaseId()));
             String exp = p.getContractEnd() == null || p.getContractEnd().trim().isEmpty() ? null : p.getContractEnd().trim();
             Map<String, Object> due = new LinkedHashMap<String, Object>();
-            due.put("date", n != null ? n : exp);
-            due.put("basis", n != null ? BASIS_NOTICE : exp != null ? BASIS_EXPIRY : null);
+            due.put("date", sd != null ? sd.date : exp);
+            due.put("basis", sd != null ? sd.basis : exp != null ? BASIS_EXPIRY : null);
             due.put("done", "DONE".equals(s.marks.get(PrepSteps.PROPOSAL_SUBMIT)));
             m.put("submit_deadline", due);
             m.put("case_status", s.caseStatus);
@@ -504,6 +510,8 @@ public class ExecHomeService {
                 String y = d == null ? null : EventSchedules.ymd(d.getPlanDate());
                 if (y != null) { s.dates.put(step, y); }
             }
+            PrepPlanDate pp = pl.get("PROPOSAL");
+            s.proposalDue = pp != null && pp.getPlanDate() != null;
             for (String ev : EventSchedules.EVENTS) {
                 PrepPlanDate d = pl.get(ev);
                 if (d != null && d.getSavedAt() != null) { s.planSaved.put(ev, d.getSavedAt()); }

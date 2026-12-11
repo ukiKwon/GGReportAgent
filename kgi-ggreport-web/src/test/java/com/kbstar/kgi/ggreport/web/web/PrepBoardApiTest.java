@@ -953,6 +953,40 @@ public class PrepBoardApiTest {
         assertEquals(1, actByCol(bid, "DASH_CHECK", "BLOCKED", "CK_FIN_COMMITTEE"));
     }
 
+    @Test
+    public void 공고가_없으면_제출_칸의_마감은_수기_공고_마감일이다() throws Exception {
+        String bid = opened(INST);
+        jdbc.update("INSERT INTO BID_PREP_PLAN (BID_CASE_ID, STEP_CD, REV_NO, KIND_CD, PLAN_DATE, ACTOR_EMP_NO, ACTOR_NAME, SCREEN_ID, BUTTON_ID, SAVED_AT)"
+                + " VALUES (?, 'FINAL_SUBMIT_DUE', 1, 'TARGET', ?, ?, 'x', 'prep_detail', 'x', ?)", bid, ymd(9), MEMBER2, Times.nowIso());
+        JsonNode r = row(json(list(MEMBER2, "scope=mine", "open")), bid);
+        assertEquals(ymd(9), r.path("proposal_prep").path("submit").path("due_notice").asText());
+    }
+
+    /** 시나리오 ⑮용 단계 개정 한 줄(가상 값). */
+    private void stageRev(String bid, String step, int rev, String hold) throws Exception {
+        jdbc.update("INSERT INTO BID_PREP_STAGE (BID_CASE_ID, STEP_CD, REV_NO, CHANGE_CD, HOLD_CD, DONE_YN, ACTOR_EMP_NO, ACTOR_NAME,"
+                + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES (?, ?, ?, 'HOLD', ?, 0, ?, 'x', 0, 'prep_detail', 'x', 0, ?)",
+                bid, step, rev, hold, MEMBER2, Times.nowIso());
+        flushCache();
+    }
+
+    @Test
+    public void 위원회_칸은_단계_개정이_있으면_상세의_대상_여부가_정본이고_저장_값은_그대로다() throws Exception {
+        String bid = opened(INST);
+        assertEquals(200, check(MEMBER2, bid, COL, mark("NA", 0)).getResponse().getStatus());
+        assertEquals(200, check(MEMBER2, bid, "BIZ_COMMITTEE", mark("DONE", 0)).getResponse().getStatus());
+        stageRev(bid, COL, 1, "TARGET");
+        stageRev(bid, "BIZ_COMMITTEE", 1, "NON_TARGET");
+        JsonNode r = row(json(list(MEMBER2, "scope=mine", "open")), bid);
+        assertEquals("NONE", r.path("cells").path(COL).path("mark_cd").asText());
+        assertEquals(1, r.path("cells").path(COL).path("rev_no").asInt());
+        assertFalse("NA".equals(r.path("proposal_prep").path("due_cells").path(COL).path("state").asText()));
+        assertEquals("NA", r.path("cells").path("BIZ_COMMITTEE").path("mark_cd").asText());
+        assertEquals("NA", r.path("proposal_prep").path("due_cells").path("BIZ_COMMITTEE").path("state").asText());
+        assertEquals("NA", jdbc.queryForObject("SELECT MARK_CD FROM BID_PREP_CHECK WHERE BID_CASE_ID=? AND COL_CD=?", String.class, bid, COL));
+        assertEquals("DONE", jdbc.queryForObject("SELECT MARK_CD FROM BID_PREP_CHECK WHERE BID_CASE_ID=? AND COL_CD='BIZ_COMMITTEE'", String.class, bid));
+    }
+
     /** 외부 확인 한 줄(가상 값) — CHECK_KEY 32자, 같은 배치 안 CHECK_ID 유일. */
     private void extCheck(int n, String inst, String checkedAt, String status, String deadline) {
         jdbc.update("INSERT INTO EXT_CHECK (CHECK_KEY, INSTITUTION_ID, BATCH_ID, CHECK_ID, CHECKED_AT, SOURCE_KIND, SOURCE_SLUG, STATUS_CD,"

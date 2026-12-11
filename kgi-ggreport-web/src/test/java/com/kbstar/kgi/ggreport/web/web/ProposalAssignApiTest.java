@@ -447,6 +447,15 @@ public class ProposalAssignApiTest {
     }
 
     @Test
+    public void 공고가_없으면_내_담당_건의_제출_마감은_수기_마감일이다() throws Exception {
+        String due = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul")).plusDays(9).toString();
+        MvcResult saved = putJson("/bidcases/" + bid + "/prep/plan-dates/FINAL_SUBMIT_DUE", SALES, "{\"plan_date\":\"" + due + "\",\"base_rev\":0}");
+        assertEquals(saved.getResponse().getContentAsString(), 200, saved.getResponse().getStatus());
+        assignDone(IT, IT_LEAD);
+        assertEquals(due, json(getAs("/me/proposal-cases", IT)).path("items").get(0).path("proposal_due_date").asText());
+    }
+
+    @Test
     public void 내_제안서_담당_건_목록은_담당자만_채워진다() throws Exception {
         assertEquals(0, json(getAs("/me/proposal-cases", IT)).path("items").size());
         assignDone(IT, IT_LEAD);

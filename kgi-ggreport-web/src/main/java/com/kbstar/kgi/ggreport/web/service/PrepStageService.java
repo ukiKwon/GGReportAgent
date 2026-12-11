@@ -512,6 +512,17 @@ public class PrepStageService {
         return out;
     }
 
+    /** 현황 표용(시나리오 ⑮) — 위원회 두 단계의 현재 개정 개최 여부("건|단계" → HOLD_CD). 개정이 없으면 항목 없음. 질의 1회. */
+    public Map<String, String> committeeHolds() {
+        Map<String, String> out = new HashMap<String, String>();
+        for (PrepStage s : stages.selectCurrentAll()) {
+            if (PrepSteps.FIN_COMMITTEE.equals(s.getStepCd()) || PrepSteps.BIZ_COMMITTEE.equals(s.getStepCd())) {
+                out.put(s.getBidCaseId() + "|" + s.getStepCd(), s.getHoldCd());
+            }
+        }
+        return out;
+    }
+
     /** 현황 표용 — 건마다 금리 승인 칸. 질의 5회(단계 현재 개정 전부·이사회 자료 요약·승인 문서 수·담당자 파일 수·승인안 표시). checks = 표가 이미 읽은 칸 현재 값(이사회 3칸·저장 시각). */
     public Map<String, Map<String, Object>> rateCells(List<BidPrep> rows, Map<String, Map<String, PrepBoardCheck>> checks) {
         Map<String, Map<String, Object>> out = new HashMap<String, Map<String, Object>>();

@@ -1,7 +1,10 @@
 package com.kbstar.kgi.ggreport.web.service;
 
+import com.kbstar.kgi.ggreport.web.domain.ExtCheck;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.dto.TaskBoardFacts;
+import com.kbstar.kgi.ggreport.web.mapper.ExtCheckMapper;
+import com.kbstar.kgi.ggreport.web.mapper.PrepPlanMapper;
 import com.kbstar.kgi.ggreport.web.mapper.SysUserMapper;
 import com.kbstar.kgi.ggreport.web.mapper.TaskBoardMapper;
 import com.kbstar.kgi.ggreport.web.support.Teams;
@@ -59,7 +62,13 @@ public class TaskBoardService {
     private final OrgScope org;
     private final BidAssignmentService assignments;
 
-    public TaskBoardService(TaskBoardMapper mapper, SysUserMapper users, OrgScope org, BidAssignmentService assignments) {
+    private final ExtCheckMapper extChecks;
+    private final PrepPlanMapper plans;
+
+    public TaskBoardService(TaskBoardMapper mapper, SysUserMapper users, OrgScope org, BidAssignmentService assignments,
+                            ExtCheckMapper extChecks, PrepPlanMapper plans) {
+        this.extChecks = extChecks;
+        this.plans = plans;
         this.mapper = mapper;
         this.users = users;
         this.org = org;
@@ -308,6 +317,8 @@ public class TaskBoardService {
         final Map<String, TaskBoardFacts.Round> rounds = new HashMap<String, TaskBoardFacts.Round>();
         final Map<String, List<String>> leads = new HashMap<String, List<String>>();
         final Map<String, TaskBoardFacts.FinalFact> finals = new HashMap<String, TaskBoardFacts.FinalFact>();
+        final Map<String, String> notice = new HashMap<String, String>();   // 기관 → 공고 마감
+        final Map<String, String> manual = new HashMap<String, String>();   // 건 → 수기 공고 마감
     }
 
     private Facts load(List<TaskBoardFacts.Row> rows) {
@@ -363,6 +374,13 @@ public class TaskBoardService {
                 });
             }
         }
+        if (!bids.isEmpty()) {
+            for (ExtCheck c : extChecks.selectLatestNoticeDeadlines()) {
+                String d = PrepBoardService.noticeDeadline(c);
+                if (c.getInstitutionId() != null && d != null) { f.notice.put(c.getInstitutionId(), d); }
+            }
+            f.manual.putAll(SubmitDue.manualByCase(plans));
+        }
         return f;
     }
 
@@ -398,8 +416,9 @@ public class TaskBoardService {
         m.put("institution_id", r.getInstitutionId());
         m.put("institution_name", r.getInstitutionName());
         m.put("stage", r.getStage());
-        m.put("bid_date", r.getBidDate());
-        m.put("schedule_confidence", r.getScheduleConfidence());
+        SubmitDue sd = SubmitDue.of(r.getBidSubjectCd(), f.notice.get(r.getInstitutionId()), f.manual.get(bid));
+        m.put("bid_date", sd != null ? sd.date : r.getBidDate());                       // '제출 마감' 칸·정렬
+        m.put("schedule_confidence", sd != null ? "확정" : r.getScheduleConfidence());   // 화면의 '?'(예상일) 표시 제거
         m.put("is_mine", r.getIsMine() == 1);
         m.put("row_team", team);
         List<Map<String, Object>> depts = new ArrayList<Map<String, Object>>();

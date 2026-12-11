@@ -16,6 +16,7 @@ import com.kbstar.kgi.ggreport.web.mapper.BidAssignmentMapper;
 import com.kbstar.kgi.ggreport.web.mapper.ExtCheckMapper;
 import com.kbstar.kgi.ggreport.web.mapper.ItAssignMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
+import com.kbstar.kgi.ggreport.web.mapper.PrepPlanMapper;
 import com.kbstar.kgi.ggreport.web.mapper.ProposalReqMapper;
 import com.kbstar.kgi.ggreport.web.mapper.ProposalTeamMapper;
 import com.kbstar.kgi.ggreport.web.mapper.SysUserMapper;
@@ -57,11 +58,13 @@ public class ProposalTeamService {
     private final BidAssignmentService assignments;
     private final OrgScope org;
     private final BidTargetSettings settings;
+    private final PrepPlanMapper plans;   // 수기 공고 마감일 읽기만
 
     public ProposalTeamService(ItAssignMapper items, BidAssignmentMapper sales, PrepMapper prepMapper, SysUserMapper users,
                                ProposalReqMapper reqs, ApprovalRequestMapper approvalReqs, ProposalTeamMapper mapper,
                                ExtCheckMapper extChecks, ProposalAccess access, BidAssignmentService assignments, OrgScope org,
-                               BidTargetSettings settings) {
+                               BidTargetSettings settings, PrepPlanMapper plans) {
+        this.plans = plans;
         this.items = items;
         this.sales = sales;
         this.prepMapper = prepMapper;
@@ -80,6 +83,7 @@ public class ProposalTeamService {
     @Transactional(readOnly = true)
     public Map<String, Object> list(SysUser me) {
         Map<String, String> due = noticeDeadlines();
+        Map<String, String> manual = SubmitDue.manualByCase(plans);
         List<Map<String, Object>> rows = new ArrayList<Map<String, Object>>();
         for (BidPrep p : prepMapper.selectList()) {   // 목표(GOAL) 건만
             if (!PrepBoardService.CHECK_STATES.contains(p.getStateCd()) || !access.canSeeTeam(me, p)) {
@@ -117,7 +121,8 @@ public class ProposalTeamService {
             m.put("institution_id", p.getInstitutionId());
             m.put("institution_name", p.getInstitutionName());
             m.put("bid_title", p.getBidTitle());
-            m.put("proposal_due_date", p.getInstitutionId() == null ? null : due.get(p.getInstitutionId()));
+            SubmitDue sd = SubmitDue.of(p.getBidSubjectCd(), p.getInstitutionId() == null ? null : due.get(p.getInstitutionId()), manual.get(bid));
+            m.put("proposal_due_date", sd == null ? null : sd.date);
             m.put("state_name", PrepService.boardStateName(p));
             m.put("sales", people(s));
             m.put("it", people(it));
@@ -162,13 +167,15 @@ public class ProposalTeamService {
         boolean on = mode != OrgScope.Mode.OFF;
         List<String> all = items.selectActiveEmpsAll(bid);
         Map<String, String> due = noticeDeadlines();
+        Map<String, String> manual = SubmitDue.manualByCase(plans);
         Map<String, Object> out = new LinkedHashMap<String, Object>();
         out.put("bid_case_id", bid);
         out.put("institution_id", head.getInstitutionId());
         out.put("institution_name", head.getInstitutionName());
         out.put("bid_title", head.getBidTitle());
         out.put("state_name", PrepService.boardStateName(head));
-        out.put("proposal_due_date", head.getInstitutionId() == null ? null : due.get(head.getInstitutionId()));
+        SubmitDue sd = SubmitDue.of(head.getBidSubjectCd(), head.getInstitutionId() == null ? null : due.get(head.getInstitutionId()), manual.get(bid));
+        out.put("proposal_due_date", sd == null ? null : sd.date);
         out.put("open", open);
         List<Map<String, Object>> depts = new ArrayList<Map<String, Object>>();
         depts.add(salesDept(me, head, open));

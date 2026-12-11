@@ -149,6 +149,19 @@ public class TaskBoardApiTest {
         return jdbc.queryForObject(sql, Integer.class, a);
     }
 
+    @Test
+    public void 수기_공고_마감일이_있으면_담당과_부서장의_제출_마감이_그_날짜이고_확정이다() throws Exception {
+        orgOn();
+        caseDept(bidA, "D_INST_SALES");
+        jdbc.update("INSERT INTO BID_PREP_PLAN (BID_CASE_ID, STEP_CD, REV_NO, KIND_CD, PLAN_DATE, ACTOR_EMP_NO, ACTOR_NAME, SCREEN_ID, BUTTON_ID, SAVED_AT)"
+                + " VALUES (?, 'FINAL_SUBMIT_DUE', 1, 'TARGET', '2027-02-15', ?, 'x', 'prep_detail', 'x', ?)", bidA, SALES, NOW);
+        for (String emp : new String[]{SALES, HEAD}) {
+            JsonNode a = find(board(emp, null), bidA);
+            assertEquals("2027-02-15", a.path("bid_date").asText());
+            assertEquals("확정", a.path("schedule_confidence").asText());
+        }
+    }
+
     // ── 진입 ────────────────────────────────────────────────────────
 
     @Test

@@ -200,6 +200,36 @@ public class ExecHomeApiTest {
         assertNull(rowOf(json(getAs("/exec-home/events", CEO, "exec_events", "events_open")), bid, null));
     }
 
+    @Test
+    public void 공고_마감이_없으면_수기_마감이_제출_마감이고_공고가_들어오면_공고가_우선이다() throws Exception {
+        MvcResult saved = mockMvc.perform(put("/bidcases/" + bid + "/prep/plan-dates/FINAL_SUBMIT_DUE").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plan_date\":\"" + today(9) + "\",\"base_rev\":0}").header("X-Emp-No", SALES)).andReturn();
+        assertEquals(saved.getResponse().getContentAsString(), 200, saved.getResponse().getStatus());
+        JsonNode due = rowOf(json(getAs("/exec-home/cases", CEO, "exec_home", "tab_open")), bid, null).path("submit_deadline");
+        assertEquals(today(9), due.path("date").asText());
+        assertEquals("manual", due.path("basis").asText());
+
+        jdbc.update("INSERT INTO EXT_CHECK (CHECK_KEY, INSTITUTION_ID, BATCH_ID, CHECK_ID, CHECKED_AT, SOURCE_KIND, SOURCE_SLUG, STATUS_CD,"
+                + " DEADLINE_AT, IMPORTED_AT) VALUES (?, ?, 'exec-due-test', 'exec-due', ?, 'notice', 'eminwon', 'found', ?, ?)",
+                "ed000000000000000000000000000001", INST, "2026-12-11T07:00:00+09:00", today(20), "2026-12-11T07:00:00+09:00");
+        flushCache();
+        due = rowOf(json(getAs("/exec-home/cases", CEO, "exec_home", "tab_open")), bid, null).path("submit_deadline");
+        assertEquals(today(20), due.path("date").asText());
+        assertEquals("notice", due.path("basis").asText());
+    }
+
+    @Test
+    public void 지금_단계는_제안서_1단계를_마친_건만_제안서_구간을_보인다() throws Exception {
+        MvcResult saved = mockMvc.perform(put("/bidcases/" + bid + "/prep/plan-dates/PROPOSAL").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plan_date\":\"" + today(9) + "\",\"base_rev\":0}").header("X-Emp-No", SALES)).andReturn();
+        assertEquals(saved.getResponse().getContentAsString(), 200, saved.getResponse().getStatus());
+        assertEquals("NOTICE_CHECK", rowOf(json(getAs("/exec-home/cases", CEO, "exec_home", "tab_open")), bid, null).path("step_cd").asText());
+        jdbc.update("INSERT INTO BID_IT_ASSIGNMENT (BID_CASE_ID, EMP_NO, KIND_CD, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT) VALUES (?, '4482971', 'IT', 1, ?, ?)",
+                bid, SALES, "2026-12-07T00:00:00+09:00");
+        flushCache();
+        assertEquals("PROPOSAL", rowOf(json(getAs("/exec-home/cases", CEO, "exec_home", "tab_open")), bid, null).path("step_cd").asText());
+    }
+
     // ── 행사표 ─────────────────────────────────────────────────────
 
     @Test

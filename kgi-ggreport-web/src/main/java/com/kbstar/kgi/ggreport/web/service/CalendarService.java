@@ -233,16 +233,18 @@ public class CalendarService {
                 boolean dueOk = !finance && !PrepStage5.ST_DROPPED.equals(caseStatus)
                         && (secs == null || secs.contains(ProposalAccess.secOf(PrepSteps.PROPOSAL_SUBMIT)));
                 if (!truncated && dueOk) {
-                    String n = notice.get(p.getInstitutionId());
+                    Map<String, PrepPlanDate> pl = plan.get(bid);
+                    PrepPlanDate md = pl == null ? null : pl.get(PrepSteps.FINAL_SUBMIT_DUE);
+                    SubmitDue sd = SubmitDue.of(p.getBidSubjectCd(), notice.get(p.getInstitutionId()), md == null ? null : day(md.getPlanDate()));
                     String exp = day(p.getContractEnd());
-                    String date = n != null ? n : exp;
+                    String date = sd != null ? sd.date : exp;
                     if (date != null && date.compareTo(mr[1]) >= 0 && date.compareTo(mr[2]) <= 0) {
                         if (events.size() + deadlines.size() >= cap) {
                             truncated = true;
                         } else {
                             Map<String, Object> due = new LinkedHashMap<String, Object>();
                             due.put("date", date);
-                            due.put("basis", n != null ? ExecHomeService.BASIS_NOTICE : ExecHomeService.BASIS_EXPIRY);
+                            due.put("basis", sd != null ? sd.basis : ExecHomeService.BASIS_EXPIRY);
                             due.put("done", PrepBoardService.DONE.equals(mk.get(PrepSteps.PROPOSAL_SUBMIT)));
                             Map<String, Object> m = new LinkedHashMap<String, Object>();
                             m.put("bid_case_id", bid);

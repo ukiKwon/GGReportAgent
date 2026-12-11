@@ -15,6 +15,8 @@ public final class TaskBoardFacts {
         public String getInstitutionName() { return institutionName; } public void setInstitutionName(String v) { institutionName = v; }
         public String getBidDate() { return bidDate; } public void setBidDate(String v) { bidDate = v; }
         public String getScheduleConfidence() { return scheduleConfidence; } public void setScheduleConfidence(String v) { scheduleConfidence = v; }
+        private String bidSubjectCd;
+        public String getBidSubjectCd() { return bidSubjectCd; } public void setBidSubjectCd(String v) { bidSubjectCd = v; }
         public int getStage() { return stage; } public void setStage(int v) { stage = v; }
         public int getIsMine() { return isMine; } public void setIsMine(int v) { isMine = v; }
         /** 1 = 목표 건 또는 사전준비 행 없음, 0 = 관심(비GOAL) 건 — 우리 팀 범위에서 빠진다(WatchGate 와 같은 fail-closed). */

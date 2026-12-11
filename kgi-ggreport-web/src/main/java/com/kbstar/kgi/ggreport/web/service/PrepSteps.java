@@ -355,6 +355,22 @@ final class PrepSteps {
         return null;
     }
 
+    /** 요약의 '지금 단계' — 뒤 구간이 시작됐으면 그 구간의 첫 미완료 칸. 앞에 남은 칸은 진행률이 말한다. */
+    static String currentStep(Map<String, String> states, boolean proposalStarted) {
+        int from = 0;
+        if (DONE.equals(states.get(RESULT))) {
+            from = ORDER.indexOf(RESULT);
+        } else {
+            boolean started = proposalStarted;
+            for (String s : ORDER.subList(ORDER.indexOf("PROPOSAL"), ORDER.indexOf(RESULT))) {
+                started = started || DONE.equals(states.get(s));
+            }
+            if (started) { from = ORDER.indexOf("PROPOSAL"); }
+        }
+        for (String s : ORDER.subList(from, ORDER.size())) { if (OPEN.equals(states.get(s))) { return s; } }
+        return firstOpen(states);
+    }
+
     // ---- NEXT 145 3b: 제시 금리 승인 RATE_PRE — 추정(읽을 때만, 저장 안 함) ----
     static final String R_APPROVED = "APPROVED", SEC_DOC = "DOC";
     /** 구현일(KST). 이날 KST 자정 전에 '제안 확정'과 '이사회 판정'이 모두 끝난 옛 건만 추정 대상(규칙집 기관 상세 85줄, security P1-1). -write 는 3b 를 커밋하는 날짜로 맞춘다. */

@@ -139,6 +139,17 @@ public class PrepStepsTest {
     }
 
     @Test
+    public void 지금_단계는_뒤_구간이_시작됐으면_그_구간의_첫_미완료_칸이다() {
+        Map<String, String> all = new HashMap<String, String>();
+        for (String s : PrepSteps.ORDER) { all.put(s, PrepSteps.OPEN); }
+        all.put("START", "DONE");
+        assertEquals("NOTICE_CHECK", PrepSteps.currentStep(all, false));
+        assertEquals("PROPOSAL", PrepSteps.currentStep(all, true));
+        all.put("RESULT", "DONE");
+        assertEquals("PRIORITY_NEGO", PrepSteps.currentStep(all, false));
+    }
+
+    @Test
     public void 날짜_대체_고비는_화면_규칙과_같다() {
         List<String> early = PrepSteps.fallback("PROFIT");
         assertEquals(Arrays.asList("FIN_COMMITTEE", "BIZ_COMMITTEE", "BOARD"), early);

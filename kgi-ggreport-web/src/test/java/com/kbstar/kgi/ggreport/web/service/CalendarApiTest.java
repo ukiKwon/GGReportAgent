@@ -211,6 +211,18 @@ public class CalendarApiTest {
     // ── 시험 ─────────────────────────────────────────────────────────
 
     @Test
+    public void 공고가_없으면_수기_마감일이_제출_마감으로_manual_근거와_함께_실린다() throws Exception {
+        planStep("FINAL_SUBMIT_DUE", day, 0);
+        JsonNode due = null;
+        for (JsonNode n : ok(SALES, "month=" + month).path("deadlines")) {
+            if (bid.equals(n.path("bid_case_id").asText())) { due = n.path("submit_deadline"); }
+        }
+        assertNotNull(due);
+        assertEquals(day, due.path("date").asText());
+        assertEquals("manual", due.path("basis").asText());
+    }
+
+    @Test
     public void 영업팀원은_기본으로_내_담당_건을_보고_사번없이_no_store_감사가_남는다() throws Exception {
         MvcResult r = cal(SALES, "month=" + month);
         String body = text(r);
