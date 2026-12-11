@@ -1103,6 +1103,9 @@ public class ProposalAssignService {
                 throw coded(409, "ASSIGNED_ALREADY", "이미 이 건에 배정된 제안서 담당자입니다.");
             }
         }
+        if (ProposalAccess.KIND_DS.equals(kind)) {
+            taskSync.ensureDesignerTask(bid);   // 12-11 결함 ② — 승인·시연 건너뛰기·팀장 직접·제안팀 변경이 모두 여기를 지난다(같은 결과)
+        }
     }
 
     private void notifyAssigned(BidPrep head, SysUser requester, SysUser target, String kind) {

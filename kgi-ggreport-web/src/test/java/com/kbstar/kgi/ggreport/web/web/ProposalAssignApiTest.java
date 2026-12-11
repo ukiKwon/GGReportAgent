@@ -61,6 +61,7 @@ public class ProposalAssignApiTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private DataSource dataSource;
     @Autowired private BidTargetSettings settings;
+    @Autowired private com.kbstar.kgi.ggreport.web.service.ProposalTeamTaskSync taskSync;
     private final ObjectMapper om = new ObjectMapper();
 
     private String bid;
@@ -560,6 +561,69 @@ public class ProposalAssignApiTest {
                 assertTrue(c.path("dept_cd").isNull());
             }
         }
+    }
+
+    // ── 12-11 결함 ②: 디자이너 배정 반영 때 디자이너 작업 행 ──────────
+
+    private int designerTasks() {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID = ? AND TEAM = '디자이너'", Integer.class, bid).intValue();
+    }
+
+    @Test
+    public void 디자이너_배정이_승인되면_디자이너_작업이_생기고_작업함_내_업무에_보인다() throws Exception {
+        long id = created(requestAssign(SALES, DESIGNER, null));
+        assertEquals(0, designerTasks());   // 승인 전에는 만들지 않는다
+        assertEquals(200, decide(id, LEAD, "APPROVE").getResponse().getStatus());
+        assertEquals(1, designerTasks());
+        java.util.Map<String, Object> t = jdbc.queryForMap("SELECT TASK_ID, STATUS, ASSIGNEE FROM TASKS WHERE BID_CASE_ID = ? AND TEAM = '디자이너'", bid);
+        assertEquals("대기", t.get("STATUS"));
+        assertNull(t.get("ASSIGNEE"));
+        MvcResult b = getAs("/tasks/board?scope=mine", DESIGNER);
+        assertEquals(b.getResponse().getContentAsString(), 200, b.getResponse().getStatus());
+        JsonNode items = json(b).path("items");
+        assertEquals(1, items.size());
+        assertEquals(t.get("TASK_ID"), items.get(0).path("task_id").asText());
+        assertTrue(items.get(0).path("is_mine").asBoolean());
+        assertEquals("WAITING", items.get(0).path("turn").asText());          // 이 준비에는 영업 작업이 없다 — DESIGN_PREREQ 선
+        assertEquals("SALES_APPROVAL", items.get(0).path("wait_on").asText());
+    }
+
+    @Test
+    public void 디자이너_배정_시연_건너뛰기도_실제_승인과_같이_작업을_만든다() throws Exception {
+        settings.setApprovalSkip(true);
+        MvcResult r = requestAssign(SALES, DESIGNER, "\"skip_approval\":true");
+        assertEquals(r.getResponse().getContentAsString(), 201, r.getResponse().getStatus());
+        assertEquals("AUTO", json(r).path("mode").asText());
+        assertEquals(1, designerTasks());
+    }
+
+    @Test
+    public void 다시_배정해도_디자이너_작업은_하나이고_전산_배정은_디자이너_작업을_만들지_않는다() throws Exception {
+        assignDone(IT, IT_LEAD);
+        assertEquals(0, designerTasks());
+        assignDone(DESIGNER, LEAD);
+        String first = jdbc.queryForObject("SELECT TASK_ID FROM TASKS WHERE BID_CASE_ID = ? AND TEAM = '디자이너'", String.class, bid);
+        assertEquals(200, deleteAs("/bidcases/" + bid + "/proposal-assignees/" + DESIGNER, SALES).getResponse().getStatus());
+        assertEquals(1, designerTasks());   // 해제해도 작업 행은 남는다
+        MvcResult direct = requestAssign(LEAD, DESIGNER, null);   // 팀장 본인 = 즉시 반영
+        assertEquals(direct.getResponse().getContentAsString(), 201, direct.getResponse().getStatus());
+        assertEquals(1, designerTasks());
+        assertEquals(first, jdbc.queryForObject("SELECT TASK_ID FROM TASKS WHERE BID_CASE_ID = ? AND TEAM = '디자이너'", String.class, bid));
+    }
+
+    @Test
+    public void 디자이너_작업_자리는_목표_건_개설_뒤에만_만든다() throws Exception {
+        jdbc.update("UPDATE BID_PREP SET STATE_CD = 'CANCELLED' WHERE BID_CASE_ID = ?", bid);
+        flushCache();
+        assertNull(taskSync.ensureDesignerTask(bid));
+        jdbc.update("UPDATE BID_PREP SET STATE_CD = 'WRITING', ORIGIN_CD = 'WATCH', ORIGIN_EMP_NO = ? WHERE BID_CASE_ID = ?", SALES, bid);
+        flushCache();
+        assertNull(taskSync.ensureDesignerTask(bid));
+        jdbc.update("UPDATE BID_PREP SET ORIGIN_CD = 'GOAL' WHERE BID_CASE_ID = ?", bid);
+        flushCache();
+        org.junit.Assert.assertNotNull(taskSync.ensureDesignerTask(bid));
+        assertNull(taskSync.ensureDesignerTask(bid));   // 이미 있음
+        assertEquals(1, designerTasks());
     }
 
     @Test

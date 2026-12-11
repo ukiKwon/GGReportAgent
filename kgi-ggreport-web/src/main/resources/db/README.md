@@ -103,6 +103,7 @@ MySQL은 `IDX_BID_CASES_INST`·`IDX_MESSAGES_TASK`를 `CREATE TABLE` 안에 명�
 목적은 FK 제거로 사라졌고 조회용으로 유지한다.
 
 - 092 `BID_PROPOSAL_REQ.KIND_CD`에 `TEAM_IT`·`TEAM_DS` 값이 추가됨(12-08 제안팀 담당 변경, 코드만 — DDL 변경 없음).
+- 099 디자이너 작업 행 채우기(12-11 결함 ② — 배정 반영 때 디자이너 작업이 생기지 않던 건). 데이터만, 멱등. 서버는 이제 배정 반영 때 만든다.
 
 ## 적용 방법
 
