@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 결과 — 입찰공고에서 제안서 작성까지</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--bad:#b3261e;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+h2.day{font-size:20px;margin:24px 0 8px;border-bottom:2px solid var(--acc);padding-bottom:4px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h3{margin:0 0 6px;font-size:16px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-b{color:var(--bad);border-color:var(--bad)}.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center}td.mid{text-align:center}td.chk{width:56px;text-align:center}
+code{background:#f0efeb;padding:0 4px;border-radius:2px}
+.shot a{margin-right:10px;font-size:12px}
+</style></head><body>
+<header><h1>시험 결과 — 입찰공고에서 제안서 작성까지</h1>
+<p>2026-12-11 · 시험 빌드 d77ff9fc(일부 열람은 fa12b576) · 화면에서 직접 눌러 확인 · <b>소스는 고치지 않았습니다</b></p></header>
+<main>
+<div class="how">
+<b>고른 기관</b>: 한국체육대학교(공고번호 R26BK01860107, 공고일 2026-11-27). 접수 마감이 확정된 다가오는 건이 없어, 시나리오대로 목록 맨 위 건을 골랐습니다.<br>
+<b>파일</b>: 확장자만 맞춘 임의 파일(PDF·XLSX·DOCX·PPTX·HWPX, 가짜 PDF 1개)을 올렸습니다.<br>
+<b>표시</b>: <span class="tag t-b">안 됨</span> 진행이 막힘 · <span class="tag t-r">불편</span> 진행은 되지만 틀리거나 헷갈림 · <span class="tag t-n">사소</span><br>
+<b>주의</b>: ①번에서 [담당자 지정] 단추가 없어, <b>시험용으로 브라우저에서만 단추를 만들어</b> 다음 단계를 이어 갔습니다. 실제 화면에서는 여기서 멈춥니다.
+</div>
+
+<h2 class="day">역할별 요약</h2>
+<table>
+<tr><th>역할(사번)</th><th>해 본 일</th><th>결과</th></tr>
+<tr><td>영업팀원 김영업 3918264</td><td>공고 선택, 목표·관심, 사전준비 1~7단계, 업로드, 금리승인, 담당자 추가, 제안서 작성</td><td>①④⑤⑥ 등에서 걸림</td></tr>
+<tr><td>영업팀장 이영업 5047192</td><td>결재(목표·이사회 자료·담당자·작업물), 담당자 지정 확인</td><td>결재는 정상, ① 동일</td></tr>
+<tr><td>영업부장 박영업 2674805</td><td>첫 화면, 기관 상세 열람</td><td>정상(읽기 전용)</td></tr>
+<tr><td>전산팀원 권전산 4482971</td><td>작업함 업로드·제출, 제안서 작성으로 이동</td><td>업로드·제출 정상, 이동은 ③</td></tr>
+<tr><td>디자이너 박디자이너 7130526</td><td>배정 뒤 작업함</td><td>②·③ 막힘</td></tr>
+<tr><td>재무 정예산 1857403</td><td>첫 화면, 제안 준비 접근</td><td>이사회 자료 작성만 보임, 제안 준비는 '권한 없음'</td></tr>
+<tr><td>본부장 1473958</td><td>주요 일정, 기관 일정 요약</td><td>⑧, 작업함은 못 엶(⑭)</td></tr>
+<tr><td>마스터 8203417</td><td>첫 화면, 제안 준비 접근</td><td>은행별 선정 현황으로 이동 + '권한 없음'</td></tr>
+</table>
+
+<h2 class="day">안 됨 — 먼저 볼 것</h2>
+
+<div class="c"><h3><span class="tag t-b">안 됨</span>① 새로 시작한 건에 [담당자 지정] 단추가 없습니다</h3>
+<table><tr><th>어디서</th><th>해 본 것</th><th>기대</th><th>실제</th><th>확인</th></tr>
+<tr><td>김영업·이영업 › 새 건의 기관 상세</td><td>목표/관심 설정 → [제안 사전준비] → [시작하고 이동]</td><td>[담당자 지정] 단추</td><td>빈 점선 상자와 "이 구간은 읽기만 할 수 있습니다"만 나옵니다. 담당을 정할 수 없어 흐름이 끊깁니다.</td><td class="chk"><input type="checkbox"></td></tr></table>
+<p>원인(소스 확인): 서버는 "시작 가능"으로 답하는데, 읽기 전용 처리(<code>proposalaccess.js</code> lockReadOnly)가 이 단추까지 지웁니다.</p>
+<p class="shot"><a href="img_2026-12-11_시나리오/22_영업팀원_담당자지정_빈상자.png">화면</a></p></div>
+
+<div class="c"><h3><span class="tag t-b">안 됨</span>② 디자이너를 배정·승인해도 작업함에 올릴 곳이 없어 최종 제출이 막힙니다</h3>
+<table><tr><th>어디서</th><th>해 본 것</th><th>기대</th><th>실제</th><th>확인</th></tr>
+<tr><td>박디자이너 › 작업함<br>김영업 › 제안서 작성</td><td>[+담당자 추가]로 디자이너 배정 → 팀장 승인 → 최종 제출, [제안 준비완료]</td><td>디자이너 업무 줄이 생기고 업로드 가능</td><td>'내가 담당인 건'에는 보이지만 "작업 없음"입니다. 영업은 "디자이너 작업을 기다림"인데 이관 패키지는 "전 파트 승인완료"입니다. [제안 준비완료]는 "제안서 확정본(디자이너 최종완료)"이 없다며 실패하고, 같은 단계는 "체크표시 모두 완료됨"입니다.</td><td class="chk"><input type="checkbox"></td></tr></table>
+<p>원인은 확인하지 못했습니다.</p>
+<p class="shot"><a href="img_2026-12-11_시나리오/34_디자이너_작업함_업무줄없음.png">디자이너 작업함</a><a href="img_2026-12-11_시나리오/35_영업팀원_작업함_최종단계.png">영업 최종 단계</a><a href="img_2026-12-11_시나리오/36_영업팀원_품의.png">품의</a></p></div>
+
+<div class="c"><h3><span class="tag t-b">안 됨</span>③ 전산·디자이너가 [제안서 작성으로 이동]을 누르면 시작화면으로 튕깁니다</h3>
+<table><tr><th>어디서</th><th>해 본 것</th><th>기대</th><th>실제</th><th>확인</th></tr>
+<tr><td>권전산·박디자이너 › 작업함</td><td>[제안서 작성으로 이동]</td><td>제안서 작성 구간이 읽기 전용으로 열림</td><td>"이 화면을 볼 권한이 없습니다"가 뜨고 시작화면으로 갑니다.</td><td class="chk"><input type="checkbox"></td></tr></table>
+<p>원인(소스 확인): 화면이 영업 3역할만 통과시킵니다(<code>prep.js</code> VIEW_ROLES).</p>
+<p class="shot"><a href="img_2026-12-11_시나리오/31_전산팀원_제안서작성으로이동.png">화면</a></p></div>
+
+<h2 class="day">불편 — 틀리거나 헷갈리는 곳</h2>
+<table>
+<tr><th>번호</th><th>어디서</th><th>해 본 것 → 실제</th><th>기대</th><th>화면</th><th>확인</th></tr>
+<tr><td class="mid">④</td><td>김영업 › 입찰 공고 현황</td><td>목표 기관에서 [제안 사전준비 시작] → 제안 준비 현황 목록만 열리고 그 기관은 목록에 없습니다. 안내도 없습니다.</td><td>그 기관 상세로 이동</td><td><a href="img_2026-12-11_시나리오/21_영업팀원_사전준비시작_목록에기관없음.png">보기</a></td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td class="mid">⑤</td><td>김영업 › 이사회 자료</td><td>저장한 자료가 없는데 [확인]이 됩니다("숫자 확인함(버전 0)", 끝남). 저장 전인데 "작성 중인 이사회 자료가 있어 비대상…" 안내도 나옵니다.</td><td>저장 전에는 확인 불가</td><td><a href="img_2026-12-11_시나리오/26_영업팀원_이사회자료_임의엑셀.png">보기</a></td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td class="mid">⑥</td><td>김영업 › 3단계 요약</td><td>확정이 "빨간 칸 1곳"으로 실패한 초안인데 [완료로 표시]가 됩니다.</td><td>확정 전에는 완료 불가</td><td>—</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td class="mid">⑦</td><td>김영업 › 일정 입력</td><td>작성기한 12-18을 공고 마감일 12-15보다 늦게 넣어도 경고 없이 저장됩니다.</td><td>경고 또는 저장 거부</td><td>—</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td class="mid">⑧</td><td>작업함 · 본부장 › 주요 일정 요약</td><td>저장한 마감일 12-15가 반영되지 않습니다. 작업함 '제출 마감'은 '미상', 요약은 제출 마감 11-27(공고일) D+14, 지금 단계는 '입찰공고확인 29%'입니다(실제 작업은 제안서 작성).</td><td>저장한 마감일과 실제 단계</td><td><a href="img_2026-12-11_시나리오/42_본부장_일정요약.png">보기</a></td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td class="mid">⑨</td><td>김영업 › 이사회 결과</td><td>개최일 12-21(미래)인데 '가결'이 등록되고, 등록 확인 메시지도 없습니다. (시험일 12-11)</td><td>미래 날짜 결과는 막거나 확인</td><td>—</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td class="mid">⑩</td><td>김영업 › 2단계</td><td>'미확인' 줄에 체크된 듯한 ☑ 아이콘이 보입니다. [다음] 창이 빠진 항목(접수 마감일 미확인)을 알려주지 않고, 6/7 '확인 필요'로 남습니다.</td><td>빠진 항목 이름 안내(12-06 규칙)</td><td>—</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td class="mid">⑪</td><td>모든 역할</td><td>이전 안내 문구가 로그아웃·로그인 뒤에도 남습니다. 예: 팀장 화면에 "지금 계정(전산팀장)으로는 볼 수 없습니다".</td><td>계정이 바뀌면 지움</td><td><a href="img_2026-12-11_시나리오/27_영업팀장_로그인직후_팝업.png">보기</a></td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td class="mid">⑫</td><td>작업함 업로드</td><td>내용이 9바이트인 가짜 PDF가 받아집니다("점검 못 함"). 입찰공고문 업로드는 같은 파일을 거절합니다.</td><td>같은 기준으로 거절</td><td><a href="img_2026-12-11_시나리오/32_전산팀원_작업함_업로드.png">보기</a></td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td class="mid">⑬</td><td>이영업 › 작업함</td><td>제출한 작업인데 삭제·업로드·임시저장이 눌립니다(서버가 막는지는 확인 안 함).</td><td>잠금 안내만 표시</td><td><a href="img_2026-12-11_시나리오/04_영업팀장_작업함_제출후_삭제업로드열림.png">보기</a></td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td class="mid">⑭</td><td>본부장</td><td>작업함 메뉴·주소가 모두 막힙니다.</td><td>읽기 전용 열람(공통 규칙, 12-11)</td><td>—</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td class="mid">⑮</td><td>제안 준비 현황 ↔ 상세</td><td>사립학교교직원연금공단의 금리승인이 표는 '대상 아님', 상세는 '대상'입니다(기존 데이터).</td><td>같은 값</td><td><a href="img_2026-12-11_시나리오/01_영업팀원_현황판_금리승인_비대상표시.png">표</a> <a href="img_2026-12-11_시나리오/02_영업팀원_상세_금리승인_대상표시.png">상세</a></td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td class="mid">⑯</td><td>이영업 › 제안팀 구성·배정</td><td>목록이 모두 '검토중'이고, 공고일 기준으로 보이는 빨간 D+45가 뜹니다. '비고' 열·하단 띠·디자이너/전산 자리가 없습니다.</td><td>12-08 화면 규칙</td><td>—</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td class="mid">⑰</td><td>작업함</td><td>같은 건의 상태 설명이 보는 사람마다 다릅니다. 전산팀원은 담당 카드 1건, 목록 2건이고 준비중 메뉴가 보입니다.</td><td>일치</td><td><a href="img_2026-12-11_시나리오/05_전산팀원_작업함_담당카드와목록불일치.png">보기</a></td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td class="mid">⑱</td><td>디자이너 로그인</td><td>처리 권한이 없는 '공고 예정일 지난 미처리 40건' 창이 뜹니다.</td><td>띄우지 않음</td><td><a href="img_2026-12-11_시나리오/07_디자이너_공고경과팝업.png">보기</a></td><td class="chk"><input type="checkbox"></td></tr>
+</table>
+
+<h2 class="day">사소</h2>
+<div class="c"><ul>
+<li>[+담당자 추가] 창의 전산 후보에 '마스터'가 보이고, '남전산'은 "승인할 사람 없음"입니다. (<a href="img_2026-12-11_시나리오/28_영업팀원_담당자추가_마스터노출.png">화면</a>)</li>
+<li>결재함·디자이너 작업함의 빈 상태가 표 없이 문구만 나옵니다. 팀장 결재함 기본 탭이 '내가 올린 요청'입니다.</li>
+<li>목표 표의 '입찰 종료'(규칙은 '공고 종료'), "대상(으)로", 메뉴 '은행별 선정현황(진짜)', 이름이 같은 '대시보드' 메뉴 2개.</li>
+<li>목표 결재 창은 "영업부장 반려로 풀림"이라고 하는데 실제 승인자는 팀장입니다.</li>
+<li>"마감 지남( 12-04 )"에 줄바꿈이 생깁니다.</li>
+</ul></div>
+
+<h2 class="day">정상 동작한 것</h2>
+<div class="c">목표 결재 상신·승인 · 입찰공고문 가짜 PDF 거절 안내 · PDF/HWPX 업로드 · 요약 입력 검사 · 기관장 추가 · 확정본 지정 · 금리승인 흐름과 입력 검사 · 비대상 확인 · 이사회 자료 버전 저장 → 안건 제출 → 팀장 승인 · 담당자 추가·결재 · 작업함 영업·전산 제출·승인 · 서류 [행 추가] · 제안발표(PT) 저장.<br>
+임의 파일이라 "초안은 자동으로 만들지 못했습니다", "'수익성분석' 시트를 찾지 못했습니다"가 나온 것은 <b>정상</b>입니다.</div>
+
+<h2 class="day">참고</h2>
+<div class="c">
+<p><b>이미 고쳐진 것</b>: 주요 일정에 '금리 승인' 행이 따로 남던 문제는 커밋 a94c4a4b에서 고쳐졌습니다(이번 시험 빌드에는 없음).</p>
+<p><b>확인하지 못한 것</b>: 전산팀장·재무팀장의 쓰기 흐름, 제출 뒤 삭제를 서버가 막는지, 실제 서식 파일을 올렸을 때의 자동 초안·수익성 표.</p>
+<p><b>로컬 DB에 남은 시험 자료(한국체육대학교)</b>: 공고 판정 '공고 진행 중', 2026 목표(승인), 담당 김영업·권전산·박디자이너, 임의 파일(수익성분석 xlsx 중복 1개 포함), 시험 기관장 '홍시험', 요약 초안, 이사회 자료 v1(가결 2026-001), 작성기한 12-18 · 마감 12-15, 서류 '시험 제출서류 1', PT 12-28 14:00.</p>
+</div>
+</main></body></html>
