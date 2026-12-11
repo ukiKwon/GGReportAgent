@@ -182,14 +182,14 @@ test('shouldShowOverduePopup: 영업 계열 + 1건 이상 + 안 건너뜀일 때
   assert.strictEqual(logic.shouldShowOverduePopup(null), false);
 });
 
-test('팀 게이트: 영업 계열(영업팀·팀장·부장·디자이너·마스터)만 팝업 대상, 전산·예산·둘러보기는 아니다', function () {
+test('팀 게이트: 영업팀·팀장·부장·마스터만 팝업 대상, 디자이너·전산·예산·둘러보기는 아니다', function () {
   withStorage(fakeStorage(), function () {
     const d = '2026-11-09';
-    ['영업팀', '영업팀장', '영업부장', '디자이너'].forEach(function (role) {
+    ['영업팀', '영업팀장', '영업부장'].forEach(function (role) {
       assert.strictEqual(ov.shouldShow({ role: role }, '1234567', d, 5), true, role);
     });
     assert.strictEqual(ov.shouldShow({ master: true }, '1234567', d, 5), true);
-    ['전산팀', '예산팀', '전산팀장', ''].forEach(function (role) {
+    ['디자이너', '전산팀', '예산팀', '전산팀장', ''].forEach(function (role) {
       assert.strictEqual(ov.shouldShow({ role: role }, '1234567', d, 5), false, '[' + role + ']');
     });
     assert.strictEqual(ov.shouldShow({}, '', d, 5), false);                      // 둘러보기

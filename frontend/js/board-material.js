@@ -526,6 +526,13 @@
   };
   function viewerOf(d) { return isObj(d && d.viewer) ? d.viewer : {}; }
   mat.titleOf = function (d) { return str(d && d.institution_name) + ' ' + str(d && d.year) + '년 이사회 자료'; };
+  // 아직 지나지 않은 개최일로 가결·부결을 등록하려 하면 확인 창 옵션, 아니면 null(막지 않는다, 사용자 12-11).
+  // 기관 상세 이사회 단계(prep.js)와 이 화면이 같이 쓴다. date·today = YYYY-MM-DD.
+  mat.futureResultAsk = function (result, date, today) {
+    if ((result !== 'PASSED' && result !== 'REJECTED') || !date || !(str(date) > str(today))) return null;
+    return { title: '개최일이 아직 지나지 않았습니다',
+      text: '개최일 ' + date + '은 오늘(' + today + ') 이후입니다.\n그래도 \'' + RESULT_NAME[result] + '\' 결과를 등록할까요?', go: '계속', cancel: '취소' };
+  };
   // 머리 오른쪽 버튼들(viewer.can_* 플래그대로). o: {open:'submit'|'result'|'', busy:'submit'|'withdraw'|'rework'|'result'|'', dirty:수정 칸 수}
   // 머리 [안건 제출]이 틸(bd-wb-main)일 때: 수정이 남아 있으면 [버전 저장]이, 제출 확인 줄이 열려 있으면 줄의 [버전 n 안건 제출]이 틸이다(한 번에 하나).
   mat.headMainOn = function (open, dirty) { return !(Number(dirty) > 0) && open !== 'submit'; };
@@ -1345,7 +1352,13 @@
         drawMat(true); focusNode($('bd-m-mdate'));
         return;
       }
-      doAct('result', { result: r.result, date: r.date });
+      const p = { result: r.result, date: r.date };
+      const ask = mat.futureResultAsk(p.result, p.date, logic.localDateStr(new Date()));
+      if (!ask) { doAct('result', p); return; }
+      const cur = M, ep = env.epoch();
+      const open = root.dlg && root.dlg.confirm;   // 공통 확인 창(dlg.js) — 소스 규칙상 confirm 호출 표기를 쓰지 않는다
+      if (!open) return;
+      open.call(root.dlg, ask).then(function (yes) { if (yes && M === cur && ep === env.epoch()) doAct('result', p); });
     }
     function drawModal() {
       const n = $('bd-m-modal');

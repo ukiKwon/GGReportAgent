@@ -422,6 +422,7 @@
     dueLoading: '마감일을 불러오는 중입니다…', dueFail: '마감일을 확인할 수 없습니다.',
     finalDueHead: '제안서 공고 마감일', finalDueNone: '공고 마감일 미확인',
     finalDueNeed: '제안서 공고 마감일을 입력하세요.', finalDueSaved: '제안서 공고 마감일을 저장했습니다.',
+    dueLate: function (due, final) { return '제안서 작성기한(' + due + ')이 공고 마감일(' + final + ')보다 늦습니다. 저장은 되지만 날짜를 확인하세요.'; },
     finalDueLocked: '입찰공고에 마감일이 확인되어 직접 수정할 수 없습니다.',
     apprHead: '제안서 품의 자료', filesHidden: '담당자 화면에서는 파일 이름만 볼 수 있습니다.',
     ptAt: '발표 일시', ptPlace: '발표 장소', ptEmpty: '—',
@@ -1469,11 +1470,14 @@
   };
   // 체크 모양(네모 안의 ✓) — 글자색을 따른다.
   pt.CK_SVG = '<svg class="ts-ck" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M4.4 8.3l2.4 2.4 4.8-5.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  // 확인할 것 모양(네모 안의 !) — 붉은 사실 줄과 '미확인' 줄은 ✓를 달지 않는다(체크된 것처럼 읽혔다, 12-11).
+  pt.CK_WARN_SVG = '<svg class="ts-ck" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 4.4v4.4M8 11.3v.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
   pt.noticeChecksHtml = function (checks) {
     const list = Array.isArray(checks) ? checks : [];
     if (!list.length) return '';
     return '<div class="ts-chk" role="group" aria-label="' + esc(T.chkHead) + '"><ul>' + list.map(function (c) {
-      return '<li' + (c.bad ? ' class="is-bad"' : '') + '>' + pt.CK_SVG + '<span class="ts-chk-l">' + esc(c.label) + '</span><span class="ts-chk-t">' + esc(c.text) +
+      const warn = c.bad || str(c.text).indexOf(T.instUnknown) >= 0;
+      return '<li' + (c.bad ? ' class="is-bad"' : '') + '>' + (warn ? pt.CK_WARN_SVG : pt.CK_SVG) + '<span class="ts-chk-l">' + esc(c.label) + '</span><span class="ts-chk-t">' + esc(c.text) +
         (c.bad ? '<span class="sr-only"> (확인하세요)</span>' : '') + '</span></li>';
     }).join('') + '</ul></div>';
   };
@@ -2996,8 +3000,11 @@
       ' aria-describedby="pd-final-err' + (hint ? ' pd-final-hint' : '') + '">' +
       (f.canEdit ? '<button type="button" data-act="pd-final-save"' + (f.busy ? ' aria-disabled="true"' : '') + '>' +
         esc(K.dueSave) + '</button>' : '') + hint + '</div><p class="pa-err" id="pd-final-err" role="alert">' + esc(f.err) + '</p>';
+    // 작성기한이 공고 마감일보다 늦으면 알리기만 한다(저장은 막지 않는다 — 공고가 정정될 수 있다, 12-11). 날짜는 YYYY-MM-DD라 글자 비교.
+    const late = d.state === 'ok' && d.date && f.date && d.date > f.date
+      ? '<p class="pa-err" id="pd-late" role="status">' + esc(K.dueLate(d.date, f.date)) + '</p>' : '';
     return '<div class="pa-due">' + b + '<p class="pa-err" id="pd-err" role="alert">' + esc(d.err) + '</p>' +
-      finalInput + '</div>';
+      finalInput + late + '</div>';
   };
   // 1단계: 배정 상자(+ 맨 아래 마감일) → (12-11 사전준비 승인 요청 줄 삭제) 옛 건의 승인 대기 안내·WRITABLE [제안서 작성하기]만 남는다. 작성 중 줄은 그리지 않는다. [제안서 작성하기]는 pt.PREP4.startBtn 이 켜져 있고 WRITABLE 일 때만
   pt.p4PlanHtml = function (m, v) {
@@ -3275,6 +3282,13 @@
       // C3: 필수 구획이 남음 — 기존 문장 + 남은 구획 이름
       return askBox(title, T.nextAsk(s.label, false) + ' ' + G.c3List(openKeys.map(function (k) { return pt.secFull(kind, meet, pt.SERVER_SEC[k], pt.sheetKind(cur, stg), pt.isRatePre(cur)); })), '',
         askBtn('pp-nx-no', T.nextNo) + askBtn('pp-nx-ok', G.c3Go, true));
+    }
+    const gaps = cur.kind === 'notice' ? arr(x.noticeGaps) : [];
+    if (gaps.length) {   // 2단계에 빠진 항목이 있으면 이름을 알려 준다(12-06 규칙). 아직 확인 전이면 넘어가도 기록되지 않는다고 함께 말한다.
+      const done = pt.cellState(x.row, cur.cd, x.marks).mark === 'DONE';
+      return askBox(title, T.nextAsk(s.label, true) + (done ? '' : ' ' + T.noticeGapsNo),
+        '<div class="ts-gaps" id="ts-ask-gaps"><b>' + esc(T.noticeGapsHead(gaps.length)) + '</b><ul>' + gaps.map(function (g) { return '<li>' + esc(g) + '</li>'; }).join('') + '</ul></div>',
+        askBtn('pp-nx-no', T.nextNo) + askBtn('pp-nx-ok', T.nextOk, true), 'ts-ask-gaps');
     }
     if (x.noticeDue === true) return askBox(title,T.nextAskNotice(s.label), '', askBtn('pp-nx-no', T.nextNo) + askBtn('pp-nx-ok', T.nextOkNotice, true));
     const closed = pt.stepState(pt.STEPS[i], x.view, x.row, x.marks).closed;

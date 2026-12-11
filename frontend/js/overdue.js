@@ -167,8 +167,10 @@
 
   // 팝업 대상 판정 입력을 한곳에서 만든다(팀 게이트 + 오늘 그만 보기 키).
   ov.shouldShow = function (ctx, who, dateStr, count) {
+    // 디자이너는 공고 상태를 처리할 권한이 없어 팝업을 띄우지 않는다(사용자 12-11). nav.isSales는 메뉴 판정에도 쓰여 그대로 둔다.
+    const designer = String((ctx && ctx.role) || '').trim() === '디자이너';
     return logic.shouldShowOverduePopup({
-      sales: nav.isSales(ctx), count: count, skipped: store.isOverdueSkipped(who, dateStr) });
+      sales: nav.isSales(ctx) && !designer, count: count, skipped: store.isOverdueSkipped(who, dateStr) });
   };
 
   // ── 다시 그리기 규칙(순수) ──────────────────────────────────────────────────

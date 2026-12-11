@@ -11996,6 +11996,36 @@
       "summary": "출연금심의위원회 '금액'의 뜻과 기존 1~4년 값",
       "answer": "권장안: 약정 기간 총액, 기존 값은 1~4년을 더해 옮기고 기록",
       "next": "12-11 화면 요건 묶음 D"
+    },
+    {
+      "id": "Q-2026-12-11-designer-call",
+      "askedAt": "2026-12-11",
+      "status": "answered",
+      "answeredAt": "2026-12-11",
+      "source": "planner(12-11 시나리오 답 정리), main 기록",
+      "summary": "디자이너 작업 시작 알림 시점",
+      "answer": "영업·전산 각 파트가 팀장 승인되는 대로 알림. 다른 한쪽을 기다리지 않음. 제출 조건은 현행(영업 승인) 유지 — 팀 해석",
+      "next": "NEXT 167"
+    },
+    {
+      "id": "Q-2026-12-11-board-confirm",
+      "askedAt": "2026-12-11",
+      "status": "answered",
+      "answeredAt": "2026-12-11",
+      "source": "planner(12-11 시나리오 답 정리), main 기록",
+      "summary": "이사회 자료 [확인]을 무엇에 묶을지",
+      "answer": "권장안: 저장한 자료가 있어야 누를 수 있고 확인은 버전에 묶어 새 버전 저장 시 다시 확인",
+      "next": "NEXT 167"
+    },
+    {
+      "id": "Q-2026-12-11-lock-except",
+      "askedAt": "2026-12-11",
+      "status": "answered",
+      "answeredAt": "2026-12-11",
+      "source": "planner(12-11 시나리오 답 정리), main 기록",
+      "summary": "[제안 준비완료] 상신 뒤 1·2구간 잠금 예외",
+      "answer": "권장안: 날짜·장소 칸만 열어 두고 고치면 팀장에게 쪽지",
+      "next": "NEXT 167"
     }
   ]
 }

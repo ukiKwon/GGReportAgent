@@ -1760,11 +1760,20 @@
     const result = str(cdEl && cdEl.value);
     const sel = '[data-act="board-result"]';
     if (!date) { S.res = { busy: false, err: T.errDate }; S.refocus = '#ts-res-date'; paintCase(); return; }
+    const payload = JSON.stringify(resultBody(result, date, agEl));   // 확인 창을 거치면 그사이 다시 그려질 수 있어 누른 때의 값을 담아 둔다
+    const ask = mat.futureResultAsk ? mat.futureResultAsk(result, date, root.logic.localDateStr(new Date())) : null;
+    const s0 = S;
+    const open = root.dlg && root.dlg.confirm;   // 공통 확인 창(dlg.js) — 소스 규칙상 confirm 호출 표기를 쓰지 않는다
+    if (!ask) send();
+    else if (open) open.call(root.dlg, ask).then(function (yes) {
+      if (yes && s0 === S && S.selected === id && !(S.res && S.res.busy)) send();
+    });
+    function send() {   // 실제 등록(확인 창 [계속] 뒤에도 여기로 온다)
     const mine = S.res = { busy: true, err: '' };
     S.refocus = sel; paintCase();
     // 결과 등록은 이사회 자료 화면의 '의결 결과 입력'과 같은 주소. (개최일자는 plan-dates로 따로 저장한다 — onStageDate)
     const call = bfetch(mat.itemUrl(sm.d.material_id) + '/result', { method: 'POST',
-          headers: Object.assign({ 'Content-Type': 'application/json' }, mat.headers(mat.UI.WRITE, mat.BTN.RESULT)), body: JSON.stringify(resultBody(result, date, agEl)) })
+          headers: Object.assign({ 'Content-Type': 'application/json' }, mat.headers(mat.UI.WRITE, mat.BTN.RESULT)), body: payload })
           .then(function (resp) { return resp.json().catch(function () { return null; }).then(function (body) { return { ok: resp.ok, status: resp.status, body: body }; }); });
     call.then(function (r) {
       if (S.res !== mine || S.selected !== id) return;
@@ -1779,11 +1788,13 @@
       S.res = null; S.mat = null;   // 자료를 다시 읽는다
       dropBoardDraft();             // 저장한 값이므로 되살리지 않는다
       S.live = result === 'PASSED' || result === 'REJECTED' ? root.preptask.T.stg.live.result('이사회', root.preptask.T.resNames[result]) : T.okResult;
+      setFlash(S.live); S.live = '';   // 눈에 보이는 완료 안내(12-11). #ts-live는 화면에 안 보여 알림을 이 줄 하나로 옮긴다
       S.refocus = sel; refreshStages(id);   // 결과가 바뀌었으니 서버 stages(구획 5 끝남)를 다시 읽는다
     }).catch(function () {
       if (S.res !== mine) return;
       S.res = { busy: false, err: T.errResult }; S.refocus = sel; paintCase();
     });
+    }
   }
   // ════════════════════════════════════════════════════════════════
   // 5·6·7단계(가격결정위원회·출연금심의위원회·이사회) 쓰기 — NEXT 143 단계 5. 모든 요청은 X-Screen-Id prep_detail + 버튼 id(J18).
@@ -2276,10 +2287,11 @@
     if (!c || S.modal || S.nb || S.nextAsk || !c.pt.nextAskHtml) return;
     const cs = c.pt.STEPS[c.pt.clampIdx(S.stepIdx)];
     if (cs.id === 'PREP_PLAN' && !readyFinalDue()) return;
-    const noticeDue = cs.kind === 'notice' && !!c.pt.noticeConfirmDue &&
-      c.pt.noticeConfirmDue(S.stepIdx, c.v, c.row, S.boardLoading ? 'loading' : 'none', noticeInfo(c.v, c.row));
+    const ni = cs.kind === 'notice' ? noticeInfo(c.v, c.row) : null;
+    const noticeDue = !!ni && !!c.pt.noticeConfirmDue &&
+      c.pt.noticeConfirmDue(S.stepIdx, c.v, c.row, S.boardLoading ? 'loading' : 'none', ni);
     const html = c.pt.nextAskHtml(S.stepIdx, { view: c.v, row: c.row, marks: c.marks, attach: S.detail && S.detail.attach,
-      board: cs.id === 'BOARD_DOC' ? stepBoard() : null, noticeDue: noticeDue,
+      board: cs.id === 'BOARD_DOC' ? stepBoard() : null, noticeDue: noticeDue, noticeGaps: ni && ni.state === 'ok' ? ni.gaps : [],
       dateDirty: dateDirtyNow(), stUi: S.st });   // 위원회 '아직 끝나지 않은 곳' 창: 저장 안 한 날짜(화면 값)·승인안 초안(사용자 12-06)
     if (!html) return;
     S.nextAsk = true;
