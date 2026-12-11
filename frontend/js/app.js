@@ -874,7 +874,8 @@
     let found = null;
     ((root.nav && root.nav.CATEGORIES) || []).forEach(function (c) { c.items.forEach(function (it) { if (it.id === id) found = it; }); });
     if (!found || !found.soon) return false;
-    app.showSoon(found.id, found.label, found.tag, found.note);
+    routeQuiet += 1;   // 메뉴에 없는 화면의 주소를 쓰면 onRouteHash 가 '권한 없음'으로 시작화면에 돌려보낸다(시나리오 결함 ③)
+    try { app.showSoon(found.id, found.label, found.tag, found.note); } finally { routeQuiet -= 1; }
     return true;
   };
   app.findNavItem = findNavItem;   // overdue.js 팝업이 '입찰 공고 현황 메뉴가 보이는가'를 판정한다(영업 계열 밖은 지도로 떨어짐)

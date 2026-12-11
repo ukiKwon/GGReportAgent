@@ -255,7 +255,7 @@
     const c = ctx || {};
     if (!c.serverMode) return { kind: 'file', text: T.file };
     if (!c.emp) return { kind: 'login', text: T.login };
-    if (!prep.canView(c.role)) return { kind: 'forbidden', text: T.forbidden(c.roleLabel) };
+    if (c.direct !== true && !prep.canView(c.role)) return { kind: 'forbidden', text: T.forbidden(c.roleLabel) };
     return null;
   };
 
@@ -840,7 +840,7 @@
     let h = '';
     const nb = prep.nobidOf(v);
     if (nb) h += prep.nobidBannerHtml(nb, !!m.canNotice);   // 입찰 없음 사실 줄 — 단계 막대 뒤, 다음 한 걸음 앞
-    const next = prep.contractDone(m) ? '' : prep.nextLine(v);   // 끝난 건에는 '다음 한 걸음'이 없다
+    const next = prep.contractDone(m) || v.view_basis === 'PROPOSAL_ASSIGNEE' ? '' : prep.nextLine(v);   // 끝난 건에는 '다음 한 걸음'이 없다. 제안서 담당자는 1구간 값(과제)이 비어 와 이 줄이 틀리게 나온다
     if (next) h += '<p class="pp-next">' + esc(next) + '</p>';
     const past = prep.pastOpenLine(v);
     if (past) h += '<p class="pp-next">' + esc(past) + '</p>';
@@ -1238,7 +1238,7 @@
     if (bo) el('pp-board').hidden = inCase;
     el('pp-wrap').hidden = !inCase;
     const list = el('pp-list'); if (list) list.hidden = bo;      // 표가 있으면 왼쪽 목록은 쓰지 않는다
-    const bk = el('pp-back'); if (bk) bk.hidden = !bo;
+    const bk = el('pp-back'); if (bk) { bk.hidden = !bo; bk.textContent = S.direct ? '← 작업함으로' : '← 제안 준비 현황으로'; }
   }
   function toBoardState() {
     S.view = 'board'; S.fromBoard = false; S.selected = ''; S.detail = null; S.seq = ++reqSeq; S.confirm = null; S.nbSeen = ''; S.boardName = '';
@@ -1277,6 +1277,7 @@
   }
   // [← 제안 준비 현황으로] — 거르기·스크롤은 prepboard가 간직하고, 표는 다시 불러온다(상세에서 과제를 체크하면 자동 칸이 바뀐다).
   function backToBoard() {
+    if (S.direct) { if (root.app && root.app.openNavItem) root.app.openNavItem('tasks'); return; }   // 담당 건 진입자(전산·디자이너)에게는 현황 표 권한이 없다
     const bid = S.selected;
     if (S.nb) closeNobid(false);
     toBoardState();
@@ -2459,9 +2460,10 @@
   // S.pd = { bid, state('loading'|'ok'|'err'), d(GET 응답), busy, err } — 건을 떠나면 resetSteps가 비운다. GET은 접근 이력이 남으므로 건마다 한 번(저장·다시 시도 때만 다시).
   // 마감일 조회(GET)는 접근 감사가 남으므로 제안서 작성 구간 1단계(PREP_PLAN)를 실제로 연 때만 부른다(12-07 qa P2-3).
   // 1구간 열람 허가(view_basis PROPOSAL_GRANT_PREP)이거나 2구간 접근(access.sections.proposal)이 NONE 인 사람은 서버가 404 이므로 부르지 않는다(칸은 '확인할 수 없음').
+  // 제안서 담당자(PROPOSAL_ASSIGNEE)도 부르지 않는다 — 마감일은 상세의 proposal_due 를 읽기용으로 보인다(dueBoxHtml).
   prep.wantPlanDue = function (view, stepId, access) {
     if (stepId !== 'PREP_PLAN' || !view || typeof view !== 'object') return false;
-    if (view.view_basis === 'PROPOSAL_GRANT_PREP') return false;
+    if (view.view_basis === 'PROPOSAL_GRANT_PREP' || view.view_basis === 'PROPOSAL_ASSIGNEE') return false;
     if (access && access.sections && access.sections.proposal === 'NONE') return false;
     return true;
   };
@@ -2691,7 +2693,7 @@
 
   function refresh() {
     const role = myRole();
-    const gate = prep.gateOf({ serverMode: root.store.isServerMode(), emp: myEmp(), role: role,
+    const gate = prep.gateOf({ serverMode: root.store.isServerMode(), emp: myEmp(), role: role, direct: S.direct === true,   // direct = 담당 건 진입(열람 판정은 서버)
                                roleLabel: root.roles ? root.roles.roleLabel(role) : role });
     paintGate(gate);
     if (gate) return;
@@ -4295,6 +4297,8 @@
     S.boardName = '';
     resetSteps(null);
     clearQueryBox();
+    // showSoon → mount 가 아래 호출 안에서 바로 돌기 때문에 먼저 세운다. 메뉴에 있는 사람은 담당 건 카드로 열어도 false.
+    S.direct = openDirect && !(root.app && root.app.findNavItem && root.app.findNavItem(root.nav.PREP_ID));
     const ok = !!(root.app && root.app.openNavItem && root.app.openNavItem(root.nav.PREP_ID)) ||
       (openDirect && !!(root.app && root.app.openScreenDirect && root.app.openScreenDirect(root.nav.PREP_ID)));   // 담당 건 카드: 메뉴에 없어도 화면만 연다
     if (!ok) { S.flash = ''; S.pendingCase = false; S.view = 'board'; }

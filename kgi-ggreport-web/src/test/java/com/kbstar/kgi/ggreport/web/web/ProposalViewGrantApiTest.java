@@ -40,6 +40,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /**
  * 150 4단계 — 배정된 전산·디자이너 담당자가 영업팀장 승인으로 1구간(PREP) 열람 허가를 받으면 상세·이력을 읽는다(읽기 전용, 사번은 가린다).
  * 허가로도 닫힌 끝점(대본 Word·입찰 없음·계획일 GET·첨부 목록·제출서류 원문 줄)은 404 그대로다.
+ * 시나리오 ③ A1 — 허가 없는 활성 제안서 담당은 상세를 2구간만 읽고(view_basis PROPOSAL_ASSIGNEE) 이력은 404.
  * 준비·도우미는 ProposalReadOnlyApiTest·ProposalAssignApiTest 와 같다(복사 — 그 파일들은 고치지 않는다). L01 가상 시드, 건 A 진행 중.
  * 등장인물: 김영업 3918264(담당 영업)·강팀장 5047192(영업팀장)·권전산 4482971(IT)·오전산 6295038(같은 팀 IT 팀장)·박디자이너 7130526.
  * ⚠️ X-Emp-No 는 자기신고다 — 업무 규칙을 고정하는 시험이지 사칭 방지가 아니다.
@@ -109,6 +110,10 @@ public class ProposalViewGrantApiTest {
 
     private MvcResult postJson(String path, String emp, String body) throws Exception {
         return mockMvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body).header("X-Emp-No", emp)).andReturn();
+    }
+
+    private MvcResult putJson(String path, String emp, String body) throws Exception {
+        return mockMvc.perform(put(path).contentType(MediaType.APPLICATION_JSON).content(body).header("X-Emp-No", emp)).andReturn();
     }
 
     private MvcResult deleteAs(String path, String emp) throws Exception {
@@ -194,10 +199,105 @@ public class ProposalViewGrantApiTest {
     // ── 시험 ─────────────────────────────────────────────────────────
 
     @Test
-    public void 허가_전_상세_이력_404() throws Exception {
+    public void 허가_전_상세는_2구간만_이력은_404() throws Exception {
         assignDone(IT, IT_LEAD);
-        assertEquals(404, status(getAs(prepPath(), IT)));
+        jdbc.update("INSERT INTO BID_PREP_PLAN (BID_CASE_ID, STEP_CD, REV_NO, KIND_CD, PLAN_DATE, PREV_PLAN_DATE, ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED,"
+                + " SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT, DATE_TBD_YN) VALUES (?,?,?,?,?,NULL,?,?,0,?,?,0,?,0)",
+                bid, "PT", 1, "EVENT", "2026-12-20", SALES, "김영업", "prep_detail", "plan_set", "2026-12-05T00:00:00+09:00");
+        jdbc.update("INSERT INTO BID_EVENT_SCHED (BID_CASE_ID, EVENT_CD, REV_NO, START_TIME, PLACE, ATTEND_CEO_CD, ATTEND_EXEC_CD, ATTEND_DEPT_CD,"
+                + " CHANGED_CD, ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES (?,?,?,?,?,?,?,?,?,?,?,0,?,?,0,?)",
+                bid, "PT", 1, "14:30", "가상 본점 대회의실", "UNSET", "UNSET", "UNSET", "TIME,PLACE", SALES, "김영업", "event_sched", "event_save", "2026-12-05T00:00:00+09:00");
+        flushCache();
+        MvcResult d = getAs(prepPath(), IT);
+        assertEquals(body(d), 200, status(d));
+        JsonNode o = json(d);
+        assertEquals("PROPOSAL_ASSIGNEE", o.path("view_basis").asText());
+        // 1구간 — 키는 있고 값은 비어 있다(영업이 보는 stages 는 비어 있지 않다)
+        assertTrue(json(getAs(prepPath(), SALES)).path("stages").size() > 0);
+        assertEquals(0, o.path("stages").size());
+        assertEquals(0, o.path("tasks").size());
+        for (String k : new String[]{"progress", "board_result", "confirmed_by", "confirmed_at", "open_request", "past_open_requests", "plan_request", "nobid_notice"}) {
+            assertTrue(k, o.has(k) && o.path(k).isNull());
+        }
+        assertFalse(o.path("plan_approval_ready").asBoolean());
+        // 2구간 — 값이 실린다
+        assertEquals("ok", o.path("proposal_final_state").asText());
+        assertTrue(o.path("proposal_assignee_count").isNumber());
+        assertTrue(o.path("prop_appr_count").isNumber());
+        assertTrue(o.path("proposal_submit").isObject());
+        assertEquals("가상 본점 대회의실", o.path("presentation").path("place").asText());
+        // 읽기 전용 — 참인 단추가 하나도 없다
+        Iterator<Map.Entry<String, JsonNode>> it = o.path("viewer").fields();
+        while (it.hasNext()) {
+            Map.Entry<String, JsonNode> e = it.next();
+            assertFalse(e.getKey(), e.getValue().isBoolean() && e.getValue().asBoolean());
+        }
+        assertFalse(o.path("can_edit_presentation").asBoolean());
+        for (String k : new String[]{"can_submit", "can_cancel", "can_reopen", "can_set_submitted_on", "can_cancel_reopen"}) {
+            assertFalse(k, o.path("proposal_submit").path(k).asBoolean());
+        }
+        emptyEmpNos(o);
+        String text = body(d);
+        assertFalse(text, text.contains(SALES));
+        assertFalse(text, text.contains(LEAD));
         assertEquals(404, status(getAs(prepPath() + "/history", IT)));
+    }
+
+    @Test
+    public void 담당만으로는_쓰기가_열리지_않는다() throws Exception {
+        assignDone(IT, IT_LEAD);
+        int[] codes = {
+            status(postJson(prepPath() + "/tasks/T1/check", IT, "{}")),
+            status(postJson(prepPath() + "/tasks/T1/uncheck", IT, "{}")),
+            status(postJson(prepPath() + "/plan-approval-requests", IT, "{}")),
+            status(postJson(prepPath() + "/start-writing", IT, "{}")),
+            status(postJson(prepPath() + "/proposal-submit", IT, "{}")),
+            status(postJson(prepPath() + "/assignees/change", IT, "{}")),
+            status(putJson(prepPath() + "/plan-dates/PROPOSAL", IT, "{\"plan_date\":\"2027-03-15\",\"base_rev\":0}")),
+            status(putJson(prepPath() + "/board-checks/PRESENT_DOC", IT, "{\"mark_cd\":\"DONE\",\"base_rev\":0}")),
+        };
+        for (int i = 0; i < codes.length; i++) {
+            assertTrue("#" + i + " = " + codes[i], codes[i] == 403 || codes[i] == 404 || codes[i] == 409);
+        }
+    }
+
+    @Test
+    public void 담당만으로도_닫힌_끝점은_404() throws Exception {
+        assignDone(IT, IT_LEAD);
+        assertEquals(200, status(getAs(prepPath(), IT)));
+        assertEquals(404, status(getAs(prepPath() + "/history", IT)));
+        assertEquals(404, status(postJson(prepPath() + "/board-script-docx", IT, "{}")));
+        int ack = status(postJson(prepPath() + "/nobid-ack", IT, "{}"));
+        assertTrue("" + ack, ack == 403 || ack == 404);
+        assertEquals(404, status(getAs(prepPath() + "/plan-dates", IT)));
+        assertEquals(404, status(getAs(prepPath() + "/attachments", IT)));
+        assertEquals(404, status(getAs(prepPath() + "/notice-scoring", IT)));
+        assertEquals(404, status(getAs(prepPath() + "/submit-docs/import/1/lines", IT)));
+    }
+
+    @Test
+    public void 담당_상세_감사와_접근_이력() throws Exception {
+        assignDone(IT, IT_LEAD);
+        assertEquals(200, status(getAs(prepPath(), IT)));
+        assertEquals(1, actCount("VIEW", "VIEW_PROPOSAL", "OK"));
+        String dd = lastDetail(prepPath(), IT);
+        assertTrue(dd, dd.contains("nobid=P"));
+        assertTrue(dd, dd.contains("via=proposal"));
+        assertFalse(dd, dd.contains("via=grant"));
+    }
+
+    @Test
+    public void 배정_안된_사람_끝난_건은_404_디자이너는_같은_모양() throws Exception {
+        assignDone(DESIGNER, LEAD);
+        assertEquals(404, status(getAs(prepPath(), IT)));        // 배정 전 IT
+        assertEquals(404, status(getAs(prepPath(), IT_LEAD)));   // 결재자일 뿐 담당 아님
+        MvcResult d = getAs(prepPath(), DESIGNER);
+        assertEquals(body(d), 200, status(d));
+        assertEquals("PROPOSAL_ASSIGNEE", json(d).path("view_basis").asText());
+        emptyEmpNos(json(d));
+        jdbc.update("UPDATE BID_PREP SET STATE_CD = 'CANCELLED' WHERE BID_CASE_ID = ?", bid);
+        flushCache();
+        assertEquals(404, status(getAs(prepPath(), DESIGNER)));
     }
 
     @Test
@@ -268,12 +368,14 @@ public class ProposalViewGrantApiTest {
     }
 
     @Test
-    public void AFTER_허가만으로는_상세_404() throws Exception {
+    public void AFTER_허가만이면_2구간_상세_이력_404() throws Exception {
         assignDone(IT, IT_LEAD);
         settings.setApprovalSkip(true);
         MvcResult skip = postJson("/bidcases/" + bid + "/view-requests", IT, "{\"section_cd\":\"AFTER\",\"skip_approval\":true}");
         assertEquals(body(skip), 201, status(skip));
-        assertEquals(404, status(getAs(prepPath(), IT)));
+        MvcResult d = getAs(prepPath(), IT);
+        assertEquals(body(d), 200, status(d));
+        assertEquals("PROPOSAL_ASSIGNEE", json(d).path("view_basis").asText());   // AFTER 허가는 상세에 실을 3구간 값이 없다 — 2구간 모양 그대로
         assertEquals(404, status(getAs(prepPath() + "/history", IT)));
     }
 

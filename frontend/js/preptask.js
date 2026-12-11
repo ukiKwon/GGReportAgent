@@ -590,7 +590,7 @@
   // ════════════════════════════════════════════════════════════════
   function josaOf(label, withB, without) { return prep.josa(str(label).replace(/\s*\([^)]*\)\s*$/, ''), withB, without); }
   const G = {
-    hold: { lead: '상태', TARGET: '대상', NON_TARGET: '비대상', UNKNOWN: '확인 필요' },
+    hold: { lead: '대상여부', TARGET: '대상', NON_TARGET: '비대상', UNKNOWN: '확인 필요' },
     noStage: '이 단계의 상태를 불러오지 못했습니다. [← 제안 준비 현황으로] 돌아가 다시 여세요.',
     // rate = 금리 승인(RATE_PRE): '여는지·열지'는 회의에만 맞아 '받는지·받지'로 바꾼다(design 12-06 4절)
     unknownGuide: function (meet, rate) { return '이 건에서 ' + meet + josaOf(meet, '을', '를') + (rate ? ' 받는지' : ' 여는지') + ' 고르세요. 대상을 고르면 아래에 구획 1이 열리고, 비대상을 고르면 이 단계는 닫힙니다.'; },
@@ -690,7 +690,7 @@
     c3Go: '완료 없이 넘어가기',
     c4Note: '일정 전이면 \'1 이사회 개최일자\'에서 \'미정\'에 체크해 두세요. 적지 않아도 다음 단계로 넘어갈 수 있지만 완료로 표시되지 않습니다.',
     live: {
-      hold: function (meet, v, rate) { return meet + ' 상태를 ' + (G.hold[v] || '') + '(으)로 저장했습니다.' + (v === 'TARGET' ? (rate ? G.rt.live.holdTail : ' 구획 1 개최일자가 열렸습니다.') : ''); },
+      hold: function (meet, v, rate) { return meet + ' 대상여부를 ' + (G.hold[v] || '') + '(으)로 저장했습니다.' + (v === 'TARGET' ? (rate ? G.rt.live.holdTail : ' 구획 1 개최일자가 열렸습니다.') : ''); },
       date: function (nextName) { return '개최일자를 저장했습니다. ' + nextName + josaOf(nextName, '이', '가') + ' 열렸습니다.'; },
       dateOnly: '개최일자를 저장했습니다.',
       mat: function (n) { return '이사회 자료 숫자를 확인했습니다(버전 ' + n + ').'; },
@@ -704,7 +704,7 @@
       stale: '그사이 다른 담당자가 이 단계를 바꿨습니다. 최신 내용을 불러왔으니 다시 확인하세요.',
       stateChanged: '건 상태가 바뀌어 저장하지 못했습니다. 최신 내용을 불러왔습니다.',
       closed: '끝난 건이라 바꿀 수 없습니다.',
-      holdUnknown: '먼저 상태에서 \'대상\'을 고르세요.',
+      holdUnknown: '먼저 대상여부에서 \'대상\'을 고르세요.',
       nonTarget: '비대상인 단계라 저장하지 않았습니다. 대상으로 바꾼 뒤 다시 하세요.',
       resultSet: '결과를 등록한 뒤에는 개최일을 여기서 바꾸지 않습니다. 결과 등록의 실제 개최일에서 고치세요.',
       meetDate: '실제 개최일을 적어야 결과를 등록할 수 있습니다.',
@@ -2976,6 +2976,10 @@
   // 작성기한과 공고 마감일은 별도 저장한다. 공고가 확인되면 해당 값을 우선한다.
   pt.dueBoxHtml = function (m) {
     const d = pt.planDueOf(m && m.pd), K = T.p4;
+    const v = m && m.view;
+    if (v && v.view_basis === 'PROPOSAL_ASSIGNEE' && !m.pd) {   // 제안서 담당자: plan-dates 를 읽지 않는다 — 상세의 작성기한만 읽기용(최종 제출기한 칸 없음)
+      return '<div class="pa-due"><div class="ts-form"><span class="pa-sub">' + esc(K.dueHead) + '</span><span>' + esc(dayOf(v.proposal_due) || K.dueNone) + '</span></div></div>';
+    }
     let b;
     if (d.state === 'loading') b = '<p class="pa-note" role="status">' + esc(K.dueLoading) + '</p>';
     else if (d.state !== 'ok') b = '<p class="pa-note" role="alert">' + esc(K.dueFail) + '</p><div class="pa-row"><button type="button" id="pd-retry" data-act="pd-retry">' + esc(K.retry) + '</button></div>';

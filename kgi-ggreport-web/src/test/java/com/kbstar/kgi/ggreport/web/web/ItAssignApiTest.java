@@ -326,7 +326,9 @@ public class ItAssignApiTest {
         assertEquals(404, getAs("/bidcases/no-such-case/proposal-view", IT).getResponse().getStatus());
         assertEquals(401, mockMvc.perform(get("/bidcases/" + bid + "/proposal-view")).andReturn().getResponse().getStatus());
         assertTrue("실패도 감사에 남는다", auditCount("IT_VIEW", "HIDDEN", ADMIN) >= 1);
-        assertEquals(404, getAs("/bidcases/" + bid + "/prep", IT).getResponse().getStatus());   // IT 는 사전준비 상세는 못 연다
+        MvcResult pd = getAs("/bidcases/" + bid + "/prep", IT);
+        assertEquals(200, pd.getResponse().getStatus());   // 시나리오 ③ A1 — 배정된 IT 는 2구간만 읽는다
+        assertTrue(pd.getResponse().getContentAsString(StandardCharsets.UTF_8).contains("\"view_basis\":\"PROPOSAL_ASSIGNEE\""));
     }
 
     @Test

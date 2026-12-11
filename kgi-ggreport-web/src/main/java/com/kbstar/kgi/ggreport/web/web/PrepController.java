@@ -308,15 +308,17 @@ public class PrepController {
     }
 
     static final String GRANT_TASK = "VIEW_GRANT_PREP";
+    static final String PROPOSAL_TASK = "VIEW_PROPOSAL";   // 시나리오 ③ A1 — 제안서 담당 2구간 읽기(BID_PREP_ACT.TASK_CD, 20자 안)
 
-    /** 상세(6) — PrepView + nobid_notice(입찰 없음 알림, 048). 비담당은 404. 접근 이력 DETAIL 끝에 nobid=Y|N|-(읽기 실패) 만 붙인다. 허가 열람(150 4단계)은 nobid=G·via=grant, 감사 TASK_CD=VIEW_GRANT_PREP. */
+    /** 상세(6) — PrepView + nobid_notice(입찰 없음 알림, 048). 비담당은 404. 접근 이력 DETAIL 끝에 nobid=Y|N|-(읽기 실패) 만 붙인다. 허가 열람(150 4단계)은 nobid=G·via=grant, 감사 TASK_CD=VIEW_GRANT_PREP. 제안서 담당(시나리오 ③ A1)은 nobid=P·via=proposal, TASK_CD=VIEW_PROPOSAL. */
     @GetMapping("/bidcases/{bidCaseId}/prep")
     public Map<String, Object> detail(@PathVariable String bidCaseId, HttpServletRequest req) {
         final String[] grant = {null};
         Map<String, Object> out = run(req, bidCaseId, "VIEW", null, null, PrepUiIds.of(req), false, () -> grant[0], me -> {
             Map<String, Object> d = prep.detail(me, bidCaseId);
-            if (PrepService.VIEW_GRANT_PREP.equals(d.get("view_basis"))) {   // 150 4단계 허가 열람 — 입찰 없음 알림은 닫힘(nobid.view 가 requireVisible 로 404 를 던진다)
-                grant[0] = GRANT_TASK;
+            Object vb = d.get("view_basis");
+            if (PrepService.VIEW_GRANT_PREP.equals(vb) || PrepService.VIEW_PROPOSAL.equals(vb)) {   // 허가 열람·제안서 담당 — 입찰 없음 알림은 닫힘(nobid.view 가 requireVisible 로 404 를 던진다)
+                grant[0] = PrepService.VIEW_GRANT_PREP.equals(vb) ? GRANT_TASK : PROPOSAL_TASK;
                 Map<String, Object> c = new LinkedHashMap<String, Object>(d);
                 c.put("nobid_notice", null);
                 return withSubmitDocs(bidCaseId, c);   // 숫자 3개만(사번·이름 없음)
@@ -324,7 +326,7 @@ public class PrepController {
             return withSubmitDocs(bidCaseId, withNobid(me, bidCaseId, d));
         });
         Object n = out.get("nobid_notice");
-        String flag = grant[0] != null ? "G"   // 허가 경로 — '-'(읽기 실패)와 구분
+        String flag = GRANT_TASK.equals(grant[0]) ? "G" : PROPOSAL_TASK.equals(grant[0]) ? "P"   // 허가·제안서 담당 경로 — '-'(읽기 실패)와 구분
                 : n instanceof Map ? (Boolean.TRUE.equals(((Map<?, ?>) n).get("applicable")) ? "Y" : "N") : "-";
         req.setAttribute(AccessLogInterceptor.DETAIL, req.getAttribute(AccessLogInterceptor.DETAIL) + " nobid=" + flag);
         return out;
@@ -805,8 +807,9 @@ public class PrepController {
                 throw e;
             }
         }
-        boolean viaGrant = okTask != null && okTask.get() != null;
-        req.setAttribute(AccessLogInterceptor.DETAIL, "prep case=" + bid + " state=" + before + " code=" + action + (viaGrant ? " via=grant" : ""));
+        String via = okTask == null ? null : okTask.get();
+        String viaTag = via == null ? "" : PROPOSAL_TASK.equals(via) ? " via=proposal" : " via=grant";   // via=proposal 은 제출서류 목록과 같은 표시
+        req.setAttribute(AccessLogInterceptor.DETAIL, "prep case=" + bid + " state=" + before + " code=" + action + viaTag);
         return out;
     }
 

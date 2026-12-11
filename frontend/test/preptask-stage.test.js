@@ -87,8 +87,8 @@ test('stageErrText: 코드 → 문구, 모르는 코드는 상태 번호', funct
 test('문구: 조사·단계 번호 없음·한 낱말 비대상', function () {
   assert.strictEqual(G.closedLine('이사회'), '이 건에서 이사회를 열지 않습니다.');
   assert.strictEqual(G.closedLine('금리승인'), '이 건에서 금리승인을 열지 않습니다.');
-  assert.strictEqual(G.live.hold('이사회', 'TARGET'), '이사회 상태를 대상(으)로 저장했습니다. 구획 1 개최일자가 열렸습니다.');
-  assert.strictEqual(G.live.hold('이사회', 'NON_TARGET'), '이사회 상태를 비대상(으)로 저장했습니다.');
+  assert.strictEqual(G.live.hold('이사회', 'TARGET'), '이사회 대상여부를 대상(으)로 저장했습니다. 구획 1 개최일자가 열렸습니다.');
+  assert.strictEqual(G.live.hold('이사회', 'NON_TARGET'), '이사회 대상여부를 비대상(으)로 저장했습니다.');
   assert.strictEqual(G.live.date('2 이사회 자료 준비'), '개최일자를 저장했습니다. 2 이사회 자료 준비가 열렸습니다.');
   assert.ok(G.live.date('5 금리승인 결과 등록·문서 보관').indexOf('보관이 열렸습니다.') > 0);
   assert.strictEqual(G.live.done('이사회 개최 준비 및 결과'), '이사회 개최 준비 및 결과를 완료로 표시했습니다.');

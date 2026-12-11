@@ -323,10 +323,13 @@ public class PrepService {
         return m;
     }
 
-    /** 상세(6) — 담당자·영업부장(과 CONFIRMED·CANCELLED 의 확정자·영업팀장). 그 밖은 404(건이 없는 것과 같은 응답). 읽을 때 사실 판정을 다시 맞춘다. */
+    /**
+     * 상세(6) — 담당자·영업부장(과 CONFIRMED·CANCELLED 의 확정자·영업팀장). 그 밖은 404(건이 없는 것과 같은 응답). 읽을 때 사실 판정을 다시 맞춘다.
+     * 150 4단계 1구간 허가 = view_basis PROPOSAL_GRANT_PREP(2구간 값 비움). 시나리오 ③ A1 = 활성 제안서 담당 view_basis PROPOSAL_ASSIGNEE(1구간 값 비움, 모든 단추 false, 사번 가림).
+     */
     @Transactional
     public Map<String, Object> detail(SysUser me, String bidCaseId) {
-        Seen s = visibleOrPrepGrant(me, bidCaseId);
+        Seen s = visibleOrPrepGrant(me, bidCaseId, true);
         BidPrep p = s.p;
         List<BidPrepTask> tasks = mapper.selectTasks(bidCaseId);
         if (TASK_STATES.contains(p.getStateCd())) {
@@ -358,10 +361,15 @@ public class PrepService {
         out.put("presentation", pres);
         out.put("presentation_state", presState);   // "ok"|"unknown"(행사 표 읽기 실패) — 허가 열람은 null
         // 12-11 — 일시·장소 입력 칸을 그릴지(서버 판정: 담당 영업·그 팀 영업팀장·그 부서 영업부장). 파일 단추는 viewer.can_upload(활성 담당 기준)를 따로 본다.
-        out.put("can_edit_presentation", !s.grant && presentationEditable(me, p));
+        out.put("can_edit_presentation", !s.grant && !s.proposal && presentationEditable(me, p));
         // 12-11 발표 자료 개수(선택 자료 — 완료 조건 아님). 허가 열람은 2구간 값이라 null.
         out.put("pt_doc_count", s.grant ? null : Integer.valueOf(mapper.countValidAttachByTask(bidCaseId, "PT_DOC")));
         out.put("pt_script_count", s.grant ? null : Integer.valueOf(mapper.countValidAttachByTask(bidCaseId, "PT_SCRIPT")));
+        if (s.proposal) {   // 시나리오 ③ A1 — 제안서 담당: 2구간만. 1구간 키는 두고 값만 비운다(3구간 값은 상세에 없다). 읽기 전용, 사번 가림
+            hideSection1(out);
+            scrubEmpNos(out);
+            out.put("view_basis", VIEW_PROPOSAL);
+        }
         if (s.grant) {   // 150 4단계 — 허가로 연 상세: 읽기 전용(viewer.* 는 활성 영업 담당 기준이라 모두 false), 사번 가림
             out.put("open_request", null);   // 지명자 사번·직위·신청 의견 — 1구간 열람 범위 밖(볼 수 없는 사람에게 null 을 주는 기존 모양과 같다)
             scrubEmpNos(out);
@@ -1852,22 +1860,37 @@ public class PrepService {
     /** 허가로 연 상세의 표시값(view_basis) — 컨트롤러가 감사·입찰 없음 처리에 쓴다. */
     public static final String VIEW_GRANT_PREP = "PROPOSAL_GRANT_PREP";
 
-    /** 150 4단계 열람 판정 결과 — 건 + 허가로만 통과했는가(한 번만 판정). */
+    /** 시나리오 ③ A1(12-11) — 활성 제안서 담당(전산·디자이너)이 상세를 2구간만 읽을 때의 표시값. ProposalAccess.B_PROPOSAL_ASSIGNEE 와 같은 글자. */
+    public static final String VIEW_PROPOSAL = "PROPOSAL_ASSIGNEE";
+
+    /** 열람 판정 결과 — 건 + 어떤 근거로 통과했는가(한 번만 판정). 둘 다 false = canSee. */
     private static final class Seen {
         final BidPrep p;
-        final boolean grant;
-        Seen(BidPrep p, boolean grant) { this.p = p; this.grant = grant; }
+        final boolean grant;      // 150 4단계 1구간 허가로 통과 — 2구간 값을 비운다
+        final boolean proposal;   // 시나리오 ③ A1 — 제안서 담당으로만 통과 — 1구간 값을 비운다(상세만, 이력은 404)
+        Seen(BidPrep p, boolean grant, boolean proposal) { this.p = p; this.grant = grant; this.proposal = proposal; }
     }
 
-    /** 상세·이력만: canSee ∨ 제안서 담당자의 1구간(PREP) 열람 허가. 대본 Word·입찰 없음(requireVisible)·대시보드(boardCanSee)는 canSee 그대로. 없거나 못 보면 404. */
+    /** 이력용: canSee ∨ 1구간 허가. 제안서 담당만으로는 404(사유·행위자 줄이 1구간 정보라서). */
     private Seen visibleOrPrepGrant(SysUser me, String bidCaseId) {
+        return visibleOrPrepGrant(me, bidCaseId, false);
+    }
+
+    /**
+     * 상세·이력만: canSee → 제안서 담당자의 1구간(PREP) 열람 허가 → (allowProposal 이면) 활성 제안서 담당(2구간 읽기). 대본 Word·입찰 없음(requireVisible)·
+     * 대시보드(boardCanSee)·첨부·계획일은 각자 판정 그대로. 없거나 못 보면 404. proposalAssignee 는 요청마다 처음부터(활성·목표 건·진행 상태·조직 깨짐 아님·종류=역할).
+     */
+    private Seen visibleOrPrepGrant(SysUser me, String bidCaseId, boolean allowProposal) {
         BidPrep p = bidCaseId == null || bidCaseId.isEmpty() || bidCaseId.length() > 64 ? null : mapper.selectPrep(bidCaseId);
         if (p != null) {
             if (canSee(me, p)) {
-                return new Seen(p, false);
+                return new Seen(p, false, false);
             }
             if (proposalAccess.viewGrant(me, p, ProposalAccess.SEC_PREP)) {
-                return new Seen(p, true);
+                return new Seen(p, true, false);
+            }
+            if (allowProposal && proposalAccess.proposalAssignee(me, p)) {
+                return new Seen(p, false, true);
             }
         }
         throw ApiException.notFound("prep not found");
@@ -1891,6 +1914,35 @@ public class PrepService {
         } else if (node instanceof List) {
             for (Object o : (List<Object>) node) {
                 scrubEmpNos(o);
+            }
+        }
+    }
+
+    /**
+     * 시나리오 ③ A1 — 제안서 담당 상세에서 1구간(사전준비) 값을 비운다. 키는 남기고 값만 비우며(프런트가 키 부재로 깨지지 않게), viewer 의 참·거짓은 모두 false,
+     * 결재 번호·막힘 사유는 null. 2구간 키(proposal_*·presentation*·pt_*)는 건드리지 않는다. ⚠️ 응답 가리기다 — 원본 표는 그대로.
+     */
+    @SuppressWarnings("unchecked")
+    private static void hideSection1(Map<String, Object> out) {
+        out.put("tasks", Collections.<Map<String, Object>>emptyList());
+        out.put("progress", null);
+        out.put("plan_approval_ready", false);
+        out.put("board_result", null);
+        out.put("board_result_name", null);
+        out.put("confirmed_by", null);
+        out.put("confirmed_at", null);
+        out.put("open_request", null);
+        out.put("past_open_requests", null);
+        out.put("plan_request", null);
+        out.put("stages", new LinkedHashMap<String, Object>());
+        Object v = out.get("viewer");
+        if (v instanceof Map) {
+            for (Map.Entry<String, Object> e : ((Map<String, Object>) v).entrySet()) {
+                if (e.getValue() instanceof Boolean) {
+                    e.setValue(Boolean.FALSE);
+                } else if ("start_blocked_reason".equals(e.getKey()) || "assignee_change_pending_req_id".equals(e.getKey())) {
+                    e.setValue(null);
+                }
             }
         }
     }

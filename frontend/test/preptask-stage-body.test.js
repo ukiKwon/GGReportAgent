@@ -25,7 +25,8 @@ test('확인 필요: 3값 선택(확인 필요 고름)·안내·6구획 미리�
   assert.ok(h.indexOf('<b>완료 조건</b>') < 0 && h.indexOf('꼭 끝낼 구획 3개(') < 0 && h.indexOf('ts-chk') < 0, '이사회 확인 필요도 위원회처럼 완료 조건 문장·목록 없이 미리보기만(사용자 12-07)');
   const c = cbody(cst({ hold_cd: 'UNKNOWN' }));
   assert.ok(c.indexOf('이 위원회에는 없음') < 0 && c.indexOf('<li>금리 승인안</li>') > 0 && c.indexOf('<li>담당자 파일 등록 (선택)</li>') > 0 && c.indexOf('<li>개최 결과 확인 (선택)</li>') > 0, '위원회 4구획 미리보기(사용자 12-05)');
-  assert.ok(/<h3 class="ts-step-title"[^>]*>금리승인<\/h3><div class="ts-markrow ts-hold">/.test(c), '제목 바로 밑이 상태 줄');
+  assert.ok(/<h3 class="ts-step-title"[^>]*>금리승인<\/h3><div class="ts-markrow ts-hold">/.test(c), '제목 바로 밑이 대상여부 줄');
+  assert.ok(c.indexOf('<span class="ts-hold-l" id="ts-hold-l">대상여부</span>') > 0);
   assert.ok(c.indexOf('여는지 고르세요') < 0 && c.indexOf('<b>완료 조건</b>') < 0 && c.indexOf('ts-chk') < 0, '위원회 확인 필요: 상시 안내·완료 조건 줄 없이 미리보기만(사용자 12-06)');
 });
 
@@ -283,7 +284,7 @@ test('완료·완료 뒤 다시 열림·예전 체크', function () {
 
 test('읽기 전용·상태 없음·불러오는 중·저장 중·오류', function () {
   const ro = body(bst({ can_edit: false }));
-  assert.ok(ro.indexOf('<dl class="ts-facts"><div><dt>상태</dt><dd>대상</dd></div></dl>') > 0 && ro.indexOf('type="radio"') < 0 && ro.indexOf('data-act="stage-date"') < 0 && ro.indexOf('stage-mat') < 0);
+  assert.ok(ro.indexOf('<dl class="ts-facts"><div><dt>대상여부</dt><dd>대상</dd></div></dl>') > 0 && ro.indexOf('type="radio"') < 0 && ro.indexOf('data-act="stage-date"') < 0 && ro.indexOf('stage-mat') < 0);
   const ended = pt.bodyHtml(model(view({ BOARD: bst({ can_edit: false }) }, { state_cd: 'CANCELLED' }), 'BOARD_DOC'));
   assert.ok(ended.indexOf(pt.T.ended) > 0 && ended.indexOf('ts-okline') < 0);
   const nogate = pt.bodyHtml(model(view({ BOARD: bst() }), 'BOARD_DOC', { row: row({ can_check: false }) }));

@@ -1922,7 +1922,10 @@
   .ts-seg label:has(input:focus-visible) { outline:2px solid var(--accent-color); outline-offset:2px; }
   .ts-seg label:has(input:disabled) { opacity:.55; cursor:not-allowed; }
   .ts-seg[aria-busy="true"] { opacity:.55; }
-  .ts-hold-l { font-size:14px; color:var(--muted); }
+  .ts-hold-l { font-size:14px; color:var(--muted); min-width:64px; }
+  /* '대상여부'·'협의대상' 두 줄은 이름표 열과 선택란 폭을 같게(사용자 12-11) */
+  .ts-hold .ts-seg { width:340px; max-width:100%; }
+  .ts-hold .ts-seg label { flex:1 1 auto; justify-content:center; }
   .ts-secs { display:flex; flex-direction:column; gap:6px; }
   .ts-acc { border:1px solid var(--line); border-radius:var(--r); background:var(--panel); }
   .ts-acc.is-open { border-color:var(--line-strong); }
