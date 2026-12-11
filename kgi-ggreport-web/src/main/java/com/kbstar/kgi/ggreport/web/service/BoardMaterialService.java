@@ -111,6 +111,7 @@ public class BoardMaterialService {
     private final NotificationCommandService notes;
     private final PrepMapper preps;            // NEXT 143 단계 2 — 잠금 순서 BID_PREP → BID_ASSIGN_CASE → BOARD_MATERIAL 의 첫 잠금
     private final PrepMeetingDates meetings;   // 이사회 개최일 단일 출처(plan) ↔ 자료 사본
+    private final PrepLeadLock leadLock;       // 12-11 ⑬ⓑ — [제안 준비완료] 결재 뒤 자료 쓰기 잠금(회의록·회수는 열림)
 
     /** 쪽지 종류 — ApprovalRequestService.KIND_RESULT 와 같은 값(notify.js 가 '결재결과'를 그린다). 서비스끼리 참조하지 않으려고 따로 둔다. */
     static final String KIND_RESULT = "결재결과";
@@ -118,7 +119,8 @@ public class BoardMaterialService {
     public BoardMaterialService(BoardMaterialMapper mapper, BoardAccess access, BoardFormService forms,
                                 BidAssignmentService assignments, ApprovalRequestMapper requests, SysUserMapper users,
                                 BoardMaterialAudit audit, NotificationCommandService notes,
-                                PrepMapper preps, PrepMeetingDates meetings) {
+                                PrepMapper preps, PrepMeetingDates meetings, PrepLeadLock leadLock) {
+        this.leadLock = leadLock;
         this.preps = preps;
         this.meetings = meetings;
         this.audit = audit;
@@ -292,6 +294,9 @@ public class BoardMaterialService {
             throw new ApiException(403, WRITE_DENIED);
         }
         requireBoardApplicable(prepState != null, bid);   // C4(NEXT 143 단계 3a) — BID_PREP 잠금 안에서 이사회 개최 여부 검사
+        if (prepState != null) {   // 12-11 ⑬ⓑ — 작성 자격(403) 뒤
+            leadLock.require(bid);
+        }
         Integer year = parseYear(in.getYear() == null ? null : String.valueOf(in.getYear()), true);
         String inst = mapper.selectCaseInstitution(bid);
         if (inst == null) {
@@ -338,6 +343,7 @@ public class BoardMaterialService {
     public Map<String, Object> saveSnapshot(SysUser me, Actor actor, String id, BoardMaterialIn.Save in) {
         BoardMaterial m = loadVisible(me, id);
         requireWriter(me, m);
+        leadLock.require(m.getBidCaseId());   // 12-11 ⑬ⓑ — 잠금 순서 BID_PREP → 자료 행
         if (!PREP.equals(m.getStatusCd()) && !DRAFT.equals(m.getStatusCd())) {
             throw coded(409, "MATERIAL_LOCKED", "제출했거나 확정된 자료는 값을 고칠 수 없습니다.");
         }
@@ -395,6 +401,7 @@ public class BoardMaterialService {
         lockCaseOf(id);
         BoardMaterial m = loadVisible(me, id);
         requireWriter(me, m);
+        leadLock.require(m.getBidCaseId());   // 12-11 ⑬ⓑ — 가결·부결 등록도 결재 뒤에는 잠금(사용자 답)
         if (!CONFIRMED.equals(m.getStatusCd())) {
             throw coded(409, "NOT_CONFIRMED", "확정된 자료만 의결 결과를 입력할 수 있습니다.");
         }
@@ -472,6 +479,9 @@ public class BoardMaterialService {
         mapper.insertLog(m.getMaterialId(), "MEETING", null, null, m.getResultCd(), m.getResultCd(), meeting, null, null, null, null,
                 me.getEmpNo(), verified(actor), now);
         if (current) { meetings.writeBoardFromMaterial(m.getBidCaseId(), meeting, me, actor, currentUi()); }   // 현재 자료가 아니면 사본만 고친다
+        if (current && !meeting.equals(m.getMeetingDate())) {   // 12-11 ⑬ — 개최일은 잠금 예외, 잠긴 동안 날짜가 실제로 바뀌면 결재자에게 쪽지
+            leadLock.notifyDateChange(m.getBidCaseId(), PrepSteps.BOARD, me);
+        }
         return detail(me, id);
     }
 
@@ -504,6 +514,9 @@ public class BoardMaterialService {
         BoardMaterial m = loadVisible(me, id);
         requireWriter(me, m);
         requireBoardApplicable(prepLocked, m.getBidCaseId());   // C4(NEXT 143 단계 3a) — 이사회가 대상 아님이면 제출하지 않는다
+        if (prepLocked) {   // 12-11 ⑬ⓑ
+            leadLock.require(m.getBidCaseId());
+        }
         if (snapNo != null && (snapNo < 1 || snapNo > MAX_SNAPS)) {
             throw coded(400, "BAD_REQUEST", "제출할 버전(snap_no)이 올바르지 않습니다.");
         }
@@ -652,6 +665,7 @@ public class BoardMaterialService {
     @Transactional
     public Map<String, Object> applyRework(ReworkPlan plan, SysUser me, Actor actor) {
         BoardMaterial m = plan.getMaterial();
+        leadLock.require(m.getBidCaseId());   // 12-11 ⑬ⓑ — 재작성 요구도 결재 뒤에는 잠금
         String now = Times.nowIso();
         int rows = SUBMITTED.equals(m.getStatusCd())
                 ? mapper.backToDraftByReq(m.getMaterialId(), m.getSubmitReqId(), me.getEmpNo(), now)

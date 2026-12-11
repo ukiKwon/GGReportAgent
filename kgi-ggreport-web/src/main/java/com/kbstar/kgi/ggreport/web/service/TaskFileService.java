@@ -181,7 +181,7 @@ public class TaskFileService {
 
     /**
      * 디자이너 작업은 대기·작성중일 때만 파일을 바꿀 수 있다(051) — 의견을 받는 중(1차완료)이거나 부장께 올라간·확정된 뒤에는 검토 대상물이 바뀌면 안 된다.
-     * 409 {@code TASK_LOCKED}. 세 팀 작업에는 영향이 없다. ⚠️ 검사 뒤 디스크에 쓰는 순서라 완료 요청과 동시에 오면 한 건이 새어 들 수 있다(security L3, 권장 과제).
+     * 409 {@code TASK_LOCKED}. 사람 작성 팀 작업은 제출(1차완료)부터 같은 잠금이다(12-11).⚠️ 검사 뒤 디스크에 쓰는 순서라 완료 요청과 동시에 오면 한 건이 새어 들 수 있다(security L3, 권장 과제).
      */
     private static void requireEditable(TaskContext ctx) {
         requireEditable(ctx.getTeam(), ctx.getStatus());
@@ -192,15 +192,14 @@ public class TaskFileService {
             throw DesignReviewService.coded(409, "TASK_LOCKED",
                     "의견을 받는 중이거나 확정된 작업은 파일을 바꿀 수 없습니다. 먼저 [다시 수정]을 눌러 주세요.");
         }
-        if (Teams.isApprovalLocked(team, status)) {   // 영업 작업 2차완료(사용자 12-08)
-            throw DesignReviewService.coded(409, "TASK_LOCKED",
-                    "승인이 끝난 영업 작업은 파일을 바꿀 수 없습니다. 고쳐야 하면 결재한 분께 [승인 취소]를 요청해 주세요.");
+        if (Teams.isSubmitLocked(team, status)) {   // 12-11 ⑬ⓐ — 영업·전산 작업 제출·승인 뒤
+            throw TaskCommandService.submitLocked(team, status, "파일을 바꿀");
         }
     }
 
-    /** 줄무늬 잠금 안 재확인 — 디자이너 작업·승인 잠금 팀만(다른 팀은 읽기를 늘리지 않는다). 작업이 사라졌으면 404. */
+    /** 줄무늬 잠금 안 재확인 — 디자이너 작업·사람 작성 팀만(다른 팀은 읽기를 늘리지 않는다). 작업이 사라졌으면 404. */
     private void recheckEditable(String taskId, String team) {
-        if (!Teams.DESIGNER_TEAM.equals(team) && !Teams.APPROVAL_LOCK_TEAM.equals(team)) {
+        if (!Teams.DESIGNER_TEAM.equals(team) && !Teams.AUTHORING_TEAMS.contains(team)) {
             return;
         }
         String latest = docChecks.currentStatus(taskId);

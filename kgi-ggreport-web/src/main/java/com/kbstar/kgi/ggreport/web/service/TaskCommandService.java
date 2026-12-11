@@ -102,8 +102,8 @@ public class TaskCommandService {
         if (Teams.DESIGNER_TEAM.equals(ctx.getTeam()) && !Teams.isWorking(ctx.getStatus())) {
             throw DesignReviewService.coded(409, "TASK_LOCKED", "의견을 받는 중이거나 확정된 작업은 수정할 수 없습니다. 먼저 [다시 수정]을 눌러 주세요.");
         }
-        if (Teams.isApprovalLocked(ctx.getTeam(), ctx.getStatus())) {   // 영업 작업 2차완료(사용자 12-08)
-            throw DesignReviewService.coded(409, "TASK_LOCKED", "승인이 끝난 영업 작업은 수정할 수 없습니다. 고쳐야 하면 결재한 분께 [승인 취소]를 요청해 주세요.");
+        if (Teams.isSubmitLocked(ctx.getTeam(), ctx.getStatus())) {   // 12-11 ⑬ⓐ — 제출(1차완료)·승인 뒤
+            throw submitLocked(ctx.getTeam(), ctx.getStatus(), "수정할");
         }
 
         tasks.claimAssigneeIfUnset(taskId, actor);
@@ -380,7 +380,7 @@ public class TaskCommandService {
 
     // ── 승인 취소(사용자 12-08) ─────────────────────────────────────────────
 
-    /** BID_PREP_ACT.ACTION_CD — 'TASK_' 접두어(팀 작업 결재 보강용 예약, DesignReviewService 주석)의 첫 사용. TASK_CD 는 TEAM_SALES. */
+    /** BID_PREP_ACT.ACTION_CD — 'TASK_' 접두어(팀 작업 결재 보강용 예약, DesignReviewService 주석)의 첫 사용. TASK_CD = DesignReviewService.teamTaskCd(team). */
     public static final String A_TASK_REOPEN = "TASK_REOPEN";
     /** security F5(12-11) — 팀 작업(영업·전산·예산) 결재 성공의 덧붙이기 감사. TASK_CD = DesignReviewService.teamTaskCd. 사유·이름 없음. */
     public static final String A_TASK_APPROVE = "TASK_APPROVE", A_TASK_REJECT = "TASK_REJECT";
@@ -389,13 +389,13 @@ public class TaskCommandService {
     private static final String REOPENED_STATUS = "작성중";
 
     /**
-     * [승인 취소] — 영업 작업 2차완료 → 작성중. 결재 판정과 같다: 담당이 영업팀장 본인이면 영업부장(legacyHead), 그 밖은 영업팀장 + 건이 내 조직 범위 안.
+     * [승인 취소] — 영업·전산 작업 2차완료 → 작성중. 결재 판정과 같다: 담당이 그 팀 팀장 본인이면 영업부장(legacyHead), 그 밖은 그 팀의 팀장 + 범위(영업은 건 조직 범위, 전산은 approve 와 같은 TaskApproverScope).
      * 본인 담당 작업은 불가. 사유 필수(500자·제어문자 400·개인정보 의심 422).
      *
-     * <p>잠금 순서: 건 행(BID_PREP, 있으면) → 영업 TASKS 행 → 디자이너 TASKS 행(있으면). 건 행은 제출 확인·담당 변경과, 작업 행은 결재·임시저장·[디자인 작업 완료]와 같은 잠금이다.
+     * <p>잠금 순서: 건 행(BID_PREP, 있으면) → 대상 TASKS 행 → 디자이너 TASKS 행(있으면). 건 행은 제출 확인·담당 변경과, 작업 행은 결재·임시저장·[디자인 작업 완료]와 같은 잠금이다.
      * bidCaseId 는 컨트롤러가 트랜잭션 밖에서 읽어 넘긴다 — 첫 DB 문장이 잠금이어야 MySQL 스냅숏이 잠금 뒤에 잡힌다.
      *
-     * <p>검사 순서: 404 → 409 REOPEN_NOT_SUPPORTED(영업 외) → 403(결재자 아님·조직 밖·본인) → 409 NOT_APPROVED → 409 SUBMIT_PENDING·ALREADY_SUBMITTED·CASE_CLOSED·CASE_FINALIZED
+     * <p>검사 순서: 404 → 409 REOPEN_NOT_SUPPORTED(영업·전산 외) → 403(결재자 아님·조직 밖·본인) → 409 NOT_APPROVED → 409 SUBMIT_PENDING·ALREADY_SUBMITTED·CASE_CLOSED·CASE_FINALIZED
      * → 409 DESIGN_IN_PROGRESS·DESIGN_FINALIZED → 400 REASON_REQUIRED·BAD_VALUE / 422 PII_DETECTED → 조건부 갱신(0행이면 409 STATE_CHANGED).
      * 성공: 담당에게 사유 쪽지, 진행 중 디자이너에게 사번 쪽지(사유 없음), BID_PREP_ACT TASK_REOPEN OK(사유·이름 없음). ⚠️ 결재자 신원은 X-Emp-No 자기신고다.
      */
@@ -403,7 +403,7 @@ public class TaskCommandService {
     public Map<String, Object> reopen(String taskId, String bidCaseId, String rawReason, SysUser me,
                                       Actor empActor, BoardUiIds.Ui ui) {
         BidPrep prep = submits.lockCase(bidCaseId);           // ① 건 행(옛 흐름 건이면 null)
-        String status = design.lockTask(taskId);             // ② 영업 TASKS 행
+        String status = design.lockTask(taskId);             // ② 대상(영업·전산) TASKS 행
         if (status == null) {
             throw ApiException.notFound("task not found");
         }
@@ -431,18 +431,18 @@ public class TaskCommandService {
             throw DesignReviewService.stateChanged();
         }
         tasks.updateLastDecision(taskId, D_REOPENED, me.getEmpNo(), Times.nowIso());   // 098
-        String who = Teams.FINAL_APPROVER.equals(roleOf(me)) ? "영업부장" : "영업팀장";
+        String who = Teams.FINAL_APPROVER.equals(roleOf(me)) ? Teams.FINAL_APPROVER : Teams.leadOf(task.getTeam());
         if (task.getAssignee() != null) {
             notifications.create(task.getAssignee(), "쪽지",
-                    ctx.getInstitutionName() + " 영업 작업물의 승인을 " + who + "이 취소했습니다. 다시 작성중입니다 — " + reason,
+                    ctx.getInstitutionName() + " " + task.getTeam() + " 작업물의 승인을 " + who + "이 취소했습니다. 다시 작성중입니다 — " + reason,
                     ctx.getInstitutionId(), taskId, null, ctx.getStage(), NotificationCommandService.SYSTEM_SENDER);
         }
         boolean designerNotified = false;
         if (designerId != null && designerStatus != null) {   // designBlock 을 통과했으니 대기·작성중이다
             Task d = tasks.selectById(designerId);
-            designerNotified = design.notifySalesReopened(designerId, d == null ? null : d.getAssignee(), ctx);
+            designerNotified = design.notifyPartReopened(designerId, d == null ? null : d.getAssignee(), ctx, task.getTeam());
         }
-        audit.record(bidCaseId, A_TASK_REOPEN, "OK", stateOf(prep), DesignReviewService.TEAM_SALES, empActor, ui);
+        audit.record(bidCaseId, A_TASK_REOPEN, "OK", stateOf(prep), teamCdOf(task.getTeam()), empActor, ui);
         Map<String, Object> m = new LinkedHashMap<String, Object>();
         m.put("task_id", taskId);
         m.put("status", REOPENED_STATUS);
@@ -480,22 +480,41 @@ public class TaskCommandService {
             Task t = taskId == null ? null : tasks.selectById(taskId);
             String bid = t == null ? "NONE" : t.getBidCaseId();
             audit.record(bid, A_TASK_REOPEN, PrepAudit.outcomeOf(httpStatus),
-                    stateOf(t == null ? null : preps.selectPrep(bid)), DesignReviewService.TEAM_SALES, empActor, ui);
+                    stateOf(t == null ? null : preps.selectPrep(bid)), teamCdOf(t == null ? null : t.getTeam()), empActor, ui);
         } catch (RuntimeException e) {
             LOG.warn("task reopen failure audit failed type={}", e.getClass().getSimpleName());
         }
     }
 
-    /** 파일·임시저장 잠금 사유 — DESIGN_REVIEW(디자이너 의견·결재·확정) / APPROVED(영업 2차완료) / null. */
+    /** 감사 TASK_CD — 영업·전산은 TEAM_SALES·TEAM_IT, 모르면 TEAM_SALES(12-08 기록과 호환). */
+    private static String teamCdOf(String team) {
+        String cd = DesignReviewService.teamTaskCd(team);
+        return cd == null ? DesignReviewService.TEAM_SALES : cd;
+    }
+
+    /** 파일·임시저장 잠금 사유 — DESIGN_REVIEW(디자이너 의견·결재·확정) / SUBMITTED(영업·전산 1차완료) / APPROVED(2차완료) / null. */
     public static String lockCodeOf(String team, String status) {
         if (Teams.DESIGNER_TEAM.equals(team) && !Teams.isWorking(status)) {
             return "DESIGN_REVIEW";
         }
-        return Teams.isApprovalLocked(team, status) ? "APPROVED" : null;
+        if (!Teams.isSubmitLocked(team, status)) {
+            return null;
+        }
+        return Teams.SUBMITTED_STATUS.equals(status) ? "SUBMITTED" : "APPROVED";
+    }
+
+    /** 제출·승인 뒤 잠금의 409(12-11 ⑬ⓐ) — TaskFileService 가 같이 쓴다. verb = "수정할"·"파일을 바꿀". */
+    static ApiException submitLocked(String team, String status, String verb) {
+        String msg = Teams.SUBMITTED_STATUS.equals(status)
+                ? "제출한 작업은 팀장 결재가 끝날 때까지 " + verb + " 수 없습니다. 고쳐야 하면 팀장께 반려를 요청해 주세요."
+                : Teams.REOPEN_TEAMS.contains(team)
+                ? "승인이 끝난 작업은 " + verb + " 수 없습니다. 고쳐야 하면 결재한 분께 [승인 취소]를 요청해 주세요."
+                : "승인이 끝난 작업은 " + verb + " 수 없습니다.";
+        return DesignReviewService.coded(409, "TASK_LOCKED", msg);
     }
 
     private String reopenBlock(Task task, String status, SysUser me, BidPrep prep, Integer stage, boolean locked) {
-        if (!Teams.APPROVAL_LOCK_TEAM.equals(task.getTeam())) {
+        if (!Teams.REOPEN_TEAMS.contains(task.getTeam())) {
             return "NOT_SUPPORTED";
         }
         if (!mayReopen(task, me)) {
@@ -526,7 +545,7 @@ public class TaskCommandService {
         return Teams.FINAL_STATUS.equals(designerStatus) ? "DESIGN_FINALIZED" : "DESIGN_IN_PROGRESS";
     }
 
-    /** approve 와 같은 결재자 판정 + 영업팀장은 건 조직 범위(BoardAccess.inOrgReach — 꺼짐이면 통과). */
+    /** approve 와 같은 결재자 판정 + 팀장 범위: 영업은 건 조직 범위(BoardAccess.inOrgReach — 꺼짐이면 통과), 전산은 approve 의 F6 범위(approverScope). */
     private boolean mayReopen(Task task, SysUser me) {
         if (me == null || !"ACTIVE".equals(me.getStatus())) {
             return false;
@@ -535,7 +554,9 @@ public class TaskCommandService {
         if (!need.equals(roleOf(me))) {
             return false;
         }
-        boolean scoped = Teams.FINAL_APPROVER.equals(need) ? org.legacyHead(me) : board.inOrgReach(me, task.getBidCaseId());
+        boolean scoped = Teams.FINAL_APPROVER.equals(need) ? org.legacyHead(me)
+                : Teams.APPROVAL_LOCK_TEAM.equals(task.getTeam()) ? board.inOrgReach(me, task.getBidCaseId())   // 영업 — 12-08 그대로
+                : approverScope.inScope(me, task, need);                                                        // 전산 — approve 와 같은 F6 범위
         if (!scoped) {
             return false;
         }
@@ -548,7 +569,7 @@ public class TaskCommandService {
             case "NOT_ALLOWED":
                 return new ApiException(403, "이 작업의 승인을 취소할 수 있는 결재자가 아닙니다.");
             case "NOT_SUPPORTED":
-                return DesignReviewService.coded(409, "REOPEN_NOT_SUPPORTED", "영업 작업만 승인을 취소할 수 있습니다.");
+                return DesignReviewService.coded(409, "REOPEN_NOT_SUPPORTED", "영업·전산 작업만 승인을 취소할 수 있습니다.");
             case "NOT_APPROVED":
                 return DesignReviewService.coded(409, "NOT_APPROVED", "승인이 끝난(2차완료) 작업만 승인을 취소할 수 있습니다.");
             case "SUBMIT_PENDING":

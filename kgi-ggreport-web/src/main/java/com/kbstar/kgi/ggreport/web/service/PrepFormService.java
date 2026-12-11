@@ -88,9 +88,11 @@ public class PrepFormService {
     private final PrepFormAudit audit;
     private final DesignReviewService design;
     private final BidAssignmentService assignments;
+    private final PrepLeadLock leadLock;   // 12-11 ⑬ⓑ — [제안 준비완료] 결재 뒤 양식 쓰기 잠금
 
     public PrepFormService(PrepFormMapper forms, PrepMapper prepMapper, InstSummaryPrefill prefill, PrepFormAudit audit,
-                           DesignReviewService design, BidAssignmentService assignments) {
+                           DesignReviewService design, BidAssignmentService assignments, PrepLeadLock leadLock) {
+        this.leadLock = leadLock;
         this.forms = forms;
         this.prepMapper = prepMapper;
         this.prefill = prefill;
@@ -436,6 +438,7 @@ public class PrepFormService {
         if (!PrepService.IN_PROGRESS.equals(st)) {
             throw coded(409, "FORM_LOCKED", "지금은 양식을 고칠 수 없는 상태입니다. 사전준비 승인 중이거나 승인된 뒤에는 고칠 수 없습니다.", "state_cd", st);
         }
+        leadLock.require(bid);   // 12-11 ⑬ⓑ — 병행 규칙으로 IN_PROGRESS 에서도 확인 결재가 올라갈 수 있다
         return st;
     }
 

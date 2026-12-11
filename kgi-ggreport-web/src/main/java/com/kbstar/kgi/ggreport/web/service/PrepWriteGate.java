@@ -34,8 +34,10 @@ public class PrepWriteGate {
     private final PrepMapper preps;
     private final BidAssignmentService assignments;
 
-    public PrepWriteGate(PrepMapper preps, BidAssignmentService assignments) {
-        this.preps = preps; this.assignments = assignments;
+    private final PrepLeadLock leadLock;
+
+    public PrepWriteGate(PrepMapper preps, BidAssignmentService assignments, PrepLeadLock leadLock) {
+        this.preps = preps; this.assignments = assignments; this.leadLock = leadLock;
     }
 
     /** 활성 담당자가 아닌 사람에게 한 가지 행위(메모)만 허용하는 추가 판정(사용자 12-06 '팀장도 담당자 메모') — PrepService 의 열람 판정을 그대로 쓴다. */
@@ -66,6 +68,7 @@ public class PrepWriteGate {
         Map<String, String> marks = new HashMap<String, String>();
         for (PrepBoardCheck k : preps.selectStageMarksOf(bidCaseId)) { marks.put(k.getColCd(), k.getMarkCd()); }
         if (PrepStage5.isFinal(marks)) { throw coded(409, "CASE_CLOSED", "끝난 건은 고칠 수 없습니다."); }
+        if (extra == null) { leadLock.require(bidCaseId); }   // 12-11 ⑬ⓑ — 1구간 단계는 결재를 올린 때부터 잠김. 담당자 메모(extra)는 예외
         return new Opened(state, marks, assignee);
     }
 

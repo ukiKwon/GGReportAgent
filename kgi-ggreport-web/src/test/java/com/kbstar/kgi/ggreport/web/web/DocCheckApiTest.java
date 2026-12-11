@@ -229,6 +229,19 @@ public class DocCheckApiTest {
     }
 
     @Test
+    public void 제출한_영업_전산_작업은_표시할_수_없다_409_TASK_LOCKED() throws Exception {
+        // 잠금 판정은 파일 확인보다 앞이라 파일 없이 부른다. 담당 확인을 지나도록 담당을 부르는 사번으로 둔다
+        for (String other : new String[]{tid.replace("-d-", "-s-"), tid.replace("-d-", "-i-")}) {
+            assertEquals(1, jdbc.update("UPDATE TASKS SET STATUS = '1차완료', ASSIGNEE = ? WHERE TASK_ID = ?", SALES, other));
+            MockHttpServletResponse r = post("/tasks/" + other + "/files/a.pptx/doc-check/ack", SALES,
+                    ackBody(true, new String(new char[64]).replace('\0', 'a')), "doc_check_ack");
+            assertEquals(other, 409, r.getStatus());
+            assertEquals("TASK_LOCKED", body(r).path("detail").path("code").asText());
+            assertEquals(0, count("SELECT COUNT(*) FROM DOC_CHECK_LOG WHERE TASK_ID=?", other));
+        }
+    }
+
+    @Test
     public void 파일을_지우면_점검_기록은_사라지고_표시_이력은_남는다() throws Exception {
         uploadDobong();
         String sha = detailSha();

@@ -172,6 +172,7 @@ public class PrepService {
     private final EventSchedReader eventSched;        // a4 — 4단계 '제안발표(PT)' 일시·장소(읽기만, 권한 판정 없음 — detail 이 열람 확인 뒤 부른다)
     private final PrepSubmitService submits;          // 12-07 — 제안서 [제출] 팀장 확인: 상세 proposal_submit·목록 제출 칸 읽기 규칙·중단 가드
     private final PrepFormMapper forms;               // 12-11 (10)-6 — T1 완료 체크는 기관 정보 요약 확정 판이 있어야(읽기만)
+    private final PrepLeadLock leadLock;              // 12-11 ⑬ⓑ — [제안 준비완료] 결재 뒤 과제 체크·확정본·기획승인·작성 시작 잠금
 
     public PrepService(PrepMapper mapper, BidAssignmentService assignments, BidAssignmentMapper assignMapper,
                        SysUserMapper users, ApprovalRequestMapper requests, BidCaseMapper bidCases,
@@ -180,7 +181,8 @@ public class PrepService {
                        BidTargetSettings targetSettings, TargetLinkService links, BidTargetService targetSvc,
                        OrgScope org, WatchGate watch, PrepStageMapper stages, PrepWatchSwitch watchSwitch, PrepStageService stageSvc,
                        ProposalAccess proposalAccess, TaskFileService taskFiles, EventSchedReader eventSched,
-                       PrepSubmitService submits, PrepFormMapper forms) {
+                       PrepSubmitService submits, PrepFormMapper forms, PrepLeadLock leadLock) {
+        this.leadLock = leadLock;
         this.forms = forms;
         this.submits = submits;
         this.eventSched = eventSched;
@@ -1604,6 +1606,7 @@ public class PrepService {
         if (!TASK_STATES.contains(p.getStateCd())) {
             throw stateChanged();
         }
+        leadLock.require(bidCaseId);   // 12-11 ⑬ⓑ
         List<BidPrepTask> tasks = syncFacts(p, mapper.selectTasks(bidCaseId));
         BidPrepTask t = find(tasks, taskCd);
         if (t == null) {
@@ -1704,6 +1707,7 @@ public class PrepService {
         if (!TASK_STATES.contains(state)) {
             throw stateChanged();
         }
+        leadLock.require(bidCaseId);   // 12-11 ⑬ⓑ — T3 지정·해제 전용
         return state;
     }
 
@@ -1743,6 +1747,7 @@ public class PrepService {
         if (!IN_PROGRESS.equals(p.getStateCd())) {
             throw stateChanged();
         }
+        leadLock.require(bidCaseId);   // 12-11 ⑬ⓑ — 규칙 298
         Eval ev = evaluate(p, syncFacts(p, mapper.selectTasks(bidCaseId)));
         if (!ev.ready) {
             throw notReady(ev);
@@ -1788,6 +1793,7 @@ public class PrepService {
                 || p.getPlanReqId() == null || p.getPlanReqId().longValue() != r.getReqId().longValue()) {
             throw stateChanged();
         }
+        leadLock.require(bid);   // 12-11 ⑬ⓑ — 승인만 막는다(반려는 그대로)
         Eval ev = evaluate(p, syncFacts(p, mapper.selectTasks(bid)));
         if (!ev.ready) {
             throw notReady(ev);
@@ -1821,6 +1827,7 @@ public class PrepService {
         if (!WRITABLE.equals(p.getStateCd())) {
             throw stateChanged();
         }
+        leadLock.require(bidCaseId);   // 12-11 ⑬ⓑ — 규칙 298
         Eval ev = evaluate(p, syncFacts(p, mapper.selectTasks(bidCaseId)));   // 작성 가능 뒤 필수 과제가 풀렸으면 다시 막는다(qa P2-2)
         if (!ev.ready) {
             throw notReady(ev);

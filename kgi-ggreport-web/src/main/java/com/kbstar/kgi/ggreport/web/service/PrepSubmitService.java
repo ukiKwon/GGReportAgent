@@ -473,7 +473,10 @@ public class PrepSubmitService {
         m.put("can_reopen", canReopen);
         m.put("can_cancel_reopen", reo != null && me != null && me.getEmpNo() != null && me.getEmpNo().equals(reo.getRequesterEmpNo()));
         m.put("reopen_skip_available", canReopen && settings.isApprovalSkip());
-        m.put("lead_locked", submitted);   // 잠금 판정 재료(DONE = 확인 유효, 확정 취소 대기 중에도 true). 쓰기 차단은 아직 없다(PrepLeadLock 보류)
+        String lockReason = PrepLeadLock.reasonFrom(st, reo != null);   // 12-11 — 결재를 올린 때(PENDING)부터 1·2구간 잠금. 서버 차단은 PrepLeadLock.require
+        m.put("lead_locked", lockReason != null);
+        m.put("lead_lock_reason", lockReason);   // CHECK_PENDING | CHECKED | REOPEN_PENDING | null
+        m.put("lead_lock_editable", lockReason == null ? new ArrayList<String>() : new ArrayList<String>(PrepLeadLock.EDITABLE_WHEN_LOCKED));
         return m;
     }
 
@@ -495,13 +498,13 @@ public class PrepSubmitService {
         return ledger.hasPendingLocked(bid, ApprovalTypes.PREP_LEAD_REOPEN);
     }
 
-    /** 앞으로 PrepLeadLock 이 쓸 판정 — 확인 유효(DONE)면 잠김. 확정 취소 대기 중에도 DONE 이라 잠김(사용자 D). */
+    /** 승인 취소 가드(taskReopenBlock)용 판정 — 확인 유효(DONE)면 잠김. 확정 취소 대기 중에도 DONE 이라 잠김(사용자 D). 1·2구간 쓰기 차단은 PrepLeadLock. */
     public boolean isLeadLocked(String bid) {
         return PrepBoardService.DONE.equals(PrepSubmitLedger.markOf(ledger.current(bid)));
     }
 
     /**
-     * 영업 작업 [승인 취소](12-08) 가드 — 제안서 제출 확인이 결재 중(SUBMIT_PENDING)·확인 끝(ALREADY_SUBMITTED, 확정 취소 대기 포함)·
+     * 영업·전산 작업 [승인 취소](12-08·12-11) 가드 —제안서 제출 확인이 결재 중(SUBMIT_PENDING)·확인 끝(ALREADY_SUBMITTED, 확정 취소 대기 포함)·
      * 결과 확정(CASE_CLOSED)이면 그 코드, 아니면 null. locked=true 는 건 행을 이미 잠근 호출자(잠금 읽기), false 는 화면 플래그용 읽기.
      */
     public String taskReopenBlock(String bid, boolean locked) {

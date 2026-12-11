@@ -89,10 +89,12 @@ public class PrepSubmitDocService {
     private final BidAssignmentService assignments;
     private final PrepAttachService attach;   // 열람 규칙(requireViewer)만 쓴다
     private final PrepAudit audit;
+    private final PrepLeadLock leadLock;       // 12-11 ⑬ⓑ — [제안 준비완료] 결재 뒤 제출서류 쓰기 잠금
     private final ProposalAccess proposalAccess;   // 150 3단계 — 제안서 담당자의 제출서류 읽기 열람만
 
     public PrepSubmitDocService(PrepMapper mapper, PrepDocMapper docs, BidAssignmentService assignments,
-                                PrepAttachService attach, PrepAudit audit, ProposalAccess proposalAccess) {
+                                PrepAttachService attach, PrepAudit audit, ProposalAccess proposalAccess, PrepLeadLock leadLock) {
+        this.leadLock = leadLock;
         this.mapper = mapper;
         this.docs = docs;
         this.assignments = assignments;
@@ -747,6 +749,7 @@ public class PrepSubmitDocService {
         if (!assignments.isActiveAssignee(bidCaseId, me.getEmpNo())) {
             throw new ApiException(403, "이 입찰 건의 담당자만 제출서류를 고칠 수 있습니다.");
         }
+        leadLock.require(bidCaseId);   // 12-11 ⑬ⓑ — 담당(403) 판정 뒤
         return state;
     }
 

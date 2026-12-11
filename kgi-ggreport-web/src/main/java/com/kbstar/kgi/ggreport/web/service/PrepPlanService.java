@@ -48,12 +48,14 @@ public class PrepPlanService {
     private final PrepAudit audit;
     private final PrepMeetingDates meetings;
     private final ExtCheckMapper extChecks;
+    private final PrepLeadLock leadLock;
 
     public PrepPlanService(PrepMapper preps, PrepPlanMapper mapper, PrepService prep, BidAssignmentService assignments, PrepAudit audit,
-                           PrepMeetingDates meetings, ExtCheckMapper extChecks) {
+                           PrepMeetingDates meetings, ExtCheckMapper extChecks, PrepLeadLock leadLock) {
         this.preps = preps; this.mapper = mapper; this.prep = prep; this.assignments = assignments; this.audit = audit;
         this.meetings = meetings;
         this.extChecks = extChecks;
+        this.leadLock = leadLock;
     }
 
     /** 감사 TASK_CD(TG_·EV_ + 단계) — 컨트롤러용. 모르는 단계·적을 수 없는 단계는 null(원문을 저장하지 않는다). PrepSteps 가 패키지 전용이라 여기서 연다. */
@@ -112,6 +114,8 @@ public class PrepPlanService {
             throw coded(409, "STATE_CHANGED", "그 사이 상태가 바뀌었습니다. 새로 고친 뒤 다시 시도하세요.");
         }
         if (isClosed(bidCaseId)) { throw coded(409, "CASE_CLOSED", "끝난 건은 날짜를 고칠 수 없습니다."); }
+        boolean dateExcept = PrepLeadLock.DATE_EXCEPT_STEPS.contains(step);
+        if (!dateExcept && PrepLeadLock.SECTION_STEPS.contains(step)) { leadLock.require(bidCaseId); }   // 12-11 ⑬ⓑ — 작성기한(PROPOSAL) 포함 1·2구간 목표일 잠금
         if (finalDue && officialDue(preps.selectPrep(bidCaseId)) != null) {
             throw coded(409, "NOTICE_DUE_EXISTS", "입찰공고에 마감일이 확인되어 직접 수정할 수 없습니다.");
         }
@@ -139,6 +143,7 @@ public class PrepPlanService {
         if (!same) {
             saved = meetings.append(bidCaseId, step, curRev, date, tbd, curDate, me, actor, ui);
             if (PrepSteps.BOARD.equals(step)) { meetings.syncCopy(bidCaseId, date, me, actor); }
+            if (dateExcept) { leadLock.notifyDateChange(bidCaseId, step, me); }   // 잠긴 동안의 변경만 결재자에게 쪽지(값 없음)
         }
         audit.record(bidCaseId, same ? ACT_SAME : ACT_SET, "OK", state, PrepSteps.auditTask(kind, step), actor, ui);
         Map<String, Object> out = new LinkedHashMap<String, Object>();

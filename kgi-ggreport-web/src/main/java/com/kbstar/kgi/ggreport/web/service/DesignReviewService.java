@@ -637,13 +637,19 @@ public class DesignReviewService {
      * 받는 사번을 못 정하면 보내지 않는다(이름으로 보내지 않는다). 부르는 쪽 트랜잭션 — 디자이너 TASKS 행은 이미 잠겨 있다.
      */
     public boolean notifySalesReopened(String designerTaskId, String designerAssignee, TaskContext salesCtx) {
+        return notifyPartReopened(designerTaskId, designerAssignee, salesCtx, Teams.APPROVAL_LOCK_TEAM);
+    }
+
+    /** 영업·전산 [승인 취소] 뒤 작성중 디자이너에게 사번 쪽지(사유 없음). 전산은 디자이너 완료 조건이 아니므로 '다시 승인된 뒤' 문장을 넣지 않는다. */
+    public boolean notifyPartReopened(String designerTaskId, String designerAssignee, TaskContext ctx, String team) {
         String to = designerEmpOf(designerTaskId, mapper.selectMaxRound(designerTaskId), designerAssignee);
         if (to == null) {
             return false;
         }
-        notifications.create(to, "쪽지",
-                salesCtx.getInstitutionName() + " 영업 작업의 승인이 취소되어 다시 작성 중입니다 — 다시 승인된 뒤에 [디자인 작업 완료]를 할 수 있습니다. 바뀐 영업 작업물을 확인해 주세요.",
-                salesCtx.getInstitutionId(), designerTaskId, null, salesCtx.getStage(), NotificationCommandService.SYSTEM_SENDER);
+        String body = Teams.APPROVAL_LOCK_TEAM.equals(team)
+                ? ctx.getInstitutionName() + " 영업 작업의 승인이 취소되어 다시 작성 중입니다 — 다시 승인된 뒤에 [디자인 작업 완료]를 할 수 있습니다. 바뀐 영업 작업물을 확인해 주세요."
+                : ctx.getInstitutionName() + " " + team + " 작업의 승인이 취소되어 다시 작성 중입니다 — 다시 승인되면 다시 알려 드립니다. 바뀐 " + team + " 작업물을 확인해 주세요.";
+        notifications.create(to, "쪽지", body, ctx.getInstitutionId(), designerTaskId, null, ctx.getStage(), NotificationCommandService.SYSTEM_SENDER);
         return true;
     }
 

@@ -889,7 +889,7 @@
 
 ### 167. 시나리오 시험 답 (10) 반영 (사용자 12-11) [담당: frontend-dev / backend-dev → -write → qa]
 - 현재: ①②③⑤⑥⑦⑨⑩⑪⑱ 반영, ④ 닫음, ⑫ 안 고침. 남음 ⑬(+전산 [승인 취소], 설계 완료·사용자 답 받음) / ⑧ / ⑮.
-- 다음 한 걸음: ⑬ 적용 → ⑧ → ⑮ data-auditor. 후속: 요약 확정 취소 뒤 T1 완료 남음·T1 로딩/안내 문구(security·qa·design 12-11 15:0x), begin 실패 시험, 디자이너 쪽지 부장 승인 문구, hideSection1 허용 목록.
+- 다음 한 걸음: ⑬ 서버 커밋됨. 화면(A안, docs/design/2026-12-11_잠금_승인취소_시안_A문구수정.html) 사용자 확인 뒤 frontend 적용 → 시험 안내·design_history·8080 재기동 → ⑧ → ⑮. 8080은 아직 19f4bbf5(화면 전에 올리면 [승인 취소] 단추 없이 잠김). 후속: security 2026-12-11_1537 F2~F6.
 - 자세히: handoff/agents/backend-dev/2026-12-11_1430_ab3a462c.md·1443(⑬·승인 취소), security/qa-verifier/design-reviewer 2026-12-11_150x, 원문 history '(10)'.
 
 ### 168. 제안서 작성관리 카테고리 — 기능 정리 (사용자 12-11 (10)-16~17) [담당: planner]

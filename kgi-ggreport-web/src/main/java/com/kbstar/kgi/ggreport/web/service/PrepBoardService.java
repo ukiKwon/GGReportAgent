@@ -127,6 +127,7 @@ public class PrepBoardService {
     private final PrepPlanMapper plans;      // 12-08 S2 — 내부 마감일·행사 날짜(BID_PREP_PLAN 현재 값, 모든 건)
     private final EventSchedReader events;   // 12-08 S2 — PT 시각·장소(BID_EVENT_SCHED 현재 값)
     private final PrepMeetingDates meetings; // 12-08 — 위원회·이사회 개최일 단일 읽기(대상 아님·미정·자료 날짜 보완)
+    private final PrepLeadLock leadLock;     // 12-11 ⑬ⓑ — [제안 준비완료] 결재 뒤 1·2구간 칸 잠금
     /** 임박 기준(일) — 내부 마감 n일 전부터 임박(사용자 12-07 결정, 기본 3). 0~30으로 자른다. */
     @Value("${ggreport.prep-board.due-soon-days:3}")
     private int dueSoonDays = 3;
@@ -134,7 +135,8 @@ public class PrepBoardService {
     public PrepBoardService(PrepMapper preps, PrepBoardMapper mapper, PrepService prep, BidAssignmentService assignments,
                             NoticeRoundService notices, PrepAudit audit, ExtCheckMapper extChecks, PrepDocMapper docs,
                             TargetLinkService links, PrepStageService stageSvc, PrepSubmitService submits,
-                            PrepPlanMapper plans, EventSchedReader events, PrepMeetingDates meetings) {
+                            PrepPlanMapper plans, EventSchedReader events, PrepMeetingDates meetings, PrepLeadLock leadLock) {
+        this.leadLock = leadLock;
         this.preps = preps; this.mapper = mapper; this.prep = prep; this.assignments = assignments;
         this.notices = notices; this.audit = audit; this.extChecks = extChecks; this.docs = docs; this.links = links;
         this.stageSvc = stageSvc; this.submits = submits; this.plans = plans; this.events = events; this.meetings = meetings;
@@ -836,6 +838,9 @@ public class PrepBoardService {
         boolean confirmOnly = PrepBoardColumns.confirmable(col);   // 공고 칸: '확인'(DONE)·취소(NONE)만(사용자 11-25 — 확인 이력)
         if (!col.editable() && !confirmOnly) {
             throw coded(409, "NOT_MANUAL", "시스템 기록으로 채워지는 칸이라 직접 체크할 수 없습니다.");
+        }
+        if (PrepLeadLock.LOCKED_COLS.contains(col.cd)) {   // 12-11 ⑬ⓑ — PT·결과·협약은 열림
+            leadLock.require(bidCaseId);
         }
         String mark = in == null || in.getMarkCd() == null ? "" : in.getMarkCd().trim();
         if (confirmOnly && !DONE.equals(mark) && !NONE.equals(mark)) {

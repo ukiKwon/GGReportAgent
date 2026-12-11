@@ -107,9 +107,11 @@ public class PrepAttachService {
     private final AppProperties props;
     private final PrepMeetingDates meetings;   // NEXT 143 단계 4 — 단계 '대상 아님' 읽기(업로드 막기)
     private final PrepBoardMapper board;       // 12-11 PT 대상 아님(현황표 PT 칸) 읽기
+    private final PrepLeadLock leadLock;       // 12-11 ⑬ⓑ — [제안 준비완료] 결재 뒤 올리기·삭제 잠금(발표 자료 제외)
 
     public PrepAttachService(PrepMapper mapper, BidAssignmentService assignments, SysUserMapper users,
-                             AppProperties props, PrepMeetingDates meetings, PrepBoardMapper board) {
+                             AppProperties props, PrepMeetingDates meetings, PrepBoardMapper board, PrepLeadLock leadLock) {
+        this.leadLock = leadLock;
         this.meetings = meetings;
         this.board = board;
         this.mapper = mapper;
@@ -184,6 +186,9 @@ public class PrepAttachService {
             throw stateChanged();
         }
         requireRoom(bidCaseId, data.length);
+        if (!PrepLeadLock.OPEN_ATTACH_KINDS.contains(task)) {   // 12-11 ⑬ⓑ — 발표 자료만 열림
+            leadLock.require(bidCaseId);
+        }
         if (KIND_RATE_PRE.equals(task)) {   // 건 잠금 뒤 — 끝난 건(탈락·협약 완료)에 문서를 올려 금리 승인 상태가 바뀌지 않게(security P2). 다른 종류는 기존 동작 그대로
             requireRateCaseOpen(bidCaseId, "끝난 건에는 금리 승인 문서를 올릴 수 없습니다.");
         } else if (KIND_PROP_APPR.equals(task)) {   // 12-07 — 끝난 건에 제안서 서류를 올려 2·3단계 판정이 바뀌지 않게
@@ -459,6 +464,9 @@ public class PrepAttachService {
         }
         if (a.getValidYn() != 1) {
             throw stateChanged();
+        }
+        if (!PrepLeadLock.OPEN_ATTACH_KINDS.contains(a.getTaskCd())) {   // 12-11 ⑬ⓑ
+            leadLock.require(bidCaseId);
         }
         if (KIND_RATE_PRE.equals(a.getTaskCd())) {   // 건 잠금 뒤 — 끝난 건의 금리 승인 문서를 무효로 해 승인 상태가 바뀌지 않게(업로드와 같은 판정, security 하)
             requireRateCaseOpen(bidCaseId, "끝난 건의 금리 승인 문서는 삭제할 수 없습니다.");

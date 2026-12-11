@@ -131,14 +131,19 @@ public final class Teams {
         return WORKING_STATUSES.contains(status);
     }
 
-    /**
-     * 승인 뒤 잠그는 팀(사용자 12-08) — 영업 작업이 영업팀장 승인(2차완료)이면 파일 올리기·지우기·임시저장을 막는다(409 TASK_LOCKED).
-     * 결재자가 [승인 취소]로 작성중으로 되돌린다. 전산·예산과 1차완료(결재 대기)는 지금 잠그지 않는다(요청 범위 밖).
-     */
+    /** 영업 작업 팀 — [승인 취소] 범위 판정(영업은 건 조직 범위)과 디자이너 알림 문구가 영업을 가르는 데 쓴다. */
     public static final String APPROVAL_LOCK_TEAM = DESIGNER_HOME_TEAM;
 
-    public static boolean isApprovalLocked(String team, String status) {
-        return APPROVAL_LOCK_TEAM.equals(team) && APPROVED_STATUS.equals(status);
+    /** [승인 취소]를 지원하는 팀(영업 12-08, 전산 12-11 ⑬). 예산(옛 팀)·디자이너는 아니다. */
+    public static final List<String> REOPEN_TEAMS =
+            Collections.unmodifiableList(Arrays.asList(DESIGNER_HOME_TEAM, "전산"));
+
+    /**
+     * 제출 뒤 잠금(사용자 12-11 ⑬ⓐ) — 사람 작성 팀(영업·전산·옛 예산) 작업은 작성 단계(대기·작성중)가 아니면 파일 올리기·지우기·임시저장을 막는다(409 TASK_LOCKED).
+     * 1차완료는 팀장 반려로, 영업·전산 2차완료는 [승인 취소]로 작성중에 돌아온다. 디자이너는 따로(051).
+     */
+    public static boolean isSubmitLocked(String team, String status) {
+        return AUTHORING_TEAMS.contains(team) && !isWorking(status);
     }
 
     /**

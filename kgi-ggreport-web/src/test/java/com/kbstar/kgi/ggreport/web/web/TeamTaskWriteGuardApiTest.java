@@ -246,6 +246,22 @@ public class TeamTaskWriteGuardApiTest {
         assertEquals("1차완료", status(sales));
     }
 
+    @Test
+    public void 제출한_영업_전산_작업은_임시저장_업로드_삭제가_409이고_반려되면_다시_열린다() throws Exception {
+        jdbc.update("UPDATE TASKS SET ASSIGNEE='김영업', STATUS='작성중' WHERE TASK_ID=?", sales);
+        assertEquals(200, submit(sales, SALES, ""));
+        assertEquals(409, draft(sales, SALES, ""));
+        assertEquals(409, upload(sales, SALES));
+        assertEquals("파일 없음(404)보다 잠금이 먼저", 409, remove(sales, SALES));
+        assertEquals(200, submit(it, IT, ""));
+        assertEquals(409, draft(it, IT, ""));
+        assertEquals(409, upload(it, IT));
+        assertEquals(409, remove(it, IT));
+        assertEquals("1차완료", status(it));
+        assertEquals(200, approve(sales, SALES_LEAD, false));
+        assertEquals("반려되면 다시 쓸 수 있다", 200, draft(sales, SALES, ""));
+    }
+
     // ── 조직 범위 ───────────────────────────────────────────────────
 
     @Test

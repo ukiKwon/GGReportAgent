@@ -116,6 +116,105 @@ public class TaskReopenApiTest {
         return count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='TASK_REOPEN' AND OUTCOME=? AND TASK_CD='TEAM_SALES'", bid, outcome);
     }
 
+    private int itActs(String outcome) {
+        return count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='TASK_REOPEN' AND OUTCOME=? AND TASK_CD='TEAM_IT'", bid, outcome);
+    }
+
+    private int submit(String taskId, String emp) throws Exception {
+        return mockMvc.perform(as(MockMvcRequestBuilders.post("/tasks/" + taskId + "/submit"), emp)
+                .contentType(MediaType.APPLICATION_JSON).content("{}")).andReturn().getResponse().getStatus();
+    }
+
+    private int approve(String taskId, String emp) throws Exception {
+        return mockMvc.perform(as(MockMvcRequestBuilders.post("/tasks/" + taskId + "/approve"), emp)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"approved\":true,\"comment\":\"\"}")).andReturn().getResponse().getStatus();
+    }
+
+    private int designCalls(String designTask) {
+        return count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE TASK_ID=? AND RECIPIENT=? AND CONTENT LIKE '[디자인 작업 요청]%'", designTask, DESIGNER);
+    }
+
+    // ── 전산 [승인 취소](12-11 ⑬) ───────────────────────────────────
+
+    @Test
+    public void 전산팀장이_취소하면_작성중이_되고_담당에게_쪽지_감사는_TEAM_IT() throws Exception {
+        int before = count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE TASK_ID=? AND RECIPIENT=?", it, "권전산");
+        JsonNode s = state(it, IT_LEAD);
+        assertTrue(s.path("can_reopen").asBoolean());
+        assertEquals("APPROVED", s.path("lock_code").asText());
+        assertEquals("NOT_ALLOWED", state(it, LEAD).path("reopen_block").asText());
+        assertEquals(200, reopen(it, IT_LEAD, "보완").getStatus());
+        assertEquals("작성중", status(it));
+        assertEquals(before + 1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE TASK_ID=? AND RECIPIENT=?", it, "권전산"));
+        assertTrue(count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE TASK_ID=? AND RECIPIENT=? AND CONTENT LIKE '%전산 작업물%'", it, "권전산") >= 1);
+        assertEquals(1, itActs("OK"));
+        assertEquals(200, draft(it, "4482971").getStatus());
+        MockHttpServletResponse again = reopen(it, IT_LEAD, "다시");
+        assertEquals(409, again.getStatus());
+        assertEquals("NOT_APPROVED", code(again));
+    }
+
+    @Test
+    public void 전산_취소는_전산팀장만_담당이_팀장이면_영업부장만() throws Exception {
+        assertEquals(403, reopen(it, LEAD, "보완").getStatus());
+        assertEquals(403, reopen(it, SALES, "보완").getStatus());
+        assertEquals(403, reopen(it, HEAD, "보완").getStatus());
+        assertEquals(403, reopen(it, "4482971", "보완").getStatus());
+        assertEquals("2차완료", status(it));
+        assertTrue(itActs("DENIED") >= 1);
+        jdbc.update("UPDATE TASKS SET ASSIGNEE=? WHERE TASK_ID=?", IT_LEAD, it);
+        assertEquals(403, reopen(it, IT_LEAD, "보완").getStatus());
+        assertEquals(200, reopen(it, HEAD, "보완").getStatus());
+    }
+
+    @Test
+    public void 전산_취소_때_디자이너가_작성중이면_전산용_쪽지() throws Exception {
+        String d = "task-ro-d-" + k;
+        task(d, "디자이너", "작성중", "박디자이너");
+        MockHttpServletResponse r = reopen(it, IT_LEAD, "보완");
+        assertEquals(200, r.getStatus());
+        assertTrue(json.readTree(r.getContentAsString(StandardCharsets.UTF_8)).path("designer_notified").asBoolean());
+        String body = jdbc.queryForObject("SELECT CONTENT FROM NOTIFICATIONS WHERE TASK_ID=? AND RECIPIENT=?", String.class, d, DESIGNER);
+        assertTrue(body, body.contains("전산 작업"));
+        assertFalse(body, body.contains("[디자인 작업 완료]를 할 수"));
+    }
+
+    @Test
+    public void 전산_취소도_디자이너가_검토_중이거나_최종완료면_409() throws Exception {
+        String d = "task-ro-d-" + k;
+        task(d, "디자이너", "1차완료", "박디자이너");
+        assertEquals("DESIGN_IN_PROGRESS", code(reopen(it, IT_LEAD, "보완")));
+        jdbc.update("UPDATE TASKS SET STATUS='최종완료' WHERE TASK_ID=?", d);
+        assertEquals("DESIGN_FINALIZED", code(reopen(it, IT_LEAD, "보완")));
+        assertEquals("2차완료", status(it));
+    }
+
+    @Test
+    public void 전산_승인_취소_뒤_재승인하면_디자이너_작업_요청_쪽지가_다시_한_통() throws Exception {
+        String d = "task-ro-d-" + k;
+        task(d, "디자이너", "작성중", "박디자이너");
+        jdbc.update("INSERT INTO BID_IT_ASSIGNMENT (BID_CASE_ID, EMP_NO, KIND_CD, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT) VALUES (?,?,'DS',1,?,?)",
+                bid, DESIGNER, LEAD, "2026-12-11T00:00:00+09:00");
+        jdbc.update("UPDATE TASKS SET STATUS='1차완료' WHERE TASK_ID=?", it);
+        assertEquals(200, approve(it, IT_LEAD));
+        assertEquals(1, designCalls(d));
+        assertEquals(200, reopen(it, IT_LEAD, "보완").getStatus());
+        assertEquals("취소 쪽지는 작업 요청 쪽지가 아니다", 1, designCalls(d));
+        assertEquals(200, submit(it, "4482971"));
+        assertEquals(200, approve(it, IT_LEAD));
+        assertEquals("2차완료", status(it));
+        assertEquals("재승인 때 다시 1통", 2, designCalls(d));
+    }
+
+    @Test
+    public void 제출한_작업의_상태_플래그는_SUBMITTED() throws Exception {
+        jdbc.update("UPDATE TASKS SET STATUS='1차완료' WHERE TASK_ID=?", it);
+        JsonNode s = state(it, IT_LEAD);
+        assertTrue(s.path("locked").asBoolean());
+        assertEquals("SUBMITTED", s.path("lock_code").asText());
+        assertEquals("NOT_APPROVED", s.path("reopen_block").asText());
+    }
+
     // ── 잠금 ────────────────────────────────────────────────────────
 
     @Test
@@ -199,8 +298,10 @@ public class TaskReopenApiTest {
     }
 
     @Test
-    public void 영업_외_작업과_미승인_작업과_없는_작업() throws Exception {
-        MockHttpServletResponse r = reopen(it, IT_LEAD, "보완");
+    public void 영업_전산_외_작업과_미승인_작업과_없는_작업() throws Exception {
+        String b = "task-ro-b-" + k;
+        task(b, "예산", "2차완료", "예산담당");
+        MockHttpServletResponse r = reopen(b, IT_LEAD, "보완");
         assertEquals(409, r.getStatus());
         assertEquals("REOPEN_NOT_SUPPORTED", code(r));
         jdbc.update("UPDATE TASKS SET STATUS='작성중' WHERE TASK_ID=?", sales);

@@ -39,8 +39,9 @@ import java.util.Set;
  * ⑥' 날짜가 바뀌면 이사회는 담당만 403 BOARD_DATE_ASSIGNEE_ONLY(S1) · PT·협약식 첫 날짜 409 FIRST_DATE_ELSEWHERE(S6) · 이사회 의결 결과가 있으면 409 RESULT_SET →
  * ⑦ 개정 409 STALE_EVENT → plan 개정 409 STALE_PLAN →
  * ⑧ 둘 다 같은 값이면 저장 없이 EVSCHED_SAME → ⑨ plan 개정(+이사회 사본)·SCHED_SET 감사 / 일정 INSERT(PK 중복도 409)·EVSCHED_SET 감사(같은 트랜잭션).
- * 148 팀장 확인 잠금(PrepLeadLock)은 부르지 않는다 — 행사 일정은 잠금 예외(사용자 12-07). 결과 값(FACT_DATE·이사회 결과·자료)은 쓰지 않는다.
- * 상세 이력 = 개정 줄(누가·언제·화면·버튼·바뀐 칸·전후 값). 감사·접근 이력에는 값·이름을 넣지 않는다. 쪽지 없음(사용자 12-07 변경 쪽지 폐기).
+ * 팀장 확인 잠금(PrepLeadLock)의 예외 — 행사 일정은 잠그지 않는다(사용자 12-07·12-11). 결과 값(FACT_DATE·이사회 결과·자료)은 쓰지 않는다.
+ * 상세 이력 = 개정 줄(누가·언제·화면·버튼·바뀐 칸·전후 값). 감사·접근 이력에는 값·이름을 넣지 않는다.
+ * 쪽지는 없되(12-07), 잠긴 동안 일시·장소·날짜가 바뀌면 확인 결재자에게만 보낸다(12-11 — 12-07 '쪽지 없음'을 이 경우만 바꿈).
  * ⚠️ 사번은 X-Emp-No 자기신고 — 권한 검사는 업무 규칙이지 사칭 방지가 아니다.
  */
 @Service
@@ -73,9 +74,12 @@ public class EventScheduleService {
     private final PrepMeetingDates meetings;
     private final OrgUnitMapper units;
     private final PrepAudit audit;
+    private final PrepLeadLock leadLock;
 
     public EventScheduleService(PrepMapper preps, BidAssignmentMapper assignMapper, BidAssignmentService assignments,
-                                EventScheduleMapper mapper, PrepBoardMapper board, PrepMeetingDates meetings, OrgUnitMapper units, PrepAudit audit) {
+                                EventScheduleMapper mapper, PrepBoardMapper board, PrepMeetingDates meetings, OrgUnitMapper units, PrepAudit audit,
+                                PrepLeadLock leadLock) {
+        this.leadLock = leadLock;
         this.preps = preps;
         this.assignMapper = assignMapper;
         this.assignments = assignments;
@@ -192,6 +196,9 @@ public class EventScheduleService {
             }
             saved = n;
         }
+        if (PrepLeadLock.DATE_EXCEPT_STEPS.contains(ev) && (dateChanged || timeOrPlace(changed))) {
+            leadLock.notifyDateChange(bidCaseId, ev, me);   // 12-11 ⑬ — 잠긴 동안 일시·장소가 바뀌면 결재자에게 쪽지
+        }
         if (!same || !dateChanged) {   // 날짜만 바뀌면 SCHED_SET 한 줄, 아무것도 안 바뀌면 EVSCHED_SAME
             audit.record(bidCaseId, same ? ACT_SAME : ACT_SET, "OK", state, EventSchedules.auditTask(ev), actor, ui);
         }
@@ -212,6 +219,16 @@ public class EventScheduleService {
         }
         out.put("event", evView);
         return out;
+    }
+
+    /** 바뀐 칸 목록에 시각·장소가 있는가(참석·메모만 바뀌면 쪽지 없음). */
+    private static boolean timeOrPlace(String changed) {
+        for (String c : changed.split(",")) {
+            if (EventSchedules.CH_TIME.equals(c) || EventSchedules.CH_PLACE.equals(c)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

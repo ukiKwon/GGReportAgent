@@ -188,7 +188,7 @@ public class DocCheckService {
     // ── 의도적 언급 표시 ─────────────────────────────────────────────────
 
     /**
-     * 표시·해제(1~200줄). 담당 본인만(S7 — USERS 행 기준, by 를 보지 않는다). 디자이너 작업은 대기·작성중일 때만(잠기면 409).
+     * 표시·해제(1~200줄). 담당 본인만(S7 — USERS 행 기준, by 를 보지 않는다). 디자이너 작업은 대기·작성중일 때만, 영업·전산 등 작성 팀 작업은 제출(1차완료)·승인 전까지만(잠기면 409).
      * 본 결과(sha256)와 지금 결과가 다르면 409 DOC_CHECK_STALE. 기록은 DOC_CHECK_LOG 에 덧붙이기만 한다(S8).
      */
     @Transactional
@@ -204,6 +204,9 @@ public class DocCheckService {
         if (Teams.DESIGNER_TEAM.equals(ctx.getTeam()) && !Teams.isWorking(status)) {
             throw DesignReviewService.coded(409, "TASK_LOCKED",
                     "의견을 받는 중이거나 확정된 작업은 표시를 바꿀 수 없습니다. 먼저 [다시 수정]을 눌러 주세요.");
+        }
+        if (Teams.isSubmitLocked(ctx.getTeam(), status)) {   // 영업·전산 작업도 제출(1차완료)·승인 뒤에는 잠근다
+            throw TaskCommandService.submitLocked(ctx.getTeam(), status, "표시를 바꿀");
         }
         existing(ctx, name);
         FileView v = views(ctx, name).get(0);
