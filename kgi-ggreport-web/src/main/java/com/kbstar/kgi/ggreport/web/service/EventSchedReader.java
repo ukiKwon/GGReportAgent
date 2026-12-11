@@ -58,8 +58,18 @@ public class EventSchedReader {
      */
     @Transactional(readOnly = true)
     public Map<String, Object> presentation(String bidCaseId) {
-        PrepPlanDate d = plans.selectCurrentOne(bidCaseId, EventSchedules.PT);
-        EventSched s = mapper.selectCurrentOne(bidCaseId, EventSchedules.PT);
+        return eventAt(bidCaseId, EventSchedules.PT);
+    }
+
+    /** 12-11 기관 상세 협약식 — 모양·권한 주의는 presentation 과 같다. */
+    @Transactional(readOnly = true)
+    public Map<String, Object> ceremony(String bidCaseId) {
+        return eventAt(bidCaseId, EventSchedules.CEREMONY);
+    }
+
+    private Map<String, Object> eventAt(String bidCaseId, String ev) {
+        PrepPlanDate d = plans.selectCurrentOne(bidCaseId, ev);
+        EventSched s = mapper.selectCurrentOne(bidCaseId, ev);
         Map<String, Object> m = new LinkedHashMap<String, Object>();
         m.put("date", d == null ? null : EventSchedules.ymd(d.getPlanDate()));
         m.put("start_time", s == null ? null : s.getStartTime());

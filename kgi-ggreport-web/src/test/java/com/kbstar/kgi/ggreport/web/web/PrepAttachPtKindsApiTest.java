@@ -222,7 +222,7 @@ public class PrepAttachPtKindsApiTest {
 
     @Test
     public void pptx는_다른_종류에_열리지_않는다() throws Exception {
-        for (String task : new String[]{"T3", "T4", "PROP_APPR", "NOTICE", "RATE_PRE"}) {
+        for (String task : new String[]{"T3", "T4", "PROP_APPR", "NOTICE", "RATE_PRE", "AGREE_DOC"}) {
             assertRejected(upload(SALES, task, "a.pptx", pptx("가상")), 400, "UNSUPPORTED_FORMAT");
         }
     }
@@ -272,6 +272,24 @@ public class PrepAttachPtKindsApiTest {
         assertEquals(403, status(upload(LEAD, DOC, "a.pptx", pptx("가상"))));
         assertEquals(403, status(upload(DESIGNER, DOC, "a.pptx", pptx("가상"))));
         assertEquals(0, count("SELECT COUNT(*) FROM BID_PREP_ATTACH WHERE BID_CASE_ID=?", bid));
+    }
+
+    /** 12-11 협약 자료 — 팀장 확인 잠금의 예외이고 협약식 완료 뒤에도 올린다. 올리기는 활성 담당 영업만. */
+    @Test
+    public void 협약_자료는_팀장_확인_뒤와_협약식_완료_뒤에도_담당이_올린다() throws Exception {
+        insertCheck("PROPOSAL_SUBMIT", "DONE");   // 잠김
+        MvcResult locked = upload(SALES, "PROP_APPR", "품의.docx", docx("가상"));
+        assertEquals(body(locked), 409, status(locked));
+        assertTrue(body(locked), body(locked).contains("LEAD_LOCKED"));
+        assertEquals(403, status(upload(LEAD, "AGREE_DOC", "협약.docx", docx("가상"))));
+        long first = uploaded(SALES, "AGREE_DOC", "협약.docx", docx("가상 협약 자료"));
+        assertEquals(1, detailAs(SALES).path("agree_doc_count").asInt());
+        insertCheck("CEREMONY", "DONE");   // 끝난 건
+        uploaded(SALES, "AGREE_DOC", "협약2.pdf", pdf());
+        MvcResult v = mockMvc.perform(post(listPath() + "/" + first + "/void").contentType(MediaType.APPLICATION_JSON)
+                .content("{}").header("X-Emp-No", SALES)).andReturn();
+        assertEquals(body(v), 200, status(v));
+        assertEquals(1, detailAs(SALES).path("agree_doc_count").asInt());
     }
 
     @Test

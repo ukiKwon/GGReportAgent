@@ -210,11 +210,13 @@ public class BidTargetCaseApiTest {
         assertTrue(sales.has("case_status"));
         assertEquals("NONE", sales.path("case_status").asText());
         assertEquals("BEFORE", sales.path("stage5_cd").asText());
+        assertEquals("BEFORE_START", sales.path("phase_cd").asText());   // 12-11 추진 단계
         JsonNode it = null;
         for (JsonNode n : json(getAs("4482971", "/bid-targets")).path("items")) if ("jongno".equals(n.path("institution_id").asText())) it = n;
         assertNotNull(it);
         assertTrue(it.path("case_status").isNull());
         assertTrue(it.path("stage5_cd").isNull());
+        assertTrue(it.has("phase_cd") && it.path("phase_cd").isNull());
         assertTrue(it.path("bid_case_id").isNull());
         assertFalse(it.path("rank_locked").asBoolean());
     }

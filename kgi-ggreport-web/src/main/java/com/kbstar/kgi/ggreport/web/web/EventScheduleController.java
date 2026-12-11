@@ -116,9 +116,17 @@ public class EventScheduleController {
         return doSave(bidCaseId, EventScheduleService.PT_EVENT, body, req, true);
     }
 
+    /** 12-11 기관 상세 협약식 일시·장소 저장 — 위 PT 와 같은 계약. 화면·버튼은 prep_detail/ceremony_save 만 유효. */
+    @PutMapping("/bidcases/{bidCaseId}/prep/ceremony")
+    public ResponseEntity<Map<String, Object>> saveCeremony(@PathVariable String bidCaseId,
+                                                            @RequestBody(required = false) EventSchedIn body, HttpServletRequest req) {
+        return doSave(bidCaseId, EventScheduleService.CEREMONY_EVENT, body, req, true);
+    }
+
     private ResponseEntity<Map<String, Object>> doSave(String bidCaseId, String eventCd, EventSchedIn body, HttpServletRequest req, boolean detail) {
         Actor actor = Actor.of(req);
-        BoardUiIds.Ui ui = ExecHomeUiIds.of(req, detail ? ExecHomeUiIds.PT_SAVE : ExecHomeUiIds.EVSCHED_SAVE);
+        boolean ceremony = detail && EventScheduleService.CEREMONY_EVENT.equals(eventCd);   // 기관 상세의 두 끝점(PT·협약식) 구분
+        BoardUiIds.Ui ui = ExecHomeUiIds.of(req, !detail ? ExecHomeUiIds.EVSCHED_SAVE : ceremony ? ExecHomeUiIds.CEREMONY_SAVE : ExecHomeUiIds.PT_SAVE);
         String bid = caseKey(bidCaseId);
         String task = EventScheduleService.taskTag(eventCd);   // 모르는 행사는 NULL(원문 저장 안 함)
         // 날짜를 보낸 요청(plan_base_rev 있음)이면 실패도 SCHED_SET(기관 상세 plan-dates 와 같은 코드·TASK 태그)로 한 줄 더 남긴다(security S3)
@@ -140,7 +148,8 @@ public class EventScheduleController {
         }
         Map<String, Object> out;
         try {
-            out = detail ? svc.savePresentation(me, actor, ui, bidCaseId, body) : svc.save(me, actor, ui, bidCaseId, eventCd, body);
+            out = !detail ? svc.save(me, actor, ui, bidCaseId, eventCd, body)
+                    : ceremony ? svc.saveCeremony(me, actor, ui, bidCaseId, body) : svc.savePresentation(me, actor, ui, bidCaseId, body);
         } catch (ApiException e) {
             if (e.getStatus() != 401) { failSave(bid, PrepAudit.outcomeOf(e.getStatus()), before, task, dateTask, actor, ui); }
             if (e.getStatus() == 403) { throw guard.denied(req, e); }
@@ -153,7 +162,7 @@ public class EventScheduleController {
         boolean saved = Boolean.TRUE.equals(out.get("saved"));
         boolean dateOnly = Boolean.TRUE.equals(out.get("date_saved")) && !Boolean.TRUE.equals(out.get("fields_saved"));
         String code = dateOnly ? PrepPlanService.ACT_SET : saved ? EventScheduleService.ACT_SET : EventScheduleService.ACT_SAME;   // 날짜만 저장됐으면 SCHED_SET
-        req.setAttribute(AccessLogInterceptor.DETAIL, (detail ? "pt-save case=" : "event-sched case=") + bid + " state=" + before
+        req.setAttribute(AccessLogInterceptor.DETAIL, (!detail ? "event-sched case=" : ceremony ? "ceremony-save case=" : "pt-save case=") + bid + " state=" + before
                 + " code=" + code + " ev=" + (task == null ? "-" : task)
                 + " date=" + (Boolean.TRUE.equals(out.get("date_saved")) ? 1 : 0));   // 날짜 값은 싣지 않는다
         return noStore(out);

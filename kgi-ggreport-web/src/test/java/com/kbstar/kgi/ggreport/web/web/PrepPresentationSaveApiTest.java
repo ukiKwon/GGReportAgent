@@ -320,4 +320,78 @@ public class PrepPresentationSaveApiTest {
         assertEquals(0, s.path("pt_script_count").asInt());
         assertTrue(s.has("pt_doc_count") && s.has("pt_script_count"));
     }
+
+    // ── 협약식 일시·장소(12-11) ───────────────────────────────────────
+
+    private MvcResult cerAs(String emp, String json, String button) throws Exception {
+        return mockMvc.perform(put("/bidcases/" + bid + "/prep/ceremony")
+                .contentType(MediaType.APPLICATION_JSON).characterEncoding("UTF-8")
+                .content(json.getBytes(StandardCharsets.UTF_8)).header("X-Emp-No", emp)
+                .header("X-Screen-Id", "prep_detail").header("X-Button-Id", button)).andReturn();
+    }
+
+    @Test
+    public void 협약식_첫_날짜와_시각_장소를_저장하면_상세에_나온다() throws Exception {
+        MvcResult r = cerAs(SALES, body(0, "15:00", "시청 소회의실", 0, day(20)), "ceremony_save");
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertEquals("CEREMONY", json(r).path("event_cd").asText());
+        assertFalse(json(r).path("event").has("memo"));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD = 'EVSCHED_SET' AND OUTCOME = 'OK' "
+                + "AND SCREEN_ID = 'prep_detail' AND BUTTON_ID = 'ceremony_save' AND UI_VALID = 1 AND BID_CASE_ID = ?", bid));
+        JsonNode d = detailAs(SALES);
+        JsonNode c = d.path("ceremony");
+        assertEquals("ok", d.path("ceremony_state").asText());
+        assertEquals(day(20), c.path("date").asText());
+        assertEquals("15:00", c.path("start_time").asText());
+        assertEquals("시청 소회의실", c.path("place").asText());
+        assertEquals(1, c.path("base_rev").asInt());
+        assertEquals(1, c.path("plan_base_rev").asInt());
+        assertTrue(d.path("can_edit_ceremony").asBoolean());
+        assertEquals("GOAL", d.path("origin_cd").asText());
+        assertTrue("PT 값은 건드리지 않는다", d.path("presentation").path("start_time").isNull());
+    }
+
+    @Test
+    public void 협약식은_ceremony_save_버튼만_유효하고_다른_팀_팀장은_403() throws Exception {
+        String b = body(0, "10:00", "x", 0, day(20));
+        assertEquals("UI_ID_REQUIRED", code(cerAs(SALES, b, "pt_save")));
+        assertEquals("UI_ID_REQUIRED", code(presAs(SALES, b, "prep_detail", "ceremony_save")));
+        assertEquals(403, cerAs(OTHER_LEAD, b, "ceremony_save").getResponse().getStatus());
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_EVENT_SCHED WHERE BID_CASE_ID = ?", bid));
+    }
+
+    @Test
+    public void 협약식_대상_아님은_409_STAGE_NON_TARGET() throws Exception {
+        insertCheck("CEREMONY", "NA");
+        MvcResult r = cerAs(SALES, body(0, "10:00", "x", 0, day(20)), "ceremony_save");
+        assertEquals(text(r), 409, r.getResponse().getStatus());
+        assertEquals("STAGE_NON_TARGET", code(r));
+    }
+
+    @Test
+    public void 협약식_완료_뒤_저장은_409_CASE_CLOSED() throws Exception {
+        insertCheck("CEREMONY", "DONE");
+        MvcResult r = cerAs(SALES, body(0, "10:00", "x", 0, day(20)), "ceremony_save");
+        assertEquals(text(r), 409, r.getResponse().getStatus());
+        assertEquals("CASE_CLOSED", code(r));
+    }
+
+    // ── 추진 단계(12-11) ─────────────────────────────────────────────
+
+    private JsonNode listRow() throws Exception {
+        for (JsonNode row : json(mockMvc.perform(get("/preps").header("X-Emp-No", SALES)).andReturn())) {
+            if (bid.equals(row.path("bid_case_id").asText())) { return row; }
+        }
+        throw new AssertionError("목록에 건이 없다");
+    }
+
+    @Test
+    public void 목록의_추진_단계는_PT_체크를_반영한다() throws Exception {
+        assertEquals("PREPARING", listRow().path("phase_cd").asText());
+        insertCheck("PT", "DONE");
+        JsonNode row = listRow();
+        assertEquals("AFTER_SUBMIT", row.path("phase_cd").asText());
+        assertEquals("PT_DONE", row.path("phase_sub_cd").asText());
+        assertEquals("PREP", row.path("stage5_cd").asText());   // 기존 키 값은 그대로
+    }
 }

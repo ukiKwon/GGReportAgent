@@ -67,11 +67,12 @@ public class BidTargetService {
     private final InstScope scope;
     private final PrepOriginService origins;   // 140 C3'-2 — 관심 건 전환(PrepOriginService 는 이 서비스에 기대지 않는다)
     private final PrepWatchSwitch watchSwitch;   // 140 C3'-3 — 화면용 watch_prep_enabled(읽기만)
+    private final PrepSubmitLedger submitLedger;   // 12-11 추진 단계 — 결재 중 제출 확인 건(읽기만, 매퍼만 쓰는 장부라 순환 없음)
     private final TransactionTemplate readTx, writeTx;
 
     public BidTargetService(BidTargetMapper mapper, SysUserMapper users, PermissionService permissions, PrepMapper preps,
                             BidTargetSettings settings, InstScope scope, PlatformTransactionManager txm,
-                            PrepOriginService origins, PrepWatchSwitch watchSwitch,
+                            PrepOriginService origins, PrepWatchSwitch watchSwitch, PrepSubmitLedger submitLedger,
                             @Value("${ggreport.bid-board.delay-days:30}") int delayDays) {
         if (delayDays < 1 || delayDays > 180) throw new IllegalStateException("ggreport.bid-board.delay-days must be between 1 and 180");
         this.mapper = mapper;
@@ -83,6 +84,7 @@ public class BidTargetService {
         this.scope = scope;
         this.origins = origins;
         this.watchSwitch = watchSwitch;
+        this.submitLedger = submitLedger;
         // 기본 전파(REQUIRED): 컨트롤러에서 부르면 트랜잭션 밖이라 execute 마다 새 트랜잭션. carry() 에 @Transactional 을 붙이지 않는다(S2).
         this.readTx = new TransactionTemplate(txm);
         this.readTx.setReadOnly(true);
@@ -201,6 +203,12 @@ public class BidTargetService {
             m.put(k.getColCd(), k.getMarkCd());
         }
         Map<String, String> inferred = BidTargetKeys.infer(goals, caseList, marks);
+        for (PrepBoardCheck k : preps.selectPhaseMarks()) {   // 12-11 추진 단계 전용 칸 — blocking·status·of 는 이 칸을 보지 않는다
+            Map<String, String> m = marks.get(k.getBidCaseId());
+            if (m == null) { m = new HashMap<String, String>(); marks.put(k.getBidCaseId(), m); }
+            m.put(k.getColCd(), k.getMarkCd());
+        }
+        Set<String> submitPending = submitLedger.pendingCases();
         // 펼침 줄의 공고일·마감 — 기관 최신 '찾은 공고'(EXT_CHECK). 지난해 목표 줄은 옛 공고와 섞지 않는다
         Map<String, ExtCheck> notice = new HashMap<String, ExtCheck>();
         if (year >= thisYear) for (ExtCheck n : mapper.selectLatestNotices()) notice.put(n.getInstitutionId(), n);
@@ -243,6 +251,9 @@ public class BidTargetService {
             v.put("end_kind", seePrep ? st[1] : null);
             v.put("result_cd", seePrep ? rc : null);
             v.put("result_recheck", seePrep && PrepStage5.R_UNDECIDED.equals(rc));   // 옛 '완료' — 담당이 선정/탈락을 다시 고름
+            String[] ph = PrepPhase.of(c == null ? null : c.getStateCd(), mk, c != null && submitPending.contains(c.getBidCaseId()));
+            v.put("phase_cd", seePrep ? ph[0] : null);          // 12-11 추진 단계(stage5_cd 와 같은 열람 범위)
+            v.put("phase_sub_cd", seePrep ? ph[1] : null);
             v.put("rank_locked", seePrep && "LINKED".equals(basis) && active && t.getAimRankCd() != null);
             v.put("prep_cleanup_needed", seePrep && main && active && closed != null && BidTargetRules.BASIS_NO_BID.equals(closed.get("basis_cd"))
                     && !kbNow(rl, today));   // 입찰 없음 + 타행 유지인데 진행 중 준비(사용자 11-26 Q2ⓐ)

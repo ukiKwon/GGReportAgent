@@ -113,6 +113,15 @@ public class EventScheduleService {
         return saveInternal(me, actor, ui, bidCaseId, EventSchedules.PT, in, true);
     }
 
+    /** 12-11 기관 상세 '협약식' 저장이 쓰는 행사 코드(컨트롤러용 공개 상수). */
+    public static final String CEREMONY_EVENT = EventSchedules.CEREMONY;
+
+    /** 12-11 기관 상세 '협약식' 일시·장소 저장 — PT 와 같은 규칙(참석·메모 보존, 첫 날짜 허용, 응답에 메모·참석 없음). */
+    @Transactional
+    public Map<String, Object> saveCeremony(SysUser me, Actor actor, BoardUiIds.Ui ui, String bidCaseId, EventSchedIn in) {
+        return saveInternal(me, actor, ui, bidCaseId, EventSchedules.CEREMONY, in, true);
+    }
+
     private Map<String, Object> saveInternal(SysUser me, Actor actor, BoardUiIds.Ui ui, String bidCaseId, String eventRaw, EventSchedIn in, boolean detail) {
         if (!EventSchedules.mayWriteRole(me)) { throw new ApiException(403, DENY); }
         boolean wellFormed = bidCaseId != null && bidCaseId.matches("[A-Za-z0-9._-]{1,64}");
@@ -342,7 +351,7 @@ public class EventScheduleService {
         if (boardDateDenied(ev, me, active)) {
             throw EventSchedules.coded(403, "BOARD_DATE_ASSIGNEE_ONLY", "이사회 개최일은 담당 영업만 바꿀 수 있습니다.");
         }
-        // detail = 기관 상세에서 온 PT 저장 — '다른 곳'이 바로 여기라 첫 날짜를 허용한다(12-07 canEdit 결정: 팀장·부장 포함)
+        // detail = 기관 상세에서 온 PT·협약식 저장 —'다른 곳'이 바로 여기라 첫 날짜를 허용한다(12-07 canEdit 결정: 팀장·부장 포함)
         if (FIRST_DATE_ELSEWHERE_RULE && !detail && (EventSchedules.PT.equals(ev) || EventSchedules.CEREMONY.equals(ev)) && pm.row == null && pm.date == null) {
             throw EventSchedules.coded(409, "FIRST_DATE_ELSEWHERE", "날짜는 기관 상세에서 먼저 정해 주세요.");
         }

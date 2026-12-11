@@ -39,8 +39,8 @@ public class PrepLeadLock {
     static final Set<String> LOCKED_COLS = set("NOTICE_CHECK", "FIN_COMMITTEE", "BIZ_COMMITTEE",
             "BOARD_SECRETARIAT", "BOARD_AUDIT", "BOARD_MONITOR", "BOARD_COMPLIANCE",
             "PRESENT_DOC", "SUBMIT_DOCS", "SUBMIT_MONITOR", "SUBMIT_PROPERTY");
-    /** 잠가도 올리고 지울 수 있는 첨부 종류 — 4 제안 발표 자료만. */
-    static final Set<String> OPEN_ATTACH_KINDS = set("PT_DOC", "PT_SCRIPT");
+    /** 잠가도 올리고 지울 수 있는 첨부 종류 — 4 제안 발표 자료와 협약 자료(협약 구간은 팀장 확인 뒤에 열린다). */
+    static final Set<String> OPEN_ATTACH_KINDS = set("PT_DOC", "PT_SCRIPT", "AGREE_DOC");
     /** 1·2구간 단계(목표일 잠금 판정). PT 는 결재와 무관(규칙 292)이라 넣지 않는다. */
     static final Set<String> SECTION_STEPS = set("NOTICE_CHECK", "INST_ANALYSIS", "PROFIT", "FIN_COMMITTEE", "BIZ_COMMITTEE",
             "BOARD", "RATE_PRE", "PROPOSAL", "PRESENT_DOC", "SUBMIT_DOCS", "SUBMIT_APPR");

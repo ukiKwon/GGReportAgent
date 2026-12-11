@@ -240,6 +240,10 @@ public class PrepService {
         Map<String, Integer> targetOf = targetIndex(mapper.selectLinkedTargets());   // NEXT 125 S3b
         Set<String> pendingSubmit = submits.pendingByCase();   // 12-07 — 제출 칸 읽기 규칙(진행 = 결재 중일 때만), 질의 1회
         Set<String> reopenPendingSubmit = submits.reopenPendingByCase();   // 12-08 — 확정 취소 대기 표기, 질의 1회
+        Map<String, Map<String, String>> phaseMarks = new HashMap<>();   // 12-11 추진 단계 전용 칸 — 목록 1회
+        for (PrepBoardCheck k : mapper.selectPhaseMarks()) {
+            phaseMarks.computeIfAbsent(k.getBidCaseId(), x -> new HashMap<String, String>()).put(k.getColCd(), k.getMarkCd());
+        }
         OrgScope.Reach reach = assignments.reach(me);   // 조직 개편 U2 — 꺼짐이면 deptCds=null(거르지 않음)
         boolean filter = reach != null && reach.deptCds != null;
         Map<String, String> caseDepts = filter ? assignments.caseDepts() : null;
@@ -295,6 +299,11 @@ public class PrepService {
             String rc = PrepStage5.resultCd(mk.get("RESULT"));
             m.put("result_cd", rc);                                                  // WON|LOST|UNDECIDED|null
             m.put("result_recheck", PrepStage5.R_UNDECIDED.equals(rc));              // 옛 '완료' — 담당이 선정/탈락을 다시 고름
+            Map<String, String> pm = new HashMap<>(mk);
+            if (phaseMarks.containsKey(p.getBidCaseId())) { pm.putAll(phaseMarks.get(p.getBidCaseId())); }
+            String[] ph = PrepPhase.of(p.getStateCd(), pm, pendingSubmit.contains(p.getBidCaseId()));
+            m.put("phase_cd", ph[0]);                                                // 12-11 추진 단계 5값(중단 건은 null)
+            m.put("phase_sub_cd", ph[1]);                                            // PT_DONE|NOT_CONTRACTED|null
             m.put("target_no", targetOf.get(p.getBidCaseId()));                     // NEXT 125 S3b — 명시 연결된 살아 있는 목표 건 번호(null = 연결 없음·옛 건)
             if (watchMode) {   // 140 C2b — 관심 전용 칸(목표 목록 응답 모양은 그대로)
                 m.put("origin_cd", "WATCH");
@@ -369,9 +378,26 @@ public class PrepService {
         out.put("presentation_state", presState);   // "ok"|"unknown"(행사 표 읽기 실패) — 허가 열람은 null
         // 12-11 — 일시·장소 입력 칸을 그릴지(서버 판정: 담당 영업·그 팀 영업팀장·그 부서 영업부장). 파일 단추는 viewer.can_upload(활성 담당 기준)를 따로 본다.
         out.put("can_edit_presentation", !s.grant && !s.proposal && presentationEditable(me, p));
+        // 12-11 협약식 일시·장소 {date, start_time, place, base_rev, plan_base_rev}. 3구간 값이라 허가 열람·제안서 담당에게는 통째 null.
+        Map<String, Object> cer = null;
+        String cerState = null;
+        if (!s.grant && !s.proposal) {
+            cerState = "ok";
+            try {
+                cer = eventSched.ceremony(bidCaseId);
+            } catch (RuntimeException e) {
+                LOG.warn("ceremony read failed type={}", e.getClass().getSimpleName());   // 값·사번은 싣지 않는다
+                cerState = "unknown";
+            }
+        }
+        out.put("ceremony", cer);
+        out.put("ceremony_state", cerState);
+        out.put("can_edit_ceremony", !s.grant && !s.proposal && presentationEditable(me, p));
         // 12-11 발표 자료 개수(선택 자료 — 완료 조건 아님). 허가 열람은 2구간 값이라 null.
         out.put("pt_doc_count", s.grant ? null : Integer.valueOf(mapper.countValidAttachByTask(bidCaseId, "PT_DOC")));
         out.put("pt_script_count", s.grant ? null : Integer.valueOf(mapper.countValidAttachByTask(bidCaseId, "PT_SCRIPT")));
+        // 12-11 협약 자료(선택) 개수 — 3구간 값이라 허가 열람·제안서 담당은 null
+        out.put("agree_doc_count", s.grant || s.proposal ? null : Integer.valueOf(mapper.countValidAttachByTask(bidCaseId, "AGREE_DOC")));
         if (s.proposal) {   // 시나리오 ③ A1 — 제안서 담당: 2구간만. 1구간 키는 두고 값만 비운다(3구간 값은 상세에 없다). 읽기 전용, 사번 가림
             hideSection1(out);
             scrubEmpNos(out);

@@ -95,10 +95,15 @@ public class PrepAttachService {
      * 확장자는 pptx·pdf·docx 만(PrepAttachInspector.PT_EXTS). 올리기는 활성 담당 영업만(다른 종류와 같음). 끝난 건 409 CASE_CLOSED, 현황표 PT 대상 아님 409 STAGE_NON_TARGET.
      */
     static final String KIND_PT_DOC = "PT_DOC", KIND_PT_SCRIPT = "PT_SCRIPT";
+    /**
+     * 12-11 협약 '협약 자료(선택)' — 완료 조건 아님. 확장자는 기본(PrepAttachInspector.EXTS), 올리기는 활성 담당 영업만.
+     * 팀장 확인 잠금의 예외(PrepLeadLock.OPEN_ATTACH_KINDS)이고, 협약식 완료 뒤(끝난 건)에도 올릴 수 있게 CASE_CLOSED 로 막지 않는다.
+     */
+    static final String KIND_AGREE_DOC = "AGREE_DOC";
     private static final java.util.Set<String> UPLOAD_KINDS = java.util.Collections.unmodifiableSet(new java.util.HashSet<>(
             java.util.Arrays.asList(TASK_T3, TASK_T4, KIND_NOTICE, KIND_BOARD_ADD, KIND_BOARD_RES,
                     KIND_FIN_DOC, KIND_FIN_RES, KIND_BIZ_DOC, KIND_BIZ_RES, KIND_RATE_PRE, KIND_RATE_DOC,
-                    KIND_PROP_APPR, KIND_PT_DOC, KIND_PT_SCRIPT)));
+                    KIND_PROP_APPR, KIND_PT_DOC, KIND_PT_SCRIPT, KIND_AGREE_DOC)));
     private static final Pattern STORE_KEY = Pattern.compile("[0-9a-f]{32}");
 
     private final PrepMapper mapper;
@@ -186,7 +191,7 @@ public class PrepAttachService {
             throw stateChanged();
         }
         requireRoom(bidCaseId, data.length);
-        if (!PrepLeadLock.OPEN_ATTACH_KINDS.contains(task)) {   // 12-11 ⑬ⓑ — 발표 자료만 열림
+        if (!PrepLeadLock.OPEN_ATTACH_KINDS.contains(task)) {   // 12-11 ⑬ⓑ — 발표 자료·협약 자료만 열림
             leadLock.require(bidCaseId);
         }
         if (KIND_RATE_PRE.equals(task)) {   // 건 잠금 뒤 — 끝난 건(탈락·협약 완료)에 문서를 올려 금리 승인 상태가 바뀌지 않게(security P2). 다른 종류는 기존 동작 그대로
