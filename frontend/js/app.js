@@ -261,6 +261,7 @@
     const p = root.store.loadProfile();
     nameEl.value = p.name;
     showRole(teamEl, posEl, p.team);
+    noticeWho = noticeKey();   // 새로 고침으로 이어 온 계정 — 같은 사람의 첫 저장에는 안내를 지우지 않는다
 
     function save() {
       root.store.saveProfile({ name: nameEl.value.trim(), team: readRole(teamEl, posEl) });
@@ -281,9 +282,33 @@
   };
 
   let lastRecorded = null;   // 접근 이력 연속 기록 방지용 — 계정이 바뀌거나 로그아웃하면 비워 새 계정의 시작화면도 기록한다
+  // index.html에 늘 남아 있는 안내 줄(role=status·alert). 화면을 감춰도 글은 남아 다음 계정에 보이거나 읽힌다(시나리오 ⑪) —
+  // 계정이 바뀌면 여기 한 곳에서 비운다. index.html에 안내 줄을 더하면 이 목록에도 더한다(account-notices 시험이 대조한다).
+  const ACCOUNT_NOTICE_IDS = ['tab-notice', 'data-msg', 'wf-msg', 'ch-msg', 'dg-msg', 'dc-live', 'ap-msg', 'mi-msg', 'ad-flash',
+    'tm-gate', 'tm-flash', 'tm-perr', 'pp-gate', 'pb-live', 'pb-err', 'pp-flash', 'pp-perr', 'nt-status', 'nt-err', 'add-err', 'dc-sm-err'];
+  let noticeWho = null;
+  function noticeKey() {
+    const p = root.store.loadProfile() || {};
+    return ((root.store.loadSession() || {}).emp || '') + '|' + (p.name || '') + '|' + (p.team || '').trim();
+  }
+  // 같은 계정이면(내 정보 저장 등) 그대로 둔다. 각 화면 onProfileChange보다 먼저 불러야 새 계정의 안내를 지우지 않는다.
+  app.clearAccountNotices = function () {
+    const who = noticeKey();
+    if (who === noticeWho) return;
+    noticeWho = who;
+    clearTimeout(noticeTimer);
+    ACCOUNT_NOTICE_IDS.forEach(function (id) {
+      const n = document.getElementById(id);
+      if (!n) return;
+      n.textContent = '';
+      if (id === 'tab-notice') n.classList.remove('show');
+    });
+  };
+
   // 프로필이 바뀌면 그 값을 쓰는 화면들을 따라 갱신한다.
   app.onProfileChanged = function () {
     lastRecorded = null;
+    app.clearAccountNotices();
     if (root.headcard && root.headcard.onProfileChange) root.headcard.onProfileChange();   // 앞 사용자가 읽은 기관장 카드·사진·모달을 버린다
     if (root.dashboard && root.dashboard.closeDetail) root.dashboard.closeDetail(false);   // 앞 사용자가 연 지도 상세 팝업(기관장 카드 포함)을 닫는다
     if (root.kbboard && root.kbboard.onProfileChange) root.kbboard.onProfileChange();      // 앞 사용자의 준비 중 제안·단계 집계를 버린다
