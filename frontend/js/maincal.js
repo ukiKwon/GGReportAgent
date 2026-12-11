@@ -63,7 +63,7 @@
   mc.items = function (data) {
     const today = ymd(data && data.today) || logic.localDateStr(new Date());
     const out = [];
-    ((data && data.events) || []).forEach(function (e) {
+    eh.shownEvents(data && data.events).forEach(function (e) {
       const d = ymd(e && e.plan_date);
       if (!d || e.event_status === 'CANCELLED') return;
       out.push({ caseId: str(e.bid_case_id), name: str(e.institution_name), label: labelOf(str(e.event_cd)), date: d, due: false, done: d < today, time: str(e.start_time), place: str(e.place) });

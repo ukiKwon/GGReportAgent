@@ -20,7 +20,7 @@ function row(o) {
     case_status: 'ACTIVE', completed: false }, o);
 }
 const B1 = row({ bid_case_id: 'B1', institution_name: '다라시', assignee_names: ['김영희', '홍길동'], step_cd: 'SUBMIT_DOCS', steps_done: 14, steps_applicable: 19, pct: 74,
-  next_event: { event_cd: 'RATE_PRE', date: '2026-12-08' }, submit_deadline: { date: '2026-12-08', basis: 'notice', done: false } });
+  next_event: { event_cd: 'BIZ_COMMITTEE', date: '2026-12-08' },submit_deadline: { date: '2026-12-08', basis: 'notice', done: false } });
 const B2 = row({ bid_case_id: 'B2', institution_name: '마바구', step_cd: 'BIZ_COMMITTEE', steps_done: 8, steps_applicable: 19, pct: 42,
   next_event: { event_cd: 'BOARD', date: '2026-12-10' }, submit_deadline: { date: '2026-12-23', basis: 'expiry', done: false } });
 const B3 = row({ bid_case_id: 'B3', institution_name: '자차군', step_cd: 'INST_ANALYSIS', steps_done: 3, steps_applicable: 19, pct: 16 });
@@ -30,7 +30,7 @@ const B5 = row({ bid_case_id: 'B5', institution_name: '거너대학교', case_st
 const CASES = { today: TODAY, scope: { kind: 'DEPT', all: false, dept_names: ['지자체영업부'] }, truncated: false, rows: [B1, B2, B3, B4, B5] };
 
 function ev(o) {
-  return Object.assign({ bid_case_id: 'B1', institution_name: '다라시', assignee_names: ['김영희'], event_cd: 'RATE_PRE', plan_date: '2026-12-08', tbd: false,
+  return Object.assign({ bid_case_id: 'B1', institution_name: '다라시', assignee_names: ['김영희'], event_cd: 'BIZ_COMMITTEE', plan_date: '2026-12-08', tbd: false,
     start_time: null, place: null, attend_ceo: 'UNSET', attend_exec_head: 'UNSET', attend_dept_head: 'UNSET', my_attend: null, event_status: 'SCHEDULED', remind: null, case_status: 'ACTIVE' }, o);
 }
 const E1 = ev({});
@@ -134,6 +134,19 @@ test('행사표 거르기·묶기: 종류·지난 행사·내 참석, 같은 날
   assert.deepStrictEqual([r.list, r.mineHid], [[withMine[0]], 4]);
   assert.deepStrictEqual(eh.groupEvents([E2, E1, E4], 'asc').map(function (g) { return g.date; }), ['2026-12-08', '2026-12-10', '']);
   assert.deepStrictEqual(eh.groupEvents([E2, E1, E4], 'desc').map(function (g) { return g.date; }), ['2026-12-10', '2026-12-08', '']);
+});
+
+test('옛 행사 RATE_PRE(사용자 12-11): 서버가 줘도 단추·행사표·달력·요약·다음 일정에 안 나온다', function () {
+  const old = ev({ event_cd: 'RATE_PRE' });
+  const data = { today: TODAY, rows: [old, E2] };
+  assert.ok(eh.EVENT_CODES.indexOf('RATE_PRE') < 0 && !('RATE_PRE' in eh.EVENT_LABEL));
+  assert.deepStrictEqual(eh.filterEvents(data.rows, { kind: 'all', mine: false, pastEx: false }, TODAY).list, [E2]);
+  assert.deepStrictEqual(eh.calendarItems(null, data, TODAY).map(function (x) { return x.label; }), ['이사회']);
+  assert.strictEqual(eh.summaryModel('B1', null, data, TODAY).rows.length, 0);
+  const r = row({ next_event: { event_cd: 'RATE_PRE', date: '2026-12-08' } });
+  assert.strictEqual(eh.nextDate(r), '');
+  const h = eh.casesBodyHtml({ excl: true, dir: 'asc' }, { rows: [r], scope: { all: true } }, data, TODAY, 'ok') + eh.eventsBodyHtml({ kind: 'all', mine: null, pastEx: false, evDir: 'asc' }, data, TODAY);
+  assert.ok(h.indexOf('RATE_PRE') < 0 && h.indexOf('금리 승인') < 0);
 });
 
 test('요약 창 모델: 행사+제출 마감을 날짜순, 날짜 미정은 뒤, 미선정 건은 마감 없음, 기관 자료 없어도 행사만으로', function () {

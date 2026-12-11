@@ -697,9 +697,9 @@ public class EventScheduleApiTest {
                 break;   // 상수를 풀면 팀장이 먼저 바꾸고 낡은 개정 때문에 다음 사람은 409 — 한 명만 본다
             }
         }
-        // 나머지 5개 행사는 설계대로 팀장·부장도 가능 — 금리 승인으로 확인
-        MvcResult rate = putAs("RATE_PRE", HEAD, withDate(fullBody(0), today(11), 0, null), true);
-        assertEquals(text(rate), 200, rate.getResponse().getStatus());
+        // 나머지 4개 행사는 설계대로 팀장·부장도 가능 — 출연금심의위원회로 확인
+        MvcResult biz = putAs("BIZ_COMMITTEE", HEAD, withDate(fullBody(0), today(11), 0, null), true);
+        assertEquals(text(biz), 200, biz.getResponse().getStatus());
     }
 
     @Test
@@ -728,11 +728,27 @@ public class EventScheduleApiTest {
     }
 
     @Test
-    public void 금리_승인_날짜는_TG_태그로_감사된다() throws Exception {
-        MvcResult r = putAs("RATE_PRE", SALES, withDate(fullBody(0), today(9), 0, null), true);
-        assertEquals(text(r), 200, r.getResponse().getStatus());
-        assertEquals(today(9), json(r).path("event").path("plan_date").asText());
-        assertEquals(1, act("SCHED_SET", "TG_RATE_PRE", "OK"));
+    public void 숨긴_옛_행사_RATE_PRE는_저장_404이고_기록이_있어도_어디에도_안_나온다() throws Exception {
+        MvcResult save = putAs("RATE_PRE", SALES, withDate(fullBody(0), today(5), 0, null), true);
+        assertEquals(text(save), 404, save.getResponse().getStatus());
+        assertEquals(0, planRows("RATE_PRE"));
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_EVENT_SCHED WHERE BID_CASE_ID = ?", bid));
+
+        // 옛 기록(단계 목표일)이 남아 있는 건 — D-5, 시각·장소 없음
+        MvcResult plan = mockMvc.perform(put("/bidcases/" + bid + "/prep/plan-dates/RATE_PRE").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plan_date\":\"" + today(5) + "\",\"base_rev\":0}").header("X-Emp-No", SALES)).andReturn();
+        assertEquals("준비: 옛 목표일 저장 " + text(plan), 200, plan.getResponse().getStatus());
+        assertNull(rowOf(json(getAs("/event-schedules", SALES, "event_sched", "tab_open")), bid, "RATE_PRE"));
+        assertNull(rowOf(json(getAs("/exec-home/events", CEO, "exec_events", "events_open")), bid, "RATE_PRE"));
+        JsonNode row = rowOf(json(getAs("/exec-home/cases", CEO, "exec_home", "tab_open")), bid, null);
+        assertNotNull(row);
+        assertTrue(row.path("next_event").isNull());
+        MvcResult cal = getAs("/me/calendar?month=" + today(5).substring(0, 7), SALES, "hdr_calendar", "cal_open");
+        assertEquals(text(cal), 200, cal.getResponse().getStatus());
+        assertFalse(text(cal), text(cal).contains("RATE_PRE"));
+        remind.sweep(today(0));
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_EVENT_REMIND WHERE BID_CASE_ID = ?", bid));
+        assertEquals("DB 기록은 남는다", 1, planRows("RATE_PRE"));
     }
 
     // ── qa 보완(12-07): 닫힌 건·결과 있는 이사회·자료 사본 동기화·같은 날짜·can_edit_date·감사 범위 ──────────
@@ -863,7 +879,7 @@ public class EventScheduleApiTest {
     public void Q9_목록의_can_edit_date는_이사회만_담당으로_좁혀진다() throws Exception {
         planPt(today(10));
         assertEquals(200, putAs("BOARD", SALES, withDate(fullBody(0), today(10), 0, null), true).getResponse().getStatus());
-        assertEquals(200, putAs("RATE_PRE", SALES, withDate(fullBody(0), today(9), 0, null), true).getResponse().getStatus());
+        assertEquals(200, putAs("FIN_COMMITTEE", SALES, withDate(fullBody(0), today(9), 0, null), true).getResponse().getStatus());
         JsonNode sales = json(getAs("/event-schedules", SALES, "event_sched", "tab_open"));
         assertTrue(rowOf(sales, bid, "BOARD").path("can_edit_date").asBoolean());
         assertTrue(rowOf(sales, bid, "PT").path("can_edit_date").asBoolean());
@@ -873,7 +889,7 @@ public class EventScheduleApiTest {
         assertTrue(board.path("can_edit").asBoolean());
         assertEquals(!EventScheduleService.BOARD_DATE_ASSIGNEE_ONLY_RULE, board.path("can_edit_date").asBoolean());
         assertTrue(rowOf(lead, bid, "PT").path("can_edit_date").asBoolean());
-        assertTrue(rowOf(lead, bid, "RATE_PRE").path("can_edit_date").asBoolean());
+        assertTrue(rowOf(lead, bid, "FIN_COMMITTEE").path("can_edit_date").asBoolean());
         JsonNode ceo = rowOf(json(getAs("/event-schedules", CEO, "event_sched", "tab_open")), bid, "BOARD");
         assertNotNull(ceo);
         assertFalse(ceo.path("can_edit_date").asBoolean());

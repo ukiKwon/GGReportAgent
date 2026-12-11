@@ -347,7 +347,8 @@ public class ExecHomeService {
         }
         Set<String> out = new HashSet<String>();
         for (EventSched s : sched.values()) {
-            if (EventSchedules.ATTEND.equals(s.getAttendDeptCd()) && EventSchedules.splitCds(s.getAttendDeptCds()).contains(myDept)) {
+            if (EventSchedules.isEventStep(s.getEventCd())   // 숨긴 옛 행사(RATE_PRE) 기록은 범위를 넓히지 않는다
+                    && EventSchedules.ATTEND.equals(s.getAttendDeptCd()) &&EventSchedules.splitCds(s.getAttendDeptCds()).contains(myDept)) {
                 out.add(s.getBidCaseId());
             }
         }
@@ -498,7 +499,7 @@ public class ExecHomeService {
                 }
             }
             Map<String, PrepPlanDate> pl = planOf.containsKey(bid) ? planOf.get(bid) : Collections.<String, PrepPlanDate>emptyMap();
-            for (String step : new String[]{PrepSteps.RATE_PRE, EventSchedules.PT, EventSchedules.CEREMONY}) {   // 금리 승인 = 목표일(TARGET), PT·협약식 = EVENT
+            for (String step : new String[]{EventSchedules.PT, EventSchedules.CEREMONY}) {   // PT·협약식 = EVENT
                 PrepPlanDate d = pl.get(step);
                 String y = d == null ? null : EventSchedules.ymd(d.getPlanDate());
                 if (y != null) { s.dates.put(step, y); }

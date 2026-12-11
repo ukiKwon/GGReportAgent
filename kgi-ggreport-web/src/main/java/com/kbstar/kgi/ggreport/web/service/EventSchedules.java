@@ -24,9 +24,10 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * NEXT 147·151 — 행사(6종) 규칙의 순수 함수 자리(DB 없음).
- * 행사 = 가격결정위원회·금리 승인·출연금심의위원회·이사회·제안 발표(PT)·협약식(사용자 12-07, 금리 승인도 모이는 행사).
- * 예정일의 정본은 BID_PREP_PLAN(위원회·이사회·PT·협약식 EVENT, 금리 승인 TARGET) — 여기서는 읽은 값을 판정만 한다.
+ * NEXT 147·151 — 행사(5종) 규칙의 순수 함수 자리(DB 없음).
+ * 행사 = 금리승인(FIN_COMMITTEE)·출연금심의위원회·이사회·제안 발표(PT)·협약식.
+ * 옛 행사 RATE_PRE('금리 승인')는 12-09 에 단계에서 빠졌고 12-11 사용자 결정으로 일정에서도 숨긴다 — DB 기록(BID_EVENT_SCHED·BID_PREP_PLAN)은 남긴다.
+ * 예정일의 정본은 BID_PREP_PLAN(EVENT) — 여기서는 읽은 값을 판정만 한다.
  * ② — 시각·장소·참석(대표·본부장 네 값 UNSET/ATTEND/ABSENT/PENDING(대기),부장 = 상태 + 부서 목록)·메모 검증, 쓰기 권한(canEdit), 내 참석(myAttend), 미기입 쪽지 단계.
  * ④ — 예정 날짜 입력(validateDate, plan_base_rev 가 있을 때만). 날짜는 팀장 확인 잠금(148)의 예외(사용자 12-07).
  * ⚠️ 사번은 X-Emp-No 자기신고 — execViewer·canEdit 는 업무 규칙(실수 방지)이지 사칭 방지가 아니다.
@@ -36,10 +37,10 @@ final class EventSchedules {
     static final String PT = "PT", CEREMONY = "CEREMONY";
     /** 행사 코드(PrepSteps.ORDER 순서). */
     static final List<String> EVENTS = Collections.unmodifiableList(Arrays.asList(
-            PrepSteps.FIN_COMMITTEE, PrepSteps.RATE_PRE, PrepSteps.BIZ_COMMITTEE, PrepSteps.BOARD, PT, CEREMONY));
-    /** 판정·개최일을 stagesView 에서 읽는 행사(위원회 2·금리 승인·이사회). */
+            PrepSteps.FIN_COMMITTEE, PrepSteps.BIZ_COMMITTEE, PrepSteps.BOARD, PT, CEREMONY));
+    /** 판정·개최일을 stagesView 에서 읽는 행사(위원회 2·이사회). */
     static final List<String> STAGE_EVENTS = Collections.unmodifiableList(Arrays.asList(
-            PrepSteps.FIN_COMMITTEE, PrepSteps.RATE_PRE, PrepSteps.BIZ_COMMITTEE, PrepSteps.BOARD));
+            PrepSteps.FIN_COMMITTEE, PrepSteps.BIZ_COMMITTEE, PrepSteps.BOARD));
     /** 쪽지 본문용 이름(서버 값만 — security F4). frontend exechome.js 26행과 같은 이름. */
     static final Map<String, String> LABEL;
 
@@ -62,7 +63,6 @@ final class EventSchedules {
     static {
         Map<String, String> l = new LinkedHashMap<String, String>();
         l.put(PrepSteps.FIN_COMMITTEE, "금리승인");   // 12-09·12-11 사용자 — 표시명만. 코드 FIN_COMMITTEE·협의대상 PRICE_COMMITTEE 그대로
-        l.put(PrepSteps.RATE_PRE, "금리 승인");
         l.put(PrepSteps.BIZ_COMMITTEE, "출연금심의위원회");
         l.put(PrepSteps.BOARD, "이사회");
         l.put(PT, "제안 발표");
@@ -215,7 +215,7 @@ final class EventSchedules {
         return past ? ST_PAST : ST_SCHEDULED;
     }
 
-    /** 날짜 없는 행을 보일지 — 위원회·금리 승인·이사회는 '대상'으로 고른 단계이거나 미정 체크일 때만. PT·협약식은 날짜가 생기기 전에는 보이지 않는다(미정 행 쏟아짐 방지, 팀 결정). */
+    /** 날짜 없는 행을 보일지 — 위원회·이사회는'대상'으로 고른 단계이거나 미정 체크일 때만. PT·협약식은 날짜가 생기기 전에는 보이지 않는다(미정 행 쏟아짐 방지, 팀 결정). */
     static boolean undatedVisible(String step, String holdCd, boolean tbd) {
         if (PT.equals(step) || CEREMONY.equals(step)) { return false; }
         return tbd || PrepSteps.H_TARGET.equals(holdCd);

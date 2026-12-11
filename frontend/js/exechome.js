@@ -22,8 +22,12 @@
   eh.DENIED_MSG = '이 화면은 대표·본부장·영업부장만 볼 수 있습니다.';
   eh.TRUNC_MSG = '기관이 많아 일부만 보입니다. 보이지 않는 기관이 있을 수 있으니 개발부서에 알려 주세요.';
   eh.TRUNC_EVENTS_MSG = '행사가 많아 일부만 보입니다. 보이지 않는 행사가 있을 수 있으니 개발부서에 알려 주세요.';
-  eh.EVENT_CODES = ['FIN_COMMITTEE', 'RATE_PRE', 'BIZ_COMMITTEE', 'BOARD', 'PT', 'CEREMONY'];
-  eh.EVENT_LABEL = { FIN_COMMITTEE: '금리승인', RATE_PRE: '금리 승인', BIZ_COMMITTEE: '출연금심의위원회', BOARD: '이사회', PT: '제안발표(PT)', CEREMONY: '협약식' };
+  eh.EVENT_CODES = ['FIN_COMMITTEE', 'BIZ_COMMITTEE', 'BOARD', 'PT', 'CEREMONY'];
+  eh.EVENT_LABEL = { FIN_COMMITTEE: '금리승인', BIZ_COMMITTEE: '출연금심의위원회', BOARD: '이사회', PT: '제안발표(PT)', CEREMONY: '협약식' };
+  // 단계에서 뺀 옛 행사(사용자 12-11)는 서버가 옛 값으로 줘도 일정 화면 어디에도 보이지 않는다. STEP_LABEL(지금 단계 이름)은 일정이 아니라 그대로 둔다.
+  eh.HIDDEN_EVENTS = ['RATE_PRE'];
+  eh.isHidden = function (cd) { return eh.HIDDEN_EVENTS.indexOf(cd) >= 0; };
+  eh.shownEvents = function (rows) { return (rows || []).filter(function (e) { return !!e && !eh.isHidden(e.event_cd); }); };
   eh.STEP_LABEL = { START: '담당자 지정', NOTICE_CHECK: '입찰공고확인', INST_ANALYSIS: '기관 정보 분석', PROFIT: '수익성분석', FIN_COMMITTEE: '금리승인',
     RATE_PRE: '금리 승인', BIZ_COMMITTEE: '출연금심의위원회', BOARD: '이사회', PROPOSAL: '제안서', PRESENT_DOC: '발표자료', SUBMIT_DOCS: '제출서류',
     SUBMIT_APPR: '제안서 품의', PROPOSAL_SUBMIT: '제안서 제출', PT: '제안발표(PT)', RESULT: '결과발표', PRIORITY_NEGO: '우선협상', AGREE_LEGAL: '협약서',
@@ -62,7 +66,7 @@
 
   // ── 순수: 기관별 진행 ──────────────────────────────────────────────
   eh.isDone = function (r) { return !!(r && r.completed); };
-  eh.nextDate = function (r) { return r && r.next_event ? ymd(r.next_event.date) : ''; };
+  eh.nextDate = function (r) { return r && r.next_event && !eh.isHidden(r.next_event.event_cd) ? ymd(r.next_event.date) : ''; };
   // 0 = 다음 일정 있음, 1 = 일정 미정, 2 = 완료(정렬 방향과 무관하게 이 순서가 먼저 갈린다)
   eh.rankOf = function (r) { return eh.isDone(r) ? 2 : (eh.nextDate(r) ? 0 : 1); };
   eh.visibleCases = function (rows, excl) { return (rows || []).filter(function (r) { return !(excl && eh.isDone(r)); }); };
@@ -109,7 +113,7 @@
   // 달력 항목 = 행사(날짜 있고 취소 아님) + 제출 마감(미선정 건 제외). done = 지난 행사 / 제출을 마친 마감.
   eh.calendarItems = function (cases, events, today) {
     const out = [];
-    ((events && events.rows) || []).forEach(function (e) {
+    eh.shownEvents(events && events.rows).forEach(function (e) {
       const d = ymd(e.plan_date);
       if (!d || e.event_status === 'CANCELLED') return;
       out.push({ caseId: str(e.bid_case_id), name: str(e.institution_name), label: pick(eh.EVENT_LABEL, str(e.event_cd)) || str(e.event_cd), date: d, due: false, done: d < today });
@@ -153,7 +157,7 @@
   eh.filterEvents = function (rows, f, today) {
     const list = [];
     let pastHid = 0, mineHid = 0;
-    (rows || []).forEach(function (e) {
+    eh.shownEvents(rows).forEach(function (e) {
       if (f.kind && f.kind !== 'all' && e.event_cd !== f.kind) return;
       const d = ymd(e.plan_date);
       if (f.pastEx && d && d < today) { pastHid += 1; return; }
@@ -180,7 +184,7 @@
   // 요약 창 모델. cases·events 는 없을 수 있다(행사표에서 열었는데 기관별 진행을 아직 안 불러온 경우 → 행사만).
   eh.summaryModel = function (caseId, cases, events, today) {
     const row = ((cases && cases.rows) || []).filter(function (r) { return str(r.bid_case_id) === caseId; })[0] || null;
-    const evs = ((events && events.rows) || []).filter(function (e) { return str(e.bid_case_id) === caseId; });
+    const evs = eh.shownEvents(events && events.rows).filter(function (e) { return str(e.bid_case_id) === caseId; });
     const first = row || evs[0] || null;
     const rows = [];
     evs.forEach(function (e) {

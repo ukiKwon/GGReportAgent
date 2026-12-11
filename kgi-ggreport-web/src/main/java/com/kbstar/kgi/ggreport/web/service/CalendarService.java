@@ -7,7 +7,6 @@ import com.kbstar.kgi.ggreport.web.domain.OrgUnit;
 import com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck;
 import com.kbstar.kgi.ggreport.web.domain.PrepBoardRef;
 import com.kbstar.kgi.ggreport.web.domain.PrepPlanDate;
-import com.kbstar.kgi.ggreport.web.domain.PrepStage;
 import com.kbstar.kgi.ggreport.web.domain.ProposalReq;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.mapper.ExtCheckMapper;
@@ -16,7 +15,6 @@ import com.kbstar.kgi.ggreport.web.mapper.OrgUnitMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepBoardMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepPlanMapper;
-import com.kbstar.kgi.ggreport.web.mapper.PrepStageMapper;
 import com.kbstar.kgi.ggreport.web.mapper.ProposalReqMapper;
 import com.kbstar.kgi.ggreport.web.support.Teams;
 import com.kbstar.kgi.ggreport.web.support.Times;
@@ -42,7 +40,7 @@ import java.util.regex.Pattern;
 
 /**
  * NEXT 152 — 머리 띠 [주요 일정] 월 달력 읽기(모든 사용자, GET /me/calendar). <b>읽기만</b>: 쓰기·쪽지 훑기 없음.
- * 내용 = 행사 6종(EventSchedules.EVENTS) + 제출 마감. 목표(GOAL) 건만, 중단(CANCELLED) 제외, 진행 건은 목표 건마다 1줄(ExecHomeService.pick 과 같은 규칙).
+ * 내용 = 행사 5종(EventSchedules.EVENTS) + 제출 마감. 목표(GOAL) 건만, 중단(CANCELLED) 제외, 진행 건은 목표 건마다 1줄(ExecHomeService.pick 과 같은 규칙).
  * 누가 무엇을(사용자 12-07, docs/화면규칙/00_공통.md '머리 띠 [일정표] 단추'):
  *   대표·본부장·영업부장 = OrgScope.reach 그대로(/exec-home 과 같은 범위, 넓히지 않음) ·
  *   영업팀장 = 팀 작업 · 영업팀 = 내 작업(기본)/팀 작업(scope=team) — PrepBoardService.inScope 그대로 ·
@@ -93,7 +91,6 @@ public class CalendarService {
     private final PrepMapper preps;
     private final PrepBoardMapper board;
     private final PrepPlanMapper plans;
-    private final PrepStageMapper stages;
     private final ExtCheckMapper extChecks;
     private final OrgUnitMapper units;
     private final PrepMeetingDates meetings;
@@ -104,14 +101,13 @@ public class CalendarService {
     private final ProposalReqMapper reqs;
     private final PermissionService permissions;
 
-    public CalendarService(PrepMapper preps, PrepBoardMapper board, PrepPlanMapper plans, PrepStageMapper stages,
+    public CalendarService(PrepMapper preps, PrepBoardMapper board, PrepPlanMapper plans,
                            ExtCheckMapper extChecks, OrgUnitMapper units, PrepMeetingDates meetings, EventSchedReader reader,
                            BidAssignmentService assignments, ProposalAccess access, ItAssignMapper items,
                            ProposalReqMapper reqs, PermissionService permissions) {
         this.preps = preps;
         this.board = board;
         this.plans = plans;
-        this.stages = stages;
         this.extChecks = extChecks;
         this.units = units;
         this.meetings = meetings;
@@ -204,12 +200,6 @@ public class CalendarService {
                 if (m == null) { m = new HashMap<String, PrepPlanDate>(); plan.put(d.getBidCaseId(), m); }
                 m.put(d.getStepCd(), d);
             }
-            Set<String> rateOff = new HashSet<String>();
-            for (PrepStage s : stages.selectCurrentAll()) {
-                if (PrepSteps.RATE_PRE.equals(s.getStepCd()) && ids.contains(s.getBidCaseId()) && PrepStageService.isExplicitNonTarget(s)) {
-                    rateOff.add(s.getBidCaseId());
-                }
-            }
             Map<String, EventSched> sched = reader.currentAll();
             Map<String, String> notice = finance ? Collections.<String, String>emptyMap() : noticeDeadlines();
             for (BidPrep p : selected) {
@@ -221,7 +211,7 @@ public class CalendarService {
                 for (String ev : EventSchedules.EVENTS) {
                     if (finance && !FINANCE_EVENTS.contains(ev)) { continue; }
                     if (secs != null && !secs.contains(ProposalAccess.secOf(ev))) { continue; }
-                    String date = dateOf(ev, bid, mt, plan, rateOff, mk);
+                    String date = dateOf(ev, bid, mt, plan, mk);
                     if (date == null || date.compareTo(mr[1]) < 0 || date.compareTo(mr[2]) > 0) { continue; }
                     String st = EventSchedules.eventStatus(date, false, today, caseStatus);
                     if (EventSchedules.ST_CANCELLED.equals(st)) { continue; }
@@ -360,15 +350,14 @@ public class CalendarService {
 
     // ── 내부 ───────────────────────────────────────────────────────
 
-    /** 행사 날짜 — 위원회 2·이사회 = PrepMeetingDates.resolve(미정·대상 아님은 없음), 금리 승인 = plan(명시 대상 아님이면 없음), PT·협약식 = plan(대시보드 칸 NA 면 없음). */
+    /** 행사 날짜 — 위원회 2·이사회 = PrepMeetingDates.resolve(미정·대상 아님은 없음), PT·협약식 = plan(대시보드 칸 NA 면 없음). */
     private static String dateOf(String ev, String bid, Map<String, Map<String, PrepMeetingDates.Meeting>> mt,
-                                 Map<String, Map<String, PrepPlanDate>> plan, Set<String> rateOff, Map<String, String> mk) {
+                                 Map<String, Map<String, PrepPlanDate>> plan, Map<String, String> mk) {
         if (PrepSteps.MEETING_STEPS.contains(ev)) {
             Map<String, PrepMeetingDates.Meeting> m = mt.get(bid);
             PrepMeetingDates.Meeting x = m == null ? null : m.get(ev);
             return x == null || x.tbd || x.nonTarget ? null : day(x.date);
         }
-        if (PrepSteps.RATE_PRE.equals(ev) && rateOff.contains(bid)) { return null; }
         if (EventSchedules.nonTargetMark(ev, mk.get(ev))) { return null; }
         Map<String, PrepPlanDate> pl = plan.get(bid);
         PrepPlanDate d = pl == null ? null : pl.get(ev);

@@ -575,7 +575,8 @@ test('menuHtml: 4가지 값(키 1~4)·현재 값 aria-checked·마지막 체크 
 
 test('legendHtml: 완료·진행·대상 아님·시작 전 + 자동·날짜 안내(글자 아이콘 없음)', function () {
   const l = pb.legendHtml();
-  ['완료', '진행', '비대상', '시작 전', '진행 — 날짜가 있으면 \'12-15 ', '없으면 \'예정 ', '임박 — 날짜 3일 안', '지남 — 날짜가 지났는데 완료 전', '금리 승인은 임박·지남 색이 없습니다'].forEach(function (s) { assert.ok(l.indexOf(s) > 0, s); });
+  ['완료', '진행', '비대상', '시작 전', '진행 — 날짜가 있으면 \'12-15 ', '없으면 \'예정 ', '임박 — 날짜 3일 안', '지남 — 날짜가 지났는데 완료 전'].forEach(function (s) { assert.ok(l.indexOf(s) > 0, s); });
+  assert.ok(l.indexOf('금리 승인') < 0, '표에 없는 RATE_PRE 열 안내는 없다(사용자 12-11)');
   assert.ok(l.indexOf('△') < 0 && l.indexOf('자동') < 0);
   assert.ok(l.indexOf('<i class="sw s-d"></i>') > 0 && l.indexOf('<i class="sw s-p"></i>') > 0 && l.indexOf('<i class="sw"></i>시작 전') > 0);
   assert.strictEqual((l.match(/<svg /g) || []).length, 7);

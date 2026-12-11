@@ -208,7 +208,7 @@
   }
   // v = {kind, pastEx, mine, dir, viewer(대표·본부장·영업부장), fromIn, toIn, rangeErr}. data = GET /event-schedules 응답.
   es.bodyHtml = function (v, data, today) {
-    const rows = (data && data.rows) || [];
+    const rows = eh.shownEvents(data && data.rows);
     const viewer = !!v.viewer;
     const r = es.filterRows({ kind: v.kind, pastEx: v.pastEx, mine: viewer && v.mine }, rows, today);
     const from = v.fromIn != null ? v.fromIn : ymd(data && data.from), to = v.toIn != null ? v.toIn : ymd(data && data.to);

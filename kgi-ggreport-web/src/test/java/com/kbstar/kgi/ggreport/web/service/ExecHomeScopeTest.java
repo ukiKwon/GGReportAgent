@@ -106,7 +106,7 @@ public class ExecHomeScopeTest {
         assertTrue(EventSchedules.undatedVisible("FIN_COMMITTEE", "TARGET", false));
         assertTrue(EventSchedules.undatedVisible("BOARD", "UNKNOWN", true));
         assertFalse(EventSchedules.undatedVisible("BIZ_COMMITTEE", "UNKNOWN", false));
-        assertTrue(EventSchedules.undatedVisible("RATE_PRE", "TARGET", false));
+        assertTrue(EventSchedules.undatedVisible("BIZ_COMMITTEE", "TARGET", false));
     }
 
     @Test
@@ -116,8 +116,8 @@ public class ExecHomeScopeTest {
         d.put("PT", "2026-12-09");
         d.put("FIN_COMMITTEE", "2026-12-01");
         assertArrayEquals(new String[]{"PT", "2026-12-09"}, EventSchedules.nextEvent(d, TODAY));
-        d.put("RATE_PRE", TODAY);
-        assertArrayEquals(new String[]{"RATE_PRE", TODAY}, EventSchedules.nextEvent(d, TODAY));
+        d.put("RATE_PRE", TODAY);   // 숨긴 옛 행사 — 날짜가 있어도 다음 일정이 아니다(12-11 사용자)
+        assertArrayEquals(new String[]{"PT", "2026-12-09"}, EventSchedules.nextEvent(d, TODAY));
         Map<String, String> past = new HashMap<String, String>();
         past.put("PT", "2026-12-01");
         assertNull(EventSchedules.nextEvent(past, TODAY));
@@ -125,9 +125,13 @@ public class ExecHomeScopeTest {
 
     @Test
     public void 행사_코드와_날짜_자르기() {
-        for (String s : new String[]{"FIN_COMMITTEE", "RATE_PRE", "BIZ_COMMITTEE", "BOARD", "PT", "CEREMONY"}) {
+        for (String s : new String[]{"FIN_COMMITTEE", "BIZ_COMMITTEE", "BOARD", "PT", "CEREMONY"}) {
             assertTrue(s, EventSchedules.isEventStep(s));
         }
+        assertFalse(EventSchedules.isEventStep("RATE_PRE"));
+        assertNull(EventSchedules.eventOf("RATE_PRE"));
+        assertFalse(EventSchedules.STAGE_EVENTS.contains("RATE_PRE"));
+        assertFalse(EventSchedules.LABEL.containsKey("RATE_PRE"));
         assertFalse(EventSchedules.isEventStep("RESULT"));
         assertFalse(EventSchedules.isEventStep("CK_PT"));
         assertFalse(EventSchedules.isEventStep(null));

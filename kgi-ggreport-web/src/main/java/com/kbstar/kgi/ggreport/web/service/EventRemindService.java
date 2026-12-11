@@ -6,14 +6,12 @@ import com.kbstar.kgi.ggreport.web.domain.EventSched;
 import com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck;
 import com.kbstar.kgi.ggreport.web.domain.PrepBoardRef;
 import com.kbstar.kgi.ggreport.web.domain.PrepPlanDate;
-import com.kbstar.kgi.ggreport.web.domain.PrepStage;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.mapper.EventScheduleMapper;
 import com.kbstar.kgi.ggreport.web.mapper.NotificationMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepBoardMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepPlanMapper;
-import com.kbstar.kgi.ggreport.web.mapper.PrepStageMapper;
 import com.kbstar.kgi.ggreport.web.mapper.SysUserMapper;
 import com.kbstar.kgi.ggreport.web.support.Times;
 import org.slf4j.Logger;
@@ -31,7 +29,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -60,7 +57,6 @@ public class EventRemindService {
 
     private final PrepMapper preps;
     private final PrepPlanMapper plans;
-    private final PrepStageMapper stages;
     private final PrepMeetingDates meetings;
     private final PrepBoardMapper board;
     private final EventScheduleMapper mapper;
@@ -74,12 +70,11 @@ public class EventRemindService {
     @Value("${ggreport.event-sched.sweep-gap-seconds:600}")
     private long gapSeconds;
 
-    public EventRemindService(PrepMapper preps, PrepPlanMapper plans, PrepStageMapper stages, PrepMeetingDates meetings,
+    public EventRemindService(PrepMapper preps, PrepPlanMapper plans, PrepMeetingDates meetings,
                               PrepBoardMapper board, EventScheduleMapper mapper, SysUserMapper users,
                               NotificationMapper notifications, NotificationCommandService notes) {
         this.preps = preps;
         this.plans = plans;
-        this.stages = stages;
         this.meetings = meetings;
         this.board = board;
         this.mapper = mapper;
@@ -131,12 +126,6 @@ public class EventRemindService {
             if (m == null) { m = new HashMap<String, PrepPlanDate>(); plan.put(d.getBidCaseId(), m); }
             m.put(d.getStepCd(), d);
         }
-        Set<String> rateOff = new HashSet<String>();
-        for (PrepStage s : stages.selectCurrentAll()) {
-            if (PrepSteps.RATE_PRE.equals(s.getStepCd()) && ids.contains(s.getBidCaseId()) && PrepStageService.isExplicitNonTarget(s)) {
-                rateOff.add(s.getBidCaseId());
-            }
-        }
         Map<String, EventSched> sched = new HashMap<String, EventSched>();
         for (EventSched s : mapper.selectCurrentAll()) { sched.put(EventSchedReader.key(s.getBidCaseId(), s.getEventCd()), s); }
         Map<String, List<String>> asg = new HashMap<String, List<String>>();
@@ -152,7 +141,7 @@ public class EventRemindService {
             Map<String, String> mk = marks.containsKey(bid) ? marks.get(bid) : Collections.<String, String>emptyMap();
             for (String ev : EventSchedules.EVENTS) {
                 if (EventSchedules.CEREMONY.equals(ev) && PrepBoardService.NA.equals(mk.get(EventSchedules.CEREMONY))) { continue; }
-                String date = dateOf(ev, bid, mt, plan, rateOff);
+                String date = dateOf(ev, bid, mt, plan);
                 if (date == null) { continue; }
                 long days;
                 try {
@@ -177,13 +166,12 @@ public class EventRemindService {
     }
 
     private static String dateOf(String ev, String bid, Map<String, Map<String, PrepMeetingDates.Meeting>> mt,
-                                 Map<String, Map<String, PrepPlanDate>> plan, Set<String> rateOff) {
+                                 Map<String, Map<String, PrepPlanDate>> plan) {
         if (PrepSteps.MEETING_STEPS.contains(ev)) {
             Map<String, PrepMeetingDates.Meeting> m = mt.get(bid);
             PrepMeetingDates.Meeting x = m == null ? null : m.get(ev);
             return x == null || x.tbd || x.nonTarget ? null : EventSchedules.ymd(x.date);
         }
-        if (PrepSteps.RATE_PRE.equals(ev) && rateOff.contains(bid)) { return null; }
         Map<String, PrepPlanDate> pl = plan.get(bid);
         PrepPlanDate d = pl == null ? null : pl.get(ev);
         return d == null ? null : EventSchedules.ymd(d.getPlanDate());
