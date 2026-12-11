@@ -180,6 +180,9 @@ public class PrepStageService {
         if (in.getSnapNo().intValue() != cm.getCurSnap()) {
             throw coded(409, "STALE_MATERIAL", "자료가 그 사이 바뀌었습니다. 새로 고친 뒤 다시 확인하세요.");
         }
+        if (cm.getCurSnap() < 1) {   // 12-11 (10)-5 — 저장본이 없으면(버전 0) 확인할 숫자가 없다
+            throw coded(409, "MATERIAL_NOT_SAVED", "저장한 이사회 자료가 없어 확인할 수 없습니다. 이사회 자료 작성 화면에서 먼저 저장하세요.");
+        }
         String taskCd = "ST_" + step;
         if (cur != null && cur.getMatId() != null && cur.getMatId().equals(in.getMaterialId())
                 && cur.getMatSnapNo() != null && cur.getMatSnapNo().equals(in.getSnapNo())) {   // 같은 값 — 저장하지 않는다
@@ -694,7 +697,9 @@ public class PrepStageService {
         }
         if (PrepSteps.BOARD.equals(step)) {
             BoardMaterial m = meetings.currentMaterial(bid, false);   // 현재 자료(최신 연도·최신 id) 상태가 먼저
-            if (m != null) {
+            boolean unsaved = m != null && m.getCurSnap() < 1
+                    && (BoardMaterialService.PREP.equals(m.getStatusCd()) || BoardMaterialService.DRAFT.equals(m.getStatusCd()));   // 12-11 (10)-5 — 저장본 없는 빈 자료는 막지 않는다
+            if (m != null && !unsaved) {
                 String st = m.getStatusCd();
                 if (BoardMaterialService.PREP.equals(st) || BoardMaterialService.DRAFT.equals(st)) {
                     return new String[]{"BOARD_DOC_DRAFT", "작성 중인 이사회 자료가 있습니다. 자료를 정리한 뒤 바꾸세요."};

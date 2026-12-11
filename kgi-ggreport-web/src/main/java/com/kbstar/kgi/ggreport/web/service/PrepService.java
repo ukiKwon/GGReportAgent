@@ -15,6 +15,9 @@ import com.kbstar.kgi.ggreport.web.domain.BidTarget;
 import com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.config.BidTargetSettings;
+import com.kbstar.kgi.ggreport.web.docout.InstSummaryTpl;
+import com.kbstar.kgi.ggreport.web.domain.PrepForm;
+import com.kbstar.kgi.ggreport.web.mapper.PrepFormMapper;
 import com.kbstar.kgi.ggreport.web.dto.PrepIn;
 import com.kbstar.kgi.ggreport.web.dto.TaskFileEntry;
 import com.kbstar.kgi.ggreport.web.mapper.ApprovalRequestMapper;
@@ -168,6 +171,7 @@ public class PrepService {
     private final TaskFileService taskFiles;          // NEXT 148 2차 — 제안서 확정본(디자이너 최종본) 파일 목록(읽기만)
     private final EventSchedReader eventSched;        // a4 — 4단계 '제안발표(PT)' 일시·장소(읽기만, 권한 판정 없음 — detail 이 열람 확인 뒤 부른다)
     private final PrepSubmitService submits;          // 12-07 — 제안서 [제출] 팀장 확인: 상세 proposal_submit·목록 제출 칸 읽기 규칙·중단 가드
+    private final PrepFormMapper forms;               // 12-11 (10)-6 — T1 완료 체크는 기관 정보 요약 확정 판이 있어야(읽기만)
 
     public PrepService(PrepMapper mapper, BidAssignmentService assignments, BidAssignmentMapper assignMapper,
                        SysUserMapper users, ApprovalRequestMapper requests, BidCaseMapper bidCases,
@@ -176,7 +180,8 @@ public class PrepService {
                        BidTargetSettings targetSettings, TargetLinkService links, BidTargetService targetSvc,
                        OrgScope org, WatchGate watch, PrepStageMapper stages, PrepWatchSwitch watchSwitch, PrepStageService stageSvc,
                        ProposalAccess proposalAccess, TaskFileService taskFiles, EventSchedReader eventSched,
-                       PrepSubmitService submits) {
+                       PrepSubmitService submits, PrepFormMapper forms) {
+        this.forms = forms;
         this.submits = submits;
         this.eventSched = eventSched;
         this.taskFiles = taskFiles;
@@ -776,6 +781,7 @@ public class PrepService {
     /**
      * 140 C3'-1(사용자 12-04 밤·12-06) — [제안 사전준비] 확인: 내 ♥ 가 없으면 켜고(결재 없음) 관심 출처 제안 준비 건을 만든다. 한 트랜잭션(중간 실패 시 ♥ 도 남지 않음).
      * 멱등: 내 ♥ 에 이어진 진행 중 관심 건(내가 만든 관심 출처)이 있으면 그 건을 돌려준다(existing=true, 쓰기 없음) — 올해 목표가 된 뒤에도(security S5a·R4).
+     * 12-11 ① — 새 건과 '확정됨'에 멈춘 내 관심 건은 같은 트랜잭션에서 start() 까지 한다(started=true, 담당 = 나). 위 '쓰기 없음'은 이미 시작한 건에만 해당한다.
      * 순서: 역할 403 → 입력 400(형식 밖 기관 id 포함) → 스위치 409 WATCH_PREP_OFF → 기관 잠금 404(첫 DB 문장) → 기존 건 200
      * → 올해 금고 목표 확정 409 ALREADY_GOAL → ♥ 켬(409 CHANGE_PENDING·LIMIT) → 새 건(409 LIMIT).
      * 목표 결재 대기는 막지 않고 goal_request_pending·goal_request_mine 으로만 알린다(요청자 사번 없음). ⚠️ X-Emp-No 자기신고 위의 업무 규칙.
@@ -794,7 +800,13 @@ public class PrepService {
         BidTarget w = links.myLiveWatch(inst, me.getEmpNo());
         BidPrep old = w == null ? null : myLiveWatchCase(me, w);   // R4·S8: 내가 만든 관심 출처 활성 건만(confirmFromWatch 와 같은 판정)
         if (old != null) {
-            return beginOut(old.getBidCaseId(), old.getStateCd(), old.getOriginCd(), true, false, links.goalRequest(inst, me.getEmpNo()), false);
+            boolean started = false;
+            if (CONFIRMED.equals(old.getStateCd())) {   // 12-11 ① — 이전에 만들어 '확정됨'에 멈춘 내 관심 건은 같은 확인으로 이어서 시작한다
+                start(me, actor, old.getBidCaseId(), null, ui);
+                started = true;
+            }
+            return beginOut(old.getBidCaseId(), started ? IN_PROGRESS : old.getStateCd(), old.getOriginCd(), true, false,
+                    links.goalRequest(inst, me.getEmpNo()), false, started);
         }
         int year = LocalDate.parse(Times.todayKst()).getYear();
         if (mapper.countGoalForYear(inst, year, BidSubjects.MAIN_BANK) > 0) {
@@ -811,10 +823,12 @@ public class PrepService {
             created = true;
         }
         String bid = createWatchCase(me, actor, inst, title, w, ui);
-        return beginOut(bid, CONFIRMED, "WATCH", false, created, links.goalRequest(inst, me.getEmpNo()), relinked);
+        // 사용자 12-11 (10)-1 — 관심 건은 확인 한 번으로 ♥ 주인 혼자 담당·진행 중. 담당·이력·작업·쪽지·OPEN_START 감사는 start() 그대로(같은 트랜잭션 — 하나라도 실패하면 ♥·건까지 되돌아간다)
+        start(me, actor, bid, null, ui);
+        return beginOut(bid, IN_PROGRESS, "WATCH", false, created, links.goalRequest(inst, me.getEmpNo()), relinked, true);
     }
 
-    private static Map<String, Object> beginOut(String bid, String state, String origin, boolean existing, boolean watchCreated, boolean[] gr, boolean relinked) {
+    private static Map<String, Object> beginOut(String bid, String state, String origin, boolean existing, boolean watchCreated, boolean[] gr, boolean relinked, boolean started) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("bid_case_id", bid);
         m.put("state_cd", state);
@@ -822,6 +836,7 @@ public class PrepService {
         m.put("existing", existing);
         m.put("watch_created", watchCreated);
         m.put("relinked", relinked);            // 140 C3'-2 — 새 건이 ♥ 의 옛 연결(다른 건)을 옮겨 받았다
+        m.put("started", started);              // 12-11 ① — 이 요청으로 사전준비가 시작됐다(담당 = 나)
         m.put("goal_request_pending", gr[0]);   // 이 기관에 결재 중인 목표 기관 설정이 있다
         m.put("goal_request_mine", gr[1]);      // 그 결재를 내가 올렸다(요청자 사번은 싣지 않는다)
         return m;
@@ -1604,6 +1619,12 @@ public class PrepService {
             }
             if (!"TODO".equals(state) || t.getPrecondKey() != null) {   // 체크 전제 판정기는 아직 서버에 없다 — 모르는 전제는 막는다(fail-closed)
                 throw coded(409, "TASK_NOT_AVAILABLE", "지금은 체크할 수 없는 과제입니다(잠김·준비중·해당 없음·전제 미충족).");
+            }
+            if (InstSummaryTpl.TASK_CD.equals(t.getTaskCd())) {   // 12-11 (10)-6 — 요약은 확정해야 완료. 이미 완료인 옛 자료·[완료 취소]는 건드리지 않는다
+                PrepForm f = forms.selectForm(bidCaseId, InstSummaryTpl.FORM_CD);
+                if (f == null || f.getConfirmedVer() == null) {
+                    throw coded(409, "SUMMARY_NOT_CONFIRMED", "요약을 확정해야 완료로 표시할 수 있습니다.");
+                }
             }
         } else if (t.getDoneYn() != 1) {
             throw stateChanged();

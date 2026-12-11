@@ -888,9 +888,9 @@
 - 자세히: handoff/agents/history/2026-12-11_사용자_화면요건_원문.md, handoff/agents/planner/2026-12-11_1101_a034f579.md · 2026-12-11_1125_a1ecdc14.md
 
 ### 167. 시나리오 시험 답 (10) 반영 (사용자 12-11) [담당: frontend-dev / backend-dev → -write → qa]
-- 현재: ② 디자이너 작업 생성(a751902e)·③ 상세 진입 반영, ④ 닫음, ⑫ 안 고침. 남음 ① 관심 건 주인 자동 담당 / ② 요청 알림 / ⑥⑦⑨⑩ / ⑧ / ⑪ / ⑬ / ⑱ / ⑤⑮. 질문 3(②알림·⑤·⑬)은 12-11 답 받음.
-- 다음 한 걸음: ⑱⑪ → ⑥⑦⑨⑩ → ① → ②⑬ → ⑧. 남은 security '하': hideSection1에 emp_verified·assignee_change_mode, 허용 목록 전환, 담당자의 이관 패키지에 1구간 자료가 실리는지.
-- 자세히: handoff/agents/planner/ 12-11 (10) 보고, handoff/agents/security/ 12-11 최근, 원문 history '(10)'.
+- 현재: ①②③⑤⑥⑦⑨⑩⑪⑱ 반영, ④ 닫음, ⑫ 안 고침. 남음 ⑬(+전산 [승인 취소], 설계 완료·사용자 답 받음) / ⑧ / ⑮.
+- 다음 한 걸음: ⑬ 적용 → ⑧ → ⑮ data-auditor. 후속: 요약 확정 취소 뒤 T1 완료 남음·T1 로딩/안내 문구(security·qa·design 12-11 15:0x), begin 실패 시험, 디자이너 쪽지 부장 승인 문구, hideSection1 허용 목록.
+- 자세히: handoff/agents/backend-dev/2026-12-11_1430_ab3a462c.md·1443(⑬·승인 취소), security/qa-verifier/design-reviewer 2026-12-11_150x, 원문 history '(10)'.
 
 ### 168. 제안서 작성관리 카테고리 — 기능 정리 (사용자 12-11 (10)-16~17) [담당: planner]
 - 현재: 사용자 "따로 카테고리를 잡아 할 일로 빼 두자". ⑯ 제안팀 목록 상태·D+45·빈 자리, ⑰ 작업함 상태 설명 불일치·카드/목록 건수·준비중 메뉴.

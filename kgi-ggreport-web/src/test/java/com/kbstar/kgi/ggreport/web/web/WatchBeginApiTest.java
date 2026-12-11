@@ -161,6 +161,47 @@ public class WatchBeginApiTest {
         String detail = jdbc.queryForList("SELECT DETAIL FROM ACCESS_LOG WHERE DETAIL LIKE 'prep case=" + bid + "%'", String.class).toString();
         assertTrue(detail, detail.contains("code=WATCH_BEGIN") && detail.contains("watch_created=1"));
         assertFalse("기관 id 가 접근 기록에 없다", detail.contains(WATCH_INST));
+        // 12-11 ① — 확인 한 번으로 주인 혼자 담당·진행 중
+        assertEquals("IN_PROGRESS", out.path("state_cd").asText());
+        assertTrue(out.path("started").asBoolean());
+        assertTrue(detail, detail.contains("started=1"));
+        assertEquals("IN_PROGRESS", jdbc.queryForObject("SELECT STATE_CD FROM BID_PREP WHERE BID_CASE_ID=?", String.class, bid));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_ASSIGNMENT WHERE BID_CASE_ID=? AND ACTIVE_YN=1", bid));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_ASSIGNMENT WHERE BID_CASE_ID=? AND EMP_NO=? AND ACTIVE_YN=1", bid, OWNER));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_LOG WHERE BID_CASE_ID=? AND EVENT_CD='OPEN_START'", bid));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='OPEN_START' AND OUTCOME='OK'", bid));
+        assertEquals("주인 혼자라 시작 쪽지가 없다", 0, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE CONTENT LIKE '[관심 기관 제안 준비 시작]%'"));
+    }
+
+    @Test
+    public void B12_확정됨에_멈춘_내_관심_건은_begin이_이어서_시작하고_다시_하면_쓰기가_없다() throws Exception {
+        assertEquals(201, heart(OWNER, WATCH_INST).getResponse().getStatus());
+        MvcResult c = confirmWatch(OWNER, WATCH_INST);
+        assertEquals(raw(c), 201, c.getResponse().getStatus());
+        String bid = json(c).path("bid_case_id").asText();
+        MvcResult r = begin(OWNER, WATCH_INST);
+        assertEquals(raw(r), 200, r.getResponse().getStatus());
+        assertTrue(json(r).path("existing").asBoolean());
+        assertTrue(json(r).path("started").asBoolean());
+        assertEquals("IN_PROGRESS", json(r).path("state_cd").asText());
+        assertEquals(bid, json(r).path("bid_case_id").asText());
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_ASSIGNMENT WHERE BID_CASE_ID=? AND EMP_NO=? AND ACTIVE_YN=1", bid, OWNER));
+        int acts = count("SELECT COUNT(*) FROM BID_PREP_ACT");
+        MvcResult again = begin(OWNER, WATCH_INST);
+        assertEquals(raw(again), 200, again.getResponse().getStatus());
+        assertFalse(json(again).path("started").asBoolean());
+        assertEquals(acts, count("SELECT COUNT(*) FROM BID_PREP_ACT"));
+    }
+
+    @Test
+    public void B13_begin_직후_사전준비_시작을_다시_부르면_409_STATE_CHANGED() throws Exception {
+        MvcResult r = begin(OWNER, WATCH_INST);
+        assertEquals(raw(r), 201, r.getResponse().getStatus());
+        String bid = json(r).path("bid_case_id").asText();
+        MvcResult s = mockMvc.perform(as(post("/bidcases/" + bid + "/prep/start").contentType(MediaType.APPLICATION_JSON).content("{}")
+                .header("X-Screen-Id", "prep_detail").header("X-Button-Id", "open_start"), OWNER)).andReturn();
+        assertEquals(raw(s), 409, s.getResponse().getStatus());
+        assertEquals("STATE_CHANGED", json(s).path("detail").path("code").asText());
     }
 
     @Test
@@ -343,9 +384,9 @@ public class WatchBeginApiTest {
     // Q4b(BidCaseCommandService.create 가 RuntimeException)·Q5(CannotAcquireLockException)는 @SpyBean 이 AppTest 의 단일 컨텍스트 규칙을 깨므로 여기 두지 않았다.
     // Q5 는 WatchBeginRetryTest(컨텍스트 없는 컨트롤러 시험), Q4b 는 건너뜀 — 보고서 참조.
 
-    private MvcResult unconfirm(String emp, String bid) throws Exception {
-        return mockMvc.perform(as(post("/bidcases/" + bid + "/prep/unconfirm").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"reason\":\"가상 취소\"}"), emp)).andReturn();
+    private MvcResult abort(String emp, String bid) throws Exception {
+        return mockMvc.perform(as(post("/bidcases/" + bid + "/prep/cancel").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"가상 중단\"}"), emp)).andReturn();
     }
 
     private List<String> accessDetails(String like) {
@@ -385,11 +426,11 @@ public class WatchBeginApiTest {
     }
 
     @Test
-    public void Q3a_begin_뒤_확정_취소하고_다시_begin하면_201_새_건이고_하트가_새_건에_이어진다() throws Exception {
+    public void Q3a_begin_뒤_중단하고_다시_begin하면_201_새_건이고_하트가_새_건에_이어진다() throws Exception {
         MvcResult first = begin(OWNER, WATCH_INST);
         assertEquals(raw(first), 201, first.getResponse().getStatus());
         String bid1 = json(first).path("bid_case_id").asText();
-        MvcResult un = unconfirm(OWNER, bid1);
+        MvcResult un = abort(OWNER, bid1);   // 12-11 ① — begin 한 건은 진행 중이라 확정 취소 대신 중단(♥ 연결도 풀린다)
         assertEquals(raw(un), 200, un.getResponse().getStatus());
         MvcResult again = begin(OWNER, WATCH_INST);
         assertEquals(raw(again), 201, again.getResponse().getStatus());

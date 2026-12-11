@@ -239,13 +239,15 @@ final class PrepSteps {
     /** 이사회 구획 2 확인 뒤 자료 버전이 바뀌었는가(확인한 적 있는데 지금 자료·버전과 다름). */
     static boolean matCheckStale(StageIn in) {
         PrepStage r = in.rev;
-        return BOARD.equals(in.step) && r != null && r.getMatId() != null && !matChecked(in);
+        return BOARD.equals(in.step) && r != null && r.getMatId() != null
+                && r.getMatSnapNo() != null && r.getMatSnapNo().intValue() > 0 && !matChecked(in);   // 버전 0 확인(12-11 이전 기록)은 '바뀜'이 아니라 '확인 전'
     }
 
     private static boolean matChecked(StageIn in) {
         PrepStage r = in.rev;
         return r != null && r.getMatId() != null && in.matId != null && r.getMatId().equals(in.matId)
-                && r.getMatSnapNo() != null && in.matSnapNo != null && r.getMatSnapNo().equals(in.matSnapNo);
+                && r.getMatSnapNo() != null && in.matSnapNo != null && r.getMatSnapNo().equals(in.matSnapNo)
+                && in.matSnapNo.intValue() > 0;   // 12-11 (10)-5 — 저장본(버전 1 이상)을 확인해야 확인이다
     }
 
     /** 필수 구획이 끝났는지(위원회: 개최일·승인안 — 결과는 선택, 사용자 12-05. 선택 구획인 자료·추가·발표·결과 문서는 판정하지 않는다). 키 순서 = 화면 순서. */

@@ -146,11 +146,61 @@ public class PrepApiTest {
 
     /** T1·T2 체크 + T3 확정본 지정 + T5 를 선택 과제로(필수 과제를 모두 끝낸 상태). T5 는 이사회 확정 실물이 있어야 끝나서 테스트에서는 선택으로 둔다. */
     private void makeReady(String bid) throws Exception {
+        confirmSummary(bid);
         assertEquals(200, postJson("/bidcases/" + bid + "/prep/tasks/T1/check", MEMBER2, "").getResponse().getStatus());
         assertEquals(200, postJson("/bidcases/" + bid + "/prep/tasks/T2/check", MEMBER2, "").getResponse().getStatus());
         setT3Confirmed(bid);
         jdbc.update("UPDATE BID_PREP_TASK SET KIND_CD = 'OPTIONAL' WHERE BID_CASE_ID = ? AND TASK_CD = 'T5'", bid);
         flushCache();
+    }
+
+    /** 12-11 (10)-6 — T1 체크 전제(기관 정보 요약 확정 판). 가상 해시. */
+    private void confirmSummary(String bid) throws Exception {
+        insertSummary(bid, Integer.valueOf(1));
+        flushCache();
+    }
+
+    private void insertSummary(String bid, Integer confirmedVer) {
+        String now = Times.nowIso();
+        jdbc.update("INSERT INTO BID_PREP_FORM (BID_CASE_ID, FORM_CD, TASK_CD, CUR_VER, CONFIRMED_VER, CONFIRMED_SHA256, CONFIRMED_BY, CONFIRMED_VERIFIED, CONFIRMED_AT,"
+                        + " CREATED_BY, CREATED_AT, UPDATED_BY, UPDATED_AT) VALUES (?,'INST_SUMMARY','T1',1,?,?,?,0,?,?,?,?,?)",
+                bid, confirmedVer, confirmedVer == null ? null : new String(new char[64]).replace('\0', '0'),
+                confirmedVer == null ? null : MEMBER2, confirmedVer == null ? null : now, MEMBER2, now, MEMBER2, now);
+    }
+
+    @Test
+    public void S1_요약이_없으면_T1_체크는_409_SUMMARY_NOT_CONFIRMED이고_쓰지_않는다() throws Exception {
+        String bid = opened(INST);
+        MvcResult r = postJson("/bidcases/" + bid + "/prep/tasks/T1/check", MEMBER2, "");
+        assertEquals(409, r.getResponse().getStatus());
+        assertEquals("SUMMARY_NOT_CONFIRMED", json(r).path("detail").path("code").asText());
+        assertEquals(0, count("SELECT DONE_YN FROM BID_PREP_TASK WHERE BID_CASE_ID=? AND TASK_CD='T1'", bid));
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_PREP_LOG WHERE BID_CASE_ID=? AND EVENT_CD='TASK_CHECK'", bid));
+    }
+
+    @Test
+    public void S2_요약을_저장만_하고_확정하지_않으면_409() throws Exception {
+        String bid = opened(INST);
+        insertSummary(bid, null);
+        flushCache();
+        MvcResult r = postJson("/bidcases/" + bid + "/prep/tasks/T1/check", MEMBER2, "");
+        assertEquals(409, r.getResponse().getStatus());
+        assertEquals("SUMMARY_NOT_CONFIRMED", json(r).path("detail").path("code").asText());
+    }
+
+    @Test
+    public void S3_요약을_확정하면_T1_체크가_된다() throws Exception {
+        String bid = opened(INST);
+        confirmSummary(bid);
+        assertEquals(200, postJson("/bidcases/" + bid + "/prep/tasks/T1/check", MEMBER2, "").getResponse().getStatus());
+    }
+
+    @Test
+    public void S4_요약_없이_완료된_옛_자료는_완료_취소가_된다() throws Exception {
+        String bid = opened(INST);
+        jdbc.update("UPDATE BID_PREP_TASK SET DONE_YN=1 WHERE BID_CASE_ID=? AND TASK_CD='T1'", bid);
+        flushCache();
+        assertEquals(200, postJson("/bidcases/" + bid + "/prep/tasks/T1/uncheck", MEMBER2, "").getResponse().getStatus());
     }
 
     /**
@@ -484,6 +534,7 @@ public class PrepApiTest {
         assertEquals(409, prepairing.getResponse().getStatus());
         assertEquals("TASK_NOT_AVAILABLE", json(prepairing).path("detail").path("code").asText());
 
+        confirmSummary(bid);
         MvcResult ok = postJson(base + "T1/check", MEMBER2, "");
         assertEquals(200, ok.getResponse().getStatus());
         assertEquals(1, json(ok).path("progress").path("done").asInt());
@@ -814,6 +865,7 @@ public class PrepApiTest {
     @Test
     public void 이사회_자료_확정이면_T5가_자동_완료되고_부결이어도_완료_꼬리표만_붙으며_재작성_요구로_풀리면_자동_미완료() throws Exception {   // qa §6-1 · 사용자 결정 ④
         String bid = opened(INST);
+        confirmSummary(bid);
         assertEquals(200, postJson("/bidcases/" + bid + "/prep/tasks/T1/check", MEMBER2, "").getResponse().getStatus());
         assertEquals(200, postJson("/bidcases/" + bid + "/prep/tasks/T2/check", MEMBER2, "").getResponse().getStatus());
         String now = Times.nowIso();

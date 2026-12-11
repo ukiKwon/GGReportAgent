@@ -1076,6 +1076,19 @@ test('3단계 펼침형: 안 끝난 과제는 내용이 펼쳐지고 [수정하�
   assert.ok(!/data-act="doc-edit"/.test(ro) && ro.indexOf(prep.T.readonly) > 0);
 });
 
+test('3단계 펼침형: 기관 정보 요약은 확정 판이 있어야 [완료로 표시]를 그린다(12-11)', function () {
+  const todo = TASKS.map(function (t) { return t.task_cd === 'T1' ? Object.assign({}, t, { state: 'TODO', can_check: true, can_uncheck: false }) : t; });
+  const v = Object.assign(view('IN_PROGRESS'), { tasks: todo });
+  const draw = function (t1) { return pt.bodyHtml(model(v, idxOf('INST_ANALYSIS'), { docs: { T1: t1, T2: { state: 'ok', html: 'x' } } })); };
+  const no = draw({ state: 'ok', html: 'y', empty: false, confirmed: false });
+  assert.ok(no.indexOf('data-act="check" data-task="T1"') < 0 && no.indexOf(pt.T.foldNeedConfirm) > 0);
+  assert.ok(/data-act="doc-edit" data-task="T1"[^>]*>수정하기</.test(no) && /data-act="check" data-task="T2"/.test(no), '[수정하기]와 다른 과제 단추는 그대로');
+  const yes = draw({ state: 'ok', html: 'y', empty: false, confirmed: true });
+  assert.ok(/data-act="check" data-task="T1"/.test(yes) && yes.indexOf(pt.T.foldNeedConfirm) < 0);
+  assert.ok(PREP_SRC.indexOf("confirmed: sm.state === 'ok' && !!(sm.view && sm.view.confirmed)") > 0);
+  assert.strictEqual(prep.ERR_BY_CODE.SUMMARY_NOT_CONFIRMED.after, 'reload');
+});
+
 test('3단계 배선: 양식 창·기관장 카드 연결, 건을 바꾸면 펼침 상태를 버린다', function () {
   assert.ok(/case 'doc-edit': onDocEdit\(cd, t\); return;/.test(PREP_SRC) && /case 'doc-toggle':/.test(PREP_SRC));
   assert.ok(/root\.instSummary\.open\(\{/.test(PREP_SRC) && /hc\.onPaneClick\(st === 'none' \? 'add-head' : 'edit', hcEnv\);/.test(PREP_SRC));

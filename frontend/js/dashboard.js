@@ -514,7 +514,7 @@
   dash.START_WHY = { later: '아직 입찰 공고 전입니다. 관심 기관으로 먼저 준비할 수 있습니다.', closed: '이번 회차 공고가 끝났습니다.',
     past: "접수 기간이 지난 것으로 봅니다. 아직 접수 중이면 공고 상태를 '공고 진행 중'으로 기록하세요.", nobid: "이번 회차는 '입찰 없음'으로 닫혔습니다.",
     delayed: '공고가 늦어지거나 재공고를 기다리는 중입니다.' };
-  dash.START_ASK = '관심 기관으로 등록한 다음 제안 사전준비를 시작합니다.';
+  dash.START_ASK = '관심 기관(♥)으로 등록하고 제안 사전준비를 바로 시작합니다. 담당은 ♥를 켠 본인으로 자동 지정됩니다.';
   function startWhyOf(rec) { const g = dash.proposeGate(rec, gateOpts()); return g === 'confirm' ? '' : (dash.START_WHY[g] || ''); }
 
   // ── 순수: HTML 조각(사용자·서버 값은 전부 esc) ─────────────────────

@@ -145,8 +145,8 @@ public class WatchGoalCarryApiTest {
         return r;
     }
 
-    private MvcResult unconfirm(String emp, String bid) throws Exception {
-        return send(emp, "/bidcases/" + bid + "/prep/unconfirm", null, null, "{\"reason\":\"가상 취소\"}");
+    private MvcResult abort(String emp, String bid) throws Exception {
+        return send(emp, "/bidcases/" + bid + "/prep/cancel", null, null, "{\"reason\":\"가상 중단\"}");
     }
 
     private static String addItem(int year, String aim) {
@@ -327,13 +327,13 @@ public class WatchGoalCarryApiTest {
     }
 
     @Test
-    public void G8b_begin_뒤_확정_취소로_연결이_풀렸어도_승인은_200이고_목표_줄은_연결_없음_건은_관심으로_남는다() throws Exception {
+    public void G8b_begin_뒤_중단으로_연결이_풀렸어도_승인은_200이고_목표_줄은_연결_없음_건은_관심으로_남는다() throws Exception {
         heart(OWNER);
         int no = heartNo(OWNER);
         long id = submit(OWNER, req(toGoalItem(no, heartRev(OWNER), y())));
         String approver = approverOf(OWNER, id);
         String bid = beginOk(OWNER);
-        MvcResult un = unconfirm(OWNER, bid);
+        MvcResult un = abort(OWNER, bid);   // 12-11 ① — begin 한 건은 진행 중이라 중단
         assertEquals(raw(un), 200, status(un));
 
         MvcResult d = decide(approver, id, "APPROVE", null);

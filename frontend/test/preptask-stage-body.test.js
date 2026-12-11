@@ -170,6 +170,12 @@ test('이사회: 구획 열림 순서(1→2, 2→3·4·5, 5→6)와 구획 2 [�
   assert.ok(nd.indexOf('등록 전') > 0 && nd.indexOf('실제 개최일로 적습니다') < 0 && nv.indexOf(pt.T.schedView) > 0);
 });
 
+test('이사회 구획 2: 저장본이 없으면(버전 0) [확인] 대신 안내(12-11)', function () {
+  const h = body(bst({ sections: { date: true, mat_check: false, result: false, cells: false }, meeting: { date: '2026-12-18', tbd: false, rev: 1 } }), { board: Object.assign({}, BOARD_OK, { snapNo: 0 }) });
+  assert.ok(h.indexOf('id="ts-acc-h-doc"') > 0 && h.indexOf('id="ts-mat-ok"') < 0 && h.indexOf('data-act="stage-mat"') < 0);
+  assert.ok(h.indexOf(G.mat.noSaved) > 0);
+});
+
 test('이사회 구획 5: 결과 등록 전·자료 확정 전에도 의결 결과·의안번호·실제 개최일·[결과 등록]·결과 문서·부서별 확인이 모두 보인다(사용자 12-07)', function () {
   const d = body(bst({ sections: { date: true, mat_check: true, result: false, cells: false }, mat_check: { material_id: 12, snap_no: 4 } }), { board: BOARD_OK, resFiles: '<div id="res-files-x">문서</div>' });
   assert.ok(d.indexOf('<select id="ts-res-cd"') > 0 && d.indexOf('value="PASSED"') > 0 && d.indexOf('value="REJECTED"') > 0, '의결 결과 선택');

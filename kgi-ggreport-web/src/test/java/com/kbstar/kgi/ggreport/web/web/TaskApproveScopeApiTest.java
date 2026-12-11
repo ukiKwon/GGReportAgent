@@ -40,6 +40,7 @@ public class TaskApproveScopeApiTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private DataSource dataSource;
+    @Autowired private com.kbstar.kgi.ggreport.web.service.DesignerCallNotifier designerCall;
 
     private String bid;
     private String sales;
@@ -158,5 +159,76 @@ public class TaskApproveScopeApiTest {
         jdbc.update("INSERT INTO BID_IT_ASSIGNMENT (BID_CASE_ID, EMP_NO, KIND_CD, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT) VALUES (?,?,?,1,?,?)",
                 bid, "6513840", "IT", IT_COURT_LEAD, "2026-12-11T00:00:00+09:00");
         assertEquals(200, approve(it, IT_COURT_LEAD, true));
+    }
+
+    // ── 12-11 (10)-2 — 디자이너 작업 요청 쪽지 ─────────────────────────
+
+    private static final String DESIGNER = "7130526";
+
+    private void designerReady() {
+        jdbc.update("UPDATE TASKS SET STATUS='대기' WHERE TASK_ID=?", design);
+        jdbc.update("INSERT INTO BID_IT_ASSIGNMENT (BID_CASE_ID, EMP_NO, KIND_CD, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT) VALUES (?,?,'DS',1,?,?)",
+                bid, DESIGNER, LEAD, "2026-12-11T00:00:00+09:00");
+    }
+
+    private java.util.List<String> calls() {
+        return jdbc.queryForList("SELECT CONTENT FROM NOTIFICATIONS WHERE RECIPIENT=? AND TASK_ID=? AND CONTENT LIKE '[디자인 작업 요청]%'",
+                String.class, DESIGNER, design);
+    }
+
+    @Test
+    public void C1_영업_승인이면_담당_디자이너에게_작업_요청_쪽지_1통() throws Exception {
+        designerReady();
+        assertEquals(200, approve(sales, LEAD, true));
+        assertEquals(1, calls().size());
+        assertTrue(calls().get(0), !calls().get(0).contains("영업 작업이 승인된 뒤"));
+    }
+
+    @Test
+    public void C2_전산이_먼저_승인되면_영업_승인_전_안내가_붙고_영업_승인_때_한_통_더() throws Exception {
+        designerReady();
+        assertEquals(200, approve(it, IT_LEAD, true));
+        assertEquals(1, calls().size());
+        assertTrue(calls().get(0), calls().get(0).contains("영업 작업이 승인된 뒤에"));
+        assertEquals(200, approve(sales, LEAD, true));
+        assertEquals(2, calls().size());
+    }
+
+    @Test
+    public void C3_영업_반려는_디자이너_쪽지가_없다() throws Exception {
+        designerReady();
+        assertEquals(200, approve(sales, LEAD, false));
+        assertEquals(0, calls().size());
+    }
+
+    @Test
+    public void C4_디자인_작업이_제출된_상태면_보내지_않는다() throws Exception {
+        designerReady();
+        jdbc.update("UPDATE TASKS SET STATUS='1차완료' WHERE TASK_ID=?", design);
+        assertEquals(200, approve(sales, LEAD, true));
+        assertEquals(0, calls().size());
+    }
+
+    @Test
+    public void C5_디자이너_배정이_없으면_쪽지_없이_승인된다() throws Exception {
+        jdbc.update("UPDATE TASKS SET STATUS='대기' WHERE TASK_ID=?", design);
+        assertEquals(200, approve(sales, LEAD, true));
+        assertEquals(0, calls().size());
+    }
+
+    @Test
+    public void C6_늦게_배정된_디자이너에게는_이미_승인된_파트를_한_번_알린다() {
+        jdbc.update("UPDATE TASKS SET STATUS='대기' WHERE TASK_ID=?", design);
+        jdbc.update("UPDATE TASKS SET STATUS='2차완료' WHERE TASK_ID=?", sales);
+        assertEquals(1, designerCall.onDesignerAssigned(bid, DESIGNER));
+        assertTrue(calls().get(0), calls().get(0).contains("이미 팀장 승인"));
+        assertEquals("디자이너가 아닌 사번", 0, designerCall.onDesignerAssigned(bid, LEAD));
+    }
+
+    @Test
+    public void C7_승인된_파트가_없으면_배정_알림이_없다() {
+        jdbc.update("UPDATE TASKS SET STATUS='대기' WHERE TASK_ID=?", design);
+        assertEquals(0, designerCall.onDesignerAssigned(bid, DESIGNER));
+        assertEquals(0, calls().size());
     }
 }

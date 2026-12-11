@@ -57,13 +57,15 @@ public class TaskCommandService {
     private final PrepAudit audit;
     private final BidCaseMapper bidCases;
     private final TaskApproverScope approverScope;   // security F6(12-11) — 팀장 결재의 건 범위
+    private final DesignerCallNotifier designerCall;   // 12-11 (10)-2 — 영업·전산 승인마다 담당 디자이너에게 작업 요청 쪽지
     static final String NOT_IN_SCOPE = "이 작업을 결재할 수 있는 범위가 아닙니다.";
 
     public TaskCommandService(TaskMapper tasks, NotificationMapper notificationMapper,
                               NotificationCommandService notifications, SysUserMapper users,
                               DesignReviewService design, OrgScope org, BoardAccess board,
                               PrepSubmitService submits, PrepMapper preps, PrepAudit audit, BidCaseMapper bidCases,
-                              TaskApproverScope approverScope) {
+                              TaskApproverScope approverScope, DesignerCallNotifier designerCall) {
+        this.designerCall = designerCall;
         this.approverScope = approverScope;
         this.board = board;
         this.submits = submits;
@@ -258,6 +260,10 @@ public class TaskCommandService {
                     ctx.getInstitutionName() + " 디자이너 최종본 상신 — 최종 결재를 부탁드립니다.",
                     ctx.getInstitutionId(), taskId, null, ctx.getStage(), NotificationCommandService.SYSTEM_SENDER);
         }
+        // 사용자 12-11 (10)-2 — 영업·전산 작업이 팀장 승인될 때마다(다른 쪽을 기다리지 않음) 담당 디자이너에게 작업 요청 쪽지. 제출 조건(requireTeamsDone)은 그대로.
+        if (body.isApproved() && !designer) {
+            designerCall.onPartApproved(task.getBidCaseId(), task.getTeam(), ctx);
+        }
         return tasks.selectById(taskId);
     }
 
@@ -326,6 +332,7 @@ public class TaskCommandService {
      * 재무(예산)·전산 승인은 기다리지 않는다. 그 전 규칙은 3팀 모두 2차완료).
      *
      * <p><b>디자이너에게만 건다</b> — 작성 팀에 걸면 서로를 기다리다 아무도 제출하지 못한다.
+     * 알림은 영업·전산 각각 승인 때 간다(12-11, DesignerCallNotifier). 제출 조건은 영업 승인 그대로.
      */
     private void requireTeamsDone(Task task) {
         if (!Teams.DESIGNER_TEAM.equals(task.getTeam())) {

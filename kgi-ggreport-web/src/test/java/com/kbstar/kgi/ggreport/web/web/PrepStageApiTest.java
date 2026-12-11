@@ -56,6 +56,7 @@ public class PrepStageApiTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private PrepOpenApprovalSwitch openApproval;
+    @Autowired private org.mybatis.spring.SqlSessionTemplate sqlSession;
     private final ObjectMapper om = new ObjectMapper();
 
     @Before public void 옛_개설_신청_켜기() { openApproval.setForTest(true); }
@@ -156,6 +157,12 @@ public class PrepStageApiTest {
         MvcResult r = boardPost("/board-materials", "{\"bid_case_id\":\"" + bid + "\",\"year\":" + year + "}", "create");
         assertEquals(text(r), 201, r.getResponse().getStatus());
         return json(r).path("material_id").asLong();
+    }
+
+    /** 12-11 (10)-5 — 저장본 버전을 흉내 낸다(JDBC). MyBatis 1차 캐시를 비운다. */
+    private void setSnap(long id, int snap) {
+        jdbc.update("UPDATE BOARD_MATERIAL SET CUR_SNAP=? WHERE MATERIAL_ID=?", snap, id);
+        sqlSession.clearCache();
     }
 
     private JsonNode planView(String bid) throws Exception {
@@ -356,7 +363,7 @@ public class PrepStageApiTest {
     @Test
     public void 이사회_자료가_작성_중이면_대상_아님은_409_BOARD_DOC_DRAFT_결재_중이면_IN_FLIGHT() throws Exception {
         String bid = opened(INST);
-        material(bid, 2026);   // 상태 PREP
+        setSnap(material(bid, 2026), 1);   // 상태 PREP + 저장본 있음(12-11 (10)-5 — 버전 0 자료는 막지 않는다)
         MvcResult draft = hold(bid, "BOARD", "NON_TARGET", 0);
         assertEquals(409, draft.getResponse().getStatus());
         assertTrue(text(draft).contains("BOARD_DOC_DRAFT"));
@@ -583,6 +590,7 @@ public class PrepStageApiTest {
     public void mat_check_정상은_개정과_감사를_남기고_같은_값은_저장하지_않는다() throws Exception {
         String bid = opened(INST);
         long id = material(bid, 2026);
+        setSnap(id, 1);   // 12-11 (10)-5 — 저장본이 있어야 확인
         int snap = curSnap(id);
         MvcResult r = matChk(bid, id, snap, 0);   // 자료가 있으면 추정 TARGET
         assertEquals(text(r), 200, r.getResponse().getStatus());
@@ -619,6 +627,60 @@ public class PrepStageApiTest {
         assertEquals(0, rows(bid));
         assertEquals(404, send(false, bid, "FIN_COMMITTEE", "mat-check", MEMBER2, "{\"material_id\":" + mine + ",\"snap_no\":3,\"base_rev\":0}",
                 "prep_detail", "mat_check").getResponse().getStatus());
+    }
+
+    // ── 12-11 (10)-5 — 저장본(버전 1 이상)만 확인 ──────────────────────
+
+    @Test
+    public void M1_저장본_없는_자료_확인은_409_MATERIAL_NOT_SAVED() throws Exception {
+        String bid = opened(INST);
+        long id = material(bid, 2026);
+        setSnap(id, 0);
+        MvcResult r = matChk(bid, id, 0, 0);
+        assertEquals(text(r), 409, r.getResponse().getStatus());
+        assertTrue(text(r).contains("MATERIAL_NOT_SAVED"));
+        assertEquals(0, rows(bid));
+        JsonNode board = stageOf(bid, "BOARD");
+        assertFalse(board.path("sections").path("mat_check").asBoolean());
+        assertFalse(board.path("mat_check_stale").asBoolean());
+    }
+
+    @Test
+    public void M2_저장본_없는_작성_전_자료는_대상_아님을_막지_않는다() throws Exception {
+        String bid = opened(INST);
+        setSnap(material(bid, 2026), 0);
+        assertTrue(stageOf(bid, "BOARD").path("block_non_target").isNull());
+        MvcResult r = hold(bid, "BOARD", "NON_TARGET", 0);
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertTrue(stageOf(bid, "BOARD").path("block_non_target").isNull());
+    }
+
+    @Test
+    public void M3_확인은_버전에_묶여_새_버전이_저장되면_다시_확인한다() throws Exception {
+        String bid = opened(INST);
+        long id = material(bid, 2026);
+        setSnap(id, 1);
+        assertEquals(200, matChk(bid, id, 1, 0).getResponse().getStatus());
+        setSnap(id, 2);
+        JsonNode board = stageOf(bid, "BOARD");
+        assertFalse(board.path("sections").path("mat_check").asBoolean());
+        assertTrue(board.path("mat_check_stale").asBoolean());
+        MvcResult again = matChk(bid, id, 2, 1);
+        assertEquals(text(again), 200, again.getResponse().getStatus());
+        assertTrue(stageOf(bid, "BOARD").path("sections").path("mat_check").asBoolean());
+    }
+
+    @Test
+    public void M4_옛_버전_0_확인_기록은_확인_전이고_바뀜이_아니다() throws Exception {
+        String bid = opened(INST);
+        long id = material(bid, 2026);
+        setSnap(id, 0);
+        stageRow(bid, "BOARD", 1, "TARGET", null, 0, null);
+        jdbc.update("UPDATE BID_PREP_STAGE SET MAT_ID=?, MAT_SNAP_NO=0 WHERE BID_CASE_ID=? AND STEP_CD='BOARD'", id, bid);
+        sqlSession.clearCache();
+        JsonNode board = stageOf(bid, "BOARD");
+        assertFalse(board.path("sections").path("mat_check").asBoolean());
+        assertFalse(board.path("mat_check_stale").asBoolean());
     }
 
     @Test
@@ -713,6 +775,7 @@ public class PrepStageApiTest {
     public void 이사회_done은_구획_넷이_끝나야_하고_모두_끝나면_저장된다() throws Exception {
         String bid = opened(INST);
         long id = material(bid, 2026);   // 자료가 있으면 추정 TARGET(개정 0)
+        setSnap(id, 1);   // 12-11 (10)-5 — 저장본이 있어야 확인
         MvcResult open = doneCall(bid, "BOARD", 0);
         assertEquals(409, open.getResponse().getStatus());
         assertTrue(text(open).contains("SECTIONS_OPEN"));

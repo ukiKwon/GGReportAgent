@@ -181,6 +181,7 @@
     STATE_CHANGED: { text: '그사이 다른 사람이 이 건의 상태를 바꿨습니다. 최신 상태를 다시 불러왔으니 확인한 뒤 다시 하세요.', after: 'closeReload' },
     NOT_MANUAL: { text: '자동으로 완료되는 과제라 직접 체크할 수 없습니다.', after: 'reload' },
     TASK_NOT_AVAILABLE: { text: '지금은 이 과제를 체크할 수 없습니다. 선행 과제나 상태가 바뀌었을 수 있어 다시 불러왔습니다.', after: 'reload' },
+    SUMMARY_NOT_CONFIRMED: { text: '요약을 확정해야 완료로 표시할 수 있습니다. [수정하기]에서 요약을 확정하세요.', after: 'reload' },
     NOMINEE_CHANGED: { text: '지명한 담당자 중 상태가 바뀐 사람이 있어 승인할 수 없습니다. 반려하거나, 신청자가 회수한 뒤 다시 신청해야 합니다.', after: 'reload' },
     APPROVER_NOT_RESOLVED: { text: '결재자를 정할 수 없어 신청하지 못했습니다. 시스템 관리자에게 상위 결재자 지정을 요청하세요.', after: 'keep' },
     UNSUPPORTED_FORMAT: { text: '올릴 수 있는 형식은 HWPX·PDF·xlsx·docx입니다. HWP·구형 오피스 파일은 그 형식으로 다시 저장해 올리세요.', after: 'keep' },
@@ -1645,7 +1646,7 @@
       if (!S.sum && S.selected) loadSummary(S.selected);
       const sm = S.sum || { state: 'loading' };
       // 아직 한 번도 저장하지 않았으면(판 0) 단추 이름이 [작성하기]다(사용자 11-25)
-      docs.T1 = { state: sm.state, html: sm.state === 'ok' && pt.summaryHtml ? pt.summaryHtml(sm.view) : '', empty: sm.state === 'ok' && !(Number(sm.view && sm.view.cur_ver) > 0) };
+      docs.T1 = { state: sm.state, html: sm.state === 'ok' && pt.summaryHtml ? pt.summaryHtml(sm.view) : '', empty: sm.state === 'ok' && !(Number(sm.view && sm.view.cur_ver) > 0), confirmed: sm.state === 'ok' && !!(sm.view && sm.view.confirmed) };
     }
     if (has('T2')) {
       const id = str(v.institution_id);

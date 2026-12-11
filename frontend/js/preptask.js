@@ -167,6 +167,7 @@
     taskNone: '이 단계에 걸린 준비 과제가 없습니다.',
     foldHint: '아래 내용을 읽고, 비어 있으면 [작성 시작], 고칠 것이 있으면 [수정하기]로 고칩니다.',
     foldCheckHint: '내용을 확인했으면 [완료로 표시]를 누르세요.',
+    foldNeedConfirm: '요약을 확정해야 완료로 표시할 수 있습니다.',
     docEdit: '수정하기',
     docWrite: '작성 시작',
     docWriteNote: '누르면 원본 자료로 기관명·기관장·현 거래 은행·주요 사업을 채운 첫 판이 바로 저장됩니다.',
@@ -674,6 +675,7 @@
       aria: function (n) { return '이사회 자료 숫자 확인(버전 ' + n + ')'; },
       sumOk: function (n, confirmed) { return '숫자 확인함(버전 ' + n + '), 팀장 확정 ' + (confirmed ? '됨' : '전'); },
       stale: function (n) { return '확인 뒤 이사회 자료가 바뀜(버전 ' + n + ') — 다시 확인하세요'; },
+      noSaved: '저장한 이사회 자료가 없어 아직 확인할 수 없습니다. 이사회 자료 작성에서 먼저 저장하세요.',
     },
     cm: {   // 4 개최 결과 확인(선택, 사용자 12-05 — 날짜 입력 없음, 개최일은 구획 1이 정본)
       resLabel: '의결 결과', pass: '가결', rej: '부결', agenda: '의안번호', agendaPh: '제2026-12호',
@@ -1327,7 +1329,10 @@
       const cellPart = cDone ? B.cellsOk : m.row && g.total ? B.cellsPart(g.total, g.done + g.na) : B.cellsNone;
       const snap = b.state === 'ok' ? b.snapNo : (Number(mc.snap_no) || 0);
       const matRow = !ro && b.state === 'ok' && !mDone
-        ? '<div class="ts-acts"><button type="button" id="ts-mat-ok" data-act="stage-mat" aria-label="' + esc(G.mat.aria(b.snapNo)) + '"' + aria('mat') + '>' + esc(G.mat.btn) + '</button>' + saving('mat') + '</div>' : '';
+        ? (Number(b.snapNo) > 0
+          ? '<div class="ts-acts"><button type="button" id="ts-mat-ok" data-act="stage-mat" aria-label="' + esc(G.mat.aria(b.snapNo)) + '"' + aria('mat') + '>' + esc(G.mat.btn) + '</button>' + saving('mat') + '</div>'
+          : note(G.mat.noSaved))   // 12-11 (10)-5 — 버전 0이면 [확인] 대신 안내(서버도 409 MATERIAL_NOT_SAVED)
+        : '';
       const matPart = stale ? G.mat.stale(snap) : mDone ? G.mat.sumOk(Number(mc.snap_no) || snap, b.state === 'ok' && b.confirmed === true) : G.pending;
       add('doc', { show: open.doc, done: mDone && cDone, glyph: mDone && cDone ? 'done' : (mDone || cDone || stale) ? 'prog' : '',
         sum: matPart + ', ' + cellPart,
@@ -1885,7 +1890,10 @@
     return h + '<ol class="pp-tasks ts-folds" aria-label="준비 과제">' + mine.map(function (cd) {
       const t = prep.taskModel(by[cd], by, vw, all.indexOf(by[cd]));
       const d = docs[cd] || {};
-      if (t.act === 'check') t.sub = T.foldCheckHint;   // 옛 문구('작성 화면은 준비 중')를 대신한다
+      if (t.act === 'check') {
+        if (cd === 'T1' && d.confirmed !== true) { t.act = ''; t.sub = T.foldNeedConfirm; }   // 12-11 (10)-6 — 확정 전에는 [완료로 표시]를 그리지 않는다(서버 409 SUMMARY_NOT_CONFIRMED)
+        else t.sub = T.foldCheckHint;   // 옛 문구('작성 화면은 준비 중')를 대신한다
+      }
       const live = t.state === 'TODO' || t.state === 'DONE';
       const open = live && (t.state !== 'DONE' || !!fo[cd]);
       let acts = '';

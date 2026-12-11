@@ -85,12 +85,14 @@ public class ProposalAssignService {
     private final PrepAudit audit;
     private final NotificationCommandService notes;
     private final ProposalTeamTaskSync taskSync;   // 12-08 — 담당이 바뀌면 TASKS 담당 칸을 맞춘다(쓰기 관문 403 방지)
+    private final DesignerCallNotifier designerCall;   // 12-11 (10)-2 — 늦게 배정된 디자이너에게 이미 승인된 파트 알림
     private static final ObjectMapper JSON = new ObjectMapper();
 
     public ProposalAssignService(ItAssignMapper items, ProposalReqMapper reqs, ApprovalRequestMapper approvalReqs, SysUserMapper users,
                                  PrepMapper prepMapper, OrgScope org, WatchGate watch, ProposalAccess access,
                                  BidAssignmentService assignments, BidTargetSettings settings, PrepAudit audit,
-                                 NotificationCommandService notes, ProposalTeamTaskSync taskSync) {
+                                 NotificationCommandService notes, ProposalTeamTaskSync taskSync, DesignerCallNotifier designerCall) {
+        this.designerCall = designerCall;
         this.taskSync = taskSync;
         this.items = items;
         this.reqs = reqs;
@@ -1105,6 +1107,7 @@ public class ProposalAssignService {
         }
         if (ProposalAccess.KIND_DS.equals(kind)) {
             taskSync.ensureDesignerTask(bid);   // 12-11 결함 ② — 승인·시연 건너뛰기·팀장 직접·제안팀 변경이 모두 여기를 지난다(같은 결과)
+            designerCall.onDesignerAssigned(bid, emp);   // 12-11 (10)-2 — 배정 전에 이미 승인된 파트가 있으면 그 디자이너에게 한 번 알린다
         }
     }
 

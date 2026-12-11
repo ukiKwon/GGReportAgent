@@ -133,6 +133,15 @@ public class PrepBoardApiTest {
                 .content("{\"institution_id\":\"dobong\"}").header("X-User-Id", "dave")).andReturn();
     }
 
+    /** 12-11 (10)-6 — T1 체크 전제(기관 정보 요약 확정 판). 가상 해시. */
+    private void confirmSummary(String bid) throws Exception {
+        String now = Times.nowIso();
+        jdbc.update("INSERT INTO BID_PREP_FORM (BID_CASE_ID, FORM_CD, TASK_CD, CUR_VER, CONFIRMED_VER, CONFIRMED_SHA256, CONFIRMED_BY, CONFIRMED_VERIFIED, CONFIRMED_AT,"
+                        + " CREATED_BY, CREATED_AT, UPDATED_BY, UPDATED_AT) VALUES (?,'INST_SUMMARY','T1',1,1,?,?,0,?,?,?,?,?)",
+                bid, new String(new char[64]).replace('\0', '0'), MEMBER2, now, MEMBER2, now, MEMBER2, now);
+        flushCache();
+    }
+
     private void setState(String bid, String state) {
         jdbc.update("UPDATE BID_PREP SET STATE_CD = ? WHERE BID_CASE_ID = ?", state, bid);   // PrepFormApiTest 관례 — 승인 흐름 대신 직접 지정
     }
@@ -316,6 +325,7 @@ public class PrepBoardApiTest {
     @Test
     public void D6_담당이_T1을_끝내면_기관_정보_분석_칸이_V와_오늘_날짜가_된다() throws Exception {
         String bid = opened(INST);
+        confirmSummary(bid);
         assertEquals(200, postJson("/bidcases/" + bid + "/prep/tasks/T1/check", MEMBER2, "").getResponse().getStatus());
         JsonNode cells = row(json(list(MEMBER, "scope=team", "refresh")), bid).path("cells");
         JsonNode t1 = cells.path("INST_ANALYSIS");
