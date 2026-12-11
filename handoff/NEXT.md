@@ -866,14 +866,9 @@
 - 다음 한 걸음: 다른 쓰기 작업이 없을 때 한 번에 처리(모든 시험 파일과 겹침) → 전체 mvn·node 시험 → 커밋 → 각 PC에 099 적용 안내 → 장부 done.
 - 자세히: handoff/agents/pm/2026-12-11_0752_a9b8f6ee.md 7번, handoff/agents/planner/2026-12-11_0754_a80cb380.md 8번 문안.
 
-### 162. 보안 F2(작업함 읽기 끝점 신원·팀 검사)·F6(approve 조직 범위) — 기존 결함 (security 12-11) [담당: backend-dev(opus, 권한 설계로 상향) → security → backend-dev-write → qa]
-- 현재: F2는 GET /tasks/{id}·/files·/files/{name}·/handoff에 신원·팀 검사가 없어 다른 부서 초안이 보인다. F6는 approve가 조직 범위를 보지 않는다(reopen은 inOrgReach로 봄). 미착수.
-- 다음 한 걸음: F6를 먼저 설계·적용(기다릴 것 없음). F2는 착수 때 Q-2026-12-11-task-read-guard(골든 26·/tasks?team= 동결 해제, SSO와 묶을지)를 묻는다.
-- 자세히: handoff/agents/security/2026-12-11_0231_a0f9a527.md(F2·F6 표, 이관 71~72행), handoff/agents/security/2026-12-11_0200_a80635b1.md 53행.
-
 ### 163. 읽기 전용 작업함 — 부서장·본부장·대표 진입 화면 (사용자 12-11) [담당: frontend-dev(sonnet) → -write → qa]
 - 현재: 서버 열람 범위는 060765f3(대표만 전 부서, 본부장은 기관사업부 전산 작업 포함), 화면규칙 df0bfb1f. 화면 진입 미구현.
-- 다음 한 걸음: 162 F2 뒤(같은 읽기 끝점 사용) frontend-dev 패치안. 디자이너·전산이 기관 상세로 가는 길은 미결(planner 0754 6절 ③) — planner 권장안을 먼저 받는다.
+- 다음 한 걸음: 162 끝(d7b22068) — frontend-dev 패치안. 디자이너·전산이 기관 상세로 가는 길은 미결(planner 0754 6절 ③) — planner 권장안을 먼저 받는다.
 - 자세히: docs/화면규칙/ 작업함 파일, Q-2026-12-11-watch-owner answer.
 - 디자인 후속(design-reviewer 12-11 0806): 담당자 추가 창 [제외] 빨강 채움→보통 단추, hover 새 hex #8f2209→토큰 섞기, 작업함 '내 파트' 파랑 3px 선의 DESIGN 용도 등록 여부 — handoff/agents/design-reviewer/2026-12-11_0806_ad05867f.md 3절.
 
@@ -886,3 +881,8 @@
 - 현재: 배정은 기관 상세에서만(Q-2026-12-11-assign-entry, '두 곳' 43578440 무효, 담당자 쪽지는 유지). 화면규칙 반영 끝, 소스는 안 고침. 시험 결과의 안 됨 3건은 사용자 확인 대기.
 - 다음 한 걸음: ① 새 건에 [담당자 지정] 단추가 없는 결함(lockReadOnly) → ② '제안팀 구성·배정' 메뉴 내림(팀 권장, 되돌리기 쉬움) → ③ 퇴직·비활성 차단 확인·'미배정' 줄. ④ 교체는 전산팀장·영업팀장이 기관 상세에서 자기 팀 자리를 직접 변경(결재 없음, 쪽지) — 권한 변경이라 서버 설계는 opus·security 확인.
 - 자세히: docs/시험안내/2026-12-11_1100_main_시나리오시험_발견.html ①⑯, handoff/agents/planner/2026-12-11_1059_a032a224.md
+
+### 166. 12-11 화면 요건(1)~(8) 남은 것 (사용자 12-11) [담당: planner → design-reviewer → frontend-dev / backend-dev]
+- 현재: 문구·삭제·경고 강조는 d7b22068 반영. 남음: B 시안(제안 진행 띠·하단 단추·목표/관심 열(서버 값 필요)·서류 접기/한 번 클릭) · C 추진 단계 5값 · D 협약 단계 합침·협약식 일시·금액 총액 표 · (7) 주요 일정 이름 통일+CSV · (8) 다음 확인일·협약 주기(답 대기).
+- 다음 한 걸음: (7) 이름 통일·CSV와 (6) 문구 삭제 → B 시안.
+- 자세히: handoff/agents/history/2026-12-11_사용자_화면요건_원문.md, handoff/agents/planner/2026-12-11_1101_a034f579.md · 2026-12-11_1125_a1ecdc14.md

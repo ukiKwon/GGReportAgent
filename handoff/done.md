@@ -766,3 +766,9 @@
 ## 2026-12-10 주요 일정 보안 재검토(0c)
 
 - 접근 거부 응답, 본인 참석 저장값, 기존 비활성 참석 부서 유지, PT 비대상 저장 제한을 보완했다. 로컬 8080에서 부장으로 샘플을 저장하고 새로고침 후 조회와 감사 기록을 확인했다. [작업 요약](2026-12-10_summary.md#주요-일정-보안-보완-및-부장-저장-검증)
+
+### 162. 보안 F2(작업함 읽기 끝점 신원·팀 검사)·F6(approve 조직 범위) — 기존 결함 (security 12-11) [담당: backend-dev(opus, 권한 설계로 상향) → security → backend-dev-write → qa]
+- 현재: F2는 GET /tasks/{id}·/files·/files/{name}·/handoff에 신원·팀 검사가 없어 다른 부서 초안이 보인다. F6는 approve가 조직 범위를 보지 않는다(reopen은 inOrgReach로 봄). 미착수.
+- 다음 한 걸음: F6를 먼저 설계·적용(기다릴 것 없음). F2는 착수 때 Q-2026-12-11-task-read-guard(골든 26·/tasks?team= 동결 해제, SSO와 묶을지)를 묻는다.
+- 자세히: handoff/agents/security/2026-12-11_0231_a0f9a527.md(F2·F6 표, 이관 71~72행), handoff/agents/security/2026-12-11_0200_a80635b1.md 53행.
+- 해소(2026-12-11): d7b22068 — 승인 조직 범위·열람 검사·doc-check 우회까지, security·qa 검토.
