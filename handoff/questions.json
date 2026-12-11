@@ -11683,7 +11683,7 @@
     {
       "id": "Q-2026-12-10-consult-form",
       "askedAt": "2026-12-10",
-      "status": "answered",
+      "status": "done",
       "answeredAt": "2026-12-10",
       "source": "Codex 세션(훅 미포착으로 수기)",
       "summary": "개최일자 협의대상 시안 A/B/C",
@@ -11691,7 +11691,8 @@
       "answer": "B 입력 표",
       "next": [
         157
-      ]
+      ],
+      "appliedRef": "b9f13f9d"
     },
     {
       "id": "Q-2026-12-10-history-place",
@@ -11911,7 +11912,7 @@
     {
       "id": "Q-2026-12-11-task-read-guard",
       "askedAt": "2026-12-11T09:30:00+09:00",
-      "status": "answered",
+      "status": "done",
       "answeredAt": "2026-12-11",
       "source": "security 이관(handoff/agents/security/2026-12-11_0231_a0f9a527.md 72행), main 기록",
       "summary": "작업함 작업 내용 읽기(상세·첨부·이관)에 '누가 보는지' 검사를 지금 넣을지, 사내 로그인(SSO) 도입 때 묶을지",
@@ -11920,7 +11921,8 @@
         "B SSO 때 함께"
       ],
       "answer": "지금 넣기(권장)",
-      "next": "NEXT 162 착수 때 묻기"
+      "next": "NEXT 162 착수 때 묻기",
+      "appliedRef": "d7b22068"
     },
     {
       "id": "Q-2026-12-11-skip-note",
@@ -11960,32 +11962,35 @@
     {
       "id": "Q-2026-12-11-stage-agree",
       "askedAt": "2026-12-11",
-      "status": "answered",
+      "status": "done",
       "answeredAt": "2026-12-11",
       "source": "planner(12-11 화면 요건), main 기록(훅 미포착으로 수기)",
       "summary": "추진 단계의 '협약'과 '협약 완료' 차이",
       "answer": "\"협약 완료'로 해줘\" — '협약' 하위 상태를 따로 두지 않고 '협약 완료'로 표기(선정되는 순간부터 협약식 전이어도 '협약 완료'로 표시 — 12-11 추가 답)",
-      "next": "12-11 화면 요건 묶음 C"
+      "next": "12-11 화면 요건 묶음 C",
+      "appliedRef": "7897b6cd·bae9900b"
     },
     {
       "id": "Q-2026-12-11-stage-range",
       "askedAt": "2026-12-11",
-      "status": "answered",
+      "status": "done",
       "answeredAt": "2026-12-11",
       "source": "planner(12-11 화면 요건), main 기록(훅 미포착으로 수기)",
       "summary": "'공고 전'과 '제출 내부 승인'의 범위",
       "answer": "맞아(권장안): 공고 전=아직 제안 준비를 시작하지 않은 목표 기관, 제출 내부 승인=[제안 준비완료]를 팀장에게 올린 뒤~기관 제출 전",
-      "next": "12-11 화면 요건 묶음 C"
+      "next": "12-11 화면 요건 묶음 C",
+      "appliedRef": "7897b6cd·bae9900b"
     },
     {
       "id": "Q-2026-12-11-name-tags",
       "askedAt": "2026-12-11",
-      "status": "answered",
+      "status": "done",
       "answeredAt": "2026-12-11",
       "source": "planner(12-11 화면 요건), main 기록(훅 미포착으로 수기)",
       "summary": "기관 이름 옆 주요 일정 태그를 몇 개, 언제 켤지",
       "answer": "태그는 없는 걸로 하자 — 새 태그 확대 요건 취소(기존 태그는 그대로)",
-      "next": "묶음 B·C에서 제외"
+      "next": "묶음 B·C에서 제외",
+      "appliedRef": "반영 없음(요건 취소)"
     },
     {
       "id": "Q-2026-12-11-fund-amount",
@@ -12000,32 +12005,35 @@
     {
       "id": "Q-2026-12-11-designer-call",
       "askedAt": "2026-12-11",
-      "status": "answered",
+      "status": "done",
       "answeredAt": "2026-12-11",
       "source": "planner(12-11 시나리오 답 정리), main 기록",
       "summary": "디자이너 작업 시작 알림 시점",
       "answer": "영업·전산 각 파트가 팀장 승인되는 대로 알림. 다른 한쪽을 기다리지 않음. 제출 조건은 현행(영업 승인) 유지 — 팀 해석",
-      "next": "NEXT 167"
+      "next": "NEXT 167",
+      "appliedRef": "19f4bbf5"
     },
     {
       "id": "Q-2026-12-11-board-confirm",
       "askedAt": "2026-12-11",
-      "status": "answered",
+      "status": "done",
       "answeredAt": "2026-12-11",
       "source": "planner(12-11 시나리오 답 정리), main 기록",
       "summary": "이사회 자료 [확인]을 무엇에 묶을지",
       "answer": "권장안: 저장한 자료가 있어야 누를 수 있고 확인은 버전에 묶어 새 버전 저장 시 다시 확인",
-      "next": "NEXT 167"
+      "next": "NEXT 167",
+      "appliedRef": "19f4bbf5"
     },
     {
       "id": "Q-2026-12-11-lock-except",
       "askedAt": "2026-12-11",
-      "status": "answered",
+      "status": "done",
       "answeredAt": "2026-12-11",
       "source": "planner(12-11 시나리오 답 정리), main 기록",
       "summary": "[제안 준비완료] 상신 뒤 1·2구간 잠금 예외",
       "answer": "권장안: 날짜·장소 칸만 열어 두고 고치면 팀장에게 쪽지",
-      "next": "NEXT 167"
+      "next": "NEXT 167",
+      "appliedRef": "68133e49·01fa715b"
     }
   ]
 }

@@ -853,7 +853,7 @@
 
 ### 159. '제안 이력' 메뉴 + 팀 코드 관리 + 관심 건 중단/삭제 (사용자 12-10) [담당: design-reviewer·backend-dev(opus) → -write → qa·security]
 - 현재: 결정 확정 — 별도 '제안 이력' 메뉴, 끝난 건은 같은 팀만 열람(부서 전체는 팀장·부서장), 관리자가 팀 등록·사용 중지, 관심 건 멈춤은 [중단(이력에 남기기)]/[삭제(숨김·서버 보존·감사)] 선택. 질문 장부 `Q-2026-12-10-history-*`·`watch-delete` answered.
-- 다음 한 걸음(12-11): 입구 확정(Q-2026-12-11-stop-entry) — 목표/관심 기관 설정(목표·관심 쪽)과 기관 상세 오른쪽 위에 [제안 준비 중단], 목표는 팀장 결재(NEXT 136과 합침). 화면규칙 반영 끝(미커밋). 시안 확정 `docs/design/2026-12-11_제안준비중단_입구_시안B.html`, 서버 최종 설계 `handoff/agents/backend-dev/2026-12-11_0101_adc79137.md`(묶음 1a·1b·2·3, DB 097), security 최종 재확인 진행 → '제안서 확인' 미커밋 변경(PrepController·PrepUiIds·PrepSubmitService·nav.js·index.html)이 커밋된 뒤 -write 적용.
+- 다음 한 걸음(12-11): 입구 확정(Q-2026-12-11-stop-entry) — 목표/관심 기관 설정(목표·관심 쪽)과 기관 상세 오른쪽 위에 [제안 준비 중단], 목표는 팀장 결재(NEXT 136과 합침). 화면규칙 반영 끝. 시안 확정 `docs/design/2026-12-11_제안준비중단_입구_시안B.html`, 서버 최종 설계 `handoff/agents/backend-dev/2026-12-11_0101_adc79137.md`(묶음 1a·1b·2·3, DB 097), security 최종 재확인(0103_a0641a9c)부터 열고 -write 적용(선행 커밋 0800be72 끝).
 - 자세히: 계획서 `C:\Users\snrnd\.claude\plans\1-parallel-fern.md`, planner 보고 `handoff/agents/planner/2026-12-10_*`(제안 이력 규칙 초안·충돌 C1~C6).
 
 ### 160. 은행별 보유 현황 — 보유 현황 › 은행별 선정 현황('(진짜)' 자리), 공략 판 B + 이어받기 띠 C + 지도 A 진입 (사용자 12-11) [담당: backend-dev-write(sonnet) → frontend-dev → -write → qa / 병렬 planner]
@@ -861,7 +861,7 @@
 - 다음 한 걸음: main이 CSV를 바이트 그대로 cp → backend-dev-write가 0804 3~5절 적용 → 대상 시험 3종 → frontend-dev(규격 0755) → qa. 병렬로 planner가 일반회계 없음·갈림·은행 3곳 이상의 1·2금고 정의, 2금고 만료일 여부, 메뉴 이름을 정한다. 데이터 후속(전북 2026.01.10, 시군 약 100곳 약정일, 농협 4행)은 경고만 낸다.
 - 자세히: handoff/agents/backend-dev/2026-12-11_0804_a8b34f24.md, handoff/agents/data-auditor/2026-12-11_0800_add11feb.md, handoff/agents/design-reviewer/2026-12-11_0755_a8e5036f.md, 시안 docs/design/2026-12-11_은행별보유현황_시안A·B·C.html. 질문 Q-2026-12-11-bank-map·bank-holdings는 화면 커밋 뒤 done.
 
-### 161. 시험 계정 이름 바꾸기(A대리~H과장, 나머지 I부터) + DB 099 (사용자 12-11) [담당: 단독 바퀴 — backend-dev(sonnet) → backend-dev-write ∥ frontend-dev-write → qa]
+### 161. 시험 계정 이름 바꾸기(A대리~H과장, 나머지 I부터) + DB 101 (099는 designer_task_backfill, 100은 NEXT 170) (사용자 12-11) [담당: 단독 바퀴 — backend-dev(sonnet) → backend-dev-write ∥ frontend-dev-write → qa]
 - 현재: 결정 Q-2026-12-11-acct-names(answered). 대상은 시드 009·052·011·db-local, login.js, 화면 시험·Java 시험·server/tests 약 190줄. 미착수.
 - 다음 한 걸음: 다른 쓰기 작업이 없을 때 한 번에 처리(모든 시험 파일과 겹침) → 전체 mvn·node 시험 → 커밋 → 각 PC에 099 적용 안내 → 장부 done.
 - 자세히: handoff/agents/pm/2026-12-11_0752_a9b8f6ee.md 7번, handoff/agents/planner/2026-12-11_0754_a80cb380.md 8번 문안.
@@ -882,15 +882,20 @@
 - 다음 한 걸음: ① 새 건에 [담당자 지정] 단추가 없는 결함(lockReadOnly) → ② '제안팀 구성·배정' 메뉴 내림(팀 권장, 되돌리기 쉬움) → ③ 퇴직·비활성 차단 확인·'미배정' 줄. ④ 교체는 전산팀장·영업팀장이 기관 상세에서 자기 팀 자리를 직접 변경(결재 없음, 쪽지) — 권한 변경이라 서버 설계는 opus·security 확인.
 - 자세히: docs/시험안내/2026-12-11_1100_main_시나리오시험_발견.html ①⑯, handoff/agents/planner/2026-12-11_1059_a032a224.md
 
-### 166. 12-11 화면 요건(1)~(8) 남은 것 (사용자 12-11) [담당: planner → design-reviewer → frontend-dev / backend-dev]
-- 현재: 문구·삭제·경고 강조는 d7b22068 반영. 남음: B 시안(제안 진행 띠·하단 단추·목표/관심 열(서버 값 필요)·서류 접기/한 번 클릭) · C 추진 단계 5값 · D 협약 단계 합침·협약식 일시·금액 총액 표 · (7) 주요 일정 이름 통일+CSV · (8) 다음 확인일·협약 주기(답 대기).
-- 다음 한 걸음: (7) CSV 내려받기 → B 시안. 이름 통일·서류 한 번 클릭·[담당자 지정] 단추는 반영. 남은 소소한 것: EventRemindService 248행 쪽지의 옛 메뉴 경로, 드래그 선택 때 창 열림(qa 2026-12-11_1313 이후 보고).
-- 자세히: handoff/agents/history/2026-12-11_사용자_화면요건_원문.md, handoff/agents/planner/2026-12-11_1101_a034f579.md · 2026-12-11_1125_a1ecdc14.md
+### 170. 출연금심의위원회 금액 표 {구분|금액}+합계·행 끝 (−) + DB 100 (사용자 12-11, Q-2026-12-11-fund-amount) [담당: backend-dev-write(sonnet) → frontend-dev → -write → qa]
+- 현재: 서버 설계 끝(묶음 D, 100_prep_cmt_total.sql mysql·oracle 짝, 옛 1~4년 값은 더해 새 개정으로 옮김 — 안내 문구는 넣지 않음). 코드 미착수.
+- 다음 한 걸음: 서버 D 적용 → mvn → 화면(preptask.js '1~4년' 문구 자리, 합계 행, 행 끝 (−)) → qa → 각 PC 100 적용(서버 정지 → 적용 → 새 서버).
+- 자세히: handoff/agents/backend-dev/2026-12-11_1652_a12e3d2a.md 묶음 D, 시안 docs/design/2026-12-11_화면요건_남은것_시안.html, 원문 handoff/agents/history/2026-12-11_사용자_화면요건_원문.md.
 
-### 167. 시나리오 시험 답 (10) 반영 (사용자 12-11) [담당: frontend-dev / backend-dev → -write → qa]
-- 현재: ①②③⑤⑥⑦⑨⑩⑪⑱ 반영, ④ 닫음, ⑫ 안 고침. 남음 ⑬(+전산 [승인 취소], 설계 완료·사용자 답 받음) / ⑧ / ⑮.
-- 다음 한 걸음: ⑬ 서버 커밋됨. 화면(A안, docs/design/2026-12-11_잠금_승인취소_시안_A문구수정.html) 사용자 확인 뒤 frontend 적용 → 시험 안내·design_history·8080 재기동 → ⑧ → ⑮. 8080은 아직 19f4bbf5(화면 전에 올리면 [승인 취소] 단추 없이 잠김). 후속: security 2026-12-11_1537 F2~F6.
-- 자세히: handoff/agents/backend-dev/2026-12-11_1430_ab3a462c.md·1443(⑬·승인 취소), security/qa-verifier/design-reviewer 2026-12-11_150x, 원문 history '(10)'.
+### 171. '다음 확인일'의 뜻 + 기관 정보 '협약 주기' 관리 (시나리오 10-a·10-b) [담당: 사용자 답 → planner → backend-dev → frontend-dev]
+- 현재: 답 대기. 지금은 그날까지 할 일에서 빠졌다가 다시 올라오고 쪽지는 없다.
+- 다음 한 걸음: 답을 받으면 planner가 화면규칙에 반영.
+- 자세히: handoff/agents/pm/2026-12-11_1425_a1db2e63.md 6절, docs/시험안내/2026-12-11_1100_main_시나리오시험_발견.html 10-a·10-b.
+
+### 172. 12-11 보안·디자인 후속 (하·P2~P3, 차단 없음) [담당: backend-dev(opus) → -write → security / frontend-dev → -write]
+- 현재: 서버 — 1537 F2·F3 잠금 순서(교착 시 500)·F4~F6, 1402 hideSection1 허용 목록, 1747 P1 시연 쪽지 표시·P2 탈락 건 협약 자료(planner 판단)·P3 작업함 수기 마감일 '확정' 표시. 화면 — aria-disabled 제거, [서류 추가]/[행 추가] 정리, 접기 요약 문구, 제목 중복 낭독, 시각 step=600, 'CSV' 단추 이름, 관심 띠 줄 대비, CSV '담당' 열(planner), LEAD_LOCKED 고정 문구, 협약 완료 전 쪽지 옛 메뉴 경로, 드래그 선택 시 창.
+- 다음 한 걸음: F2·F3부터. 영업 담당 계정으로 bae9900b의 선택 띠·접기·협약서·협약식·목표/관심 띠를 실화면 확인(본부장 계정은 /preps 403).
+- 자세히: handoff/agents/security/2026-12-11_1537_a9ad5c73.md·2026-12-11_1747_a3c93a30.md, handoff/agents/design-reviewer/2026-12-11_1759_a585a15c.md.
 
 ### 168. 제안서 작성관리 카테고리 — 기능 정리 (사용자 12-11 (10)-16~17) [담당: planner]
 - 현재: 사용자 "따로 카테고리를 잡아 할 일로 빼 두자". ⑯ 제안팀 목록 상태·D+45·빈 자리, ⑰ 작업함 상태 설명 불일치·카드/목록 건수·준비중 메뉴.
