@@ -181,7 +181,7 @@
     STATE_CHANGED: { text: '그사이 다른 사람이 이 건의 상태를 바꿨습니다. 최신 상태를 다시 불러왔으니 확인한 뒤 다시 하세요.', after: 'closeReload' },
     NOT_MANUAL: { text: '자동으로 완료되는 과제라 직접 체크할 수 없습니다.', after: 'reload' },
     TASK_NOT_AVAILABLE: { text: '지금은 이 과제를 체크할 수 없습니다. 선행 과제나 상태가 바뀌었을 수 있어 다시 불러왔습니다.', after: 'reload' },
-    SUMMARY_NOT_CONFIRMED: { text: '요약을 확정해야 완료로 표시할 수 있습니다. [수정하기]에서 요약을 확정하세요.', after: 'reload' },
+    SUMMARY_NOT_CONFIRMED: { text: '요약을 확정해야 완료로 표시할 수 있습니다. [수정하기]를 눌러 [확정…]으로 요약을 확정하세요.', after: 'reload' },
     NOMINEE_CHANGED: { text: '지명한 담당자 중 상태가 바뀐 사람이 있어 승인할 수 없습니다. 반려하거나, 신청자가 회수한 뒤 다시 신청해야 합니다.', after: 'reload' },
     APPROVER_NOT_RESOLVED: { text: '결재자를 정할 수 없어 신청하지 못했습니다. 시스템 관리자에게 상위 결재자 지정을 요청하세요.', after: 'keep' },
     UNSUPPORTED_FORMAT: { text: '올릴 수 있는 형식은 HWPX·PDF·xlsx·docx입니다. HWP·구형 오피스 파일은 그 형식으로 다시 저장해 올리세요.', after: 'keep' },
@@ -701,7 +701,7 @@
     const busy = !!m.uploading;
     const mineUp = m.uploading === true || m.uploading === task;   // 지금 이 종류를 올리는 중인가
     let h = '<div class="pp-files' + (task === 'T3' ? '' : ' pp-files-flat') + '" data-kind="' + esc(task) + '"><div class="pp-files-head">' + (title ? '<b>' + esc(title) + '</b>' : '');
-    if (v.can_upload) {
+    if (v.can_upload && !m.locked) {
       h += '<button type="button" data-act="upload" data-kind="' + esc(task) + '"' + (busy ? ' aria-disabled="true"' : '') + '>' + esc(mineUp ? T.uploading : '파일 올리기') + '</button>';
     }
     h += '<span class="pp-fhint">' + esc(str(m.hint) || K.hint) + '</span></div>';
@@ -713,6 +713,7 @@
           const who = r.uploaded_by && r.uploaded_by.name ? r.uploaded_by.name : '';
           const a = prep.attachActions(r, v, m.meEmp, m.role, m.stateCd);
           if (!K.pick) { a.setConfirmed = false; a.clearConfirmed = false; }
+          if (m.locked) { a.setConfirmed = false; a.clearConfirmed = false; a.voidIt = false; }   // 잠긴 단계는 내려받기만
           return '<tr><td class="pp-fname">' + esc(str(r.name)) + '<br><span class="pp-fsize">' + esc(prep.formatSize(r.size_bytes)) + '</span></td>' +
             '<td>' + (r.confirmed ? '<span class="wf-badge ok">확정본</span>' : '<span class="pp-fsize">' + (K.pick ? '올림' : '보관') + '</span>') + '</td>' +
             '<td>' + piiCell(r) + '</td>' +
@@ -835,10 +836,43 @@
       '<span class="pp-badges">' + badgeHtml(badge) + (bt ? badgeHtml(bt) : '') + '</span></div>' +
       (meta ? '<div class="tm-meta">' + meta + '</div>' : '') + '</div>' + prep.headActionHtml(v, m.role) + '</div>';
   };
-  // 알림 줄: 입찰 없음 사실 줄 · 다음 한 걸음 · 지난 개설 신청 · 취소 사유
+  // ── [제안 준비완료] 뒤 잠금 안내(12-11, 사용자 확정 문구). 판정은 서버 proposal_submit.lead_locked·lead_lock_reason 만 본다 ──
+  prep.LOCK = {
+    title: '상태 잠김',
+    text: '제안 준비가 완료되어 작성 내용을 수정할 수 없습니다.',
+    editable: '※ 수정 가능: 위원회·이사회 일시와 장소, 제안 발표, 최종 제출 기한, 메모, 이사회 회의록',
+    cancel: '요청 취소',
+    reopen: '확정 취소 요청…',
+    tag: '잠김',
+  };
+  prep.LOCK_SVG = '<svg class="lk-ic" viewBox="0 0 12 12" aria-hidden="true"><rect x="2.5" y="5.5" width="7" height="5" rx="1"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5"/></svg>';
+  const LOCK_REASONS = ['CHECK_PENDING', 'CHECKED', 'REOPEN_PENDING'];
+  prep.leadLockReason = function (view) {
+    const ps = view && view.proposal_submit;
+    return ps && ps.lead_locked === true && LOCK_REASONS.indexOf(ps.lead_lock_reason) >= 0 ? ps.lead_lock_reason : '';
+  };
+  prep.lockBannerHtml = function (m) {
+    const v = (m && m.view) || {};
+    const reason = prep.leadLockReason(v);
+    if (!reason) return '';
+    const ps = v.proposal_submit, L = prep.LOCK;
+    const wd = m.withdrawing ? ' aria-disabled="true"' : '';
+    const cancel = function (act, req) {
+      return '<button type="button" data-act="' + act + '" data-req="' + esc(str(req)) + '"' + wd + '>' + esc(L.cancel) + '</button>';
+    };
+    let btnHtml = '';
+    if (reason === 'CHECK_PENDING' && ps.can_cancel === true && str(ps.pending_req_id)) btnHtml = cancel('sub-cancel', ps.pending_req_id);
+    else if (reason === 'REOPEN_PENDING' && ps.can_cancel_reopen === true && str(ps.reopen_pending_req_id)) btnHtml = cancel('reopen-cancel', ps.reopen_pending_req_id);
+    else if (reason === 'CHECKED' && ps.can_reopen === true) btnHtml = '<button type="button" data-act="reopen-open">' + esc(L.reopen) + '</button>';
+    return '<div class="pp-banner is-lock" role="note" aria-labelledby="pp-lock-h">' + prep.LOCK_SVG +
+      '<div><p class="lk-h" id="pp-lock-h">' + esc(L.title) + '</p><p class="lk-p">' + esc(L.text) + '</p>' +
+      '<p class="lk-p lk-open">' + esc(L.editable) + '</p></div>' +
+      (btnHtml ? '<div class="lk-acts">' + btnHtml + '</div>' : '') + '</div>';
+  };
+  // 알림 줄: 잠금 안내 · 입찰 없음 사실 줄 · 다음 한 걸음 · 지난 개설 신청 · 취소 사유
   prep.caseNoticeHtml = function (m) {
     const v = m.view || {};
-    let h = '';
+    let h = prep.lockBannerHtml(m);   // 잠금은 1·2구간 전체에 걸린다 — 머리 바로 아래, 입찰 없음 상자보다 위
     const nb = prep.nobidOf(v);
     if (nb) h += prep.nobidBannerHtml(nb, !!m.canNotice);   // 입찰 없음 사실 줄 — 단계 막대 뒤, 다음 한 걸음 앞
     const next = prep.contractDone(m) || v.view_basis === 'PROPOSAL_ASSIGNEE' ? '' : prep.nextLine(v);   // 끝난 건에는 '다음 한 걸음'이 없다. 제안서 담당자는 1구간 값(과제)이 비어 와 이 줄이 틀리게 나온다
@@ -871,7 +905,7 @@
         : '<span class="pp-kind">' + esc(t.stateWord) + (t.kindText ? ' · ' + esc(t.kindText) : '') + '</span>') + (xa ? '<span class="pp-acts">' + xa + act + '</span>' : act) + '</div>' +
       (t.sub ? '<div class="pp-task-sub">' + esc(t.sub) + '</div>' : '') +
       (askUncheck ? confirmHtml(T.uncheckConfirm, 'uncheck-no', 'uncheck-ok', '완료 취소하기', '그대로 두기', t.cd, '완료 취소 확인') : '') +
-      (showFiles ? prep.filesHtml({ rows: m.attach, viewer: vw, meEmp: m.meEmp, role: m.role, stateCd: v.state_cd, uploading: m.uploading, showVoid: m.showVoid }) : '') + (x && x.tail ? str(x.tail) : '') + '</li>';
+      (showFiles ? prep.filesHtml({ rows: m.attach, viewer: vw, meEmp: m.meEmp, role: m.role, stateCd: v.state_cd, uploading: m.uploading, showVoid: m.showVoid, locked: m.leadLocked }) : '') + (x && x.tail ? str(x.tail) : '') + '</li>';
   };
   // 옛 한 장짜리 상세(5칸 단계 막대 + 과제 목록). 구간·단계 화면(preptask.js)이 없을 때의 대체 경로다.
   prep.caseHtml = function (m) {
@@ -1406,17 +1440,18 @@
         loadPlanDue(S.selected);
         model.pd = pdNow(); setP4Facts();
       }
+      const lockedStep = !!(pt.stepLocked && pt.stepLocked(d.view, S.stepIdx));   // 잠긴 단계의 첨부는 올리기·삭제 없이 내려받기만(발표 단계는 잠그지 않는다)
       const filesOf = function (kind, o) {   // 첨부 목록을 받았을 때만(담당자 지정 뒤, 볼 수 있는 사람)
         if (!Array.isArray(d.attach)) return '';
         return prep.filesHtml(Object.assign({ rows: d.attach, viewer: (d.view && d.view.viewer) || {}, meEmp: myEmp(), role: myRole(), stateCd: d.view.state_cd,
-          uploading: S.uploading, showVoid: false, task: kind }, o));
+          uploading: S.uploading, showVoid: false, task: kind, locked: lockedStep }, o));
       };
       if (curStep.kind === 'notice') {
         const vwr = (d.view && d.view.viewer) || {};
         const nFiles = Array.isArray(d.attach) ? d.attach.filter(function (r) { return r && r.valid && r.task_cd === 'NOTICE'; }).length : 0;
         const cell = model.row && model.row.cells && model.row.cells.NOTICE_CHECK ? model.row.cells.NOTICE_CHECK : {};
         model.notice = { state: ni.state, gaps: ni.gaps, html: ni.build ? ni.build() : '',
-          checks: pt.noticeChecks ? pt.noticeChecks(ni.ns || null, str(cell.notice_status_cd), { known: Array.isArray(d.attach), n: nFiles }, { canUpload: !!vwr.can_upload }, ni.inst) : [] };
+          checks: pt.noticeChecks ? pt.noticeChecks(ni.ns || null, str(cell.notice_status_cd), { known: Array.isArray(d.attach), n: nFiles }, { canUpload: !!vwr.can_upload && !lockedStep }, ni.inst) : [] };
         // 기관장 '미확인' 판정에 headcard의 조회 결과가 필요하다 — 3단계와 같은 한 기관 조회를 2단계에서도 한 번 시작한다(같은 기관이면 다시 읽지 않는다)
         try {
           const hcm = root.headcard, hid = str(d.view && d.view.institution_id);
@@ -3450,7 +3485,8 @@
       if (!sd.src && mdl.runId > 0 && !mdl.noSrc && Object.keys(sd.open).some(function (k) { return sd.open[k]; })) sdLoadSrc(sd, mdl.runId);
       if (x.refocus) S.refocus = x.refocus;
       const imp = sd.d.import || {};
-      if (!sd.autoTried && sd.d.can_edit === true && imp.auto_ready === true) { sd.autoTried = true; sdImport(sd, 'AUTO'); return; }
+      const lockedNow = !!prep.leadLockReason(S.detail && S.detail.view);   // 잠긴 동안에는 자동 가져오기를 부르지 않는다(서버 409 LEAD_LOCKED)
+      if (!sd.autoTried && !lockedNow && sd.d.can_edit === true && imp.auto_ready === true) { sd.autoTried = true; sdImport(sd, 'AUTO'); return; }
       repaintKeep();
     }).catch(function (e) {
       if (S.sd !== sd || sd.tok !== tok) return;
@@ -4061,7 +4097,12 @@
       case 'withdraw': onWithdraw(t.getAttribute('data-req')); return;
       case 'sub-go': if (t.getAttribute('aria-disabled') !== 'true') onSubmit(); return;   // 3단계 아래 [제출](12-07)
       case 'sub-cancel': if (t.getAttribute('aria-disabled') !== 'true') onWithdraw(t.getAttribute('data-req'), { okText: root.preptask && root.preptask.T.p4.subCancelOk, refocus: '[data-act="sub-go"]' }); return;
-      case 'reopen-open': S.reopen = { bid: S.selected, open: true, reason: '', err: '', busy: false }; S.refocus = '#ts-reopen-reason'; paintCase(); return;
+      case 'reopen-open': {
+        S.reopen = { bid: S.selected, open: true, reason: '', err: '', busy: false }; S.refocus = '#ts-reopen-reason';
+        const c = stepCtx(), k = c ? c.pt.STEPS.findIndex(function (s) { return s.id === 'PREP_APPR'; }) : -1;   // 머리 잠금 상자에서 눌러도 사유 칸이 있는 [제안서 품의] 단계로
+        if (k >= 0) { S.stepIdx = k; S.stepAuto = false; S.confirm = null; }
+        paintCase(); return;
+      }
       case 'reopen-close': S.reopen = null; S.refocus = '[data-act="reopen-open"]'; paintCase(); return;
       case 'reopen-go': if (t.getAttribute('aria-disabled') !== 'true') onReopen(); return;
       case 'reopen-cancel': if (t.getAttribute('aria-disabled') !== 'true') onWithdraw(t.getAttribute('data-req'), { okText: '확정 취소 요청을 취소했습니다.', refocus: '#ts-sub-state' }); return;

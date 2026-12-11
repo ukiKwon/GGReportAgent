@@ -892,6 +892,7 @@
     if (st === 409) {
       if (op === 'hold' && x.deferHold && ['COMMITTEE_RESULT_SET', 'SHEETS_EXIST', 'HAS_RECORDS'].includes(c)) return pt.RATE_HOLD_BLOCK;
       switch (c) {
+        case 'LEAD_LOCKED': return str(d.message) || prep.LOCK.text;
         case 'STALE_STAGE': case 'STALE_PLAN': return E.stale;
         case 'STATE_CHANGED': return E.stateChanged;
         case 'CASE_CLOSED': return E.closed;
@@ -1246,6 +1247,8 @@
     const sec = st.sections && typeof st.sections === 'object' ? st.sections : {}, mt = pt.planDate(s, st);
     const busy = (ui.busy || {})[key] || '', err = (ui.err || {})[key] || null;
     const ro = pt.stageReadOnly(st, gate);
+    // 잠긴 단계(gate.open = 잠금이 없을 때의 판정)에서도 위원회·이사회 개최일은 고칠 수 있다. 금리 승인일자는 잠긴다.
+    const dateRo = gate.open && !rate ? pt.stageReadOnly(st, gate.open) : ro;
     const errP = function (op) {
       if (!err || err.op !== op || !err.text) return '';
       const id = key === 'FIN_COMMITTEE' && op === 'hold' && err.text === pt.RATE_HOLD_BLOCK ? ' id="ts-rate-hold-warning"' : '';
@@ -1304,7 +1307,7 @@
       const dLbl = rate ? G.rt.date.label : G.date.label;
       const fact = '<dl class="ts-facts"><div><dt>' + esc(locked ? G.date.heldLabel : dLbl) + '</dt><dd><span class="m">' + esc(mt.tbd ? G.date.tbd : str(mt.date) || '—') + '</span></dd></div></dl>';
       if (locked) return fact + note(G.date.locked);
-      if (ro) return fact;
+      if (dateRo) return fact;
       const eDate = err && err.op === 'date' && err.text;
       const cal = isB ? '' : '<button type="button" id="ts-st-cal" data-act="stage-cal" aria-label="' + esc(rate ? G.rt.date.ariaCal : G.date.ariaCal(meet)) + '"' + (mt.tbd ? ' disabled' : '') + '>' + ICO_CAL + esc(G.date.cal) + '</button>';
       // 위원회(사용자 12-06)·이사회(12-07): 상시 안내·다음 구획 안내(.ts-next)를 빼고 한 줄 입력만. [저장] 옆 상태 글자 자리를 두고 prep.syncDateDirty가 저장값과 다를 때 채운다(is-unsaved).
@@ -1321,7 +1324,7 @@
       : rate ? (mt.date ? str(mt.date) + G.rt.date.sum : G.pending)
       : (mt.tbd ? G.date.tbd : mt.date ? str(mt.date) + (cmHas ? ' 개최' : ' 예정') : G.pending);
     // dirty(위원회·이사회): 날짜 초안은 prep.paintCase가 그리기 전에 담아 stUi.dateDirty[단계]로 넘긴다(DOM 값이라 여기서는 모른다). 이사회는 결과 등록 뒤 날짜 칸이 잠기므로 제외.
-    add('date', { show: true, done: dDone, glyph: dDone ? 'done' : '', sum: dSum, body: dateBody, dirty: !ro && !(isB && sec.result === true) && (ui.dateDirty || {})[key] === true });
+    add('date', { show: true, done: dDone, glyph: dDone ? 'done' : '', sum: dSum, body: dateBody, dirty: !dateRo && !(isB && sec.result === true) && (ui.dateDirty || {})[key] === true });
     if (isB) {
       // 2 이사회 자료 준비: 부서별 확인 → 자료 준비와 숫자 확인
       const mc = st.mat_check || {}, mDone = sec.mat_check === true, cDone = sec.cells === true, stale = st.mat_check_stale === true;
@@ -1416,6 +1419,17 @@
     return { can: true, why: '' };
   };
 
+  // [제안 준비완료] 뒤 잠기는 단계인가(12-11) — 1·2구간. 담당자 지정(변경은 열림)·제안발표(PT)·3구간은 아니다.
+  pt.stepLocked = function (view, idx) {
+    const s = pt.STEPS[pt.clampIdx(idx)];
+    return !!prep.leadLockReason(view) && (s.ph === 'bid' || s.ph === 'prep') && s.id !== 'PT' && s.id !== 'START';
+  };
+  // 잠긴 단계의 과제에는 [완료로 표시]·[완료 취소]를 그리지 않는다.
+  function lockTasks(view) {
+    if (!Array.isArray(view.tasks)) return view;
+    return Object.assign({}, view, { tasks: view.tasks.map(function (t) { return Object.assign({}, t, { can_check: false, can_uncheck: false, disabled_reason: '' }); }) });
+  }
+
   // 입찰공고확인 판정: true(누락 없음)·false(확인 필요)·undefined(아직 모름 — 공고 자료를 못 봄)
   pt.noticeOk = function (row) {
     const c = row && row.cells && row.cells.NOTICE_CHECK;
@@ -1427,6 +1441,7 @@
   pt.noticeConfirmDue = function (idx, view, row, rowState, notice) {
     const s = pt.STEPS[pt.clampIdx(idx)];
     if (s.kind !== 'notice' || !notice || notice.state !== 'ok' || (notice.gaps || []).length) return false;
+    if (pt.stepLocked(view, idx)) return false;   // 잠긴 건은 넘어가면서 '확인'을 적지 않는다
     return pt.markGate(view, row, rowState).can && pt.cellState(row, s.cd).mark !== 'DONE';
   };
   // 공고 자료(dashboard.js의 항목 it)에서 누락·미확인 항목 이름을 뽑는다. o: { hasLink, unhandled(예정일이 지났는데 공고 상태 기록이 없음) }
@@ -1891,15 +1906,15 @@
       const t = prep.taskModel(by[cd], by, vw, all.indexOf(by[cd]));
       const d = docs[cd] || {};
       if (t.act === 'check') {
-        if (cd === 'T1' && d.confirmed !== true) { t.act = ''; t.sub = T.foldNeedConfirm; }   // 12-11 (10)-6 — 확정 전에는 [완료로 표시]를 그리지 않는다(서버 409 SUMMARY_NOT_CONFIRMED)
+        if (cd === 'T1' && d.confirmed !== true) { t.act = ''; t.sub = d.state === 'ok' ? T.foldNeedConfirm : ''; }   // 12-11 (10)-6 — 확정 전에는 [완료로 표시]를 그리지 않는다(서버 409 SUMMARY_NOT_CONFIRMED). 읽는 중·실패면 확정 여부를 모르니 안내하지 않는다
         else t.sub = T.foldCheckHint;   // 옛 문구('작성 화면은 준비 중')를 대신한다
       }
       const live = t.state === 'TODO' || t.state === 'DONE';
       const open = live && (t.state !== 'DONE' || !!fo[cd]);
       let acts = '';
-      const wnote = live && vw.is_assignee && d.empty && cd === 'T1';   // 판이 없을 때만 — [작성 시작]이 첫 판을 바로 저장한다고 알린다
+      const wnote = live && vw.is_assignee && !m.leadLocked && d.empty && cd === 'T1';   // 판이 없을 때만 — [작성 시작]이 첫 판을 바로 저장한다고 알린다
       const wnId = 'ts-wn-' + cd;
-      if (live && vw.is_assignee) acts += '<button type="button" class="pp-act" data-act="doc-edit" data-task="' + esc(cd) + '"' + (wnote ? ' aria-describedby="' + wnId + '"' : '') + ' aria-label="\'' + esc(t.name) + '\' ' + esc(d.empty ? T.docWrite : T.docEdit) + '">' + esc(d.empty ? T.docWrite : T.docEdit) + '</button>';
+      if (live && vw.is_assignee && !m.leadLocked) acts += '<button type="button" class="pp-act" data-act="doc-edit" data-task="' + esc(cd) + '"' + (wnote ? ' aria-describedby="' + wnId + '"' : '') + ' aria-label="\'' + esc(t.name) + '\' ' + esc(d.empty ? T.docWrite : T.docEdit) + '">' + esc(d.empty ? T.docWrite : T.docEdit) + '</button>';
       if (t.state === 'DONE') acts += '<button type="button" class="pp-act" data-act="doc-toggle" data-task="' + esc(cd) + '" aria-expanded="' + (open ? 'true' : 'false') + '">' + esc(open ? T.docFold : T.docShow) + '</button>';
       const wn = wnote ? '<p class="ts-note" id="' + wnId + '">' + esc(T.docWriteNote) + '</p>' : '';
       const body = wn + (!open ? '' : '<div class="ts-fold" tabindex="0" role="region" aria-label="' + esc(t.name + ' 내용') + '">' +
@@ -2739,7 +2754,7 @@
     if (sd && sd.state === 'later') return box(headOnly + note(K.later));
     if (!sd || sd.state === 'loading') return box(headOnly + '<p class="ts-note" role="status">' + esc(K.loading) + '</p>');
     if (sd.state === 'err') return box(headOnly + note(sd.status === 403 || sd.status === 404 ? K.noView : K.loadErr));
-    const mdl = pt.sdModel(sd.d), edit = mdl.canEdit, imp = mdl.imp;
+    const mdl = pt.sdModel(sd.d), edit = mdl.canEdit && !x.locked, imp = mdl.imp;
     const lr = imp.last_run && typeof imp.last_run === 'object' ? imp.last_run : null;
     const busyImp = sd.importing === true;
     const listed = mdl.items.length > 0;
@@ -2794,13 +2809,13 @@
     });
     // ⑦ 파일 안내 · 읽기 이유 · ⑧ 상태 줄
     h += '<p class="ts-note">' + esc(edit ? K.noUpload : K.noUploadView) + '</p>';
-    if (!edit) {
+    if (!edit && !x.locked) {   // 잠금 이유는 머리의 잠금 상자가 말한다
       const why = x.ended ? K.roEnded : mdl.editBlock === 'STATE' ? K.roState : '';
       if (why) h += note(why);
     }
     h += '<p class="st-line' + (sd.line && sd.lineErr ? ' st-err' : '') + '" id="sd-line" role="' + (sd.line && sd.lineErr ? 'alert' : 'status') + '">' + esc(sd.line || '') + '</p>';
     const busy = sd.busy || {};
-    const rowO = { edit: edit, check: mdl.canCheck, busy: busy, openId: sd.openItem, imported: mdl.extract.length > 0 };
+    const rowO = { edit: edit, check: mdl.canCheck && !x.locked, busy: busy, openId: sd.openItem, imported: mdl.extract.length > 0 };
     // ⑨ 묶음 상자들 / 목록 0건
     if (!listed) {
       let msg;
@@ -2885,6 +2900,7 @@
       }
     }
     if (code === 'STATE_CHANGED') return out(prep.ERR_BY_CODE.STATE_CHANGED.text, { where: 'line', after: 'closeReload' });
+    if (status === 409 && code === 'LEAD_LOCKED') return out(p.message || prep.LOCK.text, { where: 'line', after: 'closeReload' });
     if (status === 403) return out('이 건의 담당 영업만 서류 목록을 고칠 수 있습니다. 담당이 바뀌었을 수 있어 최신 상태를 불러왔습니다.', { where: 'line', after: 'closeReload' });
     if (status === 404) return out('이 서류를 찾을 수 없습니다. 최신 목록을 불러왔습니다.', { where: 'line', after: 'reload' });
     if (code === 'STALE_IMPORT') return out('그사이 다른 담당자가 공고에서 가져왔거나 공고 파일이 바뀌었습니다. 최신 목록을 불러왔습니다.', { where: 'line', after: 'reload' });
@@ -2995,7 +3011,7 @@
     let b;
     if (d.state === 'loading') b = '<p class="pa-note" role="status">' + esc(K.dueLoading) + '</p>';
     else if (d.state !== 'ok') b = '<p class="pa-note" role="alert">' + esc(K.dueFail) + '</p><div class="pa-row"><button type="button" id="pd-retry" data-act="pd-retry">' + esc(K.retry) + '</button></div>';
-    else if (d.canEdit) {
+    else if (d.canEdit && !(m && m.leadLocked)) {   // 잠기면 작성기한은 읽기, 아래 최종 제출 기한은 그대로
       b = '<div class="ts-form"><label class="pa-sub" for="pd-date">' + esc(K.dueHead) + '</label><input id="pd-date" type="date" value="' + esc(d.date) + '"' + (d.busy ? ' readonly' : '') + ' aria-describedby="pd-err">' +
         '<button type="button" data-act="pd-save"' + (d.busy ? ' aria-disabled="true"' : '') + '>' + esc(d.busy ? K.dueSaving : K.dueSave) + '</button></div>';
     } else b = '<div class="ts-form"><span class="pa-sub">' + esc(K.dueHead) + '</span><span>' + esc(d.date || K.dueNone) + '</span></div>';
@@ -3020,13 +3036,13 @@
     let box = pxa && m.access ? pxa.assignBoxHtml(m.access, m.pa, due) : '';
     if (!box || box.indexOf('class="pa-due"') < 0) box += '<div class="pa-sec" id="pd-sec"><div class="pa-sec-b">' + due + '</div></div>';   // 배정 상자가 없거나 꺼진 건: 마감일은 따로 한 상자
     const sc = str(v.state_cd);
-    const end = PROPOSAL_STATES.indexOf(sc) >= 0 ? prep.endHtml(v, { confirm: m.confirm, withdrawing: m.withdrawing }, pt.PREP4.startBtn ? { startOnlyWritable: true } : { noStart: true }) : (sc === 'CANCELLED' ? '' : note(T.proposalLater));
+    const end = PROPOSAL_STATES.indexOf(sc) >= 0 ? prep.endHtml(v, { confirm: m.confirm, withdrawing: m.withdrawing }, pt.PREP4.startBtn && !m.leadLocked ? { startOnlyWritable: true } : { noStart: true }) : (sc === 'CANCELLED' ? '' : note(T.proposalLater));
     return box + end;
   };
   // 2단계: 제안서 확정본(자동 연계, 읽기 전용) → 제출서류 목록
   pt.p4WriteHtml = function (m, v) {
     const sdm = pt.sdLater(v) ? { state: 'later' } : m.submitDocs;
-    return pt.finalDocsHtml(pt.proposalFinalOf(v)) + pt.submitDocsHtml(sdm, { marked: '', noMark: true, ended: str(v.state_cd) === 'CANCELLED' || !!(m.row && m.row.ended) });
+    return pt.finalDocsHtml(pt.proposalFinalOf(v)) + pt.submitDocsHtml(sdm, { marked: '', noMark: true, locked: m.leadLocked === true, ended: str(v.state_cd) === 'CANCELLED' || !!(m.row && m.row.ended) });
   };
   // 3단계 아래 [제출] 상자(12-07). 서버 view.proposal_submit = { status NONE|PENDING|SUBMITTED, submitted_on, pending_req_id, can_submit, can_cancel }.
   // 키가 없거나(옛 서버) null(열람 허가 경로)이면 상자를 아예 그리지 않는다.
@@ -3133,16 +3149,22 @@
 
   // m: prep.caseHtml과 같은 모델 + { row, marks, rowState, idx, markBusy }
   pt.bodyHtml = function (m) {
-    const v = m.view || {};
     const idx = pt.clampIdx(m.idx);
+    const locked = pt.stepLocked(m.view, idx);
+    if (locked) m = Object.assign({}, m, { leadLocked: true, view: lockTasks(m.view || {}) });
+    const v = m.view || {};
     const s = pt.STEPS[idx];
     const n = pt.STEPS.length;
-    const gate = pt.markGate(v, m.row, m.rowState);
+    const realGate = pt.markGate(v, m.row, m.rowState);
+    const gate = locked ? { can: false, why: '', open: realGate } : realGate;
     const ctx = { confirm: m.confirm, withdrawing: m.withdrawing };
     const sk = pt.stageKind(s);   // 5·6·7단계 — 본문과 완료 조건 줄은 stageBodyHtml이 상태 줄 뒤에 그린다
     const p4 = pt.isPrep4(s);     // 제안서 작성 구간 4단계(12-07) — 본문 맨 위 완료 조건 체크 목록은 p4BodyHtml이 그린다
     let h = '<div class="ts-pos">' + esc(pt.phaseLabel(s.ph)) + ' · ' + pt.stepNo(idx) + ' / ' + pt.phaseSize(s.ph) + '</div>' +
-      '<h3 class="ts-step-title" id="ts-step-title" tabindex="-1">' + esc(s.label) + '</h3>' + (sk || p4 ? '' : pt.condHtml(s, v, m.row, m.marks));
+      (locked ? '<div class="ts-titlerow">' : '') +
+      '<h3 class="ts-step-title" id="ts-step-title" tabindex="-1">' + esc(s.label) + '</h3>' +
+      (locked ? '<span class="ts-locktag">' + prep.LOCK_SVG + esc(prep.LOCK.tag) + '</span></div>' : '') +
+      (sk || p4 ? '' : pt.condHtml(s, v, m.row, m.marks));
     if (s.kind === 'start') {
       const sc = str(v.state_cd);
       if (sc === 'CONFIRMED' || sc === 'OPEN_PENDING') h += note((v.viewer && v.viewer.assignee_locked === true) ? T.startHintWatch : T.startHint) + prep.endHtml(v, ctx);
@@ -3252,6 +3274,7 @@
     const s = pt.STEPS[i + 1];
     if (!s) return '';
     const cur = pt.STEPS[i], title = T.nextAskTitle(cur);   // 모든 [다음] 확인 창 제목: '<지금 단계 이름> 확인'(사용자 12-06)
+    if (pt.stepLocked(x.view, i)) return askBox(title, T.nextAsk(s.label, true), '', askBtn('pp-nx-no', T.nextNo) + askBtn('pp-nx-ok', T.nextOk, true));   // 잠긴 단계: 확정본 지정·완료 표시를 묻지 않는다
     const files = pt.confirmAskFiles(i, x.view, x.attach);
     if (files) {
       const one = files.length === 1;

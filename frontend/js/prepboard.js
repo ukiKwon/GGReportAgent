@@ -556,6 +556,7 @@
   pb.saveError = function (status, code, c) {
     const inst = str(c && c.inst), col = str(c && c.col), msg = str(c && c.msg).trim();
     // 서버가 정한 업무 코드: 서버 문구(c.msg)가 있으면 그것, 없으면 기본 문구. 화면에는 esc()/textContent로 들어간다
+    if (status === 409 && code === 'LEAD_LOCKED') return '제안 준비가 완료되어 작성 내용을 수정할 수 없습니다.';   // 고정 문구(12-11)
     if (status === 409 && code === 'REOPEN_BLOCKED') return msg || '같은 목표 건에 진행 중인 새 제안 건이 있어 결과를 되돌릴 수 없습니다. 그 건을 먼저 정리하세요.';
     if (status === 409 && code === 'PREP_ALREADY_ACTIVE') return msg || inst + '은(는) 이미 제안 확정되어 사전준비가 진행 중입니다. [새로 고침]으로 최신 상태를 확인하세요.';
     if (status === 422 && code === 'PII_BLOCKED') return msg || '개인정보로 보이는 값이 있어 저장하지 않았습니다. 그 값을 지우고 다시 하세요.';

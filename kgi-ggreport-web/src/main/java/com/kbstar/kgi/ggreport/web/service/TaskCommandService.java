@@ -503,13 +503,14 @@ public class TaskCommandService {
         return Teams.SUBMITTED_STATUS.equals(status) ? "SUBMITTED" : "APPROVED";
     }
 
-    /** 제출·승인 뒤 잠금의 409(12-11 ⑬ⓐ) — TaskFileService 가 같이 쓴다. verb = "수정할"·"파일을 바꿀". */
+    /**
+     * 제출·승인 뒤 잠금의 409(12-11 ⑬ⓐ) — TaskFileService·DocCheckService 가 같이 쓴다.
+     * 문구는 12-11 사용자 확정: 1차완료(제출 요청)면 "제출 요청된…", 그 밖(2차완료 등)은 "승인된…". verb 는 호출부 호환용으로 받지만 문구에는 쓰지 않는다.
+     */
     static ApiException submitLocked(String team, String status, String verb) {
         String msg = Teams.SUBMITTED_STATUS.equals(status)
-                ? "제출한 작업은 팀장 결재가 끝날 때까지 " + verb + " 수 없습니다. 고쳐야 하면 팀장께 반려를 요청해 주세요."
-                : Teams.REOPEN_TEAMS.contains(team)
-                ? "승인이 끝난 작업은 " + verb + " 수 없습니다. 고쳐야 하면 결재한 분께 [승인 취소]를 요청해 주세요."
-                : "승인이 끝난 작업은 " + verb + " 수 없습니다.";
+                ? "제출 요청된 제안서는 작업물 수정을 할 수 없습니다."
+                : "승인된 제안서는 작업물을 수정할 수 없습니다.";
         return DesignReviewService.coded(409, "TASK_LOCKED", msg);
     }
 
@@ -567,23 +568,23 @@ public class TaskCommandService {
     private static ApiException reopenRefused(String block) {
         switch (block) {
             case "NOT_ALLOWED":
-                return new ApiException(403, "이 작업의 승인을 취소할 수 있는 결재자가 아닙니다.");
+                return new ApiException(403, "이 작업의 잠금을 해제할 수 있는 결재자가 아닙니다.");
             case "NOT_SUPPORTED":
-                return DesignReviewService.coded(409, "REOPEN_NOT_SUPPORTED", "영업·전산 작업만 승인을 취소할 수 있습니다.");
+                return DesignReviewService.coded(409, "REOPEN_NOT_SUPPORTED", "영업·전산 작업만 잠금을 해제할 수 있습니다.");
             case "NOT_APPROVED":
-                return DesignReviewService.coded(409, "NOT_APPROVED", "승인이 끝난(2차완료) 작업만 승인을 취소할 수 있습니다.");
+                return DesignReviewService.coded(409, "NOT_APPROVED", "승인이 끝난(2차완료) 작업만 잠금을 해제할 수 있습니다.");
             case "SUBMIT_PENDING":
-                return DesignReviewService.coded(409, "SUBMIT_PENDING", "제안서 제출 확인을 기다리는 건이라 승인을 취소할 수 없습니다.");
+                return DesignReviewService.coded(409, "SUBMIT_PENDING", "제안서 제출 확인을 기다리는 건이라 잠금을 해제할 수 없습니다.");
             case "ALREADY_SUBMITTED":
-                return DesignReviewService.coded(409, "ALREADY_SUBMITTED", "제안서 제출이 확정된 건이라 승인을 취소할 수 없습니다. 먼저 제출 확정 취소를 요청해 주세요.");
+                return DesignReviewService.coded(409, "ALREADY_SUBMITTED", "제안서 제출이 확정된 건이라 잠금을 해제할 수 없습니다. 먼저 제출 확정 취소를 요청해 주세요.");
             case "CASE_CLOSED":
-                return DesignReviewService.coded(409, "CASE_CLOSED", "결과가 정해진(끝난) 건이라 승인을 취소할 수 없습니다.");
+                return DesignReviewService.coded(409, "CASE_CLOSED", "결과가 정해진(끝난) 건이라 잠금을 해제할 수 없습니다.");
             case "CASE_FINALIZED":
-                return DesignReviewService.coded(409, "CASE_FINALIZED", "최종 확정된 건이라 승인을 취소할 수 없습니다.");
+                return DesignReviewService.coded(409, "CASE_FINALIZED", "최종 확정된 건이라 잠금을 해제할 수 없습니다.");
             case "DESIGN_IN_PROGRESS":
-                return DesignReviewService.coded(409, "DESIGN_IN_PROGRESS", "디자이너 작업이 의견을 받는 중이거나 영업부장 결재 중입니다. 디자이너 작업이 작성중으로 돌아간 뒤 승인을 취소할 수 있습니다.");
+                return DesignReviewService.coded(409, "DESIGN_IN_PROGRESS", "디자이너 작업이 의견을 받는 중이거나 영업부장 결재 중입니다. 디자이너 작업이 작성중으로 돌아간 뒤 잠금을 해제할 수 있습니다.");
             case "DESIGN_FINALIZED":
-                return DesignReviewService.coded(409, "DESIGN_FINALIZED", "디자이너 최종본이 확정된 건이라 승인을 취소할 수 없습니다.");
+                return DesignReviewService.coded(409, "DESIGN_FINALIZED", "디자이너 최종본이 확정된 건이라 잠금을 해제할 수 없습니다.");
             default:
                 return DesignReviewService.stateChanged();
         }

@@ -31,6 +31,8 @@ import java.util.Set;
 @Component
 public class PrepLeadLock {
     public static final String CODE = "LEAD_LOCKED";
+    /** 12-11 사용자 확정 문구 — 세 잠금 사유 모두 같다. */
+    static final String LOCKED_MESSAGE = "제안 준비가 완료되어 작성 내용을 수정할 수 없습니다.";
     public static final String R_CHECK_PENDING = "CHECK_PENDING", R_CHECKED = "CHECKED", R_REOPEN_PENDING = "REOPEN_PENDING";
 
     /** 잠그는 현황표 칸(1·2구간 손 체크). PT·결과·협약·사후 관리는 넣지 않는다. 자동 칸은 원래 409 NOT_MANUAL. */
@@ -107,15 +109,11 @@ public class PrepLeadLock {
         return null;
     }
 
+    /** 잠금 409. 문구는 사유와 무관하게 하나(12-11 사용자 확정). lock_reason 은 화면 이유 표시용으로 그대로 싣는다. */
     static ApiException locked(String reason) {
-        String msg = R_CHECK_PENDING.equals(reason)
-                ? "제안 준비완료 결재 중이라 고칠 수 없습니다. 날짜·장소만 고칠 수 있습니다. 고치려면 결재 요청을 취소하세요."
-                : R_REOPEN_PENDING.equals(reason)
-                ? "확정 취소 결재 중이라 아직 고칠 수 없습니다. 결재가 끝나면 고칠 수 있습니다."
-                : "영업팀장 확인이 끝나 고칠 수 없습니다. 날짜·장소만 고칠 수 있습니다. 고치려면 [확정 취소]를 요청하세요.";
         Map<String, Object> d = new LinkedHashMap<String, Object>();
         d.put("code", CODE);
-        d.put("message", msg);
+        d.put("message", LOCKED_MESSAGE);
         d.put("lock_reason", reason);
         return ApiException.withDetail(409, d);
     }

@@ -618,6 +618,7 @@
     if (!status) return R('서버에 연결하지 못했습니다. 입력한 내용은 그대로 있습니다.', 'none', { code: 'NETWORK' });
     if (status === 409) {
       switch (code) {
+        case 'LEAD_LOCKED': return R('제안 준비가 완료되어 작성 내용을 수정할 수 없습니다.', 'locked');   // 고정 문구(서버 message 미사용, 12-11)
         case 'VER_CHANGED': return R(isn.verChangedText('', '', 0, 0), 'verchanged');
         case 'FORM_STALE': {
           const keys = arr(d.stale_keys);

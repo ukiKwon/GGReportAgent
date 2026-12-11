@@ -42,7 +42,8 @@
     summaryFail: '제안서 점검 결과를 불러오지 못했습니다. 업로드·제출은 그대로 됩니다.',
     err: {
       stale: '그사이 파일이 바뀌어 점검 결과를 새로 불러왔습니다. 다시 표시해 주세요.',
-      locked: '제출한 작업이라 파일과 표시를 바꿀 수 없습니다.',
+      locked: '승인된 제안서는 작업물을 수정할 수 없습니다.',
+      lockedSubmitted: '제출 요청된 제안서는 작업물 수정을 할 수 없습니다.',
       busy: '지금 다른 파일을 점검하고 있습니다. 1분쯤 뒤 다시 눌러 주세요.',
       busyUpload: '파일을 점검하지 못해 업로드하지 않았습니다. 잠시 뒤 다시 업로드해 주세요.',
       active: '매크로·스크립트가 들어 있는 파일은 업로드할 수 없습니다. 매크로를 뺀 pptx로 저장해 다시 업로드해 주세요.',
@@ -175,12 +176,21 @@
   dc.errorDetailText = function (body) {   // 평문 detail(올리기 규칙 위반 문장 등) — 기존 동작 유지용
     return body && typeof body.detail === 'string' ? body.detail : '';
   };
+  dc.errorMessage = function (body) {   // 객체 detail 의 업무 문구(서버 message) — 화면 문구에는 쓰지 않는다(12-11)
+    const d = body && body.detail;
+    return d && typeof d === 'object' && typeof d.message === 'string' ? d.message : '';
+  };
+  // 잠긴 작업의 고정 문구(12-11 사용자 확정). 상태가 1차완료면 제출 요청 문구, 그 밖·상태를 모르면 승인 문구.
+  dc.lockedText = function (taskStatus) {
+    return taskStatus === '1차완료' ? COPY.err.lockedSubmitted : COPY.err.locked;
+  };
   // ctx: ack | recheck | ctx | load | upload | delete | submit. reload: 'both'(요약+상세) | 'files'(목록) | null
-  dc.errorFor = function (status, code, ctx, detailText) {
+  // taskStatus: 잠김 문구를 고를 작업 상태(TASK_LOCKED 일 때만 쓴다)
+  dc.errorFor = function (status, code, ctx, detailText, taskStatus) {
     const E = COPY.err;
     if (!status) return { text: ctx === 'submit' ? E.netSubmit : E.net, reload: null };
     if (status === 409 && code === 'DOC_CHECK_STALE') return { text: E.stale, reload: 'both' };
-    if (status === 409 && code === 'TASK_LOCKED') return { text: E.locked, reload: null };
+    if (status === 409 && code === 'TASK_LOCKED') return { text: dc.lockedText(taskStatus), reload: null };
     if (status === 503 && code === 'DOC_CHECK_BUSY') return { text: ctx === 'upload' ? E.busyUpload : E.busy, reload: null };
     if (status === 400 && code === 'ACTIVE_CONTENT') return { text: E.active, reload: null };
     if (status === 401) return { text: E.auth, reload: null };

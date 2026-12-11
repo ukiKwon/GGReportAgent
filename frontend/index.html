@@ -1347,6 +1347,8 @@
   .dg-hint { font-size:14px; color:var(--muted); }
   #dg-memo { width:100%; box-sizing:border-box; }
   #dg-actions button:disabled { opacity:.55; cursor:not-allowed; }
+  #dg-upload-row[hidden], #dg-actions button[hidden], #dg-why[hidden], #dg-memo[hidden], #dg-memo-h[hidden] { display:none; }
+  #dg-memo[readonly] { background:var(--panel2); border-color:var(--line); color:var(--muted); }
   /* 제안서 점검(NEXT 106) — 작업함 #dg-files. 규격 design-reviewer 2026-11-23 106 */
   .dc-h { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
   .dc-sum { display:inline-flex; flex-wrap:wrap; gap:6px; font-size:14px; font-weight:400; color:var(--muted); }
@@ -1536,6 +1538,29 @@
   .pp-banner.is-nobid { display:flex; flex-wrap:wrap; align-items:center; gap:6px; border:1px solid var(--orange); box-shadow:none;
                         background:color-mix(in srgb, var(--orange) 8%, transparent); color:var(--fg); }
   .pp-banner.is-nobid .pp-glyph { color:color-mix(in srgb, var(--orange) 72%, var(--fg)); }
+  /* 잠금 안내(12-11 A안, design 6-1·6-2) — 기관 상세와 작업함 #dg-lock 이 같이 쓴다. 입찰 없음 상자와 같은 모양, 새 색 없음 */
+  .pp-banner.is-lock { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:4px 10px; align-items:start; margin:12px 0; padding:10px 12px;
+                       border:1px solid var(--orange); box-shadow:none; background:color-mix(in srgb, var(--orange) 8%, var(--panel)); color:var(--fg); }
+  .pp-banner.is-lock[hidden] { display:none; }
+  .lk-ic { width:16px; height:16px; flex:none; fill:none; stroke:currentColor; stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round; }
+  .is-lock > .lk-ic { margin-top:3px; color:color-mix(in srgb, var(--orange) 72%, var(--fg)); }
+  .is-lock .lk-h { margin:0; font-size:15px; font-weight:700; color:color-mix(in srgb, var(--orange) 72%, var(--fg)); }
+  .is-lock .lk-p { margin:2px 0 0; font-size:14px; }
+  .is-lock .lk-open { margin-top:6px; padding-top:6px; border-top:1px solid color-mix(in srgb, var(--orange) 30%, var(--panel)); }
+  .lk-acts { display:flex; gap:8px; }
+  .lk-form { display:flex; flex-direction:column; gap:6px; margin-top:10px; padding-top:10px; border-top:1px solid color-mix(in srgb, var(--orange) 30%, var(--panel)); }
+  .lk-form label { font-size:14px; font-weight:700; }
+  .lk-form textarea { width:100%; box-sizing:border-box; resize:vertical; font:inherit; font-size:14px; padding:5px 10px; border:1px solid var(--line-strong); border-radius:var(--r); }
+  .lk-form textarea[aria-invalid="true"] { border-color:var(--red); box-shadow:0 0 0 1px var(--red); }
+  .lk-form .lk-acts { justify-content:flex-end; }
+  .lk-req { color:var(--red); margin-left:2px; }
+  .lk-err { margin:0; font-size:14px; color:var(--red); }
+  .lk-cnt { align-self:flex-end; font-size:14px; font-family:var(--mono); color:var(--muted); }
+  .lk-form button.lk-danger { color:var(--red); border-color:var(--red); }
+  @media (max-width:640px) { .pp-banner.is-lock { grid-template-columns:auto minmax(0,1fr); } .is-lock > .lk-acts { grid-column:2; } }
+  .ts-titlerow { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .ts-locktag { margin-left:auto; display:inline-flex; align-items:center; gap:4px; font-size:14px; color:var(--muted); }
+  .ts-locktag .lk-ic { width:14px; height:14px; }
   .pp-cwarn { flex:1 0 100%; display:flex; gap:6px; align-items:center; font-size:14px; font-weight:700; word-break:keep-all;
               color:color-mix(in srgb, var(--orange) 72%, var(--fg)); }
   .pp-cwarn .pp-glyph { color:currentColor; }
@@ -5623,6 +5648,7 @@ review, the verdict, and DESIGN.md
       <p id="dg-empty" class="wf-empty">위 표에서 작업을 고르세요.</p>
       <div id="dg-detail" style="display:none;">
         <h3 id="dg-title"></h3>
+        <div id="dg-lock" class="pp-banner is-lock" role="note" aria-labelledby="dg-lock-h" hidden></div>
         <div id="dg-pkg"></div>
         <h4 class="dc-h">내 작업물 <span id="dc-sum" class="dc-sum"></span></h4>
         <p class="dc-lead">업로드한 pptx·pdf에 이 기관이 아닌 다른 기관의 정식 이름이 있는지 찾습니다. 찾지 못했다고 다른 기관 이름이 없다는 뜻은 아닙니다.</p>

@@ -136,7 +136,7 @@ test('오류: detail 객체에서 code를 읽고, 규격 5-1 표대로 문구를
   assert.strictEqual(dc.errorDetailText({ detail: { code: 'A' } }), '');
   const E = dc.errorFor;
   assert.deepStrictEqual(E(409, 'DOC_CHECK_STALE', 'ack'), { text: '그사이 파일이 바뀌어 점검 결과를 새로 불러왔습니다. 다시 표시해 주세요.', reload: 'both' });
-  assert.strictEqual(E(409, 'TASK_LOCKED', 'upload').text, '제출한 작업이라 파일과 표시를 바꿀 수 없습니다.');
+  assert.strictEqual(E(409, 'TASK_LOCKED', 'upload').text, '승인된 제안서는 작업물을 수정할 수 없습니다.');   // 상태를 모르면 승인 문구(12-11)
   assert.strictEqual(E(503, 'DOC_CHECK_BUSY', 'recheck').text, '지금 다른 파일을 점검하고 있습니다. 1분쯤 뒤 다시 눌러 주세요.');
   assert.strictEqual(E(503, 'DOC_CHECK_BUSY', 'upload').text, '파일을 점검하지 못해 업로드하지 않았습니다. 잠시 뒤 다시 업로드해 주세요.');
   assert.strictEqual(E(400, 'ACTIVE_CONTENT', 'upload').text, '매크로·스크립트가 들어 있는 파일은 업로드할 수 없습니다. 매크로를 뺀 pptx로 저장해 다시 업로드해 주세요.');

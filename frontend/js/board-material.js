@@ -216,6 +216,7 @@
   mat.createError = function (x) {
     if (x.net) return T.NET;
     const d = detailOf(x), code = d ? str(d.code) : '', msg = d ? str(d.message) : detailText(x);
+    if (x.status === 409 && code === 'LEAD_LOCKED') return '제안 준비가 완료되어 작성 내용을 수정할 수 없습니다.';   // 고정 문구(12-11)
     if (code === 'UI_ID_REQUIRED') return '화면 오류로 만들지 못했습니다. 새로고침한 뒤 다시 시도해 주세요.';
     if (x.status === 403) return '이 입찰 건의 담당자만 자료를 만들 수 있습니다. 담당이 바뀌었을 수 있으니 목록을 새로 불러와 주세요.';
     if (x.status === 404) return '입찰 건을 찾지 못했습니다. 목록을 새로 고쳐 주세요.';
@@ -288,6 +289,7 @@
     const field = function (f, text) { return { type: 'field', field: f, text: text }; };
     if (!x || x.net || st === 0 || st >= 500) return box('서버에 연결하지 못했습니다.', '처리됐는지 확인하려면 [새로 고치기]를 눌러 주세요.', kind === 'decide' ? I : R);
     if (code === 'UI_ID_REQUIRED') return box('화면 오류로 처리하지 못했습니다.', '새로고침한 뒤 다시 시도해 주세요.');
+    if (st === 409 && code === 'LEAD_LOCKED') return box('제안 준비가 완료되어 작성 내용을 수정할 수 없습니다.', '', kind === 'decide' ? I : R);   // 고정 문구(12-11)
     if (kind === 'decide') {
       if (st === 422) return field('comment', '의견에 개인정보로 보이는 값이 있어 보내지 않았습니다. 그 부분을 지우거나 가린 뒤 다시 보내 주세요.');
       if (st === 409 && code === 'APPROVER_ROLE_MISMATCH') return box('영업팀장이 관련된 제출이라 영업부장만 승인할 수 있습니다.', '반려하면 담당자가 다시 제출할 수 있습니다.');

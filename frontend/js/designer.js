@@ -459,6 +459,83 @@
     });
   };
 
+  // ── 제출·승인 뒤 잠금과 [잠금 해제](12-11, 사용자 확정 문구). 판정은 서버 GET /tasks/{id}/approval-state ──
+  const LOCK_TEXT = {
+    title: '상태 잠김',
+    submitted: '제출 요청된 제안서는 작업물 수정을 할 수 없습니다.',
+    approved: '승인된 제안서는 작업물을 수정할 수 없습니다.',
+    lead: '제출 승인된 작업입니다. 담당자 파일을 지금 수정할 수 없습니다.',
+  };
+  const CLOSED_BLOCK = '끝난 건이라 잠금을 해제할 수 없습니다.';
+  // reopen_block 이 이 표에 있으면 결재자에게만 오는 값이다(NOT_ALLOWED·NOT_SUPPORTED·NOT_APPROVED 는 아무것도 보이지 않는다)
+  const REOPEN_BLOCK = {
+    SUBMIT_PENDING: '제안 준비완료 결재 중이라 잠금을 해제할 수 없습니다. 결재 처리 후 잠금 해제 신청 가능합니다.',
+    ALREADY_SUBMITTED: '제안 준비완료가 확인되어 잠금을 해제할 수 없습니다.',
+    DESIGN_IN_PROGRESS: '디자이너가 이 작업을 바탕으로 만든 디자인이 제출·승인된 상태라 잠금을 해제할 수 없습니다.',
+    DESIGN_FINALIZED: '디자인 작업이 최종 완료되어 잠금을 해제할 수 없습니다.',
+    CASE_CLOSED: CLOSED_BLOCK,
+    CASE_FINALIZED: CLOSED_BLOCK,
+  };
+  const REASON_EMPTY = '잠금 해제 사유를 적으세요.';
+  const LOCK_SVG = '<svg class="lk-ic" viewBox="0 0 12 12" aria-hidden="true"><rect x="2.5" y="5.5" width="7" height="5" rx="1"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5"/></svg>';
+  designer.REOPEN_MAX = 500;
+
+  // 승인 상태를 아직 못 받았으면 작업 상태(1차·2차완료)로 판단한다.
+  designer.isLocked = function (task, info) {
+    if (!task) return false;
+    return !!(info && info.locked === true) || task.status === '1차완료' || task.status === '2차완료';
+  };
+  // → null(잠기지 않음) | { text, canReopen, block }
+  designer.lockModel = function (task, info) {
+    if (!designer.isLocked(task, info)) return null;
+    const x = info || {};
+    const code = x.lock_code || (task.status === '1차완료' ? 'SUBMITTED' : 'APPROVED');
+    const canReopen = x.can_reopen === true;
+    const block = !canReopen && own(REOPEN_BLOCK, x.reopen_block) ? REOPEN_BLOCK[x.reopen_block] : '';
+    const text = code === 'SUBMITTED' ? LOCK_TEXT.submitted : (canReopen || block) ? LOCK_TEXT.lead : LOCK_TEXT.approved;
+    return { text: text, canReopen: canReopen, block: block };
+  };
+  // form: null | { open, err, busy }. 사유 글과 글자 수는 renderLock 이 값으로 넣는다(마크업에 싣지 않아 입력 중에 다시 그리지 않는다).
+  designer.lockHtml = function (model, form) {
+    if (!model) return '';
+    const f = model.canReopen && form && form.open ? form : null;
+    const formHtml = !f ? '' : '<div class="lk-form"><label for="dg-reopen-reason">잠금 해제 사유<span class="lk-req" aria-hidden="true">*</span></label>' +
+      '<textarea id="dg-reopen-reason" rows="3" maxlength="' + designer.REOPEN_MAX + '" aria-required="true"' +
+      (f.err ? ' aria-invalid="true" aria-describedby="dg-reopen-err"' : '') + '></textarea>' +
+      (f.err ? '<p class="lk-err" id="dg-reopen-err" role="alert">' + esc(f.err) + '</p>' : '') +
+      '<span class="lk-cnt" id="dg-reopen-cnt"></span>' +
+      '<div class="lk-acts"><button type="button" id="dg-reopen-close">닫기</button>' +
+      '<button type="button" id="dg-reopen-go" class="lk-danger"' + (f.busy ? ' aria-disabled="true" aria-busy="true"' : '') + '>' + (f.busy ? '해제하는 중…' : '잠금 해제') + '</button></div></div>';
+    return LOCK_SVG + '<div><h4 class="lk-h" id="dg-lock-h">' + esc(LOCK_TEXT.title) + '</h4><p class="lk-p">' + esc(model.text) + '</p>' +
+      (model.block ? '<p class="lk-p">' + esc('※ 잠금 해제 불가: ' + model.block) + '</p>' : '') + formHtml + '</div>' +
+      (model.canReopen && !f ? '<div class="lk-acts"><button type="button" id="dg-reopen-open">잠금 해제</button></div>' : '');
+  };
+  // 마크업이 바뀐 때만 다시 그린다(true) — 점검 결과가 늦게 와 화면을 다시 칠해도 입력 중인 사유 칸이 유지된다.
+  designer.renderLock = function (container, model, form) {
+    const html = designer.lockHtml(model, form);
+    container.hidden = !html;
+    if (container.lockHtml === html) return false;
+    container.lockHtml = html;
+    container.innerHTML = html;
+    return true;
+  };
+  designer.reopenRequest = function (taskId, reason) {
+    return { url: '/tasks/' + encodeURIComponent(taskId) + '/reopen',
+      init: { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-User-Id': 'web-user', 'X-Screen-Id': 'task_work', 'X-Button-Id': 'task_reopen' },
+        body: JSON.stringify({ reason: reason }) } };
+  };
+  // 실패 이유(상태 줄 뒷부분)
+  designer.reopenError = function (status, body) {
+    const detail = body && body.detail;
+    const code = detail && typeof detail === 'object' ? detail.code : '';
+    if (status === 403) return '이 작업의 잠금을 해제할 권한이 없습니다.';
+    if (own(REOPEN_BLOCK, code)) return REOPEN_BLOCK[code];
+    if (code === 'REASON_REQUIRED') return REASON_EMPTY;
+    if (code === 'BAD_VALUE') return '잠금 해제 사유는 ' + designer.REOPEN_MAX + '자까지 적을 수 있습니다.';
+    const errtext = (typeof require !== 'undefined') ? require('./errtext.js') : root.errtext;
+    return errtext.message(detail, '잠시 뒤 다시 시도하세요. (' + status + ')');
+  };
+
   // ── 작업물 파일 + 제안서 점검(NEXT 106). 사용자 글(name·inst_name·contexts·acked_by_name)은 textContent로만 넣는다 ──
   const SVGNS = 'http://www.w3.org/2000/svg';
   function mk(tag, cls, text) {
@@ -645,8 +722,10 @@
           row.appendChild(tg);
         }
       }
-      const rm = mk('button', 'dg-rm', '삭제'); rm.dataset.name = f.name;
-      row.appendChild(rm);
+      if (!v.noRemove) {   // 잠긴 작업은 내려받기만
+        const rm = mk('button', 'dg-rm', '삭제'); rm.dataset.name = f.name;
+        row.appendChild(rm);
+      }
       container.appendChild(row);
       if (view && sf && (v.open || {})[f.name]) container.appendChild(panelEl(i, f.name, sf, v));
     });
@@ -663,6 +742,8 @@
   let denied = false;        // 이 작업을 읽을 수 없음(401·403)
   let pkgFail = '';          // 받은 산출물을 못 불러온 글
   let filesFail = '';        // 작업물 목록을 못 불러온 글
+  let lockInfo = null;       // GET …/approval-state 응답(없으면 작업 상태로 판단)
+  let reopenForm = null;     // [잠금 해제] 사유 폼 { open, reason, err, busy }
   let busy = false;
   // 제안서 점검 상태(NEXT 106). 작업을 바꾸면 dcResetAll()로 비운다.
   let dcSum = null;          // null=불러오는 중 | 'fail' | 요약 응답
@@ -742,8 +823,10 @@
       designer.readTask(base + '/files', FILES_FAIL),
       designer.readTask(base, ''),
       loadSummary(),
+      designer.readTask(base + '/approval-state', '').catch(function () { return { data: null }; }),
     ]).then(function (res) {
       if (selectedId !== id) return;        // 그 사이 다른 것을 골랐으면 버린다
+      lockInfo = res[4].data;
       const no = res.slice(0, 3).filter(function (x) { return x.denied; })[0];
       loadedId = id; denied = !!no;
       handoff = no ? null : res[0].data;
@@ -757,7 +840,7 @@
       paint();
     }).catch(function () {
       if (selectedId !== id) return;
-      loadedId = id; denied = false; handoff = null; files = [];
+      loadedId = id; denied = false; handoff = null; files = []; lockInfo = null;
       pkgFail = PKG_FAIL; filesFail = FILES_FAIL;
       paint();
       dgMsg('작업 상세를 불러오지 못했습니다. 서버에 연결되지 않았습니다. 목록에서 작업을 다시 고르세요.', true);
@@ -786,14 +869,14 @@
       b.onclick = function () {
         if (b.dataset.scope === scope) return;
         scope = b.dataset.scope;
-        loadTasks().then(loadDetail);
+        resetLock(); loadTasks().then(loadDetail);
       };
     });
     el('dg-list').querySelectorAll('.tb-row').forEach(function (tr) {
       const btn = tr.querySelector('.tb-open');
       if (had && had.id && btn && btn.dataset.id === had.id) btn.focus();
       tr.onclick = function () {
-        selectedId = tr.dataset.id; dgMsg('', false); dcResetAll();
+        selectedId = tr.dataset.id; dgMsg('', false); dcResetAll(); resetLock();
         loadDetail().then(focusDetail);
       };
     });
@@ -807,8 +890,9 @@
     const loading = loadedId !== selectedId;
     const filesNote = loading ? LOADING : filesFail;
     const blocked = !loading && denied;
+    const locked = !blocked && designer.isLocked(task, loading ? null : lockInfo);
     designer.renderHandoff(el('dg-pkg'), handoff, loading ? LOADING : pkgFail);
-    designer.renderFiles(el('dg-files'), files, dcView(task), filesNote);
+    designer.renderFiles(el('dg-files'), files, Object.assign(dcView(task), { noRemove: locked }), filesNote);
     paintDcSummary();
     wireDetail();
 
@@ -824,7 +908,69 @@
     el('dg-upload').textContent = uploading ? '업로드 중…' : '업로드';
     markUploadReady();
     el('dc-up').hidden = !uploading;
+    // 잠긴 동안은 쓰기 줄을 그리지 않는다. 메모는 읽기만, 비었으면 메모 절째 숨긴다.
+    ['dg-upload-row', 'dg-save', 'dg-submit', 'dg-why'].forEach(function (id) { el(id).hidden = locked; });
+    const memo = el('dg-memo');
+    memo.readOnly = locked;
+    const noMemo = locked && !loading && !memo.value;
+    memo.hidden = noMemo; el('dg-memo-h').hidden = noMemo;
+    paintLock(locked && !loading ? designer.lockModel(task, lockInfo) : null);
     restoreFocus();
+  }
+
+  function resetLock() {
+    lockInfo = null; reopenForm = null;
+    const box = el('dg-lock'); if (box) box.lockHtml = null;
+  }
+
+  function paintLock(model) {
+    const box = el('dg-lock');
+    if (!box || !designer.renderLock(box, model, reopenForm)) return;
+    const open = box.querySelector('#dg-reopen-open');
+    if (open) open.onclick = function () {
+      reopenForm = { open: true, reason: '', err: '', busy: false };
+      paint(); focusIn('#dg-reopen-reason');
+    };
+    const ta = box.querySelector('#dg-reopen-reason');
+    if (!ta) return;
+    const cnt = box.querySelector('#dg-reopen-cnt');
+    const count = function () { cnt.textContent = ta.value.length + '/' + designer.REOPEN_MAX; };
+    ta.value = reopenForm.reason; count();
+    ta.oninput = function () { reopenForm.reason = ta.value; ta.removeAttribute('aria-invalid'); count(); };
+    box.querySelector('#dg-reopen-close').onclick = function () { reopenForm = null; paint(); focusIn('#dg-reopen-open'); };
+    box.querySelector('#dg-reopen-go').onclick = doReopen;
+  }
+
+  function focusIn(sel) {
+    const n = el('dg-lock').querySelector(sel); if (n) n.focus();
+  }
+
+  function doReopen() {
+    const form = reopenForm, id = selectedId;
+    if (!form || form.busy || !id) return;
+    const reason = String(form.reason || '').trim();
+    if (!reason) { form.err = REASON_EMPTY; paint(); focusIn('#dg-reopen-reason'); return; }
+    form.busy = true; form.err = ''; dgMsg('', false); paint();
+    const failHead = '잠금을 해제하지 못했습니다. ';
+    const keep = function (text) { form.busy = false; dgMsg(text, true); paint(); focusIn('#dg-reopen-reason'); };
+    const q = designer.reopenRequest(id, reason);
+    fetch(q.url, q.init).then(function (r) {
+      if (r.ok) {
+        if (selectedId !== id) return loadTasks();
+        reopenForm = null;
+        dgMsg('잠금을 해제했습니다. 작업이 작성중으로 돌아갔습니다.', false);
+        return loadTasks().then(loadDetail).then(focusDetail);
+      }
+      return r.json().catch(function () { return null; }).then(function (body) {
+        if (selectedId !== id) return;
+        const text = failHead + designer.reopenError(r.status, body);
+        if (r.status === 400 || r.status === 422) { keep(text); return; }
+        reopenForm = null; dgMsg(text, true);
+        return loadTasks().then(loadDetail);   // 그 사이 상태·권한이 바뀌었다 — 최신으로
+      });
+    }).catch(function () {
+      if (selectedId === id && reopenForm === form) keep(failHead + '서버에 연결되지 않았습니다. 잠시 뒤 다시 시도하세요.');
+    });
   }
 
   function wireDetail() {
@@ -870,7 +1016,8 @@
           }).then(function (r) {
             if (!r.ok && r.status !== 204) {
               return readErr(r).then(function (e) {
-                const er = doccheck.errorFor(e.status, e.code, 'delete');
+                const er = doccheck.errorFor(e.status, e.code, 'delete', '', (selected() || {}).status);
+                if (e.code === 'TASK_LOCKED') return loadTasks().then(loadDetail).then(function () { dcUpMsg(er.text, true); });
                 // 404 문구는 '목록을 새로 불러왔습니다'라고 하므로 실제로 다시 부른 뒤 알린다(P3-3)
                 if (er.reload) return loadDetail().then(loadTasks).then(function () { dcUpMsg(er.text, true); });
                 dcUpMsg(er.text, true);
@@ -921,7 +1068,8 @@
       if (body.name) { delete dcDet[body.name]; delete dcCtx[body.name]; }   // 바꿔 올렸으면 이전 점검은 낡았다
       return loadDetail().then(loadTasks).then(function () { dcAfterUpload(body); });
     }).catch(function (e) {
-      dcUpMsg(e && e.status ? doccheck.errorFor(e.status, e.code, 'upload', e.detail).text : doccheck.COPY.err.net, true);
+      dcUpMsg(e && e.status ? doccheck.errorFor(e.status, e.code, 'upload', e.detail, (selected() || {}).status).text : doccheck.COPY.err.net, true);
+      if (e && e.code === 'TASK_LOCKED') return loadTasks().then(loadDetail);   // 그 사이 제출·승인됨 — 잠금 상자를 보인다
     }).then(function () { busy = false; uploading = false; paint(); });
   }
 
@@ -1225,7 +1373,15 @@
       headers: { 'Content-Type': 'application/json', 'X-User-Id': 'web-user' },
       body: JSON.stringify(actorBody({ content: el('dg-memo').value })),
     }).then(function (r) {
-      if (!r.ok) { savedMsg('임시저장을 하지 못했습니다. 서버가 저장을 받지 않았습니다. 메모를 지우지 말고 다시 저장하세요.', true); return; }
+      if (!r.ok) {
+        return readErr(r).then(function (e) {
+          if (e.code === 'TASK_LOCKED') {   // 상태별 고정 문구를 보이고 잠금 상태를 다시 읽는다(서버 message 미사용, 12-11)
+            savedMsg(doccheck.lockedText((selected() || {}).status), true);
+            return loadTasks().then(loadDetail);
+          }
+          savedMsg('임시저장을 하지 못했습니다. 서버가 저장을 받지 않았습니다. 메모를 지우지 말고 다시 저장하세요.', true);
+        });
+      }
       savedMsg('임시저장됨 ' + new Date().toLocaleTimeString(), false);
     }).catch(fail('임시저장을 하지 못했습니다. 서버에 연결되지 않았습니다. 메모를 지우지 말고 다시 저장하세요.', savedMsg))
       .then(function () { busy = false; paint(); });

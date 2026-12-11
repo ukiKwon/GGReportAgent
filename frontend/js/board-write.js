@@ -1839,6 +1839,7 @@
       return e('conflict', '다른 담당자가 먼저 저장했습니다.', where + '내가 고친 ' + (c.k || 0) + '칸은 아직 이 화면에 있습니다.',
         [['m-latest', '최신 버전 보기'], ['m-force', '내 값으로 다시 저장'], ['m-drop', '내 수정 버리고 최신으로']], { cur: Number(c.cur) || 0 });
     }
+    if (status === 409 && code === 'LEAD_LOCKED') return e('locked', '제안 준비가 완료되어 작성 내용을 수정할 수 없습니다.', '내가 고친 ' + (c.k || 0) + '칸은 아직 이 화면에 있습니다.', [['copyall', '모든 표 복사'], ['m-refresh', '새로 고치기']]);
     if (status === 409 && code === 'MATERIAL_LOCKED') return e('locked', '이 자료가 제출되었거나 확정되어 값을 저장하지 못했습니다.', '내가 고친 ' + (c.k || 0) + '칸은 아직 이 화면에 있습니다. [모든 표 복사]로 옮겨 둔 뒤 새로 고쳐 주세요.', [['copyall', '모든 표 복사'], ['m-refresh', '새로 고치기']]);
     if (status === 422 && code === 'PII_DETECTED') {
       if (cells !== null) {

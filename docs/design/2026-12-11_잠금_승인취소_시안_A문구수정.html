@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>잠금 안내 · 잠김 해제 — A안 문구 수정본 (2026-12-11)</title>
+<title>잠금 안내 · 잠금 해제 — A안 문구 수정본 (2026-12-11)</title>
 <style>
 :root{
   --bg:#d9dee5;--panel:#fff;--panel2:#f6f7f9;--head:#eef1f5;--line:#9aa3ad;--line-strong:#4f5963;
@@ -110,7 +110,7 @@ textarea[readonly]{background:var(--panel2);border-color:var(--line);color:var(-
 <body>
 <main class="doc">
   <header>
-    <h1>잠금 안내와 [잠김 해제] — A안 문구 수정본</h1>
+    <h1>잠금 안내와 [잠금 해제] — A안 문구 수정본</h1>
     <p class="lead">A안에 요청하신 문구를 반영했습니다. 위쪽 단추로 상태를 바꿔 확인해 주세요. 이름·날짜는 예시입니다.</p>
   </header>
 
@@ -136,8 +136,8 @@ textarea[readonly]{background:var(--panel2);border-color:var(--line);color:var(-
     </section>
   </div>
 
-  <h2>작업함 — 제출·승인 뒤 잠김과 [승인 취소]</h2>
-  <p class="lead">영업·전산 작업은 제출(결재 대기)과 승인 뒤에 파일 올리기·삭제·임시저장이 막힙니다. [승인 취소]는 서버가 허락한 팀장에게만 보입니다.</p>
+  <h2>작업함 — 제출·승인 뒤 잠김과 [잠금 해제]</h2>
+  <p class="lead">영업·전산 작업은 제출(결재 대기)과 승인 뒤에 파일 올리기·삭제·임시저장이 막힙니다. [잠금 해제]는 서버가 허락한 팀장에게만 보입니다.</p>
   <div class="ctl"><span id="tk-l">보는 사람과 상태</span>
     <div class="seg" id="tk" role="group" aria-labelledby="tk-l">
       <button type="button" data-k="s1" aria-pressed="true">담당자 · 제출됨</button>
@@ -214,10 +214,10 @@ textarea[readonly]{background:var(--panel2);border-color:var(--line);color:var(-
     s1: { st: ['sent', '제출됨'], h: '상태 잠김',
       p: '제출 요청된 제안서는 작업물 수정을 할 수 없습니다.', how: '' },
     s2: { st: ['ok', '승인완료'], h: '상태 잠김',
-      p: '승인된 제안서는 작업물을 수정할 수 없습니다.', how: '고칠 것이 있으면 전산팀장에게 승인 취소를 요청하세요.' },
+      p: '승인된 제안서는 작업물을 수정할 수 없습니다.', how: '' },
     s3: base3,
     s4: ext(base3, { form: true, err: true }),
-    s5: ext(base3, { can: false, how: '', block: '제안 준비완료 결재 중이라 승인을 취소할 수 없습니다. 결재 처리 후 잠김 해제 신청 가능합니다.' })
+    s5: ext(base3, { can: false, how: '', block: '제안 준비완료 결재 중이라 잠금을 해제할 수 없습니다. 결재 처리 후 잠금 해제 신청 가능합니다.' })
   };
   function title(t) {
     return '<h4 class="tk-title">서대문구 — 전산 작업 <span class="chip ' + t.st[0] + '">' + t.st[1] + '</span></h4>';
@@ -231,19 +231,19 @@ textarea[readonly]{background:var(--panel2);border-color:var(--line);color:var(-
       }).join('') + '</tbody></table>';
   }
   function form(id, err) {
-    return '<label for="' + id + '">승인 취소 사유<span class="req" aria-hidden="true">*</span></label>' +
+    return '<label for="' + id + '">잠금 해제 사유<span class="req" aria-hidden="true">*</span></label>' +
       '<textarea id="' + id + '" rows="3" maxlength="500" aria-required="true" data-count="' + id + '-c"' +
       ' aria-describedby="' + (err ? id + '-e ' : '') + id + '-n"' + (err ? ' aria-invalid="true"' : '') + '></textarea>' +
-      (err ? '<p class="rf-err" id="' + id + '-e">승인 취소 사유를 적으세요.</p>' : '') +
+      (err ? '<p class="rf-err" id="' + id + '-e">잠금 해제 사유를 적으세요.</p>' : '') +
       '<div class="rf-meta"><span id="' + id + '-n"></span><span class="mono" id="' + id + '-c">0/500</span></div>';
   }
   var MEMO = '보안점검표는 12-09 기준입니다.';
   function taskA(k) {
     var t = T[k];
-    var line = t.block ? '<p class="lk-p">※ 승인 취소 불가: ' + t.block + '</p>' : (t.how ? '<p class="lk-p"><b>푸는 방법</b>' + t.how + '</p>' : '');
+    var line = t.block ? '<p class="lk-p">※ 잠금 해제 불가: ' + t.block + '</p>' : (t.how ? '<p class="lk-p"><b>푸는 방법</b>' + t.how + '</p>' : '');
     var rf = t.form ? '<div class="rf">' + form('ta-r', t.err) +
-      '<div class="rf-acts"><button type="button" class="btn">닫기</button><button type="button" class="btn danger">승인 취소하기</button></div></div>' : '';
-    var act = t.can && !t.form ? '<div class="lk-acts"><button type="button" class="btn" data-open="s4n">잠김 해제</button></div>' : '';
+      '<div class="rf-acts"><button type="button" class="btn">닫기</button><button type="button" class="btn danger">잠금 해제</button></div></div>' : '';
+    var act = t.can && !t.form ? '<div class="lk-acts"><button type="button" class="btn" data-open="s4n">잠금 해제</button></div>' : '';
     return title(t) +
       '<div class="lk-band" role="note" aria-labelledby="ta-h">' + LOCK +
       '<div><p class="lk-h" id="ta-h">' + t.h + '</p><p class="lk-p">' + t.p + '</p>' + line + rf + '</div>' + act + '</div>' +
@@ -256,7 +256,7 @@ textarea[readonly]{background:var(--panel2);border-color:var(--line);color:var(-
     var dlg = t.form ?
       '<p class="cap">[승인 취소…]를 누르면 뜨는 창</p>' +
       '<div class="dlg" role="dialog" aria-labelledby="tb-dt"><div class="dlg-h"><h4 id="tb-dt">승인 취소 — 서대문구 전산 작업</h4>' +
-      '<button type="button" class="btn">취소</button><button type="button" class="btn danger">승인 취소하기</button></div>' +
+      '<button type="button" class="btn">취소</button><button type="button" class="btn danger">잠금 해제</button></div>' +
       '<div class="dlg-b"><div class="rf">' + form('tb-r', t.err) + '</div></div></div>' : '';
     return title(t) +
       '<h5 class="tk-sec">작업물</h5>' + files(true) +
