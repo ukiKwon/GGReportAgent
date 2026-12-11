@@ -1486,10 +1486,11 @@ public class TargetChangeApiTest {
     }
 
     @Test
-    public void S9_S10_신청자_결재함에는_자동_승인_꼬리표_팀장_결재함과_쪽지는_없음() throws Exception {
+    public void S9_S10_신청자_결재함에는_자동_승인_꼬리표_팀장_결재함과_팀장_쪽지는_없고_신청자는_결재결과() throws Exception {
         settings.setApprovalSkip(true);
         try {
             int notes = count("SELECT COUNT(*) FROM NOTIFICATIONS");
+            int leadNotes = count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT=?", LEAD);
             long id = skipAddSales();
             JsonNode mine = null;
             for (JsonNode it : json(getAs(SALES, "/approval-requests?box=mine")).path("items")) if (it.path("req_id").asLong() == id) mine = it;
@@ -1498,7 +1499,9 @@ public class TargetChangeApiTest {
             assertTrue(mine.path("steps").get(0).path("approver_name").asText().contains("시연 자동 승인"));
             assertEquals(LEAD, mine.path("steps").get(0).path("acted_by").asText());
             for (JsonNode it : json(getAs(LEAD, "/approval-requests?box=inbox")).path("items")) assertNotEquals(id, it.path("req_id").asLong());
-            assertEquals(notes, count("SELECT COUNT(*) FROM NOTIFICATIONS"));
+            assertEquals(notes + 1, count("SELECT COUNT(*) FROM NOTIFICATIONS"));   // 12-11 — 신청자 결재결과 1통
+            assertEquals(leadNotes, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT=?", LEAD));
+            assertEquals(1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT=? AND KIND='결재결과' AND CONTENT LIKE '%[시연 자동 승인]%' AND SENDER=(SELECT NAME FROM USERS WHERE EMP_NO=?)", SALES, LEAD));
         } finally { settings.setApprovalSkip(false); }
     }
 

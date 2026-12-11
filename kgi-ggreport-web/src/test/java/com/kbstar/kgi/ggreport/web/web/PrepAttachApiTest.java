@@ -597,13 +597,14 @@ public class PrepAttachApiTest {
         assertEquals(2, count("SELECT COUNT(*) FROM BID_ASSIGNMENT WHERE BID_CASE_ID=? AND ACTIVE_YN=1", bid));
     }
 
-    /** security 재검토(cb705c6e) 권고 + 12-08: 팀장이 자기 추가 + 전원 해제를 시연 건너뛰기로 해도 이력이 결재 번호·결재자와 남는다(쪽지 없음). */
+    /** security 재검토(cb705c6e) 권고 + 12-08: 팀장이 자기 추가 + 전원 해제를 시연 건너뛰기로 해도 이력이 결재 번호·결재자와 남는다(12-11 — 쪽지도 실제 승인과 같다). */
     @Test
     public void 팀장이_자기_추가와_전원_해제를_건너뛰기로_하면_이력이_결재_번호와_남는다() throws Exception {
         String bid = opened();   // 담당자 = 윤서준(MEMBER2) 한 명, LEAD 는 담당이 아닌 같은 팀 팀장
         String path = "/bidcases/" + bid + "/prep/assignees/change";
         settings.setApprovalSkip(true);
         int notes0 = count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림'");
+        int head0 = count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=?", HEAD);
         MvcResult ok = postJson(path, LEAD, "{\"add_emp_nos\":" + arr(LEAD) + ",\"remove_emp_nos\":" + arr(MEMBER2) + ",\"reason\":\"팀장이 직접 맡음\",\"skip_approval\":true}");
         assertEquals(text(ok), 200, ok.getResponse().getStatus());
         JsonNode o = json(ok);
@@ -620,7 +621,12 @@ public class PrepAttachApiTest {
         assertEquals(1, count("SELECT COUNT(*) FROM BID_ASSIGN_LOG WHERE BID_CASE_ID=? AND ACTION_CD='RELEASE' AND TARGET_EMP_NO=? AND REQ_ID=? AND ACTOR_EMP_NO=? AND EMP_VERIFIED=0", bid, MEMBER2, id, HEAD));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_ASSIGN_LOG WHERE BID_CASE_ID=? AND ACTION_CD='ADD' AND TARGET_EMP_NO=? AND REQ_ID=? AND ACTOR_EMP_NO=? AND EMP_VERIFIED=0", bid, LEAD, id, HEAD));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='ASSIGNEE_CHANGE' AND OUTCOME='OK' AND TASK_CD='DEMO_SKIP'", bid));
-        assertEquals(notes0, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림'"));   // 시연 건너뛰기는 쪽지 없음(12-07)
+        // 12-11 사용자 — 건너뛰기도 실제 승인과 같다: 들어온 LEAD·빠진 MEMBER2 에게 1통씩(보낸 사람 = 대신 처리된 HEAD), 결재자 본인 제외, 요청자 결재결과(시연 표시)
+        assertEquals(notes0 + 2, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림'"));
+        assertEquals(1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=? AND CONTENT LIKE '[담당자 지정]%' AND SENDER=(SELECT NAME FROM USERS WHERE EMP_NO=?)", LEAD, HEAD));
+        assertEquals(1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=? AND CONTENT LIKE '[담당자 해제]%'", MEMBER2));
+        assertEquals(head0, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=?", HEAD));
+        assertEquals(1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='결재결과' AND RECIPIENT=? AND CONTENT LIKE '%[시연 자동 승인]%' AND SENDER=(SELECT NAME FROM USERS WHERE EMP_NO=?)", LEAD, HEAD));
     }
 
     /** security 재검토(cb705c6e) 권고 + 사용자 11-27: 다른 팀 영업팀장(안재원 5640327, 이 건 담당자의 결재선 밖)의 자기 추가는 404(열람부터 없다, canSee 가 403 보다 먼저)이고 담당은 그대로. */

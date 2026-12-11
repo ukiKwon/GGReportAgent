@@ -228,7 +228,11 @@ public class ProposalTeamApiTest {
         assertEquals(IT_LEAD, log.get("ACTOR_EMP_NO"));
         assertEquals(0, ((Number) log.get("EMP_VERIFIED")).intValue());
         assertEquals("DEMO_SKIP", log.get("CAUSE_CD"));
-        assertEquals(before, jdbc.queryForObject("SELECT COUNT(*) FROM NOTIFICATIONS", Integer.class).intValue());
+        // 12-11 사용자 — IT2 배정 쪽지(보낸 사람 = 요청자 IT) + 요청자 결재결과(보낸 사람 = IT_LEAD)
+        assertEquals(before + 2, jdbc.queryForObject("SELECT COUNT(*) FROM NOTIFICATIONS", Integer.class).intValue());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT = ? AND CONTENT LIKE '[IT 배정]%'", Integer.class, IT2).intValue());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT = ? AND KIND = '결재결과' AND SENDER = (SELECT NAME FROM USERS WHERE EMP_NO = ?)",
+                Integer.class, IT, IT_LEAD).intValue());
     }
 
     @Test
@@ -264,6 +268,8 @@ public class ProposalTeamApiTest {
             }
         }
         assertTrue(found);
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT = ? AND CONTENT LIKE '[담당자 지정]%' AND SENDER = (SELECT NAME FROM USERS WHERE EMP_NO = ?)", Integer.class, SALES2, LEAD).intValue());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT = ? AND KIND = '결재결과'", Integer.class, SALES).intValue());
     }
 
     @Test

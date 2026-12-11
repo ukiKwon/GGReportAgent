@@ -296,6 +296,19 @@ public class WatchGoalCarryApiTest {
     }
 
     @Test
+    public void G7b_ADD_시연_건너뛰기도_관심_건_전환_쪽지가_요청자에게_간다() throws Exception {
+        String bid = beginOk(OWNER);
+        assertEquals("WATCH", origin(bid));
+        int n0 = notes(OWNER, "[목표 기관 전환]");
+        settings.setApprovalSkip(true);   // @After 가 되돌린다
+        MvcResult r = change(OWNER, "{\"reason\":\"가상 사유\",\"skip_approval\":true,\"items\":[" + addItem(y(), null) + "]}");
+        assertEquals(raw(r), 200, status(r));
+        assertEquals("AUTO", json(r).path("mode").asText());
+        assertEquals("GOAL", origin(bid));
+        assertEquals("12-11 — 실제 승인과 같은 전환 쪽지", n0 + 1, notes(OWNER, "[목표 기관 전환]"));
+    }
+
+    @Test
     public void G8_하트_TO_GOAL_결재_중_begin이_하트에_연결_REV를_써도_승인은_200이고_하트_줄이_목표가_되어_건에_이어진다() throws Exception {
         heart(OWNER);
         int no = heartNo(OWNER);

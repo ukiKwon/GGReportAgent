@@ -348,7 +348,9 @@ public class PrepProposalReopenApiTest {
         assertEquals("APPROVED", reqStatus(id));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_CHECK WHERE BID_CASE_ID=? AND COL_CD='PROPOSAL_SUBMIT' AND REV_NO=3 AND MARK_CD='NONE' AND EMP_VERIFIED=0", bid));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='LEAD_REOPEN_APPROVE' AND OUTCOME='OK' AND TASK_CD='DEMO_SKIP'", bid));
-        assertEquals(notes, count("SELECT COUNT(*) FROM NOTIFICATIONS"));
+        assertEquals("12-11 — 요청자 결재결과 1통(실제 승인과 같다)", notes + 1, count("SELECT COUNT(*) FROM NOTIFICATIONS"));
+        assertEquals(1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='결재결과' AND RECIPIENT=? AND CONTENT LIKE '%[시연 자동 승인]%'"
+                + " AND SENDER=(SELECT u.NAME FROM USERS u JOIN APPROVAL_STEP s ON s.ACTED_BY=u.EMP_NO WHERE s.REQ_ID=?)", SALES, id));
         assertEquals("NONE", ps(SALES).path("status").asText());
     }
 

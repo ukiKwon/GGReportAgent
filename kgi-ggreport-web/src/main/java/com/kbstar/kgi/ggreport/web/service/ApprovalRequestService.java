@@ -307,11 +307,13 @@ public class ApprovalRequestService {
         targetChanges.claim(plan, r.getReqId(), me, actor, ui, r.getCreatedAt());
         if (skip) {
             // 사용자 12-07 — 시연 자동 승인은 '그 건의 실제 결재자가 승인한 것'으로 남긴다: 처리자(ACTED_BY)·승인 감사 행위자·목표 행 수정자 = prepare 가 정한 결재자
-            // (팀원→영업팀장, 영업팀장→영업부장). 꼬리표 = 제목 머리·단계 의견 AUTO_COMMENT·감사 근거 DEMO_SKIP(EMP_VERIFIED=0). 누른 사람 = SUBMIT 감사 행·접근 이력. 쪽지 없음
+            // (팀원→영업팀장, 영업팀장→영업부장). 꼬리표 = 제목 머리·단계 의견 AUTO_COMMENT·감사 근거 DEMO_SKIP(EMP_VERIFIED=0). 누른 사람 = SUBMIT 감사 행·접근 이력.
+            // 사용자 12-11 — 쪽지는 실제 승인과 같다(결재결과·관심 건 전환). 보낸 사람 = 대신 처리된 결재자
             String now = Times.nowIso();
             requireOne(requests.updateStep(s.getStepId(), "APPROVED", plan.getApprover().getEmpNo(), 0, TargetChangeService.AUTO_COMMENT, now));
             Map<String, Object> done = targetChanges.applyAuto(plan, r.getReqId(), me, actor, ui);
             requireOne(requests.updateRequest(r.getReqId(), "APPROVED", 1, TargetChangeService.autoNote(plan.size()), now));
+            notifyAutoResult(r, me, plan.getApprover());
             Map<String, Object> auto = new LinkedHashMap<>();
             auto.put("mode", "AUTO");
             auto.put("approval_skip", true);
@@ -330,7 +332,7 @@ public class ApprovalRequestService {
     /**
      * 제안서 담당자 배정 요청(092, PROPOSAL_ASSIGN) — 개설 팀이 전산팀원·전산팀장·디자이너를 붙인다. ⚠️ 첫 DB 문장 = 건 행 잠금(lockCase).
      * 결재자는 서버가 정한다(본문의 결재자는 받지 않는다 — {@link ProposalAccess#targetLead}). 요청자 = 결재자(대상의 팀장)면 결재 없이 즉시 반영(mode=DIRECT, LEAD_SELF),
-     * skip_approval + 스위치 켜짐이면 시연 자동 승인(mode=AUTO, 처리자 = 결재자(12-07), 쪽지 없음), 그 밖은 결재 요청(mode=APPROVAL).
+     * skip_approval + 스위치 켜짐이면 시연 자동 승인(mode=AUTO, 처리자 = 결재자(12-07), 쪽지는 실제 승인과 같다(12-11)), 그 밖은 결재 요청(mode=APPROVAL).
      */
     @Transactional
     public Map<String, Object> submitProposalAssign(String bidCaseId, ProposalReqIn in, Actor actor, BoardUiIds.Ui ui) {
@@ -359,7 +361,7 @@ public class ApprovalRequestService {
     /**
      * 제안팀 담당 변경(사용자 12-08) — 부서 하나씩. SALES = 기존 담당자 변경 결재(ASSIGNEE_CHANGE, 결재선 그대로) + 건너뛰기.
      * IT·DS = 그 부서 담당이 없으면 처음 배정(기존 PROPOSAL_ASSIGN·개설 팀 권한 그대로), 있으면 같은 부서 담당·팀장 → 그 부서 팀장(PROPOSAL_TEAM_CHANGE).
-     * 건너뛰기 = 기존 시연 스위치·같은 방식(처리자 = 결재자, EMP_VERIFIED=0, 쪽지 없음). ⚠️ IT·DS 첫 DB 문장 = 건 행 잠금.
+     * 건너뛰기 = 기존 시연 스위치·같은 방식(처리자 = 결재자, EMP_VERIFIED=0, 쪽지는 실제 승인과 같다(12-11)). ⚠️ IT·DS 첫 DB 문장 = 건 행 잠금.
      */
     @Transactional
     public Map<String, Object> submitTeamChange(String bidCaseId, ProposalTeamIn in, Actor actor, BoardUiIds.Ui ui) {
@@ -406,7 +408,7 @@ public class ApprovalRequestService {
     /**
      * 사전준비 상세의 담당자 변경(POST /bidcases/{id}/prep/assignees/change, 사용자 12-08 — 11-25 '결재 없는 변경'을 대신한다).
      * 목표 건 = 기존 담당자 변경 결재(ASSIGNEE_CHANGE, 결재선 그대로: 팀원 → 그 팀 영업팀장, 영업팀장이 관련되면 영업부장) + skip_approval·시연 스위치면
-     * 같은 트랜잭션 자동 승인(처리자·반영 행위자 = 결재자, EMP_VERIFIED=0, 쪽지 없음 — 12-07 규칙). 관심 건(♥) = 결재를 올리지 않는다(140 C2 D3) →
+     * 같은 트랜잭션 자동 승인(처리자·반영 행위자 = 결재자, EMP_VERIFIED=0 — 12-07 규칙, 쪽지는 실제 승인과 같다(12-11)). 관심 건(♥) = 결재를 올리지 않는다(140 C2 D3) →
      * 11-25 즉시 변경(skip 이면 400 APPROVAL_SKIP_NOT_NEEDED). 처음 지정(사전준비 시작·개설)은 이 경로가 아니다(담당이 없으면 409 NOT_ASSIGNED).
      * 순서: skip 스위치 403 → 관문(403·404·409) → 사유 400·422 → planChange(400·409) → 요청·결재선 행. 성공 감사 = BID_PREP_ACT ASSIGNEE_CHANGE OK
      * (TASK_CD APPROVAL_REQ | DEMO_SKIP, 행위자 = 누른 사람)를 같은 트랜잭션에서. 실패 줄은 PrepController.
@@ -446,12 +448,18 @@ public class ApprovalRequestService {
     private Map<String, Object> salesChangeAfterDraft(AssigneeDraft d, SysUser me, BoardUiIds.Ui ui, boolean skip, String bidCaseId) {
         Map<String, Object> out = new LinkedHashMap<>();
         if (skip) {
-            // 12-07 규칙 그대로 — 처리자(ACTED_BY)·반영 행위자 = planChange 가 정한 결재자(영업팀장 / 팀장 관련이면 영업부장), EMP_VERIFIED=0, 쪽지 없음
+            // 12-07 — 처리자(ACTED_BY)·반영 행위자 = planChange 가 정한 결재자(영업팀장 / 팀장 관련이면 영업부장), EMP_VERIFIED=0.
+            // 사용자 12-11 — 쪽지는 실제 승인(applyApproved)과 같다: 들어온·빠진 사람(결재자 본인 제외, 보낸 사람 = 결재자) + 요청자 결재결과
             SysUser approver = d.plan.getApprover();
             String now = Times.nowIso();
             requireOne(requests.updateStep(d.s.getStepId(), "APPROVED", approver.getEmpNo(), 0, TargetChangeService.AUTO_COMMENT, now));
-            String note = assignments.applyChange(requests.selectById(d.r.getReqId()), approver, Actor.claimed(approver.getEmpNo()), ui);
+            ApprovalRequest cur = requests.selectById(d.r.getReqId());
+            String note = assignments.applyChange(cur, approver, Actor.claimed(approver.getEmpNo()), ui);
+            JsonNode p = read(cur.getPayload());
+            prep.notifyAssigneeApplied(p.path("bid_case_id").asText(""), textsOf(p.path("add_emp_nos")),
+                    textsOf(p.path("remove_emp_nos")), approver);
             requireOne(requests.updateRequest(d.r.getReqId(), "APPROVED", 1, TargetChangeService.AUTO_LABEL + " — " + note, now));
+            notifyAutoResult(cur, me, approver);
             out.put("mode", "AUTO");
         } else {
             notifyStep(d.r, d.s, me);
@@ -482,8 +490,9 @@ public class ApprovalRequestService {
         if (skip) {
             String now = Times.nowIso();
             requireOne(requests.updateStep(s.getStepId(), "APPROVED", plan.getApprover().getEmpNo(), 0, TargetChangeService.AUTO_COMMENT, now));
-            String note = proposals.applyTeamAuto(plan, r.getReqId(), me, ui);
+            String note = proposals.applyTeamAuto(plan, r.getReqId(), me, ui);   // 12-11 — 해제·배정 쪽지 포함(실제 승인과 같다)
             requireOne(requests.updateRequest(r.getReqId(), "APPROVED", 1, note, now));
+            notifyAutoResult(r, me, plan.getApprover());
             out.put("mode", "AUTO");
         } else {
             notifyStep(r, s, me);
@@ -509,7 +518,7 @@ public class ApprovalRequestService {
         return submitConsent(plan, me, actor, ui, skip);
     }
 
-    /** 동의형 요청 한 건을 만든다 — 요청·결재선(지정 결재자 한 단계) 행 + 요청 상태 행. skip 이면 같은 트랜잭션에서 승인(처리자 = 결재자, 의견 = 고정 문구, 쪽지 없음). */
+    /** 동의형 요청 한 건을 만든다 — 요청·결재선(지정 결재자 한 단계) 행 + 요청 상태 행. skip 이면 같은 트랜잭션에서 승인(처리자 = 결재자, 의견 = 고정 문구, 쪽지는 실제 승인과 같다(12-11)). */
     private Map<String, Object> submitConsent(ProposalAssignService.Plan plan, SysUser me, Actor actor, BoardUiIds.Ui ui, boolean skip) {
         ApprovalRequest r = new ApprovalRequest();
         r.setReqType(plan.getReqType());
@@ -529,8 +538,9 @@ public class ApprovalRequestService {
             String now = Times.nowIso();
             // 사용자 12-07 — 처리자(ACTED_BY) = 그 건의 실제 결재자(plan.approver). 누른 사람 = 요청 이력(PA_REQUEST/PV_REQUEST)·접근 이력
             requireOne(requests.updateStep(s.getStepId(), "APPROVED", plan.getApprover().getEmpNo(), 0, TargetChangeService.AUTO_COMMENT, now));
-            String note = proposals.applyAuto(plan, r.getReqId(), me, actor, ui);
+            String note = proposals.applyAuto(plan, r.getReqId(), me, actor, ui);   // 12-11 — 배정이면 대상에게 배정 쪽지(실제 승인과 같다)
             requireOne(requests.updateRequest(r.getReqId(), "APPROVED", 1, note, now));
+            notifyAutoResult(r, me, plan.getApprover());
             out.put("mode", "AUTO");
         } else {
             notifyStep(r, s, me);
@@ -544,7 +554,7 @@ public class ApprovalRequestService {
 
     /**
      * 제안서 [제출](사용자 12-07, PREP_LEAD_CHECK) — 활성 담당 영업 → 같은 팀 영업팀장(팀장 관련이면 영업부장). ⚠️ 첫 DB 문장 = 건 행 잠금(lockCase).
-     * payload 는 DB 원값 건 번호(L2)와 진행 행 개정(check_rev, M5 ③)만. skip + 스위치 켜짐이면 같은 트랜잭션에서 시연 자동 승인(처리자 = 결재자, 쪽지 없음, M4).
+     * payload 는 DB 원값 건 번호(L2)와 진행 행 개정(check_rev, M5 ③)만. skip + 스위치 켜짐이면 같은 트랜잭션에서 시연 자동 승인(처리자 = 결재자, 쪽지는 실제 승인과 같다(12-11), M4).
      */
     @Transactional
     public Map<String, Object> submitProposalSubmit(String bidCaseId, PrepIn.SubmitReq in, Actor actor, BoardUiIds.Ui ui) {
@@ -577,6 +587,7 @@ public class ApprovalRequestService {
             requireOne(requests.updateStep(s.getStepId(), "APPROVED", approver.getEmpNo(), 0, TargetChangeService.AUTO_COMMENT, now));
             String note = submits.apply(r, approver, actor, ui, true);
             requireOne(requests.updateRequest(r.getReqId(), "APPROVED", 1, note, now));
+            notifyAutoResult(r, me, approver);   // 12-11
             auto = true;
         } else {
             notifyStep(r, s, me);
@@ -590,7 +601,7 @@ public class ApprovalRequestService {
 
     /**
      * 확정 취소(사용자 12-07, PREP_LEAD_REOPEN) — 승인된 [제출]을 되돌리는 결재. 결재선은 [제출]과 같다. ⚠️ 첫 DB 문장 = 건 행 잠금(lockCase).
-     * payload = bid_case_id(DB 원값)·check_rev(지금 DONE 행 개정)·section_cd·reason. skip + 스위치 켜짐이면 같은 트랜잭션에서 시연 자동 승인(쪽지 없음).
+     * payload = bid_case_id(DB 원값)·check_rev(지금 DONE 행 개정)·section_cd·reason. skip + 스위치 켜짐이면 같은 트랜잭션에서 시연 자동 승인(쪽지는 실제 승인과 같다, 12-11).
      */
     @Transactional
     public Map<String, Object> submitProposalReopen(String bidCaseId, PrepIn.ReopenReq in, Actor actor, BoardUiIds.Ui ui) {
@@ -625,6 +636,7 @@ public class ApprovalRequestService {
             requireOne(requests.updateStep(s.getStepId(), "APPROVED", plan.approver.getEmpNo(), 0, TargetChangeService.AUTO_COMMENT, now));
             String note = submits.applyReopen(r, plan.approver, actor, ui, true);
             requireOne(requests.updateRequest(r.getReqId(), "APPROVED", 1, note, now));
+            notifyAutoResult(r, me, plan.approver);   // 12-11
             auto = true;
         } else {
             notifyStep(r, s, me);
@@ -1001,6 +1013,17 @@ public class ApprovalRequestService {
                 null, null, LINK_MINE, null, actor.getName());
     }
 
+    /**
+     * 사용자 12-11 — 시연 자동 승인도 실제 승인과 같은 '결재결과' 쪽지를 요청자에게 보낸다. 보낸 사람 = 대신 처리된 결재자(ACTED_BY 와 같다).
+     * 팀장이 직접 승인한 것으로 읽히지 않게 시연 표시를 남긴다 — 제목 머리에 이미 있으면 그대로, 없으면(동의형) 끝에 붙인다.
+     */
+    private void notifyAutoResult(ApprovalRequest r, SysUser requester, SysUser approver) {
+        String t = r.getTitle();
+        boolean marked = t != null && t.startsWith(TargetChangeService.AUTO_TITLE_PREFIX);
+        notifyResult(r, requester, approver,
+                "승인되어 반영되었습니다" + (marked ? "" : "(" + TargetChangeService.AUTO_LABEL + ")"));
+    }
+
     // ── 조회 ───────────────────────────────────────────────────────────
 
     /**
@@ -1212,7 +1235,7 @@ public class ApprovalRequestService {
     private String applyApproved(ApprovalRequest r, SysUser decider, Actor actor, BoardUiIds.Ui prepUi) {
         if (ApprovalTypes.ASSIGNEE_CHANGE.equals(r.getReqType())) {
             String note = assignments.applyChange(r, decider, actor, prepUi);
-            // 사용자 12-08 — 결재 승인으로 반영되면 들어온 사람·빠진 사람에게 알린다. 시연 건너뛰기는 applyChange 를 직접 불러 여기를 지나지 않는다(쪽지 없음, 12-07)
+            // 사용자 12-08 — 결재 승인으로 반영되면 들어온 사람·빠진 사람에게 알린다. 시연 건너뛰기(salesChangeAfterDraft)도 같은 쪽지를 보낸다(12-11, 12-07 '쪽지 없음' 폐기)
             JsonNode p = read(r.getPayload());
             prep.notifyAssigneeApplied(p.path("bid_case_id").asText(""), textsOf(p.path("add_emp_nos")),
                     textsOf(p.path("remove_emp_nos")), decider);

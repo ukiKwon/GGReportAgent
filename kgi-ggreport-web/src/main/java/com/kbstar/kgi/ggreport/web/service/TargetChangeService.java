@@ -391,7 +391,7 @@ public class TargetChangeService {
     /**
      * NEXT 140 — 시연 자동 승인 반영. submitTargetChange 가 같은 트랜잭션·같은 기관 잠금 안에서, plan·prepare(결재자)·claim(상신 감사) 직후에 부른다.
      * 사용자 12-07 — 기록은 '결재자가 승인한 것'으로: 행 수정자·관심 건 전환·APPROVE 감사 행위자 = plan.approver(자기신고 확인 아님 → EMP_VERIFIED=0),
-     * 근거 DEMO_SKIP, 화면·버튼 = 요청자가 실제로 누른 값. 쪽지 발신자는 요청자로 보아 요청자에게 쪽지를 보내지 않는다(지금과 같다).
+     * 근거 DEMO_SKIP, 화면·버튼 = 요청자가 실제로 누른 값. 사용자 12-11 — 관심 건 전환 쪽지도 실제 승인(apply)과 같다(한 사람 = 결재자 → 요청자에게 간다).
      */
     @Transactional
     public Map<String, Object> applyAuto(Plan plan, Long reqId, SysUser me, Actor actor, BoardUiIds.Ui ui) {
@@ -405,7 +405,7 @@ public class TargetChangeService {
         }
         List<Map<String, Object>> done = new ArrayList<Map<String, Object>>();
         Set<String> carried = new HashSet<String>();   // E8
-        for (Planned p : plan.items) done.add(write(p, as, ui, reqId, plan.requesterEmp, carried, plan.requesterEmp));
+        for (Planned p : plan.items) done.add(write(p, as, ui, reqId, plan.requesterEmp, carried));   // notifyFrom = 결재자(apply 와 같다)
         recordAct(reqId, ACT_APPROVE, BASIS_DEMO_SKIP, approver, as, ui);
         Map<String, Object> out = new LinkedHashMap<String, Object>();
         out.put("applied", done.size());
@@ -542,7 +542,7 @@ public class TargetChangeService {
         return write(p, actor, ui, reqId, watchOwner, carried, actor.getEmpNo());
     }
 
-    /** notifyFrom = 관심 건 쪽지에서 '한 사람'(같으면 쪽지 없음). 시연 자동 승인은 행위자가 결재자여도 요청자로 넘겨 쪽지를 보내지 않는다. */
+    /** notifyFrom = 관심 건 쪽지에서 '한 사람'(같으면 쪽지 없음). 바로 반영 = 본인, 승인·시연 자동 승인 = 결재자(12-11). */
     private Map<String, Object> write(Planned p, Actor actor, BoardUiIds.Ui ui, Long reqId, String watchOwner, Set<String> carried, String notifyFrom) {
         BidTarget row;
         // 140 C3'-2 — 요청자(바로 반영이면 본인)의 진행 중 관심 건만 이 목표 줄로. 남의 관심 건·결재자의 관심 건은 그대로(K1)

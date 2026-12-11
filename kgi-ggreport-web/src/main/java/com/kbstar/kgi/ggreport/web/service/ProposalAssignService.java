@@ -46,7 +46,7 @@ import java.util.TreeSet;
  *       (요청자 = 결재자면 결재 없이 LEAD_SELF 즉시 반영). 열람 요청자 = 그 건 활성 제안서 담당자 본인, 결재자 = 그 건 영업팀장, 구간별(PREP·AFTER).</li>
  *   <li>관심(♥) 건은 요청·배정 모두 막는다: ♥ 내부자 409 WATCH_APPROVAL_BLOCKED, 그 밖 404. 관계없는 호출자는 404(존재 은닉).</li>
  *   <li>건 잠금: 모든 쓰기 경로의 첫 DB 문장 = {@code selectStateForUpdate(bid)}(여러 건이면 번호 오름차순). 승인·반려·취소는 ApprovalRequestService 가 먼저 잠근다.</li>
- *   <li>건너뛰기(시연): BidTargetSettings 의 같은 스위치. 처리자(ACTED_BY) = 요청자, 의견 = 고정 문구, 감사 EMP_VERIFIED 기록, 쪽지 없음. 직접 반영(LEAD_SELF)에는 400.</li>
+ *   <li>건너뛰기(시연): BidTargetSettings 의 같은 스위치. 처리자(ACTED_BY) = 요청자, 의견 = 고정 문구, 감사 EMP_VERIFIED 기록, 쪽지는 실제 승인과 같다(12-11). 직접 반영(LEAD_SELF)에는 400.</li>
  *   <li>감사·쪽지·제목에 사유·사번을 넣지 않는다(사유는 결재 요청 payload 에만).</li>
  * </ul>
  * ⚠️ 사번은 X-Emp-No 자기신고 — 업무 규칙이지 사칭 방지가 아니다.
@@ -455,7 +455,8 @@ public class ProposalAssignService {
     }
 
     /**
-     * 시연 자동 승인 — 요청 직후 같은 트랜잭션(결재 단계는 호출 쪽이 APPROVED·ACTED_BY=결재자로 처리). 원인 DEMO_SKIP, 쪽지 없음.
+     * 시연 자동 승인 — 요청 직후 같은 트랜잭션(결재 단계는 호출 쪽이 APPROVED·ACTED_BY=결재자로 처리). 원인 DEMO_SKIP.
+     * 사용자 12-11 — 쪽지는 실제 승인(applyConsent)과 같다: 배정이면 대상에게 배정 쪽지(보낸 사람 = 요청자). 결재결과는 호출 쪽.
      * 사용자 12-07 — 이력 행위자·감사 행위자 = 그 건의 결재자(plan.approver, 자기신고 확인 아님 → EMP_VERIFIED=0). 누른 사람(요청자)은 요청 이력(claim)·접근 이력에 남는다.
      * 배정 행의 ASSIGNED_BY 는 일반 승인과 같이 요청자. 결재자 사번이 Actor 형식이 아니면 400 APPROVER_NOT_RESOLVED(전체 롤백).
      * 반환 = 요청 결과 메모(사번 없음).
@@ -475,6 +476,7 @@ public class ProposalAssignService {
             requireOne(reqs.closePending(reqId, "APPROVED", CAUSE_DEMO_SKIP, now));
             log(plan.bid, kind + "_ASSIGN", plan.subject.getEmpNo(), actor, by, ui, CAUSE_DEMO_SKIP, reqId, now);
             audit.record(plan.bid, kind + "_ASSIGN", "OK", plan.state, CAUSE_DEMO_SKIP, actor, ui);
+            notifyAssigned(plan.head, me, plan.subject, kind);   // 12-11 — applyConsent 와 같다
             return "담당 배정 반영(시연 자동 승인)";
         }
         requireOne(reqs.approveView(reqId, CAUSE_DEMO_SKIP, now));
@@ -782,7 +784,8 @@ public class ProposalAssignService {
                 CAUSE_LEAD_SELF, null, me, true);
     }
 
-    /** 시연 자동 승인 — 행위자 = 그 부서 팀장(결재자, EMP_VERIFIED=0), 원인 DEMO_SKIP, 쪽지 없음. 누른 사람은 요청 로그(claimTeam)·접근 이력에 남는다. */
+    /** 시연 자동 승인 — 행위자 = 그 부서 팀장(결재자, EMP_VERIFIED=0), 원인 DEMO_SKIP. 누른 사람은 요청 로그(claimTeam)·접근 이력에 남는다.
+     *  사용자 12-11 — 쪽지는 실제 승인과 같다(보낸 사람 = 요청자, 처리한 결재자 본인만 제외). */
     @Transactional
     public String applyTeamAuto(TeamPlan plan, Long reqId, SysUser me, BoardUiIds.Ui ui) {
         Actor actor = Actor.claimed(plan.approver.getEmpNo());
@@ -790,7 +793,7 @@ public class ProposalAssignService {
             throw coded(400, "APPROVER_NOT_RESOLVED", "결재자를 정할 수 없습니다 — 시스템 관리자에게 상위 결재자 지정을 요청하세요.");
         }
         applyTeam(plan.bid, plan.head, plan.kind, plan.add, plan.remove, me.getEmpNo(), actor, actor.getEmpNo(), ui,
-                CAUSE_DEMO_SKIP, reqId, me, false);
+                CAUSE_DEMO_SKIP, reqId, me, true);
         requireOne(reqs.closePending(reqId, "APPROVED", CAUSE_DEMO_SKIP, Times.nowIso()));
         return "제안팀 변경 반영(시연 자동 승인)";
     }

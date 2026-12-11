@@ -213,7 +213,17 @@ public class ProposalAssignApiTest {
     // ── 건너뛰기 ─────────────────────────────────────────────────────
 
     @Test
-    public void 스위치_꺼짐이면_skip은_403_켜짐이면_자동_승인_쪽지_없음() throws Exception {
+    public void 열람_건너뛰기도_요청자에게_결재결과_보낸_사람은_결재자() throws Exception {
+        assignDone(IT, IT_LEAD);
+        settings.setApprovalSkip(true);
+        MvcResult v = postJson("/bidcases/" + bid + "/view-requests", IT, "{\"section_cd\":\"PREP\",\"skip_approval\":true}");
+        assertEquals(v.getResponse().getContentAsString(), 201, v.getResponse().getStatus());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT = ? AND KIND = '결재결과' AND CONTENT LIKE '%(시연 자동 승인).'"
+                + " AND SENDER = (SELECT NAME FROM USERS WHERE EMP_NO = ?)", Integer.class, IT, LEAD).intValue());
+    }
+
+    @Test
+    public void 스위치_꺼짐이면_skip은_403_켜짐이면_자동_승인_쪽지는_실제_승인과_같다() throws Exception {
         assertEquals(403, requestAssign(SALES, IT, "\"skip_approval\":true").getResponse().getStatus());
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM BID_PROPOSAL_REQ", Integer.class).intValue());
         settings.setApprovalSkip(true);
@@ -225,7 +235,11 @@ public class ProposalAssignApiTest {
         assertEquals("DEMO_SKIP", reqCol(id, "CLOSE_CAUSE_CD"));
         // 사용자 12-07 — 처리자·이력·감사 행위자 = 그 건의 실제 결재자(IT 대상의 팀장), 누른 사람(요청자) = 요청 이력
         assertEquals(IT_LEAD, jdbc.queryForObject("SELECT ACTED_BY FROM APPROVAL_STEP WHERE REQ_ID = ?", String.class, id));
-        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT IN (?, ?)", Integer.class, IT, IT_LEAD).intValue());
+        // 12-11 사용자 — 대상(IT)에게 배정 쪽지(보낸 사람 = 요청자), 요청자에게 결재결과(보낸 사람 = 대신 처리된 IT_LEAD, 끝에 시연 표시). 결재자 본인은 없다
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT = ? AND KIND = '사전준비알림' AND CONTENT LIKE '[IT 배정]%'", Integer.class, IT).intValue());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT = ?", Integer.class, IT_LEAD).intValue());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT = ? AND KIND = '결재결과' AND CONTENT LIKE '%(시연 자동 승인).'"
+                + " AND SENDER = (SELECT NAME FROM USERS WHERE EMP_NO = ?)", Integer.class, SALES, IT_LEAD).intValue());
         assertEquals(0, jdbc.queryForObject("SELECT EMP_VERIFIED FROM BID_IT_ASSIGN_LOG WHERE REQ_ID = ? AND ACTION_CD = 'IT_ASSIGN'", Integer.class, id).intValue());
         assertEquals(IT_LEAD, jdbc.queryForObject("SELECT ACTOR_EMP_NO FROM BID_IT_ASSIGN_LOG WHERE REQ_ID = ? AND ACTION_CD = 'IT_ASSIGN'", String.class, id));
         assertEquals(SALES, jdbc.queryForObject("SELECT ACTOR_EMP_NO FROM BID_IT_ASSIGN_LOG WHERE REQ_ID = ? AND ACTION_CD = 'PA_REQUEST'", String.class, id));
