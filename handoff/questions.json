@@ -11641,7 +11641,7 @@
     {
       "id": "Q-2026-12-10-rate-label-scope",
       "askedAt": "2026-12-10",
-      "status": "answered", "answeredAt": "2026-12-11",
+      "status": "done", "appliedRef": "43578440", "answeredAt": "2026-12-11",
       "source": "사용자 새 요건·Codex 인터뷰",
       "summary": "가격결정위원회를 금리승인으로 바꾸는 화면 범위",
       "options": "기관상세만 / 대시보드·일정도 변경",
@@ -11893,7 +11893,7 @@
     {
       "id": "Q-2026-12-11-assign-entry",
       "askedAt": "2026-12-11T09:30:00+09:00",
-      "status": "answered", "answeredAt": "2026-12-11",
+      "status": "done", "appliedRef": "43578440", "answeredAt": "2026-12-11",
       "source": "planner 지적(handoff/agents/planner/2026-12-11_0754_a80cb380.md 6절 ②), main 기록",
       "summary": "제안서 작성 담당자를 넣는 입구를 두 곳(기관 상세 [담당자 추가] 창 + '제안팀 구성·배정' 메뉴)으로 둘지 — 12-08 규칙 '배정·변경은 이 메뉴 한 곳'과 충돌",
       "options": [
