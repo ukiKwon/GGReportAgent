@@ -179,7 +179,7 @@ public class HandoffApiTest {
     }
 
     private JsonNode handoffOf(String taskId) throws Exception {
-        return call(get("/tasks/" + taskId + "/handoff"));
+        return call(get("/tasks/" + taskId + "/handoff").header("X-Emp-No", "2674805"));   // 읽기 신원(F2) — 꺼짐 영업부장 = 전부
     }
 
     /**

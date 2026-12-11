@@ -333,16 +333,16 @@ test('tableHtml: 머리 2줄·행마다 이름 칸 + 27칸·aria 수·끝난 행
   assert.ok(h.indexOf('<tr data-bid="B2" class="is-ended">') > 0);
   assert.ok(h.indexOf('<button type="button" class="pb-nm" data-pb="open" tabindex="-1">청주시</button>') > 0);
   assert.ok(h.indexOf('<span class="pb-nm-t">진주시</span>') > 0, '상세를 볼 수 없으면 링크가 아니라 글자');
-  assert.ok(h.indexOf('>내 담당</span>') > 0 && h.indexOf('>확정 취소</span>') > 0);
-  assert.ok(h.indexOf('pb-chip is-mine">내 담당</span>') > 0 && h.indexOf('is-mine">확정 취소') < 0);
-  assert.ok(h.indexOf('담당 김영업') > 0);
+  assert.ok(h.indexOf('>확정 취소</span>') > 0);
+  // 12-11: 기관 칸에는 '내 담당' 태그도 담당자 이름 줄도 없다
+  assert.ok(h.indexOf('내 담당') < 0 && h.indexOf('is-mine') < 0 && h.indexOf('pb-who') < 0 && h.indexOf('>담당 ') < 0);
   // 끝난 행 B2에는 눌러 체크하는 버튼이 없다 — 버튼은 B1의 손 칸(27 - 공고 1 - 자동 3 = 23)뿐
   assert.strictEqual((h.match(/class="pb-mk"/g) || []).length, 23);
 });
 
-test('rowHtml: 담당이 없으면 \'담당 미정\', 상태 이름이 비면 끝난 행 칩은 \'확정 취소\'', function () {
+test('rowHtml: 담당이 없어도 기관 칸에 \'담당 미정\'을 적지 않고, 상태 이름이 비면 끝난 행 칩은 \'확정 취소\'', function () {
   const a = pb.rowHtml({ row: row({ assignee_names: [], cells: {} }), infos: infos, marks: MARKS, today: '', r: 0 });
-  assert.ok(a.indexOf('담당 미정') > 0);
+  assert.ok(a.indexOf('pb-who') < 0 && /<\/(button|span)><\/th>/.test(a), '이름(과 칩) 뒤에 담당 줄이 없다');
   const b = pb.rowHtml({ row: row({ ended: true, state_name: '', is_mine: false }), infos: infos, marks: MARKS, today: '', r: 0 });
   assert.ok(b.indexOf('>확정 취소</span>') > 0);
 });
@@ -616,7 +616,7 @@ test('개설 전 손 칸: cellModel.pre·aria 꼬리·info 꼬리·is-pre — AU
   assert.ok(hOther.indexOf('is-pre') < 0);
 });
 
-test('rowHtml 칩: 개설 전 → \'개설 전\'(내 담당 칩 대신), 끝난 줄이 우선', function () {
+test('rowHtml 칩: 개설 전 → \'개설 전\', 끝난 줄이 우선, \'내 담당\' 칩은 없다(12-11)', function () {
   const a = pb.rowHtml({ row: row({ state_cd: 'CONFIRMED', can_check: false, is_mine: true }), infos: infos, marks: MARKS, today: '', r: 0 });
   assert.ok(a.indexOf('>개설 전</span>') > 0 && a.indexOf('>내 담당</span>') < 0);
   const b = pb.rowHtml({ row: row({ state_cd: 'CONFIRMED', ended: true, state_name: '확정 취소', is_mine: false }), infos: infos, marks: MARKS, today: '', r: 0 });
@@ -773,8 +773,8 @@ test('소스 규칙: 저장소·자동 새로고침·confirm·외부 주소·새
   assert.ok(SRC.indexOf("ui('dash_check')") > 0 && SRC.indexOf('function ui(button) { return { screen: pb.SCREEN, button: button }; }') > 0);
   assert.ok(/load\(x\.reload \? 'refresh' : 'open'/.test(SRC) && /load\('refresh'\)/.test(SRC));
   assert.ok(SRC.indexOf("hooks.req('GET', pb.boardUrl(B.scope, B.ended), undefined, ui(button))") > 0);
-  assert.ok(!/B\.who|el\('pb-who'\)|WHO_MINE|whoOptions/.test(SRC), '담당자 거르기 없음(이름 칸의 .pb-who 글자 줄은 별개)');
-  assert.strictEqual((SRC.match(/\.is_mine/g) || []).length, 1, 'is_mine은 \'내 담당\' 칩에만 쓴다(범위 거르기에 쓰지 않는다)');
+  assert.ok(!/B\.who|el\('pb-who'\)|WHO_MINE|whoOptions/.test(SRC), '담당자 거르기 없음');
+  assert.strictEqual((SRC.match(/\.is_mine/g) || []).length, 0, 'is_mine은 화면에서 쓰지 않는다(범위는 서버가 거른다)');
   assert.ok(SRC.indexOf("'/prep/board-checks/'") > 0 && /'PUT', '\/bidcases\//.test(SRC));
   assert.ok(/mark_cd: mark, base_rev: base/.test(SRC), '본문은 mark_cd·base_rev만(날짜·사람은 서버가 정한다)');
   assert.ok(!/done_date/.test(SRC));

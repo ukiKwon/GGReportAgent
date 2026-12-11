@@ -291,7 +291,8 @@ test('사람별 관심 후속(qa a79fb1e8): takenFor(넣을 곳 기준 한 곳)�
   const dd = { status: 409, body: { detail: { code: 'DUP_TARGET', message: '<img>' } } };
   const mv = kbb.outcome(dd, 'move', { year: 2027 });
   assert.deepStrictEqual([mv.kind, mv.msg], ['dup', '옮기지 못했습니다 — 이미 2027 목표에 있는 기관입니다. 내 관심에서 빼려면 [관심 기관에서 제외]를 쓰세요.']);
-  assert.strictEqual(kbb.outcome(dd, 'add', { year: 2027 }).msg, '넣지 못했습니다 — 이미 2027 목표에 있는 기관입니다.');
+  assert.strictEqual(kbb.outcome(dd, 'add', { year: 2027 }).msg, '이미 목표 기관으로 설정되어 있습니다.');   // 12-11: 넣기는 한 문장
+  assert.strictEqual(kbb.outcome(dd, 'edit', { year: 2027 }).msg, '넣지 못했습니다 — 이미 2027 목표에 있는 기관입니다.');
   // 빼기 흐름(화면 코드 고정): 관심 줄이면 unwatch(본문 없음), 사유 목록이 비어도 관심 줄은 창이 열린다, nochange면 닫고 목록만 다시, 첫 포커스는 [취소]
   const k = src('js/kbboard.js');
   assert.ok(k.indexOf("(isWatch ? kbb.unwatch(r.id) : kbb.cancelTarget(r.id, r.targetNo, body))") > 0);
@@ -343,19 +344,35 @@ test('옮기기: /move 주소·머리글(move_to_goal·move_to_watch), 확인 �
 test('추가 창: 넣을 곳(목표·관심) 라디오, 관심이면 연도 줄 숨김·제목 바뀜, 이미 걸린 기관·올해 입찰 종료 표시, 중복 알림 문장, 막힘 이유', function () {
   const tags = [{ code: 'RETAIN', name: '재유치 도전' }];
   const a = kbb.addDialogHtml({ q: '', year: 2026, tag: '', kind: 'WATCH' }, { years: [2026], tags: tags });
-  assert.ok(a.indexOf('<h3 id="hb-d-t">관심 기관 추가</h3>') > 0 && a.indexOf('<legend>넣을 곳 (필수)</legend>') > 0 && a.indexOf('<input type="radio" name="hb-a-kind" value="WATCH" checked> 내 관심(연도 없음)') > 0);
+  assert.ok(a.indexOf('<h3 id="hb-d-t">관심 기관 추가</h3>') > 0 && a.indexOf('<legend>항목 (필수)</legend>') > 0 && a.indexOf('<input type="radio" name="hb-a-kind" value="WATCH" checked> 관심기관') > 0);
+  assert.ok(a.indexOf('넣을 곳') < 0 && a.indexOf('개인정보를 적지 마세요.') < 0 && a.indexOf('hb-a-mh') < 0);   // 12-11: 메모 아래 안내 삭제
   assert.ok(a.indexOf('id="hb-a-yrow" hidden') > 0 && a.indexOf('id="hb-a-box"') > 0 && a.indexOf('id="hb-a-pick" class="tm-note" role="status"') > 0 && a.indexOf('>내 관심에 넣기</button>') > 0);
-  assert.ok(kbb.addDialogHtml({ q: '', year: 2026, tag: '' }, { years: [2026], tags: tags }).indexOf('value="GOAL" checked> 목표') > 0);
+  assert.ok(kbb.addDialogHtml({ q: '', year: 2026, tag: '' }, { years: [2026], tags: tags }).indexOf('value="GOAL" checked> 목표 기관') > 0);
   const html = kbb.resultsHtml([{ name: '가', sub: 's', taken: true, takenKind: 'WATCH' }, { name: '나', sub: 's', taken: true, takenKind: 'GOAL', takenYear: 2027 }, { name: '다', sub: 's', closed: true }], 2, 2026);
   assert.ok(html.indexOf('· 이미 내 관심 기관') > 0 && html.indexOf('· 이미 2027 목표') > 0 && html.indexOf('· 올해 입찰 종료') > 0);
-  assert.strictEqual(kbb.dupText('GOAL', 2027), '이미 목표 기관으로 설정되어 있습니다(2027 목표).');
+  assert.strictEqual(kbb.dupMsg('GOAL'), '이미 목표 기관으로 설정되어 있습니다.');   // 12-11: 연도·뒤 안내 없음
   assert.strictEqual(kbb.dupText('WATCH'), '이미 내 관심 기관으로 설정되어 있습니다.');
-  assert.ok(kbb.dupLinkHtml('WATCH').indexOf('>내 관심 탭에서 보기<') > 0 && kbb.dupHint('GOAL') === '내 관심으로 옮기려면 목표 표에서 기관 이름을 눌러 연 창의 [관심 기관으로…]를 누르세요.' && kbb.dupLinkHtml('GOAL').indexOf('목표 표에서 보기') > 0);
+  assert.ok(kbb.dupLinkHtml('WATCH').indexOf('>내 관심 탭에서 보기<') > 0 && kbb.dupHint('GOAL') === '' &&kbb.dupLinkHtml('GOAL').indexOf('목표 표에서 보기') > 0);
   assert.deepStrictEqual(kbb.addState({ inst: { id: 'I1' }, tag: 'NEW', kind: 'WATCH' }), { canGo: true, why: '' });                             // 관심은 연도가 필요 없다
   assert.deepStrictEqual(kbb.addState({ inst: { id: 'I1' }, tag: 'NEW', year: 2026, closedBlock: true }), { canGo: false, why: '올해 입찰이 끝나 올해 목표로는 넣을 수 없습니다.' });
   const list = [rec('I1', '광진구청'), rec('I2', '광진복지원')];
   const r = kbb.searchInst(list, '광진', { taken: { I1: { kind: 'WATCH', year: 0 } }, closedIds: { I2: true }, today: TODAY });
   assert.deepStrictEqual(r.map(function (x) { return [x.taken, x.takenKind, x.closed]; }), [[true, 'WATCH', false], [false, 'GOAL', true]]);
+});
+
+test('추가 창(12-11): 항목·연도를 바꾸면 이전 \'이미 있음\' 안내를 지우고 새 선택 기준으로 다시 판정, 안내는 붉게', function () {
+  const m = { dup: { which: 'GOAL', year: 2027, id: 'I1' }, pickText: kbb.dupMsg('GOAL') };
+  assert.strictEqual(kbb.dropDup(m), 'I1');
+  assert.deepStrictEqual([m.dup, m.pickText], [null, '']);
+  const keep = { dup: null, pickText: '선택한 기관: 가' };
+  assert.strictEqual(kbb.dropDup(keep), '');
+  assert.strictEqual(keep.pickText, '선택한 기관: 가');   // '이미 있음'이 아니면 선택 안내는 그대로
+  const js = src('js/kbboard.js');
+  assert.ok(/const rejudge = function \(\) \{\s*const dupId = kbb\.dropDup\(m\), rc = dupId \? BYID\[dupId\] : null;\s*setDlgErr\('hb-a-err', ''\);/.test(js));
+  assert.ok(js.indexOf('if (!m.inst) searchAdd(m); else if (!recheckTaken(m)) computeWarn(m);') > 0);
+  assert.ok(js.indexOf("if (t.id === 'hb-a-year') { m.year = Number(t.value); rejudge(); }") > 0 && /m\.rec\.open = false;\s*rejudge\(\);/.test(js));
+  assert.ok(js.indexOf("pk.className = m.dup ? 'tm-note hb-dup' : 'tm-note';") > 0);
+  assert.ok(src('index.html').indexOf('.hb-dlg .tm-note.hb-dup { color:var(--red); }') > 0);
 });
 
 test('목록 빈 상태(design 11-24 2번): 추천 없이 한 줄 안내 + [목표 기관 추가](#hb-eadd), 보기 전용은 단추 없음, 추천 부품(묶음 라디오·목표에 넣기 줄·hb-erec)은 지워졌다', function () {

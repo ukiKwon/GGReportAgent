@@ -547,7 +547,10 @@ test('caseHtml: 머리·단계 막대·과제 카드·끝 노드가 상태별로
   assert.ok(h.indexOf('id="pp-case-title"') > 0 && h.indexOf('tabindex="-1"') > 0);
   assert.ok(h.indexOf('이사회 부결') > 0);
   assert.ok(h.indexOf('aria-label="진행 단계"') > 0 && h.indexOf('aria-label="준비 과제"') > 0);
-  assert.ok(h.indexOf('확정 김영업 11-10 14:02') > 0 && h.indexOf('담당 김영업, 배지아') > 0);
+  // 12-11: 머리에는 담당 줄이 없다(확정 줄만). 읽기 전용 안내는 아래에서 그대로 본다.
+  assert.ok(h.indexOf('<div class="tm-meta">확정 김영업 11-10 14:02</div>') > 0 && h.indexOf('담당 김영업') < 0 && h.indexOf('배지아') < 0);
+  const noMeta = caseOf(viewOf('IN_PROGRESS', { confirmed_by: null, assignees: [] }));
+  assert.ok(noMeta.indexOf('tm-meta') < 0 && noMeta.indexOf('담당 미정') < 0);
   assert.ok(h.indexOf('data-act="check" data-task="T2"') > 0);
   assert.ok(h.indexOf('aria-label="\'기관장 프로필\' 완료로 표시"') > 0);
   assert.ok(h.indexOf('준비중</span>') > 0);                       // T6 준비중 배지
@@ -591,7 +594,7 @@ test('caseHtml: CONFIRMED·OPEN_PENDING·APPROVAL_PENDING·WRITABLE·WRITING·CA
   assert.ok(wc.indexOf('되돌릴 수 없습니다.') > 0 && wc.indexOf('data-act="start-ok"') > 0);
   // 작성 중
   const wr = caseOf(viewOf('WRITING'));
-  assert.ok(wr.indexOf('제안서 작성 중입니다.') > 0 && wr.indexOf('data-act="to-tasks"') > 0 && wr.indexOf('작업함 열기') > 0 && wr.indexOf('to-workflow') < 0);
+  assert.ok(wr.indexOf('제안서 작성 중입니다.') < 0 && wr.indexOf('data-act="to-tasks"') > 0 && wr.indexOf('작업함 열기') > 0 && wr.indexOf('to-workflow') < 0);
   // 취소·중단: 회색 배너(사유 포함), 동작 없음
   const cx = caseOf(viewOf('CANCELLED', { state_name: '중단(미참여)', tasks: [], viewer: {} }),
     { history: [{ event_cd: 'CANCEL', from_state: 'IN_PROGRESS', reason: '입찰 불참', logged_at: '2026-11-11T10:00:00+09:00' }] });

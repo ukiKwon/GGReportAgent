@@ -125,7 +125,7 @@ test('금리승인 4구획(1 개최일자 · 2 금리 승인안 · 3 담당자 �
 
 test('출연금심의위원회 4구획: 2 금액 승인안 — 구분·1~4년, 억원, 제안금리 칸 없음, 빈 상태', function () {
   const h = biz(cst({ sheet_kind: 'AMOUNT', sheets: AMT_SETS }));
-  assert.ok(h.indexOf('<span>금액 승인안</span>') > 0 && h.indexOf('ts-acc is-none') < 0);
+  assert.ok(h.indexOf('<span class="ts-acc-n">2</span><span>금액 승인(안)</span>') > 0 && h.indexOf('ts-acc is-none') < 0);
   assert.ok(h.indexOf('<caption>단위: 억원, 소수 둘째 자리까지</caption>') > 0 && h.indexOf('제안금리') < 0);
   assert.ok(/<th scope="col">구분<\/th><th scope="col">1년<\/th><th scope="col">2년<\/th><th scope="col">3년<\/th><th scope="col">4년<\/th>/.test(h));
   assert.ok(h.indexOf('출연금 금액 승인안') > 0 && /placeholder="예: 협력사업비"/.test(h) && /<label for="ts-sh-3-nm">항목<\/label>/.test(h));
@@ -234,7 +234,7 @@ test('오류 문구·확인 필요 막힘·[다음] 창 남은 구획 이름(위
   assert.strictEqual(t('done', 409, 'SECTIONS_OPEN', { open_sections: ['date', 'sheet'] }), '아직 끝내지 않은 구획이 있어 완료로 표시하지 못했습니다: 1 개최일자, 2 승인안.');
   // 구획 이름은 종류별(design 12-05 P3-1)
   assert.strictEqual(t('done', 409, 'SECTIONS_OPEN', { open_sections: ['date', 'sheet'] }, CM), '아직 끝내지 않은 구획이 있어 완료로 표시하지 못했습니다: 1 개최일자, 2 금리 승인안.');
-  assert.strictEqual(t('done', 409, 'SECTIONS_OPEN', { open_sections: ['sheet'] }, CA), '아직 끝내지 않은 구획이 있어 완료로 표시하지 못했습니다: 2 금액 승인안.');
+  assert.strictEqual(t('done', 409, 'SECTIONS_OPEN', { open_sections: ['sheet'] }, CA), '아직 끝내지 않은 구획이 있어 완료로 표시하지 못했습니다: 2 금액 승인(안).');
   // 위원회 결과 등록에는 날짜 칸이 없다(design 12-05 P2-1) — 이사회는 그대로
   const md = '개최일자를 먼저 적어야 결과를 등록할 수 있습니다. 1 개최일자에서 날짜를 저장하세요.';
   assert.strictEqual(t('result', 400, 'MEETING_DATE_REQUIRED', {}, CM), md);
@@ -248,8 +248,8 @@ test('오류 문구·확인 필요 막힘·[다음] 창 남은 구획 이름(위
   const f = pt.nextAskHtml(idxOf('FIN_COMMITTEE'), { view: view({ FIN_COMMITTEE: cst() }), row: row() });
   assert.ok(f.indexOf('<span class="ts-chk-l">2 금리 승인안</span><span class="ts-chk-t">만든 승인안이 없습니다. [항목 추가]로 상품마다 하나씩 만드세요.</span>') > 0 && f.indexOf('1 개최일자') < 0 && f.indexOf('아직 끝내지 않은 구획:') < 0);
   const b = pt.nextAskHtml(idxOf('BIZ_COMMITTEE'), { view: view({ BIZ_COMMITTEE: cst({ sheet_kind: 'AMOUNT', sections: { date: false, sheet: false }, meeting: { date: null, tbd: true, rev: 1 } }) }), row: row() });
-  assert.ok(b.indexOf('<span class="ts-chk-l">1 개최일자</span>') > 0 && b.indexOf('<span class="ts-chk-l">2 금액 승인안</span><span class="ts-chk-t">만든 승인안이 없습니다. [항목 추가]로 항목마다 하나씩 만드세요.</span>') > 0);
-  assert.ok(b.indexOf('1 개최일자') < b.indexOf('2 금액 승인안'), '구획 번호 순');
+  assert.ok(b.indexOf('<span class="ts-chk-l">1 개최일자</span>') > 0 && b.indexOf('<span class="ts-chk-l">2 금액 승인(안)</span><span class="ts-chk-t">만든 승인안이 없습니다. [항목 추가]로 항목마다 하나씩 만드세요.</span>') > 0);
+  assert.ok(b.indexOf('1 개최일자') < b.indexOf('2 금액 승인(안)'), '구획 번호 순');
   assert.ok(pt.T.cond.stageCommittee.indexOf('2 승인안') > 0 && pt.T.cond.stageCommittee.indexOf('결과 등록') < 0);
 });
 

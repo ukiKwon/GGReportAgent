@@ -126,7 +126,7 @@ public class DocCheckApiTest {
     }
 
     private String detailSha() throws Exception {
-        return body(get("/tasks/" + tid + "/files/a.pptx/doc-check", null)).path("sha256").asText();
+        return body(get("/tasks/" + tid + "/files/a.pptx/doc-check", DESIGNER)).path("sha256").asText();
     }
 
     private void uploadDobong() throws Exception {
@@ -143,7 +143,7 @@ public class DocCheckApiTest {
     @Test
     public void 업로드하면_다른_기관명을_점검해_요약과_상세로_보여_준다() throws Exception {
         uploadDobong();
-        MockHttpServletResponse sum = get("/tasks/" + tid + "/doc-check", null);
+        MockHttpServletResponse sum = get("/tasks/" + tid + "/doc-check", DESIGNER);
         assertEquals(200, sum.getStatus());
         JsonNode s = body(sum);
         assertEquals(1, s.path("unconfirmed_count").asInt());
@@ -151,7 +151,7 @@ public class DocCheckApiTest {
         assertFalse(s.path("clean").asBoolean());
         assertFalse("사번을 싣지 않는다", sum.getContentAsString(StandardCharsets.UTF_8).contains("emp_no"));
 
-        JsonNode d = body(get("/tasks/" + tid + "/files/a.pptx/doc-check", null));
+        JsonNode d = body(get("/tasks/" + tid + "/files/a.pptx/doc-check", DESIGNER));
         JsonNode h = d.path("hits").get(0);
         assertEquals("dobong", h.path("inst_id").asText());
         assertEquals("SLIDE", h.path("loc_kind").asText());
@@ -161,7 +161,7 @@ public class DocCheckApiTest {
     }
 
     @Test
-    public void 문맥_보기는_활성_사용자만_하고_글_앞뒤만_짧게_준다() throws Exception {
+    public void 문맥_보기는_열람_범위_안에서만_하고_글_앞뒤만_짧게_준다() throws Exception {
         uploadDobong();
         assertEquals(401, get("/tasks/" + tid + "/files/a.pptx/doc-check?with_context=true", null).getStatus());
         MockHttpServletResponse ok = get("/tasks/" + tid + "/files/a.pptx/doc-check?with_context=true", DESIGNER);
@@ -212,7 +212,7 @@ public class DocCheckApiTest {
         String oldSha = detailSha();
         assertEquals(200, post(path, DESIGNER, ackBody(true, oldSha), "doc_check_ack").getStatus());
         assertEquals(201, upload("a.pptx", pptx("도봉구 그리고 또 도봉구"), DESIGNER).getStatus());
-        assertEquals("표시는 옛 내용에 묶여 풀린다", 1, body(get("/tasks/" + tid + "/doc-check", null)).path("unconfirmed_count").asInt());
+        assertEquals("표시는 옛 내용에 묶여 풀린다", 1, body(get("/tasks/" + tid + "/doc-check", DESIGNER)).path("unconfirmed_count").asInt());
         MockHttpServletResponse stale = post(path, DESIGNER, ackBody(true, oldSha), "doc_check_ack");
         assertEquals(409, stale.getStatus());
         assertEquals("DOC_CHECK_STALE", body(stale).path("detail").path("code").asText());
@@ -236,7 +236,7 @@ public class DocCheckApiTest {
         MockHttpServletRequestBuilder del = MockMvcRequestBuilders.delete("/tasks/" + tid + "/files/a.pptx")
                 .header("X-User-Id", "web-user").header("X-Emp-No", DESIGNER);
         assertEquals(204, mockMvc.perform(del).andReturn().getResponse().getStatus());
-        assertEquals(0, body(get("/tasks/" + tid + "/doc-check", null)).path("file_count").asInt());
+        assertEquals(0, body(get("/tasks/" + tid + "/doc-check", DESIGNER)).path("file_count").asInt());
         assertEquals(0, count("SELECT COUNT(*) FROM DOC_CHECK WHERE TASK_ID=?", tid));
         assertEquals(0, count("SELECT COUNT(*) FROM DOC_CHECK_HIT WHERE TASK_ID=?", tid));
         assertEquals(1, count("SELECT COUNT(*) FROM DOC_CHECK_LOG WHERE TASK_ID=?", tid));
@@ -245,7 +245,7 @@ public class DocCheckApiTest {
     @Test
     public void 점검하지_못하는_형식은_점검_못_함이고_깨끗하지_않다() throws Exception {
         assertEquals(201, upload("p.png", new byte[]{1, 2, 3}, DESIGNER).getStatus());
-        JsonNode s = body(get("/tasks/" + tid + "/doc-check", null));
+        JsonNode s = body(get("/tasks/" + tid + "/doc-check", DESIGNER));
         assertTrue(s.path("not_checked_count").asInt() >= 1);
         assertFalse(s.path("clean").asBoolean());
         assertEquals("IMAGE_ONLY", s.path("files").get(0).path("reason").asText());
@@ -263,7 +263,7 @@ public class DocCheckApiTest {
     @Test
     public void 점검_못_함만_남은_채_제출하면_감사_줄이_없다() throws Exception {
         assertEquals(201, upload("p.png", new byte[]{1, 2, 3}, DESIGNER).getStatus());
-        JsonNode s = body(get("/tasks/" + tid + "/doc-check", null));
+        JsonNode s = body(get("/tasks/" + tid + "/doc-check", DESIGNER));
         assertFalse("미확인 검출이 없으니 확인창 대상이 아니다", s.path("submit_confirm_needed").asBoolean());
         assertEquals(200, post("/tasks/" + tid + "/submit", DESIGNER, null, "doc_check_submit_anyway").getStatus());
         assertEquals(0, count("SELECT COUNT(*) FROM DOC_CHECK_LOG WHERE TASK_ID=? AND EVENT_CD='SUBMIT_OPEN'", tid));
@@ -276,7 +276,7 @@ public class DocCheckApiTest {
         java.io.File dir = com.kbstar.kgi.ggreport.web.support.TaskFiles.taskDir(properties.getOutputRoot(), inst, tid);
         java.nio.file.Files.write(new java.io.File(dir, "Thumbs.db").toPath(), new byte[]{1});
         java.nio.file.Files.write(new java.io.File(dir, "desktop.ini").toPath(), new byte[]{1});
-        MockHttpServletResponse sum = get("/tasks/" + tid + "/doc-check", null);
+        MockHttpServletResponse sum = get("/tasks/" + tid + "/doc-check", DESIGNER);
         assertEquals(200, sum.getStatus());
         assertEquals("점검 대상은 올릴 수 있는 형식뿐", 1, body(sum).path("file_count").asInt());
         assertEquals(200, post("/tasks/" + tid + "/submit", DESIGNER, null, "doc_check_submit_anyway").getStatus());

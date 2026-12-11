@@ -55,9 +55,7 @@
     openMap: '목표/관심 기관 설정 열기',
     readOnly: '지금 계정이 담당한 기관이 없습니다. 체크는 각 기관의 담당 영업이 합니다.',
     all: '전체',   // headModel이 묶음 이름과 같은 하위 칸 이름으로 쓴다(조회 범위와 무관)
-    chipMine: '내 담당',
     chipEnded: '확정 취소',
-    noAssignee: '담당 미정',
     saving: '저장 중…',
     infoNoView: '이 기관의 상세는 볼 수 없습니다. 상세는 담당자와 그 팀의 영업팀장, 영업부장이 봅니다.',
     infoNotMine: '체크는 이 기관의 담당 영업만 합니다.',
@@ -709,16 +707,13 @@
   pb.rowHtml = function (o) {
     // o: { row, infos, marks, today, r, pending, failed }
     const row = o.row;
-    const names = (Array.isArray(row.assignee_names) ? row.assignee_names : []).filter(Boolean);
     const chip = row.ended ? '<span class="wf-badge pp-neutral pb-chip">' + esc(str(row.state_name).trim() || T.chipEnded) + '</span>'
-      : pb.preOpen(row) ? '<span class="wf-badge pp-neutral pb-chip">' + T.chipPre + '</span>'
-      : row.is_mine === true ? '<span class="wf-badge pp-neutral pb-chip is-mine">' + T.chipMine + '</span>' : '';
+      : pb.preOpen(row) ? '<span class="wf-badge pp-neutral pb-chip">' + T.chipPre + '</span>' : '';   // 기관 칸에는 '내 담당'·담당자 이름을 적지 않는다(사용자 12-11)
     const nm = row.can_view === false ? '<span class="pb-nm-t">' + esc(row.institution_name) + '</span>'
       : '<button type="button" class="pb-nm" data-pb="open" tabindex="-1">' + esc(row.institution_name) + '</button>';
     const rowTip = esc(pb.infoText(row, null, null, o.marks));   // 상태·입찰 예정일(추정)·현재 금고·볼 수 없는 이유
     let h = '<tr data-bid="' + esc(row.bid_case_id) + '"' + (row.ended ? ' class="is-ended"' : '') + '>' +
-      '<th scope="row" role="rowheader" tabindex="-1" title="' + rowTip + '" data-r="' + o.r + '" data-c="0">' + nm + chip +
-      '<span class="pb-who">' + esc(names.length ? '담당 ' + names.join(', ') : T.noAssignee) + '</span></th>';
+      '<th scope="row" role="rowheader" tabindex="-1" title="' + rowTip + '" data-r="' + o.r + '" data-c="0">' + nm + chip + '</th>';
     o.infos.forEach(function (info, i) {
       const key = str(row.bid_case_id) + '|' + info.cd;
       h += pb.cellHtml({ info: info, row: row, cell: row.cells && row.cells[info.cd], marks: o.marks, today: o.today, r: o.r, c: i + 1,

@@ -1673,8 +1673,6 @@
   .pb-nm-t { font-size:15px; font-weight:700; line-height:20px; color:var(--fg); overflow-wrap:anywhere; }
   .pb-chip { display:inline-block; margin-left:4px; vertical-align:middle; padding:0 8px; line-height:18px; }   /* 이름 줄(20px)보다 낮게 — 칩 높이 20(테두리 1px 포함)이라 위아래 줄과 겹치지 않는다(qa 11-29 P2-2) */
   #pp-board .pb-chip { background:var(--pb-wash); color:var(--muted); border-color:var(--pb-line); }
-  #pp-board .pb-chip.is-mine { background:color-mix(in srgb, var(--accent-color) 9%, var(--panel)); color:color-mix(in srgb, var(--accent-color) 78%, var(--fg)); border-color:color-mix(in srgb, var(--accent-color) 30%, var(--panel)); }
-  .pb-who { display:block; margin-top:2px; font-size:13px; line-height:18px; color:var(--pb-sub); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .pb-t td.is-saving .pb-mk { outline:1px dashed var(--line-strong); outline-offset:-4px; cursor:progress; }
   .pb-t td.is-failed > .pb-in, .pb-t td.is-failed > .pb-mk { box-shadow:inset 0 0 0 2px var(--red); }
   .pb-t tr.is-ended th, .pb-t tr.is-ended td { color:var(--muted); background:var(--pb-ended); }
@@ -2309,6 +2307,9 @@
   .dm-box .db-flash { padding:8px 24px; border-bottom:1px solid var(--line); }
   .dm-note .dm-why { margin:0; padding:8px 24px; border-bottom:1px solid var(--line); }
   .dm-note .dm-confirm { margin:12px 24px; }
+  /* 닫기를 막는 '저장하지 않은 …' 상자는 패널 전체를 노랗게 — 사용자가 못 알아챘다(12-11). 글자 --fg, 단추는 흰 바탕 그대로 */
+  #dm-leave { background:color-mix(in srgb, var(--bk-kb) 32%, var(--panel)); border:2px solid var(--orange); color:var(--fg); }
+  #dm-leave > span { font-weight:700; }
   .dm-box .db-sub { margin-top:0; }
   /* 기관 정보 절 머리: 제목 + [기관 정보 수정], 약정 편집 단계 */
   .db-sec .db-sec-h { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
@@ -2761,6 +2762,7 @@
   .hb-dlg .hb-opts.v { flex-direction:column; }
   .hb-dlg .hb-rd { display:inline-flex; align-items:center; gap:6px; font-size:15px; color:var(--fg); }
   .hb-dlg .hb-rd input { width:auto; margin:0; }
+  .hb-dlg .tm-note.hb-dup { color:var(--red); }   /* '이미 있음' 안내(사용자 12-11) */
   .hb-dlg .hb-etc { margin-top:8px; }
   .hb-dlg .tm-why { margin:0 auto 0 0; align-self:center; }
   .hb-dlg #hb-a-q, .hb-dlg #hb-a-memo, .hb-dlg #hb-c-etc { display:block; width:100%; margin-top:4px; box-sizing:border-box; }   /* 이름표는 위 한 줄(.tm-reason-row), 칸은 대화창 폭 전체 — 제안팀 구성 창 #tm-reason과 같게 */

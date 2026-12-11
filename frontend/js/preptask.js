@@ -430,7 +430,7 @@
     ptHead: '발표 일시·장소', ptDateLbl: '발표 일자', ptTimeLbl: '시작 시각', ptPlaceLbl: '장소', ptPlaceHolder: '예: 기관 본관 3층 중회의실', ptPlaceMax: 100,
     ptSave: '저장', ptSaving: '저장 중…', ptSaved: '발표 일시·장소를 저장했습니다.', ptDirty: '저장하지 않은 변경이 있습니다.',
     ptSame: '행사별 일정의 제안발표(PT)와 같은 값입니다. 어느 쪽에서 고쳐도 두 곳에 함께 보입니다.',
-    ptDocHead: '발표용 제안서', ptScriptHead: '발표 스크립트', ptFilesN: function (n) { return n + '건 올라와 있습니다.'; },
+    ptDocHead: '발표용 제안서 (선택)', ptScriptHead: '발표 스크립트 (선택)', ptFilesN: function (n) { return n + '건 올라와 있습니다.'; },
     ptDateNeed: '발표 일자를 고르세요.', ptTimeBad: '시작 시각은 00:00~23:59 사이로 적으세요.', ptPlaceBad: '장소는 100자 이하로, 줄바꿈 없이 적으세요.',
     ptErr: {
       net: '연결이 끊겨 저장하지 못했습니다. 연결을 확인하고 다시 누르세요.',
@@ -658,7 +658,7 @@
     planLocked: '결재 중이거나 제안서 작성으로 넘어간 건이라 이사회 개최 여부를 바꿀 수 없습니다.',
     secBoard: { date: '이사회 개최일자', doc: '이사회 자료 준비', add: '이사회 추가 자료 등록', script: '이사회 발표 자료 생성', result: '개최 결과 확인' },
     // 위원회 4구획(사용자 12-05): 1 개최일자 → 2 승인안(가격결정위원회 금리·출연금심의위원회 금액) → 3 담당자 파일 등록 → 4 개최 결과 확인
-    secCommittee: function (meet, sk, rate) { return { date: rate ? G.rt.sec.date : meet + ' 개최일자', sheet: G.sh.title[shk(sk)], add: '담당자 파일 등록', result: rate ? G.rt.sec.result : '개최 결과 확인' }; },
+    secCommittee: function (meet, sk, rate) { return { date: rate ? G.rt.sec.date : meet + ' 개최일자', sheet: G.sh.secTitle[shk(sk)], add: '담당자 파일 등록', result: rate ? G.rt.sec.result : '개최 결과 확인' }; },
     errSec: { date: '1 개최일자', mat_check: '2 이사회 자료 준비', sheet: '2 승인안', result: '5 개최 결과 확인', cells: '2 이사회 자료 준비(부서별 확인)' },
     date: {
       label: '개최 예정일', heldLabel: '개최일', tbd: '미정', save: '저장',
@@ -733,6 +733,7 @@
     // 위원회 구획 2 승인안(사용자 12-05). 키 = 승인안 종류: RATE(가격결정위원회 금리, 연 %) · AMOUNT(출연금심의위원회 금액, 억원)
     sh: {
       title: { RATE: '금리 승인안', AMOUNT: '금액 승인안' },
+      secTitle: { RATE: '금리 승인안', AMOUNT: '금액 승인(안)' },   // 구획 2 이름(사용자 12-11) — 항목 이름·저장 안내는 title 그대로
       nameLabel: { RATE: '상품 명', AMOUNT: '항목' },
       nameEdit: { RATE: '상품 명 수정', AMOUNT: '항목명 수정' },
       defaultName: { RATE: '', AMOUNT: '금액승인(안)' },
@@ -903,8 +904,8 @@
         case 'TOO_MANY_MEMOS': return E.tooManyMemos;
         case 'SECTIONS_OPEN': {
           const keys = Array.isArray(d.open_sections) ? d.open_sections : [];
-          // 위원회 구획 2는 종류별 제목('2 금리 승인안'·'2 금액 승인안' — design 12-05 P3-1), 종류를 모르면 '2 승인안'
-          return E.sectionsOpen(keys.map(function (k) { return str(k) === 'sheet' && xsk ? '2 ' + G.sh.title[xsk] : str(k) === 'date' && rate ? G.rt.errSecDate : G.errSec[str(k)] || ''; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }));
+          // 위원회 구획 2는 종류별 제목('2 금리 승인안'·'2 금액 승인(안)' — design 12-05 P3-1), 종류를 모르면 '2 승인안'
+          return E.sectionsOpen(keys.map(function (k) { return str(k) === 'sheet' && xsk ? '2 ' + G.sh.secTitle[xsk] : str(k) === 'date' && rate ? G.rt.errSecDate : G.errSec[str(k)] || ''; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }));
         }
         default: return G.block[c] || '처리하지 못했습니다 (409)';
       }
@@ -1519,7 +1520,7 @@
     // 서버가 끝남이라 했는데 엄격한 셈(금리: 기준·가산 둘 다)이 0이면 글자가 '끝남'만 남아 출연금 화면과 모양이 갈린다 — 한 칸이라도 적은 줄 수로 다시 센다(판정은 그대로 서버).
     if (shDone && !n && sets.length) n = arr(sets).reduce(function (a, x) { return a + arr(x.rows).filter(function (r) { return r && typeof r === 'object' && ['base_rate', 'add_rate', 'y1', 'y2', 'y3', 'y4'].some(function (f) { return str(r[f]).trim() !== ''; }); }).length; }, 0);
     const shTxt = shDone ? (n ? C.shOk[sk](sets.length, n) : C.done) : sets.length ? C.shRows[sk] : C.shNone;   // 서버가 끝남인데 센 줄이 0이면(옛 기록) '끝남'만
-    return [{ label: no('date') + ' ' + (rate ? G.rt.ck.dateLabel : C.dateLabel), text: dTxt, done: dDone }, { label: no('sheet') + ' ' + G.sh.title[sk], text: shTxt, done: shDone }];
+    return [{ label: no('date') + ' ' + (rate ? G.rt.ck.dateLabel : C.dateLabel), text: dTxt, done: dDone }, { label: no('sheet') + ' ' + G.sh.secTitle[sk], text: shTxt, done: shDone }];
   };
   // foot = 목록 아래 한 줄(필수가 모두 끝난 완료 상태일 때만 G.ck.allDone, 사용자 12-07). 빈 글자면 줄 없음.
   pt.condChecksHtml = function (checks, foot) {
@@ -1569,7 +1570,7 @@
     const out = [], dLbl = no('date') + ' ' + (rate ? G.rt.ck.dateLabel : G.ck.dateLabel);
     if (x.dateDirty === true) out.push({ label: dLbl, text: A.dateDirty });
     else if (sec.date !== true) out.push({ label: dLbl, text: rate ? G.rt.askDateNone : mt.tbd ? A.dateTbd : A.dateNone });
-    if (Object.prototype.hasOwnProperty.call(sec, 'sheet') && sec.sheet !== true) out.push({ label: no('sheet') + ' ' + G.sh.title[sk], text: arr(st.sheets).length ? A.shRows[sk] : A.shNone[sk] });
+    if (Object.prototype.hasOwnProperty.call(sec, 'sheet') && sec.sheet !== true) out.push({ label: no('sheet') + ' ' + G.sh.secTitle[sk], text: arr(st.sheets).length ? A.shRows[sk] : A.shNone[sk] });
     Object.keys(sec).forEach(function (k) {   // 그 밖에 서버가 열렸다고 한 구획(지금은 없음 — 생기면 이름만)
       if (k === 'date' || k === 'sheet' || sec[k] === true || !pt.SERVER_SEC[k]) return;
       out.push({ label: pt.secFull('COMMITTEE', meet, pt.SERVER_SEC[k], sk, rate), text: A.other });

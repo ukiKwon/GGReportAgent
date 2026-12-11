@@ -78,7 +78,6 @@
     planOnlyAssignee: '사전준비 승인 요청은 담당자가 합니다.',
     planCannot: '지금은 사전준비 승인을 요청할 수 없습니다.',
     abortNoPlan: '사전준비 승인 요청 중에는 중단할 수 없습니다.',
-    writing: '제안서 작성 중입니다.',
     toTasks: '작업함 열기',
     planConfirm: '영업부장에게 사전준비 승인을 요청합니다. 요청 중에는 중단할 수 없습니다.',
     startConfirm: '작성을 시작하면 영업·전산·디자이너 작업이 만들어지고 [작업함]에 나타납니다. 되돌릴 수 없습니다.',
@@ -530,7 +529,6 @@
       }
       case 'APPROVAL_PENDING': return '영업부장의 사전준비 승인을 기다립니다.';
       case 'WRITABLE': return '사전준비 승인을 받았습니다. [제안서 작성하기]로 작성을 시작하세요.';
-      case 'WRITING': return T.writing;
       default: return '';
     }
   };
@@ -775,7 +773,7 @@
   }
 
   // ctx: { confirm: null | { kind: 'plan'|'start' } }
-  // o.noStart(12-07, 제안서 작성 구간 4단계): [제안서 작성하기]와 '제안서 작성 중' 줄을 그리지 않는다 — [사전준비 승인 요청]·확인 줄·승인 대기 안내는 그대로.
+  // o.noStart(12-07, 제안서 작성 구간 4단계): [제안서 작성하기]와 작성 중 [작업함 열기] 줄을 그리지 않는다 — [사전준비 승인 요청]·확인 줄·승인 대기 안내는 그대로.
   // o.startOnlyWritable(12-07 qa P1-1 임시 조치 — 사용자 결정 대기): noStart와 같되 WRITABLE(작성 가능)일 때만 [제안서 작성하기]+확인 줄을 그린다(세 팀 작업을 만드는 start-writing 의 유일한 길).
   prep.endHtml = function (view, ctx, o) {
     const v = view || {};
@@ -818,29 +816,23 @@
           (c && c.kind === 'start' ? confirmHtml(T.startConfirm, 'start-no', 'start-ok', '작성 시작', '취소', '', '제안서 작성 시작 확인', warn) : '') + '</div>';
       case 'WRITING':
         if (noStart) return '';
-        return '<div class="pp-end"><div class="pp-end-row"><span>' + esc(T.writing) + '</span>' +
-          btn('to-tasks', T.toTasks, { cls: 'link-btn' }) + '</div></div>';
+        return '<div class="pp-end"><div class="pp-end-row">' + btn('to-tasks', T.toTasks, { cls: 'link-btn' }) + '</div></div>';
       default:
         return '';
     }
   };
 
   // m: { view, history, attach, role, meEmp, confirm, uploading, showVoid }
-  // 머리: 기관 이름·상태 배지·확정/담당 줄·[확정 취소]/[중단]
+  // 머리: 기관 이름·상태 배지·확정 줄·[확정 취소]/[중단] (담당자 줄은 적지 않는다 — 사용자 12-11, 담당자는 1단계 본문에서 본다)
   prep.caseHeadHtml = function (m) {
     const v = m.view || {};
     const done = prep.contractDone(m);
     const badge = done ? { cls: 'ok', text: '협약 완료' } : prep.stateBadge(v.state_cd, v.state_name);
     const bt = done ? null : prep.boardTag(v.board_result);
-    const names = (Array.isArray(v.assignees) ? v.assignees : []).map(function (a) { return str(a.name); }).filter(Boolean);
-    const meta = [];
-    if (v.confirmed_by && v.confirmed_by.name) {
-      meta.push('확정 ' + esc(v.confirmed_by.name) + ' ' + esc(prep.stamp(v.confirmed_at)));
-    }
-    meta.push(names.length ? '담당 ' + esc(names.join(', ')) : esc(T.noAssignees));   // '담당 담당 미정' 겹침 방지(ce 리허설 관찰 11-24)
+    const meta = v.confirmed_by && v.confirmed_by.name ? '확정 ' + esc(v.confirmed_by.name) + ' ' + esc(prep.stamp(v.confirmed_at)) : '';
     return '<div class="tm-case-head"><div><div class="pp-titlerow"><h2 id="pp-case-title" class="tm-title" tabindex="-1">' + esc(str(v.institution_name)) + '</h2>' +
       '<span class="pp-badges">' + badgeHtml(badge) + (bt ? badgeHtml(bt) : '') + '</span></div>' +
-      '<div class="tm-meta">' + meta.join(' · ') + '</div></div>' + prep.headActionHtml(v, m.role) + '</div>';
+      (meta ? '<div class="tm-meta">' + meta + '</div>' : '') + '</div>' + prep.headActionHtml(v, m.role) + '</div>';
   };
   // 알림 줄: 입찰 없음 사실 줄 · 다음 한 걸음 · 지난 개설 신청 · 취소 사유
   prep.caseNoticeHtml = function (m) {

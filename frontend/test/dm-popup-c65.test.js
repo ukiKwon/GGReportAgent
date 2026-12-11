@@ -40,6 +40,10 @@ test('5 leaveBoxHtml: 문구·버튼·포커스 대상 id, 닫는 중이면 [버
   assert.ok(dash.leaveBoxHtml(true).indexOf('>버리고 닫기<') > 0);
 });
 
+test('5c 닫기를 막는 경고 상자는 패널 전체가 노란 바탕(사용자 12-11)', function () {
+  assert.ok(/#dm-leave \{ background:color-mix\(in srgb, var\(--bk-kb\) 32%, var\(--panel\)\); border:2px solid var\(--orange\); color:var\(--fg\);/.test(read('index.html')));
+});
+
 // ── 가짜 DOM(map-detail.test.js와 같은 방식) ──
 function fakeEl() {
   const e = { listeners: {}, attrs: {}, stubs: {}, parentNode: null, className: '', id: '', innerHTML: '', textContent: '', hidden: false, scrollTop: 0,

@@ -379,8 +379,11 @@
       a.onclick = function (e) {
         e.preventDefault();
         const row = approvals.rows(payload)[Number(a.dataset.index)];
-        window.open('/tasks/' + encodeURIComponent(row.taskId) + '/files/' +
-          encodeURIComponent(a.dataset.name), '_blank');
+        root.dlg.line(el('ap-msg'), '', false);
+        designer.downloadFile(row.taskId, a.dataset.name, function (text) {
+          root.dlg.line(el('ap-msg'), text, true);
+          if (el('ap-msg').scrollIntoView) el('ap-msg').scrollIntoView({ block: 'nearest' });   // 오류 줄은 카드 위에 있다
+        });
       };
     });
   }

@@ -81,7 +81,7 @@ test('눌러도 거르지 않는 칸: 못 세는 칸은 aria-disabled(눌림 속
 
 test('표 머리: 목표 표 6열 모두 정렬 단추(눌린 열만 aria-sort, 캡션 낭독), 설명회 열 없음, colspan 6(고르기 열이 있으면 7)', function () {
   const base = { st: 'ok', year: 2026, tab: 'goal', rows: [], out: [], canEdit: true, cands: [], total: 0 };
-  [['nm', '기관'], ['tag', '구분'], ['aim', '금고 방식'], ['due', '마감까지'], ['bank', '현 금고 은행'], ['stage', '준비 단계']].forEach(function (k) {
+  [['nm', '기관'], ['tag', '구분'], ['aim', '금고 방식'], ['due', '마감까지'], ['bank', '현 금고 은행'], ['stage', '추진 단계']].forEach(function (k) {
     const t = kbb.goalTableHtml(Object.assign({}, base, { sort: { key: k[0], dir: 'desc' } }));
     assert.strictEqual((t.match(/class="hb-sort"/g) || []).length, 6, k[0]);
     assert.strictEqual((t.match(/aria-sort=/g) || []).length, 1, k[0]);

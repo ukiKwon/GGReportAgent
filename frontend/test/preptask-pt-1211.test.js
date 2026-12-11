@@ -73,7 +73,7 @@ test('p4PtHtml: 고칠 수 없는 사람·못 읽은 건은 읽기용 줄만(입
 test('p4PtHtml: 발표 자료 두 칸 — 목록이 있으면 그 표, 없으면 서버 개수, 개수도 없으면 안내', function () {
   const files = function (k) { return '<div class="pp-files" data-kind="' + k + '">F</div>'; };
   const h = pt.bodyHtml(model(EDIT(), { ptDocFiles: files('PT_DOC'), ptScriptFiles: files('PT_SCRIPT') }));
-  const i1 = h.indexOf('<h4 class="ts-sec-h">발표용 제안서</h4>' + files('PT_DOC')), i2 = h.indexOf('<h4 class="ts-sec-h">발표 스크립트</h4>' + files('PT_SCRIPT'));
+  const i1 = h.indexOf('<h4 class="ts-sec-h">발표용 제안서 (선택)</h4>' + files('PT_DOC')), i2 = h.indexOf('<h4 class="ts-sec-h">발표 스크립트 (선택)</h4>' + files('PT_SCRIPT'));
   assert.ok(i1 > 0 && i2 > i1 && i1 > h.indexOf('id="pt-save"'), '일시·장소 아래에 제안서, 그 아래 스크립트');
   const n = pt.bodyHtml(model(EDIT({}), {}));
   assert.ok(n.indexOf('담당자 화면에서는 파일 이름만 볼 수 있습니다.') > 0);

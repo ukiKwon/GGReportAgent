@@ -58,7 +58,7 @@ import java.util.Map;
  * 거르지 않는다.
  *
  * <p>결재 흐름(임시저장·제출·결재)이 여기 있다 — 골든 {@code 15}~{@code 23}.
- * 작업 상세({@code GET /tasks/{id}})·파일·대화는 아직 없다.
+ * 읽기 네 끝점(상세·handoff·files·files/{name})은 {@link TaskReadGate} 가 신원·범위를 본다(security F2).
  *
  * <p>⚠️ <b>{@code X-User-Id} 헤더는 필수다</b>(빠지면 400 — 예전 계약). 단 쓰기(임시저장·파일·제출)의 신원은
  * {@link TeamTaskGate} 가 X-Emp-No 와 USERS 로 정한다 — 헤더·본문의 {@code by} 는 담당 비교·선점에 쓰지 않는다.
@@ -79,11 +79,13 @@ public class TaskController {
     private final DocCheckService docChecks;
     private final TeamTaskGate writers;
     private final TaskBoardService boards;
+    private final TaskReadGate readers;   // security F2(12-11) — 읽기 네 끝점
 
     public TaskController(TaskQueryService tasks, TaskCommandService commands,
                           TaskFileService files, HandoffService handoffs, MenuGuard guard,
                           DesignGate gate, DesignReviewService design, DocCheckService docChecks,
-                          TeamTaskGate writers, TaskBoardService boards) {
+                          TeamTaskGate writers, TaskBoardService boards, TaskReadGate readers) {
+        this.readers = readers;
         this.boards = boards;
         this.writers = writers;
         this.docChecks = docChecks;
@@ -127,7 +129,8 @@ public class TaskController {
 
     /** 작업 상세 — 본문 + 그 작업에 달린 기록. 없으면 404. */
     @GetMapping("/{taskId}")
-    public TaskDetail detail(@PathVariable String taskId) {
+    public TaskDetail detail(@PathVariable String taskId, HttpServletRequest req) {
+        readers.require(req, taskId, false);
         return tasks.detail(taskId);
     }
 
@@ -139,7 +142,8 @@ public class TaskController {
      * 산출물 <b>본문</b>은 여기서 주지 않는다 — {@code GET /documents?path=} 가 한다.
      */
     @GetMapping("/{taskId}/handoff")
-    public HandoffResponse handoff(@PathVariable String taskId) {
+    public HandoffResponse handoff(@PathVariable String taskId, HttpServletRequest req) {
+        readers.require(req, taskId, true);   // 같은 건 다른 파트 본문을 싣는다 — 본부장 IT 근거만으로는 안 된다
         return handoffs.of(taskId);
     }
 
@@ -164,7 +168,8 @@ public class TaskController {
     }
 
     @GetMapping("/{taskId}/files")
-    public List<TaskFileEntry> fileList(@PathVariable String taskId) {
+    public List<TaskFileEntry> fileList(@PathVariable String taskId, HttpServletRequest req) {
+        readers.require(req, taskId, false);
         return files.listing(taskId);
     }
 
@@ -177,7 +182,8 @@ public class TaskController {
      */
     @GetMapping("/{taskId}/files/{name}")
     public ResponseEntity<Resource> download(@PathVariable String taskId,
-                                             @PathVariable String name) {
+                                             @PathVariable String name, HttpServletRequest req) {
+        readers.require(req, taskId, false);
         File file = files.resolve(taskId, name);
         String encoded;
         try {

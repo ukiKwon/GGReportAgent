@@ -342,8 +342,9 @@ test('goalTableHtml: 표 구조(caption·colgroup·머리 7열), 상태별 문�
   assert.ok(ok.indexOf('<col class="c-nm"><col class="c-tag"><col class="c-aim"><col class="c-due"><col class="c-bank"><col class="c-stg"></colgroup>') > 0);   // 열 폭은 CSS 클래스(인라인 px 없음)
   assert.ok(ok.indexOf('<col style') < 0);
   assert.ok(ok.indexOf('hb-pretry') < 0);                                                                       // 제안 진행 자료가 정상이면 오류 안내 없음
-  ['기관', '구분', '금고 방식', '마감까지', '현 금고 은행', '준비 단계'].forEach(function (c) { assert.ok(ok.indexOf('<th scope="col">' + c + '</th>') > 0, c); });
-  assert.ok(ok.indexOf('<th scope="col">준비 단계</th></tr></thead>') > 0 && ok.indexOf('설명회') < 0 && ok.indexOf('c-act') < 0);   // 맨 끝 머리 = 준비 단계
+  ['기관', '구분', '금고 방식', '마감까지', '현 금고 은행', '추진 단계'].forEach(function (c) { assert.ok(ok.indexOf('<th scope="col">' + c + '</th>') > 0, c); });
+  assert.ok(ok.indexOf('<th scope="col">추진 단계</th></tr></thead>') > 0 && ok.indexOf('설명회') < 0 && ok.indexOf('c-act') < 0);   // 맨 끝 머리 = 추진 단계
+  assert.ok(ok.indexOf('준비 단계') < 0);
   assert.ok(ok.indexOf('class="mh"') < 0 && ok.indexOf('class="ln"') < 0 && ok.indexOf('12개월') < 0 && (ok.match(/<span>\d+<\/span>/g) || []).length === 0);
   assert.ok(ok.indexOf('<tr class="grp"><th scope="rowgroup" colspan="6">그 밖의 제안서 준비 중인 기관 <b>1</b>곳</th></tr>') > 0);
   assert.ok(ok.indexOf('data-act="add"') > ok.indexOf('rowgroup'));                                            // 목표에 넣기는 묶음 안
@@ -435,7 +436,7 @@ test('대화창 마크업: 추가 = 기관 combobox·목표 연도·구분 라�
   assert.ok(add.indexOf('<fieldset class="tm-fs" id="hb-a-fs" aria-describedby="hb-a-th"><legend>구분 (선택)</legend>') > 0);
   assert.ok(add.indexOf('</fieldset><p id="hb-a-th" class="tm-note" style="margin-bottom:8px">수의계약을 고르면 공고 상태가 &#39;입찰 없음&#39;이어도 목표에 넣을 수 있습니다.</p>') > 0);
   assert.ok(add.indexOf('id="hb-a-note" class="tm-note">근거</p>') > 0);
-  assert.ok(add.indexOf('메모 (선택)') > 0 && add.indexOf('<span id="hb-a-cnt" class="tm-count">0/100</span>') > 0 && add.indexOf('개인정보를 적지 마세요.') > 0);
+  assert.ok(add.indexOf('메모 (선택)') > 0 && add.indexOf('<span id="hb-a-cnt" class="tm-count">0/100</span>') > 0 && add.indexOf('개인정보를 적지 마세요.') < 0 && add.indexOf('aria-describedby="hb-a-cnt"') > 0);
   assert.ok(add.indexOf('<button type="button" id="hb-a-cancel">취소</button><button type="button" id="hb-a-go" class="pp-next-btn" disabled aria-describedby="hb-a-why">목표에 넣기</button>') > 0);
   assert.ok(add.indexOf('id="hb-a-err" class="ap-err" role="alert"') > 0);
   const rs = [{ code: 'WRONG', name: '잘못 넣음' }, { code: 'ETC', name: '기타' }];
@@ -489,7 +490,7 @@ test('outcome: 201 저장 / 200 변경 없음 / 409 DUP_TARGET·STALE·LIMIT·AL
   assert.deepStrictEqual(kbb.outcome(r(201), 'add'), { kind: 'saved' });
   assert.deepStrictEqual(kbb.outcome(r(200, undefined), 'edit'), { kind: 'nochange', msg: '바뀐 내용이 없습니다.' });
   assert.deepStrictEqual(kbb.outcome(r(409, { code: 'DUP_TARGET', message: '이 기관은 같은 연도 목표에 이미 들어 있습니다.' }), 'add', { year: 2026 }),
-    { kind: 'dup', code: 'DUP_TARGET', msg: '넣지 못했습니다 — 이미 2026 목표에 있는 기관입니다.' });
+    { kind: 'dup', code: 'DUP_TARGET', msg: '이미 목표 기관으로 설정되어 있습니다.' });
   assert.deepStrictEqual(kbb.outcome(r(409, { code: 'STALE', message: '다른 사람이 먼저 고쳤습니다.' }), 'edit'),
     { kind: 'stale', code: 'STALE', msg: '다른 사람이 먼저 고쳤습니다. 목록을 다시 불러왔습니다.' });
   assert.strictEqual(kbb.outcome(r(409, { code: 'ALREADY_CANCELLED', message: '이미 목표에서 뺀 기록입니다.' }), 'cancel').kind, 'stale');

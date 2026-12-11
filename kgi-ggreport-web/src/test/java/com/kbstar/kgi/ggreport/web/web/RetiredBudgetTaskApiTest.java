@@ -88,7 +88,7 @@ public class RetiredBudgetTaskApiTest {
         assertEquals(0, getJson("/tasks?team=예산", null).size());
         assertTrue(getJson("/tasks?team=영업", null).size() > 0);
 
-        List<String> handoff = teams(getJson("/tasks/" + designerTask + "/handoff", null).path("teams"));
+        List<String> handoff = teams(getJson("/tasks/" + designerTask + "/handoff", HEAD).path("teams"));
         assertTrue(handoff.contains("영업"));
         assertFalse(handoff.contains("예산"));
     }

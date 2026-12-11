@@ -830,7 +830,7 @@ test('협약 완료 건: 머리 배지는 협약 완료 하나, 작성 중 안�
    model(v, 0, { row: null })].forEach(function (m) {
     const head = prep.caseHeadHtml(m);
     assert.ok(head.indexOf('협약 완료') < 0 && head.indexOf('>작성 중</span>') > 0 && head.indexOf('이사회 가결') > 0);
-    assert.ok(prep.caseNoticeHtml(m).indexOf('제안서 작성 중입니다.') >= 0);
+    assert.ok(prep.caseNoticeHtml(m).indexOf('제안서 작성 중입니다.') < 0);   // 12-11: 문구 삭제(끝나지 않은 건도)
   });
 });
 

@@ -12,6 +12,65 @@
   const roles = (typeof require !== 'undefined') ? require('./roles.js') : root.roles;
   const doccheck = (typeof require !== 'undefined') ? require('./doccheck.js') : root.doccheck;
 
+  // ── 작업 첨부 내려받기 ───────────────────────────────────────────────
+  // 서버가 /tasks/ 파일에 X-Emp-No를 요구한다 — window.open·<a href> 주소 열기는 헤더를 못 실어 401이 된다.
+  // fetch(app.js installIdentityHeader 덮개가 헤더를 붙인다) → blob → <a download>. 결재함도 이 함수를 쓴다.
+  designer.fileUrl = function (taskId, name) {
+    return '/tasks/' + encodeURIComponent(taskId) + '/files/' + encodeURIComponent(name);
+  };
+  // showError(글): 화면의 오류 줄. env는 시험용(fetch·document·URL·setTimeout), 없으면 브라우저 전역.
+  designer.downloadFile = function (taskId, name, showError, env) {
+    const w = env || root;
+    const errtext = (typeof require !== 'undefined') ? require('./errtext.js') : root.errtext;
+    const failText = '파일을 내려받지 못했습니다.';
+    return w.fetch(designer.fileUrl(taskId, name)).then(function (r) {
+      if (!r.ok) {
+        return r.json().catch(function () { return null; }).then(function (b) {
+          const e = new Error(errtext.message(b && b.detail, failText + ' (' + r.status + ')'));
+          e.fromServer = true; throw e;
+        });
+      }
+      return r.blob().then(function (blob) {
+        const url = w.URL.createObjectURL(blob);
+        const a = w.document.createElement('a');
+        a.href = url; a.download = name;
+        w.document.body.appendChild(a);
+        a.click();
+        a.remove();
+        w.setTimeout(function () { w.URL.revokeObjectURL(url); }, 4000);
+      });
+    }).catch(function (e) {
+      showError(e && e.fromServer ? e.message : failText + ' 서버에 연결되지 않았습니다. 잠시 뒤 다시 시도하세요.');
+    });
+  };
+
+  // ── 작업 읽기 실패 (NEXT 162) ─────────────────────────────────────────
+  // 401·403을 빈 값으로 삼키면 '아직 받은 산출물이 없습니다'로 보인다 — 못 본 것과 없는 것을 나눈다.
+  const READ_DENIED = '이 작업은 볼 수 있는 범위가 아닙니다.';
+  const PKG_FAIL = '받은 산출물을 불러오지 못했습니다. 잠시 뒤 목록에서 작업을 다시 고르세요.';
+  const FILES_FAIL = '작업물 목록을 불러오지 못했습니다. 잠시 뒤 목록에서 작업을 다시 고르세요.';
+  const LOADING = '불러오는 중…';
+
+  designer.readFailText = function (status, body, fallback) {
+    if (status === 403) return READ_DENIED;
+    if (status === 401) {
+      const errtext = (typeof require !== 'undefined') ? require('./errtext.js') : root.errtext;
+      return errtext.message(body && body.detail, '로그인이 필요합니다. 다시 로그인하세요.');
+    }
+    return fallback;
+  };
+
+  // → {data, denied, error}. 연결 실패(reject)는 부른 쪽 catch가 받는다. get은 시험용, 없으면 fetch.
+  designer.readTask = function (url, fallback, get) {
+    return (get ? get(url) : fetch(url)).then(function (r) {
+      if (r.ok) return r.json().then(function (data) { return { data: data, denied: false, error: '' }; });
+      return r.json().catch(function () { return null; }).then(function (b) {
+        return { data: null, denied: r.status === 401 || r.status === 403,
+          error: designer.readFailText(r.status, b, fallback) };
+      });
+    });
+  };
+
   // ── 우선순위 (기능 ⑦) ────────────────────────────────────────────────
   // 새 컬럼을 두지 않고 **입찰일까지 남은 일수**로 매긴다(사용자 확정). 근거가 이미
   // 데이터에 있어 사람이 따로 관리하지 않아도 항상 맞다.
@@ -344,7 +403,12 @@
     container.innerHTML = designer.boardHtml(payload, scope, today, selectedId);
   };
 
-  designer.renderHandoff = function (container, payload) {
+  // note: 못 불러왔거나 불러오는 중일 때의 글. 있으면 '없음' 문구 대신 이것만 보인다.
+  designer.renderHandoff = function (container, payload, note) {
+    if (note) {
+      container.innerHTML = '<p class="wf-empty">' + esc(note) + '</p>';
+      return;
+    }
     const rows = designer.handoffRows(payload);
     if (!rows.length) {
       container.innerHTML = '<p class="wf-empty">아직 받은 산출물이 없습니다.</p>';
@@ -540,13 +604,14 @@
   }
 
   // view 없이 부르면 점검 표시 없이 줄만 그린다. view: {sum, det, open, busy, err, ctx, ctxMsg, more, locked, on:{toggle,recheck,context,ack,more}}
-  designer.renderFiles = function (container, files, view) {
+  designer.renderFiles = function (container, files, view, note) {
     const rows = designer.fileRows(files);
     const v = view || {};
     const byName = {};
     if (v.sum && v.sum !== 'fail') (v.sum.files || []).forEach(function (x) { byName[x.name] = x; });
     const busyOf = v.busy || {}; const on = v.on || {};
     container.textContent = '';
+    if (note) { container.appendChild(mk('p', 'wf-empty', note)); return; }
     if (!rows.length) { container.appendChild(mk('p', 'wf-empty', '업로드한 작업물이 없습니다.')); return; }
     rows.forEach(function (f, i) {
       const sf = byName[f.name] || null;
@@ -594,6 +659,10 @@
   let selectedId = null;
   let handoff = null;
   let files = [];
+  let loadedId = null;       // handoff·files가 어느 작업의 것인지 — 다르면 '불러오는 중'
+  let denied = false;        // 이 작업을 읽을 수 없음(401·403)
+  let pkgFail = '';          // 받은 산출물을 못 불러온 글
+  let filesFail = '';        // 작업물 목록을 못 불러온 글
   let busy = false;
   // 제안서 점검 상태(NEXT 106). 작업을 바꾸면 dcResetAll()로 비운다.
   let dcSum = null;          // null=불러오는 중 | 'fail' | 요약 응답
@@ -667,24 +736,32 @@
   function loadDetail() {
     if (!selectedId) { handoff = null; files = []; paint(); return Promise.resolve(); }
     const id = selectedId;
+    const base = '/tasks/' + encodeURIComponent(id);
     return Promise.all([
-      fetch('/tasks/' + encodeURIComponent(id) + '/handoff').then(function (r) {
-        return r.ok ? r.json() : null;
-      }),
-      fetch('/tasks/' + encodeURIComponent(id) + '/files').then(function (r) {
-        return r.ok ? r.json() : [];
-      }),
-      fetch('/tasks/' + encodeURIComponent(id)).then(function (r) {
-        return r.ok ? r.json() : null;
-      }),
+      designer.readTask(base + '/handoff', PKG_FAIL),
+      designer.readTask(base + '/files', FILES_FAIL),
+      designer.readTask(base, ''),
       loadSummary(),
     ]).then(function (res) {
       if (selectedId !== id) return;        // 그 사이 다른 것을 골랐으면 버린다
-      handoff = res[0]; files = res[1];
-      const detail = res[2];
-      if (detail) el('dg-memo').value = detail.draft_content || '';
+      const no = res.slice(0, 3).filter(function (x) { return x.denied; })[0];
+      loadedId = id; denied = !!no;
+      handoff = no ? null : res[0].data;
+      files = no ? [] : (res[1].data || []);
+      pkgFail = no ? no.error : res[0].error;
+      filesFail = no ? no.error : res[1].error;
+      const detail = res[2].data;
+      // 볼 수 없는 작업에 앞 작업의 메모가 남지 않게 비운다.
+      if (no) el('dg-memo').value = '';
+      else if (detail) el('dg-memo').value = detail.draft_content || '';
       paint();
-    }).catch(fail('작업 상세를 불러오지 못했습니다. 서버에 연결되지 않았습니다. 목록에서 작업을 다시 고르세요.'));
+    }).catch(function () {
+      if (selectedId !== id) return;
+      loadedId = id; denied = false; handoff = null; files = [];
+      pkgFail = PKG_FAIL; filesFail = FILES_FAIL;
+      paint();
+      dgMsg('작업 상세를 불러오지 못했습니다. 서버에 연결되지 않았습니다. 목록에서 작업을 다시 고르세요.', true);
+    });
   }
 
   function selected() {
@@ -727,20 +804,23 @@
     if (!task) return;
 
     el('dg-title').textContent = task.institution_name + ' — 이관 패키지';
-    designer.renderHandoff(el('dg-pkg'), handoff);
-    designer.renderFiles(el('dg-files'), files, dcView(task));
+    const loading = loadedId !== selectedId;
+    const filesNote = loading ? LOADING : filesFail;
+    const blocked = !loading && denied;
+    designer.renderHandoff(el('dg-pkg'), handoff, loading ? LOADING : pkgFail);
+    designer.renderFiles(el('dg-files'), files, dcView(task), filesNote);
     paintDcSummary();
     wireDetail();
 
     const submit = el('dg-submit');
-    const ok = designer.canSubmit(task, files, handoff);
-    const why = designer.submitBlockReason(task, files, handoff);
+    const ok = !filesNote && designer.canSubmit(task, files, handoff);
+    const why = filesNote || designer.submitBlockReason(task, files, handoff);
     submit.disabled = busy || !ok;
     submit.title = why;
-    // 비활성 버튼만 두면 왜 못 누르는지 영영 모른다 — 사유를 옆에 쓴다.
-    el('dg-why').textContent = ok ? '' : why;
-    el('dg-save').disabled = busy;
-    el('dg-upload').disabled = busy;
+    // 비활성 버튼만 두면 왜 못 누르는지 영영 모른다 — 사유를 옆에 쓴다(못 불러온 사유는 위 칸에 이미 있다).
+    el('dg-why').textContent = ok || filesNote ? '' : why;
+    el('dg-save').disabled = busy || blocked;
+    el('dg-upload').disabled = busy || blocked;
     el('dg-upload').textContent = uploading ? '업로드 중…' : '업로드';
     markUploadReady();
     el('dc-up').hidden = !uploading;
@@ -764,16 +844,16 @@
     el('dg-pkg').querySelectorAll('.dg-team-dl').forEach(function (a) {
       a.onclick = function (e) {
         e.preventDefault();
-        window.open('/tasks/' + encodeURIComponent(a.dataset.task) + '/files/' +
-          encodeURIComponent(a.dataset.name), '_blank');
+        dcUpMsg('', false);
+        designer.downloadFile(a.dataset.task, a.dataset.name, function (text) { dcUpMsg(text, true); });
       };
     });
     designer.wireBodyToggles(el('dg-pkg'));
     el('dg-files').querySelectorAll('.dg-dl').forEach(function (a) {
       a.onclick = function (e) {
         e.preventDefault();
-        window.open('/tasks/' + encodeURIComponent(selectedId) + '/files/' +
-          encodeURIComponent(a.dataset.name), '_blank');
+        dcUpMsg('', false);
+        designer.downloadFile(selectedId, a.dataset.name, function (text) { dcUpMsg(text, true); });
       };
     });
     el('dg-files').querySelectorAll('.dg-rm').forEach(function (btn) {
@@ -886,6 +966,7 @@
   function paintDcSummary() {
     const box = el('dc-sum'); if (!box) return;
     box.textContent = '';
+    if (denied && loadedId === selectedId) return;   // 볼 수 없는 작업에 '업로드·제출은 그대로 됩니다'를 띄우지 않는다
     if (dcSum === 'fail') { box.textContent = doccheck.COPY.summaryFail; return; }
     doccheck.summaryChips(dcSum).forEach(function (c, i) {
       if (i) box.appendChild(document.createTextNode(' · '));

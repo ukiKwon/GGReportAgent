@@ -16,8 +16,9 @@ import javax.servlet.http.HttpServletRequest;
 import java.util.Map;
 
 /**
- * 작업함 파일 점검(NEXT 106). 요약·상세(문맥 없음)는 파일 목록과 같은 공개 수준이고 사번·파일 글을 싣지 않는다(S11).
- * 문맥 보기·다시 점검·표시는 등록된 활성 사용자만(401·403 은 접근 이력 DENIED). ⚠️ X-Emp-No 자기신고 — 사칭 방지가 아니다.
+ * 작업함 파일 점검(NEXT 106). 요약·상세는 사번·파일 글을 싣지 않는다(S11 — 문맥 보기만 글 앞뒤를 짧게).
+ * 요약·상세(문맥 포함)·다시 점검은 파일 목록과 같은 {@link TaskReadGate} 범위(security F2·R1 12-11), 표시는 등록된 활성 사용자 중 담당 본인.
+ * 401·403 은 접근 이력 DENIED. ⚠️ X-Emp-No 자기신고 — 사칭 방지가 아니다.
  */
 @RestController
 @RequestMapping("/tasks")
@@ -26,15 +27,18 @@ public class DocCheckController {
     private final DocCheckService checks;
     private final MenuGuard guard;
     private final DesignGate gate;
+    private final TaskReadGate readers;
 
-    public DocCheckController(DocCheckService checks, MenuGuard guard, DesignGate gate) {
+    public DocCheckController(DocCheckService checks, MenuGuard guard, DesignGate gate, TaskReadGate readers) {
         this.checks = checks;
         this.guard = guard;
         this.gate = gate;
+        this.readers = readers;
     }
 
     @GetMapping("/{taskId}/doc-check")
-    public Map<String, Object> summary(@PathVariable String taskId) {
+    public Map<String, Object> summary(@PathVariable String taskId, HttpServletRequest req) {
+        readers.require(req, taskId, false);
         return checks.summary(taskId);
     }
 
@@ -42,15 +46,13 @@ public class DocCheckController {
     public Map<String, Object> detail(@PathVariable String taskId, @PathVariable String name,
                                       @RequestParam(name = "with_context", required = false, defaultValue = "false") boolean withContext,
                                       HttpServletRequest req) {
-        if (withContext) {
-            guard.requireActiveUser(req);   // S2 — 인증 없이 파일 재추출을 일으키지 못하게
-        }
+        readers.require(req, taskId, false);   // 문맥(본문 발췌)·파일 재추출도 이 범위 안에서만(S2·R1)
         return checks.detail(taskId, name, withContext);
     }
 
     @PostMapping("/{taskId}/files/{name}/doc-check")
     public Map<String, Object> recheck(@PathVariable String taskId, @PathVariable String name, HttpServletRequest req) {
-        guard.requireActiveUser(req);
+        readers.require(req, taskId, false);
         return checks.recheck(taskId, name);
     }
 

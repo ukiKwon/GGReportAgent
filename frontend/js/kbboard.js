@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
   // 입찰 현황판(2026-11-16 역할 재정의, 사용자 확정; 11-17 '올해 목표 기관' 중심으로 재설계) — 국민은행 상태 화면.
-  // 구성(위→아래): 제목 줄(연도 선택·[목표 기관 추가]) → 요약 띠(목표 n곳·접수 마감 30일 안·준비 지연·목표 기관의 현 금고 은행) → 목표 표(한 줄 = 한 기관: 구분·마감까지·현 금고 은행·준비 단계·설명회·동작(입찰 종료 줄의 옮기기 단추),
+  // 구성(위→아래): 제목 줄(연도 선택·[목표 기관 추가]) → 요약 띠(목표 n곳·접수 마감 30일 안·준비 지연·목표 기관의 현 금고 은행) → 목표 표(한 줄 = 한 기관: 구분·마감까지·현 금고 은행·추진 단계·설명회·동작(입찰 종료 줄의 옮기기 단추),
   //   아래에 '그 밖의 제안서 준비 중인 기관' 묶음) → '협약 중인 기관' 팝업(제목 줄의 #hb-ours-btn으로 열린다, 상자 #hb-ours, 협약 종료일 순·와플 머리).
   // 규격: handoff/agents/design-reviewer/2026-11-17_1513_acfdd5da.md 6-A~6-E(6-F 설명회 입력은 2단계 — 설명회 열은 '—'). 접두어 hb-. 화면 글에 1인칭 '우리'를 쓰지 않는다(낙찰 은행 '우리은행'과 헷갈림). 회차 소식 줄의 출처 문장 속 은행 이름은 그대로 둔다.
   // 관심 = 사람별(NEXT 117, 061): GET /bid-targets의 watch_items는 내 관심뿐, 관심 빼기는 DELETE /institutions/{id}/my-watch(사유 없음, X-Button-Id cancel_bid_target), 남의 관심 403 NOT_WATCH_OWNER.
@@ -473,7 +473,7 @@
   // 열 머리 정렬(규격 6-5). key = nm(기관)·tag(구분)·due(마감까지)·bank(현 금고 은행)·stage(준비 단계)·next(다음 협약 종료, 관심 탭), dir = 'asc'|'desc'.
   // 같은 값이면 이름 가나다 순(방향과 무관). 값을 모르는 줄(은행 확인 안 됨·단계 없음·일정 모름)은 방향과 상관없이 맨 아래. 묶음(목표 / 목표 밖 준비)은 호출 쪽이 따로 넘긴다.
   kbb.SORTABLE = { goal: ['nm', 'tag', 'aim', 'due', 'bank', 'stage'], watch: ['nm', 'tag', 'next', 'bank'] };
-  kbb.SORT_LABEL = { nm: '기관', tag: '구분', aim: '금고 방식', due: '마감까지', bank: '현 금고 은행', stage: '준비 단계', next: '공고·다음 협약 종료' };
+  kbb.SORT_LABEL = { nm: '기관', tag: '구분', aim: '금고 방식', due: '마감까지', bank: '현 금고 은행', stage: '추진 단계', next: '공고·다음 협약 종료' };
   // 금고 방식 순서(사용자 11-26): 1금고 → 2금고 → 단수금고 → 주거래 → 비어 있음(맨 아래). 저장된 값(r.aimName)만 본다 — 저장 전 대기 값으로 줄이 움직이지 않게. 모르는 이름은 주거래 뒤.
   kbb.AIM_ORDER = ['1금고', '2금고', '단수금고', '주거래'];
   // 관심 줄 '공고·다음 협약 종료' 칸의 순위(design 11-25 6-1): 0 공고 중(마감일 확정) 1 공고 중(마감 미상) 2 마감 지남 3 확인 필요 4 공고 지연 5 다음 협약 종료 6 기록 종료 7 일정 모름.
@@ -1109,7 +1109,7 @@
       : '<colgroup>' + (sel ? '<col class="c-ck">' : '') + '<col class="c-nm"><col class="c-tag"><col class="c-aim"><col class="c-due"><col class="c-bank"><col class="c-stg"></colgroup>';
     const head = watch
       ? '<thead><tr>' + (sel ? tc.ckHeadHtml(true) : '') + thHtml('기관', 'nm', v) + thHtml('구분', 'tag', v) + thHtml('공고·다음 협약 종료', 'next', v) + thHtml('현 금고 은행', 'bank', v) + '<th scope="col">메모</th></tr></thead>'
-      : '<thead><tr>' + (sel ? tc.ckHeadHtml() : '') + thHtml('기관', 'nm', v) + thHtml('구분', 'tag', v) + thHtml('금고 방식', 'aim', v) + thHtml('마감까지', 'due', v) + thHtml('현 금고 은행', 'bank', v) + thHtml('준비 단계', 'stage', v) + '</tr></thead>';
+      : '<thead><tr>' + (sel ? tc.ckHeadHtml() : '') + thHtml('기관', 'nm', v) + thHtml('구분', 'tag', v) + thHtml('금고 방식', 'aim', v) + thHtml('마감까지', 'due', v) + thHtml('현 금고 은행', 'bank', v) + thHtml('추진 단계', 'stage', v) + '</tr></thead>';
     const msg = function (inner, busy) { return '<tbody><tr class="emp"><td colspan="' + ncol + '"' + (busy ? ' aria-busy="true"' : '') + '>' + inner + '</td></tr></tbody>'; };
     const M = kbb.GOAL_MSG;
     let body;
@@ -1247,11 +1247,20 @@
     }).join('');
   };
   // 중복 알림(사용자 결정 11-17): 목표·관심 어느 쪽에 이미 있는지와 다음 행동 한 문장. which = 'GOAL'|'WATCH'.
-  kbb.dupText = function (which, year) {
-    return which === 'WATCH' ? '이미 내 관심 기관으로 설정되어 있습니다.' : '이미 목표 기관으로 설정되어 있습니다' + (Number(year) ? '(' + Number(year) + ' 목표)' : '') + '.';
+  // 목표 쪽은 한 문장만(사용자 12-11 — 연도·뒤 안내 없음). 관심 쪽은 다음 행동 안내(dupHint)를 이어 붙인다.
+  kbb.dupText = function (which) {
+    return which === 'WATCH' ? '이미 내 관심 기관으로 설정되어 있습니다.' : '이미 목표 기관으로 설정되어 있습니다.';
   };
   kbb.dupHint = function (which) {
-    return which === 'WATCH' ? '목표로 넣으려면 내 관심 기관 탭에서 줄을 고른 뒤 [목표 기관으로]를 누르세요.' : '내 관심으로 옮기려면 목표 표에서 기관 이름을 눌러 연 창의 [관심 기관으로…]를 누르세요.';
+    return which === 'WATCH' ? '목표로 넣으려면 내 관심 기관 탭에서 줄을 고른 뒤 [목표 기관으로]를 누르세요.' : '';
+  };
+  kbb.dupMsg = function (which) { return [kbb.dupText(which), kbb.dupHint(which)].filter(Boolean).join(' '); };
+  // 항목·연도를 바꿀 때: '이미 있음' 상태와 그 안내 글을 지우고, 풀렸던 기관 id를 돌려준다(없으면 '' — 선택 안내는 그대로).
+  kbb.dropDup = function (m) {
+    const d = m.dup;
+    m.dup = null;
+    if (d) m.pickText = '';
+    return d ? d.id : '';
   };
   kbb.dupLinkHtml = function (which) {
     return which === 'WATCH' ? '<button type="button" class="hb-tag" id="hb-a-see" data-see="watch">내 관심 탭에서 보기</button>' : '<button type="button" class="hb-tag" id="hb-a-see" data-see="goal">목표 표에서 보기</button>';
@@ -1531,8 +1540,8 @@
       return '<label class="hb-rd"><input type="radio" name="hb-a-tag" value="' + esc(t.code) + '"' + (t.code === m.tag ? ' checked' : '') + '> ' + esc(t.name) + '</label>';
     }).join('') + '<label class="hb-rd"><input type="radio" name="hb-a-tag" value=""' + (m.tag ? '' : ' checked') + '> 확인 필요</label>';   // 값 빈 칸(서버 NULL '-')은 맨 뒤 '확인 필요'(사용자 12-04)
     const watch = m.kind === 'WATCH';
-    const kinds = o.noWatch ? '' : '<fieldset class="tm-fs"><legend>넣을 곳 (필수)</legend><div class="hb-opts"><label class="hb-rd"><input type="radio" name="hb-a-kind" value="GOAL"' + (watch ? '' : ' checked') + '> 목표</label>' +
-      '<label class="hb-rd"><input type="radio" name="hb-a-kind" value="WATCH"' + (watch ? ' checked' : '') + '> 내 관심(연도 없음)</label></div></fieldset>';
+    const kinds = o.noWatch ? '' : '<fieldset class="tm-fs"><legend>항목 (필수)</legend><div class="hb-opts"><label class="hb-rd"><input type="radio" name="hb-a-kind" value="GOAL"' + (watch ? '' : ' checked') + '> 목표 기관</label>' +
+      '<label class="hb-rd"><input type="radio" name="hb-a-kind" value="WATCH"' + (watch ? ' checked' : '') + '> 관심기관</label></div></fieldset>';
     return '<div class="modal-box tm-modal-box hb-dlg" role="dialog" aria-modal="true" aria-labelledby="hb-d-t"><h3 id="hb-d-t">' + (watch ? '관심 기관 추가' : '목표 기관 추가') + '</h3><div class="modal-scroll tm-m-body">' + kinds +
       '<div class="tm-reason-row"><label for="hb-a-q">기관 (필수)</label>' + (o.rec ? '<button type="button" class="hb-tag" id="hb-a-recbtn" aria-expanded="false" aria-controls="hb-a-rec">추천받기</button>' : '') + '</div>' +
       '<input type="text" id="hb-a-q" role="combobox" aria-expanded="false" aria-controls="hb-a-list" aria-autocomplete="list" aria-describedby="hb-a-pick" autocomplete="off" maxlength="40" placeholder="기관 이름을 2자 이상 적으세요" value="' + esc(m.q || '') + '">' +
@@ -1543,7 +1552,7 @@
       '<fieldset class="tm-fs" id="hb-a-fs"' + (watch ? '' : ' aria-describedby="hb-a-th"') + '><legend>구분 (선택)</legend><div class="hb-opts">' + tags + '</div><p id="hb-a-note" class="tm-note">' + esc(m.note || '') + '</p></fieldset>' +
       '<p id="hb-a-th" class="tm-note" style="margin-bottom:8px"' + (watch ? ' hidden' : '') + '>' + esc(kbb.PRIVATE_HELP) + '</p>' +   // 넣을 곳이 '내 관심'이면 숨김(문장이 목표 기준)
       '<div class="tm-reason-row"><label for="hb-a-memo">메모 (선택)</label><span id="hb-a-cnt" class="tm-count">0/' + kbb.MEMO_MAX + '</span></div>' +
-      '<input type="text" id="hb-a-memo" maxlength="' + kbb.MEMO_MAX + '" aria-describedby="hb-a-mh hb-a-cnt" value=""><p id="hb-a-mh" class="tm-note">개인정보를 적지 마세요.</p>' +
+      '<input type="text" id="hb-a-memo" maxlength="' + kbb.MEMO_MAX + '" aria-describedby="hb-a-cnt" value="">' +
       '<div id="hb-a-err" class="ap-err" role="alert"></div></div>' +
       '<div class="tm-m-actions"><span id="hb-a-why" class="tm-why"></span><button type="button" id="hb-a-cancel">취소</button>' +
       '<button type="button" id="hb-a-go" class="pp-next-btn" disabled aria-describedby="hb-a-why">' + (watch ? '내 관심에 넣기' : '목표에 넣기') + '</button></div></div>';
@@ -1642,13 +1651,13 @@
     const dd = d && typeof d === 'object' ? d : {}, lat = dd.latest && typeof dd.latest === 'object' ? dd.latest : null;
     // 내 관심 → 목표 옮기기에서 같은 해 팀 목표와 겹친 경우: '넣지'가 아니라 '옮기지', 다음 행동(관심에서 빼기)까지 말한다. 서버는 내 관심을 지우지 않는다.
     if (s === 409 && p.code === 'DUP_TARGET' && op === 'move') return { kind: 'dup', code: p.code, msg: '옮기지 못했습니다 — 이미 ' + (c.year || '') + ' 목표에 있는 기관입니다. 내 관심에서 빼려면 [관심 기관에서 제외]를 쓰세요.' };
-    if (s === 409 && p.code === 'DUP_TARGET') return { kind: 'dup', code: p.code, msg: '넣지 못했습니다 — 이미 ' + (c.year || '') + ' 목표에 있는 기관입니다.' };
+    if (s === 409 && p.code === 'DUP_TARGET') return { kind: 'dup', code: p.code, msg: op === 'add' ? kbb.dupText('GOAL') : '넣지 못했습니다 — 이미 ' + (c.year || '') + ' 목표에 있는 기관입니다.' };
     if (s === 409 && p.code === 'LIMIT') return { kind: 'limit', code: p.code, msg: msg || '이 기관의 목표 기록이 더 늘릴 수 없는 한도에 닿았습니다.' };
     // 관심은 사람별(NEXT 117): 서버는 관심 쪽 ALREADY_GOAL을 더 내지 않는다(팀 목표가 있어도 내 관심을 넣을 수 있다). ALREADY_WATCH = 내가 이미 넣은 관심(고정 문장 + 내 기록 번호만 쓴다 — 서버 글을 그대로 내보이지 않는다).
     if (s === 409 && p.code === 'ALREADY_WATCH') {
       // 목표→관심 옮기기 중 = 내 관심에 이미 있어 옮길 수 없다 — 다음 행동(목표는 그대로 두거나 내 관심을 먼저 빼기)을 말한다.
       if (op === 'move') return { kind: 'already', code: p.code, which: 'WATCH', year: 0, msg: '이 기관은 이미 내 관심 기관에 들어 있어 옮길 수 없습니다. 옮기려면 내 관심 탭에서 먼저 빼고 다시 시도하세요.', latest: lat ? { targetNo: lat.target_no, revNo: lat.rev_no } : null };
-      return { kind: 'already', code: p.code, which: 'WATCH', year: 0, msg: kbb.dupText('WATCH') + ' ' + kbb.dupHint('WATCH'), latest: lat ? { targetNo: lat.target_no, revNo: lat.rev_no } : null };
+      return { kind: 'already', code: p.code, which: 'WATCH', year: 0, msg: kbb.dupMsg('WATCH'), latest: lat ? { targetNo: lat.target_no, revNo: lat.rev_no } : null };
     }
     if (s === 409 && p.code === 'INST_BID_CLOSED') {
       const b = kbb.closedOf(dd.basis), ny = Array.isArray(dd.next_years) ? dd.next_years.map(Number).filter(function (y) { return y > 0; }) : [];
@@ -2447,7 +2456,7 @@
   function recheckTaken(m) {
     const tk = m.inst ? takenFor(m.year, m.kind)[m.inst.id] : null;
     if (!tk) return false;
-    m.dup = { which: tk.kind, year: tk.year, id: m.inst.id }; m.pickText = kbb.dupText(tk.kind, tk.year) + ' ' + kbb.dupHint(tk.kind);
+    m.dup = { which: tk.kind, year: tk.year, id: m.inst.id }; m.pickText = kbb.dupMsg(tk.kind);
     m.inst = null; m.warn = null; m.closedBlock = false;
     return true;
   }
@@ -2521,7 +2530,7 @@
     if (q && q.value !== m.q) q.value = m.q;
     if (q) { q.setAttribute('aria-expanded', m.results.length ? 'true' : 'false'); if (m.active >= 0) q.setAttribute('aria-activedescendant', 'hb-a-o' + m.active); else q.removeAttribute('aria-activedescendant'); }
     if (list) list.innerHTML = kbb.resultsHtml(m.results, m.active, m.year);
-    const pk = dq('hb-a-pick'); if (pk) pk.textContent = m.pickText || '';
+    const pk = dq('hb-a-pick'); if (pk) { pk.textContent = m.pickText || ''; pk.className = m.dup ? 'tm-note hb-dup' : 'tm-note'; }   // '이미 있음' 안내만 붉게(사용자 12-11)
     const ys = dq('hb-a-year'); if (ys && !watch && m.year && ys.value !== String(m.year)) ys.value = String(m.year);   // 추천 줄이 연도를 바꿔도 칸이 따라간다
     const rp = dq('hb-a-rec'), rb = dq('hb-a-recbtn');
     if (rp && rb && m.rec) {   // 추천받기 패널: 같은 마크업이면 다시 쓰지 않는다(포커스 유지). 접힐 때는 비운다
@@ -2566,7 +2575,7 @@
     // 이미 걸린 기관을 고르려 하면(클릭·Enter) 어디에 걸려 있는지와 다음 행동을 알리고 고르지 않는다(규격 6-9).
     const pickResult = function (x) {
       if (!x) return;
-      if (x.taken) { m.inst = null; m.warn = null; m.closedBlock = false; m.dup = { which: x.takenKind, year: x.takenYear, id: x.id }; m.pickText = kbb.dupText(x.takenKind, x.takenYear) + ' ' + kbb.dupHint(x.takenKind); paintAdd(); return; }
+      if (x.taken) { m.inst = null; m.warn = null; m.closedBlock = false; m.dup = { which: x.takenKind, year: x.takenYear, id: x.id }; m.pickText = kbb.dupMsg(x.takenKind); paintAdd(); return; }
       pickInst(m, x.rec, ''); computeWarn(m); paintAdd();
       const nx = dq('hb-a-year'); if (nx && !m.dup && m.kind !== 'WATCH') nx.focus(); else { const g = dq('hb-a-go'); if (g && !g.disabled) g.focus(); }
     };
@@ -2599,12 +2608,20 @@
       } else if (t.id === 'hb-a-memo') m.memo = t.value;
       paintAdd();
     });
+    // 항목·연도를 바꾸면 이전 안내(붉은 '이미 있음'·저장 거절 문구)를 지우고 새 선택 기준으로 다시 판정한다(사용자 12-11).
+    // '이미 있음'으로 선택이 풀린 기관은 다시 고른 뒤 판정한다(고른 구분은 지킨다).
+    const rejudge = function () {
+      const dupId = kbb.dropDup(m), rc = dupId ? BYID[dupId] : null;
+      setDlgErr('hb-a-err', '');
+      if (!m.inst && rc) { const touched = m.tagTouched; pickInst(m, rc, m.tag); m.tagTouched = touched; }
+      if (!m.inst) searchAdd(m); else if (!recheckTaken(m)) computeWarn(m);
+    };
     ov.addEventListener('change', function (ev) {
       const t = ev.target;
-      if (t.id === 'hb-a-year') { m.year = Number(t.value); m.dup = null; if (!m.inst) searchAdd(m); else computeWarn(m); }
-      else if (t.name === 'hb-a-kind') {   // 넣을 곳이 바뀌면 이미 고른 기관도 새 넣을 곳 기준으로 다시 본다(서버 409를 기다리지 않고 미리 안내). 추천 목록도 넣을 곳 기준이라 다시 만든다.
-        m.kind = t.value === 'WATCH' ? 'WATCH' : 'GOAL'; m.dup = null; m.rec.data = null; m.rec.open = false;
-        if (!m.inst) searchAdd(m); else if (!recheckTaken(m)) computeWarn(m);
+      if (t.id === 'hb-a-year') { m.year = Number(t.value); rejudge(); }
+      else if (t.name === 'hb-a-kind') {   // 항목이 바뀌면 이미 고른 기관도 새 항목 기준으로 다시 본다(서버 409를 기다리지 않고 미리 안내). 추천 목록도 항목 기준이라 다시 만든다.
+        m.kind = t.value === 'WATCH' ? 'WATCH' : 'GOAL'; m.rec.data = null; m.rec.open = false;
+        rejudge();
       }
       else if (t.name === 'hb-a-tag') { m.tag = t.value; m.tagTouched = true; if (m.inst) computeWarn(m); }   // 구분이 막음 판정에 들어가므로 다시 계산한다
       else if (t.id === 'hb-w-year') { m.boxYear = Number(t.value); paintAdd(); const e = dq('hb-w-year'); if (e) e.focus(); return; }

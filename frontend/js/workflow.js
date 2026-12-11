@@ -78,6 +78,17 @@
     return '처리하지 못했습니다(오류 ' + status + '). 잠시 뒤 다시 시도해 주세요.';
   };
 
+  // 팀 로그(GET /tasks/{id}) 실패 문구 — 요청 주소·상태 숫자는 화면에 내지 않는다(NEXT 162).
+  workflow.logFailText = function (status, detail) {
+    const denied = '이 작업은 볼 수 있는 범위가 아닙니다.';
+    if (status === 403) return denied;
+    if (status === 401) {
+      const errtext = (typeof require !== 'undefined') ? require('./errtext.js') : root.errtext;
+      return errtext.message(detail, '로그인이 필요합니다. 다시 로그인하세요.');
+    }
+    return '로그를 불러오지 못했습니다. 잠시 뒤 카드를 다시 눌러 주세요.';
+  };
+
   // 카드는 "그 단계에 실제로 기록을 남긴 팀"이다(사용자 요청) — 전체 팀 목록이 아니다.
   // 사람이 낀 단계는 실명이 이기고, 에이전트만 돈 단계는 '{팀} agent'로 적는다.
   // 알림은 팀이 없어서 참여자로 치지 않는다(단계 로그에는 그대로 남는다).
@@ -707,12 +718,18 @@
   function openLog(taskId, team) {
     selectedTaskId = taskId;
     logMode = 'task';                       // 로그 영역은 하나 — 단계 로그 대신 팀 로그를 본다
-    getJson('/tasks/' + encodeURIComponent(taskId)).then(function (detail) {
+    fetch('/tasks/' + encodeURIComponent(taskId)).then(function (r) {
+      if (r.ok) return r.json();
+      return r.json().catch(function () { return null; }).then(function (b) {
+        const e = new Error('task'); e.status = r.status; e.detail = b && b.detail; throw e;
+      });
+    }).then(function (detail) {
       if (selectedTaskId !== taskId) return;
       workflow.renderLog(el('wf-log'), detail, { team: team, assignee: detail.assignee });
       wireCards();
     }).catch(function (e) {
-      el('wf-log').innerHTML = '<p class="wf-empty">로그를 불러오지 못했습니다 — ' + esc(e.message) + '</p>';
+      if (selectedTaskId !== taskId) return;   // 그 사이 다른 카드를 골랐으면 버린다
+      el('wf-log').innerHTML = '<p class="wf-empty">' + esc(workflow.logFailText(e.status, e.detail)) + '</p>';
     });
   }
 

@@ -56,11 +56,15 @@ public class TaskCommandService {
     private final PrepMapper preps;
     private final PrepAudit audit;
     private final BidCaseMapper bidCases;
+    private final TaskApproverScope approverScope;   // security F6(12-11) — 팀장 결재의 건 범위
+    static final String NOT_IN_SCOPE = "이 작업을 결재할 수 있는 범위가 아닙니다.";
 
     public TaskCommandService(TaskMapper tasks, NotificationMapper notificationMapper,
                               NotificationCommandService notifications, SysUserMapper users,
                               DesignReviewService design, OrgScope org, BoardAccess board,
-                              PrepSubmitService submits, PrepMapper preps, PrepAudit audit, BidCaseMapper bidCases) {
+                              PrepSubmitService submits, PrepMapper preps, PrepAudit audit, BidCaseMapper bidCases,
+                              TaskApproverScope approverScope) {
+        this.approverScope = approverScope;
         this.board = board;
         this.submits = submits;
         this.preps = preps;
@@ -188,6 +192,10 @@ public class TaskCommandService {
         }
         if (Teams.FINAL_APPROVER.equals(needRole) && !org.legacyHead(approver)) {
             throw new ApiException(403, "이 작업을 결재할 수 있는 역할이 아닙니다.");   // 켜짐: 옛 흐름 부장 결재는 옛 기관 워크플로 담당 부서의 부장만(security H1) — 꺼짐은 legacyHead=true
+        }
+        // security F6(12-11) — 팀장 결재(승인·반려)는 건이 내 조직 범위 안일 때만. 꺼짐이면 지금 동작 그대로. 403 은 컨트롤러가 DENIED 로 남긴다.
+        if (!Teams.FINAL_APPROVER.equals(needRole) && !approverScope.inScope(approver, task, needRole)) {
+            throw new ApiException(403, NOT_IN_SCOPE);
         }
         // 본인 작업 결재 금지 — 담당자는 자유 문자열(이름·사번)이라 셋 다 비교한다.
         String assignee = task.getAssignee();
