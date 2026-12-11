@@ -258,15 +258,17 @@ test('goalRowHtml: 지연 행(late·지연 칩·마감 D-n·준비 단계 막대
   assert.ok(h.indexOf('설명회') < 0);   // 설명회 열 삭제(사용자 11-26)
   assert.ok(h.indexOf('hb-lane') < 0 && h.indexOf('class="ln"') < 0 && h.indexOf('class="w hot"') < 0 && h.endsWith('</td></tr>'));   // 동작 칸·설명회 칸 없음(사용자 11-26)
   assert.strictEqual((h.match(/<td/g) || []).length, 5);                                                      // th 1 + td 5 = 6열(금고 방식 칸 포함, 설명회 없음)
-  // 지연이 아니면 class 없음, 단계 기록이 없으면 단계 칸은 '제안 준비 전' 1/5(옛 '시작 전' 글자를 칸 이름이 대신한다, 줄마다 있던 [제안 확정] 단추는 11-25에 없앴다)
+  // 지연이 아니면 class 없음, 단계 기록이 없으면 단계 칸은 '공고 전' 1/5(옛 '시작 전' 글자를 칸 이름이 대신한다, 줄마다 있던 [제안 확정] 단추는 11-25에 없앴다)
   const ok = rowHtml(kbb.goalRow(tgt('IF', 'NEW'), mkCtx()));
   assert.ok(ok.indexOf('<tr><th scope="row" title="') === 0 && ok.indexOf('hb-late') < 0);
-  assert.ok(ok.indexOf('<span class="hb-stg two"><span class="lb">제안 준비 전</span><span class="ln2"><span class="hb-pg" aria-hidden="true"><i style="width:20%"></i></span><span class="n">1/5</span></span></span>') > 0);
+  assert.ok(ok.indexOf('<span class="hb-stg two"><span class="lb">공고 전</span><span class="ln2"><span class="hb-pg" aria-hidden="true"><i style="width:20%"></i></span><span class="n">1/5</span></span></span>') > 0);
   assert.ok(ok.indexOf('hb-confirm') < 0 && ok.indexOf('제안 확정') < 0);
   // 공고 전은 '공고 전', 진행 자료 없음은 —
-  assert.ok(rowHtml(kbb.goalRow(tgt('IB', 'NEW'), mkCtx({ actOf: function () { return 'later'; } }))).indexOf('<span class="mut">공고 전</span>') > 0);
+  const later = rowHtml(kbb.goalRow(tgt('IB', 'NEW'), mkCtx({ actOf: function () { return 'later'; } })));
+  assert.ok(later.indexOf('<span class="lb">공고 전</span><span class="ln2">') > 0 && later.split('>공고 전<').length === 2);   // 칸 이름과 같은 공고 글자는 다시 쓰지 않는다(한 번만)
+  assert.ok(rowHtml(kbb.goalRow(tgt('IB', 'NEW'), mkCtx({ prepOk: false, actOf: function () { return 'later'; } }))).indexOf('<td><span class="hb-stg"><span class="mut">공고 전</span></span></td>') > 0);   // 단계를 정하지 않은 줄(진행 자료 없음)은 muted 글자만
   const un = rowHtml(kbb.goalRow(tgt('IB', 'NEW'), mkCtx({ actOf: function () { return 'unavailable'; } })));
-  assert.ok(un.indexOf('제안 준비 전') > 0 && un.indexOf('제안 진행 정보 없음') < 0);   // 기록 없는 줄은 act와 무관하게 준비 전
+  assert.ok(un.indexOf('<span class="lb">공고 전</span>') > 0 && un.indexOf('제안 진행 정보 없음') < 0);   // 기록 없는 줄은 act와 무관하게 준비 전
 });
 
 test('goalRowHtml: 추정·미상·예전 국민은행 표시·목표 밖 줄', function () {

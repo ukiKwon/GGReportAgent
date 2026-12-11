@@ -39,6 +39,21 @@ test('상수: 항목 id 는 nav·router 와 같고, 화면·버튼 이름은 서
   assert.ok(j.indexOf('EVSCHED_LIST + "|" + S_EVSCHED') > 0 && j.indexOf('EVSCHED_SAVE + "|" + S_EVSCHED') > 0);
 });
 
+test('엑셀(CSV): 거르기·정렬 그대로, BOM·CRLF, 부장은 전체 부서, 메모 없음, 수식 시작 글자 막기', function () {
+  const t = es.csvText({ kind: 'all', pastEx: true, dir: 'asc' }, DATA, TODAY);
+  assert.strictEqual(t.charCodeAt(0), 0xFEFF);
+  const L = t.slice(1).split('\r\n');
+  assert.strictEqual(L[0], '"날짜","시간","행사","기관","담당","장소","대표","본부장","부장","수정일자","상태"');
+  assert.ok(t.indexOf('자차군') < 0, '지난 행사 제외');
+  assert.ok(t.indexOf('"지자체영업부, IT개발부, 재무부"') > 0 && t.indexOf('메모') < 0 && t.indexOf('"확인 필요"') > 0);
+  assert.ok(es.csvText({ kind: 'PT', dir: 'asc' }, DATA, TODAY).split('\r\n').length === 2);
+  const bad = es.csvText({ kind: 'all', dir: 'asc' }, { rows: [ev({ institution_name: '=1+1', place: 'a"b' })] }, TODAY);
+  assert.ok(bad.indexOf('"\'=1+1"') > 0 && bad.indexOf('"a""b"') > 0);
+  const h = es.bodyHtml({ kind: 'all', pastEx: true }, DATA, TODAY);
+  assert.ok(h.indexOf('<button type="button" data-evs-act="csv">엑셀 내려받기</button>') > 0);
+  assert.ok(SRC.indexOf("root.exporter._download('주요일정_'") > 0);
+});
+
 test('PT 행사 이름은 제안발표(PT) (기관 상세 4단계 이름과 같게, 서버 코드 값 PT 는 그대로)', function () {
   assert.strictEqual(eh.EVENT_LABEL.PT, '제안발표(PT)');
   assert.strictEqual(eh.STEP_LABEL.PT, '제안발표(PT)');

@@ -221,7 +221,7 @@
     }).join('');
     const filters = '<div class="eh-filters">' + period + '<div class="eh-frow"><span class="eh-fl">행사 종류</span><div class="eh-seg" role="group" aria-label="행사 종류로 거르기">' + seg + '</div></div>' +
       '<div class="eh-frow">' + mineBox + '<label class="eh-ck"><input type="checkbox" id="evs-pastex"' + (v.pastEx ? ' checked' : '') + '> 지난 행사는 제외</label><span class="db-why">' + (v.pastEx ? '지난 행사 ' + r.pastHid + '건 숨김' : '') + '</span>' +
-      '<span class="eh-cnt">행사 ' + r.list.length + '건</span></div></div>';
+      '<span class="eh-cnt">행사 ' + r.list.length + '건</span><button type="button" data-evs-act="csv">엑셀 내려받기</button></div></div>';
     const desc = v.dir === 'desc';
     const field = rows.reduce(function (a, e) { return a || (es.OWN_LABEL[e.attend_field] ? e.attend_field : ''); }, '');
     const mineTh = function (k) { return field === k ? ' class="evs-mine"' : ''; };
@@ -241,6 +241,26 @@
       '<colgroup><col style="width:9%"><col style="width:7%"><col style="width:14%"><col style="width:16%"><col style="width:15%"><col style="width:9%"><col style="width:9%"><col style="width:11%"><col style="width:10%"></colgroup>' +
       head + body + '</table></div>' +
       '<p class="eh-mxnote db-why">' + help + '참석 칸의 - 는 아직 고르지 않은 것입니다. 시간·장소가 비어 있으면 \'미기입\'입니다. 날짜가 없는 행사는 \'확인 필요\'입니다. 날짜가 지난 행사는 회색 바탕입니다.</p></section>' + note;
+  };
+  // 엑셀(CSV) 내려받기(9-b): 화면에 보이는 줄·순서 그대로. 메모는 싣지 않는다. 수식 시작 문자는 ' 를 붙여 막는다(CSV 주입).
+  function csvCell(v) {
+    let s = str(v);
+    if (/^[=+\-@\t\r]/.test(s)) s = '\'' + s;
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+  es.CSV_HEAD = ['날짜', '시간', '행사', '기관', '담당', '장소', '대표', '본부장', '부장', '수정일자', '상태'];
+  es.csvText = function (v, data, today) {
+    const r = es.filterRows({ kind: v.kind, pastEx: v.pastEx, mine: !!v.viewer && v.mine }, eh.shownEvents(data && data.rows), today);
+    const att = function (c) { return es.attendCode(c) === 'UNSET' ? '' : es.attendText(c); };
+    const lines = [es.CSV_HEAD];
+    eh.groupEvents(r.list, v.dir).forEach(function (g) {
+      g.items.forEach(function (e) {
+        const dept = es.deptCell(e);
+        lines.push([g.date || '확인 필요', str(e.start_time), labelOf(str(e.event_cd)), str(e.institution_name), (Array.isArray(e.assignee_names) ? e.assignee_names : []).map(str).filter(Boolean).join(', '), str(e.place),
+          att(e.attend_ceo), att(e.attend_exec_head), es.attendCode(str(e.attend_dept_head)) === 'UNSET' ? '' : (dept.full || dept.text), ymd(e.modified_on), e.event_status === 'CANCELLED' ? '취소' : '']);
+      });
+    });
+    return String.fromCharCode(0xFEFF) + lines.map(function (l) { return l.map(csvCell).join(','); }).join('\r\n');
   };
   es.rangeHtml = function (data) { return '보는 범위 <b>' + E(eh.scopeText(data && data.scope)) + '</b>'; };
   // r = {code, parse}. 서버 글은 쓰지 않는다 — 403·401 은 일반 안내, 그 밖은 [다시 불러오기].
@@ -600,6 +620,13 @@
     if (act === 'retry') { load(es.BTN.refresh); return; }
     if (act === 'clear') { S.kind = 'all'; S.pastEx = false; S.mine = false; paint(); refocus('[data-evs-kind="all"]'); announce('거르기를 지웠습니다.'); return; }
     if (act === 'range') { search(); return; }
+    if (act === 'csv') {
+      if (!root.exporter || !G || !G.data) return;
+      const t = todayNow();
+      root.exporter._download('주요일정_' + t + '.csv', es.csvText(Object.assign({}, S, { viewer: viewerNow() }), G.data, t), 'text/csv;charset=utf-8');
+      announce('엑셀 파일을 내려받았습니다.');
+      return;
+    }
     if (act === 'sort') { S.dir = S.dir === 'asc' ? 'desc' : 'asc'; paint(); refocus('[data-evs-act="sort"]'); announce(S.dir === 'asc' ? '가까운 날짜 순' : '먼 날짜 순'); return; }
     if (b.id === 'evs-cases') { if (root.app && root.app.openNavItem && root.nav) root.app.openNavItem(root.nav.EXEC_CASES_ID); return; }
     if (b.hasAttribute('data-evs-sum')) { if (eh.openSummary) eh.openSummary(b.getAttribute('data-evs-sum'), b); return; }

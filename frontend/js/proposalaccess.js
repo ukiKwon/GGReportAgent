@@ -260,7 +260,7 @@
       '<button type="button" data-act="go-nav" data-nav="tasks">' + esc(T.asgGo) + '</button></div>';
   };
   // 읽기 전용 구간: 입력·저장·삭제 단추를 없애고 칸을 잠근다. 보기 전용 단추(이전·다음·펼침·내려받기·안내 등)는 남긴다.
-  const KEEP_ACT = ['ts-prev', 'ts-next', 'ts-phase', 'go-nav', 'tip', 'doc-toggle', 'download', 'st-sec', 'toggle-void', 'sd-orig', 'sh-memo-tg', 'pd-retry'];
+  const KEEP_ACT = ['ts-prev', 'ts-next', 'ts-phase', 'go-nav', 'tip', 'doc-toggle', 'download', 'st-sec', 'wr-sec','toggle-void', 'sd-orig', 'sh-memo-tg', 'pd-retry'];
   // keep = 서버가 이 사람에게 허용한 단추(data-act) 목록 — pa.grantedActs
   pa.lockReadOnly = function (box, keep) {
     if (!box || !box.querySelectorAll) return;

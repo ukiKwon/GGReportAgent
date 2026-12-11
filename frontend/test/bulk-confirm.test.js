@@ -336,7 +336,7 @@ test('배선(kbboard.js): [관심 기관으로…] — 팝업 headExtra·일정 
   assert.ok(tw.indexOf("tc.setOp(it, 'TO_WATCH')") > 0 && tw.indexOf('kbb.submitChanges(tc.buildBody([it]') > 0 && tw.indexOf('tc.toWatchError(x, [it], PREP_CTX)') > 0);
   assert.ok(tw.indexOf("restoreFallback: function () { return (pm && document.getElementById('dm-name')) || dlgFallback(); }") > 0);
   assert.ok(tw.indexOf('clearSel') < 0 && tw.indexOf('unpick') < 0);   // 고른 줄·대기는 건드리지 않는다
-  assert.ok(K.indexOf("openMove('togoal', rows[0], btn)") > 0);   // 관심 1곳 [목표 기관으로](DIRECT)는 예전 옮기기 창 길
+  assert.ok(K.indexOf("openMove('togoal', rows[0], btn, note)") > 0);   // 관심 1곳 [목표 기관으로](DIRECT)는 예전 옮기기 창 길(일부 제외 이유를 창에 싣는다, 12-11)
 });
 
 test('메모 입구 제거(사용자 11-25): 단추·클릭 분기·감싸기 CSS 없음, 저장된 값은 읽기 전용 글자로 남음', function () {
@@ -346,9 +346,11 @@ test('메모 입구 제거(사용자 11-25): 단추·클릭 분기·감싸기 CS
 
 test('CSS: 띠 단추·꺼짐 모양·확인 상자 질문 줄·팝업 보조 단추, 새 그림자·opacity 없음', function () {
   assert.ok(/\.hb-selbar #hb-seldel \{[^}]*border:1px solid var\(--line-strong\)/.test(CSS));
-  // 꺼진 단추 다섯은 한 묶음: 회색 바탕·muted 글자·점선·금지 커서, hover 변화 없음(사용자 12-06)
-  assert.ok(/\.hb-selbar #hb-seledit\[aria-disabled="true"\], \.hb-selbar #hb-seltow\[aria-disabled="true"\], \.hb-selbar #hb-seldel\[aria-disabled="true"\], \.hb-selbar #hb-seltog\[aria-disabled="true"\], \.hb-selbar #hb-selunw\[aria-disabled="true"\] \{ background:var\(--panel2\); color:var\(--muted\); border:1px dashed var\(--line\); cursor:not-allowed; \}/.test(CSS));
-  assert.ok(/\[aria-disabled="true"\]:hover \{ background:var\(--panel2\); border:1px dashed var\(--line\); \}/.test(CSS));
+  // 막힌 단추 다섯도 켜진 단추와 같은 실선 모양(사용자 12-11) — 눌러서 창·빨간 줄로 이유를 본다
+  assert.ok(/\.hb-selbar #hb-seledit\[aria-disabled="true"\], \.hb-selbar #hb-seltow\[aria-disabled="true"\], \.hb-selbar #hb-seldel\[aria-disabled="true"\], \.hb-selbar #hb-seltog\[aria-disabled="true"\], \.hb-selbar #hb-selunw\[aria-disabled="true"\] \{ background:var\(--panel\); color:var\(--fg\); border:1px solid var\(--line-strong\); cursor:pointer; \}/.test(CSS));
+  assert.ok(CSS.indexOf('1px dashed var(--line); cursor:not-allowed') < 0);
+  assert.ok(tc.selbarHtml().indexOf('<p class="err" id="hb-selerr" role="alert"></p>') > 0 && K.indexOf("if (!s.on && kind === 'edit') { selErr(s.why); return; }") > 0);
+  assert.ok(K.indexOf("blockNotice({ title: String((btn && btn.textContent) || '').trim(), text: s.why }, btn)") > 0);
   assert.ok(/\.hb-selbar \.note\.warn \{[^}]*var\(--orange\) 72%[^}]*border:1px solid var\(--orange\)[^}]*padding:8px 12px/.test(CSS) || /\.hb-selbar \.note\.warn \{[^}]*padding:8px 12px[^}]*var\(--orange\) 72%[^}]*border:1px solid var\(--orange\)/.test(CSS));
   assert.ok(/\.hb-selbar #hb-seltow, \.hb-selbar #hb-seltog, \.hb-selbar #hb-selunw \{[^}]*border:1px solid var\(--line-strong\)/.test(CSS));
   assert.ok(/#tc-bd \.dlg-body > p \{[^}]*line-height:1\.5/.test(CSS) && CSS.indexOf('#tc-bd .dlg-ferr:empty { display:none; }') > 0);

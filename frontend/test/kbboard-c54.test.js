@@ -67,7 +67,7 @@ test('제안 진행 줄: 버튼의 수 = 그 단계로 거르면 표에 남는 �
   c.forEach(function (n, i) { assert.strictEqual(kbb.filterRows(all, { stage: i }).length, n, '단계 ' + i); });
   const h = kbb.stagesHtml(c, { ok: true, active: 2 });
   assert.strictEqual((h.match(/<button type="button" class="hb-sb"/g) || []).length, 5);
-  assert.ok(h.indexOf('aria-label="제안 제출 및 대기 2곳 — 거르기 끄기"') > 0 && h.indexOf('aria-pressed="true"') > 0 && (h.match(/aria-pressed="true"/g) || []).length === 1);
+  assert.ok(h.indexOf('aria-label="제출 내부 승인 2곳 — 거르기 끄기"') > 0 && h.indexOf('aria-pressed="true"') > 0 && (h.match(/aria-pressed="true"/g) || []).length === 1);
   assert.ok(h.indexOf('aria-label="제안 준비 0곳 — 표를 이 단계로 거르기"') > 0 && /data-stage="1" aria-pressed="false" disabled/.test(h));
   assert.ok(h.indexOf('style="--p:1"') > 0 && h.indexOf('<span class="l">제안 진행</span>') > 0);
   const none = kbb.stagesHtml([0, 0, 0, 0, 0], { ok: false, why: kbb.prepWhy('denied', 403) });

@@ -318,8 +318,8 @@
     if (Array.isArray(preps)) {
       dash.activePreps(preps).forEach(function (p) {
         const id = idOf(p); if (!id) return;
-        const cd = p.state_cd || p.stateCd, rk = dash.stateRank(cd);
-        if (!best[id] || rk > best[id].rank) best[id] = { id: id, stage: dash.stageOf(cd), rank: rk, cd: cd, row: p, ov: null };
+        const cd = p.state_cd || p.stateCd, rk = dash.stateRank(cd), ps = dash.pushStage(p), b = best[id];
+        if (!b || ps.stage > b.stage || (ps.stage === b.stage && rk > b.rank)) best[id] = { id: id, stage: ps.stage, sub: ps.sub, rank: rk, cd: cd, row: p, ov: null };
       });
       Object.keys(best).forEach(function (id) { out.push(best[id]); });
     }
@@ -809,7 +809,7 @@
       savedAt: String(t.saved_at || ''), empVerified: t.emp_verified === true, canCancel: !!t.can_cancel,
       due: due, bank: kbb.bankInfo(sum, rec, { lofin: ctx.lofin, today: ctx.today }), kbAny: kbb.hasKbLine(sum),
       prevYear: lastKb,   // 올해 이후(미래 약정 포함)는 칩이 붙지 않는다. NaN도 0(formerKbYear)
-      stage: stage, stageLabel: stage >= 0 ? kbb.stageName(stage) : '', rank: e && typeof e.rank === 'number' ? e.rank : -1, appr: !!(e && e.cd === 'APPROVAL_PENDING'), endKind: '', unk: '',
+      stage: stage, stageLabel: stage >= 0 ? kbb.stageName(stage) : '', sub: (e && e.sub) || '', rank: e && typeof e.rank === 'number' ? e.rank : -1, appr: !!(e && e.cd === 'APPROVAL_PENDING'), endKind: '', unk: '',
       act: stage >= 0 ? 'open' : (rec && ctx.actOf ? ctx.actOf(rec) : ''), late: null, hold: null,
       kind: t.kind_cd === 'WATCH' ? 'WATCH' : 'GOAL', closed: out ? (!(Number(ctx.year) > 0) || Number(ctx.year) === ty ? kbb.closedBasis(id, ctx.snap, ctx.today, sum) : null) : kbb.closedOf(t.bid_closed), next: null, nextDate: '', movable: 0, note: null };
     // NEXT 105: 결재 중 잠금·자동 이월·달성 판정일·협약 개시일(서버 GET /bid-targets 항목 키). 목표 밖 줄(out)은 해당 없음. 상세(change_pending_info)는 쓰기 자격자에게만 온다.
@@ -927,17 +927,15 @@
   };
   // 요약 띠 둘째 줄 '제안 진행'(규격 6-3). counts = kbb.stageCounts(표 줄 모델), o = { ok(제안 진행 자료를 받았는가), active(눌린 단계 0~4, 없으면 -1), why(받지 못한 이유 글), nOut(목표 밖 줄 수), outCounts(그 줄들의 단계별 수) }.
   // 0곳 단계는 disabled, 받지 못했으면 다섯 칸 모두 disabled·수 자리 '—'. 막대 폭 --p는 0~1 숫자만(마크업에서 숫자로 만든다).
-  kbb.STAGES_NOTE = "3~5칸과 탈락은 아직 세지 않습니다. 지금은 제안서를 낸 곳도 '제안 준비'에 들어 있습니다.";
-  // o 추가: unknown(근거 없는 칸 번호 — '—'·aria-disabled), sub({approval:n} 제안 준비 보조 숫자), end({drop,stop,nobid,rows} — null이면 '—', 끝난 건 단추 .hb-fin), unplaced(어느 칸에도 못 넣은 줄 수), active는 0~5(5=끝난 건)
+  // o 추가: sub({approval:n} 제안 준비 보조 숫자), end({drop,stop,nobid,rows} — null이면 '—', 끝난 건 단추 .hb-fin), unplaced(어느 칸에도 못 넣은 줄 수), active는 0~5(5=끝난 건)
   kbb.stagesHtml = function (counts, o) {
     o = o || {};
     const c = counts || [0, 0, 0, 0, 0], max = Math.max.apply(null, c.concat([0]));
-    const nOut = o.ok ? Math.max(0, Number(o.nOut) || 0) : 0, oc = o.outCounts || [], unk = o.unknown || [], subs = o.sub || {};   // 목표 밖 줄 수(자료를 못 받았으면 0 — 오류 문장만 둔다)
+    const nOut = o.ok ? Math.max(0, Number(o.nOut) || 0) : 0, oc = o.outCounts || [], subs = o.sub || {};   // 목표 밖 줄 수(자료를 못 받았으면 0 — 오류 문장만 둔다)
     const btns = dash.STAGES.map(function (s, i) {
       const n = Number(c[i]) || 0, on = o.ok && o.active === i, nm = esc(s.label), no = nOut > 0 ? Number(oc[i]) || 0 : 0;
       const head = '<span class="no">' + (i + 1) + '</span><span class="nm">' + nm + '</span>';
       if (!o.ok) return '<button type="button" class="hb-sb" data-stage="' + i + '" disabled>' + head + '<span class="ct">—</span></button>';
-      if (unk.indexOf(i) >= 0) return '<button type="button" class="hb-sb unk" data-stage="' + i + '" aria-disabled="true" aria-label="' + nm + ', 아직 셀 수 없음" aria-describedby="hb-stgs-note">' + head + '<span class="ct">—</span></button>';
       const p = max > 0 ? Math.round(n / max * 100) / 100 : 0, m = s.sub ? Number(subs[s.sub]) || 0 : 0;
       return '<button type="button" class="hb-sb" data-stage="' + i + '" aria-pressed="' + (on ? 'true' : 'false') + '"' + (n === 0 ? ' disabled' : '') + ' style="--p:' + p + '"' +
         ' aria-label="' + nm + ' ' + n + '곳' + (no > 0 ? '(그 밖의 준비 기관 ' + no + '곳)' : '') + (m > 0 ? ', 그중 사전준비 승인 대기 ' + m + '곳' : '') + ' — ' + (on ? '거르기 끄기' : '표를 이 단계로 거르기') + '">' +
@@ -958,7 +956,6 @@
     const notes = [];
     if (!o.ok) { if (o.why) notes.push('<span class="note">' + esc(o.why) + '</span>'); }
     else {
-      if (unk.length) notes.push('<span class="note" id="hb-stgs-note">' + esc(kbb.STAGES_NOTE) + '</span>');
       if (Number(o.unplaced) > 0) notes.push('<span class="note">' + Number(o.unplaced) + "곳은 단계를 정할 근거가 아직 없어 어느 칸에도 넣지 않았습니다. 표에는 '—'로 보입니다.</span>");
       if (inc) notes.push('<span class="note">' + inc + '</span>');
     }
@@ -1014,7 +1011,7 @@
   }
   kbb.aimCellHtml = aimCellHtml;
   const END_TEXT = { nobid: ['입찰 없음', '끝난 건: 입찰 없음, 현 금고 타행 유지'], stop: ['중단', '끝난 건: 중단'], drop: ['탈락', '끝난 건: 탈락'] };
-  const UNK_WHY = { kb: '입찰 없이 국민은행이 금고를 이어 갑니다 — 협약 예정 칸은 결과 기록이 생기면 함께 셉니다.',
+  const UNK_WHY = { kb: '입찰 없이 국민은행이 금고를 이어 갑니다 — 제안 기록이 없어 단계를 정하지 않았습니다.',
     bank: '입찰 없음으로 기록됐지만 현 금고 은행을 확인하지 못해 단계를 정하지 않았습니다.',
     closed: '입찰이 끝났지만 제안 기록이 없어 단계를 정할 수 없습니다.' };
   function stageCellHtml(r) {
@@ -1025,11 +1022,11 @@
     }
     if (r.stage >= 0) {
       const n = r.stage + 1;
-      // 진행 기록 없는 '제안 준비 전' 줄의 공고 쪽 글자: 4자 이하('공고 전')만, 지연 칩이 없을 때만 보인다. 그 밖은 title·sr-only(2줄째 폭이 모자람, design §7)
+      // 진행 기록 없는 '공고 전' 줄의 공고 쪽 글자: 4자 이하만, 지연 칩이 없을 때만 보인다(칸 이름과 같은 글자는 다시 쓰지 않는다). 그 밖은 title·sr-only(2줄째 폭이 모자람, design §7). r.sub = 서버 덧말('PT 완료'·'미협약')
       const wt = r.rank < 0 ? (r.act === 'later' ? '공고 전' : (ACT_WHY[r.act] || (r.act === 'wait' ? '확인 중…' : ''))) : '';
       const vis = !!wt && wt.length <= 4 && !late;
       const why = dash.CONFIRM_WHY[r.act] || (r.act === 'wait' ? '입찰 공고 현황을 확인하는 중입니다.' : wt);   // '확인 중…'만으로는 무엇을 확인하는지 모른다(DESIGN 106)
-      const wv = !wt ? '' : (vis ? '<span class="mut">' + esc(wt) + '</span>' : '<span class="sr-only">' + esc(why) + '</span>');
+      const wv = r.sub ? '<span class="mut">' + esc(r.sub) + '</span>' : !wt ? '' : (vis ? (wt === r.stageLabel ? '' : '<span class="mut">' + esc(wt) + '</span>') : '<span class="sr-only">' + esc(why) + '</span>');
       const tt = wt && !vis ? ' title="' + esc(why) + '"' : '';
       return '<td><span class="hb-stg two"' + tt + '><span class="lb">' + esc(r.stageLabel) + '</span><span class="ln2"><span class="hb-pg" aria-hidden="true"><i style="width:' + (n * 20) + '%"></i></span><span class="n">' + n + '/5</span>' + late + wv + '</span></span></td>';
     }
@@ -1570,7 +1567,7 @@
       (o.years || []).map(function (y) { return '<option value="' + esc(y) + '"' + (String(y) === String(o.year) ? ' selected' : '') + '>' + esc(y) + '년</option>'; }).join('') + '</select>';
     const note = '내 관심 기관을 목표로 옮깁니다. 목표가 되면 팀의 목표 기관이 되고 내 관심에서는 빠집니다. 구분과 메모는 그대로 옮겨집니다. 옮긴 기록(누가·언제)은 남습니다.';
     return '<div class="modal-box tm-modal-box hb-dlg" role="dialog" aria-modal="true" aria-labelledby="hb-d-t"><h3 id="hb-d-t">' + kbb.MOVE_TITLE[kind] + ' — ' + esc(r.regionName) + ' ' + esc(r.name) + '</h3><div class="modal-scroll tm-m-body">' +
-      '<p class="tm-note">' + note + '</p>' + sel + '<div id="hb-m-err" class="ap-err" role="alert"></div></div>' +
+      '<p class="tm-note">' + note + '</p>' + (o.note ? '<p class="tm-note">' + esc(o.note) + '</p>' : '') + sel + '<div id="hb-m-err" class="ap-err" role="alert"></div></div>' +
       '<div class="tm-m-actions"><span id="hb-m-why" class="tm-why"></span><button type="button" id="hb-m-cancel">취소</button>' +
       '<button type="button" id="hb-m-go" class="pp-next-btn" aria-describedby="hb-m-why">' + esc(kbb.moveGoText(kind, o.year)) + '</button></div></div>';
   };
@@ -2018,7 +2015,7 @@
     const band = $('hb-band');
     if (band) {
       band.innerHTML = kbb.bandHtml(kbb.bandModel(rows, { prepOk: ctx.prepOk, delayDays: ctx.delayDays }), { year: goalYear(), loaded: ok, prep: ps.state, prepCode: prepCode }) +
-        kbb.stagesHtml(counts, { ok: ok && ctx.prepOk, active: f.stage, why: ok ? kbb.prepWhy(ps.state, prepCode) : '', nOut: out.length, outCounts: kbb.stageCounts(out), unknown: dash.STAGES_UNKNOWN, sub: kbb.subCounts(allRows), end: kbb.endCounts(allRows), unplaced: kbb.unkCount(allRows) });
+        kbb.stagesHtml(counts, { ok: ok && ctx.prepOk, active: f.stage, why: ok ? kbb.prepWhy(ps.state, prepCode) : '', nOut: out.length, outCounts: kbb.stageCounts(out), sub: kbb.subCounts(allRows), end: kbb.endCounts(allRows), unplaced: kbb.unkCount(allRows) });
       band.setAttribute('aria-busy', gs.st === 'loading' ? 'true' : 'false');
       band.setAttribute('aria-label', goalYear() + ' 목표 요약');
     }
@@ -2728,12 +2725,12 @@
     const why = dq('hb-m-why'); if (why) why.textContent = s.why;
   }
   // cmd는 'togoal'(관심→목표)뿐. 목표→관심 줄 단추는 없어졌다(사용자 11-26)
-  function openMove(cmd, r, opener) {
+  function openMove(cmd, r, opener, note) {
     if (dlg || !canEditNow() || gs.busy) return;
     const years = selYears();
     const def = cmd === 'togoal' ? (r.movable || 0) : 0;
     const m = { cmd: cmd, r: r, year: def, busy: false };
-    const d = showDlg(kbb.moveDialogHtml(cmd, r, { years: years, year: def }), 'move', opener);
+    const d = showDlg(kbb.moveDialogHtml(cmd, r, { years: years, year: def, note: note }), 'move', opener);
     d.m = m;
     paintMove();
     const ov = d.el;
@@ -3010,16 +3007,16 @@
       all.checked = vis.length > 0 && k === vis.length; all.indeterminate = k > 0 && k < vis.length; all.disabled = vis.length === 0;
     }
     if (!bar) return;
+    const errEl = $('hb-selerr');
+    if (errEl) errEl.textContent = '';
     const stEl = $('hb-seln');
     if (!kbb.selBarVisible(gs.tab, tc.kindCounts(gs.sel), mode)) { bar.hidden = true; if (stEl) { stEl.innerHTML = ''; stEl.hbH = ''; } return; }
     bar.hidden = false;   // 먼저 보이게 한 뒤 글을 넣는다(role=status가 보이는 상태에서 바뀐 글을 읽도록, 규격 5-6)
     const kinds = tc.kindCounts(gs.sel), off = n - pickRows().filter(function (r) { return tc.isPicked(gs.sel, r); }).length;   // off = 탭·연도·거르기 때문에 지금 화면에 없는 고른 줄
-    const wt = gs.tab === 'watch';   // 관심 탭 띠: 구분 대기 알림은 [수정하기]가 없어 뺀다(관심 구분은 바로 저장), 대신 옮길 시기 아닌 줄의 수·이유(사용자 12-06)
+    const wt = gs.tab === 'watch';   // 관심 탭 띠: 구분 대기 알림은 [수정하기]가 없어 뺀다(관심 구분은 바로 저장). 옮길 수 없는 이유는 띠에 미리 띄우지 않고 [목표 기관으로]를 눌렀을 때 창에서 알린다(12-11)
     const dn = wt ? 0 : tc.draftCount(gs.draft, gs.sel);   // 저장 전 구분 바뀜 곳 수 — 있으면 일반색 알림으로 띠에 늘 보인다(저장하거나 되돌리면 사라진다)
-    let note = dn > 0 ? tc.autoPickNote(dn, tc.draftWhat(gs.draft, gs.sel)) : gs.selNote;
-    let warn = false;   // 옮길 수 없는 이유는 일반 알림이 아니라 주황 틀 상자로(사용자 12-06)
-    if (wt && !note) { const tg = togNow(); if (tg.skip.length) { const sp = yearSpan(); note = tc.TOGOAL_NOTE(tg.skip.length, sp.y0, sp.y1, tg.skip.length + tg.send.length); warn = true; } }
-    const h = tc.selStatusHtml(n, gs.selMsg, kinds, off, note, warn);
+    const note = dn > 0 ? tc.autoPickNote(dn, tc.draftWhat(gs.draft, gs.sel)) : gs.selNote;
+    const h = tc.selStatusHtml(n, gs.selMsg, kinds, off, note);
     if (stEl && stEl.hbH !== h) { stEl.innerHTML = h; stEl.hbH = h; }
     paintBulk();   // [수정하기]·[삭제하기] 켜짐·꺼진 이유(사용자 11-25 재요청)
   }
@@ -3283,9 +3280,10 @@
     const skipOk = !edit && tc.skipAvail(gs.data);   // NEXT 140 — 서버 approval_skip_available === true 일 때만 체크 칸(수정하기 두 칸 창에는 없다)
     w.innerHTML = edit ? tc.editDialogHtml({ kind: kind0, items: active, mode: mode, role: roleNow(), reason: '', n: items.length, avail: av }, chCtx()) : tc.dialogHtml({ mode: mode, items: items, reason: '', role: roleNow(), skipAvail: skipOk, skip: false }, chCtx());
     // 바로 반영 칸은 사유·결재 없이 반영하므로 mode 를 'DIRECT'로 두고 kind 로만 갈래를 안다(검사·본문·글자). apprMode = 결재 칸이 쓸 모드
-    if (dropMsg) {   // 빠진 줄 안내: 창 위 안내 영역(.dlg-note)에 한 줄 더(없으면 상태 줄)
+    const hint = dropMsg || o.note || '';   // o.note = 띠에서 일부만 옮길 수 있을 때의 이유(12-11). only 경로라 dropMsg와 겹치지 않는다
+    if (hint) {   // 빠진 줄 안내: 창 위 안내 영역(.dlg-note)에 한 줄 더(없으면 상태 줄)
       const dn = w.querySelector ? w.querySelector('.dlg-note') : null;
-      if (dn && document.createElement) { const p = document.createElement('p'); p.className = 'dlg-hint'; p.id = 'tc-dropnote'; p.textContent = dropMsg; dn.appendChild(p); } else say(dropMsg, false);
+      if (dn && document.createElement) { const p = document.createElement('p'); p.className = 'dlg-hint'; p.id = 'tc-dropnote'; p.textContent = hint; dn.appendChild(p); } else say(hint, false);
     }
     const ov = w.firstChild, d = { overlay: ov, mode: edit && kind0 === 'edit' ? 'DIRECT' : mode, apprMode: mode, kind: edit ? kind0 : 'approval', items: active, sets: edit ? sets : null, reason: '', skip: false, busy: false, gone: false, done: false, added: added, only: !!o.only || dropped > 0 };   // 빠진 줄이 있으면 담았던 줄만 선택에서 뺀다(빠진 관심 줄의 선택은 남긴다)
     chd = d;
@@ -3419,8 +3417,14 @@
     if (chd || trm || pnd || mmd || dlg) return;
     const s = bulkNow(kind);
     if (!s.on && tc.isPrepWhy(s.why)) { openBulk(kind, s, btn); return; }   // 고른 기관이 모두 제안 준비 중: 단추는 꺼져 있어도(title·sr) 눌러 이유와 [제안 준비 화면으로 →]를 본다(사용자 11-27)
-    if (!s.on) { flash(s.why, '', 'info'); return; }   // 꺼짐: 아무것도 하지 않고 이유만 상태 줄에
+    if (!s.on && kind === 'edit') { selErr(s.why); return; }   // [수정하기] 막힘: 띠 아래 빨간 줄(12-11, 시안 ②)
+    if (!s.on && s.why && blockNotice({ title: String((btn && btn.textContent) || '').trim(), text: s.why }, btn)) return;   // 그 밖의 막힘: 안내 창
+    if (!s.on) { flash(s.why, '', 'info'); return; }
     openBulk(kind, s, btn);
+  }
+  function selErr(t) {
+    const e = $('hb-selerr');
+    if (e) e.textContent = t || ''; else flash(t, '', 'info');
   }
   // ── 관심 탭 띠 [목표 기관으로]·[관심 기관에서 제외](사용자 12-06) — 지금 탭(관심)에서 고른 줄만 대상. 목표 탭에서 고른 줄은 건드리지 않고 남긴다.
   function watchRowOfEntry(e) {   // 고른 줄의 현재 줄 모델(거르기로 가려졌으면 고른 때의 스냅샷으로 줄 모양을 만든다)
@@ -3444,8 +3448,9 @@
     if (!s.on && nt && blockNotice(nt, btn)) return;   // 옮길 줄이 하나도 없어 꺼짐: 안내 창
     if (!s.on) { flash(s.why, '', 'info'); return; }   // 그 밖의 꺼짐(고른 줄 없음 등): 이유만 상태 줄에
     const rows = s.send.map(watchRowOfEntry), only = s.send.map(function (e) { return e.id; });
-    if (rows.length === 1) { if (isApproval()) openChange(Object.assign(moveChange(rows[0], btn), { only: only })); else openMove('togoal', rows[0], btn); return; }   // 1곳은 지금 줄 단추 때와 같은 흐름
-    openChange({ rows: rows, op: 'TO_GOAL', yearByRow: true, opener: btn, only: only });
+    const note = s.skip.length ? tc.TOGOAL_NOTE(s.skip.length, sp.y0, sp.y1, s.skip.length + s.send.length) : '';   // 일부만 옮길 수 있으면 그 이유를 여는 창에 싣는다(12-11)
+    if (rows.length === 1) { if (isApproval()) openChange(Object.assign(moveChange(rows[0], btn), { only: only, note: note })); else openMove('togoal', rows[0], btn, note); return; }   // 1곳은 지금 줄 단추 때와 같은 흐름
+    openChange({ rows: rows, op: 'TO_GOAL', yearByRow: true, opener: btn, only: only, note: note });
   }
   function unwClick(btn) {
     if (chd || trm || pnd || mmd || dlg || gs.unwBusy) return;

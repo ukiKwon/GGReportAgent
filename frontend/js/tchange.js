@@ -382,7 +382,7 @@
     return '<td class="ck"><label><input type="checkbox" data-pick="' + esc(r.id) + '" aria-label="' + esc(r.regionName) + ' ' + esc(r.name) + ' 고르기"' + (on ? ' checked' : '') + '></label></td>';
   };
   tc.selbarHtml = function () {   // 바닥 띠(#hb-ts와 #hb-tf 사이). 1곳 이상 골랐을 때만 보인다
-    // 왼쪽부터 숫자 문장·선택 지우기 | [수정하기] [관심 기관으로] [목표 기관에서 제외](오른쪽 끝 묶음, 무거운 동작이 맨 오른쪽, 사용자 11-26). 꺼져도 Tab으로 닿고(aria-disabled) 이유는 -why·title·누르면 상태 줄(사용자 11-25 재요청)
+    // 왼쪽부터 숫자 문장·선택 지우기 | [수정하기] [관심 기관으로] [목표 기관에서 제외](오른쪽 끝 묶음, 무거운 동작이 맨 오른쪽, 사용자 11-26). 단추는 항상 실선(12-11) — 막히면(aria-disabled) 이유는 -why·title, 누르면 창 또는 빨간 줄
     return '<div class="hb-selbar" id="hb-selbar" role="region" aria-label="고른 기관" hidden><span class="n" id="hb-seln" role="status"></span>' +
       '<button type="button" id="hb-selclr" class="lnk">선택 지우기</button><span class="sp"></span>' +
       '<button type="button" id="hb-seledit" aria-haspopup="dialog" aria-disabled="true" aria-describedby="hb-seledit-why">수정하기</button><span id="hb-seledit-why" class="sr-only"></span>' +
@@ -391,7 +391,7 @@
       // 관심 탭의 띠 단추 둘(사용자 12-06): 탭에 따라 위 셋 또는 이 둘만 보인다(paintSel이 hidden을 정한다)
       '<button type="button" id="hb-seltog" aria-haspopup="dialog" aria-disabled="true" aria-describedby="hb-seltog-why" hidden>목표 기관으로</button><span id="hb-seltog-why" class="sr-only"></span>' +
       '<button type="button" id="hb-selunw" aria-haspopup="dialog" aria-disabled="true" aria-describedby="hb-selunw-why" hidden>관심 기관에서 제외</button><span id="hb-selunw-why" class="sr-only"></span>' +
-      '</div>';
+      '<p class="err" id="hb-selerr" role="alert"></p></div>';
   };
   // 숫자 문장(role=status). 20곳 한도 같은 짧은 알림은 같은 자리에서 읽힌다.
   // kinds = { goal, watch }(없으면 '고른 기관 n곳'), off = 이 화면 밖에 고른 줄 수(규격 6-1)
@@ -422,7 +422,7 @@
   // ── 띠 [수정하기]·[삭제하기] 확인 상자 + 기관 상세 팝업·줄 끝 동작 칸 [관심 기관으로…] 확인 상자(사용자 11-25 재요청, NEXT 114) ──────
   tc.EDIT_SKIP = '바뀐 내용 없음 — 제외';
   tc.DEL_SKIP = '관심 기관 — 제외';
-  tc.EDIT_NONE = '바뀐 내용이 없습니다. 표에서 구분이나 금고 방식을 고르면 켜집니다.';
+  tc.EDIT_NONE = '바꾼 구분·금고 방식이 없습니다.';
   tc.EDIT_NOPERM = '이 계정은 구분·금고 방식을 바로 고칠 수 없습니다.';
   tc.DEL_WATCH = '고른 줄이 모두 관심 기관입니다. 내 관심 기관 탭의 [관심 기관에서 제외]로 뺍니다.';
   tc.DEL_NOREASON = '제외 사유 목록을 받지 못했습니다. 목록을 다시 불러온 뒤 시도하세요.';

@@ -98,10 +98,21 @@ test('stageCounts: CANCELLED 제외·기관 중복 제거(앞선 단계)·승인
   const r = dash.stageCounts(preps, overview);
   assert.deepStrictEqual(r.stages.map(function (s) { return s.n; }), [2, 5, 0, 0, 0]);   // 준비 전 B·G · 제안 준비 A·C·D·E+H
   assert.strictEqual(r.total, 7);
-  assert.deepStrictEqual(r.stages.map(function (s) { return s.unknown; }), [false, false, true, true, true]);
+  assert.deepStrictEqual(r.stages.map(function (s) { return s.unknown; }), [undefined, undefined, undefined, undefined, undefined]);
   assert.strictEqual(r.stages[1].appr, 1);   // D = 사전준비 승인 대기
   assert.strictEqual(r.onlyWriting, false);
   assert.strictEqual(r.total, dash.progressCount(preps, overview).total);               // 기존 합계와 같다
+});
+
+test('stageCounts·pushStage: phase_cd 5값이 칸을 정하고, 없으면 state_cd, 같은 기관은 더 나간 칸', function () {
+  const cds = ['BEFORE_START', 'PREPARING', 'INTERNAL_APPROVAL', 'AFTER_SUBMIT', 'CONTRACTED'];
+  assert.deepStrictEqual(cds.map(function (c) { return dash.pushStage({ state_cd: 'IN_PROGRESS', phase_cd: c }).stage; }), [0, 1, 2, 3, 4]);
+  assert.deepStrictEqual(dash.pushStage({ state_cd: 'IN_PROGRESS', phase_cd: null }), { stage: 1, sub: '' });
+  assert.deepStrictEqual(dash.pushStage({ phase_cd: 'AFTER_SUBMIT', phase_sub_cd: 'NOT_CONTRACTED' }), { stage: 3, sub: '미협약' });
+  const r = dash.stageCounts([{ institution_id: 'A', state_cd: 'APPROVAL_PENDING', phase_cd: 'INTERNAL_APPROVAL' }, { institution_id: 'A', state_cd: 'CONFIRMED', phase_cd: 'BEFORE_START' },
+    { institution_id: 'B', state_cd: 'WRITING', phase_cd: 'CONTRACTED' }], []);
+  assert.deepStrictEqual(r.stages.map(function (s) { return s.n; }), [0, 0, 1, 0, 1]);
+  assert.strictEqual(r.stages[1].appr, 0);
 });
 
 test('stageCounts: /preps 없는 역할은 제안서 작성만, 둘 다 없으면 null', function () {
@@ -115,13 +126,13 @@ test('stageCounts: /preps 없는 역할은 제안서 작성만, 둘 다 없으�
   assert.ok(html.indexOf('<dt>제안 준비</dt>') >= 0);
 });
 
-test('stageCardHtml: dl 구조·막대 aria-hidden·근거 없는 칸 —·상태 문구', function () {
+test('stageCardHtml: dl 구조·막대 aria-hidden·상태 문구', function () {
   const r = dash.stageCounts([{ institution_id: 'A', state_cd: 'OPEN_PENDING' }, { institution_id: 'B', state_cd: 'CONFIRMED' }], []);
   const html = dash.stageCardHtml({ state: 'ok', stages: r });
-  assert.ok(html.indexOf('<dl class="stg">') >= 0 && html.indexOf('<dt>제안 준비 전</dt>') >= 0 && html.indexOf('합계 <b>2</b>건') >= 0);
+  assert.ok(html.indexOf('<dl class="stg">') >= 0 && html.indexOf('<dt>공고 전</dt>') >= 0 && html.indexOf('합계 <b>2</b>건') >= 0);
   assert.ok(html.indexOf('class="bw" aria-hidden="true"') >= 0);
   assert.strictEqual((html.match(/class="b g"/g) || []).length, 0);                 // 주황 게이트 표시는 없앴다(승인 대기는 제안 준비의 보조 숫자)
-  assert.ok(html.indexOf('아직 셀 수 없음') >= 0 && html.indexOf('<b aria-hidden="true">—</b>') >= 0);
+  assert.ok(html.indexOf('아직 셀 수 없음') < 0 && html.indexOf('<b aria-hidden="true">—</b>') < 0);
   assert.ok(html.indexOf('class="b z"') >= 0);
   assert.ok(html.indexOf('같은 기관은 한 번만 셉니다.') >= 0);
   assert.ok(dash.stageCardHtml({ state: 'offline' }).indexOf('서버에 연결하면 보입니다.') >= 0);
@@ -862,7 +873,7 @@ test('CSS 블록: 11px 미만 글자·새 hex 없음, 시작/끝 주석', functi
 
 test('진행 단계 범례: 새 5칸 이름이고 옛 말(개설 승인·제안 확정·사전준비·제안서 작성)이 없다(NEXT 120)', function () {
   const labels = dash.STAGES.map(function (s) { return s.label; });
-  assert.deepStrictEqual(labels, ['제안 준비 전', '제안 준비', '제안 제출 및 대기', '협약 예정', '협약 완료']);
+  assert.deepStrictEqual(labels, ['공고 전', '제안 준비', '제출 내부 승인', '제출 이후', '협약 완료']);
   ['개설 승인', '제안 확정', '사전준비', '제안서 작성', '기획승인'].forEach(function (w) { assert.strictEqual(labels.join('').indexOf(w), -1, w); });
 });
 

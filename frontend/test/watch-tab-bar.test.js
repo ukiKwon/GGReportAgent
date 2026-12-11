@@ -32,8 +32,9 @@ test('배선: 탭별 띠 단추 hidden — 관심 탭은 목표 기관으로·�
   assert.ok(K.indexOf("['hb-seledit', 'hb-seltow', 'hb-seldel'].forEach(function (id) { const b = $(id); if (b) b.hidden = wt; });") > 0);
   assert.ok(K.indexOf("['hb-seltog', 'hb-selunw'].forEach(function (id) { const b = $(id); if (b) b.hidden = !wt; });") > 0);
   assert.ok(K.indexOf('function unwNow() { return tc.unwatchBulkState(gs.sel); }') > 0);
-  // 관심 탭 note: 구분 대기 알림은 [수정하기]가 없어 관심 탭에서는 뺀다, note가 없을 때 옮길 시기 아님 문장
-  assert.ok(K.indexOf('const dn = wt ? 0 : tc.draftCount(gs.draft, gs.sel);') > 0 && K.indexOf('if (wt && !note) { const tg = togNow(); if (tg.skip.length)') > 0);
+  // 관심 탭 note: 구분 대기 알림은 [수정하기]가 없어 관심 탭에서는 뺀다. 옮길 시기 아님 문장은 띠에 미리 띄우지 않고 여는 창에 싣는다(12-11)
+  assert.ok(K.indexOf('const dn = wt ? 0 : tc.draftCount(gs.draft, gs.sel);') > 0 && K.indexOf('if (wt && !note) { const tg = togNow()') < 0);
+  assert.ok(K.indexOf('const note = s.skip.length ? tc.TOGOAL_NOTE(s.skip.length, sp.y0, sp.y1, s.skip.length + s.send.length)') > 0);
 });
 
 // ── 소스에서 함수를 떼어 가짜 값으로 실행하는 도우미(IIFE 안 함수라 소스에서 자른다) ──────────
@@ -219,7 +220,7 @@ test('배선: [목표 기관으로] — 꺼짐이면 이유만, 1곳은 기존 �
   assert.ok(a > 0 && b > a);
   const f = K.slice(a, b);
   assert.ok(f.indexOf("if (!s.on) { flash(s.why, '', 'info'); return; }") > 0);
-  assert.ok(f.indexOf('rows.length === 1') > 0 && f.indexOf("openChange({ rows: rows, op: 'TO_GOAL', yearByRow: true, opener: btn, only: only });") > 0);
+  assert.ok(f.indexOf('rows.length === 1') > 0 && f.indexOf("openChange({ rows: rows, op: 'TO_GOAL', yearByRow: true, opener: btn, only: only, note: note });") > 0);
   // openChange: only에 든 줄만 항목, 성공하면 그 줄만 선택에서 뺀다
   assert.ok(K.indexOf('const useIds = o.only ? gs.sel.ids.filter(function (id) { return o.only.indexOf(id) >= 0; })') > 0 && K.indexOf('const items = useIds.map(') > 0);
   assert.ok(K.indexOf("if (e.kind === 'WATCH' && !(Number(e.moveYear) > 0)) { dropped += 1; return false; }") > 0);   // only 없는 경로: 옮길 시기 아닌 관심 줄은 뺀다

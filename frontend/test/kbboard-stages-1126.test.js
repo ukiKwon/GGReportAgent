@@ -26,10 +26,10 @@ const NC = { basis_cd: 'NOTICE_CLOSED', basis_date: '2026-09-30' };
 function row(id, tag, extra, ctx) { return kbb.goalRow(tgt(id, tag, extra), ctx || mkCtx()); }
 function rowHtml(r) { return kbb.goalRowHtml(r, { canEdit: true }); }
 
-test('STAGES: 새 이름 5칸·승인 대기는 제안 준비의 sub·3~5칸은 근거 없음, 옛 이름·gate 없음', function () {
-  assert.deepStrictEqual(dash.STAGES.map(function (s) { return s.label; }), ['제안 준비 전', '제안 준비', '제안 제출 및 대기', '협약 예정', '협약 완료']);
+test('STAGES: 새 이름 5칸·승인 대기는 제안 준비의 sub·근거 없는 칸 처리는 없다, 옛 이름·gate 없음', function () {
+  assert.deepStrictEqual(dash.STAGES.map(function (s) { return s.label; }), ['공고 전', '제안 준비', '제출 내부 승인', '제출 이후', '협약 완료']);
   assert.deepStrictEqual(dash.STAGES.map(function (s) { return s.sub || ''; }), ['', 'approval', '', '', '']);
-  assert.deepStrictEqual(dash.STAGES_UNKNOWN, [2, 3, 4]);
+  assert.strictEqual(dash.STAGES_UNKNOWN, undefined);
   dash.STAGES.forEach(function (s) { assert.strictEqual('gate' in s, false); });
   const cds = ['CONFIRMED', 'OPEN_PENDING', 'IN_PROGRESS', 'APPROVAL_PENDING', 'WRITABLE', 'WRITING', 'WEIRD'];
   assert.deepStrictEqual(cds.map(dash.stageOf), [0, 0, 1, 1, 1, 1, 1]);
@@ -47,7 +47,7 @@ test('prepEntries: 같은 기관은 더 나간 건(rank)·cd·stage, overview �
 
 test('goalRow 칸 정하기: 기록 없음=준비 전, 입찰 없음+타행=끝난 건, +국민은행·은행 미확인·취소 이력=어느 칸에도 안 넣음, 기록·관심·목표 밖 줄은 그대로', function () {
   let r = row('IB', 'NEW');
-  assert.deepStrictEqual([r.stage, r.stageLabel, r.unk, r.endKind], [0, '제안 준비 전', '', '']);
+  assert.deepStrictEqual([r.stage, r.stageLabel, r.unk, r.endKind], [0, '공고 전', '', '']);
   assert.strictEqual(row('IB', 'NEW', {}, mkCtx({ prepOk: false })).stage, -1);            // 진행 자료를 못 받았으면 정하지 않는다
   r = row('IB', 'NEW', { bid_closed: NB });
   assert.deepStrictEqual([r.stage, r.endKind, r.late, r.hold], [5, 'nobid', false, false]);
@@ -73,7 +73,7 @@ test('goalRow 칸 정하기: 기록 없음=준비 전, 입찰 없음+타행=끝�
   assert.strictEqual(kbb.goalRow({ institution_id: 'IB', institution_name: '나' }, mkCtx(), true).stage, -1);   // 목표 밖 줄은 칸을 새로 정하지 않는다
 });
 
-test('stoppedIds: 개설 뒤 중단(미참여)만 센다, 개설 전 확정 취소(2025 포함)는 무시 → 그 기관은 제안 준비 전', function () {
+test('stoppedIds: 개설 뒤 중단(미참여)만 센다, 개설 전 확정 취소(2025 포함)는 무시 → 그 기관은 공고 전', function () {
   assert.strictEqual(kbb.STOP_STATE_NAME, '중단(미참여)');
   const s = kbb.stoppedIds([{ institution_id: 'IA', state_cd: 'CANCELLED', state_name: '확정 취소' }, { institution_id: 'IB', state_cd: 'CANCELLED', state_name: '중단(미참여)' },
     { institution_id: 'IC', state_cd: 'IN_PROGRESS', state_name: '중단(미참여)' }, { institution_id: 'ID', state_cd: 'CANCELLED' }]);
@@ -85,7 +85,7 @@ test('stoppedIds: 개설 뒤 중단(미참여)만 센다, 개설 전 확정 취�
   assert.deepStrictEqual(kbb.endCounts(rr), { drop: null, stop: 1, nobid: 0, rows: 1 });
 });
 
-test('합계 규칙: 5칸 + 끝난 건 + 어느 칸에도 못 넣은 줄 = 표 줄 수, 제출·협약 칸은 0이 아니라 —', function () {
+test('합계 규칙: 5칸 + 끝난 건 + 어느 칸에도 못 넣은 줄 = 표 줄 수', function () {
   const ctx = mkCtx({ entries: { IA: { id: 'IA', stage: 1, rank: 3, cd: 'APPROVAL_PENDING' } } });
   const rows = kbb.goalRows([tgt('IA', 'RETAIN'), tgt('IB', 'NEW'), tgt('IC', 'NEW', { bid_closed: NB }), tgt('IE', 'NEW', { bid_closed: NC }), tgt('ID', 'RETAIN', { bid_closed: NB })], ctx);
   const c = kbb.stageCounts(rows), e = kbb.endCounts(rows);
@@ -101,23 +101,21 @@ test('합계 규칙: 5칸 + 끝난 건 + 어느 칸에도 못 넣은 줄 = 표 �
   assert.strictEqual(kbb.stageName(5), '끝난 건'); assert.strictEqual(kbb.stageName(1), '제안 준비'); assert.strictEqual(kbb.stageName(-1), '');
 });
 
-test('stagesHtml 1차: 3~5칸 점선 — + aria-disabled + 이유 문장, 제안 준비 승인 대기 보조, 끝난 건 단추(탈락·중단 —), 못 넣은 줄 문장', function () {
+test('stagesHtml: 다섯 칸 모두 숫자(점선 — 칸 없음), 제안 준비 승인 대기 보조, 끝난 건 단추(탈락 —), 못 넣은 줄 문장', function () {
   const ctx = mkCtx({ entries: { IA: { id: 'IA', stage: 1, rank: 3, cd: 'APPROVAL_PENDING' } } });
   const rows = kbb.goalRows([tgt('IA', 'RETAIN'), tgt('IB', 'NEW'), tgt('IC', 'NEW', { bid_closed: NB }), tgt('IE', 'NEW', { bid_closed: NC }), tgt('ID', 'RETAIN', { bid_closed: NB })], ctx);
-  const o = { ok: true, active: -1, unknown: dash.STAGES_UNKNOWN, sub: kbb.subCounts(rows), end: kbb.endCounts(rows), unplaced: kbb.unkCount(rows), nOut: 0, outCounts: [] };
+  const o = { ok: true, active: -1, sub: kbb.subCounts(rows), end: kbb.endCounts(rows), unplaced: kbb.unkCount(rows), nOut: 0, outCounts: [] };
   const h = kbb.stagesHtml(kbb.stageCounts(rows), o);
-  assert.strictEqual((h.match(/class="hb-sb unk"/g) || []).length, 3);
-  assert.ok(h.indexOf('data-stage="2" aria-disabled="true" aria-label="제안 제출 및 대기, 아직 셀 수 없음" aria-describedby="hb-stgs-note"') > 0);
-  assert.strictEqual((h.match(/<span class="ct">—<\/span>/g) || []).length, 3);
-  assert.strictEqual((h.match(/ disabled[ >]/g) || []).length, 0);                           // aria-disabled만(Tab으로 닿아 이유를 읽는다)
+  assert.ok(h.indexOf('hb-sb unk') < 0 && h.indexOf('hb-stgs-note') < 0 && h.indexOf('<span class="ct">—</span>') < 0);
+  assert.strictEqual((h.match(/ disabled[ >]/g) || []).length, 3);                           // 0곳 칸은 disabled
   assert.ok(h.indexOf('<span class="nm">제안 준비</span><span class="sub">승인 대기 1</span><span class="ct">1</span>') > 0);
   assert.ok(h.indexOf('aria-label="제안 준비 1곳, 그중 사전준비 승인 대기 1곳 — 표를 이 단계로 거르기"') > 0);
-  assert.ok(h.indexOf('id="hb-stgs-note">3~5칸과 탈락은 아직 세지 않습니다') > 0 && h.indexOf('2곳은 단계를 정할 근거가 아직 없어 어느 칸에도 넣지 않았습니다.') > 0);
+  assert.ok(h.indexOf('2곳은 단계를 정할 근거가 아직 없어 어느 칸에도 넣지 않았습니다.') > 0);
   assert.ok(h.indexOf('<button type="button" class="hb-fin" data-stage="5" aria-pressed="false" aria-label="끝난 건: 탈락은 아직 셀 수 없음, 중단 0곳, 입찰 없음(타행 유지) 1곳 — 표를 끝난 건으로 거르기">') > 0);
   assert.ok(h.indexOf('<span class="nm">끝난 건</span><span class="bd">탈락 — · 중단 0 · 입찰 없음(타행 유지) 1</span>') > 0);   // 일부 항목이 —이면 합계를 보이지 않는다
   const on = kbb.stagesHtml(kbb.stageCounts(rows), Object.assign({}, o, { active: 5 }));
   assert.ok(on.indexOf('class="hb-fin" data-stage="5" aria-pressed="true"') > 0 && on.indexOf('— 거르기 끄기">') > 0);
-  const none = kbb.stagesHtml([0, 0, 0, 0, 0], { ok: true, unknown: [2, 3, 4], end: { drop: null, stop: null, nobid: 0, rows: 0 } });
+  const none = kbb.stagesHtml([0, 0, 0, 0, 0], { ok: true, end: { drop: null, stop: null, nobid: 0, rows: 0 } });
   assert.ok(none.indexOf('class="hb-fin" data-stage="5" aria-disabled="true"') > 0 && none.indexOf('class="hb-fin" data-stage="5" aria-pressed') < 0);   // 거를 줄이 없으면 누를 수 없다
 });
 
@@ -130,7 +128,7 @@ test('stagesHtml 2차 모양(근거 연결 뒤): unknown 없음·끝난 건 합�
 
 test('표 칸: 두 줄(이름 전체+막대 n/5), 공고 전은 지연이 없을 때만 보임, 끝난 건 칩, 미분류 —(이유는 title·sr-only)', function () {
   const a = rowHtml(row('IB', 'NEW', {}, mkCtx({ actOf: function () { return 'later'; } })));
-  assert.ok(a.indexOf('<span class="hb-stg two"><span class="lb">제안 준비 전</span><span class="ln2"><span class="hb-pg" aria-hidden="true"><i style="width:20%"></i></span><span class="n">1/5</span><span class="mut">공고 전</span></span></span>') > 0);
+  assert.ok(a.indexOf('<span class="hb-stg two"><span class="lb">공고 전</span><span class="ln2"><span class="hb-pg" aria-hidden="true"><i style="width:20%"></i></span><span class="n">1/5</span></span></span>') > 0);   // 칸 이름과 같은 '공고 전'은 두 번 쓰지 않는다
   const lt = rowHtml(row('IA', 'RETAIN', {}, mkCtx({ actOf: function () { return 'later'; } })));   // 마감 D-12 → 지연 칩이 있으면 '공고 전'은 눈에 안 보인다(2줄째 폭)
   assert.ok(lt.indexOf('<span class="hb-late">지연</span><span class="sr-only">공고 전에도 제안 사전준비를 시작할 수 있습니다. 시작 버튼이 보이지 않으면 기능 설정을 확인해 주세요.</span></span></span>') > 0 && lt.indexOf('<span class="mut">공고 전</span>') < 0 && lt.indexOf('class="hb-stg two" title="') > 0);
   const b = rowHtml(row('IB', 'NEW', {}, mkCtx({ actOf: function () { return 'past'; } })));   // 5자 이상 글자는 sr-only+title
@@ -138,13 +136,20 @@ test('표 칸: 두 줄(이름 전체+막대 n/5), 공고 전은 지연이 없을
   const e = rowHtml(row('IB', 'NEW', { bid_closed: NB }));
   assert.ok(e.indexOf('<span class="hb-stg"><span class="wf-badge pp-cancel">입찰 없음</span><span class="sr-only">끝난 건: 입찰 없음, 현 금고 타행 유지</span></span>') > 0 && e.indexOf('hb-late') < 0 && e.indexOf('class="hb-pg"') < 0);
   const k = rowHtml(row('IA', 'RETAIN', { bid_closed: NB }));
-  assert.ok(k.indexOf('<span class="hb-stg" title="입찰 없이 국민은행이 금고를 이어 갑니다 — 협약 예정 칸은 결과 기록이 생기면 함께 셉니다.') > 0 && k.indexOf('<span class="mut" aria-hidden="true">—</span>') > 0);
+  assert.ok(k.indexOf('<span class="hb-stg" title="입찰 없이 국민은행이 금고를 이어 갑니다 — 제안 기록이 없어 단계를 정하지 않았습니다.') > 0 && k.indexOf('<span class="mut" aria-hidden="true">—</span>') > 0);
   const c = rowHtml(row('IB', 'NEW', { bid_closed: NC }));
   assert.ok(c.indexOf('입찰이 끝났지만 제안 기록이 없어 단계를 정할 수 없습니다.') > 0 && c.indexOf('class="hb-pg"') < 0);
   const sp = rowHtml(row('IB', 'NEW', {}, mkCtx({ stopped: { IB: true } })));
   assert.ok(sp.indexOf('<span class="wf-badge pp-cancel">중단</span><span class="sr-only">끝난 건: 중단</span>') > 0);
   const w = rowHtml(row('IB', 'NEW', {}, mkCtx({ actOf: function () { return 'wait'; } })));   // '확인 중…'은 읽는 글이 아니라 무엇을 확인하는지 문장(qa/design W3)
-  assert.ok(w.indexOf('<span class="lb">제안 준비 전</span>') > 0 && w.indexOf('<span class="sr-only">입찰 공고 현황을 확인하는 중입니다.</span>') > 0 && w.indexOf('확인 중…') < 0);
+  assert.ok(w.indexOf('<span class="lb">공고 전</span>') > 0 && w.indexOf('<span class="sr-only">입찰 공고 현황을 확인하는 중입니다.</span>') > 0 && w.indexOf('확인 중…') < 0);
+});
+
+test('phase_cd·phase_sub_cd: 서버 칸을 따르고 덧말은 칸 둘째 줄, 같은 기관은 더 나간 칸', function () {
+  const e = kbb.prepEntries([{ institution_id: 'IB', state_cd: 'IN_PROGRESS', phase_cd: 'PREPARING' }, { institution_id: 'IB', state_cd: 'IN_PROGRESS', phase_cd: 'AFTER_SUBMIT', phase_sub_cd: 'PT_DONE' }], null);
+  assert.deepStrictEqual([e.length, e[0].stage, e[0].sub], [1, 3, 'PT 완료']);
+  const h = rowHtml(row('IB', 'NEW', {}, mkCtx({ entries: { IB: e[0] } })));
+  assert.ok(h.indexOf('<span class="lb">제출 이후</span>') > 0 && h.indexOf('<span class="n">4/5</span><span class="mut">PT 완료</span>') > 0);
 });
 
 test('열 폭 148·두 줄 칸 가운데·.hb-end(협약 종료 표시)와 겹치지 않는 .hb-fin', function () {

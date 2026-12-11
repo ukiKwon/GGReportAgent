@@ -59,11 +59,11 @@
     step('', '제안발표(PT)', 'manual', 'prep', { id: 'PT', cells: [cell('PT', 'PT')] }),
     step('RESULT', '결과발표', 'manual', 'agree'),
     step('PRIORITY_NEGO', '우선협상', 'manual', 'agree'),
-    step('AGREE_LEGAL', '협약서', 'manual', 'agree'),
-    step('CONTRACT_APPR', '협약체결품의', 'group', 'agree', { subs: [
+    // 협약체결품의(7-a, 12-11): 단계 목록에는 없고 협약서 단계 안 '1 협약 체결 품의'로 그린다. 서버 칸 코드·순서는 그대로.
+    step('AGREE_LEGAL', '협약서', 'manual', 'agree', { contract: step('CONTRACT_APPR', '협약체결품의', 'group', 'agree', { subs: [
       sub('CONTRACT_AUDIT', '일상감사'), sub('CONTRACT_MONITOR', '일상감시'), sub('CONTRACT_STRATEGY', '전략기획부'),
       sub('CONTRACT_PROPERTY', '준법추진부'), sub('CONTRACT_LEGAL', '법률지원부'), sub('CONTRACT_BRANCH', '영업점 안내'),
-    ] }),
+    ] }) }),
     step('AFTER_CARE', '사후 관리', 'group', 'agree', { subs: [sub('ATM', 'ATM'), sub('KB_CARD', 'KB카드'), sub('IT_BUILD', '전산구축'), sub('VIP', 'VIP 지정'), sub('RATE_APPROVAL', '적용 금리 확인')] }),
     step('CEREMONY', '협약식', 'manual', 'agree'),
   ];
@@ -104,6 +104,8 @@
       if (s.cd && s.cd === cd && !s.subs) return s.label;
       const x = (s.subs || []).filter(function (y) { return y.cd === cd; })[0];
       if (x) return (s.markLabel || s.label) + ' › ' + x.label;
+      const k = ((s.contract || {}).subs || []).filter(function (y) { return y.cd === cd; })[0];
+      if (k) return s.contract.label + ' › ' + k.label;
       const y = (s.cells || []).filter(function (z) { return z.cd === cd; })[0];   // 제안서 작성 구간의 옛 서버 칸(12-07)
       if (y) return y.grp ? (CELL_GRP_LABEL[y.grp] || y.grp) + ' › ' + y.label : y.label;
     }
@@ -134,6 +136,7 @@
       inst: '아래 두 준비 과제에서 모두 [완료로 표시]를 누르면 이 단계도 완료로 표시됩니다.',
       profit: '수익성 분석표를 올린 뒤 [확정본으로 지정]을 누르면 완료로 표시됩니다. 올리기만 해서는 완료되지 않습니다.',
       manual: '담당 영업이 아래에서 \'완료\'를 고르면 완료로 표시됩니다(해당 없으면 \'비대상\'). 고르는 즉시 저장되고 제안 준비 현황 표에도 보입니다.',
+      agree: '담당 영업이 협약서 상태와 \'협약 체결 품의\' 6칸을 모두 \'완료\'나 \'비대상\'으로 고르면 완료로 표시됩니다.',
       result: '담당 영업이 아래에서 \'선정\'이나 \'탈락\'을 고르면 완료로 표시됩니다(해당 없으면 \'비대상\'). 고르는 즉시 저장되고 제안 준비 현황 표에도 보입니다.',
       submitDocs: '담당 영업이 아래 \'완료 체크\'에서 \'완료\'를 고르면 완료로 표시됩니다(해당 없으면 \'비대상\'). 서류 목록의 체크는 \'필수 n/m\' 숫자만 바꾸고 완료 표시는 바꾸지 않습니다.',
       proposal: '디자이너가 제안서 최종본을 완료하면 자동으로 완료로 표시됩니다. 이 화면에서는 체크하지 않습니다.',
@@ -940,7 +943,7 @@
     const k = esc(d.key), open = d.open === true;
     const dirty = d.dirty === true && !open ? '<span class="ts-acc-dirty"><span class="sr-only">, </span>' + esc(G.secDirty) + '</span>' : '';
     return '<section class="ts-acc' + (open ? ' is-open' : '') + '" aria-labelledby="ts-acc-h-' + k + '"><h4 class="ts-acc-h">' +
-      '<button type="button" id="ts-acc-h-' + k + '" data-act="st-sec" data-sec="' + k + '" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="ts-acc-b-' + k + '">' +
+      '<button type="button" id="ts-acc-h-' + k + '" data-act="' + esc(d.act || 'st-sec') + '" data-sec="' + k + '" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="ts-acc-b-' + k + '">' +
       '<svg class="ts-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 7.5 6 4 9.5"/></svg>' +
       '<span class="ts-acc-n">' + esc(d.n) + '</span><span>' + esc(d.title) + (d.opt ? '<span class="ts-opt">' + esc(G.opt) + '</span>' : '') + '</span>' +
       '<span class="ts-acc-sum">' + (d.glyph ? pb.glyphSvg(d.glyph) : '') + '<span>' + esc(d.sum) + '</span>' + (d.done ? '<span class="sr-only">, 끝남</span>' : '') + dirty + '</span></button></h4>' +
@@ -1684,6 +1687,13 @@
       out.closed = docClosed && g.done + g.na === g.total;
       out.glyph = out.closed ? (done > 0 ? 'done' : 'na') : docDone || g.touched > 0 ? 'prog' : '';
       out.text = out.cnt;
+    } else if (s.kind === 'manual' && s.contract) {   // 협약서: 협약서 칸 + 협약 체결 품의 6칸이 모두 닫혀야 끝(협약 자료는 선택이라 세지 않는다)
+      const c = pt.cellState(row, s.cd, marks), g = pt.groupCount(row, s.contract);
+      const done = g.done + (c.mark === 'DONE' ? 1 : 0);
+      out.cnt = '완료 ' + done + '/' + (g.total + 1);
+      out.closed = (c.mark === 'DONE' || c.mark === 'NA') && g.done + g.na === g.total;
+      out.glyph = out.closed ? (done > 0 ? 'done' : 'na') : c.mark !== 'NONE' || g.touched > 0 ? 'prog' : '';
+      out.text = out.cnt;
     } else if (s.kind === 'manual') {
       fromCell(s.cd);
     } else if (s.kind === 'proposal') {
@@ -1823,6 +1833,59 @@
     return '<div class="ts-markrow" data-col="' + esc(s.cd) + '">' + pt.marksHtml(s.cd, s.label, c, m.marks, { can: gate.can, busy: !!busy[s.cd] }) +
       '<span class="ts-last">' + esc(lastLine(c)) + '</span></div>';
   }
+  // 협약서 단계 안(7-a, 시안 ⑤): '1 협약 체결 품의'(옛 협약체결품의 단계 화면 그대로) + '2 협약 자료(선택)'. m.agreeFiles = prep.js가 만든 AGREE_DOC 목록 표.
+  function agreeHtml(m, s, gate) {
+    const v = m.view || {}, shut = m.wrShut || {}, g = pt.groupCount(m.row, s.contract);
+    const part = function (key, n, title, opt, sum, body) { return pt.accHtml({ act: 'wr-sec', key: key, n: n, title: title, opt: opt, open: shut[key] !== true, sum: sum, body: body }); };
+    const files = m.agreeFiles ? str(m.agreeFiles) : note(pb.PRE_OPEN_STATES.indexOf(str(v.state_cd)) >= 0 ? prep.T.tasksLater : T.p4.filesHidden);
+    const cnt = typeof v.agree_doc_count === 'number' ? v.agree_doc_count + '건' : '';
+    return '<div class="ts-wr">' + part('agrappr', '1', '협약 체결 품의', false, '완료 ' + g.done + '/' + g.total, markBlock(m, s.contract, gate)) +
+      part('agrdoc', '2', '협약 자료', true, cnt, files) + '</div>';
+  }
+  // 협약식 일시·장소(7-b): 세 칸 한 행. 서버 view.ceremony·ceremony_state·can_edit_ceremony, 저장 PUT …/prep/ceremony.
+  // ceremony_state 가 없으면(옛 서버·열람 허가 경로) 아무것도 그리지 않는다. 협약식을 완료로 표시한 뒤에는 서버가 409라 읽기용 줄로 둔다.
+  pt.cerInfoOf = function (view) {
+    const v = view || {};
+    return pt.ptInfoOf({ presentation: v.ceremony, presentation_state: v.ceremony_state, can_edit_presentation: v.can_edit_ceremony });
+  };
+  pt.cerSaveBody = function (info, vals) {
+    const r = pt.ptSaveBody(info, vals);
+    if (!r.err) return r;
+    return { err: r.focus === '#pt-date' ? CER.dateNeed : r.err, focus: r.focus.replace('#pt-', '#cer-') };
+  };
+  const CER = {
+    date: '협약 일자', time: '시작 시각', place: '장소', ph: '예: 기관 본관 3층 대회의실', saved: '협약식 일시·장소를 저장했습니다.', dateNeed: '협약 일자를 고르세요.',
+    perm: '협약식 일시·장소는 이 건의 담당 영업·영업팀장·영업부장만 고칠 수 있습니다.', tbd: '협약 일자는 미정으로 둘 수 없습니다.',
+    closed: '협약식이 완료되었거나 끝난 건이라 고칠 수 없습니다.', nonTarget: '협약식이 비대상이라 고칠 수 없습니다.',
+  };
+  pt.CER = CER;
+  pt.cerErrText = function (status, code) {
+    const st = Number(status) || 0, c = str(code);
+    if (st === 403) return CER.perm;
+    if (st === 400 && c === 'DATE_REQUIRED') return CER.dateNeed;
+    if (st === 400 && c === 'TBD_NOT_ALLOWED') return CER.tbd;
+    if (st === 409 && c === 'CASE_CLOSED') return CER.closed;
+    if (st === 409 && c === 'STAGE_NON_TARGET') return CER.nonTarget;
+    return pt.ptErrText(status, code);
+  };
+  pt.ceremonyHtml = function (view, m, done) {
+    const v = view || {};
+    if (v.ceremony_state !== 'ok' && v.ceremony_state !== 'unknown') return '';
+    const K = T.p4, p = pt.cerInfoOf(v), st = (m && m.cerSave) || {};
+    if (p.state !== 'ok' || !p.canEdit || done) {
+      const val = function (y) { return y ? esc(y) : esc(K.ptEmpty); };
+      return (p.state !== 'ok' ? note(K.unknown) : '') + '<dl class="ts-facts"><div><dt>' + CER.date + '</dt><dd>' + val(p.date) + '</dd></div><div><dt>' + CER.time + '</dt><dd>' + val(p.hm) +
+        '</dd></div><div><dt>' + CER.place + '</dt><dd>' + val(p.place) + '</dd></div></dl>';
+    }
+    const busy = st.busy === true, ro = busy ? ' readonly' : '';
+    const cell = function (id, label, input, cls) { return '<div class="cer-f' + (cls || '') + '"><label class="pt-lbl" for="' + id + '">' + label + '</label>' + input + '</div>'; };
+    return '<div class="ts-sec ts-pt ts-cer"><div class="cer-row">' +
+      cell('cer-date', CER.date, '<input id="cer-date" type="date" value="' + esc(p.date) + '"' + ro + '>') +
+      cell('cer-time', CER.time, '<input id="cer-time" type="time" step="600" value="' + esc(p.hm) + '"' + ro + '>') +
+      cell('cer-place', CER.place, '<input id="cer-place" type="text" maxlength="' + K.ptPlaceMax + '" value="' + esc(p.place) + '" placeholder="' + esc(CER.ph) + '" autocomplete="off" aria-describedby="cer-err"' + ro + '>', ' grow') +
+      '<button type="button" id="cer-save" data-act="cer-save"' + (busy ? ' aria-disabled="true" aria-busy="true"' : '') + '>' + esc(busy ? K.ptSaving : K.ptSave) + '</button></div>' +
+      '<span class="st" id="cer-st" aria-live="polite"></span><p class="pa-err" id="cer-err" role="alert">' + esc(str(st.err)) + '</p></div>';
+  };
   function tasksBlock(m, s) {
     const v = m.view || {};
     const all = Array.isArray(v.tasks) ? v.tasks : [];
@@ -2407,6 +2470,7 @@
       case 'PROPOSAL': return C.proposal;
       case 'SUBMIT_DOCS': return C.submitDocs;
       case 'RESULT': return C.result;
+      case 'AGREE_LEGAL': return C.agree;
       default: break;
     }
     if (s.kind === 'group') return C.group((s.subs || []).length);
@@ -3042,7 +3106,14 @@
   // 2단계: 제안서 확정본(자동 연계, 읽기 전용) → 제출서류 목록
   pt.p4WriteHtml = function (m, v) {
     const sdm = pt.sdLater(v) ? { state: 'later' } : m.submitDocs;
-    return pt.finalDocsHtml(pt.proposalFinalOf(v)) + pt.submitDocsHtml(sdm, { marked: '', noMark: true, locked: m.leadLocked === true, ended: str(v.state_cd) === 'CANCELLED' || !!(m.row && m.row.ended) });
+    // 항목별 접기/펼치기(8-a, 시안 ⑥): 접어도 본문은 hidden으로 남아 입력이 지워지지 않는다. m.wrShut[key] = true 면 접힘.
+    const shut = m.wrShut || {}, fin = pt.proposalFinalOf(v);
+    const part = function (key, n, title, sum, body) { return pt.accHtml({ act: 'wr-sec', key: key, n: n, title: title, open: shut[key] !== true, sum: sum, body: body }); };
+    return '<div class="ts-wr">' +
+      part('wrfinal', '1', T.p4.finalHead, fin.state === 'ok' ? fin.list.length + '건' : T.p4.unknown, pt.finalDocsHtml(fin)) +
+      part('wrdocs', '2', T.sd.secList, sdm && sdm.state === 'ok' ? pt.sdModel(sdm.d).items.length + '건' : '',
+        pt.submitDocsHtml(sdm, { marked: '', noMark: true, locked: m.leadLocked === true, ended: str(v.state_cd) === 'CANCELLED' || !!(m.row && m.row.ended) })) +
+      '</div>';
   };
   // 3단계 아래 [제출] 상자(12-07). 서버 view.proposal_submit = { status NONE|PENDING|SUBMITTED, submitted_on, pending_req_id, can_submit, can_cancel }.
   // 키가 없거나(옛 서버) null(열람 허가 경로)이면 상자를 아예 그리지 않는다.
@@ -3223,6 +3294,11 @@
         sec(T.sd.secMark, markBlock(m, s, gate) + note(gate.why));
     } else if (sk) {
       h += pt.stageBodyHtml(m, s, sk, gate);
+    } else if (s.id === 'AGREE_LEGAL') {
+      h += markBlock(m, s, gate) + note(gate.why) + agreeHtml(m, s, gate);
+    } else if (s.id === 'CEREMONY') {
+      const cc = pt.cellState(m.row, s.cd, m.marks).mark;
+      h += pt.ceremonyHtml(v, m, cc === 'DONE') + markBlock(m, s, gate) + note(gate.why);
     } else if (s.kind === 'manual' || s.kind === 'group') {
       h += markBlock(m, s, gate) + note(gate.why) + tasksBlock(m, s);
     } else if (s.kind === 'proposal') {

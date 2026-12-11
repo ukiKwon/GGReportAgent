@@ -73,9 +73,8 @@ test('저장 전 금고 방식 대기가 있어도 정렬 순서는 그대로(�
   assert.deepStrictEqual(before, ['IB', 'IA', 'IC']);
 });
 
-test('눌러도 거르지 않는 칸: 못 세는 칸은 aria-disabled(눌림 속성 없음), 거를 줄 없는 끝난 건도 같다', function () {
-  const h = kbb.stagesHtml([1, 0, 0, 0, 0], { ok: true, active: -1, unknown: [2, 3, 4], end: { drop: null, stop: 0, nobid: 0, rows: 0 } });
-  (h.match(/<button[^>]*class="hb-sb unk"[^>]*>/g) || []).forEach(function (b) { assert.ok(b.indexOf('aria-disabled="true"') > 0 && b.indexOf('aria-pressed') < 0 && b.indexOf(' disabled') < 0, b); });
+test('눌러도 거르지 않는 칸: 거를 줄 없는 끝난 건은 aria-disabled(눌림 속성 없음)', function () {
+  const h = kbb.stagesHtml([1, 0, 0, 0, 0], { ok: true, active: -1, end: { drop: null, stop: 0, nobid: 0, rows: 0 } });
   assert.ok(/<button[^>]*class="hb-fin"[^>]*aria-disabled="true"/.test(h) && !/<button[^>]*class="hb-fin"[^>]*aria-pressed/.test(h));
 });
 

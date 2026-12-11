@@ -671,6 +671,7 @@
     PROP_APPR: { title: '', empty: '', hint: T.fileHint, pick: false },   // 제안서 품의 자료(제안서 작성 3단계, 12-07). 제안서 확정본(PROP_FINAL)은 올리지 않고 작업함 결재에서 자동 연계된다.
     PT_DOC: { title: '', empty: '', hint: T.ptFileHint, pick: false, accept: '.pptx,.pdf,.docx' },      // 제안발표(PT) 발표용 제안서(12-11) — 올리기·삭제만, 교체 없음
     PT_SCRIPT: { title: '', empty: '', hint: T.ptFileHint, pick: false, accept: '.pptx,.pdf,.docx' },   // 제안발표(PT) 발표 스크립트(12-11)
+    AGREE_DOC: { title: '', empty: '', hint: T.fileHint, pick: false },   // 협약서 단계의 협약 자료(선택, 12-11)
   };
 
   function fileActions(r, a) {
@@ -825,14 +826,20 @@
   };
 
   // m: { view, history, attach, role, meEmp, confirm, uploading, showVoid }
+  prep.bandHtml = function (view) {
+    const watch = !!view && view.origin_cd === 'WATCH';
+    const ico = watch ? '<path d="M7 11.8C3.6 9.4 2 7.6 2 5.6a2.6 2.6 0 0 1 5-1 2.6 2.6 0 0 1 5 1c0 2-1.6 3.8-5 6.2z"/>' : '<circle cx="7" cy="7" r="5.2"/><circle class="dot" cx="7" cy="7" r="1.6"/>';
+    return '<div class="gw-band ' + (watch ? 'watch' : 'goal') + '"><svg viewBox="0 0 14 14" aria-hidden="true">' + ico + '</svg>' + (watch ? '관심 기관' : '목표 기관') + '</div>';
+  };
   // 머리: 기관 이름·상태 배지·확정 줄·[확정 취소]/[중단] (담당자 줄은 적지 않는다 — 사용자 12-11, 담당자는 1단계 본문에서 본다)
   prep.caseHeadHtml = function (m) {
+    // 머리 맨 위 띠(12-11 시안 B안): origin_cd 'WATCH' = 관심 기관, 그 밖 = 목표 기관
     const v = m.view || {};
     const done = prep.contractDone(m);
     const badge = done ? { cls: 'ok', text: '협약 완료' } : prep.stateBadge(v.state_cd, v.state_name);
     const bt = done ? null : prep.boardTag(v.board_result);
     const meta = v.confirmed_by && v.confirmed_by.name ? '확정 ' + esc(v.confirmed_by.name) + ' ' + esc(prep.stamp(v.confirmed_at)) : '';
-    return '<div class="tm-case-head"><div><div class="pp-titlerow"><h2 id="pp-case-title" class="tm-title" tabindex="-1">' + esc(str(v.institution_name)) + '</h2>' +
+    return prep.bandHtml(v) + '<div class="tm-case-head"><div><div class="pp-titlerow"><h2 id="pp-case-title" class="tm-title" tabindex="-1">' + esc(str(v.institution_name)) + '</h2>' +
       '<span class="pp-badges">' + badgeHtml(badge) + (bt ? badgeHtml(bt) : '') + '</span></div>' +
       (meta ? '<div class="tm-meta">' + meta + '</div>' : '') + '</div>' + prep.headActionHtml(v, m.role) + '</div>';
   };
@@ -1134,7 +1141,7 @@
   // ── 이사회 일정·결과 칸의 저장 전 입력값 ──
   // 상세는 통째로 다시 그려지므로(부서별 확인 체크·업로드·저장 실패 등) 고친 값을 담았다가 되살린다.
   // draft = { key: '건|단계', vals: { 칸 id: 값 } } — find(id)는 요소 또는 null.
-  prep.BOARD_DRAFT_IDS = ['ts-st-date', 'ts-st-tbd', 'ts-res-date', 'ts-res-cd', 'ts-res-agenda', 'ts-cm-date', 'ts-cm-agenda', 'pd-date', 'pd-final-date', 'pt-date', 'pt-time', 'pt-place'];
+  prep.BOARD_DRAFT_IDS = ['ts-st-date', 'ts-st-tbd', 'ts-res-date', 'ts-res-cd', 'ts-res-agenda', 'ts-cm-date', 'ts-cm-agenda', 'pd-date', 'pd-final-date', 'pt-date', 'pt-time', 'pt-place', 'cer-date', 'cer-time', 'cer-place'];
   function draftNow(node) { return node.type === 'checkbox' ? (node.checked ? '1' : '') : str(node.value); }
   function draftBase(node) {   // 화면을 그릴 때의 값
     if (node.type === 'checkbox') return node.defaultChecked ? '1' : '';
@@ -1179,7 +1186,7 @@
              seq: 0, listSeq: 0, flash: '', refocus: '', focusTitle: false, withdrawing: false,
              nb: null, nbSeen: '',   // nb: 열린 입찰 없음 팝업 { id, round, rev, sending } · nbSeen: 이미 띄운 건|회차|판정 번호
              view: 'board', fromBoard: false, pendingCase: false, boardName: '',
-             board: null, boardLoading: false, boardSeq: 0, stepIdx: -1, stepAuto: true, markBusy: {}, live: '', sum: null, foldOpen: {}, nextAsk: false, nextBusy: false,
+             board: null, boardLoading: false, boardSeq: 0, stepIdx: -1, stepAuto: true, markBusy: {}, live: '', sum: null, foldOpen: {}, wrShut: {}, nextAsk: false, nextBusy: false,
              boardDraft: null, draftDomKey: '', st: freshSt(), askKind: '', askKey: '', askVal: '' };   // 구간·단계 화면(preptask.js): board = { row, marks, scope }(제안 준비 현황 표의 그 줄), stepIdx -1 = '지금 할 단계'로 자동   // 제안 준비 현황 표(prepboard.js)가 있을 때: view 'board'(표) | 'case'(같은 자리 상세). fromBoard: 표에서 연 상세
   }
   let S = freshState();
@@ -1283,7 +1290,7 @@
   function resetSteps(bd) {
     S.board = bd && bd.row ? { row: bd.row, marks: Array.isArray(bd.marks) ? bd.marks : [], scope: str(bd.scope) } : null;
     S.boardLoading = false; S.boardSeq = ++reqSeq; S.stepIdx = -1; S.stepAuto = true; S.markBusy = {}; S.live = '';
-    S.sum = null; S.foldOpen = {}; S.res = null; S.sc = null; S.pd = null; S.sub = null; S.pt = null;   // 3단계 펼침 내용(기관 정보 요약 응답)·다시 편 과제 / 제안서 작성 1단계 제출 마감일(12-07)
+    S.sum = null; S.foldOpen = {}; S.wrShut = {}; S.res = null; S.sc = null; S.pd = null; S.sub = null; S.pt = null; S.cer = null;   // 3단계 펼침 내용(기관 정보 요약 응답)·다시 편 과제 / 제안서 작성 1단계 제출 마감일(12-07)
     S.mat = null;                    // 7단계 이사회 자료
     dropScript();                   // 7단계 발표 대본 입력값 — 이 건의 상세를 떠나면 비운다(화면 메모리에만 있다)
     dropSd();                       // 제출서류 단계의 목록·열린 창(단계 id SUBMIT_DOCS) — 이 건을 떠나면 비운다
@@ -1479,6 +1486,9 @@
         }
       }
       if (curStep.id === 'PREP_WRITE' && !paVeil) model.submitDocs = stepSubmitDocs();   // 제출서류 목록(GET …/prep/submit-docs) — 제안서 및 서류 단계(옛 SUBMIT_DOCS)를 처음 열 때 한 번 받는다
+      if (curStep.id === 'PREP_WRITE' || curStep.id === 'AGREE_LEGAL') model.wrShut = S.wrShut;   // 8-a·7-a 항목별 접힘
+      if (curStep.id === 'AGREE_LEGAL') model.agreeFiles = filesOf('AGREE_DOC', { title: '', hint: prep.T.fileHint });   // 협약 자료(선택)
+      if (curStep.id === 'CEREMONY') model.cerSave = cerNow();   // 7-b 협약식 일시·장소 저장 중·오류
       if (curStep.id === 'PREP_APPR') model.apprFiles = filesOf(pt.PREP4.apprKind, { title: '', hint: prep.T.fileHint });   // 제안서 품의 자료(PROP_APPR) 목록·올리기
       if (curStep.id === 'PT') {   // 제안발표(PT) 발표 자료 두 칸(12-11 A안): 발표용 제안서 PT_DOC · 발표 스크립트 PT_SCRIPT
         model.ptDocFiles = filesOf('PT_DOC', { title: '', hint: prep.T.ptFileHint });
@@ -1490,6 +1500,7 @@
       syncTbd();
       syncDateDirty();   // 되살린 날짜 초안이 저장값과 다르면 [저장] 강조를 다시 건다(사용자 12-06)
       syncPtDirty();     // 4단계 발표 일시·장소 초안도 같게(12-11)
+      syncCerDirty();    // 협약식 일시·장소 초안(12-11)
       if (model.access && root.proposalaccess) root.proposalaccess.afterPaint(box, model.access, pt.phaseOf(S.stepIdx), d.view);   // 열람 허가(READ) 구간은 입력·저장 단추를 없앤다(서버가 허용한 담당 배정 단추는 남긴다)
       if (root.proposalaccess && root.proposalaccess.afterPaintGrant) root.proposalaccess.afterPaintGrant(box, d.view);   // 허가로 연 상세는 전 구간 읽기 전용
       if (S.live) { const lv = el('ts-live'); if (lv) lv.textContent = paVeil ? '' : S.live; S.live = ''; }   // 가려진 구간은 단계 이름·상태를 읽어 주지 않는다
@@ -2640,6 +2651,42 @@
     const on = pt.ptDirty(pt.ptInfoOf(v), { date: d.value, time: tm.value, place: pl.value }), txt = on ? pt.T.p4.ptDirty : '';
     b.classList.toggle('is-unsaved', on);
     if (s) { s.classList.toggle('is-dirty', on); if (s.textContent !== txt) s.textContent = txt; }   // 같은 글을 다시 넣지 않는다(aria-live 되풀이 방지)
+  }
+  // 협약식 일시·장소(7-b, 12-11): 발표 일시·장소와 같은 방식. S.cer = { bid, busy, err }, 적던 값은 BOARD_DRAFT_IDS(cer-*)로 남는다.
+  function cerNow() { return S.cer && S.cer.bid === S.selected ? S.cer : null; }
+  function onCerSave() {
+    const pt = root.preptask, s0 = S, id = S.selected, v = S.detail && S.detail.view;
+    if (!pt || !v || !id || (cerNow() && cerNow().busy)) return;
+    const info = pt.cerInfoOf(v), d = el('cer-date'), tm = el('cer-time'), pl = el('cer-place');
+    if (info.state !== 'ok' || !info.canEdit || !d || !tm || !pl) return;
+    const r = pt.cerSaveBody(info, { date: d.value, time: tm.value, place: pl.value });
+    if (r.err) { S.cer = { bid: id, busy: false, err: r.err }; S.refocus = r.focus; paintCase(); return; }
+    const st = S.cer = { bid: id, busy: true, err: '' };
+    S.refocus = '#cer-save';
+    paintCase();
+    req('PUT', base(id) + '/ceremony', r.body, ui('prep_detail', 'ceremony_save')).then(function () {
+      if (s0 !== S || S.selected !== id || S.cer !== st) return;
+      S.cer = null; invalidateCache(); dropBoardDraft();
+      setFlash(pt.CER.saved);
+      S.refocus = '#cer-save';
+      loadDetail(id);
+    }).catch(function (e) {
+      if (s0 !== S || S.selected !== id || S.cer !== st) return;
+      if (e && e.status === 401) { paintGate({ text: T.login }); return; }
+      const det = e && e.detail && typeof e.detail === 'object' ? e.detail : {};
+      st.busy = false; st.err = pt.cerErrText(e && e.status, str(det.code));
+      S.refocus = '#cer-save';
+      if (pt.ptErrReload(e && e.status)) { invalidateCache(); loadDetail(id); return; }
+      paintCase();
+    });
+  }
+  function syncCerDirty() {
+    const d = el('cer-date'), tm = el('cer-time'), pl = el('cer-place');
+    const b = el('cer-save'), s = el('cer-st'), pt = root.preptask, v = S.detail && S.detail.view;
+    if (!d || !tm || !pl || !b || !pt || !v) return;
+    const on = pt.ptDirty(pt.cerInfoOf(v), { date: d.value, time: tm.value, place: pl.value }), txt = on ? pt.T.p4.ptDirty : '';
+    b.classList.toggle('is-unsaved', on);
+    if (s) { s.classList.toggle('is-dirty', on); if (s.textContent !== txt) s.textContent = txt; }
   }
   // 3단계 아래 [제출](12-07): 영업팀장 확인을 올린다(POST …/proposal-submit, 본문 {}). 성공하면 상세를 다시 읽고 대기 줄(#ts-sub-state)로 포커스.
   // 다시 읽는 동안(loading 그리기)은 afterPaint 를 부르지 않으므로 S.refocus 가 끝난 그리기까지 남는다(doAct 와 같은 방식).
@@ -4076,6 +4123,7 @@
       case 'pd-final-save': if (t.getAttribute('aria-disabled') !== 'true') onPlanDue(true); return;
       case 'pd-retry': if (S.selected) loadPlanDue(S.selected, { force: true }); return;
       case 'pt-save': if (t.getAttribute('aria-disabled') !== 'true') onPtSave(); return;   // 4단계 발표 일시·장소(12-11)
+      case 'cer-save': if (t.getAttribute('aria-disabled') !== 'true') onCerSave(); return;   // 협약식 일시·장소(12-11)
       case 'doc-edit': onDocEdit(cd, t); return;
       case 'doc-toggle': S.foldOpen[cd] = !S.foldOpen[cd]; S.refocus = '[data-act="doc-toggle"][data-task="' + cd + '"]'; paintCase(); return;
       case 'mark': if (t.getAttribute('aria-disabled') !== 'true') onMark(t.getAttribute('data-col'), t.getAttribute('data-mk')); return;
@@ -4122,6 +4170,7 @@
       }
       case 'script-open': onScriptOpen(); return;
       case 'st-sec': stageSecToggle(t); return;
+      case 'wr-sec': { const k = str(t.getAttribute('data-sec')); S.wrShut[k] = !S.wrShut[k]; S.refocus = '#ts-acc-h-' + k; paintCase(); return; }
       case 'stage-date': if (t.getAttribute('aria-disabled') !== 'true') onStageDate(); return;
       case 'stage-mat': if (t.getAttribute('aria-disabled') !== 'true') onStageMat(); return;
       case 'stage-result': if (t.getAttribute('aria-disabled') !== 'true') onStageResult(false); return;
@@ -4179,6 +4228,7 @@
     if (t && t.id === 'ts-reopen-reason' && S.reopen) { S.reopen.reason = t.value; S.reopen.err = ''; t.removeAttribute('aria-invalid'); return; }
     if (t && t.getAttribute && t.getAttribute('data-sd-draft')) { onSdDraftInput(t); return; }   // 제출서류 [행 추가] 초안 칸(초안만 고친다)
     if (t && t.getAttribute && t.getAttribute('data-sh')) { onSheetInput(t); return; }   // 위원회 승인안 칸·메모(초안만 고친다)
+    if (t && (t.id === 'cer-date' || t.id === 'cer-time' || t.id === 'cer-place')) { if (cerNow() && cerNow().err) { cerNow().err = ''; const ce = el('cer-err'); if (ce) ce.textContent = ''; } syncCerDirty(); return; }
     if (t && (t.id === 'pt-date' || t.id === 'pt-time' || t.id === 'pt-place')) { if (ptNow() && ptNow().err) { ptNow().err = ''; const pe = el('pt-err'); if (pe) pe.textContent = ''; } syncPtDirty(); return; }   // 4단계 발표 일시·장소: 고치기 시작하면 이전 오류 글을 지운다
     if (!t || !t.id) return;
     if (t.id === 'ts-st-date') { syncDateDirty(); return; }   // 위원회 개최일자 [저장] 강조(사용자 12-06)
@@ -4197,6 +4247,7 @@
     const t = e.target;
     if (t && t.getAttribute && /^pa-/.test(t.getAttribute('data-act') || '')) { if (PA()) PA().onChange(t.getAttribute('data-act'), t); return; }   // 배정 상자 후보·건너뛰기 체크(12-07)
     if (t && t.id === 'pp-file') { onFileChosen(); return; }
+    if (t && (t.id === 'cer-date' || t.id === 'cer-time')) { syncCerDirty(); return; }
     if (t && (t.id === 'pt-date' || t.id === 'pt-time')) { syncPtDirty(); return; }   // 날짜·시각 고르기 창으로 고른 값(input이 안 오는 브라우저 대비)
     if (t && t.getAttribute && t.getAttribute('data-act') === 'sd-check') { onSdCheck(t); return; }   // 제출서류 '준비됨' 체크칸
     if (t && t.getAttribute) {   // 5·6·7단계 라디오·미정 체크(NEXT 143 단계 5)

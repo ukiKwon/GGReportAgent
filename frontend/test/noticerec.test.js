@@ -145,11 +145,11 @@ test('sectionHtml: 연결 상태별, 읽기 전용, 입력 칸, NO_BID·DELAYED 
   assert.ok(er.includes('aria-invalid="true"') && er.includes('의견을 적으세요.'));
   const cf = nr.sectionHtml(it, { state: 'ok', canEdit: true, today: '2026-11-16', draft: { status: 'CLOSED', next: '', opinion: 'a' }, cf: { stage: '제안 준비' } });
   assert.ok(cf.includes('id="db-rec-cf-yes"') && cf.includes('진행 중인 제안(제안 준비 단계)이 있습니다.'));
-  // 실제 dashboard 칸 이름: CONFIRMED는 '제안 준비 전' → 괄호 없음, IN_PROGRESS는 괄호 있음
+  // 실제 dashboard 칸 이름: CONFIRMED는 '공고 전' → 괄호 없음, IN_PROGRESS는 괄호 있음
   const lab = function (cd) { return dash.STAGES[dash.stageOf(cd)].label; };
   const mk = function (cd) { return nr.sectionHtml(it, { state: 'ok', canEdit: true, today: '2026-11-16', draft: { status: 'CLOSED', next: '', opinion: 'a' }, cf: { stage: lab(cd) } }); };
   const cfBefore = mk('CONFIRMED');
-  assert.strictEqual(lab('CONFIRMED'), '제안 준비 전');
+  assert.strictEqual(lab('CONFIRMED'), '공고 전');
   assert.ok(cfBefore.includes('진행 중인 제안이 있습니다.') && !cfBefore.includes('진행 중인 제안('));
   const cfIp = mk('IN_PROGRESS');
   assert.ok(cfIp.includes('진행 중인 제안(' + lab('IN_PROGRESS') + ' 단계)이 있습니다.'));

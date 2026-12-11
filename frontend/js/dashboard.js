@@ -303,17 +303,23 @@
   };
 
   // 제안 진행 띠 5칸(NEXT 120, design 11-25 a222b5f9). sub = 그 칸 안의 보조 숫자(승인 대기). 끝난 건(탈락·중단·입찰 없음)은 5칸 밖 6번째(번호 5)라 여기에 없다.
-  // state_cd → 칸: CONFIRMED·OPEN_PENDING = 제안 준비 전, IN_PROGRESS·APPROVAL_PENDING·WRITABLE·WRITING = 제안 준비. CANCELLED는 뺀다.
+  // 칸은 서버가 준 phase_cd(+phase_sub_cd)로 정한다(12-11). phase_cd가 없으면(중단 건·옛 서버) state_cd로: CONFIRMED·OPEN_PENDING = 공고 전, 그 밖 = 제안 준비. CANCELLED는 뺀다.
   // 모르는 state_cd는 제안 준비로 센다(progressCount가 취소 아닌 건을 모두 센 것과 합계를 맞춘다).
-  // 같은 기관은 한 번만 센다 — 건이 여러 개면 더 나아간 쪽(STATE_RANK). overview에만 있는 미완료·실행 중 기관은 제안 준비에 더한다.
+  // 같은 기관은 한 번만 센다 — 건이 여러 개면 더 나아간 칸, 같으면 STATE_RANK. overview에만 있는 미완료·실행 중 기관은 제안 준비에 더한다.
   dash.STAGES = [
-    { key: 'before', label: '제안 준비 전' },
+    { key: 'before', label: '공고 전' },
     { key: 'prep', label: '제안 준비', sub: 'approval' },
-    { key: 'submitted', label: '제안 제출 및 대기' },
-    { key: 'agreeing', label: '협약 예정' },
+    { key: 'submitted', label: '제출 내부 승인' },
+    { key: 'agreeing', label: '제출 이후' },
     { key: 'done', label: '협약 완료' }];
-  // 1차: 제출·협약 근거(제안 준비 현황 기록)가 응답에 없어 셀 수 없는 칸. 0으로 채우지 않고 '—'. 2차에 [] 로 바꾼다.
-  dash.STAGES_UNKNOWN = [2, 3, 4];
+  const PHASE_IDX = { BEFORE_START: 0, PREPARING: 1, INTERNAL_APPROVAL: 2, AFTER_SUBMIT: 3, CONTRACTED: 4 };
+  const PHASE_SUB = { PT_DONE: 'PT 완료', NOT_CONTRACTED: '미협약' };
+  // /preps 한 건 → { stage: 칸 번호, sub: 칸 안 덧말 }
+  dash.pushStage = function (p) {
+    const ph = p && p.phase_cd;
+    if (Object.prototype.hasOwnProperty.call(PHASE_IDX, ph)) return { stage: PHASE_IDX[ph], sub: PHASE_SUB[p.phase_sub_cd] || '' };
+    return { stage: dash.stageOf(p && (p.state_cd || p.stateCd)), sub: '' };
+  };
   const STAGE_OF = { CONFIRMED: 0, OPEN_PENDING: 0, IN_PROGRESS: 1, APPROVAL_PENDING: 1, WRITABLE: 1, WRITING: 1 };
   const STATE_RANK = { CONFIRMED: 0, OPEN_PENDING: 1, IN_PROGRESS: 2, APPROVAL_PENDING: 3, WRITABLE: 4, WRITING: 4 };   // 같은 기관 건이 여럿일 때 더 나간 쪽을 고르는 순서(옛 5단계 번호)
   // preps·overview 모두 null이면 null. preps가 null이면(권한 밖) 제안서 작성 한 줄만(onlyWriting).
@@ -327,12 +333,12 @@
     if (havePreps) {
       dash.activePreps(preps).forEach(function (p) {
         const id = instId(p); if (!id) return;
-        const cd = p.state_cd || p.stateCd, rk = dash.stateRank(cd);
-        if (best[id] === undefined || rk > best[id].rank) best[id] = { rank: rk, cd: cd };
+        const cd = p.state_cd || p.stateCd, rk = dash.stateRank(cd), st = dash.pushStage(p).stage, b = best[id];
+        if (b === undefined || st > b.stage || (st === b.stage && rk > b.rank)) best[id] = { stage: st, rank: rk, cd: cd };
       });
       Object.keys(best).forEach(function (id) {
-        counts[dash.stageOf(best[id].cd)] += 1;
-        if (best[id].cd === 'APPROVAL_PENDING') appr += 1;
+        counts[best[id].stage] += 1;
+        if (best[id].cd === 'APPROVAL_PENDING' && best[id].stage === 1) appr += 1;
       });
     }
     if (haveOv) {
@@ -342,7 +348,7 @@
         if (id && !it.done && (it.state || 'NONE') !== 'NONE' && best[id] === undefined && !seen[id]) { seen[id] = true; counts[1] += 1; }
       });
     }
-    const stages = dash.STAGES.map(function (s, i) { return { key: s.key, label: s.label, n: counts[i], unknown: dash.STAGES_UNKNOWN.indexOf(i) >= 0, appr: s.sub === 'approval' ? appr : 0 }; });
+    const stages = dash.STAGES.map(function (s, i) { return { key: s.key, label: s.label, n: counts[i], appr: s.sub === 'approval' ? appr : 0 }; });
     return { stages: stages, total: counts.reduce(function (a, b) { return a + b; }, 0), onlyWriting: !havePreps };
   };
   // state_cd → 단계 번호(모르는 값은 사전준비 2). kbboard의 '준비 중인 제안' 목록이 stageCounts와 같은 합계를 내도록 같은 표를 쓴다.
@@ -750,14 +756,13 @@
     else {
       const rows = s.onlyWriting ? s.stages.filter(function (x) { return x.key === 'prep'; }) : s.stages;
       let max = 1;
-      rows.forEach(function (x) { if (!x.unknown && x.n > max) max = x.n; });
+      rows.forEach(function (x) { if (x.n > max) max = x.n; });
       total = '<span class="tot">합계 <b>' + s.total + '</b>건</span>';
       body = '<dl class="stg">' + rows.map(function (x) {
         const sub = x.appr > 0 ? '<span class="sub">승인 대기 ' + x.appr + '</span>' : '';
-        if (x.unknown) return '<div class="stg-row"><dt>' + esc(x.label) + '</dt><dd><span class="bw" aria-hidden="true"></span><b aria-hidden="true">—</b><span class="sr-only">아직 셀 수 없음</span></dd></div>';   // 0이 아니라 '—'
         const w = x.n ? '<i class="b" style="width:' + Math.max(4, Math.round(x.n / max * 100)) + '%"></i>' : '<i class="b z"></i>';
         return '<div class="stg-row"><dt>' + esc(x.label) + (sub ? ' ' + sub : '') + '</dt><dd><span class="bw" aria-hidden="true">' + w + '</span><b>' + x.n + '</b></dd></div>';
-      }).join('') + '</dl><p class="note">' + (s.onlyWriting ? '단계별 건수는 영업팀·영업팀장·영업부장에게 보입니다.' : '같은 기관은 한 번만 셉니다. 제출·협약 단계는 기록이 연결되면 셉니다.') + '</p>';
+      }).join('') + '</dl><p class="note">' + (s.onlyWriting ? '단계별 건수는 영업팀·영업팀장·영업부장에게 보입니다.' : '같은 기관은 한 번만 셉니다.') + '</p>';
     }
     return { body: body, total: total };
   };
