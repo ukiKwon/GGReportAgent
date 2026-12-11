@@ -1525,6 +1525,7 @@ public class PrepService {
         }
         commands.createTasksForBidCase(bid);   // 12-11 병행 — 승인과 같은 트랜잭션(실패하면 승인째 롤백). 멱등
         mapper.insertLog(bid, "OPEN_APPROVE", OPEN_PENDING, IN_PROGRESS, null, r.getReqId(), null, d, verified, now);
+        notifyAssigneeApplied(bid, targets, Collections.<String>emptyList(), decider);   // 12-11 사용자 — 결재로 확정된 담당자 본인에게 지정 쪽지 1통(같은 트랜잭션 — 실패하면 승인째 롤백). 승인자는 지명자일 수 없다(위 403)
         return "개설 승인: 담당자 " + targets.size() + "명 배정";
     }
 

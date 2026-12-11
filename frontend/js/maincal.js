@@ -51,7 +51,7 @@
     if (cd === 'TEAM') return L('우리 팀');
     if (cd === 'MINE') return L('내 담당');
     if (cd === 'ADMIN') return L('전체');
-    if (cd === 'FINANCE') return L('가격결정위원회·이사회');
+    if (cd === 'FINANCE') return L('금리승인·이사회');
     if (cd === 'ASSIGNED') return L('배정된 건');
     return '';
   };

@@ -61,7 +61,7 @@ final class EventSchedules {
 
     static {
         Map<String, String> l = new LinkedHashMap<String, String>();
-        l.put(PrepSteps.FIN_COMMITTEE, "가격결정위원회");
+        l.put(PrepSteps.FIN_COMMITTEE, "금리승인");   // 12-09·12-11 사용자 — 표시명만. 코드 FIN_COMMITTEE·협의대상 PRICE_COMMITTEE 그대로
         l.put(PrepSteps.RATE_PRE, "금리 승인");
         l.put(PrepSteps.BIZ_COMMITTEE, "출연금심의위원회");
         l.put(PrepSteps.BOARD, "이사회");

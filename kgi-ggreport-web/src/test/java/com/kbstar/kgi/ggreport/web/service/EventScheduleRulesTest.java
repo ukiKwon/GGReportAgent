@@ -299,4 +299,17 @@ public class EventScheduleRulesTest {
         assertTrue(EventRemindService.body(d).contains("오늘"));
         assertEquals("ntf-evr-".length() + 32, EventRemindService.noteId("b", "PT", "2026-12-12", "D7", "1000001").length());
     }
+
+    @Test
+    public void 가격결정위원회_단계의_행사_이름은_금리승인이다() {   // 12-09·12-11 사용자 — 코드 FIN_COMMITTEE 는 그대로
+        assertEquals("금리승인", EventSchedules.LABEL.get(PrepSteps.FIN_COMMITTEE));
+        EventRemindService.Due d = new EventRemindService.Due();
+        d.inst = "가상기관";
+        d.ev = PrepSteps.FIN_COMMITTEE;
+        d.date = "2026-12-12";
+        d.days = 3;
+        String b = EventRemindService.body(d);
+        assertTrue(b, b.startsWith("[행사 일정 미기입] '가상기관'의 금리승인(2026-12-12, D-3)"));
+        assertFalse(b, b.contains("가격결정위원회"));
+    }
 }

@@ -567,11 +567,12 @@ public class PrepAttachApiTest {
         assertEquals("APPROVAL", viewer.path("assignee_change_mode").asText());
         assertEquals(id, viewer.path("assignee_change_pending_req_id").asLong());
         assertFalse(viewer.path("assignee_change_skip_available").asBoolean());
+        int m2Notes0 = count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=? AND CONTENT LIKE '[담당자 %'", MEMBER2);   // 개설 승인 때 받은 지정 쪽지(12-11)는 빼고 센다
         assertEquals(200, decide(LEAD, id, "APPROVE").getResponse().getStatus());
         assertEquals(2, count("SELECT COUNT(*) FROM BID_ASSIGNMENT WHERE BID_CASE_ID=? AND ACTIVE_YN=1", bid));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_ASSIGN_LOG WHERE BID_CASE_ID=? AND ACTION_CD='ADD' AND TARGET_EMP_NO=? AND REQ_ID=? AND ACTOR_EMP_NO=?", bid, MEMBER, id, LEAD));
         assertEquals(1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=? AND CONTENT LIKE '[담당자 지정]%' AND CONTENT NOT LIKE '%함께 맡음%'", MEMBER));
-        assertEquals(0, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=? AND CONTENT LIKE '[담당자 %'", MEMBER2));   // 남은 담당자에게는 보내지 않는다
+        assertEquals(m2Notes0, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=? AND CONTENT LIKE '[담당자 %'", MEMBER2));   // 남은 담당자에게는 보내지 않는다
         assertTrue(json(getAs("/bidcases/" + bid + "/prep", MEMBER2)).path("viewer").path("assignee_change_pending_req_id").asLong() == 0);
         // 이어서 새 담당자가 옛 담당자를 빼는 요청 — 팀장 승인 뒤 한 명 남고, 빠진 사람은 해제 쪽지를 받는다
         MvcResult rm = postJson(path, MEMBER, "{\"remove_emp_nos\":" + arr(MEMBER2) + ",\"reason\":\"업무 조정\"}");

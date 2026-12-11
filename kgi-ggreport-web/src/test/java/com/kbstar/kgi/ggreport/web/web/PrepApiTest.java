@@ -367,6 +367,9 @@ public class PrepApiTest {
         assertEquals(1, count("SELECT COUNT(*) FROM BID_ASSIGN_LOG WHERE BID_CASE_ID=? AND ACTION_CD='ASSIGN' AND REQ_ID IS NOT NULL", bid));
         assertEquals(6, count("SELECT COUNT(*) FROM BID_PREP_TASK WHERE BID_CASE_ID=?", bid));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_LOG WHERE BID_CASE_ID=? AND EVENT_CD='OPEN_APPROVE'", bid));
+        assertEquals("개설 승인 — 지명 담당자에게 지정 쪽지 1통", 1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=? AND CONTENT LIKE '[담당자 지정]%'", MEMBER2));
+        assertEquals("지명되지 않은 상신자에게는 지정 쪽지 없음", 0, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=? AND CONTENT LIKE '[담당자 지정]%'", MEMBER));
+        assertEquals("승인자에게는 없음", 0, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=? AND CONTENT LIKE '[담당자 지정]%'", LEAD));
 
         MvcResult r = getAs("/bidcases/" + bid + "/prep", MEMBER2);
         assertEquals(200, r.getResponse().getStatus());
@@ -402,6 +405,7 @@ public class PrepApiTest {
         assertEquals(403, decide(LEAD, req, "APPROVE", null).getResponse().getStatus());
         assertEquals("OPEN_PENDING", state(bid));
         assertEquals(0, count("SELECT COUNT(*) FROM BID_ASSIGNMENT WHERE BID_CASE_ID=?", bid));
+        assertEquals("403이면 지정 쪽지 없음", 0, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=? AND CONTENT LIKE '[담당자 지정]%'", MEMBER2));
     }
 
     @Test
@@ -459,6 +463,7 @@ public class PrepApiTest {
         assertEquals("CONFIRMED", state(bid));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_LOG WHERE BID_CASE_ID=? AND EVENT_CD='OPEN_REJECT'", bid));
         assertEquals(0, count("SELECT COUNT(*) FROM BID_ASSIGNMENT WHERE BID_CASE_ID=?", bid));
+        assertEquals("회수·반려에는 지정 쪽지 없음", 0, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=? AND CONTENT LIKE '[담당자 지정]%'", MEMBER2));
         openReq(bid, MEMBER, MEMBER2);   // 다시 신청할 수 있다
     }
 

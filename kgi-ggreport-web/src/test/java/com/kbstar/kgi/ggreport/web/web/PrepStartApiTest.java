@@ -263,6 +263,7 @@ public class PrepStartApiTest {
         MvcResult d = postJson("/approval-requests/" + req + "/decide", LEAD, "{\"decision\":\"APPROVE\",\"comment\":null}");
         assertEquals(d.getResponse().getContentAsString(), 200, d.getResponse().getStatus());
         assertEquals("IN_PROGRESS", state(bid));
+        assertEquals("개설 승인 — 지명 담당자에게 지정 쪽지 1통", 1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND=? AND RECIPIENT=? AND CONTENT LIKE '[담당자 지정]%'", KIND, MEMBER2));
     }
 
     @Test

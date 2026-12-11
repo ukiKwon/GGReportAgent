@@ -49,7 +49,7 @@ test('범위 줄: view.cd 별 문구, NONE·SELF 는 줄 없이 빈 달력 + 안
   assert.strictEqual(L({ cd: 'TEAM' }), '보는 범위: 우리 팀');
   assert.strictEqual(L({ cd: 'MINE' }), '보는 범위: 내 담당');
   assert.strictEqual(L({ cd: 'ADMIN' }), '보는 범위: 전체');
-  assert.strictEqual(L({ cd: 'FINANCE' }), '보는 범위: 가격결정위원회·이사회');
+  assert.strictEqual(L({ cd: 'FINANCE' }), '보는 범위: 금리승인·이사회');
   assert.strictEqual(L({ cd: 'ASSIGNED' }), '보는 범위: 배정된 건');
   assert.strictEqual(L({ cd: 'NONE' }), ''); assert.strictEqual(L({ cd: 'SELF' }), ''); assert.strictEqual(L(null), '');
   const empty = mc.gridHtml({ data: data({ view: { cd: 'NONE', scope: null, scope_options: [] }, events: [], deadlines: [] }), sel: '', openDays: {} });

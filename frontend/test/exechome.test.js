@@ -139,7 +139,7 @@ test('행사표 거르기·묶기: 종류·지난 행사·내 참석, 같은 날
 test('요약 창 모델: 행사+제출 마감을 날짜순, 날짜 미정은 뒤, 미선정 건은 마감 없음, 기관 자료 없어도 행사만으로', function () {
   const m = eh.summaryModel('B2', CASES, EVENTS, TODAY);
   assert.strictEqual(m.name, '마바구'); assert.strictEqual(m.hasCase, true);
-  assert.deepStrictEqual(m.rows.map(function (r) { return r.label; }), ['가격결정위원회', '이사회', '제출 마감']);   // 12-03·12-10·12-23
+  assert.deepStrictEqual(m.rows.map(function (r) { return r.label; }), ['금리승인', '이사회', '제출 마감']);   // 12-03·12-10·12-23
   assert.strictEqual(m.rows[0].done, true);
   assert.deepStrictEqual(m.span, { from: '2026-11-06', to: '2027-04-06' });
   const m5 = eh.summaryModel('B5', CASES, EVENTS, TODAY);
