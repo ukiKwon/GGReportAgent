@@ -1,6 +1,7 @@
 package com.kbstar.kgi.ggreport.web.service;
 
 import com.kbstar.kgi.ggreport.web.domain.BidPrep;
+import com.kbstar.kgi.ggreport.web.domain.BidPrepTask;
 import com.kbstar.kgi.ggreport.web.domain.EventSched;
 import com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck;
 import com.kbstar.kgi.ggreport.web.domain.PrepDocCount;
@@ -197,6 +198,121 @@ public class PrepBoardServiceTest {
         Map<String, PrepBoardCheck> out = PrepBoardService.detailFirst(BID, ck, Collections.<String, String>emptyMap(), states);
         assertTrue(out == ck);
         assertEquals("DONE", out.get("FIN_COMMITTEE").getMarkCd());
+    }
+
+    private static Map<String, PrepBoardCheck> one(String col, String mark) {
+        Map<String, PrepBoardCheck> ck = new HashMap<String, PrepBoardCheck>();
+        ck.put(col, markRow(BID, col, 4, mark));
+        return ck;
+    }
+
+    private static Map<String, String> kv(String k, String v) {
+        Map<String, String> m = new HashMap<String, String>();
+        m.put(k, v);
+        return m;
+    }
+
+    // 12-12 대시보드 진행 표시 — 보고서 4절 1~5
+    @Test
+    public void detailFirstTargetOpenWithEmptyMarkIsInProgress() {
+        Map<String, PrepBoardCheck> ck = one("BIZ_COMMITTEE", "NONE");
+        Map<String, PrepBoardCheck> out = PrepBoardService.detailFirst(BID, ck, kv(BID + "|BIZ_COMMITTEE", PrepSteps.H_TARGET), kv(BID + "|BIZ_COMMITTEE", "OPEN"));
+        assertEquals("IN_PROGRESS", out.get("BIZ_COMMITTEE").getMarkCd());
+        assertEquals(4, out.get("BIZ_COMMITTEE").getRevNo());
+        assertEquals("NONE", ck.get("BIZ_COMMITTEE").getMarkCd());   // 원본 불변
+    }
+
+    @Test
+    public void detailFirstTargetOpenWithNoMarkRowIsInProgress() {
+        Map<String, PrepBoardCheck> out = PrepBoardService.detailFirst(BID, new HashMap<String, PrepBoardCheck>(),
+                kv(BID + "|FIN_COMMITTEE", PrepSteps.H_TARGET), kv(BID + "|FIN_COMMITTEE", "OPEN"));
+        assertEquals("IN_PROGRESS", out.get("FIN_COMMITTEE").getMarkCd());
+        assertEquals(0, out.get("FIN_COMMITTEE").getRevNo());
+    }
+
+    @Test
+    public void detailFirstTargetOpenWithNaMarkIsInProgress() {
+        Map<String, PrepBoardCheck> out = PrepBoardService.detailFirst(BID, one("FIN_COMMITTEE", "NA"),
+                kv(BID + "|FIN_COMMITTEE", PrepSteps.H_TARGET), kv(BID + "|FIN_COMMITTEE", "OPEN"));
+        assertEquals("IN_PROGRESS", out.get("FIN_COMMITTEE").getMarkCd());
+    }
+
+    @Test
+    public void detailFirstUnknownHoldOrNoStateKeepsMark() {
+        Map<String, PrepBoardCheck> ck = one("FIN_COMMITTEE", "NONE");
+        assertTrue(PrepBoardService.detailFirst(BID, ck, kv(BID + "|FIN_COMMITTEE", PrepSteps.H_UNKNOWN), kv(BID + "|FIN_COMMITTEE", "OPEN")) == ck);
+        assertTrue(PrepBoardService.detailFirst(BID, ck, Collections.<String, String>emptyMap(), kv(BID + "|FIN_COMMITTEE", "OPEN")) == ck);
+        assertTrue(PrepBoardService.detailFirst(BID, ck, kv(BID + "|FIN_COMMITTEE", PrepSteps.H_TARGET)) == ck);   // 3인수: states 없음
+    }
+
+    @Test
+    public void detailFirstTargetOpenKeepsDoneAndInProgressMarks() {
+        Map<String, PrepBoardCheck> d = one("FIN_COMMITTEE", "DONE");
+        assertTrue(PrepBoardService.detailFirst(BID, d, kv(BID + "|FIN_COMMITTEE", PrepSteps.H_TARGET), kv(BID + "|FIN_COMMITTEE", "OPEN")) == d);
+        Map<String, PrepBoardCheck> p = one("FIN_COMMITTEE", "IN_PROGRESS");
+        assertTrue(PrepBoardService.detailFirst(BID, p, kv(BID + "|FIN_COMMITTEE", PrepSteps.H_TARGET), kv(BID + "|FIN_COMMITTEE", "OPEN")) == p);
+    }
+
+    @Test
+    public void detailFirstNonTargetStillNaEvenIfOpen() {
+        Map<String, PrepBoardCheck> out = PrepBoardService.detailFirst(BID, one("FIN_COMMITTEE", "IN_PROGRESS"),
+                kv(BID + "|FIN_COMMITTEE", PrepSteps.H_NON_TARGET), kv(BID + "|FIN_COMMITTEE", "OPEN"));
+        assertEquals("NA", out.get("FIN_COMMITTEE").getMarkCd());
+    }
+
+    // PT — 발표 날짜·시각·장소(PrepSteps.detailProgress 의 ptOk 와 같은 기준)
+    @Test
+    public void ptFirstAnyOneIsInProgressAllThreeIsDone() {
+        Map<String, PrepBoardCheck> ck = one("PT", "NONE");
+        assertEquals("IN_PROGRESS", PrepBoardService.ptFirst(BID, ck, "2026-12-20", null, null).get("PT").getMarkCd());
+        assertEquals("IN_PROGRESS", PrepBoardService.ptFirst(BID, ck, null, "14:00", null).get("PT").getMarkCd());
+        assertEquals("IN_PROGRESS", PrepBoardService.ptFirst(BID, ck, null, null, "본점").get("PT").getMarkCd());
+        PrepBoardCheck done = PrepBoardService.ptFirst(BID, ck, "2026-12-20", "14:00", "본점").get("PT");
+        assertEquals("DONE", done.getMarkCd());
+        assertEquals(4, done.getRevNo());
+        assertEquals("NONE", ck.get("PT").getMarkCd());   // 원본 불변
+        assertEquals("IN_PROGRESS", PrepBoardService.ptFirst(BID, new HashMap<String, PrepBoardCheck>(), "2026-12-20", "", "  ").get("PT").getMarkCd());
+    }
+
+    @Test
+    public void ptFirstKeepsAheadMarksAndEmptyFacts() {
+        Map<String, PrepBoardCheck> none = one("PT", "NONE");
+        assertTrue(PrepBoardService.ptFirst(BID, none, null, " ", null) == none);   // 아무것도 없으면 그대로
+        Map<String, PrepBoardCheck> d = one("PT", "DONE");
+        assertTrue(PrepBoardService.ptFirst(BID, d, null, null, null) == d);
+        assertTrue(PrepBoardService.ptFirst(BID, d, "2026-12-20", "14:00", "본점") == d);
+        Map<String, PrepBoardCheck> na = one("PT", "NA");
+        assertTrue(PrepBoardService.ptFirst(BID, na, "2026-12-20", "14:00", "본점") == na);
+        Map<String, PrepBoardCheck> prog = one("PT", "IN_PROGRESS");
+        assertTrue(PrepBoardService.ptFirst(BID, prog, "2026-12-20", null, null) == prog);
+        assertEquals("DONE", PrepBoardService.ptFirst(BID, prog, "2026-12-20", "14:00", "본점").get("PT").getMarkCd());   // 셋이 다 차면 진행 손 표시도 완료로
+    }
+
+    @Test
+    public void boardStagePicksStateAndHoldOnly() {
+        Map<String, Object> stage = new HashMap<String, Object>();
+        stage.put("state", "OPEN"); stage.put("hold_cd", "TARGET"); stage.put("sections", new HashMap<String, Object>());
+        Map<String, Object> out = PrepBoardService.boardStage(stage);
+        assertEquals(2, out.size());
+        assertEquals("OPEN", out.get("state"));
+        assertEquals("TARGET", out.get("hold_cd"));
+        assertNull(PrepBoardService.boardStage(null));
+        assertNull(PrepBoardService.boardStage("x"));
+    }
+
+    // 기관 정보 분석 — T2 만 끝난 일부 완료는 진행, T1 완료·대상 아님은 그대로
+    @Test
+    public void instAnalysisPartiallyDoneIsInProgress() {
+        BidPrep p = new BidPrep();
+        p.setStateCd("IN_PROGRESS");
+        List<BidPrepTask> ts = new ArrayList<BidPrepTask>();
+        Map<String, String> st = new HashMap<String, String>();
+        st.put("T1", "TODO"); st.put("T2", "DONE");
+        assertEquals("IN_PROGRESS", PrepBoardService.autoCell("INST_ANALYSIS", p, ts, st, false).get("mark_cd"));
+        st.put("T2", "TODO");
+        assertEquals("NONE", PrepBoardService.autoCell("INST_ANALYSIS", p, ts, st, false).get("mark_cd"));
+        st.put("T1", "NOT_APPLICABLE"); st.put("T2", "DONE");
+        assertEquals("NA", PrepBoardService.autoCell("INST_ANALYSIS", p, ts, st, false).get("mark_cd"));
     }
 
     /** C1 설정— 건 BID 가 기관 I1 의 진행 중 건이고 결과발표가 LOST(끝남), 같은 기관에 다른 건 B2 가 있다. */

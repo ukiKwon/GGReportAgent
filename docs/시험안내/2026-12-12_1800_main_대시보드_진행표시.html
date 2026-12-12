@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — 대시보드 진행 표시</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+h2.day{font-size:20px;margin:24px 0 8px;border-bottom:2px solid var(--acc);padding-bottom:4px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+code{background:#f0efeb;padding:0 4px;border-radius:2px}
+</style></head><body>
+<header><h1>제안 준비 현황 대시보드 '진행' 표시 시험 안내</h1><p>main(12-12) · 커밋은 이 파일이 담긴 커밋 · 계정: 김영업 3918264</p></header>
+<main>
+<div class="how"><span class="tag t-r">재기동</span> 서버가 바뀜(DB 변경 없음) — main이 새 서버를 띄운 뒤 <b>Ctrl+F5</b></div>
+<div class="c"><h2>① 작성 중인 단계는 손 표시 없이도 '진행'</h2><div class="meta"><span class="tag t-r">재기동</span></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>김영업 → 기관 상세 → 출연금심의위원회</td><td>'개최 대상'으로 고르고 금액 한 줄만 저장 → 제안 준비 › 대시보드</td><td>그 건 출연금심의위 칸이 △(날짜 없으면 '예정')</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 건 금리승인</td><td>개최 대상만 고름</td><td>금리승인 칸 △</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>기관 상세 → 이사회</td><td>이사회 자료 올리거나 단계 진행</td><td>대시보드 이사회 개최일 칸 △, 상세 완료면 완료</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>기관 상세 → PT</td><td>발표 날짜만 넣기 → 시각·장소까지 넣기</td><td>PT 칸 △ → 셋 다 넣으면 완료</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>대시보드</td><td>손으로 '완료'를 찍어 둔 칸</td><td>그대로 완료</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+</main></body></html>

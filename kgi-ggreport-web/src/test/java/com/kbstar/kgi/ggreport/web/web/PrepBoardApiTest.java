@@ -978,7 +978,8 @@ public class PrepBoardApiTest {
         stageRev(bid, COL, 1, "TARGET");
         stageRev(bid, "BIZ_COMMITTEE", 1, "NON_TARGET");
         JsonNode r = row(json(list(MEMBER2, "scope=mine", "open")), bid);
-        assertEquals("NONE", r.path("cells").path(COL).path("mark_cd").asText());
+        // 12-12: 손 표시 NA 이지만 상세가 '개최 대상'이고 아직 끝나지 않았으면(OPEN) 표는 진행(예전엔 시작 전 NONE)
+        assertEquals("IN_PROGRESS", r.path("cells").path(COL).path("mark_cd").asText());
         assertEquals(1, r.path("cells").path(COL).path("rev_no").asInt());
         assertFalse("NA".equals(r.path("proposal_prep").path("due_cells").path(COL).path("state").asText()));
         assertEquals("NA", r.path("cells").path("BIZ_COMMITTEE").path("mark_cd").asText());

@@ -244,8 +244,14 @@
     });
     if (!views.length) return null;
     const t = views.filter(function (v) { return v.state !== 'NA'; });
-    const state = !t.length ? 'NA' : t.every(function (v) { return v.state === 'DONE'; }) ? 'DONE'
+    let state = !t.length ? 'NA' : t.every(function (v) { return v.state === 'DONE'; }) ? 'DONE'
       : ['OVERDUE', 'DUE_SOON', 'PROGRESS'].filter(function (s) { return t.some(function (v) { return v.state === s; }); })[0] || 'NONE';
+    // 서버 이사회 단계(12-12): 하나라도 작성 중이면 진행, 일부 완료면 완료. 임박·지남·손 표시 판정이 앞서면 그대로 둔다.
+    const bs = row.proposal_prep && row.proposal_prep.board_stage;
+    if (bs && typeof bs === 'object') {
+      if (bs.state === 'DONE' && (state === 'NONE' || state === 'PROGRESS' || state === 'NA')) state = 'DONE';
+      else if (bs.state === 'OPEN' && bs.hold_cd === 'TARGET' && state !== 'NA' && state !== 'DONE') prog = true;
+    }
     const dated = t.filter(function (v) { return v.date; })[0];
     return { type: 'date', name: '이사회 개최일', state: state, level: levelOf(state, row.ended), date: dated ? dated.date : '',
       tbd: t.some(function (v) { return v.tbd; }), known: views[0].known, time: '', prog: prog && !row.ended };

@@ -1292,6 +1292,25 @@ test('2단계 이사회: 개최일 칸은 준법 오른쪽(colspan 4), 세 칸�
   assert.strictEqual(pb.cellAria(empty, info, undefined, MARKS, ''), '청주시 이사회 › 개최일: 시작 전');
 });
 
+test('이사회 개최일 칸: board_stage 진행·완료·키 없음', function () {
+  const info = pb.colInfos(pb.viewColumns(COLUMNS), GROUPS)[8];
+  const mk = function (stage, a) {
+    const due = { due_cells: { BOARD_SECRETARIAT: dc(a || 'NONE'), BOARD_AUDIT: dc(a || 'NONE'), BOARD_COMPLIANCE: dc(a || 'NONE') } };
+    return row({ proposal_prep: prepOf(stage === undefined ? due : Object.assign({ board_stage: stage }, due)) });
+  };
+  const open = mk({ state: 'OPEN', hold_cd: 'TARGET' });
+  assert.strictEqual(pb.dueView(info, open, undefined).prog, true);
+  assert.ok(pb.cellAria(open, info, undefined, MARKS, '').indexOf('청주시 이사회 › 개최일: 진행') === 0);
+  assert.ok(dueHtml(info, open, undefined).indexOf('예정') > 0);
+  const done = mk({ state: 'DONE', hold_cd: 'TARGET' });
+  assert.strictEqual(pb.dueView(info, done, undefined).state, 'DONE');
+  assert.strictEqual(pb.dueView(info, done, undefined).prog, false);
+  const none = mk(undefined);
+  assert.strictEqual(pb.dueView(info, none, undefined).prog, false);
+  assert.strictEqual(pb.dueView(info, none, undefined).state, 'NONE');
+  assert.strictEqual(pb.dueView(info, mk({ state: 'OPEN', hold_cd: 'TARGET' }, 'OVERDUE'), undefined).state, 'OVERDUE');
+});
+
 test('2단계 제안서 쪽: 마감일 두 줄, 완료·비대상은 색 없음, 상세를 못 여는 줄은 날짜 없음, 품의는 칠하지 않음', function () {
   const sd = infoOf('SUBMIT_DOCS');
   const cell = { mark_cd: 'NONE', docs_listed: 5, docs_required: 3, docs_ready: 1 };

@@ -448,10 +448,13 @@ public class PrepBoardService {
             committeeHolds = Collections.<String, String>emptyMap();
         }
         Map<String, String> committeeStates = new HashMap<String, String>();   // 시나리오 ⑮ — 위원회 칸 완료도 상세(stagesView)가 정본. "건|단계" → DONE|NA|OPEN
+        Map<String, Map<String, Object>> boardStages = new HashMap<String, Map<String, Object>>();   // 12-12 — 이사회 단계 state·hold_cd(개최일 칸 진행·완료 표시용)
         try {
             for (BidPrep p : ordered) {
                 Map<String, Object> sv = stageSvc.stagesView(p.getBidCaseId(), p.getStateCd(), p.getConfirmedAt(), false, false);   // 읽기만(ExecHomeService.snaps 와 같은 호출)
                 if (sv == null) { continue; }
+                Map<String, Object> bs = boardStage(sv.get(PrepSteps.BOARD));
+                if (bs != null) { boardStages.put(p.getBidCaseId(), bs); }
                 for (String step : Arrays.asList(PrepSteps.FIN_COMMITTEE, PrepSteps.BIZ_COMMITTEE)) {
                     Object o = sv.get(step);
                     Object s = o instanceof Map ? ((Map<?, ?>) o).get("state") : null;
@@ -461,6 +464,7 @@ public class PrepBoardService {
         } catch (RuntimeException e) {
             LOG.warn("위원회 단계 상태를 읽지 못했다(현황 표는 손 표시 그대로): cause={}", e.getClass().getSimpleName());
             committeeStates.clear();
+            boardStages.clear();
         }
         int soon = Math.max(0, Math.min(30, dueSoonDays));
         Map<String, List<Map<String, Object>>> banksByInst = currentBanksByInst(LocalDate.parse(today));   // P3-8: 기관별 묶음 1회
@@ -469,8 +473,10 @@ public class PrepBoardService {
             String bid = p.getBidCaseId();
             List<BidPrepTask> ts = tasks.containsKey(bid) ? tasks.get(bid) : Collections.<BidPrepTask>emptyList();
             Map<String, String> st = ts.isEmpty() ? Collections.<String, String>emptyMap() : prep.boardTaskStates(p, ts);
-            Map<String, PrepBoardCheck> ck = detailFirst(bid,
-                    checks.containsKey(bid) ? checks.get(bid) : Collections.<String, PrepBoardCheck>emptyMap(), committeeHolds, committeeStates);
+            EventSched ptEv = eventOf.get(bid + "|PT");
+            Map<String, PrepBoardCheck> ck = ptFirst(bid, detailFirst(bid,
+                    checks.containsKey(bid) ? checks.get(bid) : Collections.<String, PrepBoardCheck>emptyMap(), committeeHolds, committeeStates),
+                    planDay(planOf, bid, "PT"), ptEv == null ? null : ptEv.getStartTime(), ptEv == null ? null : ptEv.getPlace());
             boolean ended = PrepService.CANCELLED.equals(p.getStateCd());
             boolean canView = reach == null ? prep.boardCanSee(me, p) : prep.boardCanSee(me, p, reach);
             boolean preStartRow = PrepService.CONFIRMED.equals(p.getStateCd()) || PrepService.OPEN_PENDING.equals(p.getStateCd());
@@ -518,6 +524,8 @@ public class PrepBoardService {
             m.put("proposal_prep", hideNames ? null : proposalPrep(p, ck, pendingSubmit.contains(bid), reopenPendingSubmit.contains(bid),
                     main ? noticeDue.get(p.getInstitutionId()) : null, designFinal.contains(bid), docCounts, apprCnt, planOf, eventOf,
                     canView, prepKnown, today, soon, meetingOf.get(bid), stageDone));   // 끝난·시작 전 줄 중 상세를 못 여는 줄은 통째 null, 다른 팀 진행 줄은 PT 시각·장소만 null
+            @SuppressWarnings("unchecked") Map<String, Object> ppOut = (Map<String, Object>) m.get("proposal_prep");
+            if (ppOut != null) { ppOut.put("board_stage", boardStages.get(bid)); }   // 12-12 — {state, hold_cd}, 못 읽었으면 null
             Map<String, String> mk = stageInput(ck);   // 띠 판정 입력 — 현재 체크 값(칸 → 값)
             m.put("case_status", PrepStage5.status(p.getStateCd(), p.getOpenedAt(), mk));   // ACTIVE|DROPPED|CONTRACTED|STOPPED|UNCONFIRMED
             String rc = PrepStage5.resultCd(mk.get("RESULT"));
@@ -556,8 +564,12 @@ public class PrepBoardService {
         return res;
     }
 
-    private static Map<String, Object> autoCell(String cd, BidPrep p, List<BidPrepTask> ts, Map<String, String> st, boolean designFinal) {
-        if ("INST_ANALYSIS".equals(cd)) { return taskCell(ts, st, "T1"); }
+    static Map<String, Object> autoCell(String cd, BidPrep p, List<BidPrepTask> ts, Map<String, String> st, boolean designFinal) {
+        if ("INST_ANALYSIS".equals(cd)) {
+            Map<String, Object> c = taskCell(ts, st, "T1");
+            // 12-12 — 이 단계의 다른 과제(T2)만 끝났으면 일부 완료 = 진행(상세 group 판정과 같다). T1 완료·대상 아님은 그대로
+            return NONE.equals(c.get("mark_cd")) && "DONE".equals(st.get("T2")) ? cell(IN_PROGRESS, null, "AUTO") : c;
+        }
         if ("PROFIT".equals(cd)) { return taskCell(ts, st, "T3"); }
         if ("PROPOSAL".equals(cd)) {
             if (designFinal) { return cell(DONE, null, "AUTO"); }
@@ -774,8 +786,14 @@ public class PrepBoardService {
                 shown = DONE;   // 상세 '완료' — 손 마크가 비었거나 NA·진행이어도 표는 완료로 읽는다
             } else if (hold == null || hold.isEmpty()) {
                 continue;
+            } else if (PrepSteps.H_NON_TARGET.equals(hold)) {
+                shown = NA;
             } else {
-                shown = PrepSteps.H_NON_TARGET.equals(hold) ? NA : NA.equals(mark) ? NONE : mark;
+                String base = NA.equals(mark) ? NONE : mark;
+                // 12-12 — 상세가 '개최 대상'이고 아직 끝나지 않았으면(OPEN) 손 표시가 비었거나 '대상 아님'이어도 표는 진행(상세 preptask.stageState 와 같다).
+                // 손 표시 DONE·IN_PROGRESS 는 그대로(done_stale 포함 — 손 표시가 더 앞선 값).
+                boolean started = PrepSteps.H_TARGET.equals(hold) && PrepSteps.OPEN.equals(states.get(key));
+                shown = started && NONE.equals(base) ? IN_PROGRESS : base;
             }
             if (shown.equals(mark)) { continue; }
             PrepBoardCheck c = new PrepBoardCheck();
@@ -786,6 +804,38 @@ public class PrepBoardService {
             if (out == ck) { out = new HashMap<String, PrepBoardCheck>(ck); }
             out.put(step, c);
         }
+        return out;
+    }
+
+    /**
+     * 12-12 — PT 칸은 상세(PrepSteps.detailProgress 의 ptOk)와 같은 기준. 발표 날짜·시각·장소 중 하나라도 있으면 진행, 셋 다 있으면 완료.
+     * 손 표시가 더 앞선 값(DONE)이거나 '대상 아님'(NA)이면 그대로, 진행 손 표시는 셋이 다 찼을 때만 완료로 올린다. 읽을 때만 — 저장 값·개정 번호는 그대로.
+     */
+    static Map<String, PrepBoardCheck> ptFirst(String bid, Map<String, PrepBoardCheck> ck, String date, String time, String place) {
+        String mark = markOf(ck, "PT");
+        if (DONE.equals(mark) || NA.equals(mark)) { return ck; }
+        boolean d = date != null && !date.trim().isEmpty(), t = time != null && !time.trim().isEmpty(), pl = place != null && !place.trim().isEmpty();
+        if (!d && !t && !pl) { return ck; }
+        String shown = d && t && pl ? DONE : IN_PROGRESS;
+        if (shown.equals(mark)) { return ck; }
+        PrepBoardCheck c = new PrepBoardCheck();
+        c.setBidCaseId(bid);
+        c.setColCd("PT");
+        c.setRevNo(ck.get("PT") == null ? 0 : ck.get("PT").getRevNo());   // 다음 저장의 base_rev
+        c.setMarkCd(shown);
+        Map<String, PrepBoardCheck> out = new HashMap<String, PrepBoardCheck>(ck);
+        out.put("PT", c);
+        return out;
+    }
+
+    /** 12-12 — stagesView 의 이사회 항목에서 state(OPEN|DONE|NA)·hold_cd(TARGET|NON_TARGET|UNKNOWN)만 뽑는다. 없으면 null. */
+    static Map<String, Object> boardStage(Object stage) {
+        if (!(stage instanceof Map)) { return null; }
+        Object s = ((Map<?, ?>) stage).get("state");
+        Object h = ((Map<?, ?>) stage).get("hold_cd");
+        Map<String, Object> out = new LinkedHashMap<String, Object>();
+        out.put("state", s instanceof String ? s : null);
+        out.put("hold_cd", h instanceof String ? h : null);
         return out;
     }
 
