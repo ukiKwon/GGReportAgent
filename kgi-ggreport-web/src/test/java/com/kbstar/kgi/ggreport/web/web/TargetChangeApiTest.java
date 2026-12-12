@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /**
- * 목표 기관 변경 결재·자동 이월·협약 개시일(NEXT 105, 056). 사람: 영업 3918264 김영업 · 영업팀장 5047192 · 영업부장 2674805(HEAD)·1473958(HEAD2)
+ * 목표 기관 변경 결재·자동 이월·협약 개시일(NEXT 105, 056). 사람: 영업 3918264 1대리 · 영업팀장 5047192 · 영업부장 2674805(HEAD)·1473958(HEAD2)
  * · 다른 영업팀장 5640327 · 전산 4482971 · 디자이너 7130526. 기관 jongno·jung·jungnang·mapo·nowon.
  */
 @RunWith(SpringRunner.class)
@@ -104,13 +104,13 @@ public class TargetChangeApiTest {
     private void target(String inst, int no, int rev, String action, String kind, Integer year, String reason) {
         jdbc.update("INSERT INTO INST_BID_TARGET (INSTITUTION_ID, TARGET_NO, REV_NO, ACTION_CD, KIND_CD, TARGET_YEAR, TAG_CD, MEMO, OWNER_EMP_NO, OWNER_NAME,"
                 + " CANCEL_REASON_CD, CANCEL_REASON_ETC, EDITOR_EMP_NO, EDITOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT, WATCH_EMP_NO)"
-                + " VALUES (?,?,?,?,?,?,'NEW',NULL,NULL,NULL,?,NULL,'3918264','김영업',0,'bid_board','seed',1,'2026-11-18T00:00:00+09:00',?)",
-                inst, no, rev, action, kind, year, reason, "WATCH".equals(kind) ? SALES : null);   // 061 — 관심 행은 주인 필수(시험 관심 = 김영업 것)
+                + " VALUES (?,?,?,?,?,?,'NEW',NULL,NULL,NULL,?,NULL,'3918264','1대리',0,'bid_board','seed',1,'2026-11-18T00:00:00+09:00',?)",
+                inst, no, rev, action, kind, year, reason, "WATCH".equals(kind) ? SALES : null);   // 061 — 관심 행은 주인 필수(시험 관심 = 1대리 것)
     }
     private void line(String inst, int no, String bank, String from) {
         jdbc.update("INSERT INTO INST_BANK_CONTRACT (INSTITUTION_ID, CONTRACT_NO, REV_NO, ACTION_CD, ORIGIN_CD, RANK_CD, BANK_CD, TERM_FROM, TERM_TO,"
                 + " SRC_KIND, CHECKED_DATE, OVERLAP_CONFIRMED, EDITOR_EMP_NO, EDITOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT)"
-                + " VALUES (?,?,1,'SAVE','MANUAL','FIRST',?,?,?,'STAFF','2026-11-18',0,'3918264','김영업',0,'bank_contract','seed',1,'2026-11-18T00:00:00+09:00')",
+                + " VALUES (?,?,1,'SAVE','MANUAL','FIRST',?,?,?,'STAFF','2026-11-18',0,'3918264','1대리',0,'bank_contract','seed',1,'2026-11-18T00:00:00+09:00')",
                 inst, no, bank, from, (y() + 3) + "-12-31");
     }
     /** jung 올해 목표 · jungnang 올해 목표 · mapo 올해 목표 · nowon 관심 — 일괄 5종 시험의 바탕. */
@@ -265,7 +265,7 @@ public class TargetChangeApiTest {
         JsonNode items = json(getAs(SALES, "/institutions/mapo/bid-targets/history")).path("items");
         assertEquals(2, items.size());
         boolean named = false;
-        for (JsonNode it : items) if ("CANCEL".equals(it.path("action_cd").asText()) && "김영업".equals(it.path("requested_by_name").asText())) named = true;
+        for (JsonNode it : items) if ("CANCEL".equals(it.path("action_cd").asText()) && "1대리".equals(it.path("requested_by_name").asText())) named = true;
         assertTrue(named);
     }
 
@@ -354,7 +354,7 @@ public class TargetChangeApiTest {
         assertEquals(200, status(change(SALES, req("뺌", item("jung", "CANCEL", "target_no", 1, "base_rev_no", 1, "cancel_reason_cd", "DROPPED")))));
         MvcResult a = confirmPrep(SALES, "jung");
         assertEquals(409, status(a)); assertEquals("GOAL_CHANGE_PENDING", json(a).path("detail").path("code").asText());
-        target("jongno", 1, 1, "SAVE", "WATCH", null, null);   // 김영업 관심(061 — 주인 = SALES)
+        target("jongno", 1, 1, "SAVE", "WATCH", null, null);   // 1대리 관심(061 — 주인 = SALES)
         assertEquals(200, status(change(SALES, req("목표로", item("jongno", "TO_GOAL", "target_no", 1, "base_rev_no", 1, "target_year", Y)))));
         assertTrue(hasInst(json(getAs(SALES, "/bid-targets?year=" + Y)).path("pending_goal_items"), "jongno"));
         MvcResult b = confirmPrep(SALES, "jongno");
@@ -439,7 +439,7 @@ public class TargetChangeApiTest {
         assertFalse(j.path("request").path("payload").toString().contains("memo"));
         assertEquals(5, j.path("request").path("target_items").size());
         assertEquals(before, count("SELECT COUNT(*) FROM INST_BID_TARGET"));
-        assertEquals(5, count("SELECT COUNT(*) FROM INST_BID_TARGET_REQ_ITEM WHERE REQUESTER_NAME='김영업'"));
+        assertEquals(5, count("SELECT COUNT(*) FROM INST_BID_TARGET_REQ_ITEM WHERE REQUESTER_NAME='1대리'"));
         assertEquals(1, count("SELECT COUNT(*) FROM INST_BID_TARGET_REQ_ACT WHERE ACT_CD='SUBMIT' AND SCREEN_ID='bid_board'"
                 + " AND BUTTON_ID='submit_target_change' AND UI_VALID=1 AND ACTOR_EMP_NO=?", SALES));
         assertEquals("bid-target change mode=approval n=5 req=" + j.path("request").path("req_id").asLong(),
@@ -489,7 +489,7 @@ public class TargetChangeApiTest {
         for (JsonNode it : json(getAs(SALES, "/bid-targets")).path("items")) if ("jung".equals(it.path("institution_id").asText())) sales = it;
         for (JsonNode it : json(getAs(DESIGNER, "/bid-targets")).path("items")) if ("jung".equals(it.path("institution_id").asText())) designer = it;
         assertTrue(sales.path("change_pending").asBoolean());
-        assertEquals("김영업", sales.path("change_pending_info").path("requested_by_name").asText());
+        assertEquals("1대리", sales.path("change_pending_info").path("requested_by_name").asText());
         assertTrue(designer.path("change_pending").asBoolean());
         assertFalse(designer.has("change_pending_info"));
     }
@@ -599,7 +599,7 @@ public class TargetChangeApiTest {
         assertEquals(5, count("SELECT COUNT(*) FROM INST_BID_TARGET WHERE APPROVAL_REQ_ID=? AND EDITOR_EMP_NO=? AND SCREEN_ID='approvals_inbox'", id, LEAD));
         assertEquals(1, count("SELECT COUNT(*) FROM INST_BID_TARGET_REQ_ACT WHERE REQ_ID=? AND ACT_CD='APPROVE' AND ACTOR_BASIS='LINE'", id));
         JsonNode h = json(getAs(SALES, "/institutions/jongno/bid-targets/history")).path("items").get(0);
-        assertEquals("김영업", h.path("requested_by_name").asText());
+        assertEquals("1대리", h.path("requested_by_name").asText());
         assertEquals(0, count("SELECT COUNT(*) FROM INST_BID_TARGET_REQ_ITEM x JOIN APPROVAL_REQUEST r ON r.REQ_ID=x.REQ_ID WHERE r.STATUS='PENDING'"));
     }
 
@@ -693,7 +693,7 @@ public class TargetChangeApiTest {
         jdbc.update("INSERT INTO NOTICE_ROUND (INSTITUTION_ID, ROUND_SEQ, SOURCE_CD, ANCHOR_LAST_BID, OPENED_AT, OPENED_BY)"
                 + " VALUES ('jongno', 1, 'INST_DATA', NULL, '2026-01-01T00:00:00+09:00', '3918264')");
         jdbc.update("INSERT INTO NOTICE_ROUND_LOG (INSTITUTION_ID, ROUND_SEQ, REV_NO, STATUS_CD, HANDLER_EMP_NO, HANDLER_NAME, SCREEN_ID, BUTTON_ID, HANDLED_AT)"
-                + " VALUES ('jongno', 1, 1, 'NO_BID', '3918264', '김영업', 'bid_notice', 'save', ?)", Times.todayKst() + "T09:00:00+09:00");
+                + " VALUES ('jongno', 1, 1, 'NO_BID', '3918264', '1대리', 'bid_notice', 'save', ?)", Times.todayKst() + "T09:00:00+09:00");
         jdbc.update("UPDATE NOTICE_ROUND SET CLOSED_AT='2026-11-17T00:00:00+09:00', CLOSE_REASON_CD='NO_BID', CLOSED_BY='3918264'"
                 + " WHERE INSTITUTION_ID='jongno' AND ROUND_SEQ=1");
     }
@@ -824,7 +824,7 @@ public class TargetChangeApiTest {
         assertEquals(raw(r), 201, status(r));
         assertEquals("VALUE_EDIT", json(r).path("direct_basis").asText());
         assertEquals(1, count("SELECT COUNT(*) FROM INST_BID_TARGET WHERE INSTITUTION_ID='jung' AND REV_NO=2 AND MEMO='설명회 참석'"
-                + " AND EDITOR_NAME='김영업' AND APPROVAL_REQ_ID IS NULL"));
+                + " AND EDITOR_NAME='1대리' AND APPROVAL_REQ_ID IS NULL"));
     }
 
     @Test public void 연도_또는_주_담당_변경_단건은_403_APPROVAL_REQUIRED() throws Exception {
@@ -1316,13 +1316,13 @@ public class TargetChangeApiTest {
 
     /** 061 security 중-1 — 남의 관심 기록은 REV 가 틀려도 STALE(latest 에 남의 이름)이 아니라 403 이고 latest 가 없다. 승인 쪽(replan)도 같은 검사. */
     @Test public void 남의_관심에_TO_GOAL은_틀린_REV여도_403_NOT_WATCH_OWNER_latest_없음() throws Exception {
-        baseSeed();   // nowon 관심 = 김영업(SALES) 것
+        baseSeed();   // nowon 관심 = 1대리(SALES) 것
         final int Y = y();
         MvcResult bad = change(LEAD, req("남의 관심", item("nowon", "TO_GOAL", "target_no", 1, "base_rev_no", 9, "target_year", Y + 1)));
         assertEquals(raw(bad), 403, status(bad));
         assertEquals("NOT_WATCH_OWNER", json(bad).path("detail").path("code").asText());
         assertTrue(json(bad).path("detail").path("latest").isNull());
-        assertFalse(raw(bad).contains("김영업"));
+        assertFalse(raw(bad).contains("1대리"));
         MvcResult ok = change(LEAD, req("남의 관심", item("nowon", "TO_GOAL", "target_no", 1, "base_rev_no", 1, "target_year", Y + 1)));
         assertEquals(403, status(ok));
         assertEquals(0, count("SELECT COUNT(*) FROM INST_BID_TARGET_REQ_ITEM"));
@@ -1572,7 +1572,7 @@ public class TargetChangeApiTest {
 
     @Test
     public void S16_건너뛰기여도_남의_관심_TO_GOAL은_403_NOT_WATCH_OWNER_행_변화_없음() throws Exception {
-        baseSeed();   // nowon 관심 = 김영업(SALES) 것
+        baseSeed();   // nowon 관심 = 1대리(SALES) 것
         settings.setApprovalSkip(true);
         try {
             int tg = count("SELECT COUNT(*) FROM INST_BID_TARGET"), reqs = count("SELECT COUNT(*) FROM APPROVAL_REQUEST");

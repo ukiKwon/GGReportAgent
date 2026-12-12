@@ -36,7 +36,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * 12-08 확정 취소(PREP_LEAD_REOPEN) — 승인된 제안서 [제출]을 담당 영업이 요청하고 영업팀장이 승인해 되돌린다. 준비는 PrepProposalSubmitApiTest 와 같다(복사 — 그 파일은 고치지 않는다).
- * 등장인물(가상): 김영업 3918264(담당 영업)·강팀장 5047192(영업팀장)·박영업 2674805(영업부장)·권전산 4482971(IT).
+ * 등장인물(가상): 1대리 3918264(담당 영업)·강팀장 5047192(영업팀장)·3부장 2674805(영업부장)·5대리 4482971(IT).
  * 참고: 이 클래스는 @Transactional 한 트랜잭션이라 서비스가 403·409 로 '롤백 표시'만 해도 앞서 쓴 행이 남는다 — 실패 뒤 행 상태는 단언하지 않고 상태 코드·코드만 본다.
  */
 @RunWith(SpringRunner.class)
@@ -137,7 +137,7 @@ public class PrepProposalReopenApiTest {
     private void plan(String step, String kind, String day) {
         jdbc.update("INSERT INTO BID_PREP_PLAN (BID_CASE_ID, STEP_CD, REV_NO, KIND_CD, PLAN_DATE, PREV_PLAN_DATE, ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED,"
                         + " SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT, DATE_TBD_YN) VALUES (?,?,?,?,?,NULL,?,?,0,?,?,0,?,0)",
-                bid, step, 1, kind, day, SALES, "김영업", "prep_detail", "plan_set", "2026-12-05T00:00:00+09:00");
+                bid, step, 1, kind, day, SALES, "1대리", "prep_detail", "plan_set", "2026-12-05T00:00:00+09:00");
     }
 
     private void doc(int sort, int checked) {
@@ -155,7 +155,7 @@ public class PrepProposalReopenApiTest {
                 bid, IT, "IT", 1, SALES, "2026-12-05T00:00:00+09:00");
         plan("PROPOSAL", "TARGET", DUE);
         jdbc.update("INSERT INTO TASKS (TASK_ID, BID_CASE_ID, TEAM, STATUS, ASSIGNEE, FINAL_APPROVER) VALUES (?,?,?,?,?,?)",
-                TID, bid, "디자이너", "최종완료", "박디자이너", "표부장");
+                TID, bid, "디자이너", "최종완료", "4사원", "표부장");
         doc(1, 1);
         doc(2, 1);
         jdbc.update("INSERT INTO BID_PREP_ATTACH (BID_CASE_ID, TASK_CD, ORIG_NAME, EXT_CD, SIZE_BYTES, SHA256, STORE_KEY, PII_STATE,"
@@ -374,7 +374,7 @@ public class PrepProposalReopenApiTest {
         submitted();
         long id = created(reopen(SALES, OK_BODY));
         jdbc.update("INSERT INTO BID_PREP_CHECK (BID_CASE_ID, COL_CD, REV_NO, MARK_CD, PREV_MARK_CD, MARK_DATE, ACTOR_EMP_NO, ACTOR_NAME,"
-                + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES (?, 'RESULT', 1, 'LOST', NULL, ?, ?, '김영업', 0, 'seed', 'seed', 1, ?)",
+                + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES (?, 'RESULT', 1, 'LOST', NULL, ?, ?, '1대리', 0, 'seed', 'seed', 1, ?)",
                 bid, Times.todayKst(), SALES, Times.nowIso());
         flushCache();
         MvcResult r = decide(id, LEAD, "APPROVE", "");
@@ -388,7 +388,7 @@ public class PrepProposalReopenApiTest {
         submitted();
         long id = created(reopen(SALES, OK_BODY));
         jdbc.update("INSERT INTO BID_PREP_CHECK (BID_CASE_ID, COL_CD, REV_NO, MARK_CD, PREV_MARK_CD, MARK_DATE, ACTOR_EMP_NO, ACTOR_NAME,"
-                + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES (?, 'PROPOSAL_SUBMIT', 3, 'DONE', 'DONE', ?, ?, '김영업', 0, 'seed', 'seed', 1, ?)",
+                + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES (?, 'PROPOSAL_SUBMIT', 3, 'DONE', 'DONE', ?, ?, '1대리', 0, 'seed', 'seed', 1, ?)",
                 bid, Times.todayKst(), SALES, Times.nowIso());
         flushCache();
         MvcResult r = decide(id, LEAD, "APPROVE", "");

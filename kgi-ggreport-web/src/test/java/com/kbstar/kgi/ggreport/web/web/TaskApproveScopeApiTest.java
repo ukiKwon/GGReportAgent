@@ -26,7 +26,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /**
- * 팀 작업 1차 결재의 건 범위(security F6 12-11). 시드(009·L01, 가상): 이영업 5047192(기관영업부 영업팀장) · 강법원 4159283(기관사업부 영업팀장) ·
+ * 팀 작업 1차 결재의 건 범위(security F6 12-11). 시드(009·L01, 가상): 2과장 5047192(기관영업부 영업팀장) · 13팀장 4159283(기관사업부 영업팀장) ·
  * 6295038(지자체 전산팀장) · 8892046(법원 전산팀장). ⚠️ X-Emp-No 는 자기신고 — 고정하는 것은 업무 규칙이다.
  */
 @RunWith(SpringRunner.class)
@@ -55,9 +55,9 @@ public class TaskApproveScopeApiTest {
         it = "task-as-i-" + k;
         design = "task-as-d-" + k;
         jdbc.update("INSERT INTO BID_CASES (BID_CASE_ID, INSTITUTION_ID) VALUES (?, ?)", bid, "nowon");
-        task(sales, "영업", "김영업");
-        task(it, "전산", "권전산");
-        task(design, "디자이너", "박디자이너");
+        task(sales, "영업", "1대리");
+        task(it, "전산", "5대리");
+        task(design, "디자이너", "4사원");
     }
 
     // ── 도우미 ──────────────────────────────────────────────────────
@@ -103,13 +103,13 @@ public class TaskApproveScopeApiTest {
     @Test
     public void 켜짐_건_부서_밖_영업팀장은_승인도_반려도_403이고_아무것도_안_바뀐다() throws Exception {
         orgOn();
-        int notes = count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT=?", "김영업");
+        int notes = count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT=?", "1대리");
         assertEquals(403, approve(sales, LEAD, true));
         assertEquals(403, approve(sales, LEAD, false));
         assertEquals("1차완료", value("STATUS", sales));
         assertNull(value("LAST_DECISION_CD", sales));
         assertEquals(0, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD IN ('TASK_APPROVE','TASK_REJECT') AND OUTCOME='OK'", bid));
-        assertEquals(notes, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT=?", "김영업"));
+        assertEquals(notes, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT=?", "1대리"));
         assertTrue(count("SELECT COUNT(*) FROM ACCESS_LOG WHERE EVENT_TYPE='DENIED' AND EMP_NO=? AND REQ_PATH=? AND STATUS_CODE=403",
                 LEAD, "/tasks/" + sales + "/approve") >= 2);
     }

@@ -16,7 +16,7 @@ const HTML = src('index.html');
 const SENTINEL_TASK = '비밀수익성확정본과제';
 function view() {
   return { bid_case_id: 'B1', institution_id: 'I1', institution_name: '가람시', state_cd: 'IN_PROGRESS', state_name: '', progress: { done: 1, total: 3 },
-    assignees: [{ emp_no: '1', name: '김영업' }],
+    assignees: [{ emp_no: '1', name: '1대리' }],
     tasks: [{ task_cd: 'T3', name: SENTINEL_TASK, kind_cd: 'REQUIRED', judge_cd: 'FACT', state: 'TODO', can_check: false }],
     viewer: { is_assignee: false, is_head: false, can_unconfirm: false, can_request_open: false, can_withdraw_open: false, can_request_plan_approval: false, can_start_writing: false, can_cancel: false, can_upload: false } };
 }

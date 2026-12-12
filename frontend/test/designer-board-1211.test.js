@@ -55,8 +55,8 @@ test('12-12 읽기 전용 작업함: bid_case_id 를 넘기고, read_only 면 �
 
 test('12-12 읽기 전용 건 자세히: 안내 한 줄·잠금 배너 우선, 쓰기 경로(삭제·다시 점검·체크칸) 숨김, 기관 상세 보기는 보통 단추', function () {
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  assert.strictEqual(dg.READONLY_NOTE, '읽기 전용입니다. 업로드·제출은 담당자가 합니다.');
-  assert.match(html, /<p id="dg-ro-note" class="dg-ro-note" hidden><\/p>/);
+  assert.strictEqual(dg.READONLY_NOTE, '읽기 전용 — 업로드·제출은 담당자가 합니다');
+  assert.match(html, /<div id="dg-ro-note" class="gd-band" role="note" hidden><\/div>/);
   assert.match(html, /<button type="button" id="dg-open-case" hidden>기관 상세 보기<\/button>/);   // link-btn 아님
   assert.match(html, /\.dg-open-row \{ margin:6px 0 10px; \}/);
   assert.strictEqual(dg.OPEN_CASE_FAIL, '이 건의 기관 상세를 열 권한이 없습니다.');

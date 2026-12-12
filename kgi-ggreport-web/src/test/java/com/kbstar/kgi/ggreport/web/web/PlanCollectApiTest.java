@@ -36,7 +36,7 @@ import static org.junit.Assert.assertNull;
 
 /**
  * 사업계획 수집 요청(045) — 요청·덧붙임·취소·권한·처리 목록·내려받기·수집 중 표시·반입 자동 반영·제외·실패·감사·쪽지.
- * ADMIN 8203417(전산팀·마스터), SALES 3918264 김영업, SALES2 7742059 장하윤, DESIGNER 7130526, BUDGET 1857403. 기관 jongno. agent 설정 없음(꺼짐).
+ * ADMIN 8203417(전산팀·마스터), SALES 3918264 1대리, SALES2 7742059 장하윤, DESIGNER 7130526, BUDGET 1857403. 기관 jongno. agent 설정 없음(꺼짐).
  */
 @RunWith(SpringRunner.class)
 @AppTest
@@ -49,7 +49,7 @@ public class PlanCollectApiTest {
     private static final String DESIGNER = "7130526";
     private static final String BUDGET = "1857403";
     private static final String INST = "jongno";
-    private static final String IT_LEAD = "6295038";   // 오전산(전산팀장) — 목록 반출 자격(A2)
+    private static final String IT_LEAD = "6295038";   // 6과장(전산팀장) — 목록 반출 자격(A2)
     private static final String HDR = "기관ID,문서명,원천종류,대상기간시작,대상기간끝,출처URL,확인일,수집자,분야번호,분야명,사업번호,상위사업번호,"
             + "사업명,내용,예산상태,예산금액,예산단위,연차예산,원문쪽,확인상태,진행상태,이행률";
 
@@ -153,7 +153,7 @@ public class PlanCollectApiTest {
         JsonNode it = find(s.path("items"), INST);
         assertEquals(1, it.path("requester_count").asInt());
         assertFalse(it.path("requested_by_me").asBoolean());
-        assertFalse(r.getContentAsString().contains(SALES) || r.getContentAsString().contains("김영업"));
+        assertFalse(r.getContentAsString().contains(SALES) || r.getContentAsString().contains("1대리"));
         assertFalse(body(call(get("/plan-collect/status"), DESIGNER)).path("can_request").asBoolean());
     }
 
@@ -202,7 +202,7 @@ public class PlanCollectApiTest {
         assertFalse(b.path("agent_enabled").asBoolean());
         JsonNode it = find(b.path("items"), INST);
         assertEquals(2, it.path("requester_count").asInt());
-        assertTrue(it.path("requester_names").toString().contains("김영업"));
+        assertTrue(it.path("requester_names").toString().contains("1대리"));
         assertTrue(it.path("requester_names").toString().contains("장하윤"));
         assertEquals("example.kr", it.path("prev_domains").get(0).asText());
         assertFalse(it.path("last_import_at").isNull());
@@ -241,7 +241,7 @@ public class PlanCollectApiTest {
         String text = new String(raw, StandardCharsets.UTF_8);
         assertTrue(text, text.contains("\"jongno\"") && text.contains("\"example.kr\"") && text.contains("\"2\"")
                 && text.contains("jongno_YYYYMMDD_plan.csv"));
-        assertFalse(text.contains(SALES) || text.contains("김영업"));
+        assertFalse(text.contains(SALES) || text.contains("1대리"));
         assertEquals("REQUESTED", state(k));
         assertEquals(1, count("SELECT COUNT(*) FROM INST_PLAN_ACT WHERE ACTION_CD='COLLECT_EXPORT' AND OUTCOME='OK' AND ITEM_COUNT=1"
                 + " AND ACTOR_EMP_NO=? AND FILE_SHA256=?", IT_LEAD, sha256(INST)));

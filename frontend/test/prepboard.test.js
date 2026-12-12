@@ -30,7 +30,7 @@ function infoOf(cd) { return infos.filter(function (i) { return i.cd === cd; })[
 
 function row(o) {
   return Object.assign({ bid_case_id: 'B1', institution_id: 'I1', institution_name: '청주시', state_cd: 'IN_PROGRESS', state_name: '사전준비 중', ended: false,
-    assignee_names: ['김영업'], current_banks: [], can_view: true, can_check: true, is_mine: true, cells: {} }, o || {});
+    assignee_names: ['1대리'], current_banks: [], can_view: true, can_check: true, is_mine: true, cells: {} }, o || {});
 }
 
 // ── 열 머리 2단 ──
@@ -119,7 +119,7 @@ test('cellModel: 담당이 아닌 행·끝난 행은 누를 수 없고, 끝난 �
 
 test('cellAria: 색·글리프가 아니라 말로 전한다', function () {
   const r = row();
-  assert.strictEqual(pb.cellAria(r, infoOf('BOARD_SECRETARIAT'), { mark_cd: 'DONE', marked_on: '2026-11-20', by_name: '김영업' }, MARKS, ''), '청주시 이사회 › 사무국: 완료, 2026-11-20 김영업 체크');
+  assert.strictEqual(pb.cellAria(r, infoOf('BOARD_SECRETARIAT'), { mark_cd: 'DONE', marked_on: '2026-11-20', by_name: '1대리' }, MARKS, ''), '청주시 이사회 › 사무국: 완료, 2026-11-20 1대리 체크');
   assert.strictEqual(pb.cellAria(r, infoOf('PT'), { mark_cd: 'NONE' }, MARKS, ''), '청주시 PT: 시작 전');
   assert.strictEqual(pb.cellAria(r, infoOf('INST_ANALYSIS'), { mark_cd: 'DONE', marked_on: '2026-11-18' }, MARKS, ''), '청주시 기관 정보 분석: 완료, 2026-11-18, 시스템이 채움');
   assert.strictEqual(pb.cellAria(r, infoOf('NOTICE_CHECK'), { notice_status_name: '공고 진행 중' }, MARKS, ''), '청주시 입찰공고확인: 공고 진행 중, 공고 판정에서 가져옴');
@@ -223,17 +223,17 @@ function rateAria(cell) { return pb.cellAria(row(), rateInfo, cell, MARKS, '2026
 
 test('진행 칸: 날짜 칸은 \'예정 △\', 그 밖은 △만 — 저장한 날은 칸에 없고 말풍선·aria에 남는다', function () {
   assert.deepStrictEqual(pb.DATE_COLS, ['FIN_COMMITTEE', 'RATE_PRE', 'BIZ_COMMITTEE', 'PT', 'CEREMONY']);
-  const cell = { mark_cd: 'IN_PROGRESS', marked_on: '2026-11-22', by_name: '김영업' };
+  const cell = { mark_cd: 'IN_PROGRESS', marked_on: '2026-11-22', by_name: '1대리' };
   const html = function (cd) { return pb.cellHtml({ info: infoOf(cd), row: row(), cell: cell, marks: MARKS, today: '2026-11-23', r: 0, c: 1 }); };
   ['FIN_COMMITTEE', 'BIZ_COMMITTEE', 'PT', 'CEREMONY'].forEach(function (cd) {
     const h = html(cd);
     assert.ok(h.indexOf('<span class="pb-plan">예정<svg class="pb-g prog"') > 0 && h.indexOf('pb-d') < 0 && h.indexOf('data-mk="IN_PROGRESS"') > 0, cd);
-    assert.ok(/ title="[^"]*체크한 날 2026-11-22 · 체크한 사람 김영업/.test(h), cd);
+    assert.ok(/ title="[^"]*체크한 날 2026-11-22 · 체크한 사람 1대리/.test(h), cd);
   });
   const other = html('BOARD_AUDIT');
   assert.ok(other.indexOf('pb-g prog') > 0 && other.indexOf('예정') < 0 && other.indexOf('pb-d') < 0);
-  assert.strictEqual(pb.cellAria(row(), infoOf('FIN_COMMITTEE'), cell, MARKS, ''), '청주시 가격결정위원회: 진행, 예정일 미정, 2026-11-22 김영업 체크');
-  assert.strictEqual(pb.cellAria(row(), infoOf('BOARD_AUDIT'), cell, MARKS, ''), '청주시 이사회 › 감사·감시: 진행, 2026-11-22 김영업 체크');
+  assert.strictEqual(pb.cellAria(row(), infoOf('FIN_COMMITTEE'), cell, MARKS, ''), '청주시 가격결정위원회: 진행, 예정일 미정, 2026-11-22 1대리 체크');
+  assert.strictEqual(pb.cellAria(row(), infoOf('BOARD_AUDIT'), cell, MARKS, ''), '청주시 이사회 › 감사·감시: 진행, 2026-11-22 1대리 체크');
 });
 
 test('금리 승인: 승인 \'MM-DD ✓\'(날짜 없으면 ✓)·진행 \'예정 △\'·비대상 —·시작 전 빈칸, 늘 읽기 전용', function () {
@@ -273,13 +273,13 @@ test('금리 승인 aria·말풍선·머리: 말로 전하고 \'승인일\' 작�
 
 // ── 12-08 마무리(NEXT 153): 끝난 줄·자동 칸·표 안 금리 승인 ──
 test('끝난 줄의 진행 칸은 △만 — \'예정\' 글자·낭독·말풍선·칸 색 없음(qa 12-08 P2-1)', function () {
-  const cell = { mark_cd: 'IN_PROGRESS', marked_on: '2026-11-22', by_name: '김영업' };
+  const cell = { mark_cd: 'IN_PROGRESS', marked_on: '2026-11-22', by_name: '1대리' };
   const ended = row({ ended: true });
   ['FIN_COMMITTEE', 'BIZ_COMMITTEE', 'PT', 'CEREMONY'].forEach(function (cd) {
     const h = pb.cellHtml({ info: infoOf(cd), row: ended, cell: cell, marks: MARKS, today: '2026-11-23', r: 0, c: 1 });
     assert.ok(h.indexOf('pb-g prog') > 0 && h.indexOf('pb-plan') < 0 && h.indexOf('예정') < 0 && h.indexOf('data-mk=') < 0 && h.indexOf('pb-d') < 0, cd);
   });
-  assert.strictEqual(pb.cellAria(ended, infoOf('PT'), cell, MARKS, ''), '청주시 PT: 진행, 2026-11-22 김영업 체크');
+  assert.strictEqual(pb.cellAria(ended, infoOf('PT'), cell, MARKS, ''), '청주시 PT: 진행, 2026-11-22 1대리 체크');
   const rate = { state: 'OPEN', hold_cd: 'TARGET', approved_on: null };
   const h = rateHtml(rate, { ended: true });
   assert.ok(h.indexOf('<span class="pb-in"><svg class="pb-g prog"') > 0 && h.indexOf('예정') < 0 && h.indexOf('data-mk=') < 0);
@@ -316,7 +316,7 @@ test('디자인 P3(12-08): 범례 세모는 낭독 말이 있고, 강제 색 검
 // ── 표 전체 ──
 test('tableHtml: 머리 2줄·행마다 이름 칸 + 27칸·aria 수·끝난 행·이름 링크 여부', function () {
   const rows = [
-    row({ bid_case_id: 'B1', cells: { PT: { mark_cd: 'DONE', marked_on: '2026-11-22', rev_no: 1, by_name: '김영업' } } }),
+    row({ bid_case_id: 'B1', cells: { PT: { mark_cd: 'DONE', marked_on: '2026-11-22', rev_no: 1, by_name: '1대리' } } }),
     row({ bid_case_id: 'B2', institution_name: '진주시', ended: true, state_name: '확정 취소', can_view: false, can_check: false, is_mine: false }),
   ];
   const h = pb.tableHtml({ columns: COLUMNS, groups: GROUPS, marks: MARKS, rows: rows, today: '2026-11-23', pending: {}, failed: {} });
@@ -514,10 +514,10 @@ test('infoParts: 이름 칸·손 칸·빈 칸·자동·공고·바꿀 수 없는
   assert.strictEqual(flat(name), '청주시|상태=사전준비 중|입찰 예정일(추정)=2027-03-10|현재 금고=국민은행, 신한은행');
   assert.strictEqual(name.tail, '');
   assert.strictEqual(pb.infoParts(row({ can_view: false }), null, null, MARKS).tail, pb.T.infoNoView);
-  const done = pb.infoParts(r, infoOf('BOARD_SECRETARIAT'), { mark_cd: 'DONE', marked_on: '2026-11-20', by_name: '김영업' }, MARKS);
-  assert.strictEqual(flat(done), '칸=이사회 › 사무국|표시=완료|체크한 날=2026-11-20|체크한 사람=김영업');
+  const done = pb.infoParts(r, infoOf('BOARD_SECRETARIAT'), { mark_cd: 'DONE', marked_on: '2026-11-20', by_name: '1대리' }, MARKS);
+  assert.strictEqual(flat(done), '칸=이사회 › 사무국|표시=완료|체크한 날=2026-11-20|체크한 사람=1대리');
   assert.strictEqual(done.tail, '');
-  assert.strictEqual(pb.infoParts(row({ can_check: false }), infoOf('PT'), { mark_cd: 'DONE', marked_on: '2026-11-20', by_name: '김영업' }, MARKS).tail, '체크는 이 기관의 담당 영업만 합니다.');
+  assert.strictEqual(pb.infoParts(row({ can_check: false }), infoOf('PT'), { mark_cd: 'DONE', marked_on: '2026-11-20', by_name: '1대리' }, MARKS).tail, '체크는 이 기관의 담당 영업만 합니다.');
   const none = pb.infoParts(r, infoOf('PT'), { mark_cd: 'NONE' }, MARKS);
   assert.strictEqual(flat(none), '칸=PT|표시=시작 전');
   assert.strictEqual(none.tail, '— 아직 체크하지 않았습니다.');
@@ -534,19 +534,19 @@ test('infoText: 칸 말풍선 한 줄 — 상태·예정일·금고·체크한 �
   const r = row({ bid_expected_date: '2027-03-10', current_banks: [{ bank_name: '국민은행' }, { bank_name: '신한은행' }] });
   assert.strictEqual(pb.infoText(r, null, null, MARKS), '청주시 · 상태 사전준비 중 · 입찰 예정일(추정) 2027-03-10 · 현재 금고 국민은행, 신한은행');
   assert.ok(pb.infoText(row({ can_view: false }), null, null, MARKS).indexOf(pb.T.infoNoView) > 0);
-  const done = pb.infoText(row({ can_check: false }), infoOf('PT'), { mark_cd: 'DONE', marked_on: '2026-11-20', by_name: '김영업' }, MARKS);
-  assert.ok(done.indexOf('체크한 사람 김영업') > 0 && done.indexOf('체크한 날 2026-11-20') > 0 && done.indexOf('체크는 이 기관의 담당 영업만 합니다.') > 0, done);
+  const done = pb.infoText(row({ can_check: false }), infoOf('PT'), { mark_cd: 'DONE', marked_on: '2026-11-20', by_name: '1대리' }, MARKS);
+  assert.ok(done.indexOf('체크한 사람 1대리') > 0 && done.indexOf('체크한 날 2026-11-20') > 0 && done.indexOf('체크는 이 기관의 담당 영업만 합니다.') > 0, done);
   assert.ok(pb.infoText(r, infoOf('PT'), { mark_cd: 'NONE' }, MARKS).indexOf('아직 체크하지 않았습니다.') > 0);
   // 칸 마크업: 담당 아닌 사람(읽기 전용 칸)도 title에 체크한 사람 이름이 있다(규칙 21행). 이름·칸에도 title.
   const info = infoOf('PT');
-  const td = pb.cellHtml({ info: info, row: row({ can_check: false }), cell: { mark_cd: 'DONE', marked_on: '2026-11-20', by_name: '김영업' }, marks: MARKS, today: '2026-12-01', r: 0, c: 1 });
-  assert.ok(/ title="[^"]*체크한 사람 김영업[^"]*"/.test(td), td);
+  const td = pb.cellHtml({ info: info, row: row({ can_check: false }), cell: { mark_cd: 'DONE', marked_on: '2026-11-20', by_name: '1대리' }, marks: MARKS, today: '2026-12-01', r: 0, c: 1 });
+  assert.ok(/ title="[^"]*체크한 사람 1대리[^"]*"/.test(td), td);
   const th = pb.rowHtml({ row: r, infos: [info], marks: MARKS, today: '2026-12-01', r: 0 });
   assert.ok(/<th scope="row"[^>]* title="청주시 · 상태 사전준비 중 · 입찰 예정일\(추정\) 2027-03-10 · 현재 금고 국민은행, 신한은행"/.test(th), th);
   const evil = pb.cellHtml({ info: info, row: row(), cell: { mark_cd: 'DONE', marked_on: '2026-11-20', by_name: '"><i>' }, marks: MARKS, today: '2026-12-01', r: 0, c: 1 });
   assert.ok(evil.indexOf('<i>') < 0 && evil.indexOf('&lt;i&gt;') > 0);
   // aria-label에는 이미 있던 내용만 — 말풍선 문장을 낭독에 덧붙이지 않는다
-  assert.ok(td.indexOf('aria-label="' + pb.cellAria(row({ can_check: false }), info, { mark_cd: 'DONE', marked_on: '2026-11-20', by_name: '김영업' }, MARKS, '2026-12-01') + '"') > 0);
+  assert.ok(td.indexOf('aria-label="' + pb.cellAria(row({ can_check: false }), info, { mark_cd: 'DONE', marked_on: '2026-11-20', by_name: '1대리' }, MARKS, '2026-12-01') + '"') > 0);
 });
 
 test('현황 표 아래 범례: #pb-info 없음, 범례는 표 상자 뒤, 머리말 \'표시\', 소스에 paintInfo 없음', function () {
@@ -561,8 +561,8 @@ test('현황 표 아래 범례: #pb-info 없음, 범례는 표 상자 뒤, 머�
 
 test('menuHtml: 4가지 값(키 1~4)·현재 값 aria-checked·마지막 체크 줄', function () {
   const r = row();
-  const h = pb.menuHtml(r, infoOf('BOARD_SECRETARIAT'), { mark_cd: 'IN_PROGRESS', marked_on: '2026-11-20', by_name: '김영업' }, MARKS);
-  assert.ok(h.indexOf('<b>이사회 › 사무국 — 청주시</b>마지막 체크 2026-11-20 김영업') > 0);
+  const h = pb.menuHtml(r, infoOf('BOARD_SECRETARIAT'), { mark_cd: 'IN_PROGRESS', marked_on: '2026-11-20', by_name: '1대리' }, MARKS);
+  assert.ok(h.indexOf('<b>이사회 › 사무국 — 청주시</b>마지막 체크 2026-11-20 1대리') > 0);
   assert.strictEqual((h.match(/role="menuitemradio"/g) || []).length, 4);
   assert.deepStrictEqual((h.match(/data-mk="[A-Z_]+"/g) || []), ['data-mk="DONE"', 'data-mk="IN_PROGRESS"', 'data-mk="NA"', 'data-mk="NONE"']);
   assert.ok(/aria-checked="true"[^>]*data-mk="IN_PROGRESS"/.test(h) && (h.match(/aria-checked="true"/g) || []).length === 1);
@@ -600,13 +600,13 @@ test('개설 전 손 칸: cellModel.pre·aria 꼬리·info 꼬리·is-pre — AU
   assert.strictEqual(pb.cellModel(infoOf('NOTICE_CHECK'), pre, {}, '').pre, false);
   assert.strictEqual(pb.cellModel(infoOf('PT'), row({ can_check: false }), {}, '').pre, false);
   assert.strictEqual(pb.cellAria(pre, infoOf('PT'), { mark_cd: 'NONE' }, MARKS, ''), '청주시 PT: 시작 전, 개설 승인 뒤 담당 영업이 체크');
-  assert.strictEqual(pb.cellAria(pre, infoOf('PT'), { mark_cd: 'DONE', marked_on: '2026-11-20', by_name: '김영업' }, MARKS, ''),
-    '청주시 PT: 완료, 2026-11-20 김영업 체크, 개설 승인 뒤 담당 영업이 체크');
+  assert.strictEqual(pb.cellAria(pre, infoOf('PT'), { mark_cd: 'DONE', marked_on: '2026-11-20', by_name: '1대리' }, MARKS, ''),
+    '청주시 PT: 완료, 2026-11-20 1대리 체크, 개설 승인 뒤 담당 영업이 체크');
   assert.ok(pb.cellAria(pre, infoOf('PROFIT'), { mark_cd: 'DONE' }, MARKS, '').indexOf('개설 승인 뒤') < 0, 'AUTO 칸 꼬리 없음');
   assert.ok(pb.cellAria(pre, infoOf('NOTICE_CHECK'), {}, MARKS, '').indexOf('개설 승인 뒤') < 0, 'NOTICE 칸 꼬리 없음');
   assert.ok(pb.cellAria(row({ can_check: false }), infoOf('PT'), { mark_cd: 'NONE' }, MARKS, '').indexOf('개설 승인 뒤') < 0, '다른 담당 줄은 그대로(P3 미적용)');
   assert.strictEqual(pb.infoParts(pre, infoOf('PT'), { mark_cd: 'NONE' }, MARKS).tail, '— 아직 체크하지 않았습니다. 개설 승인 뒤 정해지는 담당 영업이 체크합니다.');
-  assert.strictEqual(pb.infoParts(pre, infoOf('PT'), { mark_cd: 'DONE', marked_on: '2026-11-20', by_name: '김영업' }, MARKS).tail, pb.T.infoPre);
+  assert.strictEqual(pb.infoParts(pre, infoOf('PT'), { mark_cd: 'DONE', marked_on: '2026-11-20', by_name: '1대리' }, MARKS).tail, pb.T.infoPre);
   assert.strictEqual(pb.infoParts(pre, infoOf('PROFIT'), { mark_cd: 'DONE' }, MARKS).tail, '— ' + pb.T.infoAuto, 'AUTO 꼬리 그대로');
   const h = pb.cellHtml({ info: infoOf('PT'), row: pre, cell: { mark_cd: 'NONE' }, marks: MARKS, today: '', r: 0, c: 14 });
   assert.ok(/class="[^"]*\bis-pre\b/.test(h) && h.indexOf('aria-readonly="true"') > 0 && h.indexOf('<button') < 0);
@@ -677,9 +677,9 @@ test('S3a 체크 메뉴: RESULT는 columns[].marks(선정·탈락·대상 아님
 
 test('S3a 결과발표 칸: 선정·탈락은 글리프 대신 이름 글자(색만으로 구분하지 않음)', function () {
   const merged = pb.mergeResultMarks(MARKS, RES_MARKS);
-  const won = pb.cellHtml({ info: info28('RESULT'), row: row(), cell: { mark_cd: 'WON', marked_on: '2026-11-22', by_name: '김영업' }, marks: merged, today: '2026-11-23', r: 0, c: 15 });
+  const won = pb.cellHtml({ info: info28('RESULT'), row: row(), cell: { mark_cd: 'WON', marked_on: '2026-11-22', by_name: '1대리' }, marks: merged, today: '2026-11-23', r: 0, c: 15 });
   assert.ok(/<span class="pb-tx pb-won">선정<\/span>/.test(won) && won.indexOf('<svg') < 0 && won.indexOf('pb-d') < 0);
-  assert.ok(won.indexOf('aria-label="청주시 결과발표: 선정, 2026-11-22 김영업 체크"') > 0);
+  assert.ok(won.indexOf('aria-label="청주시 결과발표: 선정, 2026-11-22 1대리 체크"') > 0);
   const lost = pb.cellHtml({ info: info28('RESULT'), row: row({ can_check: false }), cell: { mark_cd: 'LOST' }, marks: merged, today: '', r: 0, c: 15 });
   assert.ok(/<span class="pb-tx pb-lost">탈락<\/span>/.test(lost) && lost.indexOf('aria-readonly="true"') > 0);
   assert.strictEqual(pb.cellModel(info28('RESULT'), row(), { mark_cd: 'WON' }, '').mark, 'WON', '모르는 값이 아니다');
@@ -696,7 +696,7 @@ test('S3a result_recheck: 옛 완료·진행이 남은 결과발표 칸에만 \'
   assert.strictEqual(m.recheck, true);
   assert.strictEqual(m.tint, '', '완료처럼 색칠하지 않는다');
   assert.strictEqual(m.glyph, 'prog');
-  const h = pb.cellHtml({ info: info28('RESULT'), row: rc, cell: { mark_cd: 'IN_PROGRESS', marked_on: '2026-11-10', by_name: '김영업' }, marks: merged, today: '2026-11-23', r: 0, c: 15 });
+  const h = pb.cellHtml({ info: info28('RESULT'), row: rc, cell: { mark_cd: 'IN_PROGRESS', marked_on: '2026-11-10', by_name: '1대리' }, marks: merged, today: '2026-11-23', r: 0, c: 15 });
   assert.ok(h.indexOf('<span class="pb-rc">추가확인</span>') > 0);
   assert.ok(/ title="[^"]*추가 확인 필요 — 선정·탈락을 골라 주세요[^"]*"/.test(h));
   assert.ok(h.indexOf('data-mk=') < 0 || h.indexOf('data-mk="IN_PROGRESS"') < 0, '칸 색(data-mk) 없음');

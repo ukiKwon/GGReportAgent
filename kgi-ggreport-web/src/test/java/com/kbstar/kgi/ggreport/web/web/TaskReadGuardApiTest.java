@@ -30,8 +30,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 /**
- * 팀 작업 읽기 끝점의 신원·범위(security F2 12-11). 시드(009·L01, 가상): 김영업 3918264 · 이영업 5047192 · 박영업 2674805(영업부장) ·
- * 권전산 4482971 · 6295038(전산팀장). ⚠️ X-Emp-No 는 자기신고 — 고정하는 것은 업무 규칙이다.
+ * 팀 작업 읽기 끝점의 신원·범위(security F2 12-11). 시드(009·L01, 가상): 1대리 3918264 · 2과장 5047192 · 3부장 2674805(영업부장) ·
+ * 5대리 4482971 · 6295038(전산팀장). ⚠️ X-Emp-No 는 자기신고 — 고정하는 것은 업무 규칙이다.
  */
 @RunWith(SpringRunner.class)
 @AppTest
@@ -59,8 +59,8 @@ public class TaskReadGuardApiTest {
         sales = "task-rg-s-" + k;
         it = "task-rg-i-" + k;
         jdbc.update("INSERT INTO BID_CASES (BID_CASE_ID, INSTITUTION_ID) VALUES (?, ?)", bid, "nowon");
-        task(sales, "영업", "김영업");
-        task(it, "전산", "권전산");
+        task(sales, "영업", "1대리");
+        task(it, "전산", "5대리");
         jdbc.update("INSERT INTO BID_IT_ASSIGNMENT (BID_CASE_ID, EMP_NO, KIND_CD, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT) VALUES (?,?,?,1,?,?)",
                 bid, "4482971", "IT", LEAD, "2026-12-11T00:00:00+09:00");
     }
@@ -153,7 +153,7 @@ public class TaskReadGuardApiTest {
     @Test
     public void 꺼짐_디자이너_본인은_handoff와_같은_건_영업_파일을_본다() throws Exception {
         String design = "task-rg-d-" + bid.substring("bc-rg-".length());
-        task(design, "디자이너", "박디자이너");
+        task(design, "디자이너", "4사원");
         File f = 작업_파일(sales, "a.png");
         try {
             assertEquals(200, handoff(design, DESIGNER));

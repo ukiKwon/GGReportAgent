@@ -116,11 +116,11 @@ test('myRecipients: 쪽지함 조회 키는 소속과 이름 둘 다 (빈 값은
 
 test('myRecipients: 로그인한 사번도 조회 키에 들어간다(결재 알림 쪽지는 사번 앞으로 온다)', function () {
   freshLS();
-  store.saveProfile({ name: '김영업', team: '영업팀' });
+  store.saveProfile({ name: '1대리', team: '영업팀' });
   store.saveSession({ mode: 'account', id: 'x', emp: '3918264' });
-  assert.deepStrictEqual(store.myRecipients(), ['영업팀', '김영업', '3918264']);
+  assert.deepStrictEqual(store.myRecipients(), ['영업팀', '1대리', '3918264']);
   store.saveSession({ mode: 'guest', id: '' });                  // 둘러보기는 사번이 없다
-  assert.deepStrictEqual(store.myRecipients(), ['영업팀', '김영업']);
+  assert.deepStrictEqual(store.myRecipients(), ['영업팀', '1대리']);
 });
 
 test('orgLabel: 같은 사번일 때만 읽히고 로그아웃에 지워진다', function () {

@@ -22,7 +22,7 @@ public final class TestGoals {
         }
         int no = jdbc.queryForObject("SELECT COALESCE(MAX(TARGET_NO), 0) FROM INST_BID_TARGET WHERE INSTITUTION_ID=?", Integer.class, inst) + 1;
         jdbc.update("INSERT INTO INST_BID_TARGET (INSTITUTION_ID, TARGET_NO, REV_NO, ACTION_CD, KIND_CD, TARGET_YEAR, TAG_CD, EDITOR_EMP_NO, EDITOR_NAME,"
-                + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES (?, ?, 1, 'SAVE', 'GOAL', ?, 'NEW', '3918264', '김영업',"
+                + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES (?, ?, 1, 'SAVE', 'GOAL', ?, 'NEW', '3918264', '1대리',"
                 + " 0, 'bid_board', 'seed', 1, '2026-11-25T00:00:00+09:00')", inst, no, y);
         return no;
     }

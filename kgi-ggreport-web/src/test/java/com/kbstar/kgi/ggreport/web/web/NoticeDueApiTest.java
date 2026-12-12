@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /**
- * NEXT 120 ⑥ — GET /me/notice-due(담당 시작화면 한 줄)와 팀장 쪽지 훑기. 시드: 영업팀 김영업 3918264·윤서준 3361829(결재자 = 영업팀장 이영업 5047192, 수동), 디자이너 7130526.
+ * NEXT 120 ⑥ — GET /me/notice-due(담당 시작화면 한 줄)와 팀장 쪽지 훑기. 시드: 영업팀 1대리 3918264·윤서준 3361829(결재자 = 영업팀장 2과장 5047192, 수동), 디자이너 7130526.
  * 건은 POST /bidcases + 배정 API + BID_PREP 직접 INSERT 로 만든다(BidAssignmentApiTest·BidTargetApiTest 방식). 훑기는 sweep(today)를 직접 부른다.
  * ⚠️ X-Emp-No 는 자기신고다 — 여기서 고정하는 것은 업무 규칙이지 사칭 방지가 아니다.
  */
@@ -115,14 +115,14 @@ public class NoticeDueApiTest {
     private void mark(String bc, String col, String markCd) {
         jdbc.update("INSERT INTO BID_PREP_CHECK (BID_CASE_ID, COL_CD, REV_NO, MARK_CD, PREV_MARK_CD, MARK_DATE, ACTOR_EMP_NO, ACTOR_NAME,"
                 + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT)"
-                + " VALUES (?, ?, 1, ?, NULL, ?, ?, '김영업', 0, 'seed', 'seed', 1, '2026-11-25T00:00:00+09:00')", bc, col, markCd, today(), MEMBER);
+                + " VALUES (?, ?, 1, ?, NULL, ?, ?, '1대리', 0, 'seed', 'seed', 1, '2026-11-25T00:00:00+09:00')", bc, col, markCd, today(), MEMBER);
     }
 
     private void addTarget(String bc, String tag) {
         int no = count("SELECT COALESCE(MAX(TARGET_NO), 0) + 1 FROM INST_BID_TARGET WHERE INSTITUTION_ID = ?", INST);
         jdbc.update("INSERT INTO INST_BID_TARGET (INSTITUTION_ID, TARGET_NO, REV_NO, ACTION_CD, KIND_CD, TARGET_YEAR, TAG_CD, EDITOR_EMP_NO, EDITOR_NAME,"
                 + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT, BID_SUBJECT_CD, BID_CASE_ID)"
-                + " VALUES (?, ?, 1, 'SAVE', 'GOAL', ?, ?, '3918264', '김영업', 0, 'bid_board', 'seed', 1, '2026-11-25T00:00:00+09:00', 'MAIN_BANK', ?)",
+                + " VALUES (?, ?, 1, 'SAVE', 'GOAL', ?, ?, '3918264', '1대리', 0, 'bid_board', 'seed', 1, '2026-11-25T00:00:00+09:00', 'MAIN_BANK', ?)",
                 INST, no, Integer.parseInt(today().substring(0, 4)), tag, bc);
     }
 
@@ -130,7 +130,7 @@ public class NoticeDueApiTest {
         jdbc.update("INSERT INTO NOTICE_ROUND (INSTITUTION_ID, ROUND_SEQ, SOURCE_CD, OPENED_AT, OPENED_BY)"
                 + " VALUES (?, 1, 'INST_DATA', '2026-01-01T00:00:00+09:00', '3918264')", INST);
         jdbc.update("INSERT INTO NOTICE_ROUND_LOG (INSTITUTION_ID, ROUND_SEQ, REV_NO, STATUS_CD, NEXT_CHECK_DATE, HANDLER_EMP_NO, HANDLER_NAME, SCREEN_ID, BUTTON_ID, HANDLED_AT)"
-                + " VALUES (?, 1, 1, ?, ?, '3918264', '김영업', 'bid_notice', 'save', '2026-11-16T00:00:00+09:00')", INST, status, next);
+                + " VALUES (?, 1, 1, ?, ?, '3918264', '1대리', 'bid_notice', 'save', '2026-11-16T00:00:00+09:00')", INST, status, next);
     }
 
     // ── 시작화면 줄 ──────────────────────────────────────────────────
@@ -305,7 +305,7 @@ public class NoticeDueApiTest {
         String id = noteId(bc, daysAgo(2));
         jdbc.update("UPDATE BID_ASSIGNMENT SET ACTIVE_YN = 0 WHERE BID_CASE_ID = ?", bc);
         assertNull(item(getAs(MEMBER), bc));   // 담당이 없으니 시작화면 줄은 없다
-        service.sweep(today());                // 확정자 = 김영업(팀원) → 그의 팀장
+        service.sweep(today());                // 확정자 = 1대리(팀원) → 그의 팀장
         assertEquals(1, notesFor(LEAD, id));
         jdbc.update("DELETE FROM NOTIFICATIONS WHERE NOTIFICATION_ID = ?", id);
         jdbc.update("UPDATE BID_PREP SET CONFIRMED_BY = ? WHERE BID_CASE_ID = ?", LEAD, bc);

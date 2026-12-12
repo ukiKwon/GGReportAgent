@@ -32,8 +32,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /**
- * 영업 작업 승인 뒤 잠금·[승인 취소](사용자 12-08). 시드(009, 가상): 김영업 3918264(영업팀) · 이영업 5047192(영업팀장) · 박영업 2674805(영업부장) ·
- * 박디자이너 7130526 · 권전산 4482971(전산팀) · 6295038(전산팀장). ⚠️ X-Emp-No 는 자기신고 — 고정하는 것은 업무 규칙이다.
+ * 영업 작업 승인 뒤 잠금·[승인 취소](사용자 12-08). 시드(009, 가상): 1대리 3918264(영업팀) · 2과장 5047192(영업팀장) · 3부장 2674805(영업부장) ·
+ * 4사원 7130526 · 5대리 4482971(전산팀) · 6295038(전산팀장). ⚠️ X-Emp-No 는 자기신고 — 고정하는 것은 업무 규칙이다.
  */
 @RunWith(SpringRunner.class)
 @AppTest
@@ -63,8 +63,8 @@ public class TaskReopenApiTest {
         jdbc.update("INSERT INTO BID_CASES (BID_CASE_ID, INSTITUTION_ID) VALUES (?, ?)", bid, "nowon");
         sales = "task-ro-s-" + k;
         it = "task-ro-i-" + k;
-        task(sales, "영업", "2차완료", "김영업");
-        task(it, "전산", "2차완료", "권전산");
+        task(sales, "영업", "2차완료", "1대리");
+        task(it, "전산", "2차완료", "5대리");
     }
 
     // ── 도우미 ──────────────────────────────────────────────────────
@@ -138,15 +138,15 @@ public class TaskReopenApiTest {
 
     @Test
     public void 전산팀장이_취소하면_작성중이_되고_담당에게_쪽지_감사는_TEAM_IT() throws Exception {
-        int before = count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE TASK_ID=? AND RECIPIENT=?", it, "권전산");
+        int before = count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE TASK_ID=? AND RECIPIENT=?", it, "5대리");
         JsonNode s = state(it, IT_LEAD);
         assertTrue(s.path("can_reopen").asBoolean());
         assertEquals("APPROVED", s.path("lock_code").asText());
         assertEquals("NOT_ALLOWED", state(it, LEAD).path("reopen_block").asText());
         assertEquals(200, reopen(it, IT_LEAD, "보완").getStatus());
         assertEquals("작성중", status(it));
-        assertEquals(before + 1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE TASK_ID=? AND RECIPIENT=?", it, "권전산"));
-        assertTrue(count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE TASK_ID=? AND RECIPIENT=? AND CONTENT LIKE '%전산 작업물%'", it, "권전산") >= 1);
+        assertEquals(before + 1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE TASK_ID=? AND RECIPIENT=?", it, "5대리"));
+        assertTrue(count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE TASK_ID=? AND RECIPIENT=? AND CONTENT LIKE '%전산 작업물%'", it, "5대리") >= 1);
         assertEquals(1, itActs("OK"));
         assertEquals(200, draft(it, "4482971").getStatus());
         MockHttpServletResponse again = reopen(it, IT_LEAD, "다시");
@@ -170,7 +170,7 @@ public class TaskReopenApiTest {
     @Test
     public void 전산_취소_때_디자이너가_작성중이면_전산용_쪽지() throws Exception {
         String d = "task-ro-d-" + k;
-        task(d, "디자이너", "작성중", "박디자이너");
+        task(d, "디자이너", "작성중", "4사원");
         MockHttpServletResponse r = reopen(it, IT_LEAD, "보완");
         assertEquals(200, r.getStatus());
         assertTrue(json.readTree(r.getContentAsString(StandardCharsets.UTF_8)).path("designer_notified").asBoolean());
@@ -182,7 +182,7 @@ public class TaskReopenApiTest {
     @Test
     public void 전산_취소도_디자이너가_검토_중이거나_최종완료면_409() throws Exception {
         String d = "task-ro-d-" + k;
-        task(d, "디자이너", "1차완료", "박디자이너");
+        task(d, "디자이너", "1차완료", "4사원");
         assertEquals("DESIGN_IN_PROGRESS", code(reopen(it, IT_LEAD, "보완")));
         jdbc.update("UPDATE TASKS SET STATUS='최종완료' WHERE TASK_ID=?", d);
         assertEquals("DESIGN_FINALIZED", code(reopen(it, IT_LEAD, "보완")));
@@ -192,7 +192,7 @@ public class TaskReopenApiTest {
     @Test
     public void 전산_승인_취소_뒤_재승인하면_디자이너_작업_요청_쪽지가_다시_한_통() throws Exception {
         String d = "task-ro-d-" + k;
-        task(d, "디자이너", "작성중", "박디자이너");
+        task(d, "디자이너", "작성중", "4사원");
         jdbc.update("INSERT INTO BID_IT_ASSIGNMENT (BID_CASE_ID, EMP_NO, KIND_CD, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT) VALUES (?,?,'DS',1,?,?)",
                 bid, DESIGNER, LEAD, "2026-12-11T00:00:00+09:00");
         jdbc.update("UPDATE TASKS SET STATUS='1차완료' WHERE TASK_ID=?", it);
@@ -251,11 +251,11 @@ public class TaskReopenApiTest {
 
     @Test
     public void 영업팀장이_사유를_적어_취소하면_작성중이_되고_담당에게_쪽지_감사_한_줄() throws Exception {
-        int before = count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE TASK_ID=? AND RECIPIENT=?", sales, "김영업");
+        int before = count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE TASK_ID=? AND RECIPIENT=?", sales, "1대리");
         MockHttpServletResponse r = reopen(sales, LEAD, "표 수치를 보완해 주세요");
         assertEquals(200, r.getStatus());
         assertEquals("작성중", status(sales));
-        assertEquals(before + 1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE TASK_ID=? AND RECIPIENT=?", sales, "김영업"));
+        assertEquals(before + 1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE TASK_ID=? AND RECIPIENT=?", sales, "1대리"));
         assertEquals(1, acts("OK"));
         assertEquals("다시 열리면 담당이 고칠 수 있다", 200, draft(sales, SALES).getStatus());
         JsonNode after = state(sales, LEAD);
@@ -266,7 +266,7 @@ public class TaskReopenApiTest {
 
     @Test
     public void 팀장_담당_건은_영업부장만_취소한다() throws Exception {
-        jdbc.update("UPDATE TASKS SET ASSIGNEE='이영업' WHERE TASK_ID=?", sales);
+        jdbc.update("UPDATE TASKS SET ASSIGNEE='2과장' WHERE TASK_ID=?", sales);
         assertEquals(403, reopen(sales, LEAD, "보완").getStatus());
         assertEquals("2차완료", status(sales));
         assertEquals(200, reopen(sales, HEAD, "보완").getStatus());
@@ -314,7 +314,7 @@ public class TaskReopenApiTest {
     @Test
     public void 디자이너가_작성중이면_취소되고_디자이너에게_사번_쪽지() throws Exception {
         String d = "task-ro-d-" + k;
-        task(d, "디자이너", "작성중", "박디자이너");
+        task(d, "디자이너", "작성중", "4사원");
         int before = count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE TASK_ID=? AND RECIPIENT=?", d, DESIGNER);
         MockHttpServletResponse r = reopen(sales, LEAD, "보완");
         assertEquals(200, r.getStatus());
@@ -325,7 +325,7 @@ public class TaskReopenApiTest {
     @Test
     public void 디자이너가_검토_결재_중이거나_최종완료면_409() throws Exception {
         String d = "task-ro-d-" + k;
-        task(d, "디자이너", "1차완료", "박디자이너");
+        task(d, "디자이너", "1차완료", "4사원");
         MockHttpServletResponse r1 = reopen(sales, LEAD, "보완");
         assertEquals(409, r1.getStatus());
         assertEquals("DESIGN_IN_PROGRESS", code(r1));

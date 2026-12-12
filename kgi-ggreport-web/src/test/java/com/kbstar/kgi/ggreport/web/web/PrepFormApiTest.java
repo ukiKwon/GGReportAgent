@@ -28,8 +28,8 @@ import static org.junit.Assert.assertTrue;
 
 /**
  * NEXT 100 S2 — 사전준비 양식 '기관 정보 요약'(049) API. PrepApiTest 와 같은 방식(건 확정 → 개설 → 승인으로 IN_PROGRESS)으로 건을 만든다.
- * 시드: 영업팀 김영업 3918264(확정자, 담당 아님)·윤서준 3361829(담당), 영업팀장 이영업 5047192, 영업부장 박영업 2674805,
- * 디자이너 박디자이너 7130526·신유나 1625983, 전산팀 권전산 4482971. 기관 nowon 의 기관장·약정·사업계획은 이 시험이 직접 넣는다(롤백된다).
+ * 시드: 영업팀 1대리 3918264(확정자, 담당 아님)·윤서준 3361829(담당), 영업팀장 2과장 5047192, 영업부장 3부장 2674805,
+ * 디자이너 4사원 7130526·신유나 1625983, 전산팀 5대리 4482971. 기관 nowon 의 기관장·약정·사업계획은 이 시험이 직접 넣는다(롤백된다).
  * ⚠️ X-Emp-No 는 자기신고다 — 여기서 고정하는 것은 업무 규칙이지 사칭 방지가 아니다.
  * 한 테스트 트랜잭션이라 서비스가 던진 409 앞에서 쓴 행은 롤백되지 않는다 — 실패 케이스는 그 앞에서 쓴 것이 없는 순서로 단언한다.
  */
@@ -95,7 +95,7 @@ public class PrepFormApiTest {
         return json(r).path("bid_case_id").asText();
     }
 
-    /** 확정(김영업) → 개설 신청(윤서준 지명) → 영업팀장 승인. 담당자는 윤서준이다. */
+    /** 확정(1대리) → 개설 신청(윤서준 지명) → 영업팀장 승인. 담당자는 윤서준이다. */
     private String opened() throws Exception {
         String bid = confirmCase(MEMBER);
         MvcResult o = call(HttpMethod.POST, "/bidcases/" + bid + "/prep/open-requests", MEMBER, "{'emp_nos':['" + ASSIGNEE + "']}", null);
@@ -123,7 +123,7 @@ public class PrepFormApiTest {
         jdbc.update("INSERT INTO INST_BANK_CONTRACT (INSTITUTION_ID, CONTRACT_NO, REV_NO, ACTION_CD, ORIGIN_CD, RANK_CD, BANK_CD, TERM_FROM, TERM_TO,"
                 + " SRC_KIND, CHECKED_DATE, EDITOR_EMP_NO, EDITOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT)"
                 + " VALUES (?,1,1,'SAVE','MANUAL','FIRST','B02','2085','2090','OFFICIAL','2026-01-01',?,?,0,'x','x',0,?)",
-                INST, LEAD, "이영업", "2026-11-19T00:00:00.000000+00:00");
+                INST, LEAD, "2과장", "2026-11-19T00:00:00.000000+00:00");
         jdbc.update("INSERT INTO INST_PLAN_IMPORT (INSTITUTION_ID, ORIGIN_CD, FILE_DATE, FILE_SHA256, FILE_BYTES, ITEM_COUNT, DOC_COUNT, IMPORTED_BY, IMPORTED_AT)"
                 + " VALUES (?,?,?,?,?,?,?,?,?)", INST, "IMPORT", "2026-10-30", "00", 1, 2, 1, LEAD, "2026-11-19T00:00:00.000000+00:00");
         long imp = jdbc.queryForObject("SELECT MAX(IMPORT_ID) FROM INST_PLAN_IMPORT WHERE INSTITUTION_ID = ?", Long.class, INST);

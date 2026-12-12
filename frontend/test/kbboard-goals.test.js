@@ -303,16 +303,16 @@ test('goalRowHtml: 추정·미상·예전 국민은행 표시·목표 밖 줄', 
 });
 
 test('보기 전용(디자이너): 구분은 ▾ 없는 span.hb-tag.ro, 이름 버튼은 그대로(상세 팝업), 메모·사번 자기신고는 읽기용으로만', function () {
-  const r = kbb.goalRow(tgt('IA', 'RETAIN', { memo: '2금고 노림', first_editor_name: '김영업', editor_name: '박영업', emp_verified: false, saved_at: '2026-11-17T10:20:30' }), mkCtx());
+  const r = kbb.goalRow(tgt('IA', 'RETAIN', { memo: '2금고 노림', first_editor_name: '1대리', editor_name: '3부장', emp_verified: false, saved_at: '2026-11-17T10:20:30' }), mkCtx());
   const ro = rowHtml(r, { canEdit: false });
   assert.ok(ro.indexOf('<span class="hb-tag ro"><span class="sr-only">구분: </span>재유치 입찰</span>') > 0);
   assert.ok(ro.indexOf('hb-tag" data-act') < 0 && ro.indexOf('aria-haspopup="menu"') < 0 && ro.indexOf('<svg') < 0);
   assert.ok(ro.indexOf('class="hb-nm"') > 0 && ro.indexOf('aria-haspopup="dialog"') > 0);
   // 사번을 확인하지 못한 기록은 '확인됨'으로 보이지 않는다
-  assert.ok(ro.indexOf('title="메모: 2금고 노림 · 넣은 사람 김영업 · 마지막 고침 박영업(사번 자기신고) 2026-11-17 10:20"') > 0);
+  assert.ok(ro.indexOf('title="메모: 2금고 노림 · 넣은 사람 1대리 · 마지막 고침 3부장(사번 자기신고) 2026-11-17 10:20"') > 0);
   assert.ok(ro.indexOf('확인됨') < 0);
-  const ver = rowHtml(kbb.goalRow(tgt('IA', 'RETAIN', { editor_name: '박영업', emp_verified: true, saved_at: '2026-11-17T10:20:30' }), mkCtx()));
-  assert.ok(ver.indexOf('마지막 고침 박영업 2026-11-17 10:20') > 0 && ver.indexOf('자기신고') < 0);
+  const ver = rowHtml(kbb.goalRow(tgt('IA', 'RETAIN', { editor_name: '3부장', emp_verified: true, saved_at: '2026-11-17T10:20:30' }), mkCtx()));
+  assert.ok(ver.indexOf('마지막 고침 3부장 2026-11-17 10:20') > 0 && ver.indexOf('자기신고') < 0);
   const t = kbb.goalTableHtml({ st: 'ok', year: 2026, rows: [], out: [], canEdit: false, cands: [{ id: 'I1', key: '11|가', name: '가', region: '11', endDate: '2026-12-31' }] });
   assert.ok(t.indexOf('<h3 class="hb-eh">2026 목표 기관이 아직 없습니다</h3><p>협약이 1년 안에 끝나는 기관은 아래 &#39;협약 중인 기관&#39;에서 봅니다.</p>') > 0 && t.indexOf('<button') < 0);   // 제목 줄이 '영업부서가 넣고 뺍니다'를 말하므로 표는 다음 행동(design P3-2)
   const js = src('js/kbboard.js');

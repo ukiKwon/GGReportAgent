@@ -33,8 +33,8 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /**
- * 작업함 목록 표 GET /tasks/board(사용자 12-11 A안 · security 12-11 F1~F3·F5·F9). 시드(009, 가상): 김영업 3918264(영업팀) · 이영업 5047192(영업팀장) ·
- * 박영업 2674805(영업부장) · 박디자이너 7130526 · 권전산 4482971(전산팀) · 6295038(전산팀장). 조직 켜짐 시험은 L01(가상) + ENFORCE.
+ * 작업함 목록 표 GET /tasks/board(사용자 12-11 A안 · security 12-11 F1~F3·F5·F9). 시드(009, 가상): 1대리 3918264(영업팀) · 2과장 5047192(영업팀장) ·
+ * 3부장 2674805(영업부장) · 4사원 7130526 · 5대리 4482971(전산팀) · 6295038(전산팀장). 조직 켜짐 시험은 L01(가상) + ENFORCE.
  * ⚠️ X-Emp-No 는 자기신고 — 고정하는 것은 업무 규칙이다.
  */
 @RunWith(SpringRunner.class)
@@ -56,7 +56,7 @@ public class TaskBoardApiTest {
     private final ObjectMapper json = new ObjectMapper();
 
     private String k;
-    private String bidA;   // 김영업 배정 건
+    private String bidA;   // 1대리 배정 건
     private String bidB;   // 배정 없음
     private String salesA;
     private String salesB;
@@ -310,7 +310,7 @@ public class TaskBoardApiTest {
         assertTrue(sales.path("mine_part").asBoolean());
         assertTrue(it.path("task_id").isNull());                     // security F2
         assertEquals("APPROVED", it.path("stage_cd").asText());
-        assertEquals("권전산", it.path("people").get(0).path("name").asText());
+        assertEquals("5대리", it.path("people").get(0).path("name").asText());
         assertFalse(it.path("people").get(0).path("me").asBoolean());
         assertEquals("NONE", ds.path("stage_cd").asText());
         assertEquals(0, ds.path("people").size());
@@ -335,14 +335,14 @@ public class TaskBoardApiTest {
 
     @Test
     public void 반려하면_내_결재가_반려와_결재자_이름을_보이고_감사가_덧붙는다() throws Exception {
-        jdbc.update("UPDATE TASKS SET ASSIGNEE='김영업', STATUS='1차완료' WHERE TASK_ID=?", salesA);
+        jdbc.update("UPDATE TASKS SET ASSIGNEE='1대리', STATUS='1차완료' WHERE TASK_ID=?", salesA);
         assertEquals(200, approve(salesA, LEAD, false));
         JsonNode a = find(board(SALES, null), bidA);
         assertEquals("작성중", a.path("depts").get(0).path("status").asText());
         assertEquals("WORKING", a.path("depts").get(0).path("stage_cd").asText());
         assertEquals("APPROVAL", a.path("my_approval").path("kind").asText());
         assertEquals("REJECTED", a.path("my_approval").path("state").asText());
-        assertEquals("이영업", a.path("my_approval").path("by_name").asText());
+        assertEquals("2과장", a.path("my_approval").path("by_name").asText());
         assertEquals("MINE", a.path("turn").asText());
         assertEquals("FIX", a.path("todo").asText());
         assertEquals("REJECTED", jdbc.queryForObject("SELECT LAST_DECISION_CD FROM TASKS WHERE TASK_ID=?", String.class, salesA));
@@ -353,14 +353,14 @@ public class TaskBoardApiTest {
         assertEquals(200, approve(salesA, LEAD, true));
         JsonNode b = find(board(SALES, null), bidA);
         assertEquals("APPROVED", b.path("my_approval").path("state").asText());
-        assertEquals("이영업", b.path("my_approval").path("by_name").asText());
+        assertEquals("2과장", b.path("my_approval").path("by_name").asText());
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='TASK_APPROVE' AND OUTCOME='OK' AND TASK_CD='TEAM_SALES'", bidA));
         assertEquals("반려 감사는 덮이지 않는다", 1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='TASK_REJECT'", bidA));
     }
 
     @Test
     public void 전산_작업_승인도_TEAM_IT로_감사가_남는다() throws Exception {
-        jdbc.update("UPDATE TASKS SET ASSIGNEE='권전산', STATUS='1차완료' WHERE TASK_ID=?", itA);
+        jdbc.update("UPDATE TASKS SET ASSIGNEE='5대리', STATUS='1차완료' WHERE TASK_ID=?", itA);
         assertEquals(200, approve(itA, IT_LEAD, true));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='TASK_APPROVE' AND OUTCOME='OK' AND TASK_CD='TEAM_IT'", bidA));
     }
@@ -377,7 +377,7 @@ public class TaskBoardApiTest {
         JsonNode a = find(board(SALES, null), bidA);
         assertEquals("FINAL_SUBMIT", a.path("final_submit").path("kind").asText());
         assertEquals("PENDING", a.path("final_submit").path("state").asText());
-        assertEquals("이영업", a.path("final_submit").path("by_name").asText());
+        assertEquals("2과장", a.path("final_submit").path("by_name").asText());
         jdbc.update("INSERT INTO BID_PREP_LOG (BID_CASE_ID, EVENT_CD, REQ_ID, ACTOR_EMP_NO, LOGGED_AT) VALUES (?, 'LEAD_CHECK_REJECT', ?, ?, ?)", bidA, req, LEAD, "2026-12-11T01:00:00+09:00");
         assertEquals("REJECTED", find(board(SALES, null), bidA).path("final_submit").path("state").asText());
     }
@@ -394,12 +394,12 @@ public class TaskBoardApiTest {
         assertEquals("DESIGN_CHECK", a.path("my_approval").path("kind").asText());
         assertEquals("PENDING", a.path("my_approval").path("state").asText());
         assertEquals("영업팀장", a.path("my_approval").path("by_role").asText());
-        assertEquals("이영업", a.path("my_approval").path("by_name").asText());
+        assertEquals("2과장", a.path("my_approval").path("by_name").asText());
         jdbc.update("UPDATE DESIGN_ROUND SET CLOSED_AT=?, CLOSE_CD='LEAD_RETURN', CLOSED_BY=? WHERE TASK_ID=?", NOW, LEAD, ds);
         jdbc.update("UPDATE TASKS SET STATUS='작성중' WHERE TASK_ID=?", ds);
         JsonNode b = find(board(DESIGNER, null), bidA);
         assertEquals("REJECTED", b.path("my_approval").path("state").asText());
-        assertEquals("이영업", b.path("my_approval").path("by_name").asText());
+        assertEquals("2과장", b.path("my_approval").path("by_name").asText());
     }
 
     // ── 조직 범위(F1) ───────────────────────────────────────────────
@@ -428,7 +428,7 @@ public class TaskBoardApiTest {
         task(itB, bidB, "전산", "작성중", null);
         itAssign(bidB, "6513840", "IT");   // 다른 IT 팀(T_IT_COURT) 사람
         JsonNode lead = board(IT_LEAD, "team");
-        assertNotNull("내 팀원(권전산) 배정 건", find(lead, bidA));
+        assertNotNull("내 팀원(5대리) 배정 건", find(lead, bidA));
         assertNull("다른 팀 배정 건", find(lead, bidB));
         JsonNode member = board(IT, "team");
         assertNotNull(find(member, bidA));

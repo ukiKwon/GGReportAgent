@@ -37,8 +37,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /**
  * 092 제안서 담당자 배정(결재형)·구간 열람 요청 1단계 — 결재자 해석(전산팀원=전산팀장, 전산팀장=직속 상위 부장, 디자이너=영업팀장), 지정 결재자 본인만 승인,
  * LEAD_SELF 즉시 반영, 건너뛰기, 반려·취소, 해제 연쇄, 퇴직 연쇄. 준비는 ItAssignApiTest 와 같다(L01 가상 시드, 스위치 켬, 건 A 진행 중).
- * 등장인물: 김영업 3918264(담당 영업)·강팀장 5047192(영업팀장, 담당 아님, 디자이너·영업팀원의 팀장)·권전산 4482971(IT)·오전산 6295038(같은 팀 IT 팀장)·
- * 조은우 8892046(다른 IT 팀장)·남전산 6731049(IT 부서 부장)·박디자이너 7130526·박영업 2674805(영업부장)·마스터 8203417(관리자).
+ * 등장인물: 1대리 3918264(담당 영업)·강팀장 5047192(영업팀장, 담당 아님, 디자이너·영업팀원의 팀장)·5대리 4482971(IT)·6과장 6295038(같은 팀 IT 팀장)·
+ * 19부부장 8892046(다른 IT 팀장)·18부장 6731049(IT 부서 부장)·4사원 7130526·3부장 2674805(영업부장)·마스터 8203417(관리자).
  * ⚠️ X-Emp-No 는 자기신고다 — 업무 규칙을 고정하는 시험이지 사칭 방지가 아니다.
  */
 @RunWith(SpringRunner.class)
@@ -286,7 +286,7 @@ public class ProposalAssignApiTest {
         assertEquals(200, decide(vid, LEAD, "APPROVE").getResponse().getStatus());
         assertEquals("APPROVED", reqCol(vid, "STATUS_CD"));
         long after = created(postJson("/bidcases/" + bid + "/view-requests", IT, "{\"section_cd\":\"AFTER\"}"));
-        // 대상의 현재 팀장(전산팀장 오전산)도 해제할 수 있다 — 개설 팀이 아닌 결재자
+        // 대상의 현재 팀장(전산팀장 6과장)도 해제할 수 있다 — 개설 팀이 아닌 결재자
         assertEquals(200, deleteAs("/bidcases/" + bid + "/proposal-assignees/" + IT, IT_LEAD).getResponse().getStatus());
         assertEquals("REVOKED", reqCol(vid, "STATUS_CD"));
         assertNull(reqCol(vid, "OPEN_KEY"));

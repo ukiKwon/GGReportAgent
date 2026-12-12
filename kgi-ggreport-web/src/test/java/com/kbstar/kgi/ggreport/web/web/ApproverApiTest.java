@@ -28,8 +28,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 결재라인(사용자별 상위 결재자). 시드(009·011): 영업팀·디자이너는 팀장이 2명이라 이영업({@code 5047192})으로
- * <b>지정</b>, 예산팀은 한예산({@code 9026715})으로 <b>자동</b>, 팀장 → 박영업({@code 2674805}) → 백수아({@code 1473958}, 최상위).
+ * 결재라인(사용자별 상위 결재자). 시드(009·011): 영업팀·디자이너는 팀장이 2명이라 2과장({@code 5047192})으로
+ * <b>지정</b>, 예산팀은 8과장({@code 9026715})으로 <b>자동</b>, 팀장 → 3부장({@code 2674805}) → 10본부장({@code 1473958}, 최상위).
  */
 @RunWith(SpringRunner.class)
 @AppTest
@@ -90,10 +90,10 @@ public class ApproverApiTest {
         assertEquals("5047192", m.get("approver_emp_no").asText());
         assertEquals("MANUAL", m.get("approver_mode").asText());
         assertEquals("MANUAL_OK", m.get("approver_state").asText());
-        assertEquals("이영업", m.get("approver_name").asText());
+        assertEquals("2과장", m.get("approver_name").asText());
         assertEquals(3, m.get("chain").size());
-        assertEquals("박영업", m.get("chain").get(1).get("name").asText());
-        assertEquals("백수아", m.get("chain").get(2).get("name").asText());
+        assertEquals("3부장", m.get("chain").get(1).get("name").asText());
+        assertEquals("10본부장", m.get("chain").get(2).get("name").asText());
 
         JsonNode budget = user("1857403");   // 예산팀 — 자동
         assertEquals("AUTO_OK", budget.get("approver_state").asText());
@@ -176,17 +176,17 @@ public class ApproverApiTest {
 
     @Test
     public void 같은_직급이나_낮은_직급을_결재자로_지정하면_400이고_더_높으면_200이다() throws Exception {
-        // 팀장 이영업(6) → 팀장 안재원(6): 같은 직급
+        // 팀장 2과장(6) → 팀장 11부부장(6): 같은 직급
         asAdmin(json(put("/sysadmin/users/5047192/approver"), "{\"approver_emp_no\":\"5640327\",\"mode\":\"MANUAL\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value(containsString("직급이 높아야")));
-        // 부장 박영업(7) → 팀장 이영업(6): 낮은 직급
+        // 부장 3부장(7) → 팀장 2과장(6): 낮은 직급
         asAdmin(json(put("/sysadmin/users/2674805/approver"), "{\"approver_emp_no\":\"5047192\",\"mode\":\"MANUAL\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value(containsString("직급이 높아야")));
         // 거부된 지정은 값을 바꾸지 않는다
         assertEquals("2674805", userMapper.selectByEmpNo("5047192").getApproverEmpNo());
-        // 팀장 이영업(6) → 대표 백수아(8): 더 높은 직급
+        // 팀장 2과장(6) → 대표 10본부장(8): 더 높은 직급
         setApprover("5047192", "1473958", "MANUAL", 200);
         assertEquals("1473958", user("5047192").get("approver_emp_no").asText());
     }
@@ -210,22 +210,22 @@ public class ApproverApiTest {
 
     @Test
     public void 상신자가_결재자와_같은_직급으로_승진하면_수동_지정이_풀려_자동이_된다() throws Exception {
-        // 김영업(대리, 수동→이영업 팀장급 6) 을 팀장으로 승진 → 6 == 6
-        putUser("3918264", "김영업", "영업팀", "팀장", "");
+        // 1대리(대리, 수동→2과장 팀장급 6) 을 팀장으로 승진 → 6 == 6
+        putUser("3918264", "1대리", "영업팀", "팀장", "");
         JsonNode n = user("3918264");
         assertEquals("AUTO", n.get("approver_mode").asText());
-        assertEquals("2674805", n.get("approver_emp_no").asText());   // 한 단계 위 부장급은 박영업 한 명
+        assertEquals("2674805", n.get("approver_emp_no").asText());   // 한 단계 위 부장급은 3부장 한 명
         assertEquals(true, hasLog("3918264", "user:APPROVER_RELEASED"));
         assertEquals(true, hasLog("3918264", "user:APPROVER_MODE"));
     }
 
     @Test
     public void 결재자가_강등되어_상신자보다_높지_않으면_그_결재자를_지정한_사람들의_지정이_풀린다() throws Exception {
-        // 이영업(영업팀장, 6) 을 대리(2) 로 강등 → 김영업(대리 2) 과 같은 직급
-        putUser("5047192", "이영업", "영업팀", "대리", "");
+        // 2과장(영업팀장, 6) 을 대리(2) 로 강등 → 1대리(대리 2) 과 같은 직급
+        putUser("5047192", "2과장", "영업팀", "대리", "");
         JsonNode n = user("3918264");
         assertEquals("AUTO", n.get("approver_mode").asText());
-        assertEquals("5640327", n.get("approver_emp_no").asText());   // 남은 영업 팀장급은 안재원 한 명
+        assertEquals("5640327", n.get("approver_emp_no").asText());   // 남은 영업 팀장급은 11부부장 한 명
         assertEquals("AUTO_OK", n.get("approver_state").asText());
         asAdmin(get("/sysadmin/perm-changes").param("emp", "3918264")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[?(@.item=='user:APPROVER_RELEASED')].before_value")
@@ -238,7 +238,7 @@ public class ApproverApiTest {
 
     @Test
     public void 직급이_바뀌어도_규칙에_맞는_수동_쌍은_유지되고_해제_이력이_없다() throws Exception {
-        putUser("3918264", "김영업", "영업팀", "과장", "");   // 3 < 6 — 여전히 이영업이 더 높다
+        putUser("3918264", "1대리", "영업팀", "과장", "");   // 3 < 6 — 여전히 2과장이 더 높다
         JsonNode n = user("3918264");
         assertEquals("MANUAL", n.get("approver_mode").asText());
         assertEquals("5047192", n.get("approver_emp_no").asText());
@@ -247,9 +247,9 @@ public class ApproverApiTest {
 
     @Test
     public void 해제_후_후보가_없으면_NEEDS_로_남는다() throws Exception {
-        // 안재원도 강등해 영업 팀장급이 없어지게 하고, 이영업을 강등 → 후보 0명
-        putUser("5640327", "안재원", "영업팀", "대리", "");
-        putUser("5047192", "이영업", "영업팀", "대리", "");
+        // 11부부장도 강등해 영업 팀장급이 없어지게 하고, 2과장을 강등 → 후보 0명
+        putUser("5640327", "11부부장", "영업팀", "대리", "");
+        putUser("5047192", "2과장", "영업팀", "대리", "");
         JsonNode n = user("3918264");
         assertEquals("AUTO", n.get("approver_mode").asText());
         assertEquals("NEEDS", n.get("approver_state").asText());

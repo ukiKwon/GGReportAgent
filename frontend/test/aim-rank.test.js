@@ -224,7 +224,7 @@ test('14 결재 중 줄: 금고 방식은 값만 보이는 span', function () {
 });
 
 test('15 결재함 카드: 금고 방식이 바뀌면 "A → B" 줄, 같으면 줄 없음, 이름은 이스케이프', function () {
-  const bf = { kind_cd: 'GOAL', target_year: 2026, tag_name: '재유치 도전', owner_name: '김영업', memo: '', aim_rank_cd: 'FIRST', aim_rank_name: '1금고' };
+  const bf = { kind_cd: 'GOAL', target_year: 2026, tag_name: '재유치 도전', owner_name: '1대리', memo: '', aim_rank_cd: 'FIRST', aim_rank_name: '1금고' };
   const base = { institution_name: '가', op_cd: 'EDIT', to_year: 2026, tag_name: '재유치 도전', owner_name: '이팀장', memo: '', before: bf };
   const ch = tc.cardItemsHtml([Object.assign({}, base, { aim_rank_cd: 'SECOND', aim_rank_name: '2금고' })]);
   assert.ok(ch.indexOf('금고 방식: 1금고 → <b>2금고</b>') > 0);
@@ -236,7 +236,7 @@ test('15 결재함 카드: 금고 방식이 바뀌면 "A → B" 줄, 같으면 �
   assert.ok(first.indexOf('금고 방식: 정하지 않음 → <b>단수금고</b>') > 0);
   const xss = tc.cardItemsHtml([Object.assign({}, base, { aim_rank_cd: 'X', aim_rank_name: '<img src=x>' })]);
   assert.ok(xss.indexOf('<img') < 0 && xss.indexOf('&lt;img') > 0);
-  const onlyAim = tc.cardItemsHtml([Object.assign({}, base, { owner_name: '김영업', to_year: 2027, aim_rank_cd: 'SECOND', aim_rank_name: '2금고' })]);
+  const onlyAim = tc.cardItemsHtml([Object.assign({}, base, { owner_name: '1대리', to_year: 2027, aim_rank_cd: 'SECOND', aim_rank_name: '2금고' })]);
   assert.ok(onlyAim.indexOf(tc.opLong('NEXT')) < 0);
   const w = tc.cardItemsHtml([{ institution_name: '가', op_cd: 'TO_WATCH', before: bf, aim_rank_cd: 'FIRST', aim_rank_name: '1금고' }]);
   assert.ok(w.indexOf('금고 방식') < 0);

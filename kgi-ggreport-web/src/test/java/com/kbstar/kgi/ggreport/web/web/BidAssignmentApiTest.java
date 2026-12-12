@@ -33,8 +33,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @Transactional
 public class BidAssignmentApiTest {
 
-    private static final String LEAD = "5047192";     // 영업팀장 이영업
-    private static final String MEMBER = "3918264";   // 영업팀 김영업
+    private static final String LEAD = "5047192";     // 영업팀장 2과장
+    private static final String MEMBER = "3918264";   // 영업팀 1대리
     private static final String MEMBER2 = "3361829";  // 영업팀 윤서준
     private static final String HEAD = "2674805";     // 영업부장
     private static final String DESIGNER = "7130526";
@@ -236,7 +236,7 @@ public class BidAssignmentApiTest {
         JsonNode m = json(asMember);
         assertTrue(m.path("assigned").asBoolean());
         assertEquals(1, m.path("group_ver").asInt());
-        assertEquals("김영업", m.path("assignees").get(0).path("name").asText());
+        assertEquals("1대리", m.path("assignees").get(0).path("name").asText());
         assertTrue(m.path("viewer").path("is_assignee").asBoolean());
         assertTrue(m.path("viewer").path("can_request_change").asBoolean());
         assertFalse(m.path("viewer").path("can_assign").asBoolean());
@@ -265,7 +265,7 @@ public class BidAssignmentApiTest {
         assertEquals("ASSIGN", h.get(0).path("action_cd").asText());
         assertEquals("최초 배정", h.get(0).path("action_name").asText());
         assertEquals(LEAD, h.get(0).path("actor_emp_no").asText());
-        assertEquals("이영업", h.get(0).path("actor_name").asText());
+        assertEquals("2과장", h.get(0).path("actor_name").asText());
         assertFalse(h.get(0).path("emp_verified").asBoolean());
         assertTrue(h.get(0).path("req_id").isNull());
         assertEquals(403, getAs(path, DESIGNER).getResponse().getStatus());
@@ -387,7 +387,7 @@ public class BidAssignmentApiTest {
         List<String> details = jdbc.queryForList(
                 "SELECT DETAIL FROM ACCESS_LOG WHERE REQ_PATH='/assignment-candidates' AND STATUS_CODE=200", String.class);
         for (String d : details) {
-            assertTrue(d == null || (!d.contains(MEMBER) && !d.contains("김영업")));
+            assertTrue(d == null || (!d.contains(MEMBER) && !d.contains("1대리")));
         }
     }
 }

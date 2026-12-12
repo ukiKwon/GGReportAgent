@@ -50,8 +50,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 이사회 자료 작성 API(엑셀 업로드·초안 docx). 시드: 김영업 3918264(영업팀, tasks 조회만),
- * 마스터 8203417(전산팀·관리자), 백수아 1473958(tasks 꺼짐). 모든 엑셀·번호는 가상이다.
+ * 이사회 자료 작성 API(엑셀 업로드·초안 docx). 시드: 1대리 3918264(영업팀, tasks 조회만),
+ * 마스터 8203417(전산팀·관리자), 10본부장 1473958(tasks 꺼짐). 모든 엑셀·번호는 가상이다.
  */
 @RunWith(SpringRunner.class)
 @AppTest

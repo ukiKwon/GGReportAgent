@@ -30,7 +30,7 @@ import static org.junit.Assert.assertTrue;
 
 /**
  * 디자인 검토 흐름(051, NEXT 100 ⑥ S6-a·S6-b) — 회차·받는 사람·의견·확인함·결재 훅·잠금·감사, security 필수 M1~M5·L1.
- * 시드 사번: 영업팀 3918264 · 영업팀장 5047192·5640327 · 전산팀장 6295038·8892046 · 예산팀장 9026715 · 영업부장 2674805·1473958 · 디자이너 7130526(박디자이너)·1625983(신유나) · 전산팀 8203417.
+ * 시드 사번: 영업팀 3918264 · 영업팀장 5047192·5640327 · 전산팀장 6295038·8892046 · 예산팀장 9026715 · 영업부장 2674805·1473958 · 디자이너 7130526(4사원)·1625983(신유나) · 전산팀 8203417.
  * 건마다 입찰 건·팀 작업 3건(2차완료)·디자이너 작업을 직접 넣는다(롤백). 동시 경합(M1)은 트랜잭션 없이 도는 {@code DesignReviewTxTest}.
  * ⚠️ X-Emp-No 는 자기신고다 — 여기서 고정하는 것은 업무 규칙이지 사칭 방지가 아니다.
  */
@@ -69,14 +69,14 @@ public class DesignReviewApiTest {
         String k = UUID.randomUUID().toString().substring(0, 8);
         bid = "bc-dsn-" + k;
         jdbc.update("INSERT INTO BID_CASES (BID_CASE_ID, INSTITUTION_ID) VALUES (?, ?)", bid, "nowon");
-        task("task-dsn-s-" + k, "영업", "2차완료", "김영업");
-        task("task-dsn-i-" + k, "전산", "2차완료", "오전산");
-        task("task-dsn-b-" + k, "예산", "2차완료", "한예산");
+        task("task-dsn-s-" + k, "영업", "2차완료", "1대리");
+        task("task-dsn-i-" + k, "전산", "2차완료", "6과장");
+        task("task-dsn-b-" + k, "예산", "2차완료", "8과장");
         jdbc.update("INSERT INTO BID_ASSIGNMENT (BID_CASE_ID, EMP_NO, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT) VALUES (?,?,1,?,?)",
                 bid, SALES, LEAD, "2026-11-19T00:00:00.000000+00:00");
         if (withDesignerTask) {
             tid = "task-dsn-d-" + k;
-            task(tid, "디자이너", "작성중", "박디자이너");
+            task(tid, "디자이너", "작성중", "4사원");
         }
     }
 
@@ -186,7 +186,7 @@ public class DesignReviewApiTest {
         String text = r.getContentAsString(StandardCharsets.UTF_8);
         assertTrue(text.contains("영업"));
         assertFalse(text.contains("전산"));
-        assertFalse("담당 이름은 싣지 않는다", text.contains("김영업"));
+        assertFalse("담당 이름은 싣지 않는다", text.contains("1대리"));
         assertEquals(0, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=? AND TEAM='디자이너'", bid));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='DSN_OPEN' AND OUTCOME='BLOCKED'", bid));
     }
@@ -285,7 +285,7 @@ public class DesignReviewApiTest {
 
     @Test
     public void 시스템_이름_쪽지는_공개_발송_경로에서_400이다() throws Exception {
-        String ok = "{\"recipient\":\"3918264\",\"content\":\"안녕\",\"sender\":\"김영업\"}";
+        String ok = "{\"recipient\":\"3918264\",\"content\":\"안녕\",\"sender\":\"1대리\"}";
         assertEquals(201, call("/notifications", null, ok).getStatus());
         // 보이지 않는 글자는 소스에 리터럴로 두지 않고 코드값으로 만든다(security N2).
         String zwsp = "시" + (char) 0x200B + "스템";
@@ -359,13 +359,13 @@ public class DesignReviewApiTest {
     @Test
     public void 담당_이름이_동명이인이면_사람으로_못_바꾸고_그_팀은_unresolved에_이름_없이_든다() throws Exception {
         jdbc.update("INSERT INTO USERS (EMP_NO, NAME, ROLE, POSITION_TITLE, APPROVAL_GRADE, STATUS, FAILED_LOGINS, CREATED_AT, UPDATED_AT) "
-                + "VALUES ('9999991', '오전산', '전산팀', '사원', 'NONE', 'ACTIVE', 0, '2026-11-19T00:00:00.000000+00:00', '2026-11-19T00:00:00.000000+00:00')");
+                + "VALUES ('9999991', '6과장', '전산팀', '사원', 'NONE', 'ACTIVE', 0, '2026-11-19T00:00:00.000000+00:00', '2026-11-19T00:00:00.000000+00:00')");
         MockHttpServletResponse r = complete(DESIGNER);
         assertEquals(200, r.getStatus());
         JsonNode un = body(r).path("unresolved_teams");
         assertEquals(1, un.size());
         assertEquals("전산", un.get(0).asText());
-        assertFalse(r.getContentAsString(StandardCharsets.UTF_8).contains("오전산"));
+        assertFalse(r.getContentAsString(StandardCharsets.UTF_8).contains("6과장"));
         assertEquals("동명이인은 받지 않는다", 0, count("SELECT COUNT(*) FROM DESIGN_ROUND_RECIP WHERE TASK_ID=? AND EMP_NO='9999991'", tid));
         assertEquals("그래도 팀장은 팀장 사유로 받는다", "LEAD",
                 jdbc.queryForObject("SELECT REASON_CD FROM DESIGN_ROUND_RECIP WHERE TASK_ID=? AND EMP_NO=?", String.class, tid, IT_LEAD));
@@ -376,7 +376,7 @@ public class DesignReviewApiTest {
     @Test
     public void 남이_담당한_디자이너_작업과_다른_역할은_완료할_수_없다() throws Exception {
         int before = denied(DESIGNER2, "/tasks/" + tid + "/design/complete");
-        assertEquals(403, complete(DESIGNER2).getStatus());   // 신유나 ≠ 박디자이너
+        assertEquals(403, complete(DESIGNER2).getStatus());   // 신유나 ≠ 4사원
         assertEquals(before + 1, denied(DESIGNER2, "/tasks/" + tid + "/design/complete"));
         assertEquals(403, complete(SALES).getStatus());
         assertEquals(401, complete(null).getStatus());
@@ -396,7 +396,7 @@ public class DesignReviewApiTest {
     @Test
     public void 동명이인_디자이너는_이름_담당을_본인으로_인정받지_못하고_사번_담당은_통과한다() throws Exception {
         jdbc.update("INSERT INTO USERS (EMP_NO, NAME, ROLE, POSITION_TITLE, APPROVAL_GRADE, STATUS, FAILED_LOGINS, CREATED_AT, UPDATED_AT) "
-                + "VALUES ('9999992', '박디자이너', '디자이너', '사원', 'NONE', 'ACTIVE', 0, '2026-11-19T00:00:00.000000+00:00', '2026-11-19T00:00:00.000000+00:00')");
+                + "VALUES ('9999992', '4사원', '디자이너', '사원', 'NONE', 'ACTIVE', 0, '2026-11-19T00:00:00.000000+00:00', '2026-11-19T00:00:00.000000+00:00')");
         assertEquals("이름이 둘이면 본인도 403", 403, complete(DESIGNER).getStatus());
         assertEquals(403, complete("9999992").getStatus());
         assertEquals("작성중", status(tid));
@@ -421,10 +421,10 @@ public class DesignReviewApiTest {
         assertEquals("본인은 by 가 달라도 서버가 정한 신원으로 통과한다", 200, mockMvc.perform(MockMvcRequestBuilders
                 .patch("/tasks/" + tid + "/draft").header("X-User-Id", "web-user").header("X-Emp-No", DESIGNER)
                 .contentType(MediaType.APPLICATION_JSON).content(draftBody)).andReturn().getResponse().getStatus());
-        // 세 팀 작업도 사번이 필요하다(TeamTaskGate) — 없으면 401, 담당 본인(김영업 3918264)은 by 가 달라도 서버가 정한 신원으로 저장된다
+        // 세 팀 작업도 사번이 필요하다(TeamTaskGate) — 없으면 401, 담당 본인(1대리 3918264)은 by 가 달라도 서버가 정한 신원으로 저장된다
         String salesTask = jdbc.queryForObject("SELECT TASK_ID FROM TASKS WHERE BID_CASE_ID=? AND TEAM='영업'", String.class, bid);
         assertEquals(401, mockMvc.perform(MockMvcRequestBuilders.patch("/tasks/" + salesTask + "/draft").header("X-User-Id", "web-user")
-                .contentType(MediaType.APPLICATION_JSON).content("{\"by\":\"김영업\",\"content\":\"x\"}")).andReturn().getResponse().getStatus());
+                .contentType(MediaType.APPLICATION_JSON).content("{\"by\":\"1대리\",\"content\":\"x\"}")).andReturn().getResponse().getStatus());
         assertEquals("승인이 끝난 영업 작업은 잠긴다(12-08)", 409, mockMvc.perform(MockMvcRequestBuilders.patch("/tasks/" + salesTask + "/draft").header("X-User-Id", "web-user")
                 .header("X-Emp-No", SALES).contentType(MediaType.APPLICATION_JSON).content(draftBody)).andReturn().getResponse().getStatus());
         jdbc.update("UPDATE TASKS SET STATUS='작성중' WHERE TASK_ID=?", salesTask);
@@ -572,7 +572,7 @@ public class DesignReviewApiTest {
         assertEquals("작성중", status(tid));
         assertEquals("LEAD_RETURN", jdbc.queryForObject("SELECT CLOSE_CD FROM DESIGN_ROUND WHERE TASK_ID=? AND ROUND_NO=1", String.class, tid));
         assertEquals(1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE TASK_ID=? AND RECIPIENT=? AND SENDER='시스템' AND CONTENT LIKE '%구성을 다시%'", tid, DESIGNER));
-        assertEquals("이름 수신 쪽지는 없다(동명이인이 읽는다)", 0, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE TASK_ID=? AND RECIPIENT='박디자이너'", tid));
+        assertEquals("이름 수신 쪽지는 없다(동명이인이 읽는다)", 0, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE TASK_ID=? AND RECIPIENT='4사원'", tid));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='DSN_LEAD_RETURN' AND OUTCOME='OK'", bid));
         assertEquals(200, complete(DESIGNER).getStatus());   // 다시 완료 → 회차 2
         assertEquals(2, count("SELECT COUNT(*) FROM DESIGN_ROUND WHERE TASK_ID=?", tid));
@@ -617,9 +617,9 @@ public class DesignReviewApiTest {
 
     @Test
     public void 예전_제출_경로는_디자인_흐름으로_위임되고_팀_쪽지함에는_안_간다() throws Exception {
-        MockHttpServletResponse noEmp = call("/tasks/" + tid + "/submit", null, "{\"by\":\"박디자이너\"}");
+        MockHttpServletResponse noEmp = call("/tasks/" + tid + "/submit", null, "{\"by\":\"4사원\"}");
         assertEquals("사번이 필수가 된다", 401, noEmp.getStatus());
-        MockHttpServletResponse r = call("/tasks/" + tid + "/submit", DESIGNER, "{\"by\":\"박디자이너\"}");
+        MockHttpServletResponse r = call("/tasks/" + tid + "/submit", DESIGNER, "{\"by\":\"4사원\"}");
         assertEquals(200, r.getStatus());
         assertEquals("예전과 같은 작업 행 모양", "1차완료", body(r).path("status").asText());
         assertEquals(1, count("SELECT COUNT(*) FROM DESIGN_ROUND WHERE TASK_ID=?", tid));

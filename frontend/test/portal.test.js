@@ -379,8 +379,8 @@ test('nextSort 두 상태 토글·sortText·liveText(kind sort)', function () {
   assert.deepStrictEqual(portal.nextSort({ key: 'date', dir: 'desc' }, 'bank'), { key: 'bank', dir: 'asc' });
   assert.strictEqual(portal.sortText(null), '기본 순서');
   assert.strictEqual(portal.sortText({ key: 'days', dir: 'desc' }), '공고까지 내림차순');
-  assert.strictEqual(portal.headNote(null), '공고 확인 필요 → 공고(예정)일 순 → 추정일 지남·지연 → 공고 종료');
-  assert.strictEqual(portal.headNote({ key: 'end', dir: 'asc' }), '협약 종료일 오름차순, 공고 종료는 맨 아래');
+  assert.strictEqual(portal.headNote(null), '');
+  assert.strictEqual(portal.headNote({ key: 'end', dir: 'asc' }), '협약 종료일 오름차순');
   assert.strictEqual(portal.liveText({ kind: 'sort', sort: { key: 'bank', dir: 'asc' } }, 7, 11, 9), '현 금고 은행 오름차순으로 정렬했습니다. 7곳');
   assert.strictEqual(portal.liveText({ kind: 'sort', sort: null }, 7, 11, 9), '기본 순서로 돌아갔습니다. 7곳');
   const sk = portal.skeletonHtml();
@@ -460,7 +460,7 @@ test('HTML: 이름·은행은 이스케이프, 단계 칩 모양, 날짜 표기(
   const e1 = portal.tableHtml([], { caption: 'c', mode: 'month', org: 'all', month: 11, total: 10 });
   assert.ok(e1.indexOf('11월에 접수 마감인 기관이 없습니다.') > 0 && e1.indexOf('data-pt-unfilter') > 0);
   const e2 = portal.tableHtml([], { caption: 'c', mode: 'all', org: 'all', total: 0 });
-  assert.ok(e2.indexOf('1년 안에 다가오는 입찰이 없습니다.') > 0 && e2.indexOf('[예상 공고현황]에서 지도로 봅니다') > 0);
+  assert.ok(e2.indexOf('1년 안에 다가오는 입찰이 없습니다.') > 0 && e2.indexOf('[예상 공고현황]에서 지도로 봅니다') === -1);
   assert.ok(portal.tableHtml([], { mode: 'all', org: '법원', total: 5 }).indexOf('이 유형에는 해당하는 기관이 없습니다.') > 0);
   assert.ok(e1.indexOf('<caption class="sr-only">c</caption>') > 0 && e1.indexOf('<th scope="col">기관</th>') > 0);
   // 열 머리 정렬(11-19 저녁): 네 열은 .hb-sort 버튼, 정렬된 열에만 aria-sort, 기관 열은 글자만
@@ -578,7 +578,7 @@ test('qa 11-26 시험 공백: 금고 묶음에도 있는 경과 기관은 경과
   for (let i = 0; i < 205; i += 1) many.push(row({ key: 'x' + i, stage: i < 198 ? 'pre' : 'done' }));
   const t = portal.tableHtml(many, {});
   assert.strictEqual((t.match(/class="pt-r/g) || []).length, 200);
-  assert.ok(t.indexOf('공고 종료 7곳</th>') > 0 && t.indexOf('앞의 200곳만 보입니다.') > 0);
+  assert.ok(t.indexOf('공고 종료 7곳</th>') > 0 && t.indexOf('앞의 200곳만 보입니다.') < 0);
 });
 
 // ── nav 연결 ────────────────────────────────────────────────────────────
@@ -752,11 +752,20 @@ test('시작화면(11-19): 로그아웃·로그인 초기화, 복원 pending 보
   assert.ok(p.indexOf('시작화면') > 0 && p.indexOf('첫 화면') < 0);
   // 패널 제목·부제·개수·기간 칩(design-reviewer 11-19 1428_aab03363 5절)
   const sk = portal.skeletonHtml();
-  assert.ok(sk.indexOf('<h3 id="pt-list-h">기관별 입찰 일정</h3>') > 0 && sk.indexOf('공고 확인 필요 → 공고(예정)일 순 → 추정일 지남·지연 → 공고 종료') > 0);
-  assert.ok(sk.indexOf('<h3 id="pt-cal-h">날짜별 일정</h3>') > 0 && sk.indexOf('앞으로 30일, 접수 마감·공고 예정') > 0 && sk.indexOf('id="pt-cn"') > 0);
+  assert.ok(sk.indexOf('<h3 id="pt-list-h">기관별 입찰 일정</h3>') > 0 && sk.indexOf('<li>공고 확인 필요</li><li>공고(예정)일 순</li><li>추정일 지남·지연</li><li>공고 종료</li>') > 0);   // 정렬 순서는 [읽는 법] 팝업 template(NEXT 176)
+  assert.ok(sk.indexOf('<h3 id="pt-cal-h">날짜별 일정</h3>') > 0 && sk.indexOf('앞으로 30일, 접수 마감·공고 예정') < 0 && sk.indexOf('id="pt-cn"') > 0);
   assert.ok(sk.indexOf('<span class="pt-span" aria-hidden="true">1년</span>') > 0 && sk.indexOf('<span class="pt-span" aria-hidden="true">30일</span>') > 0);
   assert.ok(sk.indexOf('<h2 id="pt-title">시작화면</h2>') > 0 && p.indexOf("caption: '기관별 입찰 일정, ' + P.sortText(S.sort) + ', '") > 0);
   assert.ok(/getElementById\('pt-cn'\)|\$\('pt-cn'\)/.test(p));
+});
+
+test('NEXT 176 안내 띠 A안: 하단 띠 footHtml·[읽는 법] 단추와 팝업 template', function () {
+  assert.strictEqual(portal.footHtml(201, '<button>x</button>'), '<span>앞의 <b>200</b>곳만 표시</span><button>x</button>');
+  assert.strictEqual(portal.footHtml(10, ''), '');
+  const sk = portal.skeletonHtml();
+  assert.ok(sk.indexOf('data-gd-pop="pt-help"') > 0 && sk.indexOf('id="pt-help-tpl"') > 0);
+  assert.strictEqual((sk.match(/<li>/g) || []).length, 4);
+  assert.ok(sk.indexOf('앞으로 30일, 접수') < 0);
 });
 
 test('qa 11-19 후속: —·… 칸은 눌러도 거르지 않음, 다시 그려도 표·일정 줄 포커스 유지, 배정 줄은 건 번호로 구분, 039 시작 전 줄은 lines_next', function () {

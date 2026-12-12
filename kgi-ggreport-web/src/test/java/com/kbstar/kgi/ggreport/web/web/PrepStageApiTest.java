@@ -36,7 +36,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * NEXT 143 단계 3a — PUT /bidcases/{id}/prep/stages/{step}/hold(개최 여부 3값)와 그 효과(날짜 숨김·plan 409·C4 BOARD_NA·T5 NOT_APPLICABLE).
- * 도우미·시드는 PrepPlanApiTest 를 따른다(영업 윤서준 3361829 = 담당, 김영업 3918264, 영업팀장 5047192·다른 팀장 5640327, 영업부장 2674805, 디자이너 7130526).
+ * 도우미·시드는 PrepPlanApiTest 를 따른다(영업 윤서준 3361829 = 담당, 1대리 3918264, 영업팀장 5047192·다른 팀장 5640327, 영업부장 2674805, 디자이너 7130526).
  * 테스트 트랜잭션이 하나라 서비스가 던진 409 앞에서 쓴 행은 롤백되지 않는다 — 실패 케이스는 그 앞에서 쓴 것이 없는 순서로만 단언한다.
  * ⚠️ X-Emp-No 는 자기신고 — 업무 규칙을 고정할 뿐 사칭 방지가 아니다.
  */

@@ -68,8 +68,8 @@ public class BoardMinutesApiTest {
     private static final String DESIGNER = "7130526";
     private static final String IT_LEAD = "6295038";   // 전산팀장
     private static final String ADMIN = "8203417";
-    private static final String SEED_NAME = "김영업";    // 시드 사용자 이름 — 가려져야 한다
-    private static final String SEED_NAME2 = "박영업";
+    private static final String SEED_NAME = "윤서준";    // 시드 사용자 이름 — 가려져야 한다
+    private static final String SEED_NAME2 = "장하윤";
 
     private static final String TL = "00:00 ~ 00:30\n안건, 설명\n- 안건을 설명했다\n\n00:30 ~ 01:00\n논의, 결정\n- 다음 안건을 논의했다";
     private static final String SUM = "주요 주제\n- " + SEED_NAME + "님 안건 논의\n\n다음 할 일\n- 자료 정리\n- 일정 확인";
@@ -902,7 +902,7 @@ public class BoardMinutesApiTest {
     public void 저장_후_항목에서_가린_이름을_지우면_422_EDIT_MASK_REMOVED다() throws Exception {
         String[] fx = fixture();
         long id = uploadOk(fx[1], MEMBER, "e9b");
-        // 요약 첫 줄("김영업님 안건 논의")이 [이름]으로 가려진 항목을 찾는다
+        // 요약 첫 줄("윤서준님 안건 논의")이 [이름]으로 가려진 항목을 찾는다
         Integer no = jdbc.queryForObject("SELECT MIN(ITEM_NO) FROM BOARD_MINUTES_ITEM WHERE MINUTES_ID=? AND BODY LIKE ?",
                 Integer.class, id, "%[이름]%");
         assertNotNull(no);

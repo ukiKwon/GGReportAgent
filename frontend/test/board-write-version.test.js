@@ -17,7 +17,7 @@ function resp(v1, v2) {
   return { tables: [{ ref: 'A', needs_review: false, label_mismatches: [], sums: [], cells: [c('r1c1', v1), c('r2c1', v2),
     { key: 'r1c0', value: '', status: 'manual', source: { sheet: null }, warnings: [] }] }], sources: [], warnings: [] };
 }
-function ui(over) { return Object.assign(bw.freshUi(), { mat: Object.assign({ id: '7', bidCaseId: 'BC1', snapNo: 2, base: bw.baseOf(snap), numeric: bw.numericKeys(form()), savedLabel: '김영업 · 11-10 17:24',
+function ui(over) { return Object.assign(bw.freshUi(), { mat: Object.assign({ id: '7', bidCaseId: 'BC1', snapNo: 2, base: bw.baseOf(snap), numeric: bw.numericKeys(form()), savedLabel: '1대리 · 11-10 17:24',
   fromExcel: false, noteOpen: false, note: '', saving: false, err: null, ok: null, after: null }, over || {}) }); }
 
 test('isServerNumber·canonNumber: 서버 숫자 문법(13자리, 쉼표 묶음, 소수 2자리)', function () {
@@ -263,7 +263,7 @@ test('matNoteHtml·matOkHtml·matSummaryHtml·dropHtml: 메모 줄 문구, esc, 
   assert.ok(h.includes('>이 내용으로 저장</button>') && h.includes('data-w="m-savecancel">취소'));
   const ok = bw.matOkHtml({ title: X, note: '' });
   assert.ok(ok.includes('role="status"') && !ok.includes('<img'));
-  assert.strictEqual(bw.matSummaryHtml(ui()).includes('버전 2의 값입니다(김영업 · 11-10 17:24 저장). 원본과 대조하려면 엑셀을 다시 올려 주세요.'), true);
+  assert.strictEqual(bw.matSummaryHtml(ui()).includes('버전 2의 값입니다(1대리 · 11-10 17:24 저장). 원본과 대조하려면 엑셀을 다시 올려 주세요.'), true);
   assert.ok(bw.dropHtml(ui()).includes('값은 [버전 저장]을 눌러야 저장됩니다.'));
   assert.ok(bw.dropHtml(bw.freshUi()).includes('이 화면을 닫으면 작성 내용도 사라집니다.'));
 });
@@ -340,8 +340,8 @@ test('adoptSaved: 다시 저장한 뒤 남이 고친 칸을 저장된 값으로 
 
 test('matSummaryText·matSummaryHtml: 저장자 표시가 없으면 이름 없이, 있으면 그 사람·시각', function () {
   assert.strictEqual(bw.matSummaryText(ui({ savedLabel: '' })), '버전 2의 값입니다. 원본과 대조하려면 엑셀을 다시 올려 주세요.');
-  assert.strictEqual(bw.matSummaryText(ui()), '버전 2의 값입니다(김영업 · 11-10 17:24 저장). 원본과 대조하려면 엑셀을 다시 올려 주세요.');
-  assert.ok(!bw.matSummaryHtml(ui({ savedLabel: '' })).includes('김영업'));
+  assert.strictEqual(bw.matSummaryText(ui()), '버전 2의 값입니다(1대리 · 11-10 17:24 저장). 원본과 대조하려면 엑셀을 다시 올려 주세요.');
+  assert.ok(!bw.matSummaryHtml(ui({ savedLabel: '' })).includes('1대리'));
   assert.ok(bw.matSummaryHtml(ui({ savedLabel: X })).includes('&lt;img') && !bw.matSummaryHtml(ui({ savedLabel: X })).includes('<img'));
 });
 

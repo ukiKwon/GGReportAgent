@@ -44,7 +44,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * 제안서 작성 구간 4단계 재편(12-07) — 첨부 종류 PROP_APPR('제안서 품의 자료', 3단계) 추가.
  * 2단계는 자동 연계라 올리는 종류가 없다 — PROP_FINAL 은 모르는 종류(400 BAD_VALUE)다.
  * 준비·도우미는 ProposalViewGrantApiTest(L01 가상 조직·건 A 진행 중·assignDone)와 PrepAttachApiTest·PrepRatePreApiTest(mark·upload·docx) 방식을 복사했다.
- * 등장인물: 김영업 3918264(담당 영업)·강팀장 5047192(영업팀장)·박디자이너 7130526(담당자로 배정되는 디자이너).
+ * 등장인물: 1대리 3918264(담당 영업)·강팀장 5047192(영업팀장)·4사원 7130526(담당자로 배정되는 디자이너).
  * ⚠️ X-Emp-No 는 자기신고다 — 업무 규칙을 고정하는 시험이지 사칭 방지가 아니다.
  */
 @RunWith(SpringRunner.class)

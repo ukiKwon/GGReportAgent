@@ -160,16 +160,16 @@ async function popupSave(post, ver) {   // 팝업을 열어 [기록 저장]을 �
 }
 
 test('10 팝업 저장: POST judgments(화면 bid_notice 유지)·초안 삭제·#dm-flash 한 줄', async function () {
-  const o = await popupSave(jres({ handler_name: '김영업', handled_at: '2026-11-25T01:25:00' }, 201), '001');
+  const o = await popupSave(jres({ handler_name: '1대리', handled_at: '2026-11-25T01:25:00' }, 201), '001');
   const p = o.calls.filter(function (c) { return c.opt && c.opt.method === 'POST'; });
   assert.strictEqual(p.length, 1); assert.strictEqual(p[0].url, '/institutions/I-1/notice-rounds/judgments');
   assert.strictEqual(p[0].opt.headers['X-Screen-Id'], 'bid_notice');
-  assert.ok(o.flash.indexOf('기록을 저장했습니다. 김영업') === 0); assert.strictEqual(o.draft, undefined); assert.strictEqual(o.rc.busy, false);
+  assert.ok(o.flash.indexOf('기록을 저장했습니다. 1대리') === 0); assert.strictEqual(o.draft, undefined); assert.strictEqual(o.rc.busy, false);
 });
 
 test('10 팝업 저장 실패 위치: 409는 절 안(rc.err), 403은 위쪽 #dm-err(rc.err 비움), 400 필드는 rc.errs', async function () {
-  const stale = await popupSave(jres({ detail: { code: 'STALE', latest: { handler_name: '이영업', handled_at: '2026-11-25T01:00', status_cd: 'CLOSED' } } }, 409), '002');
-  assert.ok(stale.rc.err.indexOf('이영업이 먼저 기록했습니다') === 0); assert.strictEqual(stale.err.textContent, '');
+  const stale = await popupSave(jres({ detail: { code: 'STALE', latest: { handler_name: '2과장', handled_at: '2026-11-25T01:00', status_cd: 'CLOSED' } } }, 409), '002');
+  assert.ok(stale.rc.err.indexOf('2과장이 먼저 기록했습니다') === 0); assert.strictEqual(stale.err.textContent, '');
   const denied = await popupSave(jres(null, 403), '003');
   assert.strictEqual(denied.rc.err, ''); assert.ok(denied.err.textContent.indexOf('영업팀만 저장') >= 0); assert.strictEqual(denied.err.hidden, false);
   const bad = await popupSave(jres({ detail: { field: 'opinion', message: '개인정보' } }, 400), '004');

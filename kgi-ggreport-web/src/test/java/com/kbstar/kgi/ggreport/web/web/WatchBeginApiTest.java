@@ -33,7 +33,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /**
  * NEXT 140 C3'-1 — POST /preps/watch/begin ([제안 사전준비] 확인) 시험 B1~B11(B12 전역 RETRY 는 이번 단위 밖이라 생략).
  * 정본: handoff/agents/backend-dev/2026-12-06_1235_a50c8ce0.md '4. 테스트'. 시드·도우미는 WatchPrepApiTest 와 같다.
- * 영업팀 김영업 3918264(OWNER)·윤서준 3361829(ASSIGNEE), 디자이너 7130526. 목표 기관 nowon(올해 목표 시드), 관심 기관 dobong.
+ * 영업팀 1대리 3918264(OWNER)·윤서준 3361829(ASSIGNEE), 디자이너 7130526. 목표 기관 nowon(올해 목표 시드), 관심 기관 dobong.
  * ⚠️ X-Emp-No 는 자기신고다 — 여기서 고정하는 것은 업무 규칙이지 사칭 방지가 아니다.
  */
 @RunWith(SpringRunner.class)
@@ -490,7 +490,7 @@ public class WatchBeginApiTest {
     public void Q4a_내년_목표_기관에_내_TO_WATCH_결재가_대기면_begin은_409_CHANGE_PENDING_하트도_건도_0() throws Exception {
         jdbc.update("INSERT INTO INST_BID_TARGET (INSTITUTION_ID, TARGET_NO, REV_NO, ACTION_CD, KIND_CD, TARGET_YEAR, TAG_CD, MEMO, OWNER_EMP_NO, OWNER_NAME,"
                 + " CANCEL_REASON_CD, CANCEL_REASON_ETC, EDITOR_EMP_NO, EDITOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT, WATCH_EMP_NO)"
-                + " VALUES (?,1,1,'SAVE','GOAL',?,'NEW',NULL,NULL,NULL,NULL,NULL,'3918264','김영업',0,'bid_board','seed',1,'2026-11-18T00:00:00+09:00',NULL)",
+                + " VALUES (?,1,1,'SAVE','GOAL',?,'NEW',NULL,NULL,NULL,NULL,NULL,'3918264','1대리',0,'bid_board','seed',1,'2026-11-18T00:00:00+09:00',NULL)",
                 WATCH_INST, y() + 1);
         MvcResult tw = change(OWNER, "{\"reason\":\"가상 관심으로\",\"items\":[{\"institution_id\":\"" + WATCH_INST
                 + "\",\"op_cd\":\"TO_WATCH\",\"target_no\":1,\"base_rev_no\":1}]}");

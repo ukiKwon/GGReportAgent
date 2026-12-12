@@ -29,7 +29,7 @@ test('금리 승인 오류 문구: 승인일 BAD_DATE·PLAN_REQUIRED·HAS_RECORD
 
 test('금리 승인 배선(정적): 파일 종류 RATE_DOC·RATE_PRE, 승인일 저장은 …/approved-on + rate_date_save, 위원회는 /plan-dates 그대로, 오류 문맥에 rate', function () {
   ['RATE_DOC', 'RATE_PRE'].forEach(function (k) { assert.ok(prep.FILE_KINDS[k] && prep.FILE_KINDS[k].pick === false, k); });
-  const rows = [{ attach_id: 1, task_cd: 'RATE_DOC', name: 'a.pdf', size_bytes: 5, valid: true, pii_state: 'CHECKED', uploaded_by: { emp_no: '1', name: '김영업' } },
+  const rows = [{ attach_id: 1, task_cd: 'RATE_DOC', name: 'a.pdf', size_bytes: 5, valid: true, pii_state: 'CHECKED', uploaded_by: { emp_no: '1', name: '1대리' } },
     { attach_id: 2, task_cd: 'RATE_PRE', name: 'b.pdf', size_bytes: 5, valid: true, pii_state: 'CHECKED' }];
   const h = prep.filesHtml({ rows: rows, viewer: { is_assignee: true, can_upload: true }, meEmp: '1', task: 'RATE_DOC' });
   assert.ok(h.indexOf('a.pdf') > 0 && h.indexOf('b.pdf') < 0 && /data-act="upload" data-kind="RATE_DOC"/.test(h) && h.indexOf('data-act="setconfirm"') < 0);

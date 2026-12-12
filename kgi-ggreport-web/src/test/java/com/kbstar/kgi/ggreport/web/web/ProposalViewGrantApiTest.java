@@ -42,7 +42,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * 허가로도 닫힌 끝점(대본 Word·입찰 없음·계획일 GET·첨부 목록·제출서류 원문 줄)은 404 그대로다.
  * 시나리오 ③ A1 — 허가 없는 활성 제안서 담당은 상세를 2구간만 읽고(view_basis PROPOSAL_ASSIGNEE) 이력은 404.
  * 준비·도우미는 ProposalReadOnlyApiTest·ProposalAssignApiTest 와 같다(복사 — 그 파일들은 고치지 않는다). L01 가상 시드, 건 A 진행 중.
- * 등장인물: 김영업 3918264(담당 영업)·강팀장 5047192(영업팀장)·권전산 4482971(IT)·오전산 6295038(같은 팀 IT 팀장)·박디자이너 7130526.
+ * 등장인물: 1대리 3918264(담당 영업)·강팀장 5047192(영업팀장)·5대리 4482971(IT)·6과장 6295038(같은 팀 IT 팀장)·4사원 7130526.
  * ⚠️ X-Emp-No 는 자기신고다 — 업무 규칙을 고정하는 시험이지 사칭 방지가 아니다.
  */
 @RunWith(SpringRunner.class)
@@ -203,10 +203,10 @@ public class ProposalViewGrantApiTest {
         assignDone(IT, IT_LEAD);
         jdbc.update("INSERT INTO BID_PREP_PLAN (BID_CASE_ID, STEP_CD, REV_NO, KIND_CD, PLAN_DATE, PREV_PLAN_DATE, ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED,"
                 + " SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT, DATE_TBD_YN) VALUES (?,?,?,?,?,NULL,?,?,0,?,?,0,?,0)",
-                bid, "PT", 1, "EVENT", "2026-12-20", SALES, "김영업", "prep_detail", "plan_set", "2026-12-05T00:00:00+09:00");
+                bid, "PT", 1, "EVENT", "2026-12-20", SALES, "1대리", "prep_detail", "plan_set", "2026-12-05T00:00:00+09:00");
         jdbc.update("INSERT INTO BID_EVENT_SCHED (BID_CASE_ID, EVENT_CD, REV_NO, START_TIME, PLACE, ATTEND_CEO_CD, ATTEND_EXEC_CD, ATTEND_DEPT_CD,"
                 + " CHANGED_CD, ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES (?,?,?,?,?,?,?,?,?,?,?,0,?,?,0,?)",
-                bid, "PT", 1, "14:30", "가상 본점 대회의실", "UNSET", "UNSET", "UNSET", "TIME,PLACE", SALES, "김영업", "event_sched", "event_save", "2026-12-05T00:00:00+09:00");
+                bid, "PT", 1, "14:30", "가상 본점 대회의실", "UNSET", "UNSET", "UNSET", "TIME,PLACE", SALES, "1대리", "event_sched", "event_save", "2026-12-05T00:00:00+09:00");
         flushCache();
         MvcResult d = getAs(prepPath(), IT);
         assertEquals(body(d), 200, status(d));

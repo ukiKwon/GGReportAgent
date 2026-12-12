@@ -37,7 +37,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /**
  * NEXT 148 2차 — 상세(GET /bidcases/{id}/prep)의 {@code proposal_final}: 디자이너 작업이 최종완료(영업부장 최종 결재까지 끝)일 때만 그 작업 폴더의 파일이 행으로 나온다.
  * 열람 허가자에게는 빈 배열, 응답에 사번 키·값이 없다. 준비·도우미는 ProposalViewGrantApiTest 와 같다(복사 — 그 파일은 고치지 않는다).
- * 작업 폴더는 테스트 설정의 output-root 아래에 만들고 @After 에서 지운다. 등장인물: 김영업 3918264(담당 영업)·강팀장 5047192(영업팀장)·권전산 4482971(IT)·오전산 6295038(IT 팀장).
+ * 작업 폴더는 테스트 설정의 output-root 아래에 만들고 @After 에서 지운다. 등장인물: 1대리 3918264(담당 영업)·강팀장 5047192(영업팀장)·5대리 4482971(IT)·6과장 6295038(IT 팀장).
  */
 @RunWith(SpringRunner.class)
 @AppTest
@@ -150,7 +150,7 @@ public class PrepProposalFinalApiTest {
     /** 디자이너 작업 한 건 + 작업 폴더에 파일 1개. */
     private void designTask(String statusValue) throws Exception {
         jdbc.update("INSERT INTO TASKS (TASK_ID, BID_CASE_ID, TEAM, STATUS, ASSIGNEE, FINAL_APPROVER) VALUES (?,?,?,?,?,?)",
-                TID, bid, "디자이너", statusValue, "박디자이너", APPROVER);
+                TID, bid, "디자이너", statusValue, "4사원", APPROVER);
         TaskFiles.save(properties.getOutputRoot(), instName, TID, FILE_NAME, "pf".getBytes(StandardCharsets.UTF_8));
     }
 
@@ -233,7 +233,7 @@ public class PrepProposalFinalApiTest {
 
     // ── 1구간 판정용 새 키(proposal_assignee_count·prop_appr_count·proposal_due·proposal_final_state) ──
 
-    private static final String SALES_HEAD = "2674805";   // 영업부장 박영업 — 김영업(T_SALES_LOCAL)의 부서 D_INST_SALES 소속(정사업 3806152 는 D_INST_BIZ 라 조직 켜짐에서 404)
+    private static final String SALES_HEAD = "2674805";   // 영업부장 3부장 — 1대리(T_SALES_LOCAL)의 부서 D_INST_SALES 소속(12부장 3806152 는 D_INST_BIZ 라 조직 켜짐에서 404)
 
     private JsonNode detailAs(String emp) throws Exception {
         MvcResult d = getAs(prepPath(), emp);
@@ -306,13 +306,13 @@ public class PrepProposalFinalApiTest {
     private void ptDate(String day) {
         jdbc.update("INSERT INTO BID_PREP_PLAN (BID_CASE_ID, STEP_CD, REV_NO, KIND_CD, PLAN_DATE, PREV_PLAN_DATE, ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED,"
                         + " SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT, DATE_TBD_YN) VALUES (?,?,?,?,?,NULL,?,?,0,?,?,0,?,0)",
-                bid, "PT", 1, "EVENT", day, SALES, "김영업", "prep_detail", "plan_set", "2026-12-05T00:00:00+09:00");
+                bid, "PT", 1, "EVENT", day, SALES, "1대리", "prep_detail", "plan_set", "2026-12-05T00:00:00+09:00");
     }
 
     private void ptSched(String time, String place) {
         jdbc.update("INSERT INTO BID_EVENT_SCHED (BID_CASE_ID, EVENT_CD, REV_NO, START_TIME, PLACE, ATTEND_CEO_CD, ATTEND_EXEC_CD, ATTEND_DEPT_CD,"
                         + " CHANGED_CD, ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES (?,?,?,?,?,?,?,?,?,?,?,0,?,?,0,?)",
-                bid, "PT", 1, time, place, "UNSET", "UNSET", "UNSET", "TIME,PLACE", SALES, "김영업", "event_sched", "event_save", "2026-12-05T00:00:00+09:00");
+                bid, "PT", 1, time, place, "UNSET", "UNSET", "UNSET", "TIME,PLACE", SALES, "1대리", "event_sched", "event_save", "2026-12-05T00:00:00+09:00");
     }
 
     @Test

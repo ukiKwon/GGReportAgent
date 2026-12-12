@@ -43,9 +43,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /**
- * NEXT 147 커밋 ① — GET /exec-home/cases · /exec-home/events. 준비는 ProposalAssignApiTest 와 같다(L01 가상 시드, 조직 켬, 건 A 진행 중, 김영업 담당).
- * 등장인물(모두 가상): 김대표 1290574(대표) · 백수아 1473958(본부장, 지정 D_INST_SALES·D_INST_IT) · 박영업 2674805(영업부장 D_INST_SALES) ·
- * 정사업 3806152(영업부장 D_INST_BIZ) · 김영업 3918264(영업팀, 담당) · 강팀장 5047192(영업팀장).
+ * NEXT 147 커밋 ① — GET /exec-home/cases · /exec-home/events. 준비는 ProposalAssignApiTest 와 같다(L01 가상 시드, 조직 켬, 건 A 진행 중, 1대리 담당).
+ * 등장인물(모두 가상): 9대표 1290574(대표) · 10본부장 1473958(본부장, 지정 D_INST_SALES·D_INST_IT) · 3부장 2674805(영업부장 D_INST_SALES) ·
+ * 12부장 3806152(영업부장 D_INST_BIZ) · 1대리 3918264(영업팀, 담당) · 강팀장 5047192(영업팀장).
  * ⚠️ X-Emp-No 는 자기신고다 — 업무 규칙을 고정하는 시험이지 사칭 방지가 아니다.
  */
 @RunWith(SpringRunner.class)
@@ -91,7 +91,7 @@ public class ExecHomeApiTest {
         jdbc.update("INSERT INTO BID_ASSIGNMENT (BID_CASE_ID, EMP_NO, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT) VALUES (?, ?, 1, ?, ?)",
                 bid, SALES, SALES, "2026-12-04T00:00:00+09:00");
         flushCache();
-        assertEquals("준비: 건 부서가 확정자(김영업)의 부서여야 한다", "D_INST_SALES",
+        assertEquals("준비: 건 부서가 확정자(1대리)의 부서여야 한다", "D_INST_SALES",
                 jdbc.queryForObject("SELECT DEPT_CD FROM BID_CASE_DEPT WHERE BID_CASE_ID = ?", String.class, bid));
     }
 
@@ -260,7 +260,7 @@ public class ExecHomeApiTest {
 
         // ② 제안서 작성 — 디자이너 최종완료 + 필수 서류 모두 준비
         jdbc.update("INSERT INTO TASKS (TASK_ID, BID_CASE_ID, TEAM, STATUS, ASSIGNEE) VALUES (?,?,?,?,?)",
-                "task-eh-d-" + bid, bid, "디자이너", "최종완료", "박디자이너");
+                "task-eh-d-" + bid, bid, "디자이너", "최종완료", "4사원");
         for (int sort = 1; sort <= 2; sort++) {
             jdbc.update("INSERT INTO BID_PREP_DOC_ITEM (BID_CASE_ID, SORT_NO, DOC_NAME, KIND_CD, CREATED_BY, CREATED_AT, CHECKED_YN) VALUES (?,?,?,?,?,?,?)",
                     bid, sort, "가상 서류 " + sort, "REQ", SALES, "2026-12-05T00:00:00+09:00", 1);
@@ -279,7 +279,7 @@ public class ExecHomeApiTest {
         assertEquals("발표 날짜만으로는 아직", base + 3, stepsDone());
         jdbc.update("INSERT INTO BID_EVENT_SCHED (BID_CASE_ID, EVENT_CD, REV_NO, START_TIME, PLACE, ATTEND_CEO_CD, ATTEND_EXEC_CD, ATTEND_DEPT_CD,"
                         + " CHANGED_CD, ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES (?,?,?,?,?,?,?,?,?,?,?,0,?,?,0,?)",
-                bid, "PT", 1, "14:00", "가상 회의실", "UNSET", "UNSET", "UNSET", "TIME,PLACE", SALES, "김영업", "event_sched", "event_save", "2026-12-05T00:00:00+09:00");
+                bid, "PT", 1, "14:00", "가상 회의실", "UNSET", "UNSET", "UNSET", "TIME,PLACE", SALES, "1대리", "event_sched", "event_save", "2026-12-05T00:00:00+09:00");
         assertEquals("발표(pt)", base + 4, stepsDone());
 
         // F2 — 행사 일정 읽기(currentAll)가 예외를 내도 그 사실만 false 로 두고 200

@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * 공고 상태 기록(037) API — 회차·낙관적 잠금·회차 닫힘·'공고 종료' 확인·권한(수정 권한 AND 영업팀 계열)·감사.
- * 사용자: 영업팀 3918264 김영업 · 영업팀 7742059 장하윤 · 영업팀장 5047192 · 영업부장 2674805 · 전산팀 4482971(열람만) · 디자이너 7130526 · 관리자 8203417.
+ * 사용자: 영업팀 3918264 1대리 · 영업팀 7742059 장하윤 · 영업팀장 5047192 · 영업부장 2674805 · 전산팀 4482971(열람만) · 디자이너 7130526 · 관리자 8203417.
  * 기관 jongno 의 LAST_BID 를 2022-10-18 로 두고 시작한다. 롤백한다(접근 이력 ACCESS_LOG 는 별도 트랜잭션이라 남으므로 증분·최신 행으로 본다).
  */
 @RunWith(SpringRunner.class)
@@ -278,12 +278,12 @@ public class NoticeRoundApiTest {
         assertEquals(1, j.path("round_seq").asInt());
         assertEquals(1, j.path("rev_no").asInt());
         assertTrue(j.path("round_opened").asBoolean());
-        assertEquals("김영업", j.path("handler_name").asText());
+        assertEquals("1대리", j.path("handler_name").asText());
         assertFalse(j.path("emp_verified").asBoolean());
 
         Map<String, Object> row = jdbc.queryForMap("SELECT * FROM NOTICE_ROUND_LOG WHERE INSTITUTION_ID = ?", INST);
         assertEquals("3918264", row.get("HANDLER_EMP_NO"));
-        assertEquals("김영업", row.get("HANDLER_NAME"));
+        assertEquals("1대리", row.get("HANDLER_NAME"));
         assertEquals(0, ((Number) row.get("EMP_VERIFIED")).intValue());
         assertEquals("bid_notice", row.get("SCREEN_ID"));
         assertEquals("save", row.get("BUTTON_ID"));
@@ -302,7 +302,7 @@ public class NoticeRoundApiTest {
         content = content.substring(0, content.length() - 1) + ",\"handler_emp_no\":\"5047192\",\"handler_name\":\"가짜\"}";
         saveOk(SALES, content);
         assertEquals("3918264", jdbc.queryForObject("SELECT HANDLER_EMP_NO FROM NOTICE_ROUND_LOG WHERE INSTITUTION_ID = ?", String.class, INST));
-        assertEquals("김영업", jdbc.queryForObject("SELECT HANDLER_NAME FROM NOTICE_ROUND_LOG WHERE INSTITUTION_ID = ?", String.class, INST));
+        assertEquals("1대리", jdbc.queryForObject("SELECT HANDLER_NAME FROM NOTICE_ROUND_LOG WHERE INSTITUTION_ID = ?", String.class, INST));
     }
 
     @Test
@@ -325,7 +325,7 @@ public class NoticeRoundApiTest {
         assertEquals(409, r.getResponse().getStatus());
         JsonNode d = json(r).path("detail");
         assertEquals("ROUND_CHANGED", d.path("code").asText());
-        assertEquals("김영업", d.path("latest").path("handler_name").asText());
+        assertEquals("1대리", d.path("latest").path("handler_name").asText());
         assertEquals(1, logRows());
     }
 
@@ -556,7 +556,7 @@ public class NoticeRoundApiTest {
         assertEquals("NO_BID", it.path("close_reason_cd").asText());
         assertEquals(1, it.path("round_seq").asInt());
         assertEquals(1, it.path("rev_no").asInt());
-        assertEquals("김영업", it.path("handler_name").asText());
+        assertEquals("1대리", it.path("handler_name").asText());
         assertTrue(it.path("next_check_date").isNull());
     }
 
@@ -657,7 +657,7 @@ public class NoticeRoundApiTest {
                 + " VALUES (?, 1, 'INST_DATA', '2022-10-18', '2026-11-16T00:00:00+09:00', '3918264')", INST);
         for (int i = 1; i <= n; i++) {
             jdbc.update("INSERT INTO NOTICE_ROUND_LOG (INSTITUTION_ID, ROUND_SEQ, REV_NO, STATUS_CD, HANDLER_EMP_NO, HANDLER_NAME,"
-                    + " SCREEN_ID, BUTTON_ID, HANDLED_AT) VALUES (?, 1, ?, 'IN_PROGRESS', '3918264', '김영업', 'bid_notice', 'save',"
+                    + " SCREEN_ID, BUTTON_ID, HANDLED_AT) VALUES (?, 1, ?, 'IN_PROGRESS', '3918264', '1대리', 'bid_notice', 'save',"
                     + " '2026-11-16T00:00:00+09:00')", INST, i);
         }
     }

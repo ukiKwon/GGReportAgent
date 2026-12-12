@@ -8,7 +8,7 @@ const PREP_SRC = fs.readFileSync(path.join(__dirname, '..', 'js', 'prep.js'), 'u
 
 test('파일 종류: 위원회 자료·결과 문서 4종, 확정본 지정 없음', function () {
   ['FIN_DOC', 'FIN_RES', 'BIZ_DOC', 'BIZ_RES'].forEach(function (k) { assert.ok(prep.FILE_KINDS[k] && prep.FILE_KINDS[k].pick === false, k); });
-  const rows = [{ attach_id: 1, task_cd: 'FIN_DOC', name: 'a.pdf', size_bytes: 5, valid: true, pii_state: 'CHECKED', uploaded_by: { emp_no: '1', name: '김영업' } },
+  const rows = [{ attach_id: 1, task_cd: 'FIN_DOC', name: 'a.pdf', size_bytes: 5, valid: true, pii_state: 'CHECKED', uploaded_by: { emp_no: '1', name: '1대리' } },
     { attach_id: 2, task_cd: 'FIN_RES', name: 'b.pdf', size_bytes: 5, valid: true, pii_state: 'CHECKED' }];
   const h = prep.filesHtml({ rows: rows, viewer: { is_assignee: true, can_upload: true }, meEmp: '1', task: 'FIN_DOC' });
   assert.ok(h.indexOf('a.pdf') > 0 && h.indexOf('b.pdf') < 0 && /data-act="upload" data-kind="FIN_DOC"/.test(h) && h.indexOf('data-act="setconfirm"') < 0);

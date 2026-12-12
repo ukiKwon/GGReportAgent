@@ -158,7 +158,7 @@ test('paneHtml 새 순서: ①입찰 예정(기록 h4 포함) → ②기관 정�
 test('기관 정보에 은행 줄 + 약정 기간 한 줄: 같으면 둘째 줄 약정 없음, 다르면 줄마다 둘째 줄·한 줄 없음, 편집 단추는 머리', () => {
   const CODES = { banks: [], ranks: [{ code: 'FIRST', name: '1금고' }, { code: 'SECOND', name: '2금고' }], src_kinds: [{ code: 'LINK', name: '공고·문서 링크' }], cancel_reasons: [], accounts: [] };
   const L = o => Object.assign({ contract_no: 1, rev_no: 1, origin_cd: 'MANUAL', rank_cd: 'FIRST', bank_cd: 'B02', bank_name: '신한은행', term_from: '2023-01-01', term_to: '2026-12-31', term_state: 'CURRENT',
-    src_kind: 'LINK', src_url: 'https://www.gangnam.go.kr/a', checked_date: '2026-11-10', overlap_with: [], editor_name: '이영업', emp_verified: true, saved_at: '2026-11-16T10:00:00' }, o || {});
+    src_kind: 'LINK', src_url: 'https://www.gangnam.go.kr/a', checked_date: '2026-11-10', overlap_with: [], editor_name: '2과장', emp_verified: true, saved_at: '2026-11-16T10:00:00' }, o || {});
   const V = lines => ({ st: 'ok', code: 0, histOpen: false, histSt: 'idle', hist: null, data: { lines: lines, history_count: lines.length, can_edit: true, today: '2026-11-17', codes: CODES } });
   const up = dash.model([est('강남구청', 40, { lastBid: '2022-12-01', term: 4, sources: ['출처 한 줄'] })], TODAY).upcoming[0];
   const one = dash.paneHtml(up, { act: 'none', today: TODAY, bank: V([L()]), muniSrcHtml: '<span class="hb-src">직접 확인: X</span>' });

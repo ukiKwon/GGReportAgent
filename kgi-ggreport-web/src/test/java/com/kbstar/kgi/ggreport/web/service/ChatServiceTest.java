@@ -71,7 +71,7 @@ public class ChatServiceTest {
     private ChatIn ask(String content) {
         ChatIn in = new ChatIn();
         in.setContent(content);
-        in.setAuthor("김영업");
+        in.setAuthor("1대리");
         return in;
     }
 

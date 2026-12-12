@@ -507,6 +507,6 @@ test('L03: 두 방언이 같은 UPDATE 한 문장, 가상 본부장 조건이 �
   const read = (d) => normalizeSql(readFileSync(RES(`test/resources/db-local/${d}/L03_org_exec_name.sql`), 'utf8'));
   const my = read('mysql').replace('SET NAMES utf8mb4;\n', '');
   assert.equal(my, read('oracle'));
-  assert.match(my, /^UPDATE USERS SET NAME = '조본부장'/);
-  assert.match(my, /EMP_NO = '1473958' AND NAME = '백수아' AND ROLE = '임원' AND POSITION_TITLE = '본부장';$/);
+  assert.match(my, /^UPDATE USERS SET NAME = '10본부장'/);
+  assert.match(my, /EMP_NO = '1473958' AND NAME IN \('백수아', '조본부장'\) AND ROLE = '임원' AND POSITION_TITLE = '본부장';$/);
 });

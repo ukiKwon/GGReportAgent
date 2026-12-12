@@ -43,8 +43,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /**
  * 조직 개편 U2·U2b — 열람 범위가 건의 부서(BID_CASE_DEPT)로 좁혀지는지, 그리고 꺼짐(기본)에서는 옛 규칙 그대로인지.
  * 준비: 가상 계정 시드 db-local/oracle/L01_org_users.sql 을 시험 트랜잭션 안에서 돌리고(롤백됨) 스위치를 켠다(COMMON_CODE ORG_MODE/ENFORCE).
- * 건 A = 김영업(3918264, 지자체팀→기관영업부)이 확정한 노원, 건 B = 하법원(9164830, 법원팀→기관사업부)이 확정한 도봉.
- * 박영업 2674805(기관영업부 부장)·정사업 3806152(기관사업부 부장)·백수아 1473958(본부장, 열람 부서 영업+IT)·김대표 1290574(대표).
+ * 건 A = 1대리(3918264, 지자체팀→기관영업부)이 확정한 노원, 건 B = 15대리(9164830, 법원팀→기관사업부)이 확정한 도봉.
+ * 3부장 2674805(기관영업부 부장)·12부장 3806152(기관사업부 부장)·10본부장 1473958(본부장, 열람 부서 영업+IT)·9대표 1290574(대표).
  * ⚠️ X-Emp-No 는 자기신고다 — 이 시험이 고정하는 것은 업무 규칙이지 사칭 방지가 아니다.
  */
 @RunWith(SpringRunner.class)
@@ -363,13 +363,13 @@ public class OrgScopeApiTest {
         String k = java.util.UUID.randomUUID().toString().substring(0, 8);
         String bid = "bc-org-" + k;
         jdbc.update("INSERT INTO BID_CASES (BID_CASE_ID, INSTITUTION_ID) VALUES (?, ?)", bid, INST_A);
-        String[][] ts = {{"s", "영업", "김영업"}, {"i", "전산", "오전산"}, {"b", "예산", "한예산"}};
+        String[][] ts = {{"s", "영업", "1대리"}, {"i", "전산", "6과장"}, {"b", "예산", "8과장"}};
         for (String[] t : ts) {
             jdbc.update("INSERT INTO TASKS (TASK_ID, BID_CASE_ID, TEAM, STATUS, ASSIGNEE) VALUES (?,?,?,?,?)",
                     "task-org-" + t[0] + "-" + k, bid, t[1], "2차완료", t[2]);
         }
         String tid = "task-org-d-" + k;
-        jdbc.update("INSERT INTO TASKS (TASK_ID, BID_CASE_ID, TEAM, STATUS, ASSIGNEE) VALUES (?,?,?,?,?)", tid, bid, "디자이너", "작성중", "박디자이너");
+        jdbc.update("INSERT INTO TASKS (TASK_ID, BID_CASE_ID, TEAM, STATUS, ASSIGNEE) VALUES (?,?,?,?,?)", tid, bid, "디자이너", "작성중", "4사원");
         jdbc.update("INSERT INTO BID_ASSIGNMENT (BID_CASE_ID, EMP_NO, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT) VALUES (?,?,1,?,?)",
                 bid, MEMBER_A, LEAD_A, "2026-11-19T00:00:00.000000+00:00");
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM BID_CASE_DEPT WHERE BID_CASE_ID=?", Integer.class, bid).intValue());
@@ -426,7 +426,7 @@ public class OrgScopeApiTest {
         assertEquals(ADMIN_ORG_KEYS, orgKeys(json(one)));
         // 등록·수정·상태 응답(SysUser)과 로그인 응답에는 org_ 키가 없다
         MvcResult upd = mockMvc.perform(put("/sysadmin/users/" + MEMBER_A).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"김영업\",\"role\":\"영업팀\",\"position_title\":\"대리\",\"approval_grade\":\"NONE\"}")
+                .content("{\"name\":\"1대리\",\"role\":\"영업팀\",\"position_title\":\"대리\",\"approval_grade\":\"NONE\"}")
                 .header("X-Emp-No", ADMIN)).andReturn();
         assertEquals(upd.getResponse().getContentAsString(), 200, upd.getResponse().getStatus());
         assertNoOrgKey(json(upd));
@@ -436,7 +436,7 @@ public class OrgScopeApiTest {
         JsonNode lj = json(login);   // 로그인은 org_label 하나만(+display_name) — 코드·열람 부서는 싣지 않는다
         assertEquals(new HashSet<String>(java.util.Arrays.asList("org_label")), orgKeys(lj));
         assertEquals("기관영업부 지자체팀", lj.path("org_label").asText());
-        assertEquals("기관영업부 지자체팀 김영업", lj.path("display_name").asText());
+        assertEquals("기관영업부 지자체팀 1대리", lj.path("display_name").asText());
     }
 
     private static Set<String> orgKeys(JsonNode user) {

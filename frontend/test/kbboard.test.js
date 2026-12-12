@@ -342,7 +342,7 @@ test('actHtml(동작 칸): open·confirm·wait·공고 끝남·접수 기간 지
 
 // ── 준비 중인 제안: 합계 = 단계 카드 합계(P2-1) ──────────────────────
 const PREPS = [
-  { institution_id: 'A', institution_name: '가', state_cd: 'CONFIRMED', bid_case_id: 'B1', progress: { done: 1, total: 4 }, assignee_names: ['김영업', '박영업'] },
+  { institution_id: 'A', institution_name: '가', state_cd: 'CONFIRMED', bid_case_id: 'B1', progress: { done: 1, total: 4 }, assignee_names: ['1대리', '3부장'] },
   { institution_id: 'A', institution_name: '가', state_cd: 'IN_PROGRESS', bid_case_id: 'B2', progress: { done: 2, total: 4 } },
   { institution_id: 'B', state_cd: 'CANCELLED' },
   { institution_id: 'C', state_cd: 'WEIRD', bid_case_id: 'B3', can_view: false },

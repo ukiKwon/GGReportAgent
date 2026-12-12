@@ -27,7 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 public class MenuSaveApiTest {
 
     private static final String ADMIN = "8203417";        // 마스터(전산팀) — 유일한 관리자 시드
-    private static final String SALES_MEMBER = "3918264"; // 김영업(영업팀) — 관리자 아님
+    private static final String SALES_MEMBER = "3918264"; // 1대리(영업팀) — 관리자 아님
 
     @Autowired
     private MockMvc mockMvc;

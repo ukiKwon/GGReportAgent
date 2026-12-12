@@ -16,7 +16,7 @@ function idxOf(id) { return pt.STEPS.map(function (s) { return s.id; }).indexOf(
 function stepOf(id) { return pt.STEPS[idxOf(id)]; }
 function view(over) {
   return Object.assign({ bid_case_id: 'B1', institution_id: 'I1', institution_name: '가람시', state_cd: 'IN_PROGRESS', state_name: '', progress: { done: 1, total: 3 },
-    assignees: [{ emp_no: '1', name: '김영업' }], tasks: [], open_request: null,
+    assignees: [{ emp_no: '1', name: '1대리' }], tasks: [], open_request: null,
     viewer: { is_assignee: true, is_head: false, can_upload: true } }, over || {});
 }
 function model(v, extra) {
@@ -127,8 +127,8 @@ test('FILE_KINDS PT_DOC·PT_SCRIPT: 올리기·삭제만(확정본 지정·교�
   assert.strictEqual(prep.FILE_ACCEPT, '.hwpx,.pdf,.xlsx,.docx', '기존 종류는 그대로');
   assert.ok(prep.T.ptFileHint.indexOf('PPTX·PDF·DOCX') === 0 && prep.T.ptFileHint.indexOf('30MB') > 0);
   const rows = [
-    { attach_id: 7, name: '발표.pptx', size_bytes: 10, valid: true, task_cd: 'PT_DOC', uploaded_at: '2026-12-16T10:42:00+09:00', uploaded_by: { emp_no: '1', name: '김영업' } },
-    { attach_id: 8, name: '대본.docx', size_bytes: 10, valid: true, task_cd: 'PT_SCRIPT', uploaded_at: '2026-12-16T10:42:00+09:00', uploaded_by: { emp_no: '1', name: '김영업' } }];
+    { attach_id: 7, name: '발표.pptx', size_bytes: 10, valid: true, task_cd: 'PT_DOC', uploaded_at: '2026-12-16T10:42:00+09:00', uploaded_by: { emp_no: '1', name: '1대리' } },
+    { attach_id: 8, name: '대본.docx', size_bytes: 10, valid: true, task_cd: 'PT_SCRIPT', uploaded_at: '2026-12-16T10:42:00+09:00', uploaded_by: { emp_no: '1', name: '1대리' } }];
   const h = prep.filesHtml({ rows: rows, viewer: { can_upload: true, is_assignee: true }, meEmp: '1', role: '영업팀', stateCd: 'IN_PROGRESS', task: 'PT_DOC', title: '', hint: prep.T.ptFileHint });
   assert.ok(h.indexOf('data-kind="PT_DOC"') > 0 && h.indexOf('발표.pptx') > 0 && h.indexOf('대본.docx') < 0);
   assert.ok(h.indexOf('data-act="upload" data-kind="PT_DOC"') > 0 && h.indexOf('data-act="void-open"') > 0);

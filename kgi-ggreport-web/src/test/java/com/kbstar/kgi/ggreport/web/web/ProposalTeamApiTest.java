@@ -35,7 +35,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * 제안팀 구성·배정(12-08) — 부서별 담당 변경 결재·건너뛰기·직접 반영, TASKS 담당 맞추기·낡은 담당 인수, 열람 범위.
- * 준비는 ProposalAssignApiTest 와 같다(L01 가상 시드, ENFORCE, 건 A 진행 중, 김영업 담당). ⚠️ X-Emp-No 는 자기신고다.
+ * 준비는 ProposalAssignApiTest 와 같다(L01 가상 시드, ENFORCE, 건 A 진행 중, 1대리 담당). ⚠️ X-Emp-No 는 자기신고다.
  */
 @RunWith(SpringRunner.class)
 @AppTest
@@ -177,7 +177,7 @@ public class ProposalTeamApiTest {
     @Test
     public void 담당_교대는_전산팀장_결재_뒤_반영되고_작업_담당도_넘어간다() throws Exception {
         seedIt(IT);
-        String t = task("전산", "권전산");
+        String t = task("전산", "5대리");
         String body = itChange(IT2, IT, "\"reason\":\"교대\"");
         MvcResult r = change(IT, body);
         expect(201, r);
@@ -274,14 +274,14 @@ public class ProposalTeamApiTest {
 
     @Test
     public void 영업_결재형은_담당자_변경_결재이고_빠지는_사람이_없으면_작업_담당은_그대로() throws Exception {
-        String t = task("영업", "김영업");
+        String t = task("영업", "1대리");
         MvcResult r = change(SALES, "{\"dept_cd\":\"SALES\",\"add_emp_nos\":[\"" + SALES2 + "\"],\"reason\":\"보강\"}");
         expect(201, r);
         assertEquals("APPROVAL", json(r).path("mode").asText());
         long id = json(r).path("req_id").asLong();
         assertEquals("ASSIGNEE_CHANGE", jdbc.queryForObject("SELECT REQ_TYPE FROM APPROVAL_REQUEST WHERE REQ_ID = ?", String.class, id));
         expect(200, decide(id, LEAD));
-        assertEquals("김영업", assignee(t));
+        assertEquals("1대리", assignee(t));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT = ? AND CONTENT LIKE '[담당자 지정]%'", Integer.class, SALES2).intValue());
     }
 
@@ -325,7 +325,7 @@ public class ProposalTeamApiTest {
         seedIt(IT);
         String t = task("전산", "퇴직자");
         assertEquals(200, draft(t, IT));
-        assertEquals("권전산", assignee(t));
+        assertEquals("5대리", assignee(t));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID = ? AND ACTION_CD = 'TASK_TAKEOVER'",
                 Integer.class, bid).intValue());
         assertEquals(403, draft(t, IT2));   // 배정 안 된 사람은 그대로 403

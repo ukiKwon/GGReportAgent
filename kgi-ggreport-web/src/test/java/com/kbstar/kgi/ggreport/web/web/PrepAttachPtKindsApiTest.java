@@ -41,7 +41,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /**
  * 12-11 제안발표(PT) 발표 자료 첨부 — 종류 PT_DOC '발표용 제안서'·PT_SCRIPT '발표 스크립트'(선택 자료, 여러 파일, 교체 없음).
  * 허용 확장자 pptx·pdf·docx 만(다른 종류에는 pptx 가 열리지 않는다). 올리기는 활성 담당 영업만. 끝난 건·PT 대상 아님은 409.
- * 준비·도우미는 PrepAttachProposalKindsApiTest 방식을 복사했다. 등장인물: 김영업 3918264(담당)·강팀장 5047192(영업팀장)·박디자이너 7130526.
+ * 준비·도우미는 PrepAttachProposalKindsApiTest 방식을 복사했다. 등장인물: 1대리 3918264(담당)·강팀장 5047192(영업팀장)·4사원 7130526.
  * ⚠️ X-Emp-No 는 자기신고다 — 업무 규칙을 고정하는 시험이지 사칭 방지가 아니다.
  */
 @RunWith(SpringRunner.class)

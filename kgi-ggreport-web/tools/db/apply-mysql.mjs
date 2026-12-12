@@ -246,6 +246,11 @@ export const SCHEMA_PROBES = {
   '100': probe(hasColumns('BID_PREP_CMT_ROW', ['AMT_TOTAL'])),   // 칸 존재(INSERT 변환 여부는 보지 않는다 — 반쯤 적용 뒤 손으로 마무리한 경우 기록용)
   '102': probe(hasIndex('APPROVAL_REQUEST', 'IDX_AR_STATUS_TYPE')),   // NEXT 172 — 인덱스 존재
   '103': probe(hasTables(['MIG103_DOC_UNUSE'])),   // NEXT 175 — 기록표 존재(데이터 이동 파일이라 표 하나로 판정)
+  // NEXT 161 — 이름만 바꾸는 데이터 UPDATE. 19건 중 009 시드에 있는 11명(L01 이 넣는 8명은 L01 을 아직 안 돌렸을 수 있어 제외)이 새 이름이고,
+  // 19명 중 이미 있는 행은 모두 새 이름일 때(=이름이 안 맞는 행이 없을 때) 적용 상태.
+  '104': probe(
+    "(SELECT COUNT(*) FROM USERS WHERE (EMP_NO,NAME) IN (('3918264','1대리'),('5047192','2과장'),('2674805','3부장'),('7130526','4사원'),('4482971','5대리'),('6295038','6과장'),('1857403','7대리'),('9026715','8과장'),('1473958','10본부장'),('5640327','11부부장'),('8892046','19부부장')))=11",
+    "(SELECT COUNT(*) FROM USERS WHERE EMP_NO IN ('1290574','3806152','6731049','4159283','5823617','9164830','2537194','6942815') AND (EMP_NO,NAME) NOT IN (('1290574','9대표'),('3806152','12부장'),('6731049','18부장'),('4159283','13팀장'),('5823617','14팀장'),('9164830','15대리'),('2537194','16대리'),('6942815','17계장')))=0"),
 };
 
 /** versions → { targets(파일), skipped(이미 기록), errors }. 파일 없음·검사 없음은 errors. */
@@ -353,7 +358,7 @@ export const LOCAL_SEEDS = [
     probe: `SELECT IF((SELECT COUNT(*) FROM USERS WHERE EMP_NO IN (${L01_EMP_NOS.map((n) => `'${n}'`).join(',')}))=${L01_EMP_NOS.length},1,0);` },
   // 배열 순서 = 실행 순서. L03 은 L01 바로 뒤(L02 가 가드로 멈춰도 이름은 맞춰지게).
   { id: 'L03', file: 'L03_org_exec_name.sql', auto: true, record: true, requires: ORG_REQUIRES,
-    probe: "SELECT IF((SELECT COUNT(*) FROM USERS WHERE EMP_NO='1473958' AND NAME='조본부장')=1,1,0);" },
+    probe: "SELECT IF((SELECT COUNT(*) FROM USERS WHERE EMP_NO='1473958' AND NAME='10본부장')=1,1,0);" },
   { id: 'L02', file: 'L02_org_enforce_on.sql', auto: false, record: false, requires: ORG_REQUIRES, probe: null, backfill: true },   // 스위치 켜기 — 명시할 때만, 매번 실행
   { id: 'L09', file: 'L09_org_enforce_off.sql', auto: false, record: false, requires: ORG_REQUIRES, probe: null },  // 스위치 끄기
 ];
@@ -472,7 +477,7 @@ async function runBackfill(ctx, io, log, err) {
  * select + from 의 결과 행이 있으면 그 조건에 걸린 것이다.
  */
 export const L02_GUARD_CHECKS = [
-  { code: 'L01', title: 'L01 가상 계정(김대표 1290574)이 없음', select: "SELECT '1290574'",
+  { code: 'L01', title: 'L01 가상 계정(9대표 1290574)이 없음', select: "SELECT '1290574'",
     from: "FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM USERS WHERE EMP_NO = '1290574')",
     fix: '옵션 없이 한 번 실행해 L01 을 적용하세요(손으로 적용했다면 기록·계정 상태를 확인).' },
   { code: 'P1', title: '사용 중인 소속 단위가 없는 조직 대상 사용자', select: 'SELECT u.EMP_NO',

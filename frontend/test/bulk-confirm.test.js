@@ -200,7 +200,7 @@ test('toWatchState: 보일 조건 순서(모드·읽기 전용·관심 기능·�
   assert.strictEqual(tc.toWatchState(Object.assign({}, row, { out: true }), c).show, false);
   assert.strictEqual(tc.toWatchState(Object.assign({}, row, { kind: 'WATCH' }), c).show, false);
   assert.strictEqual(tc.toWatchState(Object.assign({}, row, { targetYear: 2025 }), c).show, false);
-  const p = tc.toWatchState(Object.assign({}, row, { pend: true, pendInfo: { op: 'TO_WATCH', by: '김영업', at: '2026-11-25T05:02:00Z' } }), c);
+  const p = tc.toWatchState(Object.assign({}, row, { pend: true, pendInfo: { op: 'TO_WATCH', by: '1대리', at: '2026-11-25T05:02:00Z' } }), c);
   assert.deepStrictEqual([p.show, p.pend], [true, true]);
 });
 
@@ -212,9 +212,9 @@ test('toWatchHeadHtml: 보조 단추(설명·역할별 결재 문장·disabled) 
   assert.ok(tc.toWatchHeadHtml({ show: true, pend: false }, { mode: 'DIRECT', role: '영업부장' }).indexOf('바로 옮깁니다.') > 0);
   assert.ok(tc.toWatchHeadHtml({ show: true, pend: false }, { mode: 'APPROVAL', disabled: true }).indexOf('" disabled>관심 기관으로…') > 0);
   assert.strictEqual(tc.toWatchHeadHtml({ show: false }, {}), '');
-  const c = tc.toWatchHeadHtml({ show: true, pend: true, tagName: '재유치 도전', info: { op: 'TO_WATCH', by: '김영업', at: '2026-11-25T05:02:00Z' } }, {});
-  assert.ok(c.indexOf('<span class="hb-pend dm-pend" title="구분: 재유치 도전 · 결재 중: 관심으로 옮기기 요청 · 김영업 2026-11-25 14:02">') === 0 && c.indexOf('</svg>결재 중 · 관심으로</span>') > 0 && c.indexOf('<button') < 0);
-  assert.ok(c.indexOf('관심으로 옮기기 결재가 진행 중입니다. 요청자 김영업, 2026-11-25 14:02.') > 0);
+  const c = tc.toWatchHeadHtml({ show: true, pend: true, tagName: '재유치 도전', info: { op: 'TO_WATCH', by: '1대리', at: '2026-11-25T05:02:00Z' } }, {});
+  assert.ok(c.indexOf('<span class="hb-pend dm-pend" title="구분: 재유치 도전 · 결재 중: 관심으로 옮기기 요청 · 1대리 2026-11-25 14:02">') === 0 && c.indexOf('</svg>결재 중 · 관심으로</span>') > 0 && c.indexOf('<button') < 0);
+  assert.ok(c.indexOf('관심으로 옮기기 결재가 진행 중입니다. 요청자 1대리, 2026-11-25 14:02.') > 0);
   assert.ok(tc.toWatchHeadHtml({ show: true, pend: true, info: { op: 'CANCEL' } }, {}).indexOf('결재 중 · 빼기') > 0);   // 다른 결재가 걸려 있으면 그 이름
 });
 

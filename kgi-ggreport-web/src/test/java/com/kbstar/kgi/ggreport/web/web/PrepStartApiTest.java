@@ -30,8 +30,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /**
  * 사전준비 개설 신청(팀장 결재) 폐지와 결재 없는 시작 {@code POST /bidcases/{bid}/prep/start}(사용자 11-25 NEXT 114, 설계 backend-dev 0953 + security 11-25 반영).
  * 확정한 사람 또는 확정자의 같은 팀 영업팀장만 시작하고, 알림 받을 팀장을 못 정하면 409 NOTIFY_TARGET_NOT_RESOLVED(fail-closed),
- * 성공 감사 줄은 서비스가 같은 트랜잭션에서 쓴다(롤백은 PrepRollbackApiTest). 시드: 영업팀 김영업 3918264·윤서준 3361829(결재선 영업팀장 이영업 5047192, 수동 지정),
- * 영업팀장 이영업 5047192·안재원 5640327(다른 팀 팀장), 영업부장 박영업 2674805, 디자이너 7130526.
+ * 성공 감사 줄은 서비스가 같은 트랜잭션에서 쓴다(롤백은 PrepRollbackApiTest). 시드: 영업팀 1대리 3918264·윤서준 3361829(결재선 영업팀장 2과장 5047192, 수동 지정),
+ * 영업팀장 2과장 5047192·11부부장 5640327(다른 팀 팀장), 영업부장 3부장 2674805, 디자이너 7130526.
  * ⚠️ X-Emp-No 는 자기신고다 — 여기서 고정하는 것은 업무 규칙이지 사칭 방지가 아니다.
  * 한 테스트 트랜잭션이라 서비스가 던진 오류 앞에서 쓴 행은 롤백되지 않는다 — 실패 케이스는 그 앞에서 쓴 것이 없는 순서로만 단언한다(start 의 검증은 쓰기 앞에 있다).
  */
@@ -131,7 +131,7 @@ public class PrepStartApiTest {
 
     private void goalRow(String inst, int no, int rev, String action, String kind, Integer year) {
         jdbc.update("INSERT INTO INST_BID_TARGET (INSTITUTION_ID, TARGET_NO, REV_NO, ACTION_CD, KIND_CD, TARGET_YEAR, TAG_CD, EDITOR_EMP_NO, EDITOR_NAME,"
-                + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT, WATCH_EMP_NO) VALUES (?,?,?,?,?,?,'NEW','3918264','김영업',0,'bid_board','seed',1,"
+                + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT, WATCH_EMP_NO) VALUES (?,?,?,?,?,?,'NEW','3918264','1대리',0,'bid_board','seed',1,"
                 + "'2026-11-25T00:00:00+09:00',NULL)", inst, no, rev, action, kind, year);
     }
 

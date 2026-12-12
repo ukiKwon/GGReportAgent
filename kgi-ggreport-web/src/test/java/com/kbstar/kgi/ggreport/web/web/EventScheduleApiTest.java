@@ -42,7 +42,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * NEXT 151 커밋 ② — GET /event-schedules · PUT /bidcases/{id}/events/{eventCd} · 임원 행사표의 시각·장소·참석 · 미기입 쪽지 훑기.
- * 준비·등장인물은 ExecHomeApiTest 와 같다(L01 가상 시드, 조직 켬, 건 A 진행 중, 김영업 담당). 추가: OTHER_LEAD 강법원 4159283(영업팀장, 다른 팀) · IT_HEAD 남전산 6731049(전산팀장).
+ * 준비·등장인물은 ExecHomeApiTest 와 같다(L01 가상 시드, 조직 켬, 건 A 진행 중, 1대리 담당). 추가: OTHER_LEAD 13팀장 4159283(영업팀장, 다른 팀) · IT_HEAD 18부장 6731049(전산팀장).
  * ⚠️ X-Emp-No 는 자기신고다 — 업무 규칙을 고정하는 시험이지 사칭 방지가 아니다.
  */
 @RunWith(SpringRunner.class)
@@ -91,7 +91,7 @@ public class EventScheduleApiTest {
         jdbc.update("INSERT INTO BID_ASSIGNMENT (BID_CASE_ID, EMP_NO, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT) VALUES (?, ?, 1, ?, ?)",
                 bid, SALES, SALES, "2026-12-04T00:00:00+09:00");
         flushCache();
-        assertEquals("준비: 건 부서가 확정자(김영업)의 부서여야 한다", "D_INST_SALES",
+        assertEquals("준비: 건 부서가 확정자(1대리)의 부서여야 한다", "D_INST_SALES",
                 jdbc.queryForObject("SELECT DEPT_CD FROM BID_CASE_DEPT WHERE BID_CASE_ID = ?", String.class, bid));
     }
 

@@ -36,7 +36,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * 12-07 제안서 [제출] = 영업팀장 확인 결재(PREP_LEAD_CHECK)·기관 제출일. 준비는 PrepProposalFinalApiTest 와 같다(복사 — 그 파일은 고치지 않는다).
- * 등장인물(가상): 김영업 3918264(담당 영업)·강팀장 5047192(영업팀장)·박영업 2674805(영업부장)·권전산 4482971(IT).
+ * 등장인물(가상): 1대리 3918264(담당 영업)·강팀장 5047192(영업팀장)·3부장 2674805(영업부장)·5대리 4482971(IT).
  */
 @RunWith(SpringRunner.class)
 @AppTest
@@ -150,7 +150,7 @@ public class PrepProposalSubmitApiTest {
     private void plan(String step, String kind, String day) {
         jdbc.update("INSERT INTO BID_PREP_PLAN (BID_CASE_ID, STEP_CD, REV_NO, KIND_CD, PLAN_DATE, PREV_PLAN_DATE, ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED,"
                         + " SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT, DATE_TBD_YN) VALUES (?,?,?,?,?,NULL,?,?,0,?,?,0,?,0)",
-                bid, step, 1, kind, day, SALES, "김영업", "prep_detail", "plan_set", "2026-12-05T00:00:00+09:00");
+                bid, step, 1, kind, day, SALES, "1대리", "prep_detail", "plan_set", "2026-12-05T00:00:00+09:00");
     }
 
     private void doc(int sort, int checked) {
@@ -168,7 +168,7 @@ public class PrepProposalSubmitApiTest {
                 bid, IT, "IT", 1, SALES, "2026-12-05T00:00:00+09:00");
         plan("PROPOSAL", "TARGET", DUE);
         jdbc.update("INSERT INTO TASKS (TASK_ID, BID_CASE_ID, TEAM, STATUS, ASSIGNEE, FINAL_APPROVER) VALUES (?,?,?,?,?,?)",
-                TID, bid, "디자이너", "최종완료", "박디자이너", "표부장");
+                TID, bid, "디자이너", "최종완료", "4사원", "표부장");
         doc(1, 1);
         doc(2, 1);
         jdbc.update("INSERT INTO BID_PREP_ATTACH (BID_CASE_ID, TASK_CD, ORIG_NAME, EXT_CD, SIZE_BYTES, SHA256, STORE_KEY, PII_STATE,"
@@ -416,7 +416,7 @@ public class PrepProposalSubmitApiTest {
     public void 결재_없는_옛_진행_체크는_시작_전으로_읽는다() throws Exception {
         ready();
         jdbc.update("INSERT INTO BID_PREP_CHECK (BID_CASE_ID, COL_CD, REV_NO, MARK_CD, PREV_MARK_CD, MARK_DATE, ACTOR_EMP_NO, ACTOR_NAME,"
-                + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES (?, 'PROPOSAL_SUBMIT', 1, 'IN_PROGRESS', NULL, '2026-11-30', ?, '김영업', 0, 'seed', 'seed', 1, '2026-11-30T00:00:00+09:00')",
+                + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES (?, 'PROPOSAL_SUBMIT', 1, 'IN_PROGRESS', NULL, '2026-11-30', ?, '1대리', 0, 'seed', 'seed', 1, '2026-11-30T00:00:00+09:00')",
                 bid, SALES);
         flushCache();
         JsonNode m = prepsRow().path("marks").path("submit");
@@ -485,7 +485,7 @@ public class PrepProposalSubmitApiTest {
         ready();
         long id = created(submit(SALES, "{}"));
         jdbc.update("INSERT INTO BID_PREP_CHECK (BID_CASE_ID, COL_CD, REV_NO, MARK_CD, PREV_MARK_CD, MARK_DATE, ACTOR_EMP_NO, ACTOR_NAME,"
-                + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES (?, 'RESULT', 1, 'LOST', NULL, ?, ?, '김영업', 0, 'seed', 'seed', 1, ?)",
+                + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES (?, 'RESULT', 1, 'LOST', NULL, ?, ?, '1대리', 0, 'seed', 'seed', 1, ?)",
                 bid, Times.todayKst(), SALES, Times.nowIso());
         flushCache();
         MvcResult r = decide(id, LEAD, "APPROVE", "");
@@ -634,7 +634,7 @@ public class PrepProposalSubmitApiTest {
         writingOnly();
         jdbc.update("INSERT INTO BID_PREP_PLAN (BID_CASE_ID, STEP_CD, REV_NO, KIND_CD, PLAN_DATE, PREV_PLAN_DATE, ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED,"
                         + " SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT, DATE_TBD_YN) VALUES (?,?,?,?,?,NULL,?,?,0,?,?,0,?,0)",
-                bid, "PROPOSAL", 1, "TARGET", day(-1), SALES, "김영업", "prep_detail", "plan_set", "2026-12-05T00:00:00+09:00");
+                bid, "PROPOSAL", 1, "TARGET", day(-1), SALES, "1대리", "prep_detail", "plan_set", "2026-12-05T00:00:00+09:00");
         JsonNode pp = boardRow(SALES).path("proposal_prep");
         assertEquals(day(-1), pp.path("due_internal").asText());
         assertThreeStates(pp, "OVERDUE");
@@ -645,7 +645,7 @@ public class PrepProposalSubmitApiTest {
         writingOnly();
         jdbc.update("INSERT INTO BID_PREP_PLAN (BID_CASE_ID, STEP_CD, REV_NO, KIND_CD, PLAN_DATE, PREV_PLAN_DATE, ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED,"
                         + " SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT, DATE_TBD_YN) VALUES (?,?,?,?,?,NULL,?,?,0,?,?,0,?,0)",
-                bid, "PROPOSAL", 1, "TARGET", day(3), SALES, "김영업", "prep_detail", "plan_set", "2026-12-05T00:00:00+09:00");
+                bid, "PROPOSAL", 1, "TARGET", day(3), SALES, "1대리", "prep_detail", "plan_set", "2026-12-05T00:00:00+09:00");
         assertThreeStates(boardRow(SALES).path("proposal_prep"), "DUE_SOON");
     }
 
@@ -654,7 +654,7 @@ public class PrepProposalSubmitApiTest {
         writingOnly();
         jdbc.update("INSERT INTO BID_PREP_PLAN (BID_CASE_ID, STEP_CD, REV_NO, KIND_CD, PLAN_DATE, PREV_PLAN_DATE, ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED,"
                         + " SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT, DATE_TBD_YN) VALUES (?,?,?,?,NULL,NULL,?,?,0,?,?,0,?,1)",
-                bid, "PROPOSAL", 1, "TARGET", SALES, "김영업", "prep_detail", "plan_set", "2026-12-05T00:00:00+09:00");
+                bid, "PROPOSAL", 1, "TARGET", SALES, "1대리", "prep_detail", "plan_set", "2026-12-05T00:00:00+09:00");
         JsonNode pp = boardRow(SALES).path("proposal_prep");
         assertTrue(pp.path("due_internal").isNull());
         assertTrue(pp.path("due_internal_tbd").asBoolean());
@@ -666,7 +666,7 @@ public class PrepProposalSubmitApiTest {
         writingOnly();
         jdbc.update("INSERT INTO BID_PREP_PLAN (BID_CASE_ID, STEP_CD, REV_NO, KIND_CD, PLAN_DATE, PREV_PLAN_DATE, ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED,"
                         + " SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT, DATE_TBD_YN) VALUES (?,?,?,?,?,NULL,?,?,0,?,?,0,?,0)",
-                bid, "PROPOSAL", 1, "TARGET", day(-1), SALES, "김영업", "prep_detail", "plan_set", "2026-12-05T00:00:00+09:00");
+                bid, "PROPOSAL", 1, "TARGET", day(-1), SALES, "1대리", "prep_detail", "plan_set", "2026-12-05T00:00:00+09:00");
         jdbc.update("INSERT INTO EXT_CHECK (CHECK_KEY, INSTITUTION_ID, BATCH_ID, CHECK_ID, CHECKED_AT, SOURCE_KIND, SOURCE_SLUG, STATUS_CD,"
                         + " DEADLINE_AT, IMPORTED_AT) VALUES (?, ?, '2026-12-08_0700_test148', 'c-148-1', ?, 'notice', 'eminwon', 'found', ?, ?)",
                 String.format("s148%028d", 1), INST, "2099-01-01T07:00:00+09:00", day(2), "2099-01-01T07:00:00+09:00");

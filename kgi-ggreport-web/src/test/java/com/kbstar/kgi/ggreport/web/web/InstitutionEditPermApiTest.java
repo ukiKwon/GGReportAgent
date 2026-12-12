@@ -29,7 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * 기관 레코드 쓰기(POST·PUT·/import)는 map 의 '수정' 권한이 필요하다. 영업 계열은 역할 기본으로 가진다.
- * 시드: 영업팀 3918264 김영업 · 영업팀장 5047192 · 영업부장 2674805 · 디자이너 7130526 · 예산팀 1857403 · 전산팀 4482971 · 관리자 8203417.
+ * 시드: 영업팀 3918264 1대리 · 영업팀장 5047192 · 영업부장 2674805 · 디자이너 7130526 · 예산팀 1857403 · 전산팀 4482971 · 관리자 8203417.
  */
 @RunWith(SpringRunner.class)
 @AppTest

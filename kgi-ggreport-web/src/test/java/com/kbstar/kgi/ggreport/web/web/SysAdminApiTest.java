@@ -218,7 +218,7 @@ public class SysAdminApiTest {
         leaveOnlyMaster();
         asAdmin(json(put("/sysadmin/perms/" + SALES_MEMBER),
                 "{\"changes\":[{\"menu\":\"admin\",\"view\":true}]}")).andExpect(jsonPath("$.saved").value(1));
-        // 본인 권한은 다른 관리자가 바꾼다(사용자 11-16 ⓑ) — 방금 관리자가 된 김영업이 마스터의 권한관리를 끈다
+        // 본인 권한은 다른 관리자가 바꾼다(사용자 11-16 ⓑ) — 방금 관리자가 된 1대리이 마스터의 권한관리를 끈다
         mockMvc.perform(json(put("/sysadmin/perms/" + ADMIN), "{\"changes\":[{\"menu\":\"admin\",\"view\":false}]}")
                 .header(Actor.HEADER, SALES_MEMBER)).andExpect(status().isOk());
     }
@@ -228,7 +228,7 @@ public class SysAdminApiTest {
     @Test
     public void 사번_로그인은_프로필을_돌려주고_실패는_구분없이_401() throws Exception {
         mockMvc.perform(json(post("/auth/login"), "{\"emp_no\":\"5047192\"}")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.name").value("이영업"))
+                .andExpect(jsonPath("$.name").value("2과장"))
                 .andExpect(jsonPath("$.role").value("영업팀장"))
                 .andExpect(jsonPath("$.approval_grade").value("TEAM_LEAD"));
         mockMvc.perform(json(post("/auth/login"), "{\"emp_no\":\"0000000\"}")).andExpect(status().isUnauthorized());

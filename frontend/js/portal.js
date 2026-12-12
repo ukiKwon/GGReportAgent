@@ -11,6 +11,7 @@
   const logic = isNode ? require('./logic.js') : root.logic;
   const dash = isNode ? require('./dashboard.js') : root.dashboard;
   const esc = logic.esc;
+  const guide = isNode ? require('./guide.js') : root.guide;
   const P = {};
   function KB() { return isNode ? require('./kbboard.js') : root.kbboard; }
   function NRM() { return isNode ? require('./noticerec.js') : root.noticerec; }
@@ -55,11 +56,10 @@
     checkNeeded: '공고 확인 필요', noDeadline: '마감일 미확인', na: '해당 없음', lapsed: '추정일 지남', nextCheck: '다음 확인', delayed: '지연·재공고 대기',
     doneHead: function (n) { return '공고 종료 ' + n + '곳'; },
     emptyAll: '1년 안에 다가오는 입찰이 없습니다.',
-    emptyAllNote: '공고 예정일이나 협약 종료일이 확인된 기관만 이 표에 나옵니다. 공고 전 기관은 [예상 공고현황]에서 지도로 봅니다.',
     emptyOrg: '이 유형에는 해당하는 기관이 없습니다.',
     emptyMode: function (m, month) { return m === 'month' ? month + '월에 접수 마감인 기관이 없습니다.' : (m === 'kb' ? '1년 안에 협약이 끝나는 국민은행 금고 기관이 없습니다.' : '1년 안에 협약이 끝나는 다른 은행 금고 기관이 없습니다.'); },
-    capNote: function (n) { return '앞의 ' + n + '곳만 보입니다. 위 탭이나 거르기로 줄여 보세요.'; },
-    listFoot: '국민은행 목표 기관은 목표/관심 기관 설정에서 관리합니다.', listFootBtn: '목표/관심 기관 설정 열기',
+    capHead: '앞의 ', capTail: '곳만 표시',
+    listFootBtn: '목표/관심 기관 설정 열기', helpBtn: '읽는 법', helpTitle: '기관별 입찰 일정 읽는 법',
     schedEmpty: function (d) { return d + '일 안에 공고나 접수 마감 일정이 없습니다.'; }, schedFootBtn: '입찰 공고 현황 열기',
     waitAllEmpty: '기다리는 결재나 확인할 일이 없습니다.', none: '없음',
     grp: { appr: '처리할 결재', mine: '내가 올린 결재', judge: '공고 경과 판정', assign: '나에게 배정된 일', due: '예상 공고일 확인' },
@@ -377,7 +377,7 @@
   P.sortText = function (sort) {
     return sort && P.SORT_LABEL[sort.key] ? P.SORT_LABEL[sort.key] + ' ' + (sort.dir === 'desc' ? '내림차순' : '오름차순') : '기본 순서';
   };
-  P.headNote = function (sort) { return sort && P.SORT_LABEL[sort.key] ? P.sortText(sort) + ', ' + P.T.doneLast : P.T.orderNote; };
+  P.headNote = function (sort) { return sort && P.SORT_LABEL[sort.key] ? P.sortText(sort) : ''; };   // 정렬 순서 설명은 [읽는 법] 팝업. 사용자가 정렬했을 때만 상태 낱말
   // 오른쪽 일정 패널: 앞으로 SCHEDULE_DAYS일 안의 접수 마감·공고 예정(추정은 표지). 실제 날짜 순(추정도 자기 날짜), 태그 붙은 줄은 뒤.
   P.scheduleRows = function (rows) {
     return P.sortRows(rows.filter(function (r) {
@@ -538,12 +538,16 @@
     } else {
       const filtered = o.mode && o.mode !== 'all';
       const head = filtered ? T.emptyMode(o.mode, o.month) : (o.org && o.org !== 'all' && o.total ? T.emptyOrg : T.emptyAll);
-      h += '<tr class="emp"><td colspan="6"><p class="hb-eh">' + esc(head) + '</p>' + (!filtered && !(o.org && o.org !== 'all' && o.total) ? '<p class="db-state">' + esc(T.emptyAllNote) + '</p>' : '') +
+      h += '<tr class="emp"><td colspan="6"><p class="hb-eh">' + esc(head) + '</p>' +
         (filtered ? '<button type="button" data-pt-unfilter="1">' + esc(T.unfilter) + '</button>' : '') + '</td></tr>';
     }
     h += '</tbody></table>';
-    if (rows.length > P.CFG.ROW_MAX) h += '<p class="db-state">' + esc(T.capNote(P.CFG.ROW_MAX)) + '</p>';
     return h;
+  };
+  // 표 아래 하단 띠(.pt-tf, 시안 A) — 잘림 숫자 + [목표/관심 기관 설정 열기]. 둘 다 없으면 빈 문자열(띠가 접힌다: .pt-tf:empty)
+  P.footHtml = function (shownN, btnHtml) {
+    const cap = shownN > P.CFG.ROW_MAX ? '<span>' + esc(P.T.capHead) + '<b>' + P.CFG.ROW_MAX + '</b>' + esc(P.T.capTail) + '</span>' : '';
+    return cap + (btnHtml || '');
   };
   P.tabsHtml = function (types, counts, org) {
     const list = [{ id: 'all', n: counts.org.all }].concat(types.map(function (t) { return { id: t, n: counts.org[t] || 0 }; }));
@@ -630,13 +634,16 @@
       '<div id="pt-err"></div><p id="pt-live" class="sr-only" aria-live="polite"></p><p id="pt-flash" class="pt-none" role="status"></p>' +
       '<div class="pt-body"><section class="pt-pane pt-list" id="pt-list" aria-labelledby="pt-list-h">' +
       '<div class="pt-ph"><span class="pt-span" aria-hidden="true">1년</span><h3 id="pt-list-h">기관별 입찰 일정</h3><span class="n" id="pt-ln"></span><span class="r" id="pt-lr">' + P.headNote(null) + '</span>' +
-      '<button type="button" class="pt-reset" id="pt-sort-reset" data-pt-sortreset="1" hidden>기본 순서로</button></div>' +
+      '<button type="button" class="pt-reset" id="pt-sort-reset" data-pt-sortreset="1" hidden>기본 순서로</button>' + guide.helpBtn('pt-help', P.T.helpBtn) + '</div>' +
       '<div class="pt-tabs" id="pt-tabs" role="tablist" aria-label="기관 유형"></div><div class="pt-filter" id="pt-filter" hidden></div>' +
       '<div class="pt-sc" id="pt-sc" role="tabpanel" tabindex="0"></div><div class="pt-tf" id="pt-ltf"></div></section>' +
-      '<div class="pt-side"><section class="pt-pane cal" aria-labelledby="pt-cal-h"><div class="pt-ph"><span class="pt-span" aria-hidden="true">' + P.CFG.SCHEDULE_DAYS + '일</span><h3 id="pt-cal-h">날짜별 일정</h3><span class="n" id="pt-cn"></span><span class="r">앞으로 ' + P.CFG.SCHEDULE_DAYS + '일, 접수 마감·공고 예정</span></div>' +
+      '<div class="pt-side"><section class="pt-pane cal" aria-labelledby="pt-cal-h"><div class="pt-ph"><span class="pt-span" aria-hidden="true">' + P.CFG.SCHEDULE_DAYS + '일</span><h3 id="pt-cal-h">날짜별 일정</h3><span class="n" id="pt-cn"></span></div>' +
       '<div class="pt-sc" id="pt-sched" tabindex="0"></div><div class="pt-tf" id="pt-ctf"></div></section>' +
       '<section class="pt-pane wait" aria-labelledby="pt-wait-h"><div class="pt-ph"><h3 id="pt-wait-h">결재·확인 대기</h3><span class="n" id="pt-wn"></span></div>' +
-      '<div class="pt-sc" id="pt-wait" tabindex="0"></div></section></div></div>';
+      '<div class="pt-sc" id="pt-wait" tabindex="0"></div></section></div></div>' +
+      '<template id="pt-help-tpl" data-title="' + esc(P.T.helpTitle) + '"><h3>기본 정렬 순서</h3><ol>' +
+      P.T.orderNote.split(' → ').map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') +
+      '</ol><p>' + esc(P.T.doneLast) + '입니다.</p><h3>열</h3><p>열 머리를 누르면 그 열로 정렬합니다. [기본 순서로]를 누르면 되돌아갑니다.</p></template>';
   };
 
   // ── 서버 요청 ──────────────────────────────────────────────────────
@@ -739,7 +746,7 @@
     const sched = P.scheduleRows(v.rows);
     const cn = $('pt-cn'); if (cn) cn.textContent = sched.length + '건';
     keep('pt-sched', P.schedHtml(sched, v.today));
-    const ltf = $('pt-ltf'); if (ltf) ltf.innerHTML = '<span>' + esc(P.T.listFoot) + '</span>' + linkBtn('dash', P.T.listFootBtn, N && N.DASH_ID);
+    const ltf = $('pt-ltf'); if (ltf) ltf.innerHTML = P.footHtml(shown.length, linkBtn('dash', P.T.listFootBtn, N && N.DASH_ID));
     const ctf = $('pt-ctf'); if (ctf) ctf.innerHTML = linkBtn('notice-open', P.T.schedFootBtn, N && N.NOTICE_ID);
     const wm = { appr: v.appr, due: v.due, judge: v.judge, assign: v.assign };
     const wn = $('pt-wn'); if (wn) wn.textContent = P.waitTotalText(wm);

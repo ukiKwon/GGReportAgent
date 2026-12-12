@@ -40,7 +40,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * 12-12 GET /event-schedules/xlsx — 같은 권한·보는 범위, 화면과 같은 줄 수, 거르기 파라미터, 파일 이름·헤더, 접근 감사.
- * 준비는 EventScheduleApiTest 와 같다(L01 가상 시드, 조직 켬, 건 A 진행 중, 김영업 담당). ⚠️ X-Emp-No 는 자기신고다.
+ * 준비는 EventScheduleApiTest 와 같다(L01 가상 시드, 조직 켬, 건 A 진행 중, 1대리 담당). ⚠️ X-Emp-No 는 자기신고다.
  */
 @RunWith(SpringRunner.class)
 @AppTest

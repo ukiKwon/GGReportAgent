@@ -32,7 +32,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * NEXT 70 제안서 사전준비 서버 1차 — 제안 확정 → 개설 신청·승인 → 과제 체크 → 기획승인 → 작성하기, 중단, 목록.
- * 시드: 영업팀 김영업 3918264·윤서준 3361829, 영업팀장 이영업 5047192·안재원 5640327, 영업부장 박영업 2674805, 관리자 8203417, 디자이너 7130526.
+ * 시드: 영업팀 1대리 3918264·윤서준 3361829, 영업팀장 2과장 5047192·11부부장 5640327, 영업부장 3부장 2674805, 관리자 8203417, 디자이너 7130526.
  * ⚠️ X-Emp-No 는 자기신고다 — 여기서 고정하는 것은 업무 규칙이지 사칭 방지가 아니다.
  * 테스트 트랜잭션이 하나라 서비스가 던진 409 앞에서 쓴 행은 롤백되지 않는다 — 실패 케이스는 그 앞에서 쓴 것이 없는 순서로만 단언한다.
  */
@@ -135,7 +135,7 @@ public class PrepApiTest {
         return false;
     }
 
-    /** 확정(김영업) → 개설 신청(윤서준 지명) → 영업팀장 승인. 담당자는 윤서준이다. */
+    /** 확정(1대리) → 개설 신청(윤서준 지명) → 영업팀장 승인. 담당자는 윤서준이다. */
     private String opened(String inst) throws Exception {
         String bid = confirm(MEMBER, inst);
         long req = openReq(bid, MEMBER, MEMBER2);
@@ -1386,7 +1386,7 @@ public class PrepApiTest {
 
     private void goalRow(String inst, int no, int rev, String action, String kind, Integer year, String watchEmp) {
         jdbc.update("INSERT INTO INST_BID_TARGET (INSTITUTION_ID, TARGET_NO, REV_NO, ACTION_CD, KIND_CD, TARGET_YEAR, TAG_CD, EDITOR_EMP_NO, EDITOR_NAME,"
-                + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT, WATCH_EMP_NO) VALUES (?,?,?,?,?,?,'NEW','3918264','김영업',0,'bid_board','seed',1,"
+                + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT, WATCH_EMP_NO) VALUES (?,?,?,?,?,?,'NEW','3918264','1대리',0,'bid_board','seed',1,"
                 + "'2026-11-25T00:00:00+09:00',?)", inst, no, rev, action, kind, year, watchEmp);
     }
 

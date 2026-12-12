@@ -19,7 +19,7 @@ function idxOf(id) { return pt.STEPS.map(function (s) { return s.id; }).indexOf(
 function stepOf(id) { return pt.STEPS[idxOf(id)]; }
 function view(over) {
   return Object.assign({ bid_case_id: 'B1', institution_id: 'I1', institution_name: '가람시', state_cd: 'IN_PROGRESS', state_name: '', progress: { done: 1, total: 3 },
-    confirmed_by: { emp_no: '1', name: '김영업' }, confirmed_at: '2026-12-01T10:00:00+09:00', assignees: [{ emp_no: '1', name: '김영업' }], tasks: [], open_request: null,
+    confirmed_by: { emp_no: '1', name: '1대리' }, confirmed_at: '2026-12-01T10:00:00+09:00', assignees: [{ emp_no: '1', name: '1대리' }], tasks: [], open_request: null,
     viewer: { is_assignee: true, is_head: false, can_unconfirm: false, can_request_open: false, can_withdraw_open: false, can_request_plan_approval: true, can_start_writing: false, can_cancel: false, can_upload: true } }, over || {});
 }
 function model(v, id, extra) {
@@ -64,7 +64,7 @@ test('1단계 완료 조건: 제안서 담당자 1명 이상 + 제출 마감일,
 });
 
 test('PREP4.salesCounts: 기본은 영업 담당을 세지 않고, 켜면 영업 담당도 제안서 담당자로 센다(한 줄 설정)', function () {
-  const v = view({ assignees: [{ emp_no: '1', name: '김영업' }] });
+  const v = view({ assignees: [{ emp_no: '1', name: '1대리' }] });
   const asg = { assign: { id: 'B1', state: 'ok', d: { assignees: [{ emp_no: 'E1' }, { emp_no: 'E2' }] } } };
   assert.strictEqual(pt.PREP4.salesCounts, false);
   assert.strictEqual(pt.assignCount(null, false, v), -1, '목록을 못 받았으면 모름');
@@ -352,7 +352,7 @@ test('prep.endHtml(view, ctx, { noStart: true }): 작성하기·작성 중 줄�
 test('FILE_KINDS: 품의 자료 PROP_APPR만 등록(확정본 지정 없음), 제안서 확정본 PROP_FINAL은 등록하지 않는다', function () {
   assert.strictEqual(prep.FILE_KINDS.PROP_APPR.pick, false);
   assert.strictEqual(prep.FILE_KINDS.PROP_FINAL, undefined);
-  const rows = [{ attach_id: 1, name: '품의.pdf', size_bytes: 10, valid: true, task_cd: 'PROP_APPR', uploaded_at: '2026-12-07T10:00:00+09:00', uploaded_by: { name: '김영업' } },
+  const rows = [{ attach_id: 1, name: '품의.pdf', size_bytes: 10, valid: true, task_cd: 'PROP_APPR', uploaded_at: '2026-12-07T10:00:00+09:00', uploaded_by: { name: '1대리' } },
     { attach_id: 2, name: '수익성.xlsx', size_bytes: 10, valid: true, task_cd: null, uploaded_at: '2026-12-07T10:00:00+09:00' }];
   const h = prep.filesHtml({ rows: rows, viewer: { can_upload: true }, task: 'PROP_APPR', title: '' });
   assert.ok(h.indexOf('data-kind="PROP_APPR"') > 0 && h.indexOf('품의.pdf') > 0 && h.indexOf('수익성.xlsx') < 0 && h.indexOf('data-act="setconfirm"') < 0);

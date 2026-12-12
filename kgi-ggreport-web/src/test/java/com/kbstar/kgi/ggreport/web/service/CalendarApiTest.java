@@ -41,11 +41,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /**
- * NEXT 152 — GET /me/calendar(머리 띠 [주요 일정] 달력). 준비는 ExecHomeApiTest 와 같다(L01 가상 시드, 조직 켬, 건 A 진행 중, 김영업 담당, 부서 D_INST_SALES).
+ * NEXT 152 — GET /me/calendar(머리 띠 [주요 일정] 달력). 준비는 ExecHomeApiTest 와 같다(L01 가상 시드, 조직 켬, 건 A 진행 중, 1대리 담당, 부서 D_INST_SALES).
  * 줄 상한(itemCap)을 낮춰야 해서 CalendarService 와 같은 패키지에 둔다(package-private 값, 끝나면 되돌린다).
- * 등장인물(모두 가상): 김대표 1290574 · 백수아 1473958(본부장) · 박영업 2674805(영업부장 D_INST_SALES) · 정사업 3806152(영업부장 D_INST_BIZ) ·
- * 김영업 3918264(담당) · 윤서준 3361829(영업팀, 같은 팀) · 강팀장 5047192(영업팀장) · 강법원 4159283(영업팀장, 다른 팀) ·
- * 권전산 4482971(전산팀 — 관리자 메뉴 기본) · 최디자이너 7130526 · 정예산 1857403(예산팀).
+ * 등장인물(모두 가상): 9대표 1290574 · 10본부장 1473958(본부장) · 3부장 2674805(영업부장 D_INST_SALES) · 12부장 3806152(영업부장 D_INST_BIZ) ·
+ * 1대리 3918264(담당) · 윤서준 3361829(영업팀, 같은 팀) · 강팀장 5047192(영업팀장) · 13팀장 4159283(영업팀장, 다른 팀) ·
+ * 5대리 4482971(전산팀 — 관리자 메뉴 기본) · 4사원 7130526 · 7대리 1857403(예산팀).
  * ⚠️ X-Emp-No 는 자기신고다 — 업무 규칙을 고정하는 시험이지 사칭 방지가 아니다.
  */
 @RunWith(SpringRunner.class)
@@ -98,7 +98,7 @@ public class CalendarApiTest {
         jdbc.update("INSERT INTO BID_ASSIGNMENT (BID_CASE_ID, EMP_NO, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT) VALUES (?, ?, 1, ?, ?)",
                 bid, SALES, SALES, "2026-12-04T00:00:00+09:00");
         flushCache();
-        assertEquals("준비: 건 부서가 확정자(김영업)의 부서여야 한다", "D_INST_SALES",
+        assertEquals("준비: 건 부서가 확정자(1대리)의 부서여야 한다", "D_INST_SALES",
                 jdbc.queryForObject("SELECT DEPT_CD FROM BID_CASE_DEPT WHERE BID_CASE_ID = ?", String.class, bid));
         day = today(10);
         month = day.substring(0, 7);

@@ -117,7 +117,7 @@ public class PlanCollectRunApiTest {
         assertEquals(1, count("SELECT COUNT(*) FROM INST_PLAN_ACT WHERE ACTION_CD='COLLECT_RUN' AND OUTCOME='SENT'"));
         String s = sent.get();
         assertTrue(s, s.contains(k) && s.contains("\"institution_id\":\"jongno\""));
-        assertFalse("사번·이름·토큰은 보내지 않는다", s.contains(SALES) || s.contains("김영업") || s.contains(TOKEN));
+        assertFalse("사번·이름·토큰은 보내지 않는다", s.contains(SALES) || s.contains("1대리") || s.contains(TOKEN));
     }
 
     @Test

@@ -50,7 +50,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * NEXT 71 사전준비 첨부 원본 보관(025) + T3 확정본 지정 + NEXT 70 N1(중단 시 담당 해제를 한 문장으로, 중단된 건의 담당자 변경 승인 409).
- * 시드: 영업팀 김영업 3918264·윤서준 3361829, 영업팀장 이영업 5047192, 영업부장 박영업 2674805, 디자이너 7130526, 관리자 8203417.
+ * 시드: 영업팀 1대리 3918264·윤서준 3361829, 영업팀장 2과장 5047192, 영업부장 3부장 2674805, 디자이너 7130526, 관리자 8203417.
  * 테스트 파일은 실행 중에 만든다(POI·pdfbox). 저장 폴더는 target/prep-attach-test — 트랜잭션이 되돌아가면 서비스가 파일도 지운다.
  * 테스트 트랜잭션이 하나라 서비스가 던진 오류 앞에서 쓴 행은 롤백되지 않는다 — 실패 케이스는 그 앞에서 쓴 것이 없는 순서로만 단언한다.
  */
@@ -141,7 +141,7 @@ public class PrepAttachApiTest {
         return postJson("/approval-requests/" + id + "/decide", emp, "{\"decision\":\"" + decision + "\",\"comment\":null}");
     }
 
-    /** 확정(김영업) → 개설 신청(윤서준 지명) → 영업팀장 승인. 담당자는 윤서준이다. */
+    /** 확정(1대리) → 개설 신청(윤서준 지명) → 영업팀장 승인. 담당자는 윤서준이다. */
     private String opened() throws Exception {
         String bid = confirm(MEMBER, INST);
         long req = openReq(bid, MEMBER, MEMBER2);
@@ -631,11 +631,11 @@ public class PrepAttachApiTest {
         assertEquals(1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='결재결과' AND RECIPIENT=? AND CONTENT LIKE '%[시연 자동 승인]%' AND SENDER=(SELECT NAME FROM USERS WHERE EMP_NO=?)", LEAD, HEAD));
     }
 
-    /** security 재검토(cb705c6e) 권고 + 사용자 11-27: 다른 팀 영업팀장(안재원 5640327, 이 건 담당자의 결재선 밖)의 자기 추가는 404(열람부터 없다, canSee 가 403 보다 먼저)이고 담당은 그대로. */
+    /** security 재검토(cb705c6e) 권고 + 사용자 11-27: 다른 팀 영업팀장(11부부장 5640327, 이 건 담당자의 결재선 밖)의 자기 추가는 404(열람부터 없다, canSee 가 403 보다 먼저)이고 담당은 그대로. */
     @Test
     public void 다른_팀_팀장의_자기_추가는_404_존재_은닉() throws Exception {
         String lead2 = "5640327";
-        String bid = opened();   // 담당자 = 윤서준(MEMBER2), 팀장 = 이영업(LEAD)
+        String bid = opened();   // 담당자 = 윤서준(MEMBER2), 팀장 = 2과장(LEAD)
         String path = "/bidcases/" + bid + "/prep/assignees/change";
         MvcResult r = postJson(path, lead2, "{\"add_emp_nos\":" + arr(lead2) + ",\"reason\":\"다른 팀 팀장\"}");
         assertEquals(text(r), 404, r.getResponse().getStatus());   // 11-27: 다른 팀 건은 열람부터 없다

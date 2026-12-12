@@ -77,7 +77,7 @@ public class ChatStreamingApiTest {
     public void 응답은_평문_스트림이고_SSE_프레이밍이_없다() throws Exception {
         MvcResult started = mockMvc.perform(post("/institutions/nowon/chat")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"content\":\"노원구 알려줘\",\"author\":\"김영업\"}"))
+                        .content("{\"content\":\"노원구 알려줘\",\"author\":\"1대리\"}"))
                 .andExpect(request().asyncStarted())
                 .andReturn();
 
@@ -120,7 +120,7 @@ public class ChatStreamingApiTest {
     public void 실패한_답변은_이력에_남지_않는다() throws Exception {
         MvcResult started = mockMvc.perform(post("/institutions/dobong/chat")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"content\":\"도봉구 알려줘\",\"author\":\"김영업\"}"))
+                        .content("{\"content\":\"도봉구 알려줘\",\"author\":\"1대리\"}"))
                 .andReturn();
         mockMvc.perform(asyncDispatch(started)).andExpect(status().isOk());
 
@@ -129,6 +129,6 @@ public class ChatStreamingApiTest {
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].role").value("user"))
                 .andExpect(jsonPath("$[0].content").value("도봉구 알려줘"))
-                .andExpect(jsonPath("$[0].author").value("김영업"));
+                .andExpect(jsonPath("$[0].author").value("1대리"));
     }
 }

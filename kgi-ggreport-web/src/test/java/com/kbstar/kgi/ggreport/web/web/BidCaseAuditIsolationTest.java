@@ -73,7 +73,7 @@ public class BidCaseAuditIsolationTest {
         when(scope.caseVisible(any(), any())).thenReturn(true);   // U2c — 부서 범위는 InstScopeApiTest 가 본다
         ctl = new BidCaseController(query, commands, guard, adminGuard, new LegacyFlowSwitch(true), audit, prep, scope);
 
-        SysUser me = user("김영업", "영업팀");
+        SysUser me = user("1대리", "영업팀");
         me.setEmpNo(EMP);
         me.setStatus("ACTIVE");
         when(guard.requireActiveUser(any(HttpServletRequest.class))).thenReturn(me);
@@ -219,7 +219,7 @@ public class BidCaseAuditIsolationTest {
 
     @Test
     public void 목록이_남의_이름이면_403이_그대로고_denied_기록과_DENIED_감사_시도가_있고_조회는_하지_않는다() throws Exception {
-        // 김영업(영업팀)이 영업팀 담당 dave 를 조회 — 열림 상태여도 팀원은 본인만.
+        // 1대리(영업팀)이 영업팀 담당 dave 를 조회 — 열림 상태여도 팀원은 본인만.
         try {
             ctl.forAssignee("영업팀", "dave", req());
             fail("403 이어야 한다");
@@ -235,10 +235,10 @@ public class BidCaseAuditIsolationTest {
     @Test
     public void 목록_성공인데_건별_OK_기록이_터지면_목록이_나가지_않는다_fail_closed() throws Exception {
         BidCase b = new BidCase();
-        when(query.forAssignee("영업", "김영업")).thenReturn(Collections.singletonList(b));
+        when(query.forAssignee("영업", "1대리")).thenReturn(Collections.singletonList(b));
 
         try {
-            ctl.forAssignee("영업", "김영업", req());
+            ctl.forAssignee("영업", "1대리", req());
             fail("성공 줄 기록 실패는 500 이어야 한다");
         } catch (IllegalStateException e) {
             assertSame(auditFailure, e);
@@ -260,13 +260,13 @@ public class BidCaseAuditIsolationTest {
 
     @Test
     public void mayList_표() {
-        SysUser sales = user("김영업", "영업팀");
-        SysUser lead = user("이영업", "영업팀장");
-        SysUser head = user("박영업", "영업부장");
+        SysUser sales = user("1대리", "영업팀");
+        SysUser lead = user("2과장", "영업팀장");
+        SysUser head = user("3부장", "영업부장");
         SysUser budgetLead = user("최예산", "예산팀장");
 
-        assertTrue("본인 이름", BidCaseController.mayList(sales, "영업", "김영업", true));
-        assertTrue("본인 이름은 닫힘에서도", BidCaseController.mayList(sales, "영업", "김영업", false));
+        assertTrue("본인 이름", BidCaseController.mayList(sales, "영업", "1대리", true));
+        assertTrue("본인 이름은 닫힘에서도", BidCaseController.mayList(sales, "영업", "1대리", false));
         assertFalse("팀원은 남의 이름 불가", BidCaseController.mayList(sales, "영업", "dave", true));
         assertTrue("영업팀장 + '영업팀'", BidCaseController.mayList(lead, "영업팀", "dave", true));
         assertTrue("영업팀장 + '영업'", BidCaseController.mayList(lead, "영업", "dave", true));

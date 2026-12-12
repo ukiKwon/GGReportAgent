@@ -34,8 +34,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /**
- * 019 배정 S2-b — 담당자 변경 결재(ASSIGNEE_CHANGE). 시드: 영업팀장 이영업 5047192·안재원 5640327(둘 다 활성),
- * 영업부장 박영업 2674805(→ 백수아 1473958, 역시 ROLE 영업부장), 영업팀 6명.
+ * 019 배정 S2-b — 담당자 변경 결재(ASSIGNEE_CHANGE). 시드: 영업팀장 2과장 5047192·11부부장 5640327(둘 다 활성),
+ * 영업부장 3부장 2674805(→ 10본부장 1473958, 역시 ROLE 영업부장), 영업팀 6명.
  * ⚠️ X-Emp-No 는 자기신고다 — 여기서 고정하는 것은 업무 규칙이지 사칭 방지가 아니다.
  */
 @RunWith(SpringRunner.class)
@@ -43,11 +43,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @Transactional
 public class AssigneeChangeApiTest {
 
-    private static final String LEAD = "5047192";     // 영업팀장 이영업
-    private static final String LEAD2 = "5640327";    // 영업팀장 안재원
-    private static final String HEAD = "2674805";     // 영업부장 박영업
-    private static final String EXEC = "1473958";     // 영업부장(ROLE) 백수아, 박영업의 상위
-    private static final String MEMBER = "3918264";   // 영업팀 김영업
+    private static final String LEAD = "5047192";     // 영업팀장 2과장
+    private static final String LEAD2 = "5640327";    // 영업팀장 11부부장
+    private static final String HEAD = "2674805";     // 영업부장 3부장
+    private static final String EXEC = "1473958";     // 영업부장(ROLE) 10본부장, 3부장의 상위
+    private static final String MEMBER = "3918264";   // 영업팀 1대리
     private static final String MEMBER2 = "3361829";  // 영업팀 윤서준
     private static final String M3 = "7742059";
     private static final String M4 = "2189346";
@@ -409,7 +409,7 @@ public class AssigneeChangeApiTest {
     // ── 결재선: 영업팀장 관련 ─────────────────────────────────────────
 
     @Test
-    public void 영업팀장_상신은_영업부장_박영업이_결재한다_본인_백수아_팀원은_승인_못_한다() throws Exception {
+    public void 영업팀장_상신은_영업부장_3부장이_결재한다_본인_10본부장_팀원은_승인_못_한다() throws Exception {
         String bc = newCase();
         initial(bc, MEMBER);
         long id = submitOk(LEAD, bc, a(MEMBER2), a());
@@ -506,7 +506,7 @@ public class AssigneeChangeApiTest {
     }
 
     @Test
-    public void 박영업이_비활성이면_체인의_백수아가_결재하고_둘_다_비활성이면_400() throws Exception {
+    public void 부장_3부장이_비활성이면_체인의_10본부장이_결재하고_둘_다_비활성이면_400() throws Exception {
         String bc = newCase();
         initial(bc, MEMBER);
         jdbc.update("UPDATE USERS SET STATUS='LOCKED' WHERE EMP_NO=?", HEAD);

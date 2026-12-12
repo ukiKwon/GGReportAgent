@@ -242,7 +242,9 @@ test('index.html: 점검 자리(#tab-designer)·제출 확인창(body 직계 .dl
   const tab = HTML.slice(t, te);
   assert.match(tab, /<h4 class="dc-h">내 작업물 <span id="dc-sum" class="dc-sum"><\/span><\/h4>/);
   assert.match(tab, /업로드한 pptx·pdf에 이 기관이 아닌 다른 기관의 정식 이름이 있는지 찾습니다\. 찾지 못했다고 다른 기관 이름이 없다는 뜻은 아닙니다\./);
-  assert.match(tab, /<details class="dc-lim"><summary>점검이 못 찾는 것<\/summary>/);
+  assert.match(tab, /<template id="dc-scope-tpl" data-title="점검 범위">/);
+  assert.match(tab, /data-gd-pop="dc-scope"/);
+  assert.ok(tab.indexOf('<h3>점검이 못 찾는 것</h3>') > 0 && tab.indexOf('class="dc-lead"') < 0);
   assert.strictEqual((tab.match(/<li>/g) || []).length, 5);
   assert.match(tab, /id="dc-up" class="dc-up" hidden/);
   assert.match(tab, /role="progressbar" aria-label="파일 업로드 중"/);

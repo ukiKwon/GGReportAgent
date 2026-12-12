@@ -16,7 +16,7 @@ import static org.junit.Assert.assertEquals;
 public class BankContractSchemaTest {
     private static final String INS = "INSERT INTO INST_BANK_CONTRACT (INSTITUTION_ID, CONTRACT_NO, REV_NO, ACTION_CD, ORIGIN_CD, RANK_CD, BANK_CD,"
             + " TERM_TO, SRC_KIND, CHECKED_DATE, EDITOR_EMP_NO, EDITOR_NAME, SCREEN_ID, BUTTON_ID, SAVED_AT)"
-            + " VALUES ('jongno', 1, 1, 'SAVE', 'MANUAL', 'FIRST', 'B04', '2026', 'DOC_NO', '2026-11-16', '3918264', '김영업', 'u', 'b', '2026-11-16T00:00:00+09:00')";
+            + " VALUES ('jongno', 1, 1, 'SAVE', 'MANUAL', 'FIRST', 'B04', '2026', 'DOC_NO', '2026-11-16', '3918264', '1대리', 'u', 'b', '2026-11-16T00:00:00+09:00')";
     @Autowired private JdbcTemplate jdbc;
 
     private int count(String sql) { Integer n = jdbc.queryForObject(sql, Integer.class); return n == null ? 0 : n; }

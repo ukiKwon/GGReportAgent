@@ -24,7 +24,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** 쪽지 수신자 1차 방어(NotificationGuard). 시드: 3918264 김영업(영업팀), 5047192 이영업(영업팀장), 8203417 마스터(전산팀). */
+/** 쪽지 수신자 1차 방어(NotificationGuard). 시드: 3918264 1대리(영업팀), 5047192 2과장(영업팀장), 8203417 마스터(전산팀). */
 @RunWith(SpringRunner.class)
 @AppTest
 @Transactional
@@ -54,10 +54,10 @@ public class NotificationGuardApiTest {
     @Test
     public void 본인_사번_이름_소속_쪽지는_읽는다() throws Exception {
         send(MEMBER, "사번용");
-        send("김영업", "이름용");
+        send("1대리", "이름용");
         send("영업팀", "소속용");
         assertEquals(1, inbox(MEMBER, 200, MEMBER).size());
-        assertEquals(1, inbox(MEMBER, 200, "김영업").size());
+        assertEquals(1, inbox(MEMBER, 200, "1대리").size());
         assertEquals(1, inbox(MEMBER, 200, "영업팀").size());
     }
 

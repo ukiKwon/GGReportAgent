@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — 계정 숫자 이름 · 안내 띠 A안 1차</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+h2.day{font-size:20px;margin:24px 0 8px;border-bottom:2px solid var(--acc);padding-bottom:4px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+code{background:#f0efeb;padding:0 4px;border-radius:2px}
+</style></head><body>
+</head><body>
+<header><h1>시험 계정 숫자 이름 · 안내 띠 A안 1차(시작화면·작업함)</h1>
+<p>main(12-12) · 커밋은 이 파일이 담긴 커밋 · 계정: 1대리 3918264 · 3부장 2674805 · 10본부장 1473958</p></header>
+<main>
+<div class="c"><h2>먼저 DB 104 적용 → 서버 재기동 → Ctrl+F5</h2>
+<p class="meta">터미널에서 <code>node kgi-ggreport-web/tools/db/apply-mysql.mjs</code>(비밀번호 입력) — 104_acct_names 하나가 새로 적용되면 정상. 로컬 시드 L01·L03이 체크섬 불일치로 멈추면 그 메시지를 알려 주세요.</p>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>로그인 화면</td><td>계정 목록을 펼친다</td><td>1대리·2과장·3부장 … 19부부장으로 보인다. 마스터와 다른 이름(윤서준 등)은 그대로</td><td><input type="checkbox"></td></tr>
+<tr><td>머리 띠 이름</td><td>10본부장·9대표로 로그인</td><td>'기관영업그룹 9대표'처럼 새 이름</td><td><input type="checkbox"></td></tr>
+<tr><td>시작화면 › 기관별 입찰 일정</td><td>머리 오른쪽 [읽는 법]을 누르고 Esc</td><td>정렬 순서 4단계 팝업이 뜨고, 닫으면 단추로 포커스가 돌아온다. 머리에 회색 정렬 설명 문장이 없다</td><td><input type="checkbox"></td></tr>
+<tr><td>시작화면 표 아래</td><td>표 아래를 본다</td><td>'국민은행 목표 기관은…' 문장 없이 [목표/관심 기관 설정 열기] 단추만(200곳 넘을 때만 '앞의 200곳만 표시')</td><td><input type="checkbox"></td></tr>
+<tr><td>작업함 › 건 자세히</td><td>3부장(읽기 전용)으로 작업을 연다</td><td>제목 아래 회색 띠 '<b>읽기 전용</b> — 업로드·제출은 담당자가 합니다'. '내 작업물' 옆 [점검 범위] 단추 → 설명 팝업, 본문 설명 문장 없음</td><td><input type="checkbox"></td></tr>
+</table></div>
+</main></body></html>

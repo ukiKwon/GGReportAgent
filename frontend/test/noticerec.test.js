@@ -109,16 +109,16 @@ test('currentOf: 열린 회차의 최신, stale, NO_BID로 닫힌 회차는 읽�
 
 // ── noticerec: 저장 응답 ──────────────────────────────────────────────
 test('outcome: 응답별 종류, 저장 응답의 round_closed는 closed로 전달된다', () => {
-  const o201 = nr.outcome({ status: 201, body: { handler_name: '김영업', handled_at: '2026-11-16T10:00:00', round_closed: true } });
+  const o201 = nr.outcome({ status: 201, body: { handler_name: '1대리', handled_at: '2026-11-16T10:00:00', round_closed: true } });
   assert.strictEqual(o201.kind, 'saved'); assert.strictEqual(o201.closed, true);
-  assert.strictEqual(nr.outcome({ status: 201, body: { handler_name: '김영업', handled_at: '2026-11-16T10:00:00' } }).closed, false);
+  assert.strictEqual(nr.outcome({ status: 201, body: { handler_name: '1대리', handled_at: '2026-11-16T10:00:00' } }).closed, false);
   assert.strictEqual(nr.outcome({ status: 200, body: { saved: false } }).kind, 'nochange');
   const f = nr.outcome({ status: 400, body: { detail: { field: 'opinion', message: '개인정보' } } });
   assert.deepStrictEqual([f.kind, f.field, f.msg], ['field', 'opinion', '개인정보']);
   assert.strictEqual(nr.outcome({ status: 400, body: { detail: { message: 'm' } } }).kind, 'alert');
   assert.strictEqual(nr.outcome({ status: 403, body: null }).recheck, true);
-  const st = nr.outcome({ status: 409, body: { detail: { code: 'STALE', latest: { handler_name: '김영업', handled_at: '2026-11-16T09:00', status_cd: 'CLOSED' } } } });
-  assert.ok(st.kind === 'stale' && st.reload && st.msg.includes('김영업이 먼저 기록했습니다') && st.msg.includes('공고 종료'));
+  const st = nr.outcome({ status: 409, body: { detail: { code: 'STALE', latest: { handler_name: '1대리', handled_at: '2026-11-16T09:00', status_cd: 'CLOSED' } } } });
+  assert.ok(st.kind === 'stale' && st.reload && st.msg.includes('1대리가 먼저 기록했습니다') && st.msg.includes('공고 종료'));
   assert.strictEqual(nr.outcome({ status: 409, body: { detail: { code: 'ROUND_CHANGED', message: '회차가 바뀌었습니다' } } }).msg, '회차가 바뀌었습니다');
   const c = nr.outcome({ status: 409, body: { detail: { code: 'ACTIVE_PREP_CONFIRM_REQUIRED', prep_state_cd: 'PREPARING' } } });
   assert.deepStrictEqual([c.kind, c.prep], ['confirm', 'PREPARING']);
@@ -163,7 +163,7 @@ test('sectionHtml: 연결 상태별, 읽기 전용, 입력 칸, NO_BID·DELAYED 
   assert.ok(nr.sectionHtml(it, { state: 'ok', canEdit: false, listState: 'ok', rv: { view: 'pending' } }).includes('공고 상태는 영업팀이 기록합니다.'));
 });
 
-const NBHIST = (seq, extra) => ({ rounds: [Object.assign({ round_seq: seq, open: false, close_reason_cd: 'NO_BID', logs: [{ rev_no: 1, status_cd: 'NO_BID', handler_name: '김영업', handled_at: '2026-11-16T09:00' }] }, extra || {})] });
+const NBHIST = (seq, extra) => ({ rounds: [Object.assign({ round_seq: seq, open: false, close_reason_cd: 'NO_BID', logs: [{ rev_no: 1, status_cd: 'NO_BID', handler_name: '1대리', handled_at: '2026-11-16T09:00' }] }, extra || {})] });
 
 test('sectionHtml: current에 NO_BID·round_closed가 있으면 안내 한 줄만(입력 칸 없음), 요약에 닫힘 표시', () => {
   const it = { date: '2026-11-01', overdue: true, days: 15 };
@@ -318,8 +318,8 @@ test('dash.ovViewHtml·ovGuide·ovEmpty·recordBriefHtml', () => {
   assert.ok(dash.ovGuide('done', { state: 'ok' }).includes('입찰 없음'));
   assert.ok(dash.ovEmpty('done').includes('입찰 없음'));
   const it = { key: 'k', name: 'k', rec: R('k') };
-  const b = dash.recordBriefHtml(it, { state: 'ok', snap: snapOf([{ institution_id: 'k', status_cd: 'CLOSED', handler_name: '김영업', handled_at: '2026-11-16T09:00:00' }]), canGo: true });
-  assert.ok(b.includes('공고 종료') && b.includes('김영업') && b.includes('id="dm-rec-go"'));
+  const b = dash.recordBriefHtml(it, { state: 'ok', snap: snapOf([{ institution_id: 'k', status_cd: 'CLOSED', handler_name: '1대리', handled_at: '2026-11-16T09:00:00' }]), canGo: true });
+  assert.ok(b.includes('공고 종료') && b.includes('1대리') && b.includes('id="dm-rec-go"'));
   assert.ok(dash.recordBriefHtml(it, { state: 'offline' }).includes('서버에 연결하면 보입니다.'));
 });
 
@@ -342,7 +342,7 @@ test('ov.listHtml·itemHtml: ctx.snap이 있으면 보기별로 나누고 전체
 test('save: confirmed true면 X-Button-Id save_confirmed, false면 save, 화면 id는 bid_notice, 본문·경로·POST', async () => {
   const calls = [];
   nr.env = { store: { isServerMode: () => true, loadSession: () => ({ emp: '6000001' }) },
-    fetch: (url, opt) => { calls.push({ url, opt }); return Promise.resolve({ ok: true, status: 201, json: () => Promise.resolve({ handler_name: '김영업' }) }); } };
+    fetch: (url, opt) => { calls.push({ url, opt }); return Promise.resolve({ ok: true, status: 201, json: () => Promise.resolve({ handler_name: '1대리' }) }); } };
   const body = { round_seq: null, base_rev_no: 0, status_cd: 'CLOSED', opinion: '끝', next_check_date: null };
   const r1 = await nr.save('a/b', body, true);
   const r2 = await nr.save('a/b', body, false);
@@ -355,7 +355,7 @@ test('save: confirmed true면 X-Button-Id save_confirmed, false면 save, 화면 
   assert.strictEqual(calls[1].opt.headers['X-Button-Id'], 'save');
   assert.strictEqual(calls[2].opt.headers['X-Button-Id'], 'save');
   calls.forEach(c => { assert.strictEqual(c.opt.headers['X-Screen-Id'], 'bid_notice'); assert.strictEqual(c.opt.headers['Content-Type'], 'application/json'); assert.deepStrictEqual(JSON.parse(c.opt.body), body); });
-  assert.deepStrictEqual([r1.status, r1.body.handler_name], [201, '김영업']);
+  assert.deepStrictEqual([r1.status, r1.body.handler_name], [201, '1대리']);
   assert.strictEqual(r2.status, 201); assert.strictEqual(r3.status, 201);
 });
 

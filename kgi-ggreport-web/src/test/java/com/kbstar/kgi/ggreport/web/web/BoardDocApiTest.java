@@ -20,7 +20,7 @@ import static org.junit.Assert.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** 시드: 김영업 3918264(영업팀, tasks 조회), 마스터 8203417(전산팀), 백수아 1473958(영업부장, tasks 꺼짐). */
+/** 시드: 1대리 3918264(영업팀, tasks 조회), 마스터 8203417(전산팀), 10본부장 1473958(영업부장, tasks 꺼짐). */
 @RunWith(SpringRunner.class)
 @AppTest
 @Transactional

@@ -23,7 +23,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * NEXT 64② 1단계 — 공고 상세·담당자 목록(열림·닫힘)·생성(닫힘)의 가드와 BID_PREP_ACT·ACCESS_LOG 기록.
- * 시드: 영업팀 김영업 3918264, 영업팀장 이영업 5047192, 영업부장 박영업 2674805, 예산팀 1857403, 예산팀장 9026715,
+ * 시드: 영업팀 1대리 3918264, 영업팀장 2과장 5047192, 영업부장 3부장 2674805, 예산팀 1857403, 예산팀장 9026715,
  * 전산팀장 6295038, 관리자 8203417, 디자이너 7130526.
  * ⚠️ X-Emp-No 는 자기신고다 — 여기서 고정하는 것은 업무 규칙이지 사칭 방지가 아니다.
  * 열림 상태의 공고 생성 무가드는 2단계에서 닫는다(Prep* 시험이 사번 없이 건을 만든다) — 여기서는 닫힘일 때만 시험한다.
@@ -173,7 +173,7 @@ public class BidCaseReadGuardApiTest {
 
     @Test
     public void 열림_상태_본인_이름이면_200_아니면_403() throws Exception {
-        assertEquals(200, list("영업", "김영업", SALES));
+        assertEquals(200, list("영업", "1대리", SALES));
         assertEquals(403, list("영업", "dave", DESIGNER));
     }
 
@@ -185,7 +185,7 @@ public class BidCaseReadGuardApiTest {
         try {
             assertEquals(403, list("영업", "dave", SALES_LEAD));
             assertEquals(403, list("영업", "dave", HEAD));
-            assertEquals(200, list("영업", "김영업", SALES));
+            assertEquals(200, list("영업", "1대리", SALES));
         } finally {
             legacy.setOpenForTest(true);
         }

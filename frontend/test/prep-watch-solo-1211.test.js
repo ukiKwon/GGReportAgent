@@ -87,17 +87,17 @@ test('7 소스 배선: 주인 복귀는 즉시 변경 끝점을 쓴다', functio
 test('8 담당 변경 단추: 관심 건은 담당이 혼자면 숨기고 둘 이상이면 보인다', function () {
   const MARKS = [{ mark_cd: 'DONE', name: '완료' }, { mark_cd: 'NONE', name: '시작 전' }];
   const row = { bid_case_id: 'B1', institution_name: '청주시', state_cd: 'IN_PROGRESS', state_name: '사전준비 중', ended: false,
-    assignee_names: ['김영업'], can_view: true, can_check: true, is_mine: true, cells: {} };
+    assignee_names: ['1대리'], can_view: true, can_check: true, is_mine: true, cells: {} };
   function mk(as) {
     return { view: { bid_case_id: 'B1', institution_id: 'I1', institution_name: '청주시', state_cd: 'IN_PROGRESS', progress: { done: 0, total: 0 },
-      confirmed_by: { emp_no: '1', name: '김영업' }, assignees: as, tasks: [], open_request: null, plan_request: null,
+      confirmed_by: { emp_no: '1', name: '1대리' }, assignees: as, tasks: [], open_request: null, plan_request: null,
       viewer: { is_assignee: true, assignee_locked: true } },
       history: [], attach: null, role: '영업팀', meEmp: '1', row: row, marks: MARKS, rowState: 'none', idx: 0, markBusy: {} };
   }
-  const one = pt.bodyHtml(mk([{ emp_no: '1', name: '김영업' }]));
+  const one = pt.bodyHtml(mk([{ emp_no: '1', name: '1대리' }]));
   assert.ok(one.indexOf('data-act="assignee-change"') < 0);
   assert.ok(one.indexOf(pt.T.changeAssigneeNoteWatch) > 0);
-  const two = pt.bodyHtml(mk([{ emp_no: '1', name: '김영업' }, { emp_no: '2', name: '배지아' }]));
+  const two = pt.bodyHtml(mk([{ emp_no: '1', name: '1대리' }, { emp_no: '2', name: '배지아' }]));
   assert.ok(two.indexOf('data-act="assignee-change"') > 0);
 });
 

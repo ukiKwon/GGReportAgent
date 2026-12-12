@@ -39,11 +39,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * 조직 개편 U4 — IT 건 배정(담당 영업만)과 읽기 전용 '제안서 작성' 보기(security S5: 요청마다 재확인·자동 해제·정확한 응답 키 집합).
- * 준비: 가상 계정 시드 db-local/oracle/L01_org_users.sql 을 시험 트랜잭션 안에서 돌리고(롤백됨) 스위치를 켠다. 건 A = 김영업(3918264)이
- * 확정한 노원 건을 '진행 중'으로 바꾸고 김영업을 활성 담당 영업으로 넣는다(JdbcTemplate).
- * 등장인물: 김영업 3918264(담당 영업)·강팀장 5047192(영업팀장, 담당 아님)·박영업 2674805(영업부장)·권전산 4482971(IT, 지자체팀)·
- * 오전산 6295038(IT 팀장, 같은 팀)·조은우 8892046(다른 IT 팀 팀장)·양서현 6513840(다른 IT 팀 직원)·남전산 6731049(IT 부서 부장)·
- * 백수아 1473958(본부장, 열람 부서 영업+IT)·김대표 1290574(대표)·마스터 8203417(관리자, IT 팀 직원).
+ * 준비: 가상 계정 시드 db-local/oracle/L01_org_users.sql 을 시험 트랜잭션 안에서 돌리고(롤백됨) 스위치를 켠다. 건 A = 1대리(3918264)이
+ * 확정한 노원 건을 '진행 중'으로 바꾸고 1대리을 활성 담당 영업으로 넣는다(JdbcTemplate).
+ * 등장인물: 1대리 3918264(담당 영업)·강팀장 5047192(영업팀장, 담당 아님)·3부장 2674805(영업부장)·5대리 4482971(IT, 지자체팀)·
+ * 6과장 6295038(IT 팀장, 같은 팀)·19부부장 8892046(다른 IT 팀 팀장)·양서현 6513840(다른 IT 팀 직원)·18부장 6731049(IT 부서 부장)·
+ * 10본부장 1473958(본부장, 열람 부서 영업+IT)·9대표 1290574(대표)·마스터 8203417(관리자, IT 팀 직원).
  * ⚠️ X-Emp-No 는 자기신고다 — 이 시험이 고정하는 것은 업무 규칙이지 사칭 방지가 아니다.
  */
 @RunWith(SpringRunner.class)
@@ -243,7 +243,7 @@ public class ItAssignApiTest {
 
     @Test
     public void 다른_부서_다른_팀_IT도_붙일_수_있다() throws Exception {
-        assignViaApproval(SALES, IT_OTHER, IT_LEAD_OTHER);   // 조은우 팀(법원 IT 팀)의 직원 — 결재자는 그 팀의 전산팀장
+        assignViaApproval(SALES, IT_OTHER, IT_LEAD_OTHER);   // 19부부장 팀(법원 IT 팀)의 직원 — 결재자는 그 팀의 전산팀장
         assertEquals(200, viewStatus(IT_OTHER));
     }
 
@@ -273,7 +273,7 @@ public class ItAssignApiTest {
     public void 배정된_IT는_정확한_키_집합만_받고_감사에_근거가_남는다() throws Exception {
         assignIt();
         jdbc.update("INSERT INTO BID_PREP_CHECK (BID_CASE_ID, COL_CD, REV_NO, MARK_CD, PREV_MARK_CD, MARK_DATE, ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT)"
-                + " VALUES (?, 'PRESENT_DOC', 1, 'DONE', NULL, '2026-12-01', ?, '김영업', 0, 'UNKNOWN', 'UNKNOWN', 0, '2026-12-01T00:00:00+09:00')", bid, SALES);
+                + " VALUES (?, 'PRESENT_DOC', 1, 'DONE', NULL, '2026-12-01', ?, '1대리', 0, 'UNKNOWN', 'UNKNOWN', 0, '2026-12-01T00:00:00+09:00')", bid, SALES);
         flushCache();
         MvcResult r = getAs("/bidcases/" + bid + "/proposal-view", IT);
         assertEquals(r.getResponse().getContentAsString(), 200, r.getResponse().getStatus());
@@ -473,7 +473,7 @@ public class ItAssignApiTest {
     public void IT_역할에서_벗어나면_ROLE_CHANGE로_해제된다() throws Exception {
         assignIt();
         MvcResult r = putJson("/sysadmin/users/" + IT, ADMIN,
-                "{\"name\":\"권전산\",\"role\":\"영업팀\",\"position_title\":\"대리\",\"approval_grade\":\"NONE\"}");
+                "{\"name\":\"5대리\",\"role\":\"영업팀\",\"position_title\":\"대리\",\"approval_grade\":\"NONE\"}");
         assertEquals(r.getResponse().getContentAsString(), 200, r.getResponse().getStatus());
         assertEquals(Arrays.asList("ROLE_CHANGE"), logCauses("IT_RELEASE", IT));
         assertEquals(0, activeRows(IT));
@@ -484,7 +484,7 @@ public class ItAssignApiTest {
     public void 이름만_바꾸는_수정은_배정을_건드리지_않는다() throws Exception {
         assignIt();
         MvcResult r = putJson("/sysadmin/users/" + IT, ADMIN,
-                "{\"name\":\"권전산\",\"role\":\"전산팀\",\"position_title\":\"과장\",\"approval_grade\":\"NONE\"}");
+                "{\"name\":\"5대리\",\"role\":\"전산팀\",\"position_title\":\"과장\",\"approval_grade\":\"NONE\"}");
         assertEquals(r.getResponse().getContentAsString(), 200, r.getResponse().getStatus());
         assertEquals(1, activeRows(IT));
         assertEquals(200, viewStatus(IT));
@@ -527,7 +527,7 @@ public class ItAssignApiTest {
     public void 꺼짐에서는_역할만_보고_옛_결재선으로_팀장을_가른다() throws Exception {
         setEnforce(0);
         flushCache();
-        assignViaApproval(SALES, IT, IT_LEAD);   // 꺼짐: 결재자 = 결재선의 첫 전산팀장(오전산)
+        assignViaApproval(SALES, IT, IT_LEAD);   // 꺼짐: 결재자 = 결재선의 첫 전산팀장(6과장)
         assertEquals(200, viewStatus(IT));
         MvcResult lead = getAs("/bidcases/" + bid + "/proposal-view", IT_LEAD);
         assertEquals(200, lead.getResponse().getStatus());

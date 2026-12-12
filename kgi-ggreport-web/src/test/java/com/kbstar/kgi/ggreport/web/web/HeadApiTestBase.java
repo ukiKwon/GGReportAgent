@@ -25,7 +25,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * 기관장 정보(NEXT 72·77, 026) API 테스트 공용 도우미. 하위 클래스가 {@code @RunWith(SpringRunner.class) @AppTest @Transactional} 을 붙인다
- * (컨텍스트는 {@code @AppTest} 하나를 공유한다). 시드 계정(009): 영업팀 T1 김영업·T2 윤서준, 영업팀장 L1 이영업·L2 안재원, 영업부장 D1 박영업, 디자이너.
+ * (컨텍스트는 {@code @AppTest} 하나를 공유한다). 시드 계정(009): 영업팀 T1 1대리·T2 윤서준, 영업팀장 L1 2과장·L2 11부부장, 영업부장 D1 3부장, 디자이너.
  * 기관은 시드 기관(nowon·dobong·gwangjin·dongdaemun·dongjak)을 쓰고, 테스트 트랜잭션이 끝나면 쓴 행이 함께 사라진다.
  * 테스트 트랜잭션이 하나라 서비스가 던진 오류는 앞에서 쓴 행을 되돌리지 않는다 — 실패 케이스는 그 앞에서 쓴 것이 없는 순서로만 단언한다.
  */

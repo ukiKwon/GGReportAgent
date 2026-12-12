@@ -1,0 +1,47 @@
+--------------------------------------------------------------------------------
+-- kgi-ggreport-web — Oracle 정본 (104) : 시험(가상) 계정 이름을 '번호+직급'으로 바꾼다 (NEXT 161, 사용자 12-12)
+-- 사번은 그대로, 이름만 바꾼다. 19건, EMP_NO 로만 UPDATE — 몇 번을 돌려도 결과가 같다(이미 바뀌었거나 사번이 없으면 0행).
+-- 가상 데이터 전용 — 운영 DB 에는 적용하지 않는다. 마스터 8203417 과 009 의 비로그인 사용자는 그대로 둔다.
+-- 009·011·052 시드는 고치지 않는다(커밋된 파일) — 이 파일이 그 뒤에 이름만 덮는다. MySQL 짝: db/mysql/104_acct_names.sql
+-- 감사 로그·쪽지에 남은 옛 이름은 당시 기록이므로 고치지 않는다.
+-- 되돌리기(옛 이름):
+--   UPDATE USERS SET NAME = '김영업' WHERE EMP_NO = '3918264';
+--   UPDATE USERS SET NAME = '이영업' WHERE EMP_NO = '5047192';
+--   UPDATE USERS SET NAME = '박영업' WHERE EMP_NO = '2674805';
+--   UPDATE USERS SET NAME = '박디자이너' WHERE EMP_NO = '7130526';
+--   UPDATE USERS SET NAME = '권전산' WHERE EMP_NO = '4482971';
+--   UPDATE USERS SET NAME = '오전산' WHERE EMP_NO = '6295038';
+--   UPDATE USERS SET NAME = '정예산' WHERE EMP_NO = '1857403';
+--   UPDATE USERS SET NAME = '한예산' WHERE EMP_NO = '9026715';
+--   UPDATE USERS SET NAME = '김대표' WHERE EMP_NO = '1290574';
+--   UPDATE USERS SET NAME = '조본부장' WHERE EMP_NO = '1473958';
+--   UPDATE USERS SET NAME = '안재원' WHERE EMP_NO = '5640327';
+--   UPDATE USERS SET NAME = '정사업' WHERE EMP_NO = '3806152';
+--   UPDATE USERS SET NAME = '강법원' WHERE EMP_NO = '4159283';
+--   UPDATE USERS SET NAME = '유병원' WHERE EMP_NO = '5823617';
+--   UPDATE USERS SET NAME = '하법원' WHERE EMP_NO = '9164830';
+--   UPDATE USERS SET NAME = '구병원' WHERE EMP_NO = '2537194';
+--   UPDATE USERS SET NAME = '탁병원' WHERE EMP_NO = '6942815';
+--   UPDATE USERS SET NAME = '남전산' WHERE EMP_NO = '6731049';
+--   UPDATE USERS SET NAME = '조은우' WHERE EMP_NO = '8892046';
+--------------------------------------------------------------------------------
+UPDATE USERS SET NAME = '1대리' WHERE EMP_NO = '3918264';
+UPDATE USERS SET NAME = '2과장' WHERE EMP_NO = '5047192';
+UPDATE USERS SET NAME = '3부장' WHERE EMP_NO = '2674805';
+UPDATE USERS SET NAME = '4사원' WHERE EMP_NO = '7130526';
+UPDATE USERS SET NAME = '5대리' WHERE EMP_NO = '4482971';
+UPDATE USERS SET NAME = '6과장' WHERE EMP_NO = '6295038';
+UPDATE USERS SET NAME = '7대리' WHERE EMP_NO = '1857403';
+UPDATE USERS SET NAME = '8과장' WHERE EMP_NO = '9026715';
+UPDATE USERS SET NAME = '9대표' WHERE EMP_NO = '1290574';
+UPDATE USERS SET NAME = '10본부장' WHERE EMP_NO = '1473958';
+UPDATE USERS SET NAME = '11부부장' WHERE EMP_NO = '5640327';
+UPDATE USERS SET NAME = '12부장' WHERE EMP_NO = '3806152';
+UPDATE USERS SET NAME = '13팀장' WHERE EMP_NO = '4159283';
+UPDATE USERS SET NAME = '14팀장' WHERE EMP_NO = '5823617';
+UPDATE USERS SET NAME = '15대리' WHERE EMP_NO = '9164830';
+UPDATE USERS SET NAME = '16대리' WHERE EMP_NO = '2537194';
+UPDATE USERS SET NAME = '17계장' WHERE EMP_NO = '6942815';
+UPDATE USERS SET NAME = '18부장' WHERE EMP_NO = '6731049';
+UPDATE USERS SET NAME = '19부부장' WHERE EMP_NO = '8892046';
+COMMIT;

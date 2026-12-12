@@ -23,7 +23,7 @@ const CODES = { banks: [], ranks: [{ code: 'FIRST', name: '1금고' }, { code: '
 const D = o => Object.assign({ contract_no: 1, rev_no: 1, origin_cd: 'MANUAL', rank_cd: 'SINGLE', bank_cd: 'B01', bank_name: '우리은행', bank_name_etc: null,
   term_from: '2023-01-01', term_to: '2026-12-31', term_state: 'CURRENT', src_kind: 'LINK', src_url: 'https://www.gangnam.go.kr/a', src_no: null,
   checked_date: '2026-11-10', checked_dept: null, note: '', account_cd: null, account_name: null, account_etc: null, overlap_confirmed: false,
-  overlap_with: [], editor_name: '이영업', emp_verified: true, saved_at: '2026-11-16T10:00:00' }, o || {});
+  overlap_with: [], editor_name: '2과장', emp_verified: true, saved_at: '2026-11-16T10:00:00' }, o || {});
 const V = lines => ({ st: 'ok', code: 0, histOpen: false, histSt: 'idle', hist: null, data: { lines: lines, history_count: lines.length, can_edit: true, today: '2026-11-17', codes: CODES } });
 
 test('bankKey: 행안부 표기 정규화(iM뱅크·IBK·BNK·KB)', () => {

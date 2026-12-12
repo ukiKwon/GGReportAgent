@@ -35,8 +35,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * NEXT 140 C2a — 관심 기관(♥, BID_PREP.ORIGIN_CD='WATCH') 건의 열람 관문 {@code WatchGate} 와 생성·결재 차단(security F1·F4·F5·F6, 사용자 12-02 Q-2026-12-01-15).
- * 설계: handoff/agents/backend-dev/2026-12-04_0005_afa0b2a8.md 4-2. 시드: 영업팀 김영업 3918264(♥ 주인)·윤서준 3361829(담당, 결재선 영업팀장 이영업 5047192),
- * 영업팀장 이영업 5047192·안재원 5640327(다른 팀), 영업부장 박영업 2674805, 디자이너 7130526.
+ * 설계: handoff/agents/backend-dev/2026-12-04_0005_afa0b2a8.md 4-2. 시드: 영업팀 1대리 3918264(♥ 주인)·윤서준 3361829(담당, 결재선 영업팀장 2과장 5047192),
+ * 영업팀장 2과장 5047192·11부부장 5640327(다른 팀), 영업부장 3부장 2674805, 디자이너 7130526.
  * 관심 건은 아직 만드는 API 가 없으므로(C2b) 목표 건으로 확정·시작한 뒤 JDBC 로 출처를 WATCH 로 바꿔 시험한다.
  * ⚠️ X-Emp-No 는 자기신고다 — 여기서 고정하는 것은 업무 규칙이지 사칭 방지가 아니다.
  */

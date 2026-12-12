@@ -1261,7 +1261,6 @@
   /* 작업함 목록 표(12-11 A안) — 시안 docs/design/2026-12-11_작업함목록_시안.html. 토큰만, 글자 14px 이상 */
   .tb-tools { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; margin:0 0 12px; }
   .tb-scopeline { margin:0; font-size:14px; color:var(--muted); }   /* 읽기 전용 작업함: 범위 단추 대신 글 한 줄(12-12) */
-  .dg-ro-note { margin:2px 0 6px; font-size:14px; color:var(--muted); }
   .dg-open-row { margin:6px 0 10px; }
   .dg-open-row button { min-height:28px; padding:4px 10px; }   /* 표준 보통 단추(전역 button 모양) — 12-12 design 6-2 */
   .tb-seg { display:inline-flex; border:1px solid var(--line-strong); border-radius:var(--r-lg); overflow:hidden; background:var(--panel); }
@@ -1356,10 +1355,7 @@
   /* 제안서 점검(NEXT 106) — 작업함 #dg-files. 규격 design-reviewer 2026-11-23 106 */
   .dc-h { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
   .dc-sum { display:inline-flex; flex-wrap:wrap; gap:6px; font-size:14px; font-weight:400; color:var(--muted); }
-  .dc-lead { margin:0 0 4px; font-size:14px; line-height:1.5; color:var(--muted); word-break:keep-all; }
-  .dc-lim { margin:0 0 8px; font-size:14px; color:var(--muted); }
-  .dc-lim summary { cursor:pointer; color:var(--fg); }
-  .dc-lim ul { margin:4px 0 0; padding-left:18px; line-height:1.6; }
+  .dc-hrow { display:flex; align-items:center; gap:8px; }
   .dc-chip { display:inline-flex; align-items:center; gap:4px; height:24px; padding:0 8px; font-size:14px; white-space:nowrap;
              border:1px solid var(--line-strong); border-radius:var(--r); color:var(--muted); background:var(--panel); }
   .dc-chip svg { width:12px; height:12px; flex:none; stroke:currentColor; fill:none; stroke-width:1.3; }
@@ -1562,6 +1558,30 @@
   .lk-cnt { align-self:flex-end; font-size:14px; font-family:var(--mono); color:var(--muted); }
   .lk-form button.lk-danger { color:var(--red); border-color:var(--red); }
   @media (max-width:640px) { .pp-banner.is-lock { grid-template-columns:auto minmax(0,1fr); } .is-lock > .lk-acts { grid-column:2; } }
+  /* 안내 띠 (NEXT 176, 사용자 12-12 시안 A) — 상단 띠 .gd-band(상태, 화면당 1개) · 패널 머리 [읽는 법] .gd-help · 하단 띠 .gd-foot */
+  .gd-band { display:flex; align-items:center; gap:8px; min-height:36px; margin:0 0 12px; padding:6px 12px;
+    font-size:14px; line-height:1.5; color:var(--fg); word-break:keep-all; background:var(--panel2);
+    border:1px solid var(--line); border-radius:var(--r); box-shadow:inset 3px 0 0 var(--line-strong); }
+  .gd-band[hidden] { display:none; }
+  .gd-band > .gd-t { flex:1 1 auto; min-width:0; }
+  .gd-band > .gd-t b { font-weight:700; }
+  .gd-band > .gd-acts { display:flex; gap:6px; flex:none; margin-left:auto; }
+  .gd-band button { height:28px; padding:0 10px; font-size:14px; }
+  .gd-band.is-warn { border-color:var(--orange); box-shadow:none; background:color-mix(in srgb, var(--orange) 8%, var(--panel)); }
+  .gd-band.is-warn .gd-t b { color:color-mix(in srgb, var(--orange) 72%, var(--fg)); }
+  .gd-band.is-err { border-color:var(--red); box-shadow:none; background:color-mix(in srgb, var(--red) 6%, var(--panel)); }
+  .gd-band.is-err .gd-t b { color:color-mix(in srgb, var(--red) 72%, var(--fg)); }
+  .gd-foot { display:flex; align-items:center; gap:12px; min-height:32px; padding:4px 14px; border-top:1px solid var(--line); font-size:14px; color:var(--muted); word-break:keep-all; }
+  .gd-foot:empty { display:none; }
+  .gd-foot b, .pt-tf b { font-family:var(--mono); font-weight:400; color:var(--fg); }
+  .gd-foot button { margin-left:auto; flex:none; height:28px; padding:0 10px; font-size:14px; }
+  .gd-help { margin-left:auto; height:24px; padding:0 8px; font-size:14px; color:var(--fg); background:transparent; border:1px solid var(--line); border-radius:var(--r); }
+  .gd-help:hover { background:var(--panel2); border-color:var(--fg); }
+  #gd-pop .dlg-body { padding:14px 24px; font-size:14px; line-height:1.6; word-break:keep-all; }
+  #gd-pop .dlg-body h3 { margin:0 0 4px; font-family:var(--font-text); font-size:14px; font-weight:700; }
+  #gd-pop .dlg-body p { margin:0 0 10px; }
+  #gd-pop .dlg-body ol, #gd-pop .dlg-body ul { margin:0 0 10px; padding-left:20px; }
+  @media (max-width:640px) { .gd-band { flex-wrap:wrap; } .gd-band > .gd-acts { margin-left:0; } }
   .ts-titlerow { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
   .ts-locktag { margin-left:auto; display:inline-flex; align-items:center; gap:4px; font-size:14px; color:var(--muted); }
   .ts-locktag .lk-ic { width:14px; height:14px; }
@@ -3230,6 +3250,10 @@
 
   .pt-tf { flex:none; height:32px; display:flex; align-items:center; gap:12px; padding:0 14px; border-top:1px solid var(--line); font-size:14px; color:var(--muted); }
   .pt-tf button { margin-left:auto; font-size:14px; padding:3px 10px; }
+  .pt-tf:empty { display:none; }
+  .pt-ph .r:empty { display:none; }
+  .pt-ph .gd-help { margin-left:auto; }
+  .pt-ph .r:not(:empty) ~ .gd-help { margin-left:0; }
 
   /* 날짜 머리 = 장부 모양: 왼쪽 날짜(mono 700), 오른쪽 끝 D-n(mono 400 muted). 줄은 24px 들여 날짜 밑에 매달린 목록으로 보이게 한다 */
   .pt-day { position:sticky; top:0; z-index:1; height:28px; display:grid; grid-template-columns:1fr auto; align-items:center; gap:8px; padding:0 14px; font:700 14px var(--mono); color:var(--fg); background:var(--panel2); border-bottom:1px solid var(--line); }
@@ -5701,19 +5725,20 @@ review, the verdict, and DESIGN.md
       <p id="dg-empty" class="wf-empty">위 표에서 작업을 고르세요.</p>
       <div id="dg-detail" style="display:none;">
         <h3 id="dg-title"></h3>
-        <p id="dg-ro-note" class="dg-ro-note" hidden></p>
+        <div id="dg-ro-note" class="gd-band" role="note" hidden></div>
         <div id="dg-lock" class="pp-banner is-lock" role="note" aria-labelledby="dg-lock-h" hidden></div>
         <p class="dg-open-row"><button type="button" id="dg-open-case" hidden>기관 상세 보기</button></p>
         <div id="dg-pkg"></div>
-        <h4 class="dc-h">내 작업물 <span id="dc-sum" class="dc-sum"></span></h4>
-        <p class="dc-lead">업로드한 pptx·pdf에 이 기관이 아닌 다른 기관의 정식 이름이 있는지 찾습니다. 찾지 못했다고 다른 기관 이름이 없다는 뜻은 아닙니다.</p>
-        <details class="dc-lim"><summary>점검이 못 찾는 것</summary><ul>
+        <div class="dc-hrow"><h4 class="dc-h">내 작업물 <span id="dc-sum" class="dc-sum"></span></h4>
+          <button type="button" class="gd-help" data-gd-pop="dc-scope" aria-haspopup="dialog">점검 범위</button></div>
+        <template id="dc-scope-tpl" data-title="점검 범위"><p>업로드한 pptx·pdf에 이 기관이 아닌 다른 기관의 정식 이름이 있는지 찾습니다. 찾지 못했다고 다른 기관 이름이 없다는 뜻은 아닙니다.</p>
+          <h3>점검이 못 찾는 것</h3><ul>
           <li>줄임말·별칭은 찾지 않습니다.</li>
           <li>시·도 없이 쓴 같은 이름의 구('중구'·'서구'·'강서구')와 여러 기관에 걸리는 이름은 건너뜁니다.</li>
           <li>줄이 바뀌거나 글상자가 나뉘어 끊긴 이름은 못 찾을 수 있습니다.</li>
           <li>그림 속 글자, 끼워 넣은 개체, 옛 ppt·zip·그림 파일, 스캔 PDF, 첨부가 든 PDF는 보지 않습니다.</li>
           <li>기관 목록을 고치면 10분쯤 뒤부터 반영됩니다.</li>
-        </ul></details>
+        </ul></template>
         <div id="dg-files"></div>
         <div id="dg-upload-row">
           <input type="file" id="dg-file-input" aria-label="업로드할 파일 선택" aria-describedby="dg-file-hint">
@@ -6010,6 +6035,7 @@ review, the verdict, and DESIGN.md
 <script src="js/dlg.js"></script>
 <script src="js/tblempty.js"></script>
 <script src="js/logic.js"></script>
+<script src="js/guide.js"></script>
 <script src="js/store.js"></script>
 <script src="js/serverdata.js"></script>
 <script src="js/workflow.js"></script>

@@ -26,7 +26,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * 사업계획 수집 일괄 요청(POST /plan-collect/batch, NEXT 103) — 한도·권한·기관별 결과·감사 기관당 1행·쪽지 한 묶음·정규화 중복 제거.
- * SALES 3918264 김영업, SALES2 7742059 장하윤, DESIGNER 7130526, BUDGET 1857403. 기관 jongno + 시드의 다른 기관 1곳.
+ * SALES 3918264 1대리, SALES2 7742059 장하윤, DESIGNER 7130526, BUDGET 1857403. 기관 jongno + 시드의 다른 기관 1곳.
  */
 @RunWith(SpringRunner.class)
 @AppTest

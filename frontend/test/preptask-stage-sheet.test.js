@@ -16,7 +16,7 @@ function cst(o) { return Object.assign({ hold_cd: 'TARGET', hold_inferred: false
 function ui(o) { return Object.assign({ open: {}, busy: {}, err: {}, res: {}, sh: {}, memo: {} }, o || {}); }
 const RATE_SETS = [{ set_no: 1, rev: 2, set_name: 'MMDA',
   rows: [{ row_no: 1, kind: '1억 미만', base_rate: '2.150', add_rate: '0.500', note: '기존 유지' }, { row_no: 2, kind: '1억 이상', base_rate: '2.150', add_rate: '-0.100', note: null }],
-  memo_count: 2, memos: [{ memo_no: 2, text: '최신', by_name: '김담당', at: '2026-12-05T05:20:00.000000+00:00' }, { memo_no: 1, text: '처음', by_name: '이영업', at: '2026-12-04T08:05:00+00:00' }],
+  memo_count: 2, memos: [{ memo_no: 2, text: '최신', by_name: '김담당', at: '2026-12-05T05:20:00.000000+00:00' }, { memo_no: 1, text: '처음', by_name: '2과장', at: '2026-12-04T08:05:00+00:00' }],
   by_name: '김담당', saved_at: '2026-12-05T05:22:00+00:00' }];
 const AMT_SETS = [{ set_no: 3, rev: 1, set_name: '출연금', total: '1212.50', rows: [{ row_no: 1, kind: '협력사업비', amount: '1212.50' }],
   memo_count: 0, memos: [], by_name: '김담당', saved_at: '2026-12-05T06:00:00+00:00' }];

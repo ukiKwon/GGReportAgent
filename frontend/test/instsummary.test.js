@@ -55,7 +55,7 @@ function contentOf() {
 function viewOf(o) {
   return Object.assign({
     bid_case_id: 'B1', form_cd: 'INST_SUMMARY', state_cd: 'IN_PROGRESS', tpl: tplOf(false), cur_ver: 3, kind_cd: 'DRAFT',
-    saved_by_name: '김영업', saved_at: '2026-11-23T14:02:00+09:00', content: contentOf(), confirmed: null,
+    saved_by_name: '1대리', saved_at: '2026-11-23T14:02:00+09:00', content: contentOf(), confirmed: null,
     stale_keys: [], sources_missing: [], seed_notices: [], confirmed_changed_keys: [],
     viewer: { can_edit: true, can_confirm: true, can_unconfirm: false, can_download: true, lock_reason: null },
   }, o || {});
@@ -337,7 +337,7 @@ test('문구 도우미: confirmText·filledText·verChangedText·histRows·kst',
   assert.strictEqual(isn.filledText(viewOf()), '원본에서 기관명, 기관 형태, 기관장, 기관 주요 사업을 채웠습니다. 나머지 칸을 적고 [저장]하세요.');
   const empty = viewOf(); empty.content = contentOf(); Object.keys(empty.content.fields).forEach(function (k) { if (empty.content.fields[k].src !== undefined) empty.content.fields[k].val = null; }); empty.content.tables.biz.rows = [];
   assert.strictEqual(isn.filledText(empty), '원본에서 채울 값이 없었습니다. 칸을 직접 적고 [저장]하세요.');
-  assert.strictEqual(isn.verChangedText('박영업', '2026-11-23T05:02:00Z', 6, 7), '박영업님이 11-23 14:02에 이 양식을 먼저 저장했습니다(v6→v7). 화면에서 고친 내용은 아직 그대로 있습니다.');
+  assert.strictEqual(isn.verChangedText('3부장', '2026-11-23T05:02:00Z', 6, 7), '3부장님이 11-23 14:02에 이 양식을 먼저 저장했습니다(v6→v7). 화면에서 고친 내용은 아직 그대로 있습니다.');
   assert.ok(isn.verChangedText('', '', 0, 0).indexOf('다른 사람이') === 0);
   const rows = isn.histRows([{ ver_no: 1, kind_cd: 'PREFILL', saved_by_name: '김', saved_at: '2026-11-23T05:00:00Z', confirmed: false }, { ver_no: 2, kind_cd: 'DRAFT', saved_by_name: '박', saved_at: '2026-11-23T06:00:00Z', confirmed: true }]);
   assert.deepStrictEqual(rows[0], ['v2', '저장', '박', '11-23 15:00', '확정본']);

@@ -26,7 +26,7 @@ function tgt(id, tag, extra) {
 const TAGS = [{ code: 'RETAIN', name: '재유치 도전' }, { code: 'NEW', name: '신규유치 도전' }];
 const REASONS = [{ code: 'X', name: '입찰 불참 결정' }, { code: 'ETC', name: '기타' }];
 const OPT = { years: [2026, 2027, 2028], tags: TAGS, reasons: REASONS };
-function snapA() { return tc.entryOfRow(mk({ id: 'A', name: '종로구청', targetNo: 1, revNo: 2, tagCd: 'RETAIN', tagName: '재유치 도전', ownerEmpNo: 'E1', ownerName: '김영업' })); }
+function snapA() { return tc.entryOfRow(mk({ id: 'A', name: '종로구청', targetNo: 1, revNo: 2, tagCd: 'RETAIN', tagName: '재유치 도전', ownerEmpNo: 'E1', ownerName: '1대리' })); }
 
 test('동작 이름: 긴 이름(창·카드)·짧은 이름(결재 중 칩), 모르는 코드는 빈 글자', function () {
   assert.strictEqual(tc.opLong('ADD'), '목표에 넣기');
@@ -91,8 +91,8 @@ test('고르기: 20곳 한도·같은 기관 두 번(다른 연도 목표)은 �
 });
 
 test('줄 → 고른 항목 스냅샷, 고를 수 있는 줄(목표 밖·결재 중·옮길 시기 아닌 관심 줄은 아님)', function () {
-  const e = tc.entryOfRow(mk({ id: 'I1', targetNo: 3, revNo: 2, tagCd: 'RETAIN', tagName: '재유치 도전', memo: 'm', ownerEmpNo: 'E1', ownerName: '김영업' }));
-  assert.deepStrictEqual(e, { id: 'I1', name: '종로구청', regionName: '서울', kind: 'GOAL', targetNo: 3, revNo: 2, year: 2026, tagCd: 'RETAIN', tagName: '재유치 도전', aimCd: '', aimName: '', memo: 'm', ownerEmpNo: 'E1', ownerName: '김영업', moveYear: 0, closed: false, pend: false });
+  const e = tc.entryOfRow(mk({ id: 'I1', targetNo: 3, revNo: 2, tagCd: 'RETAIN', tagName: '재유치 도전', memo: 'm', ownerEmpNo: 'E1', ownerName: '1대리' }));
+  assert.deepStrictEqual(e, { id: 'I1', name: '종로구청', regionName: '서울', kind: 'GOAL', targetNo: 3, revNo: 2, year: 2026, tagCd: 'RETAIN', tagName: '재유치 도전', aimCd: '', aimName: '', memo: 'm', ownerEmpNo: 'E1', ownerName: '1대리', moveYear: 0, closed: false, pend: false });
   assert.strictEqual(tc.entryOfRow(mk({ pend: true })).pend, true);   // 결재 중 표시를 싣는다(qa 11-26 P3-1) — 띠 [관심 기관으로]가 이 값으로 그 줄을 건너뛴다
   assert.strictEqual(tc.entryOfRow(mk({ closed: { basis_cd: 'NOTICE_CLOSED' } })).closed, true);   // 다음 회차 목표로 옵션 판정용
   assert.strictEqual(tc.pickable(mk()), true);
@@ -348,20 +348,20 @@ test('협약 개시일: 저장·지움 알림(조사 로/으로), 결과 분류,
 });
 
 test('결재 진행 중 창: 요청 동작·요청한 사람·올린 시각(한국시간), 개시일 단추는 목표 줄만', function () {
-  const r = { regionName: '서울', name: '광진구청', pendInfo: { reqId: 9, op: 'CANCEL', by: '김영업', at: '2026-11-20T05:06:07Z' } };
+  const r = { regionName: '서울', name: '광진구청', pendInfo: { reqId: 9, op: 'CANCEL', by: '1대리', at: '2026-11-20T05:06:07Z' } };
   const h = tc.pendingDialogHtml(r, { canTerm: true });
   assert.ok(h.indexOf('결재 진행 중 — 서울 광진구청</h2>') > 0);
-  assert.ok(h.indexOf('<dt>요청 동작</dt><dd>목표 기관에서 제외</dd><dt>요청한 사람</dt><dd>김영업</dd><dt>올린 시각</dt><dd class="mono">2026-11-20 14:06</dd>') > 0);
+  assert.ok(h.indexOf('<dt>요청 동작</dt><dd>목표 기관에서 제외</dd><dt>요청한 사람</dt><dd>1대리</dd><dt>올린 시각</dt><dd class="mono">2026-11-20 14:06</dd>') > 0);
   assert.ok(h.indexOf('id="pd-inbox">결재함에서 보기</button><span class="dlg-sep" aria-hidden="true"></span><button type="button" id="pd-close">닫기</button>') > 0);
   assert.ok(h.indexOf('id="pd-term">협약 개시일 적기…</button>') > 0);
   assert.ok(tc.pendingDialogHtml(r, { canTerm: false }).indexOf('pd-term') < 0);
 });
 
 test('결재 중 칩·고르기 칸: 쓰기 자격자는 버튼(요청 정보), 그 밖은 글자, 목표 밖 줄은 빈 칸, 옮길 시기 아닌 관심 줄도 고를 수 있다', function () {
-  const r = { id: 'I1', fkey: '11|종로', name: '종로구청', regionName: '서울', tagName: '재유치 도전', tagCd: 'RETAIN', pend: true, pendInfo: { reqId: 9, op: 'CANCEL', by: '김영업', at: '2026-11-20T05:06:07Z' } };
+  const r = { id: 'I1', fkey: '11|종로', name: '종로구청', regionName: '서울', tagName: '재유치 도전', tagCd: 'RETAIN', pend: true, pendInfo: { reqId: 9, op: 'CANCEL', by: '1대리', at: '2026-11-20T05:06:07Z' } };
   const w = tc.pendCellHtml(r, { canEdit: true });
-  assert.ok(w.indexOf('<td title="구분: 재유치 도전 · 결재 중: 목표 기관에서 제외 요청 · 김영업 2026-11-20 14:06">') === 0);
-  assert.ok(w.indexOf('<button type="button" class="hb-pend" data-act="pend" data-inst="I1" data-key="11|종로" aria-haspopup="dialog" aria-label="결재 중: 목표 기관에서 제외 요청, 요청자 김영업, 2026-11-20 14:06. 자세히 보기">') > 0);
+  assert.ok(w.indexOf('<td title="구분: 재유치 도전 · 결재 중: 목표 기관에서 제외 요청 · 1대리 2026-11-20 14:06">') === 0);
+  assert.ok(w.indexOf('<button type="button" class="hb-pend" data-act="pend" data-inst="I1" data-key="11|종로" aria-haspopup="dialog" aria-label="결재 중: 목표 기관에서 제외 요청, 요청자 1대리, 2026-11-20 14:06. 자세히 보기">') > 0);
   assert.ok(w.indexOf('결재 중 · 빼기</button><span class="sr-only">. 구분 재유치 도전</span></td>') > 0);
   const ro = tc.pendCellHtml(r, { canEdit: false });
   assert.ok(ro.indexOf('<td title="결재가 진행 중인 기관입니다"><span class="hb-pend">') === 0 && ro.indexOf('결재 중</span>') > 0 && ro.indexOf('<button') < 0);
@@ -433,7 +433,7 @@ test('구분 4값: 고치기 칸의 구분 목록은 서버 4값, 수의계약 �
 test('결재 카드: NO_BID_PRIVATE 경고 문구, INST_BID_CLOSED 문구 그대로, 모르는 코드는 그리지 않음', function () {
   assert.deepStrictEqual(Object.keys(tc.WARN_TEXT), ['INST_BID_CLOSED', 'NO_BID_PRIVATE']);
   assert.strictEqual(tc.WARN_TEXT.INST_BID_CLOSED, '주의: 올해 입찰이 끝난 것으로 기록된 기관');
-  const one = function (w) { return tc.cardItemsHtml([{ institution_name: 'a', op_cd: 'ADD', before: null, to_year: 2026, tag_name: '신규 수의계약', owner_name: '박영업', memo: null, warn_cd: w }]); };
+  const one = function (w) { return tc.cardItemsHtml([{ institution_name: 'a', op_cd: 'ADD', before: null, to_year: 2026, tag_name: '신규 수의계약', owner_name: '3부장', memo: null, warn_cd: w }]); };
   const h = one('NO_BID_PRIVATE');
   assert.ok(h.indexOf('<span class="warn">수의계약이라 공고 상태가 &#39;입찰 없음&#39;이어도 요청됐습니다. 진행 방식이 맞는지 확인하세요.</span>') > 0);
   assert.ok(h.indexOf('주의: 올해 입찰이 끝난') < 0);
@@ -442,20 +442,20 @@ test('결재 카드: NO_BID_PRIVATE 경고 문구, INST_BID_CLOSED 문구 그대
 });
 
 test('결재 카드: tag_changed가 참이면 구분: 이전 → 이후 줄, 거짓·없음이면 구분 줄 없음', function () {
-  const before = { kind_cd: 'GOAL', target_year: 2026, tag_name: '신규 입찰', memo: '', owner_name: '김영업' };
-  const edit = function (extra) { return tc.cardItemsHtml([Object.assign({ institution_name: 'a', op_cd: 'EDIT', before: before, to_year: 2026, tag_name: '신규 수의계약', owner_name: '김영업', memo: '' }, extra)]); };
+  const before = { kind_cd: 'GOAL', target_year: 2026, tag_name: '신규 입찰', memo: '', owner_name: '1대리' };
+  const edit = function (extra) { return tc.cardItemsHtml([Object.assign({ institution_name: 'a', op_cd: 'EDIT', before: before, to_year: 2026, tag_name: '신규 수의계약', owner_name: '1대리', memo: '' }, extra)]); };
   assert.ok(edit({ tag_changed: true }).indexOf('<span class="tc-memo">구분: 신규 입찰 → <b>신규 수의계약</b></span>') > 0);
   assert.ok(edit({ tag_changed: false }).indexOf('구분: ') < 0);
   assert.ok(edit({}).indexOf('구분: ') < 0);
-  const esc1 = tc.cardItemsHtml([{ institution_name: 'a', op_cd: 'EDIT', before: Object.assign({}, before, { tag_name: '<i>x' }), to_year: 2026, tag_name: '<b>y', owner_name: '김영업', memo: '', tag_changed: true }]);
+  const esc1 = tc.cardItemsHtml([{ institution_name: 'a', op_cd: 'EDIT', before: Object.assign({}, before, { tag_name: '<i>x' }), to_year: 2026, tag_name: '<b>y', owner_name: '1대리', memo: '', tag_changed: true }]);
   assert.ok(esc1.indexOf('<i>x') < 0 && esc1.indexOf('<b>y') < 0);
-  assert.ok(tc.cardItemsHtml([{ institution_name: 'a', op_cd: 'EDIT', before: Object.assign({}, before, { tag_name: null }), to_year: 2026, tag_name: '신규 입찰', owner_name: '김영업', memo: '', tag_changed: true }]).indexOf('구분: 정하지 않음 → <b>신규 입찰</b>') > 0);
+  assert.ok(tc.cardItemsHtml([{ institution_name: 'a', op_cd: 'EDIT', before: Object.assign({}, before, { tag_name: null }), to_year: 2026, tag_name: '신규 입찰', owner_name: '1대리', memo: '', tag_changed: true }]).indexOf('구분: 정하지 않음 → <b>신규 입찰</b>') > 0);
 });
 
 test('항목의 이전/이후: 동작별 칸(EDIT 연도·구분·메모, CANCEL 사유·기타, TO_GOAL 연도, TO_WATCH 문장, ADD 고정) + 이전 줄', function () {
   const E = tc.newItem(1, snapA()); tc.setOp(E, 'EDIT');
   const h = tc.afterBlockHtml(E, OPT);
-  assert.ok(h.indexOf('<dl class="tc-ba"><dt>이전</dt><dd><span class="mono">2026</span> 목표 · 재유치 도전 · 주 담당 김영업 · 메모 없음</dd><dt>이후</dt><dd>') === 0);
+  assert.ok(h.indexOf('<dl class="tc-ba"><dt>이전</dt><dd><span class="mono">2026</span> 목표 · 재유치 도전 · 주 담당 1대리 · 메모 없음</dd><dt>이후</dt><dd>') === 0);
   assert.ok(h.indexOf('<select id="tc-i1-y" data-uid="1" data-f="year"><option value="2026" selected>2026년</option><option value="2027">2027년</option>') > 0);
   assert.ok(h.indexOf('<option value="RETAIN" selected>재유치 도전</option><option value="NEW">신규유치 도전</option>') > 0);
   assert.ok(h.indexOf('<input id="tc-i1-m" data-uid="1" data-f="memo" maxlength="100" size="20" value="">') > 0);
@@ -478,33 +478,33 @@ test('항목의 이전/이후: 동작별 칸(EDIT 연도·구분·메모, CANCEL
 });
 
 test('결재함 카드 표(6-6): 이전/이후·강조·메모 줄·주의 줄·이스케이프', function () {
-  const before = { kind_cd: 'GOAL', target_year: 2026, tag_name: '재유치 도전', memo: '', owner_name: '김영업' };
+  const before = { kind_cd: 'GOAL', target_year: 2026, tag_name: '재유치 도전', memo: '', owner_name: '1대리' };
   const items = [
     { item_no: 1, institution_name: '종로구청', op_cd: 'CANCEL', before: before, to_year: null, cancel_reason_name: '입찰 불참 결정', warn_cd: null },
-    { item_no: 2, institution_name: '수원시', op_cd: 'EDIT', before: before, to_year: 2027, tag_name: '재유치 도전', owner_name: '김영업', memo: '', warn_cd: null },
-    { item_no: 3, institution_name: '성동구청', op_cd: 'ADD', before: null, to_year: 2026, tag_name: '신규유치 도전', owner_name: '박영업', memo: null, warn_cd: 'INST_BID_CLOSED' },
+    { item_no: 2, institution_name: '수원시', op_cd: 'EDIT', before: before, to_year: 2027, tag_name: '재유치 도전', owner_name: '1대리', memo: '', warn_cd: null },
+    { item_no: 3, institution_name: '성동구청', op_cd: 'ADD', before: null, to_year: 2026, tag_name: '신규유치 도전', owner_name: '3부장', memo: null, warn_cd: 'INST_BID_CLOSED' },
     { item_no: 4, institution_name: '광진구청', op_cd: 'TO_WATCH', before: before },
     { item_no: 5, institution_name: '동작구청', op_cd: 'TO_GOAL', before: { kind_cd: 'WATCH', target_year: null, tag_name: '신규유치 도전', memo: '', owner_name: null }, to_year: 2027 }];
   const h = tc.cardItemsHtml(items);
   assert.ok(h.indexOf('<table class="ad-table ap-tc"><caption class="sr-only">바꿀 목표 기관 5곳</caption><colgroup><col class="tc-c1"><col class="tc-c2"><col class="tc-c3"><col class="tc-c3"></colgroup>') === 0);
   assert.ok(h.indexOf('<th scope="col">기관</th><th scope="col">동작</th><th scope="col">이전</th><th scope="col">이후</th>') > 0);
-  assert.ok(h.indexOf('<th scope="row">종로구청</th><td>목표 기관에서 제외</td><td><span class="mono">2026</span> 목표 · 재유치 도전 · 주 담당 김영업</td><td>목표 기관에서 제외됨 · 사유 입찰 불참 결정</td>') > 0);
-  assert.ok(h.indexOf('<th scope="row">수원시</th><td>다음 회차 목표로</td><td><span class="mono">2026</span> 목표 · 재유치 도전 · 주 담당 김영업</td><td><b class="mono">2027</b> 목표 · 재유치 도전 · 주 담당 김영업</td>') > 0);   // 연도만 +1이면 '다음 회차 목표로', 바뀐 값만 굵게
-  const tagToo = tc.cardItemsHtml([{ institution_name: 'b', op_cd: 'EDIT', before: before, to_year: 2027, tag_name: '신규유치 도전', owner_name: '김영업', memo: '' }]);
+  assert.ok(h.indexOf('<th scope="row">종로구청</th><td>목표 기관에서 제외</td><td><span class="mono">2026</span> 목표 · 재유치 도전 · 주 담당 1대리</td><td>목표 기관에서 제외됨 · 사유 입찰 불참 결정</td>') > 0);
+  assert.ok(h.indexOf('<th scope="row">수원시</th><td>다음 회차 목표로</td><td><span class="mono">2026</span> 목표 · 재유치 도전 · 주 담당 1대리</td><td><b class="mono">2027</b> 목표 · 재유치 도전 · 주 담당 1대리</td>') > 0);   // 연도만 +1이면 '다음 회차 목표로', 바뀐 값만 굵게
+  const tagToo = tc.cardItemsHtml([{ institution_name: 'b', op_cd: 'EDIT', before: before, to_year: 2027, tag_name: '신규유치 도전', owner_name: '1대리', memo: '' }]);
   assert.ok(tagToo.indexOf('<td>목표 고치기</td>') > 0);   // 구분도 같이 바뀐 옛 요청은 그대로 '목표 고치기'
-  assert.ok(h.indexOf('<td>목표에 넣기</td><td><span aria-hidden="true">—</span><span class="sr-only">없음, 새로 넣기</span></td><td><span class="mono">2026</span> 목표 · 신규유치 도전 · 주 담당 박영업<span class="warn">주의: 올해 입찰이 끝난 것으로 기록된 기관</span></td>') > 0);
+  assert.ok(h.indexOf('<td>목표에 넣기</td><td><span aria-hidden="true">—</span><span class="sr-only">없음, 새로 넣기</span></td><td><span class="mono">2026</span> 목표 · 신규유치 도전 · 주 담당 3부장<span class="warn">주의: 올해 입찰이 끝난 것으로 기록된 기관</span></td>') > 0);
   assert.ok(h.indexOf('<td>관심으로 옮기기</td>') > 0 && h.indexOf('<td>관심 기관(연도 없음)</td>') > 0);
   assert.ok(h.indexOf('<td>목표로 옮기기</td><td>관심 기관 · 신규유치 도전</td><td><span class="mono">2027</span> 목표</td>') > 0);
-  const memo = tc.cardItemsHtml([{ institution_name: 'a', op_cd: 'EDIT', before: before, to_year: 2026, tag_name: '재유치 도전', owner_name: '김영업', memo: '새 메모' }]);
+  const memo = tc.cardItemsHtml([{ institution_name: 'a', op_cd: 'EDIT', before: before, to_year: 2026, tag_name: '재유치 도전', owner_name: '1대리', memo: '새 메모' }]);
   assert.ok(memo.indexOf('<span class="tc-memo">메모: 새 메모</span>') > 0);
-  const cleared = tc.cardItemsHtml([{ institution_name: 'a', op_cd: 'EDIT', before: Object.assign({}, before, { memo: '예전' }), to_year: 2026, tag_name: '재유치 도전', owner_name: '김영업', memo: '' }]);
+  const cleared = tc.cardItemsHtml([{ institution_name: 'a', op_cd: 'EDIT', before: Object.assign({}, before, { memo: '예전' }), to_year: 2026, tag_name: '재유치 도전', owner_name: '1대리', memo: '' }]);
   assert.ok(cleared.indexOf('메모: 없음') > 0);
   assert.ok(tc.cardItemsHtml([{ institution_name: '<b>x</b>', op_cd: 'CANCEL', before: before, cancel_reason_name: '<i>' }]).indexOf('<b>x') < 0);
   assert.strictEqual(tc.cardItemsHtml([]), ''); assert.strictEqual(tc.cardItemsHtml(null), '');
 });
 
 test('결재함: 카드 모델 필드·결재선 밖 영업부장은 [반려]만·내가 올린 요청은 잠금 안내·409 문장·소스 배선', function () {
-  const REQ = { req_id: 11, req_type: 'TARGET_CHANGE', type_label: '목표 기관 변경', title: '목표 기관 변경 — 종로구청 외 1곳', status: 'PENDING', requester_name: '김영업', requester_position: '대리',
+  const REQ = { req_id: 11, req_type: 'TARGET_CHANGE', type_label: '목표 기관 변경', title: '목표 기관 변경 — 종로구청 외 1곳', status: 'PENDING', requester_name: '1대리', requester_position: '대리',
     created_at: '2026-11-20T05:06:07Z', payload: { reason: '사유' }, steps: [{ approver_name: '이팀장', status: 'PENDING' }], can_decide: false, can_cancel: false, can_head_reject: true,
     target_items: [{ item_no: 1, institution_name: '종로구청', op_cd: 'TO_WATCH', before: { kind_cd: 'GOAL', target_year: 2026, tag_name: '재유치 도전', memo: '', owner_name: null } }] };
   const row = ap.requestRows([REQ], [])[0];
@@ -531,9 +531,9 @@ test('결재함: 카드 모델 필드·결재선 밖 영업부장은 [반려]만
 
 test('현황판 줄 모델·표 마크업: 잠금·이월·판정일·고르기 열은 옵션이 있을 때만(없으면 예전 모양)', function () {
   const ctx = mkCtx();
-  const pendT = tgt('IF', 'NEW', { owner_name: '김영업', change_pending: true, change_pending_info: { req_id: 9, op_cd: 'CANCEL', requested_by_name: '김영업', created_at: '2026-11-20T05:06:07Z' } });
+  const pendT = tgt('IF', 'NEW', { owner_name: '1대리', change_pending: true, change_pending_info: { req_id: 9, op_cd: 'CANCEL', requested_by_name: '1대리', created_at: '2026-11-20T05:06:07Z' } });
   const r = kbb.goalRow(pendT, ctx);
-  assert.strictEqual(r.pend, true); assert.deepStrictEqual(r.pendInfo, { reqId: 9, op: 'CANCEL', by: '김영업', at: '2026-11-20T05:06:07Z' }); assert.strictEqual(r.ownerName, '김영업');
+  assert.strictEqual(r.pend, true); assert.deepStrictEqual(r.pendInfo, { reqId: 9, op: 'CANCEL', by: '1대리', at: '2026-11-20T05:06:07Z' }); assert.strictEqual(r.ownerName, '1대리');
   const c = kbb.goalRow(tgt('IB', 'NEW', { carried: true, carry_basis_cd: 'UNREGISTERED', judge_from: '2027-01-01', judge_from_assumed: true, term_start: null, term_rev_no: 0 }), ctx);
   assert.strictEqual(c.carried, true); assert.strictEqual(c.carryBasis, 'UNREGISTERED'); assert.strictEqual(c.judgeFrom, '2027-01-01'); assert.strictEqual(c.judgeAssumed, true); assert.strictEqual(c.termStart, ''); assert.strictEqual(c.termRevNo, 0);
   const o = kbb.goalRow({ institution_id: 'IZ', institution_name: '목표 밖', change_pending: true, carried: true }, ctx, true);
@@ -598,10 +598,10 @@ test('현황판 입찰 종료 줄: 결재 중이면 동작 단추 없이 sr-only
 });
 
 test('결재함 카드: 금고 방식만 바뀐 연도 +1은 이름이 다음 회차, 금고 방식·메모가 함께 바뀌면 메모 줄이 먼저(두 줄)', function () {
-  const before = { kind_cd: 'GOAL', target_year: 2026, tag_name: '재유치 도전', memo: '예전', owner_name: '김영업', aim_rank_cd: 'FIRST', aim_rank_name: '1금고' };
-  const same = tc.cardItemsHtml([{ institution_name: 'a', op_cd: 'EDIT', before: before, to_year: 2027, tag_name: '재유치 도전', owner_name: '김영업', memo: '예전', aim_rank_cd: 'FIRST', aim_rank_name: '1금고' }]);
+  const before = { kind_cd: 'GOAL', target_year: 2026, tag_name: '재유치 도전', memo: '예전', owner_name: '1대리', aim_rank_cd: 'FIRST', aim_rank_name: '1금고' };
+  const same = tc.cardItemsHtml([{ institution_name: 'a', op_cd: 'EDIT', before: before, to_year: 2027, tag_name: '재유치 도전', owner_name: '1대리', memo: '예전', aim_rank_cd: 'FIRST', aim_rank_name: '1금고' }]);
   assert.ok(same.indexOf('<td>' + tc.opLong('NEXT') + '</td>') > 0 && same.indexOf('금고 방식') < 0 && same.indexOf('tc-memo') < 0);
-  const both = tc.cardItemsHtml([{ institution_name: 'a', op_cd: 'EDIT', before: before, to_year: 2026, tag_name: '재유치 도전', owner_name: '김영업', memo: '새 메모', aim_rank_cd: 'SECOND', aim_rank_name: '2금고' }]);
+  const both = tc.cardItemsHtml([{ institution_name: 'a', op_cd: 'EDIT', before: before, to_year: 2026, tag_name: '재유치 도전', owner_name: '1대리', memo: '새 메모', aim_rank_cd: 'SECOND', aim_rank_name: '2금고' }]);
   assert.strictEqual((both.match(/class="tc-memo"/g) || []).length, 2);
   assert.ok(both.indexOf('메모: 새 메모') > 0 && both.indexOf('메모: 새 메모') < both.indexOf('금고 방식: 1금고 → <b>2금고</b>'));
 });

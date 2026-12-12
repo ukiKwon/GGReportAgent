@@ -207,9 +207,9 @@ test('이사회: 자료가 확인 뒤 바뀌면 구획 2가 다시 펴지고 요
 });
 
 test('비대상: 한 낱말 비대상, 이사회 둘째 문장, 누가·언제, 구획 없음 / 확인 필요 막힘·비대상 막힘 이유', function () {
-  const na = body(bst({ hold_cd: 'NON_TARGET', state: 'NA', by_name: '김영업', saved_at: '2026-12-04T09:12:00+09:00' }));
+  const na = body(bst({ hold_cd: 'NON_TARGET', state: 'NA', by_name: '1대리', saved_at: '2026-12-04T09:12:00+09:00' }));
   assert.ok(na.indexOf('<b>비대상</b> 이 건에서 이사회를 열지 않습니다. 제안 준비 현황 표의 부서별 칸 4개도 비대상으로 보입니다.') > 0 && /<svg class="pb-g na"/.test(na));
-  assert.ok(na.indexOf('비대상으로 바꾼 사람: 김영업 · 12-04') > 0 && na.indexOf('나중에 대상으로 바꾸면 전에 적은 구획 기록이 그대로 돌아옵니다.') < 0 && na.indexOf('ts-acc') < 0);
+  assert.ok(na.indexOf('비대상으로 바꾼 사람: 1대리 · 12-04') > 0 && na.indexOf('나중에 대상으로 바꾸면 전에 적은 구획 기록이 그대로 돌아옵니다.') < 0 && na.indexOf('ts-acc') < 0);
   const cna = cbody(cst({ hold_cd: 'NON_TARGET', state: 'NA' }), 'BIZ_COMMITTEE');
   assert.ok(cna.indexOf('<b>비대상</b> 이 건에서 출연금심의위원회를 열지 않습니다.</span>') > 0 && cna.indexOf('부서별 칸') < 0);
   assert.ok(na.indexOf('대상 아님') < 0);
@@ -277,8 +277,8 @@ test('금리승인 상태 제한 안내는 마지막 변경 시도 후 5초 뒤 
 });
 
 test('완료·완료 뒤 다시 열림·예전 체크', function () {
-  const done = cbody(cst({ state: 'DONE', done: true, sections: { date: true, sheet: true }, by_name: '김영업', saved_at: '2026-12-04T10:00:00+09:00' }));
-  assert.ok(done.indexOf('완료로 표시됨') < 0 && done.indexOf('꼭 끝낼 구획 2개를 모두 끝내고 [다음]을 눌렀습니다.') < 0 && done.indexOf('<p class="ts-chk-all">체크표시 모두 완료됨 (*필수 항목)</p>') > 0 && done.indexOf('마지막 저장: 12-04 김영업') > 0, '완료: 옛 긴 줄 대신 목록 + 한 줄(사용자 12-07)');
+  const done = cbody(cst({ state: 'DONE', done: true, sections: { date: true, sheet: true }, by_name: '1대리', saved_at: '2026-12-04T10:00:00+09:00' }));
+  assert.ok(done.indexOf('완료로 표시됨') < 0 && done.indexOf('꼭 끝낼 구획 2개를 모두 끝내고 [다음]을 눌렀습니다.') < 0 && done.indexOf('<p class="ts-chk-all">체크표시 모두 완료됨 (*필수 항목)</p>') > 0 && done.indexOf('마지막 저장: 12-04 1대리') > 0, '완료: 옛 긴 줄 대신 목록 + 한 줄(사용자 12-07)');
   assert.ok(done.indexOf('class="ts-acc is-open"') < 0, '끝난 구획은 모두 접힌다');
   const legacy = cbody(cst({ state: 'DONE', done: true, sections: { date: false, sheet: false } }));
   assert.ok(legacy.indexOf('예전 체크로 완료 처리된 건입니다. 구획 기록은 비어 있을 수 있습니다.') > 0 && legacy.indexOf('ts-chk-all') < 0);

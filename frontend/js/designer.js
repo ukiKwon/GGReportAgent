@@ -51,7 +51,8 @@
   const FILES_FAIL = '작업물 목록을 불러오지 못했습니다. 잠시 뒤 목록에서 작업을 다시 고르세요.';
   const LOADING = '불러오는 중…';
   const READONLY_SCOPE_LINE = '보는 범위: 볼 수 있는 부서 전체 · 읽기 전용';
-  const READONLY_NOTE = '읽기 전용입니다. 업로드·제출은 담당자가 합니다.';
+  const READONLY_HEAD = '읽기 전용', READONLY_TAIL = '업로드·제출은 담당자가 합니다';
+  const READONLY_NOTE = READONLY_HEAD + ' — ' + READONLY_TAIL;
   designer.READONLY_NOTE = READONLY_NOTE;
   designer.OPEN_CASE_FAIL = '이 건의 기관 상세를 열 권한이 없습니다.';
 
@@ -936,7 +937,14 @@
     memo.hidden = noMemo; el('dg-memo-h').hidden = noMemo;
     paintLock(locked && !loading ? designer.lockModel(task, lockInfo) : null);
     const ro = el('dg-ro-note');   // 읽기 전용 안내(12-12 design 6-3) — 잠금 배너가 보일 때는 배너만
-    if (ro) { ro.textContent = READONLY_NOTE; ro.hidden = !(readOnly && !(locked && !loading)); }
+    if (ro) {
+      ro.textContent = '';
+      const roT = document.createElement('span'); roT.className = 'gd-t';
+      const roB = document.createElement('b'); roB.textContent = READONLY_HEAD;
+      roT.appendChild(roB); roT.appendChild(document.createTextNode(' — ' + READONLY_TAIL));
+      ro.appendChild(roT);
+      ro.hidden = !(readOnly && !(locked && !loading));
+    }
     restoreFocus();
   }
 

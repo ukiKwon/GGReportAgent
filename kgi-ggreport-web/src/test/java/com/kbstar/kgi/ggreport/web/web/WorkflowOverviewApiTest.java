@@ -20,8 +20,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 제안서 진행 현황 목록(GET /workflow/overview). 시드: 영업팀 김영업 {@code 3918264}(workflow 조회 가능),
- * 영업부장 박영업 {@code 2674805}(역할 기본에서 workflow 꺼짐). 기관은 시드 25건 + 직접 심는 실행·공고·담당.
+ * 제안서 진행 현황 목록(GET /workflow/overview). 시드: 영업팀 1대리 {@code 3918264}(workflow 조회 가능),
+ * 영업부장 3부장 {@code 2674805}(역할 기본에서 workflow 꺼짐). 기관은 시드 25건 + 직접 심는 실행·공고·담당.
  */
 @RunWith(SpringRunner.class)
 @AppTest
@@ -86,7 +86,7 @@ public class WorkflowOverviewApiTest {
     @Test
     public void 디자이너는_진행_단계를_보되_담당자_칸은_비어_있고_이력에_역할_예외가_남는다() throws Exception {
         bid("b1", "dobong", "검토중");
-        task("t1", "b1", "팀A", "김영업");
+        task("t1", "b1", "팀A", "1대리");
         run("r1", "dobong", "PENDING_APPROVAL", "기획승인", "2026-10-30T01:00:00+00:00");
         // 접근 이력은 요청마다 따로 쓰여 다른 시험의 줄이 남을 수 있다 — 전후 차이로 센다
         int apiBefore = roleExceptionRows(), deniedBefore = deniedRows();
@@ -219,20 +219,20 @@ public class WorkflowOverviewApiTest {
         bid("b1", "dobong", "검토중");
         bid("b2", "dobong", "검토중");
         bid("b3", "nowon", "검토중");
-        task("t1", "b1", "팀A", "김영업");
-        task("t2", "b2", "팀B", "김영업");       // 같은 기관의 다른 공고에도 같은 사람 → 한 번만
-        task("t3", "b1", "팀C", "이영업");
+        task("t1", "b1", "팀A", "1대리");
+        task("t2", "b2", "팀B", "1대리");       // 같은 기관의 다른 공고에도 같은 사람 → 한 번만
+        task("t3", "b1", "팀C", "2과장");
         task("t4", "b2", "팀D", "");            // 빈 값은 뺀다
         task("t5", "b3", "팀A", MEMBER);        // 사번으로 심은 담당도 본인
         JsonNode r = overview(MEMBER, 200);
         JsonNode d = item(r, "dobong");
         assertEquals(2, d.get("assignees").size());
-        assertEquals("김영업", d.get("assignees").get(0).asText());
-        assertEquals("이영업", d.get("assignees").get(1).asText());
+        assertEquals("1대리", d.get("assignees").get(0).asText());
+        assertEquals("2과장", d.get("assignees").get(1).asText());
         assertEquals(2, r.get("mine").size());
         assertEquals("dobong", r.get("mine").get(0).asText());
         assertEquals("nowon", r.get("mine").get(1).asText());
-        // 담당자로 심지 않은 사용자(예산팀 정예산)는 mine 이 비어 있다 — 같은 트랜잭션이라 캐시된 결과의 mine 계산만 다시 한다
+        // 담당자로 심지 않은 사용자(예산팀 7대리)는 mine 이 비어 있다 — 같은 트랜잭션이라 캐시된 결과의 mine 계산만 다시 한다
         assertEquals(0, overview("1857403", 200).get("mine").size());
     }
 

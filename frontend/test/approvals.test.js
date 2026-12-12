@@ -113,12 +113,12 @@ test('summary: 몇 건이 밀려 있는지', function () {
 const CATS = [{ title: '업무', items: [{ key: 'knowledge', label: '지식' }, { key: 'approvals', label: '결재함' }] }];
 const REQ = {
   req_id: 7, type_label: '권한 신청', title: '권한 신청 — 2개 메뉴', status: 'PENDING',
-  requester_name: '김영업', requester_position: '대리', created_at: '2026-10-29T01:40:00Z',
+  requester_name: '1대리', requester_position: '대리', created_at: '2026-10-29T01:40:00Z',
   payload: { reason: '업무상 필요', changes: [
     { menu: 'knowledge', view: true, write: true, edit: false, approve: false },
     { menu: 'admin', view: true, write: false, edit: false, approve: false }] },
   steps: [
-    { step_no: 1, kind: 'LINE', approver_name: '이영업', status: 'PENDING' },
+    { step_no: 1, kind: 'LINE', approver_name: '2과장', status: 'PENDING' },
     { step_no: 2, kind: 'ADMIN', approver_name: '시스템 관리자', status: 'PENDING' }],
   can_decide: true, acting_as_deputy: false, can_cancel: true,
 };
@@ -160,10 +160,10 @@ test('statusInfo: 요청 상태마다 이름과 색 단계', function () {
 
 test('stepChips: 결재선을 "누가 · 상태"로, 대결 처리면 처리자를 덧붙인다', function () {
   const chips = ap.stepChips([
-    { approver_name: '이영업', status: 'APPROVED', acted_as_deputy: true, acted_by_name: '박영업' },
+    { approver_name: '2과장', status: 'APPROVED', acted_as_deputy: true, acted_by_name: '3부장' },
     { approver_name: '시스템 관리자', status: 'PENDING' },
-    { approver_name: '조본부장', status: 'SKIPPED' }]);
-  assert.strictEqual(chips[0].text, '이영업 (대결 박영업) · 승인');
+    { approver_name: '10본부장', status: 'SKIPPED' }]);
+  assert.strictEqual(chips[0].text, '2과장 (대결 3부장) · 승인');
   assert.strictEqual(chips[0].tone, 'ok');
   assert.strictEqual(chips[1].text, '시스템 관리자 · 대기');
   assert.strictEqual(chips[1].tone, 'warn');
@@ -181,7 +181,7 @@ test('menuName: 사이드바 이름을 따르고, 시스템 관리는 고정, �
 test('requestRows: 카드 모델 — 제목·상태·신청 내용·결재선·버튼 가능 여부', function () {
   const r = ap.requestRows([REQ], CATS)[0];
   assert.strictEqual(r.id, 7);
-  assert.strictEqual(r.requester, '김영업(대리)');
+  assert.strictEqual(r.requester, '1대리(대리)');
   assert.strictEqual(r.statusLabel, '결재 대기');
   assert.strictEqual(r.when, '2026-10-29 10:40');          // UTC → KST
   assert.strictEqual(r.reason, '업무상 필요');
@@ -282,10 +282,10 @@ test('mineEmptyText: 권한 신청과 담당자 변경 신청을 둘 다 안내�
 // ── 담당자 변경 요청: 카드에 추가·해제 대상 (qa 2026-11-10 P2-1·P2-2) ──
 const ACH = {
   req_id: 9, req_type: 'ASSIGNEE_CHANGE', type_label: '담당자 변경', title: '담당자 변경 — 노원구',
-  status: 'PENDING', requester_name: '이영업', requester_position: '팀장', created_at: '2026-11-10T01:00:00Z',
+  status: 'PENDING', requester_name: '2과장', requester_position: '팀장', created_at: '2026-11-10T01:00:00Z',
   payload: { bid_case_id: 'bc-1', group_ver: 1, add_emp_nos: ['5640327'], remove_emp_nos: [], reason: '휴직' },
   people: [{ emp_no: '5640327', name: '배지아', position_title: '계장' },
-           { emp_no: '5047192', name: '안재원', position_title: '대리' }],
+           { emp_no: '5047192', name: '11부부장', position_title: '대리' }],
   steps: [], can_decide: true, can_cancel: false,
 };
 
@@ -295,14 +295,14 @@ test('assigneeLines: 추가 1명만 있으면 추가 줄만(해제 줄은 생략
 
 test('assigneeLines: 해제 1명만 있으면 해제 줄만', function () {
   const it = Object.assign({}, ACH, { payload: Object.assign({}, ACH.payload, { add_emp_nos: [], remove_emp_nos: ['5047192'] }) });
-  assert.deepStrictEqual(ap.assigneeLines(it), [{ kind: '해제', text: '안재원(대리)' }]);
+  assert.deepStrictEqual(ap.assigneeLines(it), [{ kind: '해제', text: '11부부장(대리)' }]);
 });
 
 test('assigneeLines: 추가·해제가 함께 있으면 추가 먼저, 사람을 못 찾으면 사번 표시', function () {
   const it = Object.assign({}, ACH, { payload: Object.assign({}, ACH.payload, { add_emp_nos: ['5640327', '9999999'], remove_emp_nos: ['5047192'] }) });
   assert.deepStrictEqual(ap.assigneeLines(it), [
     { kind: '추가', text: '배지아(계장), 9999999' },
-    { kind: '해제', text: '안재원(대리)' }]);
+    { kind: '해제', text: '11부부장(대리)' }]);
 });
 
 test('targetsHtml: 이름의 HTML은 이스케이프한다', function () {

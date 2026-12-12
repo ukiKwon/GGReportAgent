@@ -65,18 +65,18 @@ public class TargetResultApiTest {
     private void target(int no, int rev, String action, String kind, Integer year, String tag, String reason, String etc) {
         jdbc.update("INSERT INTO INST_BID_TARGET (INSTITUTION_ID, TARGET_NO, REV_NO, ACTION_CD, KIND_CD, TARGET_YEAR, TAG_CD, MEMO, OWNER_EMP_NO, OWNER_NAME,"
                 + " CANCEL_REASON_CD, CANCEL_REASON_ETC, EDITOR_EMP_NO, EDITOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT)"
-                + " VALUES ('jongno',?,?,?,?,?,?,NULL,'3918264','김영업',?,?,'3918264','김영업',0,'bid_board','seed',1,'2026-11-18T00:00:00+09:00')",
+                + " VALUES ('jongno',?,?,?,?,?,?,NULL,'3918264','1대리',?,?,'3918264','1대리',0,'bid_board','seed',1,'2026-11-18T00:00:00+09:00')",
                 no, rev, action, kind, year, tag, reason, etc);
     }
     private void line(int no, String rank, String bank, String from, String to) {
         jdbc.update("INSERT INTO INST_BANK_CONTRACT (INSTITUTION_ID, CONTRACT_NO, REV_NO, ACTION_CD, ORIGIN_CD, RANK_CD, BANK_CD, TERM_FROM, TERM_TO,"
                 + " SRC_KIND, CHECKED_DATE, OVERLAP_CONFIRMED, EDITOR_EMP_NO, EDITOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT)"
-                + " VALUES ('jongno',?,1,'SAVE','MANUAL',?,?,?,?,'STAFF','2026-11-18',0,'3918264','김영업',0,'bank_contract','seed',1,'2026-11-18T00:00:00+09:00')",
+                + " VALUES ('jongno',?,1,'SAVE','MANUAL',?,?,?,?,'STAFF','2026-11-18',0,'3918264','1대리',0,'bank_contract','seed',1,'2026-11-18T00:00:00+09:00')",
                 no, rank, bank, from, to);
     }
     private void term(int year, int rev, String action, String start) {
         jdbc.update("INSERT INTO INST_BID_TERM (INSTITUTION_ID, TARGET_YEAR, REV_NO, ACTION_CD, TERM_START, EDITOR_EMP_NO, EDITOR_NAME, EMP_VERIFIED,"
-                + " SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES ('jongno',?,?,?,?,'3918264','김영업',0,'bid_board','seed',1,'2026-11-18T00:00:00+09:00')",
+                + " SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES ('jongno',?,?,?,?,'3918264','1대리',0,'bid_board','seed',1,'2026-11-18T00:00:00+09:00')",
                 year, rev, action, start);
     }
     private void prep(String caseId, String state, String confirmedAt, String updatedAt) {
@@ -237,7 +237,7 @@ public class TargetResultApiTest {
         for (int i = 0; i < 2001; i++) batch.add(new Object[]{"bulk" + String.format("%05d", i), Y});
         jdbc.batchUpdate("INSERT INTO INST_BID_TARGET (INSTITUTION_ID, TARGET_NO, REV_NO, ACTION_CD, KIND_CD, TARGET_YEAR, TAG_CD, MEMO, OWNER_EMP_NO, OWNER_NAME,"
                 + " CANCEL_REASON_CD, CANCEL_REASON_ETC, EDITOR_EMP_NO, EDITOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT)"
-                + " VALUES (?,1,1,'SAVE','GOAL',?,'NEW',NULL,NULL,NULL,NULL,NULL,'3918264','김영업',0,'bid_board','seed',1,'2026-11-18T00:00:00+09:00')", batch);
+                + " VALUES (?,1,1,'SAVE','GOAL',?,'NEW',NULL,NULL,NULL,NULL,NULL,'3918264','1대리',0,'bid_board','seed',1,'2026-11-18T00:00:00+09:00')", batch);
         JsonNode r = report(Y);
         assertTrue(r.path("truncated").asBoolean());
         assertTrue(r.path("summary").isNull());
@@ -379,7 +379,7 @@ public class TargetResultApiTest {
         jdbc.update("INSERT INTO NOTICE_ROUND (INSTITUTION_ID, ROUND_SEQ, SOURCE_CD, ANCHOR_LAST_BID, OPENED_AT, OPENED_BY)"
                 + " VALUES ('jongno', 1, 'INST_DATA', NULL, '2026-01-01T00:00:00+09:00', '3918264')");
         jdbc.update("INSERT INTO NOTICE_ROUND_LOG (INSTITUTION_ID, ROUND_SEQ, REV_NO, STATUS_CD, HANDLER_EMP_NO, HANDLER_NAME, SCREEN_ID, BUTTON_ID, HANDLED_AT)"
-                + " VALUES ('jongno', 1, 1, 'NO_BID', '3918264', '김영업', 'bid_notice', 'save', ?)", Times.todayKst() + "T09:00:00+09:00");
+                + " VALUES ('jongno', 1, 1, 'NO_BID', '3918264', '1대리', 'bid_notice', 'save', ?)", Times.todayKst() + "T09:00:00+09:00");
         jdbc.update("UPDATE NOTICE_ROUND SET CLOSED_AT='2026-11-17T00:00:00+09:00', CLOSE_REASON_CD='NO_BID', CLOSED_BY='3918264'"
                 + " WHERE INSTITUTION_ID='jongno' AND ROUND_SEQ=1");
     }

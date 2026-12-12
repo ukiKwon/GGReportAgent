@@ -32,8 +32,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * NEXT 129 ① 단계 날짜 서버 — PUT /bidcases/{id}/prep/plan-dates/{step}(담당만·개정 번호·감사)와 GET plan-dates(상세 열람자만·no-store).
- * 도우미는 PrepBoardApiTest 틀을 따른다. 시드: 영업팀 김영업 3918264·윤서준 3361829(담당), 영업팀장 이영업 5047192, 다른 팀장 5640327,
- * 영업부장 박영업 2674805, 디자이너 7130526. ⚠️ X-Emp-No 는 자기신고 — 업무 규칙을 고정할 뿐 사칭 방지가 아니다.
+ * 도우미는 PrepBoardApiTest 틀을 따른다. 시드: 영업팀 1대리 3918264·윤서준 3361829(담당), 영업팀장 2과장 5047192, 다른 팀장 5640327,
+ * 영업부장 3부장 2674805, 디자이너 7130526. ⚠️ X-Emp-No 는 자기신고 — 업무 규칙을 고정할 뿐 사칭 방지가 아니다.
  * 테스트 트랜잭션이 하나라 서비스가 던진 409 앞에서 쓴 행은 롤백되지 않는다 — 실패 케이스는 그 앞에서 쓴 것이 없는 순서로만 단언한다.
  */
 @RunWith(SpringRunner.class)

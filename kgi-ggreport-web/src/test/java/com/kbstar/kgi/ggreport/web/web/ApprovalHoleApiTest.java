@@ -93,7 +93,7 @@ public class ApprovalHoleApiTest {
 
     @Test
     public void 본인이_담당한_작업은_결재할_수_없다() throws Exception {
-        String id = task("task-hole0004", "영업", "이영업", Teams.SUBMITTED_STATUS);   // 5047192 = 이영업
+        String id = task("task-hole0004", "영업", "2과장", Teams.SUBMITTED_STATUS);   // 5047192 = 2과장
         assertEquals(403, approve(id, "5047192"));
         assertEquals(Teams.SUBMITTED_STATUS, tasks.selectById(id).getStatus());
     }
@@ -138,7 +138,7 @@ public class ApprovalHoleApiTest {
 
     @Test
     public void 팀장이_담당한_작업은_영업부장만_결재한다() throws Exception {
-        String id = realTask("task-hole1002", "영업", "이영업", Teams.SUBMITTED_STATUS);   // 5047192 = 이영업
+        String id = realTask("task-hole1002", "영업", "2과장", Teams.SUBMITTED_STATUS);   // 5047192 = 2과장
         assertEquals(403, approve(id, "5047192"));   // 본인 작업 결재 금지
         assertEquals(403, approve(id, "3918264"));
         assertEquals(200, approve(id, "2674805"));   // 영업부장이 결재
@@ -149,7 +149,7 @@ public class ApprovalHoleApiTest {
     public void 같은_역할의_다른_사람이_이어받아도_된다() throws Exception {
         String id = realTask("task-hole1003", "영업", "dave", Teams.SUBMITTED_STATUS);
         tasks.claimApproverIfUnset(id, "먼저잡은사람");
-        assertEquals(200, approve(id, "5640327"));   // 안재원(영업팀장)
+        assertEquals(200, approve(id, "5640327"));   // 11부부장(영업팀장)
     }
 
     @Test
@@ -162,7 +162,7 @@ public class ApprovalHoleApiTest {
 
     @Test
     public void 영업부장_결재함에_팀장_담당_작업이_올라온다() throws Exception {
-        realTask("task-hole1005", "영업", "이영업", Teams.SUBMITTED_STATUS);
+        realTask("task-hole1005", "영업", "2과장", Teams.SUBMITTED_STATUS);
         String boss = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .get("/approvals").header("X-Emp-No", "2674805"))
                 .andReturn().getResponse().getContentAsString();

@@ -184,7 +184,7 @@ test('stepModel: 7개 상태 표(규격 §6-A)', function () {
 
 // ── 과제 5개 상태 ──
 const TASKS = [
-  { task_cd: 'T1', name: '기관 정보 요약', kind_cd: 'REQUIRED', judge_cd: 'MANUAL', state: 'DONE', done_by: { emp_no: '1', name: '김영업' }, done_at: '2026-11-10T15:20:00+09:00', can_check: false, can_uncheck: true },
+  { task_cd: 'T1', name: '기관 정보 요약', kind_cd: 'REQUIRED', judge_cd: 'MANUAL', state: 'DONE', done_by: { emp_no: '1', name: '1대리' }, done_at: '2026-11-10T15:20:00+09:00', can_check: false, can_uncheck: true },
   { task_cd: 'T2', name: '기관장 프로필', kind_cd: 'REQUIRED', judge_cd: 'MANUAL', state: 'TODO', can_check: true, can_uncheck: false },
   { task_cd: 'T3', name: '수익성 분석표 확정본', kind_cd: 'REQUIRED', judge_cd: 'FACT', state: 'TODO', can_check: false },
   { task_cd: 'T4', name: 'RFP 붙임서류', kind_cd: 'CONDITIONAL', judge_cd: 'FACT', state: 'NOT_APPLICABLE' },
@@ -197,7 +197,7 @@ test('taskModel: DONE·TODO(수동·자동)·LOCKED·NOT_APPLICABLE·PREPARING',
   const m = TASKS.map(function (t, i) { return prep.taskModel(t, by, vw, i); });
   // DONE
   assert.strictEqual(m[0].glyph, 'done');
-  assert.strictEqual(m[0].sub, '완료 · 김영업 11-10 15:20');
+  assert.strictEqual(m[0].sub, '완료 · 1대리 11-10 15:20');
   assert.strictEqual(m[0].act, 'uncheck');
   assert.strictEqual(m[0].counts, true);
   assert.strictEqual(m[0].kindText, '필수');
@@ -339,11 +339,11 @@ test('지난 개설 신청 요약 한 줄·이력 사유 null 생략', function 
   });
   // CONFIRMED 끝 노드: 끝난 신청의 지명자·의견을 참고로 그리고, PENDING이면 그리지 않는다
   const rej = viewOf('CONFIRMED', { tasks: [], viewer: { can_request_open: true },
-    open_request: { req_id: 3, status: 'REJECTED', nominees: [{ name: '김영업', position: '대리' }], comment: '다시' },
+    open_request: { req_id: 3, status: 'REJECTED', nominees: [{ name: '1대리', position: '대리' }], comment: '다시' },
     past_open_requests: { count: 1, last_status: 'REJECTED' } });
   const rh = caseOf(rej);
-  assert.ok(rh.indexOf('지난 개설 신청 1건 · 마지막 반려됨') > 0 && rh.indexOf('지명: 김영업(대리)') > 0 && rh.indexOf('의견: 다시') > 0);
-  assert.strictEqual(caseOf(viewOf('CONFIRMED', { tasks: [], viewer: {}, open_request: { req_id: 3, status: 'PENDING', nominees: [{ name: '김영업' }] } })).indexOf('지명:'), -1);
+  assert.ok(rh.indexOf('지난 개설 신청 1건 · 마지막 반려됨') > 0 && rh.indexOf('지명: 1대리(대리)') > 0 && rh.indexOf('의견: 다시') > 0);
+  assert.strictEqual(caseOf(viewOf('CONFIRMED', { tasks: [], viewer: {}, open_request: { req_id: 3, status: 'PENDING', nominees: [{ name: '1대리' }] } })).indexOf('지명:'), -1);
   assert.ok(caseOf(viewOf('CONFIRMED', { tasks: [], past_open_requests: { count: 2, last_status: 'REJECTED' } })).indexOf('지난 개설 신청 2건 · 마지막 반려됨') > 0);
   const cx = caseOf(viewOf('CANCELLED', { state_name: '확정 취소', tasks: [], viewer: {} }),
     { history: [{ event_cd: 'UNCONFIRM', from_state: 'CONFIRMED', reason: null, logged_at: '2026-11-11T10:00:00+09:00' }] });
@@ -394,24 +394,24 @@ test('소스: 첨부·지도 확정은 PrepUiIds 허용값을 보낸다', functi
 test('filesHtml: 검사 칸·확정본 배지·무효 파일 접기·빈 상태·올리는 중', function () {
   const ME = '1000001';
   const rows = [
-    { attach_id: 1, name: '수익성_v3.xlsx', size_bytes: 1500000, valid: true, confirmed: true, pii_state: 'CHECKED', pii_note: '이메일 2', uploaded_by: { emp_no: ME, name: '김영업' }, uploaded_at: '2026-11-11T09:02:00+09:00', emp_verified: false },
+    { attach_id: 1, name: '수익성_v3.xlsx', size_bytes: 1500000, valid: true, confirmed: true, pii_state: 'CHECKED', pii_note: '이메일 2', uploaded_by: { emp_no: ME, name: '1대리' }, uploaded_at: '2026-11-11T09:02:00+09:00', emp_verified: false },
     { attach_id: 2, name: '스캔.pdf', size_bytes: 900, valid: true, confirmed: false, pii_state: 'UNCHECKED', uploaded_by: { emp_no: '2', name: '배지아' }, uploaded_at: '2026-11-11T09:10:00+09:00', emp_verified: true },
-    { attach_id: 3, name: '옛본.xlsx', valid: false, voided_by: { name: '김영업' }, voided_at: '2026-11-11T08:00:00+09:00' },
+    { attach_id: 3, name: '옛본.xlsx', valid: false, voided_by: { name: '1대리' }, voided_at: '2026-11-11T08:00:00+09:00' },
   ];
   const h = prep.filesHtml({ rows: rows, viewer: { is_assignee: true, can_upload: true }, meEmp: ME, uploading: false, showVoid: false });
   assert.ok(h.indexOf('개인정보 경고: 이메일 2') > 0);
   assert.ok(h.indexOf('검사 못 함') > 0 && h.indexOf('스캔 PDF') > 0);
   assert.ok(h.indexOf('확정본</span>') > 0);
   assert.ok(h.indexOf('자기신고') < 0, '자기신고 배지는 기관 상세에서 뺐다(F1) — emp_verified:false여도 없다');
-  assert.ok(h.indexOf('<td>김영업</td>') > 0 && h.indexOf('ad-badge muted') < 0);
+  assert.ok(h.indexOf('<td>1대리</td>') > 0 && h.indexOf('ad-badge muted') < 0);
   assert.ok(h.indexOf('삭제한 파일 1개 보기') > 0 && h.indexOf('옛본.xlsx') < 0 && h.indexOf('무효') < 0);
   assert.ok(h.indexOf('data-act="upload"') > 0 && h.indexOf('1.4MB') > 0);
   // 확정본 행에는 [삭제]가 없고, 다른 행에는 올린 본인이 아니므로 없다
   assert.strictEqual((h.match(/data-act="void-open"/g) || []).length, 0);
   const shown = prep.filesHtml({ rows: rows, viewer: { is_assignee: true }, meEmp: ME, showVoid: true });
-  assert.ok(shown.indexOf('삭제 · 김영업') > 0 && shown.indexOf('삭제한 파일 숨기기') > 0);
+  assert.ok(shown.indexOf('삭제 · 1대리') > 0 && shown.indexOf('삭제한 파일 숨기기') > 0);
   // 올린 본인이 올린 확정 아닌 행에는 [삭제] 단추(이름 '삭제', 읽는 이름에 파일 이름)
-  const mine = prep.filesHtml({ rows: [Object.assign({}, rows[1], { uploaded_by: { emp_no: ME, name: '김영업' } })], viewer: { is_assignee: true }, meEmp: ME });
+  const mine = prep.filesHtml({ rows: [Object.assign({}, rows[1], { uploaded_by: { emp_no: ME, name: '1대리' } })], viewer: { is_assignee: true }, meEmp: ME });
   assert.ok(/data-act="void-open" data-attach="2" aria-label="'스캔\.pdf' 삭제">삭제<\/button>/.test(mine));
   const emptyT = prep.filesHtml({ rows: [], viewer: {}, meEmp: ME });
   assert.ok(emptyT.indexOf('아직 올린 파일이 없습니다') < 0 && emptyT.indexOf('<th scope="col">파일명</th>') > 0 && emptyT.indexOf('<tr class="tb-empty"><td><span class="sr-only">비어 있음</span></td>') > 0, '빈 표도 머리 줄 + 빈 행 1줄(J17)');
@@ -493,14 +493,14 @@ test('popConfirmHtml: 확인 줄 문구와 조사, 기관명 이스케이프', f
 // ── 목록 ──
 test('listRows·filterRows·tabCounts: 단계→가나다 정렬, 진행 중/취소·중단 탭, 담당 문구, can_view', function () {
   const rows = prep.listRows([
-    { bid_case_id: 'B3', institution_id: 'I3', institution_name: '마포구청', state_cd: 'IN_PROGRESS', state_name: '사전준비 중', progress: { done: 2, total: 4 }, assignee_names: ['김영업', '배지아', '이영업'] },
+    { bid_case_id: 'B3', institution_id: 'I3', institution_name: '마포구청', state_cd: 'IN_PROGRESS', state_name: '사전준비 중', progress: { done: 2, total: 4 }, assignee_names: ['1대리', '배지아', '2과장'] },
     { bid_case_id: 'B1', institution_id: 'I1', institution_name: '노원구청', state_cd: 'CONFIRMED', state_name: '확정됨', progress: { done: 0, total: 0 }, assignee_names: [] },
     { bid_case_id: 'B2', institution_id: 'I2', institution_name: '강남구청', state_cd: 'CONFIRMED', state_name: '확정됨', progress: { done: 0, total: 0 }, assignee_names: [], can_view: false },
     { bid_case_id: 'B4', institution_id: 'I4', institution_name: '종로구청', state_cd: 'CANCELLED', state_name: '확정 취소', progress: { done: 0, total: 0 }, assignee_names: [] },
   ]);
   assert.deepStrictEqual(rows.map(function (r) { return r.name; }), ['강남구청', '노원구청', '마포구청', '종로구청']);
   assert.strictEqual(rows[2].badge.text, '사전준비 중');
-  assert.strictEqual(rows[2].assigneeText, '담당 김영업 외 2명');
+  assert.strictEqual(rows[2].assigneeText, '담당 1대리 외 2명');
   assert.strictEqual(rows[1].assigneeText, '담당 미정');
   assert.strictEqual(rows[0].canView, false);
   assert.strictEqual(rows[1].canView, true);
@@ -537,8 +537,8 @@ test('stateBadge·boardTag: 상태 배지 모양, 서버 상태명 임시 정리
 function viewOf(cd, over) {
   return Object.assign({
     bid_case_id: 'B1', institution_id: 'I1', institution_name: '노원구청', state_cd: cd, state_name: '', progress: { done: 1, total: 3 },
-    confirmed_by: { emp_no: '1', name: '김영업' }, confirmed_at: '2026-11-10T14:02:00+09:00', emp_verified: 1,
-    board_result: null, assignees: [{ emp_no: '1', name: '김영업' }, { emp_no: '2', name: '배지아' }],
+    confirmed_by: { emp_no: '1', name: '1대리' }, confirmed_at: '2026-11-10T14:02:00+09:00', emp_verified: 1,
+    board_result: null, assignees: [{ emp_no: '1', name: '1대리' }, { emp_no: '2', name: '배지아' }],
     tasks: TASKS, open_request: null, plan_request: null,
     viewer: { is_assignee: true, is_head: false, can_unconfirm: false, can_request_open: false, can_withdraw_open: false,
               can_request_plan_approval: false, can_start_writing: false, can_cancel: false, can_upload: true },
@@ -552,7 +552,7 @@ test('caseHtml: 머리·단계 막대·과제 카드·끝 노드가 상태별로
   assert.ok(h.indexOf('이사회 부결') > 0);
   assert.ok(h.indexOf('aria-label="진행 단계"') > 0 && h.indexOf('aria-label="준비 과제"') > 0);
   // 12-11: 머리에는 담당 줄이 없다(확정 줄만). 읽기 전용 안내는 아래에서 그대로 본다.
-  assert.ok(h.indexOf('<div class="tm-meta">확정 김영업 11-10 14:02</div>') > 0 && h.indexOf('담당 김영업') < 0 && h.indexOf('배지아') < 0);
+  assert.ok(h.indexOf('<div class="tm-meta">확정 1대리 11-10 14:02</div>') > 0 && h.indexOf('담당 1대리') < 0 && h.indexOf('배지아') < 0);
   const noMeta = caseOf(viewOf('IN_PROGRESS', { confirmed_by: null, assignees: [] }));
   assert.ok(noMeta.indexOf('tm-meta') < 0 && noMeta.indexOf('담당 미정') < 0);
   assert.ok(h.indexOf('data-act="check" data-task="T2"') > 0);
@@ -577,10 +577,10 @@ test('caseHtml: CONFIRMED·OPEN_PENDING·APPROVAL_PENDING·WRITABLE·WRITING·CA
   assert.ok(caseOf(viewOf('CONFIRMED', { tasks: [], viewer: { can_request_open: false } })).indexOf('개설 신청은 영업팀·영업팀장이 합니다.') > 0);
   // 개설 대기: 신청자는 읽기 전용 + 신청 회수, 지명자·의견은 서버가 주면 보인다
   const op = caseOf(viewOf('OPEN_PENDING', { tasks: [], open_request: { req_id: 7, status: 'PENDING',
-    nominees: [{ emp_no: '1', name: '김영업', position: '대리' }, { emp_no: '2', name: '배지아', position: '계장' }], comment: '급합니다' },
+    nominees: [{ emp_no: '1', name: '1대리', position: '대리' }, { emp_no: '2', name: '배지아', position: '계장' }], comment: '급합니다' },
     viewer: { can_withdraw_open: true } }));
   assert.ok(op.indexOf('개설 신청이 승인을 기다리고 있습니다.') > 0);
-  assert.ok(op.indexOf('지명: 김영업(대리), 배지아(계장)') > 0 && op.indexOf('의견: 급합니다') > 0);
+  assert.ok(op.indexOf('지명: 1대리(대리), 배지아(계장)') > 0 && op.indexOf('의견: 급합니다') > 0);
   assert.ok(op.indexOf('data-act="withdraw" data-req="7"') > 0);
   assert.strictEqual(op.indexOf('지명:'), op.lastIndexOf('지명:'));
   // 서버가 지명자를 아직 안 주면 그 줄이 없다(폴백)
@@ -629,7 +629,7 @@ test('caseHtml: 기관명·파일명·지명자 이름의 <script>는 이스케�
 
 // ── 모달 ──
 test('modalState·modalHtml: 개설 신청(1~10명)·확정 취소·중단(빨강 테두리)·무효 처리', function () {
-  const open = { kind: 'open', reason: '', sel: [], q: '', candState: 'ok', cands: [{ emp_no: '1', name: '김영업', position_title: '대리', role: '영업팀' }] };
+  const open = { kind: 'open', reason: '', sel: [], q: '', candState: 'ok', cands: [{ emp_no: '1', name: '1대리', position_title: '대리', role: '영업팀' }] };
   assert.deepStrictEqual(prep.modalState(open, false), { canGo: false, why: '한 명 이상 고르세요.', count: '0/10명' });
   assert.strictEqual(prep.modalState(Object.assign({}, open, { sel: ['1'] }), false).canGo, true);
   assert.strictEqual(prep.modalState(Object.assign({}, open, { sel: ['1'] }), true).canGo, false);   // 처리 중
@@ -734,7 +734,7 @@ test('모달 닫기 확인: 열 때의 기본값과 같으면 묻지 않고, 의
 });
 
 test('담당자 지정 모달: 제목·안내·실행 단추, 승인 팀장 칸 없음 / 옛 [개설 신청] 모달은 그대로', function () {
-  const m = { kind: 'open', direct: true, reason: '', sel: ['1'], q: '', candState: 'ok', cands: [{ emp_no: '1', name: '김영업', position_title: '대리', role: '영업팀' }] };
+  const m = { kind: 'open', direct: true, reason: '', sel: ['1'], q: '', candState: 'ok', cands: [{ emp_no: '1', name: '1대리', position_title: '대리', role: '영업팀' }] };
   const h = prep.modalHtml(m, { name: '노원구청', meEmp: '9' });
   assert.ok(h.indexOf('담당자 지정 — 노원구청') > 0 && h.indexOf('>사전준비 시작<') > 0 && h.indexOf('개설 신청 올리기') < 0);
   assert.ok(h.indexOf('담당자를 정하면 결재 없이 바로 사전준비가 시작되고, 영업팀장(팀장이 직접 시작하면 영업부장)에게 알림이 갑니다.') > 0);

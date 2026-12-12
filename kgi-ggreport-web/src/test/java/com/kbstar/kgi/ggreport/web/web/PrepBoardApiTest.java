@@ -33,7 +33,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * NEXT 102 대시보드 서버 — GET /prep-board(열·행·열람 범위·감사)와 PUT 칸 체크(담당·개정 번호·감사). PrepApiTest 의 도우미 틀을 따른다.
- * 시드: 영업팀 김영업 3918264·윤서준 3361829, 영업팀장 이영업 5047192, 영업부장 박영업 2674805, 관리자 8203417, 디자이너 7130526.
+ * 시드: 영업팀 1대리 3918264·윤서준 3361829, 영업팀장 2과장 5047192, 영업부장 3부장 2674805, 관리자 8203417, 디자이너 7130526.
  * ⚠️ X-Emp-No 는 자기신고다 — 여기서 고정하는 것은 업무 규칙이지 사칭 방지가 아니다.
  * 테스트 트랜잭션이 하나라 서비스가 던진 409 앞에서 쓴 행은 롤백되지 않는다 — 실패 케이스는 그 앞에서 쓴 것이 없는 순서로만 단언한다.
  */
@@ -86,7 +86,7 @@ public class PrepBoardApiTest {
         return json(r).path("bid_case_id").asText();
     }
 
-    /** 확정(김영업) → 개설 신청(윤서준 지명) → 영업팀장 승인. 담당자는 윤서준이다. */
+    /** 확정(1대리) → 개설 신청(윤서준 지명) → 영업팀장 승인. 담당자는 윤서준이다. */
     private String opened(String inst) throws Exception {
         String bid = confirm(MEMBER, inst);
         MvcResult r = postJson("/bidcases/" + bid + "/prep/open-requests", MEMBER, "{\"emp_nos\":[\"" + MEMBER2 + "\"]}");
@@ -200,7 +200,7 @@ public class PrepBoardApiTest {
         assertEquals("", b.path("marks").get(3).path("symbol").asText());
         JsonNode row = row(b, bid);
         assertNotNull(row);
-        assertFalse(row.path("can_check").asBoolean());   // 김영업은 담당이 아니다
+        assertFalse(row.path("can_check").asBoolean());   // 1대리은 담당이 아니다
         assertFalse(row.path("is_mine").asBoolean());
         assertFalse("개설 승인 뒤(IN_PROGRESS) 상세는 담당·팀장·부장만 — 담당 아닌 영업팀원은 칸 값만 본다(canSee)", row.path("can_view").asBoolean());
         assertTrue(row.path("assignee_names").size() == 1);
@@ -357,7 +357,7 @@ public class PrepBoardApiTest {
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD='DASH_LIST_ENDED' AND OUTCOME='OK' AND BID_CASE_ID='NONE'"
                 + " AND ACTOR_EMP_NO=? AND SCREEN_ID='prep_dashboard' AND BUTTON_ID='refresh' AND UI_VALID=1", MEMBER));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD='DASH_LIST' AND OUTCOME='OK'"));   // 앞의 기본 목록 한 줄은 그대로
-        // 시작 전 확정 취소는 담당 미정 — 확정자(김영업)가 속한 팀장의 팀 작업, 부서 작업, 확정자 본인의 '내 작업'에 실리고 다른 팀 팀장의 팀 작업에는 없다(사용자 11-27 밤).
+        // 시작 전 확정 취소는 담당 미정 — 확정자(1대리)가 속한 팀장의 팀 작업, 부서 작업, 확정자 본인의 '내 작업'에 실리고 다른 팀 팀장의 팀 작업에는 없다(사용자 11-27 밤).
         assertNull(row(json(list(MEMBER2, "include_ended=1", "refresh")), bid));
         assertNotNull(row(json(list(LEAD, "include_ended=1", "refresh")), bid));
         assertNull(row(json(list(LEAD2, "include_ended=1", "refresh")), bid));   // 다른 팀
@@ -914,7 +914,7 @@ public class PrepBoardApiTest {
         String bid = opened(INST);
         assertEquals(200, check(MEMBER2, bid, COL, mark("DONE", 0)).getResponse().getStatus());
         assertEquals(200, postJson("/bidcases/" + bid + "/prep/cancel", LEAD, "{\"reason\":\"미참여 결정\"}").getResponse().getStatus());
-        // 김영업은 확정자지만 개설 뒤 중단 건의 상세는 옛 담당·팀장·부장만 연다(canSee).
+        // 1대리은 확정자지만 개설 뒤 중단 건의 상세는 옛 담당·팀장·부장만 연다(canSee).
         assertNull("확정자만으로는 내 작업에 없다(사용자 11-27)", row(json(list(MEMBER, "include_ended=true", "refresh")), bid));
         JsonNode hidden = row(json(list(MEMBER, "include_ended=true&scope=team", "refresh")), bid);   // 팀 작업에서 본다
         assertTrue(hidden.path("ended").asBoolean());
@@ -1031,7 +1031,7 @@ public class PrepBoardApiTest {
     private void bankRev(String inst, int no, int rev, String action, String rank, String bankCd, String etcName, String termTo) {
         jdbc.update("INSERT INTO INST_BANK_CONTRACT (INSTITUTION_ID, CONTRACT_NO, REV_NO, ACTION_CD, ORIGIN_CD, RANK_CD, BANK_CD, BANK_NAME_ETC,"
                 + " TERM_TO, SRC_KIND, CHECKED_DATE, EDITOR_EMP_NO, EDITOR_NAME, SCREEN_ID, BUTTON_ID, SAVED_AT)"
-                + " VALUES (?, ?, ?, ?, 'MANUAL', ?, ?, ?, ?, 'STAFF', '2026-11-23', '3918264', '김영업', 'bank_contract', 'seed', '2026-11-23T00:00:00+09:00')",
+                + " VALUES (?, ?, ?, ?, 'MANUAL', ?, ?, ?, ?, 'STAFF', '2026-11-23', '3918264', '1대리', 'bank_contract', 'seed', '2026-11-23T00:00:00+09:00')",
                 inst, no, rev, action, rank, bankCd, etcName, termTo);
     }
 

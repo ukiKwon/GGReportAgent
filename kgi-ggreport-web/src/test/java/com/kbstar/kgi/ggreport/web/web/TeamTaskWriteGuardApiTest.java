@@ -29,8 +29,8 @@ import static org.junit.Assert.assertTrue;
 
 /**
  * 세 팀 작업 쓰기 문지기(TeamTaskGate, security 12-08) — 익명·미등록·타 팀·타 담당 거부, 선점, 동명이인, 팀장 담당, 반려 뒤 재제출, 조직 범위.
- * 시드(009, 가상): 김영업 3918264·윤서준 3361829(영업팀) · 이영업 5047192(영업팀장) · 박영업 2674805(영업부장) · 박디자이너 7130526 ·
- * 권전산 4482971(전산팀) · 정예산 1857403·송예린 9381624(예산팀). 조직 켜짐은 L01(하법원 9164830 = 기관사업부 영업팀).
+ * 시드(009, 가상): 1대리 3918264·윤서준 3361829(영업팀) · 2과장 5047192(영업팀장) · 3부장 2674805(영업부장) · 4사원 7130526 ·
+ * 5대리 4482971(전산팀) · 7대리 1857403·송예린 9381624(예산팀). 조직 켜짐은 L01(15대리 9164830 = 기관사업부 영업팀).
  * ⚠️ X-Emp-No 는 자기신고다 — 여기서 고정하는 것은 업무 규칙이지 사칭 방지가 아니다.
  */
 @RunWith(SpringRunner.class)
@@ -67,7 +67,7 @@ public class TeamTaskWriteGuardApiTest {
         it = "task-tw-i-" + k;
         bud = "task-tw-b-" + k;
         task(sales, "영업", "대기", null);
-        task(it, "전산", "작성중", "권전산");
+        task(it, "전산", "작성중", "5대리");
         task(bud, "예산", "작성중", BUD);
     }
 
@@ -106,7 +106,7 @@ public class TeamTaskWriteGuardApiTest {
 
     private int upload(String taskId, String emp) throws Exception {
         MockMultipartFile f = new MockMultipartFile("file", "a.pptx", MediaType.APPLICATION_OCTET_STREAM_VALUE, new byte[]{1});
-        return send(as(MockMvcRequestBuilders.multipart("/tasks/" + taskId + "/files").file(f).param("by", "김영업"), emp));
+        return send(as(MockMvcRequestBuilders.multipart("/tasks/" + taskId + "/files").file(f).param("by", "1대리"), emp));
     }
 
     private int remove(String taskId, String emp) throws Exception {
@@ -138,7 +138,7 @@ public class TeamTaskWriteGuardApiTest {
 
     @Test
     public void 사번이_없으면_쓰기_네_가지가_401이고_담당_상태가_그대로다() throws Exception {
-        assertEquals(401, draft(sales, null, "김영업"));
+        assertEquals(401, draft(sales, null, "1대리"));
         assertEquals(401, upload(sales, null));
         assertEquals(401, remove(sales, null));
         assertEquals(401, submit(bud, null, BUD));
@@ -148,18 +148,18 @@ public class TeamTaskWriteGuardApiTest {
 
     @Test
     public void 미등록_사번은_403이고_DENIED로_남는다() throws Exception {
-        assertEquals(403, draft(sales, UNKNOWN, "김영업"));
+        assertEquals(403, draft(sales, UNKNOWN, "1대리"));
         assertNull(assignee(sales));
         assertTrue(denied(UNKNOWN, "/tasks/" + sales + "/draft") >= 1);
     }
 
     @Test
     public void 다른_팀_디자이너_영업부장은_미배정_작업도_선점하지_못한다() throws Exception {
-        assertEquals(403, draft(sales, IT, "김영업"));
+        assertEquals(403, draft(sales, IT, "1대리"));
         assertEquals(403, upload(sales, BUD));
-        assertEquals(403, draft(sales, DESIGNER, "김영업"));
-        assertEquals("영업부장은 팀 작업 작성자가 아니다", 403, draft(sales, SALES_HEAD, "박영업"));
-        assertEquals(403, draft(it, SALES, "권전산"));
+        assertEquals(403, draft(sales, DESIGNER, "1대리"));
+        assertEquals("영업부장은 팀 작업 작성자가 아니다", 403, draft(sales, SALES_HEAD, "3부장"));
+        assertEquals(403, draft(it, SALES, "5대리"));
         assertNull(assignee(sales));
         assertTrue(denied(IT, "/tasks/" + sales + "/draft") >= 1);
     }
@@ -169,29 +169,29 @@ public class TeamTaskWriteGuardApiTest {
     @Test
     public void 미배정은_같은_팀_누구나_선점하고_값은_by가_아니라_서버가_정한_이름이다_이후_타_담당은_403() throws Exception {
         assertEquals(200, draft(sales, SALES, "아무개"));
-        assertEquals("김영업", assignee(sales));
+        assertEquals("1대리", assignee(sales));
         assertEquals("작성중", status(sales));
-        assertEquals("by 를 담당 이름으로 꾸며도 다른 팀원은 403", 403, draft(sales, SALES2, "김영업"));
-        assertEquals("팀장도 팀원 담당 작업은 대신 쓰지 못한다", 403, submit(sales, SALES_LEAD, "김영업"));
+        assertEquals("by 를 담당 이름으로 꾸며도 다른 팀원은 403", 403, draft(sales, SALES2, "1대리"));
+        assertEquals("팀장도 팀원 담당 작업은 대신 쓰지 못한다", 403, submit(sales, SALES_LEAD, "1대리"));
         assertEquals(403, remove(sales, SALES2));
         assertEquals("작성중", status(sales));
     }
 
     @Test
     public void 동명이인이_있으면_선점_값은_사번이다() throws Exception {
-        user("9999983", "김영업", "영업팀");
+        user("9999983", "1대리", "영업팀");
         assertEquals(200, draft(sales, SALES, ""));
         assertEquals(SALES, assignee(sales));
     }
 
     @Test
     public void 다른_팀에_동명이인이_있으면_선점_값은_사번이고_본인은_계속_쓸_수_있다() throws Exception {
-        user("9999984", "김영업", "전산팀");
+        user("9999984", "1대리", "전산팀");
         assertEquals(200, draft(sales, SALES, ""));
         assertEquals(SALES, assignee(sales));
         assertEquals(200, draft(sales, SALES, ""));
         assertEquals(404, remove(sales, SALES));   // 신원 통과 뒤 '파일 없음'
-        assertEquals(403, draft(sales, "9999984", "김영업"));
+        assertEquals(403, draft(sales, "9999984", "1대리"));
         assertEquals(200, submit(sales, SALES, ""));
         assertEquals("1차완료", status(sales));
     }
@@ -212,22 +212,22 @@ public class TeamTaskWriteGuardApiTest {
 
     @Test
     public void 이름_담당은_같은_팀에_동명이인이_있으면_누구도_본인이_아니다() throws Exception {
-        user("9999982", "권전산", "전산팀");
-        assertEquals(403, draft(it, IT, "권전산"));
-        assertEquals(403, draft(it, "9999982", "권전산"));
+        user("9999982", "5대리", "전산팀");
+        assertEquals(403, draft(it, IT, "5대리"));
+        assertEquals(403, draft(it, "9999982", "5대리"));
     }
 
     @Test
     public void 이름_담당은_다른_팀에_동명이인이_있어도_본인이_아니다() throws Exception {
-        user("9999985", "권전산", "예산팀");
-        assertEquals(403, draft(it, IT, "권전산"));
+        user("9999985", "5대리", "예산팀");
+        assertEquals(403, draft(it, IT, "5대리"));
     }
 
     // ── 정상 흐름 ───────────────────────────────────────────────────
 
     @Test
     public void 팀장이_담당인_건은_팀장이_쓰고_제출하면_영업부장에게_결재요청이_간다() throws Exception {
-        jdbc.update("UPDATE TASKS SET ASSIGNEE='이영업', STATUS='작성중' WHERE TASK_ID=?", sales);
+        jdbc.update("UPDATE TASKS SET ASSIGNEE='2과장', STATUS='작성중' WHERE TASK_ID=?", sales);
         int before = count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE TASK_ID=? AND RECIPIENT=?", sales, "영업부장");
         assertEquals(200, draft(sales, SALES_LEAD, ""));
         assertEquals(200, submit(sales, SALES_LEAD, ""));
@@ -237,7 +237,7 @@ public class TeamTaskWriteGuardApiTest {
 
     @Test
     public void 반려_뒤_담당이_다시_고쳐_재제출한다() throws Exception {
-        jdbc.update("UPDATE TASKS SET ASSIGNEE='김영업', STATUS='작성중' WHERE TASK_ID=?", sales);
+        jdbc.update("UPDATE TASKS SET ASSIGNEE='1대리', STATUS='작성중' WHERE TASK_ID=?", sales);
         assertEquals(200, submit(sales, SALES, ""));
         assertEquals(200, approve(sales, SALES_LEAD, false));
         assertEquals("작성중", status(sales));
@@ -248,7 +248,7 @@ public class TeamTaskWriteGuardApiTest {
 
     @Test
     public void 제출한_영업_전산_작업은_임시저장_업로드_삭제가_409이고_반려되면_다시_열린다() throws Exception {
-        jdbc.update("UPDATE TASKS SET ASSIGNEE='김영업', STATUS='작성중' WHERE TASK_ID=?", sales);
+        jdbc.update("UPDATE TASKS SET ASSIGNEE='1대리', STATUS='작성중' WHERE TASK_ID=?", sales);
         assertEquals(200, submit(sales, SALES, ""));
         assertEquals(409, draft(sales, SALES, ""));
         assertEquals(409, upload(sales, SALES));
@@ -277,7 +277,7 @@ public class TeamTaskWriteGuardApiTest {
         assertEquals("다른 부서 영업팀원은 403", 403, draft(sales, SALES, ""));
         assertNull(assignee(sales));
         assertEquals(200, draft(sales, BIZ_MEMBER, ""));
-        assertEquals("하법원", assignee(sales));
+        assertEquals("15대리", assignee(sales));
         assertEquals(200, draft(it, IT, ""));
     }
 }

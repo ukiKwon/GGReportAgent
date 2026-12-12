@@ -234,9 +234,9 @@ test('eventText: 새 이력 코드 문구, 모르는 코드는 코드명을 내�
 });
 
 test('candLabel·scopeCands·scopeNote: 후보 줄 글자, 서버 상한, 잘림', function () {
-  assert.strictEqual(mn.candLabel({ name: '김영업', position_title: '부장', granted: false }), '김영업 부장');
-  assert.strictEqual(mn.candLabel({ name: '김영업', position_title: '부장', granted: true, grant_until: '2026-12-31', expired: false }), '김영업 부장 — 공개 중, 2026-12-31까지');
-  assert.strictEqual(mn.candLabel({ name: '김영업', position_title: '부장', granted: true, grant_until: '2026-01-01', expired: true }), '김영업 부장 — 기한 지남, 2026-01-01');
+  assert.strictEqual(mn.candLabel({ name: '1대리', position_title: '부장', granted: false }), '1대리 부장');
+  assert.strictEqual(mn.candLabel({ name: '1대리', position_title: '부장', granted: true, grant_until: '2026-12-31', expired: false }), '1대리 부장 — 공개 중, 2026-12-31까지');
+  assert.strictEqual(mn.candLabel({ name: '1대리', position_title: '부장', granted: true, grant_until: '2026-01-01', expired: true }), '1대리 부장 — 기한 지남, 2026-01-01');
   assert.strictEqual(mn.scopeCands(null), null);
   assert.strictEqual(mn.scopeCands({ items: 'x' }), null);
   const a = mn.scopeCands({ items: [{ emp_no: '1' }, 5], truncated: true, scope_max: 50 });
@@ -597,7 +597,7 @@ test('loadScope: 후보는 /board-minutes/{id}/scope/candidates 로 받고 화�
   const seen = [];
   const o = await openScope(function (url, init) {
     seen.push({ url: url, init: init });
-    if (/\/scope\/candidates$/.test(url)) return resp(200, { items: [{ emp_no: '7', name: '김영업', position_title: '부장', granted: false }], truncated: true, scope_max: 40 });
+    if (/\/scope\/candidates$/.test(url)) return resp(200, { items: [{ emp_no: '7', name: '1대리', position_title: '부장', granted: false }], truncated: true, scope_max: 40 });
     if (/\/scope$/.test(url)) return resp(200, []);
     return resp(200, { items: [{ minutes_id: 5 }], can_upload: false });
   }, { can_scope: true, can_scope_edit: true });
@@ -619,7 +619,7 @@ test('loadScope: 수정 권한이 없으면 후보를 부르지 않고, 후보 �
   const route = function (url, init) {
     seen.push(url);
     if (/\/scope\/candidates$/.test(url)) return resp(403, { detail: { code: 'FORBIDDEN' } });
-    if (/\/scope$/.test(url)) return resp(200, [{ emp_no: '7', name: '김영업', grant_until: '2026-12-31' }]);
+    if (/\/scope$/.test(url)) return resp(200, [{ emp_no: '7', name: '1대리', grant_until: '2026-12-31' }]);
     return resp(200, { items: [{ minutes_id: 5 }], can_upload: false });
   };
   const ro = await openScope(route, { can_scope: true, can_scope_edit: false });

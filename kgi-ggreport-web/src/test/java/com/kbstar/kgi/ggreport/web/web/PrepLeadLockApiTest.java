@@ -35,7 +35,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * 12-11 ⑬ⓑ [제안 준비완료] 구간 잠금(PrepLeadLock). 준비는 PrepProposalReopenApiTest 와 같다(복사).
- * 등장인물(가상): 김영업 3918264(담당 영업)·영업팀장 5047192·권전산 4482971(IT)·전산팀장 6295038.
+ * 등장인물(가상): 1대리 3918264(담당 영업)·영업팀장 5047192·5대리 4482971(IT)·전산팀장 6295038.
  * 이 클래스는 @Transactional 한 트랜잭션이라 실패 뒤 앞서 쓴 행이 남을 수 있다 — 필요하면 되돌려 놓고 본다.
  */
 @RunWith(SpringRunner.class)
@@ -168,10 +168,10 @@ public class PrepLeadLockApiTest {
                 bid, IT, "IT", 1, SALES, "2026-12-05T00:00:00+09:00");
         jdbc.update("INSERT INTO BID_PREP_PLAN (BID_CASE_ID, STEP_CD, REV_NO, KIND_CD, PLAN_DATE, PREV_PLAN_DATE, ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED,"
                         + " SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT, DATE_TBD_YN) VALUES (?,?,?,?,?,NULL,?,?,0,?,?,0,?,0)",
-                bid, "PROPOSAL", 1, "TARGET", DUE, SALES, "김영업", "prep_detail", "plan_set", "2026-12-05T00:00:00+09:00");
+                bid, "PROPOSAL", 1, "TARGET", DUE, SALES, "1대리", "prep_detail", "plan_set", "2026-12-05T00:00:00+09:00");
         jdbc.update("INSERT INTO TASKS (TASK_ID, BID_CASE_ID, TEAM, STATUS, ASSIGNEE, FINAL_APPROVER) VALUES (?,?,?,?,?,?)",
-                TID, bid, "디자이너", "최종완료", "박디자이너", "표부장");
-        jdbc.update("INSERT INTO TASKS (TASK_ID, BID_CASE_ID, TEAM, STATUS, ASSIGNEE) VALUES (?,?,?,?,?)", IT_TID, bid, "전산", "2차완료", "권전산");
+                TID, bid, "디자이너", "최종완료", "4사원", "표부장");
+        jdbc.update("INSERT INTO TASKS (TASK_ID, BID_CASE_ID, TEAM, STATUS, ASSIGNEE) VALUES (?,?,?,?,?)", IT_TID, bid, "전산", "2차완료", "5대리");
         for (int sort = 1; sort <= 2; sort++) {
             jdbc.update("INSERT INTO BID_PREP_DOC_ITEM (BID_CASE_ID, SORT_NO, DOC_NAME, KIND_CD, CREATED_BY, CREATED_AT, CHECKED_YN) VALUES (?,?,?,?,?,?,?)",
                     bid, sort, "가상 서류 " + sort, "REQ", SALES, "2026-12-05T00:00:00+09:00", 1);

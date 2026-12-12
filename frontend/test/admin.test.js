@@ -251,9 +251,9 @@ function au(emp, extra) {
 }
 
 test('chainText: 체인을 이름(직위) → … 로, 최상위·지정 필요·잠긴 결재자 표시', function () {
-  const u = au('1', { chain: [{ emp_no: '2', name: '이영업', position_title: '과장', status: 'ACTIVE' },
-    { emp_no: '3', name: '박영업', position_title: '부장', status: 'LOCKED' }] });
-  assert.strictEqual(admin.chainText(u), '이영업(과장) → 박영업(부장) [잠김]');
+  const u = au('1', { chain: [{ emp_no: '2', name: '2과장', position_title: '과장', status: 'ACTIVE' },
+    { emp_no: '3', name: '3부장', position_title: '부장', status: 'LOCKED' }] });
+  assert.strictEqual(admin.chainText(u), '2과장(과장) → 3부장(부장) [잠김]');
   assert.ok(admin.chainText(au('9', { approver_state: 'TOP' })).indexOf('최상위') === 0);
   assert.strictEqual(admin.chainText(au('8', { approver_state: 'NEEDS', approver_note: '후보가 2명' })), '후보가 2명');
 });

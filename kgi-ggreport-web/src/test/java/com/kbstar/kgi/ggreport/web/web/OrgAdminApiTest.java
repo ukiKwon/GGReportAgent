@@ -260,7 +260,7 @@ public class OrgAdminApiTest {
         assertEquals(CEO, ceo.path("emp_no").asText());
         assertEquals("GRP_INST", ceo.path("org_unit_cd").asText());
         assertEquals("기관영업그룹", ceo.path("org_label").asText());
-        assertEquals("기관영업그룹 김대표", ceo.path("display_name").asText());
+        assertEquals("기관영업그룹 9대표", ceo.path("display_name").asText());
         JsonNode m = json(mockMvc.perform(get("/me/org").header("X-Emp-No", MEMBER_A)).andReturn());
         assertEquals("기관영업부 지자체팀", m.path("org_label").asText());
         assertEquals(401, mockMvc.perform(get("/me/org")).andReturn().getResponse().getStatus());

@@ -37,7 +37,7 @@ test('authenticate: 비밀번호는 보지 않는다(프로토타입)', function
 
 test('디자이너는 영업팀 소속의 디자이너 역할', function () {
   assert.strictEqual(login.byId('designer').role, '디자이너');
-  assert.strictEqual(login.byId('designer').name, '박디자이너');   // 11-19 저녁 P2
+  assert.strictEqual(login.byId('designer').name, '4사원');   // 11-19 저녁 P2
   assert.ok(!/최디자이너/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'login.js'), 'utf8')));
 });
 
@@ -50,15 +50,15 @@ test('groups: 소속 순서대로 묶고 마스터는 마지막 "관리자" 묶�
 });
 
 test('chipText: 세션이 없거나 둘러보기면 "로그인"', function () {
-  assert.strictEqual(login.chipText(null, { name: '김영업', team: '영업팀' }), '로그인');
+  assert.strictEqual(login.chipText(null, { name: '1대리', team: '영업팀' }), '로그인');
   assert.strictEqual(login.chipText({ mode: 'guest' }, {}), '로그인');
-  assert.strictEqual(login.chipText({ mode: 'account' }, { name: '이영업', team: '영업팀장' }), '이영업 · 영업팀장');
+  assert.strictEqual(login.chipText({ mode: 'account' }, { name: '2과장', team: '영업팀장' }), '2과장 · 영업팀장');
 });
 
 test('userLabel: 헤더 우측은 "{소속} {이름}" 순서, 빈 값은 건너뛴다', function () {
-  assert.strictEqual(login.userLabel({ name: '김영업', team: '영업팀' }), '영업팀 김영업');
-  assert.strictEqual(login.userLabel({ name: ' 이영업 ', team: '영업팀장' }), '영업팀장 이영업');
-  assert.strictEqual(login.userLabel({ name: '김영업', team: '' }), '김영업');
+  assert.strictEqual(login.userLabel({ name: '1대리', team: '영업팀' }), '영업팀 1대리');
+  assert.strictEqual(login.userLabel({ name: ' 2과장 ', team: '영업팀장' }), '영업팀장 2과장');
+  assert.strictEqual(login.userLabel({ name: '1대리', team: '' }), '1대리');
   assert.strictEqual(login.userLabel({}), '');
   assert.strictEqual(login.userLabel(null), '');
 });
@@ -123,15 +123,15 @@ test('withIdentity: 사번이 있으면 X-Emp-No를 붙이고 입력은 바꾸�
 });
 
 test('L01 가상 계정: 사번·이름·역할·소속 글자가 시드와 같다', function () {
-  [['1290574','김대표','임원','기관영업그룹'], ['1473958','조본부장','임원','기관영업그룹'],
-   ['3806152','정사업','영업부장','기관사업부'], ['6731049','남전산','전산팀장','기관IT개발부'],
-   ['4159283','강법원','영업팀장','기관사업부 법원팀'], ['5823617','유병원','영업팀장','기관사업부 대학병원팀'],
-   ['9164830','하법원','영업팀','기관사업부 법원팀'], ['2537194','구병원','영업팀','기관사업부 대학병원팀'],
-   ['6942815','탁병원','영업팀','기관사업부 대학병원팀'], ['8892046','조은우','전산팀장','기관IT개발부 법원팀'],
-   ['5047192','이영업','영업팀장','기관영업부 지자체팀'], ['3918264','김영업','영업팀','기관영업부 지자체팀'],
-   ['5640327','안재원','영업팀장','기관영업부 공공기관팀'], ['2674805','박영업','영업부장','기관영업부'],
-   ['7130526','박디자이너','디자이너','기관영업부'], ['4482971','권전산','전산팀','기관IT개발부 지자체팀'],
-   ['6295038','오전산','전산팀장','기관IT개발부 지자체팀']].forEach(function (r) {
+  [['1290574','9대표','임원','기관영업그룹'], ['1473958','10본부장','임원','기관영업그룹'],
+   ['3806152','12부장','영업부장','기관사업부'], ['6731049','18부장','전산팀장','기관IT개발부'],
+   ['4159283','13팀장','영업팀장','기관사업부 법원팀'], ['5823617','14팀장','영업팀장','기관사업부 대학병원팀'],
+   ['9164830','15대리','영업팀','기관사업부 법원팀'], ['2537194','16대리','영업팀','기관사업부 대학병원팀'],
+   ['6942815','17계장','영업팀','기관사업부 대학병원팀'], ['8892046','19부부장','전산팀장','기관IT개발부 법원팀'],
+   ['5047192','2과장','영업팀장','기관영업부 지자체팀'], ['3918264','1대리','영업팀','기관영업부 지자체팀'],
+   ['5640327','11부부장','영업팀장','기관영업부 공공기관팀'], ['2674805','3부장','영업부장','기관영업부'],
+   ['7130526','4사원','디자이너','기관영업부'], ['4482971','5대리','전산팀','기관IT개발부 지자체팀'],
+   ['6295038','6과장','전산팀장','기관IT개발부 지자체팀']].forEach(function (r) {
     const a = login.byId(r[0]);
     assert.ok(a, r[0]);
     assert.strictEqual(a.name, r[1]); assert.strictEqual(a.role, r[2]);
@@ -141,17 +141,17 @@ test('L01 가상 계정: 사번·이름·역할·소속 글자가 시드와 같�
 });
 
 test('label: 소속 글자가 앞에 붙고 부장 직위 표시 덮어쓰기·마스터 예외', function () {
-  assert.strictEqual(login.label(login.byId('1290574')), '기관영업그룹 · 대표 (김대표)');
-  assert.strictEqual(login.label(login.byId('6731049')), '기관IT개발부 · 부장 (남전산)');
-  assert.strictEqual(login.label(login.byId('9026715')), '재무팀 · 팀장 (한예산)');
+  assert.strictEqual(login.label(login.byId('1290574')), '기관영업그룹 · 대표 (9대표)');
+  assert.strictEqual(login.label(login.byId('6731049')), '기관IT개발부 · 부장 (18부장)');
+  assert.strictEqual(login.label(login.byId('9026715')), '재무팀 · 팀장 (8과장)');
   assert.strictEqual(login.label(login.byId('master')), '관리자 · 마스터');
 });
 
 test('userLabel: 서버 글자 > 사번 지도 > 옛 역할, 임원은 그룹', function () {
-  assert.strictEqual(login.userLabel({ name: '김대표', team: '임원' }, { emp: '1290574' }), '기관영업그룹 김대표');
-  assert.strictEqual(login.userLabel({ name: '권전산', team: '전산팀' }, { emp: '4482971' }), '기관IT개발부 지자체팀 권전산');
+  assert.strictEqual(login.userLabel({ name: '9대표', team: '임원' }, { emp: '1290574' }), '기관영업그룹 9대표');
+  assert.strictEqual(login.userLabel({ name: '5대리', team: '전산팀' }, { emp: '4482971' }), '기관IT개발부 지자체팀 5대리');
   assert.strictEqual(login.userLabel({ name: 'X', team: '영업팀' }, { emp: '1290574' }, '기관영업부 공공기관팀'), '기관영업부 공공기관팀 X');
-  assert.strictEqual(login.userLabel({ name: '정예산', team: '예산팀' }, { emp: '1857403' }), '재무팀 정예산');
+  assert.strictEqual(login.userLabel({ name: '7대리', team: '예산팀' }, { emp: '1857403' }), '재무팀 7대리');
   assert.strictEqual(login.userLabel({ name: '', team: '' }, { mode: 'guest', emp: '' }), '');
 });
 

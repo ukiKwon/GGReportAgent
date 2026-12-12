@@ -8,7 +8,7 @@ const X = '<img src=x onerror=alert(1)>';
 function item(o) {
   return Object.assign({ material_id: 7, bid_case_id: 'BC1', institution_name: '노원구', year: 2026, status_cd: 'PREP', status_name: '준비 중',
     current_snap: 0, last_saved_by: null, last_saved_at: null, created_at: '2026-11-10T08:24:29.342000+00:00',
-    assignees: [{ emp_no: '2674805', name: '박영업' }, { emp_no: '3918264', name: '김영업' }] }, o || {});
+    assignees: [{ emp_no: '2674805', name: '3부장' }, { emp_no: '3918264', name: '1대리' }] }, o || {});
 }
 function fake(status, body, seen) {
   return function (url, init) {
@@ -54,7 +54,7 @@ test('listTableHtml: 기관명·담당자·값은 esc, 행 버튼 aria-label, �
   assert.ok(/aria-label="[^"]*&lt;img[^"]*2026년 이사회 자료 열기, 준비 중"/.test(h));
   assert.ok(h.includes('<caption class="bd-sr">이사회 자료 2건</caption>') && h.includes('scope="col"'));
   assert.ok(h.includes('<span class="dg-hint">저장 전</span>') && h.includes('<td class="mono">—</td>'));
-  assert.ok(h.includes('<span class="mono">2026-11-07 10:12</span>') && !h.includes('김영업 <span') && h.includes('<td class="mono">v3</td>'));
+  assert.ok(h.includes('<span class="mono">2026-11-07 10:12</span>') && !h.includes('1대리 <span') && h.includes('<td class="mono">v3</td>'));
   // 열 순서(사용자 11-20): 기관명 | 연도 | 상태 | 버전 | 이사회 개최일 | 담당자 | 최근 수정일
   const heads = (h.match(/<th scope="col"[^>]*>[^<]+<\/th>/g) || []).map(function (s) { return s.replace(/<[^>]+>/g, ''); });
   assert.deepStrictEqual(heads, ['기관명', '연도', '상태', '버전', '이사회 개최일', '담당자', '최근 수정일']);
@@ -226,12 +226,12 @@ test('createMaterial·loadList: 넘긴 화면·버튼(사전준비 자동 초안
 
 test('headHtml·tabsHtml·tabKey: 머리 문구, 값 esc, 020b 버튼 없음, roving tabindex', function () {
   const d = { material_id: 7, institution_name: X, year: 2026, status_cd: 'DRAFT', status_name: '작성 중', current_snap: 3,
-    snapshot: { snap_no: 3, saved_by_name: '김영업', saved_at: '2026-11-07T01:12:00+00:00' },
+    snapshot: { snap_no: 3, saved_by_name: '1대리', saved_at: '2026-11-07T01:12:00+00:00' },
     assignees: [{ emp_no: '1', name: X }], form: { name: '기본 양식' },
     viewer: { can_write: true, can_submit: true, can_withdraw: true, can_rework: true, can_set_result: true } };
   const h = mat.headHtml(d);
   assert.ok(h.includes('← 이사회 자료 목록') && h.includes('data-act="back"'));
-  assert.ok(h.includes('버전 3 · 김영업 <span class="mono">11-07 10:12</span> 저장') && h.includes('양식 기본 양식'));
+  assert.ok(h.includes('버전 3 · 1대리 <span class="mono">11-07 10:12</span> 저장') && h.includes('양식 기본 양식'));
   assert.ok(!h.includes('<img') && h.includes('&lt;img') && h.includes('2026년 이사회 자료'));
   assert.ok(h.includes('data-act="submit-open"') && h.includes('>안건 제출</button>') && !/제출 회수|재작성 요구|의결 결과/.test(h), 'DRAFT 에서는 can_submit 버튼만(다른 can_* 는 상태가 안 맞아 그리지 않는다)');
   const none = mat.headHtml({ institution_name: '노원구', year: 2026, current_snap: 0 });
@@ -249,12 +249,12 @@ test('headHtml·tabsHtml·tabKey: 머리 문구, 값 esc, 020b 버튼 없음, ro
   assert.strictEqual(mat.tabKey('ver', 'Home'), 'write');
   assert.strictEqual(mat.tabKey('ver', 'End'), 'hist');
   assert.strictEqual(mat.tabKey('ver', 'a'), null);
-  assert.strictEqual(mat.savedLabel(d), '김영업 · 11-07 10:12');
+  assert.strictEqual(mat.savedLabel(d), '1대리 · 11-07 10:12');
   assert.strictEqual(mat.savedLabel({ snapshot: null }), '');
 });
 
 test('snapsHtml·snapViewHtml: 최신이 위, 현재 배지, aria-label, 메모·이름 esc', function () {
-  const items = [{ snap_no: 1, note: X, saved_by_name: X, saved_at: '2026-11-06T07:40:00+00:00' }, { snap_no: 3, note: '', saved_by_name: '김영업', saved_at: '2026-11-07T01:12:00+00:00' }];
+  const items = [{ snap_no: 1, note: X, saved_by_name: X, saved_at: '2026-11-06T07:40:00+00:00' }, { snap_no: 3, note: '', saved_by_name: '1대리', saved_at: '2026-11-07T01:12:00+00:00' }];
   const h = mat.snapsHtml(items, 3);
   assert.ok(h.indexOf('v3') < h.indexOf('v1'));
   assert.ok(h.includes('bd-badge is-ink bd-m-cur">현재') && h.includes('aria-label="버전 3 보기"'));
@@ -365,8 +365,8 @@ test('returnHtml·lockHtml·submitRowHtml: 반환 배너(사유 null 문구, esc
   const rc = mat.returnHtml({ status_cd: 'DRAFT', viewer: {}, last_return: { event_cd: 'REWORK', reason: '재확인', from_status: 'CONFIRMED', from_result_name: X } });
   assert.ok(rc.includes('확정이 풀렸습니다.') && rc.includes("(지워진 의결 결과 '&lt;img") && !rc.includes('<img'));
   assert.ok(!mat.returnHtml({ status_cd: 'DRAFT', viewer: {}, last_return: { event_cd: 'REWORK', reason: '재확인', from_status: 'SUBMITTED' } }).includes('확정이 풀렸습니다'));
-  const lk = mat.lockHtml({ status_cd: 'SUBMITTED', current_snap: 7, submit_snap: 6, submitted_by_name: '김담당', approver_name: '이영업', viewer: { is_assignee: false, can_write: false } });
-  assert.ok(lk.includes('버전 6을 김담당이(가) 제출해 이영업이(가) 결재 중입니다.') && !lk.includes('버전 7'));
+  const lk = mat.lockHtml({ status_cd: 'SUBMITTED', current_snap: 7, submit_snap: 6, submitted_by_name: '김담당', approver_name: '2과장', viewer: { is_assignee: false, can_write: false } });
+  assert.ok(lk.includes('버전 6을 김담당이(가) 제출해 2과장이(가) 결재 중입니다.') && !lk.includes('버전 7'));
   const hd = mat.headHtml({ status_cd: 'SUBMITTED', submit_snap: 6, submitted_by_name: X, submitted_at: '2026-11-11T00:58:00+00:00', approver_name: null });
   assert.ok(hd.includes('제출 버전 6') && hd.includes('&lt;img') && !hd.includes('<img') && !hd.includes('<span>결재 '));
   assert.ok(mat.headHtml({ status_cd: 'CONFIRMED', approver_name: '박', confirmed_by_name: '최' }).includes('최 확정'));
@@ -395,8 +395,8 @@ test('actError·okText: 코드별 문구와 오류 위치(칸/상자)', function
   assert.strictEqual(mat.actError('decide', e(409, 'APPROVER_ROLE_MISMATCH')).title, '영업팀장이 관련된 제출이라 영업부장만 승인할 수 있습니다.');
   assert.strictEqual(mat.actError('decide', e(422)).field, 'comment');
   assert.strictEqual(mat.actError('decide', e(404)).btns[0][0], 'inbox');
-  assert.strictEqual(mat.okText('submit', { payload: { snap_no: 7 }, steps: [{ approver_name: '이영업' }] }, { seen: 6 }),
-    '버전 7을 제출했습니다. 이영업이(가) 결재합니다. 화면에서 본 버전 6 뒤에 저장된 버전입니다. [버전 이력]에서 확인해 주세요.');
+  assert.strictEqual(mat.okText('submit', { payload: { snap_no: 7 }, steps: [{ approver_name: '2과장' }] }, { seen: 6 }),
+    '버전 7을 제출했습니다. 2과장이(가) 결재합니다. 화면에서 본 버전 6 뒤에 저장된 버전입니다. [버전 이력]에서 확인해 주세요.');
   assert.ok(!mat.okText('submit', { payload: { snap_no: 6 }, steps: [] }, { seen: 6 }).includes('뒤에 저장된'));
   assert.strictEqual(mat.okText('result', { result_cd: 'PASSED' }), "의결 결과를 '가결'(으)로 저장했습니다.");
 });

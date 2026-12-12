@@ -125,7 +125,7 @@ test('nobidOf: 허가 열람(view_basis)이면 알림이 있어도 null, 서버�
 test('사번 null·open_request null·nobid_notice null 상세도 caseHtml이 깨지지 않는다', function () {
   const v = { bid_case_id: 'B1', institution_id: 'I1', institution_name: '가람시', state_cd: 'IN_PROGRESS', progress: { done: 1, total: 3 },
     view_basis: 'PROPOSAL_GRANT_PREP', open_request: null, nobid_notice: null, confirmed_by: { emp_no: null, name: '한확정' }, confirmed_at: '2026-12-07T10:00:00',
-    assignees: [{ emp_no: null, name: '김영업' }],
+    assignees: [{ emp_no: null, name: '1대리' }],
     tasks: [{ task_cd: 'T3', name: '수익성', kind_cd: 'REQUIRED', judge_cd: 'FACT', state: 'DONE', done_by: { emp_no: null, name: '이완료' }, done_at: '2026-12-07T09:00:00', can_check: false }],
     viewer: { is_assignee: false, is_head: false, can_upload: false } };
   const idx = pt.STEPS.map(function (s) { return s.id; }).indexOf('START');   // 1구간(열람 허가가 연 구간) 단계 — 2구간은 아래 시험에서 가려진다(qa P2-5)
@@ -141,7 +141,7 @@ test('grantVeil·caseHtml(qa P2-5): 1구간 열람 허가 + access null 이면 2
   assert.strictEqual(pa.grantVeil({}, 'prep'), false);
   assert.strictEqual(pa.grantVeil(null, 'prep'), false);
   const v = { bid_case_id: 'B1', institution_id: 'I1', institution_name: '가람시', state_cd: 'IN_PROGRESS', progress: { done: 1, total: 3 }, view_basis: 'PROPOSAL_GRANT_PREP',
-    open_request: null, assignees: [{ emp_no: '1', name: '김영업' }], tasks: [], viewer: { is_assignee: false, is_head: false, can_upload: false } };
+    open_request: null, assignees: [{ emp_no: '1', name: '1대리' }], tasks: [], viewer: { is_assignee: false, is_head: false, can_upload: false } };
   ['PREP_PLAN', 'PREP_WRITE', 'PREP_APPR', 'PT'].forEach(function (id) {
     const idx = pt.STEPS.map(function (s) { return s.id; }).indexOf(id);
     const h = pt.caseHtml({ view: v, history: [], attach: null, role: '전산팀', meEmp: '9', row: null, marks: [], rowState: 'none', idx: idx, markBusy: {}, access: null, pd: { state: 'ok', d: { can_edit: true, steps: [] } } });

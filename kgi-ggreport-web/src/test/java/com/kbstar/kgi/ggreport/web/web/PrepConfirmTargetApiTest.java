@@ -34,7 +34,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /**
  * NEXT 125 S3b — 제안 확정에 목표 건 연결(target_no·bid_title), 확정 취소·중단의 연결 해제, 시작 판정(건 단위).
  * 설계 backend-dev a74f4551 시험 1~13·15 + security a935ab0e T17~T22·T24·T25(현황판 줄 14·16·T23 은 커밋 B, T26 은 closedCheck 몫).
- * 사람: 영업팀 김영업 3918264·윤서준 3361829, 영업팀장 이영업 5047192(같은 팀)·안재원 5640327(다른 팀). 기관 jongno(목표 줄이 비어 있다).
+ * 사람: 영업팀 1대리 3918264·윤서준 3361829, 영업팀장 2과장 5047192(같은 팀)·11부부장 5640327(다른 팀). 기관 jongno(목표 줄이 비어 있다).
  * 목표 건은 결재 스위치를 끈 채 API 로 넣는다(BidTargetCaseApiTest 와 같다) — 스위치는 시험 뒤 되돌린다.
  * 한 테스트 트랜잭션이라 서비스가 던진 오류 앞에서 쓴 행은 롤백되지 않는다 — 실패 케이스는 상태 코드·오류 코드와 '그 앞에서 쓰지 않은 것'만 단언한다.
  * ⚠️ X-Emp-No 는 자기신고다 — 여기서 고정하는 것은 업무 규칙이지 사칭 방지가 아니다.
@@ -176,7 +176,7 @@ public class PrepConfirmTargetApiTest {
         int rev = count("SELECT COALESCE(MAX(REV_NO), 0) + 1 FROM BID_PREP_CHECK WHERE BID_CASE_ID=? AND COL_CD=?", bid, col);
         jdbc.update("INSERT INTO BID_PREP_CHECK (BID_CASE_ID, COL_CD, REV_NO, MARK_CD, PREV_MARK_CD, MARK_DATE, ACTOR_EMP_NO, ACTOR_NAME,"
                 + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES (?,?,?,?,NULL,?,?,?,0,'prep_detail','check',1,?)",
-                bid, col, rev, mark, Times.todayKst(), MEMBER, "김영업", "2026-11-29T00:00:00+09:00");
+                bid, col, rev, mark, Times.todayKst(), MEMBER, "1대리", "2026-11-29T00:00:00+09:00");
     }
 
     private JsonNode prepRow(String bid) throws Exception {
@@ -445,7 +445,7 @@ public class PrepConfirmTargetApiTest {
                 + " VALUES ('TARGET_CHANGE', '3918264', 't', '{}', 'PENDING', 1, '2026-11-29T00:00:00+09:00')");
         Long reqId = jdbc.queryForObject("SELECT MAX(REQ_ID) FROM APPROVAL_REQUEST", Long.class);
         jdbc.update("INSERT INTO INST_BID_TARGET_REQ_ITEM (REQ_ID, INSTITUTION_ID, ITEM_NO, OP_CD, TARGET_NO, REQUESTER_EMP_NO, REQUESTER_NAME, CREATED_AT)"
-                + " VALUES (?, ?, 1, 'EDIT', ?, '3918264', '김영업', '2026-11-29T00:00:00+09:00')", reqId, INST, t1);
+                + " VALUES (?, ?, 1, 'EDIT', ?, '3918264', '1대리', '2026-11-29T00:00:00+09:00')", reqId, INST, t1);
         String y2 = confirmOk(MEMBER, t2);   // T2 는 결재 중이 아님
         MvcResult blocked = confirmTarget(MEMBER, t1);
         assertEquals(raw(blocked), 409, status(blocked));

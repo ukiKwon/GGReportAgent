@@ -28,7 +28,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * NEXT 125 S2 — 목표 = 입찰 건: 기타 금고 방식 이름·건 키(1금고+2금고 쌍·기타 혼자)·금고 밖 대상·펼침 줄 값·/link 입구.
- * 사람: 영업 3918264 김영업 · 디자이너 7130526. 기관 jongno. 결재 스위치는 끄고(바로 반영) multi-subject 스위치를 켠다(시험 뒤 되돌린다).
+ * 사람: 영업 3918264 1대리 · 디자이너 7130526. 기관 jongno. 결재 스위치는 끄고(바로 반영) multi-subject 스위치를 켠다(시험 뒤 되돌린다).
  * 결재 중 건 단위 잠금·SLOT_PENDING 은 TargetChangeApiTest 의 결재 흐름 도우미가 필요해 그쪽에서 이어서 본다(보고서 참조).
  */
 @RunWith(SpringRunner.class)
@@ -187,7 +187,7 @@ public class BidTargetCaseApiTest {
         assertEquals("2026-03-20", main.path("notice_deadline_at").asText());
         assertEquals("INST_NOTICE", main.path("notice_basis").asText());
         assertEquals("가상 금고 지정 공고", main.path("bid_title").asText());
-        assertEquals("김영업", main.path("owner_name").asText());
+        assertEquals("1대리", main.path("owner_name").asText());
         for (String k : new String[]{"notice_posted_at", "notice_deadline_at", "notice_basis", "bid_title", "bank", "next_term_to", "bid_closed", "term_start", "judge_from"}) {
             assertTrue(k, card.path(k).isNull());
         }

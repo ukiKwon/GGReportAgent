@@ -27,8 +27,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 결재 요청·대결. 시드: 김영업 {@code 3918264}(대리) → 이영업 {@code 5047192}(팀장) → 박영업 {@code 2674805}(부장)
- * → 백수아 {@code 1473958}(대표). 안재원 {@code 5640327}은 다른 팀장, 윤서준 {@code 3361829}는 계장, 마스터 {@code 8203417}이 관리자.
+ * 결재 요청·대결. 시드: 1대리 {@code 3918264}(대리) → 2과장 {@code 5047192}(팀장) → 3부장 {@code 2674805}(부장)
+ * → 10본부장 {@code 1473958}(대표). 11부부장 {@code 5640327}은 다른 팀장, 윤서준 {@code 3361829}는 계장, 마스터 {@code 8203417}이 관리자.
  */
 @RunWith(SpringRunner.class)
 @AppTest
@@ -261,23 +261,23 @@ public class ApprovalLineApiTest {
 
     @Test
     public void 같은_직급_대결자에게는_지정이_있을_때만_결재_알림이_간다() throws Exception {
-        submit(LEAD2, KNOWLEDGE_WRITE, 200);                   // 팀장 안재원 → 부장 박영업, 이영업은 대결 지정 없음
+        submit(LEAD2, KNOWLEDGE_WRITE, 200);                   // 팀장 11부부장 → 부장 3부장, 2과장은 대결 지정 없음
         assertEquals(0, notesTo(LEAD, "결재알림").size());
     }
 
     @Test
     public void 같은_직급_대결자가_지정돼_있으면_상신_때_결재_알림을_받는다() throws Exception {
-        deputy(HEAD, null, LEAD, 0, 2, 200);                   // 부장이 팀장 이영업을 대결자로
+        deputy(HEAD, null, LEAD, 0, 2, 200);                   // 부장이 팀장 2과장을 대결자로
         submit(LEAD2, KNOWLEDGE_WRITE, 200);
         assertEquals(1, notesTo(LEAD, "결재알림").size());
     }
 
     @Test
     public void 대결자는_상신자와_같은_직급이어도_대결할_수_있다() throws Exception {
-        long id = submit(LEAD2, KNOWLEDGE_WRITE, 200).get("req_id").asLong();   // 팀장 안재원 → 부장 박영업
+        long id = submit(LEAD2, KNOWLEDGE_WRITE, 200).get("req_id").asLong();   // 팀장 11부부장 → 부장 3부장
         assertFalse(inInbox(LEAD, id));
         decide(LEAD, id, "APPROVE", null, 403);                // 대결 지정 전: 같은 직급은 결재자가 못 된다
-        deputy(HEAD, null, LEAD, 0, 2, 200);                   // 부장이 팀장 이영업을 대결자로
+        deputy(HEAD, null, LEAD, 0, 2, 200);                   // 부장이 팀장 2과장을 대결자로
         assertTrue(inInbox(LEAD, id));
         JsonNode done = decide(LEAD, id, "APPROVE", "대결", 200);
         assertTrue(done.get("steps").get(0).get("acted_as_deputy").asBoolean());
@@ -348,7 +348,7 @@ public class ApprovalLineApiTest {
 
     @Test
     public void 직위는_회사_직급_중_하나여야_한다() throws Exception {
-        String base = "{\"name\":\"김영업\",\"role\":\"영업팀\",\"approval_grade\":\"NONE\",\"position_title\":\"";
+        String base = "{\"name\":\"1대리\",\"role\":\"영업팀\",\"approval_grade\":\"NONE\",\"position_title\":\"";
         call(ADMIN, put("/sysadmin/users/" + MEMBER), base + "사원\"}", 400);
         call(ADMIN, put("/sysadmin/users/" + MEMBER), base + "수석차장\"}", 200);
         call(ADMIN, put("/sysadmin/users/" + MEMBER), base + "\"}", 200);
@@ -373,11 +373,11 @@ public class ApprovalLineApiTest {
 
         JsonNode me = call(MEMBER, get("/approval-requests/my-perms"), null, 200);
         assertEquals(MEMBER, me.get("emp_no").asText());
-        assertEquals("김영업", me.get("name").asText());
+        assertEquals("1대리", me.get("name").asText());
         assertEquals("영업팀", me.get("role").asText());
         assertEquals("대리", me.get("position_title").asText());
         assertEquals(LEAD, me.get("approver_emp_no").asText());      // 상신하면 첫 번째로 받을 사람
-        assertEquals("이영업", me.get("approver_name").asText());
+        assertEquals("2과장", me.get("approver_name").asText());
         assertTrue(me.get("menus").size() > 0);
         assertTrue(flag(me, "knowledge", "view"));
         assertFalse(flag(me, "knowledge", "write"));
@@ -504,7 +504,7 @@ public class ApprovalLineApiTest {
         java.util.List<JsonNode> got = notesTo(LEAD, "결재알림");
         assertEquals(1, got.size());
         assertEquals("approvals:inbox", got.get(0).get("link").asText());
-        assertEquals("김영업", got.get(0).get("sender").asText());
+        assertEquals("1대리", got.get(0).get("sender").asText());
         assertTrue(got.get(0).get("content").asText().contains("권한 신청"));
         assertEquals(0, notesTo(HEAD, "결재알림").size());        // 결재선에 없는 사람에게는 가지 않는다
         assertEquals(0, notesTo(MEMBER, "결재알림").size());      // 본인에게도 가지 않는다
@@ -537,7 +537,7 @@ public class ApprovalLineApiTest {
         java.util.List<JsonNode> got = notesTo(MEMBER, "결재결과");
         assertEquals(1, got.size());
         assertEquals("approvals:mine", got.get(0).get("link").asText());
-        assertEquals("이영업", got.get(0).get("sender").asText());
+        assertEquals("2과장", got.get(0).get("sender").asText());
         assertTrue(got.get(0).get("content").asText().contains("승인"));
     }
 
@@ -575,8 +575,8 @@ public class ApprovalLineApiTest {
     }
 
     // ── 2026-11-16 사용자 결정: 전산팀원 권한 신청은 관리자인 전산팀장 결재로 끝(범위는 전산팀만 ⓑ) ──
-    private static final String IT_MEMBER = "4482971";   // 권전산(전산팀, 대리) → 상위 결재자 오전산
-    private static final String IT_LEAD = "6295038";     // 오전산(전산팀장)
+    private static final String IT_MEMBER = "4482971";   // 5대리(전산팀, 대리) → 상위 결재자 6과장
+    private static final String IT_LEAD = "6295038";     // 6과장(전산팀장)
     private static final String IT_SENIOR = "6513840";   // 양서현(전산팀, 과장) — 역할 기본값으로 관리자
 
     /** 033 과 같은 상태(전산팀장 × 권한관리)를 시험 트랜잭션 안에서만 켜고 끈다. */

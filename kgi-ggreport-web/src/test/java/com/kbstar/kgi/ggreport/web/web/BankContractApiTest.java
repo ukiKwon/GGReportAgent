@@ -27,7 +27,7 @@ import static org.junit.Assert.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-/** 금고 약정 기록(039) API. 사람: 영업팀 3918264 김영업 · 영업팀장 5047192 · 영업부장 2674805 · 전산팀 4482971(열람만) · 디자이너 7130526 · 미등록 9999999. 기관 jongno(TYPE=지자체로 맞춤). */
+/** 금고 약정 기록(039) API. 사람: 영업팀 3918264 1대리 · 영업팀장 5047192 · 영업부장 2674805 · 전산팀 4482971(열람만) · 디자이너 7130526 · 미등록 9999999. 기관 jongno(TYPE=지자체로 맞춤). */
 @RunWith(SpringRunner.class)
 @AppTest
 @Transactional
@@ -80,7 +80,7 @@ public class BankContractApiTest {
         assertEquals(201, status(r));
         JsonNode line = json(r).path("line");
         assertEquals(1, json(r).path("contract_no").asInt());
-        assertEquals("김영업", line.path("editor_name").asText());
+        assertEquals("1대리", line.path("editor_name").asText());
         assertFalse(line.path("emp_verified").asBoolean());
         assertEquals("3918264", jdbc.queryForObject("SELECT EDITOR_EMP_NO FROM INST_BANK_CONTRACT WHERE INSTITUTION_ID='jongno'", String.class));
         assertEquals(1, jdbc.queryForObject("SELECT UI_VALID FROM INST_BANK_CONTRACT WHERE INSTITUTION_ID='jongno'", Integer.class).intValue());
@@ -127,7 +127,7 @@ public class BankContractApiTest {
         assertEquals("DUP_RANK", d.path("code").asText());
         assertEquals(2, d.path("overlaps").size());
         assertEquals("우리은행", d.path("overlaps").get(0).path("bank_name").asText());
-        assertEquals("김영업", d.path("overlaps").get(0).path("editor_name").asText());
+        assertEquals("1대리", d.path("overlaps").get(0).path("editor_name").asText());
         assertEquals("bank-contract save 409 DUP_RANK", lastDetail());
         assertEquals(2, rows());
         MvcResult okc = save(SALES, with("term_from", "2025", "term_to", "2027", "confirm_overlap", true));
@@ -288,17 +288,17 @@ public class BankContractApiTest {
         final String B = "7742059";
         MvcResult a = save(SALES, body());
         assertEquals(201, status(a));
-        assertEquals("김영업", json(a).path("line").path("first_editor_name").asText());
+        assertEquals("1대리", json(a).path("line").path("first_editor_name").asText());
         MvcResult e = save(B, with("contract_no", 1, "base_rev_no", 1, "bank_cd", "B02"));
         assertEquals(201, status(e));
         JsonNode line = json(e).path("line");
-        assertEquals("김영업", line.path("first_editor_name").asText());          // 최신 수정자가 B 여도 처음 입력자는 A
+        assertEquals("1대리", line.path("first_editor_name").asText());          // 최신 수정자가 B 여도 처음 입력자는 A
         assertFalse(line.path("editor_name").asText().equals(line.path("first_editor_name").asText()));
         assertTrue(line.path("first_saved_at").asText().length() > 0);
         JsonNode cur = json(getAs(SALES, PATH)).path("lines").get(0);
-        assertEquals("김영업", cur.path("first_editor_name").asText());
+        assertEquals("1대리", cur.path("first_editor_name").asText());
         for (JsonNode it : json(getAs(SALES, PATH + "/history")).path("items")) {
-            assertEquals("김영업", it.path("first_editor_name").asText());
+            assertEquals("1대리", it.path("first_editor_name").asText());
             assertFalse(it.has("first_editor_emp_no"));                              // 사번은 내보내지 않는다
         }
         assertFalse(json(getAs(SALES, PATH)).toString().contains("3918264"));
@@ -328,7 +328,7 @@ public class BankContractApiTest {
 
     @Test public void S6_고치기는_영업팀_누구나_취소는_본인_또는_팀장_부장() throws Exception {
         final String SALES2 = "7742059";   // 영업팀 다른 팀원(시드에 없으면 시험의 사번만 맞춘다)
-        assertEquals(201, status(save(SALES, body())));                                                   // 김영업이 입력한 줄1
+        assertEquals(201, status(save(SALES, body())));                                                   // 1대리이 입력한 줄1
         assertEquals(201, status(save(SALES2, with("contract_no", 1, "base_rev_no", 1, "bank_cd", "B02"))));   // 다른 팀원이 고치기 OK
         Map<String, Object> cb = new LinkedHashMap<String, Object>(); cb.put("base_rev_no", 2); cb.put("cancel_reason_cd", "WRONG");
         assertEquals(403, status(send(SALES2, PATH + "/1/cancel", CANCEL, cb)));                          // 최신 수정자여도 처음 만든 사람이 아니면 403
@@ -379,12 +379,12 @@ public class BankContractApiTest {
 
     @Test public void 동명이인이_고쳐도_사번으로_가려_남이_고친_것으로_본다() throws Exception {
         final String B = "7742059";
-        jdbc.update("UPDATE USERS SET NAME = ? WHERE EMP_NO = ?", "김영업", B);   // 첫 문장(MyBatis 캐시 전). 시험 트랜잭션 롤백으로 되돌아감
+        jdbc.update("UPDATE USERS SET NAME = ? WHERE EMP_NO = ?", "1대리", B);   // 첫 문장(MyBatis 캐시 전). 시험 트랜잭션 롤백으로 되돌아감
         assertEquals(201, status(save(SALES, body())));
         assertEquals(201, status(save(B, with("contract_no", 1, "base_rev_no", 1, "bank_cd", "B02"))));
         JsonNode l = json(getAs(SALES, PATH)).path("lines").get(0);
-        assertEquals("김영업", l.path("first_editor_name").asText());
-        assertEquals("김영업", l.path("editor_name").asText());                  // 이름은 같다
+        assertEquals("1대리", l.path("first_editor_name").asText());
+        assertEquals("1대리", l.path("editor_name").asText());                  // 이름은 같다
         assertTrue(l.path("edited_by_other").asBoolean());                       // 사번이 달라 true
         assertFalse(json(getAs(B, PATH)).path("lines").get(0).path("can_cancel").asBoolean());   // 이름이 같아도 B는 못 지움
         assertEquals(403, status(send(B, PATH + "/1/cancel", CANCEL, with("base_rev_no", 2, "cancel_reason_cd", "WRONG"))));

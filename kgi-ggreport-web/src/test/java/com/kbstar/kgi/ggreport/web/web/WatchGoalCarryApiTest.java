@@ -41,7 +41,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /**
  * NEXT 140 C3'-2 — 관심(WATCH) 출처 제안 준비 건의 목표 전환(승인·바로 반영·옮기기) 시험.
  * 정본: handoff/agents/backend-dev/2026-12-06_2256_a88769f7.md '4. 테스트' G7~G21, handoff/agents/security/2026-12-06_2300_a83bb144.md 4절(G12c).
- * 영업 김영업 3918264(OWNER)·윤서준 3361829(ASSIGNEE). 기관 jongno(목표·관심 시드 없음). 결재자는 상신 응답의 첫 단계 결재자로 읽는다(팀 배치에 기대지 않는다).
+ * 영업 1대리 3918264(OWNER)·윤서준 3361829(ASSIGNEE). 기관 jongno(목표·관심 시드 없음). 결재자는 상신 응답의 첫 단계 결재자로 읽는다(팀 배치에 기대지 않는다).
  * 스위치(PrepWatchSwitch)는 시험 안에서만 켜고 @After 에서 null(강제 꺼짐 해제 전 기본)로 되돌린다.
  * ⚠️ X-Emp-No 는 자기신고다 — 여기서 고정하는 것은 업무 규칙이지 사칭 방지가 아니다.
  *
@@ -244,7 +244,7 @@ public class WatchGoalCarryApiTest {
     private void seedRow(int no, String kind, Integer year, String watchEmp) {
         jdbc.update("INSERT INTO INST_BID_TARGET (INSTITUTION_ID, TARGET_NO, REV_NO, ACTION_CD, KIND_CD, TARGET_YEAR, TAG_CD, MEMO, OWNER_EMP_NO, OWNER_NAME,"
                 + " CANCEL_REASON_CD, CANCEL_REASON_ETC, EDITOR_EMP_NO, EDITOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT, WATCH_EMP_NO)"
-                + " VALUES (?,?,1,'SAVE',?,?,'NEW',NULL,NULL,NULL,NULL,NULL,'3918264','김영업',0,'bid_board','seed',1,'2026-11-18T00:00:00+09:00',?)",
+                + " VALUES (?,?,1,'SAVE',?,?,'NEW',NULL,NULL,NULL,NULL,NULL,'3918264','1대리',0,'bid_board','seed',1,'2026-11-18T00:00:00+09:00',?)",
                 INST, no, kind, year, watchEmp);
     }
 
@@ -252,7 +252,7 @@ public class WatchGoalCarryApiTest {
     private void seedHeartWithAim(int no, String emp, String aim) {
         jdbc.update("INSERT INTO INST_BID_TARGET (INSTITUTION_ID, TARGET_NO, REV_NO, ACTION_CD, KIND_CD, TARGET_YEAR, TAG_CD, MEMO, OWNER_EMP_NO, OWNER_NAME,"
                 + " CANCEL_REASON_CD, CANCEL_REASON_ETC, EDITOR_EMP_NO, EDITOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT, WATCH_EMP_NO, AIM_RANK_CD)"
-                + " VALUES (?,?,1,'SAVE','WATCH',NULL,'NEW',NULL,NULL,NULL,NULL,NULL,'3918264','김영업',0,'bid_board','seed',1,'2026-11-18T00:00:00+09:00',?,?)",
+                + " VALUES (?,?,1,'SAVE','WATCH',NULL,'NEW',NULL,NULL,NULL,NULL,NULL,'3918264','1대리',0,'bid_board','seed',1,'2026-11-18T00:00:00+09:00',?,?)",
                 INST, no, emp, aim);
     }
 

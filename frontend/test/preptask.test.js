@@ -33,17 +33,17 @@ test('확정 취소 요청과 대기 상태는 서버 권한에 맞게 표시한
 const MARKS = [{ mark_cd: 'DONE', name: '완료' }, { mark_cd: 'IN_PROGRESS', name: '진행' }, { mark_cd: 'NA', name: '비대상' }, { mark_cd: 'NONE', name: '시작 전' }];
 function row(o) {
   return Object.assign({ bid_case_id: 'B1', institution_name: '청주시', state_cd: 'IN_PROGRESS', state_name: '사전준비 중', ended: false,
-    assignee_names: ['김영업'], can_view: true, can_check: true, is_mine: true,
+    assignee_names: ['1대리'], can_view: true, can_check: true, is_mine: true,
     cells: {
-      NOTICE_CHECK: { notice_status_name: '공고 확인', mark_cd: 'DONE', rev_no: 1, by_name: '김영업', confirmed_on: '2026-11-24' },   // 담당이 확인을 적은 상태(11-25)
+      NOTICE_CHECK: { notice_status_name: '공고 확인', mark_cd: 'DONE', rev_no: 1, by_name: '1대리', confirmed_on: '2026-11-24' },   // 담당이 확인을 적은 상태(11-25)
       INST_ANALYSIS: { mark_cd: 'DONE', marked_on: '2026-11-20', by_name: '시스템' },
-      FIN_COMMITTEE: { mark_cd: 'IN_PROGRESS', marked_on: '2026-11-21', by_name: '김영업', rev_no: 3 },
-      BOARD_SECRETARIAT: { mark_cd: 'DONE', marked_on: '2026-11-22', by_name: '김영업' },
+      FIN_COMMITTEE: { mark_cd: 'IN_PROGRESS', marked_on: '2026-11-21', by_name: '1대리', rev_no: 3 },
+      BOARD_SECRETARIAT: { mark_cd: 'DONE', marked_on: '2026-11-22', by_name: '1대리' },
       BOARD_AUDIT: { mark_cd: 'NA' },
     } }, o || {});
 }
 const TASKS = [
-  { task_cd: 'T1', name: '기관 정보 요약', kind_cd: 'REQUIRED', judge_cd: 'MANUAL', state: 'DONE', done_by: { emp_no: '1', name: '김영업' }, done_at: '2026-11-10T15:20:00+09:00', can_check: false, can_uncheck: true },
+  { task_cd: 'T1', name: '기관 정보 요약', kind_cd: 'REQUIRED', judge_cd: 'MANUAL', state: 'DONE', done_by: { emp_no: '1', name: '1대리' }, done_at: '2026-11-10T15:20:00+09:00', can_check: false, can_uncheck: true },
   { task_cd: 'T2', name: '기관장 프로필', kind_cd: 'REQUIRED', judge_cd: 'MANUAL', state: 'TODO', can_check: true, can_uncheck: false },
   { task_cd: 'T3', name: '수익성 분석표 확정본', kind_cd: 'REQUIRED', judge_cd: 'FACT', state: 'TODO', can_check: false },
   { task_cd: 'T4', name: 'RFP 붙임서류', kind_cd: 'CONDITIONAL', judge_cd: 'FACT', state: 'NOT_APPLICABLE' },
@@ -53,8 +53,8 @@ const TASKS = [
 function view(cd, over) {
   return Object.assign({
     bid_case_id: 'B1', institution_id: 'I1', institution_name: '청주시', state_cd: cd, state_name: '', progress: { done: 1, total: 3 },
-    confirmed_by: { emp_no: '1', name: '김영업' }, confirmed_at: '2026-11-10T14:02:00+09:00', emp_verified: 1,
-    board_result: null, assignees: [{ emp_no: '1', name: '김영업' }], tasks: cd === 'CONFIRMED' || cd === 'OPEN_PENDING' ? [] : TASKS,
+    confirmed_by: { emp_no: '1', name: '1대리' }, confirmed_at: '2026-11-10T14:02:00+09:00', emp_verified: 1,
+    board_result: null, assignees: [{ emp_no: '1', name: '1대리' }], tasks: cd === 'CONFIRMED' || cd === 'OPEN_PENDING' ? [] : TASKS,
     open_request: null, plan_request: null,
     viewer: { is_assignee: true, is_head: false, can_unconfirm: false, can_request_open: false, can_withdraw_open: false,
               can_request_plan_approval: false, can_start_writing: false, can_cancel: false, can_upload: true },
@@ -354,14 +354,14 @@ test('markGate: 줄 없음·끝난 건·개설 전·담당 아님은 보기만',
 
 // ── 본문 ──
 test('bodyHtml 손 칸: 상태 단추 4개(눌린 값 하나)·마지막 체크·이전/다음', function () {
-  const r = row({ cells: { PRIORITY_NEGO: { mark_cd: 'IN_PROGRESS', marked_on: '2026-11-21', by_name: '김영업', rev_no: 3 } } });
+  const r = row({ cells: { PRIORITY_NEGO: { mark_cd: 'IN_PROGRESS', marked_on: '2026-11-21', by_name: '1대리', rev_no: 3 } } });
   const h = pt.bodyHtml(model(view('IN_PROGRESS'), idxOf('PRIORITY_NEGO'), { row: r }));
   assert.ok(/협약 및 사후 관리 · 2 \/ 5/.test(h));
   assert.ok(/<h3 class="ts-step-title" id="ts-step-title" tabindex="-1">우선협상<\/h3>/.test(h));
   assert.strictEqual((h.match(/data-act="mark" data-col="PRIORITY_NEGO"/g) || []).length, 4);
   assert.strictEqual((h.match(/aria-pressed="true"/g) || []).length, 1);
   assert.ok(/data-mk="IN_PROGRESS" aria-pressed="true"/.test(h));
-  assert.ok(/마지막 체크 2026-11-21 김영업/.test(h));
+  assert.ok(/마지막 체크 2026-11-21 1대리/.test(h));
   assert.ok(/data-act="ts-prev">이전: 결과발표</.test(h) && /data-act="ts-next">다음: 협약서</.test(h));
 });
 
@@ -444,7 +444,7 @@ test('bodyHtml 담당자 지정: 확정 단계면 [개설 신청], 승인 대기
   const p = pt.bodyHtml(model(view('OPEN_PENDING', { open_request: { req_id: 7, status: 'PENDING' }, viewer: { can_withdraw_open: true } }), 0));
   assert.ok(p.indexOf(prep.T.openPending) >= 0 && /data-act="withdraw" data-req="7"/.test(p));
   const d = pt.bodyHtml(model(view('IN_PROGRESS'), 0));
-  assert.ok(d.indexOf(pt.T.startDone) >= 0 && />담당 1명<\/h4><ul class="ts-people"><li><b>김영업<\/b>/.test(d));
+  assert.ok(d.indexOf(pt.T.startDone) >= 0 && />담당 1명<\/h4><ul class="ts-people"><li><b>1대리<\/b>/.test(d));
   assert.ok(!/open-request-open/.test(d));
   // 결재 없는 시작(can_start_prep): [담당자 지정], 옛 [개설 신청] 단추는 없다
   const s = pt.bodyHtml(model(view('CONFIRMED', { viewer: { can_start_prep: true, can_request_open: false } }), 0));
@@ -1153,7 +1153,7 @@ test('bodyHtml 입찰공고확인: 기관정보 내용(읽기 전용)·누락 �
   assert.ok(viewer.indexOf(pt.T.noticeOkView) > 0, '담당이 아니면 기록은 담당이 남긴다고 알린다');
   // 확인을 적은 뒤: 누가·언제 + [확인 취소](담당만)
   const done = pt.bodyHtml(model(view('IN_PROGRESS'), 1, { notice: { state: 'ok', html: '', gaps: [] } }));
-  assert.ok(done.indexOf('확인 완료') > 0 && done.indexOf('김영업 2026-11-24') > 0 && done.indexOf(pt.T.noticeOk) < 0);
+  assert.ok(done.indexOf('확인 완료') > 0 && done.indexOf('1대리 2026-11-24') > 0 && done.indexOf(pt.T.noticeOk) < 0);
   assert.ok(/data-act="mark" data-col="NOTICE_CHECK" data-mk="NONE">확인 취소</.test(done));
   assert.ok(!/확인 취소/.test(pt.bodyHtml(model(view('IN_PROGRESS'), 1, { row: row({ can_check: false }), notice: { state: 'ok', html: '', gaps: [] } }))));
   assert.ok(/c\.pt\.noticeConfirmDue\(S\.stepIdx, c\.v, c\.row, [^)]*\)\) onMark\('NOTICE_CHECK', 'DONE', ui\('prep_detail', 'notice_confirm'\)\);/.test(PREP_SRC), '[다음] 확인에서 기록한다');
@@ -1163,10 +1163,10 @@ test('bodyHtml 입찰공고확인: 기관정보 내용(읽기 전용)·누락 �
 });
 
 test('담당자 지정: 끝난 뒤 이 화면에서 [담당자 변경…](여러 명), 결재 없는 시작 창은 누른 사람이 기본 선택', function () {
-  const two = view('IN_PROGRESS', { assignees: [{ emp_no: '1', name: '김영업' }, { emp_no: '2', name: '배지아' }] });
+  const two = view('IN_PROGRESS', { assignees: [{ emp_no: '1', name: '1대리' }, { emp_no: '2', name: '배지아' }] });
   const d = pt.bodyHtml(model(two, 0));
   assert.ok(/data-act="assignee-change">담당자 변경…</.test(d) && !/data-nav="team"/.test(d), '다른 화면으로 보내지 않는다');
-  assert.ok(/담당 2명/.test(d) && /<b>김영업<\/b>/.test(d) && /<b>배지아<\/b>/.test(d));
+  assert.ok(/담당 2명/.test(d) && /<b>1대리<\/b>/.test(d) && /<b>배지아<\/b>/.test(d));
   // 담당자도 영업팀장도 아니면 단추 없이 안내만, 영업팀장은 담당이 아니어도 요청할 수 있다
   const other = view('IN_PROGRESS', { viewer: { is_assignee: false } });
   assert.ok(!/data-act="assignee-change"/.test(pt.bodyHtml(model(other, 0))) && pt.bodyHtml(model(other, 0)).indexOf(pt.T.changeAssigneeView) > 0);
@@ -1262,8 +1262,8 @@ test('3단계 배선: 양식 창·기관장 카드 연결, 건을 바꾸면 펼�
 
 // ── 11-25 추가: 4·7단계 수익성 분석표 → 이사회 자료 ──
 test('7단계 이사회 자료: 채워진 표(읽기 전용)·상태·[표별 확인·제출하러 가기], 자료가 없으면 4단계 안내', function () {
-  const ok = pt.bodyHtml(model(SB(), idxOf('BOARD_DOC'), { board: { state: 'ok', id: 12, statusName: '작성 중', snapNo: 3, saved: '김영업 · 11-25 10:40', confirmed: false, html: '<div class="bd-m-ro-tables">표</div>' } }));
-  assert.ok(/<dt>자료 상태<\/dt><dd>작성 중<\/dd>/.test(ok) && /<dt>버전<\/dt><dd><span class="m">3<\/span><\/dd>/.test(ok) && ok.indexOf('김영업 · 11-25 10:40') > 0);
+  const ok = pt.bodyHtml(model(SB(), idxOf('BOARD_DOC'), { board: { state: 'ok', id: 12, statusName: '작성 중', snapNo: 3, saved: '1대리 · 11-25 10:40', confirmed: false, html: '<div class="bd-m-ro-tables">표</div>' } }));
+  assert.ok(/<dt>자료 상태<\/dt><dd>작성 중<\/dd>/.test(ok) && /<dt>버전<\/dt><dd><span class="m">3<\/span><\/dd>/.test(ok) && ok.indexOf('1대리 · 11-25 10:40') > 0);
   assert.ok(/class="pp-next-btn" data-act="to-board-doc" data-mat="12">표별 확인·제출하러 가기</.test(ok));
   assert.ok(/<div class="ts-fold ts-board" tabindex="0" role="region" aria-label="이사회 자료 내용"><div class="bd-m-ro-tables">표<\/div><\/div>/.test(ok));
   assert.ok(/data-task="T5"/.test(ok), '이사회 자료 과제 줄도 그대로');
@@ -1383,8 +1383,8 @@ test('3단계: 과제 이름은 화면에서 바꿔 보이고, 한 번도 저장
 
 test('4단계 파일 표: 열은 파일명·상태·개인정보 검사·담당자·수정시간, 가운데 정렬, 종류별 목록', function () {
   const rows = [
-    { attach_id: 1, task_cd: 'T3', name: '수익성.xlsx', size_bytes: 10, valid: true, confirmed: true, pii_state: 'CHECKED', uploaded_by: { emp_no: '1', name: '김영업' }, uploaded_at: '2026-11-25T09:02:00+09:00' },
-    { attach_id: 2, task_cd: 'NOTICE', name: '공고문.pdf', size_bytes: 10, valid: true, pii_state: 'CHECKED', uploaded_by: { emp_no: '1', name: '김영업' }, uploaded_at: '2026-11-25T09:05:00+09:00' },
+    { attach_id: 1, task_cd: 'T3', name: '수익성.xlsx', size_bytes: 10, valid: true, confirmed: true, pii_state: 'CHECKED', uploaded_by: { emp_no: '1', name: '1대리' }, uploaded_at: '2026-11-25T09:02:00+09:00' },
+    { attach_id: 2, task_cd: 'NOTICE', name: '공고문.pdf', size_bytes: 10, valid: true, pii_state: 'CHECKED', uploaded_by: { emp_no: '1', name: '1대리' }, uploaded_at: '2026-11-25T09:05:00+09:00' },
   ];
   const vw = { is_assignee: true, can_upload: true };
   const t3 = prep.filesHtml({ rows: rows, viewer: vw, meEmp: '1' });
@@ -1723,7 +1723,7 @@ test('instFacts: 직접 입력 약정만 있어도 금고 은행·약정 기간�
 // ── 11-27 기관 상세 피드백 묶음 1 (design-reviewer 2026-11-27_0003_a559dee7 F4·F6·F7·F8) ──
 function att(id, name, o) {
   return Object.assign({ attach_id: id, task_cd: 'T3', name: name, valid: true, confirmed: false, pii_state: 'CHECKED',
-    uploaded_by: { emp_no: '1', name: '김영업' }, uploaded_at: '2026-11-25T09:00:00+09:00', size_bytes: 10 }, o || {});
+    uploaded_by: { emp_no: '1', name: '1대리' }, uploaded_at: '2026-11-25T09:00:00+09:00', size_bytes: 10 }, o || {});
 }
 const PROFIT_IDX = idxOf('PROFIT');
 

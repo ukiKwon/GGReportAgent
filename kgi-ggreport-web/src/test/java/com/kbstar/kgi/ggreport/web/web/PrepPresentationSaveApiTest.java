@@ -37,7 +37,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 /**
  * 12-11 기관 상세 4단계 제안발표(PT) 일시·장소 저장 — PUT /bidcases/{id}/prep/presentation (화면 prep_detail · 버튼 pt_save).
- * 준비·등장인물은 EventScheduleApiTest 와 같다(L01 가상 시드, 조직 켬, 건 A 진행 중, 김영업 담당).
+ * 준비·등장인물은 EventScheduleApiTest 와 같다(L01 가상 시드, 조직 켬, 건 A 진행 중, 1대리 담당).
  * 고정하는 것: ① 첫 날짜 허용(행사별 일정은 409 FIRST_DATE_ELSEWHERE 그대로) ② 참석·메모 보존 ③ 응답 event 에 메모·참석 키 없음
  * ④ 권한(담당·그 팀 팀장·그 부서 부장만) ⑤ 화면·버튼 ⑥ 값·개정 검사 ⑦ 상세의 can_edit_presentation·base_rev.
  * ⚠️ X-Emp-No 는 자기신고다 — 업무 규칙을 고정하는 시험이지 사칭 방지가 아니다.

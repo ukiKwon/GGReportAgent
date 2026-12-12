@@ -26,7 +26,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-/** 올해 목표 기관(043) API. 사람: 영업 3918264 김영업 · 영업팀장 5047192 · 전산 4482971 · 디자이너 7130526. 기관 jongno. */
+/** 올해 목표 기관(043) API. 사람: 영업 3918264 1대리 · 영업팀장 5047192 · 전산 4482971 · 디자이너 7130526. 기관 jongno. */
 @RunWith(SpringRunner.class)
 @AppTest
 @Transactional
@@ -81,7 +81,7 @@ public class BidTargetApiTest {
         assertEquals(201, status(r));
         assertEquals(1, json(r).path("target_no").asInt());
         assertEquals(1, json(r).path("rev_no").asInt());
-        assertEquals("김영업", json(r).path("item").path("editor_name").asText());
+        assertEquals("1대리", json(r).path("item").path("editor_name").asText());
         assertFalse(json(r).path("item").path("emp_verified").asBoolean());
         assertEquals("3918264", jdbc.queryForObject("SELECT EDITOR_EMP_NO FROM INST_BID_TARGET", String.class));
         assertEquals(1, jdbc.queryForObject("SELECT UI_VALID FROM INST_BID_TARGET", Integer.class).intValue());
@@ -200,7 +200,7 @@ public class BidTargetApiTest {
     private void line(int no, String bank, String from, String to) {
         jdbc.update("INSERT INTO INST_BANK_CONTRACT (INSTITUTION_ID, CONTRACT_NO, REV_NO, ACTION_CD, ORIGIN_CD, RANK_CD, BANK_CD, TERM_FROM, TERM_TO,"
                 + " SRC_KIND, CHECKED_DATE, OVERLAP_CONFIRMED, EDITOR_EMP_NO, EDITOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT)"
-                + " VALUES ('jongno', ?, 1, 'SAVE', 'MANUAL', 'FIRST', ?, ?, ?, 'STAFF', '2026-01-01', 1, '3918264', '김영업', 0, 'UNKNOWN', 'UNKNOWN', 0, '2026-01-01T00:00:00+09:00')",
+                + " VALUES ('jongno', ?, 1, 'SAVE', 'MANUAL', 'FIRST', ?, ?, ?, 'STAFF', '2026-01-01', 1, '3918264', '1대리', 0, 'UNKNOWN', 'UNKNOWN', 0, '2026-01-01T00:00:00+09:00')",
                 no, bank, from, to);
     }
 
@@ -360,7 +360,7 @@ public class BidTargetApiTest {
         jdbc.update("INSERT INTO NOTICE_ROUND (INSTITUTION_ID, ROUND_SEQ, SOURCE_CD, ANCHOR_LAST_BID, OPENED_AT, OPENED_BY)"
                 + " VALUES ('jongno', 1, 'INST_DATA', ?, '2026-01-01T00:00:00+09:00', '3918264')", anchor);
         jdbc.update("INSERT INTO NOTICE_ROUND_LOG (INSTITUTION_ID, ROUND_SEQ, REV_NO, STATUS_CD, HANDLER_EMP_NO, HANDLER_NAME, SCREEN_ID, BUTTON_ID, HANDLED_AT)"
-                + " VALUES ('jongno', 1, 1, ?, '3918264', '김영업', 'bid_notice', 'save', ?)", status, handledAt);
+                + " VALUES ('jongno', 1, 1, ?, '3918264', '1대리', 'bid_notice', 'save', ?)", status, handledAt);
     }
     private static String thisYearAt() { return Times.todayKst() + "T09:00:00+09:00"; }
     private void closedRound() { round("CLOSED", thisYearAt(), null); }
@@ -416,7 +416,7 @@ public class BidTargetApiTest {
 
     @Test public void 지난해_목표만_있으면_관심_넣기_201() throws Exception {
         jdbc.update("INSERT INTO INST_BID_TARGET (INSTITUTION_ID, TARGET_NO, REV_NO, ACTION_CD, KIND_CD, TARGET_YEAR, TAG_CD, EDITOR_EMP_NO, EDITOR_NAME,"
-                + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES ('jongno', 1, 1, 'SAVE', 'GOAL', ?, 'NEW', '3918264', '김영업',"
+                + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES ('jongno', 1, 1, 'SAVE', 'GOAL', ?, 'NEW', '3918264', '1대리',"
                 + " 0, 'bid_board', 'add_bid_target', 1, '2026-01-01T00:00:00+09:00')", y() - 1);
         assertEquals(201, status(send(SALES, PATH, ADD_WATCH, watchBody())));
         assertEquals(2, rows());
@@ -435,7 +435,7 @@ public class BidTargetApiTest {
         JsonNode l = json(getAs(SALES, "/bid-targets?year=" + (Y + 1)));
         assertEquals(1, l.path("items").size());
         assertEquals(0, l.path("watch_items").size());
-        assertEquals("김영업", l.path("items").get(0).path("first_editor_name").asText());
+        assertEquals("1대리", l.path("items").get(0).path("first_editor_name").asText());
     }
 
     @Test public void 목표를_관심으로_옮기면_연도_NULL() throws Exception {
@@ -769,7 +769,7 @@ public class BidTargetApiTest {
             assertEquals(403, status(r));
             assertEquals("NOT_WATCH_OWNER", code(r));
             assertTrue(json(r).path("detail").path("latest").isNull());
-            assertFalse(r.getResponse().getContentAsString(StandardCharsets.UTF_8).contains("김영업"));
+            assertFalse(r.getResponse().getContentAsString(StandardCharsets.UTF_8).contains("1대리"));
         }
         assertEquals(1, rows());
         assertTrue(denied(LEAD, PATH) >= 1);
@@ -788,7 +788,7 @@ public class BidTargetApiTest {
         assertEquals(201, status(send(LEAD, PATH, ADD, body())));   // 목표 번호 1
         for (int rev = 1; rev <= 210; rev++) {
             jdbc.update("INSERT INTO INST_BID_TARGET (INSTITUTION_ID, TARGET_NO, REV_NO, ACTION_CD, KIND_CD, TARGET_YEAR, TAG_CD, EDITOR_EMP_NO, EDITOR_NAME,"
-                    + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT, WATCH_EMP_NO) VALUES ('jongno', 5, ?, ?, 'WATCH', NULL, 'NEW', '3918264', '김영업',"
+                    + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT, WATCH_EMP_NO) VALUES ('jongno', 5, ?, ?, 'WATCH', NULL, 'NEW', '3918264', '1대리',"
                     + " 0, 'map_popover', 'toggle_watch_heart', 1, ?, '3918264')", rev, rev % 2 == 1 ? "SAVE" : "CANCEL",
                     String.format("2999-01-01T00:%02d:%02d+09:00", rev / 60, rev % 60));
         }
@@ -835,7 +835,7 @@ public class BidTargetApiTest {
     @Test public void 하트를_다시_켜면_같은_번호_옛_값은_비운다() throws Exception {
         assertEquals(201, status(heart(true, SALES, "jongno", null)));
         // 옛 기록에 메모·주 담당이 남아 있던 경우를 만든다(관심 REV 1 에 직접 넣기)
-        assertEquals(1, jdbc.update("UPDATE INST_BID_TARGET SET MEMO='옛메모', OWNER_EMP_NO='3918264', OWNER_NAME='김영업' WHERE REV_NO=1"));
+        assertEquals(1, jdbc.update("UPDATE INST_BID_TARGET SET MEMO='옛메모', OWNER_EMP_NO='3918264', OWNER_NAME='1대리' WHERE REV_NO=1"));
         assertEquals(200, status(heart(false, SALES, "jongno", null)));
         assertEquals(201, status(heart(true, SALES, "jongno", null)));
         assertEquals(1, jdbc.queryForObject("SELECT MAX(TARGET_NO) FROM INST_BID_TARGET", Integer.class).intValue());
@@ -919,7 +919,7 @@ public class BidTargetApiTest {
                 + " VALUES ('TARGET_CHANGE', '3918264', 't', '{}', 'PENDING', 1, '2026-11-24T00:00:00+09:00')");
         Long reqId = jdbc.queryForObject("SELECT MAX(REQ_ID) FROM APPROVAL_REQUEST", Long.class);
         jdbc.update("INSERT INTO INST_BID_TARGET_REQ_ITEM (REQ_ID, INSTITUTION_ID, ITEM_NO, OP_CD, REQUESTER_EMP_NO, REQUESTER_NAME, CREATED_AT)"
-                + " VALUES (?, 'jongno', 1, 'ADD', '3918264', '김영업', '2026-11-24T00:00:00+09:00')", reqId);
+                + " VALUES (?, 'jongno', 1, 'ADD', '3918264', '1대리', '2026-11-24T00:00:00+09:00')", reqId);
         assertEquals(201, status(heart(true, SALES, "jongno", null)));   // 개인 기록 — 결재 잠금과 무관
     }
 
@@ -967,7 +967,7 @@ public class BidTargetApiTest {
                 + " VALUES ('TARGET_CHANGE', '3918264', 't', '{}', 'PENDING', 1, '2026-11-24T00:00:00+09:00')");
         Long reqId = jdbc.queryForObject("SELECT MAX(REQ_ID) FROM APPROVAL_REQUEST", Long.class);
         jdbc.update("INSERT INTO INST_BID_TARGET_REQ_ITEM (REQ_ID, INSTITUTION_ID, ITEM_NO, OP_CD, TARGET_NO, REQUESTER_EMP_NO, REQUESTER_NAME, CREATED_AT)"
-                + " VALUES (?, 'jongno', 1, 'TO_WATCH', 1, '3918264', '김영업', '2026-11-24T00:00:00+09:00')", reqId);
+                + " VALUES (?, 'jongno', 1, 'TO_WATCH', 1, '3918264', '1대리', '2026-11-24T00:00:00+09:00')", reqId);
         MvcResult r = heart(true, SALES, "jongno", null);
         assertEquals(409, status(r));
         assertEquals("CHANGE_PENDING", code(r));
