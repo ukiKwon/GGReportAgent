@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — 제출서류 AI 목록</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+h2.day{font-size:20px;margin:24px 0 8px;border-bottom:2px solid var(--acc);padding-bottom:4px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+code{background:#f0efeb;padding:0 4px;border-radius:2px}
+</style></head><body>
+<header><h1>제출서류 [AI-서류 목록 확인하기] 시험 안내</h1><p>main(12-12) · 커밋은 이 파일이 담긴 커밋 · 계정: 김영업 3918264(담당 영업)</p></header>
+<main>
+<div class="how"><span class="tag t-r">재기동</span> 순서: main이 새 서버 기동 → (사용자) <code>node kgi-ggreport-web/tools/db/apply-mysql.mjs</code>로 DB 103 적용 → 화면 <b>Ctrl+F5</b></div>
+<div class="c"><h2>① 공고를 올리면 미리 읽고, 목록에는 넣지 않음</h2><div class="meta"><span class="tag t-r">재기동</span></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>김영업 → 새 건 기관 상세 → 입찰공고확인</td><td>공고 파일(hwpx·docx·글자 있는 pdf) 올리기 → 제안서 작성 2단계 서류 칸</td><td>목록은 비어 있고, 잠시 뒤 'AI가 공고에서 서류 n개를 찾아 두었습니다' 안내</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 곳</td><td>[AI-서류 목록 확인하기]</td><td>기다림 없이 팝업. 체크 없음, 묶음별 표, [원문 줄 보기]로 원문 한 줄</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>팝업</td><td>두세 개 고르고 [제출 서류 반영]</td><td>고른 것만 목록에 들어가고 '서류 n개를 제출 서류에 반영했습니다'</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>팝업 다시 열기</td><td>방금 넣은 서류</td><td>회색 '이미 목록에 있음', 고를 수 없음</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>팝업</td><td>[모두 선택] (남은 수보다 많을 때)</td><td>빨간 줄 'n개를 빼야 반영할 수 있습니다', 반영 단추 꺼짐</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+<div class="c"><h2>② DB 103 — 기존 자동 서류 일괄 정리</h2><div class="meta"><span class="tag t-r">DB 103</span></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>예전에 서류가 자동으로 잔뜩 들어간 건</td><td>103 적용 뒤 서류 칸</td><td>체크·수정 안 한 자동 서류가 '미사용 서류'로 이동, 체크했거나 고친 서류는 그대로</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>미사용 서류 창</td><td>옮겨진 서류를 연다</td><td>'옮긴 사람: 시스템(일괄 정리)'. 사람이 옮긴 서류에는 이름이 나오지 않음</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+</main></body></html>

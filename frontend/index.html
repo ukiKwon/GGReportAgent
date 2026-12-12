@@ -2175,6 +2175,31 @@
   .sd-kv { display:grid; grid-template-columns:96px minmax(0,1fr); gap:8px 12px; margin:0; font-size:15px; }
   .sd-kv dt { font-size:14px; color:var(--muted); } .sd-kv dd { margin:0; word-break:keep-all; overflow-wrap:anywhere; }
   .sd-from-ro { margin:12px 0 0; font-size:14px; color:var(--muted); }
+  /* [AI-서류 목록 확인하기] 팝업(#sdi-dlg, .dlg--wide 720) — 후보 표. 새 변수·새 색 없음 */
+  .sdi-state { margin:0; padding:24px 0 8px; font-size:15px; line-height:1.5; word-break:keep-all; }
+  .sdi-dlg .ts-row { margin-top:8px; }
+  .sdi-tools { position:sticky; top:-16px; z-index:1; display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:-16px -24px 0; padding:8px 24px; background:var(--panel); border-bottom:1px solid var(--line); }
+  .sdi-cnt { margin-left:auto; font-size:14px; color:var(--muted); }
+  .sdi-over { flex-basis:100%; margin:0; font-size:14px; line-height:1.5; color:var(--red); }
+  .sdi-over:empty, .sdi-zero:empty { display:none; }
+  .sdi-zero { margin:8px 0 0; font-size:14px; color:var(--red); }
+  .sdi-grp-h { display:flex; align-items:baseline; gap:8px; margin:16px 0 8px; font-size:16px; font-weight:700; }
+  .sdi-grp-h span { font-size:14px; font-weight:400; color:var(--muted); }
+  .ad-table.sdi-tbl { table-layout:fixed; }
+  .sdi-tbl col.c-c { width:48px; } .sdi-tbl col.c-cp { width:120px; }
+  .sdi-tbl thead th { font-size:14px; text-align:center; }
+  .sdi-tbl td { vertical-align:baseline; white-space:normal; word-break:keep-all; overflow-wrap:anywhere; font-size:14px; }
+  .sdi-tbl td.sdi-c, .sdi-tbl td.sdi-cp { text-align:center; }
+  .sdi-tbl td.sdi-nm { text-align:left; }
+  .sdi-tbl td.sdi-c input { width:18px; height:18px; margin:0; accent-color:var(--accent-color); cursor:pointer; }
+  .sdi-tbl td.sdi-c input:disabled { cursor:not-allowed; }
+  .sdi-tbl td.sdi-nm label { display:block; min-height:24px; cursor:pointer; }
+  .sdi-sub { display:block; margin-top:2px; font-size:14px; line-height:1.5; color:var(--muted); }
+  .sdi-sub[hidden] { display:none; }
+  .sdi-cp-sm { display:none; }
+  .sdi-tbl tr.is-have > td { background:var(--panel2); color:var(--muted); }
+  .sdi-chip { display:inline-block; margin-left:8px; padding:0 8px; line-height:22px; font-size:14px; font-weight:400; color:var(--muted); background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r-sm); }
+  @media (max-width:600px) { .sdi-tbl col.c-cp, .sdi-tbl th:nth-child(3), .sdi-tbl td.sdi-cp { display:none; } .sdi-cp-sm { display:block; } }
   /* 제안 준비 현황 표 '제출서류' 칸의 필수 n/m(필수가 다 체크되면 숫자 대신 완료 표시만, 사용자 12-03) */
   .pb-n { font:400 14px/16px var(--mono); color:var(--fg); white-space:nowrap; }
   .pb-r1 { display:inline-flex; align-items:center; justify-content:center; gap:4px; height:16px; }

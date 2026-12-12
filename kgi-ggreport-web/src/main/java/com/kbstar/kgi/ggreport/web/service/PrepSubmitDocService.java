@@ -92,6 +92,13 @@ public class PrepSubmitDocService {
     private final PrepLeadLock leadLock;       // 12-11 ⑬ⓑ — [제안 준비완료] 결재 뒤 제출서류 쓰기 잠금
     private final ProposalAccess proposalAccess;   // 150 3단계 — 제안서 담당자의 제출서류 읽기 열람만
 
+    /** 미리 읽은 후보의 상태·수(PrepSubmitImportService 가 등록 — 순환 의존을 피한다). 파일을 읽지 않는다. 반환 {status, count}. */
+    private volatile java.util.function.BiFunction<String, Long, Object[]> candInfo;
+
+    void candInfo(java.util.function.BiFunction<String, Long, Object[]> f) {
+        this.candInfo = f;
+    }
+
     public PrepSubmitDocService(PrepMapper mapper, PrepDocMapper docs, BidAssignmentService assignments,
                                 PrepAttachService attach, PrepAudit audit, ProposalAccess proposalAccess, PrepLeadLock leadLock) {
         this.leadLock = leadLock;
@@ -465,82 +472,191 @@ public class PrepSubmitDocService {
     // ── 공고에서 가져오기(083, NEXT 133 2차) ──────────────────────────────
 
     /**
-     * AUTO 가져오기가 필요한가 — 목록이 비고(삭제 제외), 성공한 가져오기가 없고, 공고가 있고, 그 공고를 아직 본 적 없을 때(마지막 가져오기보다 새 공고).
-     * list(auto_ready)·runImport 가 같은 식을 쓴다.
+     * 후보 목록 지문 — 첨부 번호 + 서류 위치별 key·dropped 의 SHA-256 앞 16자리(16진수). 후보 보기와 반영이 같은 번호를 보는지 확인하는 일관성 표지다 —
+     * 비밀값이 아니고 누구나 다시 계산할 수 있다. 위변조를 막는 것은 서버가 자기가 읽은 결과에서 이름을 꺼내는 것이다.
      */
-    public boolean autoReady(String bidCaseId, Long noticeMax) {
-        if (noticeMax == null || docs.countLiveItems(bidCaseId) > 0 || docs.countOkRuns(bidCaseId) > 0) {
-            return false;
+    static String listKey(Long attachId, SubmitDocRules.Parsed p) {
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            md.update(String.valueOf(attachId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            for (SubmitDocRules.Doc d : p.docs) {
+                md.update((byte) 0);
+                md.update(SubmitDocRules.key(d.group, d.name).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                md.update((byte) (d.dropped ? 1 : 0));
+            }
+            byte[] h = md.digest();
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < 8; i++) {
+                sb.append(String.format("%02x", h[i]));
+            }
+            return sb.toString();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** 결재 잠금(제안 준비완료 확인 결재) 중이면 409 LEAD_LOCKED — 후보 보기도 같은 규칙(권한 판정 뒤). 읽기 전용이 아닌 짧은 트랜잭션(건 행 잠금 읽기). */
+    @Transactional
+    public void requireNotLeadLocked(String bidCaseId) {
+        leadLock.require(bidCaseId);
+    }
+
+    /**
+     * 후보 보기 응답(저장 없음). <b>권한 검사가 없다 — 부르는 쪽(PrepSubmitImportService.candidates)이 guardWrite 를 먼저 해야 한다</b>(security C4, 그래서 package-private).
+     * 후보 단계에서도 SubmitDocRules.screen 을 거친다 — 걸린 서류는 빼고 수만(skipped_pii), PII 안내는 뺀다. 같은 이름 판정은 key(같은 묶음 안): LIVE(준비 목록) 가 UNUSED(미사용) 보다 먼저.
+     * status: READY · READING · NONE · FAILED(PrepSubmitImportService.ST_*). READING 이면 oc 는 비어 있다.
+     */
+    @Transactional(readOnly = true)
+    Map<String, Object> candidateView(String bidCaseId, PrepSubmitImportService.Outcome oc, String status) {
+        List<BidPrepDocItem> cur = docs.selectItems(bidCaseId);
+        Map<String, BidPrepDocItem> have = new HashMap<>();
+        for (BidPrepDocItem it : cur) {
+            String k = SubmitDocRules.key(it.getGroupName(), it.getDocName());
+            BidPrepDocItem o = have.get(k);
+            if (o == null || (o.getUnusedYn() == 1 && it.getUnusedYn() == 0)) {
+                have.put(k, it);
+            }
+        }
+        boolean ok = PrepSubmitImportService.OK.equals(oc.result) && oc.parsed != null;
+        SubmitDocRules.Screened sc = ok ? SubmitDocRules.screen(oc.parsed, System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(SCREEN_MS)) : null;
+        List<Map<String, Object>> cands = new ArrayList<>();
+        List<Map<String, Object>> notes = new ArrayList<>();
+        if (sc != null) {
+            Map<SubmitDocRules.Doc, Integer> pos = new IdentityHashMap<>();
+            for (int i = 0; i < oc.parsed.docs.size(); i++) {
+                pos.put(oc.parsed.docs.get(i), i);
+            }
+            for (SubmitDocRules.Doc d : sc.docs) {
+                BidPrepDocItem ex = have.get(SubmitDocRules.key(d.group, d.name));
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("cand_no", pos.get(d));
+                m.put("group_name", d.group);
+                m.put("doc_name", d.name);
+                m.put("copies_text", d.copies);
+                m.put("memo", d.memo);
+                m.put("form_note", d.form);
+                m.put("src_page", d.page > 0 ? d.page : null);
+                m.put("src_line", d.line);
+                m.put("src_note", NoticeText.cut(d.raw == null ? "" : d.raw, NoticeText.MAX_LINE));
+                m.put("exists", ex == null ? "NONE" : ex.getUnusedYn() == 1 ? "UNUSED" : "LIVE");
+                m.put("exists_item_id", ex == null ? null : ex.getItemId());
+                cands.add(m);
+            }
+            for (SubmitDocRules.Note n : sc.notes) {
+                if (SubmitDocRules.PII.equals(n.kind) || n.text == null) {
+                    continue;
+                }
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("kind", n.kind);
+                m.put("text", NoticeText.cut(n.text, 300));
+                notes.add(m);
+            }
         }
         BidPrepDocImport last = docs.selectLastRun(bidCaseId);
-        return last == null || last.getNoticeMaxId() == null || noticeMax > last.getNoticeMaxId();
+        int active = activeCount(cur);
+        Map<String, Object> lim = new LinkedHashMap<>();
+        lim.put("max_items", MAX_ITEMS);
+        lim.put("items_left", Math.max(0, MAX_ITEMS - active));
+        lim.put("max_rows", MAX_ROWS);
+        lim.put("rows_left", Math.max(0, MAX_ROWS - cur.size()));
+        lim.put("can_add", Math.max(0, Math.min(MAX_ITEMS - active, MAX_ROWS - cur.size())));
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("status", status);
+        out.put("base_run_id", last == null ? 0 : last.getRunId());
+        out.put("attach_id", oc.attachId);
+        out.put("source_name", sourceName(bidCaseId, oc.attachId));
+        out.put("list_key", ok ? listKey(oc.attachId, oc.parsed) : null);
+        out.put("result", oc.result);
+        out.put("tried", oc.tried);
+        out.put("candidates", cands);
+        out.put("skipped_pii", sc == null ? 0 : sc.piiSkipped);
+        out.put("skipped_same_in_file", ok ? oc.parsed.dupInFile : 0);
+        out.put("limits", lim);
+        out.put("notes", notes);
+        return out;
+    }
+
+    /** 공고 파일의 보일 이름(importBlock 의 source_files 와 같은 safeName). 없으면 null. */
+    private String sourceName(String bidCaseId, Long attachId) {
+        if (attachId == null) {
+            return null;
+        }
+        for (BidPrepAttach a : mapper.selectAttachList(bidCaseId)) {
+            if (attachId.equals(a.getAttachId())) {
+                return AttachNoticeBasisSource.safeName(a.getOrigName());
+            }
+        }
+        return null;
     }
 
     /**
      * 가져오기 저장(같은 트랜잭션: 항목·기록·원문 줄·이력·감사). 첫 문장이 건 잠금 — 그 뒤 읽기는 최신(security C8).
      * base_run_id 가 지금 마지막 가져오기 번호와 다르면 409 STALE_IMPORT(두 사람이 동시에 눌러도 한 번만 들어간다).
-     * AUTO 는 잠금 안에서 다시 보고 필요 없으면 ran=false(쓰기 없음, 감사만). 쓴 첨부가 그 사이 무효가 됐으면 409 STALE_IMPORT.
+     * AUTO(12-12 이후)는 아무것도 읽지도 넣지도 않는다 — 감사 OK 한 줄만(옛 화면 호환). SELECTED 는 후보 보기가 준 (attach_id·list_key·cand_no)만 받고,
+     * 읽은 결과의 첨부 번호·list_key 가 다르거나 공고가 그 사이 무효가 됐으면 409 STALE_IMPORT, 번호가 범위 밖이거나 파일 안 중복으로 버려진 것이면 400.
      * <b>저장 직전 개인정보 재검사(security 12-01, fail-closed)</b>: 저장할 글 전부를 SubmitDocRules.screen 으로 다시 본다 — 서류 칸에서 걸리면 그 서류는 넣지 않고(skipped_pii),
      * 원문 줄·안내에서 걸리면 글을 NULL 로 두고 역할을 PII 로 바꾼다.
-     * 같은 이름(SubmitDocRules.key — 같은 묶음 안) 은 건너뛴다(미사용 서류도 '이미 있음'). 준비 목록 50개(미사용 제외)·미사용 포함 100개 한도를 넘는 것은 SKIP_LIMIT. 기본 구분 REQ.
-     * MANUAL 인데 같은 첨부·같은 결과이고 넣은 서류가 0 이면 원문 줄(L)을 다시 쓰지 않는다(안내 N 은 '최근 성공 회' 기준이라 쓴다).
+     * 같은 이름(SubmitDocRules.key — 같은 묶음 안) 은 건너뛴다(미사용 서류도 '이미 있음', 되살리지 않는다). 이름을 뺀 반영 수가 준비 목록 50개(미사용 제외)·미사용 포함 100개를 넘으면
+     * 아무것도 쓰지 않고 409 ITEM_LIMIT(G1). 기본 구분 REQ. 원문 줄(L)은 넣은 서류가 있을 때만 쓴다(안내 N 은 늘 쓴다).
      */
     @Transactional
     public Map<String, Object> applyImport(SysUser me, Actor actor, String bidCaseId, String trigger, long baseRun, Long noticeMax,
-                                           PrepSubmitImportService.Outcome oc, BoardUiIds.Ui ui) {
+                                           PrepSubmitImportService.Outcome oc, PrepSubmitImportService.Selection sel, BoardUiIds.Ui ui) {
         String state = lockWrite(me, bidCaseId);
         List<BidPrepDocImport> runs = docs.selectRunsForUpdate(bidCaseId);   // RUN_ID 내림차순
         long lastRun = runs.isEmpty() ? 0 : runs.get(0).getRunId();
         if (lastRun != baseRun) {
             throw staleImport(lastRun);
         }
-        List<BidPrepDocItem> cur = docs.selectItemsForUpdate(bidCaseId);
-        boolean anyOk = false;
-        for (BidPrepDocImport r : runs) {
-            if (PrepSubmitImportService.OK.equals(r.getResultCd())) {
-                anyOk = true;
-                break;
-            }
-        }
-        if (PrepSubmitImportService.AUTO.equals(trigger) && (oc.skip || !cur.isEmpty() || anyOk)) {
+        if (PrepSubmitImportService.AUTO.equals(trigger)) {   // A2 — 쓰기 없음, 감사만
             audit.record(bidCaseId, "SD_IMPORT", "OK", state, "SUBMIT", null, actor, ui);
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("ran", false);
             out.put("import", importBlock(bidCaseId, true));
             return out;
         }
-        if (oc.attachId != null && !stillNotice(bidCaseId, oc.attachId)) {
+        List<BidPrepDocItem> cur = docs.selectItemsForUpdate(bidCaseId);
+        // 읽은 결과가 후보 보기 때와 같은 것인지 — 아니면 409(번호가 다른 서류를 가리킬 수 없다)
+        if (!PrepSubmitImportService.OK.equals(oc.result) || oc.parsed == null || oc.attachId == null
+                || oc.attachId.longValue() != sel.attachId || !stillNotice(bidCaseId, oc.attachId)
+                || !sel.listKey.equals(listKey(oc.attachId, oc.parsed))) {
             throw staleImport(lastRun);
         }
         String now = Times.nowIso();
         int verified = BoardMaterialService.verified(actor);
-        SubmitDocRules.Screened sc = oc.parsed == null ? null
-                : SubmitDocRules.screen(oc.parsed, System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(SCREEN_MS));
+        SubmitDocRules.Screened sc = SubmitDocRules.screen(oc.parsed, System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(SCREEN_MS));
+        Map<SubmitDocRules.Doc, Integer> pos = new IdentityHashMap<>();
+        for (int i = 0; i < oc.parsed.docs.size(); i++) {
+            pos.put(oc.parsed.docs.get(i), i);
+        }
+        Map<Integer, SubmitDocRules.Doc> passed = new HashMap<>();
+        for (SubmitDocRules.Doc d : sc.docs) {
+            passed.put(pos.get(d), d);
+        }
         Set<String> have = new HashSet<>();
         for (BidPrepDocItem it : cur) {
             have.add(SubmitDocRules.key(it.getGroupName(), it.getDocName()));
         }
         List<SubmitDocRules.Doc> add = new ArrayList<>();
-        int same = oc.parsed == null ? 0 : oc.parsed.dupInFile, limit = 0;
-        int piiSkipped = sc == null ? 0 : sc.piiSkipped;
-        if (PrepSubmitImportService.OK.equals(oc.result) && sc != null) {
-            for (SubmitDocRules.Doc d : sc.docs) {
-                String k = SubmitDocRules.key(d.group, d.name);
-                if (have.contains(k)) {
-                    same++;
-                    continue;
-                }
-                if (activeCount(cur) + add.size() >= MAX_ITEMS || cur.size() + add.size() >= MAX_ROWS) {   // 준비 목록 50 · 미사용 포함 100 둘 다
-                    limit++;
-                    continue;
-                }
-                have.add(k);
-                add.add(d);
+        int same = 0, piiSkipped = 0;
+        for (Integer no : sel.nos) {
+            if (no >= oc.parsed.docs.size() || oc.parsed.docs.get(no).dropped) {
+                throw bad("반영할 서류를 다시 고른 뒤 눌러 주세요.");   // 400 — 값을 싣지 않는다
             }
+            SubmitDocRules.Doc d = passed.get(no);
+            if (d == null) {   // 후보 보기 뒤 재검사에 걸림 — 넣지 않는다
+                piiSkipped++;
+                continue;
+            }
+            if (!have.add(SubmitDocRules.key(d.group, d.name))) {   // 이미 있음·미사용에 있음
+                same++;
+                continue;
+            }
+            add.add(d);
         }
-        boolean skipLines = PrepSubmitImportService.MANUAL.equals(trigger) && sc != null && add.isEmpty() && !runs.isEmpty()
-                && oc.attachId != null && oc.attachId.equals(runs.get(0).getAttachId())
-                && oc.result != null && oc.result.equals(runs.get(0).getResultCd());
+        requireRoom(cur, add.size());   // G1 — 넘으면 409 ITEM_LIMIT, 아직 아무것도 쓰지 않았다
+        int limit = 0;
+        boolean skipLines = add.isEmpty();
         BidPrepDocImport run = new BidPrepDocImport();
         run.setBidCaseId(bidCaseId);
         run.setTriggerCd(trigger);
@@ -595,6 +711,7 @@ public class PrepSubmitDocService {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ran", true);
         out.put("added", added);
+        out.put("skipped_same", same);        // 이미 목록·미사용에 있어 넣지 않은 수
         out.put("skipped_pii", piiSkipped);   // 개인정보로 보여 넣지 않은 서류 수(이름·값은 싣지 않는다)
         out.put("summary", s.summary);
         out.put("limits", s.limits);
@@ -692,7 +809,12 @@ public class PrepSubmitDocService {
         b.put("notice_count", notices.size());
         long seen = last == null || last.getNoticeMaxId() == null ? 0 : last.getNoticeMaxId();
         b.put("new_notice", last != null && noticeMax != null && noticeMax > seen);
-        b.put("auto_ready", canEdit && autoReady(bidCaseId, noticeMax));
+        b.put("auto_ready", false);   // 12-12 자동 가져오기 중단 — 옛 화면용으로 키만 남긴다(다음 배포에서 삭제)
+        java.util.function.BiFunction<String, Long, Object[]> ci = candInfo;
+        Object[] info = ci == null ? null : ci.apply(bidCaseId, noticeMax);
+        b.put("cand_status", info == null ? PrepSubmitImportService.ST_NONE : info[0]);   // 미리 읽은 후보의 상태(파일을 읽지 않는다) — READY·READING·NONE·FAILED
+        b.put("cand_count", info == null ? 0 : info[1]);                                   // 후보 수(개인정보 재검사를 지난 것)
+        b.put("can_import", canEdit && noticeMax != null && !leadLocked(bidCaseId));   // 후보 보기·반영을 시작할 수 있나(결재 잠금 중이면 false)
         b.put("reason_now", noticeMax == null ? PrepSubmitImportService.NO_NOTICE : null);
         List<Map<String, Object>> notes = new ArrayList<>();
         for (BidPrepDocSrc n : docs.selectLatestOkNotes(bidCaseId)) {
@@ -710,6 +832,18 @@ public class PrepSubmitDocService {
         }
         b.put("source_files", files);
         return b;
+    }
+
+    /**
+     * 결재 잠금 여부(표시용). 목록은 읽기 전용 트랜잭션이라 잠금 읽기를 쓰지 않는 reasonFrom 식과 같은 판단이 필요한데, 여기서는 PrepLeadLock.reasonOf 를 쓴다
+     * (건 행 잠금 읽기 — 읽기 전용 트랜잭션에서 MySQL 도 허용). 잠금 판정이 예외로 실패하면 '잠김 아님'으로 두지 않고 false(can_import)가 되게 true 를 돌려준다.
+     */
+    private boolean leadLocked(String bidCaseId) {
+        try {
+            return leadLock.reasonOf(bidCaseId) != null;
+        } catch (RuntimeException e) {
+            return true;
+        }
     }
 
     private static ApiException staleImport(long currentRun) {
@@ -972,6 +1106,8 @@ public class PrepSubmitDocService {
             m.put("status", status);
             m.put("checked", it.getCheckedYn() == 1);
             m.put("unused", isUnused);
+            // 12-12 — 시스템 일괄 정리(103)로 옮겼으면 true(미사용이면서 UNUSED_BY NULL). 사람 이름·사번은 싣지 않는다(사용자 11-29 결정 유지)
+            m.put("unused_by_system", isUnused && it.getUnusedBy() == null);
             // 체크한 사람·시각은 싣지 않는다(사용자 11-29 밤) — DB CHECKED_*·이력 DOC_CHECK/UNCHECK·감사 SD_ITEM_CHECK 에만 남는다. 미사용 처리한 사람·시각도 같다(UNUSED_*·이력·감사).
             if (isUnused) {
                 s.unused.add(m);   // position 은 미사용을 포함한 번호 그대로(고정)

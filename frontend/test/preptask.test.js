@@ -526,11 +526,11 @@ test('submitDocsHtml 빈 화면: 서버 사유 코드(NO_NOTICE·PII_UNCHECKED·
   const edit = function (imp) { return pt.submitDocsHtml(sdState(empty(imp)), SD_CTX); };
   const view = function (imp) { return pt.submitDocsHtml(sdState(empty(imp, { can_edit: false, edit_block: 'NOT_ASSIGNEE' })), SD_CTX); };
   const cases = [
-    [{ reason_now: 'NO_NOTICE' }, '공고 파일로 올린 문서가 없어', '아직 제출서류 목록이 없습니다. 공고 파일이 올라오면'],
-    [{ last_run: run('PII_UNCHECKED'), notice_count: 1, source_files: file, base_run_id: 3 }, '은 아직 개인정보 검사를 지나지 않아 읽지 않았습니다. 검사가 끝난 파일이면 [공고문에서 가져오기]를 다시 누르고, 검사하지 못한 파일이면 hwpx·docx·글자 있는 pdf로 다시 올리세요', '공고 파일의 개인정보 검사가 끝나면 담당 영업이 목록을 만듭니다'],
+    [{ reason_now: 'NO_NOTICE' }, '공고 파일이 아직 없어 불러올 수 없습니다', '아직 제출서류 목록이 없습니다. 공고 파일이 올라오면'],
+    [{ last_run: run('PII_UNCHECKED'), notice_count: 1, source_files: file, base_run_id: 3 }, '은 아직 개인정보 검사를 지나지 않아 읽지 않았습니다. 검사가 끝난 파일이면 [AI-서류 목록 확인하기]를 다시 누르고, 검사하지 못한 파일이면 hwpx·docx·글자 있는 pdf로 다시 올리세요', '공고 파일의 개인정보 검사가 끝나면 담당 영업이 목록을 만듭니다'],
     [{ last_run: run('NO_TEXT_PDF'), notice_count: 1, source_files: file, base_run_id: 3 }, '글자를 꺼낼 수 없습니다(스캔본이거나', '공고 파일을 읽을 수 없어 담당 영업이 직접 적습니다'],
     [{ last_run: run('NO_SECTION'), notice_count: 1, source_files: file, base_run_id: 3 }, '\'제출서류\'나 \'구비서류\' 제목을 찾지 못했습니다', '공고 파일을 읽을 수 없어 담당 영업이 직접 적습니다'],
-    [{ last_run: run('READ_FAILED'), notice_count: 1, source_files: file, base_run_id: 3 }, '을 읽지 못했습니다. 시간이 오래 걸려 끊긴 것일 수 있으니 잠시 뒤 [공고문에서 가져오기]를 다시 눌러 보세요', '공고 파일을 읽을 수 없어 담당 영업이 직접 적습니다'],
+    [{ last_run: run('READ_FAILED'), notice_count: 1, source_files: file, base_run_id: 3 }, '을 읽지 못했습니다. 시간이 오래 걸려 끊긴 것일 수 있으니 잠시 뒤 [AI-서류 목록 확인하기]를 다시 눌러 보세요. 그래도 되지 않으면 같은 공고의 hwpx·docx·pdf 파일을', '공고 파일을 읽을 수 없어 담당 영업이 직접 적습니다'],
   ];
   cases.forEach(function (c) {
     const e = sdQ(edit(c[0])), v = sdQ(view(c[0]));
@@ -541,11 +541,15 @@ test('submitDocsHtml 빈 화면: 서버 사유 코드(NO_NOTICE·PII_UNCHECKED·
   });
   assert.ok(edit(cases[1][0]).indexOf('중랑구 금고지정 공고.pdf') > 0, '파일 이름이 문장에 들어간다');
   assert.ok(sdQ(edit(cases[0][0])).indexOf('\'입찰공고확인\' 단계에서') > 0 && !/\d\s*단계/.test(edit(cases[0][0])), '단계는 번호가 아니라 이름으로');
-  // 사유 없이 공고만 있고 아직 안 가져옴 → 안내 문장 + [공고문에서 가져오기]
+  // 사유 없이 공고만 있고 목록이 비었음 → 안내 문장 + [AI-서류 목록 확인하기](이름은 늘 같다)
   const have = edit({ notice_count: 1, source_files: file, auto_ready: false });
-  assert.ok(have.indexOf('[공고문에서 가져오기]를 누르면 제출서류 부분을 읽어') > 0 && have.indexOf('>공고문에서 가져오기</button>') > 0);
+  assert.ok(have.indexOf('[AI-서류 목록 확인하기]를 누르면 공고에서 읽은 서류 중 고른 것만 넣습니다') > 0 && have.indexOf('>AI-서류 목록 확인하기</button>') > 0 && have.indexOf('가져오') < 0);
   assert.ok(view({ notice_count: 1, source_files: file }).indexOf('목록은 이 건의 담당 영업이 만듭니다') > 0);
-  assert.ok(edit({ last_run: run('NO_SECTION'), notice_count: 1, source_files: file, base_run_id: 3 }).indexOf('>공고문에서 다시 가져오기</button>') > 0, '가져온 적 있으면 다시 가져오기');
+  assert.ok(edit({ last_run: run('NO_SECTION'), notice_count: 1, source_files: file, base_run_id: 3 }).indexOf('>AI-서류 목록 확인하기</button>') > 0, '실패한 적 있어도 같은 이름');
+  // 공고 파일 없음(can_import false): 단추는 aria-disabled + 이유 줄 연결, 빈 목록 안내는 id sd-ihint
+  const nf = edit({ can_import: false, notice_count: 0 });
+  assert.ok(/data-act="sd-import" aria-disabled="true" aria-describedby="sd-ihint">AI-서류 목록 확인하기</.test(nf) && /id="sd-ihint"/.test(nf) && nf.indexOf('공고 파일이 아직 없어 불러올 수 없습니다') > 0);
+  assert.ok(edit({ can_import: true, notice_count: 1, source_files: file }).indexOf('aria-disabled="true" aria-describedby="sd-ihint"') < 0, '불러올 수 있으면 막지 않는다');
 });
 
 test('submitDocsHtml 목록(묶음 있음): 묶음 상자·n/m·출처·원문 단추·표 5열·접근성, 서버 글은 모두 이스케이프', function () {
@@ -569,14 +573,17 @@ test('submitDocsHtml 목록(묶음 있음): 묶음 상자·n/m·출처·원문 �
   // 이스케이프: 공고에서 온 글(파일 이름·주의 문구)에 태그가 그대로 들어가지 않는다
   assert.ok(h.indexOf('정정공고 <b>') < 0 && h.indexOf('<원본대조필>') < 0 && h.indexOf('&lt;원본대조필&gt;') > 0);
   // ③ 가져오기 상태 · ⑤ 주의 문구 · ⑥ 안내 · ⑩ 참조 안내
-  assert.ok(sdQ(h).indexOf('12-01에 공고 파일 \'정정공고 &lt;b&gt;.pdf\'에서 서류 4개를 가져왔습니다. 묶음 2개로 나눴습니다. 이름이 같은 2개는 건너뛰었습니다.') > 0);
+  assert.ok(sdQ(h).indexOf('12-01에 공고 파일 \'정정공고 &lt;b&gt;.pdf\'에서 불러온 서류 4개가 목록에 있습니다. 묶음 2개로 나눴습니다. 이름이 같은 2개는 건너뛰었습니다.') > 0);
   assert.ok(h.indexOf('<p class="sd-box"><b>공고문 주의 문구</b><q>사본 제출시 &lt;원본대조필&gt;</q></p>') > 0);
   assert.ok(h.indexOf('id="sd-hint"') < 0 && h.indexOf('aria-describedby="sd-hint"') < 0 && h.indexOf('두 번') < 0, '누르는 법 안내 문구는 두지 않는다(12-11)');
   assert.ok(h.indexOf('<div class="sd-box is-ref"><b>공고문 안내</b>(서류로 넣지 않음) <q>기타 제안요청서에서 요구하는 서류</q><p>공고문이 다른 문서에서 정하는 서류가 있다고 적고 있습니다. 그 문서를 보고 필요한 서류를 [서류 추가]로 적으세요.</p></div>') > 0);
   assert.ok(h.indexOf('이 화면에는 파일을 올리지 않습니다.') > 0);
   // 원문 단추: 처음에는 접힘(원문 줄은 눌렀을 때 받는다), aria-expanded
   assert.ok(/<button type="button" class="sd-orig-btn" data-act="sd-orig" data-grp="1" aria-expanded="false"><span>원문 보기<\/span>/.test(h));
-  assert.ok(h.indexOf('data-act="sd-import">공고문에서 다시 가져오기</button>') > 0, '가져온 적 있으면 다시 가져오기');
+  assert.ok(h.indexOf('data-act="sd-import">AI-서류 목록 확인하기</button>') > 0 && h.indexOf('다시 가져오기') < 0, '머리 단추 이름은 늘 같다');
+  assert.ok(h.indexOf('id="sd-ready"') < 0, '준비 안내는 서버가 READY라고 할 때만');
+  const rd = sdImported(); rd.import.cand_status = 'READY'; rd.import.cand_count = 7;
+  assert.ok(pt.submitDocsHtml(sdState(rd), SD_CTX).indexOf('<p class="sd-sum2" id="sd-ready">AI가 공고에서 서류 7개를 찾아 두었습니다. [AI-서류 목록 확인하기]로 보고 고르세요.</p>') > 0);
 });
 
 test('submitDocsHtml 원문 보기: 서버 원문 줄을 묶음·서류 번호에 맞춰 보인다(불러오는 중·실패·펼침)', function () {
@@ -627,8 +634,6 @@ test('submitDocsHtml 요약: 모두 준비됨(+완료 체크로 가기·보기�
   assert.ok(sub.indexOf('선택 1개 중 0개 준비됨, 해당 없음 1개, 미사용 1개 (숫자에 넣지 않음)') > 0);
   const fullList = pt.submitDocsHtml(sdState(sdList({ limits: { max_items: 50, items_left: 0, max_rows: 100, rows_left: 80 } })), SD_CTX);
   assert.ok(fullList.indexOf('서류가 50개라 더 추가할 수 없습니다.') > 0 && /data-act="sd-add" aria-disabled="true"/.test(fullList));
-  const busy = pt.submitDocsHtml(sdState(mk(1, 2), { importing: true }), SD_CTX);
-  assert.ok(/data-act="sd-import" aria-disabled="true">가져오는 중…</.test(busy) && busy.indexOf('<p class="sd-src" role="status">공고 파일을 읽는 중…</p>') > 0);
 });
 
 test('submitDocsHtml [행 추가]: 담당이면 0건이든 있든 늘 보이고(0건은 안내 문구 바로 아래), 초안이 있을 때만 표·[저장], 보기만은 없음', function () {
@@ -660,10 +665,10 @@ test('submitDocsHtml 새 공고·미사용: 새 공고 알림(담당 단추·보
   const base = sdImported();
   const d = Object.assign({}, base, { import: Object.assign({}, base.import, { new_notice: true, source_files: { 7: '옛.pdf', 9: '정정.hwpx' } }) });
   const edit = pt.submitDocsHtml(sdState(d), SD_CTX);
-  assert.ok(sdQ(edit).indexOf('<div class="sd-box is-new"><b>새 공고 있음</b>공고 파일 \'정정.hwpx\'가 새로 올라왔습니다.') > 0 && /is-new.*data-act="sd-import" data-where="new">공고문에서 다시 가져오기<\/button><\/div><\/div>/.test(edit), '새 공고 상자 안 단추는 data-where로 머리 단추와 구분');
+  assert.ok(sdQ(edit).indexOf('<div class="sd-box is-new"><b>새 공고 있음</b><span id="sd-newtxt">공고 파일 \'정정.hwpx\'가 새로 올라왔습니다.') > 0 && /is-new.*data-act="sd-import" data-where="new" aria-describedby="sd-newtxt">AI-서류 목록 확인하기<\/button><\/div><\/div>/.test(edit), '새 공고 상자 안 단추는 data-where로 머리 단추와 구분, 상자 문장과 aria-describedby');
   assert.strictEqual((edit.match(/data-act="sd-import"/g) || []).length, 2);
   const view = pt.submitDocsHtml(sdState(Object.assign({}, d, { can_edit: false })), SD_CTX);
-  assert.ok(view.indexOf('목록은 이 건의 담당 영업이 다시 가져옵니다.') > 0 && view.split('class="sd-box is-new"')[1].split('</div>')[0].indexOf('data-act') < 0, '보기만: 새 공고 알림에 단추 없음');
+  assert.ok(view.indexOf('목록은 이 건의 담당 영업이 고칩니다.') > 0 && view.split('class="sd-box is-new"')[1].split('</div>')[0].indexOf('data-act') < 0, '보기만: 새 공고 알림에 단추 없음');
   assert.ok(/<details class="sd-unused"><summary>미사용 서류 <b>1<\/b>개<\/summary>/.test(edit) && edit.indexOf('<span>원래 묶음: 제안서</span>') > 0);
   assert.ok(/<details class="sd-unused" open>/.test(pt.submitDocsHtml(sdState(d, { unusedOpen: true }), SD_CTX)));
   assert.ok(edit.indexOf('줄을 누르면 준비 서류로 되돌릴 수 있습니다.') > 0 && view.indexOf('줄을 누르면 준비 서류로') < 0, '보기만은 되돌리기 문장을 뺀다');
@@ -716,9 +721,17 @@ test('sdError: 서버 오류 → 자리·문구·뒤 동작(상태 줄·창·칸
   });
   assert.strictEqual(e('unuse', 0, null, { name: 'A' }).text, '\'A\'을 옮기지 못했습니다. 서버에 연결되지 않았습니다. 잠시 뒤 다시 누르세요.');
   assert.strictEqual(e('unuse', 0, null, {}).where, 'dlg');
-  assert.ok(e('import', 0, null, {}).text.indexOf('공고문에서 가져오지 못했습니다. 서버에 연결되지 않았습니다.') === 0 && e('import', 0, null, {}).where === 'line');
-  assert.ok(e('import', 409, { code: 'BUSY' }, {}).text.indexOf('다른 담당자가 지금 가져오는 중입니다') > 0);
-  assert.strictEqual(e('import', 409, { code: 'STALE_IMPORT', base_run_id: 9 }, {}).after, 'reload');
+  assert.ok(e('import', 0, null, {}).text === '반영하지 못했습니다. 서버에 연결되지 않았습니다. 잠시 뒤 다시 누르세요.' && e('import', 0, null, {}).where === 'dlg');
+  assert.ok(e('cand', 0, null, {}).text.indexOf('후보를 불러오지 못했습니다. 서버에 연결되지 않았습니다.') === 0 && e('cand', 0, null, {}).where === 'dlg');
+  assert.ok(e('cand', 409, { code: 'BUSY' }, {}).text.indexOf('다른 담당자가 지금 공고 파일을 읽는 중입니다') > 0 && e('import', 409, { code: 'BUSY' }, {}).where === 'dlg');
+  const stl = e('import', 409, { code: 'STALE_IMPORT', base_run_id: 9 }, {});
+  assert.ok(stl.stale === true && stl.where === 'dlg' && stl.text.indexOf('후보를 다시 읽었으니 다시 고른 뒤') > 0, 'STALE_IMPORT: 창 안 오류 + 다시 읽기');
+  const il = e('import', 409, { code: 'ITEM_LIMIT', can_add: 3, max: 50 }, {});
+  assert.ok(il.limit === true && il.can === 3 && il.text === '그사이 서류가 늘어 더 넣을 수 있는 서류가 3개입니다. 고른 서류를 3개 이하로 줄인 뒤 다시 누르세요.');
+  assert.strictEqual(e('import', 400, { code: 'BAD_VALUE', message: 'x' }, {}).text, '반영하지 못했습니다. 창을 닫고 [AI-서류 목록 확인하기]를 다시 누르세요.');
+  ['cand', 'import'].forEach(function (op) {
+    [[403, null], [404, null], [409, { code: 'STATE_CHANGED' }]].forEach(function (c) { assert.strictEqual(e(op, c[0], c[1], {}).after === 'closeReload' || e(op, c[0], c[1], {}).after === 'reload', true, op + c[0]); assert.strictEqual(e(op, c[0], c[1], {}).where, 'line'); });
+  });
   const lim = e('add', 409, { code: 'ITEM_LIMIT', max: 50, current: 48, can_add: 2 }, {});
   assert.ok(lim.where === 'field' && lim.text === '한 건에 서류는 50개까지 적을 수 있습니다. 지금 48개가 있어 2개까지 더할 수 있습니다.');
   assert.ok(e('restore', 409, { code: 'ITEM_LIMIT', max: 50 }, {}).text.indexOf('준비 서류로 올릴 수 없습니다') > 0);
@@ -757,6 +770,95 @@ test('sdDialogHtml: 수정·미사용·추가 창의 머리 단추·칸·이스�
   assert.ok(pt.sdDialogHtml({ kind: 'add', item: null, naReasons: nas, groups: [] }).indexOf('id="sd-grp"') < 0, '묶음이 없으면 select 없음');
 });
 
+// ── [AI-서류 목록 확인하기] 팝업(12-12) — 서버 후보 응답(status는 가정) → 모델·본문·머리 단추 ──
+function sdiRes(o) {
+  const c = function (no, g, n, ex, extra) { return Object.assign({ cand_no: no, group_name: g, doc_name: n, copies_text: '1부', memo: null, form_note: null, src_page: 3, src_line: 12 + no, src_note: '원문 ' + n, exists: ex || 'NONE', exists_item_id: null }, extra || {}); };
+  return Object.assign({ status: 'READY', base_run_id: 12, attach_id: 345, source_name: '가상 <공고>.hwpx', list_key: 'abcd', result: 'OK', tried: 1,
+    candidates: [c(0, '입찰참가 서류', '사업자등록증 사본'), c(1, '입찰참가 서류', '법인 인감증명서', 'NONE', { memo: '최근 3개월 이내' }), c(2, '입찰참가 서류', '사용인감계', 'LIVE'), c(3, '', '제안서 <b>', 'UNUSED', { src_page: null })],
+    skipped_pii: 2, skipped_same_in_file: 1, limits: { max_items: 50, items_left: 41, max_rows: 100, rows_left: 88, can_add: 41 },
+    notes: [{ kind: 'CAUTION', text: '사본 <주의>' }] }, o || {});
+}
+test('sdCandModel·sdImportBodyHtml: 후보 표(묶음별, 기본 체크 해제, 이미 있음 회색·disabled·칩, 원문 줄 숨김), 이스케이프', function () {
+  const m = pt.sdCandModel(sdiRes());
+  assert.ok(m.kind === 'ok' && m.cands.length === 4 && m.selectable === 2 && m.hasUnused === true && m.canAdd === 41 && m.baseRun === 12 && m.listKey === 'abcd');
+  assert.deepStrictEqual(m.groups.map(function (g) { return g.title; }), ['입찰참가 서류', '묶음 없음']);
+  const h = pt.sdImportBodyHtml(m, { picked: {}, orig: false });
+  assert.ok(h.indexOf(' checked') < 0, '기본 체크 해제');
+  assert.ok(/<input type="checkbox" id="sdi-c0" data-cand="0" aria-labelledby="sdi-n0">/.test(h) && /<label for="sdi-c0"><span id="sdi-n0">사업자등록증 사본<\/span>/.test(h));
+  assert.ok(/<tr class="is-have"><td class="sdi-c"><input type="checkbox" id="sdi-c2" data-cand="2" aria-labelledby="sdi-n2" disabled aria-describedby="sdi-x2">/.test(h) && h.indexOf('<span class="sdi-chip" id="sdi-x2">이미 목록에 있음</span>') > 0 && h.indexOf('<span class="sdi-chip" id="sdi-x3">미사용에 있음</span>') > 0);
+  assert.ok(h.indexOf('<span class="sdi-sub">비고: 최근 3개월 이내</span>') > 0 && h.indexOf('<span class="sdi-sub sdi-src" hidden>원문 3쪽 12번째 줄 「원문 사업자등록증 사본」</span>') > 0, '원문 줄은 hidden으로 두고 토글로 연다');
+  assert.ok(h.indexOf('원문 15번째 줄') > 0, '쪽이 없으면 줄만');
+  assert.ok(/<button type="button" id="sdi-orig" aria-pressed="false">원문 줄 보기<\/button>/.test(h) && pt.sdImportBodyHtml(m, { picked: {}, orig: true }).indexOf('aria-pressed="true">원문 줄 접기') > 0 && pt.sdImportBodyHtml(m, { picked: {}, orig: true }).indexOf('sdi-src" hidden') < 0);
+  assert.ok(h.indexOf('id="sdi-count" aria-live="polite">더 넣을 수 있는 서류 41개</span>') > 0 && h.indexOf('<p class="sdi-over" id="sdi-over" role="alert"></p>') > 0);
+  assert.ok(h.indexOf('<button type="button" id="sdi-all">모두 선택</button><button type="button" id="sdi-none">모두 해제</button>') > 0);
+  assert.ok(h.indexOf('<caption class="sr-only">입찰참가 서류 묶음 후보 (3개)</caption>') > 0 && h.indexOf('<th scope="col">고름</th><th scope="col">서류 이름</th><th scope="col">부수</th>') > 0);
+  assert.ok(h.indexOf('제안서 <b>') < 0 && h.indexOf('제안서 &lt;b&gt;') > 0 && h.indexOf('사본 &lt;주의&gt;') > 0 && h.indexOf('<주의>') < 0, '공고 글은 esc');
+  assert.ok(h.indexOf('미사용에 있는 서류는 창을 닫고') > 0 && h.indexOf('후보에서 뺀 서류가 2개') > 0 && h.indexOf('이름이 겹친 서류 1개는 한 번만') > 0);
+  assert.ok(h.indexOf('서류 후보 4개를 읽었습니다. 고를 수 있는 서류는 2개입니다.') > 0);
+  const picked = pt.sdImportBodyHtml(m, { picked: { 0: true, 2: true }, orig: false });
+  assert.ok(/id="sdi-c0" data-cand="0" aria-labelledby="sdi-n0" checked>/.test(picked) && !/id="sdi-c2"[^>]*checked/.test(picked), '고른 것만 체크, 회색 행은 체크되지 않는다');
+  assert.ok(picked.indexOf('고른 서류 2개, 더 넣을 수 있는 서류 41개') > 0 || picked.indexOf('고른 서류 1개, 더 넣을 수 있는 서류 41개') > 0);
+});
+
+test('sdImportCount·sdImportBlocked·머리 단추: 초과는 빨간 줄+[제출 서류 반영] aria-disabled, 0개는 막지 않음, 가득이면 막음', function () {
+  const m = pt.sdCandModel(sdiRes({ limits: { max_items: 50, can_add: 1 } }));
+  assert.strictEqual(pt.sdImportCount(m, 0).count, '더 넣을 수 있는 서류 1개');
+  assert.strictEqual(pt.sdImportCount(m, 2).count, '고른 서류 2개, 더 넣을 수 있는 서류 1개');
+  assert.strictEqual(pt.sdImportCount(m, 2).over, '더 넣을 수 있는 서류는 1개입니다. 고른 서류 2개 중 1개를 빼야 반영할 수 있습니다.');
+  assert.strictEqual(pt.sdImportCount(m, 1).over, '');
+  assert.strictEqual(pt.sdImportBlocked(m, 0), false, '0개는 막지 않는다(누르면 안내)');
+  assert.strictEqual(pt.sdImportBlocked(m, 2), true);
+  const acts = function (n, busy) { const p = {}; for (let i = 0; i < n; i += 1) p[i] = true; return pt.sdImportActsHtml(m, { picked: p, busy: busy }); };
+  assert.ok(acts(2).indexOf('id="sdi-go" class="dlg-go" aria-disabled="true" aria-describedby="sdi-over">제출 서류 반영</button>') > 0 && acts(2).indexOf('>취소</button>') > 0);
+  assert.ok(acts(1).indexOf('aria-disabled') < 0 && acts(0).indexOf('aria-disabled') < 0);
+  assert.ok(acts(1, true).indexOf('aria-disabled="true"') > 0 && acts(1, true).indexOf('반영하는 중…') > 0);
+  const full = pt.sdCandModel(sdiRes({ limits: { max_items: 50, can_add: 0 } }));
+  assert.strictEqual(pt.sdImportCount(full, 0).over, '서류가 50개라 더 넣을 수 없습니다. 쓰지 않는 서류를 [미사용으로] 옮겨도 50개에 그대로 들어갑니다.');
+  assert.strictEqual(pt.sdImportBlocked(full, 0), true);
+  assert.ok(pt.sdImportActsHtml(null, {}).indexOf('id="sdi-go" class="dlg-go" aria-disabled="true"') > 0, '읽는 중: 반영 단추는 막힘');
+  const allHave = pt.sdCandModel(sdiRes({ candidates: [{ cand_no: 0, group_name: 'A', doc_name: 'x', exists: 'LIVE', src_line: 1, src_note: 'x' }] }));
+  assert.ok(pt.sdImportActsHtml(allHave, {}).indexOf('id="sdi-close">닫기</button>') > 0 && pt.sdImportActsHtml(allHave, {}).indexOf('sdi-go') < 0, '모두 이미 있으면 [닫기]만');
+  assert.ok(pt.sdImportBodyHtml(allHave, {}).indexOf('공고의 서류가 모두 목록이나 미사용에 있어 더 넣을 서류가 없습니다.') > 0 && pt.sdImportBodyHtml(allHave, {}).indexOf('id="sdi-tools"') < 0);
+});
+
+test('sdCandModel status: READING은 [다시 확인]·스피너 없음, NONE·FAILED·result 실패는 기존 사유 문구, 후보 0개 안내', function () {
+  const rd = pt.sdCandModel({ status: 'READING', candidates: [] });
+  const h = pt.sdImportBodyHtml(rd, {});
+  assert.ok(rd.kind === 'reading' && h.indexOf('공고에서 서류 목록을 읽는 중입니다. 잠시 뒤 다시 눌러 주세요.') > 0 && h.indexOf('id="sdi-retry">다시 확인</button>') > 0 && h.toLowerCase().indexOf('spinner') < 0);
+  assert.ok(pt.sdImportActsHtml(rd, {}).indexOf('id="sdi-close">닫기</button>') > 0 && pt.sdImportActsHtml(rd, {}).indexOf('sdi-go') < 0);
+  const none = pt.sdCandModel({ status: 'NONE', candidates: [] });
+  assert.ok(none.kind === 'fail' && none.code === 'NO_NOTICE' && sdQ(pt.sdImportBodyHtml(none, {})).indexOf('올린 공고 파일이 없어 불러올 서류가 없습니다. \'입찰공고확인\' 단계에서') > 0 && pt.sdImportBodyHtml(none, {}).indexOf('sdi-retry') < 0);
+  const sec = pt.sdCandModel({ status: 'FAILED', result: 'NO_SECTION', source_name: '공고.pdf', candidates: [] });
+  assert.ok(sec.code === 'NO_SECTION' && sdQ(pt.sdImportBodyHtml(sec, {})).indexOf('공고 파일 \'공고.pdf\'에서 \'제출서류\'나 \'구비서류\' 제목을 찾지 못했습니다.') > 0);
+  const pii = pt.sdCandModel({ status: 'FAILED', result: 'PII_UNCHECKED', source_name: 'a.pdf', candidates: [] });
+  assert.ok(sdQ(pt.sdImportBodyHtml(pii, {})).indexOf('은 아직 개인정보 검사를 지나지 않아 읽지 않았습니다.') > 0 && pt.sdImportBodyHtml(pii, {}).indexOf('hwp 파일') < 0);
+  const ntp = pt.sdCandModel({ status: 'FAILED', result: 'NO_TEXT_PDF', candidates: [] });
+  assert.ok(pt.sdImportBodyHtml(ntp, {}).indexOf('글자를 꺼낼 수 없습니다(스캔본이거나 글자가 그림으로 들어간 PDF)') > 0);
+  const rf = pt.sdCandModel({ status: 'FAILED', source_name: 'b.pdf', candidates: [] });
+  assert.ok(rf.code === 'READ_FAILED' && pt.sdImportBodyHtml(rf, {}).indexOf('[다시 확인]을 누르세요') > 0 && pt.sdImportBodyHtml(rf, {}).indexOf('id="sdi-retry"') > 0);
+  assert.ok(pt.sdImportBodyHtml(pt.sdCandModel({ status: 'READY', candidates: [] }), {}).indexOf('공고에서 읽은 서류가 없습니다. 창을 닫고 [행 추가]나 [서류 추가]로 적으세요.') > 0);
+  assert.ok(pt.sdImportBodyHtml({ kind: 'error', cands: [], groups: [], notes: [] }, {}).indexOf('id="sdi-retry"') > 0);
+});
+
+test('sdImportDialogHtml·반영 문구: .dlg.dlg--wide, 접근성 연결, 시스템 일괄 정리 표시, 옛 가져오기 문구 없음', function () {
+  const d = pt.sdImportDialogHtml();
+  assert.ok(d.indexOf('class="dlg dlg--wide sdi-dlg" role="dialog" aria-modal="true" aria-labelledby="sdi-t" aria-describedby="sdi-hint"') > 0 && /<h2 class="dlg-t" id="sdi-t" tabindex="-1">AI-서류 목록 확인하기<\/h2>/.test(d));
+  assert.ok(d.indexOf('id="sdi-err" role="alert"') > 0 && d.indexOf('id="sdi-hint"') > 0 && d.indexOf('서류 목록을 불러오는 중…') > 0);
+  assert.strictEqual(pt.T.sd.okImport(3, 0, 0), '서류 3개를 제출 서류에 반영했습니다.');
+  assert.strictEqual(pt.T.sd.okImport(3, 2, 1), '서류 3개를 제출 서류에 반영했습니다. 이미 목록이나 미사용에 있는 2개는 건너뛰었습니다. 개인정보로 보여 넣지 않은 서류가 1개 있습니다.');
+  assert.strictEqual(pt.T.sd.okImport(0, 2, 0), '반영한 서류가 없습니다. 고른 서류 2개가 그사이 목록이나 미사용에 들어가 있었습니다.');
+  assert.ok(pt.T.sd.sdiHint('a.hwpx').indexOf('고른 서류는 구분 \'필수\'로 들어갑니다.') > 0);
+  const texts = JSON.stringify(pt.T.sd) + ['PII_UNCHECKED', 'READ_FAILED', 'NO_SECTION', 'NO_NOTICE'].map(function (c) { return pt.T.sd.fail(c, 'a', true) + pt.T.sd.sdiFail(c, 'a'); }).join('');
+  assert.ok(texts.indexOf('가져오기') < 0 && texts.indexOf('다시 가져') < 0 && texts.indexOf('공고문에서 가져') < 0 && texts.indexOf('더했습니다') < 0, '옛 가져오기 문구 없음');
+  assert.ok(!/hwp 파일|hwp 파일이거나/.test(texts), 'hwp 언급 삭제');
+  const itemOf = function (o) { return sdItem(Object.assign({ unused: true, src_cd: 'EXTRACT', src_attach_id: 7 }, o)); };
+  const sys = pt.sdDialogHtml({ kind: 'unused', item: itemOf({ unused_by_system: true }), file: '공고.pdf' });
+  assert.ok(sys.indexOf('<dt>옮긴 사람</dt><dd>시스템(일괄 정리)</dd>') > 0, '시스템이 옮긴 항목은 한 줄 표시');
+  const human = pt.sdDialogHtml({ kind: 'unused', item: itemOf({ unused_by_system: false }), file: '' });
+  assert.ok(human.indexOf('옮긴 사람') < 0, '시스템이 아니면 줄을 그리지 않는다');
+  assert.ok(pt.sdDialogHtml({ kind: 'unused', item: itemOf({}), file: '' }).indexOf('옮긴 사람') < 0, '서버가 칸을 보내지 않으면 쓰지 않는다');
+});
+
 test('제출서류 줄 한 번 누르기(12-11): 줄의 글자 칸은 창, 준비됨 칸·단추·링크·입력은 그 동작만', function () {
   const row = { name: 'tr' };
   // closest 흉내: 누른 자리의 조상 중에 있는 것(hits)만 맞는다
@@ -777,11 +879,12 @@ test('제출서류 줄 한 번 누르기(12-11): 줄의 글자 칸은 창, 준�
 });
 
 test('prep.js 제출서류 배선(정적): 한 번 누르기·Enter·방향키·체크·가져오기·원문·창, 요청 머리글 4종, 지우기·삭제 끝점 없음', function () {
-  ['onSdClick', 'onSdKey', 'SD_SKIP','sdOpenDlg', 'onSdCheck', 'sdImport', 'onSdOrig', 'onSdGoMark', 'stepSubmitDocs', 'dropSd'].forEach(function (k) {
+  ['onSdClick', 'onSdKey', 'SD_SKIP','sdOpenDlg', 'onSdCheck', 'sdOpenImport', 'onSdOrig', 'onSdGoMark', 'stepSubmitDocs', 'dropSd'].forEach(function (k) {
     assert.ok(PREP_SRC.indexOf(k) >= 0, k);
   });
-  ['sd_import', 'sd_source', 'sd_unuse', 'sd_restore', 'sd_open', 'sd_add', 'sd_edit', 'sd_check'].forEach(function (b) { assert.ok(PREP_SRC.indexOf('\'' + b + '\'') >= 0, b); });
-  assert.ok(/'\/import'\), \{ trigger: trigger, base_run_id: imp\.base_run_id \}/.test(PREP_SRC), 'base_run_id는 응답 값을 그대로');
+  ['sd_import', 'sd_candidates', 'sd_source', 'sd_unuse', 'sd_restore', 'sd_open', 'sd_add', 'sd_edit', 'sd_check'].forEach(function (b) { assert.ok(PREP_SRC.indexOf('\'' + b + '\'') >= 0, b); });
+  assert.ok(/'\/import'\), \{ trigger: 'SELECTED', base_run_id: m\.baseRun, attach_id: m\.attachId, list_key: m\.listKey, candidates: nos \}/.test(PREP_SRC), 'base_run_id·attach_id·list_key는 후보 응답 값을 그대로, 번호만 보낸다');
+  assert.ok(/sdUrl\(sd\.bid, '\/import\/candidates'\)/.test(PREP_SRC) && PREP_SRC.indexOf('\'AUTO\'') < 0 && PREP_SRC.indexOf('\'MANUAL\'') < 0 && PREP_SRC.indexOf('auto_ready') < 0, 'AUTO·MANUAL 호출과 auto_ready 의존이 없다');
   assert.ok(PREP_SRC.indexOf('sd_del') < 0 && !/submit-docs[^\n]*delete/.test(PREP_SRC), '삭제 끝점은 부르지 않는다');
   const block = PREP_SRC.slice(PREP_SRC.indexOf('제출서류 단계(단계 id SUBMIT_DOCS)'), PREP_SRC.indexOf('입찰 없음 알림 팝업(NEXT 98-1'));
   assert.ok(block.length > 2000 && block.indexOf('.innerHTML') < 0, '이 구간은 innerHTML에 공고 글을 넣지 않는다(textContent·esc 렌더러만)');
@@ -826,13 +929,12 @@ test('sdError 기본 갈래: 모르는 409 코드는 \'처리하지 못했습니
 });
 
 test('prep.js 제출서류 보완(qa 12-04): AUTO 1회·실패 뒤 다시 받기·옛 정수 부수·STALE 포커스·저장 중 값 유지·새 공고 단추 구분', function () {
-  assert.ok(/sd\.d\.can_edit === true && imp\.auto_ready === true\) \{ sd\.autoTried = true; sdImport\(sd, 'AUTO'\)/.test(PREP_SRC), 'AUTO는 담당·auto_ready일 때만, autoTried를 먼저 세운 뒤 한 번');
-  assert.strictEqual((PREP_SRC.match(/sdImport\(sd, 'AUTO'\)/g) || []).length, 1);
+  assert.ok(PREP_SRC.indexOf('autoTried') < 0 && PREP_SRC.indexOf('sdImport(') < 0, '화면을 열 때 자동으로 넣는 호출은 없다(12-12)');
   assert.ok(/S\.sd\.state === 'ok' \|\| S\.sd\.state === 'err'/.test(PREP_SRC) && PREP_SRC.indexOf('S.sd.state = \'loading\';') > 0, '불러오기 실패 뒤 단계를 다시 열면 다시 받는다');
   assert.ok(/common\.copies = st\.copies/.test(PREP_SRC) && /f\.cnt === st\.cnt0/.test(PREP_SRC), '옛 정수 부수는 고치지 않으면 정수 그대로(부수 변경으로 기록되지 않게)');
   assert.ok(/sdFail\(sd, st, ov, pt\.sdError\(op,[^\n]*'tr\.sd-row\[data-item="' \+ id \+ '"\]'\)/.test(PREP_SRC), '미사용·되돌리기 실패 뒤 포커스는 그 줄');
   assert.ok(/sd\.busy\[id\] = \{ want: want \}/.test(PREP_SRC) && /t\.checked = b && typeof b === 'object' \? b\.want/.test(PREP_SRC), '저장 중 두 번째 change는 진행 중인 값을 유지');
-  assert.ok(/'data-where'/.test(PREP_SRC) && /\[data-where="new"\]/.test(PREP_SRC) && /sdImport\(sdNow\(\), 'MANUAL', t\.getAttribute\('data-where'\)/.test(PREP_SRC), '새 공고 상자 안 단추를 포커스 키가 구분');
+  assert.ok(/'data-where'/.test(PREP_SRC) && /\[data-where="new"\]/.test(PREP_SRC) && /sdOpenImport\(sdNow\(\), t\.getAttribute\('data-where'\)/.test(PREP_SRC), '새 공고 상자 안 단추를 포커스 키가 구분');
 });
 
 test('bodyHtml 담당자 및 마감일정(PREP_PLAN): 준비 중 건이면 승인 요청 줄도 없다(작성 시작·작성 중 줄 없음), 작성 가능 건만 [제안서 작성하기](임시 — startBtn), 담당자 지정 전이면 안내만', function () {

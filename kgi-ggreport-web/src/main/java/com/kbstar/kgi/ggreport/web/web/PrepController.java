@@ -643,8 +643,8 @@ public class PrepController {
     }
 
     /**
-     * 공고에서 가져오기(NEXT 133 2차, 083) — 활성 담당자. 본문 {trigger: AUTO|MANUAL, base_run_id}. 성공 감사는 서비스(같은 트랜잭션), 실패 줄(403·404·409 BUSY/STALE_IMPORT)은 run.
-     * 파일을 읽기 전에 열람 404 → 담당 403 → 상태 409 → 입력 400 을 끝낸다.
+     * 공고에서 가져오기(NEXT 133 2차, 083) — 활성 담당자. 본문 {trigger: SELECTED|AUTO(무시), base_run_id, attach_id, list_key, candidates[cand_no]}. 성공 감사는 서비스(같은 트랜잭션), 실패 줄(403·404·409 BUSY/STALE_IMPORT)은 run.
+     * 파일을 읽기 전에 열람 404 → 담당 403 → 상태 409 → 입력 400 을 끝낸다. 후보는 GET …/import/candidates 로 먼저 본다.
      */
     @PostMapping("/bidcases/{bidCaseId}/prep/submit-docs/import")
     public Map<String, Object> submitDocImport(@PathVariable String bidCaseId, @RequestBody(required = false) PrepIn.DocImport body,
@@ -652,6 +652,13 @@ public class PrepController {
         Actor actor = Actor.of(req);
         BoardUiIds.Ui ui = PrepUiIds.forSubmitDoc(req, PrepUiIds.SD_IMPORT);
         return run(req, bidCaseId, "SD_IMPORT", "SUBMIT", null, ui, true, me -> importer.runImport(me, actor, bidCaseId, body, ui));
+    }
+
+    /** 공고에서 읽은 후보 보기(저장 없음) — 활성 담당자. 반영은 POST …/import(trigger SELECTED). 읽기 감사(SD_CANDIDATES)는 run 이 응답 전에(본문·후보 글 없음, 첨부 번호만). */
+    @GetMapping("/bidcases/{bidCaseId}/prep/submit-docs/import/candidates")
+    public Map<String, Object> submitDocCandidates(@PathVariable String bidCaseId, HttpServletRequest req) {
+        return run(req, bidCaseId, "SD_CANDIDATES", "SUBMIT", null, PrepUiIds.forSubmitDoc(req, PrepUiIds.SD_CANDIDATES), false,
+                me -> importer.candidates(me, bidCaseId));
     }
 
     /** 가져온 원문 줄(선택지 R2) — 열람 규칙은 목록과 같다(그 밖 404). 읽기 감사는 run 이 응답 전에. */

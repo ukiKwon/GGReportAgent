@@ -1,0 +1,61 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>시안 — AI-서류 목록 확인하기</title>
+<style>
+:root{--bg:#d9dee5;--panel:#fff;--panel2:#f6f7f9;--line:#9aa3ad;--line-strong:#4f5963;--fg:#1e2124;--muted:#464c53;--red:#bd2c0f;--accent-color:#0b50d0;--r:4px;--r-lg:6px}
+body{margin:0;padding:32px;background:var(--bg);font:15px/1.5 "KB Text","Malgun Gothic",sans-serif;color:var(--fg);display:grid;gap:32px;justify-items:center}
+button{font:inherit;font-size:14px;min-height:32px;padding:4px 12px;background:#fff;border:1px solid var(--line-strong);border-radius:var(--r);color:var(--fg);cursor:pointer}
+button:hover{background:var(--panel2);border-color:var(--fg)}
+button[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--fg);outline-offset:2px;box-shadow:0 0 0 4px #fff}
+.dlg{width:min(720px,calc(100vw - 32px));max-height:640px;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);overflow:hidden}
+.dlg-bar{min-height:52px;display:flex;align-items:center;gap:12px;padding:0 12px 0 24px;background:var(--panel2);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.dlg-t{flex:1;margin:0;font-size:18px;font-weight:700;letter-spacing:-.01em}
+.dlg-acts{display:flex;gap:8px}.dlg-go{border-color:var(--accent-color);font-weight:700}
+.dlg-hint{margin:0;padding:8px 24px;font-size:14px;color:var(--muted);border-bottom:1px solid var(--line)}
+.dlg-body{overflow:auto;padding:0 24px 16px}
+.tools{position:sticky;top:0;background:var(--panel);display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);z-index:1}
+.tools .cnt{margin-left:auto;font-size:14px;color:var(--muted)}.tools .cnt b{color:var(--fg)}
+.over{flex-basis:100%;margin:0;font-size:14px;color:var(--red)}
+h3{display:flex;align-items:baseline;gap:8px;margin:16px 0 8px;font-size:16px;font-weight:700}h3 span{font-size:14px;font-weight:400;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:14px;border:1px solid var(--line-strong)}
+th{background:#eef1f5;font-weight:600;text-align:center;padding:8px;border-bottom:1px solid var(--line-strong)}
+td{padding:8px;border-top:1px solid var(--line);vertical-align:baseline}
+td.c{text-align:center;width:48px}td.cp{text-align:center;width:120px}
+td label{display:block;cursor:pointer}
+.sub{display:block;margin-top:2px;color:var(--muted)}
+.chip{display:inline-block;margin-left:8px;padding:0 8px;line-height:22px;border:1px solid var(--line-strong);border-radius:var(--r);background:#fff;color:var(--muted)}
+tr.is-have td{background:var(--panel2);color:var(--muted)}
+.note{margin:12px 0 0;font-size:14px;color:var(--muted)}
+.state{padding:24px 0;font-size:15px}
+@media (max-width:600px){.cp{display:none}}
+</style>
+<body>
+<!-- ① 고르는 중(초과) -->
+<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="t1" aria-describedby="h1">
+ <header class="dlg-bar"><h2 class="dlg-t" id="t1" tabindex="-1">AI-서류 목록 확인하기</h2>
+  <div class="dlg-acts"><button>취소</button><button class="dlg-go" aria-disabled="true" aria-describedby="ov1">제출 서류 반영</button></div></header>
+ <p class="dlg-hint" id="h1">공고 파일 '가상 공고.hwpx'에서 읽은 서류 후보입니다. 넣을 서류를 고른 뒤 [제출 서류 반영]을 누르세요. 고른 서류는 구분 '필수'로 들어갑니다.</p>
+ <div class="dlg-body">
+  <div class="tools"><button>모두 선택</button><button>모두 해제</button><button aria-pressed="true">원문 줄 접기</button>
+   <span class="cnt" aria-live="polite">고른 서류 <b>3</b>개, 더 넣을 수 있는 서류 <b>2</b>개</span>
+   <p class="over" id="ov1" role="alert">더 넣을 수 있는 서류는 2개입니다. 고른 서류 3개 중 1개를 빼야 반영할 수 있습니다.</p></div>
+  <h3 id="g1">입찰참가 서류 <span>서류 4개</span></h3>
+  <table aria-labelledby="g1"><caption class="sr" hidden>입찰참가 서류 묶음 후보 (4개)</caption>
+   <thead><tr><th>고름</th><th>서류 이름</th><th class="cp">부수</th></tr></thead><tbody>
+   <tr><td class="c"><input type="checkbox" id="c0" checked aria-labelledby="n0"></td><td><label for="c0"><span id="n0">사업자등록증 사본</span><span class="sub">원문 3쪽 12번째 줄 「가. 사업자등록증 사본 1부」</span></label></td><td class="cp">1부</td></tr>
+   <tr><td class="c"><input type="checkbox" id="c1" checked aria-labelledby="n1"></td><td><label for="c1"><span id="n1">법인 인감증명서</span><span class="sub">비고: 최근 3개월 이내 발행</span><span class="sub">원문 3쪽 13번째 줄 「나. 법인 인감증명서(최근 3개월 이내 발행분) 1부」</span></label></td><td class="cp">1부</td></tr>
+   <tr><td class="c"><input type="checkbox" id="c2" checked aria-labelledby="n2"></td><td><label for="c2"><span id="n2">제안서 원본</span><span class="sub">원문 3쪽 14번째 줄 「다. 제안서 원본 1부, 사본 12부」</span></label></td><td class="cp">13부(원본 1, 사본 12)</td></tr>
+   <tr class="is-have"><td class="c"><input type="checkbox" disabled aria-labelledby="n3" aria-describedby="x3"></td><td><span id="n3">사용인감계</span><span class="chip" id="x3">이미 목록에 있음</span><span class="sub">원문 3쪽 15번째 줄 「라. 사용인감계 1부」</span></td><td class="cp">1부</td></tr>
+  </tbody></table>
+  <p class="note">개인정보로 보이는 글이 있어 후보에서 뺀 서류가 1개 있습니다. 공고 원문을 보고 필요하면 창을 닫고 [서류 추가]로 적으세요.</p>
+ </div></div>
+
+<!-- ② 읽는 중 -->
+<div class="dlg" role="dialog" aria-labelledby="t2"><header class="dlg-bar"><h2 class="dlg-t" id="t2" tabindex="-1">AI-서류 목록 확인하기</h2>
+ <div class="dlg-acts"><button>취소</button><button class="dlg-go" aria-disabled="true">제출 서류 반영</button></div></header>
+ <div class="dlg-body"><p class="state" role="status">공고 파일 '가상 공고.hwpx'에서 제출서류를 읽는 중… 길면 15초쯤 걸립니다.</p></div></div>
+
+<!-- ③ 실패(NO_SECTION) -->
+<div class="dlg" role="dialog" aria-labelledby="t3"><header class="dlg-bar"><h2 class="dlg-t" id="t3" tabindex="-1">AI-서류 목록 확인하기</h2>
+ <div class="dlg-acts"><button>닫기</button></div></header>
+ <div class="dlg-body"><p class="state" role="status">공고 파일 '가상 공고.pdf'에서 '제출서류'나 '구비서류' 제목을 찾지 못했습니다. 공고문의 제출서류 부분을 보고, 창을 닫은 뒤 [행 추가]나 [서류 추가]로 적으세요.</p></div></div>
+</body></html>

@@ -80,6 +80,9 @@ public class PrepSubmitImportApiTest {
     @Autowired private PrepOpenApprovalSwitch openApproval;
     @Autowired private PrepSubmitImportService importer;
 
+    /** 미리 읽기는 커밋 뒤에만 도는데 이 시험은 트랜잭션이 하나라 저절로는 돌지 않는다 — 시험이 직접 prefetch 를 부르고, 그때는 부른 스레드에서 끝나게 한다. */
+    @Before public void 미리_읽기_초기화() { importer.prefetchClear(); importer.prefetchAsync(false); }
+
     @Before public void 옛_개설_신청_켜기() { openApproval.setForTest(true); }
     @After public void 옛_개설_신청_끄기() { openApproval.setForTest(false); }
 
@@ -172,6 +175,35 @@ public class PrepSubmitImportApiTest {
         return json(r);
     }
 
+    private MvcResult cand(String bid, String emp) throws Exception {
+        return send(get(sd(bid) + "/import/candidates"), emp, "sd_candidates");
+    }
+
+    private JsonNode candOk(String bid) throws Exception {
+        MvcResult r = cand(bid, MEMBER2);
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        return json(r);
+    }
+
+    /** SELECTED 본문 — 후보 보기 응답의 base_run_id·attach_id·list_key 와 고른 번호. */
+    private static String sel(JsonNode c, int... nos) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < nos.length; i++) {
+            sb.append(i == 0 ? "" : ",").append(nos[i]);
+        }
+        return "{\"trigger\":\"SELECTED\",\"base_run_id\":" + c.path("base_run_id").asLong() + ",\"attach_id\":" + c.path("attach_id").asLong()
+                + ",\"list_key\":\"" + c.path("list_key").asText() + "\",\"candidates\":[" + sb + "]}";
+    }
+
+    private static int no(JsonNode c, String namePart) {
+        for (JsonNode x : c.path("candidates")) {
+            if (x.path("doc_name").asText().contains(namePart)) {
+                return x.path("cand_no").asInt();
+            }
+        }
+        throw new AssertionError("후보가 없다: " + namePart);
+    }
+
     private JsonNode list(String bid, String emp) throws Exception {
         MvcResult r = send(get(sd(bid)), emp, "sd_open");
         assertEquals(text(r), 200, r.getResponse().getStatus());
@@ -262,7 +294,7 @@ public class PrepSubmitImportApiTest {
     @Test
     public void 권한_순서는_404_403_409_400이고_쓰기와_기록이_없다() throws Exception {
         String bid = opened();
-        String ok = body("MANUAL", 0);
+        String ok = "{\"trigger\":\"SELECTED\",\"base_run_id\":0,\"attach_id\":1,\"list_key\":\"0123456789abcdef\",\"candidates\":[0]}";
         assertEquals(403, imp(bid, LEAD, ok).getResponse().getStatus());           // 열람은 되지만 담당이 아닌 같은 팀 영업팀장
         assertEquals(403, imp(bid, LEAD, "{}").getResponse().getStatus());          // 403 이 400 보다 먼저
         assertEquals(404, imp(bid, LEAD2, ok).getResponse().getStatus());           // 다른 팀 영업팀장 — 건이 없는 것처럼
@@ -276,17 +308,56 @@ public class PrepSubmitImportApiTest {
     }
 
     @Test
+    public void 후보_보기_권한_순서는_404_403_409이고_읽기_권한자에게_후보가_새지_않는다() throws Exception {
+        String bid = opened();
+        uploadNotice(bid, "가상 공고.hwpx", hwpx(NOTICE_LINES));
+        assertEquals(403, cand(bid, LEAD).getResponse().getStatus());      // 같은 팀 영업팀장 — 읽기 권한자
+        assertEquals(403, cand(bid, HEAD).getResponse().getStatus());      // 영업부장
+        assertEquals(404, cand(bid, LEAD2).getResponse().getStatus());     // 다른 팀
+        assertEquals(404, cand(bid, MEMBER).getResponse().getStatus());    // 담당이 아닌 팀원
+        assertEquals(404, cand("NOPE-1", MEMBER2).getResponse().getStatus());
+        assertEquals(401, cand(bid, null).getResponse().getStatus());
+        assertFalse(text(cand(bid, LEAD)).contains("사업자등록증"));
+        assertEquals(0, runs(bid));
+        assertEquals(0, alive(bid));
+        assertTrue(act(bid, "SD_CANDIDATES", "DENIED") >= 1);
+        jdbc.update("UPDATE BID_PREP SET STATE_CD = ? WHERE BID_CASE_ID = ?", "CONFIRMED", bid);
+        flushCache();
+        MvcResult s = cand(bid, MEMBER2);
+        assertEquals(text(s), 409, s.getResponse().getStatus());
+        assertEquals("STATE_CHANGED", code(json(s)));
+    }
+
+    @Test
     public void 입력_오류는_400이고_기록이_없다() throws Exception {
         String bid = opened();
-        String[] bad = {"{}", body("X", 0), body("manual", 0), "{\"trigger\":\"MANUAL\"}", "{\"trigger\":\"MANUAL\",\"base_run_id\":\"1\"}",
-                body("MANUAL", -1), body("MANUAL", "1.5"), body("MANUAL", "true")};
+        String[] bad = {"{}", body("X", 0), body("manual", 0), body("MANUAL", 0), "{\"trigger\":\"SELECTED\"}",
+                "{\"trigger\":\"SELECTED\",\"base_run_id\":\"1\"}", body("SELECTED", -1), body("SELECTED", "1.5"), body("SELECTED", "true")};
         for (String b : bad) {
             MvcResult r = imp(bid, MEMBER2, b);
             assertEquals(b + text(r), 400, r.getResponse().getStatus());
             assertEquals(b, "BAD_VALUE", code(json(r)));
         }
+        // 고른 것(SELECTED) 본문 검사 — 첨부 번호·list_key(16자리 16진수)·번호 배열. 오류 문구에 값을 싣지 않는다
+        String k = "\"list_key\":\"0123456789abcdef\"";
+        String[] badSel = {
+                "\"attach_id\":0," + k + ",\"candidates\":[0]", "\"attach_id\":\"1\"," + k + ",\"candidates\":[0]", "\"attach_id\":1.5," + k + ",\"candidates\":[0]",
+                "\"attach_id\":1,\"list_key\":\"\",\"candidates\":[0]", "\"attach_id\":1,\"list_key\":\"XYZ\",\"candidates\":[0]",
+                "\"attach_id\":1,\"list_key\":\"0123456789ABCDEF\",\"candidates\":[0]", "\"attach_id\":1,\"list_key\":\"0123456789abcdef0\",\"candidates\":[0]",
+                "\"attach_id\":1," + k + ",\"candidates\":[]", "\"attach_id\":1," + k, "\"attach_id\":1," + k + ",\"candidates\":[0,0]",
+                "\"attach_id\":1," + k + ",\"candidates\":[-1]", "\"attach_id\":1," + k + ",\"candidates\":[1000]", "\"attach_id\":1," + k + ",\"candidates\":[\"1\"]",
+                "\"attach_id\":1," + k + ",\"candidates\":[1.5]", "\"attach_id\":1," + k + ",\"candidates\":[true]"};
+        for (String s : badSel) {
+            MvcResult r = imp(bid, MEMBER2, "{\"trigger\":\"SELECTED\",\"base_run_id\":0," + s + "}");
+            assertEquals(s + text(r), 400, r.getResponse().getStatus());
+            assertEquals(s, "BAD_VALUE", code(json(r)));
+            assertFalse(text(r), text(r).contains("0123456789"));
+        }
         assertEquals(0, runs(bid));
         assertEquals(0, alive(bid));
+        assertEquals(0, logs(bid, "DOC_IMPORT"));
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_PREP_DOC_SRC s JOIN BID_PREP_DOC_IMPORT r ON r.RUN_ID=s.RUN_ID WHERE r.BID_CASE_ID=?", bid));
+        assertTrue(act(bid, "SD_IMPORT", "INVALID") >= 1);   // 400 은 감사 INVALID 줄이 남는다(항목·회차·이력은 0)
     }
 
     @Test
@@ -303,105 +374,148 @@ public class PrepSubmitImportApiTest {
     // ── 공고가 없을 때 ───────────────────────────────────────────────
 
     @Test
-    public void 공고가_없으면_수동은_NO_NOTICE_기록_한_줄이고_자동은_아무것도_쓰지_않는다() throws Exception {
+    public void 공고가_없으면_후보는_NONE이고_자동은_아무것도_쓰지_않고_반영은_409이다() throws Exception {
         String bid = opened();
         JsonNode a = impOk(bid, "AUTO", 0);
         assertFalse(a.path("ran").asBoolean());
         assertEquals(0, runs(bid));
         assertEquals(1, act(bid, "SD_IMPORT", "OK"));   // 읽지 않았어도 감사는 남는다
-        JsonNode m = impOk(bid, "MANUAL", 0);
-        assertTrue(m.path("ran").asBoolean());
-        assertEquals(0, m.path("added").size());
-        assertEquals("NO_NOTICE", m.path("import").path("last_run").path("result").asText());
-        assertEquals("NO_NOTICE", m.path("import").path("reason_now").asText());
-        assertEquals(1, runs(bid));
-        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_DOC_IMPORT WHERE BID_CASE_ID=? AND ATTACH_ID IS NULL AND RESULT_CD='NO_NOTICE'", bid));
+        JsonNode c = candOk(bid);
+        assertEquals("NONE", c.path("status").asText());
+        assertEquals("NO_NOTICE", c.path("result").asText());
+        assertEquals(0, c.path("candidates").size());
+        assertTrue(c.path("list_key").isNull());
+        assertEquals(1, act(bid, "SD_CANDIDATES", "OK"));
+        assertEquals("NO_NOTICE", list(bid, MEMBER2).path("import").path("reason_now").asText());
+        assertFalse(list(bid, MEMBER2).path("import").path("can_import").asBoolean());
+        MvcResult r = imp(bid, MEMBER2, "{\"trigger\":\"SELECTED\",\"base_run_id\":0,\"attach_id\":1,\"list_key\":\"0123456789abcdef\",\"candidates\":[0]}");
+        assertEquals(text(r), 409, r.getResponse().getStatus());
+        assertEquals("STALE_IMPORT", code(json(r)));
+        assertEquals(0, runs(bid));
         assertEquals(0, alive(bid));
-        assertEquals(1, logs(bid, "DOC_IMPORT"));
+        assertEquals(0, logs(bid, "DOC_IMPORT"));
     }
 
     // ── 가져오기 흐름 ────────────────────────────────────────────────
 
     @Test
-    public void 합성_hwpx_공고를_자동으로_가져오고_겹치기_다시하기를_막는다() throws Exception {
+    public void 후보를_보고_고른_것만_반영하고_겹치기_다시하기를_막는다() throws Exception {
         String bid = opened();
         long attach = uploadNotice(bid, "가상 공고.hwpx", hwpx(NOTICE_LINES));
 
         JsonNode mine = list(bid, MEMBER2).path("import");
         assertEquals(0, mine.path("base_run_id").asInt());
         assertEquals(1, mine.path("notice_count").asInt());
-        assertTrue(mine.path("auto_ready").asBoolean());
-        assertFalse(list(bid, LEAD).path("import").path("auto_ready").asBoolean());   // 보기만 하는 사람은 자동으로 시키지 않는다
+        assertFalse("자동 가져오기는 없다", mine.path("auto_ready").asBoolean());
+        assertTrue(mine.path("can_import").asBoolean());
+        assertFalse(list(bid, LEAD).path("import").path("can_import").asBoolean());   // 보기만 하는 사람은 시작할 수 없다
         assertFalse(list(bid, LEAD).path("can_edit").asBoolean());
         assertEquals(1, list(bid, HEAD).path("import").path("notice_count").asInt());
 
-        MvcResult r = imp(bid, MEMBER2, body("AUTO", 0));
+        // 후보 보기 — 저장 없음(미리 읽은 것이 없으면 그 자리에서 읽는다)
+        MvcResult cr = cand(bid, MEMBER2);
+        assertEquals(text(cr), 200, cr.getResponse().getStatus());
+        JsonNode c = json(cr);
+        assertEquals("READY", c.path("status").asText());
+        assertEquals("OK", c.path("result").asText());
+        assertEquals(attach, c.path("attach_id").asLong());
+        assertTrue(c.path("list_key").asText().matches("[0-9a-f]{16}"));
+        assertEquals(text(cr), 9, c.path("candidates").size());
+        for (JsonNode x : c.path("candidates")) {
+            assertEquals("NONE", x.path("exists").asText());
+            assertTrue(x.path("exists_item_id").isNull());
+        }
+        assertEquals("1부", c.path("candidates").get(no(c, "사업자등록증")).path("copies_text").asText());
+        assertEquals(2, c.path("notes").size());
+        assertEquals(50, c.path("limits").path("can_add").asInt());
+        assertFalse("응답에 사번이 없다", text(cr).contains(MEMBER2));
+        assertEquals(0, runs(bid));
+        assertEquals(0, alive(bid));
+        assertEquals(0, logs(bid, "DOC_ADD"));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='SD_CANDIDATES' AND OUTCOME='OK' AND SCREEN_ID='prep_detail'"
+                + " AND BUTTON_ID='sd_candidates' AND UI_VALID=1 AND TASK_CD='SUBMIT' AND ATTACH_ID=?", bid, attach));
+
+        // 반영 — 요청에 이름을 보내도 무시하고 번호로만 꺼낸다
+        int n1 = no(c, "사업자등록증"), n2 = no(c, "인감증명서");
+        String body = sel(c, n1, n2).replace("\"candidates\"", "\"doc_name\":\"가짜 서류\",\"candidates\"");
+        MvcResult r = imp(bid, MEMBER2, body);
         assertEquals(text(r), 200, r.getResponse().getStatus());
         JsonNode v = json(r);
         assertTrue(v.path("ran").asBoolean());
         JsonNode added = v.path("added");
-        assertEquals(text(r), 9, added.size());
+        assertEquals(text(r), 2, added.size());
         for (JsonNode it : added) {
             assertEquals("REQ", it.path("kind_cd").asText());
             assertEquals("EXTRACT", it.path("src_cd").asText());
             assertEquals(attach, it.path("src_attach_id").asLong());
-            assertFalse(it.path("copies_text").isNull());
             assertTrue(it.path("src_line").asInt() > 1);
         }
         assertEquals("1부", byName(added, "사업자등록증 사본").path("copies_text").asText());
-        assertEquals("법인인 경우", byName(added, "법인등기부등본").path("memo").asText());
         assertEquals("[서식 3호]", byName(added, "인감증명서").path("form_note").asText());
-        assertEquals("전체본 및 요약본 각 12부, USB 1부", byName(added, "제안서 및 PT자료").path("copies_text").asText());
-        assertEquals(9, v.path("summary").path("listed").asInt());
+        assertFalse(text(r).contains("가짜 서류"));
+        assertEquals(2, v.path("summary").path("listed").asInt());
         assertEquals(0, v.path("skipped_pii").asInt());
+        assertEquals(0, v.path("skipped_same").asInt());
         assertFalse("응답에 사번이 없다", text(r).contains(MEMBER2));
-        assertEquals(9, alive(bid));
-        assertEquals(9, logs(bid, "DOC_ADD"));
+        assertEquals(2, alive(bid));
+        assertEquals(2, logs(bid, "DOC_ADD"));
         assertEquals(1, logs(bid, "DOC_IMPORT"));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='SD_IMPORT' AND OUTCOME='OK' AND SCREEN_ID='prep_detail'"
                 + " AND BUTTON_ID='sd_import' AND UI_VALID=1 AND TASK_CD='SUBMIT'", bid));
         long run1 = lastRun(bid);
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_DOC_IMPORT WHERE RUN_ID=? AND TRIGGER_CD='SELECTED' AND ADDED_CNT=2 AND RESULT_CD='OK'", run1));
         int linesRun1 = count("SELECT COUNT(*) FROM BID_PREP_DOC_SRC WHERE RUN_ID=? AND ROW_KIND='L'", run1);
         assertTrue(linesRun1 > 9);
         assertEquals(2, count("SELECT COUNT(*) FROM BID_PREP_DOC_SRC WHERE RUN_ID=? AND ROW_KIND='N'", run1));
-        assertEquals(9, count("SELECT COUNT(DISTINCT ITEM_ID) FROM BID_PREP_DOC_SRC WHERE RUN_ID=? AND ROW_KIND='L' AND ITEM_ID IS NOT NULL", run1));
-        assertEquals(1, count("SELECT FILES_TRIED FROM BID_PREP_DOC_IMPORT WHERE RUN_ID=?", run1));
+        assertEquals(2, count("SELECT COUNT(DISTINCT ITEM_ID) FROM BID_PREP_DOC_SRC WHERE RUN_ID=? AND ROW_KIND='L' AND ITEM_ID IS NOT NULL", run1));
         assertEquals(run1, v.path("import").path("base_run_id").asLong());   // base_run_id = 마지막 RUN_ID(IDENTITY — 시험 사이에 되감기지 않는다)
-        assertEquals(2, v.path("import").path("notes").size());
 
         // 같은 화면이 같은 번호(0)로 또 보내면 한 번만 들어간다
-        MvcResult dup = imp(bid, MEMBER2, body("AUTO", 0));
+        MvcResult dup = imp(bid, MEMBER2, body);
         assertEquals(text(dup), 409, dup.getResponse().getStatus());
         assertEquals("STALE_IMPORT", code(json(dup)));
         assertEquals(run1, json(dup).path("detail").path("base_run_id").asLong());
-        assertEquals(9, alive(bid));
+        assertEquals(2, alive(bid));
         assertEquals(1, runs(bid));
 
-        // 이미 성공했으면 자동은 다시 읽지 않는다
+        // 자동(AUTO)은 읽지도 넣지도 않는다
         assertFalse(impOk(bid, "AUTO", run1).path("ran").asBoolean());
         assertEquals(1, runs(bid));
+        assertEquals(2, alive(bid));
 
-        // 수동으로 같은 파일을 다시 — 같은 이름은 모두 건너뛰고, 같은 첨부라 원문 줄(L)은 다시 쓰지 않는다(안내 N 은 쓴다)
-        JsonNode again = impOk(bid, "MANUAL", run1);
-        assertTrue(again.path("ran").asBoolean());
-        assertEquals(0, again.path("added").size());
-        assertEquals(9, again.path("import").path("last_run").path("skipped_same").asInt());
-        assertEquals(2, runs(bid));
-        long run2 = lastRun(bid);
-        assertEquals(0, count("SELECT COUNT(*) FROM BID_PREP_DOC_SRC WHERE RUN_ID=? AND ROW_KIND='L'", run2));
-        assertEquals(2, count("SELECT COUNT(*) FROM BID_PREP_DOC_SRC WHERE RUN_ID=? AND ROW_KIND='N'", run2));
-        assertEquals(1, count("SELECT FILES_TRIED FROM BID_PREP_DOC_IMPORT WHERE RUN_ID=?", run2));   // 기억한 결과를 고쳐 쓰지 않는다
-        assertEquals(2, again.path("import").path("notes").size());
-        assertEquals(9, alive(bid));
+        // 다시 보면 이미 넣은 두 개는 LIVE(목록에 있음) — 미사용으로 옮기면 UNUSED, 되살리지 않고 건너뛴다
+        JsonNode c2 = candOk(bid);
+        assertEquals(9, c2.path("candidates").size());
+        JsonNode live = c2.path("candidates").get(no(c2, "사업자등록증"));
+        assertEquals("LIVE", live.path("exists").asText());
+        long itemId = live.path("exists_item_id").asLong();
+        assertTrue(added.get(0).path("item_id").asLong() == itemId || added.get(1).path("item_id").asLong() == itemId);
+        assertEquals(48, c2.path("limits").path("can_add").asInt());
+        int rev = jdbc.queryForObject("SELECT REV_NO FROM BID_PREP_DOC_ITEM WHERE ITEM_ID=?", Integer.class, itemId);
+        MvcResult un = sendJson(post(sd(bid) + "/items/" + itemId + "/unuse"), MEMBER2, "sd_unuse", "{\"base_rev\":" + rev + "}");
+        assertEquals(text(un), 200, un.getResponse().getStatus());
+        JsonNode un0 = list(bid, MEMBER2).path("unused_items").get(0);
+        assertTrue(un0.has("unused_by_system"));
+        assertFalse("사람이 옮겼으면 false", un0.path("unused_by_system").asBoolean());
+        assertFalse("이름·사번은 어디에도 싣지 않는다", un0.has("unused_by_name") || un0.toString().contains(MEMBER2));
+        assertFalse("미사용이 아닌 항목은 늘 false", list(bid, MEMBER2).path("items").get(0).path("unused_by_system").asBoolean());
+        jdbc.update("UPDATE BID_PREP_DOC_ITEM SET UNUSED_BY = NULL WHERE ITEM_ID=?", itemId);   // 103 일괄 정리가 옮긴 모습
+        flushCache();
+        assertTrue(list(bid, MEMBER2).path("unused_items").get(0).path("unused_by_system").asBoolean());
+        JsonNode c3 = candOk(bid);
+        assertEquals("UNUSED", c3.path("candidates").get(no(c3, "사업자등록증")).path("exists").asText());
+        JsonNode skip = json(imp(bid, MEMBER2, sel(c3, no(c3, "사업자등록증"), no(c3, "위임장"))));
+        assertEquals(1, skip.path("added").size());
+        assertEquals(1, skip.path("skipped_same").asInt());
+        assertEquals(1, count("SELECT UNUSED_YN FROM BID_PREP_DOC_ITEM WHERE ITEM_ID=?", itemId));   // 미사용 서류는 되살아나지 않는다
 
-        // 원문 줄 — 첫 회의 줄을 그대로, 줄이 없는 둘째 회는 같은 첨부의 앞선 회 줄을 보여 준다
+        // 원문 줄 — 첫 회의 줄을 그대로
         MvcResult l1 = lines(bid, MEMBER2, String.valueOf(run1));
         assertEquals(text(l1), 200, l1.getResponse().getStatus());
         JsonNode rows = json(l1).path("lines");
         assertEquals(linesRun1, rows.size());
         assertEquals("TITLE", rows.get(0).path("role").asText());
         assertEquals(1, rows.get(0).path("line_no").asInt());
-        assertEquals(linesRun1, json(lines(bid, MEMBER2, String.valueOf(run2))).path("lines").size());
         assertEquals(200, lines(bid, LEAD, String.valueOf(run1)).getResponse().getStatus());
         assertEquals(200, lines(bid, HEAD, String.valueOf(run1)).getResponse().getStatus());
         assertEquals(404, lines(bid, LEAD2, String.valueOf(run1)).getResponse().getStatus());
@@ -409,7 +523,7 @@ public class PrepSubmitImportApiTest {
         assertEquals(404, lines(bid, MEMBER2, "abc").getResponse().getStatus());
         assertEquals(404, lines(bid, MEMBER2, "999999999").getResponse().getStatus());
         assertTrue(count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='SD_SOURCE_READ' AND OUTCOME='OK'"
-                + " AND BUTTON_ID='sd_source' AND UI_VALID=1", bid) >= 4);
+                + " AND BUTTON_ID='sd_source' AND UI_VALID=1", bid) >= 3);
 
         // 가져온 뒤 새 공고가 올라오면 알린다(자동은 다시 시키지 않는다)
         uploadNotice(bid, "정정 공고.hwpx", hwpx("□ 정정 사항", "○ 서류가"));
@@ -425,9 +539,15 @@ public class PrepSubmitImportApiTest {
         uploadNotice(bid, "가상 공고.hwpx", hwpx(NOTICE_LINES));
         MvcResult m = sendJson(post(sd(bid) + "/items"), MEMBER2, "sd_add", "{\"lines\":\"사업자등록증 사본\",\"kind_cd\":\"REQ\"}");
         assertEquals(text(m), 201, m.getResponse().getStatus());
-        JsonNode v = impOk(bid, "MANUAL", 0);   // 목록이 비어 있지 않아도 수동은 읽는다
+        JsonNode c = candOk(bid);
+        assertEquals("LIVE", c.path("candidates").get(no(c, "사업자등록증")).path("exists").asText());
+        int all[] = new int[9];
+        for (int i = 0; i < 9; i++) {
+            all[i] = c.path("candidates").get(i).path("cand_no").asInt();
+        }
+        JsonNode v = json(imp(bid, MEMBER2, sel(c, all)));   // 모두 골라도 이미 있는 이름은 건너뛴다
         assertEquals(8, v.path("added").size());
-        assertEquals(1, v.path("import").path("last_run").path("skipped_same").asInt());
+        assertEquals(1, v.path("skipped_same").asInt());
         assertEquals(9, alive(bid));
 
         String bid2 = opened(INST2);
@@ -436,9 +556,11 @@ public class PrepSubmitImportApiTest {
                 "{\"lines\":\"사업자등록증 사본\",\"kind_cd\":\"REQ\",\"group_name\":\"다른 묶음\"}");
         assertEquals(text(g), 201, g.getResponse().getStatus());
         assertEquals("다른 묶음", json(g).path("added").get(0).path("group_name").asText());
-        JsonNode w = impOk(bid2, "MANUAL", 0);
-        assertEquals(9, w.path("added").size());   // 묶음이 달라 같은 이름이 아니다
-        assertEquals(0, w.path("import").path("last_run").path("skipped_same").asInt());
+        JsonNode c2 = candOk(bid2);
+        assertEquals("NONE", c2.path("candidates").get(no(c2, "사업자등록증")).path("exists").asText());   // 묶음이 달라 같은 이름이 아니다
+        JsonNode w = json(imp(bid2, MEMBER2, sel(c2, all)));
+        assertEquals(9, w.path("added").size());
+        assertEquals(0, w.path("skipped_same").asInt());
         assertEquals(10, alive(bid2));
     }
 
@@ -446,18 +568,131 @@ public class PrepSubmitImportApiTest {
     public void 읽는_자리가_차_있으면_409_BUSY이고_기록은_없고_실패_감사가_남는다() throws Exception {
         String bid = opened();
         uploadNotice(bid, "가상 공고.hwpx", hwpx(NOTICE_LINES));
+        JsonNode c = candOk(bid);   // 키·번호는 먼저 받아 둔다(이 호출이 미리 읽은 결과를 남긴다)
+        importer.prefetchClear();
         assertTrue(importer.gate().tryAcquire());
         try {
-            MvcResult r = imp(bid, MEMBER2, body("MANUAL", 0));
+            MvcResult r = imp(bid, MEMBER2, sel(c, 0));
             assertEquals(text(r), 409, r.getResponse().getStatus());
             assertEquals("BUSY", code(json(r)));
+            MvcResult q = cand(bid, MEMBER2);
+            assertEquals(text(q), 409, q.getResponse().getStatus());
+            assertEquals("BUSY", code(json(q)));
         } finally {
             importer.gate().release();
         }
         assertEquals(0, runs(bid));
         assertEquals(1, act(bid, "SD_IMPORT", "BLOCKED"));
+        assertEquals(1, act(bid, "SD_CANDIDATES", "BLOCKED"));
         assertEquals(1, importer.gate().availablePermits());
-        assertEquals(9, impOk(bid, "MANUAL", 0).path("added").size());   // 자리가 풀리면 된다
+        assertEquals(1, json(imp(bid, MEMBER2, sel(c, 0))).path("added").size());   // 자리가 풀리면 된다
+    }
+
+    // ── 미리 읽기(공고를 올릴 때 읽어 둔다) ─────────────────────────────────
+
+    @Test
+    public void 미리_읽어_두면_후보_보기는_파일을_다시_읽지_않고_공고가_바뀌면_다시_읽는다() throws Exception {
+        String bid = opened();
+        long a1 = uploadNotice(bid, "가상 공고.hwpx", hwpx(NOTICE_LINES));
+        assertEquals("NONE", list(bid, MEMBER2).path("import").path("cand_status").asText());   // 아직 미리 읽지 않았다
+        importer.prefetch(bid);   // 올리기 커밋 뒤에 도는 것과 같은 일 — 부른 스레드에서 끝낸다
+        JsonNode ib = list(bid, MEMBER2).path("import");
+        assertEquals("READY", ib.path("cand_status").asText());   // 목록은 파일을 읽지 않고 미리 읽은 상태·수만 알린다
+        assertEquals(9, ib.path("cand_count").asInt());
+        // 읽는 자리를 잡아 둬도 보기는 미리 읽은 결과를 바로 돌려준다(BUSY 가 아니다 = 파일을 읽지 않았다)
+        assertTrue(importer.gate().tryAcquire());
+        JsonNode c;
+        try {
+            c = candOk(bid);
+        } finally {
+            importer.gate().release();
+        }
+        assertEquals("READY", c.path("status").asText());
+        assertEquals(9, c.path("candidates").size());
+        assertEquals(a1, c.path("attach_id").asLong());
+        assertEquals(0, alive(bid));
+        assertEquals(0, runs(bid));
+        assertEquals(1, json(imp(bid, MEMBER2, sel(c, no(c, "위임장")))).path("added").size());   // 반영도 같은 결과·list_key 로 대조한다
+
+        // 더 새 공고가 올라오면 미리 읽은 것은 쓰지 않는다 — 그 자리에서 읽는다(읽는 자리가 차 있으면 BUSY)
+        long a2 = uploadNotice(bid, "정정 공고.hwpx", hwpx("□ 제출서류", "○ 서약서 1부", "□ 기타"));
+        assertTrue(importer.gate().tryAcquire());
+        try {
+            assertEquals(409, cand(bid, MEMBER2).getResponse().getStatus());
+        } finally {
+            importer.gate().release();
+        }
+        JsonNode c2 = candOk(bid);
+        assertEquals(a2, c2.path("attach_id").asLong());
+        assertEquals(1, c2.path("candidates").size());
+    }
+
+    @Test
+    public void 미리_읽는_중이면_READING이고_파일을_읽지_않으며_끝나면_비운다() throws Exception {
+        String bid = opened();
+        uploadNotice(bid, "가상 공고.hwpx", hwpx(NOTICE_LINES));
+        importer.prefetchAsync(true);
+        // 읽는 자리를 먼저 잡으면 미리 읽기는 건너뛴다(보기 때 읽는다)
+        assertTrue(importer.gate().tryAcquire());
+        importer.prefetch(bid);
+        importer.gate().release();
+        assertEquals("READY", candOk(bid).path("status").asText());   // 미리 읽은 것이 없었으므로 그 자리에서 읽었다
+        importer.prefetchClear();
+        // 비동기 읽기를 시작하면 끝날 때까지 READING(또는 이미 끝난 READY)이다 — 둘 중 하나여야 하고 BUSY 로 터지지 않는다
+        importer.prefetch(bid);
+        String st = candOk(bid).path("status").asText();
+        assertTrue(st, "READING".equals(st) || "READY".equals(st));
+        for (int i = 0; i < 100 && importer.gate().availablePermits() == 0; i++) {
+            Thread.sleep(50);
+        }
+        assertEquals(1, importer.gate().availablePermits());
+        assertEquals("READY", candOk(bid).path("status").asText());
+    }
+
+    @Test
+    public void 한도를_넘기면_409_ITEM_LIMIT이고_아무것도_쓰지_않는다() throws Exception {
+        String bid = opened();
+        uploadNotice(bid, "가상 공고.hwpx", hwpx(NOTICE_LINES));
+        StringBuilder lines = new StringBuilder();
+        for (int i = 1; i <= 49; i++) {
+            lines.append(i == 1 ? "" : "\\n").append("직접 적은 서류 ").append((char) ('가' + i % 10)).append(i);
+        }
+        MvcResult m = sendJson(post(sd(bid) + "/items"), MEMBER2, "sd_add", "{\"lines\":\"" + lines + "\",\"kind_cd\":\"REQ\"}");
+        assertEquals(text(m), 201, m.getResponse().getStatus());
+        assertEquals(49, alive(bid));
+        JsonNode c = candOk(bid);
+        assertEquals(1, c.path("limits").path("can_add").asInt());
+        MvcResult r = imp(bid, MEMBER2, sel(c, 0, 1));
+        assertEquals(text(r), 409, r.getResponse().getStatus());
+        assertEquals("ITEM_LIMIT", code(json(r)));
+        assertEquals(1, json(r).path("detail").path("can_add").asInt());
+        assertEquals(49, alive(bid));
+        assertEquals(0, runs(bid));
+        assertEquals(0, logs(bid, "DOC_IMPORT"));
+        assertEquals(1, json(imp(bid, MEMBER2, sel(c, 0))).path("added").size());   // 한 개는 들어간다
+        assertEquals(50, alive(bid));
+    }
+
+    @Test
+    public void 반영은_list_key_첨부_번호_범위_밖_번호를_대조한다() throws Exception {
+        String bid = opened();
+        long attach = uploadNotice(bid, "가상 공고.hwpx", hwpx(NOTICE_LINES));
+        JsonNode c = candOk(bid);
+        String k = c.path("list_key").asText();
+        long base = c.path("base_run_id").asLong();
+        String badKey = k.substring(0, 15) + (k.charAt(15) == '0' ? '1' : '0');
+        MvcResult r1 = imp(bid, MEMBER2, "{\"trigger\":\"SELECTED\",\"base_run_id\":" + base + ",\"attach_id\":" + attach + ",\"list_key\":\"" + badKey + "\",\"candidates\":[0]}");
+        assertEquals(text(r1), 409, r1.getResponse().getStatus());
+        assertEquals("STALE_IMPORT", code(json(r1)));
+        MvcResult r2 = imp(bid, MEMBER2, "{\"trigger\":\"SELECTED\",\"base_run_id\":" + base + ",\"attach_id\":" + (attach + 1) + ",\"list_key\":\"" + k + "\",\"candidates\":[0]}");
+        assertEquals(text(r2), 409, r2.getResponse().getStatus());
+        MvcResult r3 = imp(bid, MEMBER2, sel(c, 500));   // 번호가 파일 안에 없다
+        assertEquals(text(r3), 400, r3.getResponse().getStatus());
+        assertEquals("BAD_VALUE", code(json(r3)));
+        assertFalse(text(r3).contains("500"));
+        assertEquals(0, runs(bid));
+        assertEquals(0, alive(bid));
+        assertEquals(0, logs(bid, "DOC_ADD"));
     }
 
     // ── 결과 코드 ────────────────────────────────────────────────────
@@ -466,11 +701,14 @@ public class PrepSubmitImportApiTest {
     public void 제출서류_구역이_없는_공고는_NO_SECTION이다() throws Exception {
         String bid = opened();
         uploadNotice(bid, "일반 공고.hwpx", hwpx("□ 일반 사항", "○ 서류가"));
-        JsonNode v = impOk(bid, "MANUAL", 0);
-        assertEquals("NO_SECTION", v.path("import").path("last_run").path("result").asText());
-        assertEquals(0, v.path("added").size());
+        JsonNode v = candOk(bid);
+        assertEquals("NO_SECTION", v.path("result").asText());
+        assertEquals("READY", v.path("status").asText());
+        assertEquals(0, v.path("candidates").size());
+        assertEquals(0, v.path("notes").size());
+        assertTrue(v.path("list_key").isNull());
         assertEquals(0, alive(bid));
-        assertEquals(0, v.path("import").path("notes").size());
+        assertEquals(0, runs(bid));
     }
 
     @Test
@@ -479,18 +717,20 @@ public class PrepSubmitImportApiTest {
         long id = uploadNotice(bid, "가상 공고.hwpx", hwpx(NOTICE_LINES));
         jdbc.update("UPDATE BID_PREP_ATTACH SET PII_STATE='UNCHECKED' WHERE ATTACH_ID=?", id);
         flushCache();
-        JsonNode v = impOk(bid, "MANUAL", 0);
-        assertEquals("PII_UNCHECKED", v.path("import").path("last_run").path("result").asText());
-        assertEquals(0, v.path("added").size());
+        JsonNode v = candOk(bid);
+        assertEquals("PII_UNCHECKED", v.path("result").asText());
+        assertEquals(0, v.path("candidates").size());
         assertEquals(0, alive(bid));
+        assertEquals(0, runs(bid));
     }
 
     @Test
     public void 글자_없는_영문_PDF는_NO_TEXT_PDF이다() throws Exception {
         String bid = opened();
         uploadNotice(bid, "scan.pdf", pdf("Business registration certificate copy"));
-        JsonNode v = impOk(bid, "MANUAL", 0);
-        assertEquals("NO_TEXT_PDF", v.path("import").path("last_run").path("result").asText());
+        JsonNode v = candOk(bid);
+        assertEquals("NO_TEXT_PDF", v.path("result").asText());
+        assertEquals(0, v.path("candidates").size());
         assertEquals(0, alive(bid));
     }
 
@@ -502,12 +742,14 @@ public class PrepSubmitImportApiTest {
         java.nio.file.Path p = Paths.get("target/prep-attach-test").toAbsolutePath().resolve(key);
         byte[] saved = Files.readAllBytes(p);
         Files.delete(p);
-        JsonNode v = impOk(bid, "MANUAL", 0);
-        assertEquals("READ_FAILED", v.path("import").path("last_run").path("result").asText());
+        JsonNode v = candOk(bid);
+        assertEquals("READ_FAILED", v.path("result").asText());
+        assertEquals("FAILED", v.path("status").asText());
         assertEquals(0, alive(bid));
         Files.write(p, saved);
-        JsonNode w = impOk(bid, "MANUAL", lastRun(bid));
-        assertEquals(9, w.path("added").size());   // 실패는 기억하지 않는다
+        JsonNode w = candOk(bid);
+        assertEquals("READY", w.path("status").asText());
+        assertEquals(9, w.path("candidates").size());   // 실패는 기억하지 않는다
     }
 
     @Test
@@ -518,8 +760,9 @@ public class PrepSubmitImportApiTest {
                 bid, "NOTICE", "가상.hwp", "hwp", 10, "0000000000000000000000000000000000000000000000000000000000000000",
                 String.format("%032x", 0x5e000001L), "CHECKED", 1, MEMBER2, Times.nowIso(), 0);
         flushCache();
-        JsonNode v = impOk(bid, "MANUAL", 0);
-        assertEquals("READ_FAILED", v.path("import").path("last_run").path("result").asText());
+        JsonNode v = candOk(bid);
+        assertEquals("READ_FAILED", v.path("result").asText());
+        assertEquals(0, v.path("candidates").size());
         assertEquals(0, alive(bid));
     }
 

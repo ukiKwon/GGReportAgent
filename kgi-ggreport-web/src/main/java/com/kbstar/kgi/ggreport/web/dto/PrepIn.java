@@ -188,13 +188,24 @@ public class PrepIn {
     }
 
     /**
-     * {@code POST …/prep/submit-docs/import} — trigger AUTO(10단계 처음 열 때 화면이 1회) | MANUAL([공고문에서 다시 가져오기]).
+     * {@code POST …/prep/submit-docs/import} — trigger SELECTED(후보 보기에서 고른 것만 반영) | AUTO(받아도 읽지도 넣지도 않는다 — 옛 화면 호환, 12-12 자동 가져오기 중단).
      * base_run_id = 화면이 본 import.base_run_id(정수 ≥ 0). Object 로 받아 서비스가 정수만 허용한다("1" 문자열은 400).
+     * SELECTED 는 attach_id·list_key·candidates(cand_no 정수 배열)를 함께 보낸다 — 서류 이름은 받지 않는다(모르는 키 무시). 정수 검증은 서비스(Object 로 받음).
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class DocImport {
         private String trigger;
         private Object baseRunId;
+        private Object attachId;
+        private String listKey;
+        private List<Object> candidates;
+
+        public Object getAttachId() { return attachId; }
+        public void setAttachId(Object v) { this.attachId = v; }
+        public String getListKey() { return listKey; }
+        public void setListKey(String v) { this.listKey = v; }
+        public List<Object> getCandidates() { return candidates; }
+        public void setCandidates(List<Object> v) { this.candidates = v; }
 
         public String getTrigger() { return trigger; }
         public void setTrigger(String v) { this.trigger = v; }

@@ -916,3 +916,10 @@
 ### 174. apply-mysql.test 061 SCHEMA_PROBES 검사 누락 (12-12 발견, HEAD에서도 실패) [담당: backend-dev-write]
 - 현재: `node --test kgi-ggreport-web/tools/db/apply-mysql.test.mjs` 50건 중 1건 실패 — "061_bid_target_watch_owner.sql: 검사 없음". 오늘 변경과 무관(4ad67d80에서도 실패).
 - 다음 한 걸음: SCHEMA_PROBES에 '061' 검사 추가.
+
+### 175. 제출서류 — '공고에서 자동으로 불러오기'를 고른 것만 반영으로 (사용자 12-12) [담당: backend-dev → security → design-reviewer → frontend-dev → -write 2개 → qa]
+- 현재: 2단계를 처음 열면 공고 서류를 전부 저절로 넣어 쓰레기 20~30개 발생. 팀 결정 A2·B1·C1·D1·F1·G1·H1(자동 중단·후보 팝업·기본 체크 해제·이미 있음 회색·한도 표시). backend-dev 서버 설계 진행 중.
+- 사용자 답 12-12: 기존 자동 서류(체크·수정 없음)는 시스템이 한꺼번에 미사용으로 옮김(①, 기록 남김·되살리기 가능).
+- 12-12 적용(미리 읽기·AI-서류 목록 확인하기·DB 103). 남음: 각 PC DB 103 적용, 8080 실화면 확인(공고 올린 뒤 READY), Oracle 103 DBA 확인.
+- (지난) backend-dev 설계 → security → 팝업 규격 → 적용.
+- 자세히: handoff/agents/planner/2026-12-12 최신 보고(제출서류 자동 불러오기), 영업부장 참석은 커밋 1d8c6bd3로 끝(done 이동 대상).

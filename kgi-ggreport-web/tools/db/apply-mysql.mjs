@@ -212,6 +212,7 @@ export const SCHEMA_PROBES = {
   '060': probe(hasTables(['INST_NEWS_IMPORT', 'INST_NEWS_ITEM']), hasCodes('PLAN_ACTION', ['NEWS_IMPORT'])),
   '100': probe(hasColumns('BID_PREP_CMT_ROW', ['AMT_TOTAL'])),   // 칸 존재(INSERT 변환 여부는 보지 않는다 — 반쯤 적용 뒤 손으로 마무리한 경우 기록용)
   '102': probe(hasIndex('APPROVAL_REQUEST', 'IDX_AR_STATUS_TYPE')),   // NEXT 172 — 인덱스 존재
+  '103': probe(hasTables(['MIG103_DOC_UNUSE'])),   // NEXT 175 — 기록표 존재(데이터 이동 파일이라 표 하나로 판정)
 };
 
 /** versions → { targets(파일), skipped(이미 기록), errors }. 파일 없음·검사 없음은 errors. */

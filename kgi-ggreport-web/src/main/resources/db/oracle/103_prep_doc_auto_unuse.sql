@@ -1,0 +1,60 @@
+-- 103 기존 '공고에서 전부 가져오기'(AUTO·MANUAL)로 들어온 제출서류를 한꺼번에 미사용으로 옮긴다(사용자 12-12, NEXT 175). 정본 — 적용·권한은 DBA. MySQL 짝: db/mysql/103_prep_doc_auto_unuse.sql
+-- 대상(모두 만족): 출처 EXTRACT · VALID_YN=1 · 미사용 아님 · 준비됨 체크 없음 · 가져온 뒤 고치지 않음(REV_NO=1, UPDATED_BY NULL — 내용 수정·미사용·체크는 모두 REV_NO+1)
+--   · 유효한 첨부 짝(BID_PREP_DOC_LINK) 없음 · 그 서류를 만든 가져오기 회차(SRC_RUN_ID)가 같은 건이고 TRIGGER_CD 가 AUTO 또는 MANUAL. 사람이 고른 SELECTED 회차 서류는 다시 돌려도 대상이 아니다.
+-- 삭제하지 않는다 — 화면 [준비 서류로 올리기]로 되살린다. 시스템이 한 일이라 UNUSED_BY·ACTOR_EMP_NO 는 NULL(024 "NULL = 시스템", 가짜 사번을 만들지 않는다). UPDATED_* 는 사람이 고친 표시라 건드리지 않는다.
+-- 순서(072 방식): ① 기록표 MIG103_DOC_UNUSE 만들기 ② 대상 행을 기록표에 담기(그때 REV_NO·실제 적용 시각 함께) ③ 기록표에 있고 REV_NO 가 그대로이며 아직 미사용이 아닌 행만 UPDATE
+--   ④ 이력(BID_PREP_LOG DOC_UNUSE)은 ③ 결과(UNUSED_BY NULL · UNUSED_YN=1 · REV_NO=기록 REV_NO+1)를 기준으로 넣는다 — 그 사이 사람이 고쳐 UPDATE 가 건너뛴 행은 이력도 없다. 이름은 이력에 복사하지 않는다('#번호 (일괄 정리 103)').
+-- ⚠️ Oracle 은 INSERT…SELECT 안에 FOR UPDATE 를 쓸 수 없는 것으로 안다(MySQL 짝은 쓴다) — 위 REV_NO 대조와 이력 기준으로 같은 안전을 얻는다. DBA 확인.
+-- ⚠️ 적용 시각 = DB 시각(SYSDATE)+'+09:00' — DB 시간대가 KST 라는 전제(072 와 같음). 적용 전에 SELECT SYSTIMESTAMP FROM DUAL;
+-- ⚠️ 멱등하지 않다 — 한 번만(다시 돌리면 ①에서 '이미 있는 표' 오류로 멈춘다). 적용한 뒤 이 파일을 고치지 않는다(체크섬). 서버(AUTO 중단판)를 먼저 올린 뒤 적용한다. 기록표는 되돌리기에 쓰므로 지우지 않는다.
+-- 적용 전 건수(옮겨질 n):
+--   SELECT COUNT(*) FROM BID_PREP_DOC_ITEM i WHERE i.SRC_CD = 'EXTRACT' AND i.VALID_YN = 1 AND i.UNUSED_YN = 0 AND i.CHECKED_YN = 0 AND i.REV_NO = 1 AND i.UPDATED_BY IS NULL
+--     AND NOT EXISTS (SELECT 1 FROM BID_PREP_DOC_LINK l WHERE l.BID_CASE_ID = i.BID_CASE_ID AND l.ITEM_ID = i.ITEM_ID AND l.VALID_YN = 1)
+--     AND EXISTS (SELECT 1 FROM BID_PREP_DOC_IMPORT r WHERE r.RUN_ID = i.SRC_RUN_ID AND r.BID_CASE_ID = i.BID_CASE_ID AND r.TRIGGER_CD IN ('AUTO', 'MANUAL'));
+-- 적용 뒤 확인: SELECT COUNT(*) FROM MIG103_DOC_UNUSE;  (= n) · SELECT COUNT(*) FROM BID_PREP_LOG WHERE EVENT_CD = 'DOC_UNUSE' AND ACTOR_EMP_NO IS NULL AND REASON LIKE '%(일괄 정리 103)';  (= 실제 옮겨진 수, 보통 n)
+-- 되돌리기(전부, 이력을 남긴다 — 순서 지킬 것. 사람이 옮긴 행은 UNUSED_BY 가 있어 걸리지 않고, 되살린 뒤 사람이 고친 행은 REV_NO 가 달라 걸리지 않는다):
+--   0) 50개 한도 사전 확인(준비 목록 50개 한도 — 넘는 건은 이 일괄 되돌리기 대신 화면에서 건별로):
+--      SELECT m.BID_CASE_ID, COUNT(*) AS RESTORE_N, (SELECT COUNT(*) FROM BID_PREP_DOC_ITEM a WHERE a.BID_CASE_ID = m.BID_CASE_ID AND a.VALID_YN = 1 AND a.UNUSED_YN = 0) AS ACTIVE_N
+--        FROM MIG103_DOC_UNUSE m JOIN BID_PREP_DOC_ITEM i ON i.ITEM_ID = m.ITEM_ID AND i.BID_CASE_ID = m.BID_CASE_ID
+--       WHERE i.UNUSED_BY IS NULL AND i.UNUSED_YN = 1 AND i.REV_NO = m.REV_NO + 1 GROUP BY m.BID_CASE_ID;   -- RESTORE_N + ACTIVE_N > 50 인 건은 제외
+--   1) 먼저 이력 DOC_RESTORE:
+--      INSERT INTO BID_PREP_LOG (BID_CASE_ID, EVENT_CD, FROM_STATE, TO_STATE, TASK_CD, ATTACH_ID, FROM_ATTACH_ID, REASON, ACTOR_EMP_NO, EMP_VERIFIED, LOGGED_AT)
+--      SELECT m.BID_CASE_ID, 'DOC_RESTORE', p.STATE_CD, p.STATE_CD, 'SUBMIT', NULL, NULL, '#' || m.ITEM_ID || ' (일괄 정리 103 되돌림)', NULL, 0, TO_CHAR(SYSDATE, 'YYYY-MM-DD"T"HH24:MI:SS') || '+09:00'
+--        FROM MIG103_DOC_UNUSE m JOIN BID_PREP_DOC_ITEM i ON i.ITEM_ID = m.ITEM_ID AND i.BID_CASE_ID = m.BID_CASE_ID JOIN BID_PREP p ON p.BID_CASE_ID = m.BID_CASE_ID
+--       WHERE i.UNUSED_BY IS NULL AND i.UNUSED_YN = 1 AND i.REV_NO = m.REV_NO + 1;
+--   2) 그다음 되살리기(1 의 INSERT 와 같은 조건):
+--      UPDATE BID_PREP_DOC_ITEM i SET UNUSED_YN = 0, UNUSED_AT = NULL, UNUSED_VERIFIED = 0, REV_NO = i.REV_NO + 1
+--       WHERE i.UNUSED_BY IS NULL AND i.UNUSED_YN = 1 AND EXISTS (SELECT 1 FROM MIG103_DOC_UNUSE m WHERE m.ITEM_ID = i.ITEM_ID AND m.BID_CASE_ID = i.BID_CASE_ID AND m.REV_NO + 1 = i.REV_NO);
+--      COMMIT;
+--   DOC_UNUSE 이력은 지우지 않는다(추가 전용). DROP TABLE MIG103_DOC_UNUSE 는 되돌리기를 끝낸 뒤에만.
+
+CREATE TABLE MIG103_DOC_UNUSE (
+    BID_CASE_ID  VARCHAR2(64 CHAR)  NOT NULL,
+    ITEM_ID      NUMBER             NOT NULL,
+    REV_NO       NUMBER(9)          NOT NULL,   -- 담을 때의 REV_NO(UPDATE 가 이 값과 같을 때만 옮긴다)
+    MIGRATED_AT  VARCHAR2(40 CHAR)  NOT NULL,   -- 실제 적용 시각(KST 표기) — UNUSED_AT·LOGGED_AT 이 같은 값을 쓴다
+    CONSTRAINT PK_MIG103_DOC_UNUSE PRIMARY KEY (ITEM_ID)
+);
+
+INSERT INTO MIG103_DOC_UNUSE (BID_CASE_ID, ITEM_ID, REV_NO, MIGRATED_AT)
+SELECT i.BID_CASE_ID, i.ITEM_ID, i.REV_NO, TO_CHAR(SYSDATE, 'YYYY-MM-DD"T"HH24:MI:SS') || '+09:00'
+  FROM BID_PREP_DOC_ITEM i
+ WHERE i.SRC_CD = 'EXTRACT' AND i.VALID_YN = 1 AND i.UNUSED_YN = 0 AND i.CHECKED_YN = 0 AND i.REV_NO = 1 AND i.UPDATED_BY IS NULL
+   AND NOT EXISTS (SELECT 1 FROM BID_PREP_DOC_LINK l WHERE l.BID_CASE_ID = i.BID_CASE_ID AND l.ITEM_ID = i.ITEM_ID AND l.VALID_YN = 1)
+   AND EXISTS (SELECT 1 FROM BID_PREP_DOC_IMPORT r WHERE r.RUN_ID = i.SRC_RUN_ID AND r.BID_CASE_ID = i.BID_CASE_ID AND r.TRIGGER_CD IN ('AUTO', 'MANUAL'));
+
+UPDATE BID_PREP_DOC_ITEM i
+   SET UNUSED_YN = 1, UNUSED_BY = NULL,
+       UNUSED_AT = (SELECT m.MIGRATED_AT FROM MIG103_DOC_UNUSE m WHERE m.ITEM_ID = i.ITEM_ID),
+       UNUSED_VERIFIED = 0, REV_NO = i.REV_NO + 1
+ WHERE i.UNUSED_YN = 0 AND i.VALID_YN = 1
+   AND EXISTS (SELECT 1 FROM MIG103_DOC_UNUSE m WHERE m.ITEM_ID = i.ITEM_ID AND m.BID_CASE_ID = i.BID_CASE_ID AND m.REV_NO = i.REV_NO);
+
+INSERT INTO BID_PREP_LOG (BID_CASE_ID, EVENT_CD, FROM_STATE, TO_STATE, TASK_CD, ATTACH_ID, FROM_ATTACH_ID, REASON, ACTOR_EMP_NO, EMP_VERIFIED, LOGGED_AT)
+SELECT m.BID_CASE_ID, 'DOC_UNUSE', p.STATE_CD, p.STATE_CD, 'SUBMIT', NULL, NULL, '#' || m.ITEM_ID || ' (일괄 정리 103)', NULL, 0, m.MIGRATED_AT
+  FROM MIG103_DOC_UNUSE m
+  JOIN BID_PREP_DOC_ITEM i ON i.ITEM_ID = m.ITEM_ID AND i.BID_CASE_ID = m.BID_CASE_ID
+  JOIN BID_PREP p ON p.BID_CASE_ID = m.BID_CASE_ID
+ WHERE i.UNUSED_BY IS NULL AND i.UNUSED_YN = 1 AND i.REV_NO = m.REV_NO + 1;
+
+COMMIT;

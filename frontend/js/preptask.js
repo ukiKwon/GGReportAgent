@@ -2544,7 +2544,7 @@
   const SD_FAIL_VIEW = '아직 제출서류 목록이 없습니다. 공고 파일을 읽을 수 없어 담당 영업이 직접 적습니다.';
   T.sd = {
     secList: '제출서류 목록', secMark: '완료 체크', noGroup: '묶음 없음',
-    importGo: '공고문에서 가져오기', importAgain: '공고문에서 다시 가져오기', importing: '가져오는 중…', add: '서류 추가',
+    importBtn: 'AI-서류 목록 확인하기', add: '서류 추가',
     rowAdd: '행 추가', drCap: '직접 적는 서류 (저장 전)', drDel: '삭제', drDelHead: '줄 삭제', drSave: '저장', drSaving: '저장하는 중…',
     drNameEmpty: function (j) { return (j + 1) + '번째 줄의 서류 이름을 적으세요.'; },
     drStopped: function (done, left) { return '서류 ' + done + '개를 추가했습니다. 나머지 ' + left + '개는 저장하지 못해 표에 남겼습니다. '; },
@@ -2576,15 +2576,15 @@
     grpAll: function (m) { return '필수 ' + m + '개 모두 준비됨'; },
     grpNone: '필수 서류 없음',
     srcDone: function (when, file, page, n, g, same) {
-      return (when ? when + '에 ' : '') + fileRef(file) + (page ? ' (p.' + page + ')' : '') + '에서 서류 ' + n + '개를 가져왔습니다.' + (g > 0 ? ' 묶음 ' + g + '개로 나눴습니다.' : '') + (same > 0 ? ' 이름이 같은 ' + same + '개는 건너뛰었습니다.' : '');
+      return (when ? when + '에 ' : '') + fileRef(file) + (page ? ' (p.' + page + ')' : '') + '에서 불러온 서류 ' + n + '개가 목록에 있습니다.' + (g > 0 ? ' 묶음 ' + g + '개로 나눴습니다.' : '') + (same > 0 ? ' 이름이 같은 ' + same + '개는 건너뛰었습니다.' : '');
     },
     srcHave: function (file, edit) {
-      return edit ? fileRef(file) + '이 있습니다. [공고문에서 가져오기]를 누르면 제출서류 부분을 읽어 목록을 만듭니다.' : fileRef(file) + '이 있습니다. 목록은 이 건의 담당 영업이 만듭니다.';
+      return edit ? fileRef(file) + '이 있습니다. [AI-서류 목록 확인하기]를 누르면 읽은 서류 중 고른 것만 더합니다.' : fileRef(file) + '이 있습니다. 목록은 이 건의 담당 영업이 만듭니다.';
     },
     srcReading: function (file) { return fileRef(file) + '을 읽는 중…'; },
     newB: '새 공고 있음',
-    newEdit: function (file) { return (file ? fileRef(file) + '가 새로 올라왔습니다.' : '새 공고 파일이 올라왔습니다.') + ' [공고문에서 다시 가져오기]를 누르면 새 서류만 목록에 더합니다. 지금 목록과 체크·사유는 바뀌지 않습니다.'; },
-    newView: function (file) { return (file ? fileRef(file) + '가 새로 올라왔습니다.' : '새 공고 파일이 올라왔습니다.') + ' 목록은 이 건의 담당 영업이 다시 가져옵니다.'; },
+    newEdit: function (file) { return (file ? fileRef(file) + '가 새로 올라왔습니다.' : '새 공고 파일이 올라왔습니다.') + ' [AI-서류 목록 확인하기]를 누르면 새 공고에서 읽은 서류 중 고른 것만 더합니다. 지금 목록과 체크·사유는 바뀌지 않습니다.'; },
+    newView: function (file) { return (file ? fileRef(file) + '가 새로 올라왔습니다.' : '새 공고 파일이 올라왔습니다.') + ' 목록은 이 건의 담당 영업이 고칩니다.'; },
     caution: '공고문 주의 문구', refB: '공고문 안내', refNote: '(서류로 넣지 않음)',
     refEdit: '공고문이 다른 문서에서 정하는 서류가 있다고 적고 있습니다. 그 문서를 보고 필요한 서류를 [서류 추가]로 적으세요.',
     refView: '공고문이 다른 문서에서 정하는 서류가 있다고 적고 있습니다. 그 문서의 서류는 이 건의 담당 영업이 목록에 더합니다.',
@@ -2602,24 +2602,27 @@
     stReady: '준비됨', stNot: '준비 전',
     metaMemo: function (v) { return '비고: ' + v; }, metaForm: function (v) { return '서식: ' + v; }, metaManual: '직접 추가', metaFrom: function (v) { return '원래 묶음: ' + v; },
     unusedSum: function (k) { return '미사용 서류 ' + k + '개'; },
-    unusedHintEdit: '[미사용으로] 옮긴 서류입니다. 숫자에 넣지 않고, 공고문에서 다시 가져와도 또 들어오지 않습니다. 줄을 누르면 준비 서류로 되돌릴 수 있습니다.',
-    unusedHintView: '[미사용으로] 옮긴 서류입니다. 숫자에 넣지 않고, 공고문에서 다시 가져와도 또 들어오지 않습니다.',
+    unusedHintEdit: '[미사용으로] 옮긴 서류입니다. 숫자에 넣지 않고, 공고에서 다시 불러와도 후보에서 고를 수 없습니다. 줄을 누르면 준비 서류로 되돌릴 수 있습니다.',
+    unusedHintView: '[미사용으로] 옮긴 서류입니다. 숫자에 넣지 않고, 공고에서 다시 불러와도 후보에서 고를 수 없습니다.',
     srOff: ' (해당 없음이라 체크하지 않음)', srUnused: ' (미사용 서류)',
     capGrp: function (g, txt) { return g + ' 묶음 서류 (' + txt + ')'; },
     capAll: function (txt) { return '제출서류 목록 (' + txt + ')'; },
     capEmpty: '제출서류 목록 (비어 있음)', capUnused: '미사용 서류',
     emptyUnused: '준비 서류가 없습니다. 아래 \'미사용 서류\'에서 다시 올릴 수 있습니다.',
     emptyEdit: '서류 목록이 비어 있습니다. [서류 추가]로 적으세요. 여러 줄을 한 번에 붙여 넣을 수 있습니다.',
+    emptyHave: '서류 목록이 비어 있습니다. [AI-서류 목록 확인하기]를 누르면 공고에서 읽은 서류 중 고른 것만 넣습니다. 직접 적으려면 [행 추가]나 [서류 추가]를 누르세요.',
+    emptyNoFile: function () { return '서류 목록이 비어 있습니다. 공고 파일이 아직 없어 불러올 수 없습니다. \'' + stepName('NOTICE_CHECK') + '\' 단계에서 공고문을 올리거나 [행 추가]나 [서류 추가]로 직접 적으세요.'; },
+    noFileShort: function () { return '공고 파일이 아직 없어 불러올 수 없습니다. \'' + stepName('NOTICE_CHECK') + '\' 단계에서 공고문을 올린 뒤 다시 누르세요.'; },
     emptyView: '아직 제출서류 목록이 없습니다. 목록은 이 건의 담당 영업이 만듭니다.',
     // 못 가져온 사유(서버 import.last_run.result·import.reason_now) → 담당·보기만 문장
     fail: function (code, file, edit) {
       const f = fileRef(file);
       switch (code) {
         case 'NO_NOTICE': return edit
-          ? '공고 파일로 올린 문서가 없어 제출서류를 가져올 수 없습니다. \'' + stepName('NOTICE_CHECK') + '\' 단계에서 공고문을 올리거나 [서류 추가]로 직접 적으세요. 여러 줄을 한 번에 붙여 넣을 수 있습니다.'
+          ? T.sd.emptyNoFile()
           : '아직 제출서류 목록이 없습니다. 공고 파일이 올라오면 이 건의 담당 영업이 목록을 만듭니다.';
         case 'PII_UNCHECKED': return edit
-          ? f + '은 아직 개인정보 검사를 지나지 않아 읽지 않았습니다. 검사가 끝난 파일이면 [공고문에서 가져오기]를 다시 누르고, 검사하지 못한 파일이면 hwpx·docx·글자 있는 pdf로 다시 올리세요. 그동안 [서류 추가]로 적을 수 있습니다.'
+          ? f + '은 아직 개인정보 검사를 지나지 않아 읽지 않았습니다. 검사가 끝난 파일이면 [AI-서류 목록 확인하기]를 다시 누르고, 검사하지 못한 파일이면 hwpx·docx·글자 있는 pdf로 다시 올리세요. 그동안 [서류 추가]로 적을 수 있습니다.'
           : '아직 제출서류 목록이 없습니다. 공고 파일의 개인정보 검사가 끝나면 담당 영업이 목록을 만듭니다.';
         case 'NO_TEXT_PDF': return edit
           ? f + '에서 글자를 꺼낼 수 없습니다(스캔본이거나 글꼴이 그림으로 들어간 PDF). 같은 공고의 hwpx·docx 파일을 올리거나 [서류 추가]로 적으세요.'
@@ -2627,14 +2630,59 @@
         case 'NO_SECTION': return edit
           ? f + '에서 \'제출서류\'나 \'구비서류\' 제목을 찾지 못했습니다. 공고문의 제출서류 부분을 보고 [행 추가]나 [서류 추가]로 적으세요. 여러 줄을 한 번에 붙여 넣을 수 있습니다.'
           : SD_FAIL_VIEW;
-        default: return edit   // READ_FAILED·모르는 코드 — 서버는 hwp를 읽지 않는다(hwpx·docx·pdf만)
-          ? f + '을 읽지 못했습니다. 시간이 오래 걸려 끊긴 것일 수 있으니 잠시 뒤 [공고문에서 가져오기]를 다시 눌러 보세요. 그래도 되지 않으면(hwp 파일이거나 열 수 없는 파일) 같은 공고의 hwpx·pdf 파일을 올리거나 [서류 추가]로 적으세요.'
+        default: return edit   // READ_FAILED·모르는 코드
+          ? f + '을 읽지 못했습니다. 시간이 오래 걸려 끊긴 것일 수 있으니 잠시 뒤 [AI-서류 목록 확인하기]를 다시 눌러 보세요. 그래도 되지 않으면 같은 공고의 hwpx·docx·pdf 파일을 올리거나 [서류 추가]로 적으세요.'
           : SD_FAIL_VIEW;
       }
     },
-    reFail: '공고문에서 다시 가져오지 못했습니다. ',
-    okImport: function (n, same, pii) { return n > 0 ? '서류 ' + n + '개를 더했습니다.' + (same > 0 ? ' 이미 목록에 있는 ' + same + '개는 건너뛰었습니다.' : '') + (pii > 0 ? ' 개인정보로 보여 넣지 않은 서류가 ' + pii + '개 있습니다.' : '') : '새로 더할 서류가 없습니다. 공고의 서류가 모두 목록(미사용 포함)에 있습니다.' + (pii > 0 ? ' 개인정보로 보여 넣지 않은 서류가 ' + pii + '개 있습니다.' : ''); },
-    okLimit: function (n, k) { return '서류가 50개를 넘어 ' + n + '개만 더했습니다. 나머지 ' + k + '개는 공고 원문을 보고 필요한 것만 [서류 추가]로 적으세요.'; },
+    // 반영 뒤 상태 줄(design-reviewer 2026-12-12_1756_ac335665 6-4)
+    okImport: function (n, same, pii) {
+      const piiTail = pii > 0 ? ' 개인정보로 보여 넣지 않은 서류가 ' + pii + '개 있습니다.' : '';
+      return n > 0
+        ? '서류 ' + n + '개를 제출 서류에 반영했습니다.' + (same > 0 ? ' 이미 목록이나 미사용에 있는 ' + same + '개는 건너뛰었습니다.' : '') + piiTail
+        : '반영한 서류가 없습니다.' + (same > 0 ? ' 고른 서류 ' + same + '개가 그사이 목록이나 미사용에 들어가 있었습니다.' : '') + piiTail;
+    },
+    // AI-서류 목록 확인하기 팝업(.dlg.dlg--wide #sdi-dlg)
+    sdiTitle: 'AI-서류 목록 확인하기', sdiGo: '제출 서류 반영', sdiGoBusy: '반영하는 중…', sdiAll: '모두 선택', sdiNone: '모두 해제', sdiRetry: '다시 확인',
+    sdiOrigShow: '원문 줄 보기', sdiOrigHide: '원문 줄 접기',
+    sdiHint: function (file) { return fileRef(file) + '에서 읽은 서류 후보입니다. 넣을 서류를 고른 뒤 [' + T.sd.sdiGo + ']을 누르세요. 고른 서류는 구분 \'필수\'로 들어갑니다.'; },
+    sdiLoading: '서류 목록을 불러오는 중…',
+    sdiReading: '공고에서 서류 목록을 읽는 중입니다. 잠시 뒤 다시 눌러 주세요.',   // status READING(서버가 미리 읽는 중) — 기다리는 스피너 없이 [다시 확인]
+    readyNote: function (n) { return n > 0 ? 'AI가 공고에서 서류 ' + n + '개를 찾아 두었습니다. [' + T.sd.importBtn + ']로 보고 고르세요.' : 'AI가 공고에서 서류 목록을 찾아 두었습니다. [' + T.sd.importBtn + ']로 보고 고르세요.'; },
+    sdiLive: function (n, k) { return '서류 후보 ' + n + '개를 읽었습니다. 고를 수 있는 서류는 ' + k + '개입니다.'; },
+    sdiCols: ['고름', '서류 이름', '부수'],
+    sdiGrpCap: function (g, n) { return g + ' 묶음 후보 (' + n + '개)'; },
+    sdiGrpN: function (n) { return '서류 ' + n + '개'; },
+    sdiChipLive: '이미 목록에 있음', sdiChipUnused: '미사용에 있음',
+    sdiCopies: function (v) { return '부수: ' + v; },
+    sdiSrc: function (page, line, note) { return '원문 ' + (page > 0 ? page + '쪽 ' : '') + line + '번째 줄 「' + note + '」'; },
+    sdiCount: function (s, can) { return (s > 0 ? '고른 서류 ' + s + '개, ' : '') + '더 넣을 수 있는 서류 ' + can + '개'; },
+    sdiOver: function (s, can) { return '더 넣을 수 있는 서류는 ' + can + '개입니다. 고른 서류 ' + s + '개 중 ' + (s - can) + '개를 빼야 반영할 수 있습니다.'; },
+    sdiFull: function (max) { return '서류가 ' + max + '개라 더 넣을 수 없습니다. 쓰지 않는 서류를 [미사용으로] 옮겨도 ' + max + '개에 그대로 들어갑니다.'; },
+    sdiZero: '넣을 서류를 고르세요.',
+    sdiAllHave: '공고의 서류가 모두 목록이나 미사용에 있어 더 넣을 서류가 없습니다.',
+    sdiNoCand: '공고에서 읽은 서류가 없습니다. 창을 닫고 [행 추가]나 [서류 추가]로 적으세요.',
+    sdiUnusedNote: '미사용에 있는 서류는 창을 닫고 목록 아래 \'미사용 서류\'에서 다시 올릴 수 있습니다.',
+    sdiPii: function (n) { return '개인정보로 보이는 글이 있어 후보에서 뺀 서류가 ' + n + '개 있습니다. 공고 원문을 보고 필요하면 창을 닫고 [서류 추가]로 적으세요.'; },
+    sdiSame: function (n) { return '공고 안에서 이름이 겹친 서류 ' + n + '개는 한 번만 보입니다.'; },
+    sdiDirty: '닫으면 고른 내용이 사라집니다.',
+    sdiFail: function (code, file) {
+      const f = fileRef(file);
+      switch (code) {
+        case 'NO_NOTICE': return '올린 공고 파일이 없어 불러올 서류가 없습니다. \'' + stepName('NOTICE_CHECK') + '\' 단계에서 공고문을 올린 뒤 다시 누르세요. 지금은 창을 닫고 [행 추가]나 [서류 추가]로 직접 적을 수 있습니다.';
+        case 'PII_UNCHECKED': return f + '은 아직 개인정보 검사를 지나지 않아 읽지 않았습니다. 검사가 끝나면 다시 누르세요. 검사할 수 없는 파일이면 hwpx·docx·글자가 있는 pdf로 다시 올리세요.';
+        case 'NO_TEXT_PDF': return f + '에서 글자를 꺼낼 수 없습니다(스캔본이거나 글자가 그림으로 들어간 PDF). 같은 공고의 hwpx·docx 파일을 올리거나, 창을 닫고 [행 추가]나 [서류 추가]로 적으세요.';
+        case 'NO_SECTION': return f + '에서 \'제출서류\'나 \'구비서류\' 제목을 찾지 못했습니다. 공고문의 제출서류 부분을 보고, 창을 닫은 뒤 [행 추가]나 [서류 추가]로 적으세요.';
+        default: return f + '을 읽지 못했습니다. 시간이 오래 걸려 끊겼을 수 있으니 잠시 뒤 [' + T.sd.sdiRetry + ']을 누르세요. 그래도 되지 않으면 같은 공고를 hwpx·docx·pdf로 다시 올리거나 [행 추가]나 [서류 추가]로 적으세요.';
+      }
+    },
+    sdiErrConn: '후보를 불러오지 못했습니다. 서버에 연결되지 않았습니다. 잠시 뒤 [다시 확인]을 누르세요.',
+    sdiErrBusy: '후보를 불러오지 못했습니다. 다른 담당자가 지금 공고 파일을 읽는 중입니다. 잠시 뒤 [다시 확인]을 누르세요.',
+    sdiPostConn: '반영하지 못했습니다. 서버에 연결되지 않았습니다. 잠시 뒤 다시 누르세요.',
+    sdiPostBusy: '반영하지 못했습니다. 다른 담당자가 지금 공고 파일을 읽는 중입니다. 잠시 뒤 다시 누르세요.',
+    sdiPost400: '반영하지 못했습니다. 창을 닫고 [AI-서류 목록 확인하기]를 다시 누르세요.',
+    sdiStale: '그사이 목록이나 공고 파일이 바뀌어 반영하지 않았습니다. 후보를 다시 읽었으니 다시 고른 뒤 [제출 서류 반영]을 누르세요.',
+    sdiLimit: function (can) { return '그사이 서류가 늘어 더 넣을 수 있는 서류가 ' + can + '개입니다. 고른 서류를 ' + can + '개 이하로 줄인 뒤 다시 누르세요.'; },
     okAdd: function (k) { return '서류 ' + k + '개를 추가했습니다.'; },
     okEdit: function (nm, renamed) { return renamed ? '\'' + nm + '\'으로 바꿨습니다. 이름이 바뀌어 \'준비됨\' 체크가 풀렸습니다.' : '\'' + nm + '\'을 수정했습니다.'; },
     okUnuse: function (nm) { return '\'' + nm + '\'을 미사용 서류로 옮겼습니다. 목록 아래 \'미사용 서류\'에서 다시 올릴 수 있습니다.'; },
@@ -2658,6 +2706,7 @@
     fromManual: '가져온 곳: 직접 추가',
     restoreNote: '되돌리면 원래 묶음의 원래 자리로 돌아가고, 체크는 옮기기 전과 같습니다.',
     kvName: '서류 이름', kvGroup: '원래 묶음', kvCopies: '부수', kvKind: '구분', kvMemo: '비고', kvForm: '서식', kvFrom: '가져온 곳',
+    kvBy: '옮긴 사람', byUnknown: '시스템(일괄 정리)',
   };
 
   // 구분 칸 글자(표·창이 함께 쓴다). 사유가 코드는 있는데 이름이 없으면 '해당 없음'만.
@@ -2840,7 +2889,7 @@
     if (sd.state === 'err') return box(headOnly + note(sd.status === 403 || sd.status === 404 ? K.noView : K.loadErr));
     const mdl = pt.sdModel(sd.d), edit = mdl.canEdit && !x.locked, imp = mdl.imp;
     const lr = imp.last_run && typeof imp.last_run === 'object' ? imp.last_run : null;
-    const busyImp = sd.importing === true;
+    const noFile = edit && imp.can_import === false;   // 공고 파일이 없으면 단추는 누를 수 없고 이유 줄(#sd-ihint)과 잇는다. 필드가 없는 옛 응답은 그대로 누를 수 있다
     const listed = mdl.items.length > 0;
     const left = mdl.lim.items_left == null ? null : Number(mdl.lim.items_left);
     const full = edit && ((left !== null && left <= 0) || (mdl.lim.rows_left != null && Number(mdl.lim.rows_left) <= 0));
@@ -2857,8 +2906,8 @@
         (all && open ? '<button type="button" data-act="sd-gomark">' + esc(K.goMark) + '</button>' : '') +
         (all && !edit && !x.noMark && marked !== 'DONE' && marked !== 'NA' ?'<span class="ts-note">' + esc(K.markByOwner) + '</span>' : '') + '</span>';
     }
-    const acts = edit ? '<div class="ts-acts"><button type="button" data-act="sd-import"' + (busyImp ? ' aria-disabled="true"' : '') + '>' +
-      esc(busyImp ? K.importing : lr ? K.importAgain : K.importGo) + '</button><button type="button" data-act="sd-add"' + (full ? ' aria-disabled="true"' : '') + '>' + esc(K.add) + '</button></div>' : '';
+    const acts = edit ? '<div class="ts-acts"><button type="button" data-act="sd-import"' + (noFile ? ' aria-disabled="true" aria-describedby="sd-ihint"' : '') + '>' +
+      esc(K.importBtn) + '</button><button type="button" data-act="sd-add"' + (full ? ' aria-disabled="true"' : '') + '>' + esc(K.add) + '</button></div>' : '';
     let h = '<div class="sd-head"><h4 class="ts-sec-h" id="sd-h">' + esc(K.secList) + '</h4>' + sum + acts + '</div>';
     // ② 보조 숫자 · 부족 경고 · 필수 0개 · 50개 가득
     if (listed && m === 0) h += '<p class="sd-sum2">' + esc(K.reqNone) + '</p>';
@@ -2866,12 +2915,12 @@
     if (sub) h += '<p class="sd-sum2">' + esc(sub) + '</p>';
     if (listed && marked === 'DONE' && m >= 1 && n < m) h += '<p class="sd-warn">' + esc(K.warnMarked(m - n)) + '</p>';
     if (full) h += '<p class="sd-sum2">' + esc(K.full(Number(mdl.lim.max_items) || 50)) + '</p>';
-    // ③ 가져오기 상태 줄
+    // ③ 불러오기 상태 줄 (공고 파일이 없는데 목록이 있으면 단추를 막은 이유도 한 줄로)
+    if (noFile && listed) h += '<p class="sd-sum2" id="sd-ihint">' + esc(K.noFileShort()) + '</p>';
+    if (edit && !noFile && str(imp.cand_status) === 'READY') h += '<p class="sd-sum2" id="sd-ready">' + esc(K.readyNote(Number(imp.cand_count) || 0)) + '</p>';   // 가정: 서버가 list.import.cand_status('READY')·cand_count를 준다
     const newest = sdNewestFile(imp);
     const ex0 = mdl.extract[0];
-    if (busyImp) {
-      h += '<p class="sd-src" role="status">' + esc(K.srcReading(newest)) + '</p>';
-    } else if (mdl.extract.length > 0) {
+    if (mdl.extract.length > 0) {
       const file = pt.sdFileName(imp, ex0.src_attach_id);
       const page = !mdl.hasGroups && /\.pdf$/i.test(file) && Number(ex0.src_page) > 0 ? Number(ex0.src_page) : 0;
       const when = lr && str(lr.result) === 'OK' && Number(lr.added) > 0 ? sdMmdd(lr.run_at) : '';
@@ -2883,8 +2932,8 @@
     }
     // ④ 새 공고 알림
     if (imp.new_notice === true) {
-      h += '<div class="sd-box is-new"><b>' + esc(K.newB) + '</b>' + esc(edit ? K.newEdit(newest) : K.newView(newest)) +
-        (edit ? '<div class="ts-acts"><button type="button" data-act="sd-import" data-where="new"' + (busyImp ? ' aria-disabled="true"' : '') + '>' + esc(busyImp ? K.importing : K.importAgain) + '</button></div>' : '') + '</div>';
+      h += '<div class="sd-box is-new"><b>' + esc(K.newB) + '</b><span id="sd-newtxt">' + esc(edit ? K.newEdit(newest) : K.newView(newest)) + '</span>' +
+        (edit ? '<div class="ts-acts"><button type="button" data-act="sd-import" data-where="new" aria-describedby="sd-newtxt"' + (noFile ? ' aria-disabled="true"' : '') + '>' + esc(K.importBtn) + '</button></div>' : '') + '</div>';
     }
     // ⑤ 주의 문구
     const notes = arr(imp.notes);
@@ -2905,11 +2954,11 @@
       let msg;
       const fc = pt.sdFailCode(imp);
       if (fc) msg = K.fail(fc, pt.sdFileName(imp, lr && lr.attach_id) || (fc === 'NO_NOTICE' ? '' : newest), edit);
-      else if (!lr && Number(imp.notice_count) > 0) msg = K.srcHave(newest, edit);
       else if (mdl.unused.length) msg = K.emptyUnused;
-      else msg = edit ? K.emptyEdit : K.emptyView;
+      else if (Number(imp.notice_count) > 0 || imp.can_import === true) msg = edit ? K.emptyHave : K.srcHave(newest, false);
+      else msg = edit ? K.emptyNoFile() : K.emptyView;
       h += '<div class="sd-wrap"><table class="ad-table sd-tbl"><caption class="sr-only">' + esc(K.capEmpty) + '</caption>' + sdColsHtml() + sdTheadHtml() +
-        '<tbody>' + te.rowHtml(5) + '</tbody></table></div>' + te.noteHtml(msg) + (edit ? pt.sdDraftHtml(sd.draft, dleft, sd.draftErr, sd.draftBusy) : '');
+        '<tbody>' + te.rowHtml(5) + '</tbody></table></div>' + te.noteHtml(msg, '', { id: 'sd-ihint' }) + (edit ? pt.sdDraftHtml(sd.draft, dleft, sd.draftErr, sd.draftBusy) : '');
     } else {
       const srcOk = sd.src && sd.src.state === 'ok' ? pt.sdOrigGroups(sd.src.lines, mdl.all) : null;
       mdl.groups.forEach(function (g) {
@@ -2971,11 +3020,12 @@
     const x = o || {}, p = errtext.parse(detail), d = detail && typeof detail === 'object' && !Array.isArray(detail) ? detail : {};
     const code = p.code, nm = str(x.name);
     const q = nm ? '\'' + nm + '\'' : '이 서류';
-    const dlgOp = op === 'add' || op === 'edit' || op === 'unuse' || op === 'restore';
+    const dlgOp = op === 'add' || op === 'edit' || op === 'unuse' || op === 'restore' || op === 'cand' || op === 'import';   // cand = 후보 보기 GET, import = 고른 것 반영 POST (둘 다 팝업 위쪽 오류 줄)
     const out = function (text, e) { return Object.assign({ text: text, where: dlgOp ? 'dlg' : 'line', after: '', code: code }, e || {}); };
     if (!status) {
       switch (op) {
-        case 'import': return out('공고문에서 가져오지 못했습니다. 서버에 연결되지 않았습니다. 잠시 뒤 다시 누르세요.', { where: 'line' });
+        case 'cand': return out(T.sd.sdiErrConn, { retry: true });
+        case 'import': return out(T.sd.sdiPostConn);
         case 'check': return out(q + ' 체크를 저장하지 못했습니다. 서버에 연결되지 않았습니다. 잠시 뒤 다시 하세요.', { where: 'line' });
         case 'add': return out('서류 추가를 저장하지 못했습니다. 서버에 연결되지 않았습니다. 잠시 뒤 다시 하세요.');
         case 'edit': return out(q + ' 수정을 저장하지 못했습니다. 서버에 연결되지 않았습니다. 잠시 뒤 다시 하세요.');
@@ -2986,9 +3036,16 @@
     if (code === 'STATE_CHANGED') return out(prep.ERR_BY_CODE.STATE_CHANGED.text, { where: 'line', after: 'closeReload' });
     if (status === 409 && code === 'LEAD_LOCKED') return out(p.message || prep.LOCK.text, { where: 'line', after: 'closeReload' });
     if (status === 403) return out('이 건의 담당 영업만 서류 목록을 고칠 수 있습니다. 담당이 바뀌었을 수 있어 최신 상태를 불러왔습니다.', { where: 'line', after: 'closeReload' });
+    if (status === 404 && (op === 'cand' || op === 'import')) return out('이 건의 제출서류를 찾을 수 없습니다. 최신 상태를 불러왔습니다.', { where: 'line', after: 'closeReload' });
     if (status === 404) return out('이 서류를 찾을 수 없습니다. 최신 목록을 불러왔습니다.', { where: 'line', after: 'reload' });
-    if (code === 'STALE_IMPORT') return out('그사이 다른 담당자가 공고에서 가져왔거나 공고 파일이 바뀌었습니다. 최신 목록을 불러왔습니다.', { where: 'line', after: 'reload' });
-    if (code === 'BUSY') return out('공고문에서 가져오지 못했습니다. 다른 담당자가 지금 가져오는 중입니다. 잠시 뒤 이 단계를 다시 여세요.', { where: 'line' });
+    if (op === 'cand' || op === 'import') {   // 팝업이 열린 채 보이는 오류(창 위쪽 줄)
+      if (code === 'BUSY') return out(op === 'cand' ? T.sd.sdiErrBusy : T.sd.sdiPostBusy, op === 'cand' ? { retry: true } : {});
+      if (code === 'STALE_IMPORT') return out(T.sd.sdiStale, { stale: true });
+      if (code === 'ITEM_LIMIT') { const can = Number(d.can_add) || 0; return out(T.sd.sdiLimit(can), { can: can, limit: true }); }
+      if (status === 400) return out(op === 'cand' ? '후보를 불러오지 못했습니다. 화면을 새로 고친 뒤 다시 누르세요.' : T.sd.sdiPost400);
+    }
+    if (code === 'STALE_IMPORT') return out('그사이 다른 담당자가 공고에서 불러왔거나 공고 파일이 바뀌었습니다. 최신 목록을 불러왔습니다.', { where: 'line', after: 'reload' });
+    if (code === 'BUSY') return out('다른 담당자가 지금 공고 파일을 읽는 중입니다. 잠시 뒤 다시 누르세요.', { where: 'line' });
     if (code === 'STALE') {
       if (op === 'edit') return out('그사이 다른 담당자가 이 서류를 바꿨습니다. 내 입력으로 덮어쓰려면 다시 [저장]을 누르세요.', { rev: Number(d.rev_no) || 0 });
       const verb = op === 'check' ? '체크를 저장하지' : op === 'unuse' ? '옮기지' : '다시 올리지';
@@ -3009,12 +3066,112 @@
       const msg = p.message;
       const safe = !!msg && !/base_rev|checked|[A-Za-z]+_[A-Za-z]+/.test(msg);
       if (op === 'check') return out(q + ' 체크를 저장하지 못했습니다. 화면을 새로 고친 뒤 다시 누르세요.', { where: 'line' });
-      if (op === 'import') return out('공고문에서 가져오지 못했습니다. 화면을 새로 고친 뒤 다시 누르세요.', { where: 'line' });
       if (op === 'add' && Number(d.line) > 0 && safe) return out(Number(d.line) + '번째 줄을 저장하지 못했습니다. ' + msg, { where: 'field', line: Number(d.line) });
       return out('저장하지 못했습니다. ' + (safe ? msg : '화면을 새로 고친 뒤 다시 저장하세요.'));
     }
     if (status === 401) return out(prep.T.login, { where: 'line' });
     return out('처리하지 못했습니다 (' + status + ')', { where: dlgOp ? 'dlg' : 'line' });
+  };
+
+  // ── [AI-서류 목록 확인하기] 팝업(.dlg.dlg--wide #sdi-dlg) — 서버가 공고를 올릴 때 미리 읽어 저장해 둔 후보를 GET …/import/candidates로 바로 받는다.
+  // 가정(backend가 정함): 응답 status = READY | READING | NONE | FAILED(없으면 result로 판단). 모든 공고 글은 esc().
+  // 후보 응답 → 모델. kind: 'ok'(표) | 'reading'(READING) | 'fail'(code = NO_NOTICE·PII_UNCHECKED·NO_TEXT_PDF·NO_SECTION·READ_FAILED)
+  pt.sdCandModel = function (res) {
+    const x = res && typeof res === 'object' ? res : {}, lim = x.limits && typeof x.limits === 'object' ? x.limits : {};
+    const status = str(x.status), result = str(x.result);
+    let kind = 'ok', code = '';
+    if (status === 'READING') kind = 'reading';
+    else if (status === 'NONE' || status === 'FAILED' || (result && result !== 'OK')) {
+      kind = 'fail';
+      code = result && result !== 'OK' ? result : status === 'NONE' ? 'NO_NOTICE' : 'READ_FAILED';
+    }
+    const cands = arr(x.candidates).map(function (c) {
+      const o = c || {};
+      return { no: Number(o.cand_no), group: str(o.group_name).trim(), name: str(o.doc_name), copies: str(o.copies_text).trim(), memo: str(o.memo).trim(), form: str(o.form_note).trim(),
+        page: Number(o.src_page) || 0, line: Number(o.src_line) || 0, note: str(o.src_note).trim(), exists: str(o.exists) === 'LIVE' ? 'LIVE' : str(o.exists) === 'UNUSED' ? 'UNUSED' : 'NONE' };
+    }).filter(function (c) { return c.no >= 0 && c.no === Math.floor(c.no); });
+    const order = [], by = new Map();
+    cands.forEach(function (c) {
+      if (!by.has(c.group)) { by.set(c.group, []); order.push(c.group); }
+      by.get(c.group).push(c);
+    });
+    return { kind: kind, code: code, baseRun: x.base_run_id, attachId: x.attach_id, listKey: str(x.list_key), file: str(x.source_name), cands: cands,
+      groups: order.map(function (k) { return { key: k, title: k || T.sd.noGroup, items: by.get(k) }; }),
+      selectable: cands.filter(function (c) { return c.exists === 'NONE'; }).length, hasUnused: cands.some(function (c) { return c.exists === 'UNUSED'; }),
+      skippedPii: Number(x.skipped_pii) || 0, skippedSame: Number(x.skipped_same_in_file) || 0,
+      canAdd: lim.can_add == null ? 50 : Math.max(0, Number(lim.can_add) || 0), maxItems: Number(lim.max_items) || 50,
+      notes: arr(x.notes) };
+  };
+  // 고른 수·한도 줄 글자와 초과(또는 가득) 줄 글자. 고른 수 s는 호출하는 쪽이 센다.
+  pt.sdImportCount = function (m, s) {
+    const K = T.sd;
+    return { count: K.sdiCount(s, m.canAdd), over: m.canAdd <= 0 ? K.sdiFull(m.maxItems) : s > m.canAdd ? K.sdiOver(s, m.canAdd) : '' };
+  };
+  pt.sdImportBlocked = function (m, s) { return !m || m.kind !== 'ok' || m.canAdd <= 0 || s > m.canAdd; };   // [제출 서류 반영]을 막는 경우(0개는 막지 않고 눌렀을 때 알린다)
+  pt.sdImportActsHtml = function (m, st) {
+    const K = T.sd, s = st || {};
+    const b = function (id, label, cls, extra) { return '<button type="button" id="' + id + '"' + (cls ? ' class="' + cls + '"' : '') + (extra || '') + '>' + esc(label) + '</button>'; };
+    if (m && !(m.kind === 'ok' && m.selectable > 0)) return b('sdi-close', K.btnClose);
+    const n = s.picked ? Object.keys(s.picked).filter(function (k) { return s.picked[k]; }).length : 0;
+    const blocked = !m || s.busy || pt.sdImportBlocked(m, n);
+    return b('sdi-close', K.btnCancel) + b('sdi-go', s.busy ? K.sdiGoBusy : K.sdiGo, 'dlg-go', (blocked ? ' aria-disabled="true"' : '') + ' aria-describedby="sdi-over"');
+  };
+  function sdiRow(c, st) {
+    const K = T.sd, have = c.exists !== 'NONE', id = String(c.no);
+    const subs = [];
+    if (c.memo) subs.push('<span class="sdi-sub">' + esc(K.metaMemo(c.memo)) + '</span>');
+    if (c.form) subs.push('<span class="sdi-sub">' + esc(K.metaForm(c.form)) + '</span>');
+    if (c.copies) subs.push('<span class="sdi-sub sdi-cp-sm">' + esc(K.sdiCopies(c.copies)) + '</span>');
+    if (c.line > 0 && c.note) subs.push('<span class="sdi-sub sdi-src"' + (st.orig ? '' : ' hidden') + '>' + esc(K.sdiSrc(c.page, c.line, c.note)) + '</span>');
+    const nm = '<span id="sdi-n' + id + '">' + esc(c.name) + '</span>';
+    const chip = have ? '<span class="sdi-chip" id="sdi-x' + id + '">' + esc(c.exists === 'LIVE' ? K.sdiChipLive : K.sdiChipUnused) + '</span>' : '';
+    const ck = '<input type="checkbox" id="sdi-c' + id + '" data-cand="' + id + '" aria-labelledby="sdi-n' + id + '"' + (have ? ' disabled aria-describedby="sdi-x' + id + '"' : '') +
+      (!have && st.picked && st.picked[id] ? ' checked' : '') + (st.busy ? ' disabled' : '') + '>';
+    const name = have ? nm + chip + subs.join('') : '<label for="sdi-c' + id + '">' + nm + subs.join('') + '</label>';
+    return '<tr' + (have ? ' class="is-have"' : '') + '><td class="sdi-c">' + ck + '</td><td class="sdi-nm">' + name + '</td><td class="sdi-cp">' + esc(c.copies || '—') + '</td></tr>';
+  }
+  // 몸통. m = pt.sdCandModel 결과(없으면 읽는 중), st = { picked{cand_no:true}, orig, busy, zero }
+  pt.sdImportBodyHtml = function (m, st) {
+    const K = T.sd, s = st || {};
+    const retry = '<div class="ts-row"><button type="button" id="sdi-retry">' + esc(K.sdiRetry) + '</button></div>';
+    if (!m) return '<p class="sdi-state" id="sdi-state" role="status">' + esc(K.sdiLoading) + '</p>';
+    if (m.kind === 'error') return retry;   // 후보를 받지 못함 — 이유는 창 위쪽 오류 줄(#sdi-err)이 말한다
+    if (m.kind === 'reading') return '<p class="sdi-state" id="sdi-state" role="status">' + esc(K.sdiReading) + '</p>' + retry;
+    if (m.kind === 'fail') return '<p class="sdi-state" id="sdi-state" role="status">' + esc(K.sdiFail(m.code, m.file)) + '</p>' + (m.code === 'NO_NOTICE' || m.code === 'PII_UNCHECKED' || m.code === 'NO_TEXT_PDF' || m.code === 'NO_SECTION' ? '' : retry);
+    if (!m.cands.length) return '<p class="sdi-state" id="sdi-state" role="status">' + esc(K.sdiNoCand) + '</p>';
+    const n = Object.keys(s.picked || {}).filter(function (k) { return s.picked[k]; }).length, cv = pt.sdImportCount(m, n);
+    let h = '<p class="sr-only" id="sdi-live" role="status">' + esc(K.sdiLive(m.cands.length, m.selectable)) + '</p>';
+    if (m.selectable > 0) {
+      h += '<div class="sdi-tools" id="sdi-tools"><button type="button" id="sdi-all">' + esc(K.sdiAll) + '</button><button type="button" id="sdi-none">' + esc(K.sdiNone) + '</button>' +
+        '<button type="button" id="sdi-orig" aria-pressed="' + (s.orig ? 'true' : 'false') + '">' + esc(s.orig ? K.sdiOrigHide : K.sdiOrigShow) + '</button>' +
+        '<span class="sdi-cnt" id="sdi-count" aria-live="polite">' + esc(cv.count) + '</span><p class="sdi-over" id="sdi-over" role="alert">' + esc(cv.over) + '</p></div>' +
+        '<p class="sdi-zero" id="sdi-zero" role="alert">' + esc(s.zero ? K.sdiZero : '') + '</p>';
+    } else {
+      h += '<p class="sdi-state" id="sdi-state" role="status">' + esc(K.sdiAllHave) + '</p>';
+    }
+    m.groups.forEach(function (g, i) {
+      h += '<section class="sdi-grp" aria-labelledby="sdi-g' + i + '"><h3 class="sdi-grp-h" id="sdi-g' + i + '">' + esc(g.title) + ' <span>' + esc(K.sdiGrpN(g.items.length)) + '</span></h3>' +
+        '<table class="ad-table sdi-tbl"><caption class="sr-only">' + esc(K.sdiGrpCap(g.title, g.items.length)) + '</caption><colgroup><col class="c-c"><col><col class="c-cp"></colgroup>' +
+        '<thead><tr>' + K.sdiCols.map(function (c) { return '<th scope="col">' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' + g.items.map(function (c) { return sdiRow(c, s); }).join('') + '</tbody></table></section>';
+    });
+    if (m.hasUnused) h += '<p class="sd-sum2">' + esc(K.sdiUnusedNote) + '</p>';
+    if (m.skippedPii > 0) h += '<p class="sd-sum2">' + esc(K.sdiPii(m.skippedPii)) + '</p>';
+    if (m.skippedSame > 0) h += '<p class="sd-sum2">' + esc(K.sdiSame(m.skippedSame)) + '</p>';
+    m.notes.forEach(function (k) {
+      const t = k && str(k.text).trim();
+      if (!t) return;
+      if (str(k.kind) === 'CAUTION') h += '<p class="sd-box"><b>' + esc(K.caution) + '</b><q>' + esc(t) + '</q></p>';
+      else if (str(k.kind) === 'REF') h += '<p class="sd-box is-ref"><b>' + esc(K.refB) + '</b>' + esc(K.refNote) + ' <q>' + esc(t) + '</q></p>';
+    });
+    return h;
+  };
+  // 창 뼈대. 머리 단추·안내·몸통은 prep.js가 받은 뒤 채운다.
+  pt.sdImportDialogHtml = function () {
+    const K = T.sd;
+    return '<div id="sdi-dlg" class="modal-overlay" style="display:none"><div class="dlg dlg--wide sdi-dlg" role="dialog" aria-modal="true" aria-labelledby="sdi-t" aria-describedby="sdi-hint">' +
+      '<header class="dlg-bar"><h2 class="dlg-t" id="sdi-t" tabindex="-1">' + esc(K.importBtn) + '</h2><div class="dlg-acts" id="sdi-acts">' + pt.sdImportActsHtml(null, {}) + '</div></header>' +
+      '<div class="dlg-note"><p class="dlg-err" id="sdi-err" role="alert"></p><p class="dlg-hint" id="sdi-hint"></p></div>' +
+      '<div class="dlg-body" id="sdi-body">' + pt.sdImportBodyHtml(null, {}) + '</div></div></div>';
   };
 
   // ── 제출서류 창(수정·미사용·추가). 덮개 포함 숨김 상태 — prep.js가 body 직계로 붙이고 dlg.open으로 연다. 모든 값은 esc().
@@ -3045,7 +3202,8 @@
       const row = function (dt, dd) { return '<dt>' + esc(dt) + '</dt><dd>' + esc(dd || '—') + '</dd>'; };
       const from = str(it.src_cd) === 'EXTRACT' ? K.fromRo(x.file, Number(it.src_page) > 0 ? Number(it.src_page) : 0).replace(/^가져온 곳: /, '') : '직접 추가';
       body = '<dl class="sd-kv">' + row(K.kvName, str(it.name)) + row(K.kvGroup, str(it.group_name).trim()) + row(K.kvCopies, str(it.copies_text).trim()) +
-        row(K.kvKind, sdKindText(it)) + row(K.kvMemo, str(it.memo).trim()) + row(K.kvForm, str(it.form_note).trim()) + row(K.kvFrom, from) + '</dl>' +
+        row(K.kvKind, sdKindText(it)) + row(K.kvMemo, str(it.memo).trim()) + row(K.kvForm, str(it.form_note).trim()) + row(K.kvFrom, from) +
+        (it.unused_by_system === true ? row(K.kvBy, K.byUnknown) : '') + '</dl>' +   // 시스템(일괄 정리)이 옮긴 항목만 줄을 그린다. 사람 이름은 싣지 않는다(11-29 결정, 서버는 unused_by_system만 보낸다)
         '<p class="sd-help">' + esc(K.restoreNote) + '</p>';
     } else if (kind === 'add') {
       const gs = arr(x.groups);

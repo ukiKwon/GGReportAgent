@@ -51,6 +51,8 @@ public final class PrepUiIds {
     /** 공고에서 가져오기(083, NEXT 133 2차) — sd_import(POST …/import)·sd_source(GET …/import/{runId}/lines). */
     public static final String SD_IMPORT = "sd_import";
     public static final String SD_SOURCE = "sd_source";
+    /** 공고에서 읽은 후보 보기(저장 없음, 12-12) — GET …/import/candidates. */
+    public static final String SD_CANDIDATES = "sd_candidates";
     /** 미사용으로·준비 서류로 올리기(084) — 예전 sd_del(삭제)은 끝점과 함께 없앴다(이미 쌓인 감사 행은 그대로). SD_DEL 상수는 옛 값 참조용으로 남긴다. */
     public static final String SD_UNUSE = "sd_unuse";
     public static final String SD_RESTORE = "sd_restore";
@@ -135,7 +137,7 @@ public final class PrepUiIds {
     }
 
     /**
-     * 11단계 제출서류 끝점 전용(NEXT 133) — 화면 prep_detail, 버튼이 expected(sd_open·sd_add·sd_edit·sd_del·sd_check·sd_import·sd_source 중 그 끝점의 것)와
+     * 11단계 제출서류 끝점 전용(NEXT 133) — 화면 prep_detail, 버튼이 expected(sd_open·sd_add·sd_edit·sd_del·sd_check·sd_import·sd_source·sd_candidates 중 그 끝점의 것)와
      * 정확히 같을 때만 그 값·ui_valid=true. 그 밖은 버튼 UNKNOWN, 화면은 허용 목록 이름만 남기고 ui_valid=false. 거절(400)하지 않는다(forScript 와 같다).
      * 새 끝점이라 옛 화면 호환(refresh)은 두지 않는다(security 11-29 C9). ⚠️ 자기신고 값.
      */

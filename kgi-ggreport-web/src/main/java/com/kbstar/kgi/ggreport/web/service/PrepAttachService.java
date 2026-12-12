@@ -113,6 +113,9 @@ public class PrepAttachService {
     private final PrepMeetingDates meetings;   // NEXT 143 단계 4 — 단계 '대상 아님' 읽기(업로드 막기)
     private final PrepBoardMapper board;       // 12-11 PT 대상 아님(현황표 PT 칸) 읽기
     private final PrepLeadLock leadLock;       // 12-11 ⑬ⓑ — [제안 준비완료] 결재 뒤 올리기·삭제 잠금(발표 자료 제외)
+    /** 12-12 — 검사를 통과한 공고를 올리면 알린다(커밋 뒤 제출서류 후보 미리 읽기). 없으면(시험 구성 등) 알리지 않는다. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.context.ApplicationEventPublisher events;
 
     public PrepAttachService(PrepMapper mapper, BidAssignmentService assignments, SysUserMapper users,
                              AppProperties props, PrepMeetingDates meetings, PrepBoardMapper board, PrepLeadLock leadLock) {
@@ -235,6 +238,9 @@ public class PrepAttachService {
         } catch (RuntimeException e) {
             deleteQuietly(stored);   // DB 가 실패하면 파일을 남기지 않는다
             throw e;
+        }
+        if (events != null && KIND_NOTICE.equals(task) && scan.checked) {
+            events.publishEvent(new NoticeStored(bidCaseId, a.getAttachId()));   // 커밋 뒤에만 처리된다(@TransactionalEventListener) — 올리기 응답을 막지 않는다
         }
         Map<String, Object> m = row(a, null, new HashMap<String, String>());
         Map<String, Object> pii = new LinkedHashMap<>();
