@@ -29,7 +29,7 @@ public class PrepCmtSheetIn {
     public String getText() { return text; }
     public void setText(String v) { this.text = v; }
 
-    /** 행 — FIN: kind·base_rate·add_rate·note / BIZ: kind·y1~y4. 그 단계에 없는 키는 서버가 읽지 않는다. */
+    /** 행 — FIN: kind·base_rate·add_rate·note / BIZ: kind·amount(y1~y4 는 옛 화면 감지용). 그 단계에 없는 키는 서버가 읽지 않는다. */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class Row {
         private String kind;
@@ -40,7 +40,10 @@ public class PrepCmtSheetIn {
         private String y2;
         private String y3;
         private String y4;
+        private String amount;   // 금액(약정 기간 총액, 100). y1~y4 는 옛 화면 감지용
 
+        public String getAmount() { return amount; }
+        public void setAmount(String v) { this.amount = v; }
         public String getKind() { return kind; }
         public void setKind(String v) { this.kind = v; }
         public String getBaseRate() { return baseRate; }
@@ -49,13 +52,17 @@ public class PrepCmtSheetIn {
         public void setAddRate(String v) { this.addRate = v; }
         public String getNote() { return note; }
         public void setNote(String v) { this.note = v; }
+        /** y1~y4 키가 한 번이라도 왔는가(값이 null 이어도 setter 가 불린다 — 옛 화면 감지, qa 12-12). */
+        private boolean legacyKeySeen;
+
+        public boolean legacyKeySeen() { return legacyKeySeen; }
         public String getY1() { return y1; }
-        public void setY1(String v) { this.y1 = v; }
+        public void setY1(String v) { this.y1 = v; this.legacyKeySeen = true; }
         public String getY2() { return y2; }
-        public void setY2(String v) { this.y2 = v; }
+        public void setY2(String v) { this.y2 = v; this.legacyKeySeen = true; }
         public String getY3() { return y3; }
-        public void setY3(String v) { this.y3 = v; }
+        public void setY3(String v) { this.y3 = v; this.legacyKeySeen = true; }
         public String getY4() { return y4; }
-        public void setY4(String v) { this.y4 = v; }
+        public void setY4(String v) { this.y4 = v; this.legacyKeySeen = true; }
     }
 }

@@ -183,7 +183,7 @@ public class PrepCmtSheetApiTest {
     }
 
     private static final String RATE_BODY = "{\"set_name\":\"MMDA\",\"rows\":[{\"kind\":\"1억 미만\",\"base_rate\":\"2.15\",\"add_rate\":\"0.5\",\"note\":\"가상\"},{}]}";
-    private static final String AMT_BODY = "{\"set_name\":\"출연금\",\"rows\":[{\"kind\":\"기본\",\"y1\":\"12.5\",\"y2\":\"1,200\"}]}";
+    private static final String AMT_BODY = "{\"set_name\":\"출연금\",\"rows\":[{\"kind\":\"기본\",\"amount\":\"12.5\"}]}";
 
     private static String filled(String step) { return FIN.equals(step) ? RATE_BODY : AMT_BODY; }
 
@@ -251,19 +251,33 @@ public class PrepCmtSheetApiTest {
         String bid = opened(INST);
         assertEquals(200, hold(bid, BIZ, "TARGET", 0).getResponse().getStatus());
         assertEquals(200, plan(bid, BIZ, day(5), 0).getResponse().getStatus());
-        MvcResult r = add(bid, BIZ, "{\"set_name\":\"출연금\",\"rows\":[{\"kind\":\"기본\",\"y1\":\"12.5\",\"y2\":\"1,200\",\"base_rate\":\"2.15\"}]}");
+        MvcResult r = add(bid, BIZ, "{\"set_name\":\"출연금\",\"rows\":[{\"kind\":\"기본\",\"amount\":\"1,200\",\"base_rate\":\"2.15\"},{\"kind\":\"추가\",\"amount\":\"0.5\"}]}");
         assertEquals(text(r), 200, r.getResponse().getStatus());
         JsonNode st = json(r).path("stage");
         assertEquals("AMOUNT", st.path("sheet_kind").asText());
         JsonNode row = st.path("sheets").get(0).path("rows").get(0);
-        assertEquals("12.50", row.path("y1").asText());
-        assertEquals("1200.00", row.path("y2").asText());
-        assertTrue(row.path("y3").isNull());
+        assertEquals("1200.00", row.path("amount").asText());
+        assertEquals("합계 행(사용자 12-11)", "1200.50", st.path("sheets").get(0).path("total").asText());
         assertFalse("금액 행에는 금리 키가 없다", row.has("base_rate"));
-        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_CMT_ROW WHERE BID_CASE_ID=? AND STEP_CD='BIZ_COMMITTEE' AND AMT_Y2=1200 AND BASE_RATE IS NULL", bid));
+        assertFalse("1~4년 키는 더 싣지 않는다", row.has("y1"));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_CMT_ROW WHERE BID_CASE_ID=? AND STEP_CD='BIZ_COMMITTEE' AND AMT_TOTAL=1200 AND AMT_Y1 IS NULL AND BASE_RATE IS NULL", bid));
+        MvcResult old = add(bid, BIZ, "{\"set_name\":\"옛 화면\",\"rows\":[{\"kind\":\"기본\",\"y1\":\"1\"}]}");   // 옛 화면 — 새로 고침 안내
+        assertEquals(400, old.getResponse().getStatus());
+        assertEquals("amount", json(old).path("detail").path("field").asText());
+        // qa 12-12 발견 1 — y 키가 null 로 와도(옛 화면이 빈칸으로 보낸 것) 400: AMT_TOTAL=NULL 개정이 생기면 안 된다
+        int before = count("SELECT COUNT(*) FROM BID_PREP_CMT_ROW WHERE BID_CASE_ID=? AND STEP_CD='BIZ_COMMITTEE'", bid);
+        MvcResult oldNull = add(bid, BIZ, "{\"set_name\":\"옛 화면 빈칸\",\"rows\":[{\"kind\":\"기본\",\"y1\":null}]}");
+        assertEquals(text(oldNull), 400, oldNull.getResponse().getStatus());
+        assertEquals("amount", json(oldNull).path("detail").path("field").asText());
+        MvcResult both = add(bid, BIZ, "{\"set_name\":\"둘 다\",\"rows\":[{\"kind\":\"기본\",\"amount\":\"5\",\"y1\":\"1\"}]}");
+        assertEquals(text(both), 400, both.getResponse().getStatus());
+        assertEquals("amount", json(both).path("detail").path("field").asText());
+        assertEquals("막힌 요청은 행을 남기지 않는다", before, count("SELECT COUNT(*) FROM BID_PREP_CMT_ROW WHERE BID_CASE_ID=? AND STEP_CD='BIZ_COMMITTEE'", bid));
+        MvcResult only = add(bid, BIZ, "{\"set_name\":\"금액만\",\"rows\":[{\"kind\":\"기본\",\"amount\":\"5\"}]}");
+        assertEquals(text(only), 200, only.getResponse().getStatus());
     }
 
-    // ── T3 완료 판정(두 위원회) ─────────────────────────────────────
+    // ── T3완료 판정(두 위원회) ─────────────────────────────────────
 
     @Test
     public void T3_완료는_개최일과_값_있는_승인안_결과는_선택_승인안을_지우면_done_stale() throws Exception {
@@ -407,12 +421,12 @@ public class PrepCmtSheetApiTest {
         assertEquals(1, d.path("row").asInt());
         assertEquals("add_rate", d.path("field").asText());
         assertFalse(text(r).contains("%p"));
-        MvcResult neg = add(bid, BIZ, "{\"set_name\":\"출연금\",\"rows\":[{\"y1\":\"-1\"}]}");
+        MvcResult neg = add(bid, BIZ, "{\"set_name\":\"출연금\",\"rows\":[{\"amount\":\"-1\"}]}");
         assertEquals(400, neg.getResponse().getStatus());
-        assertEquals("y1", json(neg).path("detail").path("field").asText());
-        MvcResult big = add(bid, BIZ, "{\"set_name\":\"출연금\",\"rows\":[{\"y2\":\"10,000,000\"}]}");   // security 12-05 — 쉼표 8자리 정수
+        assertEquals("amount", json(neg).path("detail").path("field").asText());
+        MvcResult big = add(bid, BIZ, "{\"set_name\":\"출연금\",\"rows\":[{\"amount\":\"100,000,000\"}]}");   // security 12-05 — 총액 상한(99,999,999.99) 초과
         assertEquals(400, big.getResponse().getStatus());
-        assertEquals("y2", json(big).path("detail").path("field").asText());
+        assertEquals("amount", json(big).path("detail").path("field").asText());
         assertEquals(400, add(bid, FIN, "{\"set_name\":\" \",\"rows\":[]}").getResponse().getStatus());
         MvcResult pii = add(bid, FIN, "{\"set_name\":\"MMDA\",\"rows\":[{\"kind\":\"a\",\"note\":\"900101-1234567\"}]}");
         assertEquals(422, pii.getResponse().getStatus());

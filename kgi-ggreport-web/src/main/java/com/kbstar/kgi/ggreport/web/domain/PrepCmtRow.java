@@ -2,7 +2,7 @@ package com.kbstar.kgi.ggreport.web.domain;
 
 import java.math.BigDecimal;
 
-/** BID_PREP_CMT_ROW(091) — 세트 개정에 딸린 행. FIN 은 baseRate·addRate·noteText, BIZ 는 amtY1~Y4 (다른 종류 칸은 null). */
+/** BID_PREP_CMT_ROW(091) — 세트 개정에 딸린 행. FIN 은 baseRate·addRate·noteText, BIZ 는 amtTotal(100 부터; amtY1~Y4 는 옛 개정 읽기용) (다른 종류 칸은 null). */
 public class PrepCmtRow {
     private String bidCaseId;
     private String stepCd;
@@ -17,7 +17,10 @@ public class PrepCmtRow {
     private BigDecimal amtY2;
     private BigDecimal amtY3;
     private BigDecimal amtY4;
+    private BigDecimal amtTotal;   // 금액(약정 기간 총액, 100). amtY1~Y4 는 옛 개정 읽기용
 
+    public BigDecimal getAmtTotal() { return amtTotal; }
+    public void setAmtTotal(BigDecimal v) { this.amtTotal = v; }
     public String getBidCaseId() { return bidCaseId; }
     public void setBidCaseId(String v) { this.bidCaseId = v; }
     public String getStepCd() { return stepCd; }

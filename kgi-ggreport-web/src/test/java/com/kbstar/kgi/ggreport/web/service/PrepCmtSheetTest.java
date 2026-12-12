@@ -31,9 +31,9 @@ public class PrepCmtSheetTest {
         return r;
     }
 
-    private static PrepCmtSheetIn.Row amtRow(String kind, String y1, String y2, String y3, String y4) {
+    private static PrepCmtSheetIn.Row amtRow(String kind, String amount) {
         PrepCmtSheetIn.Row r = new PrepCmtSheetIn.Row();
-        r.setKind(kind); r.setY1(y1); r.setY2(y2); r.setY3(y3); r.setY4(y4);
+        r.setKind(kind); r.setAmount(amount);
         return r;
     }
 
@@ -102,16 +102,16 @@ public class PrepCmtSheetTest {
     }
 
     @Test
-    public void 금액은_0_이상_소수_둘째_자리_쉼표는_세_자리_묶음_상한_9999999_99() {
-        assertEquals("12.50", PrepCmtSheet.fmt(PrepCmtSheet.amount("12.5", "1년", "y1", 1, FAIL), 2));
-        assertEquals("1200.00", PrepCmtSheet.fmt(PrepCmtSheet.amount("1,200", "1년", "y1", 1, FAIL), 2));
-        assertEquals("0.00", PrepCmtSheet.fmt(PrepCmtSheet.amount("0", "1년", "y1", 1, FAIL), 2));
-        assertEquals("9999999.99", PrepCmtSheet.fmt(PrepCmtSheet.amount("9999999.99", "1년", "y1", 1, FAIL), 2));
-        assertEquals("9999999.99", PrepCmtSheet.fmt(PrepCmtSheet.amount("9,999,999.99", "1년", "y1", 1, FAIL), 2));
-        for (String bad : new String[]{"-1", "1.234", "12,34", "10000000", "1,2345", "10,000,000", "999,999,999"}) {
-            ApiException e = expect(() -> PrepCmtSheet.amount(bad, "3년", "y3", 4, FAIL));
+    public void 금액은_0_이상_소수_둘째_자리_쉼표는_세_자리_묶음_상한_99999999_99() {
+        assertEquals("12.50", PrepCmtSheet.fmt(PrepCmtSheet.amount("12.5", "금액", "amount", 1, FAIL), 2));
+        assertEquals("1200.00", PrepCmtSheet.fmt(PrepCmtSheet.amount("1,200", "금액", "amount", 1, FAIL), 2));
+        assertEquals("0.00", PrepCmtSheet.fmt(PrepCmtSheet.amount("0", "금액", "amount", 1, FAIL), 2));
+        assertEquals("99999999.99", PrepCmtSheet.fmt(PrepCmtSheet.amount("99999999.99", "금액", "amount", 1, FAIL), 2));
+        assertEquals("99999999.99", PrepCmtSheet.fmt(PrepCmtSheet.amount("99,999,999.99", "금액", "amount", 1, FAIL), 2));
+        for (String bad : new String[]{"-1", "1.234", "12,34", "100000000", "1,2345", "100,000,000", "999,999,999"}) {
+            ApiException e = expect(() -> PrepCmtSheet.amount(bad, "금액", "amount", 4, FAIL));
             assertEquals(bad, 400, e.getStatus());
-            assertEquals(bad, "y3", detail(e).get("field"));
+            assertEquals(bad, "amount", detail(e).get("field"));
             assertEquals(bad, 4, detail(e).get("row"));
         }
         assertFalse("음수는 아직 받지 않는다(사용자 답 대기)", PrepCmtSheet.AMT_ALLOW_NEGATIVE);
@@ -119,12 +119,12 @@ public class PrepCmtSheetTest {
 
     @Test
     public void 금액_행은_금리_키를_무시하고_빈_줄은_빠진다() {
-        PrepCmtSheetIn.Row r = amtRow("기본", "12.5", null, null, null);
+        PrepCmtSheetIn.Row r = amtRow("기본", "12.5");
         r.setBaseRate("2.15");
-        PrepCmtSheet.Parsed p = PrepCmtSheet.parse("AMOUNT", body("출연금", r, amtRow(null, " ", null, "", null), null));
+        PrepCmtSheet.Parsed p = PrepCmtSheet.parse("AMOUNT", body("출연금", r, amtRow(null, " "), null));
         assertEquals(1, p.rows.size());
         assertNull(p.rows.get(0).getBaseRate());
-        assertEquals(0, new BigDecimal("12.5").compareTo(p.rows.get(0).getAmtY1()));
+        assertEquals(0, new BigDecimal("12.5").compareTo(p.rows.get(0).getAmtTotal()));
         PrepCmtSheet.Parsed q = PrepCmtSheet.parse("RATE", body("MMDA", rateRow(null, null, null, null), rateRow("구분만", null, null, null)));
         assertEquals("구분만 있는 줄은 저장한다", 1, q.rows.size());
     }
@@ -156,31 +156,75 @@ public class PrepCmtSheetTest {
         assertEquals("a\nb", PrepCmtSheet.memo("a\r\nb"));
     }
 
-    private static PrepCmtRow row(int setNo, String a, String b, String y1, String y3) {
+    private static PrepCmtRow row(int setNo, String a, String b, String total) {
         PrepCmtRow r = new PrepCmtRow();
         r.setSetNo(setNo); r.setRowNo(1);
         r.setBaseRate(a == null ? null : new BigDecimal(a)); r.setAddRate(b == null ? null : new BigDecimal(b));
-        r.setAmtY1(y1 == null ? null : new BigDecimal(y1)); r.setAmtY3(y3 == null ? null : new BigDecimal(y3));
+        r.setAmtTotal(total == null ? null : new BigDecimal(total));
         return r;
     }
 
     @Test
+    public void 옛_화면_y1만_보내면_400_새로_고침_안내() {
+        PrepCmtSheetIn.Row old = new PrepCmtSheetIn.Row();
+        old.setKind("기본"); old.setY1("1");
+        ApiException e = expect(() -> PrepCmtSheet.parse("AMOUNT", body("출연금", old)));
+        assertEquals(400, e.getStatus());
+        assertEquals("amount", detail(e).get("field"));
+        assertTrue(String.valueOf(detail(e).get("message")).contains("Ctrl+F5"));
+    }
+
+    @Test
+    public void 옛_화면_y1이_null_이어도_키가_오면_400_amount_와_함께여도_400() {   // qa 12-12 발견 1
+        PrepCmtSheetIn.Row nul = new PrepCmtSheetIn.Row();
+        nul.setKind("기본"); nul.setY1(null);
+        ApiException e = expect(() -> PrepCmtSheet.parse("AMOUNT", body("출연금", nul)));
+        assertEquals(400, e.getStatus());
+        assertEquals("amount", detail(e).get("field"));
+        PrepCmtSheetIn.Row both = amtRow("기본", "5");
+        both.setY2("1");
+        assertEquals(400, expect(() -> PrepCmtSheet.parse("AMOUNT", body("출연금", both))).getStatus());
+        PrepCmtSheet.Parsed ok = PrepCmtSheet.parse("AMOUNT", body("출연금", amtRow("기본", "5")));
+        assertEquals(0, new BigDecimal("5").compareTo(ok.rows.get(0).getAmtTotal()));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void 상세_합계_경계_행_없음_null_모두_null_null_섞이면_값만_합() {
+        PrepCmtSet empty = new PrepCmtSet(); empty.setSetNo(1); empty.setRevNo(1); empty.setSetName("행없음");
+        PrepCmtSet allNull = new PrepCmtSet(); allNull.setSetNo(2); allNull.setRevNo(1); allNull.setSetName("모두 null");
+        PrepCmtSet mixed = new PrepCmtSet(); mixed.setSetNo(3); mixed.setRevNo(1); mixed.setSetName("섞임");
+        List<Map<String, Object>> v = PrepCmtSheet.view("AMOUNT", Arrays.asList(empty, allNull, mixed),
+                Arrays.asList(row(2, null, null, null), row(2, null, null, null),
+                        row(3, null, null, null), row(3, null, null, "7.5"), row(3, null, null, "2")),
+                Collections.<PrepCmtMemo>emptyList());
+        assertEquals(3, v.size());
+        assertNull("행 없음", v.get(0).get("total"));
+        assertTrue(v.get(0).containsKey("total"));
+        assertNull("모두 null", v.get(1).get("total"));
+        assertEquals("값만 합", "9.50", v.get(2).get("total"));
+        assertFalse("금리 종류는 total 을 싣지 않는다",
+                PrepCmtSheet.view("RATE", Collections.singletonList(empty), Collections.<PrepCmtRow>emptyList(),
+                        Collections.<PrepCmtMemo>emptyList()).get(0).containsKey("total"));
+    }
+
+    @Test
     public void 완료_판정_입력() {
-        assertFalse(PrepCmtSheet.ready("RATE", Collections.singletonList(row(1, "2.15", null, null, null))));
-        assertTrue(PrepCmtSheet.ready("RATE", Collections.singletonList(row(1, "2.15", "0.1", null, null))));
-        assertFalse(PrepCmtSheet.ready("AMOUNT", Collections.singletonList(row(1, null, null, null, null))));
-        assertTrue(PrepCmtSheet.ready("AMOUNT", Collections.singletonList(row(1, null, null, null, "3"))));
+        assertFalse(PrepCmtSheet.ready("RATE", Collections.singletonList(row(1, "2.15", null, null))));
+        assertTrue(PrepCmtSheet.ready("RATE", Collections.singletonList(row(1, "2.15", "0.1", null))));
+        assertFalse(PrepCmtSheet.ready("AMOUNT", Collections.singletonList(row(1, null, null, null))));
+        assertTrue(PrepCmtSheet.ready("AMOUNT", Collections.singletonList(row(1, null, null, "3"))));
         assertFalse(PrepCmtSheet.ready("RATE", null));
     }
 
     @Test
     public void 같은_값은_숫자_자릿수와_무관() {
-        assertTrue(PrepCmtSheet.sameRows(Collections.singletonList(row(1, "2.15", "0.5", null, null)),
-                Collections.singletonList(row(1, "2.150", "0.500", null, null))));
-        assertTrue(PrepCmtSheet.sameRows(Collections.singletonList(row(1, null, null, "12.5", null)),
-                Collections.singletonList(row(1, null, null, "12.50", null))));
-        assertFalse(PrepCmtSheet.sameRows(Collections.singletonList(row(1, "2.15", "0.5", null, null)),
-                Collections.singletonList(row(1, "2.15", "0.6", null, null))));
+        assertTrue(PrepCmtSheet.sameRows(Collections.singletonList(row(1, "2.15", "0.5", null)),
+                Collections.singletonList(row(1, "2.150", "0.500", null))));
+        assertTrue(PrepCmtSheet.sameRows(Collections.singletonList(row(1, null, null, "12.5")),
+                Collections.singletonList(row(1, null, null, "12.50"))));
+        assertFalse(PrepCmtSheet.sameRows(Collections.singletonList(row(1, "2.15", "0.5", null)),
+                Collections.singletonList(row(1, "2.15", "0.6", null))));
     }
 
     @Test
@@ -192,7 +236,7 @@ public class PrepCmtSheetTest {
         PrepCmtMemo m2 = new PrepCmtMemo(); m2.setSetNo(1); m2.setMemoNo(2); m2.setMemoText("둘째");
         PrepCmtMemo m1 = new PrepCmtMemo(); m1.setSetNo(1); m1.setMemoNo(1); m1.setMemoText("첫째");
         List<Map<String, Object>> v = PrepCmtSheet.view("AMOUNT", Arrays.asList(live, gone),
-                Collections.singletonList(row(1, null, null, "12.5", null)), Arrays.asList(m2, m1));
+                Arrays.asList(row(1, null, null, "12.5"), row(1, null, null, "7.5")), Arrays.asList(m2, m1));
         assertEquals(1, v.size());
         Map<String, Object> s = v.get(0);
         assertEquals(1, s.get("set_no"));
@@ -202,8 +246,9 @@ public class PrepCmtSheetTest {
         assertEquals("둘째", memos.get(0).get("text"));
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> rows = (List<Map<String, Object>>) s.get("rows");
-        assertEquals(Arrays.asList("row_no", "kind", "y1", "y2", "y3", "y4"), new ArrayList<String>(rows.get(0).keySet()));
-        assertEquals("12.50", rows.get(0).get("y1"));
+        assertEquals(Arrays.asList("row_no", "kind", "amount"), new ArrayList<String>(rows.get(0).keySet()));
+        assertEquals("12.50", rows.get(0).get("amount"));
+        assertEquals("합계 행(사용자 12-11)", "20.00", s.get("total"));
         assertFalse(s.containsKey("actor_emp_no"));
         assertFalse(v.toString().contains("1234567"));
         assertFalse("요청자를 모르면 mine 을 싣지 않는다", memos.get(0).containsKey("mine"));

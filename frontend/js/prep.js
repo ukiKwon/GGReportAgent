@@ -2195,6 +2195,9 @@
       if (f === 'base_rate' || f === 'add_rate') {
         const o = el('ts-sh-' + sid + '-r' + j + '-sum'), v = pt.rateSum(r.base_rate, r.add_rate);
         if (o) { o.textContent = v || '—'; o.classList.toggle('is-none', !v); }
+      } else if (f === 'amount') {   // 합계 행(약정 기간 총액)도 고치는 즉시 초안 합으로(qa 12-12)
+        const to = el('ts-sh-' + sid + '-total'), tv = pt.amtSum(d.rows);
+        if (to) { to.textContent = tv ? pt.amtShow(tv) : '—'; to.classList.toggle('is-none', !tv); }
       }
     }
     if (t.getAttribute('aria-invalid') === 'true') t.removeAttribute('aria-invalid');

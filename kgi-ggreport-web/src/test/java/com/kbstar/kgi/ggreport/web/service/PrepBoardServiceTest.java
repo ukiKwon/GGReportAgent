@@ -156,7 +156,50 @@ public class PrepBoardServiceTest {
         return c;
     }
 
-    /** C1 설정 — 건 BID 가 기관 I1 의 진행 중 건이고 결과발표가 LOST(끝남), 같은 기관에 다른 건 B2 가 있다. */
+    // 시나리오 ⑮ 후속 — detailFirst 4인수: 상세 단계 state 가 DONE 이면 표 칸도 완료
+    @Test
+    public void detailFirstDoneStateOverridesEmptyMark() {
+        Map<String, PrepBoardCheck> ck = new HashMap<String, PrepBoardCheck>();
+        ck.put("FIN_COMMITTEE", markRow(BID, "FIN_COMMITTEE", 3, "NONE"));
+        Map<String, String> states = new HashMap<String, String>();
+        states.put(BID + "|FIN_COMMITTEE", "DONE");
+        Map<String, PrepBoardCheck> out = PrepBoardService.detailFirst(BID, ck, Collections.<String, String>emptyMap(), states);
+        assertEquals("DONE", out.get("FIN_COMMITTEE").getMarkCd());
+        assertEquals(3, out.get("FIN_COMMITTEE").getRevNo());
+        assertNull(out.get("FIN_COMMITTEE").getMarkDate());
+        assertEquals("NONE", ck.get("FIN_COMMITTEE").getMarkCd());   // 저장 값(원본 맵)은 그대로
+    }
+
+    @Test
+    public void detailFirstDoneStateWithDoneMarkIsUnchanged() {
+        Map<String, PrepBoardCheck> ck = new HashMap<String, PrepBoardCheck>();
+        ck.put("BIZ_COMMITTEE", markRow(BID, "BIZ_COMMITTEE", 2, "DONE"));
+        Map<String, String> states = new HashMap<String, String>();
+        states.put(BID + "|BIZ_COMMITTEE", "DONE");
+        Map<String, PrepBoardCheck> out = PrepBoardService.detailFirst(BID, ck, Collections.<String, String>emptyMap(), states);
+        assertTrue(out == ck);
+    }
+
+    @Test
+    public void detailFirstThreeArgsStillAppliesNonTargetHold() {
+        Map<String, String> holds = new HashMap<String, String>();
+        holds.put(BID + "|FIN_COMMITTEE", PrepSteps.H_NON_TARGET);
+        Map<String, PrepBoardCheck> out = PrepBoardService.detailFirst(BID, new HashMap<String, PrepBoardCheck>(), holds);
+        assertEquals("NA", out.get("FIN_COMMITTEE").getMarkCd());
+    }
+
+    @Test
+    public void detailFirstOpenStateDoesNotOverrideDoneMark() {
+        Map<String, PrepBoardCheck> ck = new HashMap<String, PrepBoardCheck>();
+        ck.put("FIN_COMMITTEE", markRow(BID, "FIN_COMMITTEE", 1, "DONE"));
+        Map<String, String> states = new HashMap<String, String>();
+        states.put(BID + "|FIN_COMMITTEE", "OPEN");
+        Map<String, PrepBoardCheck> out = PrepBoardService.detailFirst(BID, ck, Collections.<String, String>emptyMap(), states);
+        assertTrue(out == ck);
+        assertEquals("DONE", out.get("FIN_COMMITTEE").getMarkCd());
+    }
+
+    /** C1 설정— 건 BID 가 기관 I1 의 진행 중 건이고 결과발표가 LOST(끝남), 같은 기관에 다른 건 B2 가 있다. */
     private void c1Setup() {
         BidPrep lk = new BidPrep();
         lk.setInstitutionId("I1");

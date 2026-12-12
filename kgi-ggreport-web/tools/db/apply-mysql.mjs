@@ -208,6 +208,7 @@ export const SCHEMA_PROBES = {
   '058': probe(hasTables(['BOARD_MINUTES_SPEAKER'])),
   '059': probe(hasCodes('TARGET_TAG', ['REGAIN'])),   // REGAIN 행(INSERT). NEW 의 SORT_NO 는 관리자가 바꿀 수 있어 판정에서 뺌
   '060': probe(hasTables(['INST_NEWS_IMPORT', 'INST_NEWS_ITEM']), hasCodes('PLAN_ACTION', ['NEWS_IMPORT'])),
+  '100': probe(hasColumns('BID_PREP_CMT_ROW', ['AMT_TOTAL'])),   // 칸 존재(INSERT 변환 여부는 보지 않는다 — 반쯤 적용 뒤 손으로 마무리한 경우 기록용)
 };
 
 /** versions → { targets(파일), skipped(이미 기록), errors }. 파일 없음·검사 없음은 errors. */

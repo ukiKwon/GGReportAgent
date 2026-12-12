@@ -103,6 +103,7 @@ MySQL은 `IDX_BID_CASES_INST`·`IDX_MESSAGES_TASK`를 `CREATE TABLE` 안에 명�
 목적은 FK 제거로 사라졌고 조회용으로 유지한다.
 
 - 092 `BID_PROPOSAL_REQ.KIND_CD`에 `TEAM_IT`·`TEAM_DS` 값이 추가됨(12-08 제안팀 담당 변경, 코드만 — DDL 변경 없음).
+- 100 위원회 금액 총액 칸(`BID_PREP_CMT_ROW.AMT_TOTAL`)과 1~4년 합산 새 개정(`CHANGE_CD='MIGRATE'`). 서버와 함께 적용(서버 정지 → 적용 → 새 서버). 추가 전용 — 옛 개정·AMT_Y1~Y4 는 남긴다.
 - 099 디자이너 작업 행 채우기(12-11 결함 ② — 배정 반영 때 디자이너 작업이 생기지 않던 건). 데이터만, 멱등. 서버는 이제 배정 반영 때 만든다.
 
 ## 적용 방법

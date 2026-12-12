@@ -627,7 +627,7 @@
         cellsOk: '부서별 확인 완료', cellsNone: '부서별 확인 전', cellsPart: function (t, k) { return '부서별 확인 ' + t + '칸 중 ' + k + '칸'; },
       },
       shNone: '만든 승인안 없음',
-      shRows: { RATE: '기준·가산금리를 모두 적은 줄 없음', AMOUNT: '1~4년 금액을 적은 줄 없음' },
+      shRows: { RATE: '기준·가산금리를 모두 적은 줄 없음', AMOUNT: '금액을 적은 줄 없음' },
       shOk: { RATE: function (s, r) { return '승인안 ' + s + '개, 기준·가산금리를 적은 줄 ' + r + '개'; }, AMOUNT: function (s, r) { return '승인안 ' + s + '개, 금액을 적은 줄 ' + r + '개'; } },
     },
     // [다음] '아직 끝나지 않은 곳' 창(사용자 12-06, design-reviewer 2026-12-06_0107 4·6-③) — 위원회만. 단추 [닫기](첫 커서)·[완료 없이 넘어가기] 둘 다 보통 단추.
@@ -640,7 +640,7 @@
       // 날짜 초안은 단계를 옮기면 버려진다(prep.putBoardDraft가 건|단계가 다르면 버림) — 그래서 사라진다고 말한다. 승인안 초안은 건을 떠나기 전까지 남는다.
       dateDirty: '변경사항이 있습니다. 저장하지 않고 넘어가면 사라집니다.',
       shNone: { RATE: '만든 승인안이 없습니다. [항목 추가]로 상품마다 하나씩 만드세요.', AMOUNT: '만든 승인안이 없습니다. [항목 추가]로 항목마다 하나씩 만드세요.' },
-      shRows: { RATE: '기준금리(A)와 가산금리(B)를 모두 적은 줄이 없습니다.', AMOUNT: '1~4년 중 한 칸이라도 금액을 적은 줄이 없습니다.' },
+      shRows: { RATE: '기준금리(A)와 가산금리(B)를 모두 적은 줄이 없습니다.', AMOUNT: '금액을 적은 줄이 없습니다.' },
       shDirty: '변경사항이 있습니다. [저장]을 누르세요.',
       other: '아직 끝나지 않았습니다.',
       // 이사회(사용자 12-07): 구획 안 상시 안내를 이 창 줄로 옮겼다. 줄 이름은 구획 번호·이름, 글은 무엇이 비었는지.
@@ -747,7 +747,7 @@
       kindPh: { RATE: '', AMOUNT: '예: 협력사업비' },
       unit: { RATE: '단위: 연 %, 소수 둘째 자리까지', AMOUNT: '단위: 억원, 소수 둘째 자리까지' },
       empty: { RATE: '아직 만든 금리 승인안이 없습니다.', AMOUNT: '아직 만든 금액 승인안이 없습니다.' },
-      sumHead: '제안금리(A+B)', auto: '자동 계산', rowDelHead: '줄 삭제', emptyRow: '비어 있음',
+      sumHead: '제안금리(A+B)', auto: '자동 계산', totalHead: '합계(약정 기간 총액)', rowDelHead: '줄 삭제', emptyRow: '비어 있음',
       sum: function (n) { return n ? '승인안 ' + n + '개' : '만든 승인안 없음'; },
       noName: function (k) { return '이름 없는 ' + G.sh.title[shk(k)]; },
       add: '항목 추가', del: '항목 삭제', rowAdd: '행 추가', rowDel: '삭제', save: '저장',
@@ -756,8 +756,9 @@
       fail: function (k) { return G.sh.title[shk(k)] + '을 저장하지 못했습니다. '; },
       needName: function (k) { return G.sh.nameLabel[shk(k)] + '을 적으세요.'; },
       badRate: function (n, label) { return n + '번째 줄 ' + label + '는 숫자만 적으세요(예: 0.25, -0.10). 소수 둘째 자리까지, -99.99~99.99입니다.'; },
-      badAmt: function (n, label) { return n + '번째 줄 ' + label + '은 0 이상 숫자만 적으세요(예: 12.5, 1,200). 소수 둘째 자리까지, 9,999,999.99까지입니다.'; },
+      badAmt: function (n, label) { return n + '번째 줄 ' + label + '은 0 이상 숫자만 적으세요(예: 12.5, 1,200). 소수 둘째 자리까지, 99,999,999.99까지입니다.'; },
       rowsMax: '표의 줄은 50개까지 적을 수 있습니다.',
+      staleScreen: '화면이 바뀌었습니다. Ctrl+F5로 새로 고친 뒤 다시 저장해 주세요.',
       setsMax: '승인안은 20개까지 만들 수 있습니다. 쓰지 않는 승인안을 삭제한 뒤 추가하세요.',
       memoHead: '담당자 메모', memoNew: '메모 새로 쓰기', memoGo: '메모 등록', memoNone: '남긴 메모가 없습니다.', memoLater: '저장한 뒤에 메모를 남길 수 있습니다.',
       memoNeed: '메모를 남기지 못했습니다. 메모를 적으세요.', memoMax: '메모를 남기지 못했습니다. 메모는 500자까지 적을 수 있습니다.',
@@ -863,10 +864,11 @@
   function sheetBadText(op, d, sk) {
     if (op !== 'sheet') return '';
     const f = str(d.field), n = Number(d.row) || 0;
-    const k = f === 'base_rate' || f === 'add_rate' ? 'RATE' : /^y[1-4]$/.test(f) ? 'AMOUNT' : (sk === 'RATE' || sk === 'AMOUNT') ? sk : '';
+    const k = f === 'base_rate' || f === 'add_rate' ? 'RATE' : f === 'amount' ? 'AMOUNT' : (sk === 'RATE' || sk === 'AMOUNT') ? sk : '';
     if (!k) return '';
     const H = G.sh, col = pt.SHEET_COLS[k].filter(function (x) { return x[0] === f; })[0];
     if (f === 'rows') return H.fail(k) + H.rowsMax;
+    if (f === 'amount' && n <= 0) return H.fail(k) + H.staleScreen;   // 옛 화면(1~4년 칸)이 보낸 금액 — 줄 번호가 없다
     if (col && n > 0 && f !== 'kind' && f !== 'note') return H.fail(k) + (k === 'RATE' ? H.badRate : H.badAmt)(n, col[1]);
     return '';
   }
@@ -1002,10 +1004,10 @@
   const ICO_CAL = '<svg class="ts-ico" viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="2.5" width="9" height="8" rx="1"/><path d="M1.5 5h9M4 1.2v2.3M8 1.2v2.3"/></svg>';
   const ICO_CHEV = '<svg class="ts-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 7.5 6 4 9.5"/></svg>';
   const RATE_RX = /^-?\d{1,2}(\.\d{1,2})?$/;   // 소수 둘째 자리까지(사용자 12-06) — '%'·앞 '+'는 rateClean으로 뗀 뒤 검사
-  const AMT_RX = /^(?:\d{1,7}|\d{1,3}(?:,\d{3}){1,2})(?:\.\d{1,2})?$/;
+  const AMT_RX = /^(?:\d{1,8}|\d{1,3}(?:,\d{3}){1,2})(?:\.\d{1,2})?$/;
   pt.SHEET_COLS = {
     RATE: [['kind', '구분'], ['base_rate', '기준금리(A)'], ['add_rate', '가산금리(B)'], ['note', '비고']],
-    AMOUNT: [['kind', '구분'], ['y1', '1년'], ['y2', '2년'], ['y3', '3년'], ['y4', '4년']],
+    AMOUNT: [['kind', '구분'], ['amount', '금액']],   // 사용자 12-11 — 약정 기간 총액 한 칸(옛 1~4년 칸은 서버가 400으로 거절)
   };
   pt.SHEET_MAX_ROWS = 50;
   pt.SHEET_MAX_SETS = 20;
@@ -1049,10 +1051,21 @@
     return (f === 'add_rate' && x.v > 0 && c.charAt(0) !== '-' ? '+' : '') + c + '%';
   };
   pt.RATE_FIELDS = ['base_rate', 'add_rate'];
-  // 금액(억원): 0 이상, 소수 둘째 자리, 9,999,999.99까지(쉼표를 지운 정수부 7자리 — security 12-05 상한)
+  // 금액(억원): 0 이상, 소수 둘째 자리, 99,999,999.99까지(쉼표를 지운 정수부 8자리 — 서버 상한과 같다, qa 12-12)
   pt.amtOk = function (v) {
     const t = str(v).trim();
-    return AMT_RX.test(t) && t.split('.')[0].replace(/,/g, '').length <= 7;
+    return AMT_RX.test(t) && t.split('.')[0].replace(/,/g, '').length <= 8;
+  };
+  // 합계 행(약정 기간 총액): 형식이 맞는 칸만 백분의 1 정수로 더해 소수 둘째 자리 글자로. 더할 칸이 없으면 ''.
+  pt.amtSum = function (rows) {
+    let c = 0, any = false;
+    arr(rows).forEach(function (r) {
+      const t = str(r && r.amount).trim();
+      if (!pt.amtOk(t)) return;
+      const p = t.replace(/,/g, '').split('.');
+      c += Number(p[0]) * 100 + Number(((p[1] || '') + '00').slice(0, 2)); any = true;
+    });
+    return any ? Math.floor(c / 100) + '.' + (c % 100 < 10 ? '0' : '') + (c % 100) : '';
   };
   pt.amtShow = function (v) {
     const t = str(v).trim(), m = /^(\d+)(\.\d+)?$/.exec(t);
@@ -1152,7 +1165,7 @@
     const id = function (sid, tail) { return 'ts-sh-' + sid + (tail ? '-' + tail : ''); };
     const at = function (sid, f, j) { return ' data-sid="' + esc(sid) + '"' + (f ? ' data-sh="' + esc(f) + '"' : '') + (j != null ? ' data-row="' + j + '"' : ''); };
     const nCol = cols.length + (isRate ? 1 : 0) + (ro ? 0 : 1);
-    const colgroup = '<colgroup><col class="c-k">' + (isRate ? '<col class="c-n"><col class="c-n"><col class="c-s"><col>' : '<col class="c-n"><col class="c-n"><col class="c-n"><col class="c-n">') +
+    const colgroup = '<colgroup><col class="c-k">' + (isRate ? '<col class="c-n"><col class="c-n"><col class="c-s"><col>' : '<col class="c-n">') +
       (ro ? '' : '<col class="c-x">') + '</colgroup>';
     const ths = cols.map(function (c) { return '<th scope="col">' + esc(c[1]) + '</th>'; });
     if (isRate) ths.splice(3, 0, '<th scope="col">' + esc(H.sumHead) + '<span class="u">' + esc(H.auto) + '</span></th>');
@@ -1164,7 +1177,7 @@
     function rowHtml(sid, r, j, inv) {
       const tds = cols.map(function (c) {
         const f = c[0], num = f !== 'kind' && f !== 'note';
-        const ml = f === 'kind' ? 30 : f === 'note' ? 100 : isRate ? 7 : 12;
+        const ml = f === 'kind' ? 30 : f === 'note' ? 100 : isRate ? 7 : 13;
         const ph = f === 'kind' && H.kindPh[k] ? ' placeholder="' + esc(H.kindPh[k]) + '"' : '';
         return '<td' + (num ? ' class="num"' : f === 'note' ? ' class="memo"' : '') + '><input type="text" id="' + id(sid, 'r' + j + '-' + f) + '"' + at(sid, f, j) +
           (num ? ' inputmode="decimal"' : '') + ' maxlength="' + ml + '"' + ph + ' aria-label="' + esc((j + 1) + '번째 줄 ' + c[1]) + '" value="' + esc(isRate && num ? pt.rateInputShow(f, r[f]) : r[f]) + '"' + inv(f, j) + '></td>';
@@ -1224,7 +1237,14 @@
         (ro ? '' : '<button type="button" class="end" data-act="sh-del"' + at(sid) + ' aria-label="' + esc(lbl + ' ' + H.del) + '"' + dis('sheetDel:' + sid) + '>' + esc(H.del) + '</button>' + saving('sheetDel:' + sid)) + '</div>';
       if (!ro) s += '<div class="ts-rset-name" id="' + id(sid, 'name') + '"' + (nameOpen ? '' : ' hidden') + '><label for="' + id(sid, 'nm') + '">' + esc(H.nameLabel[k]) + '</label><input type="text" id="' + id(sid, 'nm') + '"' + at(sid, 'set_name') +
         ' maxlength="30" placeholder="' + esc(H.namePh[k]) + '" value="' + esc(it.d.name) + '"' + inv('set_name') + '></div>';
-      s += '<table class="ts-rt' + (ro ? ' is-ro' : '') + '" aria-labelledby="' + hid + '"><caption>' + esc(H.unit[k]) + '</caption>' + colgroup + thead + '<tbody>' + body + '</tbody></table>';
+      // 금액 표 마지막 합계 행(약정 기간 총액) — 저장본이면 서버 total, 고치는 중이면 화면 초안 합(서버와 같은 셈)
+      let tfoot = '';
+      if (!isRate) {
+        const tv = it.dirty || !it.set || it.set.total == null ? pt.amtSum(rows) : str(it.set.total);
+        tfoot = '<tfoot><tr class="tb-total"><th scope="row">' + esc(H.totalHead) + '</th><td class="sum"><output id="' + id(sid, 'total') + '"' + (tv ? '' : ' class="is-none"') + ' aria-label="' + esc(H.totalHead) + '">' +
+          esc(tv ? pt.amtShow(tv) : '—') + '</output></td>' + (ro ? '' : '<td></td>') + '</tr></tfoot>';
+      }
+      s += '<table class="ts-rt' + (ro ? ' is-ro' : '') + '" aria-labelledby="' + hid + '"><caption>' + esc(H.unit[k]) + '</caption>' + colgroup + thead + '<tbody>' + body + '</tbody>' + tfoot + '</table>';
       if (e && e.text) s += '<p class="ts-rt-err" id="' + eid + '" role="alert">' + esc(e.text) + '</p>';
       if (ro) s += it.set && (it.set.by_name || it.set.saved_at) ? note(G.lastSave(str(it.set.by_name).trim(), pt.kstMin(it.set.saved_at))) : '';
       else s += '<div class="ts-row"><button type="button" data-act="sh-row-add"' + at(sid) + ' aria-label="' + esc(lbl + ' ' + H.rowAdd) + '">' + ICO_PLUS + esc(H.rowAdd) + '</button>' +
@@ -1508,13 +1528,13 @@
   // ── 완료 조건 목록(사용자 12-06, design-reviewer 2026-12-06_0107 6-①) — 위원회 5·6단계부터 ──
   // 끝남 = ✓(CK_SVG), 남음 = 빈 네모(CK_OPEN_SVG)와 굵은 라벨. 빨강(is-bad)은 2단계 사실 경고에만 쓴다(안 끝난 칸은 오류가 아니라 할 일).
   pt.CK_OPEN_SVG = '<svg class="ts-ck" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
-  // 승인안에서 값이 든 줄 수 — 금리는 기준·가산금리 둘 다, 금액은 1~4년 중 하나 이상(사용자 12-05 완료 조건과 같은 식). 글자에만 쓰고 끝남 판정은 서버 sections가 한다(J2).
+  // 승인안에서 값이 든 줄 수 — 금리는 기준·가산금리 둘 다, 금액은 금액 칸이 든 줄(사용자 12-05 완료 조건과 같은 식). 글자에만 쓰고 끝남 판정은 서버 sections가 한다(J2).
   pt.sheetFilledRows = function (sk, sets) {
     const k = shk(sk), has = function (v) { return str(v).trim() !== ''; };
     return arr(sets).reduce(function (a, x) {
       return a + arr(x && x.rows).filter(function (r) {
         if (!r || typeof r !== 'object') return false;
-        return k === 'RATE' ? has(r.base_rate) && has(r.add_rate) : ['y1', 'y2', 'y3', 'y4'].some(function (f) { return has(r[f]); });
+        return k === 'RATE' ? has(r.base_rate) && has(r.add_rate) : has(r.amount);
       }).length;
     }, 0);
   };
@@ -1545,7 +1565,7 @@
     const sets = arr(st.sheets).filter(function (x) { return x && typeof x === 'object'; });
     let n = pt.sheetFilledRows(sk, sets);
     // 서버가 끝남이라 했는데 엄격한 셈(금리: 기준·가산 둘 다)이 0이면 글자가 '끝남'만 남아 출연금 화면과 모양이 갈린다 — 한 칸이라도 적은 줄 수로 다시 센다(판정은 그대로 서버).
-    if (shDone && !n && sets.length) n = arr(sets).reduce(function (a, x) { return a + arr(x.rows).filter(function (r) { return r && typeof r === 'object' && ['base_rate', 'add_rate', 'y1', 'y2', 'y3', 'y4'].some(function (f) { return str(r[f]).trim() !== ''; }); }).length; }, 0);
+    if (shDone && !n && sets.length) n = arr(sets).reduce(function (a, x) { return a + arr(x.rows).filter(function (r) { return r && typeof r === 'object' && ['base_rate', 'add_rate', 'amount'].some(function (f) { return str(r[f]).trim() !== ''; }); }).length; }, 0);
     const shTxt = shDone ? (n ? C.shOk[sk](sets.length, n) : C.done) : sets.length ? C.shRows[sk] : C.shNone;   // 서버가 끝남인데 센 줄이 0이면(옛 기록) '끝남'만
     return [{ label: no('date') + ' ' + (rate ? G.rt.ck.dateLabel : C.dateLabel), text: dTxt, done: dDone }, { label: no('sheet') + ' ' + G.sh.secTitle[sk], text: shTxt, done: shDone }];
   };

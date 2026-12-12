@@ -69,10 +69,10 @@ test('위원회 완료 조건 목록(사용자 12-06): 제목·상태 줄 아래
   const t = cbody(cst({ sections: { date: false, sheet: false }, meeting: { date: null, tbd: true, rev: 1 }, sheets: [{ set_no: 1, rev: 1, set_name: 'X', rows: [], memos: [] }], sheet_kind: 'RATE' }));
   assert.ok(t.indexOf('<span class="ts-chk-l">1 개최일자</span><span class="ts-chk-t">미정<') > 0 && t.indexOf('기준·가산금리를 모두 적은 줄 없음') > 0);
   const a = pt.condChecks(pt.STEPS[idxOf('BIZ_COMMITTEE')], cst({ sheet_kind: 'AMOUNT', sections: { date: true, sheet: true }, meeting: { date: '2026-12-18', tbd: false }, result: { result_cd: 'PASSED' },
-    sheets: [{ set_no: 2, rows: [{ kind: 'k', y1: null, y2: '3', y3: null, y4: null }, { kind: 'z', y1: null, y2: null, y3: null, y4: null }] }] }));
+    sheets: [{ set_no: 2, rows: [{ kind: 'k', amount: '3' }, { kind: 'z', amount: null }] }] }));
   assert.deepStrictEqual(a.map(function (x) { return [x.label, x.text, x.done]; }), [['1 개최일자', '2026-12-18 개최', true], ['2 금액 승인(안)', '승인안 1개, 금액을 적은 줄 1개', true]]);
   assert.strictEqual(pt.condChecks(pt.STEPS[idxOf('BIZ_COMMITTEE')], cst({ sheet_kind: 'AMOUNT', sections: { date: false, sheet: true }, sheets: [] }))[1].text, '끝남', '서버가 끝남인데 센 줄이 0이면 끝남만');
-  assert.strictEqual(pt.condChecks(pt.STEPS[idxOf('BIZ_COMMITTEE')], cst({ sheet_kind: 'AMOUNT', sheets: [{ set_no: 2, rows: [] }] }))[1].text, '1~4년 금액을 적은 줄 없음');
+  assert.strictEqual(pt.condChecks(pt.STEPS[idxOf('BIZ_COMMITTEE')], cst({ sheet_kind: 'AMOUNT', sheets: [{ set_no: 2, rows: [] }] }))[1].text, '금액을 적은 줄 없음');
   assert.deepStrictEqual(pt.condChecks(pt.STEPS[idxOf('BOARD_DOC')], bst()).map(function (x) { return [x.label, x.text, x.done]; }),
     [['1 이사회 개최일자', '적지 않음', false], ['2 이사회 자료 준비', '숫자 확인 전, 부서별 확인 전', false], ['5 개최 결과 확인', '결과 등록 전', false]]);
   const checks = function (sec) { return pt.condChecks(pt.STEPS[idxOf('BOARD_DOC')], bst({ sections: Object.assign({ date: true, mat_check: true, result: false, cells: false }, sec) })); };
@@ -108,7 +108,7 @@ test('완료 조건 목록 형식 일치(사용자 12-06): 금리승인와 출�
     return pt.condChecksHtml(pt.condChecks(s, cst({ sheet_kind: sk, sections: { date: true, sheet: true }, meeting: { date: '2026-12-24', tbd: false, rev: 1 }, sheets: [{ set_no: 1, rev: 1, set_name: 'X', rows: rows, memos: [] }] })));
   };
   const fin = mk('FIN_COMMITTEE', 'RATE', [{ kind: 'a', base_rate: '2.15', add_rate: '0.5' }]);
-  const biz = mk('BIZ_COMMITTEE', 'AMOUNT', [{ kind: 'a', y1: '3' }]);
+  const biz = mk('BIZ_COMMITTEE', 'AMOUNT', [{ kind: 'a', amount: '3' }]);
   assert.ok(fin.indexOf('<span class="ts-chk-l">1 개최일자</span><span class="ts-chk-t">2026-12-24 예정<span class="sr-only"> (끝남)</span></span>') > 0);
   assert.ok(biz.indexOf('<span class="ts-chk-l">1 개최일자</span><span class="ts-chk-t">2026-12-24 예정<span class="sr-only"> (끝남)</span></span>') > 0);
   assert.ok(fin.indexOf('<span class="ts-chk-l">2 금리 승인안</span><span class="ts-chk-t">승인안 1개, 기준·가산금리를 적은 줄 1개<span class="sr-only"> (끝남)</span>') > 0);
@@ -459,7 +459,7 @@ test('위원회 [다음] \'아직 끝나지 않은 곳\' 창(사용자 12-06): �
   const biz = idxOf('BIZ_COMMITTEE');
   const b = pt.nextAskHtml(biz, { view: view({ BIZ_COMMITTEE: cst({ sheet_kind: 'AMOUNT', sections: { date: true, sheet: false }, meeting: { date: '2026-12-18', tbd: false, rev: 1 }, sheets: [{ set_no: 2, rows: [] }] }) }), row: row() });
   assert.ok(b.indexOf('&#39;출연금심의위원회&#39;') > 0);
-  assert.ok(b.indexOf('<span class="ts-chk-l">2 금액 승인(안)</span><span class="ts-chk-t">1~4년 중 한 칸이라도 금액을 적은 줄이 없습니다.</span>') > 0 && b.indexOf('1 개최일자') < 0, '끝난 구획은 줄 없음');
+  assert.ok(b.indexOf('<span class="ts-chk-l">2 금액 승인(안)</span><span class="ts-chk-t">금액을 적은 줄이 없습니다.</span>') > 0 && b.indexOf('1 개최일자') < 0, '끝난 구획은 줄 없음');
   // 모두 끝났지만 저장 안 한 변경: 날짜(넘어가면 사라짐)·승인안 초안(2-1 이름)
   const done = cst({ sections: { date: true, sheet: true }, meeting: { date: '2026-12-18', tbd: false, rev: 1 }, sheet_kind: 'RATE',
     sheets: [{ set_no: 1, rev: 2, set_name: 'MMDA', rows: [{ kind: 'a', base_rate: '2.15', add_rate: '0.5', note: null }], memos: [] }] });

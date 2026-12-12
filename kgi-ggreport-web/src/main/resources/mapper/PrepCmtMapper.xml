@@ -7,7 +7,7 @@
   <sql id="curRev">s.REV_NO = (SELECT MAX(x.REV_NO) FROM BID_PREP_CMT_SET x
                     WHERE x.BID_CASE_ID = s.BID_CASE_ID AND x.STEP_CD = s.STEP_CD AND x.SET_NO = s.SET_NO)</sql>
   <sql id="rowCols">r.BID_CASE_ID, r.STEP_CD, r.SET_NO, r.REV_NO, r.ROW_NO, r.KIND_TEXT, r.BASE_RATE, r.ADD_RATE, r.NOTE_TEXT,
-         r.AMT_Y1, r.AMT_Y2, r.AMT_Y3, r.AMT_Y4</sql>
+         r.AMT_Y1, r.AMT_Y2, r.AMT_Y3, r.AMT_Y4, r.AMT_TOTAL</sql>
 
   <select id="selectCurrentSets" resultType="PrepCmtSet" flushCache="true">
     SELECT <include refid="setCols"/> FROM BID_PREP_CMT_SET s
@@ -70,10 +70,11 @@
   </insert>
   <insert id="insertRow">
     INSERT INTO BID_PREP_CMT_ROW (BID_CASE_ID, STEP_CD, SET_NO, REV_NO, ROW_NO, KIND_TEXT, BASE_RATE, ADD_RATE, NOTE_TEXT,
-                                  AMT_Y1, AMT_Y2, AMT_Y3, AMT_Y4)
+                                  AMT_Y1, AMT_Y2, AMT_Y3, AMT_Y4, AMT_TOTAL)
     VALUES (#{bidCaseId}, #{stepCd}, #{setNo}, #{revNo}, #{rowNo}, #{kindText,jdbcType=VARCHAR},
             #{baseRate,jdbcType=DECIMAL}, #{addRate,jdbcType=DECIMAL}, #{noteText,jdbcType=VARCHAR},
-            #{amtY1,jdbcType=DECIMAL}, #{amtY2,jdbcType=DECIMAL}, #{amtY3,jdbcType=DECIMAL}, #{amtY4,jdbcType=DECIMAL})
+            #{amtY1,jdbcType=DECIMAL}, #{amtY2,jdbcType=DECIMAL}, #{amtY3,jdbcType=DECIMAL}, #{amtY4,jdbcType=DECIMAL},
+            #{amtTotal,jdbcType=DECIMAL})
   </insert>
   <insert id="insertMemo">
     INSERT INTO BID_PREP_CMT_MEMO (BID_CASE_ID, STEP_CD, SET_NO, MEMO_NO, MEMO_TEXT,

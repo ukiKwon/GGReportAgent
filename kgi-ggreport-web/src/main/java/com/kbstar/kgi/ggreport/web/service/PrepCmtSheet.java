@@ -22,15 +22,15 @@ import java.util.regex.Pattern;
 
 /**
  * 위원회 승인안(사용자 12-05, 091) — 입력 검사·같은 값·완료 판정 입력·상세 응답 모양(순수, DB 없음).
- * 종류: FIN_COMMITTEE = RATE(구분·A·B·비고, 연 %, 소수 2자리(12-06 — 그 전에 저장된 셋째 자리 값은 그대로 보인다), -99.99~99.99) / BIZ_COMMITTEE = AMOUNT(구분·1~4년, 억원, 0 이상, 소수 2자리, 9,999,999.99 까지).
+ * 종류: FIN_COMMITTEE = RATE(구분·A·B·비고, 연 %, 소수 2자리(12-06 — 그 전에 저장된 셋째 자리 값은 그대로 보인다), -99.99~99.99) / BIZ_COMMITTEE = AMOUNT(구분·금액(약정 기간 총액, 100), 억원, 0 이상, 소수 2자리, 99,999,999.99 까지).
  * 글 칸: 앞뒤 공백 제거, 제어·서식 문자 400, 길이(코드 포인트) 400, 개인정보 모양 422. 한 줄 칸은 줄바꿈 400, 메모만 줄바꿈 허용.
  * 오류 메시지는 입력값을 되풀이하지 않고 field·row(보낸 순번)를 싣는다.
  */
 final class PrepCmtSheet {
     static final String RATE = "RATE", AMOUNT = "AMOUNT";
     static final int MAX_NAME = 30, MAX_KIND = 30, MAX_NOTE = 100, MAX_MEMO = 500, MAX_ROWS = 50, MAX_ROWS_IN = 100;
-    /** 금액 상한(억원) — DB 열 NUMBER(9,2)/DECIMAL(9,2) 의 정수 7자리(security 12-05: 쉼표 형식이 9자리까지 통과하던 것 차단). */
-    static final BigDecimal AMT_MAX = new BigDecimal("9999999.99");
+    /** 금액 상한(억원) — DB 열 AMT_TOTAL NUMBER(11,2)/DECIMAL(11,2) 의 정수 9자리 안, 정수 8자리까지(security 12-05: 쉼표 형식이 더 긴 자리까지 통과하던 것 차단). */
+    static final BigDecimal AMT_MAX = new BigDecimal("99999999.99");   // 옛 4년 합(최대 39,999,999.96)도 다시 저장된다
     /**
      * 금액 음수 허용 여부(사용자 답 대기 — 환수 등 음수가 필요한지). 지금은 0 이상만 받는다.
      * 바꿀 때: 이 상수를 true 로 바꾸면 정규식이 앞의 '-' 를 받고 하한이 -{@link #AMT_MAX} 가 된다(DB 열은 이미 음수를 담을 수 있다).
@@ -39,7 +39,7 @@ final class PrepCmtSheet {
     /** 금리 — 소수 둘째 자리까지(사용자 12-06). 앞 '+' 는 받는다(화면이 떼서 보내지만 방어). DB 열(091) 정밀도 셋째 자리는 그대로. */
     private static final Pattern RATE_RX = Pattern.compile("[+-]?\\d{1,2}(?:\\.\\d{1,2})?");
     private static final Pattern AMT_RX = Pattern.compile((AMT_ALLOW_NEGATIVE ? "-?" : "")
-            + "(?:\\d{1,7}|\\d{1,3}(?:,\\d{3}){1,2})(?:\\.\\d{1,2})?");
+            + "(?:\\d{1,8}|\\d{1,3}(?:,\\d{3}){1,2})(?:\\.\\d{1,2})?");
     private static final String MEMO_FAIL = "메모를 남기지 못했습니다. ";
 
     private PrepCmtSheet() { }
@@ -83,11 +83,11 @@ final class PrepCmtSheet {
                 x.setNoteText(line(r.getNote(), MAX_NOTE, "비고", "note", n, fail));
                 empty = x.getBaseRate() == null && x.getAddRate() == null && x.getNoteText() == null;
             } else {
-                x.setAmtY1(amount(r.getY1(), "1년", "y1", n, fail));
-                x.setAmtY2(amount(r.getY2(), "2년", "y2", n, fail));
-                x.setAmtY3(amount(r.getY3(), "3년", "y3", n, fail));
-                x.setAmtY4(amount(r.getY4(), "4년", "y4", n, fail));
-                empty = x.getAmtY1() == null && x.getAmtY2() == null && x.getAmtY3() == null && x.getAmtY4() == null;
+                if (r.legacyKeySeen()) {   // y1~y4 키가 오면 값이 null 이어도 옛 화면 — AMT_TOTAL=NULL 개정 방지(qa 12-12)
+                    throw bad(400, "BAD_VALUE", fail + "화면이 예전 모양입니다. 새로 고침(Ctrl+F5) 한 뒤 다시 저장하세요.", "amount", n);
+                }
+                x.setAmtTotal(amount(r.getAmount(), "금액", "amount", n, fail));
+                empty = x.getAmtTotal() == null;
             }
             if (empty && x.getKindText() == null) { continue; }   // 빈 줄은 저장하지 않는다
             rows.add(x);
@@ -132,15 +132,15 @@ final class PrepCmtSheet {
         return two.compareTo(three) == 0 ? two.toPlainString() : three.toPlainString();
     }
 
-    /** 금액(억원) — 비면 null, 0 이상·소수 둘째 자리·쉼표는 세 자리 묶음만·9,999,999.99 까지. 형식·범위 밖 400. */
+    /** 금액(억원) — 비면 null, 0 이상·소수 둘째 자리·쉼표는 세 자리 묶음만·99,999,999.99 까지. 형식·범위 밖 400. */
     static BigDecimal amount(String raw, String label, String field, int row, String fail) {
         String s = raw == null ? "" : raw.trim();
         if (s.isEmpty()) { return null; }
-        String msg = fail + row + "번째 줄 " + label + " 금액은 숫자만 적으세요(예: 12.5, 1,200). 억원 단위, "
-                + (AMT_ALLOW_NEGATIVE ? "" : "0 이상, ") + "소수 둘째 자리까지, 9,999,999.99 이하로 적습니다.";
+        String msg = fail + row + "번째 줄 " + label + " 값은 숫자만 적으세요(예: 12.5, 1,200). 억원 단위, "
+                + (AMT_ALLOW_NEGATIVE ? "" : "0 이상, ") + "소수 둘째 자리까지, 99,999,999.99 이하로 적습니다.";
         if (!AMT_RX.matcher(s).matches()) { throw bad(400, "BAD_VALUE", msg, field, row); }
         BigDecimal v = new BigDecimal(s.replace(",", "")).setScale(2, RoundingMode.UNNECESSARY);
-        if (v.abs().compareTo(AMT_MAX) > 0) { throw bad(400, "BAD_VALUE", msg, field, row); }   // 쉼표 형식 8~9자리 정수 차단(DB 정수 7자리)
+        if (v.abs().compareTo(AMT_MAX) > 0) { throw bad(400, "BAD_VALUE", msg, field, row); }   // 쉼표 형식 9자리 정수 차단(상한 정수 8자리)
         return v;
     }
 
@@ -185,12 +185,12 @@ final class PrepCmtSheet {
         return ApiException.withDetail(status, d);
     }
 
-    /** 완료 판정 입력 — 지우지 않은 세트 행 중 값 있는 줄이 있는가. RATE: A·B 모두 / AMOUNT: 1~4년 중 하나 이상. */
+    /** 완료 판정 입력 — 지우지 않은 세트 행 중 값 있는 줄이 있는가. RATE: A·B 모두 / AMOUNT: 금액 값이 있는 줄. */
     static boolean ready(String kind, List<PrepCmtRow> liveRows) {
         if (liveRows == null) { return false; }
         for (PrepCmtRow r : liveRows) {
             if (RATE.equals(kind) ? r.getBaseRate() != null && r.getAddRate() != null
-                    : r.getAmtY1() != null || r.getAmtY2() != null || r.getAmtY3() != null || r.getAmtY4() != null) { return true; }
+                    : r.getAmtTotal() != null) { return true; }
         }
         return false;
     }
@@ -208,8 +208,7 @@ final class PrepCmtSheet {
             PrepCmtRow x = a.get(i), y = b.get(i);
             if (!Objects.equals(x.getKindText(), y.getKindText()) || !Objects.equals(x.getNoteText(), y.getNoteText())
                     || !same(x.getBaseRate(), y.getBaseRate()) || !same(x.getAddRate(), y.getAddRate())
-                    || !same(x.getAmtY1(), y.getAmtY1()) || !same(x.getAmtY2(), y.getAmtY2())
-                    || !same(x.getAmtY3(), y.getAmtY3()) || !same(x.getAmtY4(), y.getAmtY4())) { return false; }
+                    || !same(x.getAmtTotal(), y.getAmtTotal())) { return false; }
         }
         return true;
     }
@@ -277,13 +276,15 @@ final class PrepCmtSheet {
      */
     static List<Map<String, Object>> view(String kind, List<PrepCmtSet> sets, List<PrepCmtRow> liveRows, List<PrepCmtMemo> memos, Set<String> mineKeys) {
         Map<Integer, List<Map<String, Object>>> rowsBy = new HashMap<Integer, List<Map<String, Object>>>();
+        Map<Integer, BigDecimal> totalBy = new HashMap<Integer, BigDecimal>();
         for (PrepCmtRow r : liveRows) {
             Map<String, Object> m = new LinkedHashMap<String, Object>();
             m.put("row_no", r.getRowNo()); m.put("kind", r.getKindText());
             if (RATE.equals(kind)) {
                 m.put("base_rate", rateText(r.getBaseRate())); m.put("add_rate", rateText(r.getAddRate())); m.put("note", r.getNoteText());
             } else {
-                m.put("y1", fmt(r.getAmtY1(), 2)); m.put("y2", fmt(r.getAmtY2(), 2)); m.put("y3", fmt(r.getAmtY3(), 2)); m.put("y4", fmt(r.getAmtY4(), 2));
+                m.put("amount", fmt(r.getAmtTotal(), 2));
+                if (r.getAmtTotal() != null) { totalBy.merge(r.getSetNo(), r.getAmtTotal(), BigDecimal::add); }
             }
             listOf(rowsBy, r.getSetNo()).add(m);
         }
@@ -300,6 +301,7 @@ final class PrepCmtSheet {
             Map<String, Object> m = new LinkedHashMap<String, Object>();
             m.put("set_no", s.getSetNo()); m.put("rev", s.getRevNo()); m.put("set_name", s.getSetName());
             m.put("rows", listOf(rowsBy, s.getSetNo()));
+            if (AMOUNT.equals(kind)) { m.put("total", fmt(totalBy.get(s.getSetNo()), 2)); }
             m.put("memo_count", ms.size()); m.put("memos", ms);
             m.put("by_name", s.getActorName()); m.put("saved_at", s.getSavedAt());
             out.add(m);
