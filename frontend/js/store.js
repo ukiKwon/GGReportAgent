@@ -86,11 +86,17 @@
   // 개인 선호라 localStorage에 둔다(서버 모드에서도 사람마다 다른 값이다).
   store.loadProfile = function () {
     const p = read(PROFILE_KEY, {}) || {};
-    return { name: p.name || '', team: p.team || '' };
+    const out = { name: p.name || '', team: p.team || '' };
+    if (p.grade) out.grade = String(p.grade);   // 서버 로그인 응답의 approval_grade(부장급 DEPT_HEAD 등) — 있을 때만 싣는다
+    if (p.title) out.title = String(p.title);   // position_title(부장 등)
+    return out;
   };
   store.saveProfile = function (profile) {
     const p = profile || {};
-    write(PROFILE_KEY, { name: p.name || '', team: p.team || '' });
+    const o = { name: p.name || '', team: p.team || '' };
+    if (p.grade) o.grade = String(p.grade);
+    if (p.title) o.title = String(p.title);
+    write(PROFILE_KEY, o);
     return store.loadProfile();
   };
   // 로그인 세션(프로토타입) — {mode:'account'|'guest', id}. 없으면 로그인 화면부터.

@@ -226,7 +226,43 @@ public class EventScheduleRulesTest {
         assertTrue(EventSchedules.manageViewer(user("C1", "임원", "대표", "EXECUTIVE", "ACTIVE")));
         assertTrue(EventSchedules.manageViewer(user("E1", "임원", "본부장", "DEPT_HEAD", "ACTIVE")));
         assertTrue(EventSchedules.manageViewer(member("T1")));
-        assertFalse(EventSchedules.manageViewer(user("I1", "전산팀장", "부장", "DEPT_HEAD", "ACTIVE")));
+        // 12-13 — 기관IT 부장(전산팀장 ∧ 부장급)은 영업부장처럼 열람 대상. IT 팀장·잠긴 IT 부장은 아니다.
+        assertTrue(EventSchedules.manageViewer(user("I1", "전산팀장", "부장", "DEPT_HEAD", "ACTIVE")));
+        assertFalse(EventSchedules.manageViewer(user("I2", "전산팀장", "팀장", "TEAM_LEAD", "ACTIVE")));
+        assertFalse(EventSchedules.manageViewer(user("I3", "전산팀장", "부장", "DEPT_HEAD", "LOCKED")));
+    }
+
+    @Test
+    public void 부장_판정은_영업부장과_IT_부장만_그_밖은_아니다() {
+        assertTrue(EventSchedules.deptHeadRole(head("H1")));
+        assertTrue(EventSchedules.deptHeadRole(user("I1", "전산팀장", "부장", "DEPT_HEAD", "ACTIVE")));
+        assertFalse(EventSchedules.deptHeadRole(user("I2", "전산팀장", "팀장", "TEAM_LEAD", "ACTIVE")));
+        assertFalse(EventSchedules.deptHeadRole(user("H2", BidAssignmentService.HEAD_ROLE, "부장", "DEPT_HEAD", "LOCKED")));
+        assertFalse(EventSchedules.deptHeadRole(user("E1", "임원", "본부장", "DEPT_HEAD", "ACTIVE")));
+        assertFalse(EventSchedules.deptHeadRole(lead("L1")));
+        assertFalse(EventSchedules.deptHeadRole(member("T1")));
+        assertFalse(EventSchedules.deptHeadRole(null));
+        assertEquals("DEPT_HEAD", EventSchedules.myAttendField(user("I1", "전산팀장", "부장", "DEPT_HEAD", "ACTIVE")));
+        assertNull(EventSchedules.myAttendField(user("I2", "전산팀장", "팀장", "TEAM_LEAD", "ACTIVE")));
+    }
+
+    @Test
+    public void 공유_목록은_부장_IT부장_본부장에게만_그리고_BROKEN_이면_닫힌다() {
+        SysUser exec = user("E1", "임원", "본부장", "DEPT_HEAD", "ACTIVE");
+        SysUser ceo = user("C1", "임원", "대표", "EXECUTIVE", "ACTIVE");
+        SysUser it = user("I1", "전산팀장", "부장", "DEPT_HEAD", "ACTIVE");
+        OrgScope.Reach on = deptReach("D1");
+        OrgScope.Reach broken = new OrgScope.Reach(OrgScope.Kind.SELF, OrgScope.Mode.BROKEN, null, Collections.<String>emptySet(), Collections.<String>emptySet(), Collections.<String>emptySet(), null, null);
+        assertTrue(EventSchedules.sharedEventViewer(head("H1"), on));
+        assertTrue(EventSchedules.sharedEventViewer(it, on));
+        assertTrue(EventSchedules.sharedEventViewer(exec, on));
+        assertFalse("대표는 이미 전체 범위라 공유 스위치 대상이 아니다", EventSchedules.sharedEventViewer(ceo, on));
+        assertFalse(EventSchedules.sharedEventViewer(lead("L1"), on));
+        assertFalse(EventSchedules.sharedEventViewer(member("T1"), on));
+        assertFalse(EventSchedules.sharedEventViewer(user("E2", "임원", "본부장", "DEPT_HEAD", "LOCKED"), on));
+        assertFalse(EventSchedules.sharedEventViewer(head("H1"), broken));
+        assertFalse(EventSchedules.sharedEventViewer(exec, broken));
+        assertFalse(EventSchedules.sharedEventViewer(head("H1"), null));
     }
 
     @Test

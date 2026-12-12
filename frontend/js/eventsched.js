@@ -272,7 +272,7 @@
   es.XLSX_SERVER_MSG = '엑셀 파일을 만들지 못했습니다. 잠시 뒤 [엑셀 내려받기]를 다시 누르세요.';
   es.XLSX_LOGIN_MSG = '로그인한 뒤 다시 열어 주세요.';
   es.XLSX_DONE_MSG = '엑셀 파일을 내려받았습니다.';
-  es.rangeHtml = function (data) { return '보는 범위 <b>' + E(eh.scopeText(data && data.scope)) + '</b>'; };
+  es.rangeHtml = function (data) { return '일정 범위 <b>' + E(eh.scopeText(data && data.scope)) + '</b>'; };
   // r = {code, parse}. 서버 글은 쓰지 않는다 — 403·401 은 일반 안내, 그 밖은 [다시 불러오기].
   es.errorHtml = function (r) {
     const code = r && r.code ? Number(r.code) : 0;
@@ -327,8 +327,7 @@
     const dept = field === 'DEPT_HEAD', choices = es.ownChoices(field);
     const cur = es.attendCode(str(dept ? row.my_attend : field === 'CEO' ? row.attend_ceo : row.attend_exec_head)), d = ymd(row.plan_date);
     const picks = choices.map(function (k) { return '<button type="button" data-evs-pick="' + k + '" aria-pressed="' + (k === cur) + '">' + es.ATTEND_LABEL[k] + '</button>'; }).join('');
-    const note = !dept ? '' : '<p class="db-why">참석을 고르면 내 부서가 참석 부서에 들어가고, 불참을 고르면 빠집니다. 다른 부서는 바뀌지 않습니다.' +
-      (row.in_scope === false ? ' 이 행사는 담당 범위 밖이라, 불참으로 바꾸면 목록에서 사라지고 다시 넣으려면 담당 영업에게 요청해야 합니다.' : '') + '</p>';
+    const note = !dept ? '' : '<p class="db-why">참석을 고르면 내 부서가 참석 부서에 들어가고, 불참을 고르면 빠집니다. 다른 부서는 바뀌지 않습니다.' + '</p>';
     return '<div id="evs-own" class="modal-overlay" style="display:none;"><div class="dlg evs-own-dlg" role="dialog" aria-modal="true" aria-labelledby="evs-own-t">' +
       '<header class="dlg-bar"><h2 class="dlg-t" id="evs-own-t" tabindex="-1">' + es.OWN_LABEL[field] + (dept ? ' 참석(내 부서)' : ' 참석') + '</h2></header><div class="dlg-body">' +
       '<dl class="evs-own-ctx"><dt>기관</dt><dd><b>' + E(row.institution_name) + '</b></dd><dt>행사</dt><dd>' + E(labelOf(str(row.event_cd))) + '</dd><dt>날짜</dt><dd>' + (d ? E(d + '(' + eh.weekday(d) + ')') : '확인 필요') +

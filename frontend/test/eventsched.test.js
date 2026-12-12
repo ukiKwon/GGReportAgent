@@ -138,7 +138,7 @@ test('12-12 부장 내 부서 칸: 고칠 수 있는 줄만 부장 칸 단추(�
   assert.ok(p.indexOf('목록에서 사라지고') < 0, '범위 안 줄에는 범위 밖 안내 없음');
   const w = es.ownHtml(ev({ attend_field: 'DEPT_HEAD', my_attend: 'PENDING', in_scope: false }));
   assert.ok(w.indexOf('aria-pressed="true"') < 0 && w.indexOf('id="evs-own-save" class="dlg-go" disabled') > 0);
-  assert.ok(w.indexOf('이 행사는 담당 범위 밖이라, 불참으로 바꾸면 목록에서 사라지고 다시 넣으려면 담당 영업에게 요청해야 합니다.') > 0);
+  assert.ok(w.indexOf('담당 범위 밖') < 0 && w.indexOf('목록에서 사라지고') < 0, '범위 밖 줄이어도 안내 문장 없음(12-13: 빠져도 목록에 남는다)');
   assert.ok(SRC.indexOf('es.ownChoices(row.attend_field).indexOf(attend) < 0') > 0, '저장 전 선택지 대조');
 });
 

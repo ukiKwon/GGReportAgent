@@ -45,7 +45,7 @@
   mc.scopeLine = function (view) {
     const cd = str(view && view.cd);
     const names = (Array.isArray(view && view.dept_names) ? view.dept_names : []).map(str).filter(Boolean);
-    const L = function (t) { return '보는 범위: ' + t; };
+    const L = function (t) { return '일정 범위: ' + t; };
     if (cd === 'ALL') return L('전체');
     if (cd === 'DEPT' || cd === 'MULTI') return L(names.length ? names.join(', ') : '지정된 부서 없음');
     if (cd === 'TEAM') return L('우리 팀');

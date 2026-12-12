@@ -309,7 +309,7 @@
   };
   eh.rangeHtml = function (scope, n) { return '보는 범위 <b>' + E(eh.scopeText(scope)) + '</b> · 목표 기관 <b>' + n + '곳</b>'; };
   eh.eventsRangeHtml = function (events) {
-    return '보는 범위 <b>' + E(eh.scopeText(events && events.scope)) + '</b>' + (events && ymd(events.from) ? ' · 조회 기간 <b>' + esc(ymd(events.from) + ' ~ ' + ymd(events.to)) + '</b>' : '');
+    return '일정 범위 <b>' + E(eh.scopeText(events && events.scope)) + '</b>' + (events && ymd(events.from) ? ' · 조회 기간 <b>' + esc(ymd(events.from) + ' ~ ' + ymd(events.to)) + '</b>' : '');
   };
   // 오류 → 서버 글(detail)은 쓰지 않고 고정 문구만. 403·401 은 일반 안내, 그 밖은 [다시 불러오기].
   eh.errorHtml = function (r, what) {

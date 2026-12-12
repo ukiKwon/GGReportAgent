@@ -3,6 +3,7 @@ package com.kbstar.kgi.ggreport.web.service;
 import com.kbstar.kgi.ggreport.web.domain.EventSched;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.dto.EventSchedIn;
+import com.kbstar.kgi.ggreport.web.support.ApproverRules;
 import com.kbstar.kgi.ggreport.web.web.ApiException;
 
 import java.text.Normalizer;
@@ -93,8 +94,28 @@ final class EventSchedules {
         return BidAssignmentService.MEMBER_ROLE.equals(r) || BidAssignmentService.LEAD_ROLE.equals(r) || BidAssignmentService.HEAD_ROLE.equals(r);
     }
 
-    /** 행사 일정 관리 목록을 볼 수 있는 사람 — 영업 계열 + 시작화면 대상(대표·본부장은 can_edit=false 로 보기만). */
-    static boolean manageViewer(SysUser u) { return mayWriteRole(u) || execViewer(u); }
+    /**
+     * 12-13 '부장' — 영업부장 + 기관IT 부장(역할 전산팀장 ∧ 부장급 ApproverRules.level ≥ 2 — OrgScope.reach 의 IT 부장 판정과 같은 근거).
+     * ACTIVE·임원 아님. IT 팀장(팀장급)·대표 아닌 임원·잠긴 계정은 false. ⚠️ X-Emp-No 자기신고 — 업무 규칙이지 사칭 방지가 아니다.
+     */
+    static boolean deptHeadRole(SysUser u) {
+        if (u == null || !"ACTIVE".equals(u.getStatus()) || OrgScope.isExecRole(u)) { return false; }
+        String r = role(u);
+        return BidAssignmentService.HEAD_ROLE.equals(r)
+                || (OrgScope.IT_LEAD_ROLE.equals(r) && ApproverRules.level(u) >= 2);
+    }
+
+    /**
+     * 12-13 사용자 — 모든 부장과 본부장은 대표와 같은 행사 목록(전체 목표 건)을 본다. 자기 범위 밖 줄은 칸 제한(in_scope=false).
+     * 상세·요약·통째 저장 권한은 넓히지 않는다. 조직 표가 깨진(BROKEN) 동안은 대표도 자기 건만이라 넓히지 않는다(fail-closed).
+     * 본부장 = OrgScope.isExecHead(ACTIVE·임원·본부장 직위·DEPT_HEAD 등급 — 대표 아님).
+     */
+    static boolean sharedEventViewer(SysUser u, OrgScope.Reach reach) {
+        return (deptHeadRole(u) || OrgScope.isExecHead(u)) && reach != null && reach.mode != OrgScope.Mode.BROKEN;
+    }
+
+    /** 행사 일정 관리 목록을 볼 수 있는 사람 — 영업 계열 + 시작화면 대상(대표·본부장은 can_edit=false 로 보기만) + 12-13 기관IT 부장. */
+    static boolean manageViewer(SysUser u) { return mayWriteRole(u) || execViewer(u) || deptHeadRole(u); }
 
     /**
      * 그 건의 행사를 고칠 수 있는가(사용자 12-07: 담당 영업·그 팀 영업팀장·그 부서 영업부장).
@@ -119,7 +140,7 @@ final class EventSchedules {
     static String myAttend(SysUser me, String ceo, String exec, String dept, List<String> deptCds, String myDept) {
         if (OrgScope.isCeo(me)) { return ceo; }
         if (OrgScope.isExecHead(me)) { return exec; }
-        if (me != null && BidAssignmentService.HEAD_ROLE.equals(role(me))) {
+        if (deptHeadRole(me)) {
             if (myDept != null && deptCds.contains(myDept)) { return ATTEND; }
             return ATTEND_UNSET.equals(dept) || PENDING.equals(dept) ? dept : ABSENT;
         }
@@ -138,7 +159,7 @@ final class EventSchedules {
     static String myAttendField(SysUser u) {
         if (OrgScope.isCeo(u)) { return FIELD_CEO; }
         if (OrgScope.isExecHead(u)) { return FIELD_EXEC_HEAD; }
-        if (u != null && "ACTIVE".equals(u.getStatus()) && BidAssignmentService.HEAD_ROLE.equals(role(u))) {
+        if (deptHeadRole(u)) {
             return FIELD_DEPT_HEAD;
         }
         return null;

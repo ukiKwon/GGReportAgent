@@ -250,13 +250,17 @@ public class EventAttendApiTest {
     }
 
     @Test
-    public void A6_영업_팀장_다른부서부장_전산은_403이고_DENIED_감사() throws Exception {
-        for (String e : new String[]{SALES, LEAD, HEAD_OTHER, IT_HEAD}) {
+    public void A6_영업_팀장은_403이고_DENIED_감사_12_13_부장과_IT부장은_범위_밖이어도_저장() throws Exception {
+        for (String e : new String[]{SALES, LEAD}) {
             MvcResult r = attendAs("PT", e, attendBody("ATTEND", 0), "attend_save");
             assertEquals(e + " " + text(r), 403, r.getResponse().getStatus());
         }
         assertEquals(0, revs());
-        assertTrue(count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD = 'EVSCHED_ATTEND' AND OUTCOME = 'DENIED' AND BID_CASE_ID = ?", bid) >= 4);
+        assertTrue(count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD = 'EVSCHED_ATTEND' AND OUTCOME = 'DENIED' AND BID_CASE_ID = ?", bid) >= 2);
+        // 12-13 — 다른 부서 부장·기관IT 부장은 보이는 모든 행사에서 내 부서를 넣는다
+        assertEquals(200, attendAs("PT", HEAD_OTHER, attendBody("ATTEND", null), "attend_save").getResponse().getStatus());
+        assertEquals(200, attendAs("PT", IT_HEAD, attendBody("ATTEND", null), "attend_save").getResponse().getStatus());
+        assertEquals("D_INST_BIZ,D_INST_IT", col("ATTEND_DEPT_CDS", 2));
     }
 
     @Test
@@ -296,11 +300,25 @@ public class EventAttendApiTest {
     }
 
     @Test
-    public void A9_본부장_범위_밖_건은_403() throws Exception {
+    public void A9_본부장은_범위_밖_건에서도_본부장_칸을_저장_12_13() throws Exception {
         jdbc.update("UPDATE BID_CASE_DEPT SET DEPT_CD = 'D_INST_BIZ' WHERE BID_CASE_ID = ?", bid);
         flushCache();
-        assertEquals(403, attendAs("PT", EXEC_HEAD, attendBody("ATTEND", 0), "attend_save").getResponse().getStatus());
-        assertEquals(200, attendAs("PT", CEO, attendBody("ATTEND", 0), "attend_save").getResponse().getStatus());
+        MvcResult r = attendAs("PT", EXEC_HEAD, attendBody("ATTEND", 0), "attend_save");
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertTrue("범위 밖 줄은 개정 번호를 싣지 않는다", json(r).path("base_rev").isNull());
+        assertEquals("ATTEND", col("ATTEND_EXEC_CD", 1));
+        assertEquals("ATTEND_EXEC", col("CHANGED_CD", 1));
+        // 범위 밖 줄은 base_rev 없이도 저장 — 다른 칸은 최신 개정 그대로
+        assertEquals(200, attendAs("PT", EXEC_HEAD, attendBody("ABSENT", null), "attend_save").getResponse().getStatus());
+        assertEquals("ABSENT", col("ATTEND_EXEC_CD", 2));
+        assertEquals(200, attendAs("PT", CEO, attendBody("ATTEND", 2), "attend_save").getResponse().getStatus());
+        assertEquals("ABSENT", col("ATTEND_EXEC_CD", 3));
+        assertEquals("ATTEND", col("ATTEND_CEO_CD", 3));
+        // 범위 안 건은 지금처럼 base_rev 가 필요하다(낡은 값은 409, 없으면 400)
+        jdbc.update("UPDATE BID_CASE_DEPT SET DEPT_CD = 'D_INST_SALES' WHERE BID_CASE_ID = ?", bid);
+        flushCache();
+        assertEquals(409, attendAs("PT", EXEC_HEAD, attendBody("ATTEND", 0), "attend_save").getResponse().getStatus());
+        assertEquals("BAD_VALUE", json(attendAs("PT", EXEC_HEAD, attendBody("ATTEND", null), "attend_save")).path("detail").path("code").asText());
     }
 
     @Test
@@ -414,23 +432,31 @@ public class EventAttendApiTest {
     }
 
     @Test
-    public void D4_부장_대기_미선택은_400_범위_밖이고_목록에도_없으면_403_행사코드보다_먼저() throws Exception {
+    public void D4_부장_대기_미선택은_400_모르는_행사는_범위_밖이면_403_12_13_범위_밖_부장도_넣는다() throws Exception {
         assertEquals("BAD_ATTEND", json(attendAs("PT", HEAD, attendBody("PENDING", 0), "attend_save")).path("detail").path("code").asText());
         assertEquals("BAD_ATTEND", json(attendAs("PT", HEAD, attendBody("UNSET", 0), "attend_save")).path("detail").path("code").asText());
         assertEquals("BAD_VALUE", json(attendAs("PT", HEAD, attendBody("ATTEND", -1), "attend_save")).path("detail").path("code").asText());
-        assertEquals(403, attendAs("PT", HEAD_OTHER, attendBody("ATTEND", 0), "attend_save").getResponse().getStatus());   // 다른 부서 건·목록 없음
         assertEquals(403, attendAs("NOPE", HEAD_OTHER, attendBody("ATTEND", 0), "attend_save").getResponse().getStatus());
         assertEquals(404, attendAs("NOPE", HEAD, attendBody("ATTEND", 0), "attend_save").getResponse().getStatus());
         assertEquals(0, revs());
+        // 12-13 — 다른 부서 건·목록에 없어도 부장은 내 부서를 넣는다
+        assertEquals(200, attendAs("PT", HEAD_OTHER, attendBody("ATTEND", 0), "attend_save").getResponse().getStatus());
+        assertEquals("D_INST_BIZ", col("ATTEND_DEPT_CDS", 1));
+        assertEquals(1, revs());
     }
 
     @Test
-    public void D5_범위_밖에서_빠진_부장은_다시_넣을_수_없다() throws Exception {
+    public void D5_범위_밖_부장은_빠진_뒤에도_목록에_남고_다시_넣을_수_있다_12_13() throws Exception {
         assertEquals(200, putFull(SALES, withDepts("D_INST_BIZ")).getResponse().getStatus());
         assertEquals(200, attendAs("PT", HEAD_OTHER, attendBody("ABSENT", null), "attend_save").getResponse().getStatus());
-        assertNull("목록에서 사라진다", listRow(HEAD_OTHER));
-        assertEquals(403, attendAs("PT", HEAD_OTHER, attendBody("ATTEND", null), "attend_save").getResponse().getStatus());
-        assertEquals(2, revs());
+        JsonNode row = listRow(HEAD_OTHER);
+        assertNotNull("공유 목록이라 빠진 뒤에도 남는다", row);
+        assertFalse(row.path("in_scope").asBoolean());
+        assertTrue(row.path("can_edit_my_attend").asBoolean());
+        assertEquals("ABSENT", row.path("my_attend").asText());
+        assertEquals(200, attendAs("PT", HEAD_OTHER, attendBody("ATTEND", null), "attend_save").getResponse().getStatus());
+        assertEquals("D_INST_BIZ", col("ATTEND_DEPT_CDS", 3));
+        assertEquals(3, revs());
     }
 
     @Test
@@ -472,13 +498,17 @@ public class EventAttendApiTest {
     }
 
     @Test
-    public void D9_범위_밖_부장이_행사_A에만_올라_있으면_행사_B_저장은_403_개정_0() throws Exception {
+    public void D9_범위_밖_부장은_다른_행사도_저장_대상_아님이면_409_STAGE_NON_TARGET_12_13() throws Exception {
         assertEquals(200, putFull(SALES, withDepts("D_INST_BIZ")).getResponse().getStatus());   // PT 에만 BIZ
-        int before = revs();
         MvcResult r = attendAs("CEREMONY", HEAD_OTHER, attendBody("ATTEND", null), "attend_save");
-        assertEquals(text(r), 403, r.getResponse().getStatus());
-        assertEquals(before, revs());
-        assertEquals(0, count("SELECT COUNT(*) FROM BID_EVENT_SCHED WHERE BID_CASE_ID = ? AND EVENT_CD = 'CEREMONY'", bid));
+        int st = r.getResponse().getStatus();
+        assertTrue(text(r), st == 200 || st == 409);   // 403 이 아니다 — 공유 목록이라 범위 때문에 막지 않는다
+        if (st == 409) {
+            assertEquals("STAGE_NON_TARGET", json(r).path("detail").path("code").asText());
+            assertEquals(0, count("SELECT COUNT(*) FROM BID_EVENT_SCHED WHERE BID_CASE_ID = ? AND EVENT_CD = 'CEREMONY'", bid));
+        } else {
+            assertEquals(1, count("SELECT COUNT(*) FROM BID_EVENT_SCHED WHERE BID_CASE_ID = ? AND EVENT_CD = 'CEREMONY'", bid));
+        }
     }
 
     @Test

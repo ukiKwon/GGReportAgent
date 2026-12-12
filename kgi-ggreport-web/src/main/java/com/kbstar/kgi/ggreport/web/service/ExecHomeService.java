@@ -43,6 +43,7 @@ import java.util.Set;
  * 범위 = OrgScope.reach 그대로(넓히지 않음) + 목표 건만 + 중단·확정 취소 제외. 진행 건은 목표 건마다 1줄.
  * ② — 시각·장소·참석(세 값)·수정일자는 BID_EVENT_SCHED(094) 현재 개정. 행사표(임원)에는 메모·사번을 싣지 않는다(security (c)).
  *   영업부장은 '내 부서가 참석으로 적힌 행사'를 범위 밖 줄(in_scope=false, 기관명·행사·일시·장소·참석만)로 더 본다(security F6, 켜짐·DEPT 일 때만).
+ *   12-13 — 부장(영업·IT)·본부장은 대표와 같은 행사 줄을 받는다(sharedEventViewer, BROKEN 제외). 범위 밖 줄은 칸 제한 그대로.
  *   관리 목록은 영업 계열(+임원 보기만) — 내가 담당인 건은 범위와 무관하게 싣고(쓰기 후보 역할만 — security N1), 메모는 고칠 수 있는 사람에게만(F11).
  * ⚠️ 사번은 X-Emp-No 자기신고 — 범위 판정은 업무 규칙이지 사칭 방지가 아니다.
  */
@@ -54,6 +55,8 @@ public class ExecHomeService {
     public static final String ACT_CASES_ROW = "EXEC_HOME_ROW";
     public static final String ACT_EVENTS = "EXEC_EVENTS_LIST";
     public static final String ACT_EVENTS_ROW = "EXEC_EVENTS_ROW";
+    /** 12-13 부장·본부장 공유 목록의 감사 요약 TASK_CD(12자, 20자 안) — 실제 받은 줄이 자기 범위보다 넓다는 표시. */
+    static final String SCOPE_SHARED = "SCOPE_SHARED";
     static final int CASE_CAP = 100;
     static final String DENY = "이 화면을 볼 권한이 없습니다.";
     static final String BASIS_NOTICE = "notice", BASIS_EXPIRY = "expiry";
@@ -211,7 +214,7 @@ public class ExecHomeService {
         String today = Times.todayKst();
         OrgScope.Reach reach = assignments.reach(me);
         Map<String, Map<String, String>> marks = marksByCase();
-        Pick pick = pick(reach, marks, Collections.<String>emptySet());
+        Pick pick = pick(reach, marks, Collections.<String>emptySet(), false);   // 기관별 일정은 넓히지 않는다
         List<Snap> snaps = snaps(pick.cases, marks);
         Map<String, String> notice = noticeDeadlines();
         Map<String, String> manual = SubmitDue.manualByCase(plans);
@@ -298,6 +301,7 @@ public class ExecHomeService {
             if (LV_DEPT.equals(u.getUnitLevel())) { deptUnits.add(u.getUnitCd()); }
         }
         String myDept = myDept(me, reach);
+        boolean shared = EventSchedules.sharedEventViewer(me, reach);   // 12-13 부장·본부장 = 대표와 같은 목록(범위 밖 줄은 칸 제한)
         String myField = EventSchedules.myAttendField(me);   // 12-08 대표 CEO · 본부장 EXEC_HEAD · 12-12 영업부장 DEPT_HEAD · 그 밖 null(서버 직위 판정)
         boolean deptHead = EventSchedules.FIELD_DEPT_HEAD.equals(myField);
         boolean myDeptOk = myDept != null && deptUnits.contains(myDept);   // saveMyAttend 와 같은 판정(사용 중인 DEPT 단위)
@@ -305,7 +309,9 @@ public class ExecHomeService {
         Set<String> mine = manage && EventSchedules.mayWriteRole(me) ? myAssigned(me) : Collections.<String>emptySet();
         Set<String> extra = new HashSet<String>(attendExtra(me, reach, myDept, sched));   // 12-08 통합: 관리 목록에도 부장 참석 줄
         extra.addAll(mine);
-        Pick pick = pick(reach, marks, extra);
+        // security F1(12-13): 조직 꺼짐(deptCds==null)이면 inReach 가 모두 true — 쓰기 후보 역할·대표가 아닌 공유 열람자(IT 부장·본부장)는 모든 건을 칸 제한으로(fail-closed)
+        boolean closed = shared && reach.deptCds == null && !EventSchedules.mayWriteRole(me) && !OrgScope.isCeo(me);
+        Pick pick = pick(reach, marks, extra, shared, closed);
         List<Snap> snaps = snaps(pick.cases, marks);
         Map<String, Set<String>> reminds = manage ? reader.remindsSince(range[0]) : Collections.<String, Set<String>>emptyMap();
         List<Map<String, Object>> rows = new ArrayList<Map<String, Object>>();
@@ -333,7 +339,7 @@ public class ExecHomeService {
                 String exec = attendOf(es == null ? null : es.getAttendExecCd());
                 String dept = attendOf(es == null ? null : es.getAttendDeptCd());
                 List<String> deptCds = es == null ? Collections.<String>emptyList() : EventSchedules.splitCds(es.getAttendDeptCds());
-                if (limited && (myDept == null || !EventSchedules.ATTEND.equals(dept) || !deptCds.contains(myDept))) { continue; }
+                if (limited && !shared && (myDept == null || !EventSchedules.ATTEND.equals(dept) || !deptCds.contains(myDept))) { continue; }
                 String st = EventSchedules.eventStatus(date, tbd, today, s.caseStatus);
                 Map<String, Object> m = new LinkedHashMap<String, Object>();
                 m.put("bid_case_id", bid);
@@ -369,8 +375,8 @@ public class ExecHomeService {
                     // 사용자 12-08 — 끝난 건·지난 행사도 내 참석은 고친다(saveMyAttend 와 같은 판정: 상태·대상 아님)
                     // 12-12 부장 = 통째 저장 범위(mayEdit, 끝난 건 여부 무관) 또는 범위 밖이지만 내 부서가 참석 목록에 있는 줄(빼기)
                     boolean ownOk = deptHead
-                            ? myDeptOk && (mayEdit || EventSchedules.deptAttendListed(reach, myDept, dept, deptCds))
-                            : myField != null && !outside;
+                            ? myDeptOk && (mayEdit || shared || EventSchedules.deptAttendListed(reach, myDept, dept, deptCds))
+                            : myField != null && (!outside || shared);   // 12-13 본부장도 보이는 모든 행사에서 내 칸
                     m.put("can_edit_my_attend", ownOk && PrepBoardService.CHECK_STATES.contains(p.getStateCd()));
                 }
                 rows.add(m);
@@ -388,8 +394,9 @@ public class ExecHomeService {
         out.put("scope", scopeOf(reach));
         out.put("truncated", pick.truncated);
         if (manage) { out.put("dept_options", deptOptions(enabled)); }
+        if (manage) { out.put("shared_view", shared); }   // 12-13 — 화면 표시용(값 없음)
         out.put("rows", rows);
-        return new Result(out, audited, scopeTag(reach));
+        return new Result(out, audited, shared && reach.kind != OrgScope.Kind.ALL ? SCOPE_SHARED : scopeTag(reach));
     }
 
     /** 날짜 오름차순(없음은 맨 뒤) → 기관 이름 → 행사 순서. 화면이 다시 정렬할 수 있다. */
@@ -419,7 +426,7 @@ public class ExecHomeService {
 
     /** 영업부장의 부서 — 켜짐 DEPT 범위의 그 부서, 아니면 사람의 소속(꺼짐 ALL — 추측: 영업부장은 DEPT 단위에 소속, L01_org_users.sql:15·27). 그 밖 null. */
     static String myDept(SysUser me, OrgScope.Reach reach) {
-        if (me == null || !BidAssignmentService.HEAD_ROLE.equals(me.getRole() == null ? "" : me.getRole().trim())) { return null; }
+        if (!EventSchedules.deptHeadRole(me)) { return null; }
         if (reach != null && reach.kind == OrgScope.Kind.DEPT && reach.deptCds != null && reach.deptCds.size() == 1) {
             return reach.deptCds.iterator().next();
         }
@@ -498,7 +505,13 @@ public class ExecHomeService {
     }
 
     /** 범위 안 목표 건 + extra(범위 밖이어도 실을 건). CANCELLED 제외, 진행 건은 목표 건마다 최근 1건. CASE_CAP 을 넘으면 잘라 truncated. */
-    private Pick pick(OrgScope.Reach reach, Map<String, Map<String, String>> marks, Set<String> extra) {
+    /** all=true(12-13 부장·본부장 공유 목록)면 범위 밖 목표 건도 전부 extra 로 싣는다 — 대표와 같은 줄 집합·같은 CASE_CAP. */
+    private Pick pick(OrgScope.Reach reach, Map<String, Map<String, String>> marks, Set<String> extra, boolean all) {
+        return pick(reach, marks, extra, all, false);
+    }
+
+    /** failClosed=true(security F1): 범위 판정을 건너뛰고 모든 건을 범위 밖(칸 제한)으로 친다. */
+    private Pick pick(OrgScope.Reach reach, Map<String, Map<String, String>> marks, Set<String> extra, boolean all, boolean failClosed) {
         Map<String, String> caseDepts = reach.deptCds == null ? null : assignments.caseDepts();
         Map<String, Integer> targetOf = PrepService.targetIndex(preps.selectLinkedTargets());
         Set<String> activeKeys = new HashSet<String>();
@@ -509,8 +522,8 @@ public class ExecHomeService {
             if (!WatchGate.isGoal(p) || PrepService.CANCELLED.equals(p.getStateCd())) { continue; }   // F6 — 목표 건 거르기가 extra 보다 먼저
             Map<String, String> mk = marks.containsKey(p.getBidCaseId()) ? marks.get(p.getBidCaseId()) : Collections.<String, String>emptyMap();
             if (!PrepStage5.isFinal(mk) && !activeKeys.add(PrepBoardService.rowKey(p, targetOf))) { continue; }
-            boolean in = assignments.inReach(p, reach, caseDepts);
-            boolean ex = !in && extra.contains(p.getBidCaseId());
+            boolean in = !failClosed && assignments.inReach(p, reach, caseDepts);
+            boolean ex = !in && (all || extra.contains(p.getBidCaseId()));
             if (!in && !ex) { continue; }
             if (out.size() >= CASE_CAP) { truncated = true; break; }
             out.add(p);

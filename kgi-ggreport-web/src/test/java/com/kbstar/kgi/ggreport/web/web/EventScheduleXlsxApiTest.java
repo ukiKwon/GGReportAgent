@@ -160,6 +160,9 @@ public class EventScheduleXlsxApiTest {
 
     @Test
     public void 볼_수_없는_사람은_403이고_파일이_없다() throws Exception {
+        // 12-13 — IT 부장은 이제 볼 수 있다. 볼 수 없는 사람 = 같은 사번을 IT 팀장(팀장급)으로 낮춘 경우
+        jdbc.update("UPDATE USERS SET POSITION_TITLE = '팀장', APPROVAL_GRADE = 'TEAM_LEAD' WHERE EMP_NO = ?", IT_HEAD);
+        flushCache();
         MvcResult r = xlsx(IT_HEAD, "");
         assertEquals(403, r.getResponse().getStatus());
         assertFalse(r.getResponse().getContentType() != null && r.getResponse().getContentType().contains("spreadsheetml"));
@@ -173,6 +176,46 @@ public class EventScheduleXlsxApiTest {
         assertEquals(400, xlsx(SALES, "?kind=NOPE").getResponse().getStatus());
         assertEquals(400, xlsx(SALES, "?dir=sideways").getResponse().getStatus());
         assertEquals(400, xlsx(SALES, "?from=2026-13-01&to=2026-12-01").getResponse().getStatus());
+    }
+
+    @Test
+    public void S8_다른_부서_부장도_받고_다른_부서_건이_담당_칸_비어_들어간다() throws Exception {
+        // 3806152 = 다른 부서(기관사업부) 부장 — 준비한 건의 부서는 기관영업부라 범위 밖이다
+        MvcResult r = xlsx("3806152", "");
+        assertEquals(200, r.getResponse().getStatus());
+        XSSFSheet sh = sheet(r);
+        assertTrue("범위 밖 PT 줄이 파일에 있다", dataRows(sh, null) >= 1);
+        // 담당 칸은 비어 있다 — 몸통의 어느 칸에도 담당 이름('1대리' 등 시드 이름)이 없다
+        for (int rr = 5; rr <= sh.getLastRowNum(); rr++) {
+            Row row = sh.getRow(rr);
+            if (row == null) { continue; }
+            for (int cc = 0; cc < row.getLastCellNum(); cc++) {
+                Cell c = row.getCell(cc);
+                if (c != null && c.getCellType() == CellType.STRING) {
+                    assertFalse("담당 이름이 새면 안 된다", c.getStringCellValue().contains("대리"));
+                }
+            }
+        }
+        assertEquals(200, xlsx(IT_HEAD, "").getResponse().getStatus());   // IT 부장도 받는다
+    }
+
+    @Test
+    public void F1_조직_꺼짐이면_IT_부장_파일에_담당_이름이_없다() throws Exception {
+        jdbc.update("UPDATE COMMON_CODE SET ENABLED = 0 WHERE CODE_GROUP = 'ORG_MODE' AND CODE = 'ENFORCE'");
+        flushCache();
+        MvcResult r = xlsx(IT_HEAD, "");
+        assertEquals(200, r.getResponse().getStatus());
+        XSSFSheet sh = sheet(r);
+        for (int rr = 5; rr <= sh.getLastRowNum(); rr++) {
+            Row row = sh.getRow(rr);
+            if (row == null) { continue; }
+            for (int cc = 0; cc < row.getLastCellNum(); cc++) {
+                Cell c = row.getCell(cc);
+                if (c != null && c.getCellType() == CellType.STRING) {
+                    assertFalse("꺼짐에서도 담당 이름이 새면 안 된다", c.getStringCellValue().contains("대리"));
+                }
+            }
+        }
     }
 
     @Test

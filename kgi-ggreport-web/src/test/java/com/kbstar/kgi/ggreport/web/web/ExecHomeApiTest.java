@@ -327,7 +327,11 @@ public class ExecHomeApiTest {
         JsonNode headPt = rowOf(json(getAs("/exec-home/events", HEAD, "exec_events", "events_open")), bid, "PT");
         assertNotNull(headPt);
         assertEquals("부장 칸을 정하지 않았으면 설정 안 됨", "UNSET", headPt.path("my_attend").asText());
-        assertNull(rowOf(json(getAs("/exec-home/events", HEAD_OTHER, "exec_events", "events_open")), bid, "PT"));
+        // 12-13 — 다른 부서 부장도 대표와 같은 행사 줄을 받는다(범위 밖이라 칸 제한 줄)
+        JsonNode otherPt = rowOf(json(getAs("/exec-home/events", HEAD_OTHER, "exec_events", "events_open")), bid, "PT");
+        assertNotNull(otherPt);
+        assertFalse(otherPt.path("in_scope").asBoolean());
+        assertTrue(otherPt.path("institution_id").isNull());
 
         JsonNode c = rowOf(json(getAs("/exec-home/cases", CEO, "exec_home", "tab_open")), bid, null);
         assertEquals("PT", c.path("next_event").path("event_cd").asText());

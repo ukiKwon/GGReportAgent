@@ -631,8 +631,10 @@
 
   function navContext() {
     const session = root.store.loadSession();
+    const prof = root.store.loadProfile();
     return {
-      role: (root.store.loadProfile().team || '').trim(),
+      role: (prof.team || '').trim(),
+      grade: prof.grade || '', title: prof.title || '',   // 로그인 응답의 결재 등급·직위(IT 부장 판별용, 12-13)
       master: !!(session && session.mode === 'account' && session.id === root.login.MASTER_ID),
       menusKnown: menusKnown
     };
@@ -1399,7 +1401,7 @@
         body: JSON.stringify({ emp_no: emp }) }).then(function (r) {
         return r.json().catch(function () { return {}; }).then(function (j) {
           if (!r.ok) { byId('login-msg').textContent = j.detail || '로그인하지 못했습니다.'; return; }
-          app.enterApp({ mode: 'account', id: a ? a.id : j.emp_no, emp: j.emp_no }, { name: j.name, team: j.role });
+          app.enterApp({ mode: 'account', id: a ? a.id : j.emp_no, emp: j.emp_no }, { name: j.name, team: j.role, grade: j.approval_grade, title: j.position_title });
           app.loadMyOrg(j.emp_no, j.org_label);
         });
       }).catch(function () {

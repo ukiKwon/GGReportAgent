@@ -758,6 +758,17 @@ test('일정관리 소제목: 모든 직급이 \'주요 일정\' — 대표·본
   assert.ok(!nav.build({ map: false }, { role: '영업팀' }).some(function (c) { return c.items.some(function (i) { return i.id === nav.EXEC_EVENTS_ID; }); }), 'map 키 꺼짐');
 });
 
+test('주요 일정: IT 부장(역할 전산팀장 + 부장급)에게만 더 보인다 — IT 팀장·타 역할·마스터는 그대로(12-13)', function () {
+  const has = function (ctx) { return nav.build(ALL_ON, ctx).some(function (c) { return c.items.some(function (i) { return i.id === nav.EXEC_EVENTS_ID; }); }); };
+  assert.strictEqual(has({ role: '전산팀장', grade: 'DEPT_HEAD' }), true, '결재 등급 부장급');
+  assert.strictEqual(has({ role: '전산팀장', title: '부장' }), true, '직위 부장');
+  assert.strictEqual(has({ role: '전산팀장', grade: 'TEAM_LEAD', title: '팀장' }), false, 'IT 팀장');
+  assert.strictEqual(has({ role: '전산팀장' }), false, '등급 정보 없음');
+  assert.strictEqual(has({ role: '전산팀', grade: 'DEPT_HEAD' }), false, '역할이 전산팀장이 아니면 등급만으로 열지 않는다');
+  assert.strictEqual(has({ role: '전산팀장', grade: 'DEPT_HEAD', master: true }), false, '마스터는 서버가 막는다');
+  assert.strictEqual(nav.build({ map: false }, { role: '전산팀장', grade: 'DEPT_HEAD' }).some(function (c) { return c.items.some(function (i) { return i.id === nav.EXEC_EVENTS_ID; }); }), false, 'map 키 꺼짐');
+});
+
 test('dropSeedTab: 자동으로 심긴 탭만 걷어 낸다(고정 탭·빈 seed·없는 id는 그대로, 원본은 바꾸지 않는다)', function () {
   const tabs = [{ id: 'soon:시작화면' }, { id: 'map' }];
   assert.deepStrictEqual(nav.dropSeedTab(tabs, 'map', 'soon:시작화면'), [{ id: 'soon:시작화면' }]);

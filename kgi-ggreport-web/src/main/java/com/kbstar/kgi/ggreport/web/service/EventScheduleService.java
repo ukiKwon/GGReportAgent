@@ -243,7 +243,8 @@ public class EventScheduleService {
     /**
      * 사용자 12-08 — 대표·본부장이 자기 참석 칸 하나만 저장한다(대표 → ATTEND_CEO_CD, 본부장 → ATTEND_EXEC_CD, 칸은 서버 직위 판정).
      * 사용자 12-12 — 영업부장은 부장 칸 부서 목록에 '내 부서'만 넣고 뺀다(ATTEND 더함·ABSENT 뺌, 대기 400, 다른 부서 그대로).
-     *   고칠 수 있는 건 = canEdit 과 같은 범위(담당 또는 켜짐 DEPT 범위 안) ∪ 범위 밖이지만 내 부서가 이미 참석 목록에 있는 행사(빼기).
+     *   고칠 수 있는 건 = canEdit 과 같은 범위(담당 또는 켜짐 DEPT 범위 안) ∪ 범위 밖이지만 내 부서가 이미 참석 목록에 있는 행사(빼기)
+     *   ∪ (12-13) 공유 목록(sharedEventViewer)이면 모든 목표 건 — 부장·본부장 모두. 본부장의 범위 밖 줄은 base_rev 없이 저장(STALE 비교 없음).
      *   부장 저장은 base_rev 로 충돌을 보지 않는다 — 건 행 FOR UPDATE 뒤 최신 개정에서 내 원소만 바꾸므로 부장 둘이 서로 덮지 않는다(범위 밖 줄은 개정 번호를 받지 않는다 — security 12-08).
      *   security S1: ABSENT 인데 목록에 내 부서가 없으면 쓰기 없음(same, PENDING·UNSET 칸 보존). S2: ATTEND 로 넣을 myDept 는 DEPT_CD 모양 검사(어긋나면 403).
      * 새 개정 = 현재 개정의 시각·장소·남의 참석·부서·메모를 그대로 복사 + 내 칸만 바꿈. 날짜(BID_PREP_PLAN)는 건드리지 않는다.
@@ -273,7 +274,8 @@ public class EventScheduleService {
             scoped = EventSchedules.canEdit(me, reach, assignments.inReach(p, reach, null), active);   // 통째 저장과 같은 범위(security F2)
         } else {
             scoped = assignments.inReach(p, reach, null);   // 대표 = 전체, 본부장 = 지정 부서
-            if (!scoped) { throw new ApiException(403, DENY_ATTEND); }
+            // 12-13 — 본부장은 보이는 모든 행사(공유 목록)에서 내 칸을 고친다. 범위 밖 건도 목표 건이면 통과(건 없음·관심 건은 위에서 403)
+            if (!scoped && !EventSchedules.sharedEventViewer(me, reach)) { throw new ApiException(403, DENY_ATTEND); }
         }
         String ev = EventSchedules.eventOf(eventRaw);
         if (ev == null) {
@@ -284,19 +286,23 @@ public class EventScheduleService {
         String unset = EventSchedules.ATTEND_UNSET;
         String curDept = cur == null ? unset : cur.getAttendDeptCd();
         List<String> curCds = EventSchedules.splitCds(cur == null ? null : cur.getAttendDeptCds());
-        if (!scoped && !EventSchedules.deptAttendListed(reach, myDept, curDept, curCds)) { throw new ApiException(403, DENY_ATTEND); }
+        // 12-13 공유 목록의 부장·본부장은 범위 밖 행사에도 내 칸을 고친다(건 없음·관심 건 403, 취소 409, 대상 아님 409 는 그대로)
+        if (!scoped && !EventSchedules.sharedEventViewer(me, reach)
+                && !EventSchedules.deptAttendListed(reach, myDept, curDept, curCds)) { throw new ApiException(403, DENY_ATTEND); }
         if (ui == null || !ui.isValid()) {
             throw EventSchedules.coded(400, "UI_ID_REQUIRED", "화면 식별 정보(X-Screen-Id·X-Button-Id)가 필요합니다.");
         }
         String raw = in == null ? null : in.getAttend();
         String attend = deptHead ? EventSchedules.deptAttendRequired(raw) : EventSchedules.attendRequired(raw);
         Integer base = in == null ? null : in.getBaseRev();
-        if (deptHead ? (base != null && base.intValue() < 0) : (base == null || base.intValue() < 0)) {
+        // 12-13 본부장도 범위 밖 줄은 개정 번호를 받지 않으므로(목록 base_rev null) 그 줄에서는 base_rev 없이 저장한다 — 최신 개정에서 내 칸만 바꾼다
+        boolean needBase = !deptHead && scoped;
+        if (needBase ? (base == null || base.intValue() < 0) : (base != null && base.intValue() < 0)) {
             throw EventSchedules.coded(400, "BAD_VALUE", "base_rev가 필요합니다.");
         }
         requireAttendOpen(bidCaseId, state, ev);
         int curRev = cur == null ? 0 : cur.getRevNo();
-        if (!deptHead && curRev != base.intValue()) { throw stale(); }
+        if (needBase && curRev != base.intValue()) { throw stale(); }
         boolean ceo = EventSchedules.FIELD_CEO.equals(field);
         List<String> newCds = curCds;
         String newDept = curDept;
@@ -345,7 +351,7 @@ public class EventScheduleService {
             }
             saved = n;
         }
-        audit.record(bidCaseId, same ? ACT_ATTEND_SAME : ACT_ATTEND, "OK", state, EventSchedules.auditTask(ev), actor, ui);
+        audit.record(bidCaseId, same ? ACT_ATTEND_SAME : ACT_ATTEND, "OK", state, scoped ? EventSchedules.auditTask(ev) : EventSchedules.auditTask(ev) + "_X", actor, ui);   // security F4: 범위 밖 공유 경로는 _X 로 구분(최대 19자 ≤ 20)
         Map<String, Object> out = new LinkedHashMap<String, Object>();
         out.put("bid_case_id", bidCaseId);
         out.put("event_cd", ev);

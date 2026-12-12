@@ -29,6 +29,8 @@ import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import static org.junit.Assert.assertEquals;
@@ -350,24 +352,215 @@ public class EventScheduleApiTest {
         assertNotNull(ceo);
         assertFalse(ceo.path("can_edit").asBoolean());
         assertTrue(ceo.path("memo").isNull());
-        assertEquals(403, getAs("/event-schedules", IT_HEAD, "event_sched", "tab_open").getResponse().getStatus());
+        // 12-13 — 기관IT 부장(전산팀장 ∧ 부장급)도 주요 일정을 본다(범위 밖 줄은 칸 제한)
+        assertEquals(200, getAs("/event-schedules", IT_HEAD, "event_sched", "tab_open").getResponse().getStatus());
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD = 'EVSCHED_ROW' AND BID_CASE_ID = ? AND ACTOR_EMP_NO = ?", bid, SALES));
     }
 
     @Test
-    public void 본부장은_범위_밖_남은_배정_건을_관리_목록에서_보지_않는다() throws Exception {
+    public void 본부장은_범위_밖_건도_목록에_보이되_칸_제한_줄이고_남은_배정이_있어도_넓어지지_않는다() throws Exception {
         planPt(today(10));
         // 건을 본부장 범위(기관영업부·기관IT개발부) 밖 부서로 옮긴다
         jdbc.update("UPDATE BID_CASE_DEPT SET DEPT_CD = 'D_INST_BIZ' WHERE BID_CASE_ID = ?", bid);
         flushCache();
-        assertNull("준비: 범위 밖 건은 본부장에게 안 보인다", rowOf(json(getAs("/event-schedules", EXEC_HEAD, "event_sched", "tab_open")), bid, "PT"));
+        assertLimitedRow("준비: 12-13 범위 밖 건도 본부장에게 보인다(칸 제한)", rowOf(json(getAs("/event-schedules", EXEC_HEAD, "event_sched", "tab_open")), bid, "PT"));
         jdbc.update("INSERT INTO BID_ASSIGNMENT (BID_CASE_ID, EMP_NO, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT) VALUES (?, ?, 1, ?, ?)",
                 bid, EXEC_HEAD, SALES, "2026-12-04T00:00:00+09:00");
         flushCache();
         MvcResult r = getAs("/event-schedules", EXEC_HEAD, "event_sched", "tab_open");
         assertEquals(200, r.getResponse().getStatus());
-        assertNull("남은 배정이 있어도 본부장은 범위 밖 건을 보지 않는다(N1)", rowOf(json(r), bid, "PT"));
+        assertLimitedRow("남은 배정이 있어도 본부장의 범위 밖 줄은 칸 제한 그대로(N1)", rowOf(json(r), bid, "PT"));
         assertNotNull("영업 담당은 그대로 본다", rowOf(json(getAs("/event-schedules", SALES, "event_sched", "tab_open")), bid, "PT"));
+    }
+
+    /** 칸 제한 줄 — 기관 번호·담당·메모·개정 번호·부서 코드가 비고 통째 저장은 못 하며 장소·시각·참석은 보인다. */
+    private static void assertLimitedRow(String msg, JsonNode row) {
+        assertNotNull(msg, row);
+        assertFalse(msg, row.path("in_scope").asBoolean());
+        assertTrue(msg, row.path("institution_id").isNull());
+        assertEquals(msg, 0, row.path("assignee_names").size());
+        assertTrue(msg, row.path("memo").isNull());
+        assertTrue(msg, row.path("base_rev").isNull());
+        assertTrue(msg, row.path("plan_base_rev").isNull());
+        assertEquals(msg, 0, row.path("attend_dept_cds").size());
+        assertFalse(msg, row.path("can_edit").asBoolean());
+        assertFalse(msg, row.path("can_edit_date").asBoolean());
+    }
+
+    private static Set<String> keysOf(JsonNode body) {
+        Set<String> s = new HashSet<String>();
+        for (JsonNode n : body.path("rows")) { s.add(n.path("bid_case_id").asText() + "|" + n.path("event_cd").asText()); }
+        return s;
+    }
+
+    private MvcResult myAttendAs(String ev, String emp, String attend, Integer base) throws Exception {
+        ObjectNode n = om.createObjectNode();
+        n.put("attend", attend);
+        if (base != null) { n.put("base_rev", base.intValue()); }
+        return mockMvc.perform(put("/bidcases/" + bid + "/events/" + ev + "/my-attend").contentType(MediaType.APPLICATION_JSON).characterEncoding("UTF-8")
+                .content(n.toString().getBytes(StandardCharsets.UTF_8)).header("X-Emp-No", emp)
+                .header("X-Screen-Id", "event_sched").header("X-Button-Id", "attend_save")).andReturn();
+    }
+
+    // ── 12-13 모든 부장·본부장은 대표와 같은 목록(범위 밖 줄은 칸 제한) ─────────────────
+
+    @Test
+    public void S1_다른_부서_부장은_부장_칸이_빈_다른_부서_건도_칸_제한_줄로_보고_내_부서를_넣을_수_있다() throws Exception {
+        planPt(today(10));
+        saveOk("PT", SALES, body("14:00", "본점 대회의실", "UNSET", "UNSET", "UNSET", null, MEMO, 0));
+        MvcResult r = getAs("/event-schedules", HEAD_OTHER, "event_sched", "tab_open");
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertTrue("shared_view", json(r).path("shared_view").asBoolean());
+        JsonNode pt = rowOf(json(r), bid, "PT");
+        assertLimitedRow("다른 부서 건이 칸 제한 줄로 보인다", pt);
+        assertEquals("14:00", pt.path("start_time").asText());
+        assertEquals("본점 대회의실", pt.path("place").asText());
+        assertTrue(pt.path("can_edit_my_attend").asBoolean());
+        assertEquals("DEPT_HEAD", pt.path("attend_field").asText());
+        assertFalse("메모가 새면 안 된다", text(r).contains("가상 메모"));
+        assertNoEmpNo(text(r));
+    }
+
+    @Test
+    public void S2_부장과_본부장의_행사_줄_집합은_대표와_같다() throws Exception {
+        planPt(today(10));
+        Set<String> ceo = keysOf(json(getAs("/event-schedules", CEO, "event_sched", "tab_open")));
+        assertTrue("준비: 대표 목록에 PT 가 있다", ceo.contains(bid + "|PT"));
+        assertEquals(ceo, keysOf(json(getAs("/event-schedules", HEAD_OTHER, "event_sched", "tab_open"))));
+        assertEquals(ceo, keysOf(json(getAs("/event-schedules", IT_HEAD, "event_sched", "tab_open"))));
+        assertEquals("본부장 = 대표(건이 본부장 범위 밖이어도)", ceo, keysOf(json(getAs("/event-schedules", EXEC_HEAD, "event_sched", "tab_open"))));
+        jdbc.update("UPDATE BID_CASE_DEPT SET DEPT_CD = 'D_INST_BIZ' WHERE BID_CASE_ID = ?", bid);
+        flushCache();
+        assertEquals("기관사업부 건 — 본부장 목록 = 대표 목록", keysOf(json(getAs("/event-schedules", CEO, "event_sched", "tab_open"))),
+                keysOf(json(getAs("/event-schedules", EXEC_HEAD, "event_sched", "tab_open"))));
+        assertFalse("기관사업부 건은 본부장에게 칸 제한 줄",
+                rowOf(json(getAs("/event-schedules", EXEC_HEAD, "event_sched", "tab_open")), bid, "PT").path("in_scope").asBoolean());
+        assertTrue("대표는 전체 범위라 칸 제한이 아니다",
+                rowOf(json(getAs("/event-schedules", CEO, "event_sched", "tab_open")), bid, "PT").path("in_scope").asBoolean());
+    }
+
+    @Test
+    public void S3_범위_밖_부장의_통째_저장은_403이고_DENIED_감사() throws Exception {
+        planPt(today(10));
+        MvcResult r = putAs("PT", HEAD_OTHER, fullBody(0), true);
+        assertEquals(text(r), 403, r.getResponse().getStatus());
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_EVENT_SCHED WHERE BID_CASE_ID = ?", bid));
+        assertTrue(count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD = 'EVSCHED_SET' AND OUTCOME = 'DENIED' AND ACTOR_EMP_NO = ?", HEAD_OTHER) >= 1);
+        // 본부장·IT 부장도 통째 저장은 못 한다(상세 권한은 넓히지 않는다)
+        assertEquals(403, putAs("PT", EXEC_HEAD, fullBody(0), true).getResponse().getStatus());
+        assertEquals(403, putAs("PT", IT_HEAD, fullBody(0), true).getResponse().getStatus());
+    }
+
+    @Test
+    public void S4_IT_부장은_목록을_보고_내_부서를_부장_칸에_넣는다() throws Exception {
+        planPt(today(10));
+        MvcResult r = getAs("/event-schedules", IT_HEAD, "event_sched", "tab_open");
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        JsonNode pt = rowOf(json(r), bid, "PT");
+        assertLimitedRow("IT 부장에게도 영업 건은 칸 제한 줄", pt);
+        assertEquals("DEPT_HEAD", pt.path("attend_field").asText());
+        assertTrue(pt.path("can_edit_my_attend").asBoolean());
+        MvcResult a = myAttendAs("PT", IT_HEAD, "ATTEND", null);
+        assertEquals(text(a), 200, a.getResponse().getStatus());
+        assertEquals("D_INST_IT", jdbc.queryForObject("SELECT ATTEND_DEPT_CDS FROM BID_EVENT_SCHED WHERE BID_CASE_ID = ? AND EVENT_CD = 'PT'", String.class, bid));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD = 'EVSCHED_ATTEND' AND OUTCOME = 'OK' AND BID_CASE_ID = ? AND ACTOR_EMP_NO = ?", bid, IT_HEAD));
+    }
+
+    @Test
+    public void F1_조직_꺼짐이면_IT_부장의_모든_줄이_칸_제한이고_내_참석은_범위_밖_감사로_남는다() throws Exception {
+        planPt(today(10));
+        jdbc.update("UPDATE COMMON_CODE SET ENABLED = 0 WHERE CODE_GROUP = 'ORG_MODE' AND CODE = 'ENFORCE'");
+        flushCache();
+        MvcResult r = getAs("/event-schedules", IT_HEAD, "event_sched", "tab_open");
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        JsonNode pt = rowOf(json(r), bid, "PT");
+        assertLimitedRow("조직 꺼짐 — IT 부장은 모든 줄이 칸 제한(fail-closed)", pt);
+        for (JsonNode n : json(r).path("rows")) {
+            assertFalse("꺼짐에서도 in_scope=true 줄이 없어야 한다", n.path("in_scope").asBoolean());
+            assertTrue(n.path("institution_id").isNull());
+            assertEquals(0, n.path("assignee_names").size());
+        }
+        assertNoEmpNo(text(r));
+        // 영업 담당은 꺼짐에서도 자기 건을 본다(영향 없음)
+        JsonNode mine = rowOf(json(getAs("/event-schedules", SALES, "event_sched", "tab_open")), bid, "PT");
+        assertNotNull(mine);
+        assertTrue(mine.path("in_scope").asBoolean());
+        // 꺼짐에서 IT 부장 내 부서 참석 — 현재 동작 고정: 200, 감사 TASK_CD 는 범위 밖 구분(_X)
+        MvcResult a = myAttendAs("PT", IT_HEAD, "ATTEND", null);
+        assertEquals(text(a), 200, a.getResponse().getStatus());
+        assertEquals(1, act("EVSCHED_ATTEND", "EVS_PT_X", "OK"));
+        assertEquals(0, act("EVSCHED_ATTEND", "EVS_PT", "OK"));
+    }
+
+    @Test
+    public void F4_범위_안_내_참석_저장_감사는_EVS_행사_그대로이고_범위_밖은_X가_붙는다() throws Exception {
+        planPt(today(10));
+        // 범위 밖(공유) — 본부장 범위 밖 부서로 옮기고 본부장이 내 칸 저장
+        jdbc.update("UPDATE BID_CASE_DEPT SET DEPT_CD = 'D_INST_BIZ' WHERE BID_CASE_ID = ?", bid);
+        flushCache();
+        MvcResult o = myAttendAs("PT", EXEC_HEAD, "ATTEND", null);
+        assertEquals(text(o), 200, o.getResponse().getStatus());
+        assertEquals(1, act("EVSCHED_ATTEND", "EVS_PT_X", "OK"));
+        // 범위 안 — 건을 다시 본부장 범위로 되돌리면 구분 없이 EVS_PT
+        jdbc.update("UPDATE BID_CASE_DEPT SET DEPT_CD = 'D_INST_SALES' WHERE BID_CASE_ID = ?", bid);
+        flushCache();
+        MvcResult i = myAttendAs("PT", EXEC_HEAD, "ABSENT", 1);
+        assertEquals(text(i), 200, i.getResponse().getStatus());
+        assertEquals(1, act("EVSCHED_ATTEND", "EVS_PT", "OK"));
+        assertEquals(1, act("EVSCHED_ATTEND", "EVS_PT_X", "OK"));
+    }
+
+    @Test
+    public void S5_IT_팀장은_403() throws Exception {
+        jdbc.update("UPDATE USERS SET POSITION_TITLE = '팀장', APPROVAL_GRADE = 'TEAM_LEAD' WHERE EMP_NO = ?", IT_HEAD);
+        flushCache();
+        assertEquals(403, getAs("/event-schedules", IT_HEAD, "event_sched", "tab_open").getResponse().getStatus());
+        assertEquals(403, myAttendAs("PT", IT_HEAD, "ATTEND", null).getResponse().getStatus());
+    }
+
+    @Test
+    public void S6_조직_표가_깨지면_공유하지_않고_자기_건만() throws Exception {
+        planPt(today(10));
+        // 사용 중인 부서(DEPT)가 하나도 없으면 BROKEN
+        jdbc.update("UPDATE ORG_UNIT SET ENABLED = 0 WHERE UNIT_LEVEL = 'DEPT'");
+        flushCache();
+        MvcResult r = getAs("/event-schedules", HEAD_OTHER, "event_sched", "tab_open");
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertFalse(json(r).path("shared_view").asBoolean());
+        assertNull("BROKEN 이면 범위 밖 줄을 받지 않는다", rowOf(json(r), bid, "PT"));
+        assertNull(rowOf(json(getAs("/event-schedules", EXEC_HEAD, "event_sched", "tab_open")), bid, "PT"));
+    }
+
+    @Test
+    public void S7_공유_목록_조회의_요약_감사는_SCOPE_SHARED_범위_밖_건도_줄_감사() throws Exception {
+        planPt(today(10));
+        assertEquals(200, getAs("/event-schedules", HEAD_OTHER, "event_sched", "tab_open").getResponse().getStatus());
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD = 'EVSCHED_LIST' AND TASK_CD = 'SCOPE_SHARED' AND ACTOR_EMP_NO = ?", HEAD_OTHER));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD = 'EVSCHED_ROW' AND BID_CASE_ID = ? AND ACTOR_EMP_NO = ?", bid, HEAD_OTHER));
+        assertEquals(200, getAs("/event-schedules", EXEC_HEAD, "event_sched", "tab_open").getResponse().getStatus());
+        assertEquals("본부장도 공유 목록이라 SCOPE_SHARED", 1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD = 'EVSCHED_LIST' AND TASK_CD = 'SCOPE_SHARED' AND ACTOR_EMP_NO = ?", EXEC_HEAD));
+        assertEquals(200, getAs("/event-schedules", CEO, "event_sched", "tab_open").getResponse().getStatus());
+        assertEquals("대표는 전체 범위 그대로(SCOPE_SHARED 아님)", 0, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD = 'EVSCHED_LIST' AND TASK_CD = 'SCOPE_SHARED' AND ACTOR_EMP_NO = ?", CEO));
+    }
+
+    @Test
+    public void X1_본부장은_범위_밖_건에서도_본부장_칸을_고치고_통째_저장은_403() throws Exception {
+        planPt(today(10));
+        jdbc.update("UPDATE BID_CASE_DEPT SET DEPT_CD = 'D_INST_BIZ' WHERE BID_CASE_ID = ?", bid);
+        flushCache();
+        JsonNode row = rowOf(json(getAs("/event-schedules", EXEC_HEAD, "event_sched", "tab_open")), bid, "PT");
+        assertNotNull(row);
+        assertTrue("본부장 칸은 범위 밖 줄에서도 고친다", row.path("can_edit_my_attend").asBoolean());
+        assertEquals("EXEC_HEAD", row.path("attend_field").asText());
+        MvcResult r = myAttendAs("PT", EXEC_HEAD, "ATTEND", null);   // 범위 밖 줄은 개정 번호를 받지 않는다
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertTrue("범위 밖이면 개정 번호를 싣지 않는다", json(r).path("base_rev").isNull());
+        assertEquals("ATTEND", jdbc.queryForObject("SELECT ATTEND_EXEC_CD FROM BID_EVENT_SCHED WHERE BID_CASE_ID = ? AND EVENT_CD = 'PT'", String.class, bid));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD = 'EVSCHED_ATTEND' AND OUTCOME = 'OK' AND BID_CASE_ID = ? AND ACTOR_EMP_NO = ?", bid, EXEC_HEAD));
+        assertEquals("ATTEND", rowOf(json(getAs("/event-schedules", EXEC_HEAD, "event_sched", "tab_open")), bid, "PT").path("my_attend").asText());
+        assertEquals(403, putAs("PT", EXEC_HEAD, fullBody(0), true).getResponse().getStatus());
+        assertEquals("건 없음은 여전히 403", 403, mockMvc.perform(put("/bidcases/NOPE-1/events/PT/my-attend").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"attend\":\"ATTEND\"}").header("X-Emp-No", EXEC_HEAD).header("X-Screen-Id", "event_sched").header("X-Button-Id", "attend_save")).andReturn().getResponse().getStatus());
     }
 
     @Test
@@ -395,7 +588,7 @@ public class EventScheduleApiTest {
     }
 
     @Test
-    public void 다른_부서_부장은_자기_부서가_참석인_행사만_범위_밖_줄로_본다() throws Exception {
+    public void 다른_부서_부장은_자기_부서가_참석인_행사도_범위_밖_줄로_본다() throws Exception {
         planPt(today(10));
         saveOk("PT", SALES, body("14:00", "본점 대회의실", "UNSET", "UNSET", "ATTEND", new String[]{"D_INST_BIZ"}, MEMO, 0));
         MvcResult r = getAs("/exec-home/events", HEAD_OTHER, "exec_events", "events_open");

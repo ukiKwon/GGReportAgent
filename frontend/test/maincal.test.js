@@ -43,14 +43,14 @@ test('요청 주소: month 필수, scope 는 mine·team 일 때만, 달 이동',
 
 test('범위 줄: view.cd 별 문구, NONE·SELF 는 줄 없이 빈 달력 + 안내', function () {
   const L = function (v) { return mc.scopeLine(v); };
-  assert.strictEqual(L({ cd: 'ALL' }), '보는 범위: 전체');
-  assert.strictEqual(L({ cd: 'DEPT', dept_names: ['지자체영업부'] }), '보는 범위: 지자체영업부');
-  assert.strictEqual(L({ cd: 'MULTI', dept_names: ['기관영업부', '기관IT개발부'] }), '보는 범위: 기관영업부, 기관IT개발부');
-  assert.strictEqual(L({ cd: 'TEAM' }), '보는 범위: 우리 팀');
-  assert.strictEqual(L({ cd: 'MINE' }), '보는 범위: 내 담당');
-  assert.strictEqual(L({ cd: 'ADMIN' }), '보는 범위: 전체');
-  assert.strictEqual(L({ cd: 'FINANCE' }), '보는 범위: 금리승인·이사회');
-  assert.strictEqual(L({ cd: 'ASSIGNED' }), '보는 범위: 배정된 건');
+  assert.strictEqual(L({ cd: 'ALL' }), '일정 범위: 전체');
+  assert.strictEqual(L({ cd: 'DEPT', dept_names: ['지자체영업부'] }), '일정 범위: 지자체영업부');
+  assert.strictEqual(L({ cd: 'MULTI', dept_names: ['기관영업부', '기관IT개발부'] }), '일정 범위: 기관영업부, 기관IT개발부');
+  assert.strictEqual(L({ cd: 'TEAM' }), '일정 범위: 우리 팀');
+  assert.strictEqual(L({ cd: 'MINE' }), '일정 범위: 내 담당');
+  assert.strictEqual(L({ cd: 'ADMIN' }), '일정 범위: 전체');
+  assert.strictEqual(L({ cd: 'FINANCE' }), '일정 범위: 금리승인·이사회');
+  assert.strictEqual(L({ cd: 'ASSIGNED' }), '일정 범위: 배정된 건');
   assert.strictEqual(L({ cd: 'NONE' }), ''); assert.strictEqual(L({ cd: 'SELF' }), ''); assert.strictEqual(L(null), '');
   const empty = mc.gridHtml({ data: data({ view: { cd: 'NONE', scope: null, scope_options: [] }, events: [], deadlines: [] }), sel: '', openDays: {} });
   assert.ok(empty.indexOf('볼 수 있는 일정이 없습니다.') > 0 && empty.indexOf('<table class="eh-cal') >= 0, '빈 달력 + 안내');
@@ -60,7 +60,7 @@ test('범위 줄: view.cd 별 문구, NONE·SELF 는 줄 없이 빈 달력 + 안
 
 test('범위 전환·보조 글: scope_options 가 있을 때만, aria-pressed, 배정 건·잘림 안내', function () {
   const h = mc.scopeHtml(data());
-  assert.ok(h.indexOf('보는 범위: 우리 팀') > 0 && /data-mc-scope="mine" aria-pressed="true">내 담당/.test(h) && /data-mc-scope="team" aria-pressed="false">팀 일정/.test(h));
+  assert.ok(h.indexOf('일정 범위: 우리 팀') > 0 && /data-mc-scope="mine" aria-pressed="true">내 담당/.test(h) && /data-mc-scope="team" aria-pressed="false">팀 일정/.test(h));
   assert.ok(/data-mc-scope="team" aria-pressed="true"/.test(mc.scopeHtml(data({ view: { cd: 'TEAM', scope: 'team', scope_options: ['mine', 'team'] } }))));
   assert.ok(mc.scopeHtml(data({ view: { cd: 'ALL', scope: null, scope_options: [] } })).indexOf('data-mc-scope') < 0);
   assert.ok(mc.footHtml(data()).indexOf('배정된 건은') < 0 && mc.footHtml(data()).indexOf('일부만') < 0);

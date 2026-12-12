@@ -128,7 +128,7 @@
     // 12-07: 소제목 '일정관리'(주요 일정·기관별 일정)를 제안 준비와 연관 업무 사이에 둔다. fixedSubs = 서버 순서 카탈로그에 없는 순서 고정 소제목(menu-order-catalog.test.js 가 인정).
     { id: 'plan', title: '영업추진 준비', subs: ['제안 준비', '일정관리', '연관 업무'], fixedSubs: ['일정관리'], soloSubs: true, items: [
       Object.assign(soon('제안 준비', '대시보드', '', '', false, PREP_ID, TEAM_ROLES), { tabLabel: '제안 준비 현황' }),   // 메뉴 이름 대시보드(사용자 12-04 — 메뉴만, 화면 머리·탭 제목은 '제안 준비 현황' 유지)
-      soon('일정관리', '주요 일정', '', '', false, EXEC_EVENTS_ID, EVENT_LIST_ROLES, 'map'),   // 실제 화면(eventsched.js, #evs-root) — 배지 없음, 노출 = map 키 AND 영업 3역할·임원(마스터 제외)
+      Object.assign(soon('일정관리', '주요 일정', '', '', false, EXEC_EVENTS_ID, EVENT_LIST_ROLES, 'map'), { orDeptHeadRoles: ['전산팀장'] }),   // 12-13: 기관IT개발부 부장(역할 전산팀장 ∧ 부장급)도 본다   // 실제 화면(eventsched.js, #evs-root) — 배지 없음, 노출 = map 키 AND 영업 3역할·임원(마스터 제외)
       soon('일정관리', '기관별 일정', '', '', false, EXEC_CASES_ID, EXEC_ROLES, 'map'),   // exechome.js — 임원·영업부장
       soon('연관 업무', '이사회 자료 작성', '',
            '수익성 분석표(엑셀)의 수치를 이사회 자료(워드)의 정해진 자리에 자동으로 채웁니다.', true, BOARD_ID),
@@ -235,6 +235,13 @@
     if (c.master) return false;
     return list.indexOf((c.role || '').trim()) >= 0;
   };
+  // 부장급인가: 역할이 list 에 들고(예: IT 팀장 역할 '전산팀장') 로그인 프로필의 결재 등급이 DEPT_HEAD 이거나 직위가 '부장'일 때. 마스터는 false(12-13).
+  nav.deptHeadIn = function (list, ctx) {
+    if (!list || !list.length) return false;
+    const c = ctx || {};
+    if (!nav.roleIn(list, c)) return false;
+    return String(c.grade || '').trim() === 'DEPT_HEAD' || String(c.title || '').trim() === '부장';
+  };
   // 팀 이름 목록(roles.teamOf 결과)에 드는가. 디자이너는 영업팀 소속으로 본다. 마스터는 통과.
   nav.teamIn = function (teams, ctx) {
     const c = ctx || {};
@@ -279,8 +286,8 @@
           } else {
             bySub[sub].live.push({ label: it.label, key: it.key, view: it.view || null, sub: sub, soon: false, id: id });
           }
-        } else if (it.withKey ? (v[it.withKey] === true && (!it.onlyTeams || nav.teamIn(it.onlyTeams, ctx)) && (!it.onlyRoles || nav.roleIn(it.onlyRoles, ctx)))
-                   : it.onlyRoles ? (nav.roleIn(it.onlyRoles, ctx) || (it.allowMaster === true && !!(ctx && ctx.master))) : (sales || (it.visibleWithTasks && v.tasks === true))) {
+        } else if (it.withKey ? (v[it.withKey] === true && (!it.onlyTeams || nav.teamIn(it.onlyTeams, ctx)) && (!it.onlyRoles || nav.roleIn(it.onlyRoles, ctx) || nav.deptHeadIn(it.orDeptHeadRoles, ctx)))
+                   : it.onlyRoles ? (nav.roleIn(it.onlyRoles, ctx) || nav.deptHeadIn(it.orDeptHeadRoles, ctx) || (it.allowMaster === true && !!(ctx && ctx.master))) : (sales || (it.visibleWithTasks && v.tasks === true))) {
           const built = { label: it.label, key: null, sub: sub, id: it.id || 'soon:' + it.label,
                           soon: true, tag: it.tag, note: it.note };
           if (it.tabLabel) built.tabLabel = it.tabLabel;   // 열린 화면 탭 이름(메뉴 이름과 다를 때만)

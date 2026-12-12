@@ -99,6 +99,14 @@ test('profile: 이름·소속 저장/로드 왕복, 기본값은 빈 문자열',
   assert.deepStrictEqual(store.loadProfile(), { name: '김 차장', team: '영업팀' });
 });
 
+test('profile: 결재 등급·직위는 있을 때만 왕복한다(IT 부장 메뉴 판별, 12-13)', function () {
+  freshLS();
+  store.saveProfile({ name: '박 부장', team: '전산팀장', grade: 'DEPT_HEAD', title: '부장' });
+  assert.deepStrictEqual(store.loadProfile(), { name: '박 부장', team: '전산팀장', grade: 'DEPT_HEAD', title: '부장' });
+  store.saveProfile({ name: '박 부장', team: '전산팀장' });
+  assert.deepStrictEqual(store.loadProfile(), { name: '박 부장', team: '전산팀장' });
+});
+
 test('profile: 부분 저장도 나머지 키를 빈 문자열로 채운다', function () {
   freshLS();
   store.saveProfile({ name: '정 대리' });
