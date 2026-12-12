@@ -16,7 +16,7 @@
   // nav.js 의 EXEC_EVENTS_ID 와 같아야 한다(시험이 대조). 12-08: '행사 일정 관리'를 '주요 일정' 하나로 합쳤다.
   es.ID = 'soon:행사표';
   es.SCREEN = 'event_sched';
-  es.BTN = { tab: 'tab_open', refresh: 'refresh', save: 'edit_save', attend: 'attend_save' };
+  es.BTN = { tab: 'tab_open', refresh: 'refresh', save: 'edit_save', attend: 'attend_save', excel: 'excel_down' };
   es.DENIED_MSG = '이 화면은 영업팀·영업팀장·영업부장·대표·본부장만 볼 수 있습니다.';
   es.STALE_MSG = '일정을 저장하지 못했습니다. 다른 사람이 먼저 이 행사를 고쳤습니다. 새로 불러온 목록에서 다시 고치세요.';
   es.ATTEND_LABEL = { UNSET: '-', ATTEND: '참석', ABSENT: '불참', PENDING: '대기' };
@@ -245,26 +245,32 @@
       head + body + '</table></div>' +
       '<p class="eh-mxnote db-why">' + help + '참석 칸의 - 는 아직 고르지 않은 것입니다. 시간·장소가 비어 있으면 \'미기입\'입니다. 날짜가 없는 행사는 \'확인 필요\'입니다. 날짜가 지난 행사는 회색 바탕입니다.</p></section>' + note;
   };
-  // 엑셀(CSV) 내려받기(9-b): 화면에 보이는 줄·순서 그대로. 메모는 싣지 않는다. 수식 시작 문자는 ' 를 붙여 막는다(CSV 주입).
-  function csvCell(v) {
-    let s = str(v);
-    if (/^[=+\-@\t\r]/.test(s)) s = '\'' + s;
-    return '"' + s.replace(/"/g, '""') + '"';
-  }
-  es.CSV_HEAD = ['날짜', '시간', '행사', '기관', '담당', '장소', '대표', '본부장', '부장', '수정일자', '상태'];
-  es.csvText = function (v, data, today) {
-    const r = es.filterRows({ kind: v.kind, pastEx: v.pastEx, mine: !!v.viewer && v.mine }, eh.shownEvents(data && data.rows), today);
-    const att = function (c) { return es.attendCode(c) === 'UNSET' ? '' : es.attendText(c); };
-    const lines = [es.CSV_HEAD];
-    eh.groupEvents(r.list, v.dir).forEach(function (g) {
-      g.items.forEach(function (e) {
-        const dept = es.deptCell(e);
-        lines.push([g.date || '확인 필요', str(e.start_time), labelOf(str(e.event_cd)), str(e.institution_name), (Array.isArray(e.assignee_names) ? e.assignee_names : []).map(str).filter(Boolean).join(', '), str(e.place),
-          att(e.attend_ceo), att(e.attend_exec_head), es.attendCode(str(e.attend_dept_head)) === 'UNSET' ? '' : (dept.full || dept.text), ymd(e.modified_on), e.event_status === 'CANCELLED' ? '취소' : '']);
-      });
-    });
-    return String.fromCharCode(0xFEFF) + lines.map(function (l) { return l.map(csvCell).join(','); }).join('\r\n');
+  // 엑셀(xlsx) 내려받기: 파일은 서버가 만든다(GET /event-schedules/xlsx). 화면의 거르기·정렬·조회 기간을 주소 글자로 옮긴다.
+  // from·to 는 둘 다 올바른 날짜일 때만 싣는다. past_ex·mine 은 켜졌을 때만 1. mine 은 부장·본부장·대표(viewer)만.
+  es.XLSX_URL = '/event-schedules/xlsx';
+  es.xlsxQuery = function (v, viewer, from, to) {
+    v = v || {};
+    const q = [];
+    if (ymd(from) && ymd(to)) { q.push('from=' + encodeURIComponent(ymd(from))); q.push('to=' + encodeURIComponent(ymd(to))); }
+    q.push('kind=' + encodeURIComponent(v.kind === 'all' || eh.EVENT_CODES.indexOf(v.kind) >= 0 ? v.kind : 'all'));
+    if (v.pastEx) q.push('past_ex=1');
+    if (viewer && v.mine) q.push('mine=1');
+    q.push('dir=' + (v.dir === 'desc' ? 'desc' : 'asc'));
+    return es.XLSX_URL + '?' + q.join('&');
   };
+  // Content-Disposition 에서 파일 이름(filename*=UTF-8''…)을 읽는다. 없거나 깨졌으면 기본 이름.
+  es.xlsxName = function (disposition, today) {
+    const fallback = '주요일정_' + today + '.xlsx';
+    const m = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(String(disposition || ''));
+    if (!m) return fallback;
+    try {
+      const n = decodeURIComponent(m[1].trim()).replace(/[\\/:*?"<>|\r\n]/g, '_');
+      return n || fallback;
+    } catch (e) { return fallback; }
+  };
+  es.XLSX_FAIL_MSG = '엑셀 파일을 만들지 못했습니다. 서버에 연결되지 않았습니다. 잠시 뒤 [엑셀 내려받기]를 다시 누르세요.';
+  es.XLSX_LOGIN_MSG = '로그인한 뒤 다시 열어 주세요.';
+  es.XLSX_DONE_MSG = '엑셀 파일을 내려받았습니다.';
   es.rangeHtml = function (data) { return '보는 범위 <b>' + E(eh.scopeText(data && data.scope)) + '</b>'; };
   // r = {code, parse}. 서버 글은 쓰지 않는다 — 403·401 은 일반 안내, 그 밖은 [다시 불러오기].
   es.errorHtml = function (r) {
@@ -615,6 +621,28 @@
     });
   }
 
+  // [엑셀 내려받기]: 서버가 만든 xlsx 를 blob 으로 받아 저장한다. 받는 동안 단추를 잠가 겹쳐 누르지 못하게 한다.
+  let xlsxBusy = false;
+  function downloadXlsx(btn) {
+    if (xlsxBusy || !root.exporter || !G || !G.data || typeof fetch !== 'function') return;
+    const a = $('evs-from'), c = $('evs-to');
+    const from = a && a.value ? a.value : (S.range ? S.range.from : ''), to = c && c.value ? c.value : (S.range ? S.range.to : '');
+    const url = es.xlsxQuery(S, viewerNow(), from, to), t = todayNow();
+    xlsxBusy = true; if (btn) btn.disabled = true;
+    const fin = function () { xlsxBusy = false; if (btn) btn.disabled = false; };
+    const fail = function (text) { fin(); line(text, true); announce(text); };
+    fetch(url, { method: 'GET', headers: { 'X-Screen-Id': es.SCREEN, 'X-Button-Id': es.BTN.excel } }).then(function (r) {
+      if (r.status === 403) { fail(es.DENIED_MSG); return; }
+      if (r.status === 401) { fail(es.XLSX_LOGIN_MSG); return; }
+      if (!r.ok) { fail(es.XLSX_FAIL_MSG); return; }
+      const name = es.xlsxName(r.headers && r.headers.get ? r.headers.get('Content-Disposition') : '', t);
+      return r.blob().then(function (blob) {
+        root.exporter._download(name, blob, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        fin(); line(es.XLSX_DONE_MSG, false); announce(es.XLSX_DONE_MSG);
+      });
+    }).catch(function () { fail(es.XLSX_FAIL_MSG); });
+  }
+
   function onClick(e) {
     if (!host || !S) return;
     const t = e.target && e.target.closest ? e.target : null;
@@ -626,13 +654,7 @@
     if (act === 'retry') { load(es.BTN.refresh); return; }
     if (act === 'clear') { S.kind = 'all'; S.pastEx = false; S.mine = false; paint(); refocus('[data-evs-kind="all"]'); announce('거르기를 지웠습니다.'); return; }
     if (act === 'range') { search(); return; }
-    if (act === 'csv') {
-      if (!root.exporter || !G || !G.data) return;
-      const t = todayNow();
-      root.exporter._download('주요일정_' + t + '.csv', es.csvText(Object.assign({}, S, { viewer: viewerNow() }), G.data, t), 'text/csv;charset=utf-8');
-      announce('엑셀 파일을 내려받았습니다.');
-      return;
-    }
+    if (act === 'csv') { downloadXlsx(b); return; }
     if (act === 'sort') { S.dir = S.dir === 'asc' ? 'desc' : 'asc'; paint(); refocus('[data-evs-act="sort"]'); announce(S.dir === 'asc' ? '가까운 날짜 순' : '먼 날짜 순'); return; }
     if (b.id === 'evs-cases') { if (root.app && root.app.openNavItem && root.nav) root.app.openNavItem(root.nav.EXEC_CASES_ID); return; }
     if (b.hasAttribute('data-evs-sum')) { if (eh.openSummary) eh.openSummary(b.getAttribute('data-evs-sum'), b); return; }

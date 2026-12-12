@@ -5,6 +5,7 @@ import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.dto.EventAttendIn;
 import com.kbstar.kgi.ggreport.web.dto.EventSchedIn;
 import com.kbstar.kgi.ggreport.web.service.EventRemindService;
+import com.kbstar.kgi.ggreport.web.service.EventSchedXlsx;
 import com.kbstar.kgi.ggreport.web.service.EventScheduleService;
 import com.kbstar.kgi.ggreport.web.service.ExecHomeService;
 import com.kbstar.kgi.ggreport.web.service.PrepAudit;
@@ -24,6 +25,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import javax.servlet.http.HttpServletRequest;
+import java.io.IOException;
+import java.io.UnsupportedEncodingException;
+import java.net.URLEncoder;
 import java.util.Map;
 
 /**
@@ -98,6 +102,88 @@ public class EventScheduleController {
         req.setAttribute(AccessLogInterceptor.DETAIL, "event-sched list rows=" + r.rowCount() + " audited=" + r.audited.size()
                 + " ms=" + ms + (swept == null ? "" : " sweep_sent=" + swept) + " code=" + EventScheduleService.ACT_LIST);
         return noStore(r.body);
+    }
+
+    /**
+     * 12-12 주요일정 엑셀(xlsx) 내려받기 — 목록과 같은 권한·보는 범위(manageEvents)로 화면과 같은 줄·순서의 보고용 일정표를 만든다.
+     * 쿼리: from·to(yyyy-MM-dd, 목록과 같은 규칙) · kind(all|FIN_COMMITTEE|BIZ_COMMITTEE|BOARD|PT|CEREMONY) · past_ex(1|0) · mine(1|0) · dir(asc|desc).
+     * 감사·접근 이력은 목록(EVSCHED_LIST)과 같은 틀(버튼 excel_down) — 값·이름은 싣지 않는다. 쪽지 훑기는 돌리지 않는다. 메모는 파일에 없다.
+     */
+    @GetMapping("/event-schedules/xlsx")
+    public ResponseEntity<byte[]> xlsx(@RequestParam(name = "from", required = false) String from,
+                                       @RequestParam(name = "to", required = false) String to,
+                                       @RequestParam(name = "kind", required = false) String kind,
+                                       @RequestParam(name = "past_ex", required = false) String pastEx,
+                                       @RequestParam(name = "mine", required = false) String mine,
+                                       @RequestParam(name = "dir", required = false) String dir,
+                                       HttpServletRequest req) {
+        BoardUiIds.Ui ui = ExecHomeUiIds.of(req, ExecHomeUiIds.EVSCHED_LIST);
+        SysUser me;
+        try {
+            me = guard.requireActiveUser(req);   // F7 — 첫 문장
+        } catch (ApiException e) {
+            if (e.getStatus() == 403) { fail(NO_CASE, EventScheduleService.ACT_LIST, "DENIED", NO_CASE, null, Actor.of(req), ui); }
+            throw e;
+        }
+        Actor actor = Actor.of(req);
+        EventSchedXlsx.Opt opt = new EventSchedXlsx.Opt();
+        opt.kind = kind == null || kind.trim().isEmpty() ? "all" : kind.trim();
+        if (!EventSchedXlsx.validKind(opt.kind)) { throw ApiException.badRequest("kind 값을 확인해 주세요."); }
+        opt.pastEx = flag(pastEx);
+        opt.mine = flag(mine);
+        String d = dir == null ? "asc" : dir.trim();
+        if (!"asc".equals(d) && !"desc".equals(d)) { throw ApiException.badRequest("dir 값을 확인해 주세요."); }
+        opt.desc = "desc".equals(d);
+        long t0 = System.nanoTime();
+        ExecHomeService.Result r;
+        try {
+            r = home.manageEvents(me, from, to);
+        } catch (ApiException e) {
+            fail(NO_CASE, EventScheduleService.ACT_LIST, PrepAudit.outcomeOf(e.getStatus()), NO_CASE, null, actor, ui);
+            if (e.getStatus() == 403) { throw guard.denied(req, e); }
+            throw e;
+        } catch (RuntimeException e) {
+            LOG.error("행사 일정 엑셀 실패(응답 500): cause={}", e.getClass().getSimpleName());
+            fail(NO_CASE, EventScheduleService.ACT_LIST, "ERROR", NO_CASE, null, actor, ui);
+            throw e;
+        }
+        try {
+            audit.recordList(EventScheduleService.ACT_LIST, EventScheduleService.ACT_LIST_ROW, r.audited, r.scopeTag, actor, ui);
+        } catch (RuntimeException e) {
+            LOG.error("행사 일정 엑셀 감사를 남기지 못했다(응답 500): cause={}", e.getClass().getSimpleName());
+            fail(NO_CASE, EventScheduleService.ACT_LIST, "ERROR", NO_CASE, r.scopeTag, actor, ui);
+            throw e;
+        }
+        byte[] bytes;
+        try {
+            bytes = EventSchedXlsx.build(r.body, opt);
+        } catch (IOException | RuntimeException e) {
+            LOG.error("행사 일정 엑셀 만들기 실패(응답 500): cause={}", e.getClass().getSimpleName());
+            throw new ApiException(500, "엑셀 파일을 만들지 못했습니다.");
+        }
+        String today = String.valueOf(r.body.get("today"));
+        String day = today.matches("\\d{4}-\\d{2}-\\d{2}") ? today : "download";
+        String name = "주요일정_" + day + ".xlsx";
+        String encoded;
+        try {
+            encoded = URLEncoder.encode(name, "UTF-8").replace("+", "%20");
+        } catch (UnsupportedEncodingException e) {
+            throw new IllegalStateException(e);
+        }
+        long ms = (System.nanoTime() - t0) / 1000000L;
+        req.setAttribute(AccessLogInterceptor.DETAIL, "event-sched xlsx rows=" + r.rowCount() + " audited=" + r.audited.size()
+                + " ms=" + ms + " code=" + EventScheduleService.ACT_LIST);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .header(HttpHeaders.PRAGMA, "no-cache")
+                .header(HttpHeaders.CONTENT_TYPE, EventSchedXlsx.MIME)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"events_" + day + ".xlsx\"; filename*=UTF-8''" + encoded)
+                .body(bytes);
+    }
+
+    private static boolean flag(String v) {
+        String s = v == null ? "" : v.trim();
+        return "1".equals(s) || "true".equalsIgnoreCase(s);
     }
 
     @PutMapping("/bidcases/{bidCaseId}/events/{eventCd}")

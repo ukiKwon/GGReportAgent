@@ -39,19 +39,21 @@ test('상수: 항목 id 는 nav·router 와 같고, 화면·버튼 이름은 서
   assert.ok(j.indexOf('EVSCHED_LIST + "|" + S_EVSCHED') > 0 && j.indexOf('EVSCHED_SAVE + "|" + S_EVSCHED') > 0);
 });
 
-test('엑셀(CSV): 거르기·정렬 그대로, BOM·CRLF, 부장은 전체 부서, 메모 없음, 수식 시작 글자 막기', function () {
-  const t = es.csvText({ kind: 'all', pastEx: true, dir: 'asc' }, DATA, TODAY);
-  assert.strictEqual(t.charCodeAt(0), 0xFEFF);
-  const L = t.slice(1).split('\r\n');
-  assert.strictEqual(L[0], '"날짜","시간","행사","기관","담당","장소","대표","본부장","부장","수정일자","상태"');
-  assert.ok(t.indexOf('자차군') < 0, '지난 행사 제외');
-  assert.ok(t.indexOf('"지자체영업부, IT개발부, 재무부"') > 0 && t.indexOf('메모') < 0 && t.indexOf('"확인 필요"') > 0);
-  assert.ok(es.csvText({ kind: 'PT', dir: 'asc' }, DATA, TODAY).split('\r\n').length === 2);
-  const bad = es.csvText({ kind: 'all', dir: 'asc' }, { rows: [ev({ institution_name: '=1+1', place: 'a"b' })] }, TODAY);
-  assert.ok(bad.indexOf('"\'=1+1"') > 0 && bad.indexOf('"a""b"') > 0);
+test('엑셀(xlsx): 서버 주소·파라미터 조립, 파일 이름, 단추·내려받기 연결', function () {
+  assert.strictEqual(es.BTN.excel, 'excel_down');
+  assert.strictEqual(es.xlsxQuery({ kind: 'all', pastEx: false, mine: false, dir: 'asc' }, false, '', ''), '/event-schedules/xlsx?kind=all&dir=asc');
+  assert.strictEqual(es.xlsxQuery({ kind: 'PT', pastEx: true, mine: true, dir: 'desc' }, true, '2026-12-01', '2026-12-31'),
+    '/event-schedules/xlsx?from=2026-12-01&to=2026-12-31&kind=PT&past_ex=1&mine=1&dir=desc');
+  assert.ok(es.xlsxQuery({ kind: 'all', mine: true, dir: 'asc' }, false, '', '').indexOf('mine') < 0, '보는 사람이 아니면 mine 없음');
+  assert.ok(es.xlsxQuery({ kind: 'all', dir: 'asc' }, true, '2026-12-01', '').indexOf('from=') < 0, '기간은 둘 다 있을 때만');
+  assert.ok(es.xlsxQuery({ kind: 'x;drop', dir: 'zz' }, false, '', '').indexOf('kind=all&dir=asc') > 0, '모르는 값은 기본값');
+  assert.strictEqual(es.xlsxName("attachment; filename=\"x.xlsx\"; filename*=UTF-8''%EC%A3%BC%EC%9A%94%EC%9D%BC%EC%A0%95_2026-12-12.xlsx", TODAY), '주요일정_2026-12-12.xlsx');
+  assert.strictEqual(es.xlsxName('', TODAY), '주요일정_2026-12-07.xlsx');
+  assert.strictEqual(es.xlsxName("attachment; filename*=UTF-8''%E0%A4%A", TODAY), '주요일정_2026-12-07.xlsx', '깨진 이름은 기본 이름');
+  assert.strictEqual(typeof es.csvText, 'undefined');
   const h = es.bodyHtml({ kind: 'all', pastEx: true }, DATA, TODAY);
   assert.ok(h.indexOf('<button type="button" data-evs-act="csv">엑셀 내려받기</button>') > 0);
-  assert.ok(SRC.indexOf("root.exporter._download('주요일정_'") > 0);
+  assert.ok(SRC.indexOf('root.exporter._download(name, blob') > 0 && SRC.indexOf('xlsxBusy') > 0);
 });
 
 test('PT 행사 이름은 제안발표(PT) (기관 상세 4단계 이름과 같게, 서버 코드 값 PT 는 그대로)', function () {
