@@ -604,7 +604,7 @@ public class BoardMaterialService {
         if (m == null) {
             throw coded(409, "CONFLICT", "이미 처리된 요청입니다.");
         }
-        mapper.lockAssignCase(m.getBidCaseId());   // 순서: 결재 단계 행(decide) → 배정 머리 → 자료 행. 019 applyChange 와 같다
+        mapper.lockAssignCase(m.getBidCaseId());   // 순서(NEXT 172): 건·배정 머리(decide 선잠금, 재진입) → 결재 단계 행 → 자료 행. 019 applyChange 와 같다
         String d = decider.getEmpNo();
         String dRole = BoardAccess.role(decider);
         if ((!BidAssignmentService.LEAD_ROLE.equals(dRole) && !BidAssignmentService.HEAD_ROLE.equals(dRole))
@@ -665,7 +665,6 @@ public class BoardMaterialService {
     @Transactional
     public Map<String, Object> applyRework(ReworkPlan plan, SysUser me, Actor actor) {
         BoardMaterial m = plan.getMaterial();
-        leadLock.require(m.getBidCaseId());   // 12-11 ⑬ⓑ — 재작성 요구도 결재 뒤에는 잠금
         String now = Times.nowIso();
         int rows = SUBMITTED.equals(m.getStatusCd())
                 ? mapper.backToDraftByReq(m.getMaterialId(), m.getSubmitReqId(), me.getEmpNo(), now)
@@ -791,6 +790,18 @@ public class BoardMaterialService {
             }
             notes.create(emp, KIND_RESULT, body, null, null, null, null, actor == null ? null : actor.getName());
         }
+    }
+
+    /** NEXT 172 — 결재 행위(결재·취소·회수)의 건 선잠금. ApprovalRequestService 가 결재 행을 건드리기 전에 부른다. */
+    public boolean lockCaseForApproval(String materialId) {
+        return lockCaseOf(materialId);
+    }
+
+    /** NEXT 172 F2 — 재작성 요구: 건 → 배정 머리 → 구간 잠금(409 LEAD_LOCKED). 결재 행보다 먼저. 권한(403)은 planRework 가 이미 냈다. */
+    @Transactional
+    public void lockForRework(ReworkPlan plan) {
+        lockCaseOf(String.valueOf(plan.getMaterial().getMaterialId()));
+        leadLock.require(plan.getMaterial().getBidCaseId());
     }
 
     /** 잠금 순서 BID_PREP → BID_ASSIGN_CASE → BOARD_MATERIAL(NEXT 143 단계 2). BID_PREP 행이 없는 옛 건은 첫 잠금이 null 이라 건너뛴다. */

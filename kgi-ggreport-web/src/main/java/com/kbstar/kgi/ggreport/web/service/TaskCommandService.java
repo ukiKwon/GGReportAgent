@@ -395,7 +395,7 @@ public class TaskCommandService {
      * <p>잠금 순서: 건 행(BID_PREP, 있으면) → 대상 TASKS 행 → 디자이너 TASKS 행(있으면). 건 행은 제출 확인·담당 변경과, 작업 행은 결재·임시저장·[디자인 작업 완료]와 같은 잠금이다.
      * bidCaseId 는 컨트롤러가 트랜잭션 밖에서 읽어 넘긴다 — 첫 DB 문장이 잠금이어야 MySQL 스냅숏이 잠금 뒤에 잡힌다.
      *
-     * <p>검사 순서: 404 → 409 REOPEN_NOT_SUPPORTED(영업·전산 외) → 403(결재자 아님·조직 밖·본인) → 409 NOT_APPROVED → 409 SUBMIT_PENDING·ALREADY_SUBMITTED·CASE_CLOSED·CASE_FINALIZED
+     * <p>검사 순서: 404 → 409 REOPEN_NOT_SUPPORTED(영업·전산 외) → 403(결재자 아님·조직 밖·본인) → 409 PREP_CANCELLED(중단된 건) → 409 NOT_APPROVED → 409 SUBMIT_PENDING·ALREADY_SUBMITTED·CASE_CLOSED·CASE_FINALIZED
      * → 409 DESIGN_IN_PROGRESS·DESIGN_FINALIZED → 400 REASON_REQUIRED·BAD_VALUE / 422 PII_DETECTED → 조건부 갱신(0행이면 409 STATE_CHANGED).
      * 성공: 담당에게 사유 쪽지, 진행 중 디자이너에게 사번 쪽지(사유 없음), BID_PREP_ACT TASK_REOPEN OK(사유·이름 없음). ⚠️ 결재자 신원은 X-Emp-No 자기신고다.
      */
@@ -411,11 +411,12 @@ public class TaskCommandService {
         if (!bidCaseId.equals(task.getBidCaseId())) {
             throw DesignReviewService.stateChanged();
         }
-        if (prep != null && PrepService.CANCELLED.equals(prep.getStateCd())) {   // 12-11 — 중단된 건은 되돌리기도 막는다(security)
-            throw cancelled();
-        }
         TaskContext ctx = requireContext(taskId);
         String block = reopenBlock(task, status, me, prep, ctx.getStage(), true);
+        boolean refusedFirst = "NOT_SUPPORTED".equals(block) || "NOT_ALLOWED".equals(block);   // NEXT 172 — 지원 밖·결재자 아님이 중단 409 보다 먼저
+        if (!refusedFirst && prep != null && PrepService.CANCELLED.equals(prep.getStateCd())) {   // 12-11 — 중단된 건은 되돌리기도 막는다(security)
+            throw cancelled();
+        }
         String designerId = null;
         String designerStatus = null;
         if (block == null) {

@@ -160,6 +160,7 @@ public class ApprovalRequestService {
         if (bid.isEmpty() || bid.length() > 64) {
             throw new ApiException(400, "입찰 건을 지정하세요.");
         }
+        submits.lockCase(bid);   // NEXT 172 — 요청 행·배정 머리보다 건 먼저(이미 잠근 호출자는 재진입). 형식 밖이면 null — planChange 가 400·404
         BidAssignmentService.ChangePlan plan =
                 assignments.planChange(bid, in.getAddEmpNos(), in.getRemoveEmpNos(), me);
         watch.requireNoWatchApproval(plan.getBidCaseId());   // 140 C2 D3 — 요청 행을 만들기 전
@@ -457,7 +458,7 @@ public class ApprovalRequestService {
             String note = assignments.applyChange(cur, approver, Actor.claimed(approver.getEmpNo()), ui);
             JsonNode p = read(cur.getPayload());
             prep.notifyAssigneeApplied(p.path("bid_case_id").asText(""), textsOf(p.path("add_emp_nos")),
-                    textsOf(p.path("remove_emp_nos")), approver);
+                    textsOf(p.path("remove_emp_nos")), approver, true);   // NEXT 172 P1 — 시연 표시
             requireOne(requests.updateRequest(d.r.getReqId(), "APPROVED", 1, TargetChangeService.AUTO_LABEL + " — " + note, now));
             notifyAutoResult(cur, me, approver);
             out.put("mode", "AUTO");
@@ -652,6 +653,7 @@ public class ApprovalRequestService {
     @Transactional
     public Map<String, Object> withdrawBoardSubmit(String materialId, Actor actor) {
         SysUser me = callers.require(actor);
+        materials.lockCaseForApproval(materialId);   // NEXT 172 — 결재 행보다 건 먼저
         Long reqId = materials.planWithdraw(materialId, me);
         ApprovalRequest r = require(reqId);
         if (!"PENDING".equals(r.getStatus())) {
@@ -675,6 +677,7 @@ public class ApprovalRequestService {
     public Map<String, Object> reworkBoardMaterial(String materialId, BoardMaterialIn.Rework in, Actor actor) {
         SysUser me = callers.require(actor);
         BoardMaterialService.ReworkPlan plan = materials.planRework(materialId, me, in);
+        materials.lockForRework(plan);   // NEXT 172 F2 — 건 → 배정 머리 → 구간 잠금 409, 그다음 결재 행
         Long reqId = materials.reworkReqId(plan);
         if (reqId != null) {
             ApprovalRequest r = require(reqId);
@@ -796,13 +799,7 @@ public class ApprovalRequestService {
     public Map<String, Object> decide(Long id, ApprovalIn.Decision in, Actor actor, BoardUiIds.Ui prepUi) {
         SysUser me = callers.require(actor);
         ApprovalRequest r = require(id);
-        if (ApprovalTypes.CONSENT.contains(r.getReqType())) {   // 092 — 건 선잠금 뒤 다시 읽는다(연쇄 취소·해제와 직렬화). 상태 판정·updateStep 보다 먼저
-            proposals.lockCaseOf(id);
-            r = require(id);
-        } else if (ApprovalTypes.LEAD.contains(r.getReqType())) {   // 12-07 — 같은 이유(담당 해제 자동 취소와 직렬화, 잠금 순서 건 → 결재 행) · 확정 취소 포함
-            submits.lockCaseOf(r);
-            r = require(id);
-        }
+        r = lockCaseFirst(id, r);   // NEXT 172 — 상태 판정·updateStep 보다 먼저(092·12-07 의 두 분기를 포함)
         if (!"PENDING".equals(r.getStatus())) {
             throw new ApiException(409, "이미 처리된 요청입니다.");
         }
@@ -894,13 +891,7 @@ public class ApprovalRequestService {
     public Map<String, Object> cancel(Long id, Actor actor, BoardUiIds.Ui prepUi) {
         SysUser me = callers.require(actor);
         ApprovalRequest r = require(id);
-        if (ApprovalTypes.CONSENT.contains(r.getReqType())) {   // 092 — decide 와 같다: 건 선잠금 뒤 다시 읽는다
-            proposals.lockCaseOf(id);
-            r = require(id);
-        } else if (ApprovalTypes.LEAD.contains(r.getReqType())) {
-            submits.lockCaseOf(r);
-            r = require(id);
-        }
+        r = lockCaseFirst(id, r);   // NEXT 172 — decide 와 같다: 건 선잠금 뒤 다시 읽는다
         boolean own =r.getRequesterEmpNo().equals(me.getEmpNo());
         boolean target = ApprovalTypes.TARGET_CHANGE.equals(r.getReqType());
         boolean headCancel = !own && target && headOverride(me, users.selectByEmpNo(r.getRequesterEmpNo()));   // 사용자 11-20 ③
@@ -1111,6 +1102,24 @@ public class ApprovalRequestService {
             throw new ApiException(404, "결재 요청을 찾을 수 없습니다.");
         }
         return r;
+    }
+
+    /**
+     * NEXT 172 — 결재 행위의 건 선잠금. 잠금 순서 하나: 건(BID_PREP) → 배정 머리(BID_ASSIGN_CASE) → 결재 행 → 자료·작업 행.
+     * 결재 행(updateStep·skipRest·updateRequest)을 건드리기 전에 부르고, 잠갔으면 요청을 다시 읽어 돌려준다. 건이 없는 유형(PERM_REQUEST·TARGET_CHANGE)은 그대로.
+     */
+    private ApprovalRequest lockCaseFirst(Long id, ApprovalRequest r) {
+        String t = r.getReqType();
+        if (ApprovalTypes.CONSENT.contains(t)) {
+            proposals.lockCaseOf(id);                                   // 092
+        } else if (ApprovalTypes.isPrep(t) || ApprovalTypes.ASSIGNEE_CHANGE.equals(t)) {
+            submits.lockCaseOf(r);                                      // LEAD 2종 + BID_OPEN·PREP_APPROVAL(F3) + 담당자 변경
+        } else if (ApprovalTypes.BOARD_SUBMIT.equals(t)) {
+            materials.lockCaseForApproval(readPayloadMaterialId(r));    // 자료의 건 → 배정 머리
+        } else {
+            return r;
+        }
+        return require(id);
     }
 
     private static ApprovalStep step(int no, String kind, String approver) {

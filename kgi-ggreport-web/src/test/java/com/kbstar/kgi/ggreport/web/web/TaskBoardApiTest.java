@@ -159,6 +159,7 @@ public class TaskBoardApiTest {
             JsonNode a = find(board(emp, null), bidA);
             assertEquals("2027-02-15", a.path("bid_date").asText());
             assertEquals("확정", a.path("schedule_confidence").asText());
+            assertEquals("manual", a.path("due_basis").asText());   // NEXT 172 P3 — 담당자 수기 마감일
         }
     }
 

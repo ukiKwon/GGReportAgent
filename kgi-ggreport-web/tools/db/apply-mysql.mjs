@@ -182,6 +182,8 @@ const hasTables = (names) => `(SELECT COUNT(*) FROM information_schema.TABLES WH
 const hasColumns = (table, cols) => `(SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND UPPER(TABLE_NAME)='${table}' AND UPPER(COLUMN_NAME) IN (${qlist(cols)}))=${cols.length}`;
 /** 코드표(COMMON_CODE)에 그 그룹의 코드가 모두 있다(ENABLED 값은 보지 않음 — 관리자가 끌 수 있다) */
 const hasCodes = (group, codes) => `(SELECT COUNT(*) FROM COMMON_CODE WHERE CODE_GROUP='${group}' AND CODE IN (${qlist(codes)}))=${codes.length}`;
+/** 한 표에 그 이름의 인덱스가 있다(NEXT 172 — 102). */
+const hasIndex = (table, index) => `(SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND UPPER(TABLE_NAME)='${table}' AND UPPER(INDEX_NAME)='${index}')>=1`;
 const probe = (...conds) => `SELECT IF(${conds.join(' AND ')},1,0);`;
 
 /** --mark-applied 가 '정말 적용돼 있나'를 확인하는 번호별 검사(결과 1이면 통과). 검사가 없는 번호는 기록하지 않는다 — 새 파일을 손으로 적용할 일이 있으면 여기에 한 줄 추가. */
@@ -209,6 +211,7 @@ export const SCHEMA_PROBES = {
   '059': probe(hasCodes('TARGET_TAG', ['REGAIN'])),   // REGAIN 행(INSERT). NEW 의 SORT_NO 는 관리자가 바꿀 수 있어 판정에서 뺌
   '060': probe(hasTables(['INST_NEWS_IMPORT', 'INST_NEWS_ITEM']), hasCodes('PLAN_ACTION', ['NEWS_IMPORT'])),
   '100': probe(hasColumns('BID_PREP_CMT_ROW', ['AMT_TOTAL'])),   // 칸 존재(INSERT 변환 여부는 보지 않는다 — 반쯤 적용 뒤 손으로 마무리한 경우 기록용)
+  '102': probe(hasIndex('APPROVAL_REQUEST', 'IDX_AR_STATUS_TYPE')),   // NEXT 172 — 인덱스 존재
 };
 
 /** versions → { targets(파일), skipped(이미 기록), errors }. 파일 없음·검사 없음은 errors. */

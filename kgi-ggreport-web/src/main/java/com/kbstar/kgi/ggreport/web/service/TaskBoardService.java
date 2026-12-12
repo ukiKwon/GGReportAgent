@@ -419,6 +419,7 @@ public class TaskBoardService {
         SubmitDue sd = SubmitDue.of(r.getBidSubjectCd(), f.notice.get(r.getInstitutionId()), f.manual.get(bid));
         m.put("bid_date", sd != null ? sd.date : r.getBidDate());                       // '제출 마감' 칸·정렬
         m.put("schedule_confidence", sd != null ? "확정" : r.getScheduleConfidence());   // 화면의 '?'(예상일) 표시 제거
+        m.put("due_basis", sd == null ? null : sd.basis);   // NEXT 172 P3 — notice(공고)|manual(담당자 수기)|null. '확정'은 그대로, 출처는 이 키로
         m.put("is_mine", r.getIsMine() == 1);
         m.put("row_team", team);
         List<Map<String, Object>> depts = new ArrayList<Map<String, Object>>();

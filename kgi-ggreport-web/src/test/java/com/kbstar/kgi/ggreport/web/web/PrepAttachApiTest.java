@@ -572,6 +572,7 @@ public class PrepAttachApiTest {
         assertEquals(2, count("SELECT COUNT(*) FROM BID_ASSIGNMENT WHERE BID_CASE_ID=? AND ACTIVE_YN=1", bid));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_ASSIGN_LOG WHERE BID_CASE_ID=? AND ACTION_CD='ADD' AND TARGET_EMP_NO=? AND REQ_ID=? AND ACTOR_EMP_NO=?", bid, MEMBER, id, LEAD));
         assertEquals(1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=? AND CONTENT LIKE '[담당자 지정]%' AND CONTENT NOT LIKE '%함께 맡음%'", MEMBER));
+        assertEquals(0, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND CONTENT LIKE '%시연 자동 승인%'"));   // NEXT 172 P1 — 실제 승인에는 시연 표시 없음
         assertEquals(m2Notes0, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=? AND CONTENT LIKE '[담당자 %'", MEMBER2));   // 남은 담당자에게는 보내지 않는다
         assertTrue(json(getAs("/bidcases/" + bid + "/prep", MEMBER2)).path("viewer").path("assignee_change_pending_req_id").asLong() == 0);
         // 이어서 새 담당자가 옛 담당자를 빼는 요청 — 팀장 승인 뒤 한 명 남고, 빠진 사람은 해제 쪽지를 받는다
@@ -624,6 +625,7 @@ public class PrepAttachApiTest {
         // 12-11 사용자 — 건너뛰기도 실제 승인과 같다: 들어온 LEAD·빠진 MEMBER2 에게 1통씩(보낸 사람 = 대신 처리된 HEAD), 결재자 본인 제외, 요청자 결재결과(시연 표시)
         assertEquals(notes0 + 2, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림'"));
         assertEquals(1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=? AND CONTENT LIKE '[담당자 지정]%' AND SENDER=(SELECT NAME FROM USERS WHERE EMP_NO=?)", LEAD, HEAD));
+        assertEquals(1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=? AND CONTENT LIKE '[담당자 지정]%(시연 자동 승인)'", LEAD));   // NEXT 172 P1 — 시연 표시
         assertEquals(1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=? AND CONTENT LIKE '[담당자 해제]%'", MEMBER2));
         assertEquals(head0, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='사전준비알림' AND RECIPIENT=?", HEAD));
         assertEquals(1, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE KIND='결재결과' AND RECIPIENT=? AND CONTENT LIKE '%[시연 자동 승인]%' AND SENDER=(SELECT NAME FROM USERS WHERE EMP_NO=?)", LEAD, HEAD));

@@ -67,6 +67,13 @@ public class BoardWriteExceptionHandler {
         return respond(400, detail("BAD_REQUEST", MSG_FALLBACK));
     }
 
+    /** NEXT 172 — 잠금 경합 패자(MySQL 1213 교착·1205 대기 초과) → 409 RETRY. 전역 처리기와 같은 code·문구. 원인은 로그에만. */
+    @ExceptionHandler(org.springframework.dao.PessimisticLockingFailureException.class)
+    public ResponseEntity<Map<String, Object>> handleLockLoser(RuntimeException e) {
+        log.error("잠금 경합 패자 {}", describe(e));
+        return respond(409, detail("RETRY", com.kbstar.kgi.ggreport.web.service.PrepOriginService.RETRY_MSG));
+    }
+
     /**
      * 나머지 런타임 예외 전부(ISE·IAE·DataAccess·UncheckedIO·NPE 등) → 500 일반 문구. 더 구체적인 처리기가 우선한다.
      * (깨진 multipart 는 핸들러 결정 전에 터져 이 advice 범위 밖이다.)

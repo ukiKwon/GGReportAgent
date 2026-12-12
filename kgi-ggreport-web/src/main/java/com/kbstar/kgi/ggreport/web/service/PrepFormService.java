@@ -210,8 +210,7 @@ public class PrepFormService {
         requireWriterRole(me, bid, false);
         requireFormCd(formCd);
         requireUi(ui);
-        String state = lockCase(bid);
-        recheckWriter(me, bid, false);
+        String state = lockCase(me, bid, false);
         int base = baseVerOf(in);
         BidPrep p = prepMapper.selectPrep(bid);
         PrepForm f = lockForm(me, bid, base);
@@ -229,8 +228,7 @@ public class PrepFormService {
         requireWriterRole(me, bid, false);
         requireFormCd(formCd);
         requireUi(ui);
-        String state = lockCase(bid);
-        recheckWriter(me, bid, false);
+        String state = lockCase(me, bid, false);
         int base = baseVerOf(in);
         BidPrep p = prepMapper.selectPrep(bid);
         PrepForm f = lockForm(me, bid, base);
@@ -251,8 +249,7 @@ public class PrepFormService {
         requireWriterRole(me, bid, false);
         requireFormCd(formCd);
         requireUi(ui);
-        String state = lockCase(bid);
-        recheckWriter(me, bid, false);
+        String state = lockCase(me, bid, false);
         int base = baseVerOf(in);
         BidPrep p = prepMapper.selectPrep(bid);
         PrepForm f = forms.selectFormForUpdate(bid, InstSummaryTpl.FORM_CD);
@@ -292,8 +289,7 @@ public class PrepFormService {
         requireWriterRole(me, bid, true);
         requireFormCd(formCd);
         requireUi(ui);
-        String state = lockCase(bid);
-        recheckWriter(me, bid, true);
+        String state = lockCase(me, bid, true);
         BidPrep p = prepMapper.selectPrep(bid);
         PrepForm f = forms.selectFormForUpdate(bid, InstSummaryTpl.FORM_CD);
         if (f == null || f.getConfirmedVer() == null) {
@@ -429,12 +425,13 @@ public class PrepFormService {
 
     // ── 잠금·판 ─────────────────────────────────────────────────────────
 
-    /** BID_PREP 행을 FOR UPDATE 로 잡고 상태를 확인한다. 건이 없으면 404, IN_PROGRESS 가 아니면 409 FORM_LOCKED(state_cd). */
-    private String lockCase(String bid) {
+    /** BID_PREP 행 FOR UPDATE(없으면 404) → 작성 자격 재확인(403) → 409 FORM_LOCKED(state_cd) → 409 LEAD_LOCKED. NEXT 172 F5 — 403 이 409 보다 먼저. */
+    private String lockCase(SysUser me, String bid, boolean allowLead) {
         String st = validBid(bid) ? prepMapper.selectStateForUpdate(bid) : null;
         if (st == null) {
             throw ApiException.notFound("prep not found");
         }
+        recheckWriter(me, bid, allowLead);
         if (!PrepService.IN_PROGRESS.equals(st)) {
             throw coded(409, "FORM_LOCKED", "지금은 양식을 고칠 수 없는 상태입니다. 사전준비 승인 중이거나 승인된 뒤에는 고칠 수 없습니다.", "state_cd", st);
         }

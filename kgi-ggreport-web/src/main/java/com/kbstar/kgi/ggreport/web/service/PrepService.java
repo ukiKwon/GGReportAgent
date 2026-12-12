@@ -1363,17 +1363,24 @@ public class PrepService {
      */
     @Transactional
     public void notifyAssigneeApplied(String bidCaseId, List<String> added, List<String> removed, SysUser decider) {
+        notifyAssigneeApplied(bidCaseId, added, removed, decider, false);
+    }
+
+    /** auto = 시연 건너뛰기 반영(NEXT 172 P1) — 본문 끝에 '(시연 자동 승인)'. 보낸 사람은 그대로 결재자(12-11 사용자 결정). */
+    @Transactional
+    public void notifyAssigneeApplied(String bidCaseId, List<String> added, List<String> removed, SysUser decider, boolean auto) {
+        String tail = auto ? " (" + TargetChangeService.AUTO_LABEL + ")" : "";
         String name = mapper.selectInstitutionNameByBid(bidCaseId);
         String inst = name == null ? "" : name;
         for (String emp : added) {
             if (!emp.equals(decider.getEmpNo())) {
-                notes.create(emp, KIND_START_NOTICE, "[담당자 지정] '" + inst + "' 건의 영업 담당으로 지정되었습니다.",
+                notes.create(emp, KIND_START_NOTICE, "[담당자 지정] '" + inst + "' 건의 영업 담당으로 지정되었습니다." + tail,
                         null, null, null, null, decider.getName());
             }
         }
         for (String emp : removed) {
             if (!emp.equals(decider.getEmpNo())) {
-                notes.create(emp, KIND_START_NOTICE, "[담당자 해제] '" + inst + "' 건의 영업 담당에서 해제되었습니다.",
+                notes.create(emp, KIND_START_NOTICE, "[담당자 해제] '" + inst + "' 건의 영업 담당에서 해제되었습니다." + tail,
                         null, null, null, null, decider.getName());
             }
         }
