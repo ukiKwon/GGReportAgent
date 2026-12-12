@@ -16,6 +16,7 @@
   const errtext = isNode ? require('./errtext.js') : root.errtext;
   const tm = isNode ? require('./team.js') : root.tm;
   const te = isNode ? require('./tblempty.js') : root.tblEmpty;
+  const guide = isNode ? require('./guide.js') : root.guide;   // 상단 띠·[다른 알림] 팝업(NEXT 176 2차)
 
   prep.SOON_ID = 'soon:사전준비';                      // nav.PREP_ID와 같아야 한다(테스트가 대조)
   prep.VIEW_ROLES = ['영업팀', '영업팀장', '영업부장'];   // nav.TEAM_ROLES와 같아야 한다
@@ -50,7 +51,9 @@
     noViewShort: '열람 권한 없음',
     notFound: '이 건을 찾을 수 없습니다. 목록을 새로 고쳐 주세요.',
     noAssignees: '담당 미정',
-    readonly: '읽기 전용입니다. 과제 체크와 파일 올리기는 담당자만 합니다.',
+    roHead: '읽기 전용', roText: '과제 체크와 파일 올리기는 담당자만 합니다',
+    laterHead: '담당자 지정 전', laterText: '지정이 끝나면 파일 올리기·제안서 작성·제출서류를 시작합니다',
+    moreTitle: '다른 알림', moreBtn: function (n) { return '다른 알림 ' + n + '건'; },
     tasksLater: '개설 신청이 승인되면 준비 과제가 열립니다.',
     manualHint: '다 마쳤으면 [완료로 표시]를 누르세요. 작성 화면은 준비 중입니다.',
     notDone: '아직 완료되지 않았습니다.',
@@ -116,9 +119,6 @@
     piiTitle: '올린 파일에 주민등록번호·카드번호 같은 개인정보가 들어 있는지 서버가 자동으로 살핀 결과입니다.',
     uploadWait: '검사하는 데 시간이 걸릴 수 있습니다.',
     uncheckedWhy: '글자를 읽을 수 없는 파일(스캔 PDF 등)이라 개인정보 검사를 하지 못했습니다.',
-    cancelBanner: function (stateName, reason) {
-      return '\'' + stateName + '\'' + (reason ? ' — 사유: ' + reason : '');   // 사유가 null(열람 권한 밖)이면 사유 칸을 생략한다
-    },
     network: '서버에 연결하지 못해 처리되지 않았습니다. 잠시 뒤 다시 시도하세요.',
     noWrite: '이 작업을 할 권한이 없습니다.',
     generic: '처리하지 못했습니다. 화면을 새로 고친 뒤 다시 하세요.',
@@ -512,22 +512,6 @@
     return '지난 개설 신청 ' + Number(p.count) + '건' + (last ? ' · 마지막 ' + last : '');
   };
 
-  prep.nextLine = function (view) {
-    const v = view || {};
-    switch (v.state_cd) {
-      case 'CONFIRMED':
-        if (prep.isNewStartFlow(v.viewer)) return '담당자를 지정하면 결재 없이 사전준비가 시작됩니다.';
-        return '개설 신청을 올리면 영업팀장이 담당자를 승인합니다.';
-      case 'OPEN_PENDING': return '영업팀장의 개설 승인을 기다립니다.';
-      case 'IN_PROGRESS': {
-        const miss = prep.missingNames(v);
-        return miss.length ? '남은 필수 과제: ' + miss.join(', ') : '필수 과제를 모두 마쳤습니다.';
-      }
-      case 'APPROVAL_PENDING': return '영업부장의 사전준비 승인을 기다립니다.';
-      default: return '';
-    }
-  };
-
   const GLYPH_BODY = {
     done: '<circle cx="6" cy="6" r="5"/><path d="M3.6 6.2l1.8 1.8 3-3.6"/>',
     todo: '<circle cx="6" cy="6" r="5"/>',
@@ -609,9 +593,9 @@
       bt('pp-nb-continue', 'nobid-continue', T.nbBtnContinue) + '</div></div>';
   };
   // 상세 머리 아래 상시 사실 줄(design 6-4) — 팝업과 별개로 늘 남는다.
-  prep.nobidBannerHtml = function (n, canNotice) {
+  prep.nobidBannerHtml = function (n, canNotice, more) {
     return '<div class="pp-banner is-nobid" role="note">' + glyphHtml('warn') + '<span>' + esc(T.nbBanner) + nobidTailHtml(n, false) + '.</span>' +
-      (canNotice ? '<button type="button" class="link-btn" data-act="nobid-notice">' + esc(T.nbBtnNotice) + '</button>' : '') + '</div>';
+      (canNotice ? '<button type="button" class="link-btn" data-act="nobid-notice">' + esc(T.nbBtnNotice) + '</button>' : '') + (more || '') + '</div>';
   };
 
   // warn: 알림 대상이면 확인 줄 맨 앞에 두는 '주의:' 한 줄(문장 앞 블록, 그룹 이름과 함께 읽힌다).
@@ -842,7 +826,7 @@
     const ps = view && view.proposal_submit;
     return ps && ps.lead_locked === true && LOCK_REASONS.indexOf(ps.lead_lock_reason) >= 0 ? ps.lead_lock_reason : '';
   };
-  prep.lockBannerHtml = function (m) {
+  prep.lockBannerHtml = function (m, more) {          // more: [다른 알림 n건] 단추 HTML(없으면 생략). 이 단추만 있어도 lk-acts 를 그린다
     const v = (m && m.view) || {};
     const reason = prep.leadLockReason(v);
     if (!reason) return '';
@@ -858,21 +842,40 @@
     return '<div class="pp-banner is-lock" role="note" aria-labelledby="pp-lock-h">' + prep.LOCK_SVG +
       '<div><p class="lk-h" id="pp-lock-h">' + esc(L.title) + '</p><p class="lk-p">' + esc(L.text) + '</p>' +
       '<p class="lk-p lk-open">' + esc(L.editable) + '</p></div>' +
-      (btnHtml ? '<div class="lk-acts">' + btnHtml + '</div>' : '') + '</div>';
+      (btnHtml || more ? '<div class="lk-acts">' + btnHtml + (more || '') + '</div>' : '') + '</div>';
   };
-  // 알림 줄: 잠금 안내 · 입찰 없음 사실 줄 · 다음 한 걸음 · 지난 개설 신청 · 취소 사유
-  prep.caseNoticeHtml = function (m) {
-    const v = m.view || {};
-    let h = prep.lockBannerHtml(m);   // 잠금은 1·2구간 전체에 걸린다 — 머리 바로 아래, 입찰 없음 상자보다 위
+  // 알림 후보를 우선순위로 모은다(NEXT 176 2차, 사용자 12-12 확정): 잠금 > 입찰 없음 > 취소 > 읽기 전용 > 담당자 지정 전 > 지난 개설 신청.
+  // 오류 줄·저장 안 됨 표시는 칸 옆·[저장] 단추가 맡아 이 띠에 오르지 않는다. m.ro = { head, text, acts } — 구간 판정은 preptask.caseHtml 이 한다.
+  prep.PRE_OPEN = ['CONFIRMED', 'OPEN_PENDING'];   // prepboard.PRE_OPEN_STATES 와 같은 값(시험이 같음을 지킨다)
+  prep.noticeItems = function (m) {
+    const v = m.view || {}, vw = v.viewer || {}, out = [];
+    if (prep.leadLockReason(v)) out.push({ key: 'lock', head: prep.LOCK.title, text: prep.LOCK.text });
     const nb = prep.nobidOf(v);
-    if (nb) h += prep.nobidBannerHtml(nb, !!m.canNotice);   // 입찰 없음 사실 줄 — 단계 막대 뒤, 다음 한 걸음 앞
-    const next = prep.contractDone(m) || v.view_basis === 'PROPOSAL_ASSIGNEE' ? '' : prep.nextLine(v);   // 끝난 건에는 '다음 한 걸음'이 없다. 제안서 담당자는 1구간 값(과제)이 비어 와 이 줄이 틀리게 나온다
-    if (next) h += '<p class="pp-next">' + esc(next) + '</p>';
-    const past = prep.pastOpenLine(v);
-    if (past) h += '<p class="pp-next">' + esc(past) + '</p>';
+    if (nb) out.push({ key: 'nobid', nb: nb, head: '입찰 없음', text: T.nbBanner + prep.nobidTailText(nb, false) });
     if (v.state_cd === 'CANCELLED') {
-      const ev = prep.lastEvent(m.history, ['UNCONFIRM', 'CANCEL']);
-      h += '<div class="pp-banner" role="note">' + esc(T.cancelBanner(prep.stateBadge(v.state_cd, v.state_name).text, ev ? str(ev.reason).trim() : '')) + '</div>';
+      const ev = prep.lastEvent(m.history, ['UNCONFIRM', 'CANCEL']), why = ev ? str(ev.reason).trim() : '';   // 사유가 null(열람 권한 밖)이면 사유 칸을 생략한다
+      out.push({ key: 'cancel', head: prep.stateBadge(v.state_cd, v.state_name).text, text: why ? '사유: ' + why : '' });
+    }
+    if (m.ro) out.push({ key: 'ro', head: m.ro.head, text: m.ro.text, acts: m.ro.acts });
+    else if (TASK_STATES.indexOf(v.state_cd) >= 0 && !vw.is_assignee) out.push({ key: 'ro', head: T.roHead, text: T.roText });
+    if (prep.PRE_OPEN.indexOf(v.state_cd) >= 0) out.push({ key: 'later', head: T.laterHead, text: T.laterText });
+    const past = prep.pastOpenLine(v);
+    if (past) out.push({ key: 'past', head: past, text: '' });
+    return out;
+  };
+  prep.caseNoticeHtml = function (m) {
+    const items = prep.noticeItems(m);
+    if (!items.length) return '';
+    const top = items[0], rest = items.slice(1);
+    const more = rest.length ? '<button type="button" class="gd-more" data-gd-pop="pp-more" aria-haspopup="dialog">' + esc(T.moreBtn(rest.length)) + '</button>' : '';
+    let h;
+    if (top.key === 'lock') h = prep.lockBannerHtml(m, more);                       // 잠금은 1·2구간 전체에 걸린다 — 모양·단추는 그대로
+    else if (top.key === 'nobid') h = prep.nobidBannerHtml(top.nb, !!m.canNotice, more);
+    else h = guide.bandHtml({ head: top.head, text: top.text, tone: '', acts: (top.acts || '') + more });
+    if (rest.length) {
+      h += '<template id="pp-more-tpl" data-title="' + esc(T.moreTitle) + '"><ul>' + rest.map(function (it) {
+        return '<li><b>' + esc(it.head) + '</b>' + (it.text ? ' — ' + esc(it.text) : '') + '</li>';
+      }).join('') + '</ul></template>';
     }
     return h;
   };
@@ -911,10 +914,7 @@
       const done = Number(pr.done) || 0, total = Number(pr.total) || 0;
       h += '<div class="pp-sec-head">준비 과제 <span class="tm-n">' + done + '/' + total + '</span>' + pipsHtml(done, total) +
         '<small>준비중·해당 없음 과제는 세지 않습니다</small></div>';
-      if (TASK_STATES.indexOf(v.state_cd) >= 0 && !vw.is_assignee) h += '<p class="pp-next">' + esc(T.readonly) + '</p>';
       h += '<ol class="pp-tasks" aria-label="준비 과제">' + models.map(function (t) { return prep.taskItemHtml(t, m); }).join('') + '</ol>';
-    } else if (v.state_cd === 'CONFIRMED' || v.state_cd === 'OPEN_PENDING') {
-      h += '<p class="wf-empty">' + esc(prep.isNewStartFlow(vw) ? T.tasksLaterStart : T.tasksLater) + '</p>';
     }
     return h + prep.endHtml(v, { confirm: m.confirm, withdrawing: m.withdrawing });
   };

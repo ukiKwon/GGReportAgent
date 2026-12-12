@@ -235,12 +235,9 @@ test('taskModel: DONE·TODO(수동·자동)·LOCKED·NOT_APPLICABLE·PREPARING',
   assert.strictEqual(prep.taskModel({ task_cd: 'T9', name: 'z', state: 'TODO', judge_cd: 'MANUAL', can_check: false, disabled_reason: '지금 상태에서는 변경할 수 없습니다.' }, by, vw, 0).sub, '지금 상태에서는 변경할 수 없습니다.');
 });
 
-test('missingNames·nextLine: 필수·조건부 중 끝나지 않은 것만(준비중·해당 없음 제외)', function () {
+test('missingNames: 필수·조건부 중 끝나지 않은 것만(준비중·해당 없음 제외)', function () {
   const v = { state_cd: 'IN_PROGRESS', tasks: TASKS };
   assert.deepStrictEqual(prep.missingNames(v), ['기관장 프로필', '수익성 분석표 확정본', '이사회 자료']);
-  assert.strictEqual(prep.nextLine(v), '남은 필수 과제: 기관장 프로필, 수익성 분석표 확정본, 이사회 자료');
-  assert.ok(prep.nextLine({ state_cd: 'IN_PROGRESS', tasks: [] }), '필수 과제를 모두 마쳤습니다.');   // 12-11: [사전준비 승인 요청] 안내 삭제
-  assert.ok(prep.nextLine({ state_cd: 'CONFIRMED' }).indexOf('개설 신청') >= 0);
 });
 
 // ── 오류 문구 ──
@@ -568,14 +565,14 @@ test('caseHtml: 머리·단계 막대·과제 카드·끝 노드가 상태별로
   // 담당자가 아니면 읽기 전용 안내가 한 번만
   const ro = caseOf(viewOf('IN_PROGRESS', { viewer: { is_assignee: false, is_head: true },
     tasks: TASKS.map(function (t) { return Object.assign({}, t, { can_check: false, can_uncheck: false }); }) }));
-  assert.strictEqual(ro.split('읽기 전용입니다.').length, 2);
+  assert.ok((ro.match(/class="gd-band"/g) || []).length === 1 && ro.indexOf('<b>읽기 전용</b>') > 0);
   assert.strictEqual(ro.indexOf('data-act="check"'), -1);
 });
 
 test('caseHtml: CONFIRMED·OPEN_PENDING·APPROVAL_PENDING·WRITABLE·WRITING·CANCELLED 끝 노드와 머리 동작', function () {
   const c = caseOf(viewOf('CONFIRMED', { tasks: [], viewer: { can_unconfirm: true, can_request_open: true } }));
   assert.ok(c.indexOf('data-act="unconfirm-open"') > 0 && c.indexOf('data-act="open-request-open"') > 0);
-  assert.ok(c.indexOf('개설 신청이 승인되면 준비 과제가 열립니다.') > 0);
+  assert.ok(c.indexOf('<b>' + prep.T.laterHead + '</b>') > 0 && c.indexOf('개설 신청이 승인되면 준비 과제가 열립니다.') < 0);   // 상단 띠 한 개(NEXT 176 2차)
   assert.ok(caseOf(viewOf('CONFIRMED', { tasks: [], viewer: { can_request_open: false } })).indexOf('개설 신청은 영업팀·영업팀장이 합니다.') > 0);
   // 개설 대기: 신청자는 읽기 전용 + 신청 회수, 지명자·의견은 서버가 주면 보인다
   const op = caseOf(viewOf('OPEN_PENDING', { tasks: [], open_request: { req_id: 7, status: 'PENDING',
@@ -686,22 +683,20 @@ test('파일 삭제 창: 사유를 비워도 삭제할 수 있다(길이 상한�
 test('담당자 지정(can_start_prep): [담당자 지정] 단추·옛 [개설 신청]·권한 없음 문구·안내 줄', function () {
   const c = caseOf(viewOf('CONFIRMED', { tasks: [], viewer: { can_unconfirm: true, can_start_prep: true, can_request_open: false } }));
   assert.ok(c.indexOf('data-act="prep-start-open"') > 0 && c.indexOf('>담당자 지정<') > 0 && c.indexOf('open-request-open') < 0);
-  assert.ok(c.indexOf('담당자를 지정하면 준비 과제가 열립니다.') > 0 && c.indexOf('담당자를 지정하면 결재 없이 사전준비가 시작됩니다.') > 0);
+  assert.ok(c.indexOf('<b>' + prep.T.laterHead + '</b>') > 0 && c.indexOf('담당자를 지정하면 준비 과제가 열립니다.') < 0 && c.indexOf('담당자를 지정하면 결재 없이 사전준비가 시작됩니다.') < 0);   // 담당자 지정 전 문장은 상단 띠 한 개(NEXT 176 2차)
   assert.ok(caseOf(viewOf('CONFIRMED', { tasks: [], viewer: { can_start_prep: false } })).indexOf(prep.T.startOnlyOwner) > 0);
   // 옛 흐름(스위치 켬): can_start_prep 없음 + can_request_open → [개설 신청] 그대로
   const old = caseOf(viewOf('CONFIRMED', { tasks: [], viewer: { can_request_open: true } }));
   assert.ok(old.indexOf('data-act="open-request-open"') > 0 && old.indexOf('prep-start-open') < 0);
-  assert.strictEqual(prep.nextLine({ state_cd: 'CONFIRMED', viewer: { can_start_prep: true } }), '담당자를 지정하면 결재 없이 사전준비가 시작됩니다.');
   assert.ok(prep.popConfirmHtml('노원구청').indexOf('담당자 지정 전까지 확정한 사람·영업팀장이 취소할 수 있습니다.') > 0);
   // 스위치 켬({can_start_prep:false, can_request_open:true}): 안내 줄·과제 자리·권한 안내 모두 옛 문구
   const sw = { can_start_prep: false, can_request_open: true };
   assert.strictEqual(prep.isNewStartFlow(sw), false);
   assert.strictEqual(prep.isNewStartFlow({ can_start_prep: false }), true);
   assert.strictEqual(prep.isNewStartFlow({}), false);
-  assert.strictEqual(prep.nextLine({ state_cd: 'CONFIRMED', viewer: sw }), '개설 신청을 올리면 영업팀장이 담당자를 승인합니다.');
   const swc = caseOf(viewOf('CONFIRMED', { tasks: [], viewer: sw }));
   assert.ok(swc.indexOf('data-act="open-request-open"') > 0 && swc.indexOf('prep-start-open') < 0);
-  assert.ok(swc.indexOf(prep.T.tasksLater) > 0 && swc.indexOf(prep.T.tasksLaterStart) < 0);
+  assert.ok(swc.indexOf(prep.T.tasksLater) < 0 && swc.indexOf(prep.T.tasksLaterStart) < 0 && swc.indexOf('<b>' + prep.T.laterHead + '</b>') > 0);
   const swo = caseOf(viewOf('CONFIRMED', { tasks: [], viewer: { can_start_prep: false, can_request_open: false, can_unconfirm: true } }));
   assert.ok(swo.indexOf(prep.T.startOnlyOwner) > 0);
 });
@@ -809,9 +804,6 @@ test('render.popRawHtml: 접힌 원본 정보 줄(규격 §6-B) — 내부 칸(�
 });
 
 test('사전준비 화면 문구에는 \'기획승인\'이 없다(진행 현황 기획승인과 이름을 나눔, 11-13)', function () {
-  ['IN_PROGRESS', 'APPROVAL_PENDING', 'WRITABLE'].forEach(function (st) {
-    assert.ok(!/기획승인/.test(prep.nextLine({ state_cd: st, tasks: [] }) || ''), st);
-  });
   assert.ok(!/기획승인/.test(JSON.stringify(prep.T || {})));
 });
 

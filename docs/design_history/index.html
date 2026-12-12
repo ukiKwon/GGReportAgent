@@ -56,6 +56,46 @@
 </head>
 <body>
 <div class="wrap">
+<section class="ch" id="case-band-one-20261213">
+<h2>기관 상세 상단 알림을 띠 하나로 — [다른 알림 n건]·본문 '담당자 지정 뒤' 문장 정리 · 2026-12-13</h2>
+<p class="why">사용자 12-12 '화면 본문 안내 금지(팝업이나 상단·하단 띠로)'와 '상단 띠는 한 번에 하나, 우선순위 오류 &gt; 잠금 &gt; 저장 안 됨 &gt; 입찰 없음·취소 &gt; 읽기 전용 &gt; 담당자 지정 전'. 기관 상세를 열면 머리 아래에 알림 상자·줄이 겹쳐 쌓이고, 단계 본문 곳곳에 '담당자 지정이 끝나면…' 문장이 반복되던 것을 정리했습니다.</p>
+<table class="t">
+<thead><tr><th>화면</th><th>전</th><th>후</th><th>왜</th></tr></thead>
+<tbody>
+  <tr><td>기관 상세 › 머리 아래</td><td>조건이 겹치면 잠금 상자, 입찰 없음 상자, 확정 취소 회색 줄, 읽기 전용 줄, '다음 할 일' 줄이 한꺼번에 쌓임(최대 5줄).</td><td>우선순위 1위 하나만 띠로. 나머지가 있으면 띠 오른쪽 끝에 [다른 알림 n건] 단추 → '다른 알림' 팝업에 굵은 상태 낱말 — 이유 목록.</td><td>띠는 한 번에 하나(사용자 12-12). 겹쳐 쌓이면 무엇이 먼저인지 보이지 않음.</td></tr>
+  <tr><td>잠금·입찰 없음이 1위일 때</td><td>각자의 주황 상자.</td><td>모양·단추는 그대로, 상자 안 단추 줄 끝에 [다른 알림 n건]만 더함.</td><td>이미 익숙한 상자를 바꾸지 않음.</td></tr>
+  <tr><td>확정 취소 건</td><td>회색 글자(--muted) 줄 '확정 취소' — 사유: …</td><td>중립 띠 '<b>확정 취소</b> — 사유: …'(글자 --fg). 머리 배지와 같은 회색 계열.</td><td>끝난 사실이라 주의(주황)가 아님. 글자만 진하게 해 읽기 쉽게.</td></tr>
+  <tr><td>읽기 전용(부장·팀장·열람 허가·제안서 담당자)</td><td>구간 막대 아래 'ⓘ …' 문장, 단계 본문에 또 '읽기 전용' 문장.</td><td>머리 아래 띠 하나 '<b>읽기 전용</b> — …'(제안서 담당자는 띠 안에 [작업함으로 이동]). 본문 문장은 없앰.</td><td>같은 말이 두 곳에 있었음.</td></tr>
+  <tr><td>단계 본문(파일 칸·6단계·제안서 작성 등)</td><td>개설 전 건에서 '담당자 지정이 끝나면 담당 영업이 올리고…' 같은 문장이 단계마다 반복(12곳).</td><td>본문 문장 없음. 상단 띠 '<b>담당자 지정 전</b> — 지정이 끝나면 파일 올리기·제안서 작성·제출서류를 시작합니다' 한 줄.</td><td>본문 안내 금지. 한 번만 말함.</td></tr>
+  <tr><td>단계 제목 아래 '완료 조건' 줄</td><td>완료 조건 문장 전체가 본문에 펼쳐져 있음.</td><td>'완료 조건' 낱말 + 오른쪽 글자 단추 [완료 조건 보기] → 팝업(제목 '단계 이름 완료 조건')에 문장. 끝난 단계는 '완료로 표시됨'·'비대상으로 표시됨' 상태 낱말만.</td><td>문장은 누른 뒤 팝업에서(00_공통 ⓐ).</td></tr>
+</tbody>
+</table>
+<table class="t">
+<thead><tr><th>숫자</th><th>전</th><th>후</th></tr></thead>
+<tbody>
+  <tr><td>머리 아래 동시에 보이는 알림</td><td class="num bad">최대 5줄</td><td class="num good">띠 1개 + [다른 알림 n건]</td></tr>
+  <tr><td>단계 본문 '담당자 지정 뒤' 문장 (개설 전 건)</td><td class="num bad">12곳</td><td class="num good">0곳</td></tr>
+  <tr><td>완료 조건 문장 (열린 단계)</td><td class="num bad">본문에 펼침</td><td class="num good">팝업 1장</td></tr>
+  <tr><td>띠 글자 대비</td><td class="num">취소 줄 --muted</td><td class="num">15.1:1 (14px, --fg / --panel2)</td></tr>
+  <tr><td>[다른 알림 n건] 단추 높이</td><td>—</td><td class="num">28px (최소 24px 넘음)</td></tr>
+</tbody>
+</table>
+<div class="ba">
+<div class="col before"><header>전</header><div class="body"><div class="mock">
+  <div class="card" style="box-shadow:inset 3px 0 0 var(--red)"><b>상태 잠김</b> <span class="hint12">제안 준비가 완료되어 작성 내용을 수정할 수 없습니다.</span></div>
+  <div class="card" style="box-shadow:inset 3px 0 0 var(--red)"><span class="hint12">이 기관은 이번 회차 입찰 공고가 '입찰 없음(연장·지정)'으로 기록되어 있습니다.</span></div>
+  <p class="hint12">ⓘ 읽기 전용입니다. 과제 체크와 파일 올리기는 담당자만 합니다.</p>
+  <p class="hint12">개설 신청을 올리면 영업팀장이 담당자를 승인합니다.</p>
+  <div class="card"><b>3 제안서 작성</b><p class="hint12">담당자 지정이 끝나면 여기에서 제안서 작성을 시작합니다.</p><p class="hint12">담당자 지정이 끝나면 담당 영업이 올리고, 담당 영업·영업팀장·영업부장이 봅니다.</p></div>
+</div></div></div>
+<div class="col after"><header>후</header><div class="body"><div class="mock">
+  <div class="card" style="box-shadow:inset 3px 0 0 var(--ls);font-size:12px"><b>담당자 지정 전</b> — 지정이 끝나면 파일 올리기·제안서 작성·제출서류를 시작합니다 <span class="btn" style="float:right">다른 알림 1건</span></div>
+  <div class="card"><b>3 제안서 작성</b> <span class="hint12" style="margin-left:8px">완료 조건</span> <span class="btn" style="float:right">완료 조건 보기</span></div>
+  <div class="pop"><h4>다른 알림</h4><p><b>읽기 전용</b> — 과제 체크와 파일 올리기는 담당자만 합니다</p></div>
+  <p class="legend-note">1위가 잠금·입찰 없음이면 원래 주황 상자에 [다른 알림 n건]만 더해집니다.</p>
+</div></div></div>
+</div>
+</section>
 <section class="ch" id="watch-goal-pop-20261213">
 <h2>관심 건 '목표 기관 결재 먼저' 팝업과 상세 띠 이름표 · 2026-12-13</h2>
 <p class="why">사용자 12-12 '화면 본문 안내 금지(팝업이나 띠로)'와 12-13 '관심 건은 목표 기관 결재를 먼저 받는다·이름표는 관심 기관 → 목표 결재 중'. 관심(♥) 건에서 제출·배정을 누르면 막힌 이유와 할 일을 팝업 한 장으로 알리고, 이미 쓰던 목표 기관 결재 창으로 바로 넘깁니다.</p>

@@ -14,6 +14,7 @@
   const te = isNode ? require('./tblempty.js') : root.tblEmpty;
   const errtext = isNode ? require('./errtext.js') : root.errtext;
   const pxa = isNode ? require('./proposalaccess.js') : root.proposalaccess;   // 제안서 담당자 가리기·열람 요청(12-07) — 없거나 m.access가 없으면 지금 화면 그대로
+  const guide = isNode ? require('./guide.js') : root.guide;   // 완료 조건 [내용 보기] 팝업(NEXT 176 2차)
 
   function esc(s) { return logic.esc(s == null ? '' : s); }
   function str(v) { return v == null ? '' : String(v); }
@@ -1367,13 +1368,13 @@
           (tasksBlock(m, { tasks: ['T5'] }) || '') + pt.boardBlockHtml(b) + matRow + errP('mat') });
       // 3·4 선택 구획
       const nAdd = fileCount(m.attach, 'BOARD_ADD'), t6 = tasksOf(v, { tasks: ['T6'] })[0], t6done = !!t6 && t6.state === 'DONE';
-      add('add', { show: open.add, opt: true, sum: nAdd ? '파일 ' + nAdd + '개' : '올린 파일 없음', body: m.addFiles ? str(m.addFiles) : note(T.filesLater) });
+      add('add', { show: open.add, opt: true, sum: nAdd ? '파일 ' + nAdd + '개' : '올린 파일 없음', body: m.addFiles ? str(m.addFiles) : later(v, T.filesLater) });
       add('script', { show: open.script, opt: true, glyph: t6done ? 'done' : '', sum: t6done ? '완료로 표시함' : '필요할 때 만듭니다', body: pt.scriptBlockHtml(m) });
       // 5 개최 결과 확인: 결과 등록·결과 문서·실제 개최일
       const rDone = sec.result === true, bR = Object.assign({}, b, { canResult: b.canResult === true && !ro, canMeeting: false });
       const resPart = rDone ? ([T.resNames[str(b.resultCd)] || '', b.meeting ? b.meeting + ' 개최' : '', str(b.agendaNo)].filter(Boolean).join(', ') || B.resOk) : B.resNone;
       add('result', { show: open.result, done: rDone, glyph: rDone ? 'done' : '', sum: resPart,
-        body: pt.boardResultHtml(bR, { early: true }) + (m.resFiles ? str(m.resFiles) : note(T.filesLater)) + pt.resDateHtml(bR) });
+        body: pt.boardResultHtml(bR, { early: true }) + (m.resFiles ? str(m.resFiles) : later(v, T.filesLater)) + pt.resDateHtml(bR) });
     } else {
       const cf = pt.COMMITTEE_FILES[s.id] || {}, nDoc = fileCount(m.attach, cf.doc), shDone = sec.sheet === true;
       // 2 승인안(사용자 12-05) — 가격결정위원회 금리·출연금심의위원회 금액. 필수 구획(서버 sections.sheet).
@@ -1381,7 +1382,7 @@
         dirty: !ro && pt.sheetItems(st, sk, (ui.sh || {})[key]).some(function (it) { return it.dirty; }),
         body: pt.sheetSecHtml({ st: st, sk: sk, key: key, ui: ui, ro: ro, busy: busy, err: err }) });
       // 3 담당자 파일 등록(선택) — 위원회 자료 올리기 블록 그대로
-      add('add', { show: open.add, opt: true, sum: nDoc ? '파일 ' + nDoc + '개' : '올린 파일 없음', body: m.cmDoc ? str(m.cmDoc) : note(T.filesLater) });
+      add('add', { show: open.add, opt: true, sum: nDoc ? '파일 ' + nDoc + '개' : '올린 파일 없음', body: m.cmDoc ? str(m.cmDoc) : later(v, T.filesLater) });
       // 4 개최 결과 확인(선택, 날짜 없음 — 개최일은 구획 1이 정본)
       const rs = st.result || {}, cur = str(rs.result_cd), resName = cur === 'PASSED' ? G.cm.pass : G.cm.rej;
       const picked = ui.res && ui.res[key] != null ? str(ui.res[key]) : cur;
@@ -1399,7 +1400,7 @@
       const nRes = rate ? fileCount(m.attach, cf.res) : 0, rDone = rate ? nRes > 0 : cmHas;
       add('result', { show: open.result, opt: true, done: rDone, glyph: rDone ? 'done' : '',
         sum: rate ? G.rt.res.sum(nRes) : cmHas ? [resName, str(rs.agenda_no)].filter(Boolean).join(', ') : G.cm.none,
-        body: (rate ? '' : resBody) + (m.cmRes ? str(m.cmRes) : note(T.filesLater)) });
+        body: (rate ? '' : resBody) + (m.cmRes ? str(m.cmRes) : later(v, T.filesLater)) });
     }
     const order = pt.secOrder(kind), shown = defs.filter(function (d) { return d.show; });
     // 위원회(사용자 12-06)·이사회(12-07)는 구획을 한 번에 하나만 펼친다: 기억은 stUi.open['단계|one'] = 구획 키('' = 모두 접힘) 하나. 없거나 보이지 않는 구획이면 처음 남은 필수 구획.
@@ -1822,6 +1823,7 @@
 
   // ── 본문 조각 ────────────────────────────────────────────────────
   function note(text) { return text ? '<p class="ts-note">' + esc(text) + '</p>' : ''; }
+  function later(v, text) { const sc = str(v && v.state_cd); return pb.PRE_OPEN_STATES.indexOf(sc) >= 0 || sc === 'CANCELLED' ? '' : note(text); }   // 담당자 지정 전 문장은 상단 띠가, 확정 취소 건은 취소 띠가 한다(NEXT 176 2차)
   function stateSpan(c) {
     return '<span class="ts-cell">' + pb.glyphSvg(c.glyph) + '<span>' + esc(c.name) + '</span></span>';
   }
@@ -1857,7 +1859,7 @@
   function agreeHtml(m, s, gate) {
     const v = m.view || {}, shut = m.wrShut || {}, g = pt.groupCount(m.row, s.contract);
     const part = function (key, n, title, opt, sum, body) { return pt.accHtml({ act: 'wr-sec', key: key, n: n, title: title, opt: opt, open: shut[key] !== true, sum: sum, body: body }); };
-    const files = m.agreeFiles ? str(m.agreeFiles) : note(pb.PRE_OPEN_STATES.indexOf(str(v.state_cd)) >= 0 ? prep.T.tasksLater : T.p4.filesHidden);
+    const files = m.agreeFiles ? str(m.agreeFiles) : later(v, T.p4.filesHidden);
     const cnt = typeof v.agree_doc_count === 'number' ? v.agree_doc_count + '건' : '';
     return '<div class="ts-wr">' + part('agrappr', '1', '협약 체결 품의', false, '완료 ' + g.done + '/' + g.total, markBlock(m, s.contract, gate)) +
       part('agrdoc', '2', '협약 자료', true, cnt, files) + '</div>';
@@ -1911,13 +1913,10 @@
     const all = Array.isArray(v.tasks) ? v.tasks : [];
     const by = prep.tasksByCd(all);
     const mine = (s.tasks || []).filter(function (cd) { return !!by[cd]; });
-    if (!all.length) return (s.tasks || []).length && pb.PRE_OPEN_STATES.indexOf(str(v.state_cd)) >= 0
-      ? note(prep.isNewStartFlow(v.viewer) ? prep.T.tasksLaterStart : prep.T.tasksLater) : '';
+    if (!all.length) return '';   // 담당자 지정 전·개설 승인 대기 문장은 상단 띠가 한다(NEXT 176 2차)
     if (!mine.length) return '';
     const vw = v.viewer || {};
-    let h = '';
-    if (prep.TASK_STATES.indexOf(v.state_cd) >= 0 && !vw.is_assignee) h += note(prep.T.readonly);
-    return h + '<ol class="pp-tasks" aria-label="준비 과제">' + mine.map(function (cd) {
+    return '<ol class="pp-tasks" aria-label="준비 과제">' + mine.map(function (cd) {
       return prep.taskItemHtml(prep.taskModel(by[cd], by, vw, all.indexOf(by[cd])), m);
     }).join('') + '</ol>';
   }
@@ -1984,7 +1983,7 @@
     if (!all.length || !mine.length) return tasksBlock(m, s);
     const vw = v.viewer || {};
     const docs = m.docs || {}, fo = m.foldOpen || {};
-    let h = prep.TASK_STATES.indexOf(v.state_cd) >= 0 && !vw.is_assignee ? note(prep.T.readonly) : note(T.foldHint);
+    let h = prep.TASK_STATES.indexOf(v.state_cd) >= 0 && !vw.is_assignee ? '' : note(T.foldHint);
     return h + '<ol class="pp-tasks ts-folds" aria-label="준비 과제">' + mine.map(function (cd) {
       const t = prep.taskModel(by[cd], by, vw, all.indexOf(by[cd]));
       const d = docs[cd] || {};
@@ -2152,7 +2151,7 @@
   pt.scriptBlockHtml = function (m) {
     const v = m.view || {}, vw = v.viewer || {}, sc = str(v.state_cd);
     const t6 = tasksBlock(m, { tasks: ['T6'] });
-    if (sc === 'CANCELLED' || sc === 'CONFIRMED' || sc === 'OPEN_PENDING') return note(T.scriptLater) + (t6 || note(T.taskNone));
+    if (sc === 'CANCELLED' || sc === 'CONFIRMED' || sc === 'OPEN_PENDING') return later(v, T.scriptLater) + (t6 || note(T.taskNone));
     const b = m.board || {};
     // 이사회 자료는 담당 영업·영업부장만 목록에서 볼 수 있다 — 그 밖의 사람에게 '없음'은 '볼 수 없음'일 수 있어 없다고 말하지 않는다(불러오지 못함 문구로).
     const canSee = vw.is_assignee === true || vw.is_head === true;
@@ -2507,13 +2506,10 @@
     const text = pt.condText(s, v);
     if (!text) return '';
     const st = pt.stepState(s, v, row, marks);
-    if (st.closed && st.glyph === 'done') {
-      return '<p class="ts-okline is-note" role="note">' + pb.glyphSvg('done') + '<span><b>' + esc(T.cond.done) + '</b> <span class="ts-note">' + esc(text) + '</span></span></p>';
-    }
-    if (st.closed && st.glyph === 'na') {
-      return '<p class="ts-okline is-note" role="note">' + pb.glyphSvg('na') + '<span><b>' + esc(T.cond.na) + '</b> <span class="ts-note">' + esc(text) + '</span></span></p>';
-    }
-    return '<p class="ts-okline is-note" role="note"><span><b>' + esc(T.cond.lead) + '</b> ' + esc(text) + '</span></p>';
+    if (st.closed && st.glyph === 'done') return '<p class="ts-okline is-note" role="note">' + pb.glyphSvg('done') + '<span><b>' + esc(T.cond.done) + '</b></span></p>';   // 닫힌 단계는 상태 낱말만
+    if (st.closed && st.glyph === 'na') return '<p class="ts-okline is-note" role="note">' + pb.glyphSvg('na') + '<span><b>' + esc(T.cond.na) + '</b></span></p>';
+    return '<p class="ts-okline is-note" role="note"><span><b>' + esc(T.cond.lead) + '</b></span>' + guide.helpBtn('ts-cond', '완료 조건 보기') + '</p>' +
+      '<template id="ts-cond-tpl" data-title="' + esc(s.label + ' ' + T.cond.lead) + '"><p>' + esc(text) + '</p></template>';
   };
 
   // ── 이사회 결과 문서 밑의 개최일 줄(F8). b = stepBoard 결과. 자료 상태가 ok가 아니면 그리지 않는다(오독 방지). ──
@@ -2887,7 +2883,7 @@
     const x = ctx || {}, K = T.sd;
     const box = function (inner) { return '<div class="ts-sec sd" data-step="SUBMIT_DOCS">' + inner + '</div>'; };
     const headOnly = '<div class="sd-head"><h4 class="ts-sec-h" id="sd-h">' + esc(K.secList) + '</h4></div>';
-    if (sd && sd.state === 'later') return box(headOnly + note(K.later));
+    if (sd && sd.state === 'later') return box(headOnly);
     if (!sd || sd.state === 'loading') return box(headOnly + '<p class="ts-note" role="status">' + esc(K.loading) + '</p>');
     if (sd.state === 'err') return box(headOnly + note(sd.status === 403 || sd.status === 404 ? K.noView : K.loadErr));
     const mdl = pt.sdModel(sd.d), edit = mdl.canEdit && !x.locked, imp = mdl.imp;
@@ -3279,7 +3275,7 @@
     let box = pxa && m.access ? pxa.assignBoxHtml(m.access, m.pa, due, v) : '';
     if (!box || box.indexOf('class="pa-due"') < 0) box += '<div class="pa-sec" id="pd-sec"><div class="pa-sec-b">' + due + '</div></div>';   // 배정 상자가 없거나 꺼진 건: 마감일은 따로 한 상자
     const sc = str(v.state_cd);
-    const end = PROPOSAL_STATES.indexOf(sc) >= 0 ? prep.endHtml(v, { confirm: m.confirm, withdrawing: m.withdrawing }, { noStart: true }) : (sc === 'CANCELLED' ? '' : note(T.proposalLater));
+    const end = PROPOSAL_STATES.indexOf(sc) >= 0 ? prep.endHtml(v, { confirm: m.confirm, withdrawing: m.withdrawing }, { noStart: true }) : (sc === 'CANCELLED' ? '' : later(v, T.proposalLater));
     return box + end;
   };
   // 2단계: 제안서 확정본(자동 연계, 읽기 전용) → 제출서류 목록
@@ -3360,7 +3356,7 @@
   pt.p4ApprHtml = function (m, v) {
     const K = T.p4;
     const pre = pb.PRE_OPEN_STATES.indexOf(str(v.state_cd)) >= 0;
-    const files = m.apprFiles ? str(m.apprFiles) : note(pre ? prep.T.tasksLater : K.filesHidden);
+    const files = m.apprFiles ? str(m.apprFiles) : (pre ? '' : note(K.filesHidden));
     return sec(K.apprHead, files + (pre || str(v.state_cd) === 'CANCELLED' ? '' : pt.submitBoxHtml(m, v)));
   };
   // 4단계(12-11 A안): 발표 일시·장소 — 고칠 수 있는 사람(can_edit_presentation)은 입력 칸 + [저장], 그 밖은 읽기용 줄만 / 그 아래 발표 자료 두 칸(발표용 제안서 PT_DOC·발표 스크립트 PT_SCRIPT).
@@ -3459,7 +3455,7 @@
       } else {
         h += note(ni.state === 'loading' ? T.noticeLoading : T.noticeNoRec);
       }
-      h += '<div class="ts-sec"><h4 class="ts-sec-h">' + esc(T.noticeFilesTitle) + '</h4>' + (m.noticeFiles ? str(m.noticeFiles) : note(T.filesLater)) + '</div>';
+      h += '<div class="ts-sec"><h4 class="ts-sec-h">' + esc(T.noticeFilesTitle) + '</h4>' + (m.noticeFiles ? str(m.noticeFiles) : later(v, T.filesLater)) + '</div>';
       h += note(T.noticeGuide) + '<div class="ts-acts">' + T.noticeNav.map(function (n) {
         return '<button type="button" data-act="go-nav" data-nav="' + n[0] + '">' + esc(n[1]) + '</button>';
       }).join('') + '</div>';
@@ -3483,7 +3479,7 @@
     } else if (s.kind === 'proposal') {
       const open = v.state_cd === 'CANCELLED' ? [] : pt.openBefore(v, m.row, m.marks);
       h += note(T.proposalHint) + (open.length ? '<p class="pp-next" role="note">' + esc(T.openBefore(open)) + '</p>' : '') + '<dl class="ts-facts"><div><dt>제안서(디자인 최종)</dt><dd>' + stateSpan(pt.cellState(m.row, s.cd, m.marks)) + '</dd></div></dl>' +
-        (PROPOSAL_STATES.indexOf(str(v.state_cd)) >= 0 ? prep.endHtml(v, ctx) : (v.state_cd === 'CANCELLED' ? '' : note(T.proposalLater)));
+        (PROPOSAL_STATES.indexOf(str(v.state_cd)) >= 0 ? prep.endHtml(v, ctx) : (v.state_cd === 'CANCELLED' ? '' : later(v, T.proposalLater)));
     } else {   // auto — 준비 과제를 여기에서 처리한다
       if (s.id === 'PROFIT') h += note(T.profitHint);
       const tb = s.id === 'INST_ANALYSIS' ? foldBlock(m, s) : tasksBlock(m, s);
@@ -3597,9 +3593,10 @@
       return prep.caseHeadHtml(m) + pt.phasesHtml(pm) + pxa.veilHtml(phk, pt.phaseLabel(phk), acc) + '<div id="ts-live" class="sr-only" role="status"></div>';
     }
     // 접근 응답이 없어도 view_basis 가 담당자(PROPOSAL_ASSIGNEE)면 2구간 위에 같은 읽기 전용 안내(12-12 qa F5, 잠금은 pa.afterPaintGrant)
-    return prep.caseHeadHtml(m) + prep.caseNoticeHtml(m) +
+    const asgRo = !!pxa && phk === 'prep' && (acc ? pxa.isAssigneeOnly(acc) : v.view_basis === pxa.ASSIGNEE);
+    const ro = asgRo ? pxa.asgRoItem() : (acc && lvl === 'READ' ? pxa.roItem(acc, phk, v, pt.phaseLabel(phk)) : null);   // 읽기 전용 알림은 상단 띠 한 곳에서만
+    return prep.caseHeadHtml(m) + prep.caseNoticeHtml(Object.assign({}, m, { ro: ro })) +
       pt.phasesHtml(pm) +
-      (pxa && phk === 'prep' && (acc ? pxa.isAssigneeOnly(acc) : v.view_basis === pxa.ASSIGNEE) ? pxa.asgRoHtml() : '') + (acc && lvl === 'READ' ? pxa.roHtml(acc, phk, v) : '') +
       '<div class="ts-detail"><nav class="ts-steps" id="ts-steps" aria-label="' + esc(T.stepsNav(pt.phaseLabel(pt.phaseOf(idx)))) + '">' +
       pt.stepsHtml(pt.stepsModel(v, m.row, m.marks, idx)) + '</nav>' +
       '<section class="ts-body" id="ts-body" aria-labelledby="ts-step-title">' + pt.bodyHtml(m) + '</section></div>' +

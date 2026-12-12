@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — 기관 상세 상단 띠 하나로</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+h2.day{font-size:20px;margin:24px 0 8px;border-bottom:2px solid var(--acc);padding-bottom:4px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+<header><h1>178·179 마감 · 머리 띠 달력도 부장·본부장 전체 · 관심 건 목표 결재 판정</h1>
+<header><h1>기관 상세 상단 알림을 띠 하나로 · [다른 알림 n건] · 완료 조건 보기</h1>
+<p>main(12-13) · 커밋은 이 파일이 담긴 커밋 · 서버·DB 변경 없음 · Ctrl+F5만 · 계정: 1대리 3918264 · 2과장 5047192 · 12부장 3806152</p></header>
+<main>
+<div class="c"><h2>해 볼 것</h2>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>기관 상세(개설 전 목표 건, 1대리)</td><td>사전준비 화면을 연다</td><td>머리 아래 띠는 하나뿐이다('<b>담당자 지정 전</b> — …'). 단계 본문에 '담당자 지정이 끝나면…' 문장이 없다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>알림이 여럿 겹치는 건(잠금·입찰 없음·읽기 전용 등)</td><td>띠 오른쪽 끝 [다른 알림 n건]</td><td>'다른 알림' 팝업에 나머지가 '굵은 낱말 — 이유' 꼴로 나온다. 닫으면 단추로 초점이 돌아온다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>확정 취소 건</td><td>기관 상세를 연다</td><td>주황이 아닌 회색 계열 띠 '<b>확정 취소</b> — 사유: …'</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>12부장(남의 건)·열람 허가 받은 건</td><td>기관 상세를 연다</td><td>띠 '<b>읽기 전용</b> — 제안 사전준비 구간의 입력·저장은 담당자가 합니다' 또는 '<b>열람 허가됨</b> — 제안 사전준비 구간은 읽기만 할 수 있습니다(승인: 이름)'. 본문에 같은 문장이 다시 없다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>열린 단계 제목 아래</td><td>[완료 조건 보기]</td><td>팝업 제목이 '단계 이름 완료 조건'이고 문장이 팝업 안에만 있다</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+</main></body></html>

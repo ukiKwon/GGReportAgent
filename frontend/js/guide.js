@@ -11,7 +11,7 @@
   guide.bandHtml = function (o) {
     const tone = o.tone === 'warn' || o.tone === 'err' ? ' is-' + o.tone : '';
     return '<div class="gd-band' + tone + '" role="' + esc(o.role || 'note') + '"' + (o.id ? ' id="' + esc(o.id) + '"' : '') + '>' +
-      '<span class="gd-t"><b>' + esc(o.head) + '</b> — ' + esc(o.text) + '</span>' +
+      '<span class="gd-t"><b>' + esc(o.head) + '</b>' + (o.text ? ' — ' + esc(o.text) : '') + '</span>' +
       (o.acts ? '<span class="gd-acts">' + o.acts + '</span>' : '') + '</div>';
   };
   // 패널 머리 오른쪽의 글자 단추 [읽는 법]
@@ -30,7 +30,7 @@
     const old = d.getElementById('gd-pop');
     if (old) { if (root.dlg.isOpen(old)) return; old.parentNode.removeChild(old); }
     d.body.insertAdjacentHTML('beforeend', guide.popHtml(tpl.getAttribute('data-title') || '', tpl.innerHTML));
-    root.dlg.open(d.getElementById('gd-pop'));   // 연 자리(activeElement)로 포커스가 돌아온다
+    root.dlg.open(d.getElementById('gd-pop'), { restoreFallback: function () { return d.querySelector('[data-gd-pop="' + key + '"]'); } });   // 연 자리(activeElement)로 포커스가 돌아온다. 다시 그려져 빠졌으면 같은 단추로
   };
   if (root.document && root.document.addEventListener) {
     root.document.addEventListener('click', function (e) {

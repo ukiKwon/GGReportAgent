@@ -1571,6 +1571,9 @@
   .gd-band.is-warn .gd-t b { color:color-mix(in srgb, var(--orange) 72%, var(--fg)); }
   .gd-band.is-err { border-color:var(--red); box-shadow:none; background:color-mix(in srgb, var(--red) 6%, var(--panel)); }
   .gd-band.is-err .gd-t b { color:color-mix(in srgb, var(--red) 72%, var(--fg)); }
+  /* [다른 알림 n건] — 띠 종류와 상관없이 같은 크기·오른쪽 끝(NEXT 176 2차) */
+  .gd-more { flex:none; height:28px; padding:0 10px; font-size:14px; }
+  .pp-banner.is-nobid > .gd-more { margin-left:auto; }
   .gd-foot { display:flex; align-items:center; gap:12px; min-height:32px; padding:4px 14px; border-top:1px solid var(--line); font-size:14px; color:var(--muted); word-break:keep-all; }
   .gd-foot:empty { display:none; }
   .gd-foot b, .pt-tf b { font-family:var(--mono); font-weight:400; color:var(--fg); }

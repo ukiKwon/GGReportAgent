@@ -216,7 +216,7 @@ test('1단계 본문: 수기 제출일과 읽기 전용 공고 제출일, 사전
   const evil = pt.bodyHtml(model(v, 'PREP_PLAN', { pd: { state: 'ok', d: { can_edit: true, steps: [{ step_cd: 'PROPOSAL', plan_date: '"><script>x', rev_no: 1 }] } } }));
   assert.ok(evil.indexOf('<script>') < 0);
   // 담당자 지정 전·끝난 건
-  assert.ok(pt.bodyHtml(model(view({ state_cd: 'CONFIRMED' }), 'PREP_PLAN')).indexOf(pt.T.proposalLater) >= 0);
+  assert.ok(pt.bodyHtml(model(view({ state_cd: 'CONFIRMED' }), 'PREP_PLAN')).indexOf(pt.T.proposalLater) < 0);   // 담당자 지정 전 문장은 상단 띠(NEXT 176 2차)
   assert.ok(pt.bodyHtml(model(view({ state_cd: 'CANCELLED' }), 'PREP_PLAN')).indexOf('data-act="plan-ask"') < 0);   // 12-11부터 어느 상태에도 없다
 });
 
@@ -296,7 +296,7 @@ test('3단계 본문: 품의 자료 목록(PROP_APPR)만 — 기관 제출 기�
   assert.ok(h.indexOf('<h4 class="ts-sec-h">제안서 품의 자료</h4>' + files) > 0);
   ['기관 제출 기록', '제안 준비 현황 표 칸', 'ts-subs', '감시', '재산상이익'].forEach(function (x) { assert.ok(h.indexOf(x) < 0, x + ' 없음'); });
   assert.ok(pt.bodyHtml(model(view(), 'PREP_APPR')).indexOf('담당자 화면에서는 파일 이름만 볼 수 있습니다.') > 0);
-  assert.ok(pt.bodyHtml(model(view({ state_cd: 'CONFIRMED' }), 'PREP_APPR')).indexOf(prep.T.tasksLater) > 0);
+  assert.ok(pt.bodyHtml(model(view({ state_cd: 'CONFIRMED' }), 'PREP_APPR')).indexOf(prep.T.tasksLater) < 0);   // 담당자 지정 전 문장은 상단 띠(NEXT 176 2차)
 });
 
 test('4단계 본문: 발표 일시·발표 장소 읽기용(입력칸·저장 없음), 없으면 —', function () {
@@ -338,16 +338,16 @@ test('FILE_KINDS: 품의 자료 PROP_APPR만 등록(확정본 지정 없음), �
 test('caseHtml: 전산·디자이너 담당자는 구간 막대 아래 [작업함으로 이동] 안내(읽기 전용 pa-ro 앞), 영업 담당과 다른 구간에는 없다', function () {
   const mk = function (basis) { return pa.parseAccess({ access: { basis: basis, sections: { prep: 'NONE', proposal: 'WRITE', after: 'NONE' }, view_requests: null, proposal_assign: null } }); };
   const h = pt.caseHtml(model(view({ viewer: { is_assignee: false } }), 'PREP_PLAN', { access: mk('PROPOSAL_ASSIGNEE') }));
-  assert.ok(h.indexOf('class="pa-asg-ro"') > 0 && h.indexOf('class="pa-asg-ro"') < h.indexOf('class="ts-detail"'));
+  assert.ok(h.indexOf('class="gd-band"') > 0 && h.indexOf('class="gd-band"') < h.indexOf('class="ts-detail"'));   // 읽기 전용 알림은 상단 띠 한 개(NEXT 176 2차)
   assert.ok(/<button type="button" data-act="go-nav" data-nav="tasks">작업함으로 이동<\/button>/.test(h));
-  assert.ok(h.indexOf('제안서 작성은 작업함에서 진행해 주세요.') > 0 && h.indexOf('이 구간은 읽기만 할 수 있습니다.') > 0);
-  assert.strictEqual((h.match(/class="pa-asg-ro"/g) || []).length, 1, '한 번만');
-  assert.ok(pt.caseHtml(model(view(), 'PREP_PLAN', { access: mk('SALES_ASSIGNEE') })).indexOf('pa-asg-ro') < 0);
-  assert.ok(pt.caseHtml(model(view(), 'PREP_PLAN', {})).indexOf('pa-asg-ro') < 0, 'access 없으면 그대로');
+  assert.ok(h.indexOf('<b>읽기 전용</b> — 제안서 작성·파일 공유는 작업함에서 합니다') > 0 && h.indexOf('이 구간은 읽기만 할 수 있습니다.') < 0);   // 띠 전용 문안(마침표 없음)
+  assert.strictEqual((h.match(/class="gd-band"/g) || []).length, 1, '한 번만');
+  assert.ok(pt.caseHtml(model(view(), 'PREP_PLAN', { access: mk('SALES_ASSIGNEE') })).indexOf('data-nav="tasks"') < 0);
+  assert.ok(pt.caseHtml(model(view(), 'PREP_PLAN', {})).indexOf('data-nav="tasks"') < 0, 'access 없으면 그대로');
   // 12-12 qa F5: 접근 응답이 없어도 view_basis 가 담당자면 2구간에 같은 안내(잠금은 pa.afterPaintGrant), 영업 담당(view_basis 다른 값)은 그대로
-  assert.strictEqual((pt.caseHtml(model(view({ view_basis: 'PROPOSAL_ASSIGNEE', viewer: { is_assignee: false } }), 'PREP_PLAN', {})).match(/class="pa-asg-ro"/g) || []).length, 1);
-  assert.ok(pt.caseHtml(model(view({ view_basis: 'SALES_ASSIGNEE' }), 'PREP_PLAN', {})).indexOf('pa-asg-ro') < 0);
-  assert.ok(pt.caseHtml(model(view({ viewer: { is_assignee: false } }), 'START', { access: mk('PROPOSAL_ASSIGNEE') })).indexOf('pa-asg-ro') < 0, '제안 사전준비 구간에는 없다');
+  assert.strictEqual((pt.caseHtml(model(view({ view_basis: 'PROPOSAL_ASSIGNEE', viewer: { is_assignee: false } }), 'PREP_PLAN', {})).match(/class="gd-band"/g) || []).length, 1);
+  assert.ok(pt.caseHtml(model(view({ view_basis: 'SALES_ASSIGNEE' }), 'PREP_PLAN', {})).indexOf('data-nav="tasks"') < 0);
+  assert.ok(pt.caseHtml(model(view({ viewer: { is_assignee: false } }), 'START', { access: mk('PROPOSAL_ASSIGNEE') })).indexOf('data-nav="tasks"') < 0, '제안 사전준비 구간에는 없다');
   // 읽기 전용 잠금이 이동·다시 시도 단추를 지우지 않는다
   const own = fs.readFileSync(path.join(ROOT, 'js', 'proposalaccess.js'), 'utf8');
   assert.ok(/KEEP_ACT = \[[^\]]*'go-nav'[^\]]*'pd-retry'/.test(own));

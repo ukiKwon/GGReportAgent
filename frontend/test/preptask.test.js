@@ -73,7 +73,7 @@ function stg(over) {
 function SB(over, vo) { return view('IN_PROGRESS', Object.assign({ stages: { BOARD: stg(over) } }, vo || {})); }
 // 제목 아래 '완료 조건' 줄(F7)을 뺀 본문 — 같은 클래스(ts-okline is-note)를 쓰는 다른 줄을 검사할 때 쓴다
 function noCond(h) {
-  return h.replace(/<p class="ts-okline is-note" role="note">(?:<svg[^>]*>.*?<\/svg>)?<span><b>(?:완료 조건|완료로 표시됨|비대상으로 표시됨)<\/b>.*?<\/span><\/p>/, '');
+  return h.replace(/<p class="ts-okline is-note" role="note">(?:<svg[^>]*>.*?<\/svg>)?<span><b>(?:완료 조건|완료로 표시됨|비대상으로 표시됨)<\/b>.*?<\/p>(?:<template id="ts-cond-tpl".*?<\/template>)?/, '');
 }
 
 // ── 구간·단계 정본 ──
@@ -462,9 +462,9 @@ test('bodyHtml 과제 단계: 그 단계에 걸린 과제만, 체크 단추는 p
   const p = pt.bodyHtml(model(view('IN_PROGRESS'), idxOf('PROFIT'), { attach: [] }));
   assert.ok(/data-task="T3"/.test(p) && /data-act="upload"/.test(p), '수익성 분석표 파일 칸');
   const ro = pt.bodyHtml(model(view('IN_PROGRESS', { viewer: { is_assignee: false } }), idxOf('INST_ANALYSIS')));
-  assert.ok(ro.indexOf(prep.T.readonly) >= 0);
+  assert.ok(ro.indexOf(prep.T.roText) < 0);   // 읽기 전용 문장은 본문이 아니라 상단 띠(NEXT 176 2차)
   const pre = pt.bodyHtml(model(view('CONFIRMED'), idxOf('PROFIT')));
-  assert.ok(pre.indexOf(prep.T.tasksLater) >= 0 && !/pp-task/.test(pre));
+  assert.ok(pre.indexOf(prep.T.tasksLater) < 0 && !/pp-task/.test(pre));
 });
 
 test('bodyHtml 제안서 및 서류(PREP_WRITE): 제안서 확정본 표 + 제출서류 목록, 손 체크 절·옛 T4 준비 과제 카드는 없다(12-07)', function () {
@@ -475,7 +475,7 @@ test('bodyHtml 제안서 및 서류(PREP_WRITE): 제안서 확정본 표 + 제�
   assert.ok(h.indexOf('제출서류 목록을 불러오는 중…') > 0, 'm.submitDocs가 없으면 불러오는 중');
   assert.ok(h.indexOf('data-act="sd-gomark"') < 0 && h.indexOf('완료 표시는 담당 영업이 합니다.') < 0);
   const pre = pt.bodyHtml(model(view('CONFIRMED'), idxOf('PREP_WRITE')));
-  assert.ok(pre.indexOf(pt.T.sd.later) > 0 && pre.indexOf('불러오는 중') < 0, '담당자 지정 전에는 목록을 받지 않는다');
+  assert.ok(pre.indexOf(pt.T.sd.later) < 0 && pre.indexOf('불러오는 중') < 0, '담당자 지정 전에는 목록을 받지 않는다(안내는 상단 띠)');
 });
 
 // ── 제출서류 단계 순수 렌더러(design-reviewer 2026-12-03_0018_a90671f8) — 서버 PrepSubmitDocService.list() 응답 모양 그대로 ──
@@ -965,7 +965,7 @@ test('bodyHtml 담당자 및 마감일정(PREP_PLAN): 준비 중·작성 가능 
   const wr = pt.bodyHtml(model(wv, idxOf('PREP_PLAN')));
   assert.ok(!/start-ask/.test(wr) && wr.indexOf('제안서 작성하기') < 0, '작성 가능 건에도 단추 없음(12-13)');
   const c = pt.bodyHtml(model(view('CONFIRMED'), idxOf('PREP_PLAN')));
-  assert.ok(c.indexOf(pt.T.proposalLater) >= 0 && !/plan-ask/.test(c));
+  assert.ok(c.indexOf(pt.T.proposalLater) < 0 && !/plan-ask/.test(c));   // 담당자 지정 전 문장은 상단 띠(NEXT 176 2차)
   const last = pt.bodyHtml(model(view('IN_PROGRESS'), pt.STEPS.length - 1));
   assert.ok(/data-act="ts-next" disabled>마지막 단계</.test(last));
 });
@@ -974,7 +974,7 @@ test('caseHtml: 머리(제목·확정 취소)·알림 줄·구간 줄·단계 �
   const h = pt.caseHtml(model(view('CONFIRMED', { viewer: { can_unconfirm: true, can_request_open: true } }), 0));
   assert.ok(/<h2 id="pp-case-title" class="tm-title" tabindex="-1">청주시<\/h2>/.test(h));
   assert.ok(/data-act="unconfirm-open"/.test(h));
-  assert.ok(h.indexOf(prep.nextLine(view('CONFIRMED'))) >= 0);
+  assert.ok(h.indexOf('<b>' + prep.T.laterHead + '</b>') > 0);
   assert.ok(/class="ts-phases"/.test(h) && /<nav class="ts-steps" id="ts-steps" aria-label="제안 사전준비 단계">/.test(h));
   assert.ok(/<section class="ts-body" id="ts-body" aria-labelledby="ts-step-title">/.test(h));
   assert.ok(/<div id="ts-live" class="sr-only" role="status"><\/div>/.test(h));
@@ -1231,7 +1231,7 @@ test('3단계 펼침형: 안 끝난 과제는 내용이 펼쳐지고 [수정하�
   assert.ok(l.indexOf(pt.T.docLoading) > 0);
   // 담당이 아니면 [수정하기] 없음
   const ro = pt.bodyHtml(model(view('IN_PROGRESS', { viewer: { is_assignee: false } }), idxOf('INST_ANALYSIS'), { docs: docs }));
-  assert.ok(!/data-act="doc-edit"/.test(ro) && ro.indexOf(prep.T.readonly) > 0);
+  assert.ok(!/data-act="doc-edit"/.test(ro) && ro.indexOf(prep.T.roText) < 0);
 });
 
 test('3단계 펼침형: 기관 정보 요약은 확정 판이 있어야 [완료로 표시]를 그린다(12-11)', function () {
@@ -1448,7 +1448,7 @@ test('대본 구간: 담당 영업이 아니고 영업부장도 아니면 숫자
 test('대본 구간: 끝난 건·담당자 지정 전 건은 단추를 감추고 안내만', function () {
   ['CANCELLED', 'CONFIRMED', 'OPEN_PENDING'].forEach(function (cd) {
     const b = scriptBlock(view(cd), BOARD_OK);
-    assert.ok(b.indexOf('data-act="script-open"') < 0 && b.indexOf(pt.T.scriptLater) >= 0, cd);
+    assert.ok(b.indexOf('data-act="script-open"') < 0 && b.indexOf(pt.T.scriptLater) < 0, cd);   // 담당자 지정 전·확정 취소 건은 상단 띠가 안내한다(12-13 F-1)
   });
 });
 
@@ -1820,14 +1820,16 @@ test('F7 완료 조건 줄: 단계 모두 제목 바로 아래, 완료 전·완�
   const E = function (x) { return x.replace(/'/g, '&#39;'); };
   const fin = idxOf('CEREMONY');
   const todo = pt.bodyHtml(model(v, fin));
-  assert.ok(todo.indexOf('<p class="ts-okline is-note" role="note"><span><b>완료 조건</b> ' + E(pt.T.cond.manual) + '</span></p>') > 0);
+  // 완료 조건 문장은 본문이 아니라 [내용 보기] 팝업(template) 안에 있다(NEXT 176 2차)
+  assert.ok(todo.indexOf('<p class="ts-okline is-note" role="note"><span><b>완료 조건</b></span>') > 0 && todo.indexOf('<template id="ts-cond-tpl"') > 0);
+  assert.ok(todo.indexOf('<template id="ts-cond-tpl" data-title="' + E(pt.STEPS[fin].label + ' 완료 조건') + '"><p>' + E(pt.T.cond.manual) + '</p></template>') > 0);
   assert.ok(todo.indexOf('이 단계를 마쳤으면 상태를 고릅니다') < 0, '옛 manualHint 줄은 없다');
   // 완료: 같은 그림 + '완료로 표시됨'
   const done = pt.condHtml(pt.STEPS[fin], v, row({ cells: { CEREMONY: { mark_cd: 'DONE' } } }), MARKS);
-  assert.ok(/^<p class="ts-okline is-note" role="note"><svg class="pb-g done"[^>]*aria-hidden="true">.*<\/svg><span><b>완료로 표시됨<\/b> <span class="ts-note">담당 영업이 아래에서/.test(done));
+  assert.ok(/^<p class="ts-okline is-note" role="note"><svg class="pb-g done"[^>]*aria-hidden="true">.*<\/svg><span><b>완료로 표시됨<\/b><\/span><\/p>$/.test(done));
   // 대상 아님으로 닫힘
   const na = pt.condHtml(pt.STEPS[fin], v, row({ cells: { CEREMONY: { mark_cd: 'NA' } } }), MARKS);
-  assert.ok(/<svg class="pb-g na"/.test(na) && na.indexOf('<b>' + pt.T.cond.na + '</b>') > 0 && na.indexOf('담당 영업이 아래에서') > 0);
+  assert.ok(/<svg class="pb-g na"/.test(na) && na.indexOf('<b>' + pt.T.cond.na + '</b>') > 0 && na.indexOf('담당 영업이 아래에서') < 0);
   // 진행(IN_PROGRESS 칸)은 아직 완료 전 모양
   assert.ok(pt.condHtml(pt.STEPS[fin], v, row(), MARKS).indexOf('<b>완료 조건</b>') > 0);
   // 문안: 단계별

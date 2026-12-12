@@ -113,11 +113,11 @@ test('입찰 없음 알림 마크업은 기관명·기록자 이름을 이스케
   });
 });
 
-test('caseHtml: 입찰 없음 사실 줄은 단계 막대 뒤·다음 한 걸음 앞, 날짜 괄호(기록자 없이), 링크는 canNotice일 때만', () => {
+test('caseHtml: 입찰 없음 사실 줄은 단계 막대 뒤, 날짜 괄호(기록자 없이), 링크는 canNotice일 때만', () => {
   const v = view('IN_PROGRESS', notice({ mode: 'fact_only', can_ack: false }));
   const h = caseOf(v, { canNotice: true });
-  const s = h.indexOf('aria-label="진행 단계"'), b = h.indexOf('class="pp-banner is-nobid" role="note"'), n = h.indexOf('class="pp-next"');
-  assert.ok(s > 0 && b > s && n > b);
+  const s = h.indexOf('aria-label="진행 단계"'), b = h.indexOf('class="pp-banner is-nobid" role="note"');
+  assert.ok(s > 0 && b > s && h.indexOf('class="pp-next"') < 0);
   assert.ok(plain(h).indexOf('이 기관은 이번 회차 입찰 공고가 \'입찰 없음(연장·지정)\'으로 기록되어 있습니다(2026-12-01 수정됨).') >= 0);
   assert.ok(h.indexOf('class="link-btn" data-act="nobid-notice"') > 0);
   assert.strictEqual(caseOf(v, { canNotice: false }).indexOf('data-act="nobid-notice"'), -1);

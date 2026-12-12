@@ -42,6 +42,14 @@
     xDiscard: '담당자 추가를 저장하지 않고 닫습니다.', xOk: '확인', xKeep: '취소',
     mcTitle: '내가 담당인 건', mcEmpty: '담당으로 배정된 건이 없습니다.', mcGo: '제안서 작성으로 이동', mcFail: '제안 준비 화면을 열 수 없습니다. 메뉴 권한을 확인해 주세요.',
     asgRo: 'ⓘ 제안서 작성은 작업함에서 진행해 주세요.', asgRo2: '작업 상황 확인과 파일 공유도 작업함에서 합니다. 이 구간은 읽기만 할 수 있습니다.', asgGo: '작업함으로 이동',
+    // 상단 띠 전용 문안(NEXT 176 2차, design-reviewer 12-13): '굵은 상태 낱말 — 이유 한 줄', 마침표 없음. 옛 roHtml 경로 문구(위)는 그대로 둔다.
+    band: {
+      roRole: function (sec) { return (sec || '이') + ' 구간의 입력·저장은 담당자가 합니다'; },
+      roRejoin: '위쪽 [내가 다시 맡기]를 누르면 바로 쓸 수 있습니다',
+      roWatchStart: '[사전준비 시작]을 누르면 바로 쓸 수 있습니다',
+      ro: function (sec, who) { return (sec || '이') + ' 구간은 읽기만 할 수 있습니다' + (who ? '(승인: ' + who + ')' : ''); },
+      asgRo: '제안서 작성·파일 공유는 작업함에서 합니다'
+    },
     cols: { kind: '업무', org: '소속', name: '이름', lead: '승인할 사람', inst: '기관', role: '내 역할', state: '상태', at: '배정일', target: '대상', approver: '결재자' },
   };
   pa.KIND = { IT: '전산', DS: '디자인' };
@@ -258,6 +266,22 @@
     const T = pa.T;
     return '<div class="pa-asg-ro"><p class="pa-ro" role="note">' + esc(T.asgRo) + ' ' + esc(T.asgRo2) + '</p>' +
       '<button type="button" data-act="go-nav" data-nav="tasks">' + esc(T.asgGo) + '</button></div>';
+  };
+  // 상단 띠 후보(NEXT 176 2차): prep.caseNoticeHtml 이 m.ro 로 받는다. 글은 pa.T 그대로, 앞의 ⓘ 만 뗀다.
+  // 띠 글은 띠 전용 문안(pa.T.band)을 쓴다. '이 구간' 대신 구간 이름 — 띠가 구간 막대 위에 있어 '이 구간'이 가리킬 곳이 없다.
+  const secName = function (phaseKey) { const pt = root.preptask; return pt && pt.phaseLabel ? pt.phaseLabel(phaseKey) : ''; };
+  pa.asgRoItem = function () {
+    const T = pa.T;
+    return { head: '읽기 전용', text: T.band.asgRo,
+      acts: '<button type="button" data-act="go-nav" data-nav="tasks">' + esc(T.asgGo) + '</button>' };
+  };
+  // label = 호출자가 넘긴 구간 이름(로드 순서·root.preptask 에 기대지 않기 위함). 없을 때만 secName 으로 찾는다.
+  pa.roItem = function (acc, phaseKey, view, label) {
+    const B = pa.T.band, vr = acc && acc.view ? acc.view[pa.PHASE_SEC[phaseKey]] : null;
+    const nm = typeof label === 'string' && label ? label : secName(phaseKey);
+    if (pa.isGrantRead(acc, vr)) return { head: '열람 허가됨', text: B.ro(nm, vr ? vr.approver_name : '') };
+    const w = pa.watchRoText(view);
+    return { head: '읽기 전용', text: w === pa.T.roRejoin ? B.roRejoin : w === pa.T.roWatchStart ? B.roWatchStart : B.roRole(nm) };
   };
   // 읽기 전용 구간: 입력·저장·삭제 단추를 없애고 칸을 잠근다. 보기 전용 단추(이전·다음·펼침·내려받기·안내 등)는 남긴다.
   const KEEP_ACT = ['ts-prev', 'ts-next', 'ts-phase', 'go-nav', 'tip', 'doc-toggle', 'download', 'st-sec', 'wr-sec','toggle-void', 'sd-orig', 'sh-memo-tg', 'pd-retry'];

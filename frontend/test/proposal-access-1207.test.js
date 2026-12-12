@@ -67,7 +67,7 @@ test('구간별 상태 3종: 없음 = [결재 요청], 대기 = 검정 문구 + 
   assert.ok(wait.indexOf('상세 내용 확인이 필요하시면') < 0 && wait.indexOf('data-act="pa-view"') < 0);
   const ok = pt.caseHtml(model(0, acc({ prep: 'READ', proposal: 'WRITE', after: 'NONE' }, { prep: REQ('APPROVED'), after: REQ('NONE') }, null)));
   assert.ok(ok.indexOf('id="pa-veil"') < 0 && ok.indexOf('ts-detail') > 0);
-  assert.ok(ok.indexOf('열람 허가됨 — 이 구간은 읽기만 할 수 있습니다. (승인: 한결재)') > 0 && ok.indexOf('class="pa-ro"') > 0);
+  assert.ok(ok.indexOf('<b>열람 허가됨</b> — 제안 사전준비 구간은 읽기만 할 수 있습니다(승인: 한결재)') > 0 && ok.indexOf('class="gd-band"') > 0);   // 상단 띠 한 개(NEXT 176 2차)
   // 3번 구간은 구간마다 따로 — 대기
   const after = pt.caseHtml(model(idxOf('RESULT'), acc(MEMBER, { prep: REQ('NONE'), after: REQ('PENDING', { req_id: 'R9' }) }, null)));
   assert.ok(after.indexOf('data-req="R9" data-sec="AFTER"') > 0);

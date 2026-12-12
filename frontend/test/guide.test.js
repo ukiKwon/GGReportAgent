@@ -21,6 +21,11 @@ test('bandHtml: 글은 이스케이프하고 톤 수식을 붙인다', function 
   assert.ok(h.indexOf('gd-band is-warn') > 0);
 });
 
+test('bandHtml: 글이 비면 줄표를 뺀다(NEXT 176 2차)', function () {
+  const h = guide.bandHtml({ head: 'a', text: '' });
+  assert.ok(h.indexOf(' — ') < 0 && h.indexOf('<b>a</b></span>') > 0);
+});
+
 test('helpBtn·popHtml: 단추 속성과 팝업 틀', function () {
   const b = guide.helpBtn('pt-help');
   assert.ok(b.indexOf('data-gd-pop="pt-help"') > 0 && b.indexOf('aria-haspopup="dialog"') > 0 && b.indexOf('읽는 법') > 0);
