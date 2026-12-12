@@ -943,3 +943,8 @@
 - 현재: 규칙 확정, 구현 전. 팝업 단추는 팀 결정 ⓐ [목표 기관 결재 요청]+[닫기](자동 이어 올림 없음). 관심 건 배정 시도 때도 같은 팝업(사용자 12-13 A).
 - 다음 한 걸음: backend-dev가 NEXT 156의 '제출 전 목표 전환 요구' 서버 경로를 확인하고 두 입구([제안 준비완료]·S3 [제출 결재 요청]) 모두 서버에서 막게 설계.
 - 자세히: planner 12-12 밤 보고 ③ 179절.
+
+### 180. 12-13 검토 후속(주요 일정·달력·관심 건 판정) [담당: backend-dev → frontend-dev → planner]
+- 현재: fe0ba8ba(178·179 마감·달력 공유·목표 결재 같은 연도) 커밋, qa 조건부 통과·security 차단 없음. 남은 것: ① 관심 건 화면 판정(건 대상·금고 순위)과 팝업 ADD(대상·순위 없음)가 다른 칸을 봄 → 화면 NONE인데 서버 409(qa P2-1) ② 기관IT 부장 공유 열람자의 달력 구간 가림 누락·조직 꺼짐 때 자기 배정 건까지 칸 제한(qa P2-3·security F2) ③ 대표 홈 달력(eh.calendarItems)은 범위 밖 칩이 눌림·exec-home events 가 칸 제한 줄에 bid_case_id 실음 vs 달력 API 비움(qa P3-2·security F1) ④ maincal 범위 밖 중복 제거 키가 다른 건을 합침(P3-1) ⑤ listedForShared 상한 미반영·달력 감사 칸 제한 표시 CAL_*_X·취소 건 403 우선(security F3~F5) ⑥ 결재 중 ADD/TO_GOAL TO_YEAR null 데이터 확인(F7) ⑦ 기획: 단계 막대 4칸째 뜻(새 흐름에선 도달 안 함), 중단 확인창 문구, 연말 관심→목표 연도 '올해' 고정, 동료 목표 승인 뒤 내 관심 건(Q-2026-12-13-watch-goal-after-peer, 미질문).
+- 다음 한 걸음: backend-dev(opus)가 ①②③⑤ 설계 한 번에 → -write → qa. 프런트 ③④는 그 뒤.
+- 자세히: handoff/agents/qa-verifier/2026-12-13_0818_a36b64e4.md, handoff/agents/security/2026-12-13_0814_af9bf9e7.md, handoff/agents/planner/2026-12-13_0801_a6fb993c.md.
