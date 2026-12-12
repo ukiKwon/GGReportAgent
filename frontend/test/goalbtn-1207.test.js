@@ -147,7 +147,7 @@ test('12-07 보정: 이전 칸(관심 기관), 팝업 문구·단추 글자(부�
   assert.ok(plain.indexOf('>바로 반영</button>') > 0 && plain.indexOf('영업부장은 결재 없이 바로 반영합니다') > 0);
   const ap = tc.dialogHtml({ mode: 'APPROVAL', items: [item], role: '영업팀' }, ctx);   // 팀원·팀장: 결재 요청
   assert.ok(ap.indexOf('>결재 요청</button>') > 0);
-  assert.ok(D.indexOf("const gm0 = gbModel(rec); if (gm0 && gm0.watch === 'on') item.add.wasWatch = true;") > 0);
+  assert.ok(D.indexOf("const gm0 = gbModel(rec); if ((gm0 && gm0.watch === 'on') || env.wasWatch === true) item.add.wasWatch = true;") > 0);   // NEXT 179: 관심 건 팝업에서 온 경우도 '이전'은 관심 기관
   assert.ok(D.indexOf("mode === 'DIRECT' ? '목표에 넣기' : ''") > 0 && D.indexOf('goText: goText, noHint: mode === \'DIRECT\'') > 0);
   assert.ok(D.indexOf('(goText || tc.GO_TEXT[d.mode])') > 0 && D.indexOf('목표에 넣었습니다.') > 0);
   // 개원 확인 필요 기관: 관심만. 단추 마크업 조각은 모든 기관에 붙는다

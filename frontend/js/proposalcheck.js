@@ -13,6 +13,7 @@
     ALREADY_SUBMITTED: '이미 제출을 완료했습니다.',
     CASE_CLOSED: '종료된 입찰 건입니다.',
     SUBMIT_INCOMPLETE: '제출 결재 요청에 필요한 조건을 확인해 주세요.',
+    WATCH_GOAL_REQUIRED: '관심 기관 건은 목표 기관이 된 뒤에 제출 결재를 요청할 수 있습니다. 목표 기관 결재를 요청하고, 승인되면 [제출 결재 요청]을 다시 누르세요.',   // 팝업을 못 열 때만 상태 줄로(NEXT 179)
     APPROVER_NOT_RESOLVED: '결재자를 정할 수 없습니다. 시스템 관리자에게 문의해 주세요.'
   };
   const TEAM = { '영업': '영업팀', '영업팀': '영업팀', SALES: '영업팀', '전산': '전산팀', '전산팀': '전산팀', IT: '전산팀' };
@@ -131,7 +132,27 @@
     const detail = body.detail && typeof body.detail === 'object' ? body.detail : body;
     throw Object.assign(new Error(), {
       status: response.status, code: detail.code || body.code, missing: detail.missing || body.missing,
-      display: detail.message || body.message || (typeof body.detail === 'string' ? body.detail : '')
+      display: detail.message || body.message || (typeof body.detail === 'string' ? body.detail : ''),
+      goal_request: detail.goal_request, can_request_goal: detail.can_request_goal   // 관심 건 409(WATCH_GOAL_REQUIRED, NEXT 179)
+    });
+  }
+  // 관심 건 제출 409 → '목표 기관 결재 먼저' 팝업. 목록·상세 응답에 기관 id가 없어 결재 창을 열 때 건 상세(GET /bidcases/{id}/prep)에서 받아 온다. 못 열면 false.
+  function openWatchGoal(s, p, error) {
+    const g = root.guide, view = p.view || {};
+    if (!g || !g.openWatchGoalFor) return false;
+    const wd = g.watchGoalOf(error);
+    if (!wd.state) return false;
+    const recOf = function (instId) { return { institutionId: str(instId), name: str(view.institution_name), region: '' }; };
+    return g.openWatchGoalFor({
+      entry: 'check', fallback: '[data-submit]', screen: 'proposal_check', wd: wd,
+      recAsync: function () {
+        if (view.institution_id) return recOf(view.institution_id);
+        return request('/bidcases/' + p.id + '/prep', { headers: { 'X-Screen-Id': 'prep_detail', 'X-Button-Id': 'open' } })
+          .then(function (r) { return r.json(); }).then(function (j) { return recOf(j && j.institution_id); });
+      },
+      flash: function (text) { if (current(s, p)) { p.notice = text; } },
+      repaint: function () { if (current(s, p)) open(s, p.id, { notice: p.notice, focus: true }); },   // 다시 그린 뒤 커서는 제목으로(입구 단추는 상태가 바뀌어 없어질 수 있다)
+      alive: function () { return current(s, p); }
     });
   }
   function errorText(error, fallback) {
@@ -196,6 +217,12 @@
     } catch (error) {
       if (!current(s, p)) return;
       p.busy = false;
+      if (error.status === 409 && error.code === 'WATCH_GOAL_REQUIRED') {   // 관심 건(NEXT 179): 본문 메시지 줄 대신 팝업. 팝업을 못 열 때만 상태 줄로
+        p.error = ''; p.missing = [];
+        paint(s);
+        if (!openWatchGoal(s, p, error)) { p.error = errorText(error, ''); paint(s); }
+        return;
+      }
       p.error = errorText(error, '제출 결재를 요청하지 못했습니다.');
       p.missing = items(error.missing);
       if (error.status === 409 || error.status === 403) {

@@ -828,8 +828,9 @@
   // m: { view, history, attach, role, meEmp, confirm, uploading, showVoid }
   prep.bandHtml = function (view) {
     const watch = !!view && view.origin_cd === 'WATCH';
+    const mine = watch && !!view.viewer && view.viewer.goal_request === 'MINE';   // 내가 올린 목표 결재가 진행 중(NEXT 179, 사용자 12-13) — 상태 이름표, 안내 문장 아님
     const ico = watch ? '<path d="M7 11.8C3.6 9.4 2 7.6 2 5.6a2.6 2.6 0 0 1 5-1 2.6 2.6 0 0 1 5 1c0 2-1.6 3.8-5 6.2z"/>' : '<circle cx="7" cy="7" r="5.2"/><circle class="dot" cx="7" cy="7" r="1.6"/>';
-    return '<div class="gw-band ' + (watch ? 'watch' : 'goal') + '"><svg viewBox="0 0 14 14" aria-hidden="true">' + ico + '</svg>' + (watch ? '관심 기관' : '목표 기관') + '</div>';
+    return '<div class="gw-band ' + (watch ? 'watch' : 'goal') + '"><svg viewBox="0 0 14 14" aria-hidden="true">' + ico + '</svg>' + (watch ? (mine ? '관심기관<span aria-hidden="true"> → </span><span class="sr-only">에서 </span>목표 결재 중' : '관심 기관') : '목표 기관') + '</div>';
   };
   // 머리: 기관 이름·상태 배지·확정 줄·[확정 취소]/[중단] (담당자 줄은 적지 않는다 — 사용자 12-11, 담당자는 1단계 본문에서 본다)
   prep.caseHeadHtml = function (m) {
@@ -1215,7 +1216,8 @@
     const m = root.proposalaccess;
     if (!m || !m.ctl) return null;
     if (!paCtl) paCtl = m.ctl({ S: function () { return S; }, req: req, ui: ui, doc: document, repaint: repaintKeep,
-      reload: function (id) { if (S.selected === id) loadDetail(id); }, flash: function (t) { setFlash(t); }, err: function (t) { setPerr(t); } });
+      reload: function (id) { if (S.selected === id) loadDetail(id); }, flash: function (t) { setFlash(t); }, err: function (t) { setPerr(t); },
+      watchGoal: function (e) { return openWatchGoalPop('assign', e); } });   // 관심 건 [+ 담당자 추가]·[배정 요청] 409 → 목표 기관 결재 먼저 팝업(NEXT 179)
     return paCtl;
   }
 
@@ -2724,11 +2726,33 @@
         S.sub = null; invalidateCache(); S.refocus = '#ts-sub-state'; loadDetail(id); return;
       }
       sb.busy = false;
+      if (e && e.status === 409 && code === 'WATCH_GOAL_REQUIRED') {   // 관심 건(NEXT 179): 본문 오류 줄 대신 팝업. 팝업을 못 열 때만 상태 줄(submitErrText)
+        S.sub = null; S.refocus = '[data-act="sub-go"]';
+        if (!openWatchGoalPop('submit', e)) { S.sub = sb; sb.err = pt.submitErrText(409, code); }
+        paintCase();
+        return;
+      }
       sb.missing = e && e.status === 409 && code === 'SUBMIT_INCOMPLETE' && Array.isArray(det.missing) ? det.missing : [];
       sb.err = sb.missing.length ? '' : pt.submitErrText(e && e.status, code);
       S.refocus = '[data-act="sub-go"]';
       paintCase();
     });
+  }
+
+  // 관심 건 '목표 기관 결재 먼저' 팝업(NEXT 179, design-reviewer 12-13). e = 409 오류(detail 에 goal_request·can_request_goal) 또는 viewer 모양 { goal_request, can_request_goal, message }.
+  // 결재 창이 열려 보내면 flash 줄에 결과, 이어서 상세를 다시 읽는다(viewer.goal_request 가 MINE 으로 바뀐다). 못 열면 false.
+  function openWatchGoalPop(entry, e) {
+    const g = root.guide, v = (S.detail && S.detail.view) || {}, vw = v.viewer || {}, id = S.selected, s0 = S;
+    if (!g || !g.openWatchGoalFor || !id) return false;
+    let wd = e && (e.status === 409 || e.detail) ? g.watchGoalOf(e) : { state: str(e && e.goal_request), can: !!(e && e.can_request_goal === true), message: '' };
+    if (!wd.state) wd = { state: str(vw.goal_request), can: vw.can_request_goal === true, message: wd.message };
+    if (!wd.state) return false;
+    const back = entry === 'assign' ? '#pa-asg-open' : '[data-act="sub-go"]';
+    return g.openWatchGoalFor({ entry: entry, fallback: back, screen: 'prep_detail', wd: wd,
+      rec: { institutionId: str(v.institution_id), name: str(v.institution_name), region: '' },
+      flash: function (t) { if (s0 === S && S.selected === id) setFlash(t); },
+      repaint: function () { if (s0 === S && S.selected === id) { invalidateCache(); S.refocus = back; loadDetail(id); } },
+      alive: function () { return s0 === S && S.selected === id; } });
   }
 
   function onReopen() {

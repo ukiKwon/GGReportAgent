@@ -453,6 +453,7 @@
     subNot: '아직 제출하지 않았습니다.', subDone: function (d) { return d ? '제출함 · ' + d : '제출함'; }, subPend: '영업팀장 확인 대기',
     subOk: '영업팀장 확인을 올렸습니다.', subCancelOk: '제출 요청을 취소했습니다.',
     subFail: '제출하지 못했습니다. 아래 과정을 먼저 끝내세요.', subFailGeneric: '제출하지 못했습니다. 끝나지 않은 과정이 있습니다. 화면을 새로 고쳐 확인하세요.',
+    subErrWatchGoal: '관심 기관 건은 목표 기관이 된 뒤에 제안 준비완료를 올릴 수 있습니다. 목표 기관 결재를 요청하고, 승인되면 [제안 준비완료]를 다시 누르세요.',   // 팝업을 못 열 때만 쓰는 상태 줄(NEXT 179)
     subErrPerm: '제출은 이 건의 담당 영업만 할 수 있습니다.', subErrGone: '이 건의 제출 상태가 바뀌었습니다. 화면을 새로 고쳐 확인하세요.',
     subErr400: '제출하지 못했습니다. 화면을 새로 고쳐 다시 시도하세요.', subErrNet: '연결이 끊겨 제출하지 못했습니다. 연결을 확인하고 다시 누르세요.',
   };
@@ -3276,7 +3277,7 @@
   // 1단계: 배정 상자(+ 맨 아래 마감일) → (12-11 사전준비 승인 요청 줄 삭제) 옛 건의 승인 대기 안내·WRITABLE [제안서 작성하기]만 남는다. 작성 중 줄은 그리지 않는다. [제안서 작성하기]는 pt.PREP4.startBtn 이 켜져 있고 WRITABLE 일 때만
   pt.p4PlanHtml = function (m, v) {
     const due = pt.dueBoxHtml(m);
-    let box = pxa && m.access ? pxa.assignBoxHtml(m.access, m.pa, due) : '';
+    let box = pxa && m.access ? pxa.assignBoxHtml(m.access, m.pa, due, v) : '';
     if (!box || box.indexOf('class="pa-due"') < 0) box += '<div class="pa-sec" id="pd-sec"><div class="pa-sec-b">' + due + '</div></div>';   // 배정 상자가 없거나 꺼진 건: 마감일은 따로 한 상자
     const sc = str(v.state_cd);
     const end = PROPOSAL_STATES.indexOf(sc) >= 0 ? prep.endHtml(v, { confirm: m.confirm, withdrawing: m.withdrawing }, pt.PREP4.startBtn && !m.leadLocked ? { startOnlyWritable: true } : { noStart: true }) : (sc === 'CANCELLED' ? '' : note(T.proposalLater));
@@ -3314,7 +3315,7 @@
     const K = T.p4;
     if (status === 400) return K.subErr400;
     if (status === 403) return K.subErrPerm;
-    if (status === 409) return code === 'SUBMIT_INCOMPLETE' ? K.subFailGeneric : K.subErrGone;
+    if (status === 409) return code === 'SUBMIT_INCOMPLETE' ? K.subFailGeneric : (code === 'WATCH_GOAL_REQUIRED' ? K.subErrWatchGoal : K.subErrGone);
     if (status === 404) return K.subErrGone;
     return K.subErrNet;
   };

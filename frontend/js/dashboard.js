@@ -1643,6 +1643,7 @@
     return { rec: m.rec, screen: ['bid_board', 'map_popover', 'bid_notice'].indexOf(m.screen) >= 0 ? m.screen : 'bid_notice', flash: dmFlash, repaint: dmRepaint, alive: function () { return dm.cur === m; }, scope: function () { return m.el; } };
   }
   function gbFocus(env, kind) {
+    if (typeof env.focus === 'function') { env.focus(); return; }   // 다른 화면(제안 준비·제안서 확인)이 연 창은 그 화면의 입구 단추로
     const s = env.scope && env.scope(), t = s && s.querySelector ? s.querySelector('[data-gb="' + kind + '"]') : null;
     if (t && t.focus) t.focus();
   }
@@ -1682,7 +1683,7 @@
     if (!id) { env.flash('서버에 등록되지 않은 기관이라 목표 기관으로 요청할 수 없습니다.', true); return; }
     const year = Number(D.year) || todayDate().getFullYear();
     const item = tc.addItem(1, { id: id, name: rec.name || '', regionName: dash.regionName(rec.region), year: year, tag: '', tagName: '확인 필요', memo: '' });
-    const gm0 = gbModel(rec); if (gm0 && gm0.watch === 'on') item.add.wasWatch = true;   // '이전' 칸이 내 관심 기관 상태를 말하게
+    const gm0 = gbModel(rec); if ((gm0 && gm0.watch === 'on') || env.wasWatch === true) item.add.wasWatch = true;   // '이전' 칸이 내 관심 기관 상태를 말하게(관심 건 팝업에서 온 경우 env.wasWatch)
     const goText = mode === 'DIRECT' ? '목표에 넣기' : '';   // 영업부장은 결재 없이 바로 반영(사용자 12-07) — 단추 글자도 동작대로. 팀원·팀장은 기본 '결재 요청'
     const w = document.createElement('div');
     w.innerHTML = tc.dialogHtml({ mode: mode, items: [item], reason: '', role: role(), skipAvail: tc.skipAvail(D), skip: false, goText: goText, noHint: mode === 'DIRECT' }, { years: [year], tags: [], reasons: [], terms: {} });
@@ -1767,9 +1768,32 @@
     dl.open(ov, {
       isDirty: function () { return !!String(d.reason).trim(); },
       onClose: function () { d.gone = true; if (ov.parentNode) ov.parentNode.removeChild(ov); if (gb.dlg === d) gb.dlg = null; },
-      restoreFallback: function () { const s = env.scope && env.scope(); return s && s.querySelector ? s.querySelector('[data-gb="goal"]') || s.querySelector('[data-gb="watch"]') : null; }
+      restoreFallback: function () {
+        if (typeof env.fallback === 'function') return env.fallback();   // 다른 화면이 연 창은 그 화면의 입구 단추
+        const s = env.scope && env.scope(); return s && s.querySelector ? s.querySelector('[data-gb="goal"]') || s.querySelector('[data-gb="watch"]') : null;
+      }
     });
+    return true;
   }
+  // 공용 입구(NEXT 179): 관심 건 팝업 등 다른 화면이 같은 결재 창을 연다. rec = { institutionId, name, region }, env = { screen, flash, repaint, alive, focus?, fallback? },
+  // opts = { wasWatch, beforeOpen() }. 목표 기관 자료(GET /bid-targets)를 새로 받은 뒤, 열 수 있음을 확인하고 beforeOpen()(팝업 닫기·입구 단추 focus)을 부른 다음 창을 연다.
+  // 열 수 없으면 Error(userText 있음)로 거절한다 — 호출한 팝업이 .dlg-err 에 보인다. env.screen 은 서버 허용 목록(TargetUiIds: bid_board·map_popover·bid_notice) 밖이면 bid_notice.
+  const GB_SCREENS = ['bid_board', 'map_popover', 'bid_notice'];
+  dash.goalModeNow = function () { const tc = TC(), D = btnData(); return tc && D && tc.modeOf ? tc.modeOf(D) : null; };
+  dash.openGoalAdd = function (rec, env, opts) {
+    const o = opts || {};
+    const fail = function (t) { const e = new Error(t || 'NOT_READY'); e.userText = t || ''; return e; };
+    if (!rec || !env) return Promise.reject(fail(''));
+    const e2 = Object.assign({}, env, { rec: rec, wasWatch: o.wasWatch === true, screen: GB_SCREENS.indexOf(env.screen) >= 0 ? env.screen : 'bid_notice' });
+    return gbRefresh().then(function () {
+      const tc = TC(), D = btnData();
+      if (!String(rec.institutionId || '')) throw fail('서버에 등록되지 않은 기관이라 목표 기관으로 요청할 수 없습니다.');
+      if (gb.dlg || !tc || !root.dlg || !D || !tc.modeOf(D)) throw fail('');
+      if (typeof o.beforeOpen === 'function') o.beforeOpen();
+      if (!gbOpenAdd(null, e2)) throw fail('');
+      return true;
+    });
+  };
 
   function renderAll() { if (!M) return; renderBanner(); renderNotice(); renderStrip(); renderList(); renderPane(); }
 

@@ -288,6 +288,7 @@
     if (vw.can_withdraw_open === true) out.push('withdraw');
     if (acc && acc.basis === 'SALES_LEAD') out.push('assignee-change');
     if (acc && acc.assign && acc.assign.enabled === true) out.push('pa-add-open', 'pa-asg-rel', 'pa-asg-rel-no', 'pa-asg-cancel', 'pa-asg-retry');
+    else if (acc && acc.assign && pa.watchGoalViewer(view)) out.push('pa-add-open');   // 관심 건 [+ 담당자 추가](NEXT 179)
     return out;
   };
   pa.afterPaint = function (box, acc, phaseKey, view) {
@@ -324,11 +325,21 @@
   };
   // 제안서 담당자 배정 상자(영업 개설 팀) — acc.assign이 없으면 상자 자체가 없다. st = prep 상태의 pa 조각 { assign:{state,d}, sel, skip, relAsk, busy, err }
   // extra = 상자 맨 아래에 붙일 마크업(호출자가 이미 이스케이프한 것 — 1단계의 제출 마감일 칸). 켜진 상자의 불러오는 중·오류·정상 상태에만 붙는다.
-  pa.assignBoxHtml = function (acc, st, extra) {
+  // 관심 건(목표 기관 아님)의 안쪽 사람(♥ 주인·활성 담당)이면 viewer 의 goal_request·can_request_goal 을 돌려준다(NEXT 179). 그 밖은 null.
+  pa.watchGoalViewer = function (view) {
+    const vw = (view && view.viewer) || {}, st = str(vw.goal_request);
+    if (!st || !(vw.is_watch_owner === true || vw.is_assignee === true)) return null;
+    return { goal_request: st, can_request_goal: vw.can_request_goal === true };
+  };
+  pa.assignBoxHtml = function (acc, st, extra, view) {
     const T = pa.T, a = acc && acc.assign;
     const ex = extra ? String(extra) : '';
     if (!a) return '';
     const head = function (sum) { return '<div class="pa-sec-h"><span class="pa-n">1</span><span>' + esc(T.asgTitle) + '</span><span class="pa-sum">' + sum + '</span></div>'; };
+    if (!a.enabled && str(a.reason).indexOf('WATCH') === 0 && pa.watchGoalViewer(view)) {   // 관심 건: 상자와 [+ 담당자 추가]를 보인다 — 누르면 목표 기관 결재 먼저 팝업(후보 목록은 목표 건만 받는다)
+      return '<div class="pa-sec" id="pa-assign">' + head('') + '<div class="pa-sec-b"><div class="pa-row"><button type="button" class="pa-pri" id="pa-asg-open" data-act="pa-add-open" aria-haspopup="dialog">' + esc(T.asgOpen) + '</button></div>' +
+        '<p class="pa-err" id="pa-asg-err" role="alert">' + esc(st && st.err || '') + '</p></div></div>';
+    }
     if (!a.enabled) {
       const why = pa.offText(a.reason);
       return '<div class="pa-sec pa-off" id="pa-assign">' + head(esc(T.asgOffSum)) + '<div class="pa-sec-b"><p class="pa-strong">' + esc(why) + '</p>' +
@@ -599,6 +610,8 @@
     }
     function openAdd() {
       const s = S(), p = st(), d = p.assign && p.assign.d;
+      const wv = pa.watchGoalViewer(s.detail && s.detail.view);   // 관심 건: 사람을 고르는 창 대신 '목표 기관 결재 먼저' 팝업(NEXT 179) — 이름을 다 고른 뒤 막히지 않게
+      if (wv) { if (!p.busy && !s.nextAsk && !s.modal && !s.nb && typeof env.watchGoal === 'function') env.watchGoal(wv); return; }
       if (!d || !d.can_request || p.busy || s.nextAsk || s.modal || s.nb) return;
       if (!pa.candidateRows(d).some(function (r) { return !r.off; })) return;
       p.err = ''; p.add = pa.newAdd(); p.add.d = d; p.dlg = { kind: 'add', opener: env.doc.activeElement };
@@ -662,6 +675,11 @@
           next(k + 1);
         }).catch(function (e) {
           if (S() !== s) return;
+          if (e && e.status === 409 && code(e) === 'WATCH_GOAL_REQUIRED' && typeof env.watchGoal === 'function') {   // 화면 자료가 낡았다 — 보낼 수 없는 내용이라 확인 없이 고르는 창을 닫고 팝업(NEXT 179)
+            p.busy = false; s.nextBusy = false; p.add = null; hideDlg(); p.dlg = null;
+            if (!env.watchGoal(e)) { p.err = msg(e); env.repaint(); }
+            return;
+          }
           finish((by[emps[k]] ? by[emps[k]].name : '') + ': ' + msg(e));   // 실패한 사람부터는 오른쪽 명단에 그대로 남긴다
         });
       })(0);
