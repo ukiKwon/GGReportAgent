@@ -12034,6 +12034,49 @@
       "answer": "권장안: 날짜·장소 칸만 열어 두고 고치면 팀장에게 쪽지",
       "next": "NEXT 167",
       "appliedRef": "68133e49·01fa715b"
+    },
+    {
+      "id": "Q-2026-12-13-shared-schedule",
+      "askedAt": "2026-12-13",
+      "status": "done",
+      "answeredAt": "2026-12-13",
+      "source": "main",
+      "summary": "모든 부장·본부장이 대표와 같은 주요 일정 목록, 부장 칸 수정 범위, 보는 범위 표시 이름",
+      "answer": "부장=기관영업·기관사업·기관IT개발부, 자기 부서만 넣고 빼기, 본부장도 대표와 같음, 표시 일정 범위",
+      "next": "—",
+      "appliedRef": "7b720eb5·4a157abe"
+    },
+    {
+      "id": "Q-2026-12-13-exec-attend-multi",
+      "askedAt": "2026-12-13",
+      "status": "done",
+      "answeredAt": "2026-12-13",
+      "source": "main",
+      "summary": "본부장이 여러 명일 때 본부장 칸 범위",
+      "answer": "본부장은 한 명 — 지금대로(모든 행사의 본부장 칸 고침)",
+      "next": "—",
+      "appliedRef": "7b720eb5"
+    },
+    {
+      "id": "Q-2026-12-13-calendar-scope",
+      "askedAt": "2026-12-13",
+      "status": "answered",
+      "answeredAt": "2026-12-13",
+      "source": "main",
+      "summary": "머리 띠 월 달력도 부장·본부장에게 전체로",
+      "answer": "권장안: 주요 일정 목록과 같게, 범위 밖은 칸 제한",
+      "next": "달력 범위 서버 적용 중"
+    },
+    {
+      "id": "Q-2026-12-13-db105",
+      "askedAt": "2026-12-13",
+      "status": "done",
+      "answeredAt": "2026-12-13",
+      "source": "main",
+      "summary": "DB 105 각 PC 적용",
+      "answer": "적용 끝(사용자)",
+      "next": "NEXT 178",
+      "appliedRef": "030ce6d3"
     }
   ]
 }

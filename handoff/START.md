@@ -1,29 +1,26 @@
 # 다음 세션 시작점 (항상 최신 1개 — 덮어쓴다)
 
-## 2026-12-11(금) 18:20 snrnd PC 마무리 — 다른 PC에서 이 절부터
-- 브랜치 kgi-report-web-dev, 오늘 커밋 전부 푸시. 기록: handoff/2026-12-11_summary.md `## Session 18:20`. 지난 START(미해결 상기·불변 목표·PC별 환경)는 handoff/archive/START_2026-12-10.md.
+## 2026-12-13(일) 08:10 snrnd PC — 이 절부터
+- 브랜치 kgi-report-web-dev. 원격보다 약 22커밋 앞섬(18:00 자동 마무리에서 PUSH-GATE 뒤 푸시). 8080 = 7b720eb5.
+- 근거: PM 순서 handoff/agents/pm/ 의 12-13 아침 보고(최신), 지난 START는 handoff/archive/START_2026-12-10.md.
 
-### 0. 다른 PC 시작 절차 (main, 묻지 않고)
-1. `git fetch` → `git pull`. 같은 NEXT 항목을 두 PC가 잡지 않는다.
-2. MySQL: `netstat -ano | grep :3306`, 꺼져 있으면 `C:\dev\mysql-start.cmd`.
-3. DB(사용자, 비밀번호): `node kgi-ggreport-web/tools/db/apply-mysql.mjs --status` → 098·099까지 적용(095·096도 없으면). DB 먼저, 서버 나중.
-4. 8080은 깨끗한 worktree(`../_gg_build`)에서 HEAD WAR 빌드 → war를 scratchpad로 복사 → kgi-ggreport-web에서 `java -jar`.
-5. 환경 점검(CLAUDE.md 3절).
+### 1. 이어갈 일 (PM 12-13 순서)
+1. 178/179 마감 한 바퀴 — 서버(goal_change_mode·TargetUiIds prep_detail/proposal_check·제안서 확인 institution_id), 화면('사전준비 승인' 정리·[제안서 작성하기] 임시 단추 제거·작업함 빈 상태·design 0039 F4~F6). 근거 handoff/agents/design-reviewer/2026-12-13_0039_af0a3017.md, handoff/agents/backend-dev/2026-12-13_0013_a2ff804c.md.
+2. 병렬: 164 ReDoS(handoff/agents/security/2026-12-11_*_a71d8400.md 4절), planner 문서(179 security F4, 00_공통 45행, backend 0013 7절 팀 결정, 규칙 충돌 7건 질문 문안).
+3. NEXT 176 2차(기관 상세 띠 하나로) — handoff/agents/frontend-dev/2026-12-12_2334*.md 6절, design-reviewer 2026-12-12_2342.
+4. 18:00 전 PUSH-GATE(security·pm·cleaner·design-reviewer).
+- 답 오면: 주요 일정 F2·F3·F6(handoff/agents/security/2026-12-13_0145_a9209025.md) 서버 한 바퀴, 머리 띠 달력 범위.
 
-### 1. 이어갈 일 (순서, 근거는 NEXT 같은 번호)
-1. 요구사항 파악 `docs/요구사항 파악/index_2026-12-11.html`(밀린 금요일 몫, 병렬).
-2. bae9900b 실화면 확인(영업 담당 계정) — NEXT 172.
-3. NEXT 170 금액 표+DB 100 — handoff/agents/backend-dev/2026-12-11_1652_a12e3d2a.md.
-4. NEXT 172 서버 후속(잠금 순서, backend-dev opus) — handoff/agents/security/2026-12-11_1537_a9ad5c73.md.
-5. NEXT 159 제안 이력(security 재확인부터) → 160 → 163 → 161(DB 101, 단독) → 164·158.
-- 병렬(planner): 168 화면별 표, 163 진입 길, 탈락 건 협약 자료, 160 1·2금고 정의.
-
-### 2. 다시 물을 것
-- NEXT 171: '다음 확인일' 뜻, 협약 주기 관리 범위.
-- Q-2026-11-24-82: 옛 PC 월요일 공고 자동 수집 실행기(다음 12-14 09:00).
+### 2. 답 대기 질문
+- Q-2026-12-13-exec-attend-multi: 본부장이 여러 명인가(본부장 칸 덮어쓰기).
+- Q-2026-12-13-calendar-scope: 머리 띠 월 달력도 부장·본부장에게 전체로?
+- DB 105 각 PC 적용 결과(apply-mysql.mjs --status).
 
 ### 3. 오늘 정한 것 (다시 묻지 않음)
-진행 띠는 사용자가 예시를 줄 때까지 보류(169) / 목표·관심은 상세 머리 띠, 대시보드 열 없음 / 잠금 문구에 '푸는 방법' 없음, 단추는 [잠금 해제] / 금액 표 이관 안내 문구 없음 / 은행별 보유현황 B+C+A / 시험 계정 A대리~H과장.
+- 모든 부장(기관영업·기관사업·기관IT개발부)·본부장 = 대표와 같은 주요 일정 목록, 범위 밖 줄 칸 제한, 부장 칸 자기 부서만, 표시 '일정 범위'(7b720eb5·4a157abe).
+- 작업함 작업 = 배정 결재 승인 때(영업 작업 함께, 관심 건 없음). 관심 건 [제안 준비완료]·배정 → '목표 기관 결재 먼저' 팝업. 이름표 '관심 기관 → 목표 결재 중'.
+- 계정 이름 숫자(1대리~19부부장), 안내 띠 A안, 기관 상세 '다음 한 걸음' 줄 삭제.
 
 ### 4. 주의
-- 매퍼 XML 편집 뒤 속성 사이 공백 확인. 전체 mvn과 Playwright는 한 번에 한 세션.
+- 주말 고침은 docs/시험안내/2026-12-11_1100_main_시나리오시험_발견.html 한 곳에 상태 갱신(10분 크론).
+- 전체 mvn과 8080은 같은 target/ — 시험 뒤 재기동.
