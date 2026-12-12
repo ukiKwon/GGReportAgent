@@ -31,8 +31,12 @@ public class EventSchedReader {
 
     static String key(String bid, String ev) { return bid + "|" + ev; }
 
-    /** 목표 건의 현재 개정 — "건|행사" → 줄. */
-    @Transactional(readOnly = true)
+    /**
+     * 목표 건의 현재 개정 — "건|행사" → 줄.
+     * 12-12 noRollbackFor — 부르는 쪽 읽기 트랜잭션(ExecHomeService.cases)에 참여하는 프록시라, 여기서 던진 예외가 바깥 트랜잭션을 rollback-only 로 표시해
+     * 호출자가 잡아도 커밋 때 UnexpectedRollbackException(500)이 났다(qa F2). 읽기 전용이라 되돌릴 쓰기가 없고, 예외 자체는 그대로 던진다.
+     */
+    @Transactional(readOnly = true, noRollbackFor = RuntimeException.class)
     public Map<String, EventSched> currentAll() {
         Map<String, EventSched> m = new HashMap<String, EventSched>();
         for (EventSched s : mapper.selectCurrentAll()) { m.put(key(s.getBidCaseId(), s.getEventCd()), s); }

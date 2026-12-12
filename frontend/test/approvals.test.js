@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
 const ap = require('../js/approvals.js');
 
 // 결재함 (계획 I Task 5). 영업부장 화면에는 워크플로가 없으므로, 결재에 필요한 맥락이
@@ -133,6 +135,14 @@ test('defaultTab·focusAfterDecide: 결재할 건이 있으면 받은 결재로 
   assert.strictEqual(ap.defaultTab([{ canDecide: false }]), 'mine');
   assert.strictEqual(ap.defaultTab([]), 'mine');
   assert.strictEqual(ap.defaultTab(undefined), 'mine');
+  // 12-12: 결재 자격이 있거나 작업물 결재가 있으면 건이 0이어도 받은 결재
+  assert.strictEqual(ap.defaultTab([], { rank_can_approve: true }), 'inbox');
+  assert.strictEqual(ap.defaultTab([], { can_approve: true }), 'inbox');
+  assert.strictEqual(ap.defaultTab([], { rank_can_approve: false, can_approve: false }), 'mine');
+  assert.strictEqual(ap.defaultTab([], null, 2), 'inbox');
+  assert.strictEqual(ap.defaultTab([], null, 0), 'inbox');   // 12-12(qa F8): 권한 응답 실패(null)는 canApproveOf(null)=true 와 같이 자격 있음
+  assert.strictEqual(ap.canApproveOf(null), true);
+  assert.strictEqual(ap.defaultTab([], undefined, 0), 'mine');
   assert.strictEqual(ap.focusAfterDecide([{ canDecide: true, isBoard: false }]), 'card');
   assert.strictEqual(ap.focusAfterDecide([{ canDecide: true, isBoard: true, materialId: '7' }]), 'card');
   assert.strictEqual(ap.focusAfterDecide([{ canDecide: true, isBoard: true, materialId: '' }]), 'tab', '버튼이 없는 이사회 카드는 건너뛴다');
@@ -249,6 +259,17 @@ test('changeRows: before가 있을 때만 before 키를 싣는다', function () 
 test('changeCells: before 일부가 빠져도 불리언으로 취급', function () {
   const c = ap.changeCells({ view: true, write: false, edit: false, approve: false, before: { view: true } });
   assert.deepStrictEqual(c.map(function (x) { return x.state; }), ['same', 'same', 'same', 'same']);
+});
+
+test('emptyCardHtml(12-12 안 A): 빈 결재함은 표가 아니라 빈 카드 한 장 안에 안내 한 줄(tb-empty-note)', function () {
+  const h = ap.emptyCardHtml('올린 요청이 없습니다. <x>');
+  assert.ok(h.indexOf('<div class="ap-empty-card"><p class="tb-empty-note">올린 요청이 없습니다. &lt;x&gt;</p></div>') === 0);
+  assert.ok(h.indexOf('<table') < 0);
+  const css = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const m = css.match(/\.ap-empty-card \{([^}]*)\}/);
+  assert.ok(m && /min-height:\s*52px/.test(m[1]) && /1px solid var\(--line\)/.test(m[1]) && /var\(--r\)/.test(m[1]));
+  const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'approvals.js'), 'utf8');
+  assert.ok(src.indexOf('class="wf-empty">\' + esc(notice)') < 0 && src.indexOf('emptyTableHtml') < 0, '받은 결재 안내도 tb-empty-note');
 });
 
 test('mineEmptyText: 권한 신청과 담당자 변경 신청을 둘 다 안내한다', function () {

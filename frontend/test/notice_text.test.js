@@ -38,7 +38,7 @@ test('현황판 칩·둘째 줄은 noticeText를 감싸기만 한다(글이 같�
     assert.strictEqual(strip(dash.noticeChipHtml(it)), want[i][0]);
     assert.strictEqual(strip(dash.noticeNote(it)), want[i][1]);
   });
-  assert.strictEqual(dash.noticeNote(items[4]), '마감 지남(<span class="d">11-01</span>) · 결과가 났는지 확인하세요');
+  assert.strictEqual(dash.noticeNote(items[4]), '<span class="db-nw">마감 지남(<span class="d">11-01</span>)</span> · 결과가 났는지 확인하세요');
   assert.strictEqual(dash.noticeChipHtml(items[2]), '<span class="db-chip wait">공고 후 <span class="v">20</span>일</span>');
   const src = fs.readFileSync(path.join(ROOT, 'js/dashboard.js'), 'utf8');
   assert.ok(!/접수 기간은 공고 원문/.test(src), '문구를 dashboard.js에 다시 쓰지 않는다');

@@ -107,8 +107,11 @@ test('afterPaintGrant: view_basis가 허가면 access 없이도 잠그고, 아�
   pa.afterPaintGrant(fakeBox(rm), { view_basis: 'PROPOSAL_GRANT_PREP' });
   assert.deepStrictEqual(rm, ['upload', 'mark']);
   const rm2 = [];
-  pa.afterPaintGrant(fakeBox(rm2), { view_basis: 'PROPOSAL_ASSIGNEE' }); pa.afterPaintGrant(fakeBox(rm2), {}); pa.afterPaintGrant(fakeBox(rm2), null);
-  assert.deepStrictEqual(rm2, []);
+  pa.afterPaintGrant(fakeBox(rm2), { view_basis: 'PROPOSAL_ASSIGNEE' }, { basis: 'PROPOSAL_ASSIGNEE' }); pa.afterPaintGrant(fakeBox(rm2), {}); pa.afterPaintGrant(fakeBox(rm2), null);
+  assert.deepStrictEqual(rm2, [], 'acc 가 있으면 afterPaint(lockLevel)가 맡는다 — 여기서 서버가 허용한 단추를 지우지 않는다');
+  const rm3 = [];
+  pa.afterPaintGrant(fakeBox(rm3), { view_basis: 'PROPOSAL_ASSIGNEE' });   // 12-12 qa F5: 접근 응답이 없으면 담당자 2구간도 읽기 전용
+  assert.deepStrictEqual(rm3, ['upload', 'mark']);
 });
 
 test('nobidOf: 허가 열람(view_basis)이면 알림이 있어도 null, 서버가 null을 줘도 null, 일반은 그대로', function () {
@@ -170,5 +173,5 @@ test('배선(정적): prep.js 가드', function () {
   assert.ok(/!mdl\.noSrc/.test(SRC) && /if \(mdl\.noSrc\) return;/.test(SRC), '원문 호출 가드');
   assert.ok(/canCheck\) return;/.test(SRC), '체크 가드');
   assert.ok(/wantAttach = [^\n]*PROPOSAL_GRANT_PREP/.test(SRC), '첨부 목록 가드');
-  assert.ok(/afterPaintGrant\(box, d\.view\)/.test(SRC), '허가 열람 잠금 호출');
+  assert.ok(/afterPaintGrant\(box, d\.view, model\.access\)/.test(SRC), '허가 열람 잠금 호출');
 });

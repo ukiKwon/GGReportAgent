@@ -37,6 +37,19 @@ test('작성기한: 제안서 담당자는 상세의 proposal_due 를 읽기용�
   assert.ok(pt.dueBoxHtml({ view: { view_basis: 'PROPOSAL_ASSIGNEE', proposal_due: null } }).indexOf(pt.T.p4.dueNone) > 0);
 });
 
+test('12-12 access 응답이 없어도(null) 담당자 상세는 2구간으로 열리고 1·3구간은 가려진다', function () {
+  const view = { view_basis: 'PROPOSAL_ASSIGNEE' };
+  const idx = pa.accessFallbackIdx(pt, 0, view, null, []);
+  assert.strictEqual(pt.phaseOf(idx), 'prep');
+  assert.strictEqual(pa.accessFallbackIdx(pt, idx, view, null, []), idx);   // 이미 2구간이면 그대로
+  assert.strictEqual(pa.accessFallbackIdx(pt, 0, null, null, []), 0);
+  assert.strictEqual(pa.accessFallbackIdx(pt, 0, { view_basis: 'SALES' }, null, []), 0);
+  assert.strictEqual(pa.grantVeil(view, 'bid'), true);
+  assert.strictEqual(pa.grantVeil(view, 'agree'), true);
+  assert.strictEqual(pa.grantVeil(view, 'prep'), false);
+  assert.ok(PREP.indexOf('accessFallbackIdx(pt, S.stepIdx, d.view, model.row, model.marks)') > 0);
+});
+
 test('1구간 값이 빈 응답: 상세가 그려지고 2구간만 보인다', function () {
   const view = { bid_case_id: 'B1', institution_id: 'I1', institution_name: '가람시', state_cd: 'IN_PROGRESS', view_basis: 'PROPOSAL_ASSIGNEE',
     tasks: [], stages: {}, progress: null, viewer: {} };

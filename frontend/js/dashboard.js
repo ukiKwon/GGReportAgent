@@ -564,7 +564,11 @@
   };
   // 목록 행의 둘째 줄(지역 뒤): 상태별 문구. 날짜 조각만 <span class="d">로 감싼다.
   dash.noticeNote = function (it) {
-    return logic.noticeText(it).note.map(function (s) { return s[1] ? '<span class="d">' + esc(s[0]) + '</span>' : esc(s[0]); }).join('');
+    const segs = logic.noticeText(it).note, nw = segs.length === 4 && segs[0][0] === '마감 지남(';   // '마감 지남(MM-DD)'는 한 덩어리 — 줄이 그 안에서 끊기지 않게
+    return segs.map(function (s, i) {
+      const h = s[1] ? '<span class="d">' + esc(s[0]) + '</span>' : esc(s[0]);
+      return (nw && i === 0 ? '<span class="db-nw">' : '') + h + (nw && i === 2 ? '</span>' : '');
+    }).join('');
   };
   // '결과 확인' 묶음 = 마감 지남 + 마감일 미확인 30일 초과. 띠 카드·지도 색에서 빠지고 목록에서만 보인다.
   // 결과 확인 = 마감 지남 또는 마감일 미확인인데 공고 후 30일 넘음(check 칸이 없는 항목도 같은 규칙으로 판정)
@@ -777,7 +781,7 @@
   // 목록 꼬리 — 날짜 미상만 말한다('1년 뒤 n곳'은 목록 안내 줄·시간표 칸이 맡는다).
   dash.footHtml = function (m) {
     if (!m.unknownN) return '';
-    return '날짜를 확인하지 못한 <b>' + m.unknownN + '</b>곳은 목록에 없습니다. <button type="button" class="db-link" id="db-tomap2">은행별 선정 현황</button>에서 볼 수 있습니다.';
+    return '날짜를 확인하지 못한 <b>' + m.unknownN + '</b>곳은 목록에 없습니다. <button type="button" class="db-link" id="db-tomap2">예상 공고현황</button>에서 볼 수 있습니다.';
   };
 
   // D4 약정 주기 막대. lastBid가 없으면 null(그리지 않고 dl의 '미확인' 칩을 쓴다). pct는 0~100으로 자른다.
@@ -1887,7 +1891,7 @@
 
   const SKELETON =
     '<section id="db-root" aria-label="입찰 공고 현황">' +
-    '<div class="db-top"><h2>입찰 공고 현황</h2><span class="sub">전국 공고와 입찰 예정(은행별 선정 현황과 같은 기관)</span><span class="meta">기준일 <b id="db-asof"></b></span></div>' +
+    '<div class="db-top"><h2>입찰 공고 현황</h2><span class="sub">전국 공고와 입찰 예정(예상 공고현황과 같은 기관)</span><span class="meta">기준일 <b id="db-asof"></b></span></div>' +
     '<section class="pnl db-nb" id="db-notice" aria-labelledby="db-nb-h" hidden></section>' +
     '<div id="db-flash" class="db-flash" role="status"></div><div id="db-err" class="db-state db-banner" role="alert" style="display:none"></div>' +
     '<section class="pnl db-kq" id="db-tl" aria-labelledby="db-kq-h"></section>' +

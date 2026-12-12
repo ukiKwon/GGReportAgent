@@ -50,6 +50,10 @@
   const PKG_FAIL = '받은 산출물을 불러오지 못했습니다. 잠시 뒤 목록에서 작업을 다시 고르세요.';
   const FILES_FAIL = '작업물 목록을 불러오지 못했습니다. 잠시 뒤 목록에서 작업을 다시 고르세요.';
   const LOADING = '불러오는 중…';
+  const READONLY_SCOPE_LINE = '보는 범위: 볼 수 있는 부서 전체 · 읽기 전용';
+  const READONLY_NOTE = '읽기 전용입니다. 업로드·제출은 담당자가 합니다.';
+  designer.READONLY_NOTE = READONLY_NOTE;
+  designer.OPEN_CASE_FAIL = '이 건의 기관 상세를 열 권한이 없습니다.';
 
   designer.readFailText = function (status, body, fallback) {
     if (status === 403) return READ_DENIED;
@@ -248,12 +252,14 @@
     return (p.items || []).map(function (it) {
       const mine = (it.depts || []).filter(function (d) { return d.mine_part; })[0] || {};
       return {
-        task_id: it.task_id, team: p.team || '', status: mine.status || null,
+        task_id: it.task_id, bid_case_id: it.bid_case_id == null ? '' : String(it.bid_case_id), team: p.team || '', status: mine.status || null,
         institution_id: it.institution_id, institution_name: it.institution_name,
         bid_date: it.bid_date, schedule_confidence: it.schedule_confidence, is_mine: !!it.is_mine,
       };
     });
   };
+  // 영업부장·임원은 작업함을 읽기만 한다(서버 TaskBoardService.VIEWER_ROLES와 같다) — 처음 범위도 '우리 팀 업무'.
+  designer.isViewerRole = function (team) { return (root.nav && root.nav.TASKS_VIEWER_ROLES ? root.nav.TASKS_VIEWER_ROLES : ['영업부장', '임원']).indexOf(String(team == null ? '' : team).trim()) >= 0; };
 
   const BOARD_DEPTS = [['영업', '영업부서'], ['전산', '개발부서'], ['디자이너', '디자이너']];
   const STAGE_CHIP = {
@@ -369,7 +375,7 @@
   // payload = GET /tasks/board 응답(없으면 빈 표), scope = 'mine' | 'team'.
   designer.boardHtml = function (payload, scope, today, selectedId) {
     const p = payload || {}, counts = p.counts || {}, items = p.items || [], team = p.team || '';
-    const sc = scope === 'team' ? 'team' : 'mine';
+    const sc = scope === 'team' || p.read_only === true ? 'team' : 'mine';
     function scopeBtn(key, text) {
       return '<button type="button" class="tb-scope" data-scope="' + key + '" aria-pressed="' + (sc === key) + '">' + text +
         '<span class="tb-n">' + (Number(counts[key]) || 0) + '</span></button>';
@@ -384,7 +390,7 @@
     const body = items.length
       ? items.map(function (it) { return boardRowHtml(it, team, today, selectedId); }).join('')
       : '<tr class="tb-empty"><td><span class="sr-only">비어 있음</span>—</td>' + '<td>—</td>'.repeat(6) + '</tr>';
-    const note = items.length ? '' : '<p class="tb-note">' + esc(!team
+    const note = items.length ? '' : '<p class="tb-note">' + esc(p.read_only === true ? '보이는 범위에 제안서 작업이 없습니다.' : !team
       ? '이 계정에는 작업함에서 맡는 제안서 작업이 없습니다.'
       : sc === 'team' ? '우리 팀 범위에 보이는 제안서 작업이 없습니다.'
         : '배정받은 제안서 작업이 없습니다. 제안팀 구성·배정에서 담당으로 넣으면 여기에 나타납니다.') + '</p>';
@@ -392,8 +398,11 @@
       ['REQUESTED', 'WORKING', 'SUBMITTED', 'APPROVED'].map(function (s) {
         return chipHtml({ text: STAGE_CHIP[s][0], cls: STAGE_CHIP[s][1], glyph: STAGE_CHIP[s][2] });
       }).join('<span aria-hidden="true">›</span>') + '<span>반려되면 작업 중으로 돌아가고, 결재 상태 칸에 반려가 남습니다.</span></p>';
-    return BOARD_SPRITE + '<div class="tb-tools"><div class="tb-seg" role="group" aria-label="보는 범위">' +
-      scopeBtn('mine', '내 업무') + scopeBtn('team', '우리 팀 업무') + '</div></div>' +
+    // 읽기 전용(영업부장·임원, 12-12 design 6-3): 범위가 하나뿐이면 단추 묶음 대신 글 한 줄 — '우리 팀'이 실제 범위(본부장 두 부서·대표 전 부서)와 다르다.
+    const tools = p.read_only === true
+      ? '<p class="tb-scopeline">' + READONLY_SCOPE_LINE + '</p>'
+      : '<div class="tb-seg" role="group" aria-label="보는 범위">' + scopeBtn('mine', '내 업무') + scopeBtn('team', '우리 팀 업무') + '</div>';
+    return BOARD_SPRITE + '<div class="tb-tools">' + tools + '</div>' +
       '<div class="tb-w"><table class="tb"><caption class="sr-only">' +
       (sc === 'team' ? '우리 팀 제안서 작업' : '내가 배정된 제안서 작업') + ', 제출 마감이 가까운 순서</caption>' +
       cols + '<thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>' + note + key;
@@ -586,7 +595,7 @@
       cb.onclick = function () { on.context(name); };
       head.appendChild(cb);
     }
-    if (doccheck.canRecheck(d)) {   // 다시 해도 소용없는 사유(retry:false)면 숨김(P3-2)
+    if (!v.readOnly && doccheck.canRecheck(d)) {   // 읽기 전용(12-12 qa F1)이면 다시 점검을 그리지 않는다. 다시 해도 소용없는 사유(retry:false)면 숨김(P3-2)
       const rb = fidBtn(busyOf[name] === 'recheck' ? doccheck.COPY.checking : '다시 점검', name, 'precheck');
       rb.disabled = !!busyOf[name];
       rb.onclick = function () { on.recheck(name, 'precheck'); };
@@ -619,7 +628,7 @@
     }
     const hits = d.hits || [];
     if (!hits.length) return p;
-    const can = !v.locked && doccheck.canAck(d);
+    const can = !v.locked && !v.readOnly && doccheck.canAck(d);   // 읽기 전용이면 '의도한 언급' 체크칸도 끈다(qa F1)
     const cap = (v.more || {})[name] ? hits.length : 100;
     const tbl = mk('table', 'dc-hits');
     tbl.appendChild(mk('caption', 'sr-only', name + '에서 찾은 다른 기관 이름'));
@@ -706,7 +715,7 @@
           row.appendChild(chipEl(b));
           if (b.extra) row.appendChild(chipEl(b.extra));
           // 사유(b.why)는 줄에 싣지 않는다 — 펼침 칸 안내 줄이 정본(P2-1, 1280px 한 줄 유지)
-          if (b.retry) {
+          if (b.retry && !v.readOnly) {
             const rb = fidBtn('다시 점검', f.name, 'recheck');
             rb.onclick = function () { on.recheck(f.name, 'recheck'); };
             row.appendChild(rb);
@@ -722,7 +731,7 @@
           row.appendChild(tg);
         }
       }
-      if (!v.noRemove) {   // 잠긴 작업은 내려받기만
+      if (!v.noRemove && !v.readOnly) {   // 잠긴 작업·읽기 전용은 내려받기만
         const rm = mk('button', 'dg-rm', '삭제'); rm.dataset.name = f.name;
         row.appendChild(rm);
       }
@@ -735,6 +744,7 @@
   let tasks = [];            // boardTasks(board) — 자세히·제출이 읽는 옛 목록 모양
   let board = null;          // GET /tasks/board 응답 원본(표 그리기용)
   let scope = 'mine';        // 'mine' | 'team'
+  let readOnly = false;      // GET /tasks/board 의 read_only — 영업부장·임원은 읽기만
   let selectedId = null;
   let handoff = null;
   let files = [];
@@ -805,8 +815,8 @@
       return r.json();
     }).then(function (body) {
       if (asked !== scope) return;   // 그 사이 범위를 바꿨으면 버린다
-      board = body;
-      tasks = designer.boardTasks(body);
+      board = body; readOnly = !!body && body.read_only === true;
+      tasks =designer.boardTasks(body);
       if (selectedId && !tasks.filter(function (t) { return t.task_id === selectedId; }).length) {
         selectedId = null;
       }
@@ -887,6 +897,15 @@
     if (!task) return;
 
     el('dg-title').textContent = task.institution_name + ' — 이관 패키지';
+    const oc = el('dg-open-case');
+    if (oc) {
+      const bid = task.bid_case_id || '';
+      oc.hidden = !bid;
+      oc.onclick = function () {
+        const ok = !!(root.prep && root.prep.openCaseDirect && root.prep.openCaseDirect(bid));
+        if (!ok) dgMsg(designer.OPEN_CASE_FAIL, true);
+      };
+    }
     const loading = loadedId !== selectedId;
     const filesNote = loading ? LOADING : filesFail;
     const blocked = !loading && denied;
@@ -909,12 +928,15 @@
     markUploadReady();
     el('dc-up').hidden = !uploading;
     // 잠긴 동안은 쓰기 줄을 그리지 않는다. 메모는 읽기만, 비었으면 메모 절째 숨긴다.
-    ['dg-upload-row', 'dg-save', 'dg-submit', 'dg-why'].forEach(function (id) { el(id).hidden = locked; });
+    const hideWrite = locked || readOnly;
+    ['dg-upload-row', 'dg-save', 'dg-submit', 'dg-why'].forEach(function (id) { el(id).hidden = hideWrite; });
     const memo = el('dg-memo');
-    memo.readOnly = locked;
-    const noMemo = locked && !loading && !memo.value;
+    memo.readOnly = hideWrite;
+    const noMemo = hideWrite && !loading && !memo.value;
     memo.hidden = noMemo; el('dg-memo-h').hidden = noMemo;
     paintLock(locked && !loading ? designer.lockModel(task, lockInfo) : null);
+    const ro = el('dg-ro-note');   // 읽기 전용 안내(12-12 design 6-3) — 잠금 배너가 보일 때는 배너만
+    if (ro) { ro.textContent = READONLY_NOTE; ro.hidden = !(readOnly && !(locked && !loading)); }
     restoreFocus();
   }
 
@@ -1099,7 +1121,7 @@
 
   function dcView(task) {
     return { sum: dcSum, det: dcDet, open: dcOpenNames, busy: dcBusy, err: dcErr, ctx: dcCtx, ctxMsg: dcCtxMsg, more: dcMore, pend: dcPend, seen: dcSeen,
-      locked: doccheck.isLocked(task),
+      locked: doccheck.isLocked(task), readOnly: readOnly,
       on: { toggle: dcToggle, recheck: dcRecheck, ack: dcAck,
         context: function (n) { dcLoadDetail(n, true); },
         more: function (n) {
@@ -1402,6 +1424,29 @@
     });
   }
 
+  // 계정(소속·사번)이 바뀌면 앞 계정의 범위·읽기 전용·선택·목록을 버린다(12-12 qa F7). 같은 계정이면 그대로 둔다.
+  let acctKey = null;
+  function acctKeyNow() {
+    const s = (root.store && root.store.loadSession && root.store.loadSession()) || {};
+    return (profile().team || '') + '|' + (s.emp || '');
+  }
+  function resetForAccount() {
+    const k = acctKeyNow();
+    if (acctKey === k) return;
+    const first = acctKey === null;
+    acctKey = k;
+    if (first) return;
+    scope = 'mine'; readOnly = false; board = null; tasks = []; selectedId = null;
+    handoff = null; files = []; loadedId = null; denied = false; pkgFail = ''; filesFail = '';
+    lockInfo = null; reopenForm = null; busy = false;
+    dcResetAll();
+  }
+  designer.onProfileChange = function () {
+    const before = acctKey;
+    resetForAccount();
+    if (before !== null && before !== acctKey && el('dg-list') && el('dg-list').offsetParent !== null) designer.mount();   // 작업함이 열려 있으면 새 계정으로 다시 그린다
+  };
+
   designer.mount = function () {
     el('dg-upload').onclick = upload;
     el('dg-file-input').addEventListener('change', markUploadReady);
@@ -1409,6 +1454,8 @@
     el('dg-submit').onclick = submit;
     wireSubmitModal();
     dcResetAll();
+    resetForAccount();   // 계정이 바뀌었으면 앞 계정의 범위·읽기 전용·선택을 비운다(qa F7)
+    if (designer.isViewerRole(profile().team)) scope = 'team';   // 읽기 전용 역할의 '내 업무'는 늘 0건 — 처음부터 우리 범위
     el('dg-scope').textContent = designer.headline(profile());
     el('dg-who').textContent = profile().name || '(이름 없음)';
     // 폴링하지 않는다 — 워크플로의 2초 폴링은 그래프가 도는 중이라 필요한 것이고,

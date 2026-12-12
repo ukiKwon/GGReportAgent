@@ -527,7 +527,7 @@
   };
   // 표 거르기(규격 6-4). f = { q 기관명·지역, tag 'RETAIN'|'NEW', status, kind 'goal'|'out'(목표 탭만), stage 0~4(-1이면 끔) }.
   kbb.STATUS = {
-    goal: [['', '상태 전체'], ['notice', '공고 중'], ['soon', '마감 ' + kbb.DEADLINE_SOON + '일 안'], ['late', '준비 지연'], ['hold', '판정 보류'], ['closed', '입찰 종료'], ['unk', '일정 모름'], ['pending', '결재 중'], ['carried', '자동 이월']],
+    goal: [['', '상태 전체'], ['notice', '공고 중'], ['soon', '마감 ' + kbb.DEADLINE_SOON + '일 안'], ['late', '준비 지연'], ['hold', '판정 보류'], ['closed', '공고 종료'], ['unk', '일정 모름'], ['pending', '결재 중'], ['carried', '자동 이월']],
     watch: [['', '상태 전체'], ['notice', '공고 중'], ['check', '확인 필요'], ['movable', '목표로 옮길 수 있음'], ['unk', '일정 모름'], ['carried', '자동 이월']] };
   kbb.STATUS_ONLY = { goal: ['notice', 'soon', 'late', 'hold', 'closed', 'unk', 'pending', 'carried'], watch: ['notice', 'check', 'movable', 'unk', 'carried'] };
   function statusOk(r, s) {
@@ -1046,7 +1046,7 @@
     let due = kbb.dueHtml(r.due), dueAttr = '';
     if (r.closed) {
       const why = '근거: ' + kbb.basisText(r.closed);
-      due = '<b class="hb-dd tx end">입찰 종료</b><span class="sr-only">' + esc(why) + '</span>'; dueAttr = ' title="' + esc(why) + '"';
+      due = '<b class="hb-dd tx end">공고 종료</b><span class="sr-only">' + esc(why) + '</span>'; dueAttr = ' title="' + esc(why) + '"';
     } else if (r.note) { const tt = kbb.screenRowTitle(r.note); dueAttr = ' title="' + esc(tt) + '"'; due += '<span class="sr-only">' + esc(tt) + '</span>'; }
     // 줄 끝 단추·동작 칸은 없다(사용자 11-26) — 관심 기관으로·목표 기관에서 제외는 줄을 고르면 올라오는 하단 띠 단추로.
     return '<tr' + tc.rowClass(r, o) + '>' + (o.selCol ? tc.ckCellHtml(r, o) : '') + '<th scope="row"' + nameTitle(r) + '>' + nm + '</th>' + tagCellHtml(r, o) + aimCellHtml(r, o) + '<td' + dueAttr + '>' + due + '</td>' + kbb.bankCellHtml(r.bank) + stageCellHtml(r) + '</tr>';
@@ -1238,7 +1238,7 @@
   };
   kbb.resultsHtml = function (results, active, year) {
     return (results || []).map(function (x, i) {
-      const mark = x.taken ? (x.takenKind === 'WATCH' ? ' · 이미 내 관심 기관' : ' · 이미 ' + esc(x.takenYear || year) + ' 목표') : (x.closed ? ' · 올해 입찰 종료' : '');
+      const mark = x.taken ? (x.takenKind === 'WATCH' ? ' · 이미 내 관심 기관' : ' · 이미 ' + esc(x.takenYear || year) + ' 목표') : (x.closed ? ' · 올해 공고 종료' : '');
       return '<li role="option" id="hb-a-o' + i + '" data-i="' + i + '" aria-selected="' + (i === active ? 'true' : 'false') + '"' + (x.taken ? ' aria-disabled="true"' : '') + '>' +
         '<span class="nm">' + esc(x.name) + '</span><span class="sub">' + esc(x.sub) + mark + '</span></li>';
     }).join('');

@@ -134,10 +134,11 @@ test('reopen 요청 주소·머리글과 실패 이유', function () {
 });
 
 test('작업함 배선·마크업(정적)', function () {
-  assert.match(HTML, /<h3 id="dg-title"><\/h3>\s*<div id="dg-lock" class="pp-banner is-lock" role="note" aria-labelledby="dg-lock-h" hidden><\/div>/);
+  assert.match(HTML, /<h3 id="dg-title"><\/h3>\s*(?:<p id="dg-ro-note"[^>]*><\/p>\s*)?<div id="dg-lock" class="pp-banner is-lock" role="note" aria-labelledby="dg-lock-h" hidden><\/div>/);
   assert.match(HTML, /#dg-upload-row\[hidden\], #dg-actions button\[hidden\]/);
   assert.match(DG, /\['dg-upload-row', 'dg-save', 'dg-submit', 'dg-why'\]\.forEach/);
-  assert.match(DG, /memo\.readOnly = locked/);
+  assert.match(DG, /memo\.readOnly = hideWrite/);   // 12-12: 읽기 전용 작업함도 같은 줄로 잠근다(hideWrite = locked || readOnly)
+  assert.match(DG, /const hideWrite = locked \|\| readOnly;/);
   assert.match(DG, /noRemove: locked/);
   assert.match(DG, /'잠금을 해제했습니다\. 작업이 작성중으로 돌아갔습니다\.'/);
   assert.match(DG, /'잠금을 해제하지 못했습니다\. '/);

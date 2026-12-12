@@ -89,7 +89,7 @@ test('업무 흐름 예시 장면 4개: figure.ld-fm, 장면 이름, 가상 표�
     const b = i < 3 ? markup.indexOf('id="flow-' + (i + 2) + '"') : markup.indexOf('id="ld-end"');
     assert.ok(markup.slice(a, b).indexOf('data-scene="' + ['map', 'prop', 'prep', 'perf'][i] + '"') > 0, id);
   });
-  assert.ok(markup.indexOf('<b>은행별 선정 현황</b>') > 0);
+  assert.ok(markup.indexOf('<b>예상 공고현황</b>') > 0);
   assert.ok(markup.indexOf('가상 자료로 다시 그린 예시입니다.</p>') > 0);
   assert.ok(src.indexOf("$$('.ld-group .ld-mock[data-scene]')") > 0);
 });

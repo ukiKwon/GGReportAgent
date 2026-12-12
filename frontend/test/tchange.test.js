@@ -52,7 +52,10 @@ test('모드·결재자 안내·단추 글자: 서버 goal_change_mode만 따르
   assert.strictEqual(tc.approverText('영업부장', 'DIRECT'), '');
   assert.strictEqual(tc.dlgTitle('APPROVAL', 3), '목표 기관 변경 결재 요청 — 3곳');
   assert.strictEqual(tc.dlgTitle('DIRECT', 3), '목표 기관 변경 — 3곳');
-  assert.strictEqual(tc.dlgHint('APPROVAL', '영업팀'), '영업팀장이 결재합니다. 결재가 끝날 때까지 이 기관들은 구분·금고 방식도 고칠 수 없습니다(요청자 취소·영업부장 반려로 풀림).');
+  assert.strictEqual(tc.dlgHint('APPROVAL', '영업팀'), '영업팀장이 결재합니다. 결재가 끝날 때까지 이 기관들은 구분·금고 방식도 고칠 수 없습니다(요청자가 취소하거나 영업팀장이 반려하면 풀립니다).');
+  assert.strictEqual(tc.releaseText('영업팀'), '요청자가 취소하거나 영업팀장이 반려하면 풀립니다');
+  assert.strictEqual(tc.releaseText('영업팀장'), '요청자가 취소하거나 영업부장이 반려하면 풀립니다');
+  assert.strictEqual(tc.releaseText(''), '요청자가 취소하거나 결재자가 반려하면 풀립니다');
   assert.strictEqual(tc.dlgHint('DIRECT', '영업부장'), '영업부장은 결재 없이 바로 반영합니다. 반영한 사람·시각은 기록에 남습니다.');
   assert.strictEqual(tc.dlgHint('DIRECT', '영업팀'), '결재 없이 바로 반영합니다. 반영한 사람·시각은 기록에 남습니다.');   // 스위치를 끄면 팀원도 바로 쓴다
   assert.strictEqual(tc.barBtnText('APPROVAL', 'GOAL'), '빼기·옮기기 결재 요청…');   // 건수는 쓰지 않는다(왼쪽 문장이 말한다)

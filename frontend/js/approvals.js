@@ -68,8 +68,13 @@
     return approvals.TABS.some(function (t) { return t.key === key; }) ? key : approvals.TABS[0].key;
   };
   // 처음 열 때 받은 결재에 지금 결재할 수 있는 건이 있으면 그 탭으로 연다(rows: requestRows 결과).
-  approvals.defaultTab = function (inboxRows) {
-    return (inboxRows || []).some(function (r) { return r && r.canDecide; }) ? 'inbox' : approvals.TABS[0].key;
+  // 지금 결재할 건이 있거나, 결재 자격(직급·결재함 권한)이 있거나, 작업물 결재가 있으면 받은 결재. 자격 없는 팀원은 내가 올린 요청.
+  approvals.defaultTab = function (inboxRows, perms, taskCount) {
+    if ((inboxRows || []).some(function (r) { return r && r.canDecide; })) return 'inbox';
+    if (Number(taskCount) > 0) return 'inbox';
+    // 권한 응답이 실패(null)했으면 canApproveOf 와 같이 '자격 있음'으로 본다. 응답을 아예 안 준 호출(undefined)은 자격 없음.
+    if (perms !== undefined && approvals.canApproveOf(perms)) return 'inbox';
+    return approvals.TABS[0].key;
   };
   // 결재를 마친 뒤 포커스를 어디로 보낼지: 다음 카드의 첫 버튼('card'), 없으면 '받은 결재' 탭('tab').
   approvals.focusAfterDecide = function (inboxRows) {
@@ -243,6 +248,11 @@
   // 내가 올린 요청 탭의 빈 상태 — 권한 신청과 담당자 변경 신청 둘 다 여기서 보인다.
   approvals.mineEmptyText = function () {
     return '올린 요청이 없습니다. 권한은 [내 정보 › 내 권한]에서, 담당자 변경은 [제안팀 구성·배정]에서 신청할 수 있습니다.';
+  };
+
+  // 빈 상태(12-12 디자인 안 A): 결재함은 1건부터 카드 목록이라 빈 상태도 표가 아니라 빈 카드 한 장(안내 한 줄)으로 그린다.
+  approvals.emptyCardHtml = function (text) {
+    return '<div class="ap-empty-card"><p class="tb-empty-note">' + esc(text) + '</p></div>';
   };
 
   // 받은 결재 탭의 안내 — 결재 권한이 없으면 숨기지 않고 이유만 알려준다.
@@ -513,13 +523,14 @@
     const err = reqError ? '<p class="wf-empty">' + esc(reqError) + '</p>' : '';
     el('ap-pane-mine').innerHTML = err || (mineRows.length
       ? mineRows.map(function (r) { return requestCardHtml(r, 'mine'); }).join('')
-      : (reqs.mine ? '<p class="wf-empty">' + esc(approvals.mineEmptyText()) + '</p>' : ''));
+      : (reqs.mine ? approvals.emptyCardHtml(approvals.mineEmptyText()) : ''));
+    const notice = reqs.inbox && !err ? approvals.inboxNotice(canApprove, inboxCount) : '';
+    const inboxCard = !inboxRows.length && reqs.inbox && !taskCount && notice;   // 받은 결재가 하나도 없으면 안내를 빈 카드 안에
     el('ap-req-inbox').innerHTML = err ||
       (inboxRows.length ? '<div class="ap-sec">결재 요청</div>' +
-        inboxRows.map(function (r) { return requestCardHtml(r, 'inbox'); }).join('') : '');
+        inboxRows.map(function (r) { return requestCardHtml(r, 'inbox'); }).join('') : (inboxCard ? approvals.emptyCardHtml(notice) : ''));
     el('ap-sec-tasks').style.display = taskCount ? '' : 'none';
-    const notice = reqs.inbox && !err ? approvals.inboxNotice(canApprove, inboxCount) : '';
-    el('ap-notice').innerHTML = notice ? '<p class="wf-empty">' + esc(notice) + '</p>' : '';
+    el('ap-notice').innerHTML = notice && !inboxCard ? '<p class="tb-empty-note">' + esc(notice) + '</p>' : '';
 
     el('ap-pane-mine').querySelectorAll('.ap-req-cancel').forEach(function (b) {
       b.onclick = function () {
@@ -718,17 +729,19 @@
     if (f) f.focus();
   }
 
-  function loadRequests() {
+  // wait: 작업물 결재(load) 약속 — 처음 연 직후 기본 탭은 그 도착을 기다린 뒤 정한다(도착 순서에 따라 탭이 달라지지 않게, qa F8).
+  function loadRequests(wait) {
     // 로그아웃 직후엔 사번 헤더가 없어 서버가 401을 낸다 — 부르지 않고 캐시만 비운다.
     if (!(root.store.loadSession() || {}).emp) { reqs.mine = null; reqs.inbox = null; reqError = ''; return Promise.resolve(); }
     return Promise.all([
       getJson('/approval-requests?box=mine'),
       getJson('/approval-requests?box=inbox'),
       getJson('/approval-requests/my-perms').catch(function () { return null; }),
+      wait ? Promise.resolve(wait).catch(function () { return null; }) : null,
     ]).then(function (res) {
       reqs.mine = res[0]; reqs.inbox = res[1]; reqError = '';
       canApprove = approvals.canApproveOf(res[2]);
-      if (autoTab) { autoTab = false; tab = approvals.defaultTab(approvals.requestRows(res[1].items, categories())); }
+      if (autoTab) { autoTab = false; tab = approvals.defaultTab(approvals.requestRows(res[1].items, categories()), res[2], (((payload || {}).items) || []).length); }
       paintRequests();
       if (root.notify && root.notify.refreshAppr) root.notify.refreshAppr();
     }).catch(function (e) {
@@ -748,8 +761,9 @@
     autoTab = !wantTab;
     wantTab = null;
     review = null; clearFlash();   // 다른 메뉴에 다녀오면 열어 둔 검토 화면은 닫는다
-    load().then(paintRequests);
-    loadRequests();             // 대결 설정은 결재함이 아니라 [내 정보 › 대결 설정]에 있다
+    const pl = load();
+    pl.then(paintRequests);
+    loadRequests(pl);           // 대결 설정은 결재함이 아니라 [내 정보 › 대결 설정]에 있다
   };
   approvals.unmount = function () { /* 폴링이 없어 정리할 것이 없다 */ };
   approvals.onProfileChange = function () {

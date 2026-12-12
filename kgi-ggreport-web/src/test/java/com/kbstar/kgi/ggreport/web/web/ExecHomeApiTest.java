@@ -3,6 +3,11 @@ package com.kbstar.kgi.ggreport.web.web;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kbstar.kgi.ggreport.web.AppTest;
+import com.kbstar.kgi.ggreport.web.service.EventSchedReader;
+import com.kbstar.kgi.ggreport.web.service.ExecHomeService;
+import org.springframework.test.util.AopTestUtils;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.dao.DataRetrievalFailureException;
 import com.kbstar.kgi.ggreport.web.support.TestGoals;
 import org.junit.Before;
 import org.junit.Test;
@@ -31,6 +36,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -58,6 +65,7 @@ public class ExecHomeApiTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private DataSource dataSource;
+    @Autowired private ExecHomeService execHome;
     private final ObjectMapper om = new ObjectMapper();
 
     private String bid;
@@ -149,8 +157,9 @@ public class ExecHomeApiTest {
         assertNotNull("대표에게 건이 보여야 한다", row);
         assertEquals("ACTIVE", row.path("case_status").asText());
         assertFalse(row.path("completed").asBoolean());
-        assertTrue(row.path("steps_applicable").asInt() > 0);
-        assertTrue(row.path("steps_done").asInt() >= 0);
+        assertEquals("12-12 상세와 같은 16단계 기준 — 분모는 늘 16", 16, row.path("steps_applicable").asInt());
+        assertTrue(row.path("steps_done").asInt() >= 0 && row.path("steps_done").asInt() <= 16);
+        assertEquals(Math.round(row.path("steps_done").asInt() * 100.0 / 16), row.path("pct").asInt());
         assertNoEmpNo(body);
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD = 'EXEC_HOME_ROW' AND BID_CASE_ID = ? AND ACTOR_EMP_NO = ?", bid, CEO));
         assertEquals("exec_home", jdbc.queryForObject("SELECT SCREEN_ID FROM BID_PREP_ACT WHERE ACTION_CD = 'EXEC_HOME_ROW' AND BID_CASE_ID = ?", String.class, bid));
@@ -228,6 +237,64 @@ public class ExecHomeApiTest {
                 bid, SALES, "2026-12-07T00:00:00+09:00");
         flushCache();
         assertEquals("PROPOSAL", rowOf(json(getAs("/exec-home/cases", CEO, "exec_home", "tab_open")), bid, null).path("step_cd").asText());
+    }
+
+    private int stepsDone() throws Exception {
+        flushCache();
+        MvcResult r = getAs("/exec-home/cases", CEO, "exec_home", "tab_open");
+        assertEquals(r.getResponse().getContentAsString(), 200, r.getResponse().getStatus());
+        return rowOf(json(r), bid, null).path("steps_done").asInt();
+    }
+
+    @Test
+    public void 진행률은_제안서_작성_사실_네_개를_켤_때마다_하나씩_늘고_발표_시각_장소_읽기가_실패해도_200이다() throws Exception {
+        int base = stepsDone();
+
+        // ① 제안서 1단계 — 작성기한(PROPOSAL) + 활성 전산 담당
+        MvcResult saved = mockMvc.perform(put("/bidcases/" + bid + "/prep/plan-dates/PROPOSAL").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plan_date\":\"" + today(9) + "\",\"base_rev\":0}").header("X-Emp-No", SALES)).andReturn();
+        assertEquals(saved.getResponse().getContentAsString(), 200, saved.getResponse().getStatus());
+        jdbc.update("INSERT INTO BID_IT_ASSIGNMENT (BID_CASE_ID, EMP_NO, KIND_CD, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT) VALUES (?, '4482971', 'IT', 1, ?, ?)",
+                bid, SALES, "2026-12-07T00:00:00+09:00");
+        assertEquals("제안서 1단계(plan)", base + 1, stepsDone());
+
+        // ② 제안서 작성 — 디자이너 최종완료 + 필수 서류 모두 준비
+        jdbc.update("INSERT INTO TASKS (TASK_ID, BID_CASE_ID, TEAM, STATUS, ASSIGNEE) VALUES (?,?,?,?,?)",
+                "task-eh-d-" + bid, bid, "디자이너", "최종완료", "박디자이너");
+        for (int sort = 1; sort <= 2; sort++) {
+            jdbc.update("INSERT INTO BID_PREP_DOC_ITEM (BID_CASE_ID, SORT_NO, DOC_NAME, KIND_CD, CREATED_BY, CREATED_AT, CHECKED_YN) VALUES (?,?,?,?,?,?,?)",
+                    bid, sort, "가상 서류 " + sort, "REQ", SALES, "2026-12-05T00:00:00+09:00", 1);
+        }
+        assertEquals("제안서 작성(write)", base + 2, stepsDone());
+
+        // ③ 품의 자료 1건 이상
+        jdbc.update("INSERT INTO BID_PREP_ATTACH (BID_CASE_ID, TASK_CD, ORIG_NAME, EXT_CD, SIZE_BYTES, SHA256, STORE_KEY, PII_STATE,"
+                        + " VALID_YN, UPLOADED_BY, UPLOADED_AT, UPLOADED_VERIFIED) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                bid, "PROP_APPR", "가상.pdf", "pdf", 10, "0000000000000000000000000000000000000000000000000000000000000000",
+                "eeeeeeeeeeeeeeeeeeeeeeeeeeeeee01", "CHECKED", 1, SALES, "2026-12-05T00:00:00+09:00", 0);
+        assertEquals("품의(appr)", base + 3, stepsDone());
+
+        // ④ 발표 — 계획일 + 시각 + 장소
+        planPt(today(10));
+        assertEquals("발표 날짜만으로는 아직", base + 3, stepsDone());
+        jdbc.update("INSERT INTO BID_EVENT_SCHED (BID_CASE_ID, EVENT_CD, REV_NO, START_TIME, PLACE, ATTEND_CEO_CD, ATTEND_EXEC_CD, ATTEND_DEPT_CD,"
+                        + " CHANGED_CD, ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES (?,?,?,?,?,?,?,?,?,?,?,0,?,?,0,?)",
+                bid, "PT", 1, "14:00", "가상 회의실", "UNSET", "UNSET", "UNSET", "TIME,PLACE", SALES, "김영업", "event_sched", "event_save", "2026-12-05T00:00:00+09:00");
+        assertEquals("발표(pt)", base + 4, stepsDone());
+
+        // F2 — 행사 일정 읽기(currentAll)가 예외를 내도 그 사실만 false 로 두고 200
+        // 스프링 빈을 바꾸지 않는다(단일 컨텍스트) — 프록시 뒤 실제 ExecHomeService 의 reader 필드만 던지는 대역으로 바꿨다가 되돌린다.
+        Object target = AopTestUtils.getUltimateTargetObject(execHome);
+        Object original = ReflectionTestUtils.getField(target, "reader");
+        EventSchedReader failing = mock(EventSchedReader.class);
+        doThrow(new DataRetrievalFailureException("가상 실패")).when(failing).currentAll();
+        try {
+            ReflectionTestUtils.setField(target, "reader", failing);
+            assertEquals("읽기 실패 시 발표 사실만 빠진다", base + 3, stepsDone());
+        } finally {
+            ReflectionTestUtils.setField(target, "reader", original);
+        }
+        assertEquals(base + 4, stepsDone());
     }
 
     // ── 행사표 ─────────────────────────────────────────────────────

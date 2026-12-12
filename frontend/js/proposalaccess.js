@@ -295,12 +295,23 @@
   };
   pa.GRANT_PREP = 'PROPOSAL_GRANT_PREP';
   // 허가로 연 상세(view.view_basis)는 어느 구간이든 읽기 전용 — access 응답을 못 받았을 때의 안전장치
-  pa.afterPaintGrant = function (box, view) {
-    if (box && view && view.view_basis === pa.GRANT_PREP) pa.lockReadOnly(box.querySelector('#ts-body'));
+  // acc 가 없을 때(응답 없음) 제안서 담당자(view_basis PROPOSAL_ASSIGNEE)의 2구간도 읽기 전용으로 잠근다(12-12 qa F5). acc 가 있으면 afterPaint(lockLevel)가 이미 잠갔고 서버가 허용한 단추를 남겼으므로 건드리지 않는다.
+  pa.afterPaintGrant = function (box, view, acc) {
+    if (!box || !view) return;
+    if (view.view_basis === pa.GRANT_PREP || (!acc && view.view_basis === pa.ASSIGNEE)) pa.lockReadOnly(box.querySelector('#ts-body'));
   };
   // 1구간(제안 사전준비) 열람 허가자는 2구간(phaseKey 'prep' = 제안서 작성) 본문을 보지 못한다 — access 응답이 없어도(null) view_basis만으로 가린다(12-07 qa P2-5).
+  // 제안서 담당자(전산·디자이너, view_basis PROPOSAL_ASSIGNEE)는 1·3구간('bid'·'agree')을 보지 못한다 — 같은 방식.
+  pa.ASSIGNEE = 'PROPOSAL_ASSIGNEE';
   pa.grantVeil = function (view, phaseKey) {
-    return !!view && view.view_basis === pa.GRANT_PREP && phaseKey === 'prep';
+    if (!view) return false;
+    if (view.view_basis === pa.GRANT_PREP) return phaseKey === 'prep';
+    return view.view_basis === pa.ASSIGNEE && (phaseKey === 'bid' || phaseKey === 'agree');
+  };
+  // access 응답이 없을 때(null) 담당자 상세가 처음 여는 단계 — 가려질 구간이면 2구간(제안서 작성) 입구로.
+  pa.accessFallbackIdx = function (pt, idx, view, row, marks) {
+    if (!view || view.view_basis !== pa.ASSIGNEE) return idx;
+    return pt.phaseOf(idx) === 'prep' ? idx : pt.phaseEntryIdx('prep', view, row, marks);
   };
 
   // 배정 상자가 꺼진 사유(서버 proposal_assign.reason: WATCH_CASE | NOT_OPENING_TEAM | STATE)별 문구. 한글이 든 사유는 그대로, 모르는 코드는 일반 문구.
@@ -442,10 +453,13 @@
   pa.myCasesHtml = function (items, showEmpty) {
     const T = pa.T, list = arr(items).filter(function (x) { return x && x.bid_case_id != null; });
     if (!list.length) {
-      return showEmpty ? '<div class="pa-sec"><div class="pa-sec-h"><span class="pa-n"></span><span id="dg-mc-h">' + esc(T.mcTitle) + '</span><span class="pa-sum">0건</span></div><div class="pa-sec-b"><p class="pa-note">' + esc(T.mcEmpty) + '</p></div></div>' : '';
+      if (!showEmpty) return '';
+      return '<div class="pa-sec" role="region" aria-labelledby="dg-mc-h"><div class="pa-sec-h"><span class="pa-n"></span><span id="dg-mc-h">' + esc(T.mcTitle) + '</span><span class="pa-sum">0건</span></div>' +
+        '<div class="pa-sec-b"><table class="pa-tbl"><caption class="sr-only">' + esc(T.mcTitle) + '</caption><thead><tr><th scope="col">' + esc(T.cols.inst) + '</th><th scope="col">' + esc(T.cols.role) + '</th><th scope="col">' + esc(T.cols.state) + '</th><th scope="col">' + esc(T.cols.at) + '</th><th scope="col" class="pa-act-c"><span class="sr-only">동작</span></th></tr></thead>' +
+        '<tbody><tr class="tb-empty"><td><span class="sr-only">비어 있음</span>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr></tbody></table><p class="pa-note">' + esc(T.mcEmpty) + '</p></div></div>';
     }
     return '<div class="pa-sec" role="region" aria-labelledby="dg-mc-h"><div class="pa-sec-h"><span class="pa-n"></span><span id="dg-mc-h">' + esc(T.mcTitle) + '</span><span class="pa-sum">' + list.length + '건</span></div>' +
-      '<div class="pa-sec-b"><table class="pa-tbl"><caption class="sr-only">' + esc(T.mcTitle) + '</caption><thead><tr><th>' + esc(T.cols.inst) + '</th><th>' + esc(T.cols.role) + '</th><th>' + esc(T.cols.state) + '</th><th>' + esc(T.cols.at) + '</th><th class="pa-act-c"><span class="sr-only">동작</span></th></tr></thead><tbody>' +
+      '<div class="pa-sec-b"><table class="pa-tbl"><caption class="sr-only">' + esc(T.mcTitle) + '</caption><thead><tr><th scope="col">' + esc(T.cols.inst) + '</th><th scope="col">' + esc(T.cols.role) + '</th><th scope="col">' + esc(T.cols.state) + '</th><th scope="col">' + esc(T.cols.at) + '</th><th scope="col" class="pa-act-c"><span class="sr-only">동작</span></th></tr></thead><tbody>' +
       list.map(function (x) {
         return '<tr><td>' + esc(x.institution_name) + '</td><td>' + esc(pa.KIND[str(x.kind_cd)] || str(x.kind_cd)) + '</td><td>' + esc(x.state_name) + '</td><td>' + esc(dayOf(x.assigned_at)) + '</td><td class="pa-act-c">' +
           '<button type="button" class="pa-pri" data-act="pa-go-case" data-bid="' + esc(str(x.bid_case_id)) + '" aria-label="' + esc(str(x.institution_name) + ' ' + T.mcGo) + '">' + esc(T.mcGo) + '</button></td></tr>';

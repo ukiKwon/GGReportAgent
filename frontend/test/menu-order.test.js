@@ -13,12 +13,12 @@ function allIds(built) { const o = []; built.forEach(function (c) { c.items.forE
 
 test('applyOrder: 서버 순서를 따른다 — 그 소제목 안에서만, 소제목·대분류·showSubs 불변, 입력 불변', function () {
   const built = nav.build(ALL_ON, { role: '전산팀' });   // 공고 자동 수집까지 보인다
-  assert.deepStrictEqual(sub(built, 'scan', '입찰 공고'), ['soon:입찰 공고 현황', 'soon:공고 자동 수집']);
+  assert.deepStrictEqual(sub(built, 'scan', '입찰 공고'), ['soon:입찰 공고 현황', 'map', 'soon:공고 자동 수집']);   // 12-12: 예상 공고현황(map)이 입찰 공고 소제목으로
   const snap = JSON.stringify(built);
   const out = nav.applyOrder(built, [{ group_id: 'scan.notice', item_ids: ['soon:공고 자동 수집', 'soon:입찰 공고 현황'] }]);
-  assert.deepStrictEqual(sub(out, 'scan', '입찰 공고'), ['soon:공고 자동 수집', 'soon:입찰 공고 현황']);
+  assert.deepStrictEqual(sub(out, 'scan', '입찰 공고'), ['soon:공고 자동 수집', 'map', 'soon:입찰 공고 현황']);   // 서버 순서에 없는 map 은 가운데 제 자리
   assert.deepStrictEqual(sub(out, 'scan', '기관 선정'), sub(built, 'scan', '기관 선정'));
-  assert.deepStrictEqual(sub(out, 'scan', '보유 현황'), ['map', nav.BANK_HOLDINGS_ID]);
+  assert.deepStrictEqual(sub(out, 'scan', '보유 현황'), [nav.BANK_HOLDINGS_ID]);
   assert.deepStrictEqual(out.map(function (c) { return c.id + ':' + c.showSubs; }), built.map(function (c) { return c.id + ':' + c.showSubs; }));
   assert.deepStrictEqual(out.map(function (c) { return c.items.map(function (i) { return i.sub; }); }),
     built.map(function (c) { return c.items.map(function (i) { return i.sub; }); }));   // 소제목 자리 배열이 그대로
@@ -35,7 +35,7 @@ test('applyOrder: 서버 순서에 없는 항목은 코드 기본 자리에 남�
 test('applyOrder: 안 보이는 항목은 서버 순서에 있어도 나타나지 않고, 보이고 숨기는 판정은 그대로다', function () {
   const built = nav.build(ALL_ON, { role: '영업팀장' });   // 공고 자동 수집은 전산팀만
   const out = nav.applyOrder(built, [{ group_id: 'scan.notice', item_ids: ['soon:공고 자동 수집', 'soon:입찰 공고 현황'] }]);
-  assert.deepStrictEqual(sub(out, 'scan', '입찰 공고'), ['soon:입찰 공고 현황']);
+  assert.deepStrictEqual(sub(out, 'scan', '입찰 공고'), ['soon:입찰 공고 현황', 'map']);
   assert.deepStrictEqual(allIds(out).sort(), allIds(built).sort());
 });
 
@@ -43,11 +43,11 @@ test('applyOrder: 다른 묶음의 id·중복·문자열 아닌 값·모르는 �
   const built = nav.build(ALL_ON, { role: '전산팀' });
   const out = nav.applyOrder(built, [
     { group_id: 'scan.inst', item_ids: ['map', 'soon:기관 사업계획'] },   // 없어진 묶음(12-06) — 무시한다
-    { group_id: 'scan.notice', item_ids: ['map', 'map', 5, null, 'soon:공고 자동 수집', 'soon:입찰 공고 현황'] },   // map 은 다른 소제목 — 건드리지 않는다
+    { group_id: 'scan.notice', item_ids: ['map', 'map', 5, null, 'soon:공고 자동 수집', 'soon:입찰 공고 현황'] },   // map 중복은 처음 것만(12-12: map 은 이 소제목 항목)
     { group_id: 'sys', item_ids: ['admin:menus', 'admin:users'] },
     { group_id: 'nope', item_ids: ['x'] }]);
-  assert.deepStrictEqual(sub(out, 'scan', '입찰 공고'), ['soon:공고 자동 수집', 'soon:입찰 공고 현황']);   // 두 항목이 서로 자리를 맞바꾼다
-  assert.deepStrictEqual(sub(out, 'scan', '보유 현황'), ['map', nav.BANK_HOLDINGS_ID]);
+  assert.deepStrictEqual(sub(out, 'scan', '입찰 공고'), ['map', 'soon:공고 자동 수집', 'soon:입찰 공고 현황']);   // 서버 순서대로 다시 놓인다
+  assert.deepStrictEqual(sub(out, 'scan', '보유 현황'), [nav.BANK_HOLDINGS_ID]);
   assert.deepStrictEqual(sub(out, 'plan', '연관 업무'), sub(built, 'plan', '연관 업무'));   // plan.relate 묶음은 보내지 않았으니 그대로
   assert.deepStrictEqual(allIds(out).sort(), allIds(built).sort());
   assert.deepStrictEqual(out.filter(function (c) { return c.id === 'sys'; })[0].items, built.filter(function (c) { return c.id === 'sys'; })[0].items);

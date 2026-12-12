@@ -51,8 +51,8 @@ test('nav 노출(입찰 현황판): 고정 id soon:현황판, 서버 map 키가 
   assert.strictEqual(find(Object.assign({}, ALL_ON, { map: false }), { role: '영업팀' }, nav.DASH_ID), null);
   // 소제목 순서가 입찰 공고(대시보드) → 기관 선정(목표/관심 기관 설정) → 보유 현황(은행별 선정)이라 영업팀에서는 두 번째 항목이다(12-06)
   const scan = nav.build(ALL_ON, { role: '영업팀' }).filter(function (c) { return c.id === 'scan'; })[0].items;
-  assert.strictEqual(scan[1].id, nav.DASH_ID);
-  assert.strictEqual(scan[1].front, true);
+  assert.strictEqual(scan[2].id, nav.DASH_ID);   // 12-12: 입찰 공고 소제목에 예상 공고현황(map)이 들어와 세 번째
+  assert.strictEqual(scan[2].front, true);
   // 접근 이력은 기록하지 않는다(서버 메뉴 키 꼴이 아니다)
   assert.strictEqual(nav.screenName(nav.DASH_ID, 'soon:이사회 자료'), null);
 });

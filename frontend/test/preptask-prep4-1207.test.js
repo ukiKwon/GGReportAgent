@@ -367,6 +367,9 @@ test('caseHtml: 전산·디자이너 담당자는 구간 막대 아래 [작업�
   assert.strictEqual((h.match(/class="pa-asg-ro"/g) || []).length, 1, '한 번만');
   assert.ok(pt.caseHtml(model(view(), 'PREP_PLAN', { access: mk('SALES_ASSIGNEE') })).indexOf('pa-asg-ro') < 0);
   assert.ok(pt.caseHtml(model(view(), 'PREP_PLAN', {})).indexOf('pa-asg-ro') < 0, 'access 없으면 그대로');
+  // 12-12 qa F5: 접근 응답이 없어도 view_basis 가 담당자면 2구간에 같은 안내(잠금은 pa.afterPaintGrant), 영업 담당(view_basis 다른 값)은 그대로
+  assert.strictEqual((pt.caseHtml(model(view({ view_basis: 'PROPOSAL_ASSIGNEE', viewer: { is_assignee: false } }), 'PREP_PLAN', {})).match(/class="pa-asg-ro"/g) || []).length, 1);
+  assert.ok(pt.caseHtml(model(view({ view_basis: 'SALES_ASSIGNEE' }), 'PREP_PLAN', {})).indexOf('pa-asg-ro') < 0);
   assert.ok(pt.caseHtml(model(view({ viewer: { is_assignee: false } }), 'START', { access: mk('PROPOSAL_ASSIGNEE') })).indexOf('pa-asg-ro') < 0, '제안 사전준비 구간에는 없다');
   // 읽기 전용 잠금이 이동·다시 시도 단추를 지우지 않는다
   const own = fs.readFileSync(path.join(ROOT, 'js', 'proposalaccess.js'), 'utf8');

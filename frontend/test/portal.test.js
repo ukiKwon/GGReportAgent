@@ -460,7 +460,7 @@ test('HTML: 이름·은행은 이스케이프, 단계 칩 모양, 날짜 표기(
   const e1 = portal.tableHtml([], { caption: 'c', mode: 'month', org: 'all', month: 11, total: 10 });
   assert.ok(e1.indexOf('11월에 접수 마감인 기관이 없습니다.') > 0 && e1.indexOf('data-pt-unfilter') > 0);
   const e2 = portal.tableHtml([], { caption: 'c', mode: 'all', org: 'all', total: 0 });
-  assert.ok(e2.indexOf('1년 안에 다가오는 입찰이 없습니다.') > 0 && e2.indexOf('[은행별 선정 현황]에서 봅니다') > 0);
+  assert.ok(e2.indexOf('1년 안에 다가오는 입찰이 없습니다.') > 0 && e2.indexOf('[예상 공고현황]에서 지도로 봅니다') > 0);
   assert.ok(portal.tableHtml([], { mode: 'all', org: '법원', total: 5 }).indexOf('이 유형에는 해당하는 기관이 없습니다.') > 0);
   assert.ok(e1.indexOf('<caption class="sr-only">c</caption>') > 0 && e1.indexOf('<th scope="col">기관</th>') > 0);
   // 열 머리 정렬(11-19 저녁): 네 열은 .hb-sort 버튼, 정렬된 열에만 aria-sort, 기관 열은 글자만
@@ -784,4 +784,17 @@ test('decideCount: 머리 띠 [결재함 n]은 시작화면 approvalKpi decide�
     if (k.mode === 'decide' && k.status === 'ok' && !k.partial) assert.strictEqual(n, k.n, role);
     else assert.strictEqual(n, null, role);
   });
+});
+
+test('12-12 공고 경과 판정 묶음: 영업 3역할만 그리고 그 밖(디자이너·전산·예산·임원·둘러보기)은 묶음도 표의 확인 필요 칸도 없다', function () {
+  ['영업팀', '영업팀장', '영업부장'].forEach(function (r) { assert.strictEqual(portal.judgeHidden(r), false, r); });
+  ['디자이너', '전산팀', '전산팀장', '예산팀', '임원', '', undefined, null].forEach(function (r) { assert.strictEqual(portal.judgeHidden(r), true, String(r)); });
+  const L = [rec('O1', '가구', { confirmed: false, contractEnd: p(-10) })];
+  const model = require('../js/dashboard.js').model(L, TODAY);
+  const buckets = { byKey: {}, kb: [], other: [], past: [] };
+  assert.ok(portal.tableRows(model, buckets, TODAY, null).some(function (r) { return r.check; }), '기본(영업)은 확인 필요 칸이 있다');
+  assert.ok(!portal.tableRows(model, buckets, TODAY, null, { noJudge: true }).some(function (r) { return r.check; }), 'noJudge 는 칸을 만들지 않는다');
+  const ok0 = { status: 'ok', items: [] }, ap0 = { mode: 'decide', n: 0, status: 'ok', items: [] };
+  assert.ok(portal.waitHtml({ appr: ap0, judge: { hidden: true, status: 'ok', items: [] }, assign: ok0 }).indexOf('공고 경과 판정') < 0);
+  assert.ok(portal.waitHtml({ appr: ap0, judge: ok0, assign: ok0 }).indexOf('공고 경과 판정') > 0);
 });

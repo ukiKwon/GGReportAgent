@@ -329,7 +329,7 @@
     } else {
       chip = { kind: 'wait', lead: '공고 후 ', value: String(n.since), tail: '일' };
       // 마감일 미확인: 공고 후 30일 이내(NOTICE_UNKNOWN_OPEN_DAYS)면 접수 중일 수 있어 원문 확인을, 31일부터는 결과 확인을 안내한다.
-      if (n.phase === 'awaiting') note = [['마감 지남(', false], [md(n.receiveTo, '-'), true], [') · 결과가 났는지 확인하세요', false]];
+      if (n.phase === 'awaiting') note = [['마감 지남(', false], [md(n.receiveTo, '-'), true], [')', false], [' · 결과가 났는지 확인하세요', false]];
       else note = [[n.late ? logic.NOTICE_WORDS.resultNote : logic.NOTICE_WORDS.unknownNote, false]];
     }
     chip.text = chip.lead + chip.value + chip.tail;

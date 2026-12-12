@@ -39,8 +39,9 @@ public class MenuOrderApiTest {
 
     private static final String NOTICE = "scan.notice";
     private static final String A = "soon:입찰 공고 현황";   // IMPL
+    private static final String M = "map";                    // IMPL (12-12 옛 지도 메뉴가 입찰 공고로 이동)
     private static final String C = "soon:공고 자동 수집";   // SOON
-    // 12-06 새 구조: scan.notice 는 IMPL 1 + SOON 1 이라 바꿀 수 있는 순서가 없다 → 순서 바꾸기 시험은 IMPL 2개인 plan.relate 로 한다.
+    // 순서 바꾸기 시험은 IMPL 2개뿐인 plan.relate 로 한다(scan.notice 도 12-12 부터 IMPL 2 + SOON 1 이지만 저장 행이 없는 쪽을 기준으로 둔다).
     private static final String G = "plan.relate";
     private static final String P = "soon:이사회 자료";      // IMPL
     private static final String Q = "soon:기관 사업계획";    // IMPL
@@ -113,8 +114,9 @@ public class MenuOrderApiTest {
                 .andExpect(jsonPath("$.groups[0].custom").value(false))
                 .andExpect(jsonPath("$.groups[0].rev").value(0))
                 .andExpect(jsonPath("$.groups[0].item_ids[0]").value(A))
-                .andExpect(jsonPath("$.groups[0].default_ids.length()").value(2))
-                .andExpect(jsonPath("$.groups[0].default_ids[1]").value(C))
+                .andExpect(jsonPath("$.groups[0].default_ids.length()").value(3))
+                .andExpect(jsonPath("$.groups[0].default_ids[1]").value(M))
+                .andExpect(jsonPath("$.groups[0].default_ids[2]").value(C))
                 .andExpect(jsonPath("$.groups[0].updated_by").doesNotExist())
                 .andExpect(jsonPath("$.groups[1].group_id").value(G))
                 .andExpect(jsonPath("$.groups[1].default_ids[0]").value(P))
@@ -183,9 +185,10 @@ public class MenuOrderApiTest {
     }
 
     @Test
-    public void scan_notice는_구현_1_준비중_1이라_바꿀_순서가_없다() throws Exception {
-        putOk(NOTICE, body(0, A, C)).andExpect(status().isOk()).andExpect(jsonPath("$.custom").value(false));
-        bad(NOTICE, body(0, C, A));
+    public void scan_notice는_기본_순서_그대로면_저장_없음이고_준비중이_앞서면_400이다() throws Exception {
+        putOk(NOTICE, body(0, A, M, C)).andExpect(status().isOk()).andExpect(jsonPath("$.custom").value(false));
+        bad(NOTICE, body(0, C, A, M));
+        bad(NOTICE, body(0, A, C, M));
     }
 
     @Test
@@ -207,7 +210,7 @@ public class MenuOrderApiTest {
 
     @Test
     public void 관리자가_아니면_403이고_DENIED가_남는다() throws Exception {
-        putAs(SALES_MEMBER, NOTICE, body(0, C, A)).andExpect(status().isForbidden());
+        putAs(SALES_MEMBER, NOTICE, body(0, C, A, M)).andExpect(status().isForbidden());
         assertEquals(0, count("MENU_ORDER"));
         int denied = jdbc.queryForObject("SELECT COUNT(*) FROM ACCESS_LOG WHERE EVENT_TYPE='DENIED' AND EMP_NO=? AND REQ_PATH=? AND STATUS_CODE=403",
                 Integer.class, SALES_MEMBER, "/menu-order/" + NOTICE);
@@ -231,12 +234,13 @@ public class MenuOrderApiTest {
 
     @Test
     public void 모르는_id_다른_묶음_id_중복_빠짐_추가는_400이다() throws Exception {
-        bad(NOTICE, body(0, A, "zzz"));
-        bad(NOTICE, body(0, A, "workflow"));              // 카탈로그에 없는 id (12-11 제안서 진행 현황 삭제 뒤)
-        bad(NOTICE, body(0, A, "map"));                   // 12-06 scan.notice 에서 빠진 항목
-        bad(NOTICE, body(0, A, A));                       // 중복
-        bad(NOTICE, body(0, A));                          // 빠짐
-        bad(NOTICE, body(0, A, C, "map"));                // 넘침
+        bad(NOTICE, body(0, A, M, "zzz"));
+        bad(NOTICE, body(0, A, "workflow", C));           // 카탈로그에 없는 id (12-11 제안서 진행 현황 삭제 뒤)
+        bad(NOTICE, body(0, A, M, P));                    // 다른 묶음(plan.relate)의 id
+        bad(NOTICE, body(0, A, M, M));                    // 중복
+        bad(NOTICE, body(0, A, M));                       // 빠짐(준비중 항목)
+        bad(NOTICE, body(0, A, C));                       // 빠짐(map)
+        bad(NOTICE, body(0, A, M, C, P));                 // 넘침
         bad(NOTICE, "{\"item_ids\":[\"" + A + "\",null],\"rev\":0}");
         bad(NOTICE, "{\"item_ids\":[1,2],\"rev\":0}");
         bad(NOTICE, "{\"rev\":0}");
@@ -246,13 +250,13 @@ public class MenuOrderApiTest {
 
     @Test
     public void 준비중이_구현_앞으로_가면_400이다() throws Exception {
-        bad(NOTICE, body(0, C, A));
+        bad(NOTICE, body(0, C, A, M));
     }
 
     @Test
     public void 모르는_묶음과_sys_묶음은_400이다() throws Exception {
         bad("sys", body(0, "admin:users"));
-        bad("SCAN.NOTICE", body(0, A, C));   // 정확히 같아야 한다 — 대소문자 보정 없음
+        bad("SCAN.NOTICE", body(0, A, M, C));   // 정확히 같아야 한다 — 대소문자 보정 없음
         bad("scan.inst", body(0, Q));        // 12-06 없어진 묶음
         bad("plan", body(0, "x"));
     }

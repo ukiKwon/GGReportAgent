@@ -56,6 +56,11 @@
     if (r === '영업팀장') return '영업부장이 결재합니다.';
     return '영업팀장(영업팀장이 올리면 영업부장)이 결재합니다.';
   };
+  // 풀림 문구의 반려 주체 — 요청자 역할에 따라 팀장(팀원 요청)·부장(팀장 요청). 모르면 직책을 지어내지 않는다.
+  tc.releaseText = function (role) {
+    const r = str(role).trim();
+    return '요청자가 취소하거나 ' + (r === '영업팀' ? '영업팀장이' : r === '영업팀장' ? '영업부장이' : '결재자가') + ' 반려하면 풀립니다';
+  };
   tc.addGoText = function (mode) { return mode === 'APPROVAL' ? '결재 요청 쓰기' : '목표에 넣기'; };
   // 띠 주 단추: 결재가 필요한 동작의 이름을 단다(숫자는 왼쪽 문장이 말한다). mix = tc.mixOf(sel) 'GOAL'|'WATCH'|'MIX'
   tc.barBtnText = function (mode, mix) {
@@ -66,7 +71,7 @@
   };
   tc.dlgTitle = function (mode, n) { return mode === 'APPROVAL' ? '목표 기관 변경 결재 요청 — ' + n + '곳' : '목표 기관 변경 — ' + n + '곳'; };
   tc.dlgHint = function (mode, role) {
-    if (mode === 'APPROVAL') return tc.approverText(role, mode) + ' 결재가 끝날 때까지 이 기관들은 구분·금고 방식도 고칠 수 없습니다(요청자 취소·영업부장 반려로 풀림).';
+    if (mode === 'APPROVAL') return tc.approverText(role, mode) + ' 결재가 끝날 때까지 이 기관들은 구분·금고 방식도 고칠 수 없습니다(' + tc.releaseText(role) + ').';
     return (str(role).trim() === '영업부장' ? '영업부장은 ' : '') + '결재 없이 바로 반영합니다. 반영한 사람·시각은 기록에 남습니다.';
   };
   // 구분·메모 한꺼번에 수정 창(결재 없음, 규격 6-4A)
@@ -605,9 +610,9 @@
   tc.toWatchNSub = function (m) { return m.mode === 'APPROVAL' ? tc.approverShort(m.role) + ' 요청으로 올라가고, 승인되면 옮겨집니다.' : '결재 없이 바로 옮겨집니다.'; };   // 옮긴 기록 문장은 상단 안내(toWatchFact)가 말한다 — 같은 문장을 두 번 쓰지 않는다(design 11-26 S1)
   // [목표 기관에서 제외] 창 상단 안내 — 결재 주체·바로 반영은 하단 공통 문장(tc.dropNote)이 말하므로 여기서는 잠금·기록만(DESIGN 중복 금지).
   // 잠금은 구분 칩뿐 아니라 금고 방식 칩도 건다(kbboard aimCellHtml: 결재 중 줄은 읽기 전용) — 그래서 '구분·금고 방식도'.
-  tc.dropHint = function (mode) { return mode === 'APPROVAL' ? '결재가 끝날 때까지 이 기관들은 구분·금고 방식도 고칠 수 없습니다(요청자 취소·영업부장 반려로 풀림).' : '반영한 사람·시각은 기록에 남습니다.'; };
+  tc.dropHint = function (mode, role) { return mode === 'APPROVAL' ? '결재가 끝날 때까지 이 기관들은 구분·금고 방식도 고칠 수 없습니다(' + tc.releaseText(role) + ').' : '반영한 사람·시각은 기록에 남습니다.'; };
   // [관심 기관으로] 창 상단 안내: 구분·메모 그대로 + 기록 문장, 결재 모드는 잠금 한 줄을 더한다(qa 11-26 P3-3)
-  tc.toWatchNHint = function (mode) { return mode === 'APPROVAL' ? tc.toWatchFact('') + ' ' + tc.dropHint('APPROVAL') : tc.toWatchFact(''); };
+  tc.toWatchNHint = function (mode, role) { return mode === 'APPROVAL' ? tc.toWatchFact('') + ' ' + tc.dropHint('APPROVAL', role) : tc.toWatchFact(''); };
   // 보낼 기관 이름 한 줄(qa 11-26 P2-1): '대상: 가나구청, 마바군청' 최대 3곳 + ' 외 n곳', 지금 화면(탭·연도·거르기) 밖이 있으면 ' (화면 밖 n곳 포함)'
   tc.targetLine = function (names, off) {
     const a = (names || []).map(str).filter(Boolean), o = Number(off) || 0;
@@ -636,7 +641,7 @@
   // [목표 기관에서 제외] 창 공통 문장(라디오 아래)
   tc.dropNote = function (m) { return m.mode === 'APPROVAL' ? '어느 쪽이든 ' + tc.approverShort(m.role) + ' 요청으로 올라갑니다.' : '어느 쪽이든 결재 없이 바로 반영됩니다.'; };
   tc.toWatchHint = function (mode, role) {
-    return mode === 'APPROVAL' ? tc.approverText(role, mode) + ' 결재가 끝나면 옮겨지고, 그때까지 이 기관은 구분·금고 방식도 고칠 수 없습니다(요청자 취소·영업부장 반려로 풀림).' : tc.dlgHint('DIRECT', role);
+    return mode === 'APPROVAL' ? tc.approverText(role, mode) + ' 결재가 끝나면 옮겨지고, 그때까지 이 기관은 구분·금고 방식도 고칠 수 없습니다(' + tc.releaseText(role) + ').' : tc.dlgHint('DIRECT', role);
   };
   tc.toWatchFact = function (tagName) { return (str(tagName) ? '구분(' + str(tagName) + ')' : '구분') + '과 메모는 그대로 옮겨집니다. 옮긴 기록(누가·언제)은 팀 이력에 남습니다.'; };
   tc.deleteReason = function (reasons, cd, etc) {   // 결재 사유(서버 필수): 고른 빼는 사유에서 만든다(고정 문구라 개인정보 검사에 걸리지 않는다)
@@ -676,7 +681,7 @@
       '<label class="tc-opt"><input type="radio" name="tc-bd-do" value="cancel" checked><span><b>목표 기관에서 제외</b><small>목표에서 뺍니다. 관심 기관에도 남지 않습니다.</small>' + (skipN ? '<small>관심 기관 ' + skipN + '곳은 제외하지 않습니다.</small>' : '') + '</span></label>' +
       '<label class="tc-opt' + (m.won ? '' : ' off') + '"><input type="radio" name="tc-bd-do" value="towatch"' + (m.won ? '' : ' disabled') + '><span><b>관심 기관으로 옮기기</b><small>목표에서 빼고 내 관심 기관으로 계속 지켜봅니다.</small>' +
       (m.won ? (wSkip ? '<small>관심 기관·지난해 목표 ' + wSkip + '곳은 옮기지 않습니다.</small>' : '') : '<small>' + esc(m.wwhy) + '</small>') + '</span></label></fieldset>';
-    const hint = m.pall ? '' : del ? tc.dropHint(m.mode) : (twn ? tc.toWatchNHint(m.mode) : (tw ? tc.toWatchHint(m.mode, m.role) : tc.EDIT_HINT));
+    const hint = m.pall ? '' : del ? tc.dropHint(m.mode, m.role) : (twn ? tc.toWatchNHint(m.mode, m.role) : (tw ? tc.toWatchHint(m.mode, m.role) : tc.EDIT_HINT));
     // 보낼 기관 이름 줄(+ 저장 전 대기 버림 줄): 제외 창은 라디오 갈래마다 하나씩(둘째는 hidden, kbboard.bulkChoose가 바꾼다), [관심 기관으로] 창은 하나
     const tgt = function (id, t, branch, hide) { return '<div class="tc-tgt" id="' + id + '"' + (hide ? ' hidden' : '') + '>' + tc.tgtHtml(t, branch) + '</div>'; };
     const body = m.pall

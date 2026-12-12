@@ -696,7 +696,7 @@
     c3Go: '완료 없이 넘어가기',
     c4Note: '일정 전이면 \'1 이사회 개최일자\'에서 \'미정\'에 체크해 두세요. 적지 않아도 다음 단계로 넘어갈 수 있지만 완료로 표시되지 않습니다.',
     live: {
-      hold: function (meet, v, rate) { return meet + ' 대상여부를 ' + (G.hold[v] || '') + '(으)로 저장했습니다.' + (v === 'TARGET' ? (rate ? G.rt.live.holdTail : ' 구획 1 개최일자가 열렸습니다.') : ''); },
+      hold: function (meet, v, rate) { const w = G.hold[v] || ''; return meet + ' 대상여부를 ' + w + josaOf(w, '으로', '로') + ' 저장했습니다.' + (v === 'TARGET' ? (rate ? G.rt.live.holdTail : ' 구획 1 개최일자가 열렸습니다.') : ''); },
       date: function (nextName) { return '개최일자를 저장했습니다. ' + nextName + josaOf(nextName, '이', '가') + ' 열렸습니다.'; },
       dateOnly: '개최일자를 저장했습니다.',
       mat: function (n) { return '이사회 자료 숫자를 확인했습니다(버전 ' + n + ').'; },
@@ -3437,9 +3437,10 @@
     if (lvl === 'NONE' || grantVeil) {   // 실제 단계·값은 DOM에 넣지 않는다 — 자리표시 막대와 요청 단추뿐
       return prep.caseHeadHtml(m) + pt.phasesHtml(pm) + pxa.veilHtml(phk, pt.phaseLabel(phk), acc) + '<div id="ts-live" class="sr-only" role="status"></div>';
     }
+    // 접근 응답이 없어도 view_basis 가 담당자(PROPOSAL_ASSIGNEE)면 2구간 위에 같은 읽기 전용 안내(12-12 qa F5, 잠금은 pa.afterPaintGrant)
     return prep.caseHeadHtml(m) + prep.caseNoticeHtml(m) +
       pt.phasesHtml(pm) +
-      (acc && phk === 'prep' && pxa.isAssigneeOnly(acc) ? pxa.asgRoHtml() : '') + (acc && lvl === 'READ' ? pxa.roHtml(acc, phk, v) : '') +
+      (pxa && phk === 'prep' && (acc ? pxa.isAssigneeOnly(acc) : v.view_basis === pxa.ASSIGNEE) ? pxa.asgRoHtml() : '') + (acc && lvl === 'READ' ? pxa.roHtml(acc, phk, v) : '') +
       '<div class="ts-detail"><nav class="ts-steps" id="ts-steps" aria-label="' + esc(T.stepsNav(pt.phaseLabel(pt.phaseOf(idx)))) + '">' +
       pt.stepsHtml(pt.stepsModel(v, m.row, m.marks, idx)) + '</nav>' +
       '<section class="ts-body" id="ts-body" aria-labelledby="ts-step-title">' + pt.bodyHtml(m) + '</section></div>' +

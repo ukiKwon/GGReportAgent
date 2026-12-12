@@ -124,6 +124,56 @@ public class PrepStepsTest {
         assertNull(PrepSteps.pct(0, 0));
     }
 
+    private static Map<String, String> allOpen() {
+        Map<String, String> m = new HashMap<String, String>();
+        for (String s : PrepSteps.ORDER) { m.put(s, PrepSteps.OPEN); }
+        return m;
+    }
+
+    @Test
+    public void 상세_진행률은_분모가_늘_16이고_전부_열림이면_0이다() {
+        int[] p = PrepSteps.detailProgress(allOpen(), false, false, false, false);
+        assertEquals(0, p[0]);
+        assertEquals(16, p[1]);
+        assertEquals(Integer.valueOf(0), PrepSteps.pct(p[0], p[1]));
+    }
+
+    @Test
+    public void 상세_진행률은_대상_아님도_끝난_단계로_센다() {
+        Map<String, String> m = allOpen();
+        for (String s : new String[]{"START", "NOTICE_CHECK", "INST_ANALYSIS", "PROFIT"}) { m.put(s, "DONE"); }
+        m.put("FIN_COMMITTEE", "NA"); m.put("BIZ_COMMITTEE", "NA");   // 사전준비 7 중 6 끝남(이사회 열림)
+        m.put("PRESENT_DOC", "NA");                                  // 폐지 칸 — 16단계에 없다
+        int[] p = PrepSteps.detailProgress(m, false, false, false, false);
+        assertEquals(6, p[0]);
+        assertEquals(16, p[1]);
+    }
+
+    @Test
+    public void 상세_진행률의_PT는_사실이거나_옛_칸이_끝_또는_대상_아님이다() {
+        Map<String, String> m = allOpen();
+        assertEquals(0, PrepSteps.detailProgress(m, false, false, false, false)[0]);
+        assertEquals(1, PrepSteps.detailProgress(m, false, false, false, true)[0]);
+        m.put("PT", "NA");
+        assertEquals(1, PrepSteps.detailProgress(m, false, false, false, false)[0]);
+        m.put("PT", "DONE");
+        assertEquals(1, PrepSteps.detailProgress(m, false, false, false, false)[0]);
+        assertEquals(1, PrepSteps.detailProgress(m, false, false, false, true)[0]);   // 둘 다여도 한 단계
+    }
+
+    @Test
+    public void 상세_진행률의_협약서는_협약서와_협약체결품의가_모두_끝나야_한다() {
+        Map<String, String> m = allOpen();
+        m.put("AGREE_LEGAL", "DONE");
+        assertEquals(0, PrepSteps.detailProgress(m, false, false, false, false)[0]);
+        m.put("CONTRACT_APPR", "NA");
+        assertEquals(1, PrepSteps.detailProgress(m, false, false, false, false)[0]);
+        m.put("AGREE_LEGAL", "OPEN"); m.put("CONTRACT_APPR", "DONE");
+        assertEquals(0, PrepSteps.detailProgress(m, false, false, false, false)[0]);
+        // 제안서 작성 사실 3개가 각각 한 단계씩
+        assertEquals(3, PrepSteps.detailProgress(m, true, true, true, false)[0]);
+    }
+
     @Test
     public void 진행_집계와_처음_안_끝난_단계() {
         Map<String, String> all = new HashMap<String, String>();

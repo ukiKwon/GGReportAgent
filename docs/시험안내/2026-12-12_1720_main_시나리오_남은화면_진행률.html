@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — 시나리오 남은 화면·진행률</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+h2.day{font-size:20px;margin:24px 0 8px;border-bottom:2px solid var(--acc);padding-bottom:4px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+code{background:#f0efeb;padding:0 4px;border-radius:2px}
+</style></head><body>
+<header><h1>시나리오 시험 뒤 남은 화면 · 진행률 · 메뉴 이름 시험 안내</h1><p>main(12-12) · 커밋은 이 파일이 담긴 커밋 · 계정: 김영업 3918264 · 이영업(팀장) 5047192 · 마스터 8203417 · 영업부장·임원 시험 계정</p></header>
+<main>
+<div class="how"><span class="tag t-r">재기동</span> 서버가 바뀜(DB 변경 없음) — main이 새 서버를 띄운 뒤 열려 있던 화면은 모두 <b>Ctrl+F5</b></div>
+<div class="c"><h2>① 메뉴 이름 (NEXT 168)</h2><div class="meta"><span class="tag t-r">재기동</span> 메뉴 카탈로그</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>김영업 → 왼쪽 메뉴</td><td>입찰 공고·보유 현황 묶음을 연다</td><td>입찰 공고 › '예상 공고현황'(지도), 보유 현황 › '은행별 선정 현황'. 지도 화면 제목도 '예상 공고현황'</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>마스터 → 작업함 메뉴</td><td>'공동 작성·버전 관리'·'내부 검토 의견'을 찾는다</td><td>마스터에게만 보이고 김영업에게는 안 보인다</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+<div class="c"><h2>② 결재함 빈 상태</h2><div class="meta"><span class="tag t-r">Ctrl+F5</span></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>결재할 것이 없는 계정 → 머리 띠 결재함</td><td>'내가 올린 요청'·'받은 결재' 탭을 본다</td><td>빈 표 대신 테두리 카드 한 장 안에 안내 한 줄</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>이영업(팀장, 받은 결재 있음)</td><td>결재함을 연다</td><td>'받은 결재' 탭이 먼저 열린다</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+<div class="c"><h2>③ 작업함 읽기 전용 (영업부장·임원)</h2><div class="meta"><span class="tag t-r">재기동</span> 서버 403</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>영업부장 계정 → 작업함</td><td>목록 위 범위 칸을 본다</td><td>단추 묶음 대신 '보는 범위: 볼 수 있는 부서 전체 · 읽기 전용' 한 줄</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 곳 → 건 하나 열기</td><td>제목 아래와 파일 줄을 본다</td><td>'읽기 전용입니다. 업로드·제출은 담당자가 합니다.' / 파일 [삭제]·[다시 점검]·'의도한 언급' 체크칸 없음</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 건</td><td>[기관 상세 보기]를 누른다</td><td>보통 단추 모양. 권한이 없으면 '이 건의 기관 상세를 열 권한이 없습니다.'</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>김영업(담당)</td><td>내 건의 파일을 [다시 점검]</td><td>그대로 된다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>김영업 → 작업함 '내가 담당인 건'</td><td>담당 건이 없는 계정으로 본다</td><td>머리줄 + 칸마다 '—' 한 줄</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+<div class="c"><h2>④ 시작화면 진행률·공고 판정</h2><div class="meta"><span class="tag t-r">재기동</span> 상세 16단계 기준</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>임원·영업부장 → 시작화면</td><td>건별 진행률을 기관 상세 단계와 비교한다</td><td>'끝난 단계 수 / 16'이 상세와 같다('대상 아님'도 끝난 것으로 셈)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>디자이너·전산팀 계정 → 시작화면</td><td>'공고 확인 필요' 묶음·칸을 찾는다</td><td>보이지 않는다(영업팀·영업팀장·영업부장만 보임)</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+<div class="c"><h2>⑤ 문구</h2><div class="meta"><span class="tag t-r">Ctrl+F5</span></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>입찰 공고 현황 → 기관 추가 창</td><td>마감 선택지를 본다</td><td>'올해 공고 종료'</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>담당 변경 요청 뒤 잠긴 건</td><td>잠금 안내를 본다</td><td>'(요청자가 취소하거나 영업팀장이 반려하면 풀립니다)'</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+</main></body></html>

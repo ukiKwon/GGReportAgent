@@ -25,6 +25,9 @@
     OTHER_INCLUDE_NONMUNI: true   // 다른 은행 칸에 법원·공공기관(기관 자료의 은행 칸)도 셀지 — 기획 확인 필요
   };
   P.APPROVALS_ROLES = ['영업팀장', '영업부장'];   // /approvals(작업물·최종결재)는 이 역할만 부른다(서버가 그 밖에는 빈 목록)
+  // 공고 상태 판정은 영업 3역할만 한다(00_공통, 사용자 12-12) — 그 밖(디자이너·전산팀·예산팀·임원·둘러보기)에는 '공고 경과 판정' 묶음과 표의 '공고 확인 필요' 칸을 그리지 않는다.
+  P.JUDGE_ROLES = ['영업팀', '영업팀장', '영업부장'];
+  P.judgeHidden = function (role) { return P.JUDGE_ROLES.indexOf(String(role == null ? '' : role).trim()) < 0; };
   P.MODES = ['all', 'month', 'kb', 'other'];   // 띠 칸이 거르는 한 가지(규격: 한 번에 하나, 라디오처럼)
   P.MODE_LABEL = function (m, month) {
     return m === 'month' ? month + '월 접수 마감' : (m === 'kb' ? '국민은행 금고 협약 종료 1년 안' : (m === 'other' ? '다른 은행 금고 협약 종료 1년 안' : '전체'));
@@ -52,7 +55,7 @@
     checkNeeded: '공고 확인 필요', noDeadline: '마감일 미확인', na: '해당 없음', lapsed: '추정일 지남', nextCheck: '다음 확인', delayed: '지연·재공고 대기',
     doneHead: function (n) { return '공고 종료 ' + n + '곳'; },
     emptyAll: '1년 안에 다가오는 입찰이 없습니다.',
-    emptyAllNote: '공고 예정일이나 협약 종료일이 확인된 기관만 이 표에 나옵니다. 전체 기관은 [은행별 선정 현황]에서 봅니다.',
+    emptyAllNote: '공고 예정일이나 협약 종료일이 확인된 기관만 이 표에 나옵니다. 공고 전 기관은 [예상 공고현황]에서 지도로 봅니다.',
     emptyOrg: '이 유형에는 해당하는 기관이 없습니다.',
     emptyMode: function (m, month) { return m === 'month' ? month + '월에 접수 마감인 기관이 없습니다.' : (m === 'kb' ? '1년 안에 협약이 끝나는 국민은행 금고 기관이 없습니다.' : '1년 안에 협약이 끝나는 다른 은행 금고 기관이 없습니다.'); },
     capNote: function (n) { return '앞의 ' + n + '곳만 보입니다. 위 탭이나 거르기로 줄여 보세요.'; },
@@ -253,9 +256,10 @@
   // 판정 기록이 있는 경과 기관(공고 자료 줄은 제외): 공고 종료·입찰 없음·결과 태그 = done / 공고 진행 중 = open(마감일 미확인)
   //   / 지연·재공고 대기(다음 확인일 전) = pre + delayed·nextCheck('MM-DD').
   // lapsed = 그 목록에는 없는데 추정 예정일이 지난 줄(ndays 없음).
-  P.tableRows = function (model, buckets, today, snap) {
+  //   opts.noJudge = 공고 상태를 판정하지 않는 역할(영업 3역할 외, 12-12): '공고 확인 필요' 칸·줄을 만들지 않는다(그 기관은 추정일 지남으로 보인다).
+  P.tableRows = function (model, buckets, today, snap, opts) {
     const seen = {}, rows = [], by = (buckets && buckets.byKey) || {}, ts = logic.localDateStr(today), ym = ts.slice(0, 7);
-    const judgeList = P.judgeItems(model, buckets, snap, today), judged = {};
+    const judgeList = opts && opts.noJudge ? [] : P.judgeItems(model, buckets, snap, today), judged = {};
     judgeList.forEach(function (x) { judged[x.key] = x; });
     const split = P.judgeSplit(model, buckets, snap, today), handledList = split.delayed.concat(split.done), handled = {};
     handledList.forEach(function (x) {
@@ -607,7 +611,7 @@
     return (empty ? '<p class="pt-none">' + esc(T.waitAllEmpty) + '</p>' : '') +
       grp(ap.mode === 'mine' ? T.grp.mine : T.grp.appr, ap.n, ap.status, apRows, T.sub.failed, T.sub.deniedAppr) +
       (du ? grp(T.grp.due, du.truncated ? T.dueCapN : du.items.length, du.status, duRows, T.sub.failed, T.sub.deniedDue) : '') +
-      grp(T.grp.judge, jd.items.length, jd.status, jdRows, T.sub.failed, T.sub.deniedInst) +
+      (jd.hidden ? '' : grp(T.grp.judge, jd.items.length, jd.status, jdRows, T.sub.failed, T.sub.deniedInst)) +
       grp(T.grp.assign, asg.items.length, asg.status, asRows, T.sub.failed, T.sub.deniedAssign);
   };
   // failed = 실패한 출처 묶음 이름들('bank'|'approvals'|'assign'|'notice')
@@ -673,11 +677,11 @@
     const model = dash.model(list, today), nrm = NRM();
     const snap = nrm && nrm.snap ? nrm.snap() : null, nrSt = nrm && nrm.state ? nrm.state() : 'offline';
     const buckets = P.bankBuckets(list, { today: today, verified: root.KB_VERIFIED, next: root.KB_NEXT, lofin: root.LOFIN_2026, sumById: P.sumMap(S.src.bank), snap: snap });
-    const rows = P.tableRows(model, buckets, today, snap);
+    const rows = P.tableRows(model, buckets, today, snap, { noJudge: P.judgeHidden(role()) });
     S.recs = {};
     rows.forEach(function (r) { S.recs[r.key] = r.rec; });
     const asg = S.src.assign || { status: 'offline' };
-    const appr = P.approvalKpi(S.src, role()), jItems = P.judgeItems(model, buckets, snap, today);
+    const appr = P.approvalKpi(S.src, role()), jItems = P.judgeHidden(role()) ? [] : P.judgeItems(model, buckets, snap, today);
     jItems.forEach(function (x) { S.recs[x.key] = x.rec; });
     appr.items = P.apprItems(S.src, role(), appr.mode);
     let due = null;   // 영업 계열만(P.sourcesFor가 'due'를 더한 때)
@@ -687,7 +691,8 @@
       itemsOf(dd).forEach(function (x) { const rec = P.dueRec(list, x.institution_id); if (rec) S.recs[logic.instKey(rec)] = rec; });
     }
     S.v = { today: today, model: model, buckets: buckets, rows: rows, snap: snap, nrSt: nrSt, types: dash.typeOptions(list), appr: appr, due: due,
-      judge: { status: (nrSt === 'ok' || nrSt === 'offline') ? 'ok' : (nrSt === 'idle' || nrSt === 'loading' ? 'loading' : nrSt), items: jItems },
+      judge: P.judgeHidden(role()) ? { hidden: true, status: 'ok', items: [] }
+        : { status: (nrSt === 'ok' || nrSt === 'offline') ? 'ok' : (nrSt === 'idle' || nrSt === 'loading' ? 'loading' : nrSt), items: jItems },
       assign: { status: asg.status, items: asg.status === 'ok' ? itemsOf(asg.data).map(function (x) { return { title: String(x.institution_name || x.title || (x.bid_case_id ? '입찰 건 #' + x.bid_case_id : '입찰 건')) + (x.assigned_at ? ' · 배정 ' + String(x.assigned_at).slice(0, 10) : '') }; }) : [] } };
   }
   function keep(id, html) {
@@ -708,7 +713,7 @@
     if (S.src.bank && S.src.bank.status === 'error') out.push('bank');
     if (['appr', 'inbox', 'mine'].some(function (n) { return S.src[n] && S.src[n].status === 'error'; })) out.push('approvals');
     if (S.src.assign && S.src.assign.status === 'error') out.push('assign');
-    if (S.v && S.v.nrSt === 'error') out.push('notice');
+    if (S.v && S.v.nrSt === 'error' && !(S.v.judge && S.v.judge.hidden)) out.push('notice');
     if (S.src.due && S.src.due.status === 'error') out.push('due');
     return out;
   }

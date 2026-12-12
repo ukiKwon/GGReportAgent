@@ -80,7 +80,7 @@ test('입찰 종료 줄: 마감까지 칸 \'입찰 종료\'+근거(title·sr), �
   const r = kbb.goalRow(tgt('IA', 'RETAIN', { institution_name: '동작구청', bid_closed: { basis_cd: 'NOTICE_CLOSED', basis_date: '2026-09-30', round_seq: 1 } }), ctx);
   assert.deepStrictEqual(r.closed, { cd: 'NOTICE_CLOSED', date: '2026-09-30' });
   const h = kbb.goalRowHtml(r, { canEdit: true });
-  assert.ok(h.indexOf('<td title="근거: 입찰 공고 현황 2026-09-30 공고 종료"><b class="hb-dd tx end">입찰 종료</b><span class="sr-only">근거: 입찰 공고 현황 2026-09-30 공고 종료</span></td>') > 0);
+  assert.ok(h.indexOf('<td title="근거: 입찰 공고 현황 2026-09-30 공고 종료"><b class="hb-dd tx end">공고 종료</b><span class="sr-only">근거: 입찰 공고 현황 2026-09-30 공고 종료</span></td>') > 0);
   assert.ok(h.indexOf('class="act"') < 0 && h.indexOf('hb-wacts') < 0 && h.indexOf('data-act="towatch"') < 0 && h.indexOf('data-act="tonext"') < 0 && h.indexOf('다음 회차 목표로') < 0);   // 사용자 11-26: 줄 단추·동작 칸 없음(띠 단추로)
   assert.ok(h.indexOf('설명회') < 0 && h.endsWith('</td></tr>') && h.indexOf('hb-lane') < 0 && h.indexOf('class="ln"') < 0 && h.indexOf('hb-late') < 0 && h.indexOf('class="late"') < 0);
   [{ canEdit: true, noWatch: true }, { canEdit: false }].forEach(function (o) {
@@ -349,7 +349,7 @@ test('추가 창: 넣을 곳(목표·관심) 라디오, 관심이면 연도 줄 
   assert.ok(a.indexOf('id="hb-a-yrow" hidden') > 0 && a.indexOf('id="hb-a-box"') > 0 && a.indexOf('id="hb-a-pick" class="tm-note" role="status"') > 0 && a.indexOf('>내 관심에 넣기</button>') > 0);
   assert.ok(kbb.addDialogHtml({ q: '', year: 2026, tag: '' }, { years: [2026], tags: tags }).indexOf('value="GOAL" checked> 목표 기관') > 0);
   const html = kbb.resultsHtml([{ name: '가', sub: 's', taken: true, takenKind: 'WATCH' }, { name: '나', sub: 's', taken: true, takenKind: 'GOAL', takenYear: 2027 }, { name: '다', sub: 's', closed: true }], 2, 2026);
-  assert.ok(html.indexOf('· 이미 내 관심 기관') > 0 && html.indexOf('· 이미 2027 목표') > 0 && html.indexOf('· 올해 입찰 종료') > 0);
+  assert.ok(html.indexOf('· 이미 내 관심 기관') > 0 && html.indexOf('· 이미 2027 목표') > 0 && html.indexOf('· 올해 공고 종료') > 0);
   assert.strictEqual(kbb.dupMsg('GOAL'), '이미 목표 기관으로 설정되어 있습니다.');   // 12-11: 연도·뒤 안내 없음
   assert.strictEqual(kbb.dupText('WATCH'), '이미 내 관심 기관으로 설정되어 있습니다.');
   assert.ok(kbb.dupLinkHtml('WATCH').indexOf('>내 관심 탭에서 보기<') > 0 && kbb.dupHint('GOAL') === '' &&kbb.dupLinkHtml('GOAL').indexOf('목표 표에서 보기') > 0);

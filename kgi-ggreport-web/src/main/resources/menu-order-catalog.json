@@ -4,8 +4,8 @@
     {
       "id": "scan.notice",
       "title": "입찰 공고",
-      "default_ids": ["soon:입찰 공고 현황", "soon:공고 자동 수집"],
-      "tier": { "soon:입찰 공고 현황": "IMPL", "soon:공고 자동 수집": "SOON" }
+      "default_ids": ["soon:입찰 공고 현황", "map", "soon:공고 자동 수집"],
+      "tier": { "soon:입찰 공고 현황": "IMPL", "map": "IMPL", "soon:공고 자동 수집": "SOON" }
     },
     {
       "id": "plan.relate",

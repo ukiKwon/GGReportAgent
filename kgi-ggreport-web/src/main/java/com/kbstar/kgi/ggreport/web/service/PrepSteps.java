@@ -344,6 +344,31 @@ final class PrepSteps {
         return new int[]{done, na, ORDER.size() - na};
     }
 
+    /**
+     * 기관 상세(preptask.js pt.phaseModel)와 같은 16단계 기준 — {끝난 수(DONE·NA 모두), 전체 16}. 분모는 늘 16(대상 아님도 분모에 남는다, 사용자 12-12).
+     * 사전준비 7 + 제안서 작성 4(planOk·writeOk·apprOk·PT) + 협약 5(결과·우선협상·협약서(+협약체결품의)·사후관리·협약식).
+     * 제안서 작성 4단계는 서버 마크 칸이 아니라 사실 값이다 — planOk=담당자+작성기한, writeOk=확정본+필수서류 모두 준비, apprOk=품의 자료 1건 이상, ptOk=발표 날짜·시각·장소.
+     * PT 는 옛 PT 칸이 DONE·NA 여도 끝난 것으로 센다(preptask.js 1652). 바꾸면 화면(preptask.js)과 같이 바꾼다.
+     */
+    static int[] detailProgress(Map<String, String> st, boolean planOk, boolean writeOk, boolean apprOk, boolean ptOk) {
+        int done = 0, total = 0;
+        for (String s : Arrays.asList(START, NOTICE_CHECK, "INST_ANALYSIS", "PROFIT", "FIN_COMMITTEE", "BIZ_COMMITTEE", BOARD,
+                RESULT, "PRIORITY_NEGO", "AFTER_CARE", "CEREMONY")) {
+            total++;
+            if (closedState(st.get(s))) { done++; }
+        }
+        total++;   // 협약서 — 협약체결품의 6칸을 안에 넣어 한 단계로 센다
+        if (closedState(st.get("AGREE_LEGAL")) && closedState(st.get("CONTRACT_APPR"))) { done++; }
+        total += 4;
+        if (planOk) { done++; }
+        if (writeOk) { done++; }
+        if (apprOk) { done++; }
+        if (ptOk || closedState(st.get("PT"))) { done++; }
+        return new int[]{done, total};
+    }
+
+    private static boolean closedState(String s) { return DONE.equals(s) || NA.equals(s); }
+
     /** 반올림(half-up) 정수 %, 해당 0 이면 null. 부동소수 없이. */
     static Integer pct(int done, int applicable) {
         return applicable <= 0 ? null : Integer.valueOf((done * 200 + applicable) / (2 * applicable));

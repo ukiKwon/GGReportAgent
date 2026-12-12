@@ -65,6 +65,8 @@
   const EXEC_ROLES = [roles.EXEC, roles.FINAL_APPROVER];
   // 주요 일정(12-08 통합, 12-11 모든 직급 같은 이름, eventsched.js) — 서버 EventSchedules.manageViewer 와 같다: 영업팀·영업팀장·영업부장 + 대표·본부장('임원'). 마스터 제외. 서버 map 키 AND 역할.
   const EVENT_LIST_ROLES = TEAM_ROLES.concat([roles.EXEC]);
+  // 작업함을 읽기 전용으로 여는 역할 — 서버 TaskBoardService.VIEWER_ROLES와 같다(영업부장·임원, 마스터 제외). 서버 메뉴 키 tasks 없이 보인다(사용자 12-11, NEXT 163).
+  nav.TASKS_VIEWER_ROLES = [roles.FINAL_APPROVER, roles.EXEC];
   // 로그인 뒤 첫 화면(맨 앞 고정 탭) = 주요 일정(사용자 12-07 오후). '첫 화면이 무엇인가'는 이 별칭 한 곳에서만 정한다.
   const EXEC_HOME_ID = EXEC_EVENTS_ID;
   // 첫 화면으로 보내는 역할. 영업부장을 포털(시작화면)에 남기려면 여기서 roles.FINAL_APPROVER 만 뺀다(메뉴 노출은 EXEC_ROLES 가 따로 정한다).
@@ -117,8 +119,8 @@
     // soloSubs: 항목이 하나인 소제목도 그린다(showSubs의 '각 2개 이상' 규칙 면제).
     { id: 'scan', title: '기관 입찰 현황', subs: ['입찰 공고', '기관 선정', '보유 현황'], fixedSubs: ['보유 현황'], soloSubs: true, items: [
       soon('기관 선정', '목표/관심 기관 설정', '', '', false, DASH_ID, undefined, 'map', true),   // 옛 '입찰 현황판'. id·key는 그대로
-      live('보유 현황', '은행별 선정 현황', 'map'),   // 옛 '예상 공고현황'(옛 '전국 지도') — 화면·키(map)·id는 그대로, 이름·소제목만 바뀜(12-06)
-      live('보유 현황', '은행별 선정현황(진짜)', 'map', 'holdings'),
+      live('입찰 공고', '예상 공고현황', 'map'),   // 옛 '전국 지도' 공고 임박도 지도 — 12-06에 '은행별 선정 현황'으로 바꿨다가 12-12(사용자)에 '예상 공고현황'으로 되돌리고 '입찰 공고' 소제목으로 옮김. 화면·키(map)·id는 그대로
+      live('보유 현황', '은행별 선정 현황', 'map', 'holdings'),   // 새 화면(옛 '은행별 선정현황(진짜)', 12-12 사용자 결정 — 이름만 바뀜, id map:holdings 그대로)
       Object.assign(soon('입찰 공고', '대시보드', '', '', false, NOTICE_ID, undefined, 'map', true), { tabLabel: '입찰 공고 현황' }),   // 열린 화면 탭·브라우저 제목은 tabLabel(12-11)   // 옛 '입찰 공고 현황' — 실제 화면(dashboard.js, #notice-root), 배지 없음, 노출은 서버 map 키 전원(11-09 타팀 공유). front = 같은 소제목의 구현·준비중 항목보다 앞
       Object.assign(soon('입찰 공고', '공고 자동 수집', undefined, '', false, COLLECT_NOTICE_ID, COLLECT_NOTICE_ROLES), { allowMaster: true })] },   // 준비중 배지 — 전산팀·전산팀장·관리자(사용자 11-23)
     // 소제목 '제안 준비'·'연관 업무'는 항목이 하나씩이지만 soloSubs로 그린다(사용자 11-27). 둘 다 보여야 그려지므로 '이사회 자료 작성'만 보이는 재무·디자이너·마스터에게는 소제목 없이 항목만 나온다.
@@ -268,7 +270,8 @@
         const sub = it.sub || '';
         if (!bySub[sub]) { bySub[sub] = { front: [], live: [], soon: [] }; subOrder.push(sub); }
         if (it.key) {
-          if (v[it.key] !== true) return;
+          // 영업부장·임원은 서버 메뉴 키 없이도 작업함(읽기 전용)을 본다. 단 /menus 응답을 못 받았거나 file:// 이면(ctx.menusKnown === false) 닫는 쪽(12-12 qa F6). ctx에 값이 없으면 응답을 받은 것으로 본다.
+          if (v[it.key] !== true && !(it.key === 'tasks' && !(ctx && ctx.menusKnown === false) && nav.roleIn(nav.TASKS_VIEWER_ROLES, ctx))) return;
           const id = it.view ? it.key + ':' + it.view : it.key;
           if (it.pending) {
             bySub[sub].soon.push({ label: it.label, key: it.key, view: null, sub: sub, soon: true, pending: true,

@@ -1438,7 +1438,9 @@
       };
       setP4Facts();
       if (S.stepIdx < 0) S.stepIdx = pt.defaultIdx(d.view, model.row, model.marks);
-      if (model.access && root.proposalaccess && S.stepAuto) S.stepIdx = root.proposalaccess.accessibleIdx(pt, S.stepIdx, model.access, d.view, model.row, model.marks);   // 처음 보일 단계가 가려진 구간이면 열린 구간으로(직접 고른 단계는 그대로)
+      if (root.proposalaccess && S.stepAuto) S.stepIdx = model.access
+        ? root.proposalaccess.accessibleIdx(pt, S.stepIdx, model.access, d.view, model.row, model.marks)
+        : root.proposalaccess.accessFallbackIdx(pt, S.stepIdx, d.view, model.row, model.marks);   // 처음 보일 단계가 가려진 구간이면 열린 구간으로(직접 고른 단계는 그대로)
       model.idx = S.stepIdx; model.markBusy = S.markBusy;
       const PAX = root.proposalaccess;
       const paVeil = !!(PAX && ((model.access && (PAX.level(model.access, pt.phaseOf(S.stepIdx)) === 'NONE' || PAX.noneAll(model.access))) || (!model.access && PAX.grantVeil && PAX.grantVeil(d.view, pt.phaseOf(S.stepIdx)))));
@@ -1502,7 +1504,7 @@
       syncPtDirty();     // 4단계 발표 일시·장소 초안도 같게(12-11)
       syncCerDirty();    // 협약식 일시·장소 초안(12-11)
       if (model.access && root.proposalaccess) root.proposalaccess.afterPaint(box, model.access, pt.phaseOf(S.stepIdx), d.view);   // 열람 허가(READ) 구간은 입력·저장 단추를 없앤다(서버가 허용한 담당 배정 단추는 남긴다)
-      if (root.proposalaccess && root.proposalaccess.afterPaintGrant) root.proposalaccess.afterPaintGrant(box, d.view);   // 허가로 연 상세는 전 구간 읽기 전용
+      if (root.proposalaccess && root.proposalaccess.afterPaintGrant) root.proposalaccess.afterPaintGrant(box, d.view, model.access);   // 허가로 연 상세는 전 구간 읽기 전용
       if (S.live) { const lv = el('ts-live'); if (lv) lv.textContent = paVeil ? '' : S.live; S.live = ''; }   // 가려진 구간은 단계 이름·상태를 읽어 주지 않는다
     } else {
       box.innerHTML = prep.caseHtml(model);

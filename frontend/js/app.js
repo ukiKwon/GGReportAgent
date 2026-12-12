@@ -116,7 +116,8 @@
   // /menus 응답을 기다리게 하지 않는다: 사이드바는 먼저 코드 순서로 그리고, 순서가 도착하면 한 번 다시 그린다.
   let menuOrderGroups = null;
   let menuOrderSeq = 0;         // 겹친 조회 중 마지막 것만 반영
-  let navProfileKey = null;     // navVisible(권한)을 받은 프로필(계정·역할) — 바뀌면 앞 사용자의 권한을 버린다
+  let menusKnown = false;       // 마지막 paintTabs 가 서버 /menus 응답으로 그려졌는가(navContext.menusKnown)
+  let navProfileKey = null;    // navVisible(권한)을 받은 프로필(계정·역할) — 바뀌면 앞 사용자의 권한을 버린다
   const MENU_ORDER_WAIT_MS = 2500;
   app.fetchMenuOrder = function () {
     return new Promise(function (resolve) {
@@ -170,6 +171,7 @@
     const rules = root.menuRules;
     if (!rules) return;
     const visible = rules.visibleTabs(menus, serverMode);
+    menusKnown = !!menus && !!serverMode;   // /menus 응답을 못 받았거나 file:// 이면 영업부장·임원의 작업함 우회도 닫는다(12-12 qa F6)
     let activeKey = null;
     rules.MENU_KEYS.forEach(function (key) {
       const btn = document.getElementById(rules.tabButtonId(key));
@@ -315,6 +317,7 @@
     if (root.portal && root.portal.onProfileChange) root.portal.onProfileChange();         // 시작화면의 결재·약정·배정 응답도 앞 사용자의 것을 버린다
     if (root.dashboard && root.dashboard.onProfileChange) root.dashboard.onProfileChange();   // 입찰 공고 현황의 고른 기관·검색·거르기도 앞 사용자의 것을 버린다
     if (root.notify && root.notify.onProfileChange) root.notify.onProfileChange();
+    if (root.designer && root.designer.onProfileChange) root.designer.onProfileChange();   // 작업함의 보는 범위·읽기 전용·고른 건도 앞 계정의 것을 버린다
     if (root.approvals && root.approvals.onProfileChange) root.approvals.onProfileChange();
     if (root.myinfo && root.myinfo.onProfileChange) root.myinfo.onProfileChange();
     if (root.board && root.board.onProfileChange) root.board.onProfileChange();   // 계정이 바뀌면 이사회 화면 상태를 버린다
@@ -630,7 +633,8 @@
     const session = root.store.loadSession();
     return {
       role: (root.store.loadProfile().team || '').trim(),
-      master: !!(session && session.mode === 'account' && session.id === root.login.MASTER_ID)
+      master: !!(session && session.mode === 'account' && session.id === root.login.MASTER_ID),
+      menusKnown: menusKnown
     };
   }
   app.navContext = navContext;

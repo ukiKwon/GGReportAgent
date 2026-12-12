@@ -36,6 +36,56 @@ test('boardTasks: 내 파트 칸의 상태·팀을 옛 목록 모양으로(자�
   assert.strictEqual(dg.boardTasks({ team: '영업', items: [{ task_id: 'x', depts: [] }] })[0].status, null);
 });
 
+test('12-12 읽기 전용 작업함: bid_case_id 를 넘기고, read_only 면 내 업무 단추가 없고, 영업부장·임원만 열람 역할', function () {
+  assert.strictEqual(dg.boardTasks(PAYLOAD)[0].bid_case_id, 'b1');
+  const ro = dg.boardHtml(Object.assign({}, PAYLOAD, { read_only: true }), 'team', TODAY, null);
+  // 12-12 design 6-3: 범위가 하나뿐이면 단추 묶음 대신 글 한 줄
+  assert.ok(ro.indexOf('data-scope=') < 0 && ro.indexOf('tb-seg') < 0);
+  assert.ok(ro.indexOf('<p class="tb-scopeline">보는 범위: 볼 수 있는 부서 전체 · 읽기 전용</p>') > 0);
+  assert.ok(dg.boardHtml(Object.assign({}, PAYLOAD, { read_only: true }), 'mine', TODAY, null).indexOf('data-scope=') < 0);
+  const rw = dg.boardHtml(PAYLOAD, 'mine', TODAY, null);
+  assert.ok(rw.indexOf('data-scope="mine"') > 0 && rw.indexOf('data-scope="team"') > 0);
+  assert.strictEqual(dg.isViewerRole('임원'), true);
+  assert.strictEqual(dg.isViewerRole('영업부장'), true);
+  assert.strictEqual(dg.isViewerRole('영업팀'), false);
+  assert.strictEqual(dg.isViewerRole('전산팀'), false);
+  assert.ok(DG.indexOf('openCaseDirect(bid)') > 0);
+  assert.ok(fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8').indexOf('id="dg-open-case"') > 0);
+});
+
+test('12-12 읽기 전용 건 자세히: 안내 한 줄·잠금 배너 우선, 쓰기 경로(삭제·다시 점검·체크칸) 숨김, 기관 상세 보기는 보통 단추', function () {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.strictEqual(dg.READONLY_NOTE, '읽기 전용입니다. 업로드·제출은 담당자가 합니다.');
+  assert.match(html, /<p id="dg-ro-note" class="dg-ro-note" hidden><\/p>/);
+  assert.match(html, /<button type="button" id="dg-open-case" hidden>기관 상세 보기<\/button>/);   // link-btn 아님
+  assert.match(html, /\.dg-open-row \{ margin:6px 0 10px; \}/);
+  assert.strictEqual(dg.OPEN_CASE_FAIL, '이 건의 기관 상세를 열 권한이 없습니다.');
+  assert.match(DG, /ro\.hidden = !\(readOnly && !\(locked && !loading\)\)/);   // 잠금 배너와 겹치면 배너만
+  assert.match(DG, /locked: doccheck\.isLocked\(task\), readOnly: readOnly/);
+  assert.match(DG, /if \(!v\.readOnly && doccheck\.canRecheck\(d\)\)/);           // 펼침 칸 [다시 점검]
+  assert.match(DG, /if \(b\.retry && !v\.readOnly\)/);                               // 줄 [다시 점검]
+  assert.match(DG, /const can = !v\.locked && !v\.readOnly && doccheck\.canAck\(d\)/);   // 의도한 언급 체크칸
+  const had = global.document;
+  global.document = { createElement: function () { return { dataset: {}, children: [], setAttribute: function () {}, appendChild: function (n) { this.children.push(n); } }; } };
+  try {
+    function rmCount(view) {
+      const rows = [];
+      dg.renderFiles({ appendChild: function (n) { rows.push(n); } }, [{ name: 'a.pptx', size: 10, uploaded_at: '2026-12-12T00:00:00' }], view, '');
+      return rows.filter(function (r) { return r.className === 'dg-file'; })[0].children.filter(function (c) { return c.className === 'dg-rm'; }).length;
+    }
+    assert.strictEqual(rmCount({ readOnly: true }), 0);
+    assert.strictEqual(rmCount({ locked: false }), 1);
+    assert.strictEqual(rmCount({ noRemove: true }), 0);
+  } finally { global.document = had; }
+});
+
+test('12-12 계정이 바뀌면 작업함의 범위·읽기 전용·고른 건을 비운다(qa F7)', function () {
+  assert.match(DG, /designer\.onProfileChange = function/);
+  assert.match(DG, /scope = 'mine'; readOnly = false; board = null; tasks = \[\]; selectedId = null;/);
+  assert.match(DG, /resetForAccount\(\);/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8'), /root\.designer\.onProfileChange\(\)/);
+});
+
 test('stageChip: 단계 코드별 칩, 작업 없음은 글자만, 모르는 상태는 원문', function () {
   assert.deepStrictEqual(dg.stageChip({ stage_cd: 'REQUESTED' }).text, '요청받음');
   assert.strictEqual(dg.stageChip({ stage_cd: 'WORKING' }).text, '작업 중');

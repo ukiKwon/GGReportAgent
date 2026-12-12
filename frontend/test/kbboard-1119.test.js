@@ -28,7 +28,7 @@ test('A. 목표 밖 준비 줄도 서버 근거(공고 현황·시작 전 약정
   const why = '근거: 입찰 공고 현황 2026-11-17 입찰 없음';
   [true, false].forEach(function (canEdit) {
     const h = kbb.goalRowHtml(r, { canEdit: canEdit });
-    assert.ok(h.indexOf('<td title="' + why + '"><b class="hb-dd tx end">입찰 종료</b><span class="sr-only">' + why + '</span></td>') > 0);
+    assert.ok(h.indexOf('<td title="' + why + '"><b class="hb-dd tx end">공고 종료</b><span class="sr-only">' + why + '</span></td>') > 0);
     assert.ok(h.indexOf('class="act"') < 0 && h.indexOf('hb-lane') < 0 && h.indexOf('올해 입찰 끝남') < 0);   // 동작 칸 없음(사용자 11-26) — 사실은 마감까지 칸 title·sr
     assert.ok(h.indexOf('hb-wacts') < 0 && h.indexOf('data-act="towatch"') < 0 && h.indexOf('data-act="tonext"') < 0);   // 옮길 목표가 없다
     assert.ok(h.indexOf('D+') < 0 && h.indexOf('추정 지남') < 0 && h.indexOf('class="late"') < 0 && h.indexOf('hb-late') < 0);

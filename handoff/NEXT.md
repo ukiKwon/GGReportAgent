@@ -853,7 +853,7 @@
 
 ### 159. '제안 이력' 메뉴 + 팀 코드 관리 + 관심 건 중단/삭제 (사용자 12-10) [담당: design-reviewer·backend-dev(opus) → -write → qa·security]
 - 현재: 결정 확정 — 별도 '제안 이력' 메뉴, 끝난 건은 같은 팀만 열람(부서 전체는 팀장·부서장), 관리자가 팀 등록·사용 중지, 관심 건 멈춤은 [중단(이력에 남기기)]/[삭제(숨김·서버 보존·감사)] 선택. 질문 장부 `Q-2026-12-10-history-*`·`watch-delete` answered.
-- 다음 한 걸음(12-11): 입구 확정(Q-2026-12-11-stop-entry) — 목표/관심 기관 설정(목표·관심 쪽)과 기관 상세 오른쪽 위에 [제안 준비 중단], 목표는 팀장 결재(NEXT 136과 합침). 화면규칙 반영 끝. 시안 확정 `docs/design/2026-12-11_제안준비중단_입구_시안B.html`, 서버 최종 설계 `handoff/agents/backend-dev/2026-12-11_0101_adc79137.md`(묶음 1a·1b·2·3, DB 097), security 최종 재확인(0103_a0641a9c)부터 열고 -write 적용(선행 커밋 0800be72 끝).
+- 다음 한 걸음(12-11): 입구 확정(Q-2026-12-11-stop-entry) — 목표/관심 기관 설정(목표·관심 쪽)과 기관 상세 오른쪽 위에 [제안 준비 중단], 목표는 팀장 결재(NEXT 136과 합침). 화면규칙 반영 끝. 시안 확정 `docs/design/2026-12-11_제안준비중단_입구_시안B.html`, 서버 최종 설계 `handoff/agents/backend-dev/2026-12-11_0101_adc79137.md`(묶음 1a·1b·2·3, DB 097), security 최종 재확인(0103_a0641a9c)부터 열고 -write 적용(선행 커밋 0800be72 끝). **12-12 security 재확인 끝 — 조건부 적용 가능** `handoff/agents/security/2026-12-12_1606_a7cd1a7b.md`: 1a 지시서에 S2(PREP_STOP ENABLED=0)·S1(unconfirm은 목표 건이면 팀장만)·S5(097 sha256·헤더)·N4 필수, 기획 확인 S3·S4(대결 범위)·S7·S9. 적용은 170→172 뒤.
 - 자세히: 계획서 `C:\Users\snrnd\.claude\plans\1-parallel-fern.md`, planner 보고 `handoff/agents/planner/2026-12-10_*`(제안 이력 규칙 초안·충돌 C1~C6).
 
 ### 160. 은행별 보유 현황 — 보유 현황 › 은행별 선정 현황('(진짜)' 자리), 공략 판 B + 이어받기 띠 C + 지도 A 진입 (사용자 12-11) [담당: backend-dev-write(sonnet) → frontend-dev → -write → qa / 병렬 planner]
@@ -888,18 +888,18 @@
 - 자세히: handoff/agents/backend-dev/2026-12-11_1652_a12e3d2a.md 묶음 D, 시안 docs/design/2026-12-11_화면요건_남은것_시안.html, 원문 handoff/agents/history/2026-12-11_사용자_화면요건_원문.md.
 
 ### 171. '다음 확인일'의 뜻 + 기관 정보 '협약 주기' 관리 (시나리오 10-a·10-b) [담당: 사용자 답 → planner → backend-dev → frontend-dev]
-- 현재: 답 대기. 지금은 그날까지 할 일에서 빠졌다가 다시 올라오고 쪽지는 없다.
-- 다음 한 걸음: 답을 받으면 planner가 화면규칙에 반영.
+- 현재: **사용자 답 12-12** — ① '다음 확인일'은 필요 없음(기능 빼기). ② 협약 주기는 ③안(지난 회차 평균 간격으로 예측) + 담당자 직접 수정 허용. 예측값은 오른쪽에 태그 'AI 추측'을 달고, 담당자가 직접 고치면 태그를 없앤다.
+- 다음 한 걸음: 화면규칙 반영 끝(입찰 공고 현황.md '협약 주기' 절, 00_공통 AI 추측 줄 — 지연 건은 미처리 재등장 없음, 예정일 계산은 직접 값 우선·없으면 AI 추측 주기+[AI 추측] 태그, 사용자 12-12). backend-dev(opus — 수정 기록·감사) 설계 → frontend-dev. 근거 handoff/agents/planner/2026-12-12_1612_a4fd5567.md.
 - 자세히: handoff/agents/pm/2026-12-11_1425_a1db2e63.md 6절, docs/시험안내/2026-12-11_1100_main_시나리오시험_발견.html 10-a·10-b.
 
 ### 172. 12-11 보안·디자인 후속 (하·P2~P3, 차단 없음) [담당: backend-dev(opus) → -write → security / frontend-dev → -write]
 - 현재: 서버 — 1537 F2·F3 잠금 순서(교착 시 500)·F4~F6, 1402 hideSection1 허용 목록, 1747 P1 시연 쪽지 표시·P2 탈락 건 협약 자료(planner 판단)·P3 작업함 수기 마감일 '확정' 표시. 화면 — aria-disabled 제거, [서류 추가]/[행 추가] 정리, 접기 요약 문구, 제목 중복 낭독, 시각 step=600, 'CSV' 단추 이름, 관심 띠 줄 대비, CSV '담당' 열(planner), LEAD_LOCKED 고정 문구, 협약 완료 전 쪽지 옛 메뉴 경로, 드래그 선택 시 창.
-- 다음 한 걸음: F2·F3부터. 영업 담당 계정으로 bae9900b의 선택 띠·접기·협약서·협약식·목표/관심 띠를 실화면 확인(본부장 계정은 /preps 403).
+- 다음 한 걸음(12-12): 서버 F2~F5·P1·P3·DB 102 적용·커밋(설계 handoff/agents/backend-dev/2026-12-12_1616_ad942e02.md, security 통과 2026-12-12 1606 이후 보고, qa 조건부). 남은 것: P2 탈락 건 협약 자료 막기(팀 결정 A, 화면규칙 반영 끝) · qa P2-1 TARGET_CHANGE 승인 대 관심 건 중단 잠금 순서 · P2-2 잠금 순서 회귀 시험(ApprovalLockOrderTxTest)·E 시험 · README R1~R4 · BoardMinutesService 1040·1419 · 1402 hideSection1 · 102 적용 뒤 EXPLAIN · 화면 쪽 목록 · bae9900b 실화면 확인(Playwright 재연결 필요). qa 보고 handoff/agents/qa-verifier/ 12-12 172 검토.
 - 자세히: handoff/agents/security/2026-12-11_1537_a9ad5c73.md·2026-12-11_1747_a3c93a30.md, handoff/agents/design-reviewer/2026-12-11_1759_a585a15c.md.
 
 ### 168. 제안서 작성관리 카테고리 — 기능 정리 (사용자 12-11 (10)-16~17) [담당: planner]
 - 현재: 사용자 "따로 카테고리를 잡아 할 일로 빼 두자". ⑯ 제안팀 목록 상태·D+45·빈 자리, ⑰ 작업함 상태 설명 불일치·카드/목록 건수·준비중 메뉴.
-- 다음 한 걸음: planner가 화면별 목적·사용자·상태 이름 표를 만들어 사용자 확인. 그때까지 ⑯⑰은 고치지 않는다.
+- 다음 한 걸음: planner 표 초안 끝(handoff/agents/planner/2026-12-12_1608_aae144b5.md 4절) → 작업함 상태 문구 기준·내 업무 범위·준비중 메뉴 보는 사람 3문항 사용자 답 대기(12-12 물음). 그때까지 ⑯⑰은 고치지 않는다.
 - 자세히: docs/시험안내/2026-12-11_1100_main_시나리오시험_발견.html ⑯⑰.
 
 ### 169. 입찰 공고 대시보드 '제안 진행' 띠 모양 — 보류, 다음에 다시 (사용자 12-11) [담당: design-reviewer]
@@ -907,3 +907,12 @@
 - 다음 한 걸음: 새 시안 전에 사용자가 원하는 예(색·참고 화면)를 먼저 받는다. 임의로 다시 만들지 않는다.
 - 자세히: docs/design/2026-12-11_화면요건_남은것_시안.html ①, _제안진행띠_시안3·4.html.
 
+
+### 173. 시나리오 12-12 후속 — 진행률 16단계·마스터 후보·부장급 전산팀장 승인자 (사용자 12-12) [담당: backend-dev-write → planner·backend-dev(opus)]
+- 현재: 진행률은 상세 16단계 기준('대상 아님'도 끝남)으로 통일(사용자 ①, 설계 handoff/agents/backend-dev/2026-12-12_1615_a1441f5d.md 과제 1). 마스터는 로컬 DB 소속만 비워 후보에서 뺀다(코드 없음, 사용자 ①). 부장급 전산팀장(남전산) 배정 승인자는 **관리자가 정할 수 있게**(사용자 12-12) — 설계 필요.
+- 다음 한 걸음: 진행률 backend-dev-write 적용 → 승인자 지정 기능 planner(범위)·backend-dev(opus, 결재 권한) 설계.
+- 자세히: docs/시험안내/2026-12-11_1100_main_시나리오시험_발견.html ⑧·사소, 위 보고서 과제 1·3.
+
+### 174. apply-mysql.test 061 SCHEMA_PROBES 검사 누락 (12-12 발견, HEAD에서도 실패) [담당: backend-dev-write]
+- 현재: `node --test kgi-ggreport-web/tools/db/apply-mysql.test.mjs` 50건 중 1건 실패 — "061_bid_target_watch_owner.sql: 검사 없음". 오늘 변경과 무관(4ad67d80에서도 실패).
+- 다음 한 걸음: SCHEMA_PROBES에 '061' 검사 추가.

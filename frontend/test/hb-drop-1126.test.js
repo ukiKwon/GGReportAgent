@@ -142,7 +142,8 @@ test('결재 중 줄 skip이 실제 경로(tc.entryOfRow)로 동작한다(qa P3-
 });
 
 test('상단 안내 중복 없음: 제외 창·[관심 기관으로] 창(design S1), 결재 중 잠금은 금고 방식도(칩 코드로 확인)', function () {
-  assert.strictEqual(tc.dropHint('APPROVAL'), '결재가 끝날 때까지 이 기관들은 구분·금고 방식도 고칠 수 없습니다(요청자 취소·영업부장 반려로 풀림).');
+  assert.strictEqual(tc.dropHint('APPROVAL'), '결재가 끝날 때까지 이 기관들은 구분·금고 방식도 고칠 수 없습니다(요청자가 취소하거나 결재자가 반려하면 풀립니다).');
+  assert.strictEqual(tc.dropHint('APPROVAL', '영업팀장'), '결재가 끝날 때까지 이 기관들은 구분·금고 방식도 고칠 수 없습니다(요청자가 취소하거나 영업부장이 반려하면 풀립니다).');
   assert.strictEqual(tc.dropHint('DIRECT'), '반영한 사람·시각은 기록에 남습니다.');
   assert.ok(/function aimCellHtml\(r, o\) \{[\s\S]*?const can = !r\.pend &&/.test(K));   // 결재 중 줄은 금고 방식 칩도 읽기 전용 → 안내가 '구분·금고 방식도'
   const base = { kind: 'delete', mode: 'APPROVAL', role: '영업팀', n: 2, total: 2, won: true, wn: 2, reasons: [] };

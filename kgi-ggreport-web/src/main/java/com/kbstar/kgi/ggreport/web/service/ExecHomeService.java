@@ -7,16 +7,22 @@ import com.kbstar.kgi.ggreport.web.domain.ExtCheck;
 import com.kbstar.kgi.ggreport.web.domain.OrgUnit;
 import com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck;
 import com.kbstar.kgi.ggreport.web.domain.PrepBoardRef;
+import com.kbstar.kgi.ggreport.web.domain.PrepCaseAgg;
+import com.kbstar.kgi.ggreport.web.domain.PrepDocCount;
 import com.kbstar.kgi.ggreport.web.domain.PrepPlanDate;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.mapper.ExtCheckMapper;
 import com.kbstar.kgi.ggreport.web.mapper.ItAssignMapper;
 import com.kbstar.kgi.ggreport.web.mapper.OrgUnitMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepBoardMapper;
+import com.kbstar.kgi.ggreport.web.mapper.PrepDocMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepPlanMapper;
+import com.kbstar.kgi.ggreport.web.support.Teams;
 import com.kbstar.kgi.ggreport.web.support.Times;
 import com.kbstar.kgi.ggreport.web.web.ApiException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,6 +49,7 @@ import java.util.Set;
 @Service
 public class ExecHomeService {
 
+    private static final Logger LOG = LoggerFactory.getLogger(ExecHomeService.class);
     public static final String ACT_CASES = "EXEC_HOME_LIST";
     public static final String ACT_CASES_ROW = "EXEC_HOME_ROW";
     public static final String ACT_EVENTS = "EXEC_EVENTS_LIST";
@@ -110,6 +117,64 @@ public class ExecHomeService {
         Pick(List<BidPrep> cases, boolean truncated, Set<String> extra) { this.cases = cases; this.truncated = truncated; this.extra = extra; }
     }
 
+    /**
+     * 진행률(16단계) 의 제안서 작성 4단계 사실 — 건마다 묻지 않고 한 번에 읽는다. 질의 하나가 실패하면 그 사실만 빈 값(= 끝나지 않음)으로 두고 500 을 내지 않는다.
+     * 확정본은 디자이너 최종완료 작업 유무로 근사한다(상세는 그 폴더의 파일 1개 이상 — 폴더가 비면 어긋날 수 있다).
+     */
+    static final class Facts {
+        Set<String> designFinal = Collections.emptySet();
+        Map<String, PrepDocCount> docs = Collections.emptyMap();
+        Map<String, Integer> appr = Collections.emptyMap();
+        Map<String, EventSched> sched = Collections.emptyMap();
+
+        boolean writeOk(String bid) {
+            PrepDocCount c = docs.get(bid);
+            return designFinal.contains(bid) && c != null && c.getReqTotal() >= 1 && c.getReqReady() >= c.getReqTotal();
+        }
+
+        boolean apprOk(String bid) {
+            Integer n = appr.get(bid);
+            return n != null && n.intValue() >= 1;
+        }
+
+        /** 발표 날짜(plan)·시각·장소가 모두 있다. */
+        boolean ptOk(String bid, String ptDate) {
+            EventSched e = sched.get(EventSchedReader.key(bid, EventSchedules.PT));
+            return ptDate != null && e != null && notBlank(e.getStartTime()) && notBlank(e.getPlace());
+        }
+
+        private static boolean notBlank(String s) { return s != null && !s.trim().isEmpty(); }
+    }
+
+    private Facts facts() {
+        Facts f = new Facts();
+        try {
+            f.designFinal = new HashSet<String>(board.selectDesignFinalCases(Teams.DESIGNER_TEAM, Teams.FINAL_STATUS));
+        } catch (RuntimeException e) {
+            LOG.warn("진행률: 확정본 사실을 읽지 못했다(그 사실만 끝나지 않음으로 센다): cause={}", e.getClass().getSimpleName());
+        }
+        try {
+            Map<String, PrepDocCount> m = new HashMap<String, PrepDocCount>();
+            for (PrepDocCount c : docMapper.selectDocCounts()) { m.put(c.getBidCaseId(), c); }
+            f.docs = m;
+        } catch (RuntimeException e) {
+            LOG.warn("진행률: 제출서류 사실을 읽지 못했다(그 사실만 끝나지 않음으로 센다): cause={}", e.getClass().getSimpleName());
+        }
+        try {
+            Map<String, Integer> m = new HashMap<String, Integer>();
+            for (PrepCaseAgg a : preps.selectValidAttachCountsByTask("PROP_APPR")) { m.put(a.getBidCaseId(), Integer.valueOf(a.getCnt())); }
+            f.appr = m;
+        } catch (RuntimeException e) {
+            LOG.warn("진행률: 품의 자료 사실을 읽지 못했다(그 사실만 끝나지 않음으로 센다): cause={}", e.getClass().getSimpleName());
+        }
+        try {
+            f.sched = reader.currentAll();
+        } catch (RuntimeException e) {
+            LOG.warn("진행률: 발표 시각·장소 사실을 읽지 못했다(그 사실만 끝나지 않음으로 센다): cause={}", e.getClass().getSimpleName());
+        }
+        return f;
+    }
+
     private final PrepMapper preps;
     private final PrepBoardMapper board;
     private final PrepPlanMapper plans;
@@ -120,11 +185,13 @@ public class ExecHomeService {
     private final BidAssignmentService assignments;
     private final EventSchedReader reader;
     private final ItAssignMapper itItems;
+    private final PrepDocMapper docMapper;
 
     public ExecHomeService(PrepMapper preps, PrepBoardMapper board, PrepPlanMapper plans, ExtCheckMapper extChecks,
                            OrgUnitMapper units, PrepService prep, PrepStageService stageSvc, BidAssignmentService assignments,
-                           EventSchedReader reader, ItAssignMapper itItems) {
+                           EventSchedReader reader, ItAssignMapper itItems, PrepDocMapper docMapper) {
         this.itItems = itItems;
+        this.docMapper = docMapper;
         this.preps = preps;
         this.board = board;
         this.plans = plans;
@@ -150,9 +217,9 @@ public class ExecHomeService {
         Map<String, String> manual = SubmitDue.manualByCase(plans);
         List<Map<String, Object>> rows = new ArrayList<Map<String, Object>>();
         List<String[]> audited = new ArrayList<String[]>();
+        Facts facts = facts();   // 진행률 16단계 기준의 제안서 작성 4단계 사실 — 질의 4회(건마다 묻지 않는다)
         for (Snap s : snaps) {
             BidPrep p = s.p;
-            int[] g = PrepSteps.progress(s.states);
             Map<String, Object> m = new LinkedHashMap<String, Object>();
             m.put("bid_case_id", p.getBidCaseId());
             m.put("institution_id", p.getInstitutionId());
@@ -161,9 +228,12 @@ public class ExecHomeService {
             m.put("assignee_names", s.names);
             boolean propStarted = s.proposalDue && !itItems.selectActiveEmpsAll(p.getBidCaseId()).isEmpty();   // 제안서 1단계 완료(규칙)
             m.put("step_cd", PrepSteps.currentStep(s.states, propStarted));   // 없으면 null
+            // 12-12 — 기관 상세와 같은 16단계 기준(대상 아님도 끝난 단계, 분모 16 고정). 키 이름은 그대로.
+            int[] g = PrepSteps.detailProgress(s.states, propStarted, facts.writeOk(p.getBidCaseId()),
+                    facts.apprOk(p.getBidCaseId()), facts.ptOk(p.getBidCaseId(), s.dates.get(EventSchedules.PT)));
             m.put("steps_done", g[0]);
-            m.put("steps_applicable", g[2]);
-            m.put("pct", PrepSteps.pct(g[0], g[2]));
+            m.put("steps_applicable", g[1]);
+            m.put("pct", PrepSteps.pct(g[0], g[1]));
             String[] nx = PrepStage5.ST_DROPPED.equals(s.caseStatus) ? null : EventSchedules.nextEvent(s.liveDates(), today);
             Map<String, Object> next = null;
             if (nx != null) {

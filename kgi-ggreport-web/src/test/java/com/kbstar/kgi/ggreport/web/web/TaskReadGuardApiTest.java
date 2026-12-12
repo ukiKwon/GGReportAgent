@@ -205,6 +205,25 @@ public class TaskReadGuardApiTest {
     }
 
     @Test
+    public void 다시_점검은_읽기_전용_열람자_403_DENIED_담당자_200_12_12() throws Exception {
+        File f = 작업_파일(sales, "a.png");
+        try {
+            String file = "/tasks/" + sales + "/files/a.png/doc-check";
+            assertEquals("꺼짐 영업부장은 읽기는 되지만 쓰기 팀원이 아니다", 200, get(file, HEAD));
+            assertEquals(403, recheck(file, HEAD));
+            assertTrue(deniedRowsAt(HEAD, file) >= 1);
+            assertEquals("담당자는 그대로", 200, recheck(file, SALES));
+            orgOn();
+            assertEquals("켜짐 대표는 읽기만", 200, get(file, CEO));
+            assertEquals(403, recheck(file, CEO));
+            assertTrue(deniedRowsAt(CEO, file) >= 1);
+        } finally {
+            Files.deleteIfExists(f.toPath());
+            Files.deleteIfExists(f.getParentFile().toPath());
+        }
+    }
+
+    @Test
     public void 사번_없으면_네_끝점_모두_401_없는_작업은_404() throws Exception {
         assertEquals(401, detail(sales, null));
         assertEquals(401, files(sales, null));

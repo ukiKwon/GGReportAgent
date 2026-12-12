@@ -41,16 +41,17 @@ test('orderSections: 카탈로그 묶음 7개가 사이드바 위계로, 마스�
 });
 
 test('orderSections: 준비중 경계(split)·끝/경계 단추 끔·옮김 표시', function () {
-  const g = find(admin.orderSections(GROUPS, null, nav), 'scan.notice');   // 대시보드(옛 입찰 공고 현황), 공고 자동 수집(준비중)
-  assert.strictEqual(g.split, 1);
-  assert.strictEqual(g.items[0].upOff, true);
-  assert.strictEqual(g.items[0].downOff, true); assert.strictEqual(g.items[0].downWhy, true);
-  assert.strictEqual(g.items[1].upOff, true); assert.strictEqual(g.items[1].upWhy, true);
-  assert.strictEqual(g.items[1].downOff, true);
+  const g = find(admin.orderSections(GROUPS, null, nav), 'scan.notice');   // 대시보드(옛 입찰 공고 현황), 예상 공고현황(map, 12-12 이동), 공고 자동 수집(준비중)
+  assert.strictEqual(g.split, 2);
+  assert.strictEqual(g.items[0].upOff, true); assert.strictEqual(g.items[0].downOff, false);   // 만들어진 두 항목끼리는 자리를 바꿀 수 있다
+  assert.strictEqual(g.items[1].upOff, false);
+  assert.strictEqual(g.items[1].downOff, true); assert.strictEqual(g.items[1].downWhy, true);   // 준비중 경계
+  assert.strictEqual(g.items[2].upOff, true); assert.strictEqual(g.items[2].upWhy, true);
+  assert.strictEqual(g.items[2].downOff, true);
   assert.ok(g.items.every(function (i) { return i.moved === false; }));
-  const draft = { 'scan.notice': ['soon:공고 자동 수집', 'soon:입찰 공고 현황'] };
+  const draft = { 'scan.notice': ['soon:공고 자동 수집', 'soon:입찰 공고 현황', 'map'] };
   const g2 = find(admin.orderSections(GROUPS, draft, nav), 'scan.notice');
-  assert.deepStrictEqual(g2.items.map(function (i) { return i.moved; }), [true, true]);
+  assert.deepStrictEqual(g2.items.map(function (i) { return i.moved; }), [true, true, true]);
   assert.strictEqual(g2.dirty, true);
 });
 

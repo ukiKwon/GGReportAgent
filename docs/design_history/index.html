@@ -56,6 +56,33 @@
 </head>
 <body>
 <div class="wrap">
+<section class="ch" id="scenario-leftovers-20261212">
+  <h2>시나리오 시험 뒤 남은 화면 과제 · 2026-12-12</h2>
+  <table class="t">
+    <thead><tr><th>화면</th><th>전</th><th>후</th><th>왜</th></tr></thead>
+    <tbody>
+      <tr><td>메뉴 이름<br><span class="muted">NEXT 168</span></td><td>지도 화면 이름이 ‘은행별 선정 현황’과 섞여 쓰였다.</td><td>입찰 공고 › ‘예상 공고현황’(지도), 보유 현황 › ‘은행별 선정 현황’. 대시보드 단추·랜딩 견본 문구도 ‘예상 공고현황’.</td><td>사용자 12-12 메뉴 이름 ①.</td></tr>
+      <tr><td>결재함 빈 상태</td><td>머리줄만 있는 빈 표.</td><td>테두리 빈 카드 한 장 안에 안내 한 줄(14px 회색). 결재할 것이 있으면 ‘받은 결재’ 탭부터 연다.</td><td>빈 표는 고장처럼 보였다(design-reviewer 안 A).</td></tr>
+      <tr><td>작업함 읽기 전용<br>(영업부장·임원)</td><td>쓰는 사람과 같은 단추(범위 묶음·삭제·다시 점검)가 보였다.</td><td>범위는 ‘보는 범위: 볼 수 있는 부서 전체 · 읽기 전용’ 한 줄, 건 제목 아래 ‘읽기 전용입니다. 업로드·제출은 담당자가 합니다.’ 삭제·다시 점검·‘의도한 언급’ 체크칸 없음(서버도 403).</td><td>읽기 전용인데 누를 수 있는 단추가 있었다(qa F1).</td></tr>
+      <tr><td>작업함 건 자세히</td><td>[기관 상세 보기]가 글자 링크 모양.</td><td>보통 단추 모양. 권한이 없으면 ‘이 건의 기관 상세를 열 권한이 없습니다.’</td><td>단추 규격 통일.</td></tr>
+      <tr><td>시작화면 공고 판정</td><td>영업 외 역할에도 ‘공고 확인 필요’ 묶음이 보였다.</td><td>영업팀·영업팀장·영업부장에게만 보인다.</td><td>판정은 영업이 한다.</td></tr>
+      <tr><td>기타 문구</td><td>‘올해 입찰 종료’, 잠금 풀림 안내가 막연했다.</td><td>‘올해 공고 종료’, ‘요청자가 취소하거나 영업팀장이 반려하면 풀립니다’.</td><td>시나리오 시험 발견.</td></tr>
+    </tbody>
+  </table>
+  <div class="ba">
+    <div class="col before"><header>전 — 결재함·작업함(읽기 전용)</header><div class="body"><div class="mock">
+      <table class="t"><tr><th>요청</th><th>기관</th><th>상태</th><th>요청일</th></tr></table>
+      <p class="hint12">[내 업무] [우리 팀 업무] · 파일 줄마다 [삭제] [다시 점검]</p>
+      <p class="hint12"><u>기관 상세 보기</u></p>
+    </div></div></div>
+    <div class="col after"><header>후</header><div class="body"><div class="mock">
+      <div style="border:1px solid var(--line);border-radius:8px;min-height:52px;padding:14px;font-size:14px;color:var(--muted)">올린 결재 요청이 없습니다.</div>
+      <p class="hint12">보는 범위: 볼 수 있는 부서 전체 · 읽기 전용</p>
+      <p class="hint12">읽기 전용입니다. 업로드·제출은 담당자가 합니다.</p>
+      <p><button>기관 상세 보기</button></p>
+    </div></div></div>
+  </div>
+</section>
 <section class="ch" id="amount-sheet-20261212">
   <h2>출연금심의위원회 ‘2. 금액 승인(안)’ 표 · 2026-12-12</h2>
   <table class="t">
