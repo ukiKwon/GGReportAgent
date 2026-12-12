@@ -351,11 +351,12 @@ export function compareChecksum(file, applied) {
 const SEED_ID_RE = /^L\d{2}$/;
 const SEED_FILE_RE = /^(L\d{2})_[A-Za-z0-9_]+\.sql$/;
 const ORG_REQUIRES = ['080', '081', '082'];
-const L01_EMP_NOS = ['1290574', '3806152', '6731049', '4159283', '5823617', '9164830', '2537194', '6942815'];
+const L01_NAMES = [['1290574', '9대표'], ['3806152', '12부장'], ['6731049', '18부장'], ['4159283', '13팀장'], ['5823617', '14팀장'], ['9164830', '15대리'], ['2537194', '16대리'], ['6942815', '17계장']];
 export const LOCAL_SEEDS = [
   // auto: 옵션 없이 자동 적용 / record: 적용 기록을 남겨 한 번만 / probe: --mark-local-seed 가 '정말 적용돼 있나' 확인하는 검사
   { id: 'L01', file: 'L01_org_users.sql', auto: true, record: true, requires: ORG_REQUIRES,
-    probe: `SELECT IF((SELECT COUNT(*) FROM USERS WHERE EMP_NO IN (${L01_EMP_NOS.map((n) => `'${n}'`).join(',')}))=${L01_EMP_NOS.length},1,0);` },
+    // 사번이 아니라 (사번,이름) 쌍으로 본다 — 104 가 이름을 숫자 이름으로 바꾼 뒤의 DB 기준(NEXT 161). 옛 이름이면 통과하지 않는다.
+    probe: `SELECT IF((SELECT COUNT(*) FROM USERS WHERE (EMP_NO,NAME) IN (${L01_NAMES.map(([n, nm]) => `('${n}','${nm}')`).join(',')}))=${L01_NAMES.length},1,0);` },
   // 배열 순서 = 실행 순서. L03 은 L01 바로 뒤(L02 가 가드로 멈춰도 이름은 맞춰지게).
   { id: 'L03', file: 'L03_org_exec_name.sql', auto: true, record: true, requires: ORG_REQUIRES,
     probe: "SELECT IF((SELECT COUNT(*) FROM USERS WHERE EMP_NO='1473958' AND NAME='10본부장')=1,1,0);" },
@@ -383,6 +384,13 @@ export function seedInsertSql(rows, by) {
     return `('${r.id}','${r.file}','${r.sha}','${safeBy}')`;
   });
   return `INSERT INTO ${TABLE} (VERSION, FILE_NAME, CHECKSUM, APPLIED_BY) VALUES ${values.join(',')};`;
+}
+
+/** 이미 기록된 시드의 체크섬만 현재 파일 값으로 고친다(--mark-local-seed 가 내용이 바뀐 시드를 맞출 때). */
+export function seedUpdateSql(row, by) {
+  const safeBy = String(by).replace(/[^A-Za-z0-9._ ()-]/g, '_').slice(0, 80);
+  if (!SEED_ID_RE.test(row.id) || !SEED_FILE_RE.test(row.file) || !/^[0-9a-f]{64}$/.test(row.sha)) throw new Error('기록할 값이 올바르지 않습니다');
+  return `UPDATE ${TABLE} SET FILE_NAME='${row.file}', CHECKSUM='${row.sha}', APPLIED_BY='${safeBy}' WHERE VERSION='${row.id}';`;
 }
 
 /** 적용 기록 Map 을 번호 파일용(3자리)과 시드용(L01…)으로 나눈다 — 시드 기록이 '파일 없는 번호' 경고로 보이지 않게. */
@@ -547,7 +555,7 @@ export async function applyLocalSeeds(ctx, io, log = console.log, err = console.
   for (const m of plan.mismatched) {
     const v = io.analyze ? await io.analyze(m.f, m.recorded) : null;
     if (v && v.commentOnly) { err(`경고: 시드 ${m.f.file} 은 적용 뒤 주석·공백만 바뀌었습니다. 넘어갑니다.`); continue; }
-    err(`중단: 시드 ${m.f.file} 의 내용이 적용 기록과 다릅니다(기록 ${String(m.recorded).slice(0, 12)}… / 현재 ${m.f.sha.slice(0, 12)}…). 시드는 적용하지 않았습니다.`);
+    err(`중단: 시드 ${m.f.file} 의 내용이 적용 기록과 다릅니다(기록 ${String(m.recorded).slice(0, 12)}… / 현재 ${m.f.sha.slice(0, 12)}…). 시드는 적용하지 않았습니다.\n적용한 내용이 이미 DB에 있으면 --mark-local-seed ${m.id || m.f.id} 로 기록만 새 내용으로 맞추세요.`);
     return 2;
   }
   if (plan.run.length === 0) return 0;
@@ -583,23 +591,43 @@ export async function markLocalSeeds(ctx, io, log = console.log, err = console.e
   const { opt, seedFiles, seedApplied, dryRun } = ctx;
   if (!isLocalHost(opt.host)) { err(`거부: 로컬 시드는 localhost/127.0.0.1 에서만 다룹니다(현재 --host ${opt.host}).`); return 2; }
   const byId = new Map(seedFiles.map((f) => [f.id, f]));
-  const targets = [];
+  const targets = [], updates = [];
   for (const id of opt.markLocalSeed) {
     const def = LOCAL_SEEDS.find((d) => d.id === id);
     if (!def.record || !def.probe) { err(`중단: ${id} 는 기록 없이 매번 실행하는 스위치라 기록할 수 없습니다(--mark-local-seed 는 L01·L03 만).`); return 2; }
     const f = byId.get(id);
     if (!f) { err(`중단: 시드 파일(${def.file})이 없습니다.`); return 2; }
-    if (seedApplied.has(id)) { log(`이미 기록됨: ${id}`); continue; }
+    const rec = seedApplied.get(id);
+    const changed = !!rec && String(rec.checksum || '') !== f.sha;   // 기록은 있는데 파일 내용이 바뀐 경우
+    if (rec && !changed) { log(`이미 기록됨: ${id}`); continue; }
     const r = await io.query(def.probe);
     if (r.code !== 0) { err(`중단: ${id} 검사 쿼리 실패: ${String(r.stderr || '').trim() || '오류'}`); return 1; }
-    if (String(r.stdout).trim() !== '1') { err(`중단: ${id} 는 DB 에 적용된 흔적이 없습니다. 먼저 적용하거나(옵션 없이 실행) 번호를 빼세요. 아무것도 기록하지 않았습니다.`); return 2; }
-    targets.push({ id, file: f.file, sha: f.sha });
+    if (String(r.stdout).trim() !== '1') {
+      err(changed
+        ? `중단: ${id} 는 시드 내용이 바뀌었지만 새 내용의 흔적이 DB 에 없습니다. 먼저 필요한 번호 파일(예: 104)을 적용하세요. 기록을 바꾸지 않았습니다.`
+        : `중단: ${id} 는 DB 에 적용된 흔적이 없습니다. 먼저 적용하거나(옵션 없이 실행) 번호를 빼세요. 아무것도 기록하지 않았습니다.`);
+      return 2;
+    }
+    (changed ? updates : targets).push({ id, file: f.file, sha: f.sha });
   }
-  if (targets.length === 0) { log('기록할 시드가 없습니다.'); return 0; }
-  if (dryRun) { log('[dry-run] 검사 통과, 기록 예정:'); for (const t of targets) log(`  ${t.file}`); return 0; }
-  const r = await io.query(seedInsertSql(targets, `${io.who || 'unknown'} (mark-local-seed)`));
-  if (r.code !== 0) { err(`기록 실패: ${String(r.stderr || '').trim()}`); return 1; }
-  log(`실행 없이 기록했습니다: ${targets.map((t) => t.file).join(', ')}`);
+  if (targets.length === 0 && updates.length === 0) { log('기록할 시드가 없습니다.'); return 0; }
+  if (dryRun) {
+    log('[dry-run] 검사 통과, 기록 예정:');
+    for (const t of targets) log(`  ${t.file}`);
+    for (const t of updates) log(`  ${t.file} (기록된 내용 갱신)`);
+    return 0;
+  }
+  const by = `${io.who || 'unknown'} (mark-local-seed)`;
+  if (targets.length) {
+    const r = await io.query(seedInsertSql(targets, by));
+    if (r.code !== 0) { err(`기록 실패: ${String(r.stderr || '').trim()}`); return 1; }
+    log(`실행 없이 기록했습니다: ${targets.map((t) => t.file).join(', ')}`);
+  }
+  for (const u of updates) {
+    const r = await io.query(seedUpdateSql(u, by));
+    if (r.code !== 0) { err(`기록 갱신 실패: ${String(r.stderr || '').trim()}`); return 1; }
+    log(`기록을 현재 내용으로 갱신했습니다: ${u.file}`);
+  }
   return 0;
 }
 

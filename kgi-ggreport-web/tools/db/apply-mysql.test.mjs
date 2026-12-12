@@ -306,7 +306,7 @@ test('sweepStaleTempDirs: 오래된 apply-mysql-XXXXXX 만 지우고 새것·다
 
 // ---------- 로컬 전용 시드 (db-local/mysql) ----------
 import {
-  LOCAL_SEEDS, isLocalHost, parseSeedIds, seedInsertSql, splitApplied, planLocalSeeds,
+  LOCAL_SEEDS, isLocalHost, parseSeedIds, seedInsertSql, seedUpdateSql, splitApplied, planLocalSeeds,
   applyLocalSeeds, markLocalSeeds, isoNow, fillBackfillSql, L02_GUARD_CHECKS, guardCheckSql,
 } from './apply-mysql.mjs';
 
@@ -403,6 +403,39 @@ test('--mark-local-seed L01: 검사 통과하면 실행 없이 기록, 흔적이
   const dry = fakeIo();
   assert.equal(await markLocalSeeds(ctx({ opt: { markLocalSeed: ['L01'] }, dryRun: true }), dry, silent, silent), 0);
   assert.equal(dry.queries.length, 1);   // 검사만
+});
+
+test('--mark-local-seed: 기록 sha 가 다르고 probe 통과 → UPDATE 로 갱신, probe 실패 → 갱신 안 함(2), sha 같음 → 이미 기록됨', async () => {
+  const OLD = 'b'.repeat(64);
+  const rec = new Map([['L01', { checksum: OLD }], ['L03', { checksum: SHA }]]);
+  // 다름 + 통과
+  const io = fakeIo({ probe: '1' });
+  const logs = [];
+  assert.equal(await markLocalSeeds(ctx({ opt: { markLocalSeed: ['L01'] }, seedApplied: rec }), io, (m) => logs.push(m), silent), 0);
+  assert.equal(io.queries.length, 2);   // 검사 + UPDATE
+  assert.match(io.queries[1], /^UPDATE SCHEMA_MIGRATION SET .*CHECKSUM='a{64}'.*\(mark-local-seed\).*WHERE VERSION='L01';$/);
+  assert.ok(!io.queries.some((q) => /INSERT/.test(q)));
+  assert.match(logs.join('\n'), /갱신/);
+  // 다름 + probe 실패
+  const none = fakeIo({ probe: '0' });
+  const errs = [];
+  assert.equal(await markLocalSeeds(ctx({ opt: { markLocalSeed: ['L01'] }, seedApplied: rec }), none, silent, (m) => errs.push(m)), 2);
+  assert.equal(none.queries.length, 1);   // 검사만, UPDATE 없음
+  assert.match(errs.join('\n'), /기록을 바꾸지 않았습니다/);
+  // 같음
+  const same = fakeIo();
+  const l2 = [];
+  assert.equal(await markLocalSeeds(ctx({ opt: { markLocalSeed: ['L03'] }, seedApplied: rec }), same, (m) => l2.push(m), silent), 0);
+  assert.equal(same.queries.length, 0);
+  assert.match(l2.join('\n'), /이미 기록됨/);
+  assert.throws(() => seedUpdateSql({ id: 'L01', file: 'L01_org_users.sql', sha: 'zz' }, 'me'), /올바르지/);
+});
+
+test('자동 적용 중 기록과 내용이 다르면 오류에 --mark-local-seed 조치를 안내', async () => {
+  const rec = new Map([['L01', { checksum: 'b'.repeat(64) }], ['L03', { checksum: SHA }]]);
+  const errs = [];
+  assert.equal(await applyLocalSeeds(ctx({ seedApplied: rec }), fakeIo(), silent, (m) => errs.push(m)), 2);
+  assert.match(errs.join('\n'), /--mark-local-seed L01 로 기록만/);
 });
 
 test('080~082 가 없으면 L01 은 건너뛴다(실행·기록 없음)', async () => {
