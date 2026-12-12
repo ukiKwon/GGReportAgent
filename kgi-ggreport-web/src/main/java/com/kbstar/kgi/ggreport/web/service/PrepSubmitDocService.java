@@ -814,7 +814,10 @@ public class PrepSubmitDocService {
         Object[] info = ci == null ? null : ci.apply(bidCaseId, noticeMax);
         b.put("cand_status", info == null ? PrepSubmitImportService.ST_NONE : info[0]);   // 미리 읽은 후보의 상태(파일을 읽지 않는다) — READY·READING·NONE·FAILED
         b.put("cand_count", info == null ? 0 : info[1]);                                   // 후보 수(개인정보 재검사를 지난 것)
-        b.put("can_import", canEdit && noticeMax != null && !leadLocked(bidCaseId));   // 후보 보기·반영을 시작할 수 있나(결재 잠금 중이면 false)
+        String lockReason = canEdit ? leadLock.reasonOfView(bidCaseId) : null;
+        b.put("can_import", canEdit && noticeMax != null && lockReason == null);   // 후보 보기·반영을 시작할 수 있나(결재 잠금 중이면 false)
+        b.put("block_reason", lockReason == null ? null : PrepLeadLock.CODE);        // 'LEAD_LOCKED' | null — 화면이 못 하는 이유를 구분
+        b.put("lock_reason", lockReason);                                            // CHECK_PENDING·CHECKED·REOPEN_PENDING | null
         b.put("reason_now", noticeMax == null ? PrepSubmitImportService.NO_NOTICE : null);
         List<Map<String, Object>> notes = new ArrayList<>();
         for (BidPrepDocSrc n : docs.selectLatestOkNotes(bidCaseId)) {
@@ -832,18 +835,6 @@ public class PrepSubmitDocService {
         }
         b.put("source_files", files);
         return b;
-    }
-
-    /**
-     * 결재 잠금 여부(표시용). 목록은 읽기 전용 트랜잭션이라 잠금 읽기를 쓰지 않는 reasonFrom 식과 같은 판단이 필요한데, 여기서는 PrepLeadLock.reasonOf 를 쓴다
-     * (건 행 잠금 읽기 — 읽기 전용 트랜잭션에서 MySQL 도 허용). 잠금 판정이 예외로 실패하면 '잠김 아님'으로 두지 않고 false(can_import)가 되게 true 를 돌려준다.
-     */
-    private boolean leadLocked(String bidCaseId) {
-        try {
-            return leadLock.reasonOf(bidCaseId) != null;
-        } catch (RuntimeException e) {
-            return true;
-        }
     }
 
     private static ApiException staleImport(long currentRun) {

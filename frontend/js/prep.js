@@ -1133,7 +1133,15 @@
     const w = res && res.pii && Array.isArray(res.pii.warnings) ? res.pii.warnings : [];
     let t = T.okUpload(fileName);
     if (w.length) {
-      t += ' ' + w.map(function (x) { return str(x).replace(/(\d+)$/, '$1건'); }).join('·') + '이 들어 있습니다.' + T.warnTail;
+      // 서버 원소는 { kind: '이메일', count: 2 }. 옛 모양(문자열 '이메일 2')도 받는다.
+      const parts = w.map(function (x) {
+        if (x && typeof x === 'object') {
+          const k = str(x.kind).trim(), c = Number(x.count) || 0;
+          return k ? (c > 0 ? k + ' ' + c + '건' : k) : '';
+        }
+        return str(x).replace(/(\d+)$/, '$1건');
+      }).filter(Boolean);
+      if (parts.length) t += ' ' + parts.join('·') + '이 들어 있습니다.' + T.warnTail;
     }
     return t;
   };
@@ -4302,9 +4310,9 @@
       case 'sh-memo-tg': onSheetMemoToggle(t); return;
       case 'tip': onTipClick(t); return;
       case 'sd-import':
-        if (t.getAttribute('aria-disabled') === 'true') {   // 공고 파일이 없으면 열지 않고 이유 줄로 커서를 옮긴다
-          const why = el('sd-ihint');
-          if (why) { why.setAttribute('tabindex', '-1'); why.focus(); }
+        if (t.getAttribute('aria-disabled') === 'true') {   // 막힌 단추는 열지 않고 이유를 상태 줄(#sd-line)에 한 줄로 말한다
+          const nd = sdNow();
+          if (nd && nd.d) sdSay(nd, root.preptask.T.sd.cantImport(nd.d.import && nd.d.import.reason_now, nd.d.import && nd.d.import.block_reason), true);
         } else if (sdNow()) sdOpenImport(sdNow(), t.getAttribute('data-where') || '', t);
         return;
       case 'sd-add': if (t.getAttribute('aria-disabled') !== 'true') sdOpenDlg('add', '', t); return;

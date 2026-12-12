@@ -2578,12 +2578,19 @@
     srcDone: function (when, file, page, n, g, same) {
       return (when ? when + '에 ' : '') + fileRef(file) + (page ? ' (p.' + page + ')' : '') + '에서 불러온 서류 ' + n + '개가 목록에 있습니다.' + (g > 0 ? ' 묶음 ' + g + '개로 나눴습니다.' : '') + (same > 0 ? ' 이름이 같은 ' + same + '개는 건너뛰었습니다.' : '');
     },
-    srcHave: function (file, edit) {
-      return edit ? fileRef(file) + '이 있습니다. [AI-서류 목록 확인하기]를 누르면 읽은 서류 중 고른 것만 더합니다.' : fileRef(file) + '이 있습니다. 목록은 이 건의 담당 영업이 만듭니다.';
+    srcHave: function (file, edit) {   // 담당은 본문에 안내를 두지 않는다(12-12). 보기 전용만 한 줄
+      return edit ? '' : fileRef(file) + '이 있습니다. 목록은 이 건의 담당 영업이 만듭니다.';
+    },
+    // 막힌 [AI-서류 목록 확인하기]를 눌렀을 때 상태 줄에 한 줄
+    cantImport: function (reason, blockReason) {
+      if (blockReason === 'LEAD_LOCKED') return '확인 결재 중이거나 확인이 끝나 지금은 반영할 수 없습니다.';
+      return reason === 'NO_NOTICE'
+        ? '공고 파일이 아직 없어 불러올 수 없습니다. \'' + stepName('NOTICE_CHECK') + '\' 단계에서 공고문을 올린 뒤 다시 누르세요.'
+        : '지금은 서류 목록을 불러올 수 없습니다. 결재가 진행 중이면 끝난 뒤 다시 누르세요.';
     },
     srcReading: function (file) { return fileRef(file) + '을 읽는 중…'; },
     newB: '새 공고 있음',
-    newEdit: function (file) { return (file ? fileRef(file) + '가 새로 올라왔습니다.' : '새 공고 파일이 올라왔습니다.') + ' [AI-서류 목록 확인하기]를 누르면 새 공고에서 읽은 서류 중 고른 것만 더합니다. 지금 목록과 체크·사유는 바뀌지 않습니다.'; },
+    newEdit: function (file) { return (file ? fileRef(file) + '가 새로 올라왔습니다.' : '새 공고 파일이 올라왔습니다.') + ''; },
     newView: function (file) { return (file ? fileRef(file) + '가 새로 올라왔습니다.' : '새 공고 파일이 올라왔습니다.') + ' 목록은 이 건의 담당 영업이 고칩니다.'; },
     caution: '공고문 주의 문구', refB: '공고문 안내', refNote: '(서류로 넣지 않음)',
     refEdit: '공고문이 다른 문서에서 정하는 서류가 있다고 적고 있습니다. 그 문서를 보고 필요한 서류를 [서류 추가]로 적으세요.',
@@ -2610,17 +2617,14 @@
     capEmpty: '제출서류 목록 (비어 있음)', capUnused: '미사용 서류',
     emptyUnused: '준비 서류가 없습니다. 아래 \'미사용 서류\'에서 다시 올릴 수 있습니다.',
     emptyEdit: '서류 목록이 비어 있습니다. [서류 추가]로 적으세요. 여러 줄을 한 번에 붙여 넣을 수 있습니다.',
-    emptyHave: '서류 목록이 비어 있습니다. [AI-서류 목록 확인하기]를 누르면 공고에서 읽은 서류 중 고른 것만 넣습니다. 직접 적으려면 [행 추가]나 [서류 추가]를 누르세요.',
-    emptyNoFile: function () { return '서류 목록이 비어 있습니다. 공고 파일이 아직 없어 불러올 수 없습니다. \'' + stepName('NOTICE_CHECK') + '\' 단계에서 공고문을 올리거나 [행 추가]나 [서류 추가]로 직접 적으세요.'; },
-    noFileShort: function () { return '공고 파일이 아직 없어 불러올 수 없습니다. \'' + stepName('NOTICE_CHECK') + '\' 단계에서 공고문을 올린 뒤 다시 누르세요.'; },
     emptyView: '아직 제출서류 목록이 없습니다. 목록은 이 건의 담당 영업이 만듭니다.',
     // 못 가져온 사유(서버 import.last_run.result·import.reason_now) → 담당·보기만 문장
     fail: function (code, file, edit) {
       const f = fileRef(file);
       switch (code) {
         case 'NO_NOTICE': return edit
-          ? T.sd.emptyNoFile()
-          : '아직 제출서류 목록이 없습니다. 공고 파일이 올라오면 이 건의 담당 영업이 목록을 만듭니다.';
+          ? ''
+          :'아직 제출서류 목록이 없습니다. 공고 파일이 올라오면 이 건의 담당 영업이 목록을 만듭니다.';
         case 'PII_UNCHECKED': return edit
           ? f + '은 아직 개인정보 검사를 지나지 않아 읽지 않았습니다. 검사가 끝난 파일이면 [AI-서류 목록 확인하기]를 다시 누르고, 검사하지 못한 파일이면 hwpx·docx·글자 있는 pdf로 다시 올리세요. 그동안 [서류 추가]로 적을 수 있습니다.'
           : '아직 제출서류 목록이 없습니다. 공고 파일의 개인정보 검사가 끝나면 담당 영업이 목록을 만듭니다.';
@@ -2648,7 +2652,6 @@
     sdiHint: function (file) { return fileRef(file) + '에서 읽은 서류 후보입니다. 넣을 서류를 고른 뒤 [' + T.sd.sdiGo + ']을 누르세요. 고른 서류는 구분 \'필수\'로 들어갑니다.'; },
     sdiLoading: '서류 목록을 불러오는 중…',
     sdiReading: '공고에서 서류 목록을 읽는 중입니다. 잠시 뒤 다시 눌러 주세요.',   // status READING(서버가 미리 읽는 중) — 기다리는 스피너 없이 [다시 확인]
-    readyNote: function (n) { return n > 0 ? 'AI가 공고에서 서류 ' + n + '개를 찾아 두었습니다. [' + T.sd.importBtn + ']로 보고 고르세요.' : 'AI가 공고에서 서류 목록을 찾아 두었습니다. [' + T.sd.importBtn + ']로 보고 고르세요.'; },
     sdiLive: function (n, k) { return '서류 후보 ' + n + '개를 읽었습니다. 고를 수 있는 서류는 ' + k + '개입니다.'; },
     sdiCols: ['고름', '서류 이름', '부수'],
     sdiGrpCap: function (g, n) { return g + ' 묶음 후보 (' + n + '개)'; },
@@ -2889,7 +2892,7 @@
     if (sd.state === 'err') return box(headOnly + note(sd.status === 403 || sd.status === 404 ? K.noView : K.loadErr));
     const mdl = pt.sdModel(sd.d), edit = mdl.canEdit && !x.locked, imp = mdl.imp;
     const lr = imp.last_run && typeof imp.last_run === 'object' ? imp.last_run : null;
-    const noFile = edit && imp.can_import === false;   // 공고 파일이 없으면 단추는 누를 수 없고 이유 줄(#sd-ihint)과 잇는다. 필드가 없는 옛 응답은 그대로 누를 수 있다
+    const noFile = edit && imp.can_import === false;   // 공고 파일이 없으면 단추는 aria-disabled이고, 누르면 상태 줄(#sd-line)에 이유를 말한다(prep.js). 필드가 없는 옛 응답은 그대로 누를 수 있다
     const listed = mdl.items.length > 0;
     const left = mdl.lim.items_left == null ? null : Number(mdl.lim.items_left);
     const full = edit && ((left !== null && left <= 0) || (mdl.lim.rows_left != null && Number(mdl.lim.rows_left) <= 0));
@@ -2906,7 +2909,7 @@
         (all && open ? '<button type="button" data-act="sd-gomark">' + esc(K.goMark) + '</button>' : '') +
         (all && !edit && !x.noMark && marked !== 'DONE' && marked !== 'NA' ?'<span class="ts-note">' + esc(K.markByOwner) + '</span>' : '') + '</span>';
     }
-    const acts = edit ? '<div class="ts-acts"><button type="button" data-act="sd-import"' + (noFile ? ' aria-disabled="true" aria-describedby="sd-ihint"' : '') + '>' +
+    const acts = edit ? '<div class="ts-acts"><button type="button" data-act="sd-import"' + (noFile ? ' aria-disabled="true"' : '') + '>' +
       esc(K.importBtn) + '</button><button type="button" data-act="sd-add"' + (full ? ' aria-disabled="true"' : '') + '>' + esc(K.add) + '</button></div>' : '';
     let h = '<div class="sd-head"><h4 class="ts-sec-h" id="sd-h">' + esc(K.secList) + '</h4>' + sum + acts + '</div>';
     // ② 보조 숫자 · 부족 경고 · 필수 0개 · 50개 가득
@@ -2915,9 +2918,7 @@
     if (sub) h += '<p class="sd-sum2">' + esc(sub) + '</p>';
     if (listed && marked === 'DONE' && m >= 1 && n < m) h += '<p class="sd-warn">' + esc(K.warnMarked(m - n)) + '</p>';
     if (full) h += '<p class="sd-sum2">' + esc(K.full(Number(mdl.lim.max_items) || 50)) + '</p>';
-    // ③ 불러오기 상태 줄 (공고 파일이 없는데 목록이 있으면 단추를 막은 이유도 한 줄로)
-    if (noFile && listed) h += '<p class="sd-sum2" id="sd-ihint">' + esc(K.noFileShort()) + '</p>';
-    if (edit && !noFile && str(imp.cand_status) === 'READY') h += '<p class="sd-sum2" id="sd-ready">' + esc(K.readyNote(Number(imp.cand_count) || 0)) + '</p>';   // 가정: 서버가 list.import.cand_status('READY')·cand_count를 준다
+    // ③ 안내 줄은 본문에 두지 않는다(12-12) — 막힌 이유는 단추를 눌렀을 때 상태 줄, 후보 안내는 팝업 안
     const newest = sdNewestFile(imp);
     const ex0 = mdl.extract[0];
     if (mdl.extract.length > 0) {
@@ -2927,8 +2928,8 @@
       const gset = new Set();
       mdl.extract.forEach(function (it) { if (str(it.group_name).trim()) gset.add(str(it.group_name).trim()); });
       h += '<p class="sd-src">' + esc(K.srcDone(when, file, page, mdl.extract.length, gset.size, lr ? Number(lr.skipped_same) || 0 : 0)) + '</p>';
-    } else if (!lr && Number(imp.notice_count) > 0 && listed) {
-      h += '<p class="sd-src">' + esc(K.srcHave(newest, edit)) + '</p>';
+    } else if (!lr && Number(imp.notice_count) > 0 && listed && !edit) {
+      h += '<p class="sd-src">' + esc(K.srcHave(newest, false)) + '</p>';
     }
     // ④ 새 공고 알림
     if (imp.new_notice === true) {
@@ -2955,10 +2956,10 @@
       const fc = pt.sdFailCode(imp);
       if (fc) msg = K.fail(fc, pt.sdFileName(imp, lr && lr.attach_id) || (fc === 'NO_NOTICE' ? '' : newest), edit);
       else if (mdl.unused.length) msg = K.emptyUnused;
-      else if (Number(imp.notice_count) > 0 || imp.can_import === true) msg = edit ? K.emptyHave : K.srcHave(newest, false);
-      else msg = edit ? K.emptyNoFile() : K.emptyView;
+      else if (Number(imp.notice_count) > 0 || imp.can_import === true) msg = edit ? '' : K.srcHave(newest, false);
+      else msg = edit ? '' : K.emptyView;
       h += '<div class="sd-wrap"><table class="ad-table sd-tbl"><caption class="sr-only">' + esc(K.capEmpty) + '</caption>' + sdColsHtml() + sdTheadHtml() +
-        '<tbody>' + te.rowHtml(5) + '</tbody></table></div>' + te.noteHtml(msg, '', { id: 'sd-ihint' }) + (edit ? pt.sdDraftHtml(sd.draft, dleft, sd.draftErr, sd.draftBusy) : '');
+        '<tbody>' + te.rowHtml(5) + '</tbody></table></div>' + te.noteHtml(msg) + (edit ? pt.sdDraftHtml(sd.draft, dleft, sd.draftErr, sd.draftBusy) : '');
     } else {
       const srcOk = sd.src && sd.src.state === 'ok' ? pt.sdOrigGroups(sd.src.lines, mdl.all) : null;
       mdl.groups.forEach(function (g) {

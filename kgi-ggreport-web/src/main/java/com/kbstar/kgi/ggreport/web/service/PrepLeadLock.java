@@ -90,6 +90,24 @@ public class PrepLeadLock {
         return null;
     }
 
+    /**
+     * 표시용 판정(잠금 읽기 없음 — 읽기 전용 트랜잭션의 목록·가져오기 블록용). reasonOf 와 같은 규칙(확인 칸 DONE → 확인 끝/확정 취소 중,
+     * IN_PROGRESS + 결재 중 확인 요청 → 결재 중)을 일반 읽기로 본다. 쓰기 직전 관문은 반드시 reasonOf/require(잠금 읽기)를 쓴다.
+     */
+    public String reasonOfView(String bid) {
+        if (bid == null || !bid.matches(ID)) {
+            return null;
+        }
+        String mark = PrepSubmitLedger.markOf(ledger.current(bid));
+        if (PrepBoardService.DONE.equals(mark)) {
+            return ledger.reopenPendingOf(bid) != null ? R_REOPEN_PENDING : R_CHECKED;
+        }
+        if (PrepBoardService.IN_PROGRESS.equals(mark) && ledger.pendingOf(bid) != null) {
+            return R_CHECK_PENDING;
+        }
+        return null;
+    }
+
     /** 잠겼으면 409 LEAD_LOCKED. 권한(403·404) 판정 뒤, 쓰기 전에 부른다 — 남의 건 잠금 상태를 알리지 않게. */
     public void require(String bid) {
         String r = reasonOf(bid);

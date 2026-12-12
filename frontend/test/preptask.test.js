@@ -526,7 +526,7 @@ test('submitDocsHtml 빈 화면: 서버 사유 코드(NO_NOTICE·PII_UNCHECKED·
   const edit = function (imp) { return pt.submitDocsHtml(sdState(empty(imp)), SD_CTX); };
   const view = function (imp) { return pt.submitDocsHtml(sdState(empty(imp, { can_edit: false, edit_block: 'NOT_ASSIGNEE' })), SD_CTX); };
   const cases = [
-    [{ reason_now: 'NO_NOTICE' }, '공고 파일이 아직 없어 불러올 수 없습니다', '아직 제출서류 목록이 없습니다. 공고 파일이 올라오면'],
+    [{ reason_now: 'NO_NOTICE' }, '', '아직 제출서류 목록이 없습니다. 공고 파일이 올라오면'],
     [{ last_run: run('PII_UNCHECKED'), notice_count: 1, source_files: file, base_run_id: 3 }, '은 아직 개인정보 검사를 지나지 않아 읽지 않았습니다. 검사가 끝난 파일이면 [AI-서류 목록 확인하기]를 다시 누르고, 검사하지 못한 파일이면 hwpx·docx·글자 있는 pdf로 다시 올리세요', '공고 파일의 개인정보 검사가 끝나면 담당 영업이 목록을 만듭니다'],
     [{ last_run: run('NO_TEXT_PDF'), notice_count: 1, source_files: file, base_run_id: 3 }, '글자를 꺼낼 수 없습니다(스캔본이거나', '공고 파일을 읽을 수 없어 담당 영업이 직접 적습니다'],
     [{ last_run: run('NO_SECTION'), notice_count: 1, source_files: file, base_run_id: 3 }, '\'제출서류\'나 \'구비서류\' 제목을 찾지 못했습니다', '공고 파일을 읽을 수 없어 담당 영업이 직접 적습니다'],
@@ -534,22 +534,23 @@ test('submitDocsHtml 빈 화면: 서버 사유 코드(NO_NOTICE·PII_UNCHECKED·
   ];
   cases.forEach(function (c) {
     const e = sdQ(edit(c[0])), v = sdQ(view(c[0]));
-    assert.ok(e.indexOf('class="tb-empty-note"') > 0 && e.indexOf(c[1]) > 0, c[1]);
+    assert.ok(c[1] ? e.indexOf('class="tb-empty-note"') > 0 && e.indexOf(c[1]) > 0 : e.indexOf('class="tb-empty-note"') < 0, '사유 문장 또는(공고 없음) 안내 줄 없음');
     assert.ok(v.indexOf(c[2]) > 0 && v.indexOf('data-act="sd-import"') < 0 && v.indexOf('data-act="sd-add"') < 0 && v.indexOf('data-act="sd-row-add"') < 0, c[2]);
     assert.ok(/<tr class="tb-empty"><td><span class="sr-only">비어 있음<\/span><\/td><td><\/td><td><\/td><td><\/td><td><\/td><\/tr>/.test(e), '빈 표 한 줄(5칸)');
     assert.ok(e.indexOf('data-act="sd-import"') > 0 && e.indexOf('data-act="sd-add"') > 0 && e.indexOf('class="sd-sum') < 0 && e.indexOf('id="sd-hint"') < 0, '담당: 단추 둘, 요약·안내 없음');
   });
   assert.ok(edit(cases[1][0]).indexOf('중랑구 금고지정 공고.pdf') > 0, '파일 이름이 문장에 들어간다');
-  assert.ok(sdQ(edit(cases[0][0])).indexOf('\'입찰공고확인\' 단계에서') > 0 && !/\d\s*단계/.test(edit(cases[0][0])), '단계는 번호가 아니라 이름으로');
-  // 사유 없이 공고만 있고 목록이 비었음 → 안내 문장 + [AI-서류 목록 확인하기](이름은 늘 같다)
+  assert.ok(pt.T.sd.cantImport('NO_NOTICE').indexOf('\'입찰공고확인\' 단계에서') > 0 && !/\d\s*단계/.test(pt.T.sd.cantImport('NO_NOTICE')), '단계는 번호가 아니라 이름으로(막힌 단추 상태 줄)');
+  assert.ok(pt.T.sd.cantImport(null).indexOf('결재가 진행 중') > 0, '공고가 있는데 막힌 건(결재 잠금 등)은 다른 문장');
+  // 사유 없이 공고만 있고 목록이 비었음 → 본문 안내 줄 없이 빈 행 + [AI-서류 목록 확인하기](이름은 늘 같다)
   const have = edit({ notice_count: 1, source_files: file, auto_ready: false });
-  assert.ok(have.indexOf('[AI-서류 목록 확인하기]를 누르면 공고에서 읽은 서류 중 고른 것만 넣습니다') > 0 && have.indexOf('>AI-서류 목록 확인하기</button>') > 0 && have.indexOf('가져오') < 0);
+  assert.ok(have.indexOf('tb-empty-note') < 0 && have.indexOf('>AI-서류 목록 확인하기</button>') > 0 && have.indexOf('가져오') < 0);
   assert.ok(view({ notice_count: 1, source_files: file }).indexOf('목록은 이 건의 담당 영업이 만듭니다') > 0);
   assert.ok(edit({ last_run: run('NO_SECTION'), notice_count: 1, source_files: file, base_run_id: 3 }).indexOf('>AI-서류 목록 확인하기</button>') > 0, '실패한 적 있어도 같은 이름');
-  // 공고 파일 없음(can_import false): 단추는 aria-disabled + 이유 줄 연결, 빈 목록 안내는 id sd-ihint
+  // can_import false: 단추는 aria-disabled(이유는 누를 때 상태 줄에), 본문에 이유 줄 없음(12-12)
   const nf = edit({ can_import: false, notice_count: 0 });
-  assert.ok(/data-act="sd-import" aria-disabled="true" aria-describedby="sd-ihint">AI-서류 목록 확인하기</.test(nf) && /id="sd-ihint"/.test(nf) && nf.indexOf('공고 파일이 아직 없어 불러올 수 없습니다') > 0);
-  assert.ok(edit({ can_import: true, notice_count: 1, source_files: file }).indexOf('aria-disabled="true" aria-describedby="sd-ihint"') < 0, '불러올 수 있으면 막지 않는다');
+  assert.ok(/data-act="sd-import" aria-disabled="true">AI-서류 목록 확인하기</.test(nf) && nf.indexOf('sd-ihint') < 0 && nf.indexOf('불러올 수 없습니다') < 0);
+  assert.ok(edit({ can_import: true, notice_count: 1, source_files: file }).indexOf('data-act="sd-import" aria-disabled') < 0, '불러올 수 있으면 막지 않는다');
 });
 
 test('submitDocsHtml 목록(묶음 있음): 묶음 상자·n/m·출처·원문 단추·표 5열·접근성, 서버 글은 모두 이스케이프', function () {
@@ -581,9 +582,8 @@ test('submitDocsHtml 목록(묶음 있음): 묶음 상자·n/m·출처·원문 �
   // 원문 단추: 처음에는 접힘(원문 줄은 눌렀을 때 받는다), aria-expanded
   assert.ok(/<button type="button" class="sd-orig-btn" data-act="sd-orig" data-grp="1" aria-expanded="false"><span>원문 보기<\/span>/.test(h));
   assert.ok(h.indexOf('data-act="sd-import">AI-서류 목록 확인하기</button>') > 0 && h.indexOf('다시 가져오기') < 0, '머리 단추 이름은 늘 같다');
-  assert.ok(h.indexOf('id="sd-ready"') < 0, '준비 안내는 서버가 READY라고 할 때만');
   const rd = sdImported(); rd.import.cand_status = 'READY'; rd.import.cand_count = 7;
-  assert.ok(pt.submitDocsHtml(sdState(rd), SD_CTX).indexOf('<p class="sd-sum2" id="sd-ready">AI가 공고에서 서류 7개를 찾아 두었습니다. [AI-서류 목록 확인하기]로 보고 고르세요.</p>') > 0);
+  assert.ok(pt.submitDocsHtml(sdState(rd), SD_CTX).indexOf('id="sd-ready"') < 0 && pt.submitDocsHtml(sdState(rd), SD_CTX).indexOf('찾아 두었습니다') < 0, '본문에 후보 안내 줄을 두지 않는다(12-12)');
 });
 
 test('submitDocsHtml 원문 보기: 서버 원문 줄을 묶음·서류 번호에 맞춰 보인다(불러오는 중·실패·펼침)', function () {
@@ -661,7 +661,24 @@ test('submitDocsHtml [행 추가]: 담당이면 0건이든 있든 늘 보이고(
   assert.ok(view.indexOf('sd-row-add') < 0 && view.indexOf('sd-row-save') < 0 && view.indexOf('data-sd-draft') < 0, '보기만: 행 추가·초안 없음');
 });
 
-test('submitDocsHtml 새 공고·미사용: 새 공고 알림(담당 단추·보기만 문장), 미사용 접힘 칸(되돌리기 표시), 상태 줄', function () {
+test('단추 마크업의 data-act ↔ prep.js 클릭 위임 선택자 일치(sd-import)', function () {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'prep.js'), 'utf8');
+  const base = sdImported();
+  const d = Object.assign({}, base, { import: Object.assign({}, base.import, { new_notice: true, source_files: { 7: '옛.pdf', 9: '정정.hwpx' } }) });
+  const html = pt.submitDocsHtml(sdState(d), SD_CTX);
+  const acts = {};
+  (html.match(/<button[^>]*data-act="([^"]+)"/g) || []).forEach(function (s) { acts[s.match(/data-act="([^"]+)"/)[1]] = true; });
+  assert.ok(acts['sd-import'] && acts['sd-add'], '마크업에 단추가 있다');
+  Object.keys(acts).filter(function (k) { return k.indexOf('sd-') === 0; }).forEach(function (k) {
+    assert.ok(src.indexOf("case '" + k + "'") > 0, 'prep.js onClick에 case \'' + k + '\' 가 있다');
+  });
+  assert.ok(src.indexOf("'[data-act=\"sd-import\"]'") > 0 && src.indexOf('[data-where="new"]') > 0, '닫은 뒤 커서 복귀 선택자가 마크업(data-act·data-where)과 같다');
+  assert.ok(/data-act="sd-import" data-where="new"/.test(html), '새 공고 상자 단추는 data-where="new"');
+  // 막힌 단추도 위임이 받는다: aria-disabled 분기가 상태 줄로 이유를 말한다
+  assert.ok(/case 'sd-import':[\s\S]{0,400}aria-disabled[\s\S]{0,300}cantImport/.test(src), '막힌 단추는 침묵하지 않는다');
+});
+
+test('submitDocsHtml 새 공고·미사용:새 공고 알림(담당 단추·보기만 문장), 미사용 접힘 칸(되돌리기 표시), 상태 줄', function () {
   const base = sdImported();
   const d = Object.assign({}, base, { import: Object.assign({}, base.import, { new_notice: true, source_files: { 7: '옛.pdf', 9: '정정.hwpx' } }) });
   const edit = pt.submitDocsHtml(sdState(d), SD_CTX);
@@ -705,7 +722,9 @@ test('submitDocsHtml 담당/보기만: tabindex·.sd-row는 담당 줄에만, �
 test('submitDocsHtml: 단계 번호를 문구에 쓰지 않는다(단계 id·이름만)', function () {
   const texts = JSON.stringify(pt.T.sd) + pt.T.sd.fail('NO_NOTICE', '', true) + pt.T.cond.submitDocs;
   assert.ok(!/\d+\s*단계/.test(texts), '숫자 + 단계 없음');
-  assert.ok(pt.T.sd.fail('NO_NOTICE', '', true).indexOf('\'' + pt.STEPS[idxOf('NOTICE_CHECK')].label + '\' 단계') > 0);
+  assert.strictEqual(pt.T.sd.fail('NO_NOTICE', '', true), '', '담당(편집) 화면 본문에는 안내 줄을 두지 않는다(12-12)');
+  assert.ok(pt.T.sd.cantImport('NO_NOTICE').indexOf('\'' + pt.STEPS[idxOf('NOTICE_CHECK')].label + '\' 단계') > 0, '단계는 이름으로(막힌 단추 상태 줄)');
+  assert.ok(pt.T.sd.cantImport('NO_NOTICE', 'LEAD_LOCKED').indexOf('확인 결재 중이거나 확인이 끝나 지금은 반영할 수 없습니다') === 0 && pt.T.sd.cantImport(null, null).indexOf('결재가 진행 중') > 0, 'block_reason LEAD_LOCKED면 잠금 문구가 우선');
   assert.ok(pt.T.cond.submitDocs.indexOf('아래 \'완료 체크\'에서 \'완료\'를 고르면') >= 0 && pt.T.cond.submitDocsTail === undefined);
 });
 

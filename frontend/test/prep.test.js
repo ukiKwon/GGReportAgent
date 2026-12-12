@@ -425,6 +425,10 @@ test('uploadOkText: 개인정보 경고가 있으면 종류·건수와 안내를
   assert.strictEqual(prep.uploadOkText('a.xlsx', { pii: { warnings: [] } }), '\'a.xlsx\'을 올렸습니다.');
   const t = prep.uploadOkText('a.xlsx', { pii: { warnings: ['이메일 2', '전화번호 1'] } });
   assert.ok(t.indexOf('이메일 2건·전화번호 1건이 들어 있습니다.') > 0 && t.indexOf('이 파일은 삭제하세요.') > 0 && t.indexOf('그 부분을 지운 파일을 다시 올리고') > 0 && t.indexOf('무효') < 0);
+  // 서버 실제 모양: { kind, count } (PrepAttachInspector.warningList)
+  const o = prep.uploadOkText('a.hwpx', { pii: { warnings: [{ kind: '이메일', count: 2 }, { kind: '휴대폰', count: 1 }] } });
+  assert.ok(o.indexOf('이메일 2건·휴대폰 1건이 들어 있습니다.') > 0 && o.indexOf('[object') < 0);
+  assert.strictEqual(prep.uploadOkText('a.hwpx', { pii: { warnings: [{}] } }), '\'a.hwpx\'을 올렸습니다.', '알 수 없는 모양은 덧붙이지 않는다');
 });
 
 // ── 지도 팝오버·현황판 공용 ──

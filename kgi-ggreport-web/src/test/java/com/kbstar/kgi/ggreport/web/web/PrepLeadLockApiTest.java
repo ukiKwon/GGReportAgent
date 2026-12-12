@@ -202,6 +202,22 @@ public class PrepLeadLockApiTest {
     }
 
     @Test
+    public void L1b_제출서류_목록의_import_블록은_잠금을_잠금_읽기_없이_판정한다() throws Exception {
+        MvcResult r0 = mockMvc.perform(get(prepPath() + "/submit-docs").header("X-Emp-No", SALES)).andReturn();
+        assertEquals(body(r0), 200, status(r0));
+        assertTrue(json(r0).path("import").path("block_reason").isNull());
+        created(submit());
+        MvcResult r = mockMvc.perform(get(prepPath() + "/submit-docs").header("X-Emp-No", SALES)).andReturn();
+        assertEquals(body(r), 200, status(r));
+        JsonNode imp = json(r).path("import");
+        assertFalse(imp.path("can_import").asBoolean());
+        if (json(r).path("can_edit").asBoolean()) {
+            assertEquals("LEAD_LOCKED", imp.path("block_reason").asText());
+            assertEquals("CHECK_PENDING", imp.path("lock_reason").asText());
+        }
+    }
+
+    @Test
     public void L2_결재_중_개최일은_열려_있고_결재자에게_쪽지_한_통_값은_싣지_않는다() throws Exception {
         created(submit());
         int before = dateNotes();
