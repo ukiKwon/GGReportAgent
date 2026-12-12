@@ -292,9 +292,15 @@ public class ExecHomeService {
         Map<String, EventSched> sched = reader.currentAll();
         List<OrgUnit> enabled = units.selectEnabled();
         Map<String, String> unitNames = new HashMap<String, String>();
-        for (OrgUnit u : enabled) { unitNames.put(u.getUnitCd(), u.getUnitName()); }
+        Set<String> deptUnits = new HashSet<String>();
+        for (OrgUnit u : enabled) {
+            unitNames.put(u.getUnitCd(), u.getUnitName());
+            if (LV_DEPT.equals(u.getUnitLevel())) { deptUnits.add(u.getUnitCd()); }
+        }
         String myDept = myDept(me, reach);
-        String myField = EventSchedules.myAttendField(me);   // 12-08 대표 CEO · 본부장 EXEC_HEAD · 그 밖 null(서버 직위 판정)
+        String myField = EventSchedules.myAttendField(me);   // 12-08 대표 CEO · 본부장 EXEC_HEAD · 12-12 영업부장 DEPT_HEAD · 그 밖 null(서버 직위 판정)
+        boolean deptHead = EventSchedules.FIELD_DEPT_HEAD.equals(myField);
+        boolean myDeptOk = myDept != null && deptUnits.contains(myDept);   // saveMyAttend 와 같은 판정(사용 중인 DEPT 단위)
         // N1(security 12-07): 남은 배정 건 경로는 쓰기 후보 역할(영업팀·팀장·부장)에게만 — 본부장·대표는 범위 밖 남은 배정 건을 보지 않는다.
         Set<String> mine = manage && EventSchedules.mayWriteRole(me) ? myAssigned(me) : Collections.<String>emptySet();
         Set<String> extra = new HashSet<String>(attendExtra(me, reach, myDept, sched));   // 12-08 통합: 관리 목록에도 부장 참석 줄
@@ -359,9 +365,13 @@ public class ExecHomeService {
                     m.put("memo", mayEdit && es != null ? es.getMemo() : null);   // F11 — 고칠 수 있는 사람에게만
                     m.put("can_edit", editableNow);
                     m.put("can_edit_date", editableNow && !EventScheduleService.boardDateDenied(ev, me, s.emps));   // 이사회 날짜는 담당만(S1)
-                    m.put("attend_field", myField);   // 12-08 — 내 참석 칸(CEO·EXEC_HEAD·null)
+                    m.put("attend_field", myField);   // 12-08 — 내 참석 칸(CEO·EXEC_HEAD·DEPT_HEAD·null)
                     // 사용자 12-08 — 끝난 건·지난 행사도 내 참석은 고친다(saveMyAttend 와 같은 판정: 상태·대상 아님)
-                    m.put("can_edit_my_attend", myField != null && !outside && PrepBoardService.CHECK_STATES.contains(p.getStateCd()));
+                    // 12-12 부장 = 통째 저장 범위(mayEdit, 끝난 건 여부 무관) 또는 범위 밖이지만 내 부서가 참석 목록에 있는 줄(빼기)
+                    boolean ownOk = deptHead
+                            ? myDeptOk && (mayEdit || EventSchedules.deptAttendListed(reach, myDept, dept, deptCds))
+                            : myField != null && !outside;
+                    m.put("can_edit_my_attend", ownOk && PrepBoardService.CHECK_STATES.contains(p.getStateCd()));
                 }
                 rows.add(m);
                 if (seen.add(bid) && PrepBoardService.AUDIT_ROW_STATES.contains(p.getStateCd())) {

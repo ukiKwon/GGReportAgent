@@ -126,19 +126,60 @@ final class EventSchedules {
         return null;
     }
 
-    /** 12-08 — 본인 참석 칸 이름(응답 attend_field). */
-    static final String FIELD_CEO = "CEO", FIELD_EXEC_HEAD = "EXEC_HEAD";
+    /** 12-08 — 본인 참석 칸 이름(응답 attend_field). 12-12 영업부장 = DEPT_HEAD(내 부서를 부장 칸 부서 목록에 넣고 빼기). */
+    static final String FIELD_CEO = "CEO", FIELD_EXEC_HEAD = "EXEC_HEAD", FIELD_DEPT_HEAD = "DEPT_HEAD";
 
     /**
-     * 내 참석 칸 — 대표(OrgScope.isCeo) = CEO, 본부장(isExecHead) = EXEC_HEAD, 그 밖 null.
-     * 서버 직위 판정(역할·결재 등급·직위)이고 화면이 보낸 칸 이름은 받지 않는다. 영업부장 칸은 부서 목록이라 이 경로 밖(사용자 12-08 범위).
+     * 내 참석 칸 — 대표(OrgScope.isCeo) = CEO, 본부장(isExecHead) = EXEC_HEAD, ACTIVE 영업부장 = DEPT_HEAD, 그 밖 null.
+     * 서버 직위 판정(역할·결재 등급·직위)이고 화면이 보낸 칸 이름은 받지 않는다.
+     * DEPT_HEAD 는 칸 이름일 뿐 — 그 건을 고칠 수 있는지는 canEdit·deptAttendListed 가 따로 본다(사용자 12-12 '부장도 참석 대상').
      * ⚠️ X-Emp-No 자기신고 — 업무 규칙이지 사칭 방지가 아니다.
      */
     static String myAttendField(SysUser u) {
         if (OrgScope.isCeo(u)) { return FIELD_CEO; }
         if (OrgScope.isExecHead(u)) { return FIELD_EXEC_HEAD; }
+        if (u != null && "ACTIVE".equals(u.getStatus()) && BidAssignmentService.HEAD_ROLE.equals(role(u))) {
+            return FIELD_DEPT_HEAD;
+        }
         return null;
     }
+
+    /**
+     * 12-12 부장 '내 부서' — 범위 밖 참석 줄 경로: 소속 켜짐 DEPT 부장이고, 부장 칸이 ATTEND 이며 목록에 내 부서가 있다.
+     * (ExecHomeService.attendExtra 가 그 줄을 싣는 조건과 같다 — 이 경로로는 사실상 빼기만 된다.)
+     */
+    static boolean deptAttendListed(OrgScope.Reach reach, String myDept, String deptCd, List<String> cds) {
+        return myDept != null && reach != null && reach.kind == OrgScope.Kind.DEPT && reach.mode == OrgScope.Mode.ON
+                && ATTEND.equals(deptCd) && cds != null && cds.contains(myDept);
+    }
+
+    /** 12-12 부장 '내 부서' 참석 값 — 참석·불참만(대기·미선택은 부서 목록 모델에 없다). 입력값을 되풀이하지 않는다. */
+    static String deptAttendRequired(String raw) {
+        if (!ATTEND.equals(raw) && !ABSENT.equals(raw)) {
+            throw coded(400, "BAD_ATTEND", "부장 참석은 참석·불참 중 하나를 골라 주세요.");
+        }
+        return raw;
+    }
+
+    /** 12-12 부서 코드 모양(통째 저장과 같은 규칙) — 서버가 정한 myDept 도 ATTEND 로 넣기 전에 검사한다(security S2). */
+    static boolean validDeptCd(String cd) { return cd != null && DEPT_CD.matcher(cd).matches(); }
+
+    /** 12-12 부장 '내 부서' 병합 — ATTEND = 내 부서를 더함(이미 10개면 400 BAD_DEPT), ABSENT = 뺌. 다른 부서·순서는 그대로. */
+    static List<String> mergeMyDept(List<String> cur, String myDept, String attend) {
+        List<String> out = new ArrayList<String>(cur);
+        if (ATTEND.equals(attend)) {
+            if (!out.contains(myDept)) {
+                if (out.size() >= DEPT_MAX) { throw badDept(); }
+                out.add(myDept);
+            }
+        } else {
+            out.remove(myDept);
+        }
+        return out;
+    }
+
+    /** 병합 뒤 부장 칸 코드 — 부서가 있으면 ATTEND, 없으면 ABSENT('참석 ⇔ 부서 1개 이상' 규칙 유지). */
+    static String deptCodeOf(List<String> cds) { return cds.isEmpty() ? ABSENT : ATTEND; }
 
     /** '내 참석' 값 — 미선택은 초기 표시이며 저장할 수 없다. */
     static String attendRequired(String raw) {

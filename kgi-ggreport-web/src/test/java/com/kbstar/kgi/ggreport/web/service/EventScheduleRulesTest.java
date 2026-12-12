@@ -245,6 +245,58 @@ public class EventScheduleRulesTest {
     }
 
     @Test
+    public void 부장_내_부서_참석_칸_이름은_활성_영업부장만_DEPT_HEAD() {
+        assertEquals("DEPT_HEAD", EventSchedules.myAttendField(head("H1")));
+        assertNull(EventSchedules.myAttendField(member("T1")));
+        assertNull(EventSchedules.myAttendField(lead("L1")));
+        assertNull(EventSchedules.myAttendField(user("H2", BidAssignmentService.HEAD_ROLE, "부장", "DEPT_HEAD", "LOCKED")));
+        assertNull(EventSchedules.myAttendField(null));
+    }
+
+    @Test
+    public void 부장_내_부서_병합과_칸_코드() {
+        assertEquals(Arrays.asList("A", "B"), EventSchedules.mergeMyDept(Arrays.asList("A"), "B", "ATTEND"));
+        assertEquals(Arrays.asList("A"), EventSchedules.mergeMyDept(Arrays.asList("A", "B"), "B", "ABSENT"));
+        assertEquals(Arrays.asList("A"), EventSchedules.mergeMyDept(Arrays.asList("A"), "B", "ABSENT"));
+        assertEquals(Arrays.asList("A", "B"), EventSchedules.mergeMyDept(Arrays.asList("A", "B"), "B", "ATTEND"));
+        final List<String> ten = Arrays.asList("A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10");
+        expectCode("BAD_DEPT", new Runnable() { public void run() { EventSchedules.mergeMyDept(ten, "B", "ATTEND"); } });
+        assertEquals("ABSENT", EventSchedules.deptCodeOf(Collections.<String>emptyList()));
+        assertEquals("ATTEND", EventSchedules.deptCodeOf(Arrays.asList("A")));
+    }
+
+    @Test
+    public void 부장_참석_값은_참석_불참만_입력값을_되풀이하지_않는다() {
+        assertEquals("ATTEND", EventSchedules.deptAttendRequired("ATTEND"));
+        assertEquals("ABSENT", EventSchedules.deptAttendRequired("ABSENT"));
+        for (final String bad : new String[]{"PENDING", "UNSET", null, "XYZ_SECRET"}) {
+            try {
+                EventSchedules.deptAttendRequired(bad);
+                fail("400 BAD_ATTEND 이어야 한다");
+            } catch (ApiException e) {
+                assertEquals(400, e.getStatus());
+                assertFalse(String.valueOf(e.getDetailObject()).contains("XYZ_SECRET"));
+            }
+        }
+    }
+
+    @Test
+    public void 부장_범위_밖_줄_조건과_부서_코드_모양() {
+        List<String> cds = Arrays.asList("D1", "D2");
+        assertTrue(EventSchedules.deptAttendListed(deptReach("D1"), "D1", "ATTEND", cds));
+        assertFalse(EventSchedules.deptAttendListed(null, "D1", "ATTEND", cds));
+        assertFalse(EventSchedules.deptAttendListed(allReach(), "D1", "ATTEND", cds));
+        assertFalse(EventSchedules.deptAttendListed(teamReach("T1"), "D1", "ATTEND", cds));
+        assertFalse(EventSchedules.deptAttendListed(deptReach("D1"), "D1", "ABSENT", cds));
+        assertFalse(EventSchedules.deptAttendListed(deptReach("D1"), "D9", "ATTEND", cds));
+        assertFalse(EventSchedules.deptAttendListed(deptReach("D1"), null, "ATTEND", cds));
+        assertTrue(EventSchedules.validDeptCd("D_INST_SALES"));
+        assertFalse(EventSchedules.validDeptCd("D,X"));
+        assertFalse(EventSchedules.validDeptCd("D-X"));
+        assertFalse(EventSchedules.validDeptCd(null));
+    }
+
+    @Test
     public void 쪽지_단계는_0_3일_D3_4_7일_D7() {
         assertNull(EventSchedules.remindStage(-1));
         assertEquals("D3", EventSchedules.remindStage(0));

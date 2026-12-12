@@ -2,6 +2,7 @@ package com.kbstar.kgi.ggreport.web.web;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.kbstar.kgi.ggreport.web.AppTest;
 import com.kbstar.kgi.ggreport.web.support.TestGoals;
@@ -249,8 +250,8 @@ public class EventAttendApiTest {
     }
 
     @Test
-    public void A6_영업_팀장_부장_전산은_403이고_DENIED_감사() throws Exception {
-        for (String e : new String[]{SALES, LEAD, HEAD, IT_HEAD}) {
+    public void A6_영업_팀장_다른부서부장_전산은_403이고_DENIED_감사() throws Exception {
+        for (String e : new String[]{SALES, LEAD, HEAD_OTHER, IT_HEAD}) {
             MvcResult r = attendAs("PT", e, attendBody("ATTEND", 0), "attend_save");
             assertEquals(e + " " + text(r), 403, r.getResponse().getStatus());
         }
@@ -356,7 +357,137 @@ public class EventAttendApiTest {
         assertTrue(r.path("attend_dept_cds").isArray());
         assertEquals(0, r.path("attend_dept_cds").size());
         assertFalse(r.path("can_edit").asBoolean());
-        assertFalse(r.path("can_edit_my_attend").asBoolean());
+        assertTrue("내 부서가 참석인 범위 밖 줄은 빼기 가능", r.path("can_edit_my_attend").asBoolean());
+        assertEquals("DEPT_HEAD", r.path("attend_field").asText());
         assertEquals("ATTEND", r.path("my_attend").asText());
+    }
+
+    // ── 12-12 영업부장 '내 부서' 참석 ─────────────────────────────────
+
+    private String withDepts(String... cds) throws Exception {
+        ObjectNode n = (ObjectNode) om.readTree(full(0));
+        ArrayNode a = n.putArray("attend_dept_cds");
+        for (String c : cds) { a.add(c); }
+        return n.toString();
+    }
+
+    @Test
+    public void D1_부장은_범위_안_건에서_내_부서만_넣고_다른_칸은_그대로() throws Exception {
+        assertEquals(200, putFull(SALES, withDepts("D_INST_BIZ")).getResponse().getStatus());
+        MvcResult r = attendAs("PT", HEAD, attendBody("ATTEND", 1), "attend_save");
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertEquals("DEPT_HEAD", json(r).path("attend_field").asText());
+        assertEquals(2, json(r).path("base_rev").asInt());
+        assertEquals("D_INST_BIZ,D_INST_SALES", col("ATTEND_DEPT_CDS", 2));
+        assertEquals("ATTEND", col("ATTEND_DEPT_CD", 2));
+        assertEquals("ATTEND_DEPT", col("CHANGED_CD", 2));
+        for (String c : new String[]{"START_TIME", "PLACE", "ATTEND_CEO_CD", "ATTEND_EXEC_CD", "MEMO"}) { assertEquals(c, col(c, 1), col(c, 2)); }
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD = 'EVSCHED_ATTEND' AND OUTCOME = 'OK' AND BID_CASE_ID = ? AND ACTOR_EMP_NO = ?", bid, HEAD));
+        JsonNode row = listRow(HEAD);
+        assertTrue(row.path("can_edit_my_attend").asBoolean());
+        assertEquals("ATTEND", row.path("my_attend").asText());
+    }
+
+    @Test
+    public void D2_부장_둘은_낡은_base_rev여도_최신_개정에_병합되고_영업_옛_화면은_409() throws Exception {
+        assertEquals(200, putFull(SALES, withDepts("D_INST_BIZ")).getResponse().getStatus());
+        assertEquals(200, attendAs("PT", HEAD, attendBody("ATTEND", 0), "attend_save").getResponse().getStatus());       // 낡은 0
+        MvcResult other = attendAs("PT", HEAD_OTHER, attendBody("ABSENT", 0), "attend_save");                              // 범위 밖·빼기
+        assertEquals(text(other), 200, other.getResponse().getStatus());
+        assertTrue("범위 밖이면 개정 번호를 싣지 않는다", json(other).path("base_rev").isNull());
+        assertEquals("D_INST_SALES", col("ATTEND_DEPT_CDS", 3));
+        assertEquals("ATTEND", col("ATTEND_DEPT_CD", 3));
+        assertEquals(409, putFull(SALES, full(1)).getResponse().getStatus());
+        assertEquals(3, revs());
+    }
+
+    @Test
+    public void D3_마지막_부서가_빠지면_부장_칸은_불참_내_부서가_없는_불참은_쓰기_없음() throws Exception {
+        assertEquals(200, putFull(SALES, full(0)).getResponse().getStatus());   // D_INST_SALES 만
+        assertEquals(200, attendAs("PT", HEAD, attendBody("ABSENT", 1), "attend_save").getResponse().getStatus());
+        assertEquals("ABSENT", col("ATTEND_DEPT_CD", 2));
+        assertNull(col("ATTEND_DEPT_CDS", 2));
+        MvcResult r = attendAs("PT", HEAD, attendBody("ABSENT", null), "attend_save");   // base_rev 없어도 부장은 허용 · 이미 빠짐(S1)
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertFalse(json(r).path("saved").asBoolean());
+        assertEquals(2, revs());
+    }
+
+    @Test
+    public void D4_부장_대기_미선택은_400_범위_밖이고_목록에도_없으면_403_행사코드보다_먼저() throws Exception {
+        assertEquals("BAD_ATTEND", json(attendAs("PT", HEAD, attendBody("PENDING", 0), "attend_save")).path("detail").path("code").asText());
+        assertEquals("BAD_ATTEND", json(attendAs("PT", HEAD, attendBody("UNSET", 0), "attend_save")).path("detail").path("code").asText());
+        assertEquals("BAD_VALUE", json(attendAs("PT", HEAD, attendBody("ATTEND", -1), "attend_save")).path("detail").path("code").asText());
+        assertEquals(403, attendAs("PT", HEAD_OTHER, attendBody("ATTEND", 0), "attend_save").getResponse().getStatus());   // 다른 부서 건·목록 없음
+        assertEquals(403, attendAs("NOPE", HEAD_OTHER, attendBody("ATTEND", 0), "attend_save").getResponse().getStatus());
+        assertEquals(404, attendAs("NOPE", HEAD, attendBody("ATTEND", 0), "attend_save").getResponse().getStatus());
+        assertEquals(0, revs());
+    }
+
+    @Test
+    public void D5_범위_밖에서_빠진_부장은_다시_넣을_수_없다() throws Exception {
+        assertEquals(200, putFull(SALES, withDepts("D_INST_BIZ")).getResponse().getStatus());
+        assertEquals(200, attendAs("PT", HEAD_OTHER, attendBody("ABSENT", null), "attend_save").getResponse().getStatus());
+        assertNull("목록에서 사라진다", listRow(HEAD_OTHER));
+        assertEquals(403, attendAs("PT", HEAD_OTHER, attendBody("ATTEND", null), "attend_save").getResponse().getStatus());
+        assertEquals(2, revs());
+    }
+
+    @Test
+    public void D6_부장도_끝난_건은_저장_취소_건은_409() throws Exception {
+        jdbc.update("INSERT INTO BID_PREP_CHECK (BID_CASE_ID, COL_CD, REV_NO, MARK_CD, PREV_MARK_CD, MARK_DATE, ACTOR_EMP_NO, ACTOR_NAME,"
+                + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES (?, 'RESULT', 1, 'LOST', NULL, ?, ?, 'x', 0, 'prep_detail', 'x', 0, ?)",
+                bid, today(0), SALES, "2026-12-07T00:00:00+09:00");
+        flushCache();
+        assertEquals(200, attendAs("PT", HEAD, attendBody("ATTEND", 0), "attend_save").getResponse().getStatus());
+        assertTrue(listRow(HEAD).path("can_edit_my_attend").asBoolean());
+        jdbc.update("UPDATE BID_PREP SET STATE_CD = 'CANCELLED' WHERE BID_CASE_ID = ?", bid);
+        flushCache();
+        assertEquals("STATE_CHANGED", json(attendAs("PT", HEAD, attendBody("ABSENT", 1), "attend_save")).path("detail").path("code").asText());
+    }
+
+    @Test
+    public void D7_부장_칸이_대기이면_불참은_쓰기_없음_saved_false_개정_그대로() throws Exception {
+        ObjectNode n = (ObjectNode) om.readTree(full(0));
+        n.put("attend_dept_head", "PENDING");
+        n.putArray("attend_dept_cds");
+        assertEquals(200, putFull(SALES, n.toString()).getResponse().getStatus());
+        MvcResult r = attendAs("PT", HEAD, attendBody("ABSENT", 1), "attend_save");
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertFalse(json(r).path("saved").asBoolean());
+        assertEquals("PENDING", col("ATTEND_DEPT_CD", 1));
+        assertEquals(1, revs());
+    }
+
+    @Test
+    public void D8_본문에_부서_코드를_끼워도_내_부서만_바뀐다() throws Exception {
+        assertEquals(200, putFull(SALES, withDepts("D_INST_BIZ")).getResponse().getStatus());
+        ObjectNode body = (ObjectNode) om.readTree(attendBody("ATTEND", 1));
+        body.putArray("attend_dept_cds").add("D_INST_X");
+        body.put("my_dept", "D_INST_X");
+        MvcResult r = attendAs("PT", HEAD, body.toString(), "attend_save");
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertEquals("D_INST_BIZ,D_INST_SALES", col("ATTEND_DEPT_CDS", 2));
+        assertEquals(2, revs());
+    }
+
+    @Test
+    public void D9_범위_밖_부장이_행사_A에만_올라_있으면_행사_B_저장은_403_개정_0() throws Exception {
+        assertEquals(200, putFull(SALES, withDepts("D_INST_BIZ")).getResponse().getStatus());   // PT 에만 BIZ
+        int before = revs();
+        MvcResult r = attendAs("CEREMONY", HEAD_OTHER, attendBody("ATTEND", null), "attend_save");
+        assertEquals(text(r), 403, r.getResponse().getStatus());
+        assertEquals(before, revs());
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_EVENT_SCHED WHERE BID_CASE_ID = ? AND EVENT_CD = 'CEREMONY'", bid));
+    }
+
+    @Test
+    public void D10_잠긴_부장은_403이고_DENIED_감사() throws Exception {
+        jdbc.update("UPDATE USERS SET STATUS='LOCKED' WHERE EMP_NO=?", HEAD);
+        flushCache();
+        MvcResult r = attendAs("PT", HEAD, attendBody("ATTEND", 0), "attend_save");
+        assertEquals(text(r), 403, r.getResponse().getStatus());
+        assertEquals(0, revs());
+        assertTrue(count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD = 'EVSCHED_ATTEND' AND OUTCOME = 'DENIED' AND BID_CASE_ID = ? AND ACTOR_EMP_NO = ?", bid, HEAD) >= 1);
     }
 }

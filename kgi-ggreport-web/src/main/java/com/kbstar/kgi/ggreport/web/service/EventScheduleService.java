@@ -242,38 +242,78 @@ public class EventScheduleService {
 
     /**
      * 사용자 12-08 — 대표·본부장이 자기 참석 칸 하나만 저장한다(대표 → ATTEND_CEO_CD, 본부장 → ATTEND_EXEC_CD, 칸은 서버 직위 판정).
+     * 사용자 12-12 — 영업부장은 부장 칸 부서 목록에 '내 부서'만 넣고 뺀다(ATTEND 더함·ABSENT 뺌, 대기 400, 다른 부서 그대로).
+     *   고칠 수 있는 건 = canEdit 과 같은 범위(담당 또는 켜짐 DEPT 범위 안) ∪ 범위 밖이지만 내 부서가 이미 참석 목록에 있는 행사(빼기).
+     *   부장 저장은 base_rev 로 충돌을 보지 않는다 — 건 행 FOR UPDATE 뒤 최신 개정에서 내 원소만 바꾸므로 부장 둘이 서로 덮지 않는다(범위 밖 줄은 개정 번호를 받지 않는다 — security 12-08).
+     *   security S1: ABSENT 인데 목록에 내 부서가 없으면 쓰기 없음(same, PENDING·UNSET 칸 보존). S2: ATTEND 로 넣을 myDept 는 DEPT_CD 모양 검사(어긋나면 403).
      * 새 개정 = 현재 개정의 시각·장소·남의 참석·부서·메모를 그대로 복사 + 내 칸만 바꿈. 날짜(BID_PREP_PLAN)는 건드리지 않는다.
-     * 순서: ⓪ 직위 403(DB 없음) → ① 건 행 FOR UPDATE(첫 문장 — save 와 같은 잠금) → ② 건 없음·관심 건·범위 밖 403 → ③ 행사 404 →
-     * ④ 화면·버튼 400 UI_ID_REQUIRED → ⑤ 값 400 BAD_ATTEND·BAD_VALUE → ⑥ 409 STATE_CHANGED·STAGE_NON_TARGET(끝난 건·지난 행사는 허용) →
-     * ⑦ 409 STALE_EVENT(영업 저장과 같은 개정 번호를 쓴다 — 서로 덮지 않는다) → ⑧ 같으면 EVSCHED_ATTEND_SAME / INSERT + EVSCHED_ATTEND(같은 트랜잭션).
-     * 이력 = 개정 줄(CHANGED_CD ATTEND_CEO|ATTEND_EXEC, 누가·화면·버튼). 감사·접근 이력에는 값을 넣지 않는다. 쪽지 없음.
+     * 순서: ⓪ 직위 403(DB 없음) → ① 건 행 FOR UPDATE(첫 문장 — save 와 같은 잠금) → ② 건 없음·관심 건·범위 밖 403(부장: 내 부서 없음 403) → ③ 행사 404(범위 밖 부장은 403) →
+     * ③' 범위 밖 부장인데 내 부서가 참석 목록에 없으면 403 → ④ 화면·버튼 400 UI_ID_REQUIRED → ⑤ 값 400 BAD_ATTEND·BAD_VALUE·BAD_DEPT →
+     * ⑥ 409 STATE_CHANGED·STAGE_NON_TARGET(끝난 건·지난 행사는 허용) → ⑦ 409 STALE_EVENT(대표·본부장만 base_rev 비교) → ⑧ 같으면 EVSCHED_ATTEND_SAME / INSERT + EVSCHED_ATTEND(같은 트랜잭션).
+     * 이력 = 개정 줄(CHANGED_CD ATTEND_CEO|ATTEND_EXEC|ATTEND_DEPT, 누가·화면·버튼). 감사·접근 이력에는 값을 넣지 않는다. 쪽지 없음.
      */
     @Transactional
     public Map<String, Object> saveMyAttend(SysUser me, Actor actor, BoardUiIds.Ui ui, String bidCaseId, String eventRaw, EventAttendIn in) {
         String field = EventSchedules.myAttendField(me);
         if (field == null) { throw new ApiException(403, DENY_ATTEND); }
+        boolean deptHead = EventSchedules.FIELD_DEPT_HEAD.equals(field);
         boolean wellFormed = bidCaseId != null && bidCaseId.matches("[A-Za-z0-9._-]{1,64}");
         String state = wellFormed ? preps.selectStateForUpdate(bidCaseId) : null;   // 이 트랜잭션의 첫 문장 — 앞에 일반 SELECT 를 넣지 말 것
         if (state == null) { throw new ApiException(403, DENY_ATTEND); }
         BidPrep p = preps.selectPrep(bidCaseId);
         if (p == null || !WatchGate.isGoal(p)) { throw new ApiException(403, DENY_ATTEND); }
-        if (!assignments.inReach(p, assignments.reach(me), null)) { throw new ApiException(403, DENY_ATTEND); }   // 대표 = 전체, 본부장 = 지정 부서
+        OrgScope.Reach reach = assignments.reach(me);
+        String myDept = null;
+        boolean scoped;
+        if (deptHead) {
+            myDept = ExecHomeService.myDept(me, reach);
+            if (myDept == null || !deptNames().containsKey(myDept)) { throw new ApiException(403, DENY_ATTEND); }   // 사용 중인 DEPT 단위만
+            Set<String> active = new HashSet<String>();
+            for (BidAssigneeView a : assignMapper.selectActiveAssignees(bidCaseId)) { active.add(a.getEmpNo()); }
+            scoped = EventSchedules.canEdit(me, reach, assignments.inReach(p, reach, null), active);   // 통째 저장과 같은 범위(security F2)
+        } else {
+            scoped = assignments.inReach(p, reach, null);   // 대표 = 전체, 본부장 = 지정 부서
+            if (!scoped) { throw new ApiException(403, DENY_ATTEND); }
+        }
         String ev = EventSchedules.eventOf(eventRaw);
-        if (ev == null) { throw ApiException.notFound("event not found"); }
+        if (ev == null) {
+            if (!scoped) { throw new ApiException(403, DENY_ATTEND); }   // 403 이 404 보다 먼저
+            throw ApiException.notFound("event not found");
+        }
+        EventSched cur = mapper.selectCurrentOne(bidCaseId, ev);   // 건 행 잠금 뒤 — 최신 개정
+        String unset = EventSchedules.ATTEND_UNSET;
+        String curDept = cur == null ? unset : cur.getAttendDeptCd();
+        List<String> curCds = EventSchedules.splitCds(cur == null ? null : cur.getAttendDeptCds());
+        if (!scoped && !EventSchedules.deptAttendListed(reach, myDept, curDept, curCds)) { throw new ApiException(403, DENY_ATTEND); }
         if (ui == null || !ui.isValid()) {
             throw EventSchedules.coded(400, "UI_ID_REQUIRED", "화면 식별 정보(X-Screen-Id·X-Button-Id)가 필요합니다.");
         }
-        String attend = EventSchedules.attendRequired(in == null ? null : in.getAttend());
+        String raw = in == null ? null : in.getAttend();
+        String attend = deptHead ? EventSchedules.deptAttendRequired(raw) : EventSchedules.attendRequired(raw);
         Integer base = in == null ? null : in.getBaseRev();
-        if (base == null || base.intValue() < 0) { throw EventSchedules.coded(400, "BAD_VALUE", "base_rev가 필요합니다."); }
+        if (deptHead ? (base != null && base.intValue() < 0) : (base == null || base.intValue() < 0)) {
+            throw EventSchedules.coded(400, "BAD_VALUE", "base_rev가 필요합니다.");
+        }
         requireAttendOpen(bidCaseId, state, ev);
-        EventSched cur = mapper.selectCurrentOne(bidCaseId, ev);
         int curRev = cur == null ? 0 : cur.getRevNo();
-        if (curRev != base.intValue()) { throw stale(); }
+        if (!deptHead && curRev != base.intValue()) { throw stale(); }
         boolean ceo = EventSchedules.FIELD_CEO.equals(field);
-        String unset = EventSchedules.ATTEND_UNSET;
-        String before = cur == null ? unset : (ceo ? cur.getAttendCeoCd() : cur.getAttendExecCd());
-        boolean same = attend.equals(before);
+        List<String> newCds = curCds;
+        String newDept = curDept;
+        boolean same;
+        if (deptHead) {
+            if (EventSchedules.ATTEND.equals(attend) && !EventSchedules.validDeptCd(myDept)) { throw new ApiException(403, DENY_ATTEND); }   // S2
+            if (EventSchedules.ABSENT.equals(attend) && !curCds.contains(myDept)) {
+                same = true;   // S1 — 내 부서가 없으면 쓰기 없음(PENDING·UNSET 칸을 ABSENT 로 덮지 않는다)
+            } else {
+                newCds = EventSchedules.mergeMyDept(curCds, myDept, attend);
+                newDept = EventSchedules.deptCodeOf(newCds);
+                same = newDept.equals(curDept) && new HashSet<String>(newCds).equals(new HashSet<String>(curCds));
+            }
+        } else {
+            String before = cur == null ? unset : (ceo ? cur.getAttendCeoCd() : cur.getAttendExecCd());
+            same = attend.equals(before);
+        }
         EventSched saved = cur;
         if (!same) {
             EventSched n = new EventSched();
@@ -283,12 +323,14 @@ public class EventScheduleService {
             // ↓ 다른 칸은 현재 개정 그대로(사용자 12-08 '절대 바뀌거나 지워지지 않는다')
             n.setStartTime(cur == null ? null : cur.getStartTime());
             n.setPlace(cur == null ? null : cur.getPlace());
-            n.setAttendCeoCd(ceo ? attend : (cur == null ? unset : cur.getAttendCeoCd()));
-            n.setAttendExecCd(ceo ? (cur == null ? unset : cur.getAttendExecCd()) : attend);
-            n.setAttendDeptCd(cur == null ? unset : cur.getAttendDeptCd());
-            n.setAttendDeptCds(cur == null ? null : cur.getAttendDeptCds());
+            String curCeo = cur == null ? unset : cur.getAttendCeoCd();
+            String curExec = cur == null ? unset : cur.getAttendExecCd();
+            n.setAttendCeoCd(!deptHead && ceo ? attend : curCeo);
+            n.setAttendExecCd(!deptHead && !ceo ? attend : curExec);
+            n.setAttendDeptCd(newDept);
+            n.setAttendDeptCds(deptHead ? EventSchedules.joinCds(newCds) : (cur == null ? null : cur.getAttendDeptCds()));
             n.setMemo(cur == null ? null : cur.getMemo());
-            n.setChangedCd(ceo ? EventSchedules.CH_CEO : EventSchedules.CH_EXEC);
+            n.setChangedCd(deptHead ? EventSchedules.CH_DEPT : (ceo ? EventSchedules.CH_CEO : EventSchedules.CH_EXEC));
             n.setActorEmpNo(me.getEmpNo());
             n.setActorName(PrepBoardService.actorName(me));
             n.setEmpVerified(BoardMaterialService.verified(actor));
@@ -310,8 +352,9 @@ public class EventScheduleService {
         out.put("saved", !same);
         out.put("attend_field", field);
         out.put("my_attend", attend);
-        out.put("base_rev", saved == null ? 0 : saved.getRevNo());
-        return out;   // 메모·장소·사번 없음 — 화면은 저장 뒤 목록을 다시 읽는다
+        // 범위 밖 참석 줄에는 개정 번호를 싣지 않는다(목록과 같은 원칙 — security 12-08)
+        out.put("base_rev", !scoped ? null : (saved == null ? Integer.valueOf(0) : Integer.valueOf(saved.getRevNo())));
+        return out;   // 메모·장소·사번·부서 코드 없음 — 화면은 저장 뒤 목록을 다시 읽는다
     }
 
     /** '내 참석' 차단 — 취소 등 상태 밖·대상 아님만(save 와 같은 판정·문구). 끝난 건·지난 행사는 나중에도 고친다(사용자 12-08). */

@@ -120,6 +120,26 @@ test('대표·본부장 내 칸: 고칠 수 있는 줄만 값+연필 단추, 작
   assert.ok(q.indexOf('data-evs-pick="PENDING" aria-pressed="true"') > 0 && q.indexOf('class="dlg-go">') > 0);
 });
 
+test('12-12 부장 내 부서 칸: 고칠 수 있는 줄만 부장 칸 단추(부서 이름 유지), 작은 창은 참석·불참 둘, 대기면 [저장] 비활성', function () {
+  const row = ev({ attend_field: 'DEPT_HEAD', can_edit_my_attend: true, can_edit: false, attend_dept_head: 'ATTEND', attend_dept_names: ['지자체영업부'], my_attend: 'ATTEND' });
+  const h = es.bodyHtml({ kind: 'all', pastEx: true, viewer: true }, { rows: [row] }, TODAY);
+  const at = h.indexOf('data-evs-own="B1"');
+  assert.ok(at > 0 && h.split('data-evs-own=').length === 2);
+  assert.ok(h.indexOf('지자체영업부', at) > at && h.indexOf('</button>', at) > h.indexOf('지자체영업부', at), '단추 안에 부서 이름');
+  assert.ok(h.indexOf('<th scope="col" class="evs-mine">부장</th>') > 0);
+  assert.ok(h.indexOf('부장 칸을 누르면 참석을 고르는 창이 열립니다.') > 0);
+  const off = es.bodyHtml({ kind: 'all', pastEx: true, viewer: true }, { rows: [ev({ attend_field: 'DEPT_HEAD', can_edit_my_attend: false, attend_dept_head: 'ATTEND', attend_dept_names: ['재무부'] })] }, TODAY);
+  assert.ok(off.indexOf('data-evs-own') < 0 && off.indexOf('재무부') > 0);
+  const p = es.ownHtml(row);
+  assert.strictEqual(p.split('data-evs-pick=').length, 3);
+  assert.ok(p.indexOf('data-evs-pick="PENDING"') < 0 && p.indexOf('data-evs-pick="ATTEND" aria-pressed="true"') > 0 && p.indexOf('부장 참석(내 부서)') > 0);
+  assert.ok(p.indexOf('목록에서 사라지고') < 0, '범위 안 줄에는 범위 밖 안내 없음');
+  const w = es.ownHtml(ev({ attend_field: 'DEPT_HEAD', my_attend: 'PENDING', in_scope: false }));
+  assert.ok(w.indexOf('aria-pressed="true"') < 0 && w.indexOf('id="evs-own-save" class="dlg-go" disabled') > 0);
+  assert.ok(w.indexOf('이 행사는 담당 범위 밖이라, 불참으로 바꾸면 목록에서 사라지고 다시 넣으려면 담당 영업에게 요청해야 합니다.') > 0);
+  assert.ok(SRC.indexOf('es.ownChoices(row.attend_field).indexOf(attend) < 0') > 0, '저장 전 선택지 대조');
+});
+
 test('조회 기간: 빈 값·역순·366일 초과는 안내, 처음 조회는 파라미터 없음, 칸에는 응답 from·to', function () {
   assert.ok(es.rangeError('', '2026-12-31') && es.rangeError('2026-12-31', '2026-12-01') && es.rangeError('2026-01-01', '2027-01-03'));
   assert.strictEqual(es.rangeError('2026-01-01', '2027-01-02'), '');
