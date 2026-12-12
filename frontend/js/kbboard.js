@@ -1538,7 +1538,7 @@
     }).join('') + '<label class="hb-rd"><input type="radio" name="hb-a-tag" value=""' + (m.tag ? '' : ' checked') + '> 확인 필요</label>';   // 값 빈 칸(서버 NULL '-')은 맨 뒤 '확인 필요'(사용자 12-04)
     const watch = m.kind === 'WATCH';
     const kinds = o.noWatch ? '' : '<fieldset class="tm-fs"><legend>항목 (필수)</legend><div class="hb-opts"><label class="hb-rd"><input type="radio" name="hb-a-kind" value="GOAL"' + (watch ? '' : ' checked') + '> 목표 기관</label>' +
-      '<label class="hb-rd"><input type="radio" name="hb-a-kind" value="WATCH"' + (watch ? ' checked' : '') + '> 관심기관</label></div></fieldset>';
+      '<label class="hb-rd"><input type="radio" name="hb-a-kind" value="WATCH"' + (watch ? ' checked' : '') + '> 관심 기관</label></div></fieldset>';
     return '<div class="modal-box tm-modal-box hb-dlg" role="dialog" aria-modal="true" aria-labelledby="hb-d-t"><h3 id="hb-d-t">' + (watch ? '관심 기관 추가' : '목표 기관 추가') + '</h3><div class="modal-scroll tm-m-body">' + kinds +
       '<div class="tm-reason-row"><label for="hb-a-q">기관 (필수)</label>' + (o.rec ? '<button type="button" class="hb-tag" id="hb-a-recbtn" aria-expanded="false" aria-controls="hb-a-rec">추천받기</button>' : '') + '</div>' +
       '<input type="text" id="hb-a-q" role="combobox" aria-expanded="false" aria-controls="hb-a-list" aria-autocomplete="list" aria-describedby="hb-a-pick" autocomplete="off" maxlength="40" placeholder="기관 이름을 2자 이상 적으세요" value="' + esc(m.q || '') + '">' +

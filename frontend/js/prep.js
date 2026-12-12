@@ -830,7 +830,7 @@
     const watch = !!view && view.origin_cd === 'WATCH';
     const mine = watch && !!view.viewer && view.viewer.goal_request === 'MINE';   // 내가 올린 목표 결재가 진행 중(NEXT 179, 사용자 12-13) — 상태 이름표, 안내 문장 아님
     const ico = watch ? '<path d="M7 11.8C3.6 9.4 2 7.6 2 5.6a2.6 2.6 0 0 1 5-1 2.6 2.6 0 0 1 5 1c0 2-1.6 3.8-5 6.2z"/>' : '<circle cx="7" cy="7" r="5.2"/><circle class="dot" cx="7" cy="7" r="1.6"/>';
-    return '<div class="gw-band ' + (watch ? 'watch' : 'goal') + '"><svg viewBox="0 0 14 14" aria-hidden="true">' + ico + '</svg>' + (watch ? (mine ? '관심기관<span aria-hidden="true"> → </span><span class="sr-only">에서 </span>목표 결재 중' : '관심 기관') : '목표 기관') + '</div>';
+    return '<div class="gw-band ' + (watch ? 'watch' : 'goal') + '"><svg viewBox="0 0 14 14" aria-hidden="true">' + ico + '</svg>' + (watch ? (mine ? '관심 기관<span aria-hidden="true"> → </span><span class="sr-only">에서 </span>목표 결재 중' : '관심 기관') : '목표 기관') + '</div>';
   };
   // 머리: 기관 이름·상태 배지·확정 줄·[확정 취소]/[중단] (담당자 줄은 적지 않는다 — 사용자 12-11, 담당자는 1단계 본문에서 본다)
   prep.caseHeadHtml = function (m) {

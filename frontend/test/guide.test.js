@@ -172,11 +172,11 @@ test('preptask.submitErrText: WATCH_GOAL_REQUIRED 는 팝업을 못 열 때의 �
   assert.notStrictEqual(t, pt.submitErrText(409, ''));
 });
 
-test('prep.bandHtml: 관심 건에서 내가 올린 목표 결재가 진행 중이면 "관심기관 → 목표 결재 중"', function () {
+test('prep.bandHtml: 관심 건에서 내가 올린 목표 결재가 진행 중이면 "관심 기관 → 목표 결재 중"', function () {
   const prep = require('../js/prep.js');
   const mine = prep.bandHtml({ origin_cd: 'WATCH', viewer: { goal_request: 'MINE' } });
-  assert.ok(mine.indexOf('class="gw-band watch"') > 0 && mine.indexOf('관심기관<span aria-hidden="true"> → </span><span class="sr-only">에서 </span>목표 결재 중') > 0);
-  assert.strictEqual(mine.replace(/<svg[\s\S]*?<\/svg>/, '').replace(/<span class="sr-only">[^<]*<\/span>/g, '').replace(/<[^>]+>/g, ''), '관심기관 → 목표 결재 중', '눈에 보이는 글자는 사용자 결정 그대로');
+  assert.ok(mine.indexOf('class="gw-band watch"') > 0 && mine.indexOf('관심 기관<span aria-hidden="true"> → </span><span class="sr-only">에서 </span>목표 결재 중') > 0);
+  assert.strictEqual(mine.replace(/<svg[\s\S]*?<\/svg>/, '').replace(/<span class="sr-only">[^<]*<\/span>/g, '').replace(/<[^>]+>/g, ''), '관심 기관 → 목표 결재 중', '눈에 보이는 글자는 사용자 결정 그대로');
   ['NONE', 'OTHER', undefined].forEach(function (g) {
     const h = prep.bandHtml({ origin_cd: 'WATCH', viewer: { goal_request: g } });
     assert.ok(h.indexOf('>관심 기관<') > 0 && h.indexOf('목표 결재 중') < 0);

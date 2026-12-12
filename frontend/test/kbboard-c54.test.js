@@ -344,7 +344,7 @@ test('옮기기: /move 주소·머리글(move_to_goal·move_to_watch), 확인 �
 test('추가 창: 넣을 곳(목표·관심) 라디오, 관심이면 연도 줄 숨김·제목 바뀜, 이미 걸린 기관·올해 입찰 종료 표시, 중복 알림 문장, 막힘 이유', function () {
   const tags = [{ code: 'RETAIN', name: '재유치 도전' }];
   const a = kbb.addDialogHtml({ q: '', year: 2026, tag: '', kind: 'WATCH' }, { years: [2026], tags: tags });
-  assert.ok(a.indexOf('<h3 id="hb-d-t">관심 기관 추가</h3>') > 0 && a.indexOf('<legend>항목 (필수)</legend>') > 0 && a.indexOf('<input type="radio" name="hb-a-kind" value="WATCH" checked> 관심기관') > 0);
+  assert.ok(a.indexOf('<h3 id="hb-d-t">관심 기관 추가</h3>') > 0 && a.indexOf('<legend>항목 (필수)</legend>') > 0 && a.indexOf('<input type="radio" name="hb-a-kind" value="WATCH" checked> 관심 기관') > 0);
   assert.ok(a.indexOf('넣을 곳') < 0 && a.indexOf('개인정보를 적지 마세요.') < 0 && a.indexOf('hb-a-mh') < 0);   // 12-11: 메모 아래 안내 삭제
   assert.ok(a.indexOf('id="hb-a-yrow" hidden') > 0 && a.indexOf('id="hb-a-box"') > 0 && a.indexOf('id="hb-a-pick" class="tm-note" role="status"') > 0 && a.indexOf('>내 관심에 넣기</button>') > 0);
   assert.ok(kbb.addDialogHtml({ q: '', year: 2026, tag: '' }, { years: [2026], tags: tags }).indexOf('value="GOAL" checked> 목표 기관') > 0);
