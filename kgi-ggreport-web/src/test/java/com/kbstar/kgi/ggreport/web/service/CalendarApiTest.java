@@ -64,6 +64,7 @@ public class CalendarApiTest {
     private static final String IT = "4482971";
     private static final String DESIGNER = "7130526";
     private static final String FIN = "1857403";
+    private static final String IT_HEAD = "6731049";   // 18부장(전산팀장 — 기관IT 부장)
     private static final String INST = "nowon";
     private static final String PLACE = "본점 대회의실";
     private static final Pattern EMP7 = Pattern.compile("(?<![0-9])[0-9]{7}(?![0-9])");
@@ -276,7 +277,87 @@ public class CalendarApiTest {
         assertTrue(has(head, "PT"));
         JsonNode other = ok(HEAD_OTHER, "month=" + month);
         assertEquals("DEPT", other.path("view").path("cd").asText());
-        assertFalse(hasBid(other));
+        assertFalse("12-13 — 다른 부서 부장도 건 번호(상세 연결)는 받지 않는다", hasBid(other));
+        JsonNode otherPt = eventByName(other, eventOf(ceo, bid, "PT").path("institution_name").asText(), "PT");
+        assertNotNull("12-13 — 다른 부서 부장도 대표와 같은 항목을 칸 제한으로 본다", otherPt);
+        assertFalse(otherPt.path("in_scope").asBoolean());
+    }
+
+    /** 이름·행사로 찾는다 — 칸 제한 항목은 건 번호가 없다. */
+    private static JsonNode eventByName(JsonNode body, String name, String ev) {
+        for (JsonNode n : body.path("events")) {
+            if (name.equals(n.path("institution_name").asText()) && ev.equals(n.path("event_cd").asText())) { return n; }
+        }
+        return null;
+    }
+
+    /** 항목 집합 — 건 번호 없이 비교한다(칸 제한 항목에는 번호가 없다). */
+    private static Set<String> keysOf(JsonNode body) {
+        Set<String> out = new HashSet<String>();
+        for (JsonNode n : body.path("events")) {
+            out.add("E|" + n.path("institution_name").asText() + "|" + n.path("event_cd").asText() + "|" + n.path("plan_date").asText());
+        }
+        for (JsonNode n : body.path("deadlines")) {
+            out.add("D|" + n.path("institution_name").asText() + "|" + n.path("submit_deadline").path("date").asText());
+        }
+        return out;
+    }
+
+    @Test
+    public void 부장_본부장_달력은_대표와_같은_항목_집합이고_범위_밖은_칸_제한이다() throws Exception {
+        saveEvent("PT");
+        JsonNode ceo = ok(CEO, "month=" + month);
+        Set<String> want = keysOf(ceo);
+        assertFalse("준비: 대표 달력에 항목이 있다", want.isEmpty());
+        assertEquals(want, keysOf(ok(HEAD, "month=" + month)));
+        assertEquals(want, keysOf(ok(HEAD_OTHER, "month=" + month)));
+        assertEquals(want, keysOf(ok(EXEC_HEAD, "month=" + month)));
+        assertEquals("기관IT 부장도 대표와 같다", want, keysOf(ok(IT_HEAD, "month=" + month)));
+        String name = eventOf(ceo, bid, "PT").path("institution_name").asText();
+        // 같은 부서 부장 — 범위 안: 건 번호·장소가 실린다
+        JsonNode own = eventOf(ok(HEAD, "month=" + month), bid, "PT");
+        assertNotNull(own);
+        assertTrue(own.path("in_scope").asBoolean());
+        assertEquals(PLACE, own.path("place").asText());
+        // 다른 부서 부장 — 범위 밖: 이름·일시만
+        MvcResult r = cal(HEAD_OTHER, "month=" + month);
+        JsonNode lim = eventByName(json(r), name, "PT");
+        assertNotNull(lim);
+        assertFalse(lim.path("in_scope").asBoolean());
+        assertTrue("칸 제한 — 건 번호가 없다", lim.path("bid_case_id").isNull());
+        assertTrue("칸 제한 — 장소가 없다", lim.path("place").isNull());
+        assertEquals(day, lim.path("plan_date").asText());
+        assertEquals("14:00", lim.path("start_time").asText());
+        assertFalse("장소가 새면 안 된다", text(r).contains(PLACE));
+        assertNoEmpNo(text(r));
+        // 범위 밖 건도 줄 감사에 남는다(실제 받은 줄이 범위보다 넓다)
+        // 두 번 조회 — 조회마다 1건
+        assertEquals(2, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD = 'MAIN_CAL_ROW' AND BID_CASE_ID = ? AND ACTOR_EMP_NO = ?", bid, HEAD_OTHER));
+    }
+
+    @Test
+    public void 조직_꺼짐이면_기관IT_부장의_모든_항목이_칸_제한이고_영업은_그대로() throws Exception {
+        saveEvent("PT");
+        jdbc.update("UPDATE COMMON_CODE SET ENABLED = 0 WHERE CODE_GROUP = 'ORG_MODE' AND CODE = 'ENFORCE'");
+        flushCache();
+        MvcResult r = cal(IT_HEAD, "month=" + month);
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        JsonNode b = json(r);
+        assertFalse("준비: 항목이 있다", b.path("events").size() == 0);
+        for (JsonNode n : b.path("events")) {
+            assertFalse("꺼짐 — in_scope=true 가 없어야 한다(fail-closed)", n.path("in_scope").asBoolean());
+            assertTrue(n.path("bid_case_id").isNull());
+            assertTrue(n.path("place").isNull());
+        }
+        for (JsonNode n : b.path("deadlines")) {
+            assertFalse(n.path("in_scope").asBoolean());
+            assertTrue(n.path("bid_case_id").isNull());
+        }
+        assertFalse(text(r).contains(PLACE));
+        JsonNode mine = eventOf(ok(SALES, "month=" + month), bid, "PT");
+        assertNotNull(mine);
+        assertTrue("영업 담당은 꺼짐에서도 자기 건이 그대로", mine.path("in_scope").asBoolean());
+        assertEquals(PLACE, mine.path("place").asText());
     }
 
     @Test
@@ -293,6 +374,7 @@ public class CalendarApiTest {
         assertTrue("security L2 — 재무에게 시각이 나가면 안 된다", board.path("start_time").isNull());
         JsonNode sales = eventOf(ok(SALES, "month=" + month), bid, "BOARD");
         assertEquals("영업 범위에는 장소가 실린다", PLACE, sales.path("place").asText());
+        assertTrue("재무 필터 유지 — 칸 제한이 아니다", board.path("in_scope").asBoolean());
         assertEquals("14:00", sales.path("start_time").asText());
     }
 
@@ -309,6 +391,7 @@ public class CalendarApiTest {
         assertTrue(has(assigned, "PT"));
         assertFalse("허가 전 이사회는 가려진다", has(assigned, "BOARD"));
         assertTrue(assigned.path("view").path("section_limited").asBoolean());
+        assertTrue("12-13 — 담당자 달력은 칸 제한이 아니다", eventOf(assigned, bid, "PT").path("in_scope").asBoolean());
         assertEquals("제안 발표(PT)의 장소는 담당자에게 실린다", PLACE, eventOf(assigned, bid, "PT").path("place").asText());
         jdbc.update("INSERT INTO BID_PROPOSAL_REQ (REQ_ID, BID_CASE_ID, KIND_CD, SECTION_CD, SUBJECT_EMP_NO, REQUESTER_EMP_NO, APPROVER_EMP_NO, STATUS_CD, OPEN_KEY, CREATED_AT)"
                 + " VALUES (990001, ?, 'VIEW', 'PREP', ?, ?, ?, 'APPROVED', NULL, ?)", bid, DESIGNER, DESIGNER, LEAD, "2026-12-07T00:00:00+09:00");

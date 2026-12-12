@@ -133,7 +133,7 @@
     throw Object.assign(new Error(), {
       status: response.status, code: detail.code || body.code, missing: detail.missing || body.missing,
       display: detail.message || body.message || (typeof body.detail === 'string' ? body.detail : ''),
-      goal_request: detail.goal_request, can_request_goal: detail.can_request_goal   // 관심 건 409(WATCH_GOAL_REQUIRED, NEXT 179)
+      goal_request: detail.goal_request, can_request_goal: detail.can_request_goal, goal_change_mode: detail.goal_change_mode   // 관심 건 409(WATCH_GOAL_REQUIRED, NEXT 179)
     });
   }
   // 관심 건 제출 409 → '목표 기관 결재 먼저' 팝업. 목록·상세 응답에 기관 id가 없어 결재 창을 열 때 건 상세(GET /bidcases/{id}/prep)에서 받아 온다. 못 열면 false.
@@ -150,7 +150,11 @@
         return request('/bidcases/' + p.id + '/prep', { headers: { 'X-Screen-Id': 'prep_detail', 'X-Button-Id': 'open' } })
           .then(function (r) { return r.json(); }).then(function (j) { return recOf(j && j.institution_id); });
       },
-      flash: function (text) { if (current(s, p)) { p.notice = text; } },
+      flash: function (text) {   // 알림 줄에 보이려면 다시 그려야 한다(F5 실패 알림용). 성공 경로는 뒤따르는 repaint 가 한 번 더 그린다
+        if (!current(s, p)) return;
+        p.notice = text; paint(s);
+        const b = s.el.querySelector('[data-submit]'); if (b && b.focus) b.focus();
+      },
       repaint: function () { if (current(s, p)) open(s, p.id, { notice: p.notice, focus: true }); },   // 다시 그린 뒤 커서는 제목으로(입구 단추는 상태가 바뀌어 없어질 수 있다)
       alive: function () { return current(s, p); }
     });

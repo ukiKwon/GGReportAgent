@@ -321,7 +321,7 @@
   };
 
   function itemHtml(x, interactive) {
-    const cls = 'eh-ev' + (x.due ? ' due' : '') + (x.done ? ' done' : '');
+    const cls = 'eh-ev' + (x.due ? ' due' : '') + (x.done ? ' done' : '') + (x.out ? ' evs-out' : '');
     const inner = '<span class="eh-dot' + (x.due ? ' due' : '') + '" aria-hidden="true"></span>' + (x.done ? CHK : '') + '<span class="t"><b>' + E(x.name) + '</b> ' + E(x.label) + '</span>';
     // 머리 띠 일정표(maincal.js)는 칩에 자기 속성을 단다: x.btnAttr(이미 이스케이프된 속성 문자열)·x.aria·x.sel.
     if (interactive && x.btnAttr) return '<li><button type="button" class="' + cls + (x.sel ? ' sel' : '') + '" ' + x.btnAttr + ' aria-pressed="' + (x.sel ? 'true' : 'false') + '" aria-label="' + esc(x.aria || (x.name + ' ' + x.label)) + '">' + inner + '</button></li>';

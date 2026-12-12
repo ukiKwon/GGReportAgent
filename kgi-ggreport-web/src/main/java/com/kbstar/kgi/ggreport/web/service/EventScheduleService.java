@@ -289,6 +289,8 @@ public class EventScheduleService {
         // 12-13 공유 목록의 부장·본부장은 범위 밖 행사에도 내 칸을 고친다(건 없음·관심 건 403, 취소 409, 대상 아님 409 는 그대로)
         if (!scoped && !EventSchedules.sharedEventViewer(me, reach)
                 && !EventSchedules.deptAttendListed(reach, myDept, curDept, curCds)) { throw new ApiException(403, DENY_ATTEND); }
+        // security F3(12-13): 공유 경로(범위 밖)는 목록에 실제로 보이는 건만 — 같은 목표의 옛 진행 건을 직접 불러 쓰는 길을 막는다(취소 건은 아래 409 가 그대로)
+        if (!scoped && EventSchedules.sharedEventViewer(me, reach) && !PrepService.CANCELLED.equals(state) && !listedForShared(p)) { throw new ApiException(403, DENY_ATTEND); }
         if (ui == null || !ui.isValid()) {
             throw EventSchedules.coded(400, "UI_ID_REQUIRED", "화면 식별 정보(X-Screen-Id·X-Button-Id)가 필요합니다.");
         }
@@ -361,6 +363,28 @@ public class EventScheduleService {
         // 범위 밖 참석 줄에는 개정 번호를 싣지 않는다(목록과 같은 원칙 — security 12-08)
         out.put("base_rev", !scoped ? null : (saved == null ? Integer.valueOf(0) : Integer.valueOf(saved.getRevNo())));
         return out;   // 메모·장소·사번·부서 코드 없음 — 화면은 저장 뒤 목록을 다시 읽는다
+    }
+
+    /**
+     * 그 건이 공유 목록(ExecHomeService.pick)에 실리는 건인가 — 목표 건·취소 아님, 끝난 건은 항상, 진행 건은 목표마다 최근 1건(PrepBoardService.rowKey 기준, pick 과 같은 거르기).
+     * 건 행 잠금 뒤에 부른다. selectList 는 CONFIRMED_AT DESC 라 같은 키에서 처음 만난 진행 건이 목록의 그 건이다.
+     */
+    private boolean listedForShared(BidPrep target) {
+        Map<String, Map<String, String>> marks = new HashMap<String, Map<String, String>>();
+        for (PrepBoardCheck c : board.selectCurrent()) {
+            Map<String, String> m = marks.get(c.getBidCaseId());
+            if (m == null) { m = new HashMap<String, String>(); marks.put(c.getBidCaseId(), m); }
+            m.put(c.getColCd(), c.getMarkCd());
+        }
+        Map<String, Integer> targetOf = PrepService.targetIndex(preps.selectLinkedTargets());
+        Set<String> keys = new HashSet<String>();
+        for (BidPrep q : preps.selectList()) {
+            if (!WatchGate.isGoal(q) || PrepService.CANCELLED.equals(q.getStateCd())) { continue; }
+            Map<String, String> mk = marks.containsKey(q.getBidCaseId()) ? marks.get(q.getBidCaseId()) : new HashMap<String, String>();
+            if (!PrepStage5.isFinal(mk) && !keys.add(PrepBoardService.rowKey(q, targetOf))) { continue; }
+            if (q.getBidCaseId().equals(target.getBidCaseId())) { return true; }
+        }
+        return false;
     }
 
     /** '내 참석' 차단 — 취소 등 상태 밖·대상 아님만(save 와 같은 판정·문구). 끝난 건·지난 행사는 나중에도 고친다(사용자 12-08). */

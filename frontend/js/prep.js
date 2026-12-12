@@ -72,15 +72,11 @@
     errStartOwner: '담당자 지정은 제안을 확정한 사람이나 그 팀 영업팀장만 할 수 있습니다.',
     openPending: '개설 신청이 승인을 기다리고 있습니다.',
     planPending: '영업부장 사전준비 승인을 기다리고 있습니다. 회수는 [결재함 › 내가 올린 요청]에서 합니다.',
-    planNoStart: '사전준비 승인을 받으면 켜집니다.',
-    startNoYet: '필수 과제를 마치고 영업부장 사전준비 승인을 받으면 켜집니다.',
-    startOnlyAssignee: '제안서 작성 시작은 담당자가 합니다.',
     planOnlyAssignee: '사전준비 승인 요청은 담당자가 합니다.',
     planCannot: '지금은 사전준비 승인을 요청할 수 없습니다.',
     abortNoPlan: '사전준비 승인 요청 중에는 중단할 수 없습니다.',
     toTasks: '작업함 열기',
     planConfirm: '영업부장에게 사전준비 승인을 요청합니다. 요청 중에는 중단할 수 없습니다.',
-    startConfirm: '작성을 시작하면 영업·전산·디자이너 작업이 만들어지고 [작업함]에 나타납니다. 되돌릴 수 없습니다.',
     uncheckConfirm: '사전준비 승인 요청 뒤입니다. 완료를 취소하면 사전준비 승인·작성 시작이 막힙니다.',
     closeAsk: '적은 내용이 사라집니다. 닫을까요?',
     startBlocked: {
@@ -134,7 +130,6 @@
     okCheck: function (n) { return '\'' + n + '\'를 완료로 표시했습니다.'; },
     okUncheck: function (n) { return '\'' + n + '\'의 완료를 취소했습니다.'; },
     okPlan: '영업부장에게 사전준비 승인을 요청했습니다.',
-    okStart: '제안서 작성을 시작했습니다. 영업·전산·디자이너 작업이 [작업함]에 생겼습니다.',
     okUnconfirm: '제안 확정을 취소했습니다.',
     okAbort: '사전준비를 중단했습니다. 담당 배정이 풀렸습니다.',
     okWithdraw: '개설 신청을 회수했습니다. 담당자를 다시 지명해 [개설 신청]을 올릴 수 있습니다.',
@@ -386,9 +381,9 @@
 
   // ── 상세: 단계 막대 ───────────────────────────────────────────────
   const STEP_DEFS = [{ n: 1, label: '제안 확정', sub: '' }, { n: 2, label: '개설 승인', sub: '영업팀장' }, { n: 3, label: '사전준비', sub: '' },
-                     { n: 4, label: '사전준비 승인', sub: '영업부장' }, { n: 5, label: '제안서 작성', sub: '' }];
+                     { n: 4, label: '제안서 작성', sub: '' }];   // 12-13: '사전준비 승인' 칸 삭제(NEXT 178)
   const STEP_SR = { done: '완료', current: '현재 단계', gate: '승인 대기', todo: '' };
-  const DONE_COUNT = { CONFIRMED: 1, OPEN_PENDING: 1, IN_PROGRESS: 2, APPROVAL_PENDING: 3, WRITABLE: 4, WRITING: 5 };
+  const DONE_COUNT = { CONFIRMED: 1, OPEN_PENDING: 1, IN_PROGRESS: 2, APPROVAL_PENDING: 2, WRITABLE: 3, WRITING: 4 };
 
   // 가장 나중의 이력(이벤트 코드 목록 중). logged_at이 같으면 뒤에 있는 것.
   prep.lastEvent = function (history, codes) {
@@ -404,15 +399,15 @@
     const v = view || {};
     const pr = v.progress || {};
     const cnt = pr.total != null ? (Number(pr.done) || 0) + '/' + (Number(pr.total) || 0) : '';
-    let st = ['todo', 'todo', 'todo', 'todo', 'todo'];
+    let st = ['todo', 'todo', 'todo', 'todo'];
     const gate = {}, count = {}, note = {};
     switch (v.state_cd) {
-      case 'CONFIRMED': st = ['done', 'current', 'todo', 'todo', 'todo']; break;
-      case 'OPEN_PENDING': st = ['done', 'gate', 'todo', 'todo', 'todo']; gate[1] = '승인 대기'; break;
-      case 'IN_PROGRESS': st = ['done', 'done', 'current', 'todo', 'todo']; count[2] = cnt; break;
-      case 'APPROVAL_PENDING': st = ['done', 'done', 'done', 'gate', 'todo']; gate[3] = '승인 대기'; break;
-      case 'WRITABLE': st = ['done', 'done', 'done', 'done', 'current']; break;
-      case 'WRITING': st = ['done', 'done', 'done', 'done', 'done']; note[4] = '작성 중'; break;
+      case 'CONFIRMED': st = ['done', 'current', 'todo', 'todo']; break;
+      case 'OPEN_PENDING': st = ['done', 'gate', 'todo', 'todo']; gate[1] = '승인 대기'; break;
+      case 'IN_PROGRESS': st = ['done', 'done', 'current', 'todo']; count[2] = cnt; break;
+      case 'APPROVAL_PENDING': st = ['done', 'done', 'gate', 'todo']; gate[2] = '승인 대기'; break;   // 옛 대기 요청이 남은 건
+      case 'WRITABLE': st = ['done', 'done', 'done', 'current']; break;
+      case 'WRITING': st = ['done', 'done', 'done', 'done']; note[3] = '작성 중'; break;
       case 'CANCELLED': {
         const ev = prep.lastEvent(history, ['UNCONFIRM', 'CANCEL']);
         const k = ev && has(DONE_COUNT, ev.from_state) ? DONE_COUNT[ev.from_state] : 1;
@@ -529,7 +524,6 @@
         return miss.length ? '남은 필수 과제: ' + miss.join(', ') : '필수 과제를 모두 마쳤습니다.';
       }
       case 'APPROVAL_PENDING': return '영업부장의 사전준비 승인을 기다립니다.';
-      case 'WRITABLE': return '사전준비 승인을 받았습니다. [제안서 작성하기]로 작성을 시작하세요.';
       default: return '';
     }
   };
@@ -775,16 +769,12 @@
       '<span class="pp-why" id="' + whyId + '">' + esc(why) + '</span></div>';
   }
 
-  // ctx: { confirm: null | { kind: 'plan'|'start' } }
-  // o.noStart(12-07, 제안서 작성 구간 4단계): [제안서 작성하기]와 작성 중 [작업함 열기] 줄을 그리지 않는다 — [사전준비 승인 요청]·확인 줄·승인 대기 안내는 그대로.
-  // o.startOnlyWritable(12-07 qa P1-1 임시 조치 — 사용자 결정 대기): noStart와 같되 WRITABLE(작성 가능)일 때만 [제안서 작성하기]+확인 줄을 그린다(세 팀 작업을 만드는 start-writing 의 유일한 길).
+  // ctx: { withdrawing }
+  // o.noStart: WRITING 일 때 [작업함 열기] 줄을 그리지 않는다. [제안서 작성하기]는 없다(12-13, NEXT 178 — 작업함 작업은 제안서 담당자 배정 승인 때 서버가 만든다).
   prep.endHtml = function (view, ctx, o) {
     const v = view || {};
     const vw = v.viewer || {};
-    const c = (ctx && ctx.confirm) || null;
-    const onlyW = !!(o && o.startOnlyWritable);
-    const noStart = !!(o && o.noStart) || onlyW;
-    const warn = prep.nobidWarnText(v);   // 입찰 없음 알림 대상이면 확인 줄 맨 앞 주의 한 줄
+    const noStart = !!(o && o.noStart);
     switch (v.state_cd) {
       case 'CONFIRMED': {
         // 반려·회수로 끝난 지난 신청이 권한자에게 보이면 그 지명자·의견을 참고용으로 그린다(요약 줄은 caseHtml이 그린다).
@@ -806,17 +796,10 @@
               (wd ? '회수하는 중…' : '신청 회수') + '</button></div>' : '');
       }
       case 'IN_PROGRESS':
-        // 12-11: [사전준비 승인 요청] 단추·꺼진 사유·확인 줄을 없앴다(새 건은 승인 요청 없이 진행). 옛 대기 요청은 아래 APPROVAL_PENDING 분기가 그대로 보여 준다.
-        return noStart ? '' : '<div class="pp-end">' + disabledNext('start-ask', '제안서 작성하기', T.startNoYet, 'pp-why-start') + '</div>';
-      case 'APPROVAL_PENDING':
-        return '<div class="tm-pendbox" role="note"><div>' + esc(T.planPending) + '</div></div>' +
-          (noStart ? '' : '<div class="pp-end">' + disabledNext('start-ask', '제안서 작성하기', T.planNoStart, 'pp-why-start') + '</div>');
       case 'WRITABLE':
-        if (noStart && !onlyW) return '';
-        return '<div class="pp-end">' + (vw.can_start_writing
-          ? '<div class="pp-end-row">' + btn('start-ask', '제안서 작성하기', { cls: 'pp-next-btn' }) + '</div>'
-          : disabledNext('start-ask', '제안서 작성하기', vw.is_assignee ? T.startNoYet : T.startOnlyAssignee, 'pp-why-start')) +
-          (c && c.kind === 'start' ? confirmHtml(T.startConfirm, 'start-no', 'start-ok', '작성 시작', '취소', '', '제안서 작성 시작 확인', warn) : '') + '</div>';
+        return '';   // 12-13: 새 건은 사전준비 승인·[제안서 작성하기] 없이 진행한다. 작업은 배정 승인 때 생긴다
+      case 'APPROVAL_PENDING':   // 옛 대기 요청이 남은 건만 — 회수·결재는 결재함에서
+        return '<div class="tm-pendbox" role="note"><div>' + esc(T.planPending) + '</div></div>';
       case 'WRITING':
         if (noStart) return '';
         return '<div class="pp-end"><div class="pp-end-row">' + btn('to-tasks', T.toTasks, { cls: 'link-btn' }) + '</div></div>';
@@ -2747,6 +2730,7 @@
     let wd = e && (e.status === 409 || e.detail) ? g.watchGoalOf(e) : { state: str(e && e.goal_request), can: !!(e && e.can_request_goal === true), message: '' };
     if (!wd.state) wd = { state: str(vw.goal_request), can: vw.can_request_goal === true, message: wd.message };
     if (!wd.state) return false;
+    wd.mode = g.modeOf(wd.mode) || g.modeOf(vw.goal_change_mode);   // 409 값 → prep viewer 값 → (없으면 guide 가 dash.goalModeNow())
     const back = entry === 'assign' ? '#pa-asg-open' : '[data-act="sub-go"]';
     return g.openWatchGoalFor({ entry: entry, fallback: back, screen: 'prep_detail', wd: wd,
       rec: { institutionId: str(v.institution_id), name: str(v.institution_name), region: '' },
@@ -2917,11 +2901,6 @@
     return doAct(function () {
       return req('POST', base(S.selected) + '/assignees/change', { add_emp_nos: [me], remove_emp_nos: [], reason: T.rejoinReason }, ui('prep_detail', 'assignee_change'));
     }, T.okRejoin, { focusTitle: true, where: 'change' });
-  }
-  function onStartOk() {
-    return doAct(function () {
-      return req('POST', base(S.selected) + '/start-writing', {}, ui('prep_detail', 'start_writing'));
-    }, T.okStart, { focusTitle: true, where: 'start' });
   }
   // o(선택): { okText, refocus } — 주면 성공 문구·포커스를 바꾼다([제출] 요청 취소). 없으면 예전 그대로(개설 신청 회수).
   function onWithdraw(reqId, o) {
@@ -4287,9 +4266,6 @@
       case 'uncheck': onUncheckAsk(cd); return;
       case 'uncheck-ok': onCheck(cd, false); return;
       case 'uncheck-no': cancelConfirm(taskSel(cd)); return;
-      case 'start-ask': askConfirm('start'); return;
-      case 'start-ok': onStartOk(); return;
-      case 'start-no': cancelConfirm('[data-act="start-ask"]'); return;
       case 'withdraw': onWithdraw(t.getAttribute('data-req')); return;
       case 'sub-go': if (t.getAttribute('aria-disabled') !== 'true') onSubmit(); return;   // 3단계 아래 [제출](12-07)
       case 'sub-cancel': if (t.getAttribute('aria-disabled') !== 'true') onWithdraw(t.getAttribute('data-req'), { okText: root.preptask && root.preptask.T.p4.subCancelOk, refocus: '[data-act="sub-go"]' }); return;

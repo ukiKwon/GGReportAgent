@@ -2362,6 +2362,7 @@ public class PrepService {
         String goalReq = goal ? null : watch.goalRequestOf(me.getEmpNo(), p);
         viewer.put("goal_request", goalReq);                                                      // 179 — 관심 건만 NONE|MINE|OTHER, 목표 건 null
         viewer.put("can_request_goal", !goal && watchOwner && WatchGate.GR_NONE.equals(goalReq));   // 팝업 [목표 기관 결재 요청] 활성 여부
+        viewer.put("goal_change_mode", goal ? null : watch.goalChangeModeOf(me.getEmpNo()));          // 관심 건만 DIRECT|APPROVAL — 팝업 단추 글자, 목표 건 null
         viewer.put("watch_case", !goal);                                    // 12-11 — 관심 건이면 담당자 고르기를 잠근다
         viewer.put("assignee_locked", !goal);                               // true = 시작은 주인 혼자, 담당자 변경은 '주인 다시 넣기·다른 담당 빼기'만
         viewer.put("can_owner_rejoin", !goal && watchOwner && !assignee && ABORTABLE.contains(p.getStateCd()));   // 12-11 이전에 시작돼 주인이 담당이 아닌 건 — [내가 다시 맡기]

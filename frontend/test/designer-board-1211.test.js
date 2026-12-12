@@ -176,6 +176,13 @@ test('boardHtml: 비면 머리줄과 빈 행 1줄(— 7칸) + 안내, 범위별 
   assert.doesNotThrow(function () { dg.boardHtml(null, 'mine', TODAY, null); });
 });
 
+test('boardHtml 빈 상태(NEXT 178): 안내는 하단 띠(.gd-foot)로, 배정 승인 때 작업이 생긴다고 알린다', function () {
+  const h = dg.boardHtml({ team: '영업', counts: { mine: 0, team: 0 }, items: [] }, 'mine', TODAY, null);
+  assert.ok(/<p class="gd-foot tb-note" role="status">/.test(h));
+  assert.ok(h.indexOf('제안서 담당자 배정이 승인되면 작업이 생겨 여기에 나타납니다.') > 0 && h.indexOf('제안팀 구성·배정에서 담당으로') < 0);
+  assert.ok(/<p class="gd-foot tb-note" role="status">보이는 범위에 제안서 작업이 없습니다\./.test(dg.boardHtml({ team: '영업', counts: {}, items: [], read_only: true }, 'team', TODAY, null)));
+});
+
 test('renderBoard: 컨테이너에 표를 넣는다', function () {
   const box = {};
   dg.renderBoard(box, PAYLOAD, 'mine', TODAY, null);

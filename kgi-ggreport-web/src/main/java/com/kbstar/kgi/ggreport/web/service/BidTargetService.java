@@ -93,8 +93,13 @@ public class BidTargetService {
 
     /** 결재 없이 목표를 바로 바꿀 수 있나 — 영업부장(사용자 11-20 ①). 스위치를 끄면 영업 계열 전원. ⚠️ 자기신고 위의 업무 규칙. */
     boolean directGoal(SysUser u) {
+        return directGoal(u, settings.isApprovalRequired());
+    }
+
+    /** 위 판정의 본체 — WatchGate 가 같은 규칙으로 goal_change_mode 를 싣는다(규칙을 한 곳에 둔다). */
+    static boolean directGoal(SysUser u, boolean approvalRequired) {
         if (u == null || !HeadRules.isSales(u.getRole())) return false;
-        return !settings.isApprovalRequired() || HeadRules.ROLE_HEAD.equals(HeadRules.roleOf(u.getRole()));
+        return !approvalRequired || HeadRules.ROLE_HEAD.equals(HeadRules.roleOf(u.getRole()));
     }
 
     static final String OUT_OF_DEPT_MSG = "다른 부서가 맡은 기관이라 결재 없이 바꿀 수 없습니다. 그 기관을 맡은 부서에 요청해 주세요.";
@@ -503,7 +508,7 @@ public class BidTargetService {
         if (!watch && !valueEdit) {
             requireDirect(actor, cur);   // 목표 넣기·연도·주 담당 = 결재(관심·구분·메모는 바로, NEXT 114). 결재 중 잠금은 위 requireNoPending
             requireDirectScope(users.selectByEmpNo(actor.getEmpNo()), inst);   // U2c — 켜짐: 내 부서 기관만
-            if (cur == null) requireNoGoalRequest(inst, subj[0], p.aim, actor.getEmpNo());   // 140 C3'-2 — 새 목표(바로 넣기)도 금고별 결재 하나, 역할 검사 뒤(S4)
+            if (cur == null) requireNoGoalRequest(inst, subj[0], subj[1], p.aim, year, actor.getEmpNo());   // 140 C3'-2 — 새 목표(바로 넣기)도 금고별 결재 하나, 역할 검사 뒤(S4)
         }
         int newNo = cur == null ? mapper.selectMaxTargetNo(inst) + 1 : cur.getTargetNo();
         int newRev = cur == null ? 1 : cur.getRevNo() + 1;
@@ -568,7 +573,7 @@ public class BidTargetService {
                 && BidSubjects.MAIN_BANK.equals(cur.getBidSubjectCd() == null ? BidSubjects.MAIN_BANK : cur.getBidSubjectCd()) ? closedCheck(inst, today, cur.getTagCd()) : null;
         requireDirect(actor, cur);   // 옮기기는 어느 방향이든 목표가 바뀐다
         requireDirectScope(users.selectByEmpNo(actor.getEmpNo()), inst);   // U2c
-        if (!toWatch) requireNoGoalRequest(inst, cur.getBidSubjectCd(), cur.getAimRankCd(), actor.getEmpNo());   // 140 C3'-2 — 역할 검사 뒤(S4)
+        if (!toWatch) requireNoGoalRequest(inst, cur.getBidSubjectCd(), cur.getBidSubjectEtc(), cur.getAimRankCd(), year, actor.getEmpNo());   // 140 C3'-2 — 역할 검사 뒤(S4)
         if (toWatch) requireNoActivePrep(inst);   // 11-27 — 제안 준비 중인 기관은 관심으로 옮길 수 없다
         if (cur.getRevNo() + 1 > NO_MAX) throw conflict("LIMIT", LIMIT_MSG, cur);
         // 140 C3'-2 — 관심→목표: 옮긴 사람(= ♥ 주인)의 진행 중 관심 건만 이 목표 줄로 옮긴다. 아니면 연결을 비운다(C2b 잠복 결함: WATCH 건 연결이 목표 줄에 남았다)
@@ -706,12 +711,34 @@ public class BidTargetService {
     }
 
     /**
-     * 사용자 12-04 밤 ⓑ — 한 기관·한 금고 칸에 결재 중인 목표 기관 설정은 하나(연도·요청자 무관). 기관 잠금 안, 역할 검사 뒤(S4).
+     * 179 F4(사용자 12-13) — 같은 기관·같은 연도·같은 입찰 대상(금고 칸)에서 결재 중인 목표 기관 설정: [0] 있음, [1] 그중 empNo 가 올린 것이 있음.
+     * 대기 종류는 ADD·TO_GOAL, 그리고 EDIT(끝난 결과 = 목표의 연도 TO_YEAR·대상·금고 순위가 이 칸일 때만 — 연도·대상은 TO_YEAR·대상 스냅샷으로 비교).
+     * year == null 이면 연도를 거르지 않는다. 요청자 사번은 밖으로 내지 않는다.
+     */
+    static boolean[] goalRequestOf(List<BidTargetReqItem> pend, String empNo, String subject, String subjectEtc, String aim, Integer year, boolean multi, boolean includeEdit) {
+        String s = subject == null ? BidSubjects.MAIN_BANK : subject;
+        String group = BidTargetKeys.rankGroup(s, aim, multi);
+        boolean any = false, mine = false;
+        for (BidTargetReqItem x : pend) {
+            if (!isGoalRequestOp(x.getOpCd()) && !(includeEdit && TargetChangeService.OP_EDIT.equals(x.getOpCd()))) continue;   // EDIT 는 화면용(OTHER)만 — 서버 차단은 슬롯 검사(SLOT_PENDING)가 맡는다
+            if (year != null && !year.equals(x.getToYear())) continue;   // 결과 연도 = TO_YEAR (ADD·TO_GOAL·EDIT 모두)
+            String xs = x.getBidSubjectCd() == null ? BidSubjects.MAIN_BANK : x.getBidSubjectCd();
+            if (!s.equals(xs)) continue;
+            if (BidSubjects.ETC.equals(s) && !BidTargetKeys.etcKey(subjectEtc).equals(BidTargetKeys.etcKey(x.getBidSubjectEtc()))) continue;
+            if (!BidTargetKeys.rankOverlap(group, BidTargetKeys.rankGroup(xs, BidTargetKeys.itemAim(x), multi))) continue;
+            any = true;
+            if (empNo != null && empNo.equals(x.getRequesterEmpNo())) mine = true;
+        }
+        return new boolean[]{any, mine};
+    }
+
+    /**
+     * 사용자 12-04 밤 ⓑ → 12-13 — 한 기관·같은 연도·같은 입찰 대상(금고 칸)에 결재 중인 목표 기관 설정은 하나(요청자 무관). 기관 잠금 안, 역할 검사 뒤(S4).
      * 409 GOAL_REQUEST_PENDING {code, message, mine}. 요청자 사번·건 정보는 싣지 않는다.
      */
-    void requireNoGoalRequest(String inst, String subject, String aim, String empNo) {
+    void requireNoGoalRequest(String inst, String subject, String subjectEtc, String aim, Integer year, String empNo) {
         boolean multi = settings.isMultiSubject();
-        boolean[] g = goalRequestOf(mapper.selectPendingItemsByInst(inst), empNo, BidTargetKeys.rankGroup(subject, aim, multi), multi);
+        boolean[] g = goalRequestOf(mapper.selectPendingItemsByInst(inst), empNo, subject, subjectEtc, aim, year, multi, false);
         if (!g[0]) return;
         Map<String, Object> d = new LinkedHashMap<String, Object>();
         d.put("code", "GOAL_REQUEST_PENDING");

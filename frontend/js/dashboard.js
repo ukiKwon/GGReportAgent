@@ -1777,8 +1777,8 @@
   }
   // 공용 입구(NEXT 179): 관심 건 팝업 등 다른 화면이 같은 결재 창을 연다. rec = { institutionId, name, region }, env = { screen, flash, repaint, alive, focus?, fallback? },
   // opts = { wasWatch, beforeOpen() }. 목표 기관 자료(GET /bid-targets)를 새로 받은 뒤, 열 수 있음을 확인하고 beforeOpen()(팝업 닫기·입구 단추 focus)을 부른 다음 창을 연다.
-  // 열 수 없으면 Error(userText 있음)로 거절한다 — 호출한 팝업이 .dlg-err 에 보인다. env.screen 은 서버 허용 목록(TargetUiIds: bid_board·map_popover·bid_notice) 밖이면 bid_notice.
-  const GB_SCREENS = ['bid_board', 'map_popover', 'bid_notice'];
+  // 열 수 없으면 Error(userText 있음)로 거절한다 — 호출한 팝업이 .dlg-err 에 보인다. env.screen 은 서버 허용 목록(TargetUiIds: bid_board·map_popover·bid_notice·prep_detail·proposal_check) 밖이면 bid_notice.
+  const GB_SCREENS = ['bid_board', 'map_popover', 'bid_notice', 'prep_detail', 'proposal_check'];
   dash.goalModeNow = function () { const tc = TC(), D = btnData(); return tc && D && tc.modeOf ? tc.modeOf(D) : null; };
   dash.openGoalAdd = function (rec, env, opts) {
     const o = opts || {};

@@ -80,6 +80,7 @@ public class ProposalCheckService {
                     continue;
                 }
                 Map<String, Object> item = identity(bid, row.get("institution_name"), row.get("bid_title"), row.get("state_name"));
+                item.put("institution_id", row.get("institution_id"));   // 이미 can_view 를 통과한 건만 여기까지 온다
                 item.put("submit_status", status);
                 item.put("final_files", finalFiles(bid, tasks.selectByBidCase(bid), false));
                 items.add(item);
@@ -305,7 +306,9 @@ public class ProposalCheckService {
     }
 
     private static Map<String, Object> identity(BidPrep head) {
-        return identity(head.getBidCaseId(), head.getInstitutionName(), head.getBidTitle(), PrepService.boardStateName(head));
+        Map<String, Object> out = identity(head.getBidCaseId(), head.getInstitutionName(), head.getBidTitle(), PrepService.boardStateName(head));
+        out.put("institution_id", head.getInstitutionId());   // 호출부가 이미 범위 검사를 통과한 건이다
+        return out;
     }
 
     private static Map<String, Object> identity(String bid, Object institution, Object title, Object state) {

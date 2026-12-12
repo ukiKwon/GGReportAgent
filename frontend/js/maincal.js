@@ -66,12 +66,14 @@
     eh.shownEvents(data && data.events).forEach(function (e) {
       const d = ymd(e && e.plan_date);
       if (!d || e.event_status === 'CANCELLED') return;
-      out.push({ caseId: str(e.bid_case_id), name: str(e.institution_name), label: labelOf(str(e.event_cd)), date: d, due: false, done: d < today, time: str(e.start_time), place: str(e.place) });
+      const o = !!e && e.in_scope === false;   // 범위 밖: 서버가 건 번호·장소를 비워 준다(이름·날짜·시각만) — 누를 수 없는 줄
+      out.push({ caseId: o ? '' : str(e.bid_case_id), name: str(e.institution_name), label: labelOf(str(e.event_cd)), date: d, due: false, done: d < today, time: str(e.start_time), place: o ? '' : str(e.place), out: o });
     });
     ((data && data.deadlines) || []).forEach(function (r) {
       const sd = r && r.submit_deadline, d = ymd(sd && sd.date);
       if (!d || r.case_status === 'DROPPED') return;
-      out.push({ caseId: str(r.bid_case_id), name: str(r.institution_name), label: '제출 마감', date: d, due: true, done: !!sd.done, time: '', place: '' });
+      const o = r.in_scope === false;
+      out.push({ caseId: o ? '' : str(r.bid_case_id), name: str(r.institution_name), label: '제출 마감', date: d, due: true, done: !!sd.done, time: '', place: '', out: o });
     });
     out.sort(function (a, b) {
       if (a.date !== b.date) return a.date < b.date ? -1 : 1;
@@ -79,8 +81,15 @@
       const ta = a.time || '99:99', tb = b.time || '99:99';
       return ta === tb ? 0 : (ta < tb ? -1 : 1);
     });
-    out.forEach(function (x, i) { x.i = i; x.key = x.caseId + '|' + x.label + '|' + x.date; });
-    return out;
+    // 같은 건 번호·행사·날짜는 한 번만. 범위 밖은 건 번호가 없으므로 기관명+행사+날짜로 구분(같은 기관의 다른 행사는 둘 다 남는다).
+    const seen = Object.create(null), res = [];
+    out.forEach(function (x) {
+      x.key = (x.out ? 'out:' + x.name : x.caseId) + '|' + x.label + '|' + x.date;
+      if (seen[x.key]) return;
+      seen[x.key] = true; res.push(x);
+    });
+    res.forEach(function (x, i) { x.i = i; });
+    return res;
   };
   mc.gridWeeks = function (data) {
     const f = ymd(data && data.from), t = ymd(data && data.to);
@@ -115,6 +124,7 @@
     const today = ymd(data.today) || logic.localDateStr(new Date());
     const mo = mk ? +mk.slice(5, 7) - 1 : null;
     const items = mc.items(data).map(function (x) {
+      if (x.out) { x.sel = false; return x; }   // 범위 밖 항목: 단추·data 속성·tabindex 없음(exechome 이 caseId 없는 칩을 글자 줄로 그린다)
       x.btnAttr = 'data-mc-i="' + x.i + '"'; x.sel = !!m.sel && m.sel === x.key;
       x.aria = x.name + ' ' + x.label + (x.done ? (x.due ? ', 마침' : ', 지남') : '') + ', 요약 보기';
       return x;

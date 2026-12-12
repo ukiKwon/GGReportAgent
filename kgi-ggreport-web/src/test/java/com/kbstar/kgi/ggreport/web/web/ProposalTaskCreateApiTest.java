@@ -217,6 +217,8 @@ public class ProposalTaskCreateApiTest {
         assertEquals("WATCH_GOAL_REQUIRED", d.path("code").asText());
         assertEquals("NONE", d.path("goal_request").asText());
         assertTrue(d.path("can_request_goal").asBoolean());
+        String mode = d.path("goal_change_mode").asText();   // 179 — 팝업 단추 글자용. 기존 목표 전환 판정(directGoal)과 같은 값
+        assertTrue(mode, "DIRECT".equals(mode) || "APPROVAL".equals(mode));
         String raw = in.getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertFalse("사번·결재 번호가 본문에 없다", raw.contains(IT_LEAD) || raw.contains("req_id"));
         MvcResult out = requestAssign(IT, IT, null);

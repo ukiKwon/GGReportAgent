@@ -510,6 +510,28 @@ public class EventScheduleApiTest {
         assertEquals(1, act("EVSCHED_ATTEND", "EVS_PT_X", "OK"));
     }
 
+    /** security F3(12-13) — 공유 경로(범위 밖)는 목록에 보이는 건(목표마다 최신 진행 건)만. 같은 목표의 옛 진행 건을 직접 부르면 403. */
+    @Test
+    public void F3_공유_경로의_내_참석은_목록에_보이는_최신_건만_옛_진행_건은_403() throws Exception {
+        planPt(today(10));
+        // 본부장 범위 밖 건으로 만들고, 같은 목표(같은 기관·주체·순위, 목표 연결 없음)의 더 새로운 진행 건을 더한다
+        jdbc.update("UPDATE BID_CASE_DEPT SET DEPT_CD = 'D_INST_BIZ' WHERE BID_CASE_ID = ?", bid);
+        jdbc.update("UPDATE INST_BID_TARGET SET BID_CASE_ID = NULL WHERE BID_CASE_ID = ?", bid);
+        java.util.Map<String, Object> bc = jdbc.queryForMap("SELECT BID_SUBJECT_CD, BID_SUBJECT_ETC, BID_RANK_CD FROM BID_CASES WHERE BID_CASE_ID = ?", bid);
+        jdbc.update("INSERT INTO BID_CASES (BID_CASE_ID, INSTITUTION_ID) VALUES ('f3-new', ?)", INST);
+        jdbc.update("UPDATE BID_CASES SET BID_SUBJECT_CD = ?, BID_SUBJECT_ETC = ?, BID_RANK_CD = ? WHERE BID_CASE_ID = 'f3-new'",
+                bc.get("BID_SUBJECT_CD"), bc.get("BID_SUBJECT_ETC"), bc.get("BID_RANK_CD"));
+        jdbc.update("INSERT INTO BID_PREP (BID_CASE_ID, INSTITUTION_ID, STATE_CD, CONFIRMED_BY, CONFIRMED_AT, UPDATED_BY, UPDATED_AT)"
+                + " VALUES ('f3-new', ?, 'IN_PROGRESS', ?, '2099-01-01T00:00:00+09:00', ?, '2099-01-01T00:00:00+09:00')", INST, SALES, SALES);
+        flushCache();
+        MvcResult old = myAttendAs("PT", EXEC_HEAD, "ATTEND", null);
+        assertEquals("옛 진행 건은 목록에 없으니 직접 불러도 403 — " + text(old), 403, old.getResponse().getStatus());
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_EVENT_SCHED WHERE BID_CASE_ID = ?", bid));
+        MvcResult oldHead = myAttendAs("PT", HEAD, "ATTEND", null);   // 건이 기관사업부로 옮겨져 기관영업부 부장(HEAD)은 범위 밖
+        assertEquals(text(oldHead), 403, oldHead.getResponse().getStatus());
+        assertNull("목록에도 옛 건은 없다", rowOf(json(getAs("/event-schedules", EXEC_HEAD, "event_sched", "tab_open")), bid, "PT"));
+    }
+
     @Test
     public void S5_IT_팀장은_403() throws Exception {
         jdbc.update("UPDATE USERS SET POSITION_TITLE = '팀장', APPROVAL_GRADE = 'TEAM_LEAD' WHERE EMP_NO = ?", IT_HEAD);

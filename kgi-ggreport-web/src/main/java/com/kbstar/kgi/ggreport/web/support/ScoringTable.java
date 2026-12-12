@@ -411,10 +411,26 @@ public final class ScoringTable {
             for (int p = 1; p <= pages; p++) {
                 st.setStartPage(p);
                 st.setEndPage(p);
-                all.add(st.getText(doc).split("\\r?\\n"));
+                all.add(bounded(st.getText(doc).split("\\r?\\n")));
             }
             return fromPageLines(all);
         }
+    }
+
+    /** PDF 한 줄의 길이 상한 — NoticeText.MAX_LINE 수준(공백 접은 뒤). 배점표 줄은 이보다 훨씬 짧다. */
+    static final int MAX_PDF_LINE = NoticeText.MAX_LINE;
+
+    /**
+     * ReDoS 완화(NEXT 164, security 12-11 4절) — 정규식(SCORE_ROW·TRAIL_NUM·isToc)에 넘기기 전에 줄마다 공백(NBSP·전각 포함)을
+     * 한 칸으로 접고 앞 MAX_PDF_LINE 자로 자른다. 줄 수는 그대로(빈 줄도 남긴다).
+     */
+    static String[] bounded(String[] lines) {
+        String[] out = new String[lines.length];
+        for (int i = 0; i < lines.length; i++) {
+            String s = lines[i].replaceAll("[\\s\\u00a0\\u3000]+", " ").trim();
+            out[i] = s.length() > MAX_PDF_LINE ? s.substring(0, MAX_PDF_LINE) : s;
+        }
+        return out;
     }
 
     /**

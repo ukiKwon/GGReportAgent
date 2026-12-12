@@ -426,7 +426,7 @@ public class WatchGoalCarryApiTest {
     public void G12b_다중_대상_꺼짐_같은_기관_ADD_결재_중_내가_또_ADD하면_409_GOAL_REQUEST_PENDING_mine_true() throws Exception {
         submit(OWNER, req(addItem(y(), null)));
         int reqs = count("SELECT COUNT(*) FROM APPROVAL_REQUEST WHERE REQ_TYPE='TARGET_CHANGE'");
-        MvcResult r = change(OWNER, req(addItem(y() + 1, null)));
+        MvcResult r = change(OWNER, req(addItem(y(), null)));   // 179 F4(12-13) — 같은 연도일 때만 막는다(다른 연도는 G12e)
         assertEquals(raw(r), 409, status(r));
         JsonNode d = json(r).path("detail");
         assertEquals("GOAL_REQUEST_PENDING", d.path("code").asText());
@@ -439,7 +439,7 @@ public class WatchGoalCarryApiTest {
         assertFalse("사번이 본문에 없다", raw(r).contains(OWNER) || raw(r).contains(ASSIGNEE));
         assertEquals("요청이 더 생기지 않는다", reqs, count("SELECT COUNT(*) FROM APPROVAL_REQUEST WHERE REQ_TYPE='TARGET_CHANGE'"));
 
-        MvcResult other = change(ASSIGNEE, req(addItem(y() + 2, null)));   // 남이 올려도 같다 — 연도 무관, mine=false
+        MvcResult other = change(ASSIGNEE, req(addItem(y(), null)));   // 남이 올려도 같다 — 같은 기관·연도·대상, mine=false
         assertEquals(raw(other), 409, status(other));
         assertEquals("GOAL_REQUEST_PENDING", json(other).path("detail").path("code").asText());
         assertFalse(json(other).path("detail").path("mine").asBoolean());
@@ -452,6 +452,8 @@ public class WatchGoalCarryApiTest {
         assertEquals(raw(none), 200, status(none));
         assertEquals("NONE", json(none).path("viewer").path("goal_request").asText());
         assertTrue(json(none).path("viewer").path("can_request_goal").asBoolean());
+        String gm = json(none).path("viewer").path("goal_change_mode").asText();   // 179 — 팝업 단추 글자용
+        assertTrue(gm, "DIRECT".equals(gm) || "APPROVAL".equals(gm));
 
         submit(ASSIGNEE, req(addItem(y(), null)));   // 다른 사람이 같은 기관에 목표 결재를 올렸다
         MvcResult other = getAs(OWNER, "/bidcases/" + bid + "/prep");
@@ -459,11 +461,51 @@ public class WatchGoalCarryApiTest {
         assertFalse(json(other).path("viewer").path("can_request_goal").asBoolean());
         assertFalse("요청자 사번이 본문에 없다", raw(other).contains("\"requester"));
         int reqs = count("SELECT COUNT(*) FROM APPROVAL_REQUEST WHERE REQ_TYPE='TARGET_CHANGE'");
-        MvcResult mine = change(OWNER, req(addItem(y(), null)));   // 실제 목표 결재 요청 API 도 같은 기준으로 막는다(연도·요청자 무관)
+        MvcResult mine = change(OWNER, req(addItem(y(), null)));   // 실제 목표 결재 요청 API 도 같은 기준으로 막는다(같은 기관·연도·대상, 요청자 무관)
         assertEquals(raw(mine), 409, status(mine));
         assertEquals("GOAL_REQUEST_PENDING", json(mine).path("detail").path("code").asText());
         assertFalse(json(mine).path("detail").path("mine").asBoolean());
         assertEquals(reqs, count("SELECT COUNT(*) FROM APPROVAL_REQUEST WHERE REQ_TYPE='TARGET_CHANGE'"));
+    }
+
+    @Test
+    public void G12e_179_F4_다른_연도의_결재는_OTHER가_아니고_요청도_막지_않는다() throws Exception {
+        String bid = beginOk(OWNER);
+        submit(ASSIGNEE, req(addItem(y() + 1, null)));   // 남이 내년 목표로 결재 중 — 올해 기준인 내 관심 건과 칸이 다르다
+        MvcResult v = getAs(OWNER, "/bidcases/" + bid + "/prep");
+        assertEquals(raw(v), 200, status(v));
+        assertEquals("NONE", json(v).path("viewer").path("goal_request").asText());
+        assertTrue(json(v).path("viewer").path("can_request_goal").asBoolean());
+        MvcResult mine = change(OWNER, req(addItem(y(), null)));   // 올해 칸은 비어 있다
+        assertEquals(raw(mine), 200, status(mine));
+        MvcResult same = change(OWNER, req(addItem(y() + 1, null)));   // 같은 내년 칸은 막힌다
+        assertEquals(raw(same), 409, status(same));
+        assertEquals("GOAL_REQUEST_PENDING", json(same).path("detail").path("code").asText());
+    }
+
+    @Test
+    public void G12f_179_F4_EDIT_결재의_결과가_같은_연도_대상이면_OTHER_다른_연도면_NONE() throws Exception {
+        seedRow(1, "GOAL", y() + 2, null);
+        String bid = beginOk(OWNER);   // 목표 1번(내후년) — 남이 올해로 옮기는 EDIT 를 올린다
+        submit(ASSIGNEE, req("{\"institution_id\":\"" + INST + "\",\"op_cd\":\"EDIT\",\"target_no\":1,\"base_rev_no\":1,\"tag_cd\":\"NEW\",\"target_year\":" + y() + "}"));
+        MvcResult v = getAs(OWNER, "/bidcases/" + bid + "/prep");
+        assertEquals(raw(v), 200, status(v));
+        assertEquals("EDIT 결과가 올해 목표", "OTHER", json(v).path("viewer").path("goal_request").asText());
+        assertFalse(json(v).path("viewer").path("can_request_goal").asBoolean());
+        MvcResult mine = change(OWNER, req(addItem(y(), null)));
+        assertEquals(raw(mine), 409, status(mine));   // SLOT_PENDING 이든 GOAL_REQUEST_PENDING 이든 409
+    }
+
+    @Test
+    public void G12g_179_F4_EDIT_결재의_결과가_다른_연도면_OTHER_아님() throws Exception {
+        seedRow(1, "GOAL", y() + 2, null);
+        String bid = beginOk(OWNER);
+        submit(ASSIGNEE, req("{\"institution_id\":\"" + INST + "\",\"op_cd\":\"EDIT\",\"target_no\":1,\"base_rev_no\":1,\"tag_cd\":\"NEW\",\"target_year\":" + (y() + 1) + "}"));
+        MvcResult v = getAs(OWNER, "/bidcases/" + bid + "/prep");
+        assertEquals(raw(v), 200, status(v));
+        assertEquals("EDIT 결과가 내년 목표", "NONE", json(v).path("viewer").path("goal_request").asText());
+        MvcResult mine = change(OWNER, req(addItem(y(), null)));
+        assertEquals(raw(mine), 200, status(mine));
     }
 
     @Test

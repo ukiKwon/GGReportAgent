@@ -81,9 +81,14 @@
     const d = e && e.detail && typeof e.detail === 'object' ? e.detail : e;
     return !!e && e.status === 409 && !!d && String(d.code || e.code || '') === guide.WG_CODE;
   };
+  // 서버가 viewer·409 에 싣는 goal_change_mode('DIRECT'|'APPROVAL', NEXT 179). 그 밖의 값·없음은 ''(→ 기존 방식 dash.goalModeNow()).
+  guide.modeOf = function (v) { const s = String(v == null ? '' : v).toUpperCase(); return s === 'DIRECT' || s === 'APPROVAL' ? s : ''; };
   guide.watchGoalOf = function (e) {
     const d = e && e.detail && typeof e.detail === 'object' ? e.detail : (e || {});
-    return { state: String(d.goal_request || e.goal_request || ''), can: (d.can_request_goal != null ? d.can_request_goal : e.can_request_goal) === true, message: String((e && e.detail && typeof e.detail === 'object' && e.detail.message) || (e && e.display) || '') };
+    const out = { state: String(d.goal_request || e.goal_request || ''), can: (d.can_request_goal != null ? d.can_request_goal : e.can_request_goal) === true, message: String((e && e.detail && typeof e.detail === 'object' && e.detail.message) || (e && e.display) || '') };
+    const m = guide.modeOf(d.goal_change_mode != null ? d.goal_change_mode : e.goal_change_mode);
+    if (m) out.mode = m;   // 없으면 키 자체를 두지 않는다
+    return out;
   };
   // o = { state, entry, can, mode, message, fallback: '선택자', onGo: () => Promise } — onGo 가 성공하면 팝업은 onGo 안에서 guide.closeWatchGoal() 로 닫는다(창을 열기 직전).
   guide.closeWatchGoal = function () {
@@ -124,17 +129,23 @@
   // 입구 화면이 쓰는 한 줄 연결: 팝업을 띄우고, [목표 기관 결재 요청]을 누르면 기존 결재 창(dashboard.openGoalAdd)을 연다.
   // o = { entry, fallback, rec:{institutionId,name,region} 또는 recAsync()→Promise<rec>, screen, wd:{state,can,message}, repaint(), flash(text), alive() } → 팝업을 열었으면 true
   guide.openWatchGoalFor = function (o) {
-    const dash = root.dashboard, d = root.document;
-    const mode = dash && typeof dash.goalModeNow === 'function' ? dash.goalModeNow() : null;
+    const dash = o.dash || root.dashboard, d = root.document;   // o.dash 는 시험용 덮어쓰기
+    // 서버가 준 goal_change_mode(409·viewer) 우선, 없으면 기존 방식(/bid-targets 를 받은 뒤에만 값이 있다)
+    const mode = guide.modeOf(o.wd && o.wd.mode) || (dash && typeof dash.goalModeNow === 'function' ? dash.goalModeNow() : null);
     const env = { screen: o.screen, flash: o.flash || function () {}, repaint: o.repaint || function () {}, alive: o.alive || function () { return true; },
       focus: function () { const t = o.fallback && d ? d.querySelector(o.fallback) : null; if (t && t.focus) t.focus(); },
       fallback: function () { return o.fallback && d ? d.querySelector(o.fallback) : null; } };
     return guide.openWatchGoal({ state: o.wd.state, entry: o.entry, can: o.wd.can, mode: mode, message: o.wd.message, fallback: o.fallback,
       onGo: function () {
         if (!dash || typeof dash.openGoalAdd !== 'function') return Promise.reject(new Error('NO_DASH'));
+        let closed = false;   // 팝업을 이미 닫았는지(beforeOpen 이후)
         // rec 를 나중에 알아내는 화면(제안서 확인은 목록 응답에 기관 id가 없다)은 o.recAsync() 로 받는다
         return Promise.resolve(typeof o.recAsync === 'function' ? o.recAsync() : o.rec).then(function (rec) {
-          return dash.openGoalAdd(rec, env, { wasWatch: true, beforeOpen: function () { guide.closeWatchGoal(); env.focus(); } });   // 팝업 닫기 → 입구 단추 focus → 창 열기
+          return dash.openGoalAdd(rec, env, { wasWatch: true, beforeOpen: function () { closed = true; guide.closeWatchGoal(); env.focus(); } });   // 팝업 닫기 → 입구 단추 focus → 창 열기
+        }).catch(function (e) {
+          if (!closed) throw e;   // 팝업이 아직 열려 있으면 팝업 오류 줄(#wg-pop-err)이 보여 준다
+          env.flash(e && e.userText ? e.userText : guide.WG_OPEN_FAIL);   // design 0039 F5: 팝업이 이미 닫혔다 — 입구 화면 알림 줄에 알린다
+          return false;
         });
       } });
   };

@@ -132,10 +132,7 @@ test('확인 줄: 제안서 작성 시작 확인 줄 맨 앞에만 \'주의:\' �
   const plan = caseOf(view('IN_PROGRESS'), { confirm: { kind: 'plan' } });
   assert.strictEqual(plan.indexOf('aria-label="사전준비 승인 요청 확인"'), -1);
   const wr = caseOf(view('WRITABLE'), { confirm: { kind: 'start' } });
-  assert.ok(wr.indexOf('<div class="pp-confirm" role="group" aria-label="제안서 작성 시작 확인"><div class="pp-cwarn">') > 0);
-  assert.ok(plain(wr).indexOf('주의: 이 기관의 이번 회차 입찰 공고 상태는 \'입찰 없음(연장·지정)\'입니다(2026-12-01 수정됨).') >= 0);
-  const st = caseOf(view('WRITABLE', notice({ mode: 'fact_only' })), { confirm: { kind: 'start' } });
-  assert.ok(st.indexOf('class="pp-cwarn"') > 0 && st.indexOf('data-act="start-ok"') > 0);
+  assert.ok(wr.indexOf('aria-label="제안서 작성 시작 확인"') < 0 && wr.indexOf('data-act="start-ok"') < 0, '작성 시작 확인 줄은 12-13에 없어졌다');
   assert.strictEqual(caseOf(view('IN_PROGRESS'), { confirm: null }).indexOf('class="pp-cwarn"'), -1);           // 확인 줄이 안 열렸으면 없다
   assert.strictEqual(caseOf(view('IN_PROGRESS', null), { confirm: { kind: 'plan' } }).indexOf('pp-cwarn'), -1);   // 대상 아님
   assert.strictEqual(prep.confirmHtml('x', 'a', 'b', 'ok', 'no', '', '라벨').indexOf('pp-cwarn'), -1);           // 기존 호출은 그대로

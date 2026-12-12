@@ -408,8 +408,7 @@
   //   끝남 판정에 쓰는 사실은 prep.js paintCase가 view.prep4에 적어 둔다(pt.prep4Facts). 읽을 수 없으면 -1·null·'unknown'으로 두고 완료로 세지 않는다('확인할 수 없음').
   // ════════════════════════════════════════════════════════════════
   // (가) 영업 담당도 '제안서 담당자'로 셀지 = salesCounts · (다) 품의 자료 몇 건이면 끝인지 = apprMin — 답에 따라 이 한 줄만 바꾼다.
-  // startBtn: 사용자 결정 대기(12-07 qa P1-1) — true 면 1단계 맨 아래에 '작성 가능(WRITABLE)' 건일 때만 [제안서 작성하기]를 그린다(세 팀 작업을 만드는 유일한 길). false 면 어디에도 그리지 않는다.
-  pt.PREP4 = { salesCounts: false, apprMin: 1, apprKind: 'PROP_APPR', startBtn: true };
+  pt.PREP4 = { salesCounts: false, apprMin: 1, apprKind: 'PROP_APPR' };
   pt.P4_IDS = ['PREP_PLAN', 'PREP_WRITE', 'PREP_APPR', 'PT'];
   pt.isPrep4 = function (s) { return !!s && pt.P4_IDS.indexOf(s.id) >= 0; };
   T.p4 = {
@@ -3274,13 +3273,13 @@
     return '<div class="pa-due">' + b + '<p class="pa-err" id="pd-err" role="alert">' + esc(d.err) + '</p>' +
       finalInput + late + '</div>';
   };
-  // 1단계: 배정 상자(+ 맨 아래 마감일) → (12-11 사전준비 승인 요청 줄 삭제) 옛 건의 승인 대기 안내·WRITABLE [제안서 작성하기]만 남는다. 작성 중 줄은 그리지 않는다. [제안서 작성하기]는 pt.PREP4.startBtn 이 켜져 있고 WRITABLE 일 때만
+  // 1단계: 배정 상자(+ 맨 아래 마감일) → (12-11 사전준비 승인 요청 줄 삭제) 옛 건의 승인 대기 안내·WRITABLE [제안서 작성하기]만 남는다. 작성 중 줄은 그리지 않는다. [제안서 작성하기]는 없다(12-13, NEXT 178).
   pt.p4PlanHtml = function (m, v) {
     const due = pt.dueBoxHtml(m);
     let box = pxa && m.access ? pxa.assignBoxHtml(m.access, m.pa, due, v) : '';
     if (!box || box.indexOf('class="pa-due"') < 0) box += '<div class="pa-sec" id="pd-sec"><div class="pa-sec-b">' + due + '</div></div>';   // 배정 상자가 없거나 꺼진 건: 마감일은 따로 한 상자
     const sc = str(v.state_cd);
-    const end = PROPOSAL_STATES.indexOf(sc) >= 0 ? prep.endHtml(v, { confirm: m.confirm, withdrawing: m.withdrawing }, pt.PREP4.startBtn && !m.leadLocked ? { startOnlyWritable: true } : { noStart: true }) : (sc === 'CANCELLED' ? '' : note(T.proposalLater));
+    const end = PROPOSAL_STATES.indexOf(sc) >= 0 ? prep.endHtml(v, { confirm: m.confirm, withdrawing: m.withdrawing }, { noStart: true }) : (sc === 'CANCELLED' ? '' : note(T.proposalLater));
     return box + end;
   };
   // 2단계: 제안서 확정본(자동 연계, 읽기 전용) → 제출서류 목록

@@ -255,7 +255,7 @@ public class TargetChangeService {
             p.subject = s[0]; p.subjectEtc = s[1];
             BidTargetKeys.requireRankFits(p.subject, p.aim);
             if (BidSubjects.MAIN_BANK.equals(p.subject) && p.toYear.intValue() == thisYear) p.warnCd = warnFor(p.inst, today, p.tag);
-            targets.requireNoGoalRequest(p.inst, p.subject, p.aim, requesterEmp);   // 140 C3'-2 — 금고별 목표 결재 하나(상신·바로 반영·시연 공통, SLOT_PENDING 보다 먼저)
+            targets.requireNoGoalRequest(p.inst, p.subject, p.subjectEtc, p.aim, p.toYear, requesterEmp);   // 140 C3'-2 — 금고별 목표 결재 하나(상신·바로 반영·시연 공통, SLOT_PENDING 보다 먼저)
             return p;
         }
         BidTarget cur = mapper.selectLatestTarget(p.inst, it.getTargetNo().intValue());
@@ -313,7 +313,7 @@ public class TargetChangeService {
                 p.aim = mainTo ? cur.getAimRankCd() : null; p.aimEtc = mainTo ? cur.getAimRankEtc() : null;
                 p.tag = cur.getTagCd();   // 072 security 3 — 관심 행의 지금 구분을 요청 항목에 스냅샷(반영은 행의 구분을 그대로 잇는다 — write 는 p.tag 를 쓰지 않는다)
                 if (mainTo && p.toYear.intValue() == thisYear) p.warnCd = warnFor(p.inst, today, cur.getTagCd());
-                targets.requireNoGoalRequest(p.inst, p.subject, p.aim, requesterEmp);   // 140 C3'-2 — 금고별 목표 결재 하나(ADD 와 같은 자리)
+                targets.requireNoGoalRequest(p.inst, p.subject, p.subjectEtc, p.aim, p.toYear, requesterEmp);   // 140 C3'-2 — 금고별 목표 결재 하나(ADD 와 같은 자리)
                 return p;
             }
         }

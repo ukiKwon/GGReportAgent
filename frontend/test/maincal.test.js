@@ -102,6 +102,28 @@ test('요약: 기관·행사·날짜, 시각·장소는 값이 있을 때만(nul
   assert.strictEqual(mc.summaryHtml(null), '');
 });
 
+test('범위 밖(in_scope=false): 클릭·키보드 연결 없음, place null 은 글자로 안 나옴, 같은 기관 다른 행사는 둘 다 보임', function () {
+  const out = function (cd, o) { return Object.assign({ bid_case_id: null, institution_name: '남의기관', event_cd: cd, plan_date: '2026-12-15', start_time: '10:00', place: null, event_status: 'SCHEDULED', in_scope: false }, o); };
+  const d = data({ events: [out('PT'), out('BOARD', { start_time: null }), out('PT', { institution_name: '다른기관', plan_date: '2026-12-16' }),
+    { bid_case_id: 'B1', institution_name: '영천시청', event_cd: 'PT', plan_date: '2026-12-17', start_time: null, place: '본점', event_status: 'SCHEDULED', in_scope: true }],
+    deadlines: [{ bid_case_id: null, institution_name: '남의기관', submit_deadline: { date: '2026-12-18', done: false }, case_status: 'ACTIVE', in_scope: false }] });
+  const it = mc.items(d);
+  assert.strictEqual(it.length, 5, '같은 기관 PT·이사회 둘 다 + 다른 기관 + 범위 안 1 + 마감 1');
+  assert.strictEqual(it.filter(function (x) { return x.name === '남의기관' && x.date === '2026-12-15'; }).length, 2);
+  assert.ok(it.filter(function (x) { return x.out; }).every(function (x) { return x.caseId === '' && x.place === ''; }));
+  assert.strictEqual(new Set(it.map(function (x) { return x.key; })).size, 5, '범위 밖 키는 기관명+행사+날짜로 구분');
+  const dup = mc.items(data({ events: [out('PT'), out('PT')], deadlines: [] }));
+  assert.strictEqual(dup.length, 1, '같은 기관·행사·날짜는 한 번만');
+  const h = mc.gridHtml({ data: d, sel: '', openDays: {} });
+  assert.ok(h.indexOf('남의기관') > 0 && h.indexOf('다른기관') > 0, '범위 밖 줄도 보인다');
+  assert.strictEqual((h.match(/data-mc-i="/g) || []).length, 1, '누를 수 있는 칩은 범위 안 1건뿐');
+  assert.ok(h.indexOf('data-eh-case') < 0 && h.indexOf('null') < 0 && h.indexOf('tabindex') < 0);
+  assert.strictEqual((h.match(/class="eh-ev[^"]*evs-out/g) || []).length, 4, '범위 밖 줄 4건은 evs-out 클래스');
+  assert.ok(HTML.indexOf('.eh-ev.evs-out { color:var(--muted); }') > 0);
+  const o = it.filter(function (x) { return x.out; })[0];
+  assert.ok(mc.summaryHtml(o).indexOf('<dt>장소</dt>') < 0 && mc.summaryHtml(o).indexOf('null') < 0);
+});
+
 test('오류 문구: 400 BAD_* 는 서버 글 그대로(이스케이프), 403·401, 그 밖은 사유 + [다시 불러오기]', function () {
   assert.ok(mc.errorHtml({ code: 400, dcode: 'BAD_MONTH', message: '조회할 달은 yyyy-MM 형식(2000~2099년)으로 보내 주세요.' }).indexOf('조회할 달은 yyyy-MM 형식(2000~2099년)으로 보내 주세요.') > 0);
   assert.ok(mc.errorHtml({ code: 400, dcode: 'BAD_SCOPE', message: '<b>x</b>' }).indexOf('<b>') < 0);

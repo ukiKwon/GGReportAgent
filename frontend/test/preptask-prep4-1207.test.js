@@ -308,45 +308,22 @@ test('4단계 본문: 발표 일시·발표 장소 읽기용(입력칸·저장 �
   assert.ok(pt.bodyHtml(model(view(), 'PT')).indexOf('확인할 수 없음') > 0);
 });
 
-test('prep.endHtml(view, ctx, { startOnlyWritable: true }): WRITABLE 에서만 [제안서 작성하기]·확인 줄, IN_PROGRESS·APPROVAL_PENDING·WRITING 에는 없다(qa P1-1 임시)', function () {
-  const v = function (state, vw) { return view({ state_cd: state, viewer: Object.assign({ is_assignee: true, can_request_plan_approval: true }, vw || {}) }); };
-  const so = { startOnlyWritable: true };
-  const w = prep.endHtml(v('WRITABLE', { can_start_writing: true }), {}, so);
-  assert.ok(/data-act="start-ask"/.test(w) && w.indexOf('제안서 작성하기') > 0 && w.indexOf('pp-next-btn') > 0);
-  assert.ok(/data-act="start-ok"/.test(prep.endHtml(v('WRITABLE', { can_start_writing: true }), { confirm: { kind: 'start' } }, so)), '확인창 흐름 그대로');
-  const a = prep.endHtml(v('IN_PROGRESS'), {}, so);
-  assert.ok(!/plan-ask/.test(a) && !/start-ask/.test(a) && a.indexOf('제안서 작성하기') < 0 && a.indexOf('사전준비 승인 요청') < 0);
-  assert.ok(!/start-ask/.test(prep.endHtml(v('APPROVAL_PENDING'), {}, so)));
-  assert.strictEqual(prep.endHtml(v('WRITING'), {}, so), '');
-  // 1단계 본문 배선: 스위치 true → 작성 가능 건에 단추, false → 어디에도 없다
-  const wv = view({ state_cd: 'WRITABLE', viewer: { is_assignee: true, can_start_writing: true } });
-  assert.ok(/data-act="start-ask"/.test(pt.bodyHtml(model(wv, 'PREP_PLAN', { pd: PD_OK }))));
-  ['IN_PROGRESS', 'APPROVAL_PENDING', 'WRITING'].forEach(function (s) {
-    assert.ok(!/start-ask|to-tasks/.test(pt.bodyHtml(model(view({ state_cd: s }), 'PREP_PLAN', { pd: PD_OK }))), s + ' — 없음');
+test('prep.endHtml: [제안서 작성하기]·start-ask·확인 줄은 어느 상태에도 없다(NEXT 178), 옛 승인 대기 안내와 작성 중 줄만 남는다', function () {
+  const v = function (state, vw) { return view({ state_cd: state, viewer: Object.assign({ is_assignee: true, can_request_plan_approval: true, can_start_writing: true }, vw || {}) }); };
+  ['IN_PROGRESS', 'WRITABLE'].forEach(function (s) {
+    assert.strictEqual(prep.endHtml(v(s), { confirm: { kind: 'start' } }), '', s);
+    assert.strictEqual(prep.endHtml(v(s), {}, { noStart: true }), '', s);
   });
-  pt.PREP4.startBtn = false;
-  try {
-    ['WRITABLE', 'IN_PROGRESS', 'APPROVAL_PENDING', 'WRITING'].forEach(function (s) {
-      assert.ok(!/start-ask|to-tasks/.test(pt.bodyHtml(model(view({ state_cd: s, viewer: { is_assignee: true, can_start_writing: true } }), 'PREP_PLAN', { pd: PD_OK }))), s + ' — 스위치 off 면 없음');
-    });
-  } finally { pt.PREP4.startBtn = true; }
-});
-
-test('prep.endHtml(view, ctx, { noStart: true }): 작성하기·작성 중 줄을 빼고 승인 대기 안내만 남긴다(사전준비 승인 요청 단추는 어느 경우에도 없다)', function () {
-  const v = function (state, vw) { return view({ state_cd: state, viewer: Object.assign({ is_assignee: true, can_request_plan_approval: true }, vw || {}) }); };
-  const ns = { noStart: true };
-  const a = prep.endHtml(v('IN_PROGRESS'), {}, ns);
-  assert.strictEqual(a, '');
-  assert.ok(/data-act="start-ask"/.test(prep.endHtml(v('IN_PROGRESS'), {})) && !/plan-ask/.test(prep.endHtml(v('IN_PROGRESS'), {})), '옵션 없으면 꺼진 [제안서 작성하기]만');
-  const p = prep.endHtml(v('APPROVAL_PENDING'), {}, ns);
-  assert.ok(p.indexOf('tm-pendbox') > 0 && !/start-ask/.test(p));
-  assert.ok(/data-act="start-ask"/.test(prep.endHtml(v('APPROVAL_PENDING'), {})));
-  assert.strictEqual(prep.endHtml(v('WRITABLE', { can_start_writing: true }), {}, ns), '');
-  assert.ok(/data-act="start-ask"/.test(prep.endHtml(v('WRITABLE', { can_start_writing: true }), {})));
-  assert.strictEqual(prep.endHtml(v('WRITING'), {}, ns), '');
+  const p = prep.endHtml(v('APPROVAL_PENDING'), {});
+  assert.ok(p.indexOf('tm-pendbox') > 0 && !/start-ask|plan-ask/.test(p) && p.indexOf('제안서 작성하기') < 0);
   assert.ok(/data-act="to-tasks"/.test(prep.endHtml(v('WRITING'), {})));
-  // 옛 확인 줄 요청이 와도 그리지 않는다
-  assert.ok(!/plan-ok/.test(prep.endHtml(v('IN_PROGRESS'), { confirm: { kind: 'plan' } }, ns)));
+  assert.strictEqual(prep.endHtml(v('WRITING'), {}, { noStart: true }), '');
+  assert.ok(!/plan-ok/.test(prep.endHtml(v('IN_PROGRESS'), { confirm: { kind: 'plan' } }, { noStart: true })), '옛 확인 줄 요청이 와도 그리지 않는다');
+  ['IN_PROGRESS', 'APPROVAL_PENDING', 'WRITABLE', 'WRITING'].forEach(function (s) {
+    const h = pt.bodyHtml(model(view({ state_cd: s, viewer: { is_assignee: true, can_start_writing: true } }), 'PREP_PLAN', { pd: PD_OK }));
+    assert.ok(!/start-ask|to-tasks/.test(h) && h.indexOf('제안서 작성하기') < 0, s + ' — 1단계 본문에 단추 없음');
+  });
+  assert.strictEqual(pt.PREP4.startBtn, undefined, '스위치도 없어졌다');
 });
 
 test('FILE_KINDS: 품의 자료 PROP_APPR만 등록(확정본 지정 없음), 제안서 확정본 PROP_FINAL은 등록하지 않는다', function () {

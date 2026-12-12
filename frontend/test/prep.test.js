@@ -161,23 +161,25 @@ test('요청 번호: 모듈 카운터 reqSeq로만 만든다(계정 전환 뒤 S
 function statuses(cd, extra, history) {
   return prep.stepModel(Object.assign({ state_cd: cd, progress: { done: 2, total: 4 } }, extra || {}), history).map(function (s) { return s.status; });
 }
-test('stepModel: 7개 상태 표(규격 §6-A)', function () {
-  assert.deepStrictEqual(statuses('CONFIRMED'), ['done', 'current', 'todo', 'todo', 'todo']);
-  assert.deepStrictEqual(statuses('OPEN_PENDING'), ['done', 'gate', 'todo', 'todo', 'todo']);
-  assert.deepStrictEqual(statuses('IN_PROGRESS'), ['done', 'done', 'current', 'todo', 'todo']);
-  assert.deepStrictEqual(statuses('APPROVAL_PENDING'), ['done', 'done', 'done', 'gate', 'todo']);
-  assert.deepStrictEqual(statuses('WRITABLE'), ['done', 'done', 'done', 'done', 'current']);
-  assert.deepStrictEqual(statuses('WRITING'), ['done', 'done', 'done', 'done', 'done']);
-  assert.deepStrictEqual(statuses('CANCELLED'), ['done', 'todo', 'todo', 'todo', 'todo']);
+test('stepModel: 4칸 단계 막대 상태 표(12-13 사전준비 승인 칸 삭제)', function () {
+  assert.deepStrictEqual(statuses('CONFIRMED'), ['done', 'current', 'todo', 'todo']);
+  assert.deepStrictEqual(statuses('OPEN_PENDING'), ['done', 'gate', 'todo', 'todo']);
+  assert.deepStrictEqual(statuses('IN_PROGRESS'), ['done', 'done', 'current', 'todo']);
+  assert.deepStrictEqual(statuses('APPROVAL_PENDING'), ['done', 'done', 'gate', 'todo']);
+  assert.deepStrictEqual(statuses('WRITABLE'), ['done', 'done', 'done', 'current']);
+  assert.deepStrictEqual(statuses('WRITING'), ['done', 'done', 'done', 'done']);
+  assert.deepStrictEqual(statuses('CANCELLED'), ['done', 'todo', 'todo', 'todo']);
   // 취소·중단: 도달한 칸까지 done
   assert.deepStrictEqual(statuses('CANCELLED', {}, [{ event_cd: 'CANCEL', from_state: 'WRITABLE', logged_at: '2026-11-11T10:00:00+09:00' }]),
-    ['done', 'done', 'done', 'done', 'todo']);
+    ['done', 'done', 'done', 'todo']);
   const s = prep.stepModel({ state_cd: 'IN_PROGRESS', progress: { done: 2, total: 4 } });
+  assert.strictEqual(s.length, 4);
   assert.strictEqual(s[2].count, '2/4');
   assert.strictEqual(s[1].sub, '영업팀장');
-  assert.strictEqual(s[3].sub, '영업부장');
+  assert.ok(s.every(function (x) { return x.label.indexOf('사전준비 승인') < 0; }));
+  assert.strictEqual(prep.stepModel({ state_cd: 'APPROVAL_PENDING' })[2].gate, '승인 대기');
   assert.strictEqual(prep.stepModel({ state_cd: 'OPEN_PENDING' })[1].gate, '승인 대기');
-  assert.strictEqual(prep.stepModel({ state_cd: 'WRITING' })[4].note, '작성 중');
+  assert.strictEqual(prep.stepModel({ state_cd: 'WRITING' })[3].note, '작성 중');
   assert.strictEqual(prep.stepModel({ state_cd: 'IN_PROGRESS' })[2].sr, '현재 단계');
   assert.ok(/aria-current="step"/.test(prep.stepsHtml(prep.stepModel({ state_cd: 'IN_PROGRESS' }))));
 });
@@ -361,7 +363,7 @@ test('QA·디자인 후속: 중단 건 무효 처리 불가, T3 파일만, 확�
   assert.ok(h.indexOf('a.xlsx') > 0 && h.indexOf('rfp.pdf') < 0);
   assert.ok(prep.confirmHtml('x', 'a', 'b', 'ok', 'no', '', '완료 취소 확인').indexOf('aria-label="완료 취소 확인"') > 0);
   assert.strictEqual(caseOf(viewOf('IN_PROGRESS', { viewer: { is_assignee: true, can_request_plan_approval: true } }), { confirm: { kind: 'plan' } }).indexOf('aria-label="사전준비 승인 요청 확인"'), -1);   // 12-11: 요청 확인 줄 없음
-  assert.ok(caseOf(viewOf('WRITABLE', { viewer: { is_assignee: true, can_start_writing: true } }), { confirm: { kind: 'start' } }).indexOf('aria-label="제안서 작성 시작 확인"') > 0);
+  assert.ok(caseOf(viewOf('WRITABLE', { viewer: { is_assignee: true, can_start_writing: true } }), { confirm: { kind: 'start' } }).indexOf('aria-label="제안서 작성 시작 확인"'), -1);   // 12-13: 작성 시작 확인 줄 없음
   assert.ok(caseOf(viewOf('WRITABLE'), { confirm: { kind: 'uncheck', task: 'T1' } }).indexOf('aria-label="완료 취소 확인"') > 0);
   assert.ok(prep.closeConfirmHtml().indexOf('aria-label="닫기 확인"') > 0);
   assert.strictEqual(prep.T.okWithdraw, '개설 신청을 회수했습니다. 담당자를 다시 지명해 [개설 신청]을 올릴 수 있습니다.');
@@ -559,7 +561,7 @@ test('caseHtml: 머리·단계 막대·과제 카드·끝 노드가 상태별로
   assert.ok(h.indexOf('aria-label="\'기관장 프로필\' 완료로 표시"') > 0);
   assert.ok(h.indexOf('준비중</span>') > 0);                       // T6 준비중 배지
   assert.ok(h.indexOf('필수 과제 3개가 남았습니다') < 0 && h.indexOf('data-act="plan-ask"') < 0);   // 12-11: [사전준비 승인 요청]과 꺼진 사유 없음
-  assert.ok(h.indexOf('필수 과제를 마치고 영업부장 사전준비 승인을 받으면 켜집니다.') > 0);
+  assert.ok(h.indexOf('필수 과제를 마치고 영업부장 사전준비 승인을 받으면 켜집니다.') < 0);
   // 확정본이 끝나야 열리는 T5, 사전준비 헤더 [중단…]은 can_cancel일 때만
   assert.strictEqual(h.indexOf('data-act="abort-open"'), -1);
   assert.ok(caseOf(viewOf('IN_PROGRESS', { viewer: { is_assignee: true, can_cancel: true } })).indexOf('data-act="abort-open"') > 0);
@@ -591,11 +593,11 @@ test('caseHtml: CONFIRMED·OPEN_PENDING·APPROVAL_PENDING·WRITABLE·WRITING·CA
   assert.ok(ap.indexOf('사전준비 승인 요청 중에는 중단할 수 없습니다.') > 0 && /disabled[^>]*aria-describedby="pp-why-abort"/.test(ap));
   assert.strictEqual(caseOf(viewOf('APPROVAL_PENDING'), { role: '영업팀' }).indexOf('pp-why-abort'), -1);
   assert.ok(ap.indexOf('회수는 [결재함 › 내가 올린 요청]에서 합니다.') > 0);
-  // 작성 가능: [제안서 작성하기] 다음 한 걸음, 확인 줄
+  // 작성 가능(옛 건): [제안서 작성하기]·확인 줄 없음(12-13, NEXT 178)
   const w = caseOf(viewOf('WRITABLE', { viewer: { is_assignee: true, can_start_writing: true, can_cancel: true } }));
-  assert.ok(/data-act="start-ask"/.test(w) && w.indexOf('pp-next-btn') > 0);
+  assert.ok(w.indexOf('data-act="start-ask"') < 0 && w.indexOf('제안서 작성하기') < 0 && w.indexOf('data-act="abort-open"') > 0);
   const wc = caseOf(viewOf('WRITABLE', { viewer: { is_assignee: true, can_start_writing: true } }), { confirm: { kind: 'start' } });
-  assert.ok(wc.indexOf('되돌릴 수 없습니다.') > 0 && wc.indexOf('data-act="start-ok"') > 0);
+  assert.ok(wc.indexOf('data-act="start-ok"') < 0 && wc.indexOf('pp-confirm') < 0);
   // 작성 중
   const wr = caseOf(viewOf('WRITING'));
   assert.ok(wr.indexOf('제안서 작성 중입니다.') < 0 && wr.indexOf('data-act="to-tasks"') > 0 && wr.indexOf('작업함 열기') > 0 && wr.indexOf('to-workflow') < 0);

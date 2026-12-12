@@ -58,6 +58,8 @@ public class ExecHomeService {
     /** 12-13 부장·본부장 공유 목록의 감사 요약 TASK_CD(12자, 20자 안) — 실제 받은 줄이 자기 범위보다 넓다는 표시. */
     static final String SCOPE_SHARED = "SCOPE_SHARED";
     static final int CASE_CAP = 100;
+    /** 시험용으로 낮출 수 있는 건 상한(같은 패키지의 시험만 바꾸고 끝나면 CASE_CAP 으로 되돌린다). 운영 코드는 바꾸지 않는다. */
+    static volatile int caseCap = CASE_CAP;
     static final String DENY = "이 화면을 볼 권한이 없습니다.";
     static final String BASIS_NOTICE = "notice", BASIS_EXPIRY = "expiry";
     private static final String LV_DEPT = "DEPT";
@@ -515,9 +517,10 @@ public class ExecHomeService {
         Map<String, String> caseDepts = reach.deptCds == null ? null : assignments.caseDepts();
         Map<String, Integer> targetOf = PrepService.targetIndex(preps.selectLinkedTargets());
         Set<String> activeKeys = new HashSet<String>();
-        List<BidPrep> out = new ArrayList<BidPrep>();
-        Set<String> extraIn = new HashSet<String>();
+        List<BidPrep> inList = new ArrayList<BidPrep>();
+        List<BidPrep> exList = new ArrayList<BidPrep>();
         boolean truncated = false;
+        final int cap = caseCap;
         for (BidPrep p : preps.selectList()) {   // CONFIRMED_AT DESC, GOAL 만(PrepMapper.xml:27)
             if (!WatchGate.isGoal(p) || PrepService.CANCELLED.equals(p.getStateCd())) { continue; }   // F6 — 목표 건 거르기가 extra 보다 먼저
             Map<String, String> mk = marks.containsKey(p.getBidCaseId()) ? marks.get(p.getBidCaseId()) : Collections.<String, String>emptyMap();
@@ -525,9 +528,20 @@ public class ExecHomeService {
             boolean in = !failClosed && assignments.inReach(p, reach, caseDepts);
             boolean ex = !in && (all || extra.contains(p.getBidCaseId()));
             if (!in && !ex) { continue; }
-            if (out.size() >= CASE_CAP) { truncated = true; break; }
+            if (in) {
+                if (inList.size() >= cap) { truncated = true; break; }   // 범위 안 건이 상한을 넘으면 잘린다(범위 밖 건은 자리가 없다)
+                inList.add(p);
+            } else {
+                exList.add(p);
+            }
+        }
+        // security F6(12-13): 범위 안 건을 먼저 담고 CASE_CAP 은 남는 자리만큼 범위 밖 건에 적용 — 자기 부서 건이 범위 밖 건에 밀리지 않는다
+        Set<String> extraIn = new HashSet<String>();
+        List<BidPrep> out = new ArrayList<BidPrep>(inList);
+        for (BidPrep p : exList) {
+            if (out.size() >= cap) { truncated = true; break; }
             out.add(p);
-            if (ex) { extraIn.add(p.getBidCaseId()); }
+            extraIn.add(p.getBidCaseId());
         }
         return new Pick(out, truncated, extraIn);
     }

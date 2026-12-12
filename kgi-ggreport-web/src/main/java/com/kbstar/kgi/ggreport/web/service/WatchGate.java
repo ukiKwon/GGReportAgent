@@ -1,13 +1,18 @@
 package com.kbstar.kgi.ggreport.web.service;
 
 import com.kbstar.kgi.ggreport.web.domain.BidPrep;
+import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.config.BidTargetSettings;
 import com.kbstar.kgi.ggreport.web.mapper.BidAssignmentMapper;
 import com.kbstar.kgi.ggreport.web.mapper.BidTargetMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
+import com.kbstar.kgi.ggreport.web.mapper.SysUserMapper;
 import com.kbstar.kgi.ggreport.web.web.ApiException;
 import org.springframework.stereotype.Component;
 
+import com.kbstar.kgi.ggreport.web.support.Times;
+
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -31,7 +36,11 @@ public class WatchGate {
     private final BidTargetMapper targets;
     private final BidTargetSettings targetSettings;
 
-    public WatchGate(PrepMapper preps, BidAssignmentMapper assignments, BidTargetMapper targets, BidTargetSettings targetSettings) {
+    private final SysUserMapper users;
+
+    public WatchGate(PrepMapper preps, BidAssignmentMapper assignments, BidTargetMapper targets, BidTargetSettings targetSettings,
+                     SysUserMapper users) {
+        this.users = users;
         this.preps = preps;
         this.assignments = assignments;
         this.targets = targets;
@@ -101,20 +110,29 @@ public class WatchGate {
         d.put("message", GOAL_REQUIRED_MSG);
         d.put("goal_request", gr);
         d.put("can_request_goal", GR_NONE.equals(gr) && isOwner(empNo, p));   // 관심→목표 전환은 ♥ 주인의 결재만 이 건을 옮긴다(PrepOriginService.carryFor)
+        d.put("goal_change_mode", goalChangeModeOf(empNo));
         throw ApiException.withDetail(409, d);
     }
 
+    /** 그 사람이 목표 기관 전환을 바로 반영하나(DIRECT) 결재로 올리나(APPROVAL) — BidTargetService.directGoal 과 같은 규칙. 사번을 못 찾으면 APPROVAL. */
+    public String goalChangeModeOf(String empNo) {
+        SysUser u = empNo == null ? null : users.selectByEmpNo(empNo);
+        return BidTargetService.directGoal(u, targetSettings.isApprovalRequired()) ? "DIRECT" : "APPROVAL";
+    }
+
     /**
-     * 관심 건의 목표 결재 대기 상태 — 실제 목표 결재 요청 API 가 막는 규칙(BidTargetService.requireNoGoalRequest: 한 기관·한 금고 칸에 결재 중인
-     * 목표 기관 설정(ADD·TO_GOAL) 하나, 연도·요청자 무관, GOAL_REQUEST_PENDING)과 같은 판정이다 — 없음/내 요청/남의 요청. 목표 건이면 null. 잠금 없음(안내용).
+     * 관심 건의 목표 결재 대기 상태 — 실제 목표 결재 요청 API 가 막는 규칙(BidTargetService.requireNoGoalRequest: 같은 기관·같은 연도·같은 입찰 대상(금고 칸)에
+     * 결재 중인 목표 기관 설정(ADD·TO_GOAL, 결과가 이 칸인 EDIT) 하나, 요청자 무관, GOAL_REQUEST_PENDING)과 같은 판정이다 — 없음/내 요청/남의 요청. 목표 건이면 null. 잠금 없음(안내용).
+     * 관심 건에는 목표 연도가 없어(주인이 결재 때 고른다) 기준 연도는 올해(KST)다 — 다른 연도를 고르면 서버가 그 연도로 다시 판정한다.
      */
     public String goalRequestOf(String empNo, BidPrep p) {
         if (isGoal(p) || p.getInstitutionId() == null) {
             return null;
         }
         boolean multi = targetSettings.isMultiSubject();
+        Integer thisYear = Integer.valueOf(LocalDate.parse(Times.todayKst()).getYear());
         boolean[] g = BidTargetService.goalRequestOf(targets.selectPendingItemsByInst(p.getInstitutionId()), empNo,
-                BidTargetKeys.rankGroup(p.getBidSubjectCd(), p.getBidRankCd(), multi), multi);
+                p.getBidSubjectCd(), null, p.getBidRankCd(), thisYear, multi, true);
         if (!g[0]) {
             return GR_NONE;
         }

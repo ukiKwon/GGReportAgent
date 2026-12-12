@@ -184,11 +184,11 @@ test('prep.bandHtml: 관심 건에서 내가 올린 목표 결재가 진행 중�
   assert.ok(prep.bandHtml({ origin_cd: 'GOAL', viewer: { goal_request: 'MINE' } }).indexOf('목표 결재 중') < 0, '목표 건은 그대로');
 });
 
-test('dashboard.openGoalAdd: 공용 결재 창 입구 — 허용 화면 밖은 bid_notice, 팝업 닫기는 창을 열기 직전, 자료 없이 열면 거절', async function () {
+test('dashboard.openGoalAdd: 공용 결재 창 입구 — 허용 화면 밖은 bid_notice, prep_detail·proposal_check 는 실제 값 그대로, 팝업 닫기는 창을 열기 직전, 자료 없이 열면 거절', async function () {
   const dash = require('../js/dashboard.js'), D = SRC('dashboard.js');
   assert.strictEqual(typeof dash.openGoalAdd, 'function');
-  assert.ok(D.indexOf("const GB_SCREENS = ['bid_board', 'map_popover', 'bid_notice'];") > 0);
-  assert.ok(D.indexOf("screen: GB_SCREENS.indexOf(env.screen) >= 0 ? env.screen : 'bid_notice'") > 0);   // 서버 TargetUiIds 허용 목록 밖(prep_detail·proposal_check)은 기존 값
+  assert.ok(D.indexOf("const GB_SCREENS = ['bid_board', 'map_popover', 'bid_notice', 'prep_detail', 'proposal_check'];") > 0);
+  assert.ok(D.indexOf("screen: GB_SCREENS.indexOf(env.screen) >= 0 ? env.screen : 'bid_notice'") > 0);   // 서버 TargetUiIds 허용 목록(12-13부터 prep_detail·proposal_check 포함) 밖은 bid_notice
   assert.ok(/o\.beforeOpen\(\);\s*if \(!gbOpenAdd\(null, e2\)\)/.test(D));
   await assert.rejects(function () { return dash.openGoalAdd(null, {}); }, function (e) { return e.userText === ''; });
 });
@@ -204,4 +204,58 @@ test('proposalaccess: 관심 건 배정 상자·[+ 담당자 추가]가 보인�
   assert.deepStrictEqual(pa.grantedActs(acc, owner), ['pa-add-open']);
   assert.deepStrictEqual(pa.watchGoalViewer(owner), { goal_request: 'NONE', can_request_goal: true });
   assert.strictEqual(pa.watchGoalViewer({ viewer: { is_watch_owner: true } }), null, '목표 건(goal_request 없음)');
+});
+
+test('watchGoalOf: goal_change_mode(409 detail 또는 최상위)를 DIRECT|APPROVAL 로 읽고, 모르는 값·없음은 키를 두지 않는다', function () {
+  const e1 = { status: 409, detail: { code: 'WATCH_GOAL_REQUIRED', goal_request: 'NONE', can_request_goal: true, goal_change_mode: 'direct' } };
+  assert.strictEqual(guide.watchGoalOf(e1).mode, 'DIRECT');
+  assert.strictEqual(guide.watchGoalOf({ status: 409, goal_request: 'NONE', goal_change_mode: 'APPROVAL' }).mode, 'APPROVAL');
+  assert.ok(!('mode' in guide.watchGoalOf({ status: 409, detail: { goal_request: 'NONE', goal_change_mode: 'X' } })));
+  assert.ok(!('mode' in guide.watchGoalOf({ status: 409, detail: { goal_request: 'NONE' } })));
+  assert.strictEqual(guide.modeOf(null), '');
+});
+
+test('openWatchGoalFor: 서버 goal_change_mode 를 먼저 쓰고, 없을 때만 dash.goalModeNow()', function () {
+  const real = guide.openWatchGoal; let got = null;
+  guide.openWatchGoal = function (x) { got = x; return true; };
+  try {
+    const run = function (wd, now) { got = null; guide.openWatchGoalFor({ entry: 'submit', wd: wd, rec: {}, dash: { goalModeNow: function () { return now; }, openGoalAdd: function () { return Promise.resolve(true); } } }); return got.mode; };
+    assert.strictEqual(run({ state: 'NONE', can: true, mode: 'DIRECT' }, 'APPROVAL'), 'DIRECT');
+    assert.strictEqual(run({ state: 'NONE', can: true, mode: 'APPROVAL' }, 'DIRECT'), 'APPROVAL');
+    assert.strictEqual(run({ state: 'NONE', can: true }, 'DIRECT'), 'DIRECT', '서버 값이 없으면 기존 방식');
+    assert.strictEqual(run({ state: 'NONE', can: true, mode: 'bogus' }, 'DIRECT'), 'DIRECT');
+    assert.strictEqual(run({ state: 'NONE', can: true }, null), null);
+  } finally { guide.openWatchGoal = real; }
+});
+
+test('openWatchGoalFor(F5): 팝업을 닫은 뒤 결재 창이 못 열리면 입구 flash 에 WG_OPEN_FAIL, 닫기 전 거절은 팝업 쪽으로 던진다', async function () {
+  const real = guide.openWatchGoal; let got = null; const flashes = [];
+  guide.openWatchGoal = function (x) { got = x; return true; };
+  const open = function (dash) { flashes.length = 0; guide.openWatchGoalFor({ entry: 'submit', wd: { state: 'NONE', can: true }, rec: {}, flash: function (t) { flashes.push(t); }, dash: dash }); };
+  const fail = function (t) { return Object.assign(new Error('x'), { userText: t }); };
+  try {
+    open({ openGoalAdd: function (r, env, opts) { opts.beforeOpen(); return Promise.reject(fail('')); } });
+    assert.strictEqual(await got.onGo(), false);
+    assert.deepStrictEqual(flashes, [guide.WG_OPEN_FAIL]);
+    open({ openGoalAdd: function (r, env, opts) { opts.beforeOpen(); return Promise.reject(fail('서버 문장')); } });
+    await got.onGo();
+    assert.deepStrictEqual(flashes, ['서버 문장']);
+    open({ openGoalAdd: function () { return Promise.reject(fail('서버에 등록되지 않은 기관입니다.')); } });
+    await assert.rejects(got.onGo(), function (e) { return e.userText === '서버에 등록되지 않은 기관입니다.'; });
+    assert.deepStrictEqual(flashes, [], '팝업이 열려 있으면 flash 가 아니라 팝업 오류 줄');
+  } finally { guide.openWatchGoal = real; }
+});
+
+test('goal_change_mode 연결(소스): prep.openWatchGoalPop 이 409·viewer 값을 wd.mode 로, proposalcheck 가 오류에 싣고 flash 가 다시 그린다', function () {
+  const prep = SRC('prep.js'), pc = SRC('proposalcheck.js');
+  assert.ok(/wd\.mode = g\.modeOf\(wd\.mode\) \|\| g\.modeOf\(vw\.goal_change_mode\)/.test(prep));
+  assert.ok(/goal_change_mode: detail\.goal_change_mode/.test(pc));
+  assert.ok(/flash: function \(text\) \{[^}]*p\.notice = text; paint\(s\);/.test(pc));
+});
+
+test('prep 소스: [제안서 작성하기]·start-ask·onStartOk·/start-writing 호출 없음, 사전준비 승인 단계 칸 없음(12-13)', function () {
+  const prep = SRC('prep.js'), pt = SRC('preptask.js');
+  assert.ok(!/start-ask|start-ok|start-no|onStartOk|startOnlyWritable/.test(prep) && !/start-writing'/.test(prep.replace(/\/\/[^\n]*/g, '')));
+  assert.ok(!/제안서 작성하기'/.test(prep) && !/startBtn/.test(pt.replace(/\/\/[^\n]*/g, '')));
+  assert.ok(prep.indexOf("label: '사전준비 승인', sub: '영업부장'") < 0);
 });

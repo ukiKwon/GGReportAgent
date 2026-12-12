@@ -121,6 +121,7 @@ public class ProposalCheckApiTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.items", hasSize(3)))
+                .andExpect(jsonPath("$.items[0].institution_id").value("INST-" + BID))
                 .andExpect(jsonPath("$.items[0].final_files[0].name").value(FINAL_FILE))
                 .andExpect(jsonPath("$.items[0].final_files[0].download_url").doesNotExist())
                 .andExpect(jsonPath("$.items[1].bid_case_id").value("prep"))
@@ -134,6 +135,7 @@ public class ProposalCheckApiTest {
         submission.put("submit_block", "SUBMIT_PENDING");
         mvc.perform(as(sales, DETAIL))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.institution_id").value("INST-" + BID))
                 .andExpect(jsonPath("$.teams", hasSize(3)))
                 .andExpect(jsonPath("$.teams[0].files[0].name").value("sales.pdf"))
                 .andExpect(jsonPath("$.teams[0].files[0].status").value(Teams.APPROVED_STATUS))
@@ -230,6 +232,7 @@ public class ProposalCheckApiTest {
         head.setBidCaseId(bid);
         head.setOriginCd(origin);
         head.setStateCd("WRITING");
+        head.setInstitutionId("INST-" + bid);
         head.setInstitutionName("기관");
         head.setBidTitle("공고");
         return head;
@@ -248,6 +251,7 @@ public class ProposalCheckApiTest {
         Map<String, Object> row = new HashMap<>();
         row.put("bid_case_id", bid);
         row.put("state_cd", state);
+        row.put("institution_id", "INST-" + bid);
         row.put("can_view", visible);
         return row;
     }

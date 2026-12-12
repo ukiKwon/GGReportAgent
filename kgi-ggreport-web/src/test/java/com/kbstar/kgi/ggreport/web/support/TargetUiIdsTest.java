@@ -20,6 +20,15 @@ public class TargetUiIdsTest {
         assertTrue(TargetUiIds.of(req("map_popover", "change_target_tag"), TargetUiIds.EDIT).isValid());
     }
 
+    @Test public void 제안_준비_상세와_제안서_확인_화면도_허용_화면이다() {
+        BoardUiIds.Ui a = TargetUiIds.of(req("prep_detail", "move_to_goal"), TargetUiIds.TO_GOAL);
+        assertTrue(a.isValid());
+        assertEquals("prep_detail", a.getScreen());
+        BoardUiIds.Ui b = TargetUiIds.of(req("proposal_check", "add_bid_target"), TargetUiIds.ADD);
+        assertTrue(b.isValid());
+        assertEquals("proposal_check", b.getScreen());
+    }
+
     @Test public void 넣기_집합에_edit_버튼은_UNKNOWN() {
         BoardUiIds.Ui ui = TargetUiIds.of(req("bid_board", "edit_bid_target"), TargetUiIds.ADD);
         assertFalse(ui.isValid());

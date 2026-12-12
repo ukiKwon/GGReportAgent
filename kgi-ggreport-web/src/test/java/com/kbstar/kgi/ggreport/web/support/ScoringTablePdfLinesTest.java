@@ -180,4 +180,21 @@ public class ScoringTablePdfLinesTest {
         assertNull(ScoringTable.totalOfLines(rows("계획 수립 10", "소 계 20")));
         assertNull(ScoringTable.totalOfLines(Arrays.asList(Collections.<String>emptyList())));
     }
+
+    /** NEXT 164 — PDF 한 줄이 아주 길고 공백이 많아도(ReDoS 모양) 줄 길이 상한·공백 접기 뒤에 짧게 끝난다. */
+    @Test(timeout = 10000)
+    public void 긴_공백_줄은_공백을_접고_상한으로_자른_뒤_정규식에_넘긴다() {
+        StringBuilder sb = new StringBuilder("배점 ");
+        for (int i = 0; i < 20000; i++) {
+            sb.append("1").append("           　   ");   // 숫자 + 긴 공백 반복
+        }
+        sb.append("x");
+        String[] out = ScoringTable.bounded(new String[]{sb.toString(), "", "  가상 항목   30  정량  "});
+        assertEquals(3, out.length);
+        assertEquals(true, out[0].length() <= ScoringTable.MAX_PDF_LINE);
+        assertEquals(false, out[0].contains("  "));
+        assertEquals("", out[1]);
+        assertEquals("가상 항목 30 정량", out[2]);
+        ScoringTable.fromPageLines(page(out));   // 시간 제한 안에 끝나기만 하면 된다
+    }
 }

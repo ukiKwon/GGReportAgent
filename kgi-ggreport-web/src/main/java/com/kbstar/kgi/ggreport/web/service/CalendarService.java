@@ -42,7 +42,8 @@ import java.util.regex.Pattern;
  * NEXT 152 — 머리 띠 [주요 일정] 월 달력 읽기(모든 사용자, GET /me/calendar). <b>읽기만</b>: 쓰기·쪽지 훑기 없음.
  * 내용 = 행사 5종(EventSchedules.EVENTS) + 제출 마감. 목표(GOAL) 건만, 중단(CANCELLED) 제외, 진행 건은 목표 건마다 1줄(ExecHomeService.pick 과 같은 규칙).
  * 누가 무엇을(사용자 12-07, docs/화면규칙/00_공통.md '머리 띠 [일정표] 단추'):
- *   대표·본부장·영업부장 = OrgScope.reach 그대로(/exec-home 과 같은 범위, 넓히지 않음) ·
+ *   대표 = OrgScope.reach 그대로 · 12-13 사용자: 모든 부장(영업·기관IT)·본부장 = 대표와 같은 항목 집합(EventSchedules.sharedEventViewer, BROKEN 제외),
+ *   자기 범위 밖 항목은 칸 제한(in_scope=false, 건 번호·장소 null — 이름·일시만). 조직 꺼짐에서 쓰기 후보 역할도 대표도 아닌 공유 열람자는 모두 칸 제한(fail-closed) ·
  *   영업팀장 = 팀 작업 · 영업팀 = 내 작업(기본)/팀 작업(scope=team) — PrepBoardService.inScope 그대로 ·
  *   관리자 = 전산 역할(전산팀·전산팀장) ∧ PermissionService.canAdmin — 전체(보기만). 관리자 메뉴 예외만 받은 다른 역할은 관리자가 아니다(security M2) ·
  *   재무(예산팀·예산팀장) = 가격결정위원회·이사회만, 전체 기관 ·
@@ -129,6 +130,11 @@ public class CalendarService {
         boolean adminCandidate = OrgScope.isItRole(me);   // security M2 — 관리자 = 전산 역할 ∧ 관리자 메뉴(메뉴 예외만으로는 데이터 범위가 넓어지지 않는다)
         String kind = kindOf(me, adminCandidate && permissions.canAdmin(me.getEmpNo()));
         OrgScope.Reach reach = assignments.reach(me);
+        // 12-13 사용자 — 모든 부장(영업·기관IT)과 본부장은 대표와 같은 행사·제출 마감 범위를 받는다(BROKEN 제외). 범위 밖 항목은 칸 제한(in_scope=false).
+        boolean shared = EventSchedules.sharedEventViewer(me, reach);
+        if (shared) { kind = K_REACH; }
+        // fail-closed(ExecHomeService.buildEvents 의 closed 와 같다) — 조직 꺼짐(deptCds==null)에서 쓰기 후보 역할도 대표도 아닌 공유 열람자는 모든 항목이 칸 제한
+        boolean allLimited = shared && reach.deptCds == null && !EventSchedules.mayWriteRole(me) && !OrgScope.isCeo(me);
         boolean broken = reach.mode == OrgScope.Mode.BROKEN;
         boolean closed = K_NONE.equals(kind) || (broken && !K_REACH.equals(kind) && !K_SALES.equals(kind));
 
@@ -166,11 +172,14 @@ public class CalendarService {
         }
         Set<String> none = Collections.emptySet();
         List<BidPrep> selected = new ArrayList<BidPrep>();
+        Set<String> limitedBids = new HashSet<String>();   // 공유 열람자에게 칸 제한으로 실리는 건
         for (BidPrep p : cases) {
             String bid = p.getBidCaseId();
             boolean in;
             if (K_REACH.equals(kind)) {
-                in = assignments.inReach(p, reach, caseDepts);
+                boolean inR = !allLimited && assignments.inReach(p, reach, caseDepts);
+                in = shared || inR;
+                if (shared && !inR) { limitedBids.add(bid); }
             } else if (K_SALES.equals(kind)) {
                 in = PrepBoardService.inScope(applied, p, me.getEmpNo(), active.containsKey(bid) ? active.get(bid) : none, none, team)
                         && (PrepBoardService.SCOPE_MINE.equals(applied) || reach.deptCds == null || assignments.inReach(p, reach, caseDepts));
@@ -208,6 +217,7 @@ public class CalendarService {
                 String caseStatus = PrepStage5.status(p.getStateCd(), p.getOpenedAt(), mk);
                 Set<ProposalAccess.Sec> secs = gated.get(bid);   // null = 구간 가림 없음
                 boolean any = false;
+                boolean limited = limitedBids.contains(bid);   // 칸 제한 — 건 번호(상세 연결)·장소를 비우고 이름·일시만(in_scope=false)
                 for (String ev : EventSchedules.EVENTS) {
                     if (finance && !FINANCE_EVENTS.contains(ev)) { continue; }
                     if (secs != null && !secs.contains(ProposalAccess.secOf(ev))) { continue; }
@@ -219,14 +229,15 @@ public class CalendarService {
                     EventSched es = sched.get(EventSchedReader.key(bid, ev));
                     boolean timePlace = wide || EventSchedules.PT.equals(ev);
                     Map<String, Object> m = new LinkedHashMap<String, Object>();
-                    m.put("bid_case_id", bid);
+                    m.put("bid_case_id", limited ? null : bid);
                     m.put("institution_name", p.getInstitutionName());
                     m.put("event_cd", ev);
                     m.put("plan_date", date);
                     m.put("start_time", es == null || !timePlace ? null : es.getStartTime());
-                    m.put("place", es == null || !timePlace ? null : es.getPlace());
+                    m.put("place", limited || es == null || !timePlace ? null : es.getPlace());
                     m.put("event_status", st);
                     m.put("case_status", caseStatus);
+                    m.put("in_scope", !limited);
                     events.add(m);
                     any = true;
                 }
@@ -247,10 +258,11 @@ public class CalendarService {
                             due.put("basis", sd != null ? sd.basis : ExecHomeService.BASIS_EXPIRY);
                             due.put("done", PrepBoardService.DONE.equals(mk.get(PrepSteps.PROPOSAL_SUBMIT)));
                             Map<String, Object> m = new LinkedHashMap<String, Object>();
-                            m.put("bid_case_id", bid);
+                            m.put("bid_case_id", limited ? null : bid);
                             m.put("institution_name", p.getInstitutionName());
                             m.put("submit_deadline", due);
                             m.put("case_status", caseStatus);
+                            m.put("in_scope", !limited);
                             deadlines.add(m);
                             any = true;
                         }

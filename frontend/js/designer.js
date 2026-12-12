@@ -391,10 +391,10 @@
     const body = items.length
       ? items.map(function (it) { return boardRowHtml(it, team, today, selectedId); }).join('')
       : '<tr class="tb-empty"><td><span class="sr-only">비어 있음</span>—</td>' + '<td>—</td>'.repeat(6) + '</tr>';
-    const note = items.length ? '' : '<p class="tb-note">' + esc(p.read_only === true ? '보이는 범위에 제안서 작업이 없습니다.' : !team
+    const note = items.length ? '' : '<p class="gd-foot tb-note" role="status">' + esc(p.read_only === true ? '보이는 범위에 제안서 작업이 없습니다.' : !team
       ? '이 계정에는 작업함에서 맡는 제안서 작업이 없습니다.'
       : sc === 'team' ? '우리 팀 범위에 보이는 제안서 작업이 없습니다.'
-        : '배정받은 제안서 작업이 없습니다. 제안팀 구성·배정에서 담당으로 넣으면 여기에 나타납니다.') + '</p>';
+        : '배정받은 제안서 작업이 없습니다. 제안서 담당자 배정이 승인되면 작업이 생겨 여기에 나타납니다.') + '</p>';
     const key = '<p class="tb-key"><span>부서 단계</span>' +
       ['REQUESTED', 'WORKING', 'SUBMITTED', 'APPROVED'].map(function (s) {
         return chipHtml({ text: STAGE_CHIP[s][0], cls: STAGE_CHIP[s][1], glyph: STAGE_CHIP[s][2] });
