@@ -154,12 +154,12 @@ test('--mark-applied 옵션 파싱', () => {
 });
 
 test('planMark: 대상·이미 기록·파일 없음·검사 없음', () => {
-  const files = ['033', '036', '099'].map((v) => ({ version: v, name: `${v}_x.sql`, sha: 'a'.repeat(64) }));
+  const files = ['033', '036', '034'].map((v) => ({ version: v, name: `${v}_x.sql`, sha: 'a'.repeat(64) }));
   const applied = new Map([['036', { file_name: '036_x.sql', checksum: 'a'.repeat(64) }]]);
-  const p = planMark(['033', '036', '099', '098'], files, applied);
+  const p = planMark(['033', '036', '034', '098'], files, applied);
   assert.deepEqual(p.targets.map((f) => f.version), ['033']);
   assert.deepEqual(p.skipped, ['036']);
-  assert.equal(p.errors.length, 2);   // 099 검사 없음, 098 파일 없음
+  assert.equal(p.errors.length, 2);   // 034 검사 없음, 098 파일 없음
 });
 
 test('SCHEMA_PROBES: 실제 db/mysql 에 있는 번호만, 쿼리는 SELECT 한 문장', () => {

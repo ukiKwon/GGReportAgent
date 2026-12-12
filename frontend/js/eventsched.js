@@ -218,13 +218,13 @@
     const bad = v.rangeErr ? ' aria-invalid="true"' : '';
     const period = '<div class="eh-frow"><span class="eh-fl" id="evs-pd-l">조회 기간</span><span class="evs-pd" role="group" aria-labelledby="evs-pd-l"><input type="date" id="evs-from" aria-label="시작일" value="' + E(from) + '"' + bad + '><span aria-hidden="true">~</span>' +
       '<input type="date" id="evs-to" aria-label="종료일" value="' + E(to) + '"' + bad + '><button type="button" data-evs-act="range">조회</button></span>' + (v.rangeErr ? '<p class="evs-pderr" role="alert">' + E(v.rangeErr) + '</p>' : '') + '</div>';
-    const mineBox = viewer ? '<label class="eh-ck"><input type="checkbox" id="evs-mine"' + (v.mine ? ' checked' : '') + '> 참석 행사만 보기</label>' + (v.mine && r.mineHid ? '<span class="db-why">다른 행사 ' + r.mineHid + '건 숨김</span>' : '') : '';
+    const mineBox = viewer ? '<label class="eh-ck"><input type="checkbox" id="evs-mine"' + (v.mine ? ' checked' : '') + '> 참석 행사만 보기</label>' : '';
     const seg =[['all', '전체']].concat(eh.EVENT_CODES.map(function (c) { return [c, eh.EVENT_LABEL[c]]; })).map(function (k) {
       return '<button type="button" data-evs-kind="' + esc(k[0]) + '" aria-pressed="' + (k[0] === (v.kind || 'all')) + '">' + esc(k[1]) + '</button>';
     }).join('');
     const filters = '<div class="eh-filters">' + period + '<div class="eh-frow"><span class="eh-fl">행사 종류</span><div class="eh-seg" role="group" aria-label="행사 종류로 거르기">' + seg + '</div></div>' +
-      '<div class="eh-frow">' + mineBox + '<label class="eh-ck"><input type="checkbox" id="evs-pastex"' + (v.pastEx ? ' checked' : '') + '> 지난 행사는 제외</label><span class="db-why">' + (v.pastEx ? '지난 행사 ' + r.pastHid + '건 숨김' : '') + '</span>' +
-      '<span class="eh-cnt">행사 ' + r.list.length + '건</span><button type="button" data-evs-act="csv">엑셀 내려받기</button></div></div>';
+      '<div class="eh-frow">' + mineBox + '<label class="eh-ck"><input type="checkbox" id="evs-pastex"' + (v.pastEx ? ' checked' : '') + '> 지난 행사는 제외</label>' +
+      '<span class="eh-cnt">행사 ' + r.list.length + '건</span><button type="button" data-evs-act="xlsx">엑셀 내려받기</button></div></div>';
     const desc = v.dir === 'desc';
     const field = rows.reduce(function (a, e) { return a || (es.OWN_LABEL[e.attend_field] ? e.attend_field : ''); }, '');
     const mineTh = function (k) { return field === k ? ' class="evs-mine"' : ''; };
@@ -269,6 +269,7 @@
     } catch (e) { return fallback; }
   };
   es.XLSX_FAIL_MSG = '엑셀 파일을 만들지 못했습니다. 서버에 연결되지 않았습니다. 잠시 뒤 [엑셀 내려받기]를 다시 누르세요.';
+  es.XLSX_SERVER_MSG = '엑셀 파일을 만들지 못했습니다. 잠시 뒤 [엑셀 내려받기]를 다시 누르세요.';
   es.XLSX_LOGIN_MSG = '로그인한 뒤 다시 열어 주세요.';
   es.XLSX_DONE_MSG = '엑셀 파일을 내려받았습니다.';
   es.rangeHtml = function (data) { return '보는 범위 <b>' + E(eh.scopeText(data && data.scope)) + '</b>'; };
@@ -630,15 +631,15 @@
     const url = es.xlsxQuery(S, viewerNow(), from, to), t = todayNow();
     xlsxBusy = true; if (btn) btn.disabled = true;
     const fin = function () { xlsxBusy = false; if (btn) btn.disabled = false; };
-    const fail = function (text) { fin(); line(text, true); announce(text); };
+    const fail = function (text) { fin(); line(text, true); };
     fetch(url, { method: 'GET', headers: { 'X-Screen-Id': es.SCREEN, 'X-Button-Id': es.BTN.excel } }).then(function (r) {
       if (r.status === 403) { fail(es.DENIED_MSG); return; }
       if (r.status === 401) { fail(es.XLSX_LOGIN_MSG); return; }
-      if (!r.ok) { fail(es.XLSX_FAIL_MSG); return; }
+      if (!r.ok) { fail(es.XLSX_SERVER_MSG); return; }
       const name = es.xlsxName(r.headers && r.headers.get ? r.headers.get('Content-Disposition') : '', t);
       return r.blob().then(function (blob) {
         root.exporter._download(name, blob, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        fin(); line(es.XLSX_DONE_MSG, false); announce(es.XLSX_DONE_MSG);
+        fin(); line(es.XLSX_DONE_MSG, false);
       });
     }).catch(function () { fail(es.XLSX_FAIL_MSG); });
   }
@@ -654,7 +655,7 @@
     if (act === 'retry') { load(es.BTN.refresh); return; }
     if (act === 'clear') { S.kind = 'all'; S.pastEx = false; S.mine = false; paint(); refocus('[data-evs-kind="all"]'); announce('거르기를 지웠습니다.'); return; }
     if (act === 'range') { search(); return; }
-    if (act === 'csv') { downloadXlsx(b); return; }
+    if (act === 'xlsx') { downloadXlsx(b); return; }
     if (act === 'sort') { S.dir = S.dir === 'asc' ? 'desc' : 'asc'; paint(); refocus('[data-evs-act="sort"]'); announce(S.dir === 'asc' ? '가까운 날짜 순' : '먼 날짜 순'); return; }
     if (b.id === 'evs-cases') { if (root.app && root.app.openNavItem && root.nav) root.app.openNavItem(root.nav.EXEC_CASES_ID); return; }
     if (b.hasAttribute('data-evs-sum')) { if (eh.openSummary) eh.openSummary(b.getAttribute('data-evs-sum'), b); return; }

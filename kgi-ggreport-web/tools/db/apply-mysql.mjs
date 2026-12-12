@@ -210,6 +210,39 @@ export const SCHEMA_PROBES = {
   '058': probe(hasTables(['BOARD_MINUTES_SPEAKER'])),
   '059': probe(hasCodes('TARGET_TAG', ['REGAIN'])),   // REGAIN 행(INSERT). NEW 의 SORT_NO 는 관리자가 바꿀 수 있어 판정에서 뺌
   '060': probe(hasTables(['INST_NEWS_IMPORT', 'INST_NEWS_ITEM']), hasCodes('PLAN_ACTION', ['NEWS_IMPORT'])),
+  '061': probe(hasColumns('INST_BID_TARGET', ['WATCH_EMP_NO']), hasIndex('INST_BID_TARGET', 'IDX_IBT_WATCH')),   // 관심 주인 칸 + 인덱스(NEXT 174)
+  // ---- 062~099 (NEXT 174 후속). 표·칸·인덱스·코드는 파일이 만드는 것 전부 — 반만 적용된 경우도 잡는다 ----
+  '062': probe(hasCodes('PREP_EVENT', ['OPEN_START'])),
+  '063': probe(hasColumns('INST_BID_TARGET', ['AIM_RANK_CD']), hasColumns('INST_BID_TARGET_REQ_ITEM', ['AIM_RANK_CD']), hasCodes('TARGET_AIM_RANK', ['FIRST', 'SECOND', 'SINGLE', 'MAIN_BANK'])),
+  '064': probe(hasColumns('BID_CASES', ['BID_SUBJECT_CD', 'BID_SUBJECT_ETC']), hasCodes('BID_SUBJECT', ['MAIN_BANK', 'FUND_MGMT', 'CORP_CARD', 'ETC'])),
+  '065': probe(hasColumns('BID_CASES', ['BID_RANK_CD'])),
+  '066': probe(hasColumns('INST_BID_TARGET', ['BID_SUBJECT_CD', 'BID_SUBJECT_ETC', 'BID_CASE_ID', 'AIM_RANK_ETC']), hasIndex('INST_BID_TARGET', 'IDX_IBT_CASE'), hasColumns('INST_BID_TARGET_REQ_ITEM', ['BID_SUBJECT_CD', 'BID_SUBJECT_ETC', 'AIM_RANK_ETC']), hasCodes('TARGET_AIM_RANK', ['OTHER'])),
+  '067': probe(hasCodes('DASH_MARK', ['WON', 'LOST'])),
+  '068': probe(hasColumns('BOARD_MATERIAL', ['AGENDA_NO'])),
+  '069': probe(hasTables(['BID_PREP_DOC_ITEM'])),
+  '070': probe(hasTables(['BID_PREP_DOC_LINK'])),
+  '071': probe(hasCodes('PREP_EVENT', ['DOC_ADD', 'DOC_EDIT', 'DOC_DEL', 'DOC_LINK', 'DOC_UNLINK']), hasCodes('PREP_DOC_KIND', ['REQ', 'OPT', 'NA'])),
+  '072': probe(hasTables(['MIG072_TARGET_TAG']), hasCodes('TARGET_TAG', ['RETAIN_PRIVATE', 'NEW_PRIVATE'])),
+  '074': probe(hasTables(['MENU_ORDER_HEAD', 'MENU_ORDER'])),
+  '075': probe(hasColumns('BID_PREP_DOC_ITEM', ['CHECKED_YN', 'CHECKED_BY', 'CHECKED_AT', 'CHECKED_VERIFIED']), hasCodes('PREP_EVENT', ['DOC_CHECK', 'DOC_UNCHECK'])),
+  '076': probe(hasColumns('BID_PREP_DOC_ITEM', ['NA_REASON_CD']), hasCodes('PREP_DOC_NA_REASON', ['01', '02'])),
+  '077': probe(hasTables(['BID_PREP_PLAN'])),
+  '078': probe(hasColumns('BID_PREP', ['ORIGIN_CD', 'ORIGIN_EMP_NO']), hasIndex('BID_PREP', 'IDX_BP_ORIGIN'), hasCodes('PREP_ORIGIN', ['GOAL', 'WATCH']), hasCodes('PREP_EVENT', ['WATCH_TO_GOAL'])),
+  '079': probe(hasTables(['BID_PREP_STAGE']), hasColumns('BID_PREP_PLAN', ['DATE_TBD_YN'])),
+  '080': probe(hasTables(['ORG_UNIT', 'USER_ORG_SCOPE', 'BID_CASE_DEPT']), hasColumns('USERS', ['ORG_UNIT_CD']), hasIndex('USERS', 'IDX_USERS_ORG')),
+  '081': probe("(SELECT COUNT(*) FROM ORG_UNIT WHERE UNIT_CD IN ('GRP_INST','D_INST_SALES','T_SALES_LOCAL','T_SALES_PUBLIC','D_INST_BIZ','T_BIZ_COURT','T_BIZ_HOSP','D_INST_IT','T_IT_LOCAL','T_IT_COURT'))=10", hasCodes('ORG_MODE', ['ENFORCE'])),
+  '082': probe(hasTables(['BID_IT_ASSIGNMENT', 'BID_IT_ASSIGN_LOG'])),
+  '083': probe(hasColumns('BID_PREP_DOC_ITEM', ['COPIES_TEXT', 'FORM_NOTE', 'GROUP_NAME', 'SRC_ATTACH_ID', 'SRC_PAGE', 'SRC_LINE', 'SRC_RUN_ID']), hasTables(['BID_PREP_DOC_IMPORT', 'BID_PREP_DOC_SRC']), hasCodes('PREP_EVENT', ['DOC_IMPORT'])),
+  '084': probe(hasColumns('BID_PREP_DOC_ITEM', ['UNUSED_YN', 'UNUSED_BY', 'UNUSED_AT', 'UNUSED_VERIFIED']), hasCodes('PREP_EVENT', ['DOC_UNUSE', 'DOC_RESTORE'])),
+  '087': probe(hasColumns('BID_PREP_STAGE', ['FACT_DATE'])),
+  '091': probe(hasTables(['BID_PREP_CMT_SET', 'BID_PREP_CMT_ROW', 'BID_PREP_CMT_MEMO'])),
+  '092': probe(hasColumns('BID_IT_ASSIGNMENT', ['KIND_CD', 'REQ_ID']), hasColumns('BID_IT_ASSIGN_LOG', ['REQ_ID']), hasTables(['BID_PROPOSAL_REQ'])),
+  '094': probe(hasTables(['BID_EVENT_SCHED', 'BID_EVENT_REMIND'])),
+  '095': probe("(SELECT COUNT(*) FROM INSTITUTIONS WHERE NAME_KO IN ('강원특별자치도영월의료원','국립강원전문과학관','한국수치모델개발원','한국체육대학교'))=4"),   // 데이터 INSERT — 이름 기준(파일의 NOT EXISTS 와 같은 기준)
+  '096': probe(hasColumns('BID_PREP_STAGE', ['CONSULTATION_CD'])),
+  '098': probe(hasColumns('TASKS', ['LAST_DECISION_CD', 'LAST_DECIDED_BY', 'LAST_DECIDED_AT'])),
+  // 099 는 INSERT 만 한다(대상이 0건일 수도 있어 행 존재로는 판정 못 함) — 파일이 채우려던 조건에 아직 남은 건이 0이면 적용(또는 불필요) 상태.
+  '099': probe("(SELECT COUNT(*) FROM BID_PREP P WHERE P.STATE_CD IN ('IN_PROGRESS','APPROVAL_PENDING','WRITABLE','WRITING') AND P.ORIGIN_CD='GOAL' AND CHAR_LENGTH(P.BID_CASE_ID)<=56 AND EXISTS (SELECT 1 FROM BID_IT_ASSIGNMENT A WHERE A.BID_CASE_ID=P.BID_CASE_ID AND A.ACTIVE_YN=1 AND A.KIND_CD='DS') AND NOT EXISTS (SELECT 1 FROM TASKS T WHERE T.BID_CASE_ID=P.BID_CASE_ID AND T.TEAM='디자이너'))=0"),
   '100': probe(hasColumns('BID_PREP_CMT_ROW', ['AMT_TOTAL'])),   // 칸 존재(INSERT 변환 여부는 보지 않는다 — 반쯤 적용 뒤 손으로 마무리한 경우 기록용)
   '102': probe(hasIndex('APPROVAL_REQUEST', 'IDX_AR_STATUS_TYPE')),   // NEXT 172 — 인덱스 존재
   '103': probe(hasTables(['MIG103_DOC_UNUSE'])),   // NEXT 175 — 기록표 존재(데이터 이동 파일이라 표 하나로 판정)

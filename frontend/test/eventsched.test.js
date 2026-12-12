@@ -52,7 +52,7 @@ test('엑셀(xlsx): 서버 주소·파라미터 조립, 파일 이름, 단추·�
   assert.strictEqual(es.xlsxName("attachment; filename*=UTF-8''%E0%A4%A", TODAY), '주요일정_2026-12-07.xlsx', '깨진 이름은 기본 이름');
   assert.strictEqual(typeof es.csvText, 'undefined');
   const h = es.bodyHtml({ kind: 'all', pastEx: true }, DATA, TODAY);
-  assert.ok(h.indexOf('<button type="button" data-evs-act="csv">엑셀 내려받기</button>') > 0);
+  assert.ok(h.indexOf('<button type="button" data-evs-act="xlsx">엑셀 내려받기</button>') > 0);
   assert.ok(SRC.indexOf('root.exporter._download(name, blob') > 0 && SRC.indexOf('xlsxBusy') > 0);
 });
 
@@ -94,7 +94,7 @@ test('참석 행사만 보기(대표 계정): my_attend 가 ATTEND 인 1건만 �
   const rows = ['ATTEND', 'ABSENT', 'PENDING', 'UNSET'].map(function (c, i) { return ev({ bid_case_id: 'M' + i, attend_field: 'CEO', attend_ceo: c, my_attend: c }); });
   const h = es.bodyHtml({ kind: 'all', pastEx: true, viewer: true, mine: true }, { rows: rows }, TODAY);
   assert.ok(h.indexOf('data-evs-case="M0"') > 0 && h.indexOf('data-evs-case="M1"') < 0 && h.indexOf('data-evs-case="M2"') < 0 && h.indexOf('data-evs-case="M3"') < 0);
-  assert.ok(h.indexOf('id="evs-mine" checked> 참석 행사만 보기') > 0 && h.indexOf('다른 행사 3건 숨김') > 0 && h.indexOf('행사 1건') > 0);
+  assert.ok(h.indexOf('id="evs-mine" checked> 참석 행사만 보기') > 0 && h.indexOf('건 숨김') < 0 && h.indexOf('행사 1건') > 0);
 });
 
 test('PENDING(대기) 보존: 표·부장 칸·수정 창·저장 본문에서 UNSET 으로 바뀌지 않고, 선택지에 - 는 없다', function () {
@@ -172,7 +172,7 @@ test('표 마크업: 열 이름(고치기·마지막 변경 없음)·행 더블�
 
 test('거르기: 지난 행사 제외(기본)·종류 단추·빈 표 9열 1행·거르기 지우기', function () {
   const h = es.bodyHtml({ kind: 'all', pastEx: true }, DATA, TODAY);
-  assert.ok(h.indexOf('id="evs-pastex" checked') > 0 && h.indexOf('지난 행사 1건 숨김') > 0);
+  assert.ok(h.indexOf('id="evs-pastex" checked') > 0 && h.indexOf('건 숨김') < 0);
   assert.ok(h.indexOf('data-evs-case="B3"') < 0, '지난 행사 숨김');
   assert.ok(h.indexOf('행사 4건') > 0);
   const only = es.bodyHtml({ kind: 'PT', pastEx: true }, DATA, TODAY);

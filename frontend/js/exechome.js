@@ -293,8 +293,7 @@
     }).join('');
     const filters = '<div class="eh-filters"><div class="eh-frow"><span class="eh-fl">행사 종류</span><div class="eh-seg" role="group" aria-label="행사 종류로 거르기">' + seg + '</div></div>' +
       '<div class="eh-frow"><label class="eh-ck"><input type="checkbox" id="eh-mine"' + (mineOn ? ' checked' : '') + '> 참석 행사만 보기</label>' +
-      '<span class="db-why">' + (mineOn ? '다른 행사 ' + r.mineHid + '건 숨김' : '') + '</span>' +
-      '<label class="eh-ck"><input type="checkbox" id="eh-pastex"' + (v.pastEx ? ' checked' : '') + '> 지난 행사는 제외</label><span class="db-why">' + (v.pastEx ? '지난 행사 ' + r.pastHid + '건 숨김' : '') + '</span>' +
+      '<label class="eh-ck"><input type="checkbox" id="eh-pastex"' + (v.pastEx ? ' checked' : '') + '> 지난 행사는 제외</label>' +
       '<span class="eh-cnt">행사 ' + r.list.length + '건</span></div></div>';
     const head = '<thead><tr><th scope="col" rowspan="2" aria-sort="' + t[0] + '">' + sortTh('날짜', 'events', v.evDir) + '</th><th scope="col" rowspan="2">시간</th><th scope="col" rowspan="2">행사</th><th scope="col" rowspan="2">기관</th><th scope="col" rowspan="2">장소</th>' +
       '<th scope="colgroup" colspan="3" class="eh-grp">참석</th></tr><tr><th scope="col">대표</th><th scope="col">본부장</th><th scope="col">부장</th></tr></thead>';

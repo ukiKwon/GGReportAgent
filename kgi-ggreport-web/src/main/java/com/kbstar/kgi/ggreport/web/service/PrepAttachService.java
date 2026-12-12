@@ -208,6 +208,9 @@ public class PrepAttachService {
                 throw coded(409, "STAGE_NON_TARGET", "대상 아님으로 정한 단계에는 자료를 올릴 수 없습니다.");
             }
         }
+        if (KIND_AGREE_DOC.equals(task)) {   // NEXT 172 P2 — 결과발표 '탈락'이면 협약 자료를 올리지 못한다(비대상·미선택·협약 완료 뒤는 허용)
+            requireNotLost(bidCaseId, "탈락으로 기록된 건이라 협약 자료를 올릴 수 없습니다. 결과가 바뀌었으면 결과발표에서 다시 고르세요.");
+        }
         String stageStep = stageStepOf(task);   // 건 잠금 뒤 — 해당 단계의 '명시' 개정이 NON_TARGET 이면 막는다(추정 NA 는 막지 않음, 개정 없으면 기존 동작)
         if (stageStep != null && meetings.isNonTarget(bidCaseId, stageStep, true)) {
             throw coded(409, "STAGE_NON_TARGET", "대상 아님으로 정한 단계에는 자료를 올릴 수 없습니다.");
@@ -488,6 +491,9 @@ public class PrepAttachService {
         if (isPtKind(a.getTaskCd())) {
             requireRateCaseOpen(bidCaseId, "끝난 건의 발표 자료는 삭제할 수 없습니다.");
         }
+        if (KIND_AGREE_DOC.equals(a.getTaskCd())) {   // NEXT 172 P2 — 탈락 건만 막는다(협약 완료 뒤에는 그대로 삭제 가능)
+            requireNotLost(bidCaseId, "탈락으로 기록된 건이라 협약 자료를 지울 수 없습니다. 결과가 바뀌었으면 결과발표에서 다시 고르세요.");
+        }
         if (mapper.countRefUse(bidCaseId, id) > 0) {
             throw coded(409, "ATTACH_IN_USE", "확정본으로 지정된 첨부는 삭제할 수 없습니다. 먼저 확정본 지정을 해제하세요.");
         }
@@ -513,6 +519,13 @@ public class PrepAttachService {
         Map<String, String> fm = new HashMap<String, String>();
         for (PrepBoardCheck k : mapper.selectStageMarksOfForUpdate(bidCaseId)) { fm.put(k.getColCd(), k.getMarkCd()); }
         if (PrepStage5.isFinal(fm)) { throw coded(409, "CASE_CLOSED", message); }
+    }
+
+    /** 건 잠금 뒤에만 부른다 — 결과발표(RESULT)가 '탈락'(LOST)이면 409 CASE_CLOSED. 비대상(NA)·미선택·선정은 통과. */
+    private void requireNotLost(String bidCaseId, String message) {
+        for (PrepBoardCheck k : mapper.selectStageMarksOfForUpdate(bidCaseId)) {
+            if ("RESULT".equals(k.getColCd()) && PrepStage5.R_LOST.equals(k.getMarkCd())) { throw coded(409, "CASE_CLOSED", message); }
+        }
     }
 
     /** 제안발표(PT) 자료 종류인가(PT_DOC·PT_SCRIPT). null 이면 false. */

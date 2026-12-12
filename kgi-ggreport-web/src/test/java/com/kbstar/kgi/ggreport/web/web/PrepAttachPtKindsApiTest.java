@@ -292,6 +292,24 @@ public class PrepAttachPtKindsApiTest {
         assertEquals(1, detailAs(SALES).path("agree_doc_count").asInt());
     }
 
+    /** NEXT 172 P2(팀 결정 A) — 결과발표 '탈락'이면 협약 자료 올리기·삭제 모두 409 CASE_CLOSED. 비대상·미선택은 허용. */
+    @Test
+    public void 결과발표_탈락이면_협약_자료_올리기_삭제_409_비대상과_미선택은_허용() throws Exception {
+        long first = uploaded(SALES, "AGREE_DOC", "협약.docx", docx("가상 협약 자료"));   // 미선택 — 허용
+        insertCheck("RESULT", "NA");   // 비대상 — 허용
+        uploaded(SALES, "AGREE_DOC", "협약2.pdf", pdf());
+        jdbc.update("DELETE FROM BID_PREP_CHECK WHERE BID_CASE_ID=? AND COL_CD='RESULT'", bid);
+        insertCheck("RESULT", "LOST");   // 탈락 — 막음
+        MvcResult up = upload(SALES, "AGREE_DOC", "협약3.docx", docx("가상"));
+        assertEquals(body(up), 409, status(up));
+        assertTrue(body(up), body(up).contains("CASE_CLOSED"));
+        MvcResult v = mockMvc.perform(post(listPath() + "/" + first + "/void").contentType(MediaType.APPLICATION_JSON)
+                .content("{}").header("X-Emp-No", SALES)).andReturn();
+        assertEquals(body(v), 409, status(v));
+        assertTrue(body(v), body(v).contains("CASE_CLOSED"));
+        assertEquals(2, count("SELECT COUNT(*) FROM BID_PREP_ATTACH WHERE BID_CASE_ID=? AND TASK_CD='AGREE_DOC' AND VALID_YN=1", bid));
+    }
+
     @Test
     public void PT_대상_아님은_409_STAGE_NON_TARGET_끝난_건은_올리기_삭제_모두_409_CASE_CLOSED() throws Exception {
         long id = uploaded(SALES, DOC, "a.pptx", pptx("가상"));
