@@ -18,7 +18,7 @@ code{background:#f0efeb;padding:0 4px;border-radius:2px}
 .shot a{margin-right:10px;font-size:12px}
 </style></head><body>
 <header><h1>시험 결과 — 입찰공고에서 제안서 작성까지</h1>
-<p>2026-12-11 시험 · <b>12-13 00:15 갱신(빌드 ef5022ee)</b> · 시험 빌드 d77ff9fc(일부 열람은 fa12b576) · 화면에서 직접 눌러 확인 · <b>소스는 고치지 않았습니다</b></p></header>
+<p>2026-12-11 시험 · <b>12-13 01:10 갱신(빌드 01ffc3de)</b> · 시험 빌드 d77ff9fc(일부 열람은 fa12b576) · 화면에서 직접 눌러 확인 · <b>소스는 고치지 않았습니다</b></p></header>
 <main>
 <div class="how">
 <b>고른 기관</b>: 한국체육대학교(공고번호 R26BK01860107, 공고일 2026-11-27). 접수 마감이 확정된 다가오는 건이 없어, 시나리오대로 목록 맨 위 건을 골랐습니다.<br>
@@ -28,7 +28,7 @@ code{background:#f0efeb;padding:0 4px;border-radius:2px}
 </div>
 
 <h2 class="day">지금 상태 (12-12 19:25 갱신)</h2>
-<div class="how"><b>고침 14 · 정상 확인 1 · 보류 3 · 안 고침 0</b>. 8080 빌드 <b>ef5022ee</b> — 열려 있던 화면은 Ctrl+F5. 12-11 17:25 뒤 바뀐 줄은 <b>12-12</b> 표시가 붙어 있고, 커밋 기록 기준입니다(화면에서 다시 눌러 보지는 않음). ⑯⑰은 기능 정리 질문 3개(NEXT 168)의 답을 받은 뒤 고칩니다.</div>
+<div class="how"><b>고침 14 · 정상 확인 1 · 보류 3 · 안 고침 0</b>. 8080 빌드 <b>01ffc3de</b> — 열려 있던 화면은 Ctrl+F5. 12-11 17:25 뒤 바뀐 줄은 <b>12-12</b> 표시가 붙어 있고, 커밋 기록 기준입니다(화면에서 다시 눌러 보지는 않음). ⑯⑰은 기능 정리 질문 3개(NEXT 168)의 답을 받은 뒤 고칩니다.</div>
 <table><tr><th>번호</th><th>상태</th><th>커밋·사유</th></tr>
 <tr><td class="mid">①</td><td class="mid"><span class="tag t-f">고침</span></td><td>be43e5b3</td></tr>
 <tr><td class="mid">②</td><td class="mid"><span class="tag t-f">고침</span></td><td>a751902e·19f4bbf5 작업 생성·요청 알림</td></tr>
@@ -167,10 +167,10 @@ code{background:#f0efeb;padding:0 4px;border-radius:2px}
 <tr><td>주요 일정</td><td>기본 조회 기간</td><td>12-12 — 한 달 전~120일 뒤로 확정(기존 기본값과 같아 코드 변경 없음)</td><td><a href="2026-12-12_2350_main_계정숫자이름_안내띠A1차.html">보기</a></td><td class="chk"><input type="checkbox"></td></tr>
 <tr><td>업무 흐름</td><td>기획이 업무 처리 흐름을 정리</td><td>12-12 — docs/화면규칙/00_업무흐름.md 초판(결정마다 planner가 갱신)</td><td><a href="2026-12-12_2350_main_계정숫자이름_안내띠A1차.html">보기</a></td><td class="chk"><input type="checkbox"></td></tr>
 <tr><td>DB 도구</td><td>계정 이름 적용 뒤 시드 L01 기록 불일치로 멈춤</td><td>12-13 69809160 — --mark-local-seed 로 기록 갱신(사용자 PC에서 확인 완료)</td><td></td><td class="chk"><input type="checkbox"></td></tr>
-<tr><td>작업함</td><td>작업이 언제 생기나 — 전산·디자인 배정 결재 승인 때(영업 작업도 함께, 관심 건은 없음)</td><td>12-13 <span class="tag t-r">개발 중</span> 규칙 확정(4518be49·89e83fea), 서버 적용 030ce6d3(DB 105 각 PC 적용 필요), 화면 정리 남음(NEXT 178)</td><td></td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>작업함</td><td>작업이 언제 생기나 — 전산·디자인 배정 결재 승인 때(영업 작업도 함께, 관심 건은 없음)</td><td>12-13 <span class="tag t-f">고침</span> 030ce6d3 — 배정 승인 때 영업+해당 팀 작업 생성(DB 105 각 PC 적용 필요). 옛 '사전준비 승인' 표시 정리는 남음(NEXT 178)</td><td><a href="2026-12-13_0100_main_작업생성시점_관심건팝업.html">보기</a></td><td class="chk"><input type="checkbox"></td></tr>
 <tr><td>기관 상세 · 제안서 확인</td><td>관심 건으로 [제안 준비완료]·배정 시 '먼저 목표 기관 결재' 팝업</td><td>12-13 <span class="tag t-r">개발 중</span> 서버 적용 030ce6d3, 팝업 화면 적용 중(NEXT 179)</td><td></td><td class="chk"><input type="checkbox"></td></tr>
-<tr><td>기관 상세</td><td>목표 결재 올린 관심 건 이름표 '관심기관 → 목표 결재 중', 한 사람이 목표 결재 중이면 다른 사람은 못 올림</td><td>12-13 <span class="tag t-r">개발 중</span> 규칙 e24d52e2. 한 사람만 규칙은 서버에 이미 있음(같은 기관·금고 자리, 연도 무관). 이름표는 화면 적용 중</td><td></td><td class="chk"><input type="checkbox"></td></tr>
-<tr><td>전체(보기용)</td><td>고친 프런트 화면을 화면별 시간순 애니메이션(빨리 감기)으로 보기</td><td>12-13 <span class="tag t-r">만드는 중</span> docs/design_history/timelapse/index.html</td><td></td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>기관 상세</td><td>목표 결재 올린 관심 건 이름표 '관심기관 → 목표 결재 중', 한 사람이 목표 결재 중이면 다른 사람은 못 올림</td><td>12-13 <span class="tag t-f">고침</span> 01ffc3de 이름표 적용, 한 사람만 규칙은 서버에 이미 있음(같은 기관·금고 자리, 연도 무관)</td><td><a href="2026-12-13_0100_main_작업생성시점_관심건팝업.html">보기</a></td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>전체(보기용)</td><td>고친 프런트 화면을 화면별 시간순 애니메이션(빨리 감기)으로 보기</td><td>12-13 <span class="tag t-f">고침</span> 9e20795a — 211장·16화면, 빨리 감기</td><td><a href="../design_history/timelapse/index.html">보기</a></td><td class="chk"><input type="checkbox"></td></tr>
 </table>
 
 <h2 class="day">참고</h2>
