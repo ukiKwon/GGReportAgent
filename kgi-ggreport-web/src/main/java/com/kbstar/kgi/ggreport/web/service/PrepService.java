@@ -1282,7 +1282,7 @@ public class PrepService {
         for (BidPrepTask def : mapper.selectEnabledDefs()) {
             mapper.insertTask(bidCaseId, def);
         }
-        commands.createTasksForBidCase(bidCaseId);   // 12-11 병행 — 개설과 함께 작업함 작업(영업·전산). 멱등, 관심 건은 0건(목표 전환 때 promote 가 만든다)
+        // 178 — 작업함 작업은 제안서 담당자 배정 반영 때(ProposalTeamTaskSync.ensureProposalTasks). 개설 때 만들지 않는다
         log(bidCaseId, OPEN_START, CONFIRMED, IN_PROGRESS, null, null, note, me, actor);   // 의견은 사유 칸 — 공개 범위는 canSeeReason(팀장·부장)
         sendStartNotice(me, bidCaseId, targets, notifyTo, watchCase);
         audit.record(bidCaseId, OPEN_START, "OK", CONFIRMED, null, actor, ui);   // 같은 트랜잭션 — 감사 줄이 실패하면 시작 전체가 되돌아간다(500)
@@ -1581,7 +1581,7 @@ public class PrepService {
         for (BidPrepTask def : mapper.selectEnabledDefs()) {
             mapper.insertTask(bid, def);
         }
-        commands.createTasksForBidCase(bid);   // 12-11 병행 — 승인과 같은 트랜잭션(실패하면 승인째 롤백). 멱등
+        // 178 — 작업함 작업은 제안서 담당자 배정 반영 때(ProposalTeamTaskSync.ensureProposalTasks). 개설 때 만들지 않는다
         mapper.insertLog(bid, "OPEN_APPROVE", OPEN_PENDING, IN_PROGRESS, null, r.getReqId(), null, d, verified, now);
         notifyAssigneeApplied(bid, targets, Collections.<String>emptyList(), decider);   // 12-11 사용자 — 결재로 확정된 담당자 본인에게 지정 쪽지 1통(같은 트랜잭션 — 실패하면 승인째 롤백). 승인자는 지명자일 수 없다(위 403)
         return "개설 승인: 담당자 " + targets.size() + "명 배정";
@@ -1812,7 +1812,7 @@ public class PrepService {
 
     /**
      * 사전준비 승인 승인 후처리(같은 트랜잭션). 영업부장만. 필수 과제를 다시 판정해 미완료면 409 NOT_READY(승인째 되돌아간다).
-     * 승인 = 승인 기록 + 작성 시작(WRITING 전이·세 팀 작업 생성, 12-07)이다. 오케스트레이터 5번 게이트(초안을 검토하고 쓰기 단계로 넘어오는 승인)는 다른 승인이라
+     * 승인 = 승인 기록 + 작성 시작(WRITING 전이, 12-07; 작업 생성은 178 부터 하지 않는다)이다. 오케스트레이터 5번 게이트(초안을 검토하고 쓰기 단계로 넘어오는 승인)는 다른 승인이라
      * 여기서 resume 하지 않는다(사용자 결정 2026-11-11, qa P2-1) — 그 게이트는 기존 /checkpoint 로 따로 승인한다.
      */
     @Transactional
@@ -1839,7 +1839,7 @@ public class PrepService {
         // 12-07 사용자 — 승인 즉시 작성 시작: WRITABLE→WRITING + 세 팀 작업. 같은 트랜잭션이라 실패하면 승인째 롤백.
         // 자동 시작 표지 = WRITE_START 행의 REQ_ID(수동 작성하기는 NULL), 행위자 = 승인자. WRITE_BY 도 승인자.
         requireTransit(mapper.markWriting(bid, decider.getEmpNo(), now));
-        commands.createTasksForBidCase(bid);   // 멱등, 관심 건은 0건(목표 전환 때 만든다)
+        // 178 — 작업은 만들지 않는다(제안서 담당자 배정 반영 때 생긴다). 이 전이·이력은 옛 대기 요청 호환으로 남긴다
         mapper.insertLog(bid, "WRITE_START", WRITABLE, WRITING, null, r.getReqId(), null,
                 decider.getEmpNo(), verified, now);
         return "사전준비 승인 반영 — 제안서 작성 시작";
@@ -1866,12 +1866,11 @@ public class PrepService {
             throw notReady(ev);
         }
         requireTransit(mapper.markWriting(bidCaseId, me.getEmpNo(), Times.nowIso()));
-        List<String> created = commands.createTasksForBidCase(bidCaseId);
         log(bidCaseId, "WRITE_START", WRITABLE, WRITING, null, null, null, me, actor);
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("bid_case_id", bidCaseId);
         m.put("state_cd", WRITING);
-        m.put("created_tasks", created.size());
+        m.put("created_tasks", 0);   // 178 — 작업은 제안서 담당자 배정 반영 때 생긴다(응답 모양 유지)
         if (!WatchGate.isGoal(p)) {
             m.put("tasks_deferred", true);   // 140 C2 F1 — 세 팀 작업은 목표 전환 때 만든다(키는 관심 건에만 — 목표 건 응답 모양 그대로)
         }
@@ -2360,6 +2359,9 @@ public class PrepService {
         viewer.put("can_cancel", goal ? canCancel(me, p, teamLead) : (watch.isOwner(me.getEmpNo(), p) && ABORTABLE.contains(p.getStateCd())));   // 관심 건은 ♥ 주인(D5)
         boolean watchOwner = watch.isOwner(me.getEmpNo(), p);
         viewer.put("is_watch_owner", watchOwner);   // 140 C2b — 화면이 '관심 기관 · 통계 밖'·[중단] 안내에 쓴다
+        String goalReq = goal ? null : watch.goalRequestOf(me.getEmpNo(), p);
+        viewer.put("goal_request", goalReq);                                                      // 179 — 관심 건만 NONE|MINE|OTHER, 목표 건 null
+        viewer.put("can_request_goal", !goal && watchOwner && WatchGate.GR_NONE.equals(goalReq));   // 팝업 [목표 기관 결재 요청] 활성 여부
         viewer.put("watch_case", !goal);                                    // 12-11 — 관심 건이면 담당자 고르기를 잠근다
         viewer.put("assignee_locked", !goal);                               // true = 시작은 주인 혼자, 담당자 변경은 '주인 다시 넣기·다른 담당 빼기'만
         viewer.put("can_owner_rejoin", !goal && watchOwner && !assignee && ABORTABLE.contains(p.getStateCd()));   // 12-11 이전에 시작돼 주인이 담당이 아닌 건 — [내가 다시 맡기]

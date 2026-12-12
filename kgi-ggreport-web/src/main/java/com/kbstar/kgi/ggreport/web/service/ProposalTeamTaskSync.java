@@ -25,7 +25,7 @@ import java.util.List;
  * 제안팀(영업 BID_ASSIGNMENT · 전산/디자이너 BID_IT_ASSIGNMENT)과 팀 작업 담당 칸(TASKS.ASSIGNEE)을 맞춘다(12-08).
  * ① 바뀐 직후(건 잠금 안): 빠진 사람이 담당 칸이면 — 같은 부서에 한 명만 들어오면 그 사람, 아니면 비움(다음 쓰기에서 선점). 상태는 그대로.
  * ② 쓰기 관문: 호출자가 그 부서 제안팀이고 담당 칸 글자가 지금 제안팀 누구와도 맞지 않으면(낡음) 호출자에게 넘긴다.
- * ③ 디자이너 배정 반영 때 디자이너 작업 행이 없으면 만든다(12-11 결함 ②).
+ * ③ 제안서 담당자 배정 반영 때 영업·그 종류 작업 행이 없으면 만든다(178, 디자이너는 12-11 결함 ②).
  * 예산 작업은 제안팀이 없어 다루지 않는다. 매퍼만 써서 서비스 순환이 없다. ⚠️ X-Emp-No 자기신고 위의 업무 규칙.
  */
 @Component
@@ -73,14 +73,52 @@ public class ProposalTeamTaskSync {
         if (p == null || !WatchGate.isGoal(p) || !PrepService.writeOpen(p.getStateCd())) {
             return null;
         }
-        if (tasks.selectTaskIdByTeam(bid, Teams.DESIGNER_TEAM) != null) {
+        return ensureTeamTask(bid, Teams.DESIGNER_TEAM);
+    }
+
+    /** 178 — 작업함 작업이 처음 생긴 때의 이력 이벤트(상태는 바꾸지 않는다). 이름은 PrepMapper.selectLog CASE 가 낸다(105 코드 행이 없어도). */
+    public static final String EV_WRITE_START_ASSIGN = "WRITE_START_ASSIGN";
+
+    /**
+     * 178(사용자 12-12·12-13) — 작업함 작업이 생기는 유일한 때 = 제안서 담당자(IT/DS) 배정이 반영되는 순간(ProposalAssignService.activate:
+     * 실제 승인·시연 건너뛰기·팀장 직접·제안팀 변경/교체). 그 건에 영업 작업과 그 종류의 작업(IT→전산, DS→디자이너)이 없으면 만든다.
+     * 영업 작업을 이번에 처음 만들었으면 이력 1줄 WRITE_START_ASSIGN(상태 그대로, REQ_ID = 배정 결재 번호·LEAD_SELF 는 NULL).
+     * 조건: 목표 건·개설 뒤 끝나기 전(writeOpen). 관심 건에는 만들지 않는다(fail-closed). 상태 '대기', 담당 칸 비움(첫 쓰기가 선점).
+     * 부르는 쪽 트랜잭션·건 잠금 안. 반환 = 새로 만든 작업 ID.
+     */
+    public List<String> ensureProposalTasks(String bid, String kind, Long reqId, String actorEmp, int verified, String now) {
+        List<String> made = new ArrayList<String>();
+        if (bid == null || !(ProposalAccess.KIND_IT.equals(kind) || ProposalAccess.KIND_DS.equals(kind))) {
+            return made;
+        }
+        BidPrep p = prepMapper.selectPrep(bid);
+        if (p == null || !WatchGate.isGoal(p) || !PrepService.writeOpen(p.getStateCd())) {
+            return made;
+        }
+        String sales = ensureTeamTask(bid, SALES_TEAM);
+        if (sales != null) {
+            made.add(sales);
+        }
+        String own = ensureTeamTask(bid, taskTeamOfKind(kind));
+        if (own != null) {
+            made.add(own);
+        }
+        if (sales != null) {
+            prepMapper.insertLog(bid, EV_WRITE_START_ASSIGN, p.getStateCd(), p.getStateCd(), null, reqId, null, actorEmp, verified, now);
+        }
+        return made;
+    }
+
+    /** 그 팀 작업이 없으면 만든다(UK_TASKS_CASE_TEAM 동시 생성은 남의 것을 그대로 둔다). 반환 = 새 작업 ID, 아니면 null. */
+    private String ensureTeamTask(String bid, String team) {
+        if (tasks.selectTaskIdByTeam(bid, team) != null) {
             return null;
         }
         String id = Ids.task();
         try {
-            tasks.insert(id, bid, Teams.DESIGNER_TEAM);
+            tasks.insert(id, bid, team);
         } catch (DuplicateKeyException e) {   // 같은 건 동시 반영(UK) — 남이 만들었으면 그대로, 작업 ID 충돌이면 그대로 올린다
-            if (tasks.selectTaskIdByTeam(bid, Teams.DESIGNER_TEAM) != null) {
+            if (tasks.selectTaskIdByTeam(bid, team) != null) {
                 return null;
             }
             throw e;
@@ -144,7 +182,7 @@ public class ProposalTeamTaskSync {
     }
 
     /** 그 작업 팀의 지금 제안팀 사번. null = 제안팀 개념이 없는 팀(예산 등). */
-    List<String> membersOf(String bid, String team) {
+    public List<String> membersOf(String bid, String team) {
         if (bid == null || team == null) {
             return null;
         }

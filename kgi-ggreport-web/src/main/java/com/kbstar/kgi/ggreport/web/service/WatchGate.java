@@ -1,7 +1,9 @@
 package com.kbstar.kgi.ggreport.web.service;
 
 import com.kbstar.kgi.ggreport.web.domain.BidPrep;
+import com.kbstar.kgi.ggreport.web.config.BidTargetSettings;
 import com.kbstar.kgi.ggreport.web.mapper.BidAssignmentMapper;
+import com.kbstar.kgi.ggreport.web.mapper.BidTargetMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
 import com.kbstar.kgi.ggreport.web.web.ApiException;
 import org.springframework.stereotype.Component;
@@ -26,9 +28,14 @@ public class WatchGate {
     private final PrepMapper preps;
     private final BidAssignmentMapper assignments;
 
-    public WatchGate(PrepMapper preps, BidAssignmentMapper assignments) {
+    private final BidTargetMapper targets;
+    private final BidTargetSettings targetSettings;
+
+    public WatchGate(PrepMapper preps, BidAssignmentMapper assignments, BidTargetMapper targets, BidTargetSettings targetSettings) {
         this.preps = preps;
         this.assignments = assignments;
+        this.targets = targets;
+        this.targetSettings = targetSettings;
     }
 
     /** 목표 건이거나 사전준비 행이 없으면 true(기존 규칙 대상). */
@@ -69,6 +76,49 @@ public class WatchGate {
             d.put("message", APPROVAL_BLOCKED_MSG);
             throw ApiException.withDetail(409, d);
         }
+    }
+
+    /** 179 — 관심 건 제출·배정 시도 전용 코드와 목표 결재 대기 상태. */
+    public static final String GOAL_REQUIRED = "WATCH_GOAL_REQUIRED";
+    public static final String GR_NONE = "NONE", GR_MINE = "MINE", GR_OTHER = "OTHER";
+    private static final String GOAL_REQUIRED_MSG = "관심 기관 건입니다. 먼저 목표 기관 결재를 받아야 합니다.";
+
+    /**
+     * 179(사용자 12-12·12-13) — 관심 건이면 안쪽 사람(♥ 주인·활성 담당)에게 409 {code: WATCH_GOAL_REQUIRED, message, goal_request: NONE|MINE|OTHER,
+     * can_request_goal}, 바깥 사람은 404(관심 건이 있다는 사실도 알리지 않는다 — security F2, 호출자 확인에 기대지 않는다).
+     * 목표 건이면 통과. 사번·결재 번호·이름은 싣지 않는다(기관에 목표 결재가 진행 중인지는 BidTargetService pending_goal_items 와 같은 공개 범위).
+     */
+    public void requireGoal(String empNo, BidPrep p) {
+        if (isGoal(p)) {
+            return;
+        }
+        if (!insider(empNo, p)) {
+            throw ApiException.notFound("bid case not found");
+        }
+        String gr = goalRequestOf(empNo, p);
+        Map<String, Object> d = new LinkedHashMap<>();
+        d.put("code", GOAL_REQUIRED);
+        d.put("message", GOAL_REQUIRED_MSG);
+        d.put("goal_request", gr);
+        d.put("can_request_goal", GR_NONE.equals(gr) && isOwner(empNo, p));   // 관심→목표 전환은 ♥ 주인의 결재만 이 건을 옮긴다(PrepOriginService.carryFor)
+        throw ApiException.withDetail(409, d);
+    }
+
+    /**
+     * 관심 건의 목표 결재 대기 상태 — 실제 목표 결재 요청 API 가 막는 규칙(BidTargetService.requireNoGoalRequest: 한 기관·한 금고 칸에 결재 중인
+     * 목표 기관 설정(ADD·TO_GOAL) 하나, 연도·요청자 무관, GOAL_REQUEST_PENDING)과 같은 판정이다 — 없음/내 요청/남의 요청. 목표 건이면 null. 잠금 없음(안내용).
+     */
+    public String goalRequestOf(String empNo, BidPrep p) {
+        if (isGoal(p) || p.getInstitutionId() == null) {
+            return null;
+        }
+        boolean multi = targetSettings.isMultiSubject();
+        boolean[] g = BidTargetService.goalRequestOf(targets.selectPendingItemsByInst(p.getInstitutionId()), empNo,
+                BidTargetKeys.rankGroup(p.getBidSubjectCd(), p.getBidRankCd(), multi), multi);
+        if (!g[0]) {
+            return GR_NONE;
+        }
+        return g[1] ? GR_MINE : GR_OTHER;
     }
 
     public void requireNoWatchApproval(String bidCaseId) {

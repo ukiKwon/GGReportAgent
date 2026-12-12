@@ -111,7 +111,7 @@ public class PrepSubmitService {
     }
 
     /**
-     * 상신 판정(잠금 뒤). 순서: 403(없음·남의 건·임원·영업 밖 — 같은 문구) → 400 UI_ID_REQUIRED → 409 WATCH_APPROVAL_BLOCKED → 409 STATE_CHANGED →
+     * 상신 판정(잠금 뒤). 순서: 403(없음·남의 건·임원·영업 밖 — 같은 문구) → 400 UI_ID_REQUIRED → 409 WATCH_GOAL_REQUIRED → 409 STATE_CHANGED →
      * 409 CASE_CLOSED → 409 SUBMIT_PENDING | ALREADY_SUBMITTED → 409 SUBMIT_INCOMPLETE(missing) → 결재자(400 APPROVER_NOT_RESOLVED).
      */
     public SysUser plan(SysUser me, BidPrep p, BoardUiIds.Ui ui) {
@@ -121,7 +121,7 @@ public class PrepSubmitService {
         if (ui == null || !ui.isValid()) {
             throw uiRequired();
         }
-        watch.requireNoWatchApproval(p);
+        watch.requireGoal(me.getEmpNo(), p);   // 179 — 관심 건이면 전용 코드(검사 순서: 관심 건 → 상태 → 빠진 과정)
         if (!PrepBoardService.CHECK_STATES.contains(p.getStateCd())) {
             throw stateChanged();
         }

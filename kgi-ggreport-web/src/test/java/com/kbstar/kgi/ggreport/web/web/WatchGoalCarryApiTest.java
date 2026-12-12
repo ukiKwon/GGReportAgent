@@ -446,6 +446,27 @@ public class WatchGoalCarryApiTest {
     }
 
     @Test
+    public void G12d_179_관심_건_주인은_다른_사람의_ADD_결재_중이면_OTHER_목표_결재_요청도_409_내_결재_중이면_MINE() throws Exception {
+        String bid = beginOk(OWNER);
+        MvcResult none = getAs(OWNER, "/bidcases/" + bid + "/prep");
+        assertEquals(raw(none), 200, status(none));
+        assertEquals("NONE", json(none).path("viewer").path("goal_request").asText());
+        assertTrue(json(none).path("viewer").path("can_request_goal").asBoolean());
+
+        submit(ASSIGNEE, req(addItem(y(), null)));   // 다른 사람이 같은 기관에 목표 결재를 올렸다
+        MvcResult other = getAs(OWNER, "/bidcases/" + bid + "/prep");
+        assertEquals("OTHER", json(other).path("viewer").path("goal_request").asText());
+        assertFalse(json(other).path("viewer").path("can_request_goal").asBoolean());
+        assertFalse("요청자 사번이 본문에 없다", raw(other).contains("\"requester"));
+        int reqs = count("SELECT COUNT(*) FROM APPROVAL_REQUEST WHERE REQ_TYPE='TARGET_CHANGE'");
+        MvcResult mine = change(OWNER, req(addItem(y(), null)));   // 실제 목표 결재 요청 API 도 같은 기준으로 막는다(연도·요청자 무관)
+        assertEquals(raw(mine), 409, status(mine));
+        assertEquals("GOAL_REQUEST_PENDING", json(mine).path("detail").path("code").asText());
+        assertFalse(json(mine).path("detail").path("mine").asBoolean());
+        assertEquals(reqs, count("SELECT COUNT(*) FROM APPROVAL_REQUEST WHERE REQ_TYPE='TARGET_CHANGE'"));
+    }
+
+    @Test
     public void G12c_한_요청에_같은_기관_같은_금고_칸_ADD_둘은_막힌다_꺼짐은_400_DUP_INST_켬은_409_결재가_만들어지지_않는다() throws Exception {
         int reqs = count("SELECT COUNT(*) FROM APPROVAL_REQUEST WHERE REQ_TYPE='TARGET_CHANGE'");
         MvcResult off = change(OWNER, req(addItem(y(), null), addItem(y(), null)));

@@ -398,16 +398,14 @@ public class ProposalAssignService {
         return new Plan(bid, head, state, me, RK_VIEW, section, approver, false, reason, openKey);
     }
 
-    /** 관심 건이면 내부자 409 WATCH_APPROVAL_BLOCKED·그 밖 404, 없는 건 404, 목표 건이면 머리(기관명 포함). */
+    /** 관심 건이면 내부자 409 WATCH_GOAL_REQUIRED·그 밖 404, 없는 건 404, 목표 건이면 머리(기관명 포함). */
     private BidPrep goalHeadOrHide(SysUser me, String bid) {
         BidPrep any = prepMapper.selectPrep(bid);
         if (any == null) {
             throw ApiException.notFound("bid case not found");
         }
         if (!WatchGate.isGoal(any)) {
-            if (watch.insider(me.getEmpNo(), any)) {
-                watch.requireNoWatchApproval(any);
-            }
+            watch.requireGoal(me.getEmpNo(), any);   // 179 — 안쪽 사람이면 409 WATCH_GOAL_REQUIRED(+goal_request), 바깥 사람은 requireGoal 이 404
             throw ApiException.notFound("bid case not found");
         }
         BidPrep head = items.selectCaseHead(bid);
@@ -450,7 +448,7 @@ public class ProposalAssignService {
         String now = Times.nowIso();
         String by = actorEmp(actor, me.getEmpNo());
         String kind = plan.assignKind();
-        activate(plan.bid, plan.subject.getEmpNo(), kind, me.getEmpNo(), now, null);
+        activate(plan.bid, plan.subject.getEmpNo(), kind, me.getEmpNo(), now, null, by, actor);
         log(plan.bid, kind + "_ASSIGN", plan.subject.getEmpNo(), actor, by, ui, CAUSE_LEAD_SELF, null, now);
         audit.record(plan.bid, kind + "_ASSIGN", "OK", plan.state, CAUSE_LEAD_SELF, actor, ui);
         notifyAssigned(plan.head, me, plan.subject, kind);
@@ -474,7 +472,7 @@ public class ProposalAssignService {
         String by = actor.getEmpNo();
         if (plan.isAssign()) {
             String kind = plan.assignKind();
-            activate(plan.bid, plan.subject.getEmpNo(), kind, me.getEmpNo(), now, reqId);
+            activate(plan.bid, plan.subject.getEmpNo(), kind, me.getEmpNo(), now, reqId, by, actor);
             requireOne(reqs.closePending(reqId, "APPROVED", CAUSE_DEMO_SKIP, now));
             log(plan.bid, kind + "_ASSIGN", plan.subject.getEmpNo(), actor, by, ui, CAUSE_DEMO_SKIP, reqId, now);
             audit.record(plan.bid, kind + "_ASSIGN", "OK", plan.state, CAUSE_DEMO_SKIP, actor, ui);
@@ -545,7 +543,7 @@ public class ProposalAssignService {
         if (have.size() >= MAX_ASSIGNEES) {   // 12-11 — 부서 막기(DEPT_FILLED) 폐지. 같은 사람·상한만 다시 본다(건 잠금 아래)
             throw coded(400, "TOO_MANY_PROPOSAL_ASSIGNEES", "제안서 담당자는 한 건에 " + MAX_ASSIGNEES + "명까지 지정할 수 있습니다.");
         }
-        activate(bid, subject.getEmpNo(), kind, requester.getEmpNo(), now, r.getReqId());
+        activate(bid, subject.getEmpNo(), kind, requester.getEmpNo(), now, r.getReqId(), by, actor);
         requireOne(reqs.closePending(r.getReqId(), "APPROVED", CAUSE_APPROVAL, now));
         log(bid, kind + "_ASSIGN", subject.getEmpNo(), actor, by, ui, CAUSE_APPROVAL, r.getReqId(), now);
         audit.record(bid, kind + "_ASSIGN", "OK", head.getStateCd(), CAUSE_APPROVAL, actor, ui);
@@ -862,7 +860,7 @@ public class ProposalAssignService {
             }
         }
         for (String e : add) {
-            activate(bid, e, kind, assignedBy, now, reqId);
+            activate(bid, e, kind, assignedBy, now, reqId, by, actor);
             log(bid, kind + "_ASSIGN", e, actor, by, ui, cause, reqId, now);
             audit.record(bid, kind + "_ASSIGN", "OK", head.getStateCd(), cause, actor, ui);
             if (notify && !e.equals(by)) {
@@ -1097,7 +1095,7 @@ public class ProposalAssignService {
     // ── 내부 ───────────────────────────────────────────────────────────
 
     /** 활성 행을 만든다 — 해제된 행이 있으면 다시 켜고(종류·요청 번호도 새로), 없으면 넣는다. 이미 활성이면 409 ASSIGNED_ALREADY. */
-    private void activate(String bid, String emp, String kind, String assignedBy, String now, Long reqId) {
+    private void activate(String bid, String emp, String kind, String assignedBy, String now, Long reqId, String by, Actor actor) {
         if (items.reactivate(bid, emp, kind, assignedBy, now, reqId) == 0) {
             try {
                 items.insertAssign(bid, emp, kind, assignedBy, now, reqId);
@@ -1105,8 +1103,10 @@ public class ProposalAssignService {
                 throw coded(409, "ASSIGNED_ALREADY", "이미 이 건에 배정된 제안서 담당자입니다.");
             }
         }
+        // 178 — 작업함 작업 생성 = 배정 반영(승인·시연 건너뛰기·팀장 직접·제안팀 변경이 모두 여기를 지난다). 같은 트랜잭션: 실패하면 승인째 롤백.
+        // 이력 행위자 = 각 경로가 이미 정한 by(결재 경로는 결재자, 시연 건너뛰기는 결재자·verified=0)
+        taskSync.ensureProposalTasks(bid, kind, reqId, by, actor != null && actor.isVerified() ? 1 : 0, now);
         if (ProposalAccess.KIND_DS.equals(kind)) {
-            taskSync.ensureDesignerTask(bid);   // 12-11 결함 ② — 승인·시연 건너뛰기·팀장 직접·제안팀 변경이 모두 여기를 지난다(같은 결과)
             designerCall.onDesignerAssigned(bid, emp);   // 12-11 (10)-2 — 배정 전에 이미 승인된 파트가 있으면 그 디자이너에게 한 번 알린다
         }
     }

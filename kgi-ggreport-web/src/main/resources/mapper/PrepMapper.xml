@@ -329,6 +329,7 @@
     SELECT l.EVENT_CD,
            CASE WHEN l.EVENT_CD = 'WRITE_START' AND l.REQ_ID IS NOT NULL
                 THEN '제안서 작성 시작(사전준비 승인)'
+                WHEN l.EVENT_CD = 'WRITE_START_ASSIGN' THEN '제안서 작성 시작(제안서 담당자 배정 승인)'
                 WHEN l.EVENT_CD = 'LEAD_CHECK_SUBMIT' THEN '제안서 제출 — 팀장 확인 요청'
                 WHEN l.EVENT_CD = 'LEAD_CHECK_APPROVE' THEN '제안서 제출 — 팀장 확인 승인'
                 WHEN l.EVENT_CD = 'LEAD_CHECK_REJECT' THEN '제안서 제출 — 팀장 확인 반려'

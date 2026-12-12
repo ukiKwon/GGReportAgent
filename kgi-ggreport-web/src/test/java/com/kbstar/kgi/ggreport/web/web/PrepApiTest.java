@@ -582,7 +582,7 @@ public class PrepApiTest {
         assertEquals(403, decide(LEAD, req, "APPROVE", null).getResponse().getStatus());   // 결재자는 영업부장 고정
         assertEquals(200, decide(HEAD, req, "APPROVE", null).getResponse().getStatus());
         assertEquals("WRITING", state(bid));
-        assertEquals(2, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=?", bid));
+        assertEquals(0, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=?", bid));   // 178 — 작업은 제안서 담당자 배정 반영 때 생긴다
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_LOG WHERE BID_CASE_ID=? AND EVENT_CD='PLAN_APPROVE'", bid));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_LOG WHERE BID_CASE_ID=? AND EVENT_CD='WRITE_START' AND ACTOR_EMP_NO=? AND REQ_ID=?",
                 bid, HEAD, req));
@@ -600,28 +600,33 @@ public class PrepApiTest {
         assertEquals(403, postJson(path, HEAD, "").getResponse().getStatus());
         assertEquals(409, postJson(path, MEMBER2, "").getResponse().getStatus());   // 이미 작성 중
         assertEquals("WRITING", state(bid));
-        assertEquals(2, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=?", bid));
+        assertEquals(0, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=?", bid));
+    }
+
+    /** 178 — 개설·사전준비 승인은 작업을 만들지 않는다(작업은 제안서 담당자 배정 반영 때). 작업이 필요한 시험은 배정 결과를 SQL 로 흉내 낸다. */
+    private void seedTasks(String bid) {
+        jdbc.update("INSERT INTO TASKS (TASK_ID, BID_CASE_ID, TEAM, STATUS, PROGRESS_PCT) VALUES (?,?,?,?,0)", "task-s" + bid.hashCode() + "a", bid, "영업", "대기");
+        jdbc.update("INSERT INTO TASKS (TASK_ID, BID_CASE_ID, TEAM, STATUS, PROGRESS_PCT) VALUES (?,?,?,?,0)", "task-s" + bid.hashCode() + "b", bid, "전산", "대기");
     }
 
     @Test
-    public void 개설하면_작업이_생기고_옛_사전준비_승인은_중복_생성하지_않는다() throws Exception {
+    public void 개설해도_작업이_없고_옛_사전준비_승인도_작업을_만들지_않는다() throws Exception {
         String bid = opened(INST);
-        // 12-11 병행 — 개설 때 영업·전산 작업이 생긴다(사전준비 승인 요청 없이)
+        // 178 — 개설 때 작업이 생기지 않는다(작업 생성 = 제안서 담당자 배정 승인)
         assertEquals("IN_PROGRESS", state(bid));
-        assertEquals(2, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=?", bid));
-        assertEquals(1, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=? AND TEAM='영업'", bid));
-        assertEquals(1, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=? AND TEAM='전산'", bid));
+        assertEquals(0, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=?", bid));
         assertEquals(0, count("SELECT COUNT(*) FROM BID_PREP_LOG WHERE BID_CASE_ID=? AND EVENT_CD='PLAN_SUBMIT'", bid));
         makeReady(bid);
         long req = planReq(bid, MEMBER2);   // 옛 대기 요청 호환
         assertEquals(200, decide(HEAD, req, "APPROVE", null).getResponse().getStatus());
         assertEquals("WRITING", state(bid));
-        assertEquals(2, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=?", bid));
+        assertEquals(0, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=?", bid));
     }
 
     @Test
     public void 중단한_건의_작업은_작업함_목록에서_숨기고_행은_남긴다() throws Exception {
         String bid = opened(INST);
+        seedTasks(bid);
         assertEquals(2, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=?", bid));
         assertEquals(200, postJson("/bidcases/" + bid + "/prep/cancel", LEAD, "{\"reason\":\"미참여 결정\"}").getResponse().getStatus());
         assertEquals("CANCELLED", state(bid));
@@ -633,6 +638,7 @@ public class PrepApiTest {
     @Test
     public void 중단한_건의_작업은_쓰기와_결재가_409_PREP_CANCELLED로_막히고_결재함에서_빠진다() throws Exception {   // 12-11 security
         String bid = opened(INST);
+        seedTasks(bid);
         String tid = jdbc.queryForObject("SELECT TASK_ID FROM TASKS WHERE BID_CASE_ID=? AND TEAM='영업'", String.class, bid);
         jdbc.update("UPDATE TASKS SET STATUS=? WHERE TASK_ID=?", com.kbstar.kgi.ggreport.web.support.Teams.SUBMITTED_STATUS, tid);
         flushCache();
@@ -665,7 +671,7 @@ public class PrepApiTest {
         assertEquals("IN_PROGRESS", state(bid));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_LOG WHERE BID_CASE_ID=? AND EVENT_CD='PLAN_WITHDRAW'", bid));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_LOG WHERE BID_CASE_ID=? AND EVENT_CD='PLAN_REJECT'", bid));
-        assertEquals(2, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=?", bid));   // 개설 때 만든 작업은 반려·회수와 무관하게 남는다
+        assertEquals(0, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=?", bid));   // 178 — 반려·회수는 작업을 만들지도 지우지도 않는다
     }
 
     // ── 중단 ─────────────────────────────────────────────────────────
@@ -980,7 +986,7 @@ public class PrepApiTest {
         assertEquals(200, postJson("/bidcases/" + b3 + "/prep/cancel", LEAD, "{\"reason\":\"미참여 결정\"}").getResponse().getStatus());
         assertEquals("CANCELLED", state(b3));
         assertEquals(0, count("SELECT COUNT(*) FROM BID_ASSIGNMENT WHERE BID_CASE_ID=? AND ACTIVE_YN=1", b3));
-        assertEquals(2, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=?", b3));   // 만든 작업은 기록으로 남는다
+        assertEquals(0, count("SELECT COUNT(*) FROM TASKS WHERE BID_CASE_ID=?", b3));   // 178 — 배정 없이 개설·승인만 한 건은 작업이 없다
     }
 
     // ── NEXT 70 화면 후속(열람 범위·지명자 이름·완료 조건·상태명, 사용자 결정 2026-11-11) ─────

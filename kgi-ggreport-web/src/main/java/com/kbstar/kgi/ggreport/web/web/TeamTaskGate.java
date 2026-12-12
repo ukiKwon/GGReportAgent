@@ -103,6 +103,13 @@ public class TeamTaskGate {
         boolean uniqueName = name != null && activeNamed(name) == 1;
         String a = trimOrNull(t.getAssignee());
         if (a == null) {
+            // 178 F1(security) — 빈 담당 칸 선점은 그 건의 제안팀(영업 = 활성 담당 영업, 전산 = 활성 IT 배정자)만. 사전준비 행이 없는 옛 건·제안팀 개념이 없는 팀(예산)은 기존 규칙
+            if (t.getBidCaseId() != null && preps.selectPrep(t.getBidCaseId()) != null) {
+                java.util.List<String> members = teamSync.membersOf(t.getBidCaseId(), team);
+                if (members != null && !members.contains(me.getEmpNo())) {
+                    throw notOwner();
+                }
+            }
             return uniqueName ? name : me.getEmpNo();   // 선점 값 — 이름이 유일하면 이름(화면·골든 호환), 아니면 사번
         }
         if (a.equals(me.getEmpNo()) || (uniqueName && a.equals(name))) {
