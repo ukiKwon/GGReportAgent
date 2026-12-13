@@ -64,6 +64,8 @@ public class PrepBoardServiceTest {
     private PrepService prepSvc;
     private EventSchedReader events;
     private PrepMeetingDates meetings;
+    private PrepSubmitService submits;
+    private PrepLostFinishService lostFinish;
     private SysUser me;
     private BoardUiIds.Ui ui;
 
@@ -78,9 +80,11 @@ public class PrepBoardServiceTest {
         prepSvc = mock(PrepService.class);
         events = mock(EventSchedReader.class);
         meetings = mock(PrepMeetingDates.class);
+        submits = mock(PrepSubmitService.class);
+        lostFinish = mock(PrepLostFinishService.class);
         svc =new PrepBoardService(preps, mapper, prepSvc, assignments,
                 mock(NoticeRoundService.class), audit, mock(ExtCheckMapper.class), mock(com.kbstar.kgi.ggreport.web.mapper.PrepDocMapper.class), links, mock(PrepStageService.class),
-                mock(PrepSubmitService.class), plans, events, meetings, mock(PrepLeadLock.class));
+                submits, plans, events, meetings, mock(PrepLeadLock.class), lostFinish);
         me = new SysUser();
         me.setEmpNo("3361829");
         me.setName("윤서준");
@@ -427,6 +431,113 @@ public class PrepBoardServiceTest {
         svc.save(me, Actor.claimed("3361829"), ui, BID, "RESULT", body("LOST", 1));
         verify(mapper, never()).insertCheck(any(PrepBoardCheck.class));
         verify(audit).record(anyString(), eq("DASH_CHECK_SAME"), anyString(), anyString(), anyString(), any(Actor.class), any(BoardUiIds.Ui.class));
+    }
+
+    @Test
+    public void ULF_finish_lost인데_확정_취소_결재_중이면_409_REOPEN_PENDING이고_마무리를_부르지_않는다() {
+        c1Setup();
+        when(submits.hasReopenPendingLocked(BID)).thenReturn(true);
+        PrepBoardIn.Check in = body("LOST", 1);
+        in.setFinishLost(Boolean.TRUE);
+        try {
+            svc.save(me, Actor.claimed("3361829"), ui, BID, "RESULT", in);
+            fail("409 가 나와야 한다");
+        } catch (ApiException e) {
+            assertEquals(409, e.getStatus());
+            assertEquals("REOPEN_PENDING", code(e));
+        }
+        verify(lostFinish, never()).finish(any(SysUser.class), any(Actor.class), any(BoardUiIds.Ui.class), any(BidPrep.class), org.mockito.ArgumentMatchers.anyInt());
+        verify(mapper, never()).insertCheck(any(PrepBoardCheck.class));
+    }
+
+    private static PrepBoardIn.Check finishIn(String mark, int base) {
+        PrepBoardIn.Check in = body(mark, base);
+        in.setFinishLost(Boolean.TRUE);
+        return in;
+    }
+
+    /** 목표 건 행 — save 가 selectPrep 으로 읽어 마무리에 넘긴다(null 이면 any(BidPrep.class) 가 맞지 않는다). */
+    private void goalCase() {
+        BidPrep g = new BidPrep();
+        g.setBidCaseId(BID);
+        g.setOriginCd(WatchGate.GOAL);
+        when(preps.selectPrep(BID)).thenReturn(g);
+    }
+
+    private void verifyFinishNever() {
+        verify(lostFinish, never()).finish(any(SysUser.class), any(Actor.class), any(BoardUiIds.Ui.class), any(BidPrep.class), org.mockito.ArgumentMatchers.anyInt());
+    }
+
+    @Test
+    public void ULF2_마무리는_상태_관문_뒤에_있다_진행할_수_없는_상태면_409_STATE_CHANGED고_마무리를_부르지_않는다() {
+        c1Setup();
+        BidPrep lk = new BidPrep();
+        lk.setInstitutionId("I1");
+        lk.setStateCd("WAITING_SOMETHING");   // CHECK_STATES 밖
+        when(preps.lockPrep(BID)).thenReturn(lk);
+        try {
+            svc.save(me, Actor.claimed("3361829"), ui, BID, "RESULT", finishIn("LOST", 1));
+            fail("409 가 나와야 한다");
+        } catch (ApiException e) {
+            assertEquals(409, e.getStatus());
+            assertEquals("STATE_CHANGED", code(e));
+        }
+        verifyFinishNever();
+        verify(mapper, never()).insertCheck(any(PrepBoardCheck.class));
+    }
+
+    @Test
+    public void ULF3_마무리는_개정_번호_관문_뒤에_있다_base_rev가_어긋나면_409_STALE_CHECK고_마무리를_부르지_않는다() {
+        c1Setup();   // 현재 RESULT 개정 1
+        try {
+            svc.save(me, Actor.claimed("3361829"), ui, BID, "RESULT", finishIn("LOST", 0));
+            fail("409 가 나와야 한다");
+        } catch (ApiException e) {
+            assertEquals(409, e.getStatus());
+            assertEquals("STALE_CHECK", code(e));
+        }
+        verifyFinishNever();
+        verify(mapper, never()).insertCheck(any(PrepBoardCheck.class));
+    }
+
+    @Test
+    public void ULF4_관문을_모두_지나면_마무리를_저장한_개정_번호로_한_번_부른다() {
+        c1Setup();   // 현재 LOST 개정 1 — 같은 값 쓰기라 새 개정은 없고 개정 1 에 마무리
+        goalCase();
+        when(lostFinish.finish(any(SysUser.class), any(Actor.class), any(BoardUiIds.Ui.class), any(BidPrep.class), org.mockito.ArgumentMatchers.anyInt()))
+                .thenReturn(new PrepLostFinishService.Result(false, 1, false));
+        Map<String, Object> out = svc.save(me, Actor.claimed("3361829"), ui, BID, "RESULT", finishIn("LOST", 1));
+        verify(lostFinish).finish(any(SysUser.class), any(Actor.class), any(BoardUiIds.Ui.class), any(BidPrep.class), eq(1));
+        assertEquals(Integer.valueOf(1), out.get("notified_count"));
+    }
+
+    /**
+     * 원자성(qa P3-2). DB 롤백은 @Transactional 시험 트랜잭션 안에서 볼 수 없고 @SpyBean 은 AppTest 의 단일 컨텍스트 규칙을 깨므로,
+     * 롤백이 일어나는 두 조건을 따로 고정한다 — ⓐ마무리(쪽지)에서 난 예외를 save 가 삼키지 않고 성공 감사를 남기지 않는다, ⓑ save 가 @Transactional.
+     */
+    @Test
+    public void ATOM1_마무리에서_예외가_나면_save도_예외로_끝나고_마무리_성공_감사를_남기지_않는다() {
+        c1Setup();
+        goalCase();
+        when(lostFinish.finish(any(SysUser.class), any(Actor.class), any(BoardUiIds.Ui.class), any(BidPrep.class), org.mockito.ArgumentMatchers.anyInt()))
+                .thenThrow(new IllegalStateException("쪽지 실패"));
+        try {
+            svc.save(me, Actor.claimed("3361829"), ui, BID, "RESULT", finishIn("LOST", 1));
+            fail("예외가 밖으로 나와야 한다(삼키면 트랜잭션이 롤백되지 않는다)");
+        } catch (IllegalStateException e) {
+            assertEquals("쪽지 실패", e.getMessage());
+        }
+        verify(audit, never()).record(anyString(), eq(PrepLostFinishService.ACT_FINISH), anyString(), anyString(), anyString(), any(Actor.class), any(BoardUiIds.Ui.class));
+        verify(audit, never()).record(anyString(), eq(PrepLostFinishService.ACT_SAME), anyString(), anyString(), anyString(), any(Actor.class), any(BoardUiIds.Ui.class));
+    }
+
+    @Test
+    public void ATOM2_save는_트랜잭션_안에서_돈다() throws Exception {
+        java.lang.reflect.Method m = PrepBoardService.class.getMethod("save", SysUser.class, Actor.class, BoardUiIds.Ui.class,
+                String.class, String.class, PrepBoardIn.Check.class);
+        org.springframework.transaction.annotation.Transactional t = m.getAnnotation(org.springframework.transaction.annotation.Transactional.class);
+        assertNotNull(t);
+        assertFalse(t.readOnly());
     }
 
     @Test

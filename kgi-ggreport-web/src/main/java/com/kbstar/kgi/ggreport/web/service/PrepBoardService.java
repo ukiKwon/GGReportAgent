@@ -128,6 +128,7 @@ public class PrepBoardService {
     private final EventSchedReader events;   // 12-08 S2 — PT 시각·장소(BID_EVENT_SCHED 현재 값)
     private final PrepMeetingDates meetings; // 12-08 — 위원회·이사회 개최일 단일 읽기(대상 아님·미정·자료 날짜 보완)
     private final PrepLeadLock leadLock;     // 12-11 ⑬ⓑ — [제안 준비완료] 결재 뒤 1·2구간 칸 잠금
+    private final PrepLostFinishService lostFinish;   // 12-13 — 결과발표 탈락 마무리(108)
     /** 임박 기준(일) — 내부 마감 n일 전부터 임박(사용자 12-07 결정, 기본 3). 0~30으로 자른다. */
     @Value("${ggreport.prep-board.due-soon-days:3}")
     private int dueSoonDays = 3;
@@ -135,7 +136,9 @@ public class PrepBoardService {
     public PrepBoardService(PrepMapper preps, PrepBoardMapper mapper, PrepService prep, BidAssignmentService assignments,
                             NoticeRoundService notices, PrepAudit audit, ExtCheckMapper extChecks, PrepDocMapper docs,
                             TargetLinkService links, PrepStageService stageSvc, PrepSubmitService submits,
-                            PrepPlanMapper plans, EventSchedReader events, PrepMeetingDates meetings, PrepLeadLock leadLock) {
+                            PrepPlanMapper plans, EventSchedReader events, PrepMeetingDates meetings, PrepLeadLock leadLock,
+                            PrepLostFinishService lostFinish) {
+        this.lostFinish = lostFinish;
         this.leadLock = leadLock;
         this.preps = preps; this.mapper = mapper; this.prep = prep; this.assignments = assignments;
         this.notices = notices; this.audit = audit; this.extChecks = extChecks; this.docs = docs; this.links = links;
@@ -469,6 +472,7 @@ public class PrepBoardService {
         int soon = Math.max(0, Math.min(30, dueSoonDays));
         Map<String, List<Map<String, Object>>> banksByInst = currentBanksByInst(LocalDate.parse(today));   // P3-8: 기관별 묶음 1회
         List<Map<String, Object>> rows = new ArrayList<Map<String, Object>>();
+        Set<String> lostDone = lostFinish.finishedCaseIds();   // 12-13 질의 1회
         for (BidPrep p : ordered) {
             String bid = p.getBidCaseId();
             List<BidPrepTask> ts = tasks.containsKey(bid) ? tasks.get(bid) : Collections.<BidPrepTask>emptyList();
@@ -531,6 +535,7 @@ public class PrepBoardService {
             String rc = PrepStage5.resultCd(mk.get("RESULT"));
             m.put("result_cd", rc);                                                       // WON|LOST|UNDECIDED|null
             m.put("result_recheck", PrepStage5.R_UNDECIDED.equals(rc));                   // 옛 '완료' — 담당이 선정/탈락을 다시 고름
+            m.put("lost_finished", lostDone.contains(bid));   // 12-13 — true 면 화면이 lost_finish_cols 칸을 '-'로(값은 그대로 실음)
             rows.add(m);
         }
         Map<String, Object> out = new LinkedHashMap<String, Object>();
@@ -538,6 +543,7 @@ public class PrepBoardService {
         out.put("groups", PrepBoardColumns.GROUPS);
         out.put("marks", marks());
         out.put("result_marks", resultMarks());
+        out.put("lost_finish_cols", PrepLostFinishService.COLS);   // 12-13 — 탈락 마무리 뒤 '-'로 그릴 14칸
         out.put("today", today);
         out.put("due_soon_days", soon);   // 12-08 S2 — 임박 기준(서버 설정, 기본 3)
         out.put("scope", scope);
@@ -938,11 +944,13 @@ public class PrepBoardService {
         if ("RESULT".equals(col.cd) && submits.hasReopenPendingLocked(bidCaseId)) {   // 12-08 — 확정 취소 대기 중에는 결과(입찰 끝남 표시) 저장 금지. 건 행 잠금 뒤 잠금 읽기(PrepService.abort 와 같은 방식)
             throw coded(409, "REOPEN_PENDING", "확정 취소 결재가 진행 중입니다. 요청을 취소하거나 결재가 끝난 뒤 결과를 적으세요.");
         }
+        BidPrep stageRow = null;   // 12-13 — 탈락 마무리의 팀장 판정에 쓴다(RESULT ∈ STAGE_COLS 이라 항상 채워진다)
         if (STAGE_COLS.contains(col.cd)) {   // 140 C2b D6 — Q-2026-12-01-13: 제출·결과·협약식·협약서 기록은 목표 건으로만(관심 건은 [목표 기관 설정] 안내)
             BidPrep o = preps.selectPrep(bidCaseId);   // 건 잠금 뒤의 읽기 — 첫 문장 규칙 유지(위 ① 잠금이 먼저)
             if (!WatchGate.isGoal(o)) {
                 throw prep.watchNeedsGoal(me, o);
             }
+            stageRow = o;
         }
         boolean confirmOnly = PrepBoardColumns.confirmable(col);   // 공고 칸: '확인'(DONE)·취소(NONE)만(사용자 11-25 — 확인 이력)
         if (!col.editable() && !confirmOnly) {
@@ -959,6 +967,10 @@ public class PrepBoardService {
         if (!(resultCol ? RESULT_MARKS : MARKS).contains(mark)) {   // 결과발표 칸만 선정·탈락(067), 나머지 칸은 선정·탈락 불가
             throw coded(400, "BAD_MARK", resultCol ? "결과발표 칸은 선정·탈락·대상 아님·시작 전 중 하나여야 합니다."
                     : "표시는 완료·진행·대상 아님·시작 전 중 하나여야 합니다.");
+        }
+        boolean finishLost = in.getFinishLost() != null && in.getFinishLost().booleanValue();
+        if (finishLost && !(resultCol && LOST.equals(mark))) {   // 12-13 — 마무리는 결과발표 '탈락'과 함께만
+            throw coded(400, "BAD_VALUE", "마무리는 결과발표를 탈락으로 적을 때만 할 수 있습니다.");
         }
         Integer base = in.getBaseRev();
         if (base == null || base.intValue() < 0) {
@@ -982,6 +994,9 @@ public class PrepBoardService {
             // 단계 hold 끝점의 SHEETS_EXIST·HAS_RECORDS 검사를 거치지 않고 대상 아님·아직 모름이 되므로 여기서도 막는다(건 잠금 뒤).
             throw coded(409, "SHEETS_EXIST", "승인안이 있어 대상 아님·시작 전으로 바꿀 수 없습니다. 승인안을 삭제한 뒤 바꾸세요.");
         }
+        if (!same && PrepLostFinishService.COLS.contains(col.cd) && lostFinish.isFinished(bidCaseId)) {   // 12-13 — '-'로 보이는 칸에 쓰지 않는다
+            throw coded(409, "LOST_FINISHED", "탈락으로 마무리한 건이라 결과발표 뒤 단계는 적지 않습니다. 결과발표를 바꾸면 다시 적을 수 있습니다.");
+        }
         if (!same && stageCol) {
             requireReopenAllowed(inst, bidCaseId, col.cd, mark);
         }
@@ -1000,12 +1015,30 @@ public class PrepBoardService {
             }
             saved = c;
         }
-        audit.record(bidCaseId, same ? ACT_SAME : ACT_CHECK, "OK", state, PrepBoardColumns.AUDIT_PREFIX + col.cd, actor, ui);
+        String auditCol = PrepBoardColumns.AUDIT_PREFIX + col.cd;
+        audit.record(bidCaseId, same ? ACT_SAME : ACT_CHECK, "OK", state, auditCol, actor, ui);
+        PrepLostFinishService.Result fin = null;
+        if (resultCol) {
+            // 12-13 — 탈락에서 다른 값으로 바뀌면 그 개정의 마무리는 무효(계산). 줄은 남기고 무효가 된 순간만 감사에 남긴다.
+            if (!same && cur != null && LOST.equals(curMark) && lostFinish.existsForRev(bidCaseId, curRev)) {
+                audit.record(bidCaseId, PrepLostFinishService.ACT_VOID, "OK", state, auditCol, actor, ui);
+            }
+            if (finishLost) {   // 같은 트랜잭션 — 쪽지·감사가 실패하면 탈락 저장째 되돌아간다
+                fin = lostFinish.finish(me, actor, ui, stageRow, saved.getRevNo());
+                audit.record(bidCaseId, fin.isSame() ? PrepLostFinishService.ACT_SAME : PrepLostFinishService.ACT_FINISH,
+                        "OK", state, auditCol, actor, ui);
+            }
+        }
         Map<String, Object> out = new LinkedHashMap<String, Object>();
         out.put("bid_case_id", bidCaseId);
         out.put("col_cd", col.cd);
         out.put("saved", !same);
         out.put("cell", manualCell(saved));
+        if (resultCol) {   // 결과발표 칸에만 — 다른 칸 응답은 그대로
+            out.put("lost_finished", lostFinish.isFinished(bidCaseId));
+            out.put("notified_count", fin == null || fin.isSame() ? null : Integer.valueOf(fin.getNotified()));
+            out.put("notify_unresolved", fin != null && fin.isUnresolved());
+        }
         return out;
     }
 

@@ -17,6 +17,8 @@ public final class PrepBoardUiIds {
     public static final String NOTICE_COL = "NOTICE_CHECK";
     /** 사전준비 상세 안에서 칸을 직접 체크(NEXT 121 ②) — prep_detail/dash_check, 칸 제한 없음(칸 형식·권한은 서비스가 본다). 목록 GET(of)은 받지 않는다. */
     public static final String DETAIL_CHECK_BUTTON = "dash_check";
+    /** 12-13 결과발표 탈락 마무리 확인 창 [확인] — RESULT 칸에서만 유효. */
+    public static final String LOST_FINISH_BUTTON = "lost_finish";
 
     private PrepBoardUiIds() {
     }
@@ -30,6 +32,10 @@ public final class PrepBoardUiIds {
         String s = clean(req.getHeader(BoardUiIds.H_SCREEN));
         String b = clean(req.getHeader(BoardUiIds.H_BUTTON));
         if (NOTICE_SCREEN.equals(s) && NOTICE_BUTTON.equals(b) && NOTICE_COL.equals(colCd)) {
+            return new BoardUiIds.Ui(s, b, true);
+        }
+        if (LOST_FINISH_BUTTON.equals(b) && "RESULT".equals(colCd)
+                && (NOTICE_SCREEN.equals(s) || "prep_dashboard".equals(s))) {   // 12-13 탈락 마무리 확인 창 [확인] — 현황판·상세 두 입구
             return new BoardUiIds.Ui(s, b, true);
         }
         if (NOTICE_SCREEN.equals(s) && DETAIL_CHECK_BUTTON.equals(b)) {   // 상세 안 칸 직접 체크(NEXT 121 ②)

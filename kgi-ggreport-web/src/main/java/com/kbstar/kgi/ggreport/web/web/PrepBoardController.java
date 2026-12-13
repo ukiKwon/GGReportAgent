@@ -5,6 +5,7 @@ import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.dto.PrepBoardIn;
 import com.kbstar.kgi.ggreport.web.service.PrepAudit;
 import com.kbstar.kgi.ggreport.web.service.PrepBoardService;
+import com.kbstar.kgi.ggreport.web.service.PrepLostFinishService;
 import com.kbstar.kgi.ggreport.web.service.PrepService;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
 import com.kbstar.kgi.ggreport.web.support.PrepBoardUiIds;
@@ -94,32 +95,35 @@ public class PrepBoardController {
         Actor actor = Actor.of(req);
         BoardUiIds.Ui ui = PrepBoardUiIds.forCheck(req, colCd);   // 현황판 dash_check + 상세 [다음] 확인 notice_confirm(NEXT 121 N1)
         String act = PrepBoardService.ACT_CHECK;
+        // 12-13 — 탈락 마무리 시도는 거부돼도 감사에서 구분된다(security): 실패 줄 action 만 LOST_FINISH 로
+        String failAct = body != null && Boolean.TRUE.equals(body.getFinishLost()) && "RESULT".equals(colCd)
+                ? PrepLostFinishService.ACT_FINISH : act;
         String auditBid = caseKey(bidCaseId);
         String auditCol = colCd != null && colCd.matches("[A-Z0-9_]{1,17}") ? "CK_" + colCd : null;
         SysUser me;
         try {
             me = guard.requireActiveUser(req);
         } catch (ApiException e) {
-            if (e.getStatus() == 403) { fail(auditBid, act, "DENIED", null, auditCol, actor, ui); }
+            if (e.getStatus() == 403) { fail(auditBid, failAct, "DENIED", null, auditCol, actor, ui); }
             throw e;
         }
         String before;
         try {
             before = NO_CASE.equals(auditBid) ? NO_CASE : prep.stateOf(bidCaseId);
         } catch (RuntimeException e) {
-            fail(auditBid, act, "ERROR", NO_CASE, auditCol, actor, ui);
+            fail(auditBid, failAct, "ERROR", NO_CASE, auditCol, actor, ui);
             throw e;
         }
         Map<String, Object> out;
         try {
             out = board.save(me, actor, ui, bidCaseId, colCd, body);
         } catch (ApiException e) {
-            if (e.getStatus() != 401) { fail(auditBid, act, PrepAudit.outcomeOf(e.getStatus()), before, auditCol, actor, ui); }
+            if (e.getStatus() != 401) { fail(auditBid, failAct, PrepAudit.outcomeOf(e.getStatus()), before, auditCol, actor, ui); }
             if (e.getStatus() == 403) { throw guard.denied(req, e); }
             throw e;
         } catch (RuntimeException e) {   // DB 오류·성공 감사 실패 — 저장과 감사가 함께 되돌아간다(500)
             LOG.error("대시보드 체크 실패(응답 500): case={} cause={}", auditBid, e.getClass().getSimpleName());
-            fail(auditBid, act, "ERROR", before, auditCol, actor, ui);
+            fail(auditBid, failAct, "ERROR", before, auditCol, actor, ui);
             throw e;
         }
         boolean saved = Boolean.TRUE.equals(out.get("saved"));

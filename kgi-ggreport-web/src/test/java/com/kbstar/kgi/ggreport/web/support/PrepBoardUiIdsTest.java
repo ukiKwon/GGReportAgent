@@ -64,6 +64,20 @@ public class PrepBoardUiIdsTest {
     }
 
     @Test
+    public void lost_finish는_결과발표_칸과_현황판_상세_두_화면에서만_유효하다() {
+        for (String screen : new String[]{"prep_dashboard", "prep_detail"}) {
+            BoardUiIds.Ui u = PrepBoardUiIds.forCheck(req(screen, "lost_finish"), "RESULT");
+            assertEquals(screen, u.getScreen());
+            assertEquals("lost_finish", u.getButton());
+            assertTrue(screen, u.isValid());
+        }
+        BoardUiIds.Ui atm = PrepBoardUiIds.forCheck(req("prep_dashboard", "lost_finish"), "ATM");
+        assertEquals(BoardUiIds.UNKNOWN, atm.getButton());
+        assertFalse(atm.isValid());
+        assertFalse(PrepBoardUiIds.forCheck(req("prep_list", "lost_finish"), "RESULT").isValid());
+    }
+
+    @Test
     public void 목록용_of는_상세_이름을_받지_않는다() {
         BoardUiIds.Ui u = PrepBoardUiIds.of(req("prep_detail", "notice_confirm"));
         assertEquals(BoardUiIds.UNKNOWN, u.getScreen());

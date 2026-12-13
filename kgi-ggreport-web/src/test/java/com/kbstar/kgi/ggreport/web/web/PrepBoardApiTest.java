@@ -3,6 +3,8 @@ package com.kbstar.kgi.ggreport.web.web;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kbstar.kgi.ggreport.web.AppTest;
+import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
+import com.kbstar.kgi.ggreport.web.service.BidSubjects;
 import com.kbstar.kgi.ggreport.web.support.PrepOpenApprovalSwitch;
 import com.kbstar.kgi.ggreport.web.support.TestGoals;
 import com.kbstar.kgi.ggreport.web.support.Times;
@@ -55,6 +57,7 @@ public class PrepBoardApiTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private PrepOpenApprovalSwitch openApproval;
+    @Autowired private PrepMapper prepMapper;
     private final ObjectMapper om = new ObjectMapper();
 
     @Before public void 옛_개설_신청_켜기() { openApproval.setForTest(true); }   // 옛 흐름·남은 대기 건 처리를 본다 — 새 흐름은 PrepStartApiTest
@@ -1413,5 +1416,250 @@ public class PrepBoardApiTest {
         assertTrue(r.path("is_mine").asBoolean());
         assertTrue(r.path("can_view").asBoolean());
         assertTrue(r.path("can_check").asBoolean());
+    }
+
+    // ── 12-13 결과발표 탈락 마무리(108) — LF1~LF11 + 보안 보강 ─────────────────────────
+
+    private static String finishBody(String mark, int base) {
+        return "{\"mark_cd\":\"" + mark + "\",\"base_rev\":" + base + ",\"finish_lost\":true}";
+    }
+
+    private MvcResult finish(String emp, String bid, int base) throws Exception {
+        return checkAs(emp, bid, "RESULT", finishBody("LOST", base), "prep_dashboard", "lost_finish");
+    }
+
+    private int notes(String recipient) {
+        return count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT=? AND KIND='사전준비알림' AND CONTENT LIKE '[탈락 마무리]%'", recipient);
+    }
+
+    private int finishRows(String bid) {
+        return count("SELECT COUNT(*) FROM BID_PREP_LOST_FINISH WHERE BID_CASE_ID=?", bid);
+    }
+
+    private JsonNode detail(String emp, String bid) throws Exception {
+        return json(mockMvc.perform(get("/bidcases/" + bid + "/prep").header("X-Emp-No", emp)).andReturn());
+    }
+
+    /** LF1 기대값 근거: 시드 USERS 3361829(윤서준)는 APPROVER_MANUAL=1·APPROVER_EMP_NO=5047192(011_seed_approvers) — 수동 결재선 첫 영업팀장이 LEAD 라 쪽지 1통(notified_count=1). */
+    @Test
+    public void LF1_담당이_탈락을_마무리하면_기록_1줄_감사_2줄_팀장_쪽지_1통이고_시드_결재선이_5047192라서_notified_count는_1이다() throws Exception {
+        String bid = opened(INST);
+        MvcResult r = finish(MEMBER2, bid, 0);
+        assertEquals(r.getResponse().getContentAsString(), 200, r.getResponse().getStatus());
+        JsonNode o = json(r);
+        assertTrue(o.path("saved").asBoolean());
+        assertTrue(o.path("lost_finished").asBoolean());
+        assertEquals(1, o.path("notified_count").asInt());
+        assertFalse(o.path("notify_unresolved").asBoolean());
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_LOST_FINISH WHERE BID_CASE_ID=? AND RESULT_REV_NO=1 AND BUTTON_ID='lost_finish' AND UI_VALID=1", bid));
+        assertEquals(1, actCount(bid, "DASH_CHECK", "OK"));
+        assertEquals(1, actCount(bid, "LOST_FINISH", "OK"));
+        assertEquals(1, actByCol(bid, "LOST_FINISH", "OK", "CK_RESULT"));
+        assertEquals(1, notes(LEAD));
+        String content = jdbc.queryForObject("SELECT CONTENT FROM NOTIFICATIONS WHERE RECIPIENT=? AND CONTENT LIKE '[탈락 마무리]%'", String.class, LEAD);
+        assertTrue(content, content.startsWith("[탈락 마무리] 윤서준님이 '"));
+        assertTrue(content, content.contains("' 제안 준비를 탈락으로 마쳤습니다. 기관 상세 오른쪽 위 [탈락 건 종료…]로 건을 닫아 주세요."));
+        String inst = prepMapper.selectInstitutionNameByBid(bid);
+        String subj = BidSubjects.label(prepMapper.selectBidSubject(bid));   // 입찰 대상 이름(없으면 기관명만)
+        assertNotNull(inst);
+        assertTrue(content, content.contains("'" + inst + (subj == null ? "" : " · " + subj) + "' 제안 준비를"));
+        JsonNode list = body(MEMBER2, null);
+        assertTrue(row(list, bid).path("lost_finished").asBoolean());
+        assertEquals(14, list.path("lost_finish_cols").size());
+    }
+
+    @Test
+    public void LF2_finish_lost는_탈락이_아니면_400_BAD_VALUE고_아무것도_쓰지_않는다() throws Exception {
+        String bid = opened(INST);
+        MvcResult r = checkAs(MEMBER2, bid, "RESULT", finishBody("WON", 0), "prep_dashboard", "lost_finish");
+        assertEquals(400, r.getResponse().getStatus());
+        assertEquals("BAD_VALUE", json(r).path("detail").path("code").asText());
+        assertEquals(0, checkRows(bid));
+        assertEquals(0, finishRows(bid));
+    }
+
+    @Test
+    public void LF3_finish_lost는_결과발표_칸이_아니면_400_BAD_VALUE다() throws Exception {
+        String bid = opened(INST);
+        MvcResult r = checkAs(MEMBER2, bid, COL, finishBody("DONE", 0), "prep_dashboard", "lost_finish");
+        assertEquals(400, r.getResponse().getStatus());
+        assertEquals("BAD_VALUE", json(r).path("detail").path("code").asText());
+        assertEquals(0, finishRows(bid));
+    }
+
+    @Test
+    public void LF4_옛_탈락_건은_같은_PUT에_finish_lost만_더해_마무리하고_결과_칸은_그대로다() throws Exception {
+        String bid = opened(INST);
+        MvcResult first = check(MEMBER2, bid, "RESULT", mark("LOST", 0));
+        assertEquals(200, first.getResponse().getStatus());
+        assertFalse(json(first).path("lost_finished").asBoolean());
+        assertEquals(0, notes(LEAD));
+        MvcResult second = finish(MEMBER2, bid, 1);
+        assertEquals(second.getResponse().getContentAsString(), 200, second.getResponse().getStatus());
+        assertFalse(json(second).path("saved").asBoolean());
+        assertTrue(json(second).path("lost_finished").asBoolean());
+        assertEquals(1, actCount(bid, "DASH_CHECK_SAME", "OK"));
+        assertEquals(1, actCount(bid, "LOST_FINISH", "OK"));
+        assertEquals(1, notes(LEAD));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_CHECK WHERE BID_CASE_ID=? AND COL_CD='RESULT'", bid));
+    }
+
+    @Test
+    public void LF5_같은_개정에_마무리를_다시_보내면_SAME이고_쪽지는_늘지_않는다() throws Exception {
+        String bid = opened(INST);
+        assertEquals(200, finish(MEMBER2, bid, 0).getResponse().getStatus());
+        MvcResult again = finish(MEMBER2, bid, 1);
+        assertEquals(200, again.getResponse().getStatus());
+        assertTrue(json(again).path("notified_count").isNull());
+        assertEquals(1, actCount(bid, "LOST_FINISH_SAME", "OK"));
+        assertEquals(1, actCount(bid, "LOST_FINISH", "OK"));
+        assertEquals(1, finishRows(bid));
+        assertEquals(1, notes(LEAD));
+    }
+
+    @Test
+    public void LF6_결과를_바꾸면_마무리가_무효가_되고_다시_탈락해도_예전_마무리는_되살아나지_않는다() throws Exception {
+        String bid = opened(INST);
+        assertEquals(200, finish(MEMBER2, bid, 0).getResponse().getStatus());
+        MvcResult won = check(MEMBER2, bid, "RESULT", mark("WON", 1));
+        assertEquals(won.getResponse().getContentAsString(), 200, won.getResponse().getStatus());
+        assertFalse(json(won).path("lost_finished").asBoolean());
+        assertFalse(row(body(MEMBER2, null), bid).path("lost_finished").asBoolean());
+        assertEquals("마무리 줄은 남는다", 1, finishRows(bid));
+        assertEquals(1, actCount(bid, "LOST_FINISH_VOID", "OK"));
+        MvcResult lostAgain = check(MEMBER2, bid, "RESULT", mark("LOST", 2));
+        assertEquals(200, lostAgain.getResponse().getStatus());
+        assertFalse("개정 3 ≠ 마무리한 개정 1", json(lostAgain).path("lost_finished").asBoolean());
+    }
+
+    @Test
+    public void LF7_마무리_뒤_결과발표_뒤_칸_쓰기는_409_LOST_FINISHED고_마무리_전에는_받는다() throws Exception {
+        String before = opened(INST);
+        assertEquals(200, check(MEMBER2, before, "RESULT", mark("LOST", 0)).getResponse().getStatus());
+        assertEquals("마무리 전에는 받는다", 200, check(MEMBER2, before, "ATM", mark("DONE", 0)).getResponse().getStatus());
+        String bid = opened("dobong");
+        assertEquals(200, finish(MEMBER2, bid, 0).getResponse().getStatus());
+        for (String col : new String[]{"ATM", "AGREE_LEGAL", "CEREMONY"}) {
+            MvcResult r = check(MEMBER2, bid, col, mark("DONE", 0));
+            assertEquals(col, 409, r.getResponse().getStatus());
+            assertEquals(col, "LOST_FINISHED", json(r).path("detail").path("code").asText());
+        }
+        assertEquals("체크 줄이 늘지 않는다", 1, checkRows(bid));
+    }
+
+    @Test
+    public void LF8_담당이_아닌_사람의_마무리는_403이고_실패_감사_action은_LOST_FINISH다() throws Exception {
+        String bid = opened(INST);
+        MvcResult r = finish(MEMBER, bid, 0);
+        assertEquals(403, r.getResponse().getStatus());
+        assertEquals(0, finishRows(bid));
+        assertEquals(0, checkRows(bid));
+        assertEquals(1, actCount(bid, "LOST_FINISH", "DENIED"));
+        assertEquals(0, actCount(bid, "DASH_CHECK", "DENIED"));
+    }
+
+    @Test
+    public void LF9_마무리_뒤_팀장의_건_닫기는_기존대로_되고_상세는_finished_true_can_finish_false다() throws Exception {
+        String bid = opened(INST);
+        assertEquals(200, finish(MEMBER2, bid, 0).getResponse().getStatus());
+        MvcResult c = postJson("/bidcases/" + bid + "/prep/cancel", LEAD, "{\"reason\":\"가상 사유\"}");
+        assertEquals(c.getResponse().getContentAsString(), 200, c.getResponse().getStatus());
+        JsonNode lf = detail(MEMBER2, bid).path("lost_finish");
+        assertTrue(lf.path("finished").asBoolean());
+        assertFalse(lf.path("can_finish").asBoolean());
+    }
+
+    @Test
+    public void LF10_탈락만_저장한_건의_상세는_담당에게만_can_finish_true다() throws Exception {
+        String bid = opened(INST);
+        assertEquals(200, check(MEMBER2, bid, "RESULT", mark("LOST", 0)).getResponse().getStatus());
+        JsonNode mine = detail(MEMBER2, bid);
+        assertTrue(mine.path("lost_finish").path("can_finish").asBoolean());
+        assertFalse(mine.path("lost_finish").path("finished").asBoolean());
+        assertEquals(14, mine.path("lost_finish_cols").size());
+        assertFalse(detail(LEAD, bid).path("lost_finish").path("can_finish").asBoolean());
+    }
+
+    @Test
+    public void LF11_lost_finish_단추는_결과발표_칸에서만_유효하고_다른_칸은_UNKNOWN으로_남는다() throws Exception {
+        String bid = opened(INST);
+        MvcResult r = checkAs(MEMBER2, bid, "ATM", mark("DONE", 0), "prep_dashboard", "lost_finish");
+        assertEquals(200, r.getResponse().getStatus());
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='DASH_CHECK' AND BUTTON_ID='UNKNOWN' AND UI_VALID=0", bid));
+    }
+
+    @Test
+    public void LF12_비활성_팀장은_공동_담당이어도_쪽지를_받지_않고_notify_unresolved가_true다() throws Exception {
+        String bid = opened(INST);
+        jdbc.update("INSERT INTO BID_ASSIGNMENT (BID_CASE_ID, EMP_NO, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT) VALUES (?,?,1,?,?)",
+                bid, LEAD, MEMBER2, Times.nowIso());
+        jdbc.update("UPDATE USERS SET STATUS='LOCKED' WHERE EMP_NO=?", LEAD);
+        flushCache();
+        MvcResult r = finish(MEMBER2, bid, 0);
+        assertEquals(r.getResponse().getContentAsString(), 200, r.getResponse().getStatus());
+        assertEquals(0, json(r).path("notified_count").asInt());
+        assertTrue(json(r).path("notify_unresolved").asBoolean());
+        assertEquals(0, notes(LEAD));
+    }
+
+    @Test
+    public void LF13_이름이_빈_사용자의_쪽지_본문은_사번_대신_담당자다() throws Exception {
+        String bid = opened(INST);
+        jdbc.update("UPDATE USERS SET NAME=' ' WHERE EMP_NO=?", MEMBER2);
+        flushCache();
+        MvcResult r = finish(MEMBER2, bid, 0);
+        assertEquals(r.getResponse().getContentAsString(), 200, r.getResponse().getStatus());
+        String content = jdbc.queryForObject("SELECT CONTENT FROM NOTIFICATIONS WHERE RECIPIENT=? AND CONTENT LIKE '[탈락 마무리]%'", String.class, LEAD);
+        assertTrue(content, content.startsWith("[탈락 마무리] 담당자님이 '"));
+        assertFalse(content, content.contains(MEMBER2));
+    }
+
+    @Test
+    public void LF14_결과를_바꿔_마무리가_무효가_되면_결과발표_뒤_칸이_다시_열린다() throws Exception {
+        String bid = opened(INST);
+        assertEquals(200, finish(MEMBER2, bid, 0).getResponse().getStatus());
+        assertEquals("마무리 중에는 409", 409, check(MEMBER2, bid, "ATM", mark("DONE", 0)).getResponse().getStatus());
+        assertEquals(200, check(MEMBER2, bid, "RESULT", mark("WON", 1)).getResponse().getStatus());
+        MvcResult atm = check(MEMBER2, bid, "ATM", mark("DONE", 0));
+        assertEquals(atm.getResponse().getContentAsString(), 200, atm.getResponse().getStatus());
+        assertTrue(json(atm).path("saved").asBoolean());
+    }
+
+    @Test
+    public void LF15_결과를_바꿨다_다시_탈락으로_마무리하면_줄_2개_감사_2줄_쪽지_2통이고_다시_마무리됨이다() throws Exception {
+        String bid = opened(INST);
+        assertEquals(200, finish(MEMBER2, bid, 0).getResponse().getStatus());
+        assertEquals(200, check(MEMBER2, bid, "RESULT", mark("WON", 1)).getResponse().getStatus());
+        MvcResult again = finish(MEMBER2, bid, 2);
+        assertEquals(again.getResponse().getContentAsString(), 200, again.getResponse().getStatus());
+        assertTrue(json(again).path("lost_finished").asBoolean());
+        assertEquals(1, json(again).path("notified_count").asInt());
+        assertEquals(2, finishRows(bid));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_LOST_FINISH WHERE BID_CASE_ID=? AND RESULT_REV_NO=1", bid));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_LOST_FINISH WHERE BID_CASE_ID=? AND RESULT_REV_NO=3", bid));
+        assertEquals(2, actCount(bid, "LOST_FINISH", "OK"));
+        assertEquals(2, notes(LEAD));
+    }
+
+    @Test
+    public void LF16_마무리_뒤에도_이미_있는_값과_같은_값을_쓰는_것은_막지_않는다() throws Exception {
+        String bid = opened(INST);
+        assertEquals(200, check(MEMBER2, bid, "ATM", mark("DONE", 0)).getResponse().getStatus());
+        assertEquals(200, finish(MEMBER2, bid, 0).getResponse().getStatus());
+        MvcResult same = check(MEMBER2, bid, "ATM", mark("DONE", 1));
+        assertEquals(same.getResponse().getContentAsString(), 200, same.getResponse().getStatus());
+        assertFalse(json(same).path("saved").asBoolean());
+    }
+
+    @Test
+    public void LF17_마무리의_base_rev가_어긋나면_409_STALE_CHECK이고_마무리_줄_쪽지_감사가_없다() throws Exception {
+        String bid = opened(INST);
+        MvcResult r = finish(MEMBER2, bid, 5);
+        assertEquals(409, r.getResponse().getStatus());
+        assertEquals("STALE_CHECK", json(r).path("detail").path("code").asText());
+        assertEquals(0, finishRows(bid));
+        assertEquals(0, checkRows(bid));
+        assertEquals(0, notes(LEAD));
+        assertEquals(0, actCount(bid, "LOST_FINISH", "OK"));
     }
 }

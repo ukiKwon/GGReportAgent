@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kbstar.kgi.ggreport.web.mapper.PrepLostFinishMapper">
+
+  <select id="selectValidOne" resultType="PrepLostFinish" flushCache="true">
+    SELECT f.BID_CASE_ID, f.RESULT_REV_NO, f.ACTOR_NAME, f.EMP_VERIFIED, f.FINISHED_AT
+      FROM BID_PREP_LOST_FINISH f
+      JOIN BID_PREP_CHECK c ON c.BID_CASE_ID = f.BID_CASE_ID AND c.COL_CD = 'RESULT' AND c.REV_NO = f.RESULT_REV_NO
+     WHERE f.BID_CASE_ID = #{bidCaseId}
+       AND c.MARK_CD = 'LOST'
+       AND c.REV_NO = (SELECT MAX(x.REV_NO) FROM BID_PREP_CHECK x WHERE x.BID_CASE_ID = #{bidCaseId} AND x.COL_CD = 'RESULT')
+  </select>
+
+  <select id="selectValidCaseIds" resultType="string" flushCache="true">
+    SELECT f.BID_CASE_ID
+      FROM BID_PREP_LOST_FINISH f
+      JOIN (SELECT BID_CASE_ID, MAX(REV_NO) AS MAX_REV FROM BID_PREP_CHECK WHERE COL_CD = 'RESULT' GROUP BY BID_CASE_ID) m
+        ON m.BID_CASE_ID = f.BID_CASE_ID AND m.MAX_REV = f.RESULT_REV_NO
+      JOIN BID_PREP_CHECK c ON c.BID_CASE_ID = f.BID_CASE_ID AND c.COL_CD = 'RESULT' AND c.REV_NO = f.RESULT_REV_NO
+     WHERE c.MARK_CD = 'LOST'
+  </select>
+
+  <select id="countForRev" resultType="int" flushCache="true">
+    SELECT COUNT(*) FROM BID_PREP_LOST_FINISH WHERE BID_CASE_ID = #{bidCaseId} AND RESULT_REV_NO = #{revNo}
+  </select>
+
+  <insert id="insertFinish">
+    INSERT INTO BID_PREP_LOST_FINISH (BID_CASE_ID, RESULT_REV_NO, ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED,
+                                      SCREEN_ID, BUTTON_ID, UI_VALID, NOTIFIED_CNT, FINISHED_AT)
+    VALUES (#{bidCaseId}, #{resultRevNo}, #{actorEmpNo}, #{actorName}, #{empVerified},
+            #{screenId}, #{buttonId}, #{uiValid}, #{notifiedCnt}, #{finishedAt})
+  </insert>
+</mapper>

@@ -173,6 +173,7 @@ public class PrepService {
     private final PrepSubmitService submits;          // 12-07 — 제안서 [제출] 팀장 확인: 상세 proposal_submit·목록 제출 칸 읽기 규칙·중단 가드
     private final PrepFormMapper forms;               // 12-11 (10)-6 — T1 완료 체크는 기관 정보 요약 확정 판이 있어야(읽기만)
     private final PrepLeadLock leadLock;              // 12-11 ⑬ⓑ — [제안 준비완료] 결재 뒤 과제 체크·확정본·기획승인·작성 시작 잠금
+    private final PrepLostFinishService lostFinish;   // 12-13 — 결과발표 탈락 마무리(108) 상세 읽기
 
     public PrepService(PrepMapper mapper, BidAssignmentService assignments, BidAssignmentMapper assignMapper,
                        SysUserMapper users, ApprovalRequestMapper requests, BidCaseMapper bidCases,
@@ -181,7 +182,9 @@ public class PrepService {
                        BidTargetSettings targetSettings, TargetLinkService links, BidTargetService targetSvc,
                        OrgScope org, WatchGate watch, PrepStageMapper stages, PrepWatchSwitch watchSwitch, PrepStageService stageSvc,
                        ProposalAccess proposalAccess, TaskFileService taskFiles, EventSchedReader eventSched,
-                       PrepSubmitService submits, PrepFormMapper forms, PrepLeadLock leadLock) {
+                       PrepSubmitService submits, PrepFormMapper forms, PrepLeadLock leadLock,
+                       PrepLostFinishService lostFinish) {
+        this.lostFinish = lostFinish;
         this.leadLock = leadLock;
         this.forms = forms;
         this.submits = submits;
@@ -2406,6 +2409,8 @@ public class PrepService {
         viewer.put("assignee_change_skip_available", goal && targetSettings.isApprovalSkip());    // 시연 '결재 건너뛰기' 체크 상자를 보일지
         viewer.put("assignee_change_pending_req_id", goal ? pendingAssigneeChange(bid) : null);   // 진행 중 담당자 변경 결재 번호(없으면 null)
         m.put("viewer", viewer);
+        m.put("lost_finish", lostFinish.view(bid, goal && assignee && PrepBoardService.CHECK_STATES.contains(p.getStateCd())));   // 12-13 {finished, finished_on, by_name, can_finish}
+        m.put("lost_finish_cols", PrepLostFinishService.COLS);
         m.put("stages", stageSvc.stagesView(bid, p.getStateCd(), p.getConfirmedAt(), assignee, !assignee && leadMemoReader(me, p)));   // 143 단계 4 + 145 3b — FIN_COMMITTEE·BIZ_COMMITTEE·BOARD·RATE_PRE (사번 없음)
         return m;
     }
