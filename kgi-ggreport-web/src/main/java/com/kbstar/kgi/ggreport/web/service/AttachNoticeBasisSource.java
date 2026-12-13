@@ -96,11 +96,11 @@ public class AttachNoticeBasisSource implements NoticeBasisSource {
         return t;
     });
     private final Semaphore gate = new Semaphore(1);
-    private final Map<String, Entry> cache = new LinkedHashMap<String, Entry>(16, 0.75f, true) {
+    private final Map<String, AttachNoticeBasisSource.Entry> cache = new LinkedHashMap<String, AttachNoticeBasisSource.Entry>(16, 0.75f, true) {
         private static final long serialVersionUID = 1L;
 
         @Override
-        protected boolean removeEldestEntry(Map.Entry<String, Entry> eldest) {
+        protected boolean removeEldestEntry(Map.Entry<String, AttachNoticeBasisSource.Entry> eldest) {
             return size() > CACHE_ENTRIES;
         }
     };
