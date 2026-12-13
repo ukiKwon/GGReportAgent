@@ -250,6 +250,59 @@ public class PrepPlanApiTest {
     }
 
     @Test
+    public void 작성기한은_공고_마감일보다_엄격히_앞서야_하고_같은_날도_400이다() throws Exception {
+        String bid = opened(INST);
+        jdbc.update("INSERT INTO EXT_CHECK (CHECK_KEY, INSTITUTION_ID, BATCH_ID, CHECK_ID, CHECKED_AT, SOURCE_KIND, SOURCE_SLUG, STATUS_CD,"
+                + " DEADLINE_AT, IMPORTED_AT) VALUES (?, ?, 'due-order-test', 'due-order', ?, 'notice', 'eminwon', 'found', ?, ?)",
+                "fd000000000000000000000000000002", INST, Times.nowIso(), day(9), Times.nowIso());
+        MvcResult later = plan(MEMBER2, bid, "PROPOSAL", body(day(10), 0));
+        assertEquals(400, later.getResponse().getStatus());
+        String text = later.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertTrue(text, text.contains("DUE_AFTER_OFFICIAL"));
+        assertFalse(text, text.contains(day(10)));
+        assertFalse(text, text.contains(day(9)));
+        assertEquals(0, rows(bid));
+        MvcResult same = plan(MEMBER2, bid, "PROPOSAL", body(day(9), 0));
+        assertEquals(400, same.getResponse().getStatus());
+        assertEquals("DUE_AFTER_OFFICIAL", json(same).path("detail").path("code").asText());
+        assertEquals(0, rows(bid));
+        assertEquals(200, plan(MEMBER2, bid, "PROPOSAL", body(day(8), 0)).getResponse().getStatus());
+        assertEquals(1, rows(bid));
+    }
+
+    @Test
+    public void 공고와_수기_마감이_모두_없으면_작성기한_검사를_하지_않는다() throws Exception {
+        String bid = opened(INST);
+        assertEquals(200, plan(MEMBER2, bid, "PROPOSAL", body(day(300), 0)).getResponse().getStatus());
+    }
+
+    @Test
+    public void 수기_공고_마감이_있으면_작성기한이_앞서야_하고_반대로_수기_마감도_작성기한_이하면_400이다() throws Exception {
+        String bid = opened(INST);
+        jdbc.update("UPDATE USERS SET ORG_UNIT_CD='T_SALES_LOCAL' WHERE EMP_NO IN (?, ?)", MEMBER2, LEAD2);
+        view(MEMBER2, bid);   // 기존 시험(128행)과 같은 준비 — jdbc 로 바꾼 소속을 같은 세션의 읽기 캐시가 모르므로, 쓰기 감사가 캐시를 비우도록 먼저 읽는다
+        assertTrue(json(view(MEMBER2, bid)).path("final_submit_due").path("can_edit").asBoolean());
+        assertEquals(200, plan(MEMBER2, bid, "FINAL_SUBMIT_DUE", body(day(7), 0)).getResponse().getStatus());
+        assertEquals(400, plan(MEMBER2, bid, "PROPOSAL", body(day(7), 0)).getResponse().getStatus());
+        assertEquals(400, plan(MEMBER2, bid, "PROPOSAL", body(day(8), 0)).getResponse().getStatus());
+        assertEquals(200, plan(MEMBER2, bid, "PROPOSAL", body(day(6), 0)).getResponse().getStatus());
+        // 반대 방향 — 수기 마감을 작성기한(day 6) 이하로 저장해도 막지 않는다(12-14 결정: 공고 사실 입력, 경고는 화면 pd-late)
+        assertEquals(200, plan(MEMBER2, bid, "FINAL_SUBMIT_DUE", body(day(6), 1)).getResponse().getStatus());
+        assertEquals(200, plan(MEMBER2, bid, "FINAL_SUBMIT_DUE", body(day(5), 2)).getResponse().getStatus());
+        // 작성기한(day 6)은 이제 공고 마감(day 5) 이상이지만 같은 값 재저장은 통과 — 값이 바뀔 때만 검사한다
+        MvcResult same = plan(MEMBER2, bid, "PROPOSAL", body(day(6), 1));
+        assertEquals(200, same.getResponse().getStatus());
+        assertFalse(json(same).path("saved").asBoolean());
+        // 다른 값으로 바꾸려는 저장은 여전히 400(공고 마감 이상)
+        assertEquals(400, plan(MEMBER2, bid, "PROPOSAL", body(day(7), 1)).getResponse().getStatus());
+        // 비우기는 통과
+        MvcResult clear = plan(MEMBER2, bid, "PROPOSAL", body(null, 1));
+        assertEquals(200, clear.getResponse().getStatus());
+        assertTrue(json(clear).path("saved").asBoolean());
+        assertEquals(200, plan(MEMBER2, bid, "FINAL_SUBMIT_DUE", body(day(8), 3)).getResponse().getStatus());
+    }
+
+    @Test
     public void base_rev가_없으면_400_틀리면_409() throws Exception {
         String bid = opened(INST);
         MvcResult none = plan(MEMBER2, bid, "PROFIT", "{\"plan_date\":\"" + day(5) + "\"}");

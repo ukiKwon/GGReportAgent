@@ -426,7 +426,8 @@
     dueLoading: '마감일을 불러오는 중입니다…', dueFail: '마감일을 확인할 수 없습니다.',
     finalDueHead: '제안서 공고 마감일', finalDueNone: '공고 마감일 미확인',
     finalDueNeed: '제안서 공고 마감일을 입력하세요.', finalDueSaved: '제안서 공고 마감일을 저장했습니다.',
-    dueLate: function (due, final) { return '제안서 작성기한(' + due + ')이 공고 마감일(' + final + ')보다 늦습니다. 저장은 되지만 날짜를 확인하세요.'; },
+    dueLate: '제안서 작성기한이 공고 마감일보다 앞서야 합니다. 작성기한을 앞당기세요.',
+    dueAfterOfficial: '제안서 작성기한은 공고 마감일보다 앞선 날짜여야 합니다.',
     finalDueLocked: '입찰공고에 마감일이 확인되어 직접 수정할 수 없습니다.',
     apprHead: '제안서 품의 자료', filesHidden: '담당자 화면에서는 파일 이름만 볼 수 있습니다.',
     ptAt: '발표 일시', ptPlace: '발표 장소', ptEmpty: '—',
@@ -888,6 +889,7 @@
     if (st === 400) {
       if (c === 'UI_ID_REQUIRED') return E.ui;
       if (c === 'MEETING_DATE_REQUIRED') return cm ? E.meetDateCm : E.meetDate;
+      if (c === 'DUE_AFTER_OFFICIAL') return str(d.message) || T.p4.dueAfterOfficial;   // 12-14: 작성기한은 공고 마감일보다 앞서야 한다(서버 문구 우선)
       if (c === 'BAD_DATE') return rate ? G.rt.badDate : E.badDate;
       if (c === 'BAD_MATERIAL') return E.badMat;
       if (op === 'consultation' && c === 'BAD_VALUE') return '협의대상을 다시 선택해 주세요.';
@@ -3279,20 +3281,28 @@
       (list.length ? '' : '<div class="ts-acts"><button type="button" data-act="go-nav" data-nav="tasks">' + esc(K.goTasks) + '</button></div>') + '</div>';
   };
   // 작성기한과 공고 마감일은 별도 저장한다. 공고가 확인되면 해당 값을 우선한다.
+  function prevDay(ymd) {
+    const t = new Date(ymd + 'T00:00:00Z');
+    if (isNaN(t.getTime())) return '';
+    t.setUTCDate(t.getUTCDate() - 1);
+    return t.toISOString().slice(0, 10);
+  }
+  pt.prevDay = prevDay;
   pt.dueBoxHtml = function (m) {
     const d = pt.planDueOf(m && m.pd), K = T.p4;
     const v = m && m.view;
     if (v && v.view_basis === 'PROPOSAL_ASSIGNEE' && !m.pd) {   // 제안서 담당자: plan-dates 를 읽지 않는다 — 상세의 작성기한만 읽기용(최종 제출기한 칸 없음)
       return '<div class="pa-due"><div class="ts-form"><span class="pa-sub">' + esc(K.dueHead) + '</span><span>' + esc(dayOf(v.proposal_due) || K.dueNone) + '</span></div></div>';
     }
+    const f = pt.finalDueOf(m && m.pd, m && m.row);
+    const maxDay = /^\d{4}-\d{2}-\d{2}$/.test(f.date) ? prevDay(f.date) : '';   // 작성기한은 공고 마감일 전날까지(같은 날 불가, 12-14)
     let b;
     if (d.state === 'loading') b = '<p class="pa-note" role="status">' + esc(K.dueLoading) + '</p>';
     else if (d.state !== 'ok') b = '<p class="pa-note" role="alert">' + esc(K.dueFail) + '</p><div class="pa-row"><button type="button" id="pd-retry" data-act="pd-retry">' + esc(K.retry) + '</button></div>';
     else if (d.canEdit && !(m && m.leadLocked)) {   // 잠기면 작성기한은 읽기, 아래 최종 제출 기한은 그대로
-      b = '<div class="ts-form"><label class="pa-sub" for="pd-date">' + esc(K.dueHead) + '</label><input id="pd-date" type="date" value="' + esc(d.date) + '"' + (d.busy ? ' readonly' : '') + ' aria-describedby="pd-err">' +
+      b = '<div class="ts-form"><label class="pa-sub" for="pd-date">' + esc(K.dueHead) + '</label><input id="pd-date" type="date" value="' + esc(d.date) + '"' + (maxDay ? ' max="' + maxDay + '"' : '') + (d.busy ? ' readonly' : '') + ' aria-describedby="pd-err">' +
         '<button type="button" data-act="pd-save"' + (d.busy ? ' aria-disabled="true"' : '') + '>' + esc(d.busy ? K.dueSaving : K.dueSave) + '</button></div>';
     } else b = '<div class="ts-form"><span class="pa-sub">' + esc(K.dueHead) + '</span><span>' + esc(d.date || K.dueNone) + '</span></div>';
-    const f = pt.finalDueOf(m && m.pd, m && m.row);
     const loading = d.state === 'loading' || (!f.canEdit && m && m.rowState === 'loading');
     const hint = f.notice ? '' : '<span class="' + (loading ? 'pa-note' : 'pa-err') + '" id="pd-final-hint">' + esc(loading ? K.dueLoading : K.finalDueNone) + '</span>';
     const finalInput = '<div class="ts-form"><label class="pa-sub" for="pd-final-date">' + esc(K.finalDueHead) +
@@ -3301,9 +3311,9 @@
       ' aria-describedby="pd-final-err' + (hint ? ' pd-final-hint' : '') + '">' +
       (f.canEdit ? '<button type="button" data-act="pd-final-save"' + (f.busy ? ' aria-disabled="true"' : '') + '>' +
         esc(K.dueSave) + '</button>' : '') + hint + '</div><p class="pa-err" id="pd-final-err" role="alert">' + esc(f.err) + '</p>';
-    // 작성기한이 공고 마감일보다 늦으면 알리기만 한다(저장은 막지 않는다 — 공고가 정정될 수 있다, 12-11). 날짜는 YYYY-MM-DD라 글자 비교.
-    const late = d.state === 'ok' && d.date && f.date && d.date > f.date
-      ? '<p class="pa-err" id="pd-late" role="status">' + esc(K.dueLate(d.date, f.date)) + '</p>' : '';
+    // 이미 저장된 작성기한이 공고 마감일과 같거나 늦으면(공고 정정 등) 알린다. 날짜는 YYYY-MM-DD라 글자 비교(12-14: 같은 날도 경고).
+    const late = d.state === 'ok' && d.date && f.date && d.date >= f.date
+      ? '<p class="pa-err" id="pd-late" role="status">' + esc(K.dueLate) + '</p>' : '';
     return '<div class="pa-due">' + b + '<p class="pa-err" id="pd-err" role="alert">' + esc(d.err) + '</p>' +
       finalInput + late + '</div>';
   };

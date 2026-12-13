@@ -144,8 +144,65 @@ public class TodayTasksTest {
         in.officialDue = "2026-12-30";
         TodayTasks.Pick p = TodayTasks.dateOf("PREP_PLAN", in);
         assertEquals("2026-12-30", p.date);
-        assertEquals("MILESTONE", p.source);
+        assertEquals("SUBMIT_DUE", p.source);   // 화면이 이름만 쓰는 값(MILESTONE '기준' 꼴 아님)
         assertEquals("PROPOSAL_SUBMIT", p.ms);
+        assertEquals("SET_PROPOSAL_PLAN", TodayTasks.nextCd("PREP_PLAN", p));
+    }
+
+    @Test
+    public void 작성기한이_없어_공고마감일로_대신하면_세_단계_모두_MILESTONE이_아니다() {
+        TodayTasks.In in = new TodayTasks.In();
+        in.officialDue = "2026-12-30";
+        for (String ph : new String[]{"PREP_PLAN", "PREP_WRITE", "PREP_APPR"}) {
+            TodayTasks.Pick p = TodayTasks.dateOf(ph, in);
+            assertEquals(ph, "SUBMIT_DUE", p.source);
+            assertEquals(ph, "PROPOSAL_SUBMIT", p.ms);
+        }
+    }
+
+    @Test
+    public void 품의_등록됐고_제출_확인_전이면_서류_단계도_작성기한_대신_공고마감일() {
+        TodayTasks.In in = new TodayTasks.In();
+        in.apprOk = true;
+        in.internalDue = "2026-12-22";
+        in.officialDue = "2026-12-30";
+        TodayTasks.Pick p = TodayTasks.dateOf("PREP_WRITE", in);
+        assertEquals("2026-12-30", p.date);
+        assertEquals("PROPOSAL_SUBMIT", p.ms);
+        TodayTasks.Pick w = TodayTasks.withSubmitDue("PREP_WRITE", p, in);
+        assertEquals("2026-12-30", w.date);
+        assertEquals("PROPOSAL_SUBMIT", w.ms);
+        in.submitted = true;   // 확인 뒤에는 작성기한을 그대로 쓴다
+        TodayTasks.Pick q = TodayTasks.dateOf("PREP_WRITE", in);
+        assertEquals("2026-12-22", q.date);
+        assertEquals("PROPOSAL", q.ms);
+    }
+
+    @Test
+    public void 품의_등록_뒤_PT가_끝났어도_미제출이면_공고마감일이고_다음_할_일은_팀장_확인_요청() {
+        TodayTasks.In in = new TodayTasks.In();
+        in.apprOk = true;
+        in.officialDue = "2026-12-30";
+        in.plan.put("CEREMONY", "2027-01-10");
+        TodayTasks.Pick base = TodayTasks.dateOf("RESULT", in);   // 결과발표가 첫 미완료
+        TodayTasks.Pick p = TodayTasks.withSubmitDue("RESULT", base, in);
+        assertEquals("2026-12-30", p.date);
+        assertEquals("SUBMIT_DUE", p.source);
+        assertEquals("PROPOSAL_SUBMIT", p.ms);
+        assertEquals("REQUEST_SUBMIT_CONFIRM", TodayTasks.nextCd("RESULT", base, in));
+        in.submitted = true;   // 제출 확인 뒤에는 기존대로
+        assertEquals("MILESTONE", TodayTasks.withSubmitDue("RESULT", base, in).source);
+        assertEquals("DO_STEP", TodayTasks.nextCd("RESULT", base, in));
+    }
+
+    @Test
+    public void 제안서_계획_단계는_작성기한이_있으면_작성기한을_우선한다() {
+        TodayTasks.In in = new TodayTasks.In();
+        in.internalDue = "2026-12-22";
+        in.officialDue = "2026-12-30";
+        TodayTasks.Pick p = TodayTasks.dateOf("PREP_PLAN", in);
+        assertEquals("2026-12-22", p.date);
+        assertEquals("PROPOSAL", p.ms);
         assertEquals("SET_PROPOSAL_PLAN", TodayTasks.nextCd("PREP_PLAN", p));
     }
 
@@ -241,6 +298,61 @@ public class TodayTasksTest {
         assertEquals("NOTICE_EXPECTED", TodayTasks.withSubmitDue("NOTICE_CHECK", e, n).source);
     }
 
+    // ── 제출 줄 표기 세 상태(사용자 12-14 A) ───────────────────────────
+
+    @Test
+    public void 품의_등록_전에는_작성기한과_단계_날짜_중_이른_날이고_작성기한이_없으면_공고마감일() {
+        TodayTasks.In in = new TodayTasks.In();
+        in.internalDue = "2026-12-20";
+        in.officialDue = "2026-12-30";
+        in.meeting.put("BOARD", "2026-12-28");
+        TodayTasks.Pick p = TodayTasks.withSubmitDue("BOARD", TodayTasks.dateOf("BOARD", in), in);
+        assertEquals("2026-12-20", p.date);
+        assertEquals("SUBMIT_DUE", p.source);
+        assertEquals("PROPOSAL", p.ms);   // 작성기한
+        in.internalDue = null;
+        TodayTasks.Pick q = TodayTasks.withSubmitDue("BOARD", TodayTasks.dateOf("BOARD", in), in);
+        assertEquals("2026-12-28", q.date);   // 이사회 날짜가 공고마감보다 이름
+        in.meeting.put("BOARD", "2027-01-05");
+        TodayTasks.Pick r = TodayTasks.withSubmitDue("BOARD", TodayTasks.dateOf("BOARD", in), in);
+        assertEquals("2026-12-30", r.date);
+        assertEquals("SUBMIT_DUE", r.source);
+        assertEquals("PROPOSAL_SUBMIT", r.ms);   // 공고마감
+    }
+
+    @Test
+    public void 품의_등록_뒤_확인_전에는_공고마감일이고_PT가_이르면_PT_다음_할_일은_팀장_확인_요청() {
+        TodayTasks.In in = new TodayTasks.In();
+        in.apprOk = true;
+        in.internalDue = "2026-12-20";   // 등록 뒤에는 작성기한을 빌리지 않는다
+        in.officialDue = "2026-12-30";
+        in.plan.put("PT", "2027-01-05");
+        TodayTasks.Pick base = TodayTasks.dateOf("PT", in);
+        TodayTasks.Pick p = TodayTasks.withSubmitDue("PT", base, in);
+        assertEquals("2026-12-30", p.date);
+        assertEquals("SUBMIT_DUE", p.source);
+        assertEquals("PROPOSAL_SUBMIT", p.ms);
+        assertEquals("REQUEST_SUBMIT_CONFIRM", TodayTasks.nextCd("PT", base, in));
+        in.plan.put("PT", "2026-12-25");
+        TodayTasks.Pick e = TodayTasks.withSubmitDue("PT", TodayTasks.dateOf("PT", in), in);
+        assertEquals("2026-12-25", e.date);
+        assertEquals("PT", e.ms);
+    }
+
+    @Test
+    public void 팀장_확인_뒤에는_마감을_빌리지_않고_단계_날짜를_쓴다() {
+        TodayTasks.In in = new TodayTasks.In();
+        in.apprOk = true;
+        in.submitted = true;
+        in.officialDue = "2026-12-17";
+        in.plan.put("PT", "2027-01-05");
+        TodayTasks.Pick base = TodayTasks.dateOf("PT", in);
+        TodayTasks.Pick p = TodayTasks.withSubmitDue("PT", base, in);
+        assertEquals("2027-01-05", p.date);
+        assertEquals("OWN", p.source);
+        assertEquals("DO_STEP", TodayTasks.nextCd("PT", base, in));
+    }
+
     // ── 정렬 ────────────────────────────────────────────────────────
 
     private static Map<String, Object> row(Long days, String ms, String inst, String bid) {
@@ -264,14 +376,15 @@ public class TodayTasksTest {
     }
 
     @Test
-    public void 같은_날이면_고비_순_다음_기관_이름_건_번호() {
+    public void 같은_날이면_단계_번호_순_다음_기관_이름_건_번호() {
         List<Map<String, Object>> l = new ArrayList<Map<String, Object>>();
         String[] ms = {"CEREMONY", "BOARD", "PT", "PROPOSAL_SUBMIT", null, "FIN_COMMITTEE"};
         for (int i = 0; i < ms.length; i++) { l.add(row(Long.valueOf(1), ms[i], "가", "b" + i)); }
         Collections.sort(l, TodayTasks.ORDER);
         List<Object> got = new ArrayList<Object>();
         for (Map<String, Object> m : l) { got.add(m.get("date_ms")); }
-        assertEquals(Arrays.<Object>asList("PROPOSAL_SUBMIT", "PT", "FIN_COMMITTEE", "BOARD", "CEREMONY", null), got);
+        // 위원회 5 · 이사회 7 · 공고마감 10 · PT 11 · 협약식 16 · 번호 없음 맨 뒤
+        assertEquals(Arrays.<Object>asList("FIN_COMMITTEE", "BOARD", "PROPOSAL_SUBMIT", "PT", "CEREMONY", null), got);
         List<Map<String, Object>> t = new ArrayList<Map<String, Object>>();
         t.add(row(Long.valueOf(1), "PT", "나", "b2"));
         t.add(row(Long.valueOf(1), "PT", "가", "b9"));
@@ -290,7 +403,8 @@ public class TodayTasksTest {
         l.add(row(Long.valueOf(3), "FIN_COMMITTEE", "가", "b3"));
         Collections.sort(l, TodayTasks.ORDER);
         assertEquals("BOARD", l.get(2).get("date_ms"));
-        assertEquals("b2", l.get(0).get("bid_case_id"));
+        assertEquals("b3", l.get(0).get("bid_case_id"));   // 금리승인위(5) → 출연금심의(6) → 이사회(7)
+        assertEquals("b2", l.get(1).get("bid_case_id"));
     }
 
     @Test
@@ -318,7 +432,7 @@ public class TodayTasksTest {
 
     @Test
     public void 디자이너_전산_줄도_같은_순서_날짜_없음_맨_뒤() {
-        // 디자이너·전산 줄은 date_estimated 키가 없고 date_ms 는 PROPOSAL_SUBMIT·PT·null 뿐 — 같은 ORDER 를 쓴다
+        // 디자이너·전산 줄은 step_no·date_estimated 키가 없고 date_ms 는 PROPOSAL_SUBMIT·PT·null 뿐 — 같은 ORDER 를 쓴다(공고마감 10 < PT 11)
         List<Map<String, Object>> l = new ArrayList<Map<String, Object>>();
         l.add(row(null, null, "가", "b0"));
         l.add(row(Long.valueOf(4), "PT", "가", "b1"));
@@ -329,6 +443,40 @@ public class TodayTasksTest {
         assertEquals("b2", l.get(1).get("bid_case_id"));
         assertEquals("b1", l.get(2).get("bid_case_id"));
         assertEquals("b0", l.get(3).get("bid_case_id"));
+    }
+
+    private static Map<String, Object> stepRow(Long days, int stepNo, String ms, String bid) {
+        Map<String, Object> m = row(days, ms, "가", bid);
+        m.put("step_no", Integer.valueOf(stepNo));
+        return m;
+    }
+
+    @Test
+    public void 같은_날_사전준비_단계가_제안서_작성_단계보다_제안서_작성이_협약_단계보다_앞() {
+        List<Map<String, Object>> l = new ArrayList<Map<String, Object>>();
+        l.add(stepRow(Long.valueOf(0), TodayTasks.stepNo("AFTER_CARE"), null, "b4"));
+        l.add(stepRow(Long.valueOf(0), TodayTasks.stepNo(TodayTasks.PREP_WRITE), "PROPOSAL", "b3"));
+        l.add(stepRow(Long.valueOf(0), TodayTasks.stepNo("PROFIT"), null, "b1"));
+        l.add(stepRow(Long.valueOf(0), TodayTasks.stepNo(TodayTasks.PT), "PT", "b2"));
+        Collections.sort(l, TodayTasks.ORDER);
+        assertEquals("b1", l.get(0).get("bid_case_id"));
+        assertEquals("b3", l.get(1).get("bid_case_id"));
+        assertEquals("b2", l.get(2).get("bid_case_id"));
+        assertEquals("b4", l.get(3).get("bid_case_id"));
+    }
+
+    @Test
+    public void step_no_없는_줄은_date_ms_로_대체_번호를_받아_영업_줄과_섞여_정렬() {
+        List<Map<String, Object>> l = new ArrayList<Map<String, Object>>();
+        l.add(row(Long.valueOf(2), "PT", "가", "d_pt"));                               // 대체 11
+        l.add(stepRow(Long.valueOf(2), TodayTasks.stepNo("INST_ANALYSIS"), null, "s3"));   // 3
+        l.add(row(Long.valueOf(2), "PROPOSAL", "가", "d_write"));                       // 대체 9
+        l.add(stepRow(Long.valueOf(2), TodayTasks.stepNo("AGREE_LEGAL"), null, "s14"));    // 14
+        l.add(row(Long.valueOf(2), "PROPOSAL_SUBMIT", "가", "d_sub"));                  // 대체 10
+        Collections.sort(l, TodayTasks.ORDER);
+        List<Object> got = new ArrayList<Object>();
+        for (Map<String, Object> m : l) { got.add(m.get("bid_case_id")); }
+        assertEquals(Arrays.<Object>asList("s3", "d_write", "d_sub", "d_pt", "s14"), got);
     }
 
     // ── 서비스 정적 규칙 ─────────────────────────────────────────────

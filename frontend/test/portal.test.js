@@ -693,7 +693,8 @@ test('CSS(시작화면): 규격 9절 치수(띠 72·값 16/700·머리 40·행 4
   assert.ok(/forced-colors:active/.test(c));
   assert.ok(/\.pt-chip\.tag\.kept \{[^}]*background:var\(--bk-kb, #ffbc00\);[^}]*color:var\(--bk-kb-ink, #1e2124\);[^}]*border-color:var\(--bk-kb-edge, #545045\);[^}]*font-weight:700/.test(c));
   assert.ok(!/font-size\s*:\s*(9|10|11)px/.test(c) && !/font\s*:[^;}]*?(?<![\d.])(9|10|11)px/.test(c));
-  assert.ok(!/opacity|backdrop-filter|transform\s*:\s*(translate|scale)/.test(c));
+  // 오늘 할 일 진입 한 번 움직임(640ms, reduced-motion 끔)은 예외 — DESIGN.md 움직임 절
+  assert.ok(!/opacity|backdrop-filter|transform\s*:\s*(translate|scale)/.test(c.replace(/@keyframes ptRowIn\s*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/, '')));
   assert.ok(!/border-radius\s*:\s*(?!0|var\(--r)/.test(c));
   assert.ok(/\.pt-k \{[^}]*height:92px/.test(c) && /\.pt-k \.v \{ font:700 28px\/36px var\(--font-display\)/.test(c) && /\.pt-ph \{[^}]*height:40px;[^}]*background:#eef1f5/.test(c));
   assert.ok(/\.pt-tt td, \.pt-tt tbody th \{ height:40px/.test(c) && /\.pt-row \{[^}]*height:36px/.test(c) && /\.pt-body \{[^}]*clamp\(360px, calc\(100vh - 310px\), 900px\)/.test(c));
@@ -760,12 +761,13 @@ test('시작화면(11-19): 로그아웃·로그인 초기화, 복원 pending 보
   assert.ok(p.indexOf('readOnly: viewOnly()') < 0 && p.indexOf('function viewOnly(') < 0 && p.indexOf("refocus: again });") > 0);   // 보기 전용은 dash.openDetail이 역할로 정한다(전산팀·디자이너 어디서 열든)
   assert.ok(p.indexOf('시작화면') > 0 && p.indexOf('첫 화면') < 0);
   // 패널 제목·부제·개수·기간 칩(design-reviewer 11-19 1428_aab03363 5절)
-  const sk = portal.skeletonHtml();
+  const sk = portal.skeletonHtml('영업팀');
   assert.ok(sk.indexOf('<h3 id="pt-list-h">기관별 입찰 일정</h3>') > 0 && sk.indexOf('<li>공고 확인 필요</li><li>공고(예정)일 순</li><li>추정일 지남·지연</li><li>공고 종료</li>') > 0);   // 정렬 순서는 [읽는 법] 팝업 template(NEXT 176)
-  assert.ok(sk.indexOf('<h3 id="pt-cal-h">날짜별 일정</h3>') > 0 && sk.indexOf('앞으로 30일, 접수 마감·공고 예정') < 0 && sk.indexOf('id="pt-cn"') > 0);
-  assert.ok(sk.indexOf('<span class="pt-span" aria-hidden="true">1년</span>') > 0 && sk.indexOf('<span class="pt-span" aria-hidden="true">30일</span>') > 0);
+  // 오른쪽 위 '날짜별 일정(30일)'은 '오늘 할 일'(NEXT 186, 12-14)로 바뀌었다 — 마크업·문구는 today-tasks-1214.test.js
+  assert.ok(sk.indexOf('<h3 id="pt-todo-h">오늘 할 일</h3>') > 0 && sk.indexOf('날짜별 일정') < 0 && sk.indexOf('id="pt-cn"') < 0);
+  assert.ok(sk.indexOf('<span class="pt-span" aria-hidden="true">1년</span>') > 0 && sk.indexOf('<span class="pt-span" aria-hidden="true">30일</span>') < 0);
   assert.ok(sk.indexOf('<h2 id="pt-title">시작화면</h2>') > 0 && p.indexOf("caption: '기관별 입찰 일정, ' + P.sortText(S.sort) + ', '") > 0);
-  assert.ok(/getElementById\('pt-cn'\)|\$\('pt-cn'\)/.test(p));
+  assert.ok(/\$\('pt-todo-pane'\)/.test(p) && p.indexOf("$('pt-cn')") < 0 && p.indexOf("keep('pt-sched'") < 0);
 });
 
 test('NEXT 176 안내 띠 A안: 하단 띠 footHtml·[읽는 법] 단추와 팝업 template', function () {

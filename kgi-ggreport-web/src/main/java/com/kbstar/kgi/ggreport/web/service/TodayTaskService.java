@@ -205,8 +205,10 @@ public class TodayTaskService {
                 String ptDate = in.plan.get(TodayTasks.PT);
                 PrepPlanDate pp = pl.get(TodayTasks.MS_INTERNAL);
                 boolean planOk = pp != null && pp.getPlanDate() != null && !itItems.selectActiveEmpsAll(bid).isEmpty();   // ExecHomeService.cases 236행과 같은 판정
-                String phase = TodayTasks.firstOpen(TodayTasks.closed(st, planOk, f.writeOk(bid), f.apprOk(bid), f.ptOk(bid, ptDate)));
+                boolean apprOk = f.apprOk(bid);
+                String phase = TodayTasks.firstOpen(TodayTasks.closed(st, planOk, f.writeOk(bid), apprOk, f.ptOk(bid, ptDate)));
                 if (phase == null) { continue; }
+                in.apprOk = apprOk;
                 in.internalDue = in.plan.get(TodayTasks.MS_INTERNAL);
                 in.officialDue = officialDue(p, notice, manual);
                 in.submitted = PrepBoardService.DONE.equals(mk.get(PrepSubmitLedger.COL));
@@ -230,7 +232,7 @@ public class TodayTaskService {
                 m.put("date_ms", pk.ms);
                 m.put("date_tbd", pk.tbd);
                 m.put("date_estimated", pk.estimated);   // 주기 추측 예상 공고일(화면은 '추정' — 'AI' 낱말 금지)
-                m.put("next_cd", TodayTasks.nextCd(phase, base));
+                m.put("next_cd", TodayTasks.nextCd(phase, base, in));
                 boolean w = TodayTasks.PREP_WRITE.equals(phase);
                 PrepDocCount dc = docs == null ? null : docs.get(bid);
                 m.put("docs_ready", w && docs != null ? Integer.valueOf(dc == null ? 0 : dc.getReqReady()) : null);   // 현황 표 putDocCounts 와 같은 값

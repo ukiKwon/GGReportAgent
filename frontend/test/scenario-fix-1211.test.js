@@ -17,9 +17,12 @@ function pd(plan, final) {
 
 test('⑦ 작성기한이 공고 마감일보다 늦으면 경고하고 [저장]은 그대로 둔다', function () {
   const late = pt.dueBoxHtml({ pd: pd('2026-12-18', '2026-12-15') });
-  assert.ok(late.indexOf('id="pd-late" role="status"') > 0 && late.indexOf(pt.T.p4.dueLate('2026-12-18', '2026-12-15')) > 0);
+  assert.ok(late.indexOf('id="pd-late" role="status"') > 0 && late.indexOf(pt.T.p4.dueLate) > 0);
+  assert.strictEqual(pt.T.p4.dueLate, '제안서 작성기한이 공고 마감일보다 앞서야 합니다. 작성기한을 앞당기세요.');
   assert.ok(late.indexOf('data-act="pd-save">') > 0 && late.indexOf('data-act="pd-final-save">') > 0);
-  [['2026-12-15', '2026-12-15'], ['2026-12-10', '2026-12-15'], ['2026-12-18', ''], ['', '2026-12-15']].forEach(function (c) {
+  // 12-14: 같은 날도 경고(작성기한은 공고 마감일보다 엄격히 이전)
+  assert.ok(pt.dueBoxHtml({ pd: pd('2026-12-15', '2026-12-15') }).indexOf('pd-late') > 0);
+  [['2026-12-10', '2026-12-15'], ['2026-12-18', ''], ['', '2026-12-15']].forEach(function (c) {
     assert.ok(pt.dueBoxHtml({ pd: pd(c[0], c[1]) }).indexOf('pd-late') < 0, c.join(' / '));
   });
 });

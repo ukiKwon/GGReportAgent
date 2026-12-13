@@ -18,7 +18,9 @@ import java.util.Set;
  * 단계 = 기관 상세 16단계(preptask.js pt.STEPS id 순서), 끝남 판정 = PrepSteps.detailProgress 와 같다 — 바꾸면 둘을 같이 바꾼다(TodayTasksTest 가 대조).
  * 옛 ORDER 19칸을 쓰지 않는다: 12-07 뒤 제안서 구간 칸은 손 표시를 받지 않아 첫 미완료가 그 칸에 멈춘다. RATE_PRE 는 단계가 아니다(옛 기록 호환 코드).
  * 지연·주의 판정 없음(사용자 12-01). 날짜가 없으면 지어내지 않는다(date·days null).
- * 제출 마감(기획 186 ② 답 전 기본 ⓐ): 팀장 사내 제출 확인 전이면 단계 날짜와 공식 제출 마감 중 가까운(이른) 날을 쓰고, 마감을 고르면 date_source = SUBMIT_DUE.
+ * 제출 마감(사용자 12-14 A, withSubmitDue): 팀장 사내 제출 확인 전이면 단계 날짜와 빌릴 날 중 이른 날을 쓰고 빌리면 date_source = SUBMIT_DUE.
+ * 빌릴 날 = 품의 등록 전 제안서 작성기한(없으면 공고마감일), 품의 등록 뒤~확인 전 공고마감일(PT 뒤 단계여도). 추정 예상 공고일 줄은 바꾸지 않는다.
+ * 정렬(ORDER): 날짜 순 → 같은 날은 단계 번호 순(사용자 12-14 '앞 단계 먼저, 구간 안도 번호 순') → 확정 먼저 → 기관 이름 → 건 번호.
  */
 final class TodayTasks {
     static final String PT = "PT", CEREMONY = "CEREMONY", AGREE_LEGAL = "AGREE_LEGAL", CONTRACT_APPR = "CONTRACT_APPR";
@@ -70,6 +72,7 @@ final class TodayTasks {
         String internalDue, officialDue, noticeExpected;
         boolean noticeEstimated;   // 예상 공고일이 공고 주기 추측으로 나왔는가(S1 — 화면은 '추정' 표시)
         boolean submitted;         // 팀장 사내 제출 확인(제출 장부 DONE)이 끝났는가
+        boolean apprOk;            // 품의 자료가 등록됐는가(PREP_APPR 끝남 판정과 같은 재료)
     }
 
     static final class Pick {
@@ -97,8 +100,8 @@ final class TodayTasks {
             String d = in.plan.get(phase);
             return d != null ? new Pick(d, SRC_OWN, phase, false) : new Pick(null, null, null, tbd);
         }
-        if (PREP_PLAN.equals(phase)) { return official(in); }
-        if (PREP_WRITE.equals(phase) || PREP_APPR.equals(phase)) {
+        if (PREP_PLAN.equals(phase) || PREP_WRITE.equals(phase) || PREP_APPR.equals(phase)) {   // 작성기한(PROPOSAL) 우선, 없으면 공고마감일
+            if (in.apprOk && !in.submitted && in.officialDue != null) { return official(in); }   // 품의 등록 뒤~사내 제출 확인 전은 작성기한 대신 공고마감일
             return in.internalDue != null ? new Pick(in.internalDue, SRC_OWN, MS_INTERNAL, false) : official(in);
         }
         String own = in.plan.get(phase);
@@ -117,20 +120,36 @@ final class TodayTasks {
     }
 
     private static Pick official(In in) {
-        return in.officialDue != null ? new Pick(in.officialDue, SRC_MILESTONE, PrepSteps.PROPOSAL_SUBMIT, false) : new Pick(null, null, null, false);
+        return in.officialDue != null ? new Pick(in.officialDue, SRC_SUBMIT_DUE, PrepSteps.PROPOSAL_SUBMIT, false) : new Pick(null, null, null, false);   // 화면은 '제안 공고마감일' 이름만(기준 꼴 아님)
     }
 
     /**
-     * 기획 186 ② 답 전 기본 ⓐ — 팀장 사내 제출 확인 전에는 단계 날짜와 공식 제출 마감 중 이른 날을 그 줄의 날짜로 쓴다.
-     * 마감이 더 이르거나 단계 날짜가 없으면 마감을 고르고 date_source = SUBMIT_DUE(ms PROPOSAL_SUBMIT). 같은 날이면 단계 날짜를 그대로 둔다.
+     * 제출 줄 표기(사용자 12-14 A) — 팀장 사내 제출 확인 전에는 단계 날짜와 '빌릴 날' 중 이른 날을 그 줄의 날짜로 쓴다.
+     * 빌릴 날: 품의 자료 등록 전(apprOk=false)은 제안서 작성기한(없으면 공고마감일), 등록 뒤~확인 전은 공고마감일.
+     * 빌린 날이 더 이르거나 단계 날짜가 없으면 빌리고 date_source = SUBMIT_DUE(ms: 작성기한 PROPOSAL / 공고마감 PROPOSAL_SUBMIT). 같은 날이면 단계 날짜를 그대로 둔다.
      * 제안발표(PT) 뒤 단계는 제출이 끝난 건으로 보고 바꾸지 않는다(제출 장부를 안 눌러도 지난 마감이 영영 남지 않게). 추정 예상 공고일 줄도 바꾸지 않는다.
      */
     static Pick withSubmitDue(String phase, Pick p, In in) {
-        if (in.submitted || in.officialDue == null || SRC_NOTICE_EXPECTED.equals(p.source) || stepNo(phase) > stepNo(PT)) { return p; }
-        if (p.date == null || in.officialDue.compareTo(p.date) < 0) {
-            return new Pick(in.officialDue, SRC_SUBMIT_DUE, PrepSteps.PROPOSAL_SUBMIT, false);
+        if (in.submitted || SRC_NOTICE_EXPECTED.equals(p.source)) { return p; }
+        if (stepNo(phase) > stepNo(PT)) {   // PT 뒤 첫 미완료 — 품의 등록됐고 확인 전이면 사내 제출 확인이 결과발표보다 먼저라 공고마감일
+            if (in.apprOk && in.officialDue != null) { return new Pick(in.officialDue, SRC_SUBMIT_DUE, PrepSteps.PROPOSAL_SUBMIT, false); }
+            return p;
+        }
+        boolean internal = !in.apprOk && in.internalDue != null;
+        String limit = internal ? in.internalDue : in.officialDue;
+        if (limit == null) { return p; }
+        if (p.date == null || limit.compareTo(p.date) < 0) {
+            return new Pick(limit, SRC_SUBMIT_DUE, internal ? MS_INTERNAL : PrepSteps.PROPOSAL_SUBMIT, false);
         }
         return p;
+    }
+
+    static final String N_REQUEST_CONFIRM = "REQUEST_SUBMIT_CONFIRM";
+
+    /** 첫 단계가 PT이고 품의 자료가 등록됐고 팀장 확인 전이면 '팀장 제출 확인 요청'. 아니면 2인자 nextCd. */
+    static String nextCd(String phase, Pick p, In in) {
+        if (stepNo(phase) >= stepNo(PT) && in.apprOk && !in.submitted) { return N_REQUEST_CONFIRM; }
+        return nextCd(phase, p);
     }
 
     /** 다음 할 일 — 단계 자신의 날짜(withSubmitDue 적용 전) 기준. 제출 마감을 골랐어도 단계 날짜 입력 안내는 그대로 둔다. */
@@ -150,20 +169,27 @@ final class TodayTasks {
         catch (DateTimeParseException e) { return null; }
     }
 
-    /** 같은 날 고비 순(사용자 12-14) — 제출 마감(공식·내부) > PT > 위원회(금리승인·출연금심의) > 이사회 > 협약식 > 그 밖. */
-    static int msRank(Object ms) {
-        if (PrepSteps.PROPOSAL_SUBMIT.equals(ms) || MS_INTERNAL.equals(ms)) { return 0; }
-        if (PT.equals(ms)) { return 1; }
-        if (PrepSteps.FIN_COMMITTEE.equals(ms) || PrepSteps.BIZ_COMMITTEE.equals(ms)) { return 2; }
-        if (PrepSteps.BOARD.equals(ms)) { return 3; }
-        if (CEREMONY.equals(ms)) { return 4; }
-        return 5;
+    /**
+     * 같은 날 단계 번호 순(사용자 12-14 '앞 단계 먼저, 구간 안도 번호 순') — 사전준비와 제안서 작성은 병행되지 않아 앞 단계가 선행·긴급.
+     * step_no(영업 줄)가 있으면 그 값, 없으면(디자이너·전산 줄) date_ms 로 단계 번호를 대신 정한다:
+     * 위원회 5·6 · 이사회 7 · 작성기한(PROPOSAL) 9(PREP_WRITE) · 공고마감(PROPOSAL_SUBMIT) 10(PREP_APPR) · PT 11 · 협약식 16. 그 밖(날짜 없음 등)은 맨 뒤.
+     */
+    static int stepRank(Object stepNo, Object ms) {
+        if (stepNo instanceof Number) { return ((Number) stepNo).intValue(); }
+        if (PrepSteps.FIN_COMMITTEE.equals(ms)) { return stepNo(PrepSteps.FIN_COMMITTEE); }
+        if (PrepSteps.BIZ_COMMITTEE.equals(ms)) { return stepNo(PrepSteps.BIZ_COMMITTEE); }
+        if (PrepSteps.BOARD.equals(ms)) { return stepNo(PrepSteps.BOARD); }
+        if (MS_INTERNAL.equals(ms)) { return stepNo(PREP_WRITE); }
+        if (PrepSteps.PROPOSAL_SUBMIT.equals(ms)) { return stepNo(PREP_APPR); }
+        if (PT.equals(ms)) { return stepNo(PT); }
+        if (CEREMONY.equals(ms)) { return stepNo(CEREMONY); }
+        return 99;
     }
 
     /** 추정 날짜(date_estimated=true)면 1, 확정·키 없음(디자이너·전산 줄)이면 0. */
     private static int estRank(Object e) { return Boolean.TRUE.equals(e) ? 1 : 0; }
 
-    /** days 오름차순(많이 지난 순, null 맨 뒤) → 고비 순 → 확정 날짜 먼저·추정 나중 → 기관 이름 → 건 번호. 제안서·디자이너·전산 줄이 같은 비교를 쓴다. */
+    /** days 오름차순(많이 지난 순, null 맨 뒤) → 단계 번호 순(stepRank) → 확정 날짜 먼저·추정 나중 → 기관 이름 → 건 번호. 제안서·디자이너·전산 줄이 같은 비교를 쓴다. */
     static final Comparator<Map<String, Object>> ORDER = new Comparator<Map<String, Object>>() {
         @Override
         public int compare(Map<String, Object> a, Map<String, Object> b) {
@@ -171,7 +197,7 @@ final class TodayTasks {
             if (x == null && y != null) { return 1; }
             if (x != null && y == null) { return -1; }
             if (x != null) { int c = x.compareTo(y); if (c != 0) { return c; } }
-            int c = msRank(a.get("date_ms")) - msRank(b.get("date_ms"));
+            int c = stepRank(a.get("step_no"), a.get("date_ms")) - stepRank(b.get("step_no"), b.get("date_ms"));
             if (c != 0) { return c; }
             c = estRank(a.get("date_estimated")) - estRank(b.get("date_estimated"));
             if (c != 0) { return c; }

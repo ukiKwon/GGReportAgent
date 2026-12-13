@@ -124,6 +124,20 @@ public class PrepPlanService {
         if (finalDue && officialDue(preps.selectPrep(bidCaseId)) != null) {
             throw coded(409, "NOTICE_DUE_EXISTS", "입찰공고에 마감일이 확인되어 직접 수정할 수 없습니다.");
         }
+        if (date != null && "PROPOSAL".equals(step)) {   // 12-14 — 제안서 작성기한은 공고 마감일(공고 → 수기)보다 엄격히 앞서야 한다. 값이 실제로 바뀔 때만 검사(같은 값 재저장·비우기는 통과). 수기 공고 마감(FINAL_SUBMIT_DUE) 저장은 막지 않는다 — 공고 사실 입력이고 결재자 잠금 중엔 작성기한을 당길 수 없다. 날짜 값은 메시지에 싣지 않는다
+            PrepPlanDate pc = mapper.selectCurrentOne(bidCaseId, "PROPOSAL");
+            String curProposal = pc == null ? null : pc.getPlanDate();
+            if (!date.equals(curProposal)) {
+                String official = officialDue(preps.selectPrep(bidCaseId));
+                if (official == null) {
+                    PrepPlanDate fc = mapper.selectCurrentOne(bidCaseId, PrepSteps.FINAL_SUBMIT_DUE);
+                    official = fc == null ? null : fc.getPlanDate();
+                }
+                if (official != null && date.compareTo(official) >= 0) {
+                    throw coded(400, "DUE_AFTER_OFFICIAL", "제안서 작성기한은 공고 마감일보다 앞선 날짜여야 합니다.");
+                }
+            }
+        }
         if (stage && meetings.isNonTarget(bidCaseId, step, false)) {   // NEXT 143 단계 3a — 대상 아님으로 고른 단계는 날짜를 적지 않는다(다시 '대상'으로 바꾼 뒤)
             throw coded(409, "STAGE_NON_TARGET", "대상 아님으로 정한 단계라 날짜를 적을 수 없습니다.");
         }

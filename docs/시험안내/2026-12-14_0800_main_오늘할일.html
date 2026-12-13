@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — (주제)</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+h2.day{font-size:20px;margin:24px 0 8px;border-bottom:2px solid var(--acc);padding-bottom:4px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+code{background:#f0efeb;padding:0 4px;border-radius:2px}
+</style></head><body>
+<header><h1>시작화면 오늘 할 일 · 제출 줄 날짜 · 작성기한 규칙 시험 안내</h1><p>main · (커밋 해시) · 계정: 김영업 3918264 · 이영업(팀장) 5047192 · 마스터 8203417</p></header>
+<main>
+<div class="how"><span class="tag t-f">Ctrl+F5</span> 화면만 · <span class="tag t-r">재기동</span> 서버 바뀜(main이 8080 재기동 뒤) · <span class="tag t-n">시험 없음</span></div>
+<div class="c"><h2>시작화면 오른쪽 위가 &#39;오늘 할 일&#39;로 바뀜</h2><div class="meta"><span class="tag t-r">재기동</span></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>김영업 3918264 → 시작화면 오른쪽 위</td><td>패널을 본다</td><td>&#39;날짜별 일정&#39; 대신 &#39;오늘 할 일&#39;: 인사 한 줄(이름·건수) + 줄 최대 5개 + &#39;n건 더&#39;</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 패널 줄 왼쪽 칸</td><td>지난 일·3일 안·그 뒤·날짜 미정 줄을 비교</td><td>지남=검정 도장+시계+D+n, 3일 안=빨강 테두리+▲+D-n, 그 뒤=회색 테두리, 미정=점선+&#39;미정&#39;</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 패널 순서</td><td>줄 순서를 본다</td><td>많이 지난 것 → D-n 가까운 것 → 미정, 같은 날이면 앞 단계 먼저(제안 사전 준비 → 제안서 작성 → 협약 및 사후 관리, 구간 안도 단계 번호 순)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>이영업(팀장) 5047192 → 시작화면</td><td>패널을 본다</td><td>팀원 칩과 줄마다 담당자 이름, D-3보다 먼 건도 보임</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>결재·확인 대기 패널</td><td>&#39;예상 공고일 확인&#39; 묶음을 찾는다</td><td>대기 패널에는 없고 오늘 할 일 줄로 나옴</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+<div class="c"><h2>제출 줄 날짜 이름</h2><div class="meta"><span class="tag t-r">재기동</span></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>김영업 → 시작화면 오늘 할 일, 제안서 작성 중인 건</td><td>제출 줄 글자를 본다</td><td>품의 자료를 올리기 전이면 &#39;제안서 작성기한 D-n&#39;</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 건 → 기관 상세 → 품의 자료 등록 뒤 시작화면</td><td>다시 본다</td><td>&#39;제안 공고마감일 D-n&#39;으로 바뀜</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 건, PT 날짜·시각·장소를 미리 저장(또는 PT 대상 아님), 사내 제출 확인 전</td><td>시작화면을 본다</td><td>여전히 &#39;제안 공고마감일 D-n&#39; 줄과 사내 제출 확인 요청 문장</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>작성기한이 비고 공고 마감일만 있는 건</td><td>줄 아래 회색 글을 본다</td><td>&#39;제안 공고마감일&#39;(뒤에 &#39;날짜 기준&#39; 없음)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>김영업 → 공고 전(확정·개설 대기) 목표 건, 예상 공고일 지남</td><td>시작화면 결재·확인 대기를 본다</td><td>오늘 할 일에 없는 건은 대기 패널 &#39;예상 공고일 확인&#39;에 남아 있음</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+<div class="c"><h2>작성기한은 공고 마감보다 앞이어야 함</h2><div class="meta"><span class="tag t-r">재기동</span></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>김영업 → 제안 준비 현황 → 공고 마감일이 있는 건 → 제안서 작성기한</td><td>달력을 연다</td><td>공고 마감 전날까지만 고를 수 있음</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 칸</td><td>공고 마감일과 같은 날 또는 뒤 날짜를 직접 입력하고 [저장]</td><td>칸 아래 빨간 한 줄 &#39;제안서 작성기한은 공고 마감일보다 앞선 날짜여야 합니다.&#39;, 저장 안 됨</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 칸</td><td>공고 마감 전 날짜로 [저장]</td><td>정상 저장</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 칸, 이미 저장된 작성기한</td><td>값을 바꾸지 않고 다시 [저장]</td><td>막히지 않음</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>공고가 없는 건 → [제안서 공고 마감일] 수기 입력(팀장 잠금 중 포함)</td><td>작성기한과 같거나 앞선 날짜로 [저장]</td><td>저장됨, 빨간 경고만 보이고 다음 단계로 넘어갈 수 있음</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+</main></body></html>
