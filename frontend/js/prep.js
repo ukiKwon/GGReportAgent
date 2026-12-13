@@ -583,7 +583,7 @@
         const why = str(vw.cancel_blocked_reason);
         const off = !!why || (!!sk && !has(prep.STOP_BTN, sk));
         return { kind: 'abort', btn: has(prep.STOP_BTN, sk) ? prep.STOP_BTN[sk] : T.nbBtnAbort, line: T.nbLineCancel,
-          stopKind: has(prep.STOP_BTN, sk) ? sk : 'PREP_STOP', disabled: off, why: has(prep.STOP_BLOCKED, why) ? prep.STOP_BLOCKED[why] : '' };
+          stopKind: has(prep.STOP_BTN, sk) ? sk : 'PREP_STOP', disabled: off, why: prep.stopWhyText(why, sk) };
       }
       case 'OPEN_PENDING': return { kind: '', line: T.nbLineOpenPending };
       case 'PLAN_PENDING': return { kind: '', line: T.nbLinePlanPending };
@@ -746,7 +746,14 @@
   // 중단 단추 종류(서버 viewer.stop_kind, 12-13) → 단추 이름. NONE·없는 값은 단추 없음. stop_kind 가 없는 옛 응답은 아래 headActionHtml 이 예전 동작을 유지한다.
   prep.STOP_BTN = { PREP_STOP: '제안 준비 중단…', SUBMIT_END: '제안 종료…', WON_UNSIGNED: '협약 무산 처리…', LOST_END: '탈락 건 종료…' };
   // 비활성 이유(viewer.cancel_blocked_reason) → 문구. PLAN_PENDING 은 기존 문구.
-  prep.STOP_BLOCKED = { PLAN_PENDING: T.abortNoPlan, SUBMIT_PENDING: '제출 확인 결재 중에는 할 수 없습니다.', REOPEN_PENDING: '확정 취소 결재 중에는 할 수 없습니다.' };
+  // 결재 중 이유는 '…결재 중에는' + 단추 종류별 동사(12-13): 중단 / 종료 / 무산 처리.
+  prep.STOP_BLOCKED = { PLAN_PENDING: T.abortNoPlan, SUBMIT_PENDING: '제출 확인 결재 중에는', REOPEN_PENDING: '확정 취소 결재 중에는' };
+  prep.STOP_VERB = { PREP_STOP: '중단할 수 없습니다.', SUBMIT_END: '종료할 수 없습니다.', LOST_END: '종료할 수 없습니다.', WON_UNSIGNED: '무산 처리할 수 없습니다.' };
+  prep.stopWhyText = function (why, sk) {
+    if (!has(prep.STOP_BLOCKED, why)) return '';
+    if (why === 'PLAN_PENDING') return prep.STOP_BLOCKED[why];
+    return prep.STOP_BLOCKED[why] + ' ' + (has(prep.STOP_VERB, sk) ? prep.STOP_VERB[sk] : prep.STOP_VERB.PREP_STOP);
+  };
 
   prep.headActionHtml = function (view, role) {
     const v = view || {};
@@ -759,7 +766,7 @@
         const why = str(vw.cancel_blocked_reason);
         h = why
           ? btn('abort-open', prep.STOP_BTN[sk], { cls: 'pp-abort-btn', disabled: true, describedBy: 'pp-why-abort' }) +
-            (has(prep.STOP_BLOCKED, why) ? '<span class="pp-why" id="pp-why-abort">' + esc(prep.STOP_BLOCKED[why]) + '</span>' : '')
+            (has(prep.STOP_BLOCKED, why) ? '<span class="pp-why" id="pp-why-abort">' + esc(prep.stopWhyText(why, sk)) + '</span>' : '')
           : btn('abort-open', prep.STOP_BTN[sk], { cls: 'pp-abort-btn' });
       }
     }
@@ -1033,8 +1040,7 @@
         ? '<fieldset class="tm-fs"><legend>종료 종류 (필수)</legend>' + prep.END_REASONS.map(function (r) {
             return '<label class="tm-pick"><input type="radio" name="pp-endr" value="' + r[0] + '" data-act="stop-end-reason"' + (m.endReason === r[0] ? ' checked' : '') + '> ' + esc(r[1]) + '</label>';
           }).join('') + '</fieldset>' : '';
-      return '<ul class="tm-note">' +
-        '<li>' + esc(first) + '</li></ul>' + radios +
+      return '<p class="tm-note">' + esc(first) + '</p>' + radios +
         reasonBlock(m, (sk === 'SUBMIT_END' || sk === 'LOST_END' ? '종료' : sk === 'WON_UNSIGNED' ? '무산' : '중단') + ' 사유 (필수)', '사유에는 개인정보를 적지 마세요.');
     }
     return '<p class="tm-note">삭제하면 목록에서 빠지고 확정본으로 지정할 수 없습니다. 누가·언제 삭제했는지는 기록에 남습니다.</p>' +

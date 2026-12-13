@@ -32,7 +32,7 @@
     RATE_PRE: '금리 승인', BIZ_COMMITTEE: '출연금심의위원회', BOARD: '이사회', PROPOSAL: '제안서', PRESENT_DOC: '발표자료', SUBMIT_DOCS: '제출서류',
     SUBMIT_APPR: '제안서 품의', PROPOSAL_SUBMIT: '제안서 제출', PT: '제안발표(PT)', RESULT: '결과발표', PRIORITY_NEGO: '우선협상', AGREE_LEGAL: '협약서',
     CONTRACT_APPR: '협약체결품의', AFTER_CARE: '사후 관리', CEREMONY: '협약식' };
-  eh.CASE_LABEL = { CONTRACTED: '입찰 및 협약 완료', DROPPED: '입찰 종료(미선정)' };
+  eh.CASE_LABEL = { CONTRACTED: '입찰 및 협약 완료', DROPPED: '입찰 종료(미선정)', UNSIGNED: '협약 무산' };
   eh.ATTEND_LABEL = Object.freeze({ ATTEND: '참석', ABSENT: '불참', PENDING: '대기' });   // UNSET·모르는 값은 '—'(지어내지 않는다)
 
   // ── 순수: 값 도우미 ────────────────────────────────────────────────

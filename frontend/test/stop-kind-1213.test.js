@@ -34,8 +34,8 @@ test('3 비활성 이유: PLAN_PENDING 은 기존 문구, SUBMIT_PENDING·REOPEN
   const a = head('PREP_STOP', 'PLAN_PENDING', 'APPROVAL_PENDING');
   assert.ok(/<button[^>]*data-act="abort-open" class="pp-abort-btn" disabled aria-describedby="pp-why-abort">제안 준비 중단…<\/button>/.test(a));
   assert.ok(a.indexOf('<span class="pp-why" id="pp-why-abort">' + prep.T.abortNoPlan + '</span>') > 0);
-  assert.ok(head('SUBMIT_END', 'SUBMIT_PENDING').indexOf('>제출 확인 결재 중에는 할 수 없습니다.</span>') > 0);
-  assert.ok(head('SUBMIT_END', 'REOPEN_PENDING').indexOf('>확정 취소 결재 중에는 할 수 없습니다.</span>') > 0);
+  assert.ok(head('SUBMIT_END', 'SUBMIT_PENDING').indexOf('>제출 확인 결재 중에는 종료할 수 없습니다.</span>') > 0);
+  assert.ok(head('SUBMIT_END', 'REOPEN_PENDING').indexOf('>확정 취소 결재 중에는 종료할 수 없습니다.</span>') > 0);
 });
 
 test('4 stop_kind 가 없는 옛 응답은 지금 동작 그대로(호환)', function () {
@@ -134,7 +134,7 @@ test('9b 입찰 없음 창 중단: 현재 상세의 stop_kind 로 연다(종류�
   assert.strictEqual(prep.nobidTidy(blk).disabled, true);
   const bh = prep.nobidPopupHtml(blk, { canNotice: true });
   assert.ok(bh.indexOf('disabled aria-describedby="pp-nb-why">제안 종료…</button>') > 0);
-  assert.ok(bh.indexOf('<span class="pp-why" id="pp-nb-why">제출 확인 결재 중에는 할 수 없습니다.</span>') > 0);
+  assert.ok(bh.indexOf('<span class="pp-why" id="pp-nb-why">제출 확인 결재 중에는 종료할 수 없습니다.</span>') > 0);
   // 옛 응답(stop_kind 없음)만 PREP_STOP 고정
   const old = prep.nobidTidy(nbView({}));
   assert.deepStrictEqual([old.stopKind, old.btn, old.disabled], ['PREP_STOP', '제안 준비 중단…', false]);
