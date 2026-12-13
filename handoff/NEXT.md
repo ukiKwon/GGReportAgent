@@ -845,6 +845,7 @@
 - 12-13: 1a 설계 때 NEXT 183 R3·R7(관심 건이 공고·입찰 대상을 갖게)과 R10(♥ 해제 = 관심 중단 + ♥ 끔 한 묶음)을 같이 본다. 제안 이력 첫 조각은 183 지난 이력 [목표] 단추의 열람 대상이다.
 - 12-13 22:55: 이력 화면 하나([제안 준비]·[제안서 작업] 탭)로 묶고 이름을 '제안 준비이력'으로 바꿔 연관 업무 맨 뒤로 옮김(Q-2026-12-13-history-scope ⓐ). 화면 자체는 새 항목 184에서 만든다. 이 항목의 1a(관심 건 중단/삭제·DB 097)·팀 코드 관리는 그대로 이어 간다. 중단 창 4종 문구의 메뉴 이름 교체는 184 첫 커밋에 넣는다. 근거 handoff/agents/planner/2026-12-13_2325_a1a52d2f.md.
 
+- 12-14: 목표 건 읽기 전용 이력은 184(a442dc09)로 끝. 남은 것: 팀 코드 관리·관심 건 중단/삭제·1a(DB 097).
 ### 160. 은행별 보유 현황 — 보유 현황 › 은행별 선정 현황('(진짜)' 자리), 공략 판 B + 이어받기 띠 C + 지도 A 진입 (사용자 12-11) [담당: backend-dev-write(sonnet) → frontend-dev → -write → qa / 병렬 planner]
 - 현재: 데이터 검수(data-auditor 0800), 화면 규격(design-reviewer 0755), 서버 설계(backend-dev 0804: DB 없이 classpath CSV 9판을 메모리에 올림, GET /bank-holdings, 권한 map 재사용, 새 메뉴 키 없음)까지 끝. 팀 결정은 메모리 방식(DB 100번 안 씀). 원자료 corpus/inbox/2026-12-11_lofin365_yearly/(2026판은 corpus/inbox/2026-11-16_lofin365/). 코드 미착수.
 - 다음 한 걸음: main이 CSV를 바이트 그대로 cp → backend-dev-write가 0804 3~5절 적용 → 대상 시험 3종 → frontend-dev(규격 0755) → qa. 병렬로 planner가 일반회계 없음·갈림·은행 3곳 이상의 1·2금고 정의, 2금고 만료일 여부, 메뉴 이름을 정한다. 데이터 후속(전북 2026.01.10, 시군 약 100곳 약정일, 농협 4행)은 경고만 낸다.
@@ -930,16 +931,16 @@
 - 자세히: handoff/agents/planner/2026-12-13_1817_ad4387db.md(3·4·6·7절), handoff/agents/planner/2026-12-13_1101_a01f5b44.md(4·7절), handoff/agents/design-reviewer/2026-12-13_1214_af94d2fb.md(4절 팝업), NEXT 159., 시안 docs/design/2026-12-13_지난이력팝업_시안.html.
 
 ### 184. 이력 화면 하나 + 탭 2개 — '제안 준비이력'(연관 업무)·'제안서 작업이력'(검토·제출, 옛 '제안서 확인' 자리), 제안서 확인 폐지 (사용자 12-13 22:55, Q-2026-12-13-history-scope ⓐ·submit-button-home answered) [담당: design-reviewer → backend-dev(opus — 끝난 건·옛 담당 열람 범위) → security → backend-dev-write → frontend-dev → frontend-dev-write → qa]
-- 현재: 기획·화면규칙 갱신안 끝(planner handoff/agents/planner/2026-12-13_2325_a1a52d2f.md). 끝난 건만(협약 완료·탈락·중단·협약 무산), 읽기 전용, 조회 조건 연도(전체)·기관명·입찰 대상·구분·결과·팀. 메뉴 입구 2개가 같은 화면의 각 탭을 연다. 전산·디자이너는 [제안서 작업] 탭만(배정받았던 건). 제안서 확인 화면과 [제출 결재 요청]은 없애고, 사내 제출 확인은 기관 상세 [제안 준비완료] 하나. 첫 조각은 목표 건(관심 건 이력은 159 1a·097 뒤, Q-2026-12-13-history-order).
-- 다음 한 걸음: design-reviewer 시안 docs/design/2026-12-1x_이력화면_시안.html(탭 머리·조회 조건 줄·넓은 표·협약 무산 색·제안 종료 종류 표시 — NEXT 181 ③) → backend-dev(opus) 목록 API 2탭·카탈로그 id `soon:최종 확인·제출` 처리 → security(옛 담당 열람). 같은 커밋에서 제안서 확인 메뉴 내림 + 중단 창 4종 '제안 준비이력 메뉴' 교체 + 결재함 FINAL_SUBMIT 연결 대상 확인(프런트).
-- 자세히: handoff/agents/planner/2026-12-13_2325_a1a52d2f.md(4절), handoff/agents/planner/2026-12-13_2226_a3974d67.md(4절 기능 이전표), 2026-12-13_2227_a3974d67.md(H′), docs/화면규칙/제안 준비이력.md, NEXT 159·183.
+- 현재: 1단계 a442dc09로 끝(이력 화면 탭 2개, 제안서 확인 폐지, 끝난 건 읽기 전용, 시안 A, 협약 무산 주황). 남은 것: ① qa P2-2 canSee→historyReadable 건마다 질의(대시보드·/preps·오늘 할 일 팀장) — 측정 먼저 ② S8 개설 전 취소 건 팀 판정 두 벌(visible·caseInSet) ③ scrubEmpNos가 *_emp_nos 못 봄 ④ 184-2 이력 경로 이사회 자료·회의록·메모 열람(BoardAccess) ⑤ 관심 건 이력은 159 1a 뒤. ⑥ security 12-14 PUSH-GATE N1(하): 이력 경로로 연 첨부·제출서류 목록에 uploaded_by/voided_by.emp_no가 그대로 — scrubEmpNos처럼 가림, C1 PrepAudit.recordList 한 줄씩 INSERT(다건 한 문장으로), C3 내려받기 OK 감사가 파일 열기 전, casehistory.js esc(null)이 'null' 표시.
+- 다음 한 걸음: backend-dev(opus)가 ①~④를 한 설계로(①은 측정 방법부터) → security → backend-dev-write → qa. 지시서 요지 handoff/agents/pm/ 12-14 마무리 보고 5절.
+- 자세히: handoff/agents/qa-verifier/2026-12-14_0133_aa0264f7.md(P2-2·P3), handoff/agents/security/2026-12-14_0059_a49e6bca.md·0101_a1b474a0.md(S3·S8), security PUSH-GATE 12-14 08시대 보고(N1·C1~C3), handoff/agents/planner/2026-12-13_2325_a1a52d2f.md 4절, docs/화면규칙/제안 준비이력.md.
 
-### 185. 결과발표 '탈락' 마무리 — 확인 창 2단추·결과발표 뒤 14칸 '-'·팀장 쪽지 (사용자 12-13 밤, Q-2026-12-13-lost-close-who ⓐ·lost-dash-range ⓐ answered) [담당: backend-dev-write(sonnet) → design-reviewer → frontend-dev → frontend-dev-write → qa → security]
-- 현재: 서버 설계 끝(backend-dev opus 2230 — DB 108 BID_PREP_LOST_FINISH, 같은 PUT …/board-checks/RESULT에 finish_lost, 한 트랜잭션). 기획 판단 끝: 14칸 409 막음 동의 · 팀장 못 정해도 막지 않고 상단 띠로 알림 · 쪽지 문구에 입찰 대상 추가·'마쳤습니다'(planner handoff/agents/planner/2026-12-13_2325_a1a52d2f.md 4절 (라)). 옛 탈락 건은 '탈락'을 다시 고르면 같은 창(팀 결정).
-- 다음 한 걸음: 서버 27dbdcf2·화면 8128a7c1 커밋, 8080 재기동(8128a7c1 war), 사용자 시험 docs/시험안내/2026-12-13_2351_main_탈락마무리.html 대기. 후속: 마무리 뒤 협약식 일시·협약 자료 막을지(기획), 결과 바꿀 때 팀장 재알림·쪽지 반복 제한(기획), 실제 롤백 시험(별도 컨텍스트) — qa handoff/agents/qa-verifier/2026-12-13_2337_ad97be8b.md, design handoff/agents/design-reviewer/2026-12-13_2337_a793549b.md 7절. 각 PC DB 108.
-- 자세히: handoff/agents/backend-dev/2026-12-13_2230_a24ef6ff.md(3·4·6절), handoff/agents/planner/2026-12-13_2210_af2fab37.md, handoff/agents/planner/2026-12-13_2325_a1a52d2f.md 4절 (라)·8절.
+### 187. 탈락 마무리 후속 (185 후속, 12-14) [담당: planner → backend-dev-write → qa]
+- 현재: 마무리·협약식 막기 끝(27dbdcf2·8128a7c1·25e6f9c2). 남은 것: ① 결과를 바꿀 때 팀장 재알림·쪽지 반복 제한(기획) ② 실제 롤백 시험 ③ 사용자 시험 docs/시험안내/2026-12-13_2351_main_탈락마무리.html 대기.
+- 다음 한 걸음: planner가 ① 판단 → 필요하면 서버 -write, 롤백 시험은 qa.
+- 자세히: handoff/agents/qa-verifier/2026-12-13_2337_ad97be8b.md, handoff/agents/design-reviewer/2026-12-13_2337_a793549b.md 7절, handoff/agents/backend-dev/2026-12-13_2230_a24ef6ff.md.
 
-### 186. 시작화면 '날짜별 일정' → '오늘 할 일'(역할별: 팀원·팀장 관리 관점·디자이너·전산), 결재·확인 대기는 그대로 (사용자 12-14) [담당: backend-dev(Opus: 팀 범위·이름 노출) → security → design-reviewer → backend-dev-write·frontend-dev-write → qa-verifier]
-- **현재**: 사용자 답 12-14를 받았다(팀장 = 팀원 할 일을 관리 관점으로, 디자이너·전산 = 내 작업 건을 마감 가까운 순으로, 관심 건 제외, 나머지 권장안). planner가 정의를 확정했다(4절 권장 A+C 순서). 서버 `/me/today-tasks`는 설계만 있고(1230_a159c32e) 구현은 없다. portal.js는 '날짜별 일정' 그대로다.
-- **다음 한 걸음**: backend-dev(Opus)가 1230 설계를 갱신한다(역할별 분기·팀장 집계·관심 건 제외·proposal/it-cases 칸 확인). 이어서 security 설계 검토, design-reviewer 패널 규격(인사 줄·칩 줄·차례 등장)을 거친다. 시작화면.md 개정안은 반영 끝(12-14).
-- **자세히**: 정의 handoff/agents/planner/2026-12-14_0041_a6fa4b53.md(12-14 2차), 1차 handoff/agents/planner/2026-12-14_0032_abb141f9.md, 조사 handoff/agents/frontend-dev/2026-12-14_0023_a20711b9.md, 서버 설계 handoff/agents/backend-dev/2026-12-01_1230_a159c32e.md, 시안 docs/design/2026-12-01_오늘할일_시안C.html. 열린 질문: 팀장 목록에 D-3 이후 건까지 보일지(시안 때 묻기, 답 전에는 전체 급한 순).
+### 188. 오늘 할 일 후속 (186 후속, 12-14) [담당: planner / frontend-dev(sonnet) → frontend-dev-write]
+- 현재: 본체 끝(a442dc09·24e945d7·7e3d58c4·ee061d13). 남은 것: qa P3(진입 때 대기 패널 깜빡임, 서명이 내용 안 봄, '추정' 범위 좁아짐, 대기 패널 'AI 추측' 칩 — 시작화면.md 58행과 충돌), T2·IT 줄 시험, design-reviewer P3(.ch-band가 DESIGN 101행과 다름, .ch-row 이름 충돌, 디자이너 줄 빈 둘째 줄, #pd-date aria-invalid, 작성기한 오류 문장 두 개를 하나로), 기획: 품의 뒤 팀장 확인 안 된 오래된 건의 지난 공고마감 줄을 언제 내릴지.
+- 다음 한 걸음: planner(오래된 건·'AI 추측' 칩)와 frontend-dev(P3 지시서, portal.js·preptask.js·index.html — prep.js 제외) 병렬.
+- 자세히: handoff/agents/qa-verifier/2026-12-14_0748_af56be8a.md(P3), handoff/agents/design-reviewer/ 12-14 08시대 PUSH-GATE 보고, handoff/agents/backend-dev/2026-12-14_0751_a8f467c3.md '벗어난 판단', handoff/agents/planner/2026-12-14_0738_ae7ee5ee.md.
