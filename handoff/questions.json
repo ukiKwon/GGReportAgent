@@ -12134,6 +12134,96 @@
       "source": "main",
       "next": "적용 끝",
       "appliedRef": "2719e506"
+    },
+    {
+      "id": "Q-2026-12-13-dup-count-unit",
+      "askedAt": "2026-12-13",
+      "status": "open",
+      "source": "main",
+      "summary": "한 기관 목표1+관심1 세는 단위(입찰 대상·사람)",
+      "next": "NEXT 183·180① (planner 1101 Q1)"
+    },
+    {
+      "id": "Q-2026-12-13-heart-off-flow",
+      "askedAt": "2026-12-13",
+      "status": "open",
+      "source": "main",
+      "summary": "제안 준비 중 관심 기관 ♥ 해제 시 흐름(관심 중단 창)",
+      "next": "NEXT 183 (1101 Q2)"
+    },
+    {
+      "id": "Q-2026-12-13-reopen-history-view",
+      "askedAt": "2026-12-13",
+      "status": "open",
+      "source": "main",
+      "summary": "다시 시작 때 지난 이력 확인 시 보여줄 것",
+      "next": "NEXT 183 (1101 Q3)"
+    },
+    {
+      "id": "Q-2026-12-13-reopen-history-target",
+      "askedAt": "2026-12-13",
+      "status": "open",
+      "source": "main",
+      "summary": "지난 이력 안내를 띄울 대상 건",
+      "next": "NEXT 183 (1101 Q4)"
+    },
+    {
+      "id": "Q-2026-12-13-history-order",
+      "askedAt": "2026-12-13",
+      "status": "answered",
+      "source": "main",
+      "summary": "제안 이력 메뉴 만드는 순서",
+      "next": "제안 이력 첫 조각(목표 건) 먼저",
+      "answeredAt": "2026-12-13",
+      "answer": "팀 결정(PM 12-13) — 목표 건 읽기 전용 목록부터"
+    },
+    {
+      "id": "Q-2026-12-13-intellij-jdk8",
+      "askedAt": "2026-12-13",
+      "status": "open",
+      "source": "main",
+      "summary": "IntelliJ 프로젝트 SDK를 JDK 8로 바꿀지",
+      "next": "사용자 PC 설정"
+    },
+    {
+      "id": "Q-2026-12-13-stage-no-record",
+      "askedAt": "2026-12-13",
+      "status": "open",
+      "source": "main",
+      "summary": "다음 약정 확정·준비 기록 없는 목표 기관의 추진 단계 칸",
+      "next": "NEXT 182 — 데이터 확인 뒤 질문 (0949 Q1')"
+    },
+    {
+      "id": "Q-2026-12-13-stage-kpi",
+      "askedAt": "2026-12-13",
+      "status": "open",
+      "source": "main",
+      "summary": "기록 없는 협약 완료를 성과에 셀지",
+      "next": "NEXT 182 (0948 Q2)"
+    },
+    {
+      "id": "Q-2026-12-13-stage-watch-count",
+      "askedAt": "2026-12-13",
+      "status": "open",
+      "source": "main",
+      "summary": "목표 밖 준비 건을 띠 숫자에 셀지",
+      "next": "NEXT 182 (0948 Q3)"
+    },
+    {
+      "id": "Q-2026-12-13-stage-kb-keep",
+      "askedAt": "2026-12-13",
+      "status": "closed",
+      "source": "main",
+      "summary": "입찰 없이 국민은행 유지 + 준비 기록 없음의 칸",
+      "next": "실데이터 사례 없음(0949)"
+    },
+    {
+      "id": "Q-2026-12-13-watch-goal-after-peer",
+      "askedAt": "2026-12-13",
+      "status": "open",
+      "source": "main",
+      "summary": "동료 목표 승인 뒤 내 관심 건 처리",
+      "next": "NEXT 180 ⑦"
     }
   ]
 }
