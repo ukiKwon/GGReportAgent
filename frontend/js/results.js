@@ -204,6 +204,7 @@
   results.prepCell = function (it) {
     const p = it && it.prep;
     if (!p) return { text: '—', mut: true };
+    if (p.case_status === 'UNSIGNED') return { text: '협약 무산', mut: false };   // 선정 뒤 중단(12-13) — 판정(성공/실패)은 약정 기록 그대로, 이름표만
     if (p.kind === 'CANCELLED') return { text: '제안 중단', mut: false };
     if (p.kind === 'ACTIVE') return { text: str(p.state_name) || '—', mut: !p.state_name };
     return { text: '제안 없음', mut: true };
@@ -261,7 +262,8 @@
           : kCell('달성률', rate ? esc(rate) : '—', !rate, (rate ? [] : [esc('결과가 난 곳이 아직 없습니다')]).concat([nb(results.formula(s))])),
         kCell('목표 기관', num(s.target_n) + UNIT, false, [
           nb('재유치·신규 ' + num(s.success_n) + ' 타은행 유치 ' + num(s.fail_n)),
-          rm > 0 ? '<button type="button" class="rs-link" data-act="rm">연중에 뺀 곳 <b>' + rm + '</b></button> (목표에 안 셈)' : nb('연중에 뺀 곳 0') + ' (목표에 안 셈)']),
+          rm > 0 ? '<button type="button" class="rs-link" data-act="rm">연중에 뺀 곳 <b>' + rm + '</b></button> (목표에 안 셈)' : nb('연중에 뺀 곳 0') + ' (목표에 안 셈)']
+          .concat(num(s.unsigned_n) > 0 ? [nb('협약 무산 ' + num(s.unsigned_n)) + ' (참고, 판정에 안 셈)'] : [])),   // 12-13 참고 숫자 — 달성률 계산과 섞지 않는다
         zero ? kCell('협약 내역', num(s.success_n) + UNIT, true, [esc('결과가 나면 셉니다')])
           : kCell('협약 내역', num(s.success_n) + UNIT, false, [
           nb('재유치 ' + num(s.success_retain_n) + ' 신규 ' + num(s.success_new_n)),

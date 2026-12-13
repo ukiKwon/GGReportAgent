@@ -73,13 +73,19 @@ public class PrepIn {
         public void setReason(String v) { this.reason = v; }
     }
 
-    /** 확정 취소·중단 — 사유 필수. */
+    /** 확정 취소·중단 — 사유 필수. 중단만: stop_kind(선택, 화면이 본 단추 종류)·end_reason_cd(SUBMIT_END 필수). 확정 취소는 두 칸을 무시한다. */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class Reason {
         private String reason;
+        private String stopKind;
+        private String endReasonCd;
 
         public String getReason() { return reason; }
         public void setReason(String v) { this.reason = v; }
+        public String getStopKind() { return stopKind; }
+        public void setStopKind(String v) { this.stopKind = v; }
+        public String getEndReasonCd() { return endReasonCd; }
+        public void setEndReasonCd(String v) { this.endReasonCd = v; }
     }
 
     /** {@code PUT /bidcases/{id}/prep/tasks/T3/confirmed-file} — 확정본으로 지정할 첨부 번호(025). */

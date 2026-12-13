@@ -394,6 +394,23 @@ public class WatchPrepApiTest {
         assertNull("♥ 의 연결이 비워진다", latestWatchCaseId());
     }
 
+    /** 12-13 A9 — 관심 건 ♥ 주인: 시작하면 PREP_STOP, 선정 표시 뒤 중단하면 협약 무산(UNSIGNED). */
+    @Test
+    public void A9_관심_건_주인은_PREP_STOP이고_선정_뒤_중단하면_UNSIGNED이다() throws Exception {
+        String bid = startedCase();
+        MvcResult d = getAs("/bidcases/" + bid + "/prep", OWNER);
+        assertEquals(raw(d), 200, d.getResponse().getStatus());
+        assertEquals("PREP_STOP", json(d).path("viewer").path("stop_kind").asText());
+        assertTrue(json(d).path("viewer").path("can_cancel").asBoolean());
+        jdbc.update("INSERT INTO BID_PREP_CHECK (BID_CASE_ID, COL_CD, REV_NO, MARK_CD, PREV_MARK_CD, MARK_DATE, ACTOR_EMP_NO, ACTOR_NAME,"
+                + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES (?, 'RESULT', 1, 'WON', NULL, '2026-12-13', ?, '1대리', 0, 'prep_detail', 'check', 1, '2026-12-13T00:00:00+09:00')",
+                bid, OWNER);
+        assertEquals("WON_UNSIGNED", json(getAs("/bidcases/" + bid + "/prep", OWNER)).path("viewer").path("stop_kind").asText());
+        MvcResult r = cancel(bid, OWNER);
+        assertEquals(raw(r), 200, r.getResponse().getStatus());
+        assertEquals("UNSIGNED", json(getAs("/bidcases/" + bid + "/prep", OWNER)).path("case_status").asText());
+    }
+
     @Test
     public void B13b_시작_전_확정_취소도_주인만_하고_팀장은_404() throws Exception {
         String bid = watchCase(OWNER);

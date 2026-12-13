@@ -131,7 +131,8 @@
     okUncheck: function (n) { return '\'' + n + '\'의 완료를 취소했습니다.'; },
     okPlan: '영업부장에게 사전준비 승인을 요청했습니다.',
     okUnconfirm: '제안 확정을 취소했습니다.',
-    okAbort: '사전준비를 중단했습니다. 담당 배정이 풀렸습니다.',
+    okAbort: '사전준비를 중단했습니다. 담당 배정이 풀렸습니다.',   // stop_kind 없는 옛 응답. 종류별은 prep.okAbortText
+    okAbortKind: { PREP_STOP: '제안 준비를 중단했습니다.', SUBMIT_END: '제안을 종료했습니다.', WON_UNSIGNED: '협약 무산으로 처리했습니다.', LOST_END: '탈락 건을 종료했습니다.' },
     okWithdraw: '개설 신청을 회수했습니다. 담당자를 다시 지명해 [개설 신청]을 올릴 수 있습니다.',
     okUpload: function (f) { return '\'' + f + '\'을 올렸습니다.'; },
     okSetConfirmed: function (f) { return '\'' + f + '\' 파일을 수익성 분석표 확정본으로 지정했습니다.'; },
@@ -147,7 +148,7 @@
     nbAskPrep: '이 기관의 제안 준비를 계속하시겠습니까?',
     nbBtnNotice: '공고 상태 보기',
     nbBtnUnconfirm: '제안 확정 취소…',   // tidy_action UNCONFIRM(확정 단계) — 이름은 서버 tidy_action을 따른다(design 6-6)
-    nbBtnAbort: '제안 중단…',            // tidy_action CANCEL(개설 뒤)
+    nbBtnAbort: '제안 준비 중단…',           // tidy_action CANCEL(개설 뒤)
     nbBtnContinue: '계속 작성',
     nbLineNotice: '공고 상태 보기: 입찰 공고 현황에서 이 기관의 기록을 엽니다. 닫힌 회차라 읽기만 됩니다.',
     nbLineNoNotice: '공고 기록이 틀렸다면 입찰 공고 현황 기록 담당에게 알려 주세요.',
@@ -174,6 +175,10 @@
     ASSIGNED_ALREADY: { text: '이 입찰 건은 예전 방식으로 담당자가 배정되어 있어 제안 확정으로 진행할 수 없습니다. [제안팀 구성·배정]에서 담당자를 확인하세요.', after: 'keep' },
     PLAN_PENDING: { text: '사전준비 승인 요청이 진행 중이라 중단할 수 없습니다. 요청이 회수되거나 반려된 뒤 중단하세요.', after: 'closeReload' },
     STATE_CHANGED: { text: '그사이 다른 사람이 이 건의 상태를 바꿨습니다. 최신 상태를 다시 불러왔으니 확인한 뒤 다시 하세요.', after: 'closeReload' },
+    // 중단 단추 종류(12-13) — 409 둘은 상세를 다시 불러온다, 400 은 창에 남아 종류를 다시 고르게 한다
+    STOP_KIND_CHANGED: { text: '그사이 이 건의 진행 상황이 바뀌어 중단 종류가 달라졌습니다. 최신 상태를 다시 불러왔으니 확인한 뒤 다시 하세요.', after: 'closeReload' },
+    CASE_CONTRACTED: { text: '협약까지 끝난 건은 중단하지 않습니다. 최신 상태를 다시 불러왔습니다.', after: 'closeReload' },
+    BAD_END_REASON: { text: '종료 종류를 다시 고르세요.', after: 'keep' },
     NOT_MANUAL: { text: '자동으로 완료되는 과제라 직접 체크할 수 없습니다.', after: 'reload' },
     TASK_NOT_AVAILABLE: { text: '지금은 이 과제를 체크할 수 없습니다. 선행 과제나 상태가 바뀌었을 수 있어 다시 불러왔습니다.', after: 'reload' },
     SUMMARY_NOT_CONFIRMED: { text: '요약을 확정해야 완료로 표시할 수 있습니다. [수정하기]를 눌러 [확정…]으로 요약을 확정하세요.', after: 'reload' },
@@ -199,7 +204,7 @@
   // 창을 닫을 때 '적은 내용'이 있는가 — 의견을 적었거나, 고른 담당자가 열 때의 기본값과 다를 때만(qa 11-27 P3-1).
   prep.modalTouched = function (m) {
     const x = m || {};
-    if (str(x.reason).trim()) return true;
+    if (str(x.reason).trim() || x.endReason) return true;
     const sel = Array.isArray(x.sel) ? x.sel : [];
     if (x.change) { const d = prep.assigneeDiff(x.cur, sel); return d.add.length + d.remove.length > 0; }
     const init = Array.isArray(x.selInit) ? x.selInit : [];
@@ -265,6 +270,12 @@
     const text = n || DEFAULT_NAMES[cd] || '';
     return { cls: has(BADGE_CLS, cd) ? BADGE_CLS[cd] : 'pp-neutral', text: text };
   };
+  // 상세 머리·끝난 건 띠의 상태 이름표 — 서버 case_status 가 UNSIGNED(선정 뒤 중단)이면 '협약 무산'(12-13). 없으면 예전 그대로.
+  prep.caseBadge = function (v) {
+    const x = v || {};
+    if (x.case_status === 'UNSIGNED') return { cls: 'pp-cancel', text: '협약 무산' };
+    return prep.stateBadge(x.state_cd, x.state_name);
+  };
   prep.boardTag = function (result) {
     if (result === 'REJECTED') return { cls: 'none', text: '이사회 부결' };
     if (result === 'PASSED') return { cls: 'ok', text: '이사회 가결' };
@@ -290,7 +301,7 @@
     const pr = r.progress || {};
     return {
       id: str(r.bid_case_id), institutionId: str(r.institution_id), name: str(r.institution_name), stateCd: str(r.state_cd),
-      badge: prep.stateBadge(r.state_cd, r.state_name),
+      badge: prep.caseBadge(r),
       done: Number(pr.done) || 0, total: Number(pr.total) || 0,
       assigneeText: names.length ? '담당 ' + names[0] + (names.length > 1 ? ' 외 ' + (names.length - 1) + '명' : '') : T.noAssignees,
       closed: r.state_cd === 'CANCELLED',
@@ -565,7 +576,15 @@
     const n = prep.nobidOf(v) || {};
     switch (n.tidy_action) {
       case 'UNCONFIRM': return { kind: 'unconfirm', btn: T.nbBtnUnconfirm, line: T.nbLineUnconfirm };
-      case 'CANCEL': return { kind: 'abort', btn: T.nbBtnAbort, line: T.nbLineCancel };
+      case 'CANCEL': {
+        // 12-13: 서버 viewer.stop_kind 가 있으면 그 종류로 창을 연다(제출·선정·탈락 건에서 PREP_STOP 고정이면 409 가 되풀이된다). 없으면(옛 응답) PREP_STOP.
+        const vw = v.viewer || {};
+        const sk = typeof vw.stop_kind === 'string' ? vw.stop_kind : '';
+        const why = str(vw.cancel_blocked_reason);
+        const off = !!why || (!!sk && !has(prep.STOP_BTN, sk));
+        return { kind: 'abort', btn: has(prep.STOP_BTN, sk) ? prep.STOP_BTN[sk] : T.nbBtnAbort, line: T.nbLineCancel,
+          stopKind: has(prep.STOP_BTN, sk) ? sk : 'PREP_STOP', disabled: off, why: has(prep.STOP_BLOCKED, why) ? prep.STOP_BLOCKED[why] : '' };
+      }
       case 'OPEN_PENDING': return { kind: '', line: T.nbLineOpenPending };
       case 'PLAN_PENDING': return { kind: '', line: T.nbLinePlanPending };
       default: return { kind: '', line: T.nbLineNoAuth(T.nbWho(v.state_cd)) };
@@ -578,7 +597,9 @@
     const o = opts || {};
     const tidy = prep.nobidTidy(v);
     const lines = [o.canNotice ? T.nbLineNotice : T.nbLineNoNotice, tidy.line, T.nbLineContinue];
-    const bt = function (id, act, label) { return '<button type="button" id="' + id + '" data-act="' + act + '">' + esc(label) + '</button>'; };
+    const bt = function (id, act, label, off) {
+      return '<button type="button" id="' + id + '" data-act="' + act + '"' + (off ? ' disabled aria-describedby="pp-nb-why"' : '') + '>' + esc(label) + '</button>';
+    };
     return '<div class="modal-box tm-modal-box pp-nb-box" id="pp-nb" role="alertdialog" aria-modal="true" aria-labelledby="pp-nb-t" ' +
       'aria-describedby="pp-nb-fact pp-nb-ask" tabindex="-1">' +
       '<h3 id="pp-nb-t">' + esc(T.nbTitle(str(v.institution_name).trim() || str(o.name).trim())) + '</h3>' +
@@ -589,7 +610,8 @@
       '<div id="pp-nb-err" class="ap-err" role="alert"></div></div>' +
       '<div class="tm-m-actions pp-nb-acts">' +
       (o.canNotice ? bt('pp-nb-notice', 'nobid-notice', T.nbBtnNotice) : '') +
-      (tidy.kind ? bt('pp-nb-tidy', 'nobid-tidy', tidy.btn) : '') +
+      (tidy.kind ? bt('pp-nb-tidy', 'nobid-tidy', tidy.btn, tidy.disabled) : '') +
+      (tidy.kind && tidy.disabled && tidy.why ? '<span class="pp-why" id="pp-nb-why">' + esc(tidy.why) + '</span>' : '') +
       bt('pp-nb-continue', 'nobid-continue', T.nbBtnContinue) + '</div></div>';
   };
   // 상세 머리 아래 상시 사실 줄(design 6-4) — 팝업과 별개로 늘 남는다.
@@ -721,15 +743,30 @@
       (x.disabled ? ' disabled' : '') + (x.describedBy ? ' aria-describedby="' + x.describedBy + '"' : '') + '>' + esc(label) + '</button>';
   }
 
+  // 중단 단추 종류(서버 viewer.stop_kind, 12-13) → 단추 이름. NONE·없는 값은 단추 없음. stop_kind 가 없는 옛 응답은 아래 headActionHtml 이 예전 동작을 유지한다.
+  prep.STOP_BTN = { PREP_STOP: '제안 준비 중단…', SUBMIT_END: '제안 종료…', WON_UNSIGNED: '협약 무산 처리…', LOST_END: '탈락 건 종료…' };
+  // 비활성 이유(viewer.cancel_blocked_reason) → 문구. PLAN_PENDING 은 기존 문구.
+  prep.STOP_BLOCKED = { PLAN_PENDING: T.abortNoPlan, SUBMIT_PENDING: '제출 확인 결재 중에는 할 수 없습니다.', REOPEN_PENDING: '확정 취소 결재 중에는 할 수 없습니다.' };
+
   prep.headActionHtml = function (view, role) {
     const v = view || {};
     const vw = v.viewer || {};
     let h = '';
+    const sk = typeof vw.stop_kind === 'string' ? vw.stop_kind : '';
     if (v.state_cd === 'CONFIRMED' && vw.can_unconfirm) h = btn('unconfirm-open', '확정 취소…');
+    else if (sk) {   // 서버가 단추 종류·비활성 이유를 정한다(12-13)
+      if (has(prep.STOP_BTN, sk)) {
+        const why = str(vw.cancel_blocked_reason);
+        h = why
+          ? btn('abort-open', prep.STOP_BTN[sk], { cls: 'pp-abort-btn', disabled: true, describedBy: 'pp-why-abort' }) +
+            (has(prep.STOP_BLOCKED, why) ? '<span class="pp-why" id="pp-why-abort">' + esc(prep.STOP_BLOCKED[why]) + '</span>' : '')
+          : btn('abort-open', prep.STOP_BTN[sk], { cls: 'pp-abort-btn' });
+      }
+    }
     else if ((v.state_cd === 'IN_PROGRESS' || v.state_cd === 'WRITABLE' || v.state_cd === 'WRITING') && vw.can_cancel) h = btn('abort-open', '중단…', { cls: 'pp-abort-btn' });
     if (vw.can_owner_rejoin === true) h = btn('owner-rejoin', T.rejoin, { cls: 'pp-next-btn' }) + h;   // 관심 건 주인이 담당에서 빠진 건(12-11 이전 시작분)
     if (h) return '<div class="pp-headact">' + h + '</div>';
-    if (v.state_cd === 'APPROVAL_PENDING' && str(role).trim() === prep.LEAD) {
+    if (!sk && v.state_cd === 'APPROVAL_PENDING' && str(role).trim() === prep.LEAD) {
       return '<div class="pp-headact">' + btn('abort-open', '중단…', { cls: 'pp-abort-btn', disabled: true, describedBy: 'pp-why-abort' }) +
         '<span class="pp-why" id="pp-why-abort">' + esc(T.abortNoPlan) + '</span></div>';
     }
@@ -804,7 +841,7 @@
     // 머리 맨 위 띠(12-11 시안 B안): origin_cd 'WATCH' = 관심 기관, 그 밖 = 목표 기관
     const v = m.view || {};
     const done = prep.contractDone(m);
-    const badge = done ? { cls: 'ok', text: '협약 완료' } : prep.stateBadge(v.state_cd, v.state_name);
+    const badge = done ? { cls: 'ok', text: '협약 완료' } : prep.caseBadge(v);
     const bt = done ? null : prep.boardTag(v.board_result);
     const meta = v.confirmed_by && v.confirmed_by.name ? '확정 ' + esc(v.confirmed_by.name) + ' ' + esc(prep.stamp(v.confirmed_at)) : '';
     return prep.bandHtml(v) + '<div class="tm-case-head"><div><div class="pp-titlerow"><h2 id="pp-case-title" class="tm-title" tabindex="-1">' + esc(str(v.institution_name)) + '</h2>' +
@@ -854,7 +891,7 @@
     if (nb) out.push({ key: 'nobid', nb: nb, head: '입찰 없음', text: T.nbBanner + prep.nobidTailText(nb, false) });
     if (v.state_cd === 'CANCELLED') {
       const ev = prep.lastEvent(m.history, ['UNCONFIRM', 'CANCEL']), why = ev ? str(ev.reason).trim() : '';   // 사유가 null(열람 권한 밖)이면 사유 칸을 생략한다
-      out.push({ key: 'cancel', head: prep.stateBadge(v.state_cd, v.state_name).text, text: why ? '사유: ' + why : '' });
+      out.push({ key: 'cancel', head: prep.caseBadge(v).text, text: why ? '사유: ' + why : '' });
     }
     if (m.ro) out.push({ key: 'ro', head: m.ro.head, text: m.ro.text, acts: m.ro.acts });
     else if (TASK_STATES.indexOf(v.state_cd) >= 0 && !vw.is_assignee) out.push({ key: 'ro', head: T.roHead, text: T.roText });
@@ -926,12 +963,19 @@
     const i = info || {};
     if (kind === 'open') return (i.change ? '담당자 변경 — ' : i.direct ? (i.locked ? '사전준비 시작 — ' : '담당자 지정 — ') : '개설 신청 — ') + str(i.name);
     if (kind === 'unconfirm') return '제안 확정 취소 — ' + str(i.name);
-    if (kind === 'abort') return '사전준비 중단 — ' + str(i.name);
+    if (kind === 'abort') return (has(STOP_TITLE, i.stopKind) ? STOP_TITLE[i.stopKind] : '사전준비 중단') + ' — ' + str(i.name);
     return '파일 삭제 — ' + str(i.fileName);
   };
-  prep.modalGoLabel = function (kind, direct, change) {
+  // 중단 창 이름·실행 단추(종류별, 12-13). stopKind 가 없으면(옛 응답) 예전 문구.
+  const STOP_TITLE = { PREP_STOP: '제안 준비 중단', SUBMIT_END: '제안 종료', WON_UNSIGNED: '협약 무산 처리', LOST_END: '탈락 건 종료' };
+  const STOP_GO = { PREP_STOP: '중단하기', SUBMIT_END: '종료하기', WON_UNSIGNED: '무산 처리하기', LOST_END: '종료하기' };
+  // 제출 뒤 종료(SUBMIT_END) 사유 종류 — 서버 end_reason_cd 와 같은 값
+  prep.END_REASONS = [['WITHDRAW', '제안 철회'], ['BID_VOID', '입찰 무산(기관 취소·유찰)'], ['ETC', '기타']];
+  prep.modalGoLabel = function (kind, direct, change, stopKind) {
+    if (kind === 'abort' && has(STOP_GO, stopKind)) return STOP_GO[stopKind];
     return { open: change ? '담당자 변경' : direct ? '사전준비 시작' : '개설 신청 올리기', unconfirm: '확정 취소하기', abort: '중단하기', 'void': '삭제하기' }[kind] || '확인';
   };
+  prep.okAbortText = function (stopKind) { return has(T.okAbortKind, stopKind) ? T.okAbortKind[stopKind] : T.okAbort; };
   prep.modalCancelLabel = function (kind) { return kind === 'open' ? '취소' : '닫기'; };
 
   function reasonBlock(m, label, hint) {
@@ -979,12 +1023,22 @@
         reasonBlock(m, '취소 사유 (필수)', '사유에는 개인정보를 적지 마세요.');
     }
     if (kind === 'abort') {
+      const sk = str(m.stopKind);
+      // 종류별로 실제 남는 결과를 말한다(12-13). stopKind 가 없으면(옛 응답) 예전 문구.
+      const first = sk === 'WON_UNSIGNED' ? '협약 무산 처리하면 \'협약 무산(선정 후 미체결)\'으로 남고 되돌릴 수 없습니다. 목표 기관 연결은 그대로 남습니다.'
+        : sk === 'LOST_END' ? '종료하면 이 건은 \'중단\'으로 표시되고 되돌릴 수 없습니다. 결과발표 \'탈락\' 기록은 그대로 남습니다.'
+        : sk ? '중단하면 \'중단\'으로 끝나고 되돌릴 수 없습니다.'
+        : '중단하면 \'중단(미참여)\'로 바뀌고 되돌릴 수 없습니다.';
+      const radios = sk === 'SUBMIT_END'
+        ? '<fieldset class="tm-fs"><legend>종료 종류 (필수)</legend>' + prep.END_REASONS.map(function (r) {
+            return '<label class="tm-pick"><input type="radio" name="pp-endr" value="' + r[0] + '" data-act="stop-end-reason"' + (m.endReason === r[0] ? ' checked' : '') + '> ' + esc(r[1]) + '</label>';
+          }).join('') + '</fieldset>' : '';
       return '<ul class="tm-note">' +
-        '<li>중단하면 \'중단(미참여)\'로 바뀌고 되돌릴 수 없습니다.</li>' +
+        '<li>' + esc(first) + '</li>' +
         '<li>담당자 ' + (Number(i.assignees) || 0) + '명의 배정이 풀리고 쓰기 권한이 회수됩니다. 기록은 읽기 전용으로 남습니다.</li>' +
         '<li>다시 참여하려면 지도에서 새로 제안 확정해야 합니다(새 건).</li>' +
-        (i.writing ? '<li>이미 만들어진 세 팀 작업은 그대로 남습니다.</li>' : '') + '</ul>' +
-        reasonBlock(m, '중단 사유 (필수)', '사유에는 개인정보를 적지 마세요.');
+        (i.writing ? '<li>이미 만들어진 세 팀 작업은 그대로 남습니다.</li>' : '') + '</ul>' + radios +
+        reasonBlock(m, (sk === 'SUBMIT_END' || sk === 'LOST_END' ? '종료' : sk === 'WON_UNSIGNED' ? '무산' : '중단') + ' 사유 (필수)', '사유에는 개인정보를 적지 마세요.');
     }
     return '<p class="tm-note">삭제하면 목록에서 빠지고 확정본으로 지정할 수 없습니다. 누가·언제 삭제했는지는 기록에 남습니다.</p>' +
       reasonBlock(m, '삭제 사유 (선택)', '비워 두면 \'(사유 없음)\'으로 기록됩니다. 사유에는 개인정보를 적지 마세요.');
@@ -996,10 +1050,10 @@
   };
 
   prep.modalHtml = function (m, info) {
-    const go = prep.modalGoLabel(m.kind, !!m.direct, !!m.change);
+    const go = prep.modalGoLabel(m.kind, !!m.direct, !!m.change, m.stopKind);
     const goCls = m.kind === 'abort' || m.kind === 'void' ? ' class="pp-danger"' : (m.kind === 'open' ? ' class="pp-next-btn"' : '');
     return '<div class="modal-box tm-modal-box" role="dialog" aria-modal="true" aria-labelledby="pp-m-title">' +
-      '<h3 id="pp-m-title">' + esc(prep.modalTitle(m.kind, Object.assign({}, info, { direct: !!m.direct, change: !!m.change, locked: !!m.locked }))) + '</h3>' +
+      '<h3 id="pp-m-title">' + esc(prep.modalTitle(m.kind, Object.assign({}, info, { direct: !!m.direct, change: !!m.change, locked: !!m.locked, stopKind: m.stopKind }))) + '</h3>' +
       '<div class="modal-scroll tm-m-body">' + prep.modalBodyHtml(m, info) + '<div id="pp-m-err" class="ap-err" role="alert"></div></div>' +
       '<div id="pp-m-confirm"></div>' +
       '<div class="tm-m-actions"><span id="pp-m-why" class="tm-why"></span><button type="button" id="pp-m-cancel">' + esc(prep.modalCancelLabel(m.kind)) + '</button>' +
@@ -1020,6 +1074,10 @@
                  why: n < 1 ? tm.T.assignWhy : same ? T.changeWhySame : okReason ? '' : '사유를 적으세요.', count: n + '/' + prep.MAX + '명' };
       }
       return { canGo: n >= 1 && m.candState === 'ok' && !busy, why: n < 1 ? tm.T.assignWhy : '', count: n + '/' + prep.MAX + '명' };
+    }
+    // 제안 종료(SUBMIT_END)는 종료 종류 라디오가 필수(12-13)
+    if (m.kind === 'abort' && m.stopKind === 'SUBMIT_END' && !prep.END_REASONS.some(function (r) { return r[0] === m.endReason; })) {
+      return { canGo: false, why: reason ? '종료 종류를 고르세요.' : '사유를 적고 종료 종류를 고르세요.', count: '' };
     }
     // 파일 삭제는 사유가 선택(비우면 서버가 '사유 없음'으로 기록) — 길이 상한만 본다
     if (m.kind === 'void') return { canGo: reason.length <= prep.REASON_MAX && !busy, why: '', count: '' };
@@ -1069,6 +1127,9 @@
       if (code === 'PREP_CANCELLED') return ch('중단된 건이라 담당자를 바꿀 수 없습니다. 최신 상태를 다시 불러왔습니다.', 'closeReload');
       if (code === 'CHANGE_PENDING') return ch('진행 중인 담당자 변경 신청(결재)이 있어 바로 바꿀 수 없습니다. 그 신청이 끝나거나 회수된 뒤 다시 하세요.', 'closeReload');
       if (code === 'GROUP_VER_CHANGED') return ch('그사이 다른 사람이 담당자를 바꿨습니다. 최신 담당자를 다시 불러왔으니 확인한 뒤 다시 바꾸세요.', 'closeReload');
+    }
+    if (where === 'abort' && (code === 'SUBMIT_PENDING' || code === 'REOPEN_PENDING')) {   // 중단 409 — 비활성 이유와 같은 값(12-13)
+      return { text: prep.STOP_BLOCKED[code] + ' 최신 상태를 다시 불러왔습니다.', after: 'closeReload', code: code };
     }
     if (code === 'OPEN_PENDING') {
       return where === 'unconfirm'
@@ -3480,8 +3541,11 @@
       doAct(function () { return req('POST', base(S.selected) + '/unconfirm', { reason: reason }, ui('prep_detail', 'unconfirm')); },
         T.okUnconfirm, { modal: true, focusTitle: true, where: 'unconfirm' });
     } else if (m.kind === 'abort') {
-      doAct(function () { return req('POST', base(S.selected) + '/cancel', { reason: reason }, ui('prep_detail', 'cancel_prep')); },
-        T.okAbort, { modal: true, focusTitle: true, where: 'abort' });
+      const body = { reason: reason };
+      if (m.stopKind) body.stop_kind = m.stopKind;                                   // 12-13: 서버가 다시 판정해 다르면 409 STOP_KIND_CHANGED
+      if (m.stopKind === 'SUBMIT_END') body.end_reason_cd = m.endReason;
+      doAct(function () { return req('POST', base(S.selected) + '/cancel', body, ui('prep_detail', 'cancel_prep')); },
+        prep.okAbortText(m.stopKind), { modal: true, focusTitle: true, where: 'abort' });
     } else {
       const aid = m.attachId;
       const name = m.fileName;
@@ -4079,7 +4143,7 @@
   }
 
   // ── 입찰 없음 알림 팝업(NEXT 98-1, design 11-19 6장) ──
-  // 열림: 건을 연 뒤 상세가 도착했을 때 한 번. 닫힘: Esc·바깥 클릭(기록 없이 상세에 머묾), [공고 상태 보기]·[제안 확정 취소…]/[제안 중단…](기록 없음), [계속 작성](기록).
+  // 열림: 건을 연 뒤 상세가 도착했을 때 한 번. 닫힘: Esc·바깥 클릭(기록 없이 상세에 머묾), [공고 상태 보기]·[제안 확정 취소…]/[제안 준비 중단…](기록 없음), [계속 작성](기록).
   let nbInert = [];
   function nbRelease() {
     const K = root.kbboard;
@@ -4163,10 +4227,12 @@
   function onNobidTidy() {
     const v = S.detail && S.detail.view;
     if (!v || !S.nb || S.nb.sending) return;
-    const kind = prep.nobidTidy(v).kind;
-    if (!kind) return;
+    const tidy = prep.nobidTidy(v);
+    const kind = tidy.kind;
+    if (!kind || tidy.disabled) return;
     closeNobid(false);
-    openModal(kind, { opener: el('pp-case-title') });   // 이 단계에서는 기록 없음 — 기존 모달이 자기 기록을 남긴다
+    // 이 단계에서는 기록 없음 — 기존 모달이 자기 기록을 남긴다. 중단은 상세의 viewer.stop_kind 로 연다(없는 옛 응답만 PREP_STOP). 서버가 다시 판정해 다르면 409 STOP_KIND_CHANGED → 상세를 다시 불러온다
+    openModal(kind, kind === 'abort' ? { opener: el('pp-case-title'), stopKind: tidy.stopKind, endReason: '' } : { opener: el('pp-case-title') });
   }
   function onNobidContinue() {
     const nb = S.nb;
@@ -4279,7 +4345,11 @@
       case 'reopen-go': if (t.getAttribute('aria-disabled') !== 'true') onReopen(); return;
       case 'reopen-cancel': if (t.getAttribute('aria-disabled') !== 'true') onWithdraw(t.getAttribute('data-req'), { okText: '확정 취소 요청을 취소했습니다.', refocus: '#ts-sub-state' }); return;
       case 'unconfirm-open': openModal('unconfirm'); return;
-      case 'abort-open': openModal('abort'); return;
+      case 'abort-open': {
+        const sk = str(((S.detail && S.detail.view && S.detail.view.viewer) || {}).stop_kind);   // 단추를 그린 때의 종류(12-13) — 서버가 다시 판정한다. 없으면 옛 동작
+        openModal('abort', has(prep.STOP_BTN, sk) ? { stopKind: sk, endReason: '' } : undefined);
+        return;
+      }
       case 'open-request-open': openModal('open'); return;
       case 'prep-start-open': openModal('open', { direct: true, locked: watchLocked() }); return;
       case 'owner-rejoin': onOwnerRejoin(); return;
@@ -4381,6 +4451,7 @@
     if (t && t.getAttribute && t.getAttribute('data-act') === 'sd-check') { onSdCheck(t); return; }   // 제출서류 '준비됨' 체크칸
     if (t && t.getAttribute) {   // 5·6·7단계 라디오·미정 체크(NEXT 143 단계 5)
       const sa = t.getAttribute('data-act');
+      if (sa === 'stop-end-reason') { if (S.modal && S.modal.kind === 'abort') { S.modal.endReason = str(t.value); updateModalUi(); } return; }   // 제안 종료 사유 종류(12-13)
       if (sa === 'stage-hold') { onStageHold(t); return; }
       if (sa === 'stage-consultation') { onStageConsultation(t); return; }
       if (sa === 'stage-res-pick') { const nn = stageNow(); if (nn) S.st.res[nn.s.cd] = str(t.value); return; }

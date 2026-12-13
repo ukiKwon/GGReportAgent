@@ -44,5 +44,7 @@ public class PrepPhaseTest {
         check("CONTRACTED", null, "IN_PROGRESS", marks("RESULT", "WON"), false);
         check("CONTRACTED", null, "IN_PROGRESS", marks("CEREMONY", "DONE"), false);
         check(null, null, "CANCELLED", marks("PT", "DONE"), false);
+        check(null, null, "CANCELLED", marks("RESULT", "WON"), false);   // 12-13 선정 뒤 중단 = 협약 무산 — 협약 칸에 두지 않는다
+        check("CONTRACTED", null, "CANCELLED", marks("CEREMONY", "DONE"), false);
     }
 }

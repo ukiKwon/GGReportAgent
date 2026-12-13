@@ -14,6 +14,8 @@ public class BidPrepLogView {
     private String actorName;
     private int empVerified;
     private String loggedAt;
+    private String stopKindCd;
+    private String endReasonCd;
 
     public String getEventCd() { return eventCd; }
     public void setEventCd(String v) { this.eventCd = v; }
@@ -37,4 +39,8 @@ public class BidPrepLogView {
     public void setEmpVerified(int v) { this.empVerified = v; }
     public String getLoggedAt() { return loggedAt; }
     public void setLoggedAt(String v) { this.loggedAt = v; }
+    public String getStopKindCd() { return stopKindCd; }
+    public void setStopKindCd(String v) { this.stopKindCd = v; }
+    public String getEndReasonCd() { return endReasonCd; }
+    public void setEndReasonCd(String v) { this.endReasonCd = v; }
 }

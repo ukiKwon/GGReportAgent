@@ -121,4 +121,43 @@ public class PrepServiceRulesTest {
         PrepService.scrubEmpNos(null);   // 널·문자열은 무시
         PrepService.scrubEmpNos("1000001");
     }
+
+    // ── 12-13 중단 단추 종류·끝내는 사유 종류 ─────────────────────────────
+
+    private static void assertApi(int status, String code, Runnable r) {
+        try {
+            r.run();
+            org.junit.Assert.fail("ApiException 이 나야 한다: " + code);
+        } catch (com.kbstar.kgi.ggreport.web.web.ApiException e) {
+            assertEquals(status, e.getStatus());
+            assertEquals(code, ((Map<?, ?>) e.getDetailObject()).get("code"));
+        }
+    }
+
+    @Test
+    public void endReasonOf_제출_뒤_끝내기만_종류가_필수이고_닫힌_목록이다() {
+        assertApi(400, "BAD_END_REASON", new Runnable() { public void run() { PrepService.endReasonOf("SUBMIT_END", null); } });
+        assertApi(400, "BAD_END_REASON", new Runnable() { public void run() { PrepService.endReasonOf("SUBMIT_END", "withdraw"); } });
+        assertApi(400, "BAD_END_REASON", new Runnable() { public void run() { PrepService.endReasonOf("SUBMIT_END", "X"); } });
+        assertEquals("BID_VOID", PrepService.endReasonOf("SUBMIT_END", " BID_VOID "));
+        assertApi(400, "BAD_END_REASON", new Runnable() { public void run() { PrepService.endReasonOf("PREP_STOP", "ETC"); } });
+        assertNull(PrepService.endReasonOf("PREP_STOP", "  "));
+        assertNull(PrepService.endReasonOf("WON_UNSIGNED", null));
+    }
+
+    @Test
+    public void requireSameStopKind_모르는_값은_400_다르면_409() {
+        PrepService.requireSameStopKind(null, "PREP_STOP");   // 옛 화면은 안 보냄 — 통과
+        PrepService.requireSameStopKind("PREP_STOP", "PREP_STOP");
+        assertApi(400, "BAD_STOP_KIND", new Runnable() { public void run() { PrepService.requireSameStopKind("XX", "PREP_STOP"); } });
+        assertApi(409, "STOP_KIND_CHANGED", new Runnable() { public void run() { PrepService.requireSameStopKind("WON_UNSIGNED", "PREP_STOP"); } });
+    }
+
+    @Test
+    public void stopBlocked_결재_중_순서() {
+        assertEquals("PLAN_PENDING", PrepService.stopBlocked("APPROVAL_PENDING", true, true));
+        assertEquals("SUBMIT_PENDING", PrepService.stopBlocked("IN_PROGRESS", true, true));
+        assertEquals("REOPEN_PENDING", PrepService.stopBlocked("WRITING", false, true));
+        assertNull(PrepService.stopBlocked("WRITABLE", false, false));
+    }
 }

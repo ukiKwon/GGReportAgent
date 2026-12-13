@@ -320,6 +320,35 @@ public class ProposalViewGrantApiTest {
         assertTrue(json(h).isArray());
     }
 
+    /** 12-13 security F1·F2·F4 — 허가 열람·제안서 담당에게는 끝난 건 종류(case_status·end_kind)와 중단 종류·사유 종류가 null. */
+    @Test
+    public void 중단_종류와_끝난_건_종류는_허가_열람과_제안서_담당에게_null이다() throws Exception {
+        assignDone(IT, IT_LEAD);
+        jdbc.update("INSERT INTO BID_PREP_LOG (BID_CASE_ID, EVENT_CD, FROM_STATE, TO_STATE, REASON, STOP_KIND_CD, END_REASON_CD, ACTOR_EMP_NO, EMP_VERIFIED, LOGGED_AT)"
+                + " VALUES (?, 'CANCEL', 'WRITING', 'CANCELLED', '가상 사유', 'SUBMIT_END', 'BID_VOID', ?, 0, '2026-12-06T00:00:00+09:00')", bid, SALES);
+        flushCache();
+        JsonNode before = json(getAs(prepPath(), IT));   // 허가 전 = 제안서 담당
+        assertEquals("PROPOSAL_ASSIGNEE", before.path("view_basis").asText());
+        assertTrue(before.has("case_status") && before.path("case_status").isNull());
+        assertTrue(before.has("end_kind") && before.path("end_kind").isNull());
+        prepGrant();
+        JsonNode o = json(getAs(prepPath(), IT));
+        assertEquals("PROPOSAL_GRANT_PREP", o.path("view_basis").asText());
+        assertTrue(o.has("case_status") && o.path("case_status").isNull());
+        assertTrue(o.has("end_kind") && o.path("end_kind").isNull());
+        assertEquals("ACTIVE", json(getAs(prepPath(), SALES)).path("case_status").asText());   // 영업 담당은 그대로 본다
+        boolean seen = false;
+        for (JsonNode h : json(getAs(prepPath() + "/history", IT))) {
+            if ("CANCEL".equals(h.path("event_cd").asText())) {
+                seen = true;
+                assertTrue(h.has("stop_kind") && h.path("stop_kind").isNull());
+                assertTrue(h.has("end_reason_cd") && h.path("end_reason_cd").isNull());
+                assertTrue(h.has("end_reason_name") && h.path("end_reason_name").isNull());
+            }
+        }
+        assertTrue("이력에 CANCEL 줄이 있어야 한다", seen);
+    }
+
     @Test
     public void 허가_열람_상세에_사번_값이_없다() throws Exception {
         assignDone(IT, IT_LEAD);

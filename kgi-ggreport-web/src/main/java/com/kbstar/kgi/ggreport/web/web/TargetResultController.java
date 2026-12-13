@@ -30,7 +30,7 @@ public class TargetResultController {
     public Map<String, Object> results(@RequestParam(name = "year", required = false) String year, HttpServletRequest req) {
         SysUser u = guard.requireUser(req, VIEW_MENU);   // 401/403 DENIED
         if (!TargetResultService.canView(u.getRole())) throw guard.denied(req, new ApiException(403, TargetResultService.DENIED_MSG));
-        Map<String, Object> out = service.report(year);
+        Map<String, Object> out = service.report(year, u.getRole());
         Object removed = out.get("removed_items");
         req.setAttribute(AccessLogInterceptor.DETAIL, "target-result n=" + ((List<?>) out.get("items")).size()
                 + " removed=" + (removed == null ? "na" : String.valueOf(((List<?>) removed).size())));

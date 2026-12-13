@@ -597,4 +597,151 @@ public class PrepConfirmTargetApiTest {
                 + " AND SCREEN_ID='prep_detail' AND BUTTON_ID='cancel_prep'", INST, t1, rev + 1));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='TARGET_UNLINK' AND OUTCOME='OK' AND ACTOR_EMP_NO=?", x, LEAD));
     }
+
+    // ── 12-13 중단 단추 종류(Q1~Q3) — viewer.stop_kind·abort 본문 stop_kind·end_reason_cd ──
+
+    private MvcResult abortBody(String emp, String bid, String body) throws Exception {
+        return postRaw("/bidcases/" + bid + "/prep/cancel", emp, body, "prep_detail", "cancel_prep");
+    }
+
+    private JsonNode viewerOf(String emp, String bid) throws Exception {
+        MvcResult r = getAs("/bidcases/" + bid + "/prep", emp);
+        assertEquals(raw(r), 200, status(r));
+        return json(r).path("viewer");
+    }
+
+    /** 목표 건 하나를 확정하고 시작한(IN_PROGRESS) 건을 돌려준다. */
+    private String startedCase(int tno) throws Exception {
+        String x = confirmOk(MEMBER, tno);
+        assertEquals(200, status(start(MEMBER, x)));
+        return x;
+    }
+
+    @Test
+    public void A1_시작한_건은_팀장에게_PREP_STOP이고_팀원에게는_NONE이다() throws Exception {
+        String x = startedCase(addTarget("aim_rank_cd", "FIRST"));
+        JsonNode lead = viewerOf(LEAD, x);
+        assertEquals("PREP_STOP", lead.path("stop_kind").asText());
+        assertTrue(lead.path("cancel_blocked_reason").isNull());
+        assertTrue(lead.path("can_cancel").asBoolean());
+        JsonNode member = viewerOf(MEMBER2, x);
+        assertEquals("NONE", member.path("stop_kind").asText());
+        assertFalse(member.path("can_cancel").asBoolean());
+    }
+
+    @Test
+    public void A2_제출_체크_뒤는_SUBMIT_END이고_사유_종류가_필수이며_이력에_남는다() throws Exception {
+        int t1 = addTarget("aim_rank_cd", "FIRST");
+        String x = startedCase(t1);
+        mark(x, "PROPOSAL_SUBMIT", "DONE");
+        assertEquals("SUBMIT_END", viewerOf(LEAD, x).path("stop_kind").asText());
+        MvcResult bad = abortBody(LEAD, x, "{\"reason\":\"가상 사유\"}");
+        assertEquals(raw(bad), 400, status(bad));
+        assertEquals("BAD_END_REASON", code(bad));
+        assertEquals("IN_PROGRESS", state(x));
+        MvcResult ok = abortBody(LEAD, x, "{\"reason\":\"가상 사유\",\"stop_kind\":\"SUBMIT_END\",\"end_reason_cd\":\"BID_VOID\"}");
+        assertEquals(raw(ok), 200, status(ok));
+        assertEquals("CANCELLED", state(x));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_LOG WHERE BID_CASE_ID=? AND EVENT_CD='CANCEL' AND STOP_KIND_CD='SUBMIT_END' AND END_REASON_CD='BID_VOID'", x));
+        boolean seen = false;
+        for (JsonNode h : json(getAs("/bidcases/" + x + "/prep/history", LEAD))) {
+            if ("CANCEL".equals(h.path("event_cd").asText())) {
+                seen = true;
+                assertEquals("SUBMIT_END", h.path("stop_kind").asText());
+                assertEquals("BID_VOID", h.path("end_reason_cd").asText());
+                assertEquals("입찰 무산", h.path("end_reason_name").asText());
+            }
+        }
+        assertTrue("이력에 CANCEL 줄이 있어야 한다", seen);
+        assertEquals("STOPPED", prepRow(x).path("case_status").asText());
+    }
+
+    @Test
+    public void A3_선정_뒤_중단은_협약_무산으로_남고_연결을_유지하며_같은_목표를_다시_확정할_수_있다() throws Exception {
+        int t1 = addTarget("aim_rank_cd", "FIRST");
+        String x = startedCase(t1);
+        mark(x, "RESULT", "WON");
+        assertEquals("WON_UNSIGNED", viewerOf(LEAD, x).path("stop_kind").asText());
+        MvcResult withReason = abortBody(LEAD, x, "{\"reason\":\"가상 사유\",\"end_reason_cd\":\"ETC\"}");
+        assertEquals(raw(withReason), 400, status(withReason));
+        assertEquals("BAD_END_REASON", code(withReason));
+        assertEquals("IN_PROGRESS", state(x));
+        MvcResult ok = abortBody(LEAD, x, "{\"reason\":\"가상 사유\"}");
+        assertEquals(raw(ok), 200, status(ok));
+        JsonNode row = prepRow(x);
+        assertEquals("UNSIGNED", row.path("case_status").asText());
+        assertEquals("UNSIGNED", row.path("end_kind").asText());
+        assertEquals("ENDED", row.path("stage5_cd").asText());
+        assertTrue(row.path("phase_cd").isNull());
+        assertEquals("UNSIGNED", json(getAs("/bidcases/" + x + "/prep", LEAD)).path("case_status").asText());
+        assertEquals("연결 유지", x, linkedCase(t1));
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='TARGET_UNLINK'", x));
+        String y2 = confirmOk(MEMBER, t1);   // 재공고 — 같은 목표 건을 다시 확정
+        assertNotEquals(x, y2);
+        assertEquals(y2, linkedCase(t1));
+        assertNoDoubleLink();
+    }
+
+    @Test
+    public void A4_협약_완료_건은_단추가_없고_중단은_409_CASE_CONTRACTED이며_담당_배정은_그대로다() throws Exception {
+        String x = startedCase(addTarget("aim_rank_cd", "FIRST"));
+        mark(x, "CEREMONY", "DONE");
+        JsonNode v = viewerOf(LEAD, x);
+        assertEquals("NONE", v.path("stop_kind").asText());
+        assertFalse(v.path("can_cancel").asBoolean());
+        int active = count("SELECT COUNT(*) FROM BID_ASSIGNMENT WHERE BID_CASE_ID=? AND ACTIVE_YN=1", x);
+        MvcResult r = abort(LEAD, x);
+        assertEquals(raw(r), 409, status(r));
+        assertEquals("CASE_CONTRACTED", code(r));
+        assertEquals("IN_PROGRESS", state(x));
+        assertEquals(active, count("SELECT COUNT(*) FROM BID_ASSIGNMENT WHERE BID_CASE_ID=? AND ACTIVE_YN=1", x));
+    }
+
+    @Test
+    public void A5_탈락_건은_LOST_END이고_사유_종류_없이_중단되며_탈락과_연결이_남는다() throws Exception {
+        int t1 = addTarget("aim_rank_cd", "FIRST");
+        String x = startedCase(t1);
+        mark(x, "RESULT", "LOST");
+        assertEquals("LOST_END", viewerOf(LEAD, x).path("stop_kind").asText());
+        MvcResult r = abort(LEAD, x);
+        assertEquals(raw(r), 200, status(r));
+        assertEquals("DROPPED", prepRow(x).path("case_status").asText());
+        assertEquals(x, linkedCase(t1));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_LOG WHERE BID_CASE_ID=? AND EVENT_CD='CANCEL' AND STOP_KIND_CD='LOST_END' AND END_REASON_CD IS NULL", x));
+    }
+
+    /** security F9 — 107 의 CHECK: 닫힌 목록 밖 값은 표가 거절하고, 목록 안 값과 NULL 은 받는다. */
+    @Test
+    public void F9_이력_표는_닫힌_목록_밖의_종류를_거절한다() throws Exception {
+        String x = startedCase(addTarget("aim_rank_cd", "FIRST"));
+        String sql = "INSERT INTO BID_PREP_LOG (BID_CASE_ID, EVENT_CD, FROM_STATE, TO_STATE, STOP_KIND_CD, END_REASON_CD, ACTOR_EMP_NO, EMP_VERIFIED, LOGGED_AT)"
+                + " VALUES (?, 'CANCEL', 'IN_PROGRESS', 'CANCELLED', ?, ?, ?, 0, '2026-12-13T00:00:00+09:00')";
+        assertEquals(1, jdbc.update(sql, x, "SUBMIT_END", "ETC", LEAD));
+        assertEquals(1, jdbc.update(sql, x, null, null, LEAD));
+        try {
+            jdbc.update(sql, x, "BOGUS", null, LEAD);
+            org.junit.Assert.fail("STOP_KIND_CD 검사에 걸려야 한다");
+        } catch (org.springframework.dao.DataIntegrityViolationException expected) {
+            // 기대한 거절
+        }
+        try {
+            jdbc.update(sql, x, "SUBMIT_END", "BOGUS", LEAD);
+            org.junit.Assert.fail("END_REASON_CD 검사에 걸려야 한다");
+        } catch (org.springframework.dao.DataIntegrityViolationException expected) {
+            // 기대한 거절
+        }
+    }
+
+    @Test
+    public void A6_본문_stop_kind가_서버_판정과_다르면_409_모르는_값이면_400이고_입력값을_싣지_않는다() throws Exception {
+        String x = startedCase(addTarget("aim_rank_cd", "FIRST"));
+        MvcResult changed = abortBody(LEAD, x, "{\"reason\":\"가상 사유\",\"stop_kind\":\"WON_UNSIGNED\"}");
+        assertEquals(raw(changed), 409, status(changed));
+        assertEquals("STOP_KIND_CHANGED", code(changed));
+        MvcResult bad = abortBody(LEAD, x, "{\"reason\":\"가상 사유\",\"stop_kind\":\"가X\"}");
+        assertEquals(raw(bad), 400, status(bad));
+        assertEquals("BAD_STOP_KIND", code(bad));
+        assertFalse(raw(bad), raw(bad).contains("가X"));
+        assertEquals("IN_PROGRESS", state(x));
+    }
 }

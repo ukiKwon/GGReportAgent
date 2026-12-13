@@ -44,7 +44,8 @@ public class TargetResultService {
     }
 
     @Transactional(readOnly = true)
-    public Map<String, Object> report(String yearRaw) {
+    public Map<String, Object> report(String yearRaw, String viewerRole) {
+        boolean seeCase = Teams.isSalesFamily(HeadRules.roleOf(viewerRole));   // 12-13 security F5 — 건 단계(case_status)는 영업 계열에게만(BidTargetService seePrep 과 같은 기준). 전산 계열은 null
         LocalDate today = LocalDate.parse(Times.todayKst());
         int thisYear = today.getYear();
         int year = BidTargetService.yearParam(yearRaw, thisYear);
@@ -72,13 +73,19 @@ public class TargetResultService {
         for (BidPrep p : mapper.selectPrepsForYear(year, confirmFrom, confirmTo)) {
             if (!preps.containsKey(p.getInstitutionId())) preps.put(p.getInstitutionId(), p);
         }
+        Map<String, Map<String, String>> caseMarks = new HashMap<String, Map<String, String>>();   // 12-13 — 협약 무산(선정 후 미체결) 판정
+        for (PrepBoardCheck k : mapper.selectStageMarksForYear(year, confirmFrom, confirmTo)) {
+            Map<String, String> x = caseMarks.get(k.getBidCaseId());
+            if (x == null) { x = new HashMap<String, String>(); caseMarks.put(k.getBidCaseId(), x); }
+            x.put(k.getColCd(), k.getMarkCd());
+        }
         Map<String, Map<Integer, String>> starts = startsByInst(mapper.selectTermsForYear(year));   // RFP 협약 개시일 기록(없으면 기존 규칙)
         Map<String, String> rankNames = names("BANK_RANK"), srcNames = names("BANK_CONTRACT_SRC");
 
         Set<String> activeInst = new HashSet<String>();
         for (BidTarget t : rows) if (isActive(t, year)) activeInst.add(t.getInstitutionId());
 
-        int[] n = new int[10];   // 0 target 1 success 2 retain 3 new 4 first 5 second 6 fail 7 pending 8 unreg 9 removed
+        int[] n = new int[11];   // 0 target 1 success 2 retain 3 new 4 first 5 second 6 fail 7 pending 8 unreg 9 removed 10 unsigned
         List<Map<String, Object>> items = new ArrayList<Map<String, Object>>();
         Map<String, BidTarget> removedLatest = new LinkedHashMap<String, BidTarget>();   // 기관당 가장 늦게 뺀 기록 하나(P3-6)
         for (BidTarget t : rows) {
@@ -101,7 +108,9 @@ public class TargetResultService {
             } else if (TargetResultRules.FAIL.equals(v.resultCd)) n[6]++;
             else if (TargetResultRules.PENDING.equals(v.resultCd)) n[7]++;
             else n[8]++;
-            items.add(itemView(t, v, basis, year == thisYear, preps.get(inst), rankNames, srcNames));
+            String cs = caseStatus(preps.get(inst), caseMarks);
+            if (PrepStage5.ST_UNSIGNED.equals(cs)) n[10]++;   // 참고 숫자 — 성공·실패·성공률 판정(약정 기록)은 바꾸지 않는다
+            items.add(itemView(t, v, basis, year == thisYear, preps.get(inst), seeCase ? cs : null, rankNames, srcNames));
         }
 
         List<Map<String, Object>> removed = new ArrayList<Map<String, Object>>();
@@ -112,6 +121,7 @@ public class TargetResultService {
         sum.put("target_n", n[0]); sum.put("success_n", n[1]); sum.put("success_retain_n", n[2]); sum.put("success_new_n", n[3]);
         sum.put("success_first_n", n[4]); sum.put("success_second_n", n[5]); sum.put("fail_n", n[6]);
         sum.put("pending_n", n[7]); sum.put("unregistered_n", n[8]); sum.put("removed_n", n[9]);
+        sum.put("unsigned_n", n[10]);
         int den = n[1] + n[6];
         sum.put("success_rate", den == 0 ? null : Double.valueOf(Math.round(n[1] * 1000.0 / den) / 10.0));
         sum.put("rate_numerator", n[1]); sum.put("rate_denominator", den);
@@ -201,13 +211,20 @@ public class TargetResultService {
         }
     }
 
+    private static String caseStatus(BidPrep p, Map<String, Map<String, String>> marks) {
+        if (p == null) return PrepStage5.ST_NONE;
+        Map<String, String> m = marks.get(p.getBidCaseId());
+        return PrepStage5.status(p.getStateCd(), p.getOpenedAt(), m == null ? Collections.<String, String>emptyMap() : m);
+    }
+
     private static Map<String, Object> itemView(BidTarget t, TargetResultRules.Verdict v, Map<String, Object> basis, boolean thisYear,
-                                                BidPrep p, Map<String, String> rankNames, Map<String, String> srcNames) {
+                                                BidPrep p, String caseStatus, Map<String, String> rankNames, Map<String, String> srcNames) {
         Map<String, Object> m = head(t);
         Map<String, Object> prep = new LinkedHashMap<String, Object>();
         prep.put("kind", p == null ? "NONE" : ("CANCELLED".equals(p.getStateCd()) ? "CANCELLED" : "ACTIVE"));
         prep.put("state_cd", p == null ? null : p.getStateCd());
         prep.put("state_name", p == null ? null : p.getStateName());
+        prep.put("case_status", caseStatus);   // 12-13 — UNSIGNED = 협약 무산(선정 후 미체결). kind 는 그대로(호환)
         m.put("prep", prep);
         m.put("result_cd", v.resultCd);
         m.put("win_kind", v.winKind);

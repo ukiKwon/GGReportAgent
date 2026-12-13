@@ -301,6 +301,33 @@ public class TargetResultApiTest {
         assertEquals("CANCELLED", report(Y).path("items").get(0).path("prep").path("kind").asText());
     }
 
+    /** 12-13 A8 — 선정(WON) 표시 뒤 중단된 건은 이름표 UNSIGNED + summary.unsigned_n. 성공·실패·성공률은 약정 기록 판정이라 그대로. */
+    @Test public void 협약_무산은_이름표와_참고_숫자만_더하고_판정은_바뀌지_않는다() throws Exception {
+        final int Y = y();
+        target(1, 1, "SAVE", "GOAL", Y, "NEW", null, null);
+        prep("p1", "CANCELLED", Y + "-03-01T00:00:00.000000+00:00", Y + "-03-02T00:00:00.000000+00:00");
+        JsonNode before = report(Y);
+        assertEquals("UNCONFIRMED", before.path("items").get(0).path("prep").path("case_status").asText());
+        assertEquals(0, before.path("summary").path("unsigned_n").asInt());
+        jdbc.update("INSERT INTO BID_PREP_CHECK (BID_CASE_ID, COL_CD, REV_NO, MARK_CD, PREV_MARK_CD, MARK_DATE, ACTOR_EMP_NO, ACTOR_NAME,"
+                + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES ('p1','RESULT',1,'WON',NULL,?,'3918264','1대리',0,'prep_detail','check',1,?)",
+                Times.todayKst(), "2026-11-29T00:00:00+09:00");
+        JsonNode after = report(Y);
+        assertEquals("UNSIGNED", after.path("items").get(0).path("prep").path("case_status").asText());
+        assertEquals("CANCELLED", after.path("items").get(0).path("prep").path("kind").asText());
+        JsonNode s = after.path("summary");
+        assertEquals(1, s.path("unsigned_n").asInt());
+        assertEquals(before.path("summary").path("success_n").asInt(), s.path("success_n").asInt());
+        assertEquals(before.path("summary").path("fail_n").asInt(), s.path("fail_n").asInt());
+        assertEquals(before.path("summary").path("success_rate"), s.path("success_rate"));
+        // security F5 — 전산 계열에게는 건 단계를 주지 않는다(참고 숫자 unsigned_n 은 그대로)
+        MvcResult it = getAs(IT, PATH + "?year=" + Y);
+        assertEquals(200, status(it));
+        assertTrue(json(it).path("items").get(0).path("prep").has("case_status"));
+        assertTrue(json(it).path("items").get(0).path("prep").path("case_status").isNull());
+        assertEquals(1, json(it).path("summary").path("unsigned_n").asInt());
+    }
+
     @Test public void 제안_확정_시각은_한국_시각_연도로_가른다_UTC_경계() throws Exception {
         final int Y = y();
         target(1, 1, "SAVE", "GOAL", Y, "NEW", null, null);

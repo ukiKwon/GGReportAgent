@@ -352,6 +352,10 @@ public class PrepService {
             tasks = syncFacts(p, tasks);
         }
         Map<String, Object> out = view(me, p, tasks);
+        if (s.grant || s.proposal) {   // 12-13 security F1 — 끝난 건 종류는 1구간 열람자에게만(허가 열람·제안서 담당은 키를 두고 값만 비운다)
+            out.put("case_status", null);
+            out.put("end_kind", null);
+        }
         // NEXT 148 2차 — 제안서 확정본(디자이너 최종본, 영업부장 최종 결재 끝) 자동 연계. 허가로 연 상세는 1구간 밖이라 빈 배열. 사번 키 없음.
         String[] pfState = { "ok" };
         out.put("proposal_final", s.grant ? Collections.<Map<String, Object>>emptyList() : proposalFinal(bidCaseId, pfState));
@@ -500,7 +504,11 @@ public class PrepService {
             m.put("to_state", l.getToState());
             m.put("task_cd", l.getTaskCd());
             m.put("req_id", l.getReqId());
-            m.put("reason", canSeeReason(me, l, cycleConfirmer, formConfirmer, caseAssignee) ? l.getReason() : null);
+            boolean reasonVisible = canSeeReason(me, l, cycleConfirmer, formConfirmer, caseAssignee);   // 사유와 같은 조건으로 사유 종류도 가린다(security F4)
+            m.put("reason", reasonVisible ? l.getReason() : null);
+            m.put("stop_kind", s.grant ? null : l.getStopKindCd());          // CANCEL 줄만(107 이후), 옛 줄 null. 허가 열람은 null(security F2)
+            m.put("end_reason_cd", !s.grant && reasonVisible ? l.getEndReasonCd() : null);   // SUBMIT_END 만 WITHDRAW|BID_VOID|ETC
+            m.put("end_reason_name", !s.grant && reasonVisible ? END_REASON_NAMES.get(l.getEndReasonCd()) : null);
             m.put("actor_emp_no", l.getActorEmpNo());
             m.put("actor_name", l.getActorName());
             m.put("emp_verified", l.getEmpVerified() == 1);   // false = 자기신고(위조 가능)
@@ -1083,6 +1091,7 @@ public class PrepService {
      * 활성 담당 배정은 전부 해제한다(ACTIVE_YN=0, RELEASED_BY/AT, 배정 이력 RELEASE 행 — 쓰기 권한 회수, 사용자 결정 2026-11-11). 행은 지우지 않는다.
      * 대기 중이던 담당자 변경 신청은 GROUP_VER 증가로 무효가 된다(승인하면 409 GROUP_VER_CHANGED). 과제 행·작업(TASKS)은 그대로 둔다(기록 보존).
      * TODO: 작성 중(WRITING)에 만든 세 팀 작업·이사회 제출 대기 신청의 정리는 후속.
+     * 12-13: 단추 종류(PrepStage5.stopKind) — 협약 완료면 409 CASE_CONTRACTED, 본문 stop_kind(선택)가 다르면 409 STOP_KIND_CHANGED, SUBMIT_END 는 end_reason_cd 필수(그 밖은 오면 400).
      * NEXT 125 S3b: 잠금 순서 = 건 → 기관(중단할 수 없는 상태면 기관을 잠그지 않는다). 탈락·협약 완료로 끝나지 않은 건만 목표 건 연결을 푼다
      * (끝난 건은 연결을 남겨 성과 근거·GOAL_CONTRACTED 를 지킨다. 개설 뒤 중단 건은 되살릴 수 없어 엇갈리지 않는다).
      */
@@ -1119,11 +1128,20 @@ public class PrepService {
         if (!IN_PROGRESS.equals(p.getStateCd()) && !WRITABLE.equals(p.getStateCd()) && !WRITING.equals(p.getStateCd())) {
             throw stateChanged();
         }
+        // 12-13 Q1~Q3 — 단추 종류는 잠근 건의 손 체크로 다시 판정한다(viewer.stop_kind 와 같은 함수). 결과·협약 칸 저장은 건 행 잠금을
+        // 먼저 잡고(PrepBoardService C1), 제출 칸은 위에서 결재 중을 막았으므로 이 사이에 바뀌지 않는다.
+        Map<String, String> marks = stageMarks(bidCaseId);
+        String stopKind = PrepStage5.stopKind(p.getStateCd(), marks);
+        if (PrepStage5.SK_NONE.equals(stopKind)) {   // Q2ⓐ — 협약 완료 건은 단추를 숨기고 서버도 거절
+            throw coded(409, "CASE_CONTRACTED", "협약까지 끝난 건은 중단하지 않습니다.");
+        }
+        requireSameStopKind(in == null ? null : in.getStopKind(), stopKind);
+        String endReason = endReasonOf(stopKind, in == null ? null : in.getEndReasonCd());
         String reason = BoardMaterialService.checkedText(in == null ? null : in.getReason(), 200, "사유", true);
         String now = Times.nowIso();
         requireTransit(mapper.transit(bidCaseId, p.getStateCd(), CANCELLED, me.getEmpNo(), now));
-        log(bidCaseId, "CANCEL", p.getStateCd(), CANCELLED, null, null, reason, me, actor);
         int verified = BoardMaterialService.verified(actor);
+        mapper.insertStopLog(bidCaseId, p.getStateCd(), reason, stopKind, endReason, me.getEmpNo(), verified, now);
         // N1(security 11-11): 해제는 조건부 UPDATE 한 문장이다(읽은 뒤 사람별로 풀지 않는다 — 동시 담당자 추가를 놓치지 않게). 이력은 그 문장이
         // 방금 해제한 행(RELEASED_BY·RELEASED_AT 이 이번 것)을 같은 트랜잭션에서 다시 읽어 남긴다. 위 상태 전이가 BID_PREP 행을 잠가 두었으므로
         // 동시 담당자 변경 승인(applyChange)은 이 뒤 PREP_CANCELLED 409 로 끝난다.
@@ -1134,7 +1152,7 @@ public class PrepService {
             }
         }
         mapper.bumpAssignVersion(bidCaseId, me.getEmpNo(), now);
-        if (!PrepStage5.isFinal(stageMarks(bidCaseId)) && links.unlinkOnEnd(p.getInstitutionId(), bidCaseId, actor, ui) > 0) {
+        if (!PrepStage5.keepsLinkOnStop(marks) && links.unlinkOnEnd(p.getInstitutionId(), bidCaseId, actor, ui) > 0) {   // 협약 무산도 연결 유지(12-13)
             audit.record(bidCaseId, "TARGET_UNLINK", "OK", p.getStateCd(), null, actor, ui);   // 감사 대칭(security) — 같은 트랜잭션
         }
         return stateOut(bidCaseId, CANCELLED);
@@ -2276,6 +2294,9 @@ public class PrepService {
         m.put("bid_title", subject == null ? null : BidSubjects.blankToNull(subject.getBidTitle()));
         m.put("state_cd", p.getStateCd());
         m.put("state_name", stateName(p));
+        Map<String, String> caseMarks = stageMarks(bid);   // 12-13 — 끝난 건 종류·중단 단추 종류 판정(손 체크 4칸)
+        m.put("case_status", PrepStage5.status(p.getStateCd(), p.getOpenedAt(), caseMarks));   // ACTIVE|DROPPED|CONTRACTED|STOPPED|UNCONFIRMED|UNSIGNED
+        m.put("end_kind", PrepStage5.of(p.getStateCd(), p.getOpenedAt(), caseMarks)[1]);       // DROP|STOP|UNCONFIRMED|UNSIGNED|null
         m.put("origin_cd", WatchGate.isGoal(p) ? "GOAL" : "WATCH");   // 140 C2b — 상세의 '관심 기관 · 통계 밖' 표시용
         m.put("confirmed_by", person(p.getConfirmedBy()));
         m.put("confirmed_at", p.getConfirmedAt());
@@ -2363,8 +2384,15 @@ public class PrepService {
         viewer.put("can_withdraw_open", openRequester);
         viewer.put("can_request_plan_approval", goal && assignee && IN_PROGRESS.equals(p.getStateCd()) && ev.ready);   // 관심 건은 C2c 전까지 결재가 막혀 있다
         viewer.put("can_start_writing", assignee && WRITABLE.equals(p.getStateCd()) && ev.ready);
-        viewer.put("can_cancel", goal ? canCancel(me, p, teamLead) : (watch.isOwner(me.getEmpNo(), p) && ABORTABLE.contains(p.getStateCd())));   // 관심 건은 ♥ 주인(D5)
         boolean watchOwner = watch.isOwner(me.getEmpNo(), p);
+        // 12-13 Q1~Q3 — 단추 종류·비활성 이유는 서버가 정한다(state_cd + 손 체크). 권한 없으면 NONE(단추 없음 — 단계도 알리지 않는다).
+        boolean stopAuth = goal ? hasCancelAuthority(me, teamLead) : watchOwner;   // 관심 건은 ♥ 주인(D5)
+        String stopKind = stopAuth ? PrepStage5.stopKind(p.getStateCd(), caseMarks) : PrepStage5.SK_NONE;
+        String stopBlocked = PrepStage5.SK_NONE.equals(stopKind) ? null
+                : stopBlocked(p.getStateCd(), submits.hasPending(bid), submits.hasReopenPending(bid));
+        viewer.put("stop_kind", stopKind);                  // PREP_STOP|SUBMIT_END|WON_UNSIGNED|LOST_END|NONE
+        viewer.put("cancel_blocked_reason", stopBlocked);   // PLAN_PENDING|SUBMIT_PENDING|REOPEN_PENDING|null — abort() 409 코드와 같은 값
+        viewer.put("can_cancel", !PrepStage5.SK_NONE.equals(stopKind) && stopBlocked == null);   // = 지금 abort 가 받는가
         viewer.put("is_watch_owner", watchOwner);   // 140 C2b — 화면이 '관심 기관 · 통계 밖'·[중단] 안내에 쓴다
         String goalReq = goal ? null : watch.goalRequestOf(me.getEmpNo(), p);
         viewer.put("goal_request", goalReq);                                                      // 179 — 관심 건만 NONE|MINE|OTHER, 목표 건 null
@@ -2587,6 +2615,47 @@ public class PrepService {
     static boolean canCancel(SysUser me, BidPrep p, boolean teamLead) {
         String st = p.getStateCd();
         return hasCancelAuthority(me, teamLead) && (IN_PROGRESS.equals(st) || WRITABLE.equals(st) || WRITING.equals(st));
+    }
+
+    /** 중단 단추 비활성 이유 — abort() 의 409 순서·코드와 같다(PLAN_PENDING → SUBMIT_PENDING → REOPEN_PENDING). */
+    static String stopBlocked(String state, boolean submitPending, boolean reopenPending) {
+        if (APPROVAL_PENDING.equals(state)) return "PLAN_PENDING";
+        if (submitPending) return "SUBMIT_PENDING";
+        if (reopenPending) return "REOPEN_PENDING";
+        return null;
+    }
+
+    /** 12-13 Q3ⓒ — 제출 뒤 결과 전(SUBMIT_END)에 끝낼 때 고르는 사유 종류(닫힌 목록). 이력 응답의 표시 이름. */
+    static final Map<String, String> END_REASON_NAMES = endReasonNames();
+
+    private static Map<String, String> endReasonNames() {
+        Map<String, String> m = new LinkedHashMap<String, String>();
+        m.put("WITHDRAW", "제안 철회");
+        m.put("BID_VOID", "입찰 무산");
+        m.put("ETC", "기타");
+        return Collections.unmodifiableMap(m);
+    }
+
+    /** SUBMIT_END 는 필수·목록 안, 그 밖 종류는 비어 있어야 한다(오면 400 — 낡은 화면이 다른 종류로 기록하지 않게). 오류에 입력값을 싣지 않는다. */
+    static String endReasonOf(String stopKind, String raw) {
+        String v = raw == null ? null : raw.trim();
+        if (v != null && v.isEmpty()) v = null;
+        if (PrepStage5.SK_SUBMIT_END.equals(stopKind)) {
+            if (v == null || !END_REASON_NAMES.containsKey(v)) {
+                throw coded(400, "BAD_END_REASON", "끝내는 사유 종류(제안 철회·입찰 무산·기타)를 골라 주세요.");
+            }
+            return v;
+        }
+        if (v != null) throw coded(400, "BAD_END_REASON", "이 단계에서는 사유 종류를 고르지 않습니다.");
+        return null;
+    }
+
+    /** 본문 stop_kind(선택 — 옛 화면·입찰 없음 창은 안 보냄). 모르는 값 400, 서버 판정과 다르면 409(화면을 연 뒤 결과가 바뀜). */
+    static void requireSameStopKind(String raw, String serverKind) {
+        String v = raw == null ? null : raw.trim();
+        if (v == null || v.isEmpty()) return;
+        if (!PrepStage5.STOP_KINDS.contains(v)) throw coded(400, "BAD_STOP_KIND", "단추 종류 값이 올바르지 않습니다.");
+        if (!v.equals(serverKind)) throw coded(409, "STOP_KIND_CHANGED", "건의 단계가 바뀌었습니다. 화면을 새로 고친 뒤 다시 시도하세요.");
     }
 
     /** 영업팀·영업팀장·영업부장(디자이너 제외). */

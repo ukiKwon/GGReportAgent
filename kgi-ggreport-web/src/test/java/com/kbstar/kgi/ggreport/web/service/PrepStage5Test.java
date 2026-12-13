@@ -69,6 +69,39 @@ public class PrepStage5Test {
     }
 
     @Test
+    public void 선정_뒤_중단은_협약_무산이고_탈락_협약_완료가_먼저다() {   // 12-13 Q1ⓐ
+        assertEquals("UNSIGNED", PrepStage5.status("CANCELLED", "x", m("RESULT", "WON")));
+        assertArrayEquals(new String[]{"ENDED", "UNSIGNED"}, PrepStage5.of("CANCELLED", "x", m("RESULT", "WON")));
+        assertEquals("CONTRACTED", PrepStage5.status("CANCELLED", "x", m("RESULT", "WON", "CEREMONY", "DONE")));
+        assertEquals("DROPPED", PrepStage5.status("CANCELLED", "x", m("RESULT", "LOST")));
+        assertEquals("ACTIVE", PrepStage5.status("IN_PROGRESS", "x", m("RESULT", "WON")));   // 진행 중이면 그대로
+    }
+
+    @Test
+    public void 중단_단추_종류는_상태와_손_체크로_정한다() {   // 12-13 Q1~Q3
+        assertEquals("PREP_STOP", PrepStage5.stopKind("IN_PROGRESS", EMPTY));
+        assertEquals("SUBMIT_END", PrepStage5.stopKind("WRITING", m("PROPOSAL_SUBMIT", "DONE")));
+        assertEquals("SUBMIT_END", PrepStage5.stopKind("WRITING", m("RESULT", "DONE")));   // 옛 값(UNDECIDED)
+        assertEquals("WON_UNSIGNED", PrepStage5.stopKind("WRITING", m("RESULT", "WON")));
+        assertEquals("LOST_END", PrepStage5.stopKind("WRITING", m("RESULT", "LOST")));
+        assertEquals("NONE", PrepStage5.stopKind("WRITING", m("CEREMONY", "DONE")));
+        assertEquals("NONE", PrepStage5.stopKind("WRITING", m("CEREMONY", "NA", "AGREE_LEGAL", "DONE")));
+        assertEquals("LOST_END", PrepStage5.stopKind("WRITING", m("RESULT", "LOST", "CEREMONY", "DONE")));
+        assertEquals("PREP_STOP", PrepStage5.stopKind("APPROVAL_PENDING", EMPTY));
+        assertEquals("NONE", PrepStage5.stopKind("CONFIRMED", EMPTY));
+        assertEquals("NONE", PrepStage5.stopKind("CANCELLED", EMPTY));
+        assertEquals("NONE", PrepStage5.stopKind(null, EMPTY));
+    }
+
+    @Test
+    public void 중단할_때_연결은_탈락_선정_협약_완료에서_남긴다() {
+        assertFalse(PrepStage5.keepsLinkOnStop(EMPTY));
+        assertTrue(PrepStage5.keepsLinkOnStop(m("RESULT", "WON")));
+        assertTrue(PrepStage5.keepsLinkOnStop(m("RESULT", "LOST")));
+        assertTrue(PrepStage5.keepsLinkOnStop(m("CEREMONY", "DONE")));
+    }
+
+    @Test
     public void 옛_결과발표_완료_진행은_선정_탈락으로_추정하지_않는다() {
         assertEquals("UNDECIDED", PrepStage5.resultCd("DONE"));
         assertEquals("UNDECIDED", PrepStage5.resultCd("IN_PROGRESS"));

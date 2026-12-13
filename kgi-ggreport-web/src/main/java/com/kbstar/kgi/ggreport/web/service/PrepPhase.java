@@ -18,10 +18,9 @@ public final class PrepPhase {
     public static String[] of(String state, Map<String, String> m, boolean submitPending) {
         if (state == null) { return pair(BEFORE_START, null); }
         if (PrepStage5.R_LOST.equals(m.get("RESULT"))) { return pair(AFTER_SUBMIT, SUB_NOT_CONTRACTED); }
-        if (PrepStage5.R_WON.equals(m.get("RESULT")) || PrepStage5.contractDone(m.get("CEREMONY"), m.get("AGREE_LEGAL"))) {
-            return pair(CONTRACTED, null);   // 선정 순간부터(사용자 12-11)
-        }
-        if ("CANCELLED".equals(state)) { return pair(null, null); }
+        if (PrepStage5.contractDone(m.get("CEREMONY"), m.get("AGREE_LEGAL"))) { return pair(CONTRACTED, null); }
+        if ("CANCELLED".equals(state)) { return pair(null, null); }   // 선정 뒤 중단 = 협약 무산(12-13) — 협약 칸에 두지 않고 end_kind 로 본다
+        if (PrepStage5.R_WON.equals(m.get("RESULT"))) { return pair(CONTRACTED, null); }   // 선정 순간부터(사용자 12-11)
         if ("CONFIRMED".equals(state) || "OPEN_PENDING".equals(state)) { return pair(BEFORE_START, null); }
         if ("DONE".equals(m.get("PT"))) { return pair(AFTER_SUBMIT, SUB_PT_DONE); }
         String submit = PrepSubmitService.status(m.get(PrepSubmitLedger.COL), submitPending);

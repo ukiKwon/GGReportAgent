@@ -29,6 +29,7 @@ import java.time.LocalDate;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -297,6 +298,23 @@ public class PrepProposalSubmitApiTest {
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='LEAD_CHECK_SUBMIT' AND OUTCOME='OK' AND TASK_CD='CK_PROPOSAL_SUBMIT' AND ACTOR_EMP_NO=?", bid, SALES));
         String hist = body(mockMvc.perform(get(prepPath() + "/history").header("X-Emp-No", SALES)).andReturn());
         assertTrue(hist, hist.contains("제안서 제출 — 팀장 확인 요청"));
+    }
+
+    /** 12-13 A7 — 제출 확인 결재 중에는 중단 단추가 비활성(이유 SUBMIT_PENDING)이고 중단은 409. */
+    @Test
+    public void 제출_확인_결재_중이면_중단_단추는_비활성이고_중단은_409_SUBMIT_PENDING() throws Exception {
+        ready();
+        created(submit(SALES, "{}"));
+        MvcResult d = mockMvc.perform(get(prepPath()).header("X-Emp-No", LEAD)).andReturn();
+        assertEquals(body(d), 200, status(d));
+        JsonNode v = json(d).path("viewer");
+        assertNotEquals("NONE", v.path("stop_kind").asText());
+        assertEquals("SUBMIT_PENDING", v.path("cancel_blocked_reason").asText());
+        assertFalse(v.path("can_cancel").asBoolean());
+        MvcResult a = mockMvc.perform(post(prepPath() + "/cancel").contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"가상 사유\"}")
+                .header("X-Emp-No", LEAD).header("X-Screen-Id", "prep_detail").header("X-Button-Id", "cancel_prep")).andReturn();
+        assertEquals(body(a), 409, status(a));
+        assertEquals("SUBMIT_PENDING", code(a));
     }
 
     @Test

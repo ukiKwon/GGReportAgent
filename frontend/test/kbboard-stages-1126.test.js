@@ -82,7 +82,7 @@ test('stoppedIds: 개설 뒤 중단(미참여)만 센다, 개설 전 확정 취�
   assert.deepStrictEqual([row('IB', 'NEW', {}, ctx).stage, row('IB', 'NEW', {}, ctx).unk], [0, '']);
   const ctx2 = mkCtx({ stopped: kbb.stoppedIds([{ institution_id: 'IB', state_cd: 'CANCELLED', state_name: '중단(미참여)' }]) });
   const rr = [row('IB', 'NEW', {}, ctx2)];
-  assert.deepStrictEqual(kbb.endCounts(rr), { drop: null, stop: 1, nobid: 0, rows: 1 });
+  assert.deepStrictEqual(kbb.endCounts(rr), { drop: null, stop: 1, nobid: 0, unsigned: 0, rows: 1 });
 });
 
 test('합계 규칙: 5칸 + 끝난 건 + 어느 칸에도 못 넣은 줄 = 표 줄 수', function () {
@@ -90,7 +90,7 @@ test('합계 규칙: 5칸 + 끝난 건 + 어느 칸에도 못 넣은 줄 = 표 �
   const rows = kbb.goalRows([tgt('IA', 'RETAIN'), tgt('IB', 'NEW'), tgt('IC', 'NEW', { bid_closed: NB }), tgt('IE', 'NEW', { bid_closed: NC }), tgt('ID', 'RETAIN', { bid_closed: NB })], ctx);
   const c = kbb.stageCounts(rows), e = kbb.endCounts(rows);
   assert.deepStrictEqual(c, [1, 1, 0, 0, 0]);
-  assert.deepStrictEqual(e, { drop: null, stop: 0, nobid: 1, rows: 1 });
+  assert.deepStrictEqual(e, { drop: null, stop: 0, nobid: 1, unsigned: 0, rows: 1 });
   assert.strictEqual(kbb.unkCount(rows), 2);
   assert.deepStrictEqual(kbb.subCounts(rows), { approval: 1 });
   assert.strictEqual(c.reduce(function (a, b) { return a + b; }, 0) + e.rows + kbb.unkCount(rows), rows.length);

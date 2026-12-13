@@ -70,11 +70,11 @@ test('B1 .hb-warn.soft 덮어쓰기 규칙 없음(클래스는 마크업에만 �
   assert.ok(kbb.warnHtml({ mode: 'screen', note: { year: 2030, src: 'lofin' } }).indexOf('class="hb-warn soft"') > 0);
 });
 
-test('A1 입찰 없음 팝업: tidy_action UNCONFIRM은 [제안 확정 취소…], CANCEL은 [제안 중단…], 줄·단추에 \'정리\'가 남지 않는다, id·data-act는 그대로', function () {
+test('A1 입찰 없음 팝업: tidy_action UNCONFIRM은 [제안 확정 취소…], CANCEL은 [제안 준비 중단…], 줄·단추에 \'정리\'가 남지 않는다, id·data-act는 그대로', function () {
   const mk = function (act, st) { return { bid_case_id: 'B1', institution_id: 'I1', institution_name: '노원구청', state_cd: st,
     nobid_notice: { applicable: true, mode: 'popup', round_seq: 3, rev_no: 2, handled_at: '2026-12-01T10:00:00+09:00', handler_name: '홍', can_view_notice: true, can_ack: true, tidy_action: act } }; };
   const u = prep.nobidPopupHtml(mk('UNCONFIRM', 'CONFIRMED'), { canNotice: true }), c = prep.nobidPopupHtml(mk('CANCEL', 'WRITING'), { canNotice: true });
-  assert.ok(u.indexOf('id="pp-nb-tidy" data-act="nobid-tidy">제안 확정 취소…</button>') > 0 && c.indexOf('id="pp-nb-tidy" data-act="nobid-tidy">제안 중단…</button>') > 0);
+  assert.ok(u.indexOf('id="pp-nb-tidy" data-act="nobid-tidy">제안 확정 취소…</button>') > 0 && c.indexOf('id="pp-nb-tidy" data-act="nobid-tidy">제안 준비 중단…</button>') > 0);
   [u, c, prep.nobidPopupHtml(mk('OPEN_PENDING', 'OPEN_PENDING'), {}), prep.nobidPopupHtml(mk('PLAN_PENDING', 'APPROVAL_PENDING'), {})].forEach(function (h) { assert.ok(h.indexOf('정리') < 0); });
   assert.ok(c.indexOf('제안 중단: 입찰 없음이 맞으면 이 건을 중단(미참여)합니다.') > 0 && c.indexOf('중단하면 되돌릴 수 없습니다.') > 0);
   assert.ok(/nbBtnUnconfirm/.test(read('js/prep.js')) && read('js/prep.js').indexOf('nbBtnTidy') < 0);

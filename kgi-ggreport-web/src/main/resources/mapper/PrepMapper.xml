@@ -325,6 +325,14 @@
             #{actorEmpNo,jdbcType=VARCHAR}, #{verified}, #{now})
   </insert>
 
+  <insert id="insertStopLog">
+    INSERT INTO BID_PREP_LOG (BID_CASE_ID, EVENT_CD, FROM_STATE, TO_STATE, REASON, STOP_KIND_CD, END_REASON_CD,
+                              ACTOR_EMP_NO, EMP_VERIFIED, LOGGED_AT)
+    VALUES (#{bidCaseId}, 'CANCEL', #{fromState,jdbcType=VARCHAR}, 'CANCELLED', #{reason,jdbcType=VARCHAR},
+            #{stopKind,jdbcType=VARCHAR}, #{endReason,jdbcType=VARCHAR},
+            #{actorEmpNo,jdbcType=VARCHAR}, #{verified}, #{now})
+  </insert>
+
   <select id="selectLog" resultType="BidPrepLogView">
     SELECT l.EVENT_CD,
            CASE WHEN l.EVENT_CD = 'WRITE_START' AND l.REQ_ID IS NOT NULL
@@ -342,7 +350,7 @@
                 WHEN l.EVENT_CD = 'LEAD_REOPEN_WITHDRAW' THEN '확정 취소 요청 취소'
                 WHEN l.EVENT_CD = 'LEAD_REOPEN_CANCEL' THEN '확정 취소 — 담당 해제로 요청 자동 취소'
                 ELSE c.CODE_NAME END AS EVENT_NAME,
-           l.FROM_STATE, l.TO_STATE, l.TASK_CD, l.REQ_ID, l.REASON,
+           l.FROM_STATE, l.TO_STATE, l.TASK_CD, l.REQ_ID, l.REASON, l.STOP_KIND_CD, l.END_REASON_CD,
            l.ACTOR_EMP_NO, u.NAME AS ACTOR_NAME, l.EMP_VERIFIED, l.LOGGED_AT
       FROM BID_PREP_LOG l
       LEFT JOIN COMMON_CODE c ON c.CODE_GROUP = 'PREP_EVENT' AND c.CODE = l.EVENT_CD

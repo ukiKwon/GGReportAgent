@@ -189,6 +189,11 @@ public interface PrepMapper {
                   @Param("actorEmpNo") String actorEmpNo, @Param("verified") int verified,
                   @Param("now") String now);
 
+    /** 12-13 — 중단(CANCEL) 이력. STOP_KIND_CD·END_REASON_CD(107). TO_STATE 는 CANCELLED 고정. */
+    int insertStopLog(@Param("bidCaseId") String bidCaseId, @Param("fromState") String fromState, @Param("reason") String reason,
+                      @Param("stopKind") String stopKind, @Param("endReason") String endReason,
+                      @Param("actorEmpNo") String actorEmpNo, @Param("verified") int verified, @Param("now") String now);
+
     List<BidPrepLogView> selectLog(@Param("bidCaseId") String bidCaseId);
 
     int insertAct(@Param("bidCaseId") String bidCaseId, @Param("actionCd") String actionCd,

@@ -41,6 +41,13 @@
     <result property="codeName" column="CODE_NAME"/>
   </resultMap>
 
+  <resultMap id="mark" type="PrepBoardCheck">
+    <id property="bidCaseId" column="BID_CASE_ID"/>
+    <id property="colCd" column="COL_CD"/>
+    <result property="revNo" column="REV_NO"/>
+    <result property="markCd" column="MARK_CD"/>
+  </resultMap>
+
   <resultMap id="term" type="BidTerm">
     <id property="institutionId" column="INSTITUTION_ID"/>
     <id property="targetYear" column="TARGET_YEAR"/>
@@ -80,12 +87,23 @@
 
   <!-- 078 목표 통계만 — 협약 성과에 관심 기관(WATCH) 건을 넣지 않는다. -->
   <select id="selectPrepsForYear" resultType="BidPrep" flushCache="true">
-    SELECT p.BID_CASE_ID, p.INSTITUTION_ID, p.STATE_CD, p.CONFIRMED_AT, p.UPDATED_AT, c.CODE_NAME AS STATE_NAME
+    SELECT p.BID_CASE_ID, p.INSTITUTION_ID, p.STATE_CD, p.CONFIRMED_AT, p.OPENED_AT, p.UPDATED_AT, c.CODE_NAME AS STATE_NAME
       FROM BID_PREP p
       LEFT JOIN COMMON_CODE c ON c.CODE_GROUP = 'PREP_STATE' AND c.CODE = p.STATE_CD
      WHERE p.ORIGIN_CD = 'GOAL' AND p.CONFIRMED_AT &gt;= #{fromAt} AND p.CONFIRMED_AT &lt; #{toAt}
        AND p.INSTITUTION_ID IN (<include refid="goalInst"/>)
      ORDER BY p.INSTITUTION_ID, p.UPDATED_AT DESC
+  </select>
+
+  <!-- 12-13 — 위 건들의 손 체크 최신 값(PrepMapper.selectStageMarksOf 와 같은 조건, 기관 목록은 같은 부질의). -->
+  <select id="selectStageMarksForYear" resultMap="mark" flushCache="true">
+    SELECT k.BID_CASE_ID, k.COL_CD, k.REV_NO, k.MARK_CD
+      FROM BID_PREP_CHECK k
+      JOIN BID_PREP p ON p.BID_CASE_ID = k.BID_CASE_ID
+     WHERE p.ORIGIN_CD = 'GOAL' AND p.CONFIRMED_AT &gt;= #{fromAt} AND p.CONFIRMED_AT &lt; #{toAt}
+       AND p.INSTITUTION_ID IN (<include refid="goalInst"/>)
+       AND k.COL_CD IN ('PROPOSAL_SUBMIT', 'RESULT', 'CEREMONY', 'AGREE_LEGAL')
+       AND NOT EXISTS (SELECT 1 FROM BID_PREP_CHECK n WHERE n.BID_CASE_ID = k.BID_CASE_ID AND n.COL_CD = k.COL_CD AND n.REV_NO &gt; k.REV_NO)
   </select>
 
   <!-- 그 해 목표 기관들의 RFP 협약 개시일(INST_BID_TERM) — 모든 목표 연도의 최신 행(CANCEL 포함, 호출 쪽이 SAVE 만 씀). 귀속 판별용(ResultYearRules). -->

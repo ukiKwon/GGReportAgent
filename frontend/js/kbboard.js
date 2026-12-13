@@ -585,11 +585,11 @@
   };
   // 5칸 밖 '끝난 건'(번호 5)·보조 숫자·분류 못 한 줄. 근거가 연결되지 않은 값은 0이 아니라 null('—').
   kbb.stageName = function (i) { return i === 5 ? '끝난 건' : ((dash.STAGES[i] || {}).label || ''); };
-  kbb.END_KNOWN = { drop: false, stop: true, nobid: true };   // 1차: 탈락(결과발표 선정/탈락)은 응답에 없다. 중단은 /preps state_name으로 센다(STOP_STATE_NAME)
+  kbb.END_KNOWN = { drop: false, stop: true, nobid: true, unsigned: true };   // 1차: 탈락(결과발표 선정/탈락)은 응답에 없다. 중단은 /preps state_name으로 센다(STOP_STATE_NAME), 협약 무산은 /preps end_kind(12-13)
   kbb.endCounts = function (rows) {
-    const e = { drop: 0, stop: 0, nobid: 0, rows: 0 };
-    (rows || []).forEach(function (r) { if (r.stage === 5) { e.rows += 1; if (r.endKind === 'drop' || r.endKind === 'stop' || r.endKind === 'nobid') e[r.endKind] += 1; } });
-    ['drop', 'stop', 'nobid'].forEach(function (k) { if (!kbb.END_KNOWN[k]) e[k] = null; });
+    const e = { drop: 0, stop: 0, nobid: 0, unsigned: 0, rows: 0 };
+    (rows || []).forEach(function (r) { if (r.stage === 5) { e.rows += 1; if (r.endKind === 'drop' || r.endKind === 'stop' || r.endKind === 'nobid' || r.endKind === 'unsigned') e[r.endKind] += 1; } });
+    ['drop', 'stop', 'nobid', 'unsigned'].forEach(function (k) { if (!kbb.END_KNOWN[k]) e[k] = null; });
     return e;
   };
   kbb.subCounts = function (rows) { let a = 0; (rows || []).forEach(function (r) { if (r.stage === 1 && r.appr) a += 1; }); return { approval: a }; };
@@ -597,10 +597,19 @@
   // 개설 뒤 중단의 표시명(서버 PrepService.stateName). 같은 CANCELLED 코드의 개설 전 건은 '확정 취소'라 끝난 건도 미분류도 아니고 무시한다.
   // 서버 opened 칸이 생기면 교체(백엔드 이관) — 표시명에 기대는 판정은 이 상수 하나로 모은다.
   kbb.STOP_STATE_NAME = '중단(미참여)';
+  // 선정 뒤 중단 = 협약 무산(12-13): 서버가 같은 '중단(미참여)' 이름을 주므로 end_kind(없으면 case_status)로 가른다 — 중단 집합에서 빼고 따로 모은다.
+  const isUnsigned = function (p) { return p.end_kind === 'UNSIGNED' || p.case_status === 'UNSIGNED'; };
   kbb.stoppedIds = function (preps) {
     const set = {};
     (Array.isArray(preps) ? preps : []).forEach(function (p) {
-      if ((p.state_cd || p.stateCd) === 'CANCELLED' && String(p.state_name || p.stateName || '').trim() === kbb.STOP_STATE_NAME) { const id = idOf(p); if (id) set[id] = true; }
+      if ((p.state_cd || p.stateCd) === 'CANCELLED' && !isUnsigned(p) && String(p.state_name || p.stateName || '').trim() === kbb.STOP_STATE_NAME) { const id = idOf(p); if (id) set[id] = true; }
+    });
+    return set;
+  };
+  kbb.unsignedIds = function (preps) {
+    const set = {};
+    (Array.isArray(preps) ? preps : []).forEach(function (p) {
+      if ((p.state_cd || p.stateCd) === 'CANCELLED' && isUnsigned(p)) { const id = idOf(p); if (id) set[id] = true; }
     });
     return set;
   };
@@ -616,7 +625,8 @@
       if (r.bank.unknown) r.unk = 'bank';
       else if (r.bank.kb || r.kbAny) r.unk = 'kb';           // 국민은행 유지(2금고 포함) = 협약 예정 후보. 1차에는 그 칸이 '—'라 어느 칸에도 넣지 않는다
       else { r.stage = 5; r.endKind = 'nobid'; r.stageLabel = ''; }
-    } else if (ctx.stopped && ctx.stopped[r.id]) { r.stage = 5; r.endKind = 'stop'; r.stageLabel = ''; }   // 개설 뒤 중단(미참여) = 끝난 건
+    } else if (ctx.unsigned && ctx.unsigned[r.id]) { r.stage = 5; r.endKind = 'unsigned'; r.stageLabel = ''; }   // 선정 뒤 중단 = 끝난 건: 협약 무산(12-13)
+    else if (ctx.stopped && ctx.stopped[r.id]) { r.stage = 5; r.endKind = 'stop'; r.stageLabel = ''; }   // 개설 뒤 중단(미참여) = 끝난 건
     else if (r.closed) r.unk = 'closed';                       // 공고 끝남·약정 정해짐인데 제안 기록이 없어 단계를 정할 수 없다
     else { r.stage = 0; r.stageLabel = kbb.stageName(0); }
     return r;
@@ -944,6 +954,7 @@
     let endBtn = '';
     if (o.ok && o.end) {
       const e = o.end, on5 = o.active === 5, parts = [['탈락', '은', e.drop], ['중단', '은', e.stop], ['입찰 없음(타행 유지)', '', e.nobid]];
+      if (Number(e.unsigned) > 0) parts.push(['협약 무산', '은', e.unsigned]);   // 없으면 보이지 않는다(12-13)
       const bd = parts.map(function (x) { return x[0] + ' ' + (x[2] == null ? '—' : x[2]); }).join(' · ');
       const known = parts.every(function (x) { return x[2] != null; }), total = parts.reduce(function (a, x) { return a + (Number(x[2]) || 0); }, 0);
       const rd = parts.map(function (x) { return x[2] == null ? x[0] + x[1] + ' 아직 셀 수 없음' : x[0] + ' ' + x[2] + '곳'; }).join(', ');
@@ -1006,7 +1017,7 @@
     return '<td class="aim"' + (dv ? ' title="저장 전 — 띠의 [수정하기]로 저장합니다"' : '') + '>' + chip + dtail + '</td>';
   }
   kbb.aimCellHtml = aimCellHtml;
-  const END_TEXT = { nobid: ['입찰 없음', '끝난 건: 입찰 없음, 현 금고 타행 유지'], stop: ['중단', '끝난 건: 중단'], drop: ['탈락', '끝난 건: 탈락'] };
+  const END_TEXT = { nobid: ['입찰 없음', '끝난 건: 입찰 없음, 현 금고 타행 유지'], stop: ['중단', '끝난 건: 중단'], drop: ['탈락', '끝난 건: 탈락'], unsigned: ['협약 무산', '끝난 건: 협약 무산(선정 후 미체결)'] };
   const UNK_WHY = { kb: '입찰 없이 국민은행이 금고를 이어 갑니다 — 제안 기록이 없어 단계를 정하지 않았습니다.',
     bank: '입찰 없음으로 기록됐지만 현 금고 은행을 확인하지 못해 단계를 정하지 않았습니다.',
     closed: '입찰이 끝났지만 제안 기록이 없어 단계를 정할 수 없습니다.' };
@@ -1872,7 +1883,7 @@
   function goalCtx() {
     const ps = panelState(), entries = {};
     if (ps.state === 'ok') kbb.prepEntries(st.preps, st.overview).forEach(function (e) { entries[e.id] = e; });
-    return { byInst: BYID, sumById: gs.sum, today: U.todayDate(), verified: KB(), lofin: root.LOFIN_2026, entries: entries, prepOk: ps.state === 'ok', stopped: kbb.stoppedIds(st.preps),
+    return { byInst: BYID, sumById: gs.sum, today: U.todayDate(), verified: KB(), lofin: root.LOFIN_2026, entries: entries, prepOk: ps.state === 'ok', stopped: kbb.stoppedIds(st.preps), unsigned: kbb.unsignedIds(st.preps),
       snap: root.noticerec && root.noticerec.snap ? root.noticerec.snap() : null,
       delayDays: gs.data && Number(gs.data.delay_days) > 0 ? Number(gs.data.delay_days) : kbb.DELAY_DEFAULT, actOf: actOf, years: selYears(), year: gs.data && Number(gs.data.year) > 0 ? Number(gs.data.year) : 0 };
   }
