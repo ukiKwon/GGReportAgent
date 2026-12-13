@@ -12090,6 +12090,17 @@
       "answer": "영업 계열이면 다 가능(현재 적용 유지)",
       "appliedRef": "NEXT 171 커밋(feat: 10-a·10-b)",
       "next": "적용 끝"
+    },
+    {
+      "id": "Q-2026-12-13-stop-after-result",
+      "askedAt": "2026-12-13",
+      "status": "done",
+      "answeredAt": "2026-12-13",
+      "source": "main",
+      "summary": "결과(선정·탈락)·협약 뒤 중단을 막으면 선정 뒤 협약 무산 건은 어떻게 닫나",
+      "answer": "생각 못 한 단계 — 중단 막음은 하지 않고 [중단] 단추는 그대로, 배경만 붉은색으로",
+      "next": "적용 끝",
+      "appliedRef": "270d16d7"
     }
   ]
 }
