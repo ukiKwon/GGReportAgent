@@ -701,7 +701,7 @@ public class PrepApiTest {
         assertEquals(1, count("SELECT COUNT(*) FROM BID_ASSIGN_LOG WHERE BID_CASE_ID=? AND ACTION_CD='RELEASE' AND TARGET_EMP_NO=? AND ACTOR_EMP_NO=?",
                 bid, MEMBER2, LEAD));
         assertEquals(2, count("SELECT GROUP_VER FROM BID_ASSIGN_CASE WHERE BID_CASE_ID=?", bid));
-        // 쓰기 권한 회수 — 옛 담당자는 체크·작성하기 403, 읽기만 가능(표시명 '중단(미참여)'), 영업팀장·영업부장도 읽기, 확정자(비팀장)·디자이너는 404
+        // 쓰기 권한 회수 — 옛 담당자는 체크·작성하기 403, 읽기만 가능(표시명 '중단(미참여)'), 영업팀장·영업부장도 읽기(같은 팀 확정자(비팀장)도 184 이력 열람으로 읽기 — 717행, 다른 팀 팀장·디자이너는 404 — 718·719행)
         assertEquals(403, postJson("/bidcases/" + bid + "/prep/tasks/T1/check", MEMBER2, "").getResponse().getStatus());
         assertEquals(403, postJson("/bidcases/" + bid + "/prep/start-writing", MEMBER2, "").getResponse().getStatus());
         MvcResult old = getAs("/bidcases/" + bid + "/prep", MEMBER2);
@@ -713,7 +713,9 @@ public class PrepApiTest {
         assertEquals(200, getAs("/bidcases/" + bid + "/prep/history", MEMBER2).getResponse().getStatus());
         assertEquals(200, getAs("/bidcases/" + bid + "/prep", LEAD).getResponse().getStatus());
         assertEquals(200, getAs("/bidcases/" + bid + "/prep", HEAD).getResponse().getStatus());
-        assertEquals(404, getAs("/bidcases/" + bid + "/prep", MEMBER).getResponse().getStatus());
+        // 184 이력 열람: 같은 팀 영업(확정자·비팀장)은 끝난 건을 읽기 전용으로 읽는다(이전 404). 다른 팀 팀장·디자이너는 여전히 404
+        assertEquals(200, getAs("/bidcases/" + bid + "/prep", MEMBER).getResponse().getStatus());
+        assertEquals(404, getAs("/bidcases/" + bid + "/prep", LEAD2).getResponse().getStatus());
         assertEquals(404, getAs("/bidcases/" + bid + "/prep", DESIGNER).getResponse().getStatus());
 
         // 개설 뒤 중단된 건은 같은 건으로 되살리지 않는다 — 건을 지정하면 409 PREP_ABORTED, 기관만 지정하면 새 건
@@ -1305,7 +1307,8 @@ public class PrepApiTest {
             assertEquals(emp, "가상 중단 사유", eventRow(bid, emp, "CANCEL").path("reason").asText());
         }
         assertEquals(404, getAs("/bidcases/" + bid + "/prep/history", LEAD2).getResponse().getStatus());   // 다른 팀 팀장은 열람 자체가 없다(사용자 11-27)
-        assertEquals(404, getAs("/bidcases/" + bid + "/prep/history", MEMBER).getResponse().getStatus());   // 담당이 아니었던 팀원은 열람 자체가 없다
+        // 184(제안 준비이력.md 16행) — 끝난 건은 같은 팀 영업이 읽기 전용으로 본다(사유 포함). 시드 011: 영업팀 전원 → 이 팀. 다른 팀(위)·영업 밖은 그대로 404
+        assertEquals("가상 중단 사유", eventRow(bid, MEMBER, "CANCEL").path("reason").asText());
     }
 
     @Test

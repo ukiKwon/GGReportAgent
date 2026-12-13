@@ -27,7 +27,8 @@
     ['proposal-team', 'soon:제안팀', '제안팀 구성·배정'],
     ['co-writing', 'soon:공동 작성·버전 관리', '공동 작성·버전 관리'],
     ['internal-review', 'soon:내부 검토 의견', '내부 검토 의견'],
-    ['final-submit', 'soon:최종 확인·제출', '제안서 확인'],   // 라벨만 바뀜(12-08), id·주소는 그대로
+    ['final-submit', 'soon:최종 확인·제출', '제안서 작업이력'],   // 라벨만 바뀜(12-08 '제안서 확인', 12-14 '제안서 작업이력'), id·주소는 그대로 — 이력 화면의 [제안서 작업] 탭
+    ['proposal-history', 'soon:제안 준비이력', '제안 준비이력'],   // 12-14 이력 화면의 [제안 준비] 탭. 서버 API 첫 마디 case-history 와 겹치지 않게 proposal-history
     ['bid-results', 'soon:입찰 결과 등록', '입찰 결과 등록'],
     ['contract-history', 'soon:협약 이력', '협약 이력'],
     ['contract-performance', 'soon:협약 성과 관리', '협약 성과 관리'],

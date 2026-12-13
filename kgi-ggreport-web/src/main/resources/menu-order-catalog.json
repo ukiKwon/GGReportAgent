@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "groups": [
     {
       "id": "scan.notice",
@@ -10,8 +10,8 @@
     {
       "id": "plan.relate",
       "title": "연관 업무",
-      "default_ids": ["soon:이사회 자료", "soon:기관 사업계획"],
-      "tier": { "soon:이사회 자료": "IMPL", "soon:기관 사업계획": "IMPL" }
+      "default_ids": ["soon:이사회 자료", "soon:기관 사업계획", "soon:제안 준비이력"],
+      "tier": { "soon:이사회 자료": "IMPL", "soon:기관 사업계획": "IMPL", "soon:제안 준비이력": "IMPL" }
     },
     {
       "id": "manage.work",

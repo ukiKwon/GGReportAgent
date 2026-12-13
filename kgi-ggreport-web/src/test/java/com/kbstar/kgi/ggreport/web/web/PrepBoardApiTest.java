@@ -917,9 +917,16 @@ public class PrepBoardApiTest {
         String bid = opened(INST);
         assertEquals(200, check(MEMBER2, bid, COL, mark("DONE", 0)).getResponse().getStatus());
         assertEquals(200, postJson("/bidcases/" + bid + "/prep/cancel", LEAD, "{\"reason\":\"미참여 결정\"}").getResponse().getStatus());
-        // 1대리은 확정자지만 개설 뒤 중단 건의 상세는 옛 담당·팀장·부장만 연다(canSee).
+        // 확정자만으로는 내 작업에 없다(사용자 11-27).
         assertNull("확정자만으로는 내 작업에 없다(사용자 11-27)", row(json(list(MEMBER, "include_ended=true", "refresh")), bid));
-        JsonNode hidden = row(json(list(MEMBER, "include_ended=true&scope=team", "refresh")), bid);   // 팀 작업에서 본다
+        // 184 이력 열람: 같은 팀 영업(확정자·비담당)은 끝난 건의 상세를 읽기 전용으로 열므로 이름이 보인다(설계 5절의 예상 변화).
+        JsonNode sameTeam = row(json(list(MEMBER, "include_ended=true&scope=team", "refresh")), bid);
+        assertTrue(sameTeam.path("ended").asBoolean());
+        assertTrue(sameTeam.path("can_view").asBoolean());
+        assertFalse(sameTeam.path("confirmed_by_name").isNull());
+        assertFalse(sameTeam.path("cells").path(COL).path("by_name").isNull());
+        // 상세를 못 여는 사람 = 다른 팀 팀장(부서 작업 범위로 줄은 보이나 열 수 없다) — 이름 가림 의도는 이 사람으로 지킨다.
+        JsonNode hidden = row(json(list(LEAD2, "include_ended=true&scope=dept", "refresh")), bid);
         assertTrue(hidden.path("ended").asBoolean());
         assertFalse(hidden.path("can_view").asBoolean());
         assertTrue(hidden.path("confirmed_by_name").isNull());

@@ -565,7 +565,8 @@ public class PrepAttachService {
                 && ((BidAssignmentService.HEAD_ROLE.equals(role) && assignments.reachesCase(me, bidCaseId))   // 켜짐 부장 = 자기 부서 건(U2)
                 || assignments.isActiveAssignee(bidCaseId, me.getEmpNo())
                 || (BidAssignmentService.LEAD_ROLE.equals(role) && assignments.leadsCaseTeam(me, p)
-                    && assignments.inReach(p, assignments.reach(me))));   // 자기 팀 영업팀장만 열람(사용자 11-27, 11-11 '전 팀'을 좁힘)
+                    && assignments.inReach(p, assignments.reach(me)))   // 자기 팀 영업팀장만 열람(사용자 11-27, 11-11 '전 팀'을 좁힘)
+                || assignments.historyReadable(me, p));   // 184 — 끝난 건 이력 열람자(같은 팀 영업·조직 켜짐 팀장은 부서) 읽기만. 호출처 6곳은 모두 읽기이거나 guardWrite(뒤따르는 활성 담당 403)·업로드·무효의 활성 담당 검사가 따로 막는다
         if (!ok) {
             throw ApiException.notFound("prep not found");   // 없는 건과 열람 불가는 같은 응답
         }

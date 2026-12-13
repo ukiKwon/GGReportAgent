@@ -77,8 +77,9 @@ public class MapperStatementBindingTest {
      * + 작업판 1개(TaskBoardMapper — 사유: 새 Mapper 추가, 2026-12-11).
      * + 협약 주기 1개(TermCycleMapper — 106, NEXT 171, 2026-12-13).
      * + 탈락 마무리 1개(PrepLostFinishMapper — 108, 2026-12-13).
+     * + 케이스 이력 1개(CaseHistoryMapper — 사유: 새 Mapper 추가, 2026-12-14).
      */
-    private static final int EXPECTED_MAPPER_COUNT = 51;
+    private static final int EXPECTED_MAPPER_COUNT = 52;
 
     @Autowired
     private SqlSessionFactory sqlSessionFactory;

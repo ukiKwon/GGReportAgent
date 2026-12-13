@@ -150,24 +150,15 @@ test('index.html: .wg-m 규칙은 새 색 없이 var 만', function () {
   assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(r[0]) && /var\(--fg\)/.test(r[0]) && /14px/.test(r[0]) && /1\.6/.test(r[0]));
 });
 
-test('입구 3곳(소스): prep 제출 catch·제안서 확인 제출 catch·배정 상자 — 409 는 본문 줄 대신 팝업', function () {
-  const prep = SRC('prep.js'), pc = SRC('proposalcheck.js'), pa = SRC('proposalaccess.js');
+test('입구 2곳(소스): prep 제출 catch·배정 상자 — 409 는 본문 줄 대신 팝업 (제안서 확인 제출 입구는 12-14 이력 화면으로 바뀌며 없어졌다)', function () {
+  const prep = SRC('prep.js'), pa = SRC('proposalaccess.js');
   // prep: 제출 409 WATCH_GOAL_REQUIRED → openWatchGoalPop('submit'), 단추 되돌아갈 자리 [data-act="sub-go"]
   assert.ok(/code === 'WATCH_GOAL_REQUIRED'\) \{[^}]*openWatchGoalPop\('submit', e\)/.test(prep));
   assert.ok(prep.indexOf("'[data-act=\"sub-go\"]'") > 0 && prep.indexOf("'#pa-asg-open'") > 0 && prep.indexOf("screen: 'prep_detail'") > 0);
   assert.ok(prep.indexOf("watchGoal: function (e) { return openWatchGoalPop('assign', e); }") > 0);
-  // 제안서 확인: entry 'check', 되돌아갈 자리 [data-submit], p.error·p.missing 비움, errorText 는 code 를 받는다
-  assert.ok(/error\.code === 'WATCH_GOAL_REQUIRED'\) \{[^}]*p\.error = ''; p\.missing = \[\];[^}]*openWatchGoal\(s, p, error\)/.test(pc));
-  assert.ok(pc.indexOf("entry: 'check', fallback: '[data-submit]'") > 0 && pc.indexOf("screen: 'proposal_check'") > 0);
-  assert.ok(/goal_request: detail\.goal_request, can_request_goal: detail\.can_request_goal/.test(pc));
   // 배정 상자: [+ 담당자 추가]는 viewer 로 먼저 거르고, [배정 요청] 409 는 고르는 창을 닫고 팝업
   assert.ok(/pa\.watchGoalViewer\(s\.detail && s\.detail\.view\)[\s\S]{0,260}env\.watchGoal\(wv\)/.test(pa));
   assert.ok(/e\.status === 409 && code\(e\) === 'WATCH_GOAL_REQUIRED'[\s\S]{0,300}hideDlg\(\);[\s\S]{0,120}env\.watchGoal\(e\)/.test(pa));
-});
-
-test('proposalcheck.errorText 경로: 관심 건 코드는 팝업을 못 열 때만 상태 줄 문장(내부 코드 없음)', function () {
-  const pc = SRC('proposalcheck.js'), m = /WATCH_GOAL_REQUIRED: '([^']+)'/.exec(pc);
-  assert.ok(m && !INTERNAL.test(m[1]) && m[1].indexOf('[제출 결재 요청]을 다시 누르세요') > 0);
 });
 
 test('preptask.submitErrText: WATCH_GOAL_REQUIRED 는 팝업을 못 열 때의 상태 줄 문장(본문 줄 아님)', function () {
@@ -251,11 +242,9 @@ test('openWatchGoalFor(F5): 팝업을 닫은 뒤 결재 창이 못 열리면 입
   } finally { guide.openWatchGoal = real; }
 });
 
-test('goal_change_mode 연결(소스): prep.openWatchGoalPop 이 409·viewer 값을 wd.mode 로, proposalcheck 가 오류에 싣고 flash 가 다시 그린다', function () {
-  const prep = SRC('prep.js'), pc = SRC('proposalcheck.js');
+test('goal_change_mode 연결(소스): prep.openWatchGoalPop 이 409·viewer 값을 wd.mode 로 쓴다', function () {
+  const prep = SRC('prep.js');
   assert.ok(/wd\.mode = g\.modeOf\(wd\.mode\) \|\| g\.modeOf\(vw\.goal_change_mode\)/.test(prep));
-  assert.ok(/goal_change_mode: detail\.goal_change_mode/.test(pc));
-  assert.ok(/flash: function \(text\) \{[^}]*p\.notice = text; paint\(s\);/.test(pc));
 });
 
 test('prep 소스: [제안서 작성하기]·start-ask·onStartOk·/start-writing 호출 없음, 사전준비 승인 단계 칸 없음(12-13)', function () {

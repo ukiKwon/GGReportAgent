@@ -321,10 +321,12 @@
   pa.GRANT_PREP = 'PROPOSAL_GRANT_PREP';
   // 허가로 연 상세(view.view_basis)는 어느 구간이든 읽기 전용 — access 응답을 못 받았을 때의 안전장치
   // acc 가 없을 때(응답 없음) 제안서 담당자(view_basis PROPOSAL_ASSIGNEE)의 2구간도 읽기 전용으로 잠근다(12-12 qa F5). acc 가 있으면 afterPaint(lockLevel)가 이미 잠갔고 서버가 허용한 단추를 남겼으므로 건드리지 않는다.
-  pa.afterPaintGrant = function (box, view, acc) {
+  // fromHistory = 이력 화면에서 열었음(prep S.history). 이력에서 연 상세는 연 사람이 누구든(팀장·부장·옛/활성 담당 포함) view_basis 와 무관하게 읽기 전용(qa P2-1, 규칙 33행).
+  pa.afterPaintGrant = function (box, view, acc, fromHistory) {
     if (!box || !view) return;
-    if (view.view_basis === pa.GRANT_PREP || (!acc && view.view_basis === pa.ASSIGNEE)) pa.lockReadOnly(box.querySelector('#ts-body'));
+    if (fromHistory || view.view_basis === pa.GRANT_PREP || view.view_basis === pa.HISTORY || (!acc && view.view_basis === pa.ASSIGNEE)) pa.lockReadOnly(box.querySelector('#ts-body'));
   };
+  pa.HISTORY = 'CASE_HISTORY';   // 184 이력 화면에서 연 끝난 건 — 서버가 viewer.* 를 모두 false 로 주고, 화면도 어느 구간이든 읽기 전용으로 잠근다
   // 1구간(제안 사전준비) 열람 허가자는 2구간(phaseKey 'prep' = 제안서 작성) 본문을 보지 못한다 — access 응답이 없어도(null) view_basis만으로 가린다(12-07 qa P2-5).
   // 제안서 담당자(전산·디자이너, view_basis PROPOSAL_ASSIGNEE)는 1·3구간('bid'·'agree')을 보지 못한다 — 같은 방식.
   pa.ASSIGNEE = 'PROPOSAL_ASSIGNEE';

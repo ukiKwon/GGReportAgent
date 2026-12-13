@@ -3645,24 +3645,68 @@
 
   /* 협약 성과 관리 시작 — #tab-soon 안 #results-root. 규격: design-reviewer 2026-11-20_1212_a501b274.md 6절. 새 hex·새 변수 없음(토큰만), 채운 주버튼 없음, 최소 12px. 요약 띠·표·정렬 단추는 현황판 .hb-k·.hb-tt·.hb-sort 문법 */
   #results-root { width:100%; flex:1 0 auto; display:flex; flex-direction:column; gap:12px; align-self:stretch; }
-  #proposal-check-root { width:100%; align-self:stretch; }
-  .pc-header, .pc-filters { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
-  .pc-header { margin-bottom:12px; }
-  .pc-header h2, .pc-section h3 { margin:0; }
-  .pc-filters { margin-bottom:12px; }
-  .pc-filters label { display:flex; align-items:center; gap:8px; }
-  .pc-filters input, .pc-filters select { min-height:32px; max-width:100%; padding:0 8px; font:inherit; color:var(--fg); background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r); }
-  .pc-section { margin-top:16px; }
-  .pc-table { overflow:auto; border:1px solid var(--line); border-radius:var(--r); background:var(--panel); }
-  .pc-table table { width:100%; min-width:560px; border-collapse:collapse; }
-  .pc-table th, .pc-table td { padding:10px 12px; text-align:left; vertical-align:top; overflow-wrap:anywhere; }
-  .pc-table thead th { color:var(--muted); background:var(--bg); }
-  .pc-table tbody tr { border-top:1px solid var(--line); }
-  .pc-files, .pc-missing { margin:0; padding-left:20px; overflow-wrap:anywhere; }
-  .pc-files li + li, .pc-missing li + li { margin-top:4px; }
-  .pc-muted { color:var(--muted); }
-  .pc-alert { color:var(--red); overflow-wrap:anywhere; }
-  .pc-section .rs-btn { margin-top:12px; }
+  /* 이력 화면(제안 준비이력·제안서 작업이력, NEXT 184) — #tab-soon 안 #case-history-root. 시안 A(넓은 표, docs/design/2026-12-14_이력화면_시안/시안A.html)를 기존 토큰으로 옮김. 새 hex·새 변수 없음.
+     바깥 모양은 평평한 틀(6px, 그림자 없음). 결과 표시 = 색 글자 + 1px 테두리 + 옅은 틴트(협약 완료 파랑·탈락 빨강·중단 회색·협약 무산 주황). 채도는 결과 표시만 가진다. */
+  #case-history-root { width:100%; flex:1 0 auto; display:flex; flex-direction:column; gap:12px; align-self:stretch; }
+  #case-history-root .v { font-family:var(--mono); }
+  .ch-head { margin:0; }
+  .ch-head h2 { margin:0; }
+  .ch-band { margin:0; padding:8px 14px; font-size:15px; line-height:1.5; color:var(--fg); background:var(--panel2); border:1px solid var(--line-strong); border-left:4px solid var(--accent-color); border-radius:var(--r); word-break:keep-all; overflow-wrap:anywhere; }
+  .ch-band.is-warn { border-left-color:var(--orange); }
+  .ch-band.is-err { border-left-color:var(--red); }
+  .ch-band .ch-retry { margin-left:12px; }
+  .ch-band:empty { display:none; }
+  .ch-tabs { display:flex; gap:2px; margin-bottom:-13px; position:relative; z-index:1; }
+  .ch-tabs button { height:38px; padding:0 18px; border:1px solid transparent; border-bottom:0; border-radius:var(--r) var(--r) 0 0; background:transparent; color:var(--muted); font-size:15px; cursor:pointer; }
+  .ch-tabs button:hover { color:var(--fg); background:transparent; border-color:transparent; }
+  .ch-tabs button[aria-selected="true"] { background:var(--panel); border-color:var(--line-strong); color:var(--fg); font-weight:700; }
+  .ch-hx { background:var(--panel); border:1px solid var(--line-strong); border-radius:0 var(--r-lg) var(--r-lg) var(--r-lg); overflow:hidden; }
+  .ch-bar { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; padding:12px 16px; border-bottom:1px solid var(--line); }
+  .ch-f { display:inline-flex; align-items:center; gap:6px; color:var(--muted); font-size:14px; }
+  .ch-f select, .ch-f input[type="search"] { height:32px; padding:0 8px; font:inherit; font-size:14px; color:var(--fg); background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r); }
+  .ch-f input[type="search"] { width:128px; padding:0 10px; }
+  .ch-cnt { margin-left:auto; font-size:14px; color:var(--muted); }
+  .ch-cnt b { color:var(--fg); }
+  .ch-scroll { overflow-x:auto; }
+  .ch-t { width:100%; min-width:1040px; border-collapse:separate; border-spacing:0; table-layout:fixed; font-size:14px; }
+  .ch-t thead th { height:40px; padding:4px 10px; background:var(--bg); color:var(--muted); font-weight:700; text-align:left; border-bottom:1px solid var(--line-strong); white-space:nowrap; }
+  .ch-t thead th.c, .ch-t td.c { text-align:center; }
+  .ch-t td { padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top; line-height:1.45; overflow-wrap:anywhere; }
+  .ch-t tbody tr:last-child td { border-bottom:0; }
+  .ch-t tbody tr.ch-row { cursor:pointer; }
+  .ch-t tbody tr.ch-row:hover td { background:var(--panel2); }
+  .ch-srt { margin-left:4px; font-size:12px; color:var(--fg); }
+  .ch-nm { all:unset; cursor:pointer; font-weight:700; font-size:15px; color:var(--accent-color); overflow-wrap:anywhere; }
+  .ch-nm:focus-visible, .ch-lk:focus-visible { outline:2px solid var(--accent-color); outline-offset:2px; }
+  tr.ch-row:hover .ch-nm { text-decoration:underline; text-underline-offset:3px; }
+  .ch-sub { display:block; font-size:13px; color:var(--muted); }
+  .ch-d { font-family:var(--mono); white-space:nowrap; }
+  .ch-clip2 { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .ch-dash { color:var(--muted); }
+  .ch-empty td { padding:14px 16px; color:var(--muted); cursor:default; }
+  .ch-chip { display:inline-flex; align-items:center; min-height:24px; padding:0 8px; font-size:14px; line-height:22px; font-weight:700; border:1px solid var(--line-strong); border-radius:var(--r); white-space:nowrap; }
+  .ch-chip.is-done { color:var(--blue); border-color:var(--blue); background:color-mix(in srgb, var(--blue) 10%, var(--panel)); }
+  .ch-chip.is-fail { color:color-mix(in srgb, var(--red) 72%, var(--fg)); border-color:var(--red); background:color-mix(in srgb, var(--red) 8%, var(--panel)); }
+  .ch-chip.is-stop { color:var(--muted); border-color:var(--gray); background:var(--panel2); }
+  .ch-chip.is-void { color:var(--orange); border-color:var(--orange); background:color-mix(in srgb, var(--orange) 12%, var(--panel)); }
+  .ch-tag { display:inline-flex; align-items:center; min-height:20px; margin-left:6px; padding:0 6px; font-size:13px; line-height:18px; color:var(--muted); border:1px solid var(--line); border-radius:var(--r); background:var(--panel); vertical-align:2px; white-space:nowrap; }
+  .ch-rk { font-weight:700; }
+  .ch-off { font-size:13px; color:var(--muted); white-space:nowrap; }
+  .ch-ts { display:grid; grid-template-columns:repeat(3, 1fr); gap:4px; }
+  .ch-ts span { display:block; text-align:center; font-size:13px; line-height:18px; color:var(--muted); }
+  .ch-ts b { display:block; font-size:14px; color:var(--fg); }
+  .ch-ts .is-no b { font-weight:400; color:var(--muted); }
+  .ch-file { overflow-wrap:anywhere; }
+  .ch-files { margin:0; padding:0; list-style:none; }
+  .ch-files li + li { margin-top:4px; }
+  .ch-lk { all:unset; cursor:pointer; color:var(--accent-color); text-decoration:underline; text-underline-offset:3px; overflow-wrap:anywhere; }
+  .ch-dlg .dlg-body dl { display:grid; grid-template-columns:96px 1fr; gap:6px 12px; margin:0; font-size:14px; }
+  .ch-dlg .dlg-body dt { color:var(--muted); }
+  .ch-dlg .dlg-body dd { margin:0; overflow-wrap:anywhere; }
+  .ch-dlg .dlg-body h3 { margin:18px 0 8px; font-family:var(--font-display); font-size:16px; line-height:1.4; }
+  .ch-dlg .dlg-body .ch-t { min-width:0; border:1px solid var(--line); border-radius:var(--r); }
+  .ch-dlg .dlg-body .ch-t thead th { height:34px; }
+  .ch-dlg .dlg-foot .ch-go { margin-right:auto; }
   #results-root .v { font-family:var(--mono); }
   .rs-head { flex-wrap:wrap; }
   .rs-yr { margin-left:auto; display:inline-flex; align-items:center; gap:8px; font-size:15px; }
@@ -5898,7 +5942,7 @@ review, the verdict, and DESIGN.md
   <div id="notice-root" style="display:none;"></div>
   <div id="plans-root" style="display:none;"></div>
   <div id="results-root" style="display:none;"></div>
-  <div id="proposal-check-root" style="display:none;"></div>
+  <div id="case-history-root" style="display:none;"></div>
   <div id="exec-root" style="display:none;"></div>
   <div id="evs-root" style="display:none;"></div>
   <div id="pt-root" style="display:none;"></div>
@@ -6089,7 +6133,7 @@ review, the verdict, and DESIGN.md
 <script src="js/board.js"></script>
 <script src="js/team.js"></script>
 <script src="js/proposalaccess.js"></script>
-<script src="js/proposalcheck.js"></script>
+<script src="js/casehistory.js"></script>
 <script src="js/prep.js"></script>
 <script src="js/prepboard.js"></script>
 <script src="js/preptask.js"></script>

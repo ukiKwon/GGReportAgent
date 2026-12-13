@@ -361,10 +361,11 @@ public class PrepFormService {
         }
         if (isLead(me)) {
             return activeAssignee(p.getBidCaseId(), me)
-                    || (assignments.leadsCaseTeam(me, p) && assignments.inReach(p, assignments.reach(me)));
+                    || (assignments.leadsCaseTeam(me, p) && assignments.inReach(p, assignments.reach(me)))
+                    || assignments.historyReadable(me, p);   // 184 — 끝난 건 이력 열람(읽기만, 쓰기는 requireWriterRole 이 따로 막는다)
         }
         if (isMember(me)) {
-            return activeAssignee(p.getBidCaseId(), me);
+            return activeAssignee(p.getBidCaseId(), me) || assignments.historyReadable(me, p);   // 184
         }
         if (isDesigner(me)) {
             String assignee = forms.selectDesignerAssignee(p.getBidCaseId(), Teams.DESIGNER_TEAM);

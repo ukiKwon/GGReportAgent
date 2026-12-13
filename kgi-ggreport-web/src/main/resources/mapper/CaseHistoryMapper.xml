@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 184 이력 화면(끝난 목표 건) 읽기 전용. ANSI 문장(MySQL·Oracle·H2 공통, 창 함수 없음). 조회는 flushCache(시험이 JdbcTemplate 으로 값을 바꾼다). 쓰기 문장 없음. -->
+<mapper namespace="com.kbstar.kgi.ggreport.web.mapper.CaseHistoryMapper">
+
+  <!-- 끝난(CANCELLED) 목표 건의 마지막 'CANCELLED 로 간' 이력 한 줄(중단 CANCEL·확정 취소 UNCONFIRM) — 끝난 날·사유·단추 종류(107)·사유 종류(107). -->
+  <select id="selectLastCancelLogs" resultType="CaseHistoryRef" flushCache="true">
+    SELECT l.BID_CASE_ID, l.EVENT_CD, l.LOGGED_AT, l.REASON, l.STOP_KIND_CD, l.END_REASON_CD
+      FROM BID_PREP_LOG l
+      JOIN BID_PREP p ON p.BID_CASE_ID = l.BID_CASE_ID
+     WHERE p.ORIGIN_CD = 'GOAL' AND p.STATE_CD = 'CANCELLED' AND l.TO_STATE = 'CANCELLED'
+       AND NOT EXISTS (SELECT 1 FROM BID_PREP_LOG n
+                        WHERE n.BID_CASE_ID = l.BID_CASE_ID AND n.TO_STATE = 'CANCELLED' AND n.LOG_ID &gt; l.LOG_ID)
+  </select>
+
+  <select id="selectLastCancelLog" resultType="CaseHistoryRef" flushCache="true">
+    SELECT l.BID_CASE_ID, l.EVENT_CD, l.LOGGED_AT, l.REASON, l.STOP_KIND_CD, l.END_REASON_CD
+      FROM BID_PREP_LOG l
+     WHERE l.BID_CASE_ID = #{bidCaseId} AND l.TO_STATE = 'CANCELLED'
+       AND NOT EXISTS (SELECT 1 FROM BID_PREP_LOG n
+                        WHERE n.BID_CASE_ID = l.BID_CASE_ID AND n.TO_STATE = 'CANCELLED' AND n.LOG_ID &gt; l.LOG_ID)
+  </select>
+
+  <!-- 목표 건의 영업 배정 전부(해제 포함) + 이름·지금 소속 단위 — 팀 판정(caseInSet 과 같은 기준)·팀 이름·담당 이름. -->
+  <select id="selectSalesAssignments" resultType="CaseHistoryRef" flushCache="true">
+    SELECT a.BID_CASE_ID, a.EMP_NO, a.ACTIVE_YN, a.ASSIGNED_AT, u.NAME, u.ORG_UNIT_CD
+      FROM BID_ASSIGNMENT a
+      JOIN BID_PREP p ON p.BID_CASE_ID = a.BID_CASE_ID AND p.ORIGIN_CD = 'GOAL'
+      LEFT JOIN USERS u ON u.EMP_NO = a.EMP_NO
+     ORDER BY a.BID_CASE_ID, a.ASSIGNED_AT, a.EMP_NO
+  </select>
+
+  <!-- 작업함 작업(영업·전산·디자이너 팀 행)이 생겼던 목표 건 — 팀·상태만(사람 칸 없음). TASKS 는 (건, 팀) 유일. -->
+  <select id="selectProposalTasks" resultType="CaseHistoryRef" flushCache="true">
+    SELECT t.BID_CASE_ID, t.TEAM, t.STATUS
+      FROM TASKS t
+      JOIN BID_PREP p ON p.BID_CASE_ID = t.BID_CASE_ID AND p.ORIGIN_CD = 'GOAL'
+     WHERE t.TEAM IN <foreach collection="teams" item="tm" open="(" separator="," close=")">#{tm}</foreach>
+  </select>
+
+  <select id="countProposalTasks" resultType="int" flushCache="true">
+    SELECT COUNT(*) FROM TASKS
+     WHERE BID_CASE_ID = #{bidCaseId}
+       AND TEAM IN <foreach collection="teams" item="tm" open="(" separator="," close=")">#{tm}</foreach>
+  </select>
+
+  <!-- 그 사람이 한 번이라도 배정됐던(ACTIVE 무관) 목표 건 — 종류(IT/DS)는 지금 역할과 같은 것만. -->
+  <select id="selectEverProposalCases" resultType="string" flushCache="true">
+    SELECT DISTINCT a.BID_CASE_ID
+      FROM BID_IT_ASSIGNMENT a
+      JOIN BID_PREP p ON p.BID_CASE_ID = a.BID_CASE_ID AND p.ORIGIN_CD = 'GOAL'
+     WHERE a.EMP_NO = #{empNo} AND a.KIND_CD = #{kindCd}
+  </select>
+
+  <select id="countEverProposal" resultType="int" flushCache="true">
+    SELECT COUNT(*) FROM BID_IT_ASSIGNMENT
+     WHERE BID_CASE_ID = #{bidCaseId} AND EMP_NO = #{empNo} AND KIND_CD = #{kindCd}
+  </select>
+
+  <!-- 사용 중지 단위도 포함(규칙 29행 '(사용 중지)' 표시). OrgUnitMapper.selectEnabled 는 바꾸지 않는다. -->
+  <select id="selectAllUnits" resultType="OrgUnit" flushCache="true">
+    SELECT UNIT_CD, UNIT_NAME, UNIT_LEVEL, PARENT_CD, FUNC_CD, WORKFLOW_OWNER, SORT_NO, ENABLED
+      FROM ORG_UNIT ORDER BY SORT_NO, UNIT_CD
+  </select>
+</mapper>

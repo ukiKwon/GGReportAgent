@@ -45,6 +45,7 @@ public class MenuOrderApiTest {
     private static final String G = "plan.relate";
     private static final String P = "soon:이사회 자료";      // IMPL
     private static final String Q = "soon:기관 사업계획";    // IMPL
+    private static final String H = "soon:제안 준비이력";    // IMPL (184 카탈로그 v4 — plan.relate 맨 뒤)
 
     @Autowired
     private MockMvc mockMvc;
@@ -108,7 +109,7 @@ public class MenuOrderApiTest {
     public void GET은_저장_없으면_기본_순서와_custom_false다() throws Exception {
         mockMvc.perform(get("/menu-order"))   // 사번 없이도 열려 있다(/menus 와 같은 수준)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.catalog_version").value(3))
+                .andExpect(jsonPath("$.catalog_version").value(4))
                 .andExpect(jsonPath("$.groups.length()").value(7))
                 .andExpect(jsonPath("$.groups[0].group_id").value(NOTICE))
                 .andExpect(jsonPath("$.groups[0].custom").value(false))
@@ -121,6 +122,7 @@ public class MenuOrderApiTest {
                 .andExpect(jsonPath("$.groups[1].group_id").value(G))
                 .andExpect(jsonPath("$.groups[1].default_ids[0]").value(P))
                 .andExpect(jsonPath("$.groups[1].default_ids[1]").value(Q))
+                .andExpect(jsonPath("$.groups[1].default_ids[2]").value(H))
                 .andExpect(jsonPath("$.groups[?(@.group_id=='scan.inst')]").isEmpty());
     }
 
@@ -134,7 +136,7 @@ public class MenuOrderApiTest {
 
     @Test
     public void PUT_정상이면_rev가_오르고_이력_1행이_남는다() throws Exception {
-        putOk(G, body(0, Q, P))
+        putOk(G, body(0, Q, P, H))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.group_id").value(G))
                 .andExpect(jsonPath("$.custom").value(true))
@@ -143,8 +145,8 @@ public class MenuOrderApiTest {
                 .andExpect(jsonPath("$.item_ids[1]").value(P));
 
         assertEquals(1, logRows(G));
-        assertEquals("v3:DEFAULT", logCol("BEFORE_VALUE", G));
-        assertEquals("v3:2,1", logCol("AFTER_VALUE", G));
+        assertEquals("v4:DEFAULT", logCol("BEFORE_VALUE", G));
+        assertEquals("v4:2,1,3", logCol("AFTER_VALUE", G));
         assertNull(logCol("TARGET_EMP_NO", G));
         assertNull(logCol("TARGET_ROLE", G));
         assertEquals("admin_menus", logCol("SCREEN_ID", G));
@@ -159,12 +161,12 @@ public class MenuOrderApiTest {
 
     @Test
     public void 두_번째_저장은_이전_순서를_이력에_남기고_rev가_또_오른다() throws Exception {
-        putOk(G, body(0, Q, P)).andExpect(status().isOk());
-        putOk(G, body(1, P, Q)).andExpect(status().isOk());   // 기본 순서로 돌아간다 — 이전이 사용자 지정이었으니 이력(C6)
+        putOk(G, body(0, Q, P, H)).andExpect(status().isOk());
+        putOk(G, body(1, P, Q, H)).andExpect(status().isOk());   // 기본 순서로 돌아간다 — 이전이 사용자 지정이었으니 이력(C6)
 
         assertEquals(2, logRows(G));
-        assertEquals("v3:2,1", logCol("BEFORE_VALUE", G));
-        assertEquals("v3:DEFAULT", logCol("AFTER_VALUE", G));
+        assertEquals("v4:2,1,3", logCol("BEFORE_VALUE", G));
+        assertEquals("v4:DEFAULT", logCol("AFTER_VALUE", G));
         assertEquals(0, count("MENU_ORDER"));   // 기본이면 행을 두지 않는다
         mockMvc.perform(get("/menu-order"))
                 .andExpect(jsonPath("$.groups[1].custom").value(false))
@@ -173,14 +175,14 @@ public class MenuOrderApiTest {
 
     @Test
     public void 지금과_같은_순서나_기본과_같은_첫_저장은_행과_이력과_rev가_없다() throws Exception {
-        putOk(G, body(0, P, Q)).andExpect(status().isOk())
+        putOk(G, body(0, P, Q, H)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.custom").value(false)).andExpect(jsonPath("$.rev").value(0));
         assertEquals(0, count("MENU_ORDER"));
         assertEquals(0, count("MENU_ORDER_HEAD"));
         assertEquals(0, logRows(G));
 
-        putOk(G, body(0, Q, P)).andExpect(status().isOk());
-        putOk(G, body(1, Q, P)).andExpect(status().isOk()).andExpect(jsonPath("$.rev").value(1));   // 지금과 같음 — 이력·rev 변화 없음
+        putOk(G, body(0, Q, P, H)).andExpect(status().isOk());
+        putOk(G, body(1, Q, P, H)).andExpect(status().isOk()).andExpect(jsonPath("$.rev").value(1));   // 지금과 같음 — 이력·rev 변화 없음
         assertEquals(1, logRows(G));
     }
 
@@ -196,14 +198,14 @@ public class MenuOrderApiTest {
         putOk("relate", body(0, "soon:협약 성과 관리", "soon:협약 이력", "soon:입찰 결과 등록"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.item_ids[1]").value("soon:협약 이력"));
-        assertEquals("v3:1,3,2", logCol("AFTER_VALUE", "relate"));
+        assertEquals("v4:1,3,2", logCol("AFTER_VALUE", "relate"));
     }
 
     // ── 권한 (C1) ──
 
     @Test
     public void 사번이_없으면_401이고_저장되지_않는다() throws Exception {
-        putAs(null, G, body(0, Q, P)).andExpect(status().isUnauthorized());
+        putAs(null, G, body(0, Q, P, H)).andExpect(status().isUnauthorized());
         del(null, NOTICE, "0").andExpect(status().isUnauthorized());
         assertEquals(0, count("MENU_ORDER"));
     }
@@ -303,19 +305,19 @@ public class MenuOrderApiTest {
 
     @Test
     public void rev가_다르면_409이고_저장되지_않는다() throws Exception {
-        putOk(G, body(0, Q, P)).andExpect(status().isOk());
-        putOk(G, body(0, P, Q)).andExpect(status().isConflict()).andExpect(jsonPath("$.detail").exists());   // 옛 rev
-        putOk(G, body(5, P, Q)).andExpect(status().isConflict());
+        putOk(G, body(0, Q, P, H)).andExpect(status().isOk());
+        putOk(G, body(0, P, Q, H)).andExpect(status().isConflict()).andExpect(jsonPath("$.detail").exists());   // 옛 rev
+        putOk(G, body(5, P, Q, H)).andExpect(status().isConflict());
         assertEquals(1, logRows(G));
         assertEquals(1, count("MENU_ORDER_HEAD"));
-        assertEquals(2, count("MENU_ORDER"));
+        assertEquals(3, count("MENU_ORDER"));   // v4 — plan.relate 항목 3개
         del(ADMIN, G, "0").andExpect(status().isConflict());
-        assertEquals(2, count("MENU_ORDER"));
+        assertEquals(3, count("MENU_ORDER"));
     }
 
     @Test
     public void 저장한_적_없는데_rev가_0이_아니면_409다() throws Exception {
-        putOk(G, body(3, Q, P)).andExpect(status().isConflict());
+        putOk(G, body(3, Q, P, H)).andExpect(status().isConflict());
         assertEquals(0, count("MENU_ORDER"));
     }
 
@@ -323,15 +325,15 @@ public class MenuOrderApiTest {
 
     @Test
     public void DELETE는_기본_순서로_복원하고_이력에_DEFAULT를_남긴다() throws Exception {
-        putOk(G, body(0, Q, P)).andExpect(status().isOk());
+        putOk(G, body(0, Q, P, H)).andExpect(status().isOk());
         del(ADMIN, G, "1").andExpect(status().isOk())
                 .andExpect(jsonPath("$.custom").value(false))
                 .andExpect(jsonPath("$.rev").value(2))
                 .andExpect(jsonPath("$.item_ids[0]").value(P));
         assertEquals(0, count("MENU_ORDER"));
         assertEquals(2, logRows(G));
-        assertEquals("v3:2,1", logCol("BEFORE_VALUE", G));
-        assertEquals("v3:DEFAULT", logCol("AFTER_VALUE", G));
+        assertEquals("v4:2,1,3", logCol("BEFORE_VALUE", G));
+        assertEquals("v4:DEFAULT", logCol("AFTER_VALUE", G));
         assertEquals("menu_order_reset", logCol("BUTTON_ID", G));
     }
 
@@ -346,7 +348,7 @@ public class MenuOrderApiTest {
 
     @Test
     public void 한_묶음_저장은_다른_묶음을_바꾸지_않는다() throws Exception {
-        putOk(G, body(0, Q, P)).andExpect(status().isOk());
+        putOk(G, body(0, Q, P, H)).andExpect(status().isOk());
         mockMvc.perform(get("/menu-order"))
                 .andExpect(jsonPath("$.groups[?(@.group_id=='scan.notice')].custom").value(false))
                 .andExpect(jsonPath("$.groups[?(@.group_id=='scan.notice')].rev").value(0));

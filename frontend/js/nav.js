@@ -86,8 +86,11 @@
   const COLLECT_NOTICE_ROLES = ['전산팀', '전산팀장'];
   // 공동 작성·버전 관리·내부 검토 의견(준비중) — 관리자(전산팀·전산팀장 + allowMaster)만 본다(12-08). id 는 'soon:라벨' 그대로.
   const MANAGE_ADMIN_ROLES = ['전산팀', '전산팀장'];
-  // 제안서 확인(옛 '최종 확인·제출') — 서버 순서 카탈로그·저장 순서·주소(final-submit)가 이 id 를 쓴다. 라벨만 바뀜(12-08).
+  // 제안서 작업이력(옛 '제안서 확인'·'최종 확인·제출') — 서버 순서 카탈로그·저장 순서·주소(final-submit)가 이 id 를 쓴다. 라벨만 바뀜(12-08, 12-14). 이력 화면(casehistory.js)의 [제안서 작업] 탭을 연다.
   const PROPOSAL_CHECK_ID = 'soon:최종 확인·제출';
+  // 제안 준비이력(NEXT 184) — 영업추진 준비 › 연관 업무 맨 뒤. 이력 화면의 [제안 준비] 탭을 연다. 서버 순서 카탈로그(menu-order-catalog.json v4)의 plan.relate 와 같다.
+  // 노출 = 영업팀·영업팀장·영업부장 + 대표·본부장(재무·전산·디자이너 제외, 규칙 8~9행).
+  const HISTORY_PREP_ID = 'soon:제안 준비이력';
   // 협약 성과 관리(NEXT 104, results.js) — results.SOON_ID와 같아야 한다. 노출 = map 키 AND 영업팀·전산팀(서버 canView와 같음, 재무 제외).
   const RESULTS_ID = 'soon:협약 성과 관리';
   // 시작화면(포털, portal.js) — 사이드바 메뉴에는 그리지 않는다(headOnly). 머리 띠 제목 '기관영업지원 시스템'과 탭 맨 앞 고정 탭으로만 연다.
@@ -132,7 +135,8 @@
       soon('일정관리', '기관별 일정', '', '', false, EXEC_CASES_ID, EXEC_ROLES, 'map'),   // exechome.js — 임원·영업부장
       soon('연관 업무', '이사회 자료 작성', '',
            '수익성 분석표(엑셀)의 수치를 이사회 자료(워드)의 정해진 자리에 자동으로 채웁니다.', true, BOARD_ID),
-      soon('연관 업무', '기관 사업계획', '', '', false, PLANS_ID, undefined, 'map', undefined, PLANS_TEAMS)] },   // 옛 기관·입찰 현황 › 기관에서 옮김(12-06). 실제 화면(plans.js) — 배지 없음, 노출 = map 키 AND 영업팀·전산팀(디자이너·마스터 포함). 이사회 자료 작성 뒤
+      soon('연관 업무', '기관 사업계획', '', '', false, PLANS_ID, undefined, 'map', undefined, PLANS_TEAMS),   // 옛 기관·입찰 현황 › 기관에서 옮김(12-06). 실제 화면(plans.js) — 배지 없음, 노출 = map 키 AND 영업팀·전산팀(디자이너·마스터 포함). 이사회 자료 작성 뒤
+      soon('연관 업무', '제안 준비이력', '', '', false, HISTORY_PREP_ID, EVENT_LIST_ROLES)] },   // 12-14 이력 화면(casehistory.js) — 배지 없음, 연관 업무 맨 뒤. 노출 = 영업 3역할·대표·본부장
     // 결재함이 머리 띠로 가며(11-23) '진행·결재'에 한 항목만 남아 소제목이 사라지지 않게 '진행·작성'으로 합쳤다(팀 기본값).
     { id: 'manage', title: '제안서 작성·관리', subs: ['진행·작성', '검토·제출'], soloSubs: true, items: [   // soloSubs: 검토·제출이 한 항목이어도 소제목 유지(12-08)
       // 12-11: '제안서 진행 현황'(workflow)은 메뉴에서 뺐다(화면·서버 키는 그대로 숨겨 둠). 순서 = 제안팀 구성·배정 → 작업함 → 공동 작성·버전 관리.
@@ -140,7 +144,7 @@
       live('진행·작성', '작업함', 'tasks'),
       Object.assign(soon('진행·작성', '공동 작성·버전 관리', undefined, '', false, undefined, MANAGE_ADMIN_ROLES), { allowMaster: true }),
       Object.assign(soon('검토·제출', '내부 검토 의견', undefined, '', false, undefined, MANAGE_ADMIN_ROLES), { allowMaster: true }),
-      soon('검토·제출', '제안서 확인', '', '', false, PROPOSAL_CHECK_ID, TEAM_ROLES.concat(VIEW_ONLY_ROLES), undefined, true)] },   // front: 서버 카탈로그 manage.review 기본 순서가 구현 항목(최종 확인·제출) 먼저
+      soon('검토·제출', '제안서 작업이력', '', '', false, PROPOSAL_CHECK_ID, TEAM_ROLES.concat(VIEW_ONLY_ROLES, [roles.EXEC]), undefined, true)] },   // 12-14 대표·본부장(임원)도 입구를 본다(서버 V_HEAD, qa P3-5). 라벨 '제안서 확인' → '제안서 작업이력'(id·주소 그대로). front: 서버 카탈로그 manage.review 기본 순서가 구현 항목(최종 확인·제출) 먼저
     { id: 'relate', title: '협약·관계 관리', items: [
       soon('', '입찰 결과 등록'), soon('', '협약 이력'),
       soon('', '협약 성과 관리', '', '', false, RESULTS_ID, undefined, 'map', true, PLANS_TEAMS)] },   // 실제 화면(results.js, 05) — front: 서버 카탈로그(menu-order-catalog.json) relate 기본 순서가 구현 항목 먼저(11-29)
@@ -172,6 +176,7 @@
   nav.PLANS_TEAMS = PLANS_TEAMS;
   nav.RESULTS_ID = RESULTS_ID;
   nav.PROPOSAL_CHECK_ID = PROPOSAL_CHECK_ID;
+  nav.HISTORY_PREP_ID = HISTORY_PREP_ID;
   nav.EXEC_CASES_ID = EXEC_CASES_ID;
   nav.EXEC_EVENTS_ID = EXEC_EVENTS_ID;
   nav.EXEC_HOME_ID = EXEC_HOME_ID;

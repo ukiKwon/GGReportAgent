@@ -903,6 +903,48 @@ public class BidAssignmentService {
     }
 
     /**
+     * 184 — 이력(끝난 목표 건) 읽기 전용 열람. 목표 건 ∧ 끝난 종류(CaseHistoryService.endedStatus — 협약 완료·탈락·중단·협약 무산,
+     * 개설 전이라도 [제안 준비 중단](CANCEL)으로 닫은 건은 중단, 확정만 되돌린 UNCONFIRM 은 제외) ∧ 활성 영업팀·영업팀장 ∧
+     * 조직 범위 안(inReach — 깨짐은 닫힘) ∧ (영업팀장 + 조직 켜짐 = 자기 부서 끝난 건 전부 / 그 밖 = 같은 팀, caseInSet — 팀을 못 정하면 false).
+     * 조직 꺼짐에서는 영업팀장도 같은 팀 판정으로 내려간다(security S1 — 꺼짐은 부서 제한이 없어 모든 팀장이 전사 건을 읽게 되므로).
+     * 근거 docs/화면규칙/제안 준비이력.md 16·17·18행, 기관 상세 18행. 읽기 판정 전용 — 쓰기·결재 판정에 쓰지 말 것. ⚠️ X-Emp-No 자기신고 위의 업무 규칙.
+     */
+    public boolean historyReadable(SysUser me, BidPrep p) {
+        if (me == null || p == null || !WatchGate.isGoal(p) || !ApproverRules.active(me)) {
+            return false;
+        }
+        String r = roleOf(me);
+        boolean lead = LEAD_ROLE.equals(r);
+        if (!lead && !MEMBER_ROLE.equals(r)) {
+            return false;
+        }
+        Map<String, String> marks = new HashMap<String, String>();
+        for (com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck c : prepMapper.selectStageMarksOf(p.getBidCaseId())) {
+            marks.put(c.getColCd(), c.getMarkCd());
+        }
+        String lastCancel = null;
+        if (PrepService.CANCELLED.equals(p.getStateCd()) && p.getOpenedAt() == null) {   // 개설 전 종료 — CANCEL(중단)인지 UNCONFIRM(확정 취소)인지 마지막 종료 사건으로 가른다
+            for (com.kbstar.kgi.ggreport.web.domain.BidPrepLogView l : prepMapper.selectLog(p.getBidCaseId())) {
+                if ("CANCELLED".equals(l.getToState())) {
+                    lastCancel = l.getEventCd();
+                }
+            }
+        }
+        if (CaseHistoryService.endedStatus(p.getStateCd(), p.getOpenedAt(), marks, lastCancel) == null) {
+            return false;
+        }
+        OrgScope.Reach rc = org.reach(me);
+        if (!inReach(p, rc)) {
+            return false;
+        }
+        if (lead && rc != null && rc.deptCds != null) {
+            return true;   // 조직 켜짐 영업팀장 = 자기 부서 끝난 건 전부(규칙 17행)
+        }
+        Set<String> team = salesTeamEmpNos(me);
+        return team != null && caseInSet(p, team);
+    }
+
+    /**
      * 그 사전준비 건이 영업팀장 me 의 팀 건인가 — 열람 판정 전용(쓰기·결재 권한 아님, 사용자 11-27 '팀장은 본인 팀의 모든 건',
      * '다른 팀 사람을 담당자로 지정했다면 다른 팀에서만'). 건의 팀 = 담당자의 팀. 팀 = {@link #salesTeamEmpNos}(결재선 구조 — /prep-board team 과 같은 함수).
      * 진행 중 = 활성 담당 / 확정됨·시작 전 확정 취소 = 확정자 / 개설 대기 = 확정자·개설 신청자(승인자 = 신청자의 같은 팀 팀장이라 승인 판단 열람 유지, 11-11)

@@ -173,5 +173,5 @@ test('배선(정적): prep.js 가드', function () {
   assert.ok(/!mdl\.noSrc/.test(SRC) && /if \(mdl\.noSrc\) return;/.test(SRC), '원문 호출 가드');
   assert.ok(/canCheck\) return;/.test(SRC), '체크 가드');
   assert.ok(/wantAttach = [^\n]*PROPOSAL_GRANT_PREP/.test(SRC), '첨부 목록 가드');
-  assert.ok(/afterPaintGrant\(box, d\.view, model\.access\)/.test(SRC), '허가 열람 잠금 호출');
+  assert.ok(/afterPaintGrant\(box, d\.view, model\.access, !!S\.history\)/.test(SRC), '허가 열람 잠금 호출');
 });

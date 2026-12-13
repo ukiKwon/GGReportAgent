@@ -415,6 +415,10 @@ public class PrepService {
             scrubEmpNos(out);
             out.put("view_basis", VIEW_GRANT_PREP);
         }
+        if (s.history) {   // 184 S5 — 이력 경로로만 연 상세: 읽기 전용(viewer.* 는 활성 담당 기준이라 모두 false), 사번 가림, 값은 1구간·2구간 그대로
+            scrubEmpNos(out);
+            out.put("view_basis", VIEW_HISTORY);
+        }
         return out;
     }
 
@@ -490,7 +494,8 @@ public class PrepService {
         String formConfirmer = null;    // 바로 앞 FORM_CONFIRM 의 행위자 — 그 양식 확정을 취소한 FORM_UNCONFIRM 의 당사자
         // 그 건의 현재·옛 담당자 — 확정 취소·중단 사유를 본다(사용자 답 2026-11-15 ⓐ 보여 주기, Q-2026-11-15-05)
         boolean caseAssignee = assignments.isActiveAssignee(bidCaseId, me.getEmpNo())
-                || mapper.countEverAssigned(bidCaseId, me.getEmpNo()) > 0;
+                || mapper.countEverAssigned(bidCaseId, me.getEmpNo()) > 0
+                || s.history;   // 184 — 이력 열람자도 중단·확정 취소·제출서류 사유를 본다(제안 준비이력.md 16행). 결재 요청 사유(OPEN_·PLAN_ 반려)는 canSeeReason 그대로
         for (BidPrepLogView l : mapper.selectLog(bidCaseId)) {
             if ("CONFIRM".equals(l.getEventCd())) {
                 cycleConfirmer = l.getActorEmpNo();
@@ -518,10 +523,10 @@ public class PrepService {
             m.put("logged_at", l.getLoggedAt());
             out.add(m);
         }
-        if (s.grant) {
+        if (s.grant || s.history) {   // 184 S5 — 이력 경로로만 연 이력도 행위자 사번을 가린다(허가 열람 B-1과 같은 방식)
             scrubEmpNos(out);
         }
-        return new HistoryView(out, s.grant);
+        return new HistoryView(out, s.grant, s.history);
     }
 
     // ── 제안 확정·취소·중단 ───────────────────────────────────────────────
@@ -1951,12 +1956,19 @@ public class PrepService {
     /** 시나리오 ③ A1(12-11) — 활성 제안서 담당(전산·디자이너)이 상세를 2구간만 읽을 때의 표시값. ProposalAccess.B_PROPOSAL_ASSIGNEE 와 같은 글자. */
     public static final String VIEW_PROPOSAL = "PROPOSAL_ASSIGNEE";
 
+    /** 184 — 끝난 건 이력 열람(같은 팀 영업·영업팀장)으로만 연 상세·이력의 표시값. 감사 TASK_CD 는 컨트롤러가 VIEW_HISTORY 로 남긴다. */
+    public static final String VIEW_HISTORY = "CASE_HISTORY";
+
     /** 열람 판정 결과 — 건 + 어떤 근거로 통과했는가(한 번만 판정). 둘 다 false = canSee. */
     private static final class Seen {
         final BidPrep p;
         final boolean grant;      // 150 4단계 1구간 허가로 통과 — 2구간 값을 비운다
         final boolean proposal;   // 시나리오 ③ A1 — 제안서 담당으로만 통과 — 1구간 값을 비운다(상세만, 이력은 404)
-        Seen(BidPrep p, boolean grant, boolean proposal) { this.p = p; this.grant = grant; this.proposal = proposal; }
+        final boolean history;    // 184 — 끝난 건 이력 열람(historyReadable)으로만 통과 — 읽기 전용, 사번 가림, 감사 TASK_CD VIEW_HISTORY
+        Seen(BidPrep p, boolean grant, boolean proposal) { this(p, grant, proposal, false); }
+        Seen(BidPrep p, boolean grant, boolean proposal, boolean history) {
+            this.p = p; this.grant = grant; this.proposal = proposal; this.history = history;
+        }
     }
 
     /** 이력용: canSee ∨ 1구간 허가. 제안서 담당만으로는 404(사유·행위자 줄이 1구간 정보라서). */
@@ -1971,8 +1983,12 @@ public class PrepService {
     private Seen visibleOrPrepGrant(SysUser me, String bidCaseId, boolean allowProposal) {
         BidPrep p = bidCaseId == null || bidCaseId.isEmpty() || bidCaseId.length() > 64 ? null : mapper.selectPrep(bidCaseId);
         if (p != null) {
-            if (canSee(me, p)) {
+            OrgScope.Reach reach = assignments.reach(me);
+            if (canSee(me, p, reach, false)) {
                 return new Seen(p, false, false);
+            }
+            if (assignments.historyReadable(me, p)) {   // 184 — 이력 경로로만 열린 건(다른 열람 근거가 없다): 읽기 전용·사번 가림·감사 구분
+                return new Seen(p, false, false, true);
             }
             if (proposalAccess.viewGrant(me, p, ProposalAccess.SEC_PREP)) {
                 return new Seen(p, true, false);
@@ -2039,20 +2055,27 @@ public class PrepService {
     public static final class HistoryView {
         private final List<Map<String, Object>> rows;
         private final boolean grant;
-        HistoryView(List<Map<String, Object>> rows, boolean grant) { this.rows = rows; this.grant = grant; }
+        private final boolean history;
+        HistoryView(List<Map<String, Object>> rows, boolean grant) { this(rows, grant, false); }
+        HistoryView(List<Map<String, Object>> rows, boolean grant, boolean history) { this.rows = rows; this.grant = grant; this.history = history; }
         public List<Map<String, Object>> getRows() { return rows; }
         public boolean isGrant() { return grant; }
+        public boolean isHistory() { return history; }
     }
 
     private boolean canSee(SysUser me, BidPrep p) {
         return canSee(me, p, assignments.reach(me));
     }
 
+    private boolean canSee(SysUser me, BidPrep p, OrgScope.Reach reach) {
+        return canSee(me, p, reach, true);
+    }
+
     /**
      * reach null = 목·옛 규칙. 부장·본부장 열람은 모든 상태 읽기 전용(11-11), 켜짐이면 자기(지정) 부서 건만(12-03 Q3·Q6).
      * 꺼짐이면 영업부장 = 전체(reach.all()), 영업팀장·확정됨 규칙도 옛 그대로(deptCds=null → inDept=true).
      */
-    private boolean canSee(SysUser me, BidPrep p, OrgScope.Reach reach) {
+    private boolean canSee(SysUser me, BidPrep p, OrgScope.Reach reach, boolean withHistory) {
         Boolean w = watch.decide(me.getEmpNo(), p);   // 140 C2(security F5) — 관심 건은 ♥ 주인·활성 담당만. 대표·부장·본부장·CONFIRMED·팀장 분기보다 먼저
         if (w != null) {
             return w.booleanValue();
@@ -2083,12 +2106,14 @@ public class PrepService {
         boolean cancelled = CANCELLED.equals(p.getStateCd());
         boolean beforeOpen = cancelled && p.getOpenedAt() == null;   // 개설 전 확정 취소
         if (beforeOpen) {
-            return me.getEmpNo().equals(p.getConfirmedBy());
+            return me.getEmpNo().equals(p.getConfirmedBy())
+                    || (withHistory && assignments.historyReadable(me, p));   // 184 — 개설 전 [제안 준비 중단]으로 닫은 건은 이력(중단)이라 같은 팀 영업도 읽기 전용(확정 취소 UNCONFIRM 은 historyReadable 이 false)
         }
         if (cancelled) {   // 개설 뒤 중단 건 — 읽기 전용: 자기 팀 영업팀장(부장은 위에서 통과)과 옛 담당자(사용자 결정 2026-11-11, 11-27)
-            return mapper.countEverAssigned(p.getBidCaseId(), me.getEmpNo()) > 0;
+            return mapper.countEverAssigned(p.getBidCaseId(), me.getEmpNo()) > 0
+                    || (withHistory && assignments.historyReadable(me, p));   // 184 — 끝난 건은 같은 팀 영업(팀장은 조직 켜짐일 때 자기 부서)도 읽기 전용(제안 준비이력.md 16·17행)
         }
-        return false;
+        return withHistory && assignments.historyReadable(me, p);   // 184 — 상태는 활성인 협약 완료·탈락 건도 같은 규칙(진행 중 건은 false 그대로)
     }
 
     /** 끝난(반려·회수) 결재 요청(개설 신청·사전준비 승인)의 상세·사유를 볼 수 있는가 — 영업팀장·영업부장, 또는 그 신청을 올린 사람. */
