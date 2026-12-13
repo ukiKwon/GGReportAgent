@@ -795,3 +795,34 @@
 ### 179. [제안 준비완료] — 관심 건이면 목표 결재 먼저(팝업) (사용자 12-12) — 해소 2026-12-13
 - 방법: fe0ba8ba — [제안 준비완료]·S3 [제출 결재 요청] 두 입구에서 관심 건이면 팝업([목표 기관 결재 요청]+[닫기], 자동 이어 올림 없음, 팀 결정 ⓐ), 관심 건 배정 시도 때도 같은 팝업(사용자 12-13 A). 남은 판정 차이(관심 건 화면 판정 vs 팝업 ADD)는 NEXT 180 ①.
 - 근거: planner 12-12 밤 보고 ③ 179절, 같은 qa·security 보고.
+
+### 155. 입찰 현황판의 일부 기관 목표·관심 추가 무반응 (사용자 12-09) — 해소 2026-12-13 정리(PM 2015 점검)
+- 현재: 095(MySQL·Oracle)로 신규 4기관 등록 경로를 추가했고, 이 PC MySQL 적용 뒤 8080에서 ID·한글 이름 4건을 확인했다. 프론트 전체 2698/0, Java 전체 4032/0. 다른 PC의 DB에는 095 적용이 필요하다.
+- 12-10: 관심 등록 요청 Promise 거부 때 무반응이던 화면 경로에 오류 안내를 추가했다. 관련 화면 시험 181/0. `handoff/sessions/2026-12-10_screen_audit.md`.
+- 12-10 후속: ID가 없는 샘플에서 목표·관심 추가 미등록 안내를 각각 실클릭으로 확인했다. 영월의료원은 관심 기관 상태로 유지하며 제안서 작성 시작 시 목표 기관으로 전환한다. [검증 이력](2026-12-10_summary.md#목표관심-기관-id-없음-실화면-검증)
+- 자세히: `handoff/2026-12-09_summary.md`의 `## Session 18:10`, `docs/시험안내/2026-12-09_기관추가_사전준비A.html`, `kgi-ggreport-web/src/main/resources/db/mysql/095_seed_20261127_institutions.sql`.
+
+### 156. 공고 전 기관 상세에서 제안 사전준비 시작 (사용자 12-09) — 해소 2026-12-13 정리(PM 2015 점검)
+- 현재: 사용자 A안 선택. 파란 버튼·서버 기본 스위치·환경 설정 반영, 8080에서 기능 스위치 true 확인. 기존 서버는 관심 기관 사전준비를 허용하고 제출 전 목표 전환을 요구한다.
+- 다음 한 걸음: 가평군청에서 공고 전 버튼 표시·확인 창·사전준비 현황 이동까지 실화면 확인 완료. 영월의료원은 관심 기관으로 등록했으며 제안서 작성 시작 시 목표 기관으로 전환한다. 사용자 결정 범위와 기존 서버 규칙이 일치한다.
+- 자세히: `docs/design/2026-12-09_공고전_제안사전준비_시안ABC.html`, `docs/시험안내/2026-12-09_기관추가_사전준비A.html`, `handoff/2026-12-09_summary.md`의 `## Session 18:10`.
+
+### 금리승인 명칭의 추가 적용 범위 — 해소 2026-12-13 정리(PM 2015 점검)
+- 기관 상세와 제안 준비 현황의 명칭을 변경했다. 일정 등 다른 화면까지 확대할지는 질문 장부 `Q-2026-12-10-rate-label-scope`에서 후속 확인한다.
+
+### 161. 시험 계정 이름 바꾸기(A대리~H과장, 나머지 I부터) + DB 101 (099는 designer_task_backfill, 100은 NEXT 170) (사용자 12-11) [담당: 단독 바퀴 — backend-dev(sonnet) → backend-dev-write ∥ frontend-dev-write → qa] — 해소 2026-12-13 정리(PM 2015 점검) (ef5022ee: 숫자 이름 1대리~19부부장·DB 104)
+- 현재: 결정 Q-2026-12-11-acct-names(answered). 대상은 시드 009·052·011·db-local, login.js, 화면 시험·Java 시험·server/tests 약 190줄. 미착수.
+- 다음 한 걸음: 다른 쓰기 작업이 없을 때 한 번에 처리(모든 시험 파일과 겹침) → 전체 mvn·node 시험 → 커밋 → 각 PC에 099 적용 안내 → 장부 done.
+- 자세히: handoff/agents/pm/2026-12-11_0752_a9b8f6ee.md 7번, handoff/agents/planner/2026-12-11_0754_a80cb380.md 8번 문안.
+
+### 164. ScoringTable PDF 줄 정규식 ReDoS 완화 (security PUSH-GATE 12-11 권고) [담당: backend-dev-write(sonnet) → qa] — 해소 2026-12-13 정리(PM 2015 점검) (fe0ba8ba: PDF 줄 300자 제한)
+- 현재: PDF 줄에 길이 상한·공백 접기 없이 TRAIL_NUM 등 정규식이 돈다(ScoringTable.java:122-126,405-414,533). 15초 시간 제한 뒤에도 스레드가 계속 돌 수 있다. AttachNoticeBasisSource:279는 시간 제한 없이 extract를 부른다. 차단은 아님.
+- 다음 한 걸음: fromPdf 줄을 NoticeText.MAX_LINE 수준으로 자르고 공백을 접은 뒤 정규식에 넘긴다. 긴 공백 PDF 시험 1건. 선택: RfpSampleProbeTest 기본 출력은 임시 폴더로.
+- 자세히: handoff/agents/security/2026-12-11_*_a71d8400.md 4절 이관.
+
+### 174. apply-mysql.test 061 SCHEMA_PROBES 검사 누락 (12-12 발견, HEAD에서도 실패) [담당: backend-dev-write] — 해소 2026-12-13 정리(PM 2015 점검) (e3232cdb: SCHEMA_PROBES 061~099)
+- 현재: `node --test kgi-ggreport-web/tools/db/apply-mysql.test.mjs` 50건 중 1건 실패 — "061_bid_target_watch_owner.sql: 검사 없음". 오늘 변경과 무관(4ad67d80에서도 실패).
+- 다음 한 걸음: SCHEMA_PROBES에 '061' 검사 추가.
+
+### 175(일부). 제출서류 영업부장 참석 — 해소 2026-12-13 정리(PM 2015 점검)
+- 방법: 커밋 1d8c6bd3. 나머지(각 PC DB 103·8080 실화면·Oracle 103)는 NEXT 175에 남김.

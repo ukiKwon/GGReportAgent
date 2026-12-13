@@ -833,20 +833,6 @@
 - 12-10 병합본 후속: 전산·디자이너 모두 Chrome 샘플 업로드·내부 제출을 완료했다. S3는 사용자 결정으로 범위만 확인했으며 구현 전 제출 결재 상세 흐름을 인터뷰한다. [후속 검증](2026-12-10_summary.md#작업함목표관심-기관주요-일정-후속-검증)
 - 자세히: handoff/agents/backend-dev/2026-12-08_1501_a0c7def8.md, 2026-12-08_1540_a7f1f1e5.md, 2026-12-08_1337_adf0936e.md, handoff/agents/frontend-dev/2026-12-08_1451_a538d6c4.md, handoff/agents/security/2026-12-08_1051_a12705b1.md
 
-### 155. 입찰 현황판의 일부 기관 목표·관심 추가 무반응 (사용자 12-09)
-- 현재: 095(MySQL·Oracle)로 신규 4기관 등록 경로를 추가했고, 이 PC MySQL 적용 뒤 8080에서 ID·한글 이름 4건을 확인했다. 프론트 전체 2698/0, Java 전체 4032/0. 다른 PC의 DB에는 095 적용이 필요하다.
-- 12-10: 관심 등록 요청 Promise 거부 때 무반응이던 화면 경로에 오류 안내를 추가했다. 관련 화면 시험 181/0. `handoff/sessions/2026-12-10_screen_audit.md`.
-- 12-10 후속: ID가 없는 샘플에서 목표·관심 추가 미등록 안내를 각각 실클릭으로 확인했다. 영월의료원은 관심 기관 상태로 유지하며 제안서 작성 시작 시 목표 기관으로 전환한다. [검증 이력](2026-12-10_summary.md#목표관심-기관-id-없음-실화면-검증)
-- 자세히: `handoff/2026-12-09_summary.md`의 `## Session 18:10`, `docs/시험안내/2026-12-09_기관추가_사전준비A.html`, `kgi-ggreport-web/src/main/resources/db/mysql/095_seed_20261127_institutions.sql`.
-
-### 156. 공고 전 기관 상세에서 제안 사전준비 시작 (사용자 12-09)
-- 현재: 사용자 A안 선택. 파란 버튼·서버 기본 스위치·환경 설정 반영, 8080에서 기능 스위치 true 확인. 기존 서버는 관심 기관 사전준비를 허용하고 제출 전 목표 전환을 요구한다.
-- 다음 한 걸음: 가평군청에서 공고 전 버튼 표시·확인 창·사전준비 현황 이동까지 실화면 확인 완료. 영월의료원은 관심 기관으로 등록했으며 제안서 작성 시작 시 목표 기관으로 전환한다. 사용자 결정 범위와 기존 서버 규칙이 일치한다.
-- 자세히: `docs/design/2026-12-09_공고전_제안사전준비_시안ABC.html`, `docs/시험안내/2026-12-09_기관추가_사전준비A.html`, `handoff/2026-12-09_summary.md`의 `## Session 18:10`.
-
-### 금리승인 명칭의 추가 적용 범위
-- 기관 상세와 제안 준비 현황의 명칭을 변경했다. 일정 등 다른 화면까지 확대할지는 질문 장부 `Q-2026-12-10-rate-label-scope`에서 후속 확인한다.
-
 ### 158. kgi-ggreport-web 내부 반입 후 DB 대응 — Oracle 11g (사용자 12-10: 반입 먼저, DB는 할 일로) [담당: planner → backend-dev]
 - 현재: 파일 반입만 먼저 한다(Eclipse + WebLogic 12.2.1.4). DDL(002 등 IDENTITY)과 Mapper 2곳(`AccessLogMapper`·`PermChangeLogMapper`의 oracle 분기)이 12c 문법이라 11g에서 실패한다. 식별자 30자 등 다른 제약, 사내 DB 표준(uploader는 테이블·컬럼명 재정의 — 25번) 적용 여부는 미점검.
 - 다음: 11g 전수 점검 → 대응 설계(커밋된 SQL은 체크섬 때문에 고치지 않는 방식) → DBA 적용. `dependencies.txt`에 hwplib 1.1.9 누락 보충. DB 정의서에서 추정으로 쓴 설명 확인: INSTITUTIONS(STAGE·GIGANLIST_DIR·PPTX_PATH), BID_CASES(SOURCE_SLUG·LAST_SYNCED_AT·RESEARCH_STATUS·FINALIZED_BY), TASKS(ASSIGNEE·APPROVER·FINAL_APPROVER), 알림·메타·문서 점검 코드값. 반입 목록 `docs/2026-12-10_내부반입_목록.md`, 근거 `handoff/agents/backend-dev/2026-12-10_1426_ad7c3fd2.md`.
@@ -863,21 +849,11 @@
 - 다음 한 걸음: main이 CSV를 바이트 그대로 cp → backend-dev-write가 0804 3~5절 적용 → 대상 시험 3종 → frontend-dev(규격 0755) → qa. 병렬로 planner가 일반회계 없음·갈림·은행 3곳 이상의 1·2금고 정의, 2금고 만료일 여부, 메뉴 이름을 정한다. 데이터 후속(전북 2026.01.10, 시군 약 100곳 약정일, 농협 4행)은 경고만 낸다.
 - 자세히: handoff/agents/backend-dev/2026-12-11_0804_a8b34f24.md, handoff/agents/data-auditor/2026-12-11_0800_add11feb.md, handoff/agents/design-reviewer/2026-12-11_0755_a8e5036f.md, 시안 docs/design/2026-12-11_은행별보유현황_시안A·B·C.html. 질문 Q-2026-12-11-bank-map·bank-holdings는 화면 커밋 뒤 done.
 
-### 161. 시험 계정 이름 바꾸기(A대리~H과장, 나머지 I부터) + DB 101 (099는 designer_task_backfill, 100은 NEXT 170) (사용자 12-11) [담당: 단독 바퀴 — backend-dev(sonnet) → backend-dev-write ∥ frontend-dev-write → qa]
-- 현재: 결정 Q-2026-12-11-acct-names(answered). 대상은 시드 009·052·011·db-local, login.js, 화면 시험·Java 시험·server/tests 약 190줄. 미착수.
-- 다음 한 걸음: 다른 쓰기 작업이 없을 때 한 번에 처리(모든 시험 파일과 겹침) → 전체 mvn·node 시험 → 커밋 → 각 PC에 099 적용 안내 → 장부 done.
-- 자세히: handoff/agents/pm/2026-12-11_0752_a9b8f6ee.md 7번, handoff/agents/planner/2026-12-11_0754_a80cb380.md 8번 문안.
-
 ### 163. 읽기 전용 작업함 — 부서장·본부장·대표 진입 화면 (사용자 12-11) [담당: frontend-dev(sonnet) → -write → qa]
 - 현재: 서버 열람 범위는 060765f3(대표만 전 부서, 본부장은 기관사업부 전산 작업 포함), 화면규칙 df0bfb1f. 화면 진입 미구현.
 - 다음 한 걸음: 162 끝(d7b22068) — frontend-dev 패치안. 디자이너·전산이 기관 상세로 가는 길은 미결(planner 0754 6절 ③) — planner 권장안을 먼저 받는다.
 - 자세히: docs/화면규칙/ 작업함 파일, Q-2026-12-11-watch-owner answer.
 - 디자인 후속(design-reviewer 12-11 0806): 담당자 추가 창 [제외] 빨강 채움→보통 단추, hover 새 hex #8f2209→토큰 섞기, 작업함 '내 파트' 파랑 3px 선의 DESIGN 용도 등록 여부 — handoff/agents/design-reviewer/2026-12-11_0806_ad05867f.md 3절.
-
-### 164. ScoringTable PDF 줄 정규식 ReDoS 완화 (security PUSH-GATE 12-11 권고) [담당: backend-dev-write(sonnet) → qa]
-- 현재: PDF 줄에 길이 상한·공백 접기 없이 TRAIL_NUM 등 정규식이 돈다(ScoringTable.java:122-126,405-414,533). 15초 시간 제한 뒤에도 스레드가 계속 돌 수 있다. AttachNoticeBasisSource:279는 시간 제한 없이 extract를 부른다. 차단은 아님.
-- 다음 한 걸음: fromPdf 줄을 NoticeText.MAX_LINE 수준으로 자르고 공백을 접은 뒤 정규식에 넘긴다. 긴 공백 PDF 시험 1건. 선택: RfpSampleProbeTest 기본 출력은 임시 폴더로.
-- 자세히: handoff/agents/security/2026-12-11_*_a71d8400.md 4절 이관.
 
 ### 165. 담당자 배정 입구를 기관 상세 한 곳으로 + 시나리오 시험 결함(사용자 12-11) [담당: frontend-dev → -write → qa]
 - 현재: 배정은 기관 상세에서만(Q-2026-12-11-assign-entry, '두 곳' 43578440 무효, 담당자 쪽지는 유지). 화면규칙 반영 끝, 소스는 안 고침. 시험 결과의 안 됨 3건은 사용자 확인 대기.
@@ -885,8 +861,8 @@
 - 자세히: docs/시험안내/2026-12-11_1100_main_시나리오시험_발견.html ①⑯, handoff/agents/planner/2026-12-11_1059_a032a224.md
 
 ### 170. 출연금심의위원회 금액 표 {구분|금액}+합계·행 끝 (−) + DB 100 (사용자 12-11, Q-2026-12-11-fund-amount) [담당: backend-dev-write(sonnet) → frontend-dev → -write → qa]
-- 현재: 서버 설계 끝(묶음 D, 100_prep_cmt_total.sql mysql·oracle 짝, 옛 1~4년 값은 더해 새 개정으로 옮김 — 안내 문구는 넣지 않음). 코드 미착수.
-- 다음 한 걸음: 서버 D 적용 → mvn → 화면(preptask.js '1~4년' 문구 자리, 합계 행, 행 끝 (−)) → qa → 각 PC 100 적용(서버 정지 → 적용 → 새 서버).
+- 현재: 6829260d로 서버 D(DB 100)·화면 {구분|금액}+합계 행·입력 즉시 합계 적용 끝. 남은 것(확인 필요): 행 끝 (−) 표시가 적용됐는지, 각 PC 100 적용.
+- 다음 한 걸음: 행 끝 (−) 확인 → 각 PC 100 적용(서버 정지 → 적용 → 새 서버). 다 끝나면 done으로.
 - 자세히: handoff/agents/backend-dev/2026-12-11_1652_a12e3d2a.md 묶음 D, 시안 docs/design/2026-12-11_화면요건_남은것_시안.html, 원문 handoff/agents/history/2026-12-11_사용자_화면요건_원문.md.
 
 ### 171. 협약 주기 2단계 + 12-13 검토 후속 [담당: planner → backend-dev / frontend-dev]
@@ -896,7 +872,7 @@
 
 ### 172. 12-11 보안·디자인 후속 (하·P2~P3, 차단 없음) [담당: backend-dev(opus) → -write → security / frontend-dev → -write]
 - 현재: 서버 — 1537 F2·F3 잠금 순서(교착 시 500)·F4~F6, 1402 hideSection1 허용 목록, 1747 P1 시연 쪽지 표시·P2 탈락 건 협약 자료(planner 판단)·P3 작업함 수기 마감일 '확정' 표시. 화면 — aria-disabled 제거, [서류 추가]/[행 추가] 정리, 접기 요약 문구, 제목 중복 낭독, 시각 step=600, 'CSV' 단추 이름, 관심 띠 줄 대비, CSV '담당' 열(planner), LEAD_LOCKED 고정 문구, 협약 완료 전 쪽지 옛 메뉴 경로, 드래그 선택 시 창.
-- 다음 한 걸음(12-12): 서버 F2~F5·P1·P3·DB 102 적용·커밋(설계 handoff/agents/backend-dev/2026-12-12_1616_ad942e02.md, security 통과 2026-12-12 1606 이후 보고, qa 조건부). 남은 것: P2 탈락 건 협약 자료 막기(팀 결정 A, 화면규칙 반영 끝) · qa P2-1 TARGET_CHANGE 승인 대 관심 건 중단 잠금 순서 · P2-2 잠금 순서 회귀 시험(ApprovalLockOrderTxTest)·E 시험 · README R1~R4 · BoardMinutesService 1040·1419 · 1402 hideSection1 · 102 적용 뒤 EXPLAIN · 화면 쪽 목록 · bae9900b 실화면 확인(Playwright 재연결 필요). qa 보고 handoff/agents/qa-verifier/ 12-12 172 검토.
+- 다음 한 걸음(12-12): 서버 F2~F5·P1·P3·DB 102 적용·커밋(설계 handoff/agents/backend-dev/2026-12-12_1616_ad942e02.md, security 통과 2026-12-12 1606 이후 보고, qa 조건부). (적용 끝: 19287679 서버 F2~F5·P1·P3·DB 102, e3232cdb P2 탈락 건 협약 자료 막기) 남은 것: qa P2-1 TARGET_CHANGE 승인 대 관심 건 중단 잠금 순서 · P2-2 잠금 순서 회귀 시험(ApprovalLockOrderTxTest)·E 시험 · README R1~R4 · BoardMinutesService 1040·1419 · 1402 hideSection1 · 102 적용 뒤 EXPLAIN · 화면 쪽 목록 · bae9900b 실화면 확인(Playwright 재연결 필요). qa 보고 handoff/agents/qa-verifier/ 12-12 172 검토.
 - 자세히: handoff/agents/security/2026-12-11_1537_a9ad5c73.md·2026-12-11_1747_a3c93a30.md, handoff/agents/design-reviewer/2026-12-11_1759_a585a15c.md.
 
 ### 168. 제안서 작성관리 카테고리 — 기능 정리 (사용자 12-11 (10)-16~17) [담당: planner]
@@ -915,16 +891,12 @@
 - 다음 한 걸음: 진행률 backend-dev-write 적용 → 승인자 지정 기능 planner(범위)·backend-dev(opus, 결재 권한) 설계.
 - 자세히: docs/시험안내/2026-12-11_1100_main_시나리오시험_발견.html ⑧·사소, 위 보고서 과제 1·3.
 
-### 174. apply-mysql.test 061 SCHEMA_PROBES 검사 누락 (12-12 발견, HEAD에서도 실패) [담당: backend-dev-write]
-- 현재: `node --test kgi-ggreport-web/tools/db/apply-mysql.test.mjs` 50건 중 1건 실패 — "061_bid_target_watch_owner.sql: 검사 없음". 오늘 변경과 무관(4ad67d80에서도 실패).
-- 다음 한 걸음: SCHEMA_PROBES에 '061' 검사 추가.
-
 ### 175. 제출서류 — '공고에서 자동으로 불러오기'를 고른 것만 반영으로 (사용자 12-12) [담당: backend-dev → security → design-reviewer → frontend-dev → -write 2개 → qa]
 - 현재: 2단계를 처음 열면 공고 서류를 전부 저절로 넣어 쓰레기 20~30개 발생. 팀 결정 A2·B1·C1·D1·F1·G1·H1(자동 중단·후보 팝업·기본 체크 해제·이미 있음 회색·한도 표시). backend-dev 서버 설계 진행 중.
 - 사용자 답 12-12: 기존 자동 서류(체크·수정 없음)는 시스템이 한꺼번에 미사용으로 옮김(①, 기록 남김·되살리기 가능).
 - 12-12 적용(미리 읽기·AI-서류 목록 확인하기·DB 103). 남음: 각 PC DB 103 적용, 8080 실화면 확인(공고 올린 뒤 READY), Oracle 103 DBA 확인.
 - (지난) backend-dev 설계 → security → 팝업 규격 → 적용.
-- 자세히: handoff/agents/planner/2026-12-12 최신 보고(제출서류 자동 불러오기), 영업부장 참석은 커밋 1d8c6bd3로 끝(done 이동 대상).
+- 자세히: handoff/agents/planner/2026-12-12 최신 보고(제출서류 자동 불러오기).
 
 ### 176. 전체 화면 안내 문구 정리 — 본문 안내 없애고 팝업·상단/하단 띠로 (사용자 12-12, 시안 A 확정) [담당: frontend-dev → -write → design-reviewer → qa]
 - 현재: 1차(시작화면·작업함) ef5022ee 적용 — guide.js 상단 띠·[읽는 법] 팝업. 기관 상세 '다음 한 걸음' 삭제·띠 우선순위(오류>잠금>저장 안 됨>입찰 없음·취소>읽기 전용>담당자 지정 전) 사용자 확정(12-12).
@@ -943,15 +915,15 @@
 
 ### 181. 기관 상세 [중단…] 단추 상태별 — 구현 끝, 후속 정리 (사용자 12-13, Q-2026-12-13-stop-label-won·-contracted·-submitted done) [담당: planner → data-auditor → design-reviewer → frontend-dev]
 - 현재: 2719e506(단추 이름 4종·협약 완료 숨김·협약 무산(선정 후 미체결) 끝난 건 종류·목표 연결 유지·제안 종료 종류 철회/입찰 무산/기타·결재 중 비활성 이유)·ed0fb9ec(확인 창 한 문장)·d79d27ed('제안 이력' 띄어 씀). 협약 성과는 '협약 무산 n (참고, 판정에 안 셈)', 줄 이름표는 영업 계열만.
-- 다음 한 걸음: ① 화면규칙 반영(planner 12-13 통합 갱신안 8절 A·D·E·F·G) ② data-auditor — 선정 실적 집계가 결과 체크와 case_status 중 무엇으로 세는지, 지금 '선정 후 중단' 건이 실제로 있는지와 건수 ③ 제안 이력의 사유 칸에 종료 종류를 어떻게 보일지(디자인, 159 첫 조각과 함께) ④ 탈락 건 종료 뒤 표시('탈락' 그대로 vs '중단') 확인 — 자료 파일 106행 원문과 맞추기 ⑤ NEXT 136 중단 요청 결재도 같은 이름 체계로.
+- 다음 한 걸음: (①화면규칙 반영은 3e86d500으로 끝, ②는 data-auditor handoff/agents/data-auditor/2026-12-13_1202_ab8d8a6c.md ③으로 답 나옴 — 협약 성과=약정 기록, 협약 무산=참고 숫자, 대표 화면 UNSIGNED 이름표는 1a92a705로 고침) 남은 것: ③ 제안 이력의 사유 칸에 종료 종류를 어떻게 보일지(디자인, 159 첫 조각과 함께) ④ 탈락 건 종료 뒤 표시('탈락' 그대로 vs '중단') 확인 — 자료 파일 106행 원문과 맞추기 ⑤ NEXT 136 중단 요청 결재도 같은 이름 체계로.
 - 자세히: handoff/agents/planner/2026-12-13_1002_a3563b82.md(상태별 표 4절·이관 9절), 통합 갱신안 보고 handoff/agents/planner/2026-12-13_1203_a3af9477.md, 시험 안내 1110(d79d27ed).
 
 ### 182. 입찰 현황판 '제안 진행' 띠 — 모든 목표 줄을 한 칸에 (사용자 12-13) [담당: data-auditor → planner → frontend-dev]
-- 현재: 띠 아래 두 문장 제거 끝(화면 글자 없음, 원문은 자료 파일 88~98행). 표의 '—'는 남아 있다. 실데이터(12부장, 2026): 목표 28곳 중 진행 기록 없음 18곳 = 약정 확정 13(모두 시작 2027-01-01·약정 번호 2) · 공고 종료 2(사립학교교직원연금공단·성북구) · 종료 근거 없음 3(이미 '공고 전'). 질문 stage-no-record·stage-kpi·stage-watch-count는 open, stage-kb-keep은 닫힘(사례 없음).
+- 현재: 13곳 = 샘플 확인(0b27ba75), stage-no-record는 보류(closed). 띠 아래 두 문장 제거 끝(화면 글자 없음, 원문은 자료 파일 88~98행). 표의 '—'는 남아 있다. 실데이터(12부장, 2026): 목표 28곳 중 진행 기록 없음 18곳 = 약정 확정 13(모두 시작 2027-01-01·약정 번호 2) · 공고 종료 2(사립학교교직원연금공단·성북구) · 종료 근거 없음 3(이미 '공고 전'). 질문 stage-no-record·stage-kpi·stage-watch-count는 open, stage-kb-keep은 닫힘(사례 없음).
 - 다음 한 걸음: 13곳 약정은 샘플로 확인됨(12-13 main, 8080 GET — 2027-01-01·번호 2 약정 24곳 모두 SRC_NO SAMPLE-n). → 샘플 데이터 정리 방법(샘플 약정 철회 또는 표식 거르기)을 planner·data-auditor가 정한 뒤, 실데이터에 같은 경우가 생길 때를 대비한 stage-no-record 질문은 보류.
 - 자세히: handoff/agents/planner/2026-12-13_0948_a586ecfb.md(안 3·Q2·Q3), 2026-12-13_0949_a586ecfb.md(실데이터·Q1'), 근거 docs/화면규칙/입찰 현황판.md 51~59·136행.
 
 ### 183. 공고 단위 목표 1·관심 1 · ♥ 해제 중단 창 · 다시 시작 때 지난 이력 [관심]/[목표] (사용자 12-13, Q-2026-12-13-dup-count-unit·heart-off-flow·reopen-history-view·reopen-history-target answered) [담당: backend-dev(opus) → security → backend-dev-write → design-reviewer → frontend-dev → frontend-dev-write → qa]
 - 현재: 답 4개 받음 — 세는 단위 = 입찰 공고 1건(공고마다 팀 목표 1 + 사람마다 관심 1, 제안 준비 현황 동일), ♥ 해제 → 관심 중단 창(ⓐ), 다시 시작 = 새 건 + 지난 건 읽기 전용(ⓐ), 시작 전 지난 이력 팝업 [관심 n]·[목표 n](시안 f0a067b5)(0건 흐림·눌러 펼침). 서버와 다른 점: 목표 결재 대기는 기관 단위, 관심은 기관당 1, 겹침은 금고만(PrepService 761·765·848·852). 관심 건은 공고와 이어지지 않는 새 입찰 건이다. 새 질문 2개(팀 목표 = 회사 전체 1개인지, 같은 공고 목표+관심 공존) open. 화면규칙은 12-13 밤 반영 끝.
 - 다음 한 걸음: backend-dev(opus)가 R1~R11 설계(①지금 할 것 R2·R5·R9 / ②관심 건 공고별 R3·R7은 159 1a와 함께) → security → -write → qa. 지난 이력 [목표]는 159 첫 조각(목표 건 이력) 뒤, [관심]·♥ 해제 창은 159 1a(097) 뒤. [샘플] 3건 정상 중단(팀 결정)은 유지. 팝업의 1건일 때 바로 열지는 디자인 질문 12-13 미답.
-- 자세히: handoff/agents/planner/2026-12-13_1817_ad4387db.md(3·4·6·7절), handoff/agents/planner/2026-12-13_1101_a01f5b44.md(4·7절), handoff/agents/design-reviewer/2026-12-13_1214_af94d2fb.md(4절 팝업), NEXT 159.
+- 자세히: handoff/agents/planner/2026-12-13_1817_ad4387db.md(3·4·6·7절), handoff/agents/planner/2026-12-13_1101_a01f5b44.md(4·7절), handoff/agents/design-reviewer/2026-12-13_1214_af94d2fb.md(4절 팝업), NEXT 159., 시안 docs/design/2026-12-13_지난이력팝업_시안.html.

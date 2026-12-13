@@ -11875,12 +11875,13 @@
     {
       "id": "Q-2026-12-11-acct-names",
       "askedAt": "2026-12-11T06:10:00+09:00",
-      "status": "answered",
+      "status": "done",
       "answeredAt": "2026-12-11T06:10:00+09:00",
       "source": "사용자 지시(메인 기록)",
       "summary": "시험 계정 이름 성씨+직급 → 알파벳+직급",
       "options": [],
-      "answer": "계정 이름을 A대리처럼 알파벳+직급으로 바꾼다. 12-11 추가 답: 권장안대로 — A대리=김영업, B과장=이영업(팀장), C부장=박영업, D사원=디자이너(최/박 불일치 해소), E대리=권전산, F과장=오전산(팀장), G대리=정예산, H과장=한예산(팀장), 나머지 13개는 I부터 이어 붙임. 12-12 변경: 알파벳 대신 숫자로(1대리~19부부장, 순서는 A~S 그대로). 마스터·비로그인 사용자는 그대로(가정)."
+      "answer": "계정 이름을 A대리처럼 알파벳+직급으로 바꾼다. 12-11 추가 답: 권장안대로 — A대리=김영업, B과장=이영업(팀장), C부장=박영업, D사원=디자이너(최/박 불일치 해소), E대리=권전산, F과장=오전산(팀장), G대리=정예산, H과장=한예산(팀장), 나머지 13개는 I부터 이어 붙임. 12-12 변경: 알파벳 대신 숫자로(1대리~19부부장, 순서는 A~S 그대로). 마스터·비로그인 사용자는 그대로(가정).",
+      "appliedRef": "ef5022ee"
     },
     {
       "id": "Q-2026-12-11-rfp-attach",
@@ -12138,42 +12139,46 @@
     {
       "id": "Q-2026-12-13-dup-count-unit",
       "askedAt": "2026-12-13",
-      "status": "answered",
+      "status": "done",
       "source": "main",
       "summary": "한 기관 목표1+관심1 세는 단위(입찰 대상·사람)",
       "next": "NEXT 183·180① (planner 1101 Q1)",
       "answeredAt": "2026-12-13",
-      "answer": "입찰 공고 1건 기준: 목표는 팀 목표 단위로 1개만, 관심은 개인별 가능하나 같은 공고에 한 사람이 2개 이상 불가. 제안 준비 현황에도 똑같이 적용(한 기관에 공고가 여럿이면 공고마다 같은 원칙)"
+      "answer": "입찰 공고 1건 기준: 목표는 팀 목표 단위로 1개만, 관심은 개인별 가능하나 같은 공고에 한 사람이 2개 이상 불가. 제안 준비 현황에도 똑같이 적용(한 기관에 공고가 여럿이면 공고마다 같은 원칙)",
+      "appliedRef": "a9e4b3cf (화면규칙 반영, 구현은 NEXT 183)"
     },
     {
       "id": "Q-2026-12-13-heart-off-flow",
       "askedAt": "2026-12-13",
-      "status": "answered",
+      "status": "done",
       "source": "main",
       "summary": "제안 준비 중 관심 기관 ♥ 해제 시 흐름(관심 중단 창)",
       "next": "NEXT 183 (1101 Q2)",
       "answeredAt": "2026-12-13",
-      "answer": "권장안 ⓐ 관심 중단 창으로 잇는다"
+      "answer": "권장안 ⓐ 관심 중단 창으로 잇는다",
+      "appliedRef": "a9e4b3cf (화면규칙 반영, 구현은 NEXT 183)"
     },
     {
       "id": "Q-2026-12-13-reopen-history-view",
       "askedAt": "2026-12-13",
-      "status": "answered",
+      "status": "done",
       "source": "main",
       "summary": "다시 시작 때 지난 이력 확인 시 보여줄 것",
       "next": "NEXT 183 (1101 Q3)",
       "answeredAt": "2026-12-13",
-      "answer": "권장안 ⓐ 새 건 + 지난 건 읽기 전용"
+      "answer": "권장안 ⓐ 새 건 + 지난 건 읽기 전용",
+      "appliedRef": "a9e4b3cf (화면규칙 반영, 구현은 NEXT 183)"
     },
     {
       "id": "Q-2026-12-13-reopen-history-target",
       "askedAt": "2026-12-13",
-      "status": "answered",
+      "status": "done",
       "source": "main",
       "summary": "지난 이력 안내를 띄울 대상 건",
       "next": "NEXT 183 (1101 Q4)",
       "answeredAt": "2026-12-13",
-      "answer": "권장안 대신: 팝업에 [관심]·[목표] 두 단추 — 건 없는 쪽은 비활성 색, 건 있는 쪽은 눈에 띄게 활성, 여러 건이면 누르면 아래로 목록 펼침"
+      "answer": "권장안 대신: 팝업에 [관심]·[목표] 두 단추 — 건 없는 쪽은 비활성 색, 건 있는 쪽은 눈에 띄게 활성, 여러 건이면 누르면 아래로 목록 펼침",
+      "appliedRef": "a9e4b3cf (화면규칙 반영, 구현은 NEXT 183)"
     },
     {
       "id": "Q-2026-12-13-history-order",
@@ -12188,20 +12193,22 @@
     {
       "id": "Q-2026-12-13-intellij-jdk8",
       "askedAt": "2026-12-13",
-      "status": "answered",
+      "status": "done",
       "source": "main",
       "summary": "IntelliJ 프로젝트 SDK를 JDK 8로 바꿀지",
       "next": "사용자 PC 설정",
       "answeredAt": "2026-12-13",
-      "answer": "권장안 ⓐ 프로젝트 SDK를 JDK 8로"
+      "answer": "권장안 ⓐ 프로젝트 SDK를 JDK 8로",
+      "appliedRef": "확인만 — 이미 SDK 1.8=C:/dev/jdk8 (0b27ba75 기록)"
     },
     {
       "id": "Q-2026-12-13-stage-no-record",
       "askedAt": "2026-12-13",
-      "status": "open",
+      "status": "closed",
       "source": "main",
       "summary": "다음 약정 확정·준비 기록 없는 목표 기관의 추진 단계 칸",
-      "next": "NEXT 182 — 데이터 확인 뒤 질문 (0949 Q1')"
+      "next": "NEXT 182 — 데이터 확인 뒤 질문 (0949 Q1')",
+      "closedReason": "보류 — 13곳은 모두 샘플 약정(24곳 SAMPLE-n, 12-13 확인), 실사례 없음. 실데이터에 생기면 다시 연다"
     },
     {
       "id": "Q-2026-12-13-stage-kpi",
@@ -12234,6 +12241,54 @@
       "source": "main",
       "summary": "동료 목표 승인 뒤 내 관심 건 처리",
       "next": "NEXT 180 ⑦"
+    },
+    {
+      "id": "Q-2026-12-13-goal-team-scope",
+      "askedAt": "2026-12-13",
+      "status": "open",
+      "source": "main",
+      "summary": "입찰 공고 하나의 목표 = 회사 전체 1개(주인 팀)인지 팀마다 1개인지",
+      "next": "NEXT 183 R2 (planner 1817 질문 1)"
+    },
+    {
+      "id": "Q-2026-12-13-goal-watch-coexist",
+      "askedAt": "2026-12-13",
+      "status": "open",
+      "source": "main",
+      "summary": "같은 공고에 팀 목표 건 진행 중일 때 관심 건 시작 허용 여부(watch-goal-after-peer와 묶음)",
+      "next": "NEXT 183 R5 (planner 1817 질문 2)"
+    },
+    {
+      "id": "Q-2026-12-13-stop-confirm-wording",
+      "askedAt": "2026-12-13",
+      "status": "open",
+      "source": "main",
+      "summary": "중단 확인 창 본문 '제안 사전 준비' → '제안 준비'·조사 '은'",
+      "next": "design-reviewer 1203 P2"
+    },
+    {
+      "id": "Q-2026-12-13-watch-empty-wording",
+      "askedAt": "2026-12-13",
+      "status": "open",
+      "source": "main",
+      "summary": "내 관심 기관 빈 상태 문장(바꿈/지우고 단추만/그대로)",
+      "next": "design-reviewer 1203 P2"
+    },
+    {
+      "id": "Q-2026-12-13-history-popup-single",
+      "askedAt": "2026-12-13",
+      "status": "open",
+      "source": "main",
+      "summary": "지난 이력 팝업 1건일 때 펼침/바로 열기",
+      "next": "design-reviewer 1214 Q1, NEXT 183"
+    },
+    {
+      "id": "Q-2026-12-13-history-popup-wording",
+      "askedAt": "2026-12-13",
+      "status": "open",
+      "source": "main",
+      "summary": "지난 이력 팝업 문장 '작성하던' 유지/변경",
+      "next": "design-reviewer 1214 Q2, NEXT 183"
     }
   ]
 }
