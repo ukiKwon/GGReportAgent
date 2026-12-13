@@ -399,7 +399,11 @@ public class TodayTaskService {
             Map<String, String> stateOf = new HashMap<String, String>();
             for (BidPrep p : preps.selectList()) { stateOf.put(p.getBidCaseId(), p.getStateCd()); }
             Map<String, PrepPlanDate> ptPlan = new HashMap<String, PrepPlanDate>();
-            for (PrepPlanDate d : plans.selectCurrentAll()) { if (TodayTasks.PT.equals(d.getStepCd())) { ptPlan.put(d.getBidCaseId(), d); } }
+            Map<String, PrepPlanDate> duePlan = new HashMap<String, PrepPlanDate>();   // 제안서 작성기한(PROPOSAL) — 영업 줄이 쓰는 같은 BID_PREP_PLAN 소스
+            for (PrepPlanDate d : plans.selectCurrentAll()) {
+                if (TodayTasks.PT.equals(d.getStepCd())) { ptPlan.put(d.getBidCaseId(), d); }
+                else if (TodayTasks.MS_INTERNAL.equals(d.getStepCd())) { duePlan.put(d.getBidCaseId(), d); }
+            }
             boolean designer = V_DESIGNER.equals(view);
             // '내 작업 끝남' = 그 건의 내 팀 작업(TASKS)이 종점 — 디자이너 최종완료, 전산 2차완료(Teams 117~128). 행이 없으면 끝나지 않음
             Set<String> done = new HashSet<String>(board.selectDesignFinalCases(designer ? Teams.DESIGNER_TEAM : Teams.teamOf(me.getRole()),
@@ -412,13 +416,21 @@ public class TodayTaskService {
                 if (bid == null || done.contains(bid)) { continue; }
                 Map<String, String> mk = marks.containsKey(bid) ? marks.get(bid) : Collections.<String, String>emptyMap();
                 boolean submitted = PrepBoardService.DONE.equals(mk.get(PrepSubmitLedger.COL));
-                String sub = submitted || !(c.get("proposal_due_date") instanceof String) ? null : EventSchedules.ymd((String) c.get("proposal_due_date"));
+                // 제출 쪽 날짜(사용자 12-14) — 영업팀이 부여한 제안서 작성기한(PROPOSAL, date_ms=PROPOSAL) 우선, 없을 때만 공고 마감(proposal_due_date, PROPOSAL_SUBMIT). 품의 등록 여부와 무관
+                PrepPlanDate dd = duePlan.get(bid);
+                String own = submitted || dd == null ? null : EventSchedules.ymd(dd.getPlanDate());
+                String sub = submitted ? null : own;
+                String subMs = TodayTasks.MS_INTERNAL;
+                if (!submitted && own == null) {
+                    sub = c.get("proposal_due_date") instanceof String ? EventSchedules.ymd((String) c.get("proposal_due_date")) : null;
+                    subMs = PrepSteps.PROPOSAL_SUBMIT;
+                }
                 PrepPlanDate pd = PrepBoardService.NA.equals(mk.get(TodayTasks.PT)) ? null : ptPlan.get(bid);
                 String ptd = pd == null ? null : EventSchedules.ymd(pd.getPlanDate());
                 if (ptd != null && ptd.compareTo(today) < 0) { ptd = null; }   // 지난 발표는 마감으로 보지 않는다
                 if (submitted && ptd == null) { continue; }                     // 제출을 마쳤고 남은 발표도 없다 — 내 마감이 끝난 건
                 String date = null, ms = null;
-                if (sub != null && (ptd == null || sub.compareTo(ptd) <= 0)) { date = sub; ms = PrepSteps.PROPOSAL_SUBMIT; }
+                if (sub != null && (ptd == null || sub.compareTo(ptd) <= 0)) { date = sub; ms = subMs; }
                 else if (ptd != null) { date = ptd; ms = TodayTasks.PT; }
                 Map<String, Object> m = new LinkedHashMap<String, Object>();
                 m.put("bid_case_id", bid);

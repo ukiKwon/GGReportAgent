@@ -471,6 +471,34 @@ public class ProposalAssignApiTest {
         assertEquals(due, json(getAs("/me/proposal-cases", IT)).path("items").get(0).path("proposal_due_date").asText());
     }
 
+    private JsonNode todayLineOf(String emp) throws Exception {
+        MvcResult r = mockMvc.perform(get("/me/today-tasks").header("X-Emp-No", emp)).andReturn();
+        assertEquals(r.getResponse().getContentAsString(), 200, r.getResponse().getStatus());
+        for (JsonNode n : json(r).path("items")) { if (bid.equals(n.path("bid_case_id").asText())) { return n; } }
+        return null;
+    }
+
+    @Test
+    public void 오늘_할_일_전산_줄은_제안서_작성기한이_있으면_그_날짜_PROPOSAL이고_없으면_공고_마감_PROPOSAL_SUBMIT이다() throws Exception {
+        java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
+        String notice = today.plusDays(9).toString();
+        String own = today.plusDays(5).toString();
+        MvcResult saved = putJson("/bidcases/" + bid + "/prep/plan-dates/FINAL_SUBMIT_DUE", SALES, "{\"plan_date\":\"" + notice + "\",\"base_rev\":0}");
+        assertEquals(saved.getResponse().getContentAsString(), 200, saved.getResponse().getStatus());
+        assignDone(IT, IT_LEAD);
+        JsonNode before = todayLineOf(IT);
+        assertTrue("전산 줄이 있다", before != null);
+        assertEquals(notice, before.path("date").asText());
+        assertEquals("PROPOSAL_SUBMIT", before.path("date_ms").asText());
+        MvcResult own1 = putJson("/bidcases/" + bid + "/prep/plan-dates/PROPOSAL", SALES, "{\"plan_date\":\"" + own + "\",\"base_rev\":0}");
+        assertEquals(own1.getResponse().getContentAsString(), 200, own1.getResponse().getStatus());
+        flushCache();   // 1차 캐시·건 캐시 비움
+        JsonNode after = todayLineOf(IT);
+        assertTrue(after != null);
+        assertEquals(own, after.path("date").asText());
+        assertEquals("PROPOSAL", after.path("date_ms").asText());
+    }
+
     @Test
     public void 내_제안서_담당_건_목록은_담당자만_채워진다() throws Exception {
         assertEquals(0, json(getAs("/me/proposal-cases", IT)).path("items").size());

@@ -153,12 +153,20 @@ test('영업 줄: 기관·단계·문장·서류·날짜 기준·추정·제출 
   assert.ok(portal.todayRowHtml(it({ institution_name: '<b>x</b>' }), {}).indexOf('<b>x</b>') < 0);
 });
 
-test('디자이너·전산 줄: 단계(state_name)·제출 마감/제안발표, 서류·기준·담당자 없음, 작업함으로', function () {
+test('디자이너·전산 줄: 단계(state_name)·날짜 이름(제안 공고마감일/제안발표), 서류·기준·담당자 없음, 작업함으로', function () {
   const h = portal.todayRowHtml(it({ kind_cd: 'DESIGN', state_name: '작성 중', date_ms: 'PROPOSAL_SUBMIT', assignee_names: ['x'], docs_required: 5, docs_ready: 1, date_source: 'MILESTONE' }), { work: true, i: 3, year: 2026 });
   assert.ok(h.indexOf('<li style="--i:3"><button type="button" class="pt-trow" data-pt-go="tasks">') === 0);
-  assert.ok(h.indexOf('<span class="stp">작성 중</span>') > 0 && h.indexOf('<span class="say">제출 마감</span>') > 0);
+  assert.ok(h.indexOf('<span class="stp">작성 중</span>') > 0 && h.indexOf('<span class="say">제안 공고마감일</span>') > 0);
   assert.ok(h.indexOf('class="frac"') < 0 && h.indexOf('class="basis"') < 0 && h.indexOf('class="nm"') < 0 && h.indexOf('data-pt-case') < 0);
   assert.ok(portal.todayRowHtml(it({ state_name: '작성 중', date_ms: 'PT' }), { work: true }).indexOf('<span class="say">제안발표</span>') > 0);
+});
+
+test('디자이너·전산 줄 문구 1214: PROPOSAL → 제안서 작성기한, PROPOSAL_SUBMIT → 제안 공고마감일, 옛 "제출 마감" 없음', function () {
+  const w = function (dm) { return portal.todayRowHtml(it({ state_name: '작성 중', date_ms: dm }), { work: true }); };
+  assert.ok(w('PROPOSAL').indexOf('<span class="say">제안서 작성기한</span>') > 0, 'PROPOSAL');
+  assert.ok(w('PROPOSAL_SUBMIT').indexOf('<span class="say">제안 공고마감일</span>') > 0, 'PROPOSAL_SUBMIT');
+  assert.ok(w('PROPOSAL').indexOf('제출 마감') < 0 && w('PROPOSAL_SUBMIT').indexOf('제출 마감') < 0);
+  assert.strictEqual(T.workSubmit, undefined, 'workSubmit 폐지');
 });
 
 test('목록 규칙(6-4): 서버 순서 그대로 앞 5줄, 나머지는 n건 더', function () {

@@ -87,7 +87,7 @@
     undated: '미정', est: '추정', frac: function (a, b) { return '서류 ' + a + '/' + b; },
     msBasis: function (ms) { return ms + ' 날짜 기준'; },
     msName: { PROPOSAL_SUBMIT: '제안 공고마감일', PROPOSAL: '제안서 작성기한', PT: '제안발표', FIN_COMMITTEE: '금리승인', BIZ_COMMITTEE: '출연금심의위원회', BOARD: '이사회', CEREMONY: '협약식' },
-    workSubmit: '제출 마감', workPt: '제안발표', groupOrg: '마감일 없는 작업', groupSay: function (n) { return '진행 중 ' + n + '건'; },
+    groupOrg: '마감일 없는 작업', groupSay: function (n) { return '진행 중 ' + n + '건'; },
     more: '건 더', openPrep: '제안 준비 현황 열기', openTasks: '작업함 열기',
     stepName: { START: '담당자 지정', NOTICE_CHECK: '입찰공고확인', INST_ANALYSIS: '기관 정보 분석', PROFIT: '수익성분석', FIN_COMMITTEE: '금리승인',
       BIZ_COMMITTEE: '출연금심의위원회', BOARD: '이사회', PREP_PLAN: '담당자 및 마감일정', PREP_WRITE: '제안서 및 서류', PREP_APPR: '제안서 품의',
@@ -727,7 +727,8 @@
     const org = '<span class="org" title="' + esc(name) + '">' + esc(name) + '</span>';
     const style = ' style="--i:' + nz(o.i, 0) + '"';
     if (o.work) {
-      const say = it.date_ms === 'PT' ? T.workPt : (it.date_ms === 'PROPOSAL_SUBMIT' || it.date_ms === 'PROPOSAL' ? T.workSubmit : '');
+      // 줄 문구 = 날짜 이름표(msName): 제안서 작성기한 · 제안 공고마감일 · 제안발표
+      const say = it.date_ms === 'PT' || it.date_ms === 'PROPOSAL' || it.date_ms === 'PROPOSAL_SUBMIT' ? T.msName[it.date_ms] : '';
       return '<li' + style + '><button type="button" class="pt-trow" data-pt-go="tasks">' + when + '<span class="body"><span class="l1">' + org + '<span class="stp">' + esc(it.state_name || '') + '</span></span>' +
         '<span class="l2"><span class="say">' + esc(say) + '</span></span></span></button></li>';
     }
