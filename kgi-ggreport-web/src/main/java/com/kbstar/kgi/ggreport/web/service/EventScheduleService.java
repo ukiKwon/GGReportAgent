@@ -75,11 +75,13 @@ public class EventScheduleService {
     private final OrgUnitMapper units;
     private final PrepAudit audit;
     private final PrepLeadLock leadLock;
+    private final PrepLostFinishService lostFinish;   // 12-14 — 탈락 마무리 건의 협약식 저장 차단
 
     public EventScheduleService(PrepMapper preps, BidAssignmentMapper assignMapper, BidAssignmentService assignments,
                                 EventScheduleMapper mapper, PrepBoardMapper board, PrepMeetingDates meetings, OrgUnitMapper units, PrepAudit audit,
-                                PrepLeadLock leadLock) {
+                                PrepLeadLock leadLock, PrepLostFinishService lostFinish) {
         this.leadLock = leadLock;
+        this.lostFinish = lostFinish;
         this.preps = preps;
         this.assignMapper = assignMapper;
         this.assignments = assignments;
@@ -142,6 +144,9 @@ public class EventScheduleService {
         EventSchedules.DateIn dv = EventSchedules.validateDate(in, ev);   // plan_base_rev 없으면 날짜 그대로(옛 화면 호환)
         if (!PrepBoardService.CHECK_STATES.contains(state)) {
             throw EventSchedules.coded(409, "STATE_CHANGED", "그 사이 상태가 바뀌었습니다. 새로 고친 뒤 다시 시도하세요.");
+        }
+        if (EventSchedules.CEREMONY.equals(ev) && lostFinish.isFinished(bidCaseId)) {   // 12-14 — 건 행 잠금 뒤. 같은 값 저장도 막는다(입력 자체가 꺼져 있음)
+            throw EventSchedules.coded(409, "LOST_FINISHED", PrepLostFinishService.CEREMONY_BLOCKED_MSG);
         }
         Map<String, String> marks = new HashMap<String, String>();
         for (PrepBoardCheck k : preps.selectStageMarksOf(bidCaseId)) { marks.put(k.getColCd(), k.getMarkCd()); }

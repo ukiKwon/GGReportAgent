@@ -1903,6 +1903,7 @@
     date: '협약 일자', time: '시작 시각', place: '장소', ph: '예: 기관 본관 3층 대회의실', saved: '협약식 일시·장소를 저장했습니다.', dateNeed: '협약 일자를 고르세요.',
     perm: '협약식 일시·장소는 이 건의 담당 영업·영업팀장·영업부장만 고칠 수 있습니다.', tbd: '협약 일자는 미정으로 둘 수 없습니다.',
     closed: '협약식이 완료되었거나 끝난 건이라 고칠 수 없습니다.', nonTarget: '협약식이 비대상이라 고칠 수 없습니다.',
+    lostFin: '탈락으로 제안 준비를 마쳐 협약식 일시·장소를 적을 수 없습니다. [새로 고침]으로 최신 상태를 확인하세요.',
   };
   pt.CER = CER;
   pt.cerErrText = function (status, code) {
@@ -1912,12 +1913,24 @@
     if (st === 400 && c === 'TBD_NOT_ALLOWED') return CER.tbd;
     if (st === 409 && c === 'CASE_CLOSED') return CER.closed;
     if (st === 409 && c === 'STAGE_NON_TARGET') return CER.nonTarget;
+    if (st === 409 && c === 'LOST_FINISHED') return CER.lostFin;
     return pt.ptErrText(status, code);
   };
   pt.ceremonyHtml = function (view, m, done) {
     const v = view || {};
     if (v.ceremony_state !== 'ok' && v.ceremony_state !== 'unknown') return '';
     const K = T.p4, p = pt.cerInfoOf(v), st = (m && m.cerSave) || {};
+    const fin = pt.finCell(v, 'CEREMONY');   // 결과발표 '탈락' 마무리(12-14): 칸은 그대로 두고 모두 비활성 — 저장된 값만 읽는다. 안내 문장 없이 말풍선(title)만
+    if (fin && p.state === 'ok') {
+      const dis = ' disabled aria-disabled="true"', tt = ' title="' + esc(pt.FIN.name) + '"';
+      const fcell = function (id, label, input, cls) { return '<div class="cer-f' + (cls || '') + '"><label class="pt-lbl" for="' + id + '">' + label + '</label>' + input + '</div>'; };
+      return '<div class="ts-sec ts-pt ts-cer is-fin"' + tt + '><div class="cer-row">' +
+        fcell('cer-date', CER.date, '<input id="cer-date" type="date" value="' + esc(p.date) + '"' + dis + '>') +
+        fcell('cer-time', CER.time, '<input id="cer-time" type="time" step="600" value="' + esc(p.hm) + '"' + dis + '>') +
+        fcell('cer-place', CER.place, '<input id="cer-place" type="text" maxlength="' + K.ptPlaceMax + '" value="' + esc(p.place) + '" autocomplete="off"' + dis + '>', ' grow') +
+        '<button type="button" id="cer-save" data-act="cer-save"' + dis + tt + '>' + esc(K.ptSave) + '</button></div>' +
+        '<p class="pa-err" id="cer-err" role="alert">' + esc(str(st.err)) + '</p></div>';
+    }
     if (p.state !== 'ok' || !p.canEdit || done) {
       const val = function (y) { return y ? esc(y) : esc(K.ptEmpty); };
       return (p.state !== 'ok' ? note(K.unknown) : '') + '<dl class="ts-facts"><div><dt>' + CER.date + '</dt><dd>' + val(p.date) + '</dd></div><div><dt>' + CER.time + '</dt><dd>' + val(p.hm) +

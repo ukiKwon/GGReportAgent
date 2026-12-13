@@ -423,6 +423,20 @@ test('협약식(12-11): 협약 일자·시작 시각·장소 한 행, 완료로 
   assert.ok(/ui\('prep_detail', 'ceremony_save'\)/.test(PREP_SRC));
 });
 
+test('협약식(12-14): 탈락 마무리면 일자·시각·장소·저장이 비활성, 마무리가 아니면 기존대로, 409 LOST_FINISHED 문구', function () {
+  const cer = { ceremony: { date: '2027-01-05', start_time: '14:00', place: '본관', base_rev: 1, plan_base_rev: 2 }, ceremony_state: 'ok', can_edit_ceremony: true };
+  const i = idxOf('CEREMONY');
+  const fin = pt.bodyHtml(model(view('IN_PROGRESS', Object.assign({ lost_finish: { finished: true }, lost_finish_cols: ['CEREMONY'] }, cer)), i));
+  ['cer-date', 'cer-time', 'cer-place', 'cer-save'].forEach(function (id) {
+    assert.ok(new RegExp('id="' + id + '"[^>]*disabled aria-disabled="true"').test(fin), id);
+  });
+  assert.ok(fin.indexOf('2027-01-05') > 0 && fin.indexOf('title="탈락으로 마침"') > 0);
+  const open = pt.bodyHtml(model(view('IN_PROGRESS', Object.assign({ lost_finish: { finished: false }, lost_finish_cols: ['CEREMONY'] }, cer)), i));
+  assert.ok(open.indexOf('id="cer-date"') > 0 && !/id="cer-date"[^>]*disabled/.test(open));
+  assert.strictEqual(pt.cerErrText(409, 'LOST_FINISHED'), pt.CER.lostFin);
+  assert.ok(/pt\.finCell\(v, 'CEREMONY'\)/.test(PREP_SRC));
+});
+
 test('기관 상세 머리 띠(12-11): origin_cd WATCH면 관심 기관, 아니면 목표 기관', function () {
   assert.ok(prep.bandHtml({ origin_cd: 'WATCH' }).indexOf('class="gw-band watch"') > 0 && prep.bandHtml({ origin_cd: 'WATCH' }).indexOf('관심 기관') > 0);
   assert.ok(prep.bandHtml({ origin_cd: 'GOAL' }).indexOf('목표 기관') > 0 && prep.bandHtml({}).indexOf('gw-band goal') > 0);

@@ -43,6 +43,9 @@ public class PrepLostFinishService {
             "ATM", "KB_CARD", "IT_BUILD", "VIP", "RATE_APPROVAL",
             "CEREMONY"));
 
+    /** 12-14 — 마무리된 건의 협약식(일시·장소·협약 일자) 저장을 막을 때의 409 LOST_FINISHED 문구(EventScheduleService·PrepPlanService 공용). */
+    public static final String CEREMONY_BLOCKED_MSG = "탈락으로 마무리한 건이라 협약식을 적지 않습니다. 결과발표를 바꾸면 다시 적을 수 있습니다.";
+
     private final PrepLostFinishMapper mapper;
     private final PrepBoardMapper boards;
     private final PrepMapper preps;

@@ -191,10 +191,12 @@ public class ExecHomeService {
     private final EventSchedReader reader;
     private final ItAssignMapper itItems;
     private final PrepDocMapper docMapper;
+    private final PrepLostFinishService lostFinish;   // 12-14 — 주요 일정 협약식 줄의 lost_finished
 
     public ExecHomeService(PrepMapper preps, PrepBoardMapper board, PrepPlanMapper plans, ExtCheckMapper extChecks,
                            OrgUnitMapper units, PrepService prep, PrepStageService stageSvc, BidAssignmentService assignments,
-                           EventSchedReader reader, ItAssignMapper itItems, PrepDocMapper docMapper) {
+                           EventSchedReader reader, ItAssignMapper itItems, PrepDocMapper docMapper, PrepLostFinishService lostFinish) {
+        this.lostFinish = lostFinish;
         this.itItems = itItems;
         this.docMapper = docMapper;
         this.preps = preps;
@@ -319,6 +321,7 @@ public class ExecHomeService {
         List<Map<String, Object>> rows = new ArrayList<Map<String, Object>>();
         List<String[]> audited = new ArrayList<String[]>();
         Set<String> seen = new HashSet<String>();
+        Set<String> lostFinishedIds = manage ? lostFinish.finishedCaseIds() : Collections.<String>emptySet();
         for (Snap s : snaps) {
             BidPrep p = s.p;
             String bid = p.getBidCaseId();
@@ -373,6 +376,7 @@ public class ExecHomeService {
                     m.put("memo", mayEdit && es != null ? es.getMemo() : null);   // F11 — 고칠 수 있는 사람에게만
                     m.put("can_edit", editableNow);
                     m.put("can_edit_date", editableNow && !EventScheduleService.boardDateDenied(ev, me, s.emps));   // 이사회 날짜는 담당만(S1)
+                    m.put("lost_finished", EventSchedules.CEREMONY.equals(ev) && lostFinishedIds.contains(bid));   // 12-14 — 탈락 마무리 건의 협약식 줄(저장은 409 LOST_FINISHED)
                     m.put("attend_field", myField);   // 12-08 — 내 참석 칸(CEO·EXEC_HEAD·DEPT_HEAD·null)
                     // 사용자 12-08 — 끝난 건·지난 행사도 내 참석은 고친다(saveMyAttend 와 같은 판정: 상태·대상 아님)
                     // 12-12 부장 = 통째 저장 범위(mayEdit, 끝난 건 여부 무관) 또는 범위 밖이지만 내 부서가 참석 목록에 있는 줄(빼기)

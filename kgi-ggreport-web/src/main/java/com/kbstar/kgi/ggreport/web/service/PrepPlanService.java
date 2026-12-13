@@ -49,9 +49,11 @@ public class PrepPlanService {
     private final PrepMeetingDates meetings;
     private final ExtCheckMapper extChecks;
     private final PrepLeadLock leadLock;
+    private final PrepLostFinishService lostFinish;   // 12-14 — 탈락 마무리 건의 협약 일자 저장 차단
 
     public PrepPlanService(PrepMapper preps, PrepPlanMapper mapper, PrepService prep, BidAssignmentService assignments, PrepAudit audit,
-                           PrepMeetingDates meetings, ExtCheckMapper extChecks, PrepLeadLock leadLock) {
+                           PrepMeetingDates meetings, ExtCheckMapper extChecks, PrepLeadLock leadLock, PrepLostFinishService lostFinish) {
+        this.lostFinish = lostFinish;
         this.preps = preps; this.mapper = mapper; this.prep = prep; this.assignments = assignments; this.audit = audit;
         this.meetings = meetings;
         this.extChecks = extChecks;
@@ -112,6 +114,9 @@ public class PrepPlanService {
         if (base == null || base.intValue() < 0) { throw coded(400, "BAD_VALUE", "base_rev가 필요합니다."); }
         if (!PrepBoardService.CHECK_STATES.contains(state)) {
             throw coded(409, "STATE_CHANGED", "그 사이 상태가 바뀌었습니다. 새로 고친 뒤 다시 시도하세요.");
+        }
+        if ("CEREMONY".equals(step) && lostFinish.isFinished(bidCaseId)) {   // 12-14 — 건 행 잠금 뒤. 같은 값 저장도 막는다
+            throw coded(409, "LOST_FINISHED", PrepLostFinishService.CEREMONY_BLOCKED_MSG);
         }
         if (isClosed(bidCaseId)) { throw coded(409, "CASE_CLOSED", "끝난 건은 날짜를 고칠 수 없습니다."); }
         boolean dateExcept = PrepLeadLock.DATE_EXCEPT_STEPS.contains(step);

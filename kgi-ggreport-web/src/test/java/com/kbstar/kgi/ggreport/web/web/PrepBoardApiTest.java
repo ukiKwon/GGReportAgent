@@ -1651,6 +1651,76 @@ public class PrepBoardApiTest {
         assertFalse(json(same).path("saved").asBoolean());
     }
 
+    // ── 12-14 마무리 건의 협약식(일시·장소·협약 일자) 저장 차단 ─────────────────────────
+
+    private MvcResult ceremonySave(String emp, String bid, int base) throws Exception {
+        String body = "{\"start_time\":\"14:00\",\"place\":\"가상 회의실\",\"attend_ceo\":\"UNSET\",\"attend_exec_head\":\"UNSET\","
+                + "\"attend_dept_head\":\"UNSET\",\"memo\":null,\"base_rev\":" + base + "}";
+        return mockMvc.perform(put("/bidcases/" + bid + "/prep/ceremony").contentType(MediaType.APPLICATION_JSON)
+                .content(body.getBytes(StandardCharsets.UTF_8)).header("X-Emp-No", emp)
+                .header("X-Screen-Id", "prep_detail").header("X-Button-Id", "ceremony_save")).andReturn();
+    }
+
+    private MvcResult ceremonyDate(String emp, String bid, int base) throws Exception {
+        return mockMvc.perform(put("/bidcases/" + bid + "/prep/plan-dates/CEREMONY").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plan_date\":\"" + ymd(30) + "\",\"base_rev\":" + base + "}").header("X-Emp-No", emp)).andReturn();
+    }
+
+    private int ceremonyRows(String bid) {
+        return count("SELECT COUNT(*) FROM BID_EVENT_SCHED WHERE BID_CASE_ID=? AND EVENT_CD='CEREMONY'", bid)
+                + count("SELECT COUNT(*) FROM BID_PREP_PLAN WHERE BID_CASE_ID=? AND STEP_CD='CEREMONY'", bid);
+    }
+
+    @Test
+    public void LF18_마무리_건의_협약식_일시_장소_저장은_409_LOST_FINISHED고_줄이_늘지_않으며_실패_감사가_남는다() throws Exception {
+        String bid = opened(INST);
+        assertEquals(200, finish(MEMBER2, bid, 0).getResponse().getStatus());
+        MvcResult r = ceremonySave(MEMBER2, bid, 0);
+        assertEquals(r.getResponse().getContentAsString(), 409, r.getResponse().getStatus());
+        assertEquals("LOST_FINISHED", json(r).path("detail").path("code").asText());
+        assertEquals(0, ceremonyRows(bid));
+        assertEquals("같은 값(변경 없음)도 막는다", 409, ceremonySave(MEMBER2, bid, 0).getResponse().getStatus());
+    }
+
+    @Test
+    public void LF19_마무리_건의_협약_일자_저장_plan_dates_CEREMONY도_409_LOST_FINISHED다() throws Exception {
+        String bid = opened(INST);
+        assertEquals(200, finish(MEMBER2, bid, 0).getResponse().getStatus());
+        MvcResult r = ceremonyDate(MEMBER2, bid, 0);
+        assertEquals(r.getResponse().getContentAsString(), 409, r.getResponse().getStatus());
+        assertEquals("LOST_FINISHED", json(r).path("detail").path("code").asText());
+        assertEquals(0, ceremonyRows(bid));
+    }
+
+    @Test
+    public void LF20_탈락만_저장한_건은_기존_CASE_CLOSED_마무리_건은_LOST_FINISHED_결과를_WON으로_바꾸면_다시_200() throws Exception {
+        String open = opened(INST);
+        assertEquals(200, check(MEMBER2, open, "RESULT", mark("LOST", 0)).getResponse().getStatus());   // 탈락만 저장(마무리 없음) — 결과가 탈락이면 협약식 일정은 이미 닫힘
+        MvcResult a = ceremonySave(MEMBER2, open, 0);
+        assertEquals(a.getResponse().getContentAsString(), 409, a.getResponse().getStatus());
+        assertEquals("CASE_CLOSED", json(a).path("detail").path("code").asText());
+        assertFalse("LOST_FINISHED이 아니라 CASE_CLOSED여야 한다", "LOST_FINISHED".equals(json(a).path("detail").path("code").asText()));
+        String bid = opened("dobong");
+        assertEquals(200, finish(MEMBER2, bid, 0).getResponse().getStatus());
+        assertEquals(409, ceremonySave(MEMBER2, bid, 0).getResponse().getStatus());
+        assertEquals(200, check(MEMBER2, bid, "RESULT", mark("WON", 1)).getResponse().getStatus());
+        MvcResult again = ceremonySave(MEMBER2, bid, 0);
+        assertEquals(again.getResponse().getContentAsString(), 200, again.getResponse().getStatus());
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_EVENT_SCHED WHERE BID_CASE_ID=? AND EVENT_CD='CEREMONY'", bid));
+    }
+
+    @Test
+    public void LF21_마무리_건의_다른_행사_PT_저장은_막지_않는다() throws Exception {
+        String bid = opened(INST);
+        assertEquals(200, finish(MEMBER2, bid, 0).getResponse().getStatus());
+        MvcResult r = mockMvc.perform(put("/bidcases/" + bid + "/prep/presentation").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"start_time\":\"14:00\",\"place\":\"가상\",\"attend_ceo\":\"UNSET\",\"attend_exec_head\":\"UNSET\",\"attend_dept_head\":\"UNSET\",\"base_rev\":0}"
+                        .getBytes(StandardCharsets.UTF_8)).header("X-Emp-No", MEMBER2)
+                .header("X-Screen-Id", "prep_detail").header("X-Button-Id", "pt_save")).andReturn();
+        assertFalse(r.getResponse().getContentAsString(), 409 == r.getResponse().getStatus()
+                && "LOST_FINISHED".equals(json(r).path("detail").path("code").asText()));
+    }
+
     @Test
     public void LF17_마무리의_base_rev가_어긋나면_409_STALE_CHECK이고_마무리_줄_쪽지_감사가_없다() throws Exception {
         String bid = opened(INST);

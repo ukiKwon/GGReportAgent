@@ -385,17 +385,22 @@ test('boardUrl: 첫 요청은 scope 없이, 범위를 알면 scope를, 끝난 �
   assert.strictEqual(pb.boardUrl('all', false), '/prep-board', '모르는 값은 싣지 않는다');
 });
 
-test('scopeNoteText·liveText: 팀·부서일 때만 안내, team_resolved:false는 앞에 결재선 안내', function () {
-  assert.strictEqual(pb.scopeNoteText('mine', true), '');
-  assert.strictEqual(pb.scopeNoteText('', true), '');
-  assert.strictEqual(pb.scopeNoteText('team', true), pb.T.scopeNote);
-  assert.strictEqual(pb.scopeNoteText('dept', true), pb.T.scopeNoteDept);
-  assert.strictEqual(pb.scopeNoteText('dept', false), pb.T.scopeNoteDept, '부서는 team_resolved와 무관');
-  const t = pb.scopeNoteText('team', false);
-  assert.ok(t.indexOf('상위 결재자(소속 팀장)가 지정되지 않아 팀 작업에 내가 담당하거나 시작한 기관만 나옵니다. 시스템 관리자에게 상위 결재자 지정을 요청하세요.') === 0 && t.indexOf(pb.T.scopeNote) > 0);
-  assert.ok(pb.T.scopeNote.indexOf('그 밖의 담당 미정 기관은 부서 작업에서') > 0 && pb.T.scopeNote.indexOf('개설 승인') < 0 && pb.T.scopeNoteDept.indexOf('담당 미정') > 0);
+test('liveText, 범위 안내 줄 삭제: pb-scope-note·scopeNote가 index.html·prepboard.js에 없다(사용자 12-14)', function () {
+  assert.ok(HTML.indexOf('pb-scope-note') < 0 && SRC.indexOf('pb-scope-note') < 0 && SRC.indexOf('scopeNote') < 0);
+  assert.ok(typeof pb.scopeNoteText === 'undefined');
   assert.strictEqual(pb.liveText('team', 12), '팀 작업, 기관 12곳');
   assert.strictEqual(pb.liveText('mine', 0), '내 작업, 기관 0곳');
+});
+
+test('결재선 미지정 띠(#pb-warn): 팀 작업이고 teamResolved=false일 때만 경고 띠, 아니면 빈 글(사용자 12-14)', function () {
+  const h = pb.scopeWarnHtml('team', false);
+  assert.ok(h.indexOf('상위 결재자 미지정') > 0 && h.indexOf('팀 작업에 내가 담당하거나 시작한 기관만 나옵니다. 시스템 관리자에게 상위 결재자 지정을 요청하세요.') > 0);
+  assert.ok(h.indexOf('warn') > 0 && h.indexOf('role="status"') > 0 && h.indexOf('<button') < 0, '경고 모양·status·닫기 단추 없음');
+  assert.strictEqual(pb.scopeWarnHtml('team', true), '');
+  assert.strictEqual(pb.scopeWarnHtml('mine', false), '');
+  assert.strictEqual(pb.scopeWarnHtml('dept', false), '', '부서 작업 안내는 없다');
+  assert.ok(/<div id="pb-note" hidden><\/div>\s*<div id="pb-warn" hidden><\/div>/.test(HTML), '#pb-note와 별개 자리');
+  assert.ok(SRC.indexOf('scopeNote') < 0);
 });
 
 test('countHtml·emptyModel·readOnlyAll', function () {
@@ -408,10 +413,10 @@ test('countHtml·emptyModel·readOnlyAll', function () {
   assert.strictEqual(acts(m0), 'map:목표/관심 기관 설정 열기|scope-team:팀 작업 보기');
   assert.deepStrictEqual(pb.emptyModel(0, 0, {}), m0, '범위를 모르면 내 작업');
   const mt = pb.emptyModel(0, 0, { scope: 'team' });
-  assert.strictEqual(mt.text, '우리 팀이 담당이거나 시작한 기관이 없습니다. 그 밖의 담당 미정 기관은 부서 작업에서 봅니다.');
+  assert.strictEqual(mt.text, '우리 팀이 담당이거나 시작한 기관이 없습니다.');
   assert.strictEqual(acts(mt), 'scope-dept:부서 작업 보기');
   const ms = pb.emptyModel(0, 0, { scope: 'team', teamResolved: false });
-  assert.strictEqual(ms.text, '내가 담당하거나 시작한 기관이 없습니다. 그 밖의 담당 미정 기관은 부서 작업에서 봅니다.');
+  assert.strictEqual(ms.text, '내가 담당하거나 시작한 기관이 없습니다.');
   assert.strictEqual(acts(ms), 'scope-dept:부서 작업 보기');
   assert.strictEqual(pb.emptyModel(0, 0, { scope: 'team', teamResolved: true }).text, pb.T.emptyTeam, '결재선이 있으면 팀 문구');
   assert.strictEqual(pb.emptyModel(0, 0, { scope: 'dept', teamResolved: false }).text, pb.T.emptyDept, '부서는 team_resolved와 무관');
@@ -554,7 +559,7 @@ test('현황 표 아래 범례: #pb-info 없음, 범례는 표 상자 뒤, 머�
   assert.ok(SRC.indexOf('paintInfo') < 0 && SRC.indexOf('infoHtml') < 0 && SRC.indexOf('infoStart') < 0);
   const iScroll = HTML.indexOf('id="pb-scroll"'), iLegend = HTML.indexOf('id="pb-legend"');
   assert.ok(iScroll > 0 && iLegend > iScroll, '범례는 #pb-scroll 뒤');
-  assert.ok(HTML.indexOf('id="pb-scope-note"') < iScroll && HTML.indexOf('id="pb-ro"') < iScroll, '안내 줄·읽기 전용 안내는 표 위');
+  assert.ok(HTML.indexOf('id="pb-ro"') < iScroll, '읽기 전용 안내는 표 위');
   assert.ok(pb.legendHtml().indexOf('<span class="pb-lh">표시</span>') === 0);
   assert.ok(/\.pb-legend \.pb-lh \{[^}]*color:var\(--fg\);[^}]*font-weight:700;/.test(HTML));
 });
@@ -784,7 +789,7 @@ test('소스 규칙: 서버 값을 넣는 마크업은 모두 esc를 거친다(�
   // innerHTML·outerHTML 대입 줄: 허용된 조립 함수(pb.*Html·stateBox·옵션)만
   SRC.split('\n').forEach(function (line, i) {
     if (!/\.(innerHTML|outerHTML)\s*=/.test(line)) return;
-    assert.ok(/pb\.(tableHtml|cellHtml|menuHtml|countHtml|legendHtml|notifyBandHtml)|stateBox\(|esc\(o\.(value|label)\)|= ''/.test(line), 'L' + (i + 1) + ': ' + line.trim());
+    assert.ok(/pb\.(tableHtml|cellHtml|menuHtml|countHtml|legendHtml|notifyBandHtml|scopeWarnHtml)|stateBox\(|esc\(o\.(value|label)\)|= ''/.test(line), 'L' + (i + 1) + ': ' + line.trim());
   });
   assert.ok(!/\$\{/.test(SRC), '템플릿 문자열 보간 없음');
 });
@@ -811,7 +816,7 @@ test('prep.openCase·상세 요청 화면 이름: 표에서 연 상세만 prep_d
 // ── index.html (main이 마크업·script·CSS를 넣은 뒤부터 켜진다) ──
 test('index.html: 표 마크업·script 순서·CSS 규칙(들어간 경우에만)', function () {
   if (HTML.indexOf('id="pp-board"') < 0 && HTML.indexOf('js/prepboard.js') < 0) return;
-  ['pp-board', 'pb-title', 'pb-scope', 'pb-scope-note', 'pb-q', 'pb-ended', 'pb-count', 'pb-at', 'pb-refresh', 'pb-legend', 'pb-ro', 'pb-err', 'pb-scroll', 'pb-live'].forEach(function (id) {
+  ['pp-board', 'pb-title', 'pb-scope', 'pb-q', 'pb-ended', 'pb-count', 'pb-at', 'pb-refresh', 'pb-legend', 'pb-ro', 'pb-err', 'pb-scroll', 'pb-live'].forEach(function (id) {
     assert.ok(HTML.indexOf('id="' + id + '"') > 0, id);
   });
   ['pp-root', 'pp-gate', 'pp-wrap', 'pp-list', 'pp-pane', 'pp-case', 'pp-modal'].forEach(function (id) { assert.ok(HTML.indexOf('id="' + id + '"') > 0, id); });
@@ -842,18 +847,15 @@ test('조회 범위 세그먼트 마크업: 그룹 이름·단추 3개·aria-pre
   const i = HTML.indexOf('<div class="pb-scope"');
   assert.ok(i > 0, '세그먼트 있음');
   const g = HTML.slice(i, HTML.indexOf('</div>', i));
-  assert.ok(g.indexOf('id="pb-scope"') > 0 && g.indexOf('role="group"') > 0 && g.indexOf('aria-label="조회 범위"') > 0 && g.indexOf('aria-describedby="pb-scope-note"') > 0);
+  assert.ok(g.indexOf('id="pb-scope"') > 0 && g.indexOf('role="group"') > 0 && g.indexOf('aria-label="조회 범위"') > 0 && g.indexOf('aria-describedby') < 0);
   assert.deepStrictEqual(g.match(/<button type="button" class="pb-sc" data-scope="(mine|team|dept)" aria-pressed="(true|false)">[^<]+<\/button>/g), [
     '<button type="button" class="pb-sc" data-scope="mine" aria-pressed="true">내 작업</button>',
     '<button type="button" class="pb-sc" data-scope="team" aria-pressed="false">팀 작업</button>',
     '<button type="button" class="pb-sc" data-scope="dept" aria-pressed="false">부서 작업</button>']);
   assert.ok(HTML.indexOf('id="pb-q"') > HTML.indexOf('id="pb-scope"'), '검색은 범위 뒤');
   assert.ok(HTML.indexOf('id="pb-who"') < 0 && HTML.indexOf('담당자 <select') < 0);
-  assert.ok(/<p id="pb-scope-note" class="pb-legend" hidden>[^<]*그 밖의 담당 미정 기관은 부서 작업에서[^<]*<\/p>/.test(HTML));
-  assert.ok(HTML.indexOf('id="pb-scope-note"') < HTML.indexOf('id="pb-legend"'), '안내 줄은 범례 앞');
   assert.ok(/\.pb-sc\[aria-pressed="true"\] \{[^}]*font-weight:700;/.test(HTML) && /\.pb-sc:focus-visible \{/.test(HTML) && /\.pb-scope \{ display:inline-flex; \}/.test(HTML));
   // JS 문구와 마크업이 같은 말
-  assert.ok(HTML.indexOf(pb.T.scopeNote) > 0);
   ['scopeMine', 'scopeTeam', 'scopeDept'].forEach(function (k) { assert.ok(g.indexOf('>' + pb.T[k] + '<') > 0, k); });
 });
 
@@ -941,10 +943,10 @@ function withScopeEls(fn) {
       pressed[s] = 'true';
       return { getAttribute: function (k) { return k === 'data-scope' ? s : null; }, setAttribute: function (k, v) { if (k === 'aria-pressed') pressed[s] = v; } };
     });
-    const els = { 'pb-scope': { querySelectorAll: function () { return chips; } }, 'pb-scope-note': { hidden: true, textContent: '' }, 'pb-live': { textContent: '' }, 'pb-err': { textContent: '' } };
+    const els = { 'pb-scope': { querySelectorAll: function () { return chips; } }, 'pb-live': { textContent: '' }, 'pb-err': { textContent: '' } };
     const orig = ENV.doc.getElementById;
     ENV.doc.getElementById = function (id) { return has(els, id) ? els[id] : orig(id); };
-    try { await fn({ pressed: pressed, note: els['pb-scope-note'], live: els['pb-live'], err: els['pb-err'] }); }
+    try { await fn({ pressed: pressed, live: els['pb-live'], err: els['pb-err'] }); }
     finally { ENV.doc.getElementById = orig; }
   });
 }
@@ -983,12 +985,9 @@ test('범위 칩: 응답 scope가 눌림·안내 줄을 정하고, 칩을 누르
   h.pend[0].res(scopeData('team', ['청주시', '진주시'], { team_resolved: false }));
   await flush();
   assert.deepStrictEqual([e.pressed.mine, e.pressed.team, e.pressed.dept], ['false', 'true', 'false']);
-  assert.strictEqual(e.note.hidden, false);
-  assert.ok(e.note.textContent.indexOf('상위 결재자(소속 팀장)가 지정되지 않아 팀 작업에 내가 담당하거나 시작한 기관만 나옵니다.') === 0);
   assert.ok(ENV.box.innerHTML.indexOf('청주시') >= 0 && ENV.box.innerHTML.indexOf('진주시') >= 0, 'is_mine=false 줄도 그대로');
   ENV.L.click({ target: btnOf({ 'data-scope': 'mine' }) });
   assert.deepStrictEqual([e.pressed.mine, e.pressed.team, e.pressed.dept], ['true', 'false', 'false'], '누르자마자 눌린 모양');
-  assert.strictEqual(e.note.hidden, true, '내 작업은 안내 줄 없음');
   assert.ok(ENV.box.innerHTML.indexOf(pb.T.loading) >= 0, '표 자리에 불러오는 중');
   h.pend[1].res(scopeData('mine', ['청주시']));
   await flush();
@@ -997,8 +996,6 @@ test('범위 칩: 응답 scope가 눌림·안내 줄을 정하고, 칩을 누르
   h.pend[2].res(scopeData('dept', ['청주시', '진주시', '서울시']));
   await flush();
   assert.strictEqual(e.live.textContent, '부서 작업, 기관 3곳');
-  assert.strictEqual(e.note.hidden, false);
-  assert.strictEqual(e.note.textContent, pb.T.scopeNoteDept, '부서는 결재선 안내 없이 부서 안내만');
 }));
 
 test('범위 칩: 불러오기 실패는 칩 상태를 유지하고 [다시 시도]가 같은 범위로 다시 부른다', withScopeEls(async function (e) {

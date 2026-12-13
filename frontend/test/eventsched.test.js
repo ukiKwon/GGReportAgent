@@ -216,6 +216,23 @@ test('수정 팝업 마크업: 예정 날짜 칸·시각·[취소][저장] 순�
   assert.ok(/id="evs-dept-hint">부장 참석을 고르면 부서를 고를 수 있습니다/.test(q) && /id="evs-dept-hint" hidden>/.test(p));
 });
 
+test('탈락 마무리 협약식 줄(lost_finished): 수정 창의 입력·저장이 모두 disabled·aria-disabled·title, 다른 행은 그대로, 409 LOST_FINISHED는 서버 글(12-14)', function () {
+  const lost = ev({ event_cd: 'CEREMONY', lost_finished: true, attend_dept_head: 'ATTEND', attend_dept_cds: ['D1'], attend_dept_names: ['지자체영업부'] });
+  const p = es.editHtml(lost, DATA.dept_options, TODAY);
+  assert.ok(/id="evs-date"[^>]*disabled aria-disabled="true" title="탈락으로 마침"/.test(p));
+  assert.ok(/id="evs-time"[^>]*disabled aria-disabled="true"/.test(p) && /id="evs-place"[^>]*disabled/.test(p) && /id="evs-memo"[^>]*disabled/.test(p));
+  assert.ok(/id="evs-save" class="dlg-go" disabled aria-disabled="true" title="탈락으로 마침"/.test(p));
+  assert.ok(/data-evs-att="ceo" data-v="ATTEND" aria-pressed="[a-z]+" disabled/.test(p) && /name="evs-dept" value="D1" checked disabled/.test(p));
+  assert.ok(/id="evs-cancel"(?![^>]*disabled)/.test(p), '[취소]는 열려 있다');
+  assert.strictEqual(es.dateDisabled(lost, false), true);
+  const normal = es.editHtml(ev({ event_cd: 'CEREMONY' }), DATA.dept_options, TODAY);
+  assert.ok(normal.indexOf('탈락으로 마침') < 0 && /id="evs-save" class="dlg-go">/.test(normal), '탈락 마무리가 아닌 협약식은 그대로');
+  assert.ok(es.editHtml(ev({ lost_finished: false }), DATA.dept_options, TODAY).indexOf('탈락으로 마침') < 0);
+  assert.strictEqual(es.conflictMsg('LOST_FINISHED', '서버 글입니다.'), '서버 글입니다.');
+  assert.strictEqual(es.conflictMsg('LOST_FINISHED', ''), es.LOST_MSG);
+  assert.strictEqual(es.conflictMsg('STALE_EVENT', '서버 글'), es.STALE_MSG);
+});
+
 test('6: 부서 목록에 없는 저장된 부서는 체크한 채 (사용 안 함)으로 남는다 — 이름은 개수가 같을 때만 쓴다', function () {
   const same = ev({ attend_dept_head: 'ATTEND', attend_dept_cds: ['D1', 'OLD'], attend_dept_names: ['지자체영업부', '옛부서'] });
   const p = es.editHtml(same, DATA.dept_options, TODAY);

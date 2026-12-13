@@ -118,7 +118,12 @@
       attend_dept_cds: depts, memo: memo || null, base_rev: row && typeof row.base_rev === 'number' ? row.base_rev : 0 }, dateKeys) };
   };
   // 날짜 칸을 끄는 조건: 날짜를 바꿀 수 없는 행(can_edit_date=false)이거나 미정 체크.
-  es.dateDisabled = function (row, tbd) { return !!(row && row.can_edit_date === false) || !!tbd; };
+  es.dateDisabled = function (row, tbd) { return !!(row && row.can_edit_date === false) || !!tbd || es.lostFinished(row); };
+  // 탈락으로 제안 준비를 마친 기관의 협약식 줄(서버가 lost_finished=true 로 알림, 12-14): 수정 창의 입력·저장을 모두 끈다.
+  es.LOST_TITLE = '탈락으로 마침';
+  es.LOST_MSG = '탈락으로 제안 준비를 마친 기관이라 협약식 일정을 바꿀 수 없습니다.';
+  es.lostFinished = function (row) { return !!row && row.lost_finished === true; };
+  es.lostAttr = function (row) { return es.lostFinished(row) ? ' disabled aria-disabled="true" title="' + es.LOST_TITLE + '"' : ''; };
   // 서버 오류 코드 → 팝업 칸. 모르는 코드는 팝업 맨 아래 한 줄(generic).
   es.fieldOfCode = function (code) {
     return { BAD_TIME: 'time', BAD_PLACE: 'place', BAD_MEMO: 'memo', BAD_ATTEND: 'dept', BAD_DEPT: 'dept',
@@ -144,6 +149,7 @@
   es.conflictMsg = function (code, message) {
     if (code === 'STALE_PLAN') return es.STALE_PLAN_MSG;
     if (code === 'FIRST_DATE_ELSEWHERE') return es.FIRST_DATE_MSG;
+    if (code === 'LOST_FINISHED') return message || es.LOST_MSG;
     return code === 'STALE_EVENT' || !message ? es.STALE_MSG : message;
   };
   // 날짜가 저장된 뒤의 안내. ev = 저장 응답의 event, v = {from, to, today, pastEx}. keep = 접지 않음(목록에서 안 보이게 된 경우).
@@ -282,9 +288,9 @@
     return '<div class="db-state" role="alert"><p>' + esc('주요 일정을 불러오지 못했습니다. ' + why + '. [다시 불러오기]를 누르세요.') + '</p><button type="button" data-evs-act="retry">다시 불러오기</button></div>';
   };
 
-  function attGroup(key, label, cur) {
+  function attGroup(key, label, cur, row) {
     const b = es.ATTEND_CHOICES.map(function (k) {
-      return '<button type="button" data-evs-att="' + key + '" data-v="' + k + '" aria-pressed="' + (k === cur) + '">' + es.ATTEND_LABEL[k] + '</button>';
+      return '<button type="button" data-evs-att="' + key + '" data-v="' + k + '" aria-pressed="' + (k === cur) + '"' + es.lostAttr(row) + '>' + es.ATTEND_LABEL[k] + '</button>';
     }).join('');
     return '<div class="evs-f"><span class="evs-fl" id="evs-l-' + key + '">' + esc(label) + '</span><div class="eh-seg" id="evs-g-' + key + '" role="group" aria-labelledby="evs-l-' + key + '">' + b + '</div></div>';
   }
@@ -293,11 +299,11 @@
     const d = ymd(row.plan_date), picked = Array.isArray(row.attend_dept_cds) ? row.attend_dept_cds.map(str) : [];
     const tbd = row.tbd === true;
     const tbdBox = es.TBD_EVENTS.indexOf(str(row.event_cd)) < 0 ? '' :
-      '<label class="eh-ck"><input type="checkbox" id="evs-tbd" aria-label="예정 날짜 미정"' + (tbd ? ' checked' : '') + (es.dateDisabled(row, false) ? ' disabled' : '') + '> 미정</label>';
+      '<label class="eh-ck"><input type="checkbox" id="evs-tbd" aria-label="예정 날짜 미정"' + (tbd ? ' checked' : '') + (es.dateDisabled(row, false) ? ' disabled' : '') + (es.lostFinished(row) ? ' aria-disabled="true" title="' + es.LOST_TITLE + '"' : '') + '> 미정</label>';
     const dept = es.attendCode(str(row.attend_dept_head));
     const known = (Array.isArray(depts) ? depts : []).filter(function (o) { return o && ID_RE.test(str(o.dept_cd)); });
     const optHtml = function (cd, name, checked) {
-      return '<label class="eh-ck"><input type="checkbox" name="evs-dept" value="' + esc(cd) + '"' + (checked ? ' checked' : '') + (dept === 'ATTEND' ? '' : ' disabled') + '> ' + E(name) + '</label>';
+      return '<label class="eh-ck"><input type="checkbox" name="evs-dept" value="' + esc(cd) + '"' + (checked ? ' checked' : '') + (dept === 'ATTEND' && !es.lostFinished(row) ? '' : ' disabled') + (es.lostFinished(row) ? ' aria-disabled="true" title="' + es.LOST_TITLE + '"' : '') + '> ' + E(name) + '</label>';
     };
     const opts = known.map(function (o) { return optHtml(str(o.dept_cd), o.dept_name, picked.indexOf(str(o.dept_cd)) >= 0); }).join('');
     // 이미 저장된 부서가 부서 목록(dept_options)에 없으면(사용 안 함으로 바뀐 부서) 조용히 지우지 않는다 — 체크한 채 '(사용 안 함)'으로 보인다.
@@ -311,14 +317,14 @@
     return '<div id="evs-edit" class="modal-overlay" style="display:none;"><div class="dlg dlg--wide evs-dlg" role="dialog" aria-modal="true" aria-labelledby="evs-edit-t">' +
       '<header class="dlg-bar"><h2 class="dlg-t" id="evs-edit-t" tabindex="-1">' + E(row.institution_name) + ' · ' + E(labelOf(str(row.event_cd))) + ' 수정</h2></header>' +
       '<div class="dlg-body">' +
-      '<div class="evs-f"><label class="evs-fl" for="evs-date">예정 날짜</label><div class="evs-dline"><input type="date" id="evs-date" value="' + (tbd ? '' : E(d)) + '"' + (es.dateDisabled(row, tbd) ? ' disabled' : '') + '>' + tbdBox + '</div></div>' +
-      '<div class="evs-f"><label class="evs-fl" for="evs-time">시작 시각</label><input type="text" id="evs-time" inputmode="numeric" maxlength="5" placeholder="예: 14:30" autocomplete="off" value="' + E(row.start_time) + '"></div>' +
-      '<div class="evs-f"><label class="evs-fl" for="evs-place">장소</label><input type="text" id="evs-place" maxlength="100" autocomplete="off" value="' + E(row.place) + '"></div>' +
-      attGroup('ceo', '대표 참석', ceo) + attGroup('exec', '본부장 참석', exec) + attGroup('dept', '부장 참석', dept) +
+      '<div class="evs-f"><label class="evs-fl" for="evs-date">예정 날짜</label><div class="evs-dline"><input type="date" id="evs-date" value="' + (tbd ? '' : E(d)) + '"' + (es.dateDisabled(row, tbd) ? ' disabled' : '') + (es.lostFinished(row) ? ' aria-disabled="true" title="' + es.LOST_TITLE + '"' : '') + '>' + tbdBox + '</div></div>' +
+      '<div class="evs-f"><label class="evs-fl" for="evs-time">시작 시각</label><input type="text" id="evs-time" inputmode="numeric" maxlength="5" placeholder="예: 14:30" autocomplete="off" value="' + E(row.start_time) + '"' + es.lostAttr(row) + '></div>' +
+      '<div class="evs-f"><label class="evs-fl" for="evs-place">장소</label><input type="text" id="evs-place" maxlength="100" autocomplete="off" value="' + E(row.place) + '"' + es.lostAttr(row) + '></div>' +
+      attGroup('ceo', '대표 참석', ceo, row) + attGroup('exec', '본부장 참석', exec, row) + attGroup('dept', '부장 참석', dept, row) +
       '<div class="evs-f"><span class="evs-fl" id="evs-l-depts">참석 부서(부장 참석이면 하나 이상)</span><span class="db-why" id="evs-dept-hint"' + (dept === 'ATTEND' ? ' hidden' : '') + '>' + es.DEPT_HINT + '</span><div class="evs-depts" id="evs-depts" role="group" aria-labelledby="evs-l-depts">' + ((opts + extra) || '<span class="db-why">고를 수 있는 부서가 없습니다.</span>') + '</div></div>' +
-      '<div class="evs-f"><label class="evs-fl" for="evs-memo">메모</label><textarea id="evs-memo" maxlength="500" rows="4">' + E(row.memo) + '</textarea></div>' +
+      '<div class="evs-f"><label class="evs-fl" for="evs-memo">메모</label><textarea id="evs-memo" maxlength="500" rows="4"' + es.lostAttr(row) + '>' + E(row.memo) + '</textarea></div>' +
       '<p id="evs-edit-msg" class="st-line" role="status"></p></div>' +
-      '<footer class="dlg-foot"><button type="button" id="evs-cancel">취소</button><button type="button" id="evs-save" class="dlg-go">저장</button></footer></div></div>';
+      '<footer class="dlg-foot"><button type="button" id="evs-cancel">취소</button><button type="button" id="evs-save" class="dlg-go"' + es.lostAttr(row) + '>저장</button></footer></div></div>';
   };
 
   // 대표·본부장·부장 '내 참석' 작은 창. 미선택(부장은 대기·미선택)이면 아무것도 눌려 있지 않고 [저장] 은 꺼져 있다.
@@ -538,7 +544,7 @@
       dateEl.disabled = es.dateDisabled(row, tbdEl.checked);
     });
     root.dlg.open(ov, {
-      focus: row.can_edit_date === false ? ov.querySelector('#evs-time') : (dateEl.disabled && tbdEl ? tbdEl : dateEl),
+      focus: es.lostFinished(row) ? ov.querySelector('#evs-cancel') : row.can_edit_date === false ? ov.querySelector('#evs-time') : (dateEl.disabled && tbdEl ? tbdEl : dateEl),
       isDirty: function () { return !cur.saving && JSON.stringify(readForm(ov)) !== first; },
       restoreFallback: function () { return host ? host.querySelector('tr[data-evs-case="' + cur.bid + '"][data-evs-ev="' + cur.ev + '"]') || $('evs-refresh') : null; },
       onClose: function () { if (ov.parentNode) ov.parentNode.removeChild(ov); if (EDIT === cur) EDIT = null; }

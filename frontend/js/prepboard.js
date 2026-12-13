@@ -42,12 +42,9 @@
     scopeMine: '내 작업',
     scopeTeam: '팀 작업',
     scopeDept: '부서 작업',
-    scopeNote: '팀 작업에는 우리 팀이 담당이거나 우리 팀원이 시작한 기관이 나옵니다. 그 밖의 담당 미정 기관은 부서 작업에서 봅니다.',
-    scopeNoteDept: '부서 작업에는 담당 미정인 기관도 함께 나옵니다.',
-    teamUnresolved: '상위 결재자(소속 팀장)가 지정되지 않아 팀 작업에 내가 담당하거나 시작한 기관만 나옵니다. 시스템 관리자에게 상위 결재자 지정을 요청하세요.',
     emptyMine: '내가 제안 확정했거나 담당한 기관이 없습니다. 목표/관심 기관 설정에서 올해 목표 기관을 고르고 표 위 [제안 사전준비]를 누르면 여기에 나타납니다.',
-    emptyTeam: '우리 팀이 담당이거나 시작한 기관이 없습니다. 그 밖의 담당 미정 기관은 부서 작업에서 봅니다.',
-    emptyTeamSolo: '내가 담당하거나 시작한 기관이 없습니다. 그 밖의 담당 미정 기관은 부서 작업에서 봅니다.',
+    emptyTeam: '우리 팀이 담당이거나 시작한 기관이 없습니다.',
+    emptyTeamSolo: '내가 담당하거나 시작한 기관이 없습니다.',
     emptyDept: '부서에 제안 사전준비를 시작한 기관이 없습니다. 목표/관심 기관 설정에서 목표 기관을 고르고 [제안 사전준비]를 누르면 여기에 나타납니다.',
     seeMine: '내 작업 보기',
     seeDept: '부서 작업 보기',
@@ -172,6 +169,13 @@
   pb.notifyBandHtml = function (inst) {
     const name = str(inst).trim();
     return guide.bandHtml({ head: pb.FIN_NOTIFY_HEAD, text: (name ? name + ': ' : '') + pb.FIN_NOTIFY_TEXT, tone: 'warn', role: 'status' });
+  };
+  // 결재선 미지정 경고 띠(#pb-warn, 12-14): [팀 작업]이고 teamResolved가 false일 때만. 상태 정보라 상단 띠로 둔다(닫기 단추 없음).
+  pb.WARN_HEAD = '상위 결재자 미지정';
+  pb.WARN_TEXT = '팀 작업에 내가 담당하거나 시작한 기관만 나옵니다. 시스템 관리자에게 상위 결재자 지정을 요청하세요.';
+  pb.scopeWarnHtml = function (scope, teamResolved) {
+    if (scope !== 'team' || teamResolved !== false) return '';
+    return guide.bandHtml({ head: pb.WARN_HEAD, text: pb.WARN_TEXT, tone: 'warn', role: 'status' });
   };
   // 확인 창 — 열려 있지 않거나 dlg가 없으면 false(요청하지 않는다). 소스 규칙상 confirm 호출 표기를 쓰지 않는다.
   pb.askFinish = function () {
@@ -559,12 +563,6 @@
     if (ended) q.push('include_ended=true');
     return '/prep-board' + (q.length ? '?' + q.join('&') : '');
   };
-  // 팀·부서일 때만 안내 줄. 팀인데 결재선이 없어 내 건만 오면(team_resolved:false) 그 사실을 앞에 붙인다.
-  pb.scopeNoteText = function (scope, teamResolved) {
-    if (scope === 'dept') return T.scopeNoteDept;   // 담당 미정 건은 부서 작업에(사용자 11-27)
-    if (scope !== 'team') return '';
-    return (teamResolved === false ? T.teamUnresolved + ' ' : '') + T.scopeNote;
-  };
   pb.liveText = function (scope, n) { return pb.scopeLabel(scope) + ', 기관 ' + Number(n) + '곳'; };
   // f: { q }. 범위는 서버가 거르므로 여기서는 이름만 거른다 — is_mine으로 다시 거르지 않는다. 서버 순서(입찰 예정일 빠른 순)를 그대로 둔다.
   pb.filterRows = function (rows, f) {
@@ -861,7 +859,7 @@
     const e = el('pb-ended'); if (e) e.checked = B.ended;
     const sec = el('pp-board'); if (sec) sec.setAttribute('aria-busy', B.state === 'loading' ? 'true' : 'false');
   }
-  // 조회 범위 세그먼트: 눌린 단추(aria-pressed)와 안내 줄. 범위를 아직 모르면 내 작업으로 보인다.
+  // 조회 범위 세그먼트: 눌린 단추(aria-pressed). 범위를 아직 모르면 내 작업으로 보인다.
   function paintScope() {
     const g = el('pb-scope');
     const cur = B.scope || 'mine';
@@ -870,8 +868,15 @@
         b.setAttribute('aria-pressed', b.getAttribute('data-scope') === cur ? 'true' : 'false');
       });
     }
-    const n = el('pb-scope-note');
-    if (n) { const msg = pb.scopeNoteText(cur, B.teamResolved); n.hidden = !msg; n.textContent = msg; }
+    paintWarn();
+  }
+  // 결재선 미지정 띠: 응답이 있을 때만 그린다(범위를 바꾸면 B.data가 비어 사라지고 새 응답에서 다시 판정).
+  function paintWarn() {
+    const w = el('pb-warn');
+    if (!w) return;
+    const on = !!(B.data && B.state === 'ok');
+    w.innerHTML = on ? pb.scopeWarnHtml(B.scope, B.teamResolved) : '';
+    w.hidden = !w.innerHTML;
   }
   function stateBox(text, action) {
     return '<p class="wf-empty">' + esc(text) + '</p>' + action;

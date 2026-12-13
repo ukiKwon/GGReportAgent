@@ -2755,7 +2755,7 @@
     const pt = root.preptask, s0 = S, id = S.selected, v = S.detail && S.detail.view;
     if (!pt || !v || !id || (cerNow() && cerNow().busy)) return;
     const info = pt.cerInfoOf(v), d = el('cer-date'), tm = el('cer-time'), pl = el('cer-place');
-    if (info.state !== 'ok' || !info.canEdit || !d || !tm || !pl) return;
+    if (info.state !== 'ok' || !info.canEdit || !d || !tm || !pl || pt.finCell(v, 'CEREMONY')) return;   // 탈락 마무리면 저장 요청 없음(12-14)
     const r = pt.cerSaveBody(info, { date: d.value, time: tm.value, place: pl.value });
     if (r.err) { S.cer = { bid: id, busy: false, err: r.err }; S.refocus = r.focus; paintCase(); return; }
     const st = S.cer = { bid: id, busy: true, err: '' };
