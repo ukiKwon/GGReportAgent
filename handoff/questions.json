@@ -12237,58 +12237,79 @@
     {
       "id": "Q-2026-12-13-watch-goal-after-peer",
       "askedAt": "2026-12-13",
-      "status": "open",
+      "status": "done",
       "source": "main",
       "summary": "동료 목표 승인 뒤 내 관심 건 처리",
-      "next": "NEXT 180 ⑦"
+      "next": "NEXT 180 ⑦",
+      "answeredAt": "2026-12-13",
+      "answer": "goal-watch-coexist ⓐ와 함께 — 막음, 이미 하던 관심 건은 목표 건으로 합치거나 중단",
+      "appliedRef": "화면규칙 반영(12-13 밤 커밋), 구현은 NEXT 183"
     },
     {
       "id": "Q-2026-12-13-goal-team-scope",
       "askedAt": "2026-12-13",
-      "status": "open",
+      "status": "done",
       "source": "main",
       "summary": "입찰 공고 하나의 목표 = 회사 전체 1개(주인 팀)인지 팀마다 1개인지",
-      "next": "NEXT 183 R2 (planner 1817 질문 1)"
+      "next": "NEXT 183 R2 (planner 1817 질문 1)",
+      "answeredAt": "2026-12-13",
+      "answer": "권장 ⓐ 공고 하나의 목표는 회사 전체 1개, 주인은 처음 잡은 팀",
+      "appliedRef": "화면규칙 반영(12-13 밤 커밋), 구현은 NEXT 183"
     },
     {
       "id": "Q-2026-12-13-goal-watch-coexist",
       "askedAt": "2026-12-13",
-      "status": "open",
+      "status": "done",
       "source": "main",
       "summary": "같은 공고에 팀 목표 건 진행 중일 때 관심 건 시작 허용 여부(watch-goal-after-peer와 묶음)",
-      "next": "NEXT 183 R5 (planner 1817 질문 2)"
+      "next": "NEXT 183 R5 (planner 1817 질문 2)",
+      "answeredAt": "2026-12-13",
+      "answer": "권장 ⓐ 같은 공고에 목표 건 진행 중이면 관심 건 시작을 막고 목표 건 담당으로 참여",
+      "appliedRef": "화면규칙 반영(12-13 밤 커밋), 구현은 NEXT 183"
     },
     {
       "id": "Q-2026-12-13-stop-confirm-wording",
       "askedAt": "2026-12-13",
-      "status": "open",
+      "status": "done",
       "source": "main",
       "summary": "중단 확인 창 본문 '제안 사전 준비' → '제안 준비'·조사 '은'",
-      "next": "design-reviewer 1203 P2"
+      "next": "design-reviewer 1203 P2",
+      "answeredAt": "2026-12-13",
+      "answer": "권장 ⓐ '제안 준비를 중단하시겠습니까? 중단된 제안 준비 내용은 제안 이력 메뉴에서…'",
+      "appliedRef": "12-13 밤 화면 커밋(시험 안내 2140)"
     },
     {
       "id": "Q-2026-12-13-watch-empty-wording",
       "askedAt": "2026-12-13",
-      "status": "open",
+      "status": "done",
       "source": "main",
       "summary": "내 관심 기관 빈 상태 문장(바꿈/지우고 단추만/그대로)",
-      "next": "design-reviewer 1203 P2"
+      "next": "design-reviewer 1203 P2",
+      "answeredAt": "2026-12-13",
+      "answer": "권장 ⓑ 문장 지우고 단추 둘만",
+      "appliedRef": "12-13 밤 화면 커밋(시험 안내 2140)"
     },
     {
       "id": "Q-2026-12-13-history-popup-single",
       "askedAt": "2026-12-13",
-      "status": "open",
+      "status": "done",
       "source": "main",
       "summary": "지난 이력 팝업 1건일 때 펼침/바로 열기",
-      "next": "design-reviewer 1214 Q1, NEXT 183"
+      "next": "design-reviewer 1214 Q1, NEXT 183",
+      "answeredAt": "2026-12-13",
+      "answer": "권장 ⓐ 1건도 펼침",
+      "appliedRef": "화면규칙 반영(12-13 밤 커밋), 구현은 NEXT 183"
     },
     {
       "id": "Q-2026-12-13-history-popup-wording",
       "askedAt": "2026-12-13",
-      "status": "open",
+      "status": "done",
       "source": "main",
       "summary": "지난 이력 팝업 문장 '작성하던' 유지/변경",
-      "next": "design-reviewer 1214 Q2, NEXT 183"
+      "next": "design-reviewer 1214 Q2, NEXT 183",
+      "answeredAt": "2026-12-13",
+      "answer": "ⓐ '작성하던' 그대로",
+      "appliedRef": "화면규칙 반영(12-13 밤 커밋), 구현은 NEXT 183"
     }
   ]
 }

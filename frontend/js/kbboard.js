@@ -1156,7 +1156,7 @@
     // 긴 설명은 지웠다(사용자 12-13). v.canNotice = 입찰 공고 현황 메뉴가 보이는 계정만 [입찰 공고 현황으로]를 둔다.
     const btns = (v.canEdit ? '<button type="button" class="hb-tag add" id="hb-watch-add2" data-act="addwatch">관심 기관 추가</button>' : '') +
       (v.canNotice ? (v.canEdit ? ' ' : '') + '<button type="button" class="hb-tag" id="hb-watch-notice">입찰 공고 현황으로</button>' : '');
-    return '<h3 class="hb-eh">내 관심 기관이 없습니다</h3><p>관심 기관은 입찰 공고 현황 대시보드에서 넣습니다.</p>' + (btns ? '<p>' + btns + '</p>' : '');
+    return '<h3 class="hb-eh">내 관심 기관이 없습니다</h3>' + (btns ? '<p>' + btns + '</p>' : '');
   };
   // 입찰 공고 현황 메뉴가 이 계정 메뉴에 있는가(overdue.js popDest와 같은 판정).
   function noticeMenuOn() {

@@ -174,7 +174,7 @@ test('관심 기관 줄: 다음 협약 종료 출처 순서(약정 → 행안부
   const em = kbb.goalTableHtml({ st: 'ok', year: 2026, tab: 'watch', rows: [], out: [], canEdit: true, total: 0 });
   assert.ok(em.indexOf('관심 기관이 없습니다') > 0 && em.indexOf('id="hb-watch-add2"') > 0);
   // 사용자 12-13: 긴 설명을 지우고 제목 + 한 줄 + [입찰 공고 현황으로](메뉴가 보이는 계정만)
-  assert.ok(em.indexOf('<h3 class="hb-eh">내 관심 기관이 없습니다</h3><p>관심 기관은 입찰 공고 현황 대시보드에서 넣습니다.</p>') >= 0);
+  assert.ok(em.indexOf('<h3 class="hb-eh">내 관심 기관이 없습니다</h3>') >= 0);
   assert.ok(em.indexOf('다음 입찰 때 가져올') < 0 && em.indexOf('2년 안으로') < 0 && em.indexOf('나만 넣고 뺄 수 있습니다') < 0);
   assert.ok(em.indexOf('id="hb-watch-notice"') < 0);   // canNotice를 안 넘기면(메뉴 없음) 단추 없음
   const emN = kbb.goalTableHtml({ st: 'ok', year: 2026, tab: 'watch', rows: [], out: [], canEdit: true, total: 0, canNotice: true });

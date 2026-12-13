@@ -970,7 +970,7 @@
     const i = info || {};
     if (kind === 'open') return (i.change ? '담당자 변경 — ' : i.direct ? (i.locked ? '사전준비 시작 — ' : '담당자 지정 — ') : '개설 신청 — ') + str(i.name);
     if (kind === 'unconfirm') return '제안 확정 취소 — ' + str(i.name);
-    if (kind === 'abort') return (has(STOP_TITLE, i.stopKind) ? STOP_TITLE[i.stopKind] : '사전준비 중단') + ' — ' + str(i.name);
+    if (kind === 'abort') return (has(STOP_TITLE, i.stopKind) ? STOP_TITLE[i.stopKind] : '제안 준비 중단') + ' — ' + str(i.name);
     return '파일 삭제 — ' + str(i.fileName);
   };
   // 중단 창 이름·실행 단추(종류별, 12-13). stopKind 가 없으면(옛 응답) 예전 문구.
@@ -1031,11 +1031,11 @@
     }
     if (kind === 'abort') {
       const sk = str(m.stopKind);
-      // 본문은 종류별 한 문장만(사용자 12-13). stopKind 가 없으면(옛 응답) 제안 사전 준비 중단 문장.
+      // 본문은 종류별 한 문장만(사용자 12-13). stopKind 가 없으면(옛 응답) 제안 준비 중단 문장.
       const first = sk === 'WON_UNSIGNED' ? '협약 무산으로 처리하시겠습니까? 처리된 제안 내용은 제안 이력 메뉴에서 다시 확인하실 수 있습니다.'
         : sk === 'LOST_END' ? '탈락 건을 종료하시겠습니까? 종료된 제안 내용은 제안 이력 메뉴에서 다시 확인하실 수 있습니다.'
         : sk === 'SUBMIT_END' ? '제안을 종료하시겠습니까? 종료된 제안 내용은 제안 이력 메뉴에서 다시 확인하실 수 있습니다.'
-        : '제안 사전 준비를 중단하시겠습니까? 중단된 제안 준비 내용을 제안 이력 메뉴에서 다시 확인하실 수 있습니다.';
+        : '제안 준비를 중단하시겠습니까? 중단된 제안 준비 내용은 제안 이력 메뉴에서 다시 확인하실 수 있습니다.';
       const radios = sk === 'SUBMIT_END'
         ? '<fieldset class="tm-fs"><legend>종료 종류 (필수)</legend>' + prep.END_REASONS.map(function (r) {
             return '<label class="tm-pick"><input type="radio" name="pp-endr" value="' + r[0] + '" data-act="stop-end-reason"' + (m.endReason === r[0] ? ' checked' : '') + '> ' + esc(r[1]) + '</label>';

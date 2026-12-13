@@ -49,7 +49,7 @@ test('4 stop_kind 가 없는 옛 응답은 지금 동작 그대로(호환)', fun
 test('5 확인 창: 종류별 제목·실행 단추·결과 문구', function () {
   const html = function (k) { return prep.modalHtml({ kind: 'abort', reason: '', stopKind: k, endReason: '' }, { name: '노원구청', assignees: 2 }); };
   const p = html('PREP_STOP'), s = html('SUBMIT_END'), w = html('WON_UNSIGNED'), l = html('LOST_END');
-  assert.ok(p.indexOf('제안 준비 중단 — 노원구청') > 0 && p.indexOf('>중단하기<') > 0 && p.indexOf('제안 사전 준비를 중단하시겠습니까? 중단된 제안 준비 내용을 제안 이력 메뉴에서 다시 확인하실 수 있습니다.') > 0);
+  assert.ok(p.indexOf('제안 준비 중단 — 노원구청') > 0 && p.indexOf('>중단하기<') > 0 && p.indexOf('제안 준비를 중단하시겠습니까? 중단된 제안 준비 내용은 제안 이력 메뉴에서 다시 확인하실 수 있습니다.') > 0);
   assert.ok(s.indexOf('제안 종료 — 노원구청') > 0 && s.indexOf('>종료하기<') > 0 && s.indexOf('제안을 종료하시겠습니까? 종료된 제안 내용은 제안 이력 메뉴에서 다시 확인하실 수 있습니다.') > 0);
   assert.ok(w.indexOf('협약 무산 처리 — 노원구청') > 0 && w.indexOf('협약 무산으로 처리하시겠습니까? 처리된 제안 내용은 제안 이력 메뉴에서 다시 확인하실 수 있습니다.') > 0);
   assert.ok(l.indexOf('탈락 건 종료 — 노원구청') > 0 && l.indexOf('탈락 건을 종료하시겠습니까? 종료된 제안 내용은 제안 이력 메뉴에서 다시 확인하실 수 있습니다.') > 0);
@@ -58,7 +58,7 @@ test('5 확인 창: 종류별 제목·실행 단추·결과 문구', function ()
   assert.ok(/class="pp-danger"/.test(s));
   // 옛 응답(종류 없음): 예전 제목·문구
   const old = prep.modalHtml({ kind: 'abort', reason: '' }, { name: '노원구청', assignees: 1 });
-  assert.ok(old.indexOf('사전준비 중단 — 노원구청') > 0 && old.indexOf('>중단하기<') > 0 && old.indexOf('제안 사전 준비를 중단하시겠습니까?') > 0 &&old.indexOf('pp-endr') < 0);
+  assert.ok(old.indexOf('제안 준비 중단 — 노원구청') > 0 && old.indexOf('>중단하기<') > 0 && old.indexOf('제안 준비를 중단하시겠습니까?') > 0 && old.indexOf('pp-endr') < 0);
 });
 
 test('6 제안 종료: 라디오 3개(제안 철회·입찰 무산·기타)가 필수 — 고르기 전에는 실행할 수 없다', function () {
