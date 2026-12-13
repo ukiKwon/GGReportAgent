@@ -856,6 +856,7 @@
 - 다음 한 걸음(12-11): 입구 확정(Q-2026-12-11-stop-entry) — 목표/관심 기관 설정(목표·관심 쪽)과 기관 상세 오른쪽 위에 [제안 준비 중단], 목표는 팀장 결재(NEXT 136과 합침). 화면규칙 반영 끝. 시안 확정 `docs/design/2026-12-11_제안준비중단_입구_시안B.html`, 서버 최종 설계 `handoff/agents/backend-dev/2026-12-11_0101_adc79137.md`(묶음 1a·1b·2·3, DB 097), security 최종 재확인(0103_a0641a9c)부터 열고 -write 적용(선행 커밋 0800be72 끝). **12-12 security 재확인 끝 — 조건부 적용 가능** `handoff/agents/security/2026-12-12_1606_a7cd1a7b.md`: 1a 지시서에 S2(PREP_STOP ENABLED=0)·S1(unconfirm은 목표 건이면 팀장만)·S5(097 sha256·헤더)·N4 필수, 기획 확인 S3·S4(대결 범위)·S7·S9. 적용은 170→172 뒤.
 - 자세히: 계획서 `C:\Users\snrnd\.claude\plans\1-parallel-fern.md`, planner 보고 `handoff/agents/planner/2026-12-10_*`(제안 이력 규칙 초안·충돌 C1~C6).
 - 12-13: 중단 창 4종이 '제안 이력 메뉴'를 가리키는데(ed0fb9ec·d79d27ed) 메뉴가 없다 → 순서 팀 결정(Q-2026-12-13-history-order): 첫 조각 = 목표 건(탈락·협약 완료·중단·협약 무산) 읽기 전용 목록 + 읽기 전용 상세, 관심 건 이력은 097 뒤. 결과 조회 값에 '협약 무산' 추가·색은 디자인, 제안 종료 건의 종료 종류 표시 자리(NEXT 181 ③). 근거 planner 2026-12-13_1101 4절 (4).
+- 12-13: 1a 설계 때 NEXT 183 R3·R7(관심 건이 공고·입찰 대상을 갖게)과 R10(♥ 해제 = 관심 중단 + ♥ 끔 한 묶음)을 같이 본다. 제안 이력 첫 조각은 183 지난 이력 [목표] 단추의 열람 대상이다.
 
 ### 160. 은행별 보유 현황 — 보유 현황 › 은행별 선정 현황('(진짜)' 자리), 공략 판 B + 이어받기 띠 C + 지도 A 진입 (사용자 12-11) [담당: backend-dev-write(sonnet) → frontend-dev → -write → qa / 병렬 planner]
 - 현재: 데이터 검수(data-auditor 0800), 화면 규격(design-reviewer 0755), 서버 설계(backend-dev 0804: DB 없이 classpath CSV 9판을 메모리에 올림, GET /bank-holdings, 권한 map 재사용, 새 메뉴 키 없음)까지 끝. 팀 결정은 메모리 방식(DB 100번 안 씀). 원자료 corpus/inbox/2026-12-11_lofin365_yearly/(2026판은 corpus/inbox/2026-11-16_lofin365/). 코드 미착수.
@@ -936,7 +937,7 @@
 - 자세히: handoff/agents/planner/2026-12-12_2342_afc6c64a.md 5절, 같은 폴더 12-12 밤 보고(작업 생성 시점).
 
 ### 180. 12-13 검토 후속(주요 일정·달력·관심 건 판정) [담당: backend-dev → frontend-dev → planner]
-- 현재: fe0ba8ba(178·179 마감·달력 공유·목표 결재 같은 연도) 커밋, qa 조건부 통과·security 차단 없음. 남은 것: ① 관심 건 화면 판정(건 대상·금고 순위)과 팝업 ADD(대상·순위 없음)가 다른 칸을 봄 → 화면 NONE인데 서버 409(qa P2-1) ② 기관IT 부장 공유 열람자의 달력 구간 가림 누락·조직 꺼짐 때 자기 배정 건까지 칸 제한(qa P2-3·security F2) ③ 대표 홈 달력(eh.calendarItems)은 범위 밖 칩이 눌림·exec-home events 가 칸 제한 줄에 bid_case_id 실음 vs 달력 API 비움(qa P3-2·security F1) ④ maincal 범위 밖 중복 제거 키가 다른 건을 합침(P3-1) ⑤ listedForShared 상한 미반영·달력 감사 칸 제한 표시 CAL_*_X·취소 건 403 우선(security F3~F5) ⑥ 결재 중 ADD/TO_GOAL TO_YEAR null 데이터 확인(F7) ⑦ 기획: 단계 막대 4칸째 뜻(새 흐름에선 도달 안 함), 연말 관심→목표 연도 '올해' 고정, 동료 목표 승인 뒤 내 관심 건(Q-2026-12-13-watch-goal-after-peer, 장부 open). (중단 확인창 문구는 ed0fb9ec·d79d27ed로 끝남)
+- 현재: fe0ba8ba(178·179 마감·달력 공유·목표 결재 같은 연도) 커밋, qa 조건부 통과·security 차단 없음. 남은 것: ① 관심 건 화면 판정(건 대상·금고 순위)과 팝업 ADD(대상·순위 없음)가 다른 칸을 봄 → 화면 NONE인데 서버 409(qa P2-1) ② 기관IT 부장 공유 열람자의 달력 구간 가림 누락·조직 꺼짐 때 자기 배정 건까지 칸 제한(qa P2-3·security F2) ③ 대표 홈 달력(eh.calendarItems)은 범위 밖 칩이 눌림·exec-home events 가 칸 제한 줄에 bid_case_id 실음 vs 달력 API 비움(qa P3-2·security F1) ④ maincal 범위 밖 중복 제거 키가 다른 건을 합침(P3-1) ⑤ listedForShared 상한 미반영·달력 감사 칸 제한 표시 CAL_*_X·취소 건 403 우선(security F3~F5) ⑥ 결재 중 ADD/TO_GOAL TO_YEAR null 데이터 확인(F7) ⑦ 기획: 단계 막대 4칸째 뜻(새 흐름에선 도달 안 함), 연말 관심→목표 연도 '올해' 고정, 동료 목표 승인 뒤 내 관심 건(Q-2026-12-13-watch-goal-after-peer, 장부 open) — 183 질문 2와 함께 묻기. (중단 확인창 문구는 ed0fb9ec·d79d27ed로 끝남)
 - 다음 한 걸음: backend-dev(opus)가 ①②③⑤ 설계 한 번에 → -write → qa. 프런트 ③④는 그 뒤.
 - 자세히: handoff/agents/qa-verifier/2026-12-13_0818_a36b64e4.md, handoff/agents/security/2026-12-13_0814_af9bf9e7.md, handoff/agents/planner/2026-12-13_0801_a6fb993c.md.
 
@@ -950,7 +951,7 @@
 - 다음 한 걸음: 13곳 약정은 샘플로 확인됨(12-13 main, 8080 GET — 2027-01-01·번호 2 약정 24곳 모두 SRC_NO SAMPLE-n). → 샘플 데이터 정리 방법(샘플 약정 철회 또는 표식 거르기)을 planner·data-auditor가 정한 뒤, 실데이터에 같은 경우가 생길 때를 대비한 stage-no-record 질문은 보류.
 - 자세히: handoff/agents/planner/2026-12-13_0948_a586ecfb.md(안 3·Q2·Q3), 2026-12-13_0949_a586ecfb.md(실데이터·Q1'), 근거 docs/화면규칙/입찰 현황판.md 51~59·136행.
 
-### 183. 같은 기관 중복 건 · ♥ 해제 · 다시 시작 때 지난 이력 (사용자 12-13) [담당: planner → backend-dev(opus) → frontend-dev → -write → qa]
-- 현재: 1대리 화면에서 동대문구가 4줄(협약 완료 목표 1 + 12-10 시험 세션이 DB에 직접 넣은 [샘플] 3건, 서버 규칙을 우회해 생긴 것은 아님). 질문 4개 open — Q-2026-12-13-dup-count-unit · heart-off-flow · reopen-history-view · reopen-history-target. 팀 결정: [샘플] 3건은 정상 [중단…]으로 닫기(backend-dev 0927·0928 확인 뒤), 제안 이력은 목표 건부터(history-order).
-- 다음 한 걸음: 답을 받으면 화면규칙 반영(1101 8절 [답 뒤]) → backend-dev 확인 2건(♥ 연결이 옮겨질 때 옛 진행 관심 건이 남는 경로 PrepService 852, ALREADY_GOAL이 금고만 보는 것이 의도인지) → ♥ 해제 창은 159 1a(관심 중단/삭제·DB 097) 뒤.
-- 자세히: handoff/agents/planner/2026-12-13_1101_a01f5b44.md(4·5·7절), handoff/sessions/2026-12-10_S2_승인취소_기관상세_검증.md 13·22행.
+### 183. 공고 단위 목표 1·관심 1 · ♥ 해제 중단 창 · 다시 시작 때 지난 이력 [관심]/[목표] (사용자 12-13, Q-2026-12-13-dup-count-unit·heart-off-flow·reopen-history-view·reopen-history-target answered) [담당: backend-dev(opus) → security → backend-dev-write → design-reviewer → frontend-dev → frontend-dev-write → qa]
+- 현재: 답 4개 받음 — 세는 단위 = 입찰 공고 1건(공고마다 팀 목표 1 + 사람마다 관심 1, 제안 준비 현황 동일), ♥ 해제 → 관심 중단 창(ⓐ), 다시 시작 = 새 건 + 지난 건 읽기 전용(ⓐ), 시작 전 지난 이력 팝업 [관심 n]·[목표 n](시안 f0a067b5)(0건 흐림·눌러 펼침). 서버와 다른 점: 목표 결재 대기는 기관 단위, 관심은 기관당 1, 겹침은 금고만(PrepService 761·765·848·852). 관심 건은 공고와 이어지지 않는 새 입찰 건이다. 새 질문 2개(팀 목표 = 회사 전체 1개인지, 같은 공고 목표+관심 공존) open. 화면규칙은 12-13 밤 반영 끝.
+- 다음 한 걸음: backend-dev(opus)가 R1~R11 설계(①지금 할 것 R2·R5·R9 / ②관심 건 공고별 R3·R7은 159 1a와 함께) → security → -write → qa. 지난 이력 [목표]는 159 첫 조각(목표 건 이력) 뒤, [관심]·♥ 해제 창은 159 1a(097) 뒤. [샘플] 3건 정상 중단(팀 결정)은 유지. 팝업의 1건일 때 바로 열지는 디자인 질문 12-13 미답.
+- 자세히: handoff/agents/planner/2026-12-13_1817_ad4387db.md(3·4·6·7절), handoff/agents/planner/2026-12-13_1101_a01f5b44.md(4·7절), handoff/agents/design-reviewer/2026-12-13_1214_af94d2fb.md(4절 팝업), NEXT 159.
