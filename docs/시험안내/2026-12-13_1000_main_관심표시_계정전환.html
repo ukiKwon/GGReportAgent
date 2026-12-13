@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — 관심 표시 계정 전환</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+h2.day{font-size:20px;margin:24px 0 8px;border-bottom:2px solid var(--acc);padding-bottom:4px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+code{background:#f0efeb;padding:0 4px;border-radius:2px}
+</style></head><body>
+<header><h1>입찰 공고 대시보드 — 로그아웃 뒤 다른 계정에 앞 사람의 관심(♥)이 켜져 보이던 문제</h1><p>main(12-13) · 커밋은 이 파일이 담긴 커밋 · 서버·DB 변경 없음 · Ctrl+F5만 · 계정: 1대리(김영업) 3918264 · 12부장 3806152 · 18부장 6731049 · 2과장(이영업) 5047192</p></header>
+<main>
+<div class="c"><h2>해 볼 것 (같은 브라우저 탭에서, 새로고침 없이)</h2>
+<table><tr><th>순서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>1</td><td>Ctrl+F5 → 1대리(김영업)로 로그인 → 기관 입찰공고 대시보드 → '한국체육대학교' 줄</td><td>[관심 ✔](연한 노랑)이 켜져 있다(김영업의 관심 4건: 강원특별자치도영월의료원·창원지방법원 진주지원·한국수치모델개발원·한국체육대학교)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>2</td><td>로그아웃 → 같은 탭에서 12부장으로 로그인 → 기관 입찰공고 대시보드 → '한국체육대학교'</td><td>관심이 꺼져 있다([관심 기관 +]). 위 4곳 모두 관심 표시 없음(부장 본인 관심 0건)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>3</td><td>12부장 그대로 → 목표 관심설정 → 관심 기관 탭</td><td>관심 기관 없음 — 2번 대시보드와 같다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>4</td><td>로그아웃 → 같은 탭에서 2과장(이영업, 팀장)으로 로그인 → 대시보드</td><td>이영업 본인 관심(가평군청·강원특별자치도영월의료원)만 켜지고 한국체육대학교는 꺼져 있다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>5</td><td>지도 화면의 ♥도 같은 순서(김영업 → 로그아웃 → 부장)로</td><td>부장 지도에 김영업의 ♥가 남지 않는다</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+</main></body></html>

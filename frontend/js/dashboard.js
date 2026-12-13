@@ -1623,7 +1623,8 @@
   }
   function watchNow(rec) {   // 지도와 같은 내 ♥ 목록(render.watch)을 받았으면 그것, 아니면 null(응답의 watch_items를 쓴다)
     const R = root.render, id = String((rec && rec.institutionId) || '');
-    return R && R.watch && R.watch.st === 'ready' && R.watch.mine && typeof R.watch.mine.has === 'function' && id ? R.watch.mine.has(id) : null;
+    const W = R && (typeof R.watchState === 'function' ? R.watchState() : R.watch);   // 받을 때의 사번이 지금과 다르면 idle(앞 계정 ♥ 방어)
+    return W && W.st === 'ready' && W.mine && typeof W.mine.has === 'function' && id ? W.mine.has(id) : null;
   }
   function gbModel(rec) {
     if (!rec || !serverMode() || !hasEmp()) return null;   // 로컬 모드는 서버 요청이 없어 단추를 두지 않는다
@@ -1644,7 +1645,7 @@
   }
   function gbSyncWatch() {   // 내 ♥ 목록(render.watch)을 아직 못 받았을 때만 받는다. 못 받으면 응답의 watch_items를 쓴다
     const R = root.render;
-    if (!serverMode() || !hasEmp() || !R || typeof R.syncWatch !== 'function' || (R.watch && R.watch.st === 'ready')) return Promise.resolve();
+    if (!serverMode() || !hasEmp() || !R || typeof R.syncWatch !== 'function' || ((typeof R.watchState === 'function' ? R.watchState() : R.watch) || {}).st === 'ready') return Promise.resolve();
     return Promise.resolve(R.syncWatch()).then(function () {}, function () {});
   }
   function gbRefresh() {
@@ -1674,7 +1675,8 @@
     if (!R || typeof R.toggleWatch !== 'function' || typeof R.watchOn !== 'function' || !R.watchOn()) { env.flash('관심 기관을 바꿀 수 없습니다. 서버에 연결된 뒤 다시 누르세요.', true); return; }
     if (gb.busy) return;
     gb.busy = true;
-    const ready = R.watch && R.watch.st === 'ready' ? Promise.resolve(true) : Promise.resolve(R.syncWatch());   // 켜졌는지 모르는 채 누르면 반대로 보내지 않게 먼저 내 ♥ 목록을 받는다
+    const W = typeof R.watchState === 'function' ? R.watchState() : R.watch;   // 받을 때의 사번이 지금과 다르면 idle(앞 계정 ♥ 방어)
+    const ready = W && W.st === 'ready' ? Promise.resolve(true) : Promise.resolve(R.syncWatch());   // 켜졌는지 모르는 채 누르면 반대로 보내지 않게 먼저 내 ♥ 목록을 받는다
     ready.then(function () {
       const was = watchNow(rec) === true;
       return R.toggleWatch(rec, null).then(function (o) { return { o: o, was: was }; });
@@ -2699,6 +2701,7 @@
     stWho = w;
     dash.clearGoals();   // 앞 계정의 올해 목표 집합과 늦은 응답을 버린다(qa 11-19 P3-1)
     btnX.seq += 1; btnX.data = null;   // [목표 기관 +] 단추 자료도(영업팀·영업팀장 밖 역할이 따로 받은 것)
+    if (root.render && typeof root.render.resetWatch === 'function') root.render.resetWatch();   // 앞 계정의 내 ♥ 목록을 버린다(새 계정에서 다시 받는다)
     st.sel = ''; st.q = ''; st.region = ''; st.type = ''; st.confirm = false; st.drafts = {}; st.rec = recFresh(''); st.kqScope = 'all';
     if (host && M) refreshData();   // refreshData가 필터 칸도 다시 채운다
   };

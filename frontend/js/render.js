@@ -887,6 +887,15 @@
   render.WATCH = { screen: 'map_popover', button: 'toggle_watch_heart' };
   render.watch = { st: 'idle', mine: new Set() };   // st: idle|ready|failed
   render._watchBusy = {};
+  function curEmp() { try { return String((store.loadSession() || {}).emp || ''); } catch (e) { return ''; } }
+  // 계정(사번)이 바뀌면 앞 계정의 ♥ 목록을 버린다(다른 계정에 켜짐이 새는 문제).
+  render.resetWatch = function () { render.watch = { st: 'idle', mine: new Set() }; render._watchBusy = {}; };
+  // 받을 때의 사번(owner)이 지금 사번과 다르면 idle로 본다(초기화를 놓친 진입점 방어). owner가 없으면(시험이 직접 꽂은 값) 그대로 쓴다.
+  render.watchState = function () {
+    const w = render.watch;
+    if (w && w.owner !== undefined && w.owner !== curEmp()) { render.resetWatch(); return render.watch; }
+    return w;
+  };
   function getFetch() { return render.env.fetch || (typeof fetch === 'function' ? fetch : null); }
   function wreq(method, url, button, body) {
     const f = getFetch();
@@ -899,14 +908,16 @@
   }
   render.watchOn = function () { return !!store.isServerMode(); };
   render.hearted = function (r) {
-    return render.watchOn() ? render.watch.mine.has(String(r.institutionId)) : store.isInterested(r.name);
+    return render.watchOn() ? render.watchState().mine.has(String(r.institutionId)) : store.isInterested(r.name);
   };
   // 목록을 그린 뒤 부른다. 성공하면 지금 그 지역이 열려 있을 때만 목록을 다시 그린다.
   render.syncWatch = function (code) {
     if (!render.watchOn() || !getFetch()) return Promise.resolve(false);
+    const owner = curEmp();
     return wreq('GET', '/my-watch').then(function (res) {
-      if (res.status !== 200) { render.watch = { st: 'failed', mine: new Set() }; return false; }
-      render.watch = Object.assign({ st: 'ready' }, logic.watchIndex(res.body));
+      if (curEmp() !== owner) return false;   // 요청 중 계정이 바뀌었으면 늦은 응답을 버린다
+      if (res.status !== 200) { render.watch = { st: 'failed', owner: owner, mine: new Set() }; return false; }
+      render.watch = Object.assign({ st: 'ready', owner: owner }, logic.watchIndex(res.body));
       if (code != null && render.state.currentRegion === code && typeof document !== 'undefined') render.drawRankingPanel(code);
       return true;
     });
@@ -917,7 +928,7 @@
     if (!id) return Promise.resolve({ ok: false, message: '서버에 등록되지 않은 기관이라 관심에 담을 수 없습니다.' });
     if (render._watchBusy[id]) return Promise.resolve({ ok: true, message: '', skipped: true });
     render._watchBusy[id] = true;
-    const on = render.watch.mine.has(id), op = on ? 'delete' : 'put';
+    const on = render.watchState().mine.has(id), op = on ? 'delete' : 'put';
     const url = '/institutions/' + encodeURIComponent(id) + '/my-watch';
     return wreq(on ? 'DELETE' : 'PUT', url, render.WATCH.button, on ? undefined : {}).then(function (res) {
       const o = logic.watchOutcome(res.status, res.body, op);
