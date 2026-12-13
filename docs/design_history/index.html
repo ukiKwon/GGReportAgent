@@ -56,6 +56,108 @@
 </head>
 <body>
 <div class="wrap">
+<section class="ch" id="watch-empty-20261213">
+<h2>목표/관심 기관 설정 › 내 관심 기관 빈 상태 — 긴 설명을 한 줄로, [입찰 공고 현황으로] · 2026-12-13</h2>
+<p class="why">사용자 12-13: 관심 기관이 없을 때 나오는 긴 설명을 짧게 하고, 관심을 넣는 곳(입찰 공고 현황)으로 바로 가는 단추를 둔다. 같은 날 그 단추가 눌려도 움직이지 않던 결함을 고쳤다(a25771d3, 모양 변화 없음). 지운 원문은 사용설명서 자료로 옮긴다.</p>
+<table class="t">
+<thead><tr><th>화면</th><th>전</th><th>후</th><th>왜</th></tr></thead>
+<tbody>
+  <tr><td>내 관심 기관 탭(0곳)</td><td>제목 '내 관심 기관이 없습니다' + 설명 2문장 '이번에는 놓쳤지만 다음 입찰 때 가져올 기관을 넣어 두면, 다음 협약 종료가 2년 안으로 들어오면 줄을 골라 [목표 기관으로]를 눌러 옮깁니다. 내 관심은 나만 넣고 뺄 수 있습니다.' + [관심 기관 추가](편집 권한일 때).</td><td>제목 그대로 + 한 줄 '관심 기관은 입찰 공고 현황 대시보드에서 넣습니다.' + [관심 기관 추가](점선) [입찰 공고 현황으로](입찰 공고 현황 메뉴가 있는 계정만).</td><td>본문 안내는 짧게(사용자 12-12·12-13). 읽고 나서 갈 곳을 단추로 줌.</td></tr>
+</tbody>
+</table>
+<table class="t">
+<thead><tr><th>숫자</th><th>전</th><th>후</th></tr></thead>
+<tbody>
+  <tr><td>빈 상태 설명 글자 수</td><td class="num bad">2문장 약 100자</td><td class="num good">1문장 28자</td></tr>
+  <tr><td>입찰 공고 현황까지 누르는 횟수</td><td class="num bad">사이드바에서 직접 찾기</td><td class="num good">1번</td></tr>
+</tbody>
+</table>
+<div class="ba">
+<div class="col before"><header>전</header><div class="body"><div class="mock">
+  <div class="card"><b>내 관심 기관이 없습니다</b>
+    <p class="hint12">이번에는 놓쳤지만 다음 입찰 때 가져올 기관을 넣어 두면, 다음 협약 종료가 2년 안으로 들어오면 줄을 골라 [목표 기관으로]를 눌러 옮깁니다. 내 관심은 나만 넣고 뺄 수 있습니다.</p>
+    <p><span class="btn" style="border-style:dashed">관심 기관 추가</span></p></div>
+</div></div></div>
+<div class="col after"><header>후</header><div class="body"><div class="mock">
+  <div class="card"><b>내 관심 기관이 없습니다</b>
+    <p class="hint12">관심 기관은 입찰 공고 현황 대시보드에서 넣습니다.</p>
+    <p><span class="btn" style="border-style:dashed">관심 기관 추가</span><span class="btn">입찰 공고 현황으로</span></p></div>
+  <p class="legend-note">[입찰 공고 현황으로]는 그 메뉴가 보이는 계정에만 나옵니다.</p>
+</div></div></div>
+</div>
+</section>
+<section class="ch" id="stage-band-20261213">
+<h2>입찰 현황판 › 제안 진행 띠 — 아래 문구 2줄 삭제 · 같은 칸 다시 눌러도 거르기 유지 · 끝난 건에 '협약 무산' · 2026-12-13</h2>
+<p class="why">사용자 12-13: 띠 아래 설명 2줄은 빼고(사용설명서로), 단계 칸을 다시 눌렀을 때 거르기가 풀려 표가 갑자기 늘어나던 것을 막는다. 선정 뒤 중단한 건은 '중단'과 섞지 않고 '협약 무산'으로 따로 센다(2719e506).</p>
+<table class="t">
+<thead><tr><th>화면</th><th>전</th><th>후</th><th>왜</th></tr></thead>
+<tbody>
+  <tr><td>띠 아래 글줄</td><td>'N곳은 단계를 정할 근거가 아직 없어 어느 칸에도 넣지 않았습니다. 표에는 '—'로 보입니다.' + '그 밖의 제안서 준비 중인 기관 N곳 포함'.</td><td>없음. (자료를 못 받았을 때의 이유 한 줄만 남음. '…곳 포함'은 화면 읽기용 이름에만.)</td><td>본문 안내 금지(사용자 12-12).</td></tr>
+  <tr><td>눌린 단계 칸을 다시 누름</td><td>거르기가 꺼짐(표가 전체로 돌아감).</td><td>그대로 그 단계로 거름. 다른 칸을 누르면 그 칸으로 바뀜. 풀기는 [단계: … ×] 또는 [필터 지우기]로만.</td><td>실수로 한 번 더 눌러 표가 뒤바뀌던 것(사용자 12-13).</td></tr>
+  <tr><td>끝난 건 단추 세부</td><td>'탈락 n · 중단 n · 입찰 없음(타행 유지) n' — 선정 뒤 중단도 '중단'에 섞임.</td><td>같은 줄 + '· 협약 무산 n'(1곳 이상일 때만). 표의 그 건은 '끝난 건: 협약 무산(선정 후 미체결)'.</td><td>선정까지 간 건과 준비 중 그만둔 건을 구분.</td></tr>
+</tbody>
+</table>
+<table class="t">
+<thead><tr><th>숫자</th><th>전</th><th>후</th></tr></thead>
+<tbody>
+  <tr><td>띠 아래 상시 글줄</td><td class="num bad">최대 2줄</td><td class="num good">0줄</td></tr>
+  <tr><td>거르기가 풀리는 길</td><td class="num bad">3곳(칸 다시 누름 포함)</td><td class="num good">2곳([단계 ×]·[필터 지우기])</td></tr>
+</tbody>
+</table>
+<div class="ba">
+<div class="col before"><header>전</header><div class="body"><div class="mock">
+  <div class="card"><b>제안 진행</b> <span class="btn">1 입찰공고확인 3</span><span class="btn" style="border-color:var(--teal)">2 제안 준비 5</span><span class="btn">끝난 건 4 <span class="hint10">탈락 — · 중단 3 · 입찰 없음(타행 유지) 1</span></span>
+    <p class="hint12">2곳은 단계를 정할 근거가 아직 없어 어느 칸에도 넣지 않았습니다. 표에는 '—'로 보입니다.</p>
+    <p class="hint12">그 밖의 제안서 준비 중인 기관 1곳 포함</p></div>
+  <p class="legend-note">눌린 칸을 다시 누르면 거르기가 꺼졌습니다.</p>
+</div></div></div>
+<div class="col after"><header>후</header><div class="body"><div class="mock">
+  <div class="card"><b>제안 진행</b> <span class="btn">1 입찰공고확인 3</span><span class="btn" style="border-color:var(--teal)">2 제안 준비 5</span><span class="btn">끝난 건 4 <span class="hint10">탈락 — · 중단 2 · 입찰 없음(타행 유지) 1 · 협약 무산 1</span></span></div>
+  <p class="legend-note">눌린 칸을 다시 눌러도 거르기 유지. 풀기는 [단계: … ×]·[필터 지우기].</p>
+</div></div></div>
+</div>
+</section>
+<section class="ch" id="stop-kind-20261213">
+<h2>기관 상세 › [중단…] 단추 — 붉은 배경 · 상태별 이름 4종 · 결재 중 비활성 · 확인 창 한 문장 · '협약 무산' 이름표 · 2026-12-13</h2>
+<p class="why">사용자 12-13: 중단 단추가 다른 단추와 같아 보여 붉게(270d16d7). 건이 어디까지 갔는지에 따라 하는 일이 달라 이름을 나눔(Q1ⓐ·Q2ⓐ·Q3ⓒ, 2719e506). 확인 창의 3~4줄 안내는 한 문장으로 줄이고 옛 문장은 사용설명서로(ed0fb9ec, '제안 이력' 띄어쓰기 d79d27ed).</p>
+<table class="t">
+<thead><tr><th>화면</th><th>전</th><th>후</th><th>왜</th></tr></thead>
+<tbody>
+  <tr><td>상세 머리 단추 모양</td><td>흰 바탕·검은 글자 보통 단추 [중단…].</td><td>붉은 채운 면(--red #bd2c0f)·흰 글자. 올리면 조금 진해짐. 꺼지면 흐리게(.45) + 옆에 이유 글자.</td><td>되돌리기 어려운 동작을 먼저 보이게(사용자 12-13).</td></tr>
+  <tr><td>단추 이름</td><td>어느 단계든 [중단…]. 선정 뒤·제출 뒤 건은 단추 없음.</td><td>준비 중 [제안 준비 중단…] / 제출 뒤 [제안 종료…] / 선정 뒤 [협약 무산 처리…] / 탈락 뒤 [탈락 건 종료…]. 협약 완료 건은 단추 없음. 입찰 없음 창의 선택지도 '제안 중단…'→'제안 준비 중단…'.</td><td>누르면 무슨 일이 생기는지 이름으로 알게.</td></tr>
+  <tr><td>결재 중</td><td>사전준비 승인 요청 중만 꺼짐('사전준비 승인 요청 중에는 중단할 수 없습니다.').</td><td>+ '제출 확인 결재 중에는 할 수 없습니다.' / '확정 취소 결재 중에는 할 수 없습니다.'</td><td>결재와 중단이 엇갈리지 않게.</td></tr>
+  <tr><td>확인 창</td><td>제목 '사전준비 중단 — 기관'. 본문 3~4줄: '중단하면 '중단(미참여)'로 바뀌고 되돌릴 수 없습니다.' / '담당자 N명의 배정이 풀리고 쓰기 권한이 회수됩니다. 기록은 읽기 전용으로 남습니다.' / '다시 참여하려면 지도에서 새로 제안 확정해야 합니다(새 건).' / (작성 중이면) '이미 만들어진 세 팀 작업은 그대로 남습니다.' 실행 [중단하기].</td><td>제목·실행 단추가 종류별(제안 준비 중단·중단하기 / 제안 종료·종료하기 / 협약 무산 처리·무산 처리하기 / 탈락 건 종료·종료하기). 본문은 한 문장 '…하시겠습니까? … 제안 이력 메뉴에서 다시 확인하실 수 있습니다.' 제안 종료만 '종료 종류 (필수)' 라디오 3개(제안 철회 / 입찰 무산(기관 취소·유찰) / 기타) — 고르기 전 실행 단추 꺼짐.</td><td>창 안 안내는 짧게(사용자 12-13), 결과를 다시 볼 곳만 알림.</td></tr>
+  <tr><td>끝난 건 표시</td><td>선정 뒤 그만둔 건도 '중단'·협약 성과 제안 칸 '제안 중단'.</td><td>상세 머리 회색 이름표·협약 성과 제안 칸 '협약 무산'. 협약 성과 '목표 기관' 칸에 '협약 무산 N (참고, 판정에 안 셈)'(1곳 이상일 때만).</td><td>선정까지 간 건을 따로 보이게. 달성률 계산은 그대로.</td></tr>
+</tbody>
+</table>
+<table class="t">
+<thead><tr><th>숫자</th><th>전</th><th>후</th></tr></thead>
+<tbody>
+  <tr><td>단추 글자 대비</td><td class="num">--fg / 흰 바탕</td><td class="num good">5.9:1 (흰 / #bd2c0f), 올림 7.5:1 — 계산값</td></tr>
+  <tr><td>확인 창 본문</td><td class="num bad">3~4줄</td><td class="num good">1문장 (+ 제안 종료만 라디오 3개)</td></tr>
+  <tr><td>단추 이름 종류</td><td class="num">1 ([중단…])</td><td class="num">4 (+ 협약 완료는 없음)</td></tr>
+  <tr><td>단추가 꺼지는 결재</td><td class="num">1종</td><td class="num">3종</td></tr>
+</tbody>
+</table>
+<div class="ba">
+<div class="col before"><header>전</header><div class="body"><div class="mock">
+  <div class="card"><b>○○군청</b> <span class="btn" style="float:right">중단…</span></div>
+  <div class="pop"><h4>사전준비 중단 — ○○군청</h4>
+    <p class="hint12">· 중단하면 '중단(미참여)'로 바뀌고 되돌릴 수 없습니다.<br>· 담당자 3명의 배정이 풀리고 쓰기 권한이 회수됩니다. 기록은 읽기 전용으로 남습니다.<br>· 다시 참여하려면 지도에서 새로 제안 확정해야 합니다(새 건).</p>
+    <p class="hint12">중단 사유 (필수) [________]</p>
+    <p><span class="btn">닫기</span><span class="btn" style="color:var(--red);border-color:var(--red)">중단하기</span></p></div>
+</div></div></div>
+<div class="col after"><header>후</header><div class="body"><div class="mock">
+  <div class="card"><b>○○군청</b> <span class="btn" style="float:right;background:#bd2c0f;border-color:#bd2c0f;color:#fff">제안 종료…</span></div>
+  <div class="pop"><h4>제안 종료 — ○○군청</h4>
+    <p class="hint12">제안을 종료하시겠습니까? 종료된 제안 내용은 제안 이력 메뉴에서 다시 확인하실 수 있습니다.</p>
+    <p class="hint12">종료 종류 (필수) ○ 제안 철회 ○ 입찰 무산(기관 취소·유찰) ○ 기타</p>
+    <p class="hint12">종료 사유 (필수) [________]</p>
+    <p><span class="btn">닫기</span><span class="btn" style="color:var(--red);border-color:var(--red)">종료하기</span></p></div>
+  <p class="legend-note">다른 상태: [제안 준비 중단…]→중단하기 · [협약 무산 처리…]→무산 처리하기 · [탈락 건 종료…]→종료하기. 결재 중이면 단추가 흐려지고 옆에 이유.</p>
+</div></div></div>
+</div>
+</section>
 <section class="ch" id="term-cycle-20261213">
 <h2>입찰 공고 현황 — '다음 확인일' 삭제 · 기관 정보 '협약 주기'(AI 추측·직접 고치기) · 2026-12-13</h2>
 <p class="why">사용자 12-12: '다음 확인일'은 굳이 필요 없는 기능이라 뺀다. 협약 주기는 예측하되 직접 고칠 수 있게, 예측값에는 'AI 추측' 태그(③안). 같은 뜻의 옛 '입찰주기' 칸은 숨겨 숫자 두 개가 어긋나지 않게 했다(팀 결정).</p>
