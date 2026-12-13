@@ -1681,6 +1681,14 @@
   #pp-board #pb-scope-note, #pp-board #pb-ro { margin:0; padding:8px 20px; border-bottom:1px solid var(--pb-line); font-size:14px; color:var(--muted); }
   #pb-err:empty { display:none; }
   #pp-board #pb-err:not(:empty) { margin:0; padding:8px 20px; border-bottom:1px solid var(--pb-line); }
+  /* 탈락 마무리(12-13): 팀장에게 못 알린 띠(.gd-band.is-warn)를 카드 안 줄 모양에 맞춘다 / 마무리 칸 '-'는 옅은 회색 띠 위에서 대상 아님 '-'와 구분한다 */
+  #pp-board #pb-note { margin:0; }
+  #pp-board #pb-note > .gd-band { margin:0; padding:8px 20px; border-radius:0; border-width:0 0 1px; }   /* 띠를 카드 안 줄 모양으로(바깥 여백·모서리 없음) */
+  #pp-board #pb-note:empty, #pp-board #pb-note[hidden] { display:none; }
+  #pp-board .pb-t td.is-fin { background:var(--pb-wash); }
+  #pp-board .pb-t td.is-fin > .pb-in { background:transparent; cursor:default; }
+  #pp-board .pb-t tr.is-ended td.is-fin { background:var(--pb-ended); }
+  #pp-board #pb-legend .sw.s-f { background:var(--pb-wash); }
   .pb-scroll { flex:1 1 auto; min-height:0; overflow:auto; background:var(--panel); border:0; border-radius:0; scroll-padding:72px 0 0 208px; }
   #pp-board #pb-scroll > .wf-empty { margin:20px; }
   #pp-board #pb-scroll > button { margin:0 0 20px 20px; }
@@ -5866,6 +5874,7 @@ review, the verdict, and DESIGN.md
       <p id="pb-scope-note" class="pb-legend" hidden>팀 작업에는 우리 팀이 담당이거나 우리 팀원이 시작한 기관이 나옵니다. 그 밖의 담당 미정 기관은 부서 작업에서 봅니다.</p>
       <p id="pb-ro" class="pb-legend" hidden>지금 계정이 담당한 기관이 없습니다. 체크는 각 기관의 담당 영업이 합니다.</p>
       <div id="pb-err" class="ap-err" role="alert"></div>
+      <div id="pb-note" hidden></div>
       <div class="pb-scroll" id="pb-scroll"></div>
       <p class="pb-legend" id="pb-legend"></p>
       <div id="pb-live" class="sr-only" role="status"></div>

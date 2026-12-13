@@ -1043,8 +1043,8 @@ test('배선: 칸 체크는 표와 같은 주소·화면 이름표, 같은 값·
   assert.ok(a > 0 && b > a);
   const f = PREP_SRC.slice(a, b);
   assert.ok(/S\.markBusy\[cd\]\) return;/.test(f));
-  assert.ok(/if \(cur\.mark === mark\) return;/.test(f));
-  assert.ok(/req\('PUT', base\(id\) \+ '\/board-checks\/' \+ encodeURIComponent\(cd\), \{ mark_cd: mark, base_rev: cur\.revNo \}, via \|\| ui\('prep_detail', 'dash_check'\)\)/.test(f));
+  assert.ok(/if \(!finish && cur\.mark === mark\) return;/.test(f) && /\.mark === mark\) return;   \/\/ 같은 값은 요청하지 않는다/.test(f));   // 탈락 마무리(12-13): 마무리는 같은 값이어도 보낸다
+  assert.ok(/req\('PUT', base\(id\) \+ '\/board-checks\/' \+ encodeURIComponent\(cd\), pbd\.checkBody\(mark, cur\.revNo, finish\), finish \? ui\('prep_detail', pbd\.FIN_BUTTON\) : via \|\| ui\('prep_detail', 'dash_check'\)\)/.test(f));
   assert.ok(/row\.cells\[cd\] = prev;/.test(f), '실패하면 되돌린다');
   assert.ok(PB_SRC.indexOf("'/prep/board-checks/'") > 0, '표의 주소와 같다');
 });

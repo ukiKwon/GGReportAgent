@@ -891,8 +891,12 @@
   // 알림 후보를 우선순위로 모은다(NEXT 176 2차, 사용자 12-12 확정): 잠금 > 입찰 없음 > 취소 > 읽기 전용 > 담당자 지정 전 > 지난 개설 신청.
   // 오류 줄·저장 안 됨 표시는 칸 옆·[저장] 단추가 맡아 이 띠에 오르지 않는다. m.ro = { head, text, acts } — 구간 판정은 preptask.caseHtml 이 한다.
   prep.PRE_OPEN = ['CONFIRMED', 'OPEN_PENDING'];   // prepboard.PRE_OPEN_STATES 와 같은 값(시험이 같음을 지킨다)
+  // 결과발표 '탈락' 마무리(12-13): 쪽지 받을 팀장을 못 찾았을 때의 띠 문구(목록 #pb-note·상세 상단 띠 공용). 정상 저장이라 경고 모양·status.
+  prep.FIN_NOTIFY_HEAD = '팀장에게 알리지 못함';
+  prep.FIN_NOTIFY_TEXT = '쪽지 받을 팀장을 찾지 못했습니다. 팀장에게 건 종료를 직접 요청하세요.';
   prep.noticeItems = function (m) {
     const v = m.view || {}, vw = v.viewer || {}, out = [];
+    if (m.finNotify) out.push({ key: 'notify', head: prep.FIN_NOTIFY_HEAD, text: prep.FIN_NOTIFY_TEXT, tone: 'warn', role: 'status' });   // 방금 한 일의 결과라 맨 앞. 다음 저장·건을 떠나면 사라진다
     if (prep.leadLockReason(v)) out.push({ key: 'lock', head: prep.LOCK.title, text: prep.LOCK.text });
     const nb = prep.nobidOf(v);
     if (nb) out.push({ key: 'nobid', nb: nb, head: '입찰 없음', text: T.nbBanner + prep.nobidTailText(nb, false) });
@@ -915,7 +919,7 @@
     let h;
     if (top.key === 'lock') h = prep.lockBannerHtml(m, more);                       // 잠금은 1·2구간 전체에 걸린다 — 모양·단추는 그대로
     else if (top.key === 'nobid') h = prep.nobidBannerHtml(top.nb, !!m.canNotice, more);
-    else h = guide.bandHtml({ head: top.head, text: top.text, tone: '', acts: (top.acts || '') + more });
+    else h = guide.bandHtml({ head: top.head, text: top.text, tone: top.tone || '', role: top.role, acts: (top.acts || '') + more });
     if (rest.length) {
       h += '<template id="pp-more-tpl" data-title="' + esc(T.moreTitle) + '"><ul>' + rest.map(function (it) {
         return '<li><b>' + esc(it.head) + '</b>' + (it.text ? ' — ' + esc(it.text) : '') + '</li>';
@@ -1449,7 +1453,7 @@
   // ── 상세 ──
   function setFlash(text) { el('pp-flash').textContent = text || ''; }
   function setPerr(text) { el('pp-perr').textContent = text || ''; }
-  function clearNotices() { setFlash(''); setPerr(''); }
+  function clearNotices() { setFlash(''); setPerr(''); if (S) S.finNotify = ''; }   // 팀장 알림 띠(탈락 마무리 12-13)도 다음 저장·건을 떠날 때 함께 사라진다
 
   function dropBoardDraft() { S.boardDraft = null; S.draftDomKey = ''; }
   function paintCase() {
@@ -1477,7 +1481,7 @@
     }
     const model = { view: d.view, history: d.history, attach: d.attach, role: myRole(), meEmp: myEmp(),
       confirm: S.confirm, uploading: S.uploading, showVoid: S.showVoid, withdrawing: S.withdrawing,
-      canNotice: nbCanNotice(prep.nobidOf(d.view)) };
+      canNotice: nbCanNotice(prep.nobidOf(d.view)), finNotify: S.finNotify === S.selected && !!S.selected };
     const pt = root.preptask;
     if (pt && pt.caseHtml) {   // 구간·단계 한 화면(NEXT 113 2단계)
       const bd = S.board || {};
@@ -2551,30 +2555,61 @@
     const c = stepCtx(), pbd = root.prepboard, bd = S.board;
     if (!c || !pbd || !bd || !bd.row || !S.selected || !cd || S.markBusy[cd]) return;
     const id = S.selected, row = bd.row, s0 = S;
+    // 결과발표 '탈락'(마무리 전)은 요청 전에 확인 창 — 같은 값 검사보다 앞이라 옛 탈락 건(lost_finish.can_finish)에서 '탈락'을 다시 골라도 창이 뜬다(12-13).
+    // 확정 취소 결재 대기(REOPEN_PENDING)가 있으면 창 없이 기존 흐름(서버 409 문구)을 따른다. [취소]·Esc·바깥이면 요청도 칸 변경도 없다.
+    const lf = (c.v && c.v.lost_finish) || {};
+    const wantFin = cd === 'RESULT' && mark === 'LOST' && lf.finished !== true && prep.leadLockReason(c.v) !== 'REOPEN_PENDING' && !!pbd.askFinish;
+    if (wantFin && !S.markBusy[cd]) {
+      pbd.askFinish().then(function (yes) {
+        if (!yes || s0 !== S || S.selected !== id || S.board !== bd || S.markBusy[cd]) return;
+        sendMark(true);
+      });
+      return;
+    }
+    if (c.pt.cellState(row, cd, bd.marks).mark === mark) return;   // 같은 값은 요청하지 않는다
+    sendMark(false);
+    function sendMark(finish) {
     const cur = c.pt.cellState(row, cd, bd.marks);
-    if (cur.mark === mark) return;   // 같은 값은 요청하지 않는다
+    if (!finish && cur.mark === mark) return;
     const prev = row.cells && row.cells[cd] ? row.cells[cd] : { mark_cd: 'NONE', rev_no: 0 };
     const label = c.pt.colLabel(cd);
+    const v = S.detail && S.detail.view;
+    const prevLf = v ? v.lost_finish : undefined, prevRowFin = row.lost_finished;
     S.markBusy[cd] = true;
     clearNotices();
     row.cells = row.cells || {};
     row.cells[cd] = Object.assign({}, prev, { mark_cd: mark });   // 고른 값을 바로 그린다
+    if (cd === 'RESULT' && v) {   // 마무리는 바로 '-'로, 다른 값으로 바꾸면 바로 풀린다(실패하면 되돌린다)
+      v.lost_finish = Object.assign({}, prevLf || {}, { finished: finish, can_finish: false });
+      row.lost_finished = finish;
+    }
     repaintKeep();
-    req('PUT', base(id) + '/board-checks/' + encodeURIComponent(cd), { mark_cd: mark, base_rev: cur.revNo }, via || ui('prep_detail', 'dash_check')).then(function (res) {
+    req('PUT', base(id) + '/board-checks/' + encodeURIComponent(cd), pbd.checkBody(mark, cur.revNo, finish), finish ? ui('prep_detail', pbd.FIN_BUTTON) : via || ui('prep_detail', 'dash_check')).then(function (res) {
       if (s0 !== S || S.selected !== id || S.board !== bd) return;
       delete S.markBusy[cd];
       row.cells[cd] = Object.assign({}, prev, res && res.cell && typeof res.cell === 'object' ? res.cell : { mark_cd: mark });
-      if (!res || res.saved !== false) setFlash(pbd.saveOk(label, pbd.markName(bd.marks, mark)));
+      if (cd === 'RESULT' && res && typeof res.lost_finished === 'boolean') {
+        row.lost_finished = res.lost_finished;
+        const v2 = S.detail && S.detail.view;
+        if (v2 && v2.lost_finish) v2.lost_finish = Object.assign({}, v2.lost_finish, { finished: res.lost_finished });
+      }
+      if (finish) {   // 낭독은 마무리 문구, 팀장을 못 찾았으면 상단 경고 띠(쪽지가 1통 이상 갔으면 띠 없음)
+        setFlash(pbd.finishOkText(res && res.notified_count));
+        if (res && res.notify_unresolved === true) S.finNotify = id;
+      } else if (!res || res.saved !== false) setFlash(pbd.saveOk(label, pbd.markName(bd.marks, mark)));
+      if (cd === 'RESULT') S.refocus = '[data-act="mark"][data-col="RESULT"][data-mk="' + mark + '"]';   // 다시 그려도 커서가 그 단추에 남는다(확인 창이 돌려줄 자리가 사라지므로)
       repaintKeep();
-      if (/^BOARD_(SECRETARIAT|AUDIT|COMPLIANCE)$/.test(cd)) refreshStages(id);   // 이사회 구획 6의 끝남·완료 판정은 서버 stages가 정한다
+      if (/^BOARD_(SECRETARIAT|AUDIT|COMPLIANCE)$/.test(cd) || (cd === 'RESULT' && (finish || (prevLf && prevLf.finished === true)))) refreshStages(id);   // 이사회 구획 6의 끝남·완료 판정, 마무리 기록(누가·언제)은 서버가 정한다
     }).catch(function (e) {
       if (s0 !== S || S.selected !== id || S.board !== bd) return;
       delete S.markBusy[cd];
       row.cells[cd] = prev;
+      if (cd === 'RESULT') { row.lost_finished = prevRowFin; const v3 = S.detail && S.detail.view; if (v3) v3.lost_finish = prevLf; }
       if (e && e.status === 401) { paintGate({ text: T.login }); return; }
       setPerr(pbd.saveError(e && e.status, e && e.detail && typeof e.detail === 'object' ? str(e.detail.code) : '', { inst: caseName() || str(row.institution_name), col: label, msg: e && e.detail && typeof e.detail === 'object' ? str(e.detail.message) : '' }));
       repaintKeep();
     });
+    }
   }
 
   // ── 제안서 작성 1단계 '제안서 작성기한' — GET·PUT …/prep/plan-dates 의 PROPOSAL 목표일. 영업(담당)이 고친다. ──

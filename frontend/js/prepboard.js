@@ -10,6 +10,7 @@
   const isNode = typeof require === 'function' && typeof module !== 'undefined';
   const logic = isNode ? require('./logic.js') : root.logic;
   const prep = isNode ? require('./prep.js') : root.prep;
+  const guide = isNode ? require('./guide.js') : root.guide;
 
   function esc(s) { return logic.esc(s == null ? '' : s); }
   function str(v) { return v == null ? '' : String(v); }
@@ -140,6 +141,43 @@
   // 끝난 건(중단·취소)은 다시 고를 수 없으니 띄우지 않는다 — 옛 값의 표시와 날짜만 남는다(사용자 11-27 '가'안)
   pb.needRecheck = function (row, cd) {
     return cd === 'RESULT' && !!row && !row.ended && row.result_recheck === true;
+  };
+  // ── 결과발표 '탈락' 마무리(사용자 12-13 밤) ─────────────────────────
+  // 규격: handoff/agents/design-reviewer/2026-12-13_2337_a793549b.md · 서버 계약: handoff/agents/backend-dev/2026-12-13_2230_a24ef6ff.md 6절.
+  // '탈락'을 고르면 확인 창(제목 '안내') → [확인]이면 PUT 한 번에 {mark_cd:'LOST', base_rev, finish_lost:true}(X-Button-Id lost_finish). [취소]면 요청 없음.
+  // 마무리면 결과발표 뒤 14칸(서버 lost_finish_cols)은 값을 그대로 둔 채 화면이 '-'(탈락으로 마침)로 가린다 — 누를 수 없다.
+  pb.FIN_NAME = '탈락으로 마침';
+  pb.FIN_BUTTON = 'lost_finish';
+  pb.FIN_ASK = { title: '안내', text: '제안 준비를 마칩니다.', go: '확인', cancel: '취소' };   // 단추 순서는 공통 계약 [취소][확인], 첫 커서는 [취소]
+  pb.FIN_NOTIFY_HEAD = prep.FIN_NOTIFY_HEAD;   // 문구 원본은 prep.js(상세 띠와 같은 말)
+  pb.FIN_NOTIFY_TEXT = prep.FIN_NOTIFY_TEXT;
+  // 이 칸이 마무리 칸인가 — 줄이 마무리됐고 서버가 준 칸 목록에 있을 때만
+  pb.isFinCell = function (row, cd, lostCols) {
+    return !!row && row.lost_finished === true && Array.isArray(lostCols) && lostCols.indexOf(cd) >= 0;
+  };
+  // 결과발표에서 '탈락'을 고를 때 확인 창이 먼저 떠야 하는가 — 마무리 전의 탈락(옛 탈락 건에서 다시 '탈락'을 고르는 경우 포함)은 같은 값 검사보다 먼저 묻는다.
+  pb.needFinish = function (row, cd, mark) {
+    return cd === 'RESULT' && mark === 'LOST' && !(row && row.lost_finished === true);
+  };
+  pb.checkBody = function (mark, base, finish) {
+    const b = { mark_cd: mark, base_rev: base };
+    if (finish) b.finish_lost = true;
+    return b;
+  };
+  // 결과발표 저장 성공 문구(낭독·flash). 쪽지가 1통 이상 갔을 때만 뒷 문장 — 못 알렸으면 띠가 말한다.
+  pb.finishOkText = function (notified) {
+    return '결과발표를 탈락으로 저장하고 제안 준비를 마쳤습니다.' + (Number(notified) > 0 ? ' 팀장에게 쪽지를 보냈습니다.' : '');
+  };
+  // 팀장에게 못 알렸을 때의 띠 마크업(경고 모양). inst가 있으면(목록) 기관명을 앞에 붙인다.
+  pb.notifyBandHtml = function (inst) {
+    const name = str(inst).trim();
+    return guide.bandHtml({ head: pb.FIN_NOTIFY_HEAD, text: (name ? name + ': ' : '') + pb.FIN_NOTIFY_TEXT, tone: 'warn', role: 'status' });
+  };
+  // 확인 창 — 열려 있지 않거나 dlg가 없으면 false(요청하지 않는다). 소스 규칙상 confirm 호출 표기를 쓰지 않는다.
+  pb.askFinish = function () {
+    const d = root.dlg || (typeof globalThis !== 'undefined' ? globalThis.dlg : null);
+    const ask = d && d.confirm;
+    return ask ? ask.call(d, pb.FIN_ASK) : Promise.resolve(false);
   };
   pb.glyphKind = function (mark) {
     return mark === 'DONE' ? 'done' : mark === 'IN_PROGRESS' ? 'prog' : mark === 'NA' ? 'na' : '';
@@ -352,10 +390,16 @@
   // 저장한 날은 어느 칸에도 보이지 않는다(사용자 12-07·12-08) — 말풍선·aria에만. 칸의 날짜는 승인일·개최일·마감일처럼 업무 날짜이고, 그 이름은 칸 안 작은 줄에 적는다.
   // docs: 제출서류 칸에서 서류 숫자를 보일 때만(state 'short'·'all') 값이 있다. 'all'이면 손 표시가 완료일 때는 글리프를 두 번 그리지 않는다.
   // button: 담당(can_check)이 누를 수 있는 손 칸. 끝난 행은 모두 읽기 전용이고 칸 색도 없다.
-  pb.cellModel = function (info, row, cell, today) {
+  // lostCols(탈락 마무리, 12-13): 서버 lost_finish_cols. 줄이 마무리됐고 이 칸이 거기 있으면 '-'만 그리는 읽기 전용 칸(fin) — 날짜 경고·서류·예정·추가확인·색·단추를 모두 끈다.
+  pb.cellModel = function (info, row, cell, today, lostCols) {
     const c = cell && typeof cell === 'object' ? cell : {};
     const r = row || {};
     const kind = info.kind;
+    if (pb.isFinCell(r, info.cd, lostCols)) {
+      return { docs: null, docsDoneOn: '', docsDoneDate: '', docsDoneYear: '', docsDoneLabel: '', rate: false, due: null, level: '', plan: false,
+        cd: info.cd, kind: kind, mark: 'NA', glyph: 'na', recheck: false, date: '', year: '', button: false, tint: '', pre: false,
+        revNo: Number(c.rev_no) || 0, noticeText: '', fin: true };
+    }
     const ended = !!r.ended;
     const rate = info.cd === 'RATE_PRE' ? pb.rateState(c) : null;
     const due = pb.dueView(info, r, c);
@@ -400,7 +444,13 @@
   };
 
   // 칸 aria-label — 색·글리프가 아니라 말로 전한다.
-  pb.cellAria = function (row, info, cell, marks, today) {
+  // 탈락 마무리(12-13): 마무리 칸은 '{기관} {칸}: 탈락으로 마침', 결과발표 칸은 끝에 ', 제안 준비 마침'을 더한다.
+  pb.cellAria = function (row, info, cell, marks, today, lostCols) {
+    if (pb.isFinCell(row, info.cd, lostCols)) return str(row && row.institution_name) + ' ' + info.fullLabel + ': ' + pb.FIN_NAME;
+    const s = ariaBase(row, info, cell, marks, today);
+    return info.cd === 'RESULT' && row && row.lost_finished === true ? s + ', 제안 준비 마침' : s;
+  };
+  function ariaBase(row, info, cell, marks, today) {
     const c = cell || {};
     const inst = str(row && row.institution_name);
     const head = inst + ' ' + info.fullLabel + ': ';
@@ -434,7 +484,7 @@
     const by = str(c.by_name).trim();
     const plan = !v && !(row && row.ended) && m === 'IN_PROGRESS' && pb.DATE_COLS.indexOf(info.cd) >= 0 ? ', 예정일 미정' : '';
     return head + word + extra + plan + (d ? ', ' + d + (by ? ' ' + by + ' 체크' : '') : '') + tail;
-  };
+  }
 
   // ── 정보 줄(칸을 고르면 아래에 글자로 보인다) ─────────────────────────
   // info가 null이면 이름 칸. → { parts:[{l, v, mono}], tail }
@@ -488,11 +538,13 @@
     return { parts: parts, tail: why };
   };
   // 칸 말풍선(title) 한 줄 — infoParts 결과를 ' · '로 잇는다(아래 정보 줄을 없앤 대신, 사용자 12-04). 글자만 만든다(이스케이프는 쓰는 쪽에서).
-  pb.infoText = function (row, info, cell, marks) {
+  pb.infoText = function (row, info, cell, marks, lostCols) {
+    if (info && pb.isFinCell(row, info.cd, lostCols)) return info.fullLabel + ' · ' + pb.FIN_NAME;   // 탈락 마무리(12-13)
     const p = pb.infoParts(row, info, cell, marks);
     const s = p.parts.map(function (x) { return (x.l ? x.l + ' ' : '') + x.v; }).join(' · ');
     const tail = str(p.tail).replace(/^— /, '');
-    return s + (tail ? (s ? ' · ' : '') + tail : '');
+    const out = s + (tail ? (s ? ' · ' : '') + tail : '');
+    return info && info.cd === 'RESULT' && row && row.lost_finished === true ? out + ' · 제안 준비 마침' : out;
   };
 
   // ── 거르기 ───────────────────────────────────────────────────────
@@ -568,6 +620,7 @@
     if (status === 422 && code === 'PII_BLOCKED') return msg || '개인정보로 보이는 값이 있어 저장하지 않았습니다. 그 값을 지우고 다시 하세요.';
     if ((status === 400 || status === 422) && (code === 'BAD_TARGET_NO' || code === 'ITEM_INVALID')) return msg || '목표 번호가 올바르지 않습니다. 목표 번호를 확인하고 다시 하세요.';
     if (status === 409) {
+      if (code === 'LOST_FINISHED') return inst + '은(는) 탈락으로 제안 준비를 마쳐 ' + col + '을(를) 적을 수 없습니다. [새로 고침]으로 최신 상태를 확인하세요.';   // 12-13 — 고정 문구(규격 5절)
       if (code === 'STALE_CHECK') return inst + ' › ' + col + ': 다른 사람이 먼저 바꿨습니다. [새로 고침]으로 지금 값을 본 뒤 다시 고르세요.';
       if (code === 'STATE_CHANGED') return inst + '의 진행 상태가 바뀌어 지금은 체크할 수 없습니다. [새로 고침]으로 확인하세요.';
       if (code === 'NOT_MANUAL') return col + prep.josa(col, '은', '는') + ' 시스템이 채우는 칸이라 직접 바꿀 수 없습니다.';
@@ -608,13 +661,15 @@
   };
 
   // ── 마크업 ───────────────────────────────────────────────────────
-  pb.legendHtml = function (hasPre, soonDays) {
+  // hasFin: 표에 탈락으로 마친 줄이 하나라도 있을 때만 '탈락으로 마침' 항목(비대상 바로 뒤, 12-13)
+  pb.legendHtml = function (hasPre, soonDays, hasFin) {
     const n = soonDays == null ? 3 : Number(soonDays) || 0;
     return '<span class="pb-lh">표시</span><span><i class="sw s-d"></i>' + pb.glyphSvg('done') + '완료</span>' +
       '<span><i class="sw s-p"></i>' + pb.glyphSvg('prog') + '진행 — 날짜가 있으면 \'12-15 ' + pb.glyphSvg('prog') + '<span class="sr-only">세모</span>\', 없으면 \'예정 ' + pb.glyphSvg('prog') + '<span class="sr-only">세모</span>\'</span>' +
       '<span><i class="sw s-s"></i>' + pb.glyphSvg('soon') + '임박 — ' + (n ? '날짜 ' + n + '일 안' : '날짜가 오늘') + '</span>' +
       '<span><i class="sw s-l"></i>' + pb.glyphSvg('late') + '지남 — 날짜가 지났는데 완료 전</span>' +
       '<span><i class="sw"></i>시작 전</span><span>' + pb.glyphSvg('na') + '비대상</span>' +
+      (hasFin ? '<span><i class="sw s-f"></i>' + pb.glyphSvg('na') + esc(pb.FIN_NAME) + '</span>' : '') +
       (hasPre ? '<span><i class="sw-pre"></i>' + esc(T.legendPre) + '</span>' : '') +
       '<span class="pb-lnote">날짜의 뜻은 칸의 작은 말(개최일·승인일·마감일·일시·날짜)로 적고, 이사회는 \'개최일\' 열에 적습니다. 제안서 제출의 마감일은 기관 공식 마감일입니다</span>';
   };
@@ -676,12 +731,12 @@
 
   // o: { info, row, cell, marks, today, r, c, saving, failed }
   pb.cellHtml = function (o) {
-    const m = pb.cellModel(o.info, o.row, o.cell, o.today);
-    const cls = (m.kind === 'NOTICE' ? 'is-notice' : m.kind === 'AUTO' ? 'is-auto' : m.kind === 'DATE' ? 'is-date' : '') + (o.info.gs ? ' gs' : '') + (m.pre ? ' is-pre' : '') + (o.saving ? ' is-saving' : '') + (o.failed ? ' is-failed' : '');
+    const m = pb.cellModel(o.info, o.row, o.cell, o.today, o.lostCols);
+    const cls = (m.kind === 'NOTICE' ? 'is-notice' : m.kind === 'AUTO' ? 'is-auto' : m.kind === 'DATE' ? 'is-date' : '') + (o.info.gs ? ' gs' : '') + (m.pre ? ' is-pre' : '') + (m.fin ? ' is-fin' : '') + (o.saving ? ' is-saving' : '') + (o.failed ? ' is-failed' : '');
     const at = ' data-r="' + o.r + '" data-c="' + o.c + '" data-col="' + esc(m.cd) + '"' + (m.tint ? ' data-mk="' + m.tint + '"' : '') + (m.level ? ' data-due="' + m.level + '"' : '') +
       (cls.trim() ? ' class="' + cls.trim() + '"' : '');
-    const label = esc(pb.cellAria(o.row, o.info, o.cell, o.marks, o.today));
-    const tip = ' title="' + esc(pb.infoText(o.row, o.info, o.cell, o.marks)) + '"';   // 마우스를 올리면 뜨는 한 줄(체크한 사람 이름 포함 — 규칙 21행)
+    const label = esc(pb.cellAria(o.row, o.info, o.cell, o.marks, o.today, o.lostCols));
+    const tip = ' title="' + esc(pb.infoText(o.row, o.info, o.cell, o.marks, o.lostCols)) + '"';   // 마우스를 올리면 뜨는 한 줄(체크한 사람 이름 포함 — 규칙 21행)
     if (m.kind === 'NOTICE') {
       return '<td role="gridcell" aria-readonly="true" tabindex="-1" aria-label="' + label + '"' + tip + at + '>' +
         (m.noticeText ? '<span class="wf-badge pp-neutral pb-notice">' + esc(m.noticeText) + '</span>' : '') + '</td>';
@@ -723,7 +778,7 @@
       '<th scope="row" role="rowheader" tabindex="-1" title="' + rowTip + '" data-r="' + o.r + '" data-c="0">' + nm + chip + '</th>';
     o.infos.forEach(function (info, i) {
       const key = str(row.bid_case_id) + '|' + info.cd;
-      h += pb.cellHtml({ info: info, row: row, cell: row.cells && row.cells[info.cd], marks: o.marks, today: o.today, r: o.r, c: i + 1,
+      h += pb.cellHtml({ info: info, row: row, cell: row.cells && row.cells[info.cd], marks: o.marks, today: o.today, r: o.r, c: i + 1, lostCols: o.lostCols,
         saving: !!(o.pending && o.pending[key]), failed: !!(o.failed && o.failed[key]) });
     });
     return h + '</tr>';
@@ -736,7 +791,7 @@
     return '<table class="pb-t" role="grid" aria-labelledby="pb-title" aria-rowcount="' + (rows.length + 2) + '" aria-colcount="' + (infos.length + 1) + '">' +
       '<colgroup><col class="c-name">' + infos.map(function (i) { return '<col class="' + (i.kind === 'NOTICE' ? 'c-notice' : has(SIDE_KEYS, i.cd) ? 'c-dl' : 'c-mk') + '">'; }).join('') + '</colgroup>' +
       pb.headHtml(m.columns, m.groups) + '<tbody>' +
-      rows.map(function (row, r) { return pb.rowHtml({ row: row, infos: infos, marks: m.marks, today: m.today, r: r, pending: m.pending, failed: m.failed }); }).join('') +
+      rows.map(function (row, r) { return pb.rowHtml({ row: row, infos: infos, marks: m.marks, today: m.today, r: r, pending: m.pending, failed: m.failed, lostCols: m.lostCols }); }).join('') +
       '</tbody></table>';
   };
 
@@ -762,7 +817,7 @@
   // 아래는 DOM 배선 — prep.js가 show()를 부를 때만 실행된다(노드 테스트 대상 아님).
   // ════════════════════════════════════════════════════════════════
   function fresh() {
-    return { data: null, state: 'idle', q: '', scope: '', teamResolved: true, announce: false, ended: false, at: '', refreshing: false, pending: {}, failed: {}, errText: '',
+    return { data: null, state: 'idle', q: '', scope: '', teamResolved: true, announce: false, ended: false, at: '', refreshing: false, pending: {}, failed: {}, errText: '', noteInst: null,
              pos: { r: 0, c: 0 }, seq: 0, hooks: null, scroll: null, menu: null, touched: false };
   }
   let B = fresh();
@@ -776,13 +831,22 @@
   function rowById(bid) { return (B.data ? B.data.rows : []).filter(function (r) { return str(r.bid_case_id) === bid; })[0] || null; }
   function infoOf(cd) { return pb.colInfos(B.data.columns, B.data.groups).filter(function (i) { return i.cd === cd; })[0] || null; }
   function setErr(text) { B.errText = text || ''; const e = el('pb-err'); if (e) e.textContent = B.errText; }
+  // 팀장에게 못 알린 띠(#pb-note, 12-13) — 다음 칸 저장 시작·[새로 고침]·범위 바꿈·화면 떠남에서 사라진다. 닫기 단추는 없다.
+  function setNote(inst) {
+    B.noteInst = inst == null ? null : inst;
+    const n = el('pb-note');
+    if (!n) return;
+    n.innerHTML = B.noteInst == null ? '' : pb.notifyBandHtml(B.noteInst);
+    n.hidden = B.noteInst == null;
+  }
   function live(text) { const e = el('pb-live'); if (e) e.textContent = text || ''; }
 
   function normalize(d) {
     const x = d && typeof d === 'object' ? d : {};
     return { columns: pb.viewColumns(Array.isArray(x.columns) ? x.columns : []), soonDays: x.due_soon_days == null ? 3 : Number(x.due_soon_days), groups: x.groups && typeof x.groups === 'object' ? x.groups : {},
              marks: pb.mergeResultMarks(x.marks, x.result_marks), today: str(x.today), rows: Array.isArray(x.rows) ? x.rows : [],
-             scope: pb.scopeValid(x.scope) ? x.scope : '', teamResolved: x.team_resolved !== false };
+             scope: pb.scopeValid(x.scope) ? x.scope : '', teamResolved: x.team_resolved !== false,
+             lostCols: Array.isArray(x.lost_finish_cols) ? x.lost_finish_cols : [] };   // 탈락 마무리의 '-' 칸 목록(12-13) — 줄의 lost_finished가 참일 때 이 칸들을 가린다
   }
 
   function paintMeta() {
@@ -830,7 +894,7 @@
       if (em) {
         box.innerHTML = stateBox(em.text, em.actions.map(actionBtn).join(' '));
       } else {
-        box.innerHTML = pb.tableHtml({ columns: B.data.columns, groups: B.data.groups, marks: B.data.marks, rows: rows, today: B.data.today, pending: B.pending, failed: B.failed });
+        box.innerHTML = pb.tableHtml({ columns: B.data.columns, groups: B.data.groups, marks: B.data.marks, rows: rows, today: B.data.today, pending: B.pending, failed: B.failed, lostCols: B.data.lostCols });
         B.pos.r = Math.min(B.pos.r, rows.length - 1);
         B.pos.c = Math.min(B.pos.c, B.data.columns.length);
         applyRoving();
@@ -839,8 +903,12 @@
     box.scrollLeft = keep.l; box.scrollTop = keep.t;
     paintMeta();
   }
+  function paintLegend() {
+    const lg = el('pb-legend'); if (lg) lg.innerHTML = pb.legendHtml(!!(B.data && B.data.rows.some(function (x) { return pb.preOpen(x); })), B.data ? B.data.soonDays : undefined,
+      !!(B.data && B.data.rows.some(function (x) { return x && x.lost_finished === true; })));
+  }
   function paintAll() {
-    const lg = el('pb-legend'); if (lg) lg.innerHTML = pb.legendHtml(!!(B.data && B.data.rows.some(function (x) { return pb.preOpen(x); })), B.data ? B.data.soonDays : undefined);
+    paintLegend();
     paintScope();
     const q = el('pb-q'); if (q && q.value !== B.q) q.value = B.q;
     paintTable();
@@ -875,10 +943,11 @@
     }
   }
 
-  // 이사회 세 칸이 바뀌면 개최일 칸도 다시 그린다.
+  // 이사회 세 칸이 바뀌면 개최일 칸도 다시 그린다. 결과발표가 바뀌면 탈락 마무리 칸(14칸)과 범례도 다시 그린다(12-13).
   function paintSaved(bid, cd, refocus) {
     paintCell(bid, cd, refocus);
     if (BOARD_COLS.indexOf(cd) >= 0) paintCell(bid, pb.BOARD_DATE, false);
+    if (cd === 'RESULT' && B.data) { B.data.lostCols.forEach(function (c) { paintCell(bid, c, false); }); paintLegend(); }
   }
   // 한 칸만 다시 그린다(저장 중·성공·실패). 가로·세로 스크롤은 그대로.
   function paintCell(bid, cd, refocus) {
@@ -892,7 +961,7 @@
     const old = tr && tr.children[i + 1];
     if (!old) return;
     const key = bid + '|' + cd;
-    old.outerHTML = pb.cellHtml({ info: infos[i], row: rows[r], cell: rows[r].cells && rows[r].cells[cd], marks: B.data.marks, today: B.data.today, r: r, c: i + 1,
+    old.outerHTML = pb.cellHtml({ info: infos[i], row: rows[r], cell: rows[r].cells && rows[r].cells[cd], marks: B.data.marks, today: B.data.today, r: r, c: i + 1, lostCols: B.data.lostCols,
       saving: !!B.pending[key], failed: !!B.failed[key] });
     applyRoving();
     if (refocus) { const t = targetAt(r, i + 1); if (t) t.focus(); }
@@ -950,6 +1019,7 @@
     B.touched = false;
     B.announce = true;
     setErr('');
+    setNote(null);
     paintScope();
     load('refresh');
   }
@@ -1026,17 +1096,33 @@
     closeMenu(true);
     save(mnu.bid, mnu.cd, mark);
   }
+  // 저장 입구. 결과발표 '탈락'(마무리 전)은 요청 전에 확인 창을 먼저 연다 — 같은 값 검사보다 앞이라 옛 탈락 건에서 '탈락'을 다시 골라도 창이 뜬다.
+  // [취소]·Esc·바깥이면 요청도 칸 변경도 없다. 창이 열린 사이 계정·범위·줄이 바뀌었으면 보내지 않는다(12-13).
   function save(bid, cd, mark) {
+    const row = rowById(bid);
+    if (!row || !B.hooks || !B.data) return;
+    if (!pb.needFinish(row, cd, mark)) { doSave(bid, cd, mark, false); return; }
+    if (B.pending[bid + '|' + cd]) return;
+    const b0 = B;
+    pb.askFinish().then(function (yes) {
+      if (!yes || b0 !== B || !B.data || !rowById(bid) || !pb.needFinish(rowById(bid), cd, mark)) return;
+      doSave(bid, cd, mark, true);
+    });
+  }
+  function doSave(bid, cd, mark, finish) {
     const row = rowById(bid), info = infoOf(cd);
     if (!row || !info || !B.hooks) return;
     const key = bid + '|' + cd;
     if (B.pending[key]) return;
     const prev = row.cells && row.cells[cd] ? row.cells[cd] : { mark_cd: 'NONE', rev_no: 0 };
-    if ((has(MARK_NAMES, prev.mark_cd) ? prev.mark_cd : 'NONE') === mark) return;   // 같은 값은 요청 없이 메뉴만 닫는다
+    if (!finish && (has(MARK_NAMES, prev.mark_cd) ? prev.mark_cd : 'NONE') === mark) return;   // 같은 값은 요청 없이 메뉴만 닫는다(마무리는 같은 값이어도 보낸다)
     const base = Number(prev.rev_no) || 0;
     B.pending[key] = true;
     delete B.failed[key];
     setErr('');
+    setNote(null);
+    const prevFin = row.lost_finished;
+    if (cd === 'RESULT') row.lost_finished = finish;   // 마무리는 바로 '-'로, 다른 값으로 바꾸면 바로 풀린다(실패하면 되돌린다)
     row.cells = row.cells || {};
     const prevDue = pb.applyMark(row, cd, mark, B.data.today, B.data.soonDays);   // 칸 값을 바꾸기 전에
     row.cells[cd] = Object.assign({}, prev, { mark_cd: mark, marked_on: mark === 'NONE' ? null : B.data.today });   // 고른 값을 바로 그린다
@@ -1044,23 +1130,26 @@
     if (cd === 'RESULT') row.result_recheck = false;   // 새로 고른 값이 '다시 고르기'를 푼다
     paintSaved(bid, cd, true);
     const b = B;
-    B.hooks.req('PUT', '/bidcases/' + encodeURIComponent(bid) + '/prep/board-checks/' + encodeURIComponent(cd), { mark_cd: mark, base_rev: base }, ui('dash_check')).then(function (res) {
+    B.hooks.req('PUT', '/bidcases/' + encodeURIComponent(bid) + '/prep/board-checks/' + encodeURIComponent(cd), pb.checkBody(mark, base, finish), ui(finish ? pb.FIN_BUTTON : 'dash_check')).then(function (res) {
       if (b !== B) return;   // 그 사이 계정이 바뀜
       delete B.pending[key];
       if (!B.data) return;   // 범위 전환 중(setScope가 표를 비움): 표 갱신 없이 끝낸다 — 새 목록 응답이 칸을 다시 그린다
       const cur = rowById(bid);   // 새로 고침으로 행 객체가 바뀌었을 수 있다
-      if (cur) { cur.cells = cur.cells || {}; cur.cells[cd] = Object.assign({}, prev, res && res.cell && typeof res.cell === 'object' ? res.cell : { mark_cd: mark }); if (cd === 'RESULT') cur.result_recheck = false; }
+      if (cur) { cur.cells = cur.cells || {}; cur.cells[cd] = Object.assign({}, prev, res && res.cell && typeof res.cell === 'object' ? res.cell : { mark_cd: mark }); if (cd === 'RESULT') { cur.result_recheck = false; if (res && typeof res.lost_finished === 'boolean') cur.lost_finished = res.lost_finished; } }
       const oldFailed = Object.keys(B.failed);
       B.failed = {};
       paintSaved(bid, cd, false);
       oldFailed.forEach(function (k) { const p = k.split('|'); paintSaved(p[0], p[1], false); });
       setErr('');
-      if (!res || res.saved !== false) live(pb.saveOk(info.fullLabel, pb.markName(B.data.marks, mark)));
+      if (finish) {   // 탈락 마무리: 낭독은 마무리 문구, 팀장을 못 찾았으면 경고 띠(쪽지가 1통 이상 갔으면 띠 없음)
+        live(pb.finishOkText(res && res.notified_count));
+        if (res && res.notify_unresolved === true) setNote(str(row.institution_name));
+      } else if (!res || res.saved !== false) live(pb.saveOk(info.fullLabel, pb.markName(B.data.marks, mark)));
     }).catch(function (e) {
       if (b !== B) return;
       delete B.pending[key];
       if (!B.data) return;   // 범위 전환 중: 실패 표시를 하지 않는다(새 목록 응답이 서버 값으로 다시 그린다)
-      if (rowById(bid) === row) { row.cells[cd] = prev; if (prevDue) row.proposal_prep.due_cells[cd] = prevDue; if (cd === 'RESULT') row.result_recheck = prevRecheck; }   // 새로 고침으로 바뀐 행은 서버 값이 맞으니 되돌리지 않는다
+      if (rowById(bid) === row) { row.cells[cd] = prev; if (prevDue) row.proposal_prep.due_cells[cd] = prevDue; if (cd === 'RESULT') { row.result_recheck = prevRecheck; row.lost_finished = prevFin; } }   // 새로 고침으로 바뀐 행은 서버 값이 맞으니 되돌리지 않는다
       B.failed[key] = true;
       setErr(pb.saveError(e && e.status, e && e.detail ? (typeof e.detail === 'object' ? str(e.detail.code) : '') : '', { inst: str(row.institution_name), col: info.fullLabel, msg: e && e.detail && typeof e.detail === 'object' ? str(e.detail.message) : '' }));
       paintSaved(bid, cd, false);
@@ -1085,7 +1174,7 @@
     const c0 = cellOf(t);
     if (c0) { B.pos = { r: Number(c0.getAttribute('data-r')), c: Number(c0.getAttribute('data-c')) }; B.touched = true; applyRoving(); }
     if (t.classList.contains('pb-mk')) { if (t.getAttribute('aria-disabled') !== 'true') openMenu(t); return; }
-    if (t.id === 'pb-refresh') { if (!B.refreshing) { setErr(''); load('refresh'); } return; }
+    if (t.id === 'pb-refresh') { if (!B.refreshing) { setErr(''); setNote(null); load('refresh'); } return; }
     const sc = t.getAttribute('data-scope');
     if (sc) { setScope(sc); return; }
     const act = t.getAttribute('data-pb');
@@ -1131,7 +1220,7 @@
     sec.addEventListener('change', function (e) {
       const t = e.target;
       if (!t) return;
-      if (t.id === 'pb-ended') { B.ended = !!t.checked; setErr(''); load('refresh'); }
+      if (t.id === 'pb-ended') { B.ended = !!t.checked; setErr(''); setNote(null); load('refresh'); }
     });
     wired = true;
     return true;
@@ -1151,6 +1240,7 @@
   pb.leave = function () {
     if (typeof document === 'undefined') return;
     closeMenu(false);
+    setNote(null);   // 화면을 떠나면 팀장 알림 띠도 사라진다(12-13)
     const box = el('pb-scroll');
     if (box) B.scroll = { l: box.scrollLeft, t: box.scrollTop };
   };
@@ -1164,6 +1254,7 @@
     // 계정 전환 뒤 옛 계정의 표 위 안내·'개설 전' 범례 항목이 남지 않게(qa 11-23 밤 P3). 다음 load의 paintAll/paintMeta가 다시 채운다.
     const ro = el('pb-ro'); if (ro) ro.hidden = true;
     const lg = el('pb-legend'); if (lg) lg.innerHTML = pb.legendHtml(false);
+    setNote(null);
     paintScope();   // 범위는 다음 계정의 첫 응답 scope로 다시 정해진다
     setErr('');
   };

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — (주제)</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+h2.day{font-size:20px;margin:24px 0 8px;border-bottom:2px solid var(--acc);padding-bottom:4px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+code{background:#f0efeb;padding:0 4px;border-radius:2px}
+</style></head><body>
+<header><h1>결과발표 '탈락' 마무리 시험 안내</h1><p>main · (커밋 해시) · 계정: 1대리 3918264(담당), 2과장 5047192(팀장)</p></header>
+<main>
+<div class="how"><span class="tag t-f">Ctrl+F5</span> 화면만 · <span class="tag t-r">재기동</span> 서버 바뀜(main이 8080 재기동 뒤) · <span class="tag t-n">시험 없음</span></div>
+<div class="c"><h2>먼저 — DB 108</h2><div class="meta"><span class="tag t-r">재기동</span>27dbdcf2</div>
+<p>각 PC는 서버를 올리기 전에 db/mysql/108_prep_lost_finish.sql 을 먼저 적용한다(이 PC는 12-13 적용 끝). 108 없이 새 서버를 띄우면 제안 준비 현황·기관 상세가 500이다.</p></div>
+<div class="c"><h2>제안 준비 현황 표에서 '탈락'</h2><div class="meta"><span class="tag t-r">재기동</span>27dbdcf2 · (커밋 해시)</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>1대리 → 영업추진 준비 › 제안 준비 현황</td><td>내가 담당인 목표 건 줄(예: 동대문구 [샘플])의 결과발표 칸을 눌러 '탈락'을 고른다</td><td>창이 뜬다: 제목 '안내', 본문 '제안 준비를 마칩니다.', 단추 [취소][확인]. 칸은 아직 바뀌지 않음</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>위 창</td><td>[취소](또는 Esc)를 누른다</td><td>아무것도 저장되지 않는다. 결과발표 칸이 원래 값 그대로</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 칸</td><td>다시 '탈락' → [확인]</td><td>결과발표 칸 '탈락'. 그 뒤 14칸(우선협상~협약식)이 옅은 회색 띠 위 '-'로 바뀌고 누를 수 없다. 날짜 지남 빨강도 사라짐. 범례에 '탈락으로 마침'이 생김</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>회색 '-' 칸</td><td>마우스를 올려 본다</td><td>말풍선 '{칸 이름} · 탈락으로 마침'. 기존 '대상 아님 -'(흰 칸)과 구분됨</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>2과장 → 쪽지함</td><td>새 쪽지를 본다</td><td>'[탈락 마무리] …님이 '기관 · 입찰 대상' 제안 준비를 탈락으로 마쳤습니다. 기관 상세 오른쪽 위 [탈락 건 종료…]로 건을 닫아 주세요.' 1통 (팀장을 못 찾으면 1대리 화면에 주황 띠 '팀장에게 알리지 못함')</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+<div class="c"><h2>기관 상세에서 확인·되돌리기</h2><div class="meta"><span class="tag t-r">재기동</span>27dbdcf2 · (커밋 해시)</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>1대리 → 위 건의 기관 상세</td><td>결과발표·우선협상·협약서·사후 관리·협약식 단계를 본다</td><td>결과발표 '탈락' 아래 '제안 준비 마침 · MM-DD 이름'. 뒤 네 단계는 '-' 탈락으로 마침, 체크 단추 없음. 협약 체결 품의 요약도 '탈락으로 마침'</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 화면 결과발표</td><td>'선정'(또는 다른 값)으로 바꾼다</td><td>추가 창 없이 저장. 뒤 14칸이 다시 열린다(마무리 풀림)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 화면</td><td>다시 '탈락' → [확인]</td><td>창이 다시 뜨고, 확인하면 다시 '-'. 팀장에게 쪽지 1통 더</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>2과장 → 같은 기관 상세</td><td>머리 오른쪽 위 [탈락 건 종료…]</td><td>기존대로 팀장이 건을 닫을 수 있다(마무리는 건을 닫지 않음)</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+</main></body></html>

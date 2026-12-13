@@ -1423,6 +1423,27 @@
     return { mark: m, name: pb.markName(marks, m), glyph: pb.glyphKind(m), date: pb.fullDate(c.marked_on), by: str(c.by_name).trim(),
              notice: str(c.notice_status_name).trim(), revNo: Number(c.rev_no) || 0 };
   };
+  // 결과발표 '탈락' 마무리(12-13): 서버 view.lost_finish {finished, finished_on, by_name, can_finish} · view.lost_finish_cols.
+  // 마무리면 그 칸들은 '-'(탈락으로 마침)로 읽기만 한다 — 값은 서버가 그대로 두고 화면이 가린다. 칸 이름·문구는 규격 5절.
+  pt.FIN = { name: '탈락으로 마침', last: '제안 준비 마침' };
+  pt.finCols = function (view) {
+    const v = view || {}, lf = v.lost_finish;
+    return lf && lf.finished === true && Array.isArray(v.lost_finish_cols) ? v.lost_finish_cols : [];
+  };
+  pt.finCell = function (view, cd) { return pt.finCols(view).indexOf(cd) >= 0; };
+  // 단계 전체가 마무리 칸인가(우선협상·협약서·사후 관리·협약식). 이사회처럼 마무리 칸이 아닌 부속 칸을 가진 단계는 아니다.
+  pt.finStep = function (view, s) {
+    if (!pt.finCols(view).length || !s) return false;
+    const cds = s.subs ? s.subs.map(function (x) { return x.cd; }) : s.cd ? [s.cd] : [];
+    return cds.length > 0 && cds.every(function (cd) { return pt.finCell(view, cd); });
+  };
+  // 결과발표 단계 본문의 마지막 줄(마무리면 기존 '마지막 체크' 대신): '제안 준비 마침 · {MM-DD} {이름}', 올해가 아니면 'YY년'을 붙인다.
+  pt.finLastLine = function (view) {
+    const lf = (view && view.lost_finish) || {};
+    const on = pb.fullDate(lf.finished_on), yy = on ? pb.yearText(on, '') : '', by = str(lf.by_name).trim();
+    const when = on ? (yy ? yy + ' ' : '') + pb.dateText(on) + (by ? ' ' + by : '') : by;
+    return pt.FIN.last + (when ? ' · ' + when : '');
+  };
   pt.groupCount = function (row, s) {
     const subs = s && s.subs ? s.subs : [];
     const st = subs.map(function (x) { return pt.cellState(row, x.cd).mark; });
@@ -1656,6 +1677,7 @@
   pt.stepState = function (s, view, row, marks) {
     const v = view || {};
     const out = { glyph: '', text: '', cnt: '', closed: false };
+    if (pt.finStep(v, s)) { out.glyph = 'na'; out.text = pt.FIN.name; out.closed = true; return out; }   // 탈락으로 마침(12-13) — 숫자 없이 낱말만
     function fromCell(cd) {
       const c = pt.cellState(row, cd, marks);
       out.glyph = c.glyph; out.text = c.name;
@@ -1843,17 +1865,19 @@
   };
   function markBlock(m, s, gate) {
     const busy = m.markBusy || {};
+    const fin = function (cd, c) { return pt.finCell(m.view, cd) ? Object.assign({}, c, { mark: 'NA', glyph: 'na', name: pt.FIN.name }) : null; };   // 탈락으로 마침(12-13) — 단추 없이 '-'와 낱말만, 마지막 체크 줄 없음
     if (s.subs) {
       return '<ul class="ts-subs">' + s.subs.map(function (x) {
-        const c = pt.cellState(m.row, x.cd, m.marks);
+        const c = pt.cellState(m.row, x.cd, m.marks), f = fin(x.cd, c);
         return '<li data-col="' + esc(x.cd) + '"><span class="ts-sl">' + esc(x.label) + '</span>' +
-          pt.marksHtml(x.cd, pt.colLabel(x.cd), c, m.marks, { can: gate.can, busy: !!busy[x.cd] }) +
-          '<span class="ts-last">' + esc(lastLine(c)) + '</span></li>';
+          pt.marksHtml(x.cd, pt.colLabel(x.cd), f || c, m.marks, { can: f ? false : gate.can, busy: !!busy[x.cd] }) +
+          '<span class="ts-last">' + (f ? '' : esc(lastLine(c))) + '</span></li>';
       }).join('') + '</ul>';
     }
-    const c = pt.cellState(m.row, s.cd, m.marks);
-    return '<div class="ts-markrow" data-col="' + esc(s.cd) + '">' + pt.marksHtml(s.cd, s.label, c, m.marks, { can: gate.can, busy: !!busy[s.cd] }) +
-      '<span class="ts-last">' + esc(lastLine(c)) + '</span></div>';
+    const c = pt.cellState(m.row, s.cd, m.marks), f = fin(s.cd, c);
+    const last = f ? '' : s.cd === 'RESULT' && pt.finCols(m.view).length ? pt.finLastLine(m.view) : lastLine(c);   // 결과발표는 마무리면 '제안 준비 마침 · 날짜 이름'
+    return '<div class="ts-markrow" data-col="' + esc(s.cd) + '">' + pt.marksHtml(s.cd, s.label, f || c, m.marks, { can: f ? false : gate.can, busy: !!busy[s.cd] }) +
+      '<span class="ts-last">' + esc(last) + '</span></div>';
   }
   // 협약서 단계 안(7-a, 시안 ⑤): '1 협약 체결 품의'(옛 협약체결품의 단계 화면 그대로) + '2 협약 자료(선택)'. m.agreeFiles = prep.js가 만든 AGREE_DOC 목록 표.
   function agreeHtml(m, s, gate) {
@@ -1861,7 +1885,7 @@
     const part = function (key, n, title, opt, sum, body) { return pt.accHtml({ act: 'wr-sec', key: key, n: n, title: title, opt: opt, open: shut[key] !== true, sum: sum, body: body }); };
     const files = m.agreeFiles ? str(m.agreeFiles) : later(v, T.p4.filesHidden);
     const cnt = typeof v.agree_doc_count === 'number' ? v.agree_doc_count + '건' : '';
-    return '<div class="ts-wr">' + part('agrappr', '1', '협약 체결 품의', false, '완료 ' + g.done + '/' + g.total, markBlock(m, s.contract, gate)) +
+    return '<div class="ts-wr">' + part('agrappr', '1', '협약 체결 품의', false, pt.finStep(v, s.contract) ? pt.FIN.name : '완료 ' + g.done + '/' + g.total, markBlock(m, s.contract, gate)) +
       part('agrdoc', '2', '협약 자료', true, cnt, files) + '</div>';
   }
   // 협약식 일시·장소(7-b): 세 칸 한 행. 서버 view.ceremony·ceremony_state·can_edit_ceremony, 저장 PUT …/prep/ceremony.
@@ -2501,6 +2525,7 @@
     const v = view || {};
     if (str(v.state_cd) === 'CANCELLED') return '';
     if (pt.isPrep4(s)) return '';   // 새 4단계는 완료 조건 체크 목록(pt.p4BodyHtml)이 대신한다(12-07)
+    if (pt.finStep(v, s)) return '';   // 탈락으로 마친 단계 — '비대상으로 표시됨'이 아니라 아래 칸 줄의 '탈락으로 마침'이 말한다(12-13)
     const stg = pt.stageOf(v, s);
     if (stg) return pt.stageOkHtml(s, v, stg);   // 5·6·7단계는 서버 stages로 그린다
     const text = pt.condText(s, v);

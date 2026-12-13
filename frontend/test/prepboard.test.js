@@ -770,7 +770,7 @@ test('소스 규칙: 저장소·자동 새로고침·confirm·외부 주소·새
   assert.ok(SRC.indexOf('검증됨') < 0);
   assert.ok(!/innerHTML\s*=\s*[^;]*\be\.(message|detail)/.test(SRC));
   assert.ok(SRC.indexOf("pb.SCREEN = 'prep_dashboard'") > 0);
-  assert.ok(SRC.indexOf("ui('dash_check')") > 0 && SRC.indexOf('function ui(button) { return { screen: pb.SCREEN, button: button }; }') > 0);
+  assert.ok(SRC.indexOf("ui(finish ? pb.FIN_BUTTON : 'dash_check')") > 0 && SRC.indexOf('function ui(button) { return { screen: pb.SCREEN, button: button }; }') > 0);
   assert.ok(/load\(x\.reload \? 'refresh' : 'open'/.test(SRC) && /load\('refresh'\)/.test(SRC));
   assert.ok(SRC.indexOf("hooks.req('GET', pb.boardUrl(B.scope, B.ended), undefined, ui(button))") > 0);
   assert.ok(!/B\.who|el\('pb-who'\)|WHO_MINE|whoOptions/.test(SRC), '담당자 거르기 없음');
@@ -784,7 +784,7 @@ test('소스 규칙: 서버 값을 넣는 마크업은 모두 esc를 거친다(�
   // innerHTML·outerHTML 대입 줄: 허용된 조립 함수(pb.*Html·stateBox·옵션)만
   SRC.split('\n').forEach(function (line, i) {
     if (!/\.(innerHTML|outerHTML)\s*=/.test(line)) return;
-    assert.ok(/pb\.(tableHtml|cellHtml|menuHtml|countHtml|legendHtml)|stateBox\(|esc\(o\.(value|label)\)|= ''/.test(line), 'L' + (i + 1) + ': ' + line.trim());
+    assert.ok(/pb\.(tableHtml|cellHtml|menuHtml|countHtml|legendHtml|notifyBandHtml)|stateBox\(|esc\(o\.(value|label)\)|= ''/.test(line), 'L' + (i + 1) + ': ' + line.trim());
   });
   assert.ok(!/\$\{/.test(SRC), '템플릿 문자열 보간 없음');
 });
