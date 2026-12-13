@@ -887,10 +887,10 @@
 - 다음 한 걸음: 서버 D 적용 → mvn → 화면(preptask.js '1~4년' 문구 자리, 합계 행, 행 끝 (−)) → qa → 각 PC 100 적용(서버 정지 → 적용 → 새 서버).
 - 자세히: handoff/agents/backend-dev/2026-12-11_1652_a12e3d2a.md 묶음 D, 시안 docs/design/2026-12-11_화면요건_남은것_시안.html, 원문 handoff/agents/history/2026-12-11_사용자_화면요건_원문.md.
 
-### 171. '다음 확인일'의 뜻 + 기관 정보 '협약 주기' 관리 (시나리오 10-a·10-b) [담당: 사용자 답 → planner → backend-dev → frontend-dev]
-- 현재: **사용자 답 12-12** — ① '다음 확인일'은 필요 없음(기능 빼기). ② 협약 주기는 ③안(지난 회차 평균 간격으로 예측) + 담당자 직접 수정 허용. 예측값은 오른쪽에 태그 'AI 추측'을 달고, 담당자가 직접 고치면 태그를 없앤다.
-- 다음 한 걸음: 화면규칙 반영 끝(입찰 공고 현황.md '협약 주기' 절, 00_공통 AI 추측 줄 — 지연 건은 미처리 재등장 없음, 예정일 계산은 직접 값 우선·없으면 AI 추측 주기+[AI 추측] 태그, 사용자 12-12). backend-dev(opus — 수정 기록·감사) 설계 → frontend-dev. 근거 handoff/agents/planner/2026-12-12_1612_a4fd5567.md.
-- 자세히: handoff/agents/pm/2026-12-11_1425_a1db2e63.md 6절, docs/시험안내/2026-12-11_1100_main_시나리오시험_발견.html 10-a·10-b.
+### 171. 협약 주기 2단계 + 12-13 검토 후속 [담당: planner → backend-dev / frontend-dev]
+- 현재: 1단계 4cf38b71(12-13) — 다음 확인일 삭제, 협약 주기 서버(DB 106)·[기관 정보 수정] 묶음·[AI 추측] 칩, 옛 입찰주기 칸 숨김, 지연 관문은 접수 중 공고만 앞섬, 고치는 사람 = 영업 계열 누구나(사용자 12-13). 각 PC DB 106 적용 필요.
+- 다음 한 걸음: 2단계(지도·D-day·경과 예정일에 협약 주기·'약정 주기'→'협약 주기', frontend-dev 0855 8절) + qa F2(지연 묶음·말풍선도 풀지)·F3(회차 넘김 기준 LAST_BID vs 입찰 예정일·주기 변경)·F4(prep.js 1583 '(n년)', render.js 원본 정보, app.js 기관 추가 term, PUT /institutions term)·F5(예측 상한 20 vs 직접 10)·F7(주기 변경 뒤 쪽지 재발송) · security /term-cycles 노출·부하 · 디자인 AI 추측 칩 규격·START_WHY 판정.
+- 자세히: handoff/agents/qa-verifier/2026-12-13_0910_ab393256.md, handoff/agents/security/2026-12-13_0908_a01a1148.md, handoff/agents/planner/2026-12-13_0857_a20207c2.md, handoff/agents/frontend-dev/2026-12-13_0855_ad973598.md.
 
 ### 172. 12-11 보안·디자인 후속 (하·P2~P3, 차단 없음) [담당: backend-dev(opus) → -write → security / frontend-dev → -write]
 - 현재: 서버 — 1537 F2·F3 잠금 순서(교착 시 500)·F4~F6, 1402 hideSection1 허용 목록, 1747 P1 시연 쪽지 표시·P2 탈락 건 협약 자료(planner 판단)·P3 작업함 수기 마감일 '확정' 표시. 화면 — aria-disabled 제거, [서류 추가]/[행 추가] 정리, 접기 요약 문구, 제목 중복 낭독, 시각 step=600, 'CSV' 단추 이름, 관심 띠 줄 대비, CSV '담당' 열(planner), LEAD_LOCKED 고정 문구, 협약 완료 전 쪽지 옛 메뉴 경로, 드래그 선택 시 창.
@@ -926,8 +926,8 @@
 
 ### 176. 전체 화면 안내 문구 정리 — 본문 안내 없애고 팝업·상단/하단 띠로 (사용자 12-12, 시안 A 확정) [담당: frontend-dev → -write → design-reviewer → qa]
 - 현재: 1차(시작화면·작업함) ef5022ee 적용 — guide.js 상단 띠·[읽는 법] 팝업. 기관 상세 '다음 한 걸음' 삭제·띠 우선순위(오류>잠금>저장 안 됨>입찰 없음·취소>읽기 전용>담당자 지정 전) 사용자 확정(12-12).
-- 다음 한 걸음: 2차 — 기관 상세 상단 띠 1개로(prep.js caseNoticeHtml), ...Later 합치기, 완료 조건 팝업, 그다음 나머지 화면(지시서 6-B).
-- 자세히: handoff/agents/frontend-dev/2026-12-12_2334_a3193fb3.md(지시서 6절), handoff/agents/design-reviewer/2026-12-12_2342_afc7ea08.md(후속 P2·P3).
+- 다음 한 걸음: 2차(기관 상세 띠 하나·완료 조건 팝업) c9d64265 끝. 다음 3차 — 나머지 화면(지시서 6-B) + design 0846 F-5~F-7 + 이관(첨부 목록 못 받을 때 표시, CANCELLED 읽기 전용·사유 없을 때 문구, 화면규칙 2건).
+- 자세히: handoff/agents/frontend-dev/2026-12-12_2334_a3193fb3.md(지시서 6절), handoff/agents/design-reviewer/2026-12-12_2342_afc7ea08.md(후속 P2·P3), handoff/agents/design-reviewer/2026-12-13_0846_ab1d7c01.md, handoff/agents/frontend-dev/2026-12-13_0848_a4c336d0.md(이관).
 
 ### 177. 업무 처리 흐름 정본 docs/화면규칙/00_업무흐름.md — 상시 갱신 (사용자 12-12) [담당: planner]
 - 현재: 초판 ef5022ee, 12-12 밤 결정(작업 생성 시점·관심→목표 시점) 반영 중. 남은 규칙 충돌 5건(입찰 결과 값·사내 제출 결재 단계·팀장 단독·조회 기간 적용 범위·띠 우선순위 범위).
