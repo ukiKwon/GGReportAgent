@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시안 — 지난 이력 선택 팝업 (2026-12-13)</title>
+<style>
+:root {
+  --bg:#d9dee5; --panel:#fff; --panel2:#f6f7f9; --line:#9aa3ad; --line-strong:#4f5963;
+  --fg:#1e2124; --muted:#464c53; --red:#bd2c0f; --accent-color:#0b50d0;
+  --r-sm:2px; --r:4px; --r-lg:6px;
+  --font-text:"KB Text","Malgun Gothic","Segoe UI",sans-serif;
+  --font-display:"KB Display","KB Text","Malgun Gothic","Segoe UI",sans-serif;
+  --mono:"KB Text",Consolas,"Malgun Gothic",monospace;
+}
+* { box-sizing:border-box; }
+body { margin:0; padding:24px; background:var(--bg); color:var(--fg); font-family:var(--font-text); font-size:15px; line-height:1.5; }
+.sheet-h { margin:0 0 4px; font-family:var(--font-display); font-size:20px; font-weight:700; letter-spacing:-.01em; }
+.sheet-p { margin:0 0 20px; font-size:14px; color:var(--muted); max-width:72ch; }
+.case { margin:0 0 28px; }
+.case-h { margin:0 0 8px; font-size:16px; font-weight:700; letter-spacing:-.01em; }
+.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+button { font:inherit; color:inherit; }
+:focus-visible { outline:2px solid var(--accent-color); outline-offset:2px; }
+
+/* 공통 팝업 틀 .dlg (frontend/index.html 그대로) */
+.dlg { display:flex; flex-direction:column; width:min(560px, calc(100vw - 32px)); background:var(--panel);
+       border:1px solid var(--line-strong); border-radius:var(--r-lg); overflow:hidden; }
+.dlg-bar { min-height:52px; display:flex; align-items:center; padding:0 12px 0 24px; background:var(--panel2); border-bottom:1px solid var(--line); }
+.dlg-t { margin:0; font-family:var(--font-display); font-size:18px; font-weight:700; letter-spacing:-.01em;
+         overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dlg-body { padding:16px 24px; }
+.dlg-body > p { margin:0; font-size:15px; line-height:1.6; word-break:keep-all; }
+.dlg-foot { display:flex; justify-content:flex-end; gap:8px; padding:12px 24px; border-top:1px solid var(--line); }
+.dlg-foot button { height:32px; padding:0 14px; background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r); font-size:14px; cursor:pointer; }
+.dlg-foot button:hover { background:var(--panel2); border-color:var(--fg); }
+.dlg-go { border-color:var(--accent-color) !important; font-weight:700; }
+
+/* 지난 이력 — 새 규칙(새 변수·채운 면 없음) */
+.ph-pick { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; }
+.ph-btn { display:flex; align-items:center; gap:8px; height:48px; padding:0 14px; text-align:left;
+          background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r); cursor:pointer;
+          transition:background-color .2s; }
+.ph-btn svg { flex:none; width:16px; height:16px; }
+.ph-k { font-size:16px; }
+.ph-n { margin-left:auto; padding:1px 8px; font-family:var(--mono); font-size:14px; font-variant-numeric:tabular-nums;
+        border:1px solid currentColor; border-radius:var(--r); }
+.ph-chev { width:12px !important; height:12px !important; }
+.ph-btn.has { border-color:var(--accent-color); box-shadow:inset 0 0 0 1px var(--accent-color); font-weight:700; }
+.ph-btn.has:hover { background:var(--panel2); }
+.ph-btn.has .ph-n { color:var(--fg); border-color:var(--accent-color); background:color-mix(in srgb, var(--accent-color) 13%, var(--panel)); font-weight:700; }
+.ph-btn.has[aria-expanded="true"] { background:color-mix(in srgb, var(--accent-color) 8%, var(--panel)); }
+.ph-btn[aria-expanded="true"] .ph-chev { transform:rotate(180deg); }
+.ph-btn[aria-disabled="true"] { border:1px dashed var(--line); background:var(--panel2); color:var(--muted); font-weight:400; cursor:not-allowed; box-shadow:none; }
+.ph-btn[aria-disabled="true"] .ph-n { border-color:var(--line); background:transparent; }
+
+.ph-list { margin-top:8px; max-height:232px; overflow:auto; border:1px solid var(--line-strong); border-radius:var(--r); }
+.ph-list[hidden] { display:none; }
+.ph-t { width:100%; border-collapse:collapse; font-size:14px; }
+.ph-t caption { caption-side:top; text-align:left; padding:6px 10px; font-size:14px; color:var(--muted); background:var(--panel); }
+.ph-t th { position:sticky; top:0; padding:6px 10px; font-weight:700; color:var(--muted); background:#eef1f5;
+           text-align:center; vertical-align:middle; border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+.ph-t td { padding:4px 10px; text-align:center; vertical-align:middle; border-top:1px solid var(--line); }
+.ph-t tbody tr:first-child td { border-top:0; }
+.ph-t td:first-child { text-align:left; }
+.ph-t col.k { width:88px; } .ph-t col.d { width:104px; } .ph-t col.p { width:72px; }
+.ph-open { min-height:32px; padding:4px 0; background:none; border:0; text-align:left; font-size:15px; color:var(--fg);
+           text-decoration:underline; text-underline-offset:2px; cursor:pointer; word-break:keep-all; }
+.ph-open:hover { color:var(--accent-color); }
+.ph-kind { display:inline-block; padding:1px 8px; font-size:14px; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--panel2); white-space:nowrap; }
+.ph-date { font-family:var(--mono); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.ph-msg { margin:0; padding:10px; font-size:14px; color:var(--muted); }
+.ph-msg.err { color:color-mix(in srgb, var(--red) 72%, var(--fg)); }
+
+@media (max-width:480px) { .ph-pick { grid-template-columns:1fr; } body { padding:12px; } }
+@media (prefers-reduced-motion: reduce) { .ph-btn { transition:none; } }
+</style>
+</head>
+<body>
+<h1 class="sheet-h">지난 이력 선택 팝업 — 시안</h1>
+<p class="sheet-p">[제안 준비 시작]을 눌렀을 때 같은 기관에 끝난 지난 건이 있으면 시작 창보다 먼저 뜨는 창입니다. 이름·공고·날짜는 모두 자리표시입니다. 맨 아래 D는 눌러 볼 수 있습니다.</p>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="g-heart" viewBox="0 0 12 12"><path d="M6 10.2 1.9 6.3A2.4 2.4 0 0 1 6 3a2.4 2.4 0 0 1 4.1 3.3Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+<symbol id="g-check" viewBox="0 0 12 12"><path d="M2.2 6.3 4.8 8.8 9.8 3.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-chev" viewBox="0 0 12 12"><path d="M3 4.6 6 7.6 9 4.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<!-- 상태 A -->
+<section class="case">
+<h2 class="case-h">A. 관심 2건(펼침) · 목표 0건(비활성)</h2>
+<div class="dlg" role="dialog" aria-modal="false" aria-labelledby="a-t" aria-describedby="a-m">
+  <header class="dlg-bar"><h2 class="dlg-t" id="a-t">지난 이력 — ○○구청</h2></header>
+  <div class="dlg-body">
+    <p id="a-m">지난 이력에 작성하던 이력이 있습니다. 확인하시겠습니까?</p>
+    <div class="ph-pick">
+      <button type="button" class="ph-btn has" aria-expanded="true" aria-controls="a-lw"><svg aria-hidden="true"><use href="#g-heart"/></svg><span class="ph-k">관심</span><span class="sr-only"> 지난 이력</span><span class="ph-n">2건</span><svg class="ph-chev" aria-hidden="true"><use href="#g-chev"/></svg></button>
+      <button type="button" class="ph-btn" aria-disabled="true" aria-describedby="a-why"><svg aria-hidden="true"><use href="#g-check"/></svg><span class="ph-k">목표</span><span class="sr-only"> 지난 이력</span><span class="ph-n">0건</span></button>
+      <span id="a-why" class="sr-only"> (이 기관에서 끝난 목표 건이 없습니다)</span>
+    </div>
+    <div class="ph-list" id="a-lw" role="region" aria-label="관심 지난 이력 2건">
+      <table class="ph-t">
+        <caption>공고명을 누르면 읽기 전용으로 엽니다.</caption>
+        <colgroup><col><col class="k"><col class="d"><col class="p"></colgroup>
+        <thead><tr><th scope="col">공고명</th><th scope="col">끝난 종류</th><th scope="col">끝난 날</th><th scope="col">담당</th></tr></thead>
+        <tbody>
+          <tr><td><button type="button" class="ph-open">○○구청 금고 지정 공고 (지난 회차)<span class="sr-only"> (읽기 전용으로 열림)</span></button></td><td><span class="ph-kind">중단</span></td><td class="ph-date">20○○-06-30</td><td>○○○</td></tr>
+          <tr><td><button type="button" class="ph-open">○○구청 금고 지정 공고 (그 전 회차)<span class="sr-only"> (읽기 전용으로 열림)</span></button></td><td><span class="ph-kind">중단</span></td><td class="ph-date">20○○-02-14</td><td>○○○</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <footer class="dlg-foot"><button type="button">취소</button><button type="button" class="dlg-go">새로 시작…</button></footer>
+</div>
+</section>
+
+<!-- 상태 B -->
+<section class="case">
+<h2 class="case-h">B. 관심 1건 · 목표 3건 — 둘 다 접힘(처음 열렸을 때)</h2>
+<div class="dlg" role="dialog" aria-modal="false" aria-labelledby="b-t" aria-describedby="b-m">
+  <header class="dlg-bar"><h2 class="dlg-t" id="b-t">지난 이력 — ○○구청</h2></header>
+  <div class="dlg-body">
+    <p id="b-m">지난 이력에 작성하던 이력이 있습니다. 확인하시겠습니까?</p>
+    <div class="ph-pick">
+      <button type="button" class="ph-btn has" aria-expanded="false" aria-controls="b-lw"><svg aria-hidden="true"><use href="#g-heart"/></svg><span class="ph-k">관심</span><span class="sr-only"> 지난 이력</span><span class="ph-n">1건</span><svg class="ph-chev" aria-hidden="true"><use href="#g-chev"/></svg></button>
+      <button type="button" class="ph-btn has" aria-expanded="false" aria-controls="b-lg"><svg aria-hidden="true"><use href="#g-check"/></svg><span class="ph-k">목표</span><span class="sr-only"> 지난 이력</span><span class="ph-n">3건</span><svg class="ph-chev" aria-hidden="true"><use href="#g-chev"/></svg></button>
+    </div>
+    <div class="ph-list" id="b-lw" role="region" aria-label="관심 지난 이력 1건" hidden></div>
+    <div class="ph-list" id="b-lg" role="region" aria-label="목표 지난 이력 3건" hidden></div>
+  </div>
+  <footer class="dlg-foot"><button type="button">취소</button><button type="button" class="dlg-go">새로 시작…</button></footer>
+</div>
+</section>
+
+<!-- 상태 C -->
+<section class="case">
+<h2 class="case-h">C. 목록 불러오기 실패(목표를 펼쳤을 때)</h2>
+<div class="dlg" role="dialog" aria-modal="false" aria-labelledby="c-t" aria-describedby="c-m">
+  <header class="dlg-bar"><h2 class="dlg-t" id="c-t">지난 이력 — ○○구청</h2></header>
+  <div class="dlg-body">
+    <p id="c-m">지난 이력에 작성하던 이력이 있습니다. 확인하시겠습니까?</p>
+    <div class="ph-pick">
+      <button type="button" class="ph-btn" aria-disabled="true" aria-describedby="c-why"><svg aria-hidden="true"><use href="#g-heart"/></svg><span class="ph-k">관심</span><span class="sr-only"> 지난 이력</span><span class="ph-n">0건</span></button>
+      <button type="button" class="ph-btn has" aria-expanded="true" aria-controls="c-lg"><svg aria-hidden="true"><use href="#g-check"/></svg><span class="ph-k">목표</span><span class="sr-only"> 지난 이력</span><span class="ph-n">3건</span><svg class="ph-chev" aria-hidden="true"><use href="#g-chev"/></svg></button>
+      <span id="c-why" class="sr-only"> (이 기관에서 내가 중단한 관심 건이 없습니다)</span>
+    </div>
+    <div class="ph-list" id="c-lg" role="region" aria-label="목표 지난 이력 3건">
+      <p class="ph-msg err" role="alert">지난 이력을 불러오지 못했습니다. 버튼을 다시 누르세요.</p>
+    </div>
+  </div>
+  <footer class="dlg-foot"><button type="button">취소</button><button type="button" class="dlg-go">새로 시작…</button></footer>
+</div>
+</section>
+
+<!-- 상태 D: 눌러 보기 -->
+<section class="case">
+<h2 class="case-h">D. 눌러 보기 — 관심 1건 · 목표 3건(한 번에 한 쪽만 펼침)</h2>
+<div class="dlg" id="demo" role="dialog" aria-modal="false" aria-labelledby="d-t" aria-describedby="d-m">
+  <header class="dlg-bar"><h2 class="dlg-t" id="d-t">지난 이력 — ○○구청</h2></header>
+  <div class="dlg-body">
+    <p id="d-m">지난 이력에 작성하던 이력이 있습니다. 확인하시겠습니까?</p>
+    <div class="ph-pick">
+      <button type="button" class="ph-btn has" aria-expanded="false" aria-controls="d-lw"><svg aria-hidden="true"><use href="#g-heart"/></svg><span class="ph-k">관심</span><span class="sr-only"> 지난 이력</span><span class="ph-n">1건</span><svg class="ph-chev" aria-hidden="true"><use href="#g-chev"/></svg></button>
+      <button type="button" class="ph-btn has" aria-expanded="false" aria-controls="d-lg"><svg aria-hidden="true"><use href="#g-check"/></svg><span class="ph-k">목표</span><span class="sr-only"> 지난 이력</span><span class="ph-n">3건</span><svg class="ph-chev" aria-hidden="true"><use href="#g-chev"/></svg></button>
+    </div>
+    <div class="ph-list" id="d-lw" role="region" aria-label="관심 지난 이력 1건" hidden>
+      <table class="ph-t">
+        <caption>공고명을 누르면 읽기 전용으로 엽니다.</caption>
+        <colgroup><col><col class="k"><col class="d"><col class="p"></colgroup>
+        <thead><tr><th scope="col">공고명</th><th scope="col">끝난 종류</th><th scope="col">끝난 날</th><th scope="col">담당</th></tr></thead>
+        <tbody>
+          <tr><td><button type="button" class="ph-open">○○구청 금고 지정 공고 (지난 회차)<span class="sr-only"> (읽기 전용으로 열림)</span></button></td><td><span class="ph-kind">중단</span></td><td class="ph-date">20○○-06-30</td><td>○○○</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="ph-list" id="d-lg" role="region" aria-label="목표 지난 이력 3건" hidden>
+      <table class="ph-t">
+        <caption>공고명을 누르면 읽기 전용으로 엽니다.</caption>
+        <colgroup><col><col class="k"><col class="d"><col class="p"></colgroup>
+        <thead><tr><th scope="col">공고명</th><th scope="col">끝난 종류</th><th scope="col">끝난 날</th><th scope="col">담당</th></tr></thead>
+        <tbody>
+          <tr><td><button type="button" class="ph-open">○○구청 금고 지정 공고 (지난 회차)<span class="sr-only"> (읽기 전용으로 열림)</span></button></td><td><span class="ph-kind">협약 무산</span></td><td class="ph-date">20○○-11-20</td><td>○○○ 외 1</td></tr>
+          <tr><td><button type="button" class="ph-open">○○구청 금고 지정 공고 (그 전 회차)<span class="sr-only"> (읽기 전용으로 열림)</span></button></td><td><span class="ph-kind">탈락</span></td><td class="ph-date">20○○-09-03</td><td>○○○</td></tr>
+          <tr><td><button type="button" class="ph-open">○○구청 법인카드 공고<span class="sr-only"> (읽기 전용으로 열림)</span></button></td><td><span class="ph-kind">협약 완료</span></td><td class="ph-date">20○○-04-17</td><td>○○○</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <footer class="dlg-foot"><button type="button">취소</button><button type="button" class="dlg-go">새로 시작…</button></footer>
+</div>
+</section>
+
+<script>
+// 시안 동작: 한 번에 한 쪽만 펼친다. aria-disabled 단추는 아무 일도 하지 않는다.
+document.querySelectorAll('.dlg').forEach(function (box) {
+  const btns = box.querySelectorAll('.ph-btn.has');
+  btns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      const open = b.getAttribute('aria-expanded') !== 'true';
+      btns.forEach(function (o) {
+        o.setAttribute('aria-expanded', 'false');
+        const r = document.getElementById(o.getAttribute('aria-controls'));
+        if (r && r.querySelector('table')) r.hidden = true;
+      });
+      b.setAttribute('aria-expanded', String(open));
+      const reg = document.getElementById(b.getAttribute('aria-controls'));
+      if (reg) reg.hidden = !open;
+    });
+  });
+});
+</script>
+</body>
+</html>
