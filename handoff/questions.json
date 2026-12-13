@@ -12138,34 +12138,42 @@
     {
       "id": "Q-2026-12-13-dup-count-unit",
       "askedAt": "2026-12-13",
-      "status": "open",
+      "status": "answered",
       "source": "main",
       "summary": "한 기관 목표1+관심1 세는 단위(입찰 대상·사람)",
-      "next": "NEXT 183·180① (planner 1101 Q1)"
+      "next": "NEXT 183·180① (planner 1101 Q1)",
+      "answeredAt": "2026-12-13",
+      "answer": "입찰 공고 1건 기준: 목표는 팀 목표 단위로 1개만, 관심은 개인별 가능하나 같은 공고에 한 사람이 2개 이상 불가. 제안 준비 현황에도 똑같이 적용(한 기관에 공고가 여럿이면 공고마다 같은 원칙)"
     },
     {
       "id": "Q-2026-12-13-heart-off-flow",
       "askedAt": "2026-12-13",
-      "status": "open",
+      "status": "answered",
       "source": "main",
       "summary": "제안 준비 중 관심 기관 ♥ 해제 시 흐름(관심 중단 창)",
-      "next": "NEXT 183 (1101 Q2)"
+      "next": "NEXT 183 (1101 Q2)",
+      "answeredAt": "2026-12-13",
+      "answer": "권장안 ⓐ 관심 중단 창으로 잇는다"
     },
     {
       "id": "Q-2026-12-13-reopen-history-view",
       "askedAt": "2026-12-13",
-      "status": "open",
+      "status": "answered",
       "source": "main",
       "summary": "다시 시작 때 지난 이력 확인 시 보여줄 것",
-      "next": "NEXT 183 (1101 Q3)"
+      "next": "NEXT 183 (1101 Q3)",
+      "answeredAt": "2026-12-13",
+      "answer": "권장안 ⓐ 새 건 + 지난 건 읽기 전용"
     },
     {
       "id": "Q-2026-12-13-reopen-history-target",
       "askedAt": "2026-12-13",
-      "status": "open",
+      "status": "answered",
       "source": "main",
       "summary": "지난 이력 안내를 띄울 대상 건",
-      "next": "NEXT 183 (1101 Q4)"
+      "next": "NEXT 183 (1101 Q4)",
+      "answeredAt": "2026-12-13",
+      "answer": "권장안 대신: 팝업에 [관심]·[목표] 두 단추 — 건 없는 쪽은 비활성 색, 건 있는 쪽은 눈에 띄게 활성, 여러 건이면 누르면 아래로 목록 펼침"
     },
     {
       "id": "Q-2026-12-13-history-order",
@@ -12180,10 +12188,12 @@
     {
       "id": "Q-2026-12-13-intellij-jdk8",
       "askedAt": "2026-12-13",
-      "status": "open",
+      "status": "answered",
       "source": "main",
       "summary": "IntelliJ 프로젝트 SDK를 JDK 8로 바꿀지",
-      "next": "사용자 PC 설정"
+      "next": "사용자 PC 설정",
+      "answeredAt": "2026-12-13",
+      "answer": "권장안 ⓐ 프로젝트 SDK를 JDK 8로"
     },
     {
       "id": "Q-2026-12-13-stage-no-record",
