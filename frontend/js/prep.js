@@ -988,9 +988,9 @@
   function reasonBlock(m, label, hint) {
     return '<div class="tm-reason-row"><label for="pp-reason">' + esc(label) + '</label><span id="pp-rcount" class="tm-count">' +
       str(m.reason).length + '/' + prep.REASON_MAX + '</span></div>' +
-      '<textarea id="pp-reason" rows="3" maxlength="' + prep.REASON_MAX + '" aria-describedby="pp-rhint pp-rcount"' +
+      '<textarea id="pp-reason" rows="3" maxlength="' + prep.REASON_MAX + '" aria-describedby="' + (hint ? 'pp-rhint ' : '') + 'pp-rcount"' +
       (m.kind === 'open' || m.kind === 'void' ? '' : ' aria-required="true"') + '>' + esc(m.reason) + '</textarea>' +
-      '<p id="pp-rhint" class="tm-note">' + esc(hint) + '</p>';
+      (hint ? '<p id="pp-rhint" class="tm-note">' + esc(hint) + '</p>' : '');   // hint 가 비면 안내 줄 없음(중단 계열 창, 12-13)
   }
 
   prep.modalBodyHtml = function (m, info) {
@@ -1041,7 +1041,7 @@
             return '<label class="tm-pick"><input type="radio" name="pp-endr" value="' + r[0] + '" data-act="stop-end-reason"' + (m.endReason === r[0] ? ' checked' : '') + '> ' + esc(r[1]) + '</label>';
           }).join('') + '</fieldset>' : '';
       return '<p class="tm-note">' + esc(first) + '</p>' + radios +
-        reasonBlock(m, (sk === 'SUBMIT_END' || sk === 'LOST_END' ? '종료' : sk === 'WON_UNSIGNED' ? '무산' : '중단') + ' 사유 (필수)', '사유에는 개인정보를 적지 마세요.');
+        reasonBlock(m, (sk === 'SUBMIT_END' || sk === 'LOST_END' ? '종료' : sk === 'WON_UNSIGNED' ? '무산' : '중단') + ' 사유 (필수)', '');
     }
     return '<p class="tm-note">삭제하면 목록에서 빠지고 확정본으로 지정할 수 없습니다. 누가·언제 삭제했는지는 기록에 남습니다.</p>' +
       reasonBlock(m, '삭제 사유 (선택)', '비워 두면 \'(사유 없음)\'으로 기록됩니다. 사유에는 개인정보를 적지 마세요.');
