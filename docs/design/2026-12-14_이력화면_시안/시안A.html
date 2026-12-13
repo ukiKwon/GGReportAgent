@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1320">
+<title>이력 화면 시안 A — 넓은 표 (2026-12-14)</title>
+<style>
+:root{
+  --bg:#d9dee5; --panel:#fff; --panel2:#f6f7f9; --line:#9aa3ad; --line-strong:#4f5963;
+  --fg:#1e2124; --muted:#464c53; --accent-color:#0b50d0;
+  --red:#bd2c0f; --orange:#8a5c00; --blue:#0a65ab; --gray:#5c6670;
+  --r-sm:2px; --r:4px; --r-lg:6px;
+  --font-text:"KB Text","Malgun Gothic","Segoe UI",sans-serif;
+  --font-display:"KB Display","KB Text","Malgun Gothic","Segoe UI",sans-serif;
+  --mono:"KB Text",Consolas,"Malgun Gothic",monospace;
+  --head:#eef1f5; --band:#545045; --pb-line:#c3cad2; --pb-sub:#5f666e;
+}
+*{box-sizing:border-box}
+body{margin:0;min-width:1320px;background:var(--head);color:var(--fg);font:400 15px/1.5 var(--font-text);word-break:keep-all;font-variant-numeric:tabular-nums}
+button,select,input{font:inherit;font-size:14px;color:var(--fg)}
+:focus-visible{outline:2px solid var(--accent-color);outline-offset:2px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+[hidden]{display:none !important}
+
+/* 시안 확인용 조작 줄 — 실제 화면에는 없다 */
+.mock{width:1280px;margin:16px auto 10px;display:flex;align-items:center;gap:14px;padding:8px 12px;font-size:14px;color:var(--muted);background:var(--panel2);border:1px dashed var(--line-strong);border-radius:var(--r)}
+.mock b{color:var(--fg)}
+.mock a{margin-left:auto;color:var(--accent-color)}
+.seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:var(--r);overflow:hidden}
+.seg button{height:30px;padding:0 12px;border:0;background:var(--panel);color:var(--muted);cursor:pointer}
+.seg button + button{border-left:1px solid var(--line-strong)}
+.seg button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent-color) 16%,var(--panel));color:var(--fg);font-weight:700}
+
+/* 앱 틀 흉내 */
+.frame{width:1280px;margin:0 auto 40px;overflow:hidden;border:1px solid var(--line-strong);border-radius:var(--r-lg);background:var(--bg)}
+.band{height:44px;display:flex;align-items:center;padding:0 20px;background:var(--band);color:#fff;font-weight:700;border-bottom:3px solid #FFBC00}
+.band span{margin-left:auto;font-weight:400;font-size:14px;color:#ece6da}
+.app{display:flex;min-height:660px}
+.side{flex:0 0 196px;background:var(--panel2);border-right:1px solid var(--line-strong);padding:12px 0}
+.side .g{padding:8px 16px 4px;font:700 15px/1.4 var(--font-display)}
+.side .s{padding:4px 16px 2px 20px;font-size:14px;color:var(--muted)}
+.side a,.side button{display:block;width:100%;padding:7px 12px 7px 28px;border:0;background:none;text-align:left;font-size:15px;color:var(--fg);text-decoration:none;cursor:pointer}
+.side a{color:var(--muted);cursor:default}
+.side button[aria-current="page"]{background:var(--panel);font-weight:700;box-shadow:inset 3px 0 0 var(--accent-color)}
+.main{flex:1 1 auto;min-width:0;padding:16px}
+.main h1{margin:0 0 12px;font:700 20px/1.3 var(--font-display);letter-spacing:-.01em}
+
+/* 탭 + 평평한 틀(6px, 그림자 없음) */
+.tabs{display:flex;gap:2px;margin-bottom:-1px;position:relative;z-index:1}
+.tabs button{height:38px;padding:0 18px;border:1px solid transparent;border-bottom:0;border-radius:var(--r) var(--r) 0 0;background:transparent;color:var(--muted);font-size:15px;cursor:pointer}
+.tabs button:hover{color:var(--fg)}
+.tabs button[aria-selected="true"]{background:var(--panel);border-color:var(--line-strong);color:var(--fg);font-weight:700}
+.hx{background:var(--panel);border:1px solid var(--line-strong);border-radius:0 var(--r-lg) var(--r-lg) var(--r-lg);overflow:hidden}
+
+/* 조회 조건 부품 */
+.f{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:14px}
+.f select,.f input[type="search"]{height:32px;padding:0 8px;border:1px solid var(--line-strong);border-radius:var(--r);background:var(--panel)}
+.f input[type="search"]{width:168px;padding:0 10px}
+.cnt{color:var(--muted);font-size:14px}
+.cnt b{color:var(--fg)}
+
+/* 표 */
+.t{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:14px}
+.t thead th{height:40px;padding:4px 10px;background:var(--head);color:var(--muted);font-weight:700;text-align:left;border-bottom:1px solid var(--line-strong);white-space:nowrap}
+.t thead th.c,.t td.c{text-align:center}
+.t td{padding:9px 10px;border-bottom:1px solid var(--pb-line);vertical-align:top;line-height:1.45}
+.t tbody:last-child tr:last-child td{border-bottom:0}
+.t tbody tr.row{cursor:pointer}
+.t tbody tr.row:hover td{background:var(--panel2)}
+.srt{margin-left:4px;font-size:12px;color:var(--fg)}
+.nm{all:unset;cursor:pointer;font-weight:700;font-size:15px;color:var(--accent-color);overflow-wrap:anywhere}
+.nm:focus-visible{outline:2px solid var(--accent-color);outline-offset:2px}
+tr.row:hover .nm{text-decoration:underline;text-underline-offset:3px}
+.sub{display:block;font-size:13px;color:var(--pb-sub)}
+.d{font-family:var(--mono);white-space:nowrap}
+.clip2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dash{color:var(--pb-sub)}
+.empty td{padding:14px 16px;color:var(--muted);cursor:default}
+
+/* 결과 표시 — 색 글자 + 1px 테두리 + 옅은 틴트(DESIGN.md 칩 규칙) */
+.chip{display:inline-flex;align-items:center;min-height:24px;padding:0 8px;font-size:14px;line-height:22px;font-weight:700;border:1px solid var(--line-strong);border-radius:var(--r);white-space:nowrap}
+.chip.done{color:var(--blue);border-color:var(--blue);background:color-mix(in srgb,var(--blue) 10%,var(--panel))}
+.chip.fail{color:color-mix(in srgb,var(--red) 72%,var(--fg));border-color:var(--red);background:color-mix(in srgb,var(--red) 8%,var(--panel))}
+.chip.stop{color:var(--muted);border-color:var(--gray);background:var(--panel2)}
+.chip.void{color:var(--orange);border-color:var(--orange);background:color-mix(in srgb,var(--orange) 12%,var(--panel))}
+.tag{display:inline-flex;align-items:center;min-height:20px;margin-left:6px;padding:0 6px;font-size:13px;line-height:18px;font-weight:400;color:var(--muted);border:1px solid var(--line);border-radius:var(--r);background:var(--panel);vertical-align:2px;white-space:nowrap}
+.rk{font-weight:700}
+.off{font-size:13px;color:var(--pb-sub);white-space:nowrap}
+
+/* 팀별 결과물 상태 — 무채색(채도는 결과 표시만 가진다) */
+.ts{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.ts span{display:block;text-align:center;font-size:13px;line-height:18px;color:var(--pb-sub)}
+.ts b{display:block;font-size:14px;color:var(--fg)}
+.ts .no b{font-weight:400;color:var(--pb-sub)}
+.file{overflow-wrap:anywhere}
+
+/* 기관 상세(읽기 전용) 흉내 */
+dialog{width:640px;padding:0;border:1px solid var(--line-strong);border-radius:var(--r-lg);color:var(--fg)}
+dialog::backdrop{background:rgba(19,20,22,.5)}
+.dlg-bar{min-height:52px;display:flex;align-items:center;gap:10px;padding:0 24px;background:var(--panel2);border-bottom:1px solid var(--line)}
+.dlg-t{flex:1 1 auto;margin:0;font:700 18px/1.3 var(--font-display);letter-spacing:-.01em}
+.dlg-body{padding:16px 24px}
+.dlg-body dl{display:grid;grid-template-columns:96px 1fr;gap:6px 12px;margin:0;font-size:14px}
+.dlg-body dt{color:var(--muted)}
+.dlg-body dd{margin:0}
+.dlg-body h3{margin:18px 0 8px;font:700 16px/1.4 var(--font-display)}
+.dlg-body .t{border:1px solid var(--line);border-radius:var(--r)}
+.dlg-body .t thead th{height:34px}
+.dlg-foot{display:flex;justify-content:flex-end;padding:12px 24px;border-top:1px solid var(--line)}
+.btn{height:32px;padding:0 14px;border:1px solid var(--line-strong);border-radius:var(--r);background:var(--panel);cursor:pointer}
+.btn:hover{background:var(--panel2)}
+.lk{all:unset;cursor:pointer;color:var(--accent-color);text-decoration:underline;text-underline-offset:3px}
+.lk:focus-visible{outline:2px solid var(--accent-color);outline-offset:2px}
+
+/* 보는 사람·탭에 따라 숨김 */
+body[data-viewer="ext"] .only-sales, body[data-tab="work"] .only-prep, body:not([data-viewer="head"]) .only-head{display:none !important}
+
+/* ── 시안 A 전용 ── */
+.bar{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.bar .f input[type="search"]{width:128px}
+.bar .cnt{margin-left:auto}
+</style>
+</head>
+<body data-tab="prep" data-viewer="head">
+<div class="mock" role="group" aria-label="시안 확인용 조작(실제 화면에는 없음)">
+  <b>시안 A — 넓은 표</b>
+  <span>시안 확인용, 보는 사람</span>
+  <span class="seg">
+    <button type="button" data-v="head" aria-pressed="true">영업 부서장(부서 전체)</button>
+    <button type="button" data-v="member" aria-pressed="false">영업 팀원(내 팀)</button>
+    <button type="button" data-v="ext" aria-pressed="false">전산·디자이너</button>
+  </span>
+  <a href="index.html">세 안 비교로 돌아가기</a>
+</div>
+<div class="frame">
+  <div class="band">금고 입찰 제안 지원<span id="who"></span></div>
+  <div class="app">
+    <nav class="side" aria-label="메뉴">
+      <div class="only-sales">
+        <div class="g">영업추진 준비</div>
+        <div class="s">연관 업무</div>
+        <a>이사회 자료 작성</a>
+        <a>기관 사업계획</a>
+        <button type="button" data-tab="prep">제안 준비이력</button>
+      </div>
+      <div class="g">제안서 작성·관리</div>
+      <div class="s">검토·제출</div>
+      <a>작업함</a>
+      <button type="button" data-tab="work">제안서 작업이력</button>
+    </nav>
+    <main class="main">
+      <h1 id="h1">제안 준비이력</h1>
+      <div class="tabs" role="tablist" aria-label="이력 종류">
+        <button type="button" role="tab" class="only-sales" data-tab="prep" aria-selected="true">제안 준비이력</button>
+        <button type="button" role="tab" data-tab="work" aria-selected="false">제안서 작업이력</button>
+      </div>
+      <div class="hx">
+        <div class="bar" role="search" aria-label="조회 조건">
+          <label class="f">연도 <select data-f="year"><option value="">전체 연도</option><option>2026</option><option>2025</option><option>2024</option></select></label>
+          <label class="f">기관명 <input type="search" data-f="q" placeholder="기관명 검색"></label>
+          <label class="f">입찰 대상 <select data-f="bid"><option value="">전체</option><option>주거래·금고</option><option>자금관리</option><option>법인카드</option></select></label>
+          <label class="f only-prep">구분 <select data-f="kind"><option value="">전체</option><option>목표</option><option>관심</option></select></label>
+          <label class="f">결과 <select data-f="res"><option value="">전체</option><option>협약 완료</option><option>탈락</option><option>중단</option><option>협약 무산</option></select></label>
+          <label class="f only-head">팀 <select data-f="team"><option value="">전체 팀</option><option>영업1팀</option><option>영업2팀</option><option value="영업3팀 (사용 중지)">영업3팀 (사용 중지)</option></select></label>
+          <span class="cnt"><b>0</b>건</span>
+        </div>
+        <table class="t" id="tb"></table>
+      </div>
+    </main>
+  </div>
+</div>
+<dialog id="dg" aria-labelledby="dg-t">
+  <div class="dlg-bar"><h2 class="dlg-t" id="dg-t"></h2><span class="tag">읽기 전용</span></div>
+  <div class="dlg-body" id="dg-b"></div>
+  <div class="dlg-foot"><button type="button" class="btn" data-close>닫기</button></div>
+</dialog>
+<script>
+function render(list){
+  var h='';
+  if(S.tab==='prep'){
+    h+='<colgroup><col style="width:186px"><col style="width:100px"><col><col style="width:58px"><col style="width:100px"><col style="width:104px"><col><col style="width:134px"></colgroup>';
+    h+='<thead><tr><th>기관</th><th>입찰 대상</th><th>공고명</th><th class="c">연도</th><th class="c">결과</th><th class="c">끝난 날<span class="srt" aria-label="최근 순">▾</span></th><th>사유</th><th>팀 / 담당</th></tr></thead><tbody>';
+    list.forEach(function(r){h+='<tr class="row" data-id="'+r.id+'"><td>'+nm(r)+'</td><td>'+r.bid+'</td><td><span class="clip2">'+(r.notice||'<span class="dash">-</span>')+'</span></td><td class="c d">'+r.year+'</td><td class="c">'+chip(r)+'</td><td class="c d">'+r.end+'</td><td><span class="clip2">'+reason(r)+'</span></td><td>'+team(r)+'</td></tr>';});
+    if(!list.length) h+=emptyRow(8);
+  } else {
+    h+='<colgroup><col><col style="width:94px"><col style="width:58px"><col style="width:100px"><col style="width:104px"><col style="width:192px"><col style="width:168px"><col style="width:134px"></colgroup>';
+    h+='<thead><tr><th>기관 / 공고명</th><th>입찰 대상</th><th class="c">연도</th><th class="c">결과</th><th class="c">끝난 날<span class="srt" aria-label="최근 순">▾</span></th><th>디자이너 최종 확정본</th><th class="c">팀별 결과물</th><th>팀 / 담당</th></tr></thead><tbody>';
+    list.forEach(function(r){h+='<tr class="row" data-id="'+r.id+'"><td>'+nm(r)+'<span class="sub clip2">'+r.notice+'</span></td><td>'+r.bid+'</td><td class="c d">'+r.year+'</td><td class="c">'+chip(r)+'</td><td class="c d">'+r.end+'</td><td>'+fin(r)+'</td><td>'+ts(r)+'</td><td>'+team(r)+'</td></tr>';});
+    if(!list.length) h+=emptyRow(8);
+  }
+  $('#tb').innerHTML=h+'</tbody>';
+}
+
+var ROWS=[
+ {id:1,inst:'경기도 수원시',kind:'목표',bid:'주거래·금고',notice:'2026년 수원시 금고 지정 계획 공고',year:2026,res:'협약 완료',end:'2026-11-28',rk:'',reason:'금고 약정 체결(2027~2030, 4년)',team:'영업1팀',owner:'김서연',asg:true,
+  work:{sales:['수원시_제안서_본문_v7.hwp','done'],it:['수원시_전산제안_v3.pptx','done'],design:['수원시_제안서_최종_확정본.pdf','done'],fin:'2026-10-02'}},
+ {id:2,inst:'서울특별시 노원구',kind:'목표',bid:'주거래·금고',notice:'노원구 구금고 지정 신청 공고',year:2026,res:'탈락',end:'2026-10-17',rk:'',reason:'금리 평가 2순위, 협력사업비 격차',team:'영업2팀',owner:'박준호',asg:true,
+  work:{sales:['노원구_제안서_본문_v5.hwp','done'],it:['노원구_전산제안_v2.pptx','done'],design:['노원구_제안서_최종_확정본.pdf','done'],fin:'2026-09-11'}},
+ {id:3,inst:'인천광역시교육청',kind:'목표',bid:'자금관리',notice:'교육비특별회계 자금관리 사업자 선정 공고',year:2026,res:'중단',end:'2026-09-03',rk:'제안 철회',reason:'참가 자격 요건(지점 수) 미달',team:'영업1팀',owner:'이도윤',asg:false,work:null},
+ {id:4,inst:'충청북도 청주시',kind:'관심',bid:'주거래·금고',notice:'',year:2026,res:'중단',end:'2026-07-22',rk:'',reason:'입찰 일정 미정, 내년 재검토',team:'영업1팀',owner:'김서연',asg:false,work:null},
+ {id:5,inst:'강원특별자치도 춘천시',kind:'목표',bid:'주거래·금고',notice:'춘천시 금고 지정 신청 공고',year:2025,res:'협약 무산',end:'2025-12-19',rk:'',reason:'선정 후 협력사업비 조건 합의 실패',team:'영업3팀 (사용 중지)',owner:'정하은',asg:true,
+  work:{sales:['춘천시_제안서_본문_v6.hwp','done'],it:['춘천시_전산제안_v2.pptx','done'],design:['춘천시_제안서_최종_확정본.pdf','done'],fin:'2025-10-24'}},
+ {id:6,inst:'경상남도 창원시',kind:'목표',bid:'법인카드',notice:'창원시 법인카드 사업자 선정 공고',year:2025,res:'탈락',end:'2025-08-08',rk:'',reason:'수수료·부가 서비스 평가 열세',team:'영업2팀',owner:'박준호',asg:false,
+  work:{sales:['창원시_카드제안_v3.hwp','done'],it:['','none'],design:['창원시_카드제안_최종_확정본.pdf','done'],fin:'2025-07-15'}},
+ {id:7,inst:'전라남도 순천시',kind:'목표',bid:'자금관리',notice:'순천시 자금관리 시스템 운영 사업자 공고',year:2025,res:'중단',end:'2025-05-30',rk:'입찰 무산(유찰)',reason:'단독 응찰로 유찰, 재공고 없음',team:'영업1팀',owner:'이도윤',asg:true,
+  work:{sales:['순천시_제안서_본문_v2.hwp','part'],it:['순천시_전산제안_v1.pptx','part'],design:['','part'],fin:''}},
+ {id:8,inst:'부산광역시 해운대구',kind:'목표',bid:'주거래·금고',notice:'해운대구 구금고 지정 계획 공고',year:2024,res:'협약 완료',end:'2024-11-15',rk:'',reason:'금고 약정 체결(2025~2028, 4년)',team:'영업2팀',owner:'최민재',asg:false,
+  work:{sales:['해운대구_제안서_본문_v8.hwp','done'],it:['해운대구_전산제안_v4.pptx','done'],design:['해운대구_제안서_최종_확정본.pdf','done'],fin:'2024-09-27'}}
+];
+var RES=['협약 완료','탈락','중단','협약 무산'], RC={'협약 완료':'done','탈락':'fail','중단':'stop','협약 무산':'void'};
+var NAME={prep:'제안 준비이력',work:'제안서 작업이력'};
+var S={tab:'prep',viewer:'head',year:'',q:'',bid:[],kind:'',res:[],team:''};
+function $(s){return document.querySelector(s);} function $$(s){return Array.prototype.slice.call(document.querySelectorAll(s));}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function rows(skipRes){
+  return ROWS.filter(function(r){
+    if(S.tab==='work'&&!r.work) return false;
+    if(S.viewer==='ext'&&!(r.work&&r.asg)) return false;
+    if(S.viewer==='member'&&r.team!=='영업1팀') return false;
+    if(S.year&&String(r.year)!==S.year) return false;
+    if(S.q&&r.inst.indexOf(S.q)<0) return false;
+    if(S.bid.length&&S.bid.indexOf(r.bid)<0) return false;
+    if(S.tab==='prep'&&S.kind&&r.kind!==S.kind) return false;
+    if(!skipRes&&S.res.length&&S.res.indexOf(r.res)<0) return false;
+    if(S.viewer==='head'&&S.team&&r.team!==S.team) return false;
+    return true;
+  }).sort(function(a,b){return a.end<b.end?1:-1;});
+}
+function chip(r){return '<span class="chip '+RC[r.res]+'">'+r.res+'</span>';}
+function nm(r){return '<button type="button" class="nm">'+r.inst+'</button>'+(r.kind==='관심'?'<span class="tag">관심</span>':'');}
+function reason(r){return (r.rk?'<span class="rk">'+r.rk+'</span> ':'')+r.reason;}
+function team(r){var t=r.team.replace(' (사용 중지)','<span class="off"> (사용 중지)</span>');return t+'<span class="sub">'+r.owner+'</span>';}
+function fin(r){var w=r.work;return w.fin?'<span class="file">'+w.design[0]+'</span><span class="sub">확정 <span class="d">'+w.fin+'</span></span>':'<span class="dash">확정본 없음</span>';}
+var TL={sales:'영업',it:'전산',design:'디자인'}, SL={done:'완료',part:'미완',none:'없음'}, SLL={done:'결재 완료',part:'작업 중 끝남',none:'작업 없음'};
+function ts(r){return '<div class="ts">'+['sales','it','design'].map(function(k){var s=r.work[k][1];return '<span class="'+(s==='done'?'':'no')+'">'+TL[k]+'<b>'+(k==='design'&&s==='done'?'확정':SL[s])+'</b></span>';}).join('')+'</div>';}
+function emptyRow(n){return '<tr class="empty"><td colspan="'+n+'" role="status">'+(S.viewer==='ext'?'배정받았던 건 가운데 조건에 맞는 건이 없습니다.':'조건에 맞는 건이 없습니다.')+'</td></tr>';}
+function openDetail(id){
+  var r=ROWS.filter(function(x){return x.id===id;})[0], h='';
+  $('#dg-t').textContent='기관 상세 — '+r.inst;
+  h+='<dl><dt>입찰 대상</dt><dd>'+r.bid+'</dd><dt>공고명</dt><dd>'+(r.notice||'<span class="dash">공고 없음</span>')+'</dd><dt>결과</dt><dd>'+chip(r)+'</dd><dt>끝난 날</dt><dd class="d">'+r.end+'</dd>';
+  if(S.tab==='prep') h+='<dt>사유</dt><dd>'+reason(r)+'</dd>';
+  h+='<dt>팀 / 담당</dt><dd>'+r.team+' / '+r.owner+'</dd></dl>';
+  if(S.tab==='work'&&r.work){
+    h+='<h3>팀별 결과물</h3><table class="t"><colgroup><col style="width:80px"><col><col style="width:110px"><col style="width:64px"></colgroup><thead><tr><th>팀</th><th>파일</th><th>상태</th><th class="c">파일</th></tr></thead><tbody>';
+    ['sales','it','design'].forEach(function(k){var f=r.work[k], can=f[0]&&(S.viewer!=='ext'||k==='design');
+      h+='<tr><td>'+TL[k]+'</td><td class="file">'+(f[0]||'<span class="dash">파일 없음</span>')+(k==='design'&&r.work.fin?'<span class="tag">최종 확정본</span>':'')+'</td><td>'+SLL[f[1]]+'</td><td class="c">'+(can?'<button type="button" class="lk">열기</button>':'<span class="dash">-</span>')+'</td></tr>';});
+    h+='</tbody></table>';
+  }
+  $('#dg-b').innerHTML=h; $('#dg').showModal();
+}
+function update(){
+  if(S.viewer==='ext') S.tab='work';
+  document.body.dataset.tab=S.tab; document.body.dataset.viewer=S.viewer;
+  $$('.tabs button').forEach(function(b){b.setAttribute('aria-selected',b.dataset.tab===S.tab);});
+  $$('.side button').forEach(function(b){if(b.dataset.tab===S.tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
+  $$('[data-v]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.v===S.viewer);});
+  $('#h1').textContent=NAME[S.tab];
+  $('#who').textContent={head:'영업부 부서장 한지우',member:'영업1팀 김서연',ext:'디자인팀 오세린'}[S.viewer];
+  var list=rows(false); $$('.cnt b').forEach(function(e){e.textContent=list.length;});
+  render(list, rows(true));
+}
+function resetFilters(){S.year='';S.q='';S.bid=[];S.kind='';S.res=[];S.team='';
+  $$('[data-f]').forEach(function(e){e.value='';}); $$('[data-fa]').forEach(function(e){e.checked=false;});}
+document.addEventListener('change',function(e){var t=e.target;
+  if(t.dataset.f&&t.dataset.f!=='q'){var k=t.dataset.f; S[k]=(k==='bid'||k==='res')?(t.value?[t.value]:[]):t.value; update();}
+  if(t.dataset.fa){var a=S[t.dataset.fa],i=a.indexOf(t.value); if(t.checked&&i<0)a.push(t.value); if(!t.checked&&i>=0)a.splice(i,1); update();}
+});
+document.addEventListener('input',function(e){if(e.target.dataset.f==='q'){S.q=e.target.value.trim();update();}});
+document.addEventListener('click',function(e){
+  var b=e.target.closest('[data-tab]'); if(b){S.tab=b.dataset.tab;update();return;}
+  var v=e.target.closest('[data-v]'); if(v){S.viewer=v.dataset.v;resetFilters();update();return;}
+  var rt=e.target.closest('[data-res]'); if(rt){S.res=rt.dataset.res?(S.res[0]===rt.dataset.res?[]:[rt.dataset.res]):[];update();return;}
+  if(e.target.closest('[data-reset]')){resetFilters();update();return;}
+  if(e.target.closest('[data-close]')){$('#dg').close();return;}
+  var tr=e.target.closest('tr.row'); if(tr) openDetail(+tr.dataset.id);
+});
+(location.hash||"").slice(1).split(",").forEach(function(k){if(k==="work"||k==="prep")S.tab=k;if(k==="ext"||k==="member"||k==="head")S.viewer=k;});
+update();
+</script>
+</body>
+</html>

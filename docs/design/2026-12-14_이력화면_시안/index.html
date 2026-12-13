@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1320">
+<title>이력 화면 시안 3안 비교 (2026-12-14)</title>
+<style>
+:root{
+  --bg:#d9dee5; --panel:#fff; --panel2:#f6f7f9; --line:#9aa3ad; --line-strong:#4f5963;
+  --fg:#1e2124; --muted:#464c53; --accent-color:#0b50d0;
+  --red:#bd2c0f; --orange:#8a5c00; --blue:#0a65ab; --gray:#5c6670;
+  --r-sm:2px; --r:4px; --r-lg:6px;
+  --font-text:"KB Text","Malgun Gothic","Segoe UI",sans-serif;
+  --font-display:"KB Display","KB Text","Malgun Gothic","Segoe UI",sans-serif;
+  --mono:"KB Text",Consolas,"Malgun Gothic",monospace;
+  --head:#eef1f5; --band:#545045; --pb-line:#c3cad2; --pb-sub:#5f666e;
+}
+*{box-sizing:border-box}
+body{margin:0;min-width:1320px;background:var(--head);color:var(--fg);font:400 15px/1.5 var(--font-text);word-break:keep-all;font-variant-numeric:tabular-nums}
+button,select,input{font:inherit;font-size:14px;color:var(--fg)}
+:focus-visible{outline:2px solid var(--accent-color);outline-offset:2px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+[hidden]{display:none !important}
+
+.doc{width:1280px;margin:0 auto;padding:28px 0 64px}
+h1{margin:0 0 6px;font:700 20px/1.3 var(--font-display);letter-spacing:-.01em}
+.lead{margin:0 0 20px;max-width:920px;color:var(--muted)}
+h2{margin:32px 0 10px;font:700 16px/1.4 var(--font-display);letter-spacing:-.01em}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);overflow:hidden}
+.card h3{margin:0;padding:12px 16px 2px;font:700 18px/1.3 var(--font-display)}
+.card .one{margin:0;padding:0 16px 12px;color:var(--muted);font-size:14px}
+.card dl{margin:0;padding:12px 16px;font-size:14px;flex:1 1 auto}
+.card dt{font-weight:700;margin-top:8px}
+.card dt:first-child{margin-top:0}
+.card dd{margin:2px 0 0}
+.card ul{margin:0;padding-left:18px}
+.card a{display:block;margin:0 16px 16px;height:36px;line-height:34px;text-align:center;font-weight:700;color:var(--fg);text-decoration:none;border:1px solid var(--accent-color);border-radius:var(--r)}
+.card a:hover{background:color-mix(in srgb,var(--accent-color) 8%,var(--panel))}
+/* 얼개 그림 */
+.wf{height:168px;margin:0;padding:12px;background:var(--bg);border-top:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:5px}
+.wf i{display:block;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-sm)}
+.wf .tabs{display:flex;gap:3px;flex:none}
+.wf .tabs i{width:62px;height:12px}
+.wf .tabs i:first-child{border-color:var(--line-strong)}
+.wf .bar{height:16px;flex:none;background:var(--panel2)}
+.wf .rows{flex:1;display:grid;gap:3px}
+.wf .rows i{border-color:var(--pb-line)}
+.wf .rows i.h{background:var(--head)}
+.wf .sp{flex:1;display:flex;gap:5px}
+.wf .sp .l{flex:0 0 22%;background:var(--panel2)}
+.wf .sum{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;flex:none}
+.wf .sum i{height:26px}
+.box{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);padding:14px 20px}
+.box ol,.box ul{margin:0;padding-left:20px}
+.box li{margin:4px 0}
+table.cmp{table-layout:fixed;width:100%;border-collapse:collapse;font-size:14px;background:var(--panel);border:1px solid var(--line-strong)}
+.cmp th,.cmp td{padding:8px 12px;border-bottom:1px solid var(--pb-line);text-align:left;vertical-align:top}
+.cmp thead th{background:var(--head);border-bottom:1px solid var(--line-strong)}
+.cmp tbody th{width:170px;color:var(--muted);font-weight:700}
+.chips{margin-top:6px;display:flex;gap:6px}
+.chip{display:inline-flex;align-items:center;min-height:24px;padding:0 8px;font-size:14px;line-height:22px;font-weight:700;border:1px solid;border-radius:var(--r)}
+.chip.done{color:var(--blue);border-color:var(--blue);background:color-mix(in srgb,var(--blue) 10%,var(--panel))}
+.chip.fail{color:color-mix(in srgb,var(--red) 72%,var(--fg));border-color:var(--red);background:color-mix(in srgb,var(--red) 8%,var(--panel))}
+.chip.stop{color:var(--muted);border-color:var(--gray);background:var(--panel2)}
+.chip.void{color:var(--orange);border-color:var(--orange);background:color-mix(in srgb,var(--orange) 12%,var(--panel))}
+</style>
+</head>
+<body>
+<div class="doc">
+  <h1>이력 화면 시안 3안 비교</h1>
+  <p class="lead">끝난 건(협약 완료·탈락·중단·협약 무산)을 모아 보는 읽기 전용 화면입니다. 세 안 모두 [제안 준비이력]·[제안서 작업이력] 두 탭, 같은 조회 조건, 같은 샘플 8건을 씁니다. 각 시안 맨 위 점선 줄에서 보는 사람(영업 부서장 / 영업 팀원 / 전산·디자이너)을 바꿔 볼 수 있고, 줄을 누르면 기관 상세(읽기 전용) 흉내 창이 뜹니다.</p>
+
+  <div class="cards">
+    <section class="card">
+      <h3>시안 A, 넓은 표</h3>
+      <p class="one">조회 조건 한 줄 + 규칙의 열 8개를 그대로 편 표</p>
+      <div class="wf" aria-hidden="true"><div class="tabs"><i></i><i></i></div><i class="bar"></i><div class="rows"><i class="h"></i><i></i><i></i><i></i><i></i><i></i></div></div>
+      <dl>
+        <dt>좋은 점</dt><dd><ul><li>제안 준비 현황과 같은 모양이라 새로 익힐 것이 없다</li><li>화면 규칙의 열·조건을 하나도 바꾸지 않는다</li><li>사유·공고명을 두 줄까지 읽을 수 있다</li></ul></dd>
+        <dt>아쉬운 점</dt><dd><ul><li>연도가 섞여 보여 '올해 몇 건 끝났나'가 한눈에 안 들어온다</li><li>조건 6개가 한 줄이라 부서장 화면에서 줄이 꽉 찬다</li></ul></dd>
+      </dl>
+      <a href="시안A.html">시안 A 열기</a>
+    </section>
+    <section class="card">
+      <h3>시안 B, 조건 패널 + 연도 묶음</h3>
+      <p class="one">왼쪽에 조건을 세워 두고, 오른쪽 목록을 연도별로 묶음</p>
+      <div class="wf" aria-hidden="true"><div class="tabs"><i></i><i></i></div><div class="sp"><i class="l"></i><div class="rows"><i class="h"></i><i></i><i></i><i class="h"></i><i></i><i></i></div></div></div>
+      <dl>
+        <dt>좋은 점</dt><dd><ul><li>연도 머리(2026년 4건)로 해마다의 흐름이 보인다</li><li>결과·입찰 대상을 여러 개 함께 고를 수 있고, 결과별 건수가 조건 옆에 보인다</li><li>조건이 늘 같은 자리에 있어 여러 번 바꿔 가며 찾기 좋다</li></ul></dd>
+        <dt>아쉬운 점</dt><dd><ul><li>목록 폭이 줄어 입찰 대상·공고명이 기관 이름 아랫줄로 내려간다(열 구성이 규칙과 달라짐)</li><li>연도가 열이 아니라 묶음 머리가 된다</li><li>다른 목록 화면에 없는 새 틀이다</li></ul></dd>
+      </dl>
+      <a href="시안B.html">시안 B 열기</a>
+    </section>
+    <section class="card">
+      <h3>시안 C, 건수 띠 + 압축 목록</h3>
+      <p class="one">결과별 건수를 맨 위에 두고 눌러 거름, 줄은 한 줄 40px</p>
+      <div class="wf" aria-hidden="true"><div class="tabs"><i></i><i></i></div><div class="sum"><i></i><i></i><i></i><i></i><i></i></div><i class="bar"></i><div class="rows"><i class="h"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+      <dl>
+        <dt>좋은 점</dt><dd><ul><li>결과별 건수가 조회하자마자 보인다(팀장·부서장 보고용)</li><li>세 안 중 한 화면에 가장 많은 줄이 들어간다</li><li>결과 거르기가 한 번 누르기로 끝난다</li></ul></dd>
+        <dt>아쉬운 점</dt><dd><ul><li>사유·공고명이 한 줄에서 잘린다(마우스를 올리거나 줄을 눌러야 전부 보임)</li><li>결과 조건이 선택 상자가 아니라 건수 띠로 바뀐다</li><li>결과는 한 번에 하나만 고른다</li></ul></dd>
+      </dl>
+      <a href="시안C.html">시안 C 열기</a>
+    </section>
+  </div>
+
+  <h2>골라 주실 점</h2>
+  <div class="box">
+    <ol>
+      <li><b>목록의 뼈대</b>: A(넓은 표) / B(조건 패널 + 연도 묶음) / C(건수 띠 + 압축 목록) 가운데 하나. 섞어도 됩니다(예: A의 표 위에 C의 건수 띠만 얹기).</li>
+      <li><b>협약 무산의 색</b>: 세 안 모두 주황(결재 중 칩과 같은 색)으로 넣었습니다. 탈락(빨강)과 구분되고 '선정됐지만 맺지 못함'이라는 주의의 뜻입니다. 회색(중단과 같은 계열)으로 낮추는 안도 가능합니다.
+        <div class="chips"><span class="chip done">협약 완료</span><span class="chip fail">탈락</span><span class="chip stop">중단</span><span class="chip void">협약 무산</span></div></li>
+      <li><b>[제안서 작업이력] 탭의 팀별 결과물 표기</b>: 목록에서는 영업·전산·디자인을 '완료 / 미완 / 없음'(디자인은 '확정') 세 칸으로만 보이고, 파일 이름은 줄을 눌러 상세에서 봅니다. 목록에 팀별 파일 이름까지 펴야 하는지 알려 주세요.</li>
+    </ol>
+  </div>
+
+  <h2>한눈에 비교</h2>
+  <table class="cmp">
+    <thead><tr><th></th><th>시안 A</th><th>시안 B</th><th>시안 C</th></tr></thead>
+    <tbody>
+      <tr><th>조회 조건 자리</th><td>표 위 한 줄</td><td>왼쪽 세로 패널</td><td>건수 띠(결과) + 표 위 한 줄(나머지)</td></tr>
+      <tr><th>결과 고르기</th><td>선택 상자, 하나</td><td>체크, 여러 개 + 건수</td><td>건수 단추, 하나</td></tr>
+      <tr><th>연도</th><td>열</td><td>묶음 머리(건수 포함)</td><td>열</td></tr>
+      <tr><th>줄 높이</th><td>두 줄</td><td>두 줄</td><td>한 줄(40px)</td></tr>
+      <tr><th>화면 규칙의 열 8개</th><td>그대로</td><td>입찰 대상·공고명을 기관 아랫줄로, 연도는 묶음 머리로</td><td>그대로(잘림 있음)</td></tr>
+      <tr><th>기존 화면과 닮음</th><td>가장 닮음</td><td>새 틀</td><td>띠만 새로움</td></tr>
+    </tbody>
+  </table>
+
+  <h2>세 안에 똑같이 들어간 것</h2>
+  <div class="box">
+    <ul>
+      <li>평평한 틀(6px, 그림자 없음), 쓰기 단추 없음, 화면 본문에 안내 문장 없음, 빈 상태는 '조건에 맞는 건이 없습니다.' 한 줄.</li>
+      <li>왼쪽 메뉴의 '제안 준비이력'·'제안서 작업이력'이 각 탭을 엽니다(시안에서도 눌러 볼 수 있음). 화면 제목은 열린 탭의 메뉴 이름을 따릅니다.</li>
+      <li>전산·디자이너: [제안서 작업이력] 탭만, 배정받았던 건만, 팀 조건 없음. 상세에서 다른 팀 파일은 이름과 상태만 보이고 열기가 없습니다.</li>
+      <li>[제안서 작업이력] 탭에서는 '구분' 조건을 숨겼습니다(대상이 목표 건뿐이라 고를 것이 없음).</li>
+      <li>기본 정렬은 끝난 날 최근 순, 사용 중지된 팀은 '(사용 중지)'를 붙임, 제안 종료 건은 사유 앞에 종료 종류(제안 철회·입찰 무산(유찰))를 굵게 붙임.</li>
+    </ul>
+  </div>
+</div>
+</body>
+</html>
