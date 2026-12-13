@@ -114,7 +114,7 @@ test('stagesHtml: 다섯 칸 모두 숫자(점선 — 칸 없음), 제안 준비
   assert.ok(h.indexOf('<button type="button" class="hb-fin" data-stage="5" aria-pressed="false" aria-label="끝난 건: 탈락은 아직 셀 수 없음, 중단 0곳, 입찰 없음(타행 유지) 1곳 — 표를 끝난 건으로 거르기">') > 0);
   assert.ok(h.indexOf('<span class="nm">끝난 건</span><span class="bd">탈락 — · 중단 0 · 입찰 없음(타행 유지) 1</span>') > 0);   // 일부 항목이 —이면 합계를 보이지 않는다
   const on = kbb.stagesHtml(kbb.stageCounts(rows), Object.assign({}, o, { active: 5 }));
-  assert.ok(on.indexOf('class="hb-fin" data-stage="5" aria-pressed="true"') > 0 && on.indexOf('— 거르기 끄기">') > 0);
+  assert.ok(on.indexOf('class="hb-fin" data-stage="5" aria-pressed="true"') > 0 && on.indexOf('— 표가 끝난 건으로 거른 상태">') > 0);
   const none = kbb.stagesHtml([0, 0, 0, 0, 0], { ok: true, end: { drop: null, stop: null, nobid: 0, rows: 0 } });
   assert.ok(none.indexOf('class="hb-fin" data-stage="5" aria-disabled="true"') > 0 && none.indexOf('class="hb-fin" data-stage="5" aria-pressed') < 0);   // 거를 줄이 없으면 누를 수 없다
 });

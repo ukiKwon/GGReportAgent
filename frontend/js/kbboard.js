@@ -948,7 +948,7 @@
       if (!o.ok) return '<button type="button" class="hb-sb" data-stage="' + i + '" disabled>' + head + '<span class="ct">—</span></button>';
       const p = max > 0 ? Math.round(n / max * 100) / 100 : 0, m = s.sub ? Number(subs[s.sub]) || 0 : 0;
       return '<button type="button" class="hb-sb" data-stage="' + i + '" aria-pressed="' + (on ? 'true' : 'false') + '"' + (n === 0 ? ' disabled' : '') + ' style="--p:' + p + '"' +
-        ' aria-label="' + nm + ' ' + n + '곳' + (no > 0 ? '(그 밖의 준비 기관 ' + no + '곳)' : '') + (m > 0 ? ', 그중 사전준비 승인 대기 ' + m + '곳' : '') + ' — ' + (on ? '거르기 끄기' : '표를 이 단계로 거르기') + '">' +
+        ' aria-label="' + nm + ' ' + n + '곳' + (no > 0 ? '(그 밖의 준비 기관 ' + no + '곳)' : '') + (m > 0 ? ', 그중 사전준비 승인 대기 ' + m + '곳' : '') + ' — ' + (on ? '표가 이 단계로 거른 상태' : '표를 이 단계로 거르기') + '">' +
         head + (m > 0 ? '<span class="sub">승인 대기 ' + m + '</span>' : '') + '<span class="ct">' + n + '</span></button>';
     }).join('');
     let endBtn = '';
@@ -960,7 +960,7 @@
       const rd = parts.map(function (x) { return x[2] == null ? x[0] + x[1] + ' 아직 셀 수 없음' : x[0] + ' ' + x[2] + '곳'; }).join(', ');
       const off = !(Number(e.rows) > 0) && !on5;   // 거를 줄이 없으면 누르지 못한다(1차에도 '—'만 있고 줄이 없을 수 있다)
       endBtn = '<button type="button" class="hb-fin" data-stage="5"' + (off ? ' aria-disabled="true"' : ' aria-pressed="' + (on5 ? 'true' : 'false') + '"') +
-        ' aria-label="끝난 건' + (known ? ' ' + total + '곳' : '') + ': ' + rd + (off ? '' : ' — ' + (on5 ? '거르기 끄기' : '표를 끝난 건으로 거르기')) + '">' +
+        ' aria-label="끝난 건' + (known ? ' ' + total + '곳' : '') + ': ' + rd + (off ? '' : ' — ' + (on5 ? '표가 끝난 건으로 거른 상태' : '표를 끝난 건으로 거르기')) + '">' +
         '<span class="nm">끝난 건</span>' + (known ? '<span class="ct">' + total + '</span>' : '') + '<span class="bd">' + bd + '</span></button>';
     }
     const inc = nOut > 0 ? '그 밖의 제안서 준비 중인 기관 ' + nOut + '곳 포함' : '';
@@ -3956,12 +3956,11 @@
     renderGoals();
     const th = $('hb-ts') && $('hb-ts').querySelector('button.hb-sort[data-sort="' + key + '"]'); if (th && th.focus) th.focus();
   }
-  // 단계 버튼: 목표 탭으로 옮기고 그 단계만 남긴다(버튼의 수 = 표에 남는 줄 수 — 그래서 다른 거르기는 풀고 시작한다). 같은 버튼을 다시 누르면 꺼진다.
+  // 단계 버튼: 목표 탭으로 옮기고 그 단계만 남긴다(버튼의 수 = 표에 남는 줄 수 — 그래서 다른 거르기는 풀고 시작한다). 같은 버튼을 다시 눌러도 그 칸이 유지된다(끄기 토글 없음, 사용자 12-13) — 거르기 해제는 [단계: … ×](hb-sclr)·[필터 지우기]로만.
   function stageBtn(i) {
     cancelQ();
     // 누른 순간에는 버튼의 수 = 표의 줄 수가 되도록 다른 거르기를 푼다. 그 뒤 검색·구분을 더하면 표는 그 교집합이 되고 건수(#hb-cnt)가 그 결과를 말한다(qa 11-17 P3-6, 의도된 동작).
-    if (gs.tab === 'goal' && gs.f.stage === i) gs.f.stage = -1;
-    else { gs.tab = 'goal'; gs.f = { q: '', tag: '', status: '', kind: '', stage: i }; }
+    gs.tab = 'goal'; gs.f = { q: '', tag: '', status: '', kind: '', stage: i };
     renderGoals();
     const b = host && host.querySelector('.hb-stgs button[data-stage="' + i + '"]'); if (b && b.focus) b.focus();
   }

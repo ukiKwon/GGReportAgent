@@ -648,8 +648,9 @@ test('modalState·modalHtml: 개설 신청(1~10명)·확정 취소·중단(빨�
   });
   const ab = prep.modalHtml({ kind: 'abort', reason: '' }, { name: '노원구청', assignees: 3, writing: false });
   assert.ok(ab.indexOf('pp-danger') > 0 && ab.indexOf('중단하기') > 0);
-  assert.ok(ab.indexOf('담당자 3명의 배정이 풀리고') > 0 && ab.indexOf('세 팀 작업은 그대로 남습니다') < 0);
-  assert.ok(prep.modalHtml({ kind: 'abort', reason: '' }, { assignees: 3, writing: true }).indexOf('세 팀 작업은 그대로 남습니다') > 0);
+  assert.ok(ab.indexOf('제안 사전 준비를 중단하시겠습니까? 중단된 제안 준비 내용을 제안이력 메뉴에서 다시 확인하실 수 있습니다.') > 0);
+  assert.ok(ab.indexOf('배정이 풀리고') < 0 && ab.indexOf('세 팀 작업은 그대로 남습니다') < 0 && ab.indexOf('다시 참여하려면') < 0);
+  assert.ok(prep.modalHtml({ kind: 'abort', reason: '' }, { assignees: 3, writing: true }).indexOf('세 팀 작업은 그대로 남습니다') < 0);
   const un = prep.modalHtml({ kind: 'unconfirm', reason: '' }, { name: '노원구청' });
   assert.ok(un.indexOf('다시 확정하면 같은 건이 되살아납니다.') > 0 && un.indexOf('pp-danger') < 0 && un.indexOf('확정 취소하기') > 0);
   const vd = prep.modalHtml({ kind: 'void', reason: '' }, { fileName: 'a.xlsx' });

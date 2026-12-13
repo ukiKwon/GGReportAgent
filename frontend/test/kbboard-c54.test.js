@@ -67,7 +67,7 @@ test('제안 진행 줄: 버튼의 수 = 그 단계로 거르면 표에 남는 �
   c.forEach(function (n, i) { assert.strictEqual(kbb.filterRows(all, { stage: i }).length, n, '단계 ' + i); });
   const h = kbb.stagesHtml(c, { ok: true, active: 2 });
   assert.strictEqual((h.match(/<button type="button" class="hb-sb"/g) || []).length, 5);
-  assert.ok(h.indexOf('aria-label="제출 내부 승인 2곳 — 거르기 끄기"') > 0 && h.indexOf('aria-pressed="true"') > 0 && (h.match(/aria-pressed="true"/g) || []).length === 1);
+  assert.ok(h.indexOf('aria-label="제출 내부 승인 2곳 — 표가 이 단계로 거른 상태"') > 0 && h.indexOf('aria-pressed="true"') > 0 && (h.match(/aria-pressed="true"/g) || []).length === 1);
   assert.ok(h.indexOf('aria-label="제안 준비 0곳 — 표를 이 단계로 거르기"') > 0 && /data-stage="1" aria-pressed="false" disabled/.test(h));
   assert.ok(h.indexOf('style="--p:1"') > 0 && h.indexOf('<span class="l">제안 진행</span>') > 0);
   const none = kbb.stagesHtml([0, 0, 0, 0, 0], { ok: false, why: kbb.prepWhy('denied', 403) });
@@ -500,7 +500,11 @@ test('도구 줄·검색·배선 구조(qa P1-1·P2-2·P3-3~P3-5, design P2-1): 
   assert.ok(k.indexOf("host.addEventListener('compositionstart', onCompStart, opt)") > 0 && k.indexOf("host.addEventListener('compositionend', onCompEnd, opt)") > 0);
   assert.ok(/function onInput\(e\) \{[\s\S]*?if \(e\.isComposing \|\| composing\) return;[\s\S]*?schedQ\(\);/.test(k));
   assert.ok(/function schedQ\(\) \{[\s\S]*?if \(!host \|\| composing\) return;\s*const t = \$\('hb-q'\); if \(!t\) return;\s*gs\.f\.q = t\.value;/.test(k));
-  assert.ok(/function clearFilters\(\) \{ cancelQ\(\);/.test(k) && /function stageBtn\(i\) \{\s*cancelQ\(\);/.test(k) && /function showRow\(tab, id, year\) \{\s*cancelQ\(\);/.test(k));
+  // 같은 칸을 다시 눌러도 거르기가 풀리지 않는다(12-13) — 끄는 분기가 없고 늘 그 칸으로 설정
+  const sb = k.slice(k.indexOf('function stageBtn(i) {'), k.indexOf('function clearQInput'));
+  assert.ok(sb.indexOf('gs.f.stage === i') < 0 && sb.indexOf('stage = -1') < 0 && sb.indexOf("stage: i }") > 0);
+  assert.ok(/function stageBtn\(i\) \{\s*cancelQ\(\);/.test(k));
+  assert.ok(/function clearFilters\(\) \{ cancelQ\(\);/.test(k) &&/function stageBtn\(i\) \{\s*cancelQ\(\);/.test(k) && /function showRow\(tab, id, year\) \{\s*cancelQ\(\);/.test(k));
   // 탭 패널 이름은 도구 줄이 있을 때만
   assert.ok(k.indexOf("if (ok) ts.setAttribute('aria-labelledby', 'hb-tab-' + gs.tab); else ts.removeAttribute('aria-labelledby');") > 0);
   // 넣기·옮기기 성공 뒤 새 줄이 거르기에 가려지면 풀고 그 줄로

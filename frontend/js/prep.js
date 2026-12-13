@@ -1024,20 +1024,17 @@
     }
     if (kind === 'abort') {
       const sk = str(m.stopKind);
-      // 종류별로 실제 남는 결과를 말한다(12-13). stopKind 가 없으면(옛 응답) 예전 문구.
-      const first = sk === 'WON_UNSIGNED' ? '협약 무산 처리하면 \'협약 무산(선정 후 미체결)\'으로 남고 되돌릴 수 없습니다. 목표 기관 연결은 그대로 남습니다.'
-        : sk === 'LOST_END' ? '종료하면 이 건은 \'중단\'으로 표시되고 되돌릴 수 없습니다. 결과발표 \'탈락\' 기록은 그대로 남습니다.'
-        : sk ? '중단하면 \'중단\'으로 끝나고 되돌릴 수 없습니다.'
-        : '중단하면 \'중단(미참여)\'로 바뀌고 되돌릴 수 없습니다.';
+      // 본문은 종류별 한 문장만(사용자 12-13). stopKind 가 없으면(옛 응답) 제안 사전 준비 중단 문장.
+      const first = sk === 'WON_UNSIGNED' ? '협약 무산으로 처리하시겠습니까? 처리된 제안 내용은 제안이력 메뉴에서 다시 확인하실 수 있습니다.'
+        : sk === 'LOST_END' ? '탈락 건을 종료하시겠습니까? 종료된 제안 내용은 제안이력 메뉴에서 다시 확인하실 수 있습니다.'
+        : sk === 'SUBMIT_END' ? '제안을 종료하시겠습니까? 종료된 제안 내용은 제안이력 메뉴에서 다시 확인하실 수 있습니다.'
+        : '제안 사전 준비를 중단하시겠습니까? 중단된 제안 준비 내용을 제안이력 메뉴에서 다시 확인하실 수 있습니다.';
       const radios = sk === 'SUBMIT_END'
         ? '<fieldset class="tm-fs"><legend>종료 종류 (필수)</legend>' + prep.END_REASONS.map(function (r) {
             return '<label class="tm-pick"><input type="radio" name="pp-endr" value="' + r[0] + '" data-act="stop-end-reason"' + (m.endReason === r[0] ? ' checked' : '') + '> ' + esc(r[1]) + '</label>';
           }).join('') + '</fieldset>' : '';
       return '<ul class="tm-note">' +
-        '<li>' + esc(first) + '</li>' +
-        '<li>담당자 ' + (Number(i.assignees) || 0) + '명의 배정이 풀리고 쓰기 권한이 회수됩니다. 기록은 읽기 전용으로 남습니다.</li>' +
-        '<li>다시 참여하려면 지도에서 새로 제안 확정해야 합니다(새 건).</li>' +
-        (i.writing ? '<li>이미 만들어진 세 팀 작업은 그대로 남습니다.</li>' : '') + '</ul>' + radios +
+        '<li>' + esc(first) + '</li></ul>' + radios +
         reasonBlock(m, (sk === 'SUBMIT_END' || sk === 'LOST_END' ? '종료' : sk === 'WON_UNSIGNED' ? '무산' : '중단') + ' 사유 (필수)', '사유에는 개인정보를 적지 마세요.');
     }
     return '<p class="tm-note">삭제하면 목록에서 빠지고 확정본으로 지정할 수 없습니다. 누가·언제 삭제했는지는 기록에 남습니다.</p>' +
