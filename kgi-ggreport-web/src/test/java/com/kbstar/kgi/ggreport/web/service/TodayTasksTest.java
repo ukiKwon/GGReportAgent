@@ -266,12 +266,12 @@ public class TodayTasksTest {
     @Test
     public void 같은_날이면_고비_순_다음_기관_이름_건_번호() {
         List<Map<String, Object>> l = new ArrayList<Map<String, Object>>();
-        String[] ms = {"CEREMONY", "BOARD", "PT", "PROPOSAL_SUBMIT", null};
+        String[] ms = {"CEREMONY", "BOARD", "PT", "PROPOSAL_SUBMIT", null, "FIN_COMMITTEE"};
         for (int i = 0; i < ms.length; i++) { l.add(row(Long.valueOf(1), ms[i], "가", "b" + i)); }
         Collections.sort(l, TodayTasks.ORDER);
         List<Object> got = new ArrayList<Object>();
         for (Map<String, Object> m : l) { got.add(m.get("date_ms")); }
-        assertEquals(Arrays.<Object>asList("PROPOSAL_SUBMIT", "PT", "BOARD", "CEREMONY", null), got);
+        assertEquals(Arrays.<Object>asList("PROPOSAL_SUBMIT", "PT", "FIN_COMMITTEE", "BOARD", "CEREMONY", null), got);
         List<Map<String, Object>> t = new ArrayList<Map<String, Object>>();
         t.add(row(Long.valueOf(1), "PT", "나", "b2"));
         t.add(row(Long.valueOf(1), "PT", "가", "b9"));
@@ -280,6 +280,55 @@ public class TodayTasksTest {
         assertEquals("b1", t.get(0).get("bid_case_id"));
         assertEquals("b9", t.get(1).get("bid_case_id"));
         assertEquals("b2", t.get(2).get("bid_case_id"));
+    }
+
+    @Test
+    public void 같은_날_위원회가_이사회보다_앞() {
+        List<Map<String, Object>> l = new ArrayList<Map<String, Object>>();
+        l.add(row(Long.valueOf(3), "BOARD", "가", "b1"));
+        l.add(row(Long.valueOf(3), "BIZ_COMMITTEE", "가", "b2"));
+        l.add(row(Long.valueOf(3), "FIN_COMMITTEE", "가", "b3"));
+        Collections.sort(l, TodayTasks.ORDER);
+        assertEquals("BOARD", l.get(2).get("date_ms"));
+        assertEquals("b2", l.get(0).get("bid_case_id"));
+    }
+
+    @Test
+    public void 같은_날_확정_날짜가_추정_날짜보다_앞() {
+        List<Map<String, Object>> l = new ArrayList<Map<String, Object>>();
+        Map<String, Object> est = row(Long.valueOf(2), null, "가", "b1");
+        est.put("date_estimated", Boolean.TRUE);
+        Map<String, Object> fix = row(Long.valueOf(2), null, "나", "b2");
+        fix.put("date_estimated", Boolean.FALSE);
+        l.add(est);
+        l.add(fix);
+        Collections.sort(l, TodayTasks.ORDER);
+        assertEquals("b2", l.get(0).get("bid_case_id"));
+        assertEquals("b1", l.get(1).get("bid_case_id"));
+    }
+
+    @Test
+    public void 많이_지난_일이_덜_지난_일보다_앞_고비보다_날짜가_먼저() {
+        List<Map<String, Object>> l = new ArrayList<Map<String, Object>>();
+        l.add(row(Long.valueOf(-1), "PROPOSAL_SUBMIT", "가", "b1"));
+        l.add(row(Long.valueOf(-5), "CEREMONY", "가", "b2"));
+        Collections.sort(l, TodayTasks.ORDER);
+        assertEquals("b2", l.get(0).get("bid_case_id"));
+    }
+
+    @Test
+    public void 디자이너_전산_줄도_같은_순서_날짜_없음_맨_뒤() {
+        // 디자이너·전산 줄은 date_estimated 키가 없고 date_ms 는 PROPOSAL_SUBMIT·PT·null 뿐 — 같은 ORDER 를 쓴다
+        List<Map<String, Object>> l = new ArrayList<Map<String, Object>>();
+        l.add(row(null, null, "가", "b0"));
+        l.add(row(Long.valueOf(4), "PT", "가", "b1"));
+        l.add(row(Long.valueOf(4), "PROPOSAL_SUBMIT", "나", "b2"));
+        l.add(row(Long.valueOf(-2), "PT", "다", "b3"));
+        Collections.sort(l, TodayTasks.ORDER);
+        assertEquals("b3", l.get(0).get("bid_case_id"));
+        assertEquals("b2", l.get(1).get("bid_case_id"));
+        assertEquals("b1", l.get(2).get("bid_case_id"));
+        assertEquals("b0", l.get(3).get("bid_case_id"));
     }
 
     // ── 서비스 정적 규칙 ─────────────────────────────────────────────

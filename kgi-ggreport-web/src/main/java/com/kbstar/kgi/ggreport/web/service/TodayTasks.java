@@ -150,16 +150,20 @@ final class TodayTasks {
         catch (DateTimeParseException e) { return null; }
     }
 
-    /** 같은 날 고비 순 — 제출 마감(공식·내부) > PT > 위원회·이사회 > 협약식 > 그 밖. */
+    /** 같은 날 고비 순(사용자 12-14) — 제출 마감(공식·내부) > PT > 위원회(금리승인·출연금심의) > 이사회 > 협약식 > 그 밖. */
     static int msRank(Object ms) {
         if (PrepSteps.PROPOSAL_SUBMIT.equals(ms) || MS_INTERNAL.equals(ms)) { return 0; }
         if (PT.equals(ms)) { return 1; }
-        if (ms != null && PrepSteps.MEETING_STEPS.contains(ms)) { return 2; }
-        if (CEREMONY.equals(ms)) { return 3; }
-        return 4;
+        if (PrepSteps.FIN_COMMITTEE.equals(ms) || PrepSteps.BIZ_COMMITTEE.equals(ms)) { return 2; }
+        if (PrepSteps.BOARD.equals(ms)) { return 3; }
+        if (CEREMONY.equals(ms)) { return 4; }
+        return 5;
     }
 
-    /** days 오름차순(지남이 가장 앞, null 맨 뒤) → 고비 순 → 기관 이름 → 건 번호. */
+    /** 추정 날짜(date_estimated=true)면 1, 확정·키 없음(디자이너·전산 줄)이면 0. */
+    private static int estRank(Object e) { return Boolean.TRUE.equals(e) ? 1 : 0; }
+
+    /** days 오름차순(많이 지난 순, null 맨 뒤) → 고비 순 → 확정 날짜 먼저·추정 나중 → 기관 이름 → 건 번호. 제안서·디자이너·전산 줄이 같은 비교를 쓴다. */
     static final Comparator<Map<String, Object>> ORDER = new Comparator<Map<String, Object>>() {
         @Override
         public int compare(Map<String, Object> a, Map<String, Object> b) {
@@ -168,6 +172,8 @@ final class TodayTasks {
             if (x != null && y == null) { return -1; }
             if (x != null) { int c = x.compareTo(y); if (c != 0) { return c; } }
             int c = msRank(a.get("date_ms")) - msRank(b.get("date_ms"));
+            if (c != 0) { return c; }
+            c = estRank(a.get("date_estimated")) - estRank(b.get("date_estimated"));
             if (c != 0) { return c; }
             c = String.valueOf(a.get("institution_name")).compareTo(String.valueOf(b.get("institution_name")));
             return c != 0 ? c : String.valueOf(a.get("bid_case_id")).compareTo(String.valueOf(b.get("bid_case_id")));
