@@ -936,5 +936,5 @@
 
 ### 185. 결과발표 '탈락' 마무리 — 확인 창 2단추·결과발표 뒤 14칸 '-'·팀장 쪽지 (사용자 12-13 밤, Q-2026-12-13-lost-close-who ⓐ·lost-dash-range ⓐ answered) [담당: backend-dev-write(sonnet) → design-reviewer → frontend-dev → frontend-dev-write → qa → security]
 - 현재: 서버 설계 끝(backend-dev opus 2230 — DB 108 BID_PREP_LOST_FINISH, 같은 PUT …/board-checks/RESULT에 finish_lost, 한 트랜잭션). 기획 판단 끝: 14칸 409 막음 동의 · 팀장 못 정해도 막지 않고 상단 띠로 알림 · 쪽지 문구에 입찰 대상 추가·'마쳤습니다'(planner handoff/agents/planner/2026-12-13_2325_a1a52d2f.md 4절 (라)). 옛 탈락 건은 '탈락'을 다시 고르면 같은 창(팀 결정).
-- 다음 한 걸음: backend-dev-write 적용 중(보안 하 3건 함께, 쪽지 문구 기획안 반영).
+- 다음 한 걸음: 서버 27dbdcf2·화면 8128a7c1 커밋, 8080 재기동(8128a7c1 war), 사용자 시험 docs/시험안내/2026-12-13_2351_main_탈락마무리.html 대기. 후속: 마무리 뒤 협약식 일시·협약 자료 막을지(기획), 결과 바꿀 때 팀장 재알림·쪽지 반복 제한(기획), 실제 롤백 시험(별도 컨텍스트) — qa handoff/agents/qa-verifier/2026-12-13_2337_ad97be8b.md, design handoff/agents/design-reviewer/2026-12-13_2337_a793549b.md 7절. 각 PC DB 108.
 - 자세히: handoff/agents/backend-dev/2026-12-13_2230_a24ef6ff.md(3·4·6절), handoff/agents/planner/2026-12-13_2210_af2fab37.md, handoff/agents/planner/2026-12-13_2325_a1a52d2f.md 4절 (라)·8절.
