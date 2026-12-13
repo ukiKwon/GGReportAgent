@@ -3999,6 +3999,7 @@
       else if (act === 'owatch') { closePop(false); openAdd({ id: inst, kind: 'WATCH', opener: $('hb-ours-btn') }); }   // 국민은행 확정 줄: 관심으로 채운 추가 창(결과는 기존 관심 추가 흐름 — 관심 탭·알림)
       else if (act === 'addwatch') openAdd({ id: '', kind: 'WATCH' });
       else if (btn.id === 'hb-see-watch') seeWatch();
+      else if (btn.id === 'hb-watch-notice') openNotice('');   // 관심 탭 빈 상태의 [입찰 공고 현황으로] — hb-tag 분기가 먼저 잡아 아래 switch에 닿지 않았다(사용자 12-13)
       else if (btn.id === 'hb-sclr') { gs.f.stage = -1; renderGoals(); }
       else if (btn.id === 'hb-see-carried') seeCarried();
       else if (btn.id === 'hb-see-inbox') seeInbox('mine');
