@@ -837,12 +837,13 @@
 - 현재: 파일 반입만 먼저 한다(Eclipse + WebLogic 12.2.1.4). DDL(002 등 IDENTITY)과 Mapper 2곳(`AccessLogMapper`·`PermChangeLogMapper`의 oracle 분기)이 12c 문법이라 11g에서 실패한다. 식별자 30자 등 다른 제약, 사내 DB 표준(uploader는 테이블·컬럼명 재정의 — 25번) 적용 여부는 미점검.
 - 다음: 11g 전수 점검 → 대응 설계(커밋된 SQL은 체크섬 때문에 고치지 않는 방식) → DBA 적용. `dependencies.txt`에 hwplib 1.1.9 누락 보충. DB 정의서에서 추정으로 쓴 설명 확인: INSTITUTIONS(STAGE·GIGANLIST_DIR·PPTX_PATH), BID_CASES(SOURCE_SLUG·LAST_SYNCED_AT·RESEARCH_STATUS·FINALIZED_BY), TASKS(ASSIGNEE·APPROVER·FINAL_APPROVER), 알림·메타·문서 점검 코드값. 반입 목록 `docs/2026-12-10_내부반입_목록.md`, 근거 `handoff/agents/backend-dev/2026-12-10_1426_ad7c3fd2.md`.
 
-### 159. '제안 이력' 메뉴 + 팀 코드 관리 + 관심 건 중단/삭제 (사용자 12-10) [담당: design-reviewer·backend-dev(opus) → -write → qa·security]
+### 159. '제안 준비이력'(옛 '제안 이력') 메뉴 + 팀 코드 관리 + 관심 건 중단/삭제 (사용자 12-10 → 12-13 22:55 이름·위치 변경) [담당: design-reviewer·backend-dev(opus) → -write → qa·security]
 - 현재: 결정 확정 — 별도 '제안 이력' 메뉴, 끝난 건은 같은 팀만 열람(부서 전체는 팀장·부서장), 관리자가 팀 등록·사용 중지, 관심 건 멈춤은 [중단(이력에 남기기)]/[삭제(숨김·서버 보존·감사)] 선택. 질문 장부 `Q-2026-12-10-history-*`·`watch-delete` answered.
 - 다음 한 걸음(12-11): 입구 확정(Q-2026-12-11-stop-entry) — 목표/관심 기관 설정(목표·관심 쪽)과 기관 상세 오른쪽 위에 [제안 준비 중단], 목표는 팀장 결재(NEXT 136과 합침). 화면규칙 반영 끝. 시안 확정 `docs/design/2026-12-11_제안준비중단_입구_시안B.html`, 서버 최종 설계 `handoff/agents/backend-dev/2026-12-11_0101_adc79137.md`(묶음 1a·1b·2·3, DB 097), security 최종 재확인(0103_a0641a9c)부터 열고 -write 적용(선행 커밋 0800be72 끝). **12-12 security 재확인 끝 — 조건부 적용 가능** `handoff/agents/security/2026-12-12_1606_a7cd1a7b.md`: 1a 지시서에 S2(PREP_STOP ENABLED=0)·S1(unconfirm은 목표 건이면 팀장만)·S5(097 sha256·헤더)·N4 필수, 기획 확인 S3·S4(대결 범위)·S7·S9. 적용은 170→172 뒤.
 - 자세히: 계획서 `C:\Users\snrnd\.claude\plans\1-parallel-fern.md`, planner 보고 `handoff/agents/planner/2026-12-10_*`(제안 이력 규칙 초안·충돌 C1~C6).
 - 12-13: 중단 창 4종이 '제안 이력 메뉴'를 가리키는데(ed0fb9ec·d79d27ed) 메뉴가 없다 → 순서 팀 결정(Q-2026-12-13-history-order): 첫 조각 = 목표 건(탈락·협약 완료·중단·협약 무산) 읽기 전용 목록 + 읽기 전용 상세, 관심 건 이력은 097 뒤. 결과 조회 값에 '협약 무산' 추가·색은 디자인, 제안 종료 건의 종료 종류 표시 자리(NEXT 181 ③). 근거 planner 2026-12-13_1101 4절 (4).
 - 12-13: 1a 설계 때 NEXT 183 R3·R7(관심 건이 공고·입찰 대상을 갖게)과 R10(♥ 해제 = 관심 중단 + ♥ 끔 한 묶음)을 같이 본다. 제안 이력 첫 조각은 183 지난 이력 [목표] 단추의 열람 대상이다.
+- 12-13 22:55: 이력 화면 하나([제안 준비]·[제안서 작업] 탭)로 묶고 이름을 '제안 준비이력'으로 바꿔 연관 업무 맨 뒤로 옮김(Q-2026-12-13-history-scope ⓐ). 화면 자체는 새 항목 184에서 만든다. 이 항목의 1a(관심 건 중단/삭제·DB 097)·팀 코드 관리는 그대로 이어 간다. 중단 창 4종 문구의 메뉴 이름 교체는 184 첫 커밋에 넣는다. 근거 handoff/agents/planner/2026-12-13_2325_a1a52d2f.md.
 
 ### 160. 은행별 보유 현황 — 보유 현황 › 은행별 선정 현황('(진짜)' 자리), 공략 판 B + 이어받기 띠 C + 지도 A 진입 (사용자 12-11) [담당: backend-dev-write(sonnet) → frontend-dev → -write → qa / 병렬 planner]
 - 현재: 데이터 검수(data-auditor 0800), 화면 규격(design-reviewer 0755), 서버 설계(backend-dev 0804: DB 없이 classpath CSV 9판을 메모리에 올림, GET /bank-holdings, 권한 map 재사용, 새 메뉴 키 없음)까지 끝. 팀 결정은 메모리 방식(DB 100번 안 씀). 원자료 corpus/inbox/2026-12-11_lofin365_yearly/(2026판은 corpus/inbox/2026-11-16_lofin365/). 코드 미착수.
@@ -927,3 +928,13 @@
 - 현재: 답 4개 받음 — 세는 단위 = 입찰 공고 1건(공고마다 팀 목표 1 + 사람마다 관심 1, 제안 준비 현황 동일), ♥ 해제 → 관심 중단 창(ⓐ), 다시 시작 = 새 건 + 지난 건 읽기 전용(ⓐ), 시작 전 지난 이력 팝업 [관심 n]·[목표 n](시안 f0a067b5)(0건 흐림·눌러 펼침). 서버와 다른 점: 목표 결재 대기는 기관 단위, 관심은 기관당 1, 겹침은 금고만(PrepService 761·765·848·852). 관심 건은 공고와 이어지지 않는 새 입찰 건이다. 질문 2개 ⓐ로 답 받음(12-13 밤) — R5는 막음 쪽으로 설계. 화면규칙은 12-13 밤 반영 끝.
 - 다음 한 걸음: backend-dev(opus)가 R1~R11 설계(①지금 할 것 R2·R5·R9 / ②관심 건 공고별 R3·R7은 159 1a와 함께) → security → -write → qa. 지난 이력 [목표]는 159 첫 조각(목표 건 이력) 뒤, [관심]·♥ 해제 창은 159 1a(097) 뒤. [샘플] 3건 정상 중단(팀 결정)은 유지. 팝업은 1건이어도 펼친다(사용자 12-13).
 - 자세히: handoff/agents/planner/2026-12-13_1817_ad4387db.md(3·4·6·7절), handoff/agents/planner/2026-12-13_1101_a01f5b44.md(4·7절), handoff/agents/design-reviewer/2026-12-13_1214_af94d2fb.md(4절 팝업), NEXT 159., 시안 docs/design/2026-12-13_지난이력팝업_시안.html.
+
+### 184. 이력 화면 하나 + 탭 2개 — '제안 준비이력'(연관 업무)·'제안서 작업이력'(검토·제출, 옛 '제안서 확인' 자리), 제안서 확인 폐지 (사용자 12-13 22:55, Q-2026-12-13-history-scope ⓐ·submit-button-home answered) [담당: design-reviewer → backend-dev(opus — 끝난 건·옛 담당 열람 범위) → security → backend-dev-write → frontend-dev → frontend-dev-write → qa]
+- 현재: 기획·화면규칙 갱신안 끝(planner handoff/agents/planner/2026-12-13_2325_a1a52d2f.md). 끝난 건만(협약 완료·탈락·중단·협약 무산), 읽기 전용, 조회 조건 연도(전체)·기관명·입찰 대상·구분·결과·팀. 메뉴 입구 2개가 같은 화면의 각 탭을 연다. 전산·디자이너는 [제안서 작업] 탭만(배정받았던 건). 제안서 확인 화면과 [제출 결재 요청]은 없애고, 사내 제출 확인은 기관 상세 [제안 준비완료] 하나. 첫 조각은 목표 건(관심 건 이력은 159 1a·097 뒤, Q-2026-12-13-history-order).
+- 다음 한 걸음: design-reviewer 시안 docs/design/2026-12-1x_이력화면_시안.html(탭 머리·조회 조건 줄·넓은 표·협약 무산 색·제안 종료 종류 표시 — NEXT 181 ③) → backend-dev(opus) 목록 API 2탭·카탈로그 id `soon:최종 확인·제출` 처리 → security(옛 담당 열람). 같은 커밋에서 제안서 확인 메뉴 내림 + 중단 창 4종 '제안 준비이력 메뉴' 교체 + 결재함 FINAL_SUBMIT 연결 대상 확인(프런트).
+- 자세히: handoff/agents/planner/2026-12-13_2325_a1a52d2f.md(4절), handoff/agents/planner/2026-12-13_2226_a3974d67.md(4절 기능 이전표), 2026-12-13_2227_a3974d67.md(H′), docs/화면규칙/제안 준비이력.md, NEXT 159·183.
+
+### 185. 결과발표 '탈락' 마무리 — 확인 창 2단추·결과발표 뒤 14칸 '-'·팀장 쪽지 (사용자 12-13 밤, Q-2026-12-13-lost-close-who ⓐ·lost-dash-range ⓐ answered) [담당: backend-dev-write(sonnet) → design-reviewer → frontend-dev → frontend-dev-write → qa → security]
+- 현재: 서버 설계 끝(backend-dev opus 2230 — DB 108 BID_PREP_LOST_FINISH, 같은 PUT …/board-checks/RESULT에 finish_lost, 한 트랜잭션). 기획 판단 끝: 14칸 409 막음 동의 · 팀장 못 정해도 막지 않고 상단 띠로 알림 · 쪽지 문구에 입찰 대상 추가·'마쳤습니다'(planner handoff/agents/planner/2026-12-13_2325_a1a52d2f.md 4절 (라)). 옛 탈락 건은 '탈락'을 다시 고르면 같은 창(팀 결정).
+- 다음 한 걸음: backend-dev-write 적용 중(보안 하 3건 함께, 쪽지 문구 기획안 반영).
+- 자세히: handoff/agents/backend-dev/2026-12-13_2230_a24ef6ff.md(3·4·6절), handoff/agents/planner/2026-12-13_2210_af2fab37.md, handoff/agents/planner/2026-12-13_2325_a1a52d2f.md 4절 (라)·8절.
