@@ -12325,18 +12325,22 @@
     {
       "id": "Q-2026-12-13-lost-close-who",
       "askedAt": "2026-12-13",
-      "status": "open",
+      "status": "answered",
       "source": "main",
       "summary": "탈락 [마무리]를 누가 어디까지(담당 정리만·담당 종료·종료 결재)",
-      "next": "planner 2026-12-13_2210_af2fab37.md 5절"
+      "next": "planner 2026-12-13_2210_af2fab37.md 5절",
+      "answeredAt": "2026-12-13",
+      "answer": "ⓐ 담당은 남은 칸 '-' 정리까지, 건 닫기는 팀장 [탈락 건 종료], 팀장 쪽지. 창은 제목 '안내'·본문 '제안 준비를 마칩니다.'"
     },
     {
       "id": "Q-2026-12-13-lost-dash-range",
       "askedAt": "2026-12-13",
-      "status": "open",
+      "status": "answered",
       "source": "main",
       "summary": "탈락 뒤 '-' 범위(결과발표 뒤만·모든 미완료)",
-      "next": "planner 2026-12-13_2210_af2fab37.md 5절"
+      "next": "planner 2026-12-13_2210_af2fab37.md 5절",
+      "answeredAt": "2026-12-13",
+      "answer": "ⓐ 결과발표 뒤 단계만"
     },
     {
       "id": "Q-2026-12-13-mismatch-view",
@@ -12357,6 +12361,36 @@
       "summary": "금고가 다른 성공·탈락을 정상으로 볼지",
       "next": "planner 2026-12-13_2210_af2fab37.md 5절",
       "closedReason": "제안 진행 열 삭제로 불필요(12-13 밤)"
+    },
+    {
+      "id": "Q-2026-12-13-proposal-work-history",
+      "askedAt": "2026-12-13",
+      "status": "answered",
+      "source": "main",
+      "summary": "'제안서 확인' 화면 → '제안서 작업이력'(추진·중단 제안서 작업 내용), 영업 추진 준비 › 연관 업무 '제안 준비이력'(대시보드 비슷, 전체 조회 조건)",
+      "answeredAt": "2026-12-13",
+      "answer": "사용자 지시(12-13 밤)",
+      "next": "planner 기획 → NEXT 159와 통합"
+    },
+    {
+      "id": "Q-2026-12-13-history-scope",
+      "askedAt": "2026-12-13T22:55:00+09:00",
+      "status": "answered",
+      "source": "main",
+      "summary": "'제안서 확인' 화면 → '제안서 작업이력'(추진·중단 제안서 작업 내용), 영업 추진 준비 › 연관 업무 '제안 준비이력'(대시보드 비슷, 전체 조회 조건)",
+      "answeredAt": "2026-12-13T22:55:00+09:00",
+      "answer": "ⓐ 권장안: 끝난 건만, 같은 이력 화면의 [제안 준비]·[제안서 작업] 탭(사용자 12-13 22:55)",
+      "next": "planner 기획 → NEXT 159와 통합"
+    },
+    {
+      "id": "Q-2026-12-13-submit-button-home",
+      "askedAt": "2026-12-13T22:55:00+09:00",
+      "status": "answered",
+      "source": "main",
+      "summary": "'제안서 확인' 화면 → '제안서 작업이력'(추진·중단 제안서 작업 내용), 영업 추진 준비 › 연관 업무 '제안 준비이력'(대시보드 비슷, 전체 조회 조건)",
+      "answeredAt": "2026-12-13T22:55:00+09:00",
+      "answer": "단추를 따로 옮기지 않는다 — 작업함 정보로 충분(사용자). 결재는 기관 상세 [제안 준비완료](같은 결재) 하나, 이력 화면은 보기만(12-13 22:55)",
+      "next": "planner 기획 → NEXT 159와 통합"
     }
   ]
 }
