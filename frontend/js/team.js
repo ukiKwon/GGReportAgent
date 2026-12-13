@@ -55,7 +55,6 @@
     changeEmpty: '추가하거나 해제할 담당자를 한 명 이상 고르세요.',
     changeNone: '담당자는 최소 1명이어야 합니다. 해제할 사람을 줄이거나 추가할 사람을 고르세요.',
     changeTooMany: '담당자는 10명을 넘을 수 없습니다. 추가할 사람을 줄이세요.',
-    reasonHint: '사유에는 개인정보(연락처·주민등록번호 등)를 적지 마세요.',   // 예시는 Pii.scan 범위 확인 뒤 확정(이관)
     approverBase: '결재자는 신청 내용에 따라 시스템이 정합니다.',
     approverMore: ' 신청 뒤 [결재함 › 내가 올린 요청]에서 결재 진행을 볼 수 있습니다.',
     dirtyText: '닫으면 고른 담당자와 적은 사유가 사라집니다.',
@@ -477,8 +476,7 @@
         '<div class="tm-picks" id="tm-add-picks">' + pickListHtml(m.cands || [], [], '', { meEmp: m.meEmp }, T.noAddable, curEmps) + '</div></fieldset>' +
       '<p id="tm-preview" class="tm-preview" aria-live="polite"></p>' +
       '<div class="tm-reason-row"><label for="tm-reason">변경 사유<span class="dlg-req" aria-hidden="true">*</span></label><span id="tm-rcount" class="tm-count">0/' + tm.REASON_MAX + '</span></div>' +
-      '<textarea id="tm-reason" rows="3" maxlength="' + tm.REASON_MAX + '" aria-required="true" aria-describedby="tm-rhint tm-rcount"></textarea>' +
-      '<p id="tm-rhint" class="tm-note">' + esc(T.reasonHint) + '</p>' +
+      '<textarea id="tm-reason" rows="3" maxlength="' + tm.REASON_MAX + '" aria-required="true" aria-describedby="tm-rcount"></textarea>' +
       '<p class="tm-note">' + esc(T.approverBase + (m.approvalsHint ? T.approverMore : '')) + '</p>' +
       '</div></div>';
   };

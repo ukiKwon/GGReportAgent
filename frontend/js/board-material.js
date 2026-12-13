@@ -647,7 +647,7 @@
       '<label for="bd-m-rw-reason">사유 (필수, 200자까지) <span class="bd-m-cnt" id="bd-m-rw-cnt" aria-live="polite">' + n + '/200</span></label>' +
       '<textarea id="bd-m-rw-reason" rows="3" maxlength="200" aria-required="true"' + (x.error ? ' aria-invalid="true" aria-describedby="bd-m-rw-err"' : '') + (x.busy ? ' disabled' : '') + '>' + esc(x.reason) + '</textarea>' +
       (x.error ? '<p class="bd-m-ferr" id="bd-m-rw-err" role="alert">' + esc(x.error) + '</p>' : '') +
-      '<p class="dg-hint">사유는 담당자 화면과 작업 이력에 그대로 보입니다. 이름·연락처 같은 개인정보는 적지 마세요.</p>' +
+      '<p class="dg-hint">사유는 담당자 화면과 작업 이력에 그대로 보입니다.</p>' +
       '<div class="bd-m-modal-acts"><button type="button" id="bd-m-rw-cancel" data-act="rw-cancel"' + (x.busy ? ' disabled' : '') + '>취소</button>' +
       '<button type="button" id="bd-m-rw-ok" data-act="rw-ok"' + (x.busy || !has ? ' disabled' : '') + '>' +
       (x.busy ? '보내는 중…' : (conf ? '확정 풀고 재작성 요구' : '재작성 요구하기')) + '</button></div></div></div>';

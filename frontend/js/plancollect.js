@@ -232,7 +232,7 @@
       '<p id="cr-ask-t">' + msg + '</p>' +
       '<label class="hc-lab">사유(필수, ' + pc.REASON_MAX + '자 이내)<input type="text" id="cr-reason" maxlength="' + pc.REASON_MAX + '" autocomplete="off" value="' + esc(ask.reason) + '"' +
       (ask.invalid ? ' aria-invalid="true"' : '') + ' aria-describedby="cr-ask-hint"></label>' +
-      '<p class="hc-hint" id="cr-ask-hint">사유는 요청한 사람에게 보입니다. 개인정보를 적지 마세요.</p>' +
+      '<p class="hc-hint" id="cr-ask-hint">사유는 요청한 사람에게 보입니다.</p>' +
       '<div class="hc-actions"><button type="button" class="pp-danger" data-cr="do"' + (busy ? ' disabled' : '') + '>' +
       (busy ? '처리 중…' : (ex ? '제외하기' : '실패로 표시하기')) + '</button><button type="button" data-cr="cancel"' + (busy ? ' disabled' : '') + '>취소</button></div></div></td></tr>';
   };

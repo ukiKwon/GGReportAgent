@@ -213,7 +213,7 @@ test('askRowHtml: 제외/실패 확인 줄 — 요청자 수 문구, 사유 칸(
   const ex = pc.askRowHtml(adm(), { kind: 'exclude', key: K1, reason: '', invalid: false }, {});
   assert.ok(ex.indexOf('class="cr-ask"') >= 0 && ex.indexOf('colspan="8"') >= 0);
   assert.ok(ex.indexOf('서울 도봉구청 요청을 제외합니다. 요청자 <span class="v">3</span>명에게 사유가 보입니다.') >= 0);
-  assert.ok(ex.indexOf('id="cr-reason" maxlength="100"') >= 0 && ex.indexOf('사유는 요청한 사람에게 보입니다. 개인정보를 적지 마세요.') >= 0);
+  assert.ok(ex.indexOf('id="cr-reason" maxlength="100"') >= 0 && ex.indexOf('사유는 요청한 사람에게 보입니다.</p>') >= 0 && ex.indexOf('개인정보') < 0);
   assert.ok(ex.indexOf('class="pp-danger" data-cr="do">제외하기') >= 0 && ex.indexOf('data-cr="cancel">취소') >= 0);
   const fail = pc.askRowHtml(adm({ status_cd: 'RUNNING' }), { kind: 'fail', key: K1, reason: '<b>', invalid: true }, { busy: true });
   assert.ok(fail.indexOf('실패로 표시합니다. 요청자 <span class="v">3</span>명에게 쪽지와 사유가 갑니다.') >= 0);

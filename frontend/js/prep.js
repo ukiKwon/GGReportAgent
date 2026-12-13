@@ -1017,17 +1017,17 @@
       if (m.change) {
         return '<p class="tm-note">' + esc(m.locked ? T.changeNoteWatch : T.changeNote) + '</p>' +
           '<fieldset class="tm-fs"><legend>담당자</legend>' + inner + '</fieldset>' +
-          reasonBlock(m, '변경 사유 (필수)', '사유에는 주민등록번호·카드번호 같은 개인정보를 적지 마세요.');
+          reasonBlock(m, '변경 사유 (필수)', '');
       }
       return nobidWarnBlock(i.nobidWarn) + (m.direct
         ? '<p class="tm-note">' + (m.locked ? esc(T.startModalNoteWatch) : esc(T.startModalNote) + ' 담당자는 1~10명 지정합니다.') + '</p>'
         : '<p class="tm-note">담당자로 일할 사람을 1~10명 지명합니다. 승인되면 지명한 사람이 담당자가 되고 준비 과제가 열립니다. 신청자나 지명자에 영업팀장이 있으면 영업부장이 승인합니다.</p>') +
         '<fieldset class="tm-fs"><legend>' + (m.direct ? (m.locked ? '담당자' : '담당자 지정') : '담당자 지명') + '</legend>' + inner + '</fieldset>' +
-        reasonBlock(m, '의견 (선택)', '의견에는 주민등록번호·카드번호 같은 개인정보를 적지 마세요.');
+        reasonBlock(m, '의견 (선택)', '');
     }
     if (kind === 'unconfirm') {
       return '<p class="tm-note">담당자 지정 전이라 담당자·과제 기록은 없습니다. 다시 확정하면 같은 건이 되살아납니다.</p>' +
-        reasonBlock(m, '취소 사유 (필수)', '사유에는 개인정보를 적지 마세요.');
+        reasonBlock(m, '취소 사유 (필수)', '');
     }
     if (kind === 'abort') {
       const sk = str(m.stopKind);
@@ -1044,7 +1044,7 @@
         reasonBlock(m, (sk === 'SUBMIT_END' || sk === 'LOST_END' ? '종료' : sk === 'WON_UNSIGNED' ? '무산' : '중단') + ' 사유 (필수)', '');
     }
     return '<p class="tm-note">삭제하면 목록에서 빠지고 확정본으로 지정할 수 없습니다. 누가·언제 삭제했는지는 기록에 남습니다.</p>' +
-      reasonBlock(m, '삭제 사유 (선택)', '비워 두면 \'(사유 없음)\'으로 기록됩니다. 사유에는 개인정보를 적지 마세요.');
+      reasonBlock(m, '삭제 사유 (선택)', '비워 두면 \'(사유 없음)\'으로 기록됩니다.');
   };
 
   prep.openPicksHtml = function (m, meEmp) {

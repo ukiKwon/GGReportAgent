@@ -204,9 +204,18 @@
   results.prepCell = function (it) {
     const p = it && it.prep;
     if (!p) return { text: '—', mut: true };
-    if (p.case_status === 'UNSIGNED') return { text: '협약 무산', mut: false };   // 선정 뒤 중단(12-13) — 판정(성공/실패)은 약정 기록 그대로, 이름표만
+    // 추진 단계 용어(화면규칙 00_공통 147행). 서버 case_status(영업 계열만, 아니면 null)가 손 체크까지 반영한 정본 — 내부 상태 이름(state_name)보다 먼저.
+    const CASE_TEXT = { DROPPED: '탈락', CONTRACTED: '협약 완료', STOPPED: '제안 중단', UNCONFIRMED: '제안 중단', UNSIGNED: '협약 무산' };   // 선정 뒤 중단(12-13) — 판정(성공/실패)은 약정 기록 그대로, 이름표만
+    if (CASE_TEXT[p.case_status]) return { text: CASE_TEXT[p.case_status], mut: false };
+    if (p.case_status === 'NONE') return { text: '제안 없음', mut: true };
     if (p.kind === 'CANCELLED') return { text: '제안 중단', mut: false };
-    if (p.kind === 'ACTIVE') return { text: str(p.state_name) || '—', mut: !p.state_name };
+    if (p.kind === 'ACTIVE') {
+      // 진행 중: 상태 코드로 가장 가까운 추진 단계(제출 이후·제출 내부 승인은 체크 기록이 있어야 알 수 있어 코드만으론 단정하지 않는다)
+      const STEP = { CONFIRMED: '공고 전', OPEN_PENDING: '공고 전', IN_PROGRESS: '제안 준비', WRITABLE: '제안 준비', WRITING: '제안 준비' };
+      const step = STEP[p.state_cd];
+      if (step) return { text: step, mut: false };
+      return { text: str(p.state_name) || '—', mut: !p.state_name };
+    }
     return { text: '제안 없음', mut: true };
   };
   // 기관 이름: 기관 자료가 있으면 현황판과 같은 상세 팝업 단추, 없으면 span. c = { regionName, canOpen }

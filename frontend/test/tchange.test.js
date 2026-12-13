@@ -842,7 +842,7 @@ test('NEXT 114 메모 창·요청: 문구·id·글자 수, 일괄 수정은 X-Bu
   const h = tc.memoDialogHtml({ regionName: '서울', name: '종로구청<b>', memo: '안녕' });
   assert.ok(h.indexOf('<div id="mm-dlg" class="modal-overlay" style="display:none">') === 0 && h.indexOf('<h2 class="dlg-t" id="mm-t" tabindex="-1">메모 — 서울 종로구청&lt;b&gt;</h2>') > 0 && h.indexOf('<b>') < 0);
   assert.ok(h.indexOf('id="mm-cancel">취소</button><button type="button" id="mm-go" class="dlg-go">저장</button>') > 0);
-  assert.ok(h.indexOf('결재 없이 바로 저장됩니다. 고친 사람·시각은 기록에 남습니다. 개인정보를 적지 마세요.') > 0);
+  assert.ok(h.indexOf('결재 없이 바로 저장됩니다. 고친 사람·시각은 기록에 남습니다.</p>') > 0 && h.indexOf('개인정보') < 0);
   assert.ok(h.indexOf('<label for="mm-memo">메모</label><input id="mm-memo" maxlength="100" value="안녕" aria-describedby="mm-cnt mm-e">') > 0);
   assert.ok(h.indexOf('<span id="mm-cnt" class="mono">2/100</span>') > 0 && h.indexOf('id="mm-e"') > 0 && h.indexOf('id="mm-err" role="alert"') > 0);
   const calls = [], keep = kbb.env.fetch;

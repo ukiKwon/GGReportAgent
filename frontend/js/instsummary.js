@@ -93,7 +93,7 @@
     amountBad: '숫자로 적으세요(소수 3자리까지, 쉼표 가능).',
     fixCells: function (verb, n) { return verb + '하지 못했습니다. 빨간 칸 ' + n + '곳을 고치세요.'; },
     reasonEmpty: '취소 사유를 적으세요.',
-    reasonHelp: '사유는 사전준비 이력에 남습니다. 개인정보(주민등록번호·전화번호)는 적지 마세요.',
+    reasonHelp: '사유는 사전준비 이력에 남습니다.',
     histHelp: '판 내용은 지금 판과 확정본만 볼 수 있습니다.',
     fixHint: function (name, screen) {
       return '지도나 목표/관심 기관 설정에서 ' + isn.object(name || '이 기관') + ' 열어 \'' + (isn.FIX_NAMES[screen] || '원 화면') +

@@ -806,7 +806,7 @@
   function pendingHtml(p) {
     return '<div class="hc-confirmbox" role="group" aria-labelledby="hc-pb-t"><p id="hc-pb-t">' + esc(p.text) + '</p>' +
       (p.reason ? '<label class="hc-lab">사유(필수, ' + hc.REASON_MAX + '자 이내)<input type="text" id="hc-reason" maxlength="' + hc.REASON_MAX + '" autocomplete="off"></label>' +
-        '<p class="hc-hint">사유에는 개인정보를 적지 마세요. 처리한 사람과 사유가 기록에 남습니다.</p>' : '') +
+        '<p class="hc-hint">처리한 사람과 사유가 기록에 남습니다.</p>' : '') +
       '<div class="hc-actions"><button type="button" data-m="do" class="hc-danger">' + esc(p.go) + '</button><button type="button" data-m="cancel">취소</button></div></div>';
   }
   function isPending(M, act, id) { return !!(M && M.pending && M.pending.act === act && String(M.pending.id) === String(id)); }

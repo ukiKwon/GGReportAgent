@@ -674,7 +674,7 @@
     const reasonBox = !del ? '' :
       '<div id="tc-bd-rsbox"><div class="dlg-f"><label for="tc-bd-rs">제외 사유' + req + '</label><select id="tc-bd-rs"><option value="" selected>고르세요</option>' +
       rs.map(function (x) { return '<option value="' + esc(x.code) + '">' + esc(x.name) + '</option>'; }).join('') + '</select></div>' +
-      '<div class="dlg-f" id="tc-bd-etcrow" hidden><label for="tc-bd-etc">기타 사유' + req + '</label><input id="tc-bd-etc" maxlength="' + tc.ETC_MAX + '" aria-describedby="tc-bd-etch"><p class="tc-sub"><span id="tc-bd-etch">사유에는 개인정보를 적지 마세요.</span></p></div></div>';   // 사유는 첫 라디오(제외)일 때만 — #tc-bd-rsbox를 둘째 라디오에서 숨긴다
+      '<div class="dlg-f" id="tc-bd-etcrow" hidden><label for="tc-bd-etc">기타 사유' + req + '</label><input id="tc-bd-etc" maxlength="' + tc.ETC_MAX + '"></div></div>';   // 사유는 첫 라디오(제외)일 때만 — #tc-bd-rsbox를 둘째 라디오에서 숨긴다
     // 라디오 둘(사용자 11-26): 제외(CANCEL) / 관심 기관으로 옮기기(TO_WATCH). 둘째가 켜질 수 없으면 disabled + 이유
     const opts = !del ? '' :
       '<fieldset class="tc-opts"><legend class="sr-only">어떻게 제외할지 고르세요</legend>' +
@@ -830,7 +830,7 @@
   function reasonBoxHtml(m) {   // 사유 칸(결재 요청일 때만)
     return m.mode === 'APPROVAL' ? '<div class="dlg-f"><label for="tc-reason" id="tc-rl">' + tc.reasonLabelHtml(m.skip) + '</label>' +
       '<textarea id="tc-reason" rows="3" maxlength="' + tc.REASON_MAX + '" aria-describedby="tc-rh tc-rc tc-re">' + esc(m.reason || '') + '</textarea>' +
-      '<p class="tc-sub"><span id="tc-rh">결재자가 읽습니다. 개인정보를 적지 마세요.</span><span id="tc-rc" class="mono">' + str(m.reason).length + '/' + tc.REASON_MAX + '</span></p><p class="dlg-ferr" id="tc-re"></p></div>' : '';
+      '<p class="tc-sub"><span id="tc-rh">결재자가 읽습니다.</span><span id="tc-rc" class="mono">' + str(m.reason).length + '/' + tc.REASON_MAX + '</span></p><p class="dlg-ferr" id="tc-re"></p></div>' : '';
   }
   function allopHtml(items) {   // 동작 한꺼번에 정하기
     const free = (items || []).filter(function (x) { return !tc.isFixed(x); });
@@ -914,7 +914,7 @@
     const memo = str(r.memo);
     return '<div id="mm-dlg" class="modal-overlay" style="display:none"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="mm-t">' +
       '<header class="dlg-bar"><h2 class="dlg-t" id="mm-t" tabindex="-1">메모 — ' + esc(r.regionName) + ' ' + esc(r.name) + '</h2><div class="dlg-acts"><button type="button" id="mm-cancel">취소</button><button type="button" id="mm-go" class="dlg-go">저장</button></div></header>' +
-      '<div class="dlg-note"><p class="dlg-hint">결재 없이 바로 저장됩니다. 고친 사람·시각은 기록에 남습니다. 개인정보를 적지 마세요.</p><p class="dlg-err" id="mm-err" role="alert"></p></div>' +
+      '<div class="dlg-note"><p class="dlg-hint">결재 없이 바로 저장됩니다. 고친 사람·시각은 기록에 남습니다.</p><p class="dlg-err" id="mm-err" role="alert"></p></div>' +
       '<div class="dlg-body"><div class="dlg-f"><label for="mm-memo">메모</label><input id="mm-memo" maxlength="' + tc.MEMO_MAX + '" value="' + esc(memo) + '" aria-describedby="mm-cnt mm-e">' +
       '<p class="tc-sub"><span id="mm-cnt" class="mono">' + memo.length + '/' + tc.MEMO_MAX + '</span></p><p class="dlg-ferr" id="mm-e"></p></div></div></div></div>';
   };

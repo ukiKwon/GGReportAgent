@@ -330,7 +330,7 @@ test('modalHtml: dialog 역할·aria·사유 입력 속성·문구', function ()
   assert.ok(html.indexOf('role="dialog" aria-modal="true" aria-labelledby="tm-m-title"') > 0);
   assert.ok(html.indexOf('담당자 변경 신청 — 수원시') > 0);
   assert.ok(html.indexOf('maxlength="200"') > 0 && html.indexOf('aria-required="true"') > 0);
-  assert.ok(html.indexOf('aria-describedby="tm-rhint tm-rcount"') > 0);
+  assert.ok(html.indexOf('aria-describedby="tm-rcount"') > 0 && html.indexOf('tm-rhint') < 0);
   assert.ok(html.indexOf('변경 사유<span class="dlg-req" aria-hidden="true">*</span>') > 0 && html.indexOf('0/200') > 0);
   assert.ok(html.indexOf('해제할 담당자') > 0 && html.indexOf('추가할 담당자') > 0);
   // 추가 목록에서 현재 담당자는 뺀다

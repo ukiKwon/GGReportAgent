@@ -635,7 +635,7 @@ test('modalState·modalHtml: 개설 신청(1~10명)·확정 취소·중단(빨�
   assert.strictEqual(prep.modalState(Object.assign({}, open, { sel: ['1'], candState: 'loading' }), false).canGo, false);
   const oh = prep.modalHtml(open, { name: '노원구청', meEmp: '9' });
   assert.ok(oh.indexOf('개설 신청 — 노원구청') > 0 && oh.indexOf('담당자 지명') > 0 && oh.indexOf('의견 (선택)') > 0);
-  assert.ok(oh.indexOf('주민등록번호·카드번호 같은 개인정보를 적지 마세요.') > 0);
+  assert.ok(oh.indexOf('개인정보') < 0 && oh.indexOf('pp-rhint') < 0);   // 12-13: 안내 삭제
   assert.ok(oh.indexOf('role="dialog" aria-modal="true" aria-labelledby="pp-m-title"') > 0);
   assert.ok(oh.indexOf('개설 신청 올리기') > 0 && oh.indexOf('data-emp="1"') > 0);
   const full = prep.modalHtml(Object.assign({}, open, { sel: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'] }), {});
@@ -656,7 +656,7 @@ test('modalState·modalHtml: 개설 신청(1~10명)·확정 취소·중단(빨�
   const vd = prep.modalHtml({ kind: 'void', reason: '' }, { fileName: 'a.xlsx' });
   assert.ok(vd.indexOf('파일 삭제 — a.xlsx') > 0 && vd.indexOf('누가·언제 삭제했는지는 기록에 남습니다.') > 0 && vd.indexOf('삭제하기') > 0 && vd.indexOf('무효') < 0);
   assert.ok(/id="pp-m-go" class="pp-danger" disabled aria-describedby="pp-m-why">삭제하기</.test(vd), '삭제하기는 빨간 단추(pp-danger)');
-  assert.ok(vd.indexOf('삭제 사유 (선택)') > 0 && vd.indexOf('비워 두면 &#39;(사유 없음)&#39;으로 기록됩니다. 사유에는 개인정보를 적지 마세요.') > 0);
+  assert.ok(vd.indexOf('삭제 사유 (선택)') > 0 && vd.indexOf('비워 두면 &#39;(사유 없음)&#39;으로 기록됩니다.') > 0 && vd.indexOf('개인정보') < 0);
   assert.ok(vd.indexOf('aria-required') < 0 && vd.indexOf('(필수)') < 0, '선택 입력이라 필수 표시가 없다');
   assert.ok(prep.modalHtml({ kind: 'unconfirm', reason: '' }, {}).indexOf('aria-required="true"') > 0, '다른 사유 창은 그대로 필수');
 });

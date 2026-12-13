@@ -12310,6 +12310,49 @@
       "answeredAt": "2026-12-13",
       "answer": "ⓐ '작성하던' 그대로",
       "appliedRef": "화면규칙 반영(12-13 밤 커밋), 구현은 NEXT 183"
+    },
+    {
+      "id": "Q-2026-12-13-privacy-hint-all",
+      "askedAt": "2026-12-13",
+      "source": "main",
+      "summary": "다른 창 10곳의 '개인정보를 적지 마세요' 안내도 지울지",
+      "next": "frontend 12-13 밤",
+      "status": "done",
+      "answeredAt": "2026-12-13",
+      "answer": "ⓐ 모두 지우고 원문은 사용설명서 자료로",
+      "appliedRef": "12-13 밤 커밋(시험 안내 2230)"
+    },
+    {
+      "id": "Q-2026-12-13-lost-close-who",
+      "askedAt": "2026-12-13",
+      "status": "open",
+      "source": "main",
+      "summary": "탈락 [마무리]를 누가 어디까지(담당 정리만·담당 종료·종료 결재)",
+      "next": "planner 2026-12-13_2210_af2fab37.md 5절"
+    },
+    {
+      "id": "Q-2026-12-13-lost-dash-range",
+      "askedAt": "2026-12-13",
+      "status": "open",
+      "source": "main",
+      "summary": "탈락 뒤 '-' 범위(결과발표 뒤만·모든 미완료)",
+      "next": "planner 2026-12-13_2210_af2fab37.md 5절"
+    },
+    {
+      "id": "Q-2026-12-13-mismatch-view",
+      "askedAt": "2026-12-13",
+      "status": "open",
+      "source": "main",
+      "summary": "협약 성과 약정 판정과 제안 진행 불일치 표시",
+      "next": "planner 2026-12-13_2210_af2fab37.md 5절"
+    },
+    {
+      "id": "Q-2026-12-13-mismatch-rank",
+      "askedAt": "2026-12-13",
+      "status": "open",
+      "source": "main",
+      "summary": "금고가 다른 성공·탈락을 정상으로 볼지",
+      "next": "planner 2026-12-13_2210_af2fab37.md 5절"
     }
   ]
 }
