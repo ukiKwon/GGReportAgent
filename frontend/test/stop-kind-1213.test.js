@@ -154,14 +154,7 @@ test('9c 성공 안내: 종류별 문구, 종류 없는 옛 응답은 기존 문
   assert.ok(/prep\.okAbortText\(m\.stopKind\), \{ modal: true, focusTitle: true, where: 'abort' \}/.test(SRC));
 });
 
-test('10b 협약 성과: case_status 가 null 이면(전산 계열) 이름표 없이 지금처럼', function () {
-  assert.deepStrictEqual(results.prepCell({ prep: { kind: 'CANCELLED', case_status: null } }), { text: '제안 중단', mut: false });
-  assert.deepStrictEqual(results.prepCell({ prep: { kind: 'ACTIVE', case_status: null, state_name: '사전준비 중' } }), { text: '사전준비 중', mut: false });
-});
-
-test('10 협약 성과: 협약 무산 줄 이름표와 참고 숫자(판정 숫자와 섞지 않는다)', function () {
-  assert.deepStrictEqual(results.prepCell({ prep: { kind: 'CANCELLED', case_status: 'UNSIGNED', state_name: '중단(미참여)' } }), { text: '협약 무산', mut: false });
-  assert.deepStrictEqual(results.prepCell({ prep: { kind: 'CANCELLED', case_status: 'STOPPED' } }), { text: '제안 중단', mut: false });
+test('10 협약 성과: 협약 무산 참고 숫자(판정 숫자와 섞지 않는다) — 제안 진행 열은 없어졌다(12-13)', function () {
   const s = { target_n: 5, success_n: 2, fail_n: 1, pending_n: 1, unregistered_n: 1, removed_n: 0, success_rate: 66, unsigned_n: 2 };
   const withN = results.bandHtml({ summary: s });
   assert.ok(withN.indexOf('협약 무산 <b>2</b> (참고, 판정에 안 셈)') > 0);

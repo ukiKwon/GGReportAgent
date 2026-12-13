@@ -201,23 +201,6 @@
       text: bs.map(function (b) { return str(b.rank_name) + ' ' + str(b.bank_name); }).join(', '),
     };
   };
-  results.prepCell = function (it) {
-    const p = it && it.prep;
-    if (!p) return { text: '—', mut: true };
-    // 추진 단계 용어(화면규칙 00_공통 147행). 서버 case_status(영업 계열만, 아니면 null)가 손 체크까지 반영한 정본 — 내부 상태 이름(state_name)보다 먼저.
-    const CASE_TEXT = { DROPPED: '탈락', CONTRACTED: '협약 완료', STOPPED: '제안 중단', UNCONFIRMED: '제안 중단', UNSIGNED: '협약 무산' };   // 선정 뒤 중단(12-13) — 판정(성공/실패)은 약정 기록 그대로, 이름표만
-    if (CASE_TEXT[p.case_status]) return { text: CASE_TEXT[p.case_status], mut: false };
-    if (p.case_status === 'NONE') return { text: '제안 없음', mut: true };
-    if (p.kind === 'CANCELLED') return { text: '제안 중단', mut: false };
-    if (p.kind === 'ACTIVE') {
-      // 진행 중: 상태 코드로 가장 가까운 추진 단계(제출 이후·제출 내부 승인은 체크 기록이 있어야 알 수 있어 코드만으론 단정하지 않는다)
-      const STEP = { CONFIRMED: '공고 전', OPEN_PENDING: '공고 전', IN_PROGRESS: '제안 준비', WRITABLE: '제안 준비', WRITING: '제안 준비' };
-      const step = STEP[p.state_cd];
-      if (step) return { text: step, mut: false };
-      return { text: str(p.state_name) || '—', mut: !p.state_name };
-    }
-    return { text: '제안 없음', mut: true };
-  };
   // 기관 이름: 기관 자료가 있으면 현황판과 같은 상세 팝업 단추, 없으면 span. c = { regionName, canOpen }
   results.nameHtml = function (it, c) {
     const id = str(it.institution_id);
@@ -228,7 +211,7 @@
   function dash() { return '<span class="mut">—</span>'; }
   results.rowHtml = function (it, c) {
     const code = results.classify(it);
-    const ev = results.evidenceCell(it), bk = results.banksCell(it), pv = results.prepCell(it);
+    const ev = results.evidenceCell(it), bk = results.banksCell(it);
     const from = results.startMonth(it), tag = str(it.tag_name);
     const basis = (code === 'KEPT' || code === 'WON') && it.win_kind_basis === 'TARGET_TAG';
     const nmTitle = c.regionName(it.region_code) + ' ' + str(it.institution_name);
@@ -237,8 +220,7 @@
       '<td title="' + esc((code ? LABEL[code] : '') + (basis ? ' 목표 구분 기준' : '')) + '">' + results.chipHtml(code) + (basis ? '<span class="rs-basis">목표 구분 기준</span>' : '') + '</td>' +
       '<td class="c-bank-cell" title="' + esc(bk.text) + '">' + bk.html + '</td>' +
       '<td>' + (from ? mono(from) : dash()) + '</td>' +
-      '<td title="' + esc(ev.text) + '">' + ev.html + '</td>' +
-      '<td' + (pv.mut ? ' class="mut"' : '') + ' title="' + esc(pv.text) + '">' + esc(pv.text) + '</td></tr>';
+      '<td title="' + esc(ev.text) + '">' + ev.html + '</td></tr>';
   };
 
   // ── 순수: 구획 마크업 ──────────────────────────────────────────────
@@ -360,11 +342,11 @@
     if (!all.length && !(data && data.truncated)) return results.emptyHtml(data ? data.year : '');
     const shown = results.sortItems(results.filterItems(all, { res: v.res, tag: v.tag }), v.sortKey, v.sortDir, c.regionName);
     const head = '<thead><tr>' + thHtml('기관', 'inst', v) + thHtml('구분', '', v) + thHtml('결과', 'res', v) + thHtml('확정 금고 은행', '', v) +
-      thHtml('약정 시작', 'from', v) + thHtml('근거', '', v) + thHtml('제안 진행', '', v) + '</tr></thead>';
+      thHtml('약정 시작', 'from', v) + thHtml('근거', '', v) + '</tr></thead>';
     const rows = shown.length ? shown.map(function (it) { return results.rowHtml(it, c); }).join('')
-      : '<tr class="emp"><td colspan="7"><div class="db-state">이 조건에 맞는 기관이 없습니다. <button type="button" class="rs-btn" data-act="clear">거르기 풀기</button></div></td></tr>';
+      : '<tr class="emp"><td colspan="6"><div class="db-state">이 조건에 맞는 기관이 없습니다. <button type="button" class="rs-btn" data-act="clear">거르기 풀기</button></div></td></tr>';
     return '<div class="rs-tp"><table class="rs-tt"><caption>' + esc(results.tableCaption(all.length, shown.length, !!data.truncated)) + '</caption>' +
-      '<colgroup><col class="c-nm"><col class="c-tag"><col class="c-res"><col class="c-bank"><col class="c-from"><col class="c-evd"><col class="c-prep"></colgroup>' +
+      '<colgroup><col class="c-nm"><col class="c-tag"><col class="c-res"><col class="c-bank"><col class="c-from"><col class="c-evd"></colgroup>' +
       head + '<tbody>' + rows + '</tbody></table></div>' +
       '<div class="rs-notes"><p class="db-why">' + esc(NOTE1) + '</p><p class="db-why">' + esc(NOTE2) + '</p></div>';
   };

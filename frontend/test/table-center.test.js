@@ -148,7 +148,7 @@ test('빈 표 한 줄(.tb-empty): 가운데·세로 가운데 + 안내 줄 왼�
 test('열 폭·원문 표기 후속(design 11-26 실측)', function () {
   assert.ok(css.indexOf('.rs-tt col.c-tag { width:104px; }') >= 0);
   assert.ok(rule('.rs-tt').indexOf('min-width:960px') >= 0, '.rs-tt 최소 폭 960');
-  assert.ok(css.indexOf('.rs-tt col.c-prep { width:120px; }') >= 0);
+  assert.ok(css.indexOf('c-prep') < 0, '제안 진행 열 폭 규칙 없음(12-13)');
   assert.ok(/text-align:\s*left/.test(rule('.pl-bud .db-why.pl-bud-src')), '원문 표기 문장만 왼쪽');
   assert.ok(!/text-align:\s*left/.test(rule('.pl-bud .db-why')), '예산 칸 사실 문구는 열(오른쪽)을 따른다');
   assert.ok(/padding:\s*4px 4px/.test(rule('.pb-t thead th')));

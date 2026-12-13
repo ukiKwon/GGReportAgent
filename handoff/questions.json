@@ -12341,18 +12341,22 @@
     {
       "id": "Q-2026-12-13-mismatch-view",
       "askedAt": "2026-12-13",
-      "status": "open",
+      "status": "done",
       "source": "main",
       "summary": "협약 성과 약정 판정과 제안 진행 불일치 표시",
-      "next": "planner 2026-12-13_2210_af2fab37.md 5절"
+      "next": "planner 2026-12-13_2210_af2fab37.md 5절",
+      "answeredAt": "2026-12-13",
+      "answer": "ⓒ 협약 성과 관리의 '제안 진행' 열을 없앤다",
+      "appliedRef": "12-13 밤 커밋(시험 안내 2240)"
     },
     {
       "id": "Q-2026-12-13-mismatch-rank",
       "askedAt": "2026-12-13",
-      "status": "open",
+      "status": "closed",
       "source": "main",
       "summary": "금고가 다른 성공·탈락을 정상으로 볼지",
-      "next": "planner 2026-12-13_2210_af2fab37.md 5절"
+      "next": "planner 2026-12-13_2210_af2fab37.md 5절",
+      "closedReason": "제안 진행 열 삭제로 불필요(12-13 밤)"
     }
   ]
 }

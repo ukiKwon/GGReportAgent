@@ -178,10 +178,10 @@ test('근거 열·결과 없음 보조 문구(규격 5절), 코드 문자열은 
   assert.strictEqual(results.evidenceCell(item({ evidence: null })).text, '');
 });
 
-test('prepCell·banksCell: 제안 중단·제안 없음(muted), 은행은 순위 묶음·국민은행 굵게', function () {
-  assert.deepStrictEqual(results.prepCell(item({ prep: { kind: 'NONE' } })), { text: '제안 없음', mut: true });
-  assert.deepStrictEqual(results.prepCell(item({ prep: { kind: 'CANCELLED', state_name: '중단됨' } })), { text: '제안 중단', mut: false });
-  assert.strictEqual(results.prepCell(RETAIN).text, '제출 완료');
+test('banksCell: 은행은 순위 묶음·국민은행 굵게 / 제안 진행 열은 없다(12-13)', function () {
+  assert.strictEqual(results.prepCell, undefined);
+  assert.ok(results.tableHtml(results.defaultView(), data(), C).indexOf('제안 진행') < 0);
+  assert.strictEqual((results.rowHtml(RETAIN, C).match(/<t[dh][ >]/g) || []).length, 6);
   const b = results.banksCell(RETAIN);
   assert.ok(b.html.indexOf('rs-bk kb') > 0 && b.html.indexOf('1금고') > 0 && b.html.indexOf('국민은행') > 0 && b.html.indexOf('·') < 0);
   assert.ok(results.banksCell(WAIT).html.indexOf('—') > 0);
