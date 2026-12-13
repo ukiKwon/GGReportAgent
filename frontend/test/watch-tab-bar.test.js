@@ -115,9 +115,13 @@ test('watchRowHtml: 5셀(기관 th + td 4), 옮길 수 있음은 둘째 줄 표�
   assert.ok(HTML.indexOf('.hb-tt .hb-q.hb-mv { display:block; margin-left:0; line-height:1.3; }') > 0);
 });
 
-test('빈 상태 문장: [목표 기관으로]를 눌러 옮깁니다', function () {
-  const h = kbb.watchEmptyHtml({ canEdit: true });
-  assert.ok(h.indexOf('줄을 골라 [목표 기관으로]를 눌러 옮깁니다.') > 0 && h.indexOf('[목표 기관으로]로') < 0);
+test('빈 상태 문장: 짧은 한 줄 + [입찰 공고 현황으로](사용자 12-13), 긴 설명 없음', function () {
+  const h = kbb.watchEmptyHtml({ canEdit: true, canNotice: true });
+  assert.ok(h.indexOf('<p>관심 기관은 입찰 공고 현황 대시보드에서 넣습니다.</p>') > 0 && h.indexOf('id="hb-watch-notice"') > 0 && h.indexOf('id="hb-watch-add2"') > 0);
+  assert.ok(h.indexOf('줄을 골라') < 0 && h.indexOf('[목표 기관으로]') < 0);
+  assert.ok(kbb.watchEmptyHtml({ canEdit: true, canNotice: false }).indexOf('hb-watch-notice') < 0);
+  assert.ok(kbb.watchEmptyHtml({ canEdit: false, canNotice: false }).indexOf('<button') < 0);
+  assert.ok(/case 'hb-to-notice': case 'hb-watch-notice': openNotice\(''\)/.test(K));
 });
 
 // openChange를 떼어 실행: tc.dialogHtml만 가짜로 바꿔 항목 묶음(m.items)을 붙잡는다

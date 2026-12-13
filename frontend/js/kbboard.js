@@ -1146,9 +1146,16 @@
   kbb.filteredNoneHtml = function () { return '<p class="db-state">조건에 맞는 기관이 없습니다. <button type="button" id="hb-fclear2">필터 지우기</button></p>'; };
   // 관심 탭이 비었을 때(규격 5절). 편집 가능 계정에는 [관심 기관 추가].
   kbb.watchEmptyHtml = function (v) {
-    return '<h3 class="hb-eh">내 관심 기관이 없습니다</h3><p>이번에는 놓쳤지만 다음 입찰 때 가져올 기관을 넣어 두면, 다음 협약 종료가 2년 안으로 들어오면 줄을 골라 [목표 기관으로]를 눌러 옮깁니다. 내 관심은 나만 넣고 뺄 수 있습니다.</p>' +
-      (v.canEdit ? '<p><button type="button" class="hb-tag add" id="hb-watch-add2" data-act="addwatch">관심 기관 추가</button></p>' : '');
+    // 긴 설명은 지웠다(사용자 12-13). v.canNotice = 입찰 공고 현황 메뉴가 보이는 계정만 [입찰 공고 현황으로]를 둔다.
+    const btns = (v.canEdit ? '<button type="button" class="hb-tag add" id="hb-watch-add2" data-act="addwatch">관심 기관 추가</button>' : '') +
+      (v.canNotice ? (v.canEdit ? ' ' : '') + '<button type="button" class="hb-tag" id="hb-watch-notice">입찰 공고 현황으로</button>' : '');
+    return '<h3 class="hb-eh">내 관심 기관이 없습니다</h3><p>관심 기관은 입찰 공고 현황 대시보드에서 넣습니다.</p>' + (btns ? '<p>' + btns + '</p>' : '');
   };
+  // 입찰 공고 현황 메뉴가 이 계정 메뉴에 있는가(overdue.js popDest와 같은 판정).
+  function noticeMenuOn() {
+    const A = root.app, N = root.nav;
+    return !!(A && A.findNavItem && N && N.NOTICE_ID && A.findNavItem(N.NOTICE_ID));
+  }
   kbb.goalFootHtml = function (nAll) {   // 12개월 범례(공고~접수 마감·추정 공고 달·오늘)는 띠와 함께 없앴다(사용자 11-26) — 공고 현황 링크만
     return kbb.noticeLinkHtml({ n: nAll });
   };
@@ -2009,7 +2016,7 @@
     const allRows = rows.concat(out), counts = kbb.stageCounts(allRows);
     ts.setAttribute('role', 'tabpanel');
     if (ok) ts.setAttribute('aria-labelledby', 'hb-tab-' + gs.tab); else ts.removeAttribute('aria-labelledby');   // 도구 줄(탭)이 있을 때만 — 없는 id를 가리키지 않는다(qa 11-17 P3-4)
-    ts.innerHTML = kbb.goalTableHtml({ st: gs.st, code: gs.code, year: goalYear(), tab: gs.tab, rows: dRows, out: dOut, canEdit: canEdit, prep: ps.state, prepCode: prepCode,
+    ts.innerHTML = kbb.goalTableHtml({ canNotice: noticeMenuOn(), st: gs.st, code: gs.code, year: goalYear(), tab: gs.tab, rows: dRows, out: dOut, canEdit: canEdit, prep: ps.state, prepCode: prepCode,
       sort: sorted, total: total, filtered: total > 0 && kbb.filterOn(fx), noWatch: noWatch, nGoal: rows.length, nOut: out.length, selCol: !!mode, picked: tc.pickedMap(gs.sel), drafts: gs.draft, canTag: canValueEdit, canAim: canAimEdit, y0: U.todayDate().getFullYear() });
     paintToolbar({ tab: gs.tab, nGoal: rows.length, nWatch: wrows.length, f: f, stageName: f.stage >= 0 ? kbb.stageName(f.stage) : '', shown: dRows.length + dOut.length, total: total, canEdit: canEdit, loaded: ok, noWatch: noWatch, wsum: wsum });
     const band = $('hb-band');
@@ -4022,7 +4029,7 @@
       case 'hb-gretry': gs.retryFocus = 'hb-gretry'; loadGoals(); break;      // 다시 그린 뒤 포커스를 되돌린다(applyRetryFocus)
       case 'hb-eadd': openAdd({ id: '', opener: btn }); break;   // 목록 빈 상태의 [목표 기관 추가] — #hb-add와 같은 창, 닫으면 이 단추로 포커스 복귀(closeDlg)
       case 'hb-pretry': gs.retryFocus = 'hb-pretry'; loadProgress(); break;   // 제안 진행 자료 오류 안내의 [다시 시도]
-      case 'hb-to-notice': openNotice(''); break;
+      case 'hb-to-notice': case 'hb-watch-notice': openNotice(''); break;
       case 'hb-to-over': openOverdue(); break;
       case 'hb-reload':
         if (root.app && root.app.bootstrapServer) root.app.bootstrapServer().then(function () { refreshData(); loadProgress(); });

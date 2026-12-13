@@ -173,7 +173,13 @@ test('관심 기관 줄: 다음 협약 종료 출처 순서(약정 → 행안부
   assert.ok(t.indexOf('<caption class="sr-only">내 관심 기관 1곳 중 1곳 보임, 공고·다음 협약 종료 오름차순</caption>') > 0);
   const em = kbb.goalTableHtml({ st: 'ok', year: 2026, tab: 'watch', rows: [], out: [], canEdit: true, total: 0 });
   assert.ok(em.indexOf('관심 기관이 없습니다') > 0 && em.indexOf('id="hb-watch-add2"') > 0);
-  assert.ok(em.indexOf('(') < 0 && em.indexOf('넣어 두면, 다음 협약 종료가 2년 안으로 들어오면 줄을 골라 [목표 기관으로]를 눌러 옮깁니다. 내 관심은 나만 넣고 뺄 수 있습니다.</p>') > 0);   // 괄호 없이 두 문장(P3-1)
+  // 사용자 12-13: 긴 설명을 지우고 제목 + 한 줄 + [입찰 공고 현황으로](메뉴가 보이는 계정만)
+  assert.ok(em.indexOf('<h3 class="hb-eh">내 관심 기관이 없습니다</h3><p>관심 기관은 입찰 공고 현황 대시보드에서 넣습니다.</p>') >= 0);
+  assert.ok(em.indexOf('다음 입찰 때 가져올') < 0 && em.indexOf('2년 안으로') < 0 && em.indexOf('나만 넣고 뺄 수 있습니다') < 0);
+  assert.ok(em.indexOf('id="hb-watch-notice"') < 0);   // canNotice를 안 넘기면(메뉴 없음) 단추 없음
+  const emN = kbb.goalTableHtml({ st: 'ok', year: 2026, tab: 'watch', rows: [], out: [], canEdit: true, total: 0, canNotice: true });
+  assert.ok(emN.indexOf('<button type="button" class="hb-tag" id="hb-watch-notice">입찰 공고 현황으로</button>') > 0);
+  assert.ok(kbb.goalTableHtml({ st: 'ok', year: 2026, tab: 'watch', rows: [], out: [], canEdit: false, total: 0, canNotice: true }).indexOf('id="hb-watch-notice"') > 0);
   assert.ok(kbb.goalTableHtml({ st: 'ok', year: 2026, tab: 'watch', rows: [], out: [], canEdit: false, total: 0 }).indexOf('<button') < 0);
 });
 
