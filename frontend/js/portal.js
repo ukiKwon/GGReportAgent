@@ -53,7 +53,7 @@
     errMsg: function (s) { return s + ' 불러오지 못했습니다. 서버 연결을 확인한 뒤 다시 불러오세요.'; },
     retry: '다시 불러오기', unfilter: '거르기 풀기',
     orderNote: '공고 확인 필요 → 공고(예정)일 순 → 추정일 지남·지연 → 공고 종료', doneLast: '공고 종료는 맨 아래',
-    checkNeeded: '공고 확인 필요', noDeadline: '마감일 미확인', na: '해당 없음', lapsed: '추정일 지남', nextCheck: '다음 확인', delayed: '지연·재공고 대기',
+    checkNeeded: '공고 확인 필요', noDeadline: '마감일 미확인', na: '해당 없음', lapsed: '추정일 지남', delayed: '지연·재공고 대기',
     doneHead: function (n) { return '공고 종료 ' + n + '곳'; },
     emptyAll: '1년 안에 다가오는 입찰이 없습니다.',
     emptyOrg: '이 유형에는 해당하는 기관이 없습니다.',
@@ -63,7 +63,8 @@
     schedEmpty: function (d) { return d + '일 안에 공고나 접수 마감 일정이 없습니다.'; }, schedFootBtn: '입찰 공고 현황 열기',
     waitAllEmpty: '기다리는 결재나 확인할 일이 없습니다.', none: '없음',
     grp: { appr: '처리할 결재', mine: '내가 올린 결재', judge: '공고 경과 판정', assign: '나에게 배정된 일', due: '예상 공고일 확인' },
-    dueSr: ' 기관의 예상 공고일 확인이 필요합니다.', dueEst: '추정',
+    dueSr: ' 기관의 예상 공고일 확인이 필요합니다.', dueEst: '추정', dueAi: 'AI 추측',
+    dueAiTitle: function (d) { return 'AI 추측 협약 주기로 계산한 날짜(' + d + ')'; },
     dueEstTitle: { cycle: function (d) { return '지난 공고 주기로 추정한 날짜(' + d + ')'; }, institution: function (d) { return '협약 종료일로 추정한 날짜(' + d + ')'; } },
     dueCap: '오래 지난 순으로 50건까지만 보입니다.', dueCapN: '50+',
     noRecDue: function (n) { return n + '은(는) 기관 목록에 없어 상세를 열 수 없습니다. 입찰 공고 현황에서 찾아 보세요.'; },
@@ -254,7 +255,7 @@
   // check = 공고 확인 필요(P.judgeItems 목록과 같은 기관·같은 D+n, ndays 음수). 접수 중 공고가 아니면 결과 태그·마감 지난 공고보다 앞선다.
   //   결과 태그(kept·next·won·ended)가 함께 있으면 stage만 done(칩 '공고 종료'), check·맨 위 위치는 그대로.
   // 판정 기록이 있는 경과 기관(공고 자료 줄은 제외): 공고 종료·입찰 없음·결과 태그 = done / 공고 진행 중 = open(마감일 미확인)
-  //   / 지연·재공고 대기(다음 확인일 전) = pre + delayed·nextCheck('MM-DD').
+  //   / 지연·재공고 대기 = pre + delayed.
   // lapsed = 그 목록에는 없는데 추정 예정일이 지난 줄(ndays 없음).
   //   opts.noJudge = 공고 상태를 판정하지 않는 역할(영업 3역할 외, 12-12): '공고 확인 필요' 칸·줄을 만들지 않는다(그 기관은 추정일 지남으로 보인다).
   P.tableRows = function (model, buckets, today, snap, opts) {
@@ -264,8 +265,7 @@
     const split = P.judgeSplit(model, buckets, snap, today), handledList = split.delayed.concat(split.done), handled = {};
     handledList.forEach(function (x) {
       const rv = logic.recordView(x.rec, snap, ts);
-      const nc = (logic.recordBrief(rv) || []).filter(function (s) { return s[1]; })[0];
-      handled[x.key] = { cd: rv.item.status_cd, date: x.date, est: x.est, nextCheck: nc ? nc[0] : '' };
+      handled[x.key] = { cd: rv.item.status_cd, date: x.date, est: x.est };
     });
     function base(it, kind, date, days, est) {
       const b = by[it.key], inSet = !!b && typeof b.endDays === 'number' && b.endDays >= 0 && b.endDays <= P.CFG.END_DAYS;
@@ -277,13 +277,13 @@
     }
     function put(r, stage, ndate, nest, ndays) {
       const h = r.kind === 'notice' || r.kind === 'done' ? null : handled[r.key];   // 공고 자료 줄은 판정 기록보다 먼저
-      r.delayed = false; r.nextCheck = '';
+      r.delayed = false;
       if (h) {
         if (r.tag || h.cd === 'CLOSED' || h.cd === 'NO_BID') { stage = 'done'; ndate = noticed(r.rec); nest = false; }
         else {
           stage = h.cd === 'IN_PROGRESS' ? 'open' : 'pre';
           if (h.date) { ndate = h.date; nest = h.est; }
-          if (h.cd === 'DELAYED') { r.delayed = true; r.nextCheck = h.nextCheck; }
+          if (h.cd === 'DELAYED') r.delayed = true;
         }
         ndays = null;
       }
@@ -495,7 +495,7 @@
   // '공고까지' 칸
   function untilCell(r) {
     if (isDone(r)) return '<td class="mut">' + NA() + '</td>';
-    if (r.delayed) return '<td class="mut pt-next">' + (r.nextCheck ? esc(P.T.nextCheck) + ' <span class="pt-dd-est">' + esc(r.nextCheck) + '</span>' : esc(P.T.delayed)) + '</td>';
+    if (r.delayed) return '<td class="mut pt-next">' + esc(P.T.delayed) + '</td>';
     const known = typeof r.ndays === 'number';
     if (r.stage === 'open') return known ? '<td title="' + esc('접수 마감 ' + r.date) + '">' + ddHtml('마감 ', r.ndays) + '</td>' : '<td class="mut">' + esc(P.T.noDeadline) + '</td>';
     if (r.check) return '<td><span class="pt-late"><b>' + esc(P.T.checkNeeded) + '</b>' + stamp(-r.ndays) + '</span></td>';
@@ -594,6 +594,7 @@
     return (items || []).map(function (x) {
       const rec = P.dueRec(recs, x.institution_id);
       const row = { key: rec ? logic.instKey(rec) : '', name: String(x.institution_name || ''), days: x.days_over, basis: x.date_basis, date: x.expected_date };
+      if (x.date_estimated === true) row.ai = true;   // 서버가 AI 추측 협약 주기로 계산한 예정일(NEXT 171). true일 때만 키를 둔다
       if (x.case_count != null && isFinite(Number(x.case_count))) row.count = Number(x.case_count);   // 같은 기관을 합쳐 보낼 때(표시는 아직 안 함)
       return row;
     });
@@ -606,10 +607,10 @@
     const asRows = asg.items.map(function (x) { return '<button type="button" class="pt-row" data-pt-go="assign"><span class="t">' + esc(x.title) + '</span></button>'; }).join('');
     const du = m.due || null;   // 영업 계열만 있다(없으면 묶음을 만들지 않는다)
     const duRows = du ? (du.items || []).map(function (x, i) {
-      const est = x.basis === 'cycle' || x.basis === 'institution';
-      const chipTitle = est ? T.dueEstTitle[x.basis](x.date == null ? '' : x.date) : '';
+      const est = x.basis === 'cycle' || x.basis === 'institution', ai = !!x.ai && x.basis === 'cycle';
+      const chipTitle = est ? (ai ? T.dueAiTitle : T.dueEstTitle[x.basis])(x.date == null ? '' : x.date) : '';
       return '<button type="button" class="pt-row" data-pt-open="' + esc(x.key || '') + '" data-pt-name="' + esc(x.name) + '" data-pt-di="' + i + '"><span class="t">' + esc(x.name) + '</span><span class="sr-only">' + esc(T.dueSr) + '</span>' +
-        (est ? '<span class="pt-chip est" title="' + esc(chipTitle) + '">' + esc(T.dueEst) + '<span class="sr-only">, ' + esc(chipTitle) + '</span></span>' : '') + stamp(x.days) + '</button>';
+        (est ? '<span class="pt-chip est' + (ai ? ' ai' : '') + '" title="' + esc(chipTitle) + '">' + esc(ai ? T.dueAi : T.dueEst) + '<span class="sr-only">, ' + esc(chipTitle) + '</span></span>' : '') + stamp(x.days) + '</button>';
     }).join('') + (du.truncated ? '<p class="pt-none">' + esc(T.dueCap) + '</p>' : '') : '';
     const empty = ap.status === 'ok' && jd.status === 'ok' && asg.status === 'ok' && !ap.n && !jd.items.length && !asg.items.length && (!du || (du.status === 'ok' && !du.items.length));
     return (empty ? '<p class="pt-none">' + esc(T.waitAllEmpty) + '</p>' : '') +

@@ -8,6 +8,8 @@
   const ie = isNode ? require('./instedit.js') : root.instedit;   // 확정 날짜 옆 출처·개원 예정 줄·개원 확인 필요 목록(NEXT 72)
   const bcMod = isNode ? require('./bankcontract.js') : null;     // 금고 약정(NEXT 89). 브라우저는 root.bankcontract(index.html에서 instedit.js 뒤, dashboard.js 앞)
   function BC() { return bcMod || root.bankcontract || null; }
+  const tcMod = isNode ? require('./termcycle.js') : null;          // 협약 주기(NEXT 171). 브라우저는 root.termcycle(index.html에서 bankcontract.js 뒤, dashboard.js 앞)
+  function TCY() { return tcMod || root.termcycle || null; }
   const nrMod = isNode ? require('./noticerec.js') : null;           // 공고 상태 기록(2단계). 브라우저는 root.noticerec(index.html에서 dashboard.js 앞)
   function NR() { return nrMod || root.noticerec || null; }
   const dash = {};
@@ -444,7 +446,7 @@
   function gateCore(rec, o) {
     const today = (o && o.today) || todayDate();
     const snap = (o && o.snap) || null;
-    // 다음 확인일이 지난 '지연·재공고 대기'는 logic.recordView가 미처리(pending)로 되돌린다 — 같은 기준으로 기록 없음으로 보고 날짜 규칙으로 간다.
+    // 기록이 없거나 모르는 코드면 logic.recordView가 미처리(pending)로 본다 — 같은 기준으로 기록 없음으로 보고 날짜 규칙으로 간다. '지연'은 날짜와 무관하게 기록으로 친다.
     const rv = snap ? logic.recordView(rec, snap, logic.localDateStr(today)) : null;
     const item = rv && rv.view !== 'pending' ? rv.item : null;
     const cd = item ? item.status_cd : '';
@@ -453,8 +455,11 @@
     if (cd === 'IN_PROGRESS' && ns) return 'confirm';
     if (cd === 'CLOSED') return 'closed';
     if (cd === 'NO_BID') return 'nobid';
+    // 재공고가 실제 접수 중(마감일이 있고 마감 전)이면 '지연' 기록보다 공고가 앞선다(12-13 팀 결정 ②안). 마감일 미확인은 앞서지 않는다 — 지연 기록이 이긴다.
+    if (ns && ns.phase === 'receiving') return 'confirm';
     if (cd === 'DELAYED') return 'delayed';
-    if (ns && (ns.phase === 'receiving' || (ns.phase === 'unknown' && !ns.late))) return 'confirm';
+    // 지연 기록이 없을 때의 마감일 미확인(공고 후 30일 이내) 판정은 그대로 'confirm'.
+    if (ns && ns.phase === 'unknown' && !ns.late) return 'confirm';
     if (ns && ns.check) return 'past';
     return dash.isGoalRec(rec, o && o.goals, today) ? 'confirm' : 'later';
   }
@@ -857,9 +862,9 @@
     if (o.state === 'idle' || o.state === 'loading') return '기록 상태를 불러오는 중입니다…';
     if (o.state === 'error' || o.state === 'denied') return '기록 상태를 불러오지 못했습니다. 지금은 모든 회차를 미처리로 셉니다.';
     if (o.state !== 'ok') return '서버에 연결하면 기록 상태가 보입니다. 지금은 모든 회차를 미처리로 셉니다.';
-    if (view === 'delayed') return '지연·재공고 대기로 적은 회차입니다. 다음 확인일이 되면 미처리로 돌아갑니다.';
+    if (view === 'delayed') return '지연·재공고 대기로 적은 회차입니다.';
     if (view === 'done') return '공고 진행 중·공고 종료·입찰 없음으로 적은 회차입니다.';
-    return '예정일이 지났는데 아직 기록이 없거나 다음 확인일이 지난 회차입니다. ' + (o.canEdit ? '기관을 골라 오른쪽 \'공고 상태 기록\'에 적으세요.' : '영업팀이 기록합니다.');
+    return '예정일이 지났는데 아직 기록이 없는 회차입니다.' + (o.canEdit ? '기관을 골라 오른쪽 \'공고 상태 기록\'에 적으세요.' : '영업팀이 기록합니다.');
   };
   // 저장 뒤 선택한 기관이 지금 보기(ovView)의 행에서 빠졌을 때 저장 안내 끝에 붙이는 한 문장(design-reviewer 11-17 6-3, P3-8).
   // view = 그 기관이 지금 든 보기('pending'|'delayed'|'done'), inList = 경과 목록에 아직 있는가. 빠지지 않았으면 ''.
@@ -1021,10 +1026,12 @@
     const curLines = bankOk && bcm && bcm.group ? bcm.group(Array.isArray(c.bank.data.lines) ? c.bank.data.lines : []).cur : [];
     if (curLines.length) periods = curLines.map(function (l) { const u = l.term_state === 'UNKNOWN'; return { from: u ? '' : (l.term_from || ''), to: u ? '' : (l.term_to || '') }; });
     else if (!c.kb && !c.next) periods = lofinLive.map(function (l) { return { from: l.start || '', to: l.end || '' }; });
-    const tl = dash.termLine(periods, rec.term, rec.contractExpiry);
+    // 협약 주기(NEXT 171): 서버 응답(c.term)이 오면 '협약 주기' 줄을 따로 두고, 약정 기간 줄 뒤 '(n년)'(기관 자료값)은 뺀다 — 두 숫자가 어긋나지 않게. 응답이 없으면 지금 모양 그대로.
+    const tcm = TCY(), tcOk = !!(tcm && c.term && c.term.st === 'ok' && c.term.data);
+    const tl = dash.termLine(periods, tcOk ? null : rec.term, rec.contractExpiry);
     const lastRow = '<dt>지난 금고 선정일</dt><dd>' + (rec.lastBid ? mono(rec.lastBid) + (lp ? ' <span class="db-why">' + esc(lp) + '</span>' : '') : chip()) + '</dd>';
     const opHtml = ie.opLineHtml(rec);
-    const tailRows = (tl.same ? '<dt>약정 기간</dt><dd>' + tl.html + '</dd>' : '') + lastRow + (opHtml ? '<dt>운영 상태</dt><dd>' + opHtml + '</dd>' : '');
+    const tailRows = (tl.same ? '<dt>약정 기간</dt><dd>' + tl.html + '</dd>' : '') + (tcOk ? tcm.rowHtml(c.term.data) : '') + lastRow + (opHtml ? '<dt>운영 상태</dt><dd>' + opHtml + '</dd>' : '');
     const srcDet = srcs.length ? '<details class="db-src"><summary>출처 ' + srcs.length + '건 보기</summary><ol>' + srcs.map(srcItem).join('') + '</ol></details>' : '';
     let bankRows, bankNote;
     if (c.kb) {
@@ -1357,7 +1364,7 @@
     el.innerHTML = dash.paneHtml(it, { act: act, goal: dash.isGoalRec(it.rec, { year: goalSt.year, ids: goalSt.ids }), early: act === 'confirm' && dash.proposeEarly(it.rec, gateOpts()), confirm: st.confirm && act === 'confirm', busy: st.busy,
       startConfirm: st.confirm && act === 'start', startWhy: act === 'start' ? startWhyOf(it.rec) : '',
       kb: dash.kbEntry(it.rec, root.KB_VERIFIED), next: dash.kbEntry(it.rec, root.KB_NEXT), role: ctx.role, today: todayDate(), headHtml: headSection(it),
-      recordHtml: ie.isOpenCheck(it.rec) ? '' : recViewHtml(boardRc), bank: dash.isViewOnly() ? dash.lockBank(bankView(it.rec)) : bankView(it.rec),
+      recordHtml: ie.isOpenCheck(it.rec) ? '' : recViewHtml(boardRc), bank: dash.isViewOnly() ? dash.lockBank(bankView(it.rec)) : bankView(it.rec), term: termView(it.rec),
       gbHtml: gbMarkup(it, 'db-gb-'),
       infoEditHtml: dash.isViewOnly() ? '' : '<button type="button" id="db-info-edit" class="db-sec-act">기관 정보 수정</button>' });
     if (st.confirm && act === 'confirm') { const b = $('db-do'); if (b) b.focus(); }
@@ -1558,9 +1565,18 @@
   // ── 금고 약정(NEXT 89): 상세 '현재 금고 은행' 절 ─────────────────────────────────
   // 약정 응답은 표시용일 뿐 rec.bank·현황판 '국민은행이 맡은 기관' 계산에 섞지 않는다. 서버 모드·로그인·등록 기관일 때만 받는다(아니면 null → 기존 세 갈래).
   function bankView(rec) { const b = BC(); return b && rec && rec.institutionId ? b.view(String(rec.institutionId)) : null; }
-  let offBank = null;
-  function bankWatch() { const b = BC(); if (!offBank && b && b.onChange) offBank = b.onChange(bankRepaint); }
-  function bankUnwatch() { if (offBank && !host && !dm.cur) { offBank(); offBank = null; } }
+  function termView(rec) { const t = TCY(); return t && rec && rec.institutionId ? t.view(String(rec.institutionId)) : null; }   // 협약 주기(NEXT 171) — 표시용
+  let offBank = null, offTerm = null;
+  function bankWatch() {
+    const b = BC(), t = TCY();
+    if (!offBank && b && b.onChange) offBank = b.onChange(bankRepaint);
+    if (!offTerm && t && t.onChange) offTerm = t.onChange(bankRepaint);   // 협약 주기 응답이 바뀌어도 같은 방법으로 상세를 다시 그린다
+  }
+  function bankUnwatch() {
+    if (host || dm.cur) return;
+    if (offBank) { offBank(); offBank = null; }
+    if (offTerm) { offTerm(); offTerm = null; }
+  }
   function bankRepaint() {   // 약정 응답이 바뀌면 상세를 다시 그리되 스크롤·포커스는 지킨다
     if (dm.cur) { dmRender(); return; }
     if (!host || !M || !st.sel) return;
@@ -2248,7 +2264,7 @@
     const parts = dash.popupHtml(m.it, {
       act: act, board: m.screen === 'bid_board', goal: dash.isGoalRec(m.rec, { year: goalSt.year, ids: goalSt.ids }), early: act === 'confirm' && dash.proposeEarly(m.rec, gateOpts()), status: act === 'confirm' ? dash.proposeStatus(m.rec, gateOpts()) : '', confirm: m.confirm && act === 'confirm', busy: m.busy, startConfirm: m.confirm && act === 'start', startWhy: act === 'start' ? startWhyOf(m.rec) : '', kb: dash.kbEntry(m.rec, root.KB_VERIFIED), next: dash.kbEntry(m.rec, root.KB_NEXT), role: ctx.role, today: todayDate(),
       headHtml: root.headcard ? root.headcard.paneSection(m.rec, dmHeadEnv(m)) : undefined,
-      recordHtml: ie.isOpenCheck(m.rec) ? '' : recViewHtml(dmRc(m)), bank: m.readOnly ? dash.lockBank(bankView(m.rec)) : bankView(m.rec),
+      recordHtml: ie.isOpenCheck(m.rec) ? '' : recViewHtml(dmRc(m)), bank: m.readOnly ? dash.lockBank(bankView(m.rec)) : bankView(m.rec), term: termView(m.rec),
       nameId: 'dm-name', readOnly: m.readOnly, back: dmBackInfo(m), editing: !!m.bankEdit,   // 보기 전용: 머리 줄에는 ×만(주버튼은 act 'none'이라 없다). back = 스택 단계(약정 편집 → 읽기 → 목록)
       tailHtml: raw ? '<div class="db-sec"><details class="pop-raw"><summary>원본 정보</summary>' + raw + '</details></div>' : '',
       extraHtml: dmHeadExtra(m, act),

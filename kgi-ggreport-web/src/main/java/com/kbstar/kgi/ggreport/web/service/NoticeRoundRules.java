@@ -28,7 +28,6 @@ final class NoticeRoundRules {
     static final String NO_BID = "NO_BID";   // 입찰 없음(연장·지정) — 저장하면 서버가 그 회차를 바로 닫는다(040)
     static final Set<String> STATUSES = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(IN_PROGRESS, CLOSED, DELAYED, NO_BID)));
     static final int OPINION_MAX = 500;
-    static final int NEXT_CHECK_MAX_DAYS = 366;   // 팀 결정(열린 질문 3) — 끝없는 대기로 미처리에서 영영 빠지는 것을 막는다
     static final int AUTO_DAYS_MAX = 36600;
     static final String FORMAT = "요청 형식이 올바르지 않습니다. 화면을 새로 불러온 뒤 다시 저장하세요.";
     static final String OPINION_PII = "의견에 주민등록번호·전화번호 같은 개인정보를 적을 수 없습니다.";
@@ -60,7 +59,6 @@ final class NoticeRoundRules {
         int baseRev;
         String status;
         String opinion;
-        String nextCheck;
         String dueDate;
         String dueBasis;
         int dueConfirmed;
@@ -68,7 +66,7 @@ final class NoticeRoundRules {
         Integer autoDays;
     }
 
-    /** 저장하면 지금 열린 일이 끝나는 판정인가 — 진행 중 제안 확인 창(ACTIVE_PREP_CONFIRM_REQUIRED) 대상이고 다음 확인일을 두지 않는다. */
+    /** 저장하면 지금 열린 일이 끝나는 판정인가 — 진행 중 제안 확인 창(ACTIVE_PREP_CONFIRM_REQUIRED) 대상이다. */
     static boolean ends(String status) {
         return CLOSED.equals(status) || NO_BID.equals(status);
     }
@@ -102,8 +100,7 @@ final class NoticeRoundRules {
 
     static boolean sameJudgment(NoticeRoundLog cur, Parsed p) {
         return p.status.equals(cur.getStatusCd())
-                && Objects.equals(p.opinion, trim(cur.getOpinion()))
-                && Objects.equals(p.nextCheck, trim(cur.getNextCheckDate()));
+                && Objects.equals(p.opinion, trim(cur.getOpinion()));   // 다음 확인일은 비교하지 않는다(NEXT 171, 사용자 12-12 — 기능 없음)
     }
 
     static Parsed parse(NoticeRoundIn in, LocalDate today) {
@@ -137,19 +134,7 @@ final class NoticeRoundRules {
             throw bad("opinion", "입찰 없음(연장·지정)으로 적을 때는 의견이 필요합니다. 왜 입찰이 없는지 적으세요.");
         }
 
-        String nc = ends(st) ? null : trim(in.getNextCheckDate());   // 공고 종료·입찰 없음은 다음 확인일을 두지 않는다(화면도 숨김)
-        if (nc != null) {
-            LocalDate d = date(nc);
-            if (d == null || !d.isAfter(today)) {
-                throw bad("next_check_date", "다음 확인일은 내일 이후 날짜로 고르세요.");
-            }
-            if (d.isAfter(today.plusDays(NEXT_CHECK_MAX_DAYS))) {
-                throw bad("next_check_date", "다음 확인일은 1년 안의 날짜로 고르세요.");
-            }
-        } else if (DELAYED.equals(st)) {
-            throw bad("next_check_date", "지연·재공고 대기는 다음 확인일이 필요합니다. 다시 확인할 날을 고르세요.");
-        }
-        p.nextCheck = nc;
+        // next_check_date 는 받지 않는다(NEXT 171, 사용자 12-12). 옛 화면이 보내도 무시한다 — DB 칸(037)은 남기고 새 행은 NULL.
 
         NoticeRoundIn.Snapshot s = in.getSnapshot();
         if (s != null) {

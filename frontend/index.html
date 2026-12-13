@@ -3480,6 +3480,14 @@
   #db-bank .db-chk { white-space:nowrap; }
   #ie-bank .ie-radio.wrap { flex-wrap:wrap; row-gap:4px; }
   #ie-bank .ie-radio.wrap legend { float:none; width:100%; margin:0 0 2px; }
+  /* 협약 주기(NEXT 171) — 상세 '협약 주기' 줄·변경 창 '협약 주기' 묶음. 태그는 기존 .pt-chip.est(점선·해칭) 위에 글자·테두리만 진하게(기존 '추정'과 구별). 새 hex 없음 */
+  .pt-chip.est.ai { color:var(--fg); border-color:var(--fg); font-weight:700; }
+  .db-dl dd .pt-chip { vertical-align:middle; }
+  .ie-tc-cur { grid-column:1 / -1; margin:0; font-size:15px; color:var(--fg); line-height:1.6; }
+  .ie-tc-cur .v, .tc-hist .v { font-family:var(--mono); }
+  .tc-hist > summary { cursor:pointer; font-size:14px; color:var(--muted); padding:4px 0; }
+  #ie-term:focus { outline:2px solid var(--accent-color); outline-offset:2px; }
+  #ie-tc-form[hidden], #ie-tc-rsbox[hidden] { display:none; }
   /* 기관 편집 창 끝 */
 
   /* 기관 사업계획 시작 — #tab-soon 안 #plans-root. 규격: design-reviewer 2026-11-16_1007_a15c69be.md 보충 A~G. 목록·상세는 입찰 현황판의 .db-list/.db-pane/.db-row/.db-per를 그대로 쓴다.
@@ -6060,6 +6068,7 @@ review, the verdict, and DESIGN.md
 <script src="js/tchange.js"></script>
 <script src="js/instedit.js"></script>
 <script src="js/bankcontract.js"></script>
+<script src="js/termcycle.js"></script>
 <script src="js/approvals.js"></script>
 <script src="js/board-write.js"></script>
 <script src="js/board-minutes.js"></script>

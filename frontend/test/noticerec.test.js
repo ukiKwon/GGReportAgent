@@ -15,27 +15,23 @@ const snapOf = (items, today) => ({ byId: items.reduce((m, x) => { m[x.instituti
 const R = id => ({ institutionId: id });
 
 // ── logic: 상태 표·판정 ───────────────────────────────────────────────
-test('REC_STATUSES: 네 상태와 NO_BID 규칙(처리됨·확인일 칸 없음·의견 필수·저장하면 회차를 닫는다는 설명)', () => {
+test('REC_STATUSES: 네 상태와 NO_BID 규칙(처리됨·의견 필수·저장하면 회차를 닫는다는 설명, 다음 확인일 없음)', () => {
   assert.deepStrictEqual(logic.REC_STATUSES.map(s => s.code), ['IN_PROGRESS', 'CLOSED', 'NO_BID', 'DELAYED']);
   const nb = logic.recStatus('NO_BID');
   assert.strictEqual(nb.label, '입찰 없음(연장·지정)');
-  assert.strictEqual(nb.view, 'done'); assert.strictEqual(nb.next, 'hide'); assert.strictEqual(nb.opinion, 'req');
+  assert.strictEqual(nb.view, 'done'); assert.strictEqual(nb.opinion, 'req'); assert.ok(!('next' in nb));
   assert.ok(nb.help.includes('저장하면 이번 회차를 닫습니다.'));
   assert.strictEqual(logic.recStatus('X'), null);
 });
 
-test('recordView: 없음·모르는 코드는 미처리, 진행·종료·입찰 없음은 처리됨, 지연은 확인일 기준', () => {
+test('recordView: 없음·모르는 코드는 미처리, 진행·종료·입찰 없음은 처리됨, 지연은 날짜와 무관하게 지연(다음 확인일 없음, 12-13)', () => {
   assert.strictEqual(logic.recordView(R('a'), null).view, 'pending');
   assert.strictEqual(logic.recordView(R('a'), snapOf([])).item, null);
   ['IN_PROGRESS', 'CLOSED', 'NO_BID'].forEach(c => assert.strictEqual(logic.recordView(R('a'), snapOf([{ institution_id: 'a', status_cd: c }])).view, 'done', c));
   assert.strictEqual(logic.recordView(R('a'), snapOf([{ institution_id: 'a', status_cd: 'X' }])).view, 'pending');
   const d = nc => logic.recordView(R('a'), snapOf([{ institution_id: 'a', status_cd: 'DELAYED', next_check_date: nc }]));
-  assert.deepStrictEqual([d('2026-11-16').view, d('2026-11-16').checkPassed], ['pending', true]);
-  assert.strictEqual(d('2026-11-14').view, 'pending');
-  assert.strictEqual(d('2026-11-17').view, 'delayed');
-  assert.strictEqual(d('').view, 'pending');
-  // snap.today가 인자 todayStr보다 우선한다
-  assert.strictEqual(logic.recordView(R('a'), snapOf([{ institution_id: 'a', status_cd: 'DELAYED', next_check_date: '2026-11-20' }], '2026-11-16'), '2026-12-31').view, 'delayed');
+  ['2026-11-16', '2026-11-14', '2026-11-17', '', undefined].forEach(nc => assert.strictEqual(d(nc).view, 'delayed', String(nc)));   // 옛 행의 값은 보지 않는다
+  assert.ok(!('checkPassed' in d('2026-11-14')));
 });
 
 test('recordView: NO_BID로 닫힌 마지막 회차(round_closed true)도 처리됨으로 센다', () => {
@@ -49,41 +45,36 @@ test('splitOverdue·recordBriefText', () => {
   const snap = snapOf([{ institution_id: 'f', status_cd: 'DELAYED', next_check_date: '2026-11-30' }, { institution_id: 'b', status_cd: 'NO_BID' },
     { institution_id: 'p', status_cd: 'DELAYED', next_check_date: '2026-11-14' }]);
   const sp = logic.splitOverdue(items, snap);
-  assert.deepStrictEqual([sp.pending.map(x => x.key), sp.delayed.map(x => x.key), sp.done.map(x => x.key)], [['n', 'p'], ['f'], ['b']]);
-  assert.strictEqual(logic.recordBriefText(logic.recordView(R('f'), snap)), '기록: 지연·재공고 대기 · 다음 확인 11-30');
-  assert.strictEqual(logic.recordBriefText(logic.recordView(R('p'), snap)), '기록: 지연·재공고 대기 · 다음 확인일 지남(11-14)');
+  assert.deepStrictEqual([sp.pending.map(x => x.key), sp.delayed.map(x => x.key), sp.done.map(x => x.key)], [['n'], ['f', 'p'], ['b']]);
+  assert.strictEqual(logic.recordBriefText(logic.recordView(R('f'), snap)), '기록: 지연·재공고 대기');
+  assert.strictEqual(logic.recordBriefText(logic.recordView(R('p'), snap)), '기록: 지연·재공고 대기');
 });
 
 // ── noticerec: 검증·본문 ──────────────────────────────────────────────
-test('validate: 판정·의견·다음 확인일 규칙', () => {
-  const T = '2026-11-16';
-  assert.strictEqual(nr.validate({ status: '', next: '', opinion: '' }, T).status, '판정을 하나 고르세요.');
-  assert.ok(nr.validate({ status: 'DELAYED', next: '', opinion: '가' }, T).next);
-  assert.ok(nr.validate({ status: 'DELAYED', next: T, opinion: '가' }, T).next.includes('내일 이후'));
-  assert.ok(nr.validate({ status: 'DELAYED', next: '2026-02-30', opinion: '가' }, T).next.includes('내일 이후'));
-  assert.ok(nr.validate({ status: 'DELAYED', next: nr.ymdPlus(T, 367), opinion: '가' }, T).next.includes('1년 안'));
-  assert.deepStrictEqual(nr.validate({ status: 'DELAYED', next: nr.ymdPlus(T, 5), opinion: '가' }, T), {});
-  assert.ok(nr.validate({ status: 'CLOSED', next: '', opinion: ' ' }, T).opinion.includes('공고 종료'));
+test('validate: 판정·의견 규칙(다음 확인일 칸 없음, 12-13)', () => {
+  assert.strictEqual(nr.validate({ status: '', opinion: '' }).status, '판정을 하나 고르세요.');
+  assert.deepStrictEqual(nr.validate({ status: 'DELAYED', opinion: '가' }), {});             // 확인일 없이 저장된다
+  assert.deepStrictEqual(nr.validate({ status: 'DELAYED', next: '이상한값', opinion: '가' }), {});   // 옛 초안의 next 키는 보지 않는다
+  assert.ok(nr.validate({ status: 'CLOSED', opinion: ' ' }).opinion.includes('공고 종료'));
   // 서버 NoticeRoundRules의 문구와 한 글자도 다르지 않다(서버가 정본)
   assert.strictEqual(nr.validate({ status: 'NO_BID', opinion: '' }).opinion, '입찰 없음(연장·지정)으로 적을 때는 의견이 필요합니다. 왜 입찰이 없는지 적으세요.');
-  assert.strictEqual(nr.validate({ status: 'NO_BID', next: '', opinion: '' }, T).opinion, '입찰 없음(연장·지정)으로 적을 때는 의견이 필요합니다. 왜 입찰이 없는지 적으세요.');
   assert.strictEqual(nr.validate({ status: 'CLOSED', opinion: '' }).opinion, '공고 종료로 적을 때는 의견이 필요합니다. 무엇을 보고 끝났다고 판단했는지 적으세요.');
-  assert.strictEqual(nr.validate({ status: 'DELAYED', next: nr.ymdPlus(T, 5), opinion: '' }, T).opinion, '지연·재공고 대기로 적을 때는 의견이 필요합니다. 왜 늦어지는지 적으세요.');
-  assert.ok(nr.validate({ status: 'DELAYED', next: nr.ymdPlus(T, 5), opinion: '' }, T).opinion);
-  assert.deepStrictEqual(nr.validate({ status: 'IN_PROGRESS', next: '', opinion: '' }, T), {});
-  assert.strictEqual(nr.validate({ status: 'IN_PROGRESS', next: '', opinion: 'x'.repeat(501) }, T).opinion, '의견은 500자까지 적을 수 있습니다(지금 501자).');
-  assert.deepStrictEqual(nr.validate({ status: 'NO_BID', next: '이상한값', opinion: '연장' }, T), {});   // 칸이 숨겨져 있어 검사하지 않는다
+  assert.strictEqual(nr.validate({ status: 'DELAYED', opinion: '' }).opinion, '지연·재공고 대기로 적을 때는 의견이 필요합니다. 왜 늦어지는지 적으세요.');
+  assert.deepStrictEqual(nr.validate({ status: 'IN_PROGRESS', opinion: '' }), {});
+  assert.strictEqual(nr.validate({ status: 'IN_PROGRESS', opinion: 'x'.repeat(501) }).opinion, '의견은 500자까지 적을 수 있습니다(지금 501자).');
+  assert.deepStrictEqual(nr.FIELD_ORDER, ['status', 'opinion']);
+  assert.strictEqual(nr.NEXT_MAX_DAYS, undefined); assert.strictEqual(nr.ymdPlus, undefined);
 });
 
-test('body: 확인일 칸이 없는 상태는 next null, 회차 값, 스냅샷 키', () => {
+test('body: next_check_date를 보내지 않는다, 회차 값, 스냅샷 키', () => {
   const it = { date: '2026-11-01', basis: 'cycle', confidence: '확정', overdue: true, days: 15 };
   const b = nr.body({ status: 'NO_BID', next: '2026-12-01', opinion: ' 연장 ' }, { roundSeq: null, baseRev: 0 }, it);
-  assert.strictEqual(b.next_check_date, null);
+  assert.ok(!('next_check_date' in b));
   assert.strictEqual(b.opinion, '연장');
   assert.strictEqual(b.round_seq, null); assert.strictEqual(b.base_rev_no, 0);
   assert.deepStrictEqual(Object.keys(b.snapshot).sort(), ['auto_days', 'auto_kind', 'due_basis', 'due_confirmed', 'due_date']);
-  const b2 = nr.body({ status: 'DELAYED', next: '2026-12-01', opinion: 'a' }, { roundSeq: 1, baseRev: 2 }, it);
-  assert.deepStrictEqual([b2.round_seq, b2.base_rev_no, b2.next_check_date], [1, 2, '2026-12-01']);
+  const b2 = nr.body({ status: 'DELAYED', opinion: 'a' }, { roundSeq: 1, baseRev: 2 }, it);
+  assert.deepStrictEqual([b2.round_seq, b2.base_rev_no, 'next_check_date' in b2], [1, 2, false]);
 });
 
 test('autoOf: 상태별 kind·days와 새 안내 문구', () => {
@@ -104,7 +95,7 @@ test('currentOf: 열린 회차의 최신, stale, NO_BID로 닫힌 회차는 읽�
   assert.deepStrictEqual([stale.roundSeq, stale.baseRev, stale.latest], [null, 0, null]);
   const nb = nr.currentOf({ rounds: [{ round_seq: 4, open: false, close_reason_cd: 'NO_BID', logs: [lg(1, 'NO_BID')] }] });
   assert.deepStrictEqual([nb.closed, nb.roundSeq, nb.baseRev, nb.latest.status_cd], [true, null, 0, 'NO_BID']);
-  assert.deepStrictEqual(nr.blankDraft(nb), { status: '', next: '', opinion: '' });   // 닫힌 회차는 초안에 옮기지 않는다
+  assert.deepStrictEqual(nr.blankDraft(nb), { status: '', opinion: '' });   // 닫힌 회차는 초안에 옮기지 않는다
 });
 
 // ── noticerec: 저장 응답 ──────────────────────────────────────────────
@@ -140,7 +131,7 @@ test('sectionHtml: 연결 상태별, 읽기 전용, 입력 칸, NO_BID·DELAYED 
   const nb = nr.sectionHtml(it, { state: 'ok', canEdit: true, today: '2026-11-16', draft: { status: 'NO_BID', next: '', opinion: '' } });
   assert.ok(!nb.includes('id="db-rec-next"') && nb.includes('담당자 의견<span class="req">(필수)</span>') && nb.includes('저장하면 이번 회차를 닫습니다.'));
   const dl = nr.sectionHtml(it, { state: 'ok', canEdit: true, today: '2026-11-16', draft: { status: 'DELAYED', next: '', opinion: '' } });
-  assert.ok(dl.includes('다음 확인일<span class="req">(필수)</span>') && dl.includes('min="2026-11-17"'));
+  assert.ok(!dl.includes('db-rec-next') && !dl.includes('다음 확인일') && dl.includes('담당자 의견<span class="req">(필수)</span>'));
   const er = nr.sectionHtml(it, { state: 'ok', canEdit: true, today: '2026-11-16', draft: { status: 'CLOSED', next: '', opinion: '' }, errs: { opinion: '의견을 적으세요.' } });
   assert.ok(er.includes('aria-invalid="true"') && er.includes('의견을 적으세요.'));
   const cf = nr.sectionHtml(it, { state: 'ok', canEdit: true, today: '2026-11-16', draft: { status: 'CLOSED', next: '', opinion: 'a' }, cf: { stage: '제안 준비' } });
@@ -302,7 +293,7 @@ test('dash.rowHtml 경과 행: 지연(미래)은 윤곽 도장, 처리됨은 잉
   const it = (id) => ({ key: id, name: '기관' + id, overdue: true, days: 16, region: '11', date: '2026-10-31', rec: R(id) });
   const snap = snapOf([{ institution_id: 'd', status_cd: 'DELAYED', next_check_date: '2026-12-01' }, { institution_id: 'n', status_cd: 'NO_BID' }]);
   const d = dash.rowHtml(it('d'), { id: 'x', snap: snap });
-  assert.ok(d.includes('ov-stamp is-line') && d.includes('data-rec="delayed"') && d.includes('기록: 지연·재공고 대기 · 다음 확인 '));
+  assert.ok(d.includes('ov-stamp is-line') && d.includes('data-rec="delayed"') && d.includes('기록: 지연·재공고 대기') && !d.includes('다음 확인'));
   const n = dash.rowHtml(it('n'), { id: 'x', snap: snap });
   assert.ok(n.includes('ov-stamp is-plain') && n.includes('data-rec="done"') && n.includes('기록: 입찰 없음(연장·지정)'));
   const p = dash.rowHtml(it('p'), { id: 'x', snap: snap });
@@ -486,10 +477,17 @@ test('idp: 접두사가 모든 id·for·aria·라디오 name에 붙고, 참조�
 
 test('idp 기본값 \'\'은 기존 id 그대로(회귀), 두 절의 id는 겹치지 않는다', () => {
   const a = FULL(undefined)[0], b = FULL('dm-')[0];
-  ['db-rec', 'db-rec-form', 'db-rec-state-l', 'db-rec-state-help', 'db-rec-state-err', 'db-rec-next', 'db-rec-op', 'db-rec-alert'].forEach(i => assert.ok(idsOf(a).has(i), i));
+  ['db-rec', 'db-rec-form', 'db-rec-state-l', 'db-rec-state-help', 'db-rec-state-err', 'db-rec-op', 'db-rec-alert'].forEach(i => assert.ok(idsOf(a).has(i), i));
+  assert.ok(!idsOf(a).has('db-rec-next'));
   assert.deepStrictEqual([...idsOf(a)].filter(i => idsOf(b).has(i)), []);
   assert.strictEqual(FULL('')[0], a);
   assert.ok(FULL('dm-')[1].includes('id="dm-db-rec-cf-yes"') && FULL('dm-')[1].includes('id="dm-db-rec-cf-no"'));
+});
+
+test('이력: 지난 행의 다음 확인일은 그대로 보이고, 현재 기록 줄에는 나오지 않는다(12-13)', () => {
+  const hist = { rounds: [{ round_seq: 1, open: true, logs: [{ rev_no: 1, status_cd: 'DELAYED', next_check_date: '2026-12-01', prev_next_check_date: null, handler_name: '1대리', handled_at: '2026-11-20T09:00:00', opinion: '대기' }] }] };
+  const h = nr.sectionHtml({ date: '2026-11-01', overdue: true, days: 15 }, { state: 'ok', canEdit: true, today: '2026-11-16', hist: hist, cur: nr.currentOf(hist) });
+  assert.ok(h.includes('다음 확인일 없음 → 2026-12-01') && !h.includes(' · 다음 확인 ') && !h.includes('db-rec-next'));
 });
 
 test('idp: 보기 전용·목록 오류·닫힘·불러오기 실패 모양도 접두사를 쓴다', () => {

@@ -56,6 +56,30 @@
 </head>
 <body>
 <div class="wrap">
+<section class="ch" id="term-cycle-20261213">
+<h2>입찰 공고 현황 — '다음 확인일' 삭제 · 기관 정보 '협약 주기'(AI 추측·직접 고치기) · 2026-12-13</h2>
+<p class="why">사용자 12-12: '다음 확인일'은 굳이 필요 없는 기능이라 뺀다. 협약 주기는 예측하되 직접 고칠 수 있게, 예측값에는 'AI 추측' 태그(③안). 같은 뜻의 옛 '입찰주기' 칸은 숨겨 숫자 두 개가 어긋나지 않게 했다(팀 결정).</p>
+<table class="t">
+<thead><tr><th>화면</th><th>전</th><th>후</th><th>왜</th></tr></thead>
+<tbody>
+  <tr><td>공고 상태 기록 창</td><td>'지연·재공고 대기'를 고르면 다음 확인일(날짜) 필수 + 의견.</td><td>상태 + 담당자 의견만. 지난 이력의 다음 확인일 변경 줄은 그대로.</td><td>필요 없는 입력(사용자 12-12).</td></tr>
+  <tr><td>현황판 말풍선·경과 패널·시작화면 예상 공고일 표</td><td>'다음 확인 YYYY-MM-DD' 표시, 날짜가 지나면 지연이 풀림.</td><td>표시 없음. 지연은 입찰 예정일 변경·재공고 접수 중·상태 재기록으로만 풀림.</td><td>날짜 없는 기록과 맞춤.</td></tr>
+  <tr><td>기관 정보 줄</td><td>'약정 기간 … (n년)'(출처 미확인 자료값).</td><td>'협약 주기 n년' 한 줄 + 예측이면 점선 칩 [AI 추측], 직접 값이면 '직접 입력 · 이름 날짜'.</td><td>예측과 사실을 구분해 보이기.</td></tr>
+  <tr><td>[기관 정보 수정]</td><td>기본 정보 안 '입찰주기(년)' 칸 — 근거·기록 없이 바뀜.</td><td>금고 약정 다음에 '협약 주기' 묶음(1~10년, 근거 한 줄, [예측값으로 되돌리기]). 옛 칸 숨김.</td><td>근거 없는 데이터 금지, 한 곳에서만 고침.</td></tr>
+</tbody>
+</table>
+<div class="ba">
+<div class="col before"><header>전</header><div class="body"><div class="mock">
+  <div class="card"><b>약정 기간</b> <span class="hint12">2023-01-01 ~ 2026-12-31 (4년)</span></div>
+  <div class="card"><b>공고 상태 기록</b><p class="hint12">지연·재공고 대기 · 다음 확인일 [____-__-__] · 의견</p></div>
+</div></div></div>
+<div class="col after"><header>후</header><div class="body"><div class="mock">
+  <div class="card"><b>약정 기간</b> <span class="hint12">2023-01-01 ~ 2026-12-31</span><br><b>협약 주기</b> <span class="hint12">4년</span> <span class="btn" style="border-style:dashed">AI 추측</span></div>
+  <div class="card"><b>공고 상태 기록</b><p class="hint12">지연·재공고 대기 · 의견</p></div>
+  <div class="pop"><h4>기관 정보 수정 › 협약 주기</h4><p>년수 [4] · 근거 [________] <span class="btn">저장</span> <span class="btn">예측값으로 되돌리기</span></p></div>
+</div></div></div>
+</div>
+</section>
 <section class="ch" id="case-band-one-20261213">
 <h2>기관 상세 상단 알림을 띠 하나로 — [다른 알림 n건]·본문 '담당자 지정 뒤' 문장 정리 · 2026-12-13</h2>
 <p class="why">사용자 12-12 '화면 본문 안내 금지(팝업이나 상단·하단 띠로)'와 '상단 띠는 한 번에 하나, 우선순위 오류 &gt; 잠금 &gt; 저장 안 됨 &gt; 입찰 없음·취소 &gt; 읽기 전용 &gt; 담당자 지정 전'. 기관 상세를 열면 머리 아래에 알림 상자·줄이 겹쳐 쌓이고, 단계 본문 곳곳에 '담당자 지정이 끝나면…' 문장이 반복되던 것을 정리했습니다.</p>

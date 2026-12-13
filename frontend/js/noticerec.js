@@ -14,7 +14,6 @@
   nr.LABEL = logic.REC_STATUS_LABEL;
   nr.OPINION_MAX = 500;
   nr.TIMEOUT_MS = 10000;                         // 현재 기록 목록 요청 제한 시간
-  nr.NEXT_MAX_DAYS = 366;                       // 서버 NEXT_CHECK_MAX_DAYS와 같다
 
   // ── 현재 기록 목록(/notice-rounds/current) ───────────────────────────
   // 항목에는 round_closed·close_reason_cd가 있다. NO_BID로 닫힌 마지막 회차도 status_cd 'NO_BID'·round_closed true로 들어온다.
@@ -79,19 +78,6 @@
   function iGa(w) { const s = String(w == null ? '' : w), c = s ? s.charCodeAt(s.length - 1) : 0; return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 > 0 ? '이' : '가'; }
   function at(s) { return String(s || '').replace('T', ' ').slice(0, 16); }
   function mono(s) { return '<span class="v">' + esc(s) + '</span>'; }
-  function ymd(s) {                              // 'YYYY-MM-DD' → UTC ms | null (2026-02-30 같은 날짜는 null)
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ''));
-    if (!m) return null;
-    const t = Date.UTC(+m[1], +m[2] - 1, +m[3]), d = new Date(t);
-    return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] ? t : null;
-  }
-  function ymdPlus(s, n) {
-    const t = ymd(s);
-    if (t === null) return '';
-    const d = new Date(t + n * 86400000), p = function (x) { return (x < 10 ? '0' : '') + x; };
-    return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate());
-  }
-  nr.ymdPlus = ymdPlus;
 
   // 공고 자료(자동 판정) 한 줄과 서버로 보낼 스냅샷의 auto_kind·auto_days. 담당자 판정과 말이 섞이지 않게 '공고 자료'로만 쓴다(규격 P1-1).
   // '미확인' 류 문구는 logic.NOTICE_WORDS 한 곳을 따른다.
@@ -137,42 +123,32 @@
   };
 
   // ── 초안·검증·본문 ───────────────────────────────────────────────────
-  nr.blankDraft = function (cur) { const L = cur && !cur.closed ? cur.latest : null; return L ? { status: L.status_cd || '', next: L.next_check_date || '', opinion: L.opinion || '' } : { status: '', next: '', opinion: '' }; };
+  nr.blankDraft = function (cur) { const L = cur && !cur.closed ? cur.latest : null; return L ? { status: L.status_cd || '', opinion: L.opinion || '' } : { status: '', opinion: '' }; };
   nr.sameDraft = function (a, b) {
-    const hide = (logic.recStatus(a.status) || {}).next === 'hide';
-    return a.status === b.status && (hide || String(a.next || '') === String(b.next || '')) && String(a.opinion || '').trim() === String(b.opinion || '').trim();
+    return a.status === b.status && String(a.opinion || '').trim() === String(b.opinion || '').trim();
   };
-  nr.needs = function (status) { const d = logic.recStatus(status); return { next: d ? d.next : 'opt', opinion: d ? d.opinion : 'opt' }; };
-  nr.FIELD_ORDER = ['status', 'next', 'opinion'];
+  nr.needs = function (status) { const d = logic.recStatus(status); return { opinion: d ? d.opinion : 'opt' }; };
+  nr.FIELD_ORDER = ['status', 'opinion'];
   const OP_REQ = { CLOSED: '공고 종료로 적을 때는 의견이 필요합니다. 무엇을 보고 끝났다고 판단했는지 적으세요.',
     NO_BID: '입찰 없음(연장·지정)으로 적을 때는 의견이 필요합니다. 왜 입찰이 없는지 적으세요.',
     DELAYED: '지연·재공고 대기로 적을 때는 의견이 필요합니다. 왜 늦어지는지 적으세요.' };
   // → { status?, next?, opinion? } 필드별 첫 오류. 서버 검사(NoticeRoundRules)와 같은 기준 — 서버 문구가 정본이고 이건 미리 알려 주는 것.
-  nr.validate = function (d, todayStr) {
+  nr.validate = function (d) {
     const e = {}, def = logic.recStatus(d.status), n = nr.needs(d.status);
     if (!def) e.status = '판정을 하나 고르세요.';
     const op = String(d.opinion == null ? '' : d.opinion).trim();
     if (def && n.opinion === 'req' && !op) e.opinion = OP_REQ[d.status] || '의견을 적으세요.';
     else if (Array.from(op).length > nr.OPINION_MAX) e.opinion = '의견은 ' + nr.OPINION_MAX + '자까지 적을 수 있습니다(지금 ' + Array.from(op).length + '자).';
-    if (def && n.next !== 'hide') {
-      if (!d.next) { if (n.next === 'req') e.next = '지연·재공고 대기는 다음 확인일이 필요합니다. 다시 확인할 날을 고르세요.'; }
-      else if (todayStr) {
-        const a = ymd(todayStr), b = ymd(d.next), days = a === null || b === null ? null : Math.round((b - a) / 86400000);
-        if (days === null || days < 1) e.next = '다음 확인일은 내일 이후 날짜로 고르세요.';
-        else if (days > nr.NEXT_MAX_DAYS) e.next = '다음 확인일은 1년 안의 날짜로 고르세요.';
-      }
-    }
     return e;
   };
-  nr.body = function (d, cur, it) {
-    const hide = (logic.recStatus(d.status) || {}).next === 'hide';
+  nr.body = function (d, cur, it) {   // next_check_date는 보내지 않는다(서버는 받아도 무시, NEXT 171)
     return { round_seq: cur && cur.roundSeq != null ? cur.roundSeq : null, base_rev_no: cur ? cur.baseRev : 0, status_cd: d.status,
-      opinion: String(d.opinion || '').trim(), next_check_date: hide ? null : (d.next || null), snapshot: nr.snapshot(it) };
+      opinion: String(d.opinion || '').trim(), snapshot: nr.snapshot(it) };
   };
 
   // 저장 응답 → { kind:'saved'|'nochange'|'field'|'alert'|'stale'|'confirm', msg, field, prep, reload, recheck, closed }
   // closed = 저장 응답의 round_closed(NO_BID 저장이 회차를 닫음). 화면은 이때 목록(nr.load)과 이력을 다시 받는다.
-  const FIELD_OF = { status_cd: 'status', opinion: 'opinion', next_check_date: 'next' };
+  const FIELD_OF = { status_cd: 'status', opinion: 'opinion' };
   nr.outcome = function (x) {
     const s = x ? x.status : 0, b = x && x.body;
     const d = b && b.detail && typeof b.detail === 'object' && !Array.isArray(b.detail) ? b.detail : null;
@@ -227,7 +203,6 @@
     const P = v.idp || '';   // 같은 화면에 기록 절이 둘일 때(현황판 + 팝업) id가 겹치지 않게 앞글자를 붙인다. 기본 ''
     const base = nr.blankDraft(cur), d = v.draft || base, busy = !!v.busy, errs = v.errs || {};
     const dirty = !!v.draft && !nr.sameDraft(v.draft, base), n = nr.needs(d.status), def = logic.recStatus(d.status);
-    const tomorrow = ymdPlus(v.today, 1), maxDay = ymdPlus(v.today, nr.NEXT_MAX_DAYS);
     const radios = logic.REC_STATUSES.map(function (s) {
       return '<label><input type="radio" name="' + P + 'rec-state" value="' + s.code + '"' + (d.status === s.code ? ' checked' : '') + (busy ? ' disabled' : '') + '><span>' + esc(s.label) + '</span></label>';
     }).join('');
@@ -236,11 +211,6 @@
       '<span class="l full" id="' + P + 'db-rec-state-l">담당자 판정' + req('req') + '</span>' +
       '<div class="full"><div class="db-rec-seg" role="radiogroup" aria-labelledby="' + P + 'db-rec-state-l" aria-required="true"' + inv(errs.status) + ' aria-describedby="' + P + 'db-rec-state-help ' + P + 'db-rec-state-err">' + radios + '</div>' +
       '<p class="db-rec-help" id="' + P + 'db-rec-state-help" aria-live="polite">' + esc(def ? def.help : '') + '</p>' + errP(P, 'state', errs.status) + '</div>';
-    if (n.next !== 'hide') {
-      h += '<label class="l" for="' + P + 'db-rec-next">다음 확인일' + req(n.next) + '</label><div><input type="date" id="' + P + 'db-rec-next" value="' + esc(d.next || '') + '"' +
-        (tomorrow ? ' min="' + esc(tomorrow) + '"' : '') + (maxDay ? ' max="' + esc(maxDay) + '"' : '') + (n.next === 'req' ? ' aria-required="true"' : '') +
-        inv(errs.next) + ' aria-describedby="' + P + 'db-rec-next-err"' + ro + '>' + errP(P, 'next', errs.next) + '</div>';
-    }
     h += '<label class="l" for="' + P + 'db-rec-op">담당자 의견' + req(n.opinion) + '</label><div><textarea id="' + P + 'db-rec-op" rows="3" placeholder="무엇을 보고 판단했는지 적으세요. 예: 10-20 재공고 게시판 확인"' +
       (n.opinion === 'req' ? ' aria-required="true"' : '') + inv(errs.opinion) + ' aria-describedby="' + P + 'db-rec-op-err"' + ro + '>' + esc(d.opinion || '') + '</textarea>' + errP(P, 'op', errs.opinion) + '</div>';
     h += '<p class="db-rec-who full">' + (v.who ? '기록자 ' + esc(v.who) + '(로그인 사용자)' : '기록자는 로그인 사용자입니다') + ' · 저장하면 지금 시각과 함께 이력에 남습니다.</p>';
@@ -274,7 +244,7 @@
     const L = closedUi || !cur.closed ? cur.latest : null;                 // 자료가 넘어간 옛 NO_BID 회차는 이력에만 둔다
     const pending = !!(it && it.overdue && v.rv && v.rv.view === 'pending');
     const rec = L
-      ? esc(nr.LABEL[L.status_cd] || L.status_cd || '') + (L.next_check_date ? ' · 다음 확인 ' + mono(L.next_check_date) : '') +
+      ? esc(nr.LABEL[L.status_cd] || L.status_cd || '') +
         (closedUi ? ' <span class="db-why">· 이번 회차는 닫혔습니다</span>' : '') + (pending ? ' <span class="db-why">· 미처리로 셉니다</span>' : '')
       : '<span class="db-why">아직 기록이 없습니다.' + (it && it.overdue ? ' 이 회차는 미처리로 셉니다.' : '') + '</span>';
     let h = open + '<dl class="db-dl"><dt>공고 자료</dt><dd>' + esc(a.text) + '</dd><dt>담당자 기록</dt><dd>' + rec + '</dd>' +

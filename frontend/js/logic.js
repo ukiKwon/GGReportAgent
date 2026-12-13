@@ -399,29 +399,25 @@
   // ── 공고 상태 기록(NEXT 30 2단계, 2026-11-16) — 상태 목록과 '미처리' 판정은 이 한 곳이다 ───────────────
   // 서버(/notice-rounds/current)는 회차별 최신 판정만 주고 경과·미처리 계산은 화면이 한다. snap = { byId:{[institution_id]:항목}, today:'YYYY-MM-DD' } | null.
   // snap이 null(서버 미연결·불러오는 중·실패)이면 모든 경과 건을 미처리로 센다.
-  // 상태를 더하려면 이 표 한 줄만 고친다(라디오·검증·이력·보기 분류가 모두 이 표를 읽는다). next/opinion: 'req'(필수)|'opt'(선택)|'hide'(칸 없음).
+  // 상태를 더하려면 이 표 한 줄만 고친다(라디오·검증·이력·보기 분류가 모두 이 표를 읽는다). opinion: 'req'(필수)|'opt'(선택). 다음 확인일은 없다(NEXT 171, 사용자 12-12).
   logic.REC_STATUSES = [
-    { code: 'IN_PROGRESS', label: '공고 진행 중', view: 'done', next: 'opt', opinion: 'opt', help: '공고가 났고 접수나 심사가 진행 중입니다.' },
-    { code: 'CLOSED', label: '공고 종료', view: 'done', next: 'hide', opinion: 'req', help: '이번 회차 공고 절차가 끝났습니다. 입찰 예정일은 그대로 둡니다. 낙찰·유찰은 \'입찰 결과 등록\'에서 적습니다.' },
-    { code: 'NO_BID', label: '입찰 없음(연장·지정)', view: 'done', next: 'hide', opinion: 'req', help: '입찰 없이 약정을 연장하거나 다시 지정했습니다. 저장하면 이번 회차를 닫습니다.' },
-    { code: 'DELAYED', label: '지연·재공고 대기', view: 'delayed', next: 'req', opinion: 'req', help: '예정일이 지났는데 공고가 아직 없거나, 유찰 뒤 재공고를 기다립니다.' }];
+    { code: 'IN_PROGRESS', label: '공고 진행 중', view: 'done', opinion: 'opt', help: '공고가 났고 접수나 심사가 진행 중입니다.' },
+    { code: 'CLOSED', label: '공고 종료', view: 'done', opinion: 'req', help: '이번 회차 공고 절차가 끝났습니다. 입찰 예정일은 그대로 둡니다. 낙찰·유찰은 \'입찰 결과 등록\'에서 적습니다.' },
+    { code: 'NO_BID', label: '입찰 없음(연장·지정)', view: 'done', opinion: 'req', help: '입찰 없이 약정을 연장하거나 다시 지정했습니다. 저장하면 이번 회차를 닫습니다.' },
+    { code: 'DELAYED', label: '지연·재공고 대기', view: 'delayed', opinion: 'req', help: '예정일이 지났는데 공고가 아직 없거나, 유찰 뒤 재공고를 기다립니다.' }];
   logic.recStatus = function (code) { return logic.REC_STATUSES.filter(function (s) { return s.code === code; })[0] || null; };
   logic.REC_STATUS_LABEL = {};
   logic.REC_STATUSES.forEach(function (s) { logic.REC_STATUS_LABEL[s.code] = s.label; });
-  // → { view:'pending'|'delayed'|'done', item, checkPassed }. rec.institutionId로 기록을 찾는다(없으면 기록 없음).
+  // → { view:'pending'|'delayed'|'done', item }. rec.institutionId로 기록을 찾는다(없으면 기록 없음).
   // NO_BID로 닫힌 마지막 회차도 서버가 items에 round_closed:true로 내리므로(기관 자료가 넘어가기 전까지) 그대로 '처리됨'이 된다.
-  logic.recordView = function (rec, snap, todayStr) {
+  // 지연·재공고 대기는 날짜와 무관하게 '지연'이다(다음 확인일 없음, NEXT 171 — 입찰 예정일이 바뀌면 서버가 회차를 넘겨 다시 판단한다).
+  logic.recordView = function (rec, snap) {
     const id = (rec && (rec.institutionId || rec.institution_id)) || '';
     const item = snap && snap.byId && id && Object.prototype.hasOwnProperty.call(snap.byId, id) ? snap.byId[id] : null;
-    if (!item) return { view: 'pending', item: null, checkPassed: false };
+    if (!item) return { view: 'pending', item: null };
     const def = logic.recStatus(item.status_cd);
-    if (!def) return { view: 'pending', item: item, checkPassed: false };   // 모르는 코드는 기록으로 치지 않는다
-    if (def.view === 'delayed') {
-      const today = (snap && snap.today) || todayStr || '', nc = item.next_check_date || '';
-      const passed = !nc || !today || nc <= today;                        // 확인일을 모르면 미처리로 센다(놓치지 않는 쪽)
-      return { view: passed ? 'pending' : 'delayed', item: item, checkPassed: passed };
-    }
-    return { view: 'done', item: item, checkPassed: false };
+    if (!def) return { view: 'pending', item: item };   // 모르는 코드는 기록으로 치지 않는다
+    return { view: def.view, item: item };
   };
   logic.isUnhandled = function (rec, snap, todayStr) { return logic.recordView(rec, snap, todayStr).view === 'pending'; };
   // 경과 항목({rec,...}[])을 세 보기로 가른다(순서 유지). 배지·팝업·지도 패널·경과 탭이 같이 쓴다.
@@ -430,16 +426,11 @@
     (items || []).forEach(function (it) { out[logic.recordView(it.rec, snap, todayStr).view].push(it); });
     return out;
   };
-  // 행 앞머리 글: [[글, 날짜인가]...] | null. 다음 확인일 전이면 '다음 확인 11-30', 지났으면 '다음 확인일 지남(11-14)'.
+  // 행 앞머리 글: [[글, 날짜인가]...] | null. 판정 이름만 보인다(다음 확인일 없음, NEXT 171).
   logic.recordBrief = function (rv) {
     if (!rv || !rv.item) return null;
     const def = logic.recStatus(rv.item.status_cd);
-    if (!def) return null;
-    const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(String(rv.item.next_check_date || '')), d = m ? m[1] + '-' + m[2] : '';
-    const head = '기록: ' + def.label;
-    if (def.view !== 'delayed') return [[head, false]];
-    if (rv.checkPassed) return d ? [[head + ' · 다음 확인일 지남(', false], [d, true], [')', false]] : [[head + ' · 다음 확인일 지남', false]];
-    return d ? [[head + ' · 다음 확인 ', false], [d, true]] : [[head, false]];
+    return def ? [['기록: ' + def.label, false]] : null;
   };
   logic.recordBriefText = function (rv) { const p = logic.recordBrief(rv); return p ? p.map(function (s) { return s[0]; }).join('') : ''; };
 

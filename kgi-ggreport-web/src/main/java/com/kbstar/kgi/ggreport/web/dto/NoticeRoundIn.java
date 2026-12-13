@@ -12,7 +12,7 @@ public class NoticeRoundIn {
     @JsonProperty("status_cd")
     private String statusCd;
     private String opinion;
-    @JsonProperty("next_check_date")
+    @JsonProperty("next_check_date")   // NEXT 171 — 더 쓰지 않는다. 옛 화면 캐시가 보내도 400 이 나지 않게 받기만 하고 무시한다.
     private String nextCheckDate;
     private Snapshot snapshot;
 

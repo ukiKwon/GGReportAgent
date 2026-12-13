@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- INST_TERM_CYCLE(106, NEXT 171) + 039 회차 읽기. ANSI(양쪽 방언), 페이징은 RowBounds. resultMap 명시(InstitutionMapper.xml 8행 이유).
+     쓰기는 기관 행 잠금이 먼저(빈 결과 FOR UPDATE 교착 회피 — 106 표엔 걸지 않음). 조회는 flushCache. INSERT 만. -->
+<mapper namespace="com.kbstar.kgi.ggreport.web.mapper.TermCycleMapper">
+
+  <resultMap id="inst" type="TermCycleInst">
+    <id property="institutionId" column="INSTITUTION_ID"/>
+    <result property="term" column="TERM"/>
+  </resultMap>
+
+  <resultMap id="row" type="TermCycleRow">
+    <id property="institutionId" column="INSTITUTION_ID"/>
+    <id property="revNo" column="REV_NO"/>
+    <result property="actionCd" column="ACTION_CD"/>
+    <result property="termYears" column="TERM_YEARS"/>
+    <result property="prevTermYears" column="PREV_TERM_YEARS"/>
+    <result property="estYears" column="EST_YEARS"/>
+    <result property="reason" column="REASON"/>
+    <result property="editorEmpNo" column="EDITOR_EMP_NO"/>
+    <result property="editorName" column="EDITOR_NAME"/>
+    <result property="empVerified" column="EMP_VERIFIED"/>
+    <result property="screenId" column="SCREEN_ID"/>
+    <result property="buttonId" column="BUTTON_ID"/>
+    <result property="uiValid" column="UI_VALID"/>
+    <result property="savedAt" column="SAVED_AT"/>
+  </resultMap>
+
+  <resultMap id="line" type="BankContract">
+    <id property="institutionId" column="INSTITUTION_ID"/>
+    <id property="contractNo" column="CONTRACT_NO"/>
+    <result property="rankCd" column="RANK_CD"/>
+    <result property="termFrom" column="TERM_FROM"/>
+    <result property="termTo" column="TERM_TO"/>
+  </resultMap>
+
+  <select id="lockInstitution" resultMap="inst" flushCache="true">
+    SELECT INSTITUTION_ID, TERM FROM INSTITUTIONS WHERE INSTITUTION_ID = #{institutionId} FOR UPDATE
+  </select>
+  <select id="selectInstitution" resultMap="inst" flushCache="true">
+    SELECT INSTITUTION_ID, TERM FROM INSTITUTIONS WHERE INSTITUTION_ID = #{institutionId}
+  </select>
+  <select id="selectTermsAll" resultMap="inst" flushCache="true">
+    SELECT INSTITUTION_ID, TERM FROM INSTITUTIONS WHERE TERM IS NOT NULL
+  </select>
+
+  <sql id="cols">t.INSTITUTION_ID, t.REV_NO, t.ACTION_CD, t.TERM_YEARS, t.PREV_TERM_YEARS, t.EST_YEARS, t.REASON,
+    t.EDITOR_EMP_NO, t.EDITOR_NAME, t.EMP_VERIFIED, t.SCREEN_ID, t.BUTTON_ID, t.UI_VALID, t.SAVED_AT</sql>
+  <sql id="latest">NOT EXISTS (SELECT 1 FROM INST_TERM_CYCLE n WHERE n.INSTITUTION_ID = t.INSTITUTION_ID AND n.REV_NO &gt; t.REV_NO)</sql>
+
+  <select id="selectLatest" resultMap="row" flushCache="true">
+    SELECT <include refid="cols"/> FROM INST_TERM_CYCLE t WHERE t.INSTITUTION_ID = #{institutionId} AND <include refid="latest"/>
+  </select>
+  <select id="selectHistory" resultMap="row" flushCache="true">
+    SELECT <include refid="cols"/> FROM INST_TERM_CYCLE t WHERE t.INSTITUTION_ID = #{institutionId} ORDER BY t.REV_NO DESC
+  </select>
+  <select id="selectManualAll" resultMap="row" flushCache="true">
+    SELECT <include refid="cols"/> FROM INST_TERM_CYCLE t WHERE t.ACTION_CD = 'SAVE' AND <include refid="latest"/> ORDER BY t.INSTITUTION_ID
+  </select>
+
+  <!-- 039 최신 유효 줄 — BidTargetMapper.xml lineFrom 과 같은 조건(값 칸만). -->
+  <sql id="lineFrom">FROM INST_BANK_CONTRACT k
+     WHERE k.ACTION_CD = 'SAVE' AND NOT EXISTS (SELECT 1 FROM INST_BANK_CONTRACT n
+       WHERE n.INSTITUTION_ID = k.INSTITUTION_ID AND n.CONTRACT_NO = k.CONTRACT_NO AND n.REV_NO &gt; k.REV_NO)</sql>
+  <select id="selectLines" resultMap="line" flushCache="true">
+    SELECT k.INSTITUTION_ID, k.CONTRACT_NO, k.RANK_CD, k.TERM_FROM, k.TERM_TO <include refid="lineFrom"/>
+       AND k.INSTITUTION_ID = #{institutionId} ORDER BY k.CONTRACT_NO
+  </select>
+  <select id="selectLinesAll" resultMap="line" flushCache="true">
+    SELECT k.INSTITUTION_ID, k.CONTRACT_NO, k.RANK_CD, k.TERM_FROM, k.TERM_TO <include refid="lineFrom"/>
+     ORDER BY k.INSTITUTION_ID, k.CONTRACT_NO
+  </select>
+
+  <insert id="insertRow" parameterType="TermCycleRow">
+    INSERT INTO INST_TERM_CYCLE (INSTITUTION_ID, REV_NO, ACTION_CD, TERM_YEARS, PREV_TERM_YEARS, EST_YEARS, REASON,
+        EDITOR_EMP_NO, EDITOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT)
+    VALUES (#{institutionId}, #{revNo}, #{actionCd}, #{termYears,jdbcType=NUMERIC}, #{prevTermYears,jdbcType=NUMERIC},
+        #{estYears,jdbcType=NUMERIC}, #{reason,jdbcType=VARCHAR}, #{editorEmpNo}, #{editorName}, #{empVerified},
+        #{screenId}, #{buttonId}, #{uiValid}, #{savedAt})
+  </insert>
+</mapper>

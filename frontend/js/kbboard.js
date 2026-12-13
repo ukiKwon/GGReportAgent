@@ -717,7 +717,7 @@
     if (d.kind === 'closed') return { rank: 2, kind: 'closed', judged: true, from: d.from || '', to: d.to || '' };
     if (d.kind === 'over') {
       const rv = r.rec ? logic.recordView(r.rec, snap, isoOf(today)) : { view: 'pending', item: null }, base = { judged: true, days: d.days, est: !!d.est, date: d.date || '' };
-      if (rv.view === 'delayed') return Object.assign({ rank: 4, kind: 'delayed', nextCheck: rv.item && isDay(String(rv.item.next_check_date || '')) ? String(rv.item.next_check_date) : '' }, base);
+      if (rv.view === 'delayed') return Object.assign({ rank: 4, kind: 'delayed' }, base);
       if (rv.item && rv.item.status_cd === 'IN_PROGRESS') return { rank: 1, kind: 'open', judged: true, from: '', rec: true };   // 사람이 '공고 진행 중'으로 기록한 경과 줄
       return Object.assign({ rank: 3, kind: 'check' }, base);
     }
@@ -754,7 +754,7 @@
       tip = '예정일이 지났지만 공고가 났는지 아직 아무도 기록하지 않았습니다. 입찰 공고 현황 [공고 예정일 경과]에서 확인해 기록합니다.';
     } else if (w.kind === 'delayed') {
       vis = ''; big = '<b class="hb-dd est">D+' + n + '</b>'; sub = '<span class="hb-q">공고 지연</span>';
-      sr = '공고 예정일이 ' + n + '일 지났고 공고 지연으로 기록됨'; tip = '공고 지연으로 기록됨' + (w.nextCheck ? ' · 다음 확인일 ' + w.nextCheck : '');
+      sr = '공고 예정일이 ' + n + '일 지났고 공고 지연으로 기록됨'; tip = '공고 지연으로 기록됨';
     } else {   // end
       vis = ''; big = '<b class="hb-dd tx end">' + (w.cd === 'NOTICE_NO_BID' ? '입찰 없음' : '공고 끝남') + '</b>';
       sr = '입찰 공고 현황에 ' + (w.cd === 'NOTICE_NO_BID' ? '입찰 없음' : '공고 끝남') + '으로 기록됨'; tip = kbb.basisText({ cd: w.cd, date: w.date });

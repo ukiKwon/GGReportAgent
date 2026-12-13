@@ -193,7 +193,7 @@
   ov.snap = function () { const n = NR(); return n && n.snap ? n.snap() : null; };
   // 첫 기록 목록을 받는 동안(서버 연결됨·아직 안 받음)에는 배지를 그리지 않는다 — 전부 미처리로 부풀려 보였다 줄지 않게.
   ov.waiting = function () { const n = NR(), s = n && n.state ? n.state() : 'offline'; return s === 'idle' || s === 'loading'; };
-  // 미처리 = 경과 && (기록 없음 || 지연인데 다음 확인일 ≤ 오늘). parts가 아직 없으면(refresh 전) 경과 전체로 센다.
+  // 미처리 = 경과 && 기록 없음(지연·재공고 대기는 처리로 본다). parts가 아직 없으면(refresh 전) 경과 전체로 센다.
   ov.count = function () {
     if (ov.state.parts) return ov.state.parts.pending.length;
     return ov.state.summary ? ov.state.summary.items.length : 0;

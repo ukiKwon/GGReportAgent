@@ -125,7 +125,6 @@ public class NoticeRoundService {
         m.put("round_seq", v.getRoundSeq());
         m.put("rev_no", v.getRevNo());
         m.put("status_cd", v.getStatusCd());
-        m.put("next_check_date", v.getNextCheckDate());
         m.put("handler_name", v.getHandlerName());
         m.put("emp_verified", v.getEmpVerified() == 1);
         m.put("handled_at", v.getHandledAt());
@@ -257,8 +256,7 @@ public class NoticeRoundService {
             row.setStatusCd(p.status);
             row.setPrevStatusCd(cur == null ? null : cur.getStatusCd());
             row.setOpinion(p.opinion);
-            row.setNextCheckDate(p.nextCheck);
-            row.setPrevNextCheck(cur == null ? null : cur.getNextCheckDate());
+            // NEXT_CHECK_DATE·PREV_NEXT_CHECK 는 더 쓰지 않는다(NEXT 171) — 지난 이력 행의 값은 감사 기록이라 그대로 읽어 보인다(logView).
             row.setActivePrep(activeState == null ? 0 : 1);
             row.setActivePrepState(activeState);
             row.setSnapDueDate(p.dueDate);
@@ -291,7 +289,6 @@ public class NoticeRoundService {
         out.put("round_closed", roundClosed);
         out.put("closed_round_seq", closedSeq);
         out.put("status_cd", p.status);
-        out.put("next_check_date", p.nextCheck);
         out.put("handler_name", me.getName());
         out.put("emp_verified", actor.isVerified());
         out.put("handled_at", now);

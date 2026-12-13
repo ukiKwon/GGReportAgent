@@ -27,9 +27,10 @@ test('watchState: 순위 0~7 — 공고 중·마감 미상·마감 지남·확�
     stateOf({ due: { kind: 'closed', from: '2026-11-01', to: '2026-11-10' } }).rank], [0, 1, 2]);
   assert.strictEqual(stateOf({ due: FIX }).days, 12);
   assert.deepStrictEqual([stateOf({ due: OVER }).rank, stateOf({ due: OVER }).kind], [3, 'check']);   // 예정일 지남 + 기록 없음 = 확인 필요
-  // 지연 기록: 다음 확인일 전이면 4, 확인일이 지났으면 recordView가 미처리로 되돌려 3
+  // 지연 기록: 날짜와 무관하게 4(다음 확인일 없음, 12-13)
   assert.strictEqual(stateOf({ due: OVER }, snapOf({ W1: { status_cd: 'DELAYED', next_check_date: '2026-12-01' } })).rank, 4);
-  assert.strictEqual(stateOf({ due: OVER }, snapOf({ W1: { status_cd: 'DELAYED', next_check_date: '2026-11-10' } })).rank, 3);
+  assert.strictEqual(stateOf({ due: OVER }, snapOf({ W1: { status_cd: 'DELAYED', next_check_date: '2026-11-10' } })).rank, 4);
+  assert.strictEqual(stateOf({ due: OVER }, snapOf({ W1: { status_cd: 'DELAYED' } })).rank, 4);
   // 공고 진행 중으로 기록된 경과 줄은 공고 중(마감 미상)
   const ip = stateOf({ due: OVER }, snapOf({ W1: { status_cd: 'IN_PROGRESS' } }));
   assert.deepStrictEqual([ip.rank, ip.kind], [1, 'open']);
@@ -77,7 +78,7 @@ test('watchDueCell: 순위별 보이는 값·sr-only 문장·title, 협약 종�
   assert.ok(ck.attr.indexOf('예정일이 지났지만 공고가 났는지 아직 아무도 기록하지 않았습니다. 입찰 공고 현황 [공고 예정일 경과]에서 확인해 기록합니다.') > 0);
   assert.ok(cellOf({ due: Object.assign({}, OVER, { est: false }) }).html.indexOf('공고 예정일 2026-10-08에서 40일이 지났지만') > 0);
   const dl = cellOf({ due: OVER }, snapOf({ W1: { status_cd: 'DELAYED', next_check_date: '2026-12-01' } })); all.push(dl);
-  assert.ok(dl.html.indexOf('<b class="hb-dd est">D+40</b><span class="hb-q">공고 지연</span>') > 0 && dl.html.indexOf('공고 예정일이 40일 지났고 공고 지연으로 기록됨') > 0 && dl.attr.indexOf('다음 확인일 2026-12-01') > 0);
+  assert.ok(dl.html.indexOf('<b class="hb-dd est">D+40</b><span class="hb-q">공고 지연</span>') > 0 && dl.html.indexOf('공고 예정일이 40일 지났고 공고 지연으로 기록됨') > 0 && dl.attr.indexOf('다음 확인일') < 0);
   const en = cellOf({ due: FIX }, snapOf({ W1: { status_cd: 'NO_BID', handled_at: '2026-10-05', round_closed: true } })); all.push(en);
   assert.ok(en.html.indexOf('<b class="hb-dd tx end">입찰 없음</b>') > 0 && en.html.indexOf('입찰 공고 현황에 입찰 없음으로 기록됨') > 0 && en.attr.indexOf('입찰 공고 현황 2026-10-05 입찰 없음') > 0);
   assert.ok(cellOf({ due: FIX }, snapOf({ W1: { status_cd: 'CLOSED', handled_at: '2026-10-05', round_closed: true } })).html.indexOf('<b class="hb-dd tx end">공고 끝남</b>') > 0);

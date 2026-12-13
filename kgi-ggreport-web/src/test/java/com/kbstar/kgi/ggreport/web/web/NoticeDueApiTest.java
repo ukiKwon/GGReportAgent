@@ -172,15 +172,51 @@ public class NoticeDueApiTest {
     }
 
     @Test
-    public void N5_공고_상태를_기록하면_해제되고_다음_확인일이_내일이면_보류() throws Exception {
+    public void N5_공고_상태를_기록하면_해제되고_지연은_다음_확인일과_무관하게_계속_해제() throws Exception {
         String bc = seed("CONFIRMED", daysAgo(2), MEMBER);
         noticeRecord("IN_PROGRESS", null);
         assertNull(item(getAs(MEMBER), bc));
-        jdbc.update("UPDATE NOTICE_ROUND_LOG SET STATUS_CD = 'DELAYED', NEXT_CHECK_DATE = ? WHERE INSTITUTION_ID = ?",
-                LocalDate.parse(today()).plusDays(1).toString(), INST);
+        jdbc.update("UPDATE NOTICE_ROUND_LOG SET STATUS_CD = 'DELAYED', NEXT_CHECK_DATE = ? WHERE INSTITUTION_ID = ?", today(), INST);
+        assertNull(item(getAs(MEMBER), bc));   // 옛 행의 다음 확인일이 지나도 다시 올라오지 않는다(NEXT 171)
+        jdbc.update("UPDATE NOTICE_ROUND_LOG SET NEXT_CHECK_DATE = NULL WHERE INSTITUTION_ID = ?", INST);
         assertNull(item(getAs(MEMBER), bc));
-        jdbc.update("UPDATE NOTICE_ROUND_LOG SET NEXT_CHECK_DATE = ? WHERE INSTITUTION_ID = ?", today(), INST);
-        assertNotNull(item(getAs(MEMBER), bc));   // 그날이 되면 다시 미처리
+    }
+
+    private void line(int no, String from, String to) {
+        jdbc.update("INSERT INTO INST_BANK_CONTRACT (INSTITUTION_ID, CONTRACT_NO, REV_NO, ACTION_CD, ORIGIN_CD, RANK_CD, BANK_CD, TERM_FROM, TERM_TO,"
+                + " SRC_KIND, SRC_NO, CHECKED_DATE, EDITOR_EMP_NO, EDITOR_NAME, SCREEN_ID, BUTTON_ID, SAVED_AT)"
+                + " VALUES (?, ?, 1, 'SAVE', 'MANUAL', 'FIRST', 'B04', ?, ?, 'DOC_NO', '제2019-1호', '2026-11-25', '3918264', '1대리', 'seed', 'seed',"
+                + " '2026-11-25T00:00:00+09:00')", INST, no, from, to);
+    }
+
+    @Test
+    public void N10_예측_주기로_계산한_예상일은_date_estimated_참이고_직접_값이_있으면_그것을_쓴다() throws Exception {
+        String bc = seed("CONFIRMED", daysAgo(1), MEMBER);
+        LocalDate t = LocalDate.parse(today());
+        jdbc.update("UPDATE INSTITUTIONS SET CONTRACT_END = NULL, LAST_BID = ?, TERM = 3 WHERE INSTITUTION_ID = ?",
+                t.minusYears(4).minusDays(1).toString(), INST);
+        line(1, "2015-01-01", "2018-12-31");
+        line(2, "2019-01-01", "2022-12-31");
+        JsonNode it = item(getAs(MEMBER), bc);
+        assertNotNull(it);
+        assertEquals("cycle", it.path("date_basis").asText());
+        assertTrue(it.path("date_estimated").asBoolean());
+        jdbc.update("INSERT INTO INST_TERM_CYCLE (INSTITUTION_ID, REV_NO, ACTION_CD, TERM_YEARS, REASON, EDITOR_EMP_NO, EDITOR_NAME,"
+                + " SCREEN_ID, BUTTON_ID, SAVED_AT) VALUES (?, 1, 'SAVE', 5, '조례 확인', '3918264', '1대리', 'institution_edit',"
+                + " 'save_term_cycle', '2026-12-13T00:00:00+09:00')", INST);
+        assertNull(item(getAs(MEMBER), bc));   // 직접 값 5년 → 예상일이 뒤로 밀려 대상 아님
+    }
+
+    @Test
+    public void N11_회차_자료_없이_기관_자료_주기만_있으면_date_estimated_거짓() throws Exception {
+        String bc = seed("CONFIRMED", daysAgo(1), MEMBER);
+        LocalDate t = LocalDate.parse(today());
+        jdbc.update("UPDATE INSTITUTIONS SET CONTRACT_END = NULL, LAST_BID = ?, TERM = 4 WHERE INSTITUTION_ID = ?",
+                t.minusYears(4).minusDays(1).toString(), INST);
+        JsonNode it = item(getAs(MEMBER), bc);
+        assertNotNull(it);
+        assertEquals("cycle", it.path("date_basis").asText());
+        assertFalse(it.path("date_estimated").asBoolean());
     }
 
     @Test

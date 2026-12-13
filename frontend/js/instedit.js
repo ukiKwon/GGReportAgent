@@ -358,6 +358,7 @@
     const L = logic.FIELD_LABELS;
     let h = '<fieldset class="ie-fs" id="ie-basic"><legend>기본 정보</legend><div class="ie-grid">';
     ie.BASIC_FIELDS.forEach(function (f) {
+      if (f === 'term' && ctx.hideTerm) return;
       const locked = ctx.server && logic.SERVER_UNSAVABLE_FIELDS.indexOf(f) >= 0;
       const label = (f === 'term' ? '입찰주기(년)' : (L[f] || f)) + (locked ? ' (서버 모드에서는 변경 불가)' : '');
       h += '<label class="ie-lab' + (f === 'sources' ? ' ie-wide' : '') + '"><span class="ie-lt">' + esc(label) + '</span><input data-f="' + f + '" autocomplete="off" value="' + esc(base[f]) + '"' +
@@ -412,9 +413,12 @@
     // opts.noBank: 기관 상세 팝업에서 연 편집 창 — 금고 약정은 상세 팝업 안에서 바로 고치므로 여기에는 넣지 않는다(fa 11-19 저녁)
     const withBank = registered && !!root.bankcontract && !opts.noBank;
     if (withBank) html += root.bankcontract.groupHtml();   // 금고 약정(NEXT 89): 운영 상태 다음, 기본 정보 앞
-    html += ie.basicHtml(rec, { server: server });
+    const withTerm = registered && !!root.termcycle;       // 협약 주기(NEXT 171): 금고 약정 다음, 기본 정보 앞 — 상세 팝업에서 연 창에도 둔다(noBank와 무관)
+    if (withTerm) html += root.termcycle.groupHtml();
+    html += ie.basicHtml(rec, { server: server, hideTerm: withTerm });   // 협약 주기 묶음이 있으면 옛 '입찰주기' 칸은 숨긴다(12-13 팀 결정)
     wrap.innerHTML = html;
     S.bankCtl = withBank ? root.bankcontract.attach({ wrap: wrap, rec: rec }) : null;
+    S.termCtl = withTerm ? root.termcycle.attach({ wrap: wrap, rec: rec }) : null;
     S.onClose = typeof opts.onClose === 'function' ? opts.onClose : null;   // 어떤 경로로 닫히든(닫기·Esc·저장 뒤·다시 열기) teardown 끝에 한 번
     const regionName = (root.render && root.render.REGION_NAME && root.render.REGION_NAME[rec.region]) || '';
     const subEl = document.getElementById('ie-sub');
@@ -521,6 +525,7 @@
       if (q('#ie-sched') && ie.scheduleCheck(S.init.sched, readSched(), { local: !S.registered }).changed) out.push('입찰 예정일');
       if (q('#ie-status') && ie.statusCheck(S.init.status, readStatus()).changed) out.push('운영 상태');
       if (S.bankCtl && S.bankCtl.dirty()) out.push('금고 약정');
+      if (S.termCtl && S.termCtl.dirty()) out.push('협약 주기');
       if (q('#ie-basic') && ie.basicChanged(S.base, readBasic()).length) out.push('기본 정보');
       return out;
     }
@@ -678,6 +683,7 @@
       modal.removeEventListener('click', onBackdrop);
       wrap.oninput = wrap.onchange = wrap.onclick = null;
       if (S.bankCtl) { S.bankCtl.teardown(); S.bankCtl = null; }
+      if (S.termCtl) { S.termCtl.teardown(); S.termCtl = null; }
       removeConfirm();
       modal.style.display = 'none';
       wrap.innerHTML = '';   // #ie-bank 등 id가 다음 창과 겹치지 않게 비운다
@@ -698,6 +704,7 @@
 
     function onEdit(e) {
       if (S.bankCtl && e.target.closest && e.target.closest('#ie-bank')) { S.bankCtl.input(e); return; }
+      if (S.termCtl && e.target.closest && e.target.closest('#ie-term')) { S.termCtl.input(e); return; }
       const g = e.target.closest ? (e.target.closest('#ie-sched') ? 'sched' : e.target.closest('#ie-status') ? 'status' : e.target.closest('#ie-basic') ? 'basic' : '') : '';
       if (!g) return;
       clearMsg(g);
@@ -707,6 +714,7 @@
     wrap.onchange = onEdit;
     wrap.onclick = function (e) {
       if (S.bankCtl && S.bankCtl.click(e)) return;
+      if (S.termCtl && S.termCtl.click(e)) return;
       const id = e.target && e.target.id;
       if (id === 'ie-save-sched') saveSched();
       else if (id === 'ie-save-status') saveStatus();

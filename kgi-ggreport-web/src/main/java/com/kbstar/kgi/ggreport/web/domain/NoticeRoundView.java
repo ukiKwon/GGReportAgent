@@ -11,7 +11,6 @@ public class NoticeRoundView {
     private String closeReasonCd;     // 닫힌 회차 쿼리에서만 채워진다
     private Integer revNo;
     private String statusCd;
-    private String nextCheckDate;
     private String handlerName;
     private int empVerified;
     private String handledAt;
@@ -39,9 +38,6 @@ public class NoticeRoundView {
 
     public String getStatusCd() { return statusCd; }
     public void setStatusCd(String v) { this.statusCd = v; }
-
-    public String getNextCheckDate() { return nextCheckDate; }
-    public void setNextCheckDate(String v) { this.nextCheckDate = v; }
 
     public String getHandlerName() { return handlerName; }
     public void setHandlerName(String v) { this.handlerName = v; }

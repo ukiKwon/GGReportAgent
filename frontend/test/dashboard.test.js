@@ -400,22 +400,28 @@ test('proposeGate: 담당자 기록이 먼저 — 진행 중은 포함, 종료·
   assert.strictEqual(gate(r(-31), 'IN_PROGRESS'), 'confirm');                                          // 마감일 모름 30일 초과도 포함
   assert.strictEqual(gate(r(-3, { receiveTo: plus(5) }), 'CLOSED'), 'closed');                         // 날짜로는 진행 중이어도 기록 우선
   assert.strictEqual(gate(r(-3, { receiveTo: plus(5) }), 'NO_BID'), 'nobid');
-  assert.strictEqual(gate(r(-3, { receiveTo: plus(5) }), 'DELAYED'), 'delayed');
+  assert.strictEqual(gate(r(-3, { receiveTo: plus(5) }), 'DELAYED'), 'confirm');                      // 접수 중 공고가 지연 기록보다 앞선다(12-13 ②안)
   assert.strictEqual(gate(r(-3, { receiveTo: plus(5) }), 'WHATEVER'), 'confirm');                      // 모르는 코드는 기록으로 치지 않는다 → 날짜 규칙
   assert.strictEqual(dash.proposeGate(r(-3, { receiveTo: plus(5) }), { today: TODAY, snap: { today: plus(0), byId: { I2: { status_cd: 'CLOSED' } } } }), 'confirm');   // 다른 기관 기록
 });
 
-test('proposeGate: 지연·재공고 대기는 다음 확인일이 지나면(recordView가 미처리로 되돌리는 기준) 기록 없음 — 날짜 규칙으로 판정', function () {
+test('proposeGate: 지연·재공고 대기는 다음 확인일과 무관하게 기록이 이긴다 — 접수 중 공고만 예외(12-13, 다음 확인일 없음)', function () {
   const r = function (days, extra) { return rec('가', '11', days, Object.assign({ institutionId: 'I1' }, extra || {})); };
   const snap = function (cd, next) { return { today: plus(0), byId: { I1: { institution_id: 'I1', status_cd: cd, next_check_date: next } } }; };
   const gate = function (x, s) { return dash.proposeGate(x, { today: TODAY, snap: s }); };
-  assert.strictEqual(gate(r(-3, { receiveTo: plus(5) }), snap('DELAYED', plus(1))), 'delayed');          // 확인일 전: 기록 우선
-  assert.strictEqual(gate(r(-3, { receiveTo: plus(5) }), snap('DELAYED', plus(0))), 'confirm');          // 확인일 당일부터 미처리 → 날짜 규칙(마감 전)
-  assert.strictEqual(gate(r(-3, { receiveTo: plus(5) }), snap('DELAYED', plus(-4))), 'confirm');         // 확인일 지남
-  assert.strictEqual(gate(r(-3, { receiveTo: plus(5) }), snap('DELAYED', '')), 'confirm');               // 확인일을 모르면 미처리
-  assert.strictEqual(gate(r(40), snap('DELAYED', plus(-1))), 'later');                                   // 날짜로는 공고 전 → later
-  assert.strictEqual(gate(r(-9, { receiveTo: plus(-1) }), snap('DELAYED', plus(-1))), 'past');           // 마감 지남 → past
+  [plus(1), plus(0), plus(-4), '', undefined].forEach(function (n) { assert.strictEqual(gate(r(-3, { receiveTo: plus(5) }), snap('DELAYED', n)), 'confirm', String(n)); });   // 접수 중이면 공고가 앞선다(12-13 ②안)
+  assert.strictEqual(gate(r(40), snap('DELAYED', plus(-1))), 'delayed');
+  assert.strictEqual(gate(r(-9, { receiveTo: plus(-1) }), snap('DELAYED', plus(-1))), 'delayed');
   assert.strictEqual(gate(r(-3, { receiveTo: plus(5) }), snap('CLOSED', plus(-9))), 'closed');           // 다른 코드는 그대로
+  assert.strictEqual(gate(r(-10), snap('DELAYED', plus(1))), 'delayed');                                  // 마감일 미확인(공고 후 10일)은 지연 기록이 이긴다
+  assert.strictEqual(gate(r(-31), snap('DELAYED', plus(1))), 'delayed');                                  // 마감일 미확인(공고 후 31일)도 지연
+  assert.strictEqual(gate(r(-10), null), 'confirm');                                                      // 지연 기록이 없으면 마감일 미확인 30일 이내는 그대로 confirm
+  const Y = TODAY.getFullYear(), goalOf = { year: Y, ids: { I1: true } };
+  const o = { today: TODAY, snap: snap('DELAYED', plus(1)), goals: goalOf };
+  const rc = r(-3, { receiveTo: plus(5) });
+  assert.strictEqual(dash.proposeGate(rc, o), 'confirm');                                                 // 목표 기관 + 지연 + 접수 중
+  assert.strictEqual(dash.proposeStatus(rc, o), '');                                                      // 지연 안내 문구가 붙지 않는다
+  assert.strictEqual(dash.proposeEarly(rc, o), false);                                                    // 공고 전 예외도 아니다
 });
 
 test('proposeGate(11-19): 올해 목표 기관은 공고 전에도 confirm — 관심·다른 해·목표 아님·입찰 없음은 그대로', function () {

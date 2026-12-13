@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — 협약 주기·다음 확인일 삭제</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+h2.day{font-size:20px;margin:24px 0 8px;border-bottom:2px solid var(--acc);padding-bottom:4px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+</style></head><body>
+<header><h1>10-a '다음 확인일' 삭제 · 10-b 협약 주기(AI 추측·직접 고치기)</h1>
+<p>main(12-13) · 커밋은 이 파일이 담긴 커밋 · <b>DB 106 적용 필요</b>(각 PC: apply-mysql) · 서버 재기동 뒤 Ctrl+F5 · 계정: 1대리 3918264 · 2과장 5047192 · 12부장 3806152</p></header>
+<main>
+<div class="c"><h2>해 볼 것</h2>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>입찰 공고 현황 › 공고 상태 기록</td><td>'지연·재공고 대기'를 고른다</td><td>다음 확인일 칸이 없고 의견만 받는다. 저장 뒤 '지연' 묶음에 남는다. 옛 기록 이력의 '다음 확인일 A → B' 줄은 그대로 보인다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>현황판 말풍선·시작화면 예상 공고일 표</td><td>지연 기관을 본다</td><td>'다음 확인일' 글자가 어디에도 없다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>기관 상세 › 기관 정보</td><td>'협약 주기' 줄</td><td>예측값이면 'n년 [AI 추측]', '약정 기간' 줄 뒤 '(n년)'은 사라진다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>[기관 정보 수정] › 협약 주기(1대리)</td><td>년수(1~10)와 근거 한 줄을 넣고 저장 → [예측값으로 되돌리기]</td><td>저장 뒤 'AI 추측' 대신 '직접 입력 · 이름 날짜'. 되돌리면 다시 AI 추측. 옛 '입찰주기(년)' 칸은 없다. 근거에 전화번호를 넣으면 거절</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>지연 기록 기관 [제안 준비 시작]</td><td>재공고가 접수 중인 기관과 아닌 기관</td><td>접수 중이면 지연 문구 없이 시작 가능, 아니면 지연 사실 한 줄</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>시작화면 예상 공고일 알림</td><td>AI 추측 주기로 계산된 줄</td><td>날짜 옆 [AI 추측] 칩. ※ 지도·D-day·경과의 예정일 계산은 아직 옛 주기(2단계)</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+</main></body></html>

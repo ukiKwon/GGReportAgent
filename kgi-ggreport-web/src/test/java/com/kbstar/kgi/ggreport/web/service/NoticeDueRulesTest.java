@@ -77,8 +77,8 @@ public class NoticeDueRulesTest {
         assertTrue(NoticeDueRules.recordSettles(rec("CLOSED", null), today));
         assertTrue(NoticeDueRules.recordSettles(rec("NO_BID", null), today));
         assertTrue(NoticeDueRules.recordSettles(rec("DELAYED", "2026-11-30"), today));
-        assertFalse(NoticeDueRules.recordSettles(rec("DELAYED", "2026-11-29"), today));   // 그날이 되면 다시 미처리
-        assertFalse(NoticeDueRules.recordSettles(rec("DELAYED", null), today));
+        assertTrue(NoticeDueRules.recordSettles(rec("DELAYED", "2026-11-29"), today));   // NEXT 171 — 다음 확인일과 무관, 지연은 늘 해결
+        assertTrue(NoticeDueRules.recordSettles(rec("DELAYED", null), today));
         assertFalse(NoticeDueRules.recordSettles(rec("MYSTERY", null), today));
         assertFalse(NoticeDueRules.recordSettles(null, today));
     }

@@ -141,20 +141,15 @@ public class NoticeRoundRulesTest {
     }
 
     @Test
-    public void 지연은_다음_확인일이_내일부터_1년_안이어야_한다() {
-        assertBad(in(null, 0, "DELAYED", "왜 늦나", null), "next_check_date");
-        assertBad(in(null, 0, "DELAYED", "왜 늦나", TODAY.toString()), "next_check_date");
-        assertBad(in(null, 0, "DELAYED", "왜 늦나", "2026-02-30"), "next_check_date");
-        assertBad(in(null, 0, "DELAYED", "왜 늦나", "2026/11/20"), "next_check_date");
-        assertBad(in(null, 0, "DELAYED", "왜 늦나", TODAY.plusDays(367).toString()), "next_check_date");
-        assertEquals(tomorrow(), NoticeRoundRules.parse(in(null, 0, "DELAYED", "왜 늦나", tomorrow()), TODAY).nextCheck);
-        NoticeRoundRules.parse(in(null, 0, "DELAYED", "왜 늦나", TODAY.plusDays(366).toString()), TODAY);
+    public void 지연은_다음_확인일_없이_저장되고_보내도_무시한다() {
+        assertEquals("DELAYED", NoticeRoundRules.parse(in(null, 0, "DELAYED", "왜 늦나", null), TODAY).status);
+        NoticeRoundRules.parse(in(null, 0, "DELAYED", "왜 늦나", "2026/11/20"), TODAY);   // 옛 화면이 엉뚱한 값을 보내도 400 아님
+        NoticeRoundRules.parse(in(null, 0, "DELAYED", "왜 늦나", TODAY.toString()), TODAY);
     }
 
     @Test
     public void 공고_종료는_다음_확인일을_버린다() {
         NoticeRoundRules.Parsed p = NoticeRoundRules.parse(in(null, 0, "CLOSED", "게시판에서 종료 확인", tomorrow()), TODAY);
-        assertNull(p.nextCheck);
         assertEquals("CLOSED", p.status);
     }
 
@@ -162,7 +157,6 @@ public class NoticeRoundRulesTest {
     public void 진행_중은_다음_확인일_없이도_된다() {
         NoticeRoundRules.Parsed p = NoticeRoundRules.parse(in(null, 0, "IN_PROGRESS", null, null), TODAY);
         assertNull(p.opinion);
-        assertNull(p.nextCheck);
     }
 
     @Test
@@ -179,7 +173,6 @@ public class NoticeRoundRulesTest {
         assertTrue(m.startsWith("입찰 없음(연장·지정)으로 적을 때는 의견이 필요합니다."));
         NoticeRoundRules.Parsed p = NoticeRoundRules.parse(in(null, 0, "NO_BID", "약정 1년 연장 통보", tomorrow()), TODAY);
         assertEquals("NO_BID", p.status);
-        assertNull(p.nextCheck);
     }
 
     @Test

@@ -516,25 +516,34 @@ function pastItem(id, name, days) { return { key: '11|' + name, rec: rec(id, nam
 function kbItem(name, end, tag, r) { return { key: '11|' + name, rec: r || rec(name, name), name: name, region: '11', org: '지자체', group: 'kb', bank: '국민은행', end: end, endDays: 100, tag: tag || '', nextBank: '' }; }
 function byKeyOf(items) { const by = {}; items.forEach(function (x) { by[x.key] = x; }); return by; }
 
-test('협약 종료일이 지난 기관도 판정 기록을 본다: 미처리만 확인 필요, 공고 종료·입찰 없음 = 공고 종료, 진행 = 공고 중, 지연 = 다음 확인', function () {
+test('협약 종료일이 지난 기관도 판정 기록을 본다: 미처리만 확인 필요, 공고 종료·입찰 없음 = 공고 종료, 진행 = 공고 중, 지연 = 지연·재공고 대기', function () {
   const past = [pastItem('O3', '다구', 7), pastItem('O4', '라구', 9), pastItem('O5', '마구', 11), pastItem('O6', '바구', 13), pastItem('O7', '사구', 15)];
   const snap = { byId: { O3: { status_cd: 'CLOSED' }, O4: { status_cd: 'NO_BID' }, O5: { status_cd: 'IN_PROGRESS' },
-    O6: { status_cd: 'DELAYED', next_check_date: p(11) }, O7: { status_cd: 'DELAYED', next_check_date: p(-1) } }, today: p(0) };   // 사구는 확인일이 지나 미처리
+    O6: { status_cd: 'DELAYED' } }, today: p(0) };   // 사구는 기록이 없어 미처리(지연은 날짜와 무관, 12-13)
   const model = { notice: [], upcoming: [], overdue: [] }, buckets = { byKey: {}, kb: [], other: [], past: past };
   assert.deepStrictEqual(names(portal.judgeItems(model, buckets, snap, TODAY)), ['사구']);
   assert.strictEqual(portal.judgeCount(model, buckets, null, TODAY), 5);                 // 기록을 못 받으면 모두 미처리
   assert.strictEqual(portal.judgeCount(model, buckets, { byId: { O3: { status_cd: 'ZZZ' } }, today: p(0) }, TODAY), 5);   // 모르는 상태 코드도 미처리
   const rows = portal.tableRows(model, buckets, TODAY, snap);
   assert.deepStrictEqual(names(rows), ['사구', '마구', '바구', '다구', '라구']);
-  assert.deepStrictEqual(rows.map(function (r) { return [r.stage, r.check, r.delayed, r.nextCheck]; }),
-    [['pre', true, false, ''], ['open', false, false, ''], ['pre', false, true, '11-30'], ['done', false, false, ''], ['done', false, false, '']]);
+  assert.deepStrictEqual(rows.map(function (r) { return [r.stage, r.check, r.delayed]; }),
+    [['pre', true, false], ['open', false, false], ['pre', false, true], ['done', false, false], ['done', false, false]]);
   const open = portal.rowHtml(rows[1]), late = portal.rowHtml(rows[2]);
   assert.ok(open.indexOf('<span class="pt-chip on">공고 중</span>') > 0 && open.indexOf('<td class="mut">마감일 미확인</td>') > 0);
-  assert.ok(late.indexOf('<span class="pt-chip">공고 전</span>') > 0 && late.indexOf('<td class="mut pt-next">다음 확인 <span class="pt-dd-est">11-30</span></td>') > 0);
+  assert.ok(late.indexOf('<span class="pt-chip">공고 전</span>') > 0 && late.indexOf('<td class="mut pt-next">지연·재공고 대기</td>') > 0);
   assert.deepStrictEqual(portal.scheduleRows(rows), []);
   // 예정일 경과로 처리한 기관이 협약 종료일 경과로 다시 대기에 들지 않는다
   const L = [rec('O1', '가구', { confirmed: false, contractEnd: p(-10) })], m = require('../js/dashboard.js').model(L, TODAY);
   assert.strictEqual(portal.judgeCount(m, { past: [pastItem('O1', '가구', 3)] }, { byId: { O1: { status_cd: 'CLOSED' } }, today: p(0) }, TODAY), 0);
+});
+test('예상 공고일 줄: date_estimated(AI 추측 협약 주기)면 \'AI 추측\' 칩, 아니면 기존 \'추정\' 칩(12-13)', function () {
+  const ok0 = { status: 'ok', items: [] }, ap0 = { mode: 'decide', n: 0, status: 'ok', items: [] };
+  const raw = { institution_id: 'X', institution_name: '가', days_over: 3, date_basis: 'cycle', expected_date: '2026-11-01', date_estimated: true };
+  const rows = portal.dueRows([raw, Object.assign({}, raw, { institution_id: 'Y', date_estimated: false })], []);
+  assert.strictEqual(rows[0].ai, true); assert.ok(!('ai' in rows[1]));
+  const h = portal.waitHtml({ appr: ap0, due: { status: 'ok', items: rows }, judge: ok0, assign: ok0 });
+  assert.ok(h.indexOf('<span class="pt-chip est ai" title="AI 추측 협약 주기로 계산한 날짜(2026-11-01)">AI 추측<span class="sr-only">, ') > 0);
+  assert.ok(h.indexOf('<span class="pt-chip est" title="지난 공고 주기로 추정한 날짜(2026-11-01)">추정') > 0);
 });
 test('예정일 경과 기관의 진행·지연 기록: 원래 예정일(추정 표지), 지연은 추정일 지남과 같은 묶음에서 협약 종료일 가까운 순', function () {
   const L = [rec('O1', '가구', { confirmed: false, contractEnd: p(-10) }), rec('O2', '나구', { confirmed: false, contractEnd: p(-20) }),

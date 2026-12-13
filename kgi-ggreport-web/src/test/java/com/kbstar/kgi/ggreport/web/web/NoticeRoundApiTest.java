@@ -290,7 +290,7 @@ public class NoticeRoundApiTest {
         assertEquals(1, ((Number) row.get("UI_VALID")).intValue());
         assertNull(row.get("PREV_STATUS_CD"));
         assertEquals("DELAYED", row.get("STATUS_CD"));
-        assertEquals(tomorrow(), row.get("NEXT_CHECK_DATE"));
+        assertNull(row.get("NEXT_CHECK_DATE"));   // NEXT 171 — 더 쓰지 않는다(보내도 무시)
         assertEquals("2022-10-18", row.get("SNAP_LAST_BID"));
         assertEquals("2022-10-18", jdbc.queryForObject("SELECT ANCHOR_LAST_BID FROM NOTICE_ROUND WHERE INSTITUTION_ID = ?", String.class, INST));
         assertEquals("INST_DATA", jdbc.queryForObject("SELECT SOURCE_CD FROM NOTICE_ROUND WHERE INSTITUTION_ID = ?", String.class, INST));
@@ -349,9 +349,42 @@ public class NoticeRoundApiTest {
         assertFalse(json(r).path("round_opened").asBoolean());
         Map<String, Object> row = jdbc.queryForMap("SELECT * FROM NOTICE_ROUND_LOG WHERE INSTITUTION_ID = ? AND REV_NO = 2", INST);
         assertEquals("DELAYED", row.get("PREV_STATUS_CD"));
-        assertEquals(tomorrow(), row.get("PREV_NEXT_CHECK"));
+        assertNull(row.get("PREV_NEXT_CHECK"));
         assertEquals("7742059", row.get("HANDLER_EMP_NO"));
         assertEquals("장하윤", row.get("HANDLER_NAME"));
+    }
+
+    @Test
+    public void 새_저장_응답과_current에는_next_check_date가_없다() throws Exception {
+        MvcResult r = saveOk(SALES, body(null, 0, "DELAYED", "게시판 공고 없음", tomorrow()));
+        assertTrue(json(r).path("next_check_date").isMissingNode());
+        assertTrue(instItem(current(SALES), INST).path("next_check_date").isMissingNode());
+        Map<String, Object> row = jdbc.queryForMap("SELECT * FROM NOTICE_ROUND_LOG WHERE INSTITUTION_ID = ?", INST);
+        assertNull(row.get("NEXT_CHECK_DATE"));
+        assertNull(row.get("PREV_NEXT_CHECK"));
+    }
+
+    @Test
+    public void 지난_이력의_다음_확인일은_그대로_보인다() throws Exception {
+        jdbc.update("INSERT INTO NOTICE_ROUND (INSTITUTION_ID, ROUND_SEQ, SOURCE_CD, ANCHOR_LAST_BID, OPENED_AT, OPENED_BY)"
+                + " VALUES (?, 1, 'INST_DATA', '2022-10-18', '2026-01-01T00:00:00+09:00', '3918264')", INST);
+        jdbc.update("INSERT INTO NOTICE_ROUND_LOG (INSTITUTION_ID, ROUND_SEQ, REV_NO, STATUS_CD, OPINION, NEXT_CHECK_DATE, HANDLER_EMP_NO,"
+                + " HANDLER_NAME, SCREEN_ID, BUTTON_ID, HANDLED_AT) VALUES (?, 1, 1, 'DELAYED', '옛 기록', '2026-12-01', '3918264', '1대리',"
+                + " 'bid_notice', 'save', '2026-11-16T00:00:00+09:00')", INST);
+        saveOk(SALES2, body(1, 1, "IN_PROGRESS", "재공고 확인", null));
+        JsonNode logs = json(getAs(IT, "/institutions/" + INST + "/notice-rounds")).path("rounds").get(0).path("logs");
+        int seen = 0;
+        for (JsonNode l : logs) {
+            if (l.path("rev_no").asInt() == 1) {
+                assertEquals("2026-12-01", l.path("next_check_date").asText());
+                seen++;
+            } else if (l.path("rev_no").asInt() == 2) {
+                assertTrue(l.path("next_check_date").isNull());
+                assertTrue(l.path("prev_next_check_date").isNull());
+                seen++;
+            }
+        }
+        assertEquals(2, seen);
     }
 
     @Test
@@ -557,7 +590,7 @@ public class NoticeRoundApiTest {
         assertEquals(1, it.path("round_seq").asInt());
         assertEquals(1, it.path("rev_no").asInt());
         assertEquals("1대리", it.path("handler_name").asText());
-        assertTrue(it.path("next_check_date").isNull());
+        assertTrue(it.path("next_check_date").isMissingNode());
     }
 
     @Test

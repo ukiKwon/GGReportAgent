@@ -39,20 +39,14 @@ final class NoticeDueRules {
         return null;
     }
 
-    /** 공고 상태 기록이 확인을 대신하는가(logic.recordView: DELAYED 는 다음 확인일 > 오늘일 때만 보류). */
+    /** 공고 상태 기록이 확인을 대신하는가 — 네 판정 모두(NEXT 171, 사용자 12-12: '지연·재공고 대기'는 다시 미처리로 올라오지 않는다.
+     *  입찰 예정일이 바뀌면 회차가 넘어가(LAST_BID) currentItems 에서 빠지므로 다시 판단된다). */
     static boolean recordSettles(Map<String, Object> item, String today) {
         if (item == null) {
             return false;
         }
         String st = item.get("status_cd") == null ? "" : String.valueOf(item.get("status_cd"));
-        if ("IN_PROGRESS".equals(st) || "CLOSED".equals(st) || NoticeRoundRules.NO_BID.equals(st)) {
-            return true;
-        }
-        if ("DELAYED".equals(st)) {
-            Object nc = item.get("next_check_date");
-            return nc != null && !String.valueOf(nc).isEmpty() && String.valueOf(nc).compareTo(today) > 0;
-        }
-        return false;
+        return "IN_PROGRESS".equals(st) || "CLOSED".equals(st) || NoticeRoundRules.NO_BID.equals(st) || "DELAYED".equals(st);
     }
 
     /** 1회 키 = (건, 예상일) → 쪽지 아이디(40자). PK 가 중복을 막는다. */

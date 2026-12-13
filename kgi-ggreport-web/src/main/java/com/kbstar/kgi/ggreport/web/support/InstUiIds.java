@@ -55,6 +55,13 @@ public final class InstUiIds {
     public static final String SCREEN_INSTITUTION_EDIT = "institution_edit";
     public static final String BTN_SAVE_BANK_CONTRACT = "save_bank_contract";
     public static final String BTN_CANCEL_BANK_CONTRACT = "cancel_bank_contract";
+    /** 협약 주기(106) — 같은 '기관 정보 수정' 창, 엔드포인트마다 버튼 하나만 유효(bankContract 와 같은 규칙). ⚠️ 자기신고 머리글. */
+    public static final String BTN_SAVE_TERM_CYCLE = "save_term_cycle";
+    public static final String BTN_RESET_TERM_CYCLE = "reset_term_cycle";
+
+    public static BoardUiIds.Ui termCycle(HttpServletRequest req, String expectedButton) {
+        return bankContract(req, expectedButton);
+    }
 
     public static BoardUiIds.Ui bankContract(HttpServletRequest req, String expectedButton) {
         String s = clean(req.getHeader(BoardUiIds.H_SCREEN));
