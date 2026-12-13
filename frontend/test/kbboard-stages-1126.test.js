@@ -110,7 +110,7 @@ test('stagesHtml: 다섯 칸 모두 숫자(점선 — 칸 없음), 제안 준비
   assert.strictEqual((h.match(/ disabled[ >]/g) || []).length, 3);                           // 0곳 칸은 disabled
   assert.ok(h.indexOf('<span class="nm">제안 준비</span><span class="sub">승인 대기 1</span><span class="ct">1</span>') > 0);
   assert.ok(h.indexOf('aria-label="제안 준비 1곳, 그중 사전준비 승인 대기 1곳 — 표를 이 단계로 거르기"') > 0);
-  assert.ok(h.indexOf('2곳은 단계를 정할 근거가 아직 없어 어느 칸에도 넣지 않았습니다.') > 0);
+  assert.ok(h.indexOf('단계를 정할 근거가 아직 없어') < 0 && h.indexOf('어느 칸에도 넣지 않았습니다') < 0);   // 12-13: 못 넣은 줄 문장은 띠에 나오지 않는다(사용설명서 자료로 옮김)
   assert.ok(h.indexOf('<button type="button" class="hb-fin" data-stage="5" aria-pressed="false" aria-label="끝난 건: 탈락은 아직 셀 수 없음, 중단 0곳, 입찰 없음(타행 유지) 1곳 — 표를 끝난 건으로 거르기">') > 0);
   assert.ok(h.indexOf('<span class="nm">끝난 건</span><span class="bd">탈락 — · 중단 0 · 입찰 없음(타행 유지) 1</span>') > 0);   // 일부 항목이 —이면 합계를 보이지 않는다
   const on = kbb.stagesHtml(kbb.stageCounts(rows), Object.assign({}, o, { active: 5 }));

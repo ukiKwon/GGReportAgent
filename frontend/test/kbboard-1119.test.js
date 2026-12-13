@@ -73,7 +73,7 @@ test('C. 단계 줄: 목표 밖 줄이 있으면 \'… 포함\' 문장·그룹·
   const c = [0, 2, 0, 0, 1], oc = [0, 1, 0, 0, 0];
   const h = kbb.stagesHtml(c, { ok: true, active: -1, nOut: 1, outCounts: oc });
   assert.ok(h.indexOf('role="group" aria-label="제안 진행 단계, 그 밖의 제안서 준비 중인 기관 1곳 포함"') > 0);
-  assert.ok(h.indexOf('</button><div class="ft"><div class="notes"><span class="note">그 밖의 제안서 준비 중인 기관 1곳 포함</span></div></div></div>') > 0);
+  assert.ok(h.indexOf('<span class="note">') < 0 && h.indexOf('class="ft"') < 0 && h.indexOf('기관 1곳 포함</span>') < 0);   // 12-13: '… 포함' 문장은 띠에 나오지 않는다(aria-label에만 남음), 끝난 건 단추도 없으면 .ft 자체가 없다
   assert.ok(h.indexOf('aria-label="제안 준비 2곳(그 밖의 준비 기관 1곳) — 표를 이 단계로 거르기"') > 0);
   assert.ok(kbb.stagesHtml(c, { ok: true, active: 1, nOut: 1, outCounts: oc }).indexOf('aria-label="제안 준비 2곳(그 밖의 준비 기관 1곳) — 거르기 끄기"') > 0);
   assert.ok(h.indexOf('곳 — 표를 이 단계로 거르기') > 0 && (h.match(/\(그 밖의 준비 기관/g) || []).length === 1);   // 목표 밖이 없는 단계는 예전 문장

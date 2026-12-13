@@ -955,10 +955,6 @@
     const inc = nOut > 0 ? '그 밖의 제안서 준비 중인 기관 ' + nOut + '곳 포함' : '';
     const notes = [];
     if (!o.ok) { if (o.why) notes.push('<span class="note">' + esc(o.why) + '</span>'); }
-    else {
-      if (Number(o.unplaced) > 0) notes.push('<span class="note">' + Number(o.unplaced) + "곳은 단계를 정할 근거가 아직 없어 어느 칸에도 넣지 않았습니다. 표에는 '—'로 보입니다.</span>");
-      if (inc) notes.push('<span class="note">' + inc + '</span>');
-    }
     const ft = notes.length || endBtn ? '<div class="ft"><div class="notes">' + notes.join('') + '</div>' + endBtn + '</div>' : '';
     return '<div class="hb-stgs" role="group" aria-label="제안 진행 단계' + (inc ? ', ' + inc : '') + '"><span class="l">제안 진행</span>' + btns + ft + '</div>';
   };
