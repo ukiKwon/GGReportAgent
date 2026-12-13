@@ -1025,10 +1025,10 @@
     if (kind === 'abort') {
       const sk = str(m.stopKind);
       // 본문은 종류별 한 문장만(사용자 12-13). stopKind 가 없으면(옛 응답) 제안 사전 준비 중단 문장.
-      const first = sk === 'WON_UNSIGNED' ? '협약 무산으로 처리하시겠습니까? 처리된 제안 내용은 제안이력 메뉴에서 다시 확인하실 수 있습니다.'
-        : sk === 'LOST_END' ? '탈락 건을 종료하시겠습니까? 종료된 제안 내용은 제안이력 메뉴에서 다시 확인하실 수 있습니다.'
-        : sk === 'SUBMIT_END' ? '제안을 종료하시겠습니까? 종료된 제안 내용은 제안이력 메뉴에서 다시 확인하실 수 있습니다.'
-        : '제안 사전 준비를 중단하시겠습니까? 중단된 제안 준비 내용을 제안이력 메뉴에서 다시 확인하실 수 있습니다.';
+      const first = sk === 'WON_UNSIGNED' ? '협약 무산으로 처리하시겠습니까? 처리된 제안 내용은 제안 이력 메뉴에서 다시 확인하실 수 있습니다.'
+        : sk === 'LOST_END' ? '탈락 건을 종료하시겠습니까? 종료된 제안 내용은 제안 이력 메뉴에서 다시 확인하실 수 있습니다.'
+        : sk === 'SUBMIT_END' ? '제안을 종료하시겠습니까? 종료된 제안 내용은 제안 이력 메뉴에서 다시 확인하실 수 있습니다.'
+        : '제안 사전 준비를 중단하시겠습니까? 중단된 제안 준비 내용을 제안 이력 메뉴에서 다시 확인하실 수 있습니다.';
       const radios = sk === 'SUBMIT_END'
         ? '<fieldset class="tm-fs"><legend>종료 종류 (필수)</legend>' + prep.END_REASONS.map(function (r) {
             return '<label class="tm-pick"><input type="radio" name="pp-endr" value="' + r[0] + '" data-act="stop-end-reason"' + (m.endReason === r[0] ? ' checked' : '') + '> ' + esc(r[1]) + '</label>';
