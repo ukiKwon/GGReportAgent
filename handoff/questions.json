@@ -12101,6 +12101,36 @@
       "answer": "생각 못 한 단계 — 중단 막음은 하지 않고 [중단] 단추는 그대로, 배경만 붉은색으로",
       "next": "적용 끝",
       "appliedRef": "270d16d7"
+    },
+    {
+      "id": "Q-2026-12-13-stop-label-won",
+      "summary": "선정 뒤 협약 무산 건을 닫을 때 기록 방법",
+      "answer": "ⓐ 끝난 건 별도 종류 협약 무산(선정 후 미체결) — 제안 이력·끝난 건·협약 성과 관리 화면에도 반영",
+      "askedAt": "2026-12-13",
+      "status": "answered",
+      "answeredAt": "2026-12-13",
+      "source": "main",
+      "next": "backend-dev(opus) 설계 → 적용 → qa·data-auditor"
+    },
+    {
+      "id": "Q-2026-12-13-stop-label-contracted",
+      "summary": "협약 완료 건의 중단 단추",
+      "answer": "ⓐ 숨김",
+      "askedAt": "2026-12-13",
+      "status": "answered",
+      "answeredAt": "2026-12-13",
+      "source": "main",
+      "next": "backend-dev(opus) 설계 → 적용 → qa·data-auditor"
+    },
+    {
+      "id": "Q-2026-12-13-stop-label-submitted",
+      "summary": "제출 뒤 결과 전 닫는 단추 이름",
+      "answer": "ⓒ [제안 종료…] + 창에서 사유 종류(철회/입찰 무산/기타) 고르기",
+      "askedAt": "2026-12-13",
+      "status": "answered",
+      "answeredAt": "2026-12-13",
+      "source": "main",
+      "next": "backend-dev(opus) 설계 → 적용 → qa·data-auditor"
     }
   ]
 }
