@@ -726,11 +726,11 @@
     const vw = v.viewer || {};
     let h = '';
     if (v.state_cd === 'CONFIRMED' && vw.can_unconfirm) h = btn('unconfirm-open', '확정 취소…');
-    else if ((v.state_cd === 'IN_PROGRESS' || v.state_cd === 'WRITABLE' || v.state_cd === 'WRITING') && vw.can_cancel) h = btn('abort-open', '중단…');
+    else if ((v.state_cd === 'IN_PROGRESS' || v.state_cd === 'WRITABLE' || v.state_cd === 'WRITING') && vw.can_cancel) h = btn('abort-open', '중단…', { cls: 'pp-abort-btn' });
     if (vw.can_owner_rejoin === true) h = btn('owner-rejoin', T.rejoin, { cls: 'pp-next-btn' }) + h;   // 관심 건 주인이 담당에서 빠진 건(12-11 이전 시작분)
     if (h) return '<div class="pp-headact">' + h + '</div>';
     if (v.state_cd === 'APPROVAL_PENDING' && str(role).trim() === prep.LEAD) {
-      return '<div class="pp-headact">' + btn('abort-open', '중단…', { disabled: true, describedBy: 'pp-why-abort' }) +
+      return '<div class="pp-headact">' + btn('abort-open', '중단…', { cls: 'pp-abort-btn', disabled: true, describedBy: 'pp-why-abort' }) +
         '<span class="pp-why" id="pp-why-abort">' + esc(T.abortNoPlan) + '</span></div>';
     }
     return '';

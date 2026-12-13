@@ -1622,6 +1622,9 @@
   .pp-next-btn { border-color:var(--accent-color); }            /* 다음 한 걸음 1개 — 채우지 않는다 */
   .pp-danger { color:var(--red); border-color:var(--red); background:var(--panel2); }
   .pp-danger:hover { background:color-mix(in srgb, var(--red) 18%, var(--panel2)); border-color:var(--red); }
+  .pp-abort-btn { background:var(--red); border-color:var(--red); color:white; }   /* 머리 '중단…' — 붉은 배경(흰 글자 대비 약 5.9:1) */
+  .pp-abort-btn:hover:not(:disabled) { background:color-mix(in srgb, var(--red) 85%, black); border-color:color-mix(in srgb, var(--red) 85%, black); color:white; }
+  .pp-abort-btn:disabled { opacity:.45; cursor:not-allowed; }
   .pp-files { margin:8px 0 0 20px; }
   .pp-files-head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
   .pp-files-head b { font-size:15px; font-weight:600; color:var(--fg); }

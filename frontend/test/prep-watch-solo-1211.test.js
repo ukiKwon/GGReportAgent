@@ -49,6 +49,13 @@ test('3 상세 상단 단추: [내가 다시 맡기]가 [중단…]보다 앞', 
   assert.strictEqual(prep.headActionHtml({ state_cd: 'IN_PROGRESS', viewer: {} }), '');
 });
 
+test('3b 머리 [중단…] 단추에 붉은 배경 클래스(활성·꺼짐 모두)', function () {
+  const on = prep.headActionHtml({ state_cd: 'IN_PROGRESS', viewer: { can_cancel: true } });
+  assert.ok(/<button[^>]*data-act="abort-open"[^>]*class="pp-abort-btn"/.test(on) && on.indexOf(' disabled') < 0);
+  const off = prep.headActionHtml({ state_cd: 'APPROVAL_PENDING', viewer: {} }, prep.LEAD);
+  assert.ok(/data-act="abort-open" class="pp-abort-btn" disabled/.test(off));
+});
+
 test('4 시작 단추 이름: 관심 건은 사전준비 시작', function () {
   const on = prep.endHtml({ state_cd: 'CONFIRMED', viewer: { can_start_prep: true, can_request_open: false, assignee_locked: true } }, {});
   assert.ok(on.indexOf('>사전준비 시작<') > 0 && on.indexOf('>담당자 지정<') < 0);
