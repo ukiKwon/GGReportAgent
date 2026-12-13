@@ -51,7 +51,6 @@
     seeTeam: '팀 작업 보기',
     clearQ: '검색 지우기',
     openMap: '목표/관심 기관 설정 열기',
-    readOnly: '지금 계정이 담당한 기관이 없습니다. 체크는 각 기관의 담당 영업이 합니다.',
     all: '전체',   // headModel이 묶음 이름과 같은 하위 칸 이름으로 쓴다(조회 범위와 무관)
     chipEnded: '확정 취소',
     saving: '저장 중…',
@@ -68,7 +67,6 @@
     recheckShort: '추가확인',
     infoPre: '개설 승인 뒤 정해지는 담당 영업이 체크합니다.',
     legendPre: '개설 승인 전 — 담당이 정해지면 체크합니다',
-    readOnlyPre: '아직 개설 승인된 기관이 없어 체크할 칸이 없습니다. 담당 영업은 개설 승인 때 정해집니다.',
     back: '← 제안 준비 현황으로',
     err400: '저장하지 못했습니다. 화면을 새로 고친 뒤 다시 고르세요.',
     errNet: '연결이 끊겨 저장하지 못했습니다. 연결을 확인하고 다시 고르세요.',
@@ -591,20 +589,6 @@
     if (!q) return null;
     return { kind: 'query', text: pb.scopeLabel(scope) + '에서 \'' + q + '\'' + prep.josa(q, '과', '와') + ' 맞는 기관이 없습니다.', actions: [{ act: 'clearq', label: T.clearQ }] };
   };
-  // 개설 승인 뒤 줄이 있는데 내가 체크할 수 있는 줄이 없을 때(끝난 줄·개설 전 줄은 세지 않는다)
-  pb.readOnlyAll = function (rows) {
-    const open = (Array.isArray(rows) ? rows : []).filter(function (x) { return x && !x.ended && !pb.preOpen(x); });
-    return open.length > 0 && !open.some(function (x) { return x.can_check === true; });
-  };
-  // 살아 있는 줄이 모두 개설 전
-  pb.preOnly = function (rows) {
-    const live = (Array.isArray(rows) ? rows : []).filter(function (x) { return x && !x.ended; });
-    return live.length > 0 && live.every(function (x) { return pb.preOpen(x); });
-  };
-  // 표 위 안내 문구 — 없으면 ''(숨김). 두 조건은 서로 배타다. (규격에 없는 얇은 helper: DOM 없이 시험하려고 추가)
-  pb.roText = function (rows) {
-    return pb.preOnly(rows) ? T.readOnlyPre : pb.readOnlyAll(rows) ? T.readOnly : '';
-  };
 
   // ── 오류·성공 문구 ─────────────────────────────────────────────────
   // status·code는 서버가 준 값. 서버 message 원문은 어느 칸인지 말하지 않으므로 코드로 문구를 고른다.
@@ -854,8 +838,6 @@
     const a = el('pb-at'); if (a) a.textContent = B.at;
     const b = el('pb-refresh');
     if (b) { b.textContent = B.refreshing ? T.refreshing : T.refresh; if (B.refreshing) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled'); }
-    const ro = el('pb-ro');
-    if (ro) { const msg = B.data ? pb.roText(B.data.rows) : ''; ro.hidden = !msg; if (msg) ro.textContent = msg; }
     const e = el('pb-ended'); if (e) e.checked = B.ended;
     const sec = el('pp-board'); if (sec) sec.setAttribute('aria-busy', B.state === 'loading' ? 'true' : 'false');
   }
@@ -1256,8 +1238,7 @@
     if (typeof document === 'undefined') return;
     const box = el('pb-scroll'); if (box) box.innerHTML = '';
     const q = el('pb-q'); if (q) q.value = '';
-    // 계정 전환 뒤 옛 계정의 표 위 안내·'개설 전' 범례 항목이 남지 않게(qa 11-23 밤 P3). 다음 load의 paintAll/paintMeta가 다시 채운다.
-    const ro = el('pb-ro'); if (ro) ro.hidden = true;
+    // 계정 전환 뒤 옛 계정의 '개설 전' 범례 항목이 남지 않게(qa 11-23 밤 P3). 다음 load의 paintAll/paintMeta가 다시 채운다.
     const lg = el('pb-legend'); if (lg) lg.innerHTML = pb.legendHtml(false);
     setNote(null);
     paintScope();   // 범위는 다음 계정의 첫 응답 scope로 다시 정해진다

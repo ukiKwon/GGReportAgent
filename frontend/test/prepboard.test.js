@@ -403,7 +403,7 @@ test('결재선 미지정 띠(#pb-warn): 팀 작업이고 teamResolved=false일 
   assert.ok(SRC.indexOf('scopeNote') < 0);
 });
 
-test('countHtml·emptyModel·readOnlyAll', function () {
+test('countHtml·emptyModel',function () {
   assert.strictEqual(pb.countHtml(pb.countModel(12, 12)), '기관 <b>12</b>곳');
   assert.strictEqual(pb.countHtml(pb.countModel(3, 12)), '기관 <b>3</b>곳 중 <b>12</b>곳');
   const acts = function (m) { return m.actions.map(function (a) { return a.act + ':' + a.label; }).join('|'); };
@@ -433,9 +433,6 @@ test('countHtml·emptyModel·readOnlyAll', function () {
   assert.strictEqual(pb.emptyModel(5, 0, { q: '강남', scope: 'mine' }).text, '내 작업에서 \'강남\'과 맞는 기관이 없습니다.');
   assert.ok(pb.T.emptyMine.indexOf('[제안 사전준비]') > 0 && pb.T.emptyMine.indexOf('[제안 확정]') < 0 && /나타납니다\.$/.test(pb.T.emptyMine) && pb.T.openMap === '목표/관심 기관 설정 열기' && pb.T.emptyMine.indexOf('목표/관심 기관 설정에서') > 0 && pb.T.emptyMine.indexOf('지역별 공고현황') < 0);
   assert.strictEqual(pb.T.all, '전체', 'headModel이 쓰는 T.all은 남긴다');
-  assert.strictEqual(pb.readOnlyAll([row({ can_check: false }), row({ can_check: false })]), true);
-  assert.strictEqual(pb.readOnlyAll([row({ can_check: false }), row({ can_check: true })]), false);
-  assert.strictEqual(pb.readOnlyAll([]), false);
 });
 
 // ── 오류·성공 문구 ──
@@ -559,7 +556,6 @@ test('현황 표 아래 범례: #pb-info 없음, 범례는 표 상자 뒤, 머�
   assert.ok(SRC.indexOf('paintInfo') < 0 && SRC.indexOf('infoHtml') < 0 && SRC.indexOf('infoStart') < 0);
   const iScroll = HTML.indexOf('id="pb-scroll"'), iLegend = HTML.indexOf('id="pb-legend"');
   assert.ok(iScroll > 0 && iLegend > iScroll, '범례는 #pb-scroll 뒤');
-  assert.ok(HTML.indexOf('id="pb-ro"') < iScroll, '읽기 전용 안내는 표 위');
   assert.ok(pb.legendHtml().indexOf('<span class="pb-lh">표시</span>') === 0);
   assert.ok(/\.pb-legend \.pb-lh \{[^}]*color:var\(--fg\);[^}]*font-weight:700;/.test(HTML));
 });
@@ -730,23 +726,12 @@ test('S3a result_recheck: 옛 완료·진행이 남은 결과발표 칸에만 \'
   assert.ok(pb.cellAria(row(), info28('RESULT'), { mark_cd: 'DONE' }, merged, '').indexOf('추가 확인 필요') < 0);
 });
 
-test('readOnlyAll·preOnly·roText: 개설 전·끝난 줄은 세지 않는다', function () {
-  const pre = function (o) { return row(Object.assign({ state_cd: 'OPEN_PENDING', can_check: false }, o || {})); };
-  const open = function (o) { return row(Object.assign({ can_check: false }, o || {})); };
-  const end = function (o) { return row(Object.assign({ ended: true, can_check: false }, o || {})); };
-  assert.strictEqual(pb.readOnlyAll([pre(), pre()]), false);
-  assert.strictEqual(pb.preOnly([pre(), pre()]), true);
-  assert.strictEqual(pb.roText([pre(), pre()]), pb.T.readOnlyPre);
-  assert.strictEqual(pb.readOnlyAll([pre(), open()]), true);        // 개설 뒤 줄이 있는데 내가 체크할 줄이 없다
-  assert.strictEqual(pb.preOnly([pre(), open()]), false);
-  assert.strictEqual(pb.roText([pre(), open()]), pb.T.readOnly);
-  assert.strictEqual(pb.readOnlyAll([pre(), open({ can_check: true })]), false);
-  assert.strictEqual(pb.roText([pre(), open({ can_check: true })]), '');
-  assert.strictEqual(pb.preOnly([pre(), end()]), true);             // 끝난 줄은 건너뛴다
-  assert.strictEqual(pb.readOnlyAll([end(), end()]), false);        // 끝난 줄만 있으면 안내 없음(의미 변경)
-  assert.strictEqual(pb.preOnly([end()]), false);
-  assert.strictEqual(pb.roText([end()]), '');
-  assert.strictEqual(pb.readOnlyAll([]), false); assert.strictEqual(pb.preOnly([]), false); assert.strictEqual(pb.roText(null), '');
+test('표 위 읽기 전용 안내 삭제: #pb-ro·문구·함수 없음(사용자 12-14, 화면 본문 안내 금지)', function () {
+  assert.ok(HTML.indexOf('pb-ro') < 0, 'index.html에 pb-ro 없음');
+  assert.ok(SRC.indexOf('pb-ro') < 0 && SRC.indexOf('roText') < 0 && SRC.indexOf('readOnlyAll') < 0 && SRC.indexOf('preOnly') < 0);
+  assert.ok(pb.T.readOnly === undefined && pb.T.readOnlyPre === undefined);
+  assert.ok(pb.roText === undefined && pb.readOnlyAll === undefined && pb.preOnly === undefined);
+  assert.ok(SRC.indexOf('담당한 기관이 없습니다. 체크는') < 0 && SRC.indexOf('체크할 칸이 없습니다') < 0);
 });
 
 test('legendHtml(hasPre): 개설 전 줄이 있을 때만 빗금 견본 + 문구, 인자 없으면 기존과 같다', function () {
@@ -757,13 +742,13 @@ test('legendHtml(hasPre): 개설 전 줄이 있을 때만 빗금 견본 + 문구
   assert.strictEqual((on.match(/<svg /g) || []).length, 7);
 });
 
-test('index.html·소스: .pb-t td.is-pre·.sw-pre 규칙(새 hex 없음), #pb-ro·범례를 JS가 매번 채운다', function () {
+test('index.html·소스: .pb-t td.is-pre·.sw-pre 규칙(새 hex 없음), 범례를 JS가 매번 채운다', function () {
   const pre = '.pb-t td.is-pre > .pb-in, .pb-t td.is-pre > .pb-mk {';
   const prog = '.pb-t td[data-mk="IN_PROGRESS"] > .pb-in, .pb-t td[data-mk="IN_PROGRESS"] > .pb-mk {';
   assert.ok(HTML.indexOf(pre) > 0 && HTML.indexOf(prog) > 0 && HTML.indexOf('.pb-legend .sw-pre {') > 0);
   // is-pre 규칙은 값 칸 색(data-mk) 규칙보다 뒤에 있어야 빗금(image)이 shorthand에 지워지지 않는다
   assert.ok(HTML.indexOf(pre) > HTML.indexOf(prog));
-  assert.ok(SRC.indexOf('pb.roText(B.data.rows)') > 0 && SRC.indexOf('pb.legendHtml(!!(B.data') > 0);
+  assert.ok(SRC.indexOf('pb.legendHtml(!!(B.data') > 0);
 });
 
 // ── 정적 검사 ──
@@ -816,7 +801,7 @@ test('prep.openCase·상세 요청 화면 이름: 표에서 연 상세만 prep_d
 // ── index.html (main이 마크업·script·CSS를 넣은 뒤부터 켜진다) ──
 test('index.html: 표 마크업·script 순서·CSS 규칙(들어간 경우에만)', function () {
   if (HTML.indexOf('id="pp-board"') < 0 && HTML.indexOf('js/prepboard.js') < 0) return;
-  ['pp-board', 'pb-title', 'pb-scope', 'pb-q', 'pb-ended', 'pb-count', 'pb-at', 'pb-refresh', 'pb-legend', 'pb-ro', 'pb-err', 'pb-scroll', 'pb-live'].forEach(function (id) {
+  ['pp-board', 'pb-title', 'pb-scope', 'pb-q', 'pb-ended', 'pb-count', 'pb-at', 'pb-refresh', 'pb-legend', 'pb-err', 'pb-scroll', 'pb-live'].forEach(function (id) {
     assert.ok(HTML.indexOf('id="' + id + '"') > 0, id);
   });
   ['pp-root', 'pp-gate', 'pp-wrap', 'pp-list', 'pp-pane', 'pp-case', 'pp-modal'].forEach(function (id) { assert.ok(HTML.indexOf('id="' + id + '"') > 0, id); });
