@@ -1892,6 +1892,13 @@ public class PrepService {
         return visible(me, bidCaseId);
     }
 
+    /** 열람 가능 여부만(예외 없음) — 호출자 트랜잭션을 rollback-only 로 만들지 않는다. 없는 건·못 보는 건 모두 false. */
+    @Transactional(readOnly = true)
+    public boolean canSeeCase(SysUser me, String bidCaseId) {
+        BidPrep p = bidCaseId == null || bidCaseId.isEmpty() || bidCaseId.length() > 64 ? null : mapper.selectPrep(bidCaseId);
+        return p != null && canSee(me, p);
+    }
+
     /** 140 C2 F5 — 관심(비GOAL) 건이고 이 사번이 ♥ 주인·활성 담당이 아니면 true(BidCaseController.detail 이 404 로 숨긴다). 관심 건이 아니면 false. */
     @Transactional(readOnly = true)
     public boolean watchHidden(String empNo, String bidCaseId) {

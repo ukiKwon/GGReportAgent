@@ -279,17 +279,9 @@ public class ProposalWorkspaceService {
         return m;
     }
 
-    /** 기존 사전준비 열람 규칙(PrepService.requireVisible)을 호출만 한다 — 404 면 false, 그 밖의 예외는 그대로. */
+    /** 기존 사전준비 열람 규칙(canSee)을 예외 없이 묻는다 — 404 예외를 삼키면 공유 트랜잭션이 rollback-only 가 되어 500 이 난다. */
     private boolean salesCanSee(SysUser me, String bid) {
-        try {
-            prep.requireVisible(me, bid);
-            return true;
-        } catch (ApiException e) {
-            if (e.getStatus() == 404) {
-                return false;
-            }
-            throw e;
-        }
+        return prep.canSeeCase(me, bid);
     }
 
     private static boolean validBid(String bid) {

@@ -355,6 +355,22 @@ public class ProposalAssignApiTest {
     }
 
     @Test
+    public void access_배정된_담당자는_200_관계없는_계정과_없는_id와_형식_틀린_id는_500이_아니라_404() throws Exception {
+        assignDone(IT, IT_LEAD);
+        MvcResult r = getAs("/bidcases/" + bid + "/access", IT);
+        assertEquals(r.getResponse().getContentAsString(), 200, r.getResponse().getStatus());
+        assertEquals("PROPOSAL_ASSIGNEE", json(r).path("access").path("basis").asText());
+        assertEquals(404, getAs("/bidcases/" + bid + "/access", IT_LEAD_OTHER).getResponse().getStatus());
+        assertEquals(404, getAs("/bidcases/NO-SUCH-CASE/access", IT).getResponse().getStatus());
+        StringBuilder longId = new StringBuilder();
+        for (int i = 0; i < 70; i++) {
+            longId.append('x');
+        }
+        assertEquals(404, getAs("/bidcases/" + longId + "/access", IT).getResponse().getStatus());
+        assertEquals(404, getAs("/bidcases/bad%20id!/access", IT).getResponse().getStatus());
+    }
+
+    @Test
     public void access_관심_건은_내부자만_200이고_배정은_WATCH_CASE로_막힌다() throws Exception {
         jdbc.update("UPDATE BID_PREP SET ORIGIN_CD = 'WATCH', ORIGIN_EMP_NO = ? WHERE BID_CASE_ID = ?", SALES, bid);
         flushCache();
