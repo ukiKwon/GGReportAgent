@@ -983,3 +983,8 @@
 - 현재: app.js applyHome이 pendingHome 소모를 homeItemId 판정 뒤로, 새로고침 때 주소가 시작화면을 열면 시드 지도 탭이 남던 구멍은 dropSeedIfHomed로 막음. 로그인·새로고침 모두 /menus 응답 전에는 nav-booting으로 지도 본문·머리글·탭바·#topbar(기관 분류선택)·#ticker-strip을 가림(index.html:912). 사이드바·상단 헤더는 일부러 안 가림. 화면 시험 3018건 통과, 마스터(시작화면 없음)는 영향 없음. 시험 안내 docs/시험안내/2026-12-14_1900_main_로그인깜빡임.html.
 - 다음 한 걸음: ①사용자가 재빌드·재기동 뒤 대리 A·부장 A로 로그인·Ctrl+F5 시험. ②security·design-reviewer 참고: /menus가 응답 없이 멈추면(fetch timeout 없음, app.js:157)·paintTabs가 applyRoute 전에 예외나 rules 없음으로 일찍 return하면 가림이 안 풀림 → 8~10초 안전 타이머 또는 paintTabs try/finally로 endBoot 보장(frontend-dev-write), body aria-busy 병행 검토. ③느린 응답 때 빈 본문에 '불러오는 중' 표시가 필요한지는 실제로 느린 사례가 보이면 사용자에게 묻기(권장: 그때 추가). ④app.js:1289·1447·783 주석 중복 정리(시험 문자열 단언 같이 수정).
 - 자세히: handoff/agents/frontend-dev/2026-12-14_1825_a53980c9.md·_2.md, 같은 날 security·design-reviewer PUSH-GATE 보고(handoff/agents/security/·design-reviewer/ 19시대), summary handoff/2026-12-14_summary.md `## Session 19:10`.
+
+### 196. 디자이너 없는 팀의 제안서 마무리 흐름 [담당: planner → backend-dev(opus) → design-reviewer] (사용자 12-14 밤3)
+- 현재: Q1 ⓐ·Q2(배정 필수 아님)·Q3(대학교팀·병원팀 분리) 답 받음, 최종본 담당 = 배정 여부(팀 설정 없음), 작업 시작 = 작성기한 첫 저장(팀 결정). 화면규칙 반영 끝(12-14).
+- 다음 한 걸음: 질문 A(빌려 쓰기)·B(영업 최종본 결재 중 디자이너 추가) 답과 대학병원팀 명단 → backend-dev(opus) 설계(최종완료 판정 11곳 등) → design-reviewer 배정 상자·작업함 표시.
+- 자세히: handoff/agents/planner/2026-12-14_2302_aced6d01.md(초안), handoff/agents/planner/2026-12-14_2306_aced6d01.md(196 답 반영 ⑦·⑧), 정본 handoff/agents/history/2026-12-14_밤3_사용자답_빈표·재알림·추측표기·기관정보출처.md 끝.
