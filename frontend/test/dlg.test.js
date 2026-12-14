@@ -50,6 +50,17 @@ test('index.html: .dlg 기본 폭 560, 예외는 --wide 720·--full 뿐', functi
   assert.doesNotMatch(HTML, /\n\s*\.dlg--(s|m|l) \{/);
 });
 
+test('.dlg-cf: 닫기 확인 상자는 노랑 강조(--cf-bg·--cf-line, 2px 실선, 왼쪽 6px 막대)', function () {
+  const m = HTML.match(/\n\s*\.dlg-cf \{([^}]*)\}/);
+  assert.ok(m, '.dlg-cf 규칙');
+  assert.match(m[1], /--cf-bg:#fff3bf/);
+  assert.match(m[1], /--cf-line:#b07f00/);
+  assert.match(m[1], /border:2px solid var\(--cf-line\)/);
+  assert.match(m[1], /border-left-width:6px/);
+  assert.match(m[1], /background:var\(--cf-bg\)/);
+  assert.doesNotMatch(m[1], /dashed/);
+});
+
 test('원문 보기(#doc-modal): .dlg 틀 · 동작 없는 보는 창이라 [닫기]는 오른쪽 아래', function () {
   const s = HTML.indexOf('<div id="doc-modal"');
   const rest = HTML.slice(s);

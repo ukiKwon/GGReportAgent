@@ -4076,7 +4076,8 @@
   .dlg-hint { color:var(--muted); }
   .dlg-err { color:var(--red); }
   .dlg-hint:empty, .dlg-err:empty { display:none; }
-  .dlg-cf { margin:12px 24px; padding:12px 14px; border:1px dashed var(--line-strong); border-radius:var(--r); font-size:15px; line-height:1.5; word-break:keep-all; }
+  /* 닫기 확인 상자 전용 노랑 강조(--cf-*) — 다른 용도로 쓰지 않는다. 배경 #fff3bf 위 --fg #1e2124 약 14:1, --muted #464c53 약 7.6:1 */
+  .dlg-cf { --cf-bg:#fff3bf; --cf-line:#b07f00; margin:12px 24px; padding:12px 14px; background:var(--cf-bg); border:2px solid var(--cf-line); border-left-width:6px; border-radius:var(--r); font-size:15px; line-height:1.5; word-break:keep-all; }
   .dlg-cf p { margin:0; }
   .dlg-cf-row { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
   .dlg-body { flex:1 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; padding:16px 24px; }
