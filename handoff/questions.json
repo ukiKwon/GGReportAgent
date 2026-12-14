@@ -12571,10 +12571,10 @@
         "지금처럼 사번만"
       ],
       "recommend": "",
-      "status": "answered",
+      "status": "done",
       "answer": "비밀번호는 당연히 필수. 비우면 비밀번호 칸 오류·흔들기(서버 비밀번호 확인은 SSO 확정 뒤 — NEXT 35 위험과 별개)",
       "answeredAt": "2026-12-15T00:05",
-      "appliedRef": ""
+      "appliedRef": "90db8da1"
     }
   ]
 }
