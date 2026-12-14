@@ -2,8 +2,10 @@ package com.kbstar.kgi.ggreport.web.service;
 
 import com.kbstar.kgi.ggreport.web.config.BidTargetSettings;
 import com.kbstar.kgi.ggreport.web.domain.BidPrep;
+import com.kbstar.kgi.ggreport.web.domain.OrgUnit;
 import com.kbstar.kgi.ggreport.web.domain.ProposalReq;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
+import com.kbstar.kgi.ggreport.web.mapper.CaseHistoryMapper;
 import com.kbstar.kgi.ggreport.web.mapper.ItAssignMapper;
 import com.kbstar.kgi.ggreport.web.mapper.ProposalReqMapper;
 import com.kbstar.kgi.ggreport.web.mapper.SysUserMapper;
@@ -12,8 +14,10 @@ import com.kbstar.kgi.ggreport.web.support.Ranks;
 import com.kbstar.kgi.ggreport.web.support.Teams;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -43,9 +47,12 @@ public class ProposalAccess {
     private final OrgScope org;
     private final WatchGate watch;
     private final BidTargetSettings settings;
+    private final CaseHistoryMapper history;
 
     public ProposalAccess(ItAssignMapper items, ProposalReqMapper reqs, SysUserMapper users,
-                          BidAssignmentService assignments, OrgScope org, WatchGate watch, BidTargetSettings settings) {
+                          BidAssignmentService assignments, OrgScope org, WatchGate watch, BidTargetSettings settings,
+                          CaseHistoryMapper history) {
+        this.history = history;
         this.items = items;
         this.reqs = reqs;
         this.users = users;
@@ -63,6 +70,7 @@ public class ProposalAccess {
     public static final String ACC_NONE = "NONE", ACC_READ = "READ", ACC_WRITE = "WRITE";
     public static final String B_HEAD = "HEAD", B_DEPT_HEAD = "DEPT_HEAD", B_SALES_ASSIGNEE = "SALES_ASSIGNEE",
             B_SALES_LEAD = "SALES_LEAD", B_SALES_DEPT_READ = "SALES_DEPT_READ", B_PROPOSAL_ASSIGNEE = "PROPOSAL_ASSIGNEE";
+    public static final String B_PROPOSAL_HISTORY = "PROPOSAL_HISTORY";   // 12-14 끝난 건 — 같은 팀 옛 제안서 담당: 2구간 읽기만, 이름 가림
 
     /** 제안서 담당자 쓰기 칸·계획 단계 — 사용자 12-07: 전산·디자이너는 '제안서 작성' 구간을 읽기만(쓰기·업로드는 영업, 담당자 작업은 '제안서 작성' 메뉴). 화면 writable 표시용, 쓰기 관문 없음. */
     public static final Set<String> PROPOSAL_WRITE_COLS = Collections.emptySet();
@@ -131,6 +139,9 @@ public class ProposalAccess {
             viewRequests = new LinkedHashMap<String, Object>();
             viewRequests.put("prep", vp);
             viewRequests.put("after", va);
+        } else if (goal && historyAssignee(me, p)) {   // 12-14 — 끝난 건 같은 팀 옛 제안서 담당: 2구간 읽기만, 열람 요청·배정 없음
+            basis = B_PROPOSAL_HISTORY;
+            proposal = ACC_READ;
         } else {
             return null;
         }
@@ -233,6 +244,71 @@ public class ProposalAccess {
 
     public static boolean isProposalRole(SysUser u) {
         return kindOfRole(u) != null;
+    }
+
+    static final int HISTORY_PEER_MAX = 500;   // IN 목록 상한(Oracle 1000 아래) — 넘으면 본인만(넓히지 않음)
+
+    /**
+     * 12-14 밤 2(사용자 b안) — 이력 [제안서 작업] 탭·[제안서 작업이력 보기]의 '자기 팀' 사번 묶음. 한 자리 — CaseHistoryService.extCases 와 historyAssignee 가 이것만 쓴다.
+     * 빈 집합(=아무 건도 못 봄): me·사번 없음 ∨ kind null ∨ kind ≠ kindOfRole(me) ∨ ctx null ∨ BROKEN ∨ proposalMember 아님(비활성·켜짐에서 IT 인데 소속 기능 IT 아님).
+     * {me}(본인만 = 옛 규칙): 꺼짐(OFF) ∨ 소속 단위 없음·사용 중지 ∨ 단위 수준이 TEAM/DEPT 아님 ∨ IT 인데 단위 기능이 IT 아님 ∨ 인원이 상한 초과.
+     * 그 밖(켜짐): me + 같은 ORG_UNIT_CD(정확히 같은 단위 — 하위 팀 미포함) ∧ kindOfRole = kind 인 사람(비활성 포함 — 옛 담당의 건).
+     * 예외(S1·사용자 답): IT 부장(OrgScope.isItHead — OrgScope.reach 의 B_IT_HEAD 와 같은 판정)은 같은 단위 + 직속 하위 단위의 IT 사람(OrgScope.itMembers, 사용 중 단위만).
+     * 팀은 지금 조직으로 계산한다(당시 팀 기록 없음 — 팀을 옮긴 사람의 옛 건은 새 팀으로 따라간다). ⚠️ X-Emp-No 자기신고 위의 업무 규칙.
+     */
+    static Set<String> historyTeam(SysUser me, String kind, OrgScope.Ctx c) {
+        if (me == null || me.getEmpNo() == null || kind == null || c == null || c.mode == OrgScope.Mode.BROKEN
+                || !kind.equals(kindOfRole(me)) || !proposalMember(me, c.mode != OrgScope.Mode.OFF)) {
+            return Collections.emptySet();
+        }
+        Set<String> out = new HashSet<String>();
+        out.add(me.getEmpNo());
+        if (c.mode != OrgScope.Mode.ON || me.getOrgUnitCd() == null || c.unit == null) {
+            return out;
+        }
+        OrgUnit u = c.unit.get(me.getOrgUnitCd());   // 켜짐 ctx 는 사용 중 단위만 싣는다 — 사용 중지 단위면 null
+        if (u == null || !(OrgScope.LV_TEAM.equals(u.getUnitLevel()) || OrgScope.LV_DEPT.equals(u.getUnitLevel()))
+                || (KIND_IT.equals(kind) && !OrgScope.FN_IT.equals(u.getFuncCd()))) {
+            return out;
+        }
+        if (KIND_IT.equals(kind) && OrgScope.isItHead(me, u)) {
+            out.addAll(OrgScope.itMembers(u.getUnitCd(), c));   // IT 부장 = 부서 + 직속 하위 팀의 전산 사람
+        } else {
+            for (SysUser x : c.all) {
+                if (x.getEmpNo() != null && u.getUnitCd().equals(x.getOrgUnitCd()) && kind.equals(kindOfRole(x))) {
+                    out.add(x.getEmpNo());
+                }
+            }
+        }
+        if (out.size() > HISTORY_PEER_MAX) {
+            return Collections.singleton(me.getEmpNo());
+        }
+        return out;
+    }
+
+    /**
+     * 12-14(사용자 b안) — [제안서 작업이력 보기]: 끝난 건의 '같은 팀'(historyTeam) 누구든 그 종류로 배정됐던 건을 전산·디자이너가 2구간만 읽기.
+     * 요청마다 처음부터, 하나라도 어긋나면 false: 목표 건 ∧ historyTeam 비어 있지 않음 ∧ 그 묶음의 배정 행(ACTIVE 무관) ∧
+     * 3팀 작업(TASKS) 있음 ∧ 끝난 종류(assignments.endedGoal). = CaseHistoryService extCases + requireWorkCase 범위.
+     * 읽기 판정 전용 — 쓰기·결재·내려받기·1·3구간·열람 요청에 쓰지 말 것. ⚠️ X-Emp-No 자기신고 위의 업무 규칙(사칭 방지 아님).
+     */
+    public boolean historyAssignee(SysUser me, BidPrep p) {
+        if (me == null || p == null || me.getEmpNo() == null || !WatchGate.isGoal(p)) {
+            return false;
+        }
+        String kind = kindOfRole(me);   // 한 번만(R2)
+        Set<String> peers = historyTeam(me, kind, org.ctx());
+        if (peers.isEmpty()) {
+            return false;
+        }
+        String bid = p.getBidCaseId();
+        if (history.countEverProposalOf(bid, new ArrayList<String>(peers), kind) < 1) {
+            return false;
+        }
+        if (history.countProposalTasks(bid, CaseHistoryService.workTeams()) < 1) {
+            return false;
+        }
+        return assignments.endedGoal(p);
     }
 
     /** 역할 이름이 그 종류에 맞는가(역할 변경 때 배정을 유지할지 판정). */

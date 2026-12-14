@@ -411,8 +411,11 @@ public class PrepService {
         out.put("agree_doc_count", s.grant || s.proposal ? null : Integer.valueOf(mapper.countValidAttachByTask(bidCaseId, "AGREE_DOC")));
         if (s.proposal) {   // 시나리오 ③ A1 — 제안서 담당: 2구간만. 1구간 키는 두고 값만 비운다(3구간 값은 상세에 없다). 읽기 전용, 사번 가림
             hideSection1(out);
+            if (s.extHistory) {
+                hideNamesForProposalHistory(out);   // 12-14 — 팀 이름만, 영업 담당·결재자 이름 없음, 확정본 내려받기 단서(task_id) 없음
+            }
             scrubEmpNos(out);
-            out.put("view_basis", VIEW_PROPOSAL);
+            out.put("view_basis", s.extHistory ? VIEW_PROPOSAL_HISTORY : VIEW_PROPOSAL);
         }
         if (s.grant) {   // 150 4단계 — 허가로 연 상세: 읽기 전용(viewer.* 는 활성 영업 담당 기준이라 모두 false), 사번 가림
             out.put("open_request", null);   // 지명자 사번·직위·신청 의견 — 1구간 열람 범위 밖(볼 수 없는 사람에게 null 을 주는 기존 모양과 같다)
@@ -1964,15 +1967,20 @@ public class PrepService {
     /** 184 — 끝난 건 이력 열람(같은 팀 영업·영업팀장)으로만 연 상세·이력의 표시값. 감사 TASK_CD 는 컨트롤러가 VIEW_HISTORY 로 남긴다. */
     public static final String VIEW_HISTORY = "CASE_HISTORY";
 
+    /** 12-14 — 끝난 건 같은 팀 옛 제안서 담당(ProposalAccess.historyAssignee)으로만 연 상세: 2구간만·이름 가림·읽기 전용. */
+    public static final String VIEW_PROPOSAL_HISTORY = "PROPOSAL_HISTORY";
+
     /** 열람 판정 결과 — 건 + 어떤 근거로 통과했는가(한 번만 판정). 둘 다 false = canSee. */
     private static final class Seen {
         final BidPrep p;
         final boolean grant;      // 150 4단계 1구간 허가로 통과 — 2구간 값을 비운다
         final boolean proposal;   // 시나리오 ③ A1 — 제안서 담당으로만 통과 — 1구간 값을 비운다(상세만, 이력은 404)
         final boolean history;    // 184 — 끝난 건 이력 열람(historyReadable)으로만 통과 — 읽기 전용, 사번 가림, 감사 TASK_CD VIEW_HISTORY
-        Seen(BidPrep p, boolean grant, boolean proposal) { this(p, grant, proposal, false); }
-        Seen(BidPrep p, boolean grant, boolean proposal, boolean history) {
-            this.p = p; this.grant = grant; this.proposal = proposal; this.history = history;
+        final boolean extHistory; // 12-14 — proposal=true 와 함께만 참: 끝난 건 같은 팀 옛 제안서 담당(이름 가림)
+        Seen(BidPrep p, boolean grant, boolean proposal) { this(p, grant, proposal, false, false); }
+        Seen(BidPrep p, boolean grant, boolean proposal, boolean history) { this(p, grant, proposal, history, false); }
+        Seen(BidPrep p, boolean grant, boolean proposal, boolean history, boolean extHistory) {
+            this.p = p; this.grant = grant; this.proposal = proposal; this.history = history; this.extHistory = extHistory;
         }
     }
 
@@ -2001,6 +2009,9 @@ public class PrepService {
             if (allowProposal && proposalAccess.proposalAssignee(me, p)) {
                 return new Seen(p, false, true);
             }
+            if (allowProposal && proposalAccess.historyAssignee(me, p)) {   // 12-14 — 같은 팀 옛 제안서 담당: s.proposal 가림 + 이름 가림. 상세만(/history 는 allowProposal=false → 404 그대로)
+                return new Seen(p, false, true, false, true);
+            }
         }
         throw ApiException.notFound("prep not found");
     }
@@ -2026,6 +2037,40 @@ public class PrepService {
             for (Object o : (List<Object>) node) {
                 scrubEmpNos(o);
             }
+        }
+    }
+
+    /** 12-14 — 같은 팀 옛 제안서 담당 상세의 사람 이름·내려받기 단서를 비운다(키는 두고 값만). ⚠️ 응답 가리기 — 새 이름 칸이 생기면 여기에 더한다(H40 그물). */
+    @SuppressWarnings("unchecked")
+    private static void hideNamesForProposalHistory(Map<String, Object> out) {
+        out.put("assignees", new ArrayList<Map<String, Object>>());
+        Object pf = out.get("proposal_final");
+        if (pf instanceof List) {
+            for (Object o : (List<Object>) pf) {
+                if (o instanceof Map) {
+                    ((Map<String, Object>) o).put("approver_name", null);
+                    ((Map<String, Object>) o).put("task_id", null);
+                }
+            }
+        }
+        Object lf = out.get("lost_finish");
+        if (lf instanceof Map) {
+            Map<String, Object> copy = new LinkedHashMap<String, Object>((Map<String, Object>) lf);   // 원본이 불변일 수 있어 복사본으로 바꾼다
+            copy.put("by_name", null);
+            copy.put("can_finish", Boolean.FALSE);
+            out.put("lost_finish", copy);
+        }
+        Object ps = out.get("proposal_submit");
+        if (ps instanceof Map) {
+            Map<String, Object> copy = new LinkedHashMap<String, Object>((Map<String, Object>) ps);
+            for (Map.Entry<String, Object> e : copy.entrySet()) {
+                if (e.getValue() instanceof Boolean) {
+                    e.setValue(Boolean.FALSE);
+                } else if (e.getKey().endsWith("_req_id")) {
+                    e.setValue(null);
+                }
+            }
+            out.put("proposal_submit", copy);
         }
     }
 

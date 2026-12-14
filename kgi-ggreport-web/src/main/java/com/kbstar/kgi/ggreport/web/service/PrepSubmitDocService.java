@@ -112,18 +112,22 @@ public class PrepSubmitDocService {
 
     /**
      * 제출서류 열람(읽기 전용) — 기존 규칙(attach.requireViewer) 또는 150 3단계 제안서 담당자(제출서류는 2 제안서 작성 구간). 없거나 못 보면 404.
-     * 반환 true = 제안서 담당자로 통과(BID_ASSIGNMENT 활성 담당에도 있는 사람은 기존 경로가 먼저다). 쓰기 관문(guardWrite·lockWrite)은 이 판정을 쓰지 않는다 — 담당자 쓰기는 404.
+     * 반환 null = 기존 영업 경로, 그 밖 = 제안서 담당자로 통과한 view_basis(PROPOSAL_ASSIGNEE · 12-14 끝난 건 같은 팀 PROPOSAL_HISTORY — BID_ASSIGNMENT 활성 담당에도 있는 사람은 기존 경로가 먼저다).
+     * 쓰기 관문(guardWrite·lockWrite)은 이 판정을 쓰지 않는다 — 담당자 쓰기는 404.
      */
-    private boolean requireDocViewer(SysUser me, String bidCaseId) {
+    private String requireDocViewer(SysUser me, String bidCaseId) {
         if (ProposalAccess.isProposalRole(me) && !assignments.isActiveAssignee(bidCaseId, me.getEmpNo())) {
             BidPrep p = bidCaseId == null || bidCaseId.isEmpty() || bidCaseId.length() > 64 ? null : mapper.selectPrep(bidCaseId);
-            if (p == null || !proposalAccess.proposalAssignee(me, p)) {
-                throw ApiException.notFound("prep not found");
+            if (p != null && proposalAccess.proposalAssignee(me, p)) {
+                return "PROPOSAL_ASSIGNEE";
             }
-            return true;
+            if (p != null && proposalAccess.historyAssignee(me, p)) {   // 12-14 — 같은 팀 옛 제안서 담당: 목록 읽기만(쓰기 관문은 이 판정을 쓰지 않는다)
+                return "PROPOSAL_HISTORY";
+            }
+            throw ApiException.notFound("prep not found");
         }
         attach.requireViewer(me, bidCaseId);
-        return false;
+        return null;
     }
 
     // ── 목록(읽기) ───────────────────────────────────────────────────────
@@ -131,7 +135,8 @@ public class PrepSubmitDocService {
     /** 목록 — 열람 규칙은 첨부 목록과 같다(담당자·자기 팀 영업팀장·영업부장, 그 밖은 404). 감사는 컨트롤러 run 이 응답 전에 남긴다. */
     @Transactional(readOnly = true)
     public Map<String, Object> list(SysUser me, String bidCaseId) {
-        boolean viaProposal = requireDocViewer(me, bidCaseId);
+        String via = requireDocViewer(me, bidCaseId);
+        boolean viaProposal = via != null;
         BidPrep p = mapper.selectPrep(bidCaseId);
         boolean assignee = assignments.isActiveAssignee(bidCaseId, me.getEmpNo());
         boolean stateOk = p != null && PrepService.TASK_STATES.contains(p.getStateCd());
@@ -148,7 +153,7 @@ public class PrepSubmitDocService {
         out.put("na_reasons", naReasonChoices());   // 고를 수 있는 해당 없음 사유(켜진 것만, SORT_NO 순)
         out.put("import", viaProposal ? null : importBlock(bidCaseId, assignee && stateOk));   // 공고에서 가져오기(083) — 열람 권한자 모두에게 보이고 auto_ready 는 can_edit 일 때만 true. 제안서 담당자에게는 공고 파일 안내를 내지 않는다
         if (viaProposal) {
-            out.put("view_basis", "PROPOSAL_ASSIGNEE");   // 컨트롤러가 접근 이력에 via=proposal 을 남기는 근거
+            out.put("view_basis", via);   // 컨트롤러가 접근 이력에 via=proposal 을 남기는 근거
         }
         return out;
     }

@@ -8,8 +8,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -285,5 +287,126 @@ public class OrgScopeTest {
         assertNull(off(IT_LEAD_TEAM).deptCds);
         assertNull(off(IT_MEMBER).deptCds);
         assertNull(off(LEAD_A).deptCds);
+    }
+
+    // ── 12-14 이력 범위(ProposalAccess.historyTeam) — 184 U1~U8 + S1(IT 부장 하위 팀) ──────────────
+
+    private static OrgScope.Ctx ctxOf(OrgScope.Mode mode, List<SysUser> all, Map<String, OrgUnit> units) {
+        return new OrgScope.Ctx(mode, all, units);
+    }
+
+    private static Set<String> setOf(String... x) {
+        return new HashSet<String>(Arrays.asList(x));
+    }
+
+    private static Set<String> histTeam(SysUser me, String kind, OrgScope.Ctx c) {
+        return ProposalAccess.historyTeam(me, kind, c);
+    }
+
+    @Test
+    public void U1_켜짐_디자이너는_같은_단위의_디자이너만_묶인다() {
+        SysUser d2 = user("8470252", "디자이너", "NONE", "사원", "T_SALES_LOCAL");
+        SysUser d2inactive = user("8470253", "디자이너", "NONE", "사원", "T_SALES_LOCAL", "INACTIVE");   // U8 — 비활성도 포함(옛 담당의 건)
+        SysUser d3 = user("8470254", "디자이너", "NONE", "사원", "T_BIZ_COURT");
+        List<SysUser> all = everyone();
+        all.addAll(Arrays.asList(d2, d2inactive, d3));
+        Set<String> t = histTeam(DESIGNER_A, ProposalAccess.KIND_DS, ctxOf(OrgScope.Mode.ON, all, units()));
+        assertEquals(setOf(DESIGNER_A.getEmpNo(), "8470252", "8470253"), t);   // d3(다른 단위)·MEMBER_A(영업팀, 종류 다름) 없음
+    }
+
+    @Test
+    public void U2_켜짐_전산팀원과_전산팀장은_같은_팀_단위끼리_묶이고_형제_팀은_빠진다() {
+        OrgScope.Ctx c = ctxOf(OrgScope.Mode.ON, everyone(), units());
+        Set<String> expect = setOf(IT_MEMBER.getEmpNo(), IT_LEAD_TEAM.getEmpNo());
+        assertEquals(expect, histTeam(IT_MEMBER, ProposalAccess.KIND_IT, c));
+        assertEquals(expect, histTeam(IT_LEAD_TEAM, ProposalAccess.KIND_IT, c));   // 팀장도 TEAM 단위 — 하위 팀 개념 없음
+        assertFalse(histTeam(IT_MEMBER, ProposalAccess.KIND_IT, c).contains(IT_MEMBER_2.getEmpNo()));
+    }
+
+    @Test
+    public void U3_S1_IT_부장은_산하_팀_전산_사람까지_조건_밖_부서_직원은_같은_단위만() {
+        OrgScope.Ctx c = ctxOf(OrgScope.Mode.ON, everyone(), units());
+        Set<String> head = histTeam(IT_HEAD, ProposalAccess.KIND_IT, c);
+        assertEquals(setOf(IT_HEAD.getEmpNo(), IT_LEAD_TEAM.getEmpNo(), IT_MEMBER.getEmpNo(), IT_MEMBER_2.getEmpNo()), head);   // 영업·디자이너 없음
+        // DEPT 소속 일반 전산팀원(부장 아님) = 정확히 같은 단위(부장·자기)만 — 산하 팀 사람은 안 본다
+        SysUser deptMember = user("9100001", "전산팀", "NONE", "대리", IT);
+        List<SysUser> all = everyone();
+        all.add(deptMember);
+        assertEquals(setOf("9100001", IT_HEAD.getEmpNo()),
+                histTeam(deptMember, ProposalAccess.KIND_IT, ctxOf(OrgScope.Mode.ON, all, units())));
+        // DEPT 소속이지만 팀장급(단계 1)인 전산팀장 — 부장 판정(단계 ≥ 2) 미달이라 같은 단위만
+        SysUser deptLead = user("9100002", "전산팀장", "TEAM_LEAD", "팀장", IT);
+        all.add(deptLead);
+        Set<String> lead = histTeam(deptLead, ProposalAccess.KIND_IT, ctxOf(OrgScope.Mode.ON, all, units()));
+        assertTrue(lead.contains("9100002") && lead.contains(IT_HEAD.getEmpNo()) && lead.contains("9100001"));
+        assertFalse(lead.contains(IT_MEMBER.getEmpNo()) || lead.contains(IT_MEMBER_2.getEmpNo()));
+    }
+
+    @Test
+    public void S1_사용_중지_하위_단위의_사람은_부장_묶음에서_빠진다() {
+        Map<String, OrgUnit> u = units();
+        u.remove("T_IT_COURT");   // 켜짐 ctx 는 사용 중 단위만 싣는다 — 중지 = 없음
+        Set<String> head = histTeam(IT_HEAD, ProposalAccess.KIND_IT, ctxOf(OrgScope.Mode.ON, everyone(), u));
+        assertTrue(head.contains(IT_MEMBER.getEmpNo()));
+        assertFalse(head.contains(IT_MEMBER_2.getEmpNo()));
+        // 형제 팀 사람이 팀 단위 전산팀원에게 보이지 않음은 U2 가 본다
+    }
+
+    @Test
+    public void U4_꺼짐은_본인만이다() {
+        OrgScope.Ctx c = ctxOf(OrgScope.Mode.OFF, everyone(), null);
+        assertEquals(setOf(DESIGNER_A.getEmpNo()), histTeam(DESIGNER_A, ProposalAccess.KIND_DS, c));
+        assertEquals(setOf(IT_MEMBER.getEmpNo()), histTeam(IT_MEMBER, ProposalAccess.KIND_IT, c));
+        assertEquals(setOf(IT_HEAD.getEmpNo()), histTeam(IT_HEAD, ProposalAccess.KIND_IT, c));   // 꺼짐에서는 IT 부장도 하위 팀을 넓히지 않는다
+    }
+
+    @Test
+    public void U5_깨짐_비활성_종류_불일치_null_입력은_빈_집합이다() {
+        OrgScope.Ctx broken = ctxOf(OrgScope.Mode.BROKEN, everyone(), Collections.<String, OrgUnit>emptyMap());
+        assertTrue(histTeam(DESIGNER_A, ProposalAccess.KIND_DS, broken).isEmpty());
+        OrgScope.Ctx on = ctxOf(OrgScope.Mode.ON, everyone(), units());
+        SysUser gone = user("8470259", "디자이너", "NONE", "사원", "T_SALES_LOCAL", "INACTIVE");
+        assertTrue(histTeam(gone, ProposalAccess.KIND_DS, on).isEmpty());
+        assertTrue("종류 불일치", histTeam(DESIGNER_A, ProposalAccess.KIND_IT, on).isEmpty());
+        assertTrue("kind null", histTeam(DESIGNER_A, null, on).isEmpty());
+        assertTrue("ctx null", histTeam(DESIGNER_A, ProposalAccess.KIND_DS, null).isEmpty());
+        assertTrue("me null", histTeam(null, ProposalAccess.KIND_DS, on).isEmpty());
+        assertTrue("영업 역할", histTeam(MEMBER_A, ProposalAccess.KIND_DS, on).isEmpty());
+    }
+
+    @Test
+    public void U6_켜짐인데_단위가_없거나_사용_중지면_본인만이다() {
+        SysUser noUnit = user("8470260", "디자이너", "NONE", "사원", null);
+        assertEquals(setOf("8470260"), histTeam(noUnit, ProposalAccess.KIND_DS, ctxOf(OrgScope.Mode.ON, everyone(), units())));
+        SysUser stopped = user("8470261", "디자이너", "NONE", "사원", "T_BIZ_COURT");
+        Map<String, OrgUnit> u = units();
+        u.remove("T_BIZ_COURT");   // 사용 중지 단위 — ctx 에 없음
+        List<SysUser> all = everyone();
+        all.add(stopped);
+        all.add(user("8470262", "디자이너", "NONE", "사원", "T_BIZ_COURT"));
+        assertEquals(setOf("8470261"), histTeam(stopped, ProposalAccess.KIND_DS, ctxOf(OrgScope.Mode.ON, all, u)));
+        // GROUP 수준 단위(TEAM·DEPT 아님)도 본인만
+        SysUser grp = user("8470263", "디자이너", "NONE", "사원", "GRP_INST");
+        List<SysUser> all2 = everyone();
+        all2.add(grp);
+        all2.add(user("8470264", "디자이너", "NONE", "사원", "GRP_INST"));
+        assertEquals(setOf("8470263"), histTeam(grp, ProposalAccess.KIND_DS, ctxOf(OrgScope.Mode.ON, all2, units())));
+    }
+
+    @Test
+    public void U7_켜짐인데_전산_역할이_영업_단위에_있으면_빈_집합이다() {
+        SysUser wrong = user("9100003", "전산팀", "NONE", "대리", "T_SALES_LOCAL");   // proposalMember 아님(소속 기능 SALES)
+        List<SysUser> all = everyone();
+        all.add(wrong);
+        assertTrue(histTeam(wrong, ProposalAccess.KIND_IT, ctxOf(OrgScope.Mode.ON, all, units())).isEmpty());
+    }
+
+    @Test
+    public void U9_인원이_상한을_넘으면_본인만이다() {
+        List<SysUser> all = everyone();
+        for (int i = 0; i < ProposalAccess.HISTORY_PEER_MAX; i++) {
+            all.add(user(String.format("84%05d", i), "디자이너", "NONE", "사원", "T_SALES_LOCAL"));
+        }
+        assertEquals(setOf(DESIGNER_A.getEmpNo()), histTeam(DESIGNER_A, ProposalAccess.KIND_DS, ctxOf(OrgScope.Mode.ON, all, units())));
     }
 }

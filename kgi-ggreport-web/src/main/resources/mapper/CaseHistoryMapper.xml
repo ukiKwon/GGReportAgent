@@ -44,17 +44,19 @@
        AND TEAM IN <foreach collection="teams" item="tm" open="(" separator="," close=")">#{tm}</foreach>
   </select>
 
-  <!-- 그 사람이 한 번이라도 배정됐던(ACTIVE 무관) 목표 건 — 종류(IT/DS)는 지금 역할과 같은 것만. -->
-  <select id="selectEverProposalCases" resultType="string" flushCache="true">
+  <!-- 12-14 b안 — 같은 팀(ProposalAccess.historyTeam) 누구든 한 번이라도 배정됐던(ACTIVE 무관) 목표 건 — 종류(IT/DS)는 지금 역할과 같은 것만. 빈 목록으로 부르지 않는다. -->
+  <select id="selectEverProposalCasesOf" resultType="string" flushCache="true">
     SELECT DISTINCT a.BID_CASE_ID
       FROM BID_IT_ASSIGNMENT a
       JOIN BID_PREP p ON p.BID_CASE_ID = a.BID_CASE_ID AND p.ORIGIN_CD = 'GOAL'
-     WHERE a.EMP_NO = #{empNo} AND a.KIND_CD = #{kindCd}
+     WHERE a.KIND_CD = #{kindCd}
+       AND a.EMP_NO IN <foreach collection="empNos" item="e" open="(" separator="," close=")">#{e}</foreach>
   </select>
 
-  <select id="countEverProposal" resultType="int" flushCache="true">
+  <select id="countEverProposalOf" resultType="int" flushCache="true">
     SELECT COUNT(*) FROM BID_IT_ASSIGNMENT
-     WHERE BID_CASE_ID = #{bidCaseId} AND EMP_NO = #{empNo} AND KIND_CD = #{kindCd}
+     WHERE BID_CASE_ID = #{bidCaseId} AND KIND_CD = #{kindCd}
+       AND EMP_NO IN <foreach collection="empNos" item="e" open="(" separator="," close=")">#{e}</foreach>
   </select>
 
   <!-- 사용 중지 단위도 포함(규칙 29행 '(사용 중지)' 표시). OrgUnitMapper.selectEnabled 는 바꾸지 않는다. -->

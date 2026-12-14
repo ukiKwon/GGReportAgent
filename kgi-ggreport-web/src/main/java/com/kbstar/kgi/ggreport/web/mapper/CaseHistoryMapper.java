@@ -15,7 +15,8 @@ public interface CaseHistoryMapper {
     List<CaseHistoryRef> selectSalesAssignments();
     List<CaseHistoryRef> selectProposalTasks(@Param("teams") List<String> teams);
     int countProposalTasks(@Param("bidCaseId") String bidCaseId, @Param("teams") List<String> teams);
-    List<String> selectEverProposalCases(@Param("empNo") String empNo, @Param("kindCd") String kindCd);
-    int countEverProposal(@Param("bidCaseId") String bidCaseId, @Param("empNo") String empNo, @Param("kindCd") String kindCd);
+    /** empNos 는 비어 있지 않게 부른다(ProposalAccess.historyTeam — 빈 집합이면 호출하지 않는다). */
+    List<String> selectEverProposalCasesOf(@Param("empNos") List<String> empNos, @Param("kindCd") String kindCd);
+    int countEverProposalOf(@Param("bidCaseId") String bidCaseId, @Param("empNos") List<String> empNos, @Param("kindCd") String kindCd);
     List<OrgUnit> selectAllUnits();
 }

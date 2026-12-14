@@ -926,6 +926,29 @@ public class BidAssignmentService {
         if (!lead && !MEMBER_ROLE.equals(r)) {
             return false;
         }
+        if (!endedGoal(p, hp)) {
+            return false;
+        }
+        OrgScope.Reach rc = hp != null ? hp.reach(me) : org.reach(me);
+        if (!inReach(p, rc, hp != null ? hp.caseDepts : null)) {
+            return false;
+        }
+        if (lead && rc != null && rc.deptCds != null) {
+            return true;   // 조직 켜짐 영업팀장 = 자기 부서 끝난 건 전부(규칙 17행)
+        }
+        Set<String> team = hp != null ? hp.team(me) : salesTeamEmpNos(me);
+        return team != null && caseInSet(p, team);
+    }
+
+    /** 목표 건이 끝난 종류인가(CaseHistoryService.endedStatus ≠ null) — historyReadable 과 ProposalAccess.historyAssignee 가 같이 쓴다(한 자리). */
+    public boolean endedGoal(BidPrep p) {
+        return endedGoal(p, null);
+    }
+
+    boolean endedGoal(BidPrep p, HistoryProbe hp) {
+        if (p == null || !WatchGate.isGoal(p)) {
+            return false;
+        }
         Map<String, String> marks;
         if (hp != null) {
             marks = hp.marksOf(p.getBidCaseId());
@@ -943,18 +966,7 @@ public class BidAssignmentService {
                 }
             }
         }
-        if (CaseHistoryService.endedStatus(p.getStateCd(), p.getOpenedAt(), marks, lastCancel) == null) {
-            return false;
-        }
-        OrgScope.Reach rc = hp != null ? hp.reach(me) : org.reach(me);
-        if (!inReach(p, rc, hp != null ? hp.caseDepts : null)) {
-            return false;
-        }
-        if (lead && rc != null && rc.deptCds != null) {
-            return true;   // 조직 켜짐 영업팀장 = 자기 부서 끝난 건 전부(규칙 17행)
-        }
-        Set<String> team = hp != null ? hp.team(me) : salesTeamEmpNos(me);
-        return team != null && caseInSet(p, team);
+        return CaseHistoryService.endedStatus(p.getStateCd(), p.getOpenedAt(), marks, lastCancel) != null;
     }
 
     /**

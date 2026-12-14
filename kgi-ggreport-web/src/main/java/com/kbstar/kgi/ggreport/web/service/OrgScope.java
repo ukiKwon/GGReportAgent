@@ -265,11 +265,20 @@ public class OrgScope implements SmartInitializingSingleton {
             if (LV_TEAM.equals(mine.getUnitLevel())) {
                 return new Reach(Kind.SELF, m, null, EMPTY, EMPTY, itMembers(mine.getUnitCd(), c), null, B_IT_LEAD);
             }
-            if (LV_DEPT.equals(mine.getUnitLevel()) && ApproverRules.level(me) >= 2) {
+            if (isItHead(me, mine)) {
                 return new Reach(Kind.SELF, m, null, EMPTY, EMPTY, itMembers(mine.getUnitCd(), c), null, B_IT_HEAD);
             }
         }
         return self(m);
+    }
+
+    /**
+     * IT 부장 판정 한 자리(B_IT_HEAD) — 전산팀장 역할 ∧ 소속 단위가 IT 기능 부서(DEPT) ∧ 부장급(ApproverRules.level ≥ 2).
+     * reach 와 ProposalAccess.historyTeam(이력 범위)이 같이 쓴다 — 한쪽만 바꾸지 말 것. 활성 여부는 호출자가 본다.
+     */
+    static boolean isItHead(SysUser me, OrgUnit mine) {
+        return me != null && mine != null && IT_LEAD_ROLE.equals(role(me)) && FN_IT.equals(mine.getFuncCd())
+                && LV_DEPT.equals(mine.getUnitLevel()) && ApproverRules.level(me) >= 2;
     }
 
     /** ON·BROKEN 의 자기 자신만 — 부서 거르기는 '어느 부서도 아님'. */

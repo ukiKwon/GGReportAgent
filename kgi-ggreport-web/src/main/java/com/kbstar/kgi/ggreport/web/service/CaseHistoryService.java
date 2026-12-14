@@ -37,7 +37,7 @@ import java.util.TreeSet;
  * 읽기 전용(쓰기 끝점 없음). 개설 전 확정 취소(UNCONFIRM)·진행 중·관심 건은 싣지 않는다(관심 건 이력은 DB 097 뒤, NEXT 159 1a).
  * 개설 전이라도 사유를 적고 [제안 준비 중단](CANCEL)으로 닫은 건은 '중단'으로 싣는다(기획 12-14) — 마지막 종료 사건 종류로 가른다.
  * 보는 사람: 영업팀 = 같은 팀, 영업팀장 = 같은 팀(조직 켜짐일 때 scope=dept 면 자기 부서), 영업부장·본부장·대표 = 조직 범위,
- * 전산·디자이너 = [제안서 작업] 탭만·배정받았던 건만(BID_IT_ASSIGNMENT 행, 종류 = 지금 역할), 그 밖 403.
+ * 전산·디자이너 = [제안서 작업] 탭만·같은 팀 누구든 배정받았던 건(BID_IT_ASSIGNMENT 행, 종류 = 지금 역할, 조직 켜짐 = 같은 소속 단위·IT 부장은 하위 팀 포함, 꺼짐 = 본인만), 그 밖 403.
  * 조직 꺼짐에서는 영업팀장도 team 만(dept 요청 403 SCOPE_DENIED) — 꺼짐은 부서 제한이 없어 전사 건이 열리기 때문(security S1).
  * 열 거르기(연도·기관명·입찰 대상·결과·팀)는 화면이 응답 안에서 한다 — 서버는 열람 범위만(ROW_MAX 상한, 넘으면 truncated).
  * 감사(컨트롤러): 목록 HIST_LIST + 실린 건마다 HIST_LIST_ROW, 상세 HIST_WORK_VIEW, 내려받기 HIST_WORK_DOWNLOAD.
@@ -250,13 +250,24 @@ public class CaseHistoryService {
         return extCases(me, ProposalAccess.kindOfRole(me));
     }
 
-    /** kind = 호출자가 한 번 계산한 kindOfRole(me) — 열람 판정과 자기 팀(myTeam)이 같은 값을 쓴다(security R2). */
+    /**
+     * kind = 호출자가 한 번 계산한 kindOfRole(me) — 열람 판정과 자기 팀(myTeam)이 같은 값을 쓴다(security R2).
+     * 12-14 b안 — 같은 팀(ProposalAccess.historyTeam: 켜짐 = 같은 소속 단위·같은 종류(IT 부장은 하위 팀 포함), 꺼짐 = 본인만, 깨짐·비활성 = 없음) 누구든 배정됐던 건.
+     * ProposalAccess.historyAssignee 와 같은 함수·같은 조건 — 한쪽만 바꾸지 말 것(시험 H29·H31).
+     */
     private Set<String> extCases(SysUser me, String kind) {
-        OrgScope.Mode mode = org.mode();
-        if (kind == null || mode == OrgScope.Mode.BROKEN || !ProposalAccess.proposalMember(me, mode != OrgScope.Mode.OFF)) {
-            return Collections.emptySet();   // fail-closed(ProposalAccess.proposalAssignee 와 같은 조건, 상태 조건만 '끝난 건'으로)
+        Set<String> peers = ProposalAccess.historyTeam(me, kind, org.ctx());
+        if (peers.isEmpty()) {
+            return Collections.emptySet();   // fail-closed
         }
-        return new HashSet<String>(mapper.selectEverProposalCases(me.getEmpNo(), kind));
+        return new HashSet<String>(mapper.selectEverProposalCasesOf(new ArrayList<String>(peers), kind));
+    }
+
+    /** 감사 구분(S2) — ASSIGNED = 본인 배정 행 있음, TEAM = 동료 행만. 사번은 싣지 않는다. 호출 전에 열람 판정을 통과한 뒤에만 부른다. */
+    private String assignedTag(SysUser me, String bid) {
+        String kind = ProposalAccess.kindOfRole(me);
+        if (kind == null || me.getEmpNo() == null) { return "TEAM"; }
+        return mapper.countEverProposalOf(bid, Collections.singletonList(me.getEmpNo()), kind) > 0 ? "ASSIGNED" : "TEAM";
     }
 
     private Map<String, Object> row(BidPrep p, String status, Map<String, PrepBoardCheck> ck, CaseHistoryRef stop,
@@ -290,7 +301,9 @@ public class CaseHistoryService {
         List<String> names = new ArrayList<String>();
         if (sales) { for (CaseHistoryRef r : people) { if (r.getName() != null && !names.contains(r.getName())) { names.add(r.getName()); } } }
         m.put("assignee_names", names);   // 전산·디자이너에게는 빈 목록(옛 제안서 확인과 같은 기준)
-        m.put("can_view_detail", sales);  // 영업 계열은 기관 상세(읽기 전용), 전산·디자이너는 /case-history/work/{bid} 만
+        m.put("can_view_detail", sales);  // [제안 준비] 탭 줄 → 기관 상세 전체(1·2·3구간 읽기 전용) — 영업 계열만(뜻 그대로)
+        // 12-14 [제안서 작업이력 보기](PREP_WRITE 단계) — 작업 탭 행이면 참. 전산·디자이너 행 = extCases ∧ 작업 있음 ∧ 끝남 = ProposalAccess.historyAssignee 범위(H29 '참 ⇒ 상세 200')
+        m.put("can_view_work_stage", TAB_WORK.equals(tab));
         if (TAB_WORK.equals(tab)) {
             List<Map<String, Object>> ts = new ArrayList<Map<String, Object>>();
             if (ws != null) {
@@ -378,7 +391,7 @@ public class CaseHistoryService {
         out.put("teams", files.historyTeams(bid, sales, links));
         out.put("final_files", files.historyFinalFiles(bid, links));
         out.put("final_on", PrepBoardService.kstDate(preps.selectDesignFinalAt(bid)));
-        audit.record(bid, ACT_WORK_VIEW, "OK", p.getStateCd(), null, actor, ui);
+        audit.record(bid, ACT_WORK_VIEW, "OK", p.getStateCd(), sales ? null : assignedTag(me, bid), actor, ui);
         return out;
     }
 
@@ -459,7 +472,7 @@ public class CaseHistoryService {
         }
         out.put("depts", depts);
         PrepService.scrubEmpNos(out);   // 앞으로 키가 늘 때를 막는 장치
-        audit.record(bid, ACT_WORK_DETAIL, "OK", p.getStateCd(), sales ? "SALES" : "ASSIGNED", actor, ui);
+        audit.record(bid, ACT_WORK_DETAIL, "OK", p.getStateCd(), sales ? "SALES" : assignedTag(me, bid), actor, ui);
         return out;
     }
 
@@ -491,7 +504,7 @@ public class CaseHistoryService {
         return new Fetch(f, p.getStateCd());
     }
 
-    /** 없는 건·끝나지 않은 건·작업 없는 건·못 보는 건은 모두 같은 404(존재 은닉). 영업 계열 = 기관 상세와 같은 규칙(canSeeCase), 전산·디자이너 = 배정받았던 건. */
+    /** 없는 건·끝나지 않은 건·작업 없는 건·못 보는 건은 모두 같은 404(존재 은닉). 영업 계열 = 기관 상세와 같은 규칙(canSeeCase), 전산·디자이너 = 같은 팀 누구든 배정받았던 건. */
     private BidPrep requireWorkCase(SysUser me, String v, String bid) {
         return requireWorkCase(me, v, bid, V_EXT.equals(v) ? ProposalAccess.kindOfRole(me) : null);
     }

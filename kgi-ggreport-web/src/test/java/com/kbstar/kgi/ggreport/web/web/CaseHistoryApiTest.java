@@ -1112,4 +1112,424 @@ public class CaseHistoryApiTest {
         assertEquals("다른 팀 팀장 = 없는 건", text(missing), text(otherTeam));
         assertEquals("65자 = 없는 건", text(missing), text(tooLong));
     }
+
+    // ── 12-14 b안(NEXT 184 '버튼 노출' 재설계) — 같은 팀 옛 제안서 담당이 [제안서 작업이력 보기]로 2구간만 읽는다(H20~H42) ──
+    // 건은 조직 꺼짐에서 먼저 만들고(영업 흐름이 꺼짐 기준이라), 켜짐은 그다음에 쓴다. 가상 사용자는 시험 트랜잭션 안에서만 있다.
+
+    private static final String DS2 = "7130599";    // 디자이너2 — T_SALES_LOCAL (DESIGNER 와 같은 단위로 맞춘다)
+    private static final String DS3 = "7130598";    // 디자이너3 — T_BIZ_COURT (다른 단위)
+    private static final String IT_L = "6170433";   // 전산팀장(팀 단위) T_IT_LOCAL
+    private static final String IT_M = "6170488";   // 전산팀원 T_IT_LOCAL
+    private static final String IT_M2 = "6170499";  // 전산팀원 T_IT_COURT(형제 팀)
+    private static final String IT_H = "6170400";   // IT 부장(DEPT D_INST_IT, 부장급)
+    private static final String IT_D = "6170411";   // DEPT 소속 일반 전산팀원(부장 아님)
+
+    private void insertUser(String emp, String name, String role, String grade, String position, String unit) throws Exception {
+        jdbc.update("INSERT INTO USERS (EMP_NO, NAME, ROLE, POSITION_TITLE, APPROVAL_GRADE, STATUS, FAILED_LOGINS, CREATED_AT, UPDATED_AT, ORG_UNIT_CD) "
+                + "VALUES (?,?,?,?,?,'ACTIVE',0,'2026-12-14T00:00:00.000000+00:00','2026-12-14T00:00:00.000000+00:00',?)",
+                emp, name, role, position, grade, unit);
+        flushCache();
+    }
+
+    private void setUnit(String emp, String unit) throws Exception {
+        jdbc.update("UPDATE USERS SET ORG_UNIT_CD=? WHERE EMP_NO=?", unit, emp);
+        flushCache();
+    }
+
+    private void orgOn() throws Exception {
+        jdbc.update("UPDATE COMMON_CODE SET ENABLED = 1 WHERE CODE_GROUP = 'ORG_MODE' AND CODE = 'ENFORCE'");
+        flushCache();
+    }
+
+    private void unitOff(String where) throws Exception {
+        jdbc.update("UPDATE ORG_UNIT SET ENABLED = 0 WHERE " + where);
+        flushCache();
+    }
+
+    /** 건 A(끝난 중단 건 + 3팀 작업 + 동료 DS2 의 해제된 DS 배정 — kind 로 종류를 바꾼다). DESIGNER·DS2 는 T_SALES_LOCAL, DS3 은 T_BIZ_COURT. 조직은 아직 꺼짐. */
+    private String peerCase(String kind) throws Exception {
+        String bid = stopped(INST);
+        workTasks(bid, INST);
+        insertUser(DS2, "가상디자이너2", "디자이너", "NONE", "사원", "T_SALES_LOCAL");
+        insertUser(DS3, "가상디자이너3", "디자이너", "NONE", "사원", "T_BIZ_COURT");
+        setUnit(DESIGNER, "T_SALES_LOCAL");
+        itAssign(bid, DS2, kind, 0);
+        return bid;
+    }
+
+    private int sc(MvcResult r) {
+        return r.getResponse().getStatus();
+    }
+
+    /** 다섯 끝점 — 목록·팝업·상세 확인·기관 상세·access·제출서류 목록 — 이 모두 열려 있다. */
+    private void assertOpenAll(String bid, String emp) throws Exception {
+        JsonNode l = json(histGet("/case-history", emp));
+        assertNotNull(emp + " 목록에 있다", row(l, bid));
+        assertEquals(emp, 200, sc(histGet("/case-history/work/" + bid, emp)));
+        assertEquals(emp, 200, sc(detailGet(bid, emp)));
+        assertEquals(emp, 200, sc(histGet("/bidcases/" + bid + "/prep", emp)));
+        assertEquals(emp, 200, sc(getAs("/bidcases/" + bid + "/access", emp)));
+        assertEquals(emp, 200, sc(getAs("/bidcases/" + bid + "/prep/submit-docs", emp)));
+    }
+
+    /** 위 끝점이 모두 닫혀 있다(목록에 없고 나머지는 404). */
+    private void assertHiddenAll(String bid, String emp) throws Exception {
+        MvcResult l = histGet("/case-history", emp);
+        assertEquals(emp, 200, sc(l));
+        assertNull(emp + " 목록에 없다", row(json(l), bid));
+        assertEquals(emp, 404, sc(histGet("/case-history/work/" + bid, emp)));
+        assertEquals(emp, 404, sc(detailGet(bid, emp)));
+        assertEquals(emp, 404, sc(histGet("/bidcases/" + bid + "/prep", emp)));
+        assertEquals(emp, 404, sc(getAs("/bidcases/" + bid + "/access", emp)));
+        assertEquals(emp, 404, sc(getAs("/bidcases/" + bid + "/prep/submit-docs", emp)));
+    }
+
+    @Test
+    public void H20_본인_해제_배정만으로도_상세는_PROPOSAL_HISTORY로_열리고_이름과_내려받기_단서가_없다() throws Exception {
+        String bid = stopped(INST);
+        workTasks(bid, INST);
+        memos(bid);
+        itAssign(bid, DESIGNER, "DS", 0);   // 꺼짐 = 본인만
+        MvcResult r = histGet("/bidcases/" + bid + "/prep", DESIGNER);
+        assertEquals(text(r), 200, sc(r));
+        JsonNode j = json(r);
+        assertEquals("PROPOSAL_HISTORY", j.path("view_basis").asText());
+        assertEquals(0, j.path("tasks").size());
+        assertEquals(0, j.path("stages").size());
+        assertEquals(0, j.path("assignees").size());
+        assertTrue(j.path("confirmed_by").isNull());
+        assertTrue(j.path("case_status").isNull());
+        assertNull(firstEmpNoKey(j));
+        for (JsonNode f : j.path("proposal_final")) {
+            assertTrue(f.path("approver_name").isNull());
+            assertTrue(f.path("task_id").isNull());
+        }
+        for (java.util.Map.Entry<String, JsonNode> e : iterable(j.path("viewer").fields())) {
+            if (e.getValue().isBoolean()) { assertFalse("viewer." + e.getKey(), e.getValue().asBoolean()); }
+        }
+        assertFalse("영업 담당 이름이 없다", text(r).contains("윤서준"));
+        assertFalse("확정본 결재자 이름이 없다", text(r).contains("표부장"));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD='VIEW' AND TASK_CD='VIEW_PROP_HISTORY' AND OUTCOME='OK' AND BID_CASE_ID=? AND ACTOR_EMP_NO=?", bid, DESIGNER));
+        // H30 — 접근 이력은 ' nobid=E' 로 끝난다(사번·이름 없음)
+        assertEquals(1, count("SELECT COUNT(*) FROM ACCESS_LOG WHERE EVENT_TYPE='API' AND REQ_PATH=? AND DETAIL LIKE '% nobid=E'", "/bidcases/" + bid + "/prep"));
+        assertEquals(0, count("SELECT COUNT(*) FROM ACCESS_LOG WHERE EVENT_TYPE='API' AND REQ_PATH=? AND DETAIL LIKE ?", "/bidcases/" + bid + "/prep", "%" + DESIGNER + "%"));
+    }
+
+    private static <T> Iterable<T> iterable(final Iterator<T> it) {
+        return new Iterable<T>() { @Override public Iterator<T> iterator() { return it; } };
+    }
+
+    @Test
+    public void H20b_H20c_협약_완료_건은_해제된_배정이면_PROPOSAL_HISTORY_활성_배정이면_PROPOSAL_ASSIGNEE다() throws Exception {
+        String bid = opened(INST);   // 활성 상태(IN_PROGRESS)
+        mark(bid, "CEREMONY", "DONE");
+        workTasks(bid, INST);
+        itAssign(bid, DESIGNER, "DS", 0);
+        MvcResult a = histGet("/bidcases/" + bid + "/prep", DESIGNER);
+        assertEquals(text(a), 200, sc(a));
+        assertEquals("PROPOSAL_HISTORY", json(a).path("view_basis").asText());
+        jdbc.update("UPDATE BID_IT_ASSIGNMENT SET ACTIVE_YN=1 WHERE BID_CASE_ID=? AND EMP_NO=?", bid, DESIGNER);
+        flushCache();
+        MvcResult b = histGet("/bidcases/" + bid + "/prep", DESIGNER);
+        assertEquals(text(b), 200, sc(b));
+        assertEquals("지금 동작 고정 — 활성 담당은 기존 경로", "PROPOSAL_ASSIGNEE", json(b).path("view_basis").asText());
+    }
+
+    @Test
+    public void H21_H22_H23_H23b_H24_H28_닫히는_경로() throws Exception {
+        // H21 종류가 다른 배정(DS 역할인데 IT 행) / H22 배정 없는 디자이너
+        String a = stopped(INST);
+        workTasks(a, INST);
+        itAssign(a, DESIGNER, "IT", 0);
+        assertEquals(404, sc(histGet("/bidcases/" + a + "/prep", DESIGNER)));
+        assertEquals(404, sc(getAs("/bidcases/" + a + "/access", DESIGNER)));
+        assertEquals(404, sc(getAs("/bidcases/" + a + "/prep/submit-docs", DESIGNER)));
+        assertEquals(404, sc(histGet("/bidcases/" + a + "/prep", ADMIN)));   // H22 — 배정받은 적 없는 전산 계열
+        // H23 진행 중(끝나지 않은) 건 + 해제된 DS 배정
+        String run = opened(INST2);
+        workTasks(run, INST2);
+        itAssign(run, DESIGNER, "DS", 0);
+        assertEquals(404, sc(histGet("/bidcases/" + run + "/prep", DESIGNER)));
+        // H13 처럼 결과를 지워 되돌린 건
+        mark(run, "RESULT", "LOST");
+        assertEquals(200, sc(histGet("/bidcases/" + run + "/prep", DESIGNER)));
+        jdbc.update("DELETE FROM BID_PREP_CHECK WHERE BID_CASE_ID=? AND COL_CD='RESULT'", run);
+        flushCache();
+        assertEquals(404, sc(histGet("/bidcases/" + run + "/prep", DESIGNER)));
+        // H23b 끝난 건이지만 3팀 작업(TASKS)이 없음
+        String noTask = stopped(INST);
+        jdbc.update("DELETE FROM TASKS WHERE BID_CASE_ID=?", noTask);
+        itAssign(noTask, DESIGNER, "DS", 0);
+        assertEquals(404, sc(histGet("/bidcases/" + noTask + "/prep", DESIGNER)));
+        // H24 사유·행위자 줄은 계속 닫혀 있다
+        String ok = stopped(INST);
+        workTasks(ok, INST);
+        itAssign(ok, DESIGNER, "DS", 0);
+        assertEquals(200, sc(histGet("/bidcases/" + ok + "/prep", DESIGNER)));
+        assertEquals(404, sc(getAs("/bidcases/" + ok + "/prep/history", DESIGNER)));
+        // H28 비활성 사용자
+        jdbc.update("UPDATE USERS SET STATUS='LOCKED' WHERE EMP_NO=?", DESIGNER);
+        flushCache();
+        assertTrue("비활성이면 열리지 않는다", sc(histGet("/bidcases/" + ok + "/prep", DESIGNER)) != 200);
+    }
+
+    @Test
+    public void H31_켜짐_같은_단위_디자이너가_맡았던_건은_목록_팝업_상세확인_기관상세_access_제출서류가_모두_열린다() throws Exception {
+        String bid = peerCase("DS");
+        orgOn();
+        MvcResult lr = histGet("/case-history", DESIGNER);
+        assertEquals(text(lr), 200, sc(lr));
+        JsonNode row = row(json(lr), bid);
+        assertNotNull("같은 단위 동료의 건이 목록에 있다", row);
+        assertTrue(row.path("can_view_work_stage").asBoolean());
+        assertFalse("기관 상세 전체(영업 계열 전용)는 열리지 않는다", row.path("can_view_detail").asBoolean());
+        assertOpenAll(bid, DESIGNER);
+        JsonNode d = json(detailGet(bid, DESIGNER));
+        assertEquals("디자이너", d.path("my_team").asText());
+        assertTrue(deptOf(d, "디자이너").path("own").asBoolean());
+        assertFalse(deptOf(d, "영업").path("own").asBoolean());
+        assertEquals("PROPOSAL_HISTORY", json(histGet("/bidcases/" + bid + "/prep", DESIGNER)).path("view_basis").asText());
+        assertEquals("assertOpenAll 의 1회 + 위 1회", 2, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD='VIEW' AND TASK_CD='VIEW_PROP_HISTORY' AND OUTCOME='OK' AND BID_CASE_ID=? AND ACTOR_EMP_NO=?", bid, DESIGNER));
+        // S2 — 본인 배정 행이 없고 동료 행만이라 감사 구분은 TEAM(사번은 싣지 않는다)
+        assertTrue(count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD='HIST_WORK_VIEW' AND OUTCOME='OK' AND TASK_CD='TEAM' AND BID_CASE_ID=? AND ACTOR_EMP_NO=?", bid, DESIGNER) >= 1);
+        assertTrue(count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD=? AND OUTCOME='OK' AND TASK_CD='TEAM' AND BID_CASE_ID=? AND ACTOR_EMP_NO=?", D_ACT, bid, DESIGNER) >= 1);
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD IN ('HIST_WORK_VIEW','HIST_WORK_DETAIL') AND TASK_CD='ASSIGNED' AND BID_CASE_ID=?", bid));
+        // 본인 행이 있으면 ASSIGNED
+        itAssign(bid, DESIGNER, "DS", 0);
+        assertEquals(200, sc(detailGet(bid, DESIGNER)));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD=? AND OUTCOME='OK' AND TASK_CD='ASSIGNED' AND BID_CASE_ID=? AND ACTOR_EMP_NO=?", D_ACT, bid, DESIGNER));
+    }
+
+    @Test
+    public void H32_H33_H34_H35_H37_H38_범위_밖은_모두_404다() throws Exception {
+        // H32 배정자가 다른 단위
+        String a = peerCase("DS");
+        setUnit(DS2, "T_BIZ_COURT");
+        orgOn();
+        assertHiddenAll(a, DESIGNER);
+        // H37 켜진 뒤 같은 단위로 돌려놓으면 열리고, 다시 다른 단위로 옮기면(지금 조직 기준) 닫힌다
+        setUnit(DS2, "T_SALES_LOCAL");
+        assertOpenAll(a, DESIGNER);
+        setUnit(DS2, "T_BIZ_COURT");
+        assertHiddenAll(a, DESIGNER);
+        // H34 단위가 사용 중지면 본인만
+        setUnit(DS2, "T_SALES_LOCAL");
+        unitOff("UNIT_CD='T_SALES_LOCAL'");
+        assertHiddenAll(a, DESIGNER);
+    }
+
+    @Test
+    public void H33_꺼짐은_본인만이라_동료_건은_404다() throws Exception {
+        String a = peerCase("DS");   // 조직 꺼짐 그대로
+        assertHiddenAll(a, DESIGNER);
+        itAssign(a, DESIGNER, "DS", 0);   // 본인 행이 있으면 열린다(옛 규칙)
+        assertOpenAll(a, DESIGNER);
+    }
+
+    @Test
+    public void H35_동료의_배정_종류가_IT면_디자이너에게_404다() throws Exception {
+        String a = peerCase("IT");
+        orgOn();
+        assertHiddenAll(a, DESIGNER);
+    }
+
+    @Test
+    public void H38_조직이_깨지면_목록은_비고_상세는_404다() throws Exception {
+        String a = peerCase("DS");
+        orgOn();
+        assertOpenAll(a, DESIGNER);
+        unitOff("UNIT_LEVEL='DEPT'");   // 사용 중 DEPT 0 = BROKEN
+        MvcResult l = histGet("/case-history", DESIGNER);
+        assertEquals(text(l), 200, sc(l));
+        assertEquals(0, json(l).path("rows").size());
+        assertEquals(404, sc(histGet("/bidcases/" + a + "/prep", DESIGNER)));
+        assertEquals(404, sc(histGet("/case-history/work/" + a, DESIGNER)));
+    }
+
+    @Test
+    public void H36_S1_전산_팀과_IT_부장_범위_형제_팀_조건_밖_부서_직원_사용_중지_하위_단위() throws Exception {
+        String b = stopped(INST);    // 건 B — T_IT_LOCAL 전산팀원이 맡았던 건
+        workTasks(b, INST);
+        String c = stopped(INST2);   // 건 C — 형제 팀(T_IT_COURT) 전산팀원이 맡았던 건
+        workTasks(c, INST2);
+        insertUser(IT_L, "가상전산팀장", "전산팀장", "TEAM_LEAD", "팀장", "T_IT_LOCAL");
+        insertUser(IT_M, "가상전산팀원1", "전산팀", "NONE", "사원", "T_IT_LOCAL");
+        insertUser(IT_M2, "가상전산팀원2", "전산팀", "NONE", "사원", "T_IT_COURT");
+        insertUser(IT_H, "가상전산부장", "전산팀장", "DEPT_HEAD", "부장", "D_INST_IT");
+        insertUser(IT_D, "가상전산부서원", "전산팀", "NONE", "사원", "D_INST_IT");
+        itAssign(b, IT_M, "IT", 0);
+        itAssign(c, IT_M2, "IT", 0);
+        orgOn();
+        assertOpenAll(b, IT_L);        // 같은 팀 단위 — 전산팀장도 동료
+        assertOpenAll(b, IT_M);
+        assertHiddenAll(c, IT_L);      // 형제 팀 건은 닫힘
+        assertHiddenAll(b, IT_M2);
+        assertOpenAll(c, IT_M2);
+        assertOpenAll(b, IT_H);        // S1 — IT 부장은 산하 팀 전산팀원 건을 모두 본다
+        assertOpenAll(c, IT_H);
+        assertHiddenAll(b, IT_D);      // DEPT 소속 일반 전산팀원 — 정확히 같은 단위만이라 하위 팀 건은 404
+        assertHiddenAll(c, IT_D);
+        unitOff("UNIT_CD='T_IT_COURT'");   // 사용 중지 하위 단위는 부장 묶음에서 빠진다
+        assertOpenAll(b, IT_H);
+        assertHiddenAll(c, IT_H);
+    }
+
+    @Test
+    public void H29_버튼이_켜진_행은_상세가_모두_200이다_디자이너_켜짐_전산_켜짐_꺼짐() throws Exception {
+        // 디자이너·켜짐
+        String a = peerCase("DS");
+        String b = stopped(INST2);   // 건 만들기는 조직 꺼짐에서 먼저(켜짐이면 팀 결재선 409)
+        workTasks(b, INST2);
+        insertUser(IT_M, "가상전산팀원1", "전산팀", "NONE", "사원", "T_IT_LOCAL");
+        insertUser(IT_L, "가상전산팀장", "전산팀장", "TEAM_LEAD", "팀장", "T_IT_LOCAL");
+        insertUser(IT_H, "가상전산부장", "전산팀장", "DEPT_HEAD", "부장", "D_INST_IT");
+        itAssign(b, IT_M, "IT", 0);
+        orgOn();
+        int shown = 0;
+        for (JsonNode r : json(histGet("/case-history", DESIGNER)).path("rows")) {
+            if (r.path("can_view_work_stage").asBoolean()) {
+                shown++;
+                assertEquals(r.path("bid_case_id").asText(), 200, sc(histGet("/bidcases/" + r.path("bid_case_id").asText() + "/prep", DESIGNER)));
+            }
+        }
+        assertTrue("버튼이 켜진 행이 있어야 불변식이 의미가 있다", shown >= 1);
+        // 전산·켜짐(IT 부장 포함)
+        for (String emp : new String[]{IT_M, IT_L, IT_H}) {
+            int n = 0;
+            for (JsonNode r : json(histGet("/case-history", emp)).path("rows")) {
+                if (r.path("can_view_work_stage").asBoolean()) {
+                    n++;
+                    assertEquals(emp + " " + r.path("bid_case_id").asText(), 200, sc(histGet("/bidcases/" + r.path("bid_case_id").asText() + "/prep", emp)));
+                }
+            }
+            assertTrue(emp + " 버튼이 켜진 행", n >= 1);
+        }
+        assertNotNull(a);
+    }
+
+    @Test
+    public void H29b_꺼짐에서도_본인_행만_목록에_있고_버튼이_켜진_행은_상세가_200이다() throws Exception {
+        String own = stopped(INST);
+        workTasks(own, INST);
+        String other = stopped(INST2);
+        workTasks(other, INST2);
+        insertUser(IT_M, "가상전산팀원1", "전산팀", "NONE", "사원", "T_IT_LOCAL");
+        insertUser(IT_L, "가상전산팀장", "전산팀장", "TEAM_LEAD", "팀장", "T_IT_LOCAL");
+        itAssign(own, IT_M, "IT", 0);
+        itAssign(other, IT_L, "IT", 0);   // 꺼짐 = 본인만 — IT_M 에게 other 는 없다
+        JsonNode l = json(histGet("/case-history", IT_M));
+        assertNotNull(row(l, own));
+        assertNull(row(l, other));
+        for (JsonNode r : l.path("rows")) {
+            if (r.path("can_view_work_stage").asBoolean()) {
+                assertEquals(200, sc(histGet("/bidcases/" + r.path("bid_case_id").asText() + "/prep", IT_M)));
+            }
+        }
+        assertEquals(404, sc(histGet("/bidcases/" + other + "/prep", IT_M)));
+    }
+
+    @Test
+    public void H40_이름_가림_그물_탈락_마무리_확정본_결재자_입찰_없음_알림이_실제로_있어도_가려진다() throws Exception {
+        // 활성 상태 + 결과 탈락(끝난 종류 DROPPED) + 탈락 마무리 + 확정본 결재자 + 입찰 없음 회차
+        String bid = opened(INST);   // 담당 윤서준(MEMBER2), 활성
+        mark(bid, "RESULT", "LOST");
+        workTasks(bid, INST);
+        jdbc.update("INSERT INTO BID_PREP_LOST_FINISH (BID_CASE_ID, RESULT_REV_NO, ACTOR_EMP_NO, ACTOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, NOTIFIED_CNT, FINISHED_AT)"
+                + " VALUES (?, 1, ?, '가상마무리자', 0, 'prep_board', 'lost_finish', 1, 0, ?)", bid, MEMBER2, today() + "T10:00:00+09:00");
+        jdbc.update("UPDATE INSTITUTIONS SET LAST_BID = ? WHERE INSTITUTION_ID = ?", "2022-10-18", INST);
+        jdbc.update("INSERT INTO NOTICE_ROUND (INSTITUTION_ID, ROUND_SEQ, SOURCE_CD, ANCHOR_LAST_BID, OPENED_AT, OPENED_BY, CLOSED_AT, CLOSE_REASON_CD, CLOSED_BY, CLOSED_LAST_BID)"
+                + " VALUES (?, 1, 'INST_DATA', '2022-10-18', '2026-11-18T09:00:00+09:00', ?, ?, 'NO_BID', ?, '2022-10-18')",
+                INST, LEAD, today() + "T10:00:00+09:00", LEAD);
+        for (int rev = 1; rev <= 2; rev++) {
+            jdbc.update("INSERT INTO NOTICE_ROUND_LOG (INSTITUTION_ID, ROUND_SEQ, REV_NO, STATUS_CD, ACTIVE_PREP, SNAP_DUE_CONFIRMED, HANDLER_EMP_NO, HANDLER_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, HANDLED_AT)"
+                    + " VALUES (?, 1, ?, ?, 1, 0, ?, '가상기록자', 0, 'bid_notice', 'save_confirmed', 1, ?)",
+                    INST, rev, rev == 1 ? "DELAYED" : "NO_BID", LEAD, today() + "T10:00:00+09:00");
+        }
+        insertUser(DS2, "가상디자이너2", "디자이너", "NONE", "사원", "T_SALES_LOCAL");
+        setUnit(DESIGNER, "T_SALES_LOCAL");
+        itAssign(bid, DS2, "DS", 0);
+        // 시험 데이터가 정말 알림을 만든다는 확인 — 꺼짐에서 활성 담당 영업이 열면 알림이 있다(없으면 아래 null 단정이 아무것도 못 지킨다)
+        JsonNode sales = json(histGet("/bidcases/" + bid + "/prep", MEMBER2));
+        assertTrue("준비 데이터가 입찰 없음 알림을 만든다: " + sales.path("nobid_notice"), sales.path("nobid_notice").path("applicable").asBoolean());
+        orgOn();
+        MvcResult r = histGet("/bidcases/" + bid + "/prep", DESIGNER);
+        assertEquals(text(r), 200, sc(r));
+        JsonNode j = json(r);
+        assertEquals("PROPOSAL_HISTORY", j.path("view_basis").asText());
+        assertTrue("입찰 없음 알림은 닫힌다", j.path("nobid_notice").isNull());
+        assertTrue(j.path("case_status").isNull());
+        assertTrue(j.path("stage_name").isNull());
+        assertTrue(j.path("end_kind").isNull());
+        assertTrue("탈락 마무리 이름이 가려진다", j.path("lost_finish").path("by_name").isNull());
+        assertFalse(j.path("lost_finish").path("can_finish").asBoolean());
+        for (JsonNode f : j.path("proposal_final")) {
+            assertTrue(f.path("approver_name").isNull());
+            assertTrue(f.path("task_id").isNull());
+        }
+        for (java.util.Map.Entry<String, JsonNode> e : iterable(j.path("proposal_submit").fields())) {
+            if (e.getValue().isBoolean()) { assertFalse("proposal_submit." + e.getKey(), e.getValue().asBoolean()); }
+        }
+        String body = text(r);
+        for (String name : new String[]{"가상마무리자", "표부장", "윤서준", "가상기록자"}) {
+            assertFalse("이름이 샌다: " + name, body.contains(name));
+        }
+        assertNull(firstEmpNoKey(j));
+        assertEquals(0, j.path("assignees").size());
+        assertEquals(1, count("SELECT COUNT(*) FROM ACCESS_LOG WHERE EVENT_TYPE='API' AND REQ_PATH=? AND DETAIL LIKE '% nobid=E'", "/bidcases/" + bid + "/prep"));
+    }
+
+    @Test
+    public void H41_H42_access는_2구간_읽기만_제출서류는_읽기_전용이고_via가_남는다() throws Exception {
+        String a = peerCase("DS");
+        orgOn();
+        MvcResult ac = getAs("/bidcases/" + a + "/access", DESIGNER);
+        assertEquals(text(ac), 200, sc(ac));
+        JsonNode aj = json(ac).path("access");   // 응답은 {bid_case_id, access:{basis,sections,…}}
+        assertEquals("PROPOSAL_HISTORY", aj.path("basis").asText());
+        assertEquals("NONE", aj.path("sections").path("prep").asText());
+        assertEquals("READ", aj.path("sections").path("proposal").asText());
+        assertEquals("NONE", aj.path("sections").path("after").asText());
+        assertTrue(aj.path("view_requests").isNull());
+        assertFalse(aj.path("proposal_assign").path("enabled").asBoolean());
+        MvcResult sd = getAs("/bidcases/" + a + "/prep/submit-docs", DESIGNER);
+        assertEquals(text(sd), 200, sc(sd));
+        JsonNode sj = json(sd);
+        assertFalse(sj.path("can_edit").asBoolean());
+        assertFalse(sj.path("can_check").asBoolean());
+        assertTrue(sj.path("import").isNull());
+        assertEquals("PROPOSAL_HISTORY", sj.path("view_basis").asText());
+        assertTrue(count("SELECT COUNT(*) FROM ACCESS_LOG WHERE EVENT_TYPE='API' AND REQ_PATH=? AND DETAIL LIKE '% via=proposal'", "/bidcases/" + a + "/prep/submit-docs") >= 1);
+    }
+
+    @Test
+    public void H39_읽기가_열려도_쓰기는_모두_막히고_행_수가_그대로다() throws Exception {
+        String a = peerCase("DS");
+        orgOn();
+        assertEquals(200, sc(histGet("/bidcases/" + a + "/prep", DESIGNER)));
+        int attach = count("SELECT COUNT(*) FROM BID_PREP_ATTACH");
+        int checks = count("SELECT COUNT(*) FROM BID_PREP_CHECK");
+        int assign = count("SELECT COUNT(*) FROM BID_ASSIGNMENT");
+        int itAssign = count("SELECT COUNT(*) FROM BID_IT_ASSIGNMENT");
+        tryWrites(a, DESIGNER, true);
+        assertEquals(404, sc(getAs("/bidcases/" + a + "/proposal-workspace", DESIGNER)));
+        assertEquals(404, sc(getAs("/bidcases/" + a + "/prep/history", DESIGNER)));
+        assertEquals(404, sc(getAs("/bidcases/" + a + "/prep/attachments", DESIGNER)));
+        assertEquals(attach, count("SELECT COUNT(*) FROM BID_PREP_ATTACH"));
+        assertEquals(checks, count("SELECT COUNT(*) FROM BID_PREP_CHECK"));
+        assertEquals(assign, count("SELECT COUNT(*) FROM BID_ASSIGNMENT"));
+        assertEquals(itAssign, count("SELECT COUNT(*) FROM BID_IT_ASSIGNMENT"));
+        assertEquals("CANCELLED", state(a));
+    }
+
+    @Test
+    public void H43_관심_건은_배정_행이_있어도_404다() throws Exception {
+        String a = peerCase("DS");
+        jdbc.update("UPDATE BID_PREP SET ORIGIN_CD = 'WATCH' WHERE BID_CASE_ID = ?", a);
+        orgOn();
+        assertEquals(404, sc(histGet("/bidcases/" + a + "/prep", DESIGNER)));
+        assertEquals(404, sc(getAs("/bidcases/" + a + "/access", DESIGNER)));
+        assertEquals(404, sc(getAs("/bidcases/" + a + "/prep/submit-docs", DESIGNER)));
+        assertEquals(404, sc(histGet("/case-history/work/" + a, DESIGNER)));
+        assertNull(row(json(histGet("/case-history", DESIGNER)), a));
+    }
 }
