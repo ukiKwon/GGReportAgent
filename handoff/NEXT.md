@@ -953,7 +953,8 @@
 - 12-15 data-auditor: heads.json 지자체 경력은 글자형이라(from 없음) 서버가 400으로 거절했을 가능성 큼(약 110곳) — load_heads 그대로 재실행은 소용없고, 글자 속 '(YYYY.MM~YYYY.MM)'을 기간으로 풀지 planner 결정 필요. ③ contractEnd=공고일 확인(낙찰 결과는 아직 못 봄). 근거 handoff/agents/data-auditor/ 12-14 22시대 보고.
 - 12-15 planner: 경력 기간 풀기 규칙 정함(handoff/agents/planner/2026-12-14_2342_abb18e80.md 4절 ③ — 끝 괄호의 연·월 범위만, 낱말 붙은 연도·대수는 안 풂, 열린 끝은 현 직위와 같을 때만 현직). 자동으로 풀리는 기관은 6곳 안팎. 화면규칙은 입찰 현황판.md '기관장 카드'에 반영.
 - 12-15 새벽 Q-다 ⓑ 답: 기간 없는 수집 경력은 글자 그대로 싣고 기간 '미상', 목록 맨 뒤. 시작 연도 필수는 손 입력 때만(수집 줄을 고쳐 저장하면 손 입력). 낱말 붙은 연도('재보궐'·'명예퇴직')도 미상으로 싣는다. 풀기 규칙은 입찰 현황판.md '기관장 카드' 그대로(planner aa15bbbd 4절 3)).
-- 다음 한 걸음: ~~Q-다 답 →~~ backend-dev(sonnet) — 경력 저장에서 '수집 적재' 경로만 시작 없음 허용(손 입력 400 유지)·미상 줄 정렬 맨 뒤 / main — collector/heads/load_heads.py에 풀기 규칙+미상 적재(collector는 메인 담당) → 로컬 DB 경력 0건 기관 수 SQL → 재적재 → data-auditor 대조(풀린 줄·미상 줄 수). ④⑤는 security가 볼 때 같이. 시연 PC 적재는 docs/시험안내/2026-12-14_1346_main_수치모델개발원_기관장.html 절차.
+- 다음 한 걸음: 기간 없는 경력(period_unknown)·load_heads --resync-career 들어감(99bf80fa·a7810254). 남은 것: 지자체 전체 재적재(돌리기 전 GET …/head 보관, 옛 적재 줄은 origin MANUAL이라 --resync-career 대상 아님 — 마포 사례) → data-auditor 대조 → ③ contractEnd, ④·⑤ security.
+- 12-15 PUSH-GATE security(handoff/agents/security/ 12-15 08시대 a003502a) 하 3건: P1 period_unknown을 아무 칸 입력에서 받음(수집 권한·검증 신원에 묶기 — 수집 주체 정의는 planner), P2 --resync-career가 먼저 다 무효 후 일부만 다시 넣음(추가 성공 → 옛 줄 무효로 순서 바꿈·대상 좁히기), P3 수집기 원격 호스트 가드 없음(--yes-remote). 재적재 전에 P2·P3 먼저.
 - 자세히: handoff/2026-12-14_summary.md `## Session 14:10`, 출처 kiaps.org/about/greetings·기상청 2020-01-20 보도자료(대전지방기상청 notice 10928), 관련 77절 '기관장 프로필 과제'.
 
 ### 190. 시나리오 재시험 이월 — 날짜 키 판정·사번 모양·목록 열람 범위·상태 이름 문구 (12-14) [담당: backend-dev-write(sonnet) / data-auditor(sonnet) / planner]
@@ -988,11 +989,10 @@
 - 다음 한 걸음: ①사용자가 재빌드·재기동 뒤 대리 A·부장 A로 로그인·Ctrl+F5 시험. ②security·design-reviewer 참고: /menus가 응답 없이 멈추면(fetch timeout 없음, app.js:157)·paintTabs가 applyRoute 전에 예외나 rules 없음으로 일찍 return하면 가림이 안 풀림 → 8~10초 안전 타이머 또는 paintTabs try/finally로 endBoot 보장(frontend-dev-write), body aria-busy 병행 검토. ③느린 응답 때 빈 본문에 '불러오는 중' 표시가 필요한지는 실제로 느린 사례가 보이면 사용자에게 묻기(권장: 그때 추가). ④app.js:1289·1447·783 주석 중복 정리(시험 문자열 단언 같이 수정).
 - 자세히: handoff/agents/frontend-dev/2026-12-14_1825_a53980c9.md·_2.md, 같은 날 security·design-reviewer PUSH-GATE 보고(handoff/agents/security/·design-reviewer/ 19시대), summary handoff/2026-12-14_summary.md `## Session 19:10`.
 
-### 196. 디자이너 없는 팀의 제안서 마무리 흐름 [담당: planner → backend-dev(opus) → design-reviewer] (사용자 12-14 밤3)
-- 현재: Q1 ⓐ·Q2(배정 필수 아님)·Q3(대학교팀·병원팀 분리) 답 받음, 최종본 담당 = 배정 여부(팀 설정 없음), 작업 시작 = 작성기한 첫 저장(팀 결정). 화면규칙 반영 끝(12-14·12-15). 백엔드 설계 끝(handoff/agents/backend-dev/2026-12-14_2335_a3592ce3.md, C1~C5). security 검토 끝(고쳐서 진행, F1~F6) → backend-dev opus 보완 지시서 작성 중, C1 적용 중. 기획 이관 (c) 팀 결정 기록·(d) 규칙 충돌 정리 끝. ~~남은 사용자 질문: Q-가 확정본 다시 열기, Q-나 확정 뒤 디자이너 배정.~~
-- 12-15 새벽 답: Q-가 ⓑ([확정본 수정 결재]), Q-나는 흐름 재정의(영업·전산 각자 작성→팀장 결재 → 영업이 전산 작성본 받아 병합 → 디자이너 있으면 '디자이너 작업', 없으면 새 구획 '최종 제출본'에서 팀장→부장). 사실 보정: C3 묶음은 999d25f5로 이미 커밋됨(푸시 전) — 최종 제출본 재설계에서 그 위에 고친다. 지금 C2(7184fd82)·C3(999d25f5)은 '영업 작업 자체'를 확정본으로 봐 어긋남 → 부품(건 부서 부장·결재함·잠금 순서·oneShot·감사)은 최종 제출본으로 옮겨 재사용, 영업 작업은 팀장 결재로 끝나게 되돌림. 원 Q-나(확정 뒤 배정)는 막음으로 귀결.
-- 다음 한 걸음: 사용자에게 Q-나-1(디자이너 건 병합 주체 ⓐ영업 합침·결재 없이 디자이너로 권장/ⓑ합친 파일도 팀장 결재/ⓒ디자이너가 직접)·Q-나-2(전산 없는 건 결재 횟수 ⓐ영업 작업 결재 건너뛰고 최종 제출본 한 번 권장/ⓑ늘 두 번) 묻기 → backend-dev(opus) '최종 제출본' 구획·[확정본 수정 결재] 재설계(C3·C4 대상 이전, ProposalFinals SALES 대상 변경, 확정본 연계·이력 final_on) → design-reviewer 작업함 구획 규격 → frontend-dev → security. 덤: 작업함 '최종 제출 요청' 차례·'최종 제출' 결재 줄(옛 FINAL_SUBMIT) 아직 쓰이는지, 영업 작업에서 전산 파일 내려받기 가능한지, 로컬 DB에 C3로 생긴 영업 최종완료 행 확인. 기존 (d) 디자인 작업 시작 후보 배정 건 한정은 별도 백엔드 수정(DesignReviewService.ready).
-- 자세히: 백엔드 보고 3·5·6절(handoff/agents/backend-dev/2026-12-14_2335_a3592ce3.md), planner 보고 4절 ②·5절(handoff/agents/planner/2026-12-14_2342_abb18e80.md), 초안 handoff/agents/planner/2026-12-14_2302_aced6d01.md·2026-12-14_2306_aced6d01.md, 정본 handoff/agents/history/2026-12-14_밤3_사용자답_빈표·재알림·추측표기·기관정보출처.md 끝(44~54행이 12-15 새벽 답), 12-15 새벽 planner 보고 handoff/agents/planner/2026-12-15_0027_aa15bbbd.md 4절 1)·2)·8절.
+### 196. 제안서 '최종 제출본' 재설계 — 결재선 바뀜(12-15 아침) [담당: backend-dev(opus) → security → backend-dev-write → qa → design-reviewer → frontend-dev] (사용자 12-14 밤3·12-15)
+- 현재: 설계 a37e3856 + security afb478ef(상 0·중 S1~S5·하 S6~S9) + 사용자 12-15 아침 답 + planner 정리 ac18f2eb. 정해진 것: 최종 제출본=영업팀장 1단계, [제안 준비완료]·[확정 취소]=팀장→건 부서 부장, [확정본 수정 결재]=영업팀장(팀 권장), 영업 단독 건=최종 제출본 줄 직행, SL 후보=사전준비 담당자로 지정된 사람, 담당자 기본값=관심 건 본인·목표 건 Q2 답. C2 7184fd82·C3 999d25f5는 최종 제출본으로 옮겨 다시 씀. 116 아직 없음(③ UPDATE는 로컬 정리 SQL로 — S6).
+- 다음 한 걸음: Q1·Q2 답 받음(12-15 08시, 둘 다 ⓐ — 디자이너 확정본도 팀장까지만·목표 건 기본 담당자=목표 결재를 올려 승인받은 사람) → backend-dev(opus) 설계 보완(planner 7절 1~10 + security S1~S9) → security 재검토 → -write·116 → qa → planner 8절 화면규칙 반영 → design-reviewer → 프런트.
+- 자세히: handoff/agents/planner/2026-12-15_0753_ac18f2eb.md(5절 질문·7절 보완·8절 화면규칙), handoff/agents/backend-dev/2026-12-15_0734_a37e3856.md, handoff/agents/security/2026-12-15_0741_afb478ef.md, 정본 handoff/agents/history/2026-12-14_밤3_사용자답_빈표·재알림·추측표기·기관정보출처.md 끝.
 
 ### 197. 빈 줄 거르기 해제 단추 삭제 + 남은 해제 단추 [거르기 풀기] 통일 (사용자 12-14 밤 + 팀 12-15) [담당: frontend-dev-write(sonnet) → design-reviewer(DESIGN 113)]
 - 현재: 빈 줄 해제 단추 6곳(eventsched·kbboard 1152·exechome·results·prepboard·proposalaccess) 삭제 대상(빈 줄 안 해제 단추는 삭제로 바뀜, 12-15), 도구 줄 kbboard 1224만 [필터 지우기]→[거르기 풀기]. 화면규칙(00_공통 102행·표 규칙 줄, 행사 일정 관리·입찰 현황판)·DESIGN.md 113행 반영 끝(main 대행).
@@ -1005,11 +1005,11 @@
 - 자세히: 지시서 handoff/agents/frontend-dev/2026-12-15_0033_a06cb273.md 8절·2026-12-15_0033_a6eca654.md 6·7절 / qa handoff/agents/qa-verifier/ 12-15 보고 2건 / design 대조 handoff/agents/design-reviewer/ 12-15 PUSH-GATE 보고 6·7절 / 시안 docs/design/2026-12-14_{스켈레톤로딩,입력오류흔들기}_시안.html.
 
 ### 199. 12-15 시험 후 요청 7건(기관장 경력 양식·확정 팝업·이사회 비대상·배정 선택·결재자 문구·공고 마감일 직접 입력) [담당: frontend-dev·backend-dev]
-- 현재: 요청 정본 handoff/agents/history/2026-12-14_밤3_사용자답_빈표·재알림·추측표기·기관정보출처.md 56~64행. 규칙 문안·질문(Q-3 이사회 비대상 범위, Q-6 디자이너 결재자)은 planner handoff/agents/planner/2026-12-15_0109_a080676b.md, 서버 원인·패치는 backend-dev handoff/agents/backend-dev/2026-12-15_0109_aa55c2aa.md, 프런트 조사 handoff/agents/frontend-dev/2026-12-15_0109_a85bc7fb.md. 화면규칙 갱신안은 반영 끝(12-15, 입찰 현황판·기관 상세·00_업무흐름·이사회 자료 작성). 수집기 `--resync-career`(IMPORT 줄 한정) 추가됨 — 서버 호출·재적재는 아직 안 함.
-- 다음 한 걸음: Q-3 답 전에는 '작성 중·개최일만 있음'까지 보관+이력으로 구현(backend A안) → 확정 팝업 문구·단추, 배정 선택 표기, '공고 마감일 직접 입력됨' 프런트 → 마포 재적재(`py -m collector.heads.load_heads --only <마포id> --resync-career`, 적용 전 GET …/head 응답 보관) → 사용자가 0110 시험 안내 다시 확인.
-- 자세히: 5번(대리A 후보 안 보임)은 버그가 아니라 규칙(영업팀 역할은 후보 아님, backend 보고 항목 5) — 정책 변경이면 기획 결정 먼저. 이사회 비대상 해제는 보안 C4 ⓐ를 대체하므로 security 한 번.
+- 현재: 7건 구현 a7810254, Q-3(결재 중 이사회 자료 있으면 개최일·시작 시간·일정 등록도 잠금) c94d81c2, Q-6 지자체팀장(코드 그대로), 5번 영업 작성 담당은 196 SL로 이관. 마포 새 경력 2줄(3615·3616) 넣음, 옛 괄호 줄 2007·2008 남음(무효는 영업팀장만 — main 대행 권한 막힘).
+- 다음 한 걸음: 사용자가 영업팀장 계정(이영업)으로 마포 기관장 카드 옛 2줄 무효 → docs/시험안내/2026-12-15_0125·0215·0110 다시 확인 → 통과면 done. 이월 다듬기: 결재 중 꺼진 칸 aria 설명(design-reviewer P3-2), .db-cf-b 죽은 CSS+dashboard.test.js:560(cleaner).
+- 자세히: 정본 history 56~83행, handoff/agents/backend-dev/2026-12-15_0727_a27692ba.md·0730_a0a1ee76.md, handoff/agents/frontend-dev/2026-12-15_0736_ab19c9bc.md.
 
 ### 200. 전산 사이드바 '영업추진 준비' 재구성 — 대시보드(본인 배정 건)·연관 업무(기관 사업계획만) (사용자 12-15) [담당: planner → design-reviewer → backend-dev(opus) → security]
 - 현재: 이사회 자료 작성 숨김(nav.js, 프런트만) 적용·커밋(fix(198 피드백2)). 대시보드(제안 준비 현황) 공개는 서버 PrepBoardService.canList가 영업만 받아 설계 필요. 사용자 답 대기: Q1 범위(권장: 팀원 본인·전산팀장 팀원 건까지)·Q2 표 칸(권장: 전산용 짧은 표, 1·3구간 가림 유지)·Q3 '사업계획'=기관 사업계획(권장).
-- 다음 한 걸음: 답 → design-reviewer 전산용 표 시안 → backend-dev(opus) 범위 판정·칸 가림 설계(다른 세션 kgi-ggreport-web 겹침 확인) → security → 적용. 화면규칙 갱신안은 planner 보고 10절.
+- 다음 한 걸음: (답 받음 12-15 08:10 — Q1 본인 배정 건·전산팀장은 팀원 건까지, Q2 전산용 짧은 표, Q3 기관 사업계획, 사용자 등록 A안) design-reviewer 전산용 표 시안+등록 팝업 규격 → backend-dev(opus) 설계(196 커밋 뒤) → security → -write → 장부 4건 done.
 - 자세히: handoff/agents/planner/2026-12-15_0129_a68a26c7.md(메뉴 표·선택지·이관). 사용자 등록 A안(팝업) 시안 docs/design/2026-12-15_사용자관리_등록단추_시안.html — 사용자 선택 대기, 규격 handoff/agents/design-reviewer/2026-12-15_0131_a2cde625.md 6-1절. 스켈레톤 2차 상위 5개 handoff/agents/frontend-dev/2026-12-15_0728_ab7ee710.md(198 ② 대체).
