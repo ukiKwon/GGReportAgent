@@ -298,7 +298,9 @@ public class PrepService {
             String[] st5 = PrepStage5.of(p.getStateCd(), p.getOpenedAt(), mk);
             m.put("stage5_cd", st5[0]);                                              // BEFORE|PREP|SUBMITTED|CONTRACT_PLANNED|CONTRACT_DONE|ENDED
             m.put("end_kind", st5[1]);                                               // ENDED 일 때 DROP|STOP|UNCONFIRMED, 아니면 null
-            m.put("case_status", PrepStage5.status(p.getStateCd(), p.getOpenedAt(), mk));   // ACTIVE|DROPPED|CONTRACTED|STOPPED|UNCONFIRMED
+            String caseSt = PrepStage5.status(p.getStateCd(), p.getOpenedAt(), mk);
+            m.put("case_status", caseSt);   // ACTIVE|DROPPED|CONTRACTED|STOPPED|UNCONFIRMED
+            m.put("stage_name", PrepStage5.label(p.getStateCd(), caseSt, st5[0]));   // 12-14 표시 보조(null 이면 화면이 state_name)
             String rc = PrepStage5.resultCd(mk.get("RESULT"));
             m.put("result_cd", rc);                                                  // WON|LOST|UNDECIDED|null
             m.put("result_recheck", PrepStage5.R_UNDECIDED.equals(rc));              // 옛 '완료' — 담당이 선정/탈락을 다시 고름
@@ -357,6 +359,7 @@ public class PrepService {
         Map<String, Object> out = view(me, p, tasks);
         if (s.grant || s.proposal) {   // 12-13 security F1 — 끝난 건 종류는 1구간 열람자에게만(허가 열람·제안서 담당은 키를 두고 값만 비운다)
             out.put("case_status", null);
+            out.put("stage_name", null);   // 12-14 — 건 진행 단계도 같은 열람 범위(1구간)만
             out.put("end_kind", null);
         }
         // NEXT 148 2차 — 제안서 확정본(디자이너 최종본, 영업부장 최종 결재 끝) 자동 연계. 허가로 연 상세는 1구간 밖이라 빈 배열. 사번 키 없음.
@@ -433,7 +436,8 @@ public class PrepService {
 
     /**
      * 제안서 확정본 목록 — 디자이너 작업이 최종완료일 때 그 작업 폴더의 파일. 최종완료 작업이 없거나 파일을 못 읽으면 빈 목록(상세 전체를 500 으로 만들지 않는다).
-     * 내려받기는 기존 /tasks/{task_id}/files/{name}. 결재자는 TASKS.FINAL_APPROVER 표시 이름(사번 아님).
+     * 내려받기는 기존 /tasks/{task_id}/files/{name}. 결재자는 TASKS.FINAL_APPROVER 표시 이름(사번 아님) —
+     * 값이 사번이면 사용자 이름으로 바꾸고(모르는 사번은 null), 옛 이름 값은 그대로 낸다(displayNameOf).
      */
     private List<Map<String, Object>> proposalFinal(String bidCaseId, String[] state) {
         List<Map<String, Object>> rows = new ArrayList<>();
@@ -445,7 +449,7 @@ public class PrepService {
         if (taskId == null) {
             return rows;
         }
-        String approver = mapCell(t, "FINAL_APPROVER");
+        String approver = displayNameOf(mapCell(t, "FINAL_APPROVER"));
         String at = mapper.selectDesignFinalAt(bidCaseId);
         List<TaskFileEntry> files;
         try {
@@ -2323,8 +2327,11 @@ public class PrepService {
         m.put("state_cd", p.getStateCd());
         m.put("state_name", stateName(p));
         Map<String, String> caseMarks = stageMarks(bid);   // 12-13 — 끝난 건 종류·중단 단추 종류 판정(손 체크 4칸)
-        m.put("case_status", PrepStage5.status(p.getStateCd(), p.getOpenedAt(), caseMarks));   // ACTIVE|DROPPED|CONTRACTED|STOPPED|UNCONFIRMED|UNSIGNED
-        m.put("end_kind", PrepStage5.of(p.getStateCd(), p.getOpenedAt(), caseMarks)[1]);       // DROP|STOP|UNCONFIRMED|UNSIGNED|null
+        String caseSt = PrepStage5.status(p.getStateCd(), p.getOpenedAt(), caseMarks);
+        String[] caseStage = PrepStage5.of(p.getStateCd(), p.getOpenedAt(), caseMarks);
+        m.put("case_status", caseSt);   // ACTIVE|DROPPED|CONTRACTED|STOPPED|UNCONFIRMED|UNSIGNED
+        m.put("stage_name", PrepStage5.label(p.getStateCd(), caseSt, caseStage[0]));   // 12-14 표시 보조(null 이면 화면이 state_name)
+        m.put("end_kind", caseStage[1]);       // DROP|STOP|UNCONFIRMED|UNSIGNED|null
         m.put("origin_cd", WatchGate.isGoal(p) ? "GOAL" : "WATCH");   // 140 C2b — 상세의 '관심 기관 · 통계 밖' 표시용
         m.put("confirmed_by", person(p.getConfirmedBy()));
         m.put("confirmed_at", p.getConfirmedAt());
@@ -2474,7 +2481,7 @@ public class PrepService {
             return "수익성 분석표를 올리고 확정본으로 지정하면 완료됩니다.";
         }
         if ("T4".equals(taskCd)) {
-            return "RFP 붙임서류를 모두 올리면 완료됩니다.";
+            return "RFP 붙임서류를 1개 이상 올리면 완료됩니다.";
         }
         if ("T5".equals(taskCd)) {
             return "이사회 자료가 확정되면 완료됩니다(부결이어도 완료).";
@@ -2505,6 +2512,22 @@ public class PrepService {
             m.put("comment", c.isMissingNode() || c.isNull() || c.asText().isEmpty() ? null : c.asText());
         }
         return m;
+    }
+
+    /** 사번 또는 옛 이름 값 → 표시 이름. 빈값 null, 사용자가 있으면 그 이름, 사번 모양(7자리 숫자)인데 모르면 null(사번을 내보내지 않는다), 그 밖은 그대로. */
+    private String displayNameOf(String v) {
+        if (v == null || v.trim().isEmpty()) {
+            return null;
+        }
+        String s = v.trim();
+        SysUser u = users.selectByEmpNo(s);
+        if (u != null && u.getName() != null && !u.getName().trim().isEmpty()) {
+            return u.getName();
+        }
+        if (s.matches("[0-9]{7}")) {
+            return null;
+        }
+        return v;
     }
 
     private Map<String, Object> person(String emp) {

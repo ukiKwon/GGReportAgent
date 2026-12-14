@@ -1,8 +1,12 @@
 package com.kbstar.kgi.ggreport.web.dto;
 
+import com.fasterxml.jackson.annotation.JsonAnySetter;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 행사 일정 한 건 저장(NEXT 151 ②) — 통째 바꾸기: 보낸 값이 그대로 새 개정이 된다(null = 비움/설정 안 됨). 전역 SNAKE_CASE.
@@ -22,6 +26,13 @@ public class EventSchedIn {
     private String planDate;           // plan_date: yyyy-MM-dd (plan_base_rev 있을 때만, 비우면 DATE_REQUIRED — tbd 가 아니면)
     private Boolean tbd;               // tbd: 미정 — 위원회 2·이사회만 (plan_base_rev 있을 때만)
     private Integer planBaseRev;       // plan_base_rev: 화면이 본 plan 개정(없으면 0). null = 날짜를 건드리지 않음
+
+    private final Map<String, Object> unknownKeys = new LinkedHashMap<>();   // 모르는 키(날짜 오입력 감지용, 값은 쓰지 않는다)
+
+    @JsonAnySetter
+    public void putUnknown(String key, Object value) { if (key != null) { unknownKeys.put(key, value); } }
+    @JsonIgnore
+    public Map<String, Object> getUnknownKeys() { return unknownKeys; }
 
     public String getStartTime() { return startTime; }
     public void setStartTime(String v) { this.startTime = v; }

@@ -92,6 +92,15 @@ test('8 상세 머리: case_status UNSIGNED 면 \'협약 무산\' 이름표, 아
   assert.strictEqual(prep.caseBadge({ state_cd: 'CANCELLED', state_name: '중단(미참여)' }).text, '중단(미참여)');
 });
 
+test('8-2 상세 머리: stage_name 이 있으면 그 이름표, 비면 예전 상태 이름, UNSIGNED 가 먼저', function () {
+  assert.deepStrictEqual(prep.caseBadge({ state_cd: 'WRITING', state_name: '작성 중', stage_name: '협약 완료' }), { cls: 'ok', text: '협약 완료' });
+  assert.deepStrictEqual(prep.caseBadge({ state_cd: 'WRITING', state_name: '작성 중', stage_name: '협약 예정' }), { cls: 'pp-neutral', text: '협약 예정' });
+  assert.strictEqual(prep.caseBadge({ state_cd: 'WRITING', state_name: '작성 중', stage_name: '제안서 제출' }).text, '제안서 제출');
+  assert.strictEqual(prep.caseBadge({ state_cd: 'WRITING', state_name: '작성 중', stage_name: null }).text, '작성 중');
+  assert.strictEqual(prep.caseBadge({ state_cd: 'WRITING', state_name: '작성 중', stage_name: '  ' }).text, '작성 중');
+  assert.strictEqual(prep.caseBadge({ state_cd: 'CANCELLED', state_name: '중단(미참여)', case_status: 'UNSIGNED', stage_name: '협약 예정' }).text, '협약 무산');
+});
+
 test('9 입찰 현황판: /preps end_kind UNSIGNED 는 중단에서 빠지고 끝난 건 \'협약 무산\'으로 센다', function () {
   const preps = [{ institution_id: 'IB', state_cd: 'CANCELLED', state_name: '중단(미참여)', end_kind: 'STOP' },
     { institution_id: 'IC', state_cd: 'CANCELLED', state_name: '중단(미참여)', end_kind: 'UNSIGNED', case_status: 'UNSIGNED' }];

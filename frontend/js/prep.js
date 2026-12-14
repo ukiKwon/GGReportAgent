@@ -274,6 +274,9 @@
   prep.caseBadge = function (v) {
     const x = v || {};
     if (x.case_status === 'UNSIGNED') return { cls: 'pp-cancel', text: '협약 무산' };
+    // 서버 stage_name(12-14): 협약까지 간 건만 '제안서 제출'·'협약 예정'·'협약 완료', 그 밖엔 null. 완료만 ok, 나머지는 pp-neutral.
+    const sn = typeof x.stage_name === 'string' ? x.stage_name.trim() : '';
+    if (sn) return { cls: sn === '협약 완료' ? 'ok' : 'pp-neutral', text: sn };
     return prep.stateBadge(x.state_cd, x.state_name);
   };
   prep.boardTag = function (result) {

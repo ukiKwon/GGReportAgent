@@ -184,6 +184,29 @@ public class PrepProposalFinalApiTest {
     }
 
     @Test
+    public void 결재자_값이_사번이면_사용자_이름으로_나간다() throws Exception {
+        designTask("최종완료");
+        dsnFinalAct();
+        jdbc.update("UPDATE TASKS SET FINAL_APPROVER = ? WHERE TASK_ID = ?", LEAD, TID);
+        flushCache();
+        String name = jdbc.queryForObject("SELECT NAME FROM USERS WHERE EMP_NO = ?", String.class, LEAD);
+        JsonNode row = detailAsSales().path("proposal_final").get(0);
+        assertEquals(name, row.path("approver_name").asText());
+        assertFalse(row.toString(), row.toString().contains(LEAD));
+    }
+
+    @Test
+    public void 결재자_값이_없는_사번이면_null() throws Exception {
+        designTask("최종완료");
+        dsnFinalAct();
+        jdbc.update("UPDATE TASKS SET FINAL_APPROVER = ? WHERE TASK_ID = ?", "9999999", TID);
+        flushCache();
+        JsonNode row = detailAsSales().path("proposal_final").get(0);
+        assertTrue(row.toString(), row.path("approver_name").isNull());
+        assertFalse(row.toString(), row.toString().contains("9999999"));
+    }
+
+    @Test
     public void 최종완료_전_상태는_빈_배열() throws Exception {
         designTask("1차완료");
         dsnFinalAct();

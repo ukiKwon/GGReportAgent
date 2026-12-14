@@ -32,7 +32,25 @@ public final class PrepStage5 {
     private static final Set<String> STOP_STATES = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(
             "IN_PROGRESS", "APPROVAL_PENDING", "WRITABLE", "WRITING")));
 
+    /** 12-14 표시 보조 이름 — state_name('사전준비 중')은 그대로 두고 stage_name 만 더한다. 이름 문구는 여기 한 곳. */
+    public static final String LABEL_SUBMITTED = "제안서 제출", LABEL_PLANNED = "협약 예정", LABEL_DONE = "협약 완료";
+
     private PrepStage5() { }
+
+    /**
+     * stage_name — state_cd 가 IN_PROGRESS 일 때만. ACTIVE 건은 SUBMITTED·CONTRACT_PLANNED 이름, 협약 완료(CONTRACT_DONE)는 status() 가
+     * CONTRACTED 로 판정하므로 CONTRACTED 일 때 "협약 완료". 그 밖은 null(화면이 state_name 으로 되돌아간다).
+     */
+    public static String label(String stateCd, String caseStatus, String stage5Cd) {
+        if (!"IN_PROGRESS".equals(stateCd) || stage5Cd == null) return null;
+        if (ST_ACTIVE.equals(caseStatus)) {
+            if (SUBMITTED.equals(stage5Cd)) return LABEL_SUBMITTED;
+            if (PLANNED.equals(stage5Cd)) return LABEL_PLANNED;
+        } else if (ST_CONTRACTED.equals(caseStatus) && DONE.equals(stage5Cd)) {
+            return LABEL_DONE;
+        }
+        return null;
+    }
 
     public static boolean contractDone(String ceremony, String agree) {
         return "DONE".equals(ceremony) || ("NA".equals(ceremony) && "DONE".equals(agree));

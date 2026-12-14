@@ -1175,7 +1175,7 @@ public class PrepApiTest {
         assertEquals("다 마쳤으면 [완료로 표시]를 누르세요.", task(v, "T1").path("done_rule").asText());
         assertEquals("다 마쳤으면 [완료로 표시]를 누르세요.", task(v, "T2").path("done_rule").asText());
         assertEquals("수익성 분석표를 올리고 확정본으로 지정하면 완료됩니다.", task(v, "T3").path("done_rule").asText());
-        assertEquals("RFP 붙임서류를 모두 올리면 완료됩니다.", task(v, "T4").path("done_rule").asText());
+        assertEquals("RFP 붙임서류를 1개 이상 올리면 완료됩니다.", task(v, "T4").path("done_rule").asText());
         assertEquals("이사회 자료가 확정되면 완료됩니다(부결이어도 완료).", task(v, "T5").path("done_rule").asText());
         assertEquals("대본을 마치면 [완료로 표시]를 누르세요.", task(v, "T6").path("done_rule").asText());
         for (JsonNode t : v.path("tasks")) {

@@ -801,6 +801,32 @@ public class EventScheduleApiTest {
     }
 
     @Test
+    public void D6c_모르는_날짜_키는_400_UNKNOWN_DATE_KEY이고_아무것도_바뀌지_않는다() throws Exception {
+        planPt(today(10));
+        ObjectNode n = (ObjectNode) om.readTree(fullBody(0));
+        n.put("event_date", today(30));
+        MvcResult r = putAs("PT", SALES, n.toString(), true);
+        assertEquals(text(r), 400, r.getResponse().getStatus());
+        assertEquals("UNKNOWN_DATE_KEY", json(r).path("detail").path("code").asText());
+        assertFalse(text(r), text(r).contains("event_date") || text(r).contains(today(30)));
+        assertEquals(1, planRows("PT"));
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_EVENT_SCHED WHERE BID_CASE_ID = ?", bid));
+        MvcResult ok = putAs("PT", SALES, withDate(fullBody(0), today(12), 1, null), true);
+        assertEquals(text(ok), 200, ok.getResponse().getStatus());
+        assertTrue(json(ok).path("date_saved").asBoolean());
+    }
+
+    @Test
+    public void D6d_날짜와_무관한_모르는_키는_무시하고_200() throws Exception {
+        planPt(today(10));
+        ObjectNode n = (ObjectNode) om.readTree(fullBody(0));
+        n.put("foo", "bar");
+        MvcResult r = putAs("PT", SALES, n.toString(), true);
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertFalse(json(r).path("date_saved").asBoolean());
+    }
+
+    @Test
     public void D7_PT에_미정은_400_TBD_NOT_ALLOWED() throws Exception {
         planPt(today(10));
         MvcResult r = putAs("PT", SALES, withDate(fullBody(0), null, 1, Boolean.TRUE), true);

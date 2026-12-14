@@ -471,7 +471,13 @@ final class EventSchedules {
      * plan_base_rev 가 있으면 날짜가 있거나 tbd=true 여야 한다 — 날짜 키 누락으로 정본이 지워지지 않게(security S2, 지우기는 기관 상세에서). 입력값을 되풀이하지 않는다.
      */
     static DateIn validateDate(EventSchedIn in, String ev) {
-        if (in == null || in.getPlanBaseRev() == null) { return NO_DATE; }
+        if (in == null) { return NO_DATE; }
+        for (String k : in.getUnknownKeys().keySet()) {
+            if (k.toLowerCase(java.util.Locale.ROOT).contains("date")) {
+                throw coded(400, "UNKNOWN_DATE_KEY", "예정 날짜는 plan_date와 plan_base_rev로 보내 주세요.");   // 보낸 키·값은 되풀이하지 않는다
+            }
+        }
+        if (in.getPlanBaseRev() == null) { return NO_DATE; }
         int base = in.getPlanBaseRev().intValue();
         if (base < 0) { throw coded(400, "BAD_VALUE", "plan_base_rev가 올바르지 않습니다."); }
         boolean tbd = Boolean.TRUE.equals(in.getTbd());

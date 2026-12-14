@@ -1,0 +1,4 @@
+*.pdf -text
+*.docx binary
+*.hwpx binary
+*.xlsx binary

@@ -279,6 +279,26 @@ public class PrepBoardApiTest {
         assertEquals("LOST", br.path("result_cd").asText());
     }
 
+    @Test
+    public void S3a2_stage_name은_협약_완료_건에만_실리고_state_name은_사전준비_중_그대로이며_일반_진행_건은_null이다() throws Exception {
+        String bid = opened(INST);
+        JsonNode plain = preps(MEMBER, bid);
+        assertTrue(plain.has("stage_name"));
+        assertTrue("일반 진행 건은 null", plain.path("stage_name").isNull());
+        JsonNode plainDetail = json(mockMvc.perform(get("/bidcases/" + bid + "/prep").header("X-Emp-No", MEMBER2)).andReturn());
+        assertTrue(plainDetail.has("stage_name") && plainDetail.path("stage_name").isNull());
+
+        assertEquals(200, check(MEMBER2, bid, "CEREMONY", mark("DONE", 0)).getResponse().getStatus());
+        JsonNode done = preps(MEMBER, bid);
+        assertEquals("CONTRACT_DONE", done.path("stage5_cd").asText());
+        assertEquals("협약 완료", done.path("stage_name").asText());
+        assertEquals("IN_PROGRESS", done.path("state_cd").asText());
+        assertEquals("사전준비 중", done.path("state_name").asText());
+        JsonNode doneDetail = json(mockMvc.perform(get("/bidcases/" + bid + "/prep").header("X-Emp-No", MEMBER2)).andReturn());
+        assertEquals("협약 완료", doneDetail.path("stage_name").asText());
+        assertEquals("사전준비 중", doneDetail.path("state_name").asText());
+    }
+
     private JsonNode preps(String emp, String bid) throws Exception {
         JsonNode all = json(mockMvc.perform(get("/preps").header("X-Emp-No", emp)).andReturn());
         for (JsonNode r : all) { if (bid.equals(r.path("bid_case_id").asText())) { return r; } }
