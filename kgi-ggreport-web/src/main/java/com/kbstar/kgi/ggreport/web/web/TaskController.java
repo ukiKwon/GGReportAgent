@@ -232,8 +232,10 @@ public class TaskController {
             // 디자이너 제출은 디자인 검토 흐름의 [디자인 작업 완료]로 위임한다(회차 열기·사람별 쪽지·DSN_COMPLETE 감사). 예전 화면도 이 경로로 들어온다.
             // X-Emp-No 가 필수가 된다(401). 응답은 예전과 같은 Task 모양이다.
             final String id = taskId;
-            gate.run(req, DesignReviewService.A_COMPLETE, DesignGate.key(taskId), null,
-                    (me, actor, ui) -> design.complete(me, actor, ui, id));
+            gate.run(req, DesignReviewService.A_COMPLETE, DesignGate.key(taskId), null, (me, actor, ui) -> {
+                Task t0 = design.taskOf(id);   // NEXT 196 F1 — 트랜잭션 밖에서(서비스 첫 DB 문장 = 건 행 잠금)
+                return design.complete(me, actor, ui, id, t0 == null ? null : t0.getBidCaseId());
+            });
             Task done = design.taskOf(taskId);
             auditOpenFindings(taskId, req);
             return done;
@@ -261,7 +263,8 @@ public class TaskController {
         // 401/403 은 MenuGuard 가(접근 이력 DENIED). 역할·본인 검사는 서비스가 결재 단계를 보고 한다.
         SysUser approver = guard.requireUser(req, "approvals");
         try {
-            return commands.approve(taskId, body, userId, approver, Actor.of(req), DesignUiIds.of(req));
+            Task t0 = design.taskOf(taskId);   // NEXT 196 — 건 번호는 트랜잭션 밖에서 먼저 읽는다(서비스 첫 DB 문장 = 건 행 잠금, reopen 과 같은 이유)
+            return commands.approve(taskId, t0 == null ? null : t0.getBidCaseId(), body, userId, approver, Actor.of(req), DesignUiIds.of(req));
         } catch (ApiException e) {
             gate.auditApproveFailure(req, taskId, body.isApproved(), e);   // 디자이너 작업이면 DSN_* 실패 감사(세 팀 작업은 S6-c)
             if (e.getStatus() == 403) {

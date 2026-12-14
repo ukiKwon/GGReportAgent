@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>196 최종본 담당·결재선 시험 안내</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+h2.day{font-size:20px;margin:24px 0 8px;border-bottom:2px solid var(--acc);padding-bottom:4px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+code{background:#f0efeb;padding:0 4px;border-radius:2px}
+</style></head><body>
+<header><h1>196 디자이너 없는 건 — 담당 영업 최종본이 확정본, 영업팀장 → 그 부서 부장 결재 · 결재 중 디자이너 배정 막기</h1><p>main · (이 커밋, 앞 커밋 7184fd82 포함) · 계정: 김영업 3918264 · 이영업(팀장) 5047192 · 마스터 8203417 · DB 115·L04 적용 뒤</p></header>
+<main>
+<div class="how"><span class="tag t-f">Ctrl+F5</span> 화면만 · <span class="tag t-r">재기동</span> 서버 바뀜(main이 8080 재기동 뒤) · <span class="tag t-n">시험 없음</span> — 화면 안내 문구(409 사유)는 다음 화면 커밋에서 다듬음</div>
+<div class="c"><h2>바뀐 것</h2><div class="meta"><span class="tag t-r">재기동</span></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>김영업 → 디자이너 배정 없는 목표 건 → 작업함 영업 작업</td><td>작성 → 제출 → 이영업(팀장) 승인</td><td>영업 작업이 '부장 최종 결재 대기'로 감(전에는 팀장 승인에서 끝)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>그 건 부서의 부장 → 결재함</td><td>카드 확인 → 승인</td><td>카드가 그 부서 부장에게만 보임, 승인하면 확정본(기관 상세 2단계 확정본 칸에 영업 파일)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>다른 부서 부장 → 결재함</td><td>같은 건 찾기</td><td>보이지 않음</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>영업 최종본이 결재 중인 건 → 기관 상세 담당자 배정</td><td>디자이너 추가</td><td>막힘(결재가 끝나거나 [승인 취소]·반려 뒤에 가능)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>배정되지 않은 디자이너 계정</td><td>그 건 디자인 작업 시작</td><td>막힘(배정된 디자이너 본인만)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>디자이너 배정이 있는 지자체팀 건</td><td>예전처럼 진행</td><td>예전과 같음(디자이너 최종본이 확정본)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>마스터 → 조직</td><td>기관사업부 팀</td><td>대학교팀·병원팀 분리, 병원팀 팀장 E</td><td class="chk"><input type="checkbox"></td></tr></table></div>
+</main></body></html>

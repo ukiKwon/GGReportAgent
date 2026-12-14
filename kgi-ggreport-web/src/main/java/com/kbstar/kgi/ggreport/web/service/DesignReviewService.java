@@ -100,11 +100,13 @@ public class DesignReviewService {
     private final NotificationCommandService notifications;
     private final PrepAudit audit;
     private final BidAssignmentService orgAssign;   // 조직 개편 U2 — 건 부서 범위 판정(inReachCase)
+    private final ProposalFinals finals;            // NEXT 196 F1 — 제안서 확정본 담당 판정
 
     public DesignReviewService(TaskMapper tasks, DesignReviewMapper mapper, SysUserMapper users,
                                BidAssignmentMapper assignments, PrepMapper prepMapper,
                                NotificationCommandService notifications, PrepAudit audit,
-                               BidAssignmentService orgAssign) {
+                               BidAssignmentService orgAssign, ProposalFinals finals) {
+        this.finals = finals;
         this.tasks = tasks;
         this.mapper = mapper;
         this.users = users;
@@ -179,6 +181,12 @@ public class DesignReviewService {
         Task t = tasks.selectById(taskId);
         if (t == null) {
             throw ApiException.notFound("task not found");
+        }
+        if (isDesigner(me) && finals.prepGoal(t.getBidCaseId())) {   // security N1 — 새 흐름 건의 디자이너 쓰기도 활성 배정자 본인만
+            String block = finals.designerSelfBlock(t.getBidCaseId(), me.getEmpNo());
+            if (block != null) {
+                throw ProposalFinals.refused(block);
+            }
         }
         return requireDesignerOwner(me, t.getAssignee());
     }
@@ -297,12 +305,28 @@ public class DesignReviewService {
         if (!isDesigner(me)) {
             throw deniedRole();
         }
+        BidPrep locked = null;
+        if (bidCaseId != null && bidCaseId.matches("[A-Za-z0-9._-]{1,64}")) {
+            locked = prepMapper.lockPrep(bidCaseId);   // NEXT 196 F1 — 첫 DB 문장 = 건 행 잠금(배정 반영·영업 최종 결재와 같은 건 → 작업 순서). 옛 흐름 건은 행이 없어 null
+        }
+        if (locked != null && WatchGate.isGoal(locked) && !orgAssign.inReachCase(bidCaseId, orgAssign.reach(me))) {
+            throw ApiException.notFound("not found");   // security N2 — 내 조직 범위 밖 건은 다른 409 보다 먼저 404 로 숨긴다(ready 와 같은 기준, 꺼짐은 통과)
+        }
         if (assignments.countBidCase(bidCaseId) == 0) {
             throw ApiException.notFound("not found");
         }
         BidPrep prep = prepMapper.selectPrep(bidCaseId);
         if (prep != null && PrepService.CANCELLED.equals(prep.getStateCd())) {
             throw coded(409, "PREP_CANCELLED", "확정이 취소되거나 중단된 건이라 디자인 작업을 시작할 수 없습니다.");
+        }
+        if (prep != null && WatchGate.isGoal(prep)) {   // NEXT 196 F1 — 새 흐름: 디자이너 배정 건만, 영업 확정본이 없을 때만(옛 흐름은 그대로)
+            String block = finals.designerWorkBlock(bidCaseId);
+            if (block == null) {
+                block = finals.designerSelfBlock(bidCaseId, me.getEmpNo());   // security N1 — 활성 디자이너 배정자 본인만
+            }
+            if (block != null) {
+                throw ProposalFinals.refused(block);
+            }
         }
         String existing = tasks.selectTaskIdByTeam(bidCaseId, Teams.DESIGNER_TEAM);
         if (existing != null) {
@@ -340,14 +364,31 @@ public class DesignReviewService {
      * 영업팀장 역할 쪽지함에는 결재 신호('결재요청') 1건이 간다(결재함과 같은 뜻). 호출한 사람은 디자이너 본인(M2·M5).
      */
     @Transactional
-    public Map<String, Object> complete(SysUser me, Actor actor, BoardUiIds.Ui ui, String taskId) {
-        String status = lock(taskId);
+    public Map<String, Object> complete(SysUser me, Actor actor, BoardUiIds.Ui ui, String taskId, String bidHint) {
+        if (bidHint != null && bidHint.matches("[A-Za-z0-9._-]{1,64}")) {
+            prepMapper.lockPrep(bidHint);   // ① 건 행 — NEXT 196 F1. ⚠️ 작업 잠금 뒤로 옮기지 말 것(역순 = 교착, security R4)
+        }
+        String status = lock(taskId);       // ② 디자이너 작업 행
         Task task = requireDesignerTask(taskId);
+        String bid = task.getBidCaseId();
+        boolean goal = finals.prepGoal(bid);
+        boolean hintLocked = bidHint != null && bidHint.matches("[A-Za-z0-9._-]{1,64}");   // 위에서 실제로 잠갔는가
+        if ((goal && !hintLocked) || (bidHint != null && !bidHint.equals(bid))) {
+            throw stateChanged();           // 새 흐름 건은 건 잠금 없이 완료하지 않는다(F4·N3 와 같은 fail-closed)
+        }
         String claim = requireDesignerOwner(me, task.getAssignee());
         if (!Teams.isWorking(status)) {
             throw stateChanged();
         }
-        String bid = task.getBidCaseId();
+        if (goal) {
+            String block = finals.designerWorkBlock(bid);   // F1 — 배정 없는 건·영업 확정 건이면 409
+            if (block == null) {
+                block = finals.designerSelfBlock(bid, me.getEmpNo());   // security N1
+            }
+            if (block != null) {
+                throw ProposalFinals.refused(block);
+            }
+        }
         List<String> pending = pendingTeams(bid);
         if (!pending.isEmpty()) {
             throw teamsNotDone(pending);

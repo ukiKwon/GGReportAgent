@@ -158,6 +158,19 @@ public class BoardAccess {
         return !assignments.orgEnabled() || assignments.inReachCase(bid, assignments.reach(u));
     }
 
+    /** NEXT 196 F5 — 목록이 요청당 한 번 계산한 범위로 판정하는 판(판정은 inOrgReach 와 같다). */
+    public boolean inOrgReach(SysUser u, String bid, OrgScope.Reach r) {
+        Boolean w = watch.decide(u.getEmpNo(), bid);
+        if (w != null) {
+            return w.booleanValue();
+        }
+        return !assignments.orgEnabled() || assignments.inReachCase(bid, r);
+    }
+
+    public OrgScope.Reach reachOf(SysUser u) {
+        return assignments.reach(u);
+    }
+
     /** 목록을 조회할 수 있는 사람(활성 영업 계열). 아니면 SQL 을 부르지 않고 빈 목록을 돌려준다(security P6). */
     @Transactional(readOnly = true)
     public boolean isSalesWriter(String empNo) {

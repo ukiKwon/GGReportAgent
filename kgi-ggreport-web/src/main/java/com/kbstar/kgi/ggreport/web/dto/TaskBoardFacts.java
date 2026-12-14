@@ -21,6 +21,9 @@ public final class TaskBoardFacts {
         public int getIsMine() { return isMine; } public void setIsMine(int v) { isMine = v; }
         /** 1 = 목표 건 또는 사전준비 행 없음, 0 = 관심(비GOAL) 건 — 우리 팀 범위에서 빠진다(WatchGate 와 같은 fail-closed). */
         public int getGoalCase() { return goalCase; } public void setGoalCase(int v) { goalCase = v; }
+        /** 1 = 사전준비 행이 있고 ORIGIN_CD='GOAL'(새 흐름), 0 = 옛 흐름(행 없음)·관심 건. */
+        private int prepGoal;
+        public int getPrepGoal() { return prepGoal; } public void setPrepGoal(int v) { prepGoal = v; }
         public long getSeqNo() { return seqNo; } public void setSeqNo(long v) { seqNo = v; }
     }
 

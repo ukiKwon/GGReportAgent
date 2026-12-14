@@ -64,9 +64,11 @@ public class TaskBoardService {
 
     private final ExtCheckMapper extChecks;
     private final PrepPlanMapper plans;
+    private final ProposalFinals finals;   // NEXT 196 — 이력 스냅샷의 목표 건 판정
 
     public TaskBoardService(TaskBoardMapper mapper, SysUserMapper users, OrgScope org, BidAssignmentService assignments,
-                            ExtCheckMapper extChecks, PrepPlanMapper plans) {
+                            ExtCheckMapper extChecks, PrepPlanMapper plans, ProposalFinals finals) {
+        this.finals = finals;
         this.extChecks = extChecks;
         this.plans = plans;
         this.mapper = mapper;
@@ -428,6 +430,7 @@ public class TaskBoardService {
         m.put("is_mine", r.getIsMine() == 1);
         m.put("row_team", team);
         List<Map<String, Object>> depts = new ArrayList<Map<String, Object>>();
+        boolean salesOwner = r.getPrepGoal() == 1 && salesOwnerOf(tasks, members);   // NEXT 196 — 사전준비 목표 건만, 디자이너 없는 건이면 영업 작업이 확정본(옛 흐름·관심 건은 옛 판정)
         for (String d : DEPTS) {
             TaskBoardFacts.DeptTask t = tasks.get(d);
             boolean inScope = v == null || v.whole || d.equals(v.team);
@@ -437,7 +440,7 @@ public class TaskBoardService {
             // security F2 — 쓰는 역할은 내 파트만, 읽기 전용은 범위 안 칩만 작업 ID(작업 읽기 끝점에 신원 검사가 없다 — 범위 밖 ID 는 내보내지 않는다)
             dm.put("task_id", t != null && (minePart || (v != null && inScope)) ? t.getTaskId() : null);
             dm.put("status", t == null || !inScope ? null : t.getStatus());
-            dm.put("stage_cd", inScope ? stageCd(d, t == null ? null : t.getStatus()) : null);
+            dm.put("stage_cd", inScope ? stageCd(d, t == null ? null : t.getStatus(), salesOwner) : null);
             dm.put("mine_part", minePart);
             dm.put("in_scope", inScope);
             dm.put("people", inScope ? people(me, members.get(d), t, dir) : Collections.<Map<String, Object>>emptyList());
@@ -456,7 +459,7 @@ public class TaskBoardService {
         Map<String, Object> fin = v != null && !v.whole ? null : finalSubmit(f.finals.get(bid), dir);   // IT 근거만이면 영업 쪽 제출 상태는 싣지 않는다
         m.put("my_approval", approval);
         m.put("final_submit", fin);
-        String[] t = turn(team, my, tasks, fin == null ? null : (String) fin.get("state"), (String) approval.get("state"));
+        String[] t = turn(team, my, tasks, fin == null ? null : (String) fin.get("state"), (String) approval.get("state"), salesOwner);
         m.put("turn", t[0]);
         m.put("wait_on", t[1]);
         m.put("todo", t[2]);
@@ -487,10 +490,11 @@ public class TaskBoardService {
         Map<String, List<TaskBoardFacts.Member>> members = f.members.containsKey(bid) ? f.members.get(bid)
                 : Collections.<String, List<TaskBoardFacts.Member>>emptyMap();
         HistorySnap s = new HistorySnap();
+        boolean salesOwner = finals.prepGoal(bid) && salesOwnerOf(tasks, members);   // NEXT 196 — 목표 건만
         for (String d : DEPTS) {
             TaskBoardFacts.DeptTask t = tasks.get(d);
             Map<String, Object> m = new LinkedHashMap<String, Object>();
-            m.put("stage_cd", stageCd(d, t == null ? null : t.getStatus()));
+            m.put("stage_cd", stageCd(d, t == null ? null : t.getStatus(), salesOwner));
             m.put("people", names(members.get(d), t, dir));
             Map<String, Object> approval;
             if (t == null) {
@@ -536,7 +540,20 @@ public class TaskBoardService {
         return p;
     }
 
+    /** NEXT 196 — 디자이너 없는 건(영업 작업이 확정본)인가. 3인자 표시용 판정(이력 수를 모른다). */
+    private static boolean salesOwnerOf(Map<String, TaskBoardFacts.DeptTask> tasks, Map<String, List<TaskBoardFacts.Member>> members) {
+        TaskBoardFacts.DeptTask st0 = tasks.get(ProposalTeamTaskSync.SALES_TEAM), dt0 = tasks.get(Teams.DESIGNER_TEAM);
+        List<TaskBoardFacts.Member> ds0 = members.get(Teams.DESIGNER_TEAM);
+        return ProposalFinals.OWNER_SALES.equals(ProposalFinals.owner(st0 == null ? null : st0.getStatus(),
+                dt0 == null ? null : dt0.getStatus(), ds0 == null ? 0 : ds0.size()));
+    }
+
     static String stageCd(String team, String status) {
+        return stageCd(team, status, false);
+    }
+
+    /** salesFinalOwner = 디자이너 없는 건(NEXT 196) — 영업 2차완료는 부장 최종 결재 전이라 SUBMITTED. */
+    static String stageCd(String team, String status, boolean salesFinalOwner) {
         if (status == null) {
             return "NONE";
         }
@@ -550,7 +567,9 @@ public class TaskBoardService {
             return "SUBMITTED";
         }
         if (Teams.APPROVED_STATUS.equals(status)) {
-            return Teams.DESIGNER_TEAM.equals(team) ? "SUBMITTED" : "APPROVED";   // 디자이너 2차완료 = 영업부장 결재 전
+            boolean headPending = Teams.DESIGNER_TEAM.equals(team)
+                    || (salesFinalOwner && ProposalTeamTaskSync.SALES_TEAM.equals(team));
+            return headPending ? "SUBMITTED" : "APPROVED";   // 디자이너·영업 최종본 2차완료 = 영업부장 결재 전
         }
         return Teams.FINAL_STATUS.equals(status) ? "APPROVED" : "UNKNOWN";
     }
@@ -590,7 +609,7 @@ public class TaskBoardService {
             String role = TaskCommandService.isLeadOwned(dir.all, team, t.getAssignee()) ? Teams.FINAL_APPROVER : Teams.leadOf(team);
             return approval(K_APPROVAL, "PENDING", expectedLead(role, bid, caseDepts, dir), role, null);
         }
-        if (Teams.APPROVED_STATUS.equals(st)) {
+        if (Teams.APPROVED_STATUS.equals(st) || Teams.FINAL_STATUS.equals(st)) {   // NEXT 196 — 영업 최종본 최종완료도 승인됨
             boolean rec = TaskCommandService.D_APPROVED.equals(code);
             return approval(K_APPROVAL, "APPROVED", rec ? dir.name(t.getLastDecidedBy()) : dir.display(t.getApprover()), null,
                     rec ? t.getLastDecidedAt() : null);
@@ -676,6 +695,11 @@ public class TaskBoardService {
 
     /** {turn, wait_on, todo} — 그 행 파트 기준 초안(기획 확정 전). '내 차례' 표시는 화면이 is_mine 과 함께 판단한다. */
     static String[] turn(String team, TaskBoardFacts.DeptTask my, Map<String, TaskBoardFacts.DeptTask> tasks, String fin, String mine) {
+        return turn(team, my, tasks, fin, mine, false);
+    }
+
+    static String[] turn(String team, TaskBoardFacts.DeptTask my, Map<String, TaskBoardFacts.DeptTask> tasks, String fin, String mine,
+                         boolean salesOwner) {
         String st = my.getStatus();
         if (Teams.isWorking(st)) {
             if (Teams.DESIGNER_TEAM.equals(team)) {
@@ -693,6 +717,9 @@ public class TaskBoardService {
         if (Teams.DESIGNER_TEAM.equals(team) && Teams.APPROVED_STATUS.equals(st)) {
             return new String[]{"WAITING", "FINAL_APPROVAL", null};
         }
+        if (salesOwner && ProposalTeamTaskSync.SALES_TEAM.equals(team) && Teams.APPROVED_STATUS.equals(st)) {
+            return new String[]{"WAITING", "FINAL_APPROVAL", null};   // NEXT 196 — 영업 최종본 부장 결재 대기
+        }
         if ("APPROVED".equals(fin)) {
             return new String[]{"DONE", null, null};
         }
@@ -701,8 +728,8 @@ public class TaskBoardService {
         }
         if (ProposalTeamTaskSync.SALES_TEAM.equals(team)) {
             TaskBoardFacts.DeptTask d = tasks.get(Teams.DESIGNER_TEAM);
-            return d != null && Teams.FINAL_STATUS.equals(d.getStatus())
-                    ? new String[]{"MINE", null, "SUBMIT_FINAL"} : new String[]{"WAITING", "DESIGN", null};
+            boolean confirmed = Teams.FINAL_STATUS.equals(st) || (d != null && Teams.FINAL_STATUS.equals(d.getStatus()));   // NEXT 196 — 영업 최종본 확정도 제출 가능
+            return confirmed ? new String[]{"MINE", null, "SUBMIT_FINAL"} : new String[]{"WAITING", "DESIGN", null};
         }
         return new String[]{"WAITING", "FINAL_SUBMIT", null};
     }

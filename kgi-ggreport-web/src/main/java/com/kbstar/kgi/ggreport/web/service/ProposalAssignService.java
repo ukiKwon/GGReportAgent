@@ -86,12 +86,15 @@ public class ProposalAssignService {
     private final NotificationCommandService notes;
     private final ProposalTeamTaskSync taskSync;   // 12-08 — 담당이 바뀌면 TASKS 담당 칸을 맞춘다(쓰기 관문 403 방지)
     private final DesignerCallNotifier designerCall;   // 12-11 (10)-2 — 늦게 배정된 디자이너에게 이미 승인된 파트 알림
+    private final ProposalFinals finals;               // NEXT 196 B ⓐ — 영업 최종본 결재 중에는 디자이너 배정을 막는다
     private static final ObjectMapper JSON = new ObjectMapper();
 
     public ProposalAssignService(ItAssignMapper items, ProposalReqMapper reqs, ApprovalRequestMapper approvalReqs, SysUserMapper users,
                                  PrepMapper prepMapper, OrgScope org, WatchGate watch, ProposalAccess access,
                                  BidAssignmentService assignments, BidTargetSettings settings, PrepAudit audit,
-                                 NotificationCommandService notes, ProposalTeamTaskSync taskSync, DesignerCallNotifier designerCall) {
+                                 NotificationCommandService notes, ProposalTeamTaskSync taskSync, DesignerCallNotifier designerCall,
+                                 ProposalFinals finals) {
+        this.finals = finals;
         this.designerCall = designerCall;
         this.taskSync = taskSync;
         this.items = items;
@@ -283,6 +286,7 @@ public class ProposalAssignService {
             }
         }
         out.put("vacant_kinds", vacant);   // 담당도 결재 중 요청도 없는 부서(IT·DS) — 안내용. 12-11 부터 배정 가능 여부와 무관(키는 계약 유지)
+        out.put("designer_block_cd", opening && open ? finals.designerAddBlock(bid, false) : null);   // NEXT 196 — SALES_FINAL_IN_REVIEW|null(화면이 디자이너 추가를 잠근다). 읽기 전용이라 잠그지 않는다
         out.put("can_request", opening && open);
         out.put("approval_skip_available", settings.isApprovalSkip());
         out.put("max_assignees", MAX_ASSIGNEES);
@@ -339,6 +343,12 @@ public class ProposalAssignService {
             throw coded(409, "ASSIGNED_ALREADY", "이미 이 건에 배정된 제안서 담당자입니다.");
         }
         String kind = ProposalAccess.KIND_DS.equals(ProposalAccess.kindOfRole(target)) ? ProposalAccess.KIND_DS : ProposalAccess.KIND_IT;
+        if (ProposalAccess.KIND_DS.equals(kind)) {   // NEXT 196 B ⓐ — 영업 최종본 결재 중이면 디자이너 배정을 막는다(건 잠금 뒤 영업 작업 행 잠금 읽기)
+            String block = finals.designerAddBlock(bid, true);
+            if (block != null) {
+                throw ProposalFinals.refused(block);
+            }
+        }
         int pendingOthers = 0;   // 12-11 — 부서 제한이 풀려 결재 중 요청이 여럿 쌓일 수 있다. 승인 때 상한에 걸리지 않게 요청 때 함께 센다(같은 사람은 아래 열린 키가 답한다)
         for (ProposalReq pr : reqs.selectPendingAssigns(bid)) {
             if (!emp.equals(pr.getSubjectEmpNo())) {
@@ -529,6 +539,12 @@ public class ProposalAssignService {
         if (subject == null || !ProposalAccess.proposalMember(subject, on) || !kind.equals(ProposalAccess.kindOfRole(subject))) {
             throw coded(409, "TARGET_CHANGED", "배정 대상의 역할·소속이 바뀌어 반영할 수 없습니다. 반려하고 다시 요청해 주세요.");
         }
+        if (ProposalAccess.KIND_DS.equals(kind)) {   // NEXT 196 B ⓐ — 승인 시점에 다시 본다. 막히면 409 로 승인째 되돌아가므로 결재자는 반려한다
+            String block = finals.designerAddBlock(bid, true);
+            if (block != null) {
+                throw ProposalFinals.refused(block);
+            }
+        }
         SysUser lead = access.targetLead(subject);
         if (lead == null || !lead.getEmpNo().equals(decider.getEmpNo())) {
             throw approverChanged();
@@ -681,6 +697,12 @@ public class ProposalAssignService {
         }
         List<String> all = items.selectActiveEmpsAll(bid);
         List<String> members = membersOfKind(bid, all, kind);
+        if (ProposalAccess.KIND_DS.equals(kind) && !add.isEmpty()) {   // NEXT 196 B ⓐ — 처음 배정(initial)·변경 두 길 모두 덮는다
+            String block = finals.designerAddBlock(bid, true);
+            if (block != null) {
+                throw ProposalFinals.refused(block);
+            }
+        }
         if (members.isEmpty()) {
             if (!access.openingTeam(me, head)) {
                 throw coded(403, "INITIAL_BY_OPENING_TEAM", "처음 배정은 이 건의 담당 영업이나 그 팀 영업팀장이 요청합니다.");
@@ -825,6 +847,12 @@ public class ProposalAssignService {
         List<String> add = textList(p.path("add_emp_nos"));
         List<String> remove = textList(p.path("remove_emp_nos"));
         String kind = kindOfTeamReq(pr.getKindCd());
+        if (ProposalAccess.KIND_DS.equals(kind) && !add.isEmpty()) {   // NEXT 196 B ⓐ — 승인 시점에 다시 본다
+            String block = finals.designerAddBlock(bid, true);
+            if (block != null) {
+                throw ProposalFinals.refused(block);
+            }
+        }
         List<String> all = items.selectActiveEmpsAll(bid);
         List<String> members = membersOfKind(bid, all, kind);
         SysUser approver;

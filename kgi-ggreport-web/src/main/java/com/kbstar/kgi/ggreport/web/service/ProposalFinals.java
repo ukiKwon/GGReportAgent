@@ -118,6 +118,14 @@ public class ProposalFinals {
         return OWNER_DESIGNER.equals(ownerOf(bid)) ? null : NOT_ASSIGNED_CD;
     }
 
+    /**
+     * security N1 — 새 흐름 건의 디자인 작업은 그 건의 활성 디자이너 배정자 본인만(작업함·기관 상세의 '배정된 건만' 규칙). 아니면 NOT_ASSIGNED_CD, 통과면 null.
+     * 옛 흐름·관심 건은 호출하지 않는다(호출부가 prepGoal 로 거른다).
+     */
+    public String designerSelfBlock(String bid, String empNo) {
+        return empNo != null && ProposalAccess.KIND_DS.equals(items.selectActiveKind(bid, empNo)) ? null : NOT_ASSIGNED_CD;
+    }
+
     /** B ⓐ — 디자이너를 더할 수 없는 사유(영업 최종본 결재 중). lock=true 는 건 행을 잡은 뒤에만(건 → 영업 작업). */
     public String designerAddBlock(String bid, boolean lock) {
         String sid = tasks.selectTaskIdByTeam(bid, SALES_TEAM);

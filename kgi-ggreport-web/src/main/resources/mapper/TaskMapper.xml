@@ -95,6 +95,23 @@
      ORDER BY I.NAME_KO, T.SEQ_NO
   </select>
 
+  <!-- NEXT 196 F2·F5 — 부장 결재함 덧붙이기 후보: 사전준비 목표 건(중단 제외)만. 활성 디자이너 배정 건의 영업 2차완료(종점)는 SQL 에서 뺀다. -->
+  <select id="selectGoalHeadQueue" resultMap="approvalItem">
+    SELECT T.TASK_ID, T.TEAM, T.STATUS, T.ASSIGNEE, T.APPROVER, T.DRAFT_CONTENT,
+           B.INSTITUTION_ID, I.NAME_KO, I.STAGE
+      FROM TASKS T
+      JOIN BID_CASES B ON B.BID_CASE_ID = T.BID_CASE_ID
+      JOIN INSTITUTIONS I ON I.INSTITUTION_ID = B.INSTITUTION_ID
+     WHERE
+    <foreach collection="pairs" item="p" open="(" separator=" OR " close=")">
+      (T.TEAM = #{p.team} AND T.STATUS = #{p.status})
+    </foreach>
+       AND EXISTS (SELECT 1 FROM BID_PREP P WHERE P.BID_CASE_ID = T.BID_CASE_ID AND P.ORIGIN_CD = 'GOAL' AND P.STATE_CD &lt;&gt; 'CANCELLED')
+       AND NOT (T.TEAM = #{salesTeam} AND T.STATUS = #{approved}
+                AND EXISTS (SELECT 1 FROM BID_IT_ASSIGNMENT A WHERE A.BID_CASE_ID = T.BID_CASE_ID AND A.KIND_CD = 'DS' AND A.ACTIVE_YN = 1))
+     ORDER BY I.NAME_KO, T.SEQ_NO
+  </select>
+
   <resultMap id="handoffTeam" type="com.kbstar.kgi.ggreport.web.dto.HandoffTeam">
     <id     property="taskId"       column="TASK_ID"/>
     <result property="team"         column="TEAM"/>

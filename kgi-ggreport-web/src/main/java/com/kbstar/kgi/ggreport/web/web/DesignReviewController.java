@@ -1,6 +1,7 @@
 package com.kbstar.kgi.ggreport.web.web;
 
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
+import com.kbstar.kgi.ggreport.web.domain.Task;
 import com.kbstar.kgi.ggreport.web.dto.DesignIn;
 import com.kbstar.kgi.ggreport.web.service.DesignReviewService;
 import org.springframework.http.HttpStatus;
@@ -72,7 +73,11 @@ public class DesignReviewController {
     @PostMapping("/tasks/{taskId}/design/complete")
     public Map<String, Object> complete(@PathVariable String taskId, HttpServletRequest req) {
         final String id = DesignGate.key(taskId);
-        return gate.run(req, DesignReviewService.A_COMPLETE, id, null, (me, actor, ui) -> design.complete(me, actor, ui, requireKey(id)));
+        return gate.run(req, DesignReviewService.A_COMPLETE, id, null, (me, actor, ui) -> {
+            String key = requireKey(id);
+            Task t0 = design.taskOf(key);   // NEXT 196 F1 — 건 번호는 트랜잭션 밖에서(건 → 디자이너 작업 잠금 순서)
+            return design.complete(me, actor, ui, key, t0 == null ? null : t0.getBidCaseId());
+        });
     }
 
     /** [다시 수정] — 디자이너 본인. */

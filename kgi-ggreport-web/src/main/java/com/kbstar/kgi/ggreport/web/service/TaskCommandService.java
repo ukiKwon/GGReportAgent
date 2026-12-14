@@ -33,6 +33,7 @@ import java.util.Map;
  *
  * <p><b>결재 라인</b>(사용자 확정): 팀원 → 그 팀의 팀장. 디자이너만 한 단 더 간다
  * (디자이너 → 영업팀장 → 영업부장). 그래서 팀 작업의 종점은 {@code 2차완료} 다.
+ * 디자이너 없는 사전준비 목표 건의 영업 작업도 영업팀장 → 건 부서 부장(NEXT 196).
  *
  * <p><b>선점 관행</b>: 미배정({@code ASSIGNEE IS NULL}) 작업은 <b>먼저 손댄 사람이</b>
  * 담당이 된다(오케스트레이터가 만든 작업은 담당이 비어 있다). 남의 것이면 403.
@@ -58,13 +59,16 @@ public class TaskCommandService {
     private final BidCaseMapper bidCases;
     private final TaskApproverScope approverScope;   // security F6(12-11) — 팀장 결재의 건 범위
     private final DesignerCallNotifier designerCall;   // 12-11 (10)-2 — 영업·전산 승인마다 담당 디자이너에게 작업 요청 쪽지
+    private final ProposalFinals finals;   // NEXT 196 — 제안서 확정본 담당 판정
     static final String NOT_IN_SCOPE = "이 작업을 결재할 수 있는 범위가 아닙니다.";
 
     public TaskCommandService(TaskMapper tasks, NotificationMapper notificationMapper,
                               NotificationCommandService notifications, SysUserMapper users,
                               DesignReviewService design, OrgScope org, BoardAccess board,
                               PrepSubmitService submits, PrepMapper preps, PrepAudit audit, BidCaseMapper bidCases,
-                              TaskApproverScope approverScope, DesignerCallNotifier designerCall) {
+                              TaskApproverScope approverScope, DesignerCallNotifier designerCall,
+                              ProposalFinals finals) {
+        this.finals = finals;
         this.designerCall = designerCall;
         this.approverScope = approverScope;
         this.board = board;
@@ -158,42 +162,49 @@ public class TaskCommandService {
      *
      * <p>반려({@code approved=false})는 두 단계 모두 {@code 작성중} 으로 되돌리고
      * 담당자에게 사유를 알린다 — 예전에는 조용히 되돌리기만 해서 아무도 몰랐다.
-     */
-    @Transactional
-    public Task approve(String taskId, TaskApprovalIn body, String userId, SysUser approver) {
-        return approve(taskId, body, userId, approver, Actor.claimed(approver.getEmpNo()), BoardUiIds.unknown());
-    }
-
-    /**
-     * 결재 + 디자이너 작업이면 디자인 검토 훅(회차 닫기·DSN_* 감사·사번 쪽지)까지(051). {@code empActor}·{@code ui} 는 감사용 자기신고 값이다.
      *
-     * <p><b>트랜잭션의 첫 문장이 TASKS 행 잠금이다</b>(security M1) — 같은 작업의 의견·다시 수정·완료와 직렬화된다. 상태 전이는 조건부 갱신이라
-     * 그 사이 상태가 바뀌었으면 409 {@code STATE_CHANGED}. 디자이너 작업의 쪽지는 sender '시스템', 디자이너 앞은 사번으로 보낸다(M3·M4).
+     * <p>결재 + 디자이너 작업이면 디자인 검토 훅(회차 닫기·DSN_* 감사·사번 쪽지)까지(051). {@code empActor}·{@code ui} 는 감사용 자기신고 값이다.
+     * 진입점은 이것 하나다(security F4 — 옛 4·6인자 판은 지웠다).
+     *
+     * <p>bidHint = 컨트롤러가 트랜잭션 밖에서 읽은 건 번호. 잠금 순서 ① 건 행(BID_PREP, 있으면) → ② 작업 행 —
+     * 배정 반영(ProposalAssignService)·승인 취소(reopen)·디자인 열기/완료와 같다(security R4). 새 흐름 건인데 bidHint 가 없으면 409 STATE_CHANGED(fail-closed).
+     * 디자이너 없는 목표 건의 영업 작업은 영업팀장 → 건 부서 부장(사용자 12-14 밤3 Q1 ⓐ).
+     *
+     * <p>상태 전이는 조건부 갱신이라 그 사이 상태가 바뀌었으면 409 {@code STATE_CHANGED}. 디자이너 작업의 쪽지는 sender '시스템', 디자이너 앞은 사번으로 보낸다(M3·M4).
+     * ⚠️ 결재자 신원은 X-Emp-No 자기신고다.
      */
     @Transactional
-    public Task approve(String taskId, TaskApprovalIn body, String userId, SysUser approver,
+    public Task approve(String taskId, String bidHint, TaskApprovalIn body, String userId, SysUser approver,
                         Actor empActor, BoardUiIds.Ui ui) {
-        if (design.lockTask(taskId) == null) {
+        if (bidHint != null) {
+            submits.lockCase(bidHint);                          // ① 건 행(옛 흐름 건·형식 밖이면 null)
+        }
+        if (design.lockTask(taskId) == null) {                  // ② 작업 행
             throw ApiException.notFound("task not found");
         }
         String actor = (body.getBy() == null || body.getBy().trim().isEmpty())
                 && (userId == null || userId.trim().isEmpty())
                 ? approver.getName() : actor(body.getBy(), userId);   // 저장되는 표시명(골든 17·20·23 호환)
         Task task = requireTask(taskId);
-        BidPrep prep = requireNotCancelled(task.getBidCaseId());   // 12-11 — 중단된 건은 결재도 막는다(security). 감사 STATE_CD 용으로 받아 둔다
+        String bid = task.getBidCaseId();
+        boolean prepGoal = finals.prepGoal(bid);
+        boolean locked = bidHint != null && bidHint.matches("[A-Za-z0-9._-]{1,64}");   // lockCase 가 실제로 잠갔는가(형식 밖이면 건너뜀)
+        if ((prepGoal && !locked) || (bidHint != null && !bidHint.equals(bid))) {
+            throw DesignReviewService.stateChanged();           // F4·N3 — 새 흐름 건은 건 행 잠금 없이 결재하지 않는다
+        }
+        BidPrep prep = requireNotCancelled(bid);   // 12-11 — 중단된 건은 결재도 막는다(security). 감사 STATE_CD 용으로 받아 둔다
         boolean designer = Teams.DESIGNER_TEAM.equals(task.getTeam());
 
-        boolean finalStage = isFinalStage(task);
         // 담당자가 그 작업의 팀장 본인이면 1차 결재는 영업부장이 한다(사용자 확정 2026-11-10).
-        boolean leadOwned = !finalStage && isLeadOwned(task);
+        Step s = stepOf(task, prepGoal, users.selectAll());
+        boolean oneShot = s.leadOwned && s.salesOwned;          // 팀장 담당 영업 최종본 — 부장 1회로 확정
         // 결재 역할: 최종 단계(또는 팀장 담당)는 영업부장, 그 밖은 그 팀의 팀장(디자이너 1차는 영업팀장).
-        String needRole = (finalStage || leadOwned)
-                ? Teams.FINAL_APPROVER : Teams.leadOf(task.getTeam());
+        String needRole = s.head() ? Teams.FINAL_APPROVER : Teams.leadOf(task.getTeam());
         if (!needRole.equals(approver.getRole() == null ? null : approver.getRole().trim())) {
             throw new ApiException(403, "이 작업을 결재할 수 있는 역할이 아닙니다.");
         }
-        if (Teams.FINAL_APPROVER.equals(needRole) && !org.legacyHead(approver)) {
-            throw new ApiException(403, "이 작업을 결재할 수 있는 역할이 아닙니다.");   // 켜짐: 옛 흐름 부장 결재는 옛 기관 워크플로 담당 부서의 부장만(security H1) — 꺼짐은 legacyHead=true
+        if (Teams.FINAL_APPROVER.equals(needRole) && !finalHeadOk(approver, bid, prepGoal, null, null)) {
+            throw new ApiException(403, "이 작업을 결재할 수 있는 역할이 아닙니다.");   // 새 흐름 = 건 부서 부장, 옛 흐름 = legacyHead(security H1) — 꺼짐은 통과
         }
         // security F6(12-11) — 팀장 결재(승인·반려)는 건이 내 조직 범위 안일 때만. 꺼짐이면 지금 동작 그대로. 403 은 컨트롤러가 DENIED 로 남긴다.
         if (!Teams.FINAL_APPROVER.equals(needRole) && !approverScope.inScope(approver, task, needRole)) {
@@ -207,26 +218,38 @@ public class TaskCommandService {
         }
         // 선점 잠금(held) 비교는 두지 않는다 — 역할 검사가 이미 "같은 역할만"을 보장하고,
         // 같은 역할의 다른 사람이 이어받아도 된다(사용자 확정 2026-11-10). claim*IfUnset 은 처음 값을 유지한다.
-        if (!finalStage && !Teams.SUBMITTED_STATUS.equals(task.getStatus())) {
+        if (!s.finalStage && !Teams.SUBMITTED_STATUS.equals(task.getStatus())) {
             throw new ApiException(409, "task not submitted yet");
+        }
+        if (designer && prepGoal && body.isApproved()) {        // F1 — 확정본은 한 건에 하나, 배정 없이 연 본은 올리지 않는다(반려는 허용)
+            String block = finals.designerWorkBlock(bid);
+            if (block != null) {
+                throw ProposalFinals.refused(block);
+            }
         }
 
         // 디자이너 최종 단계 돌려보내기는 사유가 필수다(새 규칙, 400 REASON_REQUIRED · 500자 · 개인정보 의심 422). 상태를 바꾸기 전에 검사한다.
         // 영업팀장 1차 반려(디자이너 작업)도 같은 검사를 하되 빈 사유는 허용한다(security N3).
         String designReason;
         if (designer && !body.isApproved()) {
-            designReason = finalStage ? design.requireReturnReason(body.getComment())
+            designReason = s.finalStage ? design.requireReturnReason(body.getComment())
                     : design.optionalReturnReason(body.getComment());
+        } else if (s.salesFinal && !body.isApproved()) {
+            designReason = design.requireReturnReason(body.getComment());   // 영업 최종본 돌려보내기 — 사유 필수(500자·개인정보 422)
         } else {
             designReason = trimOrNull(body.getComment());
         }
 
-        if (finalStage) {
+        boolean toFinal = s.finalStage || oneShot;
+        if (s.finalStage) {
             tasks.claimFinalApproverIfUnset(taskId, actor);
         } else {
             tasks.claimApproverIfUnset(taskId, actor);
+            if (oneShot) {
+                tasks.claimFinalApproverIfUnset(taskId, actor);
+            }
         }
-        if (tasks.updateStatusIf(taskId, task.getStatus(), approvedStatus(body.isApproved(), finalStage)) == 0) {
+        if (tasks.updateStatusIf(taskId, task.getStatus(), approvedStatus(body.isApproved(), toFinal)) == 0) {
             throw DesignReviewService.stateChanged();   // 그 사이 다른 요청이 상태를 바꿨다(조건부 갱신)
         }
         // 098 — 반려하면 상태가 '작성중'으로 돌아가 목록에서 구별할 수 없다. 결정한 사람 = 서버가 고른 USERS 행의 사번(X-Emp-No 자기신고 기준).
@@ -234,14 +257,14 @@ public class TaskCommandService {
         // security F5(12-11) — 영업·전산(·예산) 팀 작업 결재의 덧붙이기 감사. 디자이너 작업은 design.onApprove 가 DSN_* 로 남긴다. 사유·이름 없음.
         String teamCd = DesignReviewService.teamTaskCd(task.getTeam());
         if (!designer && teamCd != null) {
-            audit.record(task.getBidCaseId() == null ? "NONE" : task.getBidCaseId(),
-                    body.isApproved() ? A_TASK_APPROVE : A_TASK_REJECT, "OK", stateOf(prep), teamCd, empActor, ui);
+            String act = body.isApproved() ? (toFinal ? A_TASK_FINAL : A_TASK_APPROVE) : (s.salesFinal ? A_TASK_RETURN : A_TASK_REJECT);
+            audit.record(bid == null ? "NONE" : bid, act, "OK", stateOf(prep), teamCd, empActor, ui);
         }
 
         TaskContext ctx = requireContext(taskId);
         if (designer) {
             // 회차 닫기·감사·반려 사유 쪽지(디자이너 앞 사번, sender '시스템')는 디자인 검토 서비스가 한다.
-            design.onApprove(task, ctx, finalStage, body.isApproved(), designReason, approver, empActor, ui);
+            design.onApprove(task, ctx, s.finalStage, body.isApproved(), designReason, approver, empActor, ui);
         }
         // 담당이 없는(미배정) 작업은 보낼 상대가 없으므로 조용히 넘어간다 —
         // 반려 자체는 유효하다.
@@ -255,16 +278,120 @@ public class TaskCommandService {
         }
         // 영업팀장이 디자이너 최종본을 승인하면 **그 승인이 곧 상신**이다(사용자 확정).
         // 별도의 상신 버튼을 두면 승인해 놓고 안 올리는 상태가 생긴다.
-        if (body.isApproved() && !finalStage && designer) {
+        if (body.isApproved() && !s.finalStage && designer) {
             notifications.create(Teams.FINAL_APPROVER, "결재요청",
                     ctx.getInstitutionName() + " 디자이너 최종본 상신 — 최종 결재를 부탁드립니다.",
                     ctx.getInstitutionId(), taskId, null, ctx.getStage(), NotificationCommandService.SYSTEM_SENDER);
         }
+        if (body.isApproved() && !toFinal && s.salesOwned) {   // NEXT 196 — 영업팀장 승인이 곧 상신(디자이너와 같은 규칙)
+            notifications.create(Teams.FINAL_APPROVER, "결재요청",
+                    ctx.getInstitutionName() + " 영업 최종본 상신 — 최종 결재를 부탁드립니다.",
+                    ctx.getInstitutionId(), taskId, null, ctx.getStage(), NotificationCommandService.SYSTEM_SENDER);
+        }
         // 사용자 12-11 (10)-2 — 영업·전산 작업이 팀장 승인될 때마다(다른 쪽을 기다리지 않음) 담당 디자이너에게 작업 요청 쪽지. 제출 조건(requireTeamsDone)은 그대로.
-        if (body.isApproved() && !designer) {
-            designerCall.onPartApproved(task.getBidCaseId(), task.getTeam(), ctx);
+        if (body.isApproved() && !designer && !s.salesFinal && !oneShot) {   // 영업 최종본 확정(부장 단계·팀장 담당 한 번 확정)은 디자이너 호출 대상이 아니다
+            designerCall.onPartApproved(bid, task.getTeam(), ctx);
         }
         return tasks.selectById(taskId);
+    }
+
+    /** 결재 단계 — approve·결재함(HeadView)이 같은 판정을 쓴다(security F2). */
+    static final class Step {
+        final boolean salesOwned, salesFinal, finalStage, leadOwned;
+
+        Step(boolean salesOwned, boolean salesFinal, boolean finalStage, boolean leadOwned) {
+            this.salesOwned = salesOwned;
+            this.salesFinal = salesFinal;
+            this.finalStage = finalStage;
+            this.leadOwned = leadOwned;
+        }
+
+        boolean head() {
+            return finalStage || leadOwned;
+        }
+    }
+
+    private Step stepOf(Task task, boolean prepGoal, List<SysUser> all) {
+        boolean salesOwned = prepGoal && ProposalFinals.SALES_TEAM.equals(task.getTeam())
+                && ProposalFinals.OWNER_SALES.equals(finals.ownerOf(task.getBidCaseId()));
+        boolean salesFinal = salesOwned && Teams.APPROVED_STATUS.equals(task.getStatus());
+        boolean finalStage = isFinalStage(task) || salesFinal;
+        boolean leadOwned = !finalStage && isLeadOwned(all, task.getTeam(), task.getAssignee());
+        return new Step(salesOwned, salesFinal, finalStage, leadOwned);
+    }
+
+    /**
+     * 부장 결재 자격 — 새 흐름은 건 부서(BID_CASE_DEPT, 없으면 사람 기준 대체)의 부장, 옛 흐름은 legacyHead. 꺼짐=통과, BROKEN=닫힘.
+     * m0·r0 는 목록이 요청당 한 번 계산해 넘긴다(F5). null 이면 여기서 계산.
+     */
+    private boolean finalHeadOk(SysUser approver, String bid, boolean prepGoal, OrgScope.Mode m0, OrgScope.Reach r0) {
+        if (approver == null || !"ACTIVE".equals(approver.getStatus()) || !Teams.FINAL_APPROVER.equals(roleOf(approver))) {
+            return false;
+        }
+        if (!prepGoal) {
+            return org.legacyHead(approver);
+        }
+        OrgScope.Mode m = m0 != null ? m0 : org.mode();
+        if (m == OrgScope.Mode.OFF) {
+            return true;
+        }
+        if (m == OrgScope.Mode.BROKEN) {
+            return false;
+        }
+        return r0 != null ? board.inOrgReach(approver, bid, r0) : board.inOrgReach(approver, bid);
+    }
+
+    /** 결재함 카드 판정 결과 — LEGACY = 옛 흐름(기존 결재함 규칙 그대로), NONE = 싣지 않음, FIRST = 팀장 담당 1차, FINAL = 최종. */
+    public enum HeadCard { LEGACY, NONE, FIRST, FINAL }
+
+    /** NEXT 196 F2·F5·F6 — 부장 결재함 판정기. 요청당 한 번 만든다(모드·범위·USERS 1회). approve 와 같은 stepOf·designerWorkBlock·finalHeadOk 를 쓴다. 읽기만. */
+    public final class HeadView {
+        private final SysUser me;
+        private final OrgScope.Mode mode;
+        private final OrgScope.Reach reach;
+        private final List<SysUser> all;
+
+        HeadView(SysUser me, OrgScope.Mode mode, OrgScope.Reach reach, List<SysUser> all) {
+            this.me = me;
+            this.mode = mode;
+            this.reach = reach;
+            this.all = all;
+        }
+
+        public HeadCard decide(String taskId) {
+            Task t = taskId == null ? null : tasks.selectById(taskId);
+            if (t == null || t.getBidCaseId() == null) {
+                return HeadCard.LEGACY;
+            }
+            String bid = t.getBidCaseId();
+            BidPrep p = preps.selectPrep(bid);
+            if (p == null || !WatchGate.isGoal(p)) {
+                return HeadCard.LEGACY;                          // 옛 흐름·관심 건 — 기존 규칙(legacyHead)
+            }
+            if (PrepService.CANCELLED.equals(p.getStateCd())) {
+                return HeadCard.NONE;                            // F6 — approve 도 409 PREP_CANCELLED
+            }
+            Step s = stepOf(t, true, all);
+            if (!s.head() || (!s.finalStage && !Teams.SUBMITTED_STATUS.equals(t.getStatus()))) {
+                return HeadCard.NONE;
+            }
+            String a = t.getAssignee();
+            if (a != null && (a.equals(me.getEmpNo()) || a.equals(me.getName()))) {
+                return HeadCard.NONE;
+            }
+            if (Teams.DESIGNER_TEAM.equals(t.getTeam()) && finals.designerWorkBlock(bid) != null) {
+                return HeadCard.NONE;
+            }
+            if (!finalHeadOk(me, bid, true, mode, reach)) {
+                return HeadCard.NONE;
+            }
+            return s.finalStage ? HeadCard.FINAL : HeadCard.FIRST;
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public HeadView headView(SysUser me) {
+        return new HeadView(me, org.mode(), board.reachOf(me), users.selectAll());
     }
 
     private BidPrep requireNotCancelled(String bidCaseId) {
@@ -384,12 +511,14 @@ public class TaskCommandService {
     public static final String A_TASK_REOPEN = "TASK_REOPEN";
     /** security F5(12-11) — 팀 작업(영업·전산·예산) 결재 성공의 덧붙이기 감사. TASK_CD = DesignReviewService.teamTaskCd. 사유·이름 없음. */
     public static final String A_TASK_APPROVE = "TASK_APPROVE", A_TASK_REJECT = "TASK_REJECT";
+    /** NEXT 196 — 영업 최종본 부장 결재(확정)·돌려보내기 감사. TASK_CD = TEAM_SALES. 사유·이름 없음. */
+    public static final String A_TASK_FINAL = "TASK_FINAL", A_TASK_RETURN = "TASK_RETURN";
     /** BidCaseCommandService.FINALIZED_STAGE 와 같은 값 — 옛 흐름 최종 확정 때 기관 단계. */
     private static final int FINALIZED_STAGE = 7;
     private static final String REOPENED_STATUS = "작성중";
 
     /**
-     * [승인 취소] — 영업·전산 작업 2차완료 → 작성중. 결재 판정과 같다: 담당이 그 팀 팀장 본인이면 영업부장(legacyHead), 그 밖은 그 팀의 팀장 + 범위(영업은 건 조직 범위, 전산은 approve 와 같은 TaskApproverScope).
+     * [승인 취소] — 영업·전산 작업 2차완료 → 작성중. 결재 판정과 같다: 담당이 그 팀 팀장 본인이면 영업부장(finalHeadOk — 새 흐름은 건 부서 부장), 그 밖은 그 팀의 팀장 + 범위(영업은 건 조직 범위, 전산은 approve 와 같은 TaskApproverScope).
      * 본인 담당 작업은 불가. 사유 필수(500자·제어문자 400·개인정보 의심 422).
      *
      * <p>잠금 순서: 건 행(BID_PREP, 있으면) → 대상 TASKS 행 → 디자이너 TASKS 행(있으면). 건 행은 제출 확인·담당 변경과, 작업 행은 결재·임시저장·[디자인 작업 완료]와 같은 잠금이다.
@@ -556,7 +685,8 @@ public class TaskCommandService {
         if (!need.equals(roleOf(me))) {
             return false;
         }
-        boolean scoped = Teams.FINAL_APPROVER.equals(need) ? org.legacyHead(me)
+        boolean scoped = Teams.FINAL_APPROVER.equals(need)
+                ? finalHeadOk(me, task.getBidCaseId(), finals.prepGoal(task.getBidCaseId()), null, null)   // NEXT 196 F3 — 결재한 부장과 같은 판정
                 : Teams.APPROVAL_LOCK_TEAM.equals(task.getTeam()) ? board.inOrgReach(me, task.getBidCaseId())   // 영업 — 12-08 그대로
                 : approverScope.inScope(me, task, need);                                                        // 전산 — approve 와 같은 F6 범위
         if (!scoped) {

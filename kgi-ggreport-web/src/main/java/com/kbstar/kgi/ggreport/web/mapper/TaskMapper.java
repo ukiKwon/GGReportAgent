@@ -50,6 +50,11 @@ public interface TaskMapper {
     List<com.kbstar.kgi.ggreport.web.dto.ApprovalItem> selectApprovalQueue(
             @Param("pairs") List<com.kbstar.kgi.ggreport.web.dto.TeamStatus> pairs);
 
+    /** NEXT 196 F2·F5 — 부장 결재함 덧붙이기 후보(사전준비 목표 건만). pairs 가 비면 부르지 말 것. 판정은 TaskCommandService.HeadView. */
+    List<com.kbstar.kgi.ggreport.web.dto.ApprovalItem> selectGoalHeadQueue(
+            @Param("pairs") List<com.kbstar.kgi.ggreport.web.dto.TeamStatus> pairs,
+            @Param("salesTeam") String salesTeam, @Param("approved") String approved);
+
     /**
      * 이관 패키지의 팀 목록 — 같은 공고의 <b>다른 팀</b> 작업들(삽입 순서).
      *

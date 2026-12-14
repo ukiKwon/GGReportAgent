@@ -18,7 +18,10 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.function.Function;
 
 /**
  * 결재함 — 그 역할이 결재할 것 전부. Task 5B.2. Python {@code server/routers/approvals.py}.
@@ -132,6 +135,58 @@ public class ApprovalsService {
             items.addAll(gatesFor(role));
         }
         return new ApprovalsResponse(role, items);
+    }
+
+    /**
+     * NEXT 196 F2 — 부장 결재함: base 의 작업 카드(디자이너 최종·팀장 담당 1차) 중 새 흐름 건은 판정기로 다시 거르고,
+     * 건 부서 부장에게는 새 흐름 건의 부장 몫(영업 최종본·디자이너 최종본·팀장 담당 1차)을 덧붙인다. 옛 흐름 카드·게이트는 base 그대로.
+     * 판정은 TaskCommandService.HeadView 한 곳(approve 와 같은 함수). 다른 역할은 base 그대로.
+     */
+    public ApprovalsResponse withProposalFinals(ApprovalsResponse base, Function<String, TaskCommandService.HeadCard> decide) {
+        if (!Teams.FINAL_APPROVER.equals(base.getRole())) {
+            return base;
+        }
+        List<ApprovalItem> rows = new ArrayList<>();
+        List<ApprovalItem> others = new ArrayList<>();
+        Set<String> have = new HashSet<>();
+        for (ApprovalItem row : base.getItems()) {
+            if (!"task".equals(row.getKind())) {
+                others.add(row);
+                continue;
+            }
+            TaskCommandService.HeadCard c = decide.apply(row.getTaskId());
+            if (c == TaskCommandService.HeadCard.NONE) {
+                continue;
+            }
+            if (c != TaskCommandService.HeadCard.LEGACY) {
+                row.setFinalApproval(c == TaskCommandService.HeadCard.FINAL);
+            }
+            have.add(row.getTaskId());
+            rows.add(row);
+        }
+        List<TeamStatus> pairs = new ArrayList<>();
+        pairs.add(new TeamStatus(Teams.DESIGNER_HOME_TEAM, Teams.APPROVED_STATUS));
+        pairs.add(new TeamStatus(Teams.DESIGNER_TEAM, Teams.APPROVED_STATUS));
+        for (String team : Teams.AUTHORING_TEAMS) {
+            pairs.add(new TeamStatus(team, Teams.SUBMITTED_STATUS));
+        }
+        pairs.add(new TeamStatus(Teams.DESIGNER_TEAM, Teams.SUBMITTED_STATUS));
+        for (ApprovalItem row : tasks.selectGoalHeadQueue(pairs, Teams.DESIGNER_HOME_TEAM, Teams.APPROVED_STATUS)) {
+            if (have.contains(row.getTaskId())) {
+                continue;
+            }
+            TaskCommandService.HeadCard c = decide.apply(row.getTaskId());
+            if (c != TaskCommandService.HeadCard.FIRST && c != TaskCommandService.HeadCard.FINAL) {
+                continue;
+            }
+            row.setKind("task");
+            row.setFinalApproval(c == TaskCommandService.HeadCard.FINAL);
+            row.setFiles(filesOf(row));
+            have.add(row.getTaskId());
+            rows.add(row);
+        }
+        rows.addAll(others);   // 게이트는 맨 뒤(기존 순서)
+        return new ApprovalsResponse(base.getRole(), rows);
     }
 
     /**

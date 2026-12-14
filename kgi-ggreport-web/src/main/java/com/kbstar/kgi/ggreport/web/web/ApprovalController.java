@@ -5,6 +5,8 @@ import com.kbstar.kgi.ggreport.web.dto.ApprovalItem;
 import com.kbstar.kgi.ggreport.web.dto.ApprovalsResponse;
 import com.kbstar.kgi.ggreport.web.service.ApprovalsService;
 import com.kbstar.kgi.ggreport.web.service.OrgScope;
+import com.kbstar.kgi.ggreport.web.service.TaskCommandService;
+import com.kbstar.kgi.ggreport.web.support.Teams;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -33,8 +35,10 @@ public class ApprovalController {
     private final ApprovalsService approvals;
     private final MenuGuard guard;
     private final OrgScope org;
+    private final TaskCommandService commands;
 
-    public ApprovalController(ApprovalsService approvals, MenuGuard guard, OrgScope org) {
+    public ApprovalController(ApprovalsService approvals, MenuGuard guard, OrgScope org, TaskCommandService commands) {
+        this.commands = commands;
         this.approvals = approvals;
         this.guard = guard;
         this.org = org;
@@ -50,6 +54,12 @@ public class ApprovalController {
         }
         SysUser me = guard.requireUser(req, "approvals");
         // 켜짐이면 옛 기관 워크플로 담당 부서가 아닌 영업부장은 부장 몫을 받지 않는다(조직 개편 U2, security H1) — 꺼짐은 legacyHead=true(옛 그대로)
-        return approvals.forRole(me.getRole() == null ? "" : me.getRole().trim(), org.legacyHead(me));
+        String role = me.getRole() == null ? "" : me.getRole().trim();
+        ApprovalsResponse base = approvals.forRole(role, org.legacyHead(me));
+        if (!Teams.FINAL_APPROVER.equals(role)) {
+            return base;   // 부장이 아니면 범위 계산도 하지 않는다
+        }
+        TaskCommandService.HeadView hv = commands.headView(me);   // NEXT 196 F2·F5 — 판정기 요청당 1회
+        return approvals.withProposalFinals(base, hv::decide);
     }
 }
