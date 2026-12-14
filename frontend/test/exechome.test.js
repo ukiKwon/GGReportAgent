@@ -176,6 +176,7 @@ test('기관별 진행 표 마크업: 가운데 정렬 머리·정렬 단추·�
   assert.ok(all.indexOf('<span class="v mut">—</span>') > 0, '행사를 못 받았으면 이번 주 수는 —');
   const empty = eh.casesBodyHtml({ excl: true, dir: 'asc' }, { rows: [], scope: { all: true } }, null, TODAY, 'ok');
   assert.ok(empty.indexOf('<thead>') > 0 && empty.indexOf('class="tb-empty') > 0, '빈 표도 머리 줄 + 빈 행 1줄');
+  assert.ok(empty.indexOf('<td colspan="5"><span class="tb-empty-in"><span class="tb-empty-t">진행 중인 기관이 없습니다.</span></span></td>') > 0 && empty.indexOf('<button type="button" data-eh-act') < 0, '문구만(새 동작 없음)');
   const evil = row({ bid_case_id: 'X1', institution_name: '<img src=x onerror=alert(1)>', assignee_names: ['<b>'], step_cd: '"><script>' });
   const bad = eh.casesBodyHtml({ excl: true, dir: 'asc' }, { rows: [evil], scope: { all: true } }, null, TODAY, 'ok');
   assert.ok(bad.indexOf('<img') < 0 && bad.indexOf('<script') < 0 && bad.indexOf('<b>') < 0);
@@ -197,7 +198,7 @@ test('행사표 마크업: 미기입 꼬리표·참석 –·날짜 미정·취�
   assert.ok(h.indexOf('data-eh-kind="BOARD"') > 0 && h.indexOf('aria-pressed="true"') > 0);
   assert.ok(h.indexOf('지남') > 0, '지난 행사를 포함하면 날짜 칸에 지남');
   const none = eh.eventsBodyHtml({ kind: 'BOARD', mine: null, pastEx: true, evDir: 'asc' }, { rows: [], scope: null, from: '2026-11-06', to: '2027-04-06' }, TODAY);
-  assert.ok(none.indexOf('<thead>') > 0 && (none.match(/<td><\/td>/g) || []).length === 7 && none.indexOf('class="tb-empty') > 0);
+  assert.ok(none.indexOf('<thead>') > 0 && none.indexOf('<td colspan="8">') > 0 && none.indexOf('class="tb-empty') > 0 && none.indexOf('data-eh-act="clear"') > 0);
   const evil = ev({ institution_name: '<img src=x onerror=1>', place: '"><script>x</script>', start_time: '<b>9</b>' });
   const bad = eh.eventsBodyHtml(v, { rows: [evil], scope: null }, TODAY);
   assert.ok(bad.indexOf('<img') < 0 && bad.indexOf('<script') < 0 && bad.indexOf('<b>9') < 0);

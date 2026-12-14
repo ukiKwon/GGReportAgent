@@ -35,7 +35,7 @@ test('결재 카드 목표 변경 메모(.ad-table.ap-tc .tc-memo)는 왼쪽, ve
 
 // ── 사용자 11-26: 머리값은 무조건 가운데, 금액 칸은 오른쪽, 그 밖은 가운데·세로 가운데 ──
 const CENTER_RULES = [
-  '.pt-tt thead th', '.pt-tt td, .pt-tt tbody th', '.pt-tt tr.emp td',
+  '.pt-tt thead th', '.pt-tt td, .pt-tt tbody th',
   '.mn-spk-tbl th, .mn-spk-tbl td', '.rs-tt th, .rs-tt td', '.wf-cov th, .wf-cov td',
   '.dc-hits th', '.dc-hits td', '.dc-hits .c-cnt',
   '.pl-tbl th', '.pl-tbl td', '.pl-tbl th.pl-bud', '.pl-dlg-tbl th', '.pl-dlg-tbl td',
@@ -138,11 +138,19 @@ test('여러 줄 본문 칸이 있는 줄은 줄 전체를 첫 줄 기준선(bas
   assert.ok(/text-align:\s*center/.test(rule('.ad-table td.tm-t-reason > .dg-hint:only-child')), '빈 메모 — 는 가운데');
 });
 
-test('빈 표 한 줄(.tb-empty): 가운데·세로 가운데 + 안내 줄 왼쪽 14px', function () {
-  const r = rule('table tr.tb-empty > td');
+test('빈 표 한 줄(.tb-empty, 12-14 A안): 가운데·세로 가운데, 48px, 14px 400 muted, 표 아래 문장 규칙 없음', function () {
+  const r = rule('table tbody tr.tb-empty.tb-empty > td');
   assert.ok(/text-align:\s*center\s*!important/.test(r));
   assert.ok(/vertical-align:\s*middle\s*!important/.test(r));
-  assert.ok(/text-align:\s*left/.test(rule('.tb-empty-note')) && /font-size:\s*14px/.test(rule('.tb-empty-note')));
+  assert.ok(/height:\s*48px/.test(r) && /padding:\s*7px 16px/.test(r) && /font-size:\s*14px/.test(r) && /font-weight:\s*400/.test(r) && /color:\s*var\(--muted\)/.test(r));
+  assert.ok(/background:\s*transparent/.test(rule('table tbody tr.tb-empty.tb-empty:hover > *')), 'hover 바탕 없음');
+  // qa P2-1·P2-2: 표별 hover·td 규칙(.hb-tt/.pt-tt/.rs-tt/.rs-tt.eh-tt)보다 우선순위가 높아야 한다 — tb-empty 클래스가 둘 이상(0,2,3)이면 (0,2,2)·(0,2,1)을 이긴다
+  assert.ok(/tr\.tb-empty\.tb-empty:hover/.test(css) && /tr\.tb-empty\.tb-empty > td/.test(css));
+  assert.ok(css.indexOf('.rs-tt.eh-tt th, .rs-tt.eh-tt td') >= 0, '덮을 수 있는 규칙이 있다(그래서 우선순위를 높였다)');
+  assert.ok(/height:\s*32px/.test(rule('.tb-empty-in > button')) && /flex-wrap:\s*wrap/.test(rule('.tb-empty-in')));
+  assert.ok(css.indexOf('.tb-empty-note') < 0 && css.indexOf('tr.tb-empty td { height:41px') < 0 && css.indexOf('.tb-empty td { height:38px') < 0, '옛 규칙 삭제');
+  assert.ok(css.indexOf('.pt-tt tr.emp') < 0 && css.indexOf('.rs-tt tr.emp') < 0, '0건 줄을 합친 표의 tr.emp 규칙 삭제');
+  assert.ok(/font-size:\s*14px/.test(rule('.ap-empty-t')) && /text-align:\s*left/.test(rule('.ap-empty-t')));
 });
 
 test('열 폭·원문 표기 후속(design 11-26 실측)', function () {

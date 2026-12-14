@@ -261,15 +261,16 @@ test('changeCells: before 일부가 빠져도 불리언으로 취급', function 
   assert.deepStrictEqual(c.map(function (x) { return x.state; }), ['same', 'same', 'same', 'same']);
 });
 
-test('emptyCardHtml(12-12 안 A): 빈 결재함은 표가 아니라 빈 카드 한 장 안에 안내 한 줄(tb-empty-note)', function () {
+test('emptyCardHtml(12-12 안 A): 빈 결재함은 표가 아니라 빈 카드 한 장 안에 안내 한 줄(.ap-empty-t, 12-14)', function () {
   const h = ap.emptyCardHtml('올린 요청이 없습니다. <x>');
-  assert.ok(h.indexOf('<div class="ap-empty-card"><p class="tb-empty-note">올린 요청이 없습니다. &lt;x&gt;</p></div>') === 0);
+  assert.ok(h.indexOf('<div class="ap-empty-card"><p class="ap-empty-t">올린 요청이 없습니다. &lt;x&gt;</p></div>') === 0);
   assert.ok(h.indexOf('<table') < 0);
   const css = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   const m = css.match(/\.ap-empty-card \{([^}]*)\}/);
   assert.ok(m && /min-height:\s*52px/.test(m[1]) && /1px solid var\(--line\)/.test(m[1]) && /var\(--r\)/.test(m[1]));
   const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'approvals.js'), 'utf8');
-  assert.ok(src.indexOf('class="wf-empty">\' + esc(notice)') < 0 && src.indexOf('emptyTableHtml') < 0, '받은 결재 안내도 tb-empty-note');
+  assert.ok(src.indexOf('class="wf-empty">\' + esc(notice)') < 0 && src.indexOf('emptyTableHtml') < 0, '받은 결재 안내도 .ap-empty-t');
+  assert.ok(src.indexOf('tb-empty-note') < 0 && /\.ap-empty-t \{[^}]*font-size:\s*14px/.test(css));
 });
 
 test('mineEmptyText: 권한 신청과 담당자 변경 신청을 둘 다 안내한다', function () {

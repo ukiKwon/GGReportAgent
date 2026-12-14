@@ -13,6 +13,7 @@
   // 순수 함수는 검증 자료(verified)와 2027년부터 자료(nextList)를 인자로 받는다(전역 root.KB_NEXT에 기대지 않는다). DOM 부분만 전역을 읽는다.
   const isNode = typeof require === 'function' && typeof module !== 'undefined';
   const logic = isNode ? require('./logic.js') : root.logic;
+  const tblEmpty = isNode ? require('./tblempty.js') : root.tblEmpty;
   const dash = isNode ? require('./dashboard.js') : root.dashboard;
   const errtext = isNode ? require('./errtext.js') : root.errtext;
   const tc = isNode ? require('./tchange.js') : root.tchange;   // NEXT 105 — 목표 기관 변경(결재·일괄 요청·이월·협약 개시일)의 순수 부분
@@ -1077,18 +1078,15 @@
     offline: '목표 기관은 서버에 저장됩니다. 서버에 연결되면 보입니다.',
     denied: '목표 기관을 볼 권한이 없는 계정입니다. 관리자에게 권한을 요청하세요.',
     login: '로그인이 필요합니다. 다시 로그인하세요.',
-    ro: '협약이 1년 안에 끝나는 기관은 아래 \'협약 중인 기관\'에서 봅니다.',   // 제목 줄이 '영업부서가 넣고 뺍니다'를 이미 말하므로 여기서는 다음 행동(design 11-17 P3-2)
-    roTop: '보기 전용 — 목표 기관은 영업부서가 넣고 뺍니다.',
-    emptyHint: '기관 이름으로 찾거나 [추천받기]로 공고 중·공고 예정 기관을 골라 넣습니다.' };   // 목록 빈 상태(design 11-24 2번) — 추천은 [목표 기관 추가] 창 한 곳에만
+    roTop: '보기 전용 — 목표 기관은 영업부서가 넣고 뺍니다.' };
   kbb.goalErrHtml = function (code) {
     return '목표 기관을 불러오지 못했습니다(' + (code ? '오류 ' + Number(code) : '서버에 연결되지 않음') + '). <button type="button" id="hb-gretry">다시 시도</button>';
   };
-  kbb.emptyHtml = function (v) {
-    const y = esc(v.year);
-    let h = '<h3 class="hb-eh">' + y + ' 목표 기관이 아직 없습니다</h3>';
-    if (!v.canEdit) return h + '<p>' + esc(kbb.GOAL_MSG.ro) + '</p>';
-    // 목록의 빈 상태에는 추천을 두지 않는다 — 추천은 [목표 기관 추가] 창의 [추천받기] 한 곳(design 11-24 2번). #hb-eadd는 #hb-add와 같은 창을 연다.
-    return h + '<p>' + esc(kbb.GOAL_MSG.emptyHint) + ' <button type="button" id="hb-eadd" class="hb-eadd" aria-haspopup="dialog">목표 기관 추가</button></p>';
+  // 목표 표의 0건 줄(빈 표 규칙 12-14 A안): 표 전체 폭 한 칸 + 상태 문구 한 줄 + 단추 최대 하나. 설명 문장(ro·emptyHint)은 줄에 두지 않는다.
+  // 목록의 빈 상태에는 추천을 두지 않는다 — 추천은 [목표 기관 추가] 창의 [추천받기] 한 곳(design 11-24 2번). #hb-eadd는 #hb-add와 같은 창을 연다.
+  kbb.emptyHtml = function (v, ncol) {
+    return '<tbody>' + tblEmpty.rowHtml(ncol || 6, { text: v.year + ' 목표 기관이 없습니다.',
+      actionHtml: v.canEdit ? '<button type="button" id="hb-eadd" class="hb-eadd" aria-haspopup="dialog">목표 기관 추가</button>' : '' }) + '</tbody>';
   };
   // 제안 진행 자료(/preps·/workflow/overview)를 못 받았을 때 '그 밖의 제안서 준비 중인 기관' 묶음 자리에 놓는 안내 + [다시 시도](qa 11-17 P2-1). code 0 = 서버에 연결되지 않음.
   kbb.prepErrHtml = function (code) {
@@ -1126,10 +1124,10 @@
       const outN = v.out ? v.out.length : 0, none = !v.rows.length && !outN;
       if (watch) {
         body = v.rows.length ? '<tbody>' + v.rows.map(function (r) { return kbb.watchRowHtml(r, o); }).join('') + '</tbody>'
-          : msg(v.filtered ? kbb.filteredNoneHtml() : kbb.watchEmptyHtml(v));
+          : (v.filtered ? kbb.filteredNoneHtml(ncol) : kbb.watchEmptyHtml(v, ncol));
       } else {
         // 거른 결과가 0이면(전체는 있음) 빈 상태 안내 대신 '조건에 맞는 기관이 없습니다.' + [필터 지우기]. 목표가 하나도 없을 때만 빈 후보.
-        body = v.rows.length ? '<tbody>' + v.rows.map(function (r) { return kbb.goalRowHtml(r, o); }).join('') + '</tbody>' : (v.filtered && none ? msg(kbb.filteredNoneHtml()) : (v.filtered ? '' : msg(kbb.emptyHtml(v))));
+        body = v.rows.length ? '<tbody>' + v.rows.map(function (r) { return kbb.goalRowHtml(r, o); }).join('') + '</tbody>' : (v.filtered && none ? kbb.filteredNoneHtml(ncol) : (v.filtered ? '' : kbb.emptyHtml(v, ncol)));
         if (outN) {
           body += '<tbody><tr class="grp"><th scope="rowgroup" colspan="' + ncol + '">그 밖의 제안서 준비 중인 기관 <b>' + outN + '</b>곳</th></tr>' + v.out.map(function (r) { return kbb.goalRowHtml(r, o); }).join('') + '</tbody>';
         } else if (v.prep === 'error') {
@@ -1150,13 +1148,14 @@
     }
     return '<table class="hb-tt' + (sel ? ' sel' : '') + (watch ? ' wt' : '') + '"><caption class="sr-only">' + cap + '</caption>' + cols + head + body + '</table>';
   };
-  kbb.filteredNoneHtml = function () { return '<p class="db-state">조건에 맞는 기관이 없습니다. <button type="button" id="hb-fclear2">필터 지우기</button></p>'; };
-  // 관심 탭이 비었을 때(규격 5절). 편집 가능 계정에는 [관심 기관 추가].
-  kbb.watchEmptyHtml = function (v) {
-    // 긴 설명은 지웠다(사용자 12-13). v.canNotice = 입찰 공고 현황 메뉴가 보이는 계정만 [입찰 공고 현황으로]를 둔다.
-    const btns = (v.canEdit ? '<button type="button" class="hb-tag add" id="hb-watch-add2" data-act="addwatch">관심 기관 추가</button>' : '') +
-      (v.canNotice ? (v.canEdit ? ' ' : '') + '<button type="button" class="hb-tag" id="hb-watch-notice">입찰 공고 현황으로</button>' : '');
-    return '<h3 class="hb-eh">내 관심 기관이 없습니다</h3>' + (btns ? '<p>' + btns + '</p>' : '');
+  kbb.filteredNoneHtml = function (ncol) {
+    return '<tbody>' + tblEmpty.rowHtml(ncol || 6, { text: '조건에 맞는 기관이 없습니다.', actionHtml: '<button type="button" id="hb-fclear2">필터 지우기</button>' }) + '</tbody>';
+  };
+  // 관심 탭이 비었을 때(규격 5절). 단추는 하나만: 편집 권한이 있으면 [관심 기관 추가], 없고 입찰 공고 현황 메뉴가 보이면 [입찰 공고 현황으로](사용자 12-14 A안).
+  kbb.watchEmptyHtml = function (v, ncol) {
+    const btn = v.canEdit ? '<button type="button" class="hb-tag add" id="hb-watch-add2" data-act="addwatch">관심 기관 추가</button>'
+      : v.canNotice ? '<button type="button" class="hb-tag" id="hb-watch-notice">입찰 공고 현황으로</button>' : '';
+    return '<tbody>' + tblEmpty.rowHtml(ncol || 5, { text: '내 관심 기관이 없습니다.', actionHtml: btn }) + '</tbody>';
   };
   // 입찰 공고 현황 메뉴가 이 계정 메뉴에 있는가(overdue.js popDest와 같은 판정).
   function noticeMenuOn() {

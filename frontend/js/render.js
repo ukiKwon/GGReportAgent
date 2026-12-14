@@ -1461,8 +1461,9 @@
       return [r.name, r.type, render.REGION_NAME_ALL(r.region)].join(' ').toLowerCase().indexOf(q) >= 0;
     });
     const none = document.getElementById('more-empty');
-    if (none) { none.textContent = rows.length ? '' : (q ? '조건에 맞는 입찰건이 없습니다. 검색어를 지우세요.' : '등록된 입찰건이 없습니다.'); none.hidden = rows.length > 0; }
-    tb.innerHTML = !rows.length ? tblEmpty.rowHtml(6) : rows.map(function (r) {
+    const emptyText = q ? '조건에 맞는 입찰건이 없습니다.' : '등록된 입찰건이 없습니다.';
+    if (none) none.textContent = rows.length ? '' : emptyText;   // 표 밖 sr-only 상시 live region(입력할 때마다 바뀌는 결과를 알림)
+    tb.innerHTML = !rows.length ? tblEmpty.rowHtml(6, { text: emptyText }) : rows.map(function (r) {
       return '<tr style="border-top:1px solid var(--line);">' +
         '<td>' + logic.esc(r.name) + '</td>' +
         '<td>' + logic.esc(r.type || '') + '</td>' +

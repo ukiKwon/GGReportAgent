@@ -238,7 +238,7 @@
   };
   pc.emptyText = function (view) {
     return view === 'closed' ? '끝난 요청이 아직 없습니다.' : view === 'all' ? '수집 요청이 아직 없습니다.'
-      : '처리할 수집 요청이 없습니다. 영업부서가 기관 사업계획 화면에서 [수집 요청]을 누르면 여기에 모입니다.';
+      : '처리할 수집 요청이 없습니다.';
   };
   pc.tableHtml = function (st) {
     const items = arr(st.items), sel = arr(st.sel), rk = pc.requestedKeys(items);
@@ -251,7 +251,7 @@
       return pc.rowHtml(it, { checked: sel.indexOf(it.req_key) >= 0, today: st.today, sub: typeof st.subOf === 'function' ? st.subOf(it.institution_id) : '' }) +
         (st.ask && st.ask.key === it.req_key ? pc.askRowHtml(it, st.ask, { busy: st.busy === 'close' }) : '');
     }).join('');
-    return '<table class="ad-table cr-table" id="cr-table" tabindex="-1"' + (items.length ? '' : ' aria-describedby="cr-empty"') + '><caption class="sr-only">사업계획 수집 요청 목록(기관 단위)</caption>' + head + '<tbody>' + (items.length ? rows : tblEmpty.rowHtml(8)) + '</tbody></table>';
+    return '<table class="ad-table cr-table" id="cr-table" tabindex="-1"><caption class="sr-only">사업계획 수집 요청 목록(기관 단위)</caption>' + head + '<tbody>' + (items.length ? rows : tblEmpty.rowHtml(8, { text: pc.emptyText(st.view) })) + '</tbody></table>';
   };
   // st = { view, items, agent, load:'idle'|'loading'|'ok'|'error'|'offline', code, sel, ask, runAsk, busy, today, subOf }
   pc.screenHtml = function (st) {
@@ -263,7 +263,7 @@
     }
     return (st.inboxOn && st.ib ? pc.ibHtml(st.ib) + '<h3 class="cr-h">기관별 수집 요청</h3>' : '') +   // 반입 절은 보기 전환 띠·목록 위에 따로(design 6-1). 폴더가 꺼졌으면 절도 안내도 없다
       pc.toolbarHtml(st) + (st.runAsk && st.agent ? pc.runAskHtml(pc.selection(st.items, st.sel).req.length) : '') +
-      pc.tableHtml(st) + (arr(st.items).length ? '' : tblEmpty.noteHtml(pc.emptyText(st.view), '', { id: 'cr-empty' }));
+      pc.tableHtml(st);
   };
 
   // ── 반입 대기 파일(NEXT 56) ──
@@ -272,7 +272,7 @@
   pc.MAX_IMPORT = 50;   // 서버 PlanInboxService.MAX_IMPORT — 응답 max_import 가 있으면 그 값
   pc.INTRO = '반입 폴더에 들어온 사업계획·뉴스 파일을 확인합니다.';
   pc.BUSY_SCAN = '파일이 많으면 20초까지 걸립니다.';
-  pc.IB_EMPTY = '반입 폴더에 파일이 없습니다. 수집한 파일(기관ID_YYYYMMDD_plan.csv 또는 _news.csv)이 폴더에 들어오면 여기에 보입니다.';
+  pc.IB_EMPTY = '반입 폴더에 파일이 없습니다.';
   pc.TRUNC_TEXT = '파일이 많아 최근 날짜부터 일부만 확인했습니다. 반입한 뒤 [폴더 확인]을 다시 누르세요.';   // 숫자 없음(응답에 max_list 가 없다)
   pc.CSV_LEAD_ONLY = '목록 내려받기는 개발부서 팀장만 할 수 있습니다.';
   const CLS_NONE = 'wf-badge cr-st none', CLS_DONE = 'wf-badge pp-cancel';
@@ -413,7 +413,7 @@
       return pc.ibRowHtml(it, { checked: sel.indexOf(f) >= 0, result: own(res, f) ? res[f] : null });
     }).join('');
     return '<div class="ib-scroll" id="ib-scroll" tabindex="0" role="region" aria-label="반입 대기 파일 목록">' +
-      '<table class="ad-table cr-table ib-table" id="ib-table" tabindex="-1"' + (list.length ? '' : ' aria-describedby="ib-empty"') + '><caption class="sr-only">반입 대기 파일 목록</caption>' + head + '<tbody>' + (list.length ? rows : tblEmpty.rowHtml(6)) + '</tbody></table></div>';
+      '<table class="ad-table cr-table ib-table" id="ib-table" tabindex="-1"><caption class="sr-only">반입 대기 파일 목록</caption>' + head + '<tbody>' + (list.length ? rows : tblEmpty.rowHtml(6, { text: pc.IB_EMPTY })) + '</tbody></table></div>';
   };
   pc.ibHtml = function (ib) {
     const b = pc.ibBtnState(ib), items = arr(ib.items).filter(Boolean);   // 표(ibTableHtml)와 같은 기준으로 빈 판정
@@ -426,7 +426,7 @@
     if (ib.scanned) {
       if (ib.ignored > 0) h += '<p class="ad-note">' + esc(pc.ignoredText(ib.ignored)) + '</p>';
       if (ib.truncated) h += '<p class="ad-note">' + esc(pc.TRUNC_TEXT) + '</p>';
-      h += pc.ibTableHtml(ib) + (items.length ? '' : tblEmpty.noteHtml(pc.IB_EMPTY, '', { id: 'ib-empty' }));
+      h += pc.ibTableHtml(ib);
     }
     return h + '</section>';
   };

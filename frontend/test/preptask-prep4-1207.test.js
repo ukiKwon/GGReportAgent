@@ -270,13 +270,13 @@ test('2단계 본문: 제안서 확정본 표(파일 이름|결재 완료일|결
   assert.ok((none.match(/class="tb-empty"/g) || []).length === 1, '빈 표도 머리줄 + 빈 행 1줄');
   assert.ok(none.indexOf('<th>파일 이름</th>') > 0);
   const unk = pt.bodyHtml(model(view(), 'PREP_WRITE'));
-  assert.ok(unk.indexOf('data-nav="tasks"') > 0 && unk.indexOf('class="ts-note">확인할 수 없음</p>') > 0, '확인 불가도 단추');
+  assert.ok(unk.indexOf('data-nav="tasks"') > 0 && unk.indexOf('확정본 목록을 확인하지 못했습니다.') > 0 && unk.indexOf('class="ts-note">확인할 수 없음</p>') < 0, '확인 불가도 단추(줄 안, 12-14)');
   // 영업이 아닌 열람자에게도 같은 단추
   assert.ok(pt.bodyHtml(model(view({ proposal_final: [], viewer: { is_assignee: false } }), 'PREP_WRITE')).indexOf('data-nav="tasks"') > 0);
   // 순수 표: 비어 있어도 '없음' 글자를 쓰지 않는다
   const t = pt.finalDocsHtml({ state: 'ok', list: [] });
-  assert.ok(t.indexOf('없음') < 0 && t.indexOf('<tr class="tb-empty"><td><span class="sr-only">비어 있음</span></td><td></td><td></td></tr>') > 0);
-  assert.ok(pt.finalDocsHtml({ state: 'unknown', list: [] }).indexOf('확인할 수 없음') > 0);
+  assert.ok(t.indexOf('없음') < 0 && t.indexOf('<tr class="tb-empty"><td colspan="3"><span class="tb-empty-in"><span class="tb-empty-t">결재를 마친 확정본이 없습니다.</span><button type="button" data-act="go-nav" data-nav="tasks">내 작업함으로 가기</button></span></td></tr>') > 0);
+  assert.ok(pt.finalDocsHtml({ state: 'unknown', list: [] }).indexOf('확정본 목록을 확인하지 못했습니다.') > 0);
   assert.ok(pt.finalDocsHtml(null).indexOf('data-nav="tasks"') > 0, '모양이 이상해도 죽지 않는다');
   // 서류 목록 절은 확정본 표 뒤에 그대로
   assert.ok(one.indexOf('data-step="SUBMIT_DOCS"') > one.indexOf('>제안서 확정본</h4>'));

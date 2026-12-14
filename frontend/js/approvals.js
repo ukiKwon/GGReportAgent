@@ -252,7 +252,7 @@
 
   // 빈 상태(12-12 디자인 안 A): 결재함은 1건부터 카드 목록이라 빈 상태도 표가 아니라 빈 카드 한 장(안내 한 줄)으로 그린다.
   approvals.emptyCardHtml = function (text) {
-    return '<div class="ap-empty-card"><p class="tb-empty-note">' + esc(text) + '</p></div>';
+    return '<div class="ap-empty-card"><p class="ap-empty-t">' + esc(text) + '</p></div>';
   };
 
   // 받은 결재 탭의 안내 — 결재 권한이 없으면 숨기지 않고 이유만 알려준다.
@@ -530,7 +530,7 @@
       (inboxRows.length ? '<div class="ap-sec">결재 요청</div>' +
         inboxRows.map(function (r) { return requestCardHtml(r, 'inbox'); }).join('') : (inboxCard ? approvals.emptyCardHtml(notice) : ''));
     el('ap-sec-tasks').style.display = taskCount ? '' : 'none';
-    el('ap-notice').innerHTML = notice && !inboxCard ? '<p class="tb-empty-note">' + esc(notice) + '</p>' : '';
+    el('ap-notice').innerHTML = notice && !inboxCard ? '<p class="ap-empty-t">' + esc(notice) + '</p>' : '';
 
     el('ap-pane-mine').querySelectorAll('.ap-req-cancel').forEach(function (b) {
       b.onclick = function () {

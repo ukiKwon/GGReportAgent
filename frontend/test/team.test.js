@@ -295,7 +295,7 @@ test('caseBodyHtml: 영업팀장 배정 전 = 체크 목록 폼(0명이면 버�
 
 test('caseBodyHtml: 배정 전 비팀장 = 안내문, 진행 중 = 배지·안내 상자·비활성 버튼+사유', function () {
   const empty = tm.caseBodyHtml({ view: { assigned: false, assignees: [], viewer: {} }, history: [], cands: [], role: '영업팀', meEmp: '' });
-  assert.ok(empty.indexOf('아직 담당자가 배정되지 않았습니다. 영업팀장이 배정하면 여기에 표시됩니다.') > 0);
+  assert.ok(empty.indexOf('아직 배정된 담당자가 없습니다.') > 0);
   assert.ok(empty.indexOf('tm-assign') < 0);
   const view = { assigned: true, assignees: [{ emp_no: '1', name: '홍길동', position_title: '과장', assigned_at: '2026-11-10T00:00:00Z' }],
     pending_change: { req_id: 3, add_emp_nos: ['2'], remove_emp_nos: ['1'] }, viewer: { is_assignee: true, can_request_change: false } };

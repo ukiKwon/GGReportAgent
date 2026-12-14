@@ -239,14 +239,13 @@ test('screenHtml: 불러오는 중·오류(403은 권한 문구, 그 밖은 다�
   const err = pc.screenHtml(screen({ load: 'error', code: 500 }));
   assert.ok(err.indexOf('불러오지 못했습니다(500)') >= 0 && err.indexOf('data-cr="reload">다시 불러오기') >= 0);
   assert.ok(pc.screenHtml(screen({ load: 'offline' })).indexOf('서버에 연결되면') >= 0);
-  assert.ok(pc.screenHtml(screen({ items: [] })).indexOf('처리할 수집 요청이 없습니다. 영업부서가 기관 사업계획 화면에서 [수집 요청]을 누르면 여기에 모입니다.') >= 0);
+  assert.ok(pc.screenHtml(screen({ items: [] })).indexOf('처리할 수집 요청이 없습니다.</span>') >= 0);
   assert.ok(pc.screenHtml(screen({ items: [], view: 'closed' })).indexOf('끝난 요청이 아직 없습니다.') >= 0);
-  const noReq = pc.screenHtml(screen({ items: [] }));   // 빈 목록도 머리줄 8칸 + 빈 행 1줄 + 표 아래 안내
-  assert.ok(noReq.indexOf('id="cr-table"') >= 0 && noReq.indexOf('class="tb-empty-note"') >= 0);
-  assert.strictEqual(noReq.match(/<tr class="tb-empty">[\s\S]*?<\/tr>/)[0].match(/<td>/g).length, 8);
+  const noReq = pc.screenHtml(screen({ items: [] }));   // 빈 목록도 머리줄 + 빈 줄 1줄(colspan 8, 문구는 줄 안, 12-14)
+  assert.ok(noReq.indexOf('id="cr-table"') >= 0 && noReq.indexOf('tb-empty-note') < 0);
+  assert.ok(noReq.match(/<tr class="tb-empty"><td colspan="8">[\s\S]*?<\/tr>/) && (noReq.match(/<tr class="tb-empty">[\s\S]*?<\/tr>/)[0].match(/<td/g) || []).length === 1);
   assert.ok(pc.screenHtml(screen()).indexOf('tb-empty') < 0, '요청이 있으면 빈 행·안내가 없다');
-  assert.ok(noReq.indexOf('id="cr-table" tabindex="-1" aria-describedby="cr-empty"') >= 0 && noReq.indexOf('id="cr-empty"') >= 0, '빈 표는 안내에 묶인다');
-  assert.ok(pc.screenHtml(screen()).indexOf('aria-describedby="cr-empty"') < 0, '항목이 있으면 묶지 않는다');
+  assert.ok(noReq.indexOf('aria-describedby="cr-empty"') < 0 && noReq.indexOf('id="cr-empty"') < 0, '문구가 표 안에 있으니 묶지 않는다');
   const h = pc.screenHtml(screen());
   assert.ok(h.indexOf('name="cr-view" value="open" checked') >= 0 && h.indexOf('id="cr-csv"') >= 0 && h.indexOf('id="cr-run"') < 0);
   assert.ok(h.indexOf('<caption class="sr-only">사업계획 수집 요청 목록(기관 단위)</caption>') >= 0 && h.indexOf('id="cr-all"') >= 0);
@@ -626,12 +625,12 @@ test('반입 절 그리기: 접힘(안내+[폴더 확인])·확인 중·빈 폴�
   assert.ok(c.indexOf('aria-busy') < 0 && pc.ibHtml(ibState({ items: [ibItem()] })).indexOf('aria-busy') < 0, '확인 중이 아니면 없다');
   assert.ok(pc.ibHtml(ibState({ items: [ibItem()], busy: 'scan' })).indexOf('<section class="ib-sec" id="ib-sec" aria-labelledby="ib-t" aria-busy="true">') >= 0);
   const empty = pc.ibHtml(ibState());
-  assert.ok(empty.indexOf('반입 폴더에 파일이 없습니다. 수집한 파일(기관ID_YYYYMMDD_plan.csv 또는 _news.csv)이 폴더에 들어오면 여기에 보입니다.') >= 0 && empty.indexOf('id="ib-table"') >= 0 && empty.indexOf('<tr class="tb-empty">') >= 0 && empty.indexOf('class="tb-empty-note"') >= 0);
+  assert.ok(empty.indexOf('반입 폴더에 파일이 없습니다.</span>') >= 0 && empty.indexOf('id="ib-table"') >= 0 && empty.indexOf('<tr class="tb-empty">') >= 0 && empty.indexOf('tb-empty-note') < 0);
   assert.ok(empty.indexOf('id="ib-go" data-cr="ib-ask" disabled>선택한 <span class="v">0</span>개 반입</button>') >= 0 && empty.indexOf('id="ib-count"') >= 0);
-  // 빈 표 → 안내 aria-describedby, 표와 안내는 같은 빈 판정(items=[null] 도 빈 것)
-  assert.ok(empty.indexOf('aria-describedby="ib-empty"') >= 0 && empty.indexOf('id="ib-empty"') >= 0);
+  // 빈 표 → 문구가 표 안(colspan 한 칸)에 있어 aria-describedby 없음, items=[null] 도 빈 것
+  assert.ok(empty.indexOf('aria-describedby="ib-empty"') < 0 && empty.indexOf('id="ib-empty"') < 0);
   const nulls = pc.ibHtml(ibState({ items: [null] }));
-  assert.ok(nulls.indexOf('class="tb-empty-note"') >= 0 && nulls.indexOf('<tr class="tb-empty">') >= 0 && nulls.indexOf('id="ib-empty"') >= 0, 'items=[null] 도 표와 안내가 함께 빈 상태');
+  assert.ok(nulls.indexOf('<tr class="tb-empty"><td colspan="6">') >= 0 && nulls.indexOf('tb-empty-note') < 0, 'items=[null] 도 빈 줄');
   const filled = pc.ibHtml(ibState({ items: [ibItem()] }));
   assert.ok(filled.indexOf('aria-describedby="ib-empty"') < 0 && filled.indexOf('id="ib-empty"') < 0);
   const notes = pc.ibHtml(ibState({ items: [ibItem()], ignored: 2, truncated: true }));
@@ -807,7 +806,7 @@ test('반입 확인 창(6-6): 제목 파일 n개 반입, 둘째 문장, 열 기�
 
 test('문구(107): 반입 안내·빈 폴더·건너뜀·수집 표시/실행 안내·admin 설명이 뉴스를 함께 말한다', function () {
   assert.strictEqual(pc.INTRO, '반입 폴더에 들어온 사업계획·뉴스 파일을 확인합니다.');
-  assert.strictEqual(pc.IB_EMPTY, '반입 폴더에 파일이 없습니다. 수집한 파일(기관ID_YYYYMMDD_plan.csv 또는 _news.csv)이 폴더에 들어오면 여기에 보입니다.');
+  assert.strictEqual(pc.IB_EMPTY, '반입 폴더에 파일이 없습니다.');
   assert.strictEqual(pc.ignoredText(2), '이름 형식이 맞지 않는 파일 2개는 건너뛰었습니다(이름: 기관ID_YYYYMMDD_plan.csv 또는 _news.csv).');
   assert.strictEqual(pc.markFlash(2, [{ result_cd: 'OK' }, { result_cd: 'OK' }]), '2곳을 \'수집 중\'으로 표시했습니다. 자료가 들어오면 자동으로 \'반영됨\'(뉴스면 \'뉴스로 대체\')이 되고 요청자에게 쪽지가 갑니다.');
   assert.strictEqual(pc.runFlash(2, [{ result_cd: 'SENT' }, { result_cd: 'SENT' }]), '2곳을 수집 서버로 보냈습니다(수집 중). 자료가 들어오면 자동으로 \'반영됨\'(뉴스면 \'뉴스로 대체\')이 되고 요청자에게 쪽지가 갑니다.');

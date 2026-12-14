@@ -419,7 +419,8 @@ test('협약식(12-11): 협약 일자·시작 시각·장소 한 행, 완료로 
   assert.deepStrictEqual(pt.cerSaveBody(info, { date: '2027-01-06', time: '', place: '' }).body, { base_rev: 1, start_time: '', place: '', plan_base_rev: 2, plan_date: '2027-01-06' });
   assert.deepStrictEqual(pt.cerSaveBody(info, { date: '', time: '', place: '' }), { err: '협약 일자를 고르세요.', focus: '#cer-date' });
   assert.strictEqual(pt.cerErrText(409, 'CASE_CLOSED'), pt.CER.closed);
-  assert.ok(prep.BOARD_DRAFT_IDS.indexOf('cer-place') >= 0);
+  assert.ok(prep.BOARD_DRAFT_IDS.indexOf('cer-place') >= 0 && prep.BOARD_DRAFT_IDS.indexOf('cer-time-h') >= 0 && prep.BOARD_DRAFT_IDS.indexOf('cer-time-m') >= 0);
+  assert.ok(h.indexOf('type="time"') < 0 && h.indexOf('<option value="14" selected>14</option>') > 0 && h.indexOf('aria-label="시작 시각 시"') > 0, '협약식 시각도 24시 시·분 select');
   assert.ok(/ui\('prep_detail', 'ceremony_save'\)/.test(PREP_SRC));
 });
 
@@ -427,7 +428,7 @@ test('협약식(12-14): 탈락 마무리면 일자·시각·장소·저장이 �
   const cer = { ceremony: { date: '2027-01-05', start_time: '14:00', place: '본관', base_rev: 1, plan_base_rev: 2 }, ceremony_state: 'ok', can_edit_ceremony: true };
   const i = idxOf('CEREMONY');
   const fin = pt.bodyHtml(model(view('IN_PROGRESS', Object.assign({ lost_finish: { finished: true }, lost_finish_cols: ['CEREMONY'] }, cer)), i));
-  ['cer-date', 'cer-time', 'cer-place', 'cer-save'].forEach(function (id) {
+  ['cer-date', 'cer-time-h', 'cer-time-m', 'cer-place', 'cer-save'].forEach(function (id) {
     assert.ok(new RegExp('id="' + id + '"[^>]*disabled aria-disabled="true"').test(fin), id);
   });
   assert.ok(fin.indexOf('2027-01-05') > 0 && fin.indexOf('title="탈락으로 마침"') > 0);
@@ -540,7 +541,7 @@ test('submitDocsHtml 빈 화면: 서버 사유 코드(NO_NOTICE·PII_UNCHECKED·
   const edit = function (imp) { return pt.submitDocsHtml(sdState(empty(imp)), SD_CTX); };
   const view = function (imp) { return pt.submitDocsHtml(sdState(empty(imp, { can_edit: false, edit_block: 'NOT_ASSIGNEE' })), SD_CTX); };
   const cases = [
-    [{ reason_now: 'NO_NOTICE' }, '', '아직 제출서류 목록이 없습니다. 공고 파일이 올라오면'],
+    [{ reason_now: 'NO_NOTICE' }, '', '아직 제출서류 목록이 없습니다.</span>'],
     [{ last_run: run('PII_UNCHECKED'), notice_count: 1, source_files: file, base_run_id: 3 }, '은 아직 개인정보 검사를 지나지 않아 읽지 않았습니다. 검사가 끝난 파일이면 [AI-서류 목록 확인하기]를 다시 누르고, 검사하지 못한 파일이면 hwpx·docx·글자 있는 pdf로 다시 올리세요', '공고 파일의 개인정보 검사가 끝나면 담당 영업이 목록을 만듭니다'],
     [{ last_run: run('NO_TEXT_PDF'), notice_count: 1, source_files: file, base_run_id: 3 }, '글자를 꺼낼 수 없습니다(스캔본이거나', '공고 파일을 읽을 수 없어 담당 영업이 직접 적습니다'],
     [{ last_run: run('NO_SECTION'), notice_count: 1, source_files: file, base_run_id: 3 }, '\'제출서류\'나 \'구비서류\' 제목을 찾지 못했습니다', '공고 파일을 읽을 수 없어 담당 영업이 직접 적습니다'],
@@ -548,18 +549,25 @@ test('submitDocsHtml 빈 화면: 서버 사유 코드(NO_NOTICE·PII_UNCHECKED·
   ];
   cases.forEach(function (c) {
     const e = sdQ(edit(c[0])), v = sdQ(view(c[0]));
-    assert.ok(c[1] ? e.indexOf('class="tb-empty-note"') > 0 && e.indexOf(c[1]) > 0 : e.indexOf('class="tb-empty-note"') < 0, '사유 문장 또는(공고 없음) 안내 줄 없음');
+    // 12-14: 못 가져온 사유는 상단 띠(.gd-band.is-warn), 빈 줄에는 사실 한 문장만
+    assert.ok(c[1] ? e.indexOf('class="gd-band is-warn"') > 0 && e.indexOf(c[1]) > 0 && e.indexOf('제출서류 목록을 확인하지 못했습니다.</span>') > 0 : e.indexOf('class="gd-band') < 0 && e.indexOf('제출서류 목록이 없습니다.</span>') > 0, '사유 띠 또는(공고 없음) 띠 없음');
+    assert.ok(e.indexOf('tb-empty-note') < 0 && v.indexOf('tb-empty-note') < 0);
     assert.ok(v.indexOf(c[2]) > 0 && v.indexOf('data-act="sd-import"') < 0 && v.indexOf('data-act="sd-add"') < 0 && v.indexOf('data-act="sd-row-add"') < 0, c[2]);
-    assert.ok(/<tr class="tb-empty"><td><span class="sr-only">비어 있음<\/span><\/td><td><\/td><td><\/td><td><\/td><td><\/td><\/tr>/.test(e), '빈 표 한 줄(5칸)');
+    assert.ok(/<tr class="tb-empty"><td colspan="5"><span class="tb-empty-in"><span class="tb-empty-t">[^<]+<\/span><\/span><\/td><\/tr>/.test(e), '빈 줄 한 줄(colspan 5)');
     assert.ok(e.indexOf('data-act="sd-import"') > 0 && e.indexOf('data-act="sd-add"') > 0 && e.indexOf('class="sd-sum') < 0 && e.indexOf('id="sd-hint"') < 0, '담당: 단추 둘, 요약·안내 없음');
   });
   assert.ok(edit(cases[1][0]).indexOf('중랑구 금고지정 공고.pdf') > 0, '파일 이름이 문장에 들어간다');
+  // qa P3-2(12-14): 담당이 못 읽은 실패는 캡션도 '비어 있음'이 아니고, 띠 → 표 순서. 보기 전용은 띠 제목·줄 문구가 같은 '아직 없음'
+  const ef = edit(cases[2][0]);
+  assert.ok(ef.indexOf('<caption class="sr-only">제출서류 목록 (확인하지 못함)</caption>') > 0 && ef.indexOf('(비어 있음)') < 0 && ef.indexOf('class="gd-band is-warn"') < ef.indexOf('<table class="ad-table sd-tbl">'));
+  const vf = sdQ(view(cases[1][0]));
+  assert.ok(vf.indexOf('<b>제출서류 목록이 아직 없습니다</b>') > 0 && vf.indexOf('아직 제출서류 목록이 없습니다.</span>') > 0 && vf.indexOf('읽지 못했습니다') < 0, '보기 전용은 엇갈리는 말 없음');
   assert.ok(pt.T.sd.cantImport('NO_NOTICE').indexOf('\'입찰공고확인\' 단계에서') > 0 && !/\d\s*단계/.test(pt.T.sd.cantImport('NO_NOTICE')), '단계는 번호가 아니라 이름으로(막힌 단추 상태 줄)');
   assert.ok(pt.T.sd.cantImport(null).indexOf('결재가 진행 중') > 0, '공고가 있는데 막힌 건(결재 잠금 등)은 다른 문장');
   // 사유 없이 공고만 있고 목록이 비었음 → 본문 안내 줄 없이 빈 행 + [AI-서류 목록 확인하기](이름은 늘 같다)
   const have = edit({ notice_count: 1, source_files: file, auto_ready: false });
   assert.ok(have.indexOf('tb-empty-note') < 0 && have.indexOf('>AI-서류 목록 확인하기</button>') > 0 && have.indexOf('가져오') < 0);
-  assert.ok(view({ notice_count: 1, source_files: file }).indexOf('목록은 이 건의 담당 영업이 만듭니다') > 0);
+  assert.ok(view({ notice_count: 1, source_files: file }).indexOf('아직 제출서류 목록이 없습니다.</span>') > 0);
   assert.ok(edit({ last_run: run('NO_SECTION'), notice_count: 1, source_files: file, base_run_id: 3 }).indexOf('>AI-서류 목록 확인하기</button>') > 0, '실패한 적 있어도 같은 이름');
   // can_import false: 단추는 aria-disabled(이유는 누를 때 상태 줄에), 본문에 이유 줄 없음(12-12)
   const nf = edit({ can_import: false, notice_count: 0 });
@@ -654,7 +662,7 @@ test('submitDocsHtml [행 추가]: 담당이면 0건이든 있든 늘 보이고(
   const none = sdList({ items: [], import: { base_run_id: 3, last_run: { run_id: 3, run_at: '2026-12-02T09:00:00', result: 'NO_SECTION', attach_id: 9, added: 0, skipped_same: 0, skipped_limit: 0 }, notice_count: 1, new_notice: false, auto_ready: false, reason_now: null, notes: [], source_files: { 9: '중랑구 공고.pdf' } } });
   const e0 = pt.submitDocsHtml(sdState(none), SD_CTX);
   assert.ok(e0.indexOf('[행 추가]나 [서류 추가]로 적으세요') > 0, '안내 문구에 행 추가도 적는다');
-  assert.ok(/class="tb-empty-note"[^>]*>[^<]*<\/p><div class="ts-row"><button type="button" data-act="sd-row-add"/.test(e0), '0건: 안내 문구 바로 아래');
+  assert.ok(/<\/table><\/div><div class="ts-row"><button type="button" data-act="sd-row-add"/.test(e0), '0건: 빈 표 바로 아래');
   assert.ok(e0.indexOf('data-act="sd-row-save"') < 0 && e0.indexOf('data-sd-draft') < 0 && e0.indexOf('class="ts-rt sd-draft"') < 0, '초안 없으면 표·저장 없음');
   assert.ok(e0.indexOf('data-act="sd-add"') > 0, '기존 [서류 추가]는 그대로');
   const e1 = pt.submitDocsHtml(sdState(sdImported()), SD_CTX);

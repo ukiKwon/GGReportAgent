@@ -165,11 +165,12 @@ test('boardHtml: 사용자 글은 이스케이프', function () {
   assert.match(h, /data-id="a&quot;b"/);
 });
 
-test('boardHtml: 비면 머리줄과 빈 행 1줄(— 7칸) + 안내, 범위별 문구', function () {
+test('boardHtml: 비면 머리줄과 빈 행 1줄(colspan 7, 문구) + 안내, 범위별 문구', function () {
   const h = dg.boardHtml({ team: '영업', counts: { mine: 0, team: 0 }, items: [] }, 'mine', TODAY, null);
   assert.strictEqual((h.match(/<th scope="col"/g) || []).length, 7);
   const row = h.slice(h.indexOf('<tr class="tb-empty">'), h.indexOf('</tr>', h.indexOf('<tr class="tb-empty">')));
-  assert.strictEqual((row.match(/<td/g) || []).length, 7);
+  assert.strictEqual((row.match(/<td/g) || []).length, 1);
+  assert.ok(row.indexOf('<td colspan="7">') >= 0 && row.indexOf('배정받은 작업이 없습니다.') > 0 && row.indexOf('—') < 0);
   assert.match(h, /배정받은 제안서 작업이 없습니다/);
   assert.match(dg.boardHtml({ team: '영업', counts: {}, items: [] }, 'team', TODAY, null), /우리 팀 범위에 보이는 제안서 작업이 없습니다/);
   assert.match(dg.boardHtml({ team: null, counts: {}, items: [] }, 'mine', TODAY, null), /이 계정에는 작업함에서 맡는 제안서 작업이 없습니다/);

@@ -9,6 +9,7 @@
   // 서버 글·기관 이름은 전부 esc(). 확인 대화상자(confirm) 쓰지 않음. 화면 글에 1인칭을 쓰지 않는다(낙찰 은행 이름과 헷갈림).
   const isNode = typeof require === 'function' && typeof module !== 'undefined';
   const logic = isNode ? require('./logic.js') : root.logic;
+  const tblEmpty = isNode ? require('./tblempty.js') : root.tblEmpty;
   const dash = isNode ? require('./dashboard.js') : root.dashboard;
   const esc = logic.esc;
   const guide = isNode ? require('./guide.js') : root.guide;
@@ -607,8 +608,7 @@
     } else {
       const filtered = o.mode && o.mode !== 'all';
       const head = filtered ? T.emptyMode(o.mode, o.month) : (o.org && o.org !== 'all' && o.total ? T.emptyOrg : T.emptyAll);
-      h += '<tr class="emp"><td colspan="6"><p class="hb-eh">' + esc(head) + '</p>' +
-        (filtered ? '<button type="button" data-pt-unfilter="1">' + esc(T.unfilter) + '</button>' : '') + '</td></tr>';
+      h += tblEmpty.rowHtml(6, { text: head, actionHtml: filtered ? '<button type="button" data-pt-unfilter="1">' + esc(T.unfilter) + '</button>' : '' });
     }
     h += '</tbody></table>';
     return h;

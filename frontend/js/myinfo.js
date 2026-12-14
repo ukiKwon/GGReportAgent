@@ -129,7 +129,7 @@
           box('approve', !r.approvable, r.approvable ? '' : '이 메뉴에는 결재 기능이 없습니다') +
           '<td><span class="ad-badge ' + (r.source === 'user' ? 'warn' : 'muted') + '">' +
           (r.source === 'user' ? '개별 설정' : '역할 기본') + '</span></td></tr>';
-      }).join('') : tblEmpty.rowHtml(6)) + '</tbody></table>' +
+      }).join('') : tblEmpty.rowHtml(6, { text: '표시할 메뉴가 없습니다.' })) + '</tbody></table>' +
       '<label class="mi-reason">신청 사유 <textarea id="mi-reason" rows="2" maxlength="200" placeholder="왜 필요한지 적어 주세요 (200자 이내)">' +
       esc(reason) + '</textarea></label>' +
       '<div id="ad-actions"><button id="mi-submit" class="primary"' + (changes.length ? '' : ' disabled') + '>신청' +

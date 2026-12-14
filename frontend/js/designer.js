@@ -10,6 +10,7 @@
   // export.js와 같은 방식으로 logic을 가져온다(브라우저는 전역, node는 require).
   const logic = (typeof require !== 'undefined') ? require('./logic.js') : root.logic;
   const roles = (typeof require !== 'undefined') ? require('./roles.js') : root.roles;
+  const tblEmpty = (typeof require !== 'undefined') ? require('./tblempty.js') : root.tblEmpty;
   const doccheck = (typeof require !== 'undefined') ? require('./doccheck.js') : root.doccheck;
 
   // ── 작업 첨부 내려받기 ───────────────────────────────────────────────
@@ -392,8 +393,10 @@
     const cols = '<colgroup>' + widths.map(function (w) { return '<col style="width:' + (w / 968 * 100).toFixed(2) + '%">'; }).join('') + '</colgroup>';
     const body = items.length
       ? items.map(function (it) { return boardRowHtml(it, team, today, selectedId); }).join('')
-      : '<tr class="tb-empty"><td><span class="sr-only">비어 있음</span>—</td>' + '<td>—</td>'.repeat(6) + '</tr>';
-    const note = items.length ? '' : '<p class="gd-foot tb-note" role="status">' + esc(p.read_only === true ? '보이는 범위에 제안서 작업이 없습니다.' : !team
+      : !payload ? ''   // 아직 못 받음(불러오는 중·실패)에는 0건 줄을 그리지 않는다
+      : tblEmpty.rowHtml(7, { text: p.read_only === true ? '보이는 범위에 작업이 없습니다.' : !team ? '이 계정에는 맡는 작업이 없습니다.'
+        : sc === 'team' ? '우리 팀에 배정된 작업이 없습니다.' : '배정받은 작업이 없습니다.' });
+    const note = items.length || !payload ? '' : '<p class="gd-foot tb-note" role="status">' + esc(p.read_only === true ? '보이는 범위에 제안서 작업이 없습니다.' : !team
       ? '이 계정에는 작업함에서 맡는 제안서 작업이 없습니다.'
       : sc === 'team' ? '우리 팀 범위에 보이는 제안서 작업이 없습니다.'
         : '배정받은 제안서 작업이 없습니다. 제안서 담당자 배정이 승인되면 작업이 생겨 여기에 나타납니다.') + '</p>';

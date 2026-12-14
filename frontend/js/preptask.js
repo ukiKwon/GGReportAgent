@@ -12,6 +12,7 @@
   const pb = isNode ? require('./prepboard.js') : root.prepboard;
   const prep = isNode ? require('./prep.js') : root.prep;
   const te = isNode ? require('./tblempty.js') : root.tblEmpty;
+  const timeSel = isNode ? require('./timesel.js') : root.timeSel;   // 시작 시각은 24시 시·분 select(type=time 은 오전/오후로 보일 수 있다, 사용자 12-14)
   const errtext = isNode ? require('./errtext.js') : root.errtext;
   const pxa = isNode ? require('./proposalaccess.js') : root.proposalaccess;   // 제안서 담당자 가리기·열람 요청(12-07) — 없거나 m.access가 없으면 지금 화면 그대로
   const guide = isNode ? require('./guide.js') : root.guide;   // 완료 조건 [내용 보기] 팝업(NEXT 176 2차)
@@ -489,7 +490,7 @@
     const K = T.p4, p = info || {}, v = vals || {};
     const date = str(v.date).trim(), time = str(v.time).trim(), place = str(v.place).trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { err: K.ptDateNeed, focus: '#pt-date' };
-    if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return { err: K.ptTimeBad, focus: '#pt-time' };
+    if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return { err: K.ptTimeBad, focus: '#pt-time-h' };
     if (place.length > K.ptPlaceMax || /[\u0000-\u001f\u007f]/.test(place)) return { err: K.ptPlaceBad, focus: '#pt-place' };
     const body = { base_rev: p.rev || 0, start_time: time, place: place };
     if (date !== p.date) { body.plan_base_rev = p.planRev || 0; body.plan_date = date; }
@@ -750,7 +751,7 @@
       kindPh: { RATE: '', AMOUNT: '예: 협력사업비' },
       unit: { RATE: '단위: 연 %, 소수 둘째 자리까지', AMOUNT: '단위: 억원, 소수 둘째 자리까지' },
       empty: { RATE: '아직 만든 금리 승인안이 없습니다.', AMOUNT: '아직 만든 금액 승인안이 없습니다.' },
-      sumHead: '제안금리(A+B)', auto: '자동 계산', totalHead: '합계(약정 기간 총액)', rowDelHead: '줄 삭제', emptyRow: '비어 있음',
+      sumHead: '제안금리(A+B)', auto: '자동 계산', totalHead: '합계(약정 기간 총액)', rowDelHead: '줄 삭제', emptyRow: '입력한 줄이 없습니다.',
       sum: function (n) { return n ? '승인안 ' + n + '개' : '만든 승인안 없음'; },
       noName: function (k) { return '이름 없는 ' + G.sh.title[shk(k)]; },
       add: '항목 추가', del: '항목 삭제', rowAdd: '행 추가', rowDel: '삭제', save: '저장',
@@ -1233,7 +1234,7 @@
       };
       const rows = arr(it.d.rows);
       const body = rows.length ? rows.map(function (r, j) { return ro ? roRow(sid, r, j) : rowHtml(sid, r, j, inv); }).join('')
-        : '<tr class="tb-empty"><td colspan="' + nCol + '"><span class="sr-only">' + esc(H.emptyRow) + '</span></td></tr>';
+        : te.rowHtml(nCol, { text: H.emptyRow });
       let s = '<section class="ts-rset" id="' + id(sid) + '" aria-labelledby="' + hid + '"><div class="ts-rset-h"><h5 id="' + hid + '" tabindex="-1"><span class="ts-rset-n">' + no + '</span>' +
         '<span class="ts-rset-t' + (t.blank ? ' is-blank' : '') + '">' + esc(t.text) + '</span></h5>' +
         (!ro && !nameOpen ? '<button type="button" class="ts-rset-edit end" data-act="sh-name-edit"' + at(sid) +
@@ -1929,7 +1930,7 @@
       const fcell = function (id, label, input, cls) { return '<div class="cer-f' + (cls || '') + '"><label class="pt-lbl" for="' + id + '">' + label + '</label>' + input + '</div>'; };
       return '<div class="ts-sec ts-pt ts-cer is-fin"' + tt + '><div class="cer-row">' +
         fcell('cer-date', CER.date, '<input id="cer-date" type="date" value="' + esc(p.date) + '"' + dis + '>') +
-        fcell('cer-time', CER.time, '<input id="cer-time" type="time" step="600" value="' + esc(p.hm) + '"' + dis + '>') +
+        fcell('cer-time-h', CER.time, timeSel.html('cer-time', p.hm, { label: CER.time, attr: dis })) +
         fcell('cer-place', CER.place, '<input id="cer-place" type="text" maxlength="' + K.ptPlaceMax + '" value="' + esc(p.place) + '" autocomplete="off"' + dis + '>', ' grow') +
         '<button type="button" id="cer-save" data-act="cer-save"' + dis + tt + '>' + esc(K.ptSave) + '</button></div>' +
         '<p class="pa-err" id="cer-err" role="alert">' + esc(str(st.err)) + '</p></div>';
@@ -1943,7 +1944,7 @@
     const cell = function (id, label, input, cls) { return '<div class="cer-f' + (cls || '') + '"><label class="pt-lbl" for="' + id + '">' + label + '</label>' + input + '</div>'; };
     return '<div class="ts-sec ts-pt ts-cer"><div class="cer-row">' +
       cell('cer-date', CER.date, '<input id="cer-date" type="date" value="' + esc(p.date) + '"' + ro + '>') +
-      cell('cer-time', CER.time, '<input id="cer-time" type="time" step="600" value="' + esc(p.hm) + '"' + ro + '>') +
+      cell('cer-time-h', CER.time, timeSel.html('cer-time', p.hm, { label: CER.time, attr: busy ? ' disabled' : '' })) +
       cell('cer-place', CER.place, '<input id="cer-place" type="text" maxlength="' + K.ptPlaceMax + '" value="' + esc(p.place) + '" placeholder="' + esc(CER.ph) + '" autocomplete="off" aria-describedby="cer-err"' + ro + '>', ' grow') +
       '<button type="button" id="cer-save" data-act="cer-save"' + (busy ? ' aria-disabled="true" aria-busy="true"' : '') + '>' + esc(busy ? K.ptSaving : K.ptSave) + '</button></div>' +
       '<span class="st" id="cer-st" aria-live="polite"></span><p class="pa-err" id="cer-err" role="alert">' + esc(str(st.err)) + '</p></div>';
@@ -2065,7 +2066,7 @@
           '<div class="ts-fold ts-board" tabindex="0" role="region" aria-label="이사회 자료 내용">' + (str(x.html) || note(T.sumNone)) + '</div>';
       }
       if (x.state === 'none') return '<table class="ts-rt is-ro ts-board-none"><caption>이사회 자료</caption><thead><tr><th scope="col">자료 상태</th><th scope="col">버전</th><th scope="col">마지막 저장</th></tr></thead>' +
-        '<tbody>' + te.rowHtml(3, { sr: '이사회 자료 없음' }) + '</tbody></table>';
+        '<tbody>' + te.rowHtml(3, { text: '이사회 자료가 없습니다.' }) + '</tbody></table>';
       if (x.state === 'err') return '<p class="ts-note" role="alert">이사회 자료를 불러오지 못했습니다.</p>';
       return note(T.docLoading);
     }
@@ -2669,9 +2670,11 @@
     capGrp: function (g, txt) { return g + ' 묶음 서류 (' + txt + ')'; },
     capAll: function (txt) { return '제출서류 목록 (' + txt + ')'; },
     capEmpty: '제출서류 목록 (비어 있음)', capUnused: '미사용 서류',
-    emptyUnused: '준비 서류가 없습니다. 아래 \'미사용 서류\'에서 다시 올릴 수 있습니다.',
+    emptyUnused: '준비 서류가 없습니다.',
     emptyEdit: '서류 목록이 비어 있습니다. [서류 추가]로 적으세요. 여러 줄을 한 번에 붙여 넣을 수 있습니다.',
-    emptyView: '아직 제출서류 목록이 없습니다. 목록은 이 건의 담당 영업이 만듭니다.',
+    emptyEditRow: '제출서류 목록이 없습니다.',
+    emptyView: '아직 제출서류 목록이 없습니다.',
+    failHead: '제출서류 목록을 읽지 못했습니다', failHeadView: '제출서류 목록이 아직 없습니다', capFail: '제출서류 목록 (확인하지 못함)', failRow: '제출서류 목록을 확인하지 못했습니다.',
     // 못 가져온 사유(서버 import.last_run.result·import.reason_now) → 담당·보기만 문장
     fail: function (code, file, edit) {
       const f = fileRef(file);
@@ -2909,7 +2912,7 @@
   }
   function sdTableHtml(rows, o) {
     return '<div class="sd-wrap"><table class="ad-table sd-tbl"' + (o.desc ? ' aria-describedby="' + o.desc + '"' : '') + '><caption class="sr-only">' + esc(o.caption) + '</caption>' +
-      sdColsHtml() + sdTheadHtml() + '<tbody>' + (rows.length ? rows.map(function (it) { return sdRowHtml(it, o); }).join('') : te.rowHtml(5)) + '</tbody></table></div>';
+      sdColsHtml() + sdTheadHtml() + '<tbody>' + (rows.length ? rows.map(function (it) { return sdRowHtml(it, o); }).join('') : te.rowHtml(5, { text: '넣은 서류가 없습니다.' })) + '</tbody></table></div>';
   }
   // [행 추가] 초안 표(담당만) — 출연금심의위원회 행 추가(sheetSecHtml)와 같은 .ts-rt 표·.ts-row 줄. rows = sd.draft [{nm,cnt,memo}], left = 더 넣을 수 있는 수(null이면 제한 없음),
   // errRow = 이름이 빈 줄 번호(없으면 null), busy = 저장 중. 표는 줄이 있을 때만, [행 추가]는 늘 그린다.
@@ -3006,14 +3009,17 @@
     const rowO = { edit: edit, check: mdl.canCheck && !x.locked, busy: busy, openId: sd.openItem, imported: mdl.extract.length > 0 };
     // ⑨ 묶음 상자들 / 목록 0건
     if (!listed) {
-      let msg;
+      // 빈 줄에는 사실 한 문장만, 못 가져온 사유(K.fail)는 오류를 0건처럼 보이지 않게 위쪽 띠(.gd-band.is-warn)로 둔다.
+      // 담당(edit)이 읽지 못한 경우만 '실패'(띠 제목·줄 문구·캡션이 같은 말). 보기 전용은 담당 영업이 아직 목록을 만들지 않은 것이라 사실대로 '아직 없음'(띠 제목도 같은 말).
+      let rowText = edit ? K.emptyEditRow : K.emptyView, band = '', cap = K.capEmpty;
       const fc = pt.sdFailCode(imp);
-      if (fc) msg = K.fail(fc, pt.sdFileName(imp, lr && lr.attach_id) || (fc === 'NO_NOTICE' ? '' : newest), edit);
-      else if (mdl.unused.length) msg = K.emptyUnused;
-      else if (Number(imp.notice_count) > 0 || imp.can_import === true) msg = edit ? '' : K.srcHave(newest, false);
-      else msg = edit ? '' : K.emptyView;
-      h += '<div class="sd-wrap"><table class="ad-table sd-tbl"><caption class="sr-only">' + esc(K.capEmpty) + '</caption>' + sdColsHtml() + sdTheadHtml() +
-        '<tbody>' + te.rowHtml(5) + '</tbody></table></div>' + te.noteHtml(msg) + (edit ? pt.sdDraftHtml(sd.draft, dleft, sd.draftErr, sd.draftBusy) : '');
+      if (fc && fc !== 'NO_NOTICE') {
+        const why = K.fail(fc, pt.sdFileName(imp, lr && lr.attach_id) || newest, edit);
+        if (why) band = guide.bandHtml({ head: edit ? K.failHead : K.failHeadView, text: why, tone: 'warn', role: 'status' });
+        if (edit) { rowText = K.failRow; cap = K.capFail; }
+      } else if (!fc && mdl.unused.length) rowText = K.emptyUnused;
+      h += band + '<div class="sd-wrap"><table class="ad-table sd-tbl"><caption class="sr-only">' + esc(cap) + '</caption>' + sdColsHtml() + sdTheadHtml() +
+        '<tbody>' + te.rowHtml(5, { text: rowText }) + '</tbody></table></div>' + (edit ? pt.sdDraftHtml(sd.draft, dleft, sd.draftErr, sd.draftBusy) : '');
     } else {
       const srcOk = sd.src && sd.src.state === 'ok' ? pt.sdOrigGroups(sd.src.lines, mdl.all) : null;
       mdl.groups.forEach(function (g) {
@@ -3294,9 +3300,8 @@
     }).join('');
     return '<div class="ts-sec"><h4 class="ts-sec-h">' + esc(K.finalHead) + '</h4>' + note(K.finalNote) +
       '<table class="pa-tbl"><caption class="sr-only">' + esc(K.finalHead) + '</caption><thead><tr>' + K.finalCols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') +
-      '</tr></thead><tbody>' + (rows || te.rowHtml(3)) + '</tbody></table>' +
-      (ok ? '' : '<p class="ts-note">' + esc(K.unknown) + '</p>') +
-      (list.length ? '' : '<div class="ts-acts"><button type="button" data-act="go-nav" data-nav="tasks">' + esc(K.goTasks) + '</button></div>') + '</div>';
+      '</tr></thead><tbody>' + (rows || te.rowHtml(3, { text: ok ? '결재를 마친 확정본이 없습니다.' : '확정본 목록을 확인하지 못했습니다.',
+        actionHtml: '<button type="button" data-act="go-nav" data-nav="tasks">' + esc(K.goTasks) + '</button>' })) + '</tbody></table></div>';
   };
   // 작성기한과 공고 마감일은 별도 저장한다. 공고가 확인되면 해당 값을 우선한다.
   function prevDay(ymd) {
@@ -3434,7 +3439,7 @@
       const busy = st.busy === true, ro = busy ? ' readonly' : '';
       h = '<div class="ts-sec ts-pt" id="pt-sec"><h4 class="ts-sec-h">' + esc(K.ptHead) + '</h4><div class="pt-grid">' +
         '<label class="pt-lbl" for="pt-date">' + esc(K.ptDateLbl) + '</label><div class="pt-in"><input id="pt-date" type="date" value="' + esc(p.date) + '"' + ro + '></div>' +
-        '<label class="pt-lbl" for="pt-time">' + esc(K.ptTimeLbl) + '</label><div class="pt-in"><input id="pt-time" type="time" step="600" value="' + esc(p.hm) + '"' + ro + '></div>' +
+        '<label class="pt-lbl" for="pt-time-h">' + esc(K.ptTimeLbl) + '</label><div class="pt-in">' + timeSel.html('pt-time', p.hm, { label: K.ptTimeLbl, attr: busy ? ' disabled' : '' }) + '</div>' +
         '<label class="pt-lbl" for="pt-place">' + esc(K.ptPlaceLbl) + '</label><div class="pt-in"><input id="pt-place" type="text" maxlength="' + K.ptPlaceMax + '" value="' + esc(p.place) + '" placeholder="' + esc(K.ptPlaceHolder) +
         '" autocomplete="off" aria-describedby="pt-cnt pt-err"' + ro + '><span class="pt-cnt" id="pt-cnt">' + p.place.length + '/' + K.ptPlaceMax + '</span></div></div>' +
         '<div class="ts-form"><button type="button" id="pt-save" data-act="pt-save"' + (busy ? ' aria-disabled="true" aria-busy="true"' : '') + '>' + esc(busy ? K.ptSaving : K.ptSave) + '</button>' +

@@ -121,10 +121,11 @@ test('전체 입찰건(#more-modal): body 직계 · --wide 보는 창 · [닫기
   assert.match(js, /root\.dlg\.open\(modal, \{ focus: search \}\)/);
   assert.match(js, /root\.dlg\.requestClose\(modal\)/);
   assert.doesNotMatch(js, /style\.display/);
-  // 빈 표(NEXT 128 2차): 머리줄 6칸 + 빈 행 1줄 + 표 아래 안내(#more-empty)
+  // 빈 표(NEXT 128 2차, 12-14 A안): 머리줄 6칸 + 빈 줄 1줄(colspan, 문구) + 표 밖 sr-only 상시 live region(#more-empty)
   const tbl = fnOf(RENDER, 'render.renderMoreTable = function', 'if (typeof module');
-  assert.ok(tbl.indexOf('tblEmpty.rowHtml(6)') >= 0 && tbl.indexOf("'more-empty'") >= 0);
-  assert.match(HTML, /<p class="tb-empty-note" id="more-empty" aria-live="polite" hidden><\/p>/);
+  assert.ok(tbl.indexOf('tblEmpty.rowHtml(6, { text: emptyText })') >= 0 && tbl.indexOf("'more-empty'") >= 0);
+  assert.match(HTML, /<p class="sr-only" id="more-empty" aria-live="polite"><\/p>/);
+  assert.ok(tbl.indexOf('none.hidden') < 0, '숨김 속성을 쓰지 않는다(상시 live region)');
   assert.ok(tbl.indexOf("none.textContent = rows.length ? ''") >= 0);   // 숨길 때 글도 비워 낭독기가 변화를 잡게
   // 빈 행도 데이터 행과 같은 높이: 칸 안쪽 여백은 CSS 한 곳, 데이터 칸에 인라인 padding 없음
   assert.match(HTML, /\.more-table td \{ padding:6px;/);

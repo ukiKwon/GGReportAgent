@@ -53,7 +53,7 @@
 
   /* 제목체(KB금융 제목체 Bold) = 16px 이상·700인 제목만. 맨 아래 (0,0,1)이라 클래스 규칙이 모두 이긴다. 15px 이하 제목 태그와 제목 안의 작은 글자는 아래에서 본문체로 되돌린다. */
   h1, h2, h3, h4 { font-family:var(--font-display); }
-  .bd-w-title, .lg-brand, .lg-rows .lg-name, .lg-cards .lg-cname, .wf-cards-title, .tm-title, .ts-step-title, #ad-head, .dlg-t, .isf-title, .rk-gn, .hb-eh, .nav-cat { font-family:var(--font-display); }
+  .bd-w-title, .lg-brand, .lg-rows .lg-name, .lg-cards .lg-cname, .wf-cards-title, .tm-title, .ts-step-title, #ad-head, .dlg-t, .isf-title, .rk-gn, .nav-cat { font-family:var(--font-display); }
   .bd-m-return h3, .mn h4, .db-sub-h h4, .hb-rec h4, .bs-auto h3, .rs-rm-h h3,
   .bs-draft h3, .ad-sub, .ts-sec-h, .ts-acc-h, .ts-doc-h, .dc-h, #dg-memo-h,
   .db-rec h3 small, #ad-head .dg-hint, .isf-title .isf-bid, .dg-bucket h4 span { font-family:var(--font-text); }
@@ -1311,7 +1311,6 @@
                           background:var(--accent-color); vertical-align:1px; }
   .tb-turn.wait { color:var(--muted); font-weight:400; }
   .tb-desc { display:block; word-break:keep-all; }
-  .tb-empty td { height:38px; color:var(--muted); }
   .tb-note { margin:8px 0 0; color:var(--muted); }
   .tb-key { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin:10px 0 0; color:var(--muted); }
   .dg-pkg-head { margin-bottom:8px; }
@@ -2059,7 +2058,6 @@
   .ts-rt col.c-n, .ts-rt col.c-s { width:112px; }
   .ts-rt col.c-x { width:72px; }
   .ts-rt td.x button { padding:0 10px; }
-  .ts-rt tr.tb-empty td { height:41px; }
   .ts-rt input[aria-invalid="true"], .ts-rset-name input[aria-invalid="true"], .ts-memo textarea[aria-invalid="true"] { border-color:var(--red); box-shadow:inset 0 0 0 1px var(--red); }
   .ts-rt-err { margin:0; font-size:14px; color:color-mix(in srgb, var(--red) 72%, var(--fg)); }
   .ts-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
@@ -2302,7 +2300,7 @@
   /* 결재함 빈 상태(12-12 안 A): 빈 카드 한 장 — 테두리 1px --line, --r, 높이 52px, 안내 한 줄 14px --muted */
   .ap-empty-card { display:flex; align-items:center; box-sizing:border-box; min-height:52px; margin-top:8px; padding:0 12px;
                    border:1px solid var(--line); border-radius:var(--r); background:var(--panel); }
-  .ap-empty-card > p { margin:0; }   /* .tb-empty-note 규칙보다 앞에 있어도 그 규칙을 가리지 않게 선택자를 달리 쓴다 */
+  .ap-empty-card > p { margin:0; }
   .ap-chips { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin:6px 0; font-size:14px; }
   .ap-chips i { color:var(--muted); font-style:normal; }
   .ap-changes { margin:6px 0; }
@@ -2340,9 +2338,13 @@
   button:disabled { opacity:.55; cursor:not-allowed; }
   .ad-empty { color:var(--muted); text-align:center !important; padding:18px !important; }
   /* 빈 표 한 줄(사용자 11-26, DESIGN '빈 표') */
-  table tr.tb-empty > td { text-align:center !important; vertical-align:middle !important; cursor:default; }
-  table tr.tb-empty > td::after { content:"\00a0"; }
-  .tb-empty-note { margin:6px 0 0; font-size:14px; color:var(--muted); text-align:left; }
+  /* tb-empty 를 두 번 써서(0,2,3) .hb-tt/.pt-tt/.rs-tt/.rs-tt.eh-tt 의 td·hover 규칙(표 규칙이 뒤에 있어도)을 이긴다 */
+  table tbody tr.tb-empty.tb-empty > td { height:48px; padding:7px 16px; text-align:center !important; vertical-align:middle !important;
+    font-size:14px; font-weight:400; line-height:1.5; color:var(--muted); white-space:normal; overflow:visible; word-break:keep-all; cursor:default; }
+  table tbody tr.tb-empty.tb-empty:hover > * { background:transparent; }
+  .tb-empty-in { display:inline-flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:6px 12px; max-width:100%; }
+  .tb-empty-in > button { height:32px; padding:0 12px; font-size:14px; }
+  .ap-empty-t { margin:0; font-size:14px; color:var(--muted); text-align:left; }
   .ad-badge { display:inline-block; font-size:14px; padding:1px 8px; border-radius:var(--r); border:1px solid var(--line-strong); color:var(--muted); }
   .ad-badge.active, .ad-badge.ok { color:var(--blue); border-color:var(--blue); }   /* 정상 상태 = 파랑(틸은 상호작용 전용) */
   .ad-badge.locked, .ad-badge.warn { color:var(--orange); border-color:var(--orange); }
@@ -2827,7 +2829,6 @@
   .hb-tt tr.late > * { background:color-mix(in srgb, var(--red) 8%, var(--panel)); }       /* 상태 행 8% (18% Tint Rule) */
   .hb-tt tr.emp td { height:auto; padding:20px 16px; text-align:left; white-space:normal; overflow:visible; }
   .hb-tt tr.emp:hover > * { background:transparent; }
-  .hb-tt .hb-eh { margin:0 0 6px; font-size:16px; font-weight:700; color:var(--fg); }
   .hb-tt tr.emp p { margin:6px 0 0; font-size:14px; color:var(--muted); }
   .hb-tt tr.emp p b { font-family:var(--mono); font-weight:400; color:var(--fg); }
   .hb-tt tr.emp .db-state { padding:0; }
@@ -3321,8 +3322,6 @@
   .pt-tt td.pt-bank { white-space:normal; word-break:keep-all; line-height:16px; }   /* '외 N'이 붙으면 두 줄(행 40px 안) */
   .pt-tt td.pt-next { white-space:normal; word-break:keep-all; line-height:16px; }   /* '다음 확인 MM-DD'가 한 줄에 안 들어가면 두 줄 */
   .pt-tt td.pt-next .pt-dd-est { white-space:nowrap; }
-  .pt-tt tr.emp td { height:auto; padding:20px 16px; white-space:normal; text-align:center; }
-  .pt-tt tr.emp:hover > * { background:transparent; }
   .pt-tt .pt-chip.on { background:color-mix(in srgb, var(--fg) 12%, var(--panel)); }   /* 표 안에서만 — 30일 패널 '접수 마감' 칩은 그대로 */
   .pt-tt .pt-late { display:inline-flex; flex-direction:column; align-items:center; gap:1px; vertical-align:middle; }
   .pt-tt .pt-late b { font-size:14px; line-height:15px; }
@@ -3921,9 +3920,6 @@
   .rs-bk { margin-right:10px; color:var(--fg); }
   .rs-bk .rk { color:var(--muted); }
   .rs-bk.kb { font-weight:700; }
-  .rs-tt tr.emp td { height:auto; padding:20px 16px; white-space:normal; overflow:visible; }
-  .rs-tt tr.emp:hover > * { background:transparent; }
-  .rs-tt tr.emp .db-state { padding:0; }
   .rs-notes p { margin:4px 0 0; line-height:1.5; word-break:keep-all; }
   .rs-rm { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); }
   .rs-rm-h { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; margin:0; padding:8px 12px; font-size:15px; font-weight:400; }
@@ -4062,6 +4058,10 @@
   .evs-dline .eh-ck:has(input:disabled) { color:var(--muted); cursor:default; }
   .evs-f input[type=text], .evs-f textarea { width:100%; box-sizing:border-box; min-height:32px; padding:4px 8px; font:inherit; font-size:14px; color:var(--fg); background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r); }
   .evs-f textarea { resize:vertical; white-space:pre-wrap; }
+  .tsel { display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px 8px; }   /* 시·분 select(js/timesel.js) — 행사 일정 수정 창·기관 상세 4단계가 같이 쓴다 */
+  .tsel select { width:76px; min-height:32px; box-sizing:border-box; padding:4px 8px; font:inherit; font-size:14px; color:var(--fg); background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r); }
+  .tsel select:disabled { color:var(--muted); background:var(--panel2); border-color:var(--line); cursor:not-allowed; }
+  .tsel .dlg-ferr { flex-basis:100%; order:9; margin:0; }
   .evs-depts { display:flex; flex-wrap:wrap; gap:4px 14px; }
   /* 12-08 통합 '행사별 일정' — 조회 기간 줄, 본인 참석 칸(연한 강조 바탕 = 고칠 수 있음), 작은 창 */
   .evs-pd { display:inline-flex; align-items:center; gap:6px; }
@@ -6126,7 +6126,7 @@ review, the verdict, and DESIGN.md
         </tr></thead>
         <tbody id="more-tbody"></tbody>
       </table>
-      <p class="tb-empty-note" id="more-empty" aria-live="polite" hidden></p>
+      <p class="sr-only" id="more-empty" aria-live="polite"></p>
     </div>
     <footer class="dlg-foot"><button type="button" id="more-close" title="닫기 (Esc)">닫기</button></footer>
   </div>
@@ -6269,6 +6269,7 @@ review, the verdict, and DESIGN.md
 <!-- 순수 로직 -->
 <script src="js/dlg.js"></script>
 <script src="js/tblempty.js"></script>
+<script src="js/timesel.js"></script>
 <script src="js/logic.js"></script>
 <script src="js/guide.js"></script>
 <script src="js/store.js"></script>

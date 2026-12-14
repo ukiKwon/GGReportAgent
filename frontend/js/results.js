@@ -5,6 +5,7 @@
   // 순수 부분(classify·barModel·filterItems·sortItems·kstDate·*Html)은 node 테스트 대상, DOM 부분(mount 이하)은 브라우저 전용.
   const isNode = typeof require === 'function' && typeof module !== 'undefined';
   const logic = isNode ? require('./logic.js') : root.logic;
+  const tblEmpty = isNode ? require('./tblempty.js') : root.tblEmpty;
   const esc = logic.esc;
   const results = {};
   function D() { return isNode ? require('./dashboard.js') : root.dashboard; }
@@ -306,9 +307,6 @@
     }
     return '<div class="rs-filters">' + h + '</div>';
   };
-  results.emptyHtml = function (year) {
-    return '<div class="db-state"><p>' + esc(year) + '년 목표 기관이 없습니다. 목표 기관은 목표/관심 기관 설정에서 정합니다.</p><button type="button" class="rs-btn" data-act="dash">목표/관심 기관 설정 열기</button></div>';
-  };
   results.loadingHtml = function () { return '<p class="db-state">협약 성과를 불러오는 중입니다…</p>'; };
   // 오류 → { html, alert, hideYear }. 403·401 은 일반 안내(alert 아님, 연도 선택 숨김), 그 밖은 alert + [다시 시도].
   // 서버 글(detail)은 문자열일 때만 esc 해 쓰고, 없거나 길면 고정 문구.
@@ -339,13 +337,15 @@
   // 기관별 표(+ 표 아래 고정 주석 2줄). 목표 기관이 하나도 없으면(truncated 아님) 빈 상태 문구.
   results.tableHtml = function (v, data, c) {
     const all = (data && data.items) || [];
-    if (!all.length && !(data && data.truncated)) return results.emptyHtml(data ? data.year : '');
+    const noGoal = !all.length && !(data && data.truncated);   // 목표 기관이 하나도 없음 — 표를 지우지 않고 머리줄 + 빈 줄(12-14)
     const shown = results.sortItems(results.filterItems(all, { res: v.res, tag: v.tag }), v.sortKey, v.sortDir, c.regionName);
     const head = '<thead><tr>' + thHtml('기관', 'inst', v) + thHtml('구분', '', v) + thHtml('결과', 'res', v) + thHtml('확정 금고 은행', '', v) +
       thHtml('약정 시작', 'from', v) + thHtml('근거', '', v) + '</tr></thead>';
+    const filtered = !!(v.res && v.res !== 'all') || !!v.tag;   // 거르기가 실제로 걸렸을 때만 [거르기 풀기]
     const rows = shown.length ? shown.map(function (it) { return results.rowHtml(it, c); }).join('')
-      : '<tr class="emp"><td colspan="6"><div class="db-state">이 조건에 맞는 기관이 없습니다. <button type="button" class="rs-btn" data-act="clear">거르기 풀기</button></div></td></tr>';
-    return '<div class="rs-tp"><table class="rs-tt"><caption>' + esc(results.tableCaption(all.length, shown.length, !!data.truncated)) + '</caption>' +
+      : noGoal ? tblEmpty.rowHtml(6, { text: '목표 기관이 없습니다.', actionHtml: '<button type="button" class="rs-btn" data-act="dash">목표/관심 기관 설정 열기</button>' })
+      : tblEmpty.rowHtml(6, { text: '조건에 맞는 기관이 없습니다.', actionHtml: filtered ? '<button type="button" class="rs-btn" data-act="clear">거르기 풀기</button>' : '' });
+    return '<div class="rs-tp"><table class="rs-tt"><caption>' + esc(results.tableCaption(all.length, shown.length, !!(data && data.truncated))) + '</caption>' +
       '<colgroup><col class="c-nm"><col class="c-tag"><col class="c-res"><col class="c-bank"><col class="c-from"><col class="c-evd"></colgroup>' +
       head + '<tbody>' + rows + '</tbody></table></div>' +
       '<div class="rs-notes"><p class="db-why">' + esc(NOTE1) + '</p><p class="db-why">' + esc(NOTE2) + '</p></div>';

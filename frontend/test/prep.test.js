@@ -419,7 +419,7 @@ test('filesHtml: 검사 칸·확정본 배지·무효 파일 접기·빈 상태�
   const mine = prep.filesHtml({ rows: [Object.assign({}, rows[1], { uploaded_by: { emp_no: ME, name: '1대리' } })], viewer: { is_assignee: true }, meEmp: ME });
   assert.ok(/data-act="void-open" data-attach="2" aria-label="'스캔\.pdf' 삭제">삭제<\/button>/.test(mine));
   const emptyT = prep.filesHtml({ rows: [], viewer: {}, meEmp: ME });
-  assert.ok(emptyT.indexOf('아직 올린 파일이 없습니다') < 0 && emptyT.indexOf('<th scope="col">파일명</th>') > 0 && emptyT.indexOf('<tr class="tb-empty"><td><span class="sr-only">비어 있음</span></td>') > 0, '빈 표도 머리 줄 + 빈 행 1줄(J17)');
+  assert.ok(emptyT.indexOf('아직 올린 파일이 없습니다') < 0 && emptyT.indexOf('<th scope="col">파일명</th>') > 0 && emptyT.indexOf('<tr class="tb-empty"><td colspan="6"><span class="tb-empty-in"><span class="tb-empty-t">올린 파일이 없습니다.</span></span></td></tr>') > 0, '빈 표도 머리 줄 + 빈 줄 1줄(J17, 12-14)');
   assert.strictEqual((emptyT.match(/<tr class="tb-empty"/g) || []).length, 1);
   assert.strictEqual(prep.filesHtml({ rows: [], viewer: { can_upload: false }, meEmp: ME }).indexOf('data-act="upload"'), -1);
   const up = prep.filesHtml({ rows: [], viewer: { can_upload: true }, meEmp: ME, uploading: true });

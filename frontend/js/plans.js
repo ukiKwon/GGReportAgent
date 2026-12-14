@@ -192,8 +192,7 @@
     const head = '<thead><tr><th scope="col" class="pl-no">번호</th><th scope="col">사업명</th><th scope="col" class="pl-bud">예산' +
       (hu ? '(' + esc(UNIT[hu]) + ')' : '') + '</th></tr></thead>';
     const cap = '<caption class="sr-only">' + esc(title || '') + ' 사업표</caption>';
-    if (!shown.length) return count + '<table class="pl-tbl">' + cap + head + '<tbody>' + tblEmpty.rowHtml(3) + '</tbody></table>' +
-      tblEmpty.noteHtml(list.length ? '조건에 맞는 사업이 없습니다. 검색어를 지우세요.' : '이 문서에 사업이 없습니다.');
+    if (!shown.length) return count + '<table class="pl-tbl">' + cap + head + '<tbody>' + tblEmpty.rowHtml(3, { text: list.length ? '조건에 맞는 사업이 없습니다.' : '이 문서에 사업이 없습니다.' }) + '</tbody></table>';
     const body = plans.groupByField(plans.orderItems(shown)).map(function (g) {
       const label = [g.no, g.name].filter(Boolean).join(' ');
       return '<tbody>' + (label ? '<tr class="pl-fld"><th scope="rowgroup" colspan="3">' + esc(label) + '</th></tr>' : '') +

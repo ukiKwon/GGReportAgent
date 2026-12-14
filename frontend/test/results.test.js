@@ -208,11 +208,12 @@ test('tableHtml: 헤더 aria-sort·정렬 단추 3개·caption, 거른 결과 0�
   assert.ok(h.indexOf('약정 시작 월을 알 수 없어') < 0 && h.indexOf('연도만 적힌 기록은 월을 알 수 없어 결과에 넣지 않았습니다.') > 0);
   assert.ok(h.indexOf('직전 기록이 없으면 목표 구분을 따릅니다') > 0);
   const e = results.tableHtml(Object.assign(results.defaultView(), { res: 'KEPT', tag: '신규' }), data(), C);
-  assert.ok(e.indexOf('이 조건에 맞는 기관이 없습니다.') > 0 && e.indexOf('data-act="clear"') > 0 && e.indexOf('<caption>5곳 중 0곳 표시</caption>') > 0);
+  assert.ok(e.indexOf('<td colspan="6"><span class="tb-empty-in"><span class="tb-empty-t">조건에 맞는 기관이 없습니다.</span><button type="button" class="rs-btn" data-act="clear">거르기 풀기</button>') > 0 && e.indexOf('class="emp"') < 0 && e.indexOf('data-act="clear"') > 0 && e.indexOf('<caption>5곳 중 0곳 표시</caption>') > 0);
   const d2 = results.tableHtml(Object.assign(results.defaultView(), { sortKey: 'inst', sortDir: 'desc' }), data(), C);
   assert.ok(d2.indexOf('aria-sort="descending"><button type="button" class="hb-sort" data-sort="inst">') > 0);
   const empty = results.tableHtml(v, data({ items: [], summary: Object.assign({}, SUM, { target_n: 0 }) }), C);
-  assert.ok(empty.indexOf('2026년 목표 기관이 없습니다. 목표 기관은 목표/관심 기관 설정에서 정합니다.') > 0 && empty.indexOf('data-act="dash"') > 0 && empty.indexOf('<table') < 0);
+  assert.ok(empty.indexOf('<span class="tb-empty-t">목표 기관이 없습니다.</span><button type="button" class="rs-btn" data-act="dash">목표/관심 기관 설정 열기</button>') > 0 && empty.indexOf('<table') >= 0 && empty.indexOf('<th scope="col">') > 0 && empty.indexOf('data-act="clear"') < 0, '목표 0건도 머리줄 + 빈 줄(12-14)');
+  assert.ok(results.tableHtml(v, data({ items: [], truncated: true }), C).indexOf('data-act="clear"') < 0, '거르기가 없으면 [거르기 풀기]도 없다');
   assert.strictEqual(results.isEmpty(data({ items: [], removed_items: [] })), true);
   assert.strictEqual(results.isEmpty(data({ items: [], removed_items: [{}] })), false);
   assert.strictEqual(results.isEmpty(data({ items: [], truncated: true, removed_items: null })), false);

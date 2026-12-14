@@ -42,7 +42,7 @@
       const label = roles.roleLabel(String(role || '').trim());
       return '이 화면은 영업팀·영업팀장·영업부장이 쓰는 화면입니다. 지금 계정(' + (label || '소속 없음') + ')으로는 볼 수 없습니다.';
     },
-    unassigned: '아직 담당자가 배정되지 않았습니다. 영업팀장이 배정하면 여기에 표시됩니다.',
+    unassigned: '아직 배정된 담당자가 없습니다.',
     pendingWhy: '결재 중인 변경 신청이 끝난 뒤 다시 신청할 수 있습니다.',
     noQualify: '담당자 변경은 현재 담당자 또는 영업팀장이 신청합니다.',
     noCands: '배정할 수 있는 영업팀 사용자가 없습니다. 시스템 관리자에게 사용자 등록을 요청하세요.',
@@ -339,7 +339,7 @@
 
   tm.historyHtml = function (rows) {
     const head = '<div class="tm-tbl-wrap"><table class="ad-table"><thead><tr><th>시각</th><th>내용</th><th>처리자</th><th>사유</th></tr></thead><tbody>';
-    if (!rows.length) return head + tblEmpty.rowHtml(4) + '</tbody></table></div>' + tblEmpty.noteHtml(T.noHistory);
+    if (!rows.length) return head + tblEmpty.rowHtml(4, { text: T.noHistory }) + '</tbody></table></div>';
     return head +
       rows.map(function (r) {
         return '<tr><td class="tm-t-time">' + esc(r.when) + '</td><td>' + esc(r.content) +
@@ -435,7 +435,7 @@
       staff += tm.assignFormHtml({ cands: m.cands, sel: (m.assign || {}).sel, q: (m.assign || {}).q, meEmp: m.meEmp });
     } else if (vs.phase === 'empty') {
       staff += '<div class="tm-tbl-wrap"><table class="ad-table"><thead><tr><th>이름</th><th>직위</th><th>배정일</th></tr></thead><tbody>' +
-        tblEmpty.rowHtml(3) + '</tbody></table></div>' + tblEmpty.noteHtml(T.unassigned);
+        tblEmpty.rowHtml(3, { text: T.unassigned }) + '</tbody></table></div>';
     } else {
       staff += tm.assigneesTableHtml(rows);
       const pi = tm.pendingInfo(view.pending_change, view.assignees);

@@ -248,12 +248,11 @@
     const fbar = '<div class="eh-fbar"><label class="eh-ck"><input type="checkbox" id="eh-excl"' + (v.excl ? ' checked' : '') + '> 입찰 및 협약 완료된 건은 제외</label>' +
       '<span class="db-why">(협약까지 마친 건과 미선정 건)</span>' + (v.excl ? '<span class="db-why">완료 ' + hid + '곳 숨김</span>' : '') + '<span class="eh-cnt">기관 ' + rows.length + '곳</span></div>';
     const head = '<thead><tr><th scope="col">기관</th><th scope="col">단계</th><th scope="col">진행</th><th scope="col" aria-sort="' + t[0] + '">' + sortTh('다음 주요 일정', 'cases', v.dir) + '</th><th scope="col">제출 마감</th></tr></thead>';
-    const body = rows.length ? rows.map(function (r) { return caseRowHtml(r, today); }).join('') : tbl.rowHtml(5);
-    const note = rows.length ? '' : tbl.noteHtml('진행 중인 기관이 아직 없습니다.' + (v.excl && hid > 0 ? ' 끝난 기관은 \'입찰 및 협약 완료된 건은 제외\'를 풀면 보입니다.' : ''));
+    const body = rows.length ? rows.map(function (r) { return caseRowHtml(r, today); }).join('') : tbl.rowHtml(5, { text: '진행 중인 기관이 없습니다.' });
     return (cases && cases.truncated ? '<p class="pl-warn" role="note">' + esc(eh.TRUNC_MSG) + '</p>' : '') + band +
       '<section class="eh-pane">' + fbar + '<div class="eh-tscroll"><table class="rs-tt eh-tt" aria-label="기관별 단계, 진행률, 다음 주요 일정, 제출 마감">' +
       '<colgroup><col style="width:20%"><col style="width:18%"><col style="width:17%"><col style="width:26%"><col style="width:19%"></colgroup>' + head + '<tbody>' + body + '</tbody></table></div>' +
-      '<p class="eh-mxnote db-why">진행 = 마친 단계 ÷ 해당 단계(\'해당 없음\' 제외). 일정이 없는 기관(미정)과 완료된 기관은 정렬 방향과 관계없이 맨 아래입니다.</p></section>' + note;
+      '<p class="eh-mxnote db-why">진행 = 마친 단계 ÷ 해당 단계(\'해당 없음\' 제외). 일정이 없는 기관(미정)과 완료된 기관은 정렬 방향과 관계없이 맨 아래입니다.</p></section>';
   };
 
   function attendHtml(v) {
@@ -300,12 +299,12 @@
     const groups = eh.groupEvents(r.list, v.evDir);
     const body = groups.length ? groups.map(function (g) {
       return '<tbody class="' + (g.date && g.date < today ? 'past' : '') + '">' + g.items.map(function (e, i) { return eventRowHtml(e, g, i, today); }).join('') + '</tbody>';
-    }).join('') : '<tbody>' + tbl.rowHtml(8) + '</tbody>';
-    const note = groups.length ? '' : tbl.noteHtml('고른 조건에 맞는 행사가 없습니다.', '<button type="button" data-eh-act="clear">거르기 지우기</button>');
+    }).join('') : '<tbody>' + tbl.rowHtml(8, { text: '고른 조건에 맞는 행사가 없습니다.',
+      actionHtml: (v.kind && v.kind !== 'all') || mineOn || !!v.pastEx ? '<button type="button" data-eh-act="clear">거르기 지우기</button>' : '' }) + '</tbody>';
     return (events && events.truncated ? '<p class="pl-warn" role="note">' + esc(eh.TRUNC_EVENTS_MSG) + '</p>' : '') +
       '<section class="eh-pane">' + filters + '<div class="eh-tscroll"><table class="rs-tt eh-tt eh-evt" aria-label="주요 일정. 날짜, 시간, 행사, 기관, 장소, 참석(대표·본부장·부장). 같은 날 행사는 날짜 칸을 합침">' +
       '<colgroup><col style="width:11%"><col style="width:9%"><col style="width:14%"><col style="width:14%"><col style="width:18%"><col style="width:10%"><col style="width:10%"><col style="width:14%"></colgroup>' + head + body + '</table></div>' +
-      '<p class="eh-mxnote db-why">참석 칸의 — 는 아직 설정하지 않은 것입니다. 시간·장소가 비어 있으면 \'미기입\'입니다. 같은 날 행사는 날짜 칸을 합칩니다. 날짜가 지난 행사는 회색 바탕입니다.</p></section>' + note;
+      '<p class="eh-mxnote db-why">참석 칸의 — 는 아직 설정하지 않은 것입니다. 시간·장소가 비어 있으면 \'미기입\'입니다. 같은 날 행사는 날짜 칸을 합칩니다. 날짜가 지난 행사는 회색 바탕입니다.</p></section>';
   };
   eh.rangeHtml = function (scope, n) { return '보는 범위 <b>' + E(eh.scopeText(scope)) + '</b> · 목표 기관 <b>' + n + '곳</b>'; };
   eh.eventsRangeHtml = function (events) {
@@ -358,12 +357,11 @@
     const stateH = function (r) { return r.state === 'done' ? CHK + ' 마침' : (r.state === 'days' ? esc(eh.dn(r.days)) : '—'); };
     const rows = m.rows.length ? m.rows.map(function (r) {
       return '<tr class="' + (r.done ? 'done' : '') + '"><th scope="row">' + E(r.label) + '</th><td>' + E(r.when) + '</td><td>' + E(r.place) + '</td><td>' + stateH(r) + '</td></tr>';
-    }).join('') : tbl.rowHtml(4);
+    }).join('') : tbl.rowHtml(4, { text: m.failed ? '보일 제출 마감이 없습니다.' : '잡힌 일정이 없습니다.' });
     const dl = '<dl><dt>담당</dt><dd>' + (m.who ? E(m.who) : '—') + '</dd>' + (m.hasCase ? '<dt>지금 단계</dt><dd>' + (m.stage ? E(m.stage) : '—') + '</dd><dt>진행</dt><dd>' + progressHtml(m.progress) + '</dd>' : '') + '</dl>';
     const tableH = m.loading ? '<p class="db-why" role="status">일정을 불러오는 중입니다…</p>'
       : '<table aria-label="' + E(m.name) + ' 일정"><thead><tr><th scope="col">일정</th><th scope="col">날짜·시간</th><th scope="col">장소</th><th scope="col">오늘 기준</th></tr></thead><tbody>' + rows + '</tbody></table>' +
         (m.failed ? '<p class="rnote" role="alert">행사를 불러오지 못해 제출 마감만 보입니다.</p>' : '') +
-        (!m.rows.length && !m.failed ? tbl.noteHtml('잡힌 일정이 없습니다.') : '') +
         (m.span ? '<p class="rnote">행사는 ' + esc(m.span.from + ' ~ ' + m.span.to) + ' 사이만 보입니다. 날짜가 아직 없는 행사는 \'확인 필요\'로 보입니다.</p>' : '') +
         (!m.hasCase ? '<p class="rnote">단계·진행·제출 마감은 \'기관별 일정\'에서 볼 수 있습니다.</p>' : '');
     return '<div class="dlg dlg--wide eh-det" role="dialog" aria-modal="true" aria-labelledby="eh-sum-t"><header class="dlg-bar"><h2 class="dlg-t" id="eh-sum-t" tabindex="-1">' + E(m.name) + ' 요약</h2></header>' +

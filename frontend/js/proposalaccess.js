@@ -7,6 +7,7 @@
   const pa = {};
   const isNode = typeof require === 'function' && typeof module !== 'undefined';
   const logic = isNode ? require('./logic.js') : root.logic;
+  const tblEmpty = isNode ? require('./tblempty.js') : root.tblEmpty;
 
   function esc(s) { return logic.esc(s == null ? '' : s); }
   function str(v) { return v == null ? '' : String(v); }
@@ -493,7 +494,7 @@
       if (!showEmpty) return '';
       return '<div class="pa-sec" role="region" aria-labelledby="dg-mc-h"><div class="pa-sec-h"><span class="pa-n"></span><span id="dg-mc-h">' + esc(T.mcTitle) + '</span><span class="pa-sum">0건</span></div>' +
         '<div class="pa-sec-b"><table class="pa-tbl"><caption class="sr-only">' + esc(T.mcTitle) + '</caption><thead><tr><th scope="col">' + esc(T.cols.inst) + '</th><th scope="col">' + esc(T.cols.role) + '</th><th scope="col">' + esc(T.cols.state) + '</th><th scope="col">' + esc(T.cols.at) + '</th><th scope="col" class="pa-act-c"><span class="sr-only">동작</span></th></tr></thead>' +
-        '<tbody><tr class="tb-empty"><td><span class="sr-only">비어 있음</span>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr></tbody></table><p class="pa-note">' + esc(T.mcEmpty) + '</p></div></div>';
+        '<tbody>' + tblEmpty.rowHtml(5, { text: T.mcEmpty }) + '</tbody></table></div></div>';
     }
     return '<div class="pa-sec" role="region" aria-labelledby="dg-mc-h"><div class="pa-sec-h"><span class="pa-n"></span><span id="dg-mc-h">' + esc(T.mcTitle) + '</span><span class="pa-sum">' + list.length + '건</span></div>' +
       '<div class="pa-sec-b"><table class="pa-tbl"><caption class="sr-only">' + esc(T.mcTitle) + '</caption><thead><tr><th scope="col">' + esc(T.cols.inst) + '</th><th scope="col">' + esc(T.cols.role) + '</th><th scope="col">' + esc(T.cols.state) + '</th><th scope="col">' + esc(T.cols.at) + '</th><th scope="col" class="pa-act-c"><span class="sr-only">동작</span></th></tr></thead><tbody>' +

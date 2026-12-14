@@ -258,14 +258,14 @@ test('itemsTableHtml: 머리 단위는 단위가 하나일 때만, 분야 머리
   assert.ok(plans.itemsTableHtml([], 'MIL_KRW', '', '제목').indexOf('사업이 없습니다') >= 0);
 });
 
-test('itemsTableHtml: 사업이 없거나 검색 결과가 없어도 머리줄 3칸 + 빈 행 1줄 + 표 아래 안내', function () {
+test('itemsTableHtml: 사업이 없거나 검색 결과가 없어도 머리줄 3칸 + 빈 줄 1줄(colspan 3, 문구는 줄 안)', function () {
   const none = plans.itemsTableHtml([], 'MIL_KRW', '', '제목');
   assert.ok(none.indexOf('class="pl-tbl"') >= 0 && none.indexOf('예산(백만원)</th>') >= 0);
-  assert.strictEqual(none.match(/<tr class="tb-empty">[\s\S]*?<\/tr>/)[0].match(/<td>/g).length, 3);
+  assert.ok(none.match(/<tr class="tb-empty"><td colspan="3">[\s\S]*?<\/tr>/) && none.match(/<tr class="tb-empty">[\s\S]*?<\/tr>/)[0].match(/<td/g).length === 1);
   assert.ok(none.indexOf('이 문서에 사업이 없습니다.') >= 0 && none.indexOf('건 / 전체') < 0);
   const miss = plans.itemsTableHtml([item()], 'MIL_KRW', '없는말', '제목');
-  assert.ok(miss.indexOf('class="pl-tbl"') >= 0 && miss.indexOf('class="tb-empty-note"') >= 0);
-  assert.strictEqual(miss.match(/<tr class="tb-empty">[\s\S]*?<\/tr>/)[0].match(/<td>/g).length, 3);
+  assert.ok(miss.indexOf('class="pl-tbl"') >= 0 && miss.indexOf('tb-empty-note') < 0);
+  assert.ok(miss.match(/<tr class="tb-empty">[\s\S]*?<\/tr>/)[0].indexOf('colspan="3"') > 0);
   assert.ok(miss.indexOf('조건에 맞는 사업이 없습니다') >= 0 && miss.indexOf('건 / 전체') >= 0);
 });
 

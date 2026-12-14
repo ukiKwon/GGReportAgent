@@ -230,10 +230,11 @@ test('내가 담당인 건 카드: 건마다 [제안서 작성으로 이동], �
   assert.strictEqual(pa.myCasesHtml([], false), '');
   assert.ok(pa.myCasesHtml([], true).indexOf('담당으로 배정된 건이 없습니다.') > 0);
   assert.ok(pa.myCasesHtml([], true).indexOf('class="tb-empty"') > 0 && pa.myCasesHtml([], true).indexOf('<th scope="col">') > 0);   // 12-12 빈 표
-  const em = pa.myCasesHtml([], true);   // 작업함.md:27 — 빈 줄은 칸마다 '—'
+  const em = pa.myCasesHtml([], true);   // 12-14 사용자 A안 — 칸마다 '—' 대신 colspan 한 칸 + 문구
   const emRow = em.slice(em.indexOf('<tr class="tb-empty">'), em.indexOf('</tr>', em.indexOf('<tr class="tb-empty">')));
-  assert.strictEqual((emRow.match(/<td>/g) || []).length, 5);
-  assert.strictEqual((emRow.match(/—/g) || []).length, 5);
+  assert.strictEqual((emRow.match(/<td/g) || []).length, 1);
+  assert.ok(emRow.indexOf('<td colspan="5">') >= 0 && emRow.indexOf('담당으로 배정된 건이 없습니다.') > 0 && emRow.indexOf('—') < 0);
+  assert.ok(em.indexOf('class="pa-note"') < 0, '표 아래 문장 없음');
   assert.strictEqual((em.match(/<th(?:>| (?!scope="col"))/g) || []).length, 0, '모든 th 에 scope=col');
   const host = function () { return { innerHTML: 'x', hidden: false, onclick: null, querySelector: function () { return null; } }; };
   const h1 = host();

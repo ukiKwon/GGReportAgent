@@ -174,11 +174,14 @@ test('관심 기관 줄: 다음 협약 종료 출처 순서(약정 → 행안부
   const em = kbb.goalTableHtml({ st: 'ok', year: 2026, tab: 'watch', rows: [], out: [], canEdit: true, total: 0 });
   assert.ok(em.indexOf('관심 기관이 없습니다') > 0 && em.indexOf('id="hb-watch-add2"') > 0);
   // 사용자 12-13: 긴 설명을 지우고 제목 + 한 줄 + [입찰 공고 현황으로](메뉴가 보이는 계정만)
-  assert.ok(em.indexOf('<h3 class="hb-eh">내 관심 기관이 없습니다</h3>') >= 0);
+  // 12-14 A안: 표 안 한 칸(colspan 5) + 문구 한 줄, 단추는 하나만(편집 권한이 있으면 [관심 기관 추가], 없고 메뉴가 있으면 [입찰 공고 현황으로])
+  assert.ok(em.indexOf('<td colspan="5"><span class="tb-empty-in"><span class="tb-empty-t">내 관심 기관이 없습니다.</span>') > 0 && em.indexOf('hb-eh') < 0);
   assert.ok(em.indexOf('다음 입찰 때 가져올') < 0 && em.indexOf('2년 안으로') < 0 && em.indexOf('나만 넣고 뺄 수 있습니다') < 0);
   assert.ok(em.indexOf('id="hb-watch-notice"') < 0);   // canNotice를 안 넘기면(메뉴 없음) 단추 없음
   const emN = kbb.goalTableHtml({ st: 'ok', year: 2026, tab: 'watch', rows: [], out: [], canEdit: true, total: 0, canNotice: true });
-  assert.ok(emN.indexOf('<button type="button" class="hb-tag" id="hb-watch-notice">입찰 공고 현황으로</button>') > 0);
+  assert.ok(emN.indexOf('id="hb-watch-add2"') > 0 && emN.indexOf('id="hb-watch-notice"') < 0 && (emN.match(/<button/g) || []).length === 1, '둘 다 가능해도 단추는 하나(편집 우선)');
+  const emV = kbb.goalTableHtml({ st: 'ok', year: 2026, tab: 'watch', rows: [], out: [], canEdit: false, total: 0, canNotice: true });
+  assert.ok(emV.indexOf('<button type="button" class="hb-tag" id="hb-watch-notice">입찰 공고 현황으로</button>') > 0 && emV.indexOf('hb-watch-add2') < 0);
   assert.ok(kbb.goalTableHtml({ st: 'ok', year: 2026, tab: 'watch', rows: [], out: [], canEdit: false, total: 0, canNotice: true }).indexOf('id="hb-watch-notice"') > 0);
   assert.ok(kbb.goalTableHtml({ st: 'ok', year: 2026, tab: 'watch', rows: [], out: [], canEdit: false, total: 0 }).indexOf('<button') < 0);
 });
@@ -191,7 +194,7 @@ test('표 머리·도구 줄·거른 결과 0: 정렬 머리는 aria-sort 하나
   assert.ok(t.indexOf('설명회') < 0 && t.indexOf('data-sort="aim"') > 0 && t.indexOf('data-sort="nm"') > 0 && t.indexOf('data-sort="stage"') > 0);
   assert.ok(t.indexOf('<caption class="sr-only">2026 목표 기관 5곳 중 2곳 보임, 마감까지 오름차순</caption>') > 0);
   const none = kbb.goalTableHtml({ st: 'ok', year: 2026, tab: 'goal', rows: [], out: [], canEdit: true, sort: { key: 'due', dir: 'asc' }, total: 5, filtered: true });
-  assert.ok(none.indexOf('조건에 맞는 기관이 없습니다. <button type="button" id="hb-fclear2">필터 지우기</button>') > 0 && none.indexOf('아직 없습니다') < 0);
+  assert.ok(none.indexOf('<span class="tb-empty-t">조건에 맞는 기관이 없습니다.</span><button type="button" id="hb-fclear2">필터 지우기</button>') > 0 && none.indexOf('아직 없습니다') < 0 && none.indexOf('<td colspan="6">') > 0);
   const tb = kbb.toolbarHtml({ tab: 'goal', nGoal: 3, nWatch: 2, f: { q: '동<작', tag: 'NEW', status: 'late', kind: '', stage: 2 }, stageName: '사전준비', shown: 3, total: 5, canEdit: true });
   assert.ok(tb.indexOf('role="tab" id="hb-tab-goal" data-tab="goal" class="on" aria-selected="true" aria-controls="hb-ts" tabindex="0">목표 <b>3</b>') > 0);
   assert.ok(tb.indexOf('id="hb-tab-watch"') > 0 && tb.indexOf('aria-selected="false"') > 0 && tb.indexOf('tabindex="-1">내 관심 기관 <b>2</b>') > 0);
@@ -382,12 +385,12 @@ test('추가 창(12-11): 항목·연도를 바꾸면 이전 \'이미 있음\' �
 });
 
 test('목록 빈 상태(design 11-24 2번): 추천 없이 한 줄 안내 + [목표 기관 추가](#hb-eadd), 보기 전용은 단추 없음, 추천 부품(묶음 라디오·목표에 넣기 줄·hb-erec)은 지워졌다', function () {
-  const h = kbb.emptyHtml({ year: 2026, canEdit: true });
-  assert.ok(h.indexOf('<h3 class="hb-eh">2026 목표 기관이 아직 없습니다</h3>') === 0);
-  assert.ok(h.indexOf('기관 이름으로 찾거나 [추천받기]로 공고 중·공고 예정 기관을 골라 넣습니다. <button type="button" id="hb-eadd" class="hb-eadd" aria-haspopup="dialog">목표 기관 추가</button>') > 0);
+  const h = kbb.emptyHtml({ year: 2026, canEdit: true });   // 12-14: 빈 표 한 줄(colspan 6), 설명 문장(emptyHint·ro)은 줄에 두지 않는다
+  assert.ok(h.indexOf('<tbody><tr class="tb-empty"><td colspan="6"><span class="tb-empty-in"><span class="tb-empty-t">2026 목표 기관이 없습니다.</span><button type="button" id="hb-eadd" class="hb-eadd" aria-haspopup="dialog">목표 기관 추가</button>') === 0);
+  assert.ok(h.indexOf('기관 이름으로 찾거나') < 0 && h.indexOf('hb-eh') < 0);
   assert.strictEqual((h.match(/<button/g) || []).length, 1);                                                                          // 단추는 #hb-eadd 하나
   assert.ok(h.indexOf('data-act="cand"') < 0 && h.indexOf('type="radio"') < 0 && h.indexOf('hb-erec') < 0 && h.indexOf('hb-cand3') < 0 && h.indexOf('hb-rec') < 0);
-  assert.ok(kbb.emptyHtml({ year: 2026, canEdit: false }).indexOf('<button') < 0 && kbb.emptyHtml({ year: 2026, canEdit: false }).indexOf('협약이 1년 안에 끝나는 기관은 아래') > 0);
+  assert.ok(kbb.emptyHtml({ year: 2026, canEdit: false }).indexOf('<button') < 0 && kbb.emptyHtml({ year: 2026, canEdit: false }).indexOf('목표 기관이 없습니다.') > 0);
   assert.ok(kbb.emptyHtml({ year: '<img>', canEdit: true }).indexOf('<img') < 0);
   ['candGroups', 'candsToGroups', 'CAND_MAX'].forEach(function (n) { assert.strictEqual(kbb[n], undefined, n); });
   assert.strictEqual(kbb.GOAL_MSG.noCand, undefined);

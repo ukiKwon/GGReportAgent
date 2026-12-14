@@ -178,7 +178,10 @@ test('거르기: 지난 행사 제외(기본)·종류 단추·빈 표 9열 1행�
   const only = es.bodyHtml({ kind: 'PT', pastEx: true }, DATA, TODAY);
   assert.ok(only.indexOf('data-evs-case="B2"') > 0 && only.indexOf('data-evs-case="B1"') < 0 && only.indexOf('aria-pressed="true"') > 0);
   const none = es.bodyHtml({ kind: 'BIZ_COMMITTEE', pastEx: true }, DATA, TODAY);
-  assert.ok(none.indexOf('<thead>') > 0 && none.indexOf('class="tb-empty') > 0 && (none.match(/<td><\/td>/g) || []).length === 8 && none.indexOf('data-evs-act="clear"') > 0);
+  assert.ok(none.indexOf('<thead>') > 0 && none.indexOf('class="tb-empty') > 0 && none.indexOf('<td colspan="9">') > 0 && none.indexOf('data-evs-act="clear"') > 0);
+  assert.ok(none.indexOf('고른 조건에 맞는 행사가 없습니다.') > 0 && none.indexOf('tb-empty-note') < 0, '문구는 빈 줄 안');
+  const plain = es.bodyHtml({ kind: 'all', pastEx: false }, { rows: [], scope: null }, TODAY);
+  assert.ok(plain.indexOf('class="tb-empty') > 0 && plain.indexOf('data-evs-act="clear"') < 0, '거르기가 없으면 풀기 단추도 없다');
   assert.ok(es.bodyHtml({ kind: 'all', pastEx: true }, Object.assign({}, DATA, { truncated: true }), TODAY).indexOf('행사가 많아 일부만 보입니다') > 0);
 });
 
@@ -201,7 +204,7 @@ test('수정 팝업 마크업: 예정 날짜 칸·시각·[취소][저장] 순�
   assert.ok(p.indexOf('<input type="date" id="evs-date" value="2026-12-12">') > 0);
   assert.ok(p.indexOf('id="evs-tbd"') < 0, 'PT 는 미정 체크가 없다');
   assert.ok(p.indexOf('id="evs-date"') < p.indexOf('id="evs-time"'));
-  assert.ok(p.indexOf('id="evs-time"') > 0 && p.indexOf('value="14:00"') > 0 && p.indexOf('id="evs-place"') > 0 && p.indexOf('maxlength="100"') > 0);
+  assert.ok(p.indexOf('id="evs-time"') > 0 && p.indexOf('<option value="14" selected>14</option>') > 0 && p.indexOf('<option value="00" selected>00</option>') > 0 && p.indexOf('id="evs-place"') > 0 && p.indexOf('maxlength="100"') > 0);
   assert.ok(p.indexOf('id="evs-time"') < p.indexOf('id="evs-cancel"'), '첫 입력 칸이 [취소]보다 앞');
   assert.ok(p.indexOf('id="evs-cancel"') < p.indexOf('id="evs-save"'), '[취소][저장] 순서');
   assert.ok(/data-evs-att="ceo" data-v="ATTEND" aria-pressed="true"/.test(p) && /data-evs-att="exec" data-v="ABSENT" aria-pressed="true"/.test(p) && /data-evs-att="dept" data-v="ATTEND" aria-pressed="true"/.test(p));
@@ -212,15 +215,39 @@ test('수정 팝업 마크업: 예정 날짜 칸·시각·[취소][저장] 순�
   assert.ok(q.indexOf('name="evs-dept" value="D1" disabled') > 0, '부장이 참석이 아니면 부서 체크는 잠긴다');
   assert.ok(q.indexOf('role="dialog"') > 0 && q.indexOf('aria-modal="true"') > 0 && q.indexOf('aria-labelledby="evs-edit-t"') > 0);
   // 10: 연도 포함 날짜, 11: 자리표시, 4: 부서 안내(부장 참석 아니면 보임, 참석이면 hidden)
-  assert.ok(p.indexOf('placeholder="예: 14:30"') > 0);
+  assert.ok(p.indexOf('placeholder="예: 14:30"') < 0 && p.indexOf('type="time"') < 0 && p.indexOf('aria-label="시작 시각 시"') > 0 && p.indexOf('aria-label="시작 시각 분"') > 0);
   assert.ok(/id="evs-dept-hint">부장 참석을 고르면 부서를 고를 수 있습니다/.test(q) && /id="evs-dept-hint" hidden>/.test(p));
+});
+
+test('시작 시각 시·분 select(12-14): 24시 00~23, 분 10분 단위 + 기존 값의 분 보존, 빈 값 허용, HH:mm 형식', function () {
+  const h = es.timeSelectHtml('');
+  assert.ok(h.indexOf('<option value="">시</option>') > 0 && h.indexOf('<option value="">분</option>') > 0 && h.indexOf('selected') < 0);
+  assert.strictEqual((h.match(/<option value="\d\d"/g) || []).length, 24 + 6);
+  assert.ok(h.indexOf('<option value="23">23</option>') > 0 && h.indexOf('<option value="24"') < 0);
+  const k = es.timeSelectHtml('09:15');
+  assert.ok(k.indexOf('<option value="09" selected>09</option>') > 0 && k.indexOf('<option value="15" selected>15</option>') > 0, '목록에 없는 분도 옵션으로 보존');
+  assert.deepStrictEqual(es.timeParts('9:5'), { h: '', m: '' });
+  assert.deepStrictEqual(es.timeParts('23:50'), { h: '23', m: '50' });
+  assert.ok(es.timeSelectHtml('14:30', ' disabled').match(/disabled/g).length === 2);
+  // 보내는 값: 시·분을 이은 HH:mm 이 서버 TIME 정규식(00:00~23:59)과 같은 틀로 검사된다
+  const base = { date: '', tbd: true, dateBad: false, place: '', ceo: 'UNSET', exec: 'UNSET', dept: 'UNSET', depts: [], memo: '' };
+  const ok = es.formToBody(Object.assign({}, base, { time: '14:30' }), ev({ event_cd: 'CEREMONY' }));
+  assert.ok(ok.ok && ok.body.start_time === '14:30');
+  const none = es.formToBody(Object.assign({}, base, { time: '' }), ev({ event_cd: 'CEREMONY' }));
+  assert.ok(none.ok && none.body.start_time === null, '시·분이 모두 비면 시간 없음');
+  const half = es.formToBody(Object.assign({}, base, { time: '14:' }), ev({ event_cd: 'CEREMONY' }));
+  assert.ok(!half.ok && half.errors.time === es.TIME_MSG, '시만 고르면 오류');
+  assert.strictEqual(es.formToBody(Object.assign({}, base, { time: ':30' }), ev({ event_cd: 'CEREMONY' })).errors.time, es.TIME_MSG, '분만 고르면 오류');
+  const mo = es.timeSelectHtml('09:15').match(/<option value="\d\d"[^>]*>\d\d<\/option>/g).map(function (s) { return s.replace(/<[^>]*>/g, ''); }).slice(24);
+  assert.deepStrictEqual(mo, ['00', '10', '15', '20', '30', '40', '50'], '분 옵션 순서(기존 값 포함)');
+  assert.ok(/\.tsel \.dlg-ferr \{[^}]*order:\s*9/.test(fs.readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8')), '오류 줄은 시·분 아래(order:9)');
 });
 
 test('탈락 마무리 협약식 줄(lost_finished): 수정 창의 입력·저장이 모두 disabled·aria-disabled·title, 다른 행은 그대로, 409 LOST_FINISHED는 서버 글(12-14)', function () {
   const lost = ev({ event_cd: 'CEREMONY', lost_finished: true, attend_dept_head: 'ATTEND', attend_dept_cds: ['D1'], attend_dept_names: ['지자체영업부'] });
   const p = es.editHtml(lost, DATA.dept_options, TODAY);
   assert.ok(/id="evs-date"[^>]*disabled aria-disabled="true" title="탈락으로 마침"/.test(p));
-  assert.ok(/id="evs-time"[^>]*disabled aria-disabled="true"/.test(p) && /id="evs-place"[^>]*disabled/.test(p) && /id="evs-memo"[^>]*disabled/.test(p));
+  assert.ok(/id="evs-time-h"[^>]*disabled aria-disabled="true"/.test(p) && /id="evs-time-m"[^>]*disabled aria-disabled="true"/.test(p) && /id="evs-place"[^>]*disabled/.test(p) && /id="evs-memo"[^>]*disabled/.test(p));
   assert.ok(/id="evs-save" class="dlg-go" disabled aria-disabled="true" title="탈락으로 마침"/.test(p));
   assert.ok(/data-evs-att="ceo" data-v="ATTEND" aria-pressed="[a-z]+" disabled/.test(p) && /name="evs-dept" value="D1" checked disabled/.test(p));
   assert.ok(/id="evs-cancel"(?![^>]*disabled)/.test(p), '[취소]는 열려 있다');
@@ -361,7 +388,7 @@ test('오류 마크업: 403·401 은 일반 안내, 그 밖은 사유 + [다시 
   assert.strictEqual(es.SAVE_FAIL_MSG, '일정을 저장하지 못했습니다. 서버에 연결되지 않았습니다. 잠시 뒤 [저장]을 다시 누르세요.');
   assert.strictEqual(es.UNAUTH_MSG, '일정을 저장하지 못했습니다. 로그인이 끝났습니다. 다시 로그인한 뒤 고치세요.');
   assert.strictEqual(es.FORBID_MSG, '일정을 저장하지 못했습니다. 이 행사를 고칠 권한이 없습니다. 담당 영업·그 팀 영업팀장·그 부서 영업부장에게 고쳐 달라고 하세요.');
-  assert.strictEqual(es.TIME_MSG, '시작 시각은 14:30처럼 시:분으로 적어 주세요.');
+  assert.strictEqual(es.TIME_MSG, '시작 시각의 시와 분을 모두 고르세요.');
   assert.strictEqual(es.formToBody({ time: '24:00', dept: 'UNSET' }, R1).errors.time, es.TIME_MSG);
 });
 

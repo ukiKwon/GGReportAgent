@@ -97,8 +97,10 @@ test('사유 칸: 협약 완료·종료 전 탈락은 비운다(-), 전산·디�
   assert.ok(ext.indexOf('김서연') < 0 && ext.indexOf('영업1팀') > 0);
 });
 
-test('빈 표: 보는 사람에 맞는 한 줄(status), 전산·디자이너는 배정받았던 건 기준', function () {
-  assert.ok(ch.tableHtml('prep', [], false).indexOf('<tr class="ch-empty tb-empty"><td colspan="8" role="status">조건에 맞는 건이 없습니다.</td></tr>') > 0);
+test('빈 표: 보는 사람에 맞는 한 줄(role 없음, 12-14), 전산·디자이너는 배정받았던 건 기준', function () {
+  const e1 = ch.tableHtml('prep', [], false);
+  assert.ok(e1.indexOf('<tr class="tb-empty ch-empty"><td colspan="8"><span class="tb-empty-in"><span class="tb-empty-t">조건에 맞는 건이 없습니다.</span></span></td></tr>') > 0);
+  assert.ok(e1.indexOf('role="status"') < 0);
   assert.ok(ch.tableHtml('work', [], true).indexOf('배정받았던 건 가운데 조건에 맞는 건이 없습니다.') > 0);
 });
 
@@ -356,19 +358,19 @@ test('표 디자인(12-14 사용자): 머리 가운데·패널 바탕, 본문 �
   assert.ok(/\.ch-t td\.l \{[^}]*text-align:left/.test(HTML));
   assert.ok(ch.tableHtml('prep', [row()], false).indexOf('<td class="l">') > 0);
   assert.ok(ch.tableHtml('work', [workRow()], false).indexOf('<td class="l">') > 0);
-  assert.ok(ch.tableHtml('prep', [], false).indexOf('class="ch-empty tb-empty"') > 0);
+  assert.ok(ch.tableHtml('prep', [], false).indexOf('class="tb-empty ch-empty"') > 0);
 });
 
 test('design-reviewer 막음 3건(12-14): 이사회 없음 표 3칸·공용 빈 행, 행 칸 baseline, 제목 문구 제안 준비이력', function () {
   const pt = require('../js/preptask.js');
   const none = pt.boardBlockHtml({ state: 'none', history: true });
-  assert.ok(none.indexOf('colspan') < 0, 'colspan 없음');
+  assert.ok(none.indexOf('<td colspan="3">') > 0, '빈 줄은 colspan 한 칸(12-14)');
   assert.ok(none.indexOf('ts-rt is-ro ts-board-none') > 0);
   assert.strictEqual((none.match(/<th scope="col">/g) || []).length, 3);
   ['자료 상태', '버전', '마지막 저장'].forEach(function (t) { assert.ok(none.indexOf('<th scope="col">' + t + '</th>') > 0, t); });
-  const row = require('../js/tblempty.js').rowHtml(3, { sr: '이사회 자료 없음' });
+  const row = require('../js/tblempty.js').rowHtml(3, { text: '이사회 자료가 없습니다.' });
   assert.ok(none.indexOf(row) > 0, '공용 조립기 tblEmpty.rowHtml(3) 결과 그대로');
-  assert.strictEqual((row.match(/<td/g) || []).length, 3);
+  assert.strictEqual((row.match(/<td/g) || []).length, 1);
   assert.ok(/\.ch-t tbody tr\.ch-tr > td \{ vertical-align:baseline; \}/.test(HTML));
   assert.strictEqual(prep.headTitleFor(nav.HISTORY_PREP_ID, '').indexOf('제안 준비 이력'), -1);
   assert.strictEqual(prep.headTitleFor(nav.HISTORY_PREP_ID, ''), '제안 준비이력');

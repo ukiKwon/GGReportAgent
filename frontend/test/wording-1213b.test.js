@@ -21,11 +21,11 @@ test('제안 준비 외 세 종류 문장은 그대로', function () {
   assert.ok(h('LOST_END').indexOf('탈락 건을 종료하시겠습니까? 종료된 제안 내용은 제안 이력 메뉴에서 다시 확인하실 수 있습니다.') > 0);
 });
 
-test('내 관심 기관 빈 상태: 제목과 단추 둘만, 설명 줄 없음', function () {
+test('내 관심 기관 빈 상태: 문구 한 줄과 단추 하나만, 설명 줄 없음(12-14 A안)', function () {
   const h = kbb.watchEmptyHtml({ canEdit: true, canNotice: true });
-  assert.ok(h.indexOf('<h3 class="hb-eh">내 관심 기관이 없습니다</h3>') === 0);
+  assert.ok(h.indexOf('<span class="tb-empty-t">내 관심 기관이 없습니다.</span>') > 0 && h.indexOf('hb-eh') < 0);
   assert.ok(h.indexOf('대시보드에서 넣습니다') < 0);
-  assert.ok(h.indexOf('id="hb-watch-add2"') > 0 && h.indexOf('id="hb-watch-notice"') > 0);
-  assert.strictEqual((h.match(/<button/g) || []).length, 2);
-  assert.strictEqual((h.match(/<p>/g) || []).length, 1, '단추 묶음 p 하나뿐');
+  assert.ok(h.indexOf('id="hb-watch-add2"') > 0 && h.indexOf('id="hb-watch-notice"') < 0);
+  assert.strictEqual((h.match(/<button/g) || []).length, 1);
+  assert.strictEqual((h.match(/<p>/g) || []).length, 0);
 });

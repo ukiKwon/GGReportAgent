@@ -49,9 +49,9 @@ test('완료 조건: 날짜·시각·장소가 모두 있어야 초록(시각도
 test('p4PtHtml: 고칠 수 있는 사람(can_edit_presentation)에게는 입력 칸·[저장], 값은 이스케이프', function () {
   const h = pt.p4PtHtml(EDIT({ place: '3층 "회의실" <b>' }), {});
   assert.ok(h.indexOf('id="pt-date" type="date" value="2026-12-20"') > 0);
-  assert.ok(h.indexOf('id="pt-time" type="time" step="600" value="14:00"') > 0);
+  assert.ok(h.indexOf('id="pt-time"') > 0 && h.indexOf('type="time"') < 0 && h.indexOf('<option value="14" selected>14</option>') > 0 && h.indexOf('<option value="00" selected>00</option>') > 0, '24시 시·분 select(12-14)');
   assert.ok(h.indexOf('id="pt-place" type="text" maxlength="100" value="3층 &quot;회의실&quot; &lt;b&gt;"') > 0 && h.indexOf('<b>') < 0);
-  assert.ok(/<label class="pt-lbl" for="pt-date">발표 일자<\/label>/.test(h) && /for="pt-time">시작 시각</.test(h) && /for="pt-place">장소</.test(h));
+  assert.ok(/<label class="pt-lbl" for="pt-date">발표 일자<\/label>/.test(h) && /for="pt-time-h">시작 시각</.test(h) && /for="pt-place">장소</.test(h));
   assert.ok(h.indexOf('data-act="pt-save"') > 0 && h.indexOf('id="pt-err" role="alert"') > 0 && h.indexOf('id="pt-cnt"') > 0);
   assert.ok(h.indexOf('주요 일정의 제안발표(PT)와 같은 값입니다.') > 0);
   assert.ok(h.indexOf('미정') < 0 && h.indexOf('type="checkbox"') < 0 && h.indexOf('교체') < 0, '미정·교체 없음');
@@ -95,7 +95,7 @@ test('ptSaveBody: 날짜만 필수, 시각·장소는 항상 둘 다 보냄, 날
   const first = pt.ptSaveBody(pt.ptInfoOf(view({ can_edit_presentation: true, presentation: { date: null, start_time: null, place: null, base_rev: 0, plan_base_rev: 0 } })), { date: '2026-12-22', time: '', place: '시청' });
   assert.deepStrictEqual(first.body, { base_rev: 0, start_time: '', place: '시청', plan_base_rev: 0, plan_date: '2026-12-22' }, '첫 저장은 날짜를 함께 보낸다');
   assert.deepStrictEqual([pt.ptSaveBody(info, { date: '', time: '', place: 'x' }).err, pt.ptSaveBody(info, { date: '', time: '', place: 'x' }).focus], ['발표 일자를 고르세요.', '#pt-date']);
-  assert.strictEqual(pt.ptSaveBody(info, { date: '2026-12-20', time: '24:00', place: 'x' }).focus, '#pt-time');
+  assert.strictEqual(pt.ptSaveBody(info, { date: '2026-12-20', time: '24:00', place: 'x' }).focus, '#pt-time-h');
   assert.strictEqual(pt.ptSaveBody(info, { date: '2026-12-20', time: '', place: new Array(102).join('가') }).focus, '#pt-place');
   assert.strictEqual(pt.ptSaveBody(info, { date: '2026-12-20', time: '', place: 'a\nb' }).focus, '#pt-place');
 });
@@ -140,7 +140,7 @@ test('배선(정적): 저장 요청 모양·초안 칸·pt-save·accept·삭제 
   assert.ok(/req\('PUT', base\(id\) \+ '\/presentation', r\.body, ui\('prep_detail', 'pt_save'\)\)/.test(PREP_SRC), '화면·버튼 이름');
   assert.ok(!/tbd/.test(PREP_SRC.slice(PREP_SRC.indexOf('function onPtSave()'), PREP_SRC.indexOf('function onReopen()'))), '미정(tbd)은 보내지 않는다');
   assert.ok(!/saved_by_name/.test(PREP_SRC) && !/saved_by_name/.test(fs.readFileSync(path.join(ROOT, 'js', 'preptask.js'), 'utf8')), '서버가 안 주는 saved_by_name은 쓰지 않는다');
-  ['pt-date', 'pt-time', 'pt-place'].forEach(function (id) { assert.ok(prep.BOARD_DRAFT_IDS.indexOf(id) >= 0, id); });
+  ['pt-date', 'pt-time-h', 'pt-time-m', 'pt-place'].forEach(function (id) { assert.ok(prep.BOARD_DRAFT_IDS.indexOf(id) >= 0, id); });
   assert.ok(/case 'pt-save':/.test(PREP_SRC) && /model\.ptSave = ptNow\(\)/.test(PREP_SRC) && /model\.ptDocFiles = filesOf\('PT_DOC'/.test(PREP_SRC) && /model\.ptScriptFiles = filesOf\('PT_SCRIPT'/.test(PREP_SRC));
   assert.ok(/S\.pt = null;/.test(PREP_SRC.slice(PREP_SRC.indexOf('function resetSteps(bd) {'), PREP_SRC.indexOf('function boardHooks() {'))), '건을 떠나면 비운다');
   assert.ok(/inp\.accept = prep\.FILE_ACCEPT;/.test(PREP_SRC) && /inp\.accept = prep\.FILE_KINDS\[S\.upKind\]\.accept \|\| prep\.FILE_ACCEPT;/.test(PREP_SRC), '종류별 accept');

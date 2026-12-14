@@ -7,6 +7,7 @@
   // 순수 부분(entryTab·filterRows·*Html·downloadPath)은 node 시험 대상, DOM 부분(mount 이하)은 브라우저 전용.
   const isNode = typeof module !== 'undefined' && module.exports;
   const esc = (isNode ? require('./logic.js') : root.logic).esc;
+  const tblEmpty = isNode ? require('./tblempty.js') : root.tblEmpty;
   const ch = {};
 
   // nav.js 의 HISTORY_PREP_ID·PROPOSAL_CHECK_ID 와 같아야 한다(시험이 대조). 같은 id 의 주소(final-submit)는 그대로다.
@@ -139,7 +140,7 @@
           '<td class="l">' + reasonCell(r) + '</td><td>' + teamCell(r) + '</td></tr>';
       }).join('');
     }
-    if (!arr(rows).length) h += '<tr class="ch-empty tb-empty"><td colspan="8" role="status">' + esc(ext ? ch.MSG.emptyExt : ch.MSG.empty) + '</td></tr>';
+    if (!arr(rows).length) h += tblEmpty.rowHtml(8, { text: ext ? ch.MSG.emptyExt : ch.MSG.empty, cls: 'ch-empty' });
     return h + '</tbody>';
   };
 
@@ -201,7 +202,7 @@
       }).join('') + '</ul>' : '<span class="ch-dash">파일 없음</span>';
       return '<tr><td>' + esc(TEAM_SHORT[str(t && t.team)] || str(t && t.team)) + (who.length ? '<span class="ch-sub">' + esc(who.join(' / ')) + '</span>' : '') + '</td><td class="l">' + fl + '</td><td>' + esc(ch.statusName(t && t.status)) + '</td></tr>';
     }).join('');
-    if (!teams.length) h += '<tr class="ch-empty"><td colspan="3">' + esc(ch.MSG.empty) + '</td></tr>';
+    if (!teams.length) h += tblEmpty.rowHtml(3, { text: '팀별 결과물이 없습니다.', cls: 'ch-empty' });
     return h + '</tbody></table>';
   };
 
@@ -382,7 +383,7 @@
         const done = dep.status === 'APPROVED';
         return '<td><div class="ch-cell">' + sc(done && str(dep.team) === '디자이너' && finals.length ? '확정' : statusText(dep.status), done ? 'ok' : '') + peopleHtml(dep, assigned) + '</div></td>';
       }).join('') + '<td class="l">' + (apprs ? '<dl class="ch-ap">' + apprs + '</dl>' : '<span class="ch-dash">-</span>') + '</td></tr></tbody></table>';
-    if (!depts.length) pt = '<table class="ch-t"><tbody><tr class="ch-empty tb-empty"><td role="status">' + esc(ch.MSG.empty) + '</td></tr></tbody></table>';
+    if (!depts.length) pt = '<table class="ch-t"><tbody>' + tblEmpty.rowHtml(1, { text: '진행 기록이 있는 부서가 없습니다.', cls: 'ch-empty' }) + '</tbody></table>';
     h += section(ctr, 'h3', '부서별 진행', '', '<div class="ch-box">' + pt + '</div>', 'top');
 
     // 디자이너 최종 확정본

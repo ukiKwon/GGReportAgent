@@ -426,8 +426,7 @@
     const covHead = '<table class="wf-cov"><thead><tr><th>평가항목</th><th>분류</th><th>배점</th>' +
       '<th>담당팀</th><th>상태</th><th>비고</th></tr></thead><tbody>';
     if (!rows.length) {
-      el.innerHTML = covHead + tblEmpty.rowHtml(6) + '</tbody></table>' +
-        tblEmpty.noteHtml('배점표가 아직 없습니다 — 3단계(RFP 공시·배점표 추출) 이후에 표시됩니다.');
+      el.innerHTML = covHead + tblEmpty.rowHtml(6, { text: '배점표가 아직 없습니다.' }) + '</tbody></table>';
       return;
     }
     const sum = workflow.coverageSummary(coverage);
@@ -530,8 +529,7 @@
         '<button id="wf-ov-reload">새로고침</button></div>' +
       '<table class="ad-table wf-ov"><thead><tr><th>기관</th><th>지역</th><th>현재 단계</th><th>상태</th>' +
         '<th>공고</th><th>작업 담당</th><th>마지막 변경</th></tr></thead><tbody>' +
-        (shown.length ? body : tblEmpty.rowHtml(7)) + '</tbody></table>' +
-      (shown.length ? '' : tblEmpty.noteHtml(all.length ? '이 단계에 해당하는 제안서가 없습니다.' : '등록된 제안서가 없습니다.'));
+        (shown.length ? body : tblEmpty.rowHtml(7, { text: all.length ? '이 단계에 해당하는 제안서가 없습니다.' : '등록된 제안서가 없습니다.' })) + '</tbody></table>';
   };
 
   // ── 배선 ────────────────────────────────────────────────────────────

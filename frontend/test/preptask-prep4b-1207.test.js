@@ -63,7 +63,7 @@ test('A 확정본: proposal_final_state unknown 이면 확인할 수 없음(아�
   assert.strictEqual(pt.proposalFinalOf(v).state, 'unknown');
   const l = pt.p4Checks(stepOf('PREP_WRITE'), v)[0];
   assert.deepStrictEqual([l.text, l.done], ['확인할 수 없음', false]);
-  assert.ok(pt.finalDocsHtml(pt.proposalFinalOf(v)).indexOf('class="ts-note">확인할 수 없음</p>') > 0, '표 아래도');
+  assert.ok(pt.finalDocsHtml(pt.proposalFinalOf(v)).indexOf('확정본 목록을 확인하지 못했습니다.') > 0, '빈 줄 안에도(12-14)');
   const fin = [{ name: 'a.pdf', approved_at: '2026-12-15T10:00:00', approver_name: '최' }];
   const ok = view({ proposal_final: fin, proposal_final_state: 'ok' });
   assert.strictEqual(pt.proposalFinalOf(ok).state, 'ok');

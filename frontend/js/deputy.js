@@ -82,8 +82,7 @@
           '</td><td>' + esc(deputy.periodText(d)) + '</td><td>' + esc(d.reason || '') + '</td><td><span class="ad-badge ' +
           (d.active_now ? 'ok' : 'muted') + '">' + (d.active_now ? '대결 중' : '예정') + '</span></td><td class="ad-ops">' +
           '<button data-cancel="' + esc(d.deputy_id) + '">취소</button></td></tr>';
-      }).join('') : tblEmpty.rowHtml(5)) + '</tbody></table>' +
-      (rows.length ? '' : tblEmpty.noteHtml('지정한 대결이 없습니다.')) +
+      }).join('') : tblEmpty.rowHtml(5, { text: '지정한 대결이 없습니다.' })) + '</tbody></table>' +
       (asDeputy.length ? '<p class="ad-note">내가 대결자로 지정된 기간: ' + asDeputy.map(function (d) {
         return esc((d.principal_name || d.principal_emp_no) + ' ' + deputy.periodText(d));
       }).join(', ') + '</p>' : '');

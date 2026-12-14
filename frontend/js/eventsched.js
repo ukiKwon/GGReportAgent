@@ -9,6 +9,7 @@
   const isNode = typeof require === 'function' && typeof module !== 'undefined';
   const logic = isNode ? require('./logic.js') : root.logic;
   const tbl = isNode ? require('./tblempty.js') : root.tblEmpty;
+  const timeSel = isNode ? require('./timesel.js') : root.timeSel;
   const eh = isNode ? require('./exechome.js') : root.exechome;
   const esc = logic.esc;
   const es = {};
@@ -50,7 +51,7 @@
   es.UNAUTH_MSG = '일정을 저장하지 못했습니다. 로그인이 끝났습니다. 다시 로그인한 뒤 고치세요.';
   es.FORBID_MSG = '일정을 저장하지 못했습니다. 이 행사를 고칠 권한이 없습니다. 담당 영업·그 팀 영업팀장·그 부서 영업부장에게 고쳐 달라고 하세요.';
   es.GONE_MSG = '이 행사를 찾을 수 없습니다. 목록을 다시 불러온 뒤 확인하세요.';
-  es.TIME_MSG = '시작 시각은 14:30처럼 시:분으로 적어 주세요.';
+  es.TIME_MSG = '시작 시각의 시와 분을 모두 고르세요.';   // 시·분 select 용(서버 BAD_TIME 문구는 그대로)
   es.MSG_HIDE_MS = 8000;
 
   const ID_RE = /^[A-Za-z0-9_.:-]{1,64}$/;
@@ -123,6 +124,11 @@
   es.LOST_TITLE = '탈락으로 마침';
   es.LOST_MSG = '탈락으로 제안 준비를 마친 기관이라 협약식 일정을 바꿀 수 없습니다.';
   es.lostFinished = function (row) { return !!row && row.lost_finished === true; };
+  // 시작 시각: 24시 기준 시(00~23)·분 select 둘(type=time 은 오전/오후로 보일 수 있어 쓰지 않는다). 값은 'HH:mm'(서버 TIME 정규식과 같음), 둘 다 비면 시간 없음.
+  // 분은 00·10·…·50, 기존 값의 분이 그 밖이면 그 값도 옵션으로 넣어 잃지 않는다.
+  // 구현은 js/timesel.js(기관 상세 4단계 발표·협약식과 공용).
+  es.timeParts = timeSel.parts;
+  es.timeSelectHtml = function (value, attr) { return timeSel.html('evs-time', value, { labelledby: 'evs-time-l', attr: attr }); };
   es.lostAttr = function (row) { return es.lostFinished(row) ? ' disabled aria-disabled="true" title="' + es.LOST_TITLE + '"' : ''; };
   // 서버 오류 코드 → 팝업 칸. 모르는 코드는 팝업 맨 아래 한 줄(generic).
   es.fieldOfCode = function (code) {
@@ -238,18 +244,19 @@
       '<th scope="colgroup" colspan="3" class="eh-grp">참석</th><th scope="col" rowspan="2">수정일자</th></tr><tr><th scope="col"' + mineTh('CEO') + '>대표</th><th scope="col"' + mineTh('EXEC_HEAD') + '>본부장</th><th scope="col"' + mineTh('DEPT_HEAD') + '>부장</th></tr></thead>';
     const body = r.list.length ? eh.groupEvents(r.list, v.dir).map(function (g) {
       return '<tbody class="' + (g.date && g.date < today ? 'past' : '') + '">' + g.items.map(function (e, i) { return rowHtml(e, g, i, today, viewer); }).join('') + '</tbody>';
-    }).join('') : '<tbody>' + tbl.rowHtml(9) + '</tbody>';
+    }).join('') : null;
     const canEdit = rows.some(es.isEditable), canOwn = rows.some(function (e) { return e.can_edit_my_attend === true; });
     const help = (canEdit ? '행을 더블클릭하거나 행에서 Enter를 누르면 수정 창이 열립니다. ' : '') + (canOwn && field ? es.OWN_LABEL[field] + ' 칸을 누르면 참석을 고르는 창이 열립니다. ' : '');
     // PT·협약식은 날짜가 있어야 목록에 나온다 — 골라서 0건일 때만 알린다(지난 행사가 숨겨져 0건이면 사실이 아니므로 기본 글).
     const noDated = r.pastHid ? '' : v.kind === 'PT' ? eh.EVENT_LABEL.PT + '가' : v.kind === 'CEREMONY' ? eh.EVENT_LABEL.CEREMONY + '이' : '';
-    const emptyText = noDated ? '날짜가 정해진 ' + noDated + ' 없습니다. 날짜는 기관 상세에서 정하면 이 목록에 나옵니다.' : '고른 조건에 맞는 행사가 없습니다.';
-    const note = r.list.length ? '' : tbl.noteHtml(emptyText,'<button type="button" data-evs-act="clear">거르기 지우기</button>');
+    const emptyText = noDated ? '날짜가 정해진 ' + noDated + ' 없습니다.' : '고른 조건에 맞는 행사가 없습니다.';
+    const filtered = (v.kind && v.kind !== 'all') || !!v.pastEx || !!v.mine;   // 거르기가 걸려 있을 때만 풀기 단추
+    const bodyHtml = body || '<tbody>' + tbl.rowHtml(9, { text: emptyText, actionHtml: filtered ? '<button type="button" data-evs-act="clear">거르기 지우기</button>' : '' }) + '</tbody>';
     return (data && data.truncated ? '<p class="pl-warn" role="note">' + esc(eh.TRUNC_EVENTS_MSG) + '</p>' : '') +
       '<section class="eh-pane">' + filters + '<div class="eh-tscroll"><table class="rs-tt eh-tt eh-evt evs-tt" aria-label="주요 일정. 날짜, 시간, 행사, 기관, 장소, 참석(대표·본부장·부장), 수정일자. 같은 날 행사는 날짜 칸을 합침">' +
       '<colgroup><col style="width:9%"><col style="width:7%"><col style="width:14%"><col style="width:16%"><col style="width:15%"><col style="width:9%"><col style="width:9%"><col style="width:11%"><col style="width:10%"></colgroup>' +
-      head + body + '</table></div>' +
-      '<p class="eh-mxnote db-why">' + help + '참석 칸의 - 는 아직 고르지 않은 것입니다. 시간·장소가 비어 있으면 \'미기입\'입니다. 날짜가 없는 행사는 \'확인 필요\'입니다. 날짜가 지난 행사는 회색 바탕입니다.</p></section>' + note;
+      head + bodyHtml + '</table></div>' +
+      '<p class="eh-mxnote db-why">' + help + '참석 칸의 - 는 아직 고르지 않은 것입니다. 시간·장소가 비어 있으면 \'미기입\'입니다. 날짜가 없는 행사는 \'확인 필요\'입니다. 날짜가 지난 행사는 회색 바탕입니다.</p></section>';
   };
   // 엑셀(xlsx) 내려받기: 파일은 서버가 만든다(GET /event-schedules/xlsx). 화면의 거르기·정렬·조회 기간을 주소 글자로 옮긴다.
   // from·to 는 둘 다 올바른 날짜일 때만 싣는다. past_ex·mine 은 켜졌을 때만 1. mine 은 부장·본부장·대표(viewer)만.
@@ -318,7 +325,7 @@
       '<header class="dlg-bar"><h2 class="dlg-t" id="evs-edit-t" tabindex="-1">' + E(row.institution_name) + ' · ' + E(labelOf(str(row.event_cd))) + ' 수정</h2></header>' +
       '<div class="dlg-body">' +
       '<div class="evs-f"><label class="evs-fl" for="evs-date">예정 날짜</label><div class="evs-dline"><input type="date" id="evs-date" value="' + (tbd ? '' : E(d)) + '"' + (es.dateDisabled(row, tbd) ? ' disabled' : '') + (es.lostFinished(row) ? ' aria-disabled="true" title="' + es.LOST_TITLE + '"' : '') + '>' + tbdBox + '</div></div>' +
-      '<div class="evs-f"><label class="evs-fl" for="evs-time">시작 시각</label><input type="text" id="evs-time" inputmode="numeric" maxlength="5" placeholder="예: 14:30" autocomplete="off" value="' + E(row.start_time) + '"' + es.lostAttr(row) + '></div>' +
+      '<div class="evs-f"><span class="evs-fl" id="evs-time-l">시작 시각</span>' + es.timeSelectHtml(row.start_time, es.lostAttr(row)) + '</div>' +
       '<div class="evs-f"><label class="evs-fl" for="evs-place">장소</label><input type="text" id="evs-place" maxlength="100" autocomplete="off" value="' + E(row.place) + '"' + es.lostAttr(row) + '></div>' +
       attGroup('ceo', '대표 참석', ceo, row) + attGroup('exec', '본부장 참석', exec, row) + attGroup('dept', '부장 참석', dept, row) +
       '<div class="evs-f"><span class="evs-fl" id="evs-l-depts">참석 부서(부장 참석이면 하나 이상)</span><span class="db-why" id="evs-dept-hint"' + (dept === 'ATTEND' ? ' hidden' : '') + '>' + es.DEPT_HINT + '</span><div class="evs-depts" id="evs-depts" role="group" aria-labelledby="evs-l-depts">' + ((opts + extra) || '<span class="db-why">고를 수 있는 부서가 없습니다.</span>') + '</div></div>' +
@@ -431,22 +438,30 @@
     const att = function (k) { const b = ov.querySelector('[data-evs-att="' + k + '"][aria-pressed="true"]'); return b ? b.getAttribute('data-v') : 'UNSET'; };
     const depts = Array.prototype.map.call(ov.querySelectorAll('input[name="evs-dept"]:checked'), function (c) { return c.value; });
     const dn = ov.querySelector('#evs-date'), tb = ov.querySelector('#evs-tbd');
-    return { date: val('evs-date'), tbd: !!(tb && tb.checked), dateBad: !!(dn && dn.validity && dn.validity.badInput), time: val('evs-time'),place: val('evs-place'), ceo: att('ceo'), exec: att('exec'), dept: att('dept'), depts: depts, memo: val('evs-memo') };
+    return { date: val('evs-date'), tbd: !!(tb && tb.checked), dateBad: !!(dn && dn.validity && dn.validity.badInput), time: timeSel.join(val('evs-time-h'), val('evs-time-m')), place: val('evs-place'), ceo: att('ceo'), exec: att('exec'), dept: att('dept'), depts: depts, memo: val('evs-memo') };
   }
   function clearFieldErrors(ov) {
-    ['evs-date', 'evs-time', 'evs-place','evs-memo', 'evs-depts'].forEach(function (id) { const n = ov.querySelector('#' + id); if (n && root.dlg) root.dlg.clearInvalid(n); });
+    ['evs-date', 'evs-time-h', 'evs-time-m', 'evs-place','evs-memo', 'evs-depts'].forEach(function (id) { const n = ov.querySelector('#' + id); if (n && root.dlg) root.dlg.clearInvalid(n); });
     const m = ov.querySelector('#evs-edit-msg'); if (m && root.dlg) root.dlg.line(m, '', false);
   }
   function showFieldError(ov, key, msg) {
-    const id = { date: 'evs-date', time: 'evs-time',place: 'evs-place', memo: 'evs-memo', dept: 'evs-depts' }[key];
+    const id = { date: 'evs-date', time: 'evs-time-h', place: 'evs-place', memo: 'evs-memo', dept: 'evs-depts' }[key];
     const n = id ? ov.querySelector('#' + id) : null;
-    if (n && root.dlg) { root.dlg.invalid(n, msg, {}); return n; }
+    if (n && root.dlg) {
+      root.dlg.invalid(n, msg, {});
+      if (key === 'time') {   // 분을 골라도 오류가 풀리게(dlg.invalid 는 시 select 에만 리스너를 단다)
+        const mm = ov.querySelector('#evs-time-m');
+        if (mm && !mm.dataset.evsClr) { mm.dataset.evsClr = '1'; mm.addEventListener('change', function () { root.dlg.clearInvalid(n); }); }
+      }
+      return n;
+    }
     const m = ov.querySelector('#evs-edit-msg'); if (m && root.dlg) root.dlg.line(m, msg, true);
     return null;
   }
   // 칸 오류 뒤 포커스: 부서 오류는 칸 묶음(포커스 못 받음) 대신 고를 수 있는 첫 부서 체크박스로.
   function focusField(ov, key, n) {
     // 날짜 칸이 미정 체크로 꺼져 있으면 체크로 보낸다.
+    if (key === 'time') { const hh = ov.querySelector('#evs-time-h'), mm = ov.querySelector('#evs-time-m'); n = hh && !hh.value ? hh : (mm && !mm.value ? mm : n); }   // 빈 쪽으로
     const t = key === 'dept' ? ov.querySelector('input[name="evs-dept"]:not(:disabled)') || n : key === 'date' && n && n.disabled ? ov.querySelector('#evs-tbd') : n;
     if (t && t.focus) t.focus();
   }
@@ -545,7 +560,7 @@
       dateEl.disabled = es.dateDisabled(row, tbdEl.checked);
     });
     root.dlg.open(ov, {
-      focus: es.lostFinished(row) ? ov.querySelector('#evs-cancel') : row.can_edit_date === false ? ov.querySelector('#evs-time') : (dateEl.disabled && tbdEl ? tbdEl : dateEl),
+      focus: es.lostFinished(row) ? ov.querySelector('#evs-cancel') : row.can_edit_date === false ? ov.querySelector('#evs-time-h') : (dateEl.disabled && tbdEl ? tbdEl : dateEl),
       isDirty: function () { return !cur.saving && JSON.stringify(readForm(ov)) !== first; },
       restoreFallback: function () { return host ? host.querySelector('tr[data-evs-case="' + cur.bid + '"][data-evs-ev="' + cur.ev + '"]') || $('evs-refresh') : null; },
       onClose: function () { if (ov.parentNode) ov.parentNode.removeChild(ov); if (EDIT === cur) EDIT = null; }

@@ -569,8 +569,8 @@
   admin.orderHistoryHtml = function (items, navApi) {
     const rows = (items || []).filter(function (h) { return String(h.item || '').indexOf('menu_order:') === 0; }).slice(0, 10);
     const head = '<h4 class="ad-sub">변경 이력</h4>';
-    if (!rows.length) return head + '<p class="ad-note">아직 순서 변경 이력이 없습니다. (최근 권한·메뉴 변경 100건 안에서 찾습니다.)</p>';
     return head + '<table class="ad-table"><thead><tr><th>시각</th><th>변경자</th><th>대상</th><th>화면·버튼</th><th>묶음</th><th>이전</th><th>이후</th></tr></thead><tbody>' +
+      (rows.length ? '' : tblEmpty.rowHtml(7, { text: '아직 순서 변경 이력이 없습니다.' })) +
       rows.map(function (h) {
         return '<tr><td>' + esc(admin.formatTime(h.changed_at)) + '</td><td><span class="mono">' + esc(h.actor_emp_no || '-') + '</span> ' +
           (h.emp_verified ? '<span class="ad-badge ok">검증됨</span>' : '<span class="ad-badge muted">자기신고</span>') + '</td><td>전 직원 공통</td><td>' +
@@ -1086,8 +1086,7 @@
       '<table class="ad-table"><thead><tr><th>사번</th><th>이름</th>' + (orgOn ? '<th>소속</th>' : '') + '<th>역할</th><th>직위</th><th>결재 등급</th><th>상위 결재자</th><th>상태</th><th>최근 로그인</th><th></th></tr></thead><tbody>' +
       (rows.length ? rows.map(function (u) {
         return admin.userRow(u, { self: admin.isSelf(u, myEmp()), grades: grades, retiring: confirmRetire === u.emp_no, org: orgOn, units: unitNames });
-      }).join('') : tblEmpty.rowHtml(orgOn ? 10 : 9)) + '</tbody></table>' +
-      (rows.length ? '' : tblEmpty.noteHtml('조건에 맞는 사용자가 없습니다.')) +
+      }).join('') : tblEmpty.rowHtml(orgOn ? 10 : 9, { text: '조건에 맞는 사용자가 없습니다.' })) + '</tbody></table>' +
       pagerHtml('us', pg.page, pg.pages);
     el('us-size').onchange = function (e) { usersPage.size = admin.normPageSize(e.target.value); usersPage.page = 0; paintUsers(); };
     el('us-prev').onclick = function () { usersPage.page -= 1; paintUsers(); };
@@ -1232,8 +1231,7 @@
               '</td><td>' + admin.uiHtml(h.screen_id, h.button_id) +
               '</td><td>' + esc(admin.permItemLabel(h.item)) + '</td><td>' + esc(admin.permValueLabel(h.item, h.before_value, false)) + '</td><td>' +
               esc(admin.permValueLabel(h.item, h.after_value, true)) + '</td></tr>';
-          }).join('') : tblEmpty.rowHtml(6)) + '</tbody></table>' +
-        (permHistory.length ? '' : tblEmpty.noteHtml('아직 변경 이력이 없습니다.'))
+          }).join('') : tblEmpty.rowHtml(6, { text: '아직 변경 이력이 없습니다.' })) + '</tbody></table>'
         : '<p class="ad-empty">권한을 볼 사용자를 선택하세요.</p>');
     el('pm-user').onchange = function (e) { permEmp = e.target.value; loadPerms(); };
     if (!permEmp) return;
@@ -1301,8 +1299,7 @@
           '</td><td class="mono">' + esc((r.http_method || '') + ' ' + (r.req_path || '')) + '</td><td>' +
           esc(r.status_code == null ? '' : r.status_code) + '</td><td class="mono">' + esc(r.client_ip || '') + '</td><td>' +
           esc(r.detail || '') + '</td></tr>';
-      }).join('') : tblEmpty.rowHtml(8)) + '</tbody></table>' +
-      (d.items.length ? '' : tblEmpty.noteHtml('기록이 없습니다.')) +
+      }).join('') : tblEmpty.rowHtml(8, { text: '기록이 없습니다.' })) + '</tbody></table>' +
       pagerHtml('au', d.page, pages);
     el('au-size').onchange = function (e) { audit.size = admin.normPageSize(e.target.value); audit.page = 0; loadAudit(); };
     el('au-go').onclick = function () { readAuditFilters(); audit.page = 0; loadAudit(); };

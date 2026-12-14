@@ -16,6 +16,7 @@
   const errtext = isNode ? require('./errtext.js') : root.errtext;
   const tm = isNode ? require('./team.js') : root.tm;
   const te = isNode ? require('./tblempty.js') : root.tblEmpty;
+  const timeSel = isNode ? require('./timesel.js') : root.timeSel;
   const guide = isNode ? require('./guide.js') : root.guide;   // 상단 띠·[다른 알림] 팝업(NEXT 176 2차)
 
   prep.SOON_ID = 'soon:사전준비';                      // nav.PREP_ID와 같아야 한다(테스트가 대조)
@@ -713,7 +714,7 @@
     {   // 파일이 없어도 머리 줄 + 빈 행 1줄(사용자 규칙 '빈 표도 1행', J17). 빈 행은 아래 tbody 맨 앞의 te.rowHtml
       h += '<div class="tm-tbl-wrap"><table class="ad-table pp-ftbl"><thead><tr><th scope="col">파일명</th><th scope="col">상태</th>' +
         '<th scope="col" title="' + esc(T.piiTitle) + '">개인정보 검사</th><th scope="col">담당자</th><th scope="col">수정시간</th><th scope="col"><span class="sr-only">동작</span></th></tr></thead><tbody>' +
-        (valid.length ? '' : te.rowHtml(6)) + valid.map(function (r) {
+        (valid.length ? '' : te.rowHtml(6, { text: '올린 파일이 없습니다.' })) + valid.map(function (r) {
           const who = r.uploaded_by && r.uploaded_by.name ? r.uploaded_by.name : '';
           const a = prep.attachActions(r, v, m.meEmp, m.role, m.stateCd);
           if (!K.pick) { a.setConfirmed = false; a.clearConfirmed = false; }
@@ -1204,7 +1205,7 @@
   // ── 이사회 일정·결과 칸의 저장 전 입력값 ──
   // 상세는 통째로 다시 그려지므로(부서별 확인 체크·업로드·저장 실패 등) 고친 값을 담았다가 되살린다.
   // draft = { key: '건|단계', vals: { 칸 id: 값 } } — find(id)는 요소 또는 null.
-  prep.BOARD_DRAFT_IDS = ['ts-st-date', 'ts-st-tbd', 'ts-res-date', 'ts-res-cd', 'ts-res-agenda', 'ts-cm-date', 'ts-cm-agenda', 'pd-date', 'pd-final-date', 'pt-date', 'pt-time', 'pt-place', 'cer-date', 'cer-time', 'cer-place'];
+  prep.BOARD_DRAFT_IDS = ['ts-st-date', 'ts-st-tbd', 'ts-res-date', 'ts-res-cd', 'ts-res-agenda', 'ts-cm-date', 'ts-cm-agenda', 'pd-date', 'pd-final-date', 'pt-date', 'pt-time-h', 'pt-time-m', 'pt-place', 'cer-date', 'cer-time-h', 'cer-time-m', 'cer-place'];
   function draftNow(node) { return node.type === 'checkbox' ? (node.checked ? '1' : '') : str(node.value); }
   function draftBase(node) {   // 화면을 그릴 때의 값
     if (node.type === 'checkbox') return node.defaultChecked ? '1' : '';
@@ -2758,7 +2759,7 @@
     if (!pt || !v || !id || (ptNow() && ptNow().busy)) return;
     const info = pt.ptInfoOf(v), d = el('pt-date'), tm = el('pt-time'), pl = el('pt-place');
     if (info.state !== 'ok' || !info.canEdit || !d || !tm || !pl) return;
-    const r = pt.ptSaveBody(info, { date: d.value, time: tm.value, place: pl.value });
+    const r = pt.ptSaveBody(info, { date: d.value, time: timeSel.read(el, 'pt-time'), place: pl.value });
     if (r.err) { S.pt = { bid: id, busy: false, err: r.err }; S.refocus = r.focus; paintCase(); return; }
     const st = S.pt = { bid: id, busy: true, err: '' };
     S.refocus = '#pt-save';
@@ -2786,7 +2787,7 @@
     const c = el('pt-cnt'), b = el('pt-save'), s = el('pt-st'), pt = root.preptask, v = S.detail && S.detail.view;
     if (c) c.textContent = pl.value.length + '/' + (pt ? pt.T.p4.ptPlaceMax : 100);
     if (!pt || !v || !b) return;
-    const on = pt.ptDirty(pt.ptInfoOf(v), { date: d.value, time: tm.value, place: pl.value }), txt = on ? pt.T.p4.ptDirty : '';
+    const on = pt.ptDirty(pt.ptInfoOf(v), { date: d.value, time: timeSel.read(el, 'pt-time'), place: pl.value }), txt = on ? pt.T.p4.ptDirty : '';
     b.classList.toggle('is-unsaved', on);
     if (s) { s.classList.toggle('is-dirty', on); if (s.textContent !== txt) s.textContent = txt; }   // 같은 글을 다시 넣지 않는다(aria-live 되풀이 방지)
   }
@@ -2797,7 +2798,7 @@
     if (!pt || !v || !id || (cerNow() && cerNow().busy)) return;
     const info = pt.cerInfoOf(v), d = el('cer-date'), tm = el('cer-time'), pl = el('cer-place');
     if (info.state !== 'ok' || !info.canEdit || !d || !tm || !pl || pt.finCell(v, 'CEREMONY')) return;   // 탈락 마무리면 저장 요청 없음(12-14)
-    const r = pt.cerSaveBody(info, { date: d.value, time: tm.value, place: pl.value });
+    const r = pt.cerSaveBody(info, { date: d.value, time: timeSel.read(el, 'cer-time'), place: pl.value });
     if (r.err) { S.cer = { bid: id, busy: false, err: r.err }; S.refocus = r.focus; paintCase(); return; }
     const st = S.cer = { bid: id, busy: true, err: '' };
     S.refocus = '#cer-save';
@@ -2822,7 +2823,7 @@
     const d = el('cer-date'), tm = el('cer-time'), pl = el('cer-place');
     const b = el('cer-save'), s = el('cer-st'), pt = root.preptask, v = S.detail && S.detail.view;
     if (!d || !tm || !pl || !b || !pt || !v) return;
-    const on = pt.ptDirty(pt.cerInfoOf(v), { date: d.value, time: tm.value, place: pl.value }), txt = on ? pt.T.p4.ptDirty : '';
+    const on = pt.ptDirty(pt.cerInfoOf(v), { date: d.value, time: timeSel.read(el, 'cer-time'), place: pl.value }), txt = on ? pt.T.p4.ptDirty : '';
     b.classList.toggle('is-unsaved', on);
     if (s) { s.classList.toggle('is-dirty', on); if (s.textContent !== txt) s.textContent = txt; }
   }
@@ -4506,8 +4507,8 @@
     if (t && t.id === 'ts-reopen-reason' && S.reopen) { S.reopen.reason = t.value; S.reopen.err = ''; t.removeAttribute('aria-invalid'); return; }
     if (t && t.getAttribute && t.getAttribute('data-sd-draft')) { onSdDraftInput(t); return; }   // 제출서류 [행 추가] 초안 칸(초안만 고친다)
     if (t && t.getAttribute && t.getAttribute('data-sh')) { onSheetInput(t); return; }   // 위원회 승인안 칸·메모(초안만 고친다)
-    if (t && (t.id === 'cer-date' || t.id === 'cer-time' || t.id === 'cer-place')) { if (cerNow() && cerNow().err) { cerNow().err = ''; const ce = el('cer-err'); if (ce) ce.textContent = ''; } syncCerDirty(); return; }
-    if (t && (t.id === 'pt-date' || t.id === 'pt-time' || t.id === 'pt-place')) { if (ptNow() && ptNow().err) { ptNow().err = ''; const pe = el('pt-err'); if (pe) pe.textContent = ''; } syncPtDirty(); return; }   // 4단계 발표 일시·장소: 고치기 시작하면 이전 오류 글을 지운다
+    if (t && (t.id === 'cer-date' || timeSel.isPart(t, 'cer-time') || t.id === 'cer-place')) { if (cerNow() && cerNow().err) { cerNow().err = ''; const ce = el('cer-err'); if (ce) ce.textContent = ''; } syncCerDirty(); return; }
+    if (t && (t.id === 'pt-date' || timeSel.isPart(t, 'pt-time') || t.id === 'pt-place')) { if (ptNow() && ptNow().err) { ptNow().err = ''; const pe = el('pt-err'); if (pe) pe.textContent = ''; } syncPtDirty(); return; }   // 4단계 발표 일시·장소: 고치기 시작하면 이전 오류 글을 지운다
     if (!t || !t.id) return;
     if (t.id === 'ts-st-date') { syncDateDirty(); return; }   // 위원회 개최일자 [저장] 강조(사용자 12-06)
     if (t.id === 'pp-q') { S.query = t.value; paintList(); }
@@ -4525,8 +4526,8 @@
     const t = e.target;
     if (t && t.getAttribute && /^pa-/.test(t.getAttribute('data-act') || '')) { if (PA()) PA().onChange(t.getAttribute('data-act'), t); return; }   // 배정 상자 후보·건너뛰기 체크(12-07)
     if (t && t.id === 'pp-file') { onFileChosen(); return; }
-    if (t && (t.id === 'cer-date' || t.id === 'cer-time')) { syncCerDirty(); return; }
-    if (t && (t.id === 'pt-date' || t.id === 'pt-time')) { syncPtDirty(); return; }   // 날짜·시각 고르기 창으로 고른 값(input이 안 오는 브라우저 대비)
+    if (t && (t.id === 'cer-date' || timeSel.isPart(t, 'cer-time'))) { syncCerDirty(); return; }
+    if (t && (t.id === 'pt-date' || timeSel.isPart(t, 'pt-time'))) { syncPtDirty(); return; }   // 날짜·시각 고르기 창으로 고른 값(input이 안 오는 브라우저 대비)
     if (t && t.getAttribute && t.getAttribute('data-act') === 'sd-check') { onSdCheck(t); return; }   // 제출서류 '준비됨' 체크칸
     if (t && t.getAttribute) {   // 5·6·7단계 라디오·미정 체크(NEXT 143 단계 5)
       const sa = t.getAttribute('data-act');

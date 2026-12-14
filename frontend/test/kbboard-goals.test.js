@@ -314,7 +314,7 @@ test('보기 전용(디자이너): 구분은 ▾ 없는 span.hb-tag.ro, 이름 �
   const ver = rowHtml(kbb.goalRow(tgt('IA', 'RETAIN', { editor_name: '3부장', emp_verified: true, saved_at: '2026-11-17T10:20:30' }), mkCtx()));
   assert.ok(ver.indexOf('마지막 고침 3부장 2026-11-17 10:20') > 0 && ver.indexOf('자기신고') < 0);
   const t = kbb.goalTableHtml({ st: 'ok', year: 2026, rows: [], out: [], canEdit: false, cands: [{ id: 'I1', key: '11|가', name: '가', region: '11', endDate: '2026-12-31' }] });
-  assert.ok(t.indexOf('<h3 class="hb-eh">2026 목표 기관이 아직 없습니다</h3><p>협약이 1년 안에 끝나는 기관은 아래 &#39;협약 중인 기관&#39;에서 봅니다.</p>') > 0 && t.indexOf('<button') < 0);   // 제목 줄이 '영업부서가 넣고 뺍니다'를 말하므로 표는 다음 행동(design P3-2)
+  assert.ok(t.indexOf('<span class="tb-empty-t">2026 목표 기관이 없습니다.</span>') > 0 && t.indexOf('<button') < 0 && t.indexOf('협약이 1년 안에 끝나는 기관은 아래') < 0);   // 12-14 A안: 읽기 전용은 문구만, 설명 문장은 줄에 두지 않는다
   const js = src('js/kbboard.js');
   assert.ok(js.indexOf('<button type="button" id="hb-add" hidden>') > 0 && js.indexOf("add.hidden = !can") > 0);   // [목표 기관 추가]는 hidden(disabled 아님)
   assert.ok(js.indexOf('esc(kbb.GOAL_MSG.roTop)') > 0 && kbb.GOAL_MSG.roTop === '보기 전용 — 목표 기관은 영업부서가 넣고 뺍니다.');
@@ -370,10 +370,10 @@ test('goalTableHtml: 표 구조(caption·colgroup·머리 7열), 상태별 문�
   assert.strictEqual(M.offline, '목표 기관은 서버에 저장됩니다. 서버에 연결되면 보입니다.');
   // 빈 상태(design 11-24 2번): 영업부서에는 한 줄 안내 + [목표 기관 추가](#hb-eadd), 추천 목록은 두지 않는다. 읽기 전용은 안내만
   const em = kbb.goalTableHtml(Object.assign({}, base, { st: 'ok' }));
-  assert.ok(em.indexOf('<h3 class="hb-eh">2026 목표 기관이 아직 없습니다</h3>') > 0);
-  assert.ok(em.indexOf('기관 이름으로 찾거나 [추천받기]로 공고 중·공고 예정 기관을 골라 넣습니다.') > 0 && em.indexOf('id="hb-eadd"') > 0);
+  assert.ok(em.indexOf('<span class="tb-empty-t">2026 목표 기관이 없습니다.</span>') > 0);
+  assert.ok(em.indexOf('기관 이름으로 찾거나') < 0 && em.indexOf('id="hb-eadd"') > 0);
   assert.ok(em.indexOf('hb-cand3') < 0 && em.indexOf('data-act="cand"') < 0 && em.indexOf('type="radio"') < 0 && em.indexOf('입찰이 가까운 기관부터 추천합니다.') < 0);
-  assert.ok(kbb.goalTableHtml(Object.assign({}, base, { st: 'ok', year: 2027 })).indexOf('2027 목표 기관이 아직 없습니다') > 0);
+  assert.ok(kbb.goalTableHtml(Object.assign({}, base, { st: 'ok', year: 2027 })).indexOf('2027 목표 기관이 없습니다.') > 0);
   assert.strictEqual(kbb.oursHeadHtml(27, 8, 4), ' <b>27</b>곳 · 협약 종료 1년 안 <b>8</b>곳 · 그중 목표 <b>4</b>곳');
   assert.strictEqual(kbb.oursHeadHtml(27, 8, null), ' <b>27</b>곳 · 협약 종료 1년 안 <b>8</b>곳');
   const ft = kbb.goalFootHtml(13);
