@@ -82,7 +82,7 @@
   admin.UI_LABELS = {
     screens: { admin_users: '사용자 관리', admin_perms: '권한 관리', admin_menus: '메뉴 관리', approvals_inbox: '결재함' },
     buttons: { approve: '승인', reject: '반려', menu_save: '저장', menu_order_save: '순서 저장', menu_order_reset: '기본 순서로', user_create: '등록', user_save: '저장', approver_save: '저장·결재자',
-               user_lock: '잠금', user_unlock: '잠금 해제', user_retire: '정말 퇴직', user_restore: '복직', perm_save: '저장' }
+               user_lock: '잠금', user_unlock: '잠금 해제', user_retire: '퇴직 처리', user_restore: '복직', perm_save: '저장' }
   };
   function uiKnown(v) { return v != null && String(v) !== '' && String(v) !== 'UNKNOWN'; }
   admin.uiHtml = function (screen, button) {
@@ -953,7 +953,6 @@
   let userQuery = '';
   let showRetired = false;
   let editing = null;            // null | {isNew, form}
-  let confirmRetire = null;      // 퇴직 확인 중인 사번
   const usersPage = { page: 0, size: admin.DEFAULT_PAGE_SIZE };
 
   function loadMeta() {
@@ -1016,13 +1015,27 @@
     }).join('');
   }
 
+  // 필수 표시: 저장소 공통 .dlg-req(빨강 *, 스크린 리더는 aria-required 로 안내). 라벨 flex 열 안에서 글자 옆에 붙도록 인라인 처리.
+  const REQ_MARK = '<span class="dlg-req" aria-hidden="true">*</span>';
+
+  // 퇴직 확인 창 본문: 그 사용자의 기본 정보 + 한 문장 질문(화면이 이미 가진 값만, 글자로만 쓴다 — dlg.confirm 이 textContent).
+  admin.retireConfirmText = function (u, unitMap) {
+    const unit = u.org_label || (u.org_unit_cd && unitMap && unitMap[u.org_unit_cd]) || '';
+    const lines = ['사번 ' + (u.emp_no || ''), '이름 ' + (u.name || '')];
+    if (unit) lines.push('소속 ' + unit);
+    const role = u.role ? (root.roles ? root.roles.roleLabel(u.role) : u.role) : '';
+    if (role) lines.push('역할 ' + role);
+    if (u.position_title) lines.push('직위 ' + u.position_title);
+    return lines.join('\n') + '\n\n이 사용자를 퇴직 처리할까요?';
+  };
+
   function userForm() {
     const f = editing.form;
     return '<div class="ad-form">' +
-      '<label>사번<input id="uf-emp" maxlength="7" inputmode="numeric" autocomplete="off" value="' + esc(f.emp_no) + '"' +
-        (editing.isNew ? '' : ' readonly') + ' placeholder="숫자 7자리"></label>' +
-      '<label>이름<input id="uf-name" maxlength="50" autocomplete="off" value="' + esc(f.name) + '"></label>' +
-      '<label>역할<select id="uf-role">' + roleOptions(f.role) + '</select></label>' +
+      '<label><span>사번' + (editing.isNew ? REQ_MARK : '') + '</span><input id="uf-emp" maxlength="7" inputmode="numeric" autocomplete="off" value="' + esc(f.emp_no) + '"' +
+        (editing.isNew ? ' aria-required="true"' : ' readonly') + ' placeholder="숫자 7자리"></label>' +
+      '<label><span>이름' + REQ_MARK + '</span><input id="uf-name" maxlength="50" autocomplete="off" aria-required="true" value="' + esc(f.name) + '"></label>' +
+      '<label><span>역할' + REQ_MARK + '</span><select id="uf-role" aria-required="true">' + roleOptions(f.role) + '</select></label>' +
       '<label>직위<select id="uf-pos">' + rankOptions(f.position_title) + '</select></label>' +
       (orgUnits.length ? '<label>소속<select id="uf-org">' + admin.orgOptions(orgUnits, f.org_unit_cd || '') + '</select></label>' : '') +
       '<label>결재 등급<select id="uf-grade">' + gradeOptions(f.approval_grade) + '</select></label>' +
@@ -1047,7 +1060,7 @@
 
   // 사용자 한 행. 본인 행은 조작 버튼 대신 안내 한 줄(복직 포함 — 본인 상태 변경은 서버가 막는다, 사용자 11-16 ⓑ).
   admin.userRow = function (u, o) {
-    const self = !!(o && o.self), grades = (o && o.grades) || DEFAULT_GRADES, retiring = !!(o && o.retiring);
+    const self = !!(o && o.self), grades = (o && o.grades) || DEFAULT_GRADES;
     const emp = esc(u.emp_no);
     const orgTd = o && o.org ? '<td>' + admin.orgCell(u, o.units) + '</td>' : '';
     const ops = self ? '<span class="ad-note">다른 관리자가 바꿉니다</span>' :
@@ -1055,9 +1068,7 @@
         '<button data-op="edit" data-emp="' + emp + '">수정</button>' +
         (u.status === 'LOCKED' ? '<button data-op="unlock" data-emp="' + emp + '">잠금 해제</button>' :
           '<button data-op="lock" data-emp="' + emp + '">잠금</button>') +
-        (retiring ? '<button class="danger" data-op="retire-yes" data-emp="' + emp + '">정말 퇴직</button>' +
-          '<button data-op="retire-no">취소</button>' :
-          '<button class="retire" data-op="retire" data-emp="' + emp + '">퇴직</button>'));
+        '<button class="retire" data-op="retire" data-emp="' + emp + '">퇴직</button>');
     return '<tr class="st-' + esc((u.status || '').toLowerCase()) + (self ? ' is-self' : '') + '"><td class="mono">' + emp + '</td><td>' + esc(u.name) +
       (self ? ' <span class="ad-badge">본인</span>' : '') +
       '</td>' + orgTd + '<td>' + esc(rl(u.role)) + '</td><td>' + esc(u.position_title || '') + '</td><td>' +
@@ -1090,7 +1101,7 @@
       (editing ? userForm() : '') +
       '<table class="ad-table"><thead><tr><th>사번</th><th>이름</th>' + (orgOn ? '<th>소속</th>' : '') + '<th>역할</th><th>직위</th><th>결재 등급</th><th>상위 결재자</th><th>상태</th><th>최근 로그인</th><th></th></tr></thead><tbody>' +
       (rows.length ? rows.map(function (u) {
-        return admin.userRow(u, { self: admin.isSelf(u, myEmp()), grades: grades, retiring: confirmRetire === u.emp_no, org: orgOn, units: unitNames });
+        return admin.userRow(u, { self: admin.isSelf(u, myEmp()), grades: grades, org: orgOn, units: unitNames });
       }).join('') : tblEmpty.rowHtml(orgOn ? 10 : 9, { text: '조건에 맞는 사용자가 없습니다.' })) + '</tbody></table>' +
       pagerHtml('us', pg.page, pg.pages);
     el('us-size').onchange = function (e) { usersPage.size = admin.normPageSize(e.target.value); usersPage.page = 0; paintUsers(); };
@@ -1175,11 +1186,18 @@
       el('uf-name').focus();
       return;
     }
-    if (op === 'retire') { confirmRetire = emp; paintUsers(); return; }
-    if (op === 'retire-no') { confirmRetire = null; paintUsers(); return; }
+    if (op === 'retire') {
+      // 되돌리기 어려운 동작 → 확인 창(DESIGN 확인 창·상태 줄). 첫 커서는 [취소], 실행 단추는 위험 모양.
+      root.dlg.confirm({ title: '퇴직 처리', text: admin.retireConfirmText(u || { emp_no: emp }, admin.unitMap(orgUnits)), go: '퇴직 처리', cancel: '취소', danger: true })
+        .then(function (ok) { if (ok) changeStatus('retire-yes', emp); });
+      return;
+    }
+    changeStatus(op, emp);
+  }
+
+  function changeStatus(op, emp) {
     const status = { lock: 'LOCKED', unlock: 'ACTIVE', restore: 'ACTIVE', 'retire-yes': 'RETIRED' }[op];
     if (!status) return;
-    confirmRetire = null;
     api('PUT', '/sysadmin/users/' + encodeURIComponent(emp) + '/status', { status: status }, admin.UI.status[op])
       .then(function () { say('변경했습니다.'); return loadUsers(); })
       .catch(function (e) { say(fail(e), true); paintUsers(); });
@@ -1354,7 +1372,6 @@
     paintHead();
     say('');
     editing = null;
-    confirmRetire = null;
     if (view !== 'collect' && root.plancollect && root.plancollect.unmount) root.plancollect.unmount();   // 다른 보기로 가면 수집 요청 화면의 이벤트·늦은 응답을 걷는다
     if (view === 'users') { el('ad-body').innerHTML = ''; loadUsers(); }
     else if (view === 'perms') { el('ad-body').innerHTML = ''; loadPermsScreen(); }

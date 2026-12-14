@@ -339,6 +339,36 @@ test('userRow: 본인 행은 배지·안내만, 버튼 없음. 남의 행은 버
   assert.ok(admin.userRow(U('1111111', { status: 'RETIRED' }), {}).indexOf('data-op="restore"') >= 0);
 });
 
+test('퇴직 12-15: 행에는 [퇴직] 하나뿐(2단계 정말 퇴직·취소 단추 없음), 확인 창 본문은 기본 정보 + 한 문장 질문', function () {
+  const fs = require('node:fs'), path = require('node:path');
+  const row = admin.userRow(U('1111111'), { self: false, retiring: true });
+  assert.ok(row.indexOf('data-op="retire"') >= 0 && row.indexOf('정말 퇴직') < 0 && row.indexOf('retire-yes') < 0 && row.indexOf('retire-no') < 0);
+  const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'admin.js'), 'utf8');
+  assert.ok(src.indexOf('정말 퇴직') < 0 && src.indexOf('confirmRetire') < 0);
+  assert.ok(/root\.dlg\.confirm\(\{ title: '퇴직 처리', text: admin\.retireConfirmText\([^)]*\)[^)]*\), go: '퇴직 처리', cancel: '취소', danger: true \}\)/.test(src));
+  assert.ok(/if \(ok\) changeStatus\('retire-yes', emp\)/.test(src), '확인했을 때만 기존 상태 변경 호출');
+  const t = admin.retireConfirmText(U('1111111', { name: '홍길동', org_label: '기관영업부 지자체팀', position_title: '과장' }), {});
+  assert.ok(t.indexOf('사번 1111111') >= 0 && t.indexOf('이름 홍길동') >= 0 && t.indexOf('소속 기관영업부 지자체팀') >= 0 && t.indexOf('직위 과장') >= 0);
+  assert.ok(/\n\n이 사용자를 퇴직 처리할까요\?$/.test(t));
+});
+
+test('사용자 등록 폼 12-15: 필수 칸(사번은 새 등록만·이름·역할)에 빨간 * 와 aria-required, 선택 칸에는 없다', function () {
+  const fs = require('node:fs'), path = require('node:path');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'admin.js'), 'utf8');
+  assert.ok(src.indexOf('const REQ_MARK = \'<span class="dlg-req" aria-hidden="true">*</span>\'') >= 0);
+  assert.ok(src.indexOf("'<label><span>사번' + (editing.isNew ? REQ_MARK : '') + '</span><input id=\"uf-emp\"") >= 0);
+  assert.ok(src.indexOf("(editing.isNew ? ' aria-required=\"true\"' : ' readonly')") >= 0, '수정 모드 사번은 필수 표기 없음');
+  assert.ok(src.indexOf("'<label><span>이름' + REQ_MARK + '</span><input id=\"uf-name\" maxlength=\"50\" autocomplete=\"off\" aria-required=\"true\"") >= 0);
+  assert.ok(src.indexOf("'<label><span>역할' + REQ_MARK + '</span><select id=\"uf-role\" aria-required=\"true\">") >= 0);
+  assert.ok(/<label>직위<select id="uf-pos">/.test(src) && /<label>결재 등급<select id="uf-grade">/.test(src));
+});
+
+test('행사 예정 날짜 오류 문구 12-15: 일부만 적으면 \'미정\' 선택을 안내(기관 상세 안내 없음)', function () {
+  const es = require('../js/eventsched.js');
+  assert.strictEqual(es.DATE_REQ_MSG, "예정 날짜를 연·월·일까지 모두 적어 주세요. 또는 '미정'을 선택하세요.");
+  assert.ok(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js', 'eventsched.js'), 'utf8').indexOf('> 미정</label>') > 0, '체크칸 이름표는 미정');
+});
+
 test('소속 열: 서버가 org_label 키를 줄 때만, 값은 이스케이프', function () {
   assert.strictEqual(admin.hasOrg([U('1111111')]), false);
   assert.strictEqual(admin.hasOrg([U('1111111', { org_label: null })]), true);

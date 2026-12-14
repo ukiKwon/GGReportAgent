@@ -43,7 +43,7 @@
   // 표에 보일 줄. mine = '참석 행사만 보기'(my_attend === 'ATTEND' 인 줄만, 규칙은 eh.filterEvents).
   es.filterRows = function (v, rows, today) { return eh.filterEvents(rows, { kind: v.kind, mine: !!v.mine, pastEx: !!v.pastEx }, today); };
   // 예정 날짜 칸의 오류·저장 안내(design-reviewer 12-07 규격 5·6절)
-  es.DATE_REQ_MSG = '예정 날짜를 연·월·일까지 모두 적어 주세요. 날짜를 지우려면 기관 상세에서 하세요.';
+  es.DATE_REQ_MSG = '예정 날짜를 연·월·일까지 모두 적어 주세요. 또는 \'미정\'을 선택하세요.';
   es.BAD_DATE_MSG = '예정 날짜를 확인해 주세요. 1년 전부터 3년 뒤까지 적을 수 있습니다.';
   es.TBD_MSG = '이 행사는 미정을 고를 수 없습니다. 예정 날짜를 적어 주세요.';
   es.STALE_PLAN_MSG = '일정을 저장하지 못했습니다. 그 사이 다른 사람이 이 행사의 예정 날짜를 바꿨습니다. 새로 불러온 목록에서 날짜를 확인한 뒤 다시 고치세요.';
