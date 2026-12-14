@@ -1205,7 +1205,7 @@
   // ── 이사회 일정·결과 칸의 저장 전 입력값 ──
   // 상세는 통째로 다시 그려지므로(부서별 확인 체크·업로드·저장 실패 등) 고친 값을 담았다가 되살린다.
   // draft = { key: '건|단계', vals: { 칸 id: 값 } } — find(id)는 요소 또는 null.
-  prep.BOARD_DRAFT_IDS = ['ts-st-date', 'ts-st-tbd', 'ts-res-date', 'ts-res-cd', 'ts-res-agenda', 'ts-cm-date', 'ts-cm-agenda', 'pd-date', 'pd-final-date', 'pt-date', 'pt-time-h', 'pt-time-m', 'pt-place', 'cer-date', 'cer-time-h', 'cer-time-m', 'cer-place'];
+  prep.BOARD_DRAFT_IDS = ['ts-st-date', 'ts-st-tbd', 'ts-st-time-h', 'ts-st-time-m','ts-res-date', 'ts-res-cd', 'ts-res-agenda', 'ts-cm-date', 'ts-cm-agenda', 'pd-date', 'pd-final-date', 'pt-date', 'pt-time-h', 'pt-time-m', 'pt-place', 'cer-date', 'cer-time-h', 'cer-time-m', 'cer-place'];
   function draftNow(node) { return node.type === 'checkbox' ? (node.checked ? '1' : '') : str(node.value); }
   function draftBase(node) {   // 화면을 그릴 때의 값
     if (node.type === 'checkbox') return node.defaultChecked ? '1' : '';
@@ -2000,7 +2000,14 @@
     S.st.busy[key] = op; S.st.err[key] = null;
     S.refocus = o.refocusBusy || plain;
     paintCase();   // 그 컨트롤이 aria-disabled로 잠기고 '저장 중…'이 옆에 뜬다
-    req(method, url, body, via).then(function (res) {
+    let chained = false;
+    req(method, url, body, via).then(function (res0) {
+      // o.chain(res) → { method, url, body, via } | null: 첫 저장이 성공한 뒤 이어서 보내는 두 번째 저장(12-14 개최일자 → 시작 시각). 둘째가 실패하면 오류를 보이고 다시 읽는다.
+      const c = o.chain && s0 === S && S.selected === id ? o.chain(res0) : null;
+      if (!c) return res0;
+      chained = true;
+      return req(c.method, c.url, c.body, c.via).then(function () { return res0; });
+    }).then(function (res) {
       if (s0 !== S || S.selected !== id) return;
       delete S.st.busy[key];
       invalidateCache();
@@ -2017,7 +2024,7 @@
       setStageError(key, { op: op, text: root.preptask.stageErrText(String(op).split(':')[0], e && e.status, code, e && e.detail, ectx), field: str(det.field), row: Number(det.row) || 0 });
       if (o.onFail) o.onFail(code);
       S.refocus = rfc(o.refocusErr, det) || plain;
-      if (e && (e.status === 409 || (e.status === 404 && code === 'SHEET_NOT_FOUND'))) refreshStages(id); else paintCase();
+      if (chained || (e && (e.status === 409 || (e.status === 404 && code === 'SHEET_NOT_FOUND')))) refreshStages(id); else paintCase();
     });
   }
   // 3값 선택: 고르는 즉시 저장. 비대상으로 바꿀 때만 확인 창(C1)을 한 번 거친다(J12).
@@ -2082,8 +2089,19 @@
     const Gs = n.pt.T.stg, sk = n.kind === 'BOARD' ? '' : n.pt.sheetKind(n.s, n.st), mt0 = n.st.meeting || {};
     if (!tbd && !date) { S.st.err[n.s.cd] = { op: 'date', text: Gs.date.needInput }; S.refocus = '#ts-st-date'; paintCase(); return; }
     const was = !!(n.st.sections && n.st.sections.date === true) || (n.kind !== 'BOARD' && !!(mt0.tbd || mt0.date)), nextKey = n.kind === 'BOARD' ? 'doc' : 'sheet';
+    // 12-14 개최 시작 시각: 날짜 저장(plan-dates)은 그대로 두고 시각만 stage-events/<단계>/time 으로 따로 저장한다(날짜 → 시각 순).
+    const hasT = n.pt.hasStageTime(n.s, n.st), timeV = hasT ? timeSel.read(el, 'ts-st-time') : '';
+    if (hasT && n.pt.stageTimePartial(timeV)) { S.st.err[n.s.cd] = { op: 'date', text: Gs.date.timeBad }; S.refocus = '#ts-st-time-h'; paintCase(); return; }
+    const timeTo = hasT && !tbd ? timeV : '', timeChanged = hasT && timeTo !== n.pt.stageTimeOf(mt0);
+    const timeReq = timeChanged ? { method: 'PUT', url: base(S.selected) + '/stage-events/' + encodeURIComponent(n.s.cd) + '/time', body: { start_time: timeTo, base_rev: Number(mt0.event_rev) || 0 }, via: ui('prep_detail', 'stage_time_save') } : null;
+    if (timeReq && !n.pt.dateDirty(mt0, date, tbd)) {   // 날짜는 그대로, 시각만 바뀜
+      stageCall('date', n.s.cd, 'PUT', timeReq.url, timeReq.body, timeReq.via,
+        { refocus: '#ts-acc-h-date', refocusErr: '#ts-st-time-h', done: function () { dropBoardDraft(); }, live: function () { return Gs.date.liveTime; } });
+      return;
+    }
     stageCall('date', n.s.cd, 'PUT', base(S.selected) + '/plan-dates/' + encodeURIComponent(n.s.cd), { plan_date: tbd ? null : date, tbd: tbd, base_rev: Number(n.st.meeting && n.st.meeting.rev) || 0 }, ui('prep_detail', 'plan_set'),
       { refocus: '#ts-acc-h-' + (was ? 'date' : nextKey), refocusErr: '#ts-st-date',
+        chain: timeReq ? function () { return timeReq; } : null,
         done: function () {
           dropBoardDraft();
           if (n.kind === 'BOARD') S.mat = null;   // 이사회 자료의 날짜 사본도 바뀐다 — 다시 읽는다
@@ -2168,6 +2186,15 @@
     if (t.checked) d.value = '';
     d.disabled = t.checked;
     if (c) c.disabled = t.checked;
+    syncStageTimeEnable();
+  }
+  // 12-14 개최 시작 시각 select: 미정이거나 날짜 칸이 비면 값을 비우고 끈다(날짜가 있어야 시각을 저장할 수 있다).
+  function syncStageTimeEnable() {
+    const h = el('ts-st-time-h'), m = el('ts-st-time-m'), d = el('ts-st-date'), t = el('ts-st-tbd');
+    if (!h || !m || !d) return;
+    const off = !!(t && t.checked) || !str(d.value).trim();
+    if (off) { h.value = ''; m.value = ''; }
+    h.disabled = off; m.disabled = off;
   }
   // 위원회 구획 1 [달력] — 브라우저 날짜 고르기 창(input.showPicker). 지원하지 않거나 막히면 칸으로 커서만 옮긴다(외부 라이브러리 없음).
   function onStageCal() {
@@ -2184,9 +2211,10 @@
     // 구획 1이 접혀 있으면 칸이 화면에 없다 — 다시 그리기 전에 담아 둔 초안 판정(S.st.dateDirty)을 쓴다. 없으면 [다음] 창에서 '1 개최일자 변경사항' 줄이 빠진다.
     const rate = n.pt.isRatePre(n.s);   // 금리 승인은 '미정' 체크가 없다
     if (!d || (!t && !rate)) return !!(S.st && S.st.dateDirty && S.st.dateDirty[n.s.cd] === true);
-    return n.pt.dateDirty(n.pt.planDate(n.s, n.st), d.value, rate ? false : t.checked);
+    return n.pt.dateDirty(n.pt.planDate(n.s, n.st), d.value, rate ? false : t.checked, el('ts-st-time-h') ? timeSel.read(el, 'ts-st-time') : undefined);
   }
   function syncDateDirty() {
+    syncStageTimeEnable();
     const s = el('ts-st-date-st'), box = el('pp-case'), b = box ? box.querySelector('[data-act="stage-date"]') : null;
     if (!s || !b) return;
     const on = dateDirtyNow(), txt = on ? root.preptask.T.stg.sh.dirty : '';
@@ -4510,7 +4538,7 @@
     if (t && (t.id === 'cer-date' || timeSel.isPart(t, 'cer-time') || t.id === 'cer-place')) { if (cerNow() && cerNow().err) { cerNow().err = ''; const ce = el('cer-err'); if (ce) ce.textContent = ''; } syncCerDirty(); return; }
     if (t && (t.id === 'pt-date' || timeSel.isPart(t, 'pt-time') || t.id === 'pt-place')) { if (ptNow() && ptNow().err) { ptNow().err = ''; const pe = el('pt-err'); if (pe) pe.textContent = ''; } syncPtDirty(); return; }   // 4단계 발표 일시·장소: 고치기 시작하면 이전 오류 글을 지운다
     if (!t || !t.id) return;
-    if (t.id === 'ts-st-date') { syncDateDirty(); return; }   // 위원회 개최일자 [저장] 강조(사용자 12-06)
+    if (t.id === 'ts-st-date' || timeSel.isPart(t, 'ts-st-time')) { syncDateDirty(); return; }   // 위원회 개최일자·시작 시각 [저장] 강조(사용자 12-06, 시각 12-14)
     if (t.id === 'pp-q') { S.query = t.value; paintList(); }
     else if (t.id === 'pp-open-q' && S.modal) {
       S.modal.q = t.value;
@@ -4537,7 +4565,7 @@
       if (sa === 'stage-res-pick') { const nn = stageNow(); if (nn) S.st.res[nn.s.cd] = str(t.value); return; }
       if (sa === 'stage-tbd') { syncTbd(); syncDateDirty(); return; }
     }
-    if (t && t.id === 'ts-st-date') { syncDateDirty(); return; }   // 날짜 고르기 창으로 고른 값(input이 안 오는 브라우저 대비)
+    if (t && (t.id === 'ts-st-date' || timeSel.isPart(t, 'ts-st-time'))) { syncDateDirty(); return; }   // 날짜 고르기 창·시각 select로 고른 값(input이 안 오는 브라우저 대비)
     if (t && t.id === 'ts-res-cd') { const ag = el('ts-res-agenda'); if (ag) ag.disabled = str(t.value) === 'SCHEDULED'; return; }   // 안건 번호는 가결·부결일 때만
     const emp = t && t.getAttribute ? t.getAttribute('data-emp') : null;
     if (!emp || !S.modal || S.modal.kind !== 'open' || !t.closest('#pp-open-picks')) return;

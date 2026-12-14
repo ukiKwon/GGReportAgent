@@ -358,6 +358,13 @@ final class EventSchedules {
         return o;
     }
 
+    /** 12-14 기관 상세 세 단계 시각 저장 — 참석·메모에 더해 장소도 현재 개정 값을 지킨다(시각만 입력을 따른다). */
+    static EventSchedIn keepOthers(EventSchedIn in, EventSched cur, boolean keepPlace) {
+        EventSchedIn o = keepOthers(in, cur);
+        if (keepPlace) { o.setPlace(cur == null ? null : cur.getPlace()); }
+        return o;
+    }
+
     static String normTime(String raw) {
         String s = raw == null ? "" : raw.trim();
         if (s.isEmpty()) { return null; }

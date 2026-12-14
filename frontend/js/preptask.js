@@ -676,6 +676,7 @@
       ariaCal: function (meet) { return meet + ' 개최일자 달력 열기'; },
       needInput: '날짜를 적거나 \'미정\'에 체크하세요.',
       locked: '결과를 등록한 뒤에는 개최일을 결과 등록의 실제 개최일에서 고칩니다.',
+      time: '시작 시각', timeBad: '시작 시각을 시와 분 모두 고르세요.', timeNeedDate: '개최일자를 먼저 저장해 주세요.', liveTime: '시작 시각을 저장했습니다.',
     },
     mat: {
       btn: '확인',
@@ -816,6 +817,21 @@
     if (pt.isRatePre(s)) return { date: str(x.approved_on).slice(0, 10), tbd: false, rev: 0 };
     return x.meeting && typeof x.meeting === 'object' ? x.meeting : {};
   };
+  // 12-14 개최 시작 시각(금리승인·출연금심의위원회·이사회): 서버가 meeting.event_rev(숫자)를 주면 시각 칸을 그린다(없으면 숨김). 금리 승인(RATE_PRE)은 없다.
+  pt.hasStageTime = function (s, st) {
+    if (pt.isRatePre(s)) return false;
+    const m = pt.planDate(s, st);
+    return !!m && typeof m.event_rev === 'number' && isFinite(m.event_rev);
+  };
+  // 저장된 시각 'HH:mm' — 미정이면 칸에 보이지 않으므로 '' (화면과 같은 기준으로 변경 여부를 본다)
+  pt.stageTimeOf = function (m) {
+    const x = m && typeof m === 'object' ? m : {};
+    if (x.tbd === true) return '';
+    const r = /^(\d{2}:\d{2})/.exec(str(x.start_time));
+    return r ? r[1] : '';
+  };
+  // 시각 칸이 부분 입력인가(시만·분만) — 보내기 전에 막는다
+  pt.stageTimePartial = function (t) { const v = str(t); return v !== '' && !/^\d{2}:\d{2}$/.test(v); };
   // 오늘(이 PC의 날짜) 'YYYY-MM-DD' — 승인일 입력의 max. 서버가 미래 날짜를 400 BAD_DATE로 거절한다.
   pt.todayStr = function () {
     const d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
@@ -893,6 +909,8 @@
       if (c === 'MEETING_DATE_REQUIRED') return cm ? E.meetDateCm : E.meetDate;
       if (c === 'DUE_AFTER_OFFICIAL') return str(d.message) || T.p4.dueAfterOfficial;   // 12-14: 작성기한은 공고 마감일보다 앞서야 한다(서버 문구 우선)
       if (c === 'BAD_DATE') return rate ? G.rt.badDate : E.badDate;
+      if (c === 'BAD_TIME') return G.date.timeBad;   // 12-14 개최 시작 시각
+      if (c === 'TIME_NEEDS_DATE') return G.date.timeNeedDate;
       if (c === 'BAD_MATERIAL') return E.badMat;
       if (op === 'consultation' && c === 'BAD_VALUE') return '협의대상을 다시 선택해 주세요.';
       if (sh && c === 'BAD_VALUE') return sheetBadText(op, d, xsk) || (op === 'memo' ? E.memoBad : E.sheetBad);
@@ -903,7 +921,7 @@
       if (op === 'hold' && x.deferHold && ['COMMITTEE_RESULT_SET', 'SHEETS_EXIST', 'HAS_RECORDS'].includes(c)) return pt.RATE_HOLD_BLOCK;
       switch (c) {
         case 'LEAD_LOCKED': return str(d.message) || prep.LOCK.text;
-        case 'STALE_STAGE': case 'STALE_PLAN': return E.stale;
+        case 'STALE_STAGE': case 'STALE_PLAN': case 'STALE_EVENT': return E.stale;
         case 'STATE_CHANGED': return E.stateChanged;
         case 'CASE_CLOSED': return E.closed;
         case 'PLAN_LOCKED': return G.planLocked;
@@ -1333,24 +1351,28 @@
     const dateBody = (function () {
       const locked = isB && sec.result === true;
       const dLbl = rate ? G.rt.date.label : G.date.label;
-      const fact = '<dl class="ts-facts"><div><dt>' + esc(locked ? G.date.heldLabel : dLbl) + '</dt><dd><span class="m">' + esc(mt.tbd ? G.date.tbd : str(mt.date) || '—') + '</span></dd></div></dl>';
+      const hasT = pt.hasStageTime(s, st), hm = hasT ? pt.stageTimeOf(mt) : '';
+      const fact = '<dl class="ts-facts"><div><dt>' + esc(locked ? G.date.heldLabel : dLbl) + '</dt><dd><span class="m">' + esc((mt.tbd ? G.date.tbd : str(mt.date) || '—') + (mt.date && hm ? ' ' + hm : '')) + '</span></dd></div></dl>';
       if (locked) return fact + note(G.date.locked);
       if (dateRo) return fact;
       const eDate = err && err.op === 'date' && err.text;
       const cal = isB ? '' : '<button type="button" id="ts-st-cal" data-act="stage-cal" aria-label="' + esc(rate ? G.rt.date.ariaCal : G.date.ariaCal(meet)) + '"' + (mt.tbd ? ' disabled' : '') + '>' + ICO_CAL + esc(G.date.cal) + '</button>';
       // 위원회(사용자 12-06)·이사회(12-07): 상시 안내·다음 구획 안내(.ts-next)를 빼고 한 줄 입력만. [저장] 옆 상태 글자 자리를 두고 prep.syncDateDirty가 저장값과 다를 때 채운다(is-unsaved).
       // 금리 승인: '미정' 체크 없음, 오늘 이하만(max) — 서버가 미래 날짜를 거절한다
+      // 12-14 시작 시각(24시 시·분 select, 행사 일정과 같은 timesel) — 날짜가 없거나 미정이면 끈다. 서버가 시각 정보를 주지 않으면 그리지 않는다.
+      const tm = hasT ? '<label id="ts-st-time-l">' + esc(G.date.time) + '</label>' +
+        timeSel.html('ts-st-time', hm, { labelledby: 'ts-st-time-l', attr: (mt.tbd || !str(mt.date)) ? ' disabled' : '' }) : '';
       return '<div class="ts-form"><label for="ts-st-date">' + esc(dLbl) + '</label>' +
-        '<input type="date" id="ts-st-date" value="' + esc(mt.tbd ? '' : str(mt.date)) + '"' + (rate ? ' max="' + esc(pt.todayStr()) + '"' : '') + (mt.tbd ? ' disabled' : '') + (eDate ? ' aria-describedby="ts-st-err"' : '') + '>' + cal +
+        '<input type="date" id="ts-st-date" value="' + esc(mt.tbd ? '' : str(mt.date)) + '"' + (rate ? ' max="' + esc(pt.todayStr()) + '"' : '') + (mt.tbd ? ' disabled' : '') + (eDate ? ' aria-describedby="ts-st-err"' : '') + '>' + cal + tm +
         (rate ? '' : '<label class="chk"><input type="checkbox" id="ts-st-tbd" data-act="stage-tbd"' + (mt.tbd ? ' checked' : '') + '>' + esc(G.date.tbd) + '</label>') +
         '<button type="button" data-act="stage-date" aria-label="' + esc(rate ? G.rt.date.ariaSave : G.date.ariaSave(meet)) + '" aria-describedby="ts-st-date-st"' + aria('date') + '>' + esc(G.date.save) + '</button>' + saving('date') +
         '<span class="st" id="ts-st-date-st" aria-live="polite"></span></div>' +
         (eDate ? '<p class="ap-err" id="ts-st-err" role="alert">' + esc(err.text) + '</p>' : '');
     })();
     const dDone = sec.date === true;
-    const dSum = isB ? (dDone ? (mt.tbd ? G.date.tbd : mt.date ? str(mt.date) + (sec.result === true ? ' 개최' : ' 예정') : G.date.tbd) : G.pending)
+    const dSum = isB ? (dDone ? (mt.tbd ? G.date.tbd : mt.date ? str(mt.date) + (pt.hasStageTime(s, st) && pt.stageTimeOf(mt) ? ' ' + pt.stageTimeOf(mt) : '') + (sec.result === true ? ' 개최' : ' 예정') : G.date.tbd) : G.pending)
       : rate ? (mt.date ? str(mt.date) + G.rt.date.sum : G.pending)
-      : (mt.tbd ? G.date.tbd : mt.date ? str(mt.date) + (cmHas ? ' 개최' : ' 예정') : G.pending);
+      : (mt.tbd ? G.date.tbd : mt.date ? str(mt.date) + (pt.hasStageTime(s, st) && pt.stageTimeOf(mt) ? ' ' + pt.stageTimeOf(mt) : '') + (cmHas ? ' 개최' : ' 예정') : G.pending);
     // dirty(위원회·이사회): 날짜 초안은 prep.paintCase가 그리기 전에 담아 stUi.dateDirty[단계]로 넘긴다(DOM 값이라 여기서는 모른다). 이사회는 결과 등록 뒤 날짜 칸이 잠기므로 제외.
     add('date', { show: true, done: dDone, glyph: dDone ? 'done' : '', sum: dSum, body: dateBody, dirty: !dateRo && !(isB && sec.result === true) && (ui.dateDirty || {})[key] === true });
     if (isB) {
@@ -1606,17 +1628,25 @@
     }).join('') + '</ul>' + (foot ? '<p class="ts-chk-all">' + esc(foot) + '</p>' : '') + '</div>';
   };
   // 위원회 구획 1 날짜가 저장값과 다른가(사용자 12-06 [저장] 강조). date = 날짜 칸 값, tbd = 미정 체크. 미정이면 날짜 칸은 비우므로 보지 않는다.
-  pt.dateDirty = function (mt, date, tbd) {
+  // time(선택, 12-14) = 시각 칸 값 'HH:mm'|'' — undefined면 시각은 보지 않는다. 서버가 시각 정보(event_rev)를 줄 때만 비교한다.
+  pt.dateDirty = function (mt, date, tbd, time) {
     const m = mt || {}, on = tbd === true;
     if (on !== (m.tbd === true)) return true;
-    return !on && str(date).trim() !== str(m.tbd ? '' : m.date).trim();
+    if (!on && str(date).trim() !== str(m.tbd ? '' : m.date).trim()) return true;
+    return typeof time === 'string' && typeof m.event_rev === 'number' && str(time) !== pt.stageTimeOf(m);
   };
   // 다시 그리기 전에 담아 둔 날짜 초안(prep.takeBoardDraft의 vals — 바뀐 칸만 있다)이 저장값과 다른가. 접힌 구획 머리 '저장하지 않은 변경 있음'에 쓴다.
   pt.dateDraftDirty = function (mt, vals) {
     const v = vals || {}, m = mt || {}, has = function (k) { return Object.prototype.hasOwnProperty.call(v, k); };
-    if (!has('ts-st-date') && !has('ts-st-tbd')) return false;
+    const hasTime = has('ts-st-time-h') || has('ts-st-time-m');
+    if (!has('ts-st-date') && !has('ts-st-tbd') && !hasTime) return false;
     const tbd = has('ts-st-tbd') ? v['ts-st-tbd'] === '1' : m.tbd === true;
-    return pt.dateDirty(m, has('ts-st-date') ? v['ts-st-date'] : (m.tbd ? '' : str(m.date)), tbd);
+    let time;
+    if (hasTime) {   // 바뀐 칸만 담겨 있다 — 안 바뀐 쪽은 저장값에서 채운다
+      const cur = timeSel.parts(pt.stageTimeOf(m));
+      time = timeSel.join(has('ts-st-time-h') ? v['ts-st-time-h'] : cur.h, has('ts-st-time-m') ? v['ts-st-time-m'] : cur.m);
+    }
+    return pt.dateDirty(m, has('ts-st-date') ? v['ts-st-date'] : (m.tbd ? '' : str(m.date)), tbd, time);
   };
   // [다음] '아직 끝나지 않은 곳' 줄(위원회만). o = { dateDirty(화면 날짜가 저장값과 다름), stUi(prep의 S.st — 승인안 초안) }. 빈 배열이면 기존 C2 창.
   // 순서: 구획 번호 순 필수 구획(서버 판정) → 저장 안 한 승인안(2-1, 2-2…).

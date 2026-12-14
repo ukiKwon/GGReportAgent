@@ -71,6 +71,23 @@ public class EventSchedReader {
         return eventAt(bidCaseId, EventSchedules.CEREMONY);
     }
 
+    /**
+     * 12-14 기관 상세 세 단계 — 단계 → {start_time, event_rev}. 시각·개정 번호만(장소·참석·메모 없음).
+     * ⚠️ 권한 판정 없음 — 부르는 쪽이 이 건 상세를 볼 수 있는지 확인한다.
+     */
+    @Transactional(readOnly = true, noRollbackFor = RuntimeException.class)   // 부르는 쪽이 예외를 삼켜도 바깥 트랜잭션이 rollback-only 가 되지 않게
+    public Map<String, Map<String, Object>> stageTimes(String bidCaseId) {
+        Map<String, Map<String, Object>> out = new LinkedHashMap<String, Map<String, Object>>();
+        for (String ev : EventSchedules.STAGE_EVENTS) {
+            EventSched s = mapper.selectCurrentOne(bidCaseId, ev);
+            Map<String, Object> m = new LinkedHashMap<String, Object>();
+            m.put("start_time", s == null ? null : s.getStartTime());
+            m.put("event_rev", s == null ? 0 : s.getRevNo());
+            out.put(ev, m);
+        }
+        return out;
+    }
+
     private Map<String, Object> eventAt(String bidCaseId, String ev) {
         PrepPlanDate d = plans.selectCurrentOne(bidCaseId, ev);
         EventSched s = mapper.selectCurrentOne(bidCaseId, ev);

@@ -2496,8 +2496,27 @@ public class PrepService {
         m.put("viewer", viewer);
         m.put("lost_finish", lostFinish.view(bid, goal && assignee && PrepBoardService.CHECK_STATES.contains(p.getStateCd())));   // 12-13 {finished, finished_on, by_name, can_finish}
         m.put("lost_finish_cols", PrepLostFinishService.COLS);
-        m.put("stages", stageSvc.stagesView(bid, p.getStateCd(), p.getConfirmedAt(), assignee, !assignee && leadMemoReader(me, p)));   // 143 단계 4 + 145 3b — FIN_COMMITTEE·BIZ_COMMITTEE·BOARD·RATE_PRE (사번 없음)
+        Map<String, Object> stv = stageSvc.stagesView(bid, p.getStateCd(), p.getConfirmedAt(), assignee, !assignee && leadMemoReader(me, p));   // 143 단계 4 + 145 3b — FIN_COMMITTEE·BIZ_COMMITTEE·BOARD·RATE_PRE (사번 없음)
+        mergeStageTimes(stv, bid);   // 12-14 개최 시작 시각
+        m.put("stages", stv);
         return m;
+    }
+
+    /** 12-14 상세 단계 응답의 meeting 에 start_time·event_rev 를 합친다(목록·홈은 stagesView 만 써서 N+1 없음). 읽기 실패 시 키 없음 = 화면이 시각 칸을 숨김. */
+    @SuppressWarnings("unchecked")
+    private void mergeStageTimes(Map<String, Object> stv, String bid) {
+        Map<String, Map<String, Object>> tm;
+        try {
+            tm = eventSched.stageTimes(bid);
+        } catch (RuntimeException e) {
+            LOG.warn("stage time read failed type={}", e.getClass().getSimpleName());
+            return;
+        }
+        for (Map.Entry<String, Map<String, Object>> e : tm.entrySet()) {
+            Object st = stv.get(e.getKey());
+            Object mt = st instanceof Map ? ((Map<String, Object>) st).get("meeting") : null;
+            if (mt instanceof Map) { ((Map<String, Object>) mt).putAll(e.getValue()); }
+        }
     }
 
     private static String disabledReason(String st, boolean manual, boolean assignee, boolean taskState, BidPrepTask t) {

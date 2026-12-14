@@ -540,7 +540,7 @@ test('배선(정적, 사용자 12-06): 날짜 [저장] 강조 동기화·승인�
   const P = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'prep.js'), 'utf8').replace(/\r\n/g, '\n');
   const pc = P.slice(P.indexOf('function paintCase() {'), P.indexOf('function afterPaint() {'));
   assert.ok(pc.indexOf('syncDateDirty();') > pc.indexOf('syncTbd();') && pc.indexOf('pt.dateDraftDirty(') > 0, '그린 뒤 강조를 다시 걸고, 그리기 전에 날짜 초안을 판정');
-  assert.ok(/if \(t\.id === 'ts-st-date'\) \{ syncDateDirty\(\); return; \}/.test(P) && /if \(sa === 'stage-tbd'\) \{ syncTbd\(\); syncDateDirty\(\); return; \}/.test(P));
+  assert.ok(/if \(t\.id === 'ts-st-date' \|\| timeSel\.isPart\(t, 'ts-st-time'\)\) \{ syncDateDirty\(\); return; \}/.test(P) && /if \(t && \(t\.id === 'ts-st-date' \|\| timeSel\.isPart\(t, 'ts-st-time'\)\)\) \{ syncDateDirty\(\); return; \}/.test(P) && /if \(sa === 'stage-tbd'\) \{ syncTbd\(\); syncDateDirty\(\); return; \}/.test(P));
   const sd = P.slice(P.indexOf('function syncDateDirty() {'), P.indexOf('function onSecFocus(e) {'));
   assert.ok(sd.indexOf("classList.toggle('is-unsaved', on)") > 0 && sd.indexOf("classList.toggle('is-dirty', on)") > 0);
   const si = P.slice(P.indexOf('function onSheetInput(t) {'), P.indexOf('function onSheetAdd() {'));

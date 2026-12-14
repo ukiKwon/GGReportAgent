@@ -189,7 +189,17 @@ public class EventScheduleController {
     @PutMapping("/bidcases/{bidCaseId}/events/{eventCd}")
     public ResponseEntity<Map<String, Object>> save(@PathVariable String bidCaseId, @PathVariable String eventCd,
                                                     @RequestBody(required = false) EventSchedIn body, HttpServletRequest req) {
-        return doSave(bidCaseId, eventCd, body, req, false);
+        return doSave(bidCaseId, eventCd, body, req, false, false);
+    }
+
+    /**
+     * 12-14 기관 상세 금리승인·출연금심의위원회·이사회 개최 시작 시각 저장 — 화면·버튼은 prep_detail/stage_time_save 만 유효.
+     * start_time·base_rev 만 쓴다(장소·참석·메모·날짜는 그대로). 세 단계가 아니면 404, 활성 담당이 아니면 403.
+     */
+    @PutMapping("/bidcases/{bidCaseId}/prep/stage-events/{eventCd}/time")
+    public ResponseEntity<Map<String, Object>> saveStageTime(@PathVariable String bidCaseId, @PathVariable String eventCd,
+                                                             @RequestBody(required = false) EventSchedIn body, HttpServletRequest req) {
+        return doSave(bidCaseId, eventCd, body, req, true, true);
     }
 
     /**
@@ -199,25 +209,26 @@ public class EventScheduleController {
     @PutMapping("/bidcases/{bidCaseId}/prep/presentation")
     public ResponseEntity<Map<String, Object>> savePresentation(@PathVariable String bidCaseId,
                                                                 @RequestBody(required = false) EventSchedIn body, HttpServletRequest req) {
-        return doSave(bidCaseId, EventScheduleService.PT_EVENT, body, req, true);
+        return doSave(bidCaseId, EventScheduleService.PT_EVENT, body, req, true, false);
     }
 
     /** 12-11 기관 상세 협약식 일시·장소 저장 — 위 PT 와 같은 계약. 화면·버튼은 prep_detail/ceremony_save 만 유효. */
     @PutMapping("/bidcases/{bidCaseId}/prep/ceremony")
     public ResponseEntity<Map<String, Object>> saveCeremony(@PathVariable String bidCaseId,
                                                             @RequestBody(required = false) EventSchedIn body, HttpServletRequest req) {
-        return doSave(bidCaseId, EventScheduleService.CEREMONY_EVENT, body, req, true);
+        return doSave(bidCaseId, EventScheduleService.CEREMONY_EVENT, body, req, true, false);
     }
 
-    private ResponseEntity<Map<String, Object>> doSave(String bidCaseId, String eventCd, EventSchedIn body, HttpServletRequest req, boolean detail) {
+    private ResponseEntity<Map<String, Object>> doSave(String bidCaseId, String eventCd, EventSchedIn body, HttpServletRequest req, boolean detail, boolean stage) {
         Actor actor = Actor.of(req);
-        boolean ceremony = detail && EventScheduleService.CEREMONY_EVENT.equals(eventCd);   // 기관 상세의 두 끝점(PT·협약식) 구분
-        BoardUiIds.Ui ui = ExecHomeUiIds.of(req, !detail ? ExecHomeUiIds.EVSCHED_SAVE : ceremony ? ExecHomeUiIds.CEREMONY_SAVE : ExecHomeUiIds.PT_SAVE);
+        boolean ceremony = detail && !stage && EventScheduleService.CEREMONY_EVENT.equals(eventCd);   // 기관 상세의 두 끝점(PT·협약식) 구분
+        BoardUiIds.Ui ui = ExecHomeUiIds.of(req, !detail ? ExecHomeUiIds.EVSCHED_SAVE : stage ? ExecHomeUiIds.STAGE_TIME_SAVE
+                : ceremony ? ExecHomeUiIds.CEREMONY_SAVE : ExecHomeUiIds.PT_SAVE);
         String bid = caseKey(bidCaseId);
         String task = EventScheduleService.taskTag(eventCd);   // 모르는 행사는 NULL(원문 저장 안 함)
         // 날짜를 보낸 요청(plan_base_rev 있음)이면 실패도 SCHED_SET(기관 상세 plan-dates 와 같은 코드·TASK 태그)로 한 줄 더 남긴다(security S3)
-        // 모르는 행사 코드(task == null)는 SCHED_SET 줄을 남기지 않는다(qa P3-3)
-        String dateTask = task != null && body != null && body.getPlanBaseRev() != null ? PrepPlanService.taskTag(eventCd) : null;
+        // 모르는 행사 코드(task == null)는 SCHED_SET 줄을 남기지 않는다(qa P3-3). 시각 전용(stage)은 날짜를 안 쓰므로 남기지 않는다.
+        String dateTask = !stage && task != null && body != null && body.getPlanBaseRev() != null ? PrepPlanService.taskTag(eventCd) : null;
         SysUser me;
         try {
             me = guard.requireActiveUser(req);
@@ -235,6 +246,7 @@ public class EventScheduleController {
         Map<String, Object> out;
         try {
             out = !detail ? svc.save(me, actor, ui, bidCaseId, eventCd, body)
+                    : stage ? svc.saveStageTime(me, actor, ui, bidCaseId, eventCd, body)
                     : ceremony ? svc.saveCeremony(me, actor, ui, bidCaseId, body) : svc.savePresentation(me, actor, ui, bidCaseId, body);
         } catch (ApiException e) {
             if (e.getStatus() != 401) { failSave(bid, PrepAudit.outcomeOf(e.getStatus()), before, task, dateTask, actor, ui); }
@@ -248,7 +260,7 @@ public class EventScheduleController {
         boolean saved = Boolean.TRUE.equals(out.get("saved"));
         boolean dateOnly = Boolean.TRUE.equals(out.get("date_saved")) && !Boolean.TRUE.equals(out.get("fields_saved"));
         String code = dateOnly ? PrepPlanService.ACT_SET : saved ? EventScheduleService.ACT_SET : EventScheduleService.ACT_SAME;   // 날짜만 저장됐으면 SCHED_SET
-        req.setAttribute(AccessLogInterceptor.DETAIL, (!detail ? "event-sched case=" : ceremony ? "ceremony-save case=" : "pt-save case=") + bid + " state=" + before
+        req.setAttribute(AccessLogInterceptor.DETAIL, (!detail ? "event-sched case=" : stage ? "stage-time-save case=" : ceremony ?"ceremony-save case=" : "pt-save case=") + bid + " state=" + before
                 + " code=" + code + " ev=" + (task == null ? "-" : task)
                 + " date=" + (Boolean.TRUE.equals(out.get("date_saved")) ? 1 : 0));   // 날짜 값은 싣지 않는다
         return noStore(out);

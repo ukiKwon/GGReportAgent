@@ -103,7 +103,7 @@ public class EventScheduleService {
 
     @Transactional
     public Map<String, Object> save(SysUser me, Actor actor, BoardUiIds.Ui ui, String bidCaseId, String eventRaw, EventSchedIn in) {
-        return saveInternal(me, actor, ui, bidCaseId, eventRaw, in, false);
+        return saveInternal(me, actor, ui, bidCaseId, eventRaw, in, false, false);
     }
 
     /**
@@ -112,7 +112,7 @@ public class EventScheduleService {
      */
     @Transactional
     public Map<String, Object> savePresentation(SysUser me, Actor actor, BoardUiIds.Ui ui, String bidCaseId, EventSchedIn in) {
-        return saveInternal(me, actor, ui, bidCaseId, EventSchedules.PT, in, true);
+        return saveInternal(me, actor, ui, bidCaseId, EventSchedules.PT, in, true, false);
     }
 
     /** 12-11 기관 상세 '협약식' 저장이 쓰는 행사 코드(컨트롤러용 공개 상수). */
@@ -121,10 +121,19 @@ public class EventScheduleService {
     /** 12-11 기관 상세 '협약식' 일시·장소 저장 — PT 와 같은 규칙(참석·메모 보존, 첫 날짜 허용, 응답에 메모·참석 없음). */
     @Transactional
     public Map<String, Object> saveCeremony(SysUser me, Actor actor, BoardUiIds.Ui ui, String bidCaseId, EventSchedIn in) {
-        return saveInternal(me, actor, ui, bidCaseId, EventSchedules.CEREMONY, in, true);
+        return saveInternal(me, actor, ui, bidCaseId, EventSchedules.CEREMONY, in, true, false);
     }
 
-    private Map<String, Object> saveInternal(SysUser me, Actor actor, BoardUiIds.Ui ui, String bidCaseId, String eventRaw, EventSchedIn in, boolean detail) {
+    /**
+     * 12-14 기관 상세 세 단계(금리승인·출연금심의위원회·이사회) 개최 시작 시각 저장 — 시각만(날짜는 plan-dates).
+     * 장소·참석·메모는 현재 개정 값 보존. 활성 담당만(403), 세 단계가 아니면 404. 이사회 결과 등록 뒤에도 서버는 허용(시각은 결과값이 아니다).
+     */
+    @Transactional
+    public Map<String, Object> saveStageTime(SysUser me, Actor actor, BoardUiIds.Ui ui, String bidCaseId, String eventRaw, EventSchedIn in) {
+        return saveInternal(me, actor, ui, bidCaseId, eventRaw, in, true, true);
+    }
+
+    private Map<String, Object> saveInternal(SysUser me, Actor actor, BoardUiIds.Ui ui, String bidCaseId, String eventRaw, EventSchedIn in, boolean detail, boolean stage) {
         if (!EventSchedules.mayWriteRole(me)) { throw new ApiException(403, DENY); }
         boolean wellFormed = bidCaseId != null && bidCaseId.matches("[A-Za-z0-9._-]{1,64}");
         String state = wellFormed ? preps.selectStateForUpdate(bidCaseId) : null;   // 이 트랜잭션의 첫 문장 — 앞에 일반 SELECT 를 넣지 말 것
@@ -137,11 +146,16 @@ public class EventScheduleService {
         if (!EventSchedules.canEdit(me, reach, assignments.inReach(p, reach, null), active)) { throw new ApiException(403, DENY); }
         String ev = EventSchedules.eventOf(eventRaw);
         if (ev == null) { throw ApiException.notFound("event not found"); }
+        if (stage) {
+            if (!EventSchedules.STAGE_EVENTS.contains(ev)) { throw ApiException.notFound("event not found"); }
+            if (!active.contains(me.getEmpNo())) { throw new ApiException(403, DENY); }   // plan-dates 와 같은 범위 — 활성 담당만
+        }
         if (ui == null || !ui.isValid()) {   // 결재 끝난 건의 쓰기 — 누가·어느 화면·어느 버튼(사용자 불변 규칙)
             throw EventSchedules.coded(400, "UI_ID_REQUIRED", "화면 식별 정보(X-Screen-Id·X-Button-Id)가 필요합니다.");
         }
         int baseRev = EventSchedules.requiredRevision(in);
         EventSchedules.DateIn dv = EventSchedules.validateDate(in, ev);   // plan_base_rev 없으면 날짜 그대로(옛 화면 호환)
+        if (stage) { dv = EventSchedules.NO_DATE; }   // 12-14 시각 전용 — 날짜는 건드리지 않는다
         if (!PrepBoardService.CHECK_STATES.contains(state)) {
             throw EventSchedules.coded(409, "STATE_CHANGED", "그 사이 상태가 바뀌었습니다. 새로 고친 뒤 다시 시도하세요.");
         }
@@ -155,7 +169,7 @@ public class EventScheduleService {
         EventSched cur = mapper.selectCurrentOne(bidCaseId, ev);
         int curRev = cur == null ? 0 : cur.getRevNo();
         if (curRev != baseRev) { throw stale(); }
-        if (detail) { in = EventSchedules.keepOthers(in, cur); }   // validate 전에 — 참석·메모는 현재 값 유지
+        if (detail) { in = EventSchedules.keepOthers(in, cur, stage); }   // validate 전에 — 참석·메모는 현재 값 유지
         Map<String, String> depts = deptNames();
         Set<String> selectableDepts = new HashSet<String>(depts.keySet());
         // 기존 개정의 비활성 부서는 유지할 수 있다. 다른 비활성 부서를 새로 지정할 수 없다.
@@ -163,6 +177,9 @@ public class EventScheduleService {
         EventSchedules.Input v = EventSchedules.validate(in, selectableDepts);
         // 지금 날짜 — PrepPlanService.save 와 같은 값(개정이 없으면 이사회는 옛 자료 날짜, rev 0). 건 행 잠금 뒤라 일반 읽기로 충분.
         PrepMeetingDates.Meeting pm = meetings.resolveOne(bidCaseId, ev, false);
+        if (stage && v.startTime != null && pm.date == null) {   // 날짜 없으면 시각 불가 — 비우기만 허용
+            throw EventSchedules.coded(400, "TIME_NEEDS_DATE", "개최일자를 먼저 저장해 주세요.");
+        }
         boolean dateChanged = dv.touch && !((pm.date == null ? dv.date == null : pm.date.equals(dv.date)) && pm.tbd == dv.tbd);
         if (dateChanged) {
             requireDateAllowed(ev, me, active, pm, detail);
