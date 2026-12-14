@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — 한국수치모델개발원 기관장</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+code{background:#f0efeb;padding:0 4px;border-radius:2px}
+</style></head><body>
+<header><h1>한국수치모델개발원 기관장 시험 안내</h1><p>main · 계정: 김영업 3918264 · 이 PC(로컬 DB)에는 적재 완료, 다른 시연 PC는 아래 절차 필요</p></header>
+<main>
+<div class="c"><h2>이 PC에서 보기 (적재 완료)</h2><div class="meta">서버 재기동 불필요</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>김영업 → 예상 공고현황 → 한국수치모델개발원</td><td>[기관장 보기]</td><td>박훈 · 원장 카드와 사진. 학력·경력은 비어 있고 '미확인'으로 알림(공식 약력 미확보)</td><td class="chk"><input type="checkbox"></td></tr></table></div>
+<div class="c"><h2>다른 시연 PC에서 옮기기</h2><div class="meta">기관장 값은 git이 아니라 DB에 있다 → 저장소 파일 heads.json을 돌려 넣는다</div>
+<table>
+<tr><th>1</th><td><code>git pull</code> 후 DB 026·027·055 적용 여부 확인(<code>apply-mysql.mjs --status</code>), 8080 기동</td><td></td><td class="chk"><input type="checkbox"></td></tr>
+<tr><th>2</th><td>사진 허용 코드 LOCAL_ONLY가 필요: <code>kgi-ggreport-web/tools/db/local-only/L01_photo_license_local.sql</code> (로컬 전용, 내부망·운영 적용 금지)</td><td></td><td class="chk"><input type="checkbox"></td></tr>
+<tr><th>3</th><td>저장소 루트에서 <code>python -m collector.heads.load_heads --only g2b-B555598</code></td><td><code>"added": 1, "photo": 1</code></td><td class="chk"><input type="checkbox"></td></tr>
+<tr><th>참고</th><td>사진 원본은 git 밖이라 3단계가 공식 누리집에서 내려받는다. 이미 기관장이 있으면 건너뛴다. 공공누리 표시 미확인 사진이므로 로컬 시연 전용</td><td></td><td></td></tr>
+</table></div>
+</main></body></html>

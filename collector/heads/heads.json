@@ -3627,6 +3627,34 @@
     "제29·30대 수원시장"
    ],
    "photo": null
+  },
+  {
+   "institution_id": "g2b-B555598",
+   "name": "박훈",
+   "position": "원장",
+   "acting": false,
+   "source": {
+    "kind": "HOMEPAGE",
+    "title": "한국수치모델개발원 원장 인사말(제1대 원장, 2026-09 취임 표기)",
+    "url": "https://www.kiaps.org/about/greetings",
+    "checked_on": "2026-12-14"
+   },
+   "items_source": {
+    "kind": "HOMEPAGE",
+    "title": "한국수치모델개발원 원장 인사말(제1대 원장, 2026-09 취임 표기)",
+    "url": "https://www.kiaps.org/about/greetings",
+    "checked_on": "2026-12-14"
+   },
+   "edu": [],
+   "career": [],
+   "photo": {
+    "url": "https://www.kiaps.org/assets/images/pages/about/greetings-director.png",
+    "license": "LOCAL_ONLY",
+    "src_kind": "HOMEPAGE",
+    "src_title": "한국수치모델개발원 원장 인사말(공공누리 표시 미확인 — 로컬 작업용)",
+    "page": "https://www.kiaps.org/about/greetings",
+    "checked_on": "2026-12-14"
+   }
   }
  ]
 }
