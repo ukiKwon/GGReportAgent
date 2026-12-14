@@ -4,6 +4,7 @@ import com.kbstar.kgi.ggreport.web.config.AccessLogInterceptor;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.dto.PrepBoardIn;
 import com.kbstar.kgi.ggreport.web.service.PrepAudit;
+import com.kbstar.kgi.ggreport.web.service.PrepBoardItView;
 import com.kbstar.kgi.ggreport.web.service.PrepBoardService;
 import com.kbstar.kgi.ggreport.web.service.PrepLostFinishService;
 import com.kbstar.kgi.ggreport.web.service.PrepService;
@@ -29,6 +30,7 @@ import java.util.Map;
  * 거부·실패 줄 TASK_CD = 요청 범위(형식 맞을 때만, 아니면 NULL), 성공 줄 = 실제 적용 범위.
  * 체크 성공 줄은 서비스가 저장과 같은 트랜잭션에, 목록 성공 줄과 모든 실패 줄은 여기서 따로 커밋한다(성공 줄 실패 = 500, fail-closed).
  * 접근 이력 DETAIL 에는 줄 수·건·상태·행위·열 코드만(아이콘 값·날짜·이름·쿼리값 없음). ⚠️ X-Emp-No·X-Screen-Id·X-Button-Id 는 자기신고다.
+ * NEXT 200 — 전산팀·전산팀장은 PrepBoardItView(짧은 표, 2구간만, 요약 줄 TASK_CD = SCOPE_IT_MINE|SCOPE_IT_TEAM, DETAIL 끝에 view=IT). 체크 PUT 은 그대로 영업 담당만(전산은 canList 403).
  *
  * ⚠️ 이 컨트롤러(와 두 메서드)에 @Transactional 을 붙이지 말 것 — 체크 저장의 base_rev 검사는 "건 행 잠금 뒤 첫 일반 SELECT 가 읽기 시점을 만든다"는 데
  * 기대고 있다(MySQL REPEATABLE READ). 컨트롤러에 트랜잭션이 생기면 prep.stateOf 가 잠금 앞에서 읽기 시점을 만들어 base_rev 가 헛돌고 PK 만 막는다.
@@ -44,9 +46,10 @@ public class PrepBoardController {
     private final PrepService prep;
     private final PrepAudit audit;
     private final MenuGuard guard;
+    private final PrepBoardItView itBoard;   // NEXT 200 — 전산 짧은 표(영업 표와 응답 분리)
 
-    public PrepBoardController(PrepBoardService board, PrepService prep, PrepAudit audit, MenuGuard guard) {
-        this.board = board; this.prep = prep; this.audit = audit; this.guard = guard;
+    public PrepBoardController(PrepBoardService board, PrepService prep, PrepAudit audit, MenuGuard guard, PrepBoardItView itBoard) {
+        this.board = board; this.prep = prep; this.audit = audit; this.guard = guard; this.itBoard = itBoard;
     }
 
     @GetMapping("/prep-board")
@@ -66,18 +69,21 @@ public class PrepBoardController {
             throw e;
         }
         Map<String, Object> out;
+        boolean itView = PrepBoardItView.canListIt(me);   // 전산팀·전산팀장 = 짧은 표. 그 밖은 영업 표(디자이너·관리 계열은 그쪽 403 그대로)
+        String failTag = itView ? null : scopeTag;   // 전산은 요청 범위 값을 쓰지 않는다(성공 줄은 SCOPE_IT_*) — security F3
         try {
-            out = board.list(me, all, scope);
+            out = itView ? itBoard.list(me, all, scope) : board.list(me, all, scope);
         } catch (ApiException e) {
-            fail(NO_CASE, act, PrepAudit.outcomeOf(e.getStatus()), NO_CASE, scopeTag, actor, ui);   // 400 BAD_SCOPE 는 scopeTag=null
+            fail(NO_CASE, act, PrepAudit.outcomeOf(e.getStatus()), NO_CASE, failTag, actor, ui);   // 400 BAD_SCOPE 는 scopeTag=null
             if (e.getStatus() == 403) { throw guard.denied(req, e); }
             throw e;
         } catch (RuntimeException e) {
-            fail(NO_CASE, act, "ERROR", NO_CASE, scopeTag, actor, ui);
+            fail(NO_CASE, act, "ERROR", NO_CASE, failTag, actor, ui);
             throw e;
         }
         List<String[]> seen = PrepBoardService.auditRows(out);
-        String applied = PrepBoardService.scopeTag((String) out.get("scope"));   // 기본값을 썼어도 실제 적용 범위를 남긴다
+        String applied = itView ? PrepBoardItView.auditTag((String) out.get("scope"))   // SCOPE_IT_MINE|SCOPE_IT_TEAM — 감사에서 전산 열람을 구분
+                : PrepBoardService.scopeTag((String) out.get("scope"));   // 기본값을 썼어도 실제 적용 범위를 남긴다
         try {
             audit.recordList(act, PrepBoardService.ACT_LIST_ROW, seen, applied, actor, ui);
         } catch (RuntimeException e) {
@@ -85,7 +91,8 @@ public class PrepBoardController {
             fail(NO_CASE, act, "ERROR", NO_CASE, applied, actor, ui);   // PrepAudit 머리 규칙(NEXT 70) — 성공 줄 기록 실패도 ERROR 한 줄(security 11-23)
             throw e;
         }
-        req.setAttribute(AccessLogInterceptor.DETAIL, "prep-board rows=" + ((List<?>) out.get("rows")).size() + " audited=" + seen.size());
+        req.setAttribute(AccessLogInterceptor.DETAIL, "prep-board rows=" + ((List<?>) out.get("rows")).size() + " audited=" + seen.size()
+                + (itView ? " view=IT" : ""));
         return out;
     }
 

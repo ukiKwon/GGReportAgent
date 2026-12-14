@@ -21,7 +21,8 @@
 
   prep.SOON_ID = 'soon:사전준비';                      // nav.PREP_ID와 같아야 한다(테스트가 대조)
   prep.VIEW_ROLES = ['영업팀', '영업팀장', '영업부장'];   // nav.TEAM_ROLES와 같아야 한다
-  prep.CONFIRM_ROLES = ['영업팀', '영업팀장'];          // 제안 확정은 영업부장이 하지 않는다
+  prep.IT_ROLES = ['전산팀', '전산팀장'];                // 전산 짧은 표(prepboard)로 이 화면에 들어온다 — 관문만 통과, 지도 팝오버·확정은 영업 전용 그대로
+  prep.CONFIRM_ROLES =['영업팀', '영업팀장'];          // 제안 확정은 영업부장이 하지 않는다
   prep.LEAD = '영업팀장';
   prep.T1_NAME = '기관 선정 입찰참여 관련 요약';
   prep.MAX = 10;
@@ -257,7 +258,7 @@
     const c = ctx || {};
     if (!c.serverMode) return { kind: 'file', text: T.file };
     if (!c.emp) return { kind: 'login', text: T.login };
-    if (c.direct !== true && !prep.canView(c.role)) return { kind: 'forbidden', text: T.forbidden(c.roleLabel) };
+    if (c.direct !== true && !prep.canView(c.role) && prep.IT_ROLES.indexOf(str(c.role).trim()) < 0) return { kind: 'forbidden', text: T.forbidden(c.roleLabel) };
     return null;
   };
 

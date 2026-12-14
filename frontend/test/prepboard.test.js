@@ -763,7 +763,7 @@ test('소스 규칙: 저장소·자동 새로고침·confirm·외부 주소·새
   assert.ok(SRC.indexOf("pb.SCREEN = 'prep_dashboard'") > 0);
   assert.ok(SRC.indexOf("ui(finish ? pb.FIN_BUTTON : 'dash_check')") > 0 && SRC.indexOf('function ui(button) { return { screen: pb.SCREEN, button: button }; }') > 0);
   assert.ok(/load\(x\.reload \? 'refresh' : 'open'/.test(SRC) && /load\('refresh'\)/.test(SRC));
-  assert.ok(SRC.indexOf("hooks.req('GET', pb.boardUrl(B.scope, B.ended), undefined, ui(button))") > 0);
+  assert.ok(SRC.indexOf("hooks.req('GET', pb.boardUrl(B.view === 'IT' ? '' : B.scope, B.ended), undefined, ui(button))") > 0);   // 전산 짧은 표는 scope를 보내지 않는다(12-15)
   assert.ok(!/B\.who|el\('pb-who'\)|WHO_MINE|whoOptions/.test(SRC), '담당자 거르기 없음');
   assert.strictEqual((SRC.match(/\.is_mine/g) || []).length, 0, 'is_mine은 화면에서 쓰지 않는다(범위는 서버가 거른다)');
   assert.ok(SRC.indexOf("'/prep/board-checks/'") > 0 && /'PUT', '\/bidcases\//.test(SRC));
@@ -1467,4 +1467,208 @@ test('현황표는 이전 서버 응답에도 금리승인 열만 표시한다',
   assert.deepStrictEqual(shown.map(function (c) { return [c.col_cd, c.label]; }), [
     ['FIN_COMMITTEE', '금리승인'], ['BIZ_COMMITTEE', '출연금심의위원회'],
   ]);
+});
+
+// ── 전산 짧은 표(view:'IT', 12-15 NEXT 200) ──
+// 서버 proposal_cols 6칸(PrepBoardItView): PROPOSAL·SUBMIT_DOCS·SUBMIT_MONITOR·SUBMIT_PROPERTY·PROPOSAL_SUBMIT·PT
+const IT_COLS = [
+  { col_cd: 'PROPOSAL', label: '제안서', group_cd: null, group_label: null },
+  { col_cd: 'SUBMIT_DOCS', label: '제출서류', group_cd: null, group_label: null },
+  { col_cd: 'SUBMIT_MONITOR', label: '감시', group_cd: 'SUBMIT_APPR', group_label: '제안서제출품의' },
+  { col_cd: 'SUBMIT_PROPERTY', label: '재산상이익', group_cd: 'SUBMIT_APPR', group_label: '제안서제출품의' },
+  { col_cd: 'PROPOSAL_SUBMIT', label: '제안서 제출', group_cd: null, group_label: null },
+  { col_cd: 'PT', label: 'PT', group_cd: null, group_label: null },
+];
+function itRow(o) {
+  return Object.assign({ bid_case_id: 'B1', institution_id: 'I1', institution_name: '청주시', bid_subject_name: '2금고', bid_title: '2027년 금고 지정 공고', state_cd: 'IN_PROGRESS',
+    state_name: '사전준비 중', ended: false, proposal_due: '2026-12-20', proposal_due_tbd: false, notice_due: '2027-01-10', proposal_state: 'PROGRESS',
+    cells: { PROPOSAL: { mark_cd: 'DONE', marked_on: '2026-12-10' }, SUBMIT_DOCS: { mark_cd: 'IN_PROGRESS', marked_on: '2026-12-11' }, PT: { mark_cd: 'NA', marked_on: null } },
+    it_assignee_names: null, is_mine: true, can_view: true }, o || {});
+}
+function itData(rows, extra) {
+  return Object.assign({ view: 'IT', scope: 'mine', scope_default: 'mine', team_resolved: true, today: '2026-12-15', proposal_cols: IT_COLS, truncated: false, rows: rows }, extra || {});
+}
+const IT_X = pb.itColumns(IT_COLS);
+
+test('IT 열 정의: proposal_cols 6칸을 그대로(순서·이름), 묶음 이름표와 fullLabel은 colInfos가 만든다', function () {
+  assert.deepStrictEqual(IT_X.columns.map(function (c) { return c.col_cd; }), ['PROPOSAL', 'SUBMIT_DOCS', 'SUBMIT_MONITOR', 'SUBMIT_PROPERTY', 'PROPOSAL_SUBMIT', 'PT']);
+  assert.deepStrictEqual(IT_X.groups, { SUBMIT_APPR: '제안서제출품의' });
+  const infos = pb.colInfos(IT_X.columns, IT_X.groups);
+  assert.strictEqual(infos[2].fullLabel, '제안서제출품의 › 감시');
+  assert.ok(pb.isIt({ view: 'IT' }) && !pb.isIt({ view: 'SALES' }) && !pb.isIt(null) && !pb.isIt({}));
+  assert.deepStrictEqual(pb.itColumns(null), { columns: [], groups: {} });
+});
+
+test('IT 머리: 열 이름(추진 단계)·묶음 \'제안서 작성\' colspan 6 아래에 서버 칸 6개, 고정 열은 rowspan 2', function () {
+  const h = pb.itHeadHtml(IT_X.columns, IT_X.groups);
+  assert.ok(h.indexOf('colspan="6"') > 0 && h.indexOf('>제안서 작성</th>') > 0);
+  assert.ok(h.indexOf('>추진 단계</th>') > 0 && h.indexOf('>단계</th>') < 0 && h.indexOf('>공고 마감</th>') > 0 && h.indexOf('제안서<br>작성기한') > 0);
+  ['제안서', '제출서류', '감시', '재산상이익', '제안서 제출', 'PT'].forEach(function (l) { assert.ok(h.indexOf('<th scope="col"') >= 0 && h.indexOf('>' + l + '</th>') > 0, l); });
+  assert.strictEqual((h.match(/rowspan="2"/g) || []).length, 5, '기관·공고명·작성기한·공고 마감·추진 단계');
+  assert.ok(pb.itHeadHtml([], {}).indexOf('colspan') < 0, '칸을 모르면 묶음 머리 없이 고정 열만');
+});
+
+test('IT 날짜 칸: 임박·지남은 글자와 data-due, 끝난 줄은 칠하지 않음, 없으면 미입력·미정, 다른 해는 YY년 줄', function () {
+  assert.deepStrictEqual(pb.itDueView('2026-12-17', false, 'DUE_SOON', false, '2026-12-15'), { date: '2026-12-17', tbd: false, level: 'soon', year: '' });
+  assert.strictEqual(pb.itDueView('2026-12-10', false, 'OVERDUE', false, '2026-12-15').level, 'late');
+  assert.strictEqual(pb.itDueView('2026-12-10', false, 'OVERDUE', true, '2026-12-15').level, '', '끝난 건은 지남을 칠하지 않는다');
+  assert.strictEqual(pb.itDueView('2027-01-10', false, 'PROGRESS', false, '2026-12-15').year, '27년');
+  const r = pb.itRowHtml({ row: itRow({ proposal_due: '2026-12-17', proposal_state: 'DUE_SOON' }), infos: pb.colInfos(IT_X.columns, IT_X.groups), today: '2026-12-15', r: 0 });
+  assert.ok(r.indexOf('data-due="soon"') > 0 && r.indexOf('임박') > 0 && r.indexOf('>12-17<') > 0 && r.indexOf('제안서 작성기한: 2026-12-17, 임박') > 0);
+  assert.ok(r.indexOf('>27년<') > 0 && r.indexOf('>01-10<') > 0, '공고 마감은 다른 해라 YY년');
+  const none = pb.itRowHtml({ row: itRow({ proposal_due: null, proposal_due_tbd: true, notice_due: null }), infos: [], today: '2026-12-15', r: 0 });
+  assert.ok(none.indexOf('>미정<') > 0 && none.indexOf('>미입력<') > 0 && none.indexOf('data-due') < 0);
+  const late = pb.itRowHtml({ row: itRow({ proposal_due: '2026-12-10', proposal_state: 'OVERDUE' }), infos: [], today: '2026-12-15', r: 0 });
+  assert.ok(late.indexOf('data-due="late"') > 0 && late.indexOf('지남') > 0);
+  const ended = pb.itRowHtml({ row: itRow({ ended: true, state_name: '확정 취소', proposal_state: 'OVERDUE', proposal_due: '2026-12-10' }), infos: [], today: '2026-12-15', r: 0 });
+  assert.ok(ended.indexOf('data-due') < 0 && ended.indexOf('class="is-ended"') > 0 && ended.indexOf('pb-chip') > 0);
+});
+
+test('IT 상태 칸: 영업 표와 같은 .pb-in·글리프·바탕, 손 단추·칸 메뉴 없음(aria-readonly), 날짜는 말풍선·낭독에만', function () {
+  const infos = pb.colInfos(IT_X.columns, IT_X.groups);
+  const tr = pb.itRowHtml({ row: itRow(), infos: infos, today: '2026-12-15', r: 2 });
+  assert.ok(tr.indexOf('<table') < 0 && (tr.match(/data-col="(PROPOSAL|SUBMIT_DOCS|SUBMIT_MONITOR|SUBMIT_PROPERTY|PROPOSAL_SUBMIT|PT)"/g) || []).length === 6);
+  assert.ok(tr.indexOf('pb-mk') < 0 && tr.indexOf('aria-haspopup') < 0 && tr.indexOf('role="gridcell" aria-readonly="true"') > 0);
+  assert.ok(tr.indexOf('data-col="PROPOSAL" data-mk="DONE"') > 0 && tr.indexOf('data-col="SUBMIT_DOCS" data-mk="IN_PROGRESS"') > 0);
+  assert.ok(tr.indexOf('data-col="PT" data-mk') < 0 && tr.indexOf('data-col="SUBMIT_MONITOR" data-mk') < 0, '비대상·시작 전은 바탕 없음');
+  assert.ok(tr.indexOf('class="pb-g done"') > 0 && tr.indexOf('class="pb-g prog"') > 0 && tr.indexOf('class="pb-g na"') > 0);
+  assert.ok(tr.indexOf('청주시 제안서: 완료, 2026-12-10') > 0 && tr.indexOf('청주시 제안서제출품의 › 감시: 시작 전') > 0);
+  assert.ok(tr.indexOf('>2026-12-10<') < 0 && tr.indexOf('pb-dt">12-10') < 0, '칸 안에는 날짜를 적지 않는다');
+  assert.ok(tr.indexOf('data-r="2" data-c="0"') > 0 && tr.indexOf('data-r="2" data-c="5"') > 0 && tr.indexOf('data-r="2" data-c="10"') > 0, '키보드 위치: 이름 0, 고정 열 1~4, 서버 칸 5~10');
+  const ended = pb.itRowHtml({ row: itRow({ ended: true }), infos: infos, today: '2026-12-15', r: 0 });
+  assert.ok(ended.indexOf('data-mk') < 0, '끝난 줄은 칸 색 없음');
+  assert.ok(pb.itCellHtml({ info: infos[0], row: itRow({ cells: { PROPOSAL: { mark_cd: 'WON' } } }), r: 0, c: 5 }).indexOf('data-mk') < 0, '모르는 값은 시작 전');
+});
+
+test('IT 기관 칸: can_view이면 링크 단추, 아니면 글자(.pb-nm-t)와 말풍선, 전산팀장은 작은 글자로 담당 이름(null이면 생략), 칩은 끝난 건만', function () {
+  const infos = pb.colInfos(IT_X.columns, IT_X.groups);
+  const on = pb.itRowHtml({ row: itRow(), infos: infos, today: '2026-12-15', r: 0 });
+  assert.ok(on.indexOf('<button type="button" class="pb-nm" data-pb="open"') > 0 && on.indexOf('pb-nm-t') < 0 && on.indexOf('pb-asg') < 0 && on.indexOf('pb-chip') < 0);
+  const off = pb.itRowHtml({ row: itRow({ can_view: false, it_assignee_names: ['김하나', '이<둘>'] }), infos: infos, today: '2026-12-15', r: 0 });
+  assert.ok(off.indexOf('<span class="pb-nm-t">청주시</span>') > 0 && off.indexOf('data-pb="open"') < 0 && off.indexOf('title="' + pb.T.itNoView + '"') > 0);
+  assert.ok(off.indexOf('<span class="pb-lb pb-asg">김하나, 이&lt;둘&gt;</span>') > 0, '담당 이름은 이스케이프');
+  assert.strictEqual(pb.itNames(['  ', '가', null, '나']), '가, 나');
+  assert.strictEqual(pb.itNames('한 사람'), '한 사람');
+  assert.strictEqual(pb.itNames(null) + pb.itNames(undefined) + pb.itNames(5), '');
+});
+
+test('IT 공고명 칸: 공고 전이면 칩 \'아직 입찰 공고 전\' + 입찰 대상, 있으면 제목(말풍선에 전체)', function () {
+  const infos = [];
+  const pre = pb.itRowHtml({ row: itRow({ bid_title: null }), infos: infos, today: '2026-12-15', r: 0 });
+  assert.ok(pre.indexOf('pb-it-none">아직 입찰 공고 전<') > 0 && pre.indexOf('<span class="pb-lb">2금고</span>') > 0 && pre.indexOf('pb-it-t') < 0);
+  const has1 = pb.itRowHtml({ row: itRow(), infos: infos, today: '2026-12-15', r: 0 });
+  assert.ok(has1.indexOf('<span class="pb-it-t">2027년 금고 지정 공고</span>') > 0 && has1.indexOf('title="2금고 · 2027년 금고 지정 공고"') > 0 && has1.indexOf('아직 입찰 공고 전') < 0);
+  assert.ok(has1.indexOf('class="pb-it-s"') > 0 && has1.indexOf('>사전준비 중</td>') > 0);
+});
+
+test('IT 표·빈 표·스켈레톤: 0건은 tr.tb-empty 한 줄(팀원·팀장 문구), 검색 0건은 기존 문구, 스켈레톤은 머리 진짜 + 5줄(서버 칸은 막대 없음)', function () {
+  assert.strictEqual(pb.itEmptyText(0, 0, { scope: 'mine' }), '나에게 배정된 제안서 작성 건이 없습니다.');
+  assert.strictEqual(pb.itEmptyText(0, 0, { scope: 'team' }), '팀에 배정된 제안서 작성 건이 없습니다.');
+  assert.strictEqual(pb.itEmptyText(0, 0, { scope: 'dept' }), '팀에 배정된 제안서 작성 건이 없습니다.');
+  assert.strictEqual(pb.itEmptyText(3, 0, { q: '강남', scope: 'mine' }), '조건에 맞는 기관이 없습니다.');
+  assert.strictEqual(pb.itEmptyText(3, 3, { q: '', scope: 'mine' }), '');
+  const em = pb.tableHtml({ view: 'IT', columns: IT_X.columns, groups: IT_X.groups, rows: [], today: '2026-12-15', emptyText: pb.T.itEmptyMine });
+  assert.ok(em.indexOf('class="tb-empty"') > 0 && em.indexOf(pb.T.itEmptyMine) > 0 && em.indexOf('colspan="11"') > 0 && em.indexOf('<thead>') > 0 && em.indexOf('data-pb="') < 0, '단추 없음, 머리는 그대로');
+  const t = pb.tableHtml({ view: 'IT', columns: IT_X.columns, groups: IT_X.groups, rows: [itRow(), itRow({ bid_case_id: 'B2' })], today: '2026-12-15' });
+  assert.ok(t.indexOf('role="grid" aria-readonly="true"') > 0 && t.indexOf('aria-colcount="11"') > 0 && t.indexOf('aria-rowcount="4"') > 0 && (t.match(/<tr data-bid=/g) || []).length === 2);
+  assert.ok(t.indexOf('pb-t pb-it') > 0 && (t.match(/<col /g) || []).length === 11);
+  const sk = pb.skeletonHtml({ view: 'IT', columns: IT_X.columns, groups: IT_X.groups }, 5);
+  assert.ok(sk.indexOf('>제안서 작성</th>') > 0 && sk.indexOf('>추진 단계</th>') > 0, '머리는 진짜 글자');
+  assert.strictEqual((sk.match(/<tr class="sk-row">/g) || []).length, 5);
+  const one = sk.split('<tr class="sk-row">')[1];
+  assert.strictEqual((one.match(/<td/g) || []).length, 10, '고정 4칸 + 서버 6칸(격자선만 있는 빈 칸)');
+  assert.ok(one.indexOf('sk-chip') > 0 && (one.match(/sk-line/g) || []).length === 4, '막대는 기관·공고명·날짜 둘뿐, 서버 칸에는 없다');
+  const first = pb.skeletonHtml({ view: 'IT', columns: [] }, 5);
+  assert.ok(first.indexOf('>추진 단계</th>') > 0 && first.indexOf('colspan') < 0);
+  assert.ok(pb.skeletonHtml({ columns: COLUMNS, groups: GROUPS }, 5).indexOf('pb-it') < 0, '영업 표 스켈레톤은 그대로');
+});
+
+test('IT 범위 이름표: 내 배정 건 / 팀원 배정 건 포함, 팀 범위를 못 정했으면 내 배정 건', function () {
+  assert.strictEqual(pb.itRangeText('mine', true), '내 배정 건');
+  assert.strictEqual(pb.itRangeText('team', true), '팀원 배정 건 포함');
+  assert.strictEqual(pb.itRangeText('dept', true), '팀원 배정 건 포함');
+  assert.strictEqual(pb.itRangeText('team', false), '내 배정 건');
+  assert.strictEqual(pb.itRangeText('', true), '내 배정 건');
+});
+
+test('IT 범례: 완료·진행·임박·지남·시작 전·비대상만 — 빗금(개설 전)·탈락 마침·이사회 설명은 숨김, 영업 범례는 그대로', function () {
+  const it = pb.legendHtml(true, 3, true, true);
+  assert.ok(it.indexOf('sw-pre') < 0 && it.indexOf('s-f') < 0 && it.indexOf('pb-lnote') < 0 && it.indexOf('이사회') < 0);
+  ['완료', '진행', '임박', '지남', '시작 전', '비대상'].forEach(function (w) { assert.ok(it.indexOf(w) > 0, w); });
+  const sales = pb.legendHtml(true, 3, true);
+  assert.ok(sales.indexOf('sw-pre') > 0 && sales.indexOf('s-f') > 0 && sales.indexOf('pb-lnote') > 0);
+});
+
+function withItEls(fn) {
+  return withDom(async function () {
+    const mk = function () { return { hidden: false, textContent: '', innerHTML: '', checked: false, setAttribute: function () {}, removeAttribute: function () {}, querySelectorAll: function () { return []; } }; };
+    const els = { 'pb-scope': mk(), 'pb-hint': mk(), 'pb-range': mk(), 'pb-range-v': mk(), 'pb-live': mk(), 'pb-err': mk(), 'pb-legend': mk(), 'pb-count': mk() };
+    els['pb-range'].hidden = true;
+    const orig = ENV.doc.getElementById;
+    ENV.doc.getElementById = function (id) { return has(els, id) ? els[id] : orig(id); };
+    try { await fn(els); } finally { ENV.doc.getElementById = orig; }
+  });
+}
+
+test('IT 화면 배선: scope 없이 요청, [내/팀/부서 작업]·안내 숨김, 범위 이름표 표시, 새로 고침·끝난 건도 scope 없음, 계정 전환 뒤 원래대로', withItEls(async function (e) {
+  const h = recHooks();
+  pb.show(h, {});
+  assert.deepStrictEqual(h.calls, ['/prep-board']);
+  h.pend[0].res(itData([itRow(), itRow({ bid_case_id: 'B2', institution_name: '진주시', can_view: false, it_assignee_names: ['김하나'] })], { scope: 'team' }));
+  await flush();
+  assert.strictEqual(e['pb-scope'].hidden, true);
+  assert.strictEqual(e['pb-hint'].hidden, true);
+  assert.strictEqual(e['pb-range'].hidden, false);
+  assert.strictEqual(e['pb-range-v'].textContent, '팀원 배정 건 포함');
+  assert.ok(ENV.box.innerHTML.indexOf('pb-t pb-it') > 0 && ENV.box.innerHTML.indexOf('청주시') > 0 && ENV.box.innerHTML.indexOf('pb-nm-t">진주시') > 0 && ENV.box.innerHTML.indexOf('pb-mk') < 0);
+  assert.strictEqual(e['pb-legend'].innerHTML.indexOf('pb-lnote'), -1);
+  ENV.L.click({ target: btnOf({ id: 'pb-refresh' }) });
+  assert.strictEqual(h.calls[1], '/prep-board', '새로 고침도 scope를 보내지 않는다');
+  h.pend[1].res(itData([itRow()], { scope: 'team' }));
+  await flush();
+  ENV.L.change({ target: { id: 'pb-ended', checked: true } });
+  assert.strictEqual(h.calls[2], '/prep-board?include_ended=true');
+  h.pend[2].res(itData([itRow()], { scope: 'team' }));
+  await flush();
+  ENV.L.click({ target: btnOf({ 'data-scope': 'dept' }) });
+  assert.strictEqual(h.calls.length, 3, '숨은 범위 단추가 어떻게든 눌려도 전산 표는 범위를 바꿔 다시 부르지 않는다');
+  pb.reset();
+  assert.strictEqual(e['pb-scope'].hidden, false);
+  assert.strictEqual(e['pb-range'].hidden, true);
+}));
+
+test('IT 0건·키보드·상세: 팀원·팀장 문구, 끝 칸은 고정 4열 + 서버 칸, 이름 링크는 줄 모양을 넘기지 않고 열고 can_view=false는 안 열린다', withItEls(async function (e) {
+  const opened = [];
+  const h = recHooks();
+  h.openCase = function (bid, name, bd) { opened.push([bid, name, bd]); };
+  pb.show(h, {});
+  h.pend[0].res(itData([], { scope: 'mine' }));
+  await flush();
+  assert.ok(ENV.box.innerHTML.indexOf('class="tb-empty"') > 0 && ENV.box.innerHTML.indexOf('나에게 배정된 제안서 작성 건이 없습니다.') > 0);
+  ENV.L.click({ target: btnOf({ id: 'pb-refresh' }) });
+  h.pend[1].res(itData([], { scope: 'team' }));
+  await flush();
+  assert.ok(ENV.box.innerHTML.indexOf('팀에 배정된 제안서 작성 건이 없습니다.') > 0);
+  ENV.L.click({ target: btnOf({ id: 'pb-refresh' }) });
+  h.pend[2].res(itData([itRow(), itRow({ bid_case_id: 'B2', institution_name: '진주시', can_view: false })], { scope: 'team' }));
+  await flush();
+  const tr = { getAttribute: function (k) { return k === 'data-bid' ? 'B1' : null; } };
+  const nm = { classList: { contains: function () { return false; } }, id: '', getAttribute: function (k) { return k === 'data-pb' ? 'open' : null; }, closest: function (s) { return s === 'button' ? nm : s === 'tr' ? tr : null; } };
+  ENV.L.click({ target: nm });
+  assert.deepStrictEqual(opened, [['B1', '청주시', null]]);
+  const tr2 = { getAttribute: function (k) { return k === 'data-bid' ? 'B2' : null; } };
+  const nm2 = { classList: { contains: function () { return false; } }, id: '', getAttribute: function (k) { return k === 'data-pb' ? 'open' : null; }, closest: function (s) { return s === 'button' ? nm2 : s === 'tr' ? tr2 : null; } };
+  ENV.L.click({ target: nm2 });
+  assert.strictEqual(opened.length, 1, 'can_view=false 줄은 열리지 않는다');
+  assert.strictEqual(pb.nextPos({ r: 0, c: 4 }, 'End', false, 2, 10).c, 10, '끝 칸 = 고정 4열 + 서버 6칸');
+  assert.ok(SRC.indexOf('rows.length, colCount())') > 0 && SRC.indexOf("B.data.view === 'IT' ? 4 : 0") > 0, '키보드 끝 칸 수는 IT면 고정 4열을 더한다');
+}));
+
+test('IT 소스 규칙: scope를 보내지 않고, 손 체크 PUT은 IT 줄에서 만들지 않으며, 새 hex·is_mine·보간 없음', function () {
+  assert.ok(SRC.indexOf("B.view === 'IT' ? '' : B.scope") > 0);
+  const it = SRC.slice(SRC.indexOf('// ── 전산 짧은 표(응답 view'), SRC.indexOf('// 칸 메뉴 마크업(규격 6-5)'));
+  assert.ok(it.length > 1000 && !/hooks\.req|\.is_mine|\bPUT\b|pb-mk|aria-haspopup/.test(it), '전산 표 마크업에는 요청·손 단추가 없다');
+  assert.ok(HTML.indexOf('id="pb-range"') > 0 && HTML.indexOf('id="pb-range-v"') > 0 && /<span class="pb-range" id="pb-range" hidden>/.test(HTML));
+  assert.ok(HTML.indexOf('> 끝난 건도 보기</label>') > 0 && HTML.indexOf('취소·중단한 건도 보기') < 0, '영업·전산이 같은 상자 문구');
+  assert.ok(/\.pb-scope\[hidden\], #pb-hint\[hidden\], #pp-board \.pb-range\[hidden\] \{ display:none; \}/.test(HTML));
 });

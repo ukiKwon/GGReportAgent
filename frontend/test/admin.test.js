@@ -169,7 +169,7 @@ test('visibleIdsFor: nav.build·limitToRole 규칙 그대로 역할별 실제 �
   assert.ok(!sales[nav.COLLECT_NOTICE_ID]);                        // 공고 자동 수집은 전산팀 계열만
   const it = admin.visibleIdsFor({ map: true }, '전산팀', nav);
   assert.ok(it[nav.COLLECT_NOTICE_ID] && it[nav.PLANS_ID]);
-  assert.ok(!it[nav.PREP_ID]);                                     // 제안 준비 대시보드는 영업 계열만
+  assert.ok(it[nav.PREP_ID]);                                      // 제안 준비 대시보드는 영업 계열 + 전산팀·전산팀장(12-15 NEXT 200, 전산은 짧은 표)
   const fin = admin.visibleIdsFor({ map: true, tasks: true }, '예산팀', nav);
   assert.ok(fin[nav.BOARD_ID] && !fin[nav.PLANS_ID] && !fin[nav.NOTICE_ID]);   // ROLE_CATS: 재무는 영업추진 준비만, 기관 사업계획은 팀 제외
   assert.deepStrictEqual(admin.visibleIdsFor({ map: false }, '영업팀', nav)[nav.NOTICE_ID], undefined);   // 키를 끄면 묶인 항목이 같이 빠진다

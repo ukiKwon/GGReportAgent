@@ -23,8 +23,8 @@ test('prep.SOON_ID === nav.PREP_ID, 열람 역할은 nav.TEAM_ROLES와 같다', 
   assert.deepStrictEqual(prep.VIEW_ROLES, nav.TEAM_ROLES);
 });
 
-test('nav 노출(사전준비): 영업팀·영업팀장·영업부장 예, 디자이너·마스터·전산팀·예산팀·역할 없음 아니오, 배지 없음', function () {
-  ['영업팀', '영업팀장', '영업부장'].forEach(function (role) {
+test('nav 노출(사전준비): 영업팀·영업팀장·영업부장·전산팀·전산팀장(12-15 NEXT 200) 예, 디자이너·마스터·예산팀·역할 없음 아니오, 배지 없음', function () {
+  ['영업팀', '영업팀장', '영업부장', '전산팀', '전산팀장'].forEach(function (role) {
     const it = find(ALL_ON, { role: role }, nav.PREP_ID);
     assert.ok(it, role);
     assert.strictEqual(nav.badgeOf(it), '');
@@ -32,7 +32,7 @@ test('nav 노출(사전준비): 영업팀·영업팀장·영업부장 예, 디�
   });
   assert.strictEqual(find(ALL_ON, { role: '디자이너' }, nav.PREP_ID), null);
   assert.strictEqual(find(ALL_ON, { role: '영업팀', master: true }, nav.PREP_ID), null);
-  ['전산팀', '전산팀장', '예산팀', '예산팀장', ''].forEach(function (role) {
+  ['예산팀', '예산팀장', ''].forEach(function (role) {
     assert.strictEqual(find(ALL_ON, { role: role }, nav.PREP_ID), null, role);
   });
 });
@@ -795,6 +795,16 @@ test('gateOf: 서버 없음 → 로그인 → 권한 순', function () {
   assert.strictEqual(prep.gateOf({ serverMode: true, emp: '', role: '영업팀' }).kind, 'login');
   assert.strictEqual(prep.gateOf({ serverMode: true, emp: '1', role: '디자이너', roleLabel: '디자이너' }).kind, 'forbidden');
   assert.strictEqual(prep.gateOf({ serverMode: true, emp: '1', role: '영업부장' }), null);
+});
+
+test('gateOf: 전산팀·전산팀장은 통과(12-15 NEXT 200), 디자이너·예산팀은 계속 막힘, 열람·팝오버 역할은 영업 전용 그대로', function () {
+  assert.deepStrictEqual(prep.IT_ROLES, ['전산팀', '전산팀장']);
+  assert.strictEqual(prep.gateOf({ serverMode: true, emp: '1', role: '전산팀' }), null);
+  assert.strictEqual(prep.gateOf({ serverMode: true, emp: '1', role: '전산팀장' }), null);
+  assert.strictEqual(prep.gateOf({ serverMode: true, emp: '1', role: '디자이너', roleLabel: '디자이너' }).kind, 'forbidden');
+  assert.strictEqual(prep.gateOf({ serverMode: true, emp: '1', role: '예산팀', roleLabel: '예산팀' }).kind, 'forbidden');
+  assert.strictEqual(prep.gateOf({ serverMode: true, emp: '', role: '전산팀' }).kind, 'login');
+  assert.strictEqual(prep.canView('전산팀'), false);
 });
 
 test('render.popRawHtml: 접힌 원본 정보 줄(규격 §6-B) — 내부 칸(지역코드·경도·위도)은 보이지 않고 누락만 알린다', function () {

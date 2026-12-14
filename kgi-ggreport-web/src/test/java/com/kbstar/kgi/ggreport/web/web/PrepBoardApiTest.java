@@ -338,11 +338,13 @@ public class PrepBoardApiTest {
     }
 
     @Test
-    public void D5_디자이너와_관리자는_403이고_거부_감사가_남는다() throws Exception {
-        for (String emp : new String[]{DESIGNER, ADMIN}) {
-            assertEquals(403, list(emp, null, "open").getResponse().getStatus());
-            assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD='DASH_LIST' AND OUTCOME='DENIED' AND ACTOR_EMP_NO=?", emp));
-        }
+    public void D5_디자이너는_403이고_거부_감사가_남는다_전산팀인_관리자는_전산_짧은_표() throws Exception {
+        assertEquals(403, list(DESIGNER, null, "open").getResponse().getStatus());
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD='DASH_LIST' AND OUTCOME='DENIED' AND ACTOR_EMP_NO=?", DESIGNER));
+        MvcResult it = list(ADMIN, null, "open");   // NEXT 200 — ADMIN 계정의 역할은 '전산팀'
+        assertEquals(200, it.getResponse().getStatus());
+        assertEquals("IT", json(it).path("view").asText());
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD='DASH_LIST' AND OUTCOME='DENIED' AND ACTOR_EMP_NO=?", ADMIN));
     }
 
     @Test

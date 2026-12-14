@@ -83,4 +83,7 @@ public interface ItAssignMapper {
 
     /** NEXT 196 F1 — 그 종류 배정 이력 수(해제 포함, 해제는 ACTIVE_YN=0 으로 남는다). */
     int countEverKind(@Param("bidCaseId") String bidCaseId, @Param("kind") String kind);
+
+    /** NEXT 200 — 이 사람들 중 누군가가 지금 활성으로 배정된 그 종류(IT/DS)의 목표(GOAL) 건 번호(번호순). empNos 는 비어 있지 않게(500 이하) 부른다. 사람 열은 읽지 않는다. */
+    List<String> selectActiveGoalCasesOfEmps(@Param("kindCd") String kindCd, @Param("empNos") List<String> empNos);
 }

@@ -130,7 +130,7 @@
     // 협약준비 단위 task는 메뉴 없이 제안 준비 현황 → 기관 상세 단계에서 진행한다(사용자 11-24).
     // 12-07: 소제목 '일정관리'(주요 일정·기관별 일정)를 제안 준비와 연관 업무 사이에 둔다. fixedSubs = 서버 순서 카탈로그에 없는 순서 고정 소제목(menu-order-catalog.test.js 가 인정).
     { id: 'plan', title: '영업추진 준비', subs: ['제안 준비', '일정관리', '연관 업무'], fixedSubs: ['일정관리'], soloSubs: true, items: [
-      Object.assign(soon('제안 준비', '대시보드', '', '', false, PREP_ID, TEAM_ROLES), { tabLabel: '제안 준비 현황' }),   // 메뉴 이름 대시보드(사용자 12-04 — 메뉴만, 화면 머리·탭 제목은 '제안 준비 현황' 유지)
+      Object.assign(soon('제안 준비', '대시보드', '', '', false, PREP_ID, TEAM_ROLES.concat(['전산팀', '전산팀장'])), { tabLabel: '제안 준비 현황' }),   // 메뉴 이름 대시보드(사용자 12-04 — 메뉴만, 화면 머리·탭 제목은 '제안 준비 현황' 유지). 12-15(NEXT 200): 전산팀·전산팀장도 늘 본다(서버가 view:'IT' 짧은 표를 준다)
       Object.assign(soon('일정관리', '주요 일정', '', '', false, EXEC_EVENTS_ID, EVENT_LIST_ROLES, 'map'), { orDeptHeadRoles: ['전산팀장'] }),   // 12-13: 기관IT개발부 부장(역할 전산팀장 ∧ 부장급)도 본다   // 실제 화면(eventsched.js, #evs-root) — 배지 없음, 노출 = map 키 AND 영업 3역할·임원(마스터 제외)
       soon('일정관리', '기관별 일정', '', '', false, EXEC_CASES_ID, EXEC_ROLES, 'map'),   // exechome.js — 임원·영업부장
       soon('연관 업무', '이사회 자료 작성', '',

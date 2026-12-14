@@ -317,7 +317,7 @@ test('이사회 자료 작성: 영업 계열이 아니어도 tasks 조회 권한
   const ADMIN_ONLY = ['soon:공동 작성·버전 관리', 'soon:내부 검토 의견'];
   const others = nav.build(ALL_ON, { role: '전산팀' }).reduce(function (n, c) {
     return n + c.items.filter(function (i) {
-      return i.soon && !i.pending && ADMIN_ONLY.indexOf(i.id) < 0 && i.id !== 'soon:이사회 자료' && i.id !== nav.DASH_ID && i.id !== nav.NOTICE_ID && i.id !== nav.PLANS_ID && i.id !== nav.HOME_ID && i.id !== nav.RESULTS_ID && i.id !== nav.COLLECT_NOTICE_ID && i.id !== 'soon:최종 확인·제출';
+      return i.soon && !i.pending && ADMIN_ONLY.indexOf(i.id) < 0 && i.id !== 'soon:이사회 자료' && i.id !== nav.DASH_ID && i.id !== nav.NOTICE_ID && i.id !== nav.PLANS_ID && i.id !== nav.HOME_ID && i.id !== nav.RESULTS_ID && i.id !== nav.COLLECT_NOTICE_ID && i.id !== 'soon:최종 확인·제출' && i.id !== nav.PREP_ID;   // 12-15 제안 준비 대시보드는 전산도 본다(NEXT 200)
     }).length;
   }, 0);
   assert.strictEqual(others, 0);
@@ -519,6 +519,27 @@ test('영업팀: 영업추진 준비는 소제목 2개(제안 준비 › 대시�
     ['제안 준비>대시보드', '일정관리>주요 일정', '연관 업무>이사회 자료 작성', '연관 업무>기관 사업계획', '연관 업무>제안 준비이력']);   // 12-08: 영업팀원은 일정관리 아래 주요 일정 하나만
   assert.strictEqual(plan.showSubs, true);
   assert.deepStrictEqual(plan.items.map(function (i) { return i.id; }), [nav.PREP_ID, nav.EXEC_EVENTS_ID, nav.BOARD_ID, nav.PLANS_ID, nav.HISTORY_PREP_ID]);
+});
+
+test('제안 준비 대시보드(12-15 NEXT 200): 전산팀·전산팀장에게도 늘 보이고 소제목 제안 준비·연관 업무가 함께 그려진다, 이사회 자료 작성은 없다', function () {
+  ['전산팀', '전산팀장'].forEach(function (role) {
+    const plan = nav.build(ALL_ON, { role: role }).filter(function (c) { return c.id === 'plan'; })[0];
+    assert.deepStrictEqual(plan.items.map(function (i) { return i.sub + '>' + i.label; }), ['제안 준비>대시보드', '연관 업무>기관 사업계획'], role);
+    assert.strictEqual(plan.showSubs, true, role + ': 소제목 둘이 함께');
+    assert.strictEqual(plan.items[0].id, nav.PREP_ID, role);
+  });
+  const head = nav.build(ALL_ON, { role: '전산팀장', grade: 'DEPT_HEAD' }).filter(function (c) { return c.id === 'plan'; })[0];
+  assert.deepStrictEqual(head.items.map(function (i) { return i.sub + '>' + i.label; }), ['제안 준비>대시보드', '일정관리>주요 일정', '연관 업무>기관 사업계획'], '부장급 전산팀장');
+  // 서버 map 키와 무관하게 보인다(영업 3역할과 같다) — 배정 건이 없어도 메뉴는 늘 보인다
+  const noMap = nav.build(Object.assign({}, ALL_ON, { map: false }), { role: '전산팀' }).filter(function (c) { return c.id === 'plan'; })[0];
+  assert.ok(noMap.items.some(function (i) { return i.id === nav.PREP_ID; }));
+  // 영업 3역할은 그대로, 디자이너·예산팀은 여전히 못 본다
+  ['영업팀', '영업팀장', '영업부장'].forEach(function (role) {
+    assert.ok(items(nav.build(ALL_ON, { role: role }), 'plan').some(function (i) { return i.id === nav.PREP_ID; }), role);
+  });
+  ['디자이너', '예산팀', '예산팀장', ''].forEach(function (role) {
+    assert.ok(!items(nav.build(ALL_ON, { role: role }), 'plan').some(function (i) { return i.id === nav.PREP_ID; }), role || '역할 없음');
+  });
 });
 
 test('디자이너·마스터: 대시보드가 없어 연관 업무(이사회 자료 작성·기관 사업계획)만이면 소제목 없음 (11-27, 12-06)', function () {

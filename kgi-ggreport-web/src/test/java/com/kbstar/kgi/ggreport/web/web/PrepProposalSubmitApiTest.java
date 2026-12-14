@@ -696,9 +696,10 @@ public class PrepProposalSubmitApiTest {
     }
 
     @Test
-    public void S2_A9_영업부서가_아니면_목록이_403이고_새_키가_새지_않는다() throws Exception {
+    public void S2_A9_전산은_짧은_표이고_영업_키가_새지_않는다() throws Exception {
         MvcResult r = mockMvc.perform(get("/prep-board?scope=mine").header("X-Emp-No", IT)).andReturn();
-        assertEquals(403, status(r));
+        assertEquals(200, status(r));   // NEXT 200 — 전산 짧은 표(영업 표 키는 없다)
+        assertTrue(body(r).contains("\"view\":\"IT\""));
         assertFalse(body(r).contains("proposal_prep"));
         assertFalse(body(r).contains("due_soon_days"));
     }

@@ -132,4 +132,14 @@
   <select id="countEverKind" resultType="int" flushCache="true">
     SELECT COUNT(*) FROM BID_IT_ASSIGNMENT WHERE BID_CASE_ID = #{bidCaseId} AND KIND_CD = #{kind}
   </select>
+
+  <!-- NEXT 200 — 전산 제안 준비 현황 후보(지금 활성 배정, 목표 건만). 사람 열은 읽지 않는다. IN 목록은 호출자가 500 이하로 맞춘다(Oracle 1000 아래). -->
+  <select id="selectActiveGoalCasesOfEmps" resultType="string" flushCache="true">
+    SELECT DISTINCT a.BID_CASE_ID
+      FROM BID_IT_ASSIGNMENT a
+      JOIN BID_PREP p ON p.BID_CASE_ID = a.BID_CASE_ID AND p.ORIGIN_CD = 'GOAL'
+     WHERE a.ACTIVE_YN = 1 AND a.KIND_CD = #{kindCd}
+       AND a.EMP_NO IN <foreach collection="empNos" item="e" open="(" separator="," close=")">#{e}</foreach>
+     ORDER BY a.BID_CASE_ID
+  </select>
 </mapper>

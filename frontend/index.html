@@ -1663,6 +1663,19 @@
   #pp-board .pb-sc:hover { background:transparent; color:var(--fg); }
   #pp-board .pb-sc[aria-pressed="true"] { background:var(--panel); color:var(--fg); font-weight:700; box-shadow:0 0 0 1px var(--pb-hline), 0 1px 2px rgba(30,33,36,.14); }
   .pb-sc:focus-visible { position:relative; z-index:3; }
+  /* 전산 짧은 표(12-15, NEXT 200) — 범위 이름표(누를 수 없음)·열 폭·공고명 2줄 자름. 색은 기존 변수만 쓴다 */
+  .pb-scope[hidden], #pb-hint[hidden], #pp-board .pb-range[hidden] { display:none; }
+  #pp-board .pb-range { display:inline-flex; align-items:center; gap:6px; height:36px; padding:0 12px; box-sizing:border-box; border-radius:8px; background:var(--pb-wash); font-size:14px; }
+  #pp-board .pb-range-k { color:var(--muted); } #pp-board .pb-range b { font-weight:700; color:var(--fg); }
+  .pb-t.pb-it { width:100%; min-width:1064px; }
+  .pb-it col.c-it-d { width:96px; } .pb-it col.c-it-s { width:120px; } .pb-it col.c-it-m { width:88px; } .pb-it col.c-it-n { min-width:220px; }
+  .pb-it td.pb-it-n { padding:3px 12px; text-align:left; }
+  .pb-it .pb-it-t { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; color:var(--fg); line-height:20px; }
+  .pb-it .pb-it-none { display:inline-block; margin-right:6px; vertical-align:middle; background:var(--pb-wash); color:var(--muted); border-color:var(--pb-line); }
+  .pb-it td.pb-it-s { color:var(--fg); }
+  .pb-it tr.is-ended td.pb-it-s, .pb-it tr.is-ended .pb-it-t { color:var(--muted); }
+  .pb-it .pb-asg { display:block; margin-top:2px; }
+  .pb-it thead th[rowspan="2"] br { display:inline; }
   #pp-board .pb-q { display:inline-flex; align-items:center; gap:6px; height:36px; padding:0 10px; box-sizing:border-box; border:1px solid var(--pb-field); border-radius:8px; background:var(--panel); color:var(--muted); }
   #pp-board .pb-q:focus-within { border-color:var(--accent-color); box-shadow:0 0 0 1px var(--accent-color), 0 0 0 4px color-mix(in srgb, var(--accent-color) 18%, transparent); }
   #pp-board .pb-q input { width:170px; height:34px; padding:0; border:0; outline:0; background:transparent; font-size:14px; color:var(--fg); }
@@ -6117,8 +6130,9 @@ review, the verdict, and DESIGN.md
           <button type="button" class="pb-sc" data-scope="team" aria-pressed="false">팀 작업</button>
           <button type="button" class="pb-sc" data-scope="dept" aria-pressed="false">부서 작업</button>
         </div>
+        <span class="pb-range" id="pb-range" hidden><span class="pb-range-k">범위</span> <b id="pb-range-v"></b></span>
         <label class="pb-q"><svg class="pb-g" viewBox="0 0 12 12" aria-hidden="true"><path d="M5.2 1.8a3.4 3.4 0 1 0 .01 0M7.7 7.7 10.4 10.4"/></svg><input type="text" id="pb-q" placeholder="기관 이름 검색" aria-label="기관 이름 검색" autocomplete="off"></label>
-        <label class="pb-f"><input type="checkbox" id="pb-ended"> 취소·중단한 건도 보기</label>
+        <label class="pb-f"><input type="checkbox" id="pb-ended"> 끝난 건도 보기</label>
         <span class="pb-meta"><span id="pb-count"></span><span>불러온 시각 <b id="pb-at"></b></span>
           <button type="button" id="pb-refresh">새로 고침</button></span>
       </div>

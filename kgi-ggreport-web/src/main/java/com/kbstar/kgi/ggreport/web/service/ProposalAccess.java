@@ -257,6 +257,20 @@ public class ProposalAccess {
      * 팀은 지금 조직으로 계산한다(당시 팀 기록 없음 — 팀을 옮긴 사람의 옛 건은 새 팀으로 따라간다). ⚠️ X-Emp-No 자기신고 위의 업무 규칙.
      */
     static Set<String> historyTeam(SysUser me, String kind, OrgScope.Ctx c) {
+        return historyTeam0(me, kind, c, null);
+    }
+
+    /**
+     * NEXT 200 F4 — historyTeam 이 '팀을 실제로 풀어 냈는가'. 켜짐 ∧ 소속 단위 유효(TEAM/DEPT, IT 면 기능 IT) ∧ 인원 상한 이내일 때만 true.
+     * 꺼짐·깨짐·빈 집합·{나}로 좁혀진 경우는 false — 화면의 '팀원 배정 건 포함' 이름표를 달지 말아야 하는 경우. historyTeam 과 한 자리(같은 코드).
+     */
+    static boolean historyTeamResolved(SysUser me, String kind, OrgScope.Ctx c) {
+        boolean[] resolved = new boolean[1];
+        historyTeam0(me, kind, c, resolved);
+        return resolved[0];
+    }
+
+    private static Set<String> historyTeam0(SysUser me, String kind, OrgScope.Ctx c, boolean[] resolved) {
         if (me == null || me.getEmpNo() == null || kind == null || c == null || c.mode == OrgScope.Mode.BROKEN
                 || !kind.equals(kindOfRole(me)) || !proposalMember(me, c.mode != OrgScope.Mode.OFF)) {
             return Collections.emptySet();
@@ -283,6 +297,7 @@ public class ProposalAccess {
         if (out.size() > HISTORY_PEER_MAX) {
             return Collections.singleton(me.getEmpNo());
         }
+        if (resolved != null) { resolved[0] = true; }
         return out;
     }
 
