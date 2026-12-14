@@ -1,0 +1,83 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<title>시안 — 사용자 등록 팝업 · 퇴직 확인 키-값 표 (2026-12-15)</title>
+<style>
+:root{--bg:#d9dee5;--panel:#fff;--panel2:#f6f7f9;--line:#9aa3ad;--line-strong:#4f5963;--fg:#1e2124;--muted:#464c53;
+--accent-color:#0b50d0;--red:#bd2c0f;--r:4px;--r-lg:6px;--mono:"KB Text",Consolas,"Malgun Gothic",monospace;
+--font-text:"KB Text","Malgun Gothic","Segoe UI",sans-serif}
+*{box-sizing:border-box}body{margin:0;padding:24px;background:var(--bg);font:15px/1.5 var(--font-text);color:var(--fg)}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:28px 0 8px}.cap{font-size:14px;color:var(--muted);margin:0 0 12px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}.pair>div>p.tag{margin:0 0 6px;font-size:14px;font-weight:700}
+button{font:14px var(--font-text);height:32px;padding:0 14px;border:1px solid var(--line-strong);border-radius:var(--r);background:var(--panel);color:var(--fg)}
+.primary{background:var(--accent-color);border-color:var(--accent-color);color:#fff;font-weight:700}
+.dlg{width:560px;max-width:100%;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);overflow:hidden}
+.dlg-bar{min-height:52px;display:flex;align-items:center;gap:12px;padding:0 12px 0 24px;background:var(--panel2);border-bottom:1px solid var(--line)}
+.dlg-t{flex:1;margin:0;font-size:18px;font-weight:700}.dlg-acts{display:flex;gap:8px}
+.dlg-hint{margin:0;padding:8px 24px;font-size:14px;color:var(--muted);border-bottom:1px solid var(--line);word-break:keep-all}
+.dlg-body{padding:16px 24px}.dlg-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 24px;border-top:1px solid var(--line)}
+.dlg-go{border-color:var(--accent-color);font-weight:700}.dlg-danger{color:var(--red);border-color:var(--red);background:var(--panel2)}
+.uf{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}.uf label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted)}
+.uf .w{grid-column:1/-1}.uf input,.uf select{height:32px;padding:0 9px;font:15px var(--font-text);border:1px solid var(--line-strong);border-radius:var(--r);background:#fff;color:var(--fg)}
+.req{color:var(--red)}
+.page{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);padding:12px}
+.tb{display:flex;gap:10px;align-items:center}.tb .sp{flex:1}.tb input{height:32px;width:200px}
+.old{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;padding:12px;margin-top:10px;background:var(--panel2);border:1px solid var(--line);border-radius:var(--r)}
+.old label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted)}.old input{height:32px;width:120px}
+.old .n{flex:1 1 100%;font-size:14px;color:var(--muted)}
+.dim{position:relative}.dim::after{content:"";position:absolute;inset:0;background:rgba(30,33,36,.45);border-radius:var(--r-lg)}
+.dlg-kv{width:100%;border-collapse:collapse;font-size:15px}
+.dlg-kv th,.dlg-kv td{padding:6px 12px;border:1px solid var(--line);height:32px;vertical-align:middle}
+.dlg-kv th{width:88px;background:#eef1f5;font-size:14px;font-weight:400;color:var(--muted);text-align:center}
+.dlg-kv td{text-align:left;overflow-wrap:anywhere;word-break:keep-all}.dlg-kv .m{font-family:var(--mono)}.dlg-kv .none{color:var(--muted)}
+.q{margin:16px 0 0}.pre{white-space:pre-line;margin:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style></head><body>
+<h1>사용자 관리 — 등록 단추 혼동 · 퇴직 확인 창</h1>
+<p class="cap">2026-12-15 사용자 피드백 2건. 왼쪽 = 지금, 오른쪽 = 권장안. 고를 것: ① A안(팝업)으로 갈지 ② 퇴직 확인 창 표 모양.</p>
+
+<h2>① 사용자 등록 — 두 [등록]이 동시에 보이지 않게</h2>
+<div class="pair">
+ <div><p class="tag">지금 — 채운 파랑 두 개가 함께 보임</p>
+  <div class="page"><div class="tb"><input placeholder="이름·사번·역할·소속 검색"><span class="sp"></span><span style="font-size:14px;color:var(--muted)">총 35명</span><button class="primary">사용자 등록</button></div>
+  <div class="old"><label>사번<input></label><label>이름<input></label><label>역할<input></label>
+  <div class="n">상위 결재자는 팀·직위로 자동 결정됩니다. 등록 후 목록에서 확인하고, …</div>
+  <div><button class="primary">등록</button> <button>취소</button></div></div></div></div>
+ <div><p class="tag">권장 A — 팝업, 뒤 화면은 덮개로 막힘</p>
+  <div class="page dim"><div class="tb"><input placeholder="이름·사번·역할·소속 검색"><span class="sp"></span><button class="primary">사용자 등록</button></div></div>
+  <div class="dlg" role="dialog" aria-labelledby="t1" style="margin-top:-20px;position:relative">
+   <header class="dlg-bar"><h2 class="dlg-t" id="t1">사용자 등록</h2><div class="dlg-acts"><button>취소</button><button class="dlg-go">등록</button></div></header>
+   <p class="dlg-hint">상위 결재자는 팀·직위로 자동 결정됩니다. 바꿀 일이 있으면 등록한 뒤 목록의 [수정]에서 지정하세요.</p>
+   <div class="dlg-body"><div class="uf">
+    <label>사번 <span class="req">*</span><input placeholder="숫자 7자리"></label><label>이름 <span class="req">*</span><input></label>
+    <label>역할 <span class="req">*</span><select><option>선택</option></select></label><label>직위<select><option>선택 안 함</option></select></label>
+    <label class="w">소속<select><option>소속 선택</option></select></label>
+    <label>결재 등급<select><option>해당 없음</option></select></label>
+   </div></div></div></div>
+</div>
+
+<h2>② 퇴직 확인 창 — 항목과 값을 표로</h2>
+<div class="pair">
+ <div><p class="tag">지금 — 줄글, 빈 항목은 줄째 빠짐</p>
+  <div class="dlg"><header class="dlg-bar"><h2 class="dlg-t">퇴직 처리</h2></header>
+   <div class="dlg-body"><p class="pre">사번 2189346
+이름 임도현
+소속 기관영업부 공공기관팀
+역할 영업팀
+직위 차장
+
+이 사용자를 퇴직 처리할까요?</p></div>
+   <footer class="dlg-foot"><button>취소</button><button class="dlg-danger">퇴직 처리</button></footer></div></div>
+ <div><p class="tag">권장 — 키-값 표(늘 5줄) + 질문 한 문장</p>
+  <div class="dlg"><header class="dlg-bar"><h2 class="dlg-t">퇴직 처리</h2></header>
+   <div class="dlg-body">
+    <table class="dlg-kv"><tbody>
+     <tr><th scope="row">사번</th><td class="m">2189346</td></tr>
+     <tr><th scope="row">이름</th><td>임도현</td></tr>
+     <tr><th scope="row">소속</th><td>기관영업부 공공기관팀</td></tr>
+     <tr><th scope="row">역할</th><td>영업팀</td></tr>
+     <tr><th scope="row">직위</th><td><span class="none" aria-hidden="true">—</span><span class="sr">없음</span></td></tr>
+    </tbody></table>
+    <p class="q">이 사용자를 퇴직 처리할까요?</p></div>
+   <footer class="dlg-foot"><button>취소</button><button class="dlg-danger">퇴직 처리</button></footer></div>
+  <p class="cap" style="margin-top:8px">직위가 빈 경우 예시('—'). 소속이 없으면 목록과 같은 '미지정'.</p></div>
+</div>
+</body></html>

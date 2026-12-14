@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — 퇴직 확인 표·전산 메뉴 이사회 자료 숨김</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+</style></head><body>
+<header><h1>퇴직 확인 표·전산 메뉴 이사회 자료 숨김 시험 안내</h1><p>스켈레톤 세션 · fix(198 피드백2) 커밋 · 계정: 마스터 8203417 · 전산 계정은 관리 › 사용자 목록에서 역할 '전산팀'인 사번</p></header>
+<main>
+<div class="how"><span class="tag t-f">Ctrl+F5</span> 화면만 바뀜(서버 재기동 필요 없음) · 로그인 비밀번호 칸에는 실제 사내 비밀번호를 넣지 마세요(아무 글자나 됨)</div>
+<div class="c"><h2>1. 퇴직 확인 창 — 항목·값 표</h2><div class="meta">시안 docs/design/2026-12-15_사용자관리_등록단추_시안.html 아래쪽</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>관리 › 사용자 목록</td><td>한 사람의 [퇴직]</td><td>창 안에 왼쪽 회색 항목 열(사번·이름·소속·역할·직위) + 오른쪽 값의 표 5줄, 표 아래 '이 사용자를 퇴직 처리할까요?'. [취소]에 첫 커서</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 곳</td><td>직위나 소속이 비어 있는 사람의 [퇴직]</td><td>줄이 빠지지 않고 직위는 '—', 소속은 '미지정'</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 곳</td><td>[취소] 뒤 다른 사람 [퇴직]</td><td>앞 사람 값이 남지 않고 새 사람 값만</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>다른 확인 창(예: 첨부 삭제)</td><td>삭제 확인 창 열기</td><td>표 없이 예전처럼 문장만</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+<div class="c"><h2>2. 전산 직원 사이드바</h2><div class="meta">Ctrl+F5</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>왼쪽 메뉴 › 영업추진 준비</td><td>전산팀 계정으로 로그인</td><td>'이사회 자료 작성'이 없고 '기관 사업계획'만 보임(대시보드·'연관 업무' 소제목은 질문 답을 받은 뒤 작업)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 곳</td><td>영업팀 계정·마스터로 로그인</td><td>'이사회 자료 작성'이 그대로 보임</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+</main></body></html>

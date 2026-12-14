@@ -345,11 +345,15 @@ test('퇴직 12-15: 행에는 [퇴직] 하나뿐(2단계 정말 퇴직·취소 �
   assert.ok(row.indexOf('data-op="retire"') >= 0 && row.indexOf('정말 퇴직') < 0 && row.indexOf('retire-yes') < 0 && row.indexOf('retire-no') < 0);
   const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'admin.js'), 'utf8');
   assert.ok(src.indexOf('정말 퇴직') < 0 && src.indexOf('confirmRetire') < 0);
-  assert.ok(/root\.dlg\.confirm\(\{ title: '퇴직 처리', text: admin\.retireConfirmText\([^)]*\)[^)]*\), go: '퇴직 처리', cancel: '취소', danger: true \}\)/.test(src));
+  assert.ok(/root\.dlg\.confirm\(\{ title: '퇴직 처리', text: '이 사용자를 퇴직 처리할까요\?', rows: admin\.retireConfirmRows\([^)]*\)[^)]*\), go: '퇴직 처리', cancel: '취소', danger: true \}\)/.test(src));
   assert.ok(/if \(ok\) changeStatus\('retire-yes', emp\)/.test(src), '확인했을 때만 기존 상태 변경 호출');
-  const t = admin.retireConfirmText(U('1111111', { name: '홍길동', org_label: '기관영업부 지자체팀', position_title: '과장' }), {});
-  assert.ok(t.indexOf('사번 1111111') >= 0 && t.indexOf('이름 홍길동') >= 0 && t.indexOf('소속 기관영업부 지자체팀') >= 0 && t.indexOf('직위 과장') >= 0);
-  assert.ok(/\n\n이 사용자를 퇴직 처리할까요\?$/.test(t));
+  const r = admin.retireConfirmRows(U('1111111', { name: '홍길동', org_label: '기관영업부 지자체팀', position_title: '과장' }), {});
+  assert.strictEqual(r.length, 5);
+  assert.deepStrictEqual(r.map(function (x) { return x[0]; }), ['사번', '이름', '소속', '역할', '직위']);
+  assert.strictEqual(r[0][1], '1111111'); assert.ok(r[0][2] && r[0][2].mono);
+  assert.strictEqual(r[1][1], '홍길동'); assert.strictEqual(r[2][1], '기관영업부 지자체팀'); assert.strictEqual(r[4][1], '과장');
+  const e = admin.retireConfirmRows({ emp_no: '2222222' }, {});   // 값이 없어도 늘 5줄, 소속은 '미지정'
+  assert.strictEqual(e.length, 5); assert.strictEqual(e[2][1], ''); assert.strictEqual(e[2][2].emptyText, '미지정');
 });
 
 test('사용자 등록 폼 12-15: 필수 칸(사번은 새 등록만·이름·역할)에 빨간 * 와 aria-required, 선택 칸에는 없다', function () {

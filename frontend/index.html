@@ -4228,6 +4228,15 @@
   .dg-hint.st-bad { color:var(--red); }
   #ticker-strip #data-msg { flex:0 1 46%; min-width:0; }
   #dlg-confirm-m { margin:0; font-size:15px; line-height:1.6; white-space:pre-line; word-break:keep-all; }
+  #dlg-confirm-m.has-kv { margin-top:16px; }
+  /* 확인 창 키-값 표(12-15 design 6-2) — 새 변수·새 색 없음 */
+  .dlg-kv { width:100%; border-collapse:collapse; font-size:15px; background:var(--panel); }
+  .dlg-kv[hidden] { display:none; }
+  .dlg-kv th, .dlg-kv td { padding:6px 12px; border:1px solid var(--line); height:32px; vertical-align:middle; }
+  .dlg-kv th { width:88px; background:#eef1f5; font-size:14px; font-weight:400; color:var(--muted); text-align:center; }
+  .dlg-kv td { text-align:left; overflow-wrap:anywhere; word-break:keep-all; color:var(--fg); }
+  .dlg-kv td.m { font-family:var(--mono); }
+  .dlg-kv .none { color:var(--muted); }
   /* 2단계 이행 창 보조 규칙(11-20) — 새 변수·새 색 없음 */
   .more-find { padding:8px 24px; border-bottom:1px solid var(--line); }
   .more-find input { width:100%; }

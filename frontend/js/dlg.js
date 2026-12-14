@@ -344,7 +344,7 @@
 
   // ── 확인 창(dlg.confirm) · 화면 상태 줄(dlg.line) — alert()/confirm() 대체(11-23) ──────────
   // dlg.confirm(opts) → Promise<boolean>. 되돌리기 어려운 확인(결재 제출·반려·첨부 삭제)용.
-  // opts: { title, text('\n' 줄바꿈 가능), go: '실행 동사', cancel: '취소', danger: bool, focusGo: bool, goFirst: bool(실행을 왼쪽에), doc }
+  // opts: { title, text('\n' 줄바꿈 가능), rows: [[항목, 값|null, {mono?, emptyText?}], …](질문 위 키-값 표), go: '실행 동사', cancel: '취소', danger: bool, focusGo: bool, goFirst: bool(실행을 왼쪽에), doc }
   // [취소][실행] 순서(쓰는 창 [취소][저장]과 같게, Q-2026-11-19-82), 첫 포커스는 안전한 쪽([취소]). Esc·바깥 클릭·[취소]는 false. .dlg 알림 마크업 하나를 body에 만들어 재사용한다.
   function buildConfirm(doc) {
     const mk = function (tag, cls) { const n = doc.createElement(tag); if (cls) n.className = cls; return n; };
@@ -354,14 +354,17 @@
     box.setAttribute('aria-labelledby', 'dlg-confirm-t'); box.setAttribute('aria-describedby', 'dlg-confirm-m');
     const bar = mk('header', 'dlg-bar'); const h = mk('h2', 'dlg-t'); h.id = 'dlg-confirm-t'; h.setAttribute('tabindex', '-1');
     bar.appendChild(h);
-    const body = mk('div', 'dlg-body'); const p = mk('p'); p.id = 'dlg-confirm-m'; body.appendChild(p);
+    const body = mk('div', 'dlg-body');
+    const kv = mk('table', 'dlg-kv'); kv.id = 'dlg-confirm-kv'; kv.hidden = true;   // opts.rows 키-값 표(없으면 숨김)
+    const kvBody = mk('tbody'); kv.appendChild(kvBody); body.appendChild(kv);
+    const p = mk('p'); p.id = 'dlg-confirm-m'; body.appendChild(p);
     const foot = mk('footer', 'dlg-foot');
     const go = mk('button', 'dlg-go'); go.type = 'button';
     const cancel = mk('button'); cancel.type = 'button';
     foot.appendChild(cancel); foot.appendChild(go);
     box.appendChild(bar); box.appendChild(body); box.appendChild(foot); ov.appendChild(box);
     doc.body.appendChild(ov);
-    const st = { title: h, msg: p, go: go, cancel: cancel, resolve: null, result: false };
+    const st = { title: h, msg: p, kv: kv, kvBody: kvBody, box: box, go: go, cancel: cancel, resolve: null, result: false };
     go.addEventListener('click', function () { st.result = true; dlg.close(ov); });
     cancel.addEventListener('click', function () { dlg.requestClose(ov); });
     ov.dlgState = st;
@@ -377,6 +380,27 @@
     if (entryOf(ov)) dlg.close(ov, { restore: false });   // 이미 떠 있으면 앞 물음은 false로 끝낸다
     st.title.textContent = o.title || '확인';
     st.msg.textContent = o.text || '';
+    // 키-값 표: 매번 비우고 rows가 있을 때만 다시 채운다(textContent만 쓴다, innerHTML 금지)
+    while (st.kvBody.firstChild) st.kvBody.firstChild.remove();
+    const rows = Array.isArray(o.rows) ? o.rows : [];
+    rows.forEach(function (r) {
+      const opt = r[2] || {};
+      const tr = doc.createElement('tr');
+      const th = doc.createElement('th'); th.setAttribute('scope', 'row'); th.textContent = r[0] == null ? '' : String(r[0]);
+      const td = doc.createElement('td'); if (opt.mono) td.className = 'm';
+      const v = r[1] == null ? '' : String(r[1]);
+      if (v !== '') td.textContent = v;
+      else if (opt.emptyText) { const s = doc.createElement('span'); s.className = 'none'; s.textContent = opt.emptyText; td.appendChild(s); }
+      else {
+        const s = doc.createElement('span'); s.className = 'none'; s.setAttribute('aria-hidden', 'true'); s.textContent = '—';
+        const sr = doc.createElement('span'); sr.className = 'sr-only'; sr.textContent = '없음';
+        td.appendChild(s); td.appendChild(sr);
+      }
+      tr.appendChild(th); tr.appendChild(td); st.kvBody.appendChild(tr);
+    });
+    st.kv.hidden = rows.length === 0;
+    st.msg.className = rows.length ? 'has-kv' : '';
+    st.box.setAttribute('aria-describedby', rows.length ? 'dlg-confirm-kv dlg-confirm-m' : 'dlg-confirm-m');
     st.go.textContent = o.go || '확인';
     st.go.className = o.danger ? 'dlg-danger' : 'dlg-go';
     st.cancel.textContent = o.cancel || '취소';

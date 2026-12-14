@@ -280,6 +280,20 @@ test('비영업 역할: 준비중이 숨겨지고 시스템 관리가 맨 아래
   assert.deepStrictEqual(ids(nav.build(ALL_ON, { role: '전산팀' })), ['home', 'scan', 'plan', 'manage', 'relate', 'tools', 'apprbox', 'sys']);   // 전산팀은 시작화면을 본다(보기 전용, 11-19)·협약 성과 관리(11-20)로 relate도
 });
 
+test('이사회 자료 작성(12-15): 전산팀·전산팀장에게는 안 보이고 영업팀·예산팀·마스터에게는 보인다', function () {
+  function hasBoard(ctx) {
+    return nav.build(ALL_ON, ctx).some(function (c) {
+      return c.items.some(function (i) { return i.id === 'soon:이사회 자료'; });
+    });
+  }
+  assert.strictEqual(hasBoard({ role: '전산팀' }), false);
+  assert.strictEqual(hasBoard({ role: '전산팀장' }), false);
+  assert.strictEqual(hasBoard({ role: '전산팀장', grade: 'DEPT_HEAD' }), false);
+  assert.strictEqual(hasBoard({ role: '영업팀' }), true);
+  assert.strictEqual(hasBoard({ role: '예산팀' }), true);
+  assert.strictEqual(hasBoard({ role: '전산팀', master: true }), true);
+});
+
 test('이사회 자료 작성: 영업 계열이 아니어도 tasks 조회 권한이 있으면 보이고, tasks가 꺼지면 영업팀 외에는 안 보인다', function () {
   function hasBoard(v, ctx) {
     return nav.build(v, ctx).some(function (c) {
@@ -287,8 +301,8 @@ test('이사회 자료 작성: 영업 계열이 아니어도 tasks 조회 권한
     });
   }
   const noTasks = Object.assign({}, ALL_ON, { tasks: false });
-  assert.ok(hasBoard(ALL_ON, { role: '전산팀' }));
-  assert.ok(hasBoard(ALL_ON, { role: '전산팀장' }));
+  assert.ok(!hasBoard(ALL_ON, { role: '전산팀' }));    // 12-15 전산 직원에게는 숨김
+  assert.ok(!hasBoard(ALL_ON, { role: '전산팀장' }));
   assert.ok(hasBoard(ALL_ON, { role: '전산팀', master: true }));
   assert.ok(hasBoard(ALL_ON, { role: '예산팀' }));
   assert.ok(!hasBoard(noTasks, { role: '전산팀' }));

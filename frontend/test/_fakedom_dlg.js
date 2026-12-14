@@ -313,6 +313,27 @@ exports.register = function (test, assert, freshDlg) {
     assert.strictEqual(await p4, false);
   });
 
+  test('dlg.confirm rows: 키-값 표가 그려지고(th scope=row·mono·빈 값 처리·aria-describedby) 다음 호출에서 비워진다', async function () {
+    const D = freshDlg(); const doc = makeDoc();
+    const p1 = D.confirm({ doc: doc, title: '퇴직 처리', text: '질문?', go: '퇴직 처리', danger: true,
+      rows: [['사번', '1111111', { mono: true }], ['이름', '홍길동'], ['소속', '', { emptyText: '미지정' }], ['직위', null]] });
+    const ov = doc.getElementById('dlg-confirm'); const kv = doc.getElementById('dlg-confirm-kv');
+    assert.strictEqual(kv.hidden, false);
+    assert.strictEqual(kv.querySelectorAll('tr').length, 4);
+    assert.strictEqual(kv.querySelectorAll('th')[0].getAttribute('scope'), 'row');
+    assert.strictEqual(kv.querySelectorAll('td')[0].className, 'm'); assert.strictEqual(kv.querySelectorAll('td')[0].textContent, '1111111');
+    const none = kv.querySelectorAll('td')[2].querySelector('.none'); assert.strictEqual(none.textContent, '미지정'); assert.strictEqual(none.getAttribute('aria-hidden'), null);
+    const none2 = kv.querySelectorAll('td')[3].querySelector('.none'); assert.strictEqual(none2.textContent, '—'); assert.strictEqual(none2.getAttribute('aria-hidden'), 'true');
+    assert.strictEqual(kv.querySelectorAll('td')[3].querySelector('.sr-only').textContent, '없음');
+    assert.strictEqual(ov.querySelector('.dlg').getAttribute('aria-describedby'), 'dlg-confirm-kv dlg-confirm-m');
+    assert.strictEqual(doc.getElementById('dlg-confirm-m').textContent, '질문?');
+    D.close(ov); await p1;
+    const p2 = D.confirm({ doc: doc, text: 'x', go: '확인' });
+    assert.strictEqual(kv.hidden, true); assert.strictEqual(kv.querySelectorAll('tr').length, 0);
+    assert.strictEqual(ov.querySelector('.dlg').getAttribute('aria-describedby'), 'dlg-confirm-m');
+    D.close(ov); await p2;
+  });
+
   test('dlg.line: 오류는 .st-err·role=alert, 성공·빈 글은 role=status·.st-err 해제, 다른 클래스는 유지', function () {
     const D = freshDlg(); const doc = makeDoc(); const n = doc.El('p'); n.className = 'st-line st-pad';
     D.line(n, '못 했습니다.', true);

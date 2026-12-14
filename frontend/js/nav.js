@@ -279,6 +279,8 @@
       cat.items.forEach(function (it) {
         // 전산·디자이너는 작업함 조회 권한으로 배정받은 제안서를 확인한다.
         if (it.id === PROPOSAL_CHECK_ID && nav.isViewOnly(ctx) && v.tasks !== true) return;
+        // 전산팀·전산팀장에게는 이사회 자료 작성을 숨긴다(사용자 12-15). 마스터는 roleIn이 false라 그대로 보인다.
+        if (it.id === BOARD_ID && nav.roleIn(['전산팀', '전산팀장'], ctx)) return;
         const sub = it.sub || '';
         if (!bySub[sub]) { bySub[sub] = { front: [], live: [], soon: [] }; subOrder.push(sub); }
         if (it.key) {

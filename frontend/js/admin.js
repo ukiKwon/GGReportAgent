@@ -1018,15 +1018,17 @@
   // 필수 표시: 저장소 공통 .dlg-req(빨강 *, 스크린 리더는 aria-required 로 안내). 라벨 flex 열 안에서 글자 옆에 붙도록 인라인 처리.
   const REQ_MARK = '<span class="dlg-req" aria-hidden="true">*</span>';
 
-  // 퇴직 확인 창 본문: 그 사용자의 기본 정보 + 한 문장 질문(화면이 이미 가진 값만, 글자로만 쓴다 — dlg.confirm 이 textContent).
-  admin.retireConfirmText = function (u, unitMap) {
+  // 퇴직 확인 창 표: 그 사용자의 기본 정보 5줄(늘 같은 줄 수, 화면이 이미 가진 값만 — dlg.confirm 이 textContent 로 그린다).
+  admin.retireConfirmRows = function (u, unitMap) {
     const unit = u.org_label || (u.org_unit_cd && unitMap && unitMap[u.org_unit_cd]) || '';
-    const lines = ['사번 ' + (u.emp_no || ''), '이름 ' + (u.name || '')];
-    if (unit) lines.push('소속 ' + unit);
     const role = u.role ? (root.roles ? root.roles.roleLabel(u.role) : u.role) : '';
-    if (role) lines.push('역할 ' + role);
-    if (u.position_title) lines.push('직위 ' + u.position_title);
-    return lines.join('\n') + '\n\n이 사용자를 퇴직 처리할까요?';
+    return [
+      ['사번', u.emp_no || '', { mono: true }],
+      ['이름', u.name || ''],
+      ['소속', unit, { emptyText: '미지정' }],
+      ['역할', role],
+      ['직위', u.position_title || '']
+    ];
   };
 
   function userForm() {
@@ -1188,7 +1190,7 @@
     }
     if (op === 'retire') {
       // 되돌리기 어려운 동작 → 확인 창(DESIGN 확인 창·상태 줄). 첫 커서는 [취소], 실행 단추는 위험 모양.
-      root.dlg.confirm({ title: '퇴직 처리', text: admin.retireConfirmText(u || { emp_no: emp }, admin.unitMap(orgUnits)), go: '퇴직 처리', cancel: '취소', danger: true })
+      root.dlg.confirm({ title: '퇴직 처리', text: '이 사용자를 퇴직 처리할까요?', rows: admin.retireConfirmRows(u || { emp_no: emp }, admin.unitMap(orgUnits)), go: '퇴직 처리', cancel: '취소', danger: true })
         .then(function (ok) { if (ok) changeStatus('retire-yes', emp); });
       return;
     }

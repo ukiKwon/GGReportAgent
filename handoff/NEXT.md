@@ -1008,3 +1008,8 @@
 - 현재: 요청 정본 handoff/agents/history/2026-12-14_밤3_사용자답_빈표·재알림·추측표기·기관정보출처.md 56~64행. 규칙 문안·질문(Q-3 이사회 비대상 범위, Q-6 디자이너 결재자)은 planner handoff/agents/planner/2026-12-15_0109_a080676b.md, 서버 원인·패치는 backend-dev handoff/agents/backend-dev/2026-12-15_0109_aa55c2aa.md, 프런트 조사 handoff/agents/frontend-dev/2026-12-15_0109_a85bc7fb.md. 화면규칙 갱신안은 반영 끝(12-15, 입찰 현황판·기관 상세·00_업무흐름·이사회 자료 작성). 수집기 `--resync-career`(IMPORT 줄 한정) 추가됨 — 서버 호출·재적재는 아직 안 함.
 - 다음 한 걸음: Q-3 답 전에는 '작성 중·개최일만 있음'까지 보관+이력으로 구현(backend A안) → 확정 팝업 문구·단추, 배정 선택 표기, '공고 마감일 직접 입력됨' 프런트 → 마포 재적재(`py -m collector.heads.load_heads --only <마포id> --resync-career`, 적용 전 GET …/head 응답 보관) → 사용자가 0110 시험 안내 다시 확인.
 - 자세히: 5번(대리A 후보 안 보임)은 버그가 아니라 규칙(영업팀 역할은 후보 아님, backend 보고 항목 5) — 정책 변경이면 기획 결정 먼저. 이사회 비대상 해제는 보안 C4 ⓐ를 대체하므로 security 한 번.
+
+### 200. 전산 사이드바 '영업추진 준비' 재구성 — 대시보드(본인 배정 건)·연관 업무(기관 사업계획만) (사용자 12-15) [담당: planner → design-reviewer → backend-dev(opus) → security]
+- 현재: 이사회 자료 작성 숨김(nav.js, 프런트만) 적용·커밋(fix(198 피드백2)). 대시보드(제안 준비 현황) 공개는 서버 PrepBoardService.canList가 영업만 받아 설계 필요. 사용자 답 대기: Q1 범위(권장: 팀원 본인·전산팀장 팀원 건까지)·Q2 표 칸(권장: 전산용 짧은 표, 1·3구간 가림 유지)·Q3 '사업계획'=기관 사업계획(권장).
+- 다음 한 걸음: 답 → design-reviewer 전산용 표 시안 → backend-dev(opus) 범위 판정·칸 가림 설계(다른 세션 kgi-ggreport-web 겹침 확인) → security → 적용. 화면규칙 갱신안은 planner 보고 10절.
+- 자세히: handoff/agents/planner/2026-12-15_0129_a68a26c7.md(메뉴 표·선택지·이관). 사용자 등록 A안(팝업) 시안 docs/design/2026-12-15_사용자관리_등록단추_시안.html — 사용자 선택 대기, 규격 handoff/agents/design-reviewer/2026-12-15_0131_a2cde625.md 6-1절. 스켈레톤 2차 상위 5개 handoff/agents/frontend-dev/2026-12-15_0728_ab7ee710.md(198 ② 대체).
