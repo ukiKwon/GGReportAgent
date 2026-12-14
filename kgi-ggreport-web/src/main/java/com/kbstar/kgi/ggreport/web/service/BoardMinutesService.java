@@ -544,18 +544,15 @@ public class BoardMinutesService {
         Integer y = parseYear(year);
         String f = optDate(from);
         String t = optDate(to);
-        boolean viewAll = access.isDefaultViewer(me);
-        BoardMinutesAccess.Via allVia = access.isHeadGrade(me) ? BoardMinutesAccess.Via.HEAD : BoardMinutesAccess.Via.DEFAULT;
-        List<BoardMinutes> rows = mapper.selectList(me.getEmpNo(), viewAll, access.uploaderSince(), Times.todayKst(),
+        boolean viewAll = access.isHeadGrade(me);   // 12-14 Q4 - SQL 전체는 부장급만. 영업팀장은 자기 팀 건만 가져온다
+        List<String> team = viewAll ? null : access.listTeamOf(me);
+        List<BoardMinutes> rows = mapper.selectList(me.getEmpNo(), viewAll, team, access.uploaderSince(), Times.todayKst(),
                 like(q), y, f, t, new RowBounds(0, LIST_CAP + 1));
         boolean truncated = rows.size() > LIST_CAP;
         List<Map<String, Object>> items = new ArrayList<Map<String, Object>>();
         for (int i = 0; i < rows.size() && i < LIST_CAP; i++) {
             BoardMinutes h = rows.get(i);
-            if (viewAll && access.inOrgReach(me, h.getBidCaseId())) {   // 켜짐: 내 부서 건만, 아니면 아래 decide(등록자·지정 열람)로
-                items.add(rowMap(h, allVia));
-                continue;
-            }
+            // 부장급 행도 decide 를 거친다(security R7 - 관심 건 게이트 우회를 닫는다)
             BoardMinutesAccess.Decision d = access.decide(me, h);   // 등록자 행은 SQL 이 넓게 걸러 오므로 담당 해제 등을 여기서 다시 거른다
             if (d.view) {
                 items.add(rowMap(h, d.via));
@@ -682,7 +679,9 @@ public class BoardMinutesService {
         String today = Times.todayKst();
         for (BoardMinutesScope s : mapper.selectScope(head.getMinutesId().longValue())) {
             Map<String, Object> m = new LinkedHashMap<String, Object>();
-            m.put("emp_no", s.getGrantValue());
+            if (d.via == BoardMinutesAccess.Via.HEAD) {   // 12-14 Q1 - 사번은 부장급에게만(진행 중 영업팀장 응답에서 뺀다)
+                m.put("emp_no", s.getGrantValue());
+            }
             m.put("name", s.getName());
             m.put("active", Boolean.valueOf("ACTIVE".equals(s.getStatus())));
             m.put("grant_until", s.getGrantUntil());
@@ -705,8 +704,9 @@ public class BoardMinutesService {
             granted.put(s.getGrantValue(), s.getGrantUntil());
         }
         List<SysUser> pool = new ArrayList<SysUser>();
+        BoardMinutesAccess.DefaultSet defaults = access.defaults(head);
         for (SysUser u : users.selectAll()) {
-            if (access.isScopeCandidate(u)) {
+            if (access.isScopeCandidate(u) && !defaults.contains(u)) {   // 이미 기본 열람(부장급·그 건 자기 팀 팀장)은 빼고 팀 밖 팀장은 넣는다(Q4)
                 pool.add(u);
             }
         }
@@ -1446,7 +1446,8 @@ public class BoardMinutesService {
         }
         // 활성인데 후보 규칙(isScopeCandidate)에 안 맞으면 별도 코드. 기본 열람자(영업팀장·영업부장)만 아래에서 '이미 기본 열람자'로 먼저 돌려보낸다.
         // 존재 노출: 이 API는 부장급만 부르므로 수용(qa P2-1, 11-24).
-        if (!access.isDefaultViewer(t) && !access.isScopeCandidate(t)) {
+        final boolean already = access.defaults(head).contains(t);
+        if (!already && !access.isScopeCandidate(t)) {
             throw coded(400, "SCOPE_TARGET_NOT_ELIGIBLE", "공개 대상이 아닙니다. 회의록은 영업부서와 임원급에게만 공개할 수 있습니다.");
         }
         String until = strictDate(in.getGrantUntil());
@@ -1457,7 +1458,7 @@ public class BoardMinutesService {
         final String grantUntil = until;
         final long id = head.getMinutesId().longValue();
         final Map<String, Object> out = new LinkedHashMap<String, Object>();
-        if (access.isDefaultViewer(t)) {   // 영업팀장·영업부장은 이미 기본 열람자
+        if (already) {   // 이 회의록을 이미 기본으로 본다(부장급·그 건 자기 팀 영업팀장 - Q4)
             out.put("changed", Boolean.FALSE);
             out.put("reason", "ALREADY_DEFAULT");
             return out;

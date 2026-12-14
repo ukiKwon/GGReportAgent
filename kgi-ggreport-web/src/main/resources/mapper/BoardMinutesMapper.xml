@@ -76,7 +76,12 @@
       <if test="!viewAll">
         AND ( (n.CREATED_BY = #{empNo} AND n.CREATED_AT &gt;= #{uploaderSince})
            OR EXISTS (SELECT 1 FROM BOARD_MINUTES_SCOPE s WHERE s.MINUTES_ID = n.MINUTES_ID AND s.GRANT_TYPE = 'EMP'
-                         AND s.GRANT_VALUE = #{empNo} AND s.GRANT_UNTIL &gt;= #{today}) )
+                         AND s.GRANT_VALUE = #{empNo} AND s.GRANT_UNTIL &gt;= #{today})
+           <if test="teamEmps != null">
+           OR EXISTS (SELECT 1 FROM BID_ASSIGNMENT a WHERE a.BID_CASE_ID = n.BID_CASE_ID
+                         AND a.EMP_NO IN <foreach collection="teamEmps" item="e" open="(" separator="," close=")">#{e}</foreach>)
+           </if> )
+        <!-- Q4(12-14) - 영업팀장은 팀 사람이 배정됐던 건만 후보로(거친 거름). 서비스 decide 가 자기 팀 판정으로 다시 거른다 -->
       </if>
       <if test="q != null">
         AND (n.TITLE LIKE CONCAT(CONCAT('%', #{q}), '%') ESCAPE '!' OR i.NAME_KO LIKE CONCAT(CONCAT('%', #{q}), '%') ESCAPE '!')

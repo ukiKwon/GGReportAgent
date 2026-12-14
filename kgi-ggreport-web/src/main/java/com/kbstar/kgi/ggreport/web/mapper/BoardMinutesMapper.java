@@ -48,6 +48,7 @@ public interface BoardMinutesMapper {
     List<BoardMinutes> selectByMaterial(@Param("mid") long mid);
 
     List<BoardMinutes> selectList(@Param("empNo") String empNo, @Param("viewAll") boolean viewAll,
+                                  @Param("teamEmps") List<String> teamEmps,
                                   @Param("uploaderSince") String uploaderSince, @Param("today") String today,
                                   @Param("q") String q, @Param("year") Integer year,
                                   @Param("meetingFrom") String meetingFrom, @Param("meetingTo") String meetingTo,

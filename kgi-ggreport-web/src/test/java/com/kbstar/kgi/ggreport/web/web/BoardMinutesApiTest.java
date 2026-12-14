@@ -242,13 +242,14 @@ public class BoardMinutesApiTest {
     // ── 권한 ─────────────────────────────────────────────────────────
 
     @Test
-    public void 등록자는_올리고_영업팀장은_020_권한_없이도_회의록을_본다() throws Exception {
+    public void 등록자는_올리고_자기_팀_팀장은_기본_열람_팀_밖_팀장은_404다() throws Exception {
         String[] fx = fixture();
         long id = uploadOk(fx[1], MEMBER, "a");
-        MvcResult v = view(id, LEAD2);
+        MvcResult v = view(id, LEAD);
         assertEquals(text(v), 200, status(v));
         assertEquals("DEFAULT", json(v).path("viewer").path("via").asText());
-        assertFalse(json(v).path("viewer").path("can_view_material").asBoolean());   // 020 값은 화면이 그리지 않는다
+        assertTrue(json(v).path("viewer").path("can_view_material").asBoolean());   // 자기 팀 팀장은 020 도 읽는다
+        assertEquals(404, status(view(id, LEAD2)));   // 12-14 Q4 - 팀 밖 영업팀장은 공개받아야 본다
         int m = status(mockMvc.perform(as(get("/board-materials/" + fx[1]), LEAD2)).andReturn());
         assertTrue("020 규칙 그대로 거부: " + m, m == 403 || m == 404);
         assertEquals(200, status(view(id, EXEC)));
@@ -313,7 +314,7 @@ public class BoardMinutesApiTest {
         assertEquals(404, status(view(id, ADMIN)));
         MvcResult acts = read("/board-minutes/" + id + "/acts", ADMIN, "minutes_acts");
         assertEquals(text(acts), 200, status(acts));
-        assertEquals(403, status(read("/board-minutes/" + id + "/acts", LEAD2, "minutes_acts")));   // 볼 수 있어도 감사 열람은 부장급·관리자만
+        assertEquals(403, status(read("/board-minutes/" + id + "/acts", LEAD, "minutes_acts")));   // 볼 수 있어도 감사 열람은 부장급·관리자만
     }
 
     @Test
@@ -330,7 +331,7 @@ public class BoardMinutesApiTest {
         MvcResult zero = read("/board-materials/" + none[1] + "/minutes", MEMBER, "minutes_tab");   // 권한은 있으나 0건
         assertEquals(0, json(zero).path("items").size());
         assertTrue(json(zero).path("can_upload").asBoolean());
-        MvcResult mine = read("/board-materials/" + fx[1] + "/minutes", LEAD2, "minutes_tab");
+        MvcResult mine = read("/board-materials/" + fx[1] + "/minutes", LEAD, "minutes_tab");
         assertEquals(id, json(mine).path("items").get(0).path("minutes_id").asLong());
         assertFalse(json(mine).path("items").get(0).has("_via"));
         assertFalse(json(mine).path("can_upload").asBoolean());
@@ -540,7 +541,7 @@ public class BoardMinutesApiTest {
         assertEquals(text(head), 200, status(head));
         assertTrue(json(head).path("revs").size() >= 1);
         assertEquals(200, status(read("/board-minutes/" + id + "/history", MEMBER, "minutes_history")));
-        assertEquals(403, status(read("/board-minutes/" + id + "/history", LEAD2, "minutes_history")));
+        assertEquals(403, status(read("/board-minutes/" + id + "/history", LEAD, "minutes_history")));
         assertEquals(403, status(read("/board-minutes/" + id + "/history", DESIGNER, "minutes_history")));
         assertEquals(404, status(read("/board-minutes/" + id + "/history", IT_LEAD, "minutes_history")));
     }
@@ -549,7 +550,7 @@ public class BoardMinutesApiTest {
     public void 공개범위는_부장급만_바꾸고_이력에는_사번만_남는다() throws Exception {
         String[] fx = fixture();
         long id = uploadOk(fx[1], MEMBER, "t");
-        assertEquals(403, status(scopeAdd(id, LEAD2, DESIGNER, kst(1))));
+        assertEquals(403, status(scopeAdd(id, LEAD, DESIGNER, kst(1))));
         assertEquals(200, status(scopeAdd(id, HEAD, DESIGNER, kst(1))));
         Map<String, Object> log = jdbc.queryForMap("SELECT SCOPE_BEFORE, SCOPE_AFTER FROM BOARD_MINUTES_LOG WHERE MINUTES_ID=? AND EVENT_CD='SCOPE_ADD'", id);
         String before = (String) log.get("SCOPE_BEFORE");
@@ -579,7 +580,7 @@ public class BoardMinutesApiTest {
         MvcResult far = scopeAdd(id, HEAD, DESIGNER, kst(366));
         assertEquals(400, status(far));
         assertEquals("GRANT_UNTIL_INVALID", json(far).path("detail").path("code").asText());
-        MvcResult def = scopeAdd(id, HEAD, LEAD2, kst(1));
+        MvcResult def = scopeAdd(id, HEAD, LEAD, kst(1));
         assertEquals(200, status(def));
         assertFalse(json(def).path("changed").asBoolean());
         assertEquals("ALREADY_DEFAULT", json(def).path("reason").asText());
@@ -598,14 +599,14 @@ public class BoardMinutesApiTest {
         long id = uploadOk(fx[1], MEMBER, "v");
         assertEquals(200, status(scopeAdd(id, HEAD, DESIGNER, kst(1))));
         assertEquals(200, status(editUtter(id, HEAD, 2, "가상 수정 본문", 0)));
-        assertEquals(403, status(sendPost("/board-minutes/" + id + "/delete", LEAD2, "{\"rev_no\":1}")));
+        assertEquals(403, status(sendPost("/board-minutes/" + id + "/delete", LEAD, "{\"rev_no\":1}")));
         MvcResult del = sendPost("/board-minutes/" + id + "/delete", HEAD, "{\"rev_no\":1}");
         assertEquals(text(del), 200, status(del));
         for (String t : new String[]{"BOARD_MINUTES_UTTER", "BOARD_MINUTES_ITEM", "BOARD_MINUTES_SEG", "BOARD_MINUTES_SCOPE", "BOARD_MINUTES_REV"}) {
             assertEquals(t, 0, count("SELECT COUNT(*) FROM " + t + " WHERE MINUTES_ID=?", id));
         }
         assertEquals(404, status(view(id, HEAD)));
-        assertEquals(404, status(view(id, LEAD2)));
+        assertEquals(404, status(view(id, LEAD)));
         assertEquals(200, status(read("/board-minutes/" + id + "/acts", HEAD, "minutes_acts")));
         assertEquals(1, count("SELECT COUNT(*) FROM BOARD_MINUTES_LOG WHERE MINUTES_ID=? AND EVENT_CD='DELETE'", id));
     }
@@ -616,14 +617,14 @@ public class BoardMinutesApiTest {
     public void 모든_호출이_누가_어느_화면_버튼_어떤_경로로_남는다() throws Exception {
         String[] fx = fixture();
         long id = uploadOk(fx[1], MEMBER, "w");
-        assertEquals(200, status(view(id, LEAD2)));
-        assertEquals(200, status(read("/board-minutes/" + id + "/transcript", LEAD2, "minutes_transcript")));
+        assertEquals(200, status(view(id, LEAD)));
+        assertEquals(200, status(read("/board-minutes/" + id + "/transcript", LEAD, "minutes_transcript")));
         assertEquals(404, status(view(id, DESIGNER)));
-        assertEquals(403, status(read("/board-minutes/" + id + "/history", LEAD2, "minutes_history")));
+        assertEquals(403, status(read("/board-minutes/" + id + "/history", LEAD, "minutes_history")));
         assertEquals(200, status(read("/board-minutes?year=2026", HEAD, "minutes_list")));
         List<Map<String, Object>> acts = jdbc.queryForList(
                 "SELECT ACTION_CD, OUTCOME, VIA_CD, ACTOR_EMP_NO, SCREEN_ID, BUTTON_ID, UI_VALID FROM BOARD_MINUTES_ACT "
-                        + "WHERE MINUTES_ID=? AND ACTOR_EMP_NO IN (?,?,?) ORDER BY ACT_ID", id, LEAD2, DESIGNER, HEAD);
+                        + "WHERE MINUTES_ID=? AND ACTOR_EMP_NO IN (?,?,?) ORDER BY ACT_ID", id, LEAD, DESIGNER, HEAD);
         assertEquals(5, acts.size());
         assertEquals("VIEW_SUMMARY", acts.get(0).get("ACTION_CD"));
         assertEquals("OK", acts.get(0).get("OUTCOME"));
@@ -710,7 +711,7 @@ public class BoardMinutesApiTest {
         long id = uploadOk(fx[1], MEMBER, "bb");
         assertEquals("no-store", view(id, HEAD).getResponse().getHeader("Cache-Control"));            // 200
         assertEquals("no-store", view(id, DESIGNER).getResponse().getHeader("Cache-Control"));        // 404
-        assertEquals("no-store", read("/board-minutes/" + id + "/history", LEAD2, "minutes_history").getResponse().getHeader("Cache-Control"));   // 403
+        assertEquals("no-store", read("/board-minutes/" + id + "/history", LEAD, "minutes_history").getResponse().getHeader("Cache-Control"));   // 403
         assertEquals("no-store", view(id, null).getResponse().getHeader("Cache-Control"));            // 401
         assertNotNull(read("/board-minutes", HEAD, "minutes_list").getResponse().getHeader("Cache-Control"));
         assertEquals("no-store", read("/board-materials/" + fx[1] + "/minutes", MEMBER, "minutes_tab").getResponse().getHeader("Cache-Control"));
@@ -1049,7 +1050,8 @@ public class BoardMinutesApiTest {
         JsonNode mem = byEmp(items, MEMBER);
         assertNotNull(mem);                                      // 영업팀 사용자는 후보
         assertFalse(mem.path("granted").asBoolean());
-        assertNull(byEmp(items, LEAD2));                         // 기본 열람자(영업팀장·영업부장)는 후보가 아니다
+        assertNull(byEmp(items, LEAD));                          // 그 건 자기 팀 팀장은 이미 기본 열람자라 후보가 아니다
+        assertNotNull(byEmp(items, LEAD2));                      // 12-14 Q4 - 팀 밖 영업팀장은 공개받을 수 있다
         assertNull(byEmp(items, HEAD));
         assertNull(byEmp(items, EXEC));
         assertNull(byEmp(items, IT_LEAD));                       // 전산(관리자 겸임)은 영업·임원이 아니다
@@ -1071,7 +1073,7 @@ public class BoardMinutesApiTest {
         assertTrue(text(addIt).contains("영업부서와 임원급에게만"));
         assertFalse(text(addIt).contains(IT_LEAD));   // 사번은 오류에 싣지 않는다
         // 권한·관문
-        assertEquals(403, status(read(path, LEAD2, "minutes_scope_open")));
+        assertEquals(403, status(read(path, LEAD, "minutes_scope_open")));
         assertEquals(403, status(read(path, DESIGNER, "minutes_scope_open")));   // 공개 대상
         assertEquals(404, status(read(path, IT_LEAD, "minutes_scope_open")));
         assertEquals(404, status(read(path, ADMIN, "minutes_scope_open")));
@@ -1177,7 +1179,7 @@ public class BoardMinutesApiTest {
         String[] fx = fixture();
         long id = uploadOk(fx[1], MEMBER, "n8");
         MvcResult r = mockMvc.perform(as(get("/board-minutes/" + id).header("X-Screen-Id", "board_review")
-                .header("X-Button-Id", "minutes_open"), LEAD2)).andReturn();
+                .header("X-Button-Id", "minutes_open"), LEAD)).andReturn();
         assertEquals(text(r), 200, status(r));
         assertEquals(1, count("SELECT COUNT(*) FROM BOARD_MINUTES_ACT WHERE MINUTES_ID=? AND SCREEN_ID='board_review' AND UI_VALID=1", id));
     }
@@ -1241,10 +1243,10 @@ public class BoardMinutesApiTest {
         }
         assertEquals(0, count("SELECT COUNT(*) FROM BOARD_MINUTES_REV WHERE MINUTES_ID=?", id));
         // (404) 요청 시작 때는 기본 열람자였는데 그 사이 비활성이 됐다 — 볼 수 없다
-        SysUser lead2 = sysUsers.selectByEmpNo(LEAD2);
+        SysUser lead2 = sysUsers.selectByEmpNo(LEAD);   // 12-14 Q4 - 그 건 자기 팀 팀장
         BoardMinutesAccess.Decision staleLead = minutesAccess.decide(lead2, head);
         assertEquals(BoardMinutesAccess.Via.DEFAULT, staleLead.via);
-        jdbc.update("UPDATE USERS SET STATUS='LOCKED' WHERE EMP_NO=?", LEAD2);
+        jdbc.update("UPDATE USERS SET STATUS='LOCKED' WHERE EMP_NO=?", LEAD);
         flushCache();
         Integer todo = jdbc.queryForObject("SELECT MIN(ITEM_NO) FROM BOARD_MINUTES_ITEM WHERE MINUTES_ID=? AND KIND_CD='TODO'", Integer.class, id);
         assertNotNull(todo);
@@ -1275,9 +1277,71 @@ public class BoardMinutesApiTest {
         MvcResult locked = scopeAdd(id, HEAD, MEMBER2, kst(1));
         assertEquals(400, status(locked));
         assertEquals("SCOPE_TARGET_INVALID", json(locked).path("detail").path("code").asText());
-        MvcResult def = scopeAdd(id, HEAD, LEAD2, kst(1));
+        MvcResult def = scopeAdd(id, HEAD, LEAD, kst(1));
         assertEquals(text(def), 200, status(def));
         assertEquals("ALREADY_DEFAULT", json(def).path("reason").asText());
+    }
+
+    private boolean listHas(String emp, long id) throws Exception {
+        JsonNode items = json(read("/board-minutes", emp, "minutes_list")).path("items");
+        for (JsonNode n : items) {
+            if (n.path("minutes_id").asLong() == id) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ── 192 C1 (12-14): 기본 열람은 그 건 자기 팀 팀장만, 공개받은 사람은 열 때마다 자격 재확인 ──
+
+    @Test
+    public void 팀_밖_팀장은_공개받아야_본다() throws Exception {
+        String[] fx = fixture();
+        long id = uploadOk(fx[1], MEMBER, "c1a");
+        assertEquals(404, status(view(id, LEAD2)));
+        assertFalse(listHas(LEAD2, id));
+        MvcResult add = scopeAdd(id, HEAD, LEAD2, kst(1));
+        assertEquals(text(add), 200, status(add));
+        assertTrue(json(add).path("changed").asBoolean());
+        MvcResult v = view(id, LEAD2);
+        assertEquals(text(v), 200, status(v));
+        assertEquals("GRANTEE", json(v).path("viewer").path("via").asText());
+        assertTrue(listHas(LEAD2, id));
+    }
+
+    @Test
+    public void 자기_팀_팀장은_모아보기에_보이고_부장급_행도_판정을_거친다() throws Exception {
+        String[] fx = fixture();
+        long id = uploadOk(fx[1], MEMBER, "c1b");
+        assertTrue(listHas(LEAD, id));
+        assertTrue(listHas(HEAD, id));
+        assertFalse(listHas(LEAD2, id));
+        JsonNode items = json(read("/board-minutes", LEAD, "minutes_list")).path("items");
+        assertFalse(items.get(0).has("_via"));   // 내부 키는 컨트롤러가 감사 뒤 뺀다
+    }
+
+    @Test
+    public void 진행_중_영업팀장의_공개범위_응답에는_사번이_없고_부장급에는_있다() throws Exception {
+        String[] fx = fixture();
+        long id = uploadOk(fx[1], MEMBER, "c1c");
+        assertEquals(200, status(scopeAdd(id, HEAD, DESIGNER, kst(1))));
+        JsonNode lead = json(read("/board-minutes/" + id + "/scope", LEAD, "minutes_scope_open"));
+        assertEquals(1, lead.size());
+        assertFalse(lead.get(0).has("emp_no"));
+        assertFalse(json(read("/board-minutes/" + id + "/scope", LEAD, "minutes_scope_open")).toString().contains(DESIGNER));
+        JsonNode head = json(read("/board-minutes/" + id + "/scope", HEAD, "minutes_scope_open"));
+        assertEquals(DESIGNER, head.get(0).path("emp_no").asText());
+    }
+
+    @Test
+    public void 공개받은_뒤_자격을_잃으면_404다() throws Exception {
+        String[] fx = fixture();
+        long id = uploadOk(fx[1], MEMBER, "c1d");
+        assertEquals(200, status(scopeAdd(id, HEAD, MEMBER2, kst(3))));
+        assertEquals(200, status(view(id, MEMBER2)));
+        jdbc.update("UPDATE USERS SET ROLE='전산팀' WHERE EMP_NO=?", MEMBER2);   // 영업 계열이 아니게 됐다
+        flushCache();
+        assertEquals(404, status(view(id, MEMBER2)));
     }
 
     @Test
