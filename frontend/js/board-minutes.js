@@ -4,6 +4,7 @@
 (function (root) {
   'use strict';
   const mn = {};
+  const skel = (typeof require === 'function' && typeof module !== 'undefined') ? require('./skel.js') : root.skel;   // 스켈레톤 막대 폭·낭독 문구(12-15). 이 파일은 HTML 문자열을 쓰지 않으므로 DOM으로만 그린다
   // 서버 허용 목록(MinutesUiIds)과 같은 이름. 화면을 더하면 서버와 같이 고친다.
   mn.UI = { WRITE: 'board_write', REVIEW: 'board_review', UPLOAD: 'board_minutes_upload', LIST: 'board_minutes_list' };
   // 탭 안 읽기·쓰기 화면 id: 담당자는 board_write, 그 밖(영업부장·결재자)은 board_review — board-material.js screenFor 와 같은 식(사용자가 실제로 있는 화면)
@@ -563,6 +564,30 @@
       return p;
     }
     function statusP(t) { const p = el('p', 'wf-empty', t); p.setAttribute('role', 'status'); return p; }
+    // 스켈레톤(목록·상세 로딩 전용 — 작은 절의 한 줄은 statusP 그대로). 폭은 skel.width(줄 순서 배수), 낭독 문구는 skel.srText.
+    function skBar(w, i) { const s = el('span', 'sk-line'); s.setAttribute('style', 'width:' + skel.width(w, i)); return s; }
+    function skSr(target) { const p = el('p', 'sr-only', skel.srText(target)); p.setAttribute('data-sk-sr', ''); return p; }
+    function skList(r) {   // 회의록 목록: 표 머리는 진짜, 값 자리만 막대 6줄
+      r.appendChild(skSr('회의록 목록'));
+      const t = el('table', 'ad-table mn-tbl');
+      t.appendChild(tblHead());
+      const tb = el('tbody', 'sk-rows'); tb.setAttribute('aria-hidden', 'true');
+      for (let i = 0; i < 6; i += 1) {
+        const tr = el('tr', 'sk-row');
+        [0.7, 0.82, 0.5, 0.4, 0.75].forEach(function (w) { const td = el('td'); td.appendChild(skBar(w, i)); tr.appendChild(td); });
+        tb.appendChild(tr);
+      }
+      t.appendChild(tb); r.appendChild(t);
+    }
+    function skDetail(r) {   // 회의록 상세: 제목 아래 요약 줄(mn-meta)과 본문 줄
+      r.appendChild(skSr('회의록'));
+      const m = el('div', 'mn-meta'); m.setAttribute('aria-hidden', 'true');
+      ['90px', '56px', '56px', '72px', '140px'].forEach(function (w, i) { m.appendChild(skBar(w, i)); });
+      r.appendChild(m);
+      const b = el('div'); b.setAttribute('aria-hidden', 'true');
+      [1, 0.92, 0.97, 0.7, 0.85].forEach(function (w, i) { const d = el('div'); d.setAttribute('style', 'margin:10px 0'); d.appendChild(skBar(w, i)); b.appendChild(d); });
+      r.appendChild(b);
+    }
     function buildMark() { const p = el('p', 'mn-mark'); p.appendChild(el('b', '', T.MARK_B)); p.appendChild(root.document.createTextNode(T.MARK)); return p; }
 
     // fetch 래퍼: 항상 {ok,status,body,detail}. 네트워크 실패는 status 0.
@@ -666,7 +691,7 @@
       r.appendChild(head('회의록', 'mn-h', tools));
       const intro = el('p', 'wf-empty', T.INTRO); intro.id = 'mn-intro'; r.appendChild(intro);   // 이사회 뒤에 받은 정리본으로 남기는 기록(올리는 시점은 막지 않는다)
       if (S.notice) r.appendChild(errP(S.notice, 'mn-err'));   // 상세·올리기로 들어가면 지운다
-      if (L.status === 'loading' || L.status === 'idle') r.appendChild(statusP('불러오는 중…'));
+      if (L.status === 'loading' || L.status === 'idle') skList(r);
       else if (L.status === 'hidden') r.appendChild(el('p', 'wf-empty', T.HIDDEN));
       else if (L.status === 'error') {
         r.appendChild(errP(L.err, 'mn-list-err'));
@@ -676,12 +701,16 @@
         if (L.canUpload) r.appendChild(btn('회의록 올리기', { id: 'mn-up-open2', on: openUpload }));
       } else r.appendChild(buildTable(L.items));
     }
+    function tblHead() {   // 목록 표 머리 — 진짜 표와 스켈레톤 표가 같이 쓴다
+      const hr = el('tr');
+      ['회의일', '제목', '길이', '발언', '올린 사람'].forEach(function (h) { const th = el('th', '', h); th.setAttribute('scope', 'col'); hr.appendChild(th); });
+      const th = el('thead'); th.appendChild(hr);
+      return th;
+    }
     function buildTable(items) {
       const t = el('table', 'ad-table mn-tbl');
       t.appendChild(el('caption', 'bd-sr', '회의록 ' + items.length + '건'));
-      const hr = el('tr');
-      ['회의일', '제목', '길이', '발언', '올린 사람'].forEach(function (h) { const th = el('th', '', h); th.setAttribute('scope', 'col'); hr.appendChild(th); });
-      const th = el('thead'); th.appendChild(hr); t.appendChild(th);
+      t.appendChild(tblHead());
       const tb = el('tbody');
       items.forEach(function (it) {
         const tr = el('tr');
@@ -738,7 +767,7 @@
       r.appendChild(btn('← 회의록 목록', { cls: 'link-btn', id: 'mn-back', on: toList }));
       if (cur.status !== 'ready') {
         r.appendChild(head('회의록', 'mn-title', null));
-        if (cur.status === 'loading') r.appendChild(statusP('불러오는 중…'));
+        if (cur.status === 'loading') skDetail(r);
         else {
           r.appendChild(errP(cur.err, 'mn-err'));
           r.lastChild.hidden = false;

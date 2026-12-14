@@ -6,6 +6,7 @@
   // 출력 규칙(security): 서버·사용자 값은 모두 esc()를 거친다. innerHTML 에는 이 파일의 HTML 함수가 만든 문자열만 넣는다.
   const logic = (typeof require === 'function' && typeof module !== 'undefined')
     ? require('./logic.js') : root.logic;
+  const skel = (typeof require === 'function' && typeof module !== 'undefined') ? require('./skel.js') : root.skel;   // 스켈레톤 로딩(12-15)
   const mat = {};
 
   function str(v) { return v == null ? '' : String(v); }
@@ -46,7 +47,10 @@
   const STATUS_NAME = { PREP: '준비 중', DRAFT: '작성 중', SUBMITTED: '제출(결재 중)', CONFIRMED: '확정' };
   const RESULT_NAME = { SCHEDULED: '의결 예정', PASSED: '가결', REJECTED: '부결' };
   mat.RESULT_NAME = RESULT_NAME;
-  mat.loadingHtml = '<p class="wf-empty" role="status">불러오는 중…</p>';
+  // 로딩 스켈레톤(사용자 12-15) — 상세·탭 패널·결재 검토 공용 본문 막대 5줄. 목록 화면은 표 머리를 진짜로 둔 mat.loadingListHtml.
+  mat.loadingHtml = skel.srHtml('이사회 자료') + skel.listHtml(5, {}, function (i) {
+    return '<span style="display:block;margin:12px 0">' + skel.line([0.4, 0.9, 0.8, 0.7, 0.55][i % 5], i) + '</span>';
+  });
 
   // ── 작은 순수 함수 ───────────────────────────────────────
   const ID_RE = /^\d{1,18}$/;
@@ -315,11 +319,11 @@
       if (st === 403) return box('이 자료의 담당자만 회수할 수 있습니다.', '담당이 바뀌었을 수 있습니다.', B);
     } else if (kind === 'result') {
       if (st === 400 && code === 'MEETING_DATE_REQUIRED') return field('date', '개최일을 입력해 주세요.');
+      if (st === 409 && code === 'BOARD_DOC_IN_FLIGHT') return box('이사회 자료가 결재 중이라 개최일·시간을 바꿀 수 없습니다.', '결재를 회수한 뒤 고치세요.', R);   // 12-15 서버
       if (st === 400) return box('의결 결과나 개최일 형식이 올바르지 않습니다.', '다시 골라 주세요.');
       if (st === 409 && code === 'NOT_CONFIRMED') return box('확정된 자료가 아니어서 의결 결과를 저장하지 못했습니다.', '영업부장이 재작성을 요구했을 수 있습니다. 새로 고쳐 확인해 주세요.', R);
       if (st === 409) return box('다른 담당자가 먼저 의결 결과를 바꿨습니다.', '새로 고쳐 최신 결과를 확인한 뒤 다시 입력해 주세요.', R);
       if (st === 403) return box('이 자료의 담당자만 의결 결과를 바꿀 수 있습니다.', '담당이 바뀌었을 수 있습니다.', B);
-      if (st === 409 && code === 'BOARD_DOC_IN_FLIGHT') return box('이사회 자료가 결재 중이라 개최일·시간을 바꿀 수 없습니다.', '결재를 회수한 뒤 고치세요.', R);   // 12-15 서버
     } else if (kind === 'rework') {
       if (st === 400) return field('reason', /제어|문자/.test(msg) && msg ? msg : '사유를 1~200자로 입력해 주세요.');
       if (st === 422) return field('reason', '사유에 개인정보로 보이는 값이 있어 보내지 않았습니다. 그 부분을 지우거나 가린 뒤 다시 보내 주세요.');
@@ -439,12 +443,20 @@
       '<th scope="col" style="width:56px">버전</th><th scope="col" style="width:112px">이사회 개최일</th>' +
       '<th scope="col" style="width:220px">담당자</th><th scope="col" style="width:144px">최근 수정일</th></tr></thead><tbody>' + rows + '</tbody></table>';
   };
+  // 목록 로딩: 표 머리(기관명·연도·상태·버전·이사회 개최일·담당자·최근 수정일)는 진짜 글자, 값 자리만 막대 6줄
+  mat.loadingListHtml = function () {
+    const cols = [{ w: 0.7 }, { w: 0.6 }, { kind: 'chip', w: 56 }, { w: 0.5 }, { w: 0.7 }, { w: 0.6 }, { w: 0.7 }];
+    return skel.srHtml('이사회 자료 목록') + '<table class="ad-table bd-l-tbl"><thead><tr>' +
+      '<th scope="col">기관명</th><th scope="col" style="width:64px">연도</th><th scope="col" style="width:112px">상태</th>' +
+      '<th scope="col" style="width:56px">버전</th><th scope="col" style="width:112px">이사회 개최일</th>' +
+      '<th scope="col" style="width:220px">담당자</th><th scope="col" style="width:144px">최근 수정일</th></tr></thead>' + skel.rowsHtml(cols, 6) + '</table>';
+  };
   mat.countText = function (L) { return L && L.status === 'ready' ? L.items.length + '건' : ''; };
   // L: {status:'idle'|'loading'|'ready'|'error', items, truncated}
   // o: {me, isHead, mine(null=모름|수), filtered, canTeam}
   mat.resultHtml = function (L, o) {
     const x = o || {};
-    if (L.status === 'idle' || L.status === 'loading') return mat.loadingHtml;
+    if (L.status === 'idle' || L.status === 'loading') return mat.loadingListHtml();
     if (L.status === 'error') {
       return '<div class="bd-l-state"><p class="wf-empty bd-err" role="alert">' + esc(T.LIST_FAIL) + '</p>' +
         '<button type="button" data-act="reload">다시 불러오기</button></div>';
@@ -456,7 +468,7 @@
         return '<div class="bd-l-state"><p class="wf-empty bd-err" role="alert">' + esc(T.MINE_FAIL) + '</p>' +
           '<button type="button" data-act="reload-mine">다시 불러오기</button></div>';
       }
-      if (x.mine == null) return mat.loadingHtml;
+      if (x.mine == null) return mat.loadingListHtml();
       if (x.mine > 0) {
         return '<div class="bd-l-state"><p class="wf-empty">아직 이사회 자료가 없습니다. 담당 입찰 건 ' + x.mine + '건으로 새 자료를 만들 수 있습니다.</p>' +
           '<button type="button" class="bd-wb-main" data-act="new">새 이사회 자료</button></div>';

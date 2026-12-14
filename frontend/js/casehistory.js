@@ -8,6 +8,7 @@
   const isNode = typeof module !== 'undefined' && module.exports;
   const esc = (isNode ? require('./logic.js') : root.logic).esc;
   const tblEmpty = isNode ? require('./tblempty.js') : root.tblEmpty;
+  const skel = isNode ? require('./skel.js') : root.skel;
   const ch = {};
 
   // nav.js 의 HISTORY_PREP_ID·PROPOSAL_CHECK_ID 와 같아야 한다(시험이 대조). 같은 id 의 주소(final-submit)는 그대로다.
@@ -117,22 +118,38 @@
     }).join('') + '</div>';
   }
 
-  // 표(탭별 8열). ext = 전산·디자이너(담당자 이름·사유가 비어 오는 보기).
-  ch.tableHtml = function (tab, rows, ext) {
+  // 표 머리(colgroup + thead) — 목록과 스켈레톤이 같은 머리를 쓴다(머리는 아는 것이라 진짜 글자).
+  ch.headHtml = function (tab) {
     let h = '';
     if (tab === 'work') {
       h += '<colgroup><col><col style="width:104px"><col style="width:58px"><col style="width:100px"><col style="width:104px"><col style="width:192px"><col style="width:168px"><col style="width:134px"></colgroup>' +
         '<thead><tr><th scope="col">기관 / 공고명</th><th scope="col">입찰 대상</th><th scope="col" class="c">연도</th><th scope="col" class="c">결과</th>' +
-        '<th scope="col" class="c">끝난 날<span class="ch-srt" aria-label="최근 순">▾</span></th><th scope="col">디자이너 최종 확정본</th><th scope="col" class="c">팀별 결과물</th><th scope="col">팀 / 담당</th></tr></thead><tbody>';
+        '<th scope="col" class="c">끝난 날<span class="ch-srt" aria-label="최근 순">▾</span></th><th scope="col">디자이너 최종 확정본</th><th scope="col" class="c">팀별 결과물</th><th scope="col">팀 / 담당</th></tr></thead>';
+    } else {
+      h += '<colgroup><col style="width:186px"><col style="width:100px"><col><col style="width:58px"><col style="width:100px"><col style="width:104px"><col><col style="width:134px"></colgroup>' +
+        '<thead><tr><th scope="col">기관</th><th scope="col">입찰 대상</th><th scope="col">공고명</th><th scope="col" class="c">연도</th><th scope="col" class="c">결과</th>' +
+        '<th scope="col" class="c">끝난 날<span class="ch-srt" aria-label="최근 순">▾</span></th><th scope="col">사유</th><th scope="col">팀 / 담당</th></tr></thead>';
+    }
+    return h;
+  };
+  // 로딩 자리 표 — 머리는 진짜, 몸통만 막대 7줄. 칸 모양은 실제 행(두 줄 칸은 막대 두 줄)에 맞춘다.
+  const SK_WORK = [{ kind: 'line', lines: [0.6, 0.85], align: 'l', cls: 'l' }, { kind: 'line', w: 0.7 }, { kind: 'line', w: 0.5, align: 'c', cls: 'c' }, { kind: 'chip', w: 56, align: 'c', cls: 'c' },
+    { kind: 'line', w: 0.6, align: 'c', cls: 'c' }, { kind: 'line', lines: [0.8, 0.5], align: 'l', cls: 'l' }, { kind: 'line', lines: [0.9, 0.7] }, { kind: 'line', lines: [0.7, 0.5] }];
+  const SK_PREP = [{ kind: 'line', w: 0.7, align: 'l', cls: 'l' }, { kind: 'line', w: 0.7 }, { kind: 'line', lines: [0.85, 0.55], align: 'l', cls: 'l' }, { kind: 'line', w: 0.5, align: 'c', cls: 'c' },
+    { kind: 'chip', w: 56, align: 'c', cls: 'c' }, { kind: 'line', w: 0.6, align: 'c', cls: 'c' }, { kind: 'line', lines: [0.85, 0.5], align: 'l', cls: 'l' }, { kind: 'line', lines: [0.7, 0.5] }];
+  ch.SK_ROWS = 7;
+  ch.skeletonTableHtml = function (tab) { return ch.headHtml(tab) + skel.rowsHtml(tab === 'work' ? SK_WORK : SK_PREP, ch.SK_ROWS); };
+
+  // 표(탭별 8열). ext = 전산·디자이너(담당자 이름·사유가 비어 오는 보기).
+  ch.tableHtml = function (tab, rows, ext) {
+    let h = ch.headHtml(tab) + '<tbody>';
+    if (tab === 'work') {
       h += arr(rows).map(function (r) {
         return '<tr class="ch-tr" data-bid="' + esc(r.bid_case_id) + '"><td class="l">' + nameCell(r) + (str(r.bid_title) ? '<span class="ch-sub ch-clip2">' + esc(r.bid_title) + '</span>' : '') + '</td>' +
           '<td>' + esc(r.bid_subject_name) + '</td><td class="c ch-d">' + esc(r.year == null ? '' : r.year) + '</td><td class="c">' + chip(r) + '</td><td class="c ch-d">' + esc(r.ended_on) + '</td>' +
           '<td class="l">' + finCell(r) + '</td><td>' + teamsCell(r) + '</td><td>' + teamCell(r) + '</td></tr>';
       }).join('');
     } else {
-      h += '<colgroup><col style="width:186px"><col style="width:100px"><col><col style="width:58px"><col style="width:100px"><col style="width:104px"><col><col style="width:134px"></colgroup>' +
-        '<thead><tr><th scope="col">기관</th><th scope="col">입찰 대상</th><th scope="col">공고명</th><th scope="col" class="c">연도</th><th scope="col" class="c">결과</th>' +
-        '<th scope="col" class="c">끝난 날<span class="ch-srt" aria-label="최근 순">▾</span></th><th scope="col">사유</th><th scope="col">팀 / 담당</th></tr></thead><tbody>';
       h += arr(rows).map(function (r) {
         return '<tr class="ch-tr" data-bid="' + esc(r.bid_case_id) + '"><td class="l">' + nameCell(r) + '</td><td>' + esc(r.bid_subject_name) + '</td>' +
           '<td class="l">' + (str(r.bid_title) ? '<span class="ch-clip2">' + esc(r.bid_title) + '</span>' : dash()) + '</td>' +
@@ -171,8 +188,8 @@
   // 상단 띠. view = loading|error|denied|ok. note = 화면이 잠깐 올리는 한 줄(기관 상세를 못 연 경우 등).
   ch.bandHtml = function (view, d, note) {
     let cls = '', text = '', retry = false, role = 'status';
-    if (view === 'loading') { text = ch.MSG.loading; }
-    else if (view === 'error') { cls = ' is-err'; text = ch.MSG.loadErr; retry = true; role = 'alert'; }
+    if (view === 'loading') return '';   // 로딩은 표의 스켈레톤이 말한다 — 상단 띠에 글자를 두지 않는다
+    if (view === 'error') { cls = ' is-err'; text = ch.MSG.loadErr; retry = true; role = 'alert'; }
     else if (view === 'denied') { cls = ' is-err'; text = ch.MSG.denied; role = 'alert'; }
     else if (d && d.team_resolved === false) { cls = ' is-warn'; text = ch.MSG.noTeam; }
     else if (d && d.truncated) { cls = ' is-warn'; text = ch.truncatedMsg(arr(d.rows).length); }
@@ -400,7 +417,7 @@
   };
 
   // ── DOM ─────────────────────────────────────────────────────────────
-  let S = null, host = null, ac = null, seq = 0, saved = null, DG = null, dgSeq = 0, dtSeq = 0, lastItem = '';
+  let S = null, host = null, ac = null, gate = null, seq = 0, saved = null, DG = null, dgSeq = 0, dtSeq = 0, lastItem = '';
   function whoNow() { try { return String((root.store.loadSession() || {}).emp || ''); } catch (e) { return ''; } }
   function serverOk() { try { return !!(root.store && root.store.isServerMode()) && !!whoNow(); } catch (e) { return false; } }
   function $(id) { return host ? host.querySelector('#' + id) : null; }
@@ -410,9 +427,12 @@
   function fresh(who, tab, itemId) {
     return { who: who, itemId: itemId, tab: tab, scope: '', f: ch.freshFilters(), data: null, view: 'idle', note: '', keepOnce: false, detail: null };
   }
-  function getJson(url, button) {
+  function getJson(url, button, timed) {
     if (typeof fetch !== 'function') return Promise.resolve({ status: 'error', code: 0 });
-    return fetch(url, { headers: { 'X-Screen-Id': ch.SCREEN, 'X-Button-Id': button } }).then(function (r) {
+    const init = { headers: { 'X-Screen-Id': ch.SCREEN, 'X-Button-Id': button } };
+    // 목록 GET만 30초 시간 제한(넘으면 아래 catch → 기존 오류 상태)
+    const req = timed ? skel.timedFetch(function (u, i) { return fetch(u, i); }, url, init) : fetch(url, init);
+    return req.then(function (r) {
       if (!r.ok) return { status: r.status === 401 || r.status === 403 ? 'denied' : 'error', code: r.status };
       return r.json().then(function (d) { return { status: 'ok', data: d }; }, function () { return { status: 'error', code: r.status }; });
     }).catch(function () { return { status: 'error', code: 0 }; });
@@ -432,6 +452,7 @@
   function paintBar() { setHtml('ch-bar', S.view === 'ok' && S.data ? ch.barHtml(S.data, S.f, S.tab) : ''); }
   function paintTable() {
     const tb = $('ch-tb'); if (!tb) return;
+    if (S.view === 'loading') { tb.innerHTML = ch.skeletonTableHtml(S.tab); return; }   // 머리는 진짜, 몸통만 막대
     if (S.view !== 'ok' || !S.data) { tb.innerHTML = ''; return; }
     const list = ch.filterRows(S.data.rows, S.f, S.tab);
     tb.innerHTML = ch.tableHtml(S.tab, list, isExt());
@@ -448,17 +469,34 @@
     if (f.res && !arr(d.result_options).some(function (o) { return str(o.result_cd) === f.res; })) f.res = '';
     if (f.team && !arr(d.teams).some(function (t) { return str(t.team_cd) === f.team; })) f.team = '';
   }
-  function load(button) {
+  // 로딩 표시 시점: 처음·다시 불러오기 = 바로 스켈레톤, 범위 전환(mode 'switch') = 150ms 넘을 때만(그 전엔 옛 표 그대로).
+  function frame() { return $('ch-panelwrap'); }
+  function getGate() {
+    if (!gate) gate = skel.gate({
+      busy: function (on) { skel.sync(frame(), on, ''); },
+      show: function () {
+        if (!S) return;
+        S.view = 'loading'; S.data = null; paintAll();
+        skel.sync(frame(), true, TAB_LABEL[S.tab] || '이력');
+      },
+      slow: function (on) { skel.slowBand(frame(), on); } });
+    return gate;
+  }
+  function endGate() { if (gate) { gate.end(); gate = null; } }
+  function load(button, mode) {
     if (!host || !S) return;
     const my = ++seq;
-    S.view = 'loading'; S.note = ''; S.data = null;
-    paintAll();
+    S.note = '';
+    const g = getGate();
+    if (mode === 'switch' && S.data && S.view === 'ok') { g.start('switch'); }
+    else g.start('first');   // show()가 바로 스켈레톤을 그린다
     if (!serverOk()) { done(my, { status: 'error', code: 0 }); return; }
     const url = LIST + '?tab=' + encodeURIComponent(S.tab) + (S.scope === 'team' || S.scope === 'dept' ? '&scope=' + S.scope : '');
-    getJson(url, button).then(function (r) { done(my, r); });
+    getJson(url, button, true).then(function (r) { done(my, r); });
   }
   function done(my, r) {
     if (my !== seq || !host || !S) return;
+    endGate();
     if (r.status === 'ok' && r.data && typeof r.data === 'object' && Array.isArray(r.data.rows)) {
       S.data = r.data; S.view = 'ok';
       if (r.data.tab === 'prep' || r.data.tab === 'work') S.tab = r.data.tab;
@@ -468,8 +506,14 @@
       S.data = null; S.view = r.status === 'denied' ? 'denied' : 'error';
     }
     paintAll();
-    const t = $('ch-title'); if (t && t.focus && !(S.refocus)) t.focus();
-    if (S.refocus) { const e = host.querySelector(S.refocus); S.refocus = ''; if (e && e.focus) e.focus(); }
+    // 작업 내용 창 등 모달이 열려 있으면 포커스를 옮기지 않는다(창 안에서 입력 중일 수 있다)
+    const ae = typeof document !== 'undefined' ? document.activeElement : null;
+    const modalOpen = !!DG || !!(ae && ae.closest && ae.closest('[role="dialog"]'));
+    if (S.refocus && modalOpen) S.refocus = '';
+    if (!modalOpen) {
+      const t = $('ch-title'); if (t && t.focus && !(S.refocus)) t.focus();
+      if (S.refocus) { const e = host.querySelector(S.refocus); S.refocus = ''; if (e && e.focus) e.focus(); }
+    }
   }
 
   // ── 상세 ────────────────────────────────────────────────────────────
@@ -492,6 +536,7 @@
     const dt = S.detail, on = !!dt;
     ['ch-headbox', 'ch-band-box', 'ch-panelwrap'].forEach(function (id) { const e = $(id); if (e) e.hidden = on; });
     box.hidden = !on;
+    if (on) endGate();   // 목록 틀이 숨겨지므로 틀 앞 8초 띠·낭독 문구([data-sk-slow]·[data-sk-sr])도 함께 거둔다
     if (!on) { box.innerHTML = ''; return; }
     const keep = ch.keepText(S.f, S.data);
     box.innerHTML = dt.view === 'ok' ? ch.detailHtml(dt.data, dt.bid, { canOpen: !!(dt.row && dt.row.can_view_work_stage), keep: keep }) : ch.detailStateHtml(dt.view, keep);
@@ -625,7 +670,7 @@
     const k = t.getAttribute('data-f');
     if (!k) return;
     if (k === 'scope') {
-      if (t.value === 'team' || t.value === 'dept') { S.scope = t.value; S.refocus = '[data-f="scope"]'; load('refresh'); }
+      if (t.value === 'team' || t.value === 'dept') { S.scope = t.value; S.refocus = '[data-f="scope"]'; load('refresh', 'switch'); }
       return;
     }
     if (k === 'q' || !Object.prototype.hasOwnProperty.call(S.f, k)) return;
@@ -661,6 +706,7 @@
   };
   ch.unmount = function () {
     seq += 1;
+    endGate();
     closeDlg();
     if (S && host) saved = { who: S.who, itemId: S.itemId, keep: !!S.keepOnce, state: S };
     if (ac) ac.abort();

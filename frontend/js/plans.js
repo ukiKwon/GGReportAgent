@@ -10,6 +10,7 @@
   const logic = isNode ? require('./logic.js') : root.logic;
   const esc = logic.esc;
   const tblEmpty = isNode ? require('./tblempty.js') : root.tblEmpty;
+  const skel = isNode ? require('./skel.js') : root.skel;   // 스켈레톤 로딩(12-15)
   const plans = {};
   function D() { return isNode ? require('./dashboard.js') : root.dashboard; }
 
@@ -367,7 +368,11 @@
     function sumSec(chips, body) {
       return '<section class="db-sec pl-sum" aria-labelledby="pl-sum-h"><h3 id="pl-sum-h">사업계획</h3><p class="pl-st">' + chips + '</p>' + body + '</section>';
     }
-    if (v.status === 'loading') return head('') + '<p class="db-state" aria-busy="true">사업계획을 불러오는 중입니다…</p>';
+    if (v.status === 'loading') {   // 제목·'사업계획' 절 이름은 진짜, 상태 칩·본문 자리만 막대(사용자 12-15)
+      return head('') + '<section class="db-sec pl-sum"><h3>사업계획</h3>' + skel.srHtml('사업계획') +
+        '<p class="pl-st" aria-hidden="true">' + skel.chipsHtml([72, 64]) + '</p>' +
+        skel.listHtml(4, {}, function (i) { return '<span style="display:block;margin:12px 0">' + skel.line([0.9, 0.7, 0.8, 0.5][i % 4], i) + '</span>'; }) + '</section>';
+    }
     if (v.status === 'noid') return head() + sumSec(unk('자료 없음'), '<p class="db-empty">서버에 등록된 기관만 사업계획을 조회합니다. 이 기관은 아직 서버에 등록되지 않아 조회할 수 없습니다.</p>');
     if (v.status === 'offline') return head('') + '<p class="db-state">서버에 연결되면 사업계획을 볼 수 있습니다.</p>';
     if (v.status === 'denied') return head('') + '<p class="db-state">이 기관의 사업계획을 볼 권한이 없습니다(' + esc(v.code || 403) + '). 로그인 사번과 권한을 확인하세요.</p>';
@@ -804,7 +809,7 @@
     if (!plans.menuVisible()) return '';
     const h3 = '<h3>사업계획</h3>';
     if (!id) return h3 + '<dl class="db-dl"><dt>자료</dt><dd>' + unk('자료 없음') + '</dd></dl><p class="db-empty">서버에 등록된 기관만 사업계획을 조회합니다.</p>';
-    if (ST.state === 'idle' || ST.state === 'loading') return h3 + '<p class="db-empty" aria-busy="true">사업계획 현황을 불러오는 중입니다…</p>';
+    if (ST.state === 'idle' || ST.state === 'loading') return h3 + skel.srHtml('사업계획 현황') + '<dl class="db-dl" aria-busy="true"><dt>자료</dt><dd aria-hidden="true">' + skel.chipsHtml([72, 64]) + '</dd></dl>';
     if (ST.state !== 'ok') return '';
     const st = ST.map[id];
     const rq = collectOf(id);   // 수집 요청 현황을 받은 뒤에만(서버 can_request·열린 요청). 표시만 하고 쓰기 버튼은 두지 않는다(규격 6-3)

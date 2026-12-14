@@ -273,7 +273,7 @@ test('errorView: 403·401 은 일반 안내+연도 숨김, 400·409 는 alert+�
   assert.ok(results.errorView({ code: 0 }).html.indexOf('(서버에 연결되지 않음)') > 0);
   assert.ok(results.errorView({ code: 400, detail: '<script>x</script>' }).html.indexOf('<script>') < 0);
   assert.ok(results.errorView({ code: 400, detail: 'x'.repeat(300) }).html.indexOf('x'.repeat(300)) < 0);
-  assert.ok(results.loadingHtml().indexOf('협약 성과를 불러오는 중입니다…') > 0);
+  assert.ok(results.loadingHtml().indexOf('협약 성과를 불러오는 중입니다.') > 0);
 });
 
 test('소스 규칙: confirm()·외부 주소·새 hex 없음, rule 문자열·담당자 이름을 그리지 않음, GET 만, 서버 글을 innerHTML 로 직접 넣지 않음', function () {

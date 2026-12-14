@@ -6,6 +6,7 @@
   const isNode = typeof require === 'function' && typeof module !== 'undefined';
   const logic = isNode ? require('./logic.js') : root.logic;
   const tblEmpty = isNode ? require('./tblempty.js') : root.tblEmpty;
+  const skel = isNode ? require('./skel.js') : root.skel;   // 스켈레톤 로딩(12-15)
   const esc = logic.esc;
   const results = {};
   function D() { return isNode ? require('./dashboard.js') : root.dashboard; }
@@ -307,7 +308,20 @@
     }
     return '<div class="rs-filters">' + h + '</div>';
   };
-  results.loadingHtml = function () { return '<p class="db-state">협약 성과를 불러오는 중입니다…</p>'; };
+  // 로딩 스켈레톤(사용자 12-15): 요약 띠는 이름표(달성률·목표 기관·협약 내역·결과 미확정)를 진짜로 두고 값 자리만 막대,
+  // 기관별 표는 머리를 진짜로 두고 6줄 막대(rs-tbl). 낭독 문구는 띠 쪽에 한 번만.
+  results.loadingHtml = function () {
+    const cells = ['달성률', '목표 기관', '협약 내역', '결과 미확정'].map(function (l, i) {
+      return '<div class="hb-k"><span class="l">' + esc(l) + '</span>' + skel.bandV() + skel.bandS(i) + '</div>';
+    }).join('');
+    return skel.srHtml('협약 성과') + '<div class="rs-band">' + cells + '</div>';
+  };
+  results.loadingTableHtml = function () {
+    const cols = [{ th: true, w: 0.7 }, { w: 0.5 }, { kind: 'chip', w: 64 }, { w: 0.6 }, { w: 0.6 }, { w: 0.7 }];
+    return '<div class="rs-tp"><table class="rs-tt"><colgroup><col class="c-nm"><col class="c-tag"><col class="c-res"><col class="c-bank"><col class="c-from"><col class="c-evd"></colgroup>' +
+      '<thead><tr><th scope="col">기관</th><th scope="col">구분</th><th scope="col">결과</th><th scope="col">확정 금고 은행</th><th scope="col">약정 시작</th><th scope="col">근거</th></tr></thead>' +
+      skel.rowsHtml(cols, 6) + '</table></div>';
+  };
   // 오류 → { html, alert, hideYear }. 403·401 은 일반 안내(alert 아님, 연도 선택 숨김), 그 밖은 alert + [다시 시도].
   // 서버 글(detail)은 문자열일 때만 esc 해 쓰고, 없거나 길면 고정 문구.
   results.errorView = function (r) {
@@ -434,10 +448,11 @@
   function paint() {
     if (!host) return;
     const body = $('rs-body');
-    body.setAttribute('aria-busy', S.view === 'loading' ? 'true' : 'false');
+    // 스켈레톤(옛 값 없음)이면 안의 낭독 문구가 가려지므로 busy를 걸지 않는다. 옛 표를 둔 채 다시 받을 때만 busy
+    body.setAttribute('aria-busy', S.view === 'loading' && !!S.data ? 'true' : 'false');
     body.classList.toggle('rs-busy', S.view === 'loading' && !!S.data);   // 연도만 바꿀 때는 이전 표를 흐리게 두고 새로 받는다
     if (S.view === 'loading') {
-      if (!S.data) { setHtml('rs-band', results.loadingHtml()); setHtml('rs-bar', ''); setHtml('rs-fil', ''); setHtml('rs-tbl', ''); setHtml('rs-rm', ''); }
+      if (!S.data) { setHtml('rs-band', results.loadingHtml()); setHtml('rs-bar', ''); setHtml('rs-fil', ''); setHtml('rs-tbl', results.loadingTableHtml()); setHtml('rs-rm', ''); }
       return;
     }
     if (S.view === 'ok' && S.data) { renderTop(); renderTable(); renderRm(); return; }

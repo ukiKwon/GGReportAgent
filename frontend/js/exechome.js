@@ -10,6 +10,7 @@
   const isNode = typeof require === 'function' && typeof module !== 'undefined';
   const logic = isNode ? require('./logic.js') : root.logic;
   const tbl = isNode ? require('./tblempty.js') : root.tblEmpty;
+  const skel = isNode ? require('./skel.js') : root.skel;   // 스켈레톤 로딩(12-15)
   const esc = logic.esc;
   const eh = {};
 
@@ -305,6 +306,22 @@
       '<colgroup><col style="width:11%"><col style="width:9%"><col style="width:14%"><col style="width:14%"><col style="width:18%"><col style="width:10%"><col style="width:10%"><col style="width:14%"></colgroup>' + head + body + '</table></div>' +
       '<p class="eh-mxnote db-why">참석 칸의 — 는 아직 설정하지 않은 것입니다. 시간·장소가 비어 있으면 \'미기입\'입니다. 같은 날 행사는 날짜 칸을 합칩니다. 날짜가 지난 행사는 회색 바탕입니다.</p></section>';
   };
+  // 로딩 스켈레톤(사용자 12-15): 표 머리(정렬 단추 없는 글자)는 진짜, 값 자리만 막대. 몸통에는 로딩만 둔다(0건·오류 문구와 섞지 않음).
+  eh.casesLoadingHtml = function () {
+    const cols = [{ th: true, w: 0.6 }, { w: 0.6 }, { w: 0.7 }, { w: 0.7 }, { w: 0.6 }];
+    return skel.srHtml('기관별 일정') + '<section class="eh-pane"><div class="eh-tscroll"><table class="rs-tt eh-tt" aria-label="기관별 단계, 진행률, 다음 주요 일정, 제출 마감">' +
+      '<colgroup><col style="width:20%"><col style="width:18%"><col style="width:17%"><col style="width:26%"><col style="width:19%"></colgroup>' +
+      '<thead><tr><th scope="col">기관</th><th scope="col">단계</th><th scope="col">진행</th><th scope="col">다음 주요 일정</th><th scope="col">제출 마감</th></tr></thead>' +
+      skel.rowsHtml(cols, 7) + '</table></div></section>';
+  };
+  eh.eventsLoadingHtml = function () {
+    const cols = [{ w: 0.7 }, { w: 0.6 }, { w: 0.7 }, { w: 0.7 }, { w: 0.7 }, { w: 0.4 }, { w: 0.4 }, { w: 0.5 }];
+    return skel.srHtml('주요 일정') + '<section class="eh-pane"><div class="eh-tscroll"><table class="rs-tt eh-tt eh-evt" aria-label="주요 일정. 날짜, 시간, 행사, 기관, 장소, 참석(대표·본부장·부장)">' +
+      '<colgroup><col style="width:11%"><col style="width:9%"><col style="width:14%"><col style="width:14%"><col style="width:18%"><col style="width:10%"><col style="width:10%"><col style="width:14%"></colgroup>' +
+      '<thead><tr><th scope="col" rowspan="2">날짜</th><th scope="col" rowspan="2">시간</th><th scope="col" rowspan="2">행사</th><th scope="col" rowspan="2">기관</th><th scope="col" rowspan="2">장소</th>' +
+      '<th scope="colgroup" colspan="3" class="eh-grp">참석</th></tr><tr><th scope="col">대표</th><th scope="col">본부장</th><th scope="col">부장</th></tr></thead>' +
+      skel.rowsHtml(cols, 7) + '</table></div></section>';
+  };
   eh.rangeHtml = function (scope, n) { return '보는 범위 <b>' + E(eh.scopeText(scope)) + '</b> · 목표 기관 <b>' + n + '곳</b>'; };
   eh.eventsRangeHtml = function (events) {
     return '일정 범위 <b>' + E(eh.scopeText(events && events.scope)) + '</b>' + (events && ymd(events.from) ? ' · 조회 기간 <b>' + esc(ymd(events.from) + ' ~ ' + ymd(events.to)) + '</b>' : '');
@@ -358,7 +375,8 @@
       return '<tr class="' + (r.done ? 'done' : '') + '"><th scope="row">' + E(r.label) + '</th><td>' + E(r.when) + '</td><td>' + E(r.place) + '</td><td>' + stateH(r) + '</td></tr>';
     }).join('') : tbl.rowHtml(4, { text: m.failed ? '보일 제출 마감이 없습니다.' : '잡힌 일정이 없습니다.' });
     const dl = '<dl><dt>담당</dt><dd>' + (m.who ? E(m.who) : '—') + '</dd>' + (m.hasCase ? '<dt>지금 단계</dt><dd>' + (m.stage ? E(m.stage) : '—') + '</dd><dt>진행</dt><dd>' + progressHtml(m.progress) + '</dd>' : '') + '</dl>';
-    const tableH = m.loading ? '<p class="db-why" role="status">일정을 불러오는 중입니다…</p>'
+    const tableH = m.loading ? skel.srHtml('일정') + '<table aria-label="' + E(m.name) + ' 일정"><thead><tr><th scope="col">일정</th><th scope="col">날짜·시간</th><th scope="col">장소</th><th scope="col">오늘 기준</th></tr></thead>' +
+        skel.rowsHtml([{ th: true, w: 0.6 }, { w: 0.7 }, { w: 0.6 }, { w: 0.5 }], 4) + '</table>'
       : '<table aria-label="' + E(m.name) + ' 일정"><thead><tr><th scope="col">일정</th><th scope="col">날짜·시간</th><th scope="col">장소</th><th scope="col">오늘 기준</th></tr></thead><tbody>' + rows + '</tbody></table>' +
         (m.failed ? '<p class="rnote" role="alert">행사를 불러오지 못해 제출 마감만 보입니다.</p>' : '') +
         (m.span ? '<p class="rnote">행사는 ' + esc(m.span.from + ' ~ ' + m.span.to) + ' 사이만 보입니다. 날짜가 아직 없는 행사는 \'확인 필요\'로 보입니다.</p>' : '') +
@@ -449,9 +467,9 @@
     if (!host || kind !== 'cases' || !S) return;
     const body = $('eh-body'); if (!body) return;
     const g = G, today = todayNow(), meta = $('eh-meta'), range = $('eh-range');
-    body.setAttribute('aria-busy', S.view === 'loading' ? 'true' : 'false');
+    body.setAttribute('aria-busy', 'false');   // 로딩 틀 안의 낭독 문구가 busy에 가려지지 않게 틀 자체는 busy로 두지 않는다
     if (meta) meta.textContent = g && g.cases ? '기준 ' + eh.fullDate(today) : '';
-    if (S.view === 'loading') { body.innerHTML = '<p class="db-state">불러오는 중입니다…</p>'; if (range) range.innerHTML = ''; }
+    if (S.view === 'loading') { body.innerHTML = eh.casesLoadingHtml(); if (range) range.innerHTML = ''; }
     else if (S.view === 'ok' && g && g.cases) {
       body.innerHTML = eh.casesBodyHtml(S, g.cases, S.evState === 'ok' ? g.events : null, today, S.evState);
       if (range) range.innerHTML = eh.rangeHtml(g.cases.scope, eh.visibleCases(g.cases.rows, S.excl).length);
@@ -480,9 +498,9 @@
     if (!host || kind !== 'events' || !S) return;
     const body = $('eh-body'); if (!body) return;
     const g = G, today = todayNow(), meta = $('eh-meta'), range = $('eh-range');
-    body.setAttribute('aria-busy', S.view === 'loading' ? 'true' : 'false');
+    body.setAttribute('aria-busy', 'false');   // 로딩 틀 안의 낭독 문구가 busy에 가려지지 않게 틀 자체는 busy로 두지 않는다
     if (meta) meta.textContent = g && g.events ? '기준 ' + eh.fullDate(today) : '';
-    if (S.view === 'loading') { body.innerHTML = '<p class="db-state">불러오는 중입니다…</p>'; if (range) range.innerHTML = ''; }
+    if (S.view === 'loading') { body.innerHTML = eh.eventsLoadingHtml(); if (range) range.innerHTML = ''; }
     else if (S.view === 'ok' && g && g.events) { body.innerHTML = eh.eventsBodyHtml(S, g.events, today); if (range) range.innerHTML = eh.eventsRangeHtml(g.events); }
     else { body.innerHTML = eh.errorHtml(S.err, '주요 일정을'); if (range) range.innerHTML = ''; }
   }
