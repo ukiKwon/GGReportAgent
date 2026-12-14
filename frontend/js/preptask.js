@@ -663,6 +663,8 @@
       RATE_DOC_EXISTS: '담당자 파일이 있어 비대상으로 바꿀 수 없습니다. 3 담당자 파일 등록에서 파일을 모두 지운 뒤 바꾸세요.',   // 금리 승인(RATE_PRE)
     },
     blockDefault: '지금은 비대상으로 바꿀 수 없습니다.',
+    // 12-15 서버: 이사회 자료가 결재 중(SUBMITTED)이면 개최일·시작 시간·일정 등록이 409 BOARD_DOC_IN_FLIGHT. 비대상 전환(hold)은 G.block 문구를 그대로 쓴다.
+    dateInFlight: '이사회 자료가 결재 중이라 개최일·시간을 바꿀 수 없습니다. 결재를 회수한 뒤 고치세요.',
     noUnknown: '결과·승인안·자료 확인·완료 기록이 있어 확인 필요로 되돌릴 수 없습니다.',
     planLocked: '결재 중이거나 제안서 작성으로 넘어간 건이라 이사회 개최 여부를 바꿀 수 없습니다.',
     secBoard: { date: '이사회 개최일자', doc: '이사회 자료 준비', add: '이사회 추가 자료 등록', script: '이사회 발표 자료 생성', result: '개최 결과 확인' },
@@ -939,6 +941,7 @@
           // 위원회 구획 2는 종류별 제목('2 금리 승인안'·'2 금액 승인(안)' — design 12-05 P3-1), 종류를 모르면 '2 승인안'
           return E.sectionsOpen(keys.map(function (k) { return str(k) === 'sheet' && xsk ? '2 ' + G.sh.secTitle[xsk] : str(k) === 'date' && rate ? G.rt.errSecDate : G.errSec[str(k)] || ''; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }));
         }
+        case 'BOARD_DOC_IN_FLIGHT': return op === 'hold' ? G.block[c] : G.dateInFlight;   // 개최일·시간 저장(date)·일정 등록은 날짜 문구, 비대상 전환(hold)만 기존 문구
         default: return G.block[c] || '처리하지 못했습니다 (409)';
       }
     }
@@ -1360,12 +1363,14 @@
       // 위원회(사용자 12-06)·이사회(12-07): 상시 안내·다음 구획 안내(.ts-next)를 빼고 한 줄 입력만. [저장] 옆 상태 글자 자리를 두고 prep.syncDateDirty가 저장값과 다를 때 채운다(is-unsaved).
       // 금리 승인: '미정' 체크 없음, 오늘 이하만(max) — 서버가 미래 날짜를 거절한다
       // 12-14 시작 시각(24시 시·분 select, 행사 일정과 같은 timesel) — 날짜가 없거나 미정이면 끈다. 서버가 시각 정보를 주지 않으면 그리지 않는다.
+      // 12-15 이사회 자료가 결재 중(SUBMITTED)이면 서버가 개최일·시간 저장을 막는다 — 자료 상태를 이미 읽은 경우에만 입력을 끄고 title로 이유를 보인다(본문 안내 문구는 두지 않는다).
+      const inF = isB && b.state === 'ok' && b.statusCd === 'SUBMITTED', fT = inF ? ' disabled title="' + esc(G.dateInFlight) + '"' : '';
       const tm = hasT ? '<label id="ts-st-time-l">' + esc(G.date.time) + '</label>' +
-        timeSel.html('ts-st-time', hm, { labelledby: 'ts-st-time-l', attr: (mt.tbd || !str(mt.date)) ? ' disabled' : '' }) : '';
+        timeSel.html('ts-st-time', hm, { labelledby: 'ts-st-time-l', attr: inF ? fT : (mt.tbd || !str(mt.date)) ? ' disabled' : '' }) : '';
       return '<div class="ts-form"><label for="ts-st-date">' + esc(dLbl) + '</label>' +
-        '<input type="date" id="ts-st-date" value="' + esc(mt.tbd ? '' : str(mt.date)) + '"' + (rate ? ' max="' + esc(pt.todayStr()) + '"' : '') + (mt.tbd ? ' disabled' : '') + (eDate ? ' aria-describedby="ts-st-err"' : '') + '>' + cal + tm +
-        (rate ? '' : '<label class="chk"><input type="checkbox" id="ts-st-tbd" data-act="stage-tbd"' + (mt.tbd ? ' checked' : '') + '>' + esc(G.date.tbd) + '</label>') +
-        '<button type="button" data-act="stage-date" aria-label="' + esc(rate ? G.rt.date.ariaSave : G.date.ariaSave(meet)) + '" aria-describedby="ts-st-date-st"' + aria('date') + '>' + esc(G.date.save) + '</button>' + saving('date') +
+        '<input type="date" id="ts-st-date" value="' + esc(mt.tbd ? '' : str(mt.date)) + '"' + (rate ? ' max="' + esc(pt.todayStr()) + '"' : '') + (inF ? fT : mt.tbd ? ' disabled' : '') + (eDate ? ' aria-describedby="ts-st-err"' : '') + '>' + cal + tm +
+        (rate ? '' : '<label class="chk"><input type="checkbox" id="ts-st-tbd" data-act="stage-tbd"' + (mt.tbd ? ' checked' : '') + (inF ? fT : '') + '>' + esc(G.date.tbd) + '</label>') +
+        '<button type="button" data-act="stage-date" aria-label="' + esc(rate ? G.rt.date.ariaSave : G.date.ariaSave(meet)) + '" aria-describedby="ts-st-date-st"' + aria('date') + fT + '>' + esc(G.date.save) + '</button>' + saving('date') +
         '<span class="st" id="ts-st-date-st" aria-live="polite"></span></div>' +
         (eDate ? '<p class="ap-err" id="ts-st-err" role="alert">' + esc(err.text) + '</p>' : '');
     })();

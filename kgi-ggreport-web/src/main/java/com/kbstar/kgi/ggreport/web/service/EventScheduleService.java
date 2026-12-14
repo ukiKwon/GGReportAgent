@@ -166,6 +166,7 @@ public class EventScheduleService {
         for (PrepBoardCheck k : preps.selectStageMarksOf(bidCaseId)) { marks.put(k.getColCd(), k.getMarkCd()); }
         if (PrepStage5.isFinal(marks)) { throw EventSchedules.coded(409, "CASE_CLOSED", "끝난 건은 행사 일정을 고칠 수 없습니다."); }
         requireEventTarget(bidCaseId, ev, marks);
+        if (PrepSteps.BOARD.equals(ev)) { meetings.requireBoardNotInFlight(bidCaseId, false); }   // 12-15 — 결재 중이면 시각만 바꿔도 막는다(날짜 변경 여부와 무관)
         EventSched cur = mapper.selectCurrentOne(bidCaseId, ev);
         int curRev = cur == null ? 0 : cur.getRevNo();
         if (curRev != baseRev) { throw stale(); }

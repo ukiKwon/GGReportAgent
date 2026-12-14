@@ -135,6 +135,17 @@ public class PrepMeetingDates {
         return ms.isEmpty() ? null : ms.get(0);
     }
 
+    /**
+     * 12-15 사용자 — 현재 이사회 자료가 결재 중(SUBMITTED)이면 개최일·시작 시간을 바꿀 수 없다(409 BOARD_DOC_IN_FLIGHT).
+     * 회수·반려로 PREP/DRAFT 가 되면 다시 고칠 수 있다. 호출자는 건 행 잠금 뒤에 부른다(날짜 PUT·시각 PUT·자료 일정 등록 세 곳 공통).
+     */
+    void requireBoardNotInFlight(String bid, boolean lock) {
+        BoardMaterial c = currentMaterial(bid, lock);
+        if (c != null && BoardMaterialService.SUBMITTED.equals(c.getStatusCd())) {
+            throw coded(409, "BOARD_DOC_IN_FLIGHT", "이사회 자료가 결재 중이라 개최일·시간을 바꿀 수 없습니다. 결재를 회수한 뒤 고치세요.");
+        }
+    }
+
     /** 이 자료가 그 건의 '현재 자료'인가(resolve 가 쓰는 최신 연도·최신 id 와 같은 규칙). */
     public boolean isCurrentMaterial(String bid, Long materialId, boolean lock) {
         BoardMaterial c = currentMaterial(bid, lock);

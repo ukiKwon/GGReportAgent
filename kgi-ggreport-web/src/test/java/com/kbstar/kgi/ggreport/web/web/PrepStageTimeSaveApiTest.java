@@ -251,6 +251,38 @@ public class PrepStageTimeSaveApiTest {
         assertEquals("CASE_CLOSED", code(c));
     }
 
+    /** 12-15 사용자 — 이사회 자료(현재본)가 결재 중이면 개최일·시작 시간을 잠그고, 회수·반려로 작성 중이 되면 다시 고칠 수 있다. */
+    @Test
+    public void 이사회_자료가_결재_중이면_개최일과_시각은_409_BOARD_DOC_IN_FLIGHT_회수_뒤는_200() throws Exception {
+        setDate("BOARD", 10);
+        MvcResult mc = mockMvc.perform(post("/board-materials").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"bid_case_id\":\"" + bid + "\",\"year\":2026}").header("X-Emp-No", SALES)
+                .header("X-Screen-Id", "board_write").header("X-Button-Id", "save_version")).andReturn();
+        assertEquals(text(mc), 201, mc.getResponse().getStatus());
+        long mid = json(mc).path("material_id").asLong();
+        jdbc.update("UPDATE BOARD_MATERIAL SET STATUS_CD = 'SUBMITTED' WHERE MATERIAL_ID = ?", mid);
+        flushCache();
+        MvcResult t = time(SALES, "BOARD", body(0, "14:30"));
+        assertEquals(text(t), 409, t.getResponse().getStatus());
+        assertEquals("BOARD_DOC_IN_FLIGHT", code(t));
+        MvcResult pd = mockMvc.perform(put("/bidcases/" + bid + "/prep/plan-dates/BOARD").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plan_date\":\"" + day(20) + "\",\"base_rev\":1}").header("X-Emp-No", SALES)
+                .header("X-Screen-Id", "prep_detail").header("X-Button-Id", "plan_set")).andReturn();
+        assertEquals(text(pd), 409, pd.getResponse().getStatus());
+        assertEquals("BOARD_DOC_IN_FLIGHT", code(pd));
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_EVENT_SCHED WHERE BID_CASE_ID = ? AND EVENT_CD = 'BOARD'", bid));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_PLAN WHERE BID_CASE_ID = ? AND STEP_CD = 'BOARD'", bid));
+        // 회수 — 작성 중으로 돌아가면 같은 요청이 통과한다
+        jdbc.update("UPDATE BOARD_MATERIAL SET STATUS_CD = 'DRAFT' WHERE MATERIAL_ID = ?", mid);
+        flushCache();
+        MvcResult t2 = time(SALES, "BOARD", body(0, "14:30"));
+        assertEquals(text(t2), 200, t2.getResponse().getStatus());
+        MvcResult pd2 = mockMvc.perform(put("/bidcases/" + bid + "/prep/plan-dates/BOARD").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plan_date\":\"" + day(20) + "\",\"base_rev\":1}").header("X-Emp-No", SALES)
+                .header("X-Screen-Id", "prep_detail").header("X-Button-Id", "plan_set")).andReturn();
+        assertEquals(text(pd2), 200, pd2.getResponse().getStatus());
+    }
+
     @Test
     public void 본문에_날짜를_넣어도_날짜는_바뀌지_않는다() throws Exception {
         setDate(EV, 10);

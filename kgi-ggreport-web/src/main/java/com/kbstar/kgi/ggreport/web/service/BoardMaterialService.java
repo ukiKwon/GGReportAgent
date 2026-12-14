@@ -539,6 +539,7 @@ public class BoardMaterialService {
         if (PASSED.equals(m.getResultCd()) || REJECTED.equals(m.getResultCd())) {
             throw coded(409, "RESULT_SET", "의결 결과가 등록된 자료입니다. 개최일은 결과 등록에서 고치세요.");
         }
+        meetings.requireBoardNotInFlight(m.getBidCaseId(), true);   // 12-15 — 현재 자료가 결재 중이면 개최일 잠금(건 행 잠금 뒤)
         boolean current = meetings.isCurrentMaterial(m.getBidCaseId(), m.getMaterialId(), true);   // security P1-b
         if (current) { meetings.checkPlanBase(m.getBidCaseId(), in.getPlanBaseRev()); }
         String now = Times.nowIso();

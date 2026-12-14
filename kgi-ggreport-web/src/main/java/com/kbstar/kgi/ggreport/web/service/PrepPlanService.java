@@ -146,6 +146,7 @@ public class PrepPlanService {
             if (cm != null && (BoardMaterialService.PASSED.equals(cm.getResultCd()) || BoardMaterialService.REJECTED.equals(cm.getResultCd()))) {
                 throw coded(409, "RESULT_SET", "의결 결과가 등록된 자료입니다. 개최일은 결과 등록에서 고치세요.");
             }
+            meetings.requireBoardNotInFlight(bidCaseId, false);   // 12-15 — 결재 중이면 개최일 잠금(같은 값 저장도 막는다)
         }
         // 위원회 결과에는 날짜가 없다(사용자 12-05) — 결과가 있어도 개최일은 여기(구획 1)에서 고친다. 이사회 RESULT_SET 은 위 분기 그대로.
         PrepPlanDate cur = mapper.selectCurrentOne(bidCaseId, step);

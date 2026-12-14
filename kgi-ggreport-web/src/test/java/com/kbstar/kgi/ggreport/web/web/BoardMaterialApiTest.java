@@ -1647,6 +1647,26 @@ public class BoardMaterialApiTest {
         assertEquals("RESULT_SET", codeOf(late));
     }
 
+    /** 12-15 사용자 — 결재 중(SUBMITTED)인 이사회 자료는 일정 등록(개최일)도 409 BOARD_DOC_IN_FLIGHT, 회수하면 다시 200. */
+    @Test
+    public void 결재_중인_이사회_자료는_일정_등록이_409_BOARD_DOC_IN_FLIGHT_회수_뒤는_200() throws Exception {
+        String bc = newCase();
+        assign(bc, MEMBER);
+        long id = draftWithSnap(MEMBER, bc, 2026);
+        submit(id, MEMBER);
+        assertEquals("SUBMITTED", statusOf(id));
+        String path = "/board-materials/" + id + "/meeting-date";
+        MvcResult blocked = send(path, MEMBER, "{\"meeting_date\":\"2026-12-10\"}");
+        assertEquals(text(blocked), 409, blocked.getResponse().getStatus());
+        assertEquals("BOARD_DOC_IN_FLIGHT", codeOf(blocked));
+        assertEquals(0, logCount(id, "MEETING"));
+        MvcResult w = withdraw(id, MEMBER);
+        assertEquals(text(w), 200, w.getResponse().getStatus());
+        MvcResult ok = send(path, MEMBER, "{\"meeting_date\":\"2026-12-10\"}");
+        assertEquals(text(ok), 200, ok.getResponse().getStatus());
+        assertEquals(1, logCount(id, "MEETING"));
+    }
+
     private String newCaseWith(String emp) throws Exception {
         String bc = newCase();
         assign(bc, emp);

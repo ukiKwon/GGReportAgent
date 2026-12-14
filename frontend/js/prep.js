@@ -1890,7 +1890,7 @@
     let html = '';
     try { html = mat.readOnlyHtml(d.form, d.snapshot && d.snapshot.tables); } catch (e) { html = ''; }
     const rs = S.res || {};
-    return { state: 'ok', history: !!S.history, id: d.material_id, statusName: str(d.status_name), snapNo: Number(d.current_snap) || 0,
+    return { state: 'ok', history: !!S.history, id: d.material_id, statusName: str(d.status_name), statusCd: str(d.status_cd), snapNo: Number(d.current_snap) || 0,
              saved: mat.savedLabel ? mat.savedLabel(d) : '', confirmed: d.confirmed_snap != null, html: html,
              resultCd: str(d.result_cd), meeting: mat.dateOf ? str(mat.dateOf(d.meeting_date)) : str(d.meeting_date).slice(0, 10),
              agendaNo: str(d.agenda_no),
