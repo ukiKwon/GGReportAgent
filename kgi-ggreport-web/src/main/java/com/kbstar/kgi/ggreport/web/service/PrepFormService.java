@@ -71,6 +71,8 @@ public class PrepFormService {
     static final String KIND_DRAFT = "DRAFT";
     static final String ACT_PREFILL = "FORM_PREFILL";
     static final String ACT_SAVE = "FORM_SAVE";
+    static final String ACT_OFF = "FORM_OFF";   // 칸 빼기가 생긴 저장(칸 이름은 싣지 않는다)
+    static final String ACT_ON = "FORM_ON";     // 칸 되넣기가 생긴 저장
     static final String ACT_CONFIRM = "FORM_CONFIRM";
     static final String ACT_UNCONFIRM = "FORM_UNCONFIRM";
 
@@ -233,9 +235,51 @@ public class PrepFormService {
         BidPrep p = prepMapper.selectPrep(bid);
         PrepForm f = lockForm(me, bid, base);
         requireEditable(f, base);
-        Map<String, Object> next = buildDraft(currentContentMap(bid, f), in);
+        Map<String, Object> prev = currentContentMap(bid, f);
+        Map<String, Object> next = buildDraft(prev, in);
         boolean changed = commit(me, a, bid, f, base, KIND_DRAFT, next);
+        if (changed) {
+            List<String> before = offList(prev);
+            List<String> after = offList(next);
+            if (!before.containsAll(after)) {   // 새로 뺀 칸이 있다 — 칸 이름은 감사 줄에 싣지 않는다(판 내용에서 복원)
+                audit.record(bid, ACT_OFF, "OK", state, f.getCurVer() + 1, a, ui);
+            }
+            if (!after.containsAll(before)) {   // 되넣은 칸이 있다
+                audit.record(bid, ACT_ON, "OK", state, f.getCurVer() + 1, a, ui);
+            }
+        }
         return saved(me, a, ui, p, bid, ACT_SAVE, state, changed);
+    }
+
+    /** 맵의 off_keys → 알려진·뺄 수 있는 칸만, 중복 제거, 칸 지도 순서. */
+    @SuppressWarnings("unchecked")
+    static List<String> offList(Map<String, Object> m) {
+        Set<String> raw = new HashSet<String>();
+        Object o = m.get("off_keys");
+        if (o instanceof List) {
+            for (Object x : (List<Object>) o) {
+                if (x instanceof String && InstSummaryTpl.isOffable((String) x)) {
+                    raw.add((String) x);
+                }
+            }
+        }
+        List<String> out = new ArrayList<String>();
+        for (InstSummaryTpl.Key k : InstSummaryTpl.KEYS) {
+            if (raw.contains(k.getKey())) {
+                out.add(k.getKey());
+            }
+        }
+        return out;
+    }
+
+    /** 빈 off_keys 는 키를 쓰지 않는다 — 빼기 없는 저장본이 지금과 같은 문자열·해시가 되게(옛 판 호환). */
+    private static void normalizeOff(Map<String, Object> next) {
+        List<String> off = offList(next);
+        if (off.isEmpty()) {
+            next.remove("off_keys");
+        } else {
+            next.put("off_keys", new ArrayList<Object>(off));
+        }
     }
 
     // ── 쓰기: 확정·확정 취소 ────────────────────────────────────────────
@@ -569,6 +613,7 @@ public class PrepFormService {
      * @return 새 판을 만들었으면 true
      */
     private boolean commit(SysUser me, Actor a, String bid, PrepForm f, int base, String kind, Map<String, Object> next) {
+        normalizeOff(next);
         String json = canonical(next);
         byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
         if (bytes.length > InstSummaryTpl.MAX_CONTENT_BYTES) {
@@ -626,7 +671,12 @@ public class PrepFormService {
         int cur = f == null ? 0 : f.getCurVer();
         boolean confirmed = f != null && f.getConfirmedVer() != null;
         PrepFormVer v = cur > 0 ? forms.selectVer(bid, InstSummaryTpl.FORM_CD, cur) : null;
-        JsonNode content = v == null ? null : JSON.valueToTree(upgrade(parseMap(v.getContentJson())));   // 옛 판도 v3 모양으로 읽는다(저장본은 그대로)
+        JsonNode content = null;
+        if (v != null) {
+            Map<String, Object> up = upgrade(parseMap(v.getContentJson()));   // 옛 판도 v3 모양으로 읽는다(저장본은 그대로)
+            up.put("off_keys", new ArrayList<Object>(offList(up)));           // 응답의 off_keys 는 항상 있고 고정·미지 키를 뺀 목록(저장본은 그대로)
+            content = JSON.valueToTree(up);
+        }
         Map<String, Fact> now = content != null || confirmed ? prefill.snapshot(p.getInstitutionId()) : null;
         List<String> stale = new ArrayList<String>();
         List<String> missingSrc = new ArrayList<String>();
@@ -697,6 +747,7 @@ public class PrepFormService {
             m.put("max_len", k.getMaxLen());
             m.put("max_items", k.getMaxItems());
             m.put("fix_screen", k.getFixScreen());
+            m.put("can_off", InstSummaryTpl.isOffable(k.getKey()));
             keys.add(m);
         }
         Map<String, Object> tpl = new LinkedHashMap<String, Object>();
@@ -713,7 +764,11 @@ public class PrepFormService {
      */
     static List<String> staleKeys(JsonNode content, Map<String, Fact> now) {
         List<String> out = new ArrayList<String>();
+        Set<String> off = InstSummaryTpl.offKeysOf(content);   // 뺀 칸은 원본이 달라져도 확정을 막지 않는다
         for (String key : InstSummaryTpl.factKeys()) {
+            if (off.contains(key)) {
+                continue;
+            }
             JsonNode f = content.path("fields").path(key);
             String storedVal = text(f.path("val"));
             String storedRef = text(f.path("src").path("ref"));
@@ -733,7 +788,11 @@ public class PrepFormService {
     /** 사실 칸 중 저장값도 현재 원본도 없는 칸(원본을 먼저 채워야 한다는 안내용). */
     static List<String> missingSources(JsonNode content, Map<String, Fact> now) {
         List<String> out = new ArrayList<String>();
+        Set<String> off = InstSummaryTpl.offKeysOf(content);
         for (String key : InstSummaryTpl.factKeys()) {
+            if (off.contains(key)) {
+                continue;
+            }
             Fact cur = now == null ? null : now.get(key);
             if (text(content.path("fields").path(key).path("val")) == null && (cur == null || cur.getVal() == null)) {
                 out.add(key);
@@ -1049,6 +1108,45 @@ public class PrepFormService {
         Map<String, Object> bizOut = (Map<String, Object>) tables.get("biz");
         bizOut.put("src", prevBiz == null ? null : prevBiz.get("src"));
         bizOut.put("dropped", prevBiz == null || prevBiz.get("dropped") == null ? 0 : prevBiz.get("dropped"));
+        // 뺀 칸 — 본문에 off_keys 가 없으면(또는 null) 이전 판 그대로, 있으면([] 포함) 통째로 교체. 값은 그대로 두고 표시만 한다.
+        JsonNode oin = in == null ? null : in.getOffKeys();
+        List<String> off;
+        if (oin == null || oin.isNull()) {
+            off = offList(prev);
+        } else {
+            requireArray(oin, "off_keys");
+            if (oin.size() > InstSummaryTpl.KEYS.size()) {
+                throw tooMany("off_keys");
+            }
+            List<String> unknown = new ArrayList<String>();
+            List<String> fixed = new ArrayList<String>();
+            Set<String> got = new HashSet<String>();
+            for (JsonNode e : oin) {
+                if (e == null || e.isNull()) {
+                    throw badType("off_keys");   // 배열 안 null 원소
+                }
+                String k = strictText(e, "off_keys");   // 숫자·객체·배열 → 400 BAD_TYPE
+                if (InstSummaryTpl.of(k) == null) {
+                    unknown.add(k);
+                } else if (!InstSummaryTpl.isOffable(k)) {
+                    fixed.add(k);
+                } else {
+                    got.add(k);
+                }
+            }
+            if (!unknown.isEmpty()) {
+                throw unknownKeys(unknown);
+            }
+            if (!fixed.isEmpty()) {
+                throw coded(400, "OFF_FIXED", "빼지 못하는 칸이 있습니다.", "keys", fixed);   // 고정 키는 우리 상수라 되돌려 보내도 안전
+            }
+            Map<String, Object> tmp = new LinkedHashMap<String, Object>();
+            tmp.put("off_keys", new ArrayList<Object>(got));
+            off = offList(tmp);
+        }
+        if (!off.isEmpty()) {
+            next.put("off_keys", new ArrayList<Object>(off));
+        }
         return next;
     }
 

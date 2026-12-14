@@ -198,8 +198,8 @@ public class InstSummaryDocBuilderTest {
     @Test
     public void 지원하지_않는_출력_판은_IllegalStateException이다() {
         try {
-            InstSummaryDocBuilder.build(content(BIZ_ROWS, "null"), 4, false);
-            fail("RENDER_VER 4 는 아직 없다");
+            InstSummaryDocBuilder.build(content(BIZ_ROWS, "null"), 5, false);
+            fail("RENDER_VER 5 는 아직 없다(옛 서버가 새 판을 만나면 같은 경로로 409 RENDER_UNSUPPORTED)");
         } catch (IllegalStateException expected) {
             // ok
         }
@@ -228,13 +228,95 @@ public class InstSummaryDocBuilderTest {
     }
 
     @Test
-    public void 출력_판_1_2_3을_지원하고_그_밖은_아니다() {   // 뜻이 바뀐 시험: 판 3 지원, 4 는 미지원
+    public void 출력_판_1_2_3_4를_지원하고_그_밖은_아니다() {   // 뜻이 바뀐 시험: 판 4(칸 빼기) 지원, 5 는 미지원
         assertTrue(InstSummaryDocBuilder.supports(1));
         assertTrue(InstSummaryDocBuilder.supports(2));
         assertTrue(InstSummaryDocBuilder.supports(3));
+        assertTrue(InstSummaryDocBuilder.supports(4));
         assertFalse(InstSummaryDocBuilder.supports(0));
-        assertFalse(InstSummaryDocBuilder.supports(4));
-        assertEquals(3, InstSummaryDocBuilder.RENDER_VER);
+        assertFalse(InstSummaryDocBuilder.supports(5));
+        assertEquals(4, InstSummaryDocBuilder.RENDER_VER);
+    }
+
+    // ── v4(칸 빼기 off_keys) ─────────────────────────────────────────────
+
+    private static JsonNode withOff(String offArray) {
+        JsonNode c = content(BIZ_ROWS, YEARS_2027_2030);
+        ((ObjectNode) c).set("off_keys", json(offArray));
+        return c;
+    }
+
+    @Test
+    public void 판4는_뺀_예산_임직원_열을_현황_표에서_빼고_판3은_그대로_출력한다() throws Exception {
+        JsonNode c = withOff("['budget','staff']");
+        XWPFTable status4 = innerTables(read(render(c, 4, false)), 0).get(0);
+        assertEquals(4, status4.getRow(0).getTableCells().size());
+        String head4 = status4.getRow(0).getTableCells().stream().map(XWPFTableCell::getText).collect(java.util.stream.Collectors.joining());
+        assertFalse(head4.contains("예산"));
+        XWPFTable status3 = innerTables(read(render(c, 3, false)), 0).get(0);
+        assertEquals("옛 판 3 은 off_keys 를 무시한다", 6, status3.getRow(0).getTableCells().size());
+    }
+
+    @Test
+    public void 판4는_운영자금_세_칸을_모두_빼면_묶음_행을_없애고_이름표_행수를_줄인다() throws Exception {
+        XWPFDocument d = read(render(withOff("['fund','mmda_basis','years']"), 4, false));
+        assertFalse(part(render(withOff("['fund','mmda_basis','years']"), 4, false), "word/document.xml").contains("운영자금 관련 고려사항"));
+        assertEquals("겉 표 = 추진 배경·사업·기타 3행", 3, d.getTables().get(0).getRows().size());
+    }
+
+    @Test
+    public void 판4는_평가표를_빼면_2쪽을_만들지_않는다() throws Exception {
+        JsonNode c = content(BIZ_ROWS, "null");
+        set(c, "/tables", "scoring", SCORING);
+        String with = part(render(c, 4, false), "word/document.xml");
+        assertTrue(with.contains("참고자료 2."));
+        ((ObjectNode) c).set("off_keys", json("['scoring']"));
+        String without = part(render(c, 4, false), "word/document.xml");
+        assertFalse(without.contains("참고자료 2."));
+    }
+
+    @Test
+    public void 판4도_고정_칸이_off_keys에_들어_있으면_무시한다() throws Exception {
+        XWPFTable status = innerTables(read(render(withOff("['head_name','inst_name','overview']"), 4, false)), 0).get(0);
+        assertEquals(6, status.getRow(0).getTableCells().size());
+        assertEquals("가상기관장", status.getRow(1).getCell(0).getText());
+    }
+
+    @Test
+    public void off_keys가_없으면_판3과_판4의_document_xml이_글자_하나까지_같다() throws Exception {
+        JsonNode c = content(BIZ_ROWS, YEARS_2027_2030);
+        set(c, "/lists", "effect", "['효과 1']");
+        set(c, "/tables", "scoring", SCORING);
+        assertEquals(part(render(c, 3, false), "word/document.xml"), part(render(c, 4, false), "word/document.xml"));
+        ((ObjectNode) c).set("off_keys", json("[]"));   // 빈 배열도 빼기가 없는 것과 같다
+        assertEquals(part(render(c, 3, false), "word/document.xml"), part(render(c, 4, false), "word/document.xml"));
+    }
+
+    @Test
+    public void 판4는_사업_칸만_빼면_겉_표가_3행이고_추진_배경_이름표가_2행을_걸친다() throws Exception {
+        XWPFDocument d = read(render(withOff("['biz']"), 4, false));
+        XWPFTable outer = d.getTables().get(0);
+        assertEquals("추진 배경·운영자금·기타 3행", 3, outer.getRows().size());
+        assertTrue("추진 배경 이름표는 세로 병합 시작", isRestart(outer.getRow(0).getCell(0)));
+        assertTrue("둘째 행(운영자금)은 이어짐 칸", isContinue(outer.getRow(1).getCell(0)));
+        assertTrue("셋째 행(기타)은 병합 밖", outer.getRow(2).getCell(0).getCTTc().getTcPr().getVMerge() == null);
+        assertEquals("기타", outer.getRow(2).getCell(0).getParagraphs().get(0).getRuns().get(0).getText(0));
+        assertEquals("둘째 행 안에는 운영 방식 표가 먼저 온다", "구분", innerTables(d, 1).get(0).getRow(0).getCell(0).getText());
+    }
+
+    @Test
+    public void 판4는_경쟁은행_칸을_빼고_기대효과가_비면_기타_사항_행을_만들지_않는다() throws Exception {
+        JsonNode c = withOff("['competition']");   // 이 견본에는 effect 가 없다
+        byte[] b = render(c, 4, false);
+        XWPFTable outer = read(b).getTables().get(0);
+        assertEquals("추진 배경·사업·운영자금 3행", 3, outer.getRows().size());
+        assertTrue(isRestart(outer.getRow(0).getCell(0)));
+        assertTrue(isContinue(outer.getRow(1).getCell(0)));
+        assertTrue("마지막 행도 이름표 병합에 포함", isContinue(outer.getRow(2).getCell(0)));
+        String xml = part(b, "word/document.xml");
+        assertFalse(xml.contains("경쟁은행 동향"));
+        assertFalse(xml.contains("경쟁 1"));
+        assertFalse("기타 사항 이름표가 없다", xml.contains("기타"));
     }
 
     // ── v3(샘플 두 쪽) ──────────────────────────────────────────────────

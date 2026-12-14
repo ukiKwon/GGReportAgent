@@ -264,6 +264,119 @@ public class PrepFormApiTest {
                 + " AND BUTTON_ID='form_save'", bid));
     }
 
+    private MvcResult saveOff(String bid, int base, String emp, String offJson) {
+        try {
+            return call(HttpMethod.PUT, url(bid, "/draft"), emp, "{'base_ver':" + base + ",'fields':{'bid_kind':{'val':'금고 지정'}},"
+                    + "'lists':{'overview':['현황 1']}" + (offJson == null ? "" : ",'off_keys':" + offJson) + "}", "form_save");
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** 12-14 요약 칸 빼기 — 빼기·되넣기·유지·감사 두 줄·새 판의 출력 판(RENDER_VER 4). */
+    @Test
+    public void 칸_빼기는_새_판에_off_keys로_남고_감사_두_줄이_따로_쌓이며_같은_내용은_새_판이_없다() throws Exception {
+        seedSources();
+        String bid = opened();
+        prefill(bid, 0);
+        MvcResult s = saveOff(bid, 1, ASSIGNEE, "['staff','budget']");
+        assertEquals(s.getResponse().getContentAsString(), 200, s.getResponse().getStatus());
+        assertTrue(json(s).path("changed").asBoolean());
+        JsonNode off = json(s).path("content").path("off_keys");
+        assertEquals("칸 지도 순서", "budget", off.path(0).asText());
+        assertEquals("staff", off.path(1).asText());
+        assertEquals(1, acts(bid, "FORM_OFF", "OK"));
+        assertEquals(0, acts(bid, "FORM_ON", "OK"));
+        assertEquals("새로 저장되는 판은 출력 판 4", 4,
+                count("SELECT RENDER_VER FROM BID_PREP_FORM_VER WHERE BID_CASE_ID=? AND VER_NO=2", bid));
+        assertTrue(json(s).path("tpl").path("keys").path(6).path("can_off").asBoolean());      // budget
+        assertFalse(json(s).path("tpl").path("keys").path(0).path("can_off").asBoolean());     // inst_name
+
+        MvcResult same = saveOff(bid, 2, ASSIGNEE, "['budget','staff']");
+        assertFalse(json(same).path("changed").asBoolean());
+        assertEquals(1, acts(bid, "FORM_OFF", "OK"));
+        assertEquals(2, count("SELECT COUNT(*) FROM BID_PREP_FORM_VER WHERE BID_CASE_ID=?", bid));
+
+        MvcResult keep = saveOff(bid, 2, ASSIGNEE, null);   // off_keys 생략 = 이전 판 유지
+        assertFalse(json(keep).path("changed").asBoolean());
+        assertEquals(2, json(keep).path("content").path("off_keys").size());
+
+        MvcResult on = saveOff(bid, 2, ASSIGNEE, "[]");     // 모두 되넣기
+        assertEquals(on.getResponse().getContentAsString(), 200, on.getResponse().getStatus());
+        assertTrue(json(on).path("changed").asBoolean());
+        assertEquals(0, json(on).path("content").path("off_keys").size());
+        assertEquals(1, acts(bid, "FORM_ON", "OK"));
+        assertEquals("빼기가 없는 저장본에는 off_keys 키가 없다(옛 판과 같은 문자열)", 0,
+                count("SELECT COUNT(*) FROM BID_PREP_FORM_VER WHERE BID_CASE_ID=? AND VER_NO=3 AND CONTENT_JSON LIKE '%off_keys%'", bid));
+    }
+
+    @Test
+    public void 칸_빼기_입력_검사는_고정_칸_모르는_키_null_원소를_막고_판을_만들지_않는다() throws Exception {
+        String bid = opened();
+        prefill(bid, 0);
+        assertEquals("OFF_FIXED", json(saveOff(bid, 1, ASSIGNEE, "['inst_name']")).path("detail").path("code").asText());
+        assertEquals("OFF_FIXED", json(saveOff(bid, 1, ASSIGNEE, "['overview']")).path("detail").path("code").asText());
+        MvcResult unk = saveOff(bid, 1, ASSIGNEE, "['nope<b>']");
+        assertEquals(400, unk.getResponse().getStatus());
+        String ub = unk.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertTrue(ub, ub.contains("UNKNOWN_KEY") && !ub.contains("nope"));
+        assertEquals("BAD_TYPE", json(saveOff(bid, 1, ASSIGNEE, "['budget',null]")).path("detail").path("code").asText());
+        assertEquals("BAD_TYPE", json(saveOff(bid, 1, ASSIGNEE, "'budget'")).path("detail").path("code").asText());
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_FORM_VER WHERE BID_CASE_ID=?", bid));
+        assertEquals(0, acts(bid, "FORM_OFF", "OK"));
+    }
+
+    @Test
+    public void 칸을_뺀_상태에서_미리_채움은_off_keys를_유지하고_FORM_OFF_줄을_더하지_않는다() throws Exception {
+        seedSources();
+        String bid = opened();
+        prefill(bid, 0);
+        assertEquals(200, saveOff(bid, 1, ASSIGNEE, "['budget']").getResponse().getStatus());   // 판 2
+        assertEquals(1, acts(bid, "FORM_OFF", "OK"));
+        jdbc.update("UPDATE INST_HEAD_ITEM SET VAL_TEXT = '새기관장' WHERE INSTITUTION_ID = ? AND FIELD_CD = 'NAME'", INST);   // 원본이 달라져 새 판이 생기게
+        JsonNode r = om.readTree(prefill(bid, 2));
+        assertEquals("미리 채움이 새 판을 만들었다", 3, r.path("cur_ver").asInt());
+        assertEquals("새기관장", r.path("content").path("fields").path("head_name").path("val").asText());
+        assertEquals(1, r.path("content").path("off_keys").size());
+        assertEquals("budget", r.path("content").path("off_keys").path(0).asText());
+        assertEquals("저장본에도 off_keys 가 남는다", 1,
+                count("SELECT COUNT(*) FROM BID_PREP_FORM_VER WHERE BID_CASE_ID=? AND VER_NO=3 AND CONTENT_JSON LIKE '%off_keys%'", bid));
+        assertEquals("FORM_OFF 는 저장 때만 쌓인다", 1, acts(bid, "FORM_OFF", "OK"));
+        assertEquals(0, acts(bid, "FORM_ON", "OK"));
+    }
+
+    @Test
+    public void 한_번에_하나_빼고_하나_되넣으면_FORM_OFF_FORM_ON_각_한_줄이_새_판_번호로_쌓인다() throws Exception {
+        seedSources();
+        String bid = opened();
+        prefill(bid, 0);
+        assertEquals(200, saveOff(bid, 1, ASSIGNEE, "['staff']").getResponse().getStatus());    // 판 2: staff 뺌
+        MvcResult swap = saveOff(bid, 2, ASSIGNEE, "['budget']");                                // 판 3: budget 빼고 staff 되넣음
+        assertEquals(swap.getResponse().getContentAsString(), 200, swap.getResponse().getStatus());
+        assertTrue(json(swap).path("changed").asBoolean());
+        assertEquals(3, json(swap).path("cur_ver").asInt());
+        assertEquals(1, json(swap).path("content").path("off_keys").size());
+        assertEquals("budget", json(swap).path("content").path("off_keys").path(0).asText());
+        assertEquals("FORM_OFF 한 줄이 새 판(3) 번호로", 1,
+                count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='FORM_OFF' AND OUTCOME='OK' AND FORM_VER=3", bid));
+        assertEquals("FORM_ON 한 줄이 새 판(3) 번호로", 1,
+                count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='FORM_ON' AND OUTCOME='OK' AND FORM_VER=3", bid));
+        assertEquals("앞선 저장(판 2)의 FORM_OFF 와 합쳐 두 줄", 2, acts(bid, "FORM_OFF", "OK"));
+        assertEquals(1, acts(bid, "FORM_ON", "OK"));
+    }
+
+    @Test
+    public void 기관_형태를_뺀_건은_원본이_바뀌어도_확정이_200이다() throws Exception {
+        seedSources();
+        String bid = opened();
+        prefill(bid, 0);
+        assertEquals(200, saveOff(bid, 1, ASSIGNEE, "['inst_type']").getResponse().getStatus());   // 판 2(bid_kind 포함)
+        jdbc.update("UPDATE INSTITUTIONS SET TYPE = '시험용형태' WHERE INSTITUTION_ID = ?", INST);   // 저장된 기관 형태와 달라지게(롤백된다)
+        MvcResult ok = call(HttpMethod.POST, url(bid, "/confirm"), ASSIGNEE, "{'base_ver':2}", "form_confirm");
+        assertEquals(ok.getResponse().getContentAsString(), 200, ok.getResponse().getStatus());
+        assertEquals(2, json(ok).path("confirmed").path("ver").asInt());
+    }
+
     @Test
     public void 저장_입력_검사는_사실_칸_모르는_키_개인정보를_막고_응답에_입력_값이_없다() throws Exception {
         String bid = opened();

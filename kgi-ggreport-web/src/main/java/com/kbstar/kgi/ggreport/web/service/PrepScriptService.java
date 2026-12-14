@@ -306,13 +306,22 @@ public class PrepScriptService {
         }
         x.instName = name;
         if (content != null) {
-            x.staff = lenient(text(content.path("fields").path("staff").path("val")), 100);
-            x.budget = lenient(text(content.path("fields").path("budget").path("val")), 100);
-            x.currentBank = lenient(text(content.path("fields").path("current_bank").path("val")), 200);
-            for (JsonNode n : content.path("lists").path("effect")) {
-                String e = lenient(text(n), MAX_FREE_LINE);
-                if (e != null && x.effectDefault.size() < 10) {
-                    x.effectDefault.add(e);
+            java.util.Set<String> off = InstSummaryTpl.offKeysOf(content);   // 12-14 — 뺀 칸은 읽지 않는다
+            if (!off.contains("staff")) {
+                x.staff = lenient(text(content.path("fields").path("staff").path("val")), 100);
+            }
+            if (!off.contains("budget")) {
+                x.budget = lenient(text(content.path("fields").path("budget").path("val")), 100);
+            }
+            if (!off.contains("current_bank")) {
+                x.currentBank = lenient(text(content.path("fields").path("current_bank").path("val")), 200);
+            }
+            if (!off.contains("effect")) {
+                for (JsonNode n : content.path("lists").path("effect")) {
+                    String e = lenient(text(n), MAX_FREE_LINE);
+                    if (e != null && x.effectDefault.size() < 10) {
+                        x.effectDefault.add(e);
+                    }
                 }
             }
         }

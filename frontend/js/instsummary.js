@@ -64,6 +64,11 @@
     footHelp: '각주는 그 줄 아래 주1)부터 나오고, 표 아래 주석이 번호를 이어받습니다.',
     bankRef: '화면에서 참고만 하는 칸입니다. 워드 문서에는 나가지 않습니다.',
     boldHelp: '\'굵게\'를 체크한 줄은 워드에서 굵게 나옵니다.',
+    offOut: function (n) { return '\'' + n + '\' 칸을 뺐습니다. [저장]하면 Word와 빈칸 확인에서 빠집니다.'; },   // 시안 2026-12-14 그대로(조사 문제를 피해 '칸을')
+    offIn: function (n) { return '\'' + n + '\' 칸을 다시 넣었습니다.'; },
+    offReopen: function (n) { return '\'' + n + '\' 칸에 고칠 내용이 있어 다시 넣었습니다.'; },   // 뺀 칸에 형식 오류가 있어 자동으로 되넣을 때(n 은 이름 하나 또는 '이름\', \'이름')
+    offChip: '빠짐', offBack: '다시 넣기', offDo: '빼기', offKept: '써 둔 내용 보관 중', offFixedSr: ' (빼지 못하는 칸)',
+    offBad: '빼지 못하는 칸이 들어 있어 저장하지 못했습니다. 화면을 새로 고친 뒤 다시 하세요.',
     scSec: '평가 기준표(2쪽)',
     scIntro: '공고 원본에서 평가 표를 읽어 와 칸마다 고칠 수 있습니다. 워드에는 쪽을 나눠 2쪽으로 나옵니다. 비워 두면 1쪽만 나옵니다.',
     scNone: '아직 평가 기준표가 없습니다.',
@@ -109,6 +114,60 @@
     return null;
   };
   isn.labelOf = function (tpl, key) { const k = isn.keyInfo(tpl, key); return k ? s(k.label) : s(key); };
+  // ── 칸 빼기·다시 넣기(2026-12-14) — 서버: view.content.off_keys string[], tpl.keys[].can_off bool. 뺀 칸의 값은 지우지 않는다.
+  isn.canOff = function (tpl, key) { const k = isn.keyInfo(tpl, key); return !!k && k.can_off === true; };
+  isn.isOff = function (m, key) { return !!(m && m.off && m.off[key] === true); };
+  isn.setOff = function (m, tpl, key, out) {
+    if (!m || !isn.canOff(tpl, key)) return false;
+    if (!m.off) m.off = {};
+    if (out) m.off[key] = true; else delete m.off[key];
+    return true;
+  };
+  isn.offList = function (m, tpl) {   // 칸 지도 순서(저장 본문·dirty 비교가 안정되게)
+    return arr(tpl && tpl.keys).filter(function (k) { return k && k.can_off === true && isn.isOff(m, k.key); }).map(function (k) { return k.key; });
+  };
+  // 접힌 줄에 '써 둔 내용 보관 중'을 달지 정한다 — 원본(FACT) 칸은 쓴 내용이 아니라 제외.
+  isn.hasKept = function (m, key) {
+    const mm = m || {};
+    const x = obj(obj(mm.texts)[key]);
+    if (t(x.val) || t(x.note)) return true;
+    if (arr(obj(mm.lists)[key]).some(function (v) { return t(v) !== ''; })) return true;
+    if (key === 'biz') return arr(mm.biz).some(function (r) { return t(r.group) || t(r.sub) || arr(r.lines).some(function (l) { return t(l) !== ''; }); });
+    if (key === 'fund') return arr(mm.fund).some(function (r) { return t(r.kind) || arr(r.lines).some(function (l) { return t(l && l.text) !== ''; }); });
+    if (key === 'years') { const y = mm.years; return !!y && (['mmda', 'income'].some(function (r) { return Object.keys(obj(y[r])).some(function (yr) { return t(y[r][yr]) !== ''; }); }) || arr(y.notes).some(function (n) { return t(n) !== ''; })); }
+    if (key === 'scoring') return isn.scHasText(mm.scoring);
+    return false;
+  };
+  // 운영자금 관련 고려사항 머리 — 아래 세 칸(fund·mmda_basis·years)이 모두 빠지면 Word 처럼 머리도 숨긴다(칸 지도에 있는 칸만 센다).
+  isn.fundHeadOff = function (m, tpl) {
+    const ks = ['fund', 'mmda_basis', 'years'].filter(function (k) { return !!isn.keyInfo(tpl, k); });
+    return ks.length > 0 && ks.every(function (k) { return isn.canOff(tpl, k) && isn.isOff(m, k); });
+  };
+  // 형식 오류가 난 칸(DOM id)이 어느 '뺄 수 있는 칸'의 것인지 — 아니면 null.
+  isn.offKeyOfProblem = function (tpl, id) {
+    const x = s(id);
+    let key = null;
+    if (x.indexOf('isf-b-') === 0) key = 'biz';
+    else if (x.indexOf('isf-u-') === 0) key = 'fund';
+    else if (x.indexOf('isf-y-') === 0 || x.indexOf('isf-yn-') === 0) key = 'years';
+    else if (x.indexOf('isf-s-') === 0 || x.indexOf('isf-sc-') === 0) key = 'scoring';
+    else {
+      arr(tpl && tpl.keys).forEach(function (k) {
+        if (key || !k || !k.key) return;
+        if (x === 'isf-f-' + k.key || x === 'isf-n-' + k.key || x.indexOf('isf-l-' + k.key + '-') === 0) key = k.key;
+      });
+    }
+    return key && isn.canOff(tpl, key) ? key : null;
+  };
+  // 문제 목록 중 '뺀 칸'의 것이 있으면 그 칸을 m 에서 다시 넣고 다시 넣은 칸 키(중복 없이, 목록 순서)를 돌려준다.
+  isn.reopenOffProblems = function (m, tpl, list) {
+    const back = [];
+    arr(list).forEach(function (p) {
+      const key = isn.offKeyOfProblem(tpl, p && p.id);
+      if (key && isn.isOff(m, key) && back.indexOf(key) < 0) { isn.setOff(m, tpl, key, false); back.push(key); }
+    });
+    return back;
+  };
 
   // ── 글자 다루기 ───────────────────────────────────────────────────
   // 워드가 글머리를 다시 붙이므로 붙여넣은 줄 앞의 ㅇ·○·•·· 와 '- '(뒤에 공백이 있는 하이픈)는 지운다. '-3% 감소'의 하이픈은 지키지 않는다는 뜻이 아니라, 공백이 없으면 글자로 본다.
@@ -338,7 +397,8 @@
     const tpl = view && view.tpl;
     const c = view && view.content;
     const f = obj(c && c.fields), l = obj(c && c.lists), tb = obj(c && c.tables);
-    const m = { texts: {}, lists: {}, notes: {}, biz: [], fund: [], years: null, scoring: null };
+    const m = { texts: {}, lists: {}, notes: {}, biz: [], fund: [], years: null, scoring: null, off: {} };
+    arr(c && c.off_keys).forEach(function (key) { if (typeof key === 'string' && isn.canOff(tpl, key)) m.off[key] = true; });   // 고정 칸·모르는 키는 버린다
     isn.keysOf(tpl, 'TEXT').forEach(function (k) { const x = obj(f[k.key]); m.texts[k.key] = { val: s(x.val), note: s(x.note) }; });
     isn.keysOf(tpl, 'LIST').forEach(function (k) {
       const raw = arr(l[k.key]);
@@ -408,7 +468,10 @@
       fund.push({ kind: kind, lines: ln });
     });
     // tables 는 통째로 바뀌므로 scoring 도 항상 같이 보낸다(없으면 null — 빠뜨리면 서버가 2쪽을 지운다).
-    return { base_ver: baseVer, fields: fields, lists: lists, tables: { biz: { rows: biz }, fund: { rows: fund }, years: yearsBody(mm.years), scoring: isn.scBody(mm.scoring) } };
+    const body = { base_ver: baseVer, fields: fields, lists: lists, tables: { biz: { rows: biz }, fund: { rows: fund }, years: yearsBody(mm.years), scoring: isn.scBody(mm.scoring) } };
+    // 뺀 칸 목록 — 전체 교체라 비어도 보낸다([] = 모두 되넣기). 뺀 칸의 값은 위에서 평소처럼 함께 담긴다. can_off 가 없는 옛 서버에는 보내지 않는다.
+    if (arr(tpl && tpl.keys).some(function (k) { return k && k.can_off === true; })) body.off_keys = isn.offList(mm, tpl);
+    return body;
   };
   isn.bodyKey = function (m, tpl) { return JSON.stringify(isn.buildBody(m, tpl, 0)); };
   isn.isDirty = function (m, baseKey, tpl) { return !!m && isn.bodyKey(m, tpl) !== baseKey; };
@@ -417,7 +480,8 @@
   // 원본 칸이 필수인데 값이 없는 키(서버 missingRequired 와 같은 뜻).
   isn.missingFacts = function (view) {
     const f = obj(obj(view && view.content).fields);
-    return isn.keysOf(view && view.tpl, 'FACT').filter(function (k) { return k.required && t(obj(f[k.key]).val) === ''; }).map(function (k) { return k.key; });
+    const off = arr(obj(view && view.content).off_keys);   // 뺀 칸은 필수 확인에서 제외
+    return isn.keysOf(view && view.tpl, 'FACT').filter(function (k) { return k.required && off.indexOf(k.key) < 0 && t(obj(f[k.key]).val) === ''; }).map(function (k) { return k.key; });
   };
   isn.factMissingMsg = function (tpl, key) {
     const k = isn.keyInfo(tpl, key) || { label: key, fix_screen: null };
@@ -436,7 +500,7 @@
       const val = t(x.val), note = t(x.note);
       const id = 'isf-f-' + k.key;
       if (k.max_len && val.length > k.max_len) add(id, isn.topic(k.label) + ' ' + k.max_len + '자 이하 한 줄로 적으세요.');
-      else if (opt.confirm && k.required && !val) add(id, withObj(k.label) + ' 적으세요.');
+      else if (opt.confirm && k.required && !val && !isn.isOff(mm, k.key)) add(id, withObj(k.label) + ' 적으세요.');
       if (note.length > NOTE_MAX) add('isf-n-' + k.key, '출처는 ' + NOTE_MAX + '자 이하로 적으세요.');
     });
     isn.keysOf(tpl, 'LIST').forEach(function (k) {
@@ -453,7 +517,7 @@
         a.forEach(function (v, i) { if (t(v) && t(nt[i]).length > FOOT_LEN) add('isf-l-' + k.key + '-n-' + i, '각주는 ' + FOOT_LEN + '자 이하로 적으세요.'); });
       }
       if (k.max_items && n > k.max_items) add('isf-l-' + k.key + '-add', k.max_items + '줄까지 쓸 수 있습니다.');
-      if (opt.confirm && k.required && n === 0) add('isf-l-' + k.key + '-0', withObj(k.label) + ' 적으세요.');
+      if (opt.confirm && k.required && n === 0 && !isn.isOff(mm, k.key)) add('isf-l-' + k.key + '-0', withObj(k.label) + ' 적으세요.');
     });
     // 기관 주요 사업
     const bi = isn.keyInfo(tpl, 'biz');
@@ -646,11 +710,13 @@
       if (code === 'CONTENT_TOO_LARGE') return R('양식 내용이 너무 커서 저장하지 못했습니다. 사업 표의 내용 줄을 줄이세요.');
       if (code === 'UNKNOWN_KEY' || code === 'FIELD_READONLY') return R(MISMATCH);
       if (code === 'UI_ID_REQUIRED') return R('요청에 화면 정보가 빠져 처리하지 못했습니다. 화면을 새로 고치세요.');
+      if (code === 'OFF_FIXED') return R(T.offBad);
       if (code === 'BAD_VALUE' || code === 'BAD_TYPE' || code === 'TOO_MANY' || code === 'BAD_YEARS' || code === 'BAD_SCORING') {
         const key = code === 'BAD_SCORING' ? 'scoring' : s(d.key);
         if (key === 'scoring') return R(T.scBad, 'table', { key: key });
         if (TABLE_KEYS[key]) return R('이 표에 형식이 맞지 않는 칸이 있습니다. 빨간 칸을 고치세요.', 'table', { key: key });
         if (key === 'reason') return R('취소 사유는 ' + REASON_MAX + '자 이하 한 줄로 적으세요.', 'field', { key: key });
+        if (key === 'off_keys') return R(T.offBad);
         const ki = isn.keyInfo(tpl, key);
         if (ki && ki.max_len) return R(isn.topic(ki.label) + ' ' + ki.max_len + '자 이하 한 줄로 적으세요.', 'field', { key: key });
         return R(MISMATCH);
@@ -780,6 +846,76 @@
     });
   }
   function closeCf() { const c = byId('isf-cf'); if (c) c.textContent = ''; }
+  // ── 칸 빼기·다시 넣기(안 A) ──
+  // 칸 하나를 '정상 모양(.isf-on)'과 '접힌 한 줄(.isf-fold)'로 함께 그려 두고 .is-out 으로 바꾼다 → 빼기·다시 넣기는 다시 그리지 않고 제자리에서 바뀐다.
+  function glyph(kind) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 12 12'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
+    const add = function (tag, a) { const e = document.createElementNS(NS, tag); Object.keys(a).forEach(function (x) { e.setAttribute(x, a[x]); }); svg.appendChild(e); };
+    if (kind === 'lock') { add('rect', { x: '2.5', y: '5.5', width: '7', height: '5', rx: '.5' }); add('path', { d: 'M4 5.5V4a2 2 0 0 1 4 0v1.5' }); }
+    else add('path', { d: 'M2.5 6h7' });
+    return svg;
+  }
+  function srOnly(text) { return h('span', { cls: 'sr-only', text: text }); }
+  function lockLead() { return S && S.write ? h('span', { cls: 'isf-lock', 'aria-hidden': 'true' }, [glyph('lock')]) : null; }   // 고정 칸 — 단추 자리에 자물쇠(누르지 못함·Tab 안 감)
+  function offBtn(key, label) {   // [−] — 수정 중이고 뺄 수 있는 칸에만
+    if (!S || !S.write || !isn.canOff(S.tpl, key)) return null;
+    const b = h('button', { type: 'button', cls: 'isf-xb', 'data-off': 'out', 'aria-label': label + ' ' + T.offDo }, [glyph('minus')]);
+    b.addEventListener('click', function () { onOff(key, true); });
+    return b;
+  }
+  function foldNode(key, label, o) {
+    const name = h('span', { text: label });
+    const chipN = h('span', { cls: 'isf-offchip', text: T.offChip });
+    let back = null, kept = null;
+    if (S.write) {
+      back = h('button', { type: 'button', cls: 'isf-tb', 'data-off': 'in', 'aria-label': label + ' ' + T.offBack, text: T.offBack });
+      back.addEventListener('click', function () { onOff(key, false); });
+      kept = h('span', { cls: 'isf-kept', text: T.offKept, hidden: !isn.hasKept(S.m, key) });
+    }
+    return h('div', { cls: 'isf-fold' }, o && o.cell ? [name, chipN, back, kept] : [back, name, chipN, kept]);   // 격자 칸은 이름 → 칩 → 단추(시안), 한 줄 칸은 단추 → 이름 → 칩
+  }
+  // host 에 kids 를 담는다. 뺄 수 없는 칸이면 그냥 담는다.
+  function offApply(host, key, label, kids, o) {
+    const opt = o || {};
+    const put = function (c) { if (c) host.appendChild(c); };
+    if (!S || !isn.canOff(S.tpl, key)) { kids.forEach(put); return host; }
+    const out = isn.isOff(S.m, key);
+    if (!S.write) {   // 읽기 전용(R1): 뺀 칸은 접힌 한 줄만 — 뺀 내용은 그리지 않고 열어 보기도 없다
+      if (!out) kids.forEach(put);
+      else if (!opt.noFold) { host.classList.add('isf-fx', 'is-out'); put(foldNode(key, label, opt)); }
+      return host;
+    }
+    host.classList.add('isf-fx');
+    host.setAttribute('data-off-key', key);
+    if (out) host.classList.add('is-out');
+    put(h('div', { cls: 'isf-on' }, kids));
+    if (!opt.noFold) put(foldNode(key, label, opt));   // noFold = 접힌 줄은 짝 상자(머리 쪽)가 맡는 뒷부분
+    return host;
+  }
+  // 모델(m.off)은 이미 바뀐 상태에서 화면만 맞춘다 → 같은 칸의 상자들을 돌려준다.
+  function offDom(my, key, out) {
+    const body = byId('isf-body');
+    const hosts = body ? Array.prototype.filter.call(body.querySelectorAll('.isf-fx'), function (x) { return x.getAttribute('data-off-key') === key; }) : [];
+    hosts.forEach(function (x) {
+      x.classList.toggle('is-out', out);
+      const kp = x.querySelector('.isf-kept');
+      if (kp) kp.hidden = !isn.hasKept(my.m, key);   // 접는 순간의 내용 유무로
+    });
+    const fh = body ? body.querySelector('[data-fund-head]') : null;
+    if (fh) fh.classList.toggle('isf-hid', isn.fundHeadOff(my.m, my.tpl));
+    return hosts;
+  }
+  function onOff(key, out) {
+    const my = S;
+    if (!my || !my.write || my.busy || !isn.setOff(my.m, my.tpl, key, out)) return;   // 화면 상태만 바꾼다 — 서버로는 [저장]에서
+    const hosts = offDom(my, key, out);
+    let to = null;
+    hosts.forEach(function (x) { if (!to) to = x.querySelector(out ? '.isf-fold button' : '.isf-xb'); });
+    if (to) { to.focus(); if (to.scrollIntoView) to.scrollIntoView({ block: 'nearest' }); }   // 같은 칸의 반대 단추로
+    say(out ? T.offOut(isn.labelOf(my.tpl, key)) : T.offIn(isn.labelOf(my.tpl, key)));
+  }
 
   // ── 칠하기: 머리 · 상태 띠 · 경고 줄 · 아래 줄 ──────────────────────
   function paintAll() {
@@ -1061,11 +1197,13 @@
     }
     return { box: box, metas: metas };
   }
-  function factCell(key) {
+  function factCell(key, locked) {   // locked = 고정 칸(기관장) — 자물쇠
     const info = isn.keyInfo(S.tpl, key);
     if (!info) return null;
     const f = factNodes(key);
-    return h('div', { cls: 'isf-cell' }, [h('span', { cls: 'isf-lab' }, [info.label, info.required ? reqMark() : null]), f.box].concat(f.metas));
+    const lab = h('span', { cls: 'isf-lab' }, [info.label, info.required ? reqMark() : null, locked && S.write ? srOnly(T.offFixedSr) : null]);
+    const lead = locked ? lockLead() : offBtn(key, info.label);
+    return offApply(h('div', { cls: 'isf-cell' }), key, info.label, [lead ? h('div', { cls: 'isf-top' }, [lead, lab]) : lab, f.box].concat(f.metas), { cell: true });
   }
 
   // ── 문서 본문 ─────────────────────────────────────────────────────
@@ -1073,7 +1211,9 @@
     const m = S.m, tpl = S.tpl;
     const doc = h('div', { cls: 'isf-doc' });
     const info = function (k) { return isn.keyInfo(tpl, k); };
-    const head = function (text, extras, req) { return h('h4', { cls: 'isf-h' }, [text, req ? reqMark() : null].concat(extras || [])); };
+    const head = function (text, extras, req, lead) { return h('h4', { cls: 'isf-h' }, [lead || null, text, req ? reqMark() : null].concat(extras || [])); };
+    const headX = function (key, label) { return function (text, extras, req) { return head(text, extras, req, offBtn(key, label)); }; };   // 머리 줄 앞에 [−]
+    const offBlock = function (out, key, label, build) { const kids = []; build(kids, headX(key, label)); out.push(offApply(h('div'), key, label, kids)); };
 
     // 제목 줄: 참고자료 1. 「기관명」 [공고명] 관련 요약
     const nameF = factNodes('inst_name');
@@ -1101,18 +1241,18 @@
       const x = m.texts[key] || (m.texts[key] = { val: '', note: '' });
       const cell = h('div', { cls: 'isf-cell' });
       if (!S.write) {
-        cell.appendChild(h('span', { cls: 'isf-lab', text: k.label }));
-        cell.appendChild(valNode(x.val));
-        if (t(x.note)) cell.appendChild(h('div', { cls: 'isf-note' }, [h('span', { cls: 'isf-lab', text: '출처' }), valNode(x.note)]));
-        return cell;
+        const ro = [h('span', { cls: 'isf-lab', text: k.label }), valNode(x.val)];
+        if (t(x.note)) ro.push(h('div', { cls: 'isf-note' }, [h('span', { cls: 'isf-lab', text: '출처' }), valNode(x.note)]));
+        return offApply(cell, key, k.label, ro, { cell: true });
       }
-      cell.appendChild(h('label', { cls: 'isf-lab', for: 'isf-f-' + key, text: k.label }));
-      cell.appendChild(inputBound('isf-f-' + key, x, 'val', k.max_len));
-      cell.appendChild(h('div', { cls: 'isf-note' }, [
-        h('label', { cls: 'isf-lab', for: 'isf-n-' + key, text: '출처' }),
-        inputBound('isf-n-' + key, x, 'note', NOTE_MAX, first ? { 'aria-describedby': 'isf-note-help' } : null),
-      ]));
-      return cell;
+      const lead = offBtn(key, k.label);
+      const lab = h('label', { cls: 'isf-lab', for: 'isf-f-' + key, text: k.label });
+      return offApply(cell, key, k.label, [lead ? h('div', { cls: 'isf-top' }, [lead, lab]) : lab,
+        inputBound('isf-f-' + key, x, 'val', k.max_len),
+        h('div', { cls: 'isf-note' }, [
+          h('label', { cls: 'isf-lab', for: 'isf-n-' + key, text: '출처' }),
+          inputBound('isf-n-' + key, x, 'note', NOTE_MAX, first ? { 'aria-describedby': 'isf-note-help' } : null),
+        ])], { cell: true });
     }
     function listFor(key, extra) {
       const k = info(key);
@@ -1124,7 +1264,7 @@
     // ── 추진 배경 ──
     const bg = [];
     const ov = info('overview');
-    if (ov) { bg.push(head('- 기관 현황', null, ov.required)); bg.push(listFor('overview')); }
+    if (ov) { bg.push(head('- 기관 현황', S.write ? [srOnly(T.offFixedSr)] : null, ov.required, lockLead())); bg.push(listFor('overview')); }
     bg.push(head('ㅇ 기관 주요 현황'));
     const ht = info('head_title');
     if (ht) {   // 현황 표 첫 칸 머리 이름(비우면 '기관장')
@@ -1135,49 +1275,61 @@
       if (S.write) bg.push(h('p', { cls: 'isf-cap', id: 'isf-title-help', text: T.titleHelp }));
     }
     const grid = h('div', { cls: 'isf-grid' });
-    [factCell('head_name'), textCell('budget', true), textCell('staff'), textCell('supervisor'), factCell('inst_type'), textCell('address')].forEach(function (c) { if (c) grid.appendChild(c); });
+    [factCell('head_name', true), textCell('budget', true), textCell('staff'), textCell('supervisor'), factCell('inst_type'), textCell('address')].forEach(function (c) { if (c) grid.appendChild(c); });
     bg.push(grid);
     if (S.write) bg.push(h('p', { cls: 'isf-cap', id: 'isf-note-help', text: T.noteHelp }));
     const on = info('org_note');
     if (on) {
       const x = m.texts.org_note || (m.texts.org_note = { val: '', note: '' });
-      bg.push(h('div', { cls: 'isf-ind' }, [S.write
-        ? h('label', { cls: 'isf-lab', for: 'isf-f-org_note', text: '※ ' + on.label }) : h('span', { cls: 'isf-lab', text: '※ ' + on.label }),
-        S.write ? inputBound('isf-f-org_note', x, 'val', on.max_len) : valNode(x.val)]));
+      const lab = S.write ? h('label', { cls: 'isf-lab', for: 'isf-f-org_note', text: '※ ' + on.label }) : h('span', { cls: 'isf-lab', text: '※ ' + on.label });
+      const lead = offBtn('org_note', on.label);
+      bg.push(offApply(h('div'), 'org_note', on.label, [h('div', { cls: 'isf-ind' }, [lead ? h('div', { cls: 'isf-top' }, [lead, lab]) : lab,
+        S.write ? inputBound('isf-f-org_note', x, 'val', on.max_len) : valNode(x.val)])]));
     }
     // 기관 주요 사업
     const bz = info('biz');
-    if (bz) bizBlock(bg, bz, head);
+    if (bz) offBlock(bg, 'biz', bz.label, function (o, hd) { bizBlock(o, bz, hd); });
     // 운영자금 관련 고려사항
-    bg.push(head('- 운영자금 관련 고려사항'));
+    const fundHead = head('- 운영자금 관련 고려사항');   // 세 칸이 모두 빠지면 숨김(Word 와 같게)
+    fundHead.setAttribute('data-fund-head', '1');
+    if (isn.fundHeadOff(m, tpl)) fundHead.classList.add('isf-hid');
+    bg.push(fundHead);
     const fd = info('fund');
-    if (fd) fundBlock(bg, fd, head);
+    if (fd) offBlock(bg, 'fund', fd.label, function (o, hd) { fundBlock(o, fd, hd); });
     const mb = info('mmda_basis');
     if (mb) {
-      bg.push(head('ㅇ ' + mb.label));
-      if (S.write) bg.push(h('p', { cls: 'isf-cap', text: T.footHelp }));
-      if (!m.notes.mmda_basis) m.notes.mmda_basis = [''];
-      bg.push(listFor('mmda_basis', { aux: m.notes.mmda_basis, auxBlank: '', cls: 'isf-notes', bullet: function () { return '·'; }, onChange: refreshFoot }));
+      offBlock(bg, 'mmda_basis', mb.label, function (o, hd) {
+        o.push(hd('ㅇ ' + mb.label));
+        if (S.write) o.push(h('p', { cls: 'isf-cap', text: T.footHelp }));
+        if (!m.notes.mmda_basis) m.notes.mmda_basis = [''];
+        o.push(listFor('mmda_basis', { aux: m.notes.mmda_basis, auxBlank: '', cls: 'isf-notes', bullet: function () { return '·'; }, onChange: refreshFoot }));
+      });
     }
     const yr = info('years');
-    if (yr) yearsBlock(bg, yr, head);
+    if (yr) offBlock(bg, 'years', yr.label, function (o, hd) { yearsBlock(o, yr, hd); });
     doc.appendChild(h('section', { cls: 'isf-sec' }, [h('h3', {}, [h('span', { text: '추진 배경' })]), h('div', { cls: 'isf-main' }, bg)]));
 
     // ── 기타 사항 ──
     const et = [];
     const cp = info('competition');
-    et.push(head('- ' + (cp ? cp.label : '경쟁은행 동향 및 중점 제안 사항')));
+    const cpLabel = cp ? cp.label : '경쟁은행 동향 및 중점 제안 사항';
+    // 머리(빼기 단추·접힌 줄 담당)와 목록(뒷부분)은 현 거래 은행 줄을 사이에 두고 있어 같은 칸을 두 상자로 나눠 함께 토글한다.
+    et.push(offApply(h('div'), 'competition', cpLabel, [head('- ' + cpLabel, null, false, cp ? offBtn('competition', cp.label) : null)]));
     const cb = info('current_bank');
     if (cb) {
       const f = factNodes('current_bank');
-      et.push(h('div', { cls: 'isf-ind' }, [h('span', { cls: 'isf-lab', text: cb.label }), f.box].concat(f.metas, [h('div', { cls: 'isf-fmeta', text: T.bankRef })])));
+      const bl = h('span', { cls: 'isf-lab', text: cb.label });
+      const bx = offBtn('current_bank', cb.label);
+      et.push(offApply(h('div'), 'current_bank', cb.label, [h('div', { cls: 'isf-ind' }, [bx ? h('div', { cls: 'isf-top' }, [bx, bl]) : bl, f.box].concat(f.metas, [h('div', { cls: 'isf-fmeta', text: T.bankRef })]))]));
     }
-    if (cp) et.push(listFor('competition'));
+    if (cp) et.push(offApply(h('div'), 'competition', cp.label, [listFor('competition')], { noFold: true }));
     const ef = info('effect');   // 안 A — 서버가 칸을 내려 줄 때만 그린다
     if (ef) {
-      et.push(head('- ' + ef.label));
-      et.push(h('p', { cls: 'isf-cap', text: T.effectHelp }));
-      et.push(listFor('effect'));
+      offBlock(et, 'effect', ef.label, function (o, hd) {
+        o.push(hd('- ' + ef.label));
+        o.push(h('p', { cls: 'isf-cap', text: T.effectHelp }));
+        o.push(listFor('effect'));
+      });
     }
     doc.appendChild(h('section', { cls: 'isf-sec' }, [h('h3', {}, [h('span', { text: '기타 사항' })]), h('div', { cls: 'isf-main' }, et)]));
 
@@ -1185,7 +1337,11 @@
     const sk = info('scoring');
     if (sk) {
       const sb = [];
-      scoringBlock(sb);
+      offBlock(sb, 'scoring', sk.label, function (o) {   // 시안에 없는 자리: 칸 이름 줄 앞에 [−](디자인 확인)
+        const bx = offBtn('scoring', sk.label);
+        if (bx) o.push(h('div', { cls: 'isf-top' }, [bx, h('span', { cls: 'isf-lab', text: sk.label })]));
+        scoringBlock(o);
+      });
       doc.appendChild(h('section', { cls: 'isf-sec', id: 'isf-sc' }, [h('h3', {}, [h('span', { text: T.scSec })]), h('div', { cls: 'isf-main' }, sb)]));
     }
     return doc;
@@ -1554,11 +1710,15 @@
   // ── 동작 ──────────────────────────────────────────────────────────
   function showProblems(list, verb) {
     const D = dlgApi();
+    // 뺀 칸(접혀 있어 포커스가 안 간다)에 문제가 있으면 먼저 다시 넣는다
+    const back = S && S.write ? isn.reopenOffProblems(S.m, S.tpl, list) : [];
+    back.forEach(function (k) { offDom(S, k, false); });
     const els = list.map(function (p) { return { p: p, el: byId(p.id) }; }).filter(function (x) { return x.el; })
       .sort(function (a, b) { return a.el.compareDocumentPosition(b.el) & 4 ? -1 : 1; });
     say(T.fixCells(verb, list.length), true);
     els.forEach(function (x, i) { D.invalid(x.el, x.p.msg, { focus: i === 0 }); });
     if (!els.length && list.length) say(list[0].msg, true);
+    if (back.length) say(T.offReopen(back.map(function (k) { return isn.labelOf(S.tpl, k); }).join('\', \'')), true);
   }
   function showMissing(keys) {
     const tpl = S.tpl;

@@ -182,6 +182,7 @@
     docErr: '내용을 불러오지 못했습니다. [수정하기]로 열어 확인하세요.',
     sumEmpty: '아직 작성하지 않았습니다. [작성 시작]을 누르면 첫 판이 저장되고 작성 창이 열립니다.',
     sumNone: '적은 내용 없음',
+    sumOff: '빠짐',
     changeAssignee: '담당자 변경…',
     changeAssigneeNote: '담당자는 여러 명을 둘 수 있습니다. 바꾸면 바로 반영되고, 새 담당자·빠진 담당자·남은 담당자·영업팀장에게 쪽지함으로 알립니다.',
     changeAssigneeView: '담당자 변경은 지금 담당자나 영업팀장이 요청합니다.',
@@ -1977,6 +1978,11 @@
     (Array.isArray(view.tpl.keys) ? view.tpl.keys : []).forEach(function (k) {
       if (!k || !k.key) return;
       const label = str(k.label) || str(k.key);
+      if (isn.isOff(m, k.key)) {   // 뺀 칸은 내용을 열어 보이지 않고 '빠짐'만 — 일부러 뺀 것과 비워 둔 것을 구별
+        if (k.kind === 'LIST' || k.kind === 'TABLE') { flush(); h += '<h4 class="ts-doc-h">' + esc(label) + '</h4>' + note(T.sumOff); }
+        else rows.push('<tr><th scope="row">' + esc(label) + '</th><td><span class="ts-note">' + esc(T.sumOff) + '</span></td></tr>');
+        return;
+      }
       if (k.key === 'biz') {
         flush();
         const body = m.biz.map(function (r) { return '<tr><th scope="row">' + esc(r.group) + '</th><td>' + esc(r.sub) + '</td><td><ul>' + lines(r.lines) + '</ul></td></tr>'; }).join('');

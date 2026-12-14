@@ -149,14 +149,29 @@ public class ScriptDraftBasisReader {
         }
         b.instName = name;
         if (content != null) {          // head_name·head_title·address·org_note·mmda_basis 는 읽지 않는다(개인정보·사용자 A-3)
-            b.supervisor = clean(b, text(field(content, "supervisor")), 60);
-            b.staff = clean(b, text(field(content, "staff")), 40);
-            b.budget = clean(b, text(field(content, "budget")), 60);
-            b.currentBank = clean(b, text(field(content, "current_bank")), 200);
-            list(b, content, "overview", b.overview);
-            list(b, content, "competition", b.competition);
-            list(b, content, "effect", b.effect);
-            scoring(b, content);
+            java.util.Set<String> off = InstSummaryTpl.offKeysOf(content);   // 12-14 — 요약 양식에서 뺀 칸은 대본 초안도 읽지 않는다
+            if (!off.contains("supervisor")) {
+                b.supervisor = clean(b, text(field(content, "supervisor")), 60);
+            }
+            if (!off.contains("staff")) {
+                b.staff = clean(b, text(field(content, "staff")), 40);
+            }
+            if (!off.contains("budget")) {
+                b.budget = clean(b, text(field(content, "budget")), 60);
+            }
+            if (!off.contains("current_bank")) {
+                b.currentBank = clean(b, text(field(content, "current_bank")), 200);
+            }
+            list(b, content, "overview", b.overview);   // 고정 칸(뺄 수 없다)
+            if (!off.contains("competition")) {
+                list(b, content, "competition", b.competition);
+            }
+            if (!off.contains("effect")) {
+                list(b, content, "effect", b.effect);
+            }
+            if (!off.contains("scoring")) {
+                scoring(b, content);
+            }
         }
 
         if (boardAccess.canViewCase(me.getEmpNo(), bid)) {   // 이중 방어 — 최신 자료 하나(PrepScriptService 와 같은 규칙, 사용자 11-26)

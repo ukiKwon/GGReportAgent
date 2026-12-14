@@ -22,6 +22,7 @@ public final class InstSummaryTpl {
      * 2: 'effect'(우리 회사 기대효과) 추가. 1 판은 effect 가 없고 빈 목록으로 읽는다.
      * 3: 샘플 두 쪽(NEXT 113 ④) — 'head_title'(현황 표 첫 칸 직함)·'scoring'(2쪽 평가 기준표, tables.scoring) 추가,
      *    mmda_basis 줄이 {text,note}(서술 줄 각주), biz 줄이 {text,bold}. 옛 판의 문자열 줄은 읽을 때 같은 모양으로 올린다(저장본은 그대로).
+     * off_keys(최상위, 선택): 뺀 칸. 없으면 빠진 칸 없음 — TPL_VER 는 올리지 않는다(칸 지도 불변). 출력은 RENDER_VER 4 판부터 적용한다.
      */
     public static final int TPL_VER = 3;
     /** 정규 JSON(UTF-8) 상한 — 넘으면 저장하지 않는다(400 CONTENT_TOO_LARGE). */
@@ -114,6 +115,34 @@ public final class InstSummaryTpl {
         for (Key x : KEYS) {
             if (x.kind == kind) {
                 out.add(x);
+            }
+        }
+        return out;
+    }
+
+    /** 빼기 불가 칸 — 기관명·공고명·기관장·추진 배경(+ 기관장 직함은 기관장을 따라간다). 사용자 12-14. */
+    private static final Set<String> OFF_FIXED = Collections.unmodifiableSet(new LinkedHashSet<String>(
+            java.util.Arrays.asList("inst_name", "bid_kind", "head_name", "head_title", "overview")));
+
+    public static boolean isOffable(String key) {
+        return of(key) != null && !OFF_FIXED.contains(key);
+    }
+
+    /** 판 내용의 off_keys → 뺄 수 있는 알려진 칸만(칸 지도 순서). 없거나 모양이 틀리면 빈 집합 — 옛 판 호환. */
+    public static Set<String> offKeysOf(com.fasterxml.jackson.databind.JsonNode content) {
+        Set<String> raw = new java.util.HashSet<String>();
+        com.fasterxml.jackson.databind.JsonNode n = content == null ? null : content.path("off_keys");
+        if (n != null && n.isArray()) {
+            for (com.fasterxml.jackson.databind.JsonNode e : n) {
+                if (e.isTextual() && isOffable(e.asText())) {
+                    raw.add(e.asText());
+                }
+            }
+        }
+        Set<String> out = new LinkedHashSet<String>();
+        for (Key k : KEYS) {
+            if (raw.contains(k.key)) {
+                out.add(k.key);
             }
         }
         return out;

@@ -15,12 +15,14 @@ import java.util.List;
  * 2쪽(tables.scoring 이 있으면 쪽 나눔 뒤 평가 기준표).
  * v3 서식은 사용자 샘플에 맞춘다(11-26 디자인 규격): 표 열 폭·칸 가운데·굵게·'- '/■ 소제목·'YYYY년'·위첨자 단위/각주, 평가표 열 폭은 글자 길이 비례 + 글자 단계(A/B/C).
  * v3 확정본이 아직 없어 RENDER_VER 는 올리지 않고 v3 분기 안에서만 고쳤다(1·2 판 출력은 그대로).
+ * RENDER_VER 4 = v3 서식 + 판 내용의 off_keys(뺀 칸)를 출력에서 뺀다(12-14). 1~3 판은 off_keys 를 무시한다. 새로 저장되는 판은 항상 4 로 찍힌다.
  * 모든 글자는 {@link DocModel.Run} 문자열로만 넣는다 — URL·하이퍼링크·필드 코드가 없다(렌더러는 setStringValue 만 쓴다).
  * 확정본은 저장된 판의 {@code RENDER_VER} 로 그 판의 JSON 에서 매번 다시 만든다 — 렌더러를 고치면 옛 판 분기를 남기고 RENDER_VER 를 올린다.
  */
 public final class InstSummaryDocBuilder {
 
-    public static final int RENDER_VER = 3;
+    /** 4 = v3 서식 + 판 내용의 off_keys(뺀 칸)를 출력에서 뺀다(12-14). 1~3 판은 off_keys 를 무시하고 옛 출력 그대로. */
+    public static final int RENDER_VER = 4;
 
     /** 이 서버가 출력할 수 있는 저장 판의 RENDER_VER — 옛 판 분기를 남긴다(확정본이 막히지 않게). */
     public static boolean supports(int renderVer) {
@@ -50,7 +52,9 @@ public final class InstSummaryDocBuilder {
         }
         // v3: 1쪽 단계(A/B/C)를 줄 수 추정으로 정해 exact 줄 간격을 입히고, 2쪽은 평가표 단계로 따로 입힌다.
         List<DocModel.Block> out = new ArrayList<DocModel.Block>(tighten(blocks, STAGES[fitStage(blocks)[0]]));
-        out.addAll(scoringBlocks(content, inst, bidKind));
+        if (renderVer < 4 || !InstSummaryTpl.offKeysOf(content).contains("scoring")) {   // v4: 평가표를 뺐으면 2쪽 자체를 만들지 않는다
+            out.addAll(scoringBlocks(content, inst, bidKind));
+        }
         return new DocModel(out).withPageMargins(V3_MARGINS).withSpacerLine(SPACER_PT);
     }
 
@@ -86,19 +90,31 @@ public final class InstSummaryDocBuilder {
 
         List<List<DocModel.Cell>> rows = new ArrayList<List<DocModel.Cell>>();
         // v3 이름표 = 두 줄·보통 굵기·음영 없음·가운데/가운데(샘플), 겉 표 8/92
-        rows.add(Arrays.asList(v3 ? midText("추진\n배경", false, DocModel.Align.CENTER, 1, 3) : DocModel.Cell.header("추진 배경").withSpan(1, 3),
-                DocModel.Cell.of(background(content, inst, v3))));
-        rows.add(Collections.singletonList(DocModel.Cell.of(bizBlocks(content, v3))));
-        rows.add(Collections.singletonList(DocModel.Cell.of(fundBlocks(content, v3))));
-        rows.add(Arrays.asList(v3 ? midText("기타\n사항", false, DocModel.Align.CENTER, 1, 1) : DocModel.Cell.header("기타 사항"),
-                DocModel.Cell.of(etcBlocks(content, renderVer))));
+        // v4(RENDER_VER 4): 저장 판의 off_keys 칸을 뺀다. 3 이하 판은 off_keys 가 있어도 무시한다(옛 판 출력 그대로).
+        java.util.Set<String> off = renderVer >= 4 ? InstSummaryTpl.offKeysOf(content) : Collections.<String>emptySet();
+        List<DocModel.Block> bizB = off.contains("biz") ? null : bizBlocks(content, v3);
+        List<DocModel.Block> fundB = fundBlocks(content, v3, off);          // 세 칸이 모두 빠지면 빈 목록
+        List<DocModel.Block> etcB = etcBlocks(content, renderVer, off);     // 인쇄할 줄이 없으면 빈 목록(v4 만)
+        int span = 1 + (bizB != null ? 1 : 0) + (fundB.isEmpty() ? 0 : 1);  // '추진 배경' 이름표가 걸치는 행 수
+        rows.add(Arrays.asList(v3 ? midText("추진\n배경", false, DocModel.Align.CENTER, 1, span) : DocModel.Cell.header("추진 배경").withSpan(1, span),
+                DocModel.Cell.of(background(content, inst, v3, off))));
+        if (bizB != null) {
+            rows.add(Collections.singletonList(DocModel.Cell.of(bizB)));
+        }
+        if (!fundB.isEmpty()) {
+            rows.add(Collections.singletonList(DocModel.Cell.of(fundB)));
+        }
+        if (!etcB.isEmpty()) {
+            rows.add(Arrays.asList(v3 ? midText("기타\n사항", false, DocModel.Align.CENTER, 1, 1) : DocModel.Cell.header("기타 사항"),
+                    DocModel.Cell.of(etcB)));
+        }
         blocks.add(new DocModel.Table(2, v3 ? new double[]{8, 92} : new double[]{14, 86}, rows, 0, false));
         return blocks;
     }
 
     // ── 추진 배경 ───────────────────────────────────────────────────────
 
-    private static List<DocModel.Block> background(JsonNode c, String inst, boolean v3) {
+    private static List<DocModel.Block> background(JsonNode c, String inst, boolean v3, java.util.Set<String> off) {
         List<DocModel.Block> b = new ArrayList<DocModel.Block>();
         b.add(dashHead(inst + " 현황", v3));
         for (String line : list(c, "overview")) {
@@ -111,14 +127,28 @@ public final class InstSummaryDocBuilder {
         if (v3 && fact(c, "head_title") != null) {
             headTitle = fact(c, "head_title");
         }
-        String[][] cols = {{headTitle, fact(c, "head_name")}, {"예산", fact(c, "budget")}, {v3 ? "임직원수" : "임직원 수", fact(c, "staff")},
-                {"주무기관", fact(c, "supervisor")}, {v3 ? "기관형태" : "기관 형태", fact(c, "inst_type")}, {"소재지", fact(c, "address")}};
-        for (String[] col : cols) {
-            head.add(DocModel.Cell.header(col[0]));
-            val.add(DocModel.Cell.text(col[1] == null ? DASH_EMPTY : col[1]));
+        String[][] cols = {{headTitle, fact(c, "head_name"), "head_name"}, {"예산", fact(c, "budget"), "budget"},
+                {v3 ? "임직원수" : "임직원 수", fact(c, "staff"), "staff"}, {"주무기관", fact(c, "supervisor"), "supervisor"},
+                {v3 ? "기관형태" : "기관 형태", fact(c, "inst_type"), "inst_type"}, {"소재지", fact(c, "address"), "address"}};
+        double[] base = {13, 20, 16, 17, 20, 14};
+        List<Double> w = new ArrayList<Double>();
+        for (int i = 0; i < cols.length; i++) {
+            if (off.contains(cols[i][2])) {
+                continue;   // 뺀 칸 열은 만들지 않는다(기관장 열은 빼기 불가라 항상 남는다)
+            }
+            head.add(DocModel.Cell.header(cols[i][0]));
+            val.add(DocModel.Cell.text(cols[i][1] == null ? DASH_EMPTY : cols[i][1]));
+            w.add(Double.valueOf(base[i]));
         }
-        b.add(new DocModel.Table(6, v3 ? new double[]{13, 20, 16, 17, 20, 14} : null, Arrays.asList(head, val), 1, true));
-        String org = fact(c, "org_note");
+        double[] widths = null;
+        if (v3) {   // 남은 열의 원래 비율 유지(DocxKit.widths 가 합으로 정규화한다)
+            widths = new double[w.size()];
+            for (int i = 0; i < widths.length; i++) {
+                widths[i] = w.get(i).doubleValue();
+            }
+        }
+        b.add(new DocModel.Table(head.size(), widths, Arrays.asList(head, val), 1, true));
+        String org = off.contains("org_note") ? null : fact(c, "org_note");
         if (org != null) {
             b.add(DocModel.Para.plain(v3 ? "※ 조직현황 : " + org : "※ 조직현황 " + org));
         }
@@ -190,12 +220,20 @@ public final class InstSummaryDocBuilder {
 
     // ── 운영자금 관련 고려사항 ──────────────────────────────────────────
 
-    private static List<DocModel.Block> fundBlocks(JsonNode c, boolean v3) {
+    private static List<DocModel.Block> fundBlocks(JsonNode c, boolean v3, java.util.Set<String> off) {
         List<DocModel.Block> b = new ArrayList<DocModel.Block>();
+        boolean showFund = !off.contains("fund");
+        boolean showMmda = !off.contains("mmda_basis");
+        boolean showYears = !off.contains("years");
+        if (!showFund && !showMmda && !showYears) {
+            return b;   // 세 칸이 모두 빠지면 묶음 머리까지 통째로 생략
+        }
         b.add(dashHead("운영자금 관련 고려사항", v3));
-        b.add(DocModel.Para.bullet(DocModel.Bullet.CIRCLE_O, "예산 운영 방식"));
+        if (showFund) {
+            b.add(DocModel.Para.bullet(DocModel.Bullet.CIRCLE_O, "예산 운영 방식"));
+        }
         JsonNode fundRows = c.path("tables").path("fund").path("rows");
-        if (fundRows.isArray() && fundRows.size() > 0) {
+        if (showFund && fundRows.isArray() && fundRows.size() > 0) {
             List<List<DocModel.Cell>> rows = new ArrayList<List<DocModel.Cell>>();
             if (v3) {
                 rows.add(Arrays.asList(DocModel.Cell.header("구분"), DocModel.Cell.header("내용")));
@@ -221,9 +259,13 @@ public final class InstSummaryDocBuilder {
             }
             b.add(new DocModel.Table(2, v3 ? new double[]{13, 87} : new double[]{20, 80}, rows, v3 ? 1 : 0, true));
         }
-        b.add(DocModel.Para.bullet(DocModel.Bullet.CIRCLE_O, "MMDA 예상 평잔 산정 기준"));
         int no = 0;
-        if (v3) {
+        if (showMmda) {
+            b.add(DocModel.Para.bullet(DocModel.Bullet.CIRCLE_O, "MMDA 예상 평잔 산정 기준"));
+        }
+        if (!showMmda) {
+            // 뺀 칸 — 줄을 만들지 않는다
+        } else if (v3) {
             // 한 단계 들여 쓴 '·' 줄 — DocxKit 에 '·' 글머리가 없어 전각 공백 + '· ' 를 글자로 넣는다. 서술 줄마다 각주 0~1개, 그 줄 바로 아래 '주n)'.
             for (JsonNode l : c.path("lists").path("mmda_basis")) {
                 String t = l.isObject() ? text(l.path("text")) : text(l);
@@ -245,7 +287,7 @@ public final class InstSummaryDocBuilder {
             }
         }
         JsonNode years = c.path("tables").path("years");
-        if (years.isObject()) {
+        if (showYears && years.isObject()) {
             b.add(yearsTable(years, v3));
             for (JsonNode note : years.path("notes")) {
                 String t = text(note);
@@ -330,17 +372,19 @@ public final class InstSummaryDocBuilder {
 
     // ── 기타 사항 ───────────────────────────────────────────────────────
 
-    private static List<DocModel.Block> etcBlocks(JsonNode c, int renderVer) {
+    private static List<DocModel.Block> etcBlocks(JsonNode c, int renderVer, java.util.Set<String> off) {
         List<DocModel.Block> b = new ArrayList<DocModel.Block>();
-        b.add(dashHead("경쟁은행 동향 및 중점 제안 사항", renderVer >= 3));
-        String bank = fact(c, "current_bank");
-        if (bank != null && renderVer < 3) {   // v3: 자동 '현 거래 은행' 줄은 Word 에서 뺀다(값은 저장·화면 참고용으로 유지)
-            b.add(DocModel.Para.bullet(DocModel.Bullet.CIRCLE_O, "현 거래 은행: " + bank));
+        if (!off.contains("competition")) {
+            b.add(dashHead("경쟁은행 동향 및 중점 제안 사항", renderVer >= 3));
+            String bank = fact(c, "current_bank");
+            if (bank != null && renderVer < 3) {   // v3: 자동 '현 거래 은행' 줄은 Word 에서 뺀다(값은 저장·화면 참고용으로 유지)
+                b.add(DocModel.Para.bullet(DocModel.Bullet.CIRCLE_O, "현 거래 은행: " + bank));
+            }
+            for (String line : list(c, "competition")) {
+                b.add(DocModel.Para.bullet(DocModel.Bullet.CIRCLE_O, line));
+            }
         }
-        for (String line : list(c, "competition")) {
-            b.add(DocModel.Para.bullet(DocModel.Bullet.CIRCLE_O, line));
-        }
-        if (renderVer >= 2) {
+        if (renderVer >= 2 && !off.contains("effect")) {
             List<String> effect = list(c, "effect");
             if (!effect.isEmpty()) {   // 선택 칸 — 비면 빈 소제목을 남기지 않는다(제출 문서에 빈 제목이 보이지 않게)
                 b.add(dashHead("우리 회사 기대효과", renderVer >= 3));
