@@ -1015,7 +1015,7 @@
     }).join('');
   }
 
-  // 필수 표시: 저장소 공통 .dlg-req(빨강 *, 스크린 리더는 aria-required 로 안내). 라벨 flex 열 안에서 글자 옆에 붙도록 인라인 처리.
+  // 필수 표시: 저장소 공통 .dlg-req(빨강 *, 스크린 리더는 aria-required 로 안내). 항목 이름 바로 뒤(같은 줄)에 붙는다.
   const REQ_MARK = '<span class="dlg-req" aria-hidden="true">*</span>';
 
   // 퇴직 확인 창 표: 그 사용자의 기본 정보 5줄(늘 같은 줄 수, 화면이 이미 가진 값만 — dlg.confirm 이 textContent 로 그린다).
@@ -1031,25 +1031,61 @@
     ];
   };
 
-  function userForm() {
-    const f = editing.form;
-    return '<div class="ad-form">' +
-      '<label><span>사번' + (editing.isNew ? REQ_MARK : '') + '</span><input id="uf-emp" maxlength="7" inputmode="numeric" autocomplete="off" value="' + esc(f.emp_no) + '"' +
-        (editing.isNew ? ' aria-required="true"' : ' readonly') + ' placeholder="숫자 7자리"></label>' +
-      '<label><span>이름' + REQ_MARK + '</span><input id="uf-name" maxlength="50" autocomplete="off" aria-required="true" value="' + esc(f.name) + '"></label>' +
-      '<label><span>역할' + REQ_MARK + '</span><select id="uf-role" aria-required="true">' + roleOptions(f.role) + '</select></label>' +
-      '<label>직위<select id="uf-pos">' + rankOptions(f.position_title) + '</select></label>' +
-      (orgUnits.length ? '<label>소속<select id="uf-org">' + admin.orgOptions(orgUnits, f.org_unit_cd || '') + '</select></label>' : '') +
-      '<label>결재 등급<select id="uf-grade">' + gradeOptions(f.approval_grade) + '</select></label>' +
-      (editing.isNew ? '<div class="ad-note ad-form-wide">상위 결재자는 팀·직위로 자동 결정됩니다. 등록 후 목록에서 확인하고, 바꿀 일이 있으면 수정에서 지정하세요.</div>'
-        : '<label>상위 결재자<select id="uf-appr" aria-describedby="' +
-            (approverChoicesFor(f.emp_no, f.approver_value).selfOmitted ? 'uf-appr-note ' : '') + 'uf-chain">' +
-            approverOptions(f.emp_no, f.approver_value) + '</select></label>' +
-          (approverChoicesFor(f.emp_no, f.approver_value).selfOmitted
-            ? '<div class="ad-note ad-form-wide" id="uf-appr-note">본인은 결재자 목록에 없습니다 — 본인을 결재자로 정하는 일은 다른 관리자가 합니다.</div>' : '') +
-          '<div class="ad-note ad-form-wide" id="uf-chain">' + esc(chainPreview(f.emp_no, f.approver_value)) + '</div>') +
-      '<div class="ad-form-actions"><button id="uf-save" class="primary">' + (editing.isNew ? '등록' : '저장') +
-      '</button><button id="uf-cancel">취소</button></div></div>';
+  // 사용자 등록·수정 팝업(#uf-modal, 12-15 A안) 문구 — 여는 단추·창 제목·확정 단추·완료 문장이 같은 동사로 이어진다.
+  admin.USER_NEW_HINT = '상위 결재자는 팀·직위로 자동 결정됩니다. 바꿀 일이 있으면 등록한 뒤 목록의 [수정]에서 지정하세요.';
+  admin.USER_SELF_HINT = '본인은 결재자 목록에 없습니다 — 본인을 결재자로 정하는 일은 다른 관리자가 합니다.';
+  admin.USER_EMP_DUP_TEXT = '이미 등록된 사번입니다. 목록에서 찾아 수정하세요.';
+  admin.userDlgTitle = function (isNew, name) { return isNew ? '사용자 등록' : '사용자 정보 수정 — ' + (name || ''); };
+  admin.userDoneText = function (isNew, name) { return (name || '') + (isNew ? ' 님을 등록했습니다.' : ' 님의 정보를 저장했습니다.'); };
+
+  // 칸 하나 = 이름표(높이 20px 고정, 필수 * 는 이름 바로 뒤) + 입력(높이 32px). 2열 격자라 줄마다 윗선·아랫선이 맞는다.
+  function ufField(id, label, ctl, wide) {
+    return '<div class="uf-f' + (wide ? ' uf-w' : '') + '"><label for="' + id + '">' + label + '</label>' + ctl + '</div>';
+  }
+
+  admin.userFormHtml = function (f, isNew) {
+    const ch = isNew ? null : approverChoicesFor(f.emp_no, f.approver_value);
+    return ufField('uf-emp', '사번' + (isNew ? REQ_MARK : ''),
+        '<input id="uf-emp" maxlength="7" inputmode="numeric" autocomplete="off" value="' + esc(f.emp_no) + '"' +
+        (isNew ? ' aria-required="true"' : ' readonly') + ' placeholder="숫자 7자리">') +
+      ufField('uf-name', '이름' + REQ_MARK, '<input id="uf-name" maxlength="50" autocomplete="off" aria-required="true" value="' + esc(f.name) + '">') +
+      ufField('uf-role', '역할' + REQ_MARK, '<select id="uf-role" aria-required="true">' + roleOptions(f.role) + '</select>') +
+      ufField('uf-pos', '직위', '<select id="uf-pos">' + rankOptions(f.position_title) + '</select>') +
+      (orgUnits.length ? ufField('uf-org', '소속', '<select id="uf-org">' + admin.orgOptions(orgUnits, f.org_unit_cd || '') + '</select>', true) : '') +
+      ufField('uf-grade', '결재 등급', '<select id="uf-grade">' + gradeOptions(f.approval_grade) + '</select>') +
+      (isNew ? '' : ufField('uf-appr', '상위 결재자',
+        '<select id="uf-appr" aria-describedby="' + (ch.selfOmitted ? 'uf-hint ' : '') + 'uf-chain">' + approverOptions(f.emp_no, f.approver_value) + '</select>' +
+        '<p class="uf-chain" id="uf-chain">' + esc(chainPreview(f.emp_no, f.approver_value)) + '</p>', true));
+  };
+
+  // 팝업을 채워 연다. 첫 포커스: 등록=사번, 수정=이름. 안내 줄은 등록의 자동 결재자 안내 / 수정의 본인 안내(해당할 때만).
+  let ufBase = '';
+  const UF_IDS = ['uf-emp', 'uf-name', 'uf-role', 'uf-pos', 'uf-org', 'uf-grade', 'uf-appr'];
+  function ufSnapshot() {
+    return JSON.stringify(UF_IDS.map(function (id) { const n = el(id); return n ? n.value : ''; }));
+  }
+  function openUserForm() {
+    const m = el('uf-modal');
+    if (!m || !editing) return;
+    const f = editing.form, isNew = editing.isNew;
+    el('uf-title').textContent = admin.userDlgTitle(isNew, f.name);
+    el('uf-fields').innerHTML = admin.userFormHtml(f, isNew);
+    el('uf-hint').textContent = isNew ? admin.USER_NEW_HINT
+      : (approverChoicesFor(f.emp_no, f.approver_value).selfOmitted ? admin.USER_SELF_HINT : '');
+    el('uf-err').textContent = '';
+    const save = el('uf-save');
+    save.textContent = isNew ? '등록' : '저장';
+    root.dlg.setDisabled(save, false);
+    wireApproverSelect();
+    ufBase = ufSnapshot();
+    el('uf-cancel').onclick = function () { root.dlg.requestClose(m); };
+    save.onclick = saveUser;
+    root.dlg.open(m, {
+      isDirty: function () { return ufSnapshot() !== ufBase; },
+      focus: el(isNew ? 'uf-emp' : 'uf-name'),
+      restoreFallback: function () { return el('us-new'); },
+      onClose: function () { editing = null; }
+    });
   }
 
   function approverCell(u) {
@@ -1100,7 +1136,6 @@
       sizeSelect('us-size', usersPage.size) + '<span class="ad-count">총 ' + total + '명</span>' +
       '<button id="us-new" class="primary">사용자 등록</button></div>' +
       (admin.approverAttention(users) ? '<div class="ad-warn">상위 결재자 지정이 필요한 사용자가 ' + admin.approverAttention(users) + '명 있습니다 — 상태가 "지정 필요"·"재지정 필요"인 행의 수정에서 지정하세요.</div>' : '') +
-      (editing ? userForm() : '') +
       '<table class="ad-table"><thead><tr><th>사번</th><th>이름</th>' + (orgOn ? '<th>소속</th>' : '') + '<th>역할</th><th>직위</th><th>결재 등급</th><th>상위 결재자</th><th>상태</th><th>최근 로그인</th><th></th></tr></thead><tbody>' +
       (rows.length ? rows.map(function (u) {
         return admin.userRow(u, { self: admin.isSelf(u, myEmp()), grades: grades, org: orgOn, units: unitNames });
@@ -1120,14 +1155,8 @@
     el('us-retired').onchange = function (e) { showRetired = e.target.checked; usersPage.page = 0; paintUsers(); };
     el('us-new').onclick = function () {
       editing = { isNew: true, form: { emp_no: '', name: '', role: '', position_title: '', approval_grade: 'NONE' } };
-      paintUsers();
-      el('uf-emp').focus();
+      openUserForm();
     };
-    if (editing) {
-      el('uf-cancel').onclick = function () { editing = null; paintUsers(); };
-      el('uf-save').onclick = saveUser;
-      wireApproverSelect();
-    }
     el('ad-body').querySelectorAll('button[data-op]').forEach(function (b) {
       b.onclick = function () { userOp(b.dataset.op, b.dataset.emp); };
     });
@@ -1145,8 +1174,9 @@
       position_title: el('uf-pos').value, approval_grade: el('uf-grade').value
     };
     const errs = admin.userFormErrors(form, editing.isNew);
-    if (errs.length) {   // 위 띠 대신 틀린 칸마다 테두리 + 칸 아래 문장, 첫 칸만 커서·흔들기
-      say('', false);
+    const modal = el('uf-modal'), saveBtn = el('uf-save'), errLine = el('uf-err');
+    errLine.textContent = '';
+    if (errs.length) {   // 틀린 칸마다 테두리 + 칸 아래 문장, 첫 칸만 커서·흔들기
       const IDS = { emp_no: 'uf-emp', name: 'uf-name', role: 'uf-role' };
       errs.forEach(function (c, i) { root.dlg.invalid(el(IDS[c.field]), c.msg, { focus: i === 0 }); });
       return;
@@ -1162,19 +1192,29 @@
       if (!orgChange) return null;
       return api('PUT', empUrl + '/org', orgChange, admin.UI.userSave).catch(function (e) {
         e.message = '사용자 정보는 저장됐지만 소속은 저장하지 못했습니다. ' + fail(e);   // 앞 단계는 이미 반영됐다
+        e.partial = true;
         throw e;
       });
     }
+    const isNew = editing.isNew;
+    root.dlg.setDisabled(saveBtn, true);   // 두 번 눌러 중복 등록(409)되지 않게
     const req = editing.isNew ? api('POST', '/sysadmin/users', form, admin.UI.userCreate).then(putOrg)
       : api('PUT', empUrl, form, admin.UI.userSave).then(putOrg).then(function () {
         // 역할·등급·소속을 바꾼 뒤에 결재자를 정한다(자동 모드 사용자는 서버가 이미 다시 계산했다).
         return change ? api('PUT', empUrl + '/approver', change, admin.UI.approverSave) : null;
       });
     req.then(function () {
-      say(editing.isNew ? '등록했습니다.' : '저장했습니다.');
-      editing = null;
+      root.dlg.close(modal);   // onClose 가 editing 을 비운다
+      say(admin.userDoneText(isNew, form.name.trim()));
       return loadUsers();
-    }).catch(function (e) { say(fail(e), true); });
+    }).catch(function (e) {
+      if (isNew && e && e.status === 409 && !e.partial) {   // 사번 중복 — 서버 응답이라 흔들지 않고 칸 오류로
+        root.dlg.invalid(el('uf-emp'), admin.USER_EMP_DUP_TEXT, { focus: true, shake: false });
+      } else {
+        errLine.textContent = fail(e);   // 창 전체 오류(서버·연결)는 팝업 안 .dlg-err
+      }
+      root.dlg.setDisabled(saveBtn, false);   // 닫기 확인 상자가 떠 있으면 상자를 접을 때 풀린다
+    });
   }
 
   function userOp(op, emp) {
@@ -1183,9 +1223,7 @@
       editing = { isNew: false, form: { emp_no: u.emp_no, name: u.name, role: u.role,
         position_title: u.position_title || '', approval_grade: u.approval_grade, org_unit_cd: u.org_unit_cd || '',
         approver_value: u.approver_mode === 'MANUAL' ? (u.approver_emp_no || '') : '' } };
-      paintUsers();
-      wireApproverSelect();
-      el('uf-name').focus();
+      openUserForm();
       return;
     }
     if (op === 'retire') {

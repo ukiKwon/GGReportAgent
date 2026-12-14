@@ -292,7 +292,7 @@
   // index.html에 늘 남아 있는 안내 줄(role=status·alert). 화면을 감춰도 글은 남아 다음 계정에 보이거나 읽힌다(시나리오 ⑪) —
   // 계정이 바뀌면 여기 한 곳에서 비운다. index.html에 안내 줄을 더하면 이 목록에도 더한다(account-notices 시험이 대조한다).
   const ACCOUNT_NOTICE_IDS = ['tab-notice', 'data-msg', 'wf-msg', 'ch-msg', 'dg-msg', 'dc-live', 'ap-msg', 'mi-msg', 'ad-flash',
-    'tm-gate', 'tm-flash', 'tm-perr', 'pp-gate', 'pb-live', 'pb-err', 'pp-flash', 'pp-perr', 'nt-status', 'nt-err', 'add-err', 'dc-sm-err'];
+    'tm-gate', 'tm-flash', 'tm-perr', 'pp-gate', 'pb-live', 'pb-err', 'pp-flash', 'pp-perr', 'nt-status', 'nt-err', 'add-err', 'uf-err', 'dc-sm-err'];
   let noticeWho = null;
   function noticeKey() {
     const p = root.store.loadProfile() || {};

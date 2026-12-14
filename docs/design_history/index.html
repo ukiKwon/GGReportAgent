@@ -56,6 +56,15 @@
 </head>
 <body>
 <div class="wrap">
+<section class="ch" id="user-register-popup-20261215">
+<h2>사용자 등록 — 표 위 입력란 대신 팝업 · 2026-12-15</h2>
+<p class="why">사용자 12-15: 오른쪽 위 [사용자 등록]과 입력란 아래 [등록]이 헷갈린다. 필수 *는 항목 이름 오른쪽, 입력란끼리 높이를 맞추면 좋겠다.</p>
+<table class="t"><thead><tr><th>화면</th><th>전</th><th>후</th><th>왜</th></tr></thead><tbody>
+<tr><td>관리 › 사용자 관리 등록·수정</td><td>툴바 채운 파랑 [사용자 등록](97×31)과 폼 채운 파랑 [등록](55×31)이 동시에 보임, 순서 [등록][취소], 표 위 본문 안내 문구, [수정]도 표 맨 위에서 열림</td><td>팝업 '사용자 등록'/'사용자 정보 수정 — {이름}', 머리 줄 [취소][등록|저장](테두리 파랑), 뒤 화면은 덮개로 막힘, 안내는 팝업 안 한 줄. 2열 격자 칸 모두 32px·이름표 20px로 같은 줄 윗선 일치, * 는 이름 오른쪽</td><td>한 번에 확정 단추 하나만 보이게</td></tr>
+</tbody></table>
+<p class="muted">숫자: 동시에 보이는 채운 단추 2개 → 1개 · 실측 칸 높이 6칸 모두 32px, 같은 줄 윗선 차 0px</p>
+<p>근거: handoff/agents/design-reviewer/2026-12-15_0131_a2cde625.md · handoff/agents/frontend-dev/2026-12-15_0756_ab00f227.md · 적용 docs/design/2026-12-15_사용자등록_팝업_적용.png</p>
+</section>
 <section class="ch" id="board-inflight-lock-20261215">
 <h2>이사회 자료 결재 중 — 개최일·시작 시간 칸 잠금 · 2026-12-15</h2>
 <p class="why">사용자 12-15 ⓐ: 팀장이 결재하는 동안 일정이 바뀌면 결재한 내용과 실제 일정이 어긋난다.</p>

@@ -212,14 +212,14 @@ test('shakeTarget: 시·분(.tsel)·날짜 줄(.evs-dline)은 묶음이 아니�
   assert.ok(m && m[1].indexOf('.tsel') < 0 && m[1].indexOf('.evs-dline') < 0);
   assert.ok(m[1].indexOf('.evs-depts') >= 0 && m[1].indexOf('radiogroup') >= 0 && m[1].indexOf('fieldset.ie-radio') >= 0);
 });
-test('index.html: 로그인 비밀번호 describedby, .login-msg 14px, 흔들기 CSS(키프레임 하나씩·감소 설정·.ad-form 칸 오류)', function () {
+test('index.html: 로그인 비밀번호 describedby, .login-msg 14px, 흔들기 CSS(키프레임 하나씩·감소 설정·.ad-toolbar 칸 오류, 사용자 폼은 팝업으로 옮겨 .ad-form 없음)', function () {
   assert.ok(/id="login-pw"[^>]*aria-describedby="login-msg"/.test(HTML));
   assert.ok(/\.login-msg \{[^}]*font-size:14px/.test(HTML) && !/\.login-msg \{[^}]*font-size:13px/.test(HTML));
   assert.strictEqual((HTML.match(/@keyframes ferrShake/g) || []).length, 1);
   assert.strictEqual((HTML.match(/@keyframes ferrTint/g) || []).length, 1);
   assert.ok(/\.is-shake \{ animation:ferrShake 320ms cubic-bezier\(\.36,\.07,\.19,\.97\) 1; \}/.test(HTML));
   assert.ok(/@media \(prefers-reduced-motion:reduce\) \{ \.is-shake \{ animation:ferrTint 600ms steps\(1, end\) 1; \} \}/.test(HTML));
-  assert.ok(/\.ad-toolbar \[aria-invalid="true"\], \.ad-form \[aria-invalid="true"\] \{[^}]*var\(--red\)/.test(HTML));
+  assert.ok(/\.ad-toolbar \[aria-invalid="true"\] \{[^}]*var\(--red\)/.test(HTML) && HTML.indexOf('.ad-form') < 0);
   assert.ok(!/@keyframes (skSweep|sk-)[^{]*\{[^}]*ferr/.test(HTML));
 });
 test('연결: dlg.js 가 dlg.shake·flag·dateState 를 내고, 화면은 dlg 를 거쳐 흔든다', function () {

@@ -360,11 +360,58 @@ test('사용자 등록 폼 12-15: 필수 칸(사번은 새 등록만·이름·�
   const fs = require('node:fs'), path = require('node:path');
   const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'admin.js'), 'utf8');
   assert.ok(src.indexOf('const REQ_MARK = \'<span class="dlg-req" aria-hidden="true">*</span>\'') >= 0);
-  assert.ok(src.indexOf("'<label><span>사번' + (editing.isNew ? REQ_MARK : '') + '</span><input id=\"uf-emp\"") >= 0);
-  assert.ok(src.indexOf("(editing.isNew ? ' aria-required=\"true\"' : ' readonly')") >= 0, '수정 모드 사번은 필수 표기 없음');
-  assert.ok(src.indexOf("'<label><span>이름' + REQ_MARK + '</span><input id=\"uf-name\" maxlength=\"50\" autocomplete=\"off\" aria-required=\"true\"") >= 0);
-  assert.ok(src.indexOf("'<label><span>역할' + REQ_MARK + '</span><select id=\"uf-role\" aria-required=\"true\">") >= 0);
-  assert.ok(/<label>직위<select id="uf-pos">/.test(src) && /<label>결재 등급<select id="uf-grade">/.test(src));
+  const REQ = '<span class="dlg-req" aria-hidden="true">*</span>';
+  const nw = admin.userFormHtml({ emp_no: '', name: '', role: '', position_title: '', approval_grade: 'NONE' }, true);
+  // 필수 * 는 항목 이름 바로 뒤(같은 이름표 안, 사이에 다른 글자 없음) — 사번(새 등록만)·이름·역할
+  assert.ok(nw.indexOf('<label for="uf-emp">사번' + REQ + '</label>') >= 0);
+  assert.ok(nw.indexOf('<label for="uf-name">이름' + REQ + '</label>') >= 0);
+  assert.ok(nw.indexOf('<label for="uf-role">역할' + REQ + '</label>') >= 0);
+  assert.ok(/<input id="uf-emp"[^>]*aria-required="true"/.test(nw) && !/<input id="uf-emp"[^>]*readonly/.test(nw));
+  assert.ok(/<input id="uf-name"[^>]*aria-required="true"/.test(nw) && /<select id="uf-role" aria-required="true">/.test(nw));
+  assert.ok(nw.indexOf('<label for="uf-pos">직위</label>') >= 0 && nw.indexOf('<label for="uf-grade">결재 등급</label>') >= 0, '선택 칸에는 * 없음');
+  assert.ok(nw.indexOf('uf-appr') < 0, '등록 팝업에는 상위 결재자 칸이 없다(자동 결정, 안내 줄로 설명)');
+  const ed = admin.userFormHtml({ emp_no: '1234567', name: '홍', role: '영업팀', position_title: '', approval_grade: 'NONE', approver_value: '' }, false);
+  assert.ok(ed.indexOf('<label for="uf-emp">사번</label>') >= 0 && /<input id="uf-emp"[^>]*readonly/.test(ed), '수정의 사번은 읽기 전용·필수 표기 없음');
+  assert.ok(ed.indexOf('<label for="uf-appr">상위 결재자</label>') >= 0 && ed.indexOf('id="uf-chain"') >= 0, '결재선 미리보기는 상위 결재자 칸 안(아래 한 줄)');
+  assert.ok(ed.indexOf('<select id="uf-appr"') < ed.indexOf('id="uf-chain"'));
+  assert.ok(src.indexOf('const REQ_MARK = \'<span class="dlg-req" aria-hidden="true">*</span>\'') >= 0);
+});
+
+test('사용자 등록·수정 팝업 12-15: 제목·단추 순서·안내 문구·완료 문장·첫 포커스', function () {
+  const fs = require('node:fs'), path = require('node:path');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'admin.js'), 'utf8');
+  const HTML = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.strictEqual(admin.userDlgTitle(true, ''), '사용자 등록');
+  assert.strictEqual(admin.userDlgTitle(false, '임도현'), '사용자 정보 수정 — 임도현');
+  assert.strictEqual(admin.userDoneText(true, '임도현'), '임도현 님을 등록했습니다.');
+  assert.strictEqual(admin.userDoneText(false, '임도현'), '임도현 님의 정보를 저장했습니다.');
+  assert.strictEqual(admin.USER_NEW_HINT, '상위 결재자는 팀·직위로 자동 결정됩니다. 바꿀 일이 있으면 등록한 뒤 목록의 [수정]에서 지정하세요.');
+  assert.strictEqual(admin.USER_SELF_HINT, '본인은 결재자 목록에 없습니다 — 본인을 결재자로 정하는 일은 다른 관리자가 합니다.');
+  // 마크업: 머리 줄 [취소][확정], 확정은 .dlg-go(채움 없음 — primary 아님), 아래 foot 없음, hint·err 가 .dlg-note 안
+  const m = HTML.match(/<div id="uf-modal"[\s\S]*?<div class="dlg-body"><div class="uf-grid" id="uf-fields"><\/div><\/div>\s*<\/div>\s*<\/div>/);
+  assert.ok(m, '#uf-modal 마크업');
+  const box = m[0];
+  assert.ok(box.indexOf('id="uf-cancel"') > 0 && box.indexOf('id="uf-cancel"') < box.indexOf('id="uf-save"'), '[취소]가 [등록|저장]보다 앞');
+  assert.ok(/<button type="button" id="uf-save" class="dlg-go">/.test(box) && box.indexOf('primary') < 0);
+  assert.ok(box.indexOf('dlg-foot') < 0);
+  assert.ok(/<div class="dlg-note"><p class="dlg-hint" id="uf-hint"><\/p><p class="dlg-err" id="uf-err" role="alert"><\/p><\/div>/.test(box));
+  // 인라인 폼 제거
+  assert.ok(src.indexOf('ad-form') < 0 && src.indexOf('function userForm') < 0 && src.indexOf('id="uf-save" class="primary"') < 0);
+  assert.ok(HTML.indexOf('.ad-form') < 0);
+  // 동작 연결: 등록=사번·수정=이름 첫 포커스, 닫을 때 확인(isDirty), 저장 중 잠금, 닫고 상태 줄 → 목록 재조회
+  assert.ok(/focus: el\(isNew \? 'uf-emp' : 'uf-name'\)/.test(src));
+  assert.ok(/isDirty: function \(\) \{ return ufSnapshot\(\) !== ufBase; \}/.test(src));
+  assert.ok(/root\.dlg\.setDisabled\(saveBtn, true\)/.test(src) && /root\.dlg\.setDisabled\(saveBtn, false\)/.test(src));
+  assert.ok(/root\.dlg\.close\(modal\);[^\n]*\n\s*say\(admin\.userDoneText\(isNew, form\.name\.trim\(\)\)\);\s*return loadUsers\(\);/.test(src));
+  assert.ok(/el\('us-new'\)\.onclick = function \(\) \{[\s\S]*?openUserForm\(\);/.test(src) && /if \(op === 'edit' && u\) \{[\s\S]*?openUserForm\(\);/.test(src));
+  // 오류: 사번 중복 409 는 사번 칸(흔들지 않음), 그 밖은 팝업 .dlg-err
+  assert.ok(/isNew && e && e\.status === 409 && !e\.partial/.test(src));
+  assert.ok(/root\.dlg\.invalid\(el\('uf-emp'\), admin\.USER_EMP_DUP_TEXT, \{ focus: true, shake: false \}\)/.test(src));
+  assert.ok(/errLine\.textContent = fail\(e\)/.test(src));
+  // 칸 높이: 입력·선택·읽기 전용 사번 모두 32px · box-sizing, 이름표 줄 20px 고정
+  assert.ok(/#uf-modal \.uf-f input, #uf-modal \.uf-f select \{[^}]*box-sizing:border-box[^}]*height:32px/.test(HTML));
+  assert.ok(/#uf-modal \.uf-f > label \{[^}]*height:20px/.test(HTML));
+  assert.ok(/#uf-modal \.uf-grid \{[^}]*grid-template-columns:1fr 1fr/.test(HTML));
 });
 
 test('행사 예정 날짜 오류 문구 12-15: 일부만 적으면 \'미정\' 선택을 안내(기관 상세 안내 없음)', function () {
