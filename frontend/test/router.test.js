@@ -191,6 +191,7 @@ test('app.js 연결: 로그인 직후 깜빡임 제거(nav-booting) + applyHome�
   const html = read('index.html');
   assert.ok(html.indexOf('body.nav-booting .tab-view.active') > 0);
   assert.ok(/body\.nav-booting #map-head[^{]*body\.nav-booting #tab-bar[^{]*\{ visibility:hidden; \}/.test(html));   // 지도 머리글·탭바도 함께 가림
+  assert.ok(/body\.nav-booting #topbar[^{]*body\.nav-booting #ticker-strip[^{]*\{ visibility:hidden; \}/.test(html));   // 기관 분류선택 줄(#topbar)·머리 띠(#ticker-strip)도 함께 가림
   const ee = app.slice(app.indexOf('app.enterApp = function'), app.indexOf('app.logout = function'));
   assert.ok(/saveProfile\(profile\);\s*document\.body\.classList\.toggle\('nav-booting', !!\(root\.nav && root\.nav\.homeIdFor\(navContext\(\)\)\)\)/.test(ee));
   assert.ok(/function endBoot\(\) \{ document\.body\.classList\.remove\('nav-booting'\); \}/.test(app));
