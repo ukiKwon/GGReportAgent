@@ -6,6 +6,7 @@ import com.kbstar.kgi.ggreport.web.dto.BoardMaterialIn;
 import com.kbstar.kgi.ggreport.web.service.ApprovalRequestService;
 import com.kbstar.kgi.ggreport.web.service.BoardMaterialAudit;
 import com.kbstar.kgi.ggreport.web.service.BoardMaterialService;
+import com.kbstar.kgi.ggreport.web.service.PrepService;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -71,24 +72,50 @@ public class BoardMaterialController {
         return out;
     }
 
+    /** 184 2단계 ① — 건 번호 → 읽을 수 있는 이사회 자료 번호. 접근 이력에는 건 번호(쿼리값)를 남기지 않는다. */
+    @GetMapping("/of-case")
+    public Map<String, Object> ofCase(@RequestParam(name = "bid_case_id", required = false) String bidCaseId,
+                                      HttpServletRequest req) {
+        Map<String, Object> out = run(req, null, BoardUiIds.ACT_LIST, false, me -> service.ofCase(me, bidCaseId));
+        req.setAttribute(AccessLogInterceptor.DETAIL, "board-material code=OF_CASE"
+                + (PrepService.VIEW_HISTORY.equals(out.get(BoardMaterialService.VIEW_BASIS)) ? " via=HISTORY" : ""));
+        return out;
+    }
+
     @GetMapping("/{id}")
     public Map<String, Object> detail(@PathVariable String id, HttpServletRequest req) {
-        return run(req, id, "VIEW", false, me -> service.detail(me, id));
+        return markVia(req, id, "VIEW", run(req, id, "VIEW", false, me -> service.detail(me, id)));
     }
 
     @GetMapping("/{id}/snapshots")
     public Map<String, Object> snapshots(@PathVariable String id, HttpServletRequest req) {
-        return run(req, id, "SNAPSHOT_LIST", false, me -> service.snapshots(me, id));
+        return markVia(req, id, "SNAPSHOT_LIST", run(req, id, "SNAPSHOT_LIST", false, me -> service.snapshots(me, id)));
     }
 
     @GetMapping("/{id}/snapshots/{snapNo}")
     public Map<String, Object> snapshot(@PathVariable String id, @PathVariable String snapNo, HttpServletRequest req) {
-        return run(req, id, "SNAPSHOT_VIEW", false, me -> service.snapshot(me, id, snapNo));
+        return markVia(req, id, "SNAPSHOT_VIEW", run(req, id, "SNAPSHOT_VIEW", false, me -> service.snapshot(me, id, snapNo)));
     }
 
     @GetMapping("/{id}/history")
     public List<Map<String, Object>> history(@PathVariable String id, HttpServletRequest req) {
-        return run(req, id, "HISTORY", false, me -> service.history(me, id));
+        BoardMaterialService.HistoryRead r = run(req, id, "HISTORY", false, me -> service.historyRead(me, id));
+        if (r.isViaHistory()) {
+            viaHistory(req, id, "HISTORY");
+        }
+        return r.getItems();
+    }
+
+    /** 184-2 — 끝난 건 이력 열람(응답 view_basis=CASE_HISTORY)으로만 연 읽기는 접근 이력 DETAIL 에 via=HISTORY 를 남긴다(서버 판정 근거, 값·사번 없음). */
+    private static Map<String, Object> markVia(HttpServletRequest req, String id, String code, Map<String, Object> out) {
+        if (out != null && PrepService.VIEW_HISTORY.equals(out.get(BoardMaterialService.VIEW_BASIS))) {
+            viaHistory(req, id, code);
+        }
+        return out;
+    }
+
+    private static void viaHistory(HttpServletRequest req, String id, String code) {
+        req.setAttribute(AccessLogInterceptor.DETAIL, "board-material id=" + id + " code=" + code + " via=HISTORY");
     }
 
     /** 결재 경로 열람(읽기 전용) — 결재선 팀장(결재 중 현재 요청·확정 뒤 확정한 사람), 영업부장(모든 상태). */
@@ -109,7 +136,8 @@ public class BoardMaterialController {
     @GetMapping("/{id}/confirmed-docx")
     public ResponseEntity<byte[]> confirmedDocx(@PathVariable String id, HttpServletRequest req) {
         BoardMaterialService.ConfirmedDocx f = run(req, id, "DOWNLOAD", true, me -> service.confirmedDocx(me, id));
-        req.setAttribute(AccessLogInterceptor.DETAIL, "board-material id=" + id + " code=DOWNLOAD snap=" + f.getSnapNo());   // 값·파일명 없음
+        req.setAttribute(AccessLogInterceptor.DETAIL, "board-material id=" + id + " code=DOWNLOAD snap=" + f.getSnapNo()
+                + (f.isViaHistory() ? " via=HISTORY" : ""));   // 값·파일명 없음
         String encoded;
         try {
             encoded = URLEncoder.encode(f.getFileName(), "UTF-8").replace("+", "%20");

@@ -170,11 +170,20 @@ public class BoardMaterialService {
                 myCases.add(String.valueOf(a.get("bid_case_id")));
             }
         }
+        java.util.Set<Long> historyIds = new java.util.HashSet<Long>();   // 184-2 C2 — 이력 열람(HISTORY)으로만 통과한 행은 사번을 가린다
         if (team != null || deptCds != null) {   // 넓게 가져온 행을 같은 판정으로 거른다(R0) — 내 담당 건은 그대로 통과
             List<BoardMaterial> kept = new ArrayList<>();
             for (BoardMaterial m : rows) {
-                if (myCases.contains(m.getBidCaseId()) || access.canReadCase(me.getEmpNo(), m.getBidCaseId())) {
+                if (myCases.contains(m.getBidCaseId())) {
                     kept.add(m);
+                    continue;
+                }
+                BoardAccess.ReadVia via = access.readVia(me.getEmpNo(), m.getBidCaseId());   // 행마다 한 번만(C1)
+                if (via != BoardAccess.ReadVia.NONE) {
+                    kept.add(m);
+                    if (via == BoardAccess.ReadVia.HISTORY) {
+                        historyIds.add(m.getMaterialId());
+                    }
                 }
             }
             rows = kept;
@@ -186,6 +195,9 @@ public class BoardMaterialService {
             List<Map<String, Object>> as = byCase.get(m.getBidCaseId());
             it.put("assignees", as == null ? new ArrayList<Map<String, Object>>() : as);
             it.put("can_write", !all && myCases.contains(m.getBidCaseId()));   // 영업부장·같은 팀 팀장(11-27)은 읽기 전용 — 내 담당 건만 true
+            if (historyIds.contains(m.getMaterialId())) {
+                scrubForHistory(it);
+            }
             items.add(it);
         }
         out.put("items", items);
@@ -195,15 +207,21 @@ public class BoardMaterialService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> detail(SysUser me, String id) {
-        BoardMaterial m = loadVisible(me, id);
+        Loaded ld = loadVisibleVia(me, id);
+        BoardMaterial m = ld.material;
         Map<String, Object> out = body(m);
         out.put("viewer", viewer(me, m, access.canWriteCase(me.getEmpNo(), m.getBidCaseId())));
+        if (ld.historyOnly()) {
+            scrubForHistory(out);
+            out.put(VIEW_BASIS, PrepService.VIEW_HISTORY);   // 184-2 — 끝난 건 이력 열람으로만 연 자료(읽기 전용·사번 가림). 컨트롤러가 접근 이력에 via=HISTORY 를 남기는 근거
+        }
         return out;
     }
 
     @Transactional(readOnly = true)
     public Map<String, Object> snapshots(SysUser me, String id) {
-        BoardMaterial m = loadVisible(me, id);
+        Loaded ld = loadVisibleVia(me, id);
+        BoardMaterial m = ld.material;
         List<Map<String, Object>> items = new ArrayList<>();
         for (BoardMaterialSnap s : mapper.selectSnaps(m.getMaterialId())) {
             items.add(snapView(s, false));
@@ -212,12 +230,17 @@ public class BoardMaterialService {
         out.put("material_id", m.getMaterialId());
         out.put("current_snap", m.getCurSnap());
         out.put("items", items);
+        if (ld.historyOnly()) {
+            scrubForHistory(out);
+            out.put(VIEW_BASIS, PrepService.VIEW_HISTORY);
+        }
         return out;
     }
 
     @Transactional(readOnly = true)
     public Map<String, Object> snapshot(SysUser me, String id, String snapNo) {
-        BoardMaterial m = loadVisible(me, id);
+        Loaded ld = loadVisibleVia(me, id);
+        BoardMaterial m = ld.material;
         Long n = parseId(snapNo);
         BoardMaterialSnap s = n == null || n < 1 || n > MAX_SNAPS ? null : mapper.selectSnap(m.getMaterialId(), n.intValue());
         if (s == null) {
@@ -225,12 +248,58 @@ public class BoardMaterialService {
         }
         Map<String, Object> out = snapView(s, true);
         out.put("form", forms.structureForStored(m.getFormId(), m.getFormVer()));   // 부장·담당자 모두 이것으로 읽기 전용 표를 그린다
+        if (ld.historyOnly()) {
+            scrubForHistory(out);
+            out.put(VIEW_BASIS, PrepService.VIEW_HISTORY);
+        }
         return out;
     }
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> history(SysUser me, String id) {
-        return logOf(loadVisible(me, id));
+        return historyRead(me, id).getItems();
+    }
+
+    /** 이력 줄 + 읽기 근거(컨트롤러가 접근 이력 via 표시에 쓴다). */
+    public static final class HistoryRead {
+        private final List<Map<String, Object>> items;
+        private final boolean viaHistory;
+        HistoryRead(List<Map<String, Object>> items, boolean viaHistory) { this.items = items; this.viaHistory = viaHistory; }
+        public List<Map<String, Object>> getItems() { return items; }
+        public boolean isViaHistory() { return viaHistory; }
+    }
+
+    @Transactional(readOnly = true)
+    public HistoryRead historyRead(SysUser me, String id) {
+        Loaded ld = loadVisibleVia(me, id);
+        List<Map<String, Object>> out = logOf(ld.material);
+        if (ld.historyOnly()) {
+            scrubForHistory(out);
+        }
+        return new HistoryRead(out, ld.historyOnly());
+    }
+
+    /**
+     * 184 2단계 ① — 이력 상세가 그 건의 이사회 자료 번호를 찾는 길(목록 SQL 은 담당이 풀린 끝난 건을 담지 않는다).
+     * 읽기 근거(readVia)가 없으면 404(건·자료 존재를 숨긴다). 자료가 없으면 material_id=null. 본문은 GET /{id} 가 준다(사번 가림·via 기록 그대로).
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Object> ofCase(SysUser me, String bidCaseId) {
+        String bid = bidCaseId == null ? "" : bidCaseId.trim();
+        if (bid.isEmpty() || bid.length() > 64) {
+            throw ApiException.notFound(NOT_FOUND);
+        }
+        BoardAccess.ReadVia via = access.readVia(me.getEmpNo(), bid);
+        if (via == BoardAccess.ReadVia.NONE) {
+            throw ApiException.notFound(NOT_FOUND);
+        }
+        List<Long> ids = mapper.selectIdsByCaseLatest(bid, new RowBounds(0, 1));
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("material_id", ids.isEmpty() ? null : ids.get(0));
+        if (via == BoardAccess.ReadVia.HISTORY) {
+            out.put(VIEW_BASIS, PrepService.VIEW_HISTORY);
+        }
+        return out;
     }
 
     // ── 조회(결재 경로) ──
@@ -697,13 +766,17 @@ public class BoardMaterialService {
         private final byte[] bytes;
         private final String fileName;
         private final int snapNo;
+        private final boolean viaHistory;
 
-        ConfirmedDocx(byte[] bytes, String fileName, int snapNo) {
+        ConfirmedDocx(byte[] bytes, String fileName, int snapNo, boolean viaHistory) {
             this.bytes = bytes;
             this.fileName = fileName;
             this.snapNo = snapNo;
+            this.viaHistory = viaHistory;
         }
 
+        /** true = 끝난 건 이력 열람(HISTORY)으로만 연 것(184-2) — 접근 이력 via=HISTORY 근거. */
+        public boolean isViaHistory() { return viaHistory; }
         public byte[] getBytes() { return bytes; }
         public String getFileName() { return fileName; }
         public int getSnapNo() { return snapNo; }
@@ -716,8 +789,11 @@ public class BoardMaterialService {
     @Transactional(readOnly = true)
     public ConfirmedDocx confirmedDocx(SysUser me, String id) {
         BoardMaterial m = canReviewQuiet(me, id);
+        boolean viaHistory = false;
         if (m == null) {
-            m = loadVisible(me, id);
+            Loaded ld = loadVisibleVia(me, id);
+            m = ld.material;
+            viaHistory = ld.historyOnly();   // 184-2 — 컨트롤러가 접근 이력에 via=HISTORY 를 남긴다
         }
         if (!CONFIRMED.equals(m.getStatusCd()) || m.getConfirmedSnap() == null) {
             throw coded(409, "NOT_CONFIRMED", "확정된 자료만 확정본을 내려받을 수 있습니다.");
@@ -748,7 +824,7 @@ public class BoardMaterialService {
             inst = inst.substring(0, 60);
         }
         String name = inst + "-" + m.getBoardYear() + "-이사회자료-확정본-v" + m.getConfirmedSnap() + ".docx";
-        return new ConfirmedDocx(bytes, name, m.getConfirmedSnap());
+        return new ConfirmedDocx(bytes, name, m.getConfirmedSnap(), viaHistory);
     }
 
     // ── 내부 ──
@@ -918,12 +994,52 @@ public class BoardMaterialService {
 
     /** 읽기 열람 — 담당자·영업부장·그 건의 자기 팀 영업팀장(canReadCase, 사용자 11-27). 쓰기 경로는 이 뒤에 requireWriter 로 다시 막는다. */
     private BoardMaterial loadVisible(SysUser me, String id) {
+        return loadVisibleVia(me, id).material;
+    }
+
+    /** 자료 + 읽기 근거 — readVia 를 한 번만 부른다(184-2 C1). */
+    private static final class Loaded {
+        final BoardMaterial material;
+        final BoardAccess.ReadVia via;
+        Loaded(BoardMaterial material, BoardAccess.ReadVia via) { this.material = material; this.via = via; }
+        boolean historyOnly() { return via == BoardAccess.ReadVia.HISTORY; }
+    }
+
+    private Loaded loadVisibleVia(SysUser me, String id) {
         Long n = parseId(id);
         BoardMaterial m = n == null ? null : mapper.selectOne(n);
-        if (m == null || !access.canReadCase(me.getEmpNo(), m.getBidCaseId())) {
+        BoardAccess.ReadVia via = m == null ? BoardAccess.ReadVia.NONE : access.readVia(me.getEmpNo(), m.getBidCaseId());
+        if (m == null || via == BoardAccess.ReadVia.NONE) {
             throw ApiException.notFound(NOT_FOUND);   // 없는 번호와 같게 — 존재를 숨긴다
         }
-        return m;
+        return new Loaded(m, via);
+    }
+
+    /** 응답에 싣는 읽기 근거 표시 키 — 값 CASE_HISTORY 면 끝난 건 이력 열람으로만 연 것(읽기 전용·사번 가림). */
+    public static final String VIEW_BASIS = "view_basis";
+
+    /** 184-2 — 이력 경로 응답의 사번 가림: emp_no·*_emp_no·*_emp_nos(PrepService.scrubEmpNos) + 이 자료의 사번 칸(키가 _by 로 끝나는 문자열 값). 이름(*_by_name)은 둔다. */
+    static void scrubForHistory(Object node) {
+        PrepService.scrubEmpNos(node);
+        nullByEmpKeys(node);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void nullByEmpKeys(Object node) {
+        if (node instanceof Map) {
+            for (Map.Entry<String, Object> e : ((Map<String, Object>) node).entrySet()) {
+                String k = e.getKey();
+                if (k != null && k.endsWith("_by") && e.getValue() instanceof String) {
+                    e.setValue(null);
+                } else {
+                    nullByEmpKeys(e.getValue());
+                }
+            }
+        } else if (node instanceof List) {
+            for (Object o : (List<Object>) node) {
+                nullByEmpKeys(o);
+            }
+        }
     }
 
     /** 감사 줄(acts) 열람용 — 같은 팀 읽기로 넓히지 않고 담당자·영업부장만(security 하-4). */

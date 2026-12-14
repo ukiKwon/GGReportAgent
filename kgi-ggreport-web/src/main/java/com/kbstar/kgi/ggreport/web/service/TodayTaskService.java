@@ -89,10 +89,12 @@ public class TodayTaskService {
     private final EventSchedReader reader;
     private final NoticeDueService notices;
     private final ProposalWorkspaceService workspace;
+    private final TodayPinService pins;
 
     public TodayTaskService(PrepMapper preps, PrepBoardMapper board, PrepPlanMapper plans, PrepDocMapper docMapper, ExtCheckMapper extChecks,
                             ItAssignMapper itItems, SysUserMapper users, PrepService prep, PrepStageService stageSvc, BidAssignmentService assignments,
-                            EventSchedReader reader, NoticeDueService notices, ProposalWorkspaceService workspace) {
+                            EventSchedReader reader, NoticeDueService notices, ProposalWorkspaceService workspace, TodayPinService pins) {
+        this.pins = pins;
         this.preps = preps; this.board = board; this.plans = plans; this.docMapper = docMapper; this.extChecks = extChecks;
         this.itItems = itItems; this.users = users; this.prep = prep; this.stageSvc = stageSvc; this.assignments = assignments;
         this.reader = reader; this.notices = notices; this.workspace = workspace;
@@ -112,7 +114,19 @@ public class TodayTaskService {
         String today = Times.todayKst();
         if (V_MEMBER.equals(view) || V_LEAD.equals(view)) { return sales(me, view, today); }
         if (V_DESIGNER.equals(view) || V_IT.equals(view)) { return work(me, view, today); }
-        return finish(view, today, new ArrayList<Line>(), null, Collections.<Map<String, Object>>emptyList(), null, "VIEW_NONE");
+        return finish(view, today, new ArrayList<Line>(), null, Collections.<Map<String, Object>>emptyList(), null, "VIEW_NONE", null);
+    }
+
+    /** 별을 달 수 있는 건 = 지금 내 오늘 할 일 목록에 실제로 보이는 건 — load 와 같은 판정(권한·범위·활성 건) 한 곳. 별은 항상 맨 위라 줄 상한 안에 든다(fail-closed). */
+    public Set<String> visibleCaseIds(SysUser me) {
+        Set<String> s = new HashSet<String>();
+        Object items = load(me).body.get("items");
+        if (!(items instanceof List)) { return s; }
+        for (Object o : (List<?>) items) {
+            Object id = o instanceof Map ? ((Map<?, ?>) o).get("bid_case_id") : null;
+            if (id instanceof String) { s.add((String) id); }
+        }
+        return s;
     }
 
     // ── 영업팀원·영업팀장 ───────────────────────────────────────────
@@ -250,7 +264,7 @@ public class TodayTaskService {
         Collections.sort(lines, LINE_ORDER);
         List<Map<String, Object>> members = lead ? members(lines, me.getEmpNo(), nameOf) : Collections.<Map<String, Object>>emptyList();
         String tag = lead ? (teamResolved ? "VIEW_LEAD" : "VIEW_LEAD_SELF") : "VIEW_MEMBER";
-        return finish(view, today, lines, lead ? Boolean.valueOf(teamResolved) : null, members, autoExcluded, tag);
+        return finish(view, today, lines, lead ? Boolean.valueOf(teamResolved) : null, members, autoExcluded, tag, me.getEmpNo());
     }
 
     /** 팀 사번 집합 → 나 + 영업팀(MEMBER) 역할만(S3). 사용자 목록에 없는 사번은 뺀다. */
@@ -445,13 +459,13 @@ public class TodayTaskService {
             }
             Collections.sort(lines, LINE_ORDER);
         }
-        return finish(view, today, lines, null, Collections.<Map<String, Object>>emptyList(), null, "VIEW_" + view);
+        return finish(view, today, lines, null, Collections.<Map<String, Object>>emptyList(), null, "VIEW_" + view, me.getEmpNo());
     }
 
     // ── 공통 ───────────────────────────────────────────────────────
 
     private Result finish(String view, String today, List<Line> lines, Boolean teamResolved, List<Map<String, Object>> members,
-                          Integer autoExcluded, String tag) {
+                          Integer autoExcluded, String tag, String pinEmp) {
         int overdue = 0, undated = 0;
         List<String[]> audited = new ArrayList<String[]>();
         for (Line l : lines) {
@@ -461,8 +475,23 @@ public class TodayTaskService {
             if (l.state != null && PrepBoardService.AUDIT_ROW_STATES.contains(l.state)) { audited.add(new String[]{l.bid, l.state}); }
         }
         int cap = Math.max(1, itemCap);
+        // 별(사용자 12-14) — 먼저 단 순으로 맨 앞, 나머지는 기존 순서(지난 마감 → 날짜 …). 순서만 바꾼다: total·overdue·undated·감사 대상은 위에서 lines 그대로 센다.
+        // 줄에 없는 별(끝난·안 보이는 건)은 자연히 무시한다. 별 건은 항상 상한 안에 든다.
+        List<String> pinIds = pinEmp == null ? Collections.<String>emptyList() : pins.pinsOf(pinEmp);
+        Map<String, Integer> rank = new HashMap<String, Integer>();
+        List<Line> top = new ArrayList<Line>();
+        for (String id : pinIds) {
+            for (Line l : lines) { if (l.bid.equals(id) && !rank.containsKey(id)) { top.add(l); rank.put(id, Integer.valueOf(top.size())); break; } }
+        }
+        List<Line> ordered = new ArrayList<Line>(top);
+        for (Line l : lines) { if (!top.contains(l)) { ordered.add(l); } }   // Line 에 equals 없음 — 객체 동일성
         List<Map<String, Object>> items = new ArrayList<Map<String, Object>>();
-        for (Line l : lines.subList(0, Math.min(cap, lines.size()))) { items.add(l.out); }
+        for (Line l : ordered.subList(0, Math.min(cap, ordered.size()))) {
+            boolean pinned = top.contains(l);
+            l.out.put("pinned", pinned);
+            l.out.put("pin_order", pinned ? rank.get(l.bid) : null);
+            items.add(l.out);
+        }
         Map<String, Object> body = new LinkedHashMap<String, Object>();
         body.put("view_cd", view);
         body.put("today", today);
@@ -475,6 +504,8 @@ public class TodayTaskService {
         body.put("team_resolved", teamResolved);
         body.put("auto_approver_excluded_n", autoExcluded);   // LEAD 만(꺼짐 모드 자동 결재자라 빠진 팀원 수, 이름 없음) — 그 밖 null
         body.put("members", members);
+        body.put("pin_max", TodayPinService.MAX);
+        body.put("pin_n", top.size());
         body.put("items", items);
         return new Result(body, audited, tag);
     }

@@ -122,6 +122,20 @@ public class PrepServiceRulesTest {
         PrepService.scrubEmpNos("1000001");
     }
 
+    /** 184 ③ — 사번 배열(emp_nos·*_emp_nos)은 키·배열 모양을 두고 빈 목록으로. 비슷한 이름(emp_nos_note)은 그대로. */
+    @Test
+    public void scrubEmpNos_사번_배열() {
+        Map<String, Object> root = new java.util.LinkedHashMap<String, Object>();
+        root.put("nominee_emp_nos", new java.util.ArrayList<Object>(java.util.Arrays.asList("1000004")));
+        root.put("emp_nos", new java.util.ArrayList<Object>(java.util.Arrays.asList("1000005")));
+        root.put("emp_nos_note", "x");
+        PrepService.scrubEmpNos(root);
+        assertEquals(true, root.containsKey("nominee_emp_nos"));
+        assertEquals(java.util.Collections.emptyList(), root.get("nominee_emp_nos"));
+        assertEquals(java.util.Collections.emptyList(), root.get("emp_nos"));
+        assertEquals("x", root.get("emp_nos_note"));
+    }
+
     // ── 12-13 중단 단추 종류·끝내는 사유 종류 ─────────────────────────────
 
     private static void assertApi(int status, String code, Runnable r) {

@@ -37,6 +37,7 @@ public final class BoardUiIds {
     static final String SCRIPT_AI_DRAFT = "script_ai_draft";
     static final String BOARD_VIEW = "board_view";
     static final String PREP_DETAIL = "prep_detail";
+    static final String CASE_HISTORY = "case_history";   // 184 — 이력 화면(CaseHistoryUiIds.SCREEN 과 같은 값)
 
     /** 행위 코드(BOARD_MATERIAL_ACT.ACTION_CD) — 컨트롤러가 {@link #of(HttpServletRequest, String)} 에 넘긴다. */
     public static final String ACT_LIST = "LIST";
@@ -93,11 +94,12 @@ public final class BoardUiIds {
     public static Ui of(HttpServletRequest req, String action) {
         String s = clean(req.getHeader(H_SCREEN));
         String b = clean(req.getHeader(H_BUTTON));
-        boolean sv = s != null && SCREENS.contains(s);
+        boolean histView = CASE_HISTORY.equals(s) && BOARD_VIEW.equals(b);   // 184 2단계 ① — 이력 상세의 이사회 자료 보기(LIST·VIEW)만
+        boolean sv = s != null && (SCREENS.contains(s) || histView);
         boolean bv = b != null && BUTTONS.contains(b);
         Set<String> only = b == null ? null : PREP_ONLY.get(b);
         if (bv && only != null) {
-            bv = PREP_DETAIL.equals(s) && action != null && only.contains(action);
+            bv = (PREP_DETAIL.equals(s) || histView) && action != null && only.contains(action);
         }
         return new Ui(sv ? s : UNKNOWN, bv ? b : UNKNOWN, sv && bv);
     }

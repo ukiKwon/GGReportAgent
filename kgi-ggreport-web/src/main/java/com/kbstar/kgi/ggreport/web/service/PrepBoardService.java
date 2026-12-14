@@ -344,6 +344,7 @@ public class PrepBoardService {
         OrgScope.Reach reach = assignments.reach(me);   // 조직 개편 U2 — 목이면 null → 옛 규칙
         boolean headLike = reach != null ? reach.headLike() : BidAssignmentService.HEAD_ROLE.equals(me.getRole() == null ? "" : me.getRole().trim());
         Map<String, String> caseDepts = reach == null || reach.deptCds == null ? null : assignments.caseDepts();
+        BidAssignmentService.HistoryProbe hp = assignments.historyProbe(me, reach, caseDepts);   // 184 ① — 행마다 끝남 판정 질의를 하지 않게(목록당 1회)
         Set<String> team = null;   // null = 팀 제한 없음(dept, 부장의 team)
         boolean teamResolved = true;
         if (SCOPE_TEAM.equals(scope) && !headLike) {
@@ -454,7 +455,8 @@ public class PrepBoardService {
         Map<String, Map<String, Object>> boardStages = new HashMap<String, Map<String, Object>>();   // 12-12 — 이사회 단계 state·hold_cd(개최일 칸 진행·완료 표시용)
         try {
             for (BidPrep p : ordered) {
-                Map<String, Object> sv = stageSvc.stagesView(p.getBidCaseId(), p.getStateCd(), p.getConfirmedAt(), false, false);   // 읽기만(ExecHomeService.snaps 와 같은 호출)
+                Map<String, Object> sv = stageSvc.stagesView(p.getBidCaseId(), p.getStateCd(), p.getConfirmedAt(), false, false,
+                        stageInput(checks.get(p.getBidCaseId())));   // 읽기만(ExecHomeService.snaps 와 같은 판정) — 끝남 판정 칸은 위에서 읽은 checks 를 넘겨 건마다 질의하지 않는다(184 ①)
                 if (sv == null) { continue; }
                 Map<String, Object> bs = boardStage(sv.get(PrepSteps.BOARD));
                 if (bs != null) { boardStages.put(p.getBidCaseId(), bs); }
@@ -482,7 +484,7 @@ public class PrepBoardService {
                     checks.containsKey(bid) ? checks.get(bid) : Collections.<String, PrepBoardCheck>emptyMap(), committeeHolds, committeeStates),
                     planDay(planOf, bid, "PT"), ptEv == null ? null : ptEv.getStartTime(), ptEv == null ? null : ptEv.getPlace());
             boolean ended = PrepService.CANCELLED.equals(p.getStateCd());
-            boolean canView = reach == null ? prep.boardCanSee(me, p) : prep.boardCanSee(me, p, reach);
+            boolean canView = prep.boardCanSee(me, p, reach, hp);   // reach null(조직 꺼짐)도 같은 꾸러미 — 건마다 끝남 판정 질의를 하지 않는다(184 ①)
             boolean preStartRow = PrepService.CONFIRMED.equals(p.getStateCd()) || PrepService.OPEN_PENDING.equals(p.getStateCd());
             boolean hideNames = !canView && (ended || preStartRow);   // P3-4 + security F1(11-29): 끝난 건과 시작 전(담당 미정) 줄 중 상세를 못 여는 줄은 사람 이름 3종(확정자·담당자·체크자)을 가린다 — 진행 중 줄의 담당자 이름은 표에 그대로 보인다. 사번은 원래 싣지 않는다.
             Map<String, Object> m = new LinkedHashMap<String, Object>();

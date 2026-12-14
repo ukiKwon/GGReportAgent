@@ -322,6 +322,11 @@ public class TaskBoardService {
     }
 
     private Facts load(List<TaskBoardFacts.Row> rows) {
+        return load(rows, true);
+    }
+
+    /** withDue=false 면 공고 마감·수기 마감(전 기관 읽기)을 건너뛴다 — 이력 상세는 마감이 필요 없다(security F11). */
+    private Facts load(List<TaskBoardFacts.Row> rows, boolean withDue) {
         Facts f = new Facts();
         List<String> bids = new ArrayList<String>(new LinkedHashSet<String>(bidsOf(rows)));
         for (int i = 0; i < bids.size(); i += CHUNK) {
@@ -374,7 +379,7 @@ public class TaskBoardService {
                 });
             }
         }
-        if (!bids.isEmpty()) {
+        if (withDue && !bids.isEmpty()) {
             for (ExtCheck c : extChecks.selectLatestNoticeDeadlines()) {
                 String d = PrepBoardService.noticeDeadline(c);
                 if (c.getInstitutionId() != null && d != null) { f.notice.put(c.getInstitutionId(), d); }
@@ -456,6 +461,79 @@ public class TaskBoardService {
         m.put("wait_on", t[1]);
         m.put("todo", t[2]);
         return m;
+    }
+
+    /**
+     * 이력 상세(CaseHistoryService)용 건 하나의 팀별 진행 — item() 을 재사용하지 않고 화이트리스트로 새로 조립한다(security R4).
+     * 싣는 키: stage_cd · people(이름만, me 없음) · approval(kind·state·by_name·by_role·at). task_id·me·turn·todo·in_scope·mine_part·사유·사번 없음.
+     * taskIds·statuses 는 호출자(서버 안)가 파일·점검·메모를 읽을 때만 쓰는 내부 값 — 응답에 싣지 않는다.
+     * ⚠️ people 은 활성 배정(없으면 담당 칸)에서 정한다 — 배정이 풀린 중단 건은 빈 목록일 수 있다(원문·사번은 내보내지 않는다).
+     * 열람 판정(requireWorkCase)은 호출자가 먼저 끝낸다.
+     */
+    static final class HistorySnap {
+        final Map<String, Map<String, Object>> depts = new LinkedHashMap<String, Map<String, Object>>();
+        final Map<String, String> taskIds = new HashMap<String, String>();
+        final Map<String, String> statuses = new HashMap<String, String>();
+        Map<String, Object> finalSubmit;
+    }
+
+    HistorySnap historySnapshot(String bid) {
+        TaskBoardFacts.Row row = new TaskBoardFacts.Row();
+        row.setBidCaseId(bid);
+        Facts f = load(Collections.singletonList(row), false);
+        Directory dir = new Directory(users.selectAll());
+        Map<String, TaskBoardFacts.DeptTask> tasks = f.tasks.containsKey(bid) ? f.tasks.get(bid)
+                : Collections.<String, TaskBoardFacts.DeptTask>emptyMap();
+        Map<String, List<TaskBoardFacts.Member>> members = f.members.containsKey(bid) ? f.members.get(bid)
+                : Collections.<String, List<TaskBoardFacts.Member>>emptyMap();
+        HistorySnap s = new HistorySnap();
+        for (String d : DEPTS) {
+            TaskBoardFacts.DeptTask t = tasks.get(d);
+            Map<String, Object> m = new LinkedHashMap<String, Object>();
+            m.put("stage_cd", stageCd(d, t == null ? null : t.getStatus()));
+            m.put("people", names(members.get(d), t, dir));
+            Map<String, Object> approval;
+            if (t == null) {
+                approval = approval(Teams.DESIGNER_TEAM.equals(d) ? K_DESIGN : K_APPROVAL, "NONE", null, null, null);
+            } else if (Teams.DESIGNER_TEAM.equals(d)) {
+                approval = designCheck(t, f.rounds.get(t.getTaskId()), f.leads.get(t.getTaskId()), dir);
+            } else {
+                approval = teamApproval(d, t, dir, bid, Collections.<String, String>emptyMap());
+            }
+            m.put("approval", approval);
+            s.depts.put(d, m);
+            if (t != null) {
+                s.taskIds.put(d, t.getTaskId());
+                s.statuses.put(d, t.getStatus());
+            }
+        }
+        s.finalSubmit = finalSubmit(f.finals.get(bid), dir);
+        return s;
+    }
+
+    /** people() 의 이름만 판 — me 를 쓰지 않는다(null me 로 NPE 나지 않게, security R8·F6). */
+    private static List<Map<String, Object>> names(List<TaskBoardFacts.Member> ms, TaskBoardFacts.DeptTask t, Directory dir) {
+        List<Map<String, Object>> out = new ArrayList<Map<String, Object>>();
+        if (ms != null && !ms.isEmpty()) {
+            for (TaskBoardFacts.Member x : ms) {
+                String n = dir.name(x.getEmpNo());
+                if (n != null) {
+                    out.add(nameOnly(n));
+                }
+            }
+            return out;
+        }
+        String n = dir.display(t == null ? null : trim(t.getAssignee()));
+        if (n != null) {
+            out.add(nameOnly(n));
+        }
+        return out;
+    }
+
+    private static Map<String, Object> nameOnly(String name) {
+        Map<String, Object> p = new LinkedHashMap<String, Object>();
+        p.put("name", name);
+        return p;
     }
 
     static String stageCd(String team, String status) {

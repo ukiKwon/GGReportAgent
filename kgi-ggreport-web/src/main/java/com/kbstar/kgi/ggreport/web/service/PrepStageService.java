@@ -321,6 +321,12 @@ public class PrepStageService {
     public Map<String, Object> stagesView(String bid, String caseState, String confirmedAt, boolean assignee, boolean leadMemo) {
         Map<String, String> marks = new HashMap<String, String>();
         for (PrepBoardCheck k : preps.selectStageMarksOf(bid)) { marks.put(k.getColCd(), k.getMarkCd()); }
+        return stagesView(bid, caseState, confirmedAt, assignee, leadMemo, marks);
+    }
+
+    /** 184 ① — 목록이 끝남 판정 칸(PROPOSAL_SUBMIT·RESULT·CEREMONY·AGREE_LEGAL 현재 값)을 이미 읽었으면 그 맵을 넘겨 건마다 질의하지 않는다. */
+    public Map<String, Object> stagesView(String bid, String caseState, String confirmedAt, boolean assignee, boolean leadMemo,
+                                          Map<String, String> marks) {
         boolean open = PrepBoardService.CHECK_STATES.contains(caseState) && !PrepStage5.isFinal(marks);
         boolean canEdit = assignee && open;
         boolean canMemo = (assignee || leadMemo) && open;   // 12-06 — 위원회 승인안 메모는 활성 담당자 + 그 건을 읽는 자기 팀 영업팀장

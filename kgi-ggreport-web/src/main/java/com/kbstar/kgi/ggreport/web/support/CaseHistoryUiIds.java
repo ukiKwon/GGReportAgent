@@ -10,7 +10,7 @@ import java.util.Set;
 public final class CaseHistoryUiIds {
     public static final String SCREEN = "case_history";
     public static final Set<String> BUTTONS = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(
-            "open", "refresh", "row_open", "file_download")));
+            "open", "refresh", "row_open", "file_download", "detail_view")));
 
     private CaseHistoryUiIds() { }
 

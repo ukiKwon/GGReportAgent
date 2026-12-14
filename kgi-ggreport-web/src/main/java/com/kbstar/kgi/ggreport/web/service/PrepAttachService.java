@@ -259,12 +259,15 @@ public class PrepAttachService {
     /** 목록 — 활성 담당자·자기 팀 영업팀장·영업부장.그 밖은 404(건이 없는 것과 같은 응답). 메타만(파일 본체 없음). */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> list(SysUser me, String bidCaseId) {
-        requireViewer(me, bidCaseId);
+        boolean historyOnly = requireViewer(me, bidCaseId);
         Long confirmed = confirmedId(bidCaseId);
         Map<String, String> names = new HashMap<>();
         List<Map<String, Object>> out = new ArrayList<>();
         for (BidPrepAttach a : mapper.selectAttachList(bidCaseId)) {
             out.add(row(a, confirmed, names));
+        }
+        if (historyOnly) {
+            PrepService.scrubEmpNos(out);   // 184 N1 — uploaded_by·voided_by 의 emp_no 를 가린다(이름은 둔다, 상세 S5 와 같은 방식)
         }
         return out;
     }
@@ -550,26 +553,32 @@ public class PrepAttachService {
         return Long.valueOf(raw);
     }
 
-    /** 열람 규칙 — 활성 담당자·자기 팀 영업팀장·영업부장, 그 밖은 404(제출서류 서비스도 쓴다: 같은 패키지). */
-    void requireViewer(SysUser me, String bidCaseId) {
+    /**
+     * 열람 규칙 — 활성 담당자·자기 팀 영업팀장·영업부장, 그 밖은 404(제출서류 서비스도 쓴다: 같은 패키지).
+     * 반환 true = 끝난 건 이력 열람(historyReadable)으로만 통과 — 부르는 쪽이 사번을 가린다(184 N1).
+     */
+    boolean requireViewer(SysUser me, String bidCaseId) {
         BidPrep p = bidCaseId == null || bidCaseId.isEmpty() || bidCaseId.length() > 64 ? null : mapper.selectPrep(bidCaseId);
         Boolean w = p == null ? null : assignments.watchDecide(me.getEmpNo(), p);   // 140 C2 F5 — 관심 건은 ♥ 주인·활성 담당만(부장·팀장 분기보다 먼저)
         if (w != null) {
             if (!w.booleanValue()) {
                 throw ApiException.notFound("prep not found");
             }
-            return;
+            return false;
         }
         String role = me.getRole() == null ? "" : me.getRole().trim();
         boolean ok = p != null
                 && ((BidAssignmentService.HEAD_ROLE.equals(role) && assignments.reachesCase(me, bidCaseId))   // 켜짐 부장 = 자기 부서 건(U2)
                 || assignments.isActiveAssignee(bidCaseId, me.getEmpNo())
                 || (BidAssignmentService.LEAD_ROLE.equals(role) && assignments.leadsCaseTeam(me, p)
-                    && assignments.inReach(p, assignments.reach(me)))   // 자기 팀 영업팀장만 열람(사용자 11-27, 11-11 '전 팀'을 좁힘)
-                || assignments.historyReadable(me, p));   // 184 — 끝난 건 이력 열람자(같은 팀 영업·조직 켜짐 팀장은 부서) 읽기만. 호출처 6곳은 모두 읽기이거나 guardWrite(뒤따르는 활성 담당 403)·업로드·무효의 활성 담당 검사가 따로 막는다
-        if (!ok) {
-            throw ApiException.notFound("prep not found");   // 없는 건과 열람 불가는 같은 응답
+                    && assignments.inReach(p, assignments.reach(me))));   // 자기 팀 영업팀장만 열람(사용자 11-27, 11-11 '전 팀'을 좁힘)
+        if (ok) {
+            return false;
         }
+        if (p != null && assignments.historyReadable(me, p)) {
+            return true;   // 184 — 끝난 건 이력 열람자(같은 팀 영업·조직 켜짐 팀장은 부서) 읽기만. 호출처 6곳은 모두 읽기이거나 guardWrite(뒤따르는 활성 담당 403)·업로드·무효의 활성 담당 검사가 따로 막는다
+        }
+        throw ApiException.notFound("prep not found");   // 없는 건과 열람 불가는 같은 응답
     }
 
     private BidPrep requirePrep(String bidCaseId) {

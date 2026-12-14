@@ -76,6 +76,41 @@ public class ProposalCheckService {
         return teams;
     }
 
+    /**
+     * 이력 상세 — 팀 작업 하나의 파일 이름·상태(링크 없음). 호출자가 열람 판정을 끝낸 뒤에만 부른다.
+     * 반환 null = 작업 폴더를 쓸 수 없음(작업·폴더 없음·경로 검사 실패) → 호출자는 파일 빈 목록·점검 null 로 둔다.
+     * own=false 인 디자이너 팀은 최종본일 때만 파일을 싣는다(지금 팝업과 같은 규칙). 메모(DRAFT_CONTENT)는 읽지 않는다(작업 번호·상태만 쓴다).
+     */
+    List<Map<String, Object>> historyTaskFiles(String bid, String team, String taskId, String status, boolean own) {
+        if (taskId == null) {
+            return null;
+        }
+        Task task = new Task();
+        task.setTaskId(taskId);
+        task.setBidCaseId(bid);
+        task.setTeam(team);
+        task.setStatus(status);
+        if (Teams.DESIGNER_TEAM.equals(team) && !own && !finalDesign(task)) {
+            return Collections.emptyList();
+        }
+        try {
+            if (taskDirectory(bid, task) == null) {
+                return null;
+            }
+        } catch (NoSuchFileException e) {
+            return null;
+        } catch (IOException e) {
+            throw new ApiException(500, "proposal files unavailable");
+        }
+        return files(bid, task, null);
+    }
+
+    /** 이력 상세 — 한 작업의 작업 메모(TASKS.DRAFT_CONTENT). 보이는 팀에만 부른다(다른 팀 메모는 읽지 않는다). 건이 다르거나 없으면 null. */
+    String historyMemo(String bid, String taskId) {
+        Task t = taskId == null ? null : tasks.selectById(taskId);
+        return t == null || !bid.equals(t.getBidCaseId()) ? null : t.getDraftContent();
+    }
+
     /** 디자이너 최종본 중 이름이 정확히 같은 일반 파일(없거나 이름 형식이 틀리면 null). */
     Path historyFinalFile(String bid, String name) {
         if (!eligibleName(name)) {

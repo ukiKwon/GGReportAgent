@@ -250,11 +250,12 @@ public class PrepService {
         OrgScope.Reach reach = assignments.reach(me);   // 조직 개편 U2 — 꺼짐이면 deptCds=null(거르지 않음)
         boolean filter = reach != null && reach.deptCds != null;
         Map<String, String> caseDepts = filter ? assignments.caseDepts() : null;
+        BidAssignmentService.HistoryProbe hp = assignments.historyProbe(me, reach, caseDepts, stage);   // 184 ① — 끝남 판정 입력을 목록당 1회(stage = 위에서 이미 읽은 단계 체크)
         for (BidPrep p : src) {
             if (WatchGate.isGoal(p) == watchMode) {
                 continue;   // 140 C2 — 목표 목록은 관심 건을, 관심 목록은 목표 건을 뺀다(selectList·selectWatchList 도 각자 거르므로 이중 방어)
             }
-            if (watchMode && !canSee(me, p, reach)) {
+            if (watchMode && !canSee(me, p, reach, true, hp)) {
                 continue;   // 140 C2b — 관심 건: ♥ 주인·활성 담당만(SQL 이 이미 거르고 서비스가 이중 방어)
             }
             if (!watchMode && filter && !assignments.isActiveAssignee(p.getBidCaseId(), me.getEmpNo())
@@ -277,7 +278,7 @@ public class PrepService {
             m.put("state_name", stateName(p));
             m.put("progress", progress(ev));
             m.put("assignee_names", names);
-            m.put("can_view", canSee(me, p, reach));   // false 면 상세가 404 — 화면이 행을 눌러도 열리지 않는 표시를 한다
+            m.put("can_view", canSee(me, p, reach, true, hp));   // false 면 상세가 404 — 화면이 행을 눌러도 열리지 않는 표시를 한다
             String due = p.getContractEnd();
             m.put("bid_expected_date", due == null || due.trim().isEmpty() ? null : due.trim());   // 기관의 입찰예상일(정렬용)
             // NEXT 120 ①·125 S3a — 띠 칸·건 상태(이름 없음 — 목록 규칙 유지). 근거는 상태 + 4칸 체크뿐, 추정 없음.
@@ -2006,7 +2007,7 @@ public class PrepService {
 
     /**
      * 허가 열람 응답의 사번 가리기(security 12-07 B-1) — 키가 emp_no 이거나 _emp_no 로 끝나면 값만 null(키 유지, 이름은 둔다). 안쪽 Map·List 까지 내려간다.
-     * 키 이름 규칙이라 새 칸이 생겨도 따라간다. ⚠️ 사번은 X-Emp-No 자기신고 식별자이기도 하다 — 노출 최소화 목적.
+     * emp_nos·*_emp_nos(사번 배열)는 빈 목록으로 바꾼다(184 ③). 키 이름 규칙이라 새 칸이 생겨도 따라간다. ⚠️ 사번은 X-Emp-No 자기신고 식별자이기도 하다 — 노출 최소화 목적.
      */
     @SuppressWarnings("unchecked")
     static void scrubEmpNos(Object node) {
@@ -2015,6 +2016,8 @@ public class PrepService {
                 String k = e.getKey();
                 if ("emp_no".equals(k) || (k != null && k.endsWith("_emp_no"))) {
                     e.setValue(null);
+                } else if ("emp_nos".equals(k) || (k != null && k.endsWith("_emp_nos"))) {
+                    e.setValue(e.getValue() instanceof java.util.Collection ? new ArrayList<Object>() : null);   // 184 ③ — 사번 배열은 빈 목록(키·배열 모양 유지)
                 } else {
                     scrubEmpNos(e.getValue());
                 }
@@ -2080,6 +2083,11 @@ public class PrepService {
      * 꺼짐이면 영업부장 = 전체(reach.all()), 영업팀장·확정됨 규칙도 옛 그대로(deptCds=null → inDept=true).
      */
     private boolean canSee(SysUser me, BidPrep p, OrgScope.Reach reach, boolean withHistory) {
+        return canSee(me, p, reach, withHistory, null);
+    }
+
+    /** hp = 목록 한 번의 historyReadable 입력 꾸러미(null = 건마다 읽기). 판정 규칙은 같다(184 ①). */
+    private boolean canSee(SysUser me, BidPrep p, OrgScope.Reach reach, boolean withHistory, BidAssignmentService.HistoryProbe hp) {
         Boolean w = watch.decide(me.getEmpNo(), p);   // 140 C2(security F5) — 관심 건은 ♥ 주인·활성 담당만. 대표·부장·본부장·CONFIRMED·팀장 분기보다 먼저
         if (w != null) {
             return w.booleanValue();
@@ -2111,13 +2119,13 @@ public class PrepService {
         boolean beforeOpen = cancelled && p.getOpenedAt() == null;   // 개설 전 확정 취소
         if (beforeOpen) {
             return me.getEmpNo().equals(p.getConfirmedBy())
-                    || (withHistory && assignments.historyReadable(me, p));   // 184 — 개설 전 [제안 준비 중단]으로 닫은 건은 이력(중단)이라 같은 팀 영업도 읽기 전용(확정 취소 UNCONFIRM 은 historyReadable 이 false)
+                    || (withHistory && assignments.historyReadable(me, p, hp));   // 184 — 개설 전 [제안 준비 중단]으로 닫은 건은 이력(중단)이라 같은 팀 영업도 읽기 전용(확정 취소 UNCONFIRM 은 historyReadable 이 false)
         }
         if (cancelled) {   // 개설 뒤 중단 건 — 읽기 전용: 자기 팀 영업팀장(부장은 위에서 통과)과 옛 담당자(사용자 결정 2026-11-11, 11-27)
             return mapper.countEverAssigned(p.getBidCaseId(), me.getEmpNo()) > 0
-                    || (withHistory && assignments.historyReadable(me, p));   // 184 — 끝난 건은 같은 팀 영업(팀장은 조직 켜짐일 때 자기 부서)도 읽기 전용(제안 준비이력.md 16·17행)
+                    || (withHistory && assignments.historyReadable(me, p, hp));   // 184 — 끝난 건은 같은 팀 영업(팀장은 조직 켜짐일 때 자기 부서)도 읽기 전용(제안 준비이력.md 16·17행)
         }
-        return withHistory && assignments.historyReadable(me, p);   // 184 — 상태는 활성인 협약 완료·탈락 건도 같은 규칙(진행 중 건은 false 그대로)
+        return withHistory && assignments.historyReadable(me, p, hp);   // 184 — 상태는 활성인 협약 완료·탈락 건도 같은 규칙(진행 중 건은 false 그대로)
     }
 
     /** 끝난(반려·회수) 결재 요청(개설 신청·사전준비 승인)의 상세·사유를 볼 수 있는가 — 영업팀장·영업부장, 또는 그 신청을 올린 사람. */
@@ -2840,6 +2848,11 @@ public class PrepService {
     /** reach 를 한 번 계산해 목록에서 재사용(행마다 reach 를 다시 읽지 않는다). reach null = 옛 규칙. */
     boolean boardCanSee(SysUser me, BidPrep p, OrgScope.Reach reach) {
         return canSee(me, p, reach);
+    }
+
+    /** 184 ① — 대시보드 목록용: reach·끝남 판정 입력을 목록당 한 번 읽어 넘긴다. */
+    boolean boardCanSee(SysUser me, BidPrep p, OrgScope.Reach reach, BidAssignmentService.HistoryProbe hp) {
+        return canSee(me, p, reach, true, hp);
     }
 
     /** 상태 표시명(개설 전 확정 취소 / 개설 뒤 중단 구분 포함). */

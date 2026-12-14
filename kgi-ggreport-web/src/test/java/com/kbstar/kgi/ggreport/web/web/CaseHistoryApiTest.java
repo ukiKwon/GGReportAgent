@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kbstar.kgi.ggreport.web.AppTest;
 import com.kbstar.kgi.ggreport.web.config.AppProperties;
+import com.kbstar.kgi.ggreport.web.service.PrepAudit;
+import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
 import com.kbstar.kgi.ggreport.web.support.PrepOpenApprovalSwitch;
 import com.kbstar.kgi.ggreport.web.support.TaskFiles;
 import com.kbstar.kgi.ggreport.web.support.TestGoals;
@@ -615,5 +617,499 @@ public class CaseHistoryApiTest {
         int form = getAs("/bidcases/" + bid + "/prep/forms/INST_SUMMARY", MEMBER).getResponse().getStatus();
         assertTrue("선택 B — 같은 팀 영업의 양식 읽기는 404 가 아니다: " + form, form != 404);
         assertEquals(404, getAs("/bidcases/" + bid + "/prep/forms/INST_SUMMARY", LEAD2).getResponse().getStatus());
+    }
+
+    // ── 184 후속(2026-12-14) — S8·N1·이사회 자료·C1 ──────────────────────────
+
+    private static String repeat(char c, int n) {
+        char[] a = new char[n];
+        Arrays.fill(a, c);
+        return new String(a);
+    }
+
+    @Test
+    public void S8_개설_전_중단_건은_목록과_상세가_같은_팀_판정이다_옛_배정_행은_보지_않는다() throws Exception {
+        String bid = preOpenClosed(INST, "CANCEL");
+        jdbc.update("UPDATE BID_PREP SET CONFIRMED_BY=? WHERE BID_CASE_ID=?", LEAD2, bid);   // 확정자 = 다른 팀 팀장
+        jdbc.update("INSERT INTO BID_ASSIGNMENT (BID_CASE_ID, EMP_NO, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT) VALUES (?, ?, 0, ?, ?)",
+                bid, MEMBER2, LEAD2, "2026-12-01T00:00:00+09:00");   // 옛 배정 행(해제됨) — 같은 팀 윤서준
+        flushCache();
+        assertNull("S8 — 같은 팀 영업의 목록에 없다(상세가 404 인 줄은 목록에도 없다)", row(json(histGet("/case-history", MEMBER)), bid));
+        assertEquals(404, histGet("/bidcases/" + bid + "/prep", MEMBER).getResponse().getStatus());
+        assertNotNull("확정자의 팀 팀장은 목록에 있다", row(json(histGet("/case-history", LEAD2)), bid));
+        assertEquals(200, histGet("/bidcases/" + bid + "/prep", LEAD2).getResponse().getStatus());
+    }
+
+    private void attachRow(String bid, String task, String uploader, boolean voided) throws Exception {
+        String sha = repeat('a', 64);
+        jdbc.update("INSERT INTO BID_PREP_ATTACH (BID_CASE_ID, TASK_CD, ORIG_NAME, EXT_CD, SIZE_BYTES, SHA256, STORE_KEY, PII_STATE,"
+                        + " VALID_YN, UPLOADED_BY, UPLOADED_AT, UPLOADED_VERIFIED) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                bid, task, "가상.pdf", "pdf", 10, sha, repeat('b', 32), "CHECKED", voided ? 0 : 1, uploader, "2026-12-07T00:00:00+09:00", 0);
+        if (voided) {
+            jdbc.update("UPDATE BID_PREP_ATTACH SET VOIDED_BY=?, VOIDED_AT=? WHERE BID_CASE_ID=?", uploader, "2026-12-08T00:00:00+09:00", bid);
+        }
+        flushCache();
+    }
+
+    @Test
+    public void N1_이력_경로로_연_첨부_목록은_올린_사람_사번을_가리고_기존_근거는_그대로다() throws Exception {
+        String bid = stopped(INST);
+        attachRow(bid, "SUBMIT", MEMBER2, true);
+        MvcResult h = getAs("/bidcases/" + bid + "/prep/attachments", MEMBER);   // 같은 팀 영업 — 이력 경로
+        assertEquals(text(h), 200, h.getResponse().getStatus());
+        JsonNode arr = json(h);
+        assertTrue("응답은 배열이다", arr.isArray());
+        assertEquals(1, arr.size());
+        assertNull("N1 — 사번 칸 값이 없다", firstEmpNoKey(arr));
+        assertFalse(text(h), text(h).contains(MEMBER2));
+        assertTrue("이름은 남는다", arr.get(0).path("uploaded_by").path("name").isTextual());
+        assertTrue(arr.get(0).path("voided_by").path("name").isTextual());
+        MvcResult o = getAs("/bidcases/" + bid + "/prep/attachments", LEAD);   // 자기 팀 영업팀장 — 기존 근거, 가리지 않는다
+        assertEquals(text(o), 200, o.getResponse().getStatus());
+        assertEquals(MEMBER2, json(o).get(0).path("uploaded_by").path("emp_no").asText());
+
+        // 제출서류 목록 — 응답에 사번 칸이 없다(시험으로 지킨다). 경로 /bidcases/{id}/prep/submit-docs, 응답은 객체
+        MvcResult s = getAs("/bidcases/" + bid + "/prep/submit-docs", MEMBER);
+        if (s.getResponse().getStatus() == 200) {
+            assertNull(text(s), firstEmpNoKey(json(s)));
+            assertFalse(text(s), text(s).contains(MEMBER2));
+        } else {
+            assertEquals(text(s), 404, s.getResponse().getStatus());
+        }
+    }
+
+    // ── 이사회 자료(184-2) ──
+
+    private long boardMaterial(String bid) throws Exception {
+        String now = "2026-12-07T00:00:00+09:00";
+        jdbc.update("INSERT INTO BOARD_MATERIAL (BID_CASE_ID, INSTITUTION_ID, BOARD_YEAR, STATUS_CD, RESULT_CD, CONFIRMED_SNAP, CONFIRMED_BY, CONFIRMED_AT,"
+                        + " FORM_ID, FORM_VER, CUR_SNAP, LAST_SAVED_BY, LAST_SAVED_AT, CREATED_BY, CREATED_AT, UPDATED_BY, UPDATED_AT)"
+                        + " VALUES (?, ?, 2026, 'CONFIRMED', 'PASSED', 1, ?, ?, 'default_doc', 0, 1, ?, ?, ?, ?, ?, ?)",
+                bid, INST, LEAD, now, MEMBER2, now, MEMBER2, now, MEMBER2, now);
+        long id = jdbc.queryForObject("SELECT MAX(MATERIAL_ID) FROM BOARD_MATERIAL WHERE BID_CASE_ID=?", Long.class, bid);
+        jdbc.update("INSERT INTO BOARD_MATERIAL_SNAP (MATERIAL_ID, SNAP_NO, VALUES_JSON, NOTE, SAVED_BY, SAVED_AT) VALUES (?, 1, ?, NULL, ?, ?)",
+                id, "{\"tables\":{}}", MEMBER2, now);
+        jdbc.update("INSERT INTO BOARD_MATERIAL_LOG (MATERIAL_ID, EVENT_CD, FROM_STATUS, TO_STATUS, FROM_EMP_NO, TO_EMP_NO, ACTOR_EMP_NO, EMP_VERIFIED, LOGGED_AT)"
+                + " VALUES (?, 'CONFIRM', 'SUBMITTED', 'CONFIRMED', ?, ?, ?, 0, ?)", id, MEMBER2, MEMBER2, MEMBER2, now);
+        flushCache();
+        return id;
+    }
+
+    private MvcResult boardGet(String path, String emp) throws Exception {
+        return mockMvc.perform(as(get(path).header("X-Screen-Id", "board_write").header("X-Button-Id", "confirmed_docx"), emp)).andReturn();
+    }
+
+    @Test
+    public void 이력_열람자는_이사회_자료를_읽기만_하고_사번이_가려지며_다른_근거는_그대로다() throws Exception {
+        String bid = stopped(INST);
+        long id = boardMaterial(bid);
+        String base = "/board-materials/" + id;
+
+        MvcResult d = getAs(base, MEMBER);
+        assertEquals(text(d), 200, d.getResponse().getStatus());
+        JsonNode dj = json(d);
+        assertEquals("CASE_HISTORY", dj.path("view_basis").asText());
+        assertTrue(dj.path("created_by").isNull());
+        assertTrue(dj.path("last_saved_by").isNull());
+        assertFalse("읽기 전용", dj.path("viewer").path("can_write").asBoolean());
+        assertNull(firstEmpNoKey(dj));
+        // 같은 규칙을 네 끝점 모두에 건다 — 본문에 사번이 없다
+        MvcResult sl = getAs(base + "/snapshots", MEMBER);
+        MvcResult sv = getAs(base + "/snapshots/1", MEMBER);
+        MvcResult hi = getAs(base + "/history", MEMBER);
+        for (MvcResult r : new MvcResult[]{d, sl, sv, hi}) {
+            assertEquals(text(r), 200, r.getResponse().getStatus());
+            assertFalse("본문에 사번이 없다: " + text(r), text(r).contains(MEMBER2));
+        }
+        assertEquals(1, json(sl).path("items").size());
+        assertTrue(json(sl).path("items").get(0).path("saved_by").isNull());
+        assertTrue(json(sv).path("saved_by").isNull());
+        assertTrue(json(hi).isArray());
+        assertEquals(1, json(hi).size());
+
+        assertEquals("감사 줄(acts)은 넓히지 않는다", 404, getAs(base + "/acts", MEMBER).getResponse().getStatus());
+        assertEquals("다른 팀 팀장", 404, getAs(base, LEAD2).getResponse().getStatus());
+        MvcResult own = getAs(base, LEAD);   // 자기 팀 영업팀장 — 기존 근거는 가리지 않는다
+        assertEquals(text(own), 200, own.getResponse().getStatus());
+        assertEquals(MEMBER2, json(own).path("created_by").asText());
+        assertTrue(json(own).path("view_basis").isMissingNode());
+
+        // C4 — 확정본 Word 는 열리고 ACT DOWNLOAD OK 가 1줄 남는다(자기신고, 서버 근거 via=HISTORY 는 접근 이력 DETAIL)
+        MvcResult docx = boardGet(base + "/confirmed-docx", MEMBER);
+        assertEquals(text(docx), 200, docx.getResponse().getStatus());
+        assertEquals(1, count("SELECT COUNT(*) FROM BOARD_MATERIAL_ACT WHERE MATERIAL_ID=? AND ACTION_CD='DOWNLOAD' AND OUTCOME='OK' AND ACTOR_EMP_NO=?", id, MEMBER));
+        List<String> details = jdbc.queryForList(
+                "SELECT DETAIL FROM ACCESS_LOG WHERE EVENT_TYPE='API' AND REQ_PATH LIKE '%confirmed-docx' AND DETAIL LIKE '%code=DOWNLOAD%' ORDER BY LOG_ID DESC", String.class);
+        assertFalse(details.isEmpty());
+        assertTrue(details.get(0), details.get(0).endsWith("via=HISTORY"));
+        // 읽기 4곳의 접근 이력 DETAIL 에도 via=HISTORY
+        assertTrue(count("SELECT COUNT(*) FROM ACCESS_LOG WHERE EVENT_TYPE='API' AND DETAIL LIKE ? AND DETAIL LIKE '%via=HISTORY'", "board-material id=" + id + " code=VIEW%") >= 1);
+        assertTrue(count("SELECT COUNT(*) FROM ACCESS_LOG WHERE EVENT_TYPE='API' AND DETAIL LIKE ? AND DETAIL LIKE '%via=HISTORY'", "board-material id=" + id + " code=HISTORY%") >= 1);
+
+        // 쓰기 회귀 — 이력 열람자의 버전 저장은 403
+        MvcResult w = mockMvc.perform(as(post(base + "/snapshots").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"base_snap_no\":1,\"tables\":[]}").header("X-Screen-Id", "board_write").header("X-Button-Id", "save_version"), MEMBER)).andReturn();
+        assertEquals(text(w), 403, w.getResponse().getStatus());
+    }
+
+    @Test
+    public void 메모_칸은_이력_상세에서_쓰기가_모두_닫혀_있다() throws Exception {
+        String bid = stopped(INST);
+        JsonNode d = json(histGet("/bidcases/" + bid + "/prep", MEMBER));
+        assertFalse("can_memo 는 하나도 참이 아니다", anyTrue(d, "can_memo"));
+    }
+
+    private static boolean anyTrue(JsonNode n, String key) {
+        if (n.isObject()) {
+            Iterator<Map.Entry<String, JsonNode>> it = n.fields();
+            while (it.hasNext()) {
+                Map.Entry<String, JsonNode> e = it.next();
+                if (key.equals(e.getKey()) && e.getValue().asBoolean()) { return true; }
+                if (anyTrue(e.getValue(), key)) { return true; }
+            }
+        } else if (n.isArray()) {
+            for (JsonNode c : n) { if (anyTrue(c, key)) { return true; } }
+        }
+        return false;
+    }
+
+    // ── C1 목록 감사 묶음 INSERT ──
+
+    @Autowired private PrepAudit prepAudit;
+
+    @Test
+    public void C1_목록_감사는_묶음으로_넣어도_줄_수_값_시각이_같다() throws Exception {
+        List<String[]> rows = new ArrayList<String[]>();
+        for (int i = 0; i < 450; i++) {
+            rows.add(new String[]{"C1-" + i, i % 2 == 0 ? "CANCELLED" : null});
+        }
+        String longId = repeat('z', 70);
+        rows.add(new String[]{longId, "IN_PROGRESS"});
+        prepAudit.recordList("C1_LIST", "C1_ROW", rows, "PREP_TEAM", Actor.claimed(MEMBER), BoardUiIds.unknown());
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD='C1_LIST' AND OUTCOME='OK' AND BID_CASE_ID='NONE' AND TASK_CD='PREP_TEAM' AND ACTOR_EMP_NO=?", MEMBER));
+        assertEquals(451, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD='C1_ROW' AND OUTCOME='OK' AND TASK_CD IS NULL AND ATTACH_ID IS NULL AND ACTOR_EMP_NO=?", MEMBER));
+        assertEquals(225, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD='C1_ROW' AND STATE_CD='NONE'"));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD='C1_ROW' AND BID_CASE_ID=?", longId.substring(0, 64)));
+        assertEquals(1, count("SELECT COUNT(DISTINCT LOGGED_AT) FROM BID_PREP_ACT WHERE ACTION_CD IN ('C1_LIST','C1_ROW')"));
+        prepAudit.recordList("C1_LIST", "C1_ROW", new ArrayList<String[]>(), "PREP_TEAM", Actor.claimed(MEMBER), BoardUiIds.unknown());   // 빈 목록 — 요약 줄만
+        assertEquals(2, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD='C1_LIST'"));
+    }
+
+    // ── [상세 확인] GET /case-history/work/{bid}/detail (2026-12-14, 설계 T1~T18 · 보안 R1~R10) ──
+
+    private static final String D_ACT = "HIST_WORK_DETAIL";
+
+    /** 상세 확인 화면이 보내는 머리글(case_history/detail_view)을 단다. */
+    private MvcResult detailGet(String bid, String emp) throws Exception {
+        return mockMvc.perform(as(get("/case-history/work/" + bid + "/detail").header("X-Screen-Id", "case_history").header("X-Button-Id", "detail_view"), emp)).andReturn();
+    }
+
+    private MvcResult verifiedDetailGet(String bid, String emp) throws Exception {
+        return mockMvc.perform(get("/case-history/work/" + bid + "/detail").header("X-Screen-Id", "case_history").header("X-Button-Id", "detail_view")
+                .with(r -> { r.setRemoteUser(emp); return r; })).andReturn();
+    }
+
+    private static JsonNode deptOf(JsonNode detail, String team) {
+        for (JsonNode t : detail.path("depts")) {
+            if (team.equals(t.path("team").asText())) { return t; }
+        }
+        return null;
+    }
+
+    /** 응답 전체를 재귀로 돌며 금지 키가 하나라도 있으면 그 키 이름(없으면 null) — security R4. */
+    private static String forbiddenKey(JsonNode n) {
+        List<String> bad = Arrays.asList("task_id", "me", "turn", "wait_on", "todo", "in_scope", "mine_part", "sha256", "contexts", "context_state", "submit_confirm_needed");   // 결재 사유는 approval 이 5칸뿐인지로 본다(점검 파일의 reason 은 상태 사유라 있다)
+        if (n.isObject()) {
+            Iterator<Map.Entry<String, JsonNode>> it = n.fields();
+            while (it.hasNext()) {
+                Map.Entry<String, JsonNode> e = it.next();
+                if (bad.contains(e.getKey())) { return e.getKey(); }
+                String inner = forbiddenKey(e.getValue());
+                if (inner != null) { return inner; }
+            }
+        } else if (n.isArray()) {
+            for (JsonNode c : n) {
+                String inner = forbiddenKey(c);
+                if (inner != null) { return inner; }
+            }
+        }
+        return null;
+    }
+
+    private void memos(String bid) {
+        jdbc.update("UPDATE TASKS SET DRAFT_CONTENT = '영업메모-가상' WHERE BID_CASE_ID = ? AND TEAM = '영업'", bid);
+        jdbc.update("UPDATE TASKS SET DRAFT_CONTENT = '전산메모-가상' WHERE BID_CASE_ID = ? AND TEAM = '전산'", bid);
+        jdbc.update("UPDATE TASKS SET DRAFT_CONTENT = '디자인메모-가상' WHERE BID_CASE_ID = ? AND TEAM = '디자이너'", bid);
+    }
+
+    @Test
+    public void D1_영업은_세_팀_전부를_보고_응답에_금지_키가_없고_감사가_남는다() throws Exception {
+        String bid = stopped(INST);
+        workTasks(bid, INST);
+        memos(bid);
+        MvcResult r = detailGet(bid, MEMBER);   // 자기신고만
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        JsonNode j = json(r);
+        assertEquals("SALES", j.path("viewer").asText());
+        assertTrue(j.path("my_team").isNull());
+        assertTrue(j.path("read_only").asBoolean());
+        assertEquals(3, j.path("depts").size());
+        assertEquals("영업", j.path("depts").get(0).path("team").asText());   // 작업함 DEPTS 순
+        for (JsonNode d : j.path("depts")) {
+            assertTrue(d.path("own").asBoolean());
+            assertTrue("people 은 배열", d.path("people").isArray());
+            assertTrue("approval 은 5칸만(사유 없음): " + d, d.path("approval").size() == 5 && d.path("approval").has("by_role"));
+            assertFalse("depts 안에는 내려받기 주소가 없다", d.toString().contains("download_url"));
+        }
+        assertEquals("영업메모-가상", deptOf(j, "영업").path("memo").asText());
+        assertEquals("디자인메모-가상", deptOf(j, "디자이너").path("memo").asText());
+        assertEquals("team.pptx", deptOf(j, "영업").path("files").get(0).path("name").asText());
+        assertEquals("T15 점검 결과는 있고 contexts·sha256 은 없다", 1, deptOf(j, "영업").path("check").path("file_count").asInt());
+        assertNull("R4 재귀: " + forbiddenKey(j), forbiddenKey(j));
+        assertNull(firstEmpNoKey(j));
+        assertFalse("자기신고만이면 주소 없음(T13)", text(r).contains("download_url"));
+        assertEquals("T10", 1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD=? AND OUTCOME='OK' AND BID_CASE_ID=? AND ACTOR_EMP_NO=? AND TASK_CD='SALES'"
+                + " AND BUTTON_ID='detail_view' AND SCREEN_ID='case_history' AND UI_VALID=1", D_ACT, bid, MEMBER));
+        assertEquals("T16 접근 이력은 건 번호만", 1, count("SELECT COUNT(*) FROM ACCESS_LOG WHERE EVENT_TYPE='API' AND DETAIL LIKE ?", "case-history detail case=" + bid + "%"));
+        assertEquals("T18 팝업 감사는 따로 남는다", 0, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD='HIST_WORK_VIEW' AND BID_CASE_ID=?", bid));
+
+        MvcResult v = verifiedDetailGet(bid, MEMBER);   // 검증된 신원 — final_files 에만 주소(T13)
+        assertEquals(text(v), 200, v.getResponse().getStatus());
+        JsonNode vj = json(v);
+        assertEquals("/case-history/work/" + bid + "/download?name=a.pptx", vj.path("final_files").get(0).path("download_url").asText());
+        for (JsonNode d : vj.path("depts")) { assertFalse(d.toString().contains("download_url")); }
+        assertNull(forbiddenKey(vj));
+    }
+
+    @Test
+    public void D1b_버튼_머리글이_엉뚱하면_UNKNOWN_으로_남고_응답은_그대로다() throws Exception {
+        String bid = stopped(INST);
+        workTasks(bid, INST);
+        MvcResult r = mockMvc.perform(as(get("/case-history/work/" + bid + "/detail").header("X-Screen-Id", "case_history").header("X-Button-Id", "zzz"), MEMBER)).andReturn();
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD=? AND OUTCOME='OK' AND BUTTON_ID='UNKNOWN' AND UI_VALID=0 AND BID_CASE_ID=?", D_ACT, bid));
+    }
+
+    @Test
+    public void D2_옛_디자이너_담당은_자기_팀만_전부_보고_다른_팀은_이름_메모_점검이_비어_있다() throws Exception {
+        String bid = stopped(INST);
+        workTasks(bid, INST);
+        memos(bid);
+        itAssign(bid, DESIGNER, "DS", 0);
+        MvcResult r = verifiedDetailGet(bid, DESIGNER);
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        JsonNode j = json(r);
+        assertEquals("ASSIGNED", j.path("viewer").asText());
+        assertEquals("디자이너", j.path("my_team").asText());
+        JsonNode mine = deptOf(j, "디자이너");
+        assertTrue(mine.path("own").asBoolean());
+        assertEquals("디자인메모-가상", mine.path("memo").asText());
+        assertFalse(mine.path("check").isNull());
+        for (String other : new String[]{"영업", "전산"}) {
+            JsonNode d = deptOf(j, other);
+            assertFalse(other, d.path("own").asBoolean());
+            assertEquals(other, 0, d.path("people").size());
+            assertTrue(other, d.path("approval").path("by_name").isNull());
+            assertTrue(other, d.path("memo").isNull());
+            assertTrue(other, d.path("check").isNull());
+            assertFalse(other, d.toString().contains("download_url"));
+        }
+        assertEquals("다른 팀 파일은 이름·상태만", "team.pptx", deptOf(j, "영업").path("files").get(0).path("name").asText());
+        assertTrue(j.path("final_submit").path("by_name").isNull());
+        assertFalse("다른 팀 메모 원문이 응답에 없다", text(r).contains("영업메모") || text(r).contains("전산메모"));
+        assertFalse("T12 디자이너는 주소가 없다", text(r).contains("download_url"));
+        assertNull(forbiddenKey(j));
+        assertNull(firstEmpNoKey(j));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD=? AND OUTCOME='OK' AND BID_CASE_ID=? AND TASK_CD='ASSIGNED'", D_ACT, bid));
+    }
+
+    @Test
+    public void D3_옛_전산_담당은_전산_칸만_전부_본다() throws Exception {
+        String bid = stopped(INST);
+        workTasks(bid, INST);
+        memos(bid);
+        itAssign(bid, ADMIN, "IT", 0);
+        MvcResult r = detailGet(bid, ADMIN);
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        JsonNode j = json(r);
+        assertEquals("전산", j.path("my_team").asText());
+        assertEquals("전산메모-가상", deptOf(j, "전산").path("memo").asText());
+        for (String other : new String[]{"영업", "디자이너"}) {
+            JsonNode d = deptOf(j, other);
+            assertFalse(other, d.path("own").asBoolean());
+            assertTrue(other, d.path("memo").isNull());
+            assertTrue(other, d.path("check").isNull());
+            assertEquals(other, 0, d.path("people").size());
+        }
+        assertEquals("디자이너 다른 팀 = 최종본만(이 건은 최종완료라 보임)", "a.pptx", deptOf(j, "디자이너").path("files").get(0).path("name").asText());
+        assertFalse(text(r).contains("영업메모") || text(r).contains("디자인메모"));
+    }
+
+    @Test
+    public void D4_못_보는_건은_모두_같은_404이고_감사에_HIDDEN_이_남는다() throws Exception {
+        String bid = stopped(INST);
+        workTasks(bid, INST);
+        assertEquals("T4 배정받은 적 없는 디자이너", 404, detailGet(bid, DESIGNER).getResponse().getStatus());
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD=? AND OUTCOME='HIDDEN' AND BID_CASE_ID=? AND ACTOR_EMP_NO=?", D_ACT, bid, DESIGNER));
+        assertEquals("다른 팀 영업팀장", 404, detailGet(bid, LEAD2).getResponse().getStatus());
+        itAssign(bid, DESIGNER, "IT", 1);   // 종류가 다르다
+        assertEquals(404, detailGet(bid, DESIGNER).getResponse().getStatus());
+        String running = opened(INST2);     // T5 아직 안 끝난 건
+        workTasks(running, INST2);
+        assertEquals(404, detailGet(running, MEMBER).getResponse().getStatus());
+        assertEquals("T9 잘못된 번호", 404, detailGet("x$y", MEMBER).getResponse().getStatus());
+        assertEquals(404, detailGet(repeat('a', 65), MEMBER).getResponse().getStatus());
+        assertTrue("T9 감사 건 번호는 NONE", count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD=? AND BID_CASE_ID='NONE'", D_ACT) >= 1);
+    }
+
+    @Test
+    public void D4b_개설_전_확정_취소_건은_404다() throws Exception {
+        String unconfirmed = preOpenClosed(INST, "UNCONFIRM");   // T6
+        assertEquals(404, detailGet(unconfirmed, MEMBER).getResponse().getStatus());
+    }
+
+    @Test
+    public void D5_재무_관리자는_403_번호_없음은_401_쓰기_방식은_405다() throws Exception {
+        String bid = stopped(INST);
+        workTasks(bid, INST);
+        assertEquals("T7", 403, detailGet(bid, BUDGET).getResponse().getStatus());
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD=? AND OUTCOME='DENIED' AND ACTOR_EMP_NO=?", D_ACT, BUDGET));
+        assertEquals("T8", 401, detailGet(bid, null).getResponse().getStatus());
+        String path = "/case-history/work/" + bid + "/detail";
+        assertEquals("T14 POST", 405, postJson(path, MEMBER, "{}").getResponse().getStatus());
+        assertEquals("T14 PUT", 405, putJson(path, MEMBER, "{}").getResponse().getStatus());
+        assertEquals("T14 DELETE", 405, mockMvc.perform(as(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(path), MEMBER)).andReturn().getResponse().getStatus());
+    }
+
+    @Test
+    public void D6_중단_건에서_배정이_풀린_옛_디자이너도_열리고_이름은_있거나_빈_목록이다() throws Exception {
+        String bid = stopped(INST);
+        workTasks(bid, INST);
+        itAssign(bid, DESIGNER, "DS", 0);
+        MvcResult r = detailGet(bid, DESIGNER);
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertTrue(deptOf(json(r), "디자이너").path("people").isArray());
+        assertNull(forbiddenKey(json(r)));
+    }
+
+    @Test
+    public void D7_팝업_끝점은_그대로이고_상세_감사와_섞이지_않는다() throws Exception {
+        String bid = stopped(INST);
+        workTasks(bid, INST);
+        MvcResult pop = histGet("/case-history/work/" + bid, MEMBER);   // T18
+        assertEquals(text(pop), 200, pop.getResponse().getStatus());
+        JsonNode pj = json(pop);
+        assertTrue(pj.has("teams") && pj.has("final_files") && !pj.has("depts"));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD='HIST_WORK_VIEW' AND OUTCOME='OK' AND BID_CASE_ID=?", bid));
+        assertEquals(0, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE ACTION_CD=? AND BID_CASE_ID=?", D_ACT, bid));
+    }
+
+    // ── 184 2단계 ① GET /board-materials/of-case (이력 상세가 이사회 자료 번호를 찾는 길) ──
+
+    private MvcResult ofCase(String bid, String emp) throws Exception {
+        return mockMvc.perform(as(get("/board-materials/of-case").param("bid_case_id", bid)
+                .header("X-Screen-Id", "case_history").header("X-Button-Id", "board_view"), emp)).andReturn();
+    }
+
+    @Test
+    public void OC1_끝난_건_자료_있음_같은_팀_영업은_번호를_받고_접근_이력에_via가_남는다() throws Exception {
+        String bid = stopped(INST);
+        long id = boardMaterial(bid);
+        MvcResult r = ofCase(bid, MEMBER);
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertEquals(id, json(r).path("material_id").asLong());
+        assertEquals("CASE_HISTORY", json(r).path("view_basis").asText());
+        assertTrue(count("SELECT COUNT(*) FROM ACCESS_LOG WHERE EVENT_TYPE='API' AND DETAIL = 'board-material code=OF_CASE via=HISTORY'") >= 1);
+        assertFalse("본문에 사번이 없다", text(r).contains(MEMBER2));
+        assertEquals(200, getAs("/board-materials/" + id, MEMBER).getResponse().getStatus());   // 본문은 기존 끝점
+        // OC8 — case_history/board_view 머리글로 확정 자료를 읽으면 ACT VIEW 가 이력 화면 이름으로 유효하게 남는다
+        MvcResult d = mockMvc.perform(as(get("/board-materials/" + id).header("X-Screen-Id", "case_history").header("X-Button-Id", "board_view"), MEMBER)).andReturn();
+        assertEquals(text(d), 200, d.getResponse().getStatus());
+        assertEquals(1, count("SELECT COUNT(*) FROM BOARD_MATERIAL_ACT WHERE MATERIAL_ID=? AND ACTION_CD='VIEW' AND SCREEN_ID='case_history' AND BUTTON_ID='board_view' AND UI_VALID=1", id));
+    }
+
+    @Test
+    public void OC2_자기_팀_팀장은_근거_표시_없이_번호를_받고_다른_팀_팀장은_404다() throws Exception {
+        String bid = stopped(INST);
+        long id = boardMaterial(bid);
+        MvcResult own = ofCase(bid, LEAD);
+        assertEquals(text(own), 200, own.getResponse().getStatus());
+        assertEquals(id, json(own).path("material_id").asLong());
+        assertTrue(json(own).path("view_basis").isMissingNode());
+        assertEquals(404, ofCase(bid, LEAD2).getResponse().getStatus());
+    }
+
+    @Test
+    public void OC3_건_번호가_없거나_비었거나_길거나_없는_건이면_404다() throws Exception {
+        assertEquals(404, mockMvc.perform(as(get("/board-materials/of-case"), MEMBER)).andReturn().getResponse().getStatus());
+        assertEquals(404, ofCase("", MEMBER).getResponse().getStatus());
+        assertEquals(404, ofCase("   ", MEMBER).getResponse().getStatus());
+        assertEquals(404, ofCase(repeat('z', 65), MEMBER).getResponse().getStatus());
+        assertEquals(404, ofCase("NO-SUCH-CASE", MEMBER).getResponse().getStatus());
+    }
+
+    @Test
+    public void OC4_끝난_건_자료_없음이면_material_id가_null이다() throws Exception {
+        String bid = stopped(INST);
+        MvcResult r = ofCase(bid, MEMBER);
+        assertEquals(text(r), 200, r.getResponse().getStatus());
+        assertTrue(json(r).path("material_id").isNull());
+    }
+
+    @Test
+    public void OC5_진행_중_건은_담당이_아닌_같은_팀_영업에게_404다() throws Exception {
+        String bid = opened(INST);   // 담당은 MEMBER2 — MEMBER 는 비담당
+        boardMaterial(bid);
+        assertEquals(404, ofCase(bid, MEMBER).getResponse().getStatus());
+    }
+
+    // ── 보안 R1 보강 — board_view 머리글은 읽기 전용, 쓰기에는 무효 / of-case 404 문구 동일 ──
+
+    private MvcResult boardPostWithUi(String path, String emp, String screen, String button, String body) throws Exception {
+        return mockMvc.perform(as(post(path).contentType(MediaType.APPLICATION_JSON).content(body)
+                .header("X-Screen-Id", screen).header("X-Button-Id", button), emp)).andReturn();
+    }
+
+    @Test
+    public void OC6_case_history_board_view_머리글로는_이사회_자료_저장이_400_UI_ID_REQUIRED다() throws Exception {
+        String bid = stopped(INST);
+        long id = boardMaterial(bid);
+        for (String emp : new String[]{MEMBER, LEAD}) {
+            MvcResult r = boardPostWithUi("/board-materials/" + id + "/snapshots", emp, "case_history", "board_view", "{\"base_snap_no\":1,\"tables\":[]}");
+            assertEquals(emp + " " + text(r), 400, r.getResponse().getStatus());
+            assertEquals(emp, "UI_ID_REQUIRED", json(r).path("detail").path("code").asText());
+        }
+        assertEquals("저장되지 않았다", 1, count("SELECT COUNT(*) FROM BOARD_MATERIAL_SNAP WHERE MATERIAL_ID=?", id));
+    }
+
+    @Test
+    public void OC7_case_history_submit_머리글은_제출_계열_호출에서_무효다() throws Exception {
+        String bid = stopped(INST);
+        long id = boardMaterial(bid);
+        String base = "/board-materials/" + id;
+        String[][] calls = {
+                {base + "/submit", "{}"},
+                {base + "/withdraw", "{}"},
+                {base + "/snapshots", "{\"base_snap_no\":1,\"tables\":[]}"},
+        };
+        for (String[] c : calls) {
+            MvcResult r = boardPostWithUi(c[0], MEMBER, "case_history", "submit", c[1]);
+            assertEquals(c[0] + " " + text(r), 400, r.getResponse().getStatus());
+            assertEquals(c[0], "UI_ID_REQUIRED", json(r).path("detail").path("code").asText());
+        }
+    }
+
+    @Test
+    public void OC9_of_case_404는_다른_팀_팀장_없는_건_65자_모두_본문이_같다() throws Exception {
+        String bid = stopped(INST);
+        boardMaterial(bid);
+        MvcResult otherTeam = ofCase(bid, LEAD2);
+        MvcResult missing = ofCase("NO-SUCH-CASE", MEMBER);
+        MvcResult tooLong = ofCase(repeat('z', 65), MEMBER);
+        assertEquals(404, otherTeam.getResponse().getStatus());
+        assertEquals(404, missing.getResponse().getStatus());
+        assertEquals(404, tooLong.getResponse().getStatus());
+        assertEquals("다른 팀 팀장 = 없는 건", text(missing), text(otherTeam));
+        assertEquals("65자 = 없는 건", text(missing), text(tooLong));
     }
 }

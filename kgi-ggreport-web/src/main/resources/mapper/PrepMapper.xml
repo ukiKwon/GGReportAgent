@@ -366,6 +366,9 @@
             #{actorEmpNo,jdbcType=VARCHAR}, #{verified}, #{screenId}, #{buttonId}, #{uiValid}, #{now})
   </insert>
 
+  <!-- 184 C1 - 목록 감사의 건 줄 묶음은 mapper 가 아니라 PrepAudit.recordList 가 JdbcTemplate 배치로 쓴다
+       (INSERT … SELECT 의 SELECT 목록 매개변수는 H2 가 형을 못 정해 Unknown data type 오류 — 12-14). -->
+
   <insert id="insertLogAttach">
     INSERT INTO BID_PREP_LOG (BID_CASE_ID, EVENT_CD, FROM_STATE, TO_STATE, TASK_CD, ATTACH_ID, FROM_ATTACH_ID, REASON,
                               ACTOR_EMP_NO, EMP_VERIFIED, LOGGED_AT)

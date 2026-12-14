@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- USER_TODAY_PIN(111). ANSI 문장만(Oracle·MySQL 공통). 조회는 flushCache — 다른 요청이 쓴 직후에도 최신을 본다. -->
+<mapper namespace="com.kbstar.kgi.ggreport.web.mapper.TodayPinMapper">
+
+  <resultMap id="pin" type="com.kbstar.kgi.ggreport.web.domain.TodayPin">
+    <result column="BID_CASE_ID" property="bidCaseId"/>
+    <result column="SLOT_NO" property="slotNo"/>
+    <result column="PINNED_AT" property="pinnedAt"/>
+  </resultMap>
+
+  <select id="selectByEmp" resultMap="pin" flushCache="true">
+    SELECT BID_CASE_ID, SLOT_NO, PINNED_AT
+      FROM USER_TODAY_PIN
+     WHERE EMP_NO = #{empNo}
+     ORDER BY PINNED_AT, BID_CASE_ID
+  </select>
+
+  <insert id="insertPin">
+    INSERT INTO USER_TODAY_PIN (EMP_NO, BID_CASE_ID, SLOT_NO, PINNED_AT)
+    VALUES (#{empNo}, #{bid}, #{slot}, #{at})
+  </insert>
+
+  <delete id="deletePin">
+    DELETE FROM USER_TODAY_PIN WHERE EMP_NO = #{empNo} AND BID_CASE_ID = #{bid}
+  </delete>
+
+  <delete id="deletePins">
+    DELETE FROM USER_TODAY_PIN WHERE EMP_NO = #{empNo} AND BID_CASE_ID IN
+    <foreach collection="bids" item="b" open="(" separator="," close=")">#{b}</foreach>
+  </delete>
+</mapper>

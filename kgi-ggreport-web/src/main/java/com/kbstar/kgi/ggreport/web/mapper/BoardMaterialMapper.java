@@ -31,6 +31,9 @@ public interface BoardMaterialMapper {
     /** 이름 칸(기관명·상태명·결과명)까지 채운다. */
     BoardMaterial selectOne(@Param("id") Long id);
 
+    /** 184 2단계 ① — 그 입찰 건의 자료 번호(최근 연도 먼저). 잠그지 않는다(읽기 전용). RowBounds 로 1건만. */
+    List<Long> selectIdsByCaseLatest(@Param("bidCaseId") String bidCaseId, RowBounds rows);
+
     /**
      * 내가 현재 담당인 입찰 건의 자료 + (teamEmpNos 가 있으면) 팀 사번이 배정됐던 건의 자료(넓게 — 서비스가 canReadCase 로 거른다, 11-27).
      * q·assignee 는 서비스가 LIKE 특수문자를 '!' 로 이스케이프. 빈 값은 null.

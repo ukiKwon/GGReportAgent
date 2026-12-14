@@ -51,7 +51,7 @@ public class CaseHistoryService {
     public static final String TAB_PREP = "prep", TAB_WORK = "work";
     public static final String SCOPE_TEAM = "team", SCOPE_DEPT = "dept", SCOPE_ASSIGNED = "assigned";
     public static final String ACT_LIST = "HIST_LIST", ACT_LIST_ROW = "HIST_LIST_ROW",
-            ACT_WORK_VIEW = "HIST_WORK_VIEW", ACT_WORK_DOWNLOAD = "HIST_WORK_DOWNLOAD";
+            ACT_WORK_VIEW = "HIST_WORK_VIEW", ACT_WORK_DOWNLOAD = "HIST_WORK_DOWNLOAD", ACT_WORK_DETAIL = "HIST_WORK_DETAIL";
     static final String V_MEMBER = "MEMBER", V_LEAD = "LEAD", V_HEAD = "HEAD", V_EXT = "EXT";
     static final String EV_CANCEL = "CANCEL";
     static final int ROW_MAX = 2000;
@@ -76,11 +76,15 @@ public class CaseHistoryService {
     private final PrepService prep;
     private final ProposalCheckService files;
     private final PrepAudit audit;
+    private final TaskBoardService board;
+    private final DocCheckService docCheck;
 
     public CaseHistoryService(PrepMapper preps, CaseHistoryMapper mapper, ItAssignMapper heads, BidAssignmentService assignments,
-                              OrgScope org, PrepService prep, ProposalCheckService files, PrepAudit audit) {
+                              OrgScope org, PrepService prep, ProposalCheckService files, PrepAudit audit,
+                              TaskBoardService board, DocCheckService docCheck) {
         this.preps = preps; this.mapper = mapper; this.heads = heads; this.assignments = assignments;
         this.org = org; this.prep = prep; this.files = files; this.audit = audit;
+        this.board = board; this.docCheck = docCheck;
     }
 
     static List<String> workTeams() {
@@ -235,14 +239,19 @@ public class CaseHistoryService {
         if (!assignments.inReach(p, reach, caseDepts)) { return false; }   // 켜짐: 건 부서 ∈ 내 부서(깨짐은 빈 집합 → 닫힘)
         if (!SCOPE_TEAM.equals(scope)) { return true; }
         if (team == null) { return false; }
+        if (PrepService.CANCELLED.equals(p.getStateCd()) && p.getOpenedAt() == null) {
+            return BidAssignmentService.beforeOpenInSet(p, team);   // 184 S8 — 상세(caseInSet)와 같은 함수: 개설 전에 닫은 건은 확정자만(옛 배정 행은 보지 않는다)
+        }
         for (CaseHistoryRef r : people) { if (team.contains(r.getEmpNo())) { return true; } }
-        // 개설 전 중단 건은 담당 배정이 없을 수 있다 — 확정자로 판정(caseInSet 과 같은 기준)
-        return PrepService.CANCELLED.equals(p.getStateCd()) && p.getOpenedAt() == null
-                && p.getConfirmedBy() != null && team.contains(p.getConfirmedBy());
+        return false;
     }
 
     private Set<String> extCases(SysUser me) {
-        String kind = ProposalAccess.kindOfRole(me);
+        return extCases(me, ProposalAccess.kindOfRole(me));
+    }
+
+    /** kind = 호출자가 한 번 계산한 kindOfRole(me) — 열람 판정과 자기 팀(myTeam)이 같은 값을 쓴다(security R2). */
+    private Set<String> extCases(SysUser me, String kind) {
         OrgScope.Mode mode = org.mode();
         if (kind == null || mode == OrgScope.Mode.BROKEN || !ProposalAccess.proposalMember(me, mode != OrgScope.Mode.OFF)) {
             return Collections.emptySet();   // fail-closed(ProposalAccess.proposalAssignee 와 같은 조건, 상태 조건만 '끝난 건'으로)
@@ -373,27 +382,128 @@ public class CaseHistoryService {
         return out;
     }
 
+    /**
+     * [상세 확인] — 팀별 진행·결재 상태·결과물·점검 결과·작업 메모(읽기 전용). 팝업(workDetail)과 같은 열람 판정(requireWorkCase)을 그대로 쓴다.
+     * 순서(security R1): viewerOf(null → 403) → requireWorkCase(404 은닉) → 그 뒤에만 파일·점검·작업함 조회. 성공 감사는 모든 읽기가 끝난 뒤 이 트랜잭션 안에서.
+     * 영업 계열은 세 팀 모두 own=true, 전산·디자이너는 자기 팀만 own — 다른 팀의 담당 이름·결재자 이름·점검 결과·작업 메모는 아예 읽지 않는다(R3).
+     * 응답은 화이트리스트로 새로 조립한다: task_id·me·turn·sha256·contexts·결재 사유·사번 없음, depts 안에 내려받기 주소 없음(R4·R6).
+     * ⚠️ 자기 팀 = 지금 역할(kindOfRole)이고, 그 값 하나로 extCases 판정과 myTeam 을 모두 정한다(R2).
+     */
     @Transactional
-    public Path download(SysUser me, String bid, String name, Actor actor, BoardUiIds.Ui ui) {
+    public Map<String, Object> workCaseDetail(SysUser me, String bid, Actor actor, BoardUiIds.Ui ui) {
+        String v = viewerOf(me);
+        if (v == null) { throw new ApiException(403, "이 기능을 쓸 권한이 없습니다."); }
+        boolean sales = !V_EXT.equals(v);
+        String kind = sales ? null : ProposalAccess.kindOfRole(me);   // R2 — 한 번만
+        BidPrep p = requireWorkCase(me, v, bid, kind);                // R1 — 이 줄 뒤에만 읽는다
+        String myTeam = ProposalAccess.KIND_IT.equals(kind) ? ProposalTeamTaskSync.IT_TEAM
+                : ProposalAccess.KIND_DS.equals(kind) ? Teams.DESIGNER_TEAM : null;
+        boolean links = sales && actor.isVerified() && Objects.equals(me.getEmpNo(), actor.getEmpNo());
+        Map<String, PrepBoardCheck> ck = markIndex(preps.selectStageMarksOf(bid)).get(bid);
+        if (ck == null) { ck = Collections.emptyMap(); }
+        CaseHistoryRef stop = PrepService.CANCELLED.equals(p.getStateCd()) ? mapper.selectLastCancelLog(bid) : null;
+        String status = endedStatus(p.getStateCd(), p.getOpenedAt(), markCds(ck), stop == null ? null : stop.getEventCd());
+        Map<String, Object> out = new LinkedHashMap<String, Object>();
+        out.put("bid_case_id", bid);
+        out.put("institution_id", p.getInstitutionId());
+        out.put("institution_name", p.getInstitutionName());
+        out.put("bid_subject_name", BidSubjects.label(p));
+        out.put("bid_title", BidSubjects.blankToNull(p.getBidTitle()));
+        out.put("result_cd", status);
+        out.put("result_name", RESULT_NAMES.get(status));
+        out.put("ended_on", endedOn(p, status, ck, stop));
+        out.put("read_only", true);
+        out.put("viewer", sales ? "SALES" : "ASSIGNED");
+        out.put("my_team", myTeam);
+        out.put("final_files", files.historyFinalFiles(bid, links));
+        out.put("final_on", PrepBoardService.kstDate(preps.selectDesignFinalAt(bid)));
+        TaskBoardService.HistorySnap snap = board.historySnapshot(bid);
+        out.put("final_submit", sales ? snap.finalSubmit : maskedApproval(snap.finalSubmit));
+        List<Map<String, Object>> depts = new ArrayList<Map<String, Object>>();
+        for (String team : TaskBoardService.DEPTS) {
+            boolean own = sales || team.equals(myTeam);
+            Map<String, Object> sd = snap.depts.get(team);
+            String taskId = snap.taskIds.get(team);
+            Map<String, Object> d = new LinkedHashMap<String, Object>();
+            d.put("team", team);
+            d.put("status", sd.get("stage_cd"));
+            d.put("stage_cd", sd.get("stage_cd"));
+            d.put("own", own);
+            d.put("people", own ? sd.get("people") : Collections.<Map<String, Object>>emptyList());
+            @SuppressWarnings("unchecked")
+            Map<String, Object> approval = (Map<String, Object>) sd.get("approval");
+            d.put("approval", own ? approval : maskedApproval(approval));
+            List<Map<String, Object>> fl = files.historyTaskFiles(bid, team, taskId, snap.statuses.get(team), own);
+            d.put("files", fl == null ? Collections.<Map<String, Object>>emptyList() : fl);
+            Map<String, Object> check = null;
+            String checkState = null;
+            String memo = null;
+            if (own) {   // R3 — 다른 팀은 점검·메모를 읽지 않는다
+                memo = files.historyMemo(bid, taskId);
+                if (fl != null && taskId != null) {
+                    Set<String> names = new HashSet<String>();
+                    for (Map<String, Object> f : fl) { names.add((String) f.get("name")); }
+                    try {
+                        check = docCheck.historyChecks(taskId, names);
+                    } catch (RuntimeException e) {
+                        LOG.warn("이력 상세 점검 결과를 읽지 못했다(그 팀만 낮춤): cause={}", e.getClass().getSimpleName());   // 파일명·경로를 싣지 않는다
+                        check = null;
+                        checkState = "UNAVAILABLE";
+                    }
+                }
+            }
+            d.put("check", check);
+            d.put("check_state", checkState);
+            d.put("memo", memo);
+            depts.add(d);
+        }
+        out.put("depts", depts);
+        PrepService.scrubEmpNos(out);   // 앞으로 키가 늘 때를 막는 장치
+        audit.record(bid, ACT_WORK_DETAIL, "OK", p.getStateCd(), sales ? "SALES" : "ASSIGNED", actor, ui);
+        return out;
+    }
+
+    /** 결재 이름만 가린 복사 — 상태·시각·역할은 그대로, 이름(by_name)만 null. */
+    private static Map<String, Object> maskedApproval(Map<String, Object> a) {
+        if (a == null) { return null; }
+        Map<String, Object> m = new LinkedHashMap<String, Object>(a);
+        m.put("by_name", null);
+        return m;
+    }
+
+    /** 내려받기 준비 결과 — 파일 경로 + 행위 직전 건 상태(감사용). OK 감사는 컨트롤러가 파일을 연 뒤에 남긴다(security C3, 184). */
+    public static final class Fetch {
+        private final Path path;
+        private final String stateCd;
+        public Fetch(Path path, String stateCd) { this.path = path; this.stateCd = stateCd; }
+        public Path getPath() { return path; }
+        public String getStateCd() { return stateCd; }
+    }
+
+    @Transactional(readOnly = true)
+    public Fetch download(SysUser me, String bid, String name, Actor actor, BoardUiIds.Ui ui) {
         String v = viewerOf(me);
         // 파일 본체는 배포가 준 검증된 신원 + 영업 계열만. 전산·디자이너는 이름·상태만(규칙 34행)
         if (v == null || V_EXT.equals(v) || !actor.isVerified() || !Objects.equals(me.getEmpNo(), actor.getEmpNo())) { throw notFound(); }
         BidPrep p = requireWorkCase(me, v, bid);
         Path f = files.historyFinalFile(bid, name);
         if (f == null) { throw ApiException.notFound("proposal file not found"); }
-        audit.record(bid, ACT_WORK_DOWNLOAD, "OK", p.getStateCd(), null, actor, ui);
-        return f;
+        return new Fetch(f, p.getStateCd());
     }
 
     /** 없는 건·끝나지 않은 건·작업 없는 건·못 보는 건은 모두 같은 404(존재 은닉). 영업 계열 = 기관 상세와 같은 규칙(canSeeCase), 전산·디자이너 = 배정받았던 건. */
     private BidPrep requireWorkCase(SysUser me, String v, String bid) {
+        return requireWorkCase(me, v, bid, V_EXT.equals(v) ? ProposalAccess.kindOfRole(me) : null);
+    }
+
+    private BidPrep requireWorkCase(SysUser me, String v, String bid, String kind) {
         BidPrep p = bid != null && bid.matches(BID_PATTERN) ? heads.selectCaseHead(bid) : null;   // GOAL 만
         if (p == null || !WatchGate.isGoal(p)) { throw notFound(); }
         CaseHistoryRef stop = PrepService.CANCELLED.equals(p.getStateCd()) ? mapper.selectLastCancelLog(bid) : null;
         Map<String, PrepBoardCheck> ck = markIndex(preps.selectStageMarksOf(bid)).get(bid);
         if (endedStatus(p.getStateCd(), p.getOpenedAt(), markCds(ck), stop == null ? null : stop.getEventCd()) == null) { throw notFound(); }
         if (mapper.countProposalTasks(bid, workTeams()) == 0) { throw notFound(); }
-        boolean ok = V_EXT.equals(v) ? extCases(me).contains(bid) : prep.canSeeCase(me, bid);
+        boolean ok = V_EXT.equals(v) ? extCases(me, kind).contains(bid) : prep.canSeeCase(me, bid);
         if (!ok) { throw notFound(); }
         return p;
     }

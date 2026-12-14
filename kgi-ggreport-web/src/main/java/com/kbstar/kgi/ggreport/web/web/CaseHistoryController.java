@@ -22,17 +22,17 @@ import org.springframework.web.bind.annotation.RestController;
 
 import javax.servlet.http.HttpServletRequest;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
 /**
  * NEXT 184 이력 화면. 감사(BID_PREP_ACT): 목록 HIST_LIST(건 NONE, TASK_CD = 탭_범위) + 실린 건마다 HIST_LIST_ROW(같은 LOGGED_AT),
- * [제안서 작업] 상세 HIST_WORK_VIEW·내려받기 HIST_WORK_DOWNLOAD(성공 줄은 서비스 트랜잭션, 실패 줄은 여기서 따로 커밋).
+ * [제안서 작업] 상세 HIST_WORK_VIEW·내려받기 HIST_WORK_DOWNLOAD(상세 성공 줄은 서비스 트랜잭션, 내려받기 성공 줄은 파일을 연 뒤 여기서 — 184 C3, 실패 줄은 여기서 따로 커밋).
  * 접근 이력 DETAIL 에는 줄 수·정규화한 탭_범위(PREP_TEAM 등)·건 번호만(쿼리값·이름·사유·파일명 없음). ⚠️ X-Emp-No·X-Screen-Id·X-Button-Id 는 자기신고다.
  * 이 컨트롤러에 @Transactional 을 붙이지 말 것 — 실패 감사 줄이 롤백에 휩쓸린다(PrepBoardController 와 같은 이유).
  */
@@ -110,6 +110,28 @@ public class CaseHistoryController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(out);
     }
 
+    /** [상세 확인] — 팀별 진행·결재 상태·결과물·점검 결과·작업 메모. GET 하나뿐(쓰기 없음). 접근 이력에는 건 번호만. */
+    @GetMapping("/case-history/work/{bidCaseId}/detail")
+    public ResponseEntity<Map<String, Object>> detail(@PathVariable String bidCaseId, HttpServletRequest req) {
+        Actor actor = Actor.of(req);
+        BoardUiIds.Ui ui = CaseHistoryUiIds.of(req);
+        String bid = caseKey(bidCaseId);
+        SysUser me = user(req, bid, CaseHistoryService.ACT_WORK_DETAIL, actor, ui);
+        Map<String, Object> out;
+        try {
+            out = history.workCaseDetail(me, bidCaseId, actor, ui);
+        } catch (ApiException e) {
+            fail(bid, CaseHistoryService.ACT_WORK_DETAIL, PrepAudit.outcomeOf(e.getStatus()), null, null, actor, ui);
+            if (e.getStatus() == 403) { throw guard.denied(req, e); }
+            throw e;
+        } catch (RuntimeException e) {
+            fail(bid, CaseHistoryService.ACT_WORK_DETAIL, "ERROR", null, null, actor, ui);
+            throw e;
+        }
+        req.setAttribute(AccessLogInterceptor.DETAIL, "case-history detail case=" + bid);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(out);
+    }
+
     @GetMapping("/case-history/work/{bidCaseId}/download")
     public ResponseEntity<InputStreamResource> download(@PathVariable String bidCaseId, @RequestParam String name,
                                                         HttpServletRequest req) {
@@ -117,21 +139,35 @@ public class CaseHistoryController {
         BoardUiIds.Ui ui = CaseHistoryUiIds.of(req);
         String bid = caseKey(bidCaseId);
         SysUser me = user(req, bid, CaseHistoryService.ACT_WORK_DOWNLOAD, actor, ui);
-        Path path;
+        CaseHistoryService.Fetch got;
         try {
-            path = history.download(me, bidCaseId, name, actor, ui);
+            got = history.download(me, bidCaseId, name, actor, ui);
         } catch (ApiException e) {
             fail(bid, CaseHistoryService.ACT_WORK_DOWNLOAD, PrepAudit.outcomeOf(e.getStatus()), null, null, actor, ui);
             throw e;
+        } catch (RuntimeException e) {
+            fail(bid, CaseHistoryService.ACT_WORK_DOWNLOAD, "ERROR", null, null, actor, ui);
+            throw e;
         }
-        InputStreamResource file;
+        InputStream in;
         try {
-            file = new InputStreamResource(Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS));
+            in = Files.newInputStream(got.getPath(), LinkOption.NOFOLLOW_LINKS);
         } catch (NoSuchFileException e) {
+            fail(bid, CaseHistoryService.ACT_WORK_DOWNLOAD, "HIDDEN", got.getStateCd(), null, actor, ui);
             throw ApiException.notFound("proposal file not found");
         } catch (IOException e) {
+            fail(bid, CaseHistoryService.ACT_WORK_DOWNLOAD, "ERROR", got.getStateCd(), null, actor, ui);
             throw new ApiException(500, "proposal files unavailable");
         }
+        try {
+            audit.record(bid, CaseHistoryService.ACT_WORK_DOWNLOAD, "OK", got.getStateCd(), null, actor, ui);   // C3 — 파일을 연 뒤에만 OK. 응답 전이라 실패하면 500, 파일은 나가지 않는다
+        } catch (RuntimeException e) {
+            try { in.close(); } catch (IOException ignore) { /* 닫기 실패는 무시 */ }
+            LOG.error("이력 내려받기 감사를 남기지 못했다(응답 500): cause={}", e.getClass().getSimpleName());
+            fail(bid, CaseHistoryService.ACT_WORK_DOWNLOAD, "ERROR", got.getStateCd(), null, actor, ui);
+            throw e;
+        }
+        InputStreamResource file = new InputStreamResource(in);
         req.setAttribute(AccessLogInterceptor.DETAIL, "case-history download case=" + bid);   // 파일명은 싣지 않는다
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_OCTET_STREAM)
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(name, StandardCharsets.UTF_8).build().toString())

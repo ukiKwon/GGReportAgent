@@ -53,24 +53,37 @@ public class BoardAccess {
         return (isHead(u) && headSees(u, bidCaseId)) || (isSalesLine(u) && assignments.isActiveAssignee(bidCaseId, empNo));
     }
 
+    /** 184-2 — 읽기 근거. OWNER = 담당·부장·자기 팀 영업팀장(기존), HISTORY = 끝난 건 이력 열람(같은 팀 영업·조직 켜짐 팀장은 자기 부서)으로만. */
+    public enum ReadVia { NONE, OWNER, HISTORY }
+
     /**
-     * 이사회 자료 읽기(상세·판·이력·목록·회의록의 자료 연결·대본 숫자) = {@link #canViewCase} ∪ 그 건의 자기 팀 영업팀장(사용자 11-27 안 A).
-     * 팀 판정 = {@link BidAssignmentService#leadsAssignedTeam}(활성 담당의 팀, 모두 풀렸으면 옛 담당의 팀). 감사 줄(acts)은 넓히지 않는다 — canViewCase.
+     * 이사회 자료 읽기(상세·판·이력·목록·회의록의 자료 연결·대본 숫자) = {@link #canViewCase} ∪ 그 건의 자기 팀 영업팀장(사용자 11-27 안 A)
+     * ∪ 끝난 건 이력 열람(184-2, 제안 준비이력.md 18행 — 읽기 전용). 팀 판정 = {@link BidAssignmentService#leadsAssignedTeam}(활성 담당의 팀, 모두 풀렸으면 옛 담당의 팀).
+     * 감사 줄(acts)·쓰기는 넓히지 않는다 — canViewCase·canWriteCase.
      */
     @Transactional(readOnly = true)
     public boolean canReadCase(String empNo, String bidCaseId) {
+        return readVia(empNo, bidCaseId) != ReadVia.NONE;
+    }
+
+    /** 읽기 근거(184-2). OWNER 가 아니고 끝난 건 이력 열람 규칙(historyReadable)으로만 통과하면 HISTORY — 응답 사번 가림·감사 via 구분에 쓴다. */
+    @Transactional(readOnly = true)
+    public ReadVia readVia(String empNo, String bidCaseId) {
         SysUser u = activeUser(empNo);
         if (u == null) {
-            return false;
+            return ReadVia.NONE;
         }
         Boolean w = watch.decide(empNo, bidCaseId);   // 140 C2(security F5) — 부장·팀장 분기보다 먼저
         if (w != null) {
-            return w.booleanValue() && isSalesLine(u);
+            return w.booleanValue() && isSalesLine(u) ? ReadVia.OWNER : ReadVia.NONE;
         }
         if ((isHead(u) && headSees(u, bidCaseId)) || (isSalesLine(u) && assignments.isActiveAssignee(bidCaseId, empNo))) {
-            return true;
+            return ReadVia.OWNER;
         }
-        return isTeamReader(u) && assignments.leadsAssignedTeam(u, bidCaseId) && inOrgReach(u, bidCaseId);
+        if (isTeamReader(u) && assignments.leadsAssignedTeam(u, bidCaseId) && inOrgReach(u, bidCaseId)) {
+            return ReadVia.OWNER;
+        }
+        return isSalesLine(u) && assignments.historyReadableCase(u, bidCaseId) ? ReadVia.HISTORY : ReadVia.NONE;
     }
 
     /** 140 C2 — 관심 기관 건 관문 위임(null = 관심 건 아님, TRUE/FALSE = ♥ 주인·활성 담당 여부). 결재선 열람 같은 별도 경로가 먼저 거르는 용도. */

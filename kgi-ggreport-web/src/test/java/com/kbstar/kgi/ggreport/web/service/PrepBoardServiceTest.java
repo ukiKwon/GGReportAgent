@@ -1119,6 +1119,8 @@ public class PrepBoardServiceTest {
     private void stubBoard(String state, boolean canView) {
         when(preps.selectList()).thenReturn(Collections.singletonList(goalPrep(state)));
         when(prepSvc.boardCanSee(any(SysUser.class), any(BidPrep.class))).thenReturn(canView);
+        // canView 는 reach 가 null 이어도 4인자를 부른다 — reach·hp 는 null 일 수 있어 any() (타입 지정 any(X.class)는 null 을 안 받는다)
+        when(prepSvc.boardCanSee(any(SysUser.class), any(BidPrep.class), any(), any())).thenReturn(canView);
         when(plans.selectCurrentBySteps(anyList())).thenReturn(Collections.<PrepPlanDate>emptyList());
         when(events.currentAll()).thenReturn(Collections.<String, EventSched>emptyMap());
         when(preps.selectValidAttachCountsByTask("PROP_APPR")).thenReturn(Collections.<com.kbstar.kgi.ggreport.web.domain.PrepCaseAgg>emptyList());

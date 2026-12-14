@@ -81,6 +81,21 @@ public class BoardUiIdsTest {
     }
 
     @Test
+    public void 이력_화면_case_history는_board_view의_LIST_VIEW에만_유효하다() {   // 184 2단계 ①
+        BoardUiIds.Ui v = of("case_history", "board_view", "VIEW");
+        assertTrue(v.isValid());
+        assertEquals("case_history", v.getScreen());
+        assertEquals("board_view", v.getButton());
+        assertTrue(of("case_history", "board_view", "LIST").isValid());
+        assertFalse("쓰기 행위는 무효", of("case_history", "board_view", "SAVE").isValid());
+        assertFalse("행위 없는 판정은 무효", of("case_history", "board_view").isValid());
+        assertFalse("다른 버튼은 case_history 로 유효해지지 않는다", of("case_history", "submit", "SUBMIT").isValid());
+        assertFalse(of("case_history", "save_version", "SAVE").isValid());
+        assertFalse("다른 사전준비 전용 버튼도 무효", of("case_history", "script_docx", "SCRIPT_DOCX").isValid());
+        assertTrue("prep_detail 짝은 기존대로", of("prep_detail", "board_view", "VIEW").isValid());
+    }
+
+    @Test
     public void 기존_짝은_그대로다() {
         assertTrue(of("board_list", "create").isValid());
         assertTrue(of("board_write", "save_version").isValid());

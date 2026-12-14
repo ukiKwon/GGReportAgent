@@ -142,6 +142,47 @@ public class DocCheckService {
         return out;
     }
 
+    /**
+     * 이력 상세(읽기 전용) 점검 결과 — 화이트리스트로 새로 조립한다: task_id·sha256·contexts·context_state·submit_confirm_needed 없음(문맥은 계산하지 않는다).
+     * names = 호출자가 안전하게 걸러 둔 파일 이름(ProposalCheckService.historyTaskFiles) — 그 교집합만 싣는다(작업 폴더가 링크로 바뀐 경우의 이름 노출 방지).
+     * 작업·위치 오류는 ApiException 으로 나간다 — 호출자가 팀 단위로 UNAVAILABLE 로 낮춘다.
+     */
+    Map<String, Object> historyChecks(String taskId, Set<String> names) {
+        TaskContext ctx = requireContext(taskId);
+        Counts c = new Counts();
+        List<Map<String, Object>> files = new ArrayList<Map<String, Object>>();
+        for (FileView v : views(ctx, null)) {
+            if (names == null || !names.contains(v.name)) {
+                continue;
+            }
+            c.add(v);
+            Map<String, Object> m = fileSummary(v);
+            List<Map<String, Object>> rows = new ArrayList<Map<String, Object>>();
+            for (HitView h : v.hits) {
+                Map<String, Object> r = new LinkedHashMap<String, Object>();
+                r.put("inst_id", h.hit.getFoundInstId());
+                r.put("inst_name", h.instName);
+                r.put("loc_kind", h.hit.getLocKind());
+                r.put("loc_no", h.hit.getLocNo());
+                r.put("count", h.hit.getHitCount());
+                r.put("acked", h.acked);
+                r.put("acked_by_name", h.acked ? h.byName : null);
+                r.put("acked_at", h.acked ? h.at : null);
+                rows.add(r);
+            }
+            m.put("hits", rows);
+            files.add(m);
+        }
+        Map<String, Object> out = new LinkedHashMap<String, Object>();
+        out.put("file_count", files.size());
+        out.put("unconfirmed_count", c.open);
+        out.put("not_checked_count", c.notChecked);
+        out.put("partial_count", c.partial);
+        out.put("clean", !files.isEmpty() && c.open == 0 && c.notChecked == 0 && c.partial == 0);
+        out.put("files", files);
+        return out;
+    }
+
     public Map<String, Object> detail(String taskId, String rawName, boolean withContext) {
         TaskContext ctx = requireContext(taskId);
         String name = safeName(rawName);

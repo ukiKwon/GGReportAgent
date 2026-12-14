@@ -46,6 +46,12 @@
      WHERE m.MATERIAL_ID = #{id}
   </select>
 
+  <select id="selectIdsByCaseLatest" resultType="long">
+    SELECT m.MATERIAL_ID FROM BOARD_MATERIAL m
+     WHERE m.BID_CASE_ID = #{bidCaseId}
+     ORDER BY m.BOARD_YEAR DESC, m.MATERIAL_ID DESC
+  </select>
+
   <select id="selectList" resultType="BoardMaterial">
     SELECT <include refid="mcols"/>, <include refid="mnames"/>
       FROM BOARD_MATERIAL m <include refid="mjoins"/>

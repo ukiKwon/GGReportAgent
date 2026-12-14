@@ -910,17 +910,30 @@ public class BidAssignmentService {
      * 근거 docs/화면규칙/제안 준비이력.md 16·17·18행, 기관 상세 18행. 읽기 판정 전용 — 쓰기·결재 판정에 쓰지 말 것. ⚠️ X-Emp-No 자기신고 위의 업무 규칙.
      */
     public boolean historyReadable(SysUser me, BidPrep p) {
+        return historyReadable(me, p, null);
+    }
+
+    /** hp = 목록 한 번 동안 미리 읽은 입력(null 이면 건마다 읽는다). 판정 규칙은 이 함수 하나 — hp 는 입력만 바꾼다(184 ①). */
+    public boolean historyReadable(SysUser me, BidPrep p, HistoryProbe hp) {
         if (me == null || p == null || !WatchGate.isGoal(p) || !ApproverRules.active(me)) {
             return false;
+        }
+        if (hp != null && !hp.isFor(me)) {
+            hp = null;   // 다른 사람 꾸러미는 쓰지 않는다 — 처음부터 읽는다(넓히지 않게)
         }
         String r = roleOf(me);
         boolean lead = LEAD_ROLE.equals(r);
         if (!lead && !MEMBER_ROLE.equals(r)) {
             return false;
         }
-        Map<String, String> marks = new HashMap<String, String>();
-        for (com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck c : prepMapper.selectStageMarksOf(p.getBidCaseId())) {
-            marks.put(c.getColCd(), c.getMarkCd());
+        Map<String, String> marks;
+        if (hp != null) {
+            marks = hp.marksOf(p.getBidCaseId());
+        } else {
+            marks = new HashMap<String, String>();
+            for (com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck c : prepMapper.selectStageMarksOf(p.getBidCaseId())) {
+                marks.put(c.getColCd(), c.getMarkCd());
+            }
         }
         String lastCancel = null;
         if (PrepService.CANCELLED.equals(p.getStateCd()) && p.getOpenedAt() == null) {   // 개설 전 종료 — CANCEL(중단)인지 UNCONFIRM(확정 취소)인지 마지막 종료 사건으로 가른다
@@ -933,15 +946,102 @@ public class BidAssignmentService {
         if (CaseHistoryService.endedStatus(p.getStateCd(), p.getOpenedAt(), marks, lastCancel) == null) {
             return false;
         }
-        OrgScope.Reach rc = org.reach(me);
-        if (!inReach(p, rc)) {
+        OrgScope.Reach rc = hp != null ? hp.reach(me) : org.reach(me);
+        if (!inReach(p, rc, hp != null ? hp.caseDepts : null)) {
             return false;
         }
         if (lead && rc != null && rc.deptCds != null) {
             return true;   // 조직 켜짐 영업팀장 = 자기 부서 끝난 건 전부(규칙 17행)
         }
-        Set<String> team = salesTeamEmpNos(me);
+        Set<String> team = hp != null ? hp.team(me) : salesTeamEmpNos(me);
         return team != null && caseInSet(p, team);
+    }
+
+    /**
+     * 184 ① — 목록 한 번(요청 하나·사람 하나) 동안 historyReadable 입력을 한 번만 읽는 꾸러미. 필드·캐시에 두지 말 것.
+     * marks = 끝남 판정 칸 현재 값(selectStageMarks 1회 — selectStageMarksOf 와 같은 칸·같은 최신 조건, 호출한 쪽이 이미 읽었으면 그 맵),
+     * reach·caseDepts = 호출한 쪽이 이미 계산한 값, team = 처음 필요할 때 1회.
+     */
+    public static final class HistoryProbe {
+        private final BidAssignmentService svc;
+        private final String empNo;
+        private final OrgScope.Reach reach;
+        final Map<String, String> caseDepts;
+        private Map<String, Map<String, String>> marks;
+        private Set<String> team;
+        private boolean teamDone;
+
+        private HistoryProbe(BidAssignmentService svc, SysUser me, OrgScope.Reach reach, Map<String, String> caseDepts,
+                             Map<String, Map<String, com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck>> pre) {
+            this.svc = svc;
+            this.empNo = me == null ? null : me.getEmpNo();
+            this.reach = reach;
+            this.caseDepts = caseDepts;
+            if (pre != null) {
+                Map<String, Map<String, String>> m = new HashMap<String, Map<String, String>>();
+                for (Map.Entry<String, Map<String, com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck>> e : pre.entrySet()) {
+                    Map<String, String> x = new HashMap<String, String>();
+                    for (Map.Entry<String, com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck> c : e.getValue().entrySet()) {
+                        x.put(c.getKey(), c.getValue().getMarkCd());
+                    }
+                    m.put(e.getKey(), x);
+                }
+                this.marks = m;
+            }
+        }
+
+        boolean isFor(SysUser me) {
+            return me != null && empNo != null && empNo.equals(me.getEmpNo());
+        }
+
+        Map<String, String> marksOf(String bid) {
+            if (marks == null) {
+                Map<String, Map<String, String>> m = new HashMap<String, Map<String, String>>();
+                for (com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck c : svc.prepMapper.selectStageMarks()) {
+                    Map<String, String> x = m.get(c.getBidCaseId());
+                    if (x == null) {
+                        x = new HashMap<String, String>();
+                        m.put(c.getBidCaseId(), x);
+                    }
+                    x.put(c.getColCd(), c.getMarkCd());
+                }
+                marks = m;
+            }
+            Map<String, String> x = marks.get(bid);
+            return x == null ? new HashMap<String, String>() : x;
+        }
+
+        OrgScope.Reach reach(SysUser me) {
+            return reach != null ? reach : svc.org.reach(me);
+        }
+
+        Set<String> team(SysUser me) {
+            if (!teamDone) {
+                team = svc.salesTeamEmpNos(me);
+                teamDone = true;
+            }
+            return team;
+        }
+    }
+
+    /** 목록 한 번용 꾸러미 — reach·caseDepts 는 그 목록이 이미 계산한 값을 넘긴다(null 이면 꾸러미가 처음 필요할 때 읽는다). */
+    public HistoryProbe historyProbe(SysUser me, OrgScope.Reach reach, Map<String, String> caseDepts) {
+        return new HistoryProbe(this, me, reach, caseDepts, null);
+    }
+
+    /** 위와 같되, 호출한 목록이 이미 읽은 단계 체크 맵(건 → 칸 → 체크)을 넘겨 전체 표 읽기를 한 번 더 하지 않는다. */
+    public HistoryProbe historyProbe(SysUser me, OrgScope.Reach reach, Map<String, String> caseDepts,
+                                     Map<String, Map<String, com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck>> stageMarks) {
+        return new HistoryProbe(this, me, reach, caseDepts, stageMarks);
+    }
+
+    /** 184-2 — 건 번호로 historyReadable(이사회 자료처럼 사전준비 행을 따로 읽지 않는 경로). 번호가 이상하거나 행이 없으면 false. */
+    public boolean historyReadableCase(SysUser me, String bidCaseId) {
+        if (bidCaseId == null || bidCaseId.isEmpty() || bidCaseId.length() > 64) {
+            return false;
+        }
+        BidPrep p = prepMapper.selectPrep(bidCaseId);
+        return p != null && historyReadable(me, p);
     }
 
     /**
@@ -981,7 +1081,7 @@ public class BidAssignmentService {
         }
         if (PrepService.CANCELLED.equals(st)) {
             if (p.getOpenedAt() == null) {
-                return p.getConfirmedBy() != null && team.contains(p.getConfirmedBy());
+                return beforeOpenInSet(p, team);
             }
             return org.countEverAssignedAny(bid, team) > 0;   // 묶음 단위 1회 질의(옛 담당이 한 명이라도 묶음에 있는가)
         }
@@ -989,6 +1089,11 @@ public class BidAssignmentService {
             return activeInTeam(bid, team);
         }
         return false;
+    }
+
+    /** 184 S8 — 개설 전에 닫은 건(CANCELLED·OPENED_AT 없음)의 팀 = 확정자. caseInSet 과 CaseHistoryService.visible 이 같이 쓴다(한 자리). 옛 배정 행은 보지 않는다. */
+    static boolean beforeOpenInSet(BidPrep p, Set<String> team) {
+        return p != null && team != null && p.getConfirmedBy() != null && team.contains(p.getConfirmedBy());
     }
 
     /**
