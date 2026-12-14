@@ -162,7 +162,7 @@ test('대기 패널: 예상 공고일 확인 묶음(순서·줄·추정 칩·잘
   // 실패·권한 없음·불러오는 중
   assert.ok(mk({ status: 'error', items: [] }).indexOf('예상 공고일 확인<span class="n">—</span></summary><p class="pt-none">불러오지 못함</p>') > 0);
   assert.ok(mk({ status: 'denied', items: [] }).indexOf('예상 공고일 목록 권한 없음') > 0);
-  assert.ok(mk({ status: 'loading', items: [] }).indexOf('불러오는 중') > 0);
+  assert.ok(mk({ status: 'loading', items: [] }).indexOf('sk-item') > 0 && mk({ status: 'loading', items: [] }).indexOf('불러오는 중') < 0);
   assert.ok(mk({ status: 'error', items: [] }).indexOf('기다리는 결재나 확인할 일이 없습니다.') < 0);
   // 합계에 due 줄 수가 들어간다(실패면 0)
   assert.strictEqual(portal.waitTotal({ appr: { n: 1, status: 'ok' }, due: { status: 'ok', items: [1, 2] }, judge: { status: 'ok', items: [1] }, assign: ok0 }), 4);

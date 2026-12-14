@@ -1931,6 +1931,11 @@
     return ok;
   };
 
+  const skel = (typeof require === 'function' && typeof module !== 'undefined') ? require('./skel.js') : root.skel;
+  // 기관 목록 로딩 스켈레톤(규격 6절 ⑤: 6줄 — .db-row 안 이름 55%·칩 56px·한 줄 설명 70%)
+  const DB_SK = skel.listHtml(6, { listTag: 'ul', itemTag: 'li', itemCls: 'db-row' }, function (i) {
+    return '<span class="nm">' + skel.line(0.55, i) + '</span>' + skel.chip(56) + '<span class="meta">' + skel.line(0.7, i) + '</span>';
+  });
   const SKELETON =
     '<section id="db-root" aria-label="입찰 공고 현황">' +
     '<div class="db-top"><h2>입찰 공고 현황</h2><span class="sub">전국 공고와 입찰 예정(예상 공고현황과 같은 기관)</span><span class="meta">기준일 <b id="db-asof"></b></span></div>' +
@@ -1942,7 +1947,7 @@
     '<fieldset class="db-per" id="db-per"></fieldset><fieldset class="db-per" id="db-ovview" hidden></fieldset><div class="db-filters" id="db-filters">' +
     '<input id="db-q" type="search" placeholder="기관명 검색" aria-label="기관명 검색"><select id="db-region" aria-label="지역"></select>' +
     '<select id="db-type" aria-label="기관 종류" style="display:none"></select></div></div>' +
-    '<div class="db-scroll" id="db-scroll" role="tabpanel" aria-busy="true"><p class="db-state" aria-busy="true">기관 목록을 불러오는 중입니다…</p></div>' +
+    skel.srHtml('기관 목록') + '<div class="db-scroll" id="db-scroll" role="tabpanel" aria-busy="true">' + DB_SK + '</div>' +
     '<div class="db-foot" id="db-foot"></div></section>' +
     '<section class="db-pane" id="db-pane" aria-labelledby="db-name"></section></div></section>';
 
@@ -2026,7 +2031,7 @@
     LIST = dataList();
     M = dash.model(LIST, todayDate());
     const sc = $('db-scroll');
-    if (sc) sc.setAttribute('aria-busy', 'false');
+    if (sc) skel.sync(sc, false, '');   // aria-busy 해제 + 틀 앞 sr 문구 제거. renderList가 몸통을 이미 갈아 끼웠다
     const rootEl = $('db-root');
     if (rootEl) rootEl.setAttribute('aria-busy', 'false');
     fillFilters();

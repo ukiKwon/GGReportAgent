@@ -12,6 +12,7 @@
   const prep = isNode ? require('./prep.js') : root.prep;
   const guide = isNode ? require('./guide.js') : root.guide;
   const tblEmpty = isNode ? require('./tblempty.js') : root.tblEmpty;
+  const skel = isNode ? require('./skel.js') : root.skel;
 
   function esc(s) { return logic.esc(s == null ? '' : s); }
   function str(v) { return v == null ? '' : String(v); }
@@ -35,7 +36,6 @@
   const T = {
     title: '제안 준비 현황',
     hint: '— 제안 확정한 기관의 준비 진행을 칸마다 봅니다. 담당 기관의 칸을 눌러 체크하세요.',
-    loading: '불러오는 중…',
     retry: '다시 시도',
     loadErr: '제안 준비 현황을 불러오지 못했습니다.',
     refresh: '새로 고침',
@@ -766,6 +766,14 @@
     return h + '</tr>';
   };
 
+  // 로딩 스켈레톤(규격 6절 ③): 고정 이름 칸에 막대 하나, 상태 칸은 흰 칸과 격자선만(칸마다 네모를 그리면 바둑판이 된다). 열을 아직 모르면(첫 로드) '기관' 모서리 칸만 진짜로 그린다.
+  pb.skeletonHtml = function (m, n) {
+    const infos = m && Array.isArray(m.columns) && m.columns.length ? pb.colInfos(m.columns, m.groups) : [];
+    const cols = [{ th: true, kind: 'line', w: 0.6 }].concat(infos.map(function () { return { kind: 'none' }; }));
+    return '<table class="pb-t"><colgroup><col class="c-name">' + infos.map(function (i) { return '<col class="' + (i.kind === 'NOTICE' ? 'c-notice' : has(SIDE_KEYS, i.cd) ? 'c-dl' : 'c-mk') + '">'; }).join('') + '</colgroup>' +
+      (infos.length ? pb.headHtml(m.columns, m.groups) : '<thead><tr><th class="pb-corner sk-head" scope="col" rowspan="2">기관</th></tr></thead>') +
+      skel.rowsHtml(cols, n || 5) + '</table>';
+  };
   // m: { columns, groups, marks, rows(거른 뒤), today, pending, failed }
   pb.tableHtml = function (m) {
     const infos = pb.colInfos(m.columns, m.groups);
@@ -800,7 +808,7 @@
   // 아래는 DOM 배선 — prep.js가 show()를 부를 때만 실행된다(노드 테스트 대상 아님).
   // ════════════════════════════════════════════════════════════════
   function fresh() {
-    return { data: null, state: 'idle', q: '', scope: '', teamResolved: true, announce: false, ended: false, at: '', refreshing: false, pending: {}, failed: {}, errText: '', noteInst: null,
+    return { data: null, head: null, gate: null, state: 'idle', q: '', scope: '', teamResolved: true, announce: false, ended: false, at: '', refreshing: false, pending: {}, failed: {}, errText: '', noteInst: null,
              pos: { r: 0, c: 0 }, seq: 0, hooks: null, scroll: null, menu: null, touched: false };
   }
   let B = fresh();
@@ -841,6 +849,7 @@
     if (b) { b.textContent = B.refreshing ? T.refreshing : T.refresh; if (B.refreshing) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled'); }
     const e = el('pb-ended'); if (e) e.checked = B.ended;
     const sec = el('pp-board'); if (sec) sec.setAttribute('aria-busy', B.state === 'loading' ? 'true' : 'false');
+    skel.sync(el('pb-scroll'), B.state === 'loading' || B.refreshing, B.state === 'loading' ? '제안 준비 현황' : '');
   }
   // 조회 범위 세그먼트: 눌린 단추(aria-pressed). 범위를 아직 모르면 내 작업으로 보인다.
   function paintScope() {
@@ -872,7 +881,7 @@
     if (!box) return;
     const keep = { l: box.scrollLeft, t: box.scrollTop };
     closeMenu(false);
-    if (B.state === 'loading') box.innerHTML = stateBox(T.loading, '');
+    if (B.state === 'loading') box.innerHTML = pb.skeletonHtml(B.head, 5);   // 오류·로그인·권한 없음만 wf-empty 글로 남는다
     else if (B.state === 'err') box.innerHTML = stateBox(T.loadErr, '<button type="button" data-pb="retry">' + esc(T.retry) + '</button>');
     else if (B.state === 'login') box.innerHTML = stateBox(prep.T.login, '');
     else if (B.state === 'forbidden') box.innerHTML = stateBox(T.forbidden(B.hooks && B.hooks.roleLabel), '');
@@ -963,10 +972,14 @@
     const hooks = B.hooks;
     if (!hooks) return;
     const token = B.seq = ++reqSeq;
+    if (!B.gate) B.gate = skel.gate({ slow: function (on) { skel.slowBand(el('pb-scroll'), on); } });
+    B.gate.start(B.data ? 'refresh' : 'first');
     if (!B.data) { B.state = 'loading'; paintAll(); } else { B.refreshing = true; paintMeta(); }
     hooks.req('GET', pb.boardUrl(B.scope, B.ended), undefined, ui(button)).then(function (d) {
       if (token !== B.seq) return;
+      B.gate.end();
       B.data = normalize(d);
+      B.head = { columns: B.data.columns, groups: B.data.groups };   // 범위 전환 때 머리를 진짜로 그리려고 기억한다
       if (B.data.scope) B.scope = B.data.scope;   // 첫 응답(scope 없이 요청)이면 역할 기본값이 여기서 정해진다
       B.teamResolved = B.data.teamResolved;
       B.state = 'ok';
@@ -983,6 +996,7 @@
       restoreScroll();
     }).catch(function (e) {
       if (token !== B.seq) return;
+      B.gate.end();
       B.refreshing = false;
       B.announce = false;
       const st = e && e.status;
@@ -1236,6 +1250,7 @@
   // 계정이 바뀌면 이전 계정의 표·거르기·저장 중 표시를 버린다.
   pb.reset = function () {
     closeMenu(false);   // 옛 B.menu가 살아 있을 때 먼저 닫는다
+    if (B.gate) B.gate.end();   // 로딩 중 계정이 바뀌면 옛 8초 타이머·느림 띠를 정리한다(qa F2)
     B = fresh();
     if (typeof document === 'undefined') return;
     const box = el('pb-scroll'); if (box) box.innerHTML = '';

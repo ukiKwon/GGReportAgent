@@ -749,7 +749,7 @@
   #login-view .login-card input, #login-view .login-card select { height:48px; padding:0 14px; font:16px var(--lg-sans); width:100%;
                   color:var(--fg); background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r); }
   #login-view .login-card input[aria-invalid="true"] { border-color:var(--red); }
-  .login-msg { min-height:20px; margin:-4px 0 0; font-size:13px; color:var(--red); }
+  .login-msg { min-height:20px; margin:-4px 0 0; font-size:14px; color:var(--red); }
   .login-actions { display:flex; gap:12px; align-items:center; }
   #login-view .lg-primary { flex:1; height:48px; padding:0 14px; border:0; border-radius:var(--r); background:#545045; color:#fff;
              font:700 16px var(--lg-sans); cursor:pointer; transition:background-color .2s; }
@@ -1311,7 +1311,6 @@
                           background:var(--accent-color); vertical-align:1px; }
   .tb-turn.wait { color:var(--muted); font-weight:400; }
   .tb-desc { display:block; word-break:keep-all; }
-  .tb-note { margin:8px 0 0; color:var(--muted); }
   .tb-key { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin:10px 0 0; color:var(--muted); }
   .dg-pkg-head { margin-bottom:8px; }
   .dg-pptx { font-size:14px; color:var(--muted); }
@@ -2344,6 +2343,25 @@
   table tbody tr.tb-empty.tb-empty:hover > * { background:transparent; }
   .tb-empty-in { display:inline-flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:6px 12px; max-width:100%; }
   .tb-empty-in > button { height:32px; padding:0 12px; font-size:14px; }
+  /* 스켈레톤 로딩(DESIGN '스켈레톤 로딩', js/skel.js) — 값 자리에만 --bg 막대, 상태 색·:root 변수 새로 없음 */
+  .sk-line, .sk-chip, .sk-fig { display:inline-block; vertical-align:middle; max-width:100%; background-color:var(--bg); border-radius:var(--r-sm); }
+  .sk-line { height:.8em; }
+  .sk-chip { height:24px; border-radius:var(--r); }
+  .sk-fig { width:64px; height:28px; border-radius:var(--r); }
+  .sk-chips { display:inline-flex; gap:6px; }
+  tbody.sk-rows .sk-stack { display:flex; flex-direction:column; gap:.7em; padding:.35em 0; align-items:center; }
+  tbody.sk-rows td.l .sk-stack { align-items:flex-start; }
+  .pb-t tbody.sk-rows th { box-sizing:border-box; height:62px; }
+  .pb-t thead th.pb-corner.sk-head { box-sizing:border-box; height:72px; }   /* 첫 로드 머리는 줄이 하나라 rowspan=2 규칙이 안 먹는다 — 실제 2단 머리 높이(72px)를 직접 준다 */
+  .sk-list { list-style:none; margin:0; padding:0; }
+  .sk-item, tbody.sk-rows tr.sk-row { pointer-events:none; }
+  tbody.sk-rows tr.sk-row:hover > * { background:transparent; }
+  .sk-line, .sk-chip, .sk-fig { background-image:linear-gradient(90deg, transparent, color-mix(in srgb, var(--panel) 55%, transparent), transparent);
+    background-size:600px 100%; background-repeat:no-repeat; background-attachment:fixed; background-position:-600px 0; animation:skSweep 2s linear 400ms infinite; }
+  @keyframes skSweep { from { background-position:-600px 0; } to { background-position:100vw 0; } }
+  @media (prefers-reduced-motion: reduce) { .sk-line, .sk-chip, .sk-fig { animation:none; background-image:none; } }
+  @media (forced-colors: active) { .sk-line, .sk-chip, .sk-fig { forced-color-adjust:none; background:GrayText; } }
+  #pp-board [data-sk-slow] > .gd-band { margin:0; padding:8px 20px; border-radius:0; border-width:0 0 1px; }   /* 제안 준비 현황 카드 안에서는 #pb-note와 같은 줄 모양 */
   .ap-empty-t { margin:0; font-size:14px; color:var(--muted); text-align:left; }
   .ad-badge { display:inline-block; font-size:14px; padding:1px 8px; border-radius:var(--r); border:1px solid var(--line-strong); color:var(--muted); }
   .ad-badge.active, .ad-badge.ok { color:var(--blue); border-color:var(--blue); }   /* 정상 상태 = 파랑(틸은 상호작용 전용) */
@@ -4192,6 +4210,14 @@
   .dlg-req { margin-left:2px; color:var(--red); font-weight:700; }
   .dlg input[aria-invalid="true"], .dlg select[aria-invalid="true"], .dlg textarea[aria-invalid="true"] { border-color:var(--red); box-shadow:inset 0 0 0 1px var(--red); }
   .dlg-ferr { margin:4px 0 0; font-size:14px; line-height:1.5; color:var(--red); }
+  /* 입력 오류 흔들기(사용자 12-15, 규격 design-reviewer 12-14) — js/dlg.js dlg.shake 가 .is-shake 를 붙이고 400ms(감소 설정 650ms) 뒤 뗀다.
+     translateX 만, 칸 하나·1회. 키프레임 이름(ferr*)은 스켈레톤(skSweep·sk-*)과 겹치지 않는다. */
+  @keyframes ferrShake { 0%, 100% { transform:none; } 15% { transform:translateX(-4px); } 35% { transform:translateX(4px); } 55% { transform:translateX(-3px); } 75% { transform:translateX(2px); } 90% { transform:translateX(-1px); } }
+  @keyframes ferrTint { 0% { background-color:color-mix(in srgb, var(--red) 8%, var(--panel)); } 100% { background-color:var(--panel); } }
+  .is-shake { animation:ferrShake 320ms cubic-bezier(.36,.07,.19,.97) 1; }
+  @media (prefers-reduced-motion:reduce) { .is-shake { animation:ferrTint 600ms steps(1, end) 1; } }
+  /* .dlg 밖 폼(대결 설정·사용자 등록)의 칸 오류 — 팝업 안 규칙(.dlg input[aria-invalid])과 같은 모양 */
+  .ad-toolbar [aria-invalid="true"], .ad-form [aria-invalid="true"] { border-color:var(--red); box-shadow:inset 0 0 0 1px var(--red); }
   /* 화면 상태 줄 .st-line — alert()/confirm() 대체(11-23, js/dlg.js dlg.line). 새 변수·새 색 없음 */
   .st-line { margin:0; font-size:14px; line-height:1.5; color:var(--muted); word-break:keep-all; }
   .st-line.st-err { color:color-mix(in srgb, var(--red) 72%, var(--fg)); }
@@ -5806,7 +5832,7 @@ review, the verdict, and DESIGN.md
           <input id="login-id" name="username" autocomplete="username" inputmode="text" placeholder="사번 7자리" aria-describedby="login-msg">
         </label>
         <label>비밀번호
-          <input id="login-pw" name="password" type="password" autocomplete="current-password">
+          <input id="login-pw" name="password" type="password" autocomplete="current-password" aria-describedby="login-msg">
         </label>
         <label>임시 계정 (팀·직위)
           <select id="login-role"></select>
@@ -6269,6 +6295,7 @@ review, the verdict, and DESIGN.md
 <!-- 순수 로직 -->
 <script src="js/dlg.js"></script>
 <script src="js/tblempty.js"></script>
+<script src="js/skel.js"></script>
 <script src="js/timesel.js"></script>
 <script src="js/logic.js"></script>
 <script src="js/guide.js"></script>

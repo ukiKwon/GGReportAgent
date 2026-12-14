@@ -353,7 +353,7 @@ test('goalTableHtml: 표 구조(caption·colgroup·머리 7열), 상태별 문�
   assert.ok(ok.indexOf('hb-nm') < ok.indexOf('rowgroup'));
   const M = kbb.GOAL_MSG;
   const tb = function (st, code) { return kbb.goalTableHtml(Object.assign({}, base, { st: st, code: code })); };
-  assert.ok(tb('loading').indexOf('aria-busy="true"><p class="db-state">목표 기관을 불러오는 중입니다…</p>') > 0);
+  assert.ok(tb('loading').indexOf('<tbody class="sk-rows" aria-hidden="true">') > 0 && tb('loading').indexOf('불러오는 중') < 0 && tb('loading').indexOf('class="emp"') < 0);
   assert.ok(tb('offline').indexOf('목표 기관은 서버에 저장됩니다. 서버에 연결되면 보입니다.') > 0);
   assert.ok(tb('denied', 403).indexOf('목표 기관을 볼 권한이 없는 계정입니다. 관리자에게 권한을 요청하세요.') > 0);
   assert.ok(tb('denied', 401).indexOf('로그인이 필요합니다. 다시 로그인하세요.') > 0);

@@ -947,7 +947,7 @@
     function canWriteNow() { return !isHead() && !!(M && M.data && M.data.viewer && M.data.viewer.can_write === true); }
     function liveDirty() { return env.write && env.write.dirty ? env.write.dirty() : 0; }
     function filtered() { const f = L.f; return !!(f.q.trim() || f.status || f.year || f.assignee.trim()); }
-    function focusNode(n) { if (n && !n.disabled && n.focus) n.focus(); }
+    function focusNode(n, shake) { if (n && !n.disabled && n.focus) { n.focus(); if (shake && root.dlg && root.dlg.shake) root.dlg.shake(n); } }
     function byAttr(scope, sel, attr, val) {
       if (!scope) return null;
       const l = scope.querySelectorAll(sel);
@@ -1327,9 +1327,9 @@
         if (x.ok) { afterOk(kind, x, seen); return; }
         const e = mat.actError(kind, x);
         if (e.type === 'field' && kind === 'result' && cur.ui.res) {
-          cur.ui.res.error = e.text; cur.ui.res.errField = e.field; drawMat(true); focusNode($('bd-m-mdate'));
+          cur.ui.res.error = e.text; cur.ui.res.errField = e.field; drawMat(true); focusNode($('bd-m-mdate'), true);
         } else if (e.type === 'field' && kind === 'rework' && cur.ui.rw) {
-          cur.ui.rw.busy = false; cur.ui.rw.error = e.text; drawMat(true); drawModal(); focusNode($('bd-m-rw-reason'));
+          cur.ui.rw.busy = false; cur.ui.rw.error = e.text; drawMat(true); drawModal(); focusNode($('bd-m-rw-reason'), true);
         } else {
           cur.ui.open = ''; cur.ui.err = e.type === 'box' ? e : { type: 'box', title: '처리하지 못했습니다.', hint: e.text, btns: [['refresh', '새로 고치기']] };
           if (cur.ui.rw) { cur.ui.rw = null; drawModal(); }
@@ -1350,8 +1350,8 @@
       if (sel) r.result = sel.value;
       if (dt) r.date = dt.value;
       if (!r.date) {   // 의결 예정·가결·부결 모두 개최일 필수 — 요청하지 않고 칸 오류로 알린다
-        r.error = '개최일을 입력해 주세요.'; r.errField = 'date';
-        drawMat(true); focusNode($('bd-m-mdate'));
+        r.error = dt && root.dlg && root.dlg.dateState && root.dlg.dateState(dt) === 'bad' ? root.dlg.dateBadMsg('개최일') : '개최일을 입력해 주세요.'; r.errField = 'date';   // 적다 만 날짜는 문구로 구분
+        drawMat(true); focusNode($('bd-m-mdate'), true);
         return;
       }
       const p = { result: r.result, date: r.date };

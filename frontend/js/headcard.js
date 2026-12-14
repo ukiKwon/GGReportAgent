@@ -1076,7 +1076,7 @@
     let reason = '';
     if (p.reason) {
       reason = trim((q('#hc-reason') || {}).value);
-      if (!reason) { setMsg('사유를 적으세요.', true); const r = q('#hc-reason'); if (r) { r.setAttribute('aria-invalid', 'true'); r.focus(); } return; }
+      if (!reason) { setMsg('사유를 적으세요.', true); const r = q('#hc-reason'); if (r) { r.setAttribute('aria-invalid', 'true'); r.focus(); if (root.dlg && root.dlg.shake) root.dlg.shake(r); } return; }
       if (reason.length > hc.REASON_MAX) { setMsg('사유는 ' + hc.REASON_MAX + '자 이내로 적으세요.', true); return; }
     }
     if (p.act === 'reject-item') {

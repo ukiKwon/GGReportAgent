@@ -471,6 +471,7 @@
   }
   function say(t, bad) { if (H && H.say) H.say(t, bad); }
   function focusSel(sel) { const el = H && H.body.querySelector(sel); if (el && el.focus) { el.focus(); return true; } return false; }
+  function shakeSel(sel) { const el = H && H.body.querySelector(sel); if (el && root.dlg && root.dlg.shake) root.dlg.shake(el); }
   function paintHint() {
     if (!S || !S.agent || !H.head) return;
     const hint = H.head.querySelector('.dg-hint');
@@ -564,7 +565,7 @@
     const inp = H.body.querySelector('#cr-reason');
     if (inp) a.reason = inp.value;
     const bad = pc.reasonCheck(a.reason);
-    if (bad) { a.invalid = true; paint(); say(bad, true); focusSel('#cr-reason'); return; }
+    if (bad) { a.invalid = true; paint(); say(bad, true); focusSel('#cr-reason'); shakeSel('#cr-reason'); return; }
     const it = S.items.filter(function (x) { return x.req_key === a.key; })[0] || {};
     const st = S, idx = rowIndex(a.key), ex = a.kind === 'exclude';
     a.invalid = false; st.busy = 'close'; paint(); say('');
@@ -581,7 +582,7 @@
       }
       if (r.ok) { say(pc.resultText(res && res.result_cd) + ' 목록을 다시 불러왔습니다.', true); st.ask = null; load(function () { focusRowAt(idx); }); pc.refreshBadge(true); return; }
       say(pc.errorText(r.status, r.code, ''), true);
-      if (r.status === 400) { a.invalid = true; paint(); focusSel('#cr-reason'); }
+      if (r.status === 400) { a.invalid = true; paint(); focusSel('#cr-reason'); shakeSel('#cr-reason'); }
       else { st.ask = null; load(); }
     });
   }

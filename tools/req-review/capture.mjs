@@ -18,7 +18,7 @@ const login=async a=>{
     await c.ev(`localStorage.clear();sessionStorage.clear();0`); await c.nav('http://localhost:8080/');
     if(!await waitFor(`document.getElementById('login-id')&&document.getElementById('login-go')&&document.querySelectorAll('#side-nav .nav-item').length`,15000)) continue;
     const n0=await navCount();   // 로그인 전(둘러보기 수준) 항목 수
-    await c.ev(`document.getElementById('login-id').value='${a}';document.getElementById('login-go').click();0`);
+    await c.ev(`document.getElementById('login-id').value='${a}';document.getElementById('login-pw').value='review';document.getElementById('login-go').click();0`);
     if(await waitFor(`document.getElementById('login-view').classList.contains('hidden')`,8000)){
       await waitFor(`document.querySelectorAll('#side-nav .nav-item').length!==${n0}`,8000);
       let last=-1,same=0;for(let t=0;t<12000&&same<3;t+=400){const n=await navCount();same=(n>0&&n===last)?same+1:0;last=n;await c.sleep(400);}

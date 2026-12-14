@@ -1907,7 +1907,11 @@
       }
       if (!f) f = body.querySelector('[data-title="' + p.i + '"]');
     }
-    if (f && !f.disabled) f.focus();
+    if (!f || f.disabled) return;
+    // 도착한 칸에는 칸 표시(빨간 테두리·describedby)도 붙인다 — 흔들기가 유일한 신호가 되지 않게(qa F2). 표 제목 칸으로 갈 때는 칸 오류가 아니라 포커스만.
+    if (f.hasAttribute && f.hasAttribute('data-title')) f.focus();
+    else if (root.dlg && root.dlg.flag) root.dlg.flag(f, { focus: true });
+    else f.focus();
   }
 
   // 인라인 확인의 [확인]으로만 불린다. 확인 뒤에도 검증을 한 번 더 한다.

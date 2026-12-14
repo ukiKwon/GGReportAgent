@@ -171,17 +171,18 @@ test('boardHtml: 비면 머리줄과 빈 행 1줄(colspan 7, 문구) + 안내, �
   const row = h.slice(h.indexOf('<tr class="tb-empty">'), h.indexOf('</tr>', h.indexOf('<tr class="tb-empty">')));
   assert.strictEqual((row.match(/<td/g) || []).length, 1);
   assert.ok(row.indexOf('<td colspan="7">') >= 0 && row.indexOf('배정받은 작업이 없습니다.') > 0 && row.indexOf('—') < 0);
-  assert.match(h, /배정받은 제안서 작업이 없습니다/);
-  assert.match(dg.boardHtml({ team: '영업', counts: {}, items: [] }, 'team', TODAY, null), /우리 팀 범위에 보이는 제안서 작업이 없습니다/);
-  assert.match(dg.boardHtml({ team: null, counts: {}, items: [] }, 'mine', TODAY, null), /이 계정에는 작업함에서 맡는 제안서 작업이 없습니다/);
+  assert.ok(h.indexOf('tb-note') < 0);
+  assert.match(dg.boardHtml({ team: '영업', counts: {}, items: [] }, 'team', TODAY, null), /우리 팀에 배정된 작업이 없습니다\./);
+  assert.match(dg.boardHtml({ team: null, counts: {}, items: [] }, 'mine', TODAY, null), /이 계정에는 맡는 작업이 없습니다\./);
   assert.doesNotThrow(function () { dg.boardHtml(null, 'mine', TODAY, null); });
 });
 
-test('boardHtml 빈 상태(NEXT 178): 안내는 하단 띠(.gd-foot)로, 배정 승인 때 작업이 생긴다고 알린다', function () {
+test('boardHtml 빈 상태: 표 아래 문장(tb-note)은 없다 — 빈 줄 문구 한 번만(디자이너 12-14 P2)', function () {
   const h = dg.boardHtml({ team: '영업', counts: { mine: 0, team: 0 }, items: [] }, 'mine', TODAY, null);
-  assert.ok(/<p class="gd-foot tb-note" role="status">/.test(h));
-  assert.ok(h.indexOf('제안서 담당자 배정이 승인되면 작업이 생겨 여기에 나타납니다.') > 0 && h.indexOf('제안팀 구성·배정에서 담당으로') < 0);
-  assert.ok(/<p class="gd-foot tb-note" role="status">보이는 범위에 제안서 작업이 없습니다\./.test(dg.boardHtml({ team: '영업', counts: {}, items: [], read_only: true }, 'team', TODAY, null)));
+  assert.ok(h.indexOf('tb-note') < 0 && h.indexOf('gd-foot') < 0);
+  assert.strictEqual((h.match(/배정받은/g) || []).length, 1);
+  const ro = dg.boardHtml({ team: '영업', counts: {}, items: [], read_only: true }, 'team', TODAY, null);
+  assert.ok(ro.indexOf('보이는 범위에 작업이 없습니다.') > 0 && ro.indexOf('tb-note') < 0);
 });
 
 test('renderBoard: 컨테이너에 표를 넣는다', function () {
@@ -192,7 +193,7 @@ test('renderBoard: 컨테이너에 표를 넣는다', function () {
 
 test('배선(정적): /tasks/board 로 바뀌고 옛 /tasks?team= 호출은 없다', function () {
   assert.doesNotMatch(DG, /\/tasks\?team=/);
-  assert.match(DG, /fetch\(designer\.boardUrl\(asked\)\)/);
+  assert.match(DG, /skel\.get\(designer\.boardUrl\(asked\)\)/);
   assert.match(DG, /if \(asked !== scope\) return;/);
   assert.doesNotMatch(DG, /dg-item|renderList/);
 });

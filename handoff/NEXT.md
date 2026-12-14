@@ -141,6 +141,7 @@
 - **현재**: `PUT /menus` 관리자 한정·보안 헤더·오류 문구 일반화·업로드 한도·`Pii.java` 검출 보강을 적용했다(2026-10-30). 사용자 결정 3건은 반영됐다: ① 회사 SSO 사용 ② 개인정보 든 파일 업로드 차단 ③ 감사 로그 보존은 ISMS 규칙대로. 이사회 자료 업로드·초안 경로에는 `Pii.scan`이 연결됐다(2026-11-05); `TaskFiles`·기관 CSV는 아직.
 - **다음 한 걸음**: 정보보호·인프라에 SSO 연동 방식(게이트웨이 `REMOTE_USER`/헤더 vs WAS SSO)과 감사 로그 보존 기간을 문의한다(사용자만 할 수 있음). 회신 뒤 `Actor` verified 필수화 → `X-User-Id` 일괄 교체 → `GET /accounts` 제거, 개인정보 업로드 차단은 `TaskFiles`·기관 CSV에 `Pii.scan` 연결(응답엔 종류·건수만).
 - **자세히**: 전체본 '### 35.' 절 — "SSO 이후 작업"·"개인정보 업로드 차단 구현", 적용 후 확인 ⓐ~ⓔ(서버 재시작, `X-Frame-Options` iframe 영향 등).
+- **12-15 추가(스켈레톤 세션)**: 화면은 비밀번호를 필수로 받지만(사용자 12-15) 서버로 보내지도 검증하지도 않음 — 실제 사내 비밀번호를 넣지 말 것, `autocomplete="current-password"`로 브라우저 저장 제안이 뜰 수 있음. SSO 때 autocomplete·401 문장·캡처 도구(`tools/req-review/capture.mjs:21`·`stories.mjs:26` 고정 값 review) 함께 정리. 근거 handoff/agents/security/ 12-15 PUSH-GATE 보고.
 
 ### 36. 메뉴별 DB 추가 설계 — **기획·데이터 1단계 완료, 사용자 결정 7건 확정(2026-11-02), 백엔드 스키마 설계는 이사회 자료(NEXT 37) 다음** [담당: planner → data-auditor → backend-dev]
 - **현재**: 보고서 `handoff/agents/planner/2026-11-02_메뉴별_DB설계_기획.md`·`handoff/agents/data-auditor/2026-11-02_메뉴별_DB설계_데이터원천.md`와 사용자 결정(기관 정본=DB·기관 키=ID+별칭표·1차 범위=기관 중심 등)이 있다. NEXT 37 서버 MVP가 끝나(2026-11-02) 착수 조건은 충족됐다.
@@ -951,7 +952,8 @@
 - 현재: 수집·로컬 적재 끝(학력4·경력15·사진, 75a33ab5·2c382bb9). load_heads.py가 경력 시작·끝·재직중을 보내게 고침(서버가 경력 시작 연월 필수 — 11-20 규칙). 남은 것: ①2020-01 이후 경력(KIAPS 단장 기간 등) 미확인 ②지자체 120건 경력이 같은 문제로 빠졌는지 확인·재적재 ③개발원 레코드 contractEnd에 공고일이 들어간 듯(낙찰 결과 재확인) ④.gitignore `**/heads.json`과 실제 추적 상태 불일치 ⑤사진 공공누리 조건 미확인(로컬 전용 유지).
 - 12-15 data-auditor: heads.json 지자체 경력은 글자형이라(from 없음) 서버가 400으로 거절했을 가능성 큼(약 110곳) — load_heads 그대로 재실행은 소용없고, 글자 속 '(YYYY.MM~YYYY.MM)'을 기간으로 풀지 planner 결정 필요. ③ contractEnd=공고일 확인(낙찰 결과는 아직 못 봄). 근거 handoff/agents/data-auditor/ 12-14 22시대 보고.
 - 12-15 planner: 경력 기간 풀기 규칙 정함(handoff/agents/planner/2026-12-14_2342_abb18e80.md 4절 ③ — 끝 괄호의 연·월 범위만, 낱말 붙은 연도·대수는 안 풂, 열린 끝은 현 직위와 같을 때만 현직). 자동으로 풀리는 기관은 6곳 안팎. 화면규칙은 입찰 현황판.md '기관장 카드'에 반영.
-- 다음 한 걸음: Q-다(기간 없는 경력 줄) 답 → collector/heads/load_heads.py 수정(main, collector는 메인 담당) → 로컬 DB 경력 0건 기관 수 SQL → 재적재. ④⑤는 security가 볼 때 같이. 시연 PC 적재는 docs/시험안내/2026-12-14_1346_main_수치모델개발원_기관장.html 절차.
+- 12-15 새벽 Q-다 ⓑ 답: 기간 없는 수집 경력은 글자 그대로 싣고 기간 '미상', 목록 맨 뒤. 시작 연도 필수는 손 입력 때만(수집 줄을 고쳐 저장하면 손 입력). 낱말 붙은 연도('재보궐'·'명예퇴직')도 미상으로 싣는다. 풀기 규칙은 입찰 현황판.md '기관장 카드' 그대로(planner aa15bbbd 4절 3)).
+- 다음 한 걸음: ~~Q-다 답 →~~ backend-dev(sonnet) — 경력 저장에서 '수집 적재' 경로만 시작 없음 허용(손 입력 400 유지)·미상 줄 정렬 맨 뒤 / main — collector/heads/load_heads.py에 풀기 규칙+미상 적재(collector는 메인 담당) → 로컬 DB 경력 0건 기관 수 SQL → 재적재 → data-auditor 대조(풀린 줄·미상 줄 수). ④⑤는 security가 볼 때 같이. 시연 PC 적재는 docs/시험안내/2026-12-14_1346_main_수치모델개발원_기관장.html 절차.
 - 자세히: handoff/2026-12-14_summary.md `## Session 14:10`, 출처 kiaps.org/about/greetings·기상청 2020-01-20 보도자료(대전지방기상청 notice 10928), 관련 77절 '기관장 프로필 과제'.
 
 ### 190. 시나리오 재시험 이월 — 날짜 키 판정·사번 모양·목록 열람 범위·상태 이름 문구 (12-14) [담당: backend-dev-write(sonnet) / data-auditor(sonnet) / planner]
@@ -987,11 +989,17 @@
 - 자세히: handoff/agents/frontend-dev/2026-12-14_1825_a53980c9.md·_2.md, 같은 날 security·design-reviewer PUSH-GATE 보고(handoff/agents/security/·design-reviewer/ 19시대), summary handoff/2026-12-14_summary.md `## Session 19:10`.
 
 ### 196. 디자이너 없는 팀의 제안서 마무리 흐름 [담당: planner → backend-dev(opus) → design-reviewer] (사용자 12-14 밤3)
-- 현재: Q1 ⓐ·Q2(배정 필수 아님)·Q3(대학교팀·병원팀 분리) 답 받음, 최종본 담당 = 배정 여부(팀 설정 없음), 작업 시작 = 작성기한 첫 저장(팀 결정). 화면규칙 반영 끝(12-14·12-15). 백엔드 설계 끝(handoff/agents/backend-dev/2026-12-14_2335_a3592ce3.md, C1~C5). security 검토 끝(고쳐서 진행, F1~F6) → backend-dev opus 보완 지시서 작성 중, C1 적용 중. 기획 이관 (c) 팀 결정 기록·(d) 규칙 충돌 정리 끝. 남은 사용자 질문: Q-가 확정본 다시 열기, Q-나 확정 뒤 디자이너 배정.
-- 다음 한 걸음: Q-가·Q-나 묻기 → 답에 따라 C4(배정 막기) 조건 확정 → backend-dev-write C1→C5(보완 지시서 반영). (d) 디자인 작업 시작 후보 배정 건 한정은 별도 백엔드 수정(DesignReviewService.ready).
-- 자세히: 백엔드 보고 3·5·6절(handoff/agents/backend-dev/2026-12-14_2335_a3592ce3.md), planner 보고 4절 ②·5절(handoff/agents/planner/2026-12-14_2342_abb18e80.md), 초안 handoff/agents/planner/2026-12-14_2302_aced6d01.md·2026-12-14_2306_aced6d01.md, 정본 handoff/agents/history/2026-12-14_밤3_사용자답_빈표·재알림·추측표기·기관정보출처.md 끝.
+- 현재: Q1 ⓐ·Q2(배정 필수 아님)·Q3(대학교팀·병원팀 분리) 답 받음, 최종본 담당 = 배정 여부(팀 설정 없음), 작업 시작 = 작성기한 첫 저장(팀 결정). 화면규칙 반영 끝(12-14·12-15). 백엔드 설계 끝(handoff/agents/backend-dev/2026-12-14_2335_a3592ce3.md, C1~C5). security 검토 끝(고쳐서 진행, F1~F6) → backend-dev opus 보완 지시서 작성 중, C1 적용 중. 기획 이관 (c) 팀 결정 기록·(d) 규칙 충돌 정리 끝. ~~남은 사용자 질문: Q-가 확정본 다시 열기, Q-나 확정 뒤 디자이너 배정.~~
+- 12-15 새벽 답: Q-가 ⓑ([확정본 수정 결재]), Q-나는 흐름 재정의(영업·전산 각자 작성→팀장 결재 → 영업이 전산 작성본 받아 병합 → 디자이너 있으면 '디자이너 작업', 없으면 새 구획 '최종 제출본'에서 팀장→부장). 사실 보정: C3 묶음은 999d25f5로 이미 커밋됨(푸시 전) — 최종 제출본 재설계에서 그 위에 고친다. 지금 C2(7184fd82)·C3(999d25f5)은 '영업 작업 자체'를 확정본으로 봐 어긋남 → 부품(건 부서 부장·결재함·잠금 순서·oneShot·감사)은 최종 제출본으로 옮겨 재사용, 영업 작업은 팀장 결재로 끝나게 되돌림. 원 Q-나(확정 뒤 배정)는 막음으로 귀결.
+- 다음 한 걸음: 사용자에게 Q-나-1(디자이너 건 병합 주체 ⓐ영업 합침·결재 없이 디자이너로 권장/ⓑ합친 파일도 팀장 결재/ⓒ디자이너가 직접)·Q-나-2(전산 없는 건 결재 횟수 ⓐ영업 작업 결재 건너뛰고 최종 제출본 한 번 권장/ⓑ늘 두 번) 묻기 → backend-dev(opus) '최종 제출본' 구획·[확정본 수정 결재] 재설계(C3·C4 대상 이전, ProposalFinals SALES 대상 변경, 확정본 연계·이력 final_on) → design-reviewer 작업함 구획 규격 → frontend-dev → security. 덤: 작업함 '최종 제출 요청' 차례·'최종 제출' 결재 줄(옛 FINAL_SUBMIT) 아직 쓰이는지, 영업 작업에서 전산 파일 내려받기 가능한지, 로컬 DB에 C3로 생긴 영업 최종완료 행 확인. 기존 (d) 디자인 작업 시작 후보 배정 건 한정은 별도 백엔드 수정(DesignReviewService.ready).
+- 자세히: 백엔드 보고 3·5·6절(handoff/agents/backend-dev/2026-12-14_2335_a3592ce3.md), planner 보고 4절 ②·5절(handoff/agents/planner/2026-12-14_2342_abb18e80.md), 초안 handoff/agents/planner/2026-12-14_2302_aced6d01.md·2026-12-14_2306_aced6d01.md, 정본 handoff/agents/history/2026-12-14_밤3_사용자답_빈표·재알림·추측표기·기관정보출처.md 끝(44~54행이 12-15 새벽 답), 12-15 새벽 planner 보고 handoff/agents/planner/2026-12-15_0027_aa15bbbd.md 4절 1)·2)·8절.
 
 ### 197. 빈 줄 거르기 해제 단추 삭제 + 남은 해제 단추 [거르기 풀기] 통일 (사용자 12-14 밤 + 팀 12-15) [담당: frontend-dev-write(sonnet) → design-reviewer(DESIGN 113)]
 - 현재: 빈 줄 해제 단추 6곳(eventsched·kbboard 1152·exechome·results·prepboard·proposalaccess) 삭제 대상(빈 줄 안 해제 단추는 삭제로 바뀜, 12-15), 도구 줄 kbboard 1224만 [필터 지우기]→[거르기 풀기]. 화면규칙(00_공통 102행·표 규칙 줄, 행사 일정 관리·입찰 현황판)·DESIGN.md 113행 반영 끝(main 대행).
 - 다음 한 걸음: planner 보충 보고 3절 표대로 코드·시험 교체(proposalaccess.js:449 둘째 문장 xNoMatchNote 제거→사용설명서 자료) → design-reviewer가 DESIGN.md 113행 문안·빈 줄 48px 높이 확인.
 - 자세히: handoff/agents/planner/2026-12-14_2343_abb18e80.md 3·4절(앞 보고 handoff/agents/planner/2026-12-14_2342_abb18e80.md 4절 ①은 이 보충으로 대체).
+
+### 198. 스켈레톤 로딩 + 입력 오류 흔들기 — 1차 적용 끝(12-15 커밋), 후속만 남음 [담당: frontend-dev → frontend-dev-write(sonnet)]
+- 현재: 스켈레톤(시작화면·입찰 현황판·제안 준비 현황·작업함·결재함·기관 목록)·흔들기(dlg.invalid 공통·로그인 비밀번호 필수·대결/사용자 등록 칸 오류화·날짜 일부 입력 차단) 적용, qa 2회·security·design-reviewer·cleaner 끝, 프런트 시험 3085 통과. 사용자 시험 docs/시험안내/2026-12-15_0230_스켈레톤_로딩·입력오류흔들기.html.
+- 다음 한 걸음: ①prep.js·preptask.js 후속(제안 준비 상세 sk-kv·하위 로드·시간 제한, 사유·작성기한·제출서류 흔들기 — 다른 세션 커밋 뒤) ②results·eventsched·exechome·plans 스켈레톤 ③응답 대기 띠 위치를 오류 자리 아래로(기획: 00_공통 띠 우선순위) ④관리 폼 오류 줄 label 밖(F7)·headcard 사유 describedby·결재함 실패 문구 ⑤작업함·결재함 계정 전환 경합(기존 문제 R1).
+- 자세히: 지시서 handoff/agents/frontend-dev/2026-12-15_0033_a06cb273.md 8절·2026-12-15_0033_a6eca654.md 6·7절 / qa handoff/agents/qa-verifier/ 12-15 보고 2건 / design 대조 handoff/agents/design-reviewer/ 12-15 PUSH-GATE 보고 6·7절 / 시안 docs/design/2026-12-14_{스켈레톤로딩,입력오류흔들기}_시안.html.

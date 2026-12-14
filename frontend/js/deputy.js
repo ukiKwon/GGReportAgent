@@ -10,17 +10,29 @@
   deputy.MAX_DAYS = 90;
 
   // 입력 검사(서버도 같은 검사를 다시 한다). 문제가 없으면 ''.
-  deputy.formError = function (f, today) {
-    const form = f || {};
-    if (!/^[0-9]{7}$/.test(String(form.deputy_emp_no || ''))) return '대결자를 선택하세요.';
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(form.start_date || '') || !/^\d{4}-\d{2}-\d{2}$/.test(form.end_date || '')) {
-      return '시작일과 종료일을 입력하세요.';
+  // 틀린 칸마다 하나씩 [{field, msg}] — field: deputy_emp_no | start_date | end_date. 칸당 첫 문장만.
+  // bad = {start, end}: 연·월·일을 일부만 적은 날짜 칸(validity.badInput — 이때 값은 빈 문자열). 날짜 순서 오류는 나중 날짜(종료일)에 단다.
+  deputy.formChecks = function (f, today, bad) {
+    const form = f || {}, flag = bad || {}, out = [];
+    const add = function (field, msg) { if (!out.some(function (x) { return x.field === field; })) out.push({ field: field, msg: msg }); };
+    const re = /^\d{4}-\d{2}-\d{2}$/;
+    const okS = re.test(form.start_date || ''), okE = re.test(form.end_date || '');
+    if (!/^[0-9]{7}$/.test(String(form.deputy_emp_no || ''))) add('deputy_emp_no', '대결자를 선택하세요.');
+    if (!okS) add('start_date', flag.start ? '시작일을 연·월·일까지 모두 입력하세요.' : '시작일과 종료일을 입력하세요.');
+    if (!okE) add('end_date', flag.end ? '종료일을 연·월·일까지 모두 입력하세요.' : '시작일과 종료일을 입력하세요.');
+    if (okS && today && form.start_date < today) add('start_date', '시작일은 오늘 이후여야 합니다.');
+    if (okS && okE) {
+      if (form.end_date < form.start_date) add('end_date', '종료일은 시작일 이후여야 합니다.');
+      else {
+        const days = (Date.parse(form.end_date) - Date.parse(form.start_date)) / 86400000 + 1;
+        if (days > deputy.MAX_DAYS) add('end_date', '대결 기간은 최대 ' + deputy.MAX_DAYS + '일까지 지정할 수 있습니다.');
+      }
     }
-    if (today && form.start_date < today) return '시작일은 오늘 이후여야 합니다.';
-    if (form.end_date < form.start_date) return '종료일은 시작일 이후여야 합니다.';
-    const days = (Date.parse(form.end_date) - Date.parse(form.start_date)) / 86400000 + 1;
-    if (days > deputy.MAX_DAYS) return '대결 기간은 최대 ' + deputy.MAX_DAYS + '일까지 지정할 수 있습니다.';
-    return '';
+    return out;
+  };
+  deputy.formError = function (f, today) {   // 첫 문장(기존 호출·시험용)
+    const c = deputy.formChecks(f, today);
+    return c.length ? c[0].msg : '';
   };
 
   // 대결자 후보 — 사용 중인 사용자, 나 제외. (자격은 서버·업무가 정한다.)
@@ -37,6 +49,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function el(id) { return document.getElementById(id); }
+  const FIELD_ID = { deputy_emp_no: 'dp-who', start_date: 'dp-from', end_date: 'dp-to' };
   function myEmp() { return (root.store.loadSession() || {}).emp || ''; }
 
   function say(text, bad) {
@@ -89,8 +102,15 @@
     el('dp-add').onclick = function () {
       const form = { deputy_emp_no: el('dp-who').value, start_date: el('dp-from').value, end_date: el('dp-to').value,
         reason: el('dp-reason').value };
-      const bad = deputy.formError(form, today);
-      if (bad) { say(bad, true); return; }
+      const dn = function (id) { const n = el(id); return !!(n && n.validity && n.validity.badInput); };
+      if (root.dlg && root.dlg.unflag) Object.keys(FIELD_ID).forEach(function (k) { root.dlg.unflag(el(FIELD_ID[k])); });   // 이전 칸 표시를 먼저 걷고 다시 검사(qa F6)
+      const checks = deputy.formChecks(form, today, { start: dn('dp-from'), end: dn('dp-to') });
+      if (checks.length) {   // 띠 문장은 그대로 두고 틀린 칸에 빨간 테두리·describedby, 첫 칸만 커서·흔들기(사용자 12-15, design 3-8)
+        const seen = {}, texts = checks.map(function (c) { return c.msg; }).filter(function (m) { return seen[m] ? false : (seen[m] = true); });
+        say(texts.join(' '), true);
+        checks.forEach(function (c, i) { if (root.dlg) root.dlg.flag(el(FIELD_ID[c.field]), { by: 'dp-msg', focus: i === 0 }); });
+        return;
+      }
       api('POST', '/approval-deputies', form).then(function (d) {
         return load().then(function () { say('지정했습니다.' + (d.warning ? ' ' + d.warning : '')); });
       }).catch(function (e) { say(e.message, true); });

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>입력 오류 흔들기 시안 (2026-12-14)</title>
+<style>
+:root{--bg:#d9dee5;--panel:#fff;--panel2:#f6f7f9;--line:#9aa3ad;--line-strong:#4f5963;--fg:#1e2124;--muted:#464c53;--red:#bd2c0f;--accent-color:#0b50d0;--r-sm:2px;--r:4px;--r-lg:6px;
+--font-text:"KB Text","Malgun Gothic","Segoe UI",sans-serif;--font-display:"KB Display","KB Text","Malgun Gothic","Segoe UI",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--font-text)}
+.top{display:flex;gap:16px;align-items:center;padding:10px 20px;background:#545045;color:#fff;border-bottom:3px solid #FFBC00}
+.top b{font:700 16px var(--font-display)}
+.top label{font-size:14px;display:flex;gap:6px;align-items:center}
+main{display:flex;gap:24px;flex-wrap:wrap;padding:24px 20px;align-items:flex-start}
+.dlg{width:560px;max-width:100%;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);overflow:hidden}
+.dlg-h{height:52px;display:flex;align-items:center;gap:8px;padding:0 16px 0 24px;background:#eef1f5;border-bottom:1px solid var(--line)}
+.dlg-h h2{margin:0 auto 0 0;font:700 18px var(--font-display)}
+.dlg-b{padding:16px 24px 24px;display:grid;gap:14px}
+label.f{display:grid;gap:4px;font-size:14px;color:var(--muted)}
+label.f>span b{color:var(--red);font-weight:400;margin-left:2px}
+input,textarea{font:14px var(--font-text);color:var(--fg);background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r);padding:5px 10px;accent-color:var(--accent-color)}
+textarea{min-height:72px;resize:vertical}
+input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--accent-color);outline-offset:1px}
+[aria-invalid=true]{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+.dline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ferr{margin:0;font-size:14px;line-height:1.5;color:var(--red)}
+.ferr:empty{display:none}
+button{height:32px;padding:0 14px;font:14px var(--font-text);background:var(--panel);color:var(--fg);border:1px solid var(--line-strong);border-radius:var(--r);cursor:pointer}
+button:hover{background:var(--panel2);border-color:var(--fg)}
+.card{width:360px;background:var(--panel);border:1px solid var(--line-strong);border-top:3px solid #FFBC00;border-radius:var(--r-lg);padding:24px;display:grid;gap:12px}
+.card h2{margin:0;font:700 20px var(--font-display)}
+.card input{height:48px;font-size:16px}
+.lmsg{min-height:24px;margin:0;font-size:14px;color:var(--red)}
+.lg-go{height:48px;background:#545045;color:#fff;border-color:#545045;font-size:16px}
+.lg-go:hover{background:#3f3c34}
+.row{display:flex;gap:8px}
+.note{width:100%;margin:0;font-size:14px;color:var(--muted)}
+/* ===== 흔들기 ===== */
+@keyframes ferrShake{0%,100%{transform:none}15%{transform:translateX(-4px)}35%{transform:translateX(4px)}55%{transform:translateX(-3px)}75%{transform:translateX(2px)}90%{transform:translateX(-1px)}}
+@keyframes ferrTint{0%{background-color:color-mix(in srgb,var(--red) 8%,var(--panel))}100%{background-color:var(--panel)}}
+.is-shake{animation:ferrShake 320ms cubic-bezier(.36,.07,.19,.97) 1}
+.still .is-shake{animation:ferrTint 600ms steps(1,end) 1}
+@media (prefers-reduced-motion:reduce){.is-shake{animation:ferrTint 600ms steps(1,end) 1}}
+</style></head>
+<body>
+<div class="top"><b>입력 오류 흔들기 시안</b><label><input type="checkbox" id="still"> 움직임 끄기(감소 설정 모양)</label></div>
+<main>
+  <section class="dlg" role="dialog" aria-labelledby="dh">
+    <div class="dlg-h"><h2 id="dh">대결 지정</h2><button type="button">취소</button><button type="button" id="save">저장</button></div>
+    <div class="dlg-b">
+      <label class="f"><span>지정 사유<b aria-hidden="true">*</b></span><textarea id="why"></textarea></label>
+      <p class="ferr" id="why-err"></p>
+      <div><div class="f" style="font-size:14px;color:var(--muted);margin-bottom:4px">기간<b style="color:var(--red);font-weight:400" aria-hidden="true">*</b></div>
+        <div class="dline">
+          <label class="f" style="display:flex;align-items:center;gap:6px">시작일 <input type="date" id="sd" value="2026-12-20"></label>
+          <label class="f" style="display:flex;align-items:center;gap:6px">종료일 <input type="date" id="ed" value="2026-12-18"></label>
+        </div>
+        <p class="ferr" id="ed-err" style="margin-top:4px"></p></div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="lh">
+    <h2 id="lh">로그인</h2>
+    <input id="emp" placeholder="사번 7자리" inputmode="numeric" aria-describedby="lmsg" value="1234567">
+    <input id="pw" type="password" placeholder="비밀번호" aria-describedby="lmsg" value="">
+    <p class="lmsg" id="lmsg" role="alert"></p>
+    <button type="button" class="lg-go" id="go">로그인</button>
+    <div class="row"><button type="button" id="fake401">서버 401 흉내</button></div>
+  </section>
+  <p class="note">저장을 누르면 두 칸 모두 빨갛게 표시되고 첫 칸(사유)만 커서와 흔들기를 받는다. 사유를 채우고 다시 누르면 종료일이 흔들린다. 로그인은 사번 형식 오류만 흔들고, 401은 문장과 커서 이동만 한다.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const busy=new WeakSet();
+function shake(el){
+  if(busy.has(el))return;            // 320ms 안 재시작 없음
+  busy.add(el);el.classList.remove('is-shake');void el.offsetWidth;
+  requestAnimationFrame(()=>el.classList.add('is-shake'));
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches||document.body.classList.contains('still');
+  setTimeout(()=>{el.classList.remove('is-shake');busy.delete(el);},reduce?650:400);   // animationend에 기대지 않는다
+}
+function invalid(field,errEl,msg,focus){
+  errEl.textContent=msg;                                   // 1 문구
+  field.setAttribute('aria-invalid','true');               // 2 속성
+  field.setAttribute('aria-describedby',errEl.id);
+  if(focus){field.focus();field.scrollIntoView({block:'nearest'});shake(field);}   // 3 포커스 → 4 흔들기
+}
+function clear(field,errEl){errEl.textContent='';field.removeAttribute('aria-invalid');}
+$('why').addEventListener('input',()=>clear($('why'),$('why-err')));
+['sd','ed'].forEach(id=>$(id).addEventListener('input',()=>{clear($('sd'),$('ed-err'));clear($('ed'),$('ed-err'));}));
+$('save').addEventListener('click',()=>{
+  const errs=[];
+  if(!$('why').value.trim())errs.push([$('why'),$('why-err'),'지정 사유를 적으세요.']);
+  // 날짜: 비었거나 연·월·일 중 일부만 입력(validity.badInput — 이때 value는 '')도 오류
+  const dBad=el=>el.validity.badInput?'bad':(!el.value?'empty':'');
+  const sdB=dBad($('sd')), edB=dBad($('ed'));
+  if(sdB||edB){
+    const m={bad:'을 연·월·일까지 모두 입력하세요.',empty:'을 입력하세요.'};
+    // 오류 줄은 기간 아래 하나 — 문제 칸(시작일 먼저)에 표시
+    const f=sdB?$('sd'):$('ed'); errs.push([f,$('ed-err'),(sdB?'시작일':'종료일')+m[sdB||edB]]);
+  }else if($('ed').value<$('sd').value)errs.push([$('ed'),$('ed-err'),'종료일은 시작일 이후여야 합니다.']);
+  errs.forEach((e,i)=>invalid(e[0],e[1],e[2],i===0));      // 모두 표시, 첫 칸만 포커스·흔들기
+});
+['emp','pw'].forEach(id=>$(id).addEventListener('input',()=>{$('lmsg').textContent='';$(id).removeAttribute('aria-invalid');}));
+$('go').addEventListener('click',()=>{
+  // 틀린 칸을 모두 표시하고, 위에서부터 첫 칸만 커서·흔들기. 문장은 공용 줄 하나라 첫 오류 문장을 쓴다.
+  const errs=[];
+  if(!/^[0-9]{7}$/.test($('emp').value.trim()))errs.push([$('emp'),'사번(숫자 7자리) 또는 임시 계정을 입력하세요.']);
+  if(!$('pw').value)errs.push([$('pw'),'비밀번호를 입력하세요.']);
+  ['emp','pw'].forEach(id=>$(id).removeAttribute('aria-invalid'));
+  errs.forEach((e,i)=>{ if(i===0)invalid(e[0],$('lmsg'),e[1],true); else e[0].setAttribute('aria-invalid','true'); });
+});
+$('fake401').addEventListener('click',()=>{   // 칸을 가리키지 않는 오류 — 흔들지 않는다
+  $('emp').removeAttribute('aria-invalid');
+  $('lmsg').textContent='사번 또는 비밀번호가 맞지 않습니다.';
+  $('pw').focus();
+});
+$('still').addEventListener('change',e=>document.body.classList.toggle('still',e.target.checked));
+</script>
+</body></html>

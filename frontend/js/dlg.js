@@ -253,9 +253,9 @@
       const clear = function () { dlg.clearInvalid(field); };
       field.addEventListener('input', clear); field.addEventListener('change', clear);
     }
-    if (o.focus && field.focus && !confirmingFor(field)) {   // 닫기 확인 상자가 떠 있으면 [계속 작성]에서 커서를 뺏지 않는다
-      field.focus();
-      if (field.scrollIntoView) field.scrollIntoView({ block: 'nearest' });
+    if (o.focus) {   // 실제로 focus()를 실행했을 때만 흔든다(DESIGN 입력 오류 흔들기). opts.shake === false면 서버 응답 같은 칸 오류라 커서만(qa F4)
+      if (o.shake === false) { if (field.focus && !confirmingFor(field)) { field.focus(); if (field.scrollIntoView) field.scrollIntoView({ block: 'nearest' }); } }
+      else focusAndShake(field);
     }
   };
 
@@ -270,6 +270,77 @@
       p.remove();
     }
   };
+
+  // ── 입력 오류 흔들기(사용자 12-15, design-reviewer 12-14) ───────────────────────
+  // 제출을 눌러 커서를 옮긴 첫 오류 칸 하나만 한 번 흔든다(translateX 4px·320ms, CSS .is-shake).
+  // 묶음 칸(라디오·체크 묶음)은 묶음 틀을 흔든다. 팝업·단추·띠·표 행은 흔들지 않는다.
+  // .tsel·.evs-dline은 오류 줄(.dlg-ferr)이 그 틀 안에 들어가 같이 흔들리므로 뺀다 — 칸 하나(select·date)만 흔든다(qa F3).
+  const SHAKE_GROUP = '.evs-depts, [role="radiogroup"], fieldset.ie-radio';
+  const shaking = new WeakSet();   // 흔드는 중(400ms, 감소 설정 650ms)에는 다시 시작하지 않는다
+  dlg.SHAKE_MS = 400; dlg.SHAKE_MS_REDUCED = 650;
+  dlg.shakeTarget = function (el) {
+    if (!el) return null;
+    const g = el.closest ? el.closest(SHAKE_GROUP) : null;
+    return g || el;
+  };
+  // → true: 흔들기를 시작함. 클래스는 rAF로 붙이고 타이머로 뗀다(animationend에 기대지 않는다 — 애니메이션이 없는 환경에서 클래스가 남지 않게).
+  dlg.shake = function (el) {
+    const t = dlg.shakeTarget(el);
+    if (!t || !t.classList || !t.classList.add || !t.classList.remove) return false;
+    if (shaking.has(t)) return false;
+    shaking.add(t);
+    const doc = t.ownerDocument, win = (doc && doc.defaultView) || globalThis;
+    const reduce = !!(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    t.classList.remove('is-shake'); void t.offsetWidth;   // 다시 재생하려면 뺐다가 reflow 뒤에 붙인다
+    if (win.requestAnimationFrame) win.requestAnimationFrame(function () { t.classList.add('is-shake'); });
+    else win.setTimeout(function () { t.classList.add('is-shake'); }, 16);
+    win.setTimeout(function () { t.classList.remove('is-shake'); shaking.delete(t); }, reduce ? dlg.SHAKE_MS_REDUCED : dlg.SHAKE_MS);
+    return true;
+  };
+  function focusAndShake(field) {
+    if (!field || !field.focus || confirmingFor(field)) return false;   // 닫기 확인 상자가 떠 있으면 [계속 작성]에서 커서를 뺏지 않는다
+    field.focus();
+    if (field.scrollIntoView) field.scrollIntoView({ block: 'nearest' });
+    dlg.shake(field);   // 순서: 문구 → aria-invalid·describedby(호출한 쪽에서 끝남) → 포커스 → 흔들기
+    return true;
+  }
+
+  // 문구를 칸 아래 줄(.dlg-ferr)로 만들지 않고 화면의 기존 문장 자리(띠)에 두는 화면용 — 칸 표시(aria-invalid·describedby)와 포커스·흔들기만 맡는다.
+  // opts: { by: 문장 요소 id, focus }. 칸을 고치면(input·change) 표시를 걷고, 그 문장 요소를 가리키는 틀린 칸이 더 없으면 문장도 비운다.
+  dlg.flag = function (field, opts) {
+    if (!field) return;
+    const o = opts || {};
+    field.setAttribute('aria-invalid', 'true');
+    if (o.by) {
+      field.dataset.dlgBy = o.by;
+      field.setAttribute('aria-describedby', dlg.mergeDescribedBy(field.getAttribute('aria-describedby'), o.by));
+    }
+    if (!field.dataset.dlgFlagClr) {
+      field.dataset.dlgFlagClr = '1';
+      const clear = function () { dlg.unflag(field); };
+      field.addEventListener('input', clear); field.addEventListener('change', clear);
+    }
+    if (o.focus) focusAndShake(field);
+  };
+  dlg.unflag = function (field) {
+    if (!field || field.getAttribute('aria-invalid') !== 'true') return;
+    const by = field.dataset.dlgBy;
+    field.removeAttribute('aria-invalid');
+    if (!by) return;
+    const left = dlg.removeDescribedBy(field.getAttribute('aria-describedby'), by);
+    if (left) field.setAttribute('aria-describedby', left); else field.removeAttribute('aria-describedby');
+    const doc = field.ownerDocument, msg = doc.getElementById(by);
+    if (msg && doc.querySelector && !doc.querySelector('[aria-invalid="true"][data-dlg-by="' + by + '"]')) msg.textContent = '';
+  };
+
+  // 날짜 칸 상태: 'bad' = 연·월·일 일부만 적음(validity.badInput — 이때 value 는 빈 값), 'empty' = 빈 칸, '' = 정상(꺼진 칸 포함).
+  // 필수 칸은 'bad'·'empty' 모두 오류, 비워도 되는 칸은 'bad'만 오류(비우기와 적다 만 것을 구분한다).
+  dlg.dateState = function (el) {
+    if (!el || el.disabled) return '';
+    if (el.validity && el.validity.badInput) return 'bad';
+    return String(el.value == null ? '' : el.value).trim() === '' ? 'empty' : '';
+  };
+  dlg.dateBadMsg = function (label) { return dlg.withObj(label) + ' 연·월·일까지 모두 입력하세요.'; };
 
   // ── 확인 창(dlg.confirm) · 화면 상태 줄(dlg.line) — alert()/confirm() 대체(11-23) ──────────
   // dlg.confirm(opts) → Promise<boolean>. 되돌리기 어려운 확인(결재 제출·반려·첨부 삭제)용.

@@ -11,6 +11,7 @@
   const logic = (typeof require !== 'undefined') ? require('./logic.js') : root.logic;
   const roles = (typeof require !== 'undefined') ? require('./roles.js') : root.roles;
   const tblEmpty = (typeof require !== 'undefined') ? require('./tblempty.js') : root.tblEmpty;
+  const skel = (typeof require !== 'undefined') ? require('./skel.js') : root.skel;
   const doccheck = (typeof require !== 'undefined') ? require('./doccheck.js') : root.doccheck;
 
   // ── 작업 첨부 내려받기 ───────────────────────────────────────────────
@@ -376,13 +377,18 @@
       '<span class="tb-desc">' + esc(t.note) + '</span></td></tr>';
   }
 
-  // payload = GET /tasks/board 응답(없으면 빈 표), scope = 'mine' | 'team'.
-  designer.boardHtml = function (payload, scope, today, selectedId) {
+  // 로딩 스켈레톤 열(작업함 .tb 7열, 규격 6절 ④-a). 기관 왼쪽 70% / 제출 마감 56px / 부서 3열 칩 64 / 결재 칩 56 / 설명 75%
+  // 실제 행이 두 줄(제출 마감 날짜+남은 일수, 결재 상태 칩 두 개, 설명 두 줄)이라 2·6·7열은 두 줄 막대로 높이를 맞춘다
+  designer.SK_COLS = [{ th: true, kind: 'line', w: 0.7 }, { kind: 'line', lines: ['56px', '72px'] }, { kind: 'chip', w: 64 }, { kind: 'chip', w: 64 }, { kind: 'chip', w: 64 },
+    { kind: 'line', lines: ['56px', '56px'] }, { kind: 'line', lines: [0.75, 0.55], cls: 'l' }];
+  // payload = GET /tasks/board 응답(없으면 빈 표), scope = 'mine' | 'team'. o.loading = 몸통을 스켈레톤으로(머리·범위 단추·범례는 진짜)
+  designer.boardHtml = function (payload, scope, today, selectedId, o) {
     const p = payload || {}, counts = p.counts || {}, items = p.items || [], team = p.team || '';
+    const loading = !!(o && o.loading);
     const sc = scope === 'team' || p.read_only === true ? 'team' : 'mine';
     function scopeBtn(key, text) {
       return '<button type="button" class="tb-scope" data-scope="' + key + '" aria-pressed="' + (sc === key) + '">' + text +
-        '<span class="tb-n">' + (Number(counts[key]) || 0) + '</span></button>';
+        '<span class="tb-n">' + (loading && !payload ? '<span aria-hidden="true">' + skel.line('16px') + '</span>' : (Number(counts[key]) || 0)) + '</span></button>';
     }
     const head = '<th scope="col">기관·입찰 건</th><th scope="col">제출 마감</th>' + BOARD_DEPTS.map(function (b) {
       return b[0] === team
@@ -396,10 +402,6 @@
       : !payload ? ''   // 아직 못 받음(불러오는 중·실패)에는 0건 줄을 그리지 않는다
       : tblEmpty.rowHtml(7, { text: p.read_only === true ? '보이는 범위에 작업이 없습니다.' : !team ? '이 계정에는 맡는 작업이 없습니다.'
         : sc === 'team' ? '우리 팀에 배정된 작업이 없습니다.' : '배정받은 작업이 없습니다.' });
-    const note = items.length || !payload ? '' : '<p class="gd-foot tb-note" role="status">' + esc(p.read_only === true ? '보이는 범위에 제안서 작업이 없습니다.' : !team
-      ? '이 계정에는 작업함에서 맡는 제안서 작업이 없습니다.'
-      : sc === 'team' ? '우리 팀 범위에 보이는 제안서 작업이 없습니다.'
-        : '배정받은 제안서 작업이 없습니다. 제안서 담당자 배정이 승인되면 작업이 생겨 여기에 나타납니다.') + '</p>';
     const key = '<p class="tb-key"><span>부서 단계</span>' +
       ['REQUESTED', 'WORKING', 'SUBMITTED', 'APPROVED'].map(function (s) {
         return chipHtml({ text: STAGE_CHIP[s][0], cls: STAGE_CHIP[s][1], glyph: STAGE_CHIP[s][2] });
@@ -411,11 +413,11 @@
     return BOARD_SPRITE + '<div class="tb-tools">' + tools + '</div>' +
       '<div class="tb-w"><table class="tb"><caption class="sr-only">' +
       (sc === 'team' ? '우리 팀 제안서 작업' : '내가 배정된 제안서 작업') + ', 제출 마감이 가까운 순서</caption>' +
-      cols + '<thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>' + note + key;
+      cols + '<thead><tr>' + head + '</tr></thead>' + (loading ? skel.rowsHtml(designer.SK_COLS, 5) : '<tbody>' + body + '</tbody>') + '</table></div>' + key;
   };
 
-  designer.renderBoard = function (container, payload, scope, today, selectedId) {
-    container.innerHTML = designer.boardHtml(payload, scope, today, selectedId);
+  designer.renderBoard = function (container, payload, scope, today, selectedId, o) {
+    container.innerHTML = designer.boardHtml(payload, scope, today, selectedId, o);
   };
 
   // note: 못 불러왔거나 불러오는 중일 때의 글. 있으면 '없음' 문구 대신 이것만 보인다.
@@ -814,20 +816,35 @@
   }
   function fail(msg, sink) { return function () { (sink || dgMsg)(msg, true); }; }
 
-  function loadTasks() {
+  let skOn = false;          // 목록 몸통을 스켈레톤으로 그리는 중
+  let skGate = null;         // skel.gate — 처음 로드 바로, 범위 전환 150ms, 그 밖(저장 뒤 등)은 옛 값 + aria-busy
+  function skGateOf() {
+    if (!skGate) skGate = skel.gate({
+      busy: function (on) { skel.sync(el('dg-list'), on, ''); },
+      show: function () { skOn = true; paint(); skel.sync(el('dg-list'), true, '작업 목록'); },
+      slow: function (on) { skel.slowBand(el('dg-list'), on); } });
+    return skGate;
+  }
+  // mode: 'first'(처음, 바로) | 'switch'(범위 전환, 150ms 넘으면) | 없음(저장 뒤 다시 읽기 — 스켈레톤 없음)
+  function loadTasks(mode) {
     const asked = scope;
-    return fetch(designer.boardUrl(asked)).then(function (r) {
+    skGateOf().start(mode === 'first' || mode === 'switch' ? mode : 'refresh');
+    return skel.get(designer.boardUrl(asked)).then(function (r) {
       if (!r.ok) throw new Error('board ' + r.status);
       return r.json();
     }).then(function (body) {
       if (asked !== scope) return;   // 그 사이 범위를 바꿨으면 버린다
+      skGateOf().end(); skOn = false;
       board = body; readOnly = !!body && body.read_only === true;
       tasks =designer.boardTasks(body);
       if (selectedId && !tasks.filter(function (t) { return t.task_id === selectedId; }).length) {
         selectedId = null;
       }
       paint();
-    }).catch(fail('작업 목록을 불러오지 못했습니다. 서버에 연결되지 않았습니다. 잠시 뒤 작업함을 다시 열어 보세요.'));
+    }).catch(function (e) {
+      if (asked === scope) { skGateOf().end(); skOn = false; paint(); }   // 스켈레톤을 걷고(몸통 비움) 오류 줄만 남긴다
+      fail('작업 목록을 불러오지 못했습니다. 서버에 연결되지 않았습니다. 잠시 뒤 작업함을 다시 열어 보세요.')(e);
+    });
   }
 
   function loadDetail() {
@@ -879,13 +896,14 @@
     const today = new Date();
     const act = document.activeElement;
     const had = act && act.closest && act.closest('#dg-list') ? { scope: act.dataset.scope || null, id: act.dataset.id || null } : null;
-    designer.renderBoard(el('dg-list'), board, scope, today, selectedId);
+    designer.renderBoard(el('dg-list'), board, scope, today, selectedId, { loading: skOn });
     el('dg-list').querySelectorAll('.tb-scope').forEach(function (b) {
       if (had && had.scope && b.dataset.scope === had.scope) b.focus();
       b.onclick = function () {
         if (b.dataset.scope === scope) return;
         scope = b.dataset.scope;
-        resetLock(); loadTasks().then(loadDetail);
+        el('dg-list').querySelectorAll('.tb-scope').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });   // 눌림 표시는 즉시
+        resetLock(); loadTasks('switch').then(loadDetail);
       };
     });
     el('dg-list').querySelectorAll('.tb-row').forEach(function (tr) {
@@ -976,15 +994,15 @@
     box.querySelector('#dg-reopen-go').onclick = doReopen;
   }
 
-  function focusIn(sel) {
-    const n = el('dg-lock').querySelector(sel); if (n) n.focus();
+  function focusIn(sel, shake) {
+    const n = el('dg-lock').querySelector(sel); if (n) { n.focus(); if (shake && root.dlg && root.dlg.shake) root.dlg.shake(n); }
   }
 
   function doReopen() {
     const form = reopenForm, id = selectedId;
     if (!form || form.busy || !id) return;
     const reason = String(form.reason || '').trim();
-    if (!reason) { form.err = REASON_EMPTY; paint(); focusIn('#dg-reopen-reason'); return; }
+    if (!reason) { form.err = REASON_EMPTY; paint(); focusIn('#dg-reopen-reason', true); return; }
     form.busy = true; form.err = ''; dgMsg('', false); paint();
     const failHead = '잠금을 해제하지 못했습니다. ';
     const keep = function (text) { form.busy = false; dgMsg(text, true); paint(); focusIn('#dg-reopen-reason'); };
@@ -1450,6 +1468,7 @@
     acctKey = k;
     if (first) return;
     scope = 'mine'; readOnly = false; board = null; tasks = []; selectedId = null;
+    skOn = false; if (skGate) skGate.end();
     handoff = null; files = []; loadedId = null; denied = false; pkgFail = ''; filesFail = '';
     lockInfo = null; reopenForm = null; busy = false;
     dcResetAll();
@@ -1473,7 +1492,7 @@
     el('dg-who').textContent = profile().name || '(이름 없음)';
     // 폴링하지 않는다 — 워크플로의 2초 폴링은 그래프가 도는 중이라 필요한 것이고,
     // 디자이너 목록은 조작할 때만 바뀐다.
-    loadTasks().then(loadDetail);
+    loadTasks(board ? undefined : 'first').then(loadDetail);
     mountMyCases();
   };
 

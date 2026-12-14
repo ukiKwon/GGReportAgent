@@ -218,13 +218,18 @@
   admin.isEmpNo = function (v) { return /^[0-9]{7}$/.test(String(v == null ? '' : v).trim()); };
 
   // 등록·수정 폼 검사 — 서버도 다시 검사한다(화면 검사를 믿지 않는다). 문제가 없으면 ''.
-  admin.userFormError = function (f, isNew) {
-    const form = f || {};
-    if (isNew && !admin.isEmpNo(form.emp_no)) return '사번은 숫자 7자리여야 합니다.';
+  // 틀린 칸마다 하나씩 [{field: 'emp_no'|'name'|'role', msg}] — 칸 오류로 표시하고 첫 칸만 커서·흔들기(사용자 12-15).
+  admin.userFormErrors = function (f, isNew) {
+    const form = f || {}, out = [];
+    if (isNew && !admin.isEmpNo(form.emp_no)) out.push({ field: 'emp_no', msg: '사번은 숫자 7자리여야 합니다.' });
     const name = String(form.name == null ? '' : form.name).trim();
-    if (!name || name.length > 50) return '이름은 1~50자로 입력하세요.';
-    if (!form.role) return '역할을 선택하세요.';
-    return '';
+    if (!name || name.length > 50) out.push({ field: 'name', msg: '이름은 1~50자로 입력하세요.' });
+    if (!form.role) out.push({ field: 'role', msg: '역할을 선택하세요.' });
+    return out;
+  };
+  admin.userFormError = function (f, isNew) {   // 첫 문장(기존 시험용)
+    const e = admin.userFormErrors(f, isNew);
+    return e.length ? e[0].msg : '';
   };
 
   // 체크 한 칸을 바꿨을 때의 새 행. 조회를 끄면 나머지가 꺼지고, 작성·수정·결재를 켜면 조회가 따라 켜진다.
@@ -1126,8 +1131,13 @@
       emp_no: el('uf-emp').value.trim(), name: el('uf-name').value, role: el('uf-role').value,
       position_title: el('uf-pos').value, approval_grade: el('uf-grade').value
     };
-    const bad = admin.userFormError(form, editing.isNew);
-    if (bad) { say(bad, true); return; }
+    const errs = admin.userFormErrors(form, editing.isNew);
+    if (errs.length) {   // 위 띠 대신 틀린 칸마다 테두리 + 칸 아래 문장, 첫 칸만 커서·흔들기
+      say('', false);
+      const IDS = { emp_no: 'uf-emp', name: 'uf-name', role: 'uf-role' };
+      errs.forEach(function (c, i) { root.dlg.invalid(el(IDS[c.field]), c.msg, { focus: i === 0 }); });
+      return;
+    }
     const apprEl = el('uf-appr');
     const change = !editing.isNew && apprEl ? admin.approverChange(userById(form.emp_no), apprEl.value) : null;
     // 소속: 선택이 있고 현재 값과 다를 때만 저장한다. 본문은 org_unit_cd 하나뿐 — scope_unit_cds 는 보내지 않는다(서버는 생략 시 열람 부서 변경 없음으로 처리해야 한다).

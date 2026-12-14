@@ -14,6 +14,7 @@
   const isNode = typeof require === 'function' && typeof module !== 'undefined';
   const logic = isNode ? require('./logic.js') : root.logic;
   const tblEmpty = isNode ? require('./tblempty.js') : root.tblEmpty;
+  const skel = isNode ? require('./skel.js') : root.skel;
   const dash = isNode ? require('./dashboard.js') : root.dashboard;
   const errtext = isNode ? require('./errtext.js') : root.errtext;
   const tc = isNode ? require('./tchange.js') : root.tchange;   // NEXT 105 — 목표 기관 변경(결재·일괄 요청·이월·협약 개시일)의 순수 부분
@@ -912,6 +913,10 @@
   // v = { year, loaded(목표 기관을 받았는가), prep('denied'|'error'|그 밖(없음·받는 중·서버 없음)), prepCode }. 받기 전에는 값 자리에 '—'.
   kbb.bandHtml = function (b, v) {
     const dash2 = '—', y = esc(v.year), ld = !!v.loaded;
+    if (v.loading) {   // 이름표는 진짜 글자, 값 자리만 막대(규격 6절 ②: .hb-k ×4 — 로딩 중 '—'로 오독되지 않게)
+      const ls = [y + ' 목표 기관', '접수 마감 ' + kbb.DEADLINE_SOON + '일 안', '준비 지연', '목표 기관의 현 금고 은행'];
+      return ls.map(function (l, i) { return '<div class="hb-k"><span class="l">' + l + '</span>' + skel.bandV() + skel.bandS(i) + '</div>'; }).join('');
+    }
     const big = function (n, hot) { return '<span class="v' + (hot && n > 0 ? ' hot' : '') + '">' + n + '<span>곳</span></span>'; };
     const k1 = '<div class="hb-k"><span class="l">' + y + ' 목표 기관</span>' + (ld ? big(b.n, false) : '<span class="v">' + dash2 + '</span>') +
       '<span class="s">' + (ld ? '<span class="nw">재유치 <b>' + b.retain + '</b>' + (b.retainPriv > 0 ? ' (수의계약 <b>' + b.retainPriv + '</b>)' : '') + '</span> · <span class="nw">신규 <b>' + b.fresh + '</b>' + (b.freshPriv > 0 ? ' (수의계약 <b>' + b.freshPriv + '</b>)' : '') + '</span>' + (b.none > 0 ? ' · <span class="nw">미정 <b>' + b.none + '</b></span>' : '') : '&nbsp;') + '</span></div>';
@@ -1073,8 +1078,10 @@
     return '<tr' + tc.rowClass(r, o) + '>' + (o.selCol ? tc.ckCellHtml(r, o) : '') + '<th scope="row"' + nameTitle(r) + '>' + nm + '</th>' + tagCellHtml(r, o) + '<td' + nx.attr + '>' + nx.html + mv + '</td>' + kbb.bankCellHtml(r.bank) + memo + '</tr>';
   };
 
+  // 로딩 스켈레톤 열(규격 6절 ②). 목표 표 6열 / 관심 표 5열(메모 왼쪽). 선택 열은 로딩 중 없다(mode가 없어 selCol=false)
+  kbb.SK_GOAL = [{ th: true, kind: 'line', w: 0.64 }, { kind: 'chip', w: 48 }, { kind: 'chip', w: 56 }, { kind: 'line', w: '40px' }, { kind: 'line', w: 0.6 }, { kind: 'line', w: '72px' }];
+  kbb.SK_WATCH = [{ th: true, kind: 'line', w: 0.64 }, { kind: 'chip', w: 48 }, { kind: 'line', w: '88px' }, { kind: 'line', w: 0.6 }, { kind: 'line', w: 0.5, align: 'l' }];
   kbb.GOAL_MSG = {
-    loading: '목표 기관을 불러오는 중입니다…',
     offline: '목표 기관은 서버에 저장됩니다. 서버에 연결되면 보입니다.',
     denied: '목표 기관을 볼 권한이 없는 계정입니다. 관리자에게 권한을 요청하세요.',
     login: '로그인이 필요합니다. 다시 로그인하세요.',
@@ -1115,7 +1122,7 @@
     const msg = function (inner, busy) { return '<tbody><tr class="emp"><td colspan="' + ncol + '"' + (busy ? ' aria-busy="true"' : '') + '>' + inner + '</td></tr></tbody>'; };
     const M = kbb.GOAL_MSG;
     let body;
-    if (v.st === 'loading') body = msg('<p class="db-state">' + esc(M.loading) + '</p>', true);
+    if (v.st === 'loading') body = skel.rowsHtml(watch ? kbb.SK_WATCH : kbb.SK_GOAL, 6);   // 오류·권한 없음·오프라인만 tr.emp로 남는다
     else if (v.st === 'offline') body = msg('<p class="db-state">' + esc(M.offline) + '</p>');
     else if (v.st === 'denied') body = msg('<p class="db-state">' + esc(v.code === 401 ? M.login : M.denied) + '</p>');
     else if (v.st === 'error') body = msg('<p class="db-state">' + kbb.goalErrHtml(v.code) + '</p>');
@@ -2027,13 +2034,13 @@
     paintToolbar({ tab: gs.tab, nGoal: rows.length, nWatch: wrows.length, f: f, stageName: f.stage >= 0 ? kbb.stageName(f.stage) : '', shown: dRows.length + dOut.length, total: total, canEdit: canEdit, loaded: ok, noWatch: noWatch, wsum: wsum });
     const band = $('hb-band');
     if (band) {
-      band.innerHTML = kbb.bandHtml(kbb.bandModel(rows, { prepOk: ctx.prepOk, delayDays: ctx.delayDays }), { year: goalYear(), loaded: ok, prep: ps.state, prepCode: prepCode }) +
+      band.innerHTML = kbb.bandHtml(kbb.bandModel(rows, { prepOk: ctx.prepOk, delayDays: ctx.delayDays }), { year: goalYear(), loaded: ok, loading: gs.st === 'loading', prep: ps.state, prepCode: prepCode }) +
         kbb.stagesHtml(counts, { ok: ok && ctx.prepOk, active: f.stage, why: ok ? kbb.prepWhy(ps.state, prepCode) : '', nOut: out.length, outCounts: kbb.stageCounts(out), sub: kbb.subCounts(allRows), end: kbb.endCounts(allRows), unplaced: kbb.unkCount(allRows) });
-      band.setAttribute('aria-busy', gs.st === 'loading' ? 'true' : 'false');
+      band.setAttribute('aria-busy', gs.st === 'loading' || gs.reloading ? 'true' : 'false');
       band.setAttribute('aria-label', goalYear() + ' 목표 요약');
     }
     const ft = $('hb-tf'); if (ft && ALL) ft.innerHTML = watch && ok && !noWatch ? kbb.watchFootHtml(wsum) : kbb.goalFootHtml(ALL.notice.length);   // 관심 탭은 공고 판정 기준 한 줄, 목표 탭은 공고 현황 링크
-    const box = $('hb-goals'); if (box) box.setAttribute('aria-busy', gs.st === 'loading' ? 'true' : 'false');
+    const box = $('hb-goals'); if (box) skel.sync(box, gs.st === 'loading' || !!gs.reloading, gs.st === 'loading' ? (gs.tab === 'watch' ? '관심 기관' : '목표 기관') : '');
     paintSel();   // 머리 체크박스 상태·바닥 띠(restoreFocus·applyFocusNext 앞 — 시험이 이 둘의 연속을 지킨다)
     renderTop();
     renderOursHead();
@@ -2085,7 +2092,7 @@
   }
 
   function fetchJson(url) {
-    return fetch(url).then(function (r) {
+    return skel.get(url).then(function (r) {
       if (!r.ok) return { status: r.status === 401 || r.status === 403 ? 'denied' : 'error', code: r.status };
       return r.json().then(function (d) { return { status: 'ok', data: d }; });
     }).catch(function () { return { status: 'error', code: 0 }; });
@@ -2111,13 +2118,17 @@
   }
   // 올해 목표 기관(GET /bid-targets?year=)과 전 기관 금고 약정 요약(GET /bank-contracts/summary, 처음 한 번). 요약을 못 받아도 표는 그린다(현 금고 은행은 행안부 자료·'확인 안 됨').
   function loadGoals() {
-    if (!U.serverMode() || !U.hasEmp()) { gs.st = 'offline'; gs.data = null; renderGoals(); return Promise.resolve(); }
+    if (!U.serverMode() || !U.hasEmp()) { gs.st = 'offline'; gs.data = null; gs.reloading = false; if (gs.gate) gs.gate.end(); renderGoals(); return Promise.resolve(); }
     const my = ++gs.seq, needSum = gs.sumSt !== 'ok';
-    gs.st = 'loading';
+    const again = gs.st === 'ok' && !!gs.data && Number(gs.data.year) === Number(goalYear());   // 같은 조건 다시 불러오기(저장 뒤 등): 옛 값을 두고 aria-busy만
+    if (again) gs.reloading = true; else { gs.st = 'loading'; gs.reloading = false; }   // 표시용 — 저장 잠금 gs.busy는 건드리지 않는다(qa F1)
     if (needSum) gs.sumSt = 'loading';
+    if (!gs.gate) gs.gate = skel.gate({ slow: function (on) { skel.slowBand($('hb-goals'), on); } });
+    gs.gate.start(again ? 'refresh' : 'first');
     renderGoals();
     return Promise.all([fetchJson('/bid-targets?year=' + encodeURIComponent(goalYear())), needSum ? fetchJson('/bank-contracts/summary') : Promise.resolve(null)]).then(function (res) {
       if (my !== gs.seq || !host) return;
+      gs.gate.end(); gs.reloading = false;
       const t = res[0], s = res[1];
       if (s) {
         if (s.status === 'ok') {
@@ -3864,6 +3875,11 @@
   function submitTerm(d) {
     if (trm !== d || d.busy || d.gone) return;
     const inp = ttq(d, 'tt-d'), v = inp ? String(inp.value || '').trim() : '';
+    if (inp && root.dlg.dateState(inp) === 'bad') {   // 연·월·일 일부만 적으면 value 가 비어 '기록 지우기'로 저장된다 — 보내지 않고 칸 오류로(빈 칸 저장=지우기는 그대로)
+      ttText(d, 'tt-err', ''); ttText(d, 'tt-info', ''); ttText(d, 'tt-e', root.dlg.dateBadMsg('협약 개시일'));
+      inp.setAttribute('aria-invalid', 'true'); inp.focus(); root.dlg.shake(inp);
+      return;
+    }
     d.busy = true; ttPaint(d);
     ttText(d, 'tt-err', ''); ttText(d, 'tt-info', ''); ttText(d, 'tt-e', '');
     if (inp) inp.removeAttribute('aria-invalid');
@@ -3881,7 +3897,7 @@
       }
       if (d.gone) { say(o.msg, true); return; }
       if (o.kind === 'nochange') { ttText(d, 'tt-info', o.msg); if (inp && inp.focus) inp.focus(); return; }
-      if (o.kind === 'field') { ttText(d, 'tt-e', o.msg); if (inp) { inp.setAttribute('aria-invalid', 'true'); if (inp.focus) inp.focus(); } return; }
+      if (o.kind === 'field') { ttText(d, 'tt-e', o.msg); if (inp) { inp.setAttribute('aria-invalid', 'true'); if (inp.focus) { inp.focus(); root.dlg.shake(inp); } } return; }
       ttText(d, 'tt-err', o.msg);
       if (o.kind === 'stale') loadGoals().then(function () { refillTerm(d); });
       if (inp && inp.focus) inp.focus();
@@ -4123,6 +4139,8 @@
   };
   kbb.unmount = function () {
     seq += 1; gs.seq += 1;
+    if (gs.gate) gs.gate.end();
+    gs.busy = false; gs.reloading = false;
     closeMenu(false); closeDlg('none'); closePop(false);
     if (qTimer) { clearTimeout(qTimer); qTimer = null; }
     closeChangeDlgs(); gs.sel = tc.newSel(); gs.carryTried = false; gs.carryTok += 1; gs.draft = {};

@@ -29,7 +29,10 @@
   es.OWN_FAIL_MSG = '참석을 저장하지 못했습니다. 서버에 연결되지 않았습니다. 잠시 뒤 [저장]을 다시 누르세요.';
   es.MAX_RANGE_DAYS = 366;
   // 조회 기간 검사(서버 BAD_RANGE 와 같은 규칙). 문제 없으면 ''.
-  es.rangeError = function (from, to) {
+  es.rangeError = function (from, to, bad) {
+    const b = bad || {};   // 연·월·일을 일부만 적은 칸(validity.badInput — 이때 값은 빈 문자열)
+    if (b.from) return '시작일을 연·월·일까지 모두 입력하세요.';
+    if (b.to) return '종료일을 연·월·일까지 모두 입력하세요.';
     if (!ymd(from) || !ymd(to)) return '시작일과 종료일을 고르세요.';
     if (from > to) return '시작일이 종료일보다 늦습니다.';
     if (eh.diffDays(to, from) > es.MAX_RANGE_DAYS) return '조회 기간은 366일 이내로 골라 주세요.';
@@ -365,7 +368,7 @@
   function shown() { return es.filterRows({ kind: S.kind, pastEx: S.pastEx, mine: viewerNow() && S.mine }, (G && G.data && G.data.rows) || [], todayNow()).list.length; }
   function todayNow() { return ymd(G && G.data && G.data.today) || logic.localDateStr(new Date()); }
   function announce(text) { const l = $('evs-live'); if (!l) return; l.textContent = ''; setTimeout(function () { if (host && l.isConnected) l.textContent = text; }, 30); }
-  function refocus(sel) { const el = host ? host.querySelector(sel) : null; if (el && el.focus) el.focus(); }
+  function refocus(sel, shake) { const el = host ? host.querySelector(sel) : null; if (el && el.focus) { el.focus(); if (shake && root.dlg && root.dlg.shake) root.dlg.shake(el); } }
   function clearMsgTimer() { if (msgTimer) { clearTimeout(msgTimer); msgTimer = null; } }
   // 상태 줄: 성공·안내는 8초 뒤 접히고, 오류와 keep 안내는 다음 동작까지 남는다.
   function line(text, isErr, opts) {
@@ -412,8 +415,9 @@
   function search() {
     const a = $('evs-from'), b = $('evs-to');
     const from = a ? a.value : '', to = b ? b.value : '';
-    S.fromIn = from; S.toIn = to; S.rangeErr = es.rangeError(from, to);
-    if (S.rangeErr) { paint(); refocus('#evs-from'); return; }
+    const fb = !!(a && a.validity && a.validity.badInput), tb = !!(b && b.validity && b.validity.badInput);
+    S.fromIn = from; S.toIn = to; S.rangeErr = es.rangeError(from, to, { from: fb, to: tb });
+    if (S.rangeErr) { paint(); refocus(ymd(from) && !fb ? '#evs-to' : '#evs-from', true); return; }   // 시작일이 멀쩡하면 나중 칸(종료일)에 커서·흔들기
     S.range = { from: from, to: to }; S.fromIn = null; S.toIn = null;
     if (to < todayNow()) S.pastEx = false;   // 지난 기간을 조회하면 '지난 행사 제외'가 결과를 모두 숨기지 않게
     pendingFocus = { sel: '[data-evs-act="range"]' };
@@ -480,11 +484,11 @@
     return null;
   }
   // 칸 오류 뒤 포커스: 부서 오류는 칸 묶음(포커스 못 받음) 대신 고를 수 있는 첫 부서 체크박스로.
-  function focusField(ov, key, n) {
+  function focusField(ov, key, n, doShake) {
     // 날짜 칸이 미정 체크로 꺼져 있으면 체크로 보낸다.
     if (key === 'time') { const hh = ov.querySelector('#evs-time-h'), mm = ov.querySelector('#evs-time-m'); n = hh && !hh.value ? hh : (mm && !mm.value ? mm : n); }   // 빈 쪽으로
     const t = key === 'dept' ? ov.querySelector('input[name="evs-dept"]:not(:disabled)') || n : key === 'date' && n && n.disabled ? ov.querySelector('#evs-tbd') : n;
-    if (t && t.focus) t.focus();
+    if (t && t.focus) { t.focus(); if (doShake && root.dlg && root.dlg.shake) root.dlg.shake(n || t); }   // 칸 하나를 흔든다(부서는 .evs-depts 틀)(dlg.shake)
   }
   // 팝업이 오류로 닫힌 뒤 목록이 다시 그려지면 그 행(없으면 표 제목)으로 포커스를 돌린다.
   function restoreFocus() {
@@ -595,7 +599,7 @@
     if (!v.ok) {
       let firstN = null;
       Object.keys(v.errors).forEach(function (k) { const n = showFieldError(ov, k, v.errors[k]); if (!firstN) firstN = n; });
-      focusField(ov, Object.keys(v.errors)[0], firstN);
+      focusField(ov, Object.keys(v.errors)[0], firstN, true);
       return;
     }
     const sv = ov.querySelector('#evs-save'), ca = ov.querySelector('#evs-cancel');
@@ -637,7 +641,7 @@
       const g = ov.querySelector('#evs-edit-msg');
       if (r.code === 400) {
         const key = es.fieldOfCode(r.dcode), n = showFieldError(ov, key, es.fieldMsg(r.dcode, r.message));
-        focusField(ov, key, n);
+        focusField(ov, key, n, true);
         return;
       }
       const blocked = es.dateBlockMsg(r.code, r.dcode, row);

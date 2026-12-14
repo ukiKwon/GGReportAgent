@@ -9,6 +9,7 @@
   const approvals = {};
 
   const designer = (typeof require !== 'undefined') ? require('./designer.js') : root.designer;
+  const skel = (typeof require !== 'undefined') ? require('./skel.js') : root.skel;
   const errtext = (typeof require !== 'undefined') ? require('./errtext.js') : root.errtext;
   const tc = (typeof require !== 'undefined') ? require('./tchange.js') : root.tchange;   // NEXT 105 — 목표 기관 변경 카드(이전/이후 표)
 
@@ -398,14 +399,28 @@
     });
   }
 
+  // 결재 카드 로딩 스켈레톤(규격 6절 ④-b: 3장, 카드마다 제목 45%·메타 70%/55%·단추 자리 64×32 둘). 평소 비어 있는 목록이라 처음도 150ms 넘을 때만 그린다(떴다 사라지는 깜빡임 방지)
+  let apGate = null;
+  function skCards() {
+    return skel.listHtml(3, { itemCls: 'ap-card' }, function (i) {
+      return '<span class="ap-head"><b>' + skel.line(0.45, i) + '</b>' + skel.chip(56) + '</span><div>' + skel.line(0.7, i) + '</div><div>' + skel.line(0.55, i + 1) + '</div>' +
+        '<div class="ap-act">' + skel.chip(64, 32) + skel.chip(64, 32) + '</div>';
+    });
+  }
   function load() {
     const role = (root.store.loadProfile().team || '').trim();
     if (!role) { payload = { items: [] }; paint(); return Promise.resolve(); }
-    return fetch('/approvals').then(function (r) {   // 역할은 서버가 로그인 사번으로 정한다
+    if (!apGate) apGate = skel.gate({
+      busy: function (on) { skel.sync(el('ap-list'), on, ''); },
+      show: function () { el('ap-list').innerHTML = skCards(); skel.sync(el('ap-list'), true, '결재 목록'); },
+      slow: function (on) { skel.slowBand(el('ap-list'), on); } });
+    apGate.start(payload === null ? 'switch' : 'refresh');
+    return skel.get('/approvals').then(function (r) {   // 역할은 서버가 로그인 사번으로 정한다
       if (!r.ok) throw new Error('approvals ' + r.status);
       return r.json();
-    }).then(function (body) { payload = body; paint(); })
+    }).then(function (body) { apGate.end(); payload = body; paint(); })
       .catch(function () {
+        apGate.end();
         payload = null;
         el('ap-list').innerHTML = '<p class="wf-empty">결재 목록을 불러오지 못했습니다.</p>';
       });
@@ -643,7 +658,7 @@
     if (!approve && !comment.trim()) {
       cur.error = { type: 'field', field: 'comment', text: '반려할 때는 사유를 적어 주세요.' };
       paintReviewPane();
-      const t = el('ap-rv-comment'); if (t) t.focus();
+      const t = el('ap-rv-comment'); if (t) { t.focus(); if (root.dlg && root.dlg.shake) root.dlg.shake(t); }
       return;
     }
     cur.error = null; cur.busy = approve ? 'approve' : 'reject';

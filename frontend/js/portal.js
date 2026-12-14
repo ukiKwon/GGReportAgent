@@ -10,6 +10,7 @@
   const isNode = typeof require === 'function' && typeof module !== 'undefined';
   const logic = isNode ? require('./logic.js') : root.logic;
   const tblEmpty = isNode ? require('./tblempty.js') : root.tblEmpty;
+  const skel = isNode ? require('./skel.js') : root.skel;
   const dash = isNode ? require('./dashboard.js') : root.dashboard;
   const esc = logic.esc;
   const guide = isNode ? require('./guide.js') : root.guide;
@@ -535,10 +536,11 @@
     return '<h3 id="pt-band-h" class="sr-only">요약, 칸을 누르면 아래 표를 거릅니다</h3>' + specs.map(function (k, i) {
       const pr = typeof k.pressed === 'boolean' ? ' aria-pressed="' + k.pressed + '" aria-controls="pt-list"' : '';
       const busy = k.kind === 'busy' ? ' aria-busy="true"' : '';
+      const isBusy = k.kind === 'busy';
       const v = k.kind === 'n' ? '<span class="v' + (k.hot ? ' hot' : '') + '">' + k.n + '<span>' + esc(k.unit) + '</span></span>'
-        : (k.kind === 'busy' ? '<span class="v mut">…</span>' : '<span class="v">—</span>');
-      return '<button type="button" class="pt-k" id="pt-k' + (i + 1) + '" data-pt-k="' + esc(k.id) + '"' + pr + busy + ' title="' + esc(k.title) + '">' +
-        '<span class="l">' + esc(k.label) + '</span>' + v + '<span class="s">' + emph(k.sub) + '</span></button>';
+        : (isBusy ? skel.bandV() : '<span class="v">—</span>');
+      return '<button type="button" class="pt-k" id="pt-k' + (i + 1) + '" data-pt-k="' + esc(k.id) + '"' + pr + busy + (isBusy ? '' : ' title="' + esc(k.title) + '"') + '>' +
+        '<span class="l">' + esc(k.label) + '</span>' + v + (isBusy ? skel.bandS(i) : '<span class="s">' + emph(k.sub) + '</span>') + '</button>';
     }).join('');
   };
 
@@ -591,13 +593,17 @@
     return '<th scope="col"' + (on ? ' aria-sort="' + (dir === 'desc' ? 'descending' : 'ascending') + '"' : '') + '><button type="button" class="hb-sort" data-pt-sort="' + key + '">' +
       esc(P.SORT_LABEL[key]) + SORT_ICON[on ? dir : 'none'] + '</button></th>';
   }
-  // o = { caption, mode, org, month, total, sort:{key,dir} }
+  P.SK_COLS = [{ th: true, kind: 'line', w: 0.62 }, { kind: 'chip', w: 56 }, { kind: 'line', w: '56px' }, { kind: 'line', w: '40px' }, { kind: 'line', w: '56px' }, { kind: 'line', w: 0.6 }];
+  // o = { caption, mode, org, month, total, sort:{key,dir}, loading }
   P.tableHtml = function (rows, o) {
     o = o || {};
     const shown = rows.slice(0, P.CFG.ROW_MAX), T = P.T;
     let h = '<table class="pt-tt"><caption class="sr-only">' + esc(o.caption || '') + '</caption>' +
       '<colgroup><col class="c-nm"><col class="c-stg"><col class="c-dt"><col class="c-dd"><col class="c-end"><col class="c-bank"></colgroup>' +
       '<thead><tr><th scope="col">기관</th>' + P.SORT_KEYS.map(function (k) { return sortTh(k, o.sort); }).join('') + '</tr></thead><tbody>';
+    if (o.loading) {   // 서버 모드 기관 목록이 아직 도착 전 — 0건 문구 대신 스켈레톤(열: 기관·단계·공고일·공고까지·협약 종료일·현 금고 은행)
+      return h.replace('<tbody>', '') + skel.rowsHtml(P.SK_COLS, 8) + '</table>';
+    }
     if (shown.length) {
       const doneN = rows.filter(isDone).length;
       let split = false;
@@ -649,7 +655,8 @@
   // m = { appr:{mode,n,status,partial,items}, judge:{status,items}, assign:{status,items} }
   function grp(title, n, st, body, failNote, deniedNote) {
     const inner = st === 'ok' ? (body || '<p class="pt-none">' + esc(P.T.none) + '</p>')
-      : '<p class="pt-none">' + esc(st === 'loading' ? P.T.sub.busy : (st === 'denied' ? (deniedNote || P.T.sub.deniedInst) : failNote)) + '</p>';
+      : st === 'loading' ? skel.listHtml(2, { itemTag: 'div', itemCls: 'pt-row' }, function (i) { return '<span class="t">' + skel.line(0.7, i) + '</span>'; })
+      : '<p class="pt-none">' + esc(st === 'denied' ? (deniedNote || P.T.sub.deniedInst) : failNote) + '</p>';
     return '<details class="pt-grp" open><summary>' + esc(title) + '<span class="n">' + (st === 'ok' ? n : '—') + '</span></summary>' + inner + '</details>';
   }
   P.waitTotal = function (m) {
@@ -811,6 +818,15 @@
     if (L.open && L.more > 0) h += '<li class="pt-tnote">' + esc(T.beyond(L.more, L.work)) + '</li>';
     return h;
   };
+  // 오늘 할 일 로딩 스켈레톤(규격 6절 ①: 4줄). 실제 줄(li > .pt-trow)의 칸 클래스를 따른다 — 날짜 칸 36px·기관 55%·한 문장 70%
+  P.todaySkHtml = function (n) {
+    let h = '';
+    for (let i = 0; i < n; i += 1) {
+      h += '<li class="sk-item" aria-hidden="true"><span class="pt-trow"><span class="when"><span class="dt">' + skel.line('36px') + '</span></span><span class="body">' +
+        '<span class="l1"><span class="org">' + skel.line(0.55, i) + '</span></span><span class="l2"><span class="say">' + skel.line(0.7, i) + '</span></span></span></span></li>';
+    }
+    return h;
+  };
   P.todayChipsOn = function (d) { return !!d && d.view_cd === 'LEAD' && !!d.team_resolved && Array.isArray(d.members) && d.members.length >= 2; };
   P.CHIP_MAX = 6;
   P.todayChipsHtml = function (d, chip, more) {
@@ -896,7 +912,7 @@
   function fetchJson(url, init) {
     const f = getFetch();
     if (!f) return Promise.resolve({ status: 'offline' });
-    return (init ? f(url, init) : f(url)).then(function (r) {
+    return (P.env.fetch ? (init ? f(url, init) : f(url)) : skel.get(url, init)).then(function (r) {   // 실제 fetch만 시간 제한(시험이 꽂은 가짜 fetch는 그대로)
       if (!r.ok) return { status: r.status === 401 || r.status === 403 ? 'denied' : 'error', code: r.status };
       return r.json().then(function (d) { return { status: 'ok', data: d }; });
     }).catch(function () { return { status: 'error', code: 0 }; });
@@ -1009,17 +1025,18 @@
     const pane = $('pt-todo-pane');
     if (!pane) return;
     const T = P.T.today, N = root.nav, t = S.today || { status: 'offline' }, st = t.status, d = st === 'ok' ? (t.data || {}) : null;
-    pane.setAttribute('aria-busy', st === 'loading' ? 'true' : 'false');
+    const wait = st === 'loading' || st === 'idle';
+    skel.sync(pane, wait, T.title);
     const hello = $('pt-hello'), mc = $('pt-mchips'), tr = $('pt-tr'), notes = $('pt-notes'), tf = $('pt-ttf');
     if (!d) {
-      const msg = st === 'loading' || st === 'idle' ? T.busy : (st === 'denied' ? T.denied : (st === 'offline' ? P.T.sub.offline : T.failed));
-      const html = '<span>' + esc(msg) + '</span>';
+      const msg = wait ? '' : (st === 'denied' ? T.denied : (st === 'offline' ? P.T.sub.offline : T.failed));
+      const html = wait ? '<span aria-hidden="true">' + skel.line(0.4, 0) + '</span>' : '<span>' + esc(msg) + '</span>';
       if (hello) { hello.classList.add('is-mut'); if (S.hHtml !== html) { hello.innerHTML = html; S.hHtml = html; } }
       if (S.tSig !== 'x:' + st) {
         S.tSig = 'x:' + st; S.tOpen = false;
         pane.classList.remove('is-open'); if (pane.parentNode && pane.parentNode.classList) pane.parentNode.classList.remove('is-todo-open');
         if (mc) { mc.innerHTML = ''; mc.hidden = true; }
-        const ol = $('pt-todo'); if (ol) ol.innerHTML = '';
+        const ol = $('pt-todo'); if (ol) ol.innerHTML = wait ? P.todaySkHtml(4) : '';
         if (tf) tf.innerHTML = '';
         if (tr) { tr.innerHTML = ''; tr.removeAttribute('title'); }
         if (notes) notes.innerHTML = '';
@@ -1117,7 +1134,9 @@
     const f = { mode: S.mode, org: S.org }, counts = P.counts(v.rows, f), shown = P.sortBy(P.filterRows(v.rows, f), S.sort);   // 정렬은 ROW_MAX로 자르기(tableHtml) 전에
     const asof = $('pt-asof'); if (asof) asof.textContent = P.asofText(new Date());
     const bankSt = (S.src.bank && S.src.bank.status) || 'offline';
-    keep('pt-band', P.bandHtml(P.bandModel({ today: v.today, model: v.model, buckets: v.buckets, bankSt: bankSt, appr: v.appr, mode: S.mode })));
+    const bm = P.bandModel({ today: v.today, model: v.model, buckets: v.buckets, bankSt: bankSt, appr: v.appr, mode: S.mode });
+    keep('pt-band', P.bandHtml(bm));
+    skel.sync($('pt-band'), bm.some(function (k) { return k.kind === 'busy'; }), '시작화면 요약');
     const fails = failedSources(), sig = fails.join(',');
     if (sig !== S.errSig) { S.errSig = sig; const e = $('pt-err'); if (e) e.innerHTML = P.errHtml(fails); }
     keep('pt-tabs', P.tabsHtml(v.types, counts, S.org));
@@ -1127,13 +1146,18 @@
     const sc = $('pt-sc'); if (sc) sc.setAttribute('aria-labelledby', 'pt-tab-' + P.tabIndex(v.types, S.org));
     const lr = $('pt-lr'); if (lr) { lr.textContent = P.headNote(S.sort); lr.title = lr.textContent; }   // 좁으면 말줄임 — 전체 글은 title
     const rb = $('pt-sort-reset'); if (rb) rb.hidden = !S.sort;
-    keep('pt-sc', P.tableHtml(shown, { caption: '기관별 입찰 일정, ' + P.sortText(S.sort) + ', ' + v.rows.length + '곳 중 ' + shown.length + '곳 보임', mode: S.mode, org: S.org, month: month, total: v.rows.length, sort: S.sort }));
+    const listWait = !v.rows.length && !!(root.app && typeof root.app.bootBusy === 'function' && root.app.bootBusy());   // 기관 목록 요청 중(file:// 은 곧 실패해 false)
+    keep('pt-sc', P.tableHtml(shown, { caption: '기관별 입찰 일정, ' + P.sortText(S.sort) + ', ' + v.rows.length + '곳 중 ' + shown.length + '곳 보임', mode: S.mode, org: S.org, month: month, total: v.rows.length, sort: S.sort, loading: listWait }));
+    skel.sync($('pt-sc'), listWait, listWait ? '기관별 입찰 일정' : '');
     const linkBtn = function (go, label, id) { return canOpen(id) ? '<button type="button" class="link-btn" data-pt-go="' + go + '">' + esc(label) + '</button>' : ''; };
     const ltf = $('pt-ltf'); if (ltf) ltf.innerHTML = P.footHtml(shown.length, linkBtn('dash', P.T.listFootBtn, N && N.DASH_ID));
     paintToday();
     const wm = { appr: v.appr, due: v.due, judge: v.judge, assign: v.assign };   // v.due 는 recompute 가 오늘 할 일에 없는 줄만 남겨 둔다(0줄이면 null — 합계도 남긴 줄 기준)
     const wn = $('pt-wn'); if (wn) wn.textContent = P.waitTotalText(wm);
     keep('pt-wait', P.waitHtml(wm));
+    const waitLoading = ['appr', 'due', 'judge', 'assign'].some(function (k) { return wm[k] && wm[k].status === 'loading'; });
+    skel.sync($('pt-wait'), waitLoading, '결재·확인 대기');
+    if (S.gate && !waitLoading && !bm.some(function (k) { return k.kind === 'busy'; }) && !(S.today && (S.today.status === 'loading' || S.today.status === 'idle'))) S.gate.end();   // 모든 칸이 도착하면 8초 띠 해제
   }
   function announce(f) {
     const live = $('pt-live');
@@ -1176,7 +1200,11 @@
   function startLoad() {
     const on = serverOn(), names = P.sourcesFor(role());
     names.forEach(function (n) { S.src[n] = { status: on ? 'loading' : 'offline' }; });
-    if (on) names.forEach(loadSource);
+    if (on) {
+      if (!S.gate) S.gate = skel.gate({ slow: function (x) { skel.slowBand($('pt-err'), x); } });
+      S.gate.start('first');   // 칸마다 따로 도착 — 칸별 스켈레톤은 상태(status)가 정한다. 이 gate는 8초 띠만 맡는다
+      names.forEach(loadSource);
+    }
     if (P.todayRole(role())) { if (on) loadToday('home_enter'); else S.today = { status: 'offline' }; }
   }
   function loadSource(n) {
@@ -1304,6 +1332,7 @@
   };
   P.unmount = function () {
     S.seq += 1; todayReset();
+    if (S.gate) S.gate.end();
     if (offNr) { offNr(); offNr = null; }
     if (ac) ac.abort();
     ac = null;

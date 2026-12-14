@@ -4,7 +4,11 @@
 
   // 서버 모드 부트스트랩(계획 B): /institutions가 응답하면(2xx) 서버가 authoritative store.
   // file://나 서버 부재 시 fetch가 예외/실패 → 아무 것도 하지 않고 조용히 폴백(기존 동작 그대로).
+  // 기관 목록 요청이 진행 중인가(시작화면 '기관별 입찰 일정'이 0건 문구 대신 스켈레톤을 그릴지 가른다). file:// 은 요청이 곧 실패해 바로 false로 돌아온다.
+  let bootN = 0;
+  app.bootBusy = function () { return bootN > 0; };
   app.bootstrapServer = function () {
+    bootN += 1;
     // 공고 일정(계획 D)은 부가 정보라 실패해도 병합을 막지 않는다 — 빈 배열로 진행한다.
     const bidCases = fetch('/bidcases/latest')
       .then(function (r) { return r.ok ? r.json() : []; })
@@ -18,6 +22,7 @@
       });
     }).catch(function () { /* 폴백 — 아무것도 하지 않음 */ })
       .then(function () {
+        bootN = Math.max(0, bootN - 1);
         if (app.applyServerModeUI) app.applyServerModeUI();
         // 시작화면이 기관 목록보다 먼저 열렸으면(빠른 로그인·새로고침 복원) 서버 모드가 아니라고 보고 '로그인과 서버 연결이 필요합니다'로 굳는다 — 목록이 온 뒤 다시 불러온다(11-19 실측)
         if (root.portal && root.portal.onDataReady) root.portal.onDataReady();
@@ -538,7 +543,7 @@
             return r.json().catch(function () { return null; }).then(function (b) {
               const d = b && b.detail, code = d && typeof d === 'object' && typeof d.code === 'string' ? d.code : '';
               if (code === 'RETRY') setErr('다른 작업과 겹쳐 저장되지 않았을 수 있습니다. 목록을 새로 고쳐 확인한 뒤 다시 저장하세요.');
-              else root.dlg.invalid(fieldOf('name'), '이미 등록된 기관명입니다. 기존 기관을 편집하세요.', { focus: true });
+              else root.dlg.invalid(fieldOf('name'), '이미 등록된 기관명입니다. 기존 기관을 편집하세요.', { focus: true, shake: false });   // 서버 409 응답은 흔들지 않는다(DESIGN 입력 오류 흔들기)
             });
           }
           if (!r.ok) { setErr('기관을 추가하지 못했습니다 (' + r.status + '). 잠시 뒤 다시 저장하세요.'); return; }
@@ -1277,6 +1282,7 @@
     if (root.loginHero) root.loginHero.mount();   // 보일 때마다 다시 그린다(날짜가 바뀌었을 수 있다). 이미 떠 있으면 아무 일 없음.
     byId('login-msg').textContent = message || '';
     byId('login-id').removeAttribute('aria-invalid');
+    byId('login-pw').removeAttribute('aria-invalid');
     byId('login-pw').value = '';
     byId('login-id').focus();
   };
@@ -1379,14 +1385,34 @@
       }).join('') + '</optgroup>';
     }).join('');
     // 팀/직위를 고르면 아이디가 채워지고, 아이디를 직접 치면 드롭다운이 따라간다.
-    // 사번 칸의 오류 표시(aria-invalid)는 고치기 시작하면 바로 지운다.
-    function clearInvalid() { idEl.removeAttribute('aria-invalid'); }
-    roleEl.addEventListener('change', function () { if (roleEl.value) { idEl.value = roleEl.value; clearInvalid(); byId('login-msg').textContent = ''; } });
+    // 사번·비밀번호 칸의 오류 표시(aria-invalid)는 고치기 시작하면 바로 지우고, 문장은 아직 틀린 칸에 맞춰 다시 쓴다(사용자 12-15: 둘 다 틀리면 둘 다 표시).
+    const pwEl = byId('login-pw');
+    const LOGIN_MSG = { id: '사번(숫자 7자리) 또는 임시 계정을 입력하세요.', pw: '비밀번호를 입력하세요.', both: '사번(숫자 7자리) 또는 임시 계정과 비밀번호를 입력하세요.' };
+    function loginMsgFor() {
+      const i = idEl.getAttribute('aria-invalid') === 'true', p = pwEl.getAttribute('aria-invalid') === 'true';
+      return i && p ? LOGIN_MSG.both : i ? LOGIN_MSG.id : p ? LOGIN_MSG.pw : '';
+    }
+    function clearInvalid(n) {
+      if (n.getAttribute('aria-invalid') !== 'true') return;   // 서버가 돌려준 문장(401 등)은 칸 오류가 아니라 입력 중에도 둔다
+      n.removeAttribute('aria-invalid');
+      byId('login-msg').textContent = loginMsgFor();
+    }
+    // 칸 오류: aria-invalid·describedby → 문구 → 포커스 → 흔들기. 틀린 칸은 모두 표시하고 첫 칸(사번 먼저)만 포커스·흔들기.
+    function loginInvalid(bad) {
+      bad.forEach(function (n) { n.setAttribute('aria-invalid', 'true'); n.setAttribute('aria-describedby', 'login-msg'); });
+      byId('login-msg').textContent = loginMsgFor();
+      bad[0].focus();
+      if (root.dlg && root.dlg.shake) root.dlg.shake(bad[0]);
+    }
+    roleEl.addEventListener('change', function () {
+      if (roleEl.value) { idEl.value = roleEl.value; clearInvalid(idEl); if (!loginMsgFor()) byId('login-msg').textContent = ''; }
+    });
     idEl.addEventListener('input', function () {
       const a = root.login.byId(idEl.value);
       roleEl.value = a ? a.id : '';
-      clearInvalid();
+      clearInvalid(idEl);
     });
+    pwEl.addEventListener('input', function () { clearInvalid(pwEl); });
 
     // 사번(또는 임시 계정)으로 서버에 확인한다. 서버가 없으면(file://) 임시 계정 목록으로만 들어간다.
     // 서버 응답이 있으면 그 사용자 정보(이름·역할)를 쓴다 — DB에만 있는 사용자도 로그인된다.
@@ -1394,13 +1420,14 @@
     function submit() {
       if (loginBusy) return;
       const typed = idEl.value.trim();
-      const a = root.login.authenticate(typed, byId('login-pw').value);
+      const pw = pwEl.value;
+      const a = root.login.authenticate(typed, pw);   // 임시 계정 목록 조회뿐 — 비밀번호는 보지 않는다(login.test.js:32)
       const emp = root.login.empNoFor(typed);
-      if (!emp && !a) {
-        byId('login-msg').textContent = '사번(숫자 7자리) 또는 임시 계정을 입력하세요.';
-        idEl.setAttribute('aria-invalid', 'true'); idEl.focus();
-        return;
-      }
+      idEl.removeAttribute('aria-invalid'); pwEl.removeAttribute('aria-invalid');   // 이번 제출에서 다시 가린다
+      const bad = [];
+      if (!emp && !a) bad.push(idEl);   // 사번 형식 오류·임시 계정 아님
+      if (!pw) bad.push(pwEl);          // 비밀번호 필수(사용자 12-15)
+      if (bad.length) { loginInvalid(bad); return; }
       if (!emp || !root.store.isServerMode()) {
         if (!a) { byId('login-msg').textContent = '서버에 연결되지 않아 임시 계정으로만 들어갈 수 있습니다.'; return; }
         app.enterApp({ mode: 'account', id: a.id, emp: a.empNo }, { name: a.name, team: a.role });
@@ -1411,7 +1438,7 @@
       fetch('/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ emp_no: emp }) }).then(function (r) {
         return r.json().catch(function () { return {}; }).then(function (j) {
-          if (!r.ok) { byId('login-msg').textContent = j.detail || '로그인하지 못했습니다.'; return; }
+          if (!r.ok) { byId('login-msg').textContent = j.detail || '로그인하지 못했습니다.'; idEl.focus(); return; }   // 서버 거절(401 등)은 어느 칸인지 말하지 않는다 — 흔들지 않고 문장 + 사번 칸 커서(서버 문장이 '사번을 확인해 주세요.')
           app.enterApp({ mode: 'account', id: a ? a.id : j.emp_no, emp: j.emp_no }, { name: j.name, team: j.role, grade: j.approval_grade, title: j.position_title });
           app.loadMyOrg(j.emp_no, j.org_label);
         });
@@ -1423,7 +1450,15 @@
     }
     byId('login-go').addEventListener('click', submit);
     [idEl, byId('login-pw')].forEach(function (el) {
-      el.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+      el.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter') return;
+        // 사번 칸 Enter: 사번은 맞는데 비밀번호가 비었으면 오류 없이 비밀번호 칸으로 커서만(qa F11). 버튼 클릭·비밀번호 칸 Enter는 그대로 검사.
+        if (el === idEl && !loginBusy && !pwEl.value) {
+          const t = idEl.value.trim();
+          if (root.login.empNoFor(t) || root.login.authenticate(t, '')) { pwEl.focus(); return; }
+        }
+        submit();
+      });
     });
     // 둘러보기 = 프로필을 비운 채 지금까지의 '/' 화면(지도·지역별)으로 들어간다.
     byId('login-guest').addEventListener('click', function () {

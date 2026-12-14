@@ -470,7 +470,7 @@
       const fl = (e.fields || []).map(function (n) { return q('#ie-basic input[data-f="' + n + '"]'); }).filter(Boolean);
       fl.forEach(function (el) { el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', 'ie-basic-err'); });
       const first = fl[0] || (e.ids && e.ids[0] ? q('#' + e.ids[0]) : null);
-      if (first) first.focus();
+      if (first) { first.focus(); if (root.dlg && root.dlg.shake) root.dlg.shake(first); }
     }
     function saveBtn(g, c) {
       const b = q('#ie-save-' + g); if (!b) return;
@@ -613,7 +613,7 @@
         const msg = '필수 항목이 비어 있습니다: ' + v.missing.map(function (k) { return logic.FIELD_LABELS[k] || k; }).join(', ') + '.';
         setText('ie-basic-err', msg);
         const el = q('#ie-basic input[data-f="' + ids[0] + '"]');
-        if (el) { el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', 'ie-basic-err'); el.focus(); }
+        if (el) { el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', 'ie-basic-err'); el.focus(); if (root.dlg && root.dlg.shake) root.dlg.shake(el); }
         return;
       }
       const patch = ie.basicPatch(S.base, vals);

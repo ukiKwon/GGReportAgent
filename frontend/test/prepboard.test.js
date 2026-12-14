@@ -775,7 +775,7 @@ test('소스 규칙: 서버 값을 넣는 마크업은 모두 esc를 거친다(�
   // innerHTML·outerHTML 대입 줄: 허용된 조립 함수(pb.*Html·stateBox·옵션)만
   SRC.split('\n').forEach(function (line, i) {
     if (!/\.(innerHTML|outerHTML)\s*=/.test(line)) return;
-    assert.ok(/pb\.(tableHtml|cellHtml|menuHtml|countHtml|legendHtml|notifyBandHtml|scopeWarnHtml)|stateBox\(|esc\(o\.(value|label)\)|= ''/.test(line), 'L' + (i + 1) + ': ' + line.trim());
+    assert.ok(/pb\.(tableHtml|cellHtml|menuHtml|countHtml|legendHtml|notifyBandHtml|scopeWarnHtml|skeletonHtml)|stateBox\(|esc\(o\.(value|label)\)|= ''/.test(line), 'L' + (i + 1) + ': ' + line.trim());
   });
   assert.ok(!/\$\{/.test(SRC), '템플릿 문자열 보간 없음');
 });
@@ -974,7 +974,7 @@ test('범위 칩: 응답 scope가 눌림·안내 줄을 정하고, 칩을 누르
   assert.ok(ENV.box.innerHTML.indexOf('청주시') >= 0 && ENV.box.innerHTML.indexOf('진주시') >= 0, 'is_mine=false 줄도 그대로');
   ENV.L.click({ target: btnOf({ 'data-scope': 'mine' }) });
   assert.deepStrictEqual([e.pressed.mine, e.pressed.team, e.pressed.dept], ['true', 'false', 'false'], '누르자마자 눌린 모양');
-  assert.ok(ENV.box.innerHTML.indexOf(pb.T.loading) >= 0, '표 자리에 불러오는 중');
+  assert.ok(ENV.box.innerHTML.indexOf('sk-rows') >= 0, '표 자리에 스켈레톤');
   h.pend[1].res(scopeData('mine', ['청주시']));
   await flush();
   assert.strictEqual(e.live.textContent, '내 작업, 기관 1곳');

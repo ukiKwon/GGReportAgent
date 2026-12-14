@@ -195,7 +195,7 @@
       setText('ie-term-err', e.msg);
       (e.ids || []).forEach(function (i) { const el = q('#' + i); if (el) { el.setAttribute('aria-invalid', 'true'); el.setAttribute('aria-describedby', 'ie-term-err'); } });
       const f = e.ids && e.ids[0] ? q('#' + e.ids[0]) : null;
-      if (f && f.focus) f.focus();
+      if (f && f.focus) { f.focus(); if (root.dlg && root.dlg.shake) root.dlg.shake(f); }
     }
     function refreshForm() {
       const b = q('#ie-tc-save'); if (!b) return;

@@ -363,8 +363,8 @@ test('줄 누름: 영업 = 제안 준비 현황에서 그 건(prep.openCase), �
 test('상태별 인사 줄 문구: 불러오는 중 · 불러오지 못함 · 열람 권한 없음 · 서버 꺼짐', function () {
   assert.strictEqual(T.busy, '불러오는 중'); assert.strictEqual(T.failed, '불러오지 못함');
   assert.strictEqual(T.denied, '오늘 할 일 열람 권한 없음'); assert.strictEqual(portal.T.sub.offline, '로그인과 서버 연결이 필요합니다');
-  assert.ok(/st === 'loading' \|\| st === 'idle' \? T\.busy : \(st === 'denied' \? T\.denied : \(st === 'offline' \? P\.T\.sub\.offline : T\.failed\)\)/.test(P));
-  assert.ok(/aria-busy/.test(P) && P.indexOf("pane.setAttribute('aria-busy', st === 'loading' ? 'true' : 'false')") > 0);
+  assert.ok(/wait \? '' : \(st === 'denied' \? T\.denied : \(st === 'offline' \? P\.T\.sub\.offline : T\.failed\)\)/.test(P));   // 불러오는 중은 글자 대신 스켈레톤 막대(12-15)
+  assert.ok(/aria-busy/.test(P) && P.indexOf("skel.sync(pane, wait, T.title)") > 0);
   // 팀을 정하지 못했을 때 머리 오른쪽 '본인 건만'
   assert.ok(P.indexOf("d.team_resolved === false") > 0 && T.selfOnly === '본인 건만');
 });
