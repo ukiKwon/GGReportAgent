@@ -932,7 +932,10 @@
 
 ### 184. 이력 화면 하나 + 탭 2개 — '제안 준비이력'(연관 업무)·'제안서 작업이력'(검토·제출, 옛 '제안서 확인' 자리), 제안서 확인 폐지 (사용자 12-13 22:55, Q-2026-12-13-history-scope ⓐ·submit-button-home answered) [담당: design-reviewer → backend-dev(opus — 끝난 건·옛 담당 열람 범위) → security → backend-dev-write → frontend-dev → frontend-dev-write → qa]
 - 현재: 1단계 a442dc09로 끝(이력 화면 탭 2개, 제안서 확인 폐지, 끝난 건 읽기 전용, 시안 A, 협약 무산 주황). 남은 것: ① qa P2-2 canSee→historyReadable 건마다 질의(대시보드·/preps·오늘 할 일 팀장) — 측정 먼저 ② S8 개설 전 취소 건 팀 판정 두 벌(visible·caseInSet) ③ scrubEmpNos가 *_emp_nos 못 봄 ④ 184-2 이력 경로 이사회 자료·회의록·메모 열람(BoardAccess) ⑤ 관심 건 이력은 159 1a 뒤. ⑥ security 12-14 PUSH-GATE N1(하): 이력 경로로 연 첨부·제출서류 목록에 uploaded_by/voided_by.emp_no가 그대로 — scrubEmpNos처럼 가림, C1 PrepAudit.recordList 한 줄씩 INSERT(다건 한 문장으로), C3 내려받기 OK 감사가 파일 열기 전, casehistory.js esc(null)이 'null' 표시.
-- 다음 한 걸음: backend-dev(opus)가 ①~④를 한 설계로(①은 측정 방법부터) → security → backend-dev-write → qa. 지시서 요지 handoff/agents/pm/ 12-14 마무리 보고 5절.
+- 12-14 18:00 자동 마무리는 커밋하지 못함 — 12-14 저녁 커밋 6544b60e·97fd42c7·0214492a로 대신함. 그 커밋: ①historyReadable 건마다 질의, ④이력 경로 이사회 자료 열람(of-case, 사번 가림·via=HISTORY), ⑥N1·C1·C3·esc(null), 작업이력 [상세 확인], '제안서 작업이력 보기' 이름, qa 4건 반영. 서버 mvn 전체·프런트 3018 통과, qa(실화면)·security(막는 것 없음)·design-reviewer(막음 3건 수정 완료) 끝. 회의록 공개는 192로 옮김.
+- 남은 것: ②S8 ③*_emp_nos ⑤159 1a 뒤. **답 대기 질문**: ①전산·디자이너에게 [제안서 작업이력 보기] 버튼을 보일지 ②이사회 단계 '메모'의 뜻 ③[상세 확인] 구성이 시안 A와 달라진 것(모두 접기·최종확정본 별도 절·메모는 부서 카드 안) 승인 여부 ④빈 표 규칙 정본(DESIGN.md:113 목록 빈 줄 colspan vs 화면규칙 00_공통 101). 이사회 숫자 공개 범위는 사용자 '좋아'로 확정.
+- **이월(하·P2~P3, 차단 없음)**: security — 하1 R5 교집합·UNAVAILABLE 시험 없음, 하2 historyTaskFiles I/O 실패가 상세 전체 500, 정책 F1·F2·F7. design-reviewer — P2 4~7(목록 빈 줄 colspan 문서 불일치, 팝업 단추 이름 [기관 상세에서 보기] 제안, .ch-band 규격, 입찰 대상 칸 낱말 꺾임)·P3 8~13(aria-sort, 표 둥근 모서리, 제목체, 팝업 단추 위치, 별 aria, 꺾쇠 회전 움직임). 근거 handoff/agents/security/·design-reviewer/ 12-14 저녁 보고.
+- 다음 한 걸음: 질문 답을 받으면 ②③을 192와 한 설계 회차로 (시험 안내 docs/시험안내/2026-12-14_1420_main_이력_열람범위_184후속.html).
 - 자세히: handoff/agents/qa-verifier/2026-12-14_0133_aa0264f7.md(P2-2·P3), handoff/agents/security/2026-12-14_0059_a49e6bca.md·0101_a1b474a0.md(S3·S8), security PUSH-GATE 12-14 08시대 보고(N1·C1~C3), handoff/agents/planner/2026-12-13_2325_a1a52d2f.md 4절, docs/화면규칙/제안 준비이력.md.
 
 ### 187. 탈락 마무리 후속 (185 후속, 12-14) [담당: planner → backend-dev-write → qa]
@@ -941,7 +944,7 @@
 - 자세히: handoff/agents/qa-verifier/2026-12-13_2337_ad97be8b.md, handoff/agents/design-reviewer/2026-12-13_2337_a793549b.md 7절, handoff/agents/backend-dev/2026-12-13_2230_a24ef6ff.md.
 
 ### 188. 오늘 할 일 후속 (186 후속, 12-14) [담당: planner / frontend-dev(sonnet) → frontend-dev-write]
-- 현재: 본체 끝(a442dc09·24e945d7·7e3d58c4·ee061d13). 남은 것: qa P3(진입 때 대기 패널 깜빡임, 서명이 내용 안 봄, '추정' 범위 좁아짐, 대기 패널 'AI 추측' 칩 — 시작화면.md 58행과 충돌), T2·IT 줄 시험, design-reviewer P3(.ch-band가 DESIGN 101행과 다름, .ch-row 이름 충돌, 디자이너 줄 빈 둘째 줄, #pd-date aria-invalid, 작성기한 오류 문장 두 개를 하나로), 기획: 품의 뒤 팀장 확인 안 된 오래된 건의 지난 공고마감 줄을 언제 내릴지.
+- 현재: 본체 끝(a442dc09·24e945d7·7e3d58c4·ee061d13). 별·펼치기·깜빡임(DB 111)은 12-14 저녁 커밋 6544b60e·97fd42c7·0214492a, 시험 통과. 사용자 시험 docs/시험안내/2026-12-14_1400_main_오늘할일_별_A2.html 대기. 남은 것: qa P3(진입 때 대기 패널 깜빡임, 서명이 내용 안 봄, '추정' 범위 좁아짐, 대기 패널 'AI 추측' 칩 — 시작화면.md 58행과 충돌), T2·IT 줄 시험, design-reviewer P3(.ch-band가 DESIGN 101행과 다름, .ch-row 이름 충돌, 디자이너 줄 빈 둘째 줄, #pd-date aria-invalid, 작성기한 오류 문장 두 개를 하나로), 기획: 품의 뒤 팀장 확인 안 된 오래된 건의 지난 공고마감 줄을 언제 내릴지.
 - 다음 한 걸음: planner(오래된 건·'AI 추측' 칩)와 frontend-dev(P3 지시서, portal.js·preptask.js·index.html — prep.js 제외) 병렬.
 - 자세히: handoff/agents/qa-verifier/2026-12-14_0748_af56be8a.md(P3), handoff/agents/design-reviewer/ 12-14 08시대 PUSH-GATE 보고, handoff/agents/backend-dev/2026-12-14_0751_a8f467c3.md '벗어난 판단', handoff/agents/planner/2026-12-14_0738_ae7ee5ee.md.
 ### 189. 기관장 수집 후속 — 한국수치모델개발원(박훈 원장) 적재 뒤 남은 확인 (12-14) [담당: data-auditor(sonnet) → 메인 / security(opus)]
@@ -953,3 +956,14 @@
 - 현재: 3b57f800 푸시(stage_name·승인자 이름·UNKNOWN_DATE_KEY·T4 완료 판정 114). 한국수치모델개발원·영천시청 건 사전준비→협약 완료까지 API 통과. 남은 4건은 하 등급 이월.
 - 다음 한 걸음: ① EventSchedules.validateDate 의 `contains("date")` 가 `update` 류 키도 막는 오탐 → 판정 좁히기 + EventSchedIn any-setter 가 값 대신 키만 보관(Set, 상한) ② data-auditor: TASKS.FINAL_APPROVER 에 7자리 아닌 사번 모양·USERS 에 없는 값이 있는지(displayNameOf 정규식 조정) ③ planner: 목록(/preps)의 can_view=false 행에서 case_status·stage5_cd·stage_name 을 비울지(상세는 허가 열람·제안서 담당에게 비움) ④ 8080 재기동 뒤 RFP 경로가 있는 기관 건으로 T4 완료·진행률 분모 5 확인(사용자 시험), 협약 완료 이름 문구('협약 완료' 등) 사용자 확인.
 - 자세히: handoff/agents/security/ 12-14 15시대 PUSH-GATE 보고(F1~F5), docs/시험안내/2026-12-14_1530_main_시나리오재시험_발견수정.html, docs/design/2026-12-14_상태이름표_stage_name_시안.html, 113 마이그레이션 H2 시험 스키마 누락(NOTICE_FOLLOWUP, 018 미등록)은 113 만든 세션 몫.
+
+### 191. 기관 정보 요약 칸 빼기(안 A) 후속 + 알리오 연계 (사용자 12-14) [담당: planner / design-reviewer / data-auditor / 메인]
+- **현재**: 칸 빼기 서버·화면 적용·시험 통과(서버 100·프런트 3017), 커밋됨. 팀 기본값=지금 양식(전부 켜짐), 담당이 건마다 뺌, 내용 보관+접힌 줄. 8080 재기동 완료(사용자 12-14 17시대) — 시험 안내 docs/시험안내/2026-12-14_1700_main_요약칸빼기.html.
+- **12-14 저녁 관문**: design-reviewer·security·qa·cleaner·pm 끝, 막는 것 없음(이월은 184 포인터). design_history 전/후 장 유무와 qa 1634 P2-1(읽기 전용 간격)·P2-2(접힌 칸 오류로 저장 막힘) 반영 여부는 확인 못 함 — 반영 안 됐으면 남은 것으로 둔다.
+- **다음 한 걸음**: ①(관문은 위로 정리됨) 남은 것: 위 확인 두 가지. ②planner: [다음] 3단계 빈칸 알림 창('빈칸' 정의·문구, 지금 코드에 그 창 없음)과 읽기 전용에게 뺀 칸 값 서버 숨김 여부. ③**알리오 연계 = 다음 할 일(사용자 12-14 지정)**: 방향 미정(ⓐ opendata.alio.go.kr 기관정보 API 키 신청 / ⓑ data.go.kr 15087795 '공공기관 일반현황' 파일 컬럼 확인), 알리오 이용약관 확인(robots.txt는 Allow:/ 사용자 확인). 이전 API는 나라장터(data.go.kr G2B_SERVICE_KEY)뿐, 알리오는 미구현(collector/SOURCES.md S10). 지자체는 알리오 대상 아닐 가능성.
+- **자세히**: 설계 handoff/agents/planner/2026-12-14_1520_ac184a9c.md, handoff/agents/backend-dev/2026-12-14_1607_affe94ef.md, handoff/agents/frontend-dev/2026-12-14_1615_a66dabd4.md, 검토 handoff/agents/security/·qa-verifier/ 12-14 오후 보고, 시안 docs/design/2026-12-14_요약칸빼기_시안.html. 주의: 새 판은 RENDER_VER 4라 서버만 되돌리면 새 판 Word가 409 — 화면·서버 함께 되돌린다.
+
+### 192. 끝난 건 이사회 회의록 공개 — 결정 끝, 구현 전 (사용자 12-14) [담당: backend-dev(opus) → security → backend-dev-write → frontend-dev → frontend-dev-write → qa]
+- 현재: 기한 b안(거둘 때까지)·열람 a안·등록/거둠 = 원래 담당 본인 또는 팀장급. Q1 cand_key, Q2 회의록 뒤까지 담당, Q3 자기가 건 공개만(남이 건 것은 부장급), Q4 기본 열람 '자기 팀 팀장만'은 별도 커밋. 서버에 cand_key·caseEnded 없음(12-14 확인).
+- 다음 한 걸음: 184 커밋 뒤 backend-dev(opus) 설계. 보안 필수 4가지는 결정 기록 11행.
+- 자세히: handoff/agents/history/2026-12-14_회의록공개_사용자결정.md, handoff/agents/backend-dev/2026-12-14_1051_a9594787.md, docs/화면규칙/이사회 자료 작성.md·제안 준비이력.md.

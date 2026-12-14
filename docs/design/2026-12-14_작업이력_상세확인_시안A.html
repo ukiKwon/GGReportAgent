@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시안 A — 제안서 작업이력 상세 확인(작업함 건 화면 그대로 + 읽기 전용 띠)</title>
+<style>
+/* 토큰: DESIGN.md 값 그대로. 헥스는 이 :root 선언에만 둔다. 그림자 없음. */
+:root{
+  --bg:#d9dee5; --panel:#ffffff; --panel2:#f6f7f9; --panel-head:#eef1f5;
+  --line:#9aa3ad; --line-strong:#4f5963; --fg:#1e2124; --muted:#464c53;
+  --accent-color:#0b50d0; --red:#bd2c0f; --orange:#8a5c00; --blue:#0a65ab; --gray:#5c6670;
+  --band:#545045; --kb-yellow:#FFBC00; --on-band:#ece6da;
+  --r-sm:2px; --r:4px; --r-lg:6px;
+  --font-text:"KB Text","Malgun Gothic","Segoe UI",sans-serif;
+  --font-display:"KB Display","KB Text","Malgun Gothic","Segoe UI",sans-serif;
+  --mono:"KB Text",Consolas,"Malgun Gothic",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:400 15px/1.5 var(--font-text);color:var(--fg);background:var(--bg);display:flex;flex-direction:column}
+button{font:inherit;font-size:14px;color:var(--fg);background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r);padding:6px 14px;min-height:32px;cursor:pointer;transition:background-color .2s,border-color .2s}
+button:hover{background:var(--panel2);border-color:var(--fg)}
+:focus-visible{outline:2px solid var(--accent-color);outline-offset:2px}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.g{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;flex:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* 시안 조종 줄(앱 밖) */
+.mk{position:relative;z-index:40;display:flex;align-items:center;gap:16px;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--line-strong);font-size:14px}
+.mk b{font-weight:700}
+.mk-g{display:inline-flex;border:1px solid var(--line-strong);border-radius:var(--r-lg);overflow:hidden}
+.mk-g button{border:0;border-left:1px solid var(--line);border-radius:0;min-height:30px}
+.mk-g button:first-child{border-left:0}
+.mk-g button[aria-pressed="true"]{font-weight:700;background:color-mix(in srgb,var(--accent-color) 16%,var(--panel))}
+.mk-l{color:var(--muted)}
+
+/* 앱 크롬 */
+.hd{height:48px;display:flex;align-items:center;gap:16px;padding:0 16px;background:var(--band);color:var(--panel);border-bottom:3px solid var(--kb-yellow);flex:none}
+.hd b{font-family:var(--font-display);font-size:16px}
+.hd .me{margin-left:auto;color:var(--on-band);font-size:14px}
+.app{flex:1 1 auto;display:flex;min-height:0}
+.nav{width:248px;flex:none;background:var(--panel2);border-right:1px solid var(--line-strong);padding:12px 0;overflow:auto}
+.nav h3{margin:12px 16px 4px;font-size:14px;color:var(--muted);font-weight:700}
+.nav a{position:relative;display:block;padding:8px 16px 8px 20px;font-size:16px;color:var(--fg);text-decoration:none}
+.nav a[aria-current="page"]{background:var(--panel);font-weight:700}
+.nav a[aria-current="page"]::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent-color)}
+.main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+.tabs{display:flex;gap:2px;padding:6px 16px 0;background:var(--bg);border-bottom:1px solid var(--line-strong);flex:none}
+.tabs span{padding:8px 16px;font-size:16px;border:1px solid var(--line);border-bottom:0;border-radius:var(--r) var(--r) 0 0;background:var(--panel2);color:var(--muted)}
+.tabs span.on{background:var(--panel);color:var(--fg);font-family:var(--font-display);font-weight:700;border-color:var(--line-strong);border-top:4px solid var(--accent-color)}
+.view{flex:1 1 auto;overflow:auto;padding:16px}
+h2{margin:0;font-family:var(--font-display);font-size:20px;font-weight:700;letter-spacing:-.01em}
+h3.sec{margin:20px 0 8px;font-family:var(--font-display);font-size:16px;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+
+/* 칩 */
+.chip{display:inline-flex;align-items:center;gap:4px;min-height:24px;padding:0 8px;font-size:14px;line-height:22px;border:1px solid var(--line-strong);border-radius:var(--r);white-space:nowrap;background:var(--panel)}
+.res{font-weight:700}
+.res.is-fail{color:color-mix(in srgb,var(--red) 72%,var(--fg));border-color:var(--red);background:color-mix(in srgb,var(--red) 8%,var(--panel))}
+.st-ok{color:var(--fg);border-color:var(--fg)}
+.ck-open{color:var(--orange);border-color:var(--orange);background:color-mix(in srgb,var(--orange) 12%,var(--panel));font-weight:700}
+.ck-acked{color:var(--muted);border-color:var(--line)}
+.tag{display:inline-flex;align-items:center;min-height:24px;padding:0 8px;font-size:14px;line-height:22px;color:var(--muted);border:1px solid var(--line);border-radius:var(--r);background:var(--panel);white-space:nowrap}
+.tag.fin{color:var(--fg);border-color:var(--line-strong);font-weight:700}
+.pn{display:inline-flex;align-items:center;min-height:24px;padding:0 6px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel2);font-size:14px;white-space:nowrap}
+.pn.me{border-color:var(--accent-color);background:color-mix(in srgb,var(--accent-color) 7%,var(--panel));font-weight:700}
+.lk{all:unset;cursor:pointer;color:var(--accent-color);text-decoration:underline;text-underline-offset:3px;font-size:14px;white-space:nowrap}
+.lk:focus-visible{outline:2px solid var(--accent-color);outline-offset:2px}
+
+/* 목록(이력 화면, 맥락용) */
+.panel{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);overflow:hidden}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.bar label{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:14px}
+.bar select,.bar input{height:32px;padding:0 8px;font:inherit;font-size:14px;color:var(--fg);background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r)}
+.bar .cnt{margin-left:auto;font-size:14px;color:var(--muted)}
+.bar .cnt b{color:var(--fg)}
+table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:14px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle;overflow-wrap:anywhere}
+thead th{height:40px;color:var(--muted);font-weight:700;border-bottom:1px solid var(--line-strong);background:var(--panel)}
+td.l{text-align:left;vertical-align:baseline}
+tbody tr:last-child td{border-bottom:0}
+.lt tbody tr{cursor:pointer}
+.lt tbody tr:hover td{background:var(--panel2)}
+.nm{all:unset;cursor:pointer;font-weight:700;font-size:15px;color:var(--accent-color)}
+.nm:focus-visible{outline:2px solid var(--accent-color);outline-offset:2px}
+.sub{display:block;font-size:13px;color:var(--muted)}
+
+/* 작업 내용 팝업(지금 모양) */
+.ov{position:fixed;inset:0;background:rgba(19,20,22,.5);display:none;z-index:30}
+body[data-step="pop"] .ov{display:block}
+.dlg{display:flex;flex-direction:column;width:720px;max-height:calc(100vh - 64px);margin:32px auto 0;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);overflow:hidden}
+.dlg-bar{min-height:52px;display:flex;align-items:center;gap:12px;padding:0 12px 0 24px;background:var(--panel2);border-bottom:1px solid var(--line)}
+.dlg-t{flex:1 1 auto;margin:0;font-family:var(--font-display);font-size:18px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dlg-t:focus{outline:none}
+.dlg-body{flex:1 1 auto;overflow:auto;padding:16px 24px}
+.dlg-body dl{display:grid;grid-template-columns:96px 1fr;gap:6px 12px;margin:0;font-size:14px}
+.dlg-body dt{color:var(--muted)} .dlg-body dd{margin:0}
+.dlg-body h3{margin:18px 0 8px;font-family:var(--font-display);font-size:16px}
+.dlg-body table{border:1px solid var(--line)}
+.dlg-body thead th{height:34px}
+.dlg-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:12px 24px;border-top:1px solid var(--line)}
+.dlg-foot .left{margin-right:auto}
+.dlg-foot .new{border-color:var(--accent-color);font-weight:700}
+.files{margin:0;padding:0;list-style:none}
+.files li+li{margin-top:4px}
+
+/* 상세(작업함 건 화면 모양) */
+.s-detail{display:none}
+body[data-step="detail"] .s-list{display:none}
+body[data-step="detail"] .s-detail{display:block}
+body[data-view="ext"] .v-sales{display:none!important}
+body[data-view="sales"] .v-ext{display:none!important}
+.dt-top{display:flex;align-items:center;gap:12px;margin:0 0 12px}
+.dt-keep{font-size:14px;color:var(--muted)}
+.dt-head{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:0 0 12px}
+.dt-head .end{font-size:14px;color:var(--muted)}
+.dt-head .end .mono{color:var(--fg)}
+.dt-head .push{margin-left:auto}
+.gd-band{position:relative;display:flex;align-items:center;gap:8px;min-height:36px;margin:0 0 12px;padding:6px 12px 6px 15px;font-size:14px;background:var(--panel2);border:1px solid var(--line);border-radius:var(--r)}
+.gd-band::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--line-strong);border-radius:var(--r) 0 0 var(--r)}
+.gd-band svg{width:14px;height:14px}
+.kv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);overflow:hidden}
+.kv div{padding:10px 14px;border-left:1px solid var(--line)}
+.kv div:first-child{border-left:0}
+.kv dt{font-size:14px;color:var(--muted)}
+.kv dd{margin:2px 0 0;font-size:15px}
+.box{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);overflow:hidden}
+.pt thead th{background:var(--panel2);height:auto;padding:7px 8px}
+.pt td{padding:8px}
+.cell{display:flex;flex-direction:column;align-items:center;gap:4px}
+.cell .ppl{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
+.ap{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;margin:0;text-align:left;align-items:center}
+.ap dt{color:var(--muted);white-space:nowrap} .ap dd{margin:0;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.who{color:var(--muted)}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r);padding:10px 12px}
+.card-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px}
+.card-h b{font-size:15px}
+.tf{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:0 0 8px;font-size:14px}
+.tf .sz{color:var(--muted);font-family:var(--mono)}
+.body{margin:0;padding:8px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);white-space:pre-wrap;font:inherit;font-size:14px;line-height:1.6;max-height:calc(4.8em + 16px);overflow:hidden}
+.body.open{max-height:none}
+.more{margin-top:6px;min-height:28px;padding:0 10px}
+.hrow{display:flex;align-items:center;gap:8px;margin:20px 0 8px}
+.hrow h3.sec{margin:0}
+.help{margin-left:auto;height:24px;min-height:24px;padding:0 8px;background:transparent;border-color:var(--line)}
+.sum{display:inline-flex;gap:6px;font-family:var(--font-text);font-size:14px;font-weight:400;color:var(--muted)}
+.fl{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r-lg);overflow:hidden}
+.frow{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line)}
+.frow:first-child{border-top:0}
+.frow .fn{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.frow .meta{font-size:14px;color:var(--muted);font-family:var(--mono);white-space:nowrap}
+.tg{min-height:28px;padding:0 10px;display:inline-flex;align-items:center;gap:4px}
+.tg svg{transition:transform .2s}
+.tg[aria-expanded="true"] svg{transform:rotate(180deg)}
+.cp{padding:10px 12px 12px;background:var(--panel2);border-top:1px solid var(--line)}
+.cp[hidden]{display:none}
+.cp-h{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:14px;color:var(--muted)}
+.cp-h .ctx{margin-left:auto}
+.hits{background:var(--panel);border:1px solid var(--line)}
+.hits th{padding:6px 8px;height:auto;background:var(--panel)}
+.hits td{padding:6px 8px}
+.hits td.nmc{text-align:left}
+.hits tr.open td:first-child{border-left:3px solid var(--orange)}
+.hits tr.open .nmc{font-weight:700}
+.hits tr.acked td{color:var(--muted)}
+.memo{display:grid;gap:8px}
+.mrow{display:grid;grid-template-columns:120px 1fr;gap:12px;padding:10px 12px;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r)}
+.mrow .who2{font-weight:700}
+.mrow .who2 .sub{font-weight:400}
+.mrow p{margin:0;white-space:pre-wrap;font-size:15px;line-height:1.6}
+.pad{height:24px}
+</style>
+</head>
+<body data-view="sales" data-step="detail">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-lock" viewBox="0 0 12 12"><rect x="2.5" y="5.5" width="7" height="5" rx="1"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 12 12"><path d="M2.5 6.4 5 8.9 9.6 3.2"/></symbol>
+  <symbol id="i-tri" viewBox="0 0 12 12"><path d="M6 2.3 10.2 9.6H1.8Z"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 12 12"><path d="M2 4 6 8 10 4"/></symbol>
+  <symbol id="i-file" viewBox="0 0 12 12"><path d="M3 1.5h4l2 2v7H3Z M7 1.5v2h2"/></symbol>
+</svg>
+
+<div class="mk" role="region" aria-label="시안 조종(실제 화면에는 없음)">
+  <b>시안 A</b>
+  <span class="mk-l">보는 사람</span>
+  <div class="mk-g" role="group" aria-label="보는 사람">
+    <button type="button" data-set="view:sales" aria-pressed="true">영업 계열</button>
+    <button type="button" data-set="view:ext" aria-pressed="false">전산·디자이너(디자이너로 봄)</button>
+  </div>
+  <span class="mk-l">단계</span>
+  <div class="mk-g" role="group" aria-label="단계">
+    <button type="button" data-set="step:list" aria-pressed="false">① 목록</button>
+    <button type="button" data-set="step:pop" aria-pressed="false">② 작업 내용 팝업</button>
+    <button type="button" data-set="step:detail" aria-pressed="true">③ 상세 확인</button>
+  </div>
+  <span class="mk-l">가짜 데이터</span>
+</div>
+
+<header class="hd"><b>금고은행 입찰 현황</b><span class="me">윤시안 · 로그아웃</span></header>
+<div class="app">
+  <nav class="nav" aria-label="업무 메뉴">
+    <h3>제안</h3>
+    <a href="#">제안 준비 현황</a>
+    <a href="#">작업함</a>
+    <h3>이력</h3>
+    <a href="#">제안 준비이력</a>
+    <a href="#" aria-current="page">제안서 작업이력</a>
+  </nav>
+  <div class="main">
+    <div class="tabs" role="presentation"><span>시작화면</span><span class="on">제안서 작업이력</span></div>
+    <main class="view" id="main">
+
+      <!-- ① 목록(맥락) -->
+      <section class="s-list" aria-labelledby="l-title">
+        <h2 id="l-title" tabindex="-1" style="margin-bottom:12px">제안서 작업이력</h2>
+        <div class="panel">
+          <div class="bar" role="search" aria-label="조회 조건">
+            <label>연도 <select><option>2025</option></select></label>
+            <label>기관명 <input type="search" placeholder="기관명 검색"></label>
+            <label>입찰 대상 <select><option>전체</option></select></label>
+            <label>결과 <select><option>탈락</option></select></label>
+            <span class="cnt"><b>1</b>건</span>
+          </div>
+          <table class="lt" aria-label="이력 목록">
+            <colgroup><col><col style="width:96px"><col style="width:100px"><col style="width:112px"><col style="width:230px"><col style="width:180px"></colgroup>
+            <thead><tr><th scope="col">기관 / 공고명</th><th scope="col">입찰 대상</th><th scope="col">결과</th><th scope="col">끝난 날</th><th scope="col">디자이너 최종 확정본</th><th scope="col">팀별 결과물</th></tr></thead>
+            <tbody>
+              <tr data-go="pop"><td class="l"><button type="button" class="nm" data-go="pop">예시도 가람구</button><span class="sub">2026~2029 가람구 금고 지정 공고</span></td><td>1금고</td><td><span class="chip res is-fail">탈락</span></td><td class="mono">2025-11-28</td><td class="l">가람구_제안서_최종_v3.pptx<span class="sub">확정 <span class="mono">2025-10-30</span></span></td><td>영업 승인완료 / 전산 승인완료 / 디자인 확정</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ③ 상세 확인 -->
+      <section class="s-detail" aria-labelledby="dt-title">
+        <div class="dt-top">
+          <button type="button" data-go="list" aria-label="목록으로 (연도 2025, 결과 탈락 조건 그대로)">← 목록으로</button>
+          <span class="dt-keep">보던 조건 그대로: 2025년, 탈락</span>
+        </div>
+        <div class="dt-head">
+          <h2 id="dt-title" tabindex="-1">예시도 가람구 — 제안서 작업 상세</h2>
+          <span class="chip res is-fail">탈락</span>
+          <span class="end">끝난 날 <span class="mono">2025-11-28</span></span>
+          <button type="button" class="push v-sales">기관 상세 열기</button>
+        </div>
+        <div class="gd-band" role="note">
+          <svg class="g" aria-hidden="true"><use href="#i-lock"/></svg>
+          <span class="v-sales"><b>읽기 전용</b> — 끝난 건이라 고칠 수 없습니다. 내려받기와 점검 결과 보기만 됩니다.</span>
+          <span class="v-ext"><b>읽기 전용</b> — 끝난 건이라 고칠 수 없습니다. 다른 팀 결과물은 파일 이름과 상태만 보입니다.</span>
+        </div>
+
+        <dl class="kv">
+          <div><dt>입찰 대상</dt><dd>1금고</dd></div>
+          <div><dt>공고명</dt><dd>2026~2029 가람구 금고 지정 공고</dd></div>
+          <div><dt>제출 마감</dt><dd class="mono">2025-10-31</dd></div>
+          <div><dt>디자이너 최종 확정</dt><dd class="mono">2025-10-30</dd></div>
+        </dl>
+
+        <h3 class="sec">부서별 진행</h3>
+        <div class="box">
+          <table class="pt">
+            <caption class="sr-only">부서별 마지막 단계와 결재 상태</caption>
+            <colgroup><col><col><col><col style="width:300px"></colgroup>
+            <thead><tr><th scope="col">영업</th><th scope="col">전산</th><th scope="col">디자이너</th><th scope="col">결재 상태</th></tr></thead>
+            <tbody><tr>
+              <td><div class="cell"><span class="chip st-ok"><svg class="g" aria-hidden="true"><use href="#i-ok"/></svg>승인완료</span><span class="ppl v-sales"><span class="pn">박샘플</span></span></div></td>
+              <td><div class="cell"><span class="chip st-ok"><svg class="g" aria-hidden="true"><use href="#i-ok"/></svg>승인완료</span><span class="ppl v-sales"><span class="pn">최가상</span></span></div></td>
+              <td><div class="cell"><span class="chip st-ok"><svg class="g" aria-hidden="true"><use href="#i-ok"/></svg>확정</span><span class="ppl"><span class="pn v-sales">윤시안</span><span class="pn me v-ext">윤시안<span class="sr-only"> (나)</span></span></span></div></td>
+              <td><dl class="ap">
+                <dt>제안서 승인</dt><dd><span class="chip st-ok">승인</span><span class="who v-sales">이부장</span></dd>
+                <dt>최종 제출</dt><dd><span class="chip st-ok">승인</span><span class="who v-sales">정본부장</span><span class="mono who">2025-10-31</span></dd>
+              </dl></td>
+            </tr></tbody>
+          </table>
+        </div>
+
+        <h3 class="sec">팀별 결과물</h3>
+        <div class="cards">
+          <article class="card" aria-label="영업 결과물">
+            <div class="card-h"><b>영업</b><span class="chip st-ok">승인완료</span><span class="who v-sales">박샘플</span></div>
+            <div class="tf v-sales"><svg class="g" aria-hidden="true"><use href="#i-file"/></svg><button type="button" class="lk">가람구_제안요약_영업.docx</button><span class="sz">412KB</span></div>
+            <div class="tf v-ext"><svg class="g" aria-hidden="true"><use href="#i-file"/></svg><span>가람구_제안요약_영업.docx</span></div>
+            <pre class="body v-sales" id="b1">금고 운영 계획: 전담 지점 2곳(가람·나루), 세입 수납 창구 연장 운영
+협력사업 출연: 4년간 지역 장학·소상공인 지원 계획 반영
+설명회 질의 3건(수납 시스템 이전 일정, 이자율 산정, 전담 인력) 답변 반영
+금리 조건은 위원회 승인 범위 안에서 제시</pre>
+            <button type="button" class="more v-sales" aria-expanded="false" aria-controls="b1" data-more>더 보기</button>
+          </article>
+          <article class="card" aria-label="전산 결과물">
+            <div class="card-h"><b>전산</b><span class="chip st-ok">승인완료</span><span class="who v-sales">최가상</span></div>
+            <div class="tf v-sales"><svg class="g" aria-hidden="true"><use href="#i-file"/></svg><button type="button" class="lk">가람구_전산운영계획.hwp</button><span class="sz">1.2MB</span></div>
+            <div class="tf v-ext"><svg class="g" aria-hidden="true"><use href="#i-file"/></svg><span>가람구_전산운영계획.hwp</span></div>
+            <pre class="body v-sales">시스템 이전: 세입·세출 연계 시험 2주, 병행 운영 1개월
+장애 대응: 본점 전산센터 이중화, 4시간 안 복구 목표</pre>
+          </article>
+        </div>
+
+        <div class="hrow">
+          <h3 class="sec">디자이너 작업물 <span class="sum"><span class="chip ck-open"><svg class="g" aria-hidden="true"><use href="#i-tri"/></svg>확인 필요 1</span><span class="chip ck-acked"><svg class="g" aria-hidden="true"><use href="#i-ok"/></svg>확인함 2</span></span></h3>
+          <button type="button" class="help" aria-haspopup="dialog">점검 범위</button>
+        </div>
+        <div class="fl">
+          <div class="frow">
+            <svg class="g" aria-hidden="true"><use href="#i-file"/></svg>
+            <span class="fn" title="가람구_제안서_최종_v3.pptx">가람구_제안서_최종_v3.pptx</span>
+            <span class="tag fin">최종 확정본</span>
+            <span class="meta">18.4MB</span><span class="meta">2025-10-30 16:12</span>
+            <span class="chip ck-acked"><svg class="g" aria-hidden="true"><use href="#i-ok"/></svg>확인함 2</span>
+            <button type="button" class="tg" aria-expanded="true" aria-controls="cp1">점검 결과<svg class="g" aria-hidden="true"><use href="#i-chev"/></svg></button>
+            <button type="button" class="v-sales">내려받기</button>
+          </div>
+          <div class="cp" id="cp1" role="region" aria-label="가람구_제안서_최종_v3.pptx 점검 결과">
+            <div class="cp-h"><span>점검 <span class="mono">2025-10-30 16:13</span></span><button type="button" class="tg ctx">문맥 보기</button></div>
+            <table class="hits">
+              <caption class="sr-only">가람구_제안서_최종_v3.pptx에서 찾은 다른 기관 이름</caption>
+              <colgroup><col style="width:120px"><col><col style="width:132px"><col style="width:64px"><col style="width:200px"></colgroup>
+              <thead><tr><th scope="col">상태</th><th scope="col">기관 이름</th><th scope="col">위치</th><th scope="col">횟수</th><th scope="col">표시</th></tr></thead>
+              <tbody>
+                <tr class="acked"><td><span class="chip ck-acked"><svg class="g" aria-hidden="true"><use href="#i-ok"/></svg>의도한 언급</span></td><td class="nmc">예시도 나래구</td><td>슬라이드 <span class="mono">12</span></td><td class="mono">1</td><td>윤시안 <span class="mono">2025-10-30</span></td></tr>
+                <tr class="acked"><td><span class="chip ck-acked"><svg class="g" aria-hidden="true"><use href="#i-ok"/></svg>의도한 언급</span></td><td class="nmc">샘플도 다솜시</td><td>슬라이드 <span class="mono">31</span></td><td class="mono">2</td><td>윤시안 <span class="mono">2025-10-30</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="frow">
+            <svg class="g" aria-hidden="true"><use href="#i-file"/></svg>
+            <span class="fn" title="가람구_제안서_요약본.pdf">가람구_제안서_요약본.pdf</span>
+            <span class="meta">3.1MB</span><span class="meta">2025-10-29 11:40</span>
+            <span class="chip ck-open"><svg class="g" aria-hidden="true"><use href="#i-tri"/></svg>확인 필요 1</span>
+            <button type="button" class="tg" aria-expanded="false" aria-controls="cp2">점검 결과<svg class="g" aria-hidden="true"><use href="#i-chev"/></svg></button>
+            <button type="button" class="v-sales">내려받기</button>
+          </div>
+          <div class="cp" id="cp2" role="region" aria-label="가람구_제안서_요약본.pdf 점검 결과" hidden>
+            <div class="cp-h"><span>점검 <span class="mono">2025-10-29 11:41</span></span></div>
+            <table class="hits">
+              <caption class="sr-only">가람구_제안서_요약본.pdf에서 찾은 다른 기관 이름</caption>
+              <colgroup><col style="width:120px"><col><col style="width:132px"><col style="width:64px"><col style="width:200px"></colgroup>
+              <thead><tr><th scope="col">상태</th><th scope="col">기관 이름</th><th scope="col">위치</th><th scope="col">횟수</th><th scope="col">표시</th></tr></thead>
+              <tbody><tr class="open"><td><span class="chip ck-open"><svg class="g" aria-hidden="true"><use href="#i-tri"/></svg>확인 안 함</span></td><td class="nmc">예시도 나래구</td><td>쪽 <span class="mono">4</span></td><td class="mono">1</td><td>—</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <h3 class="sec">작업 메모</h3>
+        <div class="memo">
+          <div class="mrow v-sales"><span class="who2">영업<span class="sub">박샘플</span></span><p>설명회 질의 3건 답변을 요약본 2쪽에 넣어 달라고 디자이너에게 요청함.</p></div>
+          <div class="mrow"><span class="who2">디자이너<span class="sub">윤시안</span></span><p>표지 사진은 구청 제공본 사용(사용 허락 메일 10-20 보관).
+요약본 4쪽 나래구 언급은 비교표 출처라 남김.</p></div>
+        </div>
+        <div class="pad"></div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- ② 작업 내용 팝업(지금 모양 + [상세 확인]) -->
+<div class="ov">
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="p-title">
+    <header class="dlg-bar"><h2 class="dlg-t" id="p-title" tabindex="-1">제안서 작업이력 — 예시도 가람구</h2><span class="tag">읽기 전용</span></header>
+    <div class="dlg-body">
+      <dl><dt>입찰 대상</dt><dd>1금고</dd><dt>공고명</dt><dd>2026~2029 가람구 금고 지정 공고</dd><dt>결과</dt><dd><span class="chip res is-fail">탈락</span></dd><dt>끝난 날</dt><dd class="mono">2025-11-28</dd></dl>
+      <h3>팀별 결과물</h3>
+      <table><colgroup><col style="width:120px"><col><col style="width:96px"></colgroup>
+        <thead><tr><th scope="col">팀</th><th scope="col">파일</th><th scope="col">상태</th></tr></thead>
+        <tbody>
+          <tr><td>영업<span class="sub v-sales">박샘플 / 이부장</span></td><td class="l"><ul class="files"><li>가람구_제안요약_영업.docx <button type="button" class="lk v-sales">내려받기</button></li></ul></td><td>승인완료</td></tr>
+          <tr><td>전산<span class="sub v-sales">최가상 / 한팀장</span></td><td class="l"><ul class="files"><li>가람구_전산운영계획.hwp <button type="button" class="lk v-sales">내려받기</button></li></ul></td><td>승인완료</td></tr>
+          <tr><td>디자인<span class="sub v-sales">윤시안</span></td><td class="l"><ul class="files"><li>가람구_제안서_최종_v3.pptx <span class="tag">최종 확정본</span> <button type="button" class="lk v-sales">내려받기</button></li><li>가람구_제안서_요약본.pdf <button type="button" class="lk v-sales">내려받기</button></li></ul></td><td>확정</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <footer class="dlg-foot">
+      <button type="button" class="left v-sales">기관 상세 열기</button>
+      <button type="button" class="new" data-go="detail">상세 확인</button>
+      <button type="button" data-go="list">닫기</button>
+    </footer>
+  </div>
+</div>
+
+<script>
+(function(){
+  var b=document.body;
+  function sync(){
+    document.querySelectorAll('[data-set]').forEach(function(x){var p=x.getAttribute('data-set').split(':');x.setAttribute('aria-pressed',String(b.dataset[p[0]]===p[1]));});
+  }
+  function go(step){
+    b.dataset.step=step;sync();
+    var t=step==='detail'?'dt-title':step==='pop'?'p-title':'l-title';
+    var e=document.getElementById(t); if(e) e.focus();
+  }
+  document.addEventListener('click',function(e){
+    var s=e.target.closest('[data-set]');
+    if(s){var p=s.getAttribute('data-set').split(':'); if(p[0]==='step') go(p[1]); else {b.dataset[p[0]]=p[1];sync();} return;}
+    var g=e.target.closest('[data-go]'); if(g){go(g.getAttribute('data-go'));return;}
+    var t=e.target.closest('.tg[aria-controls]');
+    if(t){var open=t.getAttribute('aria-expanded')!=='true';t.setAttribute('aria-expanded',String(open));document.getElementById(t.getAttribute('aria-controls')).hidden=!open;return;}
+    var m=e.target.closest('[data-more]');
+    if(m){var bd=document.getElementById(m.getAttribute('aria-controls'));var o=!bd.classList.contains('open');bd.classList.toggle('open',o);m.setAttribute('aria-expanded',String(o));m.textContent=o?'접기':'더 보기';}
+  });
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&b.dataset.step==='pop')go('list');});
+  sync();
+})();
+</script>
+</body>
+</html>

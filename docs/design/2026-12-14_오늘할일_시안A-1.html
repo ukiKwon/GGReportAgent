@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>오늘 할 일 시안 A-1 — 별 열 + 가는 구분선</title>
+<style>
+:root{--fg:#1e2124;--muted:#464c53;--line:#d5dae0;--line-strong:#8a929b;--panel:#fff;--panel2:#f3f5f7;--red:#bd2c0f;--blue:#0a65ab;--r:4px}
+*{box-sizing:border-box}body{margin:0;background:#e9ecef;color:var(--fg);font:15px/1.5 "맑은 고딕","Malgun Gothic",sans-serif}
+.bar{background:#fff;border-bottom:1px solid var(--line);padding:10px 20px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:14px}
+.bar b{font-size:17px}.bar button{font:inherit;padding:3px 10px;border:1px solid var(--line-strong);background:#fff;border-radius:var(--r);cursor:pointer}
+.bar .tip{color:var(--muted);flex-basis:100%}
+.stage{display:flex;gap:20px;padding:20px;align-items:flex-start}
+.left{flex:1;min-height:714px;background:#fff;border:1px dashed var(--line-strong);border-radius:var(--r);padding:14px;color:var(--muted);font-size:14px}
+.side{width:340px;height:714px;display:flex;flex-direction:column;gap:12px;overflow-y:auto}
+.pane{background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--r);flex:none}
+.hd{height:40px;background:#eef1f5;display:flex;align-items:center;padding:0 14px;font-size:16px;font-weight:700;border-bottom:1px solid var(--line)}
+.hi{height:36px;display:flex;align-items:center;padding:0 14px;font-size:14px;color:var(--muted);border-bottom:1px solid var(--line)}
+ol{list-style:none;margin:0;padding:0}
+li{display:flex;border-bottom:1px solid var(--line);position:relative}
+li.last-pin{border-bottom:2px solid var(--line-strong)}
+.star{width:32px;flex:none;border:0;background:none;color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;margin-left:6px}
+.star:hover{background:var(--panel2);color:var(--fg)}.star[aria-pressed=true]{color:var(--fg)}
+.star:focus-visible,.row:focus-visible,.tg:focus-visible{outline:2px solid #1a5fb4;outline-offset:-2px}
+.star svg{width:14px;height:14px}.star path{fill:none;stroke:currentColor;stroke-width:1.3;stroke-linejoin:round}.star[aria-pressed=true] path{fill:currentColor}
+.row{flex:1;border:0;background:none;text-align:left;font:inherit;display:flex;gap:10px;align-items:center;padding:8px 14px 8px 4px;cursor:pointer;min-width:0;color:inherit}
+.chip{flex:none;width:54px;text-align:center;font:700 13px/1 Consolas,monospace;padding:5px 0;border:1px solid var(--line-strong);border-radius:var(--r)}
+.chip.past{background:var(--fg);color:#fff;border-color:var(--fg)}.chip.hot{border-color:var(--red);color:var(--red)}
+.body{min-width:0;flex:1}.nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.st{font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.basis{font-size:13px;color:var(--muted)}
+.new{display:inline-block;font-size:14px;color:var(--blue);border:1px solid var(--blue);background:color-mix(in srgb,var(--blue) 12%,#fff);border-radius:var(--r);padding:0 6px;margin-left:6px;font-weight:400}
+.foot{height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;font-size:14px;background:var(--panel2)}
+.tg{font:inherit;font-size:14px;padding:3px 10px;border:1px solid var(--line-strong);background:#fff;border-radius:var(--r);cursor:pointer}.tg b{font-family:Consolas,monospace}
+.lk{color:var(--blue);text-decoration:underline;cursor:pointer}
+.more{padding:8px 14px;font-size:14px;color:var(--muted)}
+/* 깜빡임: 줄 바탕 2회 */
+@keyframes br{0%,100%{background:var(--panel)}50%{background:color-mix(in srgb,var(--red) 10%,var(--panel))}}
+@keyframes bb{0%,100%{background:var(--panel)}50%{background:color-mix(in srgb,var(--blue) 10%,var(--panel))}}
+li.blink-hot{animation:br 1.6s ease-in-out 2}li.blink-new{animation:bb 1.6s ease-in-out 2}
+.reduce li{animation:none!important}
+@media (prefers-reduced-motion:reduce){li{animation:none!important}}
+.appr .hd{justify-content:space-between}.appr ul{margin:0;padding:10px 14px;list-style:none;font-size:14px}.appr li{border:0;padding:3px 0}
+.badge{font:700 14px Consolas,monospace}
+.note{font-size:13px;color:var(--muted);padding:2px 20px 14px}
+#live{position:absolute;left:-9999px}
+</style></head><body>
+<div class="bar"><b>시안 A-1 — 별 열 + 가는 구분선</b>
+<button id="rs">처음 상태로</button><button id="bl">깜빡임 다시 보기</button><button id="rd" aria-pressed="false">움직임 줄이기 설정: 꺼짐</button>
+<span class="tip">별은 최대 3건, 4번째를 누르면 안내만 나옵니다. 위로 올라오는 순서: 별(먼저 단 순) → 지난 마감 → 나머지. 별을 눌러 보세요(단 순서대로 위에 쌓임). '나머지 7건 펼치기'를 누르면 결재 패널이 아래로 밀려 오른쪽 열을 스크롤해야 보입니다. 깜빡임은 3.2초(2회) 뒤 멈춥니다. 시안은 1280×1024 기준 오른쪽 열(340×714) 모양입니다.</span></div>
+<div class="toast" id="toast" style="padding:6px 20px;font-size:13px;color:#464c53"></div>
+<div class="stage"><div class="left">(왼쪽: 지도·대시보드 영역 — 변경 없음)</div>
+<div class="side" id="side">
+<section class="pane" id="today" aria-label="오늘 할 일"><div class="hd">오늘 할 일</div><div class="hi" id="hi"></div><ol id="lst"></ol><div class="foot" id="ft"></div></section>
+<section class="pane appr" aria-label="결재·확인 대기"><div class="hd"><span>결재·확인 대기</span><span class="badge">4</span></div><ul><li>제안서 결재 2건</li><li>확인 대기 2건</li></ul></section>
+</div></div>
+<p class="note">시안 설명 — 고정(별)은 같은 목록 맨 위에 먼저 단 순서로 쌓이고, 마지막 고정 줄 아래 선이 굵어집니다. 깜빡임은 임박(빨강)·신규(파랑, '새로'는 가정) 줄의 바탕만 2회 숨쉽니다. 지난 마감(검정 칩)은 깜빡이지 않습니다.</p>
+<div id="live" role="status" aria-live="polite"></div>
+<script>
+const DATA=[
+{id:1,n:'도봉구',s:'제안서 및 서류 작성',d:-2,b:'공고마감 12-12'},
+{id:2,n:'동작구',s:'사내 확인 요청',d:-1,b:'공고마감 12-13'},
+{id:3,n:'노원구',s:'제안서 작성기한',d:1,b:'작성기한 12-15'},
+{id:4,n:'동대문구',s:'제안 참석 확인',d:3,b:'12-17',nw:true},
+{id:5,n:'광진구',s:'품의 준비',d:5,b:'작성기한 12-19'},
+{id:6,n:'강북구',s:'제안서 작성기한',d:6,b:'12-20'},
+{id:7,n:'성북구',s:'가격 제안 검토',d:7,b:'12-21'},
+{id:8,n:'중랑구',s:'사내 확인 요청',d:8,b:'12-22'},
+{id:9,n:'은평구',s:'제안서 및 서류 작성',d:9,b:'12-23'},
+{id:10,n:'서초구',s:'질의서 제출',d:10,b:'12-24'},
+{id:11,n:'강동구',s:'품의 준비',d:12,b:'12-26'},
+{id:12,n:'마포구',s:'제안서 작성기한',d:14,b:'12-28'}];
+let pins=[],open=false;const MAX=5,MAXP=3;
+const $=i=>document.getElementById(i);
+const dtxt=d=>d<0?'D+'+(-d):d==0?'D-day':'D-'+d;
+function rows(){const p=pins.map(id=>DATA.find(x=>x.id===id));const r=DATA.filter(x=>!pins.includes(x.id));return p.concat(r)}
+function render(focusId){
+ const all=rows(),shown=open?all:all.slice(0,Math.max(MAX,pins.length>=MAX?MAX:MAX));
+ const past=DATA.filter(x=>x.d<0).length;
+ $('hi').textContent='홍길동님, 오늘 할 일 '+DATA.length+'건 · 지난 일 '+past+'건';
+ $('lst').innerHTML=shown.map((x,i)=>{const pin=pins.includes(x.id);const last=pin&&i===pins.length-1;
+  const cls=(last?'last-pin ':'')+(x.d<0?'':(x.d<=3?'blink-hot ':'')) + (x.nw?'blink-new ':'');
+  return '<li class="'+cls.replace('blink-hot blink-new','blink-hot')+'" data-id="'+x.id+'"><button class="star" aria-pressed="'+pin+'" aria-label="'+x.n+(pin?' 고정 풀기':' 위로 고정')+'" title="'+(pin?'고정 풀기':'위로 고정')+'"><svg viewBox="0 0 12 12"><path d="M6 .9l1.5 3.3 3.6.4-2.7 2.4.8 3.6L6 8.7 2.8 10.6l.8-3.6L.9 4.6l3.6-.4z"/></svg></button>'+
+  '<button class="row"><span class="chip '+(x.d<0?'past':x.d<=3?'hot':'')+'">'+(x.d>=0&&x.d<=3?'▲':'')+dtxt(x.d)+'</span><span class="body"><div class="nm">'+x.n+(x.nw?'<span class="new">새로</span>':'')+'</div><div class="st">'+x.s+'</div><div class="basis">'+x.b+'</div></span></button></li>'}).join('');
+ const rest=all.length-shown.length;
+ $('ft').innerHTML=(all.length>MAX?'<button class="tg" id="tg" aria-expanded="'+open+'">'+(open?'접어 두기':'나머지 <b>'+rest+'</b>건 펼치기')+'</button>':'<span></span>')+'<span class="lk">제안 준비 현황 열기</span>';
+ if(focusId){const b=document.querySelector('li[data-id="'+focusId+'"] .star');if(b)b.focus()}
+ const t=$('tg');if(t)t.onclick=()=>{open=!open;render();$('tg').focus();if(open)$('side').scrollTo({top:0})}
+}
+$('lst').addEventListener('click',e=>{const b=e.target.closest('.star');if(!b)return;const id=+b.closest('li').dataset.id;
+ if(pins.includes(id)){pins=pins.filter(x=>x!==id);say(DATA.find(x=>x.id===id).n+' 고정 풀림')}else if(pins.length>=MAXP){say('고정은 3건까지입니다. 하나를 풀고 다시 누르세요.');return}else{pins.push(id);say(DATA.find(x=>x.id===id).n+' 위로 고정함. 고정 '+pins.length+'건')}
+ render(id)});
+function say(t){$('live').textContent=t;$('toast').textContent=t}
+$('rs').onclick=()=>{pins=[];open=false;render()};
+$('bl').onclick=()=>{render()};
+$('rd').onclick=function(){const on=document.body.classList.toggle('reduce');this.textContent='움직임 줄이기 설정: '+(on?'켜짐':'꺼짐');render()};
+render();
+</script></body></html>

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — 오늘 할 일 별(A2)</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+h2.day{font-size:20px;margin:24px 0 8px;border-bottom:2px solid var(--acc);padding-bottom:4px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+code{background:#f0efeb;padding:0 4px;border-radius:2px}
+</style></head><body>
+<header><h1>오늘 할 일 별(A2) 시험 안내</h1><p>main · 12-14 · 계정: 김영업 3918264 · 이영업(팀장) 5047192 · 마스터 8203417 · 결정 근거 <code>handoff/agents/history/2026-12-14_오늘할일_별_결정.md</code></p></header>
+<main>
+<div class="how"><span class="tag t-f">Ctrl+F5</span> 화면만 · <span class="tag t-r">재기동</span> 서버 바뀜(main이 8080 재기동 뒤) · <span class="tag t-r">DB 111 적용</span> 별 저장 테이블 · <span class="tag t-n">시험 없음</span></div>
+<div class="c"><h2>시작화면 오른쪽 '오늘 할 일'에 줄 앞 별(고정)이 생김</h2><div class="meta"><span class="tag t-r">재기동</span><span class="tag t-r">DB 111 적용</span><span class="tag t-f">Ctrl+F5</span>서버 재기동 + DB 111 적용 뒤 Ctrl+F5</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>로그인 → 시작화면 → 오른쪽 '오늘 할 일'</td><td>줄 앞 별을 눌러 켜고, 다시 눌러 끈다. 3건까지 켠 뒤 4번째 줄의 별을 누른다.</td><td>켜면 별이 채워지고 끄면 비워진다. 4번째는 켜지지 않고 '별은 최대 3건까지 달 수 있습니다. 다른 별을 먼저 빼 주세요.' 안내가 나온다.</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 곳</td><td>별 3건을 서로 다른 순서로 단다(예: B, A, C 순).</td><td>먼저 단 별이 위에 놓인다(B, A, C 순).</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 곳</td><td>새로고침(F5)하거나 다른 PC에서 같은 계정으로 로그인해 본다.</td><td>별이 그대로 유지된다(내 계정에 저장).</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>다른 계정으로 로그인</td><td>같은 건이 보이는 다른 계정(예: 이영업(팀장))으로 들어가 오늘 할 일을 본다.</td><td>앞 계정이 단 별은 보이지 않는다(별은 계정마다 따로).</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>오늘 할 일 목록 순서</td><td>별·지난 마감 건·나머지가 섞인 상태에서 목록을 본다.</td><td>순서는 별 → 지난 마감 → 나머지. 목록 위에 '고정 n'과 '할 일' 띠가 보인다.</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 곳 (6건 이상일 때)</td><td>목록 아래 '나머지 n건 펼치기'를 누르고, 다시 '접어 두기'를 누른다.</td><td>처음에는 5건만 보인다. 펼치면 전체가 보이고 결재 패널이 아래로 밀려 오른쪽 열이 스크롤된다. 접으면 다시 5건.</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>급한 줄(D-day~D-3)</td><td>시작화면에 처음 들어올 때 급한 줄을 본다. 이어서 별을 눌러 본다.</td><td>급한 줄이 처음 한 번 2회 깜빡이고 멈춘다. 별을 누를 때는 깜빡이지 않는다.</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>운영체제 설정</td><td>윈도우 설정 → 접근성 → 시각 효과 → '애니메이션 효과'를 끄고(움직임 줄이기) 시작화면을 새로 연다.</td><td>급한 줄이 깜빡이지 않는다.</td><td class="chk"><input type="checkbox"></td></tr></table></div>
+</main></body></html>
