@@ -999,17 +999,17 @@
 - 다음 한 걸음: planner 보충 보고 3절 표대로 코드·시험 교체(proposalaccess.js:449 둘째 문장 xNoMatchNote 제거→사용설명서 자료) → design-reviewer가 DESIGN.md 113행 문안·빈 줄 48px 높이 확인.
 - 자세히: handoff/agents/planner/2026-12-14_2343_abb18e80.md 3·4절(앞 보고 handoff/agents/planner/2026-12-14_2342_abb18e80.md 4절 ①은 이 보충으로 대체).
 
-### 198. 스켈레톤 로딩 + 입력 오류 흔들기 — 1차 적용 끝(12-15 커밋), 후속만 남음 [담당: frontend-dev → frontend-dev-write(sonnet)]
-- 현재: 스켈레톤(시작화면·입찰 현황판·제안 준비 현황·작업함·결재함·기관 목록)·흔들기(dlg.invalid 공통·로그인 비밀번호 필수·대결/사용자 등록 칸 오류화·날짜 일부 입력 차단) 적용, qa 2회·security·design-reviewer·cleaner 끝, 프런트 시험 3085 통과. 사용자 시험 docs/시험안내/2026-12-15_0230_스켈레톤_로딩·입력오류흔들기.html.
-- 다음 한 걸음: ①prep.js·preptask.js 후속(제안 준비 상세 sk-kv·하위 로드·시간 제한, 사유·작성기한·제출서류 흔들기 — 다른 세션 커밋 뒤) ②results·eventsched·exechome·plans 스켈레톤 ③응답 대기 띠 위치를 오류 자리 아래로(기획: 00_공통 띠 우선순위) ④관리 폼 오류 줄 label 밖(F7)·headcard 사유 describedby·결재함 실패 문구 ⑤작업함·결재함 계정 전환 경합(기존 문제 R1).
-- 자세히: 지시서 handoff/agents/frontend-dev/2026-12-15_0033_a06cb273.md 8절·2026-12-15_0033_a6eca654.md 6·7절 / qa handoff/agents/qa-verifier/ 12-15 보고 2건 / design 대조 handoff/agents/design-reviewer/ 12-15 PUSH-GATE 보고 6·7절 / 시안 docs/design/2026-12-14_{스켈레톤로딩,입력오류흔들기}_시안.html.
+### 198. 스켈레톤 로딩 + 입력 오류 흔들기 — 1차(90db8da1)·2차(bb2e5541) 적용, 후속만 남음 [담당: frontend-dev → frontend-dev-write(sonnet)]
+- 현재: 1차(시작화면·입찰 현황판·제안 준비 현황·작업함·결재함·기관 목록)+흔들기, 2차(제안서 작업이력·제안 준비이력 목록·이사회 자료·회의록·임원 시작화면·협약 성과·사업계획) 적용, qa 끝. 사용자 피드백 반영: 퇴직 확인 창 키-값 표(b6e4d85b)·사용자 등록 팝업(8a059263). 사용자 시험 docs/시험안내/2026-12-15_0230·0735·0800·0805_스켈레톤_*.html.
+- 다음 한 걸음: ①이력 상세에서 목록으로 돌아올 때 옛 표 유지(qa P2-1, 지금은 바로 막대) ②8080 행 높이 실측(design-reviewer — 이사회 자료 표·임원 2단 머리·회의록 mn-meta) ③prep.js·preptask.js 상세 스켈레톤·흔들기 ④차점 후보(영업팀 목록·공고 추천·관리 목록) ⑤응답 대기 띠 위치·F7 관리 폼 오류 줄·계정 전환 경합 R1.
+- 자세히: qa handoff/agents/qa-verifier/2026-12-15_0740_acd64eaa.md, 조사 handoff/agents/frontend-dev/2026-12-15_0728_ab7ee710.md, 1차 지시서 handoff/agents/frontend-dev/2026-12-15_0033_a6eca654.md 6·7절, 세션 기록 handoff/sessions/2026-12-15_0230_스켈레톤.md.
 
 ### 199. 12-15 시험 후 요청 7건(기관장 경력 양식·확정 팝업·이사회 비대상·배정 선택·결재자 문구·공고 마감일 직접 입력) [담당: frontend-dev·backend-dev]
 - 현재: 7건 구현 a7810254, Q-3(결재 중 이사회 자료 있으면 개최일·시작 시간·일정 등록도 잠금) c94d81c2, Q-6 지자체팀장(코드 그대로), 5번 영업 작성 담당은 196 SL로 이관. 마포 새 경력 2줄(3615·3616) 넣음, 옛 괄호 줄 2007·2008 남음(무효는 영업팀장만 — main 대행 권한 막힘).
 - 다음 한 걸음: 사용자가 영업팀장 계정(이영업)으로 마포 기관장 카드 옛 2줄 무효 → docs/시험안내/2026-12-15_0125·0215·0110 다시 확인 → 통과면 done. 이월 다듬기: 결재 중 꺼진 칸 aria 설명(design-reviewer P3-2), .db-cf-b 죽은 CSS+dashboard.test.js:560(cleaner).
 - 자세히: 정본 history 56~83행, handoff/agents/backend-dev/2026-12-15_0727_a27692ba.md·0730_a0a1ee76.md, handoff/agents/frontend-dev/2026-12-15_0736_ab19c9bc.md.
 
-### 200. 전산 사이드바 '영업추진 준비' 재구성 — 대시보드(본인 배정 건)·연관 업무(기관 사업계획만) (사용자 12-15) [담당: planner → design-reviewer → backend-dev(opus) → security]
-- 현재: 이사회 자료 작성 숨김(nav.js, 프런트만) 적용·커밋(fix(198 피드백2)). 대시보드(제안 준비 현황) 공개는 서버 PrepBoardService.canList가 영업만 받아 설계 필요. 사용자 답 대기: Q1 범위(권장: 팀원 본인·전산팀장 팀원 건까지)·Q2 표 칸(권장: 전산용 짧은 표, 1·3구간 가림 유지)·Q3 '사업계획'=기관 사업계획(권장).
-- 다음 한 걸음: (답 받음 12-15 08:10 — Q1 본인 배정 건·전산팀장은 팀원 건까지, Q2 전산용 짧은 표, Q3 기관 사업계획, 사용자 등록 A안) design-reviewer 전산용 표 시안+등록 팝업 규격 → backend-dev(opus) 설계(196 커밋 뒤) → security → -write → 장부 4건 done.
-- 자세히: handoff/agents/planner/2026-12-15_0129_a68a26c7.md(메뉴 표·선택지·이관). 사용자 등록 A안(팝업) 시안 docs/design/2026-12-15_사용자관리_등록단추_시안.html — 사용자 선택 대기, 규격 handoff/agents/design-reviewer/2026-12-15_0131_a2cde625.md 6-1절. 스켈레톤 2차 상위 5개 handoff/agents/frontend-dev/2026-12-15_0728_ab7ee710.md(198 ② 대체).
+### 200. 전산 사이드바 영업추진 준비 — 대시보드(전산용 짧은 표)·연관 업무 (사용자 12-15) [담당: planner → backend-dev(opus) → security]
+- 현재: 적용 24c87c95(서버 PrepBoardItView·화면 prepboard 전산 보기·nav·prep.gateOf, 서버 4620·화면 3128 통과), 이사회 자료 숨김 b6e4d85b. 8080 재기동 필요(DB 변경 없음). 사용자 시험 docs/시험안내/2026-12-15_0900_스켈레톤_전산대시보드.html.
+- 다음 한 걸음: 사용자 답 Q-2026-12-15-it-lead-open-detail(전산팀장의 진행 중 팀원 건 상세 열기 — 열면 proposalAssignee 넓히지 말고 읽기 전용 새 판정, security ⑦) → qa-verifier 독립 검토(아직 안 함) → 화면규칙 반영(planner 10절 + 끝난 건도 보기 문구·꺼짐 상태 팀장 범위 차이). 이월: 공고 마감 임박·지남 색(서버 notice 상태 필요), 전산 이력 상세에서 histHint 숨김 남을 수 있음(frontend 0831 이관), 건마다 질의 4~6회(팀 건 많아지면 묶음 질의).
+- 자세히: 기획 handoff/agents/planner/2026-12-15_0129_a68a26c7.md, 설계 handoff/agents/backend-dev/2026-12-15_0801_a44c181e.md, 보안 handoff/agents/security/2026-12-15_0811_ae81a5e8.md, 적용 handoff/agents/backend-dev/2026-12-15_0819_a1b6524e.md·frontend-dev/2026-12-15_0830_a6a829c6.md·0831_aeed4a99.md, 시안 docs/design/2026-12-15_전산_제안준비현황_시안.html.

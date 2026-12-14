@@ -1,5 +1,11 @@
 # 다음 세션 시작점 (항상 최신 1개 — 덮어쓴다)
 
+## 2026-12-15(화) 09:00 스켈레톤 세션 — 먼저 읽기
+- 커밋 b6e4d85b·bb2e5541·8a059263·2a6d8d19·24c87c95 푸시. **24c87c95는 서버 변경 → mvn package → 8080 재기동**(DB 변경 없음). 사용자 시험: docs/시험안내/2026-12-15_0735·0800·0805·0900_스켈레톤_*.html.
+- 다시 물을 질문: Q-2026-12-15-it-lead-open-detail — 전산팀장이 대시보드에서 진행 중인 팀원 건 상세를 열지(ⓐ열어 줌·읽기 전용 새 판정+security / ⓑ닫아 둠). NEXT 200.
+- 이어갈 일: NEXT 200 qa-verifier 독립 검토·화면규칙 반영(handoff/agents/planner/2026-12-15_0129_a68a26c7.md 10절), NEXT 198 후속(handoff/agents/qa-verifier/2026-12-15_0740_acd64eaa.md). 근거 summary ## Session 09:00.
+
+
 ## 2026-12-15(화) 08:00 snrnd PC → 다른 PC에서 이어 감
 - 브랜치 kgi-report-web-dev. 이 마무리에서 PUSH-GATE(security 상 0·하 3 / design-reviewer 막음 없음 / cleaner / pm) 뒤 푸시(다른 세션 스켈레톤 198 커밋 포함). 병합 안 함.
 - 근거: summary handoff/2026-12-15_summary.md `## Session 08:00`, PM 보고 handoff/agents/pm/ 12-15 08시대(a5e44d3d).

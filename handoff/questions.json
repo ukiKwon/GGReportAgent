@@ -12587,9 +12587,10 @@
         "C 인라인+툴바 단추 숨김"
       ],
       "recommend": "A",
-      "status": "answered",
+      "status": "done",
       "answer": "A안. 단 필수 * 는 항목 이름 오른쪽, 입력란끼리 높이 맞춤",
-      "answeredAt": "2026-12-15T08:10"
+      "answeredAt": "2026-12-15T08:10",
+      "appliedRef": "8a059263"
     },
     {
       "id": "Q-2026-12-15-it-dash-scope",
@@ -12602,9 +12603,10 @@
         "전산팀 누구든"
       ],
       "recommend": "팀원 본인·전산팀장은 팀원 건까지",
-      "status": "answered",
+      "status": "done",
       "answer": "권장안대로(팀원 본인 배정 건, 전산팀장은 팀원 배정 건까지)",
-      "answeredAt": "2026-12-15T08:10"
+      "answeredAt": "2026-12-15T08:10",
+      "appliedRef": "24c87c95"
     },
     {
       "id": "Q-2026-12-15-it-dash-columns",
@@ -12617,9 +12619,10 @@
         "영업 표 전체 공개"
       ],
       "recommend": "전산용 짧은 표",
-      "status": "answered",
+      "status": "done",
       "answer": "권장안대로(전산용 짧은 표: 기관·공고명·제안서 작성기한·공고 마감·단계·제안서 작성 진행, 1·3구간 가림 유지)",
-      "answeredAt": "2026-12-15T08:10"
+      "answeredAt": "2026-12-15T08:10",
+      "appliedRef": "24c87c95"
     },
     {
       "id": "Q-2026-12-15-it-plan-menu",
@@ -12632,9 +12635,22 @@
         "다른 화면"
       ],
       "recommend": "네 그대로",
-      "status": "answered",
+      "status": "done",
       "answer": "권장안대로(기존 기관 사업계획 메뉴 그대로)",
-      "answeredAt": "2026-12-15T08:10"
+      "answeredAt": "2026-12-15T08:10",
+      "appliedRef": "24c87c95"
+    },
+    {
+      "id": "Q-2026-12-15-it-lead-open-detail",
+      "summary": "전산팀장이 대시보드에서 진행 중인 팀원 건의 상세(2구간 읽기)를 열 수 있게 할지",
+      "askedAt": "2026-12-15T08:15",
+      "next": "NEXT 200",
+      "options": [
+        "열어 줌(읽기 전용 새 판정, security 재검토)",
+        "닫아 둠(지금 규칙)"
+      ],
+      "recommend": "",
+      "status": "open"
     }
   ]
 }
