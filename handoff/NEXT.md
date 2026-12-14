@@ -948,3 +948,8 @@
 - 현재: 수집·로컬 적재 끝(학력4·경력15·사진, 75a33ab5·2c382bb9). load_heads.py가 경력 시작·끝·재직중을 보내게 고침(서버가 경력 시작 연월 필수 — 11-20 규칙). 남은 것: ①2020-01 이후 경력(KIAPS 단장 기간 등) 미확인 ②지자체 120건 경력이 같은 문제로 빠졌는지 확인·재적재 ③개발원 레코드 contractEnd에 공고일이 들어간 듯(낙찰 결과 재확인) ④.gitignore `**/heads.json`과 실제 추적 상태 불일치 ⑤사진 공공누리 조건 미확인(로컬 전용 유지).
 - 다음 한 걸음: data-auditor가 로컬 DB 기관장 경력 0건인 기관 수를 세어 ② 판정 + ③ 낙찰 결과 대조 → 필요하면 load_heads 재적재. ④⑤는 security가 볼 때 같이. 시연 PC 적재는 docs/시험안내/2026-12-14_1346_main_수치모델개발원_기관장.html 절차.
 - 자세히: handoff/2026-12-14_summary.md `## Session 14:10`, 출처 kiaps.org/about/greetings·기상청 2020-01-20 보도자료(대전지방기상청 notice 10928), 관련 77절 '기관장 프로필 과제'.
+
+### 190. 시나리오 재시험 이월 — 날짜 키 판정·사번 모양·목록 열람 범위·상태 이름 문구 (12-14) [담당: backend-dev-write(sonnet) / data-auditor(sonnet) / planner]
+- 현재: 3b57f800 푸시(stage_name·승인자 이름·UNKNOWN_DATE_KEY·T4 완료 판정 114). 한국수치모델개발원·영천시청 건 사전준비→협약 완료까지 API 통과. 남은 4건은 하 등급 이월.
+- 다음 한 걸음: ① EventSchedules.validateDate 의 `contains("date")` 가 `update` 류 키도 막는 오탐 → 판정 좁히기 + EventSchedIn any-setter 가 값 대신 키만 보관(Set, 상한) ② data-auditor: TASKS.FINAL_APPROVER 에 7자리 아닌 사번 모양·USERS 에 없는 값이 있는지(displayNameOf 정규식 조정) ③ planner: 목록(/preps)의 can_view=false 행에서 case_status·stage5_cd·stage_name 을 비울지(상세는 허가 열람·제안서 담당에게 비움) ④ 8080 재기동 뒤 RFP 경로가 있는 기관 건으로 T4 완료·진행률 분모 5 확인(사용자 시험), 협약 완료 이름 문구('협약 완료' 등) 사용자 확인.
+- 자세히: handoff/agents/security/ 12-14 15시대 PUSH-GATE 보고(F1~F5), docs/시험안내/2026-12-14_1530_main_시나리오재시험_발견수정.html, docs/design/2026-12-14_상태이름표_stage_name_시안.html, 113 마이그레이션 H2 시험 스키마 누락(NOTICE_FOLLOWUP, 018 미등록)은 113 만든 세션 몫.
