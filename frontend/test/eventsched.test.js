@@ -369,10 +369,22 @@ test('7: 저장 중에는 닫기를 막고(Esc·바깥 클릭·[취소]) [저장
   assert.ok(/root\.dlg\.requestClose = guard/.test(SRC) && /if \(o === ov && cur\.saving\) return;/.test(SRC), 'requestClose 를 저장 동안만 감싼다');
   assert.ok(/root\.dlg\.requestClose === guard\) root\.dlg\.requestClose = origClose/.test(SRC), '응답 때 되돌린다');
   assert.ok(SRC.indexOf("sv.textContent = '저장 중…'") > 0 && SRC.indexOf("sv.setAttribute('aria-busy', 'true')") > 0 && SRC.indexOf("sv.textContent = '저장'") > 0);
-  assert.ok(/r\.code === 404\) \{[\s\S]{0,200}load\(es\.BTN\.refresh\)/.test(SRC), '404 는 목록을 다시 불러온다');
+  assert.ok(/r\.code === 404\) \{[\s\S]{0,200}load\(es\.BTN\.refresh(, \{ quiet: true \})?\)/.test(SRC), '404 는 목록을 다시 불러온다');
   assert.ok(/pendingFocus = \{ bid: cur\.bid, ev: cur\.ev \}/.test(SRC) && SRC.indexOf('restoreFocus();') > 0);
   assert.ok(/input\[name="evs-dept"\]:not\(:disabled\)/.test(SRC), '부서 오류는 첫 쓸 수 있는 체크박스로 포커스');
   assert.ok(/es\.applySaved\(x, r\.data\.event, r\.data\.saved\)/.test(SRC));
+});
+
+test('조용한 새로고침: 저장 뒤에만 quiet, 표를 지우지 않고(g.data·view 유지) 계정·seq 가드와 포커스 복원은 그대로', function () {
+  assert.ok(/function load\(button, opts\)/.test(SRC), 'load 가 opts 를 받는다');
+  assert.ok(/const quiet = !!\(opts && opts\.quiet\) && !!G && G\.who === whoNow\(\) && !!G\.data && S\.view === 'ok';/.test(SRC), '같은 계정·표가 떠 있을 때만 quiet');
+  assert.ok(/if \(!quiet\) \{ g\.data = null; S\.view = 'loading'; S\.err = null; paint\(\); \}/.test(SRC), 'quiet 이면 지우지도 로딩 표시도 하지 않는다');
+  assert.ok(/if \(my !== seq \|\| !host \|\| g !== G\) return;/.test(SRC), 'seq·계정 가드 유지');
+  assert.ok(/paint\(\);\s*restoreFocus\(\);/.test(SRC), '표 교체 뒤 포커스 복원');
+  const q = SRC.match(/load\(es\.BTN\.refresh, \{ quiet: true \}\)/g) || [];
+  assert.strictEqual(q.length, 5, '저장 직후 5곳(내 참석 reload·수정 저장 4곳)만 quiet');
+  assert.ok(/id === 'evs-refresh'\) \{ load\(es\.BTN\.refresh\); return; \}/.test(SRC) && /act === 'retry'\) \{ load\(es\.BTN\.refresh\); return; \}/.test(SRC), '수동 새로 고침·다시 불러오기는 로딩 표시 유지');
+  assert.ok(/load\(es\.BTN\.tab\)/.test(SRC), '탭 열기는 로딩 표시 유지');
 });
 
 test('eventsched.js 소스: alert·confirm 없음, 서버 글을 innerHTML 로 쓰지 않음, 저장은 PUT + 화면·버튼 머리글, 공통 창(dlg) 사용', function () {

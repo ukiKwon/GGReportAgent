@@ -386,12 +386,13 @@
   }
   function okRows(r) { return !!(r && r.status === 'ok' && r.data && Array.isArray(r.data.rows)); }
 
-  function load(button) {
+  // opts.quiet: 저장 직후 새로고침 — 같은 계정의 표가 이미 떠 있으면 지우지 않고 응답이 오면 교체한다(깜빡임 방지).
+  function load(button, opts) {
     const my = ++seq;
+    const quiet = !!(opts && opts.quiet) && !!G && G.who === whoNow() && !!G.data && S.view === 'ok';
     if (!G || G.who !== whoNow()) G = { who: whoNow(), data: null };
     const g = G;
-    g.data = null; S.view = 'loading'; S.err = null;
-    paint();
+    if (!quiet) { g.data = null; S.view = 'loading'; S.err = null; paint(); }
     if (!serverOk()) { done(my, g, { status: 'error', code: 0 }); return; }
     send('GET', es.listUrl(S.range), button).then(function (r) { done(my, g, r); });
   }
@@ -497,7 +498,7 @@
       const reload = function (text, isErr) {
         if (open) closeOwn(false);
         pendingFocus = { own: true, bid: cur.bid, ev: cur.ev };
-        load(es.BTN.refresh); line(text, isErr); announce(text);
+        load(es.BTN.refresh, { quiet: true }); line(text, isErr); announce(text);
       };
       const name = str(row.institution_name) + ' ' + labelOf(cur.ev);
       if (r.status === 'ok' && r.data) { reload(r.data.saved === false ? '바뀐 내용이 없어 저장하지 않았습니다.' : name + ' 참석을 \'' + es.attendText(attend) + '\'(으)로 저장했습니다.', false); return; }
@@ -586,7 +587,7 @@
         if (r.data.date_saved === true) {   // 행 순서·조회 기간은 서버 기준 — 안내를 정한 뒤 다시 불러온다
           const d = (my && my.data) || {};
           const note = es.dateSavedNote(nm, r.data.event, { from: d.from, to: d.to, today: todayNow(), pastEx: S.pastEx });
-          closeEdit(false); pendingFocus = { bid: cur.bid, ev: cur.ev }; load(es.BTN.refresh); line(note.text, false, { keep: note.keep }); announce(note.text);
+          closeEdit(false); pendingFocus = { bid: cur.bid, ev: cur.ev }; load(es.BTN.refresh, { quiet: true }); line(note.text, false, { keep: note.keep }); announce(note.text);
           return;
         }
         closeEdit(false); paint();
@@ -594,7 +595,7 @@
         const msg = r.data.saved === false ? '바뀐 내용이 없어 저장하지 않았습니다.' : nm + ' 일정을 저장했습니다.';
         line(msg, false); announce(msg);
         // 영업부장의 '참석 행사만 보기'는 서버가 계산한 my_attend 를 쓰므로 저장 뒤 다시 받는다.
-        if (viewerNow() && r.data.saved !== false) { pendingFocus = { bid: cur.bid, ev: cur.ev }; load(es.BTN.refresh); }
+        if (viewerNow() && r.data.saved !== false) { pendingFocus = { bid: cur.bid, ev: cur.ev }; load(es.BTN.refresh, { quiet: true }); }
         return;
       }
       const g = ov.querySelector('#evs-edit-msg');
@@ -611,7 +612,7 @@
       if (r.code === 401) { if (g) root.dlg.line(g, es.UNAUTH_MSG, true); return; }   // 입력을 지키려고 팝업은 둔다
       if (r.code === 409) {   // 다른 사람이 먼저 고쳤거나 상태가 바뀜 — 팝업을 닫고 목록을 다시 불러온 뒤 그 행으로 돌아간다
         const m = es.conflictMsg(r.dcode, r.message);
-        closeEdit(false); pendingFocus = { bid: cur.bid, ev: cur.ev }; load(es.BTN.refresh); line(m, true); announce(m);
+        closeEdit(false); pendingFocus = { bid: cur.bid, ev: cur.ev }; load(es.BTN.refresh, { quiet: true }); line(m, true); announce(m);
         return;
       }
       if (r.code === 403) {
@@ -620,7 +621,7 @@
         return;
       }
       if (r.code === 404) {   // 목록이 낡았다 — 다시 불러와 '찾을 수 없음'이 사실이 되게 한다
-        closeEdit(false); pendingFocus = { bid: cur.bid, ev: cur.ev }; load(es.BTN.refresh); line(es.GONE_MSG, true); announce(es.GONE_MSG);
+        closeEdit(false); pendingFocus = { bid: cur.bid, ev: cur.ev }; load(es.BTN.refresh, { quiet: true }); line(es.GONE_MSG, true); announce(es.GONE_MSG);
         return;
       }
       if (g) root.dlg.line(g, es.SAVE_FAIL_MSG, true);
