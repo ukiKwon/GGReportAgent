@@ -39,7 +39,7 @@
     asgOpen: '+ 담당자 추가', xTitle: '담당자 추가', xFind: '담당자 찾기', xDept: '부서', xDeptAll: '전체 부서', xDeptNone: '소속 정보 없음', xName: '이름', xNamePh: '이름 검색',
     xLeft: '검색 결과', xRight: '배정 요청 명단', xAdd: '추가', xRemove: '제외', xCancel: '취소', xRightEmpty: '왼쪽에서 고른 뒤 [추가]를 누르세요.',
     xNoMatch: function (q) { return q ? "'" + q + "' 검색 결과가 없습니다." : '조건에 맞는 사람이 없습니다.'; },
-    xNoMatchNote: '전산팀·전산팀장·디자이너만 나옵니다. 이미 배정되었거나 결재 중인 사람은 빠집니다.', xClear: '검색 지우기', xAdded: '추가됨', xDup: '이미 추가되었습니다.',
+    xAdded: '추가됨', xDup: '이미 추가되었습니다.',
     xDiscard: '담당자 추가를 저장하지 않고 닫습니다.', xOk: '확인', xKeep: '취소',
     mcTitle: '내가 담당인 건', mcEmpty: '담당으로 배정된 건이 없습니다.', mcGo: '제안서 작성으로 이동', mcFail: '제안 준비 화면을 열 수 없습니다. 메뉴 권한을 확인해 주세요.',
     asgRo: 'ⓘ 제안서 작성은 작업함에서 진행해 주세요.', asgRo2: '작업 상황 확인과 파일 공유도 작업함에서 합니다. 이 구간은 읽기만 할 수 있습니다.', asgGo: '작업함으로 이동',
@@ -446,7 +446,7 @@
       const q = str(add.q).trim();
       let msg;
       if (!pa.candidateRows(d).length) msg = '<p>' + esc(T.asgNoCand) + '</p>';
-      else msg = '<p>' + esc(T.xNoMatch(q)) + '</p><p class="pa-note">' + esc(T.xNoMatchNote) + '</p>' + (q || add.dept ? '<button type="button" data-act="pa-x-clear">' + esc(T.xClear) + '</button>' : '');
+      else msg = '<p>' + esc(T.xNoMatch(q)) + '</p>';
       body = '<tr class="pa-xempty"><td colspan="5">' + msg + '</td></tr>';
     }
     return '<h4 class="pa-xh" id="pa-xl-h">' + esc(T.xLeft) + ' <span class="pa-xn" aria-live="polite">' + rows.length + '명</span></h4>' +
@@ -657,13 +657,6 @@
       const b = el(toRight ? 'pa-x-add' : 'pa-x-rm');
       if (b && b.disabled) { const f = el('pa-x-q'); if (f && f.focus) f.focus(); }   // 방금 누른 단추가 꺼져도 포커스가 사라지지 않게
     }
-    function clearFind() {
-      const a = addOf(); if (!a) return;
-      a.q = ''; a.dept = ''; a.lsel = [];
-      const q = el('pa-x-q'), dp = el('pa-x-dept'); if (q) q.value = ''; if (dp) dp.value = '';
-      syncAdd();
-      if (q && q.focus) q.focus();
-    }
     function showConfirm() {
       const a = addOf(); if (!a) return;
       a.confirm = true; el('pp-modal').innerHTML = pa.addConfirmHtml();
@@ -760,7 +753,6 @@
         case 'pa-add-open': openAdd(); return;
         case 'pa-x-add': moveAdd(true); return;
         case 'pa-x-rm': moveAdd(false); return;
-        case 'pa-x-clear': clearFind(); return;
         case 'pa-x-cancel': cancelAdd(); return;
         case 'pa-x-discard': discardAdd(); return;
         case 'pa-x-keep': backToAdd(); return;

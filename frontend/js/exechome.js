@@ -299,8 +299,7 @@
     const groups = eh.groupEvents(r.list, v.evDir);
     const body = groups.length ? groups.map(function (g) {
       return '<tbody class="' + (g.date && g.date < today ? 'past' : '') + '">' + g.items.map(function (e, i) { return eventRowHtml(e, g, i, today); }).join('') + '</tbody>';
-    }).join('') : '<tbody>' + tbl.rowHtml(8, { text: '고른 조건에 맞는 행사가 없습니다.',
-      actionHtml: (v.kind && v.kind !== 'all') || mineOn || !!v.pastEx ? '<button type="button" data-eh-act="clear">거르기 지우기</button>' : '' }) + '</tbody>';
+    }).join('') : '<tbody>' + tbl.rowHtml(8, { text: '고른 조건에 맞는 행사가 없습니다.' }) + '</tbody>';
     return (events && events.truncated ? '<p class="pl-warn" role="note">' + esc(eh.TRUNC_EVENTS_MSG) + '</p>' : '') +
       '<section class="eh-pane">' + filters + '<div class="eh-tscroll"><table class="rs-tt eh-tt eh-evt" aria-label="주요 일정. 날짜, 시간, 행사, 기관, 장소, 참석(대표·본부장·부장). 같은 날 행사는 날짜 칸을 합침">' +
       '<colgroup><col style="width:11%"><col style="width:9%"><col style="width:14%"><col style="width:14%"><col style="width:18%"><col style="width:10%"><col style="width:10%"><col style="width:14%"></colgroup>' + head + body + '</table></div>' +
@@ -504,7 +503,6 @@
       if (b.id === 'eh-sw') { goScreen(kind === 'events' ? 'cases' : 'events'); return; }
       const act = b.getAttribute('data-eh-act');
       if (act === 'retry') { if (kind === 'events') startEvents(eh.BTN.refresh); else startCases(eh.BTN.refresh); return; }
-      if (act === 'clear') { S.kind = 'all'; S.mine = false; S.pastEx = false; repaint(); refocus('[data-eh-kind="all"]'); announce('거르기를 지웠습니다. 행사 ' + evResult().list.length + '건'); return; }
       if (b.hasAttribute('data-eh-sort')) {
         if (b.getAttribute('data-eh-sort') === 'cases') S.dir = S.dir === 'asc' ? 'desc' : 'asc'; else S.evDir = S.evDir === 'asc' ? 'desc' : 'asc';
         repaint(); refocus('[data-eh-sort]');

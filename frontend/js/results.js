@@ -341,10 +341,9 @@
     const shown = results.sortItems(results.filterItems(all, { res: v.res, tag: v.tag }), v.sortKey, v.sortDir, c.regionName);
     const head = '<thead><tr>' + thHtml('기관', 'inst', v) + thHtml('구분', '', v) + thHtml('결과', 'res', v) + thHtml('확정 금고 은행', '', v) +
       thHtml('약정 시작', 'from', v) + thHtml('근거', '', v) + '</tr></thead>';
-    const filtered = !!(v.res && v.res !== 'all') || !!v.tag;   // 거르기가 실제로 걸렸을 때만 [거르기 풀기]
     const rows = shown.length ? shown.map(function (it) { return results.rowHtml(it, c); }).join('')
       : noGoal ? tblEmpty.rowHtml(6, { text: '목표 기관이 없습니다.', actionHtml: '<button type="button" class="rs-btn" data-act="dash">목표/관심 기관 설정 열기</button>' })
-      : tblEmpty.rowHtml(6, { text: '조건에 맞는 기관이 없습니다.', actionHtml: filtered ? '<button type="button" class="rs-btn" data-act="clear">거르기 풀기</button>' : '' });
+      : tblEmpty.rowHtml(6, { text: '조건에 맞는 기관이 없습니다.' });
     return '<div class="rs-tp"><table class="rs-tt"><caption>' + esc(results.tableCaption(all.length, shown.length, !!(data && data.truncated))) + '</caption>' +
       '<colgroup><col class="c-nm"><col class="c-tag"><col class="c-res"><col class="c-bank"><col class="c-from"><col class="c-evd"></colgroup>' +
       head + '<tbody>' + rows + '</tbody></table></div>' +
@@ -495,11 +494,6 @@
     const act = t.getAttribute('data-act');
     if (act === 'retry') { load(); return; }
     if (act === 'dash') { const A = root.app, N = root.nav; if (A && A.openNavItem && N && N.DASH_ID) A.openNavItem(N.DASH_ID); return; }
-    if (act === 'clear') {
-      S.res = 'all'; S.tag = ''; renderTop(); renderTable();
-      const r = host.querySelector('input[name="rs-res"]:checked'); if (r && r.focus) r.focus();
-      return;
-    }
     if (act === 'rm') { openRm(true); return; }
     if (t.classList.contains('rs-tog')) { S.rmOpen = !S.rmOpen; openRm(false); return; }
     if (t.classList.contains('hb-sort')) {

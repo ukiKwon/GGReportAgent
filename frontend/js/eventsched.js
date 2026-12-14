@@ -250,8 +250,7 @@
     // PT·협약식은 날짜가 있어야 목록에 나온다 — 골라서 0건일 때만 알린다(지난 행사가 숨겨져 0건이면 사실이 아니므로 기본 글).
     const noDated = r.pastHid ? '' : v.kind === 'PT' ? eh.EVENT_LABEL.PT + '가' : v.kind === 'CEREMONY' ? eh.EVENT_LABEL.CEREMONY + '이' : '';
     const emptyText = noDated ? '날짜가 정해진 ' + noDated + ' 없습니다.' : '고른 조건에 맞는 행사가 없습니다.';
-    const filtered = (v.kind && v.kind !== 'all') || !!v.pastEx || !!v.mine;   // 거르기가 걸려 있을 때만 풀기 단추
-    const bodyHtml = body || '<tbody>' + tbl.rowHtml(9, { text: emptyText, actionHtml: filtered ? '<button type="button" data-evs-act="clear">거르기 지우기</button>' : '' }) + '</tbody>';
+    const bodyHtml = body || '<tbody>' + tbl.rowHtml(9, { text: emptyText }) + '</tbody>';   // 0건 줄은 문구만(사용자 12-14: 거르기 지우기 단추 삭제)
     return (data && data.truncated ? '<p class="pl-warn" role="note">' + esc(eh.TRUNC_EVENTS_MSG) + '</p>' : '') +
       '<section class="eh-pane">' + filters + '<div class="eh-tscroll"><table class="rs-tt eh-tt eh-evt evs-tt" aria-label="주요 일정. 날짜, 시간, 행사, 기관, 장소, 참석(대표·본부장·부장), 수정일자. 같은 날 행사는 날짜 칸을 합침">' +
       '<colgroup><col style="width:9%"><col style="width:7%"><col style="width:14%"><col style="width:16%"><col style="width:15%"><col style="width:9%"><col style="width:9%"><col style="width:11%"><col style="width:10%"></colgroup>' +
@@ -696,7 +695,6 @@
     if (b.id === 'evs-refresh') { load(es.BTN.refresh); return; }
     const act = b.getAttribute('data-evs-act');
     if (act === 'retry') { load(es.BTN.refresh); return; }
-    if (act === 'clear') { S.kind = 'all'; S.pastEx = false; S.mine = false; paint(); refocus('[data-evs-kind="all"]'); announce('거르기를 지웠습니다.'); return; }
     if (act === 'range') { search(); return; }
     if (act === 'xlsx') { downloadXlsx(b); return; }
     if (act === 'sort') { S.dir = S.dir === 'asc' ? 'desc' : 'asc'; paint(); refocus('[data-evs-act="sort"]'); announce(S.dir === 'asc' ? '가까운 날짜 순' : '먼 날짜 순'); return; }

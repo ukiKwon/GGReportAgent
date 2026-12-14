@@ -198,7 +198,7 @@ test('행사표 마크업: 미기입 꼬리표·참석 –·날짜 미정·취�
   assert.ok(h.indexOf('data-eh-kind="BOARD"') > 0 && h.indexOf('aria-pressed="true"') > 0);
   assert.ok(h.indexOf('지남') > 0, '지난 행사를 포함하면 날짜 칸에 지남');
   const none = eh.eventsBodyHtml({ kind: 'BOARD', mine: null, pastEx: true, evDir: 'asc' }, { rows: [], scope: null, from: '2026-11-06', to: '2027-04-06' }, TODAY);
-  assert.ok(none.indexOf('<thead>') > 0 && none.indexOf('<td colspan="8">') > 0 && none.indexOf('class="tb-empty') > 0 && none.indexOf('data-eh-act="clear"') > 0);
+  assert.ok(none.indexOf('<thead>') > 0 && none.indexOf('<td colspan="8">') > 0 && none.indexOf('class="tb-empty') > 0 && none.indexOf('data-eh-act="clear"') < 0 && none.indexOf('거르기 지우기') < 0);
   const evil = ev({ institution_name: '<img src=x onerror=1>', place: '"><script>x</script>', start_time: '<b>9</b>' });
   const bad = eh.eventsBodyHtml(v, { rows: [evil], scope: null }, TODAY);
   assert.ok(bad.indexOf('<img') < 0 && bad.indexOf('<script') < 0 && bad.indexOf('<b>9') < 0);

@@ -427,11 +427,11 @@ test('countHtml·emptyModel',function () {
   assert.strictEqual(pb.emptyModel(5, 0, { scope: 'team' }), null, '검색어가 없으면 표를 그린다');
   // 범위 안 검색 0건: 받침에 맞춰 과/와, 단추는 검색어만 지움
   const q1 = pb.emptyModel(5, 0, { q: ' 청주 ', scope: 'team' });
-  assert.deepStrictEqual(q1, { kind: 'query', text: '조건에 맞는 기관이 없습니다.', actions: [{ act: 'clearq', label: '검색 지우기' }] });
+  assert.deepStrictEqual(q1, { kind: 'query', text: '조건에 맞는 기관이 없습니다.', actions: [] });   // 해제 단추 없음(사용자 12-15)
   assert.strictEqual(pb.emptyModel(5, 0, { q: '진주', scope: 'dept' }).text, '조건에 맞는 기관이 없습니다.');
   // 빈 표 A안: 표 머리는 두고 tbody 에 한 줄 + 단추 한 개(colspan = 이름 칸 + 열 수)
-  const eh = pb.tableHtml({ columns: COLUMNS, groups: GROUPS, marks: MARKS, rows: [], today: '2026-11-23', pending: {}, failed: {}, emptyText: q1.text, emptyActionHtml: '<button type="button" data-pb="clearq">검색 지우기</button>' });
-  assert.ok(/<tbody><tr class="tb-empty"><td colspan="\d+">/.test(eh) && eh.indexOf('조건에 맞는 기관이 없습니다.') > 0 && eh.indexOf('data-pb="clearq"') > 0 && eh.indexOf('<thead>') > 0);
+  const eh = pb.tableHtml({ columns: COLUMNS, groups: GROUPS, marks: MARKS, rows: [], today: '2026-11-23', pending: {}, failed: {}, emptyText: q1.text, emptyActionHtml: '' });
+  assert.ok(/<tbody><tr class="tb-empty"><td colspan="\d+">/.test(eh) && eh.indexOf('조건에 맞는 기관이 없습니다.') > 0 && eh.indexOf('clearq') < 0 && eh.indexOf('<thead>') > 0);
   assert.ok(pb.T.emptyMine.indexOf('[제안 사전준비]') > 0 && pb.T.emptyMine.indexOf('[제안 확정]') < 0 && /나타납니다\.$/.test(pb.T.emptyMine) && pb.T.openMap === '목표/관심 기관 설정 열기' && pb.T.emptyMine.indexOf('목표/관심 기관 설정에서') > 0 && pb.T.emptyMine.indexOf('지역별 공고현황') < 0);
   assert.strictEqual(pb.T.all, '전체', 'headModel이 쓰는 T.all은 남긴다');
 });
@@ -1023,11 +1023,11 @@ test('빈 결과: 범위별 문구·단추가 그려지고, 단추로 범위를 
   assert.ok(ENV.box.innerHTML.indexOf('청주시') >= 0);
   ENV.L.input({ target: { id: 'pb-q', value: '강남' } });
   assert.ok(ENV.box.innerHTML.indexOf('조건에 맞는 기관이 없습니다.') > 0 && ENV.box.innerHTML.indexOf('class="tb-empty"') > 0 && ENV.box.innerHTML.indexOf('<table') >= 0, '검색 0건: 표 안 한 줄 상태 문구(빈 표 A안)');
-  assert.ok(ENV.box.innerHTML.indexOf('data-pb="clearq"') > 0 && ENV.box.innerHTML.indexOf('검색 지우기') > 0);
-  ENV.L.click({ target: btnOf({ 'data-pb': 'clearq' }) });
-  assert.ok(ENV.box.innerHTML.indexOf('청주시') >= 0, '검색어를 지우면 표가 돌아온다');
+  assert.ok(ENV.box.innerHTML.indexOf('data-pb="clearq"') < 0 && ENV.box.innerHTML.indexOf('검색 지우기') < 0, '빈 줄에 해제 단추 없음');
+  ENV.L.input({ target: { id: 'pb-q', value: '' } });
+  assert.ok(ENV.box.innerHTML.indexOf('청주시') >= 0, '검색어를 비우면 표가 돌아온다');
   assert.strictEqual(e.pressed.mine, 'true', '범위는 그대로');
-  assert.strictEqual(h.calls.length, 4, '검색 지우기는 다시 부르지 않는다');
+  assert.strictEqual(h.calls.length, 4, '검색어를 비워도 다시 부르지 않는다');
 }));
 
 // ── 범위 전환 경합(qa 11-24 P3-1·시험 공백) ──

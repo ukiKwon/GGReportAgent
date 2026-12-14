@@ -186,7 +186,7 @@ test('관심 기관 줄: 다음 협약 종료 출처 순서(약정 → 행안부
   assert.ok(kbb.goalTableHtml({ st: 'ok', year: 2026, tab: 'watch', rows: [], out: [], canEdit: false, total: 0 }).indexOf('<button') < 0);
 });
 
-test('표 머리·도구 줄·거른 결과 0: 정렬 머리는 aria-sort 하나, 설명회 열 없음, 금고 방식도 정렬, 도구 줄 구성, 조건에 맞는 기관이 없습니다 + [필터 지우기]', function () {
+test('표 머리·도구 줄·거른 결과 0: 정렬 머리는 aria-sort 하나, 설명회 열 없음, 금고 방식도 정렬, 도구 줄 구성, 조건에 맞는 기관이 없습니다(해제 단추 없음)', function () {
   const ctx = mkCtx();
   const rows = kbb.sortBy(kbb.goalRows([tgt('IA', 'RETAIN'), tgt('IB', 'NEW')], ctx), 'due', 'asc');
   const t = kbb.goalTableHtml({ st: 'ok', year: 2026, tab: 'goal', rows: rows, out: [], canEdit: true, sort: { key: 'due', dir: 'asc' }, total: 5 });
@@ -194,7 +194,7 @@ test('표 머리·도구 줄·거른 결과 0: 정렬 머리는 aria-sort 하나
   assert.ok(t.indexOf('설명회') < 0 && t.indexOf('data-sort="aim"') > 0 && t.indexOf('data-sort="nm"') > 0 && t.indexOf('data-sort="stage"') > 0);
   assert.ok(t.indexOf('<caption class="sr-only">2026 목표 기관 5곳 중 2곳 보임, 마감까지 오름차순</caption>') > 0);
   const none = kbb.goalTableHtml({ st: 'ok', year: 2026, tab: 'goal', rows: [], out: [], canEdit: true, sort: { key: 'due', dir: 'asc' }, total: 5, filtered: true });
-  assert.ok(none.indexOf('<span class="tb-empty-t">조건에 맞는 기관이 없습니다.</span><button type="button" id="hb-fclear2">필터 지우기</button>') > 0 && none.indexOf('아직 없습니다') < 0 && none.indexOf('<td colspan="6">') > 0);
+  assert.ok(none.indexOf('<span class="tb-empty-t">조건에 맞는 기관이 없습니다.</span></span>') > 0 && none.indexOf('hb-fclear2') < 0 && none.indexOf('아직 없습니다') < 0 && none.indexOf('<td colspan="6">') > 0);
   const tb = kbb.toolbarHtml({ tab: 'goal', nGoal: 3, nWatch: 2, f: { q: '동<작', tag: 'NEW', status: 'late', kind: '', stage: 2 }, stageName: '사전준비', shown: 3, total: 5, canEdit: true });
   assert.ok(tb.indexOf('role="tab" id="hb-tab-goal" data-tab="goal" class="on" aria-selected="true" aria-controls="hb-ts" tabindex="0">목표 <b>3</b>') > 0);
   assert.ok(tb.indexOf('id="hb-tab-watch"') > 0 && tb.indexOf('aria-selected="false"') > 0 && tb.indexOf('tabindex="-1">내 관심 기관 <b>2</b>') > 0);
@@ -206,7 +206,7 @@ test('표 머리·도구 줄·거른 결과 0: 정렬 머리는 aria-sort 하나
     [':구분 전체', 'RETAIN:재유치 입찰', 'RETAIN_PRIVATE:재유치 수의계약', 'NEW:신규 입찰', 'NEW_PRIVATE:신규 수의계약', 'NONE:구분 미정']);
   assert.ok(tagSel.indexOf('value="PRIVATE"') < 0 && tagSel.indexOf('optgroup') < 0);
   assert.ok(tb.indexOf('<option value="late" selected>준비 지연</option>') > 0 && tb.indexOf('id="hb-sclr"') > 0 && tb.indexOf('단계: 사전준비 ×') > 0);
-  assert.ok(tb.indexOf('<span class="cnt" id="hb-cnt" role="status"><span class="sr-only">5곳 중 3곳 보임</span><span aria-hidden="true"><b>3</b> / <b>5</b>곳</span></span>') > 0 && tb.indexOf('id="hb-fclear">필터 지우기') > 0 && tb.indexOf('id="hb-fclear" hidden') < 0);
+  assert.ok(tb.indexOf('<span class="cnt" id="hb-cnt" role="status"><span class="sr-only">5곳 중 3곳 보임</span><span aria-hidden="true"><b>3</b> / <b>5</b>곳</span></span>') > 0 && tb.indexOf('id="hb-fclear">거르기 풀기') > 0 && tb.indexOf('id="hb-fclear" hidden') < 0);
   const wt = kbb.toolbarHtml({ tab: 'watch', nGoal: 3, nWatch: 2, f: { q: '', tag: '', status: '', kind: '', stage: -1 }, shown: 2, total: 2, canEdit: true });
   assert.ok(wt.indexOf('hb-f-kind') < 0 && wt.indexOf('<option value="movable">목표로 옮길 수 있음</option>') > 0 && wt.indexOf('hb-watch-add') < 0 && wt.indexOf('id="hb-fclear" hidden') > 0);   // 사용자 12-06: 도구 줄의 [관심 기관 추가]는 없다 — 위쪽 #hb-add가 관심 탭에서 [관심 기관 추가]
   assert.ok(kbb.toolbarHtml({ tab: 'watch', nGoal: 0, nWatch: 0, f: {}, shown: 0, total: 0, canEdit: false }).indexOf('hb-watch-add') < 0);
@@ -517,7 +517,7 @@ test('도구 줄·검색·배선 구조(qa P1-1·P2-2·P3-3~P3-5, design P2-1): 
   assert.ok(k.indexOf("showRow(which === 'WATCH' ? 'watch' : 'goal', id, yr)") > 0 && k.indexOf("gs.year = Number(year); gs.optSig = ''; loadGoals(); return;") > 0);
 });
 
-test('거르기 풀기 뒤처리(qa N-1·N-2): 풀 때 검색칸 글자도 비움, [필터 지우기] 뒤 포커스는 검색칸, 단계 버튼은 data-stage로 복귀', function () {
+test('거르기 풀기 뒤처리(qa N-1·N-2): 풀 때 검색칸 글자도 비움, [거르기 풀기] 뒤 포커스는 검색칸, 단계 버튼은 data-stage로 복귀', function () {
   const k = src('js/kbboard.js');
   assert.ok(k.indexOf("function clearQInput() { const q = $('hb-q'); if (q) q.value = ''; }") > 0);
   assert.ok(/if \(!el && f\.reveal[\s\S]*?gs\.f = \{ q: '', tag: '', status: '', kind: '', stage: -1 \};\s*clearQInput\(\);/.test(k));        // applyFocusNext

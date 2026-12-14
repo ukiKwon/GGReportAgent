@@ -120,10 +120,10 @@ test('단추 강조: 왼쪽 체크가 있으면 [추가]가, 오른쪽 체크가
   assert.ok(HTML.indexOf('.pa-xb-add.is-on { color:#fff; background:var(--accent-color)') > 0 && HTML.indexOf('.pa-xb-rm.is-on { color:#fff; background:var(--red)') > 0, 'CSS: 추가=포인트색, 제외=빨강');
 });
 
-test('왼쪽 목록 빈 상태: 검색 결과 없음(검색 지우기)·후보 없음, 모두 옮겨도 왼쪽은 그대로, 꺼진 줄 이유 표시, 이스케이프', function () {
+test('왼쪽 목록 빈 상태: 검색 결과 없음(한 문장, 해제 단추 없음)·후보 없음, 모두 옮겨도 왼쪽은 그대로, 꺼진 줄 이유 표시, 이스케이프', function () {
   const d = dd();
   const none = pa.leftColHtml(d, add({ q: '<i>김</i>' }));
-  assert.ok(none.indexOf('&#39;&lt;i&gt;김&lt;/i&gt;&#39; 검색 결과가 없습니다.') > 0 && none.indexOf('data-act="pa-x-clear"') > 0);
+  assert.ok(none.indexOf('&#39;&lt;i&gt;김&lt;/i&gt;&#39; 검색 결과가 없습니다.') > 0 && none.indexOf('data-act="pa-x-clear"') < 0 && none.indexOf('pa-note') < 0 && none.indexOf('검색 지우기') < 0);
   const moved = pa.leftColHtml(d, add({ right: ['E2', 'E3', 'E4', 'E5', 'E7', 'E6'] }));
   assert.ok(moved.indexOf('모두 오른쪽으로 옮겼습니다.') < 0 && moved.indexOf('data-act="pa-x-lpick" data-emp="E5"') > 0, '모두 옮겨도 왼쪽 목록은 남는다');
   assert.ok(pa.leftColHtml(dd({ candidates: [] }), add()).indexOf('지정할 수 있는 후보가 없습니다.') > 0);
@@ -209,7 +209,7 @@ test('컨트롤러: 열기 → 체크 → [추가] → 두 목록·단추 갱신
   assert.ok(h.els['pa-xl'].innerHTML.indexOf('박신규') > 0 && h.els['pa-xl'].innerHTML.indexOf('이디자') < 0);
   h.c.onChange('pa-x-dept', { value: '마케팅부' });
   assert.ok(h.els['pa-xl'].innerHTML.indexOf('검색 결과가 없습니다') > 0, '부서+이름 둘 다 걸림');
-  h.c.onAct('pa-x-clear', {});
+  h.c.onInput('pa-x-q', { value: '' }); h.c.onChange('pa-x-dept', { value: '' });
   assert.strictEqual(h.S.pa.add.q, ''); assert.strictEqual(h.S.pa.add.dept, '');
 });
 

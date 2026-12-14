@@ -543,3 +543,20 @@ test('L03: 두 방언이 같은 UPDATE 한 문장, 가상 본부장 조건이 �
   assert.match(my, /^UPDATE USERS SET NAME = '10본부장'/);
   assert.match(my, /EMP_NO = '1473958' AND NAME IN \('백수아', '조본부장'\) AND ROLE = '임원' AND POSITION_TITLE = '본부장';$/);
 });
+
+test('L04: 115 가 없으면 건너뛰고, 있으면 L01·L03 뒤에 돈다. 두 방언은 같은 문장(SET NAMES·COMMIT 만 다름)', () => {
+  const l04 = LOCAL_SEEDS.find((d) => d.id === 'L04');
+  assert.ok(l04 && l04.auto && l04.record);
+  assert.deepEqual(l04.requires, ['080', '081', '082', '115']);
+  const p1 = planLocalSeeds(seedFiles, new Map(), ALL_MIG, {});
+  assert.ok(!p1.run.some((r) => r.def.id === 'L04'));
+  assert.ok(p1.skipped.some((s) => s.id === 'L04' && /115/.test(s.reason)));
+  const p2 = planLocalSeeds(seedFiles, new Map(), new Set([...ALL_MIG, '115']), {});
+  assert.deepEqual(p2.run.map((r) => r.def.id), ['L01', 'L03', 'L04']);
+  const read = (d) => normalizeSql(readFileSync(RES(`test/resources/db-local/${d}/L04_org_biz_split.sql`), 'utf8'));
+  const my = read('mysql').replace('SET NAMES utf8mb4;\n', '');
+  const ora = read('oracle').replace(/\nCOMMIT;\s*$/, '');
+  assert.equal(my, ora);
+  assert.match(my, /UPDATE USERS SET ORG_UNIT_CD = 'T_BIZ_UNIV'.*EMP_NO IN \('5823617', '2537194'\);/);
+  assert.match(my, /UPDATE USERS SET APPROVER_EMP_NO = '7315862', APPROVER_MANUAL = 1 WHERE EMP_NO = '6942815';/);
+});

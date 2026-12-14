@@ -50,7 +50,6 @@
     seeMine: '내 작업 보기',
     seeDept: '부서 작업 보기',
     seeTeam: '팀 작업 보기',
-    clearQ: '검색 지우기',
     openMap: '목표/관심 기관 설정 열기',
     all: '전체',   // headModel이 묶음 이름과 같은 하위 칸 이름으로 쓴다(조회 범위와 무관)
     chipEnded: '확정 취소',
@@ -577,7 +576,7 @@
     return '기관 <b>' + Number(m.shown) + '</b>곳' + (m.filtered ? ' 중 <b>' + Number(m.total) + '</b>곳' : '');
   };
   // 빈 표 안내 → null(표를 그린다) | { kind, text, actions:[{act,label}] }. f: { q, scope, teamResolved }
-  // act: map(입찰 현황판 열기 — act 이름은 옛 것) · scope-mine · scope-dept · scope-team(범위 바꿔 다시 불러옴) · clearq(검색어만 지움, 범위 유지)
+  // act: map(입찰 현황판 열기 — act 이름은 옛 것) · scope-mine · scope-dept · scope-team(범위 바꿔 다시 불러옴)
   pb.emptyModel = function (total, shown, f) {
     const scope = f && pb.scopeValid(f.scope) ? f.scope : 'mine';
     if (total === 0) {
@@ -588,7 +587,7 @@
     if (shown > 0) return null;
     const q = str(f && f.q).trim();
     if (!q) return null;
-    return { kind: 'query', text: '조건에 맞는 기관이 없습니다.', actions: [{ act: 'clearq', label: T.clearQ }] };   // 빈 표 A안(12-14): 표 머리 아래 한 줄 + [검색 지우기](툴바에는 같은 동작이 없다)
+    return { kind: 'query', text: '조건에 맞는 기관이 없습니다.', actions: [] };   // 빈 표 A안(12-14): 표 머리 아래 문구 한 줄만 — 해제 단추 없음(사용자 12-15)
   };
 
   // ── 오류·성공 문구 ─────────────────────────────────────────────────
@@ -1179,9 +1178,7 @@
     else if (act === 'map') { if (B.hooks && B.hooks.openMap) B.hooks.openMap(); }
     else if (act === 'scope-mine') setScope('mine');
     else if (act === 'scope-team') setScope('team');
-    else if (act === 'scope-dept') setScope('dept');
-    else if (act === 'clearq') { B.q = ''; B.pos = { r: 0, c: 0 }; const q = el('pb-q'); if (q) q.value = ''; paintTable(); }
-  }
+    else if (act === 'scope-dept') setScope('dept');  }
   function onKey(e) {
     if (B.menu) return;
     const c = cellOf(e.target);

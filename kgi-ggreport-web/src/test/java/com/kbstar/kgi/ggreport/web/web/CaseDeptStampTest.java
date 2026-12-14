@@ -81,7 +81,7 @@ public class CaseDeptStampTest {
 
     @Test
     public void 시험_DB는_081_조직_코드가_있고_스위치는_꺼져_모드는_OFF다() {
-        assertEquals(10, jdbc.queryForObject("SELECT COUNT(*) FROM ORG_UNIT", Integer.class).intValue());
+        assertEquals(11, jdbc.queryForObject("SELECT COUNT(*) FROM ORG_UNIT", Integer.class).intValue());
         assertEquals(0, jdbc.queryForObject("SELECT ENABLED FROM COMMON_CODE WHERE CODE_GROUP='ORG_MODE' AND CODE='ENFORCE'", Integer.class).intValue());
         assertEquals(OrgScope.Mode.OFF, org.mode());
         assertEquals(false, org.enabled());

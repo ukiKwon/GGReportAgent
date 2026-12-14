@@ -950,7 +950,8 @@
 ### 189. 기관장 수집 후속 — 한국수치모델개발원(박훈 원장) 적재 뒤 남은 확인 (12-14) [담당: data-auditor(sonnet) → 메인 / security(opus)]
 - 현재: 수집·로컬 적재 끝(학력4·경력15·사진, 75a33ab5·2c382bb9). load_heads.py가 경력 시작·끝·재직중을 보내게 고침(서버가 경력 시작 연월 필수 — 11-20 규칙). 남은 것: ①2020-01 이후 경력(KIAPS 단장 기간 등) 미확인 ②지자체 120건 경력이 같은 문제로 빠졌는지 확인·재적재 ③개발원 레코드 contractEnd에 공고일이 들어간 듯(낙찰 결과 재확인) ④.gitignore `**/heads.json`과 실제 추적 상태 불일치 ⑤사진 공공누리 조건 미확인(로컬 전용 유지).
 - 12-15 data-auditor: heads.json 지자체 경력은 글자형이라(from 없음) 서버가 400으로 거절했을 가능성 큼(약 110곳) — load_heads 그대로 재실행은 소용없고, 글자 속 '(YYYY.MM~YYYY.MM)'을 기간으로 풀지 planner 결정 필요. ③ contractEnd=공고일 확인(낙찰 결과는 아직 못 봄). 근거 handoff/agents/data-auditor/ 12-14 22시대 보고.
-- 다음 한 걸음: planner가 경력 기간 풀기 규칙 결정 → 로더 수정 → 로컬 DB 경력 0건 기관 수 SQL 확인 뒤 재적재. ④⑤는 security가 볼 때 같이. 시연 PC 적재는 docs/시험안내/2026-12-14_1346_main_수치모델개발원_기관장.html 절차.
+- 12-15 planner: 경력 기간 풀기 규칙 정함(handoff/agents/planner/2026-12-14_2342_abb18e80.md 4절 ③ — 끝 괄호의 연·월 범위만, 낱말 붙은 연도·대수는 안 풂, 열린 끝은 현 직위와 같을 때만 현직). 자동으로 풀리는 기관은 6곳 안팎. 화면규칙은 입찰 현황판.md '기관장 카드'에 반영.
+- 다음 한 걸음: Q-다(기간 없는 경력 줄) 답 → collector/heads/load_heads.py 수정(main, collector는 메인 담당) → 로컬 DB 경력 0건 기관 수 SQL → 재적재. ④⑤는 security가 볼 때 같이. 시연 PC 적재는 docs/시험안내/2026-12-14_1346_main_수치모델개발원_기관장.html 절차.
 - 자세히: handoff/2026-12-14_summary.md `## Session 14:10`, 출처 kiaps.org/about/greetings·기상청 2020-01-20 보도자료(대전지방기상청 notice 10928), 관련 77절 '기관장 프로필 과제'.
 
 ### 190. 시나리오 재시험 이월 — 날짜 키 판정·사번 모양·목록 열람 범위·상태 이름 문구 (12-14) [담당: backend-dev-write(sonnet) / data-auditor(sonnet) / planner]
@@ -966,6 +967,7 @@
 
 ### 192. 끝난 건 이사회 회의록 공개 — 결정 끝, 구현 전 (사용자 12-14) [담당: backend-dev(opus) → security → backend-dev-write → frontend-dev → frontend-dev-write → qa]
 - 현재: 기한 b안(거둘 때까지)·열람 a안·등록/거둠 = 원래 담당 본인 또는 팀장급. Q1 cand_key, Q2 회의록 뒤까지 담당, Q3 자기가 건 공개만(남이 건 것은 부장급), Q4 기본 열람 '자기 팀 팀장만'은 별도 커밋. 서버에 cand_key·caseEnded 없음(12-14 확인).
+- R10(12-15): 이사회 자료 작성.md 79행(옛 공개 기한까지 열람)과 GRANTEE 재확인(91206cbb)이 충돌한다. 운영·로컬 DB에서 '기한 남은 개인 공개 중 비대상자' 수를 센다 → 0건이면 79행 폐기, 1건 이상이면 Q-라. 근거 handoff/agents/planner/2026-12-14_2342_abb18e80.md 4절 ④.
 - 다음 한 걸음: 184 커밋 뒤 backend-dev(opus) 설계. 보안 필수 4가지는 결정 기록 11행.
 - 자세히: handoff/agents/history/2026-12-14_회의록공개_사용자결정.md, handoff/agents/backend-dev/2026-12-14_1051_a9594787.md, docs/화면규칙/이사회 자료 작성.md·제안 준비이력.md.
 
@@ -985,6 +987,11 @@
 - 자세히: handoff/agents/frontend-dev/2026-12-14_1825_a53980c9.md·_2.md, 같은 날 security·design-reviewer PUSH-GATE 보고(handoff/agents/security/·design-reviewer/ 19시대), summary handoff/2026-12-14_summary.md `## Session 19:10`.
 
 ### 196. 디자이너 없는 팀의 제안서 마무리 흐름 [담당: planner → backend-dev(opus) → design-reviewer] (사용자 12-14 밤3)
-- 현재: Q1 ⓐ·Q2(배정 필수 아님)·Q3(대학교팀·병원팀 분리) 답 받음, 최종본 담당 = 배정 여부(팀 설정 없음), 작업 시작 = 작성기한 첫 저장(팀 결정). 화면규칙 반영 끝(12-14).
-- 다음 한 걸음: 질문 A(빌려 쓰기)·B(영업 최종본 결재 중 디자이너 추가) 답과 대학병원팀 명단 → backend-dev(opus) 설계(최종완료 판정 11곳 등) → design-reviewer 배정 상자·작업함 표시.
-- 자세히: handoff/agents/planner/2026-12-14_2302_aced6d01.md(초안), handoff/agents/planner/2026-12-14_2306_aced6d01.md(196 답 반영 ⑦·⑧), 정본 handoff/agents/history/2026-12-14_밤3_사용자답_빈표·재알림·추측표기·기관정보출처.md 끝.
+- 현재: Q1 ⓐ·Q2(배정 필수 아님)·Q3(대학교팀·병원팀 분리) 답 받음, 최종본 담당 = 배정 여부(팀 설정 없음), 작업 시작 = 작성기한 첫 저장(팀 결정). 화면규칙 반영 끝(12-14·12-15). 백엔드 설계 끝(handoff/agents/backend-dev/2026-12-14_2335_a3592ce3.md, C1~C5). security 검토 끝(고쳐서 진행, F1~F6) → backend-dev opus 보완 지시서 작성 중, C1 적용 중. 기획 이관 (c) 팀 결정 기록·(d) 규칙 충돌 정리 끝. 남은 사용자 질문: Q-가 확정본 다시 열기, Q-나 확정 뒤 디자이너 배정.
+- 다음 한 걸음: Q-가·Q-나 묻기 → 답에 따라 C4(배정 막기) 조건 확정 → backend-dev-write C1→C5(보완 지시서 반영). (d) 디자인 작업 시작 후보 배정 건 한정은 별도 백엔드 수정(DesignReviewService.ready).
+- 자세히: 백엔드 보고 3·5·6절(handoff/agents/backend-dev/2026-12-14_2335_a3592ce3.md), planner 보고 4절 ②·5절(handoff/agents/planner/2026-12-14_2342_abb18e80.md), 초안 handoff/agents/planner/2026-12-14_2302_aced6d01.md·2026-12-14_2306_aced6d01.md, 정본 handoff/agents/history/2026-12-14_밤3_사용자답_빈표·재알림·추측표기·기관정보출처.md 끝.
+
+### 197. 빈 줄 거르기 해제 단추 삭제 + 남은 해제 단추 [거르기 풀기] 통일 (사용자 12-14 밤 + 팀 12-15) [담당: frontend-dev-write(sonnet) → design-reviewer(DESIGN 113)]
+- 현재: 빈 줄 해제 단추 6곳(eventsched·kbboard 1152·exechome·results·prepboard·proposalaccess) 삭제 대상(빈 줄 안 해제 단추는 삭제로 바뀜, 12-15), 도구 줄 kbboard 1224만 [필터 지우기]→[거르기 풀기]. 화면규칙(00_공통 102행·표 규칙 줄, 행사 일정 관리·입찰 현황판)·DESIGN.md 113행 반영 끝(main 대행).
+- 다음 한 걸음: planner 보충 보고 3절 표대로 코드·시험 교체(proposalaccess.js:449 둘째 문장 xNoMatchNote 제거→사용설명서 자료) → design-reviewer가 DESIGN.md 113행 문안·빈 줄 48px 높이 확인.
+- 자세히: handoff/agents/planner/2026-12-14_2343_abb18e80.md 3·4절(앞 보고 handoff/agents/planner/2026-12-14_2342_abb18e80.md 4절 ①은 이 보충으로 대체).

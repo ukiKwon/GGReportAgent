@@ -363,6 +363,9 @@ export const LOCAL_SEEDS = [
   // 배열 순서 = 실행 순서. L03 은 L01 바로 뒤(L02 가 가드로 멈춰도 이름은 맞춰지게).
   { id: 'L03', file: 'L03_org_exec_name.sql', auto: true, record: true, requires: ORG_REQUIRES,
     probe: "SELECT IF((SELECT COUNT(*) FROM USERS WHERE EMP_NO='1473958' AND NAME='10본부장')=1,1,0);" },
+  // NEXT 196 — 대학병원팀 가상 계정 분리. 115(대학교팀 코드)가 있어야 돈다 — 115 전 DB·시험 가짜 DB 에서는 건너뛴다.
+  { id: 'L04', file: 'L04_org_biz_split.sql', auto: true, record: true, requires: [...ORG_REQUIRES, '115'],
+    probe: "SELECT IF((SELECT COUNT(*) FROM USERS WHERE EMP_NO='7315862' AND ORG_UNIT_CD='T_BIZ_HOSP')=1,1,0);" },
   { id: 'L02', file: 'L02_org_enforce_on.sql', auto: false, record: false, requires: ORG_REQUIRES, probe: null, backfill: true },   // 스위치 켜기 — 명시할 때만, 매번 실행
   { id: 'L09', file: 'L09_org_enforce_off.sql', auto: false, record: false, requires: ORG_REQUIRES, probe: null },  // 스위치 끄기
 ];

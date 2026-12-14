@@ -1126,7 +1126,7 @@
         body = v.rows.length ? '<tbody>' + v.rows.map(function (r) { return kbb.watchRowHtml(r, o); }).join('') + '</tbody>'
           : (v.filtered ? kbb.filteredNoneHtml(ncol) : kbb.watchEmptyHtml(v, ncol));
       } else {
-        // 거른 결과가 0이면(전체는 있음) 빈 상태 안내 대신 '조건에 맞는 기관이 없습니다.' + [필터 지우기]. 목표가 하나도 없을 때만 빈 후보.
+        // 거른 결과가 0이면(전체는 있음) 빈 상태 안내 대신 '조건에 맞는 기관이 없습니다.' 한 줄(해제 단추 없음 — 도구 줄 [거르기 풀기]로). 목표가 하나도 없을 때만 빈 후보.
         body = v.rows.length ? '<tbody>' + v.rows.map(function (r) { return kbb.goalRowHtml(r, o); }).join('') + '</tbody>' : (v.filtered && none ? kbb.filteredNoneHtml(ncol) : (v.filtered ? '' : kbb.emptyHtml(v, ncol)));
         if (outN) {
           body += '<tbody><tr class="grp"><th scope="rowgroup" colspan="' + ncol + '">그 밖의 제안서 준비 중인 기관 <b>' + outN + '</b>곳</th></tr>' + v.out.map(function (r) { return kbb.goalRowHtml(r, o); }).join('') + '</tbody>';
@@ -1149,7 +1149,7 @@
     return '<table class="hb-tt' + (sel ? ' sel' : '') + (watch ? ' wt' : '') + '"><caption class="sr-only">' + cap + '</caption>' + cols + head + body + '</table>';
   };
   kbb.filteredNoneHtml = function (ncol) {
-    return '<tbody>' + tblEmpty.rowHtml(ncol || 6, { text: '조건에 맞는 기관이 없습니다.', actionHtml: '<button type="button" id="hb-fclear2">필터 지우기</button>' }) + '</tbody>';
+    return '<tbody>' + tblEmpty.rowHtml(ncol || 6, { text: '조건에 맞는 기관이 없습니다.' }) + '</tbody>';
   };
   // 관심 탭이 비었을 때(규격 5절). 단추는 하나만: 편집 권한이 있으면 [관심 기관 추가], 없고 입찰 공고 현황 메뉴가 보이면 [입찰 공고 현황으로](사용자 12-14 A안).
   kbb.watchEmptyHtml = function (v, ncol) {
@@ -1221,7 +1221,7 @@
       (watch ? '' : sel('hb-f-kind', '종류 거르기', [['', '종류 전체'], ['goal', '목표만'], ['out', '그 밖의 준비 기관만']], f.kind)) +
       (!watch && typeof f.stage === 'number' && f.stage >= 0 ? '<button type="button" class="hb-tag" id="hb-sclr" aria-label="단계 거르기 끄기: ' + esc(v.stageName || '') + '">단계: ' + esc(v.stageName || '') + ' ×</button>' : '') +
       '<span class="cnt" id="hb-cnt" role="status">' + kbb.cntHtml(v.shown, v.total) + '</span>' +
-      '<button type="button" id="hb-fclear"' + (kbb.filterOn(f) ? '' : ' hidden') + '>필터 지우기</button>';
+      '<button type="button" id="hb-fclear"' + (kbb.filterOn(f) ? '' : ' hidden') + '>거르기 풀기</button>';
   };
 
   // ── 순수: 대화창(목표 기관 추가·목표에서 빼기) ──────────────────────────
@@ -1968,7 +1968,7 @@
     const el = $(id) || $('hb-goals');
     if (el && el.focus) el.focus();
   }
-  // 표 도구 줄: 구조(탭·선택값·단계 칩·건수)가 같으면 건수·[필터 지우기]·검색칸 표시만 고친다 — 한글 입력 중 검색칸을 다시 만들면 입력(조합)이 끊긴다.
+  // 표 도구 줄: 구조(탭·선택값·단계 칩·건수)가 같으면 건수·[거르기 풀기]·검색칸 표시만 고친다 — 한글 입력 중 검색칸을 다시 만들면 입력(조합)이 끊긴다.
   function paintToolbar(v) {
     const tb = $('hb-tb');
     if (!tb) return;
@@ -3955,7 +3955,7 @@
     renderGoals();
     const th = $('hb-ts') && $('hb-ts').querySelector('button.hb-sort[data-sort="' + key + '"]'); if (th && th.focus) th.focus();
   }
-  // 단계 버튼: 목표 탭으로 옮기고 그 단계만 남긴다(버튼의 수 = 표에 남는 줄 수 — 그래서 다른 거르기는 풀고 시작한다). 같은 버튼을 다시 눌러도 그 칸이 유지된다(끄기 토글 없음, 사용자 12-13) — 거르기 해제는 [단계: … ×](hb-sclr)·[필터 지우기]로만.
+  // 단계 버튼: 목표 탭으로 옮기고 그 단계만 남긴다(버튼의 수 = 표에 남는 줄 수 — 그래서 다른 거르기는 풀고 시작한다). 같은 버튼을 다시 눌러도 그 칸이 유지된다(끄기 토글 없음, 사용자 12-13) — 거르기 해제는 [단계: … ×](hb-sclr)·[거르기 풀기]로만.
   function stageBtn(i) {
     cancelQ();
     // 누른 순간에는 버튼의 수 = 표의 줄 수가 되도록 다른 거르기를 푼다. 그 뒤 검색·구분을 더하면 표는 그 교집합이 되고 건수(#hb-cnt)가 그 결과를 말한다(qa 11-17 P3-6, 의도된 동작).
@@ -3965,7 +3965,7 @@
   }
   // 검색칸의 글자도 비운다 — gs.f.q만 비우면 칸에는 옛 글자가 남아 거르기가 풀린 것처럼 보이지 않는다(qa 11-17 N-1)
   function clearQInput() { const q = $('hb-q'); if (q) q.value = ''; }
-  // [필터 지우기]는 지우고 나면 숨는다 — 포커스가 body로 떨어지지 않게 검색칸으로(qa 11-17 N-2)
+  // [거르기 풀기]는 지우고 나면 숨는다 — 포커스가 body로 떨어지지 않게 검색칸으로(qa 11-17 N-2)
   function clearFilters() { cancelQ(); gs.f = { q: '', tag: '', status: '', kind: '', stage: -1 }; renderGoals(); clearQInput(); const q = $('hb-q'); if (q && q.focus) q.focus(); }
   // 검색 디바운스. 타이머 콜백은 그 시점의 입력칸 현재 값을 읽는다(옛 값을 되살리지 않게, qa 11-17 P3-5). 한글 조합 중(compositionstart~end)에는 다시 그리지 않고 끝난 뒤 한 번만 그린다.
   let composing = false;
@@ -4031,7 +4031,7 @@
       case 'hb-ours-close': closePop(true); break;
       case 'hb-watch-add2': openAdd({ id: '', kind: 'WATCH', opener: btn }); break;   // 관심 탭 빈 상태의 [관심 기관 추가](도구 줄의 같은 이름 단추는 위쪽 #hb-add가 맡는다, 사용자 12-06)
       case 'hb-sclr': gs.f.stage = -1; renderGoals(); break;
-      case 'hb-fclear': case 'hb-fclear2': clearFilters(); break;
+      case 'hb-fclear': clearFilters(); break;
       case 'hb-gretry': gs.retryFocus = 'hb-gretry'; loadGoals(); break;      // 다시 그린 뒤 포커스를 되돌린다(applyRetryFocus)
       case 'hb-eadd': openAdd({ id: '', opener: btn }); break;   // 목록 빈 상태의 [목표 기관 추가] — #hb-add와 같은 창, 닫으면 이 단추로 포커스 복귀(closeDlg)
       case 'hb-pretry': gs.retryFocus = 'hb-pretry'; loadProgress(); break;   // 제안 진행 자료 오류 안내의 [다시 시도]
