@@ -203,6 +203,40 @@ public class EventScheduleRulesTest {
     }
 
     @Test
+    public void update_키는_날짜_검사로_막히지_않는다() {
+        for (String k : new String[]{"update", "updated_by", "updatedBy", "validate", "candidate", "mandate", "memo2"}) {
+            EventSchedIn in = dateIn(null, null, null);
+            in.putUnknown(k, "x");
+            assertFalse(k, EventSchedules.isDateKey(k));
+            assertFalse(k, EventSchedules.validateDate(in, "PT").touch);
+        }
+    }
+
+    @Test
+    public void 진짜_날짜_키는_여전히_검사한다() {
+        for (String k : new String[]{"date", "event_date", "eventDate", "EventDate", "planDate2", "startdate", "date_from", "dates", "plan-date", "DATE"}) {
+            assertTrue(k, EventSchedules.isDateKey(k));
+            EventSchedIn in = dateIn(null, null, null);
+            in.putUnknown(k, "2030-01-01");
+            expectDateCode("UNKNOWN_DATE_KEY", in, "PT");
+        }
+    }
+
+    @Test
+    public void 알_수_없는_키는_이름만_보관하고_50개_상한을_넘으면_400() {
+        EventSchedIn in = dateIn(null, null, null);
+        for (int i = 0; i < EventSchedIn.UNKNOWN_KEYS_MAX; i++) { in.putUnknown("x" + i, "v"); }
+        assertEquals(EventSchedIn.UNKNOWN_KEYS_MAX, in.getUnknownKeys().size());
+        in.putUnknown("x0", "again");                                   // 같은 키는 상한에 걸리지 않는다
+        assertFalse(in.isUnknownOverflow());
+        assertFalse(EventSchedules.validateDate(in, "PT").touch);
+        in.putUnknown("one_more", "v");
+        assertTrue(in.isUnknownOverflow());
+        assertEquals(EventSchedIn.UNKNOWN_KEYS_MAX, in.getUnknownKeys().size());
+        expectDateCode("BAD_VALUE", in, "PT");
+    }
+
+    @Test
     public void 날짜를_지우는_입력은_DATE_REQUIRED_미정만_날짜_없이_통과() {
         expectDateCode("DATE_REQUIRED", dateIn(0, null, null), "PT");       // plan_date 키 누락(S2)
         expectDateCode("DATE_REQUIRED", dateIn(0, "  ", Boolean.FALSE), "BOARD");

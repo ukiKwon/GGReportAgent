@@ -466,14 +466,32 @@ final class EventSchedules {
 
     static final DateIn NO_DATE = new DateIn(false, null, false, -1);
 
+    private static final Set<String> NOT_DATE_WORDS = new HashSet<String>(Arrays.asList(
+            "update", "validate", "candidate", "mandate", "outdate", "backdate", "antedate", "accommodate"));
+
+    /**
+     * 날짜로 보이는 키인가 — camelCase·구분자(_ - . 공백)로 낱말을 나눠 낱말이 date/dates 이거나 date 로 시작·끝나면 true.
+     * 'update'·'updated_by'·'validate' 같은 낱말 속 우연한 date 는 아니다(NEXT 190 ①). 예: event_date, eventDate, planDate, startdate, date_from.
+     */
+    static boolean isDateKey(String key) {
+        if (key == null) { return false; }
+        String spaced = key.replaceAll("([a-z0-9])([A-Z])", "$1_$2").toLowerCase(java.util.Locale.ROOT);
+        for (String t : spaced.split("[^a-z0-9]+")) {
+            if (t.isEmpty() || NOT_DATE_WORDS.contains(t)) { continue; }
+            if (t.equals("date") || t.equals("dates") || t.startsWith("date") && !t.equals("dated") || t.endsWith("date")) { return true; }
+        }
+        return false;
+    }
+
     /**
      * plan-dates PUT 과 같은 규칙: 미정은 세 단계(위원회 2·이사회)만, 미정이면 날짜 비움, 날짜는 PrepPlanService.parseDate(엄격·1년 전~3년 뒤).
      * plan_base_rev 가 있으면 날짜가 있거나 tbd=true 여야 한다 — 날짜 키 누락으로 정본이 지워지지 않게(security S2, 지우기는 기관 상세에서). 입력값을 되풀이하지 않는다.
      */
     static DateIn validateDate(EventSchedIn in, String ev) {
         if (in == null) { return NO_DATE; }
-        for (String k : in.getUnknownKeys().keySet()) {
-            if (k.toLowerCase(java.util.Locale.ROOT).contains("date")) {
+        if (in.isUnknownOverflow()) { throw coded(400, "BAD_VALUE", "알 수 없는 항목이 너무 많습니다."); }
+        for (String k : in.getUnknownKeys()) {
+            if (isDateKey(k)) {
                 throw coded(400, "UNKNOWN_DATE_KEY", "예정 날짜는 plan_date와 plan_base_rev로 보내 주세요.");   // 보낸 키·값은 되풀이하지 않는다
             }
         }
