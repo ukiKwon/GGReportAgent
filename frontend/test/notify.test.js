@@ -46,13 +46,13 @@ test('kindClass: 알림 종류를 CSS 클래스로 (모르는 값은 기본으�
 
 // ── 개인/단체 분리 · 결재 쪽지 이동 ───────────────────────────────────────
 
-const ME = { name: '1대리', emp: '3918264' };
+const ME = { name: '대리 A', emp: '3918264' };
 const MIXED = [
   { notification_id: 'p1', recipient: '3918264', sender: '박대리', kind: '결재알림', link: 'approvals:inbox',
     content: '[결재 요청] 박대리님이 …', created_at: '10:40', read_at: null, stage: 1 },
-  { notification_id: 'p2', recipient: '1대리', sender: '정 대리', kind: '쪽지',
+  { notification_id: 'p2', recipient: '대리 A', sender: '정 대리', kind: '쪽지',
     content: '자료 부탁', created_at: '10:00', read_at: '10:05' },
-  { notification_id: 'p3', recipient: '3918264', sender: '2과장', kind: '결재결과', link: 'approvals:mine',
+  { notification_id: 'p3', recipient: '3918264', sender: '과장 A', kind: '결재결과', link: 'approvals:mine',
     content: '[결재 결과] 승인', created_at: '11:00', read_at: null },
   { notification_id: 'g1', recipient: '영업팀', sender: null, kind: '되물음',
     content: '불리 조건', created_at: '08:00', read_at: null, stage: 3 },

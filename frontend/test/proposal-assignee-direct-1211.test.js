@@ -21,7 +21,7 @@ test('gateOf: 담당 건 진입(direct)만 역할 관문을 지난다. 서버 �
 
 test('배선(정적): openScreenDirect 는 주소를 쓰지 않고, 뒤로 단추는 작업함으로', function () {
   assert.ok(/routeQuiet \+= 1;[^\n]*\n\s*try \{ app\.showSoon\(found\.id, found\.label, found\.tag, found\.note\); \} finally \{ routeQuiet -= 1; \}/.test(APP));
-  assert.ok(PREP.indexOf("S.direct = openDirect && !(") > 0 && PREP.indexOf('direct: S.direct === true') > 0);
+  assert.ok(PREP.indexOf("S.direct = !openHistory && openDirect && !(") > 0 && PREP.indexOf('direct: S.direct === true') > 0);
   assert.ok(PREP.indexOf("if (S.direct) { if (root.app && root.app.openNavItem) root.app.openNavItem('tasks'); return; }") > 0);
   assert.ok(PREP.indexOf("S.direct ? '← 작업함으로' : '← 제안 준비 현황으로'") > 0);
 });

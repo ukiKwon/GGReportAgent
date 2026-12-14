@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
   // 이력 화면(NEXT 184, 2026-12-14): 제안 준비이력·제안서 작업이력 = 한 화면의 두 탭. 끝난 목표 건(협약 완료·탈락·중단·협약 무산)을 읽기 전용으로 모아 본다.
-  // 서버: CaseHistoryController — GET /case-history?tab=prep|work&scope=team|dept, GET /case-history/work/{bid}(+/download). 화면·버튼 식별자 case_history · open|refresh|row_open|file_download.
+  // 서버: CaseHistoryController — GET /case-history?tab=prep|work&scope=team|dept, GET /case-history/work/{bid}(+/download, +/detail). 화면·버튼 식별자 case_history · open|refresh|row_open|file_download|detail_view.
   // 규격: 시안 A(docs/design/2026-12-14_이력화면_시안/시안A.html), 규칙 docs/화면규칙/제안 준비이력.md. 안내 문구는 본문에 두지 않는다(상단 띠·창만).
   // 열 거르기(연도·기관명·입찰 대상·구분·결과·팀)는 응답 안에서 이 화면이 한다 — 서버는 열람 범위만 정한다. 사유·기관명·공고명·파일명은 모두 esc().
   // 순수 부분(entryTab·filterRows·*Html·downloadPath)은 node 시험 대상, DOM 부분(mount 이하)은 브라우저 전용.
@@ -13,7 +13,7 @@
   ch.PREP_ID = 'soon:제안 준비이력';
   ch.WORK_ID = 'soon:최종 확인·제출';
   ch.SCREEN = 'case_history';
-  ch.BUTTONS = ['open', 'refresh', 'row_open', 'file_download'];
+  ch.BUTTONS = ['open', 'refresh', 'row_open', 'file_download', 'detail_view'];
   const LIST = '/case-history';
   const TAB_LABEL = { prep: '제안 준비이력', work: '제안서 작업이력' };
   const SCOPE_LABEL = { team: '내 팀', dept: '부서 전체' };
@@ -21,7 +21,7 @@
   const RES_NAME = { CONTRACTED: '협약 완료', DROPPED: '탈락', STOPPED: '중단', UNSIGNED: '협약 무산' };
   const TEAM_ORDER = ['영업', '전산', '디자이너'];
   const TEAM_SHORT = { '영업': '영업', '전산': '전산', '디자이너': '디자인' };
-  // 작업함 작업 상태(TASKS.STATUS) 표시 이름 — designer.js 의 TAGS 와 같다. 끝까지 간 것만 진하게 둔다.
+  // 작업함 작업 상태(TASKS.STATUS) 표시 이름 — 작업함 화면 코드의 TAGS 와 같다. 끝까지 간 것만 진하게 둔다.
   const STATUS_NAME = { '대기': '요청받음', '작성중': '작업 중', '1차완료': '제출됨', '2차완료': '승인완료', '최종완료': '확정' };
   const STATUS_DONE = ['2차완료', '최종완료'];
   ch.MSG = {
@@ -58,21 +58,6 @@
       const decoded = decodeURIComponent(m[2]);
       return decoded === name && decoded !== '.' && decoded !== '..' && !/[/\\\u0000-\u001f\u007f-\u009f]/.test(decoded) ? path : '';
     } catch (_) { return ''; }
-  };
-
-  // 탭 단추 한 개(순수). 모든 탭이 한 패널(#ch-panel)을 가리키고, 고른 탭만 tab 키로 들어간다(qa P3-6).
-  ch.tabHtml = function (k, selected) {
-    return '<button type="button" role="tab" id="ch-tab-' + esc(k) + '" data-tab="' + esc(k) + '" aria-controls="ch-panel" aria-selected="' + (selected ? 'true' : 'false') + '" tabindex="' + (selected ? '0' : '-1') + '">' + esc(TAB_LABEL[k] || k) + '</button>';
-  };
-  // 화살표 키가 가리키는 다음 탭(순수). 좌우는 처음·끝에서 돌아 이어지고 Home·End 는 양 끝. 그 밖의 키는 ''.
-  ch.nextTab = function (tabs, cur, key) {
-    const list = arr(tabs), i = list.indexOf(cur);
-    if (!list.length || i < 0) return '';
-    if (key === 'ArrowRight') return list[(i + 1) % list.length];
-    if (key === 'ArrowLeft') return list[(i + list.length - 1) % list.length];
-    if (key === 'Home') return list[0];
-    if (key === 'End') return list[list.length - 1];
-    return '';
   };
 
   ch.freshFilters = function () { return { year: '', q: '', bid: '', kind: '', res: '', team: '' }; };
@@ -139,22 +124,22 @@
         '<thead><tr><th scope="col">기관 / 공고명</th><th scope="col">입찰 대상</th><th scope="col" class="c">연도</th><th scope="col" class="c">결과</th>' +
         '<th scope="col" class="c">끝난 날<span class="ch-srt" aria-label="최근 순">▾</span></th><th scope="col">디자이너 최종 확정본</th><th scope="col" class="c">팀별 결과물</th><th scope="col">팀 / 담당</th></tr></thead><tbody>';
       h += arr(rows).map(function (r) {
-        return '<tr class="ch-row" data-bid="' + esc(r.bid_case_id) + '"><td>' + nameCell(r) + (str(r.bid_title) ? '<span class="ch-sub ch-clip2">' + esc(r.bid_title) + '</span>' : '') + '</td>' +
+        return '<tr class="ch-tr" data-bid="' + esc(r.bid_case_id) + '"><td class="l">' + nameCell(r) + (str(r.bid_title) ? '<span class="ch-sub ch-clip2">' + esc(r.bid_title) + '</span>' : '') + '</td>' +
           '<td>' + esc(r.bid_subject_name) + '</td><td class="c ch-d">' + esc(r.year == null ? '' : r.year) + '</td><td class="c">' + chip(r) + '</td><td class="c ch-d">' + esc(r.ended_on) + '</td>' +
-          '<td>' + finCell(r) + '</td><td>' + teamsCell(r) + '</td><td>' + teamCell(r) + '</td></tr>';
+          '<td class="l">' + finCell(r) + '</td><td>' + teamsCell(r) + '</td><td>' + teamCell(r) + '</td></tr>';
       }).join('');
     } else {
       h += '<colgroup><col style="width:186px"><col style="width:100px"><col><col style="width:58px"><col style="width:100px"><col style="width:104px"><col><col style="width:134px"></colgroup>' +
         '<thead><tr><th scope="col">기관</th><th scope="col">입찰 대상</th><th scope="col">공고명</th><th scope="col" class="c">연도</th><th scope="col" class="c">결과</th>' +
         '<th scope="col" class="c">끝난 날<span class="ch-srt" aria-label="최근 순">▾</span></th><th scope="col">사유</th><th scope="col">팀 / 담당</th></tr></thead><tbody>';
       h += arr(rows).map(function (r) {
-        return '<tr class="ch-row" data-bid="' + esc(r.bid_case_id) + '"><td>' + nameCell(r) + '</td><td>' + esc(r.bid_subject_name) + '</td>' +
-          '<td>' + (str(r.bid_title) ? '<span class="ch-clip2">' + esc(r.bid_title) + '</span>' : dash()) + '</td>' +
+        return '<tr class="ch-tr" data-bid="' + esc(r.bid_case_id) + '"><td class="l">' + nameCell(r) + '</td><td>' + esc(r.bid_subject_name) + '</td>' +
+          '<td class="l">' + (str(r.bid_title) ? '<span class="ch-clip2">' + esc(r.bid_title) + '</span>' : dash()) + '</td>' +
           '<td class="c ch-d">' + esc(r.year == null ? '' : r.year) + '</td><td class="c">' + chip(r) + '</td><td class="c ch-d">' + esc(r.ended_on) + '</td>' +
-          '<td>' + reasonCell(r) + '</td><td>' + teamCell(r) + '</td></tr>';
+          '<td class="l">' + reasonCell(r) + '</td><td>' + teamCell(r) + '</td></tr>';
       }).join('');
     }
-    if (!arr(rows).length) h += '<tr class="ch-empty"><td colspan="8" role="status">' + esc(ext ? ch.MSG.emptyExt : ch.MSG.empty) + '</td></tr>';
+    if (!arr(rows).length) h += '<tr class="ch-empty tb-empty"><td colspan="8" role="status">' + esc(ext ? ch.MSG.emptyExt : ch.MSG.empty) + '</td></tr>';
     return h + '</tbody>';
   };
 
@@ -211,17 +196,210 @@
       const who = [t && t.assignee_name, t && t.approver_name].filter(Boolean).map(str);
       const fl = files.length ? '<ul class="ch-files">' + files.map(function (f) {
         const name = str(f && f.name), path = ch.downloadPath(f && f.download_url, bid, name);
-        return '<li class="ch-file">' + esc(name) + (finalNames[name] && str(t.team) === '디자이너' ? '<span class="ch-tag">최종 확정본</span>' : '') +
+        return '<li class="ch-file">' + esc(name) + (finalNames[name] && str(t.team) === '디자이너' ? '<span class="ch-tag fin">최종 확정본</span>' : '') +
           (path ? ' <button type="button" class="ch-lk" data-act="dl" data-url="' + esc(path) + '" data-name="' + esc(name) + '">내려받기</button>' : '') + '</li>';
       }).join('') + '</ul>' : '<span class="ch-dash">파일 없음</span>';
-      return '<tr><td>' + esc(TEAM_SHORT[str(t && t.team)] || str(t && t.team)) + (who.length ? '<span class="ch-sub">' + esc(who.join(' / ')) + '</span>' : '') + '</td><td>' + fl + '</td><td>' + esc(ch.statusName(t && t.status)) + '</td></tr>';
+      return '<tr><td>' + esc(TEAM_SHORT[str(t && t.team)] || str(t && t.team)) + (who.length ? '<span class="ch-sub">' + esc(who.join(' / ')) + '</span>' : '') + '</td><td class="l">' + fl + '</td><td>' + esc(ch.statusName(t && t.status)) + '</td></tr>';
     }).join('');
     if (!teams.length) h += '<tr class="ch-empty"><td colspan="3">' + esc(ch.MSG.empty) + '</td></tr>';
     return h + '</tbody></table>';
   };
 
+  // ── [상세 확인] 읽기 전용 상세(시안 A, docs/design/2026-12-14_작업이력_상세확인_시안A.html) ──────────────
+  // 응답(GET /case-history/work/{bid}/detail)만으로 그린다. 작업함 화면 코드를 가져다 쓰지 않고 작업함 API 도 부르지 않는다(보안 R9).
+  // 서버 문자열(이름·파일명·메모·기관 이름)은 모두 esc(), 메모는 pre-wrap 텍스트. null 인 칸(다른 팀의 메모·점검)은 그리지 않는다. 쓰기 단추 없음.
+  ch.MSG.detailViewErr = '상세 내용을 불러오지 못했습니다.';
+  const GLYPH = {
+    lock: '<rect x="2.5" y="5.5" width="7" height="5" rx="1"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5"/>',
+    ok: '<path d="M2.5 6.4 5 8.9 9.6 3.2"/>',
+    tri: '<path d="M6 2.3 10.2 9.6H1.8Z"/>',
+    chev: '<path d="M2 4 6 8 10 4"/>',
+    file: '<path d="M3 1.5h4l2 2v7H3Z M7 1.5v2h2"/>'
+  };
+  function svg(n) { return '<svg class="ch-g" viewBox="0 0 12 12" aria-hidden="true" focusable="false">' + (GLYPH[n] || '') + '</svg>'; }
+  const DEPT_STATUS = { NONE: '없음', REQUESTED: '요청받음', WORKING: '작업 중', SUBMITTED: '제출됨', APPROVED: '승인완료', UNKNOWN: '알 수 없음' };
+  const APPR_STATE = { NONE: '없음', PENDING: '결재 대기', APPROVED: '승인', REJECTED: '반려', REOPENED: '다시 열림' };
+  const APPR_KIND = { APPROVAL: '제안서 승인', DESIGN_CHECK: '디자인 확인', FINAL_SUBMIT: '최종 제출' };
+  const CK_STATE = { PARTIAL: '일부만 점검', NOT_CHECKED: '점검 못함', ERROR: '점검 실패', STALE: '다시 점검 필요' };
+  const LOC_NAME = { MASTER: '마스터·레이아웃', META: '문서 정보(제목·작성자)' };
+  function locText(kind, no) {
+    const k = str(kind);
+    if (k === 'SLIDE') return '슬라이드 ' + str(no);
+    if (k === 'NOTE') return '슬라이드 ' + str(no) + ' 노트';
+    if (k === 'PAGE') return str(no) + '쪽';
+    return LOC_NAME[k] || '차트·도표·메모';
+  }
+  function statusText(s) {
+    const k = str(s);
+    if (Object.prototype.hasOwnProperty.call(DEPT_STATUS, k)) return DEPT_STATUS[k];
+    return ch.statusName(k);
+  }
+  function dateOf(v) { return str(v).slice(0, 10); }
+  function stamp(v) { return str(v).slice(0, 16).replace('T', ' '); }
+  function sc(label, cls) {
+    return '<span class="ch-sc' + (cls ? ' ' + cls : '') + '">' + (cls === 'ok' || cls === 'acked' ? svg('ok') : cls === 'open' ? svg('tri') : '') + esc(label) + '</span>';
+  }
+  function statusChip(s, done) { return sc(statusText(s), done ? 'ok' : ''); }
+  function fileRow(name, tag, extra) {
+    return '<li class="ch-fr">' + svg('file') + '<span class="ch-fn">' + esc(name) + '</span>' + (tag || '') + (extra || '') + '</li>';
+  }
+
+  // 접기·펼치기 하나: 제목 단추(aria-expanded·aria-controls) + 본문. 기본 펼침. tag = 제목 단계(h3·h4·h5·h6), 단추는 그 안에 둔다(Enter·Space 는 단추 기본 동작).
+  function section(ctr, tag, title, summary, body, cls) {
+    ctr.n += 1;
+    const id = 'chd-' + ctr.n;
+    return '<div class="ch-sx' + (cls ? ' ' + cls : '') + '"><div class="ch-sh"><' + tag + ' class="ch-hh"><button type="button" class="ch-tg" data-act="tg" aria-expanded="true" aria-controls="' + id + '">' +
+      svg('chev') + esc(title) + '</button></' + tag + '>' + (summary || '') + '</div><div class="ch-sb" id="' + id + '">' + body + '</div></div>';
+  }
+  // 접기 토글(DOM 이 아닌 객체도 받도록 doc 을 넘긴다). 바뀐 펼침 상태를 돌려준다.
+  ch.toggleSection = function (btn, doc) {
+    if (!btn || !btn.getAttribute) return null;
+    const open = btn.getAttribute('aria-expanded') !== 'true';
+    btn.setAttribute('aria-expanded', String(open));
+    const target = doc && doc.getElementById ? doc.getElementById(btn.getAttribute('aria-controls')) : null;
+    if (target) target.hidden = !open;
+    return open;
+  };
+
+  function approvalRow(label, a) {
+    if (!a || typeof a !== 'object') return '';
+    const st = str(a.state), cls = st === 'APPROVED' ? 'ok' : st === 'PENDING' || st === 'REJECTED' || st === 'REOPENED' ? 'open' : '';
+    return '<dt>' + esc(label) + '</dt><dd>' + sc(Object.prototype.hasOwnProperty.call(APPR_STATE, st) ? APPR_STATE[st] : st, cls) +
+      (str(a.by_name) ? '<span class="ch-who">' + esc(a.by_name) + '</span>' : '') + (str(a.at) ? '<span class="ch-d ch-who">' + esc(dateOf(a.at)) + '</span>' : '') + '</dd>';
+  }
+  function peopleHtml(dep, viewerAssigned) {
+    const names = arr(dep.people).map(function (p) { return p && p.name; }).filter(Boolean).map(str);
+    if (!names.length) return '';
+    return '<span class="ch-ppl">' + names.map(function (nm) {
+      const me = viewerAssigned && dep.own === true;
+      return '<span class="ch-pn' + (me ? ' me' : '') + '">' + esc(nm) + (me ? '<span class="ch-sr"> (나)</span>' : '') + '</span>';
+    }).join('') + '</span>';
+  }
+  function hitsTable(f) {
+    const hits = arr(f.hits).filter(Boolean);
+    return '<table class="ch-t ch-hits"><caption class="ch-sr">' + esc(str(f.name)) + '에서 찾은 다른 기관 이름</caption>' +
+      '<colgroup><col style="width:128px"><col><col style="width:152px"><col style="width:64px"><col style="width:176px"></colgroup>' +
+      '<thead><tr><th scope="col">상태</th><th scope="col">기관 이름</th><th scope="col">위치</th><th scope="col">횟수</th><th scope="col">표시</th></tr></thead><tbody>' +
+      hits.map(function (h) {
+        const acked = h.acked === true;
+        return '<tr class="' + (acked ? 'acked' : 'open') + '"><td>' + (acked ? sc('의도한 언급', 'acked') : sc('확인 안 함', 'open')) + '</td>' +
+          '<td class="l">' + (str(h.inst_name) ? esc(h.inst_name) : '<span class="ch-dash">-</span>') + '</td><td>' + esc(locText(h.loc_kind, h.loc_no)) + '</td><td class="ch-d">' + esc(h.count == null ? '' : h.count) + '</td>' +
+          '<td>' + (acked && (str(h.acked_by_name) || str(h.acked_at)) ? esc(str(h.acked_by_name)) + (str(h.acked_at) ? ' <span class="ch-d">' + esc(dateOf(h.acked_at)) + '</span>' : '') : '<span class="ch-dash">-</span>') + '</td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+  function checkBody(ctr, ck) {
+    const files = arr(ck.files).filter(Boolean);
+    if (!files.length) return '<p class="ch-dash">점검한 파일이 없습니다.</p>';
+    return files.map(function (f) {
+      const hits = arr(f.hits).filter(Boolean), un = Number(f.unconfirmed_count) || 0, ak = Number(f.acked_count) || 0, st = str(f.state);
+      let chips = '';
+      if (un > 0) chips += sc('확인 필요 ' + un, 'open');
+      if (ak > 0) chips += sc('확인함 ' + ak, 'acked');
+      if (!hits.length) chips += sc(Object.prototype.hasOwnProperty.call(CK_STATE, st) ? CK_STATE[st] : '찾은 이름 없음', 'acked');
+      else if (Object.prototype.hasOwnProperty.call(CK_STATE, st)) chips += sc(CK_STATE[st], '');
+      const note = str(f.reason) ? '<p class="ch-sub">' + esc(str(f.reason)) + '</p>' : '';
+      const when = str(f.checked_at) ? '<p class="ch-sub">점검 <span class="ch-d">' + esc(stamp(f.checked_at)) + '</span></p>' : '';
+      if (!hits.length) return '<div class="ch-fx"><div class="ch-sh">' + svg('file') + '<span class="ch-fn">' + esc(str(f.name)) + '</span>' + chips + '</div>' + note + when + '</div>';
+      return '<div class="ch-fx">' + section(ctr, 'h6', str(f.name), '<span class="ch-sum">' + chips + '</span>', when + note + hitsTable(f), 'sub') + '</div>';
+    }).join('');
+  }
+  function deptCard(ctr, dep, d, bid, viewerAssigned, finalNames) {
+    const team = str(dep.team);
+    const done = dep.status === 'APPROVED';
+    const label = team === '디자이너' && done && arr(d.final_files).length ? '확정' : statusText(dep.status);
+    const files = arr(dep.files).filter(Boolean);
+    let body = '';
+    const list = files.length ? '<ul class="ch-files">' + files.map(function (f) {
+      const nm = str(f.name);
+      return fileRow(nm, team === '디자이너' && finalNames[nm] ? '<span class="ch-tag fin">최종 확정본</span>' : '', f.status ? '<span class="ch-fs">' + esc(statusText(f.status)) + '</span>' : '');
+    }).join('') + '</ul>' : '<p class="ch-dash">파일 없음</p>';
+    body += section(ctr, 'h5', '결과물', '', list, 'sub');
+    if (dep.check && typeof dep.check === 'object') {
+      const ck = dep.check, un = Number(ck.unconfirmed_count) || 0;
+      const ak = arr(ck.files).reduce(function (s, f) { return s + (f ? Number(f.acked_count) || 0 : 0); }, 0);
+      let sum = '';
+      if (un > 0) sum += sc('확인 필요 ' + un, 'open');
+      if (ak > 0) sum += sc('확인함 ' + ak, 'acked');
+      if (!sum && ck.clean === true) sum = sc('찾은 이름 없음', 'acked');
+      body += section(ctr, 'h5', '점검 결과', sum ? '<span class="ch-sum">' + sum + '</span>' : '', checkBody(ctr, ck), 'sub');
+    }
+    if (dep.memo != null) body += section(ctr, 'h5', '담당자 메모', '', str(dep.memo).trim() ? '<p class="ch-memo">' + esc(dep.memo) + '</p>' : '<p class="ch-dash">-</p>', 'sub');
+    return section(ctr, 'h4', team, sc(label, done ? 'ok' : '') + peopleHtml(dep, viewerAssigned), body, 'card');
+  }
+
+  // 조회 조건 되돌림 한 줄 — [목록으로] 옆에 보인다.
+  ch.keepText = function (f, d) {
+    const g = f || ch.freshFilters(), parts = [];
+    if (g.year) parts.push(str(g.year) + '년');
+    if (g.res) {
+      const o = arr(d && d.result_options).filter(function (x) { return x && str(x.result_cd) === g.res; })[0];
+      parts.push(o ? str(o.result_name) : RES_NAME[g.res] || g.res);
+    }
+    if (g.bid) parts.push(g.bid);
+    if (g.team) parts.push('팀 ' + g.team);
+    if (str(g.q).trim()) parts.push('“' + str(g.q).trim() + '”');
+    return parts.length ? '보던 조건 그대로: ' + parts.join(', ') : '보던 목록 그대로';
+  };
+  function backHtml(keep) {
+    return '<div class="ch-dt-top"><button type="button" data-act="back" aria-label="목록으로 (' + esc(keep) + ')">← 목록으로</button><span class="ch-keep">' + esc(keep) + '</span></div>';
+  }
+  // 불러오는 중·실패·권한 없음 화면(목록으로는 항상 있다)
+  ch.detailStateHtml = function (view, keep) {
+    const text = view === 'denied' ? ch.MSG.denied : view === 'error' ? ch.MSG.detailViewErr : ch.MSG.loading;
+    const bad = view === 'denied' || view === 'error';
+    return backHtml(keep) + '<p class="ch-band' + (bad ? ' is-err' : '') + '" role="' + (bad ? 'alert' : 'status') + '">' + esc(text) + '</p>';
+  };
+
+  // opt = { canOpen: [제안서 작업이력 보기] 를 보일지, keep: 되돌림 문구 }
+  ch.detailHtml = function (d, bid, opt) {
+    const data = d || {}, o = opt || {}, ctr = { n: 0 };
+    const assigned = str(data.viewer) === 'ASSIGNED';
+    const depts = arr(data.depts).filter(Boolean);
+    const finals = arr(data.final_files).filter(Boolean);
+    const finalNames = {};
+    finals.forEach(function (f) { finalNames[str(f.name)] = true; });
+    let h = backHtml(str(o.keep) || '보던 목록 그대로');
+    h += '<div class="ch-dt-head"><h2 id="ch-dt-title" tabindex="-1">' + esc(str(data.institution_name)) + ' — 제안서 작업 상세</h2>' + chip(data) +
+      '<span class="ch-end">끝난 날 <span class="ch-d">' + esc(str(data.ended_on)) + '</span></span>' +
+      (o.canOpen ? '<button type="button" class="ch-push" data-act="detail" data-bid="' + esc(bid) + '">제안서 작업이력 보기</button>' : '') + '</div>';
+    const canDl = finals.concat(depts.reduce(function (a, dep) { return a.concat(arr(dep.files)); }, [])).some(function (f) { return !!(f && str(f.download_url)); });   // 내려받을 파일이 있을 때만 '내려받기'를 말한다(qa P3-1)
+    h += '<div class="ch-ro" role="note">' + svg('lock') + '<span><b>읽기 전용</b> — 끝난 건이라 고칠 수 없습니다. ' +
+      (assigned ? '다른 팀 결과물은 파일 이름과 상태만 보입니다.' : canDl ? '내려받기와 점검 결과 보기만 됩니다.' : '점검 결과 보기만 됩니다.') + '</span></div>';
+    h += '<p class="ch-band is-err" id="ch-dt-err" role="alert"></p>';
+    h += '<dl class="ch-kv"><div><dt>입찰 대상</dt><dd>' + esc(str(data.bid_subject_name)) + '</dd></div>' +
+      '<div><dt>공고명</dt><dd>' + (str(data.bid_title) ? esc(data.bid_title) : '<span class="ch-dash">공고 없음</span>') + '</dd></div>' +
+      '<div><dt>끝난 날</dt><dd class="ch-d">' + esc(str(data.ended_on)) + '</dd></div>' +
+      '<div><dt>디자이너 최종 확정</dt><dd class="ch-d">' + (str(data.final_on) ? esc(dateOf(data.final_on)) : '<span class="ch-dash">-</span>') + '</dd></div></dl>';
+
+    // 부서별 진행
+    const apprs = depts.map(function (dep) {
+      const a = dep.approval;
+      return a ? approvalRow(str(dep.team) + ' ' + (APPR_KIND[str(a.kind)] || '결재'), a) : '';
+    }).join('') + (data.final_submit ? approvalRow(APPR_KIND.FINAL_SUBMIT, data.final_submit) : '');
+    let pt = '<table class="ch-t ch-pt"><caption class="ch-sr">부서별 마지막 단계와 결재 상태</caption><thead><tr>' +
+      depts.map(function (dep) { return '<th scope="col">' + esc(str(dep.team)) + '</th>'; }).join('') + '<th scope="col">결재 상태</th></tr></thead><tbody><tr>' +
+      depts.map(function (dep) {
+        const done = dep.status === 'APPROVED';
+        return '<td><div class="ch-cell">' + sc(done && str(dep.team) === '디자이너' && finals.length ? '확정' : statusText(dep.status), done ? 'ok' : '') + peopleHtml(dep, assigned) + '</div></td>';
+      }).join('') + '<td class="l">' + (apprs ? '<dl class="ch-ap">' + apprs + '</dl>' : '<span class="ch-dash">-</span>') + '</td></tr></tbody></table>';
+    if (!depts.length) pt = '<table class="ch-t"><tbody><tr class="ch-empty tb-empty"><td role="status">' + esc(ch.MSG.empty) + '</td></tr></tbody></table>';
+    h += section(ctr, 'h3', '부서별 진행', '', '<div class="ch-box">' + pt + '</div>', 'top');
+
+    // 디자이너 최종 확정본
+    const fl = finals.length ? '<ul class="ch-files ch-fl">' + finals.map(function (f) {
+      const nm = str(f.name), p = ch.downloadPath(f.download_url, bid, nm);
+      return fileRow(nm, '<span class="ch-tag fin">최종 확정본</span>', (f.status ? '<span class="ch-fs">' + esc(statusText(f.status)) + '</span>' : '') +
+        (p ? '<button type="button" class="ch-lk" data-act="dl" data-url="' + esc(p) + '" data-name="' + esc(nm) + '">내려받기</button>' : ''));
+    }).join('') + '</ul>' : '<p class="ch-dash">확정본 없음</p>';
+    h += section(ctr, 'h3', '디자이너 최종 확정본', str(data.final_on) ? '<span class="ch-sum">확정 <span class="ch-d">' + esc(dateOf(data.final_on)) + '</span></span>' : '', fl, 'top');
+
+    // 팀별 결과물(부서 카드)
+    h += section(ctr, 'h3', '팀별 결과물', '', depts.length ? '<div class="ch-cards">' + depts.map(function (dep) { return deptCard(ctr, dep, data, bid, assigned, finalNames); }).join('') + '</div>' : '<p class="ch-dash">' + esc(ch.MSG.empty) + '</p>', 'top');
+    return h + '<div class="ch-pad"></div>';
+  };
+
   // ── DOM ─────────────────────────────────────────────────────────────
-  let S = null, host = null, ac = null, seq = 0, saved = null, DG = null, dgSeq = 0, lastItem = '';
+  let S = null, host = null, ac = null, seq = 0, saved = null, DG = null, dgSeq = 0, dtSeq = 0, lastItem = '';
   function whoNow() { try { return String((root.store.loadSession() || {}).emp || ''); } catch (e) { return ''; } }
   function serverOk() { try { return !!(root.store && root.store.isServerMode()) && !!whoNow(); } catch (e) { return false; } }
   function $(id) { return host ? host.querySelector('#' + id) : null; }
@@ -229,8 +407,7 @@
     try { return !!(root.nav && root.app && root.nav.isViewOnly(root.app.navContext())); } catch (e) { return false; }
   }
   function fresh(who, tab, itemId) {
-    // 탭 단추는 응답(tabs)이 오기 전에도 자리가 있게 둔다 — 전산·디자이너는 처음부터 [제안서 작업] 하나만(서버가 제안 준비 탭을 403 으로 막는다)
-    return { who: who, itemId: itemId, tab: tab, scope: '', tabs: isExtViewer() ? ['work'] : ['prep', 'work'], f: ch.freshFilters(), data: null, view: 'idle', note: '', keepOnce: false };
+    return { who: who, itemId: itemId, tab: tab, scope: '', f: ch.freshFilters(), data: null, view: 'idle', note: '', keepOnce: false, detail: null };
   }
   function getJson(url, button) {
     if (typeof fetch !== 'function') return Promise.resolve({ status: 'error', code: 0 });
@@ -241,18 +418,15 @@
   }
 
   const SKELETON =
-    '<div class="db-head ch-head"><h2 id="ch-title" tabindex="-1"></h2></div>' +
+    '<div class="db-head ch-head" id="ch-headbox"><h2 id="ch-title" tabindex="-1"></h2></div>' +
     '<div id="ch-band-box"></div>' +
-    '<div><div class="ch-tabs" id="ch-tabs" role="tablist" aria-label="이력 종류"></div>' +
-    '<div class="ch-hx" id="ch-panel" role="tabpanel"><div class="ch-bar" id="ch-bar" role="search" aria-label="조회 조건"></div>' +
-    '<div class="ch-scroll"><table class="ch-t" id="ch-tb" aria-label="이력 목록"></table></div></div></div>';
+    '<div id="ch-panelwrap">' +
+    '<div class="ch-hx" id="ch-panel"><div class="ch-bar" id="ch-bar" role="search" aria-label="조회 조건"></div>' +
+    '<div class="ch-scroll"><table class="ch-t" id="ch-tb" aria-label="이력 목록"></table></div></div></div>' +
+    '<div id="ch-detail" class="ch-detail" hidden></div>';
 
   function setHtml(id, html) { const e = $(id); if (e) e.innerHTML = html; }
-  function paintHead() {
-    const t = $('ch-title'); if (t) t.textContent = TAB_LABEL[S.tab] || '';
-    setHtml('ch-tabs', S.tabs.map(function (k) { return ch.tabHtml(k, k === S.tab); }).join(''));
-    const pn = $('ch-panel'); if (pn) pn.setAttribute('aria-labelledby', 'ch-tab-' + S.tab);
-  }
+  function paintHead() { const t = $('ch-title'); if (t) t.textContent = TAB_LABEL[S.tab] || ''; }
   function paintBand() { setHtml('ch-band-box', ch.bandHtml(S.view, S.data, S.note)); }
   function paintBar() { setHtml('ch-bar', S.view === 'ok' && S.data ? ch.barHtml(S.data, S.f, S.tab) : ''); }
   function paintTable() {
@@ -288,8 +462,6 @@
       S.data = r.data; S.view = 'ok';
       if (r.data.tab === 'prep' || r.data.tab === 'work') S.tab = r.data.tab;
       S.scope = str(r.data.scope);
-      S.tabs = arr(r.data.tabs).filter(function (k) { return k === 'prep' || k === 'work'; });
-      if (!S.tabs.length) S.tabs = [S.tab];
       normalizeFilters();
     } else {
       S.data = null; S.view = r.status === 'denied' ? 'denied' : 'error';
@@ -305,12 +477,50 @@
     for (let i = 0; i < rows.length; i += 1) if (str(rows[i].bid_case_id) === bid) return rows[i];
     return null;
   }
-  function openPrep(bid) {
+  ch.WORK_STEP = 'PREP_WRITE';   // [제안서 작업이력 보기]가 열 단계: 제안서 작성 구간의 '제안서 및 서류'(preptask.STEPS id)
+  function openPrep(bid, stepId) {
     if (!root.prep || !root.prep.openHistoryCase) return;
     S.note = ''; S.keepOnce = true;   // 기관 상세에서 돌아오면 탭·거르기를 이어 간다(unmount 가 saved 에 keep 을 남긴다)
     let ok = false;
-    try { ok = !!root.prep.openHistoryCase(bid, S.itemId); } catch (e) { ok = false; }
+    try { ok = !!root.prep.openHistoryCase(bid, S.itemId, stepId || undefined); } catch (e) { ok = false; }
     if (!ok && S) { S.keepOnce = false; S.note = ch.MSG.detailErr; paintBand(); }
+  }
+  // [상세 확인]: 같은 메뉴 안에서 목록 대신 읽기 전용 상세를 보인다(주소·왼쪽 메뉴 그대로). 목록 상태(S.f·S.data)는 건드리지 않아 [목록으로] 가 조건을 그대로 돌려준다.
+  function paintDetail() {
+    const box = $('ch-detail'); if (!box || !S) return;
+    const dt = S.detail, on = !!dt;
+    ['ch-headbox', 'ch-band-box', 'ch-panelwrap'].forEach(function (id) { const e = $(id); if (e) e.hidden = on; });
+    box.hidden = !on;
+    if (!on) { box.innerHTML = ''; return; }
+    const keep = ch.keepText(S.f, S.data);
+    box.innerHTML = dt.view === 'ok' ? ch.detailHtml(dt.data, dt.bid, { canOpen: !!(dt.row && dt.row.can_view_detail), keep: keep }) : ch.detailStateHtml(dt.view, keep);
+  }
+  function focusDetail() {
+    const e = $('ch-dt-title') || (host ? host.querySelector('#ch-detail [data-act="back"]') : null);
+    if (e && e.focus) e.focus();
+  }
+  function openDetail(bid, row) {
+    if (!S) return;
+    const my = ++dtSeq;
+    S.detail = { bid: bid, row: row || null, my: my, view: 'loading', data: null };
+    paintDetail(); focusDetail();
+    if (!serverOk()) { doneDetail(my, { status: 'error' }); return; }
+    getJson(LIST + '/work/' + encodeURIComponent(bid) + '/detail', 'detail_view').then(function (r) { doneDetail(my, r); });
+  }
+  function doneDetail(my, r) {
+    if (!S || !S.detail || S.detail.my !== my) return;
+    if (r.status === 'ok' && r.data && typeof r.data === 'object' && !Array.isArray(r.data)) { S.detail.data = r.data; S.detail.view = 'ok'; }
+    else S.detail.view = r.status === 'denied' ? 'denied' : 'error';
+    paintDetail(); focusDetail();
+  }
+  function closeDetail() {
+    if (!S || !S.detail) return;
+    const bid = S.detail.bid;
+    S.detail = null; dtSeq += 1;
+    paintDetail();
+    const e = validId(bid) ? host.querySelector('.ch-nm[data-bid="' + bid + '"]') : null;
+    const t = e || $('ch-title');
+    if (t && t.focus) t.focus();
   }
   function closeDlg() {
     if (!DG) return;
@@ -327,7 +537,8 @@
       '<header class="dlg-bar"><h2 class="dlg-t" id="ch-dlg-t" tabindex="-1"></h2><span class="ch-tag">읽기 전용</span></header>' +
       '<div class="dlg-note"><p class="dlg-err" id="ch-dlg-err" role="alert"></p></div>' +
       '<div class="dlg-body" id="ch-dlg-b" role="status"></div>' +
-      '<footer class="dlg-foot">' + (row && row.can_view_detail ? '<button type="button" class="ch-go" data-act="detail">기관 상세 열기</button>' : '') +
+      '<footer class="dlg-foot">' + (row && row.can_view_detail ? '<button type="button" class="ch-go" data-act="detail">제안서 작업이력 보기</button>' : '') +
+      '<button type="button" class="ch-new" data-act="view">상세 확인</button>' +
       '<button type="button" data-act="close">닫기</button></footer></div>';
     ov.querySelector('#ch-dlg-t').textContent = '제안서 작업이력 — ' + str(row && row.institution_name);
     ov.querySelector('#ch-dlg-b').textContent = ch.MSG.loading;
@@ -350,24 +561,30 @@
       if (err) err.textContent = r.status === 'denied' ? ch.MSG.denied : ch.MSG.workErr;
     }
   }
+  // 내려받기가 일어나는 자리: 작업 내용 창이 열려 있으면 그 창, 아니면 [상세 확인] 화면.
+  function dlCtx() {
+    if (DG) { const my = DG.my; return { bid: DG.bid, err: DG.ov.querySelector('#ch-dlg-err'), alive: function () { return !!DG && DG.my === my; } }; }
+    if (S && S.detail) { const my = S.detail.my; return { bid: S.detail.bid, err: $('ch-dt-err'), alive: function () { return !!S && !!S.detail && S.detail.my === my; } }; }
+    return null;
+  }
   function download(btn) {
-    if (!DG) return;
-    const bid = DG.bid, my = DG.my, name = btn.getAttribute('data-name') || '';
+    const c = dlCtx();
+    if (!c) return;
+    const bid = c.bid, err = c.err, name = btn.getAttribute('data-name') || '';
     const path = ch.downloadPath(btn.getAttribute('data-url') || '', bid, name);
     if (!path || typeof fetch !== 'function') return;
-    const err = DG.ov.querySelector('#ch-dlg-err');
     btn.disabled = true;
     fetch(path, { headers: { 'X-Screen-Id': ch.SCREEN, 'X-Button-Id': 'file_download' }, redirect: 'error' }).then(function (r) {
       if (!r.ok) throw new Error('http ' + r.status);
       return r.blob();
     }).then(function (blob) {
-      if (!DG || DG.my !== my) return;
+      if (!c.alive()) return;
       const url = root.URL.createObjectURL(blob), a = document.createElement('a');
       a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
       root.setTimeout(function () { root.URL.revokeObjectURL(url); }, 4000);
       if (err) err.textContent = '';
     }).catch(function () {
-      if (DG && DG.my === my && err) err.textContent = ch.MSG.fileErr;
+      if (c.alive() && err) err.textContent = ch.MSG.fileErr;
     }).then(function () { btn.disabled = false; });
   }
   function onDlgClick(e) {
@@ -376,34 +593,30 @@
     const act = b.getAttribute('data-act');
     if (act === 'close') { if (root.dlg && root.dlg.requestClose) root.dlg.requestClose(DG.ov); else closeDlg(); return; }
     if (act === 'dl') { download(b); return; }
-    if (act === 'detail') { const bid = DG.bid; closeDlg(); if (S) openPrep(bid); }
+    if (act === 'detail') { const bid = DG.bid; closeDlg(); if (S) openPrep(bid, ch.WORK_STEP); return; }
+    if (act === 'view') { const bid = DG.bid, row = rowOf(bid); closeDlg(); if (S) openDetail(bid, row); }
   }
 
   // ── 이벤트 ──────────────────────────────────────────────────────────
-  function switchTab(tab) {
-    if (!S || (tab !== 'prep' && tab !== 'work') || tab === S.tab || S.tabs.indexOf(tab) < 0) return;
-    S.tab = tab; S.refocus = '#ch-tabs [aria-selected="true"]';
-    load('refresh');
-  }
   function onClick(e) {
     const t = e.target && e.target.closest ? e.target : null;
     if (!t || !S) return;
-    const tab = t.closest('[role="tab"]');
-    if (tab && host.contains(tab)) { switchTab(tab.getAttribute('data-tab')); return; }
     if (t.closest('[data-act="retry"]')) { S.refocus = '#ch-title'; load('refresh'); return; }
-    const tr = t.closest('tr.ch-row');
+    // [상세 확인] 화면의 단추들 — 접기·펼치기, 목록으로, 기관 상세 열기, 내려받기
+    const act = t.closest('#ch-detail [data-act]');
+    if (act && host.contains(act)) {
+      const a = act.getAttribute('data-act');
+      if (a === 'tg') ch.toggleSection(act, document);
+      else if (a === 'back') closeDetail();
+      else if (a === 'dl') download(act);
+      else if (a === 'detail') { const bid = S.detail ? S.detail.bid : ''; if (validId(bid)) openPrep(bid, ch.WORK_STEP); }
+      return;
+    }
+    const tr = t.closest('tr.ch-tr');
     if (!tr || !host.contains(tr)) return;
     const bid = str(tr.getAttribute('data-bid')), row = validId(bid) ? rowOf(bid) : null;
     if (!row) return;
     if (S.tab === 'prep' && row.can_view_detail) openPrep(bid); else openWork(bid, row);
-  }
-  function onKeydown(e) {
-    const t = e.target && e.target.closest ? e.target.closest('[role="tab"]') : null;
-    if (!t || !S || !host || !host.contains(t)) return;
-    const nx = ch.nextTab(S.tabs, t.getAttribute('data-tab'), e.key);
-    if (!nx) return;
-    e.preventDefault();
-    if (nx !== S.tab) switchTab(nx);
   }
   function onChange(e) {
     const t = e.target;
@@ -434,13 +647,13 @@
     const resume = !!(root.app && root.app.isResuming && root.app.isResuming());   // 열어 둔 탭으로 돌아옴 — 거르기를 이어 간다
     const keep = !!(saved && saved.who === who && saved.itemId === lastItem && (saved.keep || resume));
     S = keep ? saved.state : fresh(who, isExtViewer() ? 'work' : (ch.entryTab(lastItem) || 'prep'), lastItem);
-    S.keepOnce = false; S.itemId = lastItem; S.refocus = '';
+    S.keepOnce = false; S.itemId = lastItem; S.refocus = ''; S.detail = null;   // 기관 상세·다른 탭에서 돌아오면 상세 확인이 아니라 목록(조건 유지)으로 온다
+    dtSeq += 1;
     saved = null;
     ac = typeof AbortController === 'function' ? new AbortController() : null;
     const o = ac ? { signal: ac.signal } : undefined;
     host.innerHTML = SKELETON;
     host.addEventListener('click', onClick, o);
-    host.addEventListener('keydown', onKeydown, o);
     host.addEventListener('change', onChange, o);
     host.addEventListener('input', onInput, o);
     load(keep ? 'refresh' : 'open');

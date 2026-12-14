@@ -197,7 +197,7 @@ test('예상 공고일 확인 보강: 응답 변환·days 방어·포커스 순�
   const two = mk({ status: 'ok', items: [{ key: '', name: '가', days: 1, basis: 'bid_case' }, { key: '', name: '나', days: 2, basis: 'bid_case' }] });
   assert.ok(two.indexOf('data-pt-di="0"') > 0 && two.indexOf('data-pt-di="1"') > 0);
   const a = src('js/portal.js');
-  assert.ok(/'data-pt-di', 'data-pt-open'\]/.test(a));   // keep()가 순번을 열기 값보다 먼저 본다
+  assert.ok(/'data-pt-di', 'data-pt-open', 'data-pt-pin', 'data-pt-tog'\]/.test(a));   // keep()가 순번을 열기 값보다 먼저 본다
   // P3 잘림 합계
   const mm = function (o) { return { appr: { n: 1, status: 'ok' }, due: Object.assign({ status: 'ok', items: [1, 2] }, o), judge: { status: 'ok', items: [] }, assign: ok0 }; };
   assert.strictEqual(portal.waitTotalText(mm({ truncated: true })), '3+');
@@ -782,7 +782,7 @@ test('NEXT 176 안내 띠 A안: 하단 띠 footHtml·[읽는 법] 단추와 팝�
 test('qa 11-19 후속: —·… 칸은 눌러도 거르지 않음, 다시 그려도 표·일정 줄 포커스 유지, 배정 줄은 건 번호로 구분, 039 시작 전 줄은 lines_next', function () {
   const s = src('js/portal.js');
   assert.ok(/if \(!k\.hasAttribute\('aria-pressed'\)\) return;/.test(s));
-  assert.ok(/'data-pt-unfilter', 'data-pt-di', 'data-pt-open'\]/.test(s));
+  assert.ok(/'data-pt-unfilter', 'data-pt-di', 'data-pt-open', 'data-pt-pin', 'data-pt-tog'\]/.test(s));
   assert.ok(s.indexOf("'입찰 건 #' + x.bid_case_id") > 0);
   assert.ok(/arr\('lines_now'\)\.concat\(arr\('lines_next'\)\)/.test(s));
   // 서버가 lines_next를 주지 않으면(지금) 시작 전 국민은행 줄이 없어 재유치 태그도 없다

@@ -6,8 +6,8 @@ const admin = require('../js/admin.js');
 // 내 정보 — 회원관리성 개인 설정 화면의 순수 규칙. 서버: GET /approval-requests/my-perms.
 
 const CATS = [{ title: '업무', items: [{ key: 'knowledge', label: '지식' }, { key: 'approvals', label: '결재함' }] }];
-const ME = { emp_no: '3918264', name: '1대리', role: '영업팀', position_title: '대리',
-  approver_emp_no: '5047192', approver_name: '2과장', can_approve: false };
+const ME = { emp_no: '3918264', name: '대리 A', role: '영업팀', position_title: '대리',
+  approver_emp_no: '5047192', approver_name: '과장 A', can_approve: false };
 
 test('보기: 기본 정보 · 내 권한 · 대결 설정 순서, 모르는 키는 맨 앞으로', function () {
   assert.deepStrictEqual(mi.VIEWS.map(function (v) { return v.key; }), ['basic', 'perms', 'deputy']);
@@ -18,8 +18,8 @@ test('보기: 기본 정보 · 내 권한 · 대결 설정 순서, 모르는 키
 test('basicRows: 사번·이름·소속·직급·상위 결재자, 없는 값은 -', function () {
   const rows = mi.basicRows(ME);
   assert.deepStrictEqual(rows.map(function (r) { return r.label; }), ['사번', '이름', '소속', '직급', '상위 결재자']);
-  assert.strictEqual(rows[4].value, '2과장 (5047192)');
-  const top = mi.basicRows({ emp_no: '1473958', name: '10본부장', role: '대표', position_title: '대표' });
+  assert.strictEqual(rows[4].value, '과장 A (5047192)');
+  const top = mi.basicRows({ emp_no: '1473958', name: '본부장 A', role: '대표', position_title: '대표' });
   assert.strictEqual(top[4].value, '없음 (최상위)');
   assert.strictEqual(mi.basicRows({})[1].value, '-');
   assert.strictEqual(mi.basicRows(null)[0].value, '-');

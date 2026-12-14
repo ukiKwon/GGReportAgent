@@ -680,11 +680,13 @@
     // 이사회 자료·제안팀 구성·배정·제안서 사전준비·입찰 현황판은 새 서버 메뉴 키 없이, 준비중 화면 자리에서 실제 화면으로 열린다.
     const isBoard = !!(root.board && itemId === root.board.SOON_ID);
     const isTeam = !!(root.tm && itemId === root.tm.SOON_ID);
-    const isPrep = !!(root.prep && itemId === root.prep.SOON_ID);
+    // 이력 항목에서 연 기관 상세 = 같은 메뉴 항목 안에서 제안 준비 상세 화면(#pp-root)을 읽기 전용으로 보인다(isPrep·isHistory 보다 먼저 선언 — TDZ 방지)
+    const histDetail = !!(root.prep && root.prep.historyDetailOf && root.casehistory && root.casehistory.entryTab(itemId) && root.prep.historyDetailOf(itemId, navResume));
+    const isPrep = !!(root.prep && (itemId === root.prep.SOON_ID || histDetail));
     const isDash = !!(root.nav && itemId === root.nav.DASH_ID);
     const isPlans = !!(root.plans && itemId === root.plans.SOON_ID);   // 기관 사업계획(서버 map 키 읽기 전용 화면)
     const isResults = !!(root.results && itemId === root.results.SOON_ID);   // 협약 성과 관리(서버 map 키 읽기 전용 화면, results.js)
-    const isHistory = !!(root.casehistory && root.casehistory.entryTab(itemId));   // 제안 준비이력·제안서 작업이력(casehistory.js, #case-history-root) — 한 화면의 두 입구
+    const isHistory = !!(root.casehistory && root.casehistory.entryTab(itemId)) && !histDetail;   // 제안 준비이력·제안서 작업이력(casehistory.js, #case-history-root) — 메뉴마다 자기 화면(상세가 열려 있으면 상세가 대신 보인다)
     const dashReady = isDash && !!(root.kbboard && root.kbboard.mount);   // 본체(국민은행 상태, kbboard.js)가 아직 없으면 안내만 보인다
     const isNotice = !!(root.nav && itemId === root.nav.NOTICE_ID);        // 입찰 공고 현황 = 전국 공고 목록(dashboard.js, #notice-root)
     const noticeReady = isNotice && !!(root.dashboard && root.dashboard.mount);
@@ -728,7 +730,7 @@
     app.onTabChange('soon');
     if (isBoard) root.board.mount();
     if (isTeam) root.tm.mount();
-    if (isPrep) root.prep.mount();
+    if (isPrep) { if (itemId === root.prep.SOON_ID && root.prep.leaveHistory) root.prep.leaveHistory(); root.prep.mount(); }
     if (dashReady) root.kbboard.mount(dashEl);
     if (noticeReady && noticeEl) root.dashboard.mount(noticeEl);
     if (isPlans && plansEl) root.plans.mount(plansEl);
@@ -756,22 +758,29 @@
     if (root.exechome && root.exechome.onLogin) root.exechome.onLogin(a.ctx, a.id, next);
     else next();
   }
+  function endBoot() { document.body.classList.remove('nav-booting'); }   // 로그인 직후 지도 탭 가림(enterApp)을 푼다
+  // 자동으로 심긴 지도 탭 정리 — 시작화면(또는 주소가 연 다른 화면)이 열려 있고 사용자가 지도를 직접 연 적이 없을 때만.
+  function dropSeedIfHomed() {
+    if (!navSeedId || navActiveId === navSeedId) return;
+    navTabs = root.nav.dropSeedTab(navTabs, navSeedId, pinId());
+    navSeedId = null;
+    drawTabs();
+  }
   function applyHome(settled) {
     if (!pendingHome || !root.nav) return;
     if (!root.store.loadSession()) return;   // 로그인 화면 뒤에서는 아직 기다린다
     if (settled === false) { flushOverdue(); return; }   // 권한 응답 실패: 시작화면은 다음 성공 응답까지 기다리고, 경과 팝업만 먼저 띄운다(영원히 미뤄지지 않게)
-    pendingHome = false;
     // 재무의 시작화면(이사회 자료 작성)은 포털 본체가 필요 없다 — 포털 본체 가드는 포털이 시작화면인 계정에만 건다.
     if (homeId() === root.nav.EXEC_HOME_ID && !(root.exechome && root.exechome.mount)) { flushOverdue(); return; }   // 행사별 일정이 첫 화면인 계정(임원·영업부장)은 exechome 본체가 없으면 경과 팝업만 먼저(아래 포털 가드 줄은 원문 보존)
     if (homeId() !== root.nav.BOARD_ID && !(root.portal && root.portal.mount)) { flushOverdue(); return; }
     const id = root.nav.homeItemId(navBuilt, navActiveId, navTabs, navContext());
+    // 시작화면이 열렸거나, 사용자가 이미 다른 화면을 옮겨 연 것이 보이거나, 시작화면이 없는 계정(마스터)이면 소모한다. 그 밖(메뉴가 아직 비어 id가 없는 경우)은 다음 응답까지 보류.
+    const hid = homeId();
+    const userMoved = !!hid && navActiveId !== hid && !(navActiveId === 'map' && navSeedId);
+    if (id || userMoved || !hid) pendingHome = false;
     const item = id ? findNavItem(id) : null;
     if (item) { navHoming = true; try { openNavItem(item); } finally { navHoming = false; } }
-    if (item && navSeedId) {   // 시작화면이 열렸으면 자동으로 심긴 지도 탭은 걷어 낸다(마스터처럼 시작화면이 없는 계정은 여기 오지 않아 지도 탭이 그대로다)
-      navTabs = root.nav.dropSeedTab(navTabs, navSeedId, pinId());
-      navSeedId = null;
-      drawTabs();
-    }
+    if (item) dropSeedIfHomed();   // 시작화면이 열렸으면 자동으로 심긴 지도 탭은 걷어 낸다(마스터처럼 시작화면이 없는 계정은 여기 오지 않아 지도 탭이 그대로다)
     flushOverdue();   // 시작화면이 열린 '뒤에' 경과 팝업을 띄운다(사용자 11-16, design P1-2) — 열기 전에 띄우면 팝업 뒤에서 화면이 바뀌어 포커스가 엇갈린다
   }
 
@@ -785,6 +794,7 @@
     if (root.dlg && root.dlg.closeAll) root.dlg.closeAll();   // 공통 팝업 틀 창은 스택·inert까지 정리하며 닫는다(qa 11-20 P2-2)
     document.querySelectorAll('.modal-overlay').forEach(function (ov) { ov.style.display = 'none'; });
     overduePending = null; navHoming = false;
+    endBoot();   // 로그아웃·로그인 초기화 때 가림이 남지 않게(enterApp은 이 뒤에 다시 켠다)
     ['portal', 'kbboard', 'dashboard', 'plans', 'results'].forEach(function (k) { const m = root[k]; if (m && m.unmount) m.unmount(); });
     if (root.casehistory && root.casehistory.unmount) root.casehistory.unmount();   // 앞 계정의 이력 목록·응답·열린 창
     if (root.casehistory && root.casehistory.forget) root.casehistory.forget();   // 앞 계정이 쓰던 거르기·고른 탭도 버린다
@@ -1276,6 +1286,7 @@
     app.resetScreens();   // 앞 계정·둘러보기의 탭·팝업·거르기를 버리고 지도 한 장에서 시작. 세션을 저장하기 전에 불러야 지도 열람이 새 계정 접근 이력에 남지 않는다
     root.store.saveSession(session);
     root.store.saveProfile(profile);
+    document.body.classList.toggle('nav-booting', !!(root.nav && root.nav.homeIdFor(navContext())));   // 시작화면이 예정된 계정만 /menus 응답 전 지도 탭을 가린다(applyRoute 끝의 endBoot가 푼다)
     if (app.showProfileRole) {
       byId('me-name').value = profile.name;
       app.showProfileRole(profile.team);
@@ -1433,6 +1444,7 @@
       view.classList.add('hidden'); pendingHome = true;
       app.setBehindInert(false);
       if (root.loginHero) root.loginHero.destroy();
+      document.body.classList.toggle('nav-booting', !!(root.nav && root.nav.homeIdFor(navContext())));   // 새로고침 복원도 /menus 응답 전 지도 탭을 가린다(enterApp과 같다 — applyRoute 끝의 endBoot가 푼다)
     } else {
       app.setBehindInert(true);
       if (root.loginHero) root.loginHero.mount();
@@ -1525,7 +1537,7 @@
   // paintTabs(권한 응답) 뒤: 주소가 가리킨 화면이 있으면 시작화면보다 먼저 연다. 없거나 못 열면 시작화면(applyHome)이 그대로 맡는다.
   function applyRoute(settled) {
     const r = root.router;
-    if (!r) { applyHome(settled); return; }
+    if (!r) { applyHome(settled); endBoot(); return; }
     let msg = null;
     let held = false;
     if (pendingRoute && settled !== false && root.store.loadSession()) {
@@ -1542,7 +1554,8 @@
         else if (res === 'denied') msg = '이 화면을 볼 권한이 없습니다';
       }
     }
-    if (held) { pendingHome = false; flushOverdue(); } else applyHome(settled);   // 주소가 연 화면이 있으면 시작화면이 덮지 않는다(지도 주소도 그대로)
+    if (held) { pendingHome = false; dropSeedIfHomed(); flushOverdue(); } else applyHome(settled);   // 주소가 연 화면이 있으면 시작화면이 덮지 않는다(지도 주소도 그대로)
+    endBoot();   // held·settled===false·시작화면 없음 어느 경로로 와도 가림을 푼다(빈 화면이 남지 않게)
     if (!routeReady && settled !== false && root.store.loadSession()) { routeReady = true; routeSettleHash(); }
     if (msg) showTabNotice(msg);
   }

@@ -888,7 +888,7 @@
     else if (reason === 'CHECKED' && ps.can_reopen === true) btnHtml = '<button type="button" data-act="reopen-open">' + esc(L.reopen) + '</button>';
     return '<div class="pp-banner is-lock" role="note" aria-labelledby="pp-lock-h">' + prep.LOCK_SVG +
       '<div><p class="lk-h" id="pp-lock-h">' + esc(L.title) + '</p><p class="lk-p">' + esc(L.text) + '</p>' +
-      '<p class="lk-p lk-open">' + esc(L.editable) + '</p></div>' +
+      (m.fromHistory ? '' : '<p class="lk-p lk-open">' + esc(L.editable) + '</p>') + '</div>' +   // 이력 모드는 고칠 수 있는 칸이 없다(qa P3-2)
       (btnHtml || more ? '<div class="lk-acts">' + btnHtml + (more || '') + '</div>' : '') + '</div>';
   };
   // 알림 후보를 우선순위로 모은다(NEXT 176 2차, 사용자 12-12 확정): 잠금 > 입찰 없음 > 취소 > 읽기 전용 > 담당자 지정 전 > 지난 개설 신청.
@@ -1263,11 +1263,14 @@
   function clearQueryBox() { const q = el('pp-q'); if (q) q.value = ''; }
   function base(id) { return '/bidcases/' + encodeURIComponent(id) + '/prep'; }
   // 이력 화면(casehistory.js)에서 연 상세는 건을 여는 요청(open)의 화면 이름만 case_history 로 보낸다(서버 CaseHistoryUiIds, 184). 읽기 전용이라 다른 요청은 어차피 없다.
-  function ui(screen, button) { return { screen: S.history && button === 'open' && (screen === 'prep_detail' || screen === 'prep_dashboard') ? 'case_history' : screen, button: button }; }
+  // 12-14 ①: 이력 화면에서 이사회 자료를 읽는 요청(board_view)도 case_history 로 보낸다(서버 of-case·GET /board-materials/{id} 의 이력 근거).
+  function ui(screen, button) { return { screen: S.history && (button === 'open' || button === 'board_view') && (screen === 'prep_detail' || screen === 'prep_dashboard') ? 'case_history' : screen, button: button }; }
   // 제안서 담당자 가리기·열람 요청·배정 상자(12-07) 컨트롤러 — proposalaccess.js가 없으면 null(지금 화면 그대로)
   let paCtl = null;
   let openDirect = false;   // prep.openCaseDirect가 부르는 동안만 true — 메뉴에 없어도 화면만 연다
-  let openHistory = '';     // prep.openHistoryCase가 부르는 동안만 값이 있다 — 이력 화면(casehistory.js)에서 열고, 돌아갈 메뉴 항목 id
+  let openHistoryStep = '';  // prep.openHistoryCase 의 세 번째 인자: 열린 뒤 바로 고를 단계 id(없으면 지금처럼 자동)
+  let openHistory = '';     //prep.openHistoryCase가 부르는 동안만 값이 있다 — 이력 화면(casehistory.js)에서 열고, 돌아갈 메뉴 항목 id
+  let histFresh = false;    // openCase 가 이력 항목을 다시 열 때만 true — app.showSoon 이 historyDetailOf 로 한 번만 소비한다
   function PA() {
     const m = root.proposalaccess;
     if (!m || !m.ctl) return null;
@@ -1340,13 +1343,28 @@
 
   // ── 제안 준비 현황 표 ↔ 상세 전환(NEXT 102). #pp-board·prepboard.js가 없으면 옛 목록+상세 화면 그대로. ──
   function boardOn() { return !!(root.prepboard && root.prepboard.show && el('pp-board')); }
+  // 맨 위 제목·안내(#pb-title·#pb-hint): 이력으로 연 상세는 이력용 문구, 그 밖에는 원래 문구(qa P2-2, 12-14)
+  prep.HEAD = { title: '제안 준비 현황', hint: '— 제안 확정한 기관의 준비 진행을 칸마다 봅니다. 담당 기관의 칸을 눌러 체크하세요.', histHint: '— 이력 화면입니다. 읽기만 가능합니다.' };
+  prep.headTitleFor = function (history, name) {
+    if (!history) return prep.HEAD.title;
+    return (history === ((root.nav && root.nav.PROPOSAL_CHECK_ID) || 'soon:최종 확인·제출') ? '제안서 작업이력' : '제안 준비이력') + (name ? ' — ' + name : '');
+  };
+  function paintHead(view) {
+    const t = el('pb-title'), h = el('pb-hint');
+    if (!t) return;
+    const hist = S.history && S.view === 'case' ? S.history : '';
+    const name = hist ? (str(view && view.institution_name) || str(caseName())) : '';
+    t.textContent = prep.headTitleFor(hist, name);
+    if (h) h.textContent = hist ? prep.HEAD.histHint : prep.HEAD.hint;
+  }
   function showView() {
+    paintHead(null);
     const bo = boardOn();
     const inCase = !bo || S.view === 'case';
     if (bo) el('pp-board').hidden = inCase;
     el('pp-wrap').hidden = !inCase;
     const list = el('pp-list'); if (list) list.hidden = bo;      // 표가 있으면 왼쪽 목록은 쓰지 않는다
-    const bk = el('pp-back'); if (bk) { bk.hidden = !bo; bk.textContent = S.history ? '← 이력으로' : S.direct ? '← 작업함으로' : '← 제안 준비 현황으로'; }
+    const bk = el('pp-back'); if (bk) { bk.hidden = !bo; bk.textContent = S.history ? (S.history === root.nav.PROPOSAL_CHECK_ID ? '← 제안서 작업이력으로' : '← 제안 준비이력으로') : S.direct ? '← 작업함으로' : '← 제안 준비 현황으로'; }
   }
   function toBoardState() {
     S.view = 'board'; S.fromBoard = false; S.selected = ''; S.detail = null; S.seq = ++reqSeq; S.confirm = null; S.nbSeen = ''; S.boardName = ''; S.history = '';
@@ -1385,7 +1403,7 @@
   }
   // [← 제안 준비 현황으로] — 거르기·스크롤은 prepboard가 간직하고, 표는 다시 불러온다(상세에서 과제를 체크하면 자동 칸이 바뀐다).
   function backToBoard() {
-    if (S.history) { if (root.app && root.app.openNavItem) root.app.openNavItem(S.history); return; }   // 이력 화면에서 연 상세는 그 이력 화면으로 돌아간다
+    if (S.history) { const h = S.history; toBoardState(); if (root.app && root.app.openNavItem) root.app.openNavItem(h); return; }   // 이력 화면에서 연 상세는 그 이력 화면으로 돌아간다
     if (S.direct) { if (root.app && root.app.openNavItem) root.app.openNavItem('tasks'); return; }   // 담당 건 진입자(전산·디자이너)에게는 현황 표 권한이 없다
     const bid = S.selected;
     if (S.nb) closeNobid(false);
@@ -1564,6 +1582,7 @@
         model.ptScriptFiles = filesOf('PT_SCRIPT', { title: '', hint: prep.T.ptFileHint });
       }
       box.innerHTML = pt.caseHtml(model);
+      paintHead(d.view);
       S.draftDomKey = S.selected + '|' + curStep.id;
       S.boardDraft = prep.putBoardDraft(el, S.draftDomKey, S.boardDraft);
       syncTbd();
@@ -1572,7 +1591,7 @@
       syncCerDirty();    // 협약식 일시·장소 초안(12-11)
       if (model.access && root.proposalaccess) root.proposalaccess.afterPaint(box, model.access, pt.phaseOf(S.stepIdx), d.view);   // 열람 허가(READ) 구간은 입력·저장 단추를 없앤다(서버가 허용한 담당 배정 단추는 남긴다)
       if (root.proposalaccess && root.proposalaccess.afterPaintGrant) root.proposalaccess.afterPaintGrant(box, d.view, model.access, !!S.history);   // 허가로 연 상세·이력 화면에서 연 상세는 전 구간 읽기 전용
-      if (S.history || (d.view && d.view.view_basis === 'CASE_HISTORY')) prep.historyTrim(box, curStep);   // 이력 화면의 상세: 이사회 자료·회의록·메모 칸은 그리지 않는다(1단계, 규칙 25행)
+      // 이력 화면의 상세(12-14): ①이사회 자료 ③메모는 읽기 전용으로 그대로 보인다(위 afterPaintGrant 가 쓰기 단추를 모두 지운다). ②회의록은 이 화면에서 그리지도 부르지도 않는다(규칙 25행).
       if (S.live) { const lv = el('ts-live'); if (lv) lv.textContent = paVeil ? '' : S.live; S.live = ''; }   // 가려진 구간은 단계 이름·상태를 읽어 주지 않는다
     } else {
       box.innerHTML = prep.caseHtml(model);
@@ -1840,22 +1859,37 @@
     const done = function (state, d) { if (S.mat !== mine || S.selected !== id) return; mine.state = state; mine.d = d || null; repaintKeep(); };
     if (!mat || !mat.loadList) { mine.state = 'err'; return; }
     const VIA = ui('prep_detail', 'board_view');   // 7단계 이사회 자료 보기 — 감사에 '사전준비 상세 › 이사회 자료 보기'(NEXT 121 ②)
+    if (S.history) {   // 이력 화면(12-14 ①): 목록 대신 of-case 한 번으로 자료 번호를 얻어 읽기 전용으로 본다. 회의록은 부르지 않는다(②는 서버 묶음 뒤).
+      matIdOfCase(id, VIA).then(function (f) {
+        if (!f.ok) { done('err'); return; }
+        if (f.mid == null) { done('none'); return; }
+        return mat.loadMaterial(bfetch, f.mid, VIA.screen, VIA.button).then(function (r) { done(r.ok ? 'ok' : 'err', r.ok ? r.material : null); });
+      }).catch(function () { done('err'); });
+      return;
+    }
     matOfCase(id, VIA).then(function (f) {
       if (!f.ok) { done('err'); return; }
       if (!f.item) { done('none'); return; }
       return mat.loadMaterial(bfetch, f.item.material_id, VIA.screen, VIA.button).then(function (r) { done(r.ok ? 'ok' : 'err', r.ok ? r.material : null); });
     }).catch(function () { done('err'); });
   }
+  function matIdOfCase(id, via) {   // GET /board-materials/of-case?bid_case_id= → { ok, mid(null=자료 없음) }
+    return bfetch('/board-materials/of-case?bid_case_id=' + encodeURIComponent(id), { headers: root.boardMat.headers(via.screen, via.button) }).then(function (r) {
+      return r.json().catch(function () { return null; }).then(function (b) {
+        return { ok: !!r.ok && !!b && typeof b === 'object', mid: b && b.material_id != null ? b.material_id : null };
+      });
+    }).catch(function () { return { ok: false, mid: null }; });
+  }
   function stepBoard() {
     const mat = root.boardMat;
     if (!S.mat && S.selected) loadMat(S.selected);
     const sm = S.mat || { state: 'loading' };
-    if (sm.state !== 'ok' || !sm.d || !mat) return { state: sm.state };
+    if (sm.state !== 'ok' || !sm.d || !mat) return { state: sm.state, history: !!S.history };
     const d = sm.d;
     let html = '';
     try { html = mat.readOnlyHtml(d.form, d.snapshot && d.snapshot.tables); } catch (e) { html = ''; }
     const rs = S.res || {};
-    return { state: 'ok', id: d.material_id, statusName: str(d.status_name), snapNo: Number(d.current_snap) || 0,
+    return { state: 'ok', history: !!S.history, id: d.material_id, statusName: str(d.status_name), snapNo: Number(d.current_snap) || 0,
              saved: mat.savedLabel ? mat.savedLabel(d) : '', confirmed: d.confirmed_snap != null, html: html,
              resultCd: str(d.result_cd), meeting: mat.dateOf ? str(mat.dateOf(d.meeting_date)) : str(d.meeting_date).slice(0, 10),
              agendaNo: str(d.agenda_no),
@@ -2633,13 +2667,6 @@
   // 상세를 연 근거가 제안서 담당자(전산·디자이너, PROPOSAL_ASSIGNEE)이거나 1구간 열람 허가(PROPOSAL_GRANT_PREP)면 현황 표의 그 줄(prep/board)·기관 요약 양식·기관장 카드는 서버가
   // 403·404(+실패 감사 DENIED)로 막는다 — 처음부터 부르지 않는다(감사 소음, 12-07). 그 밖(근거 없음·옛 서버 포함)은 지금처럼 부른다.
   prep.NO_SIDE_BASIS = ['PROPOSAL_ASSIGNEE', 'PROPOSAL_GRANT_PREP', 'CASE_HISTORY'];   // CASE_HISTORY(184 이력 화면) = 끝난 건 읽기 전용 — 현황 표 줄·양식·기관장 카드를 따로 부르지 않는다
-  // 184 이력 화면의 상세(view_basis CASE_HISTORY): 이사회 자료 단계(BOARD_DOC)는 칸 전체를 비우고, 그 밖 단계의 메모 칸(.ts-memo)을 지운다. 이사회 자료·회의록·메모 읽기는 2단계(서버 규칙 25행).
-  prep.historyTrim = function (box, step) {
-    const body = box && box.querySelector ? box.querySelector('#ts-body') : null;
-    if (!body) return;
-    if (step && step.id === 'BOARD_DOC') { body.textContent = ''; return; }
-    Array.prototype.slice.call(body.querySelectorAll('.ts-memo')).forEach(function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
-  };
   prep.wantBoardRow = function (view) {
     return !(view && typeof view === 'object' && prep.NO_SIDE_BASIS.indexOf(view.view_basis) >= 0);
   };
@@ -4654,12 +4681,23 @@
     S.boardName = '';
     S.history = openHistory;   // 이력 화면에서 연 경우에만 값이 있다(prep.openHistoryCase)
     resetSteps(null);
+    if (openHistory && openHistoryStep && root.preptask && root.preptask.STEPS) {   // 이력에서 단계를 지정해 연 경우: 그 단계를 직접 고른 것으로 둔다(자동 선택·보드 줄 도착 때 -1 로 돌아가지 않게)
+      const at = root.preptask.STEPS.findIndex(function (s) { return s.id === openHistoryStep; });
+      if (at >= 0) { S.stepIdx = at; S.stepAuto = false; }
+    }
     clearQueryBox();
     // showSoon → mount 가 아래 호출 안에서 바로 돌기 때문에 먼저 세운다. 메뉴에 있는 사람은 담당 건 카드로 열어도 false.
-    S.direct = openDirect && !(root.app && root.app.findNavItem && root.app.findNavItem(root.nav.PREP_ID));
-    const ok = !!(root.app && root.app.openNavItem && root.app.openNavItem(root.nav.PREP_ID)) ||
-      (openDirect && !!(root.app && root.app.openScreenDirect && root.app.openScreenDirect(root.nav.PREP_ID)));   // 담당 건 카드: 메뉴에 없어도 화면만 연다
-    if (!ok) { S.flash = ''; S.pendingCase = false; S.view = 'board'; }
+    S.direct = !openHistory && openDirect && !(root.app && root.app.findNavItem && root.app.findNavItem(root.nav.PREP_ID));
+    let ok;
+    if (openHistory) {   // 이력 화면에서 연 상세: 메뉴 항목은 그 이력 항목 그대로 둔다 — PREP_ID 로 옮기지 않는다(app.showSoon 이 historyDetailOf 로 상세를 보인다)
+      histFresh = true;
+      ok = !!(root.app && root.app.openNavItem && root.app.openNavItem(openHistory));
+      histFresh = false;
+    } else {
+      ok = !!(root.app && root.app.openNavItem && root.app.openNavItem(root.nav.PREP_ID)) ||
+        (openDirect && !!(root.app && root.app.openScreenDirect && root.app.openScreenDirect(root.nav.PREP_ID)));   // 담당 건 카드: 메뉴에 없어도 화면만 연다
+    }
+    if (!ok) { S.flash = ''; S.pendingCase = false; S.view = 'board'; S.history = ''; }
     return ok;
   };
 
@@ -4669,12 +4707,24 @@
     try { return prep.openCase(bid, flash); } finally { openDirect = false; }
   };
 
-  // 이력 화면(casehistory.js)이 부른다(184): 끝난 건의 기관 상세를 읽기 전용으로 연다. backId = 돌아갈 이력 메뉴 항목 id. 메뉴에 사전준비가 없는 계정(대표·본부장)도 화면만 연다.
-  prep.openHistoryCase = function (bid, backId) {
+  // 이력 화면(casehistory.js)이 부른다(184): 끝난 건의 기관 상세를 읽기 전용으로 연다. backId = 이력 메뉴 항목 id — 상세도 그 메뉴 항목 안에서 열린다(메뉴·탭·주소가 이력에 머문다).
+  // stepId(선택) = 열린 뒤 바로 보일 단계 id(preptask.STEPS 의 id, 예 'PREP_WRITE'). 없거나 모르는 id 면 지금처럼 자동 단계.
+  prep.openHistoryCase = function (bid, backId, stepId) {
     openHistory = String(backId || '');
-    openDirect = true;
-    try { return prep.openCase(bid, ''); } finally { openHistory = ''; openDirect = false; }
+    openHistoryStep = String(stepId || '');
+    try { return prep.openCase(bid, ''); } finally { openHistory = ''; openHistoryStep = ''; }
   };
+  // app.showSoon 이 부른다. 이 메뉴 항목에서 이력 상세를 보여야 하면 true. 새로 연 경우(histFresh)와 탭으로 돌아온 경우(resume)만 상세, 메뉴를 다시 눌렀으면 상세를 버리고 목록으로.
+  // 상태를 바꾸므로 showSoon 에서만 부른다.
+  prep.historyDetailOf = function (itemId, resume) {
+    if (!S.history || S.history !== String(itemId) || S.view !== 'case') return false;
+    if (histFresh) { histFresh = false; return true; }
+    if (resume) return true;
+    toBoardState();
+    return false;
+  };
+  // '제안 준비 현황' 항목으로 들어올 때 이력 상세가 남아 있으면 비운다(앞 이력 건이 현황 화면에 비치지 않게).
+  prep.leaveHistory = function () { if (S.history) toBoardState(); };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = prep;
   else root.prep = prep;

@@ -35,7 +35,7 @@ test('마크업(규격 6-1): 제목·인사 줄·칩 그룹·목록 ol·꼬리, 
   assert.ok(h.indexOf('<div class="pt-sc" id="pt-todo-sc" tabindex="0"><ol class="pt-todo" id="pt-todo" aria-labelledby="pt-todo-h"></ol></div>') > 0);
   assert.ok(h.indexOf('<div class="pt-tf" id="pt-ttf"></div>') > 0);
   assert.ok(h.indexOf('pt-span') < 0, '기간 표시 없음');
-  assert.strictEqual((h.match(/<p /g) || []).length, 1, '문장은 인사 줄 하나(상태)뿐 — 본문 안내 문구 금지');
+  assert.strictEqual((h.match(/<p (?![^>]*id="pt-flash")/g) || []).length, 1, '문장은 인사 줄 하나(상태)뿐 — 본문 안내 문구 금지(빈 안내 칸 #pt-flash 는 제외)');
 });
 
 test("화면에 나오는 모든 글에 'AI' 낱말이 없다(사전·뼈대·줄·칩·인사 줄·띠)", function () {
@@ -49,7 +49,7 @@ test("화면에 나오는 모든 글에 'AI' 낱말이 없다(사전·뼈대·�
   const d = { view_cd: 'LEAD', team_resolved: true, total: 9, overdue_n: 2, auto_approver_excluded_n: 3, members: [{ key: 'a', name: '김영업', count: 5, overdue_n: 1 }, { key: 'b', name: '박영업', count: 4, overdue_n: 0 }],
     items: many(3, { assignee_names: ['김영업'], member_keys: ['a'], date_estimated: true, date_source: 'SUBMIT_DUE', date_ms: 'PROPOSAL_SUBMIT' }) };
   no(portal.todayListHtml(d, '', { year: 2026 }), '줄'); no(portal.todayChipsHtml(d, 'a', false), '칩');
-  no(portal.todayHelloHtml(d, '김영업', 2), '인사'); no(portal.todayStripHtml(d), '띠'); no(portal.todayFootHtml(3, '<button>x</button>'), '꼬리');
+  no(portal.todayHelloHtml(d, '김영업', 2), '인사'); no(portal.todayStripHtml(d), '띠'); no(portal.todayFootHtml(portal.todayList(Object.assign({ pin_max: 3 }, d, { total: 12, items: many(12) }), '', false), '<button>x</button>'), '꼬리');
   assert.strictEqual(portal.todaySay(it({ next_cd: 'X', step_cd: 'ZZZ' }), false), '', '모르는 코드는 빈 글(가짜 문장 없음)');
 });
 
@@ -177,8 +177,9 @@ test('목록 규칙(6-4): 서버 순서 그대로 앞 5줄, 나머지는 n건 �
   const h = portal.todayListHtml(d, '', { year: 2026 });
   assert.strictEqual((h.match(/<li /g) || []).length, 5);
   assert.ok(h.indexOf('--i:2') > 0 && h.indexOf('--i:6') > 0 && h.indexOf('--i:7') < 0);   // 줄 2~6
-  assert.strictEqual(portal.todayFootHtml(2, '<button>x</button>'), '<span><b class="pt-dd">2</b>건 더</span><button>x</button>');
-  assert.strictEqual(portal.todayFootHtml(0, '<button>x</button>'), '');
+  // 5건 넘는 줄은 '나머지 n건 펼치기'(그 자리 펼침, 사용자 12-14). 새 규칙은 today-pin-1214.test.js
+  assert.ok(portal.todayFootHtml(L, '<button>x</button>').indexOf('나머지 <b>2</b>건 펼치기') > 0);
+  assert.strictEqual(portal.todayFootHtml({ extra: 0, more: 0, rows: [] }, '<button>x</button>'), '');
   // 서버 순서가 거꾸로여도 그대로(날짜 없는 줄이 앞이어도 화면이 다시 정렬하지 않는다)
   const rev = { view_cd: 'MEMBER', total: 3, items: [it({ institution_name: '가', days: null, date: null }), it({ institution_name: '나', days: -1 }), it({ institution_name: '다', days: 9 })] };
   assert.deepStrictEqual(portal.todayList(rev, '').rows.map(function (x) { return x.institution_name; }), ['가', '나', '다']);
@@ -314,7 +315,7 @@ test('팀원 칩을 골랐는데 받은 목록에 그 팀원 줄이 0이면 \'n�
   const none = portal.todayList(d, 'b');
   assert.strictEqual(none.rows.length, 0);
   assert.strictEqual(none.more, 0);
-  assert.strictEqual(portal.todayFootHtml(none.more, ''), '');
+  assert.strictEqual(portal.todayFootHtml(none, ''), '');
   // 줄이 있으면 기존대로 개수 - 보이는 줄
   const some = portal.todayList(d, 'a');
   assert.strictEqual(some.rows.length, 5);

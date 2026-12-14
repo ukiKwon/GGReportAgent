@@ -46,6 +46,8 @@
 
   // ── 작업 읽기 실패 (NEXT 162) ─────────────────────────────────────────
   // 401·403을 빈 값으로 삼키면 '아직 받은 산출물이 없습니다'로 보인다 — 못 본 것과 없는 것을 나눈다.
+  // 이모지 대신 쓰는 파일 글리프(DESIGN.md 아이콘 규칙: 이모지·문자 아이콘 없음). 12×12·획 1.4, 색은 글자색을 따른다.
+  const FILE_GLYPH = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="vertical-align:-1px"><path d="M3 1.5h4l2 2v7H3Z M7 1.5v2h2"/></svg>';
   const READ_DENIED = '이 작업은 볼 수 있는 범위가 아닙니다.';
   const PKG_FAIL = '받은 산출물을 불러오지 못했습니다. 잠시 뒤 목록에서 작업을 다시 고르세요.';
   const FILES_FAIL = '작업물 목록을 불러오지 못했습니다. 잠시 뒤 목록에서 작업을 다시 고르세요.';
@@ -430,7 +432,7 @@
         ? '<span class="dg-tag ok">전 파트 승인완료</span>'
         : '<span class="dg-tag work">일부 파트가 아직 승인 전입니다</span>') +
       (payload.pptx_path
-        ? ' <span class="dg-pptx">📦 ' + esc(payload.pptx_path) + '</span>' : '') +
+        ? ' <span class="dg-pptx">' + FILE_GLYPH + ' ' + esc(payload.pptx_path) + '</span>' : '') +
       '</div>' +
       rows.map(function (r, i) {
         // 팀이 올린 파일 = 디자이너가 **받아서 작업할 실물**. 이게 안 보이면 화면의
@@ -438,7 +440,7 @@
         const files = r.files.length
           ? '<div class="dg-team-files">' + r.files.map(function (f) {
               return '<a href="#" class="dg-team-dl" data-task="' + esc(r.taskId) +
-                '" data-name="' + esc(f.name) + '">⬇ ' + esc(f.name) + '</a>' +
+                '" data-name="' + esc(f.name) + '">' + FILE_GLYPH + ' ' + esc(f.name) + '</a>' +
                 '<span class="dg-size">' + esc(f.sizeText) + '</span>';
             }).join('') + '</div>'
           : '<div class="dg-team-files none">받은 파일 없음</div>';

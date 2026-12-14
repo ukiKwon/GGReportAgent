@@ -89,6 +89,14 @@
     msName: { PROPOSAL_SUBMIT: '제안 공고마감일', PROPOSAL: '제안서 작성기한', PT: '제안발표', FIN_COMMITTEE: '금리승인', BIZ_COMMITTEE: '출연금심의위원회', BOARD: '이사회', CEREMONY: '협약식' },
     groupOrg: '마감일 없는 작업', groupSay: function (n) { return '진행 중 ' + n + '건'; },
     more: '건 더', openPrep: '제안 준비 현황 열기', openTasks: '작업함 열기',
+    // 별(고정)·소제목 띠·펼치기(사용자 12-14, 시안 A-2). 동작 이름은 '고정' 하나로 통일한다('별표'·'즐겨찾기' 쓰지 않음)
+    bandPin: '고정', bandRest: '할 일',
+    pinOn: function (n) { return (n || '이 건') + ' 위로 고정'; }, pinOff: function (n) { return (n || '이 건') + ' 고정 풀기'; },
+    livePin: function (n, k) { return (n || '이 건') + ' 위로 고정함. 고정 ' + k + '건'; }, liveUnpin: function (n) { return (n || '이 건') + ' 고정 풀림'; },
+    pinFull: function (m) { return '고정은 ' + m + '건까지입니다. 하나를 풀고 다시 누르세요.'; },
+    pinFail: '고정을 바꾸지 못했습니다. 잠시 뒤 다시 눌러 주세요.', pinGone: '이 건은 지금 오늘 할 일에 없어 고정할 수 없습니다.',
+    unfold: ['나머지 ', '건 펼치기'], fold: '접어 두기',
+    beyond: function (n, work) { return '그 밖의 ' + n + '건은 [' + (work ? '작업함' : '제안 준비 현황') + ']에서 보세요.'; },
     stepName: { START: '담당자 지정', NOTICE_CHECK: '입찰공고확인', INST_ANALYSIS: '기관 정보 분석', PROFIT: '수익성분석', FIN_COMMITTEE: '금리승인',
       BIZ_COMMITTEE: '출연금심의위원회', BOARD: '이사회', PREP_PLAN: '담당자 및 마감일정', PREP_WRITE: '제안서 및 서류', PREP_APPR: '제안서 품의',
       PT: '제안발표(PT)', RESULT: '결과발표', PRIORITY_NEGO: '우선협상', AGREE_LEGAL: '협약서', AFTER_CARE: '사후 관리', CEREMONY: '협약식' },
@@ -115,6 +123,11 @@
   P.TODAY_MAX = 5;                                                         // 보이는 줄 수
   P.TODAY_HOT_DAYS = 3;                                                    // 이 안이면 빨강 ▲(왼쪽 표의 30일과 다른 척도 — 할 일은 날 단위)
   P.todayRole = function (role) { return P.TODAY_ROLES.indexOf(String(role == null ? '' : role).trim()) >= 0; };
+  P.PIN_URL = '/me/today-pins/';   // PUT(켜기)·DELETE(끄기) + 건 번호. 별은 내 계정에 서버 저장(사용자 12-14)
+  // 별 기능이 켜진 응답인가 — 루트 pin_max 가 양의 숫자. 서버가 아직 없으면 별·띠를 그리지 않는다(줄 마크업은 옛 그대로)
+  P.todayPinOn = function (d) { return !!d && d.pin_max !== null && d.pin_max !== undefined && d.pin_max !== '' && isFinite(Number(d.pin_max)) && Number(d.pin_max) > 0; };
+  // 급한 줄 = D-day~D-3. 지난 마감(D+n)과 날짜 없음은 제외
+  P.todayIsHot = function (it) { const n = nz(it && it.days, null); return n !== null && n >= 0 && n <= P.TODAY_HOT_DAYS; };
   // today 응답이 ok 이고 view_cd 가 MEMBER·LEAD 일 때만 아래 패널의 '예상 공고일 확인' 묶음을 숨긴다(today 가 실패하면 남겨 그 할 일이 화면에서 사라지지 않게)
   P.hidesDue = function (today) {
     const d = today && today.status === 'ok' ? today.data : null;
@@ -677,6 +690,8 @@
   };
   // ── 오늘 할 일 패널(NEXT 186) — 서버 GET /me/today-tasks 응답을 그대로 그린다(정렬·건수 판정은 서버, 화면은 다시 정렬하지 않는다) ──
   const CLOCK = '<svg class="gph" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><circle cx="5" cy="5" r="3.8" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5 3v2.2l1.5 1" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>';
+  const STAR = '<svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M6 .9l1.5 3.3 3.6.4-2.7 2.4.8 3.6L6 8.7 2.8 10.6l.8-3.6L.9 4.6l3.6-.4z"/></svg>';
+  const CHEV = function (open) { return '<svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="' + (open ? 'M2 6.5l3-3 3 3' : 'M2 3.5l3 3 3-3') + '"/></svg>'; };
   function nz(x, d) { const n = Number(x); return x === null || x === undefined || x === '' || !isFinite(n) ? d : n; }
   function isWork(d) { return !!d && (d.view_cd === 'DESIGNER' || d.view_cd === 'IT'); }
   // D-n 칸 한 곳이 네 상태(지남 / 3일 안 / 그 뒤 / 미정)를 모양으로 가른다. 색만으로 알리지 않는다(시계·▲·점선 + sr-only)
@@ -717,7 +732,12 @@
     if (it.next_cd === 'DO_STEP' && T.doStep[sc]) return T.doStep[sc][k];
     return P.todayStepName(sc);
   };
-  // 줄 하나. o = { lead, work, i(--i), year }
+  // 별 단추 — 줄 단추(.pt-trow)의 형제(단추 안 단추 금지). 눌림은 aria-pressed, 이름은 '{기관} 위로 고정'/'{기관} 고정 풀기'
+  P.todayPinHtml = function (it, name) {
+    const T = P.T.today, on = it.pinned === true, label = on ? T.pinOff(name) : T.pinOn(name);
+    return '<button type="button" class="pt-pin" data-pt-pin="' + esc(it.bid_case_id) + '" aria-pressed="' + on + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + STAR + '</button>';
+  };
+  // 줄 하나. o = { lead, work, i(--i), year, pin(별 열), blink(급한 줄 깜빡임) }
   P.todayRowHtml = function (it, o) {
     o = o || {};
     const T = P.T.today, year = o.year, name = String(it.institution_name == null ? '' : it.institution_name);
@@ -726,35 +746,42 @@
     const when = '<span class="when">' + P.todayDday(it.days, it.date_tbd) + dtHtml + '</span>';
     const org = '<span class="org" title="' + esc(name) + '">' + esc(name) + '</span>';
     const style = ' style="--i:' + nz(o.i, 0) + '"';
+    // 별 열: 별 기능이 켜진 응답(o.pin)이면 모든 줄이 같은 열을 가진다(건 번호·pinned 가 없는 줄은 자리만 비움). 꺼진 응답은 옛 마크업 그대로
+    const hasBid = it.bid_case_id !== null && it.bid_case_id !== undefined && it.bid_case_id !== '' && typeof it.pinned === 'boolean';
+    const cls = [o.pin ? 'has-pin' : '', o.pin && it.pinned === true ? 'is-pinned' : '', o.blink && P.todayIsHot(it) ? 'is-blink' : ''].filter(Boolean).join(' ');
+    const head = '<li' + (cls ? ' class="' + cls + '"' : '') + style + '>' + (o.pin ? (hasBid ? P.todayPinHtml(it, name) : '<span class="pt-pin-gap" aria-hidden="true"></span>') : '');
     if (o.work) {
       // 줄 문구 = 날짜 이름표(msName): 제안서 작성기한 · 제안 공고마감일 · 제안발표
       const say = it.date_ms === 'PT' || it.date_ms === 'PROPOSAL' || it.date_ms === 'PROPOSAL_SUBMIT' ? T.msName[it.date_ms] : '';
-      return '<li' + style + '><button type="button" class="pt-trow" data-pt-go="tasks">' + when + '<span class="body"><span class="l1">' + org + '<span class="stp">' + esc(it.state_name || '') + '</span></span>' +
-        '<span class="l2"><span class="say">' + esc(say) + '</span></span></span></button></li>';
+      return head + '<button type="button" class="pt-trow" data-pt-go="tasks">' + when + '<span class="body"><span class="l1">' + org + '<span class="stp">' + esc(it.state_name || '') + '</span></span>' +
+        (say ? '<span class="l2"><span class="say">' + esc(say) + '</span></span>' : '') + '</span></button></li>';   // say 가 비면 빈 둘째 줄을 그리지 않는다
     }
     const names = Array.isArray(it.assignee_names) ? it.assignee_names.filter(Boolean) : [];
     const nm = o.lead && names.length ? '<span class="nm">' + esc(names.length > 1 ? names[0] + ' 외 ' + (names.length - 1) : names[0]) + '</span>' : '';
     const ready = nz(it.docs_ready, null), req = nz(it.docs_required, null);
     const frac = it.step_cd === 'PREP_WRITE' && req !== null && req > 0 && ready !== null ? '<span class="frac">' + esc(T.frac(ready, req)) + '</span>' : '';
     const basis = P.todayBasis(it);
-    return '<li' + style + '><button type="button" class="pt-trow" data-pt-case="' + esc(it.bid_case_id == null ? '' : it.bid_case_id) + '">' + when +
+    return head + '<button type="button" class="pt-trow" data-pt-case="' + esc(it.bid_case_id == null ? '' : it.bid_case_id) + '">' + when +
       '<span class="body"><span class="l1">' + org + '<span class="stp">' + esc(P.todayStepName(it.step_cd)) + '</span></span>' +
       '<span class="l2">' + nm + '<span class="say">' + esc(P.todaySay(it, !!o.lead)) + '</span>' + frac + '</span>' +
       (basis ? '<span class="basis">' + esc(basis) + '</span>' : '') + '</span></button></li>';
   };
   // 디자이너·전산의 날짜 없는 작업은 한 줄로 묶는다(시작화면.md '진행 중 n건만')
-  P.todayGroupHtml = function (n, i) {
+  P.todayGroupHtml = function (n, i, pin) {
     const T = P.T.today;
-    return '<li style="--i:' + nz(i, 0) + '"><button type="button" class="pt-trow" data-pt-go="tasks"><span class="when">' + P.todayDday(null, false) + '</span>' +
+    return '<li' + (pin ? ' class="has-pin"' : '') + ' style="--i:' + nz(i, 0) + '">' + (pin ? '<span class="pt-pin-gap" aria-hidden="true"></span>' : '') + '<button type="button" class="pt-trow" data-pt-go="tasks"><span class="when">' + P.todayDday(null, false) + '</span>' +
       '<span class="body"><span class="l1"><span class="org">' + esc(T.groupOrg) + '</span></span><span class="l2"><span class="say">' + esc(T.groupSay(n)) + '</span></span></span></button></li>';
   };
   // 보이는 줄·'n건 더'. chip = 고른 팀원 key('' = 전체). 서버가 준 순서 그대로 앞에서 5줄.
-  P.todayList = function (d, chip) {
+  // open = 그 자리 펼침. 접힘은 서버 순서 앞 MAX 줄, 펼침은 받은 줄(서버 상한 50) 전부. extra = 펼치면 더 보이는 줄 수, more = 아직 받지 못한 줄 수.
+  // 화면은 다시 정렬하지 않는다(별 순서도 서버가 정해 보낸다)
+  P.todayList = function (d, chip, open) {
     const items = Array.isArray(d.items) ? d.items : [], total = nz(d.total, items.length), MAX = P.TODAY_MAX;
     if (isWork(d)) {
       const dated = items.filter(function (x) { return x && x.date != null && x.date !== ''; }), und = Math.max(0, nz(d.undated_n, 0));
-      const shown = dated.slice(0, MAX), group = shown.length < MAX && und > 0 ? und : 0;
-      return { work: true, rows: shown, group: group, more: Math.max(0, group ? total - und - shown.length : total - shown.length) };
+      const c = dated.slice(0, MAX), cg = c.length < MAX && und > 0 ? 1 : 0, og = und > 0 ? 1 : 0;
+      const shown = open ? dated : c, group = (open ? og : cg) ? und : 0;
+      return { work: true, open: !!open, rows: shown, group: group, more: Math.max(0, group ? total - und - shown.length : total - shown.length), extra: Math.max(0, dated.length + og - c.length - cg) };
     }
     let src = items, count = total;
     if (chip) {
@@ -762,14 +789,26 @@
       const m = (d.members || []).filter(function (x) { return x && x.key === chip; })[0];
       count = m ? nz(m.count, src.length) : src.length;
     }
-    const shown = src.slice(0, MAX);
+    const shown = open ? src : src.slice(0, MAX);
     // 고른 팀원의 줄이 받은 목록에 0이면 'n건 더'만 덩그러니 남기지 않는다
-    return { work: false, rows: shown, group: 0, more: chip && !src.length ? 0 : Math.max(0, count - shown.length) };
+    return { work: false, open: !!open, rows: shown, group: 0, more: chip && !src.length ? 0 : Math.max(0, count - shown.length), extra: Math.max(0, src.length - MAX) };
   };
+  // o = { year, open(펼침), blink(첫 그리기 한 번 — 급한 줄에 is-blink) }. 고정이 있을 때만 「고정 n」「할 일」 소제목 띠(서버가 고정을 맨 위로 보낸다)
   P.todayListHtml = function (d, chip, o) {
-    const L = P.todayList(d, chip), lead = d.view_cd === 'LEAD', year = o && o.year;
-    let i = 2, h = L.rows.map(function (it) { const x = P.todayRowHtml(it, { lead: lead, work: L.work, i: i, year: year }); i += 1; return x; }).join('');
-    if (L.group) h += P.todayGroupHtml(L.group, i);
+    o = o || {};
+    const L = P.todayList(d, chip, !!o.open), lead = d.view_cd === 'LEAD', pin = P.todayPinOn(d), T = P.T.today, year = o.year;
+    const pinned = pin ? L.rows.filter(function (x) { return x && x.pinned === true; }).length : 0;
+    const band = function (txt, n) { return '<li class="pt-sub" role="presentation">' + esc(txt) + (n === undefined ? '' : ' <b>' + n + '</b>') + '</li>'; };
+    let i = 2, h = '';
+    L.rows.forEach(function (it, k) {
+      if (pinned > 0 && k === 0) h += band(T.bandPin, pinned);
+      if (pinned > 0 && k === pinned) h += band(T.bandRest);
+      h += P.todayRowHtml(it, { lead: lead, work: L.work, i: i, year: year, pin: pin, blink: !!o.blink });
+      i += 1;
+    });
+    if (pinned > 0 && pinned === L.rows.length && L.group) h += band(T.bandRest);
+    if (L.group) h += P.todayGroupHtml(L.group, i, pin);
+    if (L.open && L.more > 0) h += '<li class="pt-tnote">' + esc(T.beyond(L.more, L.work)) + '</li>';
     return h;
   };
   P.todayChipsOn = function (d) { return !!d && d.view_cd === 'LEAD' && !!d.team_resolved && Array.isArray(d.members) && d.members.length >= 2; };
@@ -798,8 +837,16 @@
     if (lead && apprN !== null && apprN !== undefined && apprN > 0) parts.push(esc(T.appr) + ' ' + b(apprN));
     return parts.map(function (x) { return '<span>' + x + '</span>'; }).join('<span class="sep" aria-hidden="true">·</span>');
   };
-  P.todayFootHtml = function (more, btnHtml) {
-    return more > 0 ? '<span><b class="pt-dd">' + more + '</b>' + esc(P.T.today.more) + '</span>' + (btnHtml || '') : '';
+  // L = P.todayList 결과. 5건 넘게 받았으면 '나머지 n건 펼치기'/'접어 두기'(그 자리 펼침), 오른쪽 링크는 그대로.
+  // 받은 줄은 다 보이는데 서버에 더 있는 드문 경우(extra 0, more>0)만 옛 'n건 더' 문구
+  P.todayFootHtml = function (L, btnHtml) {
+    const T = P.T.today;
+    if (!L || !(L.extra > 0 || L.more > 0)) return '';
+    const tog = L.extra > 0
+      ? '<button type="button" class="pt-tog" data-pt-tog="1" aria-expanded="' + (!!L.open) + '" aria-controls="pt-todo">' + CHEV(!!L.open) +
+        '<span>' + (L.open ? esc(T.fold) : esc(T.unfold[0]) + '<b>' + L.extra + '</b>' + esc(T.unfold[1])) + '</span></button>'
+      : '<span><b class="pt-dd">' + L.more + '</b>' + esc(T.more) + '</span>';
+    return tog + (btnHtml || '');
   };
   P.todayStripHtml = function (d) {
     const n = d && d.view_cd === 'LEAD' ? nz(d.auto_approver_excluded_n, 0) : 0;
@@ -820,6 +867,7 @@
   P.todayPaneHtml = function () {
     return '<section class="pt-pane todo" id="pt-todo-pane" aria-labelledby="pt-todo-h" aria-busy="true">' +
       '<div class="pt-ph"><h3 id="pt-todo-h">' + esc(P.T.today.title) + '</h3><span class="r" id="pt-tr"></span></div>' +
+      '<div class="pt-flashw"><p id="pt-flash" class="pt-none" role="status"></p></div>' +
       '<p class="pt-hello" id="pt-hello"></p>' +
       '<div class="pt-mchips" id="pt-mchips" role="group" aria-label="' + esc(P.T.today.chipsLabel) + '" hidden></div>' +
       '<div class="pt-sc" id="pt-todo-sc" tabindex="0"><ol class="pt-todo" id="pt-todo" aria-labelledby="pt-todo-h"></ol></div>' +
@@ -828,7 +876,7 @@
   P.skeletonHtml = function (role) {
     return '<div class="pt-top"><h2 id="pt-title">시작화면</h2><span class="meta">기준 <b id="pt-asof"></b></span></div>' +
       '<section class="pt-band" id="pt-band" aria-labelledby="pt-band-h"></section>' +
-      '<div id="pt-err"></div>' + (P.todayRole(role) ? '<div id="pt-notes"></div>' : '') + '<p id="pt-live" class="sr-only" aria-live="polite"></p><p id="pt-flash" class="pt-none" role="status"></p>' +
+      '<div id="pt-err"></div>' + (P.todayRole(role) ? '<div id="pt-notes"></div>' : '') + '<p id="pt-live" class="sr-only" aria-live="polite"></p>' + (P.todayRole(role) ? '' : '<p id="pt-flash" class="pt-none" role="status"></p>') +
       '<div class="pt-body"><section class="pt-pane pt-list" id="pt-list" aria-labelledby="pt-list-h">' +
       '<div class="pt-ph"><span class="pt-span" aria-hidden="true">1년</span><h3 id="pt-list-h">기관별 입찰 일정</h3><span class="n" id="pt-ln"></span><span class="r" id="pt-lr">' + P.headNote(null) + '</span>' +
       '<button type="button" class="pt-reset" id="pt-sort-reset" data-pt-sortreset="1" hidden>기본 순서로</button>' + guide.helpBtn('pt-help', P.T.helpBtn) + '</div>' +
@@ -854,6 +902,17 @@
     }).catch(function () { return { status: 'error', code: 0 }; });
   }
   P.fetchJson = fetchJson;
+  // 별 켜기(PUT)·끄기(DELETE). 오류는 본문 detail 이 문자열일 때만 문구로 돌려준다(400·404·409 문구는 서버 고정문 — 그대로 보여 준다)
+  P.pinRequest = function (method, bid) {
+    const f = getFetch();
+    if (!f) return Promise.resolve({ status: 'offline' });
+    return f(P.PIN_URL + encodeURIComponent(bid), { method: method, headers: { 'X-Screen-Id': P.TODAY_SCREEN } }).then(function (r) {
+      if (r.ok) return r.json().then(function (d) { return { status: 'ok', data: d }; }, function () { return { status: 'ok', data: null }; });
+      return r.json().then(function (b) { return b; }, function () { return null; }).then(function (b) {
+        return { status: r.status === 401 || r.status === 403 ? 'denied' : 'error', code: r.status, detail: b && typeof b.detail === 'string' ? b.detail : '' };
+      });
+    }).catch(function () { return { status: 'error', code: 0, detail: '' }; });
+  };
   // 머리 띠 [결재함 n] — 시작화면 '내 결재' 띠(P.approvalKpi decide)와 같은 판정(사용자 11-23 '내가 처리할 결재만').
   P.decideCount = function (src, role) {
     const k = P.approvalKpi(src, role);
@@ -870,10 +929,27 @@
   // ── DOM(app.js가 #pt-root를 넘겨 부른다) ─────────────────────────────
   let host = null, ac = null, offNr = null;
   const S = { seq: 0, src: {}, mode: 'all', org: 'all', sort: null, v: null, recs: {}, errSig: '',   // sort: null = 기본 순서(P.tableOrder)
-    today: null, chip: '', chipMore: false, tSig: '', hHtml: '', nHtml: '', enterNext: false, enterDone: false, enterTimer: null };   // 오늘 할 일(NEXT 186): 응답·고른 팀원 칩·그린 서명·진입 한 번 움직임
+    today: null, chip: '', chipMore: false, tOpen: false, pinBusy: false, tSig: '', hHtml: '', nHtml: '', enterNext: false, enterDone: false, enterTimer: null, flashTimer: null, blinkTimer: null, blinkWait: false };   // 오늘 할 일(NEXT 186): 응답·고른 팀원 칩·그 자리 펼침·별 요청 중·그린 서명·진입 한 번 움직임
   function todayReset() {
     if (S.enterTimer) { clearTimeout(S.enterTimer); S.enterTimer = null; }
-    S.today = null; S.chip = ''; S.chipMore = false; S.tSig = ''; S.hHtml = ''; S.nHtml = ''; S.enterNext = false; S.enterDone = false;
+    if (S.flashTimer) { clearTimeout(S.flashTimer); S.flashTimer = null; }
+    if (S.blinkTimer) { clearTimeout(S.blinkTimer); S.blinkTimer = null; }
+    S.blinkWait = false;
+    S.today = null; S.chip = ''; S.chipMore = false; S.tOpen = false; S.pinBusy = false; S.tSig = ''; S.hHtml = ''; S.nHtml = ''; S.enterNext = false; S.enterDone = false;
+  }
+  // 시작 팝업(미처리 건 안내 등)이 떠 있는 동안에는 깜빡임을 미루고, 닫힌 뒤 한 번만 붙인다(P2-2)
+  function popupOpen() { return !!(root.dlg && root.dlg.depth && root.dlg.depth() > 0); }
+  function blinkWhenFree() {
+    if (S.blinkTimer) { clearTimeout(S.blinkTimer); S.blinkTimer = null; }
+    if (!host || !S.blinkWait) return;
+    if (popupOpen()) {
+      S.blinkTimer = setTimeout(blinkWhenFree, 400);
+      if (S.blinkTimer && S.blinkTimer.unref) S.blinkTimer.unref();
+      return;
+    }
+    S.blinkWait = false;
+    const d = S.today && S.today.status === 'ok' ? S.today.data : null;
+    if (d) keep('pt-todo', P.todayListHtml(d, S.chip, { year: S.v ? S.v.today.getFullYear() : null, open: S.tOpen, blink: true }));
   }
   function $(id) { return host ? host.querySelector('#' + id) : null; }
   function role() { try { return (root.store.loadProfile().team || '').trim(); } catch (e) { return ''; } }
@@ -908,7 +984,7 @@
     const el = $(id);
     if (!el) return;
     const a = document.activeElement, own = !!(a && a.getAttribute && el.contains(a));
-    const attr = own ? ['data-pt-case', 'data-pt-mchip', 'data-pt-more', 'data-pt-k', 'data-pt-t', 'data-pt-sort', 'data-pt-go', 'data-pt-unfilter', 'data-pt-di', 'data-pt-open'].filter(function (k) { return a.getAttribute(k) !== null; })[0] || '' : '';
+    const attr = own ? ['data-pt-case', 'data-pt-mchip', 'data-pt-more', 'data-pt-k', 'data-pt-t', 'data-pt-sort', 'data-pt-go', 'data-pt-unfilter', 'data-pt-di', 'data-pt-open', 'data-pt-pin', 'data-pt-tog'].filter(function (k) { return a.getAttribute(k) !== null; })[0] || '' : '';
     const val = attr ? a.getAttribute(attr) : '', top = el.scrollTop;
     el.innerHTML = html;
     el.scrollTop = top;
@@ -940,7 +1016,8 @@
       const html = '<span>' + esc(msg) + '</span>';
       if (hello) { hello.classList.add('is-mut'); if (S.hHtml !== html) { hello.innerHTML = html; S.hHtml = html; } }
       if (S.tSig !== 'x:' + st) {
-        S.tSig = 'x:' + st;
+        S.tSig = 'x:' + st; S.tOpen = false;
+        pane.classList.remove('is-open'); if (pane.parentNode && pane.parentNode.classList) pane.parentNode.classList.remove('is-todo-open');
         if (mc) { mc.innerHTML = ''; mc.hidden = true; }
         const ol = $('pt-todo'); if (ol) ol.innerHTML = '';
         if (tf) tf.innerHTML = '';
@@ -956,13 +1033,17 @@
     const helloHtml = P.todayHelloHtml(d, userName(), apprN);
     if (hello) { hello.classList.remove('is-mut'); if (S.hHtml !== helloHtml) { hello.innerHTML = helloHtml; S.hHtml = helloHtml; } }
     const prepId = N && N.PREP_ID, goBtn = work ? ['tasks', T.openTasks, 'tasks'] : ['prep', T.openPrep, prepId];
-    const sig = ['ok', d.as_of || '', nz(d.total, 0), (d.items || []).length, S.chip, S.chipMore ? 1 : 0, d.view_cd || '', canOpen(goBtn[2]) ? 1 : 0].join('|');
+    if (S.tOpen && P.todayList(d, S.chip, false).extra <= 0) S.tOpen = false;   // 줄이 5건 이하로 줄면 펼침은 접힘으로 돌아간다
+    const pinSig = P.todayPinOn(d) ? (d.items || []).filter(function (x) { return x && x.pinned === true; }).map(function (x) { return x.bid_case_id; }).join(',') : '-';
+    const sig = ['ok', d.as_of || '', nz(d.total, 0), (d.items || []).length, S.chip, S.chipMore ? 1 : 0, S.tOpen ? 1 : 0, pinSig, d.view_cd || '', canOpen(goBtn[2]) ? 1 : 0].join('|');
     const nHtml = P.todayStripHtml(d);
     if (notes && S.nHtml !== nHtml) { notes.innerHTML = nHtml; S.nHtml = nHtml; }
     if (sig === S.tSig) return;
     S.tSig = sig;
+    let blink = false;   // 급한 줄 깜빡임도 이 첫 그리기 한 번뿐 — 별·펼치기·팀원 칩·재조회로 다시 그려도 켜지 않는다
     if (S.enterNext) {   // home_enter 로 읽은 응답을 처음 그릴 때만 차례로 나타난다(640ms, 1초 뒤 뗀다)
-      S.enterNext = false; S.enterDone = true;
+      S.enterNext = false; S.enterDone = true; blink = true;
+      if (popupOpen()) { blink = false; S.blinkWait = true; }   // 팝업이 열려 있으면 닫힌 뒤 한 번(blinkWhenFree)
       pane.classList.add('is-enter');
       if (S.enterTimer) clearTimeout(S.enterTimer);
       S.enterTimer = setTimeout(function () { S.enterTimer = null; const p = $('pt-todo-pane'); if (p) p.classList.remove('is-enter'); }, 1000);
@@ -974,12 +1055,15 @@
       if (only) tr.title = T.selfOnly + T.selfOnlySr; else tr.removeAttribute('title');
     }
     if (mc) { const on = P.todayChipsOn(d); mc.hidden = !on; keep('pt-mchips', on ? P.todayChipsHtml(d, S.chip, S.chipMore) : ''); }
-    keep('pt-todo', P.todayListHtml(d, S.chip, { year: S.v ? S.v.today.getFullYear() : null }));
-    const more = P.todayList(d, S.chip).more;
-    if (tf) tf.innerHTML = P.todayFootHtml(more, canOpen(goBtn[2]) ? '<button type="button" class="link-btn" data-pt-go="' + goBtn[0] + '">' + esc(goBtn[1]) + '</button>' : '');
+    pane.classList.toggle('is-open', S.tOpen);
+    if (pane.parentNode && pane.parentNode.classList) pane.parentNode.classList.toggle('is-todo-open', S.tOpen);   // 펼치면 패널이 자라고 결재 패널은 아래로 밀린다
+    keep('pt-todo', P.todayListHtml(d, S.chip, { year: S.v ? S.v.today.getFullYear() : null, open: S.tOpen, blink: blink }));
+    keep('pt-ttf', P.todayFootHtml(P.todayList(d, S.chip, S.tOpen), canOpen(goBtn[2]) ? '<button type="button" class="link-btn" data-pt-go="' + goBtn[0] + '">' + esc(goBtn[1]) + '</button>' : ''));
+    if (S.blinkWait && !S.blinkTimer) blinkWhenFree();
   }
   function loadToday(button) {
     if (!host || !$('pt-todo-pane')) return;
+    if (button !== 'after_action') flash('');   // 재조회하면 안내를 지운다(별 요청 뒤 409·404 안내는 남긴다)
     const my = S.seq;
     if (!(S.today && S.today.status === 'ok')) { S.today = { status: 'loading' }; }   // 이미 값이 있으면 지우지 않고 바꿔 치운다(처리 뒤 다시 읽을 때 깜빡이지 않게)
     fetchJson(P.TODAY_URL, { headers: { 'X-Screen-Id': P.TODAY_SCREEN, 'X-Button-Id': button } }).then(function (x) {
@@ -993,12 +1077,38 @@
     const d = S.today && S.today.status === 'ok' ? S.today.data : null;
     if (!d) return;
     S.chip = (key && S.chip !== key) ? key : '';
+    S.tOpen = false;   // 팀원을 바꾸면 접힘으로
+    flash('');
     paintToday();
     const live = $('pt-live');
     if (live) {
       const m = (d.members || []).filter(function (x) { return x && x.key === S.chip; })[0];
       live.textContent = m ? P.T.today.liveMember(m.name, nz(m.count, 0)) : P.T.today.liveAll(nz(d.total, 0));
     }
+  }
+  // 별 누르기. 4번째는 서버를 부르지 않고 화면에서 막는다. 성공하면 순서를 서버에서 다시 받는다(화면은 정렬하지 않는다) —
+  // 다시 그린 뒤 포커스는 keep()이 같은 건의 별로 돌려놓는다. 알림은 #pt-live, 막힘·오류는 #pt-flash
+  function togglePin(btn) {
+    const T = P.T.today, bid = btn.getAttribute('data-pt-pin'), d = S.today && S.today.status === 'ok' ? S.today.data : null;
+    if (!bid || !d || S.pinBusy) return;
+    const on = btn.getAttribute('aria-pressed') === 'true', max = nz(d.pin_max, 3);
+    if (!on && nz(d.pin_n, 0) >= max) { flash(T.pinFull(max)); return; }
+    const row = (d.items || []).filter(function (x) { return x && String(x.bid_case_id) === String(bid); })[0], name = row ? String(row.institution_name || '') : '', my = S.seq;
+    S.pinBusy = true; flash('');
+    P.pinRequest(on ? 'DELETE' : 'PUT', bid).then(function (x) {
+      S.pinBusy = false;
+      if (my !== S.seq || !host) return;
+      if (x.status === 'ok') {
+        const n = x.data && isFinite(Number(x.data.pin_n)) ? Number(x.data.pin_n) : Math.max(0, nz(d.pin_n, 0) + (on ? -1 : 1)), live = $('pt-live');
+        if (live) live.textContent = on ? T.liveUnpin(name) : T.livePin(name, n);
+        loadToday('after_action');
+        return;
+      }
+      if (x.status === 'offline') flash(P.T.sub.offline);
+      else if (x.code === 409) { flash(T.pinFull(max)); loadToday('after_action'); }
+      else if (x.code === 404) { flash(x.detail || T.pinGone); loadToday('after_action'); }
+      else flash(x.detail || T.pinFail);
+    });
   }
   function paintAll() {
     if (!host || !S.v) return;
@@ -1031,7 +1141,17 @@
     const shown = P.filterRows(S.v.rows, { mode: S.mode, org: S.org }).length;
     live.textContent = P.liveText(Object.assign({ mode: S.mode, org: S.org }, f || {}), shown, S.v.today.getMonth() + 1, S.v.rows.length);
   }
-  function flash(msg) { const f = $('pt-flash'); if (f) f.textContent = msg || ''; }
+  // 안내 한 줄. 오늘 할 일 패널 안에서는 겹쳐 뜨는 한 줄(레이아웃을 밀지 않음)이고, 5초 뒤 스스로 지운다
+  function flash(msg) {
+    const f = $('pt-flash');
+    if (S.flashTimer) { clearTimeout(S.flashTimer); S.flashTimer = null; }
+    if (!f) return;
+    f.textContent = msg || '';
+    if (msg) {
+      S.flashTimer = setTimeout(function () { S.flashTimer = null; const g = $('pt-flash'); if (g) g.textContent = ''; }, 5000);
+      if (S.flashTimer && S.flashTimer.unref) S.flashTimer.unref();
+    }
+  }
   function setFilter(mode, org) {
     if (mode !== undefined) S.mode = P.MODES.indexOf(mode) >= 0 ? mode : 'all';
     if (org !== undefined) S.org = org || 'all';
@@ -1103,6 +1223,14 @@
   function onClick(e) {
     const t = e.target;
     if (!t || !t.closest) return;
+    const pn = t.closest('[data-pt-pin]');
+    if (pn && host.contains(pn)) { togglePin(pn); return; }
+    const tg = t.closest('[data-pt-tog]');
+    if (tg && host.contains(tg)) {
+      flash(''); S.tOpen = !S.tOpen; paintToday();
+      const sd = $('pt-todo-pane'); if (sd && sd.parentNode) sd.parentNode.scrollTop = 0;   // 펼침·접힘 모두 오른쪽 열을 맨 위로(시안)
+      return;
+    }
     const open = t.closest('[data-pt-open]');
     if (open && host.contains(open)) { openRec(open); return; }
     const pc = t.closest('[data-pt-case]');

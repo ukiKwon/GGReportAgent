@@ -105,10 +105,16 @@ test('app.js: showSoon이 사전준비·현황판 분기를 처리하고, 시작
   // 순서: openNavItem(navHoming 표시) → 시드 지도 탭 걷어내기(dropSeedTab) → flushOverdue (사이에 시드 블록이 있어도 된다)
   assert.ok(/if \(item\) \{ navHoming = true; try \{ openNavItem\(item\); \} finally \{ navHoming = false; \} \}/.test(APP_SRC));
   const iOpen = APP_SRC.indexOf('if (item) { navHoming = true; try { openNavItem(item); }');
-  const iSeed = APP_SRC.indexOf('if (item && navSeedId) {', iOpen);
-  const iDrop = APP_SRC.indexOf('root.nav.dropSeedTab(', iOpen);
+  const iSeed = APP_SRC.indexOf('if (item) dropSeedIfHomed();', iOpen);
   const iFlush = APP_SRC.indexOf('flushOverdue();', iOpen);
-  assert.ok(iOpen > 0 && iSeed > iOpen && iDrop > iSeed && iFlush > iDrop);
+  assert.ok(iOpen > 0 && iSeed > iOpen && iFlush > iSeed);
+  // 시드 지도 탭 걷기는 함수 하나(dropSeedIfHomed)에 있고, 사용자가 지도를 직접 연(활성) 경우는 건너뛴다
+  const iFn = APP_SRC.indexOf('function dropSeedIfHomed() {');
+  const iFnDrop = APP_SRC.indexOf('root.nav.dropSeedTab(', iFn);
+  assert.ok(iFn > 0 && iFnDrop > iFn);
+  assert.ok(/function dropSeedIfHomed\(\) \{\s*if \(!navSeedId \|\| navActiveId === navSeedId\) return;/.test(APP_SRC));
+  // 주소가 연 화면(held)에서도 경과 팝업보다 먼저 시드 탭을 걷는다(새로고침 때 '예상 공고현황' 탭이 남던 버그)
+  assert.ok(/if \(held\) \{ pendingHome = false; dropSeedIfHomed\(\); flushOverdue\(\); \} else applyHome\(settled\);/.test(APP_SRC));
   assert.ok(/overduePending = deferOverdue \? args : null;\s*app\.onProfileChanged\(\);/.test(APP_SRC));
   // 공용 모달 닫기에서 #pp-modal은 제외(prep.js가 requestClose로 처리)
   assert.ok(/ov\.id !== 'tm-modal' && ov\.id !== 'pp-modal'/.test(APP_SRC));

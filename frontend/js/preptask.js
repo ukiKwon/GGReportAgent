@@ -2057,6 +2057,18 @@
     const go = function (label, id, strong) {
       return '<div class="ts-acts"><button type="button"' + (strong ? ' class="pp-next-btn"' : '') + ' data-act="to-board-doc"' + (id != null ? ' data-mat="' + esc(id) + '"' : '') + '>' + esc(label) + '</button></div>';
     };
+    if (x.history) {   // 이력 화면(12-14): 읽기 전용 — 올리기·확인 안내와 [이사회 자료 작성 열기] 단추 없이 자료만. 자료가 없으면 머리줄+빈 행 1줄(안내 문장 없음)
+      if (x.state === 'ok') {
+        return '<dl class="ts-facts"><div><dt>자료 상태</dt><dd>' + esc(x.statusName || '') + '</dd></div>' +
+          '<div><dt>버전</dt><dd><span class="m">' + (Number(x.snapNo) || 0) + '</span></dd></div>' +
+          (x.saved ? '<div><dt>마지막 저장</dt><dd>' + esc(x.saved) + '</dd></div>' : '') + '</dl>' +
+          '<div class="ts-fold ts-board" tabindex="0" role="region" aria-label="이사회 자료 내용">' + (str(x.html) || note(T.sumNone)) + '</div>';
+      }
+      if (x.state === 'none') return '<table class="ts-rt is-ro ts-board-none"><caption>이사회 자료</caption><thead><tr><th scope="col">자료 상태</th><th scope="col">버전</th><th scope="col">마지막 저장</th></tr></thead>' +
+        '<tbody>' + te.rowHtml(3, { sr: '이사회 자료 없음' }) + '</tbody></table>';
+      if (x.state === 'err') return '<p class="ts-note" role="alert">이사회 자료를 불러오지 못했습니다.</p>';
+      return note(T.docLoading);
+    }
     if (x.state === 'ok') {
       return '<dl class="ts-facts"><div><dt>자료 상태</dt><dd>' + esc(x.statusName || '') + '</dd></div>' +
         '<div><dt>버전</dt><dd><span class="m">' + (Number(x.snapNo) || 0) + '</span></dd></div>' +

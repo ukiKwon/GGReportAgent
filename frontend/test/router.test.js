@@ -187,6 +187,27 @@ test('app.js 연결: 주소 해석은 /menus settled 뒤(paintTabs → applyRout
   assert.ok(/app\.wireNav\(\);\s*app\.wireRoute\(\);/.test(app));
 });
 
+test('app.js 연결: 로그인 직후 깜빡임 제거(nav-booting) + applyHome은 시작화면이 열린 뒤에야 pendingHome을 소모', function () {
+  const html = read('index.html');
+  assert.ok(html.indexOf('body.nav-booting .tab-view.active') > 0);
+  assert.ok(/body\.nav-booting #map-head[^{]*body\.nav-booting #tab-bar[^{]*\{ visibility:hidden; \}/.test(html));   // 지도 머리글·탭바도 함께 가림
+  const ee = app.slice(app.indexOf('app.enterApp = function'), app.indexOf('app.logout = function'));
+  assert.ok(/saveProfile\(profile\);\s*document\.body\.classList\.toggle\('nav-booting', !!\(root\.nav && root\.nav\.homeIdFor\(navContext\(\)\)\)\)/.test(ee));
+  assert.ok(/function endBoot\(\) \{ document\.body\.classList\.remove\('nav-booting'\); \}/.test(app));
+  // 새로고침 복원 경로(저장된 세션이 있을 때)도 같은 가림을 켠다
+  assert.ok(/view\.classList\.add\('hidden'\); pendingHome = true;\s*app\.setBehindInert\(false\);\s*if \(root\.loginHero\) root\.loginHero\.destroy\(\);\s*document\.body\.classList\.toggle\('nav-booting', !!\(root\.nav && root\.nav\.homeIdFor\(navContext\(\)\)\)\)/.test(app));
+  const rs = app.slice(app.indexOf('app.resetScreens = function'), app.indexOf('app.resetScreens = function') + 1200);
+  assert.ok(rs.indexOf('endBoot();') > 0);   // resetScreens(로그아웃·로그인 초기화)에서 해제
+  const ar = glue.slice(glue.indexOf('function applyRoute'), glue.indexOf('function routeShowIntro'));
+  assert.ok(ar.lastIndexOf('endBoot();') > ar.lastIndexOf('applyHome(settled)'));   // 모든 경로 뒤(held·settled===false 포함)
+  assert.ok(ar.indexOf('applyHome(settled); endBoot(); return;') > 0);   // router 없는 경로도
+  const ah = app.slice(app.indexOf('function applyHome(settled)'), app.indexOf('app.resetScreens = function'));
+  assert.ok(ah.indexOf('root.nav.homeItemId(') > 0);
+  assert.ok(ah.indexOf('pendingHome = false;') > ah.indexOf('root.nav.homeItemId('));   // 호출 앞에서 미리 소모하지 않는다
+  assert.ok(ah.indexOf('pendingHome = false;') === ah.lastIndexOf('pendingHome = false;'));
+  assert.ok(ah.indexOf('if (id || userMoved || !hid) pendingHome = false;') > 0);
+});
+
 test('app.js 연결: 로그인 뒤 목적지(routeNext)는 router.parse를 통과한 이름만 메모리에 둔다', function () {
   assert.ok(/routeNext = p\.name/.test(glue));
   assert.ok(glue.indexOf('localStorage') < 0 && glue.indexOf('sessionStorage') < 0);
