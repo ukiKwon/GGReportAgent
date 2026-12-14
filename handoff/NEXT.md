@@ -944,3 +944,7 @@
 - 현재: 본체 끝(a442dc09·24e945d7·7e3d58c4·ee061d13). 남은 것: qa P3(진입 때 대기 패널 깜빡임, 서명이 내용 안 봄, '추정' 범위 좁아짐, 대기 패널 'AI 추측' 칩 — 시작화면.md 58행과 충돌), T2·IT 줄 시험, design-reviewer P3(.ch-band가 DESIGN 101행과 다름, .ch-row 이름 충돌, 디자이너 줄 빈 둘째 줄, #pd-date aria-invalid, 작성기한 오류 문장 두 개를 하나로), 기획: 품의 뒤 팀장 확인 안 된 오래된 건의 지난 공고마감 줄을 언제 내릴지.
 - 다음 한 걸음: planner(오래된 건·'AI 추측' 칩)와 frontend-dev(P3 지시서, portal.js·preptask.js·index.html — prep.js 제외) 병렬.
 - 자세히: handoff/agents/qa-verifier/2026-12-14_0748_af56be8a.md(P3), handoff/agents/design-reviewer/ 12-14 08시대 PUSH-GATE 보고, handoff/agents/backend-dev/2026-12-14_0751_a8f467c3.md '벗어난 판단', handoff/agents/planner/2026-12-14_0738_ae7ee5ee.md.
+### 189. 기관장 수집 후속 — 한국수치모델개발원(박훈 원장) 적재 뒤 남은 확인 (12-14) [담당: data-auditor(sonnet) → 메인 / security(opus)]
+- 현재: 수집·로컬 적재 끝(학력4·경력15·사진, 75a33ab5·2c382bb9). load_heads.py가 경력 시작·끝·재직중을 보내게 고침(서버가 경력 시작 연월 필수 — 11-20 규칙). 남은 것: ①2020-01 이후 경력(KIAPS 단장 기간 등) 미확인 ②지자체 120건 경력이 같은 문제로 빠졌는지 확인·재적재 ③개발원 레코드 contractEnd에 공고일이 들어간 듯(낙찰 결과 재확인) ④.gitignore `**/heads.json`과 실제 추적 상태 불일치 ⑤사진 공공누리 조건 미확인(로컬 전용 유지).
+- 다음 한 걸음: data-auditor가 로컬 DB 기관장 경력 0건인 기관 수를 세어 ② 판정 + ③ 낙찰 결과 대조 → 필요하면 load_heads 재적재. ④⑤는 security가 볼 때 같이. 시연 PC 적재는 docs/시험안내/2026-12-14_1346_main_수치모델개발원_기관장.html 절차.
+- 자세히: handoff/2026-12-14_summary.md `## Session 14:10`, 출처 kiaps.org/about/greetings·기상청 2020-01-20 보도자료(대전지방기상청 notice 10928), 관련 77절 '기관장 프로필 과제'.

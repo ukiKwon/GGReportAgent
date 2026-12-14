@@ -13,6 +13,7 @@
 5. NEXT 187 탈락 마무리 후속: planner(결과 바꿀 때 팀장 재알림) + qa(롤백 시험).
 6. 176 3차(prep.js, 2·4 화면 적용 뒤): handoff/agents/frontend-dev/2026-12-12_2334_a3193fb3.md 6절, handoff/agents/design-reviewer/2026-12-13_0846_ab1d7c01.md.
 7. 작은 것: 182 샘플 약정 정리(handoff/agents/planner/2026-12-13_0949_a586ecfb.md, handoff/agents/data-auditor/2026-12-13_1202_ab8d8a6c.md), 164 ReDoS·174 SCHEMA_PROBES 061(커밋 여부 먼저), 보안 이월 P1·P2(handoff/agents/security/ 12-13 20시대).
+8. NEXT 189 기관장 수집 후속(다른 일과 안 겹침, 1~7 사이 빈 시간에): data-auditor가 지자체 120건 경력 누락 여부·개발원 contractEnd 확인 → 필요하면 load_heads 재적재. 시연 PC 적재 절차 docs/시험안내/2026-12-14_1346_main_수치모델개발원_기관장.html. 근거 summary `## Session 14:10`.
 
 ### 2. 답 대기 질문 (장부 handoff/questions.json)
 - 지금 막는 질문 없음. Q-2026-12-13-stage-kpi·stage-watch-count는 182 뒤 다시 판단. 12-13 목표·관심 질문(goal-team-scope·goal-watch-coexist·문구 4개)은 장부 확인.

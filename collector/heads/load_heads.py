@@ -5,6 +5,7 @@
 - 사진: photo.url(https)을 data/collector/head-photo-src/ 에 내려받아(git 제외) photo.license 로 올린다.
   서버는 PHOTO_LICENSE 코드 중 ENABLED=1 인 것만 받는다 — 공공누리 표시가 없는 사진은 로컬 전용 코드(LOCAL_ONLY,
   kgi-ggreport-web/tools/db/local-only/)를 적용한 DB에서만 들어간다. 내부망 반입 대상이 아니다.
+- 학력·경력 칸(edu·career)은 글자 또는 {"value","from","to","current"} 로 쓴다. 경력은 서버가 시작 연·연월(from)을 필수로 받는다. items_source 로 칸 출처를 따로 둘 수 있다.
 - 등록 사번은 시험 계정(영업팀원 3918264). 자기신고 사번이라 서버는 '검증 안 됨'으로 기록한다.
 """
 
