@@ -452,7 +452,7 @@ test('proposeGate(11-19): 올해 목표 기관은 공고 전에도 confirm — �
   assert.strictEqual(st(r(-3, { receiveTo: plus(5) }), goals(Y)), '');         // 공고 중은 상태 줄 없음
   assert.strictEqual(dash.proposeEarly(r(-9, { receiveTo: plus(-1) }), { today: TODAY, snap: null, goals: goals(Y) }), false);   // 공고 전 안내와 겹치지 않는다
   const html = dash.actParts({ name: '영천시청' }, { act: 'confirm', board: true, confirm: true, status: 'past' }).confirm;
-  assert.ok(html.indexOf('접수 기간이 지난 것으로 기록돼 있습니다') > 0 && html.indexOf('aria-describedby="db-cf-d"') > 0);
+  assert.ok(html.indexOf('접수 기간이 지난 것으로 기록돼 있습니다') > 0 && html.indexOf('영천시청의 제안 사전준비를 시작합니다.') < 0);   // 12-15: 상태 줄이 있으면 그 줄만
 });
 
 test('dash.setGoals·isGoalRec·proposeEarly: 올해 응답만 담고, 안내는 예외로 열렸을 때만', function () {
@@ -534,26 +534,27 @@ test('actHtml: 서버 없음은 버튼 없이 안내, 권한 밖은 한 줄 안�
   const none = dash.actHtml(it, { act: 'none', role: '영업부장' });
   assert.ok(none.indexOf('제안 사전준비는 영업팀·영업팀장이 합니다.') >= 0 && none.indexOf('id="db-cf"') < 0);
   const cf = dash.actHtml(it, { act: 'confirm', confirm: true, board: true });
-  assert.ok(cf.indexOf('부산광역시를 제안 대상으로 확정합니다.') >= 0);
+  assert.ok(cf.indexOf('부산광역시의 제안 사전준비를 시작합니다.') >= 0);
   assert.ok(cf.indexOf('id="db-do"') >= 0 && cf.indexOf('id="db-cancel"') >= 0);
 });
 
-test('actHtml(11-25): 확정 확인 상자 = 본문 1·2(+공고 전이면 평문 본문 3), 굵은 경고·[계속 진행]·주황 테두리 없음, [시작하고 이동]', function () {
+test('actHtml(12-15): 확정 확인 상자 = 공고 전이면 그 한 문장만, 아니면 상태 줄 또는 시작 한 줄, 설명 문장 없음, [시작하기][취소]', function () {
   const it = dash.model([rec('부산광역시', '26', 40)], TODAY).upcoming[0];
   const e = dash.actHtml(it, { act: 'confirm', confirm: true, early: true, board: true });
-  assert.ok(e.indexOf('class="db-confirm" role="group" aria-labelledby="db-cf-t" aria-describedby="db-cf-d"') >= 0);
-  assert.ok(e.indexOf('<span id="db-cf-t">부산광역시를 제안 대상으로 확정합니다. 확정하면 [영업추진 준비 › 대시보드]의 이 기관 화면으로 넘어갑니다. 그 화면에서 담당자를 정하면 사전준비가 시작되고, 영업팀장(팀장이 직접 시작하면 영업부장)에게 알림이 갑니다.</span>') >= 0);
-  assert.ok(e.indexOf('<span class="db-cf-b" id="db-cf-d">아직 입찰 공고 전인 기관입니다. 공고가 나면 일정을 다시 확인하세요.</span>') >= 0);
-  assert.ok(e.indexOf('id="db-do">시작하고 이동</button><button type="button" id="db-cancel">취소</button>') >= 0);
-  ['계속 진행', '확정하기', 'db-cf-warn', 'early', '아직 공고 확인 전입니다', '개설 신청', '취소할 수 있습니다'].forEach(function (s) { assert.ok(e.indexOf(s) < 0, s); });
+  assert.ok(e.indexOf('class="db-confirm" role="group" aria-labelledby="db-cf-t"><span id="db-cf-t">아직 입찰 공고 전인 기관입니다. 공고 내용이 다르면 공고 현황을 먼저 수정하시고 계속 진행해주세요.</span>') >= 0);
+  assert.ok(e.indexOf('id="db-do">시작하기</button><button type="button" id="db-cancel">취소</button>') >= 0);
+  assert.strictEqual(dash.prepConfirmBody('부산광역시', true, 'past'), dash.PREP_BODY3);   // 공고 전이 먼저
+  assert.strictEqual(dash.prepConfirmBody('부산광역시', false, 'nobid'), dash.PREP_STATUS_NOTE.nobid);
+  assert.strictEqual(dash.prepConfirmBody('부산광역시', false, ''), '부산광역시의 제안 사전준비를 시작합니다.');
+  ['>계속 진행<', '확정하기', 'db-cf-warn', 'early', '아직 공고 확인 전입니다', '개설 신청', '취소할 수 있습니다', '제안 대상으로 확정합니다', '알림이 갑니다', 'db-cf-d'].forEach(function (s) { assert.ok(e.indexOf(s) < 0, s); });
   assert.ok(dash.actHtml(it, { act: 'confirm', confirm: true, early: true, board: true, busy: true }).indexOf('id="db-do" disabled>시작하는 중…</button>') >= 0);
-  const n = dash.actHtml(it, { act: 'confirm', confirm: true, board: true });   // 공고 후: 본문 3 없음
-  assert.ok(n.indexOf('class="db-confirm" role="group" aria-labelledby="db-cf-t"><span') >= 0 && n.indexOf('db-cf-d') < 0 && n.indexOf('공고 전인 기관') < 0 && n.indexOf('id="db-do">시작하고 이동</button>') >= 0);
+  const n = dash.actHtml(it, { act: 'confirm', confirm: true, board: true });   // 공고 후: 시작 한 줄
+  assert.ok(n.indexOf('class="db-confirm" role="group" aria-labelledby="db-cf-t"><span id="db-cf-t">부산광역시의 제안 사전준비를 시작합니다.</span>') >= 0 && n.indexOf('db-cf-d') < 0 && n.indexOf('공고 전인 기관') < 0 && n.indexOf('id="db-do">시작하기</button>') >= 0);
   assert.ok(dash.actHtml(it, { act: 'later', confirm: true, early: true, board: true }).indexOf('db-confirm') < 0);          // 관심·다른 해 목표는 act가 later라 상자가 안 열린다
   assert.ok(dash.actHtml(it, { act: 'confirm', confirm: true, early: true }).indexOf('db-confirm') < 0);   // 현황판 밖에는 상자 자체가 없다
   const closed = dash.actHtml(it, { act: 'confirm', early: true, board: true });                          // 상자 전: 안내 한 줄 + [제안 사전준비]
   assert.ok(closed.indexOf('id="db-cf"') >= 0 && closed.indexOf(dash.EARLY_WHY) >= 0 && closed.indexOf('db-cf-warn') < 0);
-  assert.strictEqual(dash.PREP_CONFIRM_GO, '시작하고 이동');
+  assert.strictEqual(dash.PREP_CONFIRM_GO, '시작하기');
   assert.strictEqual(dash.EARLY_ASK, undefined);
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   assert.ok(html.indexOf('.db-cf-warn') < 0 && html.indexOf('.db-confirm.early') < 0 && html.indexOf('.db-confirm .db-cf-b { display:block;') > 0);

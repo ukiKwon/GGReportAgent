@@ -1003,3 +1003,8 @@
 - 현재: 스켈레톤(시작화면·입찰 현황판·제안 준비 현황·작업함·결재함·기관 목록)·흔들기(dlg.invalid 공통·로그인 비밀번호 필수·대결/사용자 등록 칸 오류화·날짜 일부 입력 차단) 적용, qa 2회·security·design-reviewer·cleaner 끝, 프런트 시험 3085 통과. 사용자 시험 docs/시험안내/2026-12-15_0230_스켈레톤_로딩·입력오류흔들기.html.
 - 다음 한 걸음: ①prep.js·preptask.js 후속(제안 준비 상세 sk-kv·하위 로드·시간 제한, 사유·작성기한·제출서류 흔들기 — 다른 세션 커밋 뒤) ②results·eventsched·exechome·plans 스켈레톤 ③응답 대기 띠 위치를 오류 자리 아래로(기획: 00_공통 띠 우선순위) ④관리 폼 오류 줄 label 밖(F7)·headcard 사유 describedby·결재함 실패 문구 ⑤작업함·결재함 계정 전환 경합(기존 문제 R1).
 - 자세히: 지시서 handoff/agents/frontend-dev/2026-12-15_0033_a06cb273.md 8절·2026-12-15_0033_a6eca654.md 6·7절 / qa handoff/agents/qa-verifier/ 12-15 보고 2건 / design 대조 handoff/agents/design-reviewer/ 12-15 PUSH-GATE 보고 6·7절 / 시안 docs/design/2026-12-14_{스켈레톤로딩,입력오류흔들기}_시안.html.
+
+### 199. 12-15 시험 후 요청 7건(기관장 경력 양식·확정 팝업·이사회 비대상·배정 선택·결재자 문구·공고 마감일 직접 입력) [담당: frontend-dev·backend-dev]
+- 현재: 요청 정본 handoff/agents/history/2026-12-14_밤3_사용자답_빈표·재알림·추측표기·기관정보출처.md 56~64행. 규칙 문안·질문(Q-3 이사회 비대상 범위, Q-6 디자이너 결재자)은 planner handoff/agents/planner/2026-12-15_0109_a080676b.md, 서버 원인·패치는 backend-dev handoff/agents/backend-dev/2026-12-15_0109_aa55c2aa.md, 프런트 조사 handoff/agents/frontend-dev/2026-12-15_0109_a85bc7fb.md. 화면규칙 갱신안은 반영 끝(12-15, 입찰 현황판·기관 상세·00_업무흐름·이사회 자료 작성). 수집기 `--resync-career`(IMPORT 줄 한정) 추가됨 — 서버 호출·재적재는 아직 안 함.
+- 다음 한 걸음: Q-3 답 전에는 '작성 중·개최일만 있음'까지 보관+이력으로 구현(backend A안) → 확정 팝업 문구·단추, 배정 선택 표기, '공고 마감일 직접 입력됨' 프런트 → 마포 재적재(`py -m collector.heads.load_heads --only <마포id> --resync-career`, 적용 전 GET …/head 응답 보관) → 사용자가 0110 시험 안내 다시 확인.
+- 자세히: 5번(대리A 후보 안 보임)은 버그가 아니라 규칙(영업팀 역할은 후보 아님, backend 보고 항목 5) — 정책 변경이면 기획 결정 먼저. 이사회 비대상 해제는 보안 C4 ⓐ를 대체하므로 security 한 번.

@@ -1,6 +1,6 @@
 import unittest
 
-from collector.heads.load_heads import _career_value, _item_body, career_item
+from collector.heads.load_heads import _career_value, _item_body, _needs_resync, career_item
 
 
 class CareerItemTest(unittest.TestCase):
@@ -39,6 +39,14 @@ class CareerItemTest(unittest.TestCase):
     def test_item_body_sends_period_unknown(self):
         b = _item_body(1, "CAREER", {"value": "A", "period_unknown": True}, "s")
         self.assertTrue(b["period_unknown"])
+
+    def test_resync_targets_only_import_without_from(self):
+        t = "민선 7기 마포구청장(2018.07~2022.06)"
+        self.assertTrue(_needs_resync({"origin": "IMPORT", "value": t}))
+        self.assertFalse(_needs_resync({"origin": "MANUAL", "value": t}))
+        self.assertFalse(_needs_resync({"origin": "IMPORT", "value": t, "from": "2018-07"}))
+        self.assertFalse(_needs_resync({"origin": "IMPORT", "value": "종로구의회 의원"}))
+        self.assertFalse(_needs_resync({"origin": "IMPORT", "value": "거제시장(2025 재보궐)"}))
 
 
 if __name__ == "__main__":

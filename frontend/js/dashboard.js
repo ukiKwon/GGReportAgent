@@ -486,9 +486,14 @@
   // 버튼이 없을 때 db-why 한 줄(actHtml이 쓴다)
   dash.EARLY_WHY = '올해 목표 기관이라 공고 전에도 제안 사전준비를 시작할 수 있습니다.';
   // 확정 확인 상자 문구(사용자 11-25): 굵은 경고·[계속 진행] 분기는 없앴다 — 공고 전이면 평문 한 줄(본문 3)만 더한다. 한 곳에서 정해 현황판 툴바·상세 팝업이 같은 말을 쓴다.
-  dash.PREP_CONFIRM_GO = '시작하고 이동';
-  dash.PREP_BODY2 = '확정하면 [영업추진 준비 › 대시보드]의 이 기관 화면으로 넘어갑니다. 그 화면에서 담당자를 정하면 사전준비가 시작되고, 영업팀장(팀장이 직접 시작하면 영업부장)에게 알림이 갑니다.';
-  dash.PREP_BODY3 = '아직 입찰 공고 전인 기관입니다. 공고가 나면 일정을 다시 확인하세요.';
+  // 12-15 사용자: 단추 [시작하기]가 왼쪽·[취소]가 오른쪽. 넘어감·담당자·알림 설명 문장은 화면에서 빼고 화면규칙으로 옮겼다.
+  dash.PREP_CONFIRM_GO = '시작하기';
+  dash.PREP_BODY3 = '아직 입찰 공고 전인 기관입니다. 공고 내용이 다르면 공고 현황을 먼저 수정하시고 계속 진행해주세요.';
+  // 순수: 확인 상자 본문 — 공고 전이면 그 한 문장만, 아니면 공고 상태 사실 한 줄(있으면), 없으면 '<기관>의 제안 사전준비를 시작합니다.'
+  dash.prepConfirmBody = function (name, early, status) {
+    if (early) return dash.PREP_BODY3;
+    return (status && dash.PREP_STATUS_NOTE[status]) || (String(name == null ? '' : name) + '의 제안 사전준비를 시작합니다.');
+  };
   dash.CONFIRM_WHY = {
     later: '공고 전에도 제안 사전준비를 시작할 수 있습니다. 시작 버튼이 보이지 않으면 기능 설정을 확인해 주세요.',
     closed: '이번 회차 공고가 끝났습니다.',
@@ -1144,10 +1149,8 @@
   }
   // 확정 확인 상자(현황판 상세 팝업 = popup, 상세 칸 = 아님). 본문 1·2, 공고 전이면 평문 본문 3 — 굵은 경고·[계속 진행]은 없다.
   function confirmBoxHtml(it, c, popup) {
-    const b3 = c.early ? dash.PREP_BODY3 : (c.status && dash.PREP_STATUS_NOTE[c.status]) || '';   // 본문 3: 공고 전이면 안내, 목표 기관의 공고 상태가 있으면 사실 한 줄
-    return '<div class="db-confirm' + (popup ? ' dm-confirm' : '') + '"' + (popup ? ' id="dm-confirm"' : '') + ' role="group" aria-labelledby="db-cf-t"' + (b3 ? ' aria-describedby="db-cf-d"' : '') + '><span id="db-cf-t">' +
-      esc(it.name) + dash.josaEul(it.name) + ' 제안 대상으로 확정합니다. ' + esc(dash.PREP_BODY2) + '</span>' +
-      (b3 ? '<span class="db-cf-b" id="db-cf-d">' + esc(b3) + '</span>' : '') +
+    return '<div class="db-confirm' + (popup ? ' dm-confirm' : '') + '"' + (popup ? ' id="dm-confirm"' : '') + ' role="group" aria-labelledby="db-cf-t"><span id="db-cf-t">' +
+      esc(dash.prepConfirmBody(it.name, c.early, c.status)) + '</span>' +
       '<div class="db-act-row"><button type="button" class="db-next" id="db-do"' + (c.busy ? ' disabled' : '') + '>' + (c.busy ? '시작하는 중…' : esc(dash.PREP_CONFIRM_GO)) + '</button><button type="button" id="db-cancel">취소</button></div></div>';
   }
 

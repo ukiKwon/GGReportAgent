@@ -344,7 +344,7 @@
 
   // ── 확인 창(dlg.confirm) · 화면 상태 줄(dlg.line) — alert()/confirm() 대체(11-23) ──────────
   // dlg.confirm(opts) → Promise<boolean>. 되돌리기 어려운 확인(결재 제출·반려·첨부 삭제)용.
-  // opts: { title, text('\n' 줄바꿈 가능), go: '실행 동사', cancel: '취소', danger: bool, focusGo: bool, doc }
+  // opts: { title, text('\n' 줄바꿈 가능), go: '실행 동사', cancel: '취소', danger: bool, focusGo: bool, goFirst: bool(실행을 왼쪽에), doc }
   // [취소][실행] 순서(쓰는 창 [취소][저장]과 같게, Q-2026-11-19-82), 첫 포커스는 안전한 쪽([취소]). Esc·바깥 클릭·[취소]는 false. .dlg 알림 마크업 하나를 body에 만들어 재사용한다.
   function buildConfirm(doc) {
     const mk = function (tag, cls) { const n = doc.createElement(tag); if (cls) n.className = cls; return n; };
@@ -380,6 +380,8 @@
     st.go.textContent = o.go || '확인';
     st.go.className = o.danger ? 'dlg-danger' : 'dlg-go';
     st.cancel.textContent = o.cancel || '취소';
+    const ft = st.go.parentNode;   // goFirst: 실행 단추를 왼쪽에(기본은 [취소][실행], 첫 포커스는 늘 [취소])
+    if (ft) ft.insertBefore(o.goFirst ? st.go : st.cancel, o.goFirst ? st.cancel : st.go);
     return new Promise(function (resolve) {
       st.resolve = resolve; st.result = false;
       dlg.open(ov, {

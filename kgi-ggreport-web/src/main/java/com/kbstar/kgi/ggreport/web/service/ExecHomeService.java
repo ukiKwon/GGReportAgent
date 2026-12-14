@@ -232,7 +232,7 @@ public class ExecHomeService {
             m.put("institution_name", p.getInstitutionName());
             m.put("bid_subject_name", BidSubjects.label(p));
             m.put("assignee_names", s.names);
-            boolean propStarted = s.proposalDue && !itItems.selectActiveEmpsAll(p.getBidCaseId()).isEmpty();   // 제안서 1단계 완료(규칙)
+            boolean propStarted = s.proposalDue;   // 제안서 1단계 완료 = 작성기한만(12-15 사용자: 작성 담당자 배정은 선택)
             m.put("step_cd", PrepSteps.currentStep(s.states, propStarted));   // 없으면 null
             // 12-12 — 기관 상세와 같은 16단계 기준(대상 아님도 끝난 단계, 분모 16 고정). 키 이름은 그대로.
             int[] g = PrepSteps.detailProgress(s.states, propStarted, facts.writeOk(p.getBidCaseId()),

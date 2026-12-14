@@ -54,9 +54,9 @@ test('popupHtml(11-19 저녁 4-4·11-25): 머리 줄 [주버튼] ┃ [×] 순서
   const c = dash.popupHtml(it, Object.assign({}, o, { confirm: true }));
   assert.ok(c.bar.indexOf('id="db-cf" disabled') > 0 && c.note.indexOf('id="dm-confirm"') > 0 && c.note.indexOf('id="db-do"') > 0 && c.note.indexOf('id="db-cancel"') > 0);
   assert.ok(c.note.indexOf('id="db-cf"') < 0);   // 확인 상자 안에는 [제안 사전준비]가 없다(머리 줄에만)
-  assert.ok(c.note.indexOf('id="db-do">시작하고 이동</button>') > 0);
+  assert.ok(c.note.indexOf('id="db-do">시작하기</button>') > 0);
   const early = dash.popupHtml(it, Object.assign({}, o, { confirm: true, early: true }));
-  assert.ok(early.note.indexOf('class="db-confirm dm-confirm"') > 0 && early.note.indexOf('아직 입찰 공고 전인 기관입니다. 공고가 나면 일정을 다시 확인하세요.') > 0 && early.note.indexOf('계속 진행') < 0 && early.note.indexOf('early') < 0);
+  assert.ok(early.note.indexOf('class="db-confirm dm-confirm"') > 0 && early.note.indexOf('아직 입찰 공고 전인 기관입니다. 공고 내용이 다르면 공고 현황을 먼저 수정하시고 계속 진행해주세요.') > 0 && early.note.indexOf('>계속 진행<') < 0 && early.note.indexOf('early') < 0);
   const off = dash.popupHtml(it, { act: 'confirm', role: '영업팀', today: TODAY, nameId: 'dm-name', goal: true });   // 지도 팝업·포털 상세 등 현황판 밖
   assert.ok(off.bar.indexOf('id="db-cf"') < 0 && off.bar.indexOf('id="db-board"') > 0 && off.bar.indexOf('목표 기관</span>') > 0 && off.bar.indexOf('id="db-board"') < off.bar.indexOf('class="dm-sep"') && off.note === '');
   const op = dash.popupHtml(it, { act: 'open', today: TODAY });

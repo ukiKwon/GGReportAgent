@@ -46,16 +46,27 @@ test('STEPS: 제안서 작성 구간은 4단계, 이름·id, 옛 6단계 id는 �
   assert.strictEqual(stepOf('PREP_WRITE').tasks.join(','), 'T4');
 });
 
+test('1단계 완료 조건(12-15): 제안서 담당자는 선택(끝남에 세지 않음), 제출 마감일이 있어야 끝남, 담당자 줄은 (선택) 표시', function () {
+  const s = stepOf('PREP_PLAN');
+  const v = function (p4) { return view({ prep4: p4 }); };
+  assert.strictEqual(pt.p4Done(s, v({ asg: 0, due: { state: 'ok', date: '' } })), false);
+  assert.strictEqual(pt.p4Done(s, v({ asg: 0, due: { state: 'ok', date: '2026-12-18' } })), true);
+  assert.strictEqual(pt.p4Done(s, v({ asg: -1, due: { state: 'ok', date: '2026-12-18' } })), true);
+  const h = pt.condChecksHtml(pt.p4Checks(s, v({ asg: 0, due: { state: 'ok', date: '' } })));
+  assert.strictEqual((h.match(/ts-chk-opt/g) || []).length, 1);
+  assert.ok(h.indexOf('제안서 담당자<span class="ts-chk-opt"> (선택)</span>') > 0);
+});
+
 test('1단계 완료 조건: 제안서 담당자 1명 이상 + 제출 마감일, 읽을 수 없으면 완료로 세지 않고 \'확인할 수 없음\'', function () {
   const s = stepOf('PREP_PLAN');
   const v = function (p4) { return view({ prep4: p4 }); };
   assert.strictEqual(pt.p4Done(s, v({ asg: 1, due: { state: 'ok', date: '2026-12-18' } })), true);
   assert.deepStrictEqual(lines('PREP_PLAN', v({ asg: 2, due: { state: 'ok', date: '2026-12-18' } })), [['제안서 담당자', '배정 2명', true], ['제출 마감일', '2026-12-18', true]]);
-  assert.strictEqual(pt.p4Done(s, v({ asg: 0, due: { state: 'ok', date: '2026-12-18' } })), false);
+  assert.strictEqual(pt.p4Done(s, v({ asg: 0, due: { state: 'ok', date: '2026-12-18' } })), true);   // 12-15: 담당자는 선택
   assert.strictEqual(lines('PREP_PLAN', v({ asg: 0, due: { state: 'ok', date: '' } }))[0][1], '아직 배정 없음');
   assert.strictEqual(lines('PREP_PLAN', v({ asg: 0, due: { state: 'ok', date: '' } }))[1][1], '아직 정하지 않음');
   const unk = v({ asg: -1, due: { state: 'ok', date: '2026-12-18' } });
-  assert.strictEqual(pt.p4Done(s, unk), false);
+  assert.strictEqual(pt.p4Done(s, unk), true);   // 12-15: 담당자를 못 읽어도 선택 줄이라 마감일만 보고 끝남
   assert.strictEqual(lines('PREP_PLAN', unk)[0][1], '확인할 수 없음');
   const unk2 = v({ asg: 2, due: { state: 'unknown' } });
   assert.strictEqual(pt.p4Done(s, unk2), false);
@@ -181,6 +192,9 @@ test('1단계 본문: 수기 제출일과 읽기 전용 공고 제출일, 사전
   const manual = pt.dueBoxHtml({ pd: manualPd });
   assert.ok(manual.includes('<input id="pd-final-date" type="date" value="" aria-describedby="pd-final-err pd-final-hint">'));
   assert.ok(manual.includes('data-act="pd-final-save"') && manual.includes('<span class="pa-err" id="pd-final-hint">공고 마감일 미확인'));
+  const manualSet = pt.dueBoxHtml({ pd: { state: 'ok', d: Object.assign({}, PD_OK.d, { final_submit_due: { notice_date: null, plan_date: '2026-12-20', rev_no: 1, can_edit: true } }) } });   // 12-15: 직접 입력됨(파랑)
+  assert.ok(manualSet.includes('<span class="pa-info" id="pd-final-hint">공고 마감일 직접 입력됨') && !manualSet.includes('미확인'));
+  assert.ok(!pt.dueBoxHtml({ pd: PD_OK, row: { proposal_prep: { submit: { due_notice: '2026-12-22' } } } }).includes('pd-final-hint'));   // 공고 확인값이 있으면 힌트 없음
   const missing = pt.dueBoxHtml({ pd: Object.assign({}, manualPd, { finalErr: pt.T.p4.finalDueNeed }) });
   assert.ok(missing.includes('aria-invalid="true"') && missing.includes('제안서 공고 마감일을 입력하세요.'));
   const withNotice = pt.dueBoxHtml({ pd: PD_OK, row: { proposal_prep: { submit: { due_notice: '2026-12-22', submitted_on: '2026-12-19' } } } });

@@ -133,11 +133,41 @@ def _photo(rec) -> tuple[str, bytes] | None:
     return name, path.read_bytes()
 
 
+def _needs_resync(it: dict) -> bool:
+    """재맞춤 대상: 수집(IMPORT)·시작 칸 비었음·글자 끝이 연·월 범위 괄호. 손 입력(MANUAL) 줄은 제외."""
+    return (it.get("origin") == "IMPORT" and not it.get("from")
+            and bool(_PERIOD_TAIL.search(it.get("value") or "")))
+
+
+def _resync_career(a, inst, hid, d, h, src, count) -> None:
+    """대상 줄을 무효 처리하고 같은 글자 줄을 새 규칙(career_item)으로 다시 넣는다."""
+    redo = set()
+    for it in d["head"].get("career") or []:
+        if not _needs_resync(it) or not it.get("item_id"):
+            continue
+        s1, _ = _req(a.base, "POST", f"/institutions/{inst}/head/items/{it['item_id']}/void",
+                     {"reason": "수집 경력 표기 규칙 재적용"}, "item_void")
+        if s1 < 300:
+            redo.add((it.get("value") or "").strip())
+        else:
+            count["item_fail"] += 1
+    for v in h.get("career", []):
+        text = (v.get("value") if isinstance(v, dict) else v) or ""
+        if text.strip() in redo:
+            s2, r2 = _req(a.base, "POST", f"/institutions/{inst}/head/items",
+                          _item_body(hid, "CAREER", _career_value(v, h.get("position", "")), src), "item_add")
+            if s2 >= 300:
+                count["item_fail"] += 1
+                print("  칸 실패", inst, "CAREER", s2, r2.get("code"))
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default="http://localhost:8080")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--only")
+    ap.add_argument("--resync-career", action="store_true",
+                    help="이미 적재된 수집(IMPORT) 경력 중 기간 칸이 비고 끝 괄호가 연·월 범위인 줄만 무효 처리 뒤 새 규칙으로 다시 넣는다(손 입력 줄은 건드리지 않음)")
     a = ap.parse_args(argv)
     heads = json.loads(DATA.read_text(encoding="utf-8"))["heads"]
     if a.only:
@@ -158,6 +188,8 @@ def main(argv=None) -> int:
             has_photo = bool(d["head"].get("photo"))
             if not a.dry_run and d["head"].get("name") == h["name"]:          # 같은 사람이고 서버 칸이 비었으면 학력·경력만 채운다
                 src = h.get("items_source") or h["source"]
+                if a.resync_career:
+                    _resync_career(a, inst, hid, d, h, src, count)
                 for fc, key, vals in (("EDU", "education", h.get("edu", [])), ("CAREER", "career", h.get("career", []))):
                     if d["head"].get(key):
                         continue

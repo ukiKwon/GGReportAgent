@@ -82,13 +82,12 @@ test('B1 담당자 추가 창 표: 선택|소속|이름|업무|승인할 사람,
   assert.ok(h.indexOf('<td>—</td><td>&lt;b&gt;최&lt;/b&gt;</td>') > 0, '소속 없으면 —, 이름은 이스케이프');
 });
 
-test('B2 배정 상자 배치: 상자에는 [+ 담당자 추가]와 결재자 문구, 후보 표·[배정 요청]은 없다', function () {
+test('B2 배정 상자 배치: 상자에는 [+ 담당자 추가]만(결재자 문구 없음, 12-15), 후보 표·[배정 요청]은 없다', function () {
   const a = acc('SALES_ASSIGNEE', null, null, { enabled: true, reason: '' });
   const d = pa.parseAssignees({ assignees: [], pending: [], max_assignees: 10, can_request: true,
     candidates: [{ emp_no: 'E3', name: '이디자', kind_cd: 'DS', approver_name: '한결재', approver_resolved: true }] });
   const h = pa.assignBoxHtml(a, { assign: { id: 'B1', state: 'ok', d: d }, sel: [], skip: false });
-  const btn = h.indexOf('id="pa-asg-open"'), note = h.indexOf('결재자: 대상이 속한 팀의 팀장이');
-  assert.ok(btn > 0 && note > btn, '[+ 담당자 추가] → 결재자 문구');
+  assert.ok(h.indexOf('id="pa-asg-open"') > 0 && h.indexOf('결재자:') < 0, '[+ 담당자 추가]만, 결재자 문구 없음');
   assert.ok(h.indexOf('id="pa-cand"') < 0 && h.indexOf('id="pa-asg-go"') < 0);
   assert.strictEqual((h.match(/작성 담당자 배정/g) || []).length, 1, '상자 머리 한 번뿐');
 });

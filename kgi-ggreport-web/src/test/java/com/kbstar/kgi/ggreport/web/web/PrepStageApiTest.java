@@ -361,19 +361,31 @@ public class PrepStageApiTest {
     // ── 바꾸기 규칙 ──────────────────────────────────────────────────
 
     @Test
-    public void 이사회_자료가_작성_중이면_대상_아님은_409_BOARD_DOC_DRAFT_결재_중이면_IN_FLIGHT() throws Exception {
+    public void 이사회_자료가_결재_중이면_대상_아님은_409_BOARD_DOC_IN_FLIGHT_작성_중이면_통과() throws Exception {
         String bid = opened(INST);
-        setSnap(material(bid, 2026), 1);   // 상태 PREP + 저장본 있음(12-11 (10)-5 — 버전 0 자료는 막지 않는다)
-        MvcResult draft = hold(bid, "BOARD", "NON_TARGET", 0);
-        assertEquals(409, draft.getResponse().getStatus());
-        assertTrue(text(draft).contains("BOARD_DOC_DRAFT"));
-        jdbc.update("UPDATE BOARD_MATERIAL SET STATUS_CD='DRAFT' WHERE BID_CASE_ID=?", bid);
-        assertTrue(text(hold(bid, "BOARD", "NON_TARGET", 0)).contains("BOARD_DOC_DRAFT"));
+        setSnap(material(bid, 2026), 1);   // 상태 PREP + 저장본 있음
         jdbc.update("UPDATE BOARD_MATERIAL SET STATUS_CD='SUBMITTED' WHERE BID_CASE_ID=?", bid);
         MvcResult sub = hold(bid, "BOARD", "NON_TARGET", 0);
         assertEquals(409, sub.getResponse().getStatus());
         assertTrue(text(sub).contains("BOARD_DOC_IN_FLIGHT"));
         assertEquals(0, rows(bid));
+        jdbc.update("UPDATE BOARD_MATERIAL SET STATUS_CD='DRAFT' WHERE BID_CASE_ID=?", bid);
+        MvcResult draft = hold(bid, "BOARD", "NON_TARGET", 0);
+        assertEquals(text(draft), 200, draft.getResponse().getStatus());
+        assertEquals(1, rows(bid));
+    }
+
+    @Test
+    public void 비대상으로_바꿔도_작성_중_자료는_그대로_남고_되돌리면_이어진다() throws Exception {
+        String bid = opened(INST);
+        setSnap(material(bid, 2026), 1);   // 상태 PREP + 저장본 1
+        MvcResult off = hold(bid, "BOARD", "NON_TARGET", 0);
+        assertEquals(text(off), 200, off.getResponse().getStatus());
+        assertEquals(1, count("SELECT COUNT(*) FROM BOARD_MATERIAL WHERE BID_CASE_ID=?", bid));
+        assertEquals(1, count("SELECT COUNT(*) FROM BOARD_MATERIAL WHERE BID_CASE_ID=? AND STATUS_CD='PREP' AND CUR_SNAP=1", bid));
+        MvcResult on = hold(bid, "BOARD", "TARGET", 1);
+        assertEquals(text(on), 200, on.getResponse().getStatus());
+        assertEquals(1, count("SELECT COUNT(*) FROM BOARD_MATERIAL WHERE BID_CASE_ID=? AND STATUS_CD='PREP' AND CUR_SNAP=1", bid));
     }
 
     @Test

@@ -2989,10 +2989,8 @@
     if (!s.on) { flash(s.why, '', 'info'); return; }   // 꺼짐: 아무것도 실행하지 않고 이유만 상태 줄에
     if (s.open) { if (!openPrepOf(s.e.id)) flash(prepFailMsg(s.e.id, '이 기관의 사전준비 건을 열지 못했습니다. 메뉴의 [영업추진 준비 › 대시보드]에서 여세요.')); return; }
     if (!root.dlg || !root.dlg.confirm) return;
-    const e = s.e, lines = [e.name + tc.eul(e.name) + ' 제안 대상으로 확정합니다.', dash.PREP_BODY2];   // 상세 팝업의 확인 상자와 같은 문구(dashboard.js 한 곳)
-    if (s.early) lines.push(dash.PREP_BODY3);
-    else if (s.status && dash.PREP_STATUS_NOTE[s.status]) lines.push(dash.PREP_STATUS_NOTE[s.status]);
-    root.dlg.confirm({ title: '제안 사전준비 — ' + s.nm, text: lines.join('\n'), go: dash.PREP_CONFIRM_GO, cancel: '취소' }).then(function (ok) {
+    const e = s.e, text = dash.prepConfirmBody(e.name, s.early, s.status);   // 상세 팝업의 확인 상자와 같은 문구(dashboard.js 한 곳)
+    root.dlg.confirm({ title: '제안 사전준비 — ' + s.nm, text: text, go: dash.PREP_CONFIRM_GO, cancel: '취소', goFirst: true }).then(function (ok) {
       if (ok && host) doPrepStart(e);
     });
   }

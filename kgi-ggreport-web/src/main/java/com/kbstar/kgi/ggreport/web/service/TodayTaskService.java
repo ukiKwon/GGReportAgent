@@ -218,7 +218,7 @@ public class TodayTaskService {
                 }
                 String ptDate = in.plan.get(TodayTasks.PT);
                 PrepPlanDate pp = pl.get(TodayTasks.MS_INTERNAL);
-                boolean planOk = pp != null && pp.getPlanDate() != null && !itItems.selectActiveEmpsAll(bid).isEmpty();   // ExecHomeService.cases 236행과 같은 판정
+                boolean planOk = pp != null && pp.getPlanDate() != null;   // ExecHomeService.cases 의 propStarted 와 같은 판정(작성기한만 — 12-15 작성 담당자 배정은 선택)
                 boolean apprOk = f.apprOk(bid);
                 String phase = TodayTasks.firstOpen(TodayTasks.closed(st, planOk, f.writeOk(bid), apprOk, f.ptOk(bid, ptDate)));
                 if (phase == null) { continue; }

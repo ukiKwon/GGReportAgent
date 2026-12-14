@@ -30,7 +30,6 @@
     okViewReq: '열람 결재 요청을 올렸습니다. 승인되면 볼 수 있습니다.', okViewAuto: '열람이 허가되었습니다.', okCancel: '결재 요청을 취소했습니다.',
     asgTitle: '작성 담당자 배정', asgOff: '목표 기관이 되면 지정할 수 있습니다.', asgOffTeam: '담당자 배정은 이 건을 연 영업팀에서 합니다.', asgOffOther: '지금은 지정할 수 없습니다.', asgOffSum: '사용할 수 없음', asgLoading: '배정 현황을 불러오는 중입니다…',
     asgFail: '배정 현황을 불러오지 못했습니다.', retry: '다시 시도',
-    asgNote: '결재자: 대상이 속한 팀의 팀장이 승인합니다. 대상이 전산팀장이면 그 직속 상위자인 부장이 승인합니다(전산팀원은 전산팀장, 디자이너는 그 건의 영업팀장 승인).',
     asgPending: '결재 대기 중', asgCur: '현재 배정된 사람', asgAdd: '후보 추가', asgFull: function (n) { return '제안서 담당자는 한 건에 ' + n + '명까지 지정할 수 있습니다. 더 지정하려면 먼저 해제하세요.'; },
     asgNoCand: '지정할 수 있는 후보가 없습니다.', asgWaiting: '대기 중', asgNoLead: '승인할 사람 없음',
     asgReq: function (n) { return '배정 요청 (' + n + '명)'; }, asgReqNote: '요청하면 승인할 사람에게 결재가 갑니다.', asgReqNoteSkip: '바로 배정됩니다.',
@@ -381,7 +380,7 @@
     }
     const d = as.d, n = d.assignees.length, full = n >= d.max;
     const sum = (n > 0 ? '<span class="pa-ok" aria-hidden="true">✓</span> ' : '') + esc('배정 ' + n + ' / ' + d.max + '명' + (d.pending.length ? ' · 대기 ' + d.pending.length + '건' : ''));
-    let b = '';   // 결재자 안내(asgNote)는 시안대로 후보 표 아래·[배정 요청] 위(12-07 qa)
+    let b = '';
     if (d.pending.length) {
       b += '<p class="pa-sub">' + esc(T.asgPending) + '</p><table class="pa-tbl"><caption class="sr-only">' + esc(T.asgPending) + '</caption><thead><tr><th>' + esc(T.cols.target) + '</th><th>' + esc(T.cols.kind) + '</th><th>' + esc(T.cols.approver) + '</th><th class="pa-act-c"><span class="sr-only">동작</span></th></tr></thead><tbody>' +
         d.pending.map(function (x) {
@@ -404,8 +403,7 @@
       else {
         const pickable = pa.candidateRows(d).filter(function (r) { return !r.off; }).length;   // 후보 표·체크·[배정 요청]은 [+ 담당자 추가] 창 안으로 옮겼다(12-11)
         b += '<div class="pa-row"><button type="button" class="pa-pri" id="pa-asg-open" data-act="pa-add-open" aria-haspopup="dialog"' + (pickable ? '' : ' disabled') + '>' + esc(T.asgOpen) + '</button>' +
-          (pickable ? '' : '<span class="pa-note">' + esc(T.asgNoCand) + '</span>') + '</div>' +
-          '<p class="pa-note">' + esc(T.asgNote) + '</p>';
+          (pickable ? '' : '<span class="pa-note">' + esc(T.asgNoCand) + '</span>') + '</div>';   // 결재자 안내 문구는 화면에서 뺐다(12-15, 규칙은 화면규칙에)
       }
     }
     b += '<p class="pa-err" id="pa-asg-err" role="alert">' + esc(p.err || '') + '</p>';

@@ -426,7 +426,7 @@
     finalCols: ['파일 이름', '결재 완료일', '결재자'], goTasks: '내 작업함으로 가기',
     dueHead: '제안서 작성기한', dueSave: '저장', dueSaving: '저장 중…', dueSaved: '제안서 작성기한을 저장했습니다.', dueNeed: '작성기한을 고르세요. 이 날짜는 미정으로 둘 수 없습니다.',
     dueLoading: '마감일을 불러오는 중입니다…', dueFail: '마감일을 확인할 수 없습니다.',
-    finalDueHead: '제안서 공고 마감일', finalDueNone: '공고 마감일 미확인',
+    finalDueHead: '제안서 공고 마감일', finalDueNone: '공고 마감일 미확인', finalDueManual: '공고 마감일 직접 입력됨',
     finalDueNeed: '제안서 공고 마감일을 입력하세요.', finalDueSaved: '제안서 공고 마감일을 저장했습니다.',
     dueLate: '제안서 작성기한이 공고 마감일보다 앞서야 합니다. 작성기한을 앞당기세요.',
     dueAfterOfficial: '제안서 작성기한은 공고 마감일보다 앞선 날짜여야 합니다.',
@@ -566,7 +566,7 @@
     switch (s && s.id) {
       case 'PREP_PLAN': {
         const asg = known(f.asg) ? f.asg : -1, due = f.due && f.due.state === 'ok' ? f.due : null;
-        return [{ label: K.asgLbl, text: asg < 0 ? K.unknown : asg > 0 ? K.asgN(asg) : K.asgNone, done: asg > 0 },
+        return [{ label: K.asgLbl, text: asg < 0 ? K.unknown : asg > 0 ? K.asgN(asg) : K.asgNone, done: asg > 0, opt: true },   // 작성 담당자 배정은 선택(사용자 12-15)
           { label: K.dueLbl, text: !due ? K.unknown : due.date ? due.date : K.dueNone, done: !!(due && due.date) }];
       }
       case 'PREP_WRITE': {
@@ -589,7 +589,7 @@
       default: return [];
     }
   };
-  pt.p4All = function (checks) { return arr(checks).length > 0 && arr(checks).every(function (c) { return c.done; }); };
+  pt.p4All = function (checks) { const need = arr(checks).filter(function (c) { return !c.opt; }); return need.length > 0 && need.every(function (c) { return c.done; }); };   // opt(선택) 줄은 끝남에 세지 않는다(사용자 12-15)
   pt.p4Done = function (s, view) { return pt.p4All(pt.p4Checks(s, view)); };
 
   // ════════════════════════════════════════════════════════════════
@@ -1623,7 +1623,7 @@
     if (!list.length) return '';
     const n = list.filter(function (c) { return c.done; }).length;
     return '<div class="ts-chk ts-cond" role="group" aria-label="' + esc(G.ck.group(list.length, n)) + '"><ul>' + list.map(function (c) {
-      return '<li class="' + (c.done ? 'is-done' : 'is-open') + '">' + (c.done ? pt.CK_SVG : pt.CK_OPEN_SVG) + '<span class="ts-chk-l">' + esc(c.label) + '</span><span class="ts-chk-t">' + esc(c.text) +
+      return '<li class="' + (c.done ? 'is-done' : 'is-open') + '">' + (c.done ? pt.CK_SVG : pt.CK_OPEN_SVG) + '<span class="ts-chk-l">' + esc(c.label) + (c.opt ? '<span class="ts-chk-opt"> (선택)</span>' : '') + '</span><span class="ts-chk-t">' + esc(c.text) +
         '<span class="sr-only">' + esc(c.done ? G.ck.srDone : G.ck.srOpen) + '</span></span></li>';
     }).join('') + '</ul>' + (foot ? '<p class="ts-chk-all">' + esc(foot) + '</p>' : '') + '</div>';
   };
@@ -3357,7 +3357,8 @@
         '<button type="button" data-act="pd-save"' + (d.busy ? ' aria-disabled="true"' : '') + '>' + esc(d.busy ? K.dueSaving : K.dueSave) + '</button></div>';
     } else b = '<div class="ts-form"><span class="pa-sub">' + esc(K.dueHead) + '</span><span>' + esc(d.date || K.dueNone) + '</span></div>';
     const loading = d.state === 'loading' || (!f.canEdit && m && m.rowState === 'loading');
-    const hint = f.notice ? '' : '<span class="' + (loading ? 'pa-note' : 'pa-err') + '" id="pd-final-hint">' + esc(loading ? K.dueLoading : K.finalDueNone) + '</span>';
+    const manual = !f.notice && !loading && !!f.date;   // 공고 확인 없이 직접 입력한 날짜 — 파란 글(사용자 12-15)
+    const hint = f.notice ? '' : '<span class="' + (loading ? 'pa-note' : manual ? 'pa-info' : 'pa-err') + '" id="pd-final-hint">' + esc(loading ? K.dueLoading : manual ? K.finalDueManual : K.finalDueNone) + '</span>';
     const finalInput = '<div class="ts-form"><label class="pa-sub" for="pd-final-date">' + esc(K.finalDueHead) +
       '</label><input id="pd-final-date" type="date" value="' + esc(f.date) + '"' + (f.canEdit && !f.busy ? '' : ' readonly') +
       (f.notice ? ' data-notice="1"' : '') + (f.err ? ' aria-invalid="true"' : '') +

@@ -1836,6 +1836,7 @@
   .ts-chk li.is-done .ts-ck { color:var(--green); }
   .ts-chk li.is-open .ts-ck { color:var(--line-strong); }
   .ts-chk li.is-open .ts-chk-l { font-weight:600; }
+  .ts-chk .ts-chk-opt { font-weight:400; color:var(--muted); }   /* 선택 줄(작성 담당자 배정) 표시 */
   .ts-chk.is-stack li { display:grid; grid-template-columns:15px minmax(0,1fr); column-gap:8px; }   /* [다음] 남은 곳 창: 라벨 위·문장 아래 */
   .ts-chk.is-stack .ts-chk-l { min-width:0; }
   .ts-chk.is-stack .ts-chk-t { grid-column:2; }
@@ -1915,6 +1916,7 @@
   .pa-sec.pa-off button[disabled] { border-style:dashed; }
   .pa-strong { margin:0; font-weight:700; color:var(--fg); }
   .pa-note { margin:0; font-size:14px; color:var(--muted); }
+  .pa-info { margin:0; font-size:14px; font-weight:700; color:var(--blue); }   /* 공고 마감일 직접 입력됨 — .pa-ro와 같은 파랑 */
   .pa-sub { margin:0; font-size:14px; font-weight:700; }
   .pa-err { margin:0; min-height:0; font-size:14px; font-weight:700; color:var(--red); }
   .pa-err:empty { display:none; }

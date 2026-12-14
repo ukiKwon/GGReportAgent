@@ -45,7 +45,7 @@ import java.util.Objects;
  * [단계 3a] 5·6·7단계(재무·사업 위원회·이사회) 개최 여부 고르기(NEXT 143 단계 3a, 079 BID_PREP_STAGE). 한 줄 = 그 단계의 완전한 현재 모습 한 개정(추가 전용).
  * 순서: {@link PrepWriteGate#open}(403 → BID_PREP 잠금 → 상태 409 → 끝난 건 409) → 단계 404·본문 400 → 개정 409 STALE_STAGE → 같은 값 saved:false(STAGE_SAME) →
  * C1(이사회 비대상 진입·이탈은 IN_PROGRESS 만, 409 PLAN_LOCKED) → 바꾸기 규칙 → INSERT(PK 중복도 409) + STAGE_HOLD 감사(같은 트랜잭션).
- * 바꾸기 규칙: →NON_TARGET 은 이사회 자료가 있으면 막고(BOARD_DOC_*), 위원회는 결과가 있으면 막는다(COMMITTEE_RESULT_SET) / NON_TARGET→TARGET 은 늘 가능 /
+ * 바꾸기 규칙: →NON_TARGET 은 이사회 자료가 결재 중·확정이면 막고(BOARD_DOC_IN_FLIGHT·DONE, 작성 중 자료는 보관하고 통과 — 12-15), 위원회는 결과가 있으면 막는다(COMMITTEE_RESULT_SET) / NON_TARGET→TARGET 은 늘 가능 /
  * →UNKNOWN 은 결과·확인·완료가 없을 때만(HAS_RECORDS). 개정이 없으면 추정값(PrepSteps.hold)을 기준으로 새 개정을 만들어 옛 완료(LEGACY)가 사라지지 않게 한다.
  * 감사·접근 이력·응답에 사번·이름을 싣지 않는다. ⚠️ 사번·화면·버튼은 자기신고다.
  */
@@ -718,10 +718,11 @@ public class PrepStageService {
                     && (BoardMaterialService.PREP.equals(m.getStatusCd()) || BoardMaterialService.DRAFT.equals(m.getStatusCd()));   // 12-11 (10)-5 — 저장본 없는 빈 자료는 막지 않는다
             if (m != null && !unsaved) {
                 String st = m.getStatusCd();
-                if (BoardMaterialService.PREP.equals(st) || BoardMaterialService.DRAFT.equals(st)) {
-                    return new String[]{"BOARD_DOC_DRAFT", "작성 중인 이사회 자료가 있습니다. 자료를 정리한 뒤 바꾸세요."};
+                // 12-15 사용자 — 작성 중(PREP/DRAFT) 자료·개최일은 지우지 않고 보관한다(대상으로 되돌리면 그대로 이어진다). 결재 중·확정은 계속 막는다
+                boolean keptDraft = BoardMaterialService.PREP.equals(st) || BoardMaterialService.DRAFT.equals(st);
+                if (!keptDraft) {
+                    return new String[]{"BOARD_DOC_IN_FLIGHT", "결재 중이거나 확정된 이사회 자료가 있어 대상 아님으로 바꿀 수 없습니다."};
                 }
-                return new String[]{"BOARD_DOC_IN_FLIGHT", "결재 중이거나 확정된 이사회 자료가 있어 대상 아님으로 바꿀 수 없습니다."};
             }
             if (preps.countBoardConfirmed(bid) > 0) {   // 현재 자료는 없는데 옛 연도 확정 자료로 T5 가 완료인 경우
                 return new String[]{"BOARD_DOC_DONE", "이사회 자료가 확정되어 대상 아님으로 바꿀 수 없습니다."};
