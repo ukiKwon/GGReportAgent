@@ -54,6 +54,17 @@ def _req(base, method, path, body=None, button="refresh", files=None):
             return e.code, {}
 
 
+def _item_body(hid, fc, v, src) -> dict:
+    """칸 한 줄의 요청 본문. v 는 글자 또는 {"value","from","to","current"}(경력은 서버가 시작 연·연월을 필수로 받는다 — 11-20)."""
+    if isinstance(v, dict):
+        body = {"head_id": hid, "field_cd": fc, "value": v["value"], "source": src}
+        for k in ("from", "to", "current"):
+            if v.get(k) is not None:
+                body[k] = v[k]
+        return body
+    return {"head_id": hid, "field_cd": fc, "value": v, "source": src}
+
+
 def _photo(rec) -> tuple[str, bytes] | None:
     p = rec.get("photo") or {}
     url = p.get("url") or ""
@@ -102,7 +113,7 @@ def main(argv=None) -> int:
                         continue
                     for v in vals:
                         s2, r2 = _req(a.base, "POST", f"/institutions/{inst}/head/items",
-                                      {"head_id": hid, "field_cd": fc, "value": v, "source": src}, "item_add")
+                                      _item_body(hid, fc, v, src), "item_add")
                         if s2 >= 300:
                             count["item_fail"] += 1
                             print("  칸 실패", inst, fc, s2, r2.get("code"))
@@ -119,7 +130,7 @@ def main(argv=None) -> int:
             for fc, vals in (("EDU", h.get("edu", [])), ("CAREER", h.get("career", []))):
                 for v in vals:
                     s2, r2 = _req(a.base, "POST", f"/institutions/{inst}/head/items",
-                                  {"head_id": hid, "field_cd": fc, "value": v, "source": src}, "item_add")
+                                  _item_body(hid, fc, v, src), "item_add")
                     if s2 >= 300:
                         count["item_fail"] += 1
                         print("  칸 실패", inst, fc, s2, r2.get("code"))
