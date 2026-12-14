@@ -1,0 +1,64 @@
+-- -----------------------------------------------------------------------------
+-- kgi-ggreport-web — MySQL 미러 (110) : 이름 문자열로 복사·저장된 칼럼의 옛 이름을 109 의 새 이름('대리 A' 등)으로 같이 바꾼다 (정본 db/oracle/110, 규칙은 정본 헤더)
+-- 109 는 USERS.NAME 만 바꿨다. 이 파일은 그 이름을 문자열로 복사해 둔 25칸(담당자·결재자·쪽지·작성자·처리자 스냅샷 등)을 따라 바꾼다.
+-- 옛 이름 두 세대(김영업 등 / 1대리 등) 38개 → 새 이름 19개. 이름 문자열 완전 일치(=, utf8mb4_bin)만 — LIKE 없음. 몇 번을 돌려도 결과가 같다(새 이름으로 바뀐 뒤에는 0행).
+-- 사번 칼럼은 대상이 아니다. 제외: BID_CASES.PARTICIPATION_DECISION(JSON)·본문(CONTENT·DRAFT_CONTENT) 안의 이름. 가상 데이터 전용 — 운영 DB 에는 적용하지 않는다.
+-- 매핑은 임시 표(T110_MAP, 이 접속에서만 보이고 끝나면 사라진다)에 한 번 넣고 칼럼마다 JOIN 으로 바꾼다. 비교 쪽에 COLLATE utf8mb4_bin 을 명시해 칼럼 정렬 규칙과 달라도 오류가 나지 않는다.
+-- 되돌리기: 옛 이름이 두 세대라 한 이름으로 되돌릴 수 없다. 필요하면 새 이름 → 104 세대 이름(대리 A→1대리, 과장 A→2과장 …, 정본 헤더 참고)으로만 뒤집어 돌린다.
+-- -----------------------------------------------------------------------------
+SET NAMES utf8mb4;
+
+DROP TEMPORARY TABLE IF EXISTS T110_MAP;
+CREATE TEMPORARY TABLE T110_MAP (
+    OLD_NAME VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    NEW_NAME VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    PRIMARY KEY (OLD_NAME)
+);
+INSERT INTO T110_MAP (OLD_NAME, NEW_NAME) VALUES
+    ('김영업', '대리 A'), ('1대리', '대리 A'),
+    ('이영업', '과장 A'), ('2과장', '과장 A'),
+    ('박영업', '부장 A'), ('3부장', '부장 A'),
+    ('박디자이너', '사원 A'), ('4사원', '사원 A'),
+    ('권전산', '대리 B'), ('5대리', '대리 B'),
+    ('오전산', '과장 B'), ('6과장', '과장 B'),
+    ('정예산', '대리 C'), ('7대리', '대리 C'),
+    ('한예산', '과장 C'), ('8과장', '과장 C'),
+    ('김대표', '대표 A'), ('9대표', '대표 A'),
+    ('조본부장', '본부장 A'), ('10본부장', '본부장 A'),
+    ('안재원', '부부장 A'), ('11부부장', '부부장 A'),
+    ('정사업', '부장 B'), ('12부장', '부장 B'),
+    ('강법원', '팀장 A'), ('13팀장', '팀장 A'),
+    ('유병원', '팀장 B'), ('14팀장', '팀장 B'),
+    ('하법원', '대리 D'), ('15대리', '대리 D'),
+    ('구병원', '대리 E'), ('16대리', '대리 E'),
+    ('탁병원', '계장 A'), ('17계장', '계장 A'),
+    ('남전산', '부장 C'), ('18부장', '부장 C'),
+    ('조은우', '부부장 B'), ('19부부장', '부부장 B');
+
+UPDATE TASKS X JOIN T110_MAP M ON X.ASSIGNEE = M.OLD_NAME COLLATE utf8mb4_bin SET X.ASSIGNEE = M.NEW_NAME;
+UPDATE TASKS X JOIN T110_MAP M ON X.APPROVER = M.OLD_NAME COLLATE utf8mb4_bin SET X.APPROVER = M.NEW_NAME;
+UPDATE TASKS X JOIN T110_MAP M ON X.FINAL_APPROVER = M.OLD_NAME COLLATE utf8mb4_bin SET X.FINAL_APPROVER = M.NEW_NAME;
+UPDATE MESSAGES X JOIN T110_MAP M ON X.AUTHOR = M.OLD_NAME COLLATE utf8mb4_bin SET X.AUTHOR = M.NEW_NAME;
+UPDATE NOTIFICATIONS X JOIN T110_MAP M ON X.RECIPIENT = M.OLD_NAME COLLATE utf8mb4_bin SET X.RECIPIENT = M.NEW_NAME;
+UPDATE NOTIFICATIONS X JOIN T110_MAP M ON X.SENDER = M.OLD_NAME COLLATE utf8mb4_bin SET X.SENDER = M.NEW_NAME;
+UPDATE CHAT_MESSAGES X JOIN T110_MAP M ON X.AUTHOR = M.OLD_NAME COLLATE utf8mb4_bin SET X.AUTHOR = M.NEW_NAME;
+UPDATE BID_CASES X JOIN T110_MAP M ON X.FINALIZED_BY = M.OLD_NAME COLLATE utf8mb4_bin SET X.FINALIZED_BY = M.NEW_NAME;
+UPDATE NOTICE_FOLLOWUP X JOIN T110_MAP M ON X.HANDLER_NAME = M.OLD_NAME COLLATE utf8mb4_bin SET X.HANDLER_NAME = M.NEW_NAME;
+UPDATE NOTICE_ROUND_LOG X JOIN T110_MAP M ON X.HANDLER_NAME = M.OLD_NAME COLLATE utf8mb4_bin SET X.HANDLER_NAME = M.NEW_NAME;
+UPDATE INST_BANK_CONTRACT X JOIN T110_MAP M ON X.EDITOR_NAME = M.OLD_NAME COLLATE utf8mb4_bin SET X.EDITOR_NAME = M.NEW_NAME;
+UPDATE INST_BID_TARGET X JOIN T110_MAP M ON X.OWNER_NAME = M.OLD_NAME COLLATE utf8mb4_bin SET X.OWNER_NAME = M.NEW_NAME;
+UPDATE INST_BID_TARGET X JOIN T110_MAP M ON X.EDITOR_NAME = M.OLD_NAME COLLATE utf8mb4_bin SET X.EDITOR_NAME = M.NEW_NAME;
+UPDATE BID_PREP_CHECK X JOIN T110_MAP M ON X.ACTOR_NAME = M.OLD_NAME COLLATE utf8mb4_bin SET X.ACTOR_NAME = M.NEW_NAME;
+UPDATE INST_BID_TARGET_REQ_ITEM X JOIN T110_MAP M ON X.OWNER_NAME = M.OLD_NAME COLLATE utf8mb4_bin SET X.OWNER_NAME = M.NEW_NAME;
+UPDATE INST_BID_TARGET_REQ_ITEM X JOIN T110_MAP M ON X.REQUESTER_NAME = M.OLD_NAME COLLATE utf8mb4_bin SET X.REQUESTER_NAME = M.NEW_NAME;
+UPDATE INST_BID_TARGET_REQ_ACT X JOIN T110_MAP M ON X.ACTOR_NAME = M.OLD_NAME COLLATE utf8mb4_bin SET X.ACTOR_NAME = M.NEW_NAME;
+UPDATE INST_BID_TERM X JOIN T110_MAP M ON X.EDITOR_NAME = M.OLD_NAME COLLATE utf8mb4_bin SET X.EDITOR_NAME = M.NEW_NAME;
+UPDATE BID_PREP_PLAN X JOIN T110_MAP M ON X.ACTOR_NAME = M.OLD_NAME COLLATE utf8mb4_bin SET X.ACTOR_NAME = M.NEW_NAME;
+UPDATE BID_PREP_STAGE X JOIN T110_MAP M ON X.ACTOR_NAME = M.OLD_NAME COLLATE utf8mb4_bin SET X.ACTOR_NAME = M.NEW_NAME;
+UPDATE BID_PREP_CMT_SET X JOIN T110_MAP M ON X.ACTOR_NAME = M.OLD_NAME COLLATE utf8mb4_bin SET X.ACTOR_NAME = M.NEW_NAME;
+UPDATE BID_PREP_CMT_MEMO X JOIN T110_MAP M ON X.ACTOR_NAME = M.OLD_NAME COLLATE utf8mb4_bin SET X.ACTOR_NAME = M.NEW_NAME;
+UPDATE BID_EVENT_SCHED X JOIN T110_MAP M ON X.ACTOR_NAME = M.OLD_NAME COLLATE utf8mb4_bin SET X.ACTOR_NAME = M.NEW_NAME;
+UPDATE INST_TERM_CYCLE X JOIN T110_MAP M ON X.EDITOR_NAME = M.OLD_NAME COLLATE utf8mb4_bin SET X.EDITOR_NAME = M.NEW_NAME;
+UPDATE BID_PREP_LOST_FINISH X JOIN T110_MAP M ON X.ACTOR_NAME = M.OLD_NAME COLLATE utf8mb4_bin SET X.ACTOR_NAME = M.NEW_NAME;
+
+DROP TEMPORARY TABLE IF EXISTS T110_MAP;
