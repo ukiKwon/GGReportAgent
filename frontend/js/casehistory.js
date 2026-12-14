@@ -494,7 +494,7 @@
     box.hidden = !on;
     if (!on) { box.innerHTML = ''; return; }
     const keep = ch.keepText(S.f, S.data);
-    box.innerHTML = dt.view === 'ok' ? ch.detailHtml(dt.data, dt.bid, { canOpen: !!(dt.row && dt.row.can_view_detail), keep: keep }) : ch.detailStateHtml(dt.view, keep);
+    box.innerHTML = dt.view === 'ok' ? ch.detailHtml(dt.data, dt.bid, { canOpen: !!(dt.row && dt.row.can_view_work_stage), keep: keep }) : ch.detailStateHtml(dt.view, keep);
   }
   function focusDetail() {
     const e = $('ch-dt-title') || (host ? host.querySelector('#ch-detail [data-act="back"]') : null);
@@ -538,7 +538,7 @@
       '<header class="dlg-bar"><h2 class="dlg-t" id="ch-dlg-t" tabindex="-1"></h2><span class="ch-tag">읽기 전용</span></header>' +
       '<div class="dlg-note"><p class="dlg-err" id="ch-dlg-err" role="alert"></p></div>' +
       '<div class="dlg-body" id="ch-dlg-b" role="status"></div>' +
-      '<footer class="dlg-foot">' + (row && row.can_view_detail ? '<button type="button" class="ch-go" data-act="detail">제안서 작업이력 보기</button>' : '') +
+      '<footer class="dlg-foot">' + (row && row.can_view_work_stage ? '<button type="button" class="ch-go" data-act="detail">제안서 작업이력 보기</button>' : '') +
       '<button type="button" class="ch-new" data-act="view">상세 확인</button>' +
       '<button type="button" data-act="close">닫기</button></footer></div>';
     ov.querySelector('#ch-dlg-t').textContent = '제안서 작업이력 — ' + str(row && row.institution_name);

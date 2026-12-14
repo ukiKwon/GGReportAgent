@@ -19,7 +19,7 @@ const ALL_ON = { map: true, regions: true, workflow: true, tasks: true, chat: tr
 function row(over) {
   return Object.assign({ bid_case_id: 'goal-1', institution_id: 'i1', institution_name: '경기도 수원시', kind_cd: 'GOAL', bid_subject_cd: 'MAIN', bid_subject_name: '주거래·금고',
     bid_title: '2026년 수원시 금고 지정 계획 공고', state_cd: 'ACTIVE', year: 2026, result_cd: 'CONTRACTED', result_name: '협약 완료', ended_on: '2026-11-28',
-    stop_kind: null, end_reason_cd: null, end_reason_name: null, reason: null, team_cd: 'T1', team_name: '영업1팀', team_enabled: true, assignee_names: ['김서연'], can_view_detail: true }, over || {});
+    stop_kind: null, end_reason_cd: null, end_reason_name: null, reason: null, team_cd: 'T1', team_name: '영업1팀', team_enabled: true, assignee_names: ['김서연'], can_view_detail: true, can_view_work_stage: true }, over || {});
 }
 function workRow(over) {
   return row(Object.assign({ work_teams: [{ team: '영업', status: '2차완료' }, { team: '전산', status: '작성중' }, { team: '디자이너', status: '최종완료' }],
@@ -222,6 +222,22 @@ test('view_basis CASE_HISTORY: 현황 표 줄·양식·기관장 카드를 부�
   const body = { querySelectorAll: function (sel) { return sel === 'button' ? btns : []; } };
   pa.afterPaintGrant({ querySelector: function (s) { return s === '#ts-body' ? body : null; } }, { view_basis: 'CASE_HISTORY' }, { basis: 'SALES_LEAD' });
   assert.deepStrictEqual(removed, ['upload', 'mark'], 'access 응답이 있어도 잠근다(내려받기는 남김)');
+});
+
+test('view_basis PROPOSAL_HISTORY(같은 팀 옛 담당): 곁가지 호출 없음, 1·3구간 가림, 2구간은 읽기 전용', function () {
+  assert.strictEqual(pa.PROPOSAL_HISTORY, 'PROPOSAL_HISTORY');
+  assert.strictEqual(prep.wantBoardRow({ view_basis: 'PROPOSAL_HISTORY' }), false);
+  assert.strictEqual(prep.wantInstExtras({ view_basis: 'PROPOSAL_HISTORY' }), false);
+  assert.strictEqual(prep.wantPlanDue({ view_basis: 'PROPOSAL_HISTORY' }, 'PREP_PLAN', null), false);
+  assert.strictEqual(pa.grantVeil({ view_basis: 'PROPOSAL_HISTORY' }, 'bid'), true);
+  assert.strictEqual(pa.grantVeil({ view_basis: 'PROPOSAL_HISTORY' }, 'agree'), true);
+  assert.strictEqual(pa.grantVeil({ view_basis: 'PROPOSAL_HISTORY' }, 'prep'), false);
+  assert.strictEqual(pa.lockLevel({ basis: 'PROPOSAL_HISTORY', sections: { proposal: 'READ' } }, 'prep'), pa.level({ basis: 'PROPOSAL_HISTORY', sections: { proposal: 'READ' } }, 'prep'));
+  const removed = [];
+  const mk = function (act) { return { getAttribute: function (a) { return a === 'data-act' ? act : ''; }, classList: { contains: function () { return false; } }, parentNode: { removeChild: function () { removed.push(act); } } }; };
+  const body = { querySelectorAll: function (sel) { return sel === 'button' ? [mk('upload')] : []; } };
+  pa.afterPaintGrant({ querySelector: function (s) { return s === '#ts-body' ? body : null; } }, { view_basis: 'PROPOSAL_HISTORY' }, { basis: 'PROPOSAL_HISTORY' });
+  assert.deepStrictEqual(removed, ['upload']);
 });
 
 test('이력 상세 12-14 ①③: 이사회 자료 단계를 비우지 않고 메모 칸도 지우지 않는다(historyTrim 없음)', function () {
@@ -534,7 +550,8 @@ test('상세 확인: 쓰기 단추 없음, /tasks/ 를 부르지 않고 작업�
 
 test('상세 확인: 팝업의 [상세 확인] 단추(기관 상세 열기 옆, 전산·디자이너는 상세 확인만) 연결과 목록 복귀 소스 규칙', function () {
   assert.ok(/class="ch-new" data-act="view">상세 확인<\/button>/.test(CH_SRC));
-  assert.ok(/'제안서 작업이력 보기<\/button>' : ''\) \+\s*'<button type="button" class="ch-new"/.test(CH_SRC) || CH_SRC.indexOf('row && row.can_view_detail ?') > 0, '제안서 작업이력 보기는 can_view_detail 일 때만');
+  assert.ok(/'제안서 작업이력 보기<\/button>' : ''\) \+\s*'<button type="button" class="ch-new"/.test(CH_SRC) || CH_SRC.indexOf('row && row.can_view_work_stage ?') > 0, '제안서 작업이력 보기는 can_view_work_stage 일 때만');
+  assert.ok(CH_SRC.indexOf('dt.row.can_view_work_stage') > 0 && /S\.tab === 'prep' && row\.can_view_detail/.test(CH_SRC), '[상세 확인] 화면 버튼도 can_view_work_stage, [제안 준비] 탭 줄은 can_view_detail 유지');
   assert.ok(CH_SRC.indexOf('기관 상세 열기</button>') < 0, '옛 단추 이름은 없다');
   assert.ok(/act === 'view'/.test(CH_SRC) && /openDetail\(bid, row\)/.test(CH_SRC));
   assert.ok(/closeDetail\(\)/.test(CH_SRC) && /S\.detail = null/.test(CH_SRC), '목록으로: 목록 상태(S.f·S.data)는 그대로');

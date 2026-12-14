@@ -2806,7 +2806,7 @@
     extract.forEach(function (it) { const r = Number(it.src_run_id); if (r > runId) runId = r; });
     const all0 = sdReq(items);
     return { canEdit: x.can_edit === true, canCheck: x.can_check == null ? x.can_edit === true : x.can_check === true,
-      noSrc: str(x.view_basis) === 'PROPOSAL_ASSIGNEE', editBlock: str(x.edit_block), items: items, unused: unused, all: all, imp: imp, sm: sm, lim: lim,
+      noSrc: str(x.view_basis) === 'PROPOSAL_ASSIGNEE' || str(x.view_basis) === 'PROPOSAL_HISTORY', editBlock: str(x.edit_block), items: items, unused: unused, all: all, imp: imp, sm: sm, lim: lim,
       groups: groups, hasGroups: hasGroups, extract: extract, runId: runId, naReasons: arr(x.na_reasons),
       req: { m: sm.req_total != null ? Number(sm.req_total) || 0 : all0.m, n: sm.req_ready != null ? Number(sm.req_ready) || 0 : all0.n } };
   };
@@ -3314,7 +3314,7 @@
   pt.dueBoxHtml = function (m) {
     const d = pt.planDueOf(m && m.pd), K = T.p4;
     const v = m && m.view;
-    if (v && v.view_basis === 'PROPOSAL_ASSIGNEE' && !m.pd) {   // 제안서 담당자: plan-dates 를 읽지 않는다 — 상세의 작성기한만 읽기용(최종 제출기한 칸 없음)
+    if (v && (v.view_basis === 'PROPOSAL_ASSIGNEE' || v.view_basis === 'PROPOSAL_HISTORY') && !m.pd) {   // 제안서 담당자: plan-dates 를 읽지 않는다 — 상세의 작성기한만 읽기용(최종 제출기한 칸 없음)
       return '<div class="pa-due"><div class="ts-form"><span class="pa-sub">' + esc(K.dueHead) + '</span><span>' + esc(dayOf(v.proposal_due) || K.dueNone) + '</span></div></div>';
     }
     const f = pt.finalDueOf(m && m.pd, m && m.row);
@@ -3664,7 +3664,7 @@
       return prep.caseHeadHtml(m) + pt.phasesHtml(pm) + pxa.veilHtml(phk, pt.phaseLabel(phk), acc) + '<div id="ts-live" class="sr-only" role="status"></div>';
     }
     // 접근 응답이 없어도 view_basis 가 담당자(PROPOSAL_ASSIGNEE)면 2구간 위에 같은 읽기 전용 안내(12-12 qa F5, 잠금은 pa.afterPaintGrant)
-    const asgRo = !!pxa && phk === 'prep' && (acc ? pxa.isAssigneeOnly(acc) : v.view_basis === pxa.ASSIGNEE);
+    const asgRo = !!pxa && phk === 'prep' && (acc ? pxa.isAssigneeOnly(acc) : v.view_basis === pxa.ASSIGNEE);   // PROPOSAL_HISTORY 는 이 안내(작업함으로 가기)를 쓰지 않고 읽기 전용 띠(roItem)
     const ro = asgRo ? pxa.asgRoItem() : (acc && lvl === 'READ' ? pxa.roItem(acc, phk, v, pt.phaseLabel(phk)) : null);   // 읽기 전용 알림은 상단 띠 한 곳에서만
     return prep.caseHeadHtml(m) + prep.caseNoticeHtml(Object.assign({}, m, { ro: ro })) +
       pt.phasesHtml(pm) +

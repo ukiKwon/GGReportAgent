@@ -243,6 +243,12 @@ test('시작 시각 시·분 select(12-14): 24시 00~23, 분 10분 단위 + 기�
   assert.ok(/\.tsel \.dlg-ferr \{[^}]*order:\s*9/.test(fs.readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8')), '오류 줄은 시·분 아래(order:9)');
 });
 
+test('시각 오류 표시(P2): 빈 select 에 invalid, 오류 문장은 두 select 모두 describedby, 해제는 어느 쪽 change 든 둘 다', function () {
+  assert.ok(/n = !hh\.value \? hh : \(mm && !mm\.value \? mm : hh\)/.test(SRC), '시 비면 시, 시 찼고 분 비면 분, 둘 다 찼으면 시(focusField 와 같은 순서)');
+  assert.ok(/other\.setAttribute\('aria-describedby', root\.dlg\.mergeDescribedBy\(other\.getAttribute\('aria-describedby'\), n\.dataset\.dlgErr\)\)/.test(SRC), '다른 쪽 select 도 오류 문장을 describedby 로');
+  assert.ok(/\[hh, mm\]\.forEach\(function \(s\) \{[^]*?addEventListener\('change', function \(\) \{ clearTimeError\(ov\); \}\)/.test(SRC), '시·분 어느 쪽 change 든 둘 다 해제');
+});
+
 test('탈락 마무리 협약식 줄(lost_finished): 수정 창의 입력·저장이 모두 disabled·aria-disabled·title, 다른 행은 그대로, 409 LOST_FINISHED는 서버 글(12-14)', function () {
   const lost = ev({ event_cd: 'CEREMONY', lost_finished: true, attend_dept_head: 'ATTEND', attend_dept_cds: ['D1'], attend_dept_names: ['지자체영업부'] });
   const p = es.editHtml(lost, DATA.dept_options, TODAY);

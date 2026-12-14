@@ -441,18 +441,40 @@
     return { date: val('evs-date'), tbd: !!(tb && tb.checked), dateBad: !!(dn && dn.validity && dn.validity.badInput), time: timeSel.join(val('evs-time-h'), val('evs-time-m')), place: val('evs-place'), ceo: att('ceo'), exec: att('exec'), dept: att('dept'), depts: depts, memo: val('evs-memo') };
   }
   function clearFieldErrors(ov) {
-    ['evs-date', 'evs-time-h', 'evs-time-m', 'evs-place','evs-memo', 'evs-depts'].forEach(function (id) { const n = ov.querySelector('#' + id); if (n && root.dlg) root.dlg.clearInvalid(n); });
+    ['evs-date', 'evs-place','evs-memo', 'evs-depts'].forEach(function (id) { const n = ov.querySelector('#' + id); if (n && root.dlg) root.dlg.clearInvalid(n); });
+    clearTimeError(ov);
     const m = ov.querySelector('#evs-edit-msg'); if (m && root.dlg) root.dlg.line(m, '', false);
+  }
+  // 시각 오류: 시·분 두 select 모두에서 invalid 와 오류 문장 describedby 를 걷는다(어느 쪽이 invalid 였든).
+  function clearTimeError(ov) {
+    if (!root.dlg) return;
+    ['evs-time-h', 'evs-time-m'].forEach(function (id) {
+      const s = ov.querySelector('#' + id); if (!s) return;
+      const eid = s.dataset.dlgErr, other = id === 'evs-time-h' ? ov.querySelector('#evs-time-m') : ov.querySelector('#evs-time-h');
+      root.dlg.clearInvalid(s);
+      if (eid && other) {   // 다른 쪽 select 에 건 describedby 도 걷는다
+        const left = root.dlg.removeDescribedBy(other.getAttribute('aria-describedby'), eid);
+        if (left) other.setAttribute('aria-describedby', left); else other.removeAttribute('aria-describedby');
+      }
+    });
   }
   function showFieldError(ov, key, msg) {
     const id = { date: 'evs-date', time: 'evs-time-h', place: 'evs-place', memo: 'evs-memo', dept: 'evs-depts' }[key];
-    const n = id ? ov.querySelector('#' + id) : null;
+    let n = id ? ov.querySelector('#' + id) : null;
     if (n && root.dlg) {
-      root.dlg.invalid(n, msg, {});
-      if (key === 'time') {   // 분을 골라도 오류가 풀리게(dlg.invalid 는 시 select 에만 리스너를 단다)
-        const mm = ov.querySelector('#evs-time-m');
-        if (mm && !mm.dataset.evsClr) { mm.dataset.evsClr = '1'; mm.addEventListener('change', function () { root.dlg.clearInvalid(n); }); }
+      if (key === 'time') {   // 빈 select 에 표시(focusField 와 같은 순서: 시 비면 시, 시 찼고 분 비면 분, 둘 다 찼으면 시)
+        const hh = n, mm = ov.querySelector('#evs-time-m');
+        clearTimeError(ov);
+        n = !hh.value ? hh : (mm && !mm.value ? mm : hh);
+        root.dlg.invalid(n, msg, {});
+        const other = n === hh ? mm : hh;
+        if (other) other.setAttribute('aria-describedby', root.dlg.mergeDescribedBy(other.getAttribute('aria-describedby'), n.dataset.dlgErr));
+        [hh, mm].forEach(function (s) {   // 시·분 어느 쪽 change 든 두 select 모두 해제
+          if (s && !s.dataset.evsClr) { s.dataset.evsClr = '1'; s.addEventListener('change', function () { clearTimeError(ov); }); }
+        });
+        return n;
       }
+      root.dlg.invalid(n, msg, {});
       return n;
     }
     const m = ov.querySelector('#evs-edit-msg'); if (m && root.dlg) root.dlg.line(m, msg, true);

@@ -2661,13 +2661,13 @@
   // 제안서 담당자(PROPOSAL_ASSIGNEE)도 부르지 않는다 — 마감일은 상세의 proposal_due 를 읽기용으로 보인다(dueBoxHtml).
   prep.wantPlanDue = function (view, stepId, access) {
     if (stepId !== 'PREP_PLAN' || !view || typeof view !== 'object') return false;
-    if (view.view_basis === 'PROPOSAL_GRANT_PREP' || view.view_basis === 'PROPOSAL_ASSIGNEE') return false;
+    if (view.view_basis === 'PROPOSAL_GRANT_PREP' || view.view_basis === 'PROPOSAL_ASSIGNEE' || view.view_basis === 'PROPOSAL_HISTORY') return false;
     if (access && access.sections && access.sections.proposal === 'NONE') return false;
     return true;
   };
   // 상세를 연 근거가 제안서 담당자(전산·디자이너, PROPOSAL_ASSIGNEE)이거나 1구간 열람 허가(PROPOSAL_GRANT_PREP)면 현황 표의 그 줄(prep/board)·기관 요약 양식·기관장 카드는 서버가
   // 403·404(+실패 감사 DENIED)로 막는다 — 처음부터 부르지 않는다(감사 소음, 12-07). 그 밖(근거 없음·옛 서버 포함)은 지금처럼 부른다.
-  prep.NO_SIDE_BASIS = ['PROPOSAL_ASSIGNEE', 'PROPOSAL_GRANT_PREP', 'CASE_HISTORY'];   // CASE_HISTORY(184 이력 화면) = 끝난 건 읽기 전용 — 현황 표 줄·양식·기관장 카드를 따로 부르지 않는다
+  prep.NO_SIDE_BASIS = ['PROPOSAL_ASSIGNEE', 'PROPOSAL_GRANT_PREP', 'CASE_HISTORY', 'PROPOSAL_HISTORY'];   // CASE_HISTORY(184 이력 화면) = 끝난 건 읽기 전용 — 현황 표 줄·양식·기관장 카드를 따로 부르지 않는다
   prep.wantBoardRow = function (view) {
     return !(view && typeof view === 'object' && prep.NO_SIDE_BASIS.indexOf(view.view_basis) >= 0);
   };

@@ -11,6 +11,7 @@
   const logic = isNode ? require('./logic.js') : root.logic;
   const prep = isNode ? require('./prep.js') : root.prep;
   const guide = isNode ? require('./guide.js') : root.guide;
+  const tblEmpty = isNode ? require('./tblempty.js') : root.tblEmpty;
 
   function esc(s) { return logic.esc(s == null ? '' : s); }
   function str(v) { return v == null ? '' : String(v); }
@@ -587,7 +588,7 @@
     if (shown > 0) return null;
     const q = str(f && f.q).trim();
     if (!q) return null;
-    return { kind: 'query', text: pb.scopeLabel(scope) + '에서 \'' + q + '\'' + prep.josa(q, '과', '와') + ' 맞는 기관이 없습니다.', actions: [{ act: 'clearq', label: T.clearQ }] };
+    return { kind: 'query', text: '조건에 맞는 기관이 없습니다.', actions: [{ act: 'clearq', label: T.clearQ }] };   // 빈 표 A안(12-14): 표 머리 아래 한 줄 + [검색 지우기](툴바에는 같은 동작이 없다)
   };
 
   // ── 오류·성공 문구 ─────────────────────────────────────────────────
@@ -773,7 +774,8 @@
     return '<table class="pb-t" role="grid" aria-labelledby="pb-title" aria-rowcount="' + (rows.length + 2) + '" aria-colcount="' + (infos.length + 1) + '">' +
       '<colgroup><col class="c-name">' + infos.map(function (i) { return '<col class="' + (i.kind === 'NOTICE' ? 'c-notice' : has(SIDE_KEYS, i.cd) ? 'c-dl' : 'c-mk') + '">'; }).join('') + '</colgroup>' +
       pb.headHtml(m.columns, m.groups) + '<tbody>' +
-      rows.map(function (row, r) { return pb.rowHtml({ row: row, infos: infos, marks: m.marks, today: m.today, r: r, pending: m.pending, failed: m.failed, lostCols: m.lostCols }); }).join('') +
+      (rows.length || !m.emptyText ? rows.map(function (row, r) { return pb.rowHtml({ row: row, infos: infos, marks: m.marks, today: m.today, r: r, pending: m.pending, failed: m.failed, lostCols: m.lostCols }); }).join('')
+        : tblEmpty.rowHtml(infos.length + 1, { text: m.emptyText, actionHtml: m.emptyActionHtml || '' })) +   // 검색 0건: 표 머리는 두고 한 줄 상태 문구(빈 표 A안)
       '</tbody></table>';
   };
 
@@ -878,7 +880,10 @@
     else if (B.data) {
       const rows = visibleRows();
       const em = pb.emptyModel(B.data.rows.length, rows.length, { q: B.q, scope: B.scope, teamResolved: B.teamResolved });
-      if (em) {
+      if (em && em.kind === 'query') {
+        box.innerHTML = pb.tableHtml({ columns: B.data.columns, groups: B.data.groups, marks: B.data.marks, rows: [], today: B.data.today, pending: B.pending, failed: B.failed, lostCols: B.data.lostCols, emptyText: em.text, emptyActionHtml: em.actions.map(actionBtn).join(' ') });
+        B.pos = { r: 0, c: 0 };
+      } else if (em) {
         box.innerHTML = stateBox(em.text, em.actions.map(actionBtn).join(' '));
       } else {
         box.innerHTML = pb.tableHtml({ columns: B.data.columns, groups: B.data.groups, marks: B.data.marks, rows: rows, today: B.data.today, pending: B.pending, failed: B.failed, lostCols: B.data.lostCols });
