@@ -10,7 +10,6 @@ import com.kbstar.kgi.ggreport.web.mapper.ItAssignMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepPlanMapper;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
-import com.kbstar.kgi.ggreport.web.support.Teams;
 import com.kbstar.kgi.ggreport.web.web.Actor;
 import com.kbstar.kgi.ggreport.web.web.ApiException;
 import org.springframework.stereotype.Service;
@@ -142,7 +141,7 @@ public class ProposalWorkspaceService {
             }
         }
         boolean designFinal = colCds.contains("PROPOSAL")
-                && items.countDesignFinal(bid, Teams.DESIGNER_TEAM, Teams.FINAL_STATUS) > 0;
+                && ProposalFinals.confirmed(items, bid);   // NEXT 196
         List<Map<String, Object>> cells = new ArrayList<Map<String, Object>>();
         for (PrepBoardColumns.Col c : cols) {
             String mark;

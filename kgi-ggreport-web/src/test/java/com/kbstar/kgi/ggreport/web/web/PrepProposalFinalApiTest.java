@@ -380,4 +380,42 @@ public class PrepProposalFinalApiTest {
         assertTrue(text, o.has("presentation_state") && o.path("presentation_state").isNull());
         assertFalse(text, text.contains("가상 본점 대회의실"));
     }
+
+    // ── NEXT 196 C2 — 확정본 = 디자이너 최종본, 없으면 담당 영업 최종본 ──
+
+    private void dsAssign(String emp, int active) {
+        jdbc.update("INSERT INTO BID_IT_ASSIGNMENT (BID_CASE_ID, EMP_NO, KIND_CD, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT, REQ_ID) VALUES (?,?,?,?,?,?,NULL)",
+                bid, emp, "DS", active, SALES, "2026-12-05T00:00:00+09:00");
+    }
+
+    private void salesTask(String statusValue) throws Exception {
+        jdbc.update("INSERT INTO TASKS (TASK_ID, BID_CASE_ID, TEAM, STATUS, ASSIGNEE, FINAL_APPROVER) VALUES (?,?,?,?,?,?)",
+                TID, bid, "영업", statusValue, "1대리", APPROVER);
+        TaskFiles.save(properties.getOutputRoot(), instName, TID, FILE_NAME, "pf".getBytes(StandardCharsets.UTF_8));
+    }
+
+    private void salesFinalAct() {
+        jdbc.update("INSERT INTO BID_PREP_ACT (BID_CASE_ID, ACTION_CD, OUTCOME, STATE_CD, SCREEN_ID, BUTTON_ID, TASK_CD, LOGGED_AT) VALUES (?,?,?,?,?,?,?,?)",
+                bid, "TASK_FINAL", "OK", "IN_PROGRESS", "TASK_BOARD", "TASK_FINAL", "TEAM_SALES", LOGGED);
+    }
+
+    @Test
+    public void C2_영업_최종완료도_확정본_1행_결재_시각은_TASK_FINAL() throws Exception {
+        salesTask("최종완료");
+        salesFinalAct();
+        JsonNode o = detailAsSales();
+        JsonNode pf = o.path("proposal_final");
+        assertEquals(o.toString(), 1, pf.size());
+        assertEquals(TID, pf.get(0).path("task_id").asText());
+        assertEquals(LOGGED, pf.get(0).path("approved_at").asText());
+        assertEquals("SALES", o.path("proposal_final_owner_cd").asText());
+    }
+
+    @Test
+    public void C2_상세_proposal_final_owner_cd_활성_DS_배정이면_DESIGNER_없으면_SALES() throws Exception {
+        assertEquals("SALES", detailAsSales().path("proposal_final_owner_cd").asText());
+        dsAssign(IT, 1);
+        flushCache();
+        assertEquals("DESIGNER", detailAsSales().path("proposal_final_owner_cd").asText());
+    }
 }

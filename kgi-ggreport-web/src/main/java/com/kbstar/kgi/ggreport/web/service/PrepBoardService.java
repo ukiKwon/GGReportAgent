@@ -388,7 +388,7 @@ public class PrepBoardService {
         for (BidPrepTask t : mapper.selectAllTasks()) { bucket(tasks, t.getBidCaseId()).add(t); }
         Map<String, String> confirmers = new HashMap<String, String>();
         for (PrepBoardRef c : mapper.selectConfirmers()) { confirmers.put(c.getBidCaseId(), c.getName()); }
-        Set<String> designFinal = new HashSet<String>(mapper.selectDesignFinalCases(Teams.DESIGNER_TEAM, Teams.FINAL_STATUS));
+        Set<String> designFinal = ProposalFinals.confirmedCases(mapper);   // NEXT 196 — 확정본(디자이너 또는 영업 최종본)
         Map<String, Map<String, Object>> notice = new HashMap<String, Map<String, Object>>();
         Object items = notices.current(me.getEmpNo()).get("items");
         if (items instanceof List) {

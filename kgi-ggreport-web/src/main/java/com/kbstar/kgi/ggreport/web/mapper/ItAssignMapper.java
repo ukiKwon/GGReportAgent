@@ -77,4 +77,10 @@ public interface ItAssignMapper {
 
     /** 디자이너 작업 최종완료 수('제안서' 자동 칸 판정). */
     int countDesignFinal(@Param("bidCaseId") String bidCaseId, @Param("team") String team, @Param("status") String status);
+
+    /** NEXT 196 — 그 건의 활성 배정 중 그 종류(IT/DS) 수. */
+    int countActiveKind(@Param("bidCaseId") String bidCaseId, @Param("kind") String kind);
+
+    /** NEXT 196 F1 — 그 종류 배정 이력 수(해제 포함, 해제는 ACTIVE_YN=0 으로 남는다). */
+    int countEverKind(@Param("bidCaseId") String bidCaseId, @Param("kind") String kind);
 }

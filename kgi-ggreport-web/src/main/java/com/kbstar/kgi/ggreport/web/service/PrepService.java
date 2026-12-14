@@ -367,6 +367,7 @@ public class PrepService {
         String[] pfState = { "ok" };
         out.put("proposal_final", s.grant ? Collections.<Map<String, Object>>emptyList() : proposalFinal(bidCaseId, pfState));
         out.put("proposal_final_state", s.grant ? null : pfState[0]);   // "ok"|"unknown"(파일 목록 읽기 실패) — 허가 열람은 null
+        out.put("proposal_final_owner_cd", s.grant ? null : submits.finalOwnerOf(bidCaseId));   // NEXT 196 — 확정본 담당(SALES|DESIGNER), 새 흐름 아니면 null. 사번 없음
         // 1구간 준비 판정용 숫자·날짜(이름·사번 없음). 허가 열람은 2구간 값이라 null.
         out.put("proposal_assignee_count", s.grant ? null : Integer.valueOf(mapper.countActiveItAssign(bidCaseId)));
         out.put("prop_appr_count", s.grant ? null : Integer.valueOf(mapper.countValidAttachByTask(bidCaseId, "PROP_APPR")));
@@ -439,13 +440,16 @@ public class PrepService {
     }
 
     /**
-     * 제안서 확정본 목록 — 디자이너 작업이 최종완료일 때 그 작업 폴더의 파일. 최종완료 작업이 없거나 파일을 못 읽으면 빈 목록(상세 전체를 500 으로 만들지 않는다).
+     * 제안서 확정본 목록 — 확정본(디자이너 또는 담당 영업 최종완료) 작업 폴더의 파일. 최종완료 작업이 없거나 파일을 못 읽으면 빈 목록(상세 전체를 500 으로 만들지 않는다).
      * 내려받기는 기존 /tasks/{task_id}/files/{name}. 결재자는 TASKS.FINAL_APPROVER 표시 이름(사번 아님) —
      * 값이 사번이면 사용자 이름으로 바꾸고(모르는 사번은 null), 옛 이름 값은 그대로 낸다(displayNameOf).
      */
     private List<Map<String, Object>> proposalFinal(String bidCaseId, String[] state) {
         List<Map<String, Object>> rows = new ArrayList<>();
-        Map<String, Object> t = mapper.selectDesignFinalTask(bidCaseId);
+        Map<String, Object> t = mapper.selectFinalTaskOf(bidCaseId, Teams.DESIGNER_TEAM);   // NEXT 196 — 디자이너 최종본, 없으면 담당 영업 최종본
+        if (t == null) {
+            t = mapper.selectFinalTaskOf(bidCaseId, ProposalFinals.SALES_TEAM);
+        }
         if (t == null) {
             return rows;
         }
@@ -454,7 +458,7 @@ public class PrepService {
             return rows;
         }
         String approver = displayNameOf(mapCell(t, "FINAL_APPROVER"));
-        String at = mapper.selectDesignFinalAt(bidCaseId);
+        String at = mapper.selectProposalFinalAt(bidCaseId);
         List<TaskFileEntry> files;
         try {
             files = taskFiles.listing(taskId);

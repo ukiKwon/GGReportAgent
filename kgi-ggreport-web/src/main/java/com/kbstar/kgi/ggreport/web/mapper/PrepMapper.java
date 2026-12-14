@@ -42,6 +42,12 @@ public interface PrepMapper {
     /** 디자이너 최종 결재(DSN_FINAL·OK) 중 가장 늦은 기록 시각. 기록이 없으면 null. */
     String selectDesignFinalAt(@Param("bidCaseId") String bidCaseId);
 
+    /** NEXT 196 — 그 팀의 최종완료 작업(TASK_ID·FINAL_APPROVER, 없으면 null). */
+    java.util.Map<String, Object> selectFinalTaskOf(@Param("bidCaseId") String bidCaseId, @Param("team") String team);
+
+    /** NEXT 196·security R3 — 확정본 결재 시각(디자이너 DSN_FINAL 또는 영업 TASK_FINAL·TEAM_SALES 최신 OK). 확정본은 한 건에 하나. */
+    String selectProposalFinalAt(@Param("bidCaseId") String bidCaseId);
+
     /** selectStageMarks 의 건 하나 판. */
     List<PrepBoardCheck> selectStageMarksOf(@Param("bidCaseId") String bidCaseId);
 

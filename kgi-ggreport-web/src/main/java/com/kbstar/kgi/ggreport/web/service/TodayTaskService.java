@@ -419,9 +419,9 @@ public class TodayTaskService {
                 else if (TodayTasks.MS_INTERNAL.equals(d.getStepCd())) { duePlan.put(d.getBidCaseId(), d); }
             }
             boolean designer = V_DESIGNER.equals(view);
-            // '내 작업 끝남' = 그 건의 내 팀 작업(TASKS)이 종점 — 디자이너 최종완료, 전산 2차완료(Teams 117~128). 행이 없으면 끝나지 않음
-            Set<String> done = new HashSet<String>(board.selectDesignFinalCases(designer ? Teams.DESIGNER_TEAM : Teams.teamOf(me.getRole()),
-                    designer ? Teams.FINAL_STATUS : Teams.APPROVED_STATUS));
+            // '내 작업 끝남' — 디자이너 = 그 건 확정본이 나옴(NEXT 196, ProposalFinals 한 판정), 전산 = 2차완료(Teams 117~128). 행이 없으면 끝나지 않음
+            Set<String> done = designer ? ProposalFinals.confirmedCases(board)
+                    : new HashSet<String>(board.selectDesignFinalCases(Teams.teamOf(me.getRole()), Teams.APPROVED_STATUS));
             LocalDate t = LocalDate.parse(today);
             for (Object o : (List<?>) raw) {
                 if (!(o instanceof Map)) { continue; }
@@ -545,7 +545,7 @@ public class TodayTaskService {
     private ExecHomeService.Facts facts(Map<String, PrepDocCount> docs) {
         ExecHomeService.Facts f = new ExecHomeService.Facts();
         if (docs != null) { f.docs = docs; }
-        try { f.designFinal = new HashSet<String>(board.selectDesignFinalCases(Teams.DESIGNER_TEAM, Teams.FINAL_STATUS)); }
+        try { f.designFinal = ProposalFinals.confirmedCases(board); }
         catch (RuntimeException e) { LOG.warn("오늘 할 일: 확정본 사실 읽기 실패: cause={}", e.getClass().getSimpleName()); }
         try {
             Map<String, Integer> m = new HashMap<String, Integer>();

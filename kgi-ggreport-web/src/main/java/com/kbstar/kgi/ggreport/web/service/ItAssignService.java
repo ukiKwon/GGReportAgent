@@ -209,7 +209,7 @@ public class ItAssignService {
         for (PrepBoardCheck c : mapper.selectChecks(bid)) {
             ck.put(c.getColCd(), c);
         }
-        boolean designFinal = mapper.countDesignFinal(bid, Teams.DESIGNER_TEAM, Teams.FINAL_STATUS) > 0;
+        boolean designFinal = ProposalFinals.confirmed(mapper, bid);   // NEXT 196 — 확정본(디자이너 또는 영업 최종본)
         boolean submitPending = submitLedger.pendingOf(bid) != null;
         List<Map<String, Object>> steps = new ArrayList<Map<String, Object>>();
         for (String[] s : STEPS) {

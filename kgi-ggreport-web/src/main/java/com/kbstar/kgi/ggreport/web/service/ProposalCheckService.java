@@ -224,6 +224,6 @@ public class ProposalCheckService {
     }
 
     private static boolean finalDesign(Task task) {
-        return Teams.DESIGNER_TEAM.equals(task.getTeam()) && Teams.FINAL_STATUS.equals(task.getStatus());
+        return ProposalFinals.isFinalTask(task.getTeam(), task.getStatus());   // NEXT 196 — 확정본(디자이너 또는 영업 최종본)
     }
 }

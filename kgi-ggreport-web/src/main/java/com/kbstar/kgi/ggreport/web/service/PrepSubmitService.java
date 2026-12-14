@@ -13,7 +13,6 @@ import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
 import com.kbstar.kgi.ggreport.web.mapper.SysUserMapper;
 import com.kbstar.kgi.ggreport.web.support.ApprovalTypes;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
-import com.kbstar.kgi.ggreport.web.support.Teams;
 import com.kbstar.kgi.ggreport.web.support.Times;
 import com.kbstar.kgi.ggreport.web.web.Actor;
 import com.kbstar.kgi.ggreport.web.web.ApiException;
@@ -72,10 +71,12 @@ public class PrepSubmitService {
     private final BidTargetSettings settings;
     private final SysUserMapper users;
     private final PrepSubmitLedger ledger;
+    private final ProposalFinals finals;
 
     public PrepSubmitService(PrepMapper preps, PrepDocMapper docs, ItAssignMapper items, BidAssignmentService assignments,
                              WatchGate watch, PrepAudit audit, BidTargetSettings settings, SysUserMapper users,
-                             PrepSubmitLedger ledger) {
+                             PrepSubmitLedger ledger, ProposalFinals finals) {
+        this.finals = finals;
         this.preps = preps;
         this.docs = docs;
         this.items = items;
@@ -148,19 +149,22 @@ public class PrepSubmitService {
         return approver;
     }
 
+    /** NEXT 196 — 상세 proposal_final_owner_cd('SALES'|'DESIGNER'|null). 읽기만. */
+    public String finalOwnerOf(String bid) {
+        return finals.ownerCdOf(bid);
+    }
+
     /** 빠진 과정 — 순서 고정(화면이 이 순서로 붉은 상자에 나열). detail 은 값이 있을 때만. */
     public List<Map<String, Object>> missing(String bid, String state) {
         List<Map<String, Object>> m = new ArrayList<Map<String, Object>>();
         // 12-11 병행 — 사전준비 승인(WRITE_NOT_STARTED)은 더 묻지 않는다. 상태 정합은 plan 의 CHECK_STATES 검사가 맡는다.
-        if (preps.countActiveItAssign(bid) < 1) {
-            m.add(item("PROPOSAL_ASSIGNEE", "제안서 담당자 배정(전산·디자이너)", null));
-        }
+        // NEXT 196(사용자 12-14 밤3 Q2) — 전산·디자이너 배정은 필수가 아니다: '제안서 담당자 배정' 항목을 뺐다.
         String due = preps.selectProposalPlanDate(bid);
         if (due == null || due.trim().isEmpty()) {
             m.add(item("PROPOSAL_DUE", "제안서 작성 마감일(내부)", null));
         }
-        if (items.countDesignFinal(bid, Teams.DESIGNER_TEAM, Teams.FINAL_STATUS) < 1) {
-            m.add(item("PROPOSAL_FINAL", "제안서 확정본(디자이너 최종완료)", null));
+        if (!ProposalFinals.confirmed(items, bid)) {   // NEXT 196 — 디자이너 배정 건은 디자이너 최종본, 아니면 담당 영업 최종본(둘 다 영업팀장 → 건 부서 부장 결재 끝)
+            m.add(item("PROPOSAL_FINAL", "제안서 확정본(최종 결재 완료)", null));
         }
         PrepDocCount dc = docs.selectDocCount(bid);
         int total = dc == null ? 0 : dc.getReqTotal();

@@ -124,4 +124,12 @@
     SELECT COUNT(*) FROM TASKS
      WHERE BID_CASE_ID = #{bidCaseId} AND TEAM = #{team} AND STATUS = #{status}
   </select>
+
+  <!-- NEXT 196 — 최종본 담당 판정(활성 수·이력 수). 양쪽 방언 같은 문장. -->
+  <select id="countActiveKind" resultType="int" flushCache="true">
+    SELECT COUNT(*) FROM BID_IT_ASSIGNMENT WHERE BID_CASE_ID = #{bidCaseId} AND KIND_CD = #{kind} AND ACTIVE_YN = 1
+  </select>
+  <select id="countEverKind" resultType="int" flushCache="true">
+    SELECT COUNT(*) FROM BID_IT_ASSIGNMENT WHERE BID_CASE_ID = #{bidCaseId} AND KIND_CD = #{kind}
+  </select>
 </mapper>

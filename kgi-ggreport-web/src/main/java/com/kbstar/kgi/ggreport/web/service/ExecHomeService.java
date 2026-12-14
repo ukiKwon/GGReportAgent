@@ -18,7 +18,6 @@ import com.kbstar.kgi.ggreport.web.mapper.PrepBoardMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepDocMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepPlanMapper;
-import com.kbstar.kgi.ggreport.web.support.Teams;
 import com.kbstar.kgi.ggreport.web.support.Times;
 import com.kbstar.kgi.ggreport.web.web.ApiException;
 import org.slf4j.Logger;
@@ -124,7 +123,7 @@ public class ExecHomeService {
 
     /**
      * 진행률(16단계) 의 제안서 작성 4단계 사실 — 건마다 묻지 않고 한 번에 읽는다. 질의 하나가 실패하면 그 사실만 빈 값(= 끝나지 않음)으로 두고 500 을 내지 않는다.
-     * 확정본은 디자이너 최종완료 작업 유무로 근사한다(상세는 그 폴더의 파일 1개 이상 — 폴더가 비면 어긋날 수 있다).
+     * 확정본(ProposalFinals — 디자이너 또는 담당 영업 최종완료) 작업 유무로 근사한다(상세는 그 폴더의 파일 1개 이상 — 폴더가 비면 어긋날 수 있다).
      */
     static final class Facts {
         Set<String> designFinal = Collections.emptySet();
@@ -154,7 +153,7 @@ public class ExecHomeService {
     private Facts facts() {
         Facts f = new Facts();
         try {
-            f.designFinal = new HashSet<String>(board.selectDesignFinalCases(Teams.DESIGNER_TEAM, Teams.FINAL_STATUS));
+            f.designFinal = ProposalFinals.confirmedCases(board);   // NEXT 196
         } catch (RuntimeException e) {
             LOG.warn("진행률: 확정본 사실을 읽지 못했다(그 사실만 끝나지 않음으로 센다): cause={}", e.getClass().getSimpleName());
         }

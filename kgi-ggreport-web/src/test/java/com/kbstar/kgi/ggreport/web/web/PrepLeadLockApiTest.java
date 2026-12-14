@@ -291,17 +291,11 @@ public class PrepLeadLockApiTest {
     }
 
     @Test
-    public void L11_결재_중에도_전산_배정_해제는_되고_담당_0명이면_승인이_막힌다() throws Exception {
+    public void L11_결재_중에도_전산_배정_해제는_되고_담당_0명이어도_승인된다() throws Exception {
+        // NEXT 196(사용자 12-14 밤3 Q2) — 전산·디자이너 배정은 필수가 아니다(옛 409 PROPOSAL_ASSIGNEE 폐기)
         long id = created(submit());
         MvcResult del = mockMvc.perform(delete("/bidcases/" + bid + "/it-assignees/" + IT).header("X-Emp-No", SALES)).andReturn();
         assertEquals(body(del), 200, status(del));
-        MvcResult no = decide(id, "APPROVE", "");
-        assertEquals(body(no), 409, status(no));
-        assertTrue(body(no), body(no).contains("PROPOSAL_ASSIGNEE"));
-        jdbc.update("UPDATE APPROVAL_STEP SET STATUS = 'PENDING', ACTED_BY = NULL, ACTED_AT = NULL WHERE REQ_ID = ?", id);
-        jdbc.update("UPDATE APPROVAL_REQUEST SET STATUS = 'PENDING', DECIDED_AT = NULL, RESULT_NOTE = NULL WHERE REQ_ID = ?", id);
-        jdbc.update("UPDATE BID_IT_ASSIGNMENT SET ACTIVE_YN = 1 WHERE BID_CASE_ID = ? AND EMP_NO = ?", bid, IT);
-        flushCache();
         MvcResult ok = decide(id, "APPROVE", "");
         assertEquals(body(ok), 200, status(ok));
     }

@@ -326,7 +326,7 @@ public class CaseHistoryService {
             String bid = (String) m.get("bid_case_id");
             try {
                 m.put("final_files", files.historyFinalFiles(bid, false));   // 이름·상태만(목록에는 내려받기 주소 없음)
-                m.put("final_on", PrepBoardService.kstDate(preps.selectDesignFinalAt(bid)));
+                m.put("final_on", PrepBoardService.kstDate(preps.selectProposalFinalAt(bid)));   // NEXT 196 R3 — 영업 확정 건도 값
             } catch (RuntimeException e) {
                 LOG.warn("이력 확정본을 읽지 못했다(목록은 그대로): cause={}", e.getClass().getSimpleName());   // 파일 이름·경로를 싣지 않는다
             }
@@ -390,7 +390,7 @@ public class CaseHistoryService {
         out.put("read_only", true);
         out.put("teams", files.historyTeams(bid, sales, links));
         out.put("final_files", files.historyFinalFiles(bid, links));
-        out.put("final_on", PrepBoardService.kstDate(preps.selectDesignFinalAt(bid)));
+        out.put("final_on", PrepBoardService.kstDate(preps.selectProposalFinalAt(bid)));   // NEXT 196 R3 — 영업 확정 건도 값
         audit.record(bid, ACT_WORK_VIEW, "OK", p.getStateCd(), sales ? null : assignedTag(me, bid), actor, ui);
         return out;
     }
@@ -429,7 +429,7 @@ public class CaseHistoryService {
         out.put("viewer", sales ? "SALES" : "ASSIGNED");
         out.put("my_team", myTeam);
         out.put("final_files", files.historyFinalFiles(bid, links));
-        out.put("final_on", PrepBoardService.kstDate(preps.selectDesignFinalAt(bid)));
+        out.put("final_on", PrepBoardService.kstDate(preps.selectProposalFinalAt(bid)));   // NEXT 196 R3 — 영업 확정 건도 값
         TaskBoardService.HistorySnap snap = board.historySnapshot(bid);
         out.put("final_submit", sales ? snap.finalSubmit : maskedApproval(snap.finalSubmit));
         List<Map<String, Object>> depts = new ArrayList<Map<String, Object>>();

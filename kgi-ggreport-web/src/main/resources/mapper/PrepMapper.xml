@@ -73,6 +73,17 @@
      WHERE BID_CASE_ID = #{bidCaseId} AND ACTION_CD = 'DSN_FINAL' AND OUTCOME = 'OK'
   </select>
 
+  <!-- NEXT 196 — 확정본 작업(팀별 최종완료)·결재 시각. 읽기만, 양쪽 방언 같은 문장. -->
+  <select id="selectFinalTaskOf" resultType="map" flushCache="true">
+    SELECT TASK_ID, FINAL_APPROVER FROM TASKS
+     WHERE BID_CASE_ID = #{bidCaseId} AND TEAM = #{team} AND STATUS = '최종완료'
+  </select>
+  <select id="selectProposalFinalAt" resultType="string" flushCache="true">
+    SELECT MAX(LOGGED_AT) FROM BID_PREP_ACT
+     WHERE BID_CASE_ID = #{bidCaseId} AND OUTCOME = 'OK'
+       AND (ACTION_CD = 'DSN_FINAL' OR (ACTION_CD = 'TASK_FINAL' AND TASK_CD = 'TEAM_SALES'))
+  </select>
+
   <!-- 위 질의의 건 하나 판(결재 중 건 잠금·순위 잠금 등이 쓴다). -->
   <select id="selectStageMarksOf" resultType="PrepBoardCheck" flushCache="true">
     SELECT k.BID_CASE_ID, k.COL_CD, k.REV_NO, k.MARK_CD, k.MARK_DATE FROM BID_PREP_CHECK k

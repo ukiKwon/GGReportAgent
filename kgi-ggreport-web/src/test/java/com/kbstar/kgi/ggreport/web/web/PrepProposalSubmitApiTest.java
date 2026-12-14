@@ -233,14 +233,14 @@ public class PrepProposalSubmitApiTest {
         assertEquals(body(r), 409, status(r));
         JsonNode d = json(r).path("detail");
         assertEquals("SUBMIT_INCOMPLETE", d.path("code").asText());
-        String[] want = {"PROPOSAL_ASSIGNEE", "PROPOSAL_DUE", "PROPOSAL_FINAL", "SUBMIT_DOCS", "PROP_APPR"};
+        String[] want = {"PROPOSAL_DUE", "PROPOSAL_FINAL", "SUBMIT_DOCS", "PROP_APPR"};   // NEXT 196 — 담당자 배정 항목 빠짐
         assertEquals(want.length, d.path("missing").size());
         for (int i = 0; i < want.length; i++) {
             assertEquals(want[i], d.path("missing").get(i).path("code").asText());
         }
-        assertEquals("제안서 담당자 배정(전산·디자이너)", d.path("missing").get(0).path("label").asText());
+        assertEquals("제안서 확정본(최종 결재 완료)", d.path("missing").get(1).path("label").asText());
         assertFalse(d.path("missing").get(0).has("detail"));
-        assertEquals("필수 서류 목록이 없습니다", d.path("missing").get(3).path("detail").asText());
+        assertEquals("필수 서류 목록이 없습니다", d.path("missing").get(2).path("detail").asText());
         assertEquals(0, count("SELECT COUNT(*) FROM APPROVAL_REQUEST WHERE REQ_TYPE = 'PREP_LEAD_CHECK'"));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='LEAD_CHECK_SUBMIT' AND OUTCOME='BLOCKED'", bid));
     }
