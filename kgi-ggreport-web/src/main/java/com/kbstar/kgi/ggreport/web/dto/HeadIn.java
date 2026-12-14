@@ -60,7 +60,8 @@ public class HeadIn {
     }
 
     /** {@code POST /institutions/{id}/head/items} — 칸 입력. 글자 칸은 value, 날짜 칸은 date, 권한대행은 flag(0/1), 학력·경력의 기간은 from·to.
-     *  경력만 current(true = 지금도 이 자리에 있음, 끝 to 는 비워야 한다). 생략·false = 현직 아님. 다른 칸에 true 면 400. */
+     *  경력만 current(true = 지금도 이 자리에 있음, 끝 to 는 비워야 한다). 생략·false = 현직 아님. 다른 칸에 true 면 400.
+     *  period_unknown(경력만, true면 from·to·current 비움). */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class Item {
         private Long headId;
@@ -71,6 +72,7 @@ public class HeadIn {
         private String to;
         private Integer flag;
         private Boolean current;
+        private Boolean periodUnknown;   // 경력만. true = 출처에 기간이 없어 시작·끝을 비워 싣는다(수집 적재 189). 화면 입력은 보내지 않는다.
         private Source source;
 
         public Long getHeadId() { return headId; }
@@ -89,6 +91,8 @@ public class HeadIn {
         public void setFlag(Integer v) { this.flag = v; }
         public Boolean getCurrent() { return current; }
         public void setCurrent(Boolean v) { this.current = v; }
+        public Boolean getPeriodUnknown() { return periodUnknown; }
+        public void setPeriodUnknown(Boolean v) { this.periodUnknown = v; }
         public Source getSource() { return source; }
         public void setSource(Source v) { this.source = v; }
     }

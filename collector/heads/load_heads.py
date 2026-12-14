@@ -5,7 +5,7 @@
 - 사진: photo.url(https)을 data/collector/head-photo-src/ 에 내려받아(git 제외) photo.license 로 올린다.
   서버는 PHOTO_LICENSE 코드 중 ENABLED=1 인 것만 받는다 — 공공누리 표시가 없는 사진은 로컬 전용 코드(LOCAL_ONLY,
   kgi-ggreport-web/tools/db/local-only/)를 적용한 DB에서만 들어간다. 내부망 반입 대상이 아니다.
-- 학력·경력 칸(edu·career)은 글자 또는 {"value","from","to","current"} 로 쓴다. 경력은 서버가 시작 연·연월(from)을 필수로 받는다. items_source 로 칸 출처를 따로 둘 수 있다.
+- 학력·경력 칸(edu·career)은 글자 또는 {"value","from","to","current"} 로 쓴다. 경력은 서버가 시작을 필수로 받되, 기간을 모르는 줄은 period_unknown 으로 싣는다(출처 글자 그대로, 맨 뒤). items_source 로 칸 출처를 따로 둘 수 있다.
 - 등록 사번은 시험 계정(영업팀원 3918264). 자기신고 사번이라 서버는 '검증 안 됨'으로 기록한다.
 """
 
@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -25,6 +26,54 @@ DATA = Path(__file__).with_name("heads.json")
 PHOTO_DIR = ROOT / "data" / "collector" / "head-photo-src"
 EMP = "3918264"
 MAX_PHOTO = 5 * 1024 * 1024
+
+# 끝 괄호의 연·월 범위만 푼다(팀 결정 12-15, planner 4절 ③). 낱말 붙은 연도·민선 N기·제N대는 이 식에 걸리지 않아 그대로 둔다.
+_PERIOD_TAIL = re.compile(
+    r"\s*[(（]\s*(\d{4})(?:[.\-](\d{2}))?\s*[~∼\-–]\s*(?:(\d{4})(?:[.\-](\d{2}))?)?\s*[)）]\s*$")
+
+
+def _ok_ym(y, m) -> bool:
+    return 1900 <= int(y) <= 2100 and (m is None or 1 <= int(m) <= 12)
+
+
+def _fmt(y, m) -> str:
+    return y if m is None else f"{y}-{m}"
+
+
+def career_item(text: str, position: str = "") -> dict:
+    """수집 경력 한 줄 → 서버 본문 조각. 풀리면 {"value","from"[, "to"| "current"]}, 못 풀면 {"value","period_unknown":True}.
+    - 풀린 괄호는 value 에서 뺀다. 빈 글자가 되면 풀지 않는다.
+    - 열린 끝 '(YYYY~)'는 괄호 앞 글자가 현 직위(position)로 끝날 때만 current, 아니면 끝을 비운다(화면 '~미상').
+    - 시작>끝(연도 비교, 같은 해면 둘 다 월이 있을 때 월 비교)·1900~2100 밖·월 1~12 밖이면 풀지 않는다.
+    """
+    t = (text or "").strip()
+    m = _PERIOD_TAIL.search(t)
+    if m:
+        y1, m1, y2, m2 = m.groups()
+        base = t[:m.start()].strip()
+        ok = bool(base) and _ok_ym(y1, m1) and (y2 is None or _ok_ym(y2, m2))
+        if ok and y2 is not None:
+            ok = y1 < y2 or (y1 == y2 and (m1 is None or m2 is None or m1 <= m2))
+        if ok:
+            out = {"value": base, "from": _fmt(y1, m1)}
+            if y2 is not None:
+                out["to"] = _fmt(y2, m2)
+            else:
+                pos = "".join((position or "").split())
+                if pos and "".join(base.split()).endswith(pos):
+                    out["current"] = True
+            return out
+    return {"value": t, "period_unknown": True}
+
+
+def _career_value(v, position):
+    """heads.json 경력 항목(글자 또는 dict) 정규화. dict 에 from 이 없으면 기간 모름으로 본다."""
+    if isinstance(v, dict):
+        if v.get("from"):
+            return v
+        return {**v, "period_unknown": True}
+    return career_item(v, position)
+
 
 
 def _req(base, method, path, body=None, button="refresh", files=None):
@@ -59,7 +108,7 @@ def _item_body(hid, fc, v, src) -> dict:
     """칸 한 줄의 요청 본문. v 는 글자 또는 {"value","from","to","current"}(경력은 서버가 시작 연·연월을 필수로 받는다 — 11-20)."""
     if isinstance(v, dict):
         body = {"head_id": hid, "field_cd": fc, "value": v["value"], "source": src}
-        for k in ("from", "to", "current"):
+        for k in ("from", "to", "current", "period_unknown"):
             if v.get(k) is not None:
                 body[k] = v[k]
         return body
@@ -113,6 +162,8 @@ def main(argv=None) -> int:
                     if d["head"].get(key):
                         continue
                     for v in vals:
+                        if fc == "CAREER":
+                            v = _career_value(v, h.get("position", ""))
                         s2, r2 = _req(a.base, "POST", f"/institutions/{inst}/head/items",
                                       _item_body(hid, fc, v, src), "item_add")
                         if s2 >= 300:
@@ -130,6 +181,8 @@ def main(argv=None) -> int:
             src = h.get("items_source") or h["source"]
             for fc, vals in (("EDU", h.get("edu", [])), ("CAREER", h.get("career", []))):
                 for v in vals:
+                    if fc == "CAREER":
+                        v = _career_value(v, h.get("position", ""))
                     s2, r2 = _req(a.base, "POST", f"/institutions/{inst}/head/items",
                                   _item_body(hid, fc, v, src), "item_add")
                     if s2 >= 300:

@@ -355,11 +355,16 @@ public class InstitutionHeadService {
         return i;
     }
 
+    private static boolean isBlank(String v) { return v == null || v.trim().isEmpty(); }
+
     /** 칸 종류별 값을 검사해 item 에 채운다(형식 오류 400). 금지 내용 검사는 호출자가 한다. 채운 글자 값을 돌려준다(없으면 null). */
     private static String fillValue(InstHeadItem i, HeadIn.Item in) {
         String f = i.getFieldCd();
         if (Boolean.TRUE.equals(in.getCurrent()) && !"CAREER".equals(f)) {   // 현직 표시는 경력에만(기획 11-25 — 학력에는 현직 개념이 없다)
             throw coded(400, "BAD_VALUE", "'지금도 이 자리에 있음'은 경력에만 표시할 수 있습니다.");
+        }
+        if (Boolean.TRUE.equals(in.getPeriodUnknown()) && !"CAREER".equals(f)) {   // 기간 모름은 경력에만(189)
+            throw coded(400, "BAD_VALUE", "'기간 모름'은 경력에만 표시할 수 있습니다.");
         }
         if ("NAME".equals(f)) {
             i.setValText(HeadText.requireLine("name", in.getValue(), 30, true));
@@ -376,14 +381,23 @@ public class InstitutionHeadService {
             requireOrder(i);
         } else if ("CAREER".equals(f)) {
             i.setValText(HeadText.noAge(HeadText.requireLine("career", in.getValue(), 60, false)));
-            i.setValFrom(HeadText.requireStart(in.getFrom()));   // 시작 필수, YYYY 또는 YYYY-MM(사용자 11-20 필수·11-24 연도만 허용)
-            i.setValTo(HeadText.requirePeriod("to", in.getTo()));
-            requireOrder(i);
-            boolean current = Boolean.TRUE.equals(in.getCurrent());
-            if (current && i.getValTo() != null) {   // 현직이면 끝을 비운다(끝이 있으면 현직이 아니다)
-                throw coded(400, "INVALID_DATE", "지금도 이 자리에 있으면 끝을 비워 두세요.");
+            if (Boolean.TRUE.equals(in.getPeriodUnknown())) {
+                // 수집 줄: 출처에 기간이 없으면 지어내지 않고 비운다(사용자 12-15). 시작·끝·현직이 하나라도 있으면 모순이라 거절.
+                if (!isBlank(in.getFrom()) || !isBlank(in.getTo()) || Boolean.TRUE.equals(in.getCurrent())) {
+                    throw coded(400, "INVALID_DATE", "기간을 모를 때는 시작·끝·현직 표시를 모두 비워 두세요.");
+                }
+                i.setOriginCd("IMPORT");   // HEAD_ORIGIN 코드표에 이미 있음(026) — 손입력(MANUAL)과 구분
+                i.setValFlag(0);
+            } else {
+                i.setValFrom(HeadText.requireStart(in.getFrom()));   // 시작 필수, YYYY 또는 YYYY-MM(사용자 11-20 필수·11-24 연도만 허용)
+                i.setValTo(HeadText.requirePeriod("to", in.getTo()));
+                requireOrder(i);
+                boolean current = Boolean.TRUE.equals(in.getCurrent());
+                if (current && i.getValTo() != null) {   // 현직이면 끝을 비운다(끝이 있으면 현직이 아니다)
+                    throw coded(400, "INVALID_DATE", "지금도 이 자리에 있으면 끝을 비워 두세요.");
+                }
+                i.setValFlag(current ? 1 : 0);   // 경력: 1 현직 / 0 아님(끝이 비면 '미상'). NULL 은 현직 표시 도입(11-25) 이전 행 — 현직 아님으로 읽는다
             }
-            i.setValFlag(current ? 1 : 0);   // 경력: 1 현직 / 0 아님(끝이 비면 '미상'). NULL 은 현직 표시 도입(11-25) 이전 행 — 현직 아님으로 읽는다
         } else if ("ACTING".equals(f)) {
             Integer flag = in.getFlag();
             if (flag == null || (flag != 0 && flag != 1)) {
