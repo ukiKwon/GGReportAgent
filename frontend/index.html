@@ -4469,11 +4469,10 @@
 :where(#landing-view) .ld-ghost:hover{background:rgba(255,255,255,.14)}
 
 /* ── A. 상단 줄 ────────────────────────────────────────── */
-:where(#landing-view) .ld-top{position:sticky;top:0;z-index:20;height:64px;background:var(--ld-gray);box-shadow:inset 0 -3px 0 var(--ld-yellow);color:#fff}
-:where(#landing-view) .ld-top>.ld-wrap{height:100%;display:flex;align-items:center;justify-content:space-between;gap:16px}
-:where(#landing-view) .ld-brand{display:flex;align-items:baseline;gap:10px;white-space:nowrap;line-height:1.3}
-:where(#landing-view) .ld-brand b{font-size:16px;font-weight:700}
-:where(#landing-view) .ld-brand span{font-size:13px;color:var(--ld-gray-note)}
+:where(#landing-view) .ld-top{position:sticky;top:0;z-index:20;height:52px;background:var(--ld-gray);box-shadow:inset 0 -3px 0 var(--ld-yellow);color:#fff}
+:where(#landing-view) .ld-top>.ld-wrap{width:100%;box-sizing:border-box;padding:0 20px;height:100%;display:flex;align-items:center;justify-content:space-between;gap:16px}   /* 홈 머리 띠와 같이 왼쪽 20px부터(본문 .ld-wrap 1200px 가운데 정렬은 그대로) */
+:where(#landing-view) .ld-brand{display:flex;align-items:center;gap:9px;white-space:nowrap;line-height:1.3;font-size:18px;letter-spacing:-.01em}   /* 홈·로그인 머리 띠 규격: 18px/700·아이콘 14px·gap 9px */
+:where(#landing-view) .ld-brand b{font-size:18px;font-weight:700}
 :where(#landing-view) .ld-top-r{display:flex;align-items:center;gap:8px}
 :where(#landing-view) .ld-top-nav{display:flex;gap:8px}
 :where(#landing-view) .ld-top-nav a{display:inline-flex;align-items:center;height:40px;padding:0 12px;color:#fff;font-size:15px;text-decoration:none;border-radius:var(--ld-r);white-space:nowrap}
@@ -4484,7 +4483,7 @@
 :where(#landing-view) #ld-motion:hover{background:rgba(255,255,255,.14)}
 
 /* ── B. 첫 장 ──────────────────────────────────────────── */
-:where(#landing-view) #ld-hero{background:var(--ld-gray);color:#fff;min-height:max(600px, calc(100vh - 64px));display:flex;align-items:center;padding:64px 0 80px}
+:where(#landing-view) #ld-hero{background:var(--ld-gray);color:#fff;min-height:max(600px, calc(100vh - 52px));display:flex;align-items:center;padding:64px 0 80px}
 :where(#landing-view) .ld-hero-grid{display:grid;grid-template-columns:minmax(0,1fr) 528px;column-gap:72px;align-items:center}
 :where(#landing-view) #ld-hero h1{font-size:56px;line-height:1.22;font-weight:700;letter-spacing:-.02em}
 :where(#landing-view) .ld-sub{margin-top:28px;max-width:30em;font:300 20px/1.6 var(--ld-thin);color:var(--ld-gray-note)}
@@ -4517,9 +4516,9 @@
 :where(#landing-view) .ld-lede{margin-top:16px;max-width:40em;font-size:18px;line-height:1.7;color:var(--ld-muted)}
 
 /* ── C. AI 구역 ────────────────────────────────────────── */
-:where(#landing-view) #ld-ai{background:#fff;scroll-margin-top:64px}
+:where(#landing-view) #ld-ai{background:#fff;scroll-margin-top:52px}
 :where(#landing-view) #ld-ai>.ld-sec-head{padding:120px 0 24px}
-:where(#landing-view) .ld-scene{min-height:max(560px, calc(100vh - 64px));display:flex;align-items:center;padding:64px 0;border-top:1px solid var(--ld-line);scroll-margin-top:64px}
+:where(#landing-view) .ld-scene{min-height:max(560px, calc(100vh - 52px));display:flex;align-items:center;padding:64px 0;border-top:1px solid var(--ld-line);scroll-margin-top:52px}
 :where(#landing-view) .ld-scene-grid{display:grid;grid-template-columns:384px minmax(0,1fr);column-gap:96px;align-items:center}
 :where(#landing-view) .ld-scene h3{font-size:28px;line-height:1.35;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
 :where(#landing-view) .ld-scene-text>p{margin-top:16px;font-size:16px;line-height:1.75;color:var(--ld-muted)}
@@ -4546,7 +4545,7 @@
 :where(#landing-view) .ld-scene-text>p.ld-st-why{margin-top:4px;font-size:13px;line-height:1.6}
 
 /* 작은 장면 3개를 한 화면에 */
-:where(#landing-view) .ld-trio{min-height:max(560px, calc(100vh - 64px));display:flex;align-items:center;padding:12px 0;border-top:1px solid var(--ld-line)}
+:where(#landing-view) .ld-trio{min-height:max(560px, calc(100vh - 52px));display:flex;align-items:center;padding:12px 0;border-top:1px solid var(--ld-line)}
 :where(#landing-view) .ld-trio>.ld-wrap{width:var(--ld-wrap)}
 :where(#landing-view) .ld-trio-hrow{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:16px}
 :where(#landing-view) .ld-trio-h{font-size:20px;line-height:1.4;font-weight:700;margin-bottom:0}
@@ -4785,7 +4784,7 @@
 @media (max-width:1023px){:where(#landing-view) [data-scene="minutes"] .ld-ptr{display:none}}
 
 /* ── D. 업무 흐름 ──────────────────────────────────────── */
-:where(#landing-view) #ld-flow{background:var(--ld-bg);scroll-margin-top:64px}
+:where(#landing-view) #ld-flow{background:var(--ld-bg);scroll-margin-top:52px}
 :where(#landing-view) .ld-flow-head{padding:120px 0 40px}
 :where(#landing-view) .ld-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:24px;font-size:14px;line-height:1.5;color:var(--ld-muted)}
 :where(#landing-view) .ld-legend .ld-kind:not(:first-child){margin-left:16px}
@@ -4793,7 +4792,7 @@
 :where(#landing-view) .ld-flow-grid{display:grid;grid-template-columns:240px minmax(0,1fr);column-gap:64px;align-items:start}
 
 /* 진행 줄 */
-:where(#landing-view) .ld-rail{position:sticky;top:112px;align-self:start;margin-top:80px}
+:where(#landing-view) .ld-rail{position:sticky;top:100px;align-self:start;margin-top:80px}
 :where(#landing-view) .ld-rail ol{position:relative;z-index:1}
 :where(#landing-view) .ld-rail li+li{margin-top:40px}
 :where(#landing-view) .ld-rail a{display:grid;grid-template-columns:28px minmax(0,1fr);column-gap:12px;align-items:start;min-height:28px;color:var(--ld-muted);text-decoration:none;border-radius:var(--ld-r)}
@@ -4810,7 +4809,7 @@
 :where(#landing-view) .ld-rail-fill{background:var(--ld-gray);transform:scaleY(0);transform-origin:top}
 
 /* 묶음 */
-:where(#landing-view) .ld-group{padding:80px 0;scroll-margin-top:64px}
+:where(#landing-view) .ld-group{padding:80px 0;scroll-margin-top:52px}
 :where(#landing-view) .ld-group+.ld-group{border-top:1px solid var(--ld-line)}
 :where(#landing-view) .ld-group h3{font-size:28px;line-height:1.35;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
 :where(#landing-view) .ld-gdesc{margin-top:16px;max-width:36em;font-size:18px;line-height:1.7;color:var(--ld-muted)}
@@ -5105,18 +5104,18 @@
 @media (max-width:1023px){
   :where(#landing-view) .ld-hero-grid,:where(#landing-view) .ld-scene-grid,:where(#landing-view) .ld-trow{grid-template-columns:minmax(0,1fr);row-gap:32px}
   :where(#landing-view) .ld-flow-grid{grid-template-columns:minmax(0,1fr)}
-  :where(#landing-view) .ld-rail{top:64px;z-index:5;height:48px;margin-top:0;margin:0 -8px;background:var(--ld-bg);border-bottom:1px solid var(--ld-line)}
+  :where(#landing-view) .ld-rail{top:52px;z-index:5;height:48px;margin-top:0;margin:0 -8px;background:var(--ld-bg);border-bottom:1px solid var(--ld-line)}
   :where(#landing-view) .ld-rail ol{display:flex;align-items:center;gap:8px;height:48px;padding:0 8px}
   :where(#landing-view) .ld-rail li+li{margin-top:0}
   :where(#landing-view) .ld-rail a{display:flex;align-items:center;gap:8px}
   :where(#landing-view) .ld-rail-sub,:where(#landing-view) .ld-rail-base,:where(#landing-view) .ld-rail-fill{display:none}
   :where(#landing-view) .ld-rail a:not(.is-now) .ld-rail-name{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   :where(#landing-view) .ld-rail-name{padding-top:0}
-  :where(#landing-view) .ld-group{scroll-margin-top:112px}
+  :where(#landing-view) .ld-group{scroll-margin-top:100px}
 }
 @media (max-width:719px){
-  :where(#landing-view) .ld-top{height:auto;min-height:64px}
-  :where(#landing-view) .ld-top>.ld-wrap{flex-wrap:wrap;padding:10px 0}
+  :where(#landing-view) .ld-top{height:auto;min-height:52px}
+  :where(#landing-view) .ld-top>.ld-wrap{flex-wrap:wrap;padding:10px 20px}
   :where(#landing-view) .ld-top-r{flex-wrap:wrap}
   :where(#landing-view) #ld-hero h1{font-size:36px}
   :where(#landing-view) .ld-mock-body,:where(#landing-view) .is-sm .ld-mock-body{height:auto}
@@ -5156,7 +5155,7 @@ review, the verdict, and DESIGN.md
 
   <header class="ld-top">
     <div class="ld-wrap">
-      <p class="ld-brand"><b>기관영업지원 시스템</b><span>금고 입찰 현황</span></p>
+      <p class="ld-brand"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><g stroke="currentColor" stroke-width="1.6" fill="none"><line x1="3" y1="2" x2="3" y2="12"/><rect x="1.2" y="4.5" width="3.6" height="4" fill="currentColor" stroke="none"/><line x1="10" y1="1" x2="10" y2="13"/><rect x="8.2" y="3" width="3.6" height="6.5"/></g></svg><b>기관영업지원 시스템</b></p>
       <div class="ld-top-r">
         <nav class="ld-top-nav" aria-label="구역 바로가기">
           <a href="#ld-ai">AI·자동화</a>
