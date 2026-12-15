@@ -19,7 +19,7 @@ public final class InstSummaryTpl {
     public static final String FORM_CD = "INST_SUMMARY";
     public static final String TASK_CD = "T1";
     /**
-     * 2: 'effect'(우리 회사 기대효과) 추가. 1 판은 effect 가 없고 빈 목록으로 읽는다.
+     * 2: 'effect'(당행 기대효과) 추가. 1 판은 effect 가 없고 빈 목록으로 읽는다.
      * 3: 샘플 두 쪽(NEXT 113 ④) — 'head_title'(현황 표 첫 칸 직함)·'scoring'(2쪽 평가 기준표, tables.scoring) 추가,
      *    mmda_basis 줄이 {text,note}(서술 줄 각주), biz 줄이 {text,bold}. 옛 판의 문자열 줄은 읽을 때 같은 모양으로 올린다(저장본은 그대로).
      * off_keys(최상위, 선택): 뺀 칸. 없으면 빠진 칸 없음 — TPL_VER 는 올리지 않는다(칸 지도 불변). 출력은 RENDER_VER 4 판부터 적용한다.
@@ -89,7 +89,7 @@ public final class InstSummaryTpl {
         k.add(new Key("overview", Kind.LIST, "추진 배경(현황)", true, 300, MAX_LIST_ITEMS, null));
         k.add(new Key("mmda_basis", Kind.LIST, "MMDA 예상 평잔 산정 기준", false, 300, MAX_LIST_ITEMS, null));
         k.add(new Key("competition", Kind.LIST, "경쟁은행 동향 및 중점 제안 사항", false, 300, MAX_LIST_ITEMS, null));
-        k.add(new Key("effect", Kind.LIST, "우리 회사 기대효과", false, 300, MAX_LIST_ITEMS, null));
+        k.add(new Key("effect", Kind.LIST, "당행 기대효과", false, 300, MAX_LIST_ITEMS, null));
         k.add(new Key("biz", Kind.TABLE, "기관 주요 사업", false, 0, MAX_BIZ_ROWS, null));
         k.add(new Key("fund", Kind.TABLE, "예산 운영 방식", false, 0, MAX_FUND_ROWS, null));
         k.add(new Key("years", Kind.TABLE, "연도별 예상 평잔·자금수익", false, 0, 0, null));

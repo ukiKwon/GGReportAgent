@@ -392,6 +392,17 @@
     noticeUndo: '확인 취소',
     stNoticeTodo: '확인 전',
     noticeGapsHead: function (n) { return '확인이 필요한 항목 ' + n + '건'; },
+    // 3단계 [다음] 확인 창의 빈칸·미완료 알림(사용자 12-15, 막지 않고 알리기만 — 시안 docs/design/2026-12-15_요약빈칸알림_시안.html ①·④)
+    sumAskLead: '아래 내용이 비어 있습니다. 그래도 다음 단계로 넘어갈 수 있습니다.',
+    sumAskTaskHead: '끝내지 않은 준비 과제',
+    sumAskT1Conf: '1 기관 선정 입찰참여 관련 요약 — 아직 확정 전',
+    sumAskT1Mark: '1 기관 선정 입찰참여 관련 요약 — [완료로 표시] 전',
+    sumAskT2: '2 기관장 정보 — [완료로 표시] 전',
+    sumAskGapHead: function (n) { return '1 기관 선정 입찰참여 관련 요약 — 비어 있는 칸 ' + n + '개'; },
+    sumAskMore: function (n) { return '외 ' + n + '개'; },
+    sumAskAll: '모두 보기',
+    sumAskTail: '쓰지 않는 칸은 요약의 [수정하기]에서 빼 두면 다음부터 알리지 않습니다.',
+    sumAskShow: 5,   // 처음 보이는 빈칸 줄 수(나머지는 [모두 보기]로 접음)
     noticeNoRec: '이 기관의 입찰 공고 자료를 찾지 못했습니다. 입찰 공고 현황에서 기관을 확인하세요.',
     noticeLoading: '입찰 공고 자료를 불러오는 중…',
     stNoticeOk: '확인 완료',
@@ -1691,6 +1702,30 @@
     });
     return out;
   };
+  // 3단계 [다음] 창 재료: { tasks:[끝내지 않은 과제 줄], gaps:[{text…}] } — 요약을 못 불러왔으면(sum.state≠ok) null(공통 창).
+  // sum = prep.js S.sum({ state, view }). 과제 줄: 요약은 확정 전/확정했으나 [완료로 표시] 전, 기관장은 [완료로 표시] 전. 쓰기 권한과 무관하게 같은 목록.
+  pt.sumAskModel = function (view, sum) {
+    const isn = isNode ? require('./instsummary.js') : root.instSummary;
+    if (!isn || !sum || sum.state !== 'ok' || !sum.view || !isn.summaryGaps) return null;
+    const ts = arr(view && view.tasks);
+    const open = function (cd) { return ts.some(function (t) { return t && t.task_cd === cd && t.state === 'TODO'; }); };
+    const tasks = [];
+    if (open('T1')) tasks.push(sum.view.confirmed ? T.sumAskT1Mark : T.sumAskT1Conf);
+    if (open('T2')) tasks.push(T.sumAskT2);
+    return { tasks: tasks, gaps: isn.summaryGaps(sum.view) };
+  };
+  pt.sumAskHtml = function (m) {
+    const li = function (a) { return a.map(function (g) { return '<li>' + esc(g) + '</li>'; }).join(''); };
+    let h = '<div class="ts-gaps" id="ts-ask-gaps">';
+    if (m.tasks.length) h += '<b>' + esc(T.sumAskTaskHead) + '</b><ul>' + li(m.tasks) + '</ul>';
+    if (m.gaps.length) {
+      const txt = m.gaps.map(function (g) { return g.text; }), head = txt.slice(0, T.sumAskShow), rest = txt.slice(T.sumAskShow);
+      h += '<b>' + esc(T.sumAskGapHead(txt.length)) + '</b><ul>' + li(head) +
+        (rest.length ? '<li class="ts-more"><details><summary>' + esc(T.sumAskMore(rest.length)) + ' <span class="ts-more-b">' + esc(T.sumAskAll) + '</span></summary><ul>' + li(rest) + '</ul></details></li>' : '') + '</ul>' +
+        '<p class="ts-gaps-tail">' + esc(T.sumAskTail) + '</p>';
+    }
+    return h + '</div>';
+  };
   pt.askListHtml = function (lines) {
     return '<div class="modal-scroll tm-m-body"><div class="ts-chk is-stack" id="ts-ask-list" role="group" aria-label="' + esc(G.ask.list) + '"><ul>' + arr(lines).map(function (l) {
       return '<li class="is-open">' + pt.CK_OPEN_SVG + '<span class="ts-chk-l">' + esc(l.label) + '</span><span class="ts-chk-t">' + esc(l.text) + '</span></li>';
@@ -2221,7 +2256,7 @@
     sf('accounting', 'bs-acct', 'text', '회계처리 방식', { max: 40, ph: '무형자산', help: '비우면 \'무형자산\'으로 들어갑니다.' }),
     sf('intro', 'bs-intro', 'area', '보고 전 사전 설명', { ph: '예: 신설 구로 행정구역이 바뀐 배경', help: '인사 뒤, 의안 소개 앞에 들어갑니다. 비우면 이 문단을 뺍니다.', ai: true }),
     sf('status_note', 'bs-status', 'area', '기관 현황 덧붙임', { ph: '예: 과거 우리 은행이 금고였던 이력', help: '임직원 수·예산·현 거래 은행 문장 뒤에 이어 붙습니다.' }),
-    sf('effect', 'bs-effect', 'area', '기대효과', { ph: '비우면 요약서의 \'우리 회사 기대효과\'', help: '비우면 \'기관 선정 입찰참여 관련 요약\'의 기대효과가 들어갑니다. 그것도 비었으면 〔기대효과 입력 필요〕로 남습니다.', ai: true }),
+    sf('effect', 'bs-effect', 'area', '기대효과', { ph: '비우면 요약서의 \'당행 기대효과\'', help: '비우면 \'기관 선정 입찰참여 관련 요약\'의 기대효과가 들어갑니다. 그것도 비었으면 〔기대효과 입력 필요〕로 남습니다.', ai: true }),
     sf('profit_note', 'bs-profit', 'area', '수익성 덧붙임', { ph: '예: 보수적으로 잡은 산출 근거', help: '순이익 문장 뒤에 이어 붙습니다.' }),
   ];
   pt.SCRIPT_GROUPS = [
@@ -3674,6 +3709,12 @@
       // C3: 필수 구획이 남음 — 기존 문장 + 남은 구획 이름
       return askBox(title, T.nextAsk(s.label, false) + ' ' + G.c3List(openKeys.map(function (k) { return pt.secFull(kind, meet, pt.SERVER_SEC[k], pt.sheetKind(cur, stg), pt.isRatePre(cur)); })), '',
         askBtn('pp-nx-no', T.nextNo) + askBtn('pp-nx-ok', G.c3Go, true));
+    }
+    if (cur.id === 'INST_ANALYSIS') {   // 3단계(사용자 12-15): 끝내지 않은 과제·요약의 빈칸을 알린다. 막지 않는다. 없거나 요약을 못 불러왔으면 아래 공통 창
+      const sm = pt.sumAskModel(x.view, x.sum);
+      if (sm && (sm.tasks.length || sm.gaps.length)) {
+        return askBox(title, T.sumAskLead, pt.sumAskHtml(sm), askBtn('pp-nx-no', T.nextNo, false, ' data-first="1"') + askBtn('pp-nx-ok', T.nextOk), 'ts-ask-gaps');
+      }
     }
     const gaps = cur.kind === 'notice' ? arr(x.noticeGaps) : [];
     if (gaps.length) {   // 2단계에 빠진 항목이 있으면 이름을 알려 준다(12-06 규칙). 아직 확인 전이면 넘어가도 기록되지 않는다고 함께 말한다.

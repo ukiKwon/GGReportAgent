@@ -2476,7 +2476,7 @@
       c.pt.noticeConfirmDue(S.stepIdx, c.v, c.row, S.boardLoading ? 'loading' : 'none', ni);
     const html = c.pt.nextAskHtml(S.stepIdx, { view: c.v, row: c.row, marks: c.marks, attach: S.detail && S.detail.attach,
       board: cs.id === 'BOARD_DOC' ? stepBoard() : null, noticeDue: noticeDue, noticeGaps: ni && ni.state === 'ok' ? ni.gaps : [],
-      dateDirty: dateDirtyNow(), stUi: S.st });   // 위원회 '아직 끝나지 않은 곳' 창: 저장 안 한 날짜(화면 값)·승인안 초안(사용자 12-06)
+      dateDirty: dateDirtyNow(), stUi: S.st, sum: S.sum });   // 3단계 빈칸 알림은 S.sum(요약 응답) 사용 — 위원회 '아직 끝나지 않은 곳' 창: 저장 안 한 날짜(화면 값)·승인안 초안(사용자 12-06)
     if (!html) return;
     S.nextAsk = true;
     S.nextBusy = false;

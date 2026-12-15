@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3단계 [다음] 빈칸 알림 창 시안 (2026-12-15)</title>
+<style>
+  :root{--bg:#d9dee5;--panel:#fff;--line:#9aa3ad;--ls:#4f5963;--fg:#1e2124;--muted:#464c53;--acc:#0b50d0;--red:#bd2c0f;
+    --font:"KB Text","Malgun Gothic","Segoe UI",sans-serif}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 var(--font)}
+  main{max-width:1180px;margin:0 auto;padding:20px 16px 48px}
+  h1{font-size:26px;margin:0 0 8px} h2{font-size:19px;margin:0 0 4px}
+  p{margin:0 0 8px}
+  .note{background:var(--panel);border:1px solid var(--ls);border-radius:6px;padding:12px 16px;margin:0 0 16px}
+  .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px}
+  .case{background:#eef0f3;border:1px solid var(--ls);border-radius:6px;padding:12px 14px}
+  .case>p.cap{color:var(--muted);font-size:14px}
+  .dlg{background:var(--panel);border:1px solid var(--ls);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.25);max-width:460px}
+  .dlg h3{margin:0;padding:12px 16px;border-bottom:1px solid var(--ls);font-size:16px}
+  .dlg .b{padding:12px 16px}
+  .dlg ul{margin:6px 0 10px;padding-left:20px}
+  .dlg li{margin:3px 0}
+  .dlg .grp{font-weight:700;margin-top:8px}
+  .dlg .hint{color:var(--muted);font-size:14px;margin-top:8px}
+  .dlg .btns{display:flex;gap:8px;justify-content:flex-end;padding:10px 16px;border-top:1px solid var(--line)}
+  button{font:inherit;padding:6px 14px;border:1px solid var(--ls);border-radius:4px;background:#fff;min-height:32px}
+  button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+  .chip{display:inline-block;font-size:13px;border:1px solid var(--ls);border-radius:4px;padding:0 6px;color:var(--muted)}
+  .tag{display:inline-block;font-size:13px;border:1px solid var(--acc);color:var(--acc);border-radius:4px;padding:0 6px;margin-left:6px}
+</style>
+</head>
+<body>
+<main>
+<h1>3단계 [다음] 빈칸 알림 창 시안</h1>
+<div class="note">
+  <p><b>무엇을 보여 주는 시안인가</b> — '제안 사전준비 3단계 기관 정보 분석'에서 [다음]을 눌렀을 때 뜨는 확인 창입니다. 넘어가는 것은 막지 않고 <b>알리기만</b> 합니다(이미 정해진 규칙).</p>
+  <p><b>Q1 권장안(ⓑ)의 뜻</b> — '[−]로 뺀 칸은 알리지 않고, 빼지 않았는데 비어 있는 칸만 알린다'. 아래 ①이 그 모양이고, ③은 ⓐ(필수 4칸만)·ⓒ와 어떻게 달라지는지 비교입니다.</p>
+  <p><b>골라 주실 것</b> — ① 창의 줄 구성·문구, 끝 문장 A/B, 창 안에 [요약 수정하기] 단추를 둘지.</p>
+</div>
+
+<div class="cols">
+  <section class="case">
+    <h2>① 빈칸이 있을 때 (권장 ⓑ) <span class="tag">권장</span></h2>
+    <p class="cap">예: '예산'·'소재지'는 비워 둠, '경쟁은행 동향'은 [−]로 뺌, 기관 형태는 원본에서 비어 옴, 기관장 [완료로 표시] 전</p>
+    <div class="dlg" role="dialog" aria-label="기관 정보 분석 확인">
+      <h3>기관 정보 분석 확인</h3>
+      <div class="b">
+        <p>아래 내용이 비어 있습니다. 그래도 다음 단계로 넘어갈 수 있습니다.</p>
+        <p class="grp">끝내지 않은 준비 과제</p>
+        <ul><li>2 기관장 정보 — [완료로 표시] 전</li></ul>
+        <p class="grp">1 기관 선정 입찰참여 관련 요약 — 비어 있는 칸 3개</p>
+        <ul>
+          <li>예산</li>
+          <li>소재지</li>
+          <li>기관 형태 — 기관 정보 수정에서 넣으세요</li>
+        </ul>
+        <p class="hint">쓰지 않는 칸은 요약의 [수정하기]에서 빼 두면 다음부터 알리지 않습니다. <span class="chip">끝 문장 A</span></p>
+      </div>
+      <div class="btns"><button>닫기</button><button class="pri">넘어가기</button></div>
+    </div>
+  </section>
+
+  <section class="case">
+    <h2>② 빈칸이 없을 때</h2>
+    <p class="cap">지금과 같은 공통 창 그대로 — 새 문구 없음</p>
+    <div class="dlg" role="dialog" aria-label="기관 정보 분석 확인">
+      <h3>기관 정보 분석 확인</h3>
+      <div class="b"><p>기관 정보 분석을 마쳤습니다. 다음 단계로 넘어갈까요?</p></div>
+      <div class="btns"><button>닫기</button><button class="pri">넘어가기</button></div>
+    </div>
+  </section>
+
+  <section class="case">
+    <h2>③ 같은 건을 ⓐ·ⓑ·ⓒ로 세면</h2>
+    <p class="cap">똑같이 '예산·소재지 비움, 경쟁은행 동향 뺌, 기관 형태 원본 비어 옴'일 때 창에 뜨는 요약 줄</p>
+    <div class="dlg">
+      <div class="b">
+        <p class="grp">ⓐ 필수 4칸만</p><ul><li>(요약 줄 없음) — 확정된 요약이면 필수는 이미 채워짐</li></ul>
+        <p class="grp">ⓑ 빼지 않은 칸 전부 <span class="tag">권장</span></p><ul><li>예산 · 소재지 · 기관 형태(고칠 화면 함께)</li></ul>
+        <p class="grp">ⓒ 사람이 쓰는 칸만</p><ul><li>예산 · 소재지 (기관 형태는 알리지 않음)</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="case">
+    <h2>④ 칸이 많이 비었을 때(줄이기)</h2>
+    <p class="cap">처음 쓰는 건은 14칸 가까이 뜰 수 있어 5개까지만 보이고 나머지는 접음</p>
+    <div class="dlg">
+      <h3>기관 정보 분석 확인</h3>
+      <div class="b">
+        <p class="grp">1 기관 선정 입찰참여 관련 요약 — 비어 있는 칸 12개</p>
+        <ul><li>예산</li><li>임직원 수</li><li>주무기관</li><li>소재지</li><li>조직현황</li><li>외 7개 <button style="min-height:24px;padding:0 8px">모두 보기</button></li></ul>
+        <p class="hint">쓰지 않는 칸은 요약의 [수정하기]에서 빼 두면 다음부터 알리지 않습니다.</p>
+      </div>
+      <div class="btns"><button>닫기</button><button class="pri">넘어가기</button></div>
+    </div>
+  </section>
+</div>
+</main>
+</body>
+</html>

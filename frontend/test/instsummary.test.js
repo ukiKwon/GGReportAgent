@@ -31,7 +31,7 @@ const KEYS = [
   key('years', 'TABLE', '연도별 예상 평잔·자금수익'),
   key('scoring', 'TABLE', '평가 기준표'),
 ];
-const EFFECT = key('effect', 'LIST', '우리 회사 기대효과', { max_len: 300, max_items: 10 });
+const EFFECT = key('effect', 'LIST', '당행 기대효과', { max_len: 300, max_items: 10 });
 function tplOf(withEffect) { return { tpl_ver: 3, keys: withEffect ? KEYS.concat([EFFECT]) : KEYS }; }
 
 function contentOf() {

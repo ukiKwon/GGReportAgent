@@ -9,7 +9,7 @@ import java.util.List;
 
 /**
  * 기관 정보 요약 양식(049) 저장 내용(정규 JSON) → 출력 모델.
- * RENDER_VER 1 = 기대효과 없음, 2 = '기타 사항'에 '우리 회사 기대효과' 소제목+목록(비면 소제목도 생략, 사용자 11-23 Q-2026-11-09-01). 1·2 판은 1쪽만, 옛 조립 그대로 계속 출력한다.
+ * RENDER_VER 1 = 기대효과 없음, 2 = '기타 사항'에 '당행 기대효과' 소제목+목록(비면 소제목도 생략, 사용자 11-23 Q-2026-11-09-01). 1·2 판은 1쪽만, 옛 조립 그대로 계속 출력한다.
  * RENDER_VER 3 = 샘플 두 쪽(NEXT 113 ④): 연도 표 종료 뒤 칸 값 출력·자금수익 굵게, 현황 표 첫 칸 머리=head_title(기본 '기관장'), 예산 운영 방식 표 머리 줄,
  * '※ 조직현황 :', MMDA 산정 기준 '·' 들여 쓰기와 서술 줄 각주(표 뒤 주석이 번호를 이어받음), 사업 줄 굵게, '현 거래 은행' 자동 줄 제외,
  * 2쪽(tables.scoring 이 있으면 쪽 나눔 뒤 평가 기준표).
@@ -387,7 +387,7 @@ public final class InstSummaryDocBuilder {
         if (renderVer >= 2 && !off.contains("effect")) {
             List<String> effect = list(c, "effect");
             if (!effect.isEmpty()) {   // 선택 칸 — 비면 빈 소제목을 남기지 않는다(제출 문서에 빈 제목이 보이지 않게)
-                b.add(dashHead("우리 회사 기대효과", renderVer >= 3));
+                b.add(dashHead("당행 기대효과", renderVer >= 3));
                 for (String line : effect) {
                     b.add(DocModel.Para.bullet(DocModel.Bullet.CIRCLE_O, line));
                 }

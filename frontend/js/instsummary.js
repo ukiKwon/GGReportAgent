@@ -69,6 +69,7 @@
     offReopen: function (n) { return '\'' + n + '\' 칸에 고칠 내용이 있어 다시 넣었습니다.'; },   // 뺀 칸에 형식 오류가 있어 자동으로 되넣을 때(n 은 이름 하나 또는 '이름\', \'이름')
     offChip: '빠짐', offBack: '다시 넣기', offDo: '빼기', offKept: '써 둔 내용 보관 중', offFixedSr: ' (빼지 못하는 칸)',
     offBad: '빼지 못하는 칸이 들어 있어 저장하지 못했습니다. 화면을 새로 고친 뒤 다시 하세요.',
+    gapLine: function (label, fix) { return fix ? label + ' — ' + fix + '에서 넣으세요' : label; },   // 3단계 [다음] 확인 창의 빈칸 한 줄(원본 칸은 고치는 화면 이름을 붙인다)
     scSec: '평가 기준표(2쪽)',
     scIntro: '공고 원본에서 평가 표를 읽어 와 칸마다 고칠 수 있습니다. 워드에는 쪽을 나눠 2쪽으로 나옵니다. 비워 두면 1쪽만 나옵니다.',
     scNone: '아직 평가 기준표가 없습니다.',
@@ -482,6 +483,32 @@
     const f = obj(obj(view && view.content).fields);
     const off = arr(obj(view && view.content).off_keys);   // 뺀 칸은 필수 확인에서 제외
     return isn.keysOf(view && view.tpl, 'FACT').filter(function (k) { return k.required && off.indexOf(k.key) < 0 && t(obj(f[k.key]).val) === ''; }).map(function (k) { return k.key; });
+  };
+  // 사전준비 3단계 [다음] 확인 창이 알리는 '비어 있는 칸'(2026-12-15 사용자 결정, 막지 않고 알리기만).
+  // 빈칸 = [−]로 뺀 칸이 아닌 칸 중 비어 있는 칸. 기관장 직함(비면 '기관장'으로 채워짐)·판 0(아직 작성 전)은 세지 않는다.
+  // 비어 있음: 한 줄 칸=글자 없음 / 목록=글자 있는 줄 0 / 표=내용 있는 행 0 / 연도별 표=숫자·주석 없음 / 2쪽 평가표=글자 있는 칸 0.
+  // 원본(FACT) 칸은 세되 고치는 화면 이름(isn.FIX_NAMES)을 붙인다. 기관장 기능이 꺼져 있으면(tpl required=false) 기관장 칸은 세지 않는다.
+  // → [{ key, label, fix, text }] 칸 지도 순서.
+  isn.summaryGaps = function (view) {
+    if (!view || !Array.isArray(view.tpl && view.tpl.keys) || !(Number(view.cur_ver) > 0)) return [];
+    const m = isn.modelFromView(view);
+    const f = obj(obj(view.content).fields);
+    const out = [];
+    view.tpl.keys.forEach(function (k) {
+      if (!k || !k.key || k.key === 'head_title' || isn.isOff(m, k.key)) return;
+      let empty;
+      if (k.kind === 'FACT') {
+        if (k.key === 'head_name' && k.required !== true) return;
+        empty = t(obj(f[k.key]).val) === '';
+      } else if (k.kind === 'TEXT') empty = t(obj(f[k.key]).val) === '';
+      else if (k.kind === 'LIST') empty = !arr(m.lists[k.key]).some(function (v) { return t(v) !== ''; });
+      else empty = !isn.hasKept(m, k.key);
+      if (!empty) return;
+      const label = s(k.label) || s(k.key);
+      const fix = k.kind === 'FACT' ? s(isn.FIX_NAMES[k.fix_screen]) : '';
+      out.push({ key: s(k.key), label: label, fix: fix, text: T.gapLine(label, fix) });
+    });
+    return out;
   };
   isn.factMissingMsg = function (tpl, key) {
     const k = isn.keyInfo(tpl, key) || { label: key, fix_screen: null };

@@ -410,9 +410,9 @@ public class InstSummaryDocBuilderTest {
         String xml = part(render(c, false), "word/document.xml");
         assertFalse(xml.contains("현 거래 은행"));
         assertTrue(xml.contains("경쟁 1"));
-        assertFalse("기대효과가 비면 소제목도 없다", xml.contains("우리 회사 기대효과"));
+        assertFalse("기대효과가 비면 소제목도 없다", xml.contains("당행 기대효과"));
         set(c, "/lists", "effect", "['효과 1']");
-        assertTrue(part(render(c, false), "word/document.xml").contains("우리 회사 기대효과"));
+        assertTrue(part(render(c, false), "word/document.xml").contains("당행 기대효과"));
     }
 
     @Test
@@ -820,7 +820,7 @@ public class InstSummaryDocBuilderTest {
         assertTrue("주요 사업", allBold(findPara(outer.getRow(1).getCell(1).getParagraphs(), "- 기관 주요 사업")));   // 1~2행 0열은 세로 병합 이어짐 칸
         assertTrue("운영자금", allBold(findPara(outer.getRow(2).getCell(1).getParagraphs(), "- 운영자금 관련 고려사항")));
         assertTrue("경쟁은행", allBold(findPara(outer.getRow(3).getCell(1).getParagraphs(), "- 경쟁은행 동향")));
-        assertTrue("기대효과", allBold(findPara(outer.getRow(3).getCell(1).getParagraphs(), "- 우리 회사 기대효과")));
+        assertTrue("기대효과", allBold(findPara(outer.getRow(3).getCell(1).getParagraphs(), "- 당행 기대효과")));
         assertFalse("ㅇ 줄은 보통", allBold(findPara(outer.getRow(3).getCell(1).getParagraphs(), "ㅇ 경쟁 1")));
         set(c, "/tables", "scoring", SCORING);
         XWPFDocument d2 = read(render(c, false));
