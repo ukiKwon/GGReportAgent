@@ -2714,10 +2714,17 @@
       if (retry) retry.focus();
       return false;
     }
-    if (!f.canEdit || !input) return true;
-    if (input.value && input.value === f.date) return true;
-    onPlanDue(true, openNextAsk);
-    return false;
+    // 작성기한도 필수(12-15): 칸이 있는 화면(고칠 수 있음·안 잠김)에서 비면 막는다. 두 칸 다 비면 커서·흔들기는 작성기한만, 문장은 둘 다.
+    const due = el('pd-date');
+    if (pd && due && !String(due.value || '').trim()) {
+      if (f.canEdit && input && !String(input.value || '').trim()) flagPlanDue(pd, true, dueEmptyMsg(true, input), true);
+      flagPlanDue(pd, false, dueEmptyMsg(false, due));
+      return false;
+    }
+    // 저장 안 한 날짜는 먼저 저장하고 openNextAsk 로 다시 온다. 공고 마감일 먼저(작성기한은 마감일 앞이어야 하는 서버 검사). 실패·거절이면 done 이 안 불려 머문다.
+    if (f.canEdit && input && !(input.value && input.value === f.date)) { onPlanDue(true, openNextAsk); return false; }
+    if (pd && due && String(due.value).trim() !== pt.planDueOf(pd).date) { onPlanDue(false, openNextAsk); return false; }
+    return true;
   }
   // o.keep: 저장 뒤 다시 읽는 동안 지금 칸(입력·[저장])을 그대로 두고(비활성) 끝나면 o.refocus 로 포커스를 돌려준다(12-07 qa P3)
   function loadPlanDue(id, o) {
@@ -2745,6 +2752,25 @@
       repaintKeep();
     });
   }
+  // 칸 오류(DESIGN 입력 오류 흔들기): 다시 그리지 않고 지금 칸에 표시한다 — 적다 만 날짜가 지워지지 않게.
+  function flagPlanDue(pd, final, msg, noFocus) {
+    const inp = el(final ? 'pd-final-date' : 'pd-date'), errId = final ? 'pd-final-err' : 'pd-err', errKey = final ? 'finalErr' : 'err';
+    const p = el(errId), badKey = final ? 'finalBad' : 'dueBad';
+    pd[errKey] = msg;
+    pd[badKey] = true;
+    if (!inp) return;
+    if (p) p.textContent = msg;
+    const hint = final ? el('pd-final-hint') : null, demote = !!hint && hint.className === 'pa-err';   // 오류 문장이 떠 있는 동안 '미확인'은 낮춘다
+    if (demote) hint.className = 'pa-note';
+    inp.addEventListener('input', function () { pd[errKey] = ''; pd[badKey] = false; if (demote) hint.className = 'pa-err'; }, { once: true });   // 다음 다시 그리기에 옛 오류가 살아나지 않게
+    if (root.dlg && root.dlg.flag) root.dlg.flag(inp, { by: errId, focus: !noFocus });
+  }
+  // 빈 칸 문장 — 연·월·일 일부만 적으면 value 는 빈 값이라 badInput 으로 가른다.
+  function dueEmptyMsg(final, inp) {
+    const K = root.preptask.T.p4;
+    if (inp && inp.validity && inp.validity.badInput) return root.dlg.dateBadMsg(final ? K.finalDueHead : K.dueHead);
+    return final ? K.finalDueNeed : K.dueNeed;
+  }
   function onPlanDue(final, afterSave) {
     const pt = root.preptask, pd = pdNow();
     if (!pt || !pd || pd.state !== 'ok' || pd.busy || !S.selected) return;
@@ -2752,10 +2778,10 @@
     const f = final ? pt.finalDueOf(pd, S.board && S.board.row) : pt.planDueOf(pd);
     const inp = el(inputId), date = str(inp && inp.value).trim();
     if (!f.canEdit) return;
-    if (!date) { pd[errKey] = final ? pt.T.p4.finalDueNeed : pt.T.p4.dueNeed; S.refocus = sel; paintCase(); return; }
+    if (!date) { flagPlanDue(pd, final, dueEmptyMsg(final, inp)); return; }
     const id = S.selected, s0 = S;
     const step = final ? 'FINAL_SUBMIT_DUE' : 'PROPOSAL';
-    pd.busy = true; pd[errKey] = ''; S.refocus = sel;
+    pd.busy = true; pd[errKey] = ''; pd[final ? 'finalBad' : 'dueBad'] = false; S.refocus = sel;
     paintCase();
     req('PUT', base(id) + '/plan-dates/' + step, { plan_date: date, tbd: false, base_rev: f.rev }, ui('prep_detail', 'plan_set')).then(function () {
       if (s0 !== S || S.selected !== id || S.pd !== pd) return;
@@ -2778,6 +2804,7 @@
       }
       pd.busy = false; pd[errKey] = msg;
       paintCase();
+      if (e && e.status === 400 && (det.code === 'DUE_AFTER_OFFICIAL' || det.code === 'BAD_DATE') && atPlanStep()) flagPlanDue(pd, final, msg);
     });
   }
   // ── 제안서 작성 4단계 '제안발표(PT)' 발표 일시·장소 저장(12-11 A안) — PUT …/prep/presentation (서버 계약: backend-dev 2026-12-11_0219 4절) ──

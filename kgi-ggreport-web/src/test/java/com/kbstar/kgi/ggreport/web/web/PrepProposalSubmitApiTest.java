@@ -168,6 +168,7 @@ public class PrepProposalSubmitApiTest {
         jdbc.update("INSERT INTO BID_IT_ASSIGNMENT (BID_CASE_ID, EMP_NO, KIND_CD, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT, REQ_ID) VALUES (?,?,?,?,?,?,NULL)",
                 bid, IT, "IT", 1, SALES, "2026-12-05T00:00:00+09:00");
         plan("PROPOSAL", "TARGET", DUE);
+        plan("FINAL_SUBMIT_DUE", "TARGET", "2026-12-28");
         jdbc.update("INSERT INTO TASKS (TASK_ID, BID_CASE_ID, TEAM, STATUS, ASSIGNEE, FINAL_APPROVER) VALUES (?,?,?,?,?,?)",
                 TID, bid, "디자이너", "최종완료", "4사원", "표부장");
         doc(1, 1);
@@ -233,16 +234,73 @@ public class PrepProposalSubmitApiTest {
         assertEquals(body(r), 409, status(r));
         JsonNode d = json(r).path("detail");
         assertEquals("SUBMIT_INCOMPLETE", d.path("code").asText());
-        String[] want = {"PROPOSAL_DUE", "PROPOSAL_FINAL", "SUBMIT_DOCS", "PROP_APPR"};   // NEXT 196 — 담당자 배정 항목 빠짐
+        String[] want = {"PROPOSAL_DUE", "FINAL_SUBMIT_DUE", "PROPOSAL_FINAL", "SUBMIT_DOCS", "PROP_APPR"};   // NEXT 196 — 담당자 배정 항목 빠짐
         assertEquals(want.length, d.path("missing").size());
         for (int i = 0; i < want.length; i++) {
             assertEquals(want[i], d.path("missing").get(i).path("code").asText());
         }
-        assertEquals("제안서 확정본(최종 결재 완료)", d.path("missing").get(1).path("label").asText());
+        assertEquals("제안서 작성기한", d.path("missing").get(0).path("label").asText());
+        assertEquals("제안서 공고 마감일", d.path("missing").get(1).path("label").asText());
+        assertEquals("제안서 확정본(최종 결재 완료)", d.path("missing").get(2).path("label").asText());
         assertFalse(d.path("missing").get(0).has("detail"));
-        assertEquals("필수 서류 목록이 없습니다", d.path("missing").get(2).path("detail").asText());
+        assertEquals("필수 서류 목록이 없습니다", d.path("missing").get(3).path("detail").asText());
         assertEquals(0, count("SELECT COUNT(*) FROM APPROVAL_REQUEST WHERE REQ_TYPE = 'PREP_LEAD_CHECK'"));
         assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_ACT WHERE BID_CASE_ID=? AND ACTION_CD='LEAD_CHECK_SUBMIT' AND OUTCOME='BLOCKED'", bid));
+    }
+
+    // ── 12-15 공고 마감일 필수 ─────────────────────────────
+
+    private void removeOfficialDue() throws Exception {
+        jdbc.update("DELETE FROM BID_PREP_PLAN WHERE BID_CASE_ID = ? AND STEP_CD = 'FINAL_SUBMIT_DUE'", bid);
+        flushCache();
+    }
+
+    @Test
+    public void 공고_마감일이_없으면_409_SUBMIT_INCOMPLETE() throws Exception {
+        ready();
+        removeOfficialDue();
+        MvcResult r = submit(SALES, "{}");
+        assertEquals(body(r), 409, status(r));
+        assertEquals("SUBMIT_INCOMPLETE", code(r));
+        JsonNode miss = json(r).path("detail").path("missing");
+        assertEquals(1, miss.size());
+        assertEquals("FINAL_SUBMIT_DUE", miss.get(0).path("code").asText());
+        assertEquals("제안서 공고 마감일", miss.get(0).path("label").asText());
+        assertEquals(0, count("SELECT COUNT(*) FROM APPROVAL_REQUEST WHERE REQ_TYPE = 'PREP_LEAD_CHECK'"));
+    }
+
+    @Test
+    public void 금고_건은_수기_입력이_없어도_공고_마감일이_있으면_제출된다() throws Exception {
+        ready();
+        removeOfficialDue();
+        jdbc.update("INSERT INTO EXT_CHECK (CHECK_KEY, INSTITUTION_ID, BATCH_ID, CHECK_ID, CHECKED_AT, SOURCE_KIND, SOURCE_SLUG, STATUS_CD,"
+                        + " DEADLINE_AT, IMPORTED_AT) VALUES (?, ?, '2026-12-08_0700_test196', 'c-196-1', ?, 'notice', 'eminwon', 'found', ?, ?)",
+                String.format("s196%028d", 1), INST, "2099-01-01T07:00:00+09:00", "2026-12-28", "2099-01-01T07:00:00+09:00");
+        flushCache();
+        created(submit(SALES, "{}"));
+    }
+
+    @Test
+    public void 승인_때_공고_마감일이_없으면_409_SUBMIT_INCOMPLETE() throws Exception {
+        ready();
+        long id = created(submit(SALES, "{}"));
+        removeOfficialDue();
+        MvcResult r = decide(id, LEAD, "APPROVE", "");
+        assertEquals(body(r), 409, status(r));
+        assertEquals("SUBMIT_INCOMPLETE", code(r));
+        assertEquals("FINAL_SUBMIT_DUE", json(r).path("detail").path("missing").get(0).path("code").asText());
+        assertEquals("PENDING", jdbc.queryForObject("SELECT STATUS FROM APPROVAL_REQUEST WHERE REQ_ID = ?", String.class, id));
+    }
+
+    @Test
+    public void 시연_건너뛰기도_공고_마감일이_없으면_409이고_요청이_생기지_않는다() throws Exception {
+        ready();
+        removeOfficialDue();
+        settings.setApprovalSkip(true);
+        MvcResult r = submit(SALES, "{\"skip_approval\":true}");
+        assertEquals(body(r), 409, status(r));
+        assertEquals("SUBMIT_INCOMPLETE", code(r));
+        assertEquals(0, count("SELECT COUNT(*) FROM APPROVAL_REQUEST WHERE REQ_TYPE = 'PREP_LEAD_CHECK'"));
     }
 
     @Test

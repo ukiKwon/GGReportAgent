@@ -424,7 +424,7 @@
     ptLbl: '발표 일시·장소', ptNone: '아직 적지 않음', ptAtOnly: '일시만 적음', ptPlaceOnly: '장소만 적음', ptMarked: '완료로 표시됨',
     finalHead: '제안서 확정본', finalNote: '작업함에서 결재까지 마친 확정본이 여기에 자동으로 들어옵니다. 이 목록에서는 올리거나 지울 수 없습니다.',
     finalCols: ['파일 이름', '결재 완료일', '결재자'], goTasks: '내 작업함으로 가기',
-    dueHead: '제안서 작성기한', dueSave: '저장', dueSaving: '저장 중…', dueSaved: '제안서 작성기한을 저장했습니다.', dueNeed: '작성기한을 고르세요. 이 날짜는 미정으로 둘 수 없습니다.',
+    dueHead: '제안서 작성기한', dueSave: '저장', dueSaving: '저장 중…', dueSaved: '제안서 작성기한을 저장했습니다.', dueNeed: '제안서 작성기한을 입력하세요.',
     dueLoading: '마감일을 불러오는 중입니다…', dueFail: '마감일을 확인할 수 없습니다.',
     finalDueHead: '제안서 공고 마감일', finalDueNone: '공고 마감일 미확인', finalDueManual: '공고 마감일 직접 입력됨',
     finalDueNeed: '제안서 공고 마감일을 입력하세요.', finalDueSaved: '제안서 공고 마감일을 저장했습니다.',
@@ -3354,19 +3354,22 @@
     }
     const f = pt.finalDueOf(m && m.pd, m && m.row);
     const maxDay = /^\d{4}-\d{2}-\d{2}$/.test(f.date) ? prevDay(f.date) : '';   // 작성기한은 공고 마감일 전날까지(같은 날 불가, 12-14)
+    const star = '<span class="dlg-req" aria-hidden="true">*</span>';   // 필수 칸(고칠 수 있을 때만, 12-15)
+    const badDue = !!(m && m.pd && m.pd.dueBad && d.err);   // 칸을 가리키는 오류만 빨간 테두리(서버 연결 오류는 문장만)
     let b;
     if (d.state === 'loading') b = '<p class="pa-note" role="status">' + esc(K.dueLoading) + '</p>';
     else if (d.state !== 'ok') b = '<p class="pa-note" role="alert">' + esc(K.dueFail) + '</p><div class="pa-row"><button type="button" id="pd-retry" data-act="pd-retry">' + esc(K.retry) + '</button></div>';
     else if (d.canEdit && !(m && m.leadLocked)) {   // 잠기면 작성기한은 읽기, 아래 최종 제출 기한은 그대로
-      b = '<div class="ts-form"><label class="pa-sub" for="pd-date">' + esc(K.dueHead) + '</label><input id="pd-date" type="date" value="' + esc(d.date) + '"' + (maxDay ? ' max="' + maxDay + '"' : '') + (d.busy ? ' readonly' : '') + ' aria-describedby="pd-err">' +
+      b = '<div class="ts-form"><label class="pa-sub" for="pd-date">' + esc(K.dueHead) + star + '</label><input id="pd-date" type="date" value="' + esc(d.date) + '"' + (maxDay ? ' max="' + maxDay + '"' : '') + (d.busy ? ' readonly' : '') + ' aria-required="true"' + (badDue ? ' aria-invalid="true"' : '') + ' aria-describedby="pd-err">' +
         '<button type="button" data-act="pd-save"' + (d.busy ? ' aria-disabled="true"' : '') + '>' + esc(d.busy ? K.dueSaving : K.dueSave) + '</button></div>';
     } else b = '<div class="ts-form"><span class="pa-sub">' + esc(K.dueHead) + '</span><span>' + esc(d.date || K.dueNone) + '</span></div>';
     const loading = d.state === 'loading' || (!f.canEdit && m && m.rowState === 'loading');
     const manual = !f.notice && !loading && !!f.date;   // 공고 확인 없이 직접 입력한 날짜 — 파란 글(사용자 12-15)
-    const hint = f.notice ? '' : '<span class="' + (loading ? 'pa-note' : manual ? 'pa-info' : 'pa-err') + '" id="pd-final-hint">' + esc(loading ? K.dueLoading : manual ? K.finalDueManual : K.finalDueNone) + '</span>';
-    const finalInput = '<div class="ts-form"><label class="pa-sub" for="pd-final-date">' + esc(K.finalDueHead) +
+    const badFinal = !!(m && m.pd && m.pd.finalBad && f.err);   // 작성기한 badDue와 같은 규칙
+    const hint = f.notice ? '' : '<span class="' + (manual ? 'pa-info' : loading || f.err ? 'pa-note' : 'pa-err') + '" id="pd-final-hint">' + esc(loading ? K.dueLoading : manual ? K.finalDueManual : K.finalDueNone) + '</span>';
+    const finalInput = '<div class="ts-form"><label class="pa-sub" for="pd-final-date">' + esc(K.finalDueHead) + (f.canEdit ? star : '') +
       '</label><input id="pd-final-date" type="date" value="' + esc(f.date) + '"' + (f.canEdit && !f.busy ? '' : ' readonly') +
-      (f.notice ? ' data-notice="1"' : '') + (f.err ? ' aria-invalid="true"' : '') +
+      (f.notice ? ' data-notice="1"' : '') + (f.canEdit ? ' aria-required="true"' : '') + (badFinal ? ' aria-invalid="true"' : '') +
       ' aria-describedby="pd-final-err' + (hint ? ' pd-final-hint' : '') + '">' +
       (f.canEdit ? '<button type="button" data-act="pd-final-save"' + (f.busy ? ' aria-disabled="true"' : '') + '>' +
         esc(K.dueSave) + '</button>' : '') + hint + '</div><p class="pa-err" id="pd-final-err" role="alert">' + esc(f.err) + '</p>';

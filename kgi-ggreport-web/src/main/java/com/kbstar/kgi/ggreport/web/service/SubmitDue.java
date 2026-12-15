@@ -20,6 +20,12 @@ final class SubmitDue {
         return manual == null ? null : new SubmitDue(manual, MANUAL);
     }
 
+    /** 현황 표 제출 칸 규칙(PrepBoardService·TodayTaskService.officialDue·PrepPlanService 작성기한 검사와 같은 선) — 금고 건은 공고 → 수기, 그 밖은 수기만. of() 와 다르다. */
+    static String official(String subjectCd, String notice, String manual) {
+        boolean main = subjectCd == null || BidSubjects.MAIN_BANK.equals(subjectCd);
+        return main && notice != null ? notice : manual;
+    }
+
     /** 건 번호 → 수기 공고 마감일(현재 개정, 형식 밖은 버린다). 묶음 질의 1회. */
     static Map<String, String> manualByCase(PrepPlanMapper plans) {
         Map<String, String> out = new HashMap<String, String>();

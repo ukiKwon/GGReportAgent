@@ -5,11 +5,14 @@ import com.kbstar.kgi.ggreport.web.domain.ApprovalRequest;
 import com.kbstar.kgi.ggreport.web.domain.BidPrep;
 import com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck;
 import com.kbstar.kgi.ggreport.web.domain.PrepDocCount;
+import com.kbstar.kgi.ggreport.web.domain.PrepPlanDate;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.dto.PrepIn;
+import com.kbstar.kgi.ggreport.web.mapper.ExtCheckMapper;
 import com.kbstar.kgi.ggreport.web.mapper.ItAssignMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepDocMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
+import com.kbstar.kgi.ggreport.web.mapper.PrepPlanMapper;
 import com.kbstar.kgi.ggreport.web.mapper.SysUserMapper;
 import com.kbstar.kgi.ggreport.web.support.ApprovalTypes;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
@@ -72,10 +75,14 @@ public class PrepSubmitService {
     private final SysUserMapper users;
     private final PrepSubmitLedger ledger;
     private final ProposalFinals finals;
+    private final ExtCheckMapper extChecks;
+    private final PrepPlanMapper plans;
 
     public PrepSubmitService(PrepMapper preps, PrepDocMapper docs, ItAssignMapper items, BidAssignmentService assignments,
                              WatchGate watch, PrepAudit audit, BidTargetSettings settings, SysUserMapper users,
-                             PrepSubmitLedger ledger, ProposalFinals finals) {
+                             PrepSubmitLedger ledger, ProposalFinals finals, ExtCheckMapper extChecks, PrepPlanMapper plans) {
+        this.extChecks = extChecks;
+        this.plans = plans;
         this.finals = finals;
         this.preps = preps;
         this.docs = docs;
@@ -161,7 +168,10 @@ public class PrepSubmitService {
         // NEXT 196(사용자 12-14 밤3 Q2) — 전산·디자이너 배정은 필수가 아니다: '제안서 담당자 배정' 항목을 뺐다.
         String due = preps.selectProposalPlanDate(bid);
         if (due == null || due.trim().isEmpty()) {
-            m.add(item("PROPOSAL_DUE", "제안서 작성 마감일(내부)", null));
+            m.add(item("PROPOSAL_DUE", "제안서 작성기한", null));
+        }
+        if (officialDue(bid) == null) {   // 12-15 사용자 — 공고 마감일 필수(현황 표 제출 칸과 같은 선)
+            m.add(item("FINAL_SUBMIT_DUE", "제안서 공고 마감일", null));
         }
         if (!ProposalFinals.confirmed(items, bid)) {   // NEXT 196 — 디자이너 배정 건은 디자이너 최종본, 아니면 담당 영업 최종본(둘 다 영업팀장 → 건 부서 부장 결재 끝)
             m.add(item("PROPOSAL_FINAL", "제안서 확정본(최종 결재 완료)", null));
@@ -624,6 +634,20 @@ public class PrepSubmitService {
         } catch (DateTimeParseException e) {
             return null;
         }
+    }
+
+    /** 공고 마감일 — 금고 건은 입찰공고 확인값 → 수기 FINAL_SUBMIT_DUE, 그 밖은 수기만. 값은 응답·메시지에 싣지 않는다. */
+    private String officialDue(String bid) {
+        BidPrep s = preps.selectBidSubject(bid);
+        String subject = s == null ? null : s.getBidSubjectCd();
+        String notice = null;
+        if (subject == null || BidSubjects.MAIN_BANK.equals(subject)) {
+            BidPrep p = preps.selectPrep(bid);
+            notice = p == null || p.getInstitutionId() == null ? null
+                    : PrepBoardService.noticeDeadline(extChecks.selectLatestNoticeDeadlineOf(p.getInstitutionId()));
+        }
+        PrepPlanDate fc = plans.selectCurrentOne(bid, PrepSteps.FINAL_SUBMIT_DUE);
+        return SubmitDue.official(subject, notice, fc == null ? null : CalendarService.day(fc.getPlanDate()));
     }
 
     private static Map<String, String> marksOf(List<PrepBoardCheck> rows) {

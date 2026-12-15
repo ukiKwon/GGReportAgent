@@ -1909,6 +1909,7 @@
   .pa-due .ts-form label.pa-sub { color:var(--fg); }   /* .ts-form label(회색)보다 우선 */
   .pa-due .ts-form > .pa-sub { flex:0 0 10em; }   /* 12-11: 작성기한·공고 마감일 두 줄의 값 시작 위치를 맞춘다 */
   .pa-due input[type=date] { width:10.5em; }
+  .pa-due input[aria-invalid="true"] { border-color:var(--red); box-shadow:inset 0 0 0 1px var(--red); }
   .pa-pri, .pa-wait { min-height:32px; padding:0 14px; font-size:14px; font-weight:700; color:#fff; border-radius:var(--r); cursor:pointer; }
   .pa-pri { background:var(--accent-color); border:1px solid var(--accent-color); }
   .pa-pri:hover { background:#0a42ad; border-color:#0a42ad; }

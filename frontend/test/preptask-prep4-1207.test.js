@@ -187,16 +187,19 @@ test('1단계 본문: 수기 제출일과 읽기 전용 공고 제출일, 사전
   const h = pt.bodyHtml(model(v, 'PREP_PLAN', { pd: PD_OK }));
   assert.ok(!/plan-ask/.test(h) && !/start-ask/.test(h) && h.indexOf('사전준비 승인 요청') < 0);
   assert.ok(/<input id="pd-date" type="date" value="2026-12-18"/.test(h) && /data-act="pd-save"/.test(h), '영업(담당)은 입력·[저장]');
-  assert.ok(h.indexOf('<label class="pa-sub" for="pd-date">제안서 작성기한</label>') > 0);
+  assert.ok(h.indexOf('<label class="pa-sub" for="pd-date">제안서 작성기한<span class="dlg-req" aria-hidden="true">*</span></label>') > 0);
   const manualPd = { state: 'ok', d: Object.assign({}, PD_OK.d, { final_submit_due: { notice_date: null, plan_date: null, rev_no: 0, can_edit: true } }) };
   const manual = pt.dueBoxHtml({ pd: manualPd });
-  assert.ok(manual.includes('<input id="pd-final-date" type="date" value="" aria-describedby="pd-final-err pd-final-hint">'));
+  assert.ok(manual.includes('<input id="pd-final-date" type="date" value="" aria-required="true" aria-describedby="pd-final-err pd-final-hint">'));
   assert.ok(manual.includes('data-act="pd-final-save"') && manual.includes('<span class="pa-err" id="pd-final-hint">공고 마감일 미확인'));
   const manualSet = pt.dueBoxHtml({ pd: { state: 'ok', d: Object.assign({}, PD_OK.d, { final_submit_due: { notice_date: null, plan_date: '2026-12-20', rev_no: 1, can_edit: true } }) } });   // 12-15: 직접 입력됨(파랑)
   assert.ok(manualSet.includes('<span class="pa-info" id="pd-final-hint">공고 마감일 직접 입력됨') && !manualSet.includes('미확인'));
   assert.ok(!pt.dueBoxHtml({ pd: PD_OK, row: { proposal_prep: { submit: { due_notice: '2026-12-22' } } } }).includes('pd-final-hint'));   // 공고 확인값이 있으면 힌트 없음
-  const missing = pt.dueBoxHtml({ pd: Object.assign({}, manualPd, { finalErr: pt.T.p4.finalDueNeed }) });
+  const missing = pt.dueBoxHtml({ pd: Object.assign({}, manualPd, { finalErr: pt.T.p4.finalDueNeed, finalBad: true }) });
   assert.ok(missing.includes('aria-invalid="true"') && missing.includes('제안서 공고 마감일을 입력하세요.'));
+  assert.ok(missing.includes('<span class="pa-note" id="pd-final-hint">공고 마감일 미확인'), '오류 문장이 뜨면 미확인은 낮춘다');
+  const server = pt.dueBoxHtml({ pd: Object.assign({}, manualPd, { finalErr: '서버 오류' }) });
+  assert.ok(!server.includes('aria-invalid') && server.includes('서버 오류'), '5xx·네트워크는 문장만');
   const withNotice = pt.dueBoxHtml({ pd: PD_OK, row: { proposal_prep: { submit: { due_notice: '2026-12-22', submitted_on: '2026-12-19' } } } });
   assert.ok(withNotice.includes('<input id="pd-final-date" type="date" value="2026-12-22" readonly'));
   assert.ok(withNotice.indexOf('제안서 작성기한') < withNotice.indexOf('제안서 공고 마감일'));
@@ -240,7 +243,7 @@ test('담당자는 최종 제출일을 비워서 다음으로 넘어갈 수 없�
   const helper = PREP_SRC.slice(PREP_SRC.indexOf('function readyFinalDue('), PREP_SRC.indexOf('function loadPlanDue('));
   const next = function () {};
   const ready = new Function('pdNow', 'root', 'S', 'el', 'onPlanDue', 'openNextAsk', helper + '\nreturn readyFinalDue;')(
-    function () { return pd; }, { preptask: pt }, {}, function () { return input; },
+    function () { return pd; }, { preptask: pt }, {}, function (id) { return id === 'pd-final-date' ? input : null; },
     function (final, done) { calls.push([final, done, input.value]); }, next);
   assert.strictEqual(ready(), false);
   input.value = '2026-12-21';
