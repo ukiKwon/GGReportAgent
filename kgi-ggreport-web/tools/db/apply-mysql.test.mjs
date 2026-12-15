@@ -326,7 +326,7 @@ const ctx = (over = {}) => ({
   seedFiles, seedApplied: over.seedApplied || new Map(), migApplied: over.migApplied || ALL_MIG, dryRun: !!over.dryRun,
   backfillSql: "INSERT INTO BID_CASE_DEPT VALUES ('<실행시각>');", now: '2026-12-08T10:00:00+09:00',
 });
-const DONE = new Map([['L01', { checksum: SHA }], ['L03', { checksum: SHA }]]);
+const DONE = new Map([['L01', { checksum: SHA }], ['L03', { checksum: SHA }], ['L05', { checksum: SHA }]]);   // ALL_MIG 에는 115 가 없어 L04 는 건너뛴다
 
 test('시드 옵션 파싱·검증', () => {
   assert.equal(parseArgs([]).noLocalSeed, false);
@@ -349,14 +349,15 @@ test('isLocalHost·seedInsertSql·splitApplied', () => {
   assert.deepEqual([...migrations.keys()], ['001']); assert.deepEqual([...seeds.keys()], ['L01']);
 });
 
-test('기본 실행: L01·L03 만 한 번 적용·기록하고 L02·L09 는 자동으로 돌리지 않는다', async () => {
+test('기본 실행: L01·L03·L05 만 한 번 적용·기록하고(115 없어 L04 건너뜀) L02·L09 는 자동으로 돌리지 않는다', async () => {
   const io = fakeIo();
   const c = ctx();
   assert.equal(await applyLocalSeeds(c, io, silent, silent), 0);
-  assert.equal(io.ran.length, 2);
-  assert.equal(io.queries.length, 2);
+  assert.equal(io.ran.length, 3);
+  assert.equal(io.queries.length, 3);
   assert.match(io.queries[0], /INSERT INTO SCHEMA_MIGRATION .*'L01','L01_org_users\.sql'/);
   assert.match(io.queries[1], /INSERT INTO SCHEMA_MIGRATION .*'L03','L03_org_exec_name\.sql'/);
+  assert.match(io.queries[2], /INSERT INTO SCHEMA_MIGRATION .*'L05','L05_org_public_staff\.sql'/);
   // 기록이 생긴 뒤 다시 돌리면 아무것도 실행하지 않는다
   const io2 = fakeIo();
   assert.equal(await applyLocalSeeds(ctx({ seedApplied: DONE }), io2, silent, silent), 0);
@@ -370,7 +371,7 @@ test('--local-seed L02: 명시하면 실행하되 기록은 없고, 매번 실�
   assert.equal(io.ran.length, 2);   // 백필 + L02
   assert.ok(!io.queries.some((q) => /INSERT INTO SCHEMA_MIGRATION/.test(q)));
   const plan = planLocalSeeds(seedFiles, new Map(), ALL_MIG, { localSeed: ['L02'] });
-  assert.deepEqual(plan.run.map((r) => r.def.id), ['L01', 'L03', 'L02']);   // L01·L03 은 자동 대상 + L02 명시
+  assert.deepEqual(plan.run.map((r) => r.def.id), ['L01', 'L03', 'L05', 'L02']);   // L01·L03·L05 는 자동 대상(L04 는 115 필요) + L02 명시
   assert.ok(!plan.run.some((r) => r.def.id === 'L09'));
 });
 
@@ -443,7 +444,7 @@ test('--mark-local-seed: 기록 sha 가 다르고 probe 통과 → UPDATE 로 �
 });
 
 test('자동 적용 중 기록과 내용이 다르면 오류에 --mark-local-seed 조치를 안내', async () => {
-  const rec = new Map([['L01', { checksum: 'b'.repeat(64) }], ['L03', { checksum: SHA }]]);
+  const rec = new Map([['L01', { checksum: 'b'.repeat(64) }], ['L03', { checksum: SHA }], ['L05', { checksum: SHA }]]);
   const errs = [];
   assert.equal(await applyLocalSeeds(ctx({ seedApplied: rec }), fakeIo(), silent, (m) => errs.push(m)), 2);
   assert.match(errs.join('\n'), /--mark-local-seed L01 로 기록만/);
@@ -466,7 +467,7 @@ test('시드가 가드로 실패하면 기록하지 않고 --mark-local-seed 를
 });
 
 test('기록과 파일 내용이 다르면 멈추고(주석만이면 통과)', async () => {
-  const rec = new Map([['L01', { checksum: 'b'.repeat(64) }], ['L03', { checksum: SHA }]]);
+  const rec = new Map([['L01', { checksum: 'b'.repeat(64) }], ['L03', { checksum: SHA }], ['L05', { checksum: SHA }]]);
   const io = fakeIo();
   assert.equal(await applyLocalSeeds(ctx({ seedApplied: rec }), io, silent, silent), 2);
   const ioc = { ...fakeIo(), analyze: async () => ({ commentOnly: true }) };
@@ -555,6 +556,24 @@ test('L03: 두 방언이 같은 UPDATE 한 문장, 가상 본부장 조건이 �
   assert.match(my, /EMP_NO = '1473958' AND NAME IN \('백수아', '조본부장'\) AND ROLE = '임원' AND POSITION_TITLE = '본부장';$/);
 });
 
+test('L05: 080~082 만으로 L01·L03 뒤(L02 앞)에 계획되고, probe·파일명이 맞고, 두 방언은 같은 문장(SET NAMES·COMMIT 만 다름)', () => {
+  const l05 = LOCAL_SEEDS.find((d) => d.id === 'L05');
+  assert.ok(l05 && l05.auto && l05.record);
+  assert.equal(l05.file, 'L05_org_public_staff.sql');
+  assert.deepEqual(l05.requires, ['080', '081', '082']);
+  assert.match(l05.probe, /EMP_NO='4826153' AND ORG_UNIT_CD='T_SALES_PUBLIC'\)=1,1,0\);$/);
+  const ids = LOCAL_SEEDS.map((d) => d.id);
+  assert.ok(ids.indexOf('L05') > ids.indexOf('L01') && ids.indexOf('L05') < ids.indexOf('L02'));
+  const p = planLocalSeeds(seedFiles, new Map(), ALL_MIG, {});
+  assert.ok(p.run.some((r) => r.def.id === 'L05'));
+  const read = (d) => normalizeSql(readFileSync(RES(`test/resources/db-local/${d}/L05_org_public_staff.sql`), 'utf8'));
+  const my = read('mysql').replace('SET NAMES utf8mb4;\n', '');
+  const ora = read('oracle').replace(/\nCOMMIT;\s*$/, '');
+  assert.equal(my, ora);
+  assert.match(my, /VALUES \('4826153', '대리 F', '영업팀', '대리', 'NONE', 'ACTIVE', 0, .*'T_SALES_PUBLIC'\);/);
+  assert.match(my, /UPDATE USERS SET APPROVER_EMP_NO = '5640327', APPROVER_MANUAL = 1 WHERE EMP_NO = '4826153';/);
+});
+
 test('L04: 115 가 없으면 건너뛰고, 있으면 L01·L03 뒤에 돈다. 두 방언은 같은 문장(SET NAMES·COMMIT 만 다름)', () => {
   const l04 = LOCAL_SEEDS.find((d) => d.id === 'L04');
   assert.ok(l04 && l04.auto && l04.record);
@@ -563,7 +582,7 @@ test('L04: 115 가 없으면 건너뛰고, 있으면 L01·L03 뒤에 돈다. 두
   assert.ok(!p1.run.some((r) => r.def.id === 'L04'));
   assert.ok(p1.skipped.some((s) => s.id === 'L04' && /115/.test(s.reason)));
   const p2 = planLocalSeeds(seedFiles, new Map(), new Set([...ALL_MIG, '115']), {});
-  assert.deepEqual(p2.run.map((r) => r.def.id), ['L01', 'L03', 'L04']);
+  assert.deepEqual(p2.run.map((r) => r.def.id), ['L01', 'L03', 'L04', 'L05']);
   const read = (d) => normalizeSql(readFileSync(RES(`test/resources/db-local/${d}/L04_org_biz_split.sql`), 'utf8'));
   const my = read('mysql').replace('SET NAMES utf8mb4;\n', '');
   const ora = read('oracle').replace(/\nCOMMIT;\s*$/, '');

@@ -25,15 +25,15 @@ const USAGE = `사용법: node apply-mysql.mjs [옵션]
                        이미 적용 기록이 있는 DB 에서만 쓴다(없으면 --baseline 먼저).
 
 로컬 전용 시드(src/test/resources/db-local/mysql/L*.sql, 가상 데이터 — 운영 금지):
-  (옵션 없음)          번호 파일을 다 적용한 뒤 자동 적용 대상(L01_org_users.sql, L03_org_exec_name.sql)을 '한 번만'
-                       적용하고 SCHEMA_MIGRATION 에 L01·L03 으로 기록한다. 080·081·082 가 적용돼 있어야 하며 아니면 건너뛴다.
+  (옵션 없음)          번호 파일을 다 적용한 뒤 자동 적용 대상(L01·L03·L04·L05 — 예: L01_org_users.sql)을 '한 번만'
+                       적용하고 SCHEMA_MIGRATION 에 각 ID 로 기록한다(L04 는 115 가 있어야 돈다). 080·081·082 가 적용돼 있어야 하며 아니면 건너뛴다.
                        호스트가 localhost/127.0.0.1/::1 이 아니면 시드는 건너뛴다(번호 파일만 적용).
   --no-local-seed      시드를 적용하지 않는다
   --local-seed <ID,ID> 자동 대상이 아닌 시드를 지금 적용(예: --local-seed L02 = 조직 범위 스위치 켜기,
                        --local-seed L09 = 끄기). L02·L09 는 기록 없이 매번 실행된다. localhost 가 아니면 거부.
                        L02 직전에는 ops/org_case_dept_backfill.sql(건의 부서 백필, 멱등)을 자동으로 돌리고,
                        L02 가 멈추면 어느 가드 조건에 걸렸는지와 해당 사번·건 ID 를 알려 준다.
-  --mark-local-seed <ID>  손으로 이미 적용한 시드를 '실행 없이' 기록(L01·L03. 실제 흔적이 있을 때만 기록).
+  --mark-local-seed <ID>  손으로 이미 적용한 시드를 '실행 없이' 기록(L01·L03·L04·L05. 실제 흔적이 있을 때만 기록).
                        L01 이 가드(중복 키 오류)로 멈출 때 쓴다. --dry-run 과 함께 쓰면 검사만 한다.
   --seed-dir <폴더>    시드 폴더(기본: 이 저장소의 src/test/resources/db-local/mysql)
 
@@ -371,6 +371,9 @@ export const LOCAL_SEEDS = [
   // NEXT 196 — 대학병원팀 가상 계정 분리. 115(대학교팀 코드)가 있어야 돈다 — 115 전 DB·시험 가짜 DB 에서는 건너뛴다.
   { id: 'L04', file: 'L04_org_biz_split.sql', auto: true, record: true, requires: [...ORG_REQUIRES, '115'],
     probe: "SELECT IF((SELECT COUNT(*) FROM USERS WHERE EMP_NO='7315862' AND ORG_UNIT_CD='T_BIZ_HOSP')=1,1,0);" },
+  // 공공기관팀 대리 가상 계정 '대리 F'(4826153). T_SALES_PUBLIC 은 081 에 있고 팀장 5640327 은 L01 이 그 팀으로 옮기므로 L01 뒤에 돈다.
+  { id: 'L05', file: 'L05_org_public_staff.sql', auto: true, record: true, requires: ORG_REQUIRES,
+    probe: "SELECT IF((SELECT COUNT(*) FROM USERS WHERE EMP_NO='4826153' AND ORG_UNIT_CD='T_SALES_PUBLIC')=1,1,0);" },
   { id: 'L02', file: 'L02_org_enforce_on.sql', auto: false, record: false, requires: ORG_REQUIRES, probe: null, backfill: true },   // 스위치 켜기 — 명시할 때만, 매번 실행
   { id: 'L09', file: 'L09_org_enforce_off.sql', auto: false, record: false, requires: ORG_REQUIRES, probe: null },  // 스위치 끄기
 ];
@@ -605,7 +608,7 @@ export async function markLocalSeeds(ctx, io, log = console.log, err = console.e
   const targets = [], updates = [];
   for (const id of opt.markLocalSeed) {
     const def = LOCAL_SEEDS.find((d) => d.id === id);
-    if (!def.record || !def.probe) { err(`중단: ${id} 는 기록 없이 매번 실행하는 스위치라 기록할 수 없습니다(--mark-local-seed 는 L01·L03 만).`); return 2; }
+    if (!def.record || !def.probe) { err(`중단: ${id} 는 기록 없이 매번 실행하는 스위치라 기록할 수 없습니다(--mark-local-seed 는 L01·L03·L04·L05 만).`); return 2; }
     const f = byId.get(id);
     if (!f) { err(`중단: 시드 파일(${def.file})이 없습니다.`); return 2; }
     const rec = seedApplied.get(id);

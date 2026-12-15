@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — 공공기관팀 대리 F</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+h2.day{font-size:20px;margin:24px 0 8px;border-bottom:2px solid var(--acc);padding-bottom:4px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+code{background:#f0efeb;padding:0 4px;border-radius:2px}
+</style></head><body>
+<header><h1>공공기관팀 대리 F 계정(L05) 시험 안내</h1><p>c4 · 로컬 시드 L05 · 계정: 대리 F 4826153(사번 직접 입력)</p></header>
+<main>
+<div class="how"><span class="tag t-f">Ctrl+F5</span> 화면만 · <span class="tag t-r">재기동</span> 서버 바뀜(main이 8080 재기동 뒤) · <span class="tag t-n">시험 없음</span></div>
+<div class="c"><h2>공공기관팀에 대리 F 4826153 추가(결재선 팀장 C 5640327)</h2><div class="meta"><span class="tag t-n">DB 적용 필요</span></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>kgi-ggreport-web	oolsdb 명령창</td><td><code>node apply-mysql.mjs</code> (옵션 없이)</td><td>L05_org_public_staff.sql 적용·기록</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>관리자 → 사용자 관리</td><td>공공기관팀 목록 보기</td><td>대리 F 4826153 · 대리 · 결재자 팀장 C</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>로그인 화면</td><td>사번 칸에 4826153 직접 입력(드롭다운에는 아직 없음 — 별도 과제)</td><td>대리 F로 들어가 영업팀 메뉴가 보임</td><td class="chk"><input type="checkbox"></td></tr></table></div>
+</main></body></html>
