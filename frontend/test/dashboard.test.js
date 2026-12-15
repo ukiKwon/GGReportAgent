@@ -608,7 +608,9 @@ test('actHtml/actParts(start): A안 제안 사전준비 시작 단추, 보조 �
   assert.ok(non.indexOf('id="db-start"') >= 0 && non.indexOf('db-start-goal') < 0 && non.indexOf('>제안 사전준비 시작</button><span class="db-why">') >= 0 && non.indexOf('db-board') < 0);
   assert.ok(dash.actHtml(it, { act: 'start', goal: true }).indexOf('db-start db-start-goal') >= 0);
   const box = dash.actHtml(it, { act: 'start', startConfirm: true });
-  assert.ok(box.indexOf('관심 기관(♥)으로 등록하고 제안 사전준비를 바로 시작합니다. 담당은 ♥를 켠 본인으로 자동 지정됩니다.') >= 0 && box.indexOf('id="db-start-ok">확인</button>') >= 0 && box.indexOf('id="db-start-cancel">취소</button>') >= 0 && box.indexOf('id="db-start"') < 0);
+  assert.ok(box.indexOf('관심 기관으로 등록하고 제안 사전준비를 바로 시작합니다.</span>') >= 0 && box.indexOf('id="db-start-ok">확인</button>') >= 0 && box.indexOf('id="db-start-cancel">취소</button>') >= 0 && box.indexOf('id="db-start"') < 0);
+  assert.ok(box.indexOf('class="db-confirm db-start-box"') >= 0 && dash.actParts(it, { act: 'start', startConfirm: true }).confirm.indexOf('class="db-confirm db-start-box dm-confirm"') >= 0);
+  assert.ok(dash.actHtml(it, { act: 'confirm', confirm: true, board: true }).indexOf('db-start-box') < 0);   // 확정 상자에는 강조를 붙이지 않는다
   assert.ok(dash.actHtml(it, { act: 'start', startConfirm: true, busy: true }).indexOf('id="db-start-ok" disabled>시작하는 중…</button>') >= 0);
   const p = dash.actParts(it, { act: 'start', startConfirm: true, startWhy: 'x' });
   assert.ok(p.main.indexOf('id="db-start" ') >= 0 && p.main.indexOf(' disabled') >= 0 && p.confirm.indexOf('id="dm-confirm"') >= 0 && p.why === '');

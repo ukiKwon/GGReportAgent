@@ -530,7 +530,7 @@
   dash.START_WHY = { later: '아직 입찰 공고 전입니다. 관심 기관으로 먼저 준비할 수 있습니다.', closed: '이번 회차 공고가 끝났습니다.',
     past: "접수 기간이 지난 것으로 봅니다. 아직 접수 중이면 공고 상태를 '공고 진행 중'으로 기록하세요.", nobid: "이번 회차는 '입찰 없음'으로 닫혔습니다.",
     delayed: '공고가 늦어지거나 재공고를 기다리는 중입니다.' };
-  dash.START_ASK = '관심 기관(♥)으로 등록하고 제안 사전준비를 바로 시작합니다. 담당은 ♥를 켠 본인으로 자동 지정됩니다.';
+  dash.START_ASK = '관심 기관으로 등록하고 제안 사전준비를 바로 시작합니다.';
   function startWhyOf(rec) { const g = dash.proposeGate(rec, gateOpts()); return g === 'confirm' ? '' : (dash.START_WHY[g] || ''); }
 
   // ── 순수: HTML 조각(사용자·서버 값은 전부 esc) ─────────────────────
@@ -1144,7 +1144,7 @@
   }
   // 관심 등록 + 시작 확인 상자(목표 기관 아닌 기관만). [확인]·[취소]만 둔다 — 인라인, confirm() 아님.
   function startBoxHtml(it, c, popup) {
-    return '<div class="db-confirm' + (popup ? ' dm-confirm' : '') + '"' + (popup ? ' id="dm-confirm"' : '') + ' role="group" aria-labelledby="db-st-t"><span id="db-st-t">' + esc(dash.START_ASK) + '</span>' +
+    return '<div class="db-confirm db-start-box' + (popup ? ' dm-confirm' : '') + '"' + (popup ? ' id="dm-confirm"' : '') + ' role="group" aria-labelledby="db-st-t"><span id="db-st-t">' + esc(dash.START_ASK) + '</span>' +
       '<div class="db-act-row"><button type="button" class="db-next" id="db-start-ok"' + (c.busy ? ' disabled' : '') + '>' + (c.busy ? '시작하는 중…' : '확인') + '</button><button type="button" id="db-start-cancel"' + (c.busy ? ' disabled' : '') + '>취소</button></div></div>';
   }
   // 확정 확인 상자(현황판 상세 팝업 = popup, 상세 칸 = 아님). 본문 1·2, 공고 전이면 평문 본문 3 — 굵은 경고·[계속 진행]은 없다.
