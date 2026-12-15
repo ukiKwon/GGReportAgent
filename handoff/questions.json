@@ -12650,7 +12650,10 @@
         "닫아 둠(지금 규칙)"
       ],
       "recommend": "",
-      "status": "open"
+      "status": "done",
+      "answer": "[12-15 사용자] ⓐ 열어 줌 — 전산팀장이 팀원 배정 건 상세를 읽기 전용으로 열 수 있게(권장안 일임, 서버 새 읽기 판정+감사, security 재검토)",
+      "answeredAt": "2026-12-15",
+      "appliedRef": "165de88d"
     }
   ]
 }
