@@ -38,11 +38,14 @@ public class Prep4StagesTest {
     }
 
     @Test
-    public void 일단계_기한만_DONE_배정만_IN_PROGRESS_없으면_NONE() {
-        assertEquals("DONE", Prep4Stages.plan("2026-12-20", 0));
-        assertEquals("DONE", Prep4Stages.plan("2026-12-20", 2));
-        assertEquals("IN_PROGRESS", Prep4Stages.plan(null, 1));
-        assertEquals("NONE", Prep4Stages.plan(null, 0));
+    public void 일단계_기한과_공고마감일_둘다면_DONE_하나나_배정이면_IN_PROGRESS_없으면_NONE() {
+        assertEquals("DONE", Prep4Stages.plan("2026-12-20", "2026-12-28", 0));   // 배정은 조건 아님
+        assertEquals("DONE", Prep4Stages.plan("2026-12-20", "2026-12-28", 2));
+        assertEquals("IN_PROGRESS", Prep4Stages.plan("2026-12-20", null, 0));    // 작성기한만
+        assertEquals("IN_PROGRESS", Prep4Stages.plan("2026-12-20", null, 2));
+        assertEquals("IN_PROGRESS", Prep4Stages.plan(null, "2026-12-28", 0));    // 공고 마감일만
+        assertEquals("IN_PROGRESS", Prep4Stages.plan(null, null, 1));            // 배정만
+        assertEquals("NONE", Prep4Stages.plan(null, null, 0));
     }
 
     @Test

@@ -246,12 +246,12 @@ public class PrepBoardItView {
         } catch (RuntimeException e) {
             LOG.warn("전산 표: 담당 배정 수를 읽지 못했다(그 사실만 끝나지 않음으로 센다): cause={}", e.getClass().getSimpleName());
         }
+        SubmitDue sd = SubmitDue.of(p.getBidSubjectCd(), p.getInstitutionId() == null ? null : notice.get(p.getInstitutionId()), manual.get(bid));
         Map<String, Object> stages = new LinkedHashMap<String, Object>();   // 4단계 고정 — 상태 코드만(날짜·사번·이름·파일명 없음)
-        stages.put(Prep4Stages.PLAN, stage(Prep4Stages.plan(due, assignees)));
+        stages.put(Prep4Stages.PLAN, stage(Prep4Stages.plan(due, sd == null ? null : sd.date, assignees)));   // 공고 마감일 = notice_due 와 같은 값(공고 값, 없으면 수기값)
         stages.put(Prep4Stages.WRITE, stage(Prep4Stages.write(designFinal, docCount)));
         stages.put(Prep4Stages.APPR, stage(Prep4Stages.appr(apprCnt)));
         stages.put(Prep4Stages.PT, stage(Prep4Stages.pt(ptDate, ptSched, ptMark)));
-        SubmitDue sd = SubmitDue.of(p.getBidSubjectCd(), p.getInstitutionId() == null ? null : notice.get(p.getInstitutionId()), manual.get(bid));
         Map<String, Object> m = new LinkedHashMap<String, Object>();
         m.put("bid_case_id", bid);
         m.put("institution_id", p.getInstitutionId());

@@ -47,7 +47,10 @@ test('A 제출 마감일: proposal_due 문자열이면 1단계 조건을 그 값
   assert.deepStrictEqual([f.due.state, f.due.date], ['ok', '2026-12-18']);
   const v = view({ proposal_due: '2026-12-18', proposal_assignee_count: 1 });
   v.prep4 = pt.prep4Facts(v, {});
-  assert.strictEqual(pt.p4Done(stepOf('PREP_PLAN'), v), true, '2·3단계만 열어도 1단계가 맞게 판정');
+  assert.strictEqual(pt.p4Done(stepOf('PREP_PLAN'), v), false, '12-15: 작성기한만으로는 1단계 완료 아님(공고 마감일도 있어야 함)');
+  const pdFin = { state: 'ok', d: { can_edit: true, steps: [{ step_cd: 'PROPOSAL', plan_date: '2026-12-18', rev_no: 1 }], final_submit_due: { notice_date: '2026-12-20', rev_no: 0 } } };
+  v.prep4 = pt.prep4Facts(v, { pd: pdFin });
+  assert.strictEqual(pt.p4Done(stepOf('PREP_PLAN'), v), true, '작성기한 + 공고 마감일 = 완료');
   // 서버가 '정하지 않음'(null, 허가 열람 아님) → 정하지 않음, 허가 열람 null → 확인할 수 없음
   const nul = pt.prep4Facts(view({ proposal_due: null }), {});
   assert.deepStrictEqual([nul.due.state, nul.due.date], ['ok', '']);

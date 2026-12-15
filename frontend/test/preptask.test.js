@@ -205,7 +205,7 @@ test('stepState: 과제 단계는 과제 상태, 손 칸은 표의 값, 묶음�
   // 과제가 아직 없으면(담당자 지정 전) 자동 칸은 표의 값
   assert.strictEqual(pt.stepState(pt.STEPS[idxOf('INST_ANALYSIS')], view('CONFIRMED'), row(), MARKS).glyph, 'done');
   // 제안서 작성 구간 4단계(12-07): 완료 조건 사실(view.prep4)이 없으면 아직 안 끝남
-  assert.deepStrictEqual(st('PREP_PLAN'), { glyph: '', text: '할 일', cnt: '완료 0/2', closed: false });
+  assert.deepStrictEqual(st('PREP_PLAN'), { glyph: '', text: '할 일', cnt: '완료 0/3', closed: false });
   assert.deepStrictEqual(st('PREP_APPR'), { glyph: '', text: '할 일', cnt: '', closed: false });
 });
 

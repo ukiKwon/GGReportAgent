@@ -429,6 +429,7 @@
     unknown: '확인할 수 없음', retry: '다시 시도',
     asgLbl: '제안서 담당자', asgN: function (n) { return '배정 ' + n + '명'; }, asgNone: '아직 배정 없음',
     dueLbl: '제출 마감일', dueNone: '아직 정하지 않음',
+    noticeDueLbl: '공고 마감일', noticeDueOnlyPlan: '작성기한만 있고 공고 마감일이 없음',
     finalLbl: '제안서 확정본', finalN: function (n) { return '결재 마친 ' + n + '건 들어옴'; }, finalNone: '결재 마친 확정본 아직 없음',
     docsLbl: '제출서류 준비', docsSome: function (m, n) { return '필수 ' + m + '개 중 ' + n + '개 준비'; }, docsAll: function (m) { return '필수 ' + m + '개 모두 준비됨'; }, docsNone: '필수 서류 없음',
     apprLbl: '품의 자료', apprN: function (n) { return n + '건 올림'; }, apprNone: '아직 올리지 않음',
@@ -567,7 +568,9 @@
       if (typeof v.proposal_due === 'string' && dayOf(v.proposal_due)) due = Object.assign({}, due, { state: 'ok', date: dayOf(v.proposal_due), rev: 0, canEdit: false });
       else if (v.proposal_due === null && v.view_basis !== 'PROPOSAL_GRANT_PREP') due = Object.assign({}, due, { state: 'ok', date: '', rev: 0, canEdit: false });   // 서버가 '정하지 않음'으로 답함(허가 열람의 null은 값 없음이라 제외)
     }
-    return { asg: liveAsg >= 0 ? liveAsg : cnt0(v.proposal_assignee_count), due: due, docs: pt.docsOf(x), apprN: liveAppr >= 0 ? liveAppr : cnt0(v.prop_appr_count),
+    // 공고 마감일(제안서 공식 제출 마감, 12-15 1단계 완료 조건): 상세 plan-dates의 final_submit_due·현황 줄의 공고 일자. 어느 쪽도 못 읽었으면 모름(null)
+    const fd = pt.finalDueOf(x.pd, x.row), finOk = !!(x.pd && x.pd.state === 'ok' && x.pd.d) || !!fd.date;
+    return { asg: liveAsg >= 0 ? liveAsg : cnt0(v.proposal_assignee_count), due: due, finalDue: finOk ? fd.date : null, docs: pt.docsOf(x), apprN: liveAppr >= 0 ? liveAppr : cnt0(v.prop_appr_count),
       ptMark: pt.cellState(x.row, 'PT', x.marks).mark };
   };
   // 새 4단계의 완료 조건 → [{ label, text, done }]. 줄 글자는 design-reviewer 1114.
@@ -577,8 +580,11 @@
     switch (s && s.id) {
       case 'PREP_PLAN': {
         const asg = known(f.asg) ? f.asg : -1, due = f.due && f.due.state === 'ok' ? f.due : null;
-        return [{ label: K.asgLbl, text: asg < 0 ? K.unknown : asg > 0 ? K.asgN(asg) : K.asgNone, done: asg > 0, opt: true },   // 작성 담당자 배정은 선택(사용자 12-15)
-          { label: K.dueLbl, text: !due ? K.unknown : due.date ? due.date : K.dueNone, done: !!(due && due.date) }];
+        const fin = typeof f.finalDue === 'string' ? f.finalDue : null, hasDue = !!(due && due.date);
+        // 완료 = 제안서 작성기한 ∧ 공고 마감일(배정은 선택 — 사용자 12-15, docs/화면규칙/00_업무흐름.md:66). 서버 Prep4Stages.plan과 같은 규칙.
+        return [{ label: K.asgLbl, text: asg < 0 ? K.unknown : asg > 0 ? K.asgN(asg) : K.asgNone, done: asg > 0, opt: true },
+          { label: K.dueLbl, text: !due ? K.unknown : due.date ? due.date : K.dueNone, done: hasDue },
+          { label: K.noticeDueLbl, text: fin === null ? K.unknown : fin ? fin : hasDue ? K.noticeDueOnlyPlan : K.finalDueNone, done: !!fin }];
       }
       case 'PREP_WRITE': {
         const fin = pt.proposalFinalOf(view), nf = fin.list.length, dm = f.docs && typeof f.docs === 'object' ? f.docs : null;

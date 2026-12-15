@@ -46,9 +46,26 @@ test('STEPS: 제안서 작성 구간은 4단계, 이름·id, 옛 6단계 id는 �
   assert.strictEqual(stepOf('PREP_WRITE').tasks.join(','), 'T4');
 });
 
-test('1단계 완료 조건(12-15): 제안서 담당자는 선택(끝남에 세지 않음), 제출 마감일이 있어야 끝남, 담당자 줄은 (선택) 표시', function () {
+test('1단계 판정(12-15): 완료 = 작성기한 ∧ 공고 마감일, 진행 = 완료 아님 ∧ (작성기한 ∨ 공고 마감일 ∨ 배정), 그 밖 시작 전', function () {
   const s = stepOf('PREP_PLAN');
-  const v = function (p4) { return view({ prep4: p4 }); };
+  const DUE = { state: 'ok', date: '2026-12-18' }, NODUE = { state: 'ok', date: '' };
+  const st = function (asg, due, fin) { return pt.stepState(s, view({ prep4: { asg: asg, due: due, finalDue: fin } }), null, MARKS); };
+  const shape = function (x) { return [x.glyph, x.closed]; };
+  assert.deepStrictEqual(shape(st(0, DUE, '2026-12-25')), ['done', true], '둘 다');
+  assert.deepStrictEqual(shape(st(0, DUE, '')), ['prog', false], '작성기한만');
+  assert.deepStrictEqual(shape(st(0, NODUE, '2026-12-25')), ['prog', false], '공고 마감일만');
+  assert.deepStrictEqual(shape(st(2, NODUE, '')), ['prog', false], '배정만');
+  assert.deepStrictEqual(shape(st(2, DUE, '')), ['prog', false], '배정+작성기한만이라도 완료 아님');
+  assert.deepStrictEqual(shape(st(0, NODUE, '')), ['', false], '없음 = 시작 전');
+  assert.deepStrictEqual(shape(st(-1, DUE, null)), ['prog', false], '공고 마감일을 못 읽으면 완료로 세지 않음');
+  assert.strictEqual(lines('PREP_PLAN', view({ prep4: { asg: 0, due: DUE, finalDue: '' } }))[2][1], '작성기한만 있고 공고 마감일이 없음');
+  assert.strictEqual(lines('PREP_PLAN', view({ prep4: { asg: 0, due: NODUE, finalDue: '' } }))[2][1], '공고 마감일 미확인');
+  assert.deepStrictEqual(lines('PREP_PLAN', view({ prep4: { asg: 0, due: DUE, finalDue: '2026-12-25' } }))[2], ['공고 마감일', '2026-12-25', true]);
+});
+
+test('1단계 완료 조건(12-15): 제안서 담당자는 선택(끝남에 세지 않음), 작성기한·공고 마감일이 있어야 끝남, 담당자 줄은 (선택) 표시', function () {
+  const s = stepOf('PREP_PLAN');
+  const v = function (p4) { return view({ prep4: Object.assign({ finalDue: '2026-12-25' }, p4) }); };
   assert.strictEqual(pt.p4Done(s, v({ asg: 0, due: { state: 'ok', date: '' } })), false);
   assert.strictEqual(pt.p4Done(s, v({ asg: 0, due: { state: 'ok', date: '2026-12-18' } })), true);
   assert.strictEqual(pt.p4Done(s, v({ asg: -1, due: { state: 'ok', date: '2026-12-18' } })), true);
@@ -59,9 +76,9 @@ test('1단계 완료 조건(12-15): 제안서 담당자는 선택(끝남에 세�
 
 test('1단계 완료 조건: 제안서 담당자 1명 이상 + 제출 마감일, 읽을 수 없으면 완료로 세지 않고 \'확인할 수 없음\'', function () {
   const s = stepOf('PREP_PLAN');
-  const v = function (p4) { return view({ prep4: p4 }); };
+  const v = function (p4) { return view({ prep4: Object.assign({ finalDue: '2026-12-25' }, p4) }); };
   assert.strictEqual(pt.p4Done(s, v({ asg: 1, due: { state: 'ok', date: '2026-12-18' } })), true);
-  assert.deepStrictEqual(lines('PREP_PLAN', v({ asg: 2, due: { state: 'ok', date: '2026-12-18' } })), [['제안서 담당자', '배정 2명', true], ['제출 마감일', '2026-12-18', true]]);
+  assert.deepStrictEqual(lines('PREP_PLAN', v({ asg: 2, due: { state: 'ok', date: '2026-12-18' } })), [['제안서 담당자', '배정 2명', true], ['제출 마감일', '2026-12-18', true], ['공고 마감일', '2026-12-25', true]]);
   assert.strictEqual(pt.p4Done(s, v({ asg: 0, due: { state: 'ok', date: '2026-12-18' } })), true);   // 12-15: 담당자는 선택
   assert.strictEqual(lines('PREP_PLAN', v({ asg: 0, due: { state: 'ok', date: '' } }))[0][1], '아직 배정 없음');
   assert.strictEqual(lines('PREP_PLAN', v({ asg: 0, due: { state: 'ok', date: '' } }))[1][1], '아직 정하지 않음');
@@ -159,9 +176,10 @@ test('4단계 완료 조건: 발표 일시와 장소가 모두 있어야 완료,
 test('stepState: 새 4단계는 완료 조건(view.prep4)이 끝남을 정한다(글리프·숫자)', function () {
   const s = stepOf('PREP_PLAN');
   const st = function (p4) { return pt.stepState(s, view({ prep4: p4 }), null, MARKS); };
-  assert.deepStrictEqual([st({ asg: 1, due: { state: 'ok', date: '2026-12-18' } }).glyph, st({ asg: 1, due: { state: 'ok', date: '2026-12-18' } }).closed], ['done', true]);
-  assert.deepStrictEqual(st({ asg: 1, due: { state: 'ok', date: '' } }), { glyph: 'prog', text: '할 일', cnt: '완료 1/2', closed: false });
-  assert.deepStrictEqual(st({}), { glyph: '', text: '할 일', cnt: '완료 0/2', closed: false });
+  const DUE = { state: 'ok', date: '2026-12-18' };
+  assert.deepStrictEqual([st({ asg: 1, due: DUE, finalDue: '2026-12-25' }).glyph, st({ asg: 1, due: DUE, finalDue: '2026-12-25' }).closed], ['done', true]);
+  assert.deepStrictEqual(st({ asg: 1, due: { state: 'ok', date: '' }, finalDue: '' }), { glyph: 'prog', text: '할 일', cnt: '완료 1/3', closed: false });
+  assert.deepStrictEqual(st({}), { glyph: '', text: '할 일', cnt: '완료 0/3', closed: false });
 });
 
 test('본문 맨 위: 모든 새 단계는 제목 바로 아래 완료 조건 체크 목록(.ts-chk.ts-cond)만, 손 체크 단추·표 칸 목록·작성 시작 단추가 없다', function () {

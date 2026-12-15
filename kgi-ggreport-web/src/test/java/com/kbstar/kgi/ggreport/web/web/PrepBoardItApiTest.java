@@ -392,7 +392,8 @@ public class PrepBoardItApiTest {
             ptDate = pres.path("date").isNull() ? null : pres.path("date").asText();
         }
         JsonNode st = r.path("stages");
-        assertEquals(Prep4Stages.plan(due, d.path("proposal_assignee_count").asInt()), st.path("PREP_PLAN").path("state_cd").asText());
+        String noticeDue = r.path("notice_due").isNull() ? null : r.path("notice_due").asText();   // 공고 마감일 — 상세에는 없고 목록 행의 notice_due(SubmitDue)와 같은 값
+        assertEquals(Prep4Stages.plan(due, noticeDue, d.path("proposal_assignee_count").asInt()), st.path("PREP_PLAN").path("state_cd").asText());
         assertEquals("NONE", st.path("PREP_WRITE").path("state_cd").asText());   // 확정본 없음 → 필수 서류가 다 돼도 완료 아님, 준비된 서류 없음
         assertEquals(Prep4Stages.appr(Integer.valueOf(d.path("prop_appr_count").asInt())), st.path("PREP_APPR").path("state_cd").asText());
         assertEquals(Prep4Stages.pt(ptDate, e, "NA"), st.path("PT").path("state_cd").asText());   // PT 칸 NA(날짜·시각·장소가 다 있으면 DONE)
