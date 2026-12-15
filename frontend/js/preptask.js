@@ -2876,7 +2876,7 @@
     extract.forEach(function (it) { const r = Number(it.src_run_id); if (r > runId) runId = r; });
     const all0 = sdReq(items);
     return { canEdit: x.can_edit === true, canCheck: x.can_check == null ? x.can_edit === true : x.can_check === true,
-      noSrc: str(x.view_basis) === 'PROPOSAL_ASSIGNEE' || str(x.view_basis) === 'PROPOSAL_HISTORY', editBlock: str(x.edit_block), items: items, unused: unused, all: all, imp: imp, sm: sm, lim: lim,
+      noSrc: str(x.view_basis) === 'PROPOSAL_ASSIGNEE' || str(x.view_basis) === 'PROPOSAL_HISTORY' || str(x.view_basis) === 'PROPOSAL_TEAM', editBlock: str(x.edit_block), items: items, unused: unused, all: all, imp: imp, sm: sm, lim: lim,
       groups: groups, hasGroups: hasGroups, extract: extract, runId: runId, naReasons: arr(x.na_reasons),
       req: { m: sm.req_total != null ? Number(sm.req_total) || 0 : all0.m, n: sm.req_ready != null ? Number(sm.req_ready) || 0 : all0.n } };
   };
@@ -3384,7 +3384,7 @@
   pt.dueBoxHtml = function (m) {
     const d = pt.planDueOf(m && m.pd), K = T.p4;
     const v = m && m.view;
-    if (v && (v.view_basis === 'PROPOSAL_ASSIGNEE' || v.view_basis === 'PROPOSAL_HISTORY') && !m.pd) {   // 제안서 담당자: plan-dates 를 읽지 않는다 — 상세의 작성기한만 읽기용(최종 제출기한 칸 없음)
+    if (v && (v.view_basis === 'PROPOSAL_ASSIGNEE' || v.view_basis === 'PROPOSAL_HISTORY' || v.view_basis === 'PROPOSAL_TEAM') && !m.pd) {   // 제안서 담당자: plan-dates 를 읽지 않는다 — 상세의 작성기한만 읽기용(최종 제출기한 칸 없음)
       return '<div class="pa-due"><div class="ts-form"><span class="pa-sub">' + esc(K.dueHead) + '</span><span>' + esc(dayOf(v.proposal_due) || K.dueNone) + '</span></div></div>';
     }
     const f = pt.finalDueOf(m && m.pd, m && m.row);

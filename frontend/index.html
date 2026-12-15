@@ -1667,9 +1667,11 @@
   .pb-scope[hidden], #pb-hint[hidden], #pp-board .pb-range[hidden] { display:none; }
   #pp-board .pb-range { display:inline-flex; align-items:center; gap:6px; height:36px; padding:0 12px; box-sizing:border-box; border-radius:8px; background:var(--pb-wash); font-size:14px; }
   #pp-board .pb-range-k { color:var(--muted); } #pp-board .pb-range b { font-weight:700; color:var(--fg); }
-  .pb-t.pb-it { width:100%; min-width:1064px; }
-  .pb-it col.c-it-d { width:96px; } .pb-it col.c-it-s { width:120px; } .pb-it col.c-it-m { width:88px; } .pb-it col.c-it-n { min-width:220px; }
-  .pb-it td.pb-it-n { padding:3px 12px; text-align:left; }
+  /* 최소 폭 = 기관 208 + 공고명 220 + 날짜 96×2 + 추진 단계 120 + 단계 88×4 = 1092. 공고명 열(c-it-n)은 폭을 안 줘 남는 폭을 받고(표 고정 배치에서 col의 min-width는 듣지 않는다) 최소 폭에서 220이 된다 */
+  .pb-t.pb-it { width:100%; min-width:1092px; }
+  .pb-it col.c-it-d { width:96px; } .pb-it col.c-it-s { width:120px; } .pb-it col.c-it-m { width:88px; }
+  .pb-t thead th .no { font:700 13px var(--mono); color:var(--pb-sub); margin-right:3px; }
+  .pb-it td.pb-it-n { padding:8px 12px; text-align:left; }
   .pb-it .pb-it-t { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; color:var(--fg); line-height:20px; }
   .pb-it .pb-it-none { display:inline-block; margin-right:6px; vertical-align:middle; background:var(--pb-wash); color:var(--muted); border-color:var(--pb-line); }
   .pb-it td.pb-it-s { color:var(--fg); }
@@ -1698,7 +1700,8 @@
   #pp-board #pb-note:empty, #pp-board #pb-note[hidden] { display:none; }
   #pp-board #pb-warn { margin:0; }
   #pp-board #pb-warn > .gd-band { margin:0; padding:8px 20px; border-radius:0; border-width:0 0 1px; }
-  #pp-board #pb-warn:empty, #pp-board #pb-warn[hidden] { display:none; }
+  #pp-board #pb-warn > .pb-trunc { margin:0; padding:8px 20px; font-size:13px; line-height:18px; color:var(--muted); background:var(--pb-wash); border-bottom:1px solid var(--pb-line); }
+  #pp-board #pb-warn:empty,#pp-board #pb-warn[hidden] { display:none; }
   #pp-board .pb-t td.is-fin { background:var(--pb-wash); }
   #pp-board .pb-t td.is-fin > .pb-in { background:transparent; cursor:default; }
   #pp-board .pb-t tr.is-ended td.is-fin { background:var(--pb-ended); }

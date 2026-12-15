@@ -124,6 +124,9 @@ public class PrepSubmitDocService {
             if (p != null && proposalAccess.historyAssignee(me, p)) {   // 12-14 — 같은 팀 옛 제안서 담당: 목록 읽기만(쓰기 관문은 이 판정을 쓰지 않는다)
                 return "PROPOSAL_HISTORY";
             }
+            if (p != null && proposalAccess.itLeadViewer(me, p)) {   // 12-15 — 전산팀장이 팀원의 진행 중 건: 목록 읽기만(import 는 null)
+                return "PROPOSAL_TEAM";
+            }
             throw ApiException.notFound("prep not found");
         }
         attach.requireViewer(me, bidCaseId);

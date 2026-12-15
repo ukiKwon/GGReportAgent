@@ -240,6 +240,22 @@ test('view_basis PROPOSAL_HISTORY(같은 팀 옛 담당): 곁가지 호출 없�
   assert.deepStrictEqual(removed, ['upload']);
 });
 
+test('view_basis PROPOSAL_TEAM(전산팀장이 팀원 진행 건 열람): PROPOSAL_HISTORY 와 같게 곁가지 없음·1·3구간 가림·2구간 읽기 전용(12-15)', function () {
+  assert.strictEqual(pa.PROPOSAL_TEAM, 'PROPOSAL_TEAM');
+  assert.strictEqual(prep.wantBoardRow({ view_basis: 'PROPOSAL_TEAM' }), false);
+  assert.strictEqual(prep.wantInstExtras({ view_basis: 'PROPOSAL_TEAM' }), false);
+  assert.strictEqual(prep.wantPlanDue({ view_basis: 'PROPOSAL_TEAM' }, 'PREP_PLAN', null), false);
+  assert.strictEqual(pa.grantVeil({ view_basis: 'PROPOSAL_TEAM' }, 'bid'), true);
+  assert.strictEqual(pa.grantVeil({ view_basis: 'PROPOSAL_TEAM' }, 'agree'), true);
+  assert.strictEqual(pa.grantVeil({ view_basis: 'PROPOSAL_TEAM' }, 'prep'), false);
+  assert.strictEqual(pa.lockLevel({ basis: 'PROPOSAL_TEAM', sections: { proposal: 'WRITE' } }, 'prep'), 'READ');
+  const removed = [];
+  const mk = function (act) { return { getAttribute: function (a) { return a === 'data-act' ? act : ''; }, classList: { contains: function () { return false; } }, parentNode: { removeChild: function () { removed.push(act); } } }; };
+  const body = { querySelectorAll: function (sel) { return sel === 'button' ? [mk('upload')] : []; } };
+  pa.afterPaintGrant({ querySelector: function (s) { return s === '#ts-body' ? body : null; } }, { view_basis: 'PROPOSAL_TEAM' }, { basis: 'PROPOSAL_TEAM' });
+  assert.deepStrictEqual(removed, ['upload']);
+});
+
 test('이력 상세 12-14 ①③: 이사회 자료 단계를 비우지 않고 메모 칸도 지우지 않는다(historyTrim 없음)', function () {
   assert.strictEqual(prep.historyTrim, undefined);
   assert.ok(PREP_SRC.indexOf('historyTrim') < 0, '비우기·메모 지우기 호출이 남아 있지 않다');

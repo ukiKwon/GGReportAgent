@@ -3,6 +3,8 @@ package com.kbstar.kgi.ggreport.web.web;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kbstar.kgi.ggreport.web.AppTest;
+import com.kbstar.kgi.ggreport.web.domain.EventSched;
+import com.kbstar.kgi.ggreport.web.service.Prep4Stages;
 import com.kbstar.kgi.ggreport.web.support.PrepOpenApprovalSwitch;
 import com.kbstar.kgi.ggreport.web.support.TestGoals;
 import com.kbstar.kgi.ggreport.web.support.Times;
@@ -14,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.junit4.SpringRunner;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,8 +63,9 @@ public class PrepBoardItApiTest {
     private static final String NAME_M = "가상전산팀원1";
     private static final String NAME_M2 = "가상전산팀원2";
 
-    /** 2구간 칸 — SHOWN 중 PROPOSAL..PT(PRESENT_DOC 은 SHOWN 밖이라 없다). 순서 고정. */
-    private static final List<String> SEC2 = Arrays.asList("PROPOSAL", "SUBMIT_DOCS", "SUBMIT_MONITOR", "SUBMIT_PROPERTY", "PROPOSAL_SUBMIT", "PT");
+    /** 12-15 — 4단계 고정 순서(Prep4Stages.IDS). 옛 손 체크 칸(SEC2 중 PT 제외)은 응답에 나오면 안 된다. */
+    private static final List<String> STAGES = Arrays.asList("PREP_PLAN", "PREP_WRITE", "PREP_APPR", "PT");
+    private static final List<String> OLD_SEC2 = Arrays.asList("PROPOSAL", "SUBMIT_DOCS", "SUBMIT_MONITOR", "SUBMIT_PROPERTY", "PROPOSAL_SUBMIT");
     /** 2구간이 아닌 칸 코드(ALL) — 응답 어디에도 따옴표 친 값으로 나오면 안 된다. */
     private static final List<String> OTHER_COLS = Arrays.asList("NOTICE_CHECK", "INST_ANALYSIS", "PROFIT", "FIN_COMMITTEE", "RATE_PRE", "BIZ_COMMITTEE",
             "BOARD_SECRETARIAT", "BOARD_AUDIT", "BOARD_MONITOR", "BOARD_COMPLIANCE", "PRESENT_DOC", "RESULT", "PRIORITY_NEGO", "AGREE_LEGAL",
@@ -70,7 +74,7 @@ public class PrepBoardItApiTest {
     private static final List<String> FORBIDDEN_KEYS = Arrays.asList("rev_no", "actor", "actor_emp_no", "emp_no", "assignee", "assignee_names", "saved_at",
             "confirmed_by_name", "current_banks", "case_status", "result_cd", "proposal_prep", "due_soon_days", "columns", "marks");
     private static final List<String> ROW_KEYS = Arrays.asList("bid_case_id", "institution_id", "institution_name", "bid_subject_name", "bid_title",
-            "state_cd", "state_name", "ended", "proposal_due", "proposal_due_tbd", "notice_due", "proposal_state", "cells", "it_assignee_names", "is_mine", "can_view");
+            "state_cd", "state_name", "ended", "proposal_due", "proposal_due_tbd", "notice_due", "proposal_state", "stages", "it_assignee_names", "is_mine", "can_view");
 
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcTemplate jdbc;
@@ -204,19 +208,26 @@ public class PrepBoardItApiTest {
 
     /** F2 — 모든 전산 응답이 같은 모양이다: 최상위·줄·칸·칸 정의 키 집합 정확히 일치, 허용 밖 칸·키 문자열 없음. */
     private static void assertShape(JsonNode b) {
-        assertKeys(b, Arrays.asList("view", "scope", "scope_default", "team_resolved", "today", "proposal_cols", "truncated", "rows"));
-        assertEquals(SEC2.size(), b.path("proposal_cols").size());
+        assertKeys(b, Arrays.asList("view", "scope", "scope_default", "team_resolved", "today", "stages", "truncated", "rows"));
+        assertEquals(STAGES.size(), b.path("stages").size());
         int i = 0;
-        for (JsonNode c : b.path("proposal_cols")) {
-            assertKeys(c, Arrays.asList("col_cd", "label", "group_cd", "group_label"));
-            assertEquals(SEC2.get(i++), c.path("col_cd").asText());
+        for (JsonNode c : b.path("stages")) {
+            assertKeys(c, Arrays.asList("stage_cd", "no", "label"));
+            assertEquals(STAGES.get(i), c.path("stage_cd").asText());
+            assertEquals(++i, c.path("no").asInt());
         }
+        Set<String> states = new HashSet<String>(Arrays.asList("NONE", "IN_PROGRESS", "DONE", "NA"));
         for (JsonNode r : b.path("rows")) {
             assertKeys(r, ROW_KEYS);
-            assertKeys(r.path("cells"), SEC2);
-            for (JsonNode cell : r.path("cells")) { assertKeys(cell, Arrays.asList("mark_cd", "marked_on")); }
+            assertKeys(r.path("stages"), STAGES);
+            for (JsonNode st : r.path("stages")) {
+                assertKeys(st, Arrays.asList("state_cd"));
+                assertTrue(st.toString(), states.contains(st.path("state_cd").asText()));
+            }
         }
         String s = b.toString();
+        for (String cd : OLD_SEC2) { assertFalse(cd, s.contains("\"" + cd + "\"")); }
+        assertFalse("marked_on", s.contains("\"marked_on\""));
         for (String cd : OTHER_COLS) { assertFalse(cd, s.contains("\"" + cd + "\"")); }
         for (String k : FORBIDDEN_KEYS) { assertFalse(k, s.contains("\"" + k + "\"")); }
         assertFalse(s.contains("윤서준"));
@@ -246,7 +257,7 @@ public class PrepBoardItApiTest {
     }
 
     @Test
-    public void IT3_2구간_칸만_오고_영업_칸_이름_사번은_없다() throws Exception {
+    public void IT3_4단계_상태만_오고_손_체크_칸_영업_칸_이름_사번은_없다() throws Exception {
         String bid = opened(INST);
         itAssign(bid, ADMIN, "IT", 1);
         mark(bid, "FIN_COMMITTEE", "DONE");   // 1구간 칸 — 새면 안 된다
@@ -255,10 +266,11 @@ public class PrepBoardItApiTest {
         JsonNode b = listOk(ADMIN, null);
         JsonNode r = row(b, bid);
         assertNotNull(r);
-        assertEquals(6, r.path("cells").size());
-        assertEquals("DONE", r.path("cells").path("SUBMIT_DOCS").path("mark_cd").asText());
-        assertEquals(Times.todayKst(), r.path("cells").path("SUBMIT_DOCS").path("marked_on").asText());
-        assertEquals("NONE", r.path("cells").path("SUBMIT_MONITOR").path("mark_cd").asText());
+        assertEquals(4, r.path("stages").size());
+        // 손 체크(SUBMIT_DOCS DONE)는 판정 재료가 아니다 — 2단계는 확정본·필수 서류로만 정해진다(IT3)
+        assertEquals("NONE", r.path("stages").path("PREP_WRITE").path("state_cd").asText());
+        assertEquals("NONE", r.path("stages").path("PREP_APPR").path("state_cd").asText());
+        assertEquals("NONE", r.path("stages").path("PT").path("state_cd").asText());
         assertShape(b);
     }
 
@@ -297,7 +309,7 @@ public class PrepBoardItApiTest {
         assertEquals("team", l.path("scope").asText());
         assertTrue(l.path("team_resolved").asBoolean());
         assertFalse(lr.path("is_mine").asBoolean());
-        assertFalse(lr.path("can_view").asBoolean());   // Q-a — 진행 중 팀원 건 상세는 지금 규칙대로 닫힘(넓히지 않음)
+        assertTrue(lr.path("can_view").asBoolean());   // 12-15 — 전산팀장은 팀원 진행 중 건 상세를 2구간만 읽는다(itLeadViewer, PrepItLeadViewApiTest)
         assertEquals(1, lr.path("it_assignee_names").size());
         assertEquals(NAME_M, lr.path("it_assignee_names").get(0).asText());
         assertFalse(l.toString().contains(NAME_M2));
@@ -359,21 +371,39 @@ public class PrepBoardItApiTest {
     }
 
     @Test
-    public void IT9_목록_칸_값이_제안서_작업_공간의_2구간_칸과_같다() throws Exception {
+    public void IT9_목록_단계가_상세_판정과_같다() throws Exception {
         String bid = opened(INST);
         itAssign(bid, ADMIN, "IT", 1);
-        mark(bid, "SUBMIT_DOCS", "DONE");
+        mark(bid, "SUBMIT_DOCS", "DONE");   // 손 체크는 재료가 아니다
         mark(bid, "PT", "NA");
         JsonNode r = row(listOk(ADMIN, null), bid);
         assertNotNull(r);
-        MvcResult w = mockMvc.perform(get("/bidcases/" + bid + "/proposal-workspace").header("X-Emp-No", ADMIN)).andReturn();
+        MvcResult w = mockMvc.perform(get("/bidcases/" + bid + "/prep").header("X-Emp-No", ADMIN)).andReturn();
         assertEquals(w.getResponse().getContentAsString(StandardCharsets.UTF_8), 200, w.getResponse().getStatus());
-        JsonNode cells = json(w).path("proposal").path("cells");
-        assertEquals(SEC2.size(), cells.size());
-        for (JsonNode c : cells) {
-            String cd = c.path("col_cd").asText();
-            assertEquals(cd, c.path("mark_cd").asText(), r.path("cells").path(cd).path("mark_cd").asText());
+        JsonNode d = json(w);
+        String due = d.path("proposal_due").isNull() ? null : d.path("proposal_due").asText();
+        JsonNode pres = d.path("presentation");
+        EventSched e = null;
+        String ptDate = null;
+        if (pres.isObject()) {
+            e = new EventSched();
+            ReflectionTestUtils.setField(e, "startTime", pres.path("start_time").isNull() ? null : pres.path("start_time").asText());
+            ReflectionTestUtils.setField(e, "place", pres.path("place").isNull() ? null : pres.path("place").asText());
+            ptDate = pres.path("date").isNull() ? null : pres.path("date").asText();
         }
+        JsonNode st = r.path("stages");
+        assertEquals(Prep4Stages.plan(due, d.path("proposal_assignee_count").asInt()), st.path("PREP_PLAN").path("state_cd").asText());
+        assertEquals("NONE", st.path("PREP_WRITE").path("state_cd").asText());   // 확정본 없음 → 필수 서류가 다 돼도 완료 아님, 준비된 서류 없음
+        assertEquals(Prep4Stages.appr(Integer.valueOf(d.path("prop_appr_count").asInt())), st.path("PREP_APPR").path("state_cd").asText());
+        assertEquals(Prep4Stages.pt(ptDate, e, "NA"), st.path("PT").path("state_cd").asText());   // PT 칸 NA(날짜·시각·장소가 다 있으면 DONE)
+    }
+
+    @Test
+    public void IT9b_PT_칸_NA면_4단계는_NA다() throws Exception {
+        String bid = opened(INST);
+        itAssign(bid, ADMIN, "IT", 1);
+        mark(bid, "PT", "NA");
+        assertEquals("NA", row(listOk(ADMIN, null), bid).path("stages").path("PT").path("state_cd").asText());
     }
 
     @Test

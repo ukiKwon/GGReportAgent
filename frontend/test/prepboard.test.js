@@ -1470,40 +1470,40 @@ test('현황표는 이전 서버 응답에도 금리승인 열만 표시한다',
 });
 
 // ── 전산 짧은 표(view:'IT', 12-15 NEXT 200) ──
-// 서버 proposal_cols 6칸(PrepBoardItView): PROPOSAL·SUBMIT_DOCS·SUBMIT_MONITOR·SUBMIT_PROPERTY·PROPOSAL_SUBMIT·PT
+// 서버 stages 4칸(PrepBoardItView, 12-15 계약): PREP_PLAN·PREP_WRITE·PREP_APPR·PT. 줄은 stages{코드:{state_cd}} — 날짜 없음.
 const IT_COLS = [
-  { col_cd: 'PROPOSAL', label: '제안서', group_cd: null, group_label: null },
-  { col_cd: 'SUBMIT_DOCS', label: '제출서류', group_cd: null, group_label: null },
-  { col_cd: 'SUBMIT_MONITOR', label: '감시', group_cd: 'SUBMIT_APPR', group_label: '제안서제출품의' },
-  { col_cd: 'SUBMIT_PROPERTY', label: '재산상이익', group_cd: 'SUBMIT_APPR', group_label: '제안서제출품의' },
-  { col_cd: 'PROPOSAL_SUBMIT', label: '제안서 제출', group_cd: null, group_label: null },
-  { col_cd: 'PT', label: 'PT', group_cd: null, group_label: null },
+  { stage_cd: 'PREP_PLAN', no: 1, label: '담당자 및 마감일정' },
+  { stage_cd: 'PREP_WRITE', no: 2, label: '제안서 및 서류' },
+  { stage_cd: 'PREP_APPR', no: 3, label: '제안서 품의' },
+  { stage_cd: 'PT', no: 4, label: '제안발표' },
 ];
 function itRow(o) {
   return Object.assign({ bid_case_id: 'B1', institution_id: 'I1', institution_name: '청주시', bid_subject_name: '2금고', bid_title: '2027년 금고 지정 공고', state_cd: 'IN_PROGRESS',
     state_name: '사전준비 중', ended: false, proposal_due: '2026-12-20', proposal_due_tbd: false, notice_due: '2027-01-10', proposal_state: 'PROGRESS',
-    cells: { PROPOSAL: { mark_cd: 'DONE', marked_on: '2026-12-10' }, SUBMIT_DOCS: { mark_cd: 'IN_PROGRESS', marked_on: '2026-12-11' }, PT: { mark_cd: 'NA', marked_on: null } },
+    stages: { PREP_PLAN: { state_cd: 'DONE' }, PREP_WRITE: { state_cd: 'IN_PROGRESS' }, PREP_APPR: { state_cd: 'NONE' }, PT: { state_cd: 'NA' } },
     it_assignee_names: null, is_mine: true, can_view: true }, o || {});
 }
 function itData(rows, extra) {
-  return Object.assign({ view: 'IT', scope: 'mine', scope_default: 'mine', team_resolved: true, today: '2026-12-15', proposal_cols: IT_COLS, truncated: false, rows: rows }, extra || {});
+  return Object.assign({ view: 'IT', scope: 'mine', scope_default: 'mine', team_resolved: true, today: '2026-12-15', stages: IT_COLS, truncated: false, rows: rows }, extra || {});
 }
 const IT_X = pb.itColumns(IT_COLS);
+const IT_INFOS = pb.itInfos(IT_X.columns);
 
-test('IT 열 정의: proposal_cols 6칸을 그대로(순서·이름), 묶음 이름표와 fullLabel은 colInfos가 만든다', function () {
-  assert.deepStrictEqual(IT_X.columns.map(function (c) { return c.col_cd; }), ['PROPOSAL', 'SUBMIT_DOCS', 'SUBMIT_MONITOR', 'SUBMIT_PROPERTY', 'PROPOSAL_SUBMIT', 'PT']);
-  assert.deepStrictEqual(IT_X.groups, { SUBMIT_APPR: '제안서제출품의' });
-  const infos = pb.colInfos(IT_X.columns, IT_X.groups);
-  assert.strictEqual(infos[2].fullLabel, '제안서제출품의 › 감시');
+test('IT 열 정의: stages 4칸을 그대로(순서·번호·이름), 묶음 이름표는 없다', function () {
+  assert.deepStrictEqual(IT_X.columns.map(function (c) { return c.col_cd; }), ['PREP_PLAN', 'PREP_WRITE', 'PREP_APPR', 'PT']);
+  assert.deepStrictEqual(IT_X.groups, {});
+  assert.deepStrictEqual(IT_INFOS.map(function (i) { return i.no; }), [1, 2, 3, 4]);
+  assert.strictEqual(IT_INFOS[2].label, '제안서 품의');
   assert.ok(pb.isIt({ view: 'IT' }) && !pb.isIt({ view: 'SALES' }) && !pb.isIt(null) && !pb.isIt({}));
   assert.deepStrictEqual(pb.itColumns(null), { columns: [], groups: {} });
+  assert.deepStrictEqual(pb.itColumns([{ stage_cd: 'PT', label: 'x' }]).columns.map(function (c) { return c.no; }), [1], '번호가 없으면 순서');
 });
 
-test('IT 머리: 열 이름(추진 단계)·묶음 \'제안서 작성\' colspan 6 아래에 서버 칸 6개, 고정 열은 rowspan 2', function () {
-  const h = pb.itHeadHtml(IT_X.columns, IT_X.groups);
-  assert.ok(h.indexOf('colspan="6"') > 0 && h.indexOf('>제안서 작성</th>') > 0);
+test('IT 머리: 열 이름(추진 단계)·묶음 \'제안서 작성\' colspan 4 아래에 번호 1~4 + 이름 4칸, 고정 열은 rowspan 2', function () {
+  const h = pb.itHeadHtml(IT_X.columns);
+  assert.ok(h.indexOf('colspan="4"') > 0 && h.indexOf('>제안서 작성</th>') > 0);
   assert.ok(h.indexOf('>추진 단계</th>') > 0 && h.indexOf('>단계</th>') < 0 && h.indexOf('>공고 마감</th>') > 0 && h.indexOf('제안서<br>작성기한') > 0);
-  ['제안서', '제출서류', '감시', '재산상이익', '제안서 제출', 'PT'].forEach(function (l) { assert.ok(h.indexOf('<th scope="col"') >= 0 && h.indexOf('>' + l + '</th>') > 0, l); });
+  ['담당자 및 마감일정', '제안서 및 서류', '제안서 품의', '제안발표'].forEach(function (l, k) { assert.ok(h.indexOf('<span class="no">' + (k + 1) + '</span>' + l + '</th>') > 0, l); });
   assert.strictEqual((h.match(/rowspan="2"/g) || []).length, 5, '기관·공고명·작성기한·공고 마감·추진 단계');
   assert.ok(pb.itHeadHtml([], {}).indexOf('colspan') < 0, '칸을 모르면 묶음 머리 없이 고정 열만');
 });
@@ -1513,36 +1513,44 @@ test('IT 날짜 칸: 임박·지남은 글자와 data-due, 끝난 줄은 칠하�
   assert.strictEqual(pb.itDueView('2026-12-10', false, 'OVERDUE', false, '2026-12-15').level, 'late');
   assert.strictEqual(pb.itDueView('2026-12-10', false, 'OVERDUE', true, '2026-12-15').level, '', '끝난 건은 지남을 칠하지 않는다');
   assert.strictEqual(pb.itDueView('2027-01-10', false, 'PROGRESS', false, '2026-12-15').year, '27년');
-  const r = pb.itRowHtml({ row: itRow({ proposal_due: '2026-12-17', proposal_state: 'DUE_SOON' }), infos: pb.colInfos(IT_X.columns, IT_X.groups), today: '2026-12-15', r: 0 });
+  const r = pb.itRowHtml({ row: itRow({ proposal_due: '2026-12-17', proposal_state: 'DUE_SOON' }), infos: IT_INFOS, today: '2026-12-15', r: 0 });
   assert.ok(r.indexOf('data-due="soon"') > 0 && r.indexOf('임박') > 0 && r.indexOf('>12-17<') > 0 && r.indexOf('제안서 작성기한: 2026-12-17, 임박') > 0);
   assert.ok(r.indexOf('>27년<') > 0 && r.indexOf('>01-10<') > 0, '공고 마감은 다른 해라 YY년');
   const none = pb.itRowHtml({ row: itRow({ proposal_due: null, proposal_due_tbd: true, notice_due: null }), infos: [], today: '2026-12-15', r: 0 });
-  assert.ok(none.indexOf('>미정<') > 0 && none.indexOf('>미입력<') > 0 && none.indexOf('data-due') < 0);
+  assert.ok(none.indexOf('>미정<') > 0 && none.indexOf('>—<') > 0 && none.indexOf('미입력') < 0 && none.indexOf('data-due') < 0, 'IT 표 빈 값은 —');
+  assert.ok(/class="pb-it-s"[^>]*><span class="pb-lb">—<\/span><\/td>/.test(pb.itRowHtml({ row: itRow({ state_name: '' }), infos: [], today: '2026-12-15', r: 0 })), '단계 없음도 —');
+  assert.ok(pb.truncWarnHtml(true).indexOf('앞쪽 일부만 보입니다') > 0 && pb.truncWarnHtml(true).indexOf('gd-band') < 0 && pb.truncWarnHtml(false) === '' && pb.truncWarnHtml(undefined) === '', 'truncated 회색 안내');
+  assert.ok(/B\.view === 'IT' \? pb\.truncWarnHtml\(B\.data\.truncated\)/.test(fs.readFileSync(path.join(__dirname, '..', 'js', 'prepboard.js'), 'utf8')), 'paintWarn 배선');
   const late = pb.itRowHtml({ row: itRow({ proposal_due: '2026-12-10', proposal_state: 'OVERDUE' }), infos: [], today: '2026-12-15', r: 0 });
   assert.ok(late.indexOf('data-due="late"') > 0 && late.indexOf('지남') > 0);
   const ended = pb.itRowHtml({ row: itRow({ ended: true, state_name: '확정 취소', proposal_state: 'OVERDUE', proposal_due: '2026-12-10' }), infos: [], today: '2026-12-15', r: 0 });
   assert.ok(ended.indexOf('data-due') < 0 && ended.indexOf('class="is-ended"') > 0 && ended.indexOf('pb-chip') > 0);
 });
 
-test('IT 상태 칸: 영업 표와 같은 .pb-in·글리프·바탕, 손 단추·칸 메뉴 없음(aria-readonly), 날짜는 말풍선·낭독에만', function () {
-  const infos = pb.colInfos(IT_X.columns, IT_X.groups);
+test('IT 단계 칸: 영업 표와 같은 .pb-in·글리프·바탕, 손 단추·칸 메뉴 없음(aria-readonly), 날짜 없음, 비대상(글리프)과 값 없음(—)이 다르다', function () {
+  const infos = IT_INFOS;
   const tr = pb.itRowHtml({ row: itRow(), infos: infos, today: '2026-12-15', r: 2 });
-  assert.ok(tr.indexOf('<table') < 0 && (tr.match(/data-col="(PROPOSAL|SUBMIT_DOCS|SUBMIT_MONITOR|SUBMIT_PROPERTY|PROPOSAL_SUBMIT|PT)"/g) || []).length === 6);
+  assert.ok(tr.indexOf('<table') < 0 && (tr.match(/data-col="(PREP_PLAN|PREP_WRITE|PREP_APPR|PT)"/g) || []).length === 4);
   assert.ok(tr.indexOf('pb-mk') < 0 && tr.indexOf('aria-haspopup') < 0 && tr.indexOf('role="gridcell" aria-readonly="true"') > 0);
-  assert.ok(tr.indexOf('data-col="PROPOSAL" data-mk="DONE"') > 0 && tr.indexOf('data-col="SUBMIT_DOCS" data-mk="IN_PROGRESS"') > 0);
-  assert.ok(tr.indexOf('data-col="PT" data-mk') < 0 && tr.indexOf('data-col="SUBMIT_MONITOR" data-mk') < 0, '비대상·시작 전은 바탕 없음');
+  assert.ok(tr.indexOf('data-col="PREP_PLAN" data-mk="DONE"') > 0 && tr.indexOf('data-col="PREP_WRITE" data-mk="IN_PROGRESS"') > 0);
+  assert.ok(tr.indexOf('data-col="PT" data-mk') < 0 && tr.indexOf('data-col="PREP_APPR" data-mk') < 0, '비대상·시작 전은 바탕 없음');
   assert.ok(tr.indexOf('class="pb-g done"') > 0 && tr.indexOf('class="pb-g prog"') > 0 && tr.indexOf('class="pb-g na"') > 0);
-  assert.ok(tr.indexOf('청주시 제안서: 완료, 2026-12-10') > 0 && tr.indexOf('청주시 제안서제출품의 › 감시: 시작 전') > 0);
-  assert.ok(tr.indexOf('>2026-12-10<') < 0 && tr.indexOf('pb-dt">12-10') < 0, '칸 안에는 날짜를 적지 않는다');
-  assert.ok(tr.indexOf('data-r="2" data-c="0"') > 0 && tr.indexOf('data-r="2" data-c="5"') > 0 && tr.indexOf('data-r="2" data-c="10"') > 0, '키보드 위치: 이름 0, 고정 열 1~4, 서버 칸 5~10');
+  assert.ok(tr.indexOf('청주시 1 담당자 및 마감일정: 완료') > 0 && tr.indexOf('청주시 3 제안서 품의: 시작 전') > 0 && tr.indexOf('청주시 4 제안발표: 비대상') > 0);
+  const apprCell = tr.split('data-col="PREP_APPR"')[1].split('</td>')[0];
+  assert.ok(apprCell.indexOf('<svg') < 0 && apprCell.indexOf('pb-lb') < 0, '시작 전은 빈 바탕(글리프·글자 없음)');
+  assert.ok(/>\d{2}-\d{2}</.test(tr.split('data-col="PREP_PLAN"')[1]) === false, '칸 안에는 날짜를 적지 않는다');
+  assert.ok(tr.indexOf('data-r="2" data-c="0"') > 0 && tr.indexOf('data-r="2" data-c="5"') > 0 && tr.indexOf('data-r="2" data-c="8"') > 0 && tr.indexOf('data-r="2" data-c="9"') < 0, '키보드 위치: 이름 0, 고정 열 1~4, 서버 칸 5~8');
   const ended = pb.itRowHtml({ row: itRow({ ended: true }), infos: infos, today: '2026-12-15', r: 0 });
   assert.ok(ended.indexOf('data-mk') < 0, '끝난 줄은 칸 색 없음');
-  assert.ok(pb.itCellHtml({ info: infos[0], row: itRow({ cells: { PROPOSAL: { mark_cd: 'WON' } } }), r: 0, c: 5 }).indexOf('data-mk') < 0, '모르는 값은 시작 전');
+  assert.ok(pb.itCellHtml({ info: infos[0], row: itRow({ stages: { PREP_PLAN: { state_cd: 'WON' } } }), r: 0, c: 5 }).indexOf('data-mk') < 0, '모르는 값은 시작 전');
+  const miss = pb.itCellHtml({ info: infos[1], row: itRow({ stages: {} }), r: 0, c: 6 });
+  assert.ok(miss.indexOf('<span class="pb-lb">—</span>') > 0 && miss.indexOf('1: 없음') < 0 && miss.indexOf('2 제안서 및 서류: 없음') > 0 && miss.indexOf('<svg') < 0 && miss.indexOf('data-mk') < 0, '값 없음은 —(비대상 글리프와 다름)');
+  assert.ok(pb.itCellHtml({ info: infos[1], row: itRow({ stages: null }), r: 0, c: 6 }).indexOf('없음') > 0, 'stages 자체가 없어도 깨지지 않는다');
 });
 
 test('IT 기관 칸: can_view이면 링크 단추, 아니면 글자(.pb-nm-t)와 말풍선, 전산팀장은 작은 글자로 담당 이름(null이면 생략), 칩은 끝난 건만', function () {
-  const infos = pb.colInfos(IT_X.columns, IT_X.groups);
-  const on = pb.itRowHtml({ row: itRow(), infos: infos, today: '2026-12-15', r: 0 });
+  const infos = IT_INFOS;
+  const on =pb.itRowHtml({ row: itRow(), infos: infos, today: '2026-12-15', r: 0 });
   assert.ok(on.indexOf('<button type="button" class="pb-nm" data-pb="open"') > 0 && on.indexOf('pb-nm-t') < 0 && on.indexOf('pb-asg') < 0 && on.indexOf('pb-chip') < 0);
   const off = pb.itRowHtml({ row: itRow({ can_view: false, it_assignee_names: ['김하나', '이<둘>'] }), infos: infos, today: '2026-12-15', r: 0 });
   assert.ok(off.indexOf('<span class="pb-nm-t">청주시</span>') > 0 && off.indexOf('data-pb="open"') < 0 && off.indexOf('title="' + pb.T.itNoView + '"') > 0);
@@ -1568,16 +1576,17 @@ test('IT 표·빈 표·스켈레톤: 0건은 tr.tb-empty 한 줄(팀원·팀장 
   assert.strictEqual(pb.itEmptyText(3, 0, { q: '강남', scope: 'mine' }), '조건에 맞는 기관이 없습니다.');
   assert.strictEqual(pb.itEmptyText(3, 3, { q: '', scope: 'mine' }), '');
   const em = pb.tableHtml({ view: 'IT', columns: IT_X.columns, groups: IT_X.groups, rows: [], today: '2026-12-15', emptyText: pb.T.itEmptyMine });
-  assert.ok(em.indexOf('class="tb-empty"') > 0 && em.indexOf(pb.T.itEmptyMine) > 0 && em.indexOf('colspan="11"') > 0 && em.indexOf('<thead>') > 0 && em.indexOf('data-pb="') < 0, '단추 없음, 머리는 그대로');
+  assert.ok(em.indexOf('class="tb-empty"') > 0 && em.indexOf(pb.T.itEmptyMine) > 0 && em.indexOf('colspan="9"') > 0 && em.indexOf('<thead>') > 0 && em.indexOf('data-pb="') < 0, '단추 없음, 머리는 그대로');
   const t = pb.tableHtml({ view: 'IT', columns: IT_X.columns, groups: IT_X.groups, rows: [itRow(), itRow({ bid_case_id: 'B2' })], today: '2026-12-15' });
-  assert.ok(t.indexOf('role="grid" aria-readonly="true"') > 0 && t.indexOf('aria-colcount="11"') > 0 && t.indexOf('aria-rowcount="4"') > 0 && (t.match(/<tr data-bid=/g) || []).length === 2);
-  assert.ok(t.indexOf('pb-t pb-it') > 0 && (t.match(/<col /g) || []).length === 11);
+  assert.ok(t.indexOf('role="grid" aria-readonly="true"') > 0 && t.indexOf('aria-colcount="9"') > 0 && t.indexOf('aria-rowcount="4"') > 0 && (t.match(/<tr data-bid=/g) || []).length === 2);
+  assert.ok(t.indexOf('pb-t pb-it') > 0 && (t.match(/<col /g) || []).length === 9 && t.indexOf('<span class="no">4</span>제안발표') > 0);
   const sk = pb.skeletonHtml({ view: 'IT', columns: IT_X.columns, groups: IT_X.groups }, 5);
   assert.ok(sk.indexOf('>제안서 작성</th>') > 0 && sk.indexOf('>추진 단계</th>') > 0, '머리는 진짜 글자');
   assert.strictEqual((sk.match(/<tr class="sk-row">/g) || []).length, 5);
   const one = sk.split('<tr class="sk-row">')[1];
-  assert.strictEqual((one.match(/<td/g) || []).length, 10, '고정 4칸 + 서버 6칸(격자선만 있는 빈 칸)');
-  assert.ok(one.indexOf('sk-chip') > 0 && (one.match(/sk-line/g) || []).length === 4, '막대는 기관·공고명·날짜 둘뿐, 서버 칸에는 없다');
+  assert.strictEqual((one.match(/<td/g) || []).length, 8, '고정 4칸 + 단계 4칸(격자선만 있는 빈 칸)');
+  assert.ok(one.indexOf('sk-chip') > 0 && (one.match(/sk-line/g) || []).length === 4, '막대는 기관·공고명·날짜 둘뿐, 단계 칸에는 없다');
+  assert.ok(sk.indexOf('<span class="no">1</span>담당자 및 마감일정') > 0 && sk.indexOf('colspan="4"') > 0, '스켈레톤 머리도 번호 1~4');
   const first = pb.skeletonHtml({ view: 'IT', columns: [] }, 5);
   assert.ok(first.indexOf('>추진 단계</th>') > 0 && first.indexOf('colspan') < 0);
   assert.ok(pb.skeletonHtml({ columns: COLUMNS, groups: GROUPS }, 5).indexOf('pb-it') < 0, '영업 표 스켈레톤은 그대로');
@@ -1660,7 +1669,7 @@ test('IT 0건·키보드·상세: 팀원·팀장 문구, 끝 칸은 고정 4열 
   const nm2 = { classList: { contains: function () { return false; } }, id: '', getAttribute: function (k) { return k === 'data-pb' ? 'open' : null; }, closest: function (s) { return s === 'button' ? nm2 : s === 'tr' ? tr2 : null; } };
   ENV.L.click({ target: nm2 });
   assert.strictEqual(opened.length, 1, 'can_view=false 줄은 열리지 않는다');
-  assert.strictEqual(pb.nextPos({ r: 0, c: 4 }, 'End', false, 2, 10).c, 10, '끝 칸 = 고정 4열 + 서버 6칸');
+  assert.strictEqual(pb.nextPos({ r: 0, c: 4 }, 'End', false, 2, 8).c, 8, '끝 칸 = 고정 4열 + 단계 4칸');
   assert.ok(SRC.indexOf('rows.length, colCount())') > 0 && SRC.indexOf("B.data.view === 'IT' ? 4 : 0") > 0, '키보드 끝 칸 수는 IT면 고정 4열을 더한다');
 }));
 
@@ -1671,4 +1680,6 @@ test('IT 소스 규칙: scope를 보내지 않고, 손 체크 PUT은 IT 줄에�
   assert.ok(HTML.indexOf('id="pb-range"') > 0 && HTML.indexOf('id="pb-range-v"') > 0 && /<span class="pb-range" id="pb-range" hidden>/.test(HTML));
   assert.ok(HTML.indexOf('> 끝난 건도 보기</label>') > 0 && HTML.indexOf('취소·중단한 건도 보기') < 0, '영업·전산이 같은 상자 문구');
   assert.ok(/\.pb-scope\[hidden\], #pb-hint\[hidden\], #pp-board \.pb-range\[hidden\] \{ display:none; \}/.test(HTML));
+  assert.ok(/\.pb-t\.pb-it \{ width:100%; min-width:1092px; \}/.test(HTML) && !/col\.c-it-n \{ min-width/.test(HTML), '최소 폭 1092 = 208+220+192+120+88×4, 듣지 않는 col min-width는 없앴다');
+  assert.ok(/\.pb-t thead th \.no \{/.test(HTML), '단계 번호 모양');
 });

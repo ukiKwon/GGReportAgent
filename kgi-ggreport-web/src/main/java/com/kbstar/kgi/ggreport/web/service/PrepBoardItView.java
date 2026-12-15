@@ -1,22 +1,30 @@
 package com.kbstar.kgi.ggreport.web.service;
 
 import com.kbstar.kgi.ggreport.web.domain.BidPrep;
+import com.kbstar.kgi.ggreport.web.domain.EventSched;
 import com.kbstar.kgi.ggreport.web.domain.ExtCheck;
 import com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck;
+import com.kbstar.kgi.ggreport.web.domain.PrepCaseAgg;
+import com.kbstar.kgi.ggreport.web.domain.PrepDocCount;
 import com.kbstar.kgi.ggreport.web.domain.PrepPlanDate;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.mapper.CaseHistoryMapper;
 import com.kbstar.kgi.ggreport.web.mapper.ExtCheckMapper;
 import com.kbstar.kgi.ggreport.web.mapper.ItAssignMapper;
+import com.kbstar.kgi.ggreport.web.mapper.PrepDocMapper;
+import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepPlanMapper;
 import com.kbstar.kgi.ggreport.web.support.ApproverRules;
 import com.kbstar.kgi.ggreport.web.support.Times;
 import com.kbstar.kgi.ggreport.web.web.ApiException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -35,10 +43,10 @@ import java.util.TreeSet;
  * 끝난 건(include_ended): 그 사람들이 IT 로 배정됐던(해제 포함) 목표 건 중 끝난 종류(assignments.endedGoal) ∧ 3팀 작업(TASKS) 있음
  * — 12-14 b안(ProposalAccess.historyAssignee · 이력 목록)과 같은 선(security F1). 진행 중인데 배정이 풀린 건은 싣지 않는다.
  * 후보는 진행 중 건을 먼저 모은 뒤 끝난 건으로 채워 자른다(진행 중 건이 끝난 건에 밀리지 않는다 — security ③).
- * 싣는 값: 기관·입찰 대상·공고명·단계(상태)·제안서 작성기한(내부 마감 PROPOSAL)·공고 마감(SubmitDue)·2구간 칸 값·날짜.
+ * 싣는 값: 기관·입찰 대상·공고명·단계(상태)·제안서 작성기한(내부 마감 PROPOSAL)·공고 마감(SubmitDue)·'제안서 작성' 4단계 상태 코드(Prep4Stages — 12-15, 손 체크 칸 6개 대신).
  * 전산팀장 응답의 진행 중 줄에만 it_assignee_names(그 건 활성 IT 배정 중 범위 집합에 든 사람의 이름 — 사번 없음, 이름은 OrgScope.Ctx 에서). 그 밖은 키만 있고 null.
  * 싣지 않는 값: 1·3구간 칸·날짜, 사번(영업·전산 모두), 영업 담당 이름, 현 금고 은행, 결과(case_status·result_cd), 칸 개정 번호.
- * can_view = ProposalAccess.accessOf(me,p,false) != null 과 같은 판정 — 목록이 상세 열람을 넓히지 않는다.
+ * can_view = ProposalAccess.accessOf(me,p,false) != null 과 같은 판정 — 목록이 상세 열람을 넓히지 않는다(12-15 전산팀장은 팀원 진행 중 건도 itLeadViewer 로 true).
  * 쓰기 관문(PrepBoardService.canList — save·PrepWriteGate·PrepPlanService)은 일부러 건드리지 않는다.
  * ⚠️ 사번은 X-Emp-No 자기신고 — 업무 규칙(실수 방지)이지 사칭 방지가 아니다.
  */
@@ -49,24 +57,10 @@ public class PrepBoardItView {
     static final String TAG_MINE = "SCOPE_IT_MINE", TAG_TEAM = "SCOPE_IT_TEAM";   // 감사 요약 줄 TASK_CD(20자 안)
     /** 후보 건 상한 — 넘으면 진행 중 먼저, 그다음 끝난 건을 건 번호순으로 채워 자르고 truncated=true(넓히지 않는다). */
     static final int CASE_MAX = 500;
-    private static final String NONE = "NONE";
     private static final String DENY = "이 기능을 쓸 권한이 없습니다.";
-    /** 2구간(제안서 작성) 칸 — SHOWN 중 secOf == PROPOSAL. ProposalWorkspaceService.block 과 같은 허용 목록·같은 값 규칙(시험 IT9 가 대조). */
-    static final List<PrepBoardColumns.Col> SEC2_COLS;
-    static final List<String> SEC2_CDS;
-
-    static {
-        List<PrepBoardColumns.Col> cols = new ArrayList<PrepBoardColumns.Col>();
-        List<String> cds = new ArrayList<String>();
-        for (PrepBoardColumns.Col c : PrepBoardColumns.SHOWN) {
-            if (ProposalAccess.secOf(c.cd) == ProposalAccess.Sec.PROPOSAL) {
-                cols.add(c);
-                cds.add(c.cd);
-            }
-        }
-        SEC2_COLS = Collections.unmodifiableList(cols);
-        SEC2_CDS = Collections.unmodifiableList(cds);
-    }
+    private static final Logger LOG = LoggerFactory.getLogger(PrepBoardItView.class);
+    /** 12-15 — 손 체크 칸은 4단계의 PT 칸 하나만 읽는다(나머지 3단계는 서버 판정 Prep4Stages). */
+    static final List<String> PT_ONLY = Collections.singletonList("PT");
 
     private final ItAssignMapper items;
     private final CaseHistoryMapper history;
@@ -75,11 +69,18 @@ public class PrepBoardItView {
     private final BidAssignmentService assignments;
     private final ExtCheckMapper extChecks;
     private final PrepPlanMapper plans;
+    private final PrepMapper preps;
+    private final PrepDocMapper docs;
+    private final EventSchedReader reader;
     @Value("${ggreport.prep-board.due-soon-days:3}")
     private int dueSoonDays = 3;
 
     public PrepBoardItView(ItAssignMapper items, CaseHistoryMapper history, ProposalAccess access, OrgScope org,
-                           BidAssignmentService assignments, ExtCheckMapper extChecks, PrepPlanMapper plans) {
+                           BidAssignmentService assignments, ExtCheckMapper extChecks, PrepPlanMapper plans,
+                           PrepMapper preps, PrepDocMapper docs, EventSchedReader reader) {
+        this.preps = preps;
+        this.docs = docs;
+        this.reader = reader;
         this.items = items;
         this.history = history;
         this.access = access;
@@ -154,6 +155,9 @@ public class PrepBoardItView {
         int soon = Math.max(0, Math.min(30, dueSoonDays));
         Map<String, String> notice = null;
         Map<String, String> manual = null;
+        Map<String, PrepDocCount> docCounts = Collections.emptyMap();
+        Map<String, Integer> appr = Collections.emptyMap();
+        Map<String, EventSched> sched = Collections.emptyMap();
         List<Map<String, Object>> rows = new ArrayList<Map<String, Object>>();
         for (String bid : ids) {
             BidPrep p = items.selectCaseHead(bid);   // 목표(GOAL) 건만 — 관심 건은 null
@@ -169,10 +173,31 @@ public class PrepBoardItView {
             if (notice == null) {
                 notice = noticeDeadlines();
                 manual = SubmitDue.manualByCase(plans);
+                // 12-15 — 4단계 판정 사실: 요청마다 한 번 읽는다(건마다 묻지 않는다). 하나가 실패하면 그 사실만 '끝나지 않음'(빈 값)으로 두고 500 을 내지 않는다.
+                try {
+                    Map<String, PrepDocCount> m = new HashMap<String, PrepDocCount>();
+                    for (PrepDocCount c : docs.selectDocCounts()) { m.put(c.getBidCaseId(), c); }
+                    docCounts = m;
+                } catch (RuntimeException e) {
+                    LOG.warn("전산 표: 제출서류 사실을 읽지 못했다(그 사실만 끝나지 않음으로 센다): cause={}", e.getClass().getSimpleName());
+                }
+                try {
+                    Map<String, Integer> m = new HashMap<String, Integer>();
+                    for (PrepCaseAgg a : preps.selectValidAttachCountsByTask("PROP_APPR")) { m.put(a.getBidCaseId(), Integer.valueOf(a.getCnt())); }
+                    appr = m;
+                } catch (RuntimeException e) {
+                    LOG.warn("전산 표: 품의 자료 사실을 읽지 못했다(그 사실만 끝나지 않음으로 센다): cause={}", e.getClass().getSimpleName());
+                }
+                try {
+                    sched = reader.currentAll();
+                } catch (RuntimeException e) {
+                    LOG.warn("전산 표: 발표 시각·장소 사실을 읽지 못했다(그 사실만 끝나지 않음으로 센다): cause={}", e.getClass().getSimpleName());
+                }
             }
-            boolean canView = access.proposalAssignee(me, p) || (ended && access.historyAssignee(me, p));
+            boolean canView = access.proposalAssignee(me, p) || (ended && access.historyAssignee(me, p)) || (lead && !ended && access.itLeadViewer(me, p));
             List<String> names = lead && !ended ? itNames(bid, peopleSet, ctx) : null;
-            rows.add(row(p, ended, canView, ended ? mineEver.contains(bid) : mineActive.contains(bid), names, notice, manual, today, soon));
+            rows.add(row(p, ended, canView, ended ? mineEver.contains(bid) : mineActive.contains(bid), names, notice, manual, today, soon, docCounts.get(bid), appr.get(bid),
+                    sched.get(EventSchedReader.key(bid, EventSchedules.PT))));
         }
         Collections.sort(rows, ROW_ORDER);
         Map<String, Object> out = new LinkedHashMap<String, Object>();
@@ -182,7 +207,7 @@ public class PrepBoardItView {
         // 전산팀장이 팀을 실제로 풀어 냈을 때만 true(F4) — 꺼짐·깨짐·단위 조건 밖·인원 상한 초과는 본인만이라 false. 전산팀원은 팀 개념이 없다 = true
         out.put("team_resolved", !lead || ProposalAccess.historyTeamResolved(me, ProposalAccess.KIND_IT, ctx));
         out.put("today", today);
-        out.put("proposal_cols", colsOut());
+        out.put("stages", stagesOut());
         out.put("truncated", truncated);
         out.put("rows", rows);
         return out;
@@ -200,34 +225,32 @@ public class PrepBoardItView {
     }
 
     private Map<String, Object> row(BidPrep p, boolean ended, boolean canView, boolean mine, List<String> itNames,
-                                    Map<String, String> notice, Map<String, String> manual, String today, int soon) {
+                                    Map<String, String> notice, Map<String, String> manual, String today, int soon,
+                                    PrepDocCount docCount, Integer apprCnt, EventSched ptSched) {
         String bid = p.getBidCaseId();
-        PrepPlanDate dp = null;
-        for (PrepPlanDate d : items.selectPlansOfSteps(bid, Collections.singletonList("PROPOSAL"))) {
+        PrepPlanDate dp = null, dpt = null;
+        for (PrepPlanDate d : items.selectPlansOfSteps(bid, Arrays.asList("PROPOSAL", "PT"))) {
             if ("PROPOSAL".equals(d.getStepCd())) { dp = d; }
+            if ("PT".equals(d.getStepCd())) { dpt = d; }
         }
         String due = dp == null ? null : CalendarService.day(dp.getPlanDate());
+        String ptDate = dpt == null ? null : CalendarService.day(dpt.getPlanDate());
         boolean designFinal = ProposalFinals.confirmed(items, bid);
-        Map<String, PrepBoardCheck> ck = new HashMap<String, PrepBoardCheck>();
-        for (PrepBoardCheck c : items.selectChecksOfCols(bid, SEC2_CDS)) {   // 행위자·이름 열을 읽지 않는 질의
-            if (ProposalAccess.secOf(c.getColCd()) == ProposalAccess.Sec.PROPOSAL) { ck.put(c.getColCd(), c); }
+        String ptMark = null;
+        for (PrepBoardCheck c : items.selectChecksOfCols(bid, PT_ONLY)) {   // 행위자·이름 열을 읽지 않는 질의 — PT 칸 하나만
+            if ("PT".equals(c.getColCd())) { ptMark = c.getMarkCd(); }
         }
-        Map<String, Object> cells = new LinkedHashMap<String, Object>();
-        for (PrepBoardColumns.Col c : SEC2_COLS) {
-            String mark;
-            String date = null;
-            if ("PROPOSAL".equals(c.cd)) {
-                mark = designFinal ? "DONE" : PrepService.writeOpen(p.getStateCd()) ? "IN_PROGRESS" : NONE;
-            } else {
-                PrepBoardCheck r = ck.get(c.cd);
-                mark = r == null || r.getMarkCd() == null ? NONE : r.getMarkCd();
-                date = r == null || NONE.equals(mark) ? null : r.getMarkDate();
-            }
-            Map<String, Object> cell = new LinkedHashMap<String, Object>();
-            cell.put("mark_cd", mark);
-            cell.put("marked_on", date);
-            cells.put(c.cd, cell);
+        int assignees = 0;
+        try {
+            assignees = preps.countActiveItAssign(bid);
+        } catch (RuntimeException e) {
+            LOG.warn("전산 표: 담당 배정 수를 읽지 못했다(그 사실만 끝나지 않음으로 센다): cause={}", e.getClass().getSimpleName());
         }
+        Map<String, Object> stages = new LinkedHashMap<String, Object>();   // 4단계 고정 — 상태 코드만(날짜·사번·이름·파일명 없음)
+        stages.put(Prep4Stages.PLAN, stage(Prep4Stages.plan(due, assignees)));
+        stages.put(Prep4Stages.WRITE, stage(Prep4Stages.write(designFinal, docCount)));
+        stages.put(Prep4Stages.APPR, stage(Prep4Stages.appr(apprCnt)));
+        stages.put(Prep4Stages.PT, stage(Prep4Stages.pt(ptDate, ptSched, ptMark)));
         SubmitDue sd = SubmitDue.of(p.getBidSubjectCd(), p.getInstitutionId() == null ? null : notice.get(p.getInstitutionId()), manual.get(bid));
         Map<String, Object> m = new LinkedHashMap<String, Object>();
         m.put("bid_case_id", bid);
@@ -242,7 +265,7 @@ public class PrepBoardItView {
         m.put("proposal_due_tbd", due == null && dp != null && dp.getDateTbdYn() == 1);
         m.put("notice_due", sd == null ? null : sd.date);
         m.put("proposal_state", PrepBoardService.cellState(designFinal, !ended && PrepService.writeOpen(p.getStateCd()), due, today, soon));
-        m.put("cells", cells);
+        m.put("stages", stages);
         m.put("it_assignee_names", itNames);   // 전산팀장 진행 중 줄만 값, 그 밖은 늘 null(키는 항상 있다)
         m.put("is_mine", mine);
         m.put("can_view", canView);
@@ -270,14 +293,21 @@ public class PrepBoardItView {
         return a.compareTo(b);
     }
 
-    private static List<Map<String, Object>> colsOut() {
+    private static Map<String, Object> stage(String state) {
+        Map<String, Object> m = new LinkedHashMap<String, Object>();
+        m.put("state_cd", state);
+        return m;
+    }
+
+    /** 12-15 — 머리: 기관 상세 4단계 [{stage_cd, no(1~4), label}]. */
+    private static List<Map<String, Object>> stagesOut() {
         List<Map<String, Object>> l = new ArrayList<Map<String, Object>>();
-        for (PrepBoardColumns.Col c : SEC2_COLS) {
+        int no = 0;
+        for (String id : Prep4Stages.IDS) {
             Map<String, Object> m = new LinkedHashMap<String, Object>();
-            m.put("col_cd", c.cd);
-            m.put("label", c.label);
-            m.put("group_cd", c.group);
-            m.put("group_label", c.group == null ? null : PrepBoardColumns.GROUPS.get(c.group));
+            m.put("stage_cd", id);
+            m.put("no", Integer.valueOf(++no));
+            m.put("label", Prep4Stages.LABEL.get(id));
             l.add(m);
         }
         return l;

@@ -2605,6 +2605,7 @@
     (function next(k) {
       req('GET', pbd.boardUrl(order[k], true), undefined, ui('prep_dashboard', 'refresh')).then(function (d) {
         if (token !== S.boardSeq || S.selected !== id) return;
+        if (d && d.view === 'IT') { S.boardLoading = false; repaintKeep(); return; }   // 전산 응답은 영업 줄 모양이 아니다 — 줄을 찾지 않는다
         const rows = d && Array.isArray(d.rows) ? d.rows : [];
         const row = rows.filter(function (r) { return r && str(r.bid_case_id) === id; })[0] || null;
         if (!row && k + 1 < order.length) { next(k + 1); return; }
@@ -2690,13 +2691,13 @@
   // 제안서 담당자(PROPOSAL_ASSIGNEE)도 부르지 않는다 — 마감일은 상세의 proposal_due 를 읽기용으로 보인다(dueBoxHtml).
   prep.wantPlanDue = function (view, stepId, access) {
     if (stepId !== 'PREP_PLAN' || !view || typeof view !== 'object') return false;
-    if (view.view_basis === 'PROPOSAL_GRANT_PREP' || view.view_basis === 'PROPOSAL_ASSIGNEE' || view.view_basis === 'PROPOSAL_HISTORY') return false;
+    if (view.view_basis === 'PROPOSAL_GRANT_PREP' || view.view_basis === 'PROPOSAL_ASSIGNEE' || view.view_basis === 'PROPOSAL_HISTORY' || view.view_basis === 'PROPOSAL_TEAM') return false;   // PROPOSAL_TEAM = 전산팀장이 팀원 진행 건을 2구간 읽기 전용으로 연 근거(12-15)
     if (access && access.sections && access.sections.proposal === 'NONE') return false;
     return true;
   };
   // 상세를 연 근거가 제안서 담당자(전산·디자이너, PROPOSAL_ASSIGNEE)이거나 1구간 열람 허가(PROPOSAL_GRANT_PREP)면 현황 표의 그 줄(prep/board)·기관 요약 양식·기관장 카드는 서버가
   // 403·404(+실패 감사 DENIED)로 막는다 — 처음부터 부르지 않는다(감사 소음, 12-07). 그 밖(근거 없음·옛 서버 포함)은 지금처럼 부른다.
-  prep.NO_SIDE_BASIS = ['PROPOSAL_ASSIGNEE', 'PROPOSAL_GRANT_PREP', 'CASE_HISTORY', 'PROPOSAL_HISTORY'];   // CASE_HISTORY(184 이력 화면) = 끝난 건 읽기 전용 — 현황 표 줄·양식·기관장 카드를 따로 부르지 않는다
+  prep.NO_SIDE_BASIS = ['PROPOSAL_ASSIGNEE', 'PROPOSAL_GRANT_PREP', 'CASE_HISTORY', 'PROPOSAL_HISTORY', 'PROPOSAL_TEAM'];   // CASE_HISTORY(184 이력 화면) = 끝난 건 읽기 전용 — 현황 표 줄·양식·기관장 카드를 따로 부르지 않는다
   prep.wantBoardRow = function (view) {
     return !(view && typeof view === 'object' && prep.NO_SIDE_BASIS.indexOf(view.view_basis) >= 0);
   };
@@ -2979,7 +2980,7 @@
       S.detail = d;
       if (PA()) PA().afterDetail(id, d.access);   // 영업 개설 팀: 제안서 담당자 배정 상자 현황
       paintCase();   // 마감일은 paintCase 가 1단계(PREP_PLAN)를 그릴 때 건마다 한 번 받는다(12-07 qa P2-3)
-      if (!prep.wantBoardRow(d.view)) { /* 전산·디자이너 담당자·열람 허가자: board 는 403(DENIED 감사)이라 부르지 않는다 */ }
+      if (!prep.wantBoardRow(d.view)) { /* 전산(응답이 영업 줄 모양이 아닌 view:'IT')·디자이너 담당자·열람 허가자: 표의 줄을 받지 않는다 */ }
       else if (!S.board) loadBoardRow(id, '');            // 지도·현황판에서 바로 연 건: 표의 그 줄을 받아 온다
       else if (!popup) loadBoardRow(id, S.board.scope);   // 쓰기 뒤: 체크 권한·자동 칸이 바뀌었을 수 있다
       if (popup) maybeNobid();

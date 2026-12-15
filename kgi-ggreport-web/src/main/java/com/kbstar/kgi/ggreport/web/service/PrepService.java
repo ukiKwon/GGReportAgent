@@ -412,11 +412,11 @@ public class PrepService {
         out.put("agree_doc_count", s.grant || s.proposal ? null : Integer.valueOf(mapper.countValidAttachByTask(bidCaseId, "AGREE_DOC")));
         if (s.proposal) {   // 시나리오 ③ A1 — 제안서 담당: 2구간만. 1구간 키는 두고 값만 비운다(3구간 값은 상세에 없다). 읽기 전용, 사번 가림
             hideSection1(out);
-            if (s.extHistory) {
-                hideNamesForProposalHistory(out);   // 12-14 — 팀 이름만, 영업 담당·결재자 이름 없음, 확정본 내려받기 단서(task_id) 없음
+            if (s.extHistory || s.itLead) {
+                hideNamesForReadOnlyProposal(out);   // 12-14·12-15 — 팀 이름만, 영업 담당·결재자 이름 없음, 확정본 내려받기 단서(task_id) 없음
             }
             scrubEmpNos(out);
-            out.put("view_basis", s.extHistory ? VIEW_PROPOSAL_HISTORY : VIEW_PROPOSAL);
+            out.put("view_basis", s.extHistory ? VIEW_PROPOSAL_HISTORY : s.itLead ? VIEW_PROPOSAL_TEAM : VIEW_PROPOSAL);
         }
         if (s.grant) {   // 150 4단계 — 허가로 연 상세: 읽기 전용(viewer.* 는 활성 영업 담당 기준이라 모두 false), 사번 가림
             out.put("open_request", null);   // 지명자 사번·직위·신청 의견 — 1구간 열람 범위 밖(볼 수 없는 사람에게 null 을 주는 기존 모양과 같다)
@@ -1974,6 +1974,9 @@ public class PrepService {
     /** 12-14 — 끝난 건 같은 팀 옛 제안서 담당(ProposalAccess.historyAssignee)으로만 연 상세: 2구간만·이름 가림·읽기 전용. */
     public static final String VIEW_PROPOSAL_HISTORY = "PROPOSAL_HISTORY";
 
+    /** 12-15 — 전산팀장이 팀원의 진행 중 IT 배정 건(ProposalAccess.itLeadViewer)을 연 상세: 2구간만·이름 가림·읽기 전용. */
+    public static final String VIEW_PROPOSAL_TEAM = "PROPOSAL_TEAM";
+
     /** 열람 판정 결과 — 건 + 어떤 근거로 통과했는가(한 번만 판정). 둘 다 false = canSee. */
     private static final class Seen {
         final BidPrep p;
@@ -1983,8 +1986,13 @@ public class PrepService {
         final boolean extHistory; // 12-14 — proposal=true 와 함께만 참: 끝난 건 같은 팀 옛 제안서 담당(이름 가림)
         Seen(BidPrep p, boolean grant, boolean proposal) { this(p, grant, proposal, false, false); }
         Seen(BidPrep p, boolean grant, boolean proposal, boolean history) { this(p, grant, proposal, history, false); }
+        final boolean itLead;     // 12-15 — proposal=true 와 함께만 참: 전산팀장이 팀원의 진행 중 건을 읽음(이름 가림)
         Seen(BidPrep p, boolean grant, boolean proposal, boolean history, boolean extHistory) {
+            this(p, grant, proposal, history, extHistory, false);
+        }
+        Seen(BidPrep p, boolean grant, boolean proposal, boolean history, boolean extHistory, boolean itLead) {
             this.p = p; this.grant = grant; this.proposal = proposal; this.history = history; this.extHistory = extHistory;
+            this.itLead = itLead;
         }
     }
 
@@ -2016,6 +2024,9 @@ public class PrepService {
             if (allowProposal && proposalAccess.historyAssignee(me, p)) {   // 12-14 — 같은 팀 옛 제안서 담당: s.proposal 가림 + 이름 가림. 상세만(/history 는 allowProposal=false → 404 그대로)
                 return new Seen(p, false, true, false, true);
             }
+            if (allowProposal && proposalAccess.itLeadViewer(me, p)) {   // 12-15 전산팀장 — 팀원 진행 중 건: s.proposal 가림 + 이름 가림, 읽기만. 이력 경로(allowProposal=false)는 404 그대로
+                return new Seen(p, false, true, false, false, true);
+            }
         }
         throw ApiException.notFound("prep not found");
     }
@@ -2046,7 +2057,7 @@ public class PrepService {
 
     /** 12-14 — 같은 팀 옛 제안서 담당 상세의 사람 이름·내려받기 단서를 비운다(키는 두고 값만). ⚠️ 응답 가리기 — 새 이름 칸이 생기면 여기에 더한다(H40 그물). */
     @SuppressWarnings("unchecked")
-    private static void hideNamesForProposalHistory(Map<String, Object> out) {
+    private static void hideNamesForReadOnlyProposal(Map<String, Object> out) {
         out.put("assignees", new ArrayList<Map<String, Object>>());
         Object pf = out.get("proposal_final");
         if (pf instanceof List) {

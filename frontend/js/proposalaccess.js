@@ -300,7 +300,7 @@
   // 제안서 담당자(basis PROPOSAL_ASSIGNEE)는 열린 구간을 모두 읽기만 한다(사용자 12-07). 서버 sections가 WRITE여도 화면은 잠근다. 서버가 READ로 바꾸면 같은 결과.
   pa.lockLevel = function (acc, phaseKey) {
     const lv = pa.level(acc, phaseKey);
-    return acc && (acc.basis === 'PROPOSAL_ASSIGNEE' || acc.basis === 'PROPOSAL_HISTORY') && lv && lv !== 'NONE' ? 'READ' : lv;
+    return acc && (acc.basis === 'PROPOSAL_ASSIGNEE' || acc.basis === 'PROPOSAL_HISTORY' || acc.basis === 'PROPOSAL_TEAM') && lv && lv !== 'NONE' ? 'READ' : lv;
   };
   // 담당자를 정하는 일은 '아직 담당이 아니라서 읽기만'인 사람이 한다(새로 확정한 건의 확정자·팀장, NEXT 165 ①). 이 단추만은 서버 값이 허용하면 남긴다.
   //   viewer.can_start_prep·can_request_open·can_withdraw_open = 사전준비 시작·옛 개설 신청·회수, access.basis SALES_LEAD = 이 건의 팀장(담당자 변경),
@@ -324,17 +324,18 @@
   // fromHistory = 이력 화면에서 열었음(prep S.history). 이력에서 연 상세는 연 사람이 누구든(팀장·부장·옛/활성 담당 포함) view_basis 와 무관하게 읽기 전용(qa P2-1, 규칙 33행).
   pa.afterPaintGrant = function (box, view, acc, fromHistory) {
     if (!box || !view) return;
-    if (fromHistory || view.view_basis === pa.GRANT_PREP || view.view_basis === pa.HISTORY || view.view_basis === pa.PROPOSAL_HISTORY || (!acc && view.view_basis === pa.ASSIGNEE)) pa.lockReadOnly(box.querySelector('#ts-body'));
+    if (fromHistory || view.view_basis === pa.GRANT_PREP || view.view_basis === pa.HISTORY || view.view_basis === pa.PROPOSAL_HISTORY || view.view_basis === pa.PROPOSAL_TEAM || (!acc && view.view_basis === pa.ASSIGNEE)) pa.lockReadOnly(box.querySelector('#ts-body'));
   };
   pa.HISTORY = 'CASE_HISTORY';   // 184 이력 화면에서 연 끝난 건 — 서버가 viewer.* 를 모두 false 로 주고, 화면도 어느 구간이든 읽기 전용으로 잠근다
   // 1구간(제안 사전준비) 열람 허가자는 2구간(phaseKey 'prep' = 제안서 작성) 본문을 보지 못한다 — access 응답이 없어도(null) view_basis만으로 가린다(12-07 qa P2-5).
   // 제안서 담당자(전산·디자이너, view_basis PROPOSAL_ASSIGNEE)는 1·3구간('bid'·'agree')을 보지 못한다 — 같은 방식.
   pa.ASSIGNEE = 'PROPOSAL_ASSIGNEE';
   pa.PROPOSAL_HISTORY = 'PROPOSAL_HISTORY';   // 12-14 끝난 건 같은 팀 옛 제안서 담당(전산·디자이너) — 2구간만 읽기, 이름 가림, 확정본 단서(task_id) 없음
+  pa.PROPOSAL_TEAM = 'PROPOSAL_TEAM';   // 12-15 전산팀장이 팀원의 진행 중 IT 배정 건 상세를 2구간만 읽기 전용으로 여는 근거 — PROPOSAL_HISTORY 와 같은 취급
   pa.grantVeil = function (view, phaseKey) {
     if (!view) return false;
     if (view.view_basis === pa.GRANT_PREP) return phaseKey === 'prep';
-    return (view.view_basis === pa.ASSIGNEE || view.view_basis === pa.PROPOSAL_HISTORY) && (phaseKey === 'bid' || phaseKey === 'agree');
+    return (view.view_basis === pa.ASSIGNEE || view.view_basis === pa.PROPOSAL_HISTORY || view.view_basis === pa.PROPOSAL_TEAM) && (phaseKey === 'bid' || phaseKey === 'agree');
   };
   // access 응답이 없을 때(null) 담당자 상세가 처음 여는 단계 — 가려질 구간이면 2구간(제안서 작성) 입구로.
   pa.accessFallbackIdx = function (pt, idx, view, row, marks) {

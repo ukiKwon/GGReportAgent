@@ -313,6 +313,7 @@ public class PrepController {
     static final String HISTORY_TASK = "VIEW_HISTORY";   // 184 S6 — 끝난 건 이력 열람(historyReadable)으로만 연 상세·이력의 감사 TASK_CD(서버 판정 근거)
     static final String PROPOSAL_TASK = "VIEW_PROPOSAL";   // 시나리오 ③ A1 — 제안서 담당 2구간 읽기(BID_PREP_ACT.TASK_CD, 20자 안)
     static final String PROPOSAL_HISTORY_TASK = "VIEW_PROP_HISTORY";   // 12-14 — 끝난 건 같은 팀 옛 제안서 담당 2구간 읽기(TASK_CD 20자 안)
+    static final String PROPOSAL_TEAM_TASK = "VIEW_PROP_TEAM";   // 12-15 — 전산팀장이 팀원의 진행 중 건을 2구간 읽기(TASK_CD 20자 안)
 
     /** 상세(6) — PrepView + nobid_notice(입찰 없음 알림, 048). 비담당은 404. 접근 이력 DETAIL 끝에 nobid=Y|N|-(읽기 실패) 만 붙인다. 허가 열람(150 4단계)은 nobid=G·via=grant, 감사 TASK_CD=VIEW_GRANT_PREP. 제안서 담당(시나리오 ③ A1)은 nobid=P·via=proposal, TASK_CD=VIEW_PROPOSAL. */
     @GetMapping("/bidcases/{bidCaseId}/prep")
@@ -322,9 +323,10 @@ public class PrepController {
             Map<String, Object> d = prep.detail(me, bidCaseId);
             Object vb = d.get("view_basis");
             if (PrepService.VIEW_GRANT_PREP.equals(vb) || PrepService.VIEW_PROPOSAL.equals(vb) || PrepService.VIEW_HISTORY.equals(vb)
-                    || PrepService.VIEW_PROPOSAL_HISTORY.equals(vb)) {   // 허가 열람·제안서 담당·끝난 건 이력 열람·같은 팀 옛 제안서 담당 — 입찰 없음 알림은 닫힘(withNobid 를 부르지 않고 nobid_notice 를 null 로 덮는다. 이력 경로는 requireVisible 이 withHistory=true 라 404 를 던지지 않으므로 이 덮어쓰기가 닫는 유일한 자리다)
+                    || PrepService.VIEW_PROPOSAL_HISTORY.equals(vb) || PrepService.VIEW_PROPOSAL_TEAM.equals(vb)) {   // 허가 열람·제안서 담당·끝난 건 이력 열람·같은 팀 옛 제안서 담당 — 입찰 없음 알림은 닫힘(withNobid 를 부르지 않고 nobid_notice 를 null 로 덮는다. 이력 경로는 requireVisible 이 withHistory=true 라 404 를 던지지 않으므로 이 덮어쓰기가 닫는 유일한 자리다)
                 grant[0] = PrepService.VIEW_GRANT_PREP.equals(vb) ? GRANT_TASK : PrepService.VIEW_HISTORY.equals(vb) ? HISTORY_TASK
-                        : PrepService.VIEW_PROPOSAL_HISTORY.equals(vb) ? PROPOSAL_HISTORY_TASK : PROPOSAL_TASK;
+                        : PrepService.VIEW_PROPOSAL_HISTORY.equals(vb) ? PROPOSAL_HISTORY_TASK
+                        : PrepService.VIEW_PROPOSAL_TEAM.equals(vb) ? PROPOSAL_TEAM_TASK : PROPOSAL_TASK;
                 Map<String, Object> c = new LinkedHashMap<String, Object>(d);
                 c.put("nobid_notice", null);
                 return withSubmitDocs(bidCaseId, c);   // 숫자 3개만(사번·이름 없음)
@@ -333,7 +335,7 @@ public class PrepController {
         });
         Object n = out.get("nobid_notice");
         String flag = GRANT_TASK.equals(grant[0]) ? "G" : PROPOSAL_TASK.equals(grant[0]) ? "P" : HISTORY_TASK.equals(grant[0]) ? "H"   // 허가·제안서 담당·이력 열람 경로 — '-'(읽기 실패)와 구분
-                : PROPOSAL_HISTORY_TASK.equals(grant[0]) ? "E"
+                : PROPOSAL_HISTORY_TASK.equals(grant[0]) ? "E" : PROPOSAL_TEAM_TASK.equals(grant[0]) ? "T"
                 : n instanceof Map ? (Boolean.TRUE.equals(((Map<?, ?>) n).get("applicable")) ? "Y" : "N") : "-";
         req.setAttribute(AccessLogInterceptor.DETAIL, req.getAttribute(AccessLogInterceptor.DETAIL) + " nobid=" + flag);
         return out;
@@ -597,7 +599,8 @@ public class PrepController {
     public Map<String, Object> submitDocList(@PathVariable String bidCaseId, HttpServletRequest req) {
         Map<String, Object> out = run(req, bidCaseId, "SD_LIST", "SUBMIT", null, PrepUiIds.forSubmitDoc(req, PrepUiIds.SD_OPEN), false,
                 me -> submitDocs.list(me, bidCaseId));
-        if ("PROPOSAL_ASSIGNEE".equals(out.get("view_basis")) || "PROPOSAL_HISTORY".equals(out.get("view_basis"))) {   // 150 — 제안서 담당자 읽기 경로 표시(사번·본문 없음)
+        if ("PROPOSAL_ASSIGNEE".equals(out.get("view_basis")) || "PROPOSAL_HISTORY".equals(out.get("view_basis"))
+                || "PROPOSAL_TEAM".equals(out.get("view_basis"))) {   // 150 — 제안서 담당자 읽기 경로 표시(사번·본문 없음)
             req.setAttribute(AccessLogInterceptor.DETAIL, req.getAttribute(AccessLogInterceptor.DETAIL) + " via=proposal");
         }
         return out;
@@ -825,7 +828,7 @@ public class PrepController {
         }
         String via = okTask == null ? null : okTask.get();
         String viaTag = via == null ? "" : PROPOSAL_TASK.equals(via) ? " via=proposal"
-                : PROPOSAL_HISTORY_TASK.equals(via) ? " via=proposal_history" : " via=grant";   // via=proposal 은 제출서류 목록과 같은 표시
+                : PROPOSAL_HISTORY_TASK.equals(via) ? " via=proposal_history" : PROPOSAL_TEAM_TASK.equals(via) ? " via=proposal_team" : " via=grant";   // via=proposal 은 제출서류 목록과 같은 표시
         req.setAttribute(AccessLogInterceptor.DETAIL, "prep case=" + bid + " state=" + before + " code=" + action + viaTag);
         return out;
     }

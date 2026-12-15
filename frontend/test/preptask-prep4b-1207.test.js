@@ -152,6 +152,7 @@ test('C wantBoardRow·wantInstExtras: 제안서 담당자(PROPOSAL_ASSIGNEE)·�
   assert.strictEqual(prep.wantBoardRow(undefined), true);
   // 배선(정적): 호출부가 이 함수를 거친다
   assert.ok(/if \(!prep\.wantBoardRow\(d\.view\)\)/.test(PREP_SRC), 'loadDetail 의 board 호출');
+  assert.ok(/if \(d && d\.view === 'IT'\) \{ S\.boardLoading = false; repaintKeep\(\); return; \}/.test(PREP_SRC), 'loadBoardRow 의 전산 응답 가드');
   assert.ok(/prep\.wantInstExtras\(d\.view\) && hcm && hcm\.gate/.test(PREP_SRC), '기관장 조회');
   assert.ok(/const extras = prep\.wantInstExtras\(v\);/.test(PREP_SRC) && /extras && hc && hc\.paneSection/.test(PREP_SRC), '요약 양식·기관장 카드');
 });

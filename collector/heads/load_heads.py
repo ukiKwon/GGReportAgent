@@ -1,6 +1,6 @@
 """기관장 공개 정보(collector/heads/heads.json) → 로컬 서버 기관장 API 등록(9f, 사용자 11-13: 로컬은 일단 모두 채운다).
 
-사용: python -m collector.heads.load_heads [--base http://localhost:8080] [--dry-run] [--only id1,id2]
+사용: python -m collector.heads.load_heads [--base http://localhost:8080] [--dry-run] [--only id1,id2] [--yes-remote]
 - 기관이 DB에 없으면 건너뛴다(기관 이관 029 뒤 다시 돌리면 이어서 들어간다). 이미 현 기관장이 있으면 건너뛴다(사람 값 보호).
 - 사진: photo.url(https)을 data/collector/head-photo-src/ 에 내려받아(git 제외) photo.license 로 올린다.
   서버는 PHOTO_LICENSE 코드 중 ENABLED=1 인 것만 받는다 — 공공누리 표시가 없는 사진은 로컬 전용 코드(LOCAL_ONLY,
@@ -140,25 +140,28 @@ def _needs_resync(it: dict) -> bool:
 
 
 def _resync_career(a, inst, hid, d, h, src, count) -> None:
-    """대상 줄을 무효 처리하고 같은 글자 줄을 새 규칙(career_item)으로 다시 넣는다."""
-    redo = set()
+    """대상 줄마다 새 규칙(career_item) 줄을 먼저 추가하고, 성공했을 때만 옛 줄을 무효 처리한다(추가 실패 시 옛 줄 유지)."""
+    fresh = {}
+    for v in h.get("career", []):
+        text = ((v.get("value") if isinstance(v, dict) else v) or "").strip()
+        fresh.setdefault(text, v)
     for it in d["head"].get("career") or []:
         if not _needs_resync(it) or not it.get("item_id"):
             continue
+        v = fresh.get((it.get("value") or "").strip())
+        if v is None:
+            continue                                  # heads.json에 없는 옛 줄은 그대로 둔다
+        s2, r2 = _req(a.base, "POST", f"/institutions/{inst}/head/items",
+                      _item_body(hid, "CAREER", _career_value(v, h.get("position", "")), src), "item_add")
+        if s2 >= 300:
+            count["item_fail"] += 1
+            print("  칸 실패(옛 줄 유지)", inst, "CAREER", s2, r2.get("code"))
+            continue
         s1, _ = _req(a.base, "POST", f"/institutions/{inst}/head/items/{it['item_id']}/void",
                      {"reason": "수집 경력 표기 규칙 재적용"}, "item_void")
-        if s1 < 300:
-            redo.add((it.get("value") or "").strip())
-        else:
+        if s1 >= 300:
             count["item_fail"] += 1
-    for v in h.get("career", []):
-        text = (v.get("value") if isinstance(v, dict) else v) or ""
-        if text.strip() in redo:
-            s2, r2 = _req(a.base, "POST", f"/institutions/{inst}/head/items",
-                          _item_body(hid, "CAREER", _career_value(v, h.get("position", "")), src), "item_add")
-            if s2 >= 300:
-                count["item_fail"] += 1
-                print("  칸 실패", inst, "CAREER", s2, r2.get("code"))
+            print("  옛 줄 무효 실패(새 줄은 들어감, 중복 확인 필요)", inst, it["item_id"])
 
 
 def main(argv=None) -> int:
@@ -168,7 +171,13 @@ def main(argv=None) -> int:
     ap.add_argument("--only")
     ap.add_argument("--resync-career", action="store_true",
                     help="이미 적재된 수집(IMPORT) 경력 중 기간 칸이 비고 끝 괄호가 연·월 범위인 줄만 무효 처리 뒤 새 규칙으로 다시 넣는다(손 입력 줄은 건드리지 않음)")
+    ap.add_argument("--yes-remote", action="store_true",
+                    help="--base 가 localhost 가 아닌 서버에 쓰기(추가·무효)를 허용한다(운영 주소 오조작 방지)")
     a = ap.parse_args(argv)
+    host = (urlsplit(a.base).hostname or "").lower()
+    if host not in ("localhost", "127.0.0.1", "::1") and not (a.dry_run or a.yes_remote):
+        print("거부: --base 가 로컬이 아닙니다. 원격에 쓰려면 --yes-remote 를 붙이세요(--dry-run 은 허용).")
+        return 2
     heads = json.loads(DATA.read_text(encoding="utf-8"))["heads"]
     if a.only:
         keep = set(a.only.split(","))

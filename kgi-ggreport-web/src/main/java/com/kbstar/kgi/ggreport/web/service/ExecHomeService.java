@@ -132,22 +132,17 @@ public class ExecHomeService {
         Map<String, EventSched> sched = Collections.emptyMap();
 
         boolean writeOk(String bid) {
-            PrepDocCount c = docs.get(bid);
-            return designFinal.contains(bid) && c != null && c.getReqTotal() >= 1 && c.getReqReady() >= c.getReqTotal();
+            return Prep4Stages.writeOk(designFinal.contains(bid), docs.get(bid));   // 판정 본문은 Prep4Stages 한 곳(12-15)
         }
 
         boolean apprOk(String bid) {
-            Integer n = appr.get(bid);
-            return n != null && n.intValue() >= 1;
+            return Prep4Stages.apprOk(appr.get(bid));
         }
 
         /** 발표 날짜(plan)·시각·장소가 모두 있다. */
         boolean ptOk(String bid, String ptDate) {
-            EventSched e = sched.get(EventSchedReader.key(bid, EventSchedules.PT));
-            return ptDate != null && e != null && notBlank(e.getStartTime()) && notBlank(e.getPlace());
+            return Prep4Stages.ptOk(ptDate, sched.get(EventSchedReader.key(bid, EventSchedules.PT)));
         }
-
-        private static boolean notBlank(String s) { return s != null && !s.trim().isEmpty(); }
     }
 
     private Facts facts() {

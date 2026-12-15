@@ -183,6 +183,11 @@
     if (scope !== 'team' || teamResolved !== false) return '';
     return guide.bandHtml({ head: pb.WARN_HEAD, text: pb.WARN_TEXT, tone: 'warn', role: 'status' });
   };
+  // 전산 표가 건이 많아 서버가 앞쪽만 줬을 때의 회색 안내 한 줄(경고색 아님, 12-15 qa).
+  pb.TRUNC_TEXT = '건이 많아 앞쪽 일부만 보입니다. 검색도 보이는 건 안에서만 찾습니다.';
+  pb.truncWarnHtml = function (truncated) {
+    return truncated === true ? '<p class="pb-trunc" role="status">' + esc(pb.TRUNC_TEXT) + '</p>' : '';
+  };
   // 확인 창 — 열려 있지 않거나 dlg가 없으면 false(요청하지 않는다). 소스 규칙상 confirm 호출 표기를 쓰지 않는다.
   pb.askFinish = function () {
     const d = root.dlg || (typeof globalThis !== 'undefined' ? globalThis.dlg : null);
@@ -799,16 +804,21 @@
 
   // ── 전산 짧은 표(응답 view:'IT', 12-15 NEXT 200) ─────────────────────────
   // 규격 handoff/agents/design-reviewer/2026-12-15_0759_aef7a9b6.md 4~6절 · 서버 handoff/agents/backend-dev/2026-12-15_0801_a44c181e.md 6절·0819_a1b6524e.md.
-  // 열: 기관 · 공고명 · 제안서 작성기한 · 공고 마감 · 추진 단계 · [제안서 작성 묶음 = 서버 proposal_cols 그대로(6칸)]. 손 체크·칸 메뉴 없음(읽기 전용).
+  // 열: 기관 · 공고명 · 제안서 작성기한 · 공고 마감 · 추진 단계 · [제안서 작성 묶음 = 서버 stages 4칸(번호 1~4 + 이름)]. 손 체크·칸 메뉴 없음(읽기 전용).
+  // 12-15 계약 변경: 머리 proposal_cols → stages[{stage_cd,no,label}], 줄 cells → stages{PREP_PLAN|PREP_WRITE|PREP_APPR|PT:{state_cd}}. 날짜(marked_on)는 없다.
   pb.isIt = function (d) { return !!d && d.view === 'IT'; };
-  // 서버 proposal_cols[{col_cd,label,group_cd,group_label}] → colInfos가 읽는 columns·groups
-  pb.itColumns = function (cols) {
-    const groups = {};
-    const columns = (Array.isArray(cols) ? cols : []).filter(function (c) { return c && c.col_cd; }).map(function (c) {
-      if (c.group_cd && c.group_label) groups[str(c.group_cd)] = str(c.group_label);
-      return { col_cd: str(c.col_cd), label: str(c.label), group: c.group_cd ? str(c.group_cd) : null, kind: 'MANUAL', editable: false };
+  // 서버 stages[{stage_cd,no,label}] → colInfos가 읽는 columns(+번호 no). 묶음 이름표는 없다(머리의 '제안서 작성' 한 칸).
+  pb.itColumns = function (stages) {
+    const columns = (Array.isArray(stages) ? stages : []).filter(function (s) { return s && s.stage_cd; }).map(function (s, i) {
+      const n = Number(s.no);
+      return { col_cd: str(s.stage_cd), label: str(s.label), no: n > 0 ? n : i + 1, group: null, kind: 'MANUAL', editable: false };
     });
-    return { columns: columns, groups: groups };
+    return { columns: columns, groups: {} };
+  };
+  // colInfos에 단계 번호(no)를 덧붙인다 — 머리 번호·낭독에 쓴다.
+  pb.itInfos = function (columns) {
+    const cols = Array.isArray(columns) ? columns : [];
+    return pb.colInfos(cols, {}).map(function (info, i) { return Object.assign(info, { no: cols[i] && cols[i].no > 0 ? cols[i].no : i + 1 }); });
   };
   // 범위 이름표(누를 수 없다): 내 배정 건 / 팀원 배정 건 포함. 팀 범위를 못 정했으면(team_resolved=false) 내 배정 건.
   pb.itRangeText = function (scope, teamResolved) {
@@ -830,11 +840,11 @@
     const d = pb.fullDate(date);
     return { date: d, tbd: tbd === true, level: d ? levelOf(str(state), !!ended) : '', year: d ? pb.yearText(d, today) : '' };
   };
-  // 열 머리 2단: 고정 4열은 rowspan 2, '제안서 작성' 묶음 아래에 서버 칸. 칸을 아직 모르면(첫 로드 전) 묶음 없이 고정 열만.
-  pb.itHeadHtml = function (columns, groups) {
-    const infos = pb.colInfos(columns, groups);
+  // 열 머리 2단: 고정 4열은 rowspan 2, '제안서 작성' 묶음 아래에 번호(.no)+이름 4칸. 칸을 아직 모르면(첫 로드 전) 묶음 없이 고정 열만.
+  pb.itHeadHtml = function (columns) {
+    const infos = pb.itInfos(columns);
     const grp = infos.length ? '<th class="pb-grp gs" colspan="' + infos.length + '" scope="colgroup">' + esc(T.itGroup) + '</th>' : '';
-    const r2 = infos.map(function (i, k) { return '<th scope="col"' + (k === 0 ? ' class="gs"' : '') + '>' + headLabel(i.label) + '</th>'; }).join('');
+    const r2 = infos.map(function (i, k) { return '<th scope="col"' + (k === 0 ? ' class="gs"' : '') + '><span class="no">' + i.no + '</span>' + headLabel(i.label) + '</th>'; }).join('');
     return '<thead><tr><th class="pb-corner" rowspan="2" scope="col">기관</th><th rowspan="2" scope="col">공고명</th>' +
       '<th rowspan="2" scope="col">제안서<br>작성기한</th><th rowspan="2" scope="col">공고 마감</th><th rowspan="2" scope="col">추진 단계</th>' + grp +
       '</tr><tr>' + r2 + '</tr></thead>';
@@ -847,23 +857,29 @@
         (v.year ? '<span class="pb-lb">' + esc(v.year) + '</span>' : '') + '<span class="pb-dt">' + esc(pb.dateText(v.date)) + '</span>';
       aria = v.date + (v.level ? ', ' + LEVEL_NAMES[v.level] : '');
     } else {
-      const w = v.tbd ? '미정' : '미입력';
+      const w = v.tbd ? '미정' : '—';   // 값 없음은 '—'(00_공통 규칙), 미정은 그대로
       inner = '<span class="pb-lb">' + w + '</span>';
-      aria = w;
+      aria = v.tbd ? '미정' : '없음';
     }
     const three = (v.level ? 1 : 0) + (v.year ? 1 : 0) + (v.date ? 1 : 0) > 2 ? ' three' : '';
     return '<td role="gridcell" aria-readonly="true" tabindex="-1" aria-label="' + esc(inst + ' ' + label + ': ' + aria) + '"' + itAt(r, c, cd) + (v.level ? ' data-due="' + v.level + '"' : '') +
       '><span class="pb-in' + three + '">' + inner + '</span></td>';
   }
-  // 2구간 상태 칸: 영업 표 상태 칸과 같은 모양(.pb-in·글리프·바탕), 눌러도 아무 일 없다. 날짜(marked_on)는 말풍선·낭독에만.
+  // 단계 상태 칸: 영업 표 상태 칸과 같은 모양(.pb-in·글리프·바탕), 눌러도 아무 일 없다. 날짜는 없다.
+  // 값: DONE 완료 · IN_PROGRESS 진행 · NONE 시작 전(빈 바탕) · NA 비대상(— 글리프, 4단계 PT만). 서버가 값을 안 준 칸(stages 없음)은 글자 '—'(NA의 글리프와 다르다).
   pb.itCellHtml = function (o) {
     const row = o.row || {}, info = o.info;
-    const cell = row.cells && row.cells[info.cd] ? row.cells[info.cd] : {};
-    const mark = pb.MARK_ORDER.indexOf(cell.mark_cd) >= 0 ? cell.mark_cd : 'NONE';
-    const on = pb.fullDate(cell.marked_on);
-    const text = pb.markName(null, mark) + (on ? ', ' + on : '');
+    const label = (info.no ? info.no + ' ' : '') + info.label;
+    const st = row.stages && typeof row.stages === 'object' ? row.stages[info.cd] : null;
+    const cd = st && typeof st === 'object' ? str(st.state_cd) : '';
+    if (!cd) {
+      return '<td role="gridcell" aria-readonly="true" tabindex="-1" aria-label="' + esc(str(row.institution_name) + ' ' + label + ': 없음') + '" title="' + esc(label + ' · 없음') + '"' +
+        itAt(o.r, o.c, info.cd) + '><span class="pb-in"><span class="pb-lb">—</span></span></td>';
+    }
+    const mark = pb.MARK_ORDER.indexOf(cd) >= 0 ? cd : 'NONE';
+    const text = pb.markName(null, mark);
     const tint = !row.ended && (mark === 'DONE' || mark === 'IN_PROGRESS') ? ' data-mk="' + mark + '"' : '';
-    return '<td role="gridcell" aria-readonly="true" tabindex="-1" aria-label="' + esc(str(row.institution_name) + ' ' + info.fullLabel + ': ' + text) + '" title="' + esc(info.fullLabel + ' · ' + text) + '"' +
+    return '<td role="gridcell" aria-readonly="true" tabindex="-1" aria-label="' + esc(str(row.institution_name) + ' ' + label + ': ' + text) + '" title="' + esc(label + ' · ' + text) + '"' +
       itAt(o.r, o.c, info.cd) + tint + '><span class="pb-in">' + pb.glyphSvg(pb.glyphKind(mark)) + '</span></td>';
   };
   // o: { row, infos, today, r }
@@ -886,29 +902,29 @@
       '<td role="gridcell" aria-readonly="true" tabindex="-1" class="pb-it-n" aria-label="' + esc(inst + ' 공고명: ' + (title || T.itNoNotice)) + '" title="' + esc([subj, title].filter(Boolean).join(' · ')) + '"' + itAt(o.r, 1, 'IT_TITLE') + '>' + noticeCell + '</td>' +
       itDueCell('제안서 작성기한', pb.itDueView(row.proposal_due, row.proposal_due_tbd, row.proposal_state, row.ended, o.today), inst, o.r, 2, 'IT_PROPOSAL_DUE') +
       itDueCell('공고 마감', pb.itDueView(row.notice_due, false, '', row.ended, o.today), inst, o.r, 3, 'IT_NOTICE_DUE') +
-      '<td role="gridcell" aria-readonly="true" tabindex="-1" class="pb-it-s" aria-label="' + esc(inst + ' 추진 단계: ' + (stateName || '없음')) + '"' + itAt(o.r, 4, 'IT_STATE') + '>' + esc(stateName) + '</td>';
+      '<td role="gridcell" aria-readonly="true" tabindex="-1" class="pb-it-s" aria-label="' + esc(inst + ' 추진 단계: ' + (stateName || '없음')) + '"' + itAt(o.r, 4, 'IT_STATE') + '>' + (stateName ? esc(stateName) : '<span class="pb-lb">—</span>') + '</td>';
     o.infos.forEach(function (info, i) { h += pb.itCellHtml({ info: info, row: row, r: o.r, c: i + 5 }); });
     return h + '</tr>';
   };
-  // m: { columns, groups, rows, today, emptyText }
+  // m: { columns, rows, today, emptyText }
   pb.itTableHtml = function (m) {
-    const infos = pb.colInfos(m.columns, m.groups);
+    const infos = pb.itInfos(m.columns);
     const rows = m.rows || [];
     const n = infos.length + 5;   // 기관 + 고정 4열 + 서버 칸
     return '<table class="pb-t pb-it" role="grid" aria-readonly="true" aria-labelledby="pb-title" aria-rowcount="' + (rows.length + 2) + '" aria-colcount="' + n + '">' +
       '<colgroup><col class="c-name"><col class="c-it-n"><col class="c-it-d"><col class="c-it-d"><col class="c-it-s">' + infos.map(function () { return '<col class="c-it-m">'; }).join('') + '</colgroup>' +
-      pb.itHeadHtml(m.columns, m.groups) + '<tbody>' +
+      pb.itHeadHtml(m.columns) + '<tbody>' +
       (rows.length || !m.emptyText ? rows.map(function (row, r) { return pb.itRowHtml({ row: row, infos: infos, today: m.today, r: r }); }).join('')
         : tblEmpty.rowHtml(n, { text: m.emptyText })) +
       '</tbody></table>';
   };
-  // 로딩 스켈레톤: 머리는 진짜 글자, 몸통 5줄 — 기관·공고명·날짜 두 칸·추진 단계 칸만 막대, 제안서 작성 칸은 막대 없이.
+  // 로딩 스켈레톤: 머리는 진짜 글자(번호 1~4 포함), 몸통 5줄 — 기관·공고명·날짜 두 칸·추진 단계 칸만 막대, 제안서 작성 4칸은 막대 없이.
   pb.itSkeletonHtml = function (m, n) {
-    const infos = pb.colInfos(m && m.columns, m && m.groups);
+    const infos = pb.itInfos(m && m.columns);
     const cols = [{ th: true, kind: 'line', w: 0.6 }, { kind: 'line', w: 0.7, align: 'l' }, { kind: 'line', w: 0.5, align: 'c' }, { kind: 'line', w: 0.5, align: 'c' }, { kind: 'chip', align: 'c' }]
       .concat(infos.map(function () { return { kind: 'none' }; }));
     return '<table class="pb-t pb-it"><colgroup><col class="c-name"><col class="c-it-n"><col class="c-it-d"><col class="c-it-d"><col class="c-it-s">' +
-      infos.map(function () { return '<col class="c-it-m">'; }).join('') + '</colgroup>' + pb.itHeadHtml(m && m.columns, m && m.groups) + skel.rowsHtml(cols, n || 5) + '</table>';
+      infos.map(function () { return '<col class="c-it-m">'; }).join('') + '</colgroup>' + pb.itHeadHtml(m && m.columns) + skel.rowsHtml(cols, n || 5) + '</table>';
   };
 
   // 칸 메뉴 마크업(규격 6-5). cell은 그 칸의 현재 값.
@@ -965,8 +981,8 @@
 
   function normalize(d) {
     const x = d && typeof d === 'object' ? d : {};
-    if (pb.isIt(x)) {   // 전산 짧은 표: 영업 표의 columns·groups·marks 대신 서버 proposal_cols 6칸
-      const c = pb.itColumns(x.proposal_cols);
+    if (pb.isIt(x)) {   // 전산 짧은 표: 영업 표의 columns·groups·marks 대신 서버 stages 4칸
+      const c = pb.itColumns(x.stages);
       return { view: 'IT', columns: c.columns, soonDays: 3, groups: c.groups, marks: [], today: str(x.today), rows: Array.isArray(x.rows) ? x.rows : [],
                scope: pb.scopeValid(x.scope) ? x.scope : '', teamResolved: x.team_resolved !== false, lostCols: [], truncated: x.truncated === true };
     }
@@ -1011,8 +1027,9 @@
   function paintWarn() {
     const w = el('pb-warn');
     if (!w) return;
-    const on = !!(B.data && B.state === 'ok' && B.view !== 'IT');
-    w.innerHTML = on ? pb.scopeWarnHtml(B.scope, B.teamResolved) : '';
+    const ok = !!(B.data && B.state === 'ok');
+    // 영업 표: 결재선 미지정 띠 / 전산 표: 띠 없음, 건이 많아 잘렸을 때만 회색 안내 한 줄
+    w.innerHTML = !ok ? '' : B.view === 'IT' ? pb.truncWarnHtml(B.data.truncated) : pb.scopeWarnHtml(B.scope, B.teamResolved);
     w.hidden = !w.innerHTML;
   }
   function stateBox(text, action) {

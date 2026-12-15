@@ -71,6 +71,7 @@ public class ProposalAccess {
     public static final String B_HEAD = "HEAD", B_DEPT_HEAD = "DEPT_HEAD", B_SALES_ASSIGNEE = "SALES_ASSIGNEE",
             B_SALES_LEAD = "SALES_LEAD", B_SALES_DEPT_READ = "SALES_DEPT_READ", B_PROPOSAL_ASSIGNEE = "PROPOSAL_ASSIGNEE";
     public static final String B_PROPOSAL_HISTORY = "PROPOSAL_HISTORY";   // 12-14 끝난 건 — 같은 팀 옛 제안서 담당: 2구간 읽기만, 이름 가림
+    public static final String B_PROPOSAL_TEAM = "PROPOSAL_TEAM";   // 12-15 전산팀장 — 팀원의 진행 중 IT 배정 건: 2구간 읽기만, 이름 가림
 
     /** 제안서 담당자 쓰기 칸·계획 단계 — 사용자 12-07: 전산·디자이너는 '제안서 작성' 구간을 읽기만(쓰기·업로드는 영업, 담당자 작업은 '제안서 작성' 메뉴). 화면 writable 표시용, 쓰기 관문 없음. */
     public static final Set<String> PROPOSAL_WRITE_COLS = Collections.emptySet();
@@ -141,6 +142,9 @@ public class ProposalAccess {
             viewRequests.put("after", va);
         } else if (goal && historyAssignee(me, p)) {   // 12-14 — 끝난 건 같은 팀 옛 제안서 담당: 2구간 읽기만, 열람 요청·배정 없음
             basis = B_PROPOSAL_HISTORY;
+            proposal = ACC_READ;
+        } else if (goal && itLeadViewer(me, p)) {   // 12-15 전산팀장 — 팀원 진행 중 건: 2구간 읽기만(열람 요청·배정 없음)
+            basis = B_PROPOSAL_TEAM;
             proposal = ACC_READ;
         } else {
             return null;
@@ -324,6 +328,29 @@ public class ProposalAccess {
             return false;
         }
         return assignments.endedGoal(p);
+    }
+
+    /**
+     * 12-15 전산팀장 — 팀원(historyTeam, 본인 제외)의 진행 중 활성 IT 배정 건, 2구간 읽기만. 요청마다 처음부터·fail-closed.
+     * 끝난 건(assignments.endedGoal — 손 체크 칸 기준이라 상태와 다를 수 있음)은 제외 — 목록(PrepBoardItView canView)과 같은 판정, 끝난 건은 historyAssignee 몫.
+     * 호출처(정확히 5곳): accessOf(경유로 ProposalWorkspaceService /access 1곳), PrepService.visibleOrPrepGrant, PrepSubmitDocService.requireDocViewer, PrepBoardItView.
+     * 읽기 전용 — 쓰기·결재·내려받기·1·3구간·열람 요청·workspace 에 쓰지 말 것. ⚠️ X-Emp-No 자기신고 위의 업무 규칙(사칭 방지 아님).
+     */
+    public boolean itLeadViewer(SysUser me, BidPrep p) {
+        if (me == null || p == null || me.getEmpNo() == null || !ApproverRules.active(me) || !WatchGate.isGoal(p)
+                || !PrepBoardService.CHECK_STATES.contains(p.getStateCd()) || !OrgScope.IT_LEAD_ROLE.equals(trim(me.getRole()))) {
+            return false;
+        }
+        Set<String> team = historyTeam(me, KIND_IT, org.ctx());   // PrepBoardItView.people(lead) 와 같은 원천. BROKEN=빈, 꺼짐={나}
+        if (team.size() < 2 || assignments.endedGoal(p)) {
+            return false;
+        }
+        for (String emp : items.selectActiveEmps(p.getBidCaseId())) {   // ACTIVE_YN=1 ∧ KIND_CD='IT'
+            if (!emp.equals(me.getEmpNo()) && team.contains(emp)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** 역할 이름이 그 종류에 맞는가(역할 변경 때 배정을 유지할지 판정). */
