@@ -2668,7 +2668,7 @@
       if (finish) {   // 낭독은 마무리 문구, 팀장을 못 찾았으면 상단 경고 띠(쪽지가 1통 이상 갔으면 띠 없음)
         setFlash(pbd.finishOkText(res && res.notified_count));
         if (res && res.notify_unresolved === true) S.finNotify = id;
-      } else if (!res || res.saved !== false) setFlash(pbd.saveOk(label, pbd.markName(bd.marks, mark)));
+      } else if (!res || res.saved !== false) setFlash(pbd.saveOk(label, pbd.markNameAt(bd.marks, mark, cd)));
       if (cd === 'RESULT') S.refocus = '[data-act="mark"][data-col="RESULT"][data-mk="' + mark + '"]';   // 다시 그려도 커서가 그 단추에 남는다(확인 창이 돌려줄 자리가 사라지므로)
       repaintKeep();
       if (/^BOARD_(SECRETARIAT|AUDIT|COMPLIANCE)$/.test(cd) || (cd === 'RESULT' && (finish || (prevLf && prevLf.finished === true)))) refreshStages(id);   // 이사회 구획 6의 끝남·완료 판정, 마무리 기록(누가·언제)은 서버가 정한다

@@ -139,7 +139,7 @@
       profit: '수익성 분석표를 올린 뒤 [확정본으로 지정]을 누르면 완료로 표시됩니다. 올리기만 해서는 완료되지 않습니다.',
       manual: '담당 영업이 아래에서 \'완료\'를 고르면 완료로 표시됩니다(해당 없으면 \'비대상\'). 고르는 즉시 저장되고 제안 준비 현황 표에도 보입니다.',
       agree: '담당 영업이 협약서 상태와 \'협약 체결 품의\' 6칸을 모두 \'완료\'나 \'비대상\'으로 고르면 완료로 표시됩니다.',
-      result: '담당 영업이 아래에서 \'선정\'이나 \'탈락\'을 고르면 완료로 표시됩니다(해당 없으면 \'비대상\'). 고르는 즉시 저장되고 제안 준비 현황 표에도 보입니다.',
+      result: '담당 영업이 아래에서 \'선정\'이나 \'탈락\'을 고르면 완료로 표시됩니다(아직 발표 전이면 \'발표 대기\'). 고르는 즉시 저장되고 제안 준비 현황 표에도 보입니다.',
       submitDocs: '담당 영업이 아래 \'완료 체크\'에서 \'완료\'를 고르면 완료로 표시됩니다(해당 없으면 \'비대상\'). 서류 목록의 체크는 \'필수 n/m\' 숫자만 바꾸고 완료 표시는 바꾸지 않습니다.',
       proposal: '디자이너가 제안서 최종본을 완료하면 자동으로 완료로 표시됩니다. 이 화면에서는 체크하지 않습니다.',
       group: function (n) { return '담당 영업이 아래 ' + n + '칸을 모두 \'완료\'나 \'비대상\'으로 고르면 완료로 표시됩니다. 고르는 즉시 저장되고 제안 준비 현황 표에도 보입니다.'; },
@@ -1468,7 +1468,7 @@
   pt.cellState = function (row, cd, marks) {
     const c = row && row.cells && row.cells[cd] && typeof row.cells[cd] === 'object' ? row.cells[cd] : {};
     const m = MARK_CODES.indexOf(c.mark_cd) >= 0 ? c.mark_cd : 'NONE';
-    return { mark: m, name: pb.markName(marks, m), glyph: pb.glyphKind(m), date: pb.fullDate(c.marked_on), by: str(c.by_name).trim(),
+    return { mark: m, name: pb.markNameAt(marks, m, cd), glyph: pb.glyphKind(m), date: pb.fullDate(c.marked_on), by: str(c.by_name).trim(),
              notice: str(c.notice_status_name).trim(), revNo: Number(c.rev_no) || 0 };
   };
   // 결과발표 '탈락' 마무리(12-13): 서버 view.lost_finish {finished, finished_on, by_name, can_finish} · view.lost_finish_cols.
@@ -1940,7 +1940,7 @@
       .filter(function (k) { return MARK_CODES.indexOf(k) >= 0 && (cd === 'RESULT' || (k !== 'WON' && k !== 'LOST')); });
     return '<div class="ts-marks" role="group" aria-label="' + esc(label + ' 상태') + '">' + order.map(function (k) {
       return '<button type="button" class="ts-mk" data-act="mark" data-col="' + esc(cd) + '" data-mk="' + k + '" aria-pressed="' + (k === c.mark ? 'true' : 'false') + '"' +
-        (x.busy ? ' aria-disabled="true"' : '') + '>' + pb.glyphSvg(pb.glyphKind(k)) + '<span>' + esc(pb.markName(marks, k)) + '</span></button>';
+        (x.busy ? ' aria-disabled="true"' : '') + '>' + pb.glyphSvg(pb.glyphKind(k)) + '<span>' + esc(pb.markNameAt(marks, k, cd)) + '</span></button>';
     }).join('') + (x.busy ? '<span class="ts-saving">' + esc(T.saving) + '</span>' : '') + '</div>';
   };
   function markBlock(m, s, gate) {
@@ -2642,7 +2642,7 @@
     if (!text) return '';
     const st = pt.stepState(s, v, row, marks);
     if (st.closed && st.glyph === 'done') return '<p class="ts-okline is-note" role="note">' + pb.glyphSvg('done') + '<span><b>' + esc(T.cond.done) + '</b></span></p>';   // 닫힌 단계는 상태 낱말만
-    if (st.closed && st.glyph === 'na') return '<p class="ts-okline is-note" role="note">' + pb.glyphSvg('na') + '<span><b>' + esc(T.cond.na) + '</b></span></p>';
+    if (st.closed && st.glyph === 'na') return '<p class="ts-okline is-note" role="note">' + pb.glyphSvg('na') + '<span><b>' + esc(s.cd === 'RESULT' ? pb.RESULT_NA_NAME + '로 표시됨' : T.cond.na) + '</b></span></p>';
     return '<p class="ts-okline is-note" role="note"><span><b>' + esc(T.cond.lead) + '</b></span>' + guide.helpBtn('ts-cond', '완료 조건 보기') + '</p>' +
       '<template id="ts-cond-tpl" data-title="' + esc(s.label + ' ' + T.cond.lead) + '"><p>' + esc(text) + '</p></template>';
   };

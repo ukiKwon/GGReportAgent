@@ -125,6 +125,11 @@
     const n = hit ? str(hit.name).trim() : '';
     return n || MARK_NAMES[cd] || '';
   };
+  // 칸별 표시 이름: 결과발표(RESULT) 칸의 NA는 '발표 대기'(코드·서버 값은 NA 그대로, 다른 칸은 '비대상')
+  pb.RESULT_NA_NAME = '발표 대기';
+  pb.markNameAt = function (marks, cd, colCd) {
+    return colCd === 'RESULT' && cd === 'NA' ? pb.RESULT_NA_NAME : pb.markName(marks, cd);
+  };
   // 이름표 목록(marks)에 결과 전용 값(result_marks의 WON·LOST — name·symbol)을 덧붙인다. 없으면 기존 목록 그대로.
   pb.mergeResultMarks = function (marks, resultMarks) {
     const base = Array.isArray(marks) ? marks : [];
@@ -483,9 +488,9 @@
       return head + RATE_NAMES[rs.mark] + (rs.mark === 'DONE' ? ', ' + (rs.date || '승인일 미입력') : rs.mark === 'IN_PROGRESS' && !(row && row.ended) ? ', 승인 예정일 미정' : '');
     }
     const m = has(MARK_NAMES, c.mark_cd) ? c.mark_cd : 'NONE';
-    const name = pb.markName(marks, m);
+    const name = pb.markNameAt(marks, m, info.cd);
     const d = pb.fullDate(c.marked_on);
-    const word = v && v.level ? LEVEL_NAMES[v.level] : v && v.state === 'NA' && m !== 'DONE' ? pb.markName(marks, 'NA') : v && !pb.docsIdle(info.cd, m, c) && (v.type === 'side' || (v.type === 'submit' && v.state !== 'DONE')) ? pb.markName(marks, 'IN_PROGRESS') : name;
+    const word = v && v.level ? LEVEL_NAMES[v.level] : v && v.state === 'NA' && m !== 'DONE' ? pb.markNameAt(marks, 'NA', info.cd) : v && !pb.docsIdle(info.cd, m, c) && (v.type === 'side' || (v.type === 'submit' && v.state !== 'DONE')) ? pb.markName(marks, 'IN_PROGRESS') : name;
     const extra = dueAria(info, row, c);
     // 제출 칸은 제출일을 이미 말했으면 기록한 날(marked_on)을 또 읽지 않는다(qa 12-08 P3-4)
     const submit = info.cd === 'PROPOSAL_SUBMIT' && row && row.proposal_prep && row.proposal_prep.submit;
@@ -532,7 +537,7 @@
       return { parts: parts, tail: '— ' + T.infoRate };
     }
     const m = has(MARK_NAMES, c.mark_cd) ? c.mark_cd : 'NONE';
-    parts.push({ l: '표시', v: pb.markName(marks, m) });
+    parts.push({ l: '표시', v: pb.markNameAt(marks, m, info.cd) });
     if (pb.needRecheck(r, info.cd) && (m === 'DONE' || m === 'IN_PROGRESS')) parts.push({ l: '안내', v: T.recheck });
     Array.prototype.push.apply(parts, pb.dueParts(info, r, c));
     if (info.cd === 'SUBMIT_DOCS') {
@@ -665,6 +670,7 @@
       '<span><i class="sw s-s"></i>' + pb.glyphSvg('soon') + '임박 — ' + (n ? '날짜 ' + n + '일 안' : '날짜가 오늘') + '</span>' +
       '<span><i class="sw s-l"></i>' + pb.glyphSvg('late') + '지남 — 날짜가 지났는데 완료 전</span>' +
       '<span><i class="sw"></i>시작 전</span><span>' + pb.glyphSvg('na') + '비대상</span>' +
+      (it ? '' : '<span>' + pb.glyphSvg('na') + esc(pb.RESULT_NA_NAME) + ' — 결과발표 칸</span>') +
       (hasFin && !it ? '<span><i class="sw s-f"></i>' + pb.glyphSvg('na') + esc(pb.FIN_NAME) + '</span>' : '') +
       (hasPre && !it ? '<span><i class="sw-pre"></i>' + esc(T.legendPre) + '</span>' : '') +
       (it ? '' : '<span class="pb-lnote">날짜의 뜻은 칸의 작은 말(개최일·승인일·마감일·일시·날짜)로 적고, 이사회는 \'개최일\' 열에 적습니다. 제안서 제출의 마감일은 기관 공식 마감일입니다</span>');
@@ -941,7 +947,7 @@
       order.map(function (k, i) {
         const g = pb.glyphSvg(pb.glyphKind(k)) || '<span class="pb-g"></span>';
         return '<button type="button" role="menuitemradio" aria-checked="' + (k === cur ? 'true' : 'false') + '" tabindex="-1" data-mk="' + k + '">' +
-          g + '<span>' + esc(k === 'NONE' ? pb.markName(marks, k) + '(빈칸)' : pb.markName(marks, k)) + '</span><span class="kk">' + (i + 1) + '</span>' + CK + '</button>';
+          g + '<span>' + esc(k === 'NONE' ? pb.markName(marks, k) + '(빈칸)' : pb.markNameAt(marks, k, info.cd)) + '</span><span class="kk">' + (i + 1) + '</span>' + CK + '</button>';
       }).join('');
   };
 
@@ -1323,7 +1329,7 @@
       if (finish) {   // 탈락 마무리: 낭독은 마무리 문구, 팀장을 못 찾았으면 경고 띠(쪽지가 1통 이상 갔으면 띠 없음)
         live(pb.finishOkText(res && res.notified_count));
         if (res && res.notify_unresolved === true) setNote(str(row.institution_name));
-      } else if (!res || res.saved !== false) live(pb.saveOk(info.fullLabel, pb.markName(B.data.marks, mark)));
+      } else if (!res || res.saved !== false) live(pb.saveOk(info.fullLabel, pb.markNameAt(B.data.marks, mark, info.cd)));
     }).catch(function (e) {
       if (b !== B) return;
       delete B.pending[key];

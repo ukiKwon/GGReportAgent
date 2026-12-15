@@ -370,6 +370,9 @@ test('상태 단추·읽기 전용 글자: 글리프 없는 상태에 빈 자리
   assert.ok(btns.indexOf('class="pb-g"') < 0 && btns.indexOf('<span class="pb-g">') < 0, '빈 자리 span 없음');
   assert.ok(/<button[^>]*data-mk="NONE"[^>]*><span>시작 전<\/span><\/button>/.test(btns), '글리프 없는 단추는 글자만');
   assert.ok(/<button[^>]*data-mk="NA"[^>]*><svg class="pb-g na"/.test(btns), '글리프 있는 단추는 그대로');
+  assert.ok(/data-mk="NA"[^>]*>[^]*?<span>발표 대기<\/span>/.test(btns) && btns.indexOf('비대상') < 0, '결과발표 NA 단추는 발표 대기');
+  assert.strictEqual(pt.cellState({ cells: { RESULT: { mark_cd: 'NA' } } }, 'RESULT', MARKS).name, '발표 대기');
+  assert.strictEqual(pt.cellState({ cells: { PT: { mark_cd: 'NA' } } }, 'PT', MARKS).name, '비대상');
   const ro = pt.marksHtml('RESULT', '결과발표', { mark: 'WON', glyph: '', name: '선정' }, MARKS, { can: false });
   assert.strictEqual(ro, '<span class="ts-cell"><span>선정</span></span>');
   assert.ok(SRC.indexOf('<span class="pb-g"></span>') < 0);
@@ -1874,7 +1877,7 @@ test('F7 완료 조건 줄: 단계 모두 제목 바로 아래, 완료 전·완�
   assert.strictEqual(txt('BOARD_DOC'), pt.T.cond.stageBoard);
   // 제안서 작성 구간의 옛 3개 문안(PROPOSAL·SUBMIT_DOCS·SUBMIT_APPR)은 새 4단계가 체크 목록을 쓰므로 단계 id가 없어 시험하지 않는다(12-07)
   assert.ok(txt('AGREE_LEGAL').indexOf('6칸') > 0, '협약서 + 협약 체결 품의 여섯 항목');
-  assert.strictEqual(txt('RESULT'), '담당 영업이 아래에서 \'선정\'이나 \'탈락\'을 고르면 완료로 표시됩니다(해당 없으면 \'비대상\'). 고르는 즉시 저장되고 제안 준비 현황 표에도 보입니다.');
+  assert.strictEqual(txt('RESULT'), '담당 영업이 아래에서 \'선정\'이나 \'탈락\'을 고르면 완료로 표시됩니다(아직 발표 전이면 \'발표 대기\'). 고르는 즉시 저장되고 제안 준비 현황 표에도 보입니다.');
   ['PRIORITY_NEGO', 'CEREMONY'].forEach(function (id) {
     assert.strictEqual(txt(id), T.manual, id);
   });

@@ -581,7 +581,7 @@ test('legendHtml: 완료·진행·대상 아님·시작 전 + 자동·날짜 안
   assert.ok(l.indexOf('금리 승인') < 0, '표에 없는 RATE_PRE 열 안내는 없다(사용자 12-11)');
   assert.ok(l.indexOf('△') < 0 && l.indexOf('자동') < 0);
   assert.ok(l.indexOf('<i class="sw s-d"></i>') > 0 && l.indexOf('<i class="sw s-p"></i>') > 0 && l.indexOf('<i class="sw"></i>시작 전') > 0);
-  assert.strictEqual((l.match(/<svg /g) || []).length, 7);
+  assert.strictEqual((l.match(/<svg /g) || []).length, 8);
 });
 
 // ── 개설 승인 전 줄(NEXT 102) ──
@@ -670,6 +670,11 @@ test('S3a 체크 메뉴: RESULT는 columns[].marks(선정·탈락·대상 아님
   const res = pb.menuHtml(r, info28('RESULT'), { mark_cd: 'NONE' }, merged);
   assert.deepStrictEqual(menuOrder(res), ['WON', 'LOST', 'NA', 'NONE']);
   assert.ok(res.indexOf('<span>선정</span>') > 0 && res.indexOf('<span>탈락</span>') > 0 && res.indexOf('시작 전(빈칸)') > 0);
+  assert.ok(res.indexOf('<span>발표 대기</span>') > 0 && res.indexOf('비대상') < 0, 'RESULT의 NA는 발표 대기, 비대상 글자 없음');
+  assert.ok(pb.menuHtml(r, info28('PT'), { mark_cd: 'NONE' }, merged).indexOf('<span>비대상</span>') > 0, '다른 칸은 비대상 그대로');
+  assert.strictEqual(pb.markNameAt(merged, 'NA', 'RESULT'), '발표 대기');
+  assert.strictEqual(pb.markNameAt(merged, 'NA', 'PT'), '비대상');
+  assert.ok(pb.infoParts(r, info28('RESULT'), { mark_cd: 'NA' }, merged).parts.some(function (p) { return p.l === '표시' && p.v === '발표 대기'; }));
   assert.deepStrictEqual(menuOrder(pb.menuHtml(r, info28('PT'), { mark_cd: 'NONE' }, merged)), ['DONE', 'IN_PROGRESS', 'NA', 'NONE']);
   assert.deepStrictEqual(menuOrder(pb.menuHtml(r, infoOf('RESULT'), { mark_cd: 'NONE' }, MARKS)), ['DONE', 'IN_PROGRESS', 'NA', 'NONE'], '옛 서버 RESULT');
   assert.deepStrictEqual(menuOrder(pb.menuHtml(r, infoOf('RESULT'), { mark_cd: 'NONE' }, merged)), ['DONE', 'IN_PROGRESS', 'NA', 'NONE'], 'info.marks가 없으면 WON·LOST는 쓰지 않는다');
@@ -740,7 +745,7 @@ test('legendHtml(hasPre): 개설 전 줄이 있을 때만 빗금 견본 + 문구
   assert.ok(on.indexOf('<i class="sw-pre"></i>개설 승인 전 — 담당이 정해지면 체크합니다') > 0);
   assert.strictEqual(pb.legendHtml(false), pb.legendHtml());
   assert.ok(pb.legendHtml().indexOf('sw-pre') < 0);
-  assert.strictEqual((on.match(/<svg /g) || []).length, 7);
+  assert.strictEqual((on.match(/<svg /g) || []).length, 8);
 });
 
 test('index.html·소스: .pb-t td.is-pre·.sw-pre 규칙(새 hex 없음), 범례를 JS가 매번 채운다', function () {
