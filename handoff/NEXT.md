@@ -1020,3 +1020,7 @@
 - 현재: 접기(ce3b05cf)와 양식 1/2(추진 배경|기대효과, DB 변경 없음) 적용. 양식 2는 8080 재기동 뒤 보임. 실화면 확인 아직.
 - 다음 한 걸음: 사용자 시험(docs/시험안내/2026-12-15_1340·1400). 팀별 기본 양식은 어느 팀이 어느 양식인지 알게 되면(backend-dev 보고의 필요 항목). qa P3: 양식 2 화면의 '당행 기대효과' 소제목(Word에는 없음)·양식 변경 별도 감사 여부.
 - 자세히: handoff/agents/backend-dev/2026-12-15_1319_aee62955.md, qa-verifier/2026-12-15_1345_aebaff64.md.
+### 202. 로그인 드롭다운 ↔ 사용자 관리(USERS) 계정 불일치 (사용자 12-15) [담당: 사용자 답 → backend-dev → frontend-dev → -write → qa]
+- 현재: 원인 = login.js ACCOUNTS·roles.js ORG_UNITS/ORG_BY_EMP 고정표(대학교팀·L04 팀장 E·L05 대리 F 없음). 권장 = 로컬/시험만 USERS 활성 목록 API로 드롭다운(꺼짐 기본 키+조건부 bean+기동 거부+ConfigEnvsSafetyTest, 응답 4칸, /auth/ 밖), 운영은 사번 입력만, SSO 때 제거.
+- 다음 한 걸음: 사용자 답(목록 범위·시범 운영 노출) → backend-dev(opus, 공개 API 설계) → frontend-dev.
+- 자세히: handoff/agents/planner/2026-12-15_1406_aa7f4ce8.md, handoff/agents/security/2026-12-15_1407_a9e881a9.md(3절 조건), 관련 NEXT 35.
