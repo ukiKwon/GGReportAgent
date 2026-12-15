@@ -1024,3 +1024,7 @@
 - 현재: 원인 = login.js ACCOUNTS·roles.js ORG_UNITS/ORG_BY_EMP 고정표(대학교팀·L04 팀장 E·L05 대리 F 없음). 권장 = 로컬/시험만 USERS 활성 목록 API로 드롭다운(꺼짐 기본 키+조건부 bean+기동 거부+ConfigEnvsSafetyTest, 응답 4칸, /auth/ 밖), 운영은 사번 입력만, SSO 때 제거.
 - 다음 한 걸음: **보류(사용자 12-15: 시연 단계라 사용자 관리에서 만든 계정이 사번 입력으로 로그인되는 것 확인 — 드롭다운 정리는 나중)**. 다시 열 때 목록 범위·시범 운영 노출 2문항부터 → backend-dev(opus) → frontend-dev.
 - 자세히: handoff/agents/planner/2026-12-15_1406_aa7f4ce8.md, handoff/agents/security/2026-12-15_1407_a9e881a9.md(3절 조건), 관련 NEXT 35.
+### 203. apply-mysql 시험 1건 실패 — 106_inst_term_cycle.sql 에 SCHEMA_PROBES 검사 없음 (12-15 c4 발견) [담당: backend-dev-write(sonnet) → 메인 시험]
+- 현재: tools/db/apply-mysql.test.mjs 'SCHEMA_PROBES 검사 없음' 1건 실패(기존 실패, b6aa0cb9·6c89f29c 와 무관). 100번대 이후 다른 누락 여부 미확인. 같이 할 것: security 하 — sqlList 작은따옴표 이스케이프(apply-mysql.mjs:361).
+- 다음 한 걸음: db/mysql 100번대 이후 파일과 SCHEMA_PROBES 대조 → 106(및 빠진 번호) 검사 추가 → node --test 통과.
+- 자세히: handoff/2026-12-15_summary.md `## Session 14:20`, handoff/agents/security/ 12-15 PUSH-GATE(c4) 보고 4절, 선례 handoff/2026-12-12_summary.md(NEXT 174).
