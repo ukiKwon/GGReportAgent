@@ -194,7 +194,16 @@ test('app.js 연결: 로그인 직후 깜빡임 제거(nav-booting) + applyHome�
   assert.ok(/body\.nav-booting #topbar[^{]*body\.nav-booting #ticker-strip[^{]*\{ visibility:hidden; \}/.test(html));   // 기관 분류선택 줄(#topbar)·머리 띠(#ticker-strip)도 함께 가림
   const ee = app.slice(app.indexOf('app.enterApp = function'), app.indexOf('app.logout = function'));
   assert.ok(/saveProfile\(profile\);\s*document\.body\.classList\.toggle\('nav-booting', !!\(root\.nav && root\.nav\.homeIdFor\(navContext\(\)\)\)\)/.test(ee));
-  assert.ok(/function endBoot\(\) \{ document\.body\.classList\.remove\('nav-booting'\); \}/.test(app));
+  const eb = app.slice(app.indexOf('function endBoot()'), app.indexOf('function dropSeedIfHomed'));
+  assert.ok(/classList\.remove\('nav-booting'\)/.test(eb));
+  // 안전장치: 8초 뒤 강제 해제 타이머 — endBoot가 타이머를 정리하고 aria-busy를 끄며, 두 가림 지점이 armBootGuard를 부른다
+  assert.ok(/const BOOT_GUARD_MS = 8000;/.test(app));
+  assert.ok(/clearTimeout\(bootGuardTimer\)/.test(eb.slice(0, eb.indexOf('function armBootGuard'))));
+  assert.ok(/removeAttribute\('aria-busy'\)/.test(eb));
+  assert.ok(/setAttribute\('aria-busy', 'true'\)/.test(eb) && /setTimeout\(endBoot, BOOT_GUARD_MS\)/.test(eb));
+  assert.ok(/contains\('nav-booting'\)\) return;/.test(eb));   // 가림을 안 켠 경우(마스터)는 타이머를 걸지 않는다
+  assert.strictEqual(app.split('armBootGuard();').length - 1, 2);   // enterApp·복원 분기 두 곳
+  assert.ok(/homeIdFor\(navContext\(\)\)\)\);[^\n]*\n\s*armBootGuard\(\);/.test(ee));
   // 새로고침 복원 경로(저장된 세션이 있을 때)도 같은 가림을 켠다
   assert.ok(/view\.classList\.add\('hidden'\); pendingHome = true;\s*app\.setBehindInert\(false\);\s*if \(root\.loginHero\) root\.loginHero\.destroy\(\);\s*document\.body\.classList\.toggle\('nav-booting', !!\(root\.nav && root\.nav\.homeIdFor\(navContext\(\)\)\)\)/.test(app));
   const rs = app.slice(app.indexOf('app.resetScreens = function'), app.indexOf('app.resetScreens = function') + 1200);
@@ -206,7 +215,7 @@ test('app.js 연결: 로그인 직후 깜빡임 제거(nav-booting) + applyHome�
   assert.ok(ah.indexOf('root.nav.homeItemId(') > 0);
   assert.ok(ah.indexOf('pendingHome = false;') > ah.indexOf('root.nav.homeItemId('));   // 호출 앞에서 미리 소모하지 않는다
   assert.ok(ah.indexOf('pendingHome = false;') === ah.lastIndexOf('pendingHome = false;'));
-  assert.ok(ah.indexOf('if (id || userMoved || !hid) pendingHome = false;') > 0);
+  assert.ok(ah.indexOf('if (id || userMoved || !hid) { pendingHome = false; if (!id) ensureHomeTab(); }') > 0);
 });
 
 test('app.js 연결: 로그인 뒤 목적지(routeNext)는 router.parse를 통과한 이름만 메모리에 둔다', function () {

@@ -609,6 +609,12 @@ test('기관 사업계획: 전산팀은 기관 입찰 현황에 대시보드·�
   assert.strictEqual(nav.PLANS_ID, 'soon:기관 사업계획');
 });
 
+test('시작화면 고정 탭: pin을 명시해 보관해도 맨 앞에 붙는다(ensureHomeTab 경로, 반환 activeId는 app이 쓰지 않는다)', function () {
+  const home = { id: nav.HOME_ID, label: '시작화면' };
+  const r = nav.openTab([{ id: 'map', label: '전국 지도' }], home, 'map', undefined, nav.HOME_ID);
+  assert.deepStrictEqual(r.tabs.map(function (t) { return t.id; }), [nav.HOME_ID, 'map']);
+});
+
 test('시작화면 고정 탭: 맨 앞에 붙고 개수 제한(10)에 세지 않으며 닫을 수 없다', function () {
   const home = { id: nav.HOME_ID, label: '시작화면' };
   let r = nav.openTab([{ id: 'map', label: '전국 지도' }], home, 'map');

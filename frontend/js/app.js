@@ -763,12 +763,32 @@
     if (root.exechome && root.exechome.onLogin) root.exechome.onLogin(a.ctx, a.id, next);
     else next();
   }
-  function endBoot() { document.body.classList.remove('nav-booting'); }   // 로그인 직후 지도 탭 가림(enterApp)을 푼다
-  // 자동으로 심긴 지도 탭 정리 — 시작화면(또는 주소가 연 다른 화면)이 열려 있고 사용자가 지도를 직접 연 적이 없을 때만.
+  const BOOT_GUARD_MS = 8000;   // 가림이 이 시간을 넘기면 강제로 푼다(응답이 영영 안 와도 빈 화면이 남지 않게)
+  let bootGuardTimer = null;
+  function endBoot() {   // 로그인 직후 지도 탭 가림(enterApp)을 푼다
+    if (bootGuardTimer) { clearTimeout(bootGuardTimer); bootGuardTimer = null; }
+    document.body.classList.remove('nav-booting'); document.body.removeAttribute('aria-busy');
+  }
+  function armBootGuard() {   // 가림을 켠 직후 부른다 — 가림이 켜진 때만 안전 타이머와 aria-busy(로딩 중)를 건다
+    if (bootGuardTimer) { clearTimeout(bootGuardTimer); bootGuardTimer = null; }
+    if (!document.body.classList.contains('nav-booting')) return;
+    document.body.setAttribute('aria-busy', 'true');
+    bootGuardTimer = setTimeout(endBoot, BOOT_GUARD_MS);
+  }
+  // 자동으로 심긴 지도 탭 정리 — 시작화면(또는 주소가 연 다른 화면)이 열려 있고 사용자가 지도를 직접 연 적이 없을 때만. 마스터처럼 시작화면이 없는 계정은 applyHome에서 item이 없어 지도 탭이 그대로다.
   function dropSeedIfHomed() {
     if (!navSeedId || navActiveId === navSeedId) return;
     navTabs = root.nav.dropSeedTab(navTabs, navSeedId, pinId());
     navSeedId = null;
+    drawTabs();
+  }
+  // 시작화면 대상 계정인데 주소·사용자 이동으로 시작화면이 안 열린 경우에도 맨 앞 고정 탭은 늘 있어야 한다(활성은 옮기지 않는다).
+  function ensureHomeTab() {
+    const hid = homeId();
+    if (!hid || !root.nav || !root.store.loadSession()) return;
+    const item = findNavItem(hid);
+    if (!item || navTabs.some(function (t) { return t.id === hid; })) return;
+    navTabs = root.nav.openTab(navTabs, item, navActiveId, undefined, hid).tabs;
     drawTabs();
   }
   function applyHome(settled) {
@@ -782,10 +802,10 @@
     // 시작화면이 열렸거나, 사용자가 이미 다른 화면을 옮겨 연 것이 보이거나, 시작화면이 없는 계정(마스터)이면 소모한다. 그 밖(메뉴가 아직 비어 id가 없는 경우)은 다음 응답까지 보류.
     const hid = homeId();
     const userMoved = !!hid && navActiveId !== hid && !(navActiveId === 'map' && navSeedId);
-    if (id || userMoved || !hid) pendingHome = false;
+    if (id || userMoved || !hid) { pendingHome = false; if (!id) ensureHomeTab(); }
     const item = id ? findNavItem(id) : null;
     if (item) { navHoming = true; try { openNavItem(item); } finally { navHoming = false; } }
-    if (item) dropSeedIfHomed();   // 시작화면이 열렸으면 자동으로 심긴 지도 탭은 걷어 낸다(마스터처럼 시작화면이 없는 계정은 여기 오지 않아 지도 탭이 그대로다)
+    if (item) dropSeedIfHomed();
     flushOverdue();   // 시작화면이 열린 '뒤에' 경과 팝업을 띄운다(사용자 11-16, design P1-2) — 열기 전에 띄우면 팝업 뒤에서 화면이 바뀌어 포커스가 엇갈린다
   }
 
@@ -1293,6 +1313,7 @@
     root.store.saveSession(session);
     root.store.saveProfile(profile);
     document.body.classList.toggle('nav-booting', !!(root.nav && root.nav.homeIdFor(navContext())));   // 시작화면이 예정된 계정만 /menus 응답 전 지도 탭을 가린다(applyRoute 끝의 endBoot가 푼다)
+    armBootGuard();
     if (app.showProfileRole) {
       byId('me-name').value = profile.name;
       app.showProfileRole(profile.team);
@@ -1479,7 +1500,8 @@
       view.classList.add('hidden'); pendingHome = true;
       app.setBehindInert(false);
       if (root.loginHero) root.loginHero.destroy();
-      document.body.classList.toggle('nav-booting', !!(root.nav && root.nav.homeIdFor(navContext())));   // 새로고침 복원도 /menus 응답 전 지도 탭을 가린다(enterApp과 같다 — applyRoute 끝의 endBoot가 푼다)
+      document.body.classList.toggle('nav-booting', !!(root.nav && root.nav.homeIdFor(navContext())));   // 새로고침 복원도 같다(enterApp 참고)
+      armBootGuard();
     } else {
       app.setBehindInert(true);
       if (root.loginHero) root.loginHero.mount();
@@ -1589,7 +1611,7 @@
         else if (res === 'denied') msg = '이 화면을 볼 권한이 없습니다';
       }
     }
-    if (held) { pendingHome = false; dropSeedIfHomed(); flushOverdue(); } else applyHome(settled);   // 주소가 연 화면이 있으면 시작화면이 덮지 않는다(지도 주소도 그대로)
+    if (held) { pendingHome = false; dropSeedIfHomed(); ensureHomeTab(); flushOverdue(); } else applyHome(settled);   // 주소가 연 화면이 있으면 시작화면이 덮지 않는다(지도 주소도 그대로)
     endBoot();   // held·settled===false·시작화면 없음 어느 경로로 와도 가림을 푼다(빈 화면이 남지 않게)
     if (!routeReady && settled !== false && root.store.loadSession()) { routeReady = true; routeSettleHash(); }
     if (msg) showTabNotice(msg);

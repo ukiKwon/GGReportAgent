@@ -909,7 +909,7 @@
   /* 탭 프레임 + 진입 스태거 (한 번만, 가볍게) */
   .tab-view { display:none; padding:14px 20px; flex:1 1 auto; min-height:0; }
   .tab-view.active { display:flex; flex-direction:column; }
-  body.nav-booting .tab-view.active, body.nav-booting #map-head, body.nav-booting .map-out, body.nav-booting #tab-bar, body.nav-booting #topbar, body.nav-booting #ticker-strip { visibility:hidden; }   /* 로그인 직후 시작화면이 열리기 전 지도 탭·지도 머리글·탭바(심긴 예상 공고현황 탭)·기관 분류선택 줄·머리 띠(#topbar·#ticker-strip)가 잠깐 보이지 않게(app.js enterApp이 켜고 endBoot가 끈다) */
+  body.nav-booting .tab-view.active, body.nav-booting #map-head, body.nav-booting .map-out, body.nav-booting #tab-bar, body.nav-booting #topbar, body.nav-booting #ticker-strip { visibility:hidden; }   /* 시작화면이 열리기 전 지도·머리글·탭바·머리 띠를 가린다(app.js armBootGuard·endBoot) */
   @keyframes fadeUp { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
   body > header, #topbar, #ticker-strip, #tab-map.active #map-stage {
     animation:fadeUp .5s cubic-bezier(.22,.9,.3,1) backwards; }
