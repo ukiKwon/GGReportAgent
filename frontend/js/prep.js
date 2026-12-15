@@ -867,6 +867,8 @@
     editable: '※ 수정 가능: 위원회·이사회 일시와 장소, 제안 발표, 최종 제출 기한, 메모, 이사회 회의록',
     cancel: '요청 취소',
     reopen: '확정 취소 요청…',
+    closedDone: '협약까지 끝난 건이라 확정 취소를 요청할 수 없습니다.',
+    closedLost: '탈락한 건이라 확정 취소를 요청할 수 없습니다.',
     tag: '잠김',
   };
   prep.LOCK_SVG = '<svg class="lk-ic" viewBox="0 0 12 12" aria-hidden="true"><rect x="2.5" y="5.5" width="7" height="5" rx="1"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5"/></svg>';
@@ -888,8 +890,12 @@
     if (reason === 'CHECK_PENDING' && ps.can_cancel === true && str(ps.pending_req_id)) btnHtml = cancel('sub-cancel', ps.pending_req_id);
     else if (reason === 'REOPEN_PENDING' && ps.can_cancel_reopen === true && str(ps.reopen_pending_req_id)) btnHtml = cancel('reopen-cancel', ps.reopen_pending_req_id);
     else if (reason === 'CHECKED' && ps.can_reopen === true) btnHtml = '<button type="button" data-act="reopen-open">' + esc(L.reopen) + '</button>';
+    // 끝난 건(서버 PrepStage5.isFinal = case_status 'CONTRACTED'·'DROPPED')은 can_reopen 이 false 라 단추가 없다 — 이유 한 줄(역할 무관, 이력 화면 제외)
+    const closed = reason === 'CHECKED' && ps.can_reopen !== true && !m.fromHistory
+      ? (v.case_status === 'CONTRACTED' ? L.closedDone : v.case_status === 'DROPPED' ? L.closedLost : '') : '';
     return '<div class="pp-banner is-lock" role="note" aria-labelledby="pp-lock-h">' + prep.LOCK_SVG +
       '<div><p class="lk-h" id="pp-lock-h">' + esc(L.title) + '</p><p class="lk-p">' + esc(L.text) + '</p>' +
+      (closed ? '<p class="lk-p">' + esc(closed) + '</p>' : '') +
       (m.fromHistory ? '' : '<p class="lk-p lk-open">' + esc(L.editable) + '</p>') + '</div>' +   // 이력 모드는 고칠 수 있는 칸이 없다(qa P3-2)
       (btnHtml || more ? '<div class="lk-acts">' + btnHtml + (more || '') + '</div>' : '') + '</div>';
   };
