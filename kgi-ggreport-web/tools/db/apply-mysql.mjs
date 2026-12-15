@@ -354,15 +354,20 @@ export function compareChecksum(file, applied) {
 const SEED_ID_RE = /^L\d{2}$/;
 const SEED_FILE_RE = /^(L\d{2})_[A-Za-z0-9_]+\.sql$/;
 const ORG_REQUIRES = ['080', '081', '082'];
-const L01_NAMES = [['1290574', '9대표'], ['3806152', '12부장'], ['6731049', '18부장'], ['4159283', '13팀장'], ['5823617', '14팀장'], ['9164830', '15대리'], ['2537194', '16대리'], ['6942815', '17계장']];
+// probe 는 '특정 새 이름'이 아니라 '옛 이름(104 이전)이 아니다'로 본다 — 이후 번호 파일(109 등)이 이름을 다시 바꿔도 통과하도록 옛 이름 부재로 본다.
+export const L01_EMP_NOS = ['1290574', '3806152', '6731049', '4159283', '5823617', '9164830', '2537194', '6942815'];
+export const L01_OLD_NAMES = ['김대표', '정사업', '남전산', '강법원', '유병원', '하법원', '구병원', '탁병원'];
+export const L03_OLD_NAMES = ['백수아', '조본부장'];
+const sqlList = (a) => a.map((s) => `'${s}'`).join(',');
 export const LOCAL_SEEDS = [
   // auto: 옵션 없이 자동 적용 / record: 적용 기록을 남겨 한 번만 / probe: --mark-local-seed 가 '정말 적용돼 있나' 확인하는 검사
   { id: 'L01', file: 'L01_org_users.sql', auto: true, record: true, requires: ORG_REQUIRES,
-    // 사번이 아니라 (사번,이름) 쌍으로 본다 — 104 가 이름을 숫자 이름으로 바꾼 뒤의 DB 기준(NEXT 161). 옛 이름이면 통과하지 않는다.
-    probe: `SELECT IF((SELECT COUNT(*) FROM USERS WHERE (EMP_NO,NAME) IN (${L01_NAMES.map(([n, nm]) => `('${n}','${nm}')`).join(',')}))=${L01_NAMES.length},1,0);` },
+    // 8 사번이 모두 있고, 그중 옛 이름을 가진 행이 0 이면 통과(NEXT 161). 이름이 104 숫자 이름이든 109 알파벳 이름이든 상관없다.
+    probe: `SELECT IF((SELECT COUNT(*) FROM USERS WHERE EMP_NO IN (${sqlList(L01_EMP_NOS)}))=${L01_EMP_NOS.length} AND (SELECT COUNT(*) FROM USERS WHERE EMP_NO IN (${sqlList(L01_EMP_NOS)}) AND NAME IN (${sqlList(L01_OLD_NAMES)}))=0,1,0);` },
   // 배열 순서 = 실행 순서. L03 은 L01 바로 뒤(L02 가 가드로 멈춰도 이름은 맞춰지게).
   { id: 'L03', file: 'L03_org_exec_name.sql', auto: true, record: true, requires: ORG_REQUIRES,
-    probe: "SELECT IF((SELECT COUNT(*) FROM USERS WHERE EMP_NO='1473958' AND NAME='10본부장')=1,1,0);" },
+    // 1473958 행이 있고 이름이 옛 이름이 아님 — 109 가 '본부장 A' 로 바꿔도 통과.
+    probe: `SELECT IF((SELECT COUNT(*) FROM USERS WHERE EMP_NO='1473958' AND NAME NOT IN (${sqlList(L03_OLD_NAMES)}))=1,1,0);` },
   // NEXT 196 — 대학병원팀 가상 계정 분리. 115(대학교팀 코드)가 있어야 돈다 — 115 전 DB·시험 가짜 DB 에서는 건너뛴다.
   { id: 'L04', file: 'L04_org_biz_split.sql', auto: true, record: true, requires: [...ORG_REQUIRES, '115'],
     probe: "SELECT IF((SELECT COUNT(*) FROM USERS WHERE EMP_NO='7315862' AND ORG_UNIT_CD='T_BIZ_HOSP')=1,1,0);" },

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — 로컬 시드 기록 맞춤</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+h2.day{font-size:20px;margin:24px 0 8px;border-bottom:2px solid var(--acc);padding-bottom:4px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+code{background:#f0efeb;padding:0 4px;border-radius:2px}
+</style></head><body>
+<header><h1>로컬 시드 기록 맞춤 시험 안내</h1><p>c4 · apply-mysql 도구만 바뀜(서버·화면 무관)</p></header>
+<main>
+<div class="how"><span class="tag t-f">Ctrl+F5</span> 화면만 · <span class="tag t-r">재기동</span> 서버 바뀜(main이 8080 재기동 뒤) · <span class="tag t-n">시험 없음</span></div>
+<div class="c"><h2>--mark-local-seed L01·L03 검사가 109 뒤 이름에서도 통과</h2><div class="meta"><span class="tag t-n">재기동 불필요</span></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>kgi-ggreport-web	oolsdb 명령창</td><td><code>node apply-mysql.mjs --mark-local-seed L01,L03 --dry-run</code></td><td>[dry-run] 검사 통과 — L01·L03 (기록된 내용 갱신)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 곳</td><td><code>node apply-mysql.mjs --mark-local-seed L01,L03</code></td><td>기록을 현재 내용으로 갱신했습니다 ×2</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 곳</td><td><code>node apply-mysql.mjs</code> (옵션 없이)</td><td>L04 적용·기록, 중단 문구 없음</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 곳</td><td><code>node apply-mysql.mjs --status</code></td><td>로컬 시드 L01·L03·L04 에 "변경됨!"·"대기" 없음</td><td class="chk"><input type="checkbox"></td></tr></table></div>
+</main></body></html>

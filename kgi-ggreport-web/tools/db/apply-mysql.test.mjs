@@ -405,6 +405,17 @@ test('--mark-local-seed L01: 검사 통과하면 실행 없이 기록, 흔적이
   assert.equal(dry.queries.length, 1);   // 검사만
 });
 
+test('L01·L03 probe: 특정 새 이름이 아니라 8사번 존재 + 옛 이름 부재로 본다(109 등이 이름을 다시 바꿔도 통과)', () => {
+  const l01 = LOCAL_SEEDS.find((d) => d.id === 'L01').probe;
+  for (const n of ['1290574', '3806152', '6731049', '4159283', '5823617', '9164830', '2537194', '6942815']) assert.ok(l01.includes(`'${n}'`), n);
+  for (const nm of ['김대표', '정사업', '남전산', '강법원', '유병원', '하법원', '구병원', '탁병원']) assert.ok(l01.includes(`'${nm}'`), nm);
+  assert.match(l01, /=8 AND .*NAME IN \(.*\)\)=0,1,0\);$/);
+  for (const nm of ['9대표', '대표 A']) assert.ok(!l01.includes(nm), nm);   // 특정 새 이름에 기대지 않는다
+  const l03 = LOCAL_SEEDS.find((d) => d.id === 'L03').probe;
+  assert.match(l03, /EMP_NO='1473958' AND NAME NOT IN \('백수아','조본부장'\)\)=1,1,0\);$/);
+  assert.ok(!l03.includes('10본부장') && !l03.includes('본부장 A'));
+});
+
 test('--mark-local-seed: 기록 sha 가 다르고 probe 통과 → UPDATE 로 갱신, probe 실패 → 갱신 안 함(2), sha 같음 → 이미 기록됨', async () => {
   const OLD = 'b'.repeat(64);
   const rec = new Map([['L01', { checksum: OLD }], ['L03', { checksum: SHA }]]);
