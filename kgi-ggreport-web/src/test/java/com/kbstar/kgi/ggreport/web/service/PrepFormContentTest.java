@@ -55,6 +55,24 @@ public class PrepFormContentTest {
         }
     }
 
+    private static PrepFormIn.Draft draftLayout(String layoutJson) {
+        PrepFormIn.Draft d = draft(null, null, null);
+        d.setLayout(layoutJson == null ? null : json(layoutJson));
+        return d;
+    }
+
+    @Test
+    public void 양식은_없거나_null이면_이전_판을_유지하고_양식1은_키를_쓰지_않는다() {
+        Map<String, Object> two = PrepFormService.buildDraft(PrepFormService.emptyContent(), draftLayout("'BG_EFFECT'"));
+        assertEquals("BG_EFFECT", two.get("layout"));
+        assertEquals("BG_EFFECT", PrepFormService.buildDraft(two, draftLayout(null)).get("layout"));
+        assertEquals("BG_EFFECT", PrepFormService.buildDraft(two, draftLayout("null")).get("layout"));
+        Map<String, Object> one = PrepFormService.buildDraft(two, draftLayout("'BASIC'"));
+        assertEquals(PrepFormService.canonical(PrepFormService.emptyContent()), PrepFormService.canonical(one));
+        expect(draftLayout("'ZZZ'"), 400, "BAD_LAYOUT");
+        expect(draftLayout("1"), 400, "BAD_TYPE");
+    }
+
     @Test
     public void 키_순서만_다른_같은_내용은_같은_문자열_같은_해시다() {
         Map<String, Object> a = new LinkedHashMap<String, Object>();

@@ -273,7 +273,7 @@ public class PrepFormApiTest {
         }
     }
 
-    /** 12-14 요약 칸 빼기 — 빼기·되넣기·유지·감사 두 줄·새 판의 출력 판(RENDER_VER 4). */
+    /** 12-14 요약 칸 빼기 — 빼기·되넣기·유지·감사 두 줄·새 판의 출력 판(RENDER_VER 5). */
     @Test
     public void 칸_빼기는_새_판에_off_keys로_남고_감사_두_줄이_따로_쌓이며_같은_내용은_새_판이_없다() throws Exception {
         seedSources();
@@ -287,7 +287,7 @@ public class PrepFormApiTest {
         assertEquals("staff", off.path(1).asText());
         assertEquals(1, acts(bid, "FORM_OFF", "OK"));
         assertEquals(0, acts(bid, "FORM_ON", "OK"));
-        assertEquals("새로 저장되는 판은 출력 판 4", 4,
+        assertEquals("새로 저장되는 판은 출력 판 5", 5,
                 count("SELECT RENDER_VER FROM BID_PREP_FORM_VER WHERE BID_CASE_ID=? AND VER_NO=2", bid));
         assertTrue(json(s).path("tpl").path("keys").path(6).path("can_off").asBoolean());      // budget
         assertFalse(json(s).path("tpl").path("keys").path(0).path("can_off").asBoolean());     // inst_name
@@ -308,6 +308,125 @@ public class PrepFormApiTest {
         assertEquals(1, acts(bid, "FORM_ON", "OK"));
         assertEquals("빼기가 없는 저장본에는 off_keys 키가 없다(옛 판과 같은 문자열)", 0,
                 count("SELECT COUNT(*) FROM BID_PREP_FORM_VER WHERE BID_CASE_ID=? AND VER_NO=3 AND CONTENT_JSON LIKE '%off_keys%'", bid));
+    }
+
+    // ── 양식(layout, 12-15) ──────────────────────────────────────────
+
+    private MvcResult saveLayout(String bid, int base, String layoutJson) throws Exception {
+        return call(HttpMethod.PUT, url(bid, "/draft"), ASSIGNEE, "{'base_ver':" + base + ",'fields':{'bid_kind':{'val':'금고 지정'}},"
+                + "'lists':{'overview':['현황 1'],'competition':['경쟁 1'],'effect':['가상 효과 1']}"
+                + (layoutJson == null ? "" : ",'layout':" + layoutJson) + "}", "form_save");
+    }
+
+    private String storedContent(String bid, int ver) {
+        return jdbc.queryForObject("SELECT CONTENT_JSON FROM BID_PREP_FORM_VER WHERE BID_CASE_ID=? AND VER_NO=?", String.class, bid, ver);
+    }
+
+    private static String wordText(byte[] bytes) throws Exception {
+        try (org.apache.poi.xwpf.usermodel.XWPFDocument d =
+                     new org.apache.poi.xwpf.usermodel.XWPFDocument(new java.io.ByteArrayInputStream(bytes))) {
+            StringBuilder sb = new StringBuilder();
+            for (org.apache.poi.xwpf.usermodel.XWPFParagraph p : d.getParagraphs()) {
+                sb.append(p.getText()).append('\n');
+            }
+            for (org.apache.poi.xwpf.usermodel.XWPFTable t : d.getTables()) {
+                for (org.apache.poi.xwpf.usermodel.XWPFTableRow r : t.getRows()) {
+                    for (org.apache.poi.xwpf.usermodel.XWPFTableCell c : r.getTableCells()) {
+                        sb.append(c.getText()).append('\n');
+                    }
+                }
+            }
+            return sb.toString();
+        }
+    }
+
+    private static void assertLists(JsonNode view) {
+        assertEquals("가상 효과 1", view.path("content").path("lists").path("effect").path(0).asText());
+        assertEquals("경쟁 1", view.path("content").path("lists").path("competition").path(0).asText());
+    }
+
+    @Test
+    public void 양식2로_저장하면_판에_남고_생략하면_유지되며_양식1로_돌려도_값이_남는다() throws Exception {
+        String bid = opened();
+        prefill(bid, 0);
+        MvcResult two = saveLayout(bid, 1, "'BG_EFFECT'");
+        assertEquals(two.getResponse().getContentAsString(), 200, two.getResponse().getStatus());
+        assertEquals("BG_EFFECT", json(two).path("content").path("layout").asText());
+        assertLists(json(two));
+        assertEquals(5, count("SELECT RENDER_VER FROM BID_PREP_FORM_VER WHERE BID_CASE_ID=? AND VER_NO=2", bid));
+        assertTrue(storedContent(bid, 2).contains("\"layout\""));
+
+        MvcResult keep = saveLayout(bid, 2, null);   // layout 생략 = 이전 판 유지
+        assertFalse(json(keep).path("changed").asBoolean());
+        assertEquals("BG_EFFECT", json(keep).path("content").path("layout").asText());
+
+        MvcResult one = saveLayout(bid, 2, "'BASIC'");
+        assertTrue(json(one).path("changed").asBoolean());
+        assertEquals("BASIC", json(one).path("content").path("layout").asText());
+        assertLists(json(one));
+        assertFalse("양식 1 저장본에는 layout 키가 없다(옛 판과 같은 문자열)", storedContent(bid, 3).contains("\"layout\""));
+
+        MvcResult again = saveLayout(bid, 3, "'BG_EFFECT'");
+        assertEquals("BG_EFFECT", json(again).path("content").path("layout").asText());
+        assertLists(json(again));
+    }
+
+    @Test
+    public void 모르는_양식은_400이고_입력값을_싣지_않으며_판을_만들지_않는다() throws Exception {
+        String bid = opened();
+        prefill(bid, 0);
+        MvcResult bad = saveLayout(bid, 1, "'ZZZ'");
+        assertEquals(400, bad.getResponse().getStatus());
+        assertEquals("BAD_LAYOUT", json(bad).path("detail").path("code").asText());
+        assertFalse(bad.getResponse().getContentAsString(StandardCharsets.UTF_8).contains("ZZZ"));
+        MvcResult typ = saveLayout(bid, 1, "1");
+        assertEquals(400, typ.getResponse().getStatus());
+        assertEquals("BAD_TYPE", json(typ).path("detail").path("code").asText());
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_FORM_VER WHERE BID_CASE_ID=?", bid));
+    }
+
+    @Test
+    public void 양식_키가_없는_판은_양식1로_읽고_양식_목록은_둘이다() throws Exception {
+        String bid = opened();
+        prefill(bid, 0);
+        assertFalse(storedContent(bid, 1).contains("\"layout\""));
+        JsonNode v = json(call(HttpMethod.GET, url(bid, ""), ASSIGNEE, null, "form_open"));
+        assertEquals("BASIC", v.path("content").path("layout").asText());
+        JsonNode lays = v.path("tpl").path("layouts");
+        assertEquals(2, lays.size());
+        assertEquals("BASIC", lays.path(0).path("cd").asText());
+        assertEquals("양식 1", lays.path(0).path("label").asText());
+        assertEquals("BG_EFFECT", lays.path(1).path("cd").asText());
+        assertEquals("양식 2", lays.path(1).path("label").asText());
+    }
+
+    @Test
+    public void 양식2로_확정한_확정본_Word에는_기대_이름표가_있다() throws Exception {
+        seedSources();
+        String bid = opened();
+        prefill(bid, 0);
+        assertEquals(200, saveLayout(bid, 1, "'BG_EFFECT'").getResponse().getStatus());
+        MvcResult ok = call(HttpMethod.POST, url(bid, "/confirm"), ASSIGNEE, "{'base_ver':2}", "form_confirm");
+        assertEquals(ok.getResponse().getContentAsString(), 200, ok.getResponse().getStatus());
+        MvcResult d = call(HttpMethod.GET, url(bid, "/confirmed-docx"), ASSIGNEE, null, "form_docx");
+        assertEquals(200, d.getResponse().getStatus());
+        String t = wordText(d.getResponse().getContentAsByteArray());
+        assertTrue(t, t.contains("기대") && t.contains("가상 효과 1"));
+        assertFalse(t, t.contains("기타"));
+    }
+
+    @Test
+    public void 발표_대본의_기대효과_기본값은_양식2여도_같다() throws Exception {
+        String bid = opened();
+        prefill(bid, 0);
+        assertEquals(200, saveLayout(bid, 1, "'BG_EFFECT'").getResponse().getStatus());
+        MvcResult r = mockMvc.perform(MockMvcRequestBuilders.post("/bidcases/" + bid + "/prep/board-script-docx")
+                .content(new byte[0]).header("X-Emp-No", ASSIGNEE)
+                .header("X-Screen-Id", "prep_detail").header("X-Button-Id", "script_docx")).andReturn();
+        assertEquals(r.getResponse().getContentAsString(), 200, r.getResponse().getStatus());
+        String t = wordText(r.getResponse().getContentAsByteArray());
+        assertTrue(t, t.contains("가상 효과 1"));
+        assertFalse(t, t.contains("〔기대효과 입력 필요〕"));
     }
 
     @Test

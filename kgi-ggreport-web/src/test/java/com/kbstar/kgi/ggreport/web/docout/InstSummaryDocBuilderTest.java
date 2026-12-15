@@ -198,8 +198,8 @@ public class InstSummaryDocBuilderTest {
     @Test
     public void 지원하지_않는_출력_판은_IllegalStateException이다() {
         try {
-            InstSummaryDocBuilder.build(content(BIZ_ROWS, "null"), 5, false);
-            fail("RENDER_VER 5 는 아직 없다(옛 서버가 새 판을 만나면 같은 경로로 409 RENDER_UNSUPPORTED)");
+            InstSummaryDocBuilder.build(content(BIZ_ROWS, "null"), 6, false);
+            fail("RENDER_VER 6 은 아직 없다(옛 서버가 새 판을 만나면 같은 경로로 409 RENDER_UNSUPPORTED)");
         } catch (IllegalStateException expected) {
             // ok
         }
@@ -228,14 +228,90 @@ public class InstSummaryDocBuilderTest {
     }
 
     @Test
-    public void 출력_판_1_2_3_4를_지원하고_그_밖은_아니다() {   // 뜻이 바뀐 시험: 판 4(칸 빼기) 지원, 5 는 미지원
+    public void 출력_판_1_2_3_4_5를_지원하고_그_밖은_아니다() {   // 뜻이 바뀐 시험: 판 5(양식) 지원, 6 은 미지원
         assertTrue(InstSummaryDocBuilder.supports(1));
         assertTrue(InstSummaryDocBuilder.supports(2));
         assertTrue(InstSummaryDocBuilder.supports(3));
         assertTrue(InstSummaryDocBuilder.supports(4));
+        assertTrue(InstSummaryDocBuilder.supports(5));
         assertFalse(InstSummaryDocBuilder.supports(0));
-        assertFalse(InstSummaryDocBuilder.supports(5));
-        assertEquals(4, InstSummaryDocBuilder.RENDER_VER);
+        assertFalse(InstSummaryDocBuilder.supports(6));
+        assertEquals(5, InstSummaryDocBuilder.RENDER_VER);
+    }
+
+    // ── v5(양식 layout) ──────────────────────────────────────────────────
+
+    private static JsonNode withLayout(String layoutJson, String effectArray) {
+        JsonNode c = content(BIZ_ROWS, YEARS_2027_2030);
+        set(c, "/lists", "effect", effectArray);
+        if (layoutJson != null) {
+            ((ObjectNode) c).set("layout", json(layoutJson));
+        }
+        return c;
+    }
+
+    private static String xmlOf(JsonNode c, int ver) throws IOException {
+        return part(render(c, ver, false), "word/document.xml");
+    }
+
+    private static String lastCellText(XWPFTable outer, int row) {
+        List<XWPFTableCell> cells = outer.getRow(row).getTableCells();
+        return cells.get(cells.size() - 1).getText();
+    }
+
+    private static String labelRun(XWPFTable outer, int row) {
+        return outer.getRow(row).getCell(0).getParagraphs().get(0).getRuns().get(0).getText(0);
+    }
+
+    @Test
+    public void 양식2_판5는_경쟁은행을_추진_배경_행에_두고_아래_이름표가_기대_효과다() throws Exception {
+        byte[] b = render(withLayout("'BG_EFFECT'", "['효과 1']"), 5, false);
+        XWPFTable outer = read(b).getTables().get(0);
+        assertEquals("추진 배경·사업·운영자금·경쟁은행·기대 효과", 5, outer.getRows().size());
+        assertEquals("추진", labelRun(outer, 0));
+        assertTrue(isRestart(outer.getRow(0).getCell(0)));
+        assertTrue("경쟁은행 행까지 이름표 병합", isContinue(outer.getRow(3).getCell(0)));
+        assertTrue(lastCellText(outer, 3).contains("경쟁은행 동향"));
+        assertTrue(lastCellText(outer, 3).contains("경쟁 1"));
+        assertEquals("기대", labelRun(outer, 4));
+        assertTrue(lastCellText(outer, 4).contains("효과 1"));
+        String xml = part(b, "word/document.xml");
+        assertFalse(xml.contains("기타"));
+        assertFalse("이름표와 겹치는 소제목은 없다", xml.contains("당행 기대효과"));
+    }
+
+    @Test
+    public void 판4는_layout을_무시하고_판5의_양식1은_판4와_글자_하나까지_같다() throws Exception {
+        assertEquals(xmlOf(withLayout(null, "['효과 1']"), 4), xmlOf(withLayout("'BG_EFFECT'", "['효과 1']"), 4));
+        assertEquals(xmlOf(withLayout(null, "['효과 1']"), 4), xmlOf(withLayout(null, "['효과 1']"), 5));
+        assertEquals(xmlOf(withLayout(null, "['효과 1']"), 4), xmlOf(withLayout("'BASIC'", "['효과 1']"), 5));
+    }
+
+    @Test
+    public void 양식2에서_effect가_비거나_빼면_그_행이_없고_이름표_행수가_맞다() throws Exception {
+        XWPFTable empty = read(render(withLayout("'BG_EFFECT'", "[]"), 5, false)).getTables().get(0);
+        assertEquals("추진 배경·사업·운영자금·경쟁은행", 4, empty.getRows().size());
+        assertTrue(isContinue(empty.getRow(3).getCell(0)));
+
+        JsonNode noEffect = withLayout("'BG_EFFECT'", "['효과 1']");
+        ((ObjectNode) noEffect).set("off_keys", json("['effect']"));
+        assertEquals(4, read(render(noEffect, 5, false)).getTables().get(0).getRows().size());
+        assertFalse(xmlOf(noEffect, 5).contains("효과 1"));
+
+        JsonNode noComp = withLayout("'BG_EFFECT'", "['효과 1']");
+        ((ObjectNode) noComp).set("off_keys", json("['competition']"));
+        XWPFTable t = read(render(noComp, 5, false)).getTables().get(0);
+        assertEquals("추진 배경·사업·운영자금·기대 효과", 4, t.getRows().size());
+        assertTrue(isContinue(t.getRow(2).getCell(0)));
+        assertEquals("기대", labelRun(t, 3));
+        assertFalse(xmlOf(noComp, 5).contains("경쟁 1"));
+    }
+
+    @Test
+    public void 모르는_layout_값이나_문자열이_아닌_값은_양식1로_출력한다() throws Exception {
+        String base = xmlOf(withLayout(null, "['효과 1']"), 5);
+        assertEquals(base, xmlOf(withLayout("'X'", "['효과 1']"), 5));
+        assertEquals(base, xmlOf(withLayout("1", "['효과 1']"), 5));
     }
 
     // ── v4(칸 빼기 off_keys) ─────────────────────────────────────────────

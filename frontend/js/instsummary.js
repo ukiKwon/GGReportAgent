@@ -68,6 +68,8 @@
     offOut: function (n) { return '\'' + n + '\' 칸을 뺐습니다. [저장]하면 Word와 빈칸 확인에서 빠집니다.'; },   // 시안 2026-12-14 그대로(조사 문제를 피해 '칸을')
     offIn: function (n) { return '\'' + n + '\' 칸을 다시 넣었습니다.'; },
     offReopen: function (n) { return '\'' + n + '\' 칸에 고칠 내용이 있어 다시 넣었습니다.'; },   // 뺀 칸에 형식 오류가 있어 자동으로 되넣을 때(n 은 이름 하나 또는 '이름\', \'이름')
+    layoutSet: function (label) { return label + '로 바꿨습니다. 써 둔 내용은 그대로입니다.'; },   // '양식 1'·'양식 2' 모두 '로'
+    addRow: '+ 행 추가',
     offChip: '빠짐', offBack: '다시 넣기', offDo: '빼기', offKept: '써 둔 내용 보관 중', offFixedSr: ' (빼지 못하는 칸)',
     offBad: '빼지 못하는 칸이 들어 있어 저장하지 못했습니다. 화면을 새로 고친 뒤 다시 하세요.',
     gapLine: function (label, fix) { return fix ? label + ' — ' + fix + '에서 넣으세요' : label; },   // 3단계 [다음] 확인 창의 빈칸 한 줄(원본 칸은 고치는 화면 이름을 붙인다)
@@ -116,6 +118,16 @@
     return null;
   };
   isn.labelOf = function (tpl, key) { const k = isn.keyInfo(tpl, key); return k ? s(k.label) : s(key); };
+  // ── 양식 고르기(2026-12-15) — 서버: view.tpl.layouts=[{cd,label}], view.content.layout, 저장 본문 layout. 써 둔 값은 양식과 무관하게 그대로다.
+  // tpl.layouts 가 없으면(옛 서버) 고르기를 숨기고 layout 을 보내지 않는다.
+  isn.LAYOUT_BASIC = 'BASIC';
+  isn.LAYOUT_BG_EFFECT = 'BG_EFFECT';   // 양식 2: 큰 제목 '추진 배경' | '기대효과'
+  isn.layoutsOf = function (tpl) { return arr(tpl && tpl.layouts).filter(function (x) { return x && x.cd; }); };
+  isn.layoutCd = function (tpl, cd) { return isn.layoutsOf(tpl).some(function (x) { return x.cd === cd; }) ? cd : isn.LAYOUT_BASIC; };
+  isn.layoutLabel = function (tpl, cd) {
+    const hit = isn.layoutsOf(tpl).filter(function (x) { return x.cd === cd; })[0];
+    return hit ? s(hit.label) : '';
+  };
   // ── 칸 빼기·다시 넣기(2026-12-14) — 서버: view.content.off_keys string[], tpl.keys[].can_off bool. 뺀 칸의 값은 지우지 않는다.
   isn.canOff = function (tpl, key) { const k = isn.keyInfo(tpl, key); return !!k && k.can_off === true; };
   isn.isOff = function (m, key) { return !!(m && m.off && m.off[key] === true); };
@@ -463,6 +475,7 @@
     const f = obj(c && c.fields), l = obj(c && c.lists), tb = obj(c && c.tables);
     const m = { texts: {}, lists: {}, notes: {}, biz: [], fund: [], years: null, scoring: null, off: {} };
     arr(c && c.off_keys).forEach(function (key) { if (typeof key === 'string' && isn.canOff(tpl, key)) m.off[key] = true; });   // 고정 칸·모르는 키는 버린다
+    if (isn.layoutsOf(tpl).length) m.layout = isn.layoutCd(tpl, c && c.layout);
     isn.keysOf(tpl, 'TEXT').forEach(function (k) { const x = obj(f[k.key]); m.texts[k.key] = { val: s(x.val), note: s(x.note) }; });
     isn.keysOf(tpl, 'LIST').forEach(function (k) {
       const raw = arr(l[k.key]);
@@ -535,6 +548,7 @@
     const body = { base_ver: baseVer, fields: fields, lists: lists, tables: { biz: { rows: biz }, fund: { rows: fund }, years: yearsBody(mm.years), scoring: isn.scBody(mm.scoring) } };
     // 뺀 칸 목록 — 전체 교체라 비어도 보낸다([] = 모두 되넣기). 뺀 칸의 값은 위에서 평소처럼 함께 담긴다. can_off 가 없는 옛 서버에는 보내지 않는다.
     if (arr(tpl && tpl.keys).some(function (k) { return k && k.can_off === true; })) body.off_keys = isn.offList(mm, tpl);
+    if (isn.layoutsOf(tpl).length) body.layout = isn.layoutCd(tpl, mm.layout);   // layouts 를 안 주는 옛 서버에는 보내지 않는다
     return body;
   };
   isn.bodyKey = function (m, tpl) { return JSON.stringify(isn.buildBody(m, tpl, 0)); };
@@ -1125,6 +1139,25 @@
     if (show) f.appendChild(btn('닫기', { id: 'isf-close2', click: function () { dlgApi().requestClose(my.ov); } }));
   }
   function num(text) { return h('span', { cls: 'isf-num', text: text }); }
+  // 상태 줄 맨 앞 '양식' — 쓰기 모드는 선택 상자, 읽기 전용은 글자만. layouts 가 없으면 아무것도 그리지 않는다.
+  function layoutNode() {
+    const list = isn.layoutsOf(S.tpl);
+    if (!list.length || !S.m || !S.view.content) return null;
+    if (!S.write) return h('span', { cls: 'isf-layout', text: isn.layoutLabel(S.tpl, S.m.layout) });
+    const sel = h('select', { id: 'isf-layout' }, list.map(function (x) { return h('option', { value: x.cd, text: x.label }); }));
+    sel.value = S.m.layout;
+    sel.addEventListener('change', function () { onLayout(sel); });
+    return h('label', { cls: 'isf-layout' }, ['양식', sel]);
+  }
+  // 써 둔 값(S.m)은 그대로 두고 배치만 다시 그린다 — 확인 창 없음. 서버로는 [저장]에서.
+  function onLayout(sel) {
+    const my = S;
+    if (!my || !my.write || my.busy) { if (my && my.m) sel.value = my.m.layout; return; }
+    my.m.layout = isn.layoutCd(my.tpl, sel.value);
+    redraw();
+    paintHead();
+    say(T.layoutSet(isn.layoutLabel(my.tpl, my.m.layout)));
+  }
   function paintState() {
     const el = byId('isf-state');
     if (!el) return;
@@ -1132,6 +1165,8 @@
     el.textContent = '';
     if (!v || S.loading || S.loadErr) { el.hidden = true; return; }
     el.hidden = false;
+    const lay = layoutNode();
+    if (lay) el.appendChild(lay);
     const c = isn.chipOf(v);
     if (c) el.appendChild(chip(c.cls, c.text, c.icon));
     const cur = Number(v.cur_ver) || 0;
@@ -1297,7 +1332,7 @@
     });
     wrap.appendChild(ul);
     wrap.appendChild(btn(o.addText || '줄 더하기', {
-      id: o.id + '-add', cls: 'isf-add',
+      id: o.id + '-add', cls: 'isf-add' + (o.addCls ? ' ' + o.addCls : ''),
       click: function () {
         if (a.length >= o.max) { const l = byId(o.id + '-lim'); if (l) l.textContent = o.max + '줄까지 쓸 수 있습니다.'; return; }
         a.push('');
@@ -1486,9 +1521,9 @@
     const yr = info('years');
     if (yr) offBlock(fk, 'years', yr.label, function (o, hd) { yearsBlock(o, yr, hd); });
     bg.push(groupNode('g-fund', fundHead, fk));
-    doc.appendChild(secNode('추진 배경', bg));
 
-    // ── 기타 사항 ──
+    // ── 기타 사항(양식 1) · 기대효과(양식 2) ──
+    const two = m.layout === isn.LAYOUT_BG_EFFECT;   // 양식 2: 경쟁은행 묶음은 '추진 배경' 아래(운영자금 다음)
     const et = [];
     const cp = info('competition');
     const cpLabel = cp ? cp.label : '경쟁은행 동향 및 중점 제안 사항';
@@ -1503,15 +1538,16 @@
       ck.push(offApply(h('div'), 'current_bank', cb.label, [h('div', { cls: 'isf-ind' }, [bx ? h('div', { cls: 'isf-top' }, [bx, bl]) : bl, f.box].concat(f.metas, [h('div', { cls: 'isf-fmeta', text: T.bankRef })]))]));
     }
     if (cp) ck.push(offApply(h('div'), 'competition', cp.label, [listFor('competition')], { noFold: true }));
-    et.push(h('div', { cls: 'isf-g', 'data-g': 'g-comp' }, [compHead, gBody('g-comp', ck)]));
+    (two ? bg : et).push(h('div', { cls: 'isf-g', 'data-g': 'g-comp' }, [compHead, gBody('g-comp', ck)]));
     const ef = info('effect');   // 안 A — 서버가 칸을 내려 줄 때만 그린다
     if (ef) {
       offBlock(et, 'effect', ef.label, function (o) {
         o.push(groupNode('g-eff', gHead('g-eff', '- ' + ef.label, { lead: offBtn('effect', ef.label) }),
-          [h('p', { cls: 'isf-cap', text: T.effectHelp }), listFor('effect')]));
+          [h('p', { cls: 'isf-cap', text: T.effectHelp }), listFor('effect', two ? { addText: T.addRow, addCls: 'isf-addrow' } : null)]));
       });
     }
-    doc.appendChild(secNode('기타 사항', et));
+    doc.appendChild(secNode('추진 배경', bg));
+    doc.appendChild(secNode(two ? '기대효과' : '기타 사항', et));
 
     // ── 2쪽 평가 기준표 ──
     const sk = info('scoring');
