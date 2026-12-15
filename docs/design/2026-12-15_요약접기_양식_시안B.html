@@ -1,0 +1,104 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>요약 접기·양식 고르기 시안 B</title><style>
+:root{--bg:#d9dee5;--panel:#fff;--panel2:#f6f7f9;--line:#9aa3ad;--line-strong:#4f5963;--fg:#1e2124;--muted:#464c53;--red:#bd2c0f;--blue:#0a65ab;--gray:#5c6670;--accent:#0b50d0}
+body{margin:0;background:var(--bg);font:15px/1.5 "KB Text","Malgun Gothic","Segoe UI",sans-serif;color:var(--fg);padding-bottom:48px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button{background:var(--panel);color:var(--fg);border:1px solid var(--line-strong);border-radius:4px;padding:6px 14px;font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
+button:hover{background:var(--panel2);border-color:var(--fg)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.mock-note{max-width:1320px;margin:16px auto 0;box-sizing:border-box;padding:10px 14px;background:#fff8e1;border:1px solid var(--line);border-radius:4px;font-size:14px}
+.dlg{display:flex;flex-direction:column;margin:16px auto;background:var(--panel);border:1px solid var(--line-strong);border-radius:6px;overflow:hidden}
+.dlg--full{width:min(1320px,calc(100vw - 64px))}.dlg--s{width:min(560px,calc(100vw - 32px))}
+.dlg-bar{min-height:52px;display:flex;align-items:center;gap:12px;padding:0 12px 0 24px;background:var(--panel2);border-bottom:1px solid var(--line)}
+.dlg-t{flex:1;margin:0;font-size:18px}
+.dlg-acts{display:flex;gap:8px}.dlg-go{border-color:var(--accent);font-weight:700}
+.dlg-hint{margin:0;padding:8px 24px;font-size:14px;color:var(--muted);border-bottom:1px solid var(--line)}
+.dlg-body{padding:16px 24px}.dlg-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 24px;border-top:1px solid var(--line)}
+.kv{width:100%;border-collapse:collapse}.kv th,.kv td{padding:6px 12px;border:1px solid var(--line)}.kv th{width:88px;background:#eef1f5;font-size:14px;font-weight:400;color:var(--muted)}
+.st{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 24px;border-bottom:1px solid var(--line);font-size:14px;color:var(--muted)}
+.st button{height:28px;padding:0 10px}.sp{margin-left:auto}
+.chip{font-size:14px;padding:2px 8px;border:1px solid currentColor;border-radius:4px;white-space:nowrap;color:var(--gray)}
+.chip.draft{color:var(--blue)}
+.sep{width:1px;height:20px;background:var(--line-strong)}
+select{height:28px;font:inherit;font-size:14px;border:1px solid var(--line-strong);border-radius:4px}
+.doc{border:1px solid var(--line-strong);border-radius:6px}
+.title{padding:12px 16px;border-bottom:1px solid var(--line-strong);font-weight:700;font-size:16px}
+.sec{display:grid;grid-template-columns:96px minmax(0,1fr);border-bottom:1px solid var(--line-strong)}.sec:last-child{border-bottom:0}
+.sec>h3{margin:0;padding:12px 10px;background:var(--panel2);border-right:1px solid var(--line-strong);font-size:16px}
+.main{min-width:0;padding:12px 16px 16px}
+.g+.g,.main>*+.g{margin-top:16px}
+.gh{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-size:15px;font-weight:700}
+button.gt{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:8px;min-height:32px;padding:0 8px 0 4px;border:1px solid transparent;background:transparent;font:inherit;text-align:left;white-space:normal}
+button.gt:hover{background:var(--panel2);border-color:var(--line)}
+.chev{flex:none;width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.6;transition:transform .15s}
+.sum{display:none;align-items:center;gap:4px 10px;flex-wrap:wrap;font-size:14px;font-weight:400;color:var(--muted)}
+.warn{font-weight:700;color:color-mix(in srgb,var(--red) 72%,var(--fg))}
+.g.shut>.gh{margin-bottom:0}
+.g.shut button.gt{border-color:var(--line);background:var(--panel);min-height:36px}
+.g.shut .sum{display:inline-flex}
+.gb[hidden]{display:none}
+.a .chev{order:3;margin-left:auto}.a .gt[aria-expanded=true] .chev{transform:rotate(180deg)}.a .sum{order:2;margin-left:12px}
+.b .gt[aria-expanded=true] .chev{transform:rotate(90deg)}.b .sum{margin-left:auto}
+.slot{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;color:var(--muted)}
+button.xb{flex:none;width:24px;height:24px;padding:0;line-height:20px}
+.secall{display:block;margin-top:8px;height:24px;padding:0 6px;font-weight:400;border-color:var(--line)}
+.fold{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:32px;padding:3px 8px;margin:6px 0 6px 12px;border:1px dashed var(--line);border-radius:4px;background:var(--panel2);color:var(--muted);font-size:14px}
+.fold button{height:24px;padding:0 8px}
+.offchip{padding:0 8px;line-height:20px;border:1px solid var(--gray);border-radius:4px;background:#e3e6e9}
+.lab{display:block;margin-bottom:4px;font-size:14px;color:var(--muted)}
+.ind{margin-left:12px}
+.grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin-left:12px;border:1px solid var(--line-strong);border-radius:6px}
+.cell{min-width:0;padding:8px;border-left:1px solid var(--line)}.cell:first-child{border-left:0}
+input,textarea{width:100%;box-sizing:border-box;border:1px solid var(--line-strong);border-radius:4px;font:inherit;font-size:14px;padding:4px 8px}
+input{height:32px}
+.fact{padding:4px 8px;background:var(--panel2);border-radius:4px}
+.tbl{width:calc(100% - 12px);margin-left:12px;border-collapse:collapse}
+.tbl th{padding:4px 6px;border:1px solid var(--line);background:var(--panel2);font-size:14px;font-weight:400;color:var(--muted);text-align:center}
+.tbl td{padding:4px 6px;border:1px solid var(--line);height:32px;text-align:center}.tbl td.num{text-align:right}
+.toast{padding:6px 24px;font-size:14px;color:var(--muted);min-height:21px}
+.ov{position:fixed;inset:0;background:#0006;display:flex;align-items:center;justify-content:center}.ov[hidden]{display:none}
+.isf-pick{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;border:0}
+.isf-pick label{display:grid;grid-template-columns:20px minmax(0,1fr);gap:4px 10px;padding:10px 12px;border:1px solid var(--line-strong);border-radius:4px;cursor:pointer}
+.isf-pick label:has(input:checked){border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+.isf-pick input{width:auto;height:auto;margin-top:4px}.isf-pick small{grid-column:2;font-size:14px;color:var(--muted)}
+</style></head><body>
+<div class="mock-note"><b>시안 B</b> — 화살표는 머리 <b>왼쪽</b>(위원회·처리 이력 접기와 같은 모양) · 전체 접기는 <b>큰 제목마다</b> · 양식은 <b>작성 시작 전에 한 번 고르기</b>(첫 창) → 그 뒤 작성 창. 양식 이름·내용은 모두 예시(가상)입니다.<br>접힌 묶음(실선·흰 상자)과 [−]로 뺀 칸(점선·회색 '빠짐', 워드에서도 빠짐)은 다르게 보입니다.</div>
+<div class="dlg dlg--s" role="dialog" aria-label="요약 양식 고르기"><header class="dlg-bar"><h2 class="dlg-t">요약 양식 고르기</h2><div class="dlg-acts"><button type="button">취소</button><button type="button" class="dlg-go">작성 시작</button></div></header><p class="dlg-hint">고른 뒤에도 칸 이름 왼쪽 [−]와 [다시 넣기]로 칸을 고칠 수 있습니다.</p><div class="dlg-body"><fieldset class="isf-pick"><legend class="lab">양식</legend>
+<label><input type="radio" name="f" checked><b>기본</b><small>17칸 모두</small></label>
+<label><input type="radio" name="f"><span><b>예시 1 — 운영자금 칸 없음</b> <span class="chip">예시(가상)</span></span><small>14칸 · 운영자금 표, MMDA 산정 기준, 연도별 표가 빠집니다</small></label>
+<label><input type="radio" name="f"><span><b>예시 2 — 표 칸 없음</b> <span class="chip">예시(가상)</span></span><small>13칸 · 주요 사업·운영자금·연도별·평가 기준표가 빠집니다</small></label></fieldset></div></div>
+<div class="dlg dlg--full"><header class="dlg-bar"><h2 class="dlg-t">기관 선정 입찰참여 관련 요약</h2><div class="dlg-acts"><button type="button">워드</button><button type="button">확정</button><button type="button">취소</button><button type="button" class="dlg-go">저장</button></div></header>
+<div class="st"><span>양식 <b>기본 (전체 17칸)</b></span><span class="sep"></span><span class="chip draft">초안</span><span>2판(예시)</span><span class="sp">접기는 화면에서만 — 워드에는 영향 없음</span></div><div class="toast" id="toast" role="status"></div><div class="dlg-body"><div class="doc"><div class="title">광진구청(예시) 기관 선정 입찰참여 관련 요약</div>
+<div class="sec"><h3>추진 배경<button type="button" class="secall">모두 접기</button></h3><div class="main">
+<div class="g b"><h4 class="gh"><span class="slot" aria-hidden="true">🔒</span><button type="button" class="gt" aria-expanded="true" aria-controls="gb-ov"><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 7.5 6 4 9.5"/></svg><span>- 기관 현황</span><span class="sum"><span class="sr-only"> (</span><span>1칸 중 1칸 작성</span><span class="sr-only">)</span></span></button></h4><div class="gb" id="gb-ov"><div class="ind"><textarea rows="5">(예시) 구정 주요 현황을 길게 적는 자리입니다.
+- 재개발·재정비 사업 추진
+- 청년·소상공인 지원 확대
+- 스마트 행정 전환</textarea></div></div></div>
+<div class="g b shut"><h4 class="gh"><span class="slot" aria-hidden="true"></span><button type="button" class="gt" aria-expanded="false" aria-controls="gb-main"><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 7.5 6 4 9.5"/></svg><span>ㅇ 기관 주요 현황</span><span class="sum"><span class="sr-only"> (</span><span>7칸 중 5칸 작성</span><span class="warn">변경사항 있음</span><span class="sr-only">)</span></span></button></h4><div class="gb" id="gb-main" hidden><div class="grid"><div class="cell"><span class="lab">기관장</span><div class="fact">홍길동(예시)</div></div><div class="cell"><span class="lab">예산</span><input value="1조 2,000억 원(예시)" aria-label="예산"></div><div class="cell"><span class="lab">임직원</span><input aria-label="임직원"></div><div class="cell"><span class="lab">주무기관</span><input aria-label="주무기관"></div><div class="cell"><span class="lab">기관 형태</span><div class="fact">지방자치단체(예시)</div></div><div class="cell"><span class="lab">소재지</span><input value="서울시(예시)" aria-label="소재지"></div></div><div class="fold"><button type="button">다시 넣기</button><span>조직현황</span><span class="offchip">빠짐</span><span>써 둔 내용 보관 중</span></div></div></div>
+<div class="g b"><h4 class="gh"><button type="button" class="xb" aria-label="ㅇ 기관 주요 사업 빼기">−</button><button type="button" class="gt" aria-expanded="true" aria-controls="gb-biz"><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 7.5 6 4 9.5"/></svg><span>ㅇ 기관 주요 사업</span><span class="sum"><span class="sr-only"> (</span><span>1칸 중 1칸 작성</span><span class="sr-only">)</span></span></button></h4><div class="gb" id="gb-biz"><table class="tbl"><thead><tr><th>대분류</th><th>세부 사업</th><th>내용</th></tr></thead><tbody><tr><td></td><td></td><td></td></tr></tbody></table></div></div>
+</div></div>
+<div class="sec"><h3>기타 사항<button type="button" class="secall">모두 접기</button></h3><div class="main">
+<div class="g b"><h4 class="gh"><span class="slot" aria-hidden="true"></span><button type="button" class="gt" aria-expanded="true" aria-controls="gb-fund"><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 7.5 6 4 9.5"/></svg><span>- 운영자금 관련 고려사항</span><span class="sum"><span class="sr-only"> (</span><span>3칸 중 1칸 작성</span><span class="sr-only">)</span></span></button></h4><div class="gb" id="gb-fund"><span class="lab ind">MMDA 산정 기준</span><div class="ind"><textarea rows="2"></textarea></div><table class="tbl"><thead><tr><th>연도</th><th>평균 잔액</th><th>금리</th></tr></thead><tbody><tr><td>2025</td><td class="num">1,200억(예시)</td><td>—</td></tr></tbody></table></div></div>
+<div class="fold"><button type="button">다시 넣기</button><span>경쟁은행 동향 및 중점 제안 사항</span><span class="offchip">빠짐</span><span>써 둔 내용 보관 중</span></div>
+<div class="g b shut"><h4 class="gh"><button type="button" class="xb" aria-label="- 당행 기대효과 빼기">−</button><button type="button" class="gt" aria-expanded="false" aria-controls="gb-eff"><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 7.5 6 4 9.5"/></svg><span>- 당행 기대효과</span><span class="sum"><span class="sr-only"> (</span><span>1칸 중 0칸 작성</span><span class="warn">고칠 칸 1개</span><span class="sr-only">)</span></span></button></h4><div class="gb" id="gb-eff" hidden><div class="ind"><textarea rows="3"></textarea></div></div></div>
+</div></div>
+<div class="sec"><h3>평가<button type="button" class="secall">모두 접기</button></h3><div class="main">
+<div class="g b"><h4 class="gh"><button type="button" class="xb" aria-label="평가 기준표 빼기">−</button><button type="button" class="gt" aria-expanded="true" aria-controls="gb-sc"><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2.5 7.5 6 4 9.5"/></svg><span>평가 기준표</span><span class="sum"><span class="sr-only"> (</span><span>1칸 중 1칸 작성</span><span class="sr-only">)</span></span></button></h4><div class="gb" id="gb-sc"><table class="tbl"><thead><tr><th>평가 항목</th><th>배점</th><th>당행 전망</th></tr></thead><tbody><tr><td></td><td></td><td></td></tr></tbody></table></div></div>
+</div></div></div></div></div>
+
+<script>
+function set(t,open){t.setAttribute('aria-expanded',open);t.closest('.g').classList.toggle('shut',!open);document.getElementById(t.getAttribute('aria-controls')).hidden=!open;}
+function all(root,open){root.querySelectorAll('.gt').forEach(function(t){set(t,open);});}
+function label(sec){var b=sec.querySelector('.secall');if(b)b.textContent=sec.querySelector('.gt[aria-expanded=true]')?'모두 접기':'모두 펼치기';}
+function say(s){document.getElementById('toast').textContent=s;}
+document.addEventListener('click',function(e){
+  var t=e.target.closest('button');if(!t)return;
+  if(t.classList.contains('gt')){set(t,t.getAttribute('aria-expanded')!=='true');label(t.closest('.sec'));}
+  if(t.classList.contains('secall')){var s=t.closest('.sec');all(s,!s.querySelector('.gt[aria-expanded=true]'));label(s);}
+  if(t.id==='shutall'){all(document,false);say('묶음을 모두 접었습니다.');}
+  if(t.id==='openall'){all(document,true);say('모두 펼쳤습니다.');}
+  var f=document.getElementById('form'),ov=document.getElementById('ov');
+  if(t.id==='formgo'){document.getElementById('to').textContent=f.value;document.getElementById('off').textContent=['없음','운영자금 표, MMDA 산정 기준, 연도별 표 (3칸)','주요 사업·운영자금·연도별·평가 기준표 (4칸)'][f.selectedIndex];ov.hidden=false;document.getElementById('no').focus();}
+  if(t.id==='no')ov.hidden=true;
+  if(t.id==='yes'){ov.hidden=true;say("양식을 '"+f.value+"'(으)로 바꿨습니다. 써 둔 내용은 보관됩니다. (시안이라 화면의 칸은 바뀌지 않습니다)");}
+});
+</script></body></html>

@@ -4375,6 +4375,32 @@
   .isf-hist th, .isf-hist td { padding:4px 6px; border:1px solid var(--line); text-align:center; vertical-align:middle; }
   .isf-hist th { background:var(--panel2); font-size:14px; font-weight:400; color:var(--muted); }
   .isf-hist .isf-num { font-family:var(--mono); }
+  /* 소제목 묶음 접기(안 B, docs/design/2026-12-15_요약접기_양식_시안B.html) — 화면만(Word·저장 무관). .isf-fold(빼기 '빠짐' 줄)와 다른 이름·모양 */
+  .isf-main > * + .isf-g, .isf-main > * + div > .isf-g, .isf-main > * + div > .isf-on > .isf-g { margin-top:16px; }
+  .isf-gb > div:not(:first-child) > .isf-h:first-child, .isf-gb > div:not(:first-child) > .isf-on > .isf-h:first-child { margin-top:16px; }
+  .isf-gh { display:flex; align-items:center; gap:6px; margin:0 0 8px; font-size:15px; font-weight:700; }
+  .isf-gh.has-x { flex-wrap:wrap; }
+  .isf-gh.isf-hid { display:none; }
+  button.isf-gt { flex:1 1 auto; min-width:0; display:flex; align-items:center; gap:8px; min-height:32px; padding:0 8px 0 4px; border:1px solid transparent; border-radius:var(--r); background:transparent; color:var(--fg); font:inherit; text-align:left; white-space:normal; }
+  button.isf-gt:hover { background:var(--panel2); border-color:var(--line); }
+  .isf-g:not(.is-shut) .has-x > button.isf-gt { flex:0 1 auto; }   /* 출처·다시 채우기가 머리 옆에 붙도록 */
+  .isf-gx { display:inline-flex; align-items:center; flex-wrap:wrap; gap:6px 10px; font-weight:400; }
+  .isf-gx button { height:28px; padding:0 10px; font-weight:400; }
+  .isf-gb-slot { flex:none; width:24px; height:24px; }
+  .isf-gchev { flex:none; width:12px; height:12px; fill:none; stroke:currentColor; stroke-width:1.6; transition:transform .15s; }
+  .isf-gt[aria-expanded="true"] .isf-gchev { transform:rotate(90deg); }
+  .isf-gsum { display:none; align-items:center; gap:4px 10px; flex-wrap:wrap; margin-left:auto; font-size:14px; font-weight:400; color:var(--muted); }
+  .isf-gsum .isf-num { font-family:var(--mono); color:var(--fg); }
+  .isf-gdirty, .isf-gerr { font-weight:700; color:color-mix(in srgb, var(--red) 72%, var(--fg)); }   /* .ts-acc-dirty 와 같은 값 */
+  .isf-g.is-shut .isf-gh { margin-bottom:0; }
+  .isf-g.is-shut button.isf-gt { border-color:var(--line); background:var(--panel); min-height:36px; }
+  .isf-g.is-shut button.isf-gt:hover { background:var(--panel2); border-color:var(--fg); }
+  .isf-g.is-shut .isf-gsum { display:inline-flex; }
+  .isf-g.is-shut .isf-gx { display:none; }
+  .isf-gb[hidden] { display:none; }
+  .isf-sec > h3 .isf-secall { display:block; width:100%; margin-top:8px; height:24px; padding:0 4px; font:400 14px var(--font-text); border-color:var(--line); }
+  .isf-sec > h3 .isf-secall[hidden] { display:none; }
+  @media (prefers-reduced-motion: reduce) { .isf-gchev { transition:none; } }
   /* 칸 빼기·다시 넣기(안 A, docs/design/2026-12-14_요약칸빼기_시안.html) — 새 변수·새 색 없음, 빨강·opacity·취소선 없음(되돌릴 수 있는 동작). button.xxx 는 공통 button·.isf-h button 을 이기려는 것 */
   button.isf-xb { flex:none; display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; min-width:0; padding:0; border:1px solid var(--line-strong); border-radius:var(--r); background:var(--panel); color:var(--fg); }
   button.isf-xb:hover { background:var(--panel2); border-color:var(--fg); }

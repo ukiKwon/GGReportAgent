@@ -1,0 +1,28 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>요약 새 양식 시안</title><style>
+body{margin:0;background:#d9dee5;font:15px/1.5 "KB Text","Malgun Gothic",sans-serif;color:#1e2124;padding:16px}
+.w{max-width:1100px;margin:0 auto;background:#fff;border:1px solid #4f5963;border-radius:6px}
+.note{max-width:1100px;margin:0 auto 12px;background:#fff8e1;border:1px solid #9aa3ad;border-radius:4px;padding:10px 14px;font-size:14px;box-sizing:border-box}
+.st{padding:8px 24px;border-bottom:1px solid #9aa3ad;font-size:14px;color:#464c53}
+select,input,button{font:inherit;font-size:14px;border:1px solid #4f5963;border-radius:4px;background:#fff;padding:4px 8px}
+.sec{display:grid;grid-template-columns:110px minmax(0,1fr);border-top:1px solid #4f5963}
+.sec>h3{margin:0;padding:12px 10px;background:#f6f7f9;border-right:1px solid #4f5963;font-size:16px}
+.m{padding:12px 16px}
+.g{border:1px solid #9aa3ad;border-radius:4px;padding:8px 12px;margin-bottom:8px;font-weight:700}
+.g small{font-weight:400;color:#464c53;margin-left:10px}
+.new{border-left:4px solid #0b50d0}
+table{width:100%;border-collapse:collapse}th,td{border:1px solid #9aa3ad;padding:4px 6px}
+th{background:#f6f7f9;font-size:14px;font-weight:400;color:#464c53;text-align:center}
+td input{width:100%;box-sizing:border-box;border:0}
+</style></head><body>
+<div class="note"><b>새 양식 시안(가안)</b> — 위에서 양식을 고르면 큰 제목이 '추진 배경 | 기대효과'가 됩니다. 운영자금·경쟁은행은 '추진 배경' 아래(파란 띠)로 옮기고, 기대효과는 <b>[+ 행 추가]</b>로 씁니다. 확정: 양식 이름은 양식 1(지금)·양식 2(새 것), 기대효과는 내용 한 칸짜리 줄을 추가합니다.</div>
+<div class="w">
+<div class="st">양식 <select><option>양식 2</option><option>양식 1</option></select> &nbsp; 양식을 바꿔도 써 둔 내용은 보관됩니다.</div>
+<div style="padding:12px 16px;font-weight:700">광진구청(예시) 기관 선정 입찰참여 관련 요약</div>
+<div class="sec"><h3>추진 배경</h3><div class="m">
+<div class="g">▸ - 기관 현황<small>접힘</small></div><div class="g">▸ ㅇ 기관 주요 현황<small>접힘</small></div><div class="g">▸ - 기관 주요 사업<small>접힘</small></div>
+<div class="g new">▸ - 운영자금 관련 고려사항<small>'기타 사항'에서 옮김</small></div><div class="g new">▸ - 경쟁은행 동향 및 중점 제안 사항<small>'기타 사항'에서 옮김</small></div>
+</div></div>
+<div class="sec"><h3>기대효과</h3><div class="m">
+<style>.r{display:flex;gap:8px;margin-bottom:6px}.r input{flex:1}</style><div id=t><div class=r><input value="구 금고 평균 잔액 유치 (예시)" aria-label="기대효과"><button onclick="this.parentNode.remove()">−</button></div><div class=r><input aria-label="기대효과"><button onclick="this.parentNode.remove()">−</button></div></div><p><button onclick="var t=document.getElementById(&quot;t&quot;),r=t.lastElementChild;if(!r)return;var c=r.cloneNode(true);c.querySelector(&quot;input&quot;).value=&quot;&quot;;t.appendChild(c)">+ 행 추가</button></p></div></div>
+<div class="sec"><h3>평가</h3><div class="m"><div class="g">▸ 평가 기준표(2쪽)<small>지금과 같음</small></div></div></div>
+</div></body></html>
