@@ -4284,6 +4284,9 @@
   .isf-state b { color:var(--fg); font-weight:400; }
   .isf-state .isf-num { font-family:var(--mono); color:var(--fg); }
   .isf-state button { height:28px; padding:0 10px; }
+  .isf-layout { display:inline-flex; align-items:center; gap:6px; color:var(--fg); font-weight:700; white-space:nowrap; }   /* 상태 줄 맨 앞 '양식' 고르기(읽기 전용은 글자만) */
+  .isf-layout select { height:28px; padding:0 6px; font-size:14px; }
+  button.isf-addrow { height:32px; padding:0 14px; border-color:var(--fg); }   /* 양식 2 기대효과 '+ 행 추가' */
   .isf-chip { font-size:14px; padding:2px 8px; border:1px solid currentColor; border-radius:var(--r); white-space:nowrap; }
   .isf-chip.draft { color:var(--blue);   background:color-mix(in srgb, var(--blue) 12%, var(--panel)); }
   .isf-chip.wait  { color:var(--yellow); background:color-mix(in srgb, var(--yellow) 12%, var(--panel)); }

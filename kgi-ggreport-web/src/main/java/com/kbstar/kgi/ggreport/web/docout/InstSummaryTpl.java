@@ -148,6 +148,28 @@ public final class InstSummaryTpl {
         return out;
     }
 
+    /** 양식(12-15) — 판 내용 최상위 layout. 없거나 모르는 값이면 BASIC(옛 판 호환). TPL_VER 불변, 출력은 RENDER_VER 5 판부터. */
+    public static final String LAYOUT_BASIC = "BASIC";
+    public static final String LAYOUT_BG_EFFECT = "BG_EFFECT";
+    /** 코드 → 화면 이름(순서 고정). */
+    public static final Map<String, String> LAYOUTS;
+
+    static {
+        Map<String, String> l = new LinkedHashMap<String, String>();
+        l.put(LAYOUT_BASIC, "양식 1");       // 추진 배경 · 기타 사항
+        l.put(LAYOUT_BG_EFFECT, "양식 2");   // 추진 배경 · 기대효과
+        LAYOUTS = Collections.unmodifiableMap(l);
+    }
+
+    public static boolean isLayout(String s) {
+        return s != null && LAYOUTS.containsKey(s);
+    }
+
+    public static String layoutOf(com.fasterxml.jackson.databind.JsonNode content) {
+        com.fasterxml.jackson.databind.JsonNode n = content == null ? null : content.path("layout");
+        return n != null && n.isTextual() && isLayout(n.asText()) ? n.asText() : LAYOUT_BASIC;
+    }
+
     /** 서버가 원본에서만 채우는 칸의 키(순서 고정). */
     public static Set<String> factKeys() {
         Set<String> out = new LinkedHashSet<String>();

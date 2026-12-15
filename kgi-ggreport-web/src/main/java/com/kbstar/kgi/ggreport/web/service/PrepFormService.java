@@ -282,6 +282,22 @@ public class PrepFormService {
         }
     }
 
+    /** 맵의 layout → 알려진 양식 코드. 없거나 모르는 값이면 BASIC. */
+    static String layoutOf(Map<String, Object> m) {
+        Object o = m.get("layout");
+        return o instanceof String && InstSummaryTpl.isLayout((String) o) ? (String) o : InstSummaryTpl.LAYOUT_BASIC;
+    }
+
+    /** BASIC 은 키를 쓰지 않는다 — 기존 저장본과 같은 문자열·해시. */
+    private static void normalizeLayout(Map<String, Object> next) {
+        String l = layoutOf(next);
+        if (InstSummaryTpl.LAYOUT_BASIC.equals(l)) {
+            next.remove("layout");
+        } else {
+            next.put("layout", l);
+        }
+    }
+
     // ── 쓰기: 확정·확정 취소 ────────────────────────────────────────────
 
     /**
@@ -614,6 +630,7 @@ public class PrepFormService {
      */
     private boolean commit(SysUser me, Actor a, String bid, PrepForm f, int base, String kind, Map<String, Object> next) {
         normalizeOff(next);
+        normalizeLayout(next);
         String json = canonical(next);
         byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
         if (bytes.length > InstSummaryTpl.MAX_CONTENT_BYTES) {
@@ -675,6 +692,7 @@ public class PrepFormService {
         if (v != null) {
             Map<String, Object> up = upgrade(parseMap(v.getContentJson()));   // 옛 판도 v3 모양으로 읽는다(저장본은 그대로)
             up.put("off_keys", new ArrayList<Object>(offList(up)));           // 응답의 off_keys 는 항상 있고 고정·미지 키를 뺀 목록(저장본은 그대로)
+            up.put("layout", layoutOf(up));                                   // 응답의 layout 도 항상 있다(저장본은 그대로)
             content = JSON.valueToTree(up);
         }
         Map<String, Fact> now = content != null || confirmed ? prefill.snapshot(p.getInstitutionId()) : null;
@@ -753,6 +771,14 @@ public class PrepFormService {
         Map<String, Object> tpl = new LinkedHashMap<String, Object>();
         tpl.put("tpl_ver", InstSummaryTpl.TPL_VER);
         tpl.put("keys", keys);
+        List<Map<String, Object>> lays = new ArrayList<Map<String, Object>>();
+        for (Map.Entry<String, String> e : InstSummaryTpl.LAYOUTS.entrySet()) {
+            Map<String, Object> m = new LinkedHashMap<String, Object>();
+            m.put("cd", e.getKey());
+            m.put("label", e.getValue());
+            lays.add(m);
+        }
+        tpl.put("layouts", lays);
         return tpl;
     }
 
@@ -1146,6 +1172,20 @@ public class PrepFormService {
         }
         if (!off.isEmpty()) {
             next.put("off_keys", new ArrayList<Object>(off));
+        }
+        // 양식 — 본문에 없거나 null 이면 이전 판 그대로. 칸 값은 지우지 않는다(표시 위치만 바뀐다).
+        JsonNode lyin = in == null ? null : in.getLayout();
+        String layout;
+        if (lyin == null || lyin.isNull()) {
+            layout = layoutOf(prev);
+        } else {
+            layout = strictText(lyin, "layout");   // 문자열이 아니면 400 BAD_TYPE
+            if (!InstSummaryTpl.isLayout(layout)) {
+                throw coded(400, "BAD_LAYOUT", "알 수 없는 양식입니다.");   // 입력값은 싣지 않는다
+            }
+        }
+        if (!InstSummaryTpl.LAYOUT_BASIC.equals(layout)) {
+            next.put("layout", layout);
         }
         return next;
     }

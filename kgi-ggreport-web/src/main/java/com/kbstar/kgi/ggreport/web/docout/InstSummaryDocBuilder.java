@@ -15,14 +15,15 @@ import java.util.List;
  * 2쪽(tables.scoring 이 있으면 쪽 나눔 뒤 평가 기준표).
  * v3 서식은 사용자 샘플에 맞춘다(11-26 디자인 규격): 표 열 폭·칸 가운데·굵게·'- '/■ 소제목·'YYYY년'·위첨자 단위/각주, 평가표 열 폭은 글자 길이 비례 + 글자 단계(A/B/C).
  * v3 확정본이 아직 없어 RENDER_VER 는 올리지 않고 v3 분기 안에서만 고쳤다(1·2 판 출력은 그대로).
- * RENDER_VER 4 = v3 서식 + 판 내용의 off_keys(뺀 칸)를 출력에서 뺀다(12-14). 1~3 판은 off_keys 를 무시한다. 새로 저장되는 판은 항상 4 로 찍힌다.
+ * RENDER_VER 4 = v3 서식 + 판 내용의 off_keys(뺀 칸)를 출력에서 뺀다(12-14). 1~3 판은 off_keys 를 무시한다.
+ * RENDER_VER 5 = 4 + 판 내용의 layout(양식, 12-15). 1~4 판은 layout 을 무시한다. 새로 저장되는 판은 항상 5 로 찍힌다.
  * 모든 글자는 {@link DocModel.Run} 문자열로만 넣는다 — URL·하이퍼링크·필드 코드가 없다(렌더러는 setStringValue 만 쓴다).
  * 확정본은 저장된 판의 {@code RENDER_VER} 로 그 판의 JSON 에서 매번 다시 만든다 — 렌더러를 고치면 옛 판 분기를 남기고 RENDER_VER 를 올린다.
  */
 public final class InstSummaryDocBuilder {
 
-    /** 4 = v3 서식 + 판 내용의 off_keys(뺀 칸)를 출력에서 뺀다(12-14). 1~3 판은 off_keys 를 무시하고 옛 출력 그대로. */
-    public static final int RENDER_VER = 4;
+    /** 5 = 4 + 판 내용의 layout(12-15). BG_EFFECT 면 경쟁은행을 '추진 배경' 행으로, effect 를 '기대 효과' 이름표 행으로. 1~4 판은 layout 무시. */
+    public static final int RENDER_VER = 5;
 
     /** 이 서버가 출력할 수 있는 저장 판의 RENDER_VER — 옛 판 분기를 남긴다(확정본이 막히지 않게). */
     public static boolean supports(int renderVer) {
@@ -94,8 +95,11 @@ public final class InstSummaryDocBuilder {
         java.util.Set<String> off = renderVer >= 4 ? InstSummaryTpl.offKeysOf(content) : Collections.<String>emptySet();
         List<DocModel.Block> bizB = off.contains("biz") ? null : bizBlocks(content, v3);
         List<DocModel.Block> fundB = fundBlocks(content, v3, off);          // 세 칸이 모두 빠지면 빈 목록
-        List<DocModel.Block> etcB = etcBlocks(content, renderVer, off);     // 인쇄할 줄이 없으면 빈 목록(v4 만)
-        int span = 1 + (bizB != null ? 1 : 0) + (fundB.isEmpty() ? 0 : 1);  // '추진 배경' 이름표가 걸치는 행 수
+        // v5(RENDER_VER 5): 양식 2(BG_EFFECT)면 경쟁은행은 '추진 배경' 쪽 행, 아래 행은 '기대 효과'만. 4 이하 판은 layout 을 무시한다.
+        boolean bgEff = renderVer >= 5 && InstSummaryTpl.LAYOUT_BG_EFFECT.equals(InstSummaryTpl.layoutOf(content));
+        List<DocModel.Block> compB = bgEff ? compBlocks(content, renderVer, off) : Collections.<DocModel.Block>emptyList();
+        List<DocModel.Block> etcB = bgEff ? effectOnly(content, off) : etcBlocks(content, renderVer, off);   // 인쇄할 줄이 없으면 빈 목록
+        int span = 1 + (bizB != null ? 1 : 0) + (fundB.isEmpty() ? 0 : 1) + (compB.isEmpty() ? 0 : 1);  // '추진 배경' 이름표가 걸치는 행 수
         rows.add(Arrays.asList(v3 ? midText("추진\n배경", false, DocModel.Align.CENTER, 1, span) : DocModel.Cell.header("추진 배경").withSpan(1, span),
                 DocModel.Cell.of(background(content, inst, v3, off))));
         if (bizB != null) {
@@ -104,8 +108,12 @@ public final class InstSummaryDocBuilder {
         if (!fundB.isEmpty()) {
             rows.add(Collections.singletonList(DocModel.Cell.of(fundB)));
         }
+        if (!compB.isEmpty()) {
+            rows.add(Collections.singletonList(DocModel.Cell.of(compB)));
+        }
         if (!etcB.isEmpty()) {
-            rows.add(Arrays.asList(v3 ? midText("기타\n사항", false, DocModel.Align.CENTER, 1, 1) : DocModel.Cell.header("기타 사항"),
+            String lab = bgEff ? "기대\n효과" : "기타\n사항";   // bgEff 는 5 판 이상이라 늘 v3 모양
+            rows.add(Arrays.asList(v3 ? midText(lab, false, DocModel.Align.CENTER, 1, 1) : DocModel.Cell.header("기타 사항"),
                     DocModel.Cell.of(etcB)));
         }
         blocks.add(new DocModel.Table(2, v3 ? new double[]{8, 92} : new double[]{14, 86}, rows, 0, false));
@@ -372,7 +380,7 @@ public final class InstSummaryDocBuilder {
 
     // ── 기타 사항 ───────────────────────────────────────────────────────
 
-    private static List<DocModel.Block> etcBlocks(JsonNode c, int renderVer, java.util.Set<String> off) {
+    private static List<DocModel.Block> compBlocks(JsonNode c, int renderVer, java.util.Set<String> off) {
         List<DocModel.Block> b = new ArrayList<DocModel.Block>();
         if (!off.contains("competition")) {
             b.add(dashHead("경쟁은행 동향 및 중점 제안 사항", renderVer >= 3));
@@ -384,6 +392,23 @@ public final class InstSummaryDocBuilder {
                 b.add(DocModel.Para.bullet(DocModel.Bullet.CIRCLE_O, line));
             }
         }
+        return b;
+    }
+
+    /** BG_EFFECT — 이름표가 '기대 효과'라 소제목 없이 ㅇ 줄만. 비었거나 뺐으면 빈 목록(행 생략). */
+    private static List<DocModel.Block> effectOnly(JsonNode c, java.util.Set<String> off) {
+        List<DocModel.Block> b = new ArrayList<DocModel.Block>();
+        if (!off.contains("effect")) {
+            for (String line : list(c, "effect")) {
+                b.add(DocModel.Para.bullet(DocModel.Bullet.CIRCLE_O, line));
+            }
+        }
+        return b;
+    }
+
+    private static List<DocModel.Block> etcBlocks(JsonNode c, int renderVer, java.util.Set<String> off) {
+        List<DocModel.Block> b = new ArrayList<DocModel.Block>();
+        b.addAll(compBlocks(c, renderVer, off));
         if (renderVer >= 2 && !off.contains("effect")) {
             List<String> effect = list(c, "effect");
             if (!effect.isEmpty()) {   // 선택 칸 — 비면 빈 소제목을 남기지 않는다(제출 문서에 빈 제목이 보이지 않게)

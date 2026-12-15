@@ -40,6 +40,10 @@ public class PrepFormIn {
         private JsonNode tables;
         private JsonNode offKeys;   // JSON 이름 off_keys(전역 snake_case). 없음·null = 이전 판 유지, [] = 모두 되넣기
 
+        private JsonNode layout;    // 양식 코드. 없음·null = 이전 판 유지
+
+        public JsonNode getLayout() { return layout; }
+        public void setLayout(JsonNode v) { this.layout = v; }
         public JsonNode getOffKeys() { return offKeys; }
         public void setOffKeys(JsonNode v) { this.offKeys = v; }
         public JsonNode getFields() { return fields; }
