@@ -18,6 +18,7 @@
   const te = isNode ? require('./tblempty.js') : root.tblEmpty;
   const timeSel = isNode ? require('./timesel.js') : root.timeSel;
   const guide = isNode ? require('./guide.js') : root.guide;   // 상단 띠·[다른 알림] 팝업(NEXT 176 2차)
+  const skel = isNode ? require('./skel.js') : root.skel;   // 상세 로딩 스켈레톤(12-16)
 
   prep.SOON_ID = 'soon:사전준비';                      // nav.PREP_ID와 같아야 한다(테스트가 대조)
   prep.VIEW_ROLES = ['영업팀', '영업팀장', '영업부장'];   // nav.TEAM_ROLES와 같아야 한다
@@ -1493,16 +1494,18 @@
     const d = S.detail;
     S.boardDraft = prep.takeBoardDraft(el, S.draftDomKey, S.boardDraft);   // 화면을 갈아 끼우기 전에 담는다
     if (!S.selected || !d) {
-      box.setAttribute('aria-busy', 'false');
+      skel.sync(box, false);
       box.innerHTML = '<h2 id="pp-case-title" class="sr-only" tabindex="-1">제안 준비 현황</h2><p class="wf-empty">' + esc(T.pick) + '</p>';
       return;
     }
-    if (d.loading) {
-      box.setAttribute('aria-busy', 'true');
-      box.innerHTML = '<h2 id="pp-case-title" class="tm-title" tabindex="-1">' + esc(caseName()) + '</h2><p class="wf-empty">' + esc(T.loading) + '</p>';
+    if (d.loading) {   // 스켈레톤(12-16): 기관 이름·구간 이름은 진짜 글자, 값 자리만 막대. 낭독 문구는 틀 바깥(skel.sync), 8초 넘으면 상단 띠(상세 gate)
+      skel.sync(box, true, '제안 준비 상세');
+      const ptk = root.preptask;
+      box.innerHTML = ptk && ptk.caseSkeletonHtml ? ptk.caseSkeletonHtml(caseName())
+        : '<h2 id="pp-case-title" class="tm-title" tabindex="-1">' + esc(caseName()) + '</h2><div class="sk-list" aria-hidden="true">' + skel.line(0.6, 0) + '</div>';
       return;
     }
-    box.setAttribute('aria-busy', 'false');
+    skel.sync(box, false);
     if (d.err) {
       const st = d.err.status;
       if (st === 401) { paintGate({ text: T.login }); return; }
@@ -2967,6 +2970,8 @@
     const token = S.seq = ++reqSeq;
     S.stSeq = ++reqSeq;   // 진행 중인 5·6·7단계 재조회(refreshStages) 응답은 새 상세를 덮지 못하게 무효화한다
     S.detail = { loading: true };
+    if (!S.dGate) S.dGate = skel.gate({ slow: function (on) { skel.slowBand(el('pp-case'), on); } });
+    S.dGate.start('first');   // 8초 넘게 걸리면 응답 대기 띠(끝나면 end가 뗀다)
     paintCase();
     req('GET', base(id), undefined, ui(S.fromBoard ? 'prep_dashboard' : 'prep_detail', 'open')).then(function (view) {
       const vw = (view && view.viewer) || {};
@@ -2983,6 +2988,7 @@
       ]).then(function (r) { return { view: view, history: Array.isArray(r[0]) ? r[0] : [], attach: Array.isArray(r[1]) ? r[1] : null, access: r[2] || null }; });
     }).then(function (d) {
       if (token !== S.seq) return;
+      S.dGate.end();
       S.detail = d;
       if (PA()) PA().afterDetail(id, d.access);   // 영업 개설 팀: 제안서 담당자 배정 상자 현황
       paintCase();   // 마감일은 paintCase 가 1단계(PREP_PLAN)를 그릴 때 건마다 한 번 받는다(12-07 qa P2-3)
@@ -2992,6 +2998,7 @@
       if (popup) maybeNobid();
     }).catch(function (e) {
       if (token !== S.seq) return;
+      if (S.dGate) S.dGate.end();
       S.detail = { err: { status: e && e.status, detail: e && e.detail } };
       paintCase();
     });

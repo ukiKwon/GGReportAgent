@@ -786,14 +786,31 @@
     return h + '</tr>';
   };
 
-  // 로딩 스켈레톤(규격 6절 ③): 고정 이름 칸에 막대 하나, 상태 칸은 흰 칸과 격자선만(칸마다 네모를 그리면 바둑판이 된다). 열을 아직 모르면(첫 로드) '기관' 모서리 칸만 진짜로 그린다.
+  // 영업 표의 기본 열(서버 PrepBoardColumns.SHOWN과 같은 순서·이름). 첫 진입은 서버 열 정의가 오기 전이라 이 열로 스켈레톤 머리·열 너비를 그려, 응답이 와도 열 수·폭이 바뀌지 않게 한다(12-16 '기관 열만 보이는 순간' 수정).
+  // 서버 열이 바뀌면 응답 표가 그 값으로 바뀐다(스켈레톤만 잠깐 어긋날 수 있는 쪽이 기관 열만 보이는 것보다 낫다). 시험이 서버 열 수와 맞는지 대조한다.
+  pb.DEFAULT_GROUPS = { BOARD: '이사회', SUBMIT_APPR: '제안서제출품의', CONTRACT_APPR: '협약체결품의', AFTER_CARE: '사후 관리' };
+  pb.DEFAULT_COLUMNS = [
+    ['NOTICE_CHECK', '입찰공고확인', null, 'NOTICE'], ['INST_ANALYSIS', '기관 정보 분석', null, 'AUTO'], ['PROFIT', '수익성분석', null, 'AUTO'],
+    ['FIN_COMMITTEE', '금리승인', null, 'MANUAL'], ['BIZ_COMMITTEE', '출연금심의위원회', null, 'MANUAL'],
+    ['BOARD_SECRETARIAT', '이사회 사무국', 'BOARD', 'MANUAL'], ['BOARD_AUDIT', '일상감사', 'BOARD', 'MANUAL'], ['BOARD_MONITOR', '일상감시', 'BOARD', 'MANUAL'], ['BOARD_COMPLIANCE', '준법추진부', 'BOARD', 'MANUAL'],
+    ['PROPOSAL', '제안서', null, 'AUTO'], ['SUBMIT_DOCS', '제출서류', null, 'MANUAL'],
+    ['SUBMIT_MONITOR', '감시', 'SUBMIT_APPR', 'MANUAL'], ['SUBMIT_PROPERTY', '재산상이익', 'SUBMIT_APPR', 'MANUAL'],
+    ['PROPOSAL_SUBMIT', '제안서 제출', null, 'AUTO'], ['PT', 'PT', null, 'MANUAL'], ['RESULT', '결과발표', null, 'MANUAL'], ['PRIORITY_NEGO', '우선협상', null, 'MANUAL'], ['AGREE_LEGAL', '협약서', null, 'MANUAL'],
+    ['CONTRACT_AUDIT', '일상감사', 'CONTRACT_APPR', 'MANUAL'], ['CONTRACT_MONITOR', '일상감시', 'CONTRACT_APPR', 'MANUAL'], ['CONTRACT_STRATEGY', '전략기획부', 'CONTRACT_APPR', 'MANUAL'],
+    ['CONTRACT_PROPERTY', '준법추진부', 'CONTRACT_APPR', 'MANUAL'], ['CONTRACT_LEGAL', '법률지원부', 'CONTRACT_APPR', 'MANUAL'], ['CONTRACT_BRANCH', '영업점 안내', 'CONTRACT_APPR', 'MANUAL'],
+    ['ATM', 'ATM', 'AFTER_CARE', 'MANUAL'], ['KB_CARD', 'KB카드', 'AFTER_CARE', 'MANUAL'], ['IT_BUILD', '전산구축', 'AFTER_CARE', 'MANUAL'], ['VIP', 'VIP 지정', 'AFTER_CARE', 'MANUAL'], ['RATE_APPROVAL', '적용 금리 확인', 'AFTER_CARE', 'MANUAL'],
+    ['CEREMONY', '협약식', null, 'MANUAL'],
+  ].map(function (a) { return { col_cd: a[0], label: a[1], group: a[2], kind: a[3], editable: a[3] === 'MANUAL' }; });
+
+  // 로딩 스켈레톤(규격 6절 ③): 고정 이름 칸에 막대 하나, 상태 칸은 흰 칸과 격자선만(칸마다 네모를 그리면 바둑판이 된다). 열을 아직 모르면(첫 로드) 기본 영업 열(위)로 전체 머리·열 너비를 그린다.
   pb.skeletonHtml = function (m, n) {
     if (pb.isIt(m)) return pb.itSkeletonHtml(m, n);
-    const infos = m && Array.isArray(m.columns) && m.columns.length ? pb.colInfos(m.columns, m.groups) : [];
+    const known = !!(m && Array.isArray(m.columns) && m.columns.length);
+    const columns = known ? m.columns : pb.viewColumns(pb.DEFAULT_COLUMNS), groups = known ? m.groups : pb.DEFAULT_GROUPS;
+    const infos = pb.colInfos(columns, groups);
     const cols = [{ th: true, kind: 'line', w: 0.6 }].concat(infos.map(function () { return { kind: 'none' }; }));
     return '<table class="pb-t"><colgroup><col class="c-name">' + infos.map(function (i) { return '<col class="' + (i.kind === 'NOTICE' ? 'c-notice' : has(SIDE_KEYS, i.cd) ? 'c-dl' : 'c-mk') + '">'; }).join('') + '</colgroup>' +
-      (infos.length ? pb.headHtml(m.columns, m.groups) : '<thead><tr><th class="pb-corner sk-head" scope="col" rowspan="2">기관</th></tr></thead>') +
-      skel.rowsHtml(cols, n || 5) + '</table>';
+      pb.headHtml(columns, groups) + skel.rowsHtml(cols, n || 5) + '</table>';
   };
   // m: { columns, groups, marks, rows(거른 뒤), today, pending, failed }
   pb.tableHtml = function (m) {

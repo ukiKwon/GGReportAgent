@@ -183,9 +183,9 @@ test('A: 작업함 로딩 행은 2·6·7열이 두 줄 칸(행마다 sk-stack 3�
   assert.strictEqual(count(ld, 'class="sk-chip"'), 15, '칩은 부서 3열만(결재 칸은 막대 두 줄 — 칩 쌓기는 행이 12px 넘친다)');
   assert.ok(dgn.boardHtml(null, 'mine', new Date('2027-03-06T00:00:00'), null).indexOf('sk-stack') < 0);
 });
-test('B: 열을 모르는 첫 로드 머리는 pb-corner rowspan=2, 열이 있으면 기존 머리(스켈레톤 th 없음)', function () {
+test('B: 열을 모르는 첫 로드도 기본 영업 열로 전체 머리(pb-corner rowspan=2 + 모든 열)를 그린다(12-16, 기관 열만 보이던 순간 제거)', function () {
   const h = pb.skeletonHtml(null, 5);
-  assert.ok(h.indexOf('<th class="pb-corner sk-head" scope="col" rowspan="2">기관</th>') > 0);
+  assert.ok(h.indexOf('<th class="pb-corner" rowspan="2" scope="col">기관</th>') > 0 && h.indexOf('sk-head') < 0);
   assert.strictEqual(count(h, '<tr class="sk-row">'), 5);
 });
 test('C: P.tableHtml loading — sk-row 8줄·caption 유지·tb-empty 없음, 아니면 0건 문구(tb-empty)', function () {

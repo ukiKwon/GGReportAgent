@@ -16,6 +16,7 @@
   const errtext = isNode ? require('./errtext.js') : root.errtext;
   const pxa = isNode ? require('./proposalaccess.js') : root.proposalaccess;   // 제안서 담당자 가리기·열람 요청(12-07) — 없거나 m.access가 없으면 지금 화면 그대로
   const guide = isNode ? require('./guide.js') : root.guide;   // 완료 조건 [내용 보기] 팝업(NEXT 176 2차)
+  const skel = isNode ? require('./skel.js') : root.skel;   // 상세 로딩 스켈레톤(12-16)
 
   function esc(s) { return logic.esc(s == null ? '' : s); }
   function str(v) { return v == null ? '' : String(v); }
@@ -3758,6 +3759,25 @@
       pt.stepsHtml(pt.stepsModel(v, m.row, m.marks, idx)) + '</nav>' +
       '<section class="ts-body" id="ts-body" aria-labelledby="ts-step-title">' + pt.bodyHtml(m) + '</section></div>' +
       '<div id="ts-live" class="sr-only" role="status"></div>';
+  };
+
+  // ── 상세 로딩 스켈레톤(사용자 12-16) ─────────────────────────────
+  // 서버 상세 응답이 오기 전의 caseHtml 모양: 기관 이름 + 뱃지 막대, 구간 3칸(진짜 이름), 단계 목록 틀, 본문 카드. 모두 aria-hidden — 낭독은 skel.sync(#pp-case)가 맡는다.
+  // 기관 이름은 아는 값이라 진짜 글자(호출 쪽이 id="pp-case-title" 머리를 그린다). 값 자리만 막대.
+  pt.SK_STEPS = 6;   // 단계 목록 줄 수(실제 구간별 5~9개 중 보통 값)
+  pt.caseSkeletonHtml = function (name) {
+    const phases = '<div class="ts-phases" aria-hidden="true">' + pt.PHASES.map(function (p, n) {
+      return '<div class="ts-phase sk-item"><span class="ts-pno">' + (n + 1) + '</span><span class="ts-pname">' + esc(p.label) + '</span>' + skel.line('28px', n) + '</div>';
+    }).join('') + '</div>';
+    const steps = '<nav class="ts-steps" aria-hidden="true">' + skel.listHtml(pt.SK_STEPS, { listTag: 'ol', itemTag: 'li', itemCls: 'ts-step' }, function (i) {
+      return '<span class="ts-no">' + skel.line('12px', i) + '</span><span class="ts-gl">' + skel.line('12px', i) + '</span><span class="ts-name">' + skel.line(0.8, i) + '</span><span class="ts-cnt">' + skel.line('24px', i) + '</span>';
+    }) + '</nav>';
+    const body = '<section class="ts-body sk-body" aria-hidden="true"><div class="ts-step-title">' + skel.line(0.35, 0) + '</div>' +
+      [0.9, 0.78, 0.66, 0.84].map(function (w, i) { return '<div>' + skel.line(w, i) + '</div>'; }).join('') +
+      '<div>' + skel.chipsHtml([96, 96]) + '</div></section>';
+    return '<div class="tm-case-head"><div><div class="pp-titlerow"><h2 id="pp-case-title" class="tm-title" tabindex="-1">' + esc(str(name)) + '</h2>' +
+      '<span class="pp-badges" aria-hidden="true">' + skel.chip(64) + '</span></div></div></div>' +
+      phases + '<div class="ts-detail sk-detail">' + steps + body + '</div>';
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = pt;
