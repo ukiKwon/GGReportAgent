@@ -1,7 +1,7 @@
 ## 2026-12-16(수) 저녁 목표 지정 소관 팀 세션 마무리 — 먼저 읽기
 - 커밋 49a3046f·432c4a3c·430d40c1 + 마무리(주석·라벨 정리). **서버 변경 → mvn package → 8080 IntelliJ 재기동**(config 키 ggreport.bid-target.team-scope.enabled, DB 변경 없음). 시험 안내: docs/시험안내/2026-12-16_1400_main_목표지정소관팀_시작버튼안내.html, 1700_main_목표환산_종류필수.html.
-- 첫 일: NEXT 205 '다음 한 걸음' ①②(종류 목록 제한·설정 팀 추정 표시) — 질문 Q3 답 먼저. 화면 전체 시험 21건 실패는 다른 세션 204(noticerec·overdue·logic) 작업 중 상태라 내 변경과 무관(goalby·goalscope·kbboard-stages는 통과).
-- 사용자에게 다시 물을 질문(NEXT 205): Q2 타 팀 목표 수정·취소 막을지 / Q3 기관 종류 목록 제한 / Q6 종류 빈 기관 누가 채울지. 나중: Q1·Q4·Q5·Q7.
+- 첫 일: NEXT 205 '다음 한 걸음' ① — 사용자 결정 받음(Q2 타 팀 목표 변경 차단·Q3 종류 표준 목록·Q6 관리자만 채움). backend-dev(opus) 서버 설계부터(설계는 이번 세션에서 시작하지 않음). 화면 전체 시험 21건 실패는 다른 세션 204 작업 중 상태라 무관.
+- 나중에 물을 질문: Q1·Q4·Q5·Q7(NEXT 205).
 - 주의: 다른 세션의 204(공고 기간·NoticeRound*·SubmitDue 등) 미커밋은 건드리지 않음.
 - 근거: handoff/2026-12-16_summary.md '목표 지정 소관 팀' 절, security 430d40c1 검토 보고(handoff/agents/security/ 12-16 최신).
 
