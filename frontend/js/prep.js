@@ -172,7 +172,7 @@
 
   // 오류 코드 → 문구·후속 동작(§5-1). after: keep(그 자리에 보임) · reload(상세 다시) · closeReload(모달 닫고 다시) · reason(사유 칸) · none
   const ERR_BY_CODE = {
-    PREP_ALREADY_ACTIVE: { text: '이 기관은 이미 제안 확정되어 사전준비가 진행 중입니다. [사전준비 열기]로 진행 상황을 보세요.', after: 'keep' },
+    PREP_ALREADY_ACTIVE: { text: '이 기관은 이미 제안 확정되어 사전준비가 진행 중입니다. [제안 준비 시작]으로 진행 상황을 보세요.', after: 'keep' },
     PREP_ABORTED: { text: '사전준비를 중단한 건은 다시 확정할 수 없습니다. 지도에서 기관을 골라 새로 확정하세요.', after: 'keep' },
     ASSIGNED_ALREADY: { text: '이 입찰 건은 예전 방식으로 담당자가 배정되어 있어 제안 확정으로 진행할 수 없습니다. [제안팀 구성·배정]에서 담당자를 확인하세요.', after: 'keep' },
     PLAN_PENDING: { text: '사전준비 승인 요청이 진행 중이라 중단할 수 없습니다. 요청이 회수되거나 반려된 뒤 중단하세요.', after: 'closeReload' },

@@ -61,6 +61,7 @@ public class PrepConfirmTargetApiTest {
         settings.setApprovalRequired(true);    // 켜 두어야 결재 없는 사전준비 시작(OPEN_APPROVAL_ON 아님)이 열린다 — 목표 건 넣을 때만 addTarget 이 잠시 끈다
         settings.setMultiSubject(true);
         openApproval.setForTest(false);
+        com.kbstar.kgi.ggreport.web.support.TestTeams.assignLocal(jdbc, MEMBER, MEMBER2, LEAD, LEAD2);   // 12-16 — 팀 미배정은 목표 지정 불가, jongno 는 지자체
     }
 
     @After

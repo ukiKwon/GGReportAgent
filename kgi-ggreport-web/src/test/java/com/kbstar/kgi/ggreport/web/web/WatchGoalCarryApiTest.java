@@ -70,6 +70,7 @@ public class WatchGoalCarryApiTest {
         settings.setApprovalRequired(true);
         settings.setApprovalSkip(false);
         settings.setMultiSubject(false);
+        com.kbstar.kgi.ggreport.web.support.TestTeams.assignLocal(jdbc, OWNER, ASSIGNEE);   // 12-16 — 팀 미배정은 목표 지정 불가, jongno 는 지자체
     }
 
     @After

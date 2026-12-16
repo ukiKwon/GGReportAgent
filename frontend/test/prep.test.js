@@ -253,7 +253,7 @@ test('missingNames: 필수·조건부 중 끝나지 않은 것만(준비중·해
 // ── 오류 문구 ──
 test('errorInfo: 코드별 문구·후속 동작, NOT_READY 이름 치환, BAD_VALUE에서 내부 값 이름 비노출', function () {
   const e = function (status, detail, tasks, where) { return prep.errorInfo(status, detail, tasks, where); };
-  assert.ok(e(409, { code: 'PREP_ALREADY_ACTIVE', message: 'x' }).text.indexOf('[사전준비 열기]') > 0);
+  assert.ok(e(409, { code: 'PREP_ALREADY_ACTIVE', message: 'x' }).text.indexOf('[제안 준비 시작]') > 0);
   assert.strictEqual(e(409, { code: 'PREP_ALREADY_ACTIVE' }).after, 'keep');
   assert.strictEqual(e(409, { code: 'PREP_ABORTED' }).after, 'keep');
   assert.strictEqual(e(409, { code: 'PLAN_PENDING' }).after, 'closeReload');

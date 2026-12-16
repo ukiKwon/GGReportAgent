@@ -65,4 +65,6 @@ public class BidTarget {
     public String getBidSubjectName() { return bidSubjectName; } public void setBidSubjectName(String v) { bidSubjectName = v; }
     public String getBidCaseId() { return bidCaseId; } public void setBidCaseId(String v) { bidCaseId = v; }
     public String getBidTitle() { return bidTitle; } public void setBidTitle(String v) { bidTitle = v; }
+    private String instType;   // 12-16 — 조회 조인(INSTITUTIONS.TYPE), 읽기 전용. 목표 지정 팀 검사용
+    public String getInstType() { return instType; } public void setInstType(String v) { instType = v; }
 }

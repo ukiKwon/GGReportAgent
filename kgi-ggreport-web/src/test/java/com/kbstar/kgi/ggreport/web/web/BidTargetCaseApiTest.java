@@ -44,7 +44,10 @@ public class BidTargetCaseApiTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private BidTargetSettings settings;
 
-    @Before public void 스위치() { settings.setApprovalRequired(false); settings.setMultiSubject(true); }
+    @Before public void 스위치() {
+        settings.setApprovalRequired(false); settings.setMultiSubject(true);
+        com.kbstar.kgi.ggreport.web.support.TestTeams.assignLocal(jdbc, SALES);   // 12-16 — 팀 미배정은 목표 지정 불가, jongno 는 지자체
+    }
     @After public void 스위치_복구() { settings.setApprovalRequired(true); settings.setMultiSubject(false); }
 
     private static int y() { return Integer.parseInt(Times.todayKst().substring(0, 4)); }

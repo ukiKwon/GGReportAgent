@@ -10,6 +10,7 @@ import com.kbstar.kgi.ggreport.web.dto.MyWatchIn;
 import com.kbstar.kgi.ggreport.web.dto.TargetChangeIn;
 import com.kbstar.kgi.ggreport.web.service.ApprovalRequestService;
 import com.kbstar.kgi.ggreport.web.service.BidTargetService;
+import com.kbstar.kgi.ggreport.web.service.GoalTeamScope;
 import com.kbstar.kgi.ggreport.web.service.TargetLinkService;
 import com.kbstar.kgi.ggreport.web.support.TargetUiIds;
 import org.springframework.http.HttpStatus;
@@ -212,6 +213,7 @@ public class BidTargetController {
         else if ("WATCH_USER_DENIED".equals(c)) guard.denied(req, new ApiException(403, "bid-target watch user denied"));
         else if ("APPROVAL_SKIP_OFF".equals(c)) guard.denied(req, new ApiException(403, "bid-target approval skip off"));
         else if ("OUT_OF_DEPT".equals(c)) guard.denied(req, new ApiException(403, "bid-target out of department"));   // U2c
+        else if (GoalTeamScope.CODE.equals(c)) guard.denied(req, new ApiException(403, "bid-target goal out of team"));   // 12-16
     }
 
     /** 061 — 지도 ♥ 켬(멱등). map 조회 권한 + 등록 사용자(ACTIVE)면 누구나 — 자기 관심만 바뀐다. DETAIL 엔 번호·REV·구분 출처만. */

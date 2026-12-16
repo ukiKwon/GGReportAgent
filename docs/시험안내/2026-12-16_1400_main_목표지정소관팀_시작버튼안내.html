@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — 목표 지정 소관 팀·[제안 준비 시작] 노란 안내</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+code{background:#f0efeb;padding:0 4px;border-radius:2px}
+</style></head><body>
+<header><h1>목표 지정 소관 팀 · [제안 준비 시작] 노란 안내 시험 안내</h1><p>main 세션 · 2026-12-16 · 커밋 전(미커밋) · 계정: 공공기관팀 대리G 1655734 · 공공기관팀 대리F 4826153 · 김영업 3918264</p></header>
+<main>
+<div class="how"><span class="tag t-r">재기동</span> 서버가 바뀌었습니다. IntelliJ에서 8080 서버를 다시 실행한 뒤 <span class="tag t-f">Ctrl+F5</span>. 시험 전, 대리G 계정에 소속 팀(공공기관팀)이 배정돼 있어야 합니다(없으면 목표 지정이 전부 막히는 것이 새 규칙입니다).</div>
+
+<div class="c"><h2>1. 다른 팀 소관 기관은 '목표 지정 불가'</h2><div class="meta"><span class="tag t-r">재기동</span> 기관 종류로 소관 팀 자동 분류: 지자체=지자체팀, 공공기관·교육청·지방공기업=공공기관팀, 법원·대학·병원=각 팀</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>대리G → 입찰 현황 대시보드 → 지자체 기관(예: 성북구) 상세</td><td>기관 이름 옆 태그를 본다 → 눌러 본다</td><td>'목표 기관' 표시 대신 회색 점선 <code>목표 지정 불가</code> 태그. 눌러도 이동 없이 노란 안내(다른 팀 소관, [관심 기관 +]을 쓰라는 안내)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 화면 → 한국수치모델개발원(공공기관)</td><td>이름 옆 태그</td><td>'목표 기관 +' 또는 목표 칩이 정상. 지자체팀 소관으로 설정돼 있던 건이 아님을 확인</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>대리G → 지자체 기관 → [관심 기관 +]</td><td>눌러서 관심 등록 → 하단 [제안 준비 시작]</td><td>관심 등록은 막히지 않음. 제안 준비도 시작할 수 있음</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+
+<div class="c"><h2>2. 하단 단추는 [제안 준비 시작] 하나, 실패는 노란 안내</h2><div class="meta"><span class="tag t-f">Ctrl+F5</span></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>대리G → 대시보드 → 한국수치모델개발원 상세 하단 (이 건은 대리 A 담당)</td><td>[제안 준비 시작] 누르기</td><td>[사전준비 열기]가 아니라 [제안 준비 시작]. 눌러도 이동하지 않고 단추 바로 위에 노란 박스: "대리 A 담당으로 제안 준비가 진행 중이라 열 수 없습니다" + 문의 안내</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 건을 기관 상세 팝업(지도·현황판)에서</td><td>같은 단추</td><td>팝업 안에서도 단추 가까이에 노란 안내(맨 위로 스크롤하지 않아도 보임)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>대리 A 또는 영업팀장 계정</td><td>같은 단추</td><td>제안 준비 화면으로 정상 이동</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+
+<div class="c"><h2>3. 팀 미배정 직원 / 서버 거절</h2><div class="meta"><span class="tag t-r">재기동</span></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>관리자 화면에서 시험용 영업 계정의 소속 팀을 비워 둔 뒤 그 계정</td><td>어느 기관이든 목표 지정</td><td>모든 기관이 '목표 지정 불가'. 안내에 팀 배정 요청 문구(서버가 거절하면 같은 취지의 메시지)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>영업부장</td><td>목표 지정</td><td>제한 없음(예전과 같음)</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+<p class="meta">시험: 서버 4670건·화면 3178건 통과. 비상 시 서버 설정 <code>ggreport.bid-target.team-scope.enabled=false</code>로 옛 동작.</p>
+</main></body></html>

@@ -59,6 +59,7 @@ public class WatchBeginApiTest {
         openApproval.setForTest(false);
         watchSwitch.setForTest(Boolean.TRUE);
         targetSettings.setApprovalRequired(true);
+        com.kbstar.kgi.ggreport.web.support.TestTeams.assignLocal(jdbc, OWNER, ASSIGNEE);   // 12-16 — 팀 미배정은 목표 지정 불가, nowon·dobong 은 지자체
         TestGoals.seedThisYear(jdbc, GOAL_INST);
     }
 

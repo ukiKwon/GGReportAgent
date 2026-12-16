@@ -219,7 +219,7 @@ test('띠: 마감 전 카드 + 마감일 미확인 카드(무채색), 0곳이면
   assert.ok(hw.includes('접수 마감 전 <b>0</b>곳 · 선정 결과 대기 <b>1</b>곳'), hw);
   const one = dash.model([nrec('송파', 8, { receiveTo: plus(4) }), nrec('지남', 50, { receiveTo: plus(-5) })], TODAY);
   const h1 = dash.noticeBandHtml(one, '11|송파');
-  assert.ok(h1.includes('지금 공고가 난 기관') && h1.includes('접수 마감 전 <b>1</b>곳 · 선정 결과 대기 <b>1</b>곳'), h1);
+  assert.ok(h1.includes('지금 공고가 진행 중인 기관') && h1.includes('접수 마감 전 <b>1</b>곳 · 선정 결과 대기 <b>1</b>곳'), h1);
   assert.ok(h1.includes('db-nb-row one') && h1.includes('db-nb-aside') && h1.includes('id="db-nb-wait"'));
   assert.strictEqual((h1.match(/<button type="button" class="db-nb-card/g) || []).length, 1);
   assert.ok(h1.includes('aria-pressed="true"') && h1.includes('data-key="11|송파"'));

@@ -1029,6 +1029,29 @@
 - 다음 한 걸음: db/mysql 100번대 이후 파일과 SCHEMA_PROBES 대조 → 106(및 빠진 번호) 검사 추가 → node --test 통과.
 - 자세히: handoff/2026-12-15_summary.md `## Session 14:20`, handoff/agents/security/ 12-15 PUSH-GATE(c4) 보고 4절, 선례 handoff/2026-12-12_summary.md(NEXT 174).
 
+### 204. [담당: backend-dev-write·frontend-dev-write·security·qa-verifier] 공고 상태 기록 '공고 기간(시작·마감·미정)' + 판정 반영 — 사용자 12-16
+- 현재: 사용자 답 반영 완료(시작=공고 게시일·마감=접수 마감일 / 담당 값 우선 / 판정 바로 반영 / 기관 상세 공고 마감일과 한 값·순서 직접입력>기록>자료 / QA 상태로 가름 / QB 다시 미처리 / QC 추정만 가림). '담당자 판정→확인' 문구·'지금 공고가 진행 중인 기관' 띠 제목은 적용(미커밋). 서버 설계(116 마이그레이션·NoticePeriod·SubmitDue 병합)·시안 완료, 구현 전.
+- 다음 한 걸음: ①사용자가 시안 docs/design/2026-12-16_공고기간_시안.html 4가지 선택 + backend 열린 질문 3개(공고 종료도 확정 공고일로 볼지 / 지연+지난 날짜 저장 시 경고 / 제안 준비 목록 '입찰 예정일'도 기록 마감 쓸지) 답 ②화면규칙 3개 파일 갱신(handoff/agents/planner/2026-12-16_1111_ab9be2ec.md 7절) ③security 설계 검토(권한 범위·NOTICE_DUE_EXISTS 폐지) ④backend-dev-write(116·시험) → frontend-dev-write → qa → data-auditor → design_history 전/후 장.
+- 자세히: handoff/agents/planner/2026-12-16_1102_a2cb7688.md·1111_ab9be2ec.md, handoff/agents/design-reviewer/2026-12-16_1124_af69d93f.md, 서버 설계 보고 handoff/agents/backend-dev/ 12-16 a3f19d84.
+
+### 205. [담당: pm·qa-verifier·security·design-reviewer·planner] 목표 지정 소관 팀(기관 종류) + [제안 준비 시작] 노란 안내 — 사용자 12-16
+- 현재: 적용·시험 통과(서버 4670·화면 3178), **미커밋**. 규칙: 기관 종류→소관 팀 자동(지자체=지자체팀, 공공기관·교육청·지방공기업=공공기관팀, 법원·대학·병원=각 팀), 다른 팀 소관은 목표 지정만 막고 '목표 지정 불가' 태그(관심·사전준비는 자유). 팀 미배정 직원=목표 지정 불가, 영업부장=제한 없음, 빈 종류=공용. 하단 단추는 [제안 준비 시작] 하나, 실패는 노란 안내(db-warn). 스위치 `ggreport.bid-target.team-scope.enabled`.
+- 다음 한 걸음: ①사용자 시험(docs/시험안내/2026-12-16_1400_main_목표지정소관팀_시작버튼안내.html, 8080은 IntelliJ에서 재기동) ②qa-verifier 독립 검토·security(권한 자기신고 한계)·design-reviewer(노란 박스·점선 태그, DESIGN.md:63 예외, design_history 전/후) ③planner 화면규칙(입찰 공고 현황.md·00_공통.md) 갱신 ④운영 USERS.ORG_UNIT_CD 배정 점검 ⑤커밋은 경로 지정(dashboard.js·index.html은 다른 세션 변경 섞임: 공고 기간 204).
+- 보류 항목: 기관 종류가 빈 기관을 관리자가 바로잡는 수정 화면(별도 기획), tchange.js 모달 안 GOAL_OUT_OF_TEAM 전용 문구, /preps가 못 보는 건(can_view:false)을 목록에 주는 범위 재검토.
+- 자세히: handoff/agents/backend-dev/2026-12-16_1245_a101cab9.md, handoff/agents/frontend-dev/2026-12-16_1243_ad202d87.md.
+
+### 206. [담당: data-auditor → backend-dev(opus 설계: 판정) → design-reviewer → frontend-dev] AI 추정 공고 예정일 개선 — 사용자 12-16
+- 현재: 사용자 답(12-16) P1 지난 뒤에도 계속 경과로 셈(새 추정일은 '다음 추정'으로 참고만) / P2 비교군 = 같은 분류 > 협약 주기 > 만료 월 같은 기관 순으로 좁힘 / [AI 추정] 태그는 날짜 왼쪽. 팀 결정(권장 그대로): 자기 이력 2회+ 우선, 비교군 5곳+, 날짜 하나+범위는 말풍선, 태그 이름 'AI 추정' 통일(P3·P4·P5). P6(공고가 만료 몇 달 전 나오는지, 업무 사실)은 아직 미답 — 답 전엔 마지노선 표시 안 함.
+- 다음 한 걸음: data-auditor가 지난 공고 게시일 표본(분류×협약주기×만료월별 기관 수·회차 수) 집계 → backend-dev 설계(화면 effectiveBid와 서버 NoticeDueRules.expected 계산 순서 한 벌로 맞출지 포함) → 시안(태그·말풍선).
+- 자세히: handoff/agents/planner/2026-12-16_ 최신(a4349209) 4절①·5절 P1~P6·7절 이관.
+
+### 207. [담당: backend-dev(opus 설계: 묶음 쪽지) → security → design-reviewer → frontend-dev] '지연·재공고 대기'→'미정(지연·재공고 대기)' + 소관 팀 묶음 안내 — 사용자 12-16
+- 현재: 사용자 답(12-16) M1 이름 '미정(지연·재공고 대기)' / M5 날짜 적은 미정만 그날 지나면 다시 미처리, 날짜 없는 미정은 묶음 안내로만. 사용자 원문: 소관 팀에 한꺼번에 모아 주기적으로 안내. 팀 결정(권장 그대로): 소관 팀=기관 종류 기준 팀, 받는 사람=그 팀 영업 전원+부장 요약, 매주 월요일 '미정+미처리' 목록, 의견 본문 제외, 스위치 기본 꺼짐, 건별 쪽지는 꺼진 채 유지(M2·M3·M4·M6). 저장 코드값 DELAYED·지난 기록 불변.
+- 다음 한 걸음: 204(공고 기간) 구현 뒤 — 문구 일괄(logic.js 407, dashboard.js 873~902, overdue.js, portal.js, preptask.js, noticerec.js 134) + 묶음 쪽지 설계(1회 키=팀·주) → security.
+- 자세히: handoff/agents/planner/2026-12-16_ 최신(a4349209) 4절②·5절 M1~M6·8절 화면규칙 갱신안.
+
+- 204 추가 결정(12-16 오후): ①'공고 종료' 기록의 시작일도 실제 공고일(startKind에 CLOSED 포함) ②'입찰 예정일' 표기를 전부 '공고 예정일'로(제안 준비 현황 목록 포함, 값 변경 이력 남김) ③P6 답: 만료 후 공고 거의 없음 → 지자체·공공·법원만 마지노선 참고, 공공성 없는 기관은 공고 없음·수의계약 가능 전제(규칙 '사용자 답 12-16 오후' 절). 남은 질문: '지연+지난 날짜' 저장 경고는 M5 결정(다시 미처리)으로 해소.
+
 ### 208. [담당: 메인(나라장터 재수집) → data-auditor(sonnet) → planner] '담당자 확인 필요' 18곳 후속 — 12-16 (14·79 후속)
 - 현재: 웹·뉴스 재검색(12-16)으로 결과를 확인하지 못한 곳이 있다 — 지자체 18곳(광명·오산·하남·가평·양평·삼척·양양·부여·정읍·진안·목포·담양·해남·경주·영천·문경·경산·청송, 하동은 차기 공고 진행 중)과 비지자체 18곳. 화면에는 '담당자 확인 필요'·[뉴스 기사]로 표시(7d824034). 마감 지난 순: 특구재단·한국체대(12-08)·섬진흥원(12-04)·영월의료원·강원과학관(12-01).
 - 다음 한 걸음: ①메인이 나라장터 개찰·낙찰을 다시 수집(collector results) → data-auditor가 비지자체 낙찰자 대조 ②지자체는 NEXT 209(eminwon)와 지방재정365 '금고 협력사업비 공개'(약정 개시 30일 안, 2027-01-30경)로 재조사 ③planner가 확인 대상 선별 기준·기관명 완전 일치 규칙(KEIT↔KISTEP 혼입 방지) 정함.

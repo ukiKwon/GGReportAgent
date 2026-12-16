@@ -81,6 +81,13 @@ public class BidTargetSettings {
         }
     }
 
+    private volatile boolean teamScope = true;
+
+    /** 사용자 12-16 — 기관 종류 기준 목표 지정 팀 검사. 끄면 옛 동작(팀 무관). 키가 없으면 켬. */
+    @Value("${ggreport.bid-target.team-scope.enabled:true}")
+    public void setTeamScope(boolean v) { teamScope = v; }   // 시험도 이 setter 로 바꾸고 finally 에서 true 로 되돌린다
+    public boolean isTeamScope() { return teamScope; }
+
     public boolean isApprovalRequired() { return approvalRequired; }
     public boolean isCarryEnabled() { return carryEnabled; }
 

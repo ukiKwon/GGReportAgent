@@ -60,7 +60,7 @@ test('popupHtml(11-19 저녁 4-4·11-25): 머리 줄 [주버튼] ┃ [×] 순서
   const off = dash.popupHtml(it, { act: 'confirm', role: '영업팀', today: TODAY, nameId: 'dm-name', goal: true });   // 지도 팝업·포털 상세 등 현황판 밖
   assert.ok(off.bar.indexOf('id="db-cf"') < 0 && off.bar.indexOf('id="db-board"') > 0 && off.bar.indexOf('목표 기관</span>') > 0 && off.bar.indexOf('id="db-board"') < off.bar.indexOf('class="dm-sep"') && off.note === '');
   const op = dash.popupHtml(it, { act: 'open', today: TODAY });
-  assert.ok(op.bar.indexOf('id="db-open"') < op.bar.indexOf('id="dm-close"') && op.note.indexOf('이미 제안 사전준비가 진행 중입니다.') > 0);
+  assert.ok(op.bar.indexOf('id="db-open"') < op.bar.indexOf('id="dm-close"') && op.note.indexOf('이미 진행 중인 건이 있습니다. 누르면 그 건을 엽니다.') > 0);
   const ro = dash.popupHtml(it, { act: 'none', role: '디자이너', readOnly: true, today: TODAY });
   assert.ok(ro.bar.indexOf('dm-edit') < 0 && ro.bar.indexOf('db-next') < 0 && ro.bar.indexOf('id="dm-close"') > 0);
   assert.ok(dash.paneHtml(it, { act: 'confirm', today: TODAY }).indexOf('<div class="db-act"><div class="db-act-row"><button type="button" id="db-board" aria-label="가람시청 목표/관심 기관 설정에서 열기">목표/관심 기관 설정에서 열기</button><span class="db-why">') > 0);

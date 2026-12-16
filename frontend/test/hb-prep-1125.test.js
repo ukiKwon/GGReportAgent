@@ -113,7 +113,7 @@ test('열람 규칙: can_view false인 사전준비 건은 이동하지 않고 �
   assert.strictEqual(goPrepFn({ bid_case_id: 1 }), true);   // can_view 없음 = 기존 동작
   // 호출부 문구 배선(소스)
   assert.ok(src('js/kbboard.js').indexOf('prepFailMsg(s.e.id,') > 0 && src('js/kbboard.js').indexOf('prepFailMsg(e.id,') > 0);
-  assert.ok((D.match(/prepNoViewMsg\(p,/g) || []).length >= 2);
+  assert.ok((D.match(/startHint\('noview'/g) || []).length >= 3);
 });
 
 test('B 배선: 툴바 마크업·위치·페인트·꺼짐 클릭·확인 상자·409·성공 이동', function () {

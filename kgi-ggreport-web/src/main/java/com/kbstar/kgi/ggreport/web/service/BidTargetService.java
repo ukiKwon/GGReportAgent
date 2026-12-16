@@ -118,6 +118,24 @@ public class BidTargetService {
         if (!scope.mayDirect(me, inst, owners)) throw detail(403, "OUT_OF_DEPT", OUT_OF_DEPT_MSG, null);
     }
 
+    /** 사용자 12-16 — 기관 종류로 정한 소관 팀 밖이면 목표 지정(새 목표·관심→목표) 403 GOAL_OUT_OF_TEAM. 관심·사전준비는 부르지 않는다. 잠금 안. */
+    void requireGoalTeam(SysUser u, String instType) {
+        if (settings.isTeamScope() && !GoalTeamScope.mayGoal(u, instType)) throw detail(403, GoalTeamScope.CODE, GoalTeamScope.noTeam(u) ? GoalTeamScope.NO_TEAM_MSG : GoalTeamScope.MSG, null);
+    }
+
+    /** TargetChangeService 상신용 — 기관 잠금(lockAll) 뒤 종류를 읽는다. */
+    void requireGoalTeam(String empNo, String inst) {
+        if (!settings.isTeamScope()) return;
+        BankContractInst ref = mapper.selectInstitution(inst);
+        requireGoalTeam(users.selectByEmpNo(empNo), ref == null ? null : ref.getType());
+    }
+
+    /** 승인 반영용 — 요청 뒤 요청자 팀·기관 종류가 바뀌었을 수 있다. 결재자에게는 409(상태 변화)로 알린다. */
+    void requireGoalTeamAtApprove(String requesterEmp, String inst) {
+        try { requireGoalTeam(requesterEmp, inst); }
+        catch (ApiException e) { throw detail(409, GoalTeamScope.CODE, GoalTeamScope.APPROVE_MSG, null); }
+    }
+
     static ApiException pendingConflict(BidTarget cur) { return conflict("CHANGE_PENDING", BidTargetKeys.TARGET_PENDING_MSG, cur); }
 
     static final String PREP_ACTIVE_MSG = "제안을 준비 중인 기관은 목표 기관에서 제외하거나 관심 기관으로 옮길 수 없습니다. 제안 준비 화면에서 중단한 뒤 다시 하세요.";
@@ -197,6 +215,8 @@ public class BidTargetService {
         // NEXT 125 — 목표 건 줄: 이은 공고(명시·추정)·건 상태·펼침 줄 값. /preps 열람 범위(영업 계열·디자이너)에만 제안 건 값을 싣는다(security 11절 4)
         SysUser viewer = users.selectByEmpNo(empNo);
         boolean seePrep = viewer != null && Teams.isSalesFamily(viewer.getRole());
+        boolean teamOn = edit && settings.isTeamScope();
+        SysUser scopeUser = teamOn ? viewer : null;   // null = 제한 없음
         List<BidTarget> goals = mapper.selectActiveByYear(year);
         List<TargetCaseRef> caseList = mapper.selectCasesForYear(year);
         Map<String, TargetCaseRef> cases = new HashMap<String, TargetCaseRef>();
@@ -226,6 +246,7 @@ public class BidTargetService {
             Map<String, Object> v = view(t, false, edit);
             v.put("edited_by_other", editedByOther(t));
             v.put("can_cancel", edit);
+            v.put("in_team_scope", scopeUser == null || GoalTeamScope.mayGoal(scopeUser, t.getInstType()));   // 12-16 — scopeUser null = 제한 없음(스위치 끔·쓰기 자격 없음). false = 다른 팀 소관 종류(기존 목표는 그대로, 표시만)
             // 사용자 11-26 ④ — 현 금고 은행은 금고 건에만, 그 순위 줄로(1·2금고 건은 그 순위만, 단수·주거래·기타·미정은 전체). 금고 밖 = null
             List<BankContract> rl = main ? BidTargetKeys.linesFor(l, t.getAimRankCd()) : null;
             v.put("bank", main ? BankYears.summary(rl, today) : null);
@@ -283,6 +304,7 @@ public class BidTargetService {
             Map<String, Object> v = view(t, false, edit);
             v.put("edited_by_other", editedByOther(t));
             v.put("can_cancel", edit);
+            v.put("in_team_scope", scopeUser == null || GoalTeamScope.mayGoal(scopeUser, t.getInstType()));   // 12-16
             v.put("bank", BankYears.summary(l, today));
             v.put("next_term_to", BidTargetRules.nextTermTo(l, today));
             v.put("change_mode", edit ? "DIRECT" : null);
@@ -303,6 +325,7 @@ public class BidTargetService {
         out.put("pending_goal_items", pendingGoalItems(pendAll, year));   // NEXT 114 — 줄이 없는 기관의 '목표 기관 결재 대기' 표시용(팀 공유)
         out.put("watch_prep_enabled", watchSwitch.isOn());                              // 140 C3'-3 — 관심 기관 제안 준비 스위치(화면은 true 일 때만 새 흐름)
         out.put("goal_change_mode", goalMode);                                          // 목표 넣기 버튼: DIRECT|APPROVAL|null
+        out.put("goal_scope", GoalTeamScope.view(viewer, teamOn));   // 12-16 — 화면은 rec.type 이 blocked_types 에 있으면 '목표 지정 불가'
         out.put("approval_skip_on", settings.isApprovalSkip());                         // NEXT 140 — '시연 모드: 결재 건너뛰기 켜짐' 표시(전원)
         out.put("approval_skip_available", settings.isApprovalSkip() && "APPROVAL".equals(goalMode));   // 확인 상자 체크박스를 보일지
         out.put("value_edit_mode", edit ? "DIRECT" : null);                            // 목표 구분·메모 고치기: 쓰기 자격자는 결재 없이(NEXT 114)
@@ -470,6 +493,7 @@ public class BidTargetService {
         String kind = cur == null ? BidTargetRules.kind(in.getKindCd()) : BidTargetRules.kindOf(cur);
         if (cur != null && in.getKindCd() != null && !kind.equals(BidTargetRules.kind(in.getKindCd()))) throw ApiException.badRequest(KIND_EDIT_MSG);
         boolean watch = BidTargetRules.KIND_WATCH.equals(kind);
+        if (cur == null && !watch) requireGoalTeam(users.selectByEmpNo(actor.getEmpNo()), ref.getType());   // 12-16 — 새 목표만(관심·고치기는 그대로)
         // NEXT 125 — 금고 순위가 건 키라 스위치가 켜지면 넣을 때 고른다(1금고·2금고). 꺼짐 = 옛 063 규칙(넣을 때 금고 방식은 비운다, 관심은 parseWatch 가 400)
         if (cur == null && !watch && !settings.isMultiSubject()) BidTargetRules.requireNoAimOnAdd(in.getAimRankCd());
         if (watch && BidTargetKeys.subjectGiven(in.getBidSubjectCd(), in.getBidSubjectEtc())) throw ApiException.badRequest(BidTargetKeys.WATCH_SUBJECT_MSG);
@@ -562,6 +586,7 @@ public class BidTargetService {
         LocalDate today = today();
         int thisYear = today.getYear();
         boolean toWatch = BidTargetRules.KIND_WATCH.equals(to);
+        if (!toWatch) requireGoalTeam(users.selectByEmpNo(actor.getEmpNo()), ref.getType());   // 12-16 — 관심→목표
         Integer year = BidTargetRules.moveYear(in.getTargetYear(), toWatch, thisYear);
         if (toWatch) checkWatchOverlap(inst, no, actor.getEmpNo());
         else {

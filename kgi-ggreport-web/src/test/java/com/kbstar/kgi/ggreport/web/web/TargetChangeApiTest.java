@@ -49,6 +49,8 @@ public class TargetChangeApiTest {
         settings.setApprovalRequired(true);
         settings.setCarryEnabled(true);
         settings.setApprovalSkip(false);   // NEXT 140
+        // 12-16 — 팀 미배정 영업 직원은 목표 지정 불가(GoalTeamScope). 시험 기관은 모두 지자체 → 지자체팀 배정(롤백으로 원복). 부장은 제한 없음
+        com.kbstar.kgi.ggreport.web.support.TestTeams.assignLocal(jdbc, SALES, LEAD, LEAD2);
     }
     @After public void 설정_복구() {
         settings.setApprovalSkip(false);   // NEXT 140

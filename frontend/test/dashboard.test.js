@@ -602,10 +602,10 @@ test('actionKind: watchStart면 공고 판정과 무관하게 start, 꺼짐·사
   assert.strictEqual(dash.actionKind(r, { serverMode: false, role: '영업팀' }, [], stubPrep, on), 'unavailable');
 });
 
-test('actHtml/actParts(start): A안 제안 사전준비 시작 단추, 보조 안내는 단추 옆, 비목표는 확인 상자([확인]·[취소])', function () {
+test('actHtml/actParts(start): A안 제안 준비 시작 단추, 보조 안내는 단추 옆, 비목표는 확인 상자([확인]·[취소])', function () {
   const it = dash.model([rec('공주시청', '11', 40)], TODAY).upcoming[0];
   const non = dash.actHtml(it, { act: 'start', startWhy: dash.START_WHY.later });
-  assert.ok(non.indexOf('id="db-start"') >= 0 && non.indexOf('db-start-goal') < 0 && non.indexOf('>제안 사전준비 시작</button><span class="db-why">') >= 0 && non.indexOf('db-board') < 0);
+  assert.ok(non.indexOf('id="db-start"') >= 0 && non.indexOf('db-start-goal') < 0 && non.indexOf('>제안 준비 시작</button><span class="db-why">') >= 0 && non.indexOf('db-board') < 0);
   assert.ok(dash.actHtml(it, { act: 'start', goal: true }).indexOf('db-start db-start-goal') >= 0);
   const box = dash.actHtml(it, { act: 'start', startConfirm: true });
   assert.ok(box.indexOf('관심 기관으로 등록하고 제안 사전준비를 바로 시작합니다.</span>') >= 0 && box.indexOf('id="db-start-ok">확인</button>') >= 0 && box.indexOf('id="db-start-cancel">취소</button>') >= 0 && box.indexOf('id="db-start"') < 0);

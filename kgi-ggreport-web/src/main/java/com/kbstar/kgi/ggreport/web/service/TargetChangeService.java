@@ -255,6 +255,7 @@ public class TargetChangeService {
             p.subject = s[0]; p.subjectEtc = s[1];
             BidTargetKeys.requireRankFits(p.subject, p.aim);
             if (BidSubjects.MAIN_BANK.equals(p.subject) && p.toYear.intValue() == thisYear) p.warnCd = warnFor(p.inst, today, p.tag);
+            targets.requireGoalTeam(requesterEmp, p.inst);   // 12-16 — 403 GOAL_OUT_OF_TEAM(입력 400 뒤, 결재 중 409 앞)
             targets.requireNoGoalRequest(p.inst, p.subject, p.subjectEtc, p.aim, p.toYear, requesterEmp);   // 140 C3'-2 — 금고별 목표 결재 하나(상신·바로 반영·시연 공통, SLOT_PENDING 보다 먼저)
             return p;
         }
@@ -313,6 +314,7 @@ public class TargetChangeService {
                 p.aim = mainTo ? cur.getAimRankCd() : null; p.aimEtc = mainTo ? cur.getAimRankEtc() : null;
                 p.tag = cur.getTagCd();   // 072 security 3 — 관심 행의 지금 구분을 요청 항목에 스냅샷(반영은 행의 구분을 그대로 잇는다 — write 는 p.tag 를 쓰지 않는다)
                 if (mainTo && p.toYear.intValue() == thisYear) p.warnCd = warnFor(p.inst, today, cur.getTagCd());
+                targets.requireGoalTeam(requesterEmp, p.inst);   // 12-16
                 targets.requireNoGoalRequest(p.inst, p.subject, p.subjectEtc, p.aim, p.toYear, requesterEmp);   // 140 C3'-2 — 금고별 목표 결재 하나(ADD 와 같은 자리)
                 return p;
             }
@@ -489,6 +491,7 @@ public class TargetChangeService {
         switch (p.op) {
             case OP_ADD:
             case OP_EDIT: {
+                if (OP_ADD.equals(p.op)) targets.requireGoalTeamAtApprove(requesterEmp, p.inst);   // 12-16 — 승인 때 다시(409)
                 String tag = BidTargetRules.tagMigrated(x.getTagCd());   // 072 — 대기 중 옛 REGAIN 은 신규 입찰(NEW)로 반영, 요청 항목(문서)은 그대로
                 if (tag != null && !codes.enabled(BidTargetRules.G_TAG, tag)) throw invalid("태그가 더 이상 쓰이지 않습니다.", p.cur);   // 11-25 — 구분 비움(NULL) 허용
                 // 기존 건 고치기는 스위치가 꺼져도 승인된다(security ②ⓑ) — 새로 만들 때만 꺼짐을 막는다
@@ -524,6 +527,7 @@ public class TargetChangeService {
                 targets.requireNoActivePrep(p.inst, BidTargetService.PREP_ACTIVE_APPROVE_MSG);   // 11-27 PREP_ACTIVE(결재자용 문장)
                 return p;
             default: {   // TO_GOAL
+                targets.requireGoalTeamAtApprove(requesterEmp, p.inst);   // 12-16
                 p.toYear = x.getToYear();
                 if (p.toYear == null || p.toYear.intValue() < thisYear) throw BidTargetService.conflict("YEAR_PASSED", YEAR_PASSED_MSG, p.cur);
                 if (!codes.enabled(BidSubjects.GROUP, p.subject) || (!targets.multiSubject() && !BidSubjects.MAIN_BANK.equals(p.subject))) {
