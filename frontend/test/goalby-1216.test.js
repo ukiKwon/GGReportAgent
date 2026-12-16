@@ -75,3 +75,10 @@ test('배선·CSS: 다른 팀 목표는 제안 준비 현황으로 보내지 않
     assert.ok(rule && !/#[0-9a-fA-F]{3,6}\b/.test(rule), sel);
   });
 });
+
+test('종류로 환산한 설정 팀에는 추정 표시를 붙인다', function () {
+  assert.deepStrictEqual(dash.goalByOf({ set_by_own_team: false, set_by_dept_name: '가상부서', set_by_team_name: '가상팀', set_by_basis: 'TYPE_OWNER' }),
+    { other: true, label: '가상부서 가상팀 (기관 종류로 추정)' });
+  assert.deepStrictEqual(dash.goalByOf({ set_by_own_team: false, set_by_dept_name: '가상부서', set_by_team_name: '가상팀', set_by_basis: 'SETTER' }),
+    { other: true, label: '가상부서 가상팀' });
+});

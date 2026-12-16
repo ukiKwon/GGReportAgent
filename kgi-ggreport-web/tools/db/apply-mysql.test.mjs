@@ -8,7 +8,7 @@ import {
   parseMigrationName, normalizeVersion, sortMigrations, checksum,
   planMigrations, parseArgs, parseAppliedRows, insertSql,
   escapeOptionValue, buildOptionsFileContent, buildMysqlArgs, withOptionsFile,
-  planMark, SCHEMA_PROBES, sweepStaleTempDirs,
+  planMark, SCHEMA_PROBES, sweepStaleTempDirs, sqlList,
   normalizeSql, isCommentOnlyChange, updateChecksumSql, repairConfirmPhrase,
 } from './apply-mysql.mjs';
 
@@ -172,7 +172,7 @@ test('SCHEMA_PROBES: 실제 db/mysql 에 있는 번호만, 쿼리는 SELECT 한 
   }
 });
 
-test('SCHEMA_PROBES: 047~060 중 파일이 있는 번호는 모두 검사가 있고, 파일의 CREATE TABLE 표를 전부 포함한다', () => {
+test('SCHEMA_PROBES: 047 이후 파일은 모두 검사가 있고, 파일의 CREATE TABLE 표를 전부 포함한다', () => {
   const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src/main/resources/db/mysql');
   const files = readdirSync(dir).filter((n) => /^\d{3}_.*\.sql$/.test(n));
   for (const f of files) {
@@ -184,6 +184,36 @@ test('SCHEMA_PROBES: 047~060 중 파일이 있는 번호는 모두 검사가 있
       assert.ok(SCHEMA_PROBES[v].includes(`'${m[1].toUpperCase()}'`), `${f}: 표 ${m[1]} 가 검사에 없음`);
     }
   }
+});
+
+test('SCHEMA_PROBES: 107은 두 칸과 두 CHECK를 모두 확인한다', () => {
+  const sql = SCHEMA_PROBES['107'];
+  for (const name of ['STOP_KIND_CD', 'END_REASON_CD', 'CK_BPL_STOP_KIND', 'CK_BPL_END_REASON']) {
+    assert.ok(sql.includes(`'${name}'`), name);
+  }
+  assert.ok(sql.includes("CONSTRAINT_TYPE='CHECK'"));
+});
+
+test('SCHEMA_PROBES: 이름 변경은 110·113의 모든 복사 칸을 검사한다', () => {
+  const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src/main/resources/db/mysql');
+  for (const file of ['110_acct_names_alpha_refs.sql', '113_acct_names_lead.sql']) {
+    const sql = SCHEMA_PROBES[file.slice(0, 3)];
+    const ddl = readFileSync(path.join(dir, file), 'utf8');
+    for (const m of ddl.matchAll(/^UPDATE (\w+) X JOIN T\d+_MAP M ON X\.(\w+) = M\.OLD_NAME/gm)) {
+      assert.ok(sql.includes(`FROM ${m[1]} WHERE ${m[2]} COLLATE utf8mb4_bin`), `${file}: ${m[1]}.${m[2]}`);
+    }
+    for (const m of ddl.matchAll(/\('([^']+)', '[^']+'\)/g)) {
+      assert.ok(sql.includes(`'${m[1]}'`), `${file}: ${m[1]}`);
+    }
+  }
+  assert.ok(SCHEMA_PROBES['109'].includes("'부부장 A','팀장 C'"));
+  assert.ok(SCHEMA_PROBES['109'].includes("'부부장 B','팀장 D'"));
+});
+
+test('sqlList: 작은따옴표와 역슬래시가 있는 값도 문자열 리터럴 안에 둔다', () => {
+  assert.equal(sqlList(["O'Neil", 'plain']), "'O''Neil','plain'");
+  assert.equal(sqlList(['a\\b']), "'a\\\\b'");
+  assert.equal(sqlList([]), '');
 });
 
 test('planMark: 047 이후 번호도 검사가 있어 targets 로 잡힌다(052 포함)', () => {

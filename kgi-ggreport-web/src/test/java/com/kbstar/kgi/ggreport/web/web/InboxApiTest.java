@@ -297,7 +297,7 @@ public class InboxApiTest {
     public void inbox가_확정_날짜를_바꾸면_확정_0_출처_NULL_이력은_inbox_apply() throws Exception {
         String name = "이력반입구청";
         String created = mockMvc.perform(post("/institutions").header("X-Emp-No", MEMBER)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"name_ko\":\"" + name + "\",\"type\":\"자치구\"}"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name_ko\":\"" + name + "\",\"type\":\"지자체\"}"))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         String id = json.readTree(created).path("institution_id").asText();
         MockHttpServletResponse p = mockMvc.perform(put("/institutions/" + id).header("X-Emp-No", MEMBER)

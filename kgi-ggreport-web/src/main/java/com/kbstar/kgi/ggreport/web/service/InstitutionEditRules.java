@@ -53,6 +53,9 @@ final class InstitutionEditRules {
         List<Change> out = new ArrayList<>();
         plain(out, "REGION_CODE", cur.getRegionCode(), upd.present("regionCode"), upd.getRegionCode());
         maxLen(upd.present("type"), upd.getType(), TYPE_MAX, "기관 유형은 " + TYPE_MAX + "자 이내여야 합니다.");
+        if (upd.present("type") && !Objects.equals(cur.getType(), upd.getType())) {
+            upd.setType(InstitutionKinds.require(upd.getType()));
+        }
         maxLen(upd.present("lastBid"), upd.getLastBid(), LAST_BID_MAX, "최근 입찰 정보는 " + LAST_BID_MAX + "자 이내여야 합니다.");
         plain(out, "TYPE", cur.getType(), upd.present("type"), upd.getType());
         plain(out, "LAST_BID", cur.getLastBid(), upd.present("lastBid"), upd.getLastBid());

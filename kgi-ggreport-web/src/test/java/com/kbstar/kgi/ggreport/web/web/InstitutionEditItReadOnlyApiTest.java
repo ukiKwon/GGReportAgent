@@ -50,7 +50,7 @@ public class InstitutionEditItReadOnlyApiTest {
 
     private String createdId(String name) throws Exception {
         String text = mockMvc.perform(post("/institutions").header(Actor.HEADER, SALES)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"name_ko\":\"" + name + "\",\"type\":\"자치구\"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name_ko\":\"" + name + "\",\"type\":\"지자체\"}"))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         return JSON.readTree(text).path("institution_id").asText();
     }
@@ -63,12 +63,12 @@ public class InstitutionEditItReadOnlyApiTest {
 
     private int postNew(String emp, String name) throws Exception {
         return mockMvc.perform(post("/institutions").header(Actor.HEADER, emp)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"name_ko\":\"" + name + "\",\"type\":\"자치구\"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name_ko\":\"" + name + "\",\"type\":\"지자체\"}"))
                 .andReturn().getResponse().getStatus();
     }
 
     private int importCsv(String emp) throws Exception {
-        String csv = "기관명,기관구분,지역코드,입찰주기,지난입찰일,입찰예상일\n전산반입구청,자치구,11130,3,2024-02-02,2027-02-02\n";
+        String csv = "기관명,기관구분,지역코드,입찰주기,지난입찰일,입찰예상일\n전산반입구청,지자체,11130,3,2024-02-02,2027-02-02\n";
         return mockMvc.perform(multipart("/institutions/import")
                         .file(new MockMultipartFile("file", "표.csv", "text/csv", csv.getBytes(StandardCharsets.UTF_8)))
                         .header(Actor.HEADER, emp))

@@ -441,7 +441,9 @@
     const own = t.set_by_own_team;
     if (own === true) return null;
     if (own !== false && t.in_team_scope !== false) return null;
-    return { other: true, label: own === false ? [s(t.set_by_dept_name), s(t.set_by_team_name)].filter(Boolean).join(' ') : '' };
+    let label = own === false ? [s(t.set_by_dept_name), s(t.set_by_team_name)].filter(Boolean).join(' ') : '';
+    if (label && t.set_by_basis === 'TYPE_OWNER') label += ' (기관 종류로 추정)';
+    return { other: true, label: label };
   };
   // 순수: 이미 목표인 기관을 다른 팀이 설정했을 때의 차분한 정보 줄(노랑 아님). 사용자 12-16: 관심 기관으로 등록하면 제안 사전준비를 시작할 수 있다고 안내.
   dash.goalByNoteHtml = function (m, id) {

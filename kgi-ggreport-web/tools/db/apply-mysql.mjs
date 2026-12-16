@@ -186,6 +186,36 @@ const hasCodes = (group, codes) => `(SELECT COUNT(*) FROM COMMON_CODE WHERE CODE
 const hasIndex = (table, index) => `(SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND UPPER(TABLE_NAME)='${table}' AND UPPER(INDEX_NAME)='${index}')>=1`;
 const probe = (...conds) => `SELECT IF(${conds.join(' AND ')},1,0);`;
 
+// 110·113이 갱신하는 이름 복사 칸. 본문·JSON은 해당 SQL도 바꾸지 않는다.
+const NAME_COPY_COLUMNS = [
+  'TASKS.ASSIGNEE', 'TASKS.APPROVER', 'TASKS.FINAL_APPROVER', 'MESSAGES.AUTHOR',
+  'NOTIFICATIONS.RECIPIENT', 'NOTIFICATIONS.SENDER', 'CHAT_MESSAGES.AUTHOR',
+  'BID_CASES.FINALIZED_BY', 'NOTICE_FOLLOWUP.HANDLER_NAME', 'NOTICE_ROUND_LOG.HANDLER_NAME',
+  'INST_BANK_CONTRACT.EDITOR_NAME', 'INST_BID_TARGET.OWNER_NAME', 'INST_BID_TARGET.EDITOR_NAME',
+  'BID_PREP_CHECK.ACTOR_NAME', 'INST_BID_TARGET_REQ_ITEM.OWNER_NAME', 'INST_BID_TARGET_REQ_ITEM.REQUESTER_NAME',
+  'INST_BID_TARGET_REQ_ACT.ACTOR_NAME', 'INST_BID_TERM.EDITOR_NAME', 'BID_PREP_PLAN.ACTOR_NAME',
+  'BID_PREP_STAGE.ACTOR_NAME', 'BID_PREP_CMT_SET.ACTOR_NAME', 'BID_PREP_CMT_MEMO.ACTOR_NAME',
+  'BID_EVENT_SCHED.ACTOR_NAME', 'INST_TERM_CYCLE.EDITOR_NAME', 'BID_PREP_LOST_FINISH.ACTOR_NAME',
+];
+const noCopiedNames = (names) => NAME_COPY_COLUMNS.map((target) => {
+  const [table, column] = target.split('.');
+  return `(SELECT COUNT(*) FROM ${table} WHERE ${column} COLLATE utf8mb4_bin IN (${sqlList(names)}))=0`;
+});
+const ALPHA_NAMES = [
+  ['3918264', '대리 A'], ['4482971', '대리 B'], ['1857403', '대리 C'], ['9164830', '대리 D'],
+  ['2537194', '대리 E'], ['5047192', '과장 A'], ['6295038', '과장 B'], ['9026715', '과장 C'],
+  ['2674805', '부장 A'], ['3806152', '부장 B'], ['6731049', '부장 C'], ['4159283', '팀장 A'],
+  ['5823617', '팀장 B'], ['5640327', '부부장 A', '팀장 C'], ['8892046', '부부장 B', '팀장 D'],
+  ['7130526', '사원 A'], ['1290574', '대표 A'], ['1473958', '본부장 A'], ['6942815', '계장 A'],
+];
+const OLD_ALPHA_NAMES = [
+  '김영업', '1대리', '이영업', '2과장', '박영업', '3부장', '박디자이너', '4사원',
+  '권전산', '5대리', '오전산', '6과장', '정예산', '7대리', '한예산', '8과장',
+  '김대표', '9대표', '조본부장', '10본부장', '안재원', '11부부장', '정사업', '12부장',
+  '강법원', '13팀장', '유병원', '14팀장', '하법원', '15대리', '구병원', '16대리',
+  '탁병원', '17계장', '남전산', '18부장', '조은우', '19부부장',
+];
+
 /** --mark-applied 가 '정말 적용돼 있나'를 확인하는 번호별 검사(결과 1이면 통과). 검사가 없는 번호는 기록하지 않는다 — 새 파일을 손으로 적용할 일이 있으면 여기에 한 줄 추가. */
 export const SCHEMA_PROBES = {
   '033': "SELECT IF(COUNT(*)>=1,1,0) FROM ROLE_MENUS WHERE ROLE='전산팀장' AND MENU='admin';",   // 데이터 증거(관리자가 끈 뒤에도 행은 남는다)
@@ -254,6 +284,22 @@ export const SCHEMA_PROBES = {
   // NEXT 178 — 코드 1행 + 채우기 조건에 남은 건 0(INSERT 만 하는 파일이라 099 와 같은 방식)
   '105': probe(hasCodes('PREP_EVENT', ['WRITE_START_ASSIGN']),
     "(SELECT COUNT(*) FROM BID_PREP P WHERE P.STATE_CD IN ('IN_PROGRESS','APPROVAL_PENDING','WRITABLE','WRITING') AND P.ORIGIN_CD='GOAL' AND ((EXISTS (SELECT 1 FROM BID_IT_ASSIGNMENT A WHERE A.BID_CASE_ID=P.BID_CASE_ID AND A.ACTIVE_YN=1 AND A.KIND_CD IN ('IT','DS')) AND NOT EXISTS (SELECT 1 FROM TASKS T WHERE T.BID_CASE_ID=P.BID_CASE_ID AND T.TEAM='영업')) OR (EXISTS (SELECT 1 FROM BID_IT_ASSIGNMENT A WHERE A.BID_CASE_ID=P.BID_CASE_ID AND A.ACTIVE_YN=1 AND A.KIND_CD='IT') AND NOT EXISTS (SELECT 1 FROM TASKS T WHERE T.BID_CASE_ID=P.BID_CASE_ID AND T.TEAM='전산'))))=0"),
+  // NEXT 203 — 100번대 누락 보완. 109는 선택 시드 계정 부재와 113의 후속 이름을 허용한다.
+  '106': probe(hasTables(['INST_TERM_CYCLE'])),
+  '107': probe(hasColumns('BID_PREP_LOG', ['STOP_KIND_CD', 'END_REASON_CD']),
+    "(SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND UPPER(TABLE_NAME)='BID_PREP_LOG' AND CONSTRAINT_TYPE='CHECK' AND UPPER(CONSTRAINT_NAME) IN ('CK_BPL_STOP_KIND','CK_BPL_END_REASON'))=2"),
+  '108': probe(hasTables(['BID_PREP_LOST_FINISH'])),
+  '109': probe(...ALPHA_NAMES.map(([emp, ...names]) =>
+    `(SELECT COUNT(*) FROM USERS WHERE EMP_NO='${emp}' AND (NAME IS NULL OR NAME COLLATE utf8mb4_bin NOT IN (${sqlList(names)})))=0`)),
+  // 참조 행이 없으면 UPDATE가 불필요한 상태도 허용한다(099와 같은 원칙).
+  '110': probe(...noCopiedNames(OLD_ALPHA_NAMES)),
+  '111': probe(hasTables(['USER_TODAY_PIN'])),
+  '113': probe("(SELECT COUNT(*) FROM USERS WHERE EMP_NO='5640327' AND (NAME IS NULL OR NAME COLLATE utf8mb4_bin<>'팀장 C'))=0",
+    "(SELECT COUNT(*) FROM USERS WHERE EMP_NO='8892046' AND (NAME IS NULL OR NAME COLLATE utf8mb4_bin<>'팀장 D'))=0",
+    ...noCopiedNames(['부부장 A', '부부장 B'])),
+  '114': probe("(SELECT COUNT(*) FROM PREP_TASK_DEF WHERE TASK_CD='T4' AND READY_YN=1)=1"),
+  '115': probe("(SELECT COUNT(*) FROM ORG_UNIT WHERE UNIT_CD='T_BIZ_UNIV' AND UNIT_LEVEL='TEAM' AND PARENT_CD='D_INST_BIZ' AND FUNC_CD='SALES')=1",
+    "(SELECT COUNT(*) FROM ORG_UNIT WHERE UNIT_CD='T_BIZ_HOSP' AND UNIT_NAME='병원팀')=1"),
   // 12-16 공고 기간 — 칸 8개 존재
   '116': probe(hasColumns('NOTICE_ROUND_LOG', ['NOTICE_START_DATE', 'NOTICE_START_TBD', 'NOTICE_END_DATE', 'NOTICE_END_TBD', 'PREV_NOTICE_START_DATE', 'PREV_NOTICE_START_TBD', 'PREV_NOTICE_END_DATE', 'PREV_NOTICE_END_TBD'])),
 };
@@ -360,7 +406,9 @@ const ORG_REQUIRES = ['080', '081', '082'];
 export const L01_EMP_NOS = ['1290574', '3806152', '6731049', '4159283', '5823617', '9164830', '2537194', '6942815'];
 export const L01_OLD_NAMES = ['김대표', '정사업', '남전산', '강법원', '유병원', '하법원', '구병원', '탁병원'];
 export const L03_OLD_NAMES = ['백수아', '조본부장'];
-const sqlList = (a) => a.map((s) => `'${s}'`).join(',');
+export function sqlList(a) {
+  return a.map((s) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "''")}'`).join(',');
+}
 export const LOCAL_SEEDS = [
   // auto: 옵션 없이 자동 적용 / record: 적용 기록을 남겨 한 번만 / probe: --mark-local-seed 가 '정말 적용돼 있나' 확인하는 검사
   { id: 'L01', file: 'L01_org_users.sql', auto: true, record: true, requires: ORG_REQUIRES,

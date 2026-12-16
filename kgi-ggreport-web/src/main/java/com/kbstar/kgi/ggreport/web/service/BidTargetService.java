@@ -130,6 +130,34 @@ public class BidTargetService {
         requireGoalTeam(users.selectByEmpNo(empNo), ref == null ? null : ref.getType());
     }
 
+    /** NEXT205 Q2 — 기존 목표는 설정 팀이 다르면 수정·취소·관심 전환을 막는다. 기관 잠금 안에서 호출한다. */
+    boolean mayChangeGoalTeam(SysUser me, String inst, BidTarget target) {
+        if (!settings.isTeamScope() || target == null || BidTargetRules.KIND_WATCH.equals(BidTargetRules.kindOf(target))) return true;
+        if (me != null && "영업부장".equals(me.getRole())) return true;
+        String mine = GoalTeamScope.validTeam(me);
+        if (mine == null) return false;
+        String setter = null;
+        for (GoalSetter row : mapper.selectGoalSetters(target.getTargetYear(), inst)) {
+            if (row.getTargetNo() == target.getTargetNo() && row.known()) { setter = row.getTeamCd(); break; }
+        }
+        if (setter == null) {
+            BankContractInst ref = mapper.selectInstitution(inst);
+            setter = ref == null ? null : GoalTeamScope.ownerTeam(ref.getType());
+        }
+        // 종류도 미상이면 타 팀이라고 판정하지 않는다. 기존 자료의 처리 범위는 유지한다.
+        return setter == null || setter.equals(mine);
+    }
+
+    void requireExistingGoalTeam(String empNo, String inst, BidTarget target) {
+        if (!mayChangeGoalTeam(users.selectByEmpNo(empNo), inst, target))
+            throw detail(403, GoalTeamScope.CODE, "다른 팀이 설정한 목표는 수정하거나 취소할 수 없습니다.", null);
+    }
+
+    void requireExistingGoalTeamAtApprove(String empNo, String inst, BidTarget target) {
+        try { requireExistingGoalTeam(empNo, inst, target); }
+        catch (ApiException e) { throw detail(409, GoalTeamScope.CODE, GoalTeamScope.APPROVE_MSG, null); }
+    }
+
     /**
      * 사용자 12-16 — 이 기관의 그 해 금고(MAIN_BANK) 목표 중 '막아야 할 것'이 있나(관심 사전준비 ALREADY_GOAL 판정).
      * 막는 경우(true): 내 유효 팀이 없거나, 내 팀이 설정한 목표다. 설정 팀을 알 수 없는 목표(!known)는 기관 종류의 소관 팀이 설정한 것으로 보고(GoalTeamScope.ownerTeam) 내 팀과 같으면 막는다. 종류 없음·소관 표 밖은 미상 = 막지 않는다(사용자 결정 12-16).
@@ -295,7 +323,11 @@ public class BidTargetService {
             }
             v.put("set_by_dept_name", eff != null ? eff.getDeptName() : null);   // 12-16 — 목표로 만든 사람(결재 요청자, 결재 없으면 입력자)의 부서·팀. 사번 비노출
             v.put("set_by_team_name", eff != null ? eff.getTeamName() : null);
+            v.put("set_by_basis", eff == null ? null : sb != null && sb.known() ? "SETTER" : "TYPE_OWNER");
             v.put("set_by_own_team", eff != null ? Boolean.valueOf(eff.getTeamCd().equals(myTeam)) : null);   // 설정 팀 불명 = null, 열람자 팀 없음 = false
+            String changeTeam = sb != null && sb.known() ? sb.getTeamCd() : GoalTeamScope.ownerTeam(t.getInstType());
+            v.put("can_cancel", edit && (!teamOn || "영업부장".equals(viewer.getRole())
+                    || (myTeam != null && (changeTeam == null || myTeam.equals(changeTeam)))));
             // 사용자 11-26 ④ — 현 금고 은행은 금고 건에만, 그 순위 줄로(1·2금고 건은 그 순위만, 단수·주거래·기타·미정은 전체). 금고 밖 = null
             List<BankContract> rl = main ? BidTargetKeys.linesFor(l, t.getAimRankCd()) : null;
             v.put("bank", main ? BankYears.summary(rl, today) : null);
@@ -531,6 +563,7 @@ public class BidTargetService {
             cur = mapper.selectLatestTarget(inst, in.getTargetNo());
             if (cur == null) throw ApiException.notFound("target not found");
             requireWatchOwner(cur, actor.getEmpNo());   // 061 — 관심 고치기는 주인만(valueOnly 경로 포함, 구분·메모 고치기도 같다)
+            requireExistingGoalTeam(actor.getEmpNo(), inst, cur);
             if (ACTION_CANCEL.equals(cur.getActionCd())) {
                 throw conflict("ALREADY_CANCELLED", "이미 목표에서 뺀 기록입니다. 다시 넣으려면 새로 추가하세요.", cur);
             }
@@ -628,6 +661,7 @@ public class BidTargetService {
         BidTarget cur = mapper.selectLatestTarget(inst, no);
         if (cur == null) throw ApiException.notFound("target not found");
         requireWatchOwner(cur, actor.getEmpNo());   // 061 — 관심→목표는 주인만
+        requireExistingGoalTeam(actor.getEmpNo(), inst, cur);
         if (ACTION_CANCEL.equals(cur.getActionCd())) throw conflict("ALREADY_CANCELLED", "이미 목표에서 뺀 기록입니다.", cur);
         if (in.getBaseRevNo() != cur.getRevNo()) throw conflict("STALE", "다른 사람이 먼저 고쳤습니다. 최신 기록을 확인하고 다시 옮겨 주세요.", cur);
         if (to.equals(BidTargetRules.kindOf(cur))) throw ApiException.badRequest("이미 그 구분에 있는 기록입니다.");
@@ -920,6 +954,7 @@ public class BidTargetService {
         BidTarget cur = mapper.selectLatestTarget(inst, no);
         if (cur == null) throw ApiException.notFound("target not found");
         requireWatchOwner(cur, actor.getEmpNo());   // 061
+        requireExistingGoalTeam(actor.getEmpNo(), inst, cur);
         if (ACTION_CANCEL.equals(cur.getActionCd())) throw conflict("ALREADY_CANCELLED", "이미 목표에서 뺀 기록입니다.", cur);
         if (in.getBaseRevNo() != cur.getRevNo()) throw conflict("STALE", "다른 사람이 먼저 고쳤습니다. 최신 기록을 확인하고 다시 빼 주세요.", cur);
         requireNoPending(inst, cur);   // 결재 중이면 사유 검사보다 먼저 CHANGE_PENDING

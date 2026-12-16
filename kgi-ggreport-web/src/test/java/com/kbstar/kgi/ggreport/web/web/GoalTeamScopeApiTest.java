@@ -8,7 +8,6 @@ import com.kbstar.kgi.ggreport.web.service.GoalTeamScope;
 import com.kbstar.kgi.ggreport.web.support.TestGoals;
 import com.kbstar.kgi.ggreport.web.support.TestTeams;
 import org.junit.After;
-import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -32,7 +31,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /**
- * 사용자 12-16 — 기관 종류(INSTITUTIONS.TYPE)로 정한 소관 팀 밖의 기관은 '목표 기관' 지정(새 목표·관심→목표)만 막는다.
+ * 사용자 12-16 — 기관 종류로 정한 소관 팀 밖의 새 목표를 막고, 설정 팀이 다른 기존 목표의 변경도 막는다.
  * 팀 미배정 영업 직원(영업부장 제외)도 지정 불가(fail-closed). 사람: 영업 3918264 · 영업팀장 5047192(결재) · 영업부장 2674805. 가상 값만.
  * ⚠️ X-Emp-No 자기신고 위의 업무 규칙이라 사칭 방지가 아니다.
  */
@@ -57,11 +56,13 @@ public class GoalTeamScopeApiTest {
         TestTeams.assign(jdbc, TestTeams.PUBLIC, SALES);   // 공공기관팀 — 롤백으로 원복
         TestTeams.assignLocal(jdbc, LEAD);
         List<String> t = jdbc.queryForList("SELECT TYPE FROM INSTITUTIONS WHERE INSTITUTION_ID=?", String.class, LOCAL_INST);
-        Assume.assumeFalse(t.isEmpty());
-        Assume.assumeTrue("지자체".equals(t.get(0)));
+        assertFalse("지자체 시험 기관이 필요하다", t.isEmpty());
+        TestTeams.setInstType(jdbc, LOCAL_INST, "지자체");
         List<String> p = jdbc.queryForList("SELECT MIN(INSTITUTION_ID) FROM INSTITUTIONS WHERE TYPE='공공기관'", String.class);
-        Assume.assumeFalse(p.isEmpty() || p.get(0) == null);
-        publicInst = p.get(0);
+        if (p.isEmpty() || p.get(0) == null) {
+            publicInst = "goal-public-test";
+            jdbc.update("INSERT INTO INSTITUTIONS (INSTITUTION_ID, NAME_KO, TYPE, STAGE) VALUES (?, ?, '공공기관', 1)", publicInst, "가상 소관 팀 시험 기관");
+        } else publicInst = p.get(0);
     }
 
     @After public void 복구() {
@@ -281,6 +282,39 @@ public class GoalTeamScopeApiTest {
         MvcResult no2 = change(SALES, addReq(publicInst));
         assertEquals(raw(no2), 403, status(no2));
         assertEquals(GoalTeamScope.CODE, code(no2));
+    }
+
+    @Test public void o_타팀_목표는_직접_수정_취소_관심전환을_모두_막는다() throws Exception {
+        Integer no = TestGoals.seedThisYear(jdbc, LOCAL_INST); // 설정자 SALES는 공공기관팀, LEAD는 지자체팀
+        assertNotNull(no);
+        int before = jdbc.queryForObject("SELECT COUNT(*) FROM INST_BID_TARGET WHERE INSTITUTION_ID=? AND TARGET_NO=?", Integer.class, LOCAL_INST, no);
+        Map<String, Object> body = new LinkedHashMap<String, Object>();
+        body.put("target_no", no); body.put("base_rev_no", 1); body.put("target_year", y());
+        body.put("memo", "가상 수정"); body.put("cancel_reason_cd", "DROPPED"); body.put("to_kind_cd", "WATCH");
+        String root = "/institutions/" + LOCAL_INST + "/bid-targets";
+        String[] paths = {root, root + "/" + no + "/cancel", root + "/" + no + "/move"};
+        String[] buttons = {"edit_bid_target", "cancel_bid_target", "move_to_watch"};
+        for (int i = 0; i < paths.length; i++) {
+            MvcResult r = send(LEAD, "POST", paths[i], "bid_board", buttons[i], body);
+            assertEquals(raw(r), 403, status(r));
+            assertEquals(GoalTeamScope.CODE, code(r));
+        }
+        assertEquals(before, jdbc.queryForObject("SELECT COUNT(*) FROM INST_BID_TARGET WHERE INSTITUTION_ID=? AND TARGET_NO=?", Integer.class, LOCAL_INST, no).intValue());
+    }
+
+    @Test public void p_타팀_목표의_결재_변경_요청도_막는다() throws Exception {
+        Integer no = TestGoals.seedThisYear(jdbc, LOCAL_INST);
+        assertNotNull(no);
+        Map<String, Object> item = new LinkedHashMap<String, Object>();
+        item.put("institution_id", LOCAL_INST); item.put("op_cd", "CANCEL");
+        item.put("target_no", no); item.put("base_rev_no", 1); item.put("cancel_reason_cd", "DROPPED");
+        Map<String, Object> req = new LinkedHashMap<String, Object>();
+        req.put("reason", "가상 사유"); req.put("items", java.util.Collections.singletonList(item));
+        int before = requests();
+        MvcResult r = change(LEAD, req);
+        assertEquals(raw(r), 403, status(r));
+        assertEquals(GoalTeamScope.CODE, code(r));
+        assertEquals(before, requests());
     }
 
     @Test public void n_옛_이름_유형은_표준_종류로_접어_판정() throws Exception {

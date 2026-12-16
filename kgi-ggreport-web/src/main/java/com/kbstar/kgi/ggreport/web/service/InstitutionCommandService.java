@@ -145,16 +145,15 @@ public class InstitutionCommandService {
     @Transactional
     public List<String> importCsv(byte[] raw, Actor actor) {
         List<InstitutionImportRow> rows = InstitutionCsv.parse(raw);
-        // 사용자 12-16 — 쓰기 전에 선검사: 새 기관(기존 이름 아님)인데 종류가 빈 행이 있으면 행 번호와 함께 400. 앞 행도 쓰지 않는다.
+        // NEXT205 — 새 기관의 종류를 쓰기 전에 선검사한다(표준7종·50자, 행 번호와 함께400). 앞 행도 쓰지 않는다.
         Set<String> willExist = new HashSet<>();   // 앞 행이 새로 만들 이름(같은 표의 뒤 행은 기존 기관으로 갱신된다)
         int no = 0;
         for (InstitutionImportRow row : rows) {
             no++;
             String nm = row.getNameKo();
             if (nm == null || willExist.contains(nm) || mapper.selectIdByName(nm) != null) continue;
-            if (row.getType() == null || row.getType().trim().isEmpty()) {
-                throw ApiException.badRequest(TYPE_REQUIRED_MSG + " (row " + no + ")");
-            }
+            try { requireType(row); }
+            catch (ApiException e) { throw ApiException.badRequest(e.getMessage() + " (row " + no + ")"); }
             willExist.add(nm);
         }
         List<String> ids = new ArrayList<>(rows.size());
@@ -170,7 +169,11 @@ public class InstitutionCommandService {
         if (existingId != null) {
             Institution before = mapper.selectByIdForUpdate(existingId);   // 바뀌기 전 값 — 같은 트랜잭션, 같은 행 잠금(updateFromImport 가 어차피 잠그는 행)
             List<InstitutionEditRules.Change> diff = before == null ? null : InstitutionEditRules.diffImport(before, row);
-            if (diff != null) requireTypeAdmin(diff, actor);   // 12-16 — 표 전체가 한 트랜잭션이라 앞 행까지 롤백
+            if (diff != null) {
+                for (InstitutionEditRules.Change c : diff) if ("TYPE".equals(c.field)) row.setType(InstitutionKinds.require(row.getType()));
+                diff = InstitutionEditRules.diffImport(before, row);
+                requireTypeAdmin(diff, actor);   // 표 전체가 한 트랜잭션이라 앞 행까지 롤백
+            }
             mapper.updateFromImport(existingId, row, InstitutionEditRules.importDateChanged(before, row));
             if (diff != null) {
                 editLogger.log(existingId, diff, actor, InstUiIds.csvImport());
@@ -185,9 +188,9 @@ public class InstitutionCommandService {
 
     static final String TYPE_REQUIRED_MSG = "기관 종류는 필수입니다";
 
-    /** 새 기관(화면 등록·CSV 새 행)의 종류가 없거나 공백이면 400. inbox 반입(InboxDbApplier)은 이 검사를 쓰지 않는다. */
+    /** 새 기관(화면 등록·CSV 새 행)은 표준7종·50자를 검사한다. inbox 반입(InboxDbApplier)은 종전 경로를 유지한다. */
     private static void requireType(InstitutionImportRow row) {
-        if (row.getType() == null || row.getType().trim().isEmpty()) throw ApiException.badRequest(TYPE_REQUIRED_MSG);
+        row.setType(InstitutionKinds.require(row.getType()));
     }
 
     /** 바뀐 칸에 TYPE 이 있으면 관리자(PermissionService.canAdmin — AdminGuard 와 같은 판정)만. ⚠️ X-Emp-No 자기신고 위의 업무 규칙. */

@@ -64,6 +64,7 @@ public class BidTargetSetByApiTest {
         setEditor(PUBLIC_USER);
         JsonNode it = itemAs(LOCAL_USER);
         assertEquals("공공기관팀", it.path("set_by_team_name").asText());
+        assertEquals("SETTER", it.path("set_by_basis").asText());
         String dept = jdbc.queryForObject("SELECT UNIT_NAME FROM ORG_UNIT WHERE UNIT_CD=(SELECT PARENT_CD FROM ORG_UNIT WHERE UNIT_CD=?)",
                 String.class, TestTeams.PUBLIC);
         assertEquals(dept, it.path("set_by_dept_name").asText());
@@ -102,6 +103,7 @@ public class BidTargetSetByApiTest {
                 String.class, TestTeams.LOCAL);
         JsonNode mine = itemAs(LOCAL_USER);
         assertEquals("지자체팀", mine.path("set_by_team_name").asText());
+        assertEquals("TYPE_OWNER", mine.path("set_by_basis").asText());
         assertEquals(dept, mine.path("set_by_dept_name").asText());
         assertTrue(mine.path("set_by_own_team").asBoolean());
         JsonNode other = itemAs(PUBLIC_USER);

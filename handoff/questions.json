@@ -12654,6 +12654,30 @@
       "answer": "[12-15 사용자] ⓐ 열어 줌 — 전산팀장이 팀원 배정 건 상세를 읽기 전용으로 열 수 있게(권장안 일임, 서버 새 읽기 판정+감사, security 재검토)",
       "answeredAt": "2026-12-15",
       "appliedRef": "165de88d"
+    },
+    {
+      "id": "Q-2026-12-16-cloud-notice-deadline-edit-scope",
+      "summary": "공고 마감일 변경이 진행 중인 제안 건에 반영될 때 변경할 수 있는 사람의 범위",
+      "askedAt": "2026-12-16T07:46",
+      "next": "NEXT 204",
+      "options": ["해당 건의 영업 담당자와 담당 팀장·부장만", "해당 기관 종류를 맡은 소관 팀 영업 직원까지", "모든 영업 직원에게 허용하고 담당자에게 알림"],
+      "recommend": "해당 건의 영업 담당자와 담당 팀장·부장만",
+      "status": "answered",
+      "answer": "해당 건의 영업 담당자와 담당 팀장·부장만",
+      "answeredAt": "2026-12-16",
+      "appliedRef": ""
+    },
+    {
+      "id": "Q-2026-12-16-cloud-notice-deadline-unassigned",
+      "summary": "담당자가 아직 배정되지 않은 기관의 공고 마감일 입력 주체",
+      "askedAt": "2026-12-16T07:46",
+      "next": "NEXT 204",
+      "options": ["담당 배정 전 입력 금지", "소관 팀장·부장 입력", "소관 팀 영업 직원도 입력"],
+      "recommend": "담당 배정 전 입력 금지",
+      "status": "open",
+      "answer": "",
+      "answeredAt": "",
+      "appliedRef": ""
     }
   ]
 }

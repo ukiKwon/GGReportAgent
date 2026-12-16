@@ -70,8 +70,8 @@ public class InstitutionImportApiTest {
     @Test
     public void 표를_올리면_행_수와_id_목록을_돌려준다() throws Exception {
         JsonNode out = imported(HEADER + "\n"
-                + "반입가구청,자치구,11110,3,2024-01-01,2027-01-01\n"
-                + "반입나구청,시청,11120,4,2023-05-05,2027-05-05\n");
+                + "반입가구청,지자체,11110,3,2024-01-01,2027-01-01\n"
+                + "반입나구청,법원,11120,4,2023-05-05,2027-05-05\n");
 
         assertEquals(2, out.path("imported").asInt());
         assertEquals(2, out.path("institution_ids").size());
@@ -85,7 +85,7 @@ public class InstitutionImportApiTest {
      */
     @Test
     public void 같은_표를_다시_올리면_새로_만들지_않고_갱신한다() throws Exception {
-        String csv = HEADER + "\n재반입구청,자치구,11130,3,2024-02-02,2027-02-02\n";
+        String csv = HEADER + "\n재반입구청,지자체,11130,3,2024-02-02,2027-02-02\n";
 
         String first = imported(csv).path("institution_ids").get(0).asText();
         JsonNode second = imported(csv);
@@ -102,20 +102,20 @@ public class InstitutionImportApiTest {
      */
     @Test
     public void 빈_칸은_기존_값을_덮지_않는다() throws Exception {
-        String id = imported(HEADER + "\n보존반입구청,자치구,11140,3,2024-03-03,2027-03-03\n")
+        String id = imported(HEADER + "\n보존반입구청,지자체,11140,3,2024-03-03,2027-03-03\n")
                 .path("institution_ids").get(0).asText();
 
         imported(HEADER + "\n보존반입구청,,,,,\n");
 
         JsonNode after = institution(id);
-        assertEquals("자치구", after.path("type").asText());
+        assertEquals("지자체", after.path("type").asText());
         assertEquals("11140", after.path("region_code").asText());
         assertEquals(3, after.path("term").asInt());
     }
 
     @Test
     public void 채워_보낸_칸만_갱신된다() throws Exception {
-        String id = imported(HEADER + "\n갱신반입구청,자치구,11150,3,,\n")
+        String id = imported(HEADER + "\n갱신반입구청,지자체,11150,3,,\n")
                 .path("institution_ids").get(0).asText();
 
         // 12-16 — 종류(기관구분)는 관리자만 바꾼다. 영업 계열 반입은 종류를 비워 두고 다른 칸만 갱신한다.
@@ -123,22 +123,22 @@ public class InstitutionImportApiTest {
 
         JsonNode after = institution(id);
         assertEquals(4, after.path("term").asInt());
-        assertEquals("보내지 않은 칸은 그대로", "자치구", after.path("type").asText());
+        assertEquals("보내지 않은 칸은 그대로", "지자체", after.path("type").asText());
         assertEquals("보내지 않은 칸은 그대로", "11150", after.path("region_code").asText());
     }
 
     /** 12-16 — 기관 종류는 관리자만. 영업 계열 반입에서 종류가 바뀌면 403 이고 표 전체가 롤백된다. */
     @Test
     public void 반입이_기존_기관의_종류를_바꾸면_403이고_값은_그대로다() throws Exception {
-        String id = imported(HEADER + "\n종류막힘반입구청,자치구,11170,3,,\n")
+        String id = imported(HEADER + "\n종류막힘반입구청,지자체,11170,3,,\n")
                 .path("institution_ids").get(0).asText();
 
-        MockHttpServletResponse res = upload((HEADER + "\n종류앞행구청,자치구,11171,3,,\n종류막힘반입구청,시청,,,,\n")
+        MockHttpServletResponse res = upload((HEADER + "\n종류앞행구청,지자체,11171,3,,\n종류막힘반입구청,법원,,,,\n")
                 .getBytes(StandardCharsets.UTF_8));
         res.setCharacterEncoding("UTF-8");
         assertEquals(res.getContentAsString(), 403, res.getStatus());
         assertTrue(res.getContentAsString(), res.getContentAsString().contains("INST_TYPE_ADMIN_ONLY"));
-        assertEquals("자치구", institution(id).path("type").asText());
+        assertEquals("지자체", institution(id).path("type").asText());
     }
 
     // ---------------------------------------------------------------- 인코딩
@@ -152,7 +152,7 @@ public class InstitutionImportApiTest {
     @Test
     public void cp949로_저장된_표도_읽는다() throws Exception {
         Charset cp949 = Charset.forName(Charset.isSupported("x-windows-949") ? "x-windows-949" : "EUC-KR");
-        byte[] csv = (HEADER + "\n인코딩구청,자치구,11160,3,,\n").getBytes(cp949);
+        byte[] csv = (HEADER + "\n인코딩구청,지자체,11160,3,,\n").getBytes(cp949);
 
         MockHttpServletResponse res = upload(csv);
         assertEquals(200, res.getStatus());
@@ -167,7 +167,7 @@ public class InstitutionImportApiTest {
     public void UTF8_BOM이_붙어_있어도_헤더를_찾는다() throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         out.write(new byte[]{(byte) 0xEF, (byte) 0xBB, (byte) 0xBF});
-        out.write((HEADER + "\nBOM구청,자치구,11170,3,,\n").getBytes(StandardCharsets.UTF_8));
+        out.write((HEADER + "\nBOM구청,지자체,11170,3,,\n").getBytes(StandardCharsets.UTF_8));
 
         MockHttpServletResponse res = upload(out.toByteArray());
         assertEquals(200, res.getStatus());
@@ -184,8 +184,8 @@ public class InstitutionImportApiTest {
     @Test
     public void 한_행이_깨지면_앞_행도_들어가지_않는다() throws Exception {
         MockHttpServletResponse res = upload((HEADER + "\n"
-                + "롤백가구청,자치구,11180,3,,\n"
-                + "롤백나구청,자치구,11190,셋,,\n").getBytes(StandardCharsets.UTF_8));
+                + "롤백가구청,지자체,11180,3,,\n"
+                + "롤백나구청,지자체,11190,셋,,\n").getBytes(StandardCharsets.UTF_8));
 
         assertEquals(400, res.getStatus());
         assertTrue("사유에 몇 번째 행인지가 있어야 사람이 고칠 수 있다: " + res.getContentAsString(),
@@ -199,7 +199,7 @@ public class InstitutionImportApiTest {
     @Test
     public void 새_기관_행에_종류가_없으면_400이고_앞_행도_들어가지_않는다() throws Exception {
         MockHttpServletResponse res = upload((HEADER + "\n"
-                + "종류있는신규구청,자치구,11240,3,,\n"
+                + "종류있는신규구청,지자체,11240,3,,\n"
                 + "종류없는신규구청,,11250,3,,\n").getBytes(StandardCharsets.UTF_8));
 
         assertEquals(res.getContentAsString(), 400, res.getStatus());
@@ -212,7 +212,7 @@ public class InstitutionImportApiTest {
     /** 이름은 upsert 키다 — 없으면 무엇을 갱신할지 정할 수 없다. */
     @Test
     public void 기관명이_빈_행은_400이다() throws Exception {
-        MockHttpServletResponse res = upload((HEADER + "\n,자치구,11200,3,,\n")
+        MockHttpServletResponse res = upload((HEADER + "\n,지자체,11200,3,,\n")
                 .getBytes(StandardCharsets.UTF_8));
 
         assertEquals(400, res.getStatus());
@@ -229,25 +229,25 @@ public class InstitutionImportApiTest {
     /** 엑셀이 끝에 붙이는 빈 줄을 행으로 세면 "기관명이 빈 행"이 되어 통째로 400 이 된다. */
     @Test
     public void 끝에_붙은_빈_줄은_행으로_세지_않는다() throws Exception {
-        assertEquals(1, imported(HEADER + "\n빈줄구청,자치구,11210,3,,\n\n")
+        assertEquals(1, imported(HEADER + "\n빈줄구청,지자체,11210,3,,\n\n")
                 .path("imported").asInt());
     }
 
     /** 따옴표 안의 쉼표는 칸 구분이 아니다 — 기관명에 쉼표가 들어가면 열이 밀린다. */
     @Test
     public void 따옴표_안의_쉼표는_칸을_나누지_않는다() throws Exception {
-        String id = imported(HEADER + "\n\"따옴표,구청\",자치구,11220,3,,\n")
+        String id = imported(HEADER + "\n\"따옴표,구청\",지자체,11220,3,,\n")
                 .path("institution_ids").get(0).asText();
 
         JsonNode made = institution(id);
         assertEquals("따옴표,구청", made.path("name_ko").asText());
-        assertEquals("열이 밀리면 여기가 어긋난다", "자치구", made.path("type").asText());
+        assertEquals("열이 밀리면 여기가 어긋난다", "지자체", made.path("type").asText());
     }
 
     /** 따옴표가 닫히지 않으면 나머지 파일을 한 칸으로 삼키지 않고 400 으로 막는다(2026-11-16, CsvLimits). */
     @Test
     public void 닫히지_않은_따옴표는_400이다() throws Exception {
-        MockHttpServletResponse res = upload((HEADER + "\n\"따옴표,구청,자치구,11230,3,,\n").getBytes(StandardCharsets.UTF_8));
+        MockHttpServletResponse res = upload((HEADER + "\n\"따옴표,구청,지자체,11230,3,,\n").getBytes(StandardCharsets.UTF_8));
 
         assertEquals(400, res.getStatus());
         assertTrue(res.getContentAsString(), json.readTree(res.getContentAsString()).path("detail").asText().contains("닫히지"));

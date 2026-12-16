@@ -287,7 +287,7 @@ public class InstitutionEditRulesTest {
         u.setType(String.join("", java.util.Collections.nCopies(51, "가")));
         rejects(() -> InstitutionEditRules.resolve(inst(), u, CODES));
         InstitutionUpdateIn ok = new InstitutionUpdateIn();
-        ok.setType(String.join("", java.util.Collections.nCopies(50, "가")));
+        ok.setType("공공기관");
         ok.setLastBid(String.join("", java.util.Collections.nCopies(40, "1")));
         assertEquals(2, InstitutionEditRules.resolve(inst(), ok, CODES).size());
         InstitutionUpdateIn big = new InstitutionUpdateIn();

@@ -1024,17 +1024,15 @@
 - 현재: 원인 = login.js ACCOUNTS·roles.js ORG_UNITS/ORG_BY_EMP 고정표(대학교팀·L04 팀장 E·L05 대리 F 없음). 권장 = 로컬/시험만 USERS 활성 목록 API로 드롭다운(꺼짐 기본 키+조건부 bean+기동 거부+ConfigEnvsSafetyTest, 응답 4칸, /auth/ 밖), 운영은 사번 입력만, SSO 때 제거.
 - 다음 한 걸음: **보류(사용자 12-15: 시연 단계라 사용자 관리에서 만든 계정이 사번 입력으로 로그인되는 것 확인 — 드롭다운 정리는 나중)**. 다시 열 때 목록 범위·시범 운영 노출 2문항부터 → backend-dev(opus) → frontend-dev.
 - 자세히: handoff/agents/planner/2026-12-15_1406_aa7f4ce8.md, handoff/agents/security/2026-12-15_1407_a9e881a9.md(3절 조건), 관련 NEXT 35.
-### 203. apply-mysql 시험 1건 실패 — 106_inst_term_cycle.sql 에 SCHEMA_PROBES 검사 없음 (12-15 c4 발견) [담당: backend-dev-write(sonnet) → 메인 시험]
-- 현재: tools/db/apply-mysql.test.mjs 'SCHEMA_PROBES 검사 없음' 1건 실패(기존 실패, b6aa0cb9·6c89f29c 와 무관). 100번대 이후 다른 누락 여부 미확인. 같이 할 것: security 하 — sqlList 작은따옴표 이스케이프(apply-mysql.mjs:361).
-- 다음 한 걸음: db/mysql 100번대 이후 파일과 SCHEMA_PROBES 대조 → 106(및 빠진 번호) 검사 추가 → node --test 통과.
-- 자세히: handoff/2026-12-15_summary.md `## Session 14:20`, handoff/agents/security/ 12-15 PUSH-GATE(c4) 보고 4절, 선례 handoff/2026-12-12_summary.md(NEXT 174).
-
 ### 204. [담당: backend-dev-write·frontend-dev-write·security·qa-verifier] 공고 상태 기록 '공고 기간(시작·마감·미정)' + 판정 반영 — 사용자 12-16
+- Cloud 후속(12-16 07:46) — MySQL 116 적용·최신 WAR 기동·조회 HTTP 200 확인 완료. 사용자 답은 공고 마감일 변경을 해당 건 영업 담당자·담당 팀장·부장만 허용이다. 담당 미배정 기관의 입력 주체는 추가 질문 중이며, 이 권한 변경은 아직 코드에 반영하지 않았다. 질문 장부 Q-2026-12-16-cloud-notice-deadline-edit-scope 및 Q-2026-12-16-cloud-notice-deadline-unassigned 참고.
 - 현재: 서버·화면 구현 커밋·푸시 완료(1576a91f — 화면 시험 3207 통과, 서버는 이번 변경분 통과). 로컬 MySQL 116 적용은 확인 안 됨. design_history에 '공고 기간' 전/후 장 없음, 구현 뒤 qa·security 독립 검토 기록 확인 안 됨. 시험 안내 docs/시험안내/2026-12-16_1600_공고기간.html.
 - 다음 한 걸음: ①`node kgi-ggreport-web/tools/db/apply-mysql.mjs --status` → 116 '대기'면 적용(비밀번호는 사용자) → 8080 기동 ②qa-verifier·security(1576a91f) ③design-reviewer → design_history 전/후 장 ④data-auditor. 남은 질문은 START '오후 94261a' 블록 ①②④⑤.
 - 자세히: handoff/2026-12-16_summary.md `## Session 오후`, handoff/agents/planner/2026-12-16_1111_ab9be2ec.md, handoff/agents/design-reviewer/2026-12-16_1317_a96308fb.md, 서버 설계 handoff/agents/backend-dev/2026-12-16_1131_a3f19d84.md.
 
 ### 205. [담당: pm·qa-verifier·design-reviewer·planner·backend-dev] 목표 지정 소관 팀 + 설정 팀 표시 + 기관 종류 관리자 한정 — 사용자 12-16
+- Cloud 후속(12-16) — Q2 타 팀 기존 목표 변경 제한(직접·결재 상신·승인), Q3 새 값 표준7종·50자, Q6 관리자만 빈 종류 채움 유지, set_by_basis 추정 표기를 로컬 적용했다. 관련 시험448건·프런트3208건 통과. 최종 전체 Java4746건 중 기존 회의록 감사 시험1건 실패·5건 건너뜀으로 신규 실패 없음. G1은 미배정·범위 밖 영업8명으로 소속은 변경하지 않았다. Q1·Q4·Q5·Q7, 독립 검토·design_history는 남김. 상세 handoff/agents/runs/2026-12-16_cloud_NEXT205.md.
+- 이어갈 일은 본 로컬 변경의 검토와 묶음 시험이다. 아래 이전 계획①~②는 로컬 적용됐고 아직 커밋·푸시하지 않았다. 사용자 시험 안내는 docs/시험안내/2026-12-16_cloud_묶음확인.html로 모아 나중에 한 번에 확인한다.
 - 현재: 커밋 49a3046f·432c4a3c·430d40c1·(12-16 마무리 커밋: 낡은 주석·라벨 정리) 완료, 푸시. 서버 4697(마지막 CSV 선검사 뒤엔 관련 123건만 재실행)·화면 신규 시험 통과(전체 화면 시험 21건 실패는 다른 세션 204 작업 중인 noticerec·overdue·logic 쪽). security 430d40c1: 상 0·중 3·하 5, qa 독립 검토는 430d40c1만 아직 안 함.
 - 다음 한 걸음(순서): ①backend-dev 설계(opus) → security → -write: Q2 타 팀 목표 변경 차단 + Q3 종류 표준 목록 제한·50자(security 중1) ②설정 팀 환산 값에 set_by_basis(SETTER/TYPE_OWNER)를 싣고 화면에 '(기관 종류로 추정)' 표시(security 중2) ③qa-verifier 430d40c1 검토 ④planner가 docs/화면규칙/입찰 공고 현황.md·00_공통.md에 205 규칙 반영 ⑤design_history에 '설정 팀 표시' 전/후 장 ⑥배포 때 goal_team_precheck.sql G1·G2 ⑦사용자 시험 docs/시험안내/2026-12-16_1400·1700 (8080은 IntelliJ 재기동).
 - 결정(사용자 12-16 저녁, Q2·Q3·Q6 답 받음): Q2 다른 팀이 정한 목표의 수정·취소·관심으로 내리기를 막는다(소관 팀 밖 GOAL_OUT_OF_TEAM 403, 영업부장 무제한, 설정 팀 미상은 종류 소관 팀 환산 기준) / Q3 기관 종류는 표준 목록만 허용(새 기관·CSV 새 행·종류 변경 400, 50자 길이 검사, 기존 낡은 값은 편집 때만 검사) / Q6 ⓐ 종류 빈 기관은 관리자만 채움(현행 유지, inbox 새 기관은 빈 채로 들어와 관리자가 채움). **서버 설계는 다음 세션에서** — 첫 일: backend-dev(opus) 설계(security 430d40c1 중1·하4 참고, 표준 종류 정본 위치 확인) → security → backend-dev-write → qa.

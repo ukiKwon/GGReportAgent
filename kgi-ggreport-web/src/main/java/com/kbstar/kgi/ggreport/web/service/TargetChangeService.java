@@ -262,6 +262,7 @@ public class TargetChangeService {
         BidTarget cur = mapper.selectLatestTarget(p.inst, it.getTargetNo().intValue());
         if (cur == null) throw ApiException.notFound("target not found");
         BidTargetService.requireWatchOwner(cur, requesterEmp);   // 061 중-1 — 관심 기록이면 op 와 무관하게 먼저(ALREADY_CANCELLED·STALE 의 latest 로 남의 기록이 새지 않게)
+        targets.requireExistingGoalTeam(requesterEmp, p.inst, cur);
         if (BidTargetService.ACTION_CANCEL.equals(cur.getActionCd())) throw BidTargetService.conflict("ALREADY_CANCELLED", "이미 목표에서 뺀 기록입니다.", cur);
         if (it.getBaseRevNo().intValue() != cur.getRevNo()) throw BidTargetService.conflict("STALE", "다른 사람이 먼저 고쳤습니다. 최신 기록을 확인하고 다시 올려 주세요.", cur);
         p.cur = cur;
@@ -478,6 +479,7 @@ public class TargetChangeService {
         if (!OP_ADD.equals(p.op)) {
             BidTarget cur = x.getTargetNo() == null ? null : mapper.selectLatestTarget(p.inst, x.getTargetNo().intValue());
             if (cur != null) BidTargetService.requireWatchOwner(cur, requesterEmp);   // 061 중-1 — ITEM_CHANGED 의 latest 로 남의 관심 기록이 새지 않게 먼저
+            if (cur != null) targets.requireExistingGoalTeamAtApprove(requesterEmp, p.inst, cur);
             boolean watchToGoal = OP_TO_GOAL.equals(p.op) && BidTargetRules.KIND_WATCH.equals(x.getBaseKindCd());
             if (watchToGoal) origins.requireFreshTargets(p.inst);   // S3 — 결재 중에도 ♥ 연결 REV 가 생길 수 있다(140 C3'), 이 트랜잭션 스냅샷이 낡았으면 409 RETRY
             if (cur == null || BidTargetService.ACTION_CANCEL.equals(cur.getActionCd()) || x.getBaseRevNo() == null
