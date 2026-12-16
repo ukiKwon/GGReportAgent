@@ -75,6 +75,7 @@ public class InstitutionController {
     private final MenuGuard guard;
     private final BidCaseQueryService bidCases;
     private final AdminGuard adminGuard;
+    private final PermissionService permissions;
 
     public InstitutionController(InstitutionService institutions,
                                  InstitutionCommandService institutionCommands,
@@ -84,7 +85,9 @@ public class InstitutionController {
                                  OrchestratorService orchestrator,
                                  MenuGuard guard,
                                  BidCaseQueryService bidCases,
-                                 AdminGuard adminGuard) {
+                                 AdminGuard adminGuard,
+                                 PermissionService permissions) {
+        this.permissions = permissions;
         this.guard = guard;
         this.adminGuard = adminGuard;
         this.bidCases = bidCases;
@@ -125,8 +128,13 @@ public class InstitutionController {
     @PutMapping("/{institutionId}")
     public Institution update(@PathVariable String institutionId,
                               @RequestBody InstitutionUpdateIn body, HttpServletRequest req) {
-        Actor actor = guard.requireInstitutionEditSales(req);
-        return institutionCommands.update(institutionId, body, actor, InstUiIds.of(req));
+        // 12-16 — 관리자는 영업 계열이 아니어도 '종류만' 고칠 수 있다(AdminGuard 가 401/403 DENIED). 다른 칸이 섞이면 기존 영업 가드.
+        Actor actor = typeOnlyByAdmin(body, req) ? adminGuard.require(req) : guard.requireInstitutionEditSales(req);
+        try {
+            return institutionCommands.update(institutionId, body, actor, InstUiIds.of(req));
+        } catch (ApiException e) {
+            throw typeDenied(req, e);
+        }
     }
 
     /**
@@ -144,6 +152,8 @@ public class InstitutionController {
             ids = institutionCommands.importCsv(file.getBytes(), actor);
         } catch (InstitutionCsv.CsvFormatException exc) {
             throw ApiException.badRequest(exc.getMessage());
+        } catch (ApiException e) {
+            throw typeDenied(req, e);
         }
         return new ImportResponse(ids);
     }
@@ -263,5 +273,20 @@ public class InstitutionController {
     @GetMapping("/{institutionId}/coverage-map")
     public CoverageMapResponse coverageMap(@PathVariable String institutionId) {
         return coverageMap.coverageMap(institutions.require(institutionId));
+    }
+
+    private boolean typeOnlyByAdmin(InstitutionUpdateIn body, HttpServletRequest req) {
+        Actor a = Actor.of(req);
+        return body != null && body.onlyPresent("type") && a.isKnown() && permissions.canAdmin(a.getEmpNo());
+    }
+
+    /** 종류 403 은 접근 이력 DENIED(고정 영문 사유, 값·본문 없음) 뒤 원래 예외(code·message)를 그대로 돌려준다. */
+    private ApiException typeDenied(HttpServletRequest req, ApiException e) {
+        Object d = e.getDetailObject();
+        if (e.getStatus() == 403 && d instanceof Map
+                && InstitutionCommandService.TYPE_ADMIN_CODE.equals(((Map<?, ?>) d).get("code"))) {
+            guard.denied(req, new ApiException(403, "institution type change: admin only"));
+        }
+        return e;
     }
 }

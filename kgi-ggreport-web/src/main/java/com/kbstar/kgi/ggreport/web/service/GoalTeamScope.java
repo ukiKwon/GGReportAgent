@@ -67,14 +67,23 @@ public final class GoalTeamScope {
     }
 
     /**
-     * null = 제한 없음(영업부장뿐). 빈 목록 = 어떤 종류도 불가(사용자 없음·팀 미배정·매핑 없는 팀, 사용자 12-16 확정 fail-closed).
+     * 사용자 12-16 ④ — 소속 부서와 팀이 모두 지정된 경우의 팀 코드. 단위가 TEAM 수준·사용 중이고(orgLevel 은 사용 중 단위일 때만 값)
+     * 사용 중 부모 부서가 있을 때(orgDeptCd 는 TEAM + 사용 중 부모일 때만 값, SysUserMapper) 만 값. 그 밖은 null.
+     */
+    public static String validTeam(SysUser u) {
+        if (u == null) return null;
+        String team = norm(u.getOrgUnitCd());
+        return team != null && "TEAM".equals(u.getOrgLevel()) && norm(u.getOrgDeptCd()) != null ? team : null;
+    }
+
+    /**
+     * null = 제한 없음(영업부장뿐). 빈 목록 = 어떤 종류도 불가(사용자 없음·팀 미배정·매핑 없는 팀·폐기 팀·부서 없는 팀, 사용자 12-16 확정 fail-closed).
      * 제한을 끄는 판단은 호출자(설정 스위치)가 하고, 사용자 null 을 제한 없음으로 쓰지 않는다.
-     * 팀 코드는 ENABLED 와 무관하게 USERS.ORG_UNIT_CD 로 본다.
      */
     public static List<String> allowedTypes(SysUser u) {
         if (u == null) return Collections.<String>emptyList();
         if (HeadRules.ROLE_HEAD.equals(HeadRules.roleOf(u.getRole()))) return null;
-        String team = norm(u.getOrgUnitCd());
+        String team = validTeam(u);
         List<String> l = team == null ? null : TEAM_TYPES.get(team);
         return l == null ? Collections.<String>emptyList() : l;
     }

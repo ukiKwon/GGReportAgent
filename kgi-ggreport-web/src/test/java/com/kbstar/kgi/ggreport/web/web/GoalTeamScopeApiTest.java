@@ -238,6 +238,14 @@ public class GoalTeamScopeApiTest {
         assertEquals(201, status(send(SALES, "PUT", "/institutions/" + LOCAL_INST + "/my-watch", "map_popover", "toggle_watch_heart", null)));
     }
 
+    @Test public void k2_소속_팀이_폐기되면_목표_지정_불가_12_16_부서팀_모두_지정() throws Exception {
+        jdbc.update("UPDATE ORG_UNIT SET ENABLED=0 WHERE UNIT_CD=?", TestTeams.PUBLIC);   // 롤백으로 원복
+        MvcResult r = change(SALES, addReq(publicInst));
+        assertEquals(raw(r), 403, status(r));
+        assertEquals(GoalTeamScope.CODE, code(r));
+        assertEquals(GoalTeamScope.NO_TEAM_MSG, json(r).path("detail").path("message").asText());
+    }
+
     @Test public void l_TO_GOAL_상신_뒤_요청자_팀이_바뀌면_승인은_409_PENDING_유지() throws Exception {
         MvcResult h = send(SALES, "PUT", "/institutions/" + publicInst + "/my-watch", "map_popover", "toggle_watch_heart", null);
         assertEquals(raw(h), 201, status(h));

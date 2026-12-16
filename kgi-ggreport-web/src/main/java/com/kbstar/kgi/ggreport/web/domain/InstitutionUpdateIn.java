@@ -122,6 +122,11 @@ public class InstitutionUpdateIn {
         return present.isEmpty();
     }
 
+    /** 보낸 필드가 정확히 이것 하나인가 — 12-16 관리자 종류 수정 경로. */
+    public boolean onlyPresent(String field) {
+        return present.size() == 1 && present.contains(field);
+    }
+
     /** 전송된 필드명 목록(진단·테스트용). */
     @JsonIgnore
     public Set<String> presentFields() {

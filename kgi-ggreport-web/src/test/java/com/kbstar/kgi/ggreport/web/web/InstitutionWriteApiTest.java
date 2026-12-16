@@ -126,7 +126,7 @@ public class InstitutionWriteApiTest {
         String id = created("{\"name_ko\":\"보존구청\",\"region_code\":\"11111\",\"term\":5}")
                 .path("institution_id").asText();
 
-        mockMvc.perform(put("/institutions/" + id).header("X-Emp-No", "3918264")
+        mockMvc.perform(put("/institutions/" + id).header("X-Emp-No", "8203417")   // 12-16 — 종류는 관리자만
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"type\":\"시청\"}"))
                 .andExpect(status().isOk())
@@ -162,7 +162,7 @@ public class InstitutionWriteApiTest {
         String id = created("{\"name_ko\":\"빈칸구청\",\"type\":\"자치구\"}")
                 .path("institution_id").asText();
 
-        mockMvc.perform(put("/institutions/" + id).header("X-Emp-No", "3918264")
+        mockMvc.perform(put("/institutions/" + id).header("X-Emp-No", "8203417")   // 12-16 — 종류는 관리자만
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"type\":\"\"}"))
                 .andExpect(status().isOk())
@@ -193,7 +193,7 @@ public class InstitutionWriteApiTest {
     public void stage는_편집으로_바뀌지_않는다() throws Exception {
         String id = created("{\"name_ko\":\"단계구청\"}").path("institution_id").asText();
 
-        mockMvc.perform(put("/institutions/" + id).header("X-Emp-No", "3918264")
+        mockMvc.perform(put("/institutions/" + id).header("X-Emp-No", "8203417")   // 12-16 — 종류는 관리자만(stage 는 모델에 없어 type 하나만 실린다)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"stage\":7,\"type\":\"시청\"}"))
                 .andExpect(status().isOk())
@@ -208,6 +208,46 @@ public class InstitutionWriteApiTest {
                         .content("{\"type\":\"시청\"}"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("institution not found"));
+    }
+
+    // ---- 12-16 기관 종류(type) 수정은 관리자만 ----
+
+    @Test
+    public void 영업팀원이_종류를_바꾸면_403이고_값은_그대로다() throws Exception {
+        String id = created("{\"name_ko\":\"종류막힘구청\",\"type\":\"자치구\"}").path("institution_id").asText();
+
+        mockMvc.perform(put("/institutions/" + id).header("X-Emp-No", "3918264")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"시청\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail.code").value("INST_TYPE_ADMIN_ONLY"));
+
+        mockMvc.perform(get("/institutions/" + id))
+                .andExpect(jsonPath("$.type").value("자치구"));
+    }
+
+    @Test
+    public void 영업팀원이_같은_종류로_보내면_200이다() throws Exception {
+        String id = created("{\"name_ko\":\"종류동일구청\",\"type\":\"자치구\"}").path("institution_id").asText();
+
+        mockMvc.perform(put("/institutions/" + id).header("X-Emp-No", "3918264")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"자치구\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("자치구"));
+    }
+
+    @Test
+    public void 관리자가_종류와_다른_칸을_함께_보내면_영업_가드로_403이다() throws Exception {
+        String id = created("{\"name_ko\":\"종류섞임구청\",\"type\":\"자치구\"}").path("institution_id").asText();
+
+        mockMvc.perform(put("/institutions/" + id).header("X-Emp-No", "8203417")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"시청\",\"last_bid\":\"x\"}"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/institutions/" + id))
+                .andExpect(jsonPath("$.type").value("자치구"));
     }
 
     /** 이름이 같아도 서로 다른 행이어야 한다 — id 는 매번 새로 발급된다. */

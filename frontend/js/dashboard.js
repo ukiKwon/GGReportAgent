@@ -419,10 +419,31 @@
     const tc = TC(), mode = tc && tc.modeOf ? tc.modeOf(d) : null;
     const watch = o.watch === null || o.watch === undefined ? has(d.watch_items) : !!o.watch;
     const m = { goal: has(d.items) ? 'on' : has(d.pending_goal_items) ? 'pending' : 'add', watch: watch ? 'on' : 'add', canGoal: !!mode, mode: mode };
-    // 12-16: 다른 팀 소관 기관은 [목표 기관 +] 대신 '목표 지정 불가' 태그. 이미 목표인데 items[].in_team_scope === false 면 칩 대신 같은 태그(이 팀에서는 지정·변경 불가). 결재 중은 그대로.
+    // 12-16: 아직 목표가 없는데 이 팀 소관이 아니면(또는 팀 미배정) [목표 기관 +] 대신 '목표 지정 불가' 태그. 이미 목표인 기관은 칩을 그대로 두고 다른 팀 설정이면 goalBy(설정 팀)만 붙인다(사용자 12-16: 기관의 목표는 하나뿐).
     if (m.goal === 'add' && !dash.goalScopeOk(rec, d)) m.noScope = true;
-    else if (m.goal === 'on' && Array.isArray(d.items) && d.items.some(function (t) { return String(instId(t)) === id && t.in_team_scope === false; })) m.noScope = true;
+    else if (m.goal === 'on') {
+      const t = d.items.filter(function (x) { return String(instId(x)) === id; })[0], by = dash.goalByOf(t, d.goal_scope);
+      if (by) m.goalBy = by;
+    }
     return m;
+  };
+  // 순수: 목표 줄(items[] 한 건)을 다른 팀이 설정했으면 { other: true, label: '○○부서 ○○팀' | '' }, 우리 팀이면 null.
+  // 서버 계약: items[]에 set_by_dept_name·set_by_team_name(nullable)과 set_by_own_team(true|false|null). 이름 비교는 하지 않는다.
+  // set_by_own_team === false → 다른 팀, true → 우리 팀(null). null·없음이면 in_team_scope === false 일 때만 다른 팀(label '').
+  dash.goalByOf = function (t, gs) {
+    if (!t) return null;
+    const s = function (v) { return String(v == null ? '' : v).trim(); };
+    const own = t.set_by_own_team;
+    if (own === true) return null;
+    if (own !== false && t.in_team_scope !== false) return null;
+    return { other: true, label: own === false ? [s(t.set_by_dept_name), s(t.set_by_team_name)].filter(Boolean).join(' ') : '' };
+  };
+  // 순수: 이미 목표인 기관을 다른 팀이 설정했을 때의 차분한 정보 줄(노랑 아님). 사용자 12-16: 관심 기관으로 등록하면 제안 사전준비를 시작할 수 있다고 안내.
+  dash.goalByNoteHtml = function (m, id) {
+    if (!m || !m.goalBy || !m.goalBy.other) return '';
+    const who = m.goalBy.label ? m.goalBy.label + '이' : '다른 부서·팀이';
+    const act = m.watch === 'on' ? '관심 기관으로 등록돼 있어 [' + dash.START_LABEL + ']으로 제안 사전준비를 시작할 수 있습니다.' : '[관심 기관 +]으로 등록하면 제안 사전준비를 시작할 수 있습니다.';
+    return '<p class="db-note" id="' + esc(id || 'db-gb-note') + '">이 기관은 ' + esc(who) + ' 목표 기관으로 설정했습니다. ' + act + '</p>';
   };
   // ── 목표 지정 범위(12-16 사용자 결정) — 서버가 GET /bid-targets 에 싣는 goal_scope = { restricted, team_cd, team_name, allowed_types, blocked_types: [...] } ──
   // restricted 가 true 이고 기관 종류가 blocked_types 에 있으면 이 팀은 목표로 지정할 수 없다. goal_scope 없음·restricted false = 제한 없음(지금과 같다). team_name 은 로그인한 사람의 팀 이름.
@@ -446,7 +467,7 @@
     let h = '';
     if (m.canGoal && !(o && o.noGoal)) {   // o.noGoal: 개원 확인 필요 기관은 입찰 대상이 아니라 관심 단추만
       if (m.noScope) h += '<button type="button" class="db-gb-b db-gb-no" id="' + idp + 'goal" data-gb="goalno" aria-disabled="true" aria-label="' + nm + ' 목표 지정 불가 (누르면 이유를 알려 줍니다)">목표 지정 불가</button>';
-      else if (m.goal === 'on') h += '<span class="db-goalchip" id="' + idp + 'goal" data-gb="goal" tabindex="-1">' + ck + '목표<span class="sr-only"> 기관입니다</span></span>';
+      else if (m.goal === 'on') h += '<span class="db-goalchip" id="' + idp + 'goal" data-gb="goal" tabindex="-1">' + ck + '목표<span class="sr-only"> 기관입니다</span></span>' + (m.goalBy && m.goalBy.other ? '<span class="db-gb-by" id="' + idp + 'by">' + (m.goalBy.label ? esc(m.goalBy.label) + ' 설정' : '설정 팀 미상') + '</span>' : '');
       else if (m.goal === 'pending') h += '<button type="button" class="db-gb-b" id="' + idp + 'goal" data-gb="goal" aria-disabled="true" title="이 기관은 목표 기관 결재가 올라가 있습니다. 결재가 끝나면 바뀝니다.">목표 결재 중</button>';
       else h += '<button type="button" class="db-gb-b" id="' + idp + 'goal" data-gb="goal" aria-haspopup="dialog" aria-label="' + nm + ' 목표 기관 +">목표 기관 +</button>';
     }
@@ -1102,12 +1123,12 @@
       '<p class="db-empty">기관장 프로필은 수집 예정입니다. 입찰이 1년 안에 있는 기관부터 모읍니다.</p></div>';
     // 사업계획 절(plans.js가 dash.plansHook으로 등록): 기관장 절 뒤, tail 앞. plans.js가 없으면(순수 테스트) 두지 않는다.
     const plansSec = typeof c.plansHtml === 'string' ? c.plansHtml : (typeof dash.plansHook === 'function' ? dash.plansHook(rec, c) : '');
-    return { head: head, sub: sub, rest: sec1 + info + chief + plansSec + (typeof c.tailHtml === 'string' ? c.tailHtml : '') };
+    return { head: head, sub: sub, note: typeof c.gbNoteHtml === 'string' ? c.gbNoteHtml : '', rest: sec1 + info + chief + plansSec + (typeof c.tailHtml === 'string' ? c.tailHtml : '') };
   };
   dash.paneHtml = function (it, c) {
     c = c || {};
     const p = dash.paneParts(it, c);
-    return '<div class="db-pane-body">' + p.head + (c.hint && c.hint.where === 'head' ? dash.hintHtml(c.hint, 'db-warn') : '') + p.sub + p.rest + '</div><div class="db-act">' + dash.actHtml(it, c) + '</div>';
+    return '<div class="db-pane-body">' + p.head + (c.hint && c.hint.where === 'head' ? dash.hintHtml(c.hint, 'db-warn') : '') + p.sub + p.note + p.rest + '</div><div class="db-act">' + dash.actHtml(it, c) + '</div>';
   };
   // 지도 상세 팝업: 머리 줄(.dm-bar 52px) = [‹ 이전](스택일 때만) · 제목 · 주 동작 ┃ [닫기](글자 단추, DESIGN.md '팝업' — × 아이콘 금지, 11-23). [편집]은 머리에서 뺐고 '기관 정보' 절 오른쪽 [기관 정보 수정]으로 옮겼다(design 11-19 저녁 6-3).
   // c.readOnly(보기 전용) = [이전]·×만. c.back = { aria, close }(스택), c.editing = 금고 약정 편집 단계(주 동작 숨김). 반환 { bar, note, body }.
@@ -1120,7 +1141,7 @@
     const back = c.back ? '<button type="button" id="dm-back" class="dm-back" aria-label="' + esc(c.back.aria) + '"><svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M8 2 4 6l4 4"/></svg>이전</button>' : '';
     const bar = '<div class="dm-bar' + (c.back ? ' has-back' : '') + '">' + back + p.head + '<div class="dm-btns">' + main + extra + (main || extra ? '<span class="dm-sep" aria-hidden="true"></span>' : '') +
       '<button type="button" id="dm-close" class="dm-cls" aria-label="' + esc(c.back ? c.back.close : '닫기') + '" title="' + esc(c.back ? c.back.close : '닫기') + ' (Esc)">닫기</button></div></div>';
-    const note = dash.hintHtml(c.hint, 'dm-warn') + (a.confirm || (a.why ? '<p class="db-why dm-why">' + a.why + '</p>' : ''));   // 12-16: 실패·거부 안내(노랑)는 단추 줄 바로 아래
+    const note = (typeof c.gbNoteHtml === 'string' ? c.gbNoteHtml : '') + dash.hintHtml(c.hint, 'dm-warn') + (a.confirm || (a.why ? '<p class="db-why dm-why">' + a.why + '</p>' : ''));   // 12-16: 실패·거부 안내(노랑)는 단추 줄 바로 아래
     return { bar: bar, note: note, body: '<div class="db-pane-body">' + p.sub + p.rest + '</div>' };
   };
   // 약정 편집 중 뒤로 갈 때의 확인 상자(design 6-1). closing = 바깥 클릭으로 전체를 닫으려는 경우.
@@ -1188,9 +1209,7 @@
       const gs = o.scope || {}, team = gs.team_name || '이 팀';
       if (gs.restricted === true && Array.isArray(gs.allowed_types) && gs.allowed_types.length === 0) return { msg: '소속 팀이 지정되지 않아 목표 기관을 지정할 수 없습니다.', tips: ['관리자에게 팀 배정을 요청하세요.'] };   // 팀 미배정: 다른 팀 소관 문구와 분기
       const k = (o.rec && dash.kindOfRec(o.rec)) || '';
-      const msg = o.already
-        ? '이 기관' + (k ? '(' + k + ')' : '') + '은 이미 목표로 등록돼 있으나 다른 팀 소관이라 ' + team + '에서는 지정·변경할 수 없습니다.'
-        : '이 기관' + (k ? '(' + k + ')' : '') + '은 다른 팀 소관이라 ' + team + '에서는 목표 기관으로 지정할 수 없습니다.';
+      const msg = '이 기관' + (k ? '(' + k + ')' : '') + '은 다른 팀 소관이라 ' + team + '에서는 목표 기관으로 지정할 수 없습니다.';
       return { msg: msg, tips: (o.watchOn ? [] : ['지켜보려면 기관 이름 옆 [관심 기관 +]을 누르세요.']).concat(['목표를 바꿔야 하면 소관 팀의 영업팀장에게 문의하세요.']) };
     }
     return { msg: String(o.msg || ''), tips: [] };
@@ -1425,7 +1444,7 @@
       startConfirm: st.confirm && act === 'start', startWhy: act === 'start' ? startWhyOf(it.rec) : '', hint: st.hint,
       kb: dash.kbEntry(it.rec, root.KB_VERIFIED), next: dash.kbEntry(it.rec, root.KB_NEXT), role: ctx.role, today: todayDate(), headHtml: headSection(it),
       recordHtml: ie.isOpenCheck(it.rec) ? '' : recViewHtml(boardRc), bank: dash.isViewOnly() ? dash.lockBank(bankView(it.rec)) : bankView(it.rec), term: termView(it.rec),
-      gbHtml: gbMarkup(it, 'db-gb-'),
+      gbHtml: gbMarkup(it, 'db-gb-'), gbNoteHtml: gbNoteMarkup(it, 'db-gb-'),
       infoEditHtml: dash.isViewOnly() ? '' : '<button type="button" id="db-info-edit" class="db-sec-act">기관 정보 수정</button>' });
     if (st.confirm && act === 'confirm') { const b = $('db-do'); if (b) b.focus(); }
     else if (st.confirm && act === 'start') { const b = $('db-start-ok'); if (b) b.focus(); }
@@ -1693,6 +1712,8 @@
     return dash.goalBtnModel(rec, { data: btnData(), watch: watchNow(rec) });
   }
   function gbMarkup(it, idp) { return it && it.rec ? dash.goalBtnHtml(it, gbModel(it.rec), { idp: idp, noGoal: ie.isOpenCheck(it.rec) }) : ''; }
+  function gbNoteMarkup(it, idp) { return it && it.rec && !ie.isOpenCheck(it.rec) ? dash.goalByNoteHtml(gbModel(it.rec), idp + 'note') : ''; }
+  function goalOther(rec) { const m = gbModel(rec); return !!(m && m.goalBy && m.goalBy.other); }   // 다른 팀이 설정한 목표 — 내 건이 아니므로 제안 준비 현황으로 보내지 않고 관심 등록+시작 확인으로
   function gbOwnFetch() {
     const y = todayDate().getFullYear(), my = ++btnX.seq;
     return fetchJson('/bid-targets?year=' + encodeURIComponent(y)).then(function (r) {
@@ -1728,7 +1749,7 @@
   }
   function gbClick(btn, env) {
     const kind = btn.getAttribute('data-gb');
-    if (kind === 'goalno') { if (env && env.rec && typeof env.hint === 'function') { const mm = gbModel(env.rec) || {}; env.hint(dash.startHint('goalno', { rec: env.rec, scope: (btnData() || {}).goal_scope, watchOn: mm.watch === 'on', already: mm.goal === 'on' })); } return; }   // 12-16: aria-disabled 검사보다 먼저 — 눌러도 이유를 노란 안내로 알려 준다
+    if (kind === 'goalno') { if (env && env.rec && typeof env.hint === 'function') { const mm = gbModel(env.rec) || {}; env.hint(dash.startHint('goalno', { rec: env.rec, scope: (btnData() || {}).goal_scope, watchOn: mm.watch === 'on' })); } return; }   // 12-16: aria-disabled 검사보다 먼저 — 눌러도 이유를 노란 안내로 알려 준다
     if (!env || !env.rec || btn.getAttribute('aria-disabled') === 'true' || btn.disabled) return;   // 결재 대기 단추는 눌러도 아무 일 없다
     if (kind === 'watch') gbToggleWatch(env);
     else if (kind === 'goal') gbOpenAdd(btn, env);
@@ -1871,7 +1892,7 @@
       const tc = TC(), D = btnData();
       if (!String(rec.institutionId || '')) throw fail('서버에 등록되지 않은 기관이라 목표 기관으로 요청할 수 없습니다.');
       if (D && !dash.goalScopeOk(rec, D)) {   // 12-16: 범위 밖 기관은 결재 창을 열지 않는다 — 안내 수단(env.hint)이 있으면 노란 안내, 없으면 거절 문구(호출 창이 보여 준다)
-        const sh = dash.startHint('goalno', { rec: rec, scope: D.goal_scope, watchOn: false, already: false });
+        const sh = dash.startHint('goalno', { rec: rec, scope: D.goal_scope, watchOn: false });
         if (typeof env.hint === 'function') { env.hint(sh); throw fail(''); }
         throw fail(sh.msg);
       }
@@ -2193,7 +2214,7 @@
         const it = selItem();
         if (!it || st.busy) break;
         st.hint = null;
-        if (dash.isGoalRec(it.rec, { year: goalSt.year, ids: goalSt.ids })) { if (!dash.openPrepBoard()) paneHint(dash.startHint('board')); }
+        if (dash.isGoalRec(it.rec, { year: goalSt.year, ids: goalSt.ids }) && !goalOther(it.rec)) { if (!dash.openPrepBoard()) paneHint(dash.startHint('board')); }
         else { st.confirm = true; renderPane(); }
         break;
       }
@@ -2346,7 +2367,7 @@
       nameId: 'dm-name', readOnly: m.readOnly, back: dmBackInfo(m), editing: !!m.bankEdit,   // 보기 전용: 머리 줄에는 ×만(주버튼은 act 'none'이라 없다). back = 스택 단계(약정 편집 → 읽기 → 목록)
       tailHtml: raw ? '<div class="db-sec"><details class="pop-raw"><summary>원본 정보</summary>' + raw + '</details></div>' : '',
       extraHtml: dmHeadExtra(m, act),
-      gbHtml: m.goalBtn ? gbMarkup(m.it, 'dm-gb-') : '',   // 지도 팝업(opts.goalBtn 없음)에는 번지지 않는다
+      gbHtml: m.goalBtn ? gbMarkup(m.it, 'dm-gb-') : '', gbNoteHtml: m.goalBtn ? gbNoteMarkup(m.it, 'dm-gb-') : '',   // 지도 팝업(opts.goalBtn 없음)에는 번지지 않는다
     });
     bar.innerHTML = parts.bar; nt.innerHTML = parts.note; pane.innerHTML = parts.body;
     if (m.leaveAsk) nt.innerHTML = dash.leaveBoxHtml(m.leaveAsk === 'close' || (m.leaveAsk === 'exit' && !(m.back && m.back.go)), dmLeaveWhat(m, m.leaveAsk));   // 이탈 확인 상자가 확정 확인 상자 자리를 쓴다
@@ -2543,7 +2564,7 @@
       // [제안 준비 시작](12-07): 목표 기관이면 제안 준비 현황으로(진행 중 건은 db-open), 아니면 확인 상자 → [확인]이 관심 등록+시작
       case 'db-start':
         m.hint = null;
-        if (dash.isGoalRec(m.rec, { year: goalSt.year, ids: goalSt.ids })) { if (dash.openPrepBoard()) dash.closeDetail(false); else dmHint(m, dash.startHint('board')); }
+        if (dash.isGoalRec(m.rec, { year: goalSt.year, ids: goalSt.ids }) && !goalOther(m.rec)) { if (dash.openPrepBoard()) dash.closeDetail(false); else dmHint(m, dash.startHint('board')); }
         else { m.confirm = true; m.confirmFocus = true; dmRender(); }
         break;
       case 'db-start-cancel': if (m.busy) break; m.confirm = false; dmRender(); { const b = m.el.querySelector('#db-start'); if (b) b.focus(); } break;

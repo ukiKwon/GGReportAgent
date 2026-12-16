@@ -35,7 +35,7 @@ test('goalBtnModel: 범위 밖 + 아직 목표 아님, 또는 목표인데 in_te
   assert.deepStrictEqual(dash.goalBtnModel(REC_MUNI, { data: data() }), { goal: 'add', watch: 'add', canGoal: true, mode: 'APPROVAL' });   // 옛 서버(goal_scope 없음)
   assert.strictEqual(dash.goalBtnModel(REC_MUNI, { data: data({ goal_scope: SCOPE, items: ids(['I9']) }) }).noScope, undefined);          // 이미 목표(in_team_scope 없음) → 칩 그대로
   const off = dash.goalBtnModel(REC_MUNI, { data: data({ goal_scope: SCOPE, items: [{ institution_id: 'I9', in_team_scope: false }] }) });
-  assert.strictEqual(off.goal, 'on'); assert.strictEqual(off.noScope, true);
+  assert.strictEqual(off.goal, 'on'); assert.strictEqual(off.noScope, undefined); assert.deepStrictEqual(off.goalBy, { other: true, label: '' });   // 이미 목표 → noScope 대신 goalBy(설정 팀)
   assert.strictEqual(dash.goalBtnModel(REC_MUNI, { data: data({ items: [{ institution_id: 'I9', in_team_scope: true }] }) }).noScope, undefined);
   assert.strictEqual(dash.goalBtnModel(REC_MUNI, { data: data({ goal_scope: SCOPE, pending_goal_items: ids(['I9']) }) }).noScope, undefined);
   assert.strictEqual(dash.goalBtnModel(REC_MUNI, { data: null }), null);
@@ -47,7 +47,7 @@ test('goalBtnHtml: noScope → [목표 지정 불가] 태그(칩·[목표 기관
   assert.ok(h.indexOf('class="db-gb-b db-gb-no" id="db-gb-goal" data-gb="goalno" aria-disabled="true"') > 0 && h.indexOf('>목표 지정 불가</button>') > 0);
   assert.ok(h.indexOf('목표 기관 +') < 0 && h.indexOf('>관심 기관 +</button>') > 0 && h.indexOf('data-gb="watch"') > 0);
   const on = dash.goalBtnHtml(IT, dash.goalBtnModel(REC_MUNI, { data: data({ items: [{ institution_id: 'I9', in_team_scope: false }] }) }), { idp: 'db-gb-' });
-  assert.ok(on.indexOf('db-goalchip') < 0 && on.indexOf('>목표 지정 불가</button>') > 0);   // 이미 목표여도 다른 팀 소관이면 칩 대신 태그
+  assert.ok(on.indexOf('db-goalchip') > 0 && on.indexOf('목표 지정 불가') < 0 && on.indexOf('설정 팀 미상') > 0);   // 이미 목표면 칩 유지 + 설정 팀(이름 없으면 미상)
   const inScope = dash.goalBtnHtml(IT, dash.goalBtnModel(REC_MUNI, { data: data({ goal_scope: SCOPE, items: ids(['I9']) }) }), { idp: 'db-gb-' });
   assert.ok(inScope.indexOf('db-goalchip') > 0 && inScope.indexOf('목표 지정 불가') < 0);
   assert.ok(dash.goalBtnHtml(IT, m, { idp: 'db-gb-', noGoal: true }).indexOf('목표 지정 불가') < 0);   // 개원 확인 필요 기관은 목표 단추 자체가 없다
@@ -77,8 +77,6 @@ test('hintHtml/startHint: 노란 안내 마크업은 esc, 이유 + 대신 할 �
   const g = dash.startHint('goalno', { rec: REC_MUNI, scope: SCOPE, watchOn: false });
   assert.ok(g.msg.indexOf('다른 팀 소관') > 0 && g.msg.indexOf('공공기관팀에서는 목표 기관으로 지정할 수 없습니다') > 0 && g.tips[0].indexOf('[관심 기관 +]') >= 0 && g.tips[1].indexOf('영업팀장') >= 0);
   assert.strictEqual(dash.startHint('goalno', { rec: REC_MUNI, scope: SCOPE, watchOn: true }).tips.length, 1);   // 이미 관심이면 [관심 기관 +] 안내는 뺀다
-  const al = dash.startHint('goalno', { rec: REC_MUNI, scope: SCOPE, already: true });
-  assert.ok(al.msg.indexOf('이미 목표로 등록돼 있으나 다른 팀 소관이라') > 0 && al.msg.indexOf('지정·변경할 수 없습니다') > 0);
 });
 
 test('팀 미배정(restricted + allowed_types 빈 배열): 종류와 무관하게 목표 지정 불가, 안내 문구는 다른 팀 소관과 분기', function () {

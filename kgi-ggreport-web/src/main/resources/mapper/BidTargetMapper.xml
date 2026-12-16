@@ -137,6 +137,23 @@
      WHERE b.KIND_CD = 'GOAL' AND b.TARGET_YEAR = #{year} AND b.ACTION_CD &lt;&gt; 'CANCEL' AND <include refid="latest"/>
      ORDER BY i.NAME_KO, b.INSTITUTION_ID, b.TARGET_NO
   </select>
+  <!-- 12-16 — 목표를 설정한 사람의 팀·부서. 설정 REV = 마지막 관심(WATCH) REV + 1(관심을 거친 적 없으면 REV 1).
+       설정한 사람 = 그 REV 가 결재로 반영됐으면 결재 요청자(항목 1번 — 요청당 1명), 아니면 그 REV 입력자(결재 반영 행의 입력자는 결재자라 쓰지 않는다).
+       TEAM(사용 중) + 부모 DEPT(사용 중)만 이름을 준다(SysUserMapper 와 같은 판정). 사번은 SELECT 하지 않는다. 양쪽 방언 같은 문장. -->
+  <select id="selectGoalSetters" resultType="GoalSetter" flushCache="true">
+    SELECT b.INSTITUTION_ID AS INSTITUTION_ID, b.TARGET_NO AS TARGET_NO, b.BID_SUBJECT_CD AS BID_SUBJECT_CD,
+           o.UNIT_CD AS TEAM_CD, o.UNIT_NAME AS TEAM_NAME, pu.UNIT_NAME AS DEPT_NAME
+      FROM INST_BID_TARGET b
+      JOIN INST_BID_TARGET s ON s.INSTITUTION_ID = b.INSTITUTION_ID AND s.TARGET_NO = b.TARGET_NO
+      LEFT JOIN INST_BID_TARGET_REQ_ITEM ri ON ri.REQ_ID = s.APPROVAL_REQ_ID AND ri.ITEM_NO = 1
+      LEFT JOIN USERS u ON u.EMP_NO = COALESCE(ri.REQUESTER_EMP_NO, s.EDITOR_EMP_NO)
+      LEFT JOIN ORG_UNIT o  ON o.UNIT_CD = u.ORG_UNIT_CD AND o.ENABLED = 1 AND o.UNIT_LEVEL = 'TEAM'
+      LEFT JOIN ORG_UNIT pu ON pu.UNIT_CD = o.PARENT_CD AND pu.ENABLED = 1 AND pu.UNIT_LEVEL = 'DEPT'
+     WHERE b.KIND_CD = 'GOAL' AND b.TARGET_YEAR = #{year} AND b.ACTION_CD &lt;&gt; 'CANCEL' AND <include refid="latest"/>
+       AND s.REV_NO = 1 + (SELECT COALESCE(MAX(w.REV_NO), 0) FROM INST_BID_TARGET w
+                            WHERE w.INSTITUTION_ID = b.INSTITUTION_ID AND w.TARGET_NO = b.TARGET_NO AND w.KIND_CD = 'WATCH')
+       <if test="institutionId != null">AND b.INSTITUTION_ID = #{institutionId}</if>
+  </select>
   <select id="selectHistory" resultMap="row" flushCache="true">
     SELECT <include refid="cols"/> <include refid="from"/>
      WHERE b.INSTITUTION_ID = #{institutionId}

@@ -778,7 +778,7 @@ public class PrepService {
         if (w == null) {
             throw coded(409, "NOT_WATCHING", "관심 기관(♥)으로 둔 기관에서만 시작할 수 있습니다.");
         }
-        if (mapper.countGoalForYear(inst, year, BidSubjects.MAIN_BANK) > 0) {
+        if (mapper.countGoalForYear(inst, year, BidSubjects.MAIN_BANK) > 0 && targetSvc.goalBlocksWatchPrep(inst, year, me)) {   // 12-16 — 내 팀이 설정한 목표(또는 내 팀 없음)만 막는다
             throw coded(409, "ALREADY_GOAL", ALREADY_GOAL_MSG);
         }
         // 140 C3'-2 K11: ♥ 연결은 '내 관심 출처 진행 중 건'일 때만 의미(begin 과 같은 판정). 그 밖은 새 건으로 연결을 옮긴다
@@ -865,7 +865,7 @@ public class PrepService {
                     links.goalRequest(inst, me.getEmpNo()), false, started);
         }
         int year = LocalDate.parse(Times.todayKst()).getYear();
-        if (mapper.countGoalForYear(inst, year, BidSubjects.MAIN_BANK) > 0) {
+        if (mapper.countGoalForYear(inst, year, BidSubjects.MAIN_BANK) > 0 && targetSvc.goalBlocksWatchPrep(inst, year, me)) {   // 12-16 — 내 팀이 설정한 목표(또는 내 팀 없음)만 막는다
             throw coded(409, "ALREADY_GOAL", ALREADY_GOAL_MSG);
         }
         boolean created = false;

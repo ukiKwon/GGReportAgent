@@ -18,7 +18,21 @@ public class GoalTeamScopeTest {
     private static SysUser user(String role, String team) {
         SysUser u = new SysUser();
         u.setRole(role); u.setOrgUnitCd(team);
+        if (team != null) { u.setOrgLevel("TEAM"); u.setOrgDeptCd("D_TEST"); }   // 12-16 ④ — 부서·팀이 모두 지정된 팀원(사용 중 단위·사용 중 부모 부서)
         return u;
+    }
+
+    @Test public void 단위가_부서이거나_부모_부서가_없는_팀원은_불가() {
+        SysUser dept = user("영업팀", "T_SALES_PUBLIC"); dept.setOrgLevel("DEPT");
+        SysUser noParent = user("영업팀", "T_SALES_PUBLIC"); noParent.setOrgDeptCd(null);
+        SysUser noLevel = user("영업팀", "T_SALES_PUBLIC"); noLevel.setOrgLevel(null);   // 폐기된 팀 — 매퍼가 사용 중 단위만 읽는다
+        for (SysUser u : new SysUser[]{dept, noParent, noLevel}) {
+            assertNull(GoalTeamScope.validTeam(u));
+            assertTrue(GoalTeamScope.noTeam(u));
+            for (String t : new String[]{"지자체", "공공기관", "기타", null}) assertFalse(GoalTeamScope.mayGoal(u, t));
+        }
+        assertEquals("T_SALES_PUBLIC", GoalTeamScope.validTeam(user("영업팀", "T_SALES_PUBLIC")));
+        assertNull(GoalTeamScope.validTeam(null));
     }
 
     @Test public void 공공기관팀은_공공기관_교육청_지방공기업만() {

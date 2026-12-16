@@ -262,6 +262,36 @@ public class InboxApiTest {
         assertTrue(res.getContentAsString().contains("CSV에 없는 기관명"));
     }
 
+    /**
+     * 보안 검토(12-16 중간): 기관 종류 수정은 관리자만(requireTypeAdmin)인데 사번 없는 배치 반입이 우회하면 안 된다.
+     * 새 기관은 종류가 들어가고, 기존 기관의 종류는 반입으로 바뀌지 않는다(다른 칸은 그대로 갱신).
+     */
+    @Test
+    public void 반입은_새_기관엔_종류를_넣고_기존_기관의_종류는_바꾸지_않는다() throws Exception {
+        String name = "종류보호구청";
+        makeBatch(BATCH_ID, manifest(BATCH_ID, record("N-T1", name, "")),
+                CSV_HEADER + "\n" + name + ",자치구,11110,3,,\n");
+        MockHttpServletResponse first = call(BATCH_ID, "/import");
+        assertEquals(first.getContentAsString(), 200, first.getStatus());
+
+        String typeAfterInsert = jdbc.queryForObject(
+                "SELECT TYPE FROM INSTITUTIONS WHERE NAME_KO = ?", String.class, name);
+        assertTrue("새 기관은 반입 CSV 의 종류가 들어간다", typeAfterInsert != null && !typeAfterInsert.isEmpty());
+
+        jdbc.update("UPDATE INSTITUTIONS SET TYPE = ? WHERE NAME_KO = ?", "관리자지정종류", name);
+
+        String second = "2026-08-31_1300_test";
+        makeBatch(second, manifest(second, record("N-T1", name, "")),
+                CSV_HEADER + "\n" + name + ",광역시도,11200,5,,\n");
+        MockHttpServletResponse res = call(second, "/import");
+        assertEquals(res.getContentAsString(), 200, res.getStatus());
+
+        assertEquals("기존 기관의 종류는 반입으로 바뀌면 안 된다", "관리자지정종류", jdbc.queryForObject(
+                "SELECT TYPE FROM INSTITUTIONS WHERE NAME_KO = ?", String.class, name));
+        assertEquals("종류 외 칸(입찰주기)은 그대로 갱신된다", 5, jdbc.queryForObject(
+                "SELECT TERM FROM INSTITUTIONS WHERE NAME_KO = ?", Integer.class, name).intValue());
+    }
+
     /** 확정된 기관의 날짜를 inbox 배치가 바꾸면 확정이 내려가고 이력은 inbox_apply·사번 NULL 로 남는다(qa 후속, 2026-11-15). */
     @Test
     public void inbox가_확정_날짜를_바꾸면_확정_0_출처_NULL_이력은_inbox_apply() throws Exception {

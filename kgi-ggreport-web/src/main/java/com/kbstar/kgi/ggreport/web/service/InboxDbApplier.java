@@ -89,9 +89,18 @@ public class InboxDbApplier {
         String existingId = institutions.selectIdByName(row.getNameKo());
         if (existingId != null) {
             com.kbstar.kgi.ggreport.web.domain.Institution before = institutions.selectByIdForUpdate(existingId);   // 바뀌기 전 값(같은 트랜잭션, 행 잠금 — 동시 저장 OLD_VAL 정합, security 11-19)
-            institutions.updateFromImport(existingId, row, InstitutionEditRules.importDateChanged(before, row));
-            if (before != null) {   // 보안 검토 B3 — 반입이 바꾼 칸도 이력에 남긴다(사번 없는 배치라 actor=null)
-                editLogger.log(existingId, InstitutionEditRules.diffImport(before, row), null, InstUiIds.inboxApply());
+            // 보안 검토(12-16 중간): '기관 종류 수정은 관리자만'(InstitutionCommandService.requireTypeAdmin) 규칙을
+            //   사번 없는 배치 반입이 우회하지 못하게, 기존 기관은 종류를 덮지 않는다(SQL 은 null 이면 기존 값 유지).
+            //   새 기관(insert)은 종류를 그대로 넣는다. 호출자의 row 를 되돌려 놓는다.
+            String importedType = row.getType();
+            row.setType(null);
+            try {
+                institutions.updateFromImport(existingId, row, InstitutionEditRules.importDateChanged(before, row));
+                if (before != null) {   // 보안 검토 B3 — 반입이 바꾼 칸도 이력에 남긴다(사번 없는 배치라 actor=null)
+                    editLogger.log(existingId, InstitutionEditRules.diffImport(before, row), null, InstUiIds.inboxApply());
+                }
+            } finally {
+                row.setType(importedType);
             }
             return existingId;
         }

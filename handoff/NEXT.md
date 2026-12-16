@@ -1034,11 +1034,10 @@
 - 다음 한 걸음: ①사용자가 시안 docs/design/2026-12-16_공고기간_시안.html 4가지 선택 + backend 열린 질문 3개(공고 종료도 확정 공고일로 볼지 / 지연+지난 날짜 저장 시 경고 / 제안 준비 목록 '입찰 예정일'도 기록 마감 쓸지) 답 ②화면규칙 3개 파일 갱신(handoff/agents/planner/2026-12-16_1111_ab9be2ec.md 7절) ③security 설계 검토(권한 범위·NOTICE_DUE_EXISTS 폐지) ④backend-dev-write(116·시험) → frontend-dev-write → qa → data-auditor → design_history 전/후 장.
 - 자세히: handoff/agents/planner/2026-12-16_1102_a2cb7688.md·1111_ab9be2ec.md, handoff/agents/design-reviewer/2026-12-16_1124_af69d93f.md, 서버 설계 보고 handoff/agents/backend-dev/ 12-16 a3f19d84.
 
-### 205. [담당: pm·qa-verifier·security·design-reviewer·planner] 목표 지정 소관 팀(기관 종류) + [제안 준비 시작] 노란 안내 — 사용자 12-16
-- 현재: 적용·시험 통과(서버 4670·화면 3178), **미커밋**. 규칙: 기관 종류→소관 팀 자동(지자체=지자체팀, 공공기관·교육청·지방공기업=공공기관팀, 법원·대학·병원=각 팀), 다른 팀 소관은 목표 지정만 막고 '목표 지정 불가' 태그(관심·사전준비는 자유). 팀 미배정 직원=목표 지정 불가, 영업부장=제한 없음, 빈 종류=공용. 하단 단추는 [제안 준비 시작] 하나, 실패는 노란 안내(db-warn). 스위치 `ggreport.bid-target.team-scope.enabled`.
-- 다음 한 걸음: ①사용자 시험(docs/시험안내/2026-12-16_1400_main_목표지정소관팀_시작버튼안내.html, 8080은 IntelliJ에서 재기동) ②qa-verifier 독립 검토·security(권한 자기신고 한계)·design-reviewer(노란 박스·점선 태그, DESIGN.md:63 예외, design_history 전/후) ③planner 화면규칙(입찰 공고 현황.md·00_공통.md) 갱신 ④운영 USERS.ORG_UNIT_CD 배정 점검 ⑤커밋은 경로 지정(dashboard.js·index.html은 다른 세션 변경 섞임: 공고 기간 204).
-- 보류 항목: 기관 종류가 빈 기관을 관리자가 바로잡는 수정 화면(별도 기획), tchange.js 모달 안 GOAL_OUT_OF_TEAM 전용 문구, /preps가 못 보는 건(can_view:false)을 목록에 주는 범위 재검토.
-- 자세히: handoff/agents/backend-dev/2026-12-16_1245_a101cab9.md, handoff/agents/frontend-dev/2026-12-16_1243_ad202d87.md.
+### 205. [담당: pm·qa-verifier·design-reviewer·planner] 목표 지정 소관 팀 + 설정 팀 표시 + 기관 종류 관리자 한정 — 사용자 12-16
+- 현재: 커밋 49a3046f(소관 팀 차단·노란 안내) + 후속(미커밋: 이미 목표인 기관에 설정 부서·팀 표시·관심 등록 안내, 다른 팀·팀 미상 설정 목표에서도 관심 사전준비 시작 허용, 기관 종류 수정 관리자만(PUT·CSV·inbox 반입), 부서·팀 모두 있어야 목표 지정). 서버 4688·화면 3192 통과, security 상 0.
+- 다음 한 걸음: ①사용자 시험(docs/시험안내/2026-12-16_1400_main_목표지정소관팀_시작버튼안내.html, 8080은 IntelliJ 재기동) ②planner 화면규칙(입찰 공고 현황.md·00_공통.md) 갱신 ③결정 대기: 기관당 목표 하나=같은 연도 기준(현행) vs 연도 넘어서도 하나, 영업부장 직접 설정·이월 목표(설정 팀 미상) 허용 여부, 새 기관 등록·CSV 새 행 종류 입력 권한, 종류 허용 값 검사, 관리자 기준(canAdmin 전체 vs 전산 역할), 설정 팀을 설정 당시로 고정 저장 여부 ④기관 종류를 관리자가 고치는 화면 진입(별도 기획) ⑤운영 USERS 팀 배정 점검(goal_team_precheck.sql).
+- 자세히: handoff/agents/backend-dev/2026-12-16_1245_a101cab9.md·ae2ef6bc 계열, handoff/agents/frontend-dev/2026-12-16_1342_a9762037.md, handoff/agents/security/ 12-16 a57abb36·a1840600, handoff/agents/qa-verifier/ 12-16 a3a35653.
 
 ### 206. [담당: data-auditor → backend-dev(opus 설계: 판정) → design-reviewer → frontend-dev] AI 추정 공고 예정일 개선 — 사용자 12-16
 - 현재: 사용자 답(12-16) P1 지난 뒤에도 계속 경과로 셈(새 추정일은 '다음 추정'으로 참고만) / P2 비교군 = 같은 분류 > 협약 주기 > 만료 월 같은 기관 순으로 좁힘 / [AI 추정] 태그는 날짜 왼쪽. 팀 결정(권장 그대로): 자기 이력 2회+ 우선, 비교군 5곳+, 날짜 하나+범위는 말풍선, 태그 이름 'AI 추정' 통일(P3·P4·P5). P6(공고가 만료 몇 달 전 나오는지, 업무 사실)은 아직 미답 — 답 전엔 마지노선 표시 안 함.
@@ -1076,3 +1075,5 @@
 - 현재: 2026판(corpus/inbox/2026-11-16_lofin365/)·연도별 9판(2026-12-11)을 쓰고 약정기간을 8곳 반영(8bc68366: 김천 3→4, 청송·영양·고령·성주·예천·봉화·울릉 4). 다음 해 자료가 나오면 다시 반영해야 한다.
 - 다음 한 걸음: 갱신 시점·받는 사람(회사 PC 브라우저, 사용자 손)·반영 순서(tools/lofin/build-lofin.js → frontend/data)를 한 장으로 정리.
 - 자세히: NEXT 94·134·160, collector/SOURCES.md §3.
+- 206 표본 집계 결과(12-16, handoff/agents/data-auditor/ a5d12883 — 파일 기준 근사): 과거 공고 게시일 관찰 기관은 지자체 약 45~50·법원 16(공고 묶음은 5개)·교육청 5, 대부분 1회뿐(2회 이상은 동대문·성북 2곳). 만료 월은 거의 전부 12월이라 '만료 월' 단계는 변별력 없음. lastBid는 계획 공고일과 지정(결과) 공고일이 섞여 있음(구조 칸 없음). 대학·병원 9곳은 전부 나라장터 공고 있음('공고 없음' 표시 0곳). 다음: 기획이 비교군 기준 재정(법원은 공고 묶음 수로 셀지), DB(EXT_CHECK.POSTED_AT) 읽기 승인 여부 사용자 확인.
+- 206 DB 조회(사용자 12-16): EXT_CHECK.POSTED_AT은 11월 한 달 24개 기관뿐 — 반입 시점 자료라 과거 회차 이력 표본이 못 됨. AI 추정 표본은 institutions*.js 파일 근거(지자체 11곳 등)와 BID_CASES·INST_BANK_CONTRACT 쪽을 다시 봐야 함(첫 번째 질의 결과 미수령).

@@ -295,7 +295,7 @@ public class InstitutionScheduleApiTest {
     // ------------------------------------------------------------ CSV 반입(보안 검토 B3)
 
     private void csv(String name, String end) throws Exception {
-        String csv = "기관명,기관구분,지역코드,입찰주기,지난입찰일,입찰예상일\n" + name + ",자치구,11130,3,2024-02-02," + end + "\n";
+        String csv = "기관명,기관구분,지역코드,입찰주기,지난입찰일,입찰예상일\n" + name + ",,11130,3,2024-02-02," + end + "\n";   // 12-16 — 종류(기관구분) 변경은 관리자만이라 비워 둔다(날짜 이력 시험)
         MockHttpServletResponse r = mockMvc.perform(multipart("/institutions/import")
                 .file(new MockMultipartFile("file", "표.csv", "text/csv", csv.getBytes(StandardCharsets.UTF_8)))
                 .header(Actor.HEADER, SALES)).andReturn().getResponse();

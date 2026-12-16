@@ -512,6 +512,59 @@ public class WatchBeginApiTest {
                 WATCH_INST, OWNER));
     }
 
+    /** 12-16 — 시드 올해 목표의 입력자를 바꾸고 결재 연결을 뗀다(설정 팀 판정은 입력자 경로). */
+    private void setGoalEditor(String emp) {
+        jdbc.update("UPDATE INST_BID_TARGET SET EDITOR_EMP_NO=?, APPROVAL_REQ_ID=NULL WHERE INSTITUTION_ID=? AND KIND_CD='GOAL' AND TARGET_YEAR=?",
+                emp, GOAL_INST, y());
+    }
+
+    private boolean listHas(String path, String emp, String bid) throws Exception {
+        MvcResult r = mockMvc.perform(as(get(path), emp)).andReturn();
+        assertEquals(raw(r), 200, r.getResponse().getStatus());
+        for (JsonNode it : json(r)) {
+            if (bid.equals(it.path("bid_case_id").asText())) return true;
+        }
+        return false;
+    }
+
+    @Test
+    public void T1_다른_팀이_설정한_목표_기관에서도_begin이_열리고_관심_목록에만_보인다() throws Exception {
+        com.kbstar.kgi.ggreport.web.support.TestTeams.assign(jdbc, com.kbstar.kgi.ggreport.web.support.TestTeams.PUBLIC, ASSIGNEE);
+        setGoalEditor(ASSIGNEE);   // 목표는 공공기관팀이 설정, OWNER 는 지자체팀
+        int goals = count("SELECT COUNT(*) FROM INST_BID_TARGET WHERE INSTITUTION_ID=? AND KIND_CD='GOAL'", GOAL_INST);
+        MvcResult r = begin(OWNER, GOAL_INST);
+        int s = r.getResponse().getStatus();
+        assertTrue(raw(r), s == 200 || s == 201);
+        assertEquals("WATCH", json(r).path("origin_cd").asText());
+        String bid = json(r).path("bid_case_id").asText();
+        assertTrue("관심 목록에 시작한 사람에게 보인다", listHas("/preps/watch", OWNER, bid));
+        assertFalse("목표 목록에는 없다", listHas("/preps", OWNER, bid));
+        assertEquals("목표 행은 그대로", goals, count("SELECT COUNT(*) FROM INST_BID_TARGET WHERE INSTITUTION_ID=? AND KIND_CD='GOAL'", GOAL_INST));
+    }
+
+    @Test
+    public void T2_설정_팀을_알_수_없는_목표_기관도_begin이_열린다() throws Exception {
+        setGoalEditor("0000000");   // USERS 에 없는 입력자 — 설정 팀 불명(사용자 12-16: 열어 준다)
+        MvcResult r = begin(OWNER, GOAL_INST);
+        int s = r.getResponse().getStatus();
+        assertTrue(raw(r), s == 200 || s == 201);
+        assertEquals("WATCH", json(r).path("origin_cd").asText());
+    }
+
+    @Test
+    public void T3_내_팀이_설정한_목표는_여전히_409_내_유효_팀이_없으면_409() throws Exception {
+        setGoalEditor(ASSIGNEE);   // ASSIGNEE 도 지자체팀 — 같은 팀
+        MvcResult same = begin(OWNER, GOAL_INST);
+        assertEquals(raw(same), 409, same.getResponse().getStatus());
+        assertEquals("ALREADY_GOAL", json(same).path("detail").path("code").asText());
+
+        com.kbstar.kgi.ggreport.web.support.TestTeams.assign(jdbc, com.kbstar.kgi.ggreport.web.support.TestTeams.PUBLIC, ASSIGNEE);
+        jdbc.update("UPDATE USERS SET ORG_UNIT_CD=NULL WHERE EMP_NO=?", OWNER);   // 내 팀 없음 — fail-closed
+        MvcResult noTeam = begin(OWNER, GOAL_INST);
+        assertEquals(raw(noTeam), 409, noTeam.getResponse().getStatus());
+        assertEquals("ALREADY_GOAL", json(noTeam).path("detail").path("code").asText());
+    }
+
     @Test
     public void Q8_올해_목표_기관_409의_접근_이력은_코드만_남기고_기관_id가_없다() throws Exception {
         MvcResult r = begin(OWNER, GOAL_INST);

@@ -118,11 +118,27 @@ public class InstitutionImportApiTest {
         String id = imported(HEADER + "\n갱신반입구청,자치구,11150,3,,\n")
                 .path("institution_ids").get(0).asText();
 
-        imported(HEADER + "\n갱신반입구청,시청,,,,\n");
+        // 12-16 — 종류(기관구분)는 관리자만 바꾼다. 영업 계열 반입은 종류를 비워 두고 다른 칸만 갱신한다.
+        imported(HEADER + "\n갱신반입구청,,,4,,\n");
 
         JsonNode after = institution(id);
-        assertEquals("시청", after.path("type").asText());
+        assertEquals(4, after.path("term").asInt());
+        assertEquals("보내지 않은 칸은 그대로", "자치구", after.path("type").asText());
         assertEquals("보내지 않은 칸은 그대로", "11150", after.path("region_code").asText());
+    }
+
+    /** 12-16 — 기관 종류는 관리자만. 영업 계열 반입에서 종류가 바뀌면 403 이고 표 전체가 롤백된다. */
+    @Test
+    public void 반입이_기존_기관의_종류를_바꾸면_403이고_값은_그대로다() throws Exception {
+        String id = imported(HEADER + "\n종류막힘반입구청,자치구,11170,3,,\n")
+                .path("institution_ids").get(0).asText();
+
+        MockHttpServletResponse res = upload((HEADER + "\n종류앞행구청,자치구,11171,3,,\n종류막힘반입구청,시청,,,,\n")
+                .getBytes(StandardCharsets.UTF_8));
+        res.setCharacterEncoding("UTF-8");
+        assertEquals(res.getContentAsString(), 403, res.getStatus());
+        assertTrue(res.getContentAsString(), res.getContentAsString().contains("INST_TYPE_ADMIN_ONLY"));
+        assertEquals("자치구", institution(id).path("type").asText());
     }
 
     // ---------------------------------------------------------------- 인코딩

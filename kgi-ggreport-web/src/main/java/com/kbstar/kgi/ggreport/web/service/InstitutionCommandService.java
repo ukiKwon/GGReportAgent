@@ -17,7 +17,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 기관 쓰기 — Task 5B.5. Python {@code repository.create_institution} ·
@@ -37,9 +39,16 @@ public class InstitutionCommandService {
     private final BidCaseMapper bidCases;
     private final ArchiveService archive;
     private final InstitutionEditLogger editLogger;
+    private final PermissionService permissions;
+
+    /** 12-16 — 403 코드(컨트롤러가 접근 이력 DENIED 로 남길 때 구분). */
+    public static final String TYPE_ADMIN_CODE = "INST_TYPE_ADMIN_ONLY";
+    static final String TYPE_ADMIN_MSG = "기관 종류는 관리자만 바꿀 수 있습니다. 관리자에게 요청하세요.";
 
     public InstitutionCommandService(InstitutionMapper mapper, BidCaseMapper bidCases,
-                                     ArchiveService archive, InstitutionEditLogger editLogger) {
+                                     ArchiveService archive, InstitutionEditLogger editLogger,
+                                     PermissionService permissions) {
+        this.permissions = permissions;
         this.mapper = mapper;
         this.bidCases = bidCases;
         this.archive = archive;
@@ -106,6 +115,7 @@ public class InstitutionCommandService {
         // 위반이면 400 — 아직 아무것도 쓰지 않았다. 묶음 칸(날짜·확정·출처)은 resolve 가 한꺼번에 upd 에 써 넣는다.
         List<InstitutionEditRules.Change> changes = InstitutionEditRules.resolve(existing, upd,
                 (g, c) -> mapper.countEnabledCode(g, c) > 0);
+        requireTypeAdmin(changes, actor);   // 12-16 — 종류가 실제로 바뀔 때만(값이 같으면 resolve 가 Change 를 만들지 않는다)
         mapper.updateFields(institutionId, upd);
         // 같은 트랜잭션 — 화면 저장은 이력 없이 값만 바뀌지 않는다(CSV·inbox 반입도 같은 기록기로 남긴다).
         editLogger.log(institutionId, changes, actor, ui);
@@ -144,15 +154,29 @@ public class InstitutionCommandService {
         String existingId = mapper.selectIdByName(row.getNameKo());
         if (existingId != null) {
             Institution before = mapper.selectByIdForUpdate(existingId);   // 바뀌기 전 값 — 같은 트랜잭션, 같은 행 잠금(updateFromImport 가 어차피 잠그는 행)
+            List<InstitutionEditRules.Change> diff = before == null ? null : InstitutionEditRules.diffImport(before, row);
+            if (diff != null) requireTypeAdmin(diff, actor);   // 12-16 — 표 전체가 한 트랜잭션이라 앞 행까지 롤백
             mapper.updateFromImport(existingId, row, InstitutionEditRules.importDateChanged(before, row));
-            if (before != null) {
-                editLogger.log(existingId, InstitutionEditRules.diffImport(before, row), actor, InstUiIds.csvImport());
+            if (diff != null) {
+                editLogger.log(existingId, diff, actor, InstUiIds.csvImport());
             }
             return existingId;
         }
         String institutionId = Ids.institution();
         mapper.insert(institutionId, row);
         return institutionId;
+    }
+
+    /** 바뀐 칸에 TYPE 이 있으면 관리자(PermissionService.canAdmin — AdminGuard 와 같은 판정)만. ⚠️ X-Emp-No 자기신고 위의 업무 규칙. */
+    private void requireTypeAdmin(List<InstitutionEditRules.Change> changes, Actor actor) {
+        for (InstitutionEditRules.Change c : changes) {
+            if ("TYPE".equals(c.field) && (actor == null || !permissions.canAdmin(actor.getEmpNo()))) {
+                Map<String, Object> d = new LinkedHashMap<>();
+                d.put("code", TYPE_ADMIN_CODE);
+                d.put("message", TYPE_ADMIN_MSG);
+                throw ApiException.withDetail(403, d);
+            }
+        }
     }
 
     /**
