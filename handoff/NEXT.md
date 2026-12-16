@@ -1030,9 +1030,9 @@
 - 자세히: handoff/2026-12-15_summary.md `## Session 14:20`, handoff/agents/security/ 12-15 PUSH-GATE(c4) 보고 4절, 선례 handoff/2026-12-12_summary.md(NEXT 174).
 
 ### 204. [담당: backend-dev-write·frontend-dev-write·security·qa-verifier] 공고 상태 기록 '공고 기간(시작·마감·미정)' + 판정 반영 — 사용자 12-16
-- 현재: 사용자 답 반영 완료(시작=공고 게시일·마감=접수 마감일 / 담당 값 우선 / 판정 바로 반영 / 기관 상세 공고 마감일과 한 값·순서 직접입력>기록>자료 / QA 상태로 가름 / QB 다시 미처리 / QC 추정만 가림). '담당자 판정→확인' 문구·'지금 공고가 진행 중인 기관' 띠 제목은 적용(미커밋). 서버 설계(116 마이그레이션·NoticePeriod·SubmitDue 병합)·시안 완료, 구현 전.
-- 다음 한 걸음: ①사용자가 시안 docs/design/2026-12-16_공고기간_시안.html 4가지 선택 + backend 열린 질문 3개(공고 종료도 확정 공고일로 볼지 / 지연+지난 날짜 저장 시 경고 / 제안 준비 목록 '입찰 예정일'도 기록 마감 쓸지) 답 ②화면규칙 3개 파일 갱신(handoff/agents/planner/2026-12-16_1111_ab9be2ec.md 7절) ③security 설계 검토(권한 범위·NOTICE_DUE_EXISTS 폐지) ④backend-dev-write(116·시험) → frontend-dev-write → qa → data-auditor → design_history 전/후 장.
-- 자세히: handoff/agents/planner/2026-12-16_1102_a2cb7688.md·1111_ab9be2ec.md, handoff/agents/design-reviewer/2026-12-16_1124_af69d93f.md, 서버 설계 보고 handoff/agents/backend-dev/ 12-16 a3f19d84.
+- 현재: 서버·화면 구현 커밋·푸시 완료(1576a91f — 화면 시험 3207 통과, 서버는 이번 변경분 통과). 로컬 MySQL 116 적용은 확인 안 됨. design_history에 '공고 기간' 전/후 장 없음, 구현 뒤 qa·security 독립 검토 기록 확인 안 됨. 시험 안내 docs/시험안내/2026-12-16_1600_공고기간.html.
+- 다음 한 걸음: ①`node kgi-ggreport-web/tools/db/apply-mysql.mjs --status` → 116 '대기'면 적용(비밀번호는 사용자) → 8080 기동 ②qa-verifier·security(1576a91f) ③design-reviewer → design_history 전/후 장 ④data-auditor. 남은 질문은 START '오후 94261a' 블록 ①②④⑤.
+- 자세히: handoff/2026-12-16_summary.md `## Session 오후`, handoff/agents/planner/2026-12-16_1111_ab9be2ec.md, handoff/agents/design-reviewer/2026-12-16_1317_a96308fb.md, 서버 설계 handoff/agents/backend-dev/2026-12-16_1131_a3f19d84.md.
 
 ### 205. [담당: pm·qa-verifier·design-reviewer·planner·backend-dev] 목표 지정 소관 팀 + 설정 팀 표시 + 기관 종류 관리자 한정 — 사용자 12-16
 - 현재: 커밋 49a3046f·432c4a3c·430d40c1·(12-16 마무리 커밋: 낡은 주석·라벨 정리) 완료, 푸시. 서버 4697(마지막 CSV 선검사 뒤엔 관련 123건만 재실행)·화면 신규 시험 통과(전체 화면 시험 21건 실패는 다른 세션 204 작업 중인 noticerec·overdue·logic 쪽). security 430d40c1: 상 0·중 3·하 5, qa 독립 검토는 430d40c1만 아직 안 함.
