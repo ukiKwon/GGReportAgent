@@ -65,7 +65,8 @@
     schedEmpty: function (d) { return d + '일 안에 공고나 접수 마감 일정이 없습니다.'; }, schedFootBtn: '입찰 공고 현황 열기',
     waitAllEmpty: '기다리는 결재나 확인할 일이 없습니다.', none: '없음',
     grp: { appr: '처리할 결재', mine: '내가 올린 결재', judge: '공고 경과 판정', assign: '나에게 배정된 일', due: '예상 공고일 확인' },
-    dueSr: ' 기관의 예상 공고일 확인이 필요합니다.', dueEst: '추정', dueAi: 'AI 추측',
+    dueSr: ' 기관의 예상 공고일 확인이 필요합니다.', dueEst: '추정', dueAi: 'AI 추측', dueRec: '담당 확인',
+    dueRecTitle: function (d) { return '공고 상태 기록에 담당자가 적은 공고 예정일(' + d + ')'; },
     dueAiTitle: function (d) { return 'AI 추측 협약 주기로 계산한 날짜(' + d + ')'; },
     dueEstTitle: { cycle: function (d) { return '지난 공고 주기로 추정한 날짜(' + d + ')'; }, institution: function (d) { return '협약 종료일로 추정한 날짜(' + d + ')'; } },
     dueCap: '오래 지난 순으로 50건까지만 보입니다.', dueCapN: '50+',
@@ -684,9 +685,11 @@
     const du = m.due || null;   // 영업 계열만 있다(없으면 묶음을 만들지 않는다)
     const duRows = du ? (du.items || []).map(function (x, i) {
       const est = x.basis === 'cycle' || x.basis === 'institution', ai = !!x.ai && x.basis === 'cycle';
-      const chipTitle = est ? (ai ? T.dueAiTitle : T.dueEstTitle[x.basis])(x.date == null ? '' : x.date) : '';
+      const rec = x.basis === 'record';   // 12-16 담당이 공고 상태 기록에 적은 날(추정이 아니라 확인한 날)
+      const chipTitle = est ? (ai ? T.dueAiTitle : T.dueEstTitle[x.basis])(x.date == null ? '' : x.date) : rec ? T.dueRecTitle(x.date == null ? '' : x.date) : '';
       return '<button type="button" class="pt-row" data-pt-open="' + esc(x.key || '') + '" data-pt-name="' + esc(x.name) + '" data-pt-di="' + i + '"><span class="t">' + esc(x.name) + '</span><span class="sr-only">' + esc(T.dueSr) + '</span>' +
-        (est ? '<span class="pt-chip est' + (ai ? ' ai' : '') + '" title="' + esc(chipTitle) + '">' + esc(ai ? T.dueAi : T.dueEst) + '<span class="sr-only">, ' + esc(chipTitle) + '</span></span>' : '') + stamp(x.days) + '</button>';
+        (est ? '<span class="pt-chip est' + (ai ? ' ai' : '') + '" title="' + esc(chipTitle) + '">' + esc(ai ? T.dueAi : T.dueEst) + '<span class="sr-only">, ' + esc(chipTitle) + '</span></span>'
+          : rec ? '<span class="pt-chip" title="' + esc(chipTitle) + '">' + esc(T.dueRec) + '<span class="sr-only">, ' + esc(chipTitle) + '</span></span>' : '') + stamp(x.days) + '</button>';
     }).join('') + (du.truncated ? '<p class="pt-none">' + esc(T.dueCap) + '</p>' : '') : '';
     const empty = ap.status === 'ok' && jd.status === 'ok' && asg.status === 'ok' && !ap.n && !jd.items.length && !asg.items.length && (!du || (du.status === 'ok' && !du.items.length));
     return (empty ? '<p class="pt-none">' + esc(T.waitAllEmpty) + '</p>' : '') +

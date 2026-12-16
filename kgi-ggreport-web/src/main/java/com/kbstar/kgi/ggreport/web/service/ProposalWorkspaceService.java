@@ -58,9 +58,11 @@ public class ProposalWorkspaceService {
     private final ExtCheckMapper extChecks;   // 공고 제출 마감일 읽기만(PrepBoardService.noticeDeadlines 와 같은 원천·같은 엄격 검사)
 
     private final PrepPlanMapper plans;   // 수기 공고 마감일 읽기만
+    private final NoticeRoundService rounds;   // 12-16 공고 상태 기록 담당 마감(제출 마감 병합)
 
     public ProposalWorkspaceService(ItAssignMapper items, PrepMapper prepMapper, PrepService prep, ProposalAccess access, PrepAudit audit,
-                                    ExtCheckMapper extChecks, PrepPlanMapper plans) {
+                                    ExtCheckMapper extChecks, PrepPlanMapper plans, NoticeRoundService rounds) {
+        this.rounds = rounds;
         this.plans = plans;
         this.extChecks = extChecks;
         this.items = items;
@@ -219,6 +221,7 @@ public class ProposalWorkspaceService {
         List<String> mine = items.selectActiveCasesOfAny(me.getEmpNo());
         Map<String, String> due = mine.isEmpty() ? Collections.<String, String>emptyMap() : noticeDeadlines();
         Map<String, String> manual = mine.isEmpty() ? Collections.<String, String>emptyMap() : SubmitDue.manualByCase(plans);
+        Map<String, String> record = mine.isEmpty() ? Collections.<String, String>emptyMap() : rounds.recordEndByInstitution();
         for (String bid : mine) {
             BidPrep p = items.selectCaseHead(bid);
             if (p == null || !access.proposalAssignee(me, p)) {
@@ -235,8 +238,9 @@ public class ProposalWorkspaceService {
             m.put("bid_case_id", bid);
             m.put("institution_id", p.getInstitutionId());
             m.put("institution_name", p.getInstitutionName());
-            SubmitDue sd = SubmitDue.of(p.getBidSubjectCd(), p.getInstitutionId() == null ? null : due.get(p.getInstitutionId()), manual.get(bid));
-            m.put("proposal_due_date", sd == null ? null : sd.date);   // 공식 제출 마감(공고 → 수기, YYYY-MM-DD), 없으면 null
+            SubmitDue sd = SubmitDue.of(p.getBidSubjectCd(), p.getInstitutionId() == null ? null : due.get(p.getInstitutionId()),
+                    p.getInstitutionId() == null ? null : SubmitDue.recordFor(p.getStateCd(), record.get(p.getInstitutionId())), manual.get(bid));
+            m.put("proposal_due_date", sd == null ? null : sd.date);   // 공식 제출 마감(수기 → 기록 → 공고, YYYY-MM-DD), 없으면 null
             m.put("state_name", PrepService.boardStateName(p));
             m.put("origin_cd", p.getOriginCd());
             m.put("kind_cd", items.selectActiveKind(bid, me.getEmpNo()));

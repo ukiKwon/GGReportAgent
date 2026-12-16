@@ -26,6 +26,39 @@ public class NoticeRoundLog {
     private String buttonId;
     private int uiValid;
     private String handledAt;
+    // 116 공고 기간(12-16) — 값 4칸 + 직전 값 4칸(감사). TBD 0/1, DATE = YYYY-MM-DD 또는 null
+    private String noticeStartDate;
+    private int noticeStartTbd;
+    private String noticeEndDate;
+    private int noticeEndTbd;
+    private String prevNoticeStartDate;
+    private int prevNoticeStartTbd;
+    private String prevNoticeEndDate;
+    private int prevNoticeEndTbd;
+
+    public String getNoticeStartDate() { return noticeStartDate; }
+    public void setNoticeStartDate(String v) { this.noticeStartDate = v; }
+
+    public int getNoticeStartTbd() { return noticeStartTbd; }
+    public void setNoticeStartTbd(int v) { this.noticeStartTbd = v; }
+
+    public String getNoticeEndDate() { return noticeEndDate; }
+    public void setNoticeEndDate(String v) { this.noticeEndDate = v; }
+
+    public int getNoticeEndTbd() { return noticeEndTbd; }
+    public void setNoticeEndTbd(int v) { this.noticeEndTbd = v; }
+
+    public String getPrevNoticeStartDate() { return prevNoticeStartDate; }
+    public void setPrevNoticeStartDate(String v) { this.prevNoticeStartDate = v; }
+
+    public int getPrevNoticeStartTbd() { return prevNoticeStartTbd; }
+    public void setPrevNoticeStartTbd(int v) { this.prevNoticeStartTbd = v; }
+
+    public String getPrevNoticeEndDate() { return prevNoticeEndDate; }
+    public void setPrevNoticeEndDate(String v) { this.prevNoticeEndDate = v; }
+
+    public int getPrevNoticeEndTbd() { return prevNoticeEndTbd; }
+    public void setPrevNoticeEndTbd(int v) { this.prevNoticeEndTbd = v; }
 
     public String getInstitutionId() { return institutionId; }
     public void setInstitutionId(String v) { this.institutionId = v; }

@@ -50,9 +50,12 @@ public class PrepPlanService {
     private final ExtCheckMapper extChecks;
     private final PrepLeadLock leadLock;
     private final PrepLostFinishService lostFinish;   // 12-14 — 탈락 마무리 건의 협약 일자 저장 차단
+    private final NoticeRoundService rounds;   // 12-16 공고 상태 기록 담당 마감(읽기만)
 
     public PrepPlanService(PrepMapper preps, PrepPlanMapper mapper, PrepService prep, BidAssignmentService assignments, PrepAudit audit,
-                           PrepMeetingDates meetings, ExtCheckMapper extChecks, PrepLeadLock leadLock, PrepLostFinishService lostFinish) {
+                           PrepMeetingDates meetings, ExtCheckMapper extChecks, PrepLeadLock leadLock, PrepLostFinishService lostFinish,
+                           NoticeRoundService rounds) {
+        this.rounds = rounds;
         this.lostFinish = lostFinish;
         this.preps = preps; this.mapper = mapper; this.prep = prep; this.assignments = assignments; this.audit = audit;
         this.meetings = meetings;
@@ -71,11 +74,27 @@ public class PrepPlanService {
         return PrepSteps.FINAL_SUBMIT_DUE.equals(raw) ? raw : PrepSteps.byCode(raw);
     }
 
-    private String officialDue(BidPrep bid) {
-        BidPrep subject = preps.selectBidSubject(bid.getBidCaseId());
-        String subjectCode = subject == null ? null : subject.getBidSubjectCd();
-        if (subjectCode != null && !BidSubjects.MAIN_BANK.equals(subjectCode)) { return null; }
+    private String subjectOf(BidPrep bid) {
+        BidPrep s = preps.selectBidSubject(bid.getBidCaseId());
+        return s == null ? null : s.getBidSubjectCd();
+    }
+
+    /** 금고 건의 공고 자료 마감(참고 표시용), 그 밖은 null. */
+    private String noticeDue(BidPrep bid, String subject) {
+        if (subject != null && !BidSubjects.MAIN_BANK.equals(subject)) { return null; }
         return PrepBoardService.noticeDeadline(extChecks.selectLatestNoticeDeadlineOf(bid.getInstitutionId()));
+    }
+
+    /** 금고 건의 공고 상태 기록 담당 마감(참고 표시용) — 진행 중 건만, 그 밖은 null(12-16). */
+    private String recordDue(BidPrep bid, String subject) {
+        if (subject != null && !BidSubjects.MAIN_BANK.equals(subject)) { return null; }
+        return SubmitDue.recordFor(bid.getStateCd(), rounds.recordEndOf(bid.getInstitutionId()));
+    }
+
+    /** 공식 제출 마감 — 수기(FINAL_SUBMIT_DUE) → 기록 → 공고 자료(금고), 그 밖은 수기만(SubmitDue 한 곳, 12-16). */
+    private SubmitDue effectiveDue(BidPrep bid, PrepPlanDate manual) {
+        String subj = subjectOf(bid);
+        return SubmitDue.officialOf(subj, noticeDue(bid, subj), recordDue(bid, subj), manual == null ? null : CalendarService.day(manual.getPlanDate()));
     }
 
     private static boolean noticeDueSales(SysUser user) {
@@ -108,7 +127,7 @@ public class PrepPlanService {
         boolean tbd = in != null && Boolean.TRUE.equals(in.getTbd());
         if (tbd && !stage) { throw coded(400, "TBD_NOT_ALLOWED", "이 단계는 미정을 고를 수 없습니다."); }
         String date = parseDate(in == null ? null : in.getPlanDate());
-        if (finalDue && date == null) { throw coded(400, "BAD_DATE", "제안서 공고 마감일을 입력하세요."); }
+        // 12-16 security 상-2 — 제안서 공고 마감일은 비울 수 있다(= 직접 입력을 지우고 공고·기록 값으로 돌아가기). 비우면 새 개정(plan_date NULL, prev 기록) + SCHED_SET 감사
         if (tbd && date != null) { throw coded(400, "BAD_VALUE", "미정이면 날짜를 비워야 합니다."); }
         Integer base = in == null ? null : in.getBaseRev();
         if (base == null || base.intValue() < 0) { throw coded(400, "BAD_VALUE", "base_rev가 필요합니다."); }
@@ -121,18 +140,13 @@ public class PrepPlanService {
         if (isClosed(bidCaseId)) { throw coded(409, "CASE_CLOSED", "끝난 건은 날짜를 고칠 수 없습니다."); }
         boolean dateExcept = PrepLeadLock.DATE_EXCEPT_STEPS.contains(step);
         if (!dateExcept && PrepLeadLock.SECTION_STEPS.contains(step)) { leadLock.require(bidCaseId); }   // 12-11 ⑬ⓑ — 작성기한(PROPOSAL) 포함 1·2구간 목표일 잠금
-        if (finalDue && officialDue(preps.selectPrep(bidCaseId)) != null) {
-            throw coded(409, "NOTICE_DUE_EXISTS", "입찰공고에 마감일이 확인되어 직접 수정할 수 없습니다.");
-        }
-        if (date != null && "PROPOSAL".equals(step)) {   // 12-14 — 제안서 작성기한은 공고 마감일(공고 → 수기)보다 엄격히 앞서야 한다. 값이 실제로 바뀔 때만 검사(같은 값 재저장·비우기는 통과). 수기 공고 마감(FINAL_SUBMIT_DUE) 저장은 막지 않는다 — 공고 사실 입력이고 결재자 잠금 중엔 작성기한을 당길 수 없다. 날짜 값은 메시지에 싣지 않는다
+        // 12-16 QD — 기관 상세 직접 입력이 공고 상태 기록·공고 자료보다 우선한다. 공고가 있어도 막지 않는다(NOTICE_DUE_EXISTS 폐지).
+        if (date != null && "PROPOSAL".equals(step)) {   // 12-14 — 제안서 작성기한은 공식 제출 마감(수기 → 기록 → 공고, 12-16)보다 엄격히 앞서야 한다. 값이 실제로 바뀔 때만 검사(같은 값 재저장·비우기는 통과). 수기 공고 마감(FINAL_SUBMIT_DUE) 저장은 막지 않는다 — 공고 사실 입력이고 결재자 잠금 중엔 작성기한을 당길 수 없다. 날짜 값은 메시지에 싣지 않는다
             PrepPlanDate pc = mapper.selectCurrentOne(bidCaseId, "PROPOSAL");
             String curProposal = pc == null ? null : pc.getPlanDate();
             if (!date.equals(curProposal)) {
-                String official = officialDue(preps.selectPrep(bidCaseId));
-                if (official == null) {
-                    PrepPlanDate fc = mapper.selectCurrentOne(bidCaseId, PrepSteps.FINAL_SUBMIT_DUE);
-                    official = fc == null ? null : fc.getPlanDate();
-                }
+                SubmitDue eff = effectiveDue(preps.selectPrep(bidCaseId), mapper.selectCurrentOne(bidCaseId, PrepSteps.FINAL_SUBMIT_DUE));
+                String official = eff == null ? null : eff.date;
                 if (official != null && date.compareTo(official) >= 0) {
                     throw coded(400, "DUE_AFTER_OFFICIAL", "제안서 작성기한은 공고 마감일보다 앞선 날짜여야 합니다.");
                 }
@@ -210,9 +224,23 @@ public class PrepPlanService {
                 && assignments.isActiveAssignee(bidCaseId, me.getEmpNo());
         out.put("can_edit", canEdit);   // 화면 단추 표시용 — 서버 판정은 save 가 다시 한다
         Map<String, Object> finalDue = planOf(cur.get(PrepSteps.FINAL_SUBMIT_DUE), PrepSteps.FINAL_SUBMIT_DUE, PrepSteps.TARGET);
-        String noticeDate = officialDue(p);
-        finalDue.put("notice_date", noticeDate);
-        finalDue.put("can_edit", canEdit && noticeDueSales(me) && noticeDate == null && !isClosed(bidCaseId));
+        String subj = subjectOf(p);
+        String noticeDate = noticeDue(p, subj), recordDate = recordDue(p, subj);
+        PrepPlanDate fm = cur.get(PrepSteps.FINAL_SUBMIT_DUE);
+        String manualDay = fm == null ? null : CalendarService.day(fm.getPlanDate());
+        SubmitDue eff = SubmitDue.officialOf(subj, noticeDate, recordDate, manualDay);
+        finalDue.put("notice_date", noticeDate);                          // 공고 자료(참고)
+        finalDue.put("record_date", recordDate);                          // 공고 상태 기록 담당 값(참고, 12-16)
+        finalDue.put("effective_date", eff == null ? null : eff.date);    // 판정에 쓰는 값
+        finalDue.put("effective_basis", eff == null ? null : eff.basis);  // manual|record|notice|null
+        // 직접 입력(또는 기록)이 공고 자료와 다르면 true — 화면이 '공고 자료와 다름'을 보인다(security 12-16 상-2)
+        finalDue.put("differs_from_notice", eff != null && noticeDate != null && !noticeDate.equals(eff.date));
+        PrepPlanDate pm = cur.get("PROPOSAL");
+        String proposalDay = pm == null ? null : CalendarService.day(pm.getPlanDate());
+        finalDue.put("proposal_not_before_due", eff != null && proposalDay != null && proposalDay.compareTo(eff.date) >= 0);   // 작성기한 ≥ 실효 마감 경고(security 하-2)
+        boolean finalEdit = canEdit && noticeDueSales(me) && !isClosed(bidCaseId);   // 12-16 QD — 공고가 있어도 직접 입력 가능
+        finalDue.put("can_edit", finalEdit);
+        finalDue.put("can_clear", finalEdit && manualDay != null);   // 직접 입력이 있을 때만 '공고 값으로 돌아가기'
         out.put("final_submit_due", finalDue);
         out.put("board_meeting_date", mt.get(PrepSteps.BOARD).date);   // 옛 키 유지 — 이제 plan 의 이사회 개최일(개정 없으면 옛 자료 날짜)
         out.put("steps", steps);

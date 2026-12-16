@@ -77,10 +77,13 @@ public class PrepSubmitService {
     private final ProposalFinals finals;
     private final ExtCheckMapper extChecks;
     private final PrepPlanMapper plans;
+    private final NoticeRoundService rounds;   // 12-16 공고 상태 기록 담당 마감(제출 마감 병합)
 
     public PrepSubmitService(PrepMapper preps, PrepDocMapper docs, ItAssignMapper items, BidAssignmentService assignments,
                              WatchGate watch, PrepAudit audit, BidTargetSettings settings, SysUserMapper users,
-                             PrepSubmitLedger ledger, ProposalFinals finals, ExtCheckMapper extChecks, PrepPlanMapper plans) {
+                             PrepSubmitLedger ledger, ProposalFinals finals, ExtCheckMapper extChecks, PrepPlanMapper plans,
+                             NoticeRoundService rounds) {
+        this.rounds = rounds;
         this.extChecks = extChecks;
         this.plans = plans;
         this.finals = finals;
@@ -636,18 +639,19 @@ public class PrepSubmitService {
         }
     }
 
-    /** 공고 마감일 — 금고 건은 입찰공고 확인값 → 수기 FINAL_SUBMIT_DUE, 그 밖은 수기만. 값은 응답·메시지에 싣지 않는다. */
+    /** 공고 마감일 — 금고 건은 수기 FINAL_SUBMIT_DUE → 공고 상태 기록 담당 마감 → 입찰공고 확인값, 그 밖은 수기만(12-16). 값은 응답·메시지에 싣지 않는다. */
     private String officialDue(String bid) {
         BidPrep s = preps.selectBidSubject(bid);
         String subject = s == null ? null : s.getBidSubjectCd();
-        String notice = null;
+        String notice = null, record = null;
         if (subject == null || BidSubjects.MAIN_BANK.equals(subject)) {
             BidPrep p = preps.selectPrep(bid);
             notice = p == null || p.getInstitutionId() == null ? null
                     : PrepBoardService.noticeDeadline(extChecks.selectLatestNoticeDeadlineOf(p.getInstitutionId()));
+            record = p == null ? null : SubmitDue.recordFor(p.getStateCd(), rounds.recordEndOf(p.getInstitutionId()));
         }
         PrepPlanDate fc = plans.selectCurrentOne(bid, PrepSteps.FINAL_SUBMIT_DUE);
-        return SubmitDue.official(subject, notice, fc == null ? null : CalendarService.day(fc.getPlanDate()));
+        return SubmitDue.official(subject, notice, record, fc == null ? null : CalendarService.day(fc.getPlanDate()));
     }
 
     private static Map<String, String> marksOf(List<PrepBoardCheck> rows) {

@@ -117,7 +117,7 @@ test('10 배선(소스): 팝업은 recViewHtml(dmRc(m))를 쓰고 #dm-rec-go·re
   assert.ok(!/dm-rec-go|dmRecState/.test(s.replace(/dash\.recordBriefHtml = [\s\S]*?\r?\n  };\r?\n/, '')) && !/dash\.recordBriefHtml\(m\./.test(s));
   assert.ok(/function recSave\(rc, confirmed\)/.test(s) && /function recDone\(rc, r, id, o\)/.test(s) && !/function recSave\(confirmed\)/.test(s));
   assert.ok(/viewOnly: function \(\) \{ return !!m\.readOnly; \}/.test(s) && /canEdit: n\.canEdit\(\) && !rc\.viewOnly\(\)/.test(s));
-  assert.ok(/if \(m\.comp\) \{ m\.compLater = true; return; \}\s*\/\/[^\n]*\n\s*dmRecSync\(m\);/.test(s));
+  assert.ok(/if \(m\.comp\) \{ m\.compLater = true; return; \}\s*\/\/[^\n]*\n\s*(?:if \(curSnap\(\)\) m\.it = dash\.itemForRec\(m\.rec, todayDate\(\)\);[^\n]*\n\s*)?dmRecSync\(m\);/.test(s));   // 12-16: 공고 기간 저장 뒤 항목 재생성 줄이 끼어도 조합 중 미루기 → 동기화 순서는 그대로
   assert.ok(s.indexOf('if (m.rc && m.rc.busy) return;') < s.indexOf('recCfNo(dmRc(m)); return; }') && s.indexOf('recCfNo(dmRc(m)); return; }') < s.indexOf('if (m.confirm) { m.confirm = false;'));
   assert.ok(/REC_POPUP_SCREEN \? m\.screen : undefined/.test(s));
 });

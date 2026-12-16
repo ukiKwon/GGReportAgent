@@ -52,7 +52,7 @@ test('splitOverdue·recordBriefText', () => {
 
 // ── noticerec: 검증·본문 ──────────────────────────────────────────────
 test('validate: 판정·의견 규칙(다음 확인일 칸 없음, 12-13)', () => {
-  assert.strictEqual(nr.validate({ status: '', opinion: '' }).status, '판정을 하나 고르세요.');
+  assert.strictEqual(nr.validate({ status: '', opinion: '' }).status, '확인 상태를 하나 고르세요.');
   assert.deepStrictEqual(nr.validate({ status: 'DELAYED', opinion: '가' }), {});             // 확인일 없이 저장된다
   assert.deepStrictEqual(nr.validate({ status: 'DELAYED', next: '이상한값', opinion: '가' }), {});   // 옛 초안의 next 키는 보지 않는다
   assert.ok(nr.validate({ status: 'CLOSED', opinion: ' ' }).opinion.includes('공고 종료'));
@@ -62,7 +62,7 @@ test('validate: 판정·의견 규칙(다음 확인일 칸 없음, 12-13)', () =
   assert.strictEqual(nr.validate({ status: 'DELAYED', opinion: '' }).opinion, '지연·재공고 대기로 적을 때는 의견이 필요합니다. 왜 늦어지는지 적으세요.');
   assert.deepStrictEqual(nr.validate({ status: 'IN_PROGRESS', opinion: '' }), {});
   assert.strictEqual(nr.validate({ status: 'IN_PROGRESS', opinion: 'x'.repeat(501) }).opinion, '의견은 500자까지 적을 수 있습니다(지금 501자).');
-  assert.deepStrictEqual(nr.FIELD_ORDER, ['status', 'opinion']);
+  assert.deepStrictEqual(nr.FIELD_ORDER, ['status', 'from', 'to', 'opinion']);   // 12-16 공고 기간(시작·마감)이 상태 다음
   assert.strictEqual(nr.NEXT_MAX_DAYS, undefined); assert.strictEqual(nr.ymdPlus, undefined);
 });
 
@@ -95,7 +95,7 @@ test('currentOf: 열린 회차의 최신, stale, NO_BID로 닫힌 회차는 읽�
   assert.deepStrictEqual([stale.roundSeq, stale.baseRev, stale.latest], [null, 0, null]);
   const nb = nr.currentOf({ rounds: [{ round_seq: 4, open: false, close_reason_cd: 'NO_BID', logs: [lg(1, 'NO_BID')] }] });
   assert.deepStrictEqual([nb.closed, nb.roundSeq, nb.baseRev, nb.latest.status_cd], [true, null, 0, 'NO_BID']);
-  assert.deepStrictEqual(nr.blankDraft(nb), { status: '', opinion: '' });   // 닫힌 회차는 초안에 옮기지 않는다
+  assert.deepStrictEqual(nr.blankDraft(nb), { status: '', opinion: '', from: '', fromTbd: false, to: '', toTbd: false });   // 닫힌 회차는 초안에 옮기지 않는다
 });
 
 // ── noticerec: 저장 응답 ──────────────────────────────────────────────
@@ -509,4 +509,214 @@ test('save: 4번째 인자가 있으면 X-Screen-Id가 그 값, 없으면 bid_no
   await nr.save('a', {}, false, 'map_popover'); await nr.save('a', {}, false);
   nr.env = {};
   assert.strictEqual(calls[0].headers['X-Screen-Id'], 'map_popover'); assert.strictEqual(calls[1].headers['X-Screen-Id'], 'bid_notice');
+});
+
+// ═══ 공고 기간(12-16, 시안 2안 docs/design/2026-12-16_공고기간_시안.html · 서버 계약 backend-dev a8f63162 5절) ═══════════════
+const PER = o => Object.assign({ institution_id: 'a', status_cd: 'IN_PROGRESS', notice_start_date: null, notice_start_tbd: false, notice_end_date: null, notice_end_tbd: false }, o);
+const TD = new Date(2026, 11, 16);                                  // 오늘 2026-12-16
+const snapP = items => snapOf(items, '2026-12-16');
+const LOGP = o => Object.assign({ rev_no: 1, status_cd: 'IN_PROGRESS', handler_name: '김영업', handled_at: '2026-12-16T09:00:00', notice_start_date: null, notice_start_tbd: false, notice_end_date: null, notice_end_tbd: false,
+  prev_notice_start_date: null, prev_notice_start_tbd: false, prev_notice_end_date: null, prev_notice_end_tbd: false }, o);
+
+test('validate: 공고 기간 — 마감이 시작보다 앞이면 마감 칸 오류(같은 날은 통과), 덜 고른 날짜·없는 날짜는 해당 칸 오류, 미정이면 날짜를 보지 않는다', () => {
+  const ok = { status: 'IN_PROGRESS', opinion: '' };
+  assert.deepStrictEqual(nr.validate(Object.assign({ from: '2026-11-16', to: '2026-12-01' }, ok)), {});
+  assert.deepStrictEqual(nr.validate(Object.assign({ from: '2026-11-16', to: '2026-11-16' }, ok)), {});
+  assert.strictEqual(nr.validate(Object.assign({ from: '2026-11-16', to: '2026-11-10' }, ok)).to, '마감일을 시작일(2026-11-16)과 같은 날이나 그 뒤로 고르세요.');
+  assert.strictEqual(nr.validate(ok, '2026-12-16', { from: true }).from, '시작일을 연·월·일까지 다 고르세요.');
+  assert.strictEqual(nr.validate(ok, '2026-12-16', { to: true }).to, '마감일을 연·월·일까지 다 고르세요.');
+  assert.strictEqual(nr.validate(Object.assign({ from: '2026-02-30' }, ok)).from, '시작일을 연·월·일까지 다 고르세요.');
+  assert.deepStrictEqual(nr.validate(Object.assign({ from: '2026-11-16', toTbd: true, to: '2026-01-01' }, ok), '', { to: true }), {});   // 마감 미정 — 날짜 칸이 꺼져 있다
+  assert.deepStrictEqual(nr.validate(Object.assign({ fromTbd: true, to: '2026-12-01' }, ok)), {});                                       // 시작 미정이면 순서를 보지 않는다
+  assert.deepStrictEqual(nr.validate(Object.assign({ from: '2026-11-16', to: '2026-11-10' }, { status: '' })).status, '확인 상태를 하나 고르세요.');
+});
+
+test('body: notice_period는 항상 4칸을 모두 보낸다(미정이면 날짜는 null, 비움은 null·false)', () => {
+  const it = { date: '2026-11-01', overdue: true, days: 15 };
+  const b = nr.body({ status: 'IN_PROGRESS', opinion: '', from: '2026-11-16', fromTbd: false, to: '', toTbd: true }, { roundSeq: 2, baseRev: 3 }, it);
+  assert.deepStrictEqual(b.notice_period, { start_date: '2026-11-16', start_tbd: false, end_date: null, end_tbd: true });
+  assert.deepStrictEqual(nr.body({ status: 'CLOSED', opinion: 'a' }, null, it).notice_period, { start_date: null, start_tbd: false, end_date: null, end_tbd: false });
+  assert.deepStrictEqual(nr.periodBody({ from: '2026-01-01', fromTbd: true, to: '2026-02-01' }), { start_date: null, start_tbd: true, end_date: '2026-02-01', end_tbd: false });
+  assert.deepStrictEqual(Object.keys(b.notice_period).sort(), ['end_date', 'end_tbd', 'start_date', 'start_tbd']);
+});
+
+test('blankDraft·sameDraft: 지금 회차 최신 기록의 공고 기간으로 미리 채우고, 네 값까지 비교한다', () => {
+  const cur = nr.currentOf({ rounds: [{ round_seq: 1, open: true, logs: [{ rev_no: 2, status_cd: 'IN_PROGRESS', notice_start_date: '2026-11-16', notice_start_tbd: false, notice_end_date: null, notice_end_tbd: true }] }] });
+  const d = nr.blankDraft(cur);
+  assert.deepStrictEqual(d, { status: 'IN_PROGRESS', opinion: '', from: '2026-11-16', fromTbd: false, to: '', toTbd: true });
+  assert.ok(nr.sameDraft(d, Object.assign({}, d)));
+  assert.ok(!nr.sameDraft(d, Object.assign({}, d, { to: '2026-12-01', toTbd: false })));
+  assert.ok(!nr.sameDraft(d, Object.assign({}, d, { from: '2026-11-17' })));
+  assert.ok(!nr.sameDraft(d, Object.assign({}, d, { fromTbd: true })));
+});
+
+test('outcome: 400 field notice_period.start_date·end_date는 시작·마감 칸 오류, 409 확인은 기존 처리 그대로', () => {
+  const a = nr.outcome({ status: 400, body: { detail: { field: 'notice_period.start_date', message: '시작일 범위' } } });
+  const b = nr.outcome({ status: 400, body: { detail: { field: 'notice_period.end_date', message: '마감일 순서' } } });
+  assert.deepStrictEqual([a.kind, a.field, a.msg, b.kind, b.field, b.msg], ['field', 'from', '시작일 범위', 'field', 'to', '마감일 순서']);
+  assert.deepStrictEqual(nr.outcome({ status: 409, body: { detail: { code: 'ACTIVE_PREP_CONFIRM_REQUIRED', prep_state_cd: 'PREPARING' } } }).kind, 'confirm');
+});
+
+test('periodLine·periodLogs: 바뀐 쪽만, 마감은 같은 해면 MM-DD, 첫 입력은 \'미확인 → 값\', 지금 회차 로그만 최신순', () => {
+  assert.strictEqual(nr.periodLine(LOGP({})), '');
+  assert.strictEqual(nr.periodLine(LOGP({ notice_start_date: '2026-11-16', prev_notice_start_date: '2026-11-16', notice_end_date: '2026-12-01' })),
+    '마감일 <span class="v">미확인</span> → <span class="v">12-01</span>');
+  assert.strictEqual(nr.periodLine(LOGP({ notice_start_date: '2026-12-14', notice_end_date: '2026-12-20', prev_notice_start_date: '2026-11-16', prev_notice_end_date: '2026-12-01' })),
+    '공고 기간 <span class="v">2026-11-16 ~ 12-01</span> → <span class="v">2026-12-14 ~ 12-20</span>');
+  assert.strictEqual(nr.periodLine(LOGP({ notice_start_date: '2027-01-10' })), '공고 예정일 <span class="v">미확인</span> → <span class="v">2027-01-10</span>');
+  assert.ok(nr.periodLine(LOGP({ notice_start_date: '2027-01-10', notice_end_date: '2027-02-01', prev_notice_end_date: '2027-02-01' })).startsWith('시작일 '));
+  assert.strictEqual(nr.periodLine(LOGP({ notice_start_date: '2026-11-16', prev_notice_start_date: '2026-11-16', notice_end_tbd: true })), '마감일 <span class="v">미확인</span> → <span class="v">미정</span>');
+  assert.strictEqual(nr.shortDate('2026-12-16T09:00:00'), '26-12-16');
+  const hist = { rounds: [{ round_seq: 1, open: true, logs: [LOGP({ rev_no: 1, handler_name: '이영업', handled_at: '2026-12-02T09:00:00', notice_end_date: '2026-12-01' }),
+    LOGP({ rev_no: 2, notice_end_date: '2026-12-20', prev_notice_end_date: '2026-12-01' }), LOGP({ rev_no: 3, opinion: '의견만' })] }, { round_seq: 0, open: false, logs: [LOGP({ notice_end_date: '2020-01-01' })] }] };
+  const logs = nr.periodLogs(hist);
+  assert.deepStrictEqual(logs.map(l => l.name), ['김영업', '이영업']);
+  assert.ok(logs[0].line.includes('12-20') && logs[1].line.includes('12-01'));
+  assert.deepStrictEqual(nr.periodLogs({ rounds: [{ round_seq: 1, open: true, stale: true, logs: [LOGP({ notice_end_date: '2026-12-01' })] }] }), []);
+  assert.deepStrictEqual(nr.periodLogs(null), []);
+});
+
+test('formHtml: 공고 진행 기관은 시작·마감, 공고 전은 \'공고 예정일\' 한 칸 — 미정 체크는 날짜 칸을 끄고, 오류는 칸 아래·aria-invalid, 설명 문장 없음', () => {
+  const pre = nr.sectionHtml({ date: '2026-11-01', overdue: true, days: 15 }, { state: 'ok', canEdit: true, today: '2026-12-16' });
+  assert.ok(pre.includes('<span class="l" id="db-rec-term-l">공고 예정일<span class="req">(선택)</span></span>') && pre.includes('id="db-rec-from"') && !pre.includes('id="db-rec-to"'));
+  assert.ok(pre.includes('<label class="sr-only" for="db-rec-from">공고 예정일</label>') && pre.includes('<span class="sr-only">공고 예정일 </span><span>미정</span>'));
+  const itN = { date: '2026-11-16', notice: true, phase: 'unknown' };
+  const nt = nr.sectionHtml(itN, { state: 'ok', canEdit: true, today: '2026-12-16', draft: { status: 'IN_PROGRESS', opinion: '', from: '2026-11-16', fromTbd: false, to: '', toTbd: true } });
+  assert.ok(nt.includes('공고 기간<span class="req">(선택)</span>') && nt.includes('role="group" aria-labelledby="db-rec-term-l"'));
+  assert.ok(nt.includes('<input type="date" id="db-rec-from" value="2026-11-16" aria-describedby="db-rec-from-err">'));
+  assert.ok(nt.includes('<input type="date" id="db-rec-to" value="" disabled aria-describedby="db-rec-to-err">') && nt.includes('<input type="checkbox" id="db-rec-to-tbd" checked>'));
+  assert.ok(nt.includes('<span class="sr-only">시작 </span><span>미정</span>') && nt.includes('<span class="sr-only">마감 </span><span>미정</span>') && nt.includes('<span class="sep" aria-hidden="true">~</span>'));
+  assert.ok(nt.indexOf('db-rec-state-l') < nt.indexOf('db-rec-term-l') && nt.indexOf('db-rec-term-l') < nt.indexOf('for="db-rec-op"'));   // 상태 다음, 의견 앞
+  assert.ok(!nt.includes('db-rec-term-help') && !nt.includes('비운 칸은'));                                              // 도움말 문장 없음(규칙집으로)
+  const er = nr.sectionHtml(itN, { state: 'ok', canEdit: true, today: '2026-12-16', draft: { status: 'IN_PROGRESS', opinion: '', from: '2026-11-16', fromTbd: false, to: '2026-11-10', toTbd: false },
+    errs: { to: '마감일을 시작일(2026-11-16)과 같은 날이나 그 뒤로 고르세요.' } });
+  assert.ok(/id="db-rec-to" value="2026-11-10" aria-invalid="true"/.test(er) && er.includes('id="db-rec-to-err">') && er.includes('마감일을 시작일(2026-11-16)과 같은 날이나 그 뒤로 고르세요.') && !/id="db-rec-from"[^>]*aria-invalid/.test(er));
+  // id·참조: 접두사 dm-에서도 같은 html 안의 id만 가리킨다
+  const dm = nr.sectionHtml(itN, { state: 'ok', canEdit: true, today: '2026-12-16', idp: 'dm-', nested: true });
+  const ids = idsOf(dm);
+  ['dm-db-rec-term-l', 'dm-db-rec-from', 'dm-db-rec-from-tbd', 'dm-db-rec-to', 'dm-db-rec-to-tbd', 'dm-db-rec-from-err', 'dm-db-rec-to-err'].forEach(i => assert.ok(ids.has(i), i));
+  refsOf(dm).forEach(r => assert.ok(ids.has(r), '참조 ' + r));
+  // 저장 중에는 날짜·체크가 잠긴다
+  const busy = nr.sectionHtml(itN, { state: 'ok', canEdit: true, today: '2026-12-16', busy: true });
+  assert.ok(/id="db-rec-from" value=""[^>]* readonly/.test(busy) && /id="db-rec-from-tbd"[^>]* disabled/.test(busy));
+});
+
+test('기록 이력: 공고 기간이 바뀐 로그는 한 줄 더 보인다', () => {
+  const hist = { rounds: [{ round_seq: 1, open: true, logs: [LOGP({ notice_start_date: '2026-11-16', prev_notice_start_date: '2026-11-16', notice_end_date: '2026-12-01' })] }] };
+  const h = nr.sectionHtml({ date: '2026-11-16', notice: true, phase: 'awaiting' }, { state: 'ok', canEdit: false, hist: hist, cur: nr.currentOf(hist) });
+  assert.ok(h.includes('마감일 <span class="v">미확인</span> → <span class="v">12-01</span>'));
+});
+
+// ── logic: 담당 공고 기간을 서버(NoticeDueRules.expected·recordSettles)와 같은 순서로 ──
+test('effectiveBid: 담당 시작일이 맨 앞 — 예정일(record)·확정 공고일·미정(추정만 가림), 닫힌 회차·snap 없음·빈 값은 그대로', () => {
+  const rec = { institutionId: 'a', name: '가', region: '11', type: '지자체', lastBid: '2024-12-01', term: 3 };   // 주기로 2027-12-01 추정
+  const base = logic.effectiveBid(rec);
+  assert.deepStrictEqual([base.date, base.basis, base.confidence], ['2027-12-01', 'cycle', '추측']);
+  assert.deepStrictEqual(logic.effectiveBid(rec, null), base);
+  assert.deepStrictEqual(logic.effectiveBid(rec, snapP([PER({})])), base);                                           // 비움 = 기존 순서
+  assert.deepStrictEqual(logic.effectiveBid(rec, snapP([PER({ status_cd: 'DELAYED', notice_start_date: '2027-01-10' })])), { date: '2027-01-10', confidence: '추측', basis: 'record' });
+  assert.strictEqual(logic.effectiveBid(rec, snapP([PER({ notice_start_date: '2027-01-10' })])).basis, 'record');   // 진행 중 + 미래 날짜 = 예정일
+  assert.deepStrictEqual(logic.effectiveBid(rec, snapP([PER({ notice_start_date: '2026-12-01' })])), { date: '2026-12-01', confidence: '확정', basis: 'notice' });   // 진행 중 + 지난 날짜 = 확정 공고일
+  assert.strictEqual(logic.effectiveBid(rec, snapP([PER({ status_cd: 'CLOSED', notice_start_date: '2026-12-01' })])).confidence, '확정');                       // 공고 종료의 시작일도 실제 공고일
+  assert.strictEqual(logic.effectiveBid(rec, snapP([PER({ status_cd: 'DELAYED', notice_start_date: '2026-12-01' })])).confidence, '추측');                    // 지연 + 지난 날짜는 확정이 아니다
+  assert.deepStrictEqual(logic.effectiveBid(rec, snapP([PER({ notice_start_tbd: true })])), { date: null, confidence: '미상', basis: 'record', tbd: true });
+  const posted = { institutionId: 'a', contractEnd: '2026-12-01', confirmed: true };
+  assert.deepStrictEqual(logic.effectiveBid(posted, snapP([PER({ notice_start_tbd: true })])), { date: '2026-12-01', confidence: '확정', basis: 'notice' });   // 미정은 확정 공고 날짜를 가리지 않는다
+  assert.deepStrictEqual(logic.effectiveBid(rec, snapP([PER({ status_cd: 'NO_BID', round_closed: true, notice_start_date: '2027-01-10' })])), base);               // 닫힌 회차는 쓰지 않는다
+  assert.strictEqual(logic.periodStartKind(PER({ notice_start_date: '2026-12-16' }), '2026-12-16'), 'confirmed');                                              // 오늘도 확정(≤)
+  assert.strictEqual(logic.hasPeriod(PER({})), false); assert.strictEqual(logic.hasPeriod(PER({ notice_end_tbd: true })), true);
+});
+
+test('noticeState: 담당 예정일(미래)이면 공고 없음, 확정 공고일이면 그 날로 진행 중, 담당 마감은 자료 마감보다 앞, 미정은 자료 공고를 가리지 않는다', () => {
+  const rec = { institutionId: 'a', name: '가', region: '11', type: '지자체', contractEnd: '2026-12-01', confirmed: true, receiveTo: '2026-12-10' };
+  assert.strictEqual(logic.noticeState(rec, TD).phase, 'awaiting');
+  const e1 = logic.noticeState(rec, TD, snapP([PER({ notice_end_date: '2026-12-20' })]));
+  assert.deepStrictEqual([e1.phase, e1.receiveTo], ['receiving', '2026-12-20']);
+  assert.strictEqual(logic.noticeState(rec, TD, snapP([PER({ notice_end_tbd: true })])).phase, 'awaiting');                 // 마감 미정 = 날짜가 아니므로 자료 값
+  assert.strictEqual(logic.noticeState(rec, TD, snapP([PER({ status_cd: 'DELAYED', notice_start_date: '2027-01-10' })])), null);   // 예정일이 앞 → 공고가 아직 없다
+  assert.strictEqual(logic.noticeState(rec, TD, snapP([PER({ notice_start_tbd: true })])).phase, 'awaiting');               // 미정은 확정 공고를 안 가린다
+  const bare = { institutionId: 'a', name: '가', region: '11', type: '지자체' };
+  const c = logic.noticeState(bare, TD, snapP([PER({ notice_start_date: '2026-12-10' })]));
+  assert.deepStrictEqual([c.phase, c.since], ['unknown', 6]);                                                              // 자료에 공고가 없어도 담당이 확정 공고일을 적으면 진행 중
+  const ns = logic.noticeSummary([bare], TD, snapP([PER({ notice_start_date: '2026-12-10' })]));
+  assert.deepStrictEqual([ns.items.length, ns.items[0].date], [1, '2026-12-10']);
+});
+
+test('overdueSummary: 담당 예정일이 미래면 경과에서 빠지고, 지난 예정일이면 그 날로 경과, 미정이면 날짜 미상', () => {
+  const od = { institutionId: 'a', name: '가', region: '11', type: '지자체', contractEnd: '2026-11-01', confirmed: false };
+  assert.strictEqual(logic.overdueSummary([od], TD).items.length, 1);
+  assert.strictEqual(logic.overdueSummary([od], TD, snapP([PER({ status_cd: 'DELAYED', notice_start_date: '2027-01-10' })])).items.length, 0);
+  const s3 = logic.overdueSummary([od], TD, snapP([PER({ status_cd: 'DELAYED', notice_start_date: '2026-12-10' })]));
+  assert.deepStrictEqual([s3.items.length, s3.items[0].date, s3.items[0].days], [1, '2026-12-10', 6]);
+  const s4 = logic.overdueSummary([od], TD, snapP([PER({ notice_start_tbd: true })]));
+  assert.deepStrictEqual([s4.items.length, s4.unknown], [0, 1]);
+});
+
+test('recordView: 지연·재공고 대기 + 담당 공고 예정일이 오늘 이전이면 다시 미처리(그 밖은 그대로)', () => {
+  const rv = (o, t) => logic.recordView(R('a'), snapP([PER(o)]), t).view;
+  assert.strictEqual(rv({ status_cd: 'DELAYED', notice_start_date: '2026-12-01' }), 'pending');
+  assert.strictEqual(rv({ status_cd: 'DELAYED', notice_start_date: '2026-12-01' }, '2026-12-16'), 'pending');
+  assert.strictEqual(rv({ status_cd: 'DELAYED', notice_start_date: '2026-12-16' }), 'delayed');                          // 오늘은 아직(< 오늘일 때만)
+  assert.strictEqual(rv({ status_cd: 'DELAYED', notice_start_date: '2027-01-10' }), 'delayed');
+  assert.strictEqual(rv({ status_cd: 'DELAYED' }), 'delayed');                                                          // 날짜 없는 미정·비움은 다시 올라오지 않는다
+  assert.strictEqual(rv({ status_cd: 'DELAYED', notice_start_tbd: true }), 'delayed');
+  ['IN_PROGRESS', 'CLOSED', 'NO_BID'].forEach(c => assert.strictEqual(rv({ status_cd: c, notice_start_date: '2026-12-01' }), 'done', c));
+});
+
+// ── dashboard: 모델·상세 표시 ──
+test('dash.model(list, today, snap): 담당 예정일이 날짜·라벨을 바꾸고 period를 싣는다(snap 없으면 키도 없다)', () => {
+  const recs = [{ institutionId: 'a', name: '가구청', region: '11', type: '지자체', lastBid: '2024-12-01', term: 3 }];
+  const all = m => m.upcoming.concat(m.later || []);
+  const m0 = dash.model(recs, TD);
+  assert.ok(all(m0)[0].basis === 'cycle' && !('period' in all(m0)[0]));
+  const m1 = dash.model(recs, TD, snapP([PER({ status_cd: 'DELAYED', notice_start_date: '2027-01-10', handler_name: '김영업', handled_at: '2026-12-16T09:00:00' })]));
+  const it = all(m1)[0];
+  assert.deepStrictEqual([it.date, it.basis, it.label, it.confidence], ['2027-01-10', 'record', '예정(담당 확인)', '추측']);
+  assert.ok(it.period && it.period.handler_name === '김영업');
+  const h = dash.paneHtml(it, { act: 'none', today: TD });
+  assert.ok(h.includes('<dt>공고 예정일</dt><dd><span class="v">2027-01-10</span><div class="db-per-note db-why">공고 기간 수정: 김영업 <span class="v">26-12-16</span></div>'), h);
+  assert.ok(!h.includes('AI 추정') && !h.includes('<dt>입찰 예정일</dt>'));
+  const ai = dash.paneHtml(all(m0)[0], { act: 'none', today: TD });
+  assert.ok(ai.includes('<dt>공고 예정일</dt><dd><span class="pt-chip est ai"') && ai.indexOf('AI 추정') < ai.indexOf('<span class="v">2027-12-01</span>') && !ai.includes('공고 기간 수정'));   // [AI 추정] 태그는 날짜 왼쪽
+  assert.ok(!('period' in all(dash.model(recs, TD, snapP([PER({ institution_id: 'zzz' })])))[0]));   // 다른 기관의 기록은 섞이지 않는다
+});
+
+test('itemForRec·paneHtml: 담당이 \'미정\'으로 확인한 기관은 AI 추정을 가리고 \'미정\' + 수정 줄을 보인다', () => {
+  const rec = { institutionId: 'a', name: '가구청', region: '11', type: '지자체', lastBid: '2024-12-01', term: 3 };
+  const it = dash.itemForRec(rec, TD, snapP([PER({ notice_start_tbd: true, handler_name: '김영업', handled_at: '2026-12-16T09:00:00' })]));
+  assert.strictEqual(it.unknown, true);
+  const h = dash.paneHtml(it, { act: 'none', today: TD });
+  assert.ok(h.includes('<dt>공고 예정일</dt><dd>미정<div class="db-per-note db-why">공고 기간 수정: 김영업 <span class="v">26-12-16</span></div></dd>') && !h.includes('AI 추정'));
+  assert.ok(!('period' in dash.itemForRec(rec, TD, null)));
+});
+
+test('noticeSecHtml: \'공고 기간\' 한 줄(시작 ~ 마감, D-n·마감 지남 꼬리 없음) + \'공고 기간 수정\' 줄, 이력은 2건 이상일 때만 접는다', () => {
+  const recN = { institutionId: 'a', name: '나구청', region: '11', type: '지자체', contractEnd: '2026-12-14', confirmed: true, receiveTo: '2026-12-20' };
+  const snapN = snapP([PER({ notice_start_date: '2026-12-14', notice_end_date: '2026-12-20', handler_name: '김영업', handled_at: '2026-12-16T09:00:00' })]);
+  const mn = dash.model([recN], TD, snapN).notice[0];
+  assert.deepStrictEqual([mn.date, mn.receiveTo, mn.phase], ['2026-12-14', '2026-12-20', 'receiving']);
+  const l2 = LOGP({ rev_no: 2, notice_start_date: '2026-12-14', notice_end_date: '2026-12-20', prev_notice_start_date: '2026-11-16', prev_notice_end_date: '2026-12-01' });
+  const l1 = LOGP({ rev_no: 1, handler_name: '이영업', handled_at: '2026-12-02T09:00:00', notice_start_date: '2026-11-16', prev_notice_start_date: '2026-11-16', notice_end_date: '2026-12-01' });
+  const two = dash.noticeSecHtml(mn, TD, '', { hist: { rounds: [{ round_seq: 1, open: true, logs: [l1, l2] }] } });
+  assert.ok(two.includes('<dt>공고 기간</dt><dd><span class="v">2026-12-14 ~ 12-20</span><div class="db-per-note db-why">공고 기간 수정: 김영업 <span class="v">26-12-16</span><details class="db-per-hist"><summary>이력 2건 보기</summary>'), two);
+  assert.ok(two.includes('<span class="v">26-12-02</span> 이영업 · 마감일 <span class="v">미확인</span> → <span class="v">12-01</span>'));
+  assert.ok(!two.includes('<dt>공고일</dt>') && !two.includes('<dt>접수</dt>') && !two.includes('마감 지남') && !/D-(\d|day)/.test(two));   // 꼬리 말 없음
+  const one = dash.noticeSecHtml(mn, TD, '', { hist: { rounds: [{ round_seq: 1, open: true, logs: [l1] }] } });
+  assert.ok(!one.includes('<details class="db-per-hist"') && one.includes('<br><span class="v">26-12-02</span> 이영업 · 마감일') && one.includes('공고 기간 수정: 이영업 <span class="v">26-12-02</span>'));   // 1건이면 접지 않는다
+  const none = dash.noticeSecHtml(mn, TD, '', {});                                                                       // 이력을 못 받았으면 현재 기록의 기록자·시각만
+  assert.ok(none.includes('공고 기간 수정: 김영업 <span class="v">26-12-16</span></div>') && !none.includes('db-per-hist'));
+  assert.ok(!dash.noticeSecHtml(dash.model([recN], TD).notice[0], TD, '').includes('공고 기간 수정'));                      // 담당 입력이 없으면 줄이 없다
+  // 마감: 미정 / 미확인
+  const recT = { institutionId: 'a', name: '다구청', region: '11', type: '지자체', contractEnd: '2026-12-14', confirmed: true };
+  const tbd = dash.noticeSecHtml(dash.model([recT], TD, snapP([PER({ notice_end_tbd: true, handler_name: '김영업', handled_at: '2026-12-16T09:00:00' })])).notice[0], TD, '');
+  assert.ok(tbd.includes('<dd><span class="v">2026-12-14</span> ~ 미정<div class="db-per-note'));
+  assert.ok(dash.noticeSecHtml(dash.model([recT], TD).notice[0], TD, '').includes('<dd><span class="v">2026-12-14</span> ~ <span class="pop-unk">마감 미확인</span></dd>'));
+});
+
+test('배선: 공고 기간 입력·미정 체크는 현황판과 팝업이 같은 함수로 받는다(소스 단언)', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'js/dashboard.js'), 'utf8');
+  assert.ok(src.includes("e.target.id === 'db-rec-from' || e.target.id === 'db-rec-to'") && src.includes("e.target.id === 'db-rec-from-tbd' || e.target.id === 'db-rec-to-tbd'"));
+  assert.ok(src.includes("recTbd(rc, e.target)") && src.includes("validity.badInput") && src.includes('n.validate(d, recToday(), bad)'));
+  assert.ok(/M = dash\.model\(LIST, todayDate\(\), curSnap\(\)\)/.test(src), '기록이 바뀌면 모델을 snap으로 다시 만든다');
+  assert.deepStrictEqual(dash.recKeyIds('dm-'), ['dm-db-rec-next', 'dm-db-rec-op', 'dm-db-rec-from', 'dm-db-rec-to']);
 });

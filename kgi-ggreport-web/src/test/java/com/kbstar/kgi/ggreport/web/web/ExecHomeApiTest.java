@@ -210,7 +210,7 @@ public class ExecHomeApiTest {
     }
 
     @Test
-    public void 공고_마감이_없으면_수기_마감이_제출_마감이고_공고가_들어오면_공고가_우선이다() throws Exception {
+    public void 공고_마감이_없으면_수기_마감이_제출_마감이고_공고가_들어와도_수기가_우선이며_수기를_비우면_공고다() throws Exception {   // 12-16 순서 반전: 수기 → 기록 → 공고
         MvcResult saved = mockMvc.perform(put("/bidcases/" + bid + "/prep/plan-dates/FINAL_SUBMIT_DUE").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"plan_date\":\"" + today(9) + "\",\"base_rev\":0}").header("X-Emp-No", SALES)).andReturn();
         assertEquals(saved.getResponse().getContentAsString(), 200, saved.getResponse().getStatus());
@@ -221,6 +221,14 @@ public class ExecHomeApiTest {
         jdbc.update("INSERT INTO EXT_CHECK (CHECK_KEY, INSTITUTION_ID, BATCH_ID, CHECK_ID, CHECKED_AT, SOURCE_KIND, SOURCE_SLUG, STATUS_CD,"
                 + " DEADLINE_AT, IMPORTED_AT) VALUES (?, ?, 'exec-due-test', 'exec-due', ?, 'notice', 'eminwon', 'found', ?, ?)",
                 "ed000000000000000000000000000001", INST, "2026-12-11T07:00:00+09:00", today(20), "2026-12-11T07:00:00+09:00");
+        flushCache();
+        due = rowOf(json(getAs("/exec-home/cases", CEO, "exec_home", "tab_open")), bid, null).path("submit_deadline");
+        assertEquals("직접 입력이 공고보다 앞선다", today(9), due.path("date").asText());
+        assertEquals("manual", due.path("basis").asText());
+
+        MvcResult cleared = mockMvc.perform(put("/bidcases/" + bid + "/prep/plan-dates/FINAL_SUBMIT_DUE").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plan_date\":null,\"base_rev\":1}").header("X-Emp-No", SALES)).andReturn();   // 비우기 = 공고 값으로 돌아가기
+        assertEquals(cleared.getResponse().getContentAsString(), 200, cleared.getResponse().getStatus());
         flushCache();
         due = rowOf(json(getAs("/exec-home/cases", CEO, "exec_home", "tab_open")), bid, null).path("submit_deadline");
         assertEquals(today(20), due.path("date").asText());

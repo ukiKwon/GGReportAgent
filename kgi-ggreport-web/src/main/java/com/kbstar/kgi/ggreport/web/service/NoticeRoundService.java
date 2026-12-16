@@ -15,6 +15,8 @@ import com.kbstar.kgi.ggreport.web.support.Times;
 import com.kbstar.kgi.ggreport.web.web.Actor;
 import com.kbstar.kgi.ggreport.web.web.ApiException;
 import org.apache.ibatis.session.RowBounds;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,6 +48,8 @@ import java.util.Set;
 @Service
 public class NoticeRoundService {
 
+    private static final Logger LOG = LoggerFactory.getLogger(NoticeRoundService.class);
+    static final String NOTE_SENDER = "시스템";
     static final String CLOSE_SOURCE_ADVANCED = "SOURCE_ADVANCED";
     static final String CLOSE_NO_BID = "NO_BID";
     static final String SRC_INST_DATA = "INST_DATA";
@@ -56,12 +60,15 @@ public class NoticeRoundService {
     private final PrepMapper preps;
     private final SysUserMapper users;
     private final PermissionService permissions;
+    private final NotificationCommandService notes;   // 12-16 공고 기간 수정 쪽지(활성 담당자에게, 값·의견 없음)
 
-    public NoticeRoundService(NoticeRoundMapper mapper, PrepMapper preps, SysUserMapper users, PermissionService permissions) {
+    public NoticeRoundService(NoticeRoundMapper mapper, PrepMapper preps, SysUserMapper users, PermissionService permissions,
+                              NotificationCommandService notes) {
         this.mapper = mapper;
         this.preps = preps;
         this.users = users;
         this.permissions = permissions;
+        this.notes = notes;
     }
 
     /**
@@ -94,6 +101,7 @@ public class NoticeRoundService {
      */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> currentItems() {
+        String today = Times.todayKst();
         List<Map<String, Object>> items = new ArrayList<Map<String, Object>>();
         Set<String> seen = new HashSet<String>();
         for (NoticeRoundView v : mapper.selectOpenCurrent()) {
@@ -103,7 +111,7 @@ public class NoticeRoundService {
             if (NoticeRoundRules.advanced(v.getAnchorLastBid(), v.getCurLastBid())) {
                 continue;
             }
-            items.add(currentItem(v, false));
+            items.add(currentItem(v, false, today));
         }
         // 040: 입찰 없음으로 닫힌 회차 — 열린 회차가 있는 기관은 위에서 이미 seen 이라 건너뛴다. 기준 = 닫을 때 읽은 LAST_BID(없으면 회차를 열 때 값)
         for (NoticeRoundView v : mapper.selectClosedNoBidCurrent()) {
@@ -114,12 +122,50 @@ public class NoticeRoundService {
             if (NoticeRoundRules.advanced(base, v.getCurLastBid())) {
                 continue;   // 그 뒤로 기관 자료가 다음 회차로 넘어감 — 화면은 '기록 없음'으로 센다
             }
-            items.add(currentItem(v, true));
+            items.add(currentItem(v, true, today));
         }
         return items;
     }
 
-    private static Map<String, Object> currentItem(NoticeRoundView v, boolean closed) {
+    /**
+     * 기관 → 담당 공고 마감일(날짜일 때만). 열린 회차의 것만 — '입찰 없음'으로 닫힌 회차의 마감은 넘기지 않는다(security 12-16 중-1).
+     * 제출 마감 병합(SubmitDue)의 입력이며, 금고 건·진행 중 건에만 붙이는 것은 부르는 쪽(SubmitDue·각 서비스)이 정한다.
+     */
+    @Transactional(readOnly = true)
+    public Map<String, String> recordEndByInstitution() {
+        Map<String, String> out = new HashMap<String, String>();
+        for (Map<String, Object> it : currentItems()) {
+            String e = NoticePeriod.endIfOpen(it);
+            if (e != null) {
+                out.put(String.valueOf(it.get("institution_id")), e);
+            }
+        }
+        return out;
+    }
+
+    /** 기관 하나 — recordEndByInstitution 과 같은 규칙(열린 회차가 있고 기관 자료가 넘어가지 않았을 때만, 닫힌 회차는 null). */
+    @Transactional(readOnly = true)
+    public String recordEndOf(String inst) {
+        if (inst == null) {
+            return null;
+        }
+        NoticeInstRef ref = mapper.selectInstitution(inst);
+        if (ref == null) {
+            return null;
+        }
+        List<NoticeRound> opens = mapper.selectOpenRounds(inst);
+        if (opens.isEmpty()) {
+            return null;
+        }
+        NoticeRound r = opens.get(0);
+        if (NoticeRoundRules.advanced(r.getAnchorLastBid(), ref.getLastBid())) {
+            return null;
+        }
+        NoticeRoundLog l = mapper.selectLatestLog(inst, r.getRoundSeq());
+        return l == null ? null : NoticePeriod.end(l.getNoticeEndDate(), l.getNoticeEndTbd());
+    }
+
+    private static Map<String, Object> currentItem(NoticeRoundView v, boolean closed, String today) {
         Map<String, Object> m = new LinkedHashMap<String, Object>();
         m.put("institution_id", v.getInstitutionId());
         m.put("round_seq", v.getRoundSeq());
@@ -130,6 +176,11 @@ public class NoticeRoundService {
         m.put("handled_at", v.getHandledAt());
         m.put("round_closed", closed);
         m.put("close_reason_cd", closed ? v.getCloseReasonCd() : null);
+        m.put("notice_start_date", v.getNoticeStartDate());             // 12-16 공고 기간(담당 값). null = 비움
+        m.put("notice_start_tbd", v.getNoticeStartTbd() == 1);
+        m.put("notice_end_date", v.getNoticeEndDate());
+        m.put("notice_end_tbd", v.getNoticeEndTbd() == 1);
+        m.put("notice_start_kind", NoticePeriod.startKind(v.getStatusCd(), v.getNoticeStartDate(), v.getNoticeStartTbd() == 1, today));   // confirmed|expected|tbd|null — 화면도 이 값을 쓴다(판정 한 벌)
         return m;
     }
 
@@ -215,6 +266,14 @@ public class NoticeRoundService {
         if (curRev != p.baseRev) {
             throw conflict("STALE", "다른 사람이 먼저 기록했습니다. 최신 기록을 확인하고 다시 저장하세요.", cur);
         }
+        LocalDate todayDate = LocalDate.parse(Times.todayKst());
+        if (p.periodGiven) {
+            NoticeRoundRules.checkPeriodRange(p, cur, todayDate);   // 바뀐 날짜만 범위 검사
+        } else {
+            NoticeRoundRules.carryPeriod(p, cur);                   // 옛 화면 — 직전 값을 잇는다(지우지 않는다)
+            NoticeRoundRules.checkClosedStart(p, todayDate);        // 이어 받은 미래 시작일 + '공고 종료' 조합도 막는다
+        }
+        boolean periodChanged = NoticeRoundRules.periodChanged(cur, p);
         if (cur != null && NoticeRoundRules.sameJudgment(cur, p)) {
             Map<String, Object> out = new LinkedHashMap<String, Object>();
             out.put("saved", false);
@@ -225,12 +284,15 @@ public class NoticeRoundService {
         }
         List<String> active = preps.selectActiveMainStatesByInstitution(inst);   // NEXT 125 S3b — 금고 건만
         String activeState = active.isEmpty() ? null : active.get(0);
-        if (NoticeRoundRules.ends(p.status) && activeState != null && !NoticeUiIds.SAVE_CONFIRMED.equals(ui.getButton())) {
+        // 12-16 security 상-1: 기록의 공고 마감이 바뀌면 그 기관 진행 중 금고 건의 공식 마감이 바뀐다 — 담당이 아닌 영업원도 저장할 수 있으므로 같은 확인 패턴(문구에 값 없음)
+        boolean endChanged = NoticeRoundRules.endChanged(cur, p);
+        boolean ends = NoticeRoundRules.ends(p.status);
+        if ((ends || endChanged) && activeState != null && !NoticeUiIds.SAVE_CONFIRMED.equals(ui.getButton())) {
             Map<String, Object> d = new LinkedHashMap<String, Object>();
             d.put("code", "ACTIVE_PREP_CONFIRM_REQUIRED");
             d.put("message", "진행 중인 제안이 있습니다. "
-                    + (NoticeRoundRules.NO_BID.equals(p.status) ? "입찰 없음으로" : "공고 종료로")
-                    + " 기록하려면 확인한 뒤 다시 저장하세요.");
+                    + (!ends ? "공고 기간을 수정하려면" : NoticeRoundRules.NO_BID.equals(p.status) ? "입찰 없음으로 기록하려면" : "공고 종료로 기록하려면")
+                    + " 확인한 뒤 다시 저장하세요.");
             d.put("prep_state_cd", activeState);
             throw ApiException.withDetail(409, d);
         }
@@ -272,6 +334,14 @@ public class NoticeRoundService {
             row.setButtonId(ui.getButton());
             row.setUiValid(ui.isValid() ? 1 : 0);
             row.setHandledAt(now);
+            row.setNoticeStartDate(p.startDate);   // 116 공고 기간(12-16)
+            row.setNoticeStartTbd(p.startTbd);
+            row.setNoticeEndDate(p.endDate);
+            row.setNoticeEndTbd(p.endTbd);
+            row.setPrevNoticeStartDate(cur == null ? null : cur.getNoticeStartDate());   // 감사: 이전 값
+            row.setPrevNoticeStartTbd(cur == null ? 0 : cur.getNoticeStartTbd());
+            row.setPrevNoticeEndDate(cur == null ? null : cur.getNoticeEndDate());
+            row.setPrevNoticeEndTbd(cur == null ? 0 : cur.getNoticeEndTbd());
             mapper.insertLog(row);
             if (NoticeRoundRules.NO_BID.equals(p.status)) {   // 같은 트랜잭션·같은 기관 잠금 안 — 이력 INSERT 뒤 그 회차를 닫는다
                 mapper.closeRound(inst, seq, now, CLOSE_NO_BID, actor.getEmpNo(), ref.getLastBid());
@@ -280,6 +350,7 @@ public class NoticeRoundService {
         } catch (DuplicateKeyException e) {   // 잠금이 있어 정상 경로에선 오지 않는다 — PK 가 마지막 방어선
             throw conflict("STALE", "다른 사람이 먼저 기록했습니다. 최신 기록을 확인하고 다시 저장하세요.", null);
         }
+        int notified = endChanged && activeState != null ? notifyActive(inst, me.getName(), actor.getEmpNo()) : 0;
         Map<String, Object> out = new LinkedHashMap<String, Object>();
         out.put("saved", true);
         out.put("institution_id", inst);
@@ -289,10 +360,41 @@ public class NoticeRoundService {
         out.put("round_closed", roundClosed);
         out.put("closed_round_seq", closedSeq);
         out.put("status_cd", p.status);
+        out.put("notice_start_date", p.startDate);   // 12-16 공고 기간(저장된 값)
+        out.put("notice_start_tbd", p.startTbd == 1);
+        out.put("notice_end_date", p.endDate);
+        out.put("notice_end_tbd", p.endTbd == 1);
+        out.put("notice_start_kind", NoticePeriod.startKind(p.status, p.startDate, p.startTbd == 1, Times.todayKst()));
+        out.put("period_changed", periodChanged);
+        out.put("notified", notified);
         out.put("handler_name", me.getName());
         out.put("emp_verified", actor.isVerified());
         out.put("handled_at", now);
         return out;
+    }
+
+    /**
+     * 공고 마감이 바뀐 저장 — 그 기관 진행 중 금고 건의 활성 담당자(저장한 본인 제외)에게 쪽지 1통씩. 본문은 '공고 기간 수정됨 · 기관명 · 수정자'뿐 —
+     * 날짜·의견 값은 넣지 않는다(security 12-16 상-1 ⓑ). 쪽지 실패가 기록 저장을 막지 않게 건별로 삼키되 warn 으로 남긴다(본문·사번 제외).
+     * @return 보낸 수
+     */
+    private int notifyActive(String inst, String actorName, String actorEmpNo) {
+        String instName = mapper.selectInstitutionName(inst);
+        String body = "[공고 기간 수정] '" + (instName == null ? "" : instName) + "'의 공고 기간이 수정되었습니다. 수정자: "
+                + (actorName == null ? "" : actorName) + ". 기관 상세에서 제출 마감일을 확인해 주세요.";
+        int sent = 0;
+        for (String emp : mapper.selectActiveMainAssigneeEmpNos(inst)) {
+            if (emp == null || emp.equals(actorEmpNo)) {
+                continue;
+            }
+            try {
+                notes.create(emp, "쪽지", body, inst, null, null, null, NOTE_SENDER);
+                sent++;
+            } catch (RuntimeException e) {
+                LOG.warn("notice-period note fail {}", e.getClass().getSimpleName());
+            }
+        }
+        return sent;
     }
 
     private static String requireInstId(String raw) {
@@ -314,6 +416,10 @@ public class NoticeRoundService {
             latest.put("status_cd", cur.getStatusCd());
             latest.put("handler_name", cur.getHandlerName());
             latest.put("handled_at", cur.getHandledAt());
+            latest.put("notice_start_date", cur.getNoticeStartDate());   // 12-16 충돌 때 화면이 최신 기간을 보여 줄 수 있게
+            latest.put("notice_start_tbd", cur.getNoticeStartTbd() == 1);
+            latest.put("notice_end_date", cur.getNoticeEndDate());
+            latest.put("notice_end_tbd", cur.getNoticeEndTbd() == 1);
         }
         d.put("latest", latest);
         return ApiException.withDetail(409, d);
@@ -332,6 +438,14 @@ public class NoticeRoundService {
         m.put("handler_name", l.getHandlerName());
         m.put("emp_verified", l.getEmpVerified() == 1);
         m.put("handled_at", l.getHandledAt());
+        m.put("notice_start_date", l.getNoticeStartDate());   // 12-16 공고 기간 + 직전 값(사번·화면·버튼은 여전히 내보내지 않는다)
+        m.put("notice_start_tbd", l.getNoticeStartTbd() == 1);
+        m.put("notice_end_date", l.getNoticeEndDate());
+        m.put("notice_end_tbd", l.getNoticeEndTbd() == 1);
+        m.put("prev_notice_start_date", l.getPrevNoticeStartDate());
+        m.put("prev_notice_start_tbd", l.getPrevNoticeStartTbd() == 1);
+        m.put("prev_notice_end_date", l.getPrevNoticeEndDate());
+        m.put("prev_notice_end_tbd", l.getPrevNoticeEndTbd() == 1);
         Map<String, Object> s = new LinkedHashMap<String, Object>();
         s.put("due_date", l.getSnapDueDate());
         s.put("due_basis", l.getSnapDueBasis() == null ? null : l.getSnapDueBasis().toLowerCase(Locale.ROOT));

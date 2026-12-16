@@ -528,7 +528,9 @@ public class PrepBoardService {
             }
             m.put("cells", cells);
             m.put("proposal_prep", hideNames ? null : proposalPrep(p, ck, pendingSubmit.contains(bid), reopenPendingSubmit.contains(bid),
-                    main ? noticeDue.get(p.getInstitutionId()) : null, designFinal.contains(bid), docCounts, apprCnt, planOf, eventOf,
+                    main ? SubmitDue.official(p.getBidSubjectCd(), noticeDue.get(p.getInstitutionId()),
+                            SubmitDue.recordFor(p.getStateCd(), NoticePeriod.endIfOpen(notice.get(p.getInstitutionId()))), null) : null,   // 12-16 기록 → 공고(수기는 proposalPrep 에서 맨 앞)
+                    designFinal.contains(bid), docCounts, apprCnt, planOf, eventOf,
                     canView, prepKnown, today, soon, meetingOf.get(bid), stageDone));   // 끝난·시작 전 줄 중 상세를 못 여는 줄은 통째 null, 다른 팀 진행 줄은 PT 시각·장소만 null
             @SuppressWarnings("unchecked") Map<String, Object> ppOut = (Map<String, Object>) m.get("proposal_prep");
             if (ppOut != null) { ppOut.put("board_stage", boardStages.get(bid)); }   // 12-12 — {state, hold_cd}, 못 읽었으면 null
@@ -725,7 +727,8 @@ public class PrepBoardService {
         out.put("appr", appr);
         PrepBoardCheck sd = submitted ? ck.get(PrepSubmitLedger.DATE_COL) : null;
         Map<String, Object> sub = new LinkedHashMap<String, Object>();
-        String officialDue = dueNotice != null ? dueNotice : planDay(planOf, bid, PrepSteps.FINAL_SUBMIT_DUE);   // 공고가 없으면 수기 공고 마감
+        String manualDue = planDay(planOf, bid, PrepSteps.FINAL_SUBMIT_DUE);
+        String officialDue = manualDue != null ? manualDue : dueNotice;   // 12-16 QD — 기관 상세 직접 입력 → (dueNotice = 공고 상태 기록 → 공고 자료)
         sub.put("state", cellState(submitted, active, isoDay(officialDue), today, soonDays));   // 제출 칸만 기관 공식 제출 마감 기준(사용자 12-08), 없으면 임박·지남 없음. 세 칸은 내부 마감
         sub.put("status", PrepSubmitService.cellStatus(st, submitted && reopenPending));
         sub.put("reopen_pending", submitted && reopenPending);

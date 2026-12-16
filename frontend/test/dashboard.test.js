@@ -827,7 +827,9 @@ test('약정 만료 기준 추정은 목록 행·메타·상세 어디서나 같
   if (exp && exp.basis === 'expiry') {                         // logic.effectiveBid가 contractExpiry를 반영한 뒤에만
     assert.ok(exp.label.indexOf('추정·약정 만료 기준') >= 0);
     assert.ok(dash.rowHtml(exp, { id: 'x' }).indexOf('(추정·약정 만료 기준)') >= 0);
-    assert.ok(dash.paneHtml(exp, { act: 'none' }).indexOf('<dd><span class="v">' + exp.date + '</span> (추정·약정 만료 기준)') >= 0);
+    // 12-16: 약정 만료 기준·주기로 계산한 날짜는 날짜 왼쪽에 [AI 추정] 태그(근거는 말풍선), 용어는 '공고 예정일'
+    const ph = dash.paneHtml(exp, { act: 'none' });
+    assert.ok(ph.indexOf('<dt>공고 예정일</dt><dd><span class="pt-chip est ai" title="약정 만료일의 6개월 전으로 추정한 날입니다') >= 0 && ph.indexOf('AI 추정') < ph.indexOf('<span class="v">' + exp.date + '</span>'));
   }
   const notice = by('공고구청');
   assert.strictEqual(notice.basis, 'notice');

@@ -230,9 +230,21 @@ test('1단계 본문: 수기 제출일과 읽기 전용 공고 제출일, 사전
   stored.can_edit = true;
   stored.plan_date = '2026-12-20';
   assert.strictEqual(pt.finalDueOf(manualPd).date, '2026-12-20');
+  // 12-16: 공고 자료가 있어도 직접 입력이 먼저 보이고(직접 입력 > 공고 상태 기록 > 공고 자료) 고칠 수 있다. 직접 입력이 있으면 [공고 값으로 돌아가기]
   stored.notice_date = '2026-12-22';
-  assert.strictEqual(pt.finalDueOf(manualPd).date, '2026-12-22');
-  assert.strictEqual(pt.finalDueOf(manualPd).canEdit, false);
+  const both = pt.finalDueOf(manualPd);
+  assert.deepStrictEqual([both.date, both.basis, both.differs, both.canEdit, both.canClear], ['2026-12-20', 'manual', true, true, false]);
+  stored.can_clear = true;
+  const withClear = pt.dueBoxHtml({ pd: manualPd });
+  assert.ok(withClear.includes('data-act="pd-final-clear">공고 값으로 돌아가기</button>') && withClear.includes('공고 마감일 직접 입력됨 · 공고 자료 2026-12-22'));
+  // 서버 effective_*가 있으면 그대로 따른다: 기록 값이 공고 자료보다 앞, 같으면 '다르다'는 말이 없다
+  stored.plan_date = null; stored.record_date = '2026-12-21'; stored.effective_date = '2026-12-21'; stored.effective_basis = 'record'; stored.can_clear = false;
+  const rec = pt.finalDueOf(manualPd);
+  assert.deepStrictEqual([rec.date, rec.basis, rec.record, rec.canClear], ['2026-12-21', 'record', '2026-12-21', false]);
+  assert.ok(pt.dueBoxHtml({ pd: manualPd }).includes('<span class="pa-info" id="pd-final-hint">공고 상태 기록의 마감일 · 공고 자료 2026-12-22'));
+  stored.record_date = null; stored.effective_date = '2026-12-22'; stored.effective_basis = 'notice';
+  assert.deepStrictEqual([pt.finalDueOf(manualPd).basis, pt.dueBoxHtml({ pd: manualPd }).includes('pd-final-hint')], ['notice', false]);   // 공고 자료 값은 힌트 없음, 입력은 가능
+  assert.strictEqual(pt.finalDueOf(manualPd).canEdit, true);
   assert.ok(h.indexOf('미정') < 0, '미정 체크 없음');
   // 읽기만(can_edit 아님): 값만
   const ro = pt.bodyHtml(model(v, 'PREP_PLAN', { pd: { state: 'ok', d: { can_edit: false, steps: [{ step_cd: 'PROPOSAL', plan_date: '2026-12-18', rev_no: 2 }] } } }));

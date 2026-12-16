@@ -348,6 +348,7 @@ test('현황판 상세(개원 확인 필요): 머리에 표시, 운영 상태 �
   assert.ok(h.indexOf('id="db-edit"') >= 0 && h.indexOf('개원했는지 확인하고 출처와 함께 운영 상태를 바꾸세요.') >= 0);
   assert.strictEqual(h.indexOf('id="db-cf"'), -1);
   assert.strictEqual(h.indexOf('<dt>입찰 예정일</dt>'), -1);
+  assert.strictEqual(h.indexOf('<dt>공고 예정일</dt>'), -1);   // 12-16 용어 변경 뒤에도 개원 확인 필요 기관에는 날짜 줄이 없다
 });
 
 test('개원 확인 필요 기관의 상세에는 약정 주기 막대가 없다(지난 금고 선정일·주기가 있어도)', function () {

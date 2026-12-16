@@ -129,7 +129,10 @@ public class PrepPlanApiTest {
         jdbc.update("UPDATE USERS SET ORG_UNIT_CD='T_SALES_LOCAL' WHERE EMP_NO IN (?, ?)", MEMBER2, LEAD2);
         assertTrue(json(view(MEMBER2, bid)).path("final_submit_due").path("notice_date").isNull());
         assertTrue(json(view(MEMBER2, bid)).path("final_submit_due").path("can_edit").asBoolean());
-        assertEquals(400, plan(MEMBER2, bid, step, body(null, 0)).getResponse().getStatus());
+        MvcResult emptyFirst = plan(MEMBER2, bid, step, body(null, 0));   // 12-16 — 비우기가 허용된다(처음부터 비어 있으면 저장 없이 같은 값)
+        assertEquals(200, emptyFirst.getResponse().getStatus());
+        assertFalse(json(emptyFirst).path("saved").asBoolean());
+        assertEquals(0, rows(bid));
         assertEquals(403, plan(HEAD, bid, step, body(day(7), 0)).getResponse().getStatus());
         assertEquals(403, plan(LEAD2, bid, step, body(day(7), 0)).getResponse().getStatus());
         assertEquals(200, plan(MEMBER2, bid, step, body(day(7), 0)).getResponse().getStatus());
@@ -151,18 +154,64 @@ public class PrepPlanApiTest {
         jdbc.update("INSERT INTO EXT_CHECK (CHECK_KEY, INSTITUTION_ID, BATCH_ID, CHECK_ID, CHECKED_AT, SOURCE_KIND, SOURCE_SLUG, STATUS_CD,"
                 + " DEADLINE_AT, IMPORTED_AT) VALUES (?, ?, 'final-due-test', 'final-due', ?, 'notice', 'eminwon', 'found', ?, ?)",
                 "fd000000000000000000000000000001", INST, Times.nowIso(), day(9), Times.nowIso());
-        assertEquals(day(9), json(view(MEMBER2, bid)).path("final_submit_due").path("notice_date").asText());
-        assertFalse(json(view(MEMBER2, bid)).path("final_submit_due").path("can_edit").asBoolean());
-        MvcResult refused = plan(MEMBER2, bid, step, body(day(8), 1));
-        assertEquals(409, refused.getResponse().getStatus());
-        assertEquals("NOTICE_DUE_EXISTS", json(refused).path("detail").path("code").asText());
-        assertEquals(1, rows(bid));
+        JsonNode withNotice = json(view(MEMBER2, bid)).path("final_submit_due");
+        assertEquals(day(9), withNotice.path("notice_date").asText());
+        assertTrue("12-16 — 공고가 있어도 직접 입력할 수 있다", withNotice.path("can_edit").asBoolean());
+        assertEquals("manual", withNotice.path("effective_basis").asText());
+        assertEquals(day(7), withNotice.path("effective_date").asText());
+        assertTrue("직접 입력이 공고 자료와 다르다", withNotice.path("differs_from_notice").asBoolean());
+        assertTrue(withNotice.path("can_clear").asBoolean());
+        MvcResult over = plan(MEMBER2, bid, step, body(day(8), 1));   // NOTICE_DUE_EXISTS 폐지 — 직접 입력이 공고보다 앞선다
+        assertEquals(over.getResponse().getContentAsString(), 200, over.getResponse().getStatus());
+        assertEquals(2, rows(bid));
+        int setBefore = act(bid, "SCHED_SET", "OK", null);
+
+        MvcResult clear = plan(MEMBER2, bid, step, body(null, 2));   // 비우기 = 공고 값으로 돌아가기(새 개정 + 감사)
+        assertEquals(clear.getResponse().getContentAsString(), 200, clear.getResponse().getStatus());
+        assertTrue(json(clear).path("saved").asBoolean());
+        assertEquals(3, rows(bid));
+        assertEquals(1, count("SELECT COUNT(*) FROM BID_PREP_PLAN WHERE BID_CASE_ID=? AND STEP_CD=? AND REV_NO=3 AND PLAN_DATE IS NULL AND PREV_PLAN_DATE=?", bid, step, day(8)));
+        assertEquals(setBefore + 1, act(bid, "SCHED_SET", "OK", null));
+        JsonNode back = json(view(MEMBER2, bid)).path("final_submit_due");
+        assertEquals("notice", back.path("effective_basis").asText());
+        assertEquals(day(9), back.path("effective_date").asText());
+        assertFalse(back.path("differs_from_notice").asBoolean());
+        assertFalse(back.path("can_clear").asBoolean());
+        assertEquals(403, plan(HEAD, bid, step, body(null, 3)).getResponse().getStatus());   // 비우기도 직접 입력과 같은 권한
 
         jdbc.update("UPDATE BID_CASES SET BID_SUBJECT_CD='FUND_MGMT', BID_RANK_CD=NULL WHERE BID_CASE_ID=?", bid);
         JsonNode nonBank = json(view(MEMBER2, bid)).path("final_submit_due");
         assertTrue(nonBank.path("notice_date").isNull());
         assertTrue(nonBank.path("can_edit").asBoolean());
-        assertEquals(200, plan(MEMBER2, bid, step, body(day(8), 1)).getResponse().getStatus());
+        assertEquals(200, plan(MEMBER2, bid, step, body(day(8), 3)).getResponse().getStatus());
+    }
+
+    // ── 12-16 공고 상태 기록의 담당 마감(record) 병합 ──
+
+    private void recordEnd(String inst, String end, String status) {
+        jdbc.update("INSERT INTO NOTICE_ROUND (INSTITUTION_ID, ROUND_SEQ, SOURCE_CD, OPENED_AT, OPENED_BY) VALUES (?, 1, 'INST_DATA', ?, 'x')", inst, Times.nowIso());
+        jdbc.update("INSERT INTO NOTICE_ROUND_LOG (INSTITUTION_ID, ROUND_SEQ, REV_NO, STATUS_CD, ACTIVE_PREP, SNAP_DUE_CONFIRMED, HANDLER_EMP_NO, HANDLER_NAME,"
+                + " EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, HANDLED_AT, NOTICE_END_DATE) VALUES (?, 1, 1, ?, 0, 0, 'x', 'x', 0, 'UNKNOWN', 'UNKNOWN', 0, ?, ?)",
+                inst, status, Times.nowIso(), end);
+    }
+
+    @Test
+    public void 기록_마감은_수기_앞이_아니라_공고_앞이고_비금고_건에는_붙지_않는다() throws Exception {
+        String bid = opened(INST), step = "FINAL_SUBMIT_DUE";
+        jdbc.update("UPDATE USERS SET ORG_UNIT_CD='T_SALES_LOCAL' WHERE EMP_NO IN (?, ?)", MEMBER2, LEAD2);
+        recordEnd(INST, day(10), "IN_PROGRESS");
+        JsonNode v = json(view(MEMBER2, bid)).path("final_submit_due");
+        assertEquals(day(10), v.path("record_date").asText());
+        assertEquals("record", v.path("effective_basis").asText());
+        assertEquals(day(10), v.path("effective_date").asText());
+        assertEquals(200, plan(MEMBER2, bid, step, body(day(7), 0)).getResponse().getStatus());
+        JsonNode m = json(view(MEMBER2, bid)).path("final_submit_due");
+        assertEquals("manual", m.path("effective_basis").asText());
+        assertEquals(day(10), m.path("record_date").asText());
+        // 작성기한은 실효 마감(수기 day(7))보다 앞서야 한다
+        assertEquals(400, plan(MEMBER2, bid, "PROPOSAL", body(day(7), 0)).getResponse().getStatus());
+        jdbc.update("UPDATE BID_CASES SET BID_SUBJECT_CD='FUND_MGMT', BID_RANK_CD=NULL WHERE BID_CASE_ID=?", bid);
+        assertTrue("비금고 건에는 기록 마감이 붙지 않는다", json(view(MEMBER2, bid)).path("final_submit_due").path("record_date").isNull());
     }
 
     // ── 쓰기 ─────────────────────────────────────────────────────────

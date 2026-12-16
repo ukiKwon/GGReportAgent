@@ -14,6 +14,22 @@ public class NoticeRoundView {
     private String handlerName;
     private int empVerified;
     private String handledAt;
+    private String noticeStartDate;   // 116 공고 기간(12-16) — 최신 판정의 값
+    private int noticeStartTbd;
+    private String noticeEndDate;
+    private int noticeEndTbd;
+
+    public String getNoticeStartDate() { return noticeStartDate; }
+    public void setNoticeStartDate(String v) { this.noticeStartDate = v; }
+
+    public int getNoticeStartTbd() { return noticeStartTbd; }
+    public void setNoticeStartTbd(int v) { this.noticeStartTbd = v; }
+
+    public String getNoticeEndDate() { return noticeEndDate; }
+    public void setNoticeEndDate(String v) { this.noticeEndDate = v; }
+
+    public int getNoticeEndTbd() { return noticeEndTbd; }
+    public void setNoticeEndTbd(int v) { this.noticeEndTbd = v; }
 
     public String getInstitutionId() { return institutionId; }
     public void setInstitutionId(String v) { this.institutionId = v; }

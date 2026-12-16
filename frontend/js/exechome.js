@@ -233,6 +233,7 @@
     else if (due.done) dueH = '<span class="eh-due done">' + CHK + '<span class="eh-dt">' + esc(due.date.slice(5)) + '</span><span class="sr-only"> 마침</span></span>';
     else dueH = '<span class="eh-due"><span class="eh-dt">' + esc(eh.fullDate(due.date)) + '</span><span class="eh-dn">' + esc(eh.dn(due.days)) + '</span></span>';
     if (due && due.basis === 'expiry') dueH += '<span class="eh-who">협약 종료일 기준</span>';
+    else if (due && due.basis === 'record') dueH += '<span class="eh-who">공고 상태 기록 기준</span>';   // 12-16 공고 상태 기록에 담당이 적은 마감일
     return '<tr' + (done ? ' class="fin"' : '') + '><th scope="row">' + nameBtn(id, r.institution_name) + (who ? '<span class="eh-who">담당 ' + E(who) + '</span>' : '') + '</th>' +
       '<td>' + stage + '</td><td>' + progressHtml(eh.progressModel(r)) + '</td><td class="eh-nx">' + nx + '</td><td>' + dueH + '</td></tr>';
   }

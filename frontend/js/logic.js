@@ -131,7 +131,20 @@
   // 유효 입찰예상일 + confidence 유도(저장하지 않음).
   // contractEnd(실제 뜬 공고)가 있으면 그것. 없으면 lastBid+term과 약정 만료 기준 추정 중 **이른 쪽**
   // (늦게 알리는 것보다 일찍 확인하게 하는 편이 낫다). basis: 'notice'|'cycle'|'expiry'.
-  logic.effectiveBid = function (rec) {
+  // 12-16 공고 기간: snap(noticerec.snap)을 함께 주면 담당자가 공고 상태 기록에 적은 시작일을 서버(NoticeDueRules.expected)와 같은 순서로 맨 앞에 둔다.
+  // 담당 시작일 expected → 예정일(basis 'record') · confirmed → 확정 공고일(basis 'notice') · tbd → 추정만 가림(확정 공고 날짜는 안 가림) · 비움 → 기존 순서.
+  // snap이 없으면(인자 생략) 예전 그대로다. todayStr은 'YYYY-MM-DD'(없으면 snap.today).
+  logic.effectiveBid = function (rec, snap, todayStr) {
+    const base = baseBid(rec);
+    const item = snap ? logic.periodOf(rec, snap) : null;
+    if (!item) return base;
+    const k = logic.periodStartKind(item, todayStr || snap.today), s = ymd10(item.notice_start_date);
+    if (k === 'expected') return { date: s, confidence: '추측', basis: 'record' };
+    if (k === 'confirmed') return { date: s, confidence: '확정', basis: 'notice' };
+    if (k === 'tbd' && base.confidence !== '확정') return { date: null, confidence: '미상', basis: 'record', tbd: true };
+    return base;
+  };
+  function baseBid(rec) {
     if (rec.contractEnd) return { date: rec.contractEnd, confidence: rec.confirmed ? '확정' : '추측', basis: 'notice' };
     const cyc = (rec.lastBid && rec.term) ? logic.addYears(rec.lastBid, rec.term) : null;
     let exp = logic.expiryEstimate(rec.contractExpiry);
@@ -141,6 +154,30 @@
     if (cyc && (!exp || cyc <= exp)) return { date: cyc, confidence: '추측', basis: 'cycle' };
     if (exp) return { date: exp, confidence: '추측', basis: 'expiry' };
     return { date: null, confidence: '미상' };
+  }
+
+  // ── 공고 기간(12-16) 담당 값 읽기 — current 항목(notice_start_date·notice_start_tbd·notice_end_date·notice_end_tbd) ──
+  function ymd10(s) { const m = /^(\d{4}-\d{2}-\d{2})/.exec(String(s == null ? '' : s)); return m && validYmd(m[1]) ? m[1] : null; }
+  logic.ymd10 = ymd10;
+  // 기관의 지금 회차 항목. '입찰 없음'으로 닫힌 회차(round_closed)의 기간은 쓰지 않는다(서버 endIfOpen과 같다).
+  logic.periodOf = function (rec, snap) {
+    const id = (rec && (rec.institutionId || rec.institution_id)) || '';
+    const item = snap && snap.byId && id && Object.prototype.hasOwnProperty.call(snap.byId, id) ? snap.byId[id] : null;
+    return item && item.round_closed !== true ? item : null;
+  };
+  // 담당 시작일의 성격(서버 NoticePeriod.startKind와 같다): tbd | (진행 중·종료 + 날짜 ≤ 오늘 → confirmed, 그 밖 날짜 → expected) | null
+  logic.periodStartKind = function (item, todayStr) {
+    if (!item) return null;
+    if (item.notice_start_tbd === true) return 'tbd';
+    const d = ymd10(item.notice_start_date);
+    if (!d) return null;
+    const actual = item.status_cd === 'IN_PROGRESS' || item.status_cd === 'CLOSED';
+    return actual && todayStr && d <= todayStr ? 'confirmed' : 'expected';
+  };
+  // 담당 마감일 — 날짜일 때만(미정·비움은 null → 다음 순위 = 공고 자료)
+  logic.periodEnd = function (item) { return !item || item.notice_end_tbd === true ? null : ymd10(item.notice_end_date); };
+  logic.hasPeriod = function (item) {
+    return !!item && (item.notice_start_tbd === true || !!ymd10(item.notice_start_date) || item.notice_end_tbd === true || !!ymd10(item.notice_end_date));
   };
 
   logic.urgencyOf = function (rec, today) {
@@ -265,7 +302,16 @@
   }
   // → null | { phase:'receiving'|'awaiting'|'unknown', since:공고 후 일수, receiveFrom, receiveTo, deadlineDays,
   //            late: 마감일 미확인이고 공고 후 30일 초과, check: awaiting 또는 late — '결과 확인' 묶음 }
-  logic.noticeState = function (rec, today) {
+  // 12-16: snap을 주면 담당 시작일이 맨 앞이다 — expected(미래 예정일)면 공고가 아직 없는 것(null), confirmed면 그 날을 공고일로 본다. tbd는 자료 공고를 가리지 않는다.
+  // 담당 마감(날짜일 때만)은 자료의 receiveTo보다 앞선다.
+  logic.noticeState = function (rec, today, snap) {
+    const item = snap && rec ? logic.periodOf(rec, snap) : null;
+    if (item) {
+      const k = logic.periodStartKind(item, logic.localDateStr(today)), end = logic.periodEnd(item);
+      if (k === 'expected') return null;
+      if (k === 'confirmed') rec = Object.assign({}, rec, { confirmed: true, contractEnd: ymd10(item.notice_start_date) });
+      if (end) rec = Object.assign({}, rec, { receiveTo: end });
+    }
     if (!rec || !rec.confirmed || !rec.contractEnd) return null;
     const since = 0 - logic.daysUntil(rec.contractEnd, today);   // 0 - x: -0이 되지 않게
     if (!(since >= 0 && since <= logic.NOTICE_ACTIVE_DAYS)) return null;
@@ -280,13 +326,18 @@
   // 진행 중 목록: 마감 전(마감 가까운 순) → 마감일 미확인(30일 이내) → 결과 확인(마감 지남·마감일 미확인 30일 초과), 뒤의 둘은 공고 후 일수 순.
   // 기관 단위 중복 제거. unknown = 30일 이내 미확인만, awaiting = 마감 지남, late = 30일 초과 미확인, check = awaiting + late.
   function noticeRank(it) { return it.phase === 'receiving' ? 0 : (it.check ? 2 : 1); }
-  logic.noticeSummary = function (list, today) {
+  // 공고일: 담당 시작일이 확정 공고일이면 그 날, 아니면 자료의 contractEnd
+  logic.noticeDateOf = function (rec, today, snap) {
+    const item = snap && rec ? logic.periodOf(rec, snap) : null;
+    return item && logic.periodStartKind(item, logic.localDateStr(today)) === 'confirmed' ? ymd10(item.notice_start_date) : rec.contractEnd;
+  };
+  logic.noticeSummary = function (list, today, snap) {
     const deduped = logic.dedupeByInstitution(list || []);
     const items = [];
     deduped.forEach(function (r) {
-      const ns = logic.noticeState(r, today);
+      const ns = logic.noticeState(r, today, snap);
       if (!ns) return;
-      items.push({ rec: r, name: r.name || '', region: r.region || '', date: r.contractEnd, phase: ns.phase, since: ns.since,
+      items.push({ rec: r, name: r.name || '', region: r.region || '', date: logic.noticeDateOf(r, today, snap), phase: ns.phase, since: ns.since,
         receiveFrom: ns.receiveFrom, receiveTo: ns.receiveTo, deadlineDays: ns.deadlineDays, late: ns.late, check: ns.check });
     });
     items.sort(function (a, b) {
@@ -358,13 +409,14 @@
   // 건수만 센다. 기관 단위로 중복을 먼저 제거한다(수원 4구 등이 건수를 부풀리지 않게).
   // 진행 중 공고(noticeState)는 check 판정보다 먼저 걸러 경과에 넣지 않는다 — noticeSummary가 맡는다.
   // 반환 items는 최근에 지난 순(days 오름차순). days = 예정일이 지난 일수(양수).
-  logic.overdueSummary = function (list, today) {
+  logic.overdueSummary = function (list, today, snap) {
     const deduped = logic.dedupeByInstitution(list || []);
     const items = [];
     let unknown = 0, notice = 0;
+    const ts = snap ? logic.localDateStr(today) : '';
     deduped.forEach(function (r) {
-      if (logic.noticeState(r, today)) { notice += 1; return; }
-      const e = logic.effectiveBid(r);
+      if (logic.noticeState(r, today, snap)) { notice += 1; return; }
+      const e = logic.effectiveBid(r, snap, ts);
       const d = e.date ? logic.daysUntil(e.date, today) : Infinity;
       if (d === Infinity) { unknown += 1; return; }
       if (d >= 0) return;               // 오늘이 예정일이거나 아직 남음 — 경과 아님
@@ -411,12 +463,16 @@
   // → { view:'pending'|'delayed'|'done', item }. rec.institutionId로 기록을 찾는다(없으면 기록 없음).
   // NO_BID로 닫힌 마지막 회차도 서버가 items에 round_closed:true로 내리므로(기관 자료가 넘어가기 전까지) 그대로 '처리됨'이 된다.
   // 지연·재공고 대기는 날짜와 무관하게 '지연'이다(다음 확인일 없음, NEXT 171 — 입찰 예정일이 바뀌면 서버가 회차를 넘겨 다시 판단한다).
-  logic.recordView = function (rec, snap) {
+  logic.recordView = function (rec, snap, todayStr) {
     const id = (rec && (rec.institutionId || rec.institution_id)) || '';
     const item = snap && snap.byId && id && Object.prototype.hasOwnProperty.call(snap.byId, id) ? snap.byId[id] : null;
     if (!item) return { view: 'pending', item: null };
     const def = logic.recStatus(item.status_cd);
     if (!def) return { view: 'pending', item: item };   // 모르는 코드는 기록으로 치지 않는다
+    // 12-16(M5): '지연·재공고 대기' + 담당이 적은 공고 예정일이 오늘 이전이면 다시 미처리로 올라온다(서버 NoticeDueRules.recordSettles와 같다).
+    // 공고 종료·입찰 없음은 끝난 기록이라 날짜로 풀지 않고, 공고 진행 중 + 지난 날짜는 확정 공고일이라 예정일이 아니다.
+    const t = todayStr || (snap && snap.today) || '';
+    if (item.status_cd === 'DELAYED' && t && logic.periodStartKind(item, t) === 'expected' && ymd10(item.notice_start_date) < t) return { view: 'pending', item: item };
     return { view: def.view, item: item };
   };
   logic.isUnhandled = function (rec, snap, todayStr) { return logic.recordView(rec, snap, todayStr).view === 'pending'; };

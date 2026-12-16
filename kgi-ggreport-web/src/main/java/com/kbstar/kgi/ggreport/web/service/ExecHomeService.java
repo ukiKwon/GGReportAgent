@@ -186,10 +186,13 @@ public class ExecHomeService {
     private final ItAssignMapper itItems;
     private final PrepDocMapper docMapper;
     private final PrepLostFinishService lostFinish;   // 12-14 — 주요 일정 협약식 줄의 lost_finished
+    private final NoticeRoundService rounds;   // 12-16 공고 상태 기록 담당 마감(제출 마감 병합)
 
     public ExecHomeService(PrepMapper preps, PrepBoardMapper board, PrepPlanMapper plans, ExtCheckMapper extChecks,
                            OrgUnitMapper units, PrepService prep, PrepStageService stageSvc, BidAssignmentService assignments,
-                           EventSchedReader reader, ItAssignMapper itItems, PrepDocMapper docMapper, PrepLostFinishService lostFinish) {
+                           EventSchedReader reader, ItAssignMapper itItems, PrepDocMapper docMapper, PrepLostFinishService lostFinish,
+                           NoticeRoundService rounds) {
+        this.rounds = rounds;
         this.lostFinish = lostFinish;
         this.itItems = itItems;
         this.docMapper = docMapper;
@@ -215,6 +218,7 @@ public class ExecHomeService {
         Pick pick = pick(reach, marks, Collections.<String>emptySet(), false);   // 기관별 일정은 넓히지 않는다
         List<Snap> snaps = snaps(pick.cases, marks);
         Map<String, String> notice = noticeDeadlines();
+        Map<String, String> record = rounds.recordEndByInstitution();
         Map<String, String> manual = SubmitDue.manualByCase(plans);
         List<Map<String, Object>> rows = new ArrayList<Map<String, Object>>();
         List<String[]> audited = new ArrayList<String[]>();
@@ -243,7 +247,8 @@ public class ExecHomeService {
                 next.put("date", nx[1]);
             }
             m.put("next_event", next);
-            SubmitDue sd = SubmitDue.of(p.getBidSubjectCd(), notice.get(p.getInstitutionId()), manual.get(p.getBidCaseId()));
+            SubmitDue sd = SubmitDue.of(p.getBidSubjectCd(), notice.get(p.getInstitutionId()),
+                    SubmitDue.recordFor(p.getStateCd(), record.get(p.getInstitutionId())), manual.get(p.getBidCaseId()));
             String exp = p.getContractEnd() == null || p.getContractEnd().trim().isEmpty() ? null : p.getContractEnd().trim();
             Map<String, Object> due = new LinkedHashMap<String, Object>();
             due.put("date", sd != null ? sd.date : exp);

@@ -27,7 +27,7 @@ test('itemForRec: 날짜 미상 기관은 unknown 항목 — 상세는 \'날짜 
   const it = dash.itemForRec(r, TODAY);
   assert.strictEqual(it.unknown, true);
   const h = dash.paneHtml(it, { act: 'none', today: TODAY });
-  assert.ok(h.indexOf('날짜 미상') > 0 && h.indexOf('<dt>입찰 예정일</dt><dd><span class="pop-unk">미확인</span></dd>') > 0);
+  assert.ok(h.indexOf('날짜 미상') > 0 && h.indexOf('<dt>공고 예정일</dt><dd><span class="pop-unk">미확인</span></dd>') > 0);
   assert.ok(h.indexOf('D-null') < 0 && h.indexOf('NaN') < 0 && h.indexOf('undefined') < 0);
 });
 

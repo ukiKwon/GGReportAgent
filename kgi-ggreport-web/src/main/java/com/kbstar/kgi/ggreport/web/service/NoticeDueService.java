@@ -144,12 +144,13 @@ public class NoticeDueService {
                 continue;   // A3 수의계약은 예외(미정은 예외 없음 = 알림 대상)
             }
             TermCycleRules.Effective cyc = TermCycleService.effective(cycles, r.getInstitutionId(), r.getTerm());   // NEXT 171 직접 값 > AI 추측 > 기관 자료
-            String[] ex = NoticeDueRules.expected(latest.get(r.getInstitutionId()), r.getContractEnd(),
-                    r.getContractEndConfirmed(), r.getLastBid(), cyc.years);   // A4
+            Map<String, Object> recItem = rec.get(r.getInstitutionId());
+            String[] ex = NoticeDueRules.expected(recItem, today, latest.get(r.getInstitutionId()), r.getContractEnd(),
+                    r.getContractEndConfirmed(), r.getLastBid(), cyc.years);   // A4 — 12-16 담당 시작일 우선
             if (ex == null || ex[0].compareTo(today) >= 0) {
                 continue;   // A5 같은 날은 아님
             }
-            if (NoticeDueRules.recordSettles(rec.get(r.getInstitutionId()), today)) {
+            if (NoticeDueRules.recordSettles(recItem, today)) {
                 continue;   // A6
             }
             Due d = new Due();
@@ -346,7 +347,8 @@ public class NoticeDueService {
                     + (names.size() > 2 ? " 외 " + (names.size() - 2) + "명" : "");
         }
         String how = "cycle".equals(d.basis) ? (d.aiCycle ? ", AI 추측 협약 주기로 계산" : ", 주기 추정")
-                : "institution".equals(d.basis) ? ", 협약 종료일로 추정" : "";
+                : "institution".equals(d.basis) ? ", 협약 종료일로 추정"
+                : NoticeDueRules.BASIS_RECORD.equals(d.basis) ? ", 담당자가 적은 공고 예정일" : "";
         return "[예상 공고일 확인] '" + (d.row.getInstitutionName() == null ? "" : d.row.getInstitutionName()) + "'의 예상 공고일("
                 + d.due + how + ")이 지났습니다. 담당: " + who + ". 공고가 났는지 입찰 공고 현황이나 [영업 추진 준비 › 대시보드]에서 확인해 주세요.";
     }

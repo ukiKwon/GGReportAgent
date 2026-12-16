@@ -493,12 +493,34 @@ public class TodayTasksTest {
     public void 공식_마감은_현황_표_규칙이다_금고만_공고_마감을_쓴다() {
         Map<String, String> notice = new HashMap<String, String>();
         notice.put("i1", "2026-12-20");
+        Map<String, String> record = new HashMap<String, String>();
         Map<String, String> manual = new HashMap<String, String>();
-        assertEquals("2026-12-20", TodayTaskService.officialDue(prep(BidSubjects.MAIN_BANK, "i1", "b1"), notice, manual));
-        assertEquals("2026-12-20", TodayTaskService.officialDue(prep(null, "i1", "b1"), notice, manual));
-        assertNull("비금고 + 공고 + 수기 없음 = 없음(SubmitDue.of 와 다르다)", TodayTaskService.officialDue(prep("OTHER", "i1", "b1"), notice, manual));
+        assertEquals("2026-12-20", TodayTaskService.officialDue(prep(BidSubjects.MAIN_BANK, "i1", "b1"), notice, record, manual));
+        assertEquals("2026-12-20", TodayTaskService.officialDue(prep(null, "i1", "b1"), notice, record, manual));
+        assertNull("비금고 + 공고 + 수기 없음 = 없음(SubmitDue.of 와 다르다)", TodayTaskService.officialDue(prep("OTHER", "i1", "b1"), notice, record, manual));
         manual.put("b1", "2026-12-24");
-        assertEquals("2026-12-24", TodayTaskService.officialDue(prep("OTHER", "i1", "b1"), notice, manual));
+        assertEquals("2026-12-24", TodayTaskService.officialDue(prep("OTHER", "i1", "b1"), notice, record, manual));
+    }
+
+    @Test
+    public void 공식_마감_순서는_금고_수기_기록_공고이고_기록은_진행_중_금고_건에만_붙는다() {   // 12-16 순서가 뒤집혔다(수기가 공고보다 앞)
+        Map<String, String> notice = new HashMap<String, String>();
+        notice.put("i1", "2026-12-20");
+        Map<String, String> record = new HashMap<String, String>();
+        record.put("i1", "2026-12-22");
+        Map<String, String> manual = new HashMap<String, String>();
+        BidPrep main = prep(BidSubjects.MAIN_BANK, "i1", "b1");
+        main.setStateCd("IN_PROGRESS");
+        assertEquals("기록 > 공고", "2026-12-22", TodayTaskService.officialDue(main, notice, record, manual));
+        manual.put("b1", "2026-12-24");
+        assertEquals("수기 > 기록 > 공고", "2026-12-24", TodayTaskService.officialDue(main, notice, record, manual));
+        manual.clear();
+        BidPrep ended = prep(BidSubjects.MAIN_BANK, "i1", "b1");
+        ended.setStateCd("CANCELLED");
+        assertEquals("끝난 건에는 기록 마감이 붙지 않는다", "2026-12-20", TodayTaskService.officialDue(ended, notice, record, manual));
+        BidPrep other = prep("OTHER", "i1", "b1");
+        other.setStateCd("IN_PROGRESS");
+        assertNull("비금고에는 기록·공고 모두 안 붙는다", TodayTaskService.officialDue(other, notice, record, manual));
     }
 
     private static SysUser user(String emp, String role) {

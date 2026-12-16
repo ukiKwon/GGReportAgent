@@ -101,11 +101,13 @@ public class CalendarService {
     private final ItAssignMapper items;
     private final ProposalReqMapper reqs;
     private final PermissionService permissions;
+    private final NoticeRoundService rounds;   // 12-16 공고 상태 기록 담당 마감(제출 마감 병합)
 
     public CalendarService(PrepMapper preps, PrepBoardMapper board, PrepPlanMapper plans,
                            ExtCheckMapper extChecks, OrgUnitMapper units, PrepMeetingDates meetings, EventSchedReader reader,
                            BidAssignmentService assignments, ProposalAccess access, ItAssignMapper items,
-                           ProposalReqMapper reqs, PermissionService permissions) {
+                           ProposalReqMapper reqs, PermissionService permissions, NoticeRoundService rounds) {
+        this.rounds = rounds;
         this.preps = preps;
         this.board = board;
         this.plans = plans;
@@ -211,6 +213,7 @@ public class CalendarService {
             }
             Map<String, EventSched> sched = reader.currentAll();
             Map<String, String> notice = finance ? Collections.<String, String>emptyMap() : noticeDeadlines();
+            Map<String, String> record = finance ? Collections.<String, String>emptyMap() : rounds.recordEndByInstitution();
             for (BidPrep p : selected) {
                 String bid = p.getBidCaseId();
                 Map<String, String> mk = marks.containsKey(bid) ? marks.get(bid) : Collections.<String, String>emptyMap();
@@ -246,7 +249,8 @@ public class CalendarService {
                 if (!truncated && dueOk) {
                     Map<String, PrepPlanDate> pl = plan.get(bid);
                     PrepPlanDate md = pl == null ? null : pl.get(PrepSteps.FINAL_SUBMIT_DUE);
-                    SubmitDue sd = SubmitDue.of(p.getBidSubjectCd(), notice.get(p.getInstitutionId()), md == null ? null : day(md.getPlanDate()));
+                    SubmitDue sd = SubmitDue.of(p.getBidSubjectCd(), notice.get(p.getInstitutionId()),
+                            SubmitDue.recordFor(p.getStateCd(), record.get(p.getInstitutionId())), md == null ? null : day(md.getPlanDate()));
                     String exp = day(p.getContractEnd());
                     String date = sd != null ? sd.date : exp;
                     if (date != null && date.compareTo(mr[1]) >= 0 && date.compareTo(mr[2]) <= 0) {

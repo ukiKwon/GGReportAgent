@@ -65,9 +65,11 @@ public class TaskBoardService {
     private final ExtCheckMapper extChecks;
     private final PrepPlanMapper plans;
     private final ProposalFinals finals;   // NEXT 196 — 이력 스냅샷의 목표 건 판정
+    private final NoticeRoundService noticeRounds;   // 12-16 공고 상태 기록 담당 마감(제출 마감 병합)
 
     public TaskBoardService(TaskBoardMapper mapper, SysUserMapper users, OrgScope org, BidAssignmentService assignments,
-                            ExtCheckMapper extChecks, PrepPlanMapper plans, ProposalFinals finals) {
+                            ExtCheckMapper extChecks, PrepPlanMapper plans, ProposalFinals finals, NoticeRoundService noticeRounds) {
+        this.noticeRounds = noticeRounds;
         this.finals = finals;
         this.extChecks = extChecks;
         this.plans = plans;
@@ -321,6 +323,7 @@ public class TaskBoardService {
         final Map<String, TaskBoardFacts.FinalFact> finals = new HashMap<String, TaskBoardFacts.FinalFact>();
         final Map<String, String> notice = new HashMap<String, String>();   // 기관 → 공고 마감
         final Map<String, String> manual = new HashMap<String, String>();   // 건 → 수기 공고 마감
+        final Map<String, String> record = new HashMap<String, String>();   // 기관 → 공고 상태 기록 담당 마감(12-16, 진행 중 금고 건에만 붙는다)
     }
 
     private Facts load(List<TaskBoardFacts.Row> rows) {
@@ -387,6 +390,7 @@ public class TaskBoardService {
                 if (c.getInstitutionId() != null && d != null) { f.notice.put(c.getInstitutionId(), d); }
             }
             f.manual.putAll(SubmitDue.manualByCase(plans));
+            f.record.putAll(noticeRounds.recordEndByInstitution());
         }
         return f;
     }
@@ -423,10 +427,11 @@ public class TaskBoardService {
         m.put("institution_id", r.getInstitutionId());
         m.put("institution_name", r.getInstitutionName());
         m.put("stage", r.getStage());
-        SubmitDue sd = SubmitDue.of(r.getBidSubjectCd(), f.notice.get(r.getInstitutionId()), f.manual.get(bid));
+        SubmitDue sd = SubmitDue.of(r.getBidSubjectCd(), f.notice.get(r.getInstitutionId()),
+                SubmitDue.recordFor(r.getPrepStateCd(), f.record.get(r.getInstitutionId())), f.manual.get(bid));
         m.put("bid_date", sd != null ? sd.date : r.getBidDate());                       // '제출 마감' 칸·정렬
         m.put("schedule_confidence", sd != null ? "확정" : r.getScheduleConfidence());   // 화면의 '?'(예상일) 표시 제거
-        m.put("due_basis", sd == null ? null : sd.basis);   // NEXT 172 P3 — notice(공고)|manual(담당자 수기)|null. '확정'은 그대로, 출처는 이 키로
+        m.put("due_basis", sd == null ? null : sd.basis);   // NEXT 172 P3 — notice(공고)|record(공고 상태 기록 담당 마감, 12-16)|manual(담당자 수기)|null. '확정'은 그대로, 출처는 이 키로
         m.put("is_mine", r.getIsMine() == 1);
         m.put("row_team", team);
         List<Map<String, Object>> depts = new ArrayList<Map<String, Object>>();

@@ -90,10 +90,13 @@ public class TodayTaskService {
     private final NoticeDueService notices;
     private final ProposalWorkspaceService workspace;
     private final TodayPinService pins;
+    private final NoticeRoundService rounds;   // 12-16 공고 상태 기록 담당 마감(제출 마감 병합)
 
     public TodayTaskService(PrepMapper preps, PrepBoardMapper board, PrepPlanMapper plans, PrepDocMapper docMapper, ExtCheckMapper extChecks,
                             ItAssignMapper itItems, SysUserMapper users, PrepService prep, PrepStageService stageSvc, BidAssignmentService assignments,
-                            EventSchedReader reader, NoticeDueService notices, ProposalWorkspaceService workspace, TodayPinService pins) {
+                            EventSchedReader reader, NoticeDueService notices, ProposalWorkspaceService workspace, TodayPinService pins,
+                            NoticeRoundService rounds) {
+        this.rounds = rounds;
         this.pins = pins;
         this.preps = preps; this.board = board; this.plans = plans; this.docMapper = docMapper; this.extChecks = extChecks;
         this.itItems = itItems; this.users = users; this.prep = prep; this.stageSvc = stageSvc; this.assignments = assignments;
@@ -200,6 +203,7 @@ public class TodayTaskService {
             }
             Map<String, String> notice = noticeDeadlines();
             Map<String, String> manual = SubmitDue.manualByCase(plans);
+            Map<String, String> record = rounds.recordEndByInstitution();
             Map<String, NoticeDueService.Due> expected = null;
             LocalDate t = LocalDate.parse(today);
             for (BidPrep p : cases) {
@@ -224,7 +228,7 @@ public class TodayTaskService {
                 if (phase == null) { continue; }
                 in.apprOk = apprOk;
                 in.internalDue = in.plan.get(TodayTasks.MS_INTERNAL);
-                in.officialDue = officialDue(p, notice, manual);
+                in.officialDue = officialDue(p, notice, record, manual);
                 in.submitted = PrepBoardService.DONE.equals(mk.get(PrepSubmitLedger.COL));
                 if (PrepSteps.NOTICE_CHECK.equals(phase)) {
                     if (expected == null) { expected = expectedNotice(today); }   // 필요할 때만 한 번
@@ -326,11 +330,11 @@ public class TodayTaskService {
         }
     }
 
-    /** 현황 표 제출 칸과 같은 규칙(PrepBoardService.java:726) — 금고 건은 공고 마감 → 수기, 그 밖은 수기만. SubmitDue.of 와 다르다(일치 시험). */
-    static String officialDue(BidPrep p, Map<String, String> notice, Map<String, String> manual) {
-        boolean main = p.getBidSubjectCd() == null || BidSubjects.MAIN_BANK.equals(p.getBidSubjectCd());
-        String n = main && p.getInstitutionId() != null ? notice.get(p.getInstitutionId()) : null;
-        return n != null ? n : manual.get(p.getBidCaseId());
+    /** 현황 표 제출 칸과 같은 규칙 — SubmitDue.official(금고 건: 수기 → 기록 → 공고, 그 밖은 수기만, 12-16). 기록 마감은 진행 중 건에만 붙는다. SubmitDue.of 와 다르다(일치 시험). */
+    static String officialDue(BidPrep p, Map<String, String> notice, Map<String, String> record, Map<String, String> manual) {
+        String inst = p.getInstitutionId();
+        return SubmitDue.official(p.getBidSubjectCd(), inst == null ? null : notice.get(inst),
+                inst == null ? null : SubmitDue.recordFor(p.getStateCd(), record.get(inst)), manual.get(p.getBidCaseId()));
     }
 
     /** 예상 공고일 판정(건 → 판정 한 줄: 날짜·주기 추측 여부). 읽기에 실패하면 빈 맵 — 그 줄은 자기 날짜로 간다(500 금지). */

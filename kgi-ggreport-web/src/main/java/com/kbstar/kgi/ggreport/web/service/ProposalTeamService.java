@@ -59,11 +59,13 @@ public class ProposalTeamService {
     private final OrgScope org;
     private final BidTargetSettings settings;
     private final PrepPlanMapper plans;   // 수기 공고 마감일 읽기만
+    private final NoticeRoundService rounds;   // 12-16 공고 상태 기록 담당 마감(제출 마감 병합)
 
     public ProposalTeamService(ItAssignMapper items, BidAssignmentMapper sales, PrepMapper prepMapper, SysUserMapper users,
                                ProposalReqMapper reqs, ApprovalRequestMapper approvalReqs, ProposalTeamMapper mapper,
                                ExtCheckMapper extChecks, ProposalAccess access, BidAssignmentService assignments, OrgScope org,
-                               BidTargetSettings settings, PrepPlanMapper plans) {
+                               BidTargetSettings settings, PrepPlanMapper plans, NoticeRoundService rounds) {
+        this.rounds = rounds;
         this.plans = plans;
         this.items = items;
         this.sales = sales;
@@ -83,6 +85,7 @@ public class ProposalTeamService {
     @Transactional(readOnly = true)
     public Map<String, Object> list(SysUser me) {
         Map<String, String> due = noticeDeadlines();
+        Map<String, String> record = rounds.recordEndByInstitution();
         Map<String, String> manual = SubmitDue.manualByCase(plans);
         List<Map<String, Object>> rows = new ArrayList<Map<String, Object>>();
         for (BidPrep p : prepMapper.selectList()) {   // 목표(GOAL) 건만
@@ -121,7 +124,8 @@ public class ProposalTeamService {
             m.put("institution_id", p.getInstitutionId());
             m.put("institution_name", p.getInstitutionName());
             m.put("bid_title", p.getBidTitle());
-            SubmitDue sd = SubmitDue.of(p.getBidSubjectCd(), p.getInstitutionId() == null ? null : due.get(p.getInstitutionId()), manual.get(bid));
+            SubmitDue sd = SubmitDue.of(p.getBidSubjectCd(), p.getInstitutionId() == null ? null : due.get(p.getInstitutionId()),
+                    p.getInstitutionId() == null ? null : SubmitDue.recordFor(p.getStateCd(), record.get(p.getInstitutionId())), manual.get(bid));
             m.put("proposal_due_date", sd == null ? null : sd.date);
             m.put("state_name", PrepService.boardStateName(p));
             m.put("sales", people(s));
@@ -167,6 +171,7 @@ public class ProposalTeamService {
         boolean on = mode != OrgScope.Mode.OFF;
         List<String> all = items.selectActiveEmpsAll(bid);
         Map<String, String> due = noticeDeadlines();
+        Map<String, String> record = rounds.recordEndByInstitution();
         Map<String, String> manual = SubmitDue.manualByCase(plans);
         Map<String, Object> out = new LinkedHashMap<String, Object>();
         out.put("bid_case_id", bid);
@@ -174,7 +179,8 @@ public class ProposalTeamService {
         out.put("institution_name", head.getInstitutionName());
         out.put("bid_title", head.getBidTitle());
         out.put("state_name", PrepService.boardStateName(head));
-        SubmitDue sd = SubmitDue.of(head.getBidSubjectCd(), head.getInstitutionId() == null ? null : due.get(head.getInstitutionId()), manual.get(bid));
+        SubmitDue sd = SubmitDue.of(head.getBidSubjectCd(), head.getInstitutionId() == null ? null : due.get(head.getInstitutionId()),
+                head.getInstitutionId() == null ? null : SubmitDue.recordFor(head.getStateCd(), record.get(head.getInstitutionId())), manual.get(bid));
         out.put("proposal_due_date", sd == null ? null : sd.date);
         out.put("open", open);
         List<Map<String, Object>> depts = new ArrayList<Map<String, Object>>();

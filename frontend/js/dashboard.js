@@ -37,6 +37,7 @@
   // ── 순수: 모델 ─────────────────────────────────────────────────────
   // 화면 글자: 약정 만료 기준 추정은 logic.formatBidDateLabel과 같은 말('추정·약정 만료 기준')로 구분한다. 나머지는 확정/추정.
   function bidLabel(e) {
+    if (e.basis === 'record') return '예정(담당 확인)';   // 12-16 담당자가 공고 상태 기록에 적은 공고 예정일
     return e.basis === 'expiry' && e.confidence !== '확정' ? '(추정·약정 만료 기준)' : logic.confidenceLabel(e.confidence);
   }
   function byDaysName(a, b) { return a.days - b.days || (a.name < b.name ? -1 : (a.name > b.name ? 1 : 0)); }
@@ -44,45 +45,49 @@
   // list(서버 병합 목록) → 기관 단위로 중복 제거한 뒤 1년 안(upcoming)·1년 뒤(later)·경과(overdue)·날짜 미상 집계.
   // 0일(D-day)은 1년 안에 든다. 정렬: 1년 안·1년 뒤는 남은 일수 → 기관명, 경과는 overdueSummary 순서(최근에 지난 순).
   // later는 기간 '전체'의 목록을 위해 들고 있다(beyondN = later.length). 날짜는 logic.effectiveBid 결과만 쓴다.
-  dash.model = function (list, today) {
+  // snap(noticerec.snap, 선택): 담당자가 공고 상태 기록에 적은 공고 기간(시작·마감·미정)을 날짜 계산 맨 앞에 반영한다(12-16, 서버와 같은 순서). 안 주면 예전 그대로.
+  dash.model = function (list, today, snap) {
     const src = list || [];
     const deduped = logic.dedupeByInstitution(src);
-    const ov = logic.overdueSummary(src, today);
+    const ov = logic.overdueSummary(src, today, snap);
+    const ts = snap ? logic.localDateStr(today) : '';
+    const withPer = function (item) { const p = snap ? logic.periodOf(item.rec, snap) : null; if (p && logic.hasPeriod(p)) item.period = p; return item; };   // 담당 입력이 있을 때만 키를 둔다
     const upcoming = [], later = [];
     let confirmedN = 0, underReviewN = 0, maxUpdated = '';
     deduped.forEach(function (r) {
-      const e = logic.effectiveBid(r);
+      const e = logic.effectiveBid(r, snap, ts);
       if (e.confidence === '확정') confirmedN += 1;
       const check = logic.isDateUnderReview(r);
       if (check) underReviewN += 1;
       const u = r.updatedAt ? String(r.updatedAt).slice(0, 10) : '';
       if (u > maxUpdated) maxUpdated = u;
-      if (logic.noticeState(r, today)) return;   // 진행 중 공고는 notice 목록이 맡는다(공고일이 오늘이어도 '예정'에 이중으로 들지 않게)
+      if (logic.noticeState(r, today, snap)) return;   // 진행 중 공고는 notice 목록이 맡는다(공고일이 오늘이어도 '예정'에 이중으로 들지 않게)
       if (!e.date) return;
       const d = logic.daysUntil(e.date, today);
       if (d === Infinity || d < 0) return;
-      const item = { key: logic.instKey(r), rec: r, name: r.name || '', region: r.region || '', date: e.date, days: d,
+      const item = withPer({ key: logic.instKey(r), rec: r, name: r.name || '', region: r.region || '', date: e.date, days: d,
         confidence: e.confidence, label: bidLabel(e), basis: e.basis || '', check: check,
-        band: d <= dash.URGENT_DAYS ? 'urgent' : 'soon', overdue: false };
+        band: d <= dash.URGENT_DAYS ? 'urgent' : 'soon', overdue: false });
       (d > dash.WINDOW_DAYS ? later : upcoming).push(item);
     });
     upcoming.sort(byDaysName);
     later.sort(byDaysName);
     const overdue = ov.items.map(function (it) {
-      return { key: logic.instKey(it.rec), rec: it.rec, name: it.name, region: it.region, date: it.date, days: it.days,
-        confidence: logic.effectiveBid(it.rec).confidence, label: bidLabel(logic.effectiveBid(it.rec)),
-        basis: logic.effectiveBid(it.rec).basis || '', check: it.check, kind: it.kind, noticeExpired: !!it.noticeExpired,
-        band: 'overdue', overdue: true };
+      const eb = logic.effectiveBid(it.rec, snap, ts);
+      return withPer({ key: logic.instKey(it.rec), rec: it.rec, name: it.name, region: it.region, date: it.date, days: it.days,
+        confidence: eb.confidence, label: bidLabel(eb),
+        basis: eb.basis || '', check: it.check, kind: it.kind, noticeExpired: !!it.noticeExpired,
+        band: 'overdue', overdue: true });
     });
     // 공고 진행 중(noticeSummary 순서: 마감 전 → 마감일 미확인 → 마감 지남). 경과(overdue)에는 들지 않는다.
-    const nsum = logic.noticeSummary(src, today);
+    const nsum = logic.noticeSummary(src, today, snap);
     const notice = nsum.items.map(function (it) {
-      const rec = it.rec, e = logic.effectiveBid(rec);
-      return { key: logic.instKey(rec), rec: rec, name: it.name, region: it.region, date: it.date, days: it.since, since: it.since,
+      const rec = it.rec, e = logic.effectiveBid(rec, snap, ts);
+      return withPer({ key: logic.instKey(rec), rec: rec, name: it.name, region: it.region, date: it.date, days: it.since, since: it.since,
         phase: it.phase, late: !!it.late, resultCheck: !!it.check, receiveFrom: it.receiveFrom, receiveTo: it.receiveTo, deadlineDays: it.deadlineDays,
         startDays: it.receiveFrom ? logic.daysUntil(it.receiveFrom, today) : null,
         confidence: e.confidence, label: bidLabel(e), basis: e.basis || '', check: logic.isDateUnderReview(rec),
-        band: 'notice', overdue: false, notice: true };
+        band: 'notice', overdue: false, notice: true });
     });
     const expiryN = upcoming.filter(function (u) { return u.basis === 'expiry'; }).length;
     return { upcoming: upcoming, later: later, overdue: overdue, notice: notice,
@@ -716,11 +721,27 @@
   dash.noticeRecvLabel = function (it) {
     return it.receiveFrom && it.receiveTo ? '접수 ' + mdDot(it.receiveFrom) + '~' + mdDot(it.receiveTo) : (it.receiveTo ? '마감 ' + mdDot(it.receiveTo) : '');
   };
-  dash.noticeSecHtml = function (it, today, extra) {   // extra = ①절 안에 이어 붙일 '공고 상태 기록' 소구획(h4) 마크업
+  // ── 공고 기간 표시(12-16, 시안 2안 docs/design/2026-12-16_공고기간_시안.html) ──
+  // 담당자가 적은 값은 그 자리에 그대로 고쳐 보이고, 바로 아래에 '공고 기간 수정: 이름 yy-mm-dd' 한 줄만 둔다(시작·마감·공고 예정일 모두 이 문구 하나).
+  // 이전에 고친 내용(공고 기간이 바뀐 기록)은 2건 이상일 때만 '이력 N건 보기'로 접고, 1건이면 그 한 줄을 그대로 보인다. D-n·'마감 지남' 꼬리 말은 붙이지 않는다.
+  // hist = /notice-rounds 이력 응답(없으면 이력 줄 없이 현재 기록의 기록자·시각으로 수정 줄만).
+  dash.periodNoteHtml = function (it, hist) {
+    if (!it || !it.period) return '';
+    const n = NR(), logs = n && n.periodLogs ? n.periodLogs(hist) : [], p = it.period, last = logs[0] || null;
+    const name = last ? last.name : String(p.handler_name || ''), sd = n && n.shortDate ? n.shortDate(last ? last.at : p.handled_at) : '';
+    const li = logs.map(function (l) { return mono(n.shortDate(l.at)) + ' ' + esc(l.name) + ' · ' + l.line; });
+    return '<div class="db-per-note db-why">공고 기간 수정: ' + esc(name) + (sd ? ' ' + mono(sd) : '') +
+      (li.length === 1 ? '<br>' + li[0] : '') +
+      (li.length >= 2 ? '<details class="db-per-hist"><summary>이력 ' + li.length + '건 보기</summary><ol>' + li.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol></details>' : '') + '</div>';
+  };
+  dash.noticeSecHtml = function (it, today, extra, o) {   // extra = ①절 안에 이어 붙일 '공고 상태 기록' 소구획(h4) 마크업, o = { hist }
     const rec = it.rec, t = dash.noticeTrack(it, today || new Date());
     const nowS = today ? mdDash(logic.localDateStr(today)) : '';
-    const aria = '공고 ' + it.date + (nowS ? ', 오늘 ' + nowS : '') +
-      (it.receiveFrom && it.receiveTo ? ', 접수 ' + mdDash(it.receiveFrom) + '부터 ' + mdDash(it.receiveTo) + '까지' : (it.receiveTo ? ', 마감 ' + mdDash(it.receiveTo) : '')) +
+    const endTbd = !it.receiveTo && !!(it.period && it.period.notice_end_tbd === true);
+    const endShort = it.receiveTo ? (String(it.receiveTo).slice(0, 4) === String(it.date).slice(0, 4) ? mdDash(it.receiveTo) : it.receiveTo) : '';
+    const aria = '공고 기간 ' + it.date + '부터' + (it.receiveTo ? ' ' + mdDash(it.receiveTo) + '까지' : ', 마감 ' + (endTbd ? '미정' : '미확인')) +
+      (it.receiveTo && it.phase === 'receiving' ? ', 접수 중' : it.receiveTo ? ', 마감 지남' : '') +
+      (it.receiveFrom ? ', 접수 시작 ' + mdDash(it.receiveFrom) : '') + (nowS ? ', 오늘 ' + nowS : '') +
       (t.hasExp ? ', 현 약정 만료 ' + mdDash(t.expDate) : '');
     const trk = '<div class="db-ntrk' + (t.hasWin && t.recvRow === 'low' ? ' r3' : '') + '" role="img" aria-label="' + esc(aria) + '"><div class="base"></div><div class="done" style="width:' + t.nowPct.toFixed(1) + '%"></div>' +
       '<div class="tick" style="left:0"></div><span class="lb l" style="left:0">공고 ' + esc(mdDot(it.date)) + '</span>' +
@@ -728,17 +749,15 @@
       (t.hasWin ? '<div class="win' + (it.phase === 'receiving' ? '' : ' past') + '" style="left:' + t.winFrom.toFixed(1) + '%;width:' + (t.winTo - t.winFrom).toFixed(1) + '%"></div>' +
         '<span class="lb ' + (t.recvRow === 'low' ? 'low' : 'top2') + '" style="left:' + t.recvCenter.toFixed(1) + '%">' + esc(t.recvText) + '</span>' : '') +
       '<div class="tick end" style="left:100%"></div><span class="lb r" style="left:100%">' + esc(t.endLabel) + '</span></div>';
-    const unk = '<span class="pop-unk">' + esc(logic.NOTICE_WORDS.unknownChip) + '</span>';
-    let recv;
-    if (it.receiveFrom && it.receiveTo) recv = mono(it.receiveFrom + ' ~ ' + mdDash(it.receiveTo)) + (it.phase === 'receiving' ? ' · 마감 ' + mono(ddText(it.deadlineDays)) : ' · 마감 지남');
-    else if (it.receiveTo) recv = '마감 ' + mono(it.receiveTo) + (it.phase === 'receiving' ? ' · ' + mono(ddText(it.deadlineDays)) : ' · 마감 지남');
-    else recv = unk;
+    // 공고 기간 한 줄: 시작 ~ 마감(자료의 접수 마감일, 담당 마감이 있으면 그 값). 마감 날짜가 없으면 담당이 '미정'으로 확인한 경우 '미정', 아니면 '마감 미확인' 점선 칩.
+    const recv = it.receiveTo ? mono(it.date + ' ~ ' + endShort) : mono(it.date) + ' ~ ' + (endTbd ? '미정' : '<span class="pop-unk">마감 미확인</span>');
     const lk = dash.noticeLink(rec);
     const link = lk ? '<a href="' + esc(lk.url) + '" target="_blank" rel="noopener noreferrer">' + esc(lk.name) + '</a> <span class="db-why">(인터넷 PC에서 열림)</span>'
       : '<span class="db-why">공고 링크가 아직 없습니다</span>';
     return '<div class="db-sec db-s1"><h3>공고 진행</h3>' + trk + '<dl class="db-dl">' +
       (rec.noticeNo ? '<dt>공고 번호</dt><dd>' + mono(rec.noticeNo) + '</dd>' : '') +
-      '<dt>공고일</dt><dd>' + mono(it.date) + '</dd><dt>접수</dt><dd>' + recv + '</dd>' +
+      '<dt>공고 기간</dt><dd>' + recv + dash.periodNoteHtml(it, o && o.hist) + '</dd>' +
+      (it.receiveFrom ? '<dt>접수 시작</dt><dd>' + mono(mdDash(it.receiveFrom)) + '</dd>' : '') +
       '<dt>출처</dt><dd>' + link + '</dd></dl>' + (extra || '') + '</div>';   // '현 약정 만료' 줄은 ②의 '약정 기간'이 맡는다(막대 끝 라벨은 그대로)
   };
 
@@ -848,7 +867,7 @@
   dash.termBarHtml = function (it, today) {
     const t = dash.termBar(it, today);
     if (!t) return '';
-    const kind = t.est ? (t.basis === 'expiry' ? '추정·약정 만료 기준' : '추정') : '확정';
+    const kind = t.est ? (t.basis === 'record' ? '예정(담당 확인)' : t.basis === 'expiry' ? '추정·약정 만료 기준' : '추정') : '확정';
     const nowTxt = t.over ? 'D+' + (-t.days) : dayText(t.days);
     const label = '지난 금고 선정일 ' + t.lastBid + ', 오늘 ' + nowTxt + ', 입찰 예정 ' + t.date + ' ' + kind;
     return '<div class="db-term' + (t.over ? ' over' : '') + '" role="img" aria-label="' + esc(label) + '">' +
@@ -1049,11 +1068,19 @@
     // ① 공고 진행(공고 난 기관) / 입찰 예정(공고 전). 개원 확인 필요 기관은 입찰 대상이 아니라 ①이 없다.
     let sec1 = '';
     if (!oc) {
-      if (it.notice) sec1 = dash.noticeSecHtml(it, c.today, recSub);
+      if (it.notice) sec1 = dash.noticeSecHtml(it, c.today, recSub, { hist: c.periodHist });
       else {
-        const when = it.unknown ? '<dt>입찰 예정일</dt><dd>' + chip() + '</dd>'
+        // 12-16: '입찰 예정일'은 화면에서 '공고 예정일'로 부른다. 담당이 적은 날(basis 'record')은 그대로 고쳐 보이고 '공고 기간 수정: 이름 날짜'가 붙는다.
+        // 자료에 없는 날을 계산해 추정한 값(주기·약정 만료 기준)은 날짜 왼쪽에 [AI 추정] 태그, 근거는 말풍선. 담당이 '미정'으로 확인하면 AI 추정은 가린다.
+        const perNote = dash.periodNoteHtml(it, c.periodHist), aiBasis = (it.basis === 'cycle' || it.basis === 'expiry') && it.confidence !== '확정';
+        const tip = why.replace(/^— /, '');
+        const aiTag = aiBasis ? '<span class="pt-chip est ai" title="' + esc(tip) + '">AI 추정<span class="sr-only">, ' + esc(tip) + '</span></span> ' : '';
+        const tbd = !!(it.period && it.period.notice_start_tbd === true);
+        const when = it.unknown ? '<dt>공고 예정일</dt><dd>' + (tbd ? '미정' : chip()) + perNote + '</dd>'
           : it.check ? '<dt>금고 지정 공고일</dt><dd>' + mono(it.date) + ' ' + esc(it.label) + dtNoteHtml(it) + ie.confirmSrcHtml(rec) + '</dd>'
-          : '<dt>입찰 예정일</dt><dd>' + mono(it.date) + ' ' + esc(it.label) + ' <span class="db-why">' + why + '</span>' + ie.confirmSrcHtml(rec) + '</dd>';
+          : it.basis === 'record' ? '<dt>공고 예정일</dt><dd>' + mono(it.date) + perNote + ie.confirmSrcHtml(rec) + '</dd>'
+          : aiBasis ? '<dt>공고 예정일</dt><dd>' + aiTag + mono(it.date) + perNote + ie.confirmSrcHtml(rec) + '</dd>'
+          : '<dt>공고 예정일</dt><dd>' + mono(it.date) + ' ' + esc(it.label) + ' <span class="db-why">' + why + '</span>' + perNote + ie.confirmSrcHtml(rec) + '</dd>';
         sec1 = '<div class="db-sec db-s1"><h3>입찰 예정</h3>' + (it.unknown ? '' : dash.termBarHtml(it, c.today)) + '<dl class="db-dl">' + when + '</dl>' + recSub + '</div>';
       }
     }
@@ -1277,7 +1304,13 @@
     const r = openCheckRecs().filter(function (x) { return logic.instKey(x) === key; })[0];
     return r ? dash.itemForRec(r, todayDate()) : null;
   }
-  function findItem(key) { return allItems().filter(function (it) { return it.key === key; })[0] || (st.chkOpen ? openCheckItem(key) : null) || null; }
+  // 담당이 날짜를 '미정'으로 확인한 기관은 날짜가 없어 어느 목록에도 안 들지만, 방금 저장한 기관의 상세는 그 자리에 남긴다(12-16).
+  function perUnknownItem(key) {
+    const sp = curSnap(), r = sp ? (LIST || []).filter(function (x) { return logic.instKey(x) === key; })[0] : null;
+    const p = r ? logic.periodOf(r, sp) : null;
+    return p && p.notice_start_tbd === true ? dash.itemForRec(r, todayDate(), sp) : null;
+  }
+  function findItem(key) { return allItems().filter(function (it) { return it.key === key; })[0] || (st.chkOpen ? openCheckItem(key) : null) || perUnknownItem(key) || null; }
   function activeFor(rec) {
     const id = rec && rec.institutionId;
     return id ? dash.activePreps(st.preps).filter(function (p) { return instId(p) === id; })[0] || null : null;
@@ -1432,6 +1465,7 @@
     const act = paneAct(it, ctx, actives);
     st.act = act;
     if (act !== 'confirm' && act !== 'start') st.confirm = false;   // 판정이 잠깐 바뀌면 열어 둔 확인 상자도 닫는다 — 남겨 두면 나중에 저절로 다시 뜬다
+    st.perSig = perSig(it);
     // 같은 기관을 다시 그릴 때는 본문 스크롤을 지킨다(기록 도착으로 act가 바뀌어도 맨 위로 튀지 않게). 다른 기관이면 맨 위.
     const body0 = el.querySelector ? el.querySelector('.db-pane-body') : null;
     const scrollTop0 = body0 && st.paneSel === st.sel ? body0.scrollTop : 0;
@@ -1442,7 +1476,7 @@
     st.comp = false; st.compLater = false;   // 상세를 통째로 다시 그리면 조합도 끊긴다 — 미룬 다시 그리기 표시를 남기지 않는다
     el.innerHTML = dash.paneHtml(it, { act: act, goal: dash.isGoalRec(it.rec, { year: goalSt.year, ids: goalSt.ids }), early: act === 'confirm' && dash.proposeEarly(it.rec, gateOpts()), confirm: st.confirm && act === 'confirm', busy: st.busy,
       startConfirm: st.confirm && act === 'start', startWhy: act === 'start' ? startWhyOf(it.rec) : '', hint: st.hint,
-      kb: dash.kbEntry(it.rec, root.KB_VERIFIED), next: dash.kbEntry(it.rec, root.KB_NEXT), role: ctx.role, today: todayDate(), headHtml: headSection(it),
+      kb: dash.kbEntry(it.rec, root.KB_VERIFIED), next: dash.kbEntry(it.rec, root.KB_NEXT), role: ctx.role, today: todayDate(), headHtml: headSection(it), periodHist: st.rec.hist || null,
       recordHtml: ie.isOpenCheck(it.rec) ? '' : recViewHtml(boardRc), bank: dash.isViewOnly() ? dash.lockBank(bankView(it.rec)) : bankView(it.rec), term: termView(it.rec),
       gbHtml: gbMarkup(it, 'db-gb-'), gbNoteHtml: gbNoteMarkup(it, 'db-gb-'),
       infoEditHtml: dash.isViewOnly() ? '' : '<button type="button" id="db-info-edit" class="db-sec-act">기관 정보 수정</button>' });
@@ -1480,6 +1514,12 @@
       return recMoveNote(selItem(), st.ovView);
     }
   };
+  // 상세를 다시 그려야 하는지 가르는 서명: 공고 진행↔공고 예정 절, 날짜, 담당 기간 값·기록자(12-16)
+  function perSig(it) {
+    const p = it && it.period;
+    return [it && it.notice ? 'n' : 'p', it && it.date || '', it && it.basis || '', it && it.receiveTo || '', it && it.unknown ? 'u' : '',
+      p ? [p.notice_start_date, p.notice_start_tbd, p.notice_end_date, p.notice_end_tbd, p.handler_name, p.handled_at].join(',') : ''].join('|');
+  }
   function recCur(rc) { const n = NR(), r = rc.rs(); return r.hist && n ? n.currentOf(r.hist) : null; }
   function recDraft(rc) { const n = NR(); return st.drafts[recId(rc.it())] || n.blankDraft(recCur(rc)); }
   // 사번이 바뀌면 앞 사람의 초안·이력을 버린다(noticerec의 sync와 같은 기준). 처음 보는 사번이면 기록만 한다.
@@ -1508,7 +1548,13 @@
       if (rc.rs() !== r || my !== r.seq || !rc.alive()) return;
       r.histSt = x.status; r.histCode = x.code || 0; r.hist = x.status === 'ok' ? x.data : null;
       repaintRc(rc);
+      repaintPeriod(rc);
     });
+  }
+  // 이력이 도착하면 '공고 기간 수정' 줄과 이력(기록 절 밖, 공고 기간 줄 아래)도 새 값으로 바꾼다(12-16)
+  function repaintPeriod(rc) {
+    const it = rc.it(), box = it && it.period ? rc.q('.db-per-note') : null;
+    if (box) box.outerHTML = dash.periodNoteHtml(it, rc.rs().hist);
   }
   function recViewHtml(rc) {
     const n = NR(), r = rc.rs(), it = rc.it(), id = recId(it);
@@ -1534,11 +1580,14 @@
   function onRecChange() {
     if (!host || !M) return;
     const changed = recGuard();
+    M = dash.model(LIST, todayDate(), curSnap());   // 담당이 적은 공고 기간(12-16)이 날짜·공고 여부 계산 맨 앞에 들어간다 — 기록이 바뀌면 모델도 다시 만든다
     renderList();
     const it = selItem();
     // 사번이 바뀌어 이력이 비워졌으면 고른 기관의 이력을 다시 받는다(안 받으면 '불러오는 중'에서 멈춘다 — qa N-1)
     if (changed && it) recSync(it);
     if (st.comp && !changed) { st.compLater = true; return; }   // 한글 조합 중이면 다시 그리기를 조합이 끝난 뒤로 미룬다(qa N-5)
+    // 공고 기간이 바뀌어 이 기관의 날짜·절(공고 진행↔공고 예정)이 달라졌으면 상세를 통째로 다시 그린다
+    if (it && $('db-pane') && st.perSig !== undefined && st.perSig !== perSig(it)) { renderPane(); return; }
     // 기록이 도착하면 [제안 확정] 노출도 달라진다(11-17) — 버튼 줄이 바뀌면 상세를 통째로 다시 그린다(입력 칸 포커스·커서는 renderPane이 지킨다)
     if (it && $('db-pane') && st.act !== undefined && st.act !== paneAct(it, actCtx(), dash.activePreps(st.preps))) { renderPane(); return; }
     if (it && $('db-rec')) repaintRc(boardRc);
@@ -1554,9 +1603,12 @@
     if ($('db-rec')) repaintRc(boardRc);
   }
   function recFocusField(rc, k) {
-    const t = rc.q(k === 'status' ? '#' + rid(rc) + ' input[name="' + rc.idp + 'rec-state"]' : '#' + rid(rc, k === 'next' ? 'next' : 'op'));
+    const t = rc.q(k === 'status' ? '#' + rid(rc) + ' input[name="' + rc.idp + 'rec-state"]' : '#' + rid(rc, k === 'next' || k === 'from' || k === 'to' ? k : 'op'));
     if (t && t.focus) t.focus();
   }
+  // 공고 기간 칸(from·to) 입력의 id → 초안 키. 나머지는 의견(opinion)·옛 next.
+  function recKeyOf(rc, id) { return id === rid(rc, 'next') ? 'next' : id === rid(rc, 'from') ? 'from' : id === rid(rc, 'to') ? 'to' : 'opinion'; }
+  dash.recKeyIds = function (idp) { const p = (idp || '') + 'db-rec-'; return [p + 'next', p + 'op', p + 'from', p + 'to']; };   // 입력으로 받는 칸 id(시험·배선용)
   function recDirtyUi(rc) {
     const n = NR(), id = recId(rc.it()), dirty = !!st.drafts[id] && !n.sameDraft(st.drafts[id], n.blankDraft(recCur(rc)));
     const dd = rq(rc, 'dirty'), rb = rq(rc, 'revert');
@@ -1566,16 +1618,26 @@
   function recInput(rc, el) {
     const it = rc.it(), r = rc.rs();
     if (!it || !recOn()) return;
-    const isNext = el.id === rid(rc, 'next'), d = Object.assign({}, recDraft(rc));
-    if (isNext) d.next = el.value; else d.opinion = el.value;
+    const key = recKeyOf(rc, el.id), d = Object.assign({}, recDraft(rc));
+    d[key] = el.value;
     st.drafts[recId(it)] = d;
-    const key = isNext ? 'next' : 'opinion';
     if (r.errs[key]) {   // 고치기 시작하면 그 칸의 오류는 지운다
       delete r.errs[key];
-      const p = rq(rc, isNext ? 'next-err' : 'op-err'); if (p) p.textContent = '';
+      const p = rq(rc, key === 'opinion' ? 'op-err' : key + '-err'); if (p) p.textContent = '';
       el.removeAttribute('aria-invalid');
     }
     recDirtyUi(rc);
+  }
+  // 공고 기간 '미정' 체크: 체크하면 날짜를 비우고(지운 값은 기억) 칸을 끈다, 풀면 되살린다. 다시 그려도 초안이 남는다.
+  function recTbd(rc, el) {
+    const it = rc.it(), r = rc.rs();
+    if (!it || !recOn()) return;
+    const key = el.id === rid(rc, 'from-tbd') ? 'from' : 'to', d = Object.assign({}, recDraft(rc));
+    if (el.checked) { d[key + 'Keep'] = d[key] || d[key + 'Keep'] || ''; d[key] = ''; d[key + 'Tbd'] = true; }
+    else { d[key + 'Tbd'] = false; d[key] = d[key] || d[key + 'Keep'] || ''; }
+    st.drafts[recId(it)] = d;
+    r.errs = Object.assign({}, r.errs); delete r.errs[key];
+    repaintRc(rc);
   }
   function recPick(rc, value) {
     const it = rc.it(), r = rc.rs();
@@ -1596,7 +1658,9 @@
     const it = rc.it(), r = rc.rs(), n = NR();
     if (!it || !n || r.busy || r.histSt !== 'ok') return;
     if (rc.viewOnly() || !n.canEdit()) { rc.flash('저장할 수 있는 권한이 없습니다. 공고 상태 기록은 영업팀이 저장합니다.', true); return; }
-    const id = recId(it), cur = recCur(rc), d = recDraft(rc), errs = n.validate(d, recToday());
+    const fromEl = rq(rc, 'from'), toEl = rq(rc, 'to');   // 연·월·일을 덜 고른 날짜 칸은 value가 비어 badInput으로만 알 수 있다
+    const bad = { from: !!(fromEl && fromEl.validity && fromEl.validity.badInput), to: !!(toEl && toEl.validity && toEl.validity.badInput) };
+    const id = recId(it), cur = recCur(rc), d = recDraft(rc), errs = n.validate(d, recToday(), bad);
     const first = n.FIELD_ORDER.filter(function (k) { return errs[k]; })[0];
     if (first) { r.errs = errs; r.err = ''; r.cf = null; repaintRc(rc); recFocusField(rc, first); return; }
     r.busy = true; r.err = ''; r.errs = {}; r.cf = null; repaintRc(rc);
@@ -2119,7 +2183,7 @@
 
   function refreshData() {
     LIST = dataList();
-    M = dash.model(LIST, todayDate());
+    M = dash.model(LIST, todayDate(), curSnap());
     const sc = $('db-scroll');
     if (sc) skel.sync(sc, false, '');   // aria-busy 해제 + 틀 앞 sr 문구 제거. renderList가 몸통을 이미 갈아 끼웠다
     const rootEl = $('db-root');
@@ -2258,12 +2322,17 @@
   const dm = { cur: null };
 
   // 지도의 기관 한 건 → 상세 칸이 쓰는 항목. 현황판 목록의 같은 기관 항목과 같다(날짜 있는 기관). 날짜가 없으면 unknown 항목.
-  dash.itemForRec = function (rec, today) {
-    const m = dash.model([rec], today);
+  // snap을 생략하면 지금 받아 둔 공고 상태 기록(없으면 null)으로 담당 입력을 반영한다 — 지도 팝업·미처리 팝업도 현황판과 같은 날짜를 보게(12-16).
+  dash.itemForRec = function (rec, today, snap) {
+    const sp = snap === undefined ? curSnap() : snap;
+    const m = dash.model([rec], today, sp);
     const it = m.notice.concat(m.upcoming, m.later, m.overdue)[0];
     if (it) return it;
-    return { key: logic.instKey(rec), rec: rec, name: rec.name || '', region: rec.region || '', date: '', days: null, confidence: '',
+    const un = { key: logic.instKey(rec), rec: rec, name: rec.name || '', region: rec.region || '', date: '', days: null, confidence: '',
       label: '', basis: '', check: false, band: 'unknown', overdue: false, unknown: true };
+    const p = sp ? logic.periodOf(rec, sp) : null;
+    if (p && logic.hasPeriod(p)) un.period = p;   // 담당이 '미정'으로 확인한 기관도 상세에서 그 기록이 보인다
+    return un;
   };
 
   function dmFlash(msg, isErr) {
@@ -2339,6 +2408,7 @@
     const m = dm.cur;
     if (!m) return;
     if (m.comp) { m.compLater = true; return; }   // 한글 조합 중 다시 그리면 조합이 끊긴다 — 끝난 뒤로 미룬다(dmCompEnd)
+    if (curSnap()) m.it = dash.itemForRec(m.rec, todayDate());   // 공고 기간 저장 뒤 날짜·절이 바뀌므로 항목을 다시 만든다(12-16)
     dmRecSync(m);
     if (m.leaveAsk && !dmLeaveWhat(m, m.leaveAsk)) { m.leaveAsk = false; m.leaveFocus = false; }   // 저장·되돌리기로 저장하지 않은 것이 없어졌으면 이탈 상자를 닫는다(qa 11-25 P2-1)
     const pane = m.el.querySelector('#dm-pane'), bar = m.el.querySelector('#dm-bar'), nt = m.el.querySelector('#dm-act-note');
@@ -2364,6 +2434,7 @@
       act: act, board: m.screen === 'bid_board', goal: dash.isGoalRec(m.rec, { year: goalSt.year, ids: goalSt.ids }), early: act === 'confirm' && dash.proposeEarly(m.rec, gateOpts()), status: act === 'confirm' ? dash.proposeStatus(m.rec, gateOpts()) : '', confirm: m.confirm && act === 'confirm', busy: m.busy, startConfirm: m.confirm && act === 'start', startWhy: act === 'start' ? startWhyOf(m.rec) : '', hint: m.hint || null, kb: dash.kbEntry(m.rec, root.KB_VERIFIED), next: dash.kbEntry(m.rec, root.KB_NEXT), role: ctx.role, today: todayDate(),
       headHtml: root.headcard ? root.headcard.paneSection(m.rec, dmHeadEnv(m)) : undefined,
       recordHtml: ie.isOpenCheck(m.rec) ? '' : recViewHtml(dmRc(m)), bank: m.readOnly ? dash.lockBank(bankView(m.rec)) : bankView(m.rec), term: termView(m.rec),
+      periodHist: dmRc(m).rs().hist || null,
       nameId: 'dm-name', readOnly: m.readOnly, back: dmBackInfo(m), editing: !!m.bankEdit,   // 보기 전용: 머리 줄에는 ×만(주버튼은 act 'none'이라 없다). back = 스택 단계(약정 편집 → 읽기 → 목록)
       tailHtml: raw ? '<div class="db-sec"><details class="pop-raw"><summary>원본 정보</summary>' + raw + '</details></div>' : '',
       extraHtml: dmHeadExtra(m, act),
@@ -2633,8 +2704,13 @@
     };
     ov.addEventListener('input', bkIn); ov.addEventListener('change', bkIn);
     // 공고 상태 기록 칸(id·라디오 이름 앞에 'dm-')
-    ov.addEventListener('input', function (e) { const rc = dmRc(m), id = e.target && e.target.id; if (dm.cur === m && (id === rid(rc, 'next') || id === rid(rc, 'op'))) recInput(rc, e.target); });
-    ov.addEventListener('change', function (e) { const rc = dmRc(m); if (dm.cur === m && e.target && e.target.name === rc.idp + 'rec-state') recPick(rc, e.target.value); });
+    ov.addEventListener('input', function (e) { const rc = dmRc(m), id = e.target && e.target.id; if (dm.cur === m && (id === rid(rc, 'next') || id === rid(rc, 'op') || id === rid(rc, 'from') || id === rid(rc, 'to'))) recInput(rc, e.target); });
+    ov.addEventListener('change', function (e) {
+      const rc = dmRc(m), id = e.target && e.target.id;
+      if (dm.cur !== m || !e.target) return;
+      if (e.target.name === rc.idp + 'rec-state') recPick(rc, e.target.value);
+      else if (id === rid(rc, 'from-tbd') || id === rid(rc, 'to-tbd')) recTbd(rc, e.target);
+    });
     ov.addEventListener('compositionstart', function (e) { const id = e.target && e.target.id; if (id === 'dm-db-rec-op' || id === 'dm-db-rec-next') m.comp = true; });
     ov.addEventListener('compositionend', function (e) { const id = e.target && e.target.id; if (id === 'dm-db-rec-op' || id === 'dm-db-rec-next') dmCompEnd(m); });
     ov.addEventListener('toggle', function (e) {
@@ -2734,7 +2810,7 @@
     host.addEventListener('click', onClick, opt);
     host.addEventListener('input', function (e) {
       if (e.target.id === 'db-q') { st.q = e.target.value; renderList(); }
-      else if (e.target.id === 'db-rec-next' || e.target.id === 'db-rec-op') recInput(boardRc, e.target);
+      else if (e.target.id === 'db-rec-next' || e.target.id === 'db-rec-op' || e.target.id === 'db-rec-from' || e.target.id === 'db-rec-to') recInput(boardRc, e.target);
     }, opt);
     host.addEventListener('compositionstart', function (e) { if (e.target && (e.target.id === 'db-rec-op' || e.target.id === 'db-rec-next')) st.comp = true; }, opt);
     host.addEventListener('compositionend', function (e) { if (e.target && (e.target.id === 'db-rec-op' || e.target.id === 'db-rec-next')) recCompEnd(); }, opt);
@@ -2747,6 +2823,7 @@
       if (e.target.id === 'db-region') { st.region = e.target.value; renderList(); }
       else if (e.target.id === 'db-type') { st.type = e.target.value; renderList(); }
       else if (e.target.name === 'rec-state') recPick(boardRc, e.target.value);
+      else if (e.target.id === 'db-rec-from-tbd' || e.target.id === 'db-rec-to-tbd') recTbd(boardRc, e.target);
       else if (e.target.name === 'db-ov') setOvView(e.target.value);
       else if (e.target.name === 'db-per') setWindow(e.target.value, true);
       else if (e.target.name === 'db-kq-sc') {   // 막대만 바꾼다(목록은 그대로). 다시 그리면 라디오가 새로 만들어지므로 포커스를 돌려 준다

@@ -15,6 +15,11 @@ public class NoticeRoundIn {
     @JsonProperty("next_check_date")   // NEXT 171 — 더 쓰지 않는다. 옛 화면 캐시가 보내도 400 이 나지 않게 받기만 하고 무시한다.
     private String nextCheckDate;
     private Snapshot snapshot;
+    @JsonProperty("notice_period")   // 12-16 — 없으면(null) 직전 기록 값을 잇는다(옛 화면). 있으면 그 값이 전체 값이다({} = 지움, 일부 키만 = 빠진 키는 지움)
+    private Period noticePeriod;
+
+    public Period getNoticePeriod() { return noticePeriod; }
+    public void setNoticePeriod(Period v) { this.noticePeriod = v; }
 
     public Integer getRoundSeq() { return roundSeq; }
     public void setRoundSeq(Integer v) { this.roundSeq = v; }
@@ -33,6 +38,30 @@ public class NoticeRoundIn {
 
     public Snapshot getSnapshot() { return snapshot; }
     public void setSnapshot(Snapshot v) { this.snapshot = v; }
+
+    /** 공고 기간 — 시작 = 공고 게시일(또는 공고 예정일), 마감 = 제안서 접수 마감일(사용자 12-16). 각 날짜 또는 미정(*_tbd=true, 날짜는 비움), 둘 다 비우면 입력 없음. */
+    public static class Period {
+        @JsonProperty("start_date")
+        private String startDate;
+        @JsonProperty("start_tbd")
+        private Boolean startTbd;
+        @JsonProperty("end_date")
+        private String endDate;
+        @JsonProperty("end_tbd")
+        private Boolean endTbd;
+
+        public String getStartDate() { return startDate; }
+        public void setStartDate(String v) { this.startDate = v; }
+
+        public Boolean getStartTbd() { return startTbd; }
+        public void setStartTbd(Boolean v) { this.startTbd = v; }
+
+        public String getEndDate() { return endDate; }
+        public void setEndDate(String v) { this.endDate = v; }
+
+        public Boolean getEndTbd() { return endTbd; }
+        public void setEndTbd(Boolean v) { this.endTbd = v; }
+    }
 
     /** 저장 때 화면이 계산한 값(참고용). due_basis = notice|cycle|expiry(logic.effectiveBid), auto_kind = before|receiving|deadline_unknown|deadline_passed|overdue. */
     public static class Snapshot {

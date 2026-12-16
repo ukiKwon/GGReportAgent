@@ -4214,6 +4214,20 @@
   #db-ovview span { font-size:14px; padding:6px 10px; }
   #db-ovview b { font-family:var(--mono); font-weight:400; color:var(--fg); }
   @media (max-width:880px) { .db-rec-form { grid-template-columns:1fr; } }
+  /* 공고 기간(12-16, 시안 2안): 기록 폼의 시작·마감 날짜 + 미정 체크, 상세의 '공고 기간 수정' 줄·이력. 토큰만 쓴다. */
+  .db-rec-term { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; }
+  .db-rec-term .side { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
+  .db-rec-term .side > label:first-child { font-size:14px; color:var(--muted); }
+  .db-rec-term .sep { color:var(--muted); }
+  .db-rec-tbd { display:inline-flex; align-items:center; gap:4px; min-height:32px; font-size:14px; color:var(--fg); cursor:pointer; }
+  .db-rec-tbd input { width:16px; height:16px; margin:0; accent-color:var(--accent-color); }
+  .db-rec-tbd input:focus-visible { outline:2px solid var(--accent-color); outline-offset:2px; }
+  .db-rec-form input[type=date]:disabled { background:var(--panel2); color:var(--muted); }
+  @media (max-width:880px) { .db-rec-term .sep { display:none; } }
+  .db-per-note { margin-top:2px; }
+  .db-per-hist summary { font-size:14px; color:var(--muted); cursor:pointer; }
+  .db-per-hist ol { list-style:none; margin:4px 0 0; padding:0; }
+  .db-per-hist li { padding:2px 0; font-size:14px; color:var(--muted); }
   /* 공고 상태 기록 끝 */
   /* ── 공통 팝업 틀 .dlg (사용자 11-20 시안 4판, js/dlg.js) ──
      기본 폭 560 하나 · 입력칸/표가 잘리는 창만 --wide 720 · 분석표만 --full.

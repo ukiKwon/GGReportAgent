@@ -443,7 +443,7 @@
     finalDueNeed: '제안서 공고 마감일을 입력하세요.', finalDueSaved: '제안서 공고 마감일을 저장했습니다.',
     dueLate: '제안서 작성기한이 공고 마감일보다 앞서야 합니다. 작성기한을 앞당기세요.',
     dueAfterOfficial: '제안서 작성기한은 공고 마감일보다 앞선 날짜여야 합니다.',
-    finalDueLocked: '입찰공고에 마감일이 확인되어 직접 수정할 수 없습니다.',
+    finalDueRecord: '공고 상태 기록의 마감일', finalDueNoticeIs: '공고 자료', finalDueClear: '공고 값으로 돌아가기', finalDueCleared: '직접 입력을 지우고 공고 값으로 돌아갔습니다.',
     apprHead: '제안서 품의 자료', filesHidden: '담당자 화면에서는 파일 이름만 볼 수 있습니다.',
     ptAt: '발표 일시', ptPlace: '발표 장소', ptEmpty: '—',
     // 12-11 A안: 발표 일시·장소 입력 + 발표 자료 두 칸(design-reviewer 2026-12-11_0156_aa99a44c, 서버 PUT …/prep/presentation). 시각도 필수(사용자 12-11).
@@ -534,14 +534,23 @@
     }
     return Object.assign(base, { state: p.state === 'loading' ? 'loading' : 'unknown', date: '', rev: 0, canEdit: false });
   };
+  // 제안서 공고 마감일(12-16): 직접 입력 > 공고 상태 기록 > 공고 자료. 서버가 effective_date·effective_basis(manual|record|notice)를 주고, 없으면(옛 응답) 같은 순서로 센다.
+  // 공고 자료가 있어도 직접 입력할 수 있다(can_edit). 직접 입력이 있으면 can_clear — [공고 값으로 돌아가기]는 plan_date:null을 보낸다.
   pt.finalDueOf = function (pd, row) {
     const d = pd && pd.state === 'ok' && pd.d;
     const final = d && d.final_submit_due;
     const proposal = row && row.proposal_prep;
     const notice = dayOf(final ? final.notice_date : proposal && proposal.submit && proposal.submit.due_notice);
     const manual = final ? dayOf(final.plan_date) : '';
-    return { date: notice || manual, notice: notice, rev: final ? Number(final.rev_no) || 0 : 0,
-      canEdit: !!final && !notice && final.can_edit === true && !(row && row.ended),
+    const record = final ? dayOf(final.record_date) : '';
+    const eff = final ? dayOf(final.effective_date) : '';
+    const b0 = final ? str(final.effective_basis) : '';
+    const date = eff || manual || record || notice;
+    const basis = !date ? '' : (b0 === 'manual' || b0 === 'record' || b0 === 'notice') && eff ? b0 : manual ? 'manual' : record ? 'record' : 'notice';
+    return { date: date, notice: notice, record: record, manual: manual, basis: basis, differs: !!notice && !!date && notice !== date,
+      rev: final ? Number(final.rev_no) || 0 : 0,
+      canEdit: !!final && final.can_edit === true && !(row && row.ended),
+      canClear: !!final && final.can_clear === true && !(row && row.ended),
       busy: !!(pd && pd.busy), err: str(pd && pd.finalErr) };
   };
   // 필수 제출서류 { m(필수 수), n(준비된 수) } | null. 살아 있는 목록(S.sd)이 있으면 그 값, 없으면 현황 줄의 서버 칸.
@@ -3406,15 +3415,19 @@
         '<button type="button" data-act="pd-save"' + (d.busy ? ' aria-disabled="true"' : '') + '>' + esc(d.busy ? K.dueSaving : K.dueSave) + '</button></div>';
     } else b = '<div class="ts-form"><span class="pa-sub">' + esc(K.dueHead) + '</span><span>' + esc(d.date || K.dueNone) + '</span></div>';
     const loading = d.state === 'loading' || (!f.canEdit && m && m.rowState === 'loading');
-    const manual = !f.notice && !loading && !!f.date;   // 공고 확인 없이 직접 입력한 날짜 — 파란 글(사용자 12-15)
+    // 직접 입력·공고 상태 기록 값은 파란 글(사용자 12-15), 공고 자료 값은 힌트 없음. 공고 자료와 다르면 그 값도 함께 보인다(12-16).
+    const own = !loading && (f.basis === 'manual' || f.basis === 'record');
     const badFinal = !!(m && m.pd && m.pd.finalBad && f.err);   // 작성기한 badDue와 같은 규칙
-    const hint = f.notice ? '' : '<span class="' + (manual ? 'pa-info' : loading || f.err ? 'pa-note' : 'pa-err') + '" id="pd-final-hint">' + esc(loading ? K.dueLoading : manual ? K.finalDueManual : K.finalDueNone) + '</span>';
+    const hintTxt = loading ? K.dueLoading : f.basis === 'manual' ? K.finalDueManual : f.basis === 'record' ? K.finalDueRecord : K.finalDueNone;
+    const hint = f.basis === 'notice' && !loading ? '' : '<span class="' + (own ? 'pa-info' : loading || f.err ? 'pa-note' : 'pa-err') + '" id="pd-final-hint">' + esc(hintTxt) +
+      (own && f.differs ? ' · ' + K.finalDueNoticeIs + ' ' + f.notice : '') + '</span>';
+    const clearBtn = f.canClear ? '<button type="button" data-act="pd-final-clear"' + (f.busy ? ' aria-disabled="true"' : '') + '>' + esc(K.finalDueClear) + '</button>' : '';
     const finalInput = '<div class="ts-form"><label class="pa-sub" for="pd-final-date">' + esc(K.finalDueHead) + (f.canEdit ? star : '') +
       '</label><input id="pd-final-date" type="date" value="' + esc(f.date) + '"' + (f.canEdit && !f.busy ? '' : ' readonly') +
       (f.notice ? ' data-notice="1"' : '') + (f.canEdit ? ' aria-required="true"' : '') + (badFinal ? ' aria-invalid="true"' : '') +
       ' aria-describedby="pd-final-err' + (hint ? ' pd-final-hint' : '') + '">' +
       (f.canEdit ? '<button type="button" data-act="pd-final-save"' + (f.busy ? ' aria-disabled="true"' : '') + '>' +
-        esc(K.dueSave) + '</button>' : '') + hint + '</div><p class="pa-err" id="pd-final-err" role="alert">' + esc(f.err) + '</p>';
+        esc(K.dueSave) + '</button>' : '') + clearBtn + hint + '</div><p class="pa-err" id="pd-final-err" role="alert">' + esc(f.err) + '</p>';
     // 이미 저장된 작성기한이 공고 마감일과 같거나 늦으면(공고 정정 등) 알린다. 날짜는 YYYY-MM-DD라 글자 비교(12-14: 같은 날도 경고).
     const late = d.state === 'ok' && d.date && f.date && d.date >= f.date
       ? '<p class="pa-err" id="pd-late" role="status">' + esc(K.dueLate) + '</p>' : '';

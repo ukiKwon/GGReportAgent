@@ -19,7 +19,7 @@ test('고칠 수 있는 칸만 * 와 aria-required', function () {
   assert.strictEqual(h.split(STAR).length - 1, 2);
   assert.strictEqual(h.split('aria-required="true"').length - 1, 2);
   const n = pt.dueBoxHtml({ pd: pd({}, true, '2026-12-22') });
-  assert.strictEqual(n.split(STAR).length - 1, 1);
+  assert.strictEqual(n.split(STAR).length - 1, 2);   // 12-16: 공고 자료가 있어도 직접 입력할 수 있다(NOTICE_DUE_EXISTS 폐지)
   assert.ok(pt.dueBoxHtml({ pd: pd({}, false) }).indexOf(STAR) < 0);
 });
 

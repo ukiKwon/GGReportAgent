@@ -72,12 +72,14 @@ public class PrepBoardItView {
     private final PrepMapper preps;
     private final PrepDocMapper docs;
     private final EventSchedReader reader;
+    private final NoticeRoundService rounds;   // 12-16 공고 상태 기록 담당 마감(제출 마감 병합)
     @Value("${ggreport.prep-board.due-soon-days:3}")
     private int dueSoonDays = 3;
 
     public PrepBoardItView(ItAssignMapper items, CaseHistoryMapper history, ProposalAccess access, OrgScope org,
                            BidAssignmentService assignments, ExtCheckMapper extChecks, PrepPlanMapper plans,
-                           PrepMapper preps, PrepDocMapper docs, EventSchedReader reader) {
+                           PrepMapper preps, PrepDocMapper docs, EventSchedReader reader, NoticeRoundService rounds) {
+        this.rounds = rounds;
         this.preps = preps;
         this.docs = docs;
         this.reader = reader;
@@ -155,6 +157,7 @@ public class PrepBoardItView {
         int soon = Math.max(0, Math.min(30, dueSoonDays));
         Map<String, String> notice = null;
         Map<String, String> manual = null;
+        Map<String, String> record = null;
         Map<String, PrepDocCount> docCounts = Collections.emptyMap();
         Map<String, Integer> appr = Collections.emptyMap();
         Map<String, EventSched> sched = Collections.emptyMap();
@@ -173,6 +176,7 @@ public class PrepBoardItView {
             if (notice == null) {
                 notice = noticeDeadlines();
                 manual = SubmitDue.manualByCase(plans);
+                record = rounds.recordEndByInstitution();
                 // 12-15 — 4단계 판정 사실: 요청마다 한 번 읽는다(건마다 묻지 않는다). 하나가 실패하면 그 사실만 '끝나지 않음'(빈 값)으로 두고 500 을 내지 않는다.
                 try {
                     Map<String, PrepDocCount> m = new HashMap<String, PrepDocCount>();
@@ -196,7 +200,7 @@ public class PrepBoardItView {
             }
             boolean canView = access.proposalAssignee(me, p) || (ended && access.historyAssignee(me, p)) || (lead && !ended && access.itLeadViewer(me, p));
             List<String> names = lead && !ended ? itNames(bid, peopleSet, ctx) : null;
-            rows.add(row(p, ended, canView, ended ? mineEver.contains(bid) : mineActive.contains(bid), names, notice, manual, today, soon, docCounts.get(bid), appr.get(bid),
+            rows.add(row(p, ended, canView, ended ? mineEver.contains(bid) : mineActive.contains(bid), names, notice, manual, record, today, soon, docCounts.get(bid), appr.get(bid),
                     sched.get(EventSchedReader.key(bid, EventSchedules.PT))));
         }
         Collections.sort(rows, ROW_ORDER);
@@ -225,7 +229,7 @@ public class PrepBoardItView {
     }
 
     private Map<String, Object> row(BidPrep p, boolean ended, boolean canView, boolean mine, List<String> itNames,
-                                    Map<String, String> notice, Map<String, String> manual, String today, int soon,
+                                    Map<String, String> notice, Map<String, String> manual, Map<String, String> record, String today, int soon,
                                     PrepDocCount docCount, Integer apprCnt, EventSched ptSched) {
         String bid = p.getBidCaseId();
         PrepPlanDate dp = null, dpt = null;
@@ -246,7 +250,8 @@ public class PrepBoardItView {
         } catch (RuntimeException e) {
             LOG.warn("전산 표: 담당 배정 수를 읽지 못했다(그 사실만 끝나지 않음으로 센다): cause={}", e.getClass().getSimpleName());
         }
-        SubmitDue sd = SubmitDue.of(p.getBidSubjectCd(), p.getInstitutionId() == null ? null : notice.get(p.getInstitutionId()), manual.get(bid));
+        SubmitDue sd = SubmitDue.of(p.getBidSubjectCd(), p.getInstitutionId() == null ? null : notice.get(p.getInstitutionId()),
+                p.getInstitutionId() == null ? null : SubmitDue.recordFor(p.getStateCd(), record.get(p.getInstitutionId())), manual.get(bid));
         Map<String, Object> stages = new LinkedHashMap<String, Object>();   // 4단계 고정 — 상태 코드만(날짜·사번·이름·파일명 없음)
         stages.put(Prep4Stages.PLAN, stage(Prep4Stages.plan(due, sd == null ? null : sd.date, assignees)));   // 공고 마감일 = notice_due 와 같은 값(공고 값, 없으면 수기값)
         stages.put(Prep4Stages.WRITE, stage(Prep4Stages.write(designFinal, docCount)));

@@ -182,6 +182,38 @@ public class NoticeDueApiTest {
         assertNull(item(getAs(MEMBER), bc));
     }
 
+    /** 12-16 공고 기간 — 담당이 적은 공고 시작일(START)·미정(tbd)이 든 기록 한 건. */
+    private void noticeRecordPeriod(String status, String start, int startTbd) {
+        noticeRecord(status, null);
+        jdbc.update("UPDATE NOTICE_ROUND_LOG SET NOTICE_START_DATE = ?, NOTICE_START_TBD = ? WHERE INSTITUTION_ID = ?", start, startTbd, INST);
+    }
+
+    @Test
+    public void N12_지연_기록의_지난_담당_예정일은_다시_미처리로_올라오고_근거는_record() throws Exception {
+        String bc = seed("CONFIRMED", daysAgo(5), MEMBER);   // 기관 종료일 추정은 5일 전 — 담당 예정일이 우선한다
+        noticeRecordPeriod("DELAYED", daysAgo(1), 0);
+        JsonNode it = item(getAs(MEMBER), bc);
+        assertNotNull(it);
+        assertEquals("record", it.path("date_basis").asText());
+        assertEquals(daysAgo(1), it.path("expected_date").asText());
+        assertEquals(1, it.path("days_over").asInt());
+        assertFalse(it.path("date_estimated").asBoolean());
+        // 공고 진행 중으로 바뀌면(지난 날짜 = 확정 공고일) 빠진다
+        jdbc.update("UPDATE NOTICE_ROUND_LOG SET STATUS_CD = 'IN_PROGRESS' WHERE INSTITUTION_ID = ?", INST);
+        assertNull(item(getAs(MEMBER), bc));
+    }
+
+    @Test
+    public void N13_지연_기록의_미래_예정일_오늘_미정은_알림이_없다() throws Exception {
+        String bc = seed("CONFIRMED", daysAgo(5), MEMBER);
+        noticeRecordPeriod("DELAYED", LocalDate.parse(today()).plusDays(3).toString(), 0);
+        assertNull("미래 예정일", item(getAs(MEMBER), bc));
+        jdbc.update("UPDATE NOTICE_ROUND_LOG SET NOTICE_START_DATE = ? WHERE INSTITUTION_ID = ?", today(), INST);
+        assertNull("오늘은 아직 경과가 아니다", item(getAs(MEMBER), bc));
+        jdbc.update("UPDATE NOTICE_ROUND_LOG SET NOTICE_START_DATE = NULL, NOTICE_START_TBD = 1 WHERE INSTITUTION_ID = ?", INST);
+        assertNull("미정", item(getAs(MEMBER), bc));
+    }
+
     private void line(int no, String from, String to) {
         jdbc.update("INSERT INTO INST_BANK_CONTRACT (INSTITUTION_ID, CONTRACT_NO, REV_NO, ACTION_CD, ORIGIN_CD, RANK_CD, BANK_CD, TERM_FROM, TERM_TO,"
                 + " SRC_KIND, SRC_NO, CHECKED_DATE, EDITOR_EMP_NO, EDITOR_NAME, SCREEN_ID, BUTTON_ID, SAVED_AT)"

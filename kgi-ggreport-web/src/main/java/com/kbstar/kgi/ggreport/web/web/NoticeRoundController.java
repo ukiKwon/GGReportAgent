@@ -67,7 +67,8 @@ public class NoticeRoundController {
             throw e;
         }
         boolean saved = Boolean.TRUE.equals(out.get("saved"));
-        req.setAttribute(AccessLogInterceptor.DETAIL, saved ? "notice-round save rev=" + out.get("rev_no") : "notice-round save no-change");
+        req.setAttribute(AccessLogInterceptor.DETAIL, saved ? "notice-round save rev=" + out.get("rev_no")
+                + (Boolean.TRUE.equals(out.get("period_changed")) ? " period" : "") : "notice-round save no-change");   // 날짜값 없이 '기간 바뀜' 표시만
         return ResponseEntity.status(saved ? HttpStatus.CREATED : HttpStatus.OK).body(out);
     }
 

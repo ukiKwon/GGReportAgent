@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>시안 2안 — 공고 기간(입찰 공고 현황 상세)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--fg:#1d2433;--muted:#5b6475;--line:#d9dde6;--panel:#fff;--panel2:#f3f5f9;--accent:#2a5bd7;--red:#c0392b;--bg:#eef1f6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 "Malgun Gothic",sans-serif;padding:24px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:28px 0 6px}.note{color:var(--muted);font-size:13px}
+.fake{background:#fff7e0;border:1px solid #e6c97a;padding:6px 10px;border-radius:6px;font-size:13px;margin:10px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(430px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px}
+.tag{display:inline-block;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:10px;padding:0 8px;margin-bottom:6px}
+.ai{display:inline-block;font-size:12px;border:1px solid #b9a24a;background:#fff7e0;color:#7a5c00;border-radius:4px;padding:0 6px;margin-left:4px}
+.trk{position:relative;height:56px;margin:8px 0 14px}.base{position:absolute;left:0;right:0;top:26px;height:6px;background:var(--panel2);border-radius:3px}
+.done{position:absolute;left:0;top:26px;height:6px;background:var(--accent);border-radius:3px}.done.est{background:repeating-linear-gradient(90deg,var(--accent) 0 6px,transparent 6px 10px)}
+.win{position:absolute;top:22px;height:14px;background:rgba(192,57,43,.25);border:1px solid var(--red);border-radius:3px}.win.past{background:#e4e6ec;border-color:#9aa1b0}
+.lb{position:absolute;font-size:12px;color:var(--muted);white-space:nowrap}.lb.t{top:0}.lb.b{top:38px}
+dl{display:grid;grid-template-columns:90px 1fr;gap:4px 10px;margin:0}dt{color:var(--muted);font-size:13px}dd{margin:0}
+.v{font-family:Consolas,monospace}.why{font-size:13px;color:var(--muted)}.unk{border:1px dashed var(--muted);border-radius:10px;padding:0 8px;font-size:13px}
+details{margin-top:2px}summary{cursor:pointer;font-size:13px;color:var(--accent)}details ol{margin:4px 0 0;padding-left:18px;font-size:13px;color:var(--muted)}
+.form{display:grid;grid-template-columns:110px 1fr;gap:8px 10px;align-items:start}.l{font-size:13px;color:var(--muted)}.req{margin-left:2px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg label{border:1px solid var(--line);border-radius:6px;padding:4px 10px;min-height:32px}.seg label.on{border-color:var(--accent);background:rgba(42,91,215,.12)}
+.term{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}.side{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.side>label:first-child{font-size:14px;color:var(--muted)}
+.tbd{display:inline-flex;align-items:center;gap:4px;min-height:32px;font-size:14px}.tbd input{width:16px;height:16px;margin:0}
+input[type=date]{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px}input[type=date]:disabled{background:var(--panel2);color:var(--muted)}
+input.bad{border-color:var(--red)}.err{color:var(--red);font-size:13px;margin:2px 0 0}
+textarea{width:100%;font:inherit;border:1px solid var(--line);border-radius:6px;padding:4px 6px}
+.pick{background:#eaf1ff;border:1px solid #b9ccf5;border-radius:8px;padding:10px 14px;margin-top:18px}
+</style></head><body>
+<h1>시안 2안 — 입찰 공고 현황 상세 '공고 기간'</h1>
+<div class="note">2026-12-16 · 사용자 의견 반영판 · 대상: 입찰 공고 대시보드 → 기관 검색 → 한국수치모델개발원(자료: 공고 시작 2026-11-16 확정, 마감일 없음)</div>
+<div class="fake">시안 — 가상 입력값입니다. 담당자 '김영업'과 입력 날짜는 예시이며 실제 기록이 아닙니다. 적용 전입니다.</div>
+<div class="note">반영한 것: ① 담당자가 적은 값은 그 자리에 그대로 고쳐 보이고, 바로 아래 '○○ 확인: 이름 날짜' 한 줄만 보임 ② 이력은 2건 이상일 때만 '이력 N건' 접어두기(1건이면 그대로 보임) ③ D-day·'마감 지남' 꼬리 말은 뺌 ④ 표현은 '공고 예정일'로 통일, 입찰 예정일은 시작일 기준 ⑤ 설명형 문구는 폼에서 빼고 화면규칙(기획 설명서)으로 옮김.</div>
+
+<h2>① 지금 ↔ 바뀐 모습 ('공고 진행' 절, 담당자 입력 없음)</h2>
+<div class="grid">
+<div class="card"><span class="tag">지금</span><dl><dt>공고일</dt><dd><span class="v">2026-11-16</span></dd><dt>접수</dt><dd><span class="unk">접수 기간 원문 확인</span></dd></dl></div>
+<div class="card"><span class="tag">바뀐 뒤</span><dl><dt>공고 기간</dt><dd><span class="v">2026-11-16</span> ~ <span class="unk">마감 미확인</span></dd></dl></div>
+</div>
+
+<h2>② '공고 진행' 절 — 담당자가 입력한 경우</h2>
+<div class="grid">
+<div class="card"><span class="tag">a. 담당자가 마감을 '미정'으로 확인</span>
+<div class="trk"><div class="base"></div><div class="done" style="width:25%"></div><span class="lb t" style="left:0">공고 11.16</span><span class="lb t" style="left:25%">오늘 12.16</span></div>
+<dl><dt>공고 기간</dt><dd><span class="v">2026-11-16</span> ~ 미정<br><span class="why">공고 기간 수정: 김영업 <span class="v">26-12-16</span></span></dd></dl>
+<p class="why" style="margin:8px 0 0">시작일도 '미정'이면 같은 모양: <span class="v">미정</span> ~ … / <span class="why">공고 기간 수정: 김영업 <span class="v">26-12-16</span></span></p></div>
+
+<div class="card"><span class="tag">b. 마감이 지난 뒤 담당자가 새 공고 기간을 입력</span>
+<div class="trk"><div class="base"></div><div class="done" style="width:25%"></div><div class="win" style="left:27%;width:6%"></div><span class="lb t" style="left:0">공고 12.14</span><span class="lb t" style="left:25%">오늘 12.16</span><span class="lb b" style="left:27%">마감 12.20</span></div>
+<dl><dt>공고 기간</dt><dd><span class="v">2026-12-14 ~ 12-20</span><br><span class="why">공고 기간 수정: 김영업 <span class="v">26-12-16</span></span>
+<details><summary>이력 2건 보기</summary><ol>
+<li>26-12-16 김영업 · 공고 기간 <span class="v">2026-11-16 ~ 12-01</span> → <span class="v">2026-12-14 ~ 12-20</span></li>
+<li>26-12-02 이영업 · 마감일 <span class="v">미확인</span> → <span class="v">12-01</span></li></ol></details></dd></dl></div>
+
+<div class="card"><span class="tag">c. 담당자가 시작·마감을 날짜로 입력</span>
+<div class="trk"><div class="base"></div><div class="done" style="width:25%"></div><div class="win" style="left:27%;width:6%"></div><span class="lb t" style="left:0">공고 11.18</span><span class="lb t" style="left:25%">오늘 12.16</span><span class="lb b" style="left:27%">마감 12.20</span></div>
+<dl><dt>공고 기간</dt><dd><span class="v">2026-11-18 ~ 12-20</span><br><span class="why">공고 기간 수정: 김영업 <span class="v">26-12-16</span></span></dd></dl></div>
+
+<div class="card"><span class="tag">d. 기관 상세에서 담당이 마감일만 직접 적은 경우</span>
+<dl><dt>공고 기간</dt><dd><span class="v">2026-11-16 ~ 12-01</span><br><span class="why">공고 기간 수정: 이영업 <span class="v">26-12-13</span></span>
+<br><span class="why">26-12-13 이영업 · 마감일 <span class="v">미확인</span> → <span class="v">12-01</span></span></dd></dl></div>
+</div>
+
+<h2>③ '공고 예정일' — 공고 전 기관(시작일만 적는 경우)</h2>
+<div class="note">표현은 '공고 예정일' 하나로 통일. 기관의 '입찰 예정일'은 이 공고 예정일(시작일) 기준으로 말함.</div>
+<div class="grid">
+<div class="card"><span class="tag">담당자 입력 없음 — AI 추정</span>
+<dl><dt>공고 예정일</dt><dd><span class="ai">AI 추정</span> <span class="v">2027-03-01</span></dd></dl></div>
+<div class="card"><span class="tag">담당자가 날짜 입력 (②와 같은 표기)</span>
+<div class="trk"><div class="base"></div><div class="done est" style="width:40%"></div><span class="lb t" style="left:0">오늘 12.16</span><span class="lb t" style="left:40%">공고 예정 01.10</span></div>
+<dl><dt>공고 예정일</dt><dd><span class="v">2027-01-10</span><br><span class="why">공고 기간 수정: 김영업 <span class="v">26-12-16</span></span>
+<br><span class="why">26-12-16 김영업 · 공고 예정일 <span class="ai">AI 추정</span> <span class="v">2027-03-01</span> → <span class="v">2027-01-10</span></span></dd></dl></div>
+<div class="card"><span class="tag">담당자가 '미정'으로 확인 (AI 추정은 가림)</span>
+<dl><dt>공고 예정일</dt><dd>미정<br><span class="why">공고 기간 수정: 김영업 <span class="v">26-12-16</span></span></dd></dl></div>
+</div>
+
+<h2>④ 공고 상태 기록 폼 (설명형 문구는 모두 뺌)</h2>
+<div class="grid">
+<div class="card"><span class="tag">공고 진행 절</span>
+<div class="form"><span class="l">담당자 확인<span class="req">(필수)</span></span><div class="seg"><label class="on">● 공고 진행 중</label><label>○ 지연·재공고 대기</label><label>○ 입찰 없음</label></div>
+<span class="l">공고 기간<span class="req">(선택)</span></span><div><div class="term" role="group">
+<span class="side"><label>시작</label><input type="date" value="2026-11-16"><label class="tbd"><input type="checkbox"><span>미정</span></label></span><span aria-hidden="true">~</span>
+<span class="side"><label>마감</label><input type="date"><label class="tbd"><input type="checkbox"><span>미정</span></label></span></div></div>
+<span class="l">담당자 의견<span class="req">(선택)</span></span><textarea rows="2" placeholder="무엇을 보고 확인했는지 적으세요"></textarea></div></div>
+
+<div class="card"><span class="tag">오류 — 마감이 시작보다 앞</span>
+<div class="form"><span class="l">공고 기간<span class="req">(선택)</span></span><div><div class="term">
+<span class="side"><label>시작</label><input type="date" value="2026-11-16"><label class="tbd"><input type="checkbox"><span>미정</span></label></span><span>~</span>
+<span class="side"><label>마감</label><input type="date" class="bad" value="2026-11-10"><label class="tbd"><input type="checkbox"><span>미정</span></label></span></div>
+<p class="err">⚠ 마감일을 시작일(2026-11-16)과 같은 날이나 그 뒤로 고르세요.</p></div></div></div>
+
+<div class="card"><span class="tag">마감 '미정' 체크 — 날짜 칸이 꺼짐</span>
+<div class="form"><span class="l">공고 기간<span class="req">(선택)</span></span><div><div class="term">
+<span class="side"><label>시작</label><input type="date" value="2026-11-16"><label class="tbd"><input type="checkbox"><span>미정</span></label></span><span>~</span>
+<span class="side"><label>마감</label><input type="date" disabled><label class="tbd"><input type="checkbox" checked><span>미정</span></label></span></div></div></div></div>
+
+<div class="card"><span class="tag">공고 전 기관 — '공고 예정일'만</span>
+<div class="form"><span class="l">공고 예정일<span class="req">(선택)</span></span><div><div class="term"><span class="side"><input type="date" value="2027-01-10"><label class="tbd"><input type="checkbox"><span>미정</span></label></span></div></div></div></div>
+</div>
+
+<div class="pick"><b>정리</b><br>문구는 '공고 기간 수정: 이름 yy-mm-dd' 하나로 통일. 이력이 2건 이상일 때만 '이력 N건 보기'로 접고, 1건이면 접지 않고 그 한 줄을 그대로 보임.</div>
+</body></html>

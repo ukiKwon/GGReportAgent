@@ -64,6 +64,83 @@ final class NoticeRoundRules {
         int dueConfirmed;
         String autoKind;
         Integer autoDays;
+        boolean periodGiven;   // 12-16 notice_period 를 보냈나 — false 면 서비스가 직전 값을 잇는다(carryPeriod)
+        String startDate;
+        int startTbd;
+        String endDate;
+        int endTbd;
+    }
+
+    static final int PERIOD_PAST_DAYS = 366, PERIOD_FUTURE_YEARS = 3;
+
+    /** 형식만(범위는 바뀐 값에만 — checkPeriodRange). 오류 문구에 입력값을 싣지 않는다. */
+    private static String periodDate(String raw, boolean tbd, String field, String label) {
+        String s = trim(raw);
+        if (tbd) {
+            if (s != null) {
+                throw bad(field, label + "을 미정으로 고르면 날짜를 비워야 합니다.");
+            }
+            return null;
+        }
+        if (s == null) {
+            return null;
+        }
+        LocalDate d = date(s);
+        if (d == null) {
+            throw bad(field, label + "은 날짜(YYYY-MM-DD)로 적으세요.");
+        }
+        return d.toString();
+    }
+
+    /** 바뀐 날짜만 오늘-366일 ~ 오늘+3년(PrepPlanService.parseDate 와 같은 폭). 그대로 둔 옛 날짜로 400 이 나지 않게. */
+    static void checkPeriodRange(Parsed p, NoticeRoundLog cur, LocalDate today) {
+        inRange(p.startDate, cur == null ? null : cur.getNoticeStartDate(), "notice_period.start_date", "공고 시작일", today);
+        inRange(p.endDate, cur == null ? null : cur.getNoticeEndDate(), "notice_period.end_date", "공고 마감일", today);
+    }
+
+    private static void inRange(String d, String before, String field, String label, LocalDate today) {
+        if (d == null || d.equals(before)) {
+            return;
+        }
+        LocalDate x = LocalDate.parse(d);
+        if (x.isBefore(today.minusDays(PERIOD_PAST_DAYS)) || x.isAfter(today.plusYears(PERIOD_FUTURE_YEARS))) {
+            throw bad(field, label + "은 오늘 기준 1년 전부터 3년 뒤까지 적을 수 있습니다.");
+        }
+    }
+
+    /** notice_period 를 안 보낸 저장 — 직전 기록 값을 그대로(새 회차면 비움). */
+    static void carryPeriod(Parsed p, NoticeRoundLog cur) {
+        p.startDate = cur == null ? null : cur.getNoticeStartDate();
+        p.startTbd = cur == null ? 0 : cur.getNoticeStartTbd();
+        p.endDate = cur == null ? null : cur.getNoticeEndDate();
+        p.endTbd = cur == null ? 0 : cur.getNoticeEndTbd();
+    }
+
+    static boolean samePeriod(NoticeRoundLog cur, Parsed p) {
+        return Objects.equals(p.startDate, cur.getNoticeStartDate()) && p.startTbd == cur.getNoticeStartTbd()
+                && Objects.equals(p.endDate, cur.getNoticeEndDate()) && p.endTbd == cur.getNoticeEndTbd();
+    }
+
+    /** '공고 종료' + 시작일 > 오늘 = 400(입력값 없는 문구). 이어 쓴 값(carryPeriod)에도 서비스가 다시 부른다. */
+    static void checkClosedStart(Parsed p, LocalDate today) {
+        if (CLOSED.equals(p.status) && p.startDate != null && p.startDate.compareTo(today.toString()) > 0) {
+            throw bad("notice_period.start_date", "공고 종료로 적을 때 공고 시작일은 오늘이거나 그 전이어야 합니다.");
+        }
+    }
+
+    /** 이 저장이 공고 마감(end)을 바꾸는가 — 첫 기록이면 값이 있을 때. 진행 중 금고 건 확인·쪽지·스냅샷의 기준. */
+    static boolean endChanged(NoticeRoundLog cur, Parsed p) {
+        if (cur == null) {
+            return p.endDate != null || p.endTbd == 1;
+        }
+        return !Objects.equals(p.endDate, cur.getNoticeEndDate()) || p.endTbd != cur.getNoticeEndTbd();
+    }
+
+    static boolean periodChanged(NoticeRoundLog cur, Parsed p) {
+        if (cur == null) {
+            return p.startDate != null || p.startTbd == 1 || p.endDate != null || p.endTbd == 1;
+        }
+        return !samePeriod(cur, p);
     }
 
     /** 저장하면 지금 열린 일이 끝나는 판정인가 — 진행 중 제안 확인 창(ACTIVE_PREP_CONFIRM_REQUIRED) 대상이다. */
@@ -100,7 +177,8 @@ final class NoticeRoundRules {
 
     static boolean sameJudgment(NoticeRoundLog cur, Parsed p) {
         return p.status.equals(cur.getStatusCd())
-                && Objects.equals(p.opinion, trim(cur.getOpinion()));   // 다음 확인일은 비교하지 않는다(NEXT 171, 사용자 12-12 — 기능 없음)
+                && Objects.equals(p.opinion, trim(cur.getOpinion()))   // 다음 확인일은 비교하지 않는다(NEXT 171, 사용자 12-12 — 기능 없음)
+                && samePeriod(cur, p);                                 // 12-16 — 기간만 바꾼 저장도 새 행(감사)
     }
 
     static Parsed parse(NoticeRoundIn in, LocalDate today) {
@@ -135,6 +213,20 @@ final class NoticeRoundRules {
         }
 
         // next_check_date 는 받지 않는다(NEXT 171, 사용자 12-12). 옛 화면이 보내도 무시한다 — DB 칸(037)은 남기고 새 행은 NULL.
+
+        NoticeRoundIn.Period np = in.getNoticePeriod();   // 12-16 공고 기간(선택). 없으면 periodGiven=false → 서비스가 직전 값을 잇는다
+        if (np != null) {
+            p.periodGiven = true;
+            p.startTbd = Boolean.TRUE.equals(np.getStartTbd()) ? 1 : 0;
+            p.startDate = periodDate(np.getStartDate(), p.startTbd == 1, "notice_period.start_date", "공고 시작일");
+            p.endTbd = Boolean.TRUE.equals(np.getEndTbd()) ? 1 : 0;
+            p.endDate = periodDate(np.getEndDate(), p.endTbd == 1, "notice_period.end_date", "공고 마감일");
+            if (p.startDate != null && p.endDate != null && p.endDate.compareTo(p.startDate) < 0) {   // 그 기록 안의 두 값끼리만. 시작 미정 + 마감 날짜는 통과
+                throw bad("notice_period.end_date", "공고 마감일은 공고 시작일과 같은 날이거나 그 뒤여야 합니다.");
+            }
+            // '공고 종료' + 미래 시작일 = 근거 없는 예정일이 생긴다(사용자 12-16: 종료 기록의 시작일은 실제 공고일, security 상-3)
+            checkClosedStart(p, today);
+        }
 
         NoticeRoundIn.Snapshot s = in.getSnapshot();
         if (s != null) {

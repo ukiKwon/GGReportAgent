@@ -283,8 +283,10 @@ test('상세 \'공고 진행\' 절: 맨 위, 공고 막대(접수 칸 없으면 
   assert.ok(h.indexOf('<h3>공고 진행</h3>') >= 0 && h.indexOf('<h3>공고 진행</h3>') < h.indexOf('<h3>기관 정보</h3>'));
   assert.ok(/class="db-ntrk( r3)?" role="img"/.test(h) && h.includes('class="win"') && h.includes('접수 ' + md(4) + '~' + md(7)));
   assert.ok(h.includes('<dt>공고 번호</dt><dd><span class="v">제2026-1729호</span></dd>'));
-  assert.ok(h.includes('<dt>공고일</dt><dd><span class="v">' + plus(-14) + '</span></dd>'));
-  assert.ok(h.includes('<dt>접수</dt>') && h.includes('마감 <span class="v">D-7</span>'));
+  // 12-16 시안 2안: '공고일'·'접수' 두 줄 → '공고 기간' 한 줄(시작 ~ 마감), D-n·'마감 지남' 꼬리 없음, 담당 입력이 없으면 '공고 기간 수정' 줄 없음
+  assert.ok(h.includes('<dt>공고 기간</dt><dd><span class="v">' + plus(-14) + ' ~ ' + md(7).replace('.', '-') + '</span></dd>'), h);   // 마감은 같은 해면 MM-DD
+  assert.ok(!h.includes('<dt>공고일</dt>') && !h.includes('<dt>접수</dt>') && !h.includes('마감 <span class="v">D-7</span>') && !h.includes('공고 기간 수정'));
+  assert.ok(h.includes('<dt>접수 시작</dt>'));
   assert.ok(!h.includes('<dt>현 약정 만료</dt>') && h.includes('약정 만료 12.31') && h.includes('<dt>약정 기간</dt><dd>~ <span class="v">2026-12-31</span> 만료</dd>'));
   assert.ok(h.includes('<a href="' + g2b.replace(/&/g, '&amp;') + '" target="_blank" rel="noopener noreferrer">공고 원문 열기</a> <span class="db-why">(인터넷 PC에서 열림)</span>'), h);
   assert.ok(h.includes('<span class="db-chip open">마감 D-7</span>'));
@@ -292,7 +294,7 @@ test('상세 \'공고 진행\' 절: 맨 위, 공고 막대(접수 칸 없으면 
   // 접수 칸이 없으면 접수 창 생략, 마감일 미확인 표시, 공고 번호·링크가 없으면 줄이 없다/안내
   const bare = dash.model([nrec('성북구청', 30)], TODAY).notice[0];
   const hb = dash.paneHtml(bare, { act: 'none', today: TODAY });
-  assert.ok(!hb.includes('class="win') && hb.includes('접수 기간 원문 확인') && !hb.includes('<dt>공고 번호</dt>') && hb.includes('공고 링크가 아직 없습니다'));
+  assert.ok(!hb.includes('class="win') && hb.includes(' ~ <span class="pop-unk">마감 미확인</span>') && !hb.includes('<dt>공고 번호</dt>') && hb.includes('공고 링크가 아직 없습니다'));
   assert.ok(hb.includes('공고 후 120일'));                       // 약정 만료가 없으면 막대 끝은 공고 후 120일
   // 일반(예정) 행의 출처 링크도 noreferrer
   const up = dash.model([{ name: '가', region: '11', type: '지자체', contractEnd: plus(30), confirmed: false, sources: ['https://example.invalid/a'] }], TODAY).upcoming[0];

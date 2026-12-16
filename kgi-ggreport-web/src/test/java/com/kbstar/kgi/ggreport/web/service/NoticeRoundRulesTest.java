@@ -265,6 +265,118 @@ public class NoticeRoundRulesTest {
         assertEquals("2026-10-31", p.dueDate);
     }
 
+    // ── 12-16 공고 기간(notice_period) ──
+
+    private static NoticeRoundIn.Period period(String sd, Boolean stbd, String ed, Boolean etbd) {
+        NoticeRoundIn.Period p = new NoticeRoundIn.Period();
+        p.setStartDate(sd);
+        p.setStartTbd(stbd);
+        p.setEndDate(ed);
+        p.setEndTbd(etbd);
+        return p;
+    }
+
+    private static NoticeRoundIn withPeriod(String status, NoticeRoundIn.Period p) {
+        NoticeRoundIn i = in(null, 0, status, "의견", null);
+        i.setNoticePeriod(p);
+        return i;
+    }
+
+    @Test
+    public void 공고_기간을_안_보내면_periodGiven_false_빈_객체는_지움() {
+        assertFalse(NoticeRoundRules.parse(in(null, 0, "IN_PROGRESS", null, null), TODAY).periodGiven);
+        NoticeRoundRules.Parsed cleared = NoticeRoundRules.parse(withPeriod("IN_PROGRESS", period(null, null, null, null)), TODAY);
+        assertTrue(cleared.periodGiven);
+        assertNull(cleared.startDate);
+        assertNull(cleared.endDate);
+        assertEquals(0, cleared.startTbd);
+        assertEquals(0, cleared.endTbd);
+    }
+
+    @Test
+    public void 공고_기간_날짜와_미정_조합() {
+        NoticeRoundRules.Parsed p = NoticeRoundRules.parse(withPeriod("DELAYED", period("2026-12-01", null, "2026-12-20", null)), TODAY);
+        assertEquals("2026-12-01", p.startDate);
+        assertEquals("2026-12-20", p.endDate);
+        // 시작 미정 + 마감 날짜 / 시작 날짜 + 마감 미정은 통과
+        NoticeRoundRules.Parsed a = NoticeRoundRules.parse(withPeriod("DELAYED", period(null, Boolean.TRUE, "2026-12-20", null)), TODAY);
+        assertEquals(1, a.startTbd);
+        assertNull(a.startDate);
+        NoticeRoundRules.Parsed b = NoticeRoundRules.parse(withPeriod("DELAYED", period("2026-12-01", null, null, Boolean.TRUE)), TODAY);
+        assertEquals(1, b.endTbd);
+        assertNull(b.endDate);
+    }
+
+    @Test
+    public void 공고_기간_입력_오류는_400_필드_지정_입력값_없는_문구() {
+        String m1 = assertBad(withPeriod("DELAYED", period("2027-01-10", Boolean.TRUE, null, null)), "notice_period.start_date");
+        assertFalse(m1.contains("2027"));
+        String m2 = assertBad(withPeriod("DELAYED", period("2027/01/10", null, null, null)), "notice_period.start_date");
+        assertFalse(m2.contains("2027"));
+        assertBad(withPeriod("DELAYED", period(null, null, "2026-02-30", null)), "notice_period.end_date");
+        assertBad(withPeriod("DELAYED", period(null, null, "2027-01-10", Boolean.TRUE)), "notice_period.end_date");
+        String m3 = assertBad(withPeriod("DELAYED", period("2027-01-10", null, "2027-01-09", null)), "notice_period.end_date");
+        assertFalse(m3.contains("2027"));
+        NoticeRoundRules.parse(withPeriod("DELAYED", period("2027-01-10", null, "2027-01-10", null)), TODAY);   // 같은 날은 통과
+    }
+
+    @Test
+    public void 공고_종료는_미래_시작일이면_400_어제_또는_오늘은_통과() {
+        assertBad(withPeriod("CLOSED", period(TODAY.plusDays(1).toString(), null, null, null)), "notice_period.start_date");
+        NoticeRoundRules.parse(withPeriod("CLOSED", period(TODAY.minusDays(1).toString(), null, null, null)), TODAY);
+        NoticeRoundRules.parse(withPeriod("CLOSED", period(TODAY.toString(), null, null, null)), TODAY);
+        NoticeRoundRules.parse(withPeriod("DELAYED", period(TODAY.plusDays(30).toString(), null, null, null)), TODAY);   // 지연은 미래 예정일 가능
+        // 이어 쓴 값(notice_period 없음)에도 같은 검사
+        NoticeRoundRules.Parsed carried = NoticeRoundRules.parse(in(null, 0, "CLOSED", "의견", null), TODAY);
+        carried.startDate = TODAY.plusDays(5).toString();
+        try {
+            NoticeRoundRules.checkClosedStart(carried, TODAY);
+            fail("400 이 아니다");
+        } catch (ApiException e) {
+            checkBad(e, "notice_period.start_date");
+        }
+    }
+
+    @Test
+    public void 범위_검사는_바뀐_날짜에만_걸리고_옛_날짜를_그대로_두면_통과() {
+        NoticeRoundRules.Parsed p = NoticeRoundRules.parse(withPeriod("DELAYED", period(TODAY.minusDays(400).toString(), null, null, null)), TODAY);
+        try {
+            NoticeRoundRules.checkPeriodRange(p, null, TODAY);
+            fail("400 이 아니다");
+        } catch (ApiException e) {
+            checkBad(e, "notice_period.start_date");
+        }
+        com.kbstar.kgi.ggreport.web.domain.NoticeRoundLog cur = new com.kbstar.kgi.ggreport.web.domain.NoticeRoundLog();
+        cur.setNoticeStartDate(TODAY.minusDays(400).toString());
+        NoticeRoundRules.checkPeriodRange(p, cur, TODAY);   // 이미 저장된 옛 날짜 그대로 → 통과
+        NoticeRoundRules.Parsed far = NoticeRoundRules.parse(withPeriod("DELAYED", period(null, null, TODAY.plusYears(4).toString(), null)), TODAY);
+        try {
+            NoticeRoundRules.checkPeriodRange(far, cur, TODAY);
+            fail("400 이 아니다");
+        } catch (ApiException e) {
+            checkBad(e, "notice_period.end_date");
+        }
+    }
+
+    @Test
+    public void 기간만_바뀐_저장은_같은_판정이_아니다() {
+        com.kbstar.kgi.ggreport.web.domain.NoticeRoundLog cur = new com.kbstar.kgi.ggreport.web.domain.NoticeRoundLog();
+        cur.setStatusCd("DELAYED");
+        cur.setOpinion("의견");
+        cur.setNoticeEndDate("2026-12-20");
+        NoticeRoundRules.Parsed same = NoticeRoundRules.parse(withPeriod("DELAYED", period(null, null, "2026-12-20", null)), TODAY);
+        assertTrue(NoticeRoundRules.sameJudgment(cur, same));
+        NoticeRoundRules.Parsed diff = NoticeRoundRules.parse(withPeriod("DELAYED", period(null, null, "2026-12-21", null)), TODAY);
+        assertFalse(NoticeRoundRules.sameJudgment(cur, diff));
+        assertTrue(NoticeRoundRules.endChanged(cur, diff));
+        assertFalse(NoticeRoundRules.endChanged(cur, same));
+        NoticeRoundRules.Parsed carry = NoticeRoundRules.parse(in(null, 0, "DELAYED", "의견", null), TODAY);
+        NoticeRoundRules.carryPeriod(carry, cur);
+        assertEquals("2026-12-20", carry.endDate);
+        assertTrue(NoticeRoundRules.sameJudgment(cur, carry));
+        assertFalse(NoticeRoundRules.periodChanged(cur, carry));
+    }
+
     private static NoticeRoundIn.Snapshot snap(String due, String basis, Boolean confirmed, String kind, Integer days) {
         NoticeRoundIn.Snapshot s = new NoticeRoundIn.Snapshot();
         s.setDueDate(due);

@@ -24,6 +24,9 @@ public final class TaskBoardFacts {
         /** 1 = 사전준비 행이 있고 ORIGIN_CD='GOAL'(새 흐름), 0 = 옛 흐름(행 없음)·관심 건. */
         private int prepGoal;
         public int getPrepGoal() { return prepGoal; } public void setPrepGoal(int v) { prepGoal = v; }
+        /** 사전준비 행의 상태(없으면 null) — 12-16 기록 마감을 진행 중 건에만 붙이는 판정(SubmitDue.recordFor). */
+        private String prepStateCd;
+        public String getPrepStateCd() { return prepStateCd; } public void setPrepStateCd(String v) { prepStateCd = v; }
         public long getSeqNo() { return seqNo; } public void setSeqNo(long v) { seqNo = v; }
     }
 

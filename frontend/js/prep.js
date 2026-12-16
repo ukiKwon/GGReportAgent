@@ -2817,6 +2817,30 @@
       if (e && e.status === 400 && (det.code === 'DUE_AFTER_OFFICIAL' || det.code === 'BAD_DATE') && atPlanStep()) flagPlanDue(pd, final, msg);
     });
   }
+  // 제안서 공고 마감일의 직접 입력을 지워 공고 상태 기록·공고 자료 값으로 돌아간다(12-16). PUT …/plan-dates/FINAL_SUBMIT_DUE { plan_date: null }
+  function onFinalClear() {
+    const pt = root.preptask, pd = pdNow();
+    if (!pt || !pd || pd.state !== 'ok' || pd.busy || !S.selected) return;
+    const f = pt.finalDueOf(pd, S.board && S.board.row);
+    if (!f.canClear) return;
+    const id = S.selected, s0 = S, sel = '#pd-final-date';
+    pd.busy = true; pd.finalErr = ''; pd.finalBad = false; S.refocus = sel;
+    paintCase();
+    req('PUT', base(id) + '/plan-dates/FINAL_SUBMIT_DUE', { plan_date: null, tbd: false, base_rev: f.rev }, ui('prep_detail', 'plan_set')).then(function () {
+      if (s0 !== S || S.selected !== id || S.pd !== pd) return;
+      invalidateCache();
+      setFlash(pt.T.p4.finalDueCleared);
+      loadPlanDue(id, { force: true, keep: true, refocus: sel });
+    }).catch(function (e) {
+      if (s0 !== S || S.selected !== id || S.pd !== pd) return;
+      if (e && e.status === 401) { paintGate({ text: T.login }); return; }
+      const det = e && e.detail && typeof e.detail === 'object' ? e.detail : {};
+      const msg = pt.stageErrText('date', e && e.status, str(det.code), e && e.detail, null);
+      if (e && e.status === 409) { loadPlanDue(id, { force: true, keep: true, refocus: sel, finalErr: msg }); return; }
+      pd.busy = false; pd.finalErr = msg;
+      paintCase();
+    });
+  }
   // ── 제안서 작성 4단계 '제안발표(PT)' 발표 일시·장소 저장(12-11 A안) — PUT …/prep/presentation (서버 계약: backend-dev 2026-12-11_0219 4절) ──
   // S.pt = { bid, busy, err } — 건을 떠나면 resetSteps가 비운다. 날짜·시각·장소를 한 번에 저장(결재 없음). 적던 값은 BOARD_DRAFT_IDS(pt-date·pt-time·pt-place)로 다시 그려도 남는다.
   function ptNow() { return S.pt && S.pt.bid === S.selected ? S.pt : null; }
@@ -4464,6 +4488,7 @@
       case 'go-nav': goNav(t.getAttribute('data-nav')); return;
       case 'pd-save': if (t.getAttribute('aria-disabled') !== 'true') onPlanDue(); return;   // 제안서 작성 1단계 제출 마감일(12-07)
       case 'pd-final-save': if (t.getAttribute('aria-disabled') !== 'true') onPlanDue(true); return;
+      case 'pd-final-clear': if (t.getAttribute('aria-disabled') !== 'true') onFinalClear(); return;   // 12-16 [공고 값으로 돌아가기] — 직접 입력을 지운다(plan_date: null)
       case 'pd-retry': if (S.selected) loadPlanDue(S.selected, { force: true }); return;
       case 'pt-save': if (t.getAttribute('aria-disabled') !== 'true') onPtSave(); return;   // 4단계 발표 일시·장소(12-11)
       case 'cer-save': if (t.getAttribute('aria-disabled') !== 'true') onCerSave(); return;   // 협약식 일시·장소(12-11)

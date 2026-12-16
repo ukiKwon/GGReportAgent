@@ -186,7 +186,7 @@
     const r = R();
     if (!r || !r.allInstitutions) return null;
     // 미처리 수는 한 곳: 입찰 공고 현황 경과 탭(dashboard dataList 전체·실시간 오늘)과 같은 대상·같은 기준일로 센다(사용자 팀 결정 11-17).
-    return logic.overdueSummary(r.allInstitutions(), ov.today());
+    return logic.overdueSummary(r.allInstitutions(), ov.today(), ov.snap());   // 12-16: 담당이 적은 공고 기간(예정일·미정)도 같은 기준으로 반영한다
   };
   ov.today = function () { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
   function todayStr() { return logic.localDateStr(ov.today()); }

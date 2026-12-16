@@ -799,4 +799,241 @@ public class NoticeRoundApiTest {
         MvcResult none = save(SALES, "save", "no-such", body(null, 0, "IN_PROGRESS", null, null));
         assertEquals(404, none.getResponse().getStatus());
     }
+
+    // ── 12-16 공고 기간(notice_period, 116) ───────────────────────────────
+
+    private static String day(int plus) {
+        return LocalDate.parse(Times.todayKst()).plusDays(plus).toString();
+    }
+
+    private static Map<String, Object> per(String sd, boolean stbd, String ed, boolean etbd) {
+        Map<String, Object> p = new LinkedHashMap<String, Object>();
+        if (sd != null) { p.put("start_date", sd); }
+        if (stbd) { p.put("start_tbd", true); }
+        if (ed != null) { p.put("end_date", ed); }
+        if (etbd) { p.put("end_tbd", true); }
+        return p;
+    }
+
+    /** notice_period 키 자체를 넣는다(period 가 null 이어도 키는 있다 = 명시적 null). omit=true 면 키를 아예 뺀다. */
+    private static String bodyP(Integer seq, int base, String status, String opinion, Map<String, Object> period, boolean omit) throws Exception {
+        Map<String, Object> m = new LinkedHashMap<String, Object>();
+        m.put("round_seq", seq);
+        m.put("base_rev_no", base);
+        m.put("status_cd", status);
+        m.put("opinion", opinion);
+        if (!omit) { m.put("notice_period", period); }
+        return JSON.writeValueAsString(m);
+    }
+
+    private String row(String col, int rev) {
+        return jdbc.queryForObject("SELECT " + col + " FROM NOTICE_ROUND_LOG WHERE INSTITUTION_ID = ? AND ROUND_SEQ = 1 AND REV_NO = ?", String.class, INST, rev);
+    }
+
+    @Test
+    public void 기간을_넣은_첫_저장은_값이_행에_남고_이전_값은_비어_있다() throws Exception {
+        MvcResult r = saveOk(SALES, bodyP(null, 0, "DELAYED", "게시판 공고 없음", per(day(10), false, day(30), false), false));
+        JsonNode o = json(r);
+        assertEquals(day(10), o.path("notice_start_date").asText());
+        assertEquals(day(30), o.path("notice_end_date").asText());
+        assertEquals("expected", o.path("notice_start_kind").asText());
+        assertTrue(o.path("period_changed").asBoolean());
+        assertEquals(day(10), row("NOTICE_START_DATE", 1));
+        assertEquals(day(30), row("NOTICE_END_DATE", 1));
+        assertNull(row("PREV_NOTICE_START_DATE", 1));
+        assertNull(row("PREV_NOTICE_END_DATE", 1));
+        assertEquals(0, count("SELECT PREV_NOTICE_END_TBD FROM NOTICE_ROUND_LOG WHERE INSTITUTION_ID = ?", INST));
+        JsonNode it = instItem(current(SALES), INST);
+        assertEquals(day(10), it.path("notice_start_date").asText());
+        assertEquals(day(30), it.path("notice_end_date").asText());
+        assertEquals("expected", it.path("notice_start_kind").asText());
+        assertFalse(it.path("notice_end_tbd").asBoolean());
+        assertEquals("notice-round save rev=1 period", lastDetail());
+        assertFalse(String.valueOf(lastDetail()).contains(day(10)));
+    }
+
+    @Test
+    public void 마감만_바꿔_저장하면_이전_값이_감사에_남고_접근_이력엔_날짜가_없다() throws Exception {
+        saveOk(SALES, bodyP(null, 0, "DELAYED", "게시판 공고 없음", per(day(10), false, day(30), false), false));
+        MvcResult r = saveOk(SALES, bodyP(1, 1, "DELAYED", "게시판 공고 없음", per(day(10), false, day(40), false), false));
+        assertTrue(json(r).path("period_changed").asBoolean());
+        assertEquals(day(40), row("NOTICE_END_DATE", 2));
+        assertEquals(day(30), row("PREV_NOTICE_END_DATE", 2));
+        assertEquals(day(10), row("PREV_NOTICE_START_DATE", 2));
+        assertEquals("notice-round save rev=2 period", lastDetail());
+        assertFalse(String.valueOf(lastDetail()).contains(day(40)));
+    }
+
+    @Test
+    public void 상태와_의견이_같고_기간만_다르면_새_행_기간도_같으면_NO_CHANGE() throws Exception {
+        saveOk(SALES, bodyP(null, 0, "DELAYED", "게시판 공고 없음", per(day(10), false, day(30), false), false));
+        assertEquals(201, save(SALES, "save", INST, bodyP(1, 1, "DELAYED", "게시판 공고 없음", per(day(11), false, day(30), false), false)).getResponse().getStatus());
+        assertEquals(2, logRows());
+        MvcResult same = save(SALES, "save", INST, bodyP(1, 2, "DELAYED", "게시판 공고 없음", per(day(11), false, day(30), false), false));
+        assertEquals(200, same.getResponse().getStatus());
+        assertEquals("NO_CHANGE", json(same).path("code").asText());
+        assertEquals(2, logRows());
+    }
+
+    @Test
+    public void notice_period_계약_없음_또는_null은_이어_쓰고_빈_객체는_지우고_일부_키만은_빠진_키를_지운다() throws Exception {
+        saveOk(SALES, bodyP(null, 0, "DELAYED", "게시판 공고 없음", per(day(10), false, day(30), false), false));
+        // 키 없음 — 상태만 바꿔도 기간을 잇는다
+        saveOk(SALES, bodyP(1, 1, "IN_PROGRESS", "공고 올라옴", null, true));
+        assertEquals(day(10), row("NOTICE_START_DATE", 2));
+        assertEquals(day(30), row("NOTICE_END_DATE", 2));
+        // 명시적 null — 이어 쓰기
+        saveOk(SALES, bodyP(1, 2, "DELAYED", "다시 대기", null, false));
+        assertEquals(day(10), row("NOTICE_START_DATE", 3));
+        assertEquals(day(30), row("NOTICE_END_DATE", 3));
+        // 일부 키만 — 빠진 키(시작)는 지운다
+        saveOk(SALES, bodyP(1, 3, "DELAYED", "다시 대기", per(null, false, day(31), false), false));
+        assertNull(row("NOTICE_START_DATE", 4));
+        assertEquals(day(31), row("NOTICE_END_DATE", 4));
+        assertEquals(day(10), row("PREV_NOTICE_START_DATE", 4));
+        // 빈 객체 — 전부 지움
+        saveOk(SALES, bodyP(1, 4, "DELAYED", "다시 대기", per(null, false, null, false), false));
+        assertNull(row("NOTICE_START_DATE", 5));
+        assertNull(row("NOTICE_END_DATE", 5));
+        assertEquals(day(31), row("PREV_NOTICE_END_DATE", 5));
+        // 미정 — 날짜는 비고 TBD=1
+        saveOk(SALES, bodyP(1, 5, "DELAYED", "다시 대기", per(null, true, null, true), false));
+        assertEquals(1, count("SELECT NOTICE_START_TBD FROM NOTICE_ROUND_LOG WHERE INSTITUTION_ID = ? AND REV_NO = 6", INST));
+        assertEquals(1, count("SELECT NOTICE_END_TBD FROM NOTICE_ROUND_LOG WHERE INSTITUTION_ID = ? AND REV_NO = 6", INST));
+    }
+
+    @Test
+    public void 기간_입력_오류는_400이고_행이_생기지_않는다() throws Exception {
+        MvcResult a = save(SALES, "save", INST, bodyP(null, 0, "DELAYED", "x", per("2027-01-10", true, null, false), false));
+        assertEquals(400, a.getResponse().getStatus());
+        assertEquals("notice_period.start_date", json(a).path("detail").path("field").asText());
+        MvcResult b = save(SALES, "save", INST, bodyP(null, 0, "DELAYED", "x", per("2027/01/10", false, null, false), false));
+        assertEquals("notice_period.start_date", json(b).path("detail").path("field").asText());
+        assertFalse(text(b).contains("2027"));
+        MvcResult c = save(SALES, "save", INST, bodyP(null, 0, "DELAYED", "x", per(day(10), false, day(9), false), false));
+        assertEquals("notice_period.end_date", json(c).path("detail").path("field").asText());
+        MvcResult d = save(SALES, "save", INST, bodyP(null, 0, "DELAYED", "x", per(day(-400), false, null, false), false));
+        assertEquals(400, d.getResponse().getStatus());
+        assertEquals("notice_period.start_date", json(d).path("detail").path("field").asText());
+        assertEquals(0, logRows());
+    }
+
+    @Test
+    public void 이미_저장된_옛_날짜를_그대로_다시_보내면_범위_검사를_통과한다() throws Exception {
+        saveOk(SALES, bodyP(null, 0, "DELAYED", "게시판 공고 없음", per(day(10), false, null, false), false));
+        jdbc.update("UPDATE NOTICE_ROUND_LOG SET NOTICE_START_DATE = ? WHERE INSTITUTION_ID = ? AND REV_NO = 1", day(-400), INST);
+        MvcResult r = save(SALES, "save", INST, bodyP(1, 1, "IN_PROGRESS", "공고 올라옴", per(day(-400), false, null, false), false));
+        assertEquals(r.getResponse().getContentAsString(), 201, r.getResponse().getStatus());
+        assertEquals(day(-400), row("NOTICE_START_DATE", 2));
+    }
+
+    @Test
+    public void 공고_종료는_지난_시작일이면_확정_미래_시작일이면_400() throws Exception {
+        MvcResult future = save(SALES, "save", INST, bodyP(null, 0, "CLOSED", "게시판에서 종료 확인", per(day(1), false, null, false), false));
+        assertEquals(400, future.getResponse().getStatus());
+        assertEquals("notice_period.start_date", json(future).path("detail").path("field").asText());
+        assertEquals(0, logRows());
+        MvcResult ok = saveOk(SALES, bodyP(null, 0, "CLOSED", "게시판에서 종료 확인", per(day(-1), false, null, false), false));
+        assertEquals("confirmed", json(ok).path("notice_start_kind").asText());
+        assertEquals("confirmed", instItem(current(SALES), INST).path("notice_start_kind").asText());
+    }
+
+    @Test
+    public void 지연_재공고_대기에_지난_예정일은_expected() throws Exception {
+        saveOk(SALES, bodyP(null, 0, "DELAYED", "재공고 대기", per(day(-3), false, null, false), false));
+        assertEquals("expected", instItem(current(SALES), INST).path("notice_start_kind").asText());
+        saveOk(SALES, bodyP(1, 1, "DELAYED", "재공고 대기", per(null, true, null, false), false));
+        assertEquals("tbd", instItem(current(SALES), INST).path("notice_start_kind").asText());
+    }
+
+    @Test
+    public void 기간_포함_저장도_권한이_없으면_403_행_0_DENIED_한_건() throws Exception {
+        int before = denied(DESIGNER, PATH);
+        int beforeIt = denied(IT, PATH);
+        assertEquals(403, save(DESIGNER, "save", INST, bodyP(null, 0, "DELAYED", "x", per(day(10), false, day(30), false), false)).getResponse().getStatus());
+        assertEquals(403, save(IT, "save", INST, bodyP(null, 0, "DELAYED", "x", per(day(10), false, day(30), false), false)).getResponse().getStatus());
+        assertEquals(0, logRows());
+        assertEquals(before + 1, denied(DESIGNER, PATH));
+        assertEquals(beforeIt + 1, denied(IT, PATH));
+    }
+
+    @Test
+    public void 뒤처진_base_rev와_기간이면_409_STALE이고_latest에_최신_기간이_있다() throws Exception {
+        saveOk(SALES, bodyP(null, 0, "DELAYED", "게시판 공고 없음", per(day(10), false, day(30), false), false));
+        MvcResult stale = save(SALES2, "save", INST, bodyP(1, 5, "DELAYED", "게시판 공고 없음", per(day(12), false, day(32), false), false));
+        assertEquals(409, stale.getResponse().getStatus());
+        JsonNode d = json(stale).path("detail");
+        assertEquals("STALE", d.path("code").asText());
+        JsonNode latest = d.path("latest");
+        assertEquals(day(10), latest.path("notice_start_date").asText());
+        assertEquals(day(30), latest.path("notice_end_date").asText());
+        assertFalse(latest.path("notice_start_tbd").asBoolean());
+        assertEquals(1, logRows());   // 행 그대로
+    }
+
+    @Test
+    public void 이력_로그에는_이전_기간이_있고_사번_화면_버튼은_없다() throws Exception {
+        saveOk(SALES, bodyP(null, 0, "DELAYED", "게시판 공고 없음", per(day(10), false, day(30), false), false));
+        saveOk(SALES, bodyP(1, 1, "DELAYED", "게시판 공고 없음", per(day(10), false, day(40), false), false));
+        MvcResult h = getAs(SALES, "/institutions/" + INST + "/notice-rounds");
+        assertEquals(200, h.getResponse().getStatus());
+        JsonNode logs = json(h).path("rounds").get(0).path("logs");
+        JsonNode newest = logs.get(0);
+        assertEquals(day(40), newest.path("notice_end_date").asText());
+        assertEquals(day(30), newest.path("prev_notice_end_date").asText());
+        assertEquals(day(10), newest.path("prev_notice_start_date").asText());
+        assertFalse(newest.path("prev_notice_end_tbd").asBoolean());
+        assertTrue(newest.has("prev_notice_start_tbd"));
+        assertFalse(newest.has("handler_emp_no"));
+        assertFalse(newest.has("screen_id"));
+        assertFalse(newest.has("button_id"));
+        assertFalse(text(h).contains(SALES));
+    }
+
+    @Test
+    public void 진행_중_금고_건이_있으면_기록_마감이_바뀔_때_확인을_요구하고_확인하면_담당에게_쪽지가_간다() throws Exception {
+        activePrep("IN_PROGRESS");
+        jdbc.update("INSERT INTO BID_ASSIGN_CASE (BID_CASE_ID, GROUP_VER, CREATED_BY, CREATED_AT, UPDATED_BY, UPDATED_AT) VALUES ('nr-test-case', 1, ?, ?, ?, ?)",
+                SALES, "2026-12-04T00:00:00+09:00", SALES, "2026-12-04T00:00:00+09:00");
+        jdbc.update("INSERT INTO BID_ASSIGNMENT (BID_CASE_ID, EMP_NO, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT) VALUES ('nr-test-case', ?, 1, ?, '2026-12-04T00:00:00+09:00')", SALES2, SALES);
+        String content = bodyP(null, 0, "DELAYED", "게시판 공고 없음", per(day(10), false, day(30), false), false);
+        MvcResult r = save(SALES, "save", INST, content);
+        assertEquals(409, r.getResponse().getStatus());
+        JsonNode d = json(r).path("detail");
+        assertEquals("ACTIVE_PREP_CONFIRM_REQUIRED", d.path("code").asText());
+        assertEquals("IN_PROGRESS", d.path("prep_state_cd").asText());
+        assertFalse("확인 문구에 날짜 값이 없다", d.path("message").asText().contains(day(30)));
+        assertEquals(0, logRows());
+        assertEquals("notice-round save 409 ACTIVE_PREP_CONFIRM_REQUIRED", lastDetail());
+
+        MvcResult ok = save(SALES, "save_confirmed", INST, content);
+        assertEquals(ok.getResponse().getContentAsString(), 201, ok.getResponse().getStatus());
+        assertEquals(1, count("SELECT ACTIVE_PREP FROM NOTICE_ROUND_LOG WHERE INSTITUTION_ID = ?", INST));   // ⓒ 스냅샷
+        assertEquals("IN_PROGRESS", jdbc.queryForObject("SELECT ACTIVE_PREP_STATE FROM NOTICE_ROUND_LOG WHERE INSTITUTION_ID = ?", String.class, INST));
+        assertEquals(1, json(ok).path("notified").asInt());
+        String note = jdbc.queryForObject("SELECT CONTENT FROM NOTIFICATIONS WHERE RECIPIENT = ? AND CONTENT LIKE '%공고 기간 수정%'", String.class, SALES2);
+        assertFalse("쪽지에 날짜·의견 값이 없다", note.contains(day(30)) || note.contains("게시판 공고 없음"));
+        assertEquals(0, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE RECIPIENT = ? AND CONTENT LIKE '%공고 기간 수정%'", SALES));   // 저장한 본인에게는 보내지 않는다
+
+        // 마감이 안 바뀌는 저장(시작만 바뀜)은 확인·쪽지가 없다
+        MvcResult startOnly = save(SALES, "save", INST, bodyP(1, 1, "DELAYED", "게시판 공고 없음", per(day(11), false, day(30), false), false));
+        assertEquals(201, startOnly.getResponse().getStatus());
+        assertEquals(0, json(startOnly).path("notified").asInt());
+    }
+
+    @Test
+    public void 진행_중_금고_건이_없으면_기록_마감이_바뀌어도_확인_없이_저장되고_쪽지도_없다() throws Exception {
+        saveOk(SALES, bodyP(null, 0, "DELAYED", "x", per(day(10), false, day(30), false), false));
+        saveOk(SALES, bodyP(1, 1, "DELAYED", "x", per(day(10), false, day(31), false), false));
+        assertEquals(2, logRows());
+        assertEquals(0, count("SELECT COUNT(*) FROM NOTIFICATIONS WHERE CONTENT LIKE '%공고 기간 수정%'"));
+    }
+
+    @Test
+    public void 입찰_없음으로_닫힌_회차의_마감은_current_항목에_round_closed로_구분된다() throws Exception {
+        saveOk(SALES, bodyP(null, 0, "NO_BID", "기관이 약정 1년 연장 통보", per(day(10), false, day(30), false), false));
+        JsonNode it = instItem(current(SALES), INST);
+        assertTrue(it.path("round_closed").asBoolean());
+        assertEquals(day(30), it.path("notice_end_date").asText());   // 값은 보이되 제출 마감 병합(recordEndByInstitution)에는 안 쓰인다 — NoticePeriodTest·PrepPlanApiTest
+    }
 }

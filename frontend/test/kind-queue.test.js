@@ -137,7 +137,7 @@ test('paneHtml 새 순서: ①입찰 예정(기록 h4 포함) → ②기관 정�
   const at = s => h.indexOf(s);
   assert.ok(at('<h3>입찰 예정</h3><div class="db-term') > 0 && at('<h3>입찰 예정</h3>') < at('<h4 id="db-rec-h">공고 상태 기록</h4>') && at('<h4 id="db-rec-h">') < at('<h3>기관 정보</h3>'));
   assert.ok(at('<h3>기관 정보</h3>') < at('HEAD') && at('HEAD') < at('PLANS') && at('PLANS') < at('id="T"'));
-  assert.ok(h.includes('<dt>입찰 예정일</dt>') && h.includes('<dt>약정 기간</dt><dd><span class="pop-unk">미확인</span> (4년)</dd>'));
+  assert.ok(h.includes('<dt>공고 예정일</dt>') && !h.includes('<dt>입찰 예정일</dt>') && h.includes('<dt>약정 기간</dt><dd><span class="pop-unk">미확인</span> (4년)</dd>'));   // 12-16 '입찰 예정일' → '공고 예정일'
   assert.ok(at('<dt>약정 기간</dt>') < at('<dt>지난 금고 선정일</dt>'));
   assert.ok(!h.includes('<h3>약정 주기</h3>') && !h.includes('<dt>약정 주기</dt>') && !h.includes('<dt>현 약정 만료</dt>') && !h.includes('<h3>현재 금고 은행</h3>'));
   // 공고 난 기관: 공고 진행 안에 기록 h4, 막대 끝 라벨은 약정 만료 유지, 약정 만료는 '약정 기간' 한 줄이 맡는다
@@ -145,11 +145,11 @@ test('paneHtml 새 순서: ①입찰 예정(기록 h4 포함) → ②기관 정�
   const n = dash.paneHtml(ntc, { act: 'none', today: TODAY, recordHtml: REC });
   assert.ok(n.indexOf('<h3>공고 진행</h3>') < n.indexOf('<h4 id="db-rec-h">') && n.indexOf('<h4 id="db-rec-h">') < n.indexOf('<h3>기관 정보</h3>'));
   assert.ok(n.includes('약정 만료 12.31') && n.includes('<dt>약정 기간</dt><dd>~ <span class="v">2026-12-31</span> 만료</dd>') && !n.includes('<dt>현 약정 만료</dt>'));
-  assert.ok(!n.includes('class="db-term') && !n.includes('<dt>입찰 예정일</dt>'));
+  assert.ok(!n.includes('class="db-term') && !n.includes('<dt>입찰 예정일</dt>') && !n.includes('<dt>공고 예정일</dt>'));
   // 금고 지정 공고일(check)·날짜 미상
   const chk = dash.model([est('관악구청', 70)], TODAY).upcoming[0];
   assert.ok(dash.paneHtml(chk, { act: 'none', today: TODAY }).includes('<dt>금고 지정 공고일</dt>'));
-  assert.ok(dash.paneHtml(dash.itemForRec({ name: '미상구청', region: '11', type: '지자체' }, TODAY), { act: 'none', today: TODAY }).includes('<h3>입찰 예정</h3><dl class="db-dl"><dt>입찰 예정일</dt><dd><span class="pop-unk">미확인</span></dd></dl>'));
+  assert.ok(dash.paneHtml(dash.itemForRec({ name: '미상구청', region: '11', type: '지자체' }, TODAY), { act: 'none', today: TODAY }).includes('<h3>입찰 예정</h3><dl class="db-dl"><dt>공고 예정일</dt><dd><span class="pop-unk">미확인</span></dd></dl>'));
   // 출처 details는 기관 정보 절 안
   const src = dash.paneHtml(dash.model([est('나', 40, { sources: ['출처 한 줄'] })], TODAY).upcoming[0], { act: 'none', today: TODAY });
   assert.ok(src.indexOf('<h3>기관 정보</h3>') < src.indexOf('<summary>출처 1건 보기</summary>') && src.indexOf('<summary>출처 1건 보기</summary>') < src.indexOf('<h3>기관장</h3>'));
