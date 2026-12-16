@@ -1,5 +1,13 @@
 # 다음 세션 시작점 (항상 최신 1개 — 덮어쓴다)
 
+## 2026-12-16(수) main 기관 입찰일정·선정 결과 갱신 — 먼저 읽기
+- 커밋 f86698a8·8bc68366·7d824034(frontend/data 3개 + 시험 4건, 화면 시험 3178 통과). 서버 변경 없음 → Ctrl+F5만. 시험 안내 docs/시험안내/2026-12-16_1200_main_기관입찰결과갱신.html.
+- 정한 것(사용자 12-16): 원문 없는 값은 출처에 '[AI 추정·뉴스 기사]', 행안부 CSV는 '행정안전부 지방재정365'(API는 주관 기관 위치), 못 찾으면 '담당자 확인 필요', 약정 2027 이후는 '2026 회차 대상 아님'.
+- 이어갈 일: ①NEXT 208 나라장터 개찰·낙찰 재수집 → data-auditor 비지자체 대조 ②NEXT 209 eminwon(이 PC 인증서·시간 초과) ③NEXT 210·211 planner(확신도 칸·낡은 레코드 자동 종료) ④NEXT 212 행안부 자료 매년 갱신 절차. 206 표본 집계(data-auditor)도 지금 가능.
+- 다시 물을 질문: 206 P6(공고는 만료 몇 달 전) · Q-2026-11-19-47(기사로만 '국민은행 유지'의 표시) · eminwon 옛 PC 실행(NEXT 209).
+- 주의: 다른 세션의 204·205 미커밋(BidTarget*·dashboard.js·noticerec.js·index.html·NEXT 204·205)은 건드리지 않음. 206 서버 설계·207은 204 커밋 뒤.
+- 근거: handoff/agents/data-auditor/2026-12-16_*.md(조사 22건), handoff/agents/pm/ 12-16 푸시 전 정리, handoff/2026-12-16_summary.md `## Session 마무리(main)`.
+
 ## 2026-12-15(화) 14:20 c4 세션 마무리 — 먼저 읽기
 - 커밋 b6aa0cb9(apply-mysql L01·L03 검사 수정)·f5c07f04(원격 병합)·6c89f29c(로컬 시드 L05 공공기관팀 대리 F 4826153)·b711e1dd·7317125b(NEXT 202 보류)·마무리 커밋(README 로컬 시드 문단). 서버 코드 변경 없음. git 전역 사용자 이름 ukiKwon 고정.
 - 첫 일: MySQL 3306 → `node kgi-ggreport-web/tools/db/apply-mysql.mjs --status`. 사용자 PC는 L01·L03 '변경됨!', L04·L05 대기였음 → `--mark-local-seed L01,L03` 뒤 옵션 없이 실행했는지 확인, 안 했으면 다시 안내(docs/시험안내/2026-12-15_1110·1410_c4_*.html).

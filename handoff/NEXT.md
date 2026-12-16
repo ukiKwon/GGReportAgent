@@ -1028,3 +1028,28 @@
 - 현재: tools/db/apply-mysql.test.mjs 'SCHEMA_PROBES 검사 없음' 1건 실패(기존 실패, b6aa0cb9·6c89f29c 와 무관). 100번대 이후 다른 누락 여부 미확인. 같이 할 것: security 하 — sqlList 작은따옴표 이스케이프(apply-mysql.mjs:361).
 - 다음 한 걸음: db/mysql 100번대 이후 파일과 SCHEMA_PROBES 대조 → 106(및 빠진 번호) 검사 추가 → node --test 통과.
 - 자세히: handoff/2026-12-15_summary.md `## Session 14:20`, handoff/agents/security/ 12-15 PUSH-GATE(c4) 보고 4절, 선례 handoff/2026-12-12_summary.md(NEXT 174).
+
+### 208. [담당: 메인(나라장터 재수집) → data-auditor(sonnet) → planner] '담당자 확인 필요' 18곳 후속 — 12-16 (14·79 후속)
+- 현재: 웹·뉴스 재검색(12-16)으로 결과를 확인하지 못한 곳이 있다 — 지자체 18곳(광명·오산·하남·가평·양평·삼척·양양·부여·정읍·진안·목포·담양·해남·경주·영천·문경·경산·청송, 하동은 차기 공고 진행 중)과 비지자체 18곳. 화면에는 '담당자 확인 필요'·[뉴스 기사]로 표시(7d824034). 마감 지난 순: 특구재단·한국체대(12-08)·섬진흥원(12-04)·영월의료원·강원과학관(12-01).
+- 다음 한 걸음: ①메인이 나라장터 개찰·낙찰을 다시 수집(collector results) → data-auditor가 비지자체 낙찰자 대조 ②지자체는 NEXT 209(eminwon)와 지방재정365 '금고 협력사업비 공개'(약정 개시 30일 안, 2027-01-30경)로 재조사 ③planner가 확인 대상 선별 기준·기관명 완전 일치 규칙(KEIT↔KISTEP 혼입 방지) 정함.
+- 자세히: handoff/agents/data-auditor/2026-12-16_1236_acd8e77e.md(비지자체 18), 1318_a3b2096b.md(9곳), 1316_adb8d427.md(7곳), 1316_a884c62d.md(8곳), 1317_af2002f5.md(7곳), handoff/agents/pm/ 12-16 푸시 전 정리 보고.
+
+### 209. [담당: 사용자(옛 PC 실행 확인) → 메인 → security(TLS 예외 범위)] 수집기 eminwon 실패 — 이 PC 인증서·시간 초과 (12-16, 80 후속)
+- 현재: 12-16 이 PC에서 eminwon 15건만 수집, 호스트 대부분 인증서(self-signed chain)·시간 초과로 실패. 나라장터는 72건 성공(낙찰 0·개찰 6). 수집 산출물은 임시 폴더(scratchpad)라 보존 안 됨. 옛 PC 주간 작업은 NEXT 80.
+- 다음 한 걸음: ①옛 PC 주간 수집이 도는지 사용자 확인(🙋 질문 대기) ②안 되면 이 PC TLS 예외 확대를 security가 판단(현 예외 2708cae). 실행: `PYTHONUTF8=1 python -m collector run --source eminwon --since 2026-07-01 --out-root <폴더>`(g2b와 같은 out-root에서 동시 실행하면 run.lock으로 막힘).
+- 자세히: collector/SOURCES.md, NEXT 80, 12-16 summary `## Session 마무리(main)`.
+
+### 210. [담당: planner(opus) → design-reviewer → data-auditor] '[AI 추정·뉴스 기사]' 출처 표기를 별도 칸으로 나눌지 (12-16)
+- 현재: 사용자 결정(12-16): 원문 없는 값 '[AI 추정·뉴스 기사]', 행정안전부 CSV는 '행정안전부 지방재정365', 못 찾으면 '담당자 확인 필요'. 지금은 sources 문장 안의 글자라 화면에서 거르거나 집계 불가. 표기도 `[뉴스 기사]`/`[AI 추정·뉴스 기사]`·굵게 유무가 섞임(cleaner 12-16).
+- 다음 한 걸음: planner가 확신도 칸(공고 원문/행정안전부 통계/뉴스 기사/AI 추정/담당자 확인 필요) 분리 여부·표기 통일·206 'AI 추정' 이름 체계·'국민은행 확정' 배지 관계(Q-2026-11-19-47)를 정한다. 분리하면 시안 먼저(docs/design/). CONFIRM_NOTE의 긴 문장 복사본은 CONFIRM_BASE 연결식으로 정리.
+- 자세히: handoff/agents/security/ 12-16 PUSH-GATE 보고(하 1건: 문장 속 URL 링크 안 됨), handoff/agents/data-auditor/2026-12-16_1317_af2002f5.md 이관 메모, NEXT 206.
+
+### 211. [담당: planner(opus) → data-auditor → frontend-dev] 낡은 레코드 자동 종료 규칙 (12-16)
+- 현재: 마감·개찰일이 지났는데 '진행 중'으로 남은 레코드(비지자체 5곳, 지자체 광명·정읍·삼척·양양·영천·청송 등)는 이번에 수동으로만 정리. 기존 결정 Q-2026-11-19-14(지난 종료일=확인할 일)·206 P1이 기준.
+- 다음 한 걸음: planner가 마감 뒤 며칠이면 '결과 확인 대기'로 전환할지, 회차를 닫는 조건(약정 시작일 경과 등)을 정한다. 206 P6 답 뒤 확정.
+- 자세히: handoff/agents/data-auditor/2026-12-16_1236_acd8e77e.md 4절, 1316_adb8d427.md.
+
+### 212. [담당: data-auditor(sonnet) → 메인] 행정안전부 지방재정365 자료 매년 갱신 절차 (12-16, 94·134·160 관련)
+- 현재: 2026판(corpus/inbox/2026-11-16_lofin365/)·연도별 9판(2026-12-11)을 쓰고 약정기간을 8곳 반영(8bc68366: 김천 3→4, 청송·영양·고령·성주·예천·봉화·울릉 4). 다음 해 자료가 나오면 다시 반영해야 한다.
+- 다음 한 걸음: 갱신 시점·받는 사람(회사 PC 브라우저, 사용자 손)·반영 순서(tools/lofin/build-lofin.js → frontend/data)를 한 장으로 정리.
+- 자세히: NEXT 94·134·160, collector/SOURCES.md §3.
