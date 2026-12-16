@@ -17,16 +17,16 @@ function data(o) { return Object.assign({ year: 2026, can_edit: true, goal_chang
 const OTHER = { institution_id: 'I9', set_by_dept_name: '영업1부', set_by_team_name: '지자체팀', set_by_own_team: false };
 
 test('goalByOf: set_by_own_team 으로만 판정(이름 비교 없음), null 이면 in_team_scope === false 일 때만 다른 팀', function () {
-  assert.strictEqual(dash.goalByOf(null, SCOPE), null);
-  assert.strictEqual(dash.goalByOf({ set_by_own_team: true, set_by_team_name: '다른이름팀' }, SCOPE), null);
-  assert.deepStrictEqual(dash.goalByOf(OTHER, SCOPE), { other: true, label: '영업1부 지자체팀' });
-  assert.deepStrictEqual(dash.goalByOf({ set_by_own_team: false, set_by_dept_name: '영업1부', set_by_team_name: null }, SCOPE), { other: true, label: '영업1부' });
-  assert.deepStrictEqual(dash.goalByOf({ set_by_own_team: false }, SCOPE), { other: true, label: '' });
-  assert.deepStrictEqual(dash.goalByOf({ set_by_own_team: null, in_team_scope: false }, SCOPE), { other: true, label: '' });
-  assert.deepStrictEqual(dash.goalByOf({ in_team_scope: false, set_by_team_name: '지자체팀' }, SCOPE), { other: true, label: '' });
-  assert.strictEqual(dash.goalByOf({ set_by_own_team: null }, SCOPE), null);
-  assert.strictEqual(dash.goalByOf({ set_by_own_team: null, in_team_scope: true }, SCOPE), null);
-  assert.strictEqual(dash.goalByOf({ set_by_team_name: '공공기관팀' }, SCOPE), null);
+  assert.strictEqual(dash.goalByOf(null), null);
+  assert.strictEqual(dash.goalByOf({ set_by_own_team: true, set_by_team_name: '다른이름팀' }), null);
+  assert.deepStrictEqual(dash.goalByOf(OTHER), { other: true, label: '영업1부 지자체팀' });
+  assert.deepStrictEqual(dash.goalByOf({ set_by_own_team: false, set_by_dept_name: '영업1부', set_by_team_name: null }), { other: true, label: '영업1부' });
+  assert.deepStrictEqual(dash.goalByOf({ set_by_own_team: false }), { other: true, label: '' });
+  assert.deepStrictEqual(dash.goalByOf({ set_by_own_team: null, in_team_scope: false }), { other: true, label: '' });
+  assert.deepStrictEqual(dash.goalByOf({ in_team_scope: false, set_by_team_name: '지자체팀' }), { other: true, label: '' });
+  assert.strictEqual(dash.goalByOf({ set_by_own_team: null }), null);
+  assert.strictEqual(dash.goalByOf({ set_by_own_team: null, in_team_scope: true }), null);
+  assert.strictEqual(dash.goalByOf({ set_by_team_name: '공공기관팀' }), null);
 });
 
 test('goalBtnModel: 다른 팀 설정 목표 → goal on, noScope 없음, goalBy. 아직 목표 없는 범위 밖은 noScope 유지', function () {

@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
   // 제안서 사전준비 프로세스 — 준비중 화면 자리(#tab-soon 안 #pp-root, 고정 id 'soon:사전준비')에서 열린다.
-  // 입찰 현황판·지도 상세 팝업의 [제안 확정]·[사전준비 열기]가 이 파일의 순수 함수(popoverAction 등)를 함께 쓴다.
+  // 입찰 현황판·지도 상세 팝업의 [제안 확정]·[제안 준비 시작]이 이 파일의 순수 함수(popoverAction 등)를 함께 쓴다.
   // 규격: handoff/agents/design-reviewer/2026-11-11_1421_a3b0ec71.md §5·§6.
   //
   // 서버 계약: GET/POST /preps · GET /bidcases/{id}/prep(상세·viewer 플래그) · .../prep/history ·

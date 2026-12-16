@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — 설정 팀 미상 목표 환산·새 기관 종류 필수</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1000px;margin:0 auto;padding:16px 24px 40px}
+section{background:var(--card);border:1px solid var(--line);padding:12px 16px;margin:12px 0}h2{font-size:16px;margin:0 0 6px}
+td,th{border:1px solid var(--line);padding:4px 8px;text-align:center}table{border-collapse:collapse;width:100%}
+</style></head><body>
+<header><h1>설정 팀 미상 목표 환산 · 새 기관 종류 필수 시험 안내</h1><p>main 세션 · 2026-12-16 · 커밋 430d40c1 · <b>서버 변경: mvn package 후 8080 재기동(IntelliJ)</b> + Ctrl+F5 · DB 변경 없음</p></header>
+<main>
+<section><h2>1. 영업부장이 직접 정한 목표 (지자체 기관)</h2>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>기관입찰현황 대시보드 → 영업부장이 직접 목표로 정한 지자체 기관 상세</td><td>지자체팀 직원 계정으로 [제안 준비 시작]</td><td>"이미 목표 기관" 안내(노란색)로 막힘. 기관 종류의 소관 팀(지자체팀)이 설정한 것으로 표시</td><td>☐</td></tr>
+<tr><td>같은 기관</td><td>공공기관팀 직원 계정으로 [제안 준비 시작]</td><td>막히지 않고 관심 등록 후 시작 확인 창</td><td>☐</td></tr></table></section>
+<section><h2>2. 새 기관 등록은 종류 필수</h2>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>기관 추가 화면</td><td>기관 종류를 비우고 저장</td><td>"기관 종류는 필수입니다" 오류</td><td>☐</td></tr>
+<tr><td>CSV 올리기</td><td>새 기관 행의 종류를 비운 CSV</td><td>행 번호와 함께 거절, 앞쪽 행도 저장되지 않음</td><td>☐</td></tr></table></section>
+<p style="color:#666">알려진 한계(NEXT 205): 종류는 아직 자유 글자, 환산한 설정 팀에 '추정' 표시 없음.</p>
+</main></body></html>

@@ -451,7 +451,7 @@ test('popoverAction: 역할 × 활성 건 × 서버 모드 × 계정 × institut
   assert.strictEqual(kind(rec, { role: '영업팀장' }, []), 'confirm');
   assert.strictEqual(kind(rec, { role: '영업부장' }, []), 'none');
   ['디자이너', '전산팀', '예산팀', ''].forEach(function (r) { assert.strictEqual(kind(rec, { role: r }, []), 'none', r); });
-  // 활성 건 있음: 영업팀·영업팀장·영업부장 모두 사전준비 열기
+  // 활성 건 있음: 영업팀·영업팀장·영업부장 모두 [제안 준비 시작]
   ['영업팀', '영업팀장', '영업부장'].forEach(function (r) {
     const x = prep.popoverAction(rec, Object.assign({}, base, { role: r }), act);
     assert.strictEqual(x.kind, 'open', r);

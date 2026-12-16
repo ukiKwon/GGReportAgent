@@ -358,7 +358,7 @@
   dash.stateRank = function (cd) { return Object.prototype.hasOwnProperty.call(STATE_RANK, cd) ? STATE_RANK[cd] : 2; };   // 모르는 값은 사전준비(2)
 
   // 현황판·지도 상세 팝업 공용 버튼 규칙: root.prep.popoverAction이 정한다. 반환 모양이 문자열이든 {kind|action|type}이든 받는다.
-  // [제안 확정]·[사전준비 열기] 판정에 넘길 맥락 — prep.popoverEligible이 account·master를 본다.
+  // [제안 확정]·[제안 준비 시작] 판정에 넘길 맥락 — prep.popoverEligible이 account·master를 본다.
   // 11-13: 현황판이 account를 넘기지 않아 [제안 확정]이 늘 숨던 문제를 바로잡음.
   function actCtx() {
     const ses = (function () { try { return root.store && root.store.loadSession && root.store.loadSession(); } catch (e) { return null; } })();
@@ -422,7 +422,7 @@
     // 12-16: 아직 목표가 없는데 이 팀 소관이 아니면(또는 팀 미배정) [목표 기관 +] 대신 '목표 지정 불가' 태그. 이미 목표인 기관은 칩을 그대로 두고 다른 팀 설정이면 goalBy(설정 팀)만 붙인다(사용자 12-16: 기관의 목표는 하나뿐).
     if (m.goal === 'add' && !dash.goalScopeOk(rec, d)) m.noScope = true;
     else if (m.goal === 'on') {
-      const t = d.items.filter(function (x) { return String(instId(x)) === id; })[0], by = dash.goalByOf(t, d.goal_scope);
+      const t = d.items.filter(function (x) { return String(instId(x)) === id; })[0], by = dash.goalByOf(t);
       if (by) m.goalBy = by;
     }
     return m;
@@ -430,7 +430,7 @@
   // 순수: 목표 줄(items[] 한 건)을 다른 팀이 설정했으면 { other: true, label: '○○부서 ○○팀' | '' }, 우리 팀이면 null.
   // 서버 계약: items[]에 set_by_dept_name·set_by_team_name(nullable)과 set_by_own_team(true|false|null). 이름 비교는 하지 않는다.
   // set_by_own_team === false → 다른 팀, true → 우리 팀(null). null·없음이면 in_team_scope === false 일 때만 다른 팀(label '').
-  dash.goalByOf = function (t, gs) {
+  dash.goalByOf = function (t) {
     if (!t) return null;
     const s = function (v) { return String(v == null ? '' : v).trim(); };
     const own = t.set_by_own_team;
@@ -1174,7 +1174,7 @@
   function boardOpenHtml(it, c) {
     return (c.goal ? '<span class="db-goalchip">' + CK_SVG + '목표 기관</span>' : '') +
       (c.goal
-        ? '<button type="button" id="db-board" aria-label="' + esc(it.name) + ' 제안 준비 시작">제안 준비 시작</button>'
+        ? '<button type="button" id="db-board" aria-label="' + esc(it.name) + ' ' + dash.START_LABEL + '">' + dash.START_LABEL + '</button>'
         : '<button type="button" id="db-board" aria-label="' + esc(it.name) + ' 목표/관심 기관 설정에서 열기">목표/관심 기관 설정에서 열기</button>') +
       (c.goal ? '' : '<span class="db-why">목표 기관이 아닙니다. 목표/관심 기관 설정의 [목표 기관 추가]로 넣은 뒤 제안 사전준비를 합니다.</span>');
   }
@@ -1214,7 +1214,7 @@
     }
     return { msg: String(o.msg || ''), tips: [] };
   };
-  // [제안 사전준비 시작](12-09 A안, 서버 스위치 watch_prep_enabled===true일 때 현황판 밖 모든 기관 하단). 팝업은 확인 상자가 열린 동안 비활성.
+  // [제안 준비 시작](12-09 A안, 서버 스위치 watch_prep_enabled===true일 때 현황판 밖 모든 기관 하단). 팝업은 확인 상자가 열린 동안 비활성.
   function startBtnHtml(it, c, popup) {
     return '<button type="button" class="db-next db-start' + (c.goal ? ' db-start-goal' : '') + '" id="db-start" aria-label="' + esc(it.name) + ' ' + dash.START_LABEL + '"' + (popup && c.startConfirm ? ' disabled' : '') + '>' + dash.START_LABEL + '</button>';
   }
@@ -2357,7 +2357,7 @@
     const ctx = actCtx();
     let act = dash.actionKind(m.rec, ctx, dash.activePreps(m.preps), root.prep, gateOpts(m.screen !== 'bid_board'));   // 현황판(bid_board) 팝업은 [제안 사전준비] 그대로, 그 밖(지도·포털·미처리)은 서버 스위치가 켜지면 [제안 준비 시작]
     if (m.prepSt === 'loading' && act !== 'unavailable') act = 'wait';   // 진행 중인지 모르는 동안 [제안 확정]을 보였다 바꾸지 않는다
-    if (m.readOnly) act = 'none';   // 보기 전용: [제안 확정]·[사전준비 열기] 없음(전산팀은 prep.canView 밖이라 이미 none이지만 규칙으로 한 번 더 막는다)
+    if (m.readOnly) act = 'none';   // 보기 전용: [제안 확정]·[제안 준비 시작] 없음(전산팀은 prep.canView 밖이라 이미 none이지만 규칙으로 한 번 더 막는다)
     else if (m.noConfirm && (act === 'confirm' || act === 'start')) act = 'noconfirm';   // 협약 성과 화면에서 연 상세: [제안 확정] 없이 이유 글만
     const raw =root.render && root.render.popRawHtml ? root.render.popRawHtml(m.rec) : '';
     const parts = dash.popupHtml(m.it, {

@@ -575,7 +575,7 @@ test('actHtml/actParts(11-25 A): 현황판 밖 화면 = 목표 기관이면 칩+
   assert.ok(pBoard.main.indexOf('id="db-cf">제안 사전준비</button>') >= 0 && pBoard.main.indexOf('db-board') < 0);
   const pBox = dash.actParts(it, { act: 'confirm', board: true, confirm: true, early: true });
   assert.ok(pBox.main.indexOf('id="db-cf" disabled>제안 사전준비</button>') >= 0 && pBox.confirm.indexOf('id="dm-confirm"') >= 0 && pBox.confirm.indexOf('공고 전인 기관') >= 0);
-  assert.ok(dash.actParts(it, { act: 'open' }).main.indexOf('id="db-open"') >= 0);   // 사전준비 중은 [사전준비 열기] 그대로(현황판 밖에서도)
+  assert.ok(dash.actParts(it, { act: 'open' }).main.indexOf('id="db-open"') >= 0);   // 사전준비 중은 [제안 준비 시작] 그대로(현황판 밖에서도)
   assert.ok(dash.actHtml(it, { act: 'confirm', board: true }).indexOf('제안 확정') < 0);   // 단추 이름에 옛 말이 없다
   const k = fs.readFileSync(path.join(ROOT, 'js', 'dashboard.js'), 'utf8');
   assert.ok(k.indexOf("board: m.screen === 'bid_board'") > 0 && k.indexOf('dash.openBoard = function (rec)') > 0 && k.indexOf('K.revealGoal(rec.institutionId)') > 0);   // 현황판 상세 팝업만 board
