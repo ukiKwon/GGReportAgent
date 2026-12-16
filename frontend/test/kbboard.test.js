@@ -107,11 +107,16 @@ test('srcHtml 머리말 인자(P2-2): 기본 \'지자체 출처: \', 상세는 \
   assert.strictEqual(kbb.srcHtml('<b>x</b>').indexOf('<b>'), -1);   // 머리말도 이스케이프
 });
 
-test('KB_NEXT 자료: 6곳·2027년부터·출처 있음·현재 목록(KB_VERIFIED)과 겹치지 않음, 청주 leaves 2027', function () {
+test('KB_NEXT 자료: 7곳·2027년부터·출처 있음·현재 목록(KB_VERIFIED)과 겹치지 않음, 청주 leaves 2027', function () {
   require('../data/kb-verified.js');   // window 또는 globalThis에 KB_VERIFIED·KB_NEXT를 붙인다(node는 globalThis)
   const KN = globalThis.KB_NEXT, KV = globalThis.KB_VERIFIED;
   assert.ok(Array.isArray(KN) && Array.isArray(KV));
-  assert.strictEqual(KN.length, 6);
+  assert.strictEqual(KN.length, 7);
+  const sb = KN.filter(function (n) { return n.key === '11|성북구청'; })[0];
+  assert.ok(sb, '성북구청 포함');
+  assert.strictEqual(sb.from, '2027');
+  assert.strictEqual(sb.now, '우리은행');
+  assert.ok(/2027/.test(String(sb.term)) && /2030/.test(String(sb.term)), '성북 term 2027~2030: ' + sb.term);
   const keys = {};
   KV.forEach(function (v) { keys[v.key] = true; });
   KN.forEach(function (n) {

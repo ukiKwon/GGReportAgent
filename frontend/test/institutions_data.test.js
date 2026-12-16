@@ -347,12 +347,17 @@ test('약정 만료일(contractExpiry) — 형식·범위, 끝난 회차보다 �
 });
 
 test('공고 진행 칸(receiveFrom·receiveTo·noticeNo)이 시도별 적용 블록을 거쳐 레코드까지 온다(11-12 회귀)', function () {
-  const mapo = institutions.find(function (r) { return r.region === '11' && r.name === '마포구청'; });
-  assert.ok(mapo, '마포구청 레코드');
-  // 마포구는 2026-11-20 재공고(제2026-1872호, 접수 11-26 하루)로 값이 바뀜 — 데이터가 갱신되면 이 기대값도 함께 고친다(2026-11-27)
-  assert.strictEqual(mapo.receiveFrom, '2026-11-26');
-  assert.strictEqual(mapo.receiveTo, '2026-11-26');
-  assert.strictEqual(mapo.noticeNo, '제2026-1872호');
+  // 표본은 아직 진행 중으로 남은 삼척시청(재공고 제2026-1254호). 마포구는 회차가 종료되어(lastBid 2026-10-29) 표본에서 뺐다(2026-12-16)
   const samcheok = institutions.find(function (r) { return r.region === '42' && r.name === '삼척시청'; });
-  assert.strictEqual(samcheok && samcheok.receiveTo, '2026-08-18');
+  assert.ok(samcheok, '삼척시청 레코드');
+  assert.strictEqual(samcheok.confirmed, true);
+  assert.strictEqual(samcheok.receiveFrom, '2026-08-14');
+  assert.strictEqual(samcheok.receiveTo, '2026-08-18');
+  assert.strictEqual(samcheok.noticeNo, '제2026-1254호');
+  // 마포·성북·관악은 종료 회차라 진행 칸이 없다
+  ['마포구청', '성북구청', '관악구청'].forEach(function (nm) {
+    const r = institutions.find(function (x) { return x.region === '11' && x.name === nm; });
+    assert.ok(r, nm + ' 레코드');
+    assert.ok(!r.receiveFrom && !r.receiveTo && !r.noticeNo, nm + ': 종료 회차라 진행 칸이 없어야 한다');
+  });
 });

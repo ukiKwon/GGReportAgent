@@ -251,10 +251,12 @@ test('I. 국민은행 확정 판정(사용자 11-19): 같은 구절에 국민+�
   assert.strictEqual(kbb.staysSure('국민은행 재선정, 약정 체결하면서'), true);
   assert.strictEqual(kbb.staysSure('예상대로 국민은행 수성'), true);
   assert.strictEqual(kbb.staysSure('1금고 신한 유지, 국민은행 빠짐'), false);
-  // 실제 자료: kb-verified.js의 next 중 확정으로 읽혀야 하는 5건
+  // 실제 자료: kb-verified.js의 next 중 확정으로 읽혀야 하는 6건(동작구청 next가 '국민은행 수성'으로 바뀌어 하나 늘었다, 2026-12-16)
   const KV = require('../data/kb-verified.js');
   const list = (KV && (KV.KB_VERIFIED || KV.verified || KV)) || [];
   const arr = Array.isArray(list) ? list : (Array.isArray(list.list) ? list.list : []);
   const nexts = arr.map(function (e) { return e && e.next; }).filter(Boolean);
-  assert.strictEqual(nexts.filter(function (t) { return kbb.staysSure(t); }).length, 5);
+  assert.strictEqual(nexts.filter(function (t) { return kbb.staysSure(t); }).length, 6);
+  const sureKeys = arr.filter(function (e) { return e && e.next && kbb.staysSure(e.next); }).map(function (e) { return e.key; });
+  assert.ok(sureKeys.indexOf('11|동작구청') >= 0, '동작구청이 확정 목록에 있어야 한다: ' + sureKeys.join(','));
 });
