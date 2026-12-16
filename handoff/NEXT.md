@@ -1041,7 +1041,7 @@
 - 자세히: handoff/agents/backend-dev/2026-12-16_1245_a101cab9.md·ae2ef6bc 계열, handoff/agents/frontend-dev/2026-12-16_1342_a9762037.md, handoff/agents/security/ 12-16 a57abb36·a1840600, handoff/agents/qa-verifier/ 12-16 a3a35653.
 
 ### 206. [담당: data-auditor → backend-dev(opus 설계: 판정) → design-reviewer → frontend-dev] AI 추정 공고 예정일 개선 — 사용자 12-16
-- 현재: 사용자 답(12-16) P1 지난 뒤에도 계속 경과로 셈(새 추정일은 '다음 추정'으로 참고만) / P2 비교군 = 같은 분류 > 협약 주기 > 만료 월 같은 기관 순으로 좁힘 / [AI 추정] 태그는 날짜 왼쪽. 팀 결정(권장 그대로): 자기 이력 2회+ 우선, 비교군 5곳+, 날짜 하나+범위는 말풍선, 태그 이름 'AI 추정' 통일(P3·P4·P5). P6(공고가 만료 몇 달 전 나오는지, 업무 사실)은 아직 미답 — 답 전엔 마지노선 표시 안 함.
+- 현재: 사용자 답(12-16) P1 지난 뒤에도 계속 경과로 셈(새 추정일은 '다음 추정'으로 참고만) / P2 비교군 = 같은 분류 > 협약 주기 > 만료 월 같은 기관 순으로 좁힘 / [AI 추정] 태그는 날짜 왼쪽. 팀 결정(권장 그대로): 자기 이력 2회+ 우선, 비교군 5곳+, 날짜 하나+범위는 말풍선, 태그 이름 'AI 추정' 통일(P3·P4·P5). P6(공고가 만료 몇 달 전 나오는지)은 답 받음(12-16): 기관마다 제각각(한 달 전도 있음)이라 기준·마지노선 표시 안 함, 만료 한 달 전 공고는 사전 영업이 끝난 특수 경우 → 답 전 보류는 풀림. 이전 문장: 답 전엔 마지노선 표시 안 함.
 - 다음 한 걸음: data-auditor가 지난 공고 게시일 표본(분류×협약주기×만료월별 기관 수·회차 수) 집계 → backend-dev 설계(화면 effectiveBid와 서버 NoticeDueRules.expected 계산 순서 한 벌로 맞출지 포함) → 시안(태그·말풍선).
 - 자세히: handoff/agents/planner/2026-12-16_ 최신(a4349209) 4절①·5절 P1~P6·7절 이관.
 
@@ -1059,11 +1059,13 @@
 
 ### 209. [담당: 사용자(옛 PC 실행 확인) → 메인 → security(TLS 예외 범위)] 수집기 eminwon 실패 — 이 PC 인증서·시간 초과 (12-16, 80 후속)
 - 현재: 12-16 이 PC에서 eminwon 15건만 수집, 호스트 대부분 인증서(self-signed chain)·시간 초과로 실패. 나라장터는 72건 성공(낙찰 0·개찰 6). 수집 산출물은 임시 폴더(scratchpad)라 보존 안 됨. 옛 PC 주간 작업은 NEXT 80.
-- 다음 한 걸음: ①옛 PC 주간 수집이 도는지 사용자 확인(🙋 질문 대기) ②안 되면 이 PC TLS 예외 확대를 security가 판단(현 예외 2708cae). 실행: `PYTHONUTF8=1 python -m collector run --source eminwon --since 2026-07-01 --out-root <폴더>`(g2b와 같은 out-root에서 동시 실행하면 run.lock으로 막힘).
+- 다음 한 걸음: ①옛 PC에서 주간 수집을 돌리기로 사용자 결정(12-16 ⓐ) — 실제로 도는지만 확인 ②안 되면 이 PC TLS 예외 확대를 security가 판단(현 예외 2708cae). 실행: `PYTHONUTF8=1 python -m collector run --source eminwon --since 2026-07-01 --out-root <폴더>`(g2b와 같은 out-root에서 동시 실행하면 run.lock으로 막힘).
 - 자세히: collector/SOURCES.md, NEXT 80, 12-16 summary `## Session 마무리(main)`.
 
 ### 210. [담당: planner(opus) → design-reviewer → data-auditor] '[AI 추정·뉴스 기사]' 출처 표기를 별도 칸으로 나눌지 (12-16)
 - 현재: 사용자 결정(12-16): 원문 없는 값 '[AI 추정·뉴스 기사]', 행정안전부 CSV는 '행정안전부 지방재정365', 못 찾으면 '담당자 확인 필요'. 지금은 sources 문장 안의 글자라 화면에서 거르거나 집계 불가. 표기도 `[뉴스 기사]`/`[AI 추정·뉴스 기사]`·굵게 유무가 섞임(cleaner 12-16).
+- 12-16 추가 결정: '검색 추정'과 '뉴스 기사'는 같은 것으로 보고 이름을 '뉴스 검색'(노랑)으로 통일, '[AI 추정·뉴스 기사]'는 '[AI 추정]'(파랑)으로. 기사로만 확인한 '국민은행 수성'은 은행 이름 왼쪽 태그(지금 kb-verified.js 3곳에 '[검색 추정]'으로 임시 적용, 커밋 7bec8aa6). 시안 docs/design/2026-12-16_출처태그_시안.html.
+- 🙋 남은 질문: ①기사 근거만인 곳의 '국민은행 확정' 칩을 A 그대로/B '수성 추정' 구분 ②시안 색 승인 → 승인되면 frontend/data 문구 일괄 교체(`[AI 추정·뉴스 기사]`→`[AI 추정]`, `[뉴스 기사]`·`[검색 추정]`→`[뉴스 검색]`, 시험 갱신, frontend-dev-write 시험·메인 데이터).
 - 다음 한 걸음: planner가 확신도 칸(공고 원문/행정안전부 통계/뉴스 기사/AI 추정/담당자 확인 필요) 분리 여부·표기 통일·206 'AI 추정' 이름 체계·'국민은행 확정' 배지 관계(Q-2026-11-19-47)를 정한다. 분리하면 시안 먼저(docs/design/). CONFIRM_NOTE의 긴 문장 복사본은 CONFIRM_BASE 연결식으로 정리.
 - 자세히: handoff/agents/security/ 12-16 PUSH-GATE 보고(하 1건: 문장 속 URL 링크 안 됨), handoff/agents/data-auditor/2026-12-16_1317_af2002f5.md 이관 메모, NEXT 206.
 
