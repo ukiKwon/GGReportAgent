@@ -543,12 +543,37 @@ public class WatchBeginApiTest {
     }
 
     @Test
-    public void T2_설정_팀을_알_수_없는_목표_기관도_begin이_열린다() throws Exception {
-        setGoalEditor("0000000");   // USERS 에 없는 입력자 — 설정 팀 불명(사용자 12-16: 열어 준다)
+    public void T2_설정_팀을_알_수_없고_종류도_빈_목표_기관은_begin이_열린다() throws Exception {
+        setGoalEditor("0000000");   // USERS 에 없는 입력자 — 설정 팀 불명
+        com.kbstar.kgi.ggreport.web.support.TestTeams.setInstType(jdbc, GOAL_INST, "");   // 종류 없음 → 소관 팀 환산 불가 = 미상(사용자 12-16: 열어 준다)
         MvcResult r = begin(OWNER, GOAL_INST);
         int s = r.getResponse().getStatus();
         assertTrue(raw(r), s == 200 || s == 201);
         assertEquals("WATCH", json(r).path("origin_cd").asText());
+    }
+
+    /** 사용자 12-16 — 설정 팀을 모르는 목표(부장 직접 지정 등)는 기관 종류의 소관 팀이 설정한 것으로 본다. nowon = 지자체. */
+    @Test
+    public void T4_부장이_직접_정한_지자체_기관_목표는_지자체팀원은_409_공공기관팀원은_열린다() throws Exception {
+        setGoalEditor("0000000");   // 설정 팀 불명 → 지자체 → 지자체팀
+        MvcResult same = begin(OWNER, GOAL_INST);
+        assertEquals(raw(same), 409, same.getResponse().getStatus());
+        assertEquals("ALREADY_GOAL", json(same).path("detail").path("code").asText());
+
+        com.kbstar.kgi.ggreport.web.support.TestTeams.assign(jdbc, com.kbstar.kgi.ggreport.web.support.TestTeams.PUBLIC, ASSIGNEE);
+        MvcResult other = begin(ASSIGNEE, GOAL_INST);
+        int s = other.getResponse().getStatus();
+        assertTrue(raw(other), s == 200 || s == 201);
+        assertEquals("WATCH", json(other).path("origin_cd").asText());
+    }
+
+    @Test
+    public void T5_소관_표_밖_종류_목표도_설정_팀_불명이면_열린다() throws Exception {
+        setGoalEditor("0000000");
+        com.kbstar.kgi.ggreport.web.support.TestTeams.setInstType(jdbc, GOAL_INST, "자치구");   // 소관 표 밖
+        MvcResult r = begin(OWNER, GOAL_INST);
+        int s = r.getResponse().getStatus();
+        assertTrue(raw(r), s == 200 || s == 201);
     }
 
     @Test

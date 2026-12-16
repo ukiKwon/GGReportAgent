@@ -133,6 +133,21 @@ public class GoalTeamScopeTest {
         assertEquals(Boolean.FALSE, GoalTeamScope.view(user("영업부장", null), true).get("restricted"));
     }
 
+    @Test public void ownerTeam_종류를_소관_팀_코드로_역매핑한다() {
+        assertEquals("T_SALES_LOCAL", GoalTeamScope.ownerTeam("지자체"));
+        assertEquals("T_SALES_PUBLIC", GoalTeamScope.ownerTeam("공공기관"));
+        assertEquals("T_SALES_PUBLIC", GoalTeamScope.ownerTeam("교육청"));
+        assertEquals("T_SALES_PUBLIC", GoalTeamScope.ownerTeam("지방공기업"));
+        assertEquals("T_SALES_PUBLIC", GoalTeamScope.ownerTeam("공기업"));      // 접기
+        assertEquals("T_BIZ_COURT", GoalTeamScope.ownerTeam("법원"));
+        assertEquals("T_BIZ_UNIV", GoalTeamScope.ownerTeam(" 대학교 "));        // trim 뒤 접기
+        assertEquals("T_BIZ_HOSP", GoalTeamScope.ownerTeam("대학병원"));
+        assertNull(GoalTeamScope.ownerTeam("기타"));       // 소관 표 밖
+        assertNull(GoalTeamScope.ownerTeam("자치구"));
+        assertNull(GoalTeamScope.ownerTeam("  "));
+        assertNull(GoalTeamScope.ownerTeam(null));
+    }
+
     @Test public void 한_종류는_한_팀에만_속하고_팀_이름표가_빠지지_않는다() {
         Set<String> seen = new HashSet<String>();
         for (List<String> l : GoalTeamScope.TEAM_TYPES.values()) for (String t : l) assertTrue("겹침: " + t, seen.add(t));

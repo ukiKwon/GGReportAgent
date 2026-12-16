@@ -73,7 +73,7 @@ public class InboxExtCheckApiTest {
         BATCHES = roots.batches;
         EXT = roots.ext;
         String created = mockMvc.perform(post("/institutions").header("X-Emp-No", MEMBER)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"name_ko\":\"" + INST + "\"}"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name_ko\":\"" + INST + "\",\"type\":\"자치구\"}"))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertTrue(created, created.contains("institution_id"));
     }

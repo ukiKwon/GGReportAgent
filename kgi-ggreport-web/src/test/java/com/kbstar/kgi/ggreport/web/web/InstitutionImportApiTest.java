@@ -195,6 +195,20 @@ public class InstitutionImportApiTest {
                 .andExpect(jsonPath("$[?(@.name_ko == '롤백가구청')]").isEmpty());
     }
 
+    /** 사용자 12-16 — 새 기관 행은 종류(기관구분)가 필수. 없으면 400, 앞 행도 롤백. (기존 기관 행의 빈 칸은 위 테스트처럼 기존 값 유지.) */
+    @Test
+    public void 새_기관_행에_종류가_없으면_400이고_앞_행도_들어가지_않는다() throws Exception {
+        MockHttpServletResponse res = upload((HEADER + "\n"
+                + "종류있는신규구청,자치구,11240,3,,\n"
+                + "종류없는신규구청,,11250,3,,\n").getBytes(StandardCharsets.UTF_8));
+
+        assertEquals(res.getContentAsString(), 400, res.getStatus());
+        assertTrue(res.getContentAsString(), res.getContentAsString().contains("기관 종류는 필수입니다"));
+        mockMvc.perform(get("/institutions"))
+                .andExpect(jsonPath("$[?(@.name_ko == '종류있는신규구청')]").isEmpty())
+                .andExpect(jsonPath("$[?(@.name_ko == '종류없는신규구청')]").isEmpty());
+    }
+
     /** 이름은 upsert 키다 — 없으면 무엇을 갱신할지 정할 수 없다. */
     @Test
     public void 기관명이_빈_행은_400이다() throws Exception {

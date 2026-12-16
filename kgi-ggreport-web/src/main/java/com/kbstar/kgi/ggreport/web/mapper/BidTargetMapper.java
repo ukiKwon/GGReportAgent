@@ -34,6 +34,8 @@ public interface BidTargetMapper {
     List<BidTarget> selectActiveByYear(@Param("year") int year);
     /** 12-16 — 설정 팀·부서(institutionId null = 그 해 전체). */
     List<GoalSetter> selectGoalSetters(@Param("year") int year, @Param("institutionId") String institutionId);
+    /** 12-16 — 소관 팀 코드들의 팀·부모 부서 이름(GoalSetter 의 teamCd·teamName·deptName 만 채움). teamCds 는 비어 있으면 안 된다. */
+    List<GoalSetter> selectTeamInfos(@Param("teamCds") List<String> teamCds);
     /** 061 — 남의 관심 기록(WATCH_EMP_NO 가 empNo 가 아닌 WATCH 행)은 SQL 에서 걸러 한도(RowBounds)가 목표 이력을 못 밀어내게 한다. */
     List<BidTarget> selectHistory(@Param("institutionId") String institutionId, @Param("empNo") String empNo, RowBounds rb);
     /** 그 해 살아 있는 목표 기관들의 039 최신 유효 줄. */

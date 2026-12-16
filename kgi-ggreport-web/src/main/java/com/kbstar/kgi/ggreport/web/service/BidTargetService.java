@@ -132,19 +132,38 @@ public class BidTargetService {
 
     /**
      * 사용자 12-16 — 이 기관의 그 해 금고(MAIN_BANK) 목표 중 '막아야 할 것'이 있나(관심 사전준비 ALREADY_GOAL 판정).
-     * 막는 경우(true): 내 유효 팀이 없거나, 내 팀이 설정한 목표다. 설정 팀을 알 수 없는 목표(!known)는 막지 않는다(사용자 결정 12-16).
+     * 막는 경우(true): 내 유효 팀이 없거나, 내 팀이 설정한 목표다. 설정 팀을 알 수 없는 목표(!known)는 기관 종류의 소관 팀이 설정한 것으로 보고(GoalTeamScope.ownerTeam) 내 팀과 같으면 막는다. 종류 없음·소관 표 밖은 미상 = 막지 않는다(사용자 결정 12-16).
      * 알려진 다른 팀이 설정한 목표만 있으면 false(열어 줌). 잠금 안.
      */
     boolean goalBlocksWatchPrep(String inst, int year, SysUser me) {
         String mine = GoalTeamScope.validTeam(me);
+        String owner = null;   // 설정 팀을 모르는 목표는 기관 종류의 소관 팀으로 본다(사용자 12-16) — 첫 필요 때 한 번만 읽는다
+        boolean ownerRead = false;
         for (GoalSetter s : mapper.selectGoalSetters(year, inst)) {
             String subj = s.getBidSubjectCd() == null ? BidSubjects.MAIN_BANK : s.getBidSubjectCd();
             if (!BidSubjects.MAIN_BANK.equals(subj)) continue;
             if (mine == null) return true;
-            if (!s.known()) continue;
-            if (mine.equals(s.getTeamCd())) return true;
+            String setterTeam = s.known() ? s.getTeamCd() : null;
+            if (setterTeam == null) {
+                if (!ownerRead) {
+                    BankContractInst ref = mapper.selectInstitution(inst);
+                    owner = ref == null ? null : GoalTeamScope.ownerTeam(ref.getType());
+                    ownerRead = true;
+                }
+                setterTeam = owner;   // null = 환산 불가 → 미상, 막지 않는다
+            }
+            if (setterTeam != null && mine.equals(setterTeam)) return true;
         }
         return false;
+    }
+
+    /** 사용자 12-16 — 소관 팀 코드 → 팀·부서 이름(사용 중 TEAM+DEPT 모두 있는 것만). 팀 코드 5개를 한 번에 읽는다. */
+    private Map<String, GoalSetter> ownerTeamInfos() {
+        Map<String, GoalSetter> m = new HashMap<String, GoalSetter>();
+        for (GoalSetter g : mapper.selectTeamInfos(new ArrayList<String>(GoalTeamScope.TEAM_TYPES.keySet()))) {
+            if (g.known()) m.put(g.getTeamCd(), g);
+        }
+        return m;
     }
 
     /** 승인 반영용 — 요청 뒤 요청자 팀·기관 종류가 바뀌었을 수 있다. 결재자에게는 409(상태 변화)로 알린다. */
@@ -238,6 +257,7 @@ public class BidTargetService {
         Map<String, GoalSetter> setters = new HashMap<String, GoalSetter>();   // 12-16 — 설정 팀·부서(사번 없음)
         for (GoalSetter s : mapper.selectGoalSetters(year, null)) setters.put(s.getInstitutionId() + "#" + s.getTargetNo(), s);
         String myTeam = GoalTeamScope.validTeam(viewer);
+        Map<String, GoalSetter> ownerInfos = ownerTeamInfos();   // 설정 팀 불명 목표의 소관 팀 환산용
         List<TargetCaseRef> caseList = mapper.selectCasesForYear(year);
         Map<String, TargetCaseRef> cases = new HashMap<String, TargetCaseRef>();
         for (TargetCaseRef c : caseList) cases.put(c.getBidCaseId(), c);
@@ -268,10 +288,14 @@ public class BidTargetService {
             v.put("can_cancel", edit);
             v.put("in_team_scope", scopeUser == null || GoalTeamScope.mayGoal(scopeUser, t.getInstType()));   // 12-16 — scopeUser null = 제한 없음(스위치 끔·쓰기 자격 없음). false = 다른 팀 소관 종류(기존 목표는 그대로, 표시만)
             GoalSetter sb = setters.get(t.getInstitutionId() + "#" + t.getTargetNo());
-            boolean sbKnown = sb != null && sb.known();
-            v.put("set_by_dept_name", sbKnown ? sb.getDeptName() : null);   // 12-16 — 목표로 만든 사람(결재 요청자, 결재 없으면 입력자)의 부서·팀. 사번 비노출
-            v.put("set_by_team_name", sbKnown ? sb.getTeamName() : null);
-            v.put("set_by_own_team", sbKnown ? Boolean.valueOf(sb.getTeamCd().equals(myTeam)) : null);   // 설정 팀 불명 = null, 열람자 팀 없음 = false
+            GoalSetter eff = sb != null && sb.known() ? sb : null;
+            if (eff == null) {   // 사용자 12-16 — 설정 팀을 모르면 기관 종류의 소관 팀으로 본다(종류 없음·소관 표 밖이면 미상 null)
+                String oc = GoalTeamScope.ownerTeam(t.getInstType());
+                eff = oc == null ? null : ownerInfos.get(oc);
+            }
+            v.put("set_by_dept_name", eff != null ? eff.getDeptName() : null);   // 12-16 — 목표로 만든 사람(결재 요청자, 결재 없으면 입력자)의 부서·팀. 사번 비노출
+            v.put("set_by_team_name", eff != null ? eff.getTeamName() : null);
+            v.put("set_by_own_team", eff != null ? Boolean.valueOf(eff.getTeamCd().equals(myTeam)) : null);   // 설정 팀 불명 = null, 열람자 팀 없음 = false
             // 사용자 11-26 ④ — 현 금고 은행은 금고 건에만, 그 순위 줄로(1·2금고 건은 그 순위만, 단수·주거래·기타·미정은 전체). 금고 밖 = null
             List<BankContract> rl = main ? BidTargetKeys.linesFor(l, t.getAimRankCd()) : null;
             v.put("bank", main ? BankYears.summary(rl, today) : null);

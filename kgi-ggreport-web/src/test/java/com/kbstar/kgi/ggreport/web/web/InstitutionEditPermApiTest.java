@@ -49,7 +49,7 @@ public class InstitutionEditPermApiTest {
 
     private int create(String emp, String name) throws Exception {
         MockHttpServletRequestBuilder b = post("/institutions").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name_ko\":\"" + name + "\"}");
+                .content("{\"name_ko\":\"" + name + "\",\"type\":\"자치구\"}");
         if (emp != null) {
             b = b.header(Actor.HEADER, emp);
         }
@@ -58,7 +58,7 @@ public class InstitutionEditPermApiTest {
 
     private String createdId(String emp, String name) throws Exception {
         MockHttpServletRequestBuilder b = post("/institutions").header(Actor.HEADER, emp)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"name_ko\":\"" + name + "\"}");
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name_ko\":\"" + name + "\",\"type\":\"자치구\"}");
         String text = mockMvc.perform(b).andExpect(status().isCreated()).andReturn().getResponse()
                 .getContentAsString(StandardCharsets.UTF_8);
         return JSON.readTree(text).path("institution_id").asText();

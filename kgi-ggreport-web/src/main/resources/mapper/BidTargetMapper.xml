@@ -154,6 +154,14 @@
                             WHERE w.INSTITUTION_ID = b.INSTITUTION_ID AND w.TARGET_NO = b.TARGET_NO AND w.KIND_CD = 'WATCH')
        <if test="institutionId != null">AND b.INSTITUTION_ID = #{institutionId}</if>
   </select>
+  <!-- 12-16 — 소관 팀 코드들의 팀 이름·부모 부서 이름(설정 팀을 모르는 목표를 소관 팀으로 보여 줄 때). TEAM·DEPT 모두 사용 중일 때만 이름이 채워진다. 양쪽 방언 같은 문장 -->
+  <select id="selectTeamInfos" resultType="GoalSetter" flushCache="true">
+    SELECT o.UNIT_CD AS TEAM_CD, o.UNIT_NAME AS TEAM_NAME, pu.UNIT_NAME AS DEPT_NAME
+      FROM ORG_UNIT o
+      JOIN ORG_UNIT pu ON pu.UNIT_CD = o.PARENT_CD AND pu.ENABLED = 1 AND pu.UNIT_LEVEL = 'DEPT'
+     WHERE o.ENABLED = 1 AND o.UNIT_LEVEL = 'TEAM' AND o.UNIT_CD IN
+       <foreach collection="teamCds" item="cd" open="(" separator="," close=")">#{cd}</foreach>
+  </select>
   <select id="selectHistory" resultMap="row" flushCache="true">
     SELECT <include refid="cols"/> <include refid="from"/>
      WHERE b.INSTITUTION_ID = #{institutionId}

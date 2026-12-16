@@ -77,7 +77,7 @@ public class InstitutionWriteApiTest {
 
     @Test
     public void 추가한_기관이_목록과_상세에_바로_보인다() throws Exception {
-        String id = created("{\"name_ko\":\"보이는구청\"}").path("institution_id").asText();
+        String id = created("{\"name_ko\":\"보이는구청\",\"type\":\"자치구\"}").path("institution_id").asText();
 
         mockMvc.perform(get("/institutions/" + id))
                 .andExpect(status().isOk())
@@ -92,9 +92,9 @@ public class InstitutionWriteApiTest {
      */
     @Test
     public void 같은_이름을_다시_추가하면_409다() throws Exception {
-        created("{\"name_ko\":\"중복구청\"}");
+        created("{\"name_ko\":\"중복구청\",\"type\":\"자치구\"}");
 
-        MockHttpServletResponse again = create("{\"name_ko\":\"중복구청\"}");
+        MockHttpServletResponse again = create("{\"name_ko\":\"중복구청\",\"type\":\"자치구\"}");
 
         assertEquals(409, again.getStatus());
         assertTrue("사유에 어떤 이름이 걸렸는지가 있어야 사람이 바로 고친다: "
@@ -106,24 +106,37 @@ public class InstitutionWriteApiTest {
     /** 앞뒤 공백은 이름의 일부가 아니다 — 그대로 두면 눈에 안 보이는 중복이 생긴다. */
     @Test
     public void 이름의_앞뒤_공백은_저장_전에_잘린다() throws Exception {
-        assertEquals("공백구청", created("{\"name_ko\":\"  공백구청  \"}")
+        assertEquals("공백구청", created("{\"name_ko\":\"  공백구청  \",\"type\":\"자치구\"}")
                 .path("name_ko").asText());
 
         assertEquals("공백만 다른 이름은 같은 이름으로 걸려야 한다",
-                409, create("{\"name_ko\":\"공백구청\"}").getStatus());
+                409, create("{\"name_ko\":\"공백구청\",\"type\":\"자치구\"}").getStatus());
     }
 
     @Test
     public void 이름이_비어_있으면_400이다() throws Exception {
-        assertEquals(400, create("{\"name_ko\":\"   \"}").getStatus());
+        assertEquals(400, create("{\"name_ko\":\"   \",\"type\":\"자치구\"}").getStatus());
+        assertEquals(400, create("{\"type\":\"자치구\"}").getStatus());
         assertEquals(400, create("{}").getStatus());
+    }
+
+    /** 사용자 12-16 — 새 기관은 종류(분류)가 필수. 없음·null·공백 모두 400 + 한국어 메시지, 기관은 만들어지지 않는다. */
+    @Test
+    public void 종류가_없으면_400이고_기관은_만들어지지_않는다() throws Exception {
+        for (String body : new String[]{"{\"name_ko\":\"종류없는구청\"}", "{\"name_ko\":\"종류없는구청\",\"type\":null}",
+                "{\"name_ko\":\"종류없는구청\",\"type\":\"\"}", "{\"name_ko\":\"종류없는구청\",\"type\":\"   \"}"}) {
+            MockHttpServletResponse r = create(body);
+            assertEquals(body + " " + r.getContentAsString(), 400, r.getStatus());
+            assertTrue(r.getContentAsString(), r.getContentAsString().contains("기관 종류는 필수입니다"));
+        }
+        created("{\"name_ko\":\"종류없는구청\",\"type\":\"자치구\"}");   // 위 시도가 이름을 선점하지 않았다(409 가 아니다)
     }
 
     // ---------------------------------------------------------------- 편집
 
     @Test
     public void 보내지_않은_필드는_보존된다() throws Exception {
-        String id = created("{\"name_ko\":\"보존구청\",\"region_code\":\"11111\",\"term\":5}")
+        String id = created("{\"name_ko\":\"보존구청\",\"type\":\"자치구\",\"region_code\":\"11111\",\"term\":5}")
                 .path("institution_id").asText();
 
         mockMvc.perform(put("/institutions/" + id).header("X-Emp-No", "8203417")   // 12-16 — 종류는 관리자만
@@ -145,7 +158,7 @@ public class InstitutionWriteApiTest {
      */
     @Test
     public void null로_보낸_필드는_지워진다() throws Exception {
-        String id = created("{\"name_ko\":\"지움구청\",\"region_code\":\"12222\",\"term\":7}")
+        String id = created("{\"name_ko\":\"지움구청\",\"type\":\"자치구\",\"region_code\":\"12222\",\"term\":7}")
                 .path("institution_id").asText();
 
         mockMvc.perform(put("/institutions/" + id).header("X-Emp-No", "3918264")
@@ -191,7 +204,7 @@ public class InstitutionWriteApiTest {
      */
     @Test
     public void stage는_편집으로_바뀌지_않는다() throws Exception {
-        String id = created("{\"name_ko\":\"단계구청\"}").path("institution_id").asText();
+        String id = created("{\"name_ko\":\"단계구청\",\"type\":\"자치구\"}").path("institution_id").asText();
 
         mockMvc.perform(put("/institutions/" + id).header("X-Emp-No", "8203417")   // 12-16 — 종류는 관리자만(stage 는 모델에 없어 type 하나만 실린다)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -253,8 +266,8 @@ public class InstitutionWriteApiTest {
     /** 이름이 같아도 서로 다른 행이어야 한다 — id 는 매번 새로 발급된다. */
     @Test
     public void 서로_다른_기관은_서로_다른_id를_받는다() throws Exception {
-        String a = created("{\"name_ko\":\"가구청\"}").path("institution_id").asText();
-        String b = created("{\"name_ko\":\"나구청\"}").path("institution_id").asText();
+        String a = created("{\"name_ko\":\"가구청\",\"type\":\"자치구\"}").path("institution_id").asText();
+        String b = created("{\"name_ko\":\"나구청\",\"type\":\"자치구\"}").path("institution_id").asText();
         assertNotEquals(a, b);
     }
 }

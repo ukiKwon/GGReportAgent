@@ -50,7 +50,7 @@ public class InstitutionEditItReadOnlyApiTest {
 
     private String createdId(String name) throws Exception {
         String text = mockMvc.perform(post("/institutions").header(Actor.HEADER, SALES)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"name_ko\":\"" + name + "\"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name_ko\":\"" + name + "\",\"type\":\"자치구\"}"))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         return JSON.readTree(text).path("institution_id").asText();
     }
@@ -63,7 +63,7 @@ public class InstitutionEditItReadOnlyApiTest {
 
     private int postNew(String emp, String name) throws Exception {
         return mockMvc.perform(post("/institutions").header(Actor.HEADER, emp)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"name_ko\":\"" + name + "\"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name_ko\":\"" + name + "\",\"type\":\"자치구\"}"))
                 .andReturn().getResponse().getStatus();
     }
 

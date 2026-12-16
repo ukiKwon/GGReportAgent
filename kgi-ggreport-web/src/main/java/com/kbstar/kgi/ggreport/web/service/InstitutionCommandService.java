@@ -17,7 +17,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
 
@@ -78,6 +80,7 @@ public class InstitutionCommandService {
             throw ApiException.badRequest("기관명이 비어 있습니다");
         }
         row.setNameKo(name);
+        requireType(row);   // 사용자 12-16 — 새 기관은 종류(분류) 필수
 
         if (mapper.selectIdByName(name) != null) {
             throw new ApiException(409, "이미 있는 기관명입니다 (" + name + ")");
@@ -142,6 +145,18 @@ public class InstitutionCommandService {
     @Transactional
     public List<String> importCsv(byte[] raw, Actor actor) {
         List<InstitutionImportRow> rows = InstitutionCsv.parse(raw);
+        // 사용자 12-16 — 쓰기 전에 선검사: 새 기관(기존 이름 아님)인데 종류가 빈 행이 있으면 행 번호와 함께 400. 앞 행도 쓰지 않는다.
+        Set<String> willExist = new HashSet<>();   // 앞 행이 새로 만들 이름(같은 표의 뒤 행은 기존 기관으로 갱신된다)
+        int no = 0;
+        for (InstitutionImportRow row : rows) {
+            no++;
+            String nm = row.getNameKo();
+            if (nm == null || willExist.contains(nm) || mapper.selectIdByName(nm) != null) continue;
+            if (row.getType() == null || row.getType().trim().isEmpty()) {
+                throw ApiException.badRequest(TYPE_REQUIRED_MSG + " (row " + no + ")");
+            }
+            willExist.add(nm);
+        }
         List<String> ids = new ArrayList<>(rows.size());
         for (InstitutionImportRow row : rows) {
             ids.add(upsert(row, actor));
@@ -162,9 +177,17 @@ public class InstitutionCommandService {
             }
             return existingId;
         }
+        requireType(row);   // 사용자 12-16 — CSV 의 새 행도 종류 필수(기존 기관 행의 빈 칸은 위에서 기존 값 유지). 400 이면 표 전체 롤백
         String institutionId = Ids.institution();
         mapper.insert(institutionId, row);
         return institutionId;
+    }
+
+    static final String TYPE_REQUIRED_MSG = "기관 종류는 필수입니다";
+
+    /** 새 기관(화면 등록·CSV 새 행)의 종류가 없거나 공백이면 400. inbox 반입(InboxDbApplier)은 이 검사를 쓰지 않는다. */
+    private static void requireType(InstitutionImportRow row) {
+        if (row.getType() == null || row.getType().trim().isEmpty()) throw ApiException.badRequest(TYPE_REQUIRED_MSG);
     }
 
     /** 바뀐 칸에 TYPE 이 있으면 관리자(PermissionService.canAdmin — AdminGuard 와 같은 판정)만. ⚠️ X-Emp-No 자기신고 위의 업무 규칙. */

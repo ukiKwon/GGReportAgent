@@ -66,6 +66,14 @@ public final class GoalTeamScope {
         return k == null ? t : k;
     }
 
+    /** 사용자 12-16 — 기관 종류(접기 적용)의 소관 팀 코드. 종류가 비었거나 소관 표 밖이면 null(미상). */
+    public static String ownerTeam(String instType) {
+        String t = fold(instType);
+        if (t == null) return null;
+        for (Map.Entry<String, List<String>> e : TEAM_TYPES.entrySet()) if (e.getValue().contains(t)) return e.getKey();
+        return null;
+    }
+
     /**
      * 사용자 12-16 ④ — 소속 부서와 팀이 모두 지정된 경우의 팀 코드. 단위가 TEAM 수준·사용 중이고(orgLevel 은 사용 중 단위일 때만 값)
      * 사용 중 부모 부서가 있을 때(orgDeptCd 는 TEAM + 사용 중 부모일 때만 값, SysUserMapper) 만 값. 그 밖은 null.

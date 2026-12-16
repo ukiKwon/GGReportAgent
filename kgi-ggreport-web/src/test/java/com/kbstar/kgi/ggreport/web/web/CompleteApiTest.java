@@ -39,7 +39,7 @@ public class CompleteApiTest {
     private String make(String nameKo) throws Exception {
         MockHttpServletResponse res = mockMvc.perform(post("/institutions").header("X-Emp-No", "3918264")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name_ko\":\"" + nameKo + "\"}"))
+                        .content("{\"name_ko\":\"" + nameKo + "\",\"type\":\"자치구\"}"))
                 .andReturn().getResponse();
         res.setCharacterEncoding("UTF-8");
         return json.readTree(res.getContentAsString()).path("institution_id").asText();

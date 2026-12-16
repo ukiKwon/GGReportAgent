@@ -47,7 +47,7 @@ public class InstitutionScheduleApiTest {
 
     private String create(String name) throws Exception {
         MockHttpServletResponse r = mockMvc.perform(post("/institutions").header(Actor.HEADER, SALES)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"name_ko\":\"" + name + "\"}")).andReturn().getResponse();
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name_ko\":\"" + name + "\",\"type\":\"자치구\"}")).andReturn().getResponse();
         assertEquals(201, r.getStatus());
         return JSON.readTree(r.getContentAsString(StandardCharsets.UTF_8)).path("institution_id").asText();
     }

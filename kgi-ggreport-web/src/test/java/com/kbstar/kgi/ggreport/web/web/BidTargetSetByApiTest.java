@@ -80,6 +80,7 @@ public class BidTargetSetByApiTest {
 
     @Test public void c_USERS에_없는_시드_입력자는_세_값_모두_null() throws Exception {
         setEditor("0000000");
+        TestTeams.setInstType(jdbc, INST, "");   // 12-16 — 종류가 있으면 소관 팀으로 환산되므로 종류를 비워 '미상'을 만든다(e·f 가 환산을 본다)
         JsonNode it = itemAs(LOCAL_USER);
         assertTrue(it.has("set_by_team_name") && it.path("set_by_team_name").isNull());
         assertTrue(it.has("set_by_dept_name") && it.path("set_by_dept_name").isNull());
@@ -89,6 +90,38 @@ public class BidTargetSetByApiTest {
     @Test public void d_설정자가_폐기된_팀이면_알_수_없음_null() throws Exception {
         setEditor(PUBLIC_USER);
         jdbc.update("UPDATE ORG_UNIT SET ENABLED=0 WHERE UNIT_CD=?", TestTeams.PUBLIC);   // 롤백으로 원복
+        TestTeams.setInstType(jdbc, INST, "");   // 종류를 비워 소관 팀 환산을 막는다
+        JsonNode it = itemAs(LOCAL_USER);
+        assertTrue(it.path("set_by_team_name").isNull());
+        assertTrue(it.path("set_by_own_team").isNull());
+    }
+
+    @Test public void e_설정_팀을_모르는_지자체_기관_목표는_지자체팀_부서로_보인다() throws Exception {
+        setEditor("0000000");   // 부장이 결재 없이 정했거나 사번 미상 — 설정 팀 불명
+        String dept = jdbc.queryForObject("SELECT UNIT_NAME FROM ORG_UNIT WHERE UNIT_CD=(SELECT PARENT_CD FROM ORG_UNIT WHERE UNIT_CD=?)",
+                String.class, TestTeams.LOCAL);
+        JsonNode mine = itemAs(LOCAL_USER);
+        assertEquals("지자체팀", mine.path("set_by_team_name").asText());
+        assertEquals(dept, mine.path("set_by_dept_name").asText());
+        assertTrue(mine.path("set_by_own_team").asBoolean());
+        JsonNode other = itemAs(PUBLIC_USER);
+        assertEquals("지자체팀", other.path("set_by_team_name").asText());
+        assertTrue(other.path("set_by_own_team").isBoolean());
+        assertFalse(other.path("set_by_own_team").asBoolean());
+    }
+
+    @Test public void f_종류가_빈_기관_목표는_설정_팀_미상_null() throws Exception {
+        setEditor("0000000");
+        TestTeams.setInstType(jdbc, INST, "");
+        JsonNode it = itemAs(LOCAL_USER);
+        assertTrue(it.path("set_by_team_name").isNull());
+        assertTrue(it.path("set_by_dept_name").isNull());
+        assertTrue(it.path("set_by_own_team").isNull());
+    }
+
+    @Test public void g_종류가_소관_표_밖이면_미상_null() throws Exception {
+        setEditor("0000000");
+        TestTeams.setInstType(jdbc, INST, "자치구");
         JsonNode it = itemAs(LOCAL_USER);
         assertTrue(it.path("set_by_team_name").isNull());
         assertTrue(it.path("set_by_own_team").isNull());
