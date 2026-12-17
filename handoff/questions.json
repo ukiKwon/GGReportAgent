@@ -12678,6 +12678,18 @@
       "answer": "소관 팀 영업 직원도 허용",
       "answeredAt": "2026-12-16",
       "appliedRef": "kgi-ggreport-web/src/main/java/com/kbstar/kgi/ggreport/web/service/NoticeDeadlineAccess.java; handoff/agents/runs/2026-12-17_cloud_NEXT204_teams.md"
+    },
+    {
+      "id": "Q-2026-12-17-cloud-court-sample-unit",
+      "summary": "법원 AI 추정의 비교 표본5개 기준을 공고 묶음 수로 셀지 기관 수로 셀지",
+      "askedAt": "2026-12-17T06:58",
+      "next": "NEXT 206",
+      "options": ["서로 다른 공고 묶음 5개 이상", "법원 5곳 이상"],
+      "recommend": "서로 다른 공고 묶음 5개 이상",
+      "status": "done",
+      "answer": "법원 5곳 이상",
+      "answeredAt": "2026-12-17T07:04",
+      "appliedRef": "tools/notice-estimate/audit-samples.mjs; handoff/agents/runs/2026-12-17_cloud_NEXT206_samples.md"
     }
   ]
 }
