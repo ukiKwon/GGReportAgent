@@ -668,3 +668,30 @@ test('L07: 가상 영업부장 빈 부서만 보정, 명시 실행과 두 방언
   assert.equal(await markLocalSeeds(ctx({ opt: { markLocalSeed: ['L07'] } }), io, silent, silent), 2);
   assert.equal(io.queries.length, 1);
 });
+
+
+test('117: 표·전체 칸·정확한 두 PK 칸과 CHECK가 없으면 적용 흔적을 인정하지 않는다', () => {
+  const q = SCHEMA_PROBES['117'];
+  assert.match(q, /information_schema.TABLES/);
+  for (const c of ['SCOPE_CD','WEEK_START','SENT_AT','RECIPIENT_COUNT','ITEM_COUNT']) assert.ok(q.includes("'"+c+"'"));
+  assert.match(q, /CONSTRAINT_NAME='PRIMARY'\)=2/);
+  assert.match(q, /COLUMN_NAME\)='SCOPE_CD' AND ORDINAL_POSITION=1/);
+  assert.match(q, /COLUMN_NAME\)='WEEK_START' AND ORDINAL_POSITION=2/);
+  assert.match(q, /CK_NDS_RECIPIENTS/); assert.match(q, /CK_NDS_ITEMS/);
+  for (const dialect of ['mysql','oracle']) {
+    const sql = readFileSync(RES(`main/resources/db/${dialect}/117_notice_digest_send.sql`), 'utf8');
+    assert.match(sql, /PRIMARY KEY \(SCOPE_CD, WEEK_START\)/);
+    assert.match(sql, /RECIPIENT_COUNT >= 0/); assert.match(sql, /ITEM_COUNT >= 0/);
+    assert.ok(!/IDENTITY|AUTO_INCREMENT/.test(sql));
+  }
+});
+
+
+test('118: DELAYED 코드는 유지하고 표시 이름을 두 방언과 적용 검사에 맞춘다', () => {
+  const label = "UPDATE COMMON_CODE SET CODE_NAME='미정(지연·재공고 대기)' WHERE CODE_GROUP='NOTICE_STATUS' AND CODE='DELAYED';";
+  for (const d of ['mysql','oracle']) {
+    const sql = readFileSync(RES(`main/resources/db/${d}/118_notice_delayed_label.sql`), 'utf8');
+    assert.ok(sql.includes(label));
+  }
+  assert.match(SCHEMA_PROBES['118'], /CODE='DELAYED' AND CODE_NAME='미정\(지연·재공고 대기\)'/);
+});

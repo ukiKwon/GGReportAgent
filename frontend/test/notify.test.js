@@ -19,6 +19,16 @@ test('rows: 시스템이 보낸 것은 보낸이가 "시스템"', function () {
   assert.strictEqual(rows[0].id, 'n1');
 });
 
+test('공고 주간 안내는 공고 현황 바로가기를 제공하고 본문은 이스케이프한다', function () {
+  const note = { notification_id: 'weekly', kind: '공고주간안내', content: '<script>의견 아님</script>', recipient: '3918264' };
+  assert.deepStrictEqual(notify.destination(note), { navId: 'soon:입찰 공고 현황', label: '입찰 공고 현황' });
+  const box = { innerHTML: '' };
+  notify.renderList(box, [note], 'personal');
+  const html = box.innerHTML;
+  assert.ok(html.includes('입찰 공고 현황 열기</button>'));
+  assert.ok(!html.includes('<script>'));
+});
+
 test('rows: 빈 입력도 안전하다', function () {
   assert.deepStrictEqual(notify.rows(null), []);
 });

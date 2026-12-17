@@ -914,7 +914,7 @@
       (o.canGo ? '<p class="db-rec-go"><button type="button" id="dm-rec-go">입찰 공고 현황에서 ' + (o.canEdit ? '기록' : '보기') + '</button></p>' : '') + '</div>';
   };
   // 경과 탭 상태 보기 [미처리 | 지연·재공고 대기 | 처리됨]. '처리됨' = 공고 진행 중·공고 종료·입찰 없음. '처리'는 이 보기 이름에만 쓴다.
-  dash.OV_VIEWS = [['pending', '미처리'], ['delayed', '지연·재공고 대기'], ['done', '처리됨']];
+  dash.OV_VIEWS = [['pending', '미처리'], ['delayed', '미정(지연·재공고 대기)'], ['done', '처리됨']];
   dash.ovViewHtml = function (view, counts) {
     const c = counts || {};
     return '<legend class="sr-only">기록 상태</legend>' + dash.OV_VIEWS.map(function (d) {
@@ -927,7 +927,7 @@
     if (o.state === 'idle' || o.state === 'loading') return '기록 상태를 불러오는 중입니다…';
     if (o.state === 'error' || o.state === 'denied') return '기록 상태를 불러오지 못했습니다. 지금은 모든 회차를 미처리로 셉니다.';
     if (o.state !== 'ok') return '서버에 연결하면 기록 상태가 보입니다. 지금은 모든 회차를 미처리로 셉니다.';
-    if (view === 'delayed') return '지연·재공고 대기로 적은 회차입니다.';
+    if (view === 'delayed') return '미정(지연·재공고 대기)로 적은 회차입니다.';
     if (view === 'done') return '공고 진행 중·공고 종료·입찰 없음으로 적은 회차입니다.';
     return '예정일이 지났는데 아직 기록이 없는 회차입니다.' + (o.canEdit ? '기관을 골라 오른쪽 \'공고 상태 기록\'에 적으세요.' : '영업팀이 기록합니다.');
   };
@@ -942,7 +942,7 @@
   // 안내 문장을 붙일지 판단(qa F1): 공고 상태 목록이 'ok'일 때만 쓴다. 목록 요청이 실패했으면 '목록에서 빠졌습니다'가 거짓이 된다.
   dash.moveNoteIf = function (listState, note) { return listState === 'ok' ? (note || '') : ''; };
   dash.ovEmpty = function (view) {
-    return view === 'delayed' ? '지연·재공고 대기로 적은 회차가 없습니다.' : view === 'done' ? '공고 진행 중·공고 종료·입찰 없음으로 적은 회차가 없습니다.' : '예정일이 지난 회차를 모두 기록했습니다.';
+    return view === 'delayed' ? '미정(지연·재공고 대기)로 적은 회차가 없습니다.' : view === 'done' ? '공고 진행 중·공고 종료·입찰 없음으로 적은 회차가 없습니다.' : '예정일이 지난 회차를 모두 기록했습니다.';
   };
   // 목록 탭 두 개: 다가오는 입찰 / [D+ 도장] 공고 예정일 경과. 선택한 칸이 aria-selected, 한 칸만 tabindex 0.
   dash.tabsHtml = function (tab, upN, ovN) {

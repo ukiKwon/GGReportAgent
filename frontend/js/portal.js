@@ -55,7 +55,7 @@
     errMsg: function (s) { return s + ' 불러오지 못했습니다. 서버 연결을 확인한 뒤 다시 불러오세요.'; },
     retry: '다시 불러오기', unfilter: '거르기 풀기',
     orderNote: '공고 확인 필요 → 공고(예정)일 순 → 추정일 지남·지연 → 공고 종료', doneLast: '공고 종료는 맨 아래',
-    checkNeeded: '공고 확인 필요', noDeadline: '마감일 미확인', na: '해당 없음', lapsed: '추정일 지남', delayed: '지연·재공고 대기',
+    checkNeeded: '공고 확인 필요', noDeadline: '마감일 미확인', na: '해당 없음', lapsed: '추정일 지남', delayed: '미정(지연·재공고 대기)',
     doneHead: function (n) { return '공고 종료 ' + n + '곳'; },
     emptyAll: '1년 안에 다가오는 입찰이 없습니다.',
     emptyOrg: '이 유형에는 해당하는 기관이 없습니다.',

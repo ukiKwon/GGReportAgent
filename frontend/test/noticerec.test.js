@@ -46,8 +46,8 @@ test('splitOverdue·recordBriefText', () => {
     { institution_id: 'p', status_cd: 'DELAYED', next_check_date: '2026-11-14' }]);
   const sp = logic.splitOverdue(items, snap);
   assert.deepStrictEqual([sp.pending.map(x => x.key), sp.delayed.map(x => x.key), sp.done.map(x => x.key)], [['n'], ['f', 'p'], ['b']]);
-  assert.strictEqual(logic.recordBriefText(logic.recordView(R('f'), snap)), '기록: 지연·재공고 대기');
-  assert.strictEqual(logic.recordBriefText(logic.recordView(R('p'), snap)), '기록: 지연·재공고 대기');
+  assert.strictEqual(logic.recordBriefText(logic.recordView(R('f'), snap)), '기록: 미정(지연·재공고 대기)');
+  assert.strictEqual(logic.recordBriefText(logic.recordView(R('p'), snap)), '기록: 미정(지연·재공고 대기)');
 });
 
 // ── noticerec: 검증·본문 ──────────────────────────────────────────────
@@ -59,7 +59,7 @@ test('validate: 판정·의견 규칙(다음 확인일 칸 없음, 12-13)', () =
   // 서버 NoticeRoundRules의 문구와 한 글자도 다르지 않다(서버가 정본)
   assert.strictEqual(nr.validate({ status: 'NO_BID', opinion: '' }).opinion, '입찰 없음(연장·지정)으로 적을 때는 의견이 필요합니다. 왜 입찰이 없는지 적으세요.');
   assert.strictEqual(nr.validate({ status: 'CLOSED', opinion: '' }).opinion, '공고 종료로 적을 때는 의견이 필요합니다. 무엇을 보고 끝났다고 판단했는지 적으세요.');
-  assert.strictEqual(nr.validate({ status: 'DELAYED', opinion: '' }).opinion, '지연·재공고 대기로 적을 때는 의견이 필요합니다. 왜 늦어지는지 적으세요.');
+  assert.strictEqual(nr.validate({ status: 'DELAYED', opinion: '' }).opinion, '미정(지연·재공고 대기)로 적을 때는 의견이 필요합니다. 왜 늦어지는지 적으세요.');
   assert.deepStrictEqual(nr.validate({ status: 'IN_PROGRESS', opinion: '' }), {});
   assert.strictEqual(nr.validate({ status: 'IN_PROGRESS', opinion: 'x'.repeat(501) }).opinion, '의견은 500자까지 적을 수 있습니다(지금 501자).');
   assert.deepStrictEqual(nr.FIELD_ORDER, ['status', 'from', 'to', 'opinion']);   // 12-16 공고 기간(시작·마감)이 상태 다음
@@ -293,7 +293,7 @@ test('dash.rowHtml 경과 행: 지연(미래)은 윤곽 도장, 처리됨은 잉
   const it = (id) => ({ key: id, name: '기관' + id, overdue: true, days: 16, region: '11', date: '2026-10-31', rec: R(id) });
   const snap = snapOf([{ institution_id: 'd', status_cd: 'DELAYED', next_check_date: '2026-12-01' }, { institution_id: 'n', status_cd: 'NO_BID' }]);
   const d = dash.rowHtml(it('d'), { id: 'x', snap: snap });
-  assert.ok(d.includes('ov-stamp is-line') && d.includes('data-rec="delayed"') && d.includes('기록: 지연·재공고 대기') && !d.includes('다음 확인'));
+  assert.ok(d.includes('ov-stamp is-line') && d.includes('data-rec="delayed"') && d.includes('기록: 미정(지연·재공고 대기)') && !d.includes('다음 확인'));
   const n = dash.rowHtml(it('n'), { id: 'x', snap: snap });
   assert.ok(n.includes('ov-stamp is-plain') && n.includes('data-rec="done"') && n.includes('기록: 입찰 없음(연장·지정)'));
   const p = dash.rowHtml(it('p'), { id: 'x', snap: snap });
@@ -322,7 +322,7 @@ test('ov.listHtml·itemHtml: ctx.snap이 있으면 보기별로 나누고 전체
   const done = ov.listHtml(summary, 'done', { snap: snap });
   assert.ok(done.includes('data-state="done"') && !done.includes('data-state="pending"'));
   const all = ov.listHtml(summary, 'all', { snap: snap });
-  assert.ok(all.includes('>미처리<') && all.includes('>지연·재공고 대기<') && all.includes('>처리됨<'));
+  assert.ok(all.includes('>미처리<') && all.includes('>미정(지연·재공고 대기)<') && all.includes('>처리됨<'));
   const none = ov.listHtml(summary, 'pending', {});
   assert.strictEqual((none.match(/class="ov-item"/g) || []).length, 3);
   const pop = ov.popupParts(summary, [], '2026-11-16', 'map', { snap: snap });

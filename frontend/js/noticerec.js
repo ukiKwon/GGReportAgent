@@ -179,7 +179,7 @@
   function realYmd(s) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s)); if (!m) return false; const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3]; }
   const OP_REQ = { CLOSED: '공고 종료로 적을 때는 의견이 필요합니다. 무엇을 보고 끝났다고 판단했는지 적으세요.',
     NO_BID: '입찰 없음(연장·지정)으로 적을 때는 의견이 필요합니다. 왜 입찰이 없는지 적으세요.',
-    DELAYED: '지연·재공고 대기로 적을 때는 의견이 필요합니다. 왜 늦어지는지 적으세요.' };
+    DELAYED: '미정(지연·재공고 대기)로 적을 때는 의견이 필요합니다. 왜 늦어지는지 적으세요.' };
   // → { status?, next?, opinion? } 필드별 첫 오류. 서버 검사(NoticeRoundRules)와 같은 기준 — 서버 문구가 정본이고 이건 미리 알려 주는 것.
   // bad = { from?, to? } — 화면이 날짜 칸의 validity.badInput(연·월·일을 덜 고름)을 넘긴다. 미정을 고른 쪽은 날짜를 보지 않는다.
   nr.validate = function (d, today, bad) {

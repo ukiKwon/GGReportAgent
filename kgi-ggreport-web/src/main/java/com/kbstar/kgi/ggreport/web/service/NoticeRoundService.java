@@ -7,7 +7,6 @@ import com.kbstar.kgi.ggreport.web.domain.NoticeRoundView;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.dto.NoticeRoundIn;
 import com.kbstar.kgi.ggreport.web.mapper.NoticeRoundMapper;
-import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
 import com.kbstar.kgi.ggreport.web.mapper.SysUserMapper;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
 import com.kbstar.kgi.ggreport.web.support.NoticeUiIds;
@@ -58,16 +57,14 @@ public class NoticeRoundService {
 
     private final NoticeDeadlineAccess deadlineAccess;
     private final NoticeRoundMapper mapper;
-    private final PrepMapper preps;
     private final SysUserMapper users;
     private final PermissionService permissions;
     private final NotificationCommandService notes;   // 12-16 공고 기간 수정 쪽지(활성 담당자에게, 값·의견 없음)
 
-    public NoticeRoundService(NoticeRoundMapper mapper, PrepMapper preps, SysUserMapper users, PermissionService permissions,
+    public NoticeRoundService(NoticeRoundMapper mapper, SysUserMapper users, PermissionService permissions,
                               NotificationCommandService notes, NoticeDeadlineAccess deadlineAccess) {
         this.deadlineAccess = deadlineAccess;
         this.mapper = mapper;
-        this.preps = preps;
         this.users = users;
         this.permissions = permissions;
         this.notes = notes;
@@ -285,7 +282,7 @@ public class NoticeRoundService {
             out.put("rev_no", curRev);
             return out;
         }
-        List<String> active = preps.selectActiveMainStatesByInstitution(inst);   // NEXT 125 S3b — 금고 건만
+        List<String> active = mapper.selectActiveMainStatesByInstitution(inst);   // 공식 마감 영향을 받는 금고 건: 목표·관심 모두
         String activeState = active.isEmpty() ? null : active.get(0);
         // 공고 마감은 진행 중 금고 건의 공식 마감에도 반영된다. 권한 검사 뒤 확인 패턴을 적용한다(문구에 값 없음).
         boolean endChanged = NoticeRoundRules.endChanged(cur, p);

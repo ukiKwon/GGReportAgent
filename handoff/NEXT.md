@@ -1024,33 +1024,23 @@
 - 현재: 원인 = login.js ACCOUNTS·roles.js ORG_UNITS/ORG_BY_EMP 고정표(대학교팀·L04 팀장 E·L05 대리 F 없음). 권장 = 로컬/시험만 USERS 활성 목록 API로 드롭다운(꺼짐 기본 키+조건부 bean+기동 거부+ConfigEnvsSafetyTest, 응답 4칸, /auth/ 밖), 운영은 사번 입력만, SSO 때 제거.
 - 다음 한 걸음: **보류(사용자 12-15: 시연 단계라 사용자 관리에서 만든 계정이 사번 입력으로 로그인되는 것 확인 — 드롭다운 정리는 나중)**. 다시 열 때 목록 범위·시범 운영 노출 2문항부터 → backend-dev(opus) → frontend-dev.
 - 자세히: handoff/agents/planner/2026-12-15_1406_aa7f4ce8.md, handoff/agents/security/2026-12-15_1407_a9e881a9.md(3절 조건), 관련 NEXT 35.
-### 204. [담당: backend-dev-write·frontend-dev-write·security·qa-verifier] 공고 상태 기록 '공고 기간(시작·마감·미정)' + 판정 반영 — 사용자 12-16
-- Cloud 후속(12-17) — 공고 마감 권한 서버·화면 반영: 활성 영업 담당자·담당 팀장·부장만, 미배정은 소관 팀 영업 직원도 허용(사용자 답). 삭제·미정 포함, 상태·의견 권한 유지. Java101·프런트3209·도구61 통과, 독립 정적 보안·UI 검토 차단 없음. Oracle 실제 실행 미검증. 상세 handoff/agents/runs/2026-12-17_cloud_NEXT204_teams.md 및 2026-12-16_cloud_NEXT204_security.md. 기존 공고 기간 전체 검토의 남은 범위는 아래 원항목 유지.
-- 현재: 서버·화면 구현 커밋·푸시 완료(1576a91f — 화면 시험 3207 통과, 서버는 이번 변경분 통과). 로컬 MySQL 116 적용은 확인 안 됨. design_history에 '공고 기간' 전/후 장 없음, 구현 뒤 qa·security 독립 검토 기록 확인 안 됨. 시험 안내 docs/시험안내/2026-12-16_1600_공고기간.html.
-- 다음 한 걸음: ①`node kgi-ggreport-web/tools/db/apply-mysql.mjs --status` → 116 '대기'면 적용(비밀번호는 사용자) → 8080 기동 ②qa-verifier·security(1576a91f) ③design-reviewer → design_history 전/후 장 ④data-auditor. 남은 질문은 START '오후 94261a' 블록 ①②④⑤.
-- 자세히: handoff/2026-12-16_summary.md `## Session 오후`, handoff/agents/planner/2026-12-16_1111_ab9be2ec.md, handoff/agents/design-reviewer/2026-12-16_1317_a96308fb.md, 서버 설계 handoff/agents/backend-dev/2026-12-16_1131_a3f19d84.md.
+### 204. 공고 기간·마감 변경 권한 — 개발 및 독립 검토 완료, 묶음 확인 대기
+- 현재: 1576a91f 공고 기간과 6d111327 마감 권한을 포함한 독립 QA·보안·UI 검토 및 화면 전후 기록을 완료했다. 보안 검토에서 WATCH 진행 금고 건이 빠지는 결함을 발견해 권한·확인·알림 조회를 같은 출처 무관 범위로 수정했다. 별도 WATCH 회귀4건·복수 팀 회귀2건 통과. MySQL116~118 적용 확인, 개발 서비스는 중지 유지.
+- 기록된 추가 결정: 공고 종료의 과거 시작일도 확정 공고일이며, 제안 준비 목록을 포함한 표기는 공고 예정일이다. P6는 NEXT206의 최신 결정(기준·마지노선 표시 안 함)이 우선한다.
+- 다음 한 걸음: 사용자 요청에 따라 docs/시험안내/2026-12-16_cloud_묶음확인.html에 모아 나중 한 번에 확인한다. 실제 Oracle 실행·브라우저 화면·동시 배정 변경 직렬화까지 검증했다고 해석하지 않는다.
+- 자세히: handoff/agents/runs/2026-12-17_cloud_NEXT204_205_QA.md, 2026-12-17_cloud_NEXT204_205_security.md, 2026-12-17_cloud_NEXT204_205_UI.md, docs/design_history/index.html의 cloud-notice-period-20261217 장. 과거 기획 handoff/agents/planner/2026-12-16_1111_ab9be2ec.md.
 
-### 205. [담당: pm·qa-verifier·design-reviewer·planner·backend-dev] 목표 지정 소관 팀 + 설정 팀 표시 + 기관 종류 관리자 한정 — 사용자 12-16
-- Cloud 후속(12-16) — Q2 타 팀 기존 목표 변경 제한(직접·결재 상신·승인), Q3 새 값 표준7종·50자, Q6 관리자만 빈 종류 채움 유지, set_by_basis 추정 표기를 로컬 적용했다. 관련 시험448건·프런트3208건 통과. 최종 전체 Java4746건 중 기존 회의록 감사 시험1건 실패·5건 건너뜀으로 신규 실패 없음. Cloud 후속12-17: L01 배정 근거로 L06 영업8명·L07 가상 부장 부서를 보정해 G1=0, MySQL 실제 적용·Oracle 대응 SQL·도구 검사 반영. 상세 handoff/agents/runs/2026-12-17_cloud_NEXT204_teams.md. Q1·Q4·Q5·Q7, 독립 검토·design_history는 남김. 상세 handoff/agents/runs/2026-12-16_cloud_NEXT205.md.
-- 이어갈 일은 본 로컬 변경의 검토와 묶음 시험이다. 아래 이전 계획①~②는 로컬 적용됐고 아직 커밋·푸시하지 않았다. 사용자 시험 안내는 docs/시험안내/2026-12-16_cloud_묶음확인.html로 모아 나중에 한 번에 확인한다.
-- 현재: 커밋 49a3046f·432c4a3c·430d40c1·(12-16 마무리 커밋: 낡은 주석·라벨 정리) 완료, 푸시. 서버 4697(마지막 CSV 선검사 뒤엔 관련 123건만 재실행)·화면 신규 시험 통과(전체 화면 시험 21건 실패는 다른 세션 204 작업 중인 noticerec·overdue·logic 쪽). security 430d40c1: 상 0·중 3·하 5, qa 독립 검토는 430d40c1만 아직 안 함.
-- 다음 한 걸음(순서): ①backend-dev 설계(opus) → security → -write: Q2 타 팀 목표 변경 차단 + Q3 종류 표준 목록 제한·50자(security 중1) ②설정 팀 환산 값에 set_by_basis(SETTER/TYPE_OWNER)를 싣고 화면에 '(기관 종류로 추정)' 표시(security 중2) ③qa-verifier 430d40c1 검토 ④planner가 docs/화면규칙/입찰 공고 현황.md·00_공통.md에 205 규칙 반영 ⑤design_history에 '설정 팀 표시' 전/후 장 ⑥배포 때 goal_team_precheck.sql G1·G2 ⑦사용자 시험 docs/시험안내/2026-12-16_1400·1700 (8080은 IntelliJ 재기동).
-- 결정(사용자 12-16 저녁, Q2·Q3·Q6 답 받음): Q2 다른 팀이 정한 목표의 수정·취소·관심으로 내리기를 막는다(소관 팀 밖 GOAL_OUT_OF_TEAM 403, 영업부장 무제한, 설정 팀 미상은 종류 소관 팀 환산 기준) / Q3 기관 종류는 표준 목록만 허용(새 기관·CSV 새 행·종류 변경 400, 50자 길이 검사, 기존 낡은 값은 편집 때만 검사) / Q6 ⓐ 종류 빈 기관은 관리자만 채움(현행 유지, inbox 새 기관은 빈 채로 들어와 관리자가 채움). **서버 설계는 다음 세션에서** — 첫 일: backend-dev(opus) 설계(security 430d40c1 중1·하4 참고, 표준 종류 정본 위치 확인) → security → backend-dev-write → qa.
-- 나중에 물을 질문: Q1 기관당 목표 하나=같은 연도(현행) vs 연도 넘어서도 / Q4 관리자=canAdmin 전체 vs 전산 역할 / Q5 설정 팀 설정 당시 고정 저장(security 중3) / Q7 기관사업부 부장 무제한 허용.
-- 보류 후속: qa P3-8 거절 순서 통일, logic.js 접기 표 주석·'서버에 등록되지 않은'·prep.js:391 메뉴 경로 문구(204 커밋 뒤), 쓰지 않는 TestTeams 도우미, NAME_KO 인덱스(새 번호 SQL·중복 정리 선행), 기관 종류 관리자 편집 화면(별도 기획), questions.json에 12-16 질문 0건(capture-questions.js 점검).
-- 자세히: handoff/agents/security/ 12-16 최신(430d40c1 검토)·a57abb36·a1840600, backend-dev handoff/agents/backend-dev/2026-12-16_1245_a101cab9.md, frontend-dev handoff/agents/frontend-dev/2026-12-16_1342_a9762037.md, qa handoff/agents/qa-verifier/ 12-16 a3a35653, pm 12-16 마무리 보고(handoff/agents/pm/), handoff/2026-12-16_summary.md '목표 지정 소관 팀'.
+### 205. 목표 소관 팀·종류 검사 — 확정 범위 구현·독립 검토 완료, 추가 정책 질문 유지
+- 현재: 3178b2d0의 직접·상신·승인 타 팀 목표 변경 차단, 표준7종·50자·관리자만 빈 종류 채움, TYPE_OWNER 추정 표시를 독립 QA·보안·UI에서 검토했다. 추가 차단 결함 없음. 설정 팀 표시와 종류 검사 화면 전후 기록도 추가했다. L06·L07 소속 보정 후 G1=0.
+- 다음 한 걸음: Q1 기관당 목표 하나의 연도 범위, Q4 관리자 역할 정의, Q5 설정 당시 팀 고정 저장, Q7 기관사업부 부장 무제한 허용은 별도 정책 결정으로 남긴다. 이번 검토로 임의 확정하지 않는다. 사용자 시험은 기존 묶음 문서에 누적한다.
+- 자세히: handoff/agents/runs/2026-12-17_cloud_NEXT204_205_QA.md·2026-12-17_cloud_NEXT204_205_security.md·2026-12-17_cloud_NEXT204_205_UI.md, 이전 구현 2026-12-16_cloud_NEXT205.md. Inbox 신규 기관은 CSV 종류를 보존하는 현 코드와 과거 '빈 종류' 설명 차이를 보존했다.
 
 ### 206. [담당: data-auditor → backend-dev(opus 설계: 판정) → design-reviewer → frontend-dev] AI 추정 공고 예정일 개선 — 사용자 12-16
 - 현재: 사용자 답(12-16) P1 지난 뒤에도 계속 경과로 셈(새 추정일은 '다음 추정'으로 참고만) / P2 비교군 = 같은 분류 > 협약 주기 > 만료 월 같은 기관 순으로 좁힘 / [AI 추정] 태그는 날짜 왼쪽. 팀 결정(권장 그대로): 자기 이력 2회+ 우선, 비교군 5곳+, 날짜 하나+범위는 말풍선, 태그 이름 'AI 추정' 통일(P3·P4·P5). P6(공고가 만료 몇 달 전 나오는지)은 답 받음(12-16): 기관마다 제각각(한 달 전도 있음)이라 기준·마지노선 표시 안 함, 만료 한 달 전 공고는 사전 영업이 끝난 특수 경우 → 답 전 보류는 풀림. 이전 문장: 답 전엔 마지노선 표시 안 함.
 - 다음 한 걸음: data-auditor가 지난 공고 게시일 표본(분류×협약주기×만료월별 기관 수·회차 수) 집계 → backend-dev 설계(화면 effectiveBid와 서버 NoticeDueRules.expected 계산 순서 한 벌로 맞출지 포함) → 시안(태그·말풍선).
 - 자세히: handoff/agents/planner/2026-12-16_ 최신(a4349209) 4절①·5절 P1~P6·7절 이관.
 
-### 207. [담당: backend-dev(opus 설계: 묶음 쪽지) → security → design-reviewer → frontend-dev] '지연·재공고 대기'→'미정(지연·재공고 대기)' + 소관 팀 묶음 안내 — 사용자 12-16
-- 현재: 사용자 답(12-16) M1 이름 '미정(지연·재공고 대기)' / M5 날짜 적은 미정만 그날 지나면 다시 미처리, 날짜 없는 미정은 묶음 안내로만. 사용자 원문: 소관 팀에 한꺼번에 모아 주기적으로 안내. 팀 결정(권장 그대로): 소관 팀=기관 종류 기준 팀, 받는 사람=그 팀 영업 전원+부장 요약, 매주 월요일 '미정+미처리' 목록, 의견 본문 제외, 스위치 기본 꺼짐, 건별 쪽지는 꺼진 채 유지(M2·M3·M4·M6). 저장 코드값 DELAYED·지난 기록 불변.
-- 다음 한 걸음: 204(공고 기간) 구현 뒤 — 문구 일괄(logic.js 407, dashboard.js 873~902, overdue.js, portal.js, preptask.js, noticerec.js 134) + 묶음 쪽지 설계(1회 키=팀·주) → security.
-- 자세히: handoff/agents/planner/2026-12-16_ 최신(a4349209) 4절②·5절 M1~M6·8절 화면규칙 갱신안.
 
-- 204 추가 결정(12-16 오후): ①'공고 종료' 기록의 시작일도 실제 공고일(startKind에 CLOSED 포함) ②'입찰 예정일' 표기를 전부 '공고 예정일'로(제안 준비 현황 목록 포함, 값 변경 이력 남김) ③P6 답: 만료 후 공고 거의 없음 → 지자체·공공·법원만 마지노선 참고, 공공성 없는 기관은 공고 없음·수의계약 가능 전제(규칙 '사용자 답 12-16 오후' 절). 남은 질문: '지연+지난 날짜' 저장 경고는 M5 결정(다시 미처리)으로 해소.
 
 ### 208. [담당: 메인(나라장터 재수집) → data-auditor(sonnet) → planner] '담당자 확인 필요' 18곳 후속 — 12-16 (14·79 후속)
 - 현재: 웹·뉴스 재검색(12-16)으로 결과를 확인하지 못한 곳이 있다 — 지자체 18곳(광명·오산·하남·가평·양평·삼척·양양·부여·정읍·진안·목포·담양·해남·경주·영천·문경·경산·청송, 하동은 차기 공고 진행 중)과 비지자체 18곳. 화면에는 '담당자 확인 필요'·[뉴스 기사]로 표시(7d824034). 마감 지난 순: 특구재단·한국체대(12-08)·섬진흥원(12-04)·영월의료원·강원과학관(12-01).

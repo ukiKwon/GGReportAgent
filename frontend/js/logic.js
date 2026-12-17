@@ -456,7 +456,7 @@
     { code: 'IN_PROGRESS', label: '공고 진행 중', view: 'done', opinion: 'opt', help: '공고가 났고 접수나 심사가 진행 중입니다.' },
     { code: 'CLOSED', label: '공고 종료', view: 'done', opinion: 'req', help: '이번 회차 공고 절차가 끝났습니다. 입찰 예정일은 그대로 둡니다. 낙찰·유찰은 \'입찰 결과 등록\'에서 적습니다.' },
     { code: 'NO_BID', label: '입찰 없음(연장·지정)', view: 'done', opinion: 'req', help: '입찰 없이 약정을 연장하거나 다시 지정했습니다. 저장하면 이번 회차를 닫습니다.' },
-    { code: 'DELAYED', label: '지연·재공고 대기', view: 'delayed', opinion: 'req', help: '예정일이 지났는데 공고가 아직 없거나, 유찰 뒤 재공고를 기다립니다.' }];
+    { code: 'DELAYED', label: '미정(지연·재공고 대기)', view: 'delayed', opinion: 'req', help: '예정일이 지났는데 공고가 아직 없거나, 유찰 뒤 재공고를 기다립니다.' }];
   logic.recStatus = function (code) { return logic.REC_STATUSES.filter(function (s) { return s.code === code; })[0] || null; };
   logic.REC_STATUS_LABEL = {};
   logic.REC_STATUSES.forEach(function (s) { logic.REC_STATUS_LABEL[s.code] = s.label; });

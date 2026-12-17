@@ -115,14 +115,24 @@
                         WHERE n.INSTITUTION_ID = l.INSTITUTION_ID AND n.ROUND_SEQ = l.ROUND_SEQ AND n.REV_NO > l.REV_NO)
   </select>
 
-  <!-- 116(12-16) 공고 기간 수정 쪽지: 그 기관의 진행 중 금고 건(PrepMapper.selectActiveMainStatesByInstitution 과 같은 조건 — 바꾸면 둘 다)의 활성 담당자 사번. -->
+  <!-- 공고 기록 마감 적용 범위(SubmitDue.recordFor): 진행 중 금고 건은 목표·관심 출처 모두 포함한다. -->
+  <sql id="activeMainPeriod">
+    p.INSTITUTION_ID = #{institutionId}
+    AND COALESCE(c.BID_SUBJECT_CD, 'MAIN_BANK') = 'MAIN_BANK'
+    AND p.STATE_CD IN ('CONFIRMED', 'OPEN_PENDING', 'IN_PROGRESS', 'APPROVAL_PENDING', 'WRITABLE', 'WRITING')
+  </sql>
+  <select id="selectActiveMainStatesByInstitution" resultType="string" flushCache="true">
+    SELECT p.STATE_CD FROM BID_PREP p LEFT JOIN BID_CASES c ON c.BID_CASE_ID = p.BID_CASE_ID
+     WHERE <include refid="activeMainPeriod"/>
+     ORDER BY p.UPDATED_AT DESC
+  </select>
+
+  <!-- 권한 검사와 기간 변경 쪽지는 같은 진행 범위를 사용한다. -->
   <select id="selectActiveMainAssigneeEmpNos" resultType="string" flushCache="true">
     SELECT DISTINCT a.EMP_NO FROM BID_ASSIGNMENT a
       JOIN BID_PREP p ON p.BID_CASE_ID = a.BID_CASE_ID
       LEFT JOIN BID_CASES c ON c.BID_CASE_ID = p.BID_CASE_ID
-     WHERE a.ACTIVE_YN = 1 AND p.INSTITUTION_ID = #{institutionId} AND p.ORIGIN_CD = 'GOAL'
-       AND COALESCE(c.BID_SUBJECT_CD, 'MAIN_BANK') = 'MAIN_BANK'
-       AND p.STATE_CD IN ('CONFIRMED', 'OPEN_PENDING', 'IN_PROGRESS', 'APPROVAL_PENDING', 'WRITABLE', 'WRITING')
+     WHERE a.ACTIVE_YN = 1 AND <include refid="activeMainPeriod"/>
      ORDER BY a.EMP_NO
   </select>
 

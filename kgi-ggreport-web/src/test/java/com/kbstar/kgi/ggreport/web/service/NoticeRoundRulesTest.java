@@ -164,7 +164,7 @@ public class NoticeRoundRulesTest {
         String closed = assertBad(in(null, 0, "CLOSED", "   ", null), "opinion");
         assertTrue(closed.startsWith("공고 종료로 적을 때는 의견이 필요합니다."));
         String delayed = assertBad(in(null, 0, "DELAYED", "", tomorrow()), "opinion");
-        assertTrue(delayed.startsWith("지연·재공고 대기로 적을 때는 의견이 필요합니다."));
+        assertTrue(delayed.startsWith("미정(지연·재공고 대기)로 적을 때는 의견이 필요합니다."));
     }
 
     @Test

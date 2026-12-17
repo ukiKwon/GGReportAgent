@@ -339,7 +339,7 @@ test('listHtml: 관심 지역이 없으면 안내 한 줄과 접힌 시·도 묶
 test('listHtml: 지연·처리됨은 0건과 준비중 안내, 빈 경과는 빈 상태 문구', function () {
   const s = logic.overdueSummary([rec('a', '11', '2026-10-01')], TODAY);
   const delayed = ov.listHtml(s, 'delayed', {});
-  assert.ok(delayed.includes('지연·재공고 대기로 기록된 건이 없습니다.'));
+  assert.ok(delayed.includes('미정(지연·재공고 대기)로 기록된 건이 없습니다.'));
   assert.ok(!delayed.includes('준비중'));
   const done = ov.listHtml(s, 'done', {});
   assert.ok(done.includes('공고 진행 중·공고 종료·입찰 없음으로 기록된 건이 없습니다.'));

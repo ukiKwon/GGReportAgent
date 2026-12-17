@@ -22,6 +22,7 @@
   notify.destination = function (n) {
     const x = n || {};
     if (x.link && DESTINATIONS[x.link]) return DESTINATIONS[x.link];
+    if (x.kind === '공고주간안내') return { navId: 'soon:입찰 공고 현황', label: '입찰 공고 현황' };
     if (x.kind === '결재요청') return DESTINATIONS['approvals:inbox'];
     return null;
   };
@@ -214,12 +215,17 @@
   // 결재 쪽지 → 결재함. 메뉴 권한이 없어 결재함 탭이 숨겨져 있으면 열지 않는다(권한 우회 방지).
   // 이동할 수 없는 이유(없으면 ''). 읽음 처리보다 먼저 본다 — 못 가는데 읽음으로 바뀌면 안 된다.
   function blocker(dest) {
+    if (dest.navId) {
+      if (!(root.app && root.app.findNavItem && root.app.openNavItem && root.app.findNavItem(dest.navId))) return '이 화면을 열 권한이 없습니다. (' + dest.label + ')';
+      return isDraft() ? '쓰던 쪽지가 있습니다. 보내거나 지운 뒤 이동하세요.' : '';
+    }
     const btn = document.getElementById('tab-btn-' + dest.tab);
     if (!btn || btn.hidden || getComputedStyle(btn).display === 'none') return '이 화면을 열 권한이 없습니다. (' + dest.label + ')';
     if (isDraft()) return '쓰던 쪽지가 있습니다. 보내거나 지운 뒤 이동하세요.';
     return '';
   }
   function go(dest) {
+    if (dest.navId) { close(); root.app.openNavItem(dest.navId); return; }
     const btn = document.getElementById('tab-btn-' + dest.tab);
     close();
     if (dest.tab === 'approvals' && root.approvals && root.approvals.openTab) root.approvals.openTab(dest.sub);

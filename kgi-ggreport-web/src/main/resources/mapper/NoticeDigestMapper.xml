@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kbstar.kgi.ggreport.web.mapper.NoticeDigestMapper">
+  <insert id="insertClaim">
+    INSERT INTO NOTICE_DIGEST_SEND (SCOPE_CD,WEEK_START,SENT_AT,RECIPIENT_COUNT,ITEM_COUNT)
+    VALUES (#{scope},#{week},#{now},#{recipients},#{items})
+  </insert>
+</mapper>

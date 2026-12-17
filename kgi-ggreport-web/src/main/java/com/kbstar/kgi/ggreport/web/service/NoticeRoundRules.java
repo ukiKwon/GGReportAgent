@@ -205,7 +205,7 @@ final class NoticeRoundRules {
             throw bad("opinion", "공고 종료로 적을 때는 의견이 필요합니다. 무엇을 보고 끝났다고 판단했는지 적으세요.");
         }
         if (p.opinion == null && DELAYED.equals(st)) {
-            throw bad("opinion", "지연·재공고 대기로 적을 때는 의견이 필요합니다. 왜 늦어지는지 적으세요.");
+            throw bad("opinion", "미정(지연·재공고 대기)로 적을 때는 의견이 필요합니다. 왜 늦어지는지 적으세요.");
         }
 
         if (p.opinion == null && NO_BID.equals(st)) {

@@ -24,11 +24,13 @@ public class NoticeDueController {
 
     private static final Logger LOG = LoggerFactory.getLogger(NoticeDueController.class);
 
+    private final com.kbstar.kgi.ggreport.web.service.NoticeDigestService digest;
     private final NoticeDueService due;
     private final EventRemindService eventRemind;   // NEXT 151 ② — 영업이 매일 여는 시작화면에서 행사 미기입 쪽지도 훑는다
     private final MenuGuard guard;
 
-    public NoticeDueController(NoticeDueService due, EventRemindService eventRemind, MenuGuard guard) {
+    public NoticeDueController(NoticeDueService due, EventRemindService eventRemind, MenuGuard guard, com.kbstar.kgi.ggreport.web.service.NoticeDigestService digest) {
+        this.digest = digest;
         this.due = due;
         this.eventRemind = eventRemind;
         this.guard = guard;
@@ -46,6 +48,8 @@ public class NoticeDueController {
             }
             throw e;
         }
+        try { digest.sweepIfDue(); }
+        catch (RuntimeException e) { LOG.warn("notice-digest sweep fail {}", e.getClass().getSimpleName()); }
         Integer swept = null;   // 훑기를 돌린 요청에만 값이 생긴다(C7 — 호출자가 보낸 것처럼 읽히지 않게 이름도 sweep_sent)
         try {
             if (due.sweepGate()) {

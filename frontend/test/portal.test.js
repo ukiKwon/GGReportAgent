@@ -530,7 +530,7 @@ test('협약 종료일이 지난 기관도 판정 기록을 본다: 미처리만
     [['pre', true, false], ['open', false, false], ['pre', false, true], ['done', false, false], ['done', false, false]]);
   const open = portal.rowHtml(rows[1]), late = portal.rowHtml(rows[2]);
   assert.ok(open.indexOf('<span class="pt-chip on">공고 중</span>') > 0 && open.indexOf('<td class="mut">마감일 미확인</td>') > 0);
-  assert.ok(late.indexOf('<span class="pt-chip">공고 전</span>') > 0 && late.indexOf('<td class="mut pt-next">지연·재공고 대기</td>') > 0);
+  assert.ok(late.indexOf('<span class="pt-chip">공고 전</span>') > 0 && late.indexOf('<td class="mut pt-next">미정(지연·재공고 대기)</td>') > 0);
   assert.deepStrictEqual(portal.scheduleRows(rows), []);
   // 예정일 경과로 처리한 기관이 협약 종료일 경과로 다시 대기에 들지 않는다
   const L = [rec('O1', '가구', { confirmed: false, contractEnd: p(-10) })], m = require('../js/dashboard.js').model(L, TODAY);

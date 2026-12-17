@@ -49,7 +49,10 @@ public interface NoticeRoundMapper {
     /** 한 기관의 입찰 없음 닫힌 마지막 회차 + 최신 판정(0~1행). 기준값 비교는 서비스가 한다(PrepNobidService). */
     List<NoticeRoundView> selectClosedNoBidOne(@Param("institutionId") String institutionId);
 
-    /** 그 기관의 진행 중 금고 건의 활성 담당자 사번(중복 없음) — 공고 기간 수정 쪽지 받는 사람(12-16). */
+    /** 기록 마감이 적용되는 진행 중 금고 건 상태 — 목표·관심 출처 모두 포함한다. */
+    List<String> selectActiveMainStatesByInstitution(@Param("institutionId") String institutionId);
+
+    /** 그 기관의 진행 중 금고 건의 활성 담당자 사번(중복 없음) — 목표·관심 모두, 권한 및 변경 쪽지용. */
     List<String> selectActiveMainAssigneeEmpNos(@Param("institutionId") String institutionId);
 
     String selectInstitutionName(@Param("institutionId") String institutionId);

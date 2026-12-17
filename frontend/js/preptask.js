@@ -206,7 +206,7 @@
     progPast: function (to) { return '마감 — 접수 마감이 지났습니다' + (to ? '(마감 ' + to + ')' : '') + '.'; },
     progLate: function (since) { return '마감일을 모르는 채로 공고 후 ' + since + '일이 지났습니다. 결과 공고를 확인하세요.'; },
     progNone: '진행 중인 공고가 없습니다.',
-    progRec: { CLOSED: '마감 — 이번 회차 공고가 끝난 것으로 기록돼 있습니다.', NO_BID: '입찰 없음으로 기록돼 있습니다.', DELAYED: '지연·재공고 대기로 기록돼 있습니다.' },
+    progRec: { CLOSED: '마감 — 이번 회차 공고가 끝난 것으로 기록돼 있습니다.', NO_BID: '입찰 없음으로 기록돼 있습니다.', DELAYED: '미정(지연·재공고 대기)로 기록돼 있습니다.' },
     noticeFilesTitle: '공고 원본 파일',
     noticeFilesHint: '공고문·제안요청서(RFP) 원본을 올려 둡니다. PDF·HWPX·DOCX·XLSX (HWP는 HWPX나 PDF로 저장해 올립니다).',
     noticeFilesEmpty: '아직 올린 공고 원본 파일이 없습니다.',

@@ -38,7 +38,7 @@ public class CommonCodeSchemaTest {
         assertEquals("공고 종료", jdbc.queryForObject(
                 "SELECT CODE_NAME FROM COMMON_CODE WHERE CODE_GROUP = 'NOTICE_STATUS' AND CODE = 'CLOSED'",
                 String.class));
-        assertEquals("지연·재공고 대기", jdbc.queryForObject(
+        assertEquals("미정(지연·재공고 대기)", jdbc.queryForObject(
                 "SELECT CODE_NAME FROM COMMON_CODE WHERE CODE_GROUP = 'NOTICE_STATUS' AND CODE = 'DELAYED'",
                 String.class));
     }

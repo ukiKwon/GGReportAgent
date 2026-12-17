@@ -708,7 +708,7 @@ test('T1 paneHtml: 서버 모드(c.bank ok)에서 출처 줄은 #db-bank 절 안
 
 test('moveNote: 보기 이름은 OV_VIEWS 글자, 같은 보기면 빈 문자열, 목록에서 빠졌으면 따로', function () {
   assert.strictEqual(dash.moveNote('done', 'pending', true), '이 기관은 [처리됨] 보기로 옮겼습니다.');
-  assert.strictEqual(dash.moveNote('delayed', 'pending', true), '이 기관은 [지연·재공고 대기] 보기로 옮겼습니다.');
+  assert.strictEqual(dash.moveNote('delayed', 'pending', true), '이 기관은 [미정(지연·재공고 대기)] 보기로 옮겼습니다.');
   assert.strictEqual(dash.moveNote('pending', 'done', true), '이 기관은 [미처리] 보기로 옮겼습니다.');
   assert.strictEqual(dash.moveNote('pending', 'pending', true), '');
   assert.strictEqual(dash.moveNote('', 'pending', false), '이 기관은 경과 목록에서 빠졌습니다.');

@@ -60,7 +60,7 @@
 
   // slot: 패널 행은 상태 칸(1단계에서는 비어 있음)이 있고, 팝업 행은 없다.
   // view가 'all'이면 상태 칸에 '미처리'를 적는다(규격 6-1: 전체 탭에서만).
-  ov.STATUS_TEXT = { pending: '미처리', delayed: '지연·재공고 대기', done: '처리됨' };
+  ov.STATUS_TEXT = { pending: '미처리', delayed: '미정(지연·재공고 대기)', done: '처리됨' };
   ov.itemHtml = function (it, slot, view, rv) {
     const v = rv ? rv.view : 'pending', bt = logic.recordBriefText(rv);
     return '<li class="ov-item" data-state="' + v + '" data-id="' + esc(logic.instKey(it.rec)) + '">' +
@@ -124,7 +124,7 @@
     const sp = logic.splitOverdue(summary.items, c.snap, c.today);
     const items = view === 'all' ? summary.items : (sp[view] || sp.pending);
     if (!items.length) {
-      const msg = view === 'delayed' ? '지연·재공고 대기로 기록된 건이 없습니다.'
+      const msg = view === 'delayed' ? '미정(지연·재공고 대기)로 기록된 건이 없습니다.'
         : view === 'done' ? '공고 진행 중·공고 종료·입찰 없음으로 기록된 건이 없습니다.'
         : view === 'all' ? '공고 예정일이 지난 건이 없습니다.' : '공고 예정일이 지난 미처리 건이 없습니다.';
       return '<div class="ov-empty"><p>' + msg + '</p></div>';

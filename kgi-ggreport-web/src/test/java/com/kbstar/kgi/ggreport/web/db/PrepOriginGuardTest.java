@@ -77,6 +77,8 @@ public class PrepOriginGuardTest {
         // <sql> 조각 — 목표 기록(INST_BID_TARGET) 한 행마다 연결 건의 대상·순위·제목 칸만 읽는다. 건을 세거나 늘리지 않는다.
         ALLOWED.put("BidTargetMapper.xml#from", "목표 행에 연결된 건의 칸 조인(LEFT JOIN) — 행을 늘리지 않음");
         ALLOWED.put("BidTargetMapper.xml#itemFrom", "결재 항목 행에 연결된 건의 칸 조인(LEFT JOIN) — 행을 늘리지 않음");
+        ALLOWED.put("NoticeRoundMapper.xml#selectActiveMainStatesByInstitution", "기관 공고 마감의 영향 범위 — 공식 마감이 적용되는 목표·관심 금고 건 모두 확인, 목표 통계 아님");
+        ALLOWED.put("NoticeRoundMapper.xml#selectActiveMainAssigneeEmpNos", "기관 공고 마감 변경 권한·알림 — 목표·관심의 실제 담당자 모두 포함, 목표 통계 아님");
     }
 
     private static String stripComments(String s) {
