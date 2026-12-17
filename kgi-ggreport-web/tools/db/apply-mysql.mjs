@@ -29,11 +29,11 @@ const USAGE = `사용법: node apply-mysql.mjs [옵션]
                        적용하고 SCHEMA_MIGRATION 에 각 ID 로 기록한다(L04 는 115 가 있어야 돈다). 080·081·082 가 적용돼 있어야 하며 아니면 건너뛴다.
                        호스트가 localhost/127.0.0.1/::1 이 아니면 시드는 건너뛴다(번호 파일만 적용).
   --no-local-seed      시드를 적용하지 않는다
-  --local-seed <ID,ID> 자동 대상이 아닌 시드를 지금 적용(예: --local-seed L02 = 조직 범위 스위치 켜기,
-                       --local-seed L09 = 끄기). L02·L09 는 기록 없이 매번 실행된다. localhost 가 아니면 거부.
+  --local-seed <ID,ID> 지정한 시드만 적용(자동 대상은 함께 실행하지 않음. 예: L02 = 조직 범위 스위치 켜기,
+                       L09 = 끄기, L06 = 기존 가상 계정 8명 누락 팀 보정). L02·L09 는 기록 없이 매번 실행. localhost 아니면 거부.
                        L02 직전에는 ops/org_case_dept_backfill.sql(건의 부서 백필, 멱등)을 자동으로 돌리고,
                        L02 가 멈추면 어느 가드 조건에 걸렸는지와 해당 사번·건 ID 를 알려 준다.
-  --mark-local-seed <ID>  손으로 이미 적용한 시드를 '실행 없이' 기록(L01·L03·L04·L05. 실제 흔적이 있을 때만 기록).
+  --mark-local-seed <ID>  손으로 이미 적용한 시드를 '실행 없이' 기록(L01·L03·L04·L05·L06·L07. 실제 흔적이 있을 때만 기록).
                        L01 이 가드(중복 키 오류)로 멈출 때 쓴다. --dry-run 과 함께 쓰면 검사만 한다.
   --seed-dir <폴더>    시드 폴더(기본: 이 저장소의 src/test/resources/db-local/mysql)
 
@@ -424,6 +424,11 @@ export const LOCAL_SEEDS = [
   // 공공기관팀 대리 가상 계정 '대리 F'(4826153). T_SALES_PUBLIC 은 081 에 있고 팀장 5640327 은 L01 이 그 팀으로 옮기므로 L01 뒤에 돈다.
   { id: 'L05', file: 'L05_org_public_staff.sql', auto: true, record: true, requires: ORG_REQUIRES,
     probe: "SELECT IF((SELECT COUNT(*) FROM USERS WHERE EMP_NO='4826153' AND ORG_UNIT_CD='T_SALES_PUBLIC')=1,1,0);" },
+  // L01 미적용 로컬 DB의 기존 가상 영업 계정만 보정 — 명시할 때만 실행.
+  { id: 'L06', file: 'L06_org_existing_teams.sql', auto: false, record: true, requires: ORG_REQUIRES,
+    probe: "SELECT IF((SELECT COUNT(*) FROM USERS WHERE (EMP_NO IN ('5047192','3918264','3361829','7742059') AND ORG_UNIT_CD='T_SALES_LOCAL') OR (EMP_NO IN ('5640327','2189346','5934710') AND ORG_UNIT_CD='T_SALES_PUBLIC') OR (EMP_NO='8470251' AND ORG_UNIT_CD='T_BIZ_COURT'))=8,1,0);" },
+  { id: 'L07', file: 'L07_org_existing_head.sql', auto: false, record: true, requires: ORG_REQUIRES,
+    probe: "SELECT IF((SELECT COUNT(*) FROM USERS WHERE EMP_NO='2674805' AND ROLE='영업부장' AND ORG_UNIT_CD='D_INST_SALES')=1,1,0);" },
   { id: 'L02', file: 'L02_org_enforce_on.sql', auto: false, record: false, requires: ORG_REQUIRES, probe: null, backfill: true },   // 스위치 켜기 — 명시할 때만, 매번 실행
   { id: 'L09', file: 'L09_org_enforce_off.sql', auto: false, record: false, requires: ORG_REQUIRES, probe: null },  // 스위치 끄기
 ];
@@ -476,7 +481,7 @@ export function planLocalSeeds(seedFiles, seedApplied, migApplied, opt) {
   if (opt.noLocalSeed) return { run, done, skipped, mismatched };
   const explicit = new Set(opt.localSeed || []);
   for (const def of LOCAL_SEEDS) {
-    if (!def.auto && !explicit.has(def.id)) continue;
+    if (explicit.size ? !explicit.has(def.id) : !def.auto) continue;
     const f = byId.get(def.id);
     if (!f) { skipped.push({ id: def.id, reason: `시드 파일(${def.file})이 없습니다` }); continue; }
     const missing = def.requires.filter((v) => !migApplied.has(v));
@@ -658,7 +663,7 @@ export async function markLocalSeeds(ctx, io, log = console.log, err = console.e
   const targets = [], updates = [];
   for (const id of opt.markLocalSeed) {
     const def = LOCAL_SEEDS.find((d) => d.id === id);
-    if (!def.record || !def.probe) { err(`중단: ${id} 는 기록 없이 매번 실행하는 스위치라 기록할 수 없습니다(--mark-local-seed 는 L01·L03·L04·L05 만).`); return 2; }
+    if (!def.record || !def.probe) { err(`중단: ${id} 는 기록 없이 매번 실행하는 스위치라 기록할 수 없습니다(--mark-local-seed 는 L01·L03·L04·L05·L06·L07 만).`); return 2; }
     const f = byId.get(id);
     if (!f) { err(`중단: 시드 파일(${def.file})이 없습니다.`); return 2; }
     const rec = seedApplied.get(id);

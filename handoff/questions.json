@@ -12662,10 +12662,10 @@
       "next": "NEXT 204",
       "options": ["해당 건의 영업 담당자와 담당 팀장·부장만", "해당 기관 종류를 맡은 소관 팀 영업 직원까지", "모든 영업 직원에게 허용하고 담당자에게 알림"],
       "recommend": "해당 건의 영업 담당자와 담당 팀장·부장만",
-      "status": "answered",
+      "status": "done",
       "answer": "해당 건의 영업 담당자와 담당 팀장·부장만",
       "answeredAt": "2026-12-16",
-      "appliedRef": ""
+      "appliedRef": "kgi-ggreport-web/src/main/java/com/kbstar/kgi/ggreport/web/service/NoticeDeadlineAccess.java; handoff/agents/runs/2026-12-17_cloud_NEXT204_teams.md"
     },
     {
       "id": "Q-2026-12-16-cloud-notice-deadline-unassigned",
@@ -12674,10 +12674,10 @@
       "next": "NEXT 204",
       "options": ["담당 배정 전 입력 금지", "소관 팀장·부장 입력", "소관 팀 영업 직원도 입력"],
       "recommend": "담당 배정 전 입력 금지",
-      "status": "open",
-      "answer": "",
-      "answeredAt": "",
-      "appliedRef": ""
+      "status": "done",
+      "answer": "소관 팀 영업 직원도 허용",
+      "answeredAt": "2026-12-16",
+      "appliedRef": "kgi-ggreport-web/src/main/java/com/kbstar/kgi/ggreport/web/service/NoticeDeadlineAccess.java; handoff/agents/runs/2026-12-17_cloud_NEXT204_teams.md"
     }
   ]
 }

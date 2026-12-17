@@ -882,3 +882,15 @@ Python은 안정 정렬 + 마이크로초라 동률이 사실상 없었지만 JD
 - 다음 세션 시작점·열린 항목: `handoff/START.md` → `handoff/NEXT.md`
 - 날짜별 작업 기록: `handoff/YYYY-MM-DD_summary.md`
 - 사람이 보는 주간 이력(매주 금요일 PM 갱신): `docs/pm_history/index.html`
+
+#### L06 — 기존 로컬 가상 영업 계정의 팀 누락 보정
+
+L01 미적용 DB에서 기존 가상 영업 계정 8명의 누락 팀만 채워야 할 때 `node kgi-ggreport-web/tools/db/apply-mysql.mjs --local-seed L06`을 실행한다. `--dry-run`으로 먼저 확인할 수 있다. **`--local-seed`를 명시하면 선택한 시드만 실행**하며, 옵션 없는 자동 시드 동작은 그대로다. L06은 자동 실행하지 않으며 080·081·082만 필요하다. 신규 사용자·결재선·범위 스위치와 기존의 다른 팀 배정은 바꾸지 않는다. L01을 적용한 것으로 기록하지 않는다. 가상 계정·직무·조직 확인 또는 기존 배정이 다르면 중단한다. 적용 전 해당 8명 소속을 백업한다. 적용 기록은 L06으로 남고 `--status`에 표시되며 `--mark-local-seed L06`은 8명 전체 배정이 맞을 때만 허용된다.
+
+이 시드는 **운영 DB에 적용하지 않는다**. Oracle 로컬 시험 DB용 동일 SQL은 `src/test/resources/db-local/oracle/L06_org_existing_teams.sql`이며 SQL*Plus에서 `WHENEVER SQLERROR EXIT FAILURE ROLLBACK` 설정 후 실행한다(MySQL 전용 apply 도구로 Oracle을 실행하지 않는다). 번호 마이그레이션·기존 시드는 변경하지 않았다.
+
+#### L07 — 기존 로컬 가상 영업부장의 부서 누락 보정
+
+`node kgi-ggreport-web/tools/db/apply-mysql.mjs --local-seed L07 --dry-run`으로 확인한 뒤 `--dry-run` 없이 적용한다. L01에서 정한 가상 영업부장 2674805의 빈 부서만 D_INST_SALES로 채운다. 가상 이름·직무·활성 부서와 기존 소속을 검사하고 다른 소속이면 중단한다. 자동 실행하지 않으며 080·081·082가 필요하다. L07 기록·상태·전체 적용 흔적 검사를 지원한다. **운영 DB에 적용하지 않는다.** Oracle 로컬 SQL은 `src/test/resources/db-local/oracle/L07_org_existing_head.sql`이며 L06과 동일하게 SQL*Plus 오류 시 롤백 설정 후 실행한다.
+
+이 보정은 1473958 등 다른 옛 계정의 역할을 바꾸지 않는다. 부서가 없는 기존 계정은 담당 부장 권한을 추정해서 부여하지 않으며, 전체 조직 시드 적용이나 정식 계정 관리로 별도 정리해야 한다.

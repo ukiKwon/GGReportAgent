@@ -401,7 +401,7 @@ test('--local-seed L02: 명시하면 실행하되 기록은 없고, 매번 실�
   assert.equal(io.ran.length, 2);   // 백필 + L02
   assert.ok(!io.queries.some((q) => /INSERT INTO SCHEMA_MIGRATION/.test(q)));
   const plan = planLocalSeeds(seedFiles, new Map(), ALL_MIG, { localSeed: ['L02'] });
-  assert.deepEqual(plan.run.map((r) => r.def.id), ['L01', 'L03', 'L05', 'L02']);   // L01·L03·L05 는 자동 대상(L04 는 115 필요) + L02 명시
+  assert.deepEqual(plan.run.map((r) => r.def.id), ['L02']);   // 명시한 시드만 실행
   assert.ok(!plan.run.some((r) => r.def.id === 'L09'));
 });
 
@@ -619,4 +619,52 @@ test('L04: 115 가 없으면 건너뛰고, 있으면 L01·L03 뒤에 돈다. 두
   assert.equal(my, ora);
   assert.match(my, /UPDATE USERS SET ORG_UNIT_CD = 'T_BIZ_UNIV'.*EMP_NO IN \('5823617', '2537194'\);/);
   assert.match(my, /UPDATE USERS SET APPROVER_EMP_NO = '7315862', APPROVER_MANUAL = 1 WHERE EMP_NO = '6942815';/);
+});
+
+
+test('L06: 명시한 보정만 실행, 8명 전체 팀을 검사하며 두 방언은 같은 문장', () => {
+  const def = LOCAL_SEEDS.find(d => d.id === 'L06');
+  assert.equal(def.auto, false); assert.equal(def.record, true);
+  assert.deepEqual(def.requires, ['080', '081', '082']);
+  assert.deepEqual(planLocalSeeds(seedFiles, new Map(), ALL_MIG, { localSeed: ['L06'] }).run.map(r => r.def.id), ['L06']);
+  assert.ok(!planLocalSeeds(seedFiles, new Map(), ALL_MIG, {}).run.some(r => r.def.id === 'L06'));
+  const read = d => normalizeSql(readFileSync(RES(`test/resources/db-local/${d}/L06_org_existing_teams.sql`), 'utf8'));
+  const my = read('mysql').replace('SET NAMES utf8mb4;\n', '');
+  assert.equal(my, read('oracle'));
+  assert.match(my, /AND ORG_UNIT_CD IS NULL;/);
+  assert.match(my, /ORG_UNIT_CD IS NOT NULL AND ORG_UNIT_CD <> CASE/);
+  for (const id of ['2189346','3361829','3918264','5047192','5640327','5934710','7742059','8470251']) {
+    assert.ok(def.probe.includes(id)); assert.ok(my.includes(id));
+  }
+  assert.match(def.probe, /\)=8,1,0/);
+});
+
+test('L06: 미적용·이미 적용·흔적 부족 시 기록 거부', async () => {
+  const c = ctx({ opt: { localSeed: ['L06'] } });
+  const io = fakeIo();
+  assert.equal(await applyLocalSeeds(c, io, silent, silent), 0);
+  assert.equal(io.ran.length, 1);
+  assert.match(io.queries[0], /'L06','L06_org_existing_teams.sql'/);
+  assert.deepEqual(planLocalSeeds(seedFiles, new Map([['L06', { checksum: SHA }]]), ALL_MIG, {localSeed: ['L06']}).done, ['L06']);
+  const absent = fakeIo({ probe: '0' });
+  assert.equal(await markLocalSeeds(ctx({ opt: { markLocalSeed: ['L06'] } }), absent, silent, silent), 2);
+  assert.equal(absent.queries.length, 1);
+});
+
+
+test('L07: 가상 영업부장 빈 부서만 보정, 명시 실행과 두 방언 일치', async () => {
+  const def = LOCAL_SEEDS.find(d => d.id === 'L07');
+  assert.equal(def.auto, false); assert.equal(def.record, true);
+  assert.deepEqual(def.requires, ['080', '081', '082']);
+  assert.deepEqual(planLocalSeeds(seedFiles, new Map(), ALL_MIG, { localSeed: ['L07'] }).run.map(r => r.def.id), ['L07']);
+  assert.ok(!planLocalSeeds(seedFiles, new Map(), ALL_MIG, {}).run.some(r => r.def.id === 'L07'));
+  const read = d => normalizeSql(readFileSync(RES(`test/resources/db-local/${d}/L07_org_existing_head.sql`), 'utf8'));
+  const my = read('mysql').replace('SET NAMES utf8mb4;\n', '');
+  assert.equal(my, read('oracle'));
+  assert.match(my, /WHERE EMP_NO='2674805' AND ORG_UNIT_CD IS NULL;/);
+  assert.match(my, /ORG_UNIT_CD IS NOT NULL AND ORG_UNIT_CD <> 'D_INST_SALES'/);
+  assert.match(def.probe, /EMP_NO='2674805' AND ROLE='영업부장' AND ORG_UNIT_CD='D_INST_SALES'/);
+  const io = fakeIo({ probe: '0' });
+  assert.equal(await markLocalSeeds(ctx({ opt: { markLocalSeed: ['L07'] } }), io, silent, silent), 2);
+  assert.equal(io.queries.length, 1);
 });

@@ -47,8 +47,8 @@ public class NoticeRoundController {
 
     @GetMapping("/institutions/{institutionId}/notice-rounds")
     public Map<String, Object> history(@PathVariable String institutionId, HttpServletRequest req) {
-        guard.require(req, VIEW_MENU);
-        return rounds.history(institutionId);
+        Actor actor = guard.require(req, VIEW_MENU);
+        return rounds.history(institutionId, actor.getEmpNo());
     }
 
     @PostMapping("/institutions/{institutionId}/notice-rounds/judgments")

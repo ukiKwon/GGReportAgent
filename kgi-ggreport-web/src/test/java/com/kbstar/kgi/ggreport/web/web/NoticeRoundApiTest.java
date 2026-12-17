@@ -57,6 +57,7 @@ public class NoticeRoundApiTest {
     @Before
     public void anchor() {
         setLastBid("2022-10-18");
+        com.kbstar.kgi.ggreport.web.support.TestTeams.assignLocal(jdbc, SALES, SALES2, LEAD);
     }
 
     // ── 도구 ─────────────────────────────────────────────────────────────
@@ -996,6 +997,7 @@ public class NoticeRoundApiTest {
         jdbc.update("INSERT INTO BID_ASSIGN_CASE (BID_CASE_ID, GROUP_VER, CREATED_BY, CREATED_AT, UPDATED_BY, UPDATED_AT) VALUES ('nr-test-case', 1, ?, ?, ?, ?)",
                 SALES, "2026-12-04T00:00:00+09:00", SALES, "2026-12-04T00:00:00+09:00");
         jdbc.update("INSERT INTO BID_ASSIGNMENT (BID_CASE_ID, EMP_NO, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT) VALUES ('nr-test-case', ?, 1, ?, '2026-12-04T00:00:00+09:00')", SALES2, SALES);
+        jdbc.update("INSERT INTO BID_ASSIGNMENT (BID_CASE_ID, EMP_NO, ACTIVE_YN, ASSIGNED_BY, ASSIGNED_AT) VALUES ('nr-test-case', ?, 1, ?, '2026-12-04T00:00:00+09:00')", SALES, SALES);
         String content = bodyP(null, 0, "DELAYED", "게시판 공고 없음", per(day(10), false, day(30), false), false);
         MvcResult r = save(SALES, "save", INST, content);
         assertEquals(409, r.getResponse().getStatus());

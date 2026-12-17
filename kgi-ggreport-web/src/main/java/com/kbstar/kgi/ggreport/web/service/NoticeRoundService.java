@@ -56,6 +56,7 @@ public class NoticeRoundService {
     static final int HISTORY_ROUNDS = 20;
     static final int HISTORY_LOGS = 200;
 
+    private final NoticeDeadlineAccess deadlineAccess;
     private final NoticeRoundMapper mapper;
     private final PrepMapper preps;
     private final SysUserMapper users;
@@ -63,7 +64,8 @@ public class NoticeRoundService {
     private final NotificationCommandService notes;   // 12-16 공고 기간 수정 쪽지(활성 담당자에게, 값·의견 없음)
 
     public NoticeRoundService(NoticeRoundMapper mapper, PrepMapper preps, SysUserMapper users, PermissionService permissions,
-                              NotificationCommandService notes) {
+                              NotificationCommandService notes, NoticeDeadlineAccess deadlineAccess) {
+        this.deadlineAccess = deadlineAccess;
         this.mapper = mapper;
         this.preps = preps;
         this.users = users;
@@ -185,7 +187,7 @@ public class NoticeRoundService {
     }
 
     @Transactional(readOnly = true)
-    public Map<String, Object> history(String instRaw) {
+    public Map<String, Object> history(String instRaw, String empNo) {
         String inst = requireInstId(instRaw);
         NoticeInstRef ref = mapper.selectInstitution(inst);
         if (ref == null) {
@@ -220,6 +222,7 @@ public class NoticeRoundService {
             rounds.add(m);
         }
         Map<String, Object> out = new LinkedHashMap<String, Object>();
+        out.put("can_edit_deadline", canJudge(empNo) && deadlineAccess.canEdit(empNo, inst));
         out.put("institution_id", inst);
         out.put("rounds", rounds);
         out.put("truncated", truncated);
@@ -284,8 +287,14 @@ public class NoticeRoundService {
         }
         List<String> active = preps.selectActiveMainStatesByInstitution(inst);   // NEXT 125 S3b — 금고 건만
         String activeState = active.isEmpty() ? null : active.get(0);
-        // 12-16 security 상-1: 기록의 공고 마감이 바뀌면 그 기관 진행 중 금고 건의 공식 마감이 바뀐다 — 담당이 아닌 영업원도 저장할 수 있으므로 같은 확인 패턴(문구에 값 없음)
+        // 공고 마감은 진행 중 금고 건의 공식 마감에도 반영된다. 권한 검사 뒤 확인 패턴을 적용한다(문구에 값 없음).
         boolean endChanged = NoticeRoundRules.endChanged(cur, p);
+        if (endChanged && !deadlineAccess.canEdit(actor.getEmpNo(), inst)) {
+            Map<String, Object> denied = new LinkedHashMap<String, Object>();
+            denied.put("code", "NOTICE_DEADLINE_FORBIDDEN");
+            denied.put("message", "공고 마감일은 담당 영업 직원과 담당 팀장·부장만 변경할 수 있습니다. 담당자가 없으면 소관 팀에서 변경할 수 있습니다.");
+            throw ApiException.withDetail(403, denied);
+        }
         boolean ends = NoticeRoundRules.ends(p.status);
         if ((ends || endChanged) && activeState != null && !NoticeUiIds.SAVE_CONFIRMED.equals(ui.getButton())) {
             Map<String, Object> d = new LinkedHashMap<String, Object>();

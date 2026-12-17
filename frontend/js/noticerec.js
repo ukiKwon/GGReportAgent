@@ -217,6 +217,7 @@
       return f ? { kind: 'field', field: f, msg: m } : { kind: 'alert', msg: m };
     }
     if (s === 401) return { kind: 'alert', msg: '로그인이 끝났습니다. 다시 로그인한 뒤 저장하세요. 적은 내용은 이 화면을 떠나기 전까지 남아 있습니다.', auth: true };
+    if (s === 403 && d && d.code === 'NOTICE_DEADLINE_FORBIDDEN') return { kind: 'alert', msg: d.message || '이 기관의 마감일을 변경할 권한이 없습니다. 담당자와 소관 팀을 확인하세요.', reload: true };
     if (s === 403) return { kind: 'alert', msg: '공고 상태 기록은 영업팀만 저장할 수 있습니다.', recheck: true, auth: true };
     if (s === 409 && d) {
       if (d.code === 'NO_BID_CLOSED') return { kind: 'alert', msg: nr.CLOSED_LINE, reload: true };   // 서버가 닫힌 회차의 새 저장을 거부
@@ -261,19 +262,20 @@
 
   // 공고 기간(선택) 한 줄 — 시안 2안(docs/design/2026-12-16_공고기간_시안.html). 공고 난 기관은 시작·마감, 공고 전은 '공고 예정일' 시작 한 칸.
   // 미정을 고르면 그 날짜 칸이 꺼지고 값이 비워진다(되살리는 일은 dashboard가 draft.fromKeep·toKeep으로). 설명 문장은 두지 않는다(규칙집에만).
-  function sideHtml(P, key, d, busy, errs, label, srLabel) {
+  function sideHtml(P, key, d, busy, errs, label, srLabel, reasonId) {
     const tbd = !!d[key + 'Tbd'], id = P + 'db-rec-' + key;
     return '<span class="side">' + (srLabel ? '<label class="sr-only" for="' + id + '">' + esc(srLabel) + '</label>' : '<label for="' + id + '">' + esc(label) + '</label>') +
-      '<input type="date" id="' + id + '" value="' + esc(tbd ? '' : (d[key] || '')) + '"' + (tbd ? ' disabled' : '') + (busy ? ' readonly' : '') + inv(errs[key]) + ' aria-describedby="' + id + '-err">' +
-      '<label class="db-rec-tbd"><input type="checkbox" id="' + id + '-tbd"' + (tbd ? ' checked' : '') + (busy ? ' disabled' : '') + '><span class="sr-only">' + esc(label) + ' </span><span>미정</span></label></span>';
+      '<input type="date" id="' + id + '" value="' + esc(tbd ? '' : (d[key] || '')) + '"' + (tbd ? ' disabled' : '') + (busy ? ' readonly' : '') + inv(errs[key]) + ' aria-describedby="' + id + '-err' + (reasonId ? ' ' + reasonId : '') + '">' +
+      '<label class="db-rec-tbd"><input type="checkbox" id="' + id + '-tbd"' + (tbd ? ' checked' : '') + (busy ? ' disabled' : '') + (reasonId ? ' aria-describedby="' + reasonId + '"' : '') + '><span class="sr-only">' + esc(label) + ' </span><span>미정</span></label></span>';
   }
-  function termHtml(P, it, d, busy, errs) {
-    const pre = !(it && it.notice), lid = P + 'db-rec-term-l';
+  function termHtml(P, it, d, busy, errs, canEditDeadline) {
+    const pre = !(it && it.notice), lid = P + 'db-rec-term-l', reasonId = !canEditDeadline ? P + 'db-rec-deadline-help' : '';
     const name = pre ? '공고 예정일' : '공고 기간';
     return '<span class="l" id="' + lid + '">' + name + req('opt') + '</span><div><div class="db-rec-term" role="group" aria-labelledby="' + lid + '">' +
       (pre ? sideHtml(P, 'from', d, busy, errs, '공고 예정일', '공고 예정일')
-        : sideHtml(P, 'from', d, busy, errs, '시작') + '<span class="sep" aria-hidden="true">~</span>' + sideHtml(P, 'to', d, busy, errs, '마감')) +
-      '</div>' + errP(P, 'from', errs.from) + (pre ? '' : errP(P, 'to', errs.to)) + '</div>';
+        : sideHtml(P, 'from', d, busy, errs, '시작') + '<span class="sep" aria-hidden="true">~</span>' + sideHtml(P, 'to', d, busy || !canEditDeadline, errs, '마감', null, reasonId)) +
+      '</div>' + (!pre && !canEditDeadline ? '<p class="db-rec-help" id="' + reasonId + '">마감일은 담당 영업 직원과 담당 팀장·부장이 변경합니다. 담당 미배정 기관은 소관 팀에서 입력할 수 있습니다.</p>' : '') +
+      errP(P, 'from', errs.from) + (pre ? '' : errP(P, 'to', errs.to)) + '</div>';
   }
 
   function formHtml(it, v, cur) {
@@ -288,7 +290,7 @@
       '<span class="l full" id="' + P + 'db-rec-state-l">담당자 확인' + req('req') + '</span>' +
       '<div class="full"><div class="db-rec-seg" role="radiogroup" aria-labelledby="' + P + 'db-rec-state-l" aria-required="true"' + inv(errs.status) + ' aria-describedby="' + P + 'db-rec-state-help ' + P + 'db-rec-state-err">' + radios + '</div>' +
       '<p class="db-rec-help" id="' + P + 'db-rec-state-help" aria-live="polite">' + esc(def ? def.help : '') + '</p>' + errP(P, 'state', errs.status) + '</div>';
-    h += termHtml(P, it, d, busy, errs);
+    h += termHtml(P, it, d, busy, errs, !!(v.hist && v.hist.can_edit_deadline === true));
     h += '<label class="l" for="' + P + 'db-rec-op">담당자 의견' + req(n.opinion) + '</label><div><textarea id="' + P + 'db-rec-op" rows="3" placeholder="무엇을 보고 판단했는지 적으세요. 예: 10-20 재공고 게시판 확인"' +
       (n.opinion === 'req' ? ' aria-required="true"' : '') + inv(errs.opinion) + ' aria-describedby="' + P + 'db-rec-op-err"' + ro + '>' + esc(d.opinion || '') + '</textarea>' + errP(P, 'op', errs.opinion) + '</div>';
     h += '<p class="db-rec-who full">' + (v.who ? '기록자 ' + esc(v.who) + '(로그인 사용자)' : '기록자는 로그인 사용자입니다') + ' · 저장하면 지금 시각과 함께 이력에 남습니다.</p>';

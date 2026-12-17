@@ -581,14 +581,14 @@ test('formHtml: 공고 진행 기관은 시작·마감, 공고 전은 \'공고 �
   assert.ok(pre.includes('<span class="l" id="db-rec-term-l">공고 예정일<span class="req">(선택)</span></span>') && pre.includes('id="db-rec-from"') && !pre.includes('id="db-rec-to"'));
   assert.ok(pre.includes('<label class="sr-only" for="db-rec-from">공고 예정일</label>') && pre.includes('<span class="sr-only">공고 예정일 </span><span>미정</span>'));
   const itN = { date: '2026-11-16', notice: true, phase: 'unknown' };
-  const nt = nr.sectionHtml(itN, { state: 'ok', canEdit: true, today: '2026-12-16', draft: { status: 'IN_PROGRESS', opinion: '', from: '2026-11-16', fromTbd: false, to: '', toTbd: true } });
+  const nt = nr.sectionHtml(itN, { state: 'ok', canEdit: true, hist: { can_edit_deadline: true }, today: '2026-12-16', draft: { status: 'IN_PROGRESS', opinion: '', from: '2026-11-16', fromTbd: false, to: '', toTbd: true } });
   assert.ok(nt.includes('공고 기간<span class="req">(선택)</span>') && nt.includes('role="group" aria-labelledby="db-rec-term-l"'));
   assert.ok(nt.includes('<input type="date" id="db-rec-from" value="2026-11-16" aria-describedby="db-rec-from-err">'));
   assert.ok(nt.includes('<input type="date" id="db-rec-to" value="" disabled aria-describedby="db-rec-to-err">') && nt.includes('<input type="checkbox" id="db-rec-to-tbd" checked>'));
   assert.ok(nt.includes('<span class="sr-only">시작 </span><span>미정</span>') && nt.includes('<span class="sr-only">마감 </span><span>미정</span>') && nt.includes('<span class="sep" aria-hidden="true">~</span>'));
   assert.ok(nt.indexOf('db-rec-state-l') < nt.indexOf('db-rec-term-l') && nt.indexOf('db-rec-term-l') < nt.indexOf('for="db-rec-op"'));   // 상태 다음, 의견 앞
   assert.ok(!nt.includes('db-rec-term-help') && !nt.includes('비운 칸은'));                                              // 도움말 문장 없음(규칙집으로)
-  const er = nr.sectionHtml(itN, { state: 'ok', canEdit: true, today: '2026-12-16', draft: { status: 'IN_PROGRESS', opinion: '', from: '2026-11-16', fromTbd: false, to: '2026-11-10', toTbd: false },
+  const er = nr.sectionHtml(itN, { state: 'ok', canEdit: true, hist: { can_edit_deadline: true }, today: '2026-12-16', draft: { status: 'IN_PROGRESS', opinion: '', from: '2026-11-16', fromTbd: false, to: '2026-11-10', toTbd: false },
     errs: { to: '마감일을 시작일(2026-11-16)과 같은 날이나 그 뒤로 고르세요.' } });
   assert.ok(/id="db-rec-to" value="2026-11-10" aria-invalid="true"/.test(er) && er.includes('id="db-rec-to-err">') && er.includes('마감일을 시작일(2026-11-16)과 같은 날이나 그 뒤로 고르세요.') && !/id="db-rec-from"[^>]*aria-invalid/.test(er));
   // id·참조: 접두사 dm-에서도 같은 html 안의 id만 가리킨다
@@ -599,6 +599,25 @@ test('formHtml: 공고 진행 기관은 시작·마감, 공고 전은 \'공고 �
   // 저장 중에는 날짜·체크가 잠긴다
   const busy = nr.sectionHtml(itN, { state: 'ok', canEdit: true, today: '2026-12-16', busy: true });
   assert.ok(/id="db-rec-from" value=""[^>]* readonly/.test(busy) && /id="db-rec-from-tbd"[^>]* disabled/.test(busy));
+});
+
+test('마감 권한: 서버 허용 때만 마감·미정 변경, 시작·의견·상태 기록은 유지', () => {
+  const it = { notice: true, phase: 'unknown' };
+  const view = { state: 'ok', canEdit: true, draft: { status: 'IN_PROGRESS', opinion: '확인', from: '2026-11-01', to: '2026-12-20' } };
+  for (const hist of [null, {}, { can_edit_deadline: false }]) {
+    const h = nr.sectionHtml(it, Object.assign({}, view, { hist }));
+    assert.match(h, /id="db-rec-to"[^>]* readonly/);
+    assert.match(h, /id="db-rec-to-tbd"[^>]* disabled/);
+    assert.doesNotMatch(h, /id="db-rec-from"[^>]* readonly/);
+    assert.doesNotMatch(h, /id="db-rec-op"[^>]* readonly/);
+    assert.doesNotMatch(h, /id="db-rec-save"[^>]* disabled/);
+    assert.match(h, /담당 미배정 기관은 소관 팀/);
+  }
+  const allowed = nr.sectionHtml(it, Object.assign({}, view, { hist: { can_edit_deadline: true } }));
+  assert.doesNotMatch(allowed, /id="db-rec-to"[^>]* readonly/);
+  assert.doesNotMatch(allowed, /id="db-rec-to-tbd"[^>]* disabled/);
+  const denied = nr.outcome({ status: 403, body: { detail: { code: 'NOTICE_DEADLINE_FORBIDDEN', message: '담당 권한이 바뀌었습니다.' } } });
+  assert.deepStrictEqual(denied, { kind: 'alert', msg: '담당 권한이 바뀌었습니다.', reload: true });
 });
 
 test('기록 이력: 공고 기간이 바뀐 로그는 한 줄 더 보인다', () => {
