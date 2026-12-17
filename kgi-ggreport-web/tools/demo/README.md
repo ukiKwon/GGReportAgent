@@ -42,3 +42,12 @@ python kgi-ggreport-web/tools/demo/compare_task_board.py --base http://localhost
 ```sh
 python -m unittest discover -s kgi-ggreport-web/tools/demo -p 'test_compare_task_board.py'
 ```
+
+
+## 남은 제안서 작업·제출·이력 이어가기
+
+`demo_history_workflow.md`의 실행 계획과 `resume_demo_history.py`를 사용한다. 기존 `seed_demo_progress.py`를 다시 실행하여 같은 기관의 새 건을 만들지 않는다. 새 도구는 기본 읽기 전용이며, 명시된 기존 진행 건과 실제 협업 계정으로만 일반 API를 진행한다. 배정 승인·파일 업로드·전산/영업 결재·제출 확인을 건너뛰지 않는다. 기존 종료 건을 재개하지 않는다.
+
+원래 Windows PC의 현재 DB·계정·결재자는 Cloud와 별개다. 원래 PC에서 계획을 확인한 다음 적용해야 그 PC의 작업·이력이 바뀐다. Cloud의 H2 API 시험은 정상 처리 경로 검증이며 원래 PC 적용 증거가 아니다. 샘플 첨부는 가상 자료이고 실제 기관의 제출 문서로 사용하지 않는다.
+
+`sample_reassignment_plan.md`와 `sample_reassignment_audit.py`는 과거 제안된 샘플 5건의 **읽기 전용** 조사용이다. 이번 도구가 L02를 켜거나 담당자·과거 감사 기록을 덮어쓰지 않는다. 대리 Z의 목록 정리는 위 시연 필터를 사용한다. 새 DDL·시드·마이그레이션은 없으므로 apply-mysql 및 Oracle 마이그레이션에 추가할 번호도 없다. 기존 데이터 변경은 정식 API가 처리한다.
