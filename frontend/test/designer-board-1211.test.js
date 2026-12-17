@@ -136,6 +136,14 @@ test('boardHtml: 열 7개, 열기 열·내 상태 필터 없음, 범위 토글�
   assert.match(dg.boardHtml(PAYLOAD, 'team', TODAY, null), /data-scope="team" aria-pressed="true"/);
 });
 
+test('시연 범위 안내는 서버가 허용한 우리 팀 목록에서만 보인다', function () {
+  const payload = Object.assign({}, PAYLOAD, { demo_scope: true });
+  assert.match(dg.boardHtml(payload, 'team', TODAY, null), /시연 범위: 내 제안 준비 현황의 공공기관팀 건/);
+  assert.doesNotMatch(dg.boardHtml(payload, 'mine', TODAY, null), /시연 범위:/);
+  assert.doesNotMatch(dg.boardHtml(PAYLOAD, 'team', TODAY, null), /시연 범위:/);
+  assert.doesNotMatch(dg.boardHtml(Object.assign({}, PAYLOAD, { demo_scope: 'true' }), 'team', TODAY, null), /시연 범위:/);
+});
+
 test('boardHtml: 내 파트 열, 담당 이름(나·담당 없음), 마감, 결재 두 줄, 작업 상태 설명', function () {
   const h = dg.boardHtml(PAYLOAD, 'mine', TODAY, null);
   assert.match(h, /<th scope="col" class="me">영업부서<span class="tb-me-tag">내 파트<\/span><\/th>/);

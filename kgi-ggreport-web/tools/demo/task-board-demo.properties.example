@@ -1,0 +1,7 @@
+# 원래 시연 PC의 git 미추적 config/application.properties에 아래 두 키만 반영한다.
+# 이 예시 파일 자체를 운영 설정이나 config-envs에 복사하지 않는다.
+ggreport.demo.task-board.enabled=true
+ggreport.demo.task-board.emp-no=1655734
+
+# 되돌리기: enabled=false로 바꾼 뒤 시연 서버 재기동.
+# 기존 작업·결재·첨부·이력 데이터는 이 옵션으로 변경되지 않는다.

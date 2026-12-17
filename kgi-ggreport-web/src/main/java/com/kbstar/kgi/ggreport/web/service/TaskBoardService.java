@@ -62,13 +62,15 @@ public class TaskBoardService {
     private final OrgScope org;
     private final BidAssignmentService assignments;
 
+    private final DemoTaskBoardScope demoScope;
     private final ExtCheckMapper extChecks;
     private final PrepPlanMapper plans;
     private final ProposalFinals finals;   // NEXT 196 — 이력 스냅샷의 목표 건 판정
     private final NoticeRoundService noticeRounds;   // 12-16 공고 상태 기록 담당 마감(제출 마감 병합)
 
     public TaskBoardService(TaskBoardMapper mapper, SysUserMapper users, OrgScope org, BidAssignmentService assignments,
-                            ExtCheckMapper extChecks, PrepPlanMapper plans, ProposalFinals finals, NoticeRoundService noticeRounds) {
+                            ExtCheckMapper extChecks, PrepPlanMapper plans, ProposalFinals finals, NoticeRoundService noticeRounds, DemoTaskBoardScope demoScope) {
+        this.demoScope = demoScope;
         this.noticeRounds = noticeRounds;
         this.finals = finals;
         this.extChecks = extChecks;
@@ -105,13 +107,16 @@ public class TaskBoardService {
                 teamRows.add(r);
             }
         }
+        teamRows = demoScope.filter(me, teamRows);
         List<TaskBoardFacts.Row> pick = SCOPE_TEAM.equals(s) ? teamRows : mine;
         Facts f = load(pick);
         List<Map<String, Object>> items = new ArrayList<Map<String, Object>>();
         for (TaskBoardFacts.Row r : pick) {
             items.add(item(me, team, r, f, dir, caseDepts, null));
         }
-        return finish(s, team, false, mine.size(), teamRows.size(), items);
+        Map<String,Object> out = finish(s, team, false, mine.size(), teamRows.size(), items);
+        out.put("demo_scope", demoScope.applies(me) && SCOPE_TEAM.equals(s));
+        return out;
     }
 
     /** 읽기 전용 행 — anchor 행·그 행 파트·건 전체가 범위인가(false = 본부장의 IT 근거만 → 전산 칩만). */

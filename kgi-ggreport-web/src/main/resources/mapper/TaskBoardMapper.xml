@@ -9,7 +9,7 @@
   <select id="selectRows" resultType="com.kbstar.kgi.ggreport.web.dto.TaskBoardFacts$Row" flushCache="true">
     <bind name="retiredTeam" value="@com.kbstar.kgi.ggreport.web.support.Teams@RETIRED_TASK_TEAM"/>
     SELECT T.TASK_ID, T.TEAM, T.STATUS, T.BID_CASE_ID, T.SEQ_NO,
-           B.INSTITUTION_ID, I.NAME_KO AS INSTITUTION_NAME, I.STAGE,
+           B.INSTITUTION_ID, I.NAME_KO AS INSTITUTION_NAME, I.TYPE AS INSTITUTION_TYPE, I.STAGE,
            COALESCE(B.CONFIRMED_DATE, B.EXPECTED_DATE) AS BID_DATE, B.SCHEDULE_CONFIDENCE, B.BID_SUBJECT_CD,
            CASE WHEN W.BID_CASE_ID IS NULL OR W.ORIGIN_CD = 'GOAL' THEN 1 ELSE 0 END AS GOAL_CASE,
            CASE WHEN W.BID_CASE_ID IS NOT NULL AND W.ORIGIN_CD = 'GOAL' THEN 1 ELSE 0 END AS PREP_GOAL,
@@ -40,7 +40,7 @@
   <select id="selectViewRows" resultType="com.kbstar.kgi.ggreport.web.dto.TaskBoardFacts$Row" flushCache="true">
     <bind name="retiredTeam" value="@com.kbstar.kgi.ggreport.web.support.Teams@RETIRED_TASK_TEAM"/>
     SELECT T.TASK_ID, T.TEAM, T.STATUS, T.BID_CASE_ID, T.SEQ_NO,
-           B.INSTITUTION_ID, I.NAME_KO AS INSTITUTION_NAME, I.STAGE,
+           B.INSTITUTION_ID, I.NAME_KO AS INSTITUTION_NAME, I.TYPE AS INSTITUTION_TYPE, I.STAGE,
            COALESCE(B.CONFIRMED_DATE, B.EXPECTED_DATE) AS BID_DATE, B.SCHEDULE_CONFIDENCE, B.BID_SUBJECT_CD,
            1 AS GOAL_CASE, CASE WHEN W.BID_CASE_ID IS NOT NULL AND W.ORIGIN_CD = 'GOAL' THEN 1 ELSE 0 END AS PREP_GOAL, W.STATE_CD AS PREP_STATE_CD, 0 AS IS_MINE
       FROM TASKS T

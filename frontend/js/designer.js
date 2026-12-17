@@ -410,7 +410,9 @@
     const tools = p.read_only === true
       ? '<p class="tb-scopeline">' + READONLY_SCOPE_LINE + '</p>'
       : '<div class="tb-seg" role="group" aria-label="보는 범위">' + scopeBtn('mine', '내 업무') + scopeBtn('team', '우리 팀 업무') + '</div>';
-    return BOARD_SPRITE + '<div class="tb-tools">' + tools + '</div>' +
+    const demoScope = sc === 'team' && p.demo_scope === true
+      ? '<p class="tb-scopeline">시연 범위: 내 제안 준비 현황의 공공기관팀 건 중 제안서 작업이 있는 건</p>' : '';
+    return BOARD_SPRITE + '<div class="tb-tools">' + tools + demoScope + '</div>' +
       '<div class="tb-w"><table class="tb"><caption class="sr-only">' +
       (sc === 'team' ? '우리 팀 제안서 작업' : '내가 배정된 제안서 작업') + ', 제출 마감이 가까운 순서</caption>' +
       cols + '<thead><tr>' + head + '</tr></thead>' + (loading ? skel.rowsHtml(designer.SK_COLS, 5) : '<tbody>' + body + '</tbody>') + '</table></div>' + key;

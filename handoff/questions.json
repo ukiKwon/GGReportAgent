@@ -12690,6 +12690,18 @@
       "answer": "법원 5곳 이상",
       "answeredAt": "2026-12-17T07:04",
       "appliedRef": "tools/notice-estimate/audit-samples.mjs; handoff/agents/runs/2026-12-17_cloud_NEXT206_samples.md"
+    },
+    {
+      "id": "Q-2026-12-17-cloud-demo-taskboard-scope",
+      "summary": "우리 팀 업무의 공공 소관 제한을 시연 목록만 적용할지 공통 제품 규칙으로 바꿀지",
+      "askedAt": "2026-12-17T08:39",
+      "next": "NEXT 214",
+      "options": ["대리 Z의 시연 목록만 현재 제안 준비 현황과 맞추기", "공공기관팀 전체의 우리 팀 업무 조회 규칙 변경"],
+      "recommend": "대리 Z의 시연 목록만 현재 제안 준비 현황과 맞추기",
+      "status": "done",
+      "answer": "지금 수행할 새 요청. 대리 Z의 시연 목록만 현재 제안 준비 현황과 맞추기",
+      "answeredAt": "2026-12-17",
+      "appliedRef": "kgi-ggreport-web/src/main/java/com/kbstar/kgi/ggreport/web/service/DemoTaskBoardScope.java; handoff/agents/runs/2026-12-17_cloud_demo_taskboard.md"
     }
   ]
 }

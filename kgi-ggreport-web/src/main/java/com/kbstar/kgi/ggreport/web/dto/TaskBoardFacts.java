@@ -5,7 +5,7 @@ public final class TaskBoardFacts {
     private TaskBoardFacts() { }
 
     public static class Row {
-        private String taskId, team, status, bidCaseId, institutionId, institutionName, bidDate, scheduleConfidence;
+        private String taskId, team, status, bidCaseId, institutionId, institutionName, institutionType, bidDate, scheduleConfidence;
         private int stage, isMine, goalCase; private long seqNo;
         public String getTaskId() { return taskId; } public void setTaskId(String v) { taskId = v; }
         public String getTeam() { return team; } public void setTeam(String v) { team = v; }
@@ -13,6 +13,7 @@ public final class TaskBoardFacts {
         public String getBidCaseId() { return bidCaseId; } public void setBidCaseId(String v) { bidCaseId = v; }
         public String getInstitutionId() { return institutionId; } public void setInstitutionId(String v) { institutionId = v; }
         public String getInstitutionName() { return institutionName; } public void setInstitutionName(String v) { institutionName = v; }
+        public String getInstitutionType(){return institutionType;} public void setInstitutionType(String v){institutionType=v;}
         public String getBidDate() { return bidDate; } public void setBidDate(String v) { bidDate = v; }
         public String getScheduleConfidence() { return scheduleConfidence; } public void setScheduleConfidence(String v) { scheduleConfidence = v; }
         private String bidSubjectCd;
