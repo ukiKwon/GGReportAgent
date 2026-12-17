@@ -61,23 +61,6 @@ test('kindQueueModel: ids를 주면 그 기관만, 확정/추정 합계, 막대 
   assert.strictEqual(dash.kqWidth(0, 0), 0);
 });
 
-test('kindQueueModel demoX(임원 시연용 임시): 5줄 모두 x>=1, 같은 입력엔 같은 값, n·max 재계산, 끄면 실제 값', () => {
-  const m = dash.model([est('지1', 5), est('지2', 50), est('경과', -3)], TODAY);
-  const real = dash.kindQueueModel(m, { today: TODAY, snap: null });
-  const a = dash.kindQueueModel(m, { today: TODAY, snap: null, demoX: true });
-  const b = dash.kindQueueModel(m, { today: TODAY, snap: null, demoX: true });
-  assert.deepStrictEqual(a, b);                                                // 결정적(새로고침해도 같다)
-  a.rows.forEach(r => {
-    assert.ok(r.x >= 1 && r.x <= 5);
-    assert.strictEqual(r.n, r.m1 + r.m3 + r.m6 + r.x);
-  });
-  assert.strictEqual(a.max, Math.max.apply(null, a.rows.map(r => r.n)));
-  assert.deepStrictEqual([a.conf, a.est, a.noticeN], [real.conf, real.est, real.noticeN]);
-  assert.strictEqual(rowOf(real, '지자체').x, 1);                              // demoX 생략·false 면 실제 값
-  assert.strictEqual(rowOf(dash.kindQueueModel(m, { today: TODAY, snap: null, demoX: false }), '법원').x, 0);
-  assert.strictEqual(typeof dash.KQ_DEMO_X, 'boolean');
-});
-
 test('kindQueueHtml: h2 문구, 줄 5개 고정(0곳은 6개월 내 예정 없음), 숫자는 칸 안, aria-label, 월별 막대 흔적 없음, 전환은 canScope일 때만', () => {
   const m = dash.model([est('가', 10), est('경과', -3)], TODAY);
   const q = dash.kindQueueModel(m, { today: TODAY, snap: null });

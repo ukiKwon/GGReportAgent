@@ -154,14 +154,6 @@
     if (!(days >= 0)) return '';
     return days <= 30 ? 'm1' : days <= 91 ? 'm3' : days <= dash.URGENT_DAYS ? 'm6' : '';
   };
-  // [임원 시연용 임시 — false 로 끄면 실제 값. 끌 때 이 블록(KQ_DEMO_X·kqDemoX)과 kindQueueModel 의 demoX 줄·호출부 demoX 를 삭제]
-  // true 이면 '공고 확인 어려움'(x)을 종류 이름으로 시드한 고정 의사난수(1~5)로 5줄 모두 덮어쓴다. 실제 기관 데이터는 건드리지 않는다.
-  dash.KQ_DEMO_X = true;
-  dash.kqDemoX = function (kind) {
-    let h = 7;
-    for (let i = 0; i < kind.length; i++) h = (h * 31 + kind.charCodeAt(i)) % 100003;
-    return (h % 5) + 1;
-  };
   dash.kqWidth = function (n, max) { return max > 0 ? Math.round(n / max * dash.KQ_BAR_MAX * 10) / 10 : 0; };
   // o = { today: Date, snap: 공고 상태 기록(생략=지금 값), ids: null|{기관ID:true}(목표·관심만) } → { rows:[{kind,m1,m3,m6,x,n}], max, conf, est, noticeN }
   dash.kindQueueModel = function (m, o) {
@@ -182,7 +174,6 @@
     ((m && m.upcoming) || []).forEach(function (it) { const s = dash.kqSeg(it.days); if (s) take(it, s); });
     const sp = logic.splitOverdue((m && m.overdue) || [], snap, logic.localDateStr(today));
     sp.pending.concat(sp.delayed).forEach(function (it) { take(it, 'x'); });
-    if (o.demoX === true) rows.forEach(function (r) { r.x = dash.kqDemoX(r.kind); r.n = r.m1 + r.m3 + r.m6 + r.x; });   // 임원 시연용 임시
     let max = 0;
     rows.forEach(function (r) { if (r.n > max) max = r.n; });
     const noticeN = ((m && m.notice) || []).filter(function (it) { return !ids || own.call(ids, String(instId(it.rec))); }).length;   // 목표·관심 보기면 공고 중도 그 기관만 센다
@@ -1332,7 +1323,7 @@
     const el = $('db-tl');
     if (el && M) {
       const ids = st.kqScope === 'mine' ? dash.scopeIds() : null;   // 목표·관심 집합을 못 받았으면 전체로
-      el.innerHTML = dash.kindQueueHtml(dash.kindQueueModel(M, { today: todayDate(), ids: ids, demoX: dash.KQ_DEMO_X }),
+      el.innerHTML = dash.kindQueueHtml(dash.kindQueueModel(M, { today: todayDate(), ids: ids }),
         { canScope: !!dash.scopeIds(), scope: ids ? 'mine' : 'all', updated: M.maxUpdated });
     }
     const asof = $('db-asof');
