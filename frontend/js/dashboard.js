@@ -53,6 +53,8 @@
     const f = logic.noticeEstimate(rec), tip = logic.noticeEstimateTip(f);
     return '<span class="pt-chip est ai" tabindex="0" title="' + esc(tip) + '">AI 추정<span class="sr-only">, ' + esc(tip) + '</span></span> ';
   };
+  // 12-18: AI 추정 근거는 말풍선뿐 아니라 칩 옆 글자로도 보인다(터치·키보드 사용자). tip 은 호출 쪽이 이미 만든 글(이력 tip 또는 why).
+  dash.aiBasisHtml = function (tip) { return tip ? '<div class="db-why">근거 · ' + esc(tip) + '</div>' : ''; };
   dash.nextEstimateHtml = function (rec, basis) {
     const f = basis === 'forecast' ? logic.noticeEstimate(rec) : null;
     const next = f ? { method: f.next_method, observation_count: f.next_observation_count,
@@ -1102,7 +1104,7 @@
         const when = it.unknown ? '<dt>공고 예정일</dt><dd>' + (tbd ? '미정' : logic.effectiveBid(rec).unavailable ? '<span role="status">추정일을 불러오지 못했습니다. 새로 고침해 주세요.</span>' : logic.effectiveBid(rec).basis === 'forecast' ? esc(logic.noticeEstimateMissingLabel(rec)) : chip()) + perNote + '</dd>'
           : it.check ? '<dt>금고 지정 공고일</dt><dd>' + mono(it.date) + ' ' + esc(it.label) + dtNoteHtml(it) + ie.confirmSrcHtml(rec) + '</dd>'
           : it.basis === 'record' ? '<dt>공고 예정일</dt><dd>' + mono(it.date) + perNote + ie.confirmSrcHtml(rec) + '</dd>'
-          : aiBasis ? '<dt>공고 예정일</dt><dd>' + aiTag + mono(it.date) + dash.nextEstimateHtml(rec, it.basis) + perNote + ie.confirmSrcHtml(rec) + '</dd>'
+          : aiBasis ? '<dt>공고 예정일</dt><dd>' + aiTag + mono(it.date) + dash.aiBasisHtml(tip) + dash.nextEstimateHtml(rec, it.basis) + perNote + ie.confirmSrcHtml(rec) + '</dd>'
           : '<dt>공고 예정일</dt><dd>' + mono(it.date) + ' ' + esc(it.label) + ' <span class="db-why">' + why + '</span>' + perNote + ie.confirmSrcHtml(rec) + '</dd>';
         sec1 = '<div class="db-sec db-s1"><h3>입찰 예정</h3>' + (it.unknown ? '' : dash.termBarHtml(it, c.today)) + '<dl class="db-dl">' + when + '</dl>' + recSub + '</div>';
       }

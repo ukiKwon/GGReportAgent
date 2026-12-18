@@ -536,13 +536,13 @@ test('협약 종료일이 지난 기관도 판정 기록을 본다: 미처리만
   const L = [rec('O1', '가구', { confirmed: false, contractEnd: p(-10) })], m = require('../js/dashboard.js').model(L, TODAY);
   assert.strictEqual(portal.judgeCount(m, { past: [pastItem('O1', '가구', 3)] }, { byId: { O1: { status_cd: 'CLOSED' } }, today: p(0) }, TODAY), 0);
 });
-test('예상 공고일 줄: date_estimated(AI 추측 협약 주기)면 \'AI 추측\' 칩, 아니면 기존 \'추정\' 칩(12-13)', function () {
+test('예상 공고일 줄: date_estimated(AI 추정 협약 주기)면 \'AI 추정\' 칩, 아니면 기존 \'추정\' 칩(12-13)', function () {
   const ok0 = { status: 'ok', items: [] }, ap0 = { mode: 'decide', n: 0, status: 'ok', items: [] };
   const raw = { institution_id: 'X', institution_name: '가', days_over: 3, date_basis: 'cycle', expected_date: '2026-11-01', date_estimated: true };
   const rows = portal.dueRows([raw, Object.assign({}, raw, { institution_id: 'Y', date_estimated: false })], []);
   assert.strictEqual(rows[0].ai, true); assert.ok(!('ai' in rows[1]));
   const h = portal.waitHtml({ appr: ap0, due: { status: 'ok', items: rows }, judge: ok0, assign: ok0 });
-  assert.ok(h.indexOf('<span class="pt-chip est ai" title="AI 추측 협약 주기로 계산한 날짜(2026-11-01)">AI 추측<span class="sr-only">, ') > 0);
+  assert.ok(h.indexOf('<span class="pt-chip est ai" title="AI 추정 협약 주기로 계산한 날짜(2026-11-01)">AI 추정<span class="sr-only">, ') > 0);
   assert.ok(h.indexOf('<span class="pt-chip est" title="지난 공고 주기로 추정한 날짜(2026-11-01)">추정') > 0);
 });
 test('예정일 경과 기관의 진행·지연 기록: 원래 예정일(추정 표지), 지연은 추정일 지남과 같은 묶음에서 협약 종료일 가까운 순', function () {
@@ -829,4 +829,18 @@ test('206 canonical estimate keeps first date metadata and shows AI 추정 befor
  assert.ok(h.includes('첫 공고 추정일(2026-11-01)'));
  assert.ok(h.includes('이 날짜로 경과를 유지합니다.'));
  assert.ok(h.indexOf('>AI 추정<span') < h.indexOf('class="ov-stamp"'));
+});
+
+test('12-18 예상 공고일 확인 AI 추정 칩 title 에 근거: 서버 estimate 가 있으면 방식·관찰·기관 수, 없으면 일반 설명', function () {
+ const ok={status:'ok',items:[]};
+ const mk=function(extra){
+  const rows=portal.dueRows([Object.assign({institution_id:'X',institution_name:'가',date_basis:'estimate',expected_date:'2026-11-01',days_over:3,date_estimated:true},extra)],[]);
+  return {rows:rows,h:portal.waitHtml({appr:{mode:'decide',n:0,status:'ok',items:[]},judge:ok,assign:ok,due:{status:'ok',items:rows}})};
+ };
+ const a=mk({estimate:{method:'PEER_KIND',observation_count:4,institution_count:6,bundle_count:2}});
+ assert.strictEqual(a.rows[0].estf.observation_count,4);
+ assert.ok(a.h.includes('관찰 4회 · 기관 6곳'));
+ const b=mk({});
+ assert.strictEqual(b.rows[0].estf,undefined);
+ assert.ok(b.h.includes('지난 이력상 같은 시기에 공고가 떴던 기관들을 토대로 한 예상일'));
 });

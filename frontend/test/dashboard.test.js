@@ -843,6 +843,20 @@ test('약정 만료 기준 추정은 목록 행·메타·상세 어디서나 같
   if (cyc) assert.ok(dash.paneHtml(cyc, { act: 'none' }).indexOf('지난 금고 선정일에 약정 주기를 더한') >= 0);
 });
 
+test('12-18 AI 추정 근거는 칩 옆 글자(db-why "근거 · …")로도 보이고 이스케이프된다', function () {
+  const T = new Date(2026, 10, 11);
+  const m = dash.model([{ name: '주기구청', region: '11', type: '지자체', lastBid: '2024-12-01', term: 3 }], T);
+  const cyc = m.upcoming.filter(function (u) { return u.name === '주기구청'; })[0];
+  if (cyc && cyc.basis === 'cycle') {
+    const ph = dash.paneHtml(cyc, { act: 'none' });
+    assert.ok(ph.indexOf('<div class="db-why">근거 · ') >= 0 && ph.indexOf('근거 · 지난 금고 선정일에 약정 주기를 더한') >= 0);
+    assert.ok(ph.indexOf('>AI 추정<span') < ph.indexOf('<div class="db-why">근거 · '));
+  }
+  assert.strictEqual(dash.aiBasisHtml(''), '');
+  const evil = dash.aiBasisHtml('<b>x</b>');
+  assert.ok(evil.indexOf('<b>') < 0 && evil.indexOf('&lt;b&gt;') >= 0);
+});
+
 test('visibleKeys: 기간 안 + 펼친 경과 묶음만(접히면 경과 제외), 조건은 둘 다에 건다', function () {
   const m = dash.model([rec('가', '11', 10), rec('나', '26', 300), rec('다', '11', -4, { confirmed: false }), rec('라', '26', -2, { confirmed: false })], TODAY);
   assert.deepStrictEqual(dash.visibleKeys(m, '6', {}, true).sort(), ['11|가', '11|다', '26|라']);

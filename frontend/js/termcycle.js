@@ -2,7 +2,7 @@
   'use strict';
   // 협약 주기(NEXT 171, 2026-12-13) — 기관 정보의 '협약 주기' 한 줄 + [기관 정보 수정] 창의 '협약 주기' 묶음.
   // 서버: GET /institutions/{id}/term-cycle(source·is_estimated·manual·estimate·can_edit·history) · POST 같은 경로(직접 고침) · POST .../reset(예측값으로 되돌리기).
-  // 규칙: docs/화면규칙/입찰 공고 현황.md '협약 주기', 00_공통 'AI 추측' — 태그는 기록(금고 약정 회차)에서 계산한 예측값에만 붙고 직접 값·기관 자료값에는 없다.
+  // 규칙: docs/화면규칙/입찰 공고 현황.md '협약 주기', 00_공통 'AI 추정' — 태그는 기록(금고 약정 회차)에서 계산한 예측값에만 붙고 직접 값·기관 자료값에는 없다.
   // 사용자·서버 글자는 전부 esc(). 확인 창 없음(되돌리기는 인라인 확인). 본체 DOM은 instedit.js가 attach로 꽂는다.
   const hasReq = typeof require === 'function' && typeof module !== 'undefined' && module.exports;
   const logic = hasReq ? require('./logic.js') : root.logic;
@@ -13,7 +13,7 @@
 
   tc.SCREEN = 'institution_edit';                                   // 서버 InstUiIds.SCREEN_INSTITUTION_EDIT
   tc.BTN = { save: 'save_term_cycle', reset: 'reset_term_cycle' };  // InstUiIds.BTN_SAVE_TERM_CYCLE·BTN_RESET_TERM_CYCLE
-  tc.TAG = 'AI 추측';
+  tc.TAG = 'AI 추정';
   tc.YEARS_MIN = 1; tc.YEARS_MAX = 10; tc.REASON_MAX = 100;
   tc.MSG = {
     years: '협약 주기는 1~10년 사이의 정수로 적으세요.',          // 서버 TermCycleRules.YEARS_MSG와 같다

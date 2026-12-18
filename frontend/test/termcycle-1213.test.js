@@ -1,4 +1,4 @@
-// 협약 주기(NEXT 171, 12-13): 표시 한 줄·'AI 추측' 태그·변경 창 검사·요청·응답 해석·배선.
+// 협약 주기(NEXT 171, 12-13): 표시 한 줄·'AI 추정' 태그·변경 창 검사·요청·응답 해석·배선.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -16,15 +16,15 @@ const MAN = Object.assign({}, EST, { term_years: 5, source: 'manual', is_estimat
   history: [{ rev_no: 1, action_cd: 'SAVE', term_years: 5, prev_term_years: null, est_years: 4, reason: '제2026-10호 공고문', editor_name: '1대리', emp_verified: false, saved_at: '2026-12-13T09:10:00+09:00' }] });
 const okRes = (status, body) => Promise.resolve({ ok: status < 400, status: status, json: () => Promise.resolve(body) });
 
-test('T1 valueHtml: 예측 = n년 + AI 추측 칩(말풍선에 회차·평균), 직접 = 태그 없이 직접 입력·이름·날짜, 기관 자료 = 값만, 없음 = 미확인', () => {
+test('T1 valueHtml: 예측 = n년 + AI 추정 칩(말풍선에 회차·평균), 직접 = 태그 없이 직접 입력·이름·날짜, 기관 자료 = 값만, 없음 = 미확인', () => {
   const e = tc.valueHtml(EST);
-  assert.ok(e.startsWith('<span class="v">4년</span> <span class="pt-chip est ai" title="금고 약정 회차: 2015 ~ 2018 4년, 2019 ~ 2022 4년 · 평균 4년">AI 추측<span class="sr-only">, '));
+  assert.ok(e.startsWith('<span class="v">4년</span> <span class="pt-chip est ai" title="금고 약정 회차: 2015 ~ 2018 4년, 2019 ~ 2022 4년 · 평균 4년">AI 추정<span class="sr-only">, '));
   assert.ok(!e.includes('1회 기준'));
   const one = tc.valueHtml(Object.assign({}, EST, { estimate: Object.assign({}, EST.estimate, { round_count: 1, rounds: [EST.estimate.rounds[0]] }) }));
   assert.ok(one.includes('<span class="db-why">1회 기준</span>') && one.includes('title="금고 약정 회차: 2015 ~ 2018 4년 · 평균 4년 · 1회 기준"'));
   const m = tc.valueHtml(MAN);
-  assert.ok(m.includes('<span class="v">5년</span>') && m.includes('직접 입력 · 1대리 <span class="v">2026-12-13</span>') && !m.includes('AI 추측</span>'));
-  assert.ok(m.includes('&lt;b&gt;공고문&lt;/b&gt;') && !m.includes('<b>공고문') && m.includes('지금 예측 4년(AI 추측)'));   // 근거는 이스케이프, 말풍선에 예측 참고
+  assert.ok(m.includes('<span class="v">5년</span>') && m.includes('직접 입력 · 1대리 <span class="v">2026-12-13</span>') && !m.includes('AI 추정</span>'));
+  assert.ok(m.includes('&lt;b&gt;공고문&lt;/b&gt;') && !m.includes('<b>공고문') && m.includes('지금 예측 4년(AI 추정)'));   // 근거는 이스케이프, 말풍선에 예측 참고
   assert.strictEqual(tc.valueHtml({ term_years: 3, source: 'record', is_estimated: false }), '<span class="v">3년</span>');
   assert.strictEqual(tc.valueHtml({ term_years: null, source: 'none', is_estimated: false }), '<span class="pop-unk">미확인</span>');
   assert.ok(tc.rowHtml(EST).startsWith('<dt>협약 주기</dt><dd><span class="v">'));
@@ -107,7 +107,7 @@ test('T7 상세 기관 정보: 협약 주기 줄이 약정 기간 뒤에 오고,
   assert.ok(h.includes('<dt>협약 주기</dt><dd><span class="v">4년</span> <span class="pt-chip est ai"') && !h.includes('(3년)'));
   assert.ok(h.indexOf('<dt>약정 기간</dt>') < h.indexOf('<dt>협약 주기</dt>') && h.indexOf('<dt>협약 주기</dt>') < h.indexOf('<dt>지난 금고 선정일</dt>'));
   const m = dash.paneHtml(it, { act: 'none', today: TODAY, term: { st: 'ok', code: 0, data: MAN } });
-  assert.ok(m.includes('직접 입력 · 1대리') && !m.includes('AI 추측</span>'));
+  assert.ok(m.includes('직접 입력 · 1대리') && !m.includes('AI 추정</span>'));
 });
 
 test('T9 지연 관문: 접수 중(마감일 있음) 공고 + 지연 기록 → delayed 아님, 마감일 미확인·공고 없음·접수 마감 지남 + 지연 → delayed', () => {

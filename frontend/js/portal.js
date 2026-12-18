@@ -65,9 +65,10 @@
     schedEmpty: function (d) { return d + '일 안에 공고나 접수 마감 일정이 없습니다.'; }, schedFootBtn: '입찰 공고 현황 열기',
     waitAllEmpty: '기다리는 결재나 확인할 일이 없습니다.', none: '없음',
     grp: { appr: '처리할 결재', mine: '내가 올린 결재', judge: '공고 경과 판정', assign: '나에게 배정된 일', due: '예상 공고일 확인' },
-    dueSr: ' 기관의 예상 공고일 확인이 필요합니다.', dueEst: '추정', dueAi: 'AI 추측', dueRec: '담당 확인',
+    dueSr: ' 기관의 예상 공고일 확인이 필요합니다.', dueEst: '추정', dueAi: 'AI 추정', dueRec: '담당 확인',
+    dueEstBasis: '지난 이력상 같은 시기에 공고가 떴던 기관들을 토대로 한 예상일',
     dueRecTitle: function (d) { return '공고 상태 기록에 담당자가 적은 공고 예정일(' + d + ')'; },
-    dueAiTitle: function (d) { return 'AI 추측 협약 주기로 계산한 날짜(' + d + ')'; },
+    dueAiTitle: function (d) { return 'AI 추정 협약 주기로 계산한 날짜(' + d + ')'; },
     dueEstTitle: { cycle: function (d) { return '지난 공고 주기로 추정한 날짜(' + d + ')'; }, institution: function (d) { return '협약 종료일로 추정한 날짜(' + d + ')'; } },
     dueCap: '오래 지난 순으로 50건까지만 보입니다.', dueCapN: '50+',
     noRecDue: function (n) { return n + '은(는) 기관 목록에 없어 상세를 열 수 없습니다. 입찰 공고 현황에서 찾아 보세요.'; },
@@ -671,6 +672,7 @@
     return (items || []).map(function (x) {
       const rec = P.dueRec(recs, x.institution_id);
       const row = { key: rec ? logic.instKey(rec) : '', name: String(x.institution_name || ''), days: x.days_over, basis: x.date_basis, date: x.expected_date };
+      if (x.estimate && typeof x.estimate === 'object') row.estf = x.estimate;   // 12-18 서버 근거(방식·관찰·기관 수·범위). 없으면 일반 설명
       if (x.date_estimated === true) row.ai = true;   // 서버 공통 추정 날짜(206 estimate, 이전171 cycle). true일 때만 키를 둔다
       if (x.case_count != null && isFinite(Number(x.case_count))) row.count = Number(x.case_count);   // 같은 기관을 합쳐 보낼 때(표시는 아직 안 함)
       return row;
@@ -687,7 +689,7 @@
       const estimate = x.basis === 'estimate';
       const est = estimate || x.basis === 'cycle' || x.basis === 'institution', ai = estimate || (!!x.ai && x.basis === 'cycle');
       const rec = x.basis === 'record';   // 12-16 담당이 공고 상태 기록에 적은 날(추정이 아니라 확인한 날)
-      const chipTitle = estimate ? '첫 공고 추정일(' + (x.date || '') + ') · 이후에도 이 날짜로 경과를 유지합니다.' : est ? (ai ? T.dueAiTitle : T.dueEstTitle[x.basis])(x.date == null ? '' : x.date) : rec ? T.dueRecTitle(x.date == null ? '' : x.date) : '';
+      const chipTitle = estimate ? '첫 공고 추정일(' + (x.date || '') + ') · ' + (x.estf ? logic.noticeEstimateTip(x.estf) : T.dueEstBasis) + ' · 이후에도 이 날짜로 경과를 유지합니다.' : est ? (ai ? T.dueAiTitle : T.dueEstTitle[x.basis])(x.date == null ? '' : x.date) : rec ? T.dueRecTitle(x.date == null ? '' : x.date) : '';
       return '<button type="button" class="pt-row" data-pt-open="' + esc(x.key || '') + '" data-pt-name="' + esc(x.name) + '" data-pt-di="' + i + '"><span class="t">' + esc(x.name) + '</span><span class="sr-only">' + esc(T.dueSr) + '</span>' +
         (est ? '<span class="pt-chip est' + (ai ? ' ai' : '') + '" title="' + esc(chipTitle) + '">' + esc(estimate ? 'AI 추정' : ai ? T.dueAi : T.dueEst) + '<span class="sr-only">, ' + esc(chipTitle) + '</span></span>'
           : rec ? '<span class="pt-chip" title="' + esc(chipTitle) + '">' + esc(T.dueRec) + '<span class="sr-only">, ' + esc(chipTitle) + '</span></span>' : '') + stamp(x.days) + '</button>';
