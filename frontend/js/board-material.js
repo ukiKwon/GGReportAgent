@@ -1368,7 +1368,7 @@
         return;
       }
       const p = { result: r.result, date: r.date };
-      const ask = mat.futureResultAsk(p.result, p.date, logic.localDateStr(new Date()));
+      const ask = mat.futureResultAsk(p.result, p.date, logic.todayStr());
       if (!ask) { doAct('result', p); return; }
       const cur = M, ep = env.epoch();
       const open = root.dlg && root.dlg.confirm;   // 공통 확인 창(dlg.js) — 소스 규칙상 confirm 호출 표기를 쓰지 않는다

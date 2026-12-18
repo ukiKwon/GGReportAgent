@@ -366,7 +366,7 @@
   function whoNow() { try { return String((root.store.loadSession() || {}).emp || ''); } catch (e) { return ''; } }
   function freshState(who) { return { who: who || '', kind: 'all', pastEx: true, mine: false, dir: 'asc', range: null, fromIn: null, toIn: null, rangeErr: '', view: 'idle', err: null }; }
   function shown() { return es.filterRows({ kind: S.kind, pastEx: S.pastEx, mine: viewerNow() && S.mine }, (G && G.data && G.data.rows) || [], todayNow()).list.length; }
-  function todayNow() { return ymd(G && G.data && G.data.today) || logic.localDateStr(new Date()); }
+  function todayNow() { return ymd(G && G.data && G.data.today) || logic.todayStr(); }
   function announce(text) { const l = $('evs-live'); if (!l) return; l.textContent = ''; setTimeout(function () { if (host && l.isConnected) l.textContent = text; }, 30); }
   function refocus(sel, shake) { const el = host ? host.querySelector(sel) : null; if (el && el.focus) { el.focus(); if (shake && root.dlg && root.dlg.shake) root.dlg.shake(el); } }
   function clearMsgTimer() { if (msgTimer) { clearTimeout(msgTimer); msgTimer = null; } }

@@ -746,6 +746,8 @@ test('paneHtml: 금고 순번(slot)은 있을 때만 표시, 값이 없으면 �
   const it = dash.model([rec('부산광역시', '26', 40, { lastBid: '2024-09-24', term: 4 })], TODAY).upcoming[0];
   const withSlot = dash.paneHtml(it, { act: 'none', kb: { key: '26|부산광역시', slot: 2, quote: '현 금고 문장', src_date: '2024-09-24' } });
   assert.ok(withSlot.indexOf('KB국민은행 · 2금고') >= 0 && withSlot.indexOf('현 금고 문장') >= 0);
+  const cp = dash.paneHtml(it, { act: 'none', kb: { key: '26|부산광역시', slot: 2, quote: '[뉴스 기사] x https://a.kr/y', src_date: '2024-09-24' } });
+  assert.strictEqual(cp.split('data-copy-url="https://a.kr/y"').length - 1, 1);   // 근거 칸 주소 → 복사 단추 1개
   const noSlot = dash.paneHtml(it, { act: 'none', kb: { key: '26|부산광역시', slot: null, quote: 'q', src_date: '2022-10-23' } });
   assert.ok(noSlot.indexOf('KB국민은행</dd>') >= 0 && noSlot.indexOf('금고 ·') < 0);
   const plain = dash.paneHtml(it, { act: 'none', kb: null });

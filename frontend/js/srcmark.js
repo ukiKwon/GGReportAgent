@@ -1,0 +1,108 @@
+(function (root) {
+  'use strict';
+  const isNode = typeof require === 'function' && typeof module !== 'undefined';
+  const logic = isNode ? require('./logic.js') : root.logic;
+  const esc = logic.esc;
+  const sm = {};
+  // 화면 글은 둘뿐(사용자 12-16 시안 A): 기사로 확인한 것=뉴스 검색(노랑), 기사로 날짜·은행을 추정한 것=AI 추정(파랑).
+  sm.TAGS = { news: { text: '뉴스 검색', cls: 'tg-news' }, ai: { text: 'AI 추정', cls: 'tg-ai' } };
+  const TOKEN = { '뉴스 검색': 'news', '검색 추정': 'news', '뉴스 기사': 'news', 'AI 추정': 'ai', 'AI 추정·뉴스 기사': 'ai' };   // 옛 표시(12-16 이전 자료)도 읽는다
+  const RE = /\[(AI 추정·뉴스 기사|뉴스 검색|검색 추정|뉴스 기사|AI 추정)\]|(https?:\/\/[^\s<>"'　가-힣]+)/g;
+  const HAS_TAG = /\[(AI 추정·뉴스 기사|뉴스 검색|검색 추정|뉴스 기사|AI 추정)\]/;
+  sm.tagHtml = function (kind) { const t = sm.TAGS[kind]; return '<span class="tg ' + t.cls + '">' + esc(t.text) + '</span>'; };
+  sm.hostOf = function (u) { const m = /^https?:\/\/([^\/?#:]+)/i.exec(u); return m ? m[1].replace(/^www\./, '') : u; };
+  // 요청 3: 주소는 링크가 아니라 [복사] 단추. 마우스를 올리면 title로 주소 미리보기만, 누르거나 Enter면 복사.
+  sm.copyBtnHtml = function (url, label) {
+    return '<button type="button" class="src-url" data-copy-url="' + esc(url) + '" title="' + esc(url) + '" aria-label="' + esc('기사 주소 복사: ' + url) + '">' + esc(label || sm.hostOf(url)) + '</button>';
+  };
+  // 한 줄 글 → HTML. 모든 조각 esc. 태그 표시가 있는 글에서만 http(s) 주소를 복사 단추로 바꾼다(없는 글은 예전 그대로).
+  // o.copy === false 이면 주소도 글자 그대로(단추 안에 단추를 넣을 수 없는 자리).
+  sm.textHtml = function (text, o) {
+    const s = String(text == null ? '' : text), copyUrls = HAS_TAG.test(s) && !(o && o.copy === false);
+    let out = '', last = 0, m;
+    RE.lastIndex = 0;
+    while ((m = RE.exec(s))) {
+      out += esc(s.slice(last, m.index));
+      if (m[1]) out += sm.tagHtml(TOKEN[m[1]]);
+      else {
+        let u = m[2], tail = '';
+        const t = /[.,;:)\]]+$/.exec(u);
+        if (t) { tail = t[0]; u = u.slice(0, -tail.length); }
+        // 주소 안에 '('가 있으면 짝이 되는 ')'는 주소의 일부로 되돌린다(위키식 주소). '('가 없으면 끝 ')'는 구두점.
+        if (tail && u.indexOf('(') >= 0) {
+          const open = (u.match(/\(/g) || []).length - (u.match(/\)/g) || []).length;
+          let k = 0;
+          while (k < open && tail.charAt(k) === ')') k++;
+          if (k > 0) { u += tail.slice(0, k); tail = tail.slice(k); }
+        }
+        const safe = copyUrls ? logic.safeHttpUrl(u) : null;
+        out += safe ? sm.copyBtnHtml(safe) + esc(tail) : esc(m[2]);
+      }
+      last = m.index + m[0].length;
+    }
+    return out + esc(s.slice(last));
+  };
+  // ── 복사 ── env = { navigator, document, isSecureContext, setTimeout }. 항상 Promise<{ ok, via }>.
+  // 1) 보안 컨텍스트(https·localhost): navigator.clipboard.writeText  2) http 폐쇄망·거절: textarea+execCommand('copy')  3) 둘 다 안 되면 ok:false (board-write.js:1515와 같은 방식)
+  sm.copyText = function (text, env) {
+    const e = env || {}, nav = e.navigator, doc = e.document;
+    function viaExec() {
+      try {
+        if (!doc || !doc.body || typeof doc.execCommand !== 'function') return { ok: false };
+        const ta = doc.createElement('textarea');
+        ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+        doc.body.appendChild(ta); ta.select();
+        let ok = false;
+        try { ok = !!doc.execCommand('copy'); } finally { doc.body.removeChild(ta); }
+        return ok ? { ok: true, via: 'exec' } : { ok: false };
+      } catch (x) { return { ok: false }; }
+    }
+    if (e.isSecureContext !== false && nav && nav.clipboard && typeof nav.clipboard.writeText === 'function') {
+      try { return nav.clipboard.writeText(text).then(function () { return { ok: true, via: 'clipboard' }; }, function () { return viaExec(); }); }
+      catch (x) { return Promise.resolve(viaExec()); }
+    }
+    return Promise.resolve(viaExec());
+  };
+  sm.COPIED_MS = 1500;
+  sm.live = function (doc) {
+    if (!doc || !doc.body) return null;
+    let l = doc.getElementById && doc.getElementById('src-copy-live');
+    if (!l) { l = doc.createElement('div'); l.id = 'src-copy-live'; l.className = 'sr-only'; l.setAttribute('role', 'status'); l.setAttribute('aria-live', 'polite'); doc.body.appendChild(l); }
+    return l;
+  };
+  sm.flash = function (b, e) {   // 성공: 단추 글이 '복사됨'으로 1.5초
+    const keep = b.getAttribute('data-label') || b.textContent;
+    if (b.getAttribute('data-label')) return;   // 이미 안내 중
+    b.setAttribute('data-label', keep); b.textContent = '복사됨'; b.classList.add('is-copied');
+    const live = sm.live(e.document); if (live) live.textContent = '기사 주소를 복사했습니다';
+    (e.setTimeout || setTimeout)(function () { b.textContent = keep; b.classList.remove('is-copied'); b.removeAttribute('data-label'); if (live) live.textContent = ''; }, sm.COPIED_MS);
+  };
+  sm.selectFallback = function (b, url, e) {   // 실패: 주소 입력칸을 열고 전체 선택 — 사용자가 Ctrl+C
+    const doc = e.document; if (!doc || !b.parentNode) return;
+    const nx = b.nextSibling;
+    if (nx && nx.className === 'src-url-sel') { nx.focus(); nx.select(); return; }
+    const inp = doc.createElement('input');
+    inp.type = 'text'; inp.readOnly = true; inp.value = url; inp.className = 'src-url-sel';
+    inp.setAttribute('aria-label', '기사 주소. 자동 복사가 막혔습니다. Ctrl+C로 복사하세요');
+    inp.addEventListener('blur', function () { if (inp.parentNode) inp.parentNode.removeChild(inp); });
+    inp.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { ev.preventDefault(); if (b.focus) b.focus(); } });
+    b.parentNode.insertBefore(inp, b.nextSibling);
+    inp.focus(); inp.select();
+    const live = sm.live(doc); if (live) live.textContent = '자동 복사가 막혔습니다. 선택된 주소를 Ctrl+C로 복사하세요';
+  };
+  sm.onCopyClick = function (ev, env) {   // 반환: 처리했으면 true
+    const e = env || {};
+    const b = ev && ev.target && ev.target.closest ? ev.target.closest('button[data-copy-url]') : null;
+    if (!b) return false;
+    ev.preventDefault();
+    const url = b.getAttribute('data-copy-url') || '';
+    sm.copyText(url, e).then(function (r) { if (r.ok) sm.flash(b, e); else sm.selectFallback(b, url, e); });
+    return true;
+  };
+  sm.bind = function (win) {   // app.init에서 한 번. 단추는 <button>이라 Enter·Space도 click으로 온다.
+    win.document.addEventListener('click', function (ev) {
+      sm.onCopyClick(ev, { navigator: win.navigator, document: win.document, isSecureContext: win.isSecureContext, setTimeout: win.setTimeout.bind(win) });
+    });
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = sm; else root.srcmark = sm;
+})(typeof window !== 'undefined' ? window : globalThis);

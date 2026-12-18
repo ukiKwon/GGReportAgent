@@ -1705,7 +1705,7 @@
       const list = D && D.util && D.util.dataList ? D.util.dataList() : [];
       const rec = id ? list.filter(function (r) { return String(r.institutionId || '') === id; })[0] : null;
       if (rec && D.itemForRec && D.paneParts && pt && pt.noticeGaps) {
-        const today = D.util.todayDate ? D.util.todayDate() : new Date();
+        const today = D.util.todayDate ? D.util.todayDate() : logic.todayDate();
         const it = D.itemForRec(rec, today);
         const nr = root.noticerec;
         if (nr && nr.ensure) nr.ensure();
@@ -1750,7 +1750,7 @@
     const D = root.dashboard;
     const v = (S.detail && S.detail.view) || {};
     return { serverMode: root.store.isServerMode(), hasEmp: !!myEmp(), role: myRole(), emp: myEmp(),
-             today: D && D.util && D.util.todayDate ? D.util.todayDate() : new Date(), repaint: repaintKeep, instName: str(v.institution_name) };
+             today: D && D.util && D.util.todayDate ? D.util.todayDate() : logic.todayDate(), repaint: repaintKeep, instName: str(v.institution_name) };
   }
   function loadSummary(id) {
     const mine = S.sum = { state: 'loading', view: null };
@@ -1923,7 +1923,7 @@
     const sel = '[data-act="board-result"]';
     if (!date) { S.res = { busy: false, err: T.errDate }; S.refocus = '#ts-res-date'; paintCase(); return; }
     const payload = JSON.stringify(resultBody(result, date, agEl));   // 확인 창을 거치면 그사이 다시 그려질 수 있어 누른 때의 값을 담아 둔다
-    const ask = mat.futureResultAsk ? mat.futureResultAsk(result, date, root.logic.localDateStr(new Date())) : null;
+    const ask = mat.futureResultAsk ? mat.futureResultAsk(result, date, root.logic.todayStr()) : null;
     const s0 = S;
     const open = root.dlg && root.dlg.confirm;   // 공통 확인 창(dlg.js) — 소스 규칙상 confirm 호출 표기를 쓰지 않는다
     if (!ask) send();

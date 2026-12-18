@@ -35,7 +35,7 @@ test('priority: 경계값 — 7일과 30일은 그 등급에 포함된다', func
 });
 
 test('priority: 오늘과 지난 날짜', function () {
-  assert.strictEqual(dg.priority(task({ bid_date: '2026-08-05' }), TODAY).label, 'D-DAY');
+  assert.strictEqual(dg.priority(task({ bid_date: '2026-08-05' }), TODAY).label, 'D-day');
   const past = dg.priority(task({ bid_date: '2026-08-01' }), TODAY);
   assert.strictEqual(past.label, 'D+4');
   assert.strictEqual(past.level, 'urgent');     // 지난 것은 가장 급하다

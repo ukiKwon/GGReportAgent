@@ -14,6 +14,9 @@
   function NR() { return nrMod || root.noticerec || null; }
   const dash = {};
   const esc = logic.esc;
+  const smMod = isNode ? require('./srcmark.js') : null;   // 출처 태그·기사 주소 복사 단추(12-18). 브라우저는 root.srcmark
+  function SM() { return smMod || root.srcmark || null; }
+  function SMT(t, o) { const m = SM(); return m ? m.textHtml(t, o) : esc(t); }
 
   dash.WINDOW_DAYS = 365;
   dash.URGENT_DAYS = 182;                                          // computeUrgency와 같은 경계(≤182 빨강, 그 뒤 주황)
@@ -750,7 +753,7 @@
       (li.length >= 2 ? '<details class="db-per-hist"><summary>이력 ' + li.length + '건 보기</summary><ol>' + li.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol></details>' : '') + '</div>';
   };
   dash.noticeSecHtml = function (it, today, extra, o) {   // extra = ①절 안에 이어 붙일 '공고 상태 기록' 소구획(h4) 마크업, o = { hist }
-    const rec = it.rec, t = dash.noticeTrack(it, today || new Date());
+    const rec = it.rec, t = dash.noticeTrack(it, today || logic.todayDate());
     const nowS = today ? mdDash(logic.localDateStr(today)) : '';
     const endTbd = !it.receiveTo && !!(it.period && it.period.notice_end_tbd === true);
     const endShort = it.receiveTo ? (String(it.receiveTo).slice(0, 4) === String(it.date).slice(0, 4) ? mdDash(it.receiveTo) : it.receiveTo) : '';
@@ -981,7 +984,7 @@
     const t = String(s == null ? '' : s).trim();
     const u = logic.safeHttpUrl(t);
     if (u) return '<li><a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(t) + '</a></li>';
-    return '<li>' + esc(t) + '</li>';
+    return '<li>' + SMT(t) + '</li>';
   }
 
   // ── 기관 정보의 '약정 기간' 한 줄(2026-11-23). periods = 지금 약정 줄들의 [{from, to}](모르면 ''), term = rec.term, expiry = rec.contractExpiry.
@@ -1123,8 +1126,8 @@
     if (c.kb) {
       const slot = c.kb.slot ? ' · ' + esc(c.kb.slot) + '금고' : '';
       bankRows = '<dt>금고 은행</dt><dd>KB국민은행' + slot + '</dd>' +
-        '<dt>근거</dt><dd>' + esc(c.kb.quote || '') + (c.kb.src_date ? ' <span class="db-why">출처 기준일 ' + esc(c.kb.src_date) + '</span>' : '') + '</dd>' +
-        (c.kb.leaves ? '<dt>' + esc(c.kb.leaves) + '년부터</dt><dd>다른 은행' + (c.kb.next ? ' <span class="db-why">' + esc(c.kb.next) + '</span>' : '') + '</dd>' : '');
+        '<dt>근거</dt><dd>' + SMT(c.kb.quote || '') + (c.kb.src_date ? ' <span class="db-why">출처 기준일 ' + esc(c.kb.src_date) + '</span>' : '') + '</dd>' +
+        (c.kb.leaves ? '<dt>' + esc(c.kb.leaves) + '년부터</dt><dd>다른 은행' + (c.kb.next ? ' <span class="db-why">' + SMT(c.kb.next) + '</span>' : '') + '</dd>' : '');
       bankNote = bankOk && c.bank.data.can_edit ? '<p class="db-empty">출처 문장으로 확인한 현 금고만 보입니다. 약정 기간은 금고 약정을 입력하면 함께 보입니다.</p>'
         : '<p class="db-empty">출처 문장으로 확인한 현 금고만 보입니다. 약정 기록을 모으면 약정 기간이 함께 보입니다.</p>';
     } else if (c.next) {
@@ -1133,7 +1136,7 @@
       bankRows = '<dt>금고 은행</dt><dd>' +
         (nx.now ? '현재 금고 ' + esc(nx.now) : '현재 은행 ' + chip()) +
         ' · ' + esc(nx.from || '2027') + '년부터 국민은행' + (nx.term ? '(약정 ' + esc(nx.term) + ')' : '') + '</dd>' +
-        '<dt>근거</dt><dd>' + esc(nx.quote || '') + (nx.src_date ? ' <span class="db-why">출처 기준일 ' + esc(nx.src_date) + '</span>' : '') +
+        '<dt>근거</dt><dd>' + SMT(nx.quote || '') + (nx.src_date ? ' <span class="db-why">출처 기준일 ' + esc(nx.src_date) + '</span>' : '') +
         (nu ? ' <a href="' + esc(nu) + '" target="_blank" rel="noopener noreferrer">출처 보기</a>' : '') + '</dd>';
       bankNote = '<p class="db-empty">' + (nx.now ? '지금 금고 은행은 출처 문장으로 확인했습니다. ' : '') + esc(nx.from || '2027') + '년 약정은 선정 결과 기준이며 본계약 여부는 출처에서 다시 확인하세요.</p>';
     } else if (lofinAll.length) {
@@ -1299,7 +1302,7 @@
   let host = null, ac = null, M = null, LIST = [], seq = 0, offNr = null, tgTimer = 0;
 
   function $(id) { return host ? host.querySelector('#' + id) : null; }
-  function todayDate() { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function todayDate() { return logic.todayDate(); }
   function role() { try { return (root.store.loadProfile().team || '').trim(); } catch (e) { return ''; } }
   function serverMode() { try { return !!root.store.isServerMode(); } catch (e) { return false; } }
   function hasEmp() { try { return !!(root.store.loadSession() || {}).emp; } catch (e) { return false; } }

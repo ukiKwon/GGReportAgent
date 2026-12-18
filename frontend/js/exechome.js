@@ -58,12 +58,12 @@
 
   eh.addDays = function (s, n) { const d = dayNum(s); return isFinite(d) ? fromDayNum(d + n) : ''; };
   eh.diffDays = function (date, today) { return dayNum(date) - dayNum(today); };
-  eh.dn = function (n) { return !isFinite(n) ? '' : (n === 0 ? '오늘' : (n > 0 ? 'D-' + n : 'D+' + (-n))); };
+  eh.dn = function (n) { return !isFinite(n) ? '' : logic.ddayLabel(n); };
   eh.weekday = function (s) { const d = dayNum(s); return isFinite(d) ? WD[new Date(d * 864e5).getUTCDay()] : ''; };
   eh.fullDate = function (s) { return isFinite(dayNum(s)) ? s.slice(5) + ' (' + eh.weekday(s) + ')' : ''; };
   eh.spoken = function (s) { return isFinite(dayNum(s)) ? (+s.slice(5, 7)) + '월 ' + (+s.slice(8, 10)) + '일 ' + eh.weekday(s) + '요일' : ''; };
   eh.sundayOf = function (s) { const d = dayNum(s); return isFinite(d) ? fromDayNum(d - new Date(d * 864e5).getUTCDay()) : ''; };
-  eh.todayOf = function (data) { return ymd(data && data.today) || logic.localDateStr(new Date()); };   // 서버 오늘(KST) 우선, 없으면 이 PC 날짜
+  eh.todayOf = function (data) { return ymd(data && data.today) || logic.todayStr(); };   // 서버 오늘(KST) 우선, 없으면 이 PC 날짜
 
   // ── 순수: 기관별 진행 ──────────────────────────────────────────────
   eh.isDone = function (r) { return !!(r && r.completed); };
@@ -414,7 +414,7 @@
   function whoNow() { try { return String((root.store.loadSession() || {}).emp || ''); } catch (e) { return ''; } }
   function freshState(who) { return { who: who || '', excl: true, dir: 'asc', kind: 'all', mine: null, pastEx: true, evDir: 'asc', view: 'idle', evState: 'idle', err: null }; }
   function ensureG() { const who = whoNow(); if (!G || G.who !== who) G = { who: who, cases: null, casesP: null, events: null }; return G; }
-  function todayNow() { return ymd(G && G.cases && G.cases.today) || ymd(G && G.events && G.events.today) || logic.localDateStr(new Date()); }
+  function todayNow() { return ymd(G && G.cases && G.cases.today) || ymd(G && G.events && G.events.today) || logic.todayStr(); }
   function skipWho(who) { return 'exec.' + str(who); }
   function announce(text) { const l = $('eh-live'); if (!l) return; l.textContent = ''; setTimeout(function () { if (host && l.isConnected) l.textContent = text; }, 30); }
   function refocus(sel) { const el = host ? host.querySelector(sel) : null; if (el && el.focus) el.focus(); }
@@ -653,7 +653,7 @@
     const done = function () { if (typeof next === 'function') next(); };
     const N = root.nav;
     if (typeof document === 'undefined' || !N || !N.isExecViewer || !N.isExecViewer(ctx) || !serverOk() || !root.dlg) { done(); return false; }
-    const dateStr = logic.localDateStr(new Date());
+    const dateStr = logic.todayStr();
     let skipped = false;
     try { skipped = !!root.store.isOverdueSkipped(skipWho(who), dateStr); } catch (e) { skipped = false; }
     if (skipped) { done(); return false; }

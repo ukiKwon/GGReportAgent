@@ -92,7 +92,7 @@
   designer.priority = function (task, today) {
     const date = task && task.bid_date;
     if (!date) return { days: null, level: 'unknown', label: '미상', tentative: false };
-    const days = logic.daysUntil(date, today || new Date());
+    const days = logic.daysUntil(date, today || logic.todayDate());
     if (days === Infinity) return { days: null, level: 'unknown', label: '미상', tentative: false };
 
     let level = 'later';
@@ -100,7 +100,7 @@
     else if (days <= 30) level = 'soon';
     else if (days <= 90) level = 'normal';
 
-    const label = days === 0 ? 'D-DAY' : (days > 0 ? 'D-' + days : 'D+' + (-days));
+    const label = logic.ddayLabel(days);
     return {
       days: days, level: level, label: label,
       // 예상일은 추측이다 — 확정일과 같은 무게로 보이면 안 된다(계획 D의 원칙).
@@ -895,7 +895,7 @@
   }
 
   function paint() {
-    const today = new Date();
+    const today = logic.todayDate();
     const act = document.activeElement;
     const had = act && act.closest && act.closest('#dg-list') ? { scope: act.dataset.scope || null, id: act.dataset.id || null } : null;
     designer.renderBoard(el('dg-list'), board, scope, today, selectedId, { loading: skOn });

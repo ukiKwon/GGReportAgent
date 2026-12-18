@@ -83,7 +83,9 @@
     if (!contractEnd) return Infinity;
     const end = new Date(contractEnd + 'T00:00:00');
     if (isNaN(end.getTime())) return Infinity;
-    return Math.floor((end - today) / 86400000);
+    // today에 시각이 섞여 들어와도(new Date()) 달력 날짜로 센다 — 낮에 '내일'이 D-day로 나오는 오류 방지
+    const t0 = today instanceof Date ? new Date(today.getFullYear(), today.getMonth(), today.getDate()) : today;
+    return Math.floor((end - t0) / 86400000);
   };
 
   logic.computeUrgency = function (contractEnd, today) {
@@ -223,7 +225,25 @@
     return d > 0 ? 'D-' + d : 'D+' + (-d);
   };
 
-  logic.formatBidDate = function (rec) {
+  // ── 일정 상태 한 체계(12-18). 표기는 ddayLabel 하나, 임박 경계는 이 표 한 곳 ──
+  logic.ddayLabel = function (days) {
+    if (days === null || days === undefined || !isFinite(days)) return '미상';
+    return days === 0 ? 'D-day' : (days > 0 ? 'D-' + days : 'D+' + (-days));
+  };
+  logic.DUE_RULES = {
+    notice:   { soon: 7,   words: { ahead: '공고 예정', soon: '공고 임박', today: '오늘 공고 예정', past: '예정일 지남' } },
+    deadline: { soon: 3,   words: { ahead: '접수 중',   soon: '마감 임박', today: '오늘 마감',     past: '마감 지남' } },
+    term:     { soon: 182, words: { ahead: '협약 중',   soon: '종료 임박', today: '오늘 종료',     past: '종료일 지남' } }
+  };
+  logic.dueState = function (kind, days) {
+    const rule = logic.DUE_RULES[kind];
+    if (!rule) return null;
+    if (days === null || days === undefined || !isFinite(days)) return { kind: kind, phase: 'unknown', days: null, dday: '미상', word: '미상', hot: false };
+    const phase = days < 0 ? 'past' : days === 0 ? 'today' : days <= rule.soon ? 'soon' : 'ahead';
+    return { kind: kind, phase: phase, days: days, dday: logic.ddayLabel(days), word: rule.words[phase], hot: phase === 'today' || phase === 'soon' };
+  };
+
+  logic.formatBidDate =function (rec) {
     const e = logic.effectiveBid(rec);
     return e.date ? (e.date + '(' + e.confidence + ')') : '미상';
   };
@@ -251,6 +271,20 @@
     const p = function (n) { return (n < 10 ? '0' : '') + n; };
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
   };
+
+  // 기준일(오늘) 단일 출처. 기본은 이 PC의 오늘. 시험·리허설에서만 setAsOf('YYYY-MM-DD')로 고정한다(null=해제). 서버 시계(오늘 할 일·제안 준비 현황)는 바뀌지 않는다.
+  let asOfStr = null;
+  logic.setAsOf = function (s) {
+    if (s == null || s === '') { asOfStr = null; return null; }
+    if (validYmd(String(s))) asOfStr = String(s);
+    return asOfStr;
+  };
+  logic.asOf = function () { return asOfStr; };
+  logic.todayDate = function () {
+    if (asOfStr) return new Date(asOfStr + 'T00:00:00');
+    const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  };
+  logic.todayStr = function () { return logic.localDateStr(logic.todayDate()); };
 
   // 화면 글자는 '추정', 내부 값은 '추측' 유지(테스트·비교 코드가 이 값에 결합돼 있다).
   logic.confidenceLabel = function (c) { return c === '추측' ? '추정' : c; };
@@ -401,7 +435,7 @@
     const dd = function (k) { return k === 0 ? 'D-day' : 'D-' + k; };
     let chip, note;
     if (n.phase === 'receiving') {
-      chip = { kind: 'open', lead: '마감 ', value: dd(n.deadlineDays), tail: '' };
+      chip = { kind: 'open', lead: '마감 ', value: dd(n.deadlineDays), tail: '', soon: logic.dueState('deadline', n.deadlineDays).hot };
       note = n.receiveFrom && n.receiveTo
         ? [['접수 ', false], [md(n.receiveFrom, '.') + '~' + md(n.receiveTo, '.'), true]]
         : [['마감 ', false], [md(n.receiveTo, '.'), true]];
@@ -938,6 +972,12 @@
     const example = ['마포구청(예시)','지자체','11','11140','2','2022-12-05','','', '2026-12-31', '', '', '공고URL', '2026-07-25'];
     return '﻿' + logic.CSV_HEADERS.join(',') + '\n' + example.join(',') + '\n';
   };
+
+  // ?asof= 는 리허설 전용 — 이 PC(localhost·127.0.0.1)에서 연 화면에서만 읽고 운영 주소에서는 무시한다.
+  if (typeof location !== 'undefined' && location && (location.hostname === 'localhost' || location.hostname === '127.0.0.1') && /[?&]asof=\d{4}-\d{2}-\d{2}/.test(location.search || '')) {
+    const am = /[?&]asof=(\d{4}-\d{2}-\d{2})/.exec(location.search);
+    if (am && logic.setAsOf(am[1]) && typeof console !== 'undefined') console.warn('기준일 고정 ' + am[1] + ' (?asof, 리허설 전용)');
+  }
 
   if (typeof module !== 'undefined' && module.exports) module.exports = logic;
   else root.logic = logic;

@@ -61,7 +61,7 @@
   };
   // 응답 → 달력 항목(날짜·시각 순). 취소된 행사·날짜 없는 건·떨어진 건의 마감은 뺀다. 시각·장소는 값이 있을 때만 담는다.
   mc.items = function (data) {
-    const today = ymd(data && data.today) || logic.localDateStr(new Date());
+    const today = ymd(data && data.today) || logic.todayStr();
     const out = [];
     eh.shownEvents(data && data.events).forEach(function (e) {
       const d = ymd(e && e.plan_date);
@@ -121,7 +121,7 @@
     // 격자는 서버 from~to. 그것이 없으면(빈 보기) 그 달의 달력 칸으로.
     const weeks = mc.gridWeeks(data) || (mk ? eh.monthWeeks(+mk.slice(0, 4), +mk.slice(5, 7) - 1).weeks : null);
     if (!weeks) return '';
-    const today = ymd(data.today) || logic.localDateStr(new Date());
+    const today = ymd(data.today) || logic.todayStr();
     const mo = mk ? +mk.slice(5, 7) - 1 : null;
     const items = mc.items(data).map(function (x) {
       if (x.out) { x.sel = false; return x; }   // 범위 밖 항목: 단추·data 속성·tabindex 없음(exechome 이 caseId 없는 칩을 글자 줄로 그린다)
@@ -162,7 +162,7 @@
   let C = null, seq = 0;
   function serverOk() { try { return !!(root.store && root.store.isServerMode()) && !!((root.store.loadSession() || {}).emp); } catch (e) { return false; } }
   function $(id) { return C ? C.overlay.querySelector('#' + id) : null; }
-  function localMonth() { return logic.localDateStr(new Date()).slice(0, 7); }
+  function localMonth() { return logic.todayStr().slice(0, 7); }
 
   function send(url, button) {
     if (typeof fetch !== 'function') return Promise.resolve({ status: 'error', code: 0 });

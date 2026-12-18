@@ -19,6 +19,7 @@
   const errtext = isNode ? require('./errtext.js') : root.errtext;
   const tc = isNode ? require('./tchange.js') : root.tchange;   // NEXT 105 — 목표 기관 변경(결재·일괄 요청·이월·협약 개시일)의 순수 부분
   const esc = logic.esc;
+  const sm = isNode ? require('./srcmark.js') : root.srcmark;   // 출처 태그(12-18). 브라우저는 root.srcmark
   const kbb = {};
   function P() { return isNode ? require('./prep.js') : root.prep; }
 
@@ -291,7 +292,7 @@
       kbb.nextChipHtml(chip) + '</span>' +
       (isNext ? '' : kbb.endHtml(it)) +
       '<span class="meta">' + metaHtml(it, isNext) + (over ? ' · 새 협약 기간 확인 필요' : '') + (o.prepActive ? ' <span class="wf-badge pp-neutral">사전준비 중</span>' : '') + '</span>' +
-      (news ? '<span class="news" title="' + esc(news) + '">' + esc(news) + '</span>' : '') + '</button>' + add + '</li>';
+      (news ? '<span class="news" title="' + esc(news) + '">' + (sm ? sm.textHtml(news, { copy: false }) : esc(news)) + '</span>' : '') + '</button>' + add + '</li>';
   };
 
   // ── 순수: 표 바닥 링크·동작 칸 ───────────────────────────────────────────
@@ -415,7 +416,7 @@
     };
     if (s === 'KB') return { tag: 'RETAIN', why: 'kb' };
     if (s === 'OTHER') {
-      const d = other(), last = kbb.formerKbYear(sum, o.today ? Number(isoOf(o.today).slice(0, 4)) : new Date().getFullYear());
+      const d = other(), last = kbb.formerKbYear(sum, o.today ? Number(isoOf(o.today).slice(0, 4)) : logic.todayDate().getFullYear());
       return last ? Object.assign(d, { tag: 'NEW', why: 'regain', last: last }) : d;
     }
     if (rec) {
@@ -812,7 +813,7 @@
     const it = rec ? dash.itemForRec(rec, ctx.today) : null;
     const sum = t.bank && typeof t.bank === 'object' ? t.bank : ((ctx.sumById && ctx.sumById[id]) || null);
     const due = kbb.dueOf(it), e = ctx.entries && ctx.entries[id], stage = e ? e.stage : -1, key = rec ? logic.instKey(rec) : '';
-    const ty = ctx.today instanceof Date ? ctx.today.getFullYear() : new Date().getFullYear();   // '예전' = 올해보다 앞선 해
+    const ty = ctx.today instanceof Date ? ctx.today.getFullYear() : logic.todayDate().getFullYear();   // '예전' = 올해보다 앞선 해
     const lastKb = kbb.formerKbYear(sum, ty);
     const r = { id: id, key: key, fkey: key || ('id:' + id), rec: rec, it: it, out: !!out, name: (rec && rec.name) || String(t.institution_name || '') || id,   // 기관 자료(지자체 목록)에 없는 기관(공공기관·조달 등)도 서버가 준 이름으로, 이름도 없으면 id로 줄을 낸다(11-25 지도 ♥ 보고)
       regionName: dash.regionName((rec && rec.region) || t.region_code || ''),

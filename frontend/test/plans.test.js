@@ -925,7 +925,7 @@ const NWS_EMPTY = { status: 'ok', data: { institution_id: 'jongno', name_ko: '�
 
 test('newsItemHtml: 제목·요약 esc 뒤 줄바꿈, 링크는 http(s)만 + _blank noopener noreferrer, 막히면 글자 + 링크 없음 칩', function () {
   const h = plans.newsItemHtml(nwsItem());
-  assert.ok(h.indexOf('<a href="https://news.example.com/a?x=1&amp;y=2" target="_blank" rel="noopener noreferrer" aria-describedby="pl-news-note">금고 지정 심의</a>') >= 0);
+  assert.ok(h.indexOf('<button type="button" class="src-url" data-copy-url="https://news.example.com/a?x=1&amp;y=2" title="https://news.example.com/a?x=1&amp;y=2" aria-label="기사 주소 복사: https://news.example.com/a?x=1&amp;y=2">금고 지정 심의</button>') >= 0);
   assert.ok(h.indexOf('<span class="wf-badge pp-neutral">재정</span>') >= 0);
   assert.ok(h.indexOf('<p class="db-why pl-news-src">한국일보 · 보도일 <span class="v">2026-10-01</span></p>') >= 0);
   assert.ok(h.indexOf('<p class="pl-news-sum">첫 줄<br>둘째 줄</p>') >= 0);
@@ -934,10 +934,10 @@ test('newsItemHtml: 제목·요약 esc 뒤 줄바꿈, 링크는 http(s)만 + _bl
   assert.ok(evil.indexOf('&lt;img src=x onerror=alert(1)&gt;') >= 0 && evil.indexOf('a&lt;b&gt;<br>c<br>d') >= 0, 'esc 가 먼저, 그 뒤 줄바꿈만 <br>');
   ['javascript:alert(1)', 'JAVASCRIPT:alert(1)', 'data:text/html,x', '//evil.example.com', 'ftp://x.example.com', '', null].forEach(function (u) {
     const x = plans.newsItemHtml(nwsItem({ url: u }));
-    assert.ok(x.indexOf('<a ') < 0 && x.indexOf('href=') < 0, String(u) + ': 링크를 내지 않는다');
+    assert.ok(x.indexOf('<a ') < 0 && x.indexOf('data-copy-url=') < 0, String(u) + ': 복사 단추를 내지 않는다');
     assert.ok(x.indexOf('<span>금고 지정 심의</span> <span class="wf-badge pp-cancel">링크 없음</span>') >= 0, String(u));
   });
-  assert.ok(plans.newsItemHtml(nwsItem({ url: '  https://ok.example.com/x  ' })).indexOf('href="https://ok.example.com/x"') >= 0, '앞뒤 공백은 safeHttpUrl 이 뗀다');
+  assert.ok(plans.newsItemHtml(nwsItem({ url: '  https://ok.example.com/x  ' })).indexOf('data-copy-url="https://ok.example.com/x"') >= 0, '앞뒤 공백은 safeHttpUrl 이 뗀다');
   assert.ok(plans.newsItemHtml(nwsItem({ url: 'https://a.example.com/"onmouseover="x' })).indexOf('"onmouseover="x') < 0, '따옴표는 속성 밖으로 못 나간다');
   const f1 = plans.newsItemHtml(nwsItem({ field_name: null, field_cd: 'BUDGET' }));
   assert.ok(f1.indexOf('<span class="wf-badge pp-neutral">BUDGET</span>') >= 0);
@@ -952,14 +952,14 @@ test('newsSecHtml: 보도일 최신순(같으면 서버 순서·날짜 없음은
   const items = [nwsItem({ title: '가', published_on: '2026-01-05' }), nwsItem({ title: '나', published_on: '2026-10-01' }),
     nwsItem({ title: '다', published_on: '2026-10-01' }), nwsItem({ title: '라', published_on: null })];
   const s = plans.newsSecHtml(nwsData(items));
-  const at = function (t) { return s.indexOf('>' + t + '</a>'); };
+  const at = function (t) { return s.indexOf('>' + t + '</button>'); };   // 제목은 복사 단추(.src-url) 안 글자 — aria-label·title 에는 제목이 아니라 주소가 든다
   assert.ok(at('나') > 0 && at('나') < at('다') && at('다') < at('가') && at('가') < at('라'));
   assert.deepStrictEqual(items.map(function (x) { return x.title; }), ['가', '나', '다', '라'], '입력 배열을 바꾸지 않는다');
   assert.ok(s.indexOf('<section class="db-sec pl-news" aria-labelledby="pl-news-h"><h3 id="pl-news-h">관련 뉴스</h3>') === 0);
   assert.ok(s.indexOf('<p class="db-why pl-news-meta">확인 <span class="v">2026-11-18</span> · 보도일 <span class="v">2025-11-18</span> ~ <span class="v">2026-11-18</span>(최근 1년) · <span class="v">4</span>건</p>') >= 0);
   assert.ok(s.indexOf('pl-warn') < 0, 'stale 이 아니면 경고 줄 없음');
   assert.ok(s.indexOf('<ul class="pl-news-list">') > 0 && (s.match(/<li class="pl-news-it">/g) || []).length === 4);
-  assert.ok(s.indexOf('<p class="db-why" id="pl-news-note">요약은 기사 원문이 아니라 수집할 때 따로 정리한 글입니다. 원문은 제목 링크로 엽니다(인터넷 PC에서 열림).</p></section>') > 0);
+  assert.ok(s.indexOf('<p class="db-why" id="pl-news-note">요약은 기사 원문이 아니라 수집할 때 따로 정리한 글입니다. 제목을 누르면 기사 주소가 복사됩니다. 인터넷 PC 주소창에 붙여 넣어 여세요.</p></section>') > 0);
   const st = plans.newsSecHtml(nwsData([nwsItem()], { stale: true }), 6);
   assert.ok(st.indexOf('<p class="pl-warn">확인 <span class="v">2026-11-18</span> 뒤로 6개월 넘게 다시 확인하지 않았습니다. 새 기사가 있을 수 있으니 수집을 다시 요청하세요.</p>') >= 0);
   assert.ok(plans.newsSecHtml(nwsData([nwsItem()], { stale: true })).indexOf('뒤로 12개월 넘게') >= 0, 'months 가 없으면 12');
@@ -1079,7 +1079,7 @@ test('소스·CSS(107·T10): 뉴스는 docs 0 이면 항상, 있으면 조건부
   assert.ok(/case 'pl-retry-news': if \(S\.selRow\) \{ loadNews\(S\.selRow\.id, true\)/.test(SRC));
   const nws = SRC.slice(SRC.indexOf('plans.newsItemHtml = '), SRC.indexOf('plans.detailHtml = '));
   assert.strictEqual((nws.match(/logic\.safeHttpUrl\(/g) || []).length, 1);
-  assert.ok(nws.indexOf('target="_blank" rel="noopener noreferrer"') > 0 && nws.indexOf('<a href="\' + esc(url)') > 0);
+  assert.ok(nws.indexOf('sm.copyBtnHtml(url, str(it.title))') > 0);
   const a = HTML.indexOf('/* 기관 사업계획 시작'), b = HTML.indexOf('/* 기관 사업계획 끝 */');
   const css = HTML.slice(a, b);
   ['.pl-news-meta {', '.pl-news-list {', '.pl-news-it {', '.pl-news-t {', '.pl-news-src {', '.pl-news-sum {', '#pl-news-note {'].forEach(function (s) { assert.ok(css.indexOf(s) >= 0, s); });

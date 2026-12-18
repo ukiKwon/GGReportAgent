@@ -8,6 +8,7 @@
   // 업로드(관리자)는 1단계에서 뺐다 — 서버 API(POST /institutions/{id}/plans/import)는 있지만 화면은 아직 없다.
   const isNode = typeof require === 'function' && typeof module !== 'undefined';
   const logic = isNode ? require('./logic.js') : root.logic;
+  const sm = isNode ? require('./srcmark.js') : root.srcmark;   // 기사 주소 복사 단추·출처 태그(12-18)
   const esc = logic.esc;
   const tblEmpty = isNode ? require('./tblempty.js') : root.tblEmpty;
   const skel = isNode ? require('./skel.js') : root.skel;   // 스켈레톤 로딩(12-15)
@@ -329,14 +330,14 @@
     const title = esc(str(it.title));
     const field = str(it.field_name || it.field_cd).trim();
     const t = url
-      ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" aria-describedby="pl-news-note">' + title + '</a>'
+      ? sm.copyBtnHtml(url, str(it.title))
       : '<span>' + title + '</span> ' + badge('pp-cancel', '링크 없음');
     const sum = esc(str(it.summary)).replace(/\r\n?|\n/g, '<br>');
     const day = ymd(it.published_on);
     const press = str(it.press).trim();
     const src = [press ? esc(press) : '', day ? '보도일 ' + mono(day) : ''].filter(Boolean).join(' · ');
     return '<li class="pl-news-it">' +
-      '<p class="pl-news-t">' + (field ? badge('pp-neutral', field) : '') + t + '</p>' +
+      '<p class="pl-news-t">' + sm.tagHtml('news') + (field ?badge('pp-neutral', field) : '') + t + '</p>' +
       (src ? '<p class="db-why pl-news-src">' + src + '</p>' : '') +
       (sum.trim() ? '<p class="pl-news-sum">' + sum + '</p>' : '') + '</li>';
   };
@@ -353,7 +354,7 @@
       '<p class="db-why pl-news-meta">' + meta + '</p>' +
       (d.stale ? '<p class="pl-warn">확인 ' + mono(ymd(d.checked_on)) + ' 뒤로 ' + mo + '개월 넘게 다시 확인하지 않았습니다. 새 기사가 있을 수 있으니 수집을 다시 요청하세요.</p>' : '') +
       '<ul class="pl-news-list">' + items.map(function (x) { return plans.newsItemHtml(x); }).join('') + '</ul>' +
-      '<p class="db-why" id="pl-news-note">요약은 기사 원문이 아니라 수집할 때 따로 정리한 글입니다. 원문은 제목 링크로 엽니다(인터넷 PC에서 열림).</p></section>';
+      '<p class="db-why" id="pl-news-note">요약은 기사 원문이 아니라 수집할 때 따로 정리한 글입니다. 제목을 누르면 기사 주소가 복사됩니다. 인터넷 PC 주소창에 붙여 넣어 여세요.</p></section>';
   };
   // view = { status:'loading'|'noid'|'offline'|'denied'|'notfound'|'error'|'ok', data, code }, o = { name, sub, kw, req:{ item, can, busy }|null, news:{ status:'loading'|'ok'|'error', data, code }|null }
   plans.detailHtml = function (view, o) {
@@ -867,7 +868,7 @@
       pendingId: '', revealKey: '', focusTitle: false, err: '', dlBusy: false, reqBusy: null, dlg: null, batchBusy: false };
   }
   function $(id) { return host ? host.querySelector('#' + id) : null; }
-  function todayDate() { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function todayDate() { return logic.todayDate(); }
   function dataList() {
     try {
       if (root.render && root.render.allInstitutions) return root.render.allInstitutions();

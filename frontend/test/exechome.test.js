@@ -58,7 +58,7 @@ test('상수: 항목 id 는 nav·router 와 같고, 화면·버튼 이름은 서
 test('날짜 도우미: D-n·요일·주 시작(일요일)·월 넘김', function () {
   assert.strictEqual(eh.diffDays('2026-12-08', TODAY), 1);
   assert.strictEqual(eh.diffDays('2026-12-03', TODAY), -4);
-  assert.strictEqual(eh.dn(0), '오늘'); assert.strictEqual(eh.dn(3), 'D-3'); assert.strictEqual(eh.dn(-2), 'D+2'); assert.strictEqual(eh.dn(NaN), '');
+  assert.strictEqual(eh.dn(0), 'D-day'); assert.strictEqual(eh.dn(3), 'D-3'); assert.strictEqual(eh.dn(-2), 'D+2'); assert.strictEqual(eh.dn(NaN), '');
   assert.strictEqual(eh.weekday(TODAY), '월');
   assert.strictEqual(eh.fullDate('2026-12-08'), '12-08 (화)');
   assert.strictEqual(eh.spoken('2026-12-08'), '12월 8일 화요일');

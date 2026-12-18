@@ -497,7 +497,7 @@
   function myEmp() { return ((root.store.loadSession() || {}).emp) || ''; }
   function myRole() { return (root.store.loadProfile().team || '').trim(); }
   function whoNow() { return myEmp() + '|' + myRole(); }
-  function today() { return new Date(logic.localDateStr(new Date()) + 'T00:00:00'); }
+  function today() { return logic.todayDate(); }
   function caseUrl(id) { return '/bidcases/' + encodeURIComponent(id); }
 
   // 모든 호출은 이 함수 하나로. 실패하면 Error에 status·detail을 달아 던진다(네트워크 실패는 status 없음).

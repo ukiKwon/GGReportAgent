@@ -2785,6 +2785,14 @@
   /* 목록 칩 세 갈래: 마감 D-n(빨강 테두리) / 공고 후 n일(무채색) / 경과 D+ 도장(.ov-stamp, 기존) */
   .db-chip { align-self:start; font:700 14px var(--mono); border-radius:var(--r); padding:2px 8px; border:1px solid; white-space:nowrap; }
   .db-chip.open { color:var(--red); border-color:var(--red); background:color-mix(in srgb, var(--red) 12%, transparent); }
+  /* 출처 태그(12-16 시안 A) — 노랑=뉴스 검색, 파랑=AI 추정. 기존 변수(--yellow·--blue) + color-mix 로만 칠함, 새 hex 없음. 글자 크기는 저장소 칩 기준 14px */
+  .tg { display:inline-block; font-size:14px; font-weight:700; line-height:20px; padding:0 6px; border:1px solid; border-radius:var(--r); margin-right:4px; vertical-align:1px; white-space:nowrap; }
+  .tg-news { background:color-mix(in srgb, var(--yellow) 14%, var(--panel)); color:var(--yellow); border-color:color-mix(in srgb, var(--yellow) 45%, var(--panel)); }
+  .tg-ai { background:color-mix(in srgb, var(--blue) 10%, var(--panel)); color:var(--blue); border-color:color-mix(in srgb, var(--blue) 40%, var(--panel)); }
+  @media (forced-colors:active) { .tg { border-color:CanvasText; } }
+  .src-url { font:inherit; font-size:14px; color:var(--blue); background:none; border:0; border-bottom:1px dashed currentColor; padding:0 2px; cursor:copy; }
+  .src-url.is-copied { color:var(--green); border-bottom-style:solid; font-weight:700; }
+  .src-url-sel { font:14px var(--mono); width:min(100%, 520px); }
   .db-chip.wait { color:var(--fg); border-color:color-mix(in srgb, var(--fg) 60%, var(--panel)); font-family:inherit; }
   .db-chip.wait .v { font-family:var(--mono); }
   /* 상세 '공고 진행' 절의 공고 막대: 공고일 → 오늘 → 접수 창 → 약정 만료 */
@@ -6408,6 +6416,7 @@ review, the verdict, and DESIGN.md
 <script src="js/skel.js"></script>
 <script src="js/timesel.js"></script>
 <script src="js/logic.js"></script>
+<script src="js/srcmark.js"></script>
 <script src="js/guide.js"></script>
 <script src="js/store.js"></script>
 <script src="js/serverdata.js"></script>

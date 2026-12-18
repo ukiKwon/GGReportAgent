@@ -11,7 +11,7 @@
 
   render.state = {
     // 로컬 날짜 기준 자정. toISOString()은 UTC라 한국 시각 00~09시에 하루 전 날짜가 된다.
-    today: new Date(logic.localDateStr(new Date()) + 'T00:00:00'),
+    today: logic.todayDate(),
     // v2(2026-08-09): 전국 확대. korea.js의 17개 시·도 코드 전부를 활성화한다.
     // 비활성 지역은 빗금('준비중')으로 그려지고 클릭·랭킹 집계에서도 빠지므로,
     // 광역 금고 데이터를 넣어도 여기에 코드가 없으면 화면에 아무것도 안 나타난다.

@@ -1702,6 +1702,7 @@
   };
 
   app.init = function () {
+    if (window.srcmark) window.srcmark.bind(window);   // 출처 태그 옆 기사 주소 복사 단추(문서 위임 1곳)
     app.wireLogin();
     app.wireNav();
     app.wireRoute();
