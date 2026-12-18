@@ -1,0 +1,29 @@
+{"version":1,"items":[
+{"preset_id":"Q1","question":"한국부동산원 출연금 28억과 30억 중 어느 쪽이 맞나요?","sentences":[
+ {"text":"출연금심의위원회는 (가상 일자 11-12) 출연금 합계 28억(가상)을 승인했고 30억(가상) 참고안은 승인하지 않았습니다.",
+  "cites":[{"kind":"MEMO","institution_id":"<한국부동산원>","contains":"출연금 합계 28억(가상) 승인"}]},
+ {"text":"그런데 이사회에서 간사는 출연금을 30억(가상)으로 보고했고, 이사 을이 위원회 승인 금액과 같은지 물었습니다.",
+  "cites":[{"kind":"MINUTES","institution_id":"<한국부동산원>","contains":"연 7.5억(가상)으로 상정합니다"},
+           {"kind":"MINUTES","institution_id":"<한국부동산원>","contains":"위원회 승인 금액과 같은지 확인했습니까"}]},
+ {"text":"30억(가상)은 위원회 전 초안 금액이고 이사회 장표에 초안 금액이 남아 있었다는 메모가 있으니, 두 원문을 대조해 판단해야 합니다.",
+  "cites":[{"kind":"MEMO","institution_id":"<한국부동산원>","contains":"연 7.5억(가상) 균등"},
+           {"kind":"MEMO","institution_id":"<한국부동산원>","contains":"현재 장표에는 30억(가상) 초안이"}]}]},
+{"preset_id":"Q2","question":"국민연금공단 가산금리는 왜 여러 번 바뀌었나요?","sentences":[
+ {"text":"영업관리부에서 제시 금리 0.13%p(가상)를 승인받아 금리승인 위원회 승인안 초안에 그대로 썼습니다.",
+  "cites":[{"kind":"MEMO","institution_id":"<국민연금공단>","contains":"제시 금리 0.13%p(가상) 승인 받음"},
+           {"kind":"MEMO","institution_id":"<국민연금공단>","contains":"승인안 초안 가산금리 0.13%p(가상)"}]},
+ {"text":"기관이 다른 은행 견적을 언급해 0.11%p(가상) 대안을 계산했지만, 제시 금리 승인 범위 밖이라 참고안으로만 두었습니다.",
+  "cites":[{"kind":"MEMO","institution_id":"<국민연금공단>","contains":"다른 은행 견적을 언급함"},
+           {"kind":"MEMO","institution_id":"<국민연금공단>","contains":"제시 금리 승인 범위 밖이라"}]},
+ {"text":"이후 부장과 협의해 0.12%p(가상) 절충안을 본안으로 바꿨고, 영업관리부가 승인 범위 안이라고 확인했습니다.",
+  "cites":[{"kind":"MEMO","institution_id":"<국민연금공단>","contains":"0.12%p(가상) 절충안을 본안으로"},
+           {"kind":"MEMO","institution_id":"<국민연금공단>","contains":"제시 금리 승인 범위 안"}]}]},
+{"preset_id":"Q3","question":"서울특별시교육청 이사회에서 금리 조건은 어떻게 정해졌나요?","sentences":[
+ {"text":"금리승인 위원회는 금리 조건으로 가산금리 0.12%p(가상)를 승인했습니다.",
+  "cites":[{"kind":"MEMO","institution_id":"<서울특별시교육청>","contains":"금리 조건 가산금리 0.12%p(가상) 승인"}]},
+ {"text":"이사회에서 0.10%p(가상)로 낮추자는 의견이 나왔지만, 의장은 위원회 승인안인 0.12%p(가상)를 유지하기로 정리했습니다.",
+  "cites":[{"kind":"MINUTES","institution_id":"<서울특별시교육청>","contains":"0.10%p(가상)로 낮추면 금리 조건 배점에서"},
+           {"kind":"MINUTES","institution_id":"<서울특별시교육청>","contains":"위원회 승인안 0.12%p(가상)를 유지하고"}]},
+ {"text":"경쟁 동향은 부장 지시로 이사회 자료에 한 장으로 넣기로 했습니다.",
+  "cites":[{"kind":"MEMO","institution_id":"<서울특별시교육청>","contains":"경쟁 동향은 이사회 자료에 한 장으로"}]}]}
+]}
