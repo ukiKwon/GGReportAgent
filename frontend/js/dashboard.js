@@ -19,7 +19,7 @@
   // 근거 확인용 외부 주소는 열지 않고 클릭 복사(12-18 후속). srcmark 가 없으면(비정상) 예전 새 창 링크로 둔다.
   function srcCopy(url, label) {
     const m = SM();
-    return m ? m.srcBtnHtml(url, label) : '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + '</a>';
+    return m ? m.srcBtnHtml(url, label) : esc(label);
   }
   function SMT(t, o) { const m = SM(); return m ? m.textHtml(t, o) : esc(t); }
 
@@ -54,7 +54,7 @@
     return '<span class="pt-chip est ai" tabindex="0" title="' + esc(tip) + '">AI 추정<span class="sr-only">, ' + esc(tip) + '</span></span> ';
   };
   // 12-18: AI 추정 근거는 말풍선뿐 아니라 칩 옆 글자로도 보인다(터치·키보드 사용자). tip 은 호출 쪽이 이미 만든 글(이력 tip 또는 why).
-  dash.aiBasisHtml = function (tip) { return tip ? '<div class="db-why">근거 · ' + esc(tip) + '</div>' : ''; };
+  dash.aiBasisHtml = function (tip) { return tip ? '<div class="db-why">근거: ' + esc(tip) + '</div>' : ''; };
   // 12-18: AI 추정 근거 아래 비교 기관(또는 본인 지난 회차) 목록. 서버 요약의 next_peers가 없으면 아무것도 그리지 않는다. 5곳 초과는 앞 5곳 + '외 N곳'.
   dash.peersHtml = function (rec, basis) {
     const f = basis === 'forecast' ? logic.noticeEstimate(rec) : null;
@@ -65,8 +65,9 @@
       const d = p && p.posted_at ? String(p.posted_at).slice(0, 10) : '';
       return self ? esc(d) : esc((p && p.institution_name) || '') + '(' + esc(d) + ')';
     });
-    if (peers.length > 5) parts.push('외 ' + (peers.length - 5) + (self ? '회' : '곳'));
-    return '<div class="db-why">' + (self ? '지난 회차' : '비교 기관') + ' · ' + parts.join(' · ') + '</div>';
+    let body = parts.join(', ');
+    if (peers.length > 5) body += ' 외 ' + (peers.length - 5) + (self ? '회' : '곳');
+    return '<div class="db-why">' + (self ? '지난 회차' : '비교 기관') + ': ' + body + '</div>';
   };
   dash.nextEstimateHtml = function (rec, basis) {
     const f = basis === 'forecast' ? logic.noticeEstimate(rec) : null;

@@ -353,8 +353,7 @@
     return '<section class="db-sec pl-news" aria-labelledby="pl-news-h"><h3 id="pl-news-h">' + esc(heading || '관련 뉴스') + '</h3>' +
       '<p class="db-why pl-news-meta">' + meta + '</p>' +
       (d.stale ? '<p class="pl-warn">확인 ' + mono(ymd(d.checked_on)) + ' 뒤로 ' + mo + '개월 넘게 다시 확인하지 않았습니다. 새 기사가 있을 수 있으니 수집을 다시 요청하세요.</p>' : '') +
-      '<ul class="pl-news-list">' + items.map(function (x) { return plans.newsItemHtml(x); }).join('') + '</ul>' +
-      '<p class="db-why" id="pl-news-note">요약은 기사 원문이 아니라 수집할 때 따로 정리한 글입니다. 제목을 누르면 기사 주소가 복사됩니다. 인터넷 PC 주소창에 붙여 넣어 여세요.</p></section>';
+      '<ul class="pl-news-list">' + items.map(function (x) { return plans.newsItemHtml(x); }).join('') + '</ul></section>';
   };
   // view = { status:'loading'|'noid'|'offline'|'denied'|'notfound'|'error'|'ok', data, code }, o = { name, sub, kw, req:{ item, can, busy }|null, news:{ status:'loading'|'ok'|'error', data, code }|null }
   plans.detailHtml = function (view, o) {

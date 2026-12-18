@@ -189,7 +189,7 @@ test('이스케이프: 이름·직위·출처·경력의 <script>가 그대로 �
 
 test('출처 주소: logic.safeHttpUrl을 통과한 http(s)만 링크, 나머지는 글자만', function () {
   const link = hc.srcHtml({ kind: 'PRESS', title: '기사', url: 'https://news.example/a?b=1&c=2', checked_on: '2026-11-03' });
-  assert.ok(link.indexOf('<button type="button" class="src-url" data-copy-url="https://news.example/a?b=1&amp;c=2" title="https://news.example/a?b=1&amp;c=2" aria-label="출처 주소 복사: https://news.example/a?b=1&amp;c=2">기사</button>') >= 0);   // 12-18 후속: 열지 않고 클릭 복사
+  assert.ok(link.indexOf('<button type="button" class="src-url" data-copy-url="https://news.example/a?b=1&amp;c=2" title="https://news.example/a?b=1&amp;c=2" aria-label="기사, 주소 복사">기사</button>') >= 0);   // 12-18 후속: 열지 않고 클릭 복사
   assert.ok(link.indexOf('target="_blank"') < 0);
   ['javascript:alert(1)', 'data:text/html,x', 'ftp://a.kr/x', '//evil.kr/x', 'https://a b.kr'].forEach(function (u) {
     const h = hc.srcHtml({ kind: 'PRESS', title: '기사', url: u, checked_on: '2026-11-03' });
@@ -901,7 +901,7 @@ test('cardHtml: 출처는 카드 전체 각주 목록 하나 — 번호는 띠·
   assert.strictEqual((notes.match(/class="hc-fn"/g) || []).length, 3);
   assert.ok(fn(1).indexOf('당선인 정보') >= 0 && fn(2).indexOf('가람시 누리집') >= 0 && fn(3).indexOf('시정일보 사진') >= 0);   // 1 띠·임기 만료, 2 날짜·학력·경력, 3 사진
   assert.ok(notes.indexOf('<p class="hc-notes-t" id="hc-notes-t">출처</p>') >= 0 && notes.indexOf('출처: ') < 0);
-  assert.strictEqual((h.match(/가람시 누리집/g) || []).length, 1);                 // 학력·경력 항목마다 되풀이되지 않는다
+  assert.strictEqual((h.replace(/(aria-label|title)="[^"]*"/g, '').match(/가람시 누리집/g) || []).length, 1);   // 학력·경력 항목마다 되풀이되지 않는다(복사 단추의 aria-label·title 속성 글은 세지 않는다 — 12-18 aria-label 변경)
   assert.ok(/임기 만료<\/dt><dd aria-describedby="hc-fn-1">/.test(h) && /첫 취임일<\/dt><dd aria-describedby="hc-fn-2">/.test(h) && /현 임기 시작<\/dt><dd aria-describedby="hc-fn-2">/.test(h));
   const items = h.slice(h.indexOf('<dl class="hc-items">'), h.indexOf('<div class="hc-notes"'));
   assert.ok(items.indexOf('hc-src') < 0 && items.indexOf('<a ') < 0 && (items.match(/class="hc-fnref"/g) || []).length === 3);   // 학력 1 + 경력 2, 표식만

@@ -849,8 +849,8 @@ test('12-18 AI 추정 근거는 칩 옆 글자(db-why "근거 · …")로도 보
   const cyc = m.upcoming.filter(function (u) { return u.name === '주기구청'; })[0];
   if (cyc && cyc.basis === 'cycle') {
     const ph = dash.paneHtml(cyc, { act: 'none' });
-    assert.ok(ph.indexOf('<div class="db-why">근거 · ') >= 0 && ph.indexOf('근거 · 지난 금고 선정일에 약정 주기를 더한') >= 0);
-    assert.ok(ph.indexOf('>AI 추정<span') < ph.indexOf('<div class="db-why">근거 · '));
+    assert.ok(ph.indexOf('<div class="db-why">근거: ') >= 0 && ph.indexOf('근거: 지난 금고 선정일에 약정 주기를 더한') >= 0);
+    assert.ok(ph.indexOf('>AI 추정<span') < ph.indexOf('<div class="db-why">근거: '));
   }
   assert.strictEqual(dash.aiBasisHtml(''), '');
   const evil = dash.aiBasisHtml('<b>x</b>');
@@ -863,14 +863,14 @@ test('12-18 AI 추정 근거 아래 비교 기관·지난 회차 목록(5곳·�
   try {
     logic.setNoticeEstimates([{ institution_id: 'p1', method: 'PEER_KIND', next_peers: mk(5) }], false);
     const five = dash.peersHtml(r, 'forecast');
-    assert.ok(five.indexOf('<div class="db-why">비교 기관 · 구청0(2025-03-10) · 구청1(2025-03-11)') === 0);
+    assert.ok(five.indexOf('<div class="db-why">비교 기관: 구청0(2025-03-10), 구청1(2025-03-11)') === 0);
     assert.ok(five.indexOf('구청4(2025-03-14)') > 0 && five.indexOf('외 ') < 0);
     logic.setNoticeEstimates([{ institution_id: 'p1', method: 'PEER_KIND', next_peers: mk(8) }], false);
     const over = dash.peersHtml(r, 'forecast');
-    assert.ok(over.indexOf('구청4(') > 0 && over.indexOf('구청5(') < 0 && over.indexOf('외 3곳') > 0);
+    assert.ok(over.indexOf('구청4(') > 0 && over.indexOf('구청5(') < 0 && over.indexOf('구청4(2025-03-14) 외 3곳') > 0);
     logic.setNoticeEstimates([{ institution_id: 'p1', method: 'SELF', next_peers: mk(2) }], false);
     const self = dash.peersHtml(r, 'forecast');
-    assert.ok(self.indexOf('지난 회차 · 2025-03-10 · 2025-03-11') >= 0 && self.indexOf('구청') < 0);
+    assert.ok(self.indexOf('지난 회차: 2025-03-10, 2025-03-11') >= 0 && self.indexOf(' 외 ') < 0 && self.indexOf('구청') < 0);
     logic.setNoticeEstimates([{ institution_id: 'p1', method: 'PEER', next_peers: [{ institution_name: '<b>x</b>', posted_at: '"><i>' }] }], false);
     const evil = dash.peersHtml(r, 'forecast');
     assert.ok(evil.indexOf('<b>') < 0 && evil.indexOf('<i>') < 0 && evil.indexOf('&lt;b&gt;') > 0);

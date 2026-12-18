@@ -30,7 +30,7 @@ test('dday: 오늘부터 접수 시작까지 남은 일수(시각 무시), 지�
 
 test('ddayLabel: D-n / D-DAY / D+n', function () {
   assert.strictEqual(hero.ddayLabel(5), 'D-5');
-  assert.strictEqual(hero.ddayLabel(0), 'D-DAY');
+  assert.strictEqual(hero.ddayLabel(0), 'D-day');
   assert.strictEqual(hero.ddayLabel(-2), 'D+2');
   assert.strictEqual(hero.ddayLabel(NaN), '');
 });
@@ -73,7 +73,7 @@ test('noticeView: 접수 전 · 접수 중 · 끝남', function () {
   assert.strictEqual(o.cap, '접수 마감까지, 11월 16일 기준');
   assert.deepStrictEqual(o.sayLines, ['지금', '접수 중입니다']);
   assert.strictEqual(o.showToday, false);
-  assert.strictEqual(hero.noticeView(NOTICE, D(2026, 11, 19)).big, 'D-DAY');
+  assert.strictEqual(hero.noticeView(NOTICE, D(2026, 11, 19)).big, 'D-day');
   assert.strictEqual(hero.noticeView(NOTICE, D(2026, 11, 20)).state, 'closed');
 
   // 접수 시작 하루 전: '오늘' 글자가 '접수 시작'과 겹치므로 뺀다
@@ -264,7 +264,7 @@ test('bidItems: 6개월 안(0~182일) 날짜순, 개원 예정·날짜 없음·�
   const r = hero.bidItems(recs, today, logicMod);
   assert.deepStrictEqual(r.items.map(function (x) { return x.name; }), ['사', '가', '나']);
   assert.strictEqual(r.total, 3);
-  assert.strictEqual(r.items[0].label, 'D-DAY');
+  assert.strictEqual(r.items[0].label, 'D-day');
   assert.strictEqual(r.items[0].kind, '공공기관');   // 종류 배지는 logic.kindOf로 접은 이름
   assert.strictEqual(r.items[1].label, 'D-9');
   assert.strictEqual(r.items[1].est, false);

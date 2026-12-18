@@ -925,7 +925,7 @@ const NWS_EMPTY = { status: 'ok', data: { institution_id: 'jongno', name_ko: '�
 
 test('newsItemHtml: 제목·요약 esc 뒤 줄바꿈, 링크는 http(s)만 + _blank noopener noreferrer, 막히면 글자 + 링크 없음 칩', function () {
   const h = plans.newsItemHtml(nwsItem());
-  assert.ok(h.indexOf('<button type="button" class="src-url" data-copy-url="https://news.example.com/a?x=1&amp;y=2" title="https://news.example.com/a?x=1&amp;y=2" aria-label="기사 주소 복사: https://news.example.com/a?x=1&amp;y=2">금고 지정 심의</button>') >= 0);
+  assert.ok(h.indexOf('<button type="button" class="src-url" data-copy-url="https://news.example.com/a?x=1&amp;y=2" title="https://news.example.com/a?x=1&amp;y=2" aria-label="금고 지정 심의, 주소 복사">금고 지정 심의</button>') >= 0);
   assert.ok(h.indexOf('<span class="wf-badge pp-neutral">재정</span>') >= 0);
   assert.ok(h.indexOf('<p class="db-why pl-news-src">한국일보 · 보도일 <span class="v">2026-10-01</span></p>') >= 0);
   assert.ok(h.indexOf('<p class="pl-news-sum">첫 줄<br>둘째 줄</p>') >= 0);
@@ -959,7 +959,7 @@ test('newsSecHtml: 보도일 최신순(같으면 서버 순서·날짜 없음은
   assert.ok(s.indexOf('<p class="db-why pl-news-meta">확인 <span class="v">2026-11-18</span> · 보도일 <span class="v">2025-11-18</span> ~ <span class="v">2026-11-18</span>(최근 1년) · <span class="v">4</span>건</p>') >= 0);
   assert.ok(s.indexOf('pl-warn') < 0, 'stale 이 아니면 경고 줄 없음');
   assert.ok(s.indexOf('<ul class="pl-news-list">') > 0 && (s.match(/<li class="pl-news-it">/g) || []).length === 4);
-  assert.ok(s.indexOf('<p class="db-why" id="pl-news-note">요약은 기사 원문이 아니라 수집할 때 따로 정리한 글입니다. 제목을 누르면 기사 주소가 복사됩니다. 인터넷 PC 주소창에 붙여 넣어 여세요.</p></section>') > 0);
+  assert.ok(s.indexOf('pl-news-note') < 0 && s.indexOf('붙여 넣어 여세요') < 0 && s.indexOf('</ul></section>') > 0, '본문 안내 맺음 줄 없음(안내는 복사 toast)');
   const st = plans.newsSecHtml(nwsData([nwsItem()], { stale: true }), 6);
   assert.ok(st.indexOf('<p class="pl-warn">확인 <span class="v">2026-11-18</span> 뒤로 6개월 넘게 다시 확인하지 않았습니다. 새 기사가 있을 수 있으니 수집을 다시 요청하세요.</p>') >= 0);
   assert.ok(plans.newsSecHtml(nwsData([nwsItem()], { stale: true })).indexOf('뒤로 12개월 넘게') >= 0, 'months 가 없으면 12');
@@ -1109,7 +1109,7 @@ test('T10 detailHtml: 문서 있음 + newer_than_plan true 면 계획 아래 뉴
   const on = plans.detailHtml(v, { name: '종로구', news: { status: 'ok', data: nd({ newer_than_plan: true }) } });
   assert.ok(on.indexOf('<h3 id="pl-news-h">새 사업계획을 찾지 못해 모은 관련 뉴스</h3>') > 0);
   assert.ok(idx(on, 'id="pl-kw"') > 0 && idx(on, 'id="pl-docs"') < idx(on, 'class="db-sec pl-news"'), '검색칸·문서 목록 뒤에 뉴스 절');
-  assert.ok(on.indexOf('id="pl-news-note"') > 0 && on.indexOf('사업계획 못 찾음') < 0 && on.indexOf('관련 뉴스로 대신합니다') < 0, '대체 문구·칩은 docs 0 전용');
+  assert.ok(on.indexOf('id="pl-news-note"') < 0 && on.indexOf('사업계획 못 찾음') < 0 && on.indexOf('관련 뉴스로 대신합니다') < 0, '대체 문구·칩은 docs 0 전용');
   const off = [{ newer_than_plan: false }, {}, { newer_than_plan: 'true' }, { has_news: false, newer_than_plan: true }];
   off.forEach(function (o) { assert.ok(plans.detailHtml(v, { news: { status: 'ok', data: nd(o) } }).indexOf('pl-news') < 0, JSON.stringify(o)); });
   [{ status: 'loading' }, { status: 'error', code: 500 }, null].forEach(function (nv) {

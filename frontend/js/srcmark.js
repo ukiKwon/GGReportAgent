@@ -15,7 +15,9 @@
   // kind = 읽어 주는 이름(기본 '기사'). 출처 링크는 srcBtnHtml 로 '출처'.
   // labelHtml(선택) = 호출 쪽이 이미 esc 한 단추 글(날짜 묶음 같은 안쪽 마크업용). 있으면 label 대신 그대로 넣는다.
   sm.copyBtnHtml = function (url, label, kind, labelHtml) {
-    return '<button type="button" class="src-url" data-copy-url="' + esc(url) + '" title="' + esc(url) + '" aria-label="' + esc((kind || '기사') + ' 주소 복사: ' + url) + '">' + (labelHtml || esc(label || sm.hostOf(url))) + '</button>';
+    // 읽어 주는 이름: '<보이는 글>, 주소 복사'(긴 주소 전체는 읽지 않는다 — 주소는 title 에만). 보이는 글이 이미 '주소 복사'로 끝나면 그대로.
+    const vis = String(label || sm.hostOf(url)), aria = /주소 복사$/.test(vis) ? vis : vis + ', 주소 복사';
+    return '<button type="button" class="src-url" data-copy-url="' + esc(url) + '" title="' + esc(url) + '" aria-label="' + esc(aria) + '">' + (labelHtml || esc(vis)) + '</button>';
   };
   // 12-18 후속: 근거 확인용 외부 링크(출처 보기·공고 원문·기관 근거 등)도 열지 않고 클릭 복사. 호출 쪽은 safeHttpUrl 을 통과한 주소만 넘긴다.
   sm.srcBtnHtml = function (url, label, labelHtml) { return sm.copyBtnHtml(url, label, '출처', labelHtml); };
@@ -67,8 +69,8 @@
     }
     return Promise.resolve(viaExec());
   };
-  sm.COPIED_MS = 1500;
-  sm.FAIL_MS = 4000;
+  sm.COPIED_MS = 3000;
+  sm.FAIL_MS = 6000;
   // 하단 중앙 작은 알림(toast). #src-toast(role=status)가 index.html에 있고, 없으면 만든다. 글자는 읽어 주는 영역이기도 하다.
   sm.toastEl = function (doc) {
     if (!doc || !doc.body) return null;
@@ -78,10 +80,11 @@
   };
   sm.toastShow = function (doc, msg) { const l = sm.toastEl(doc); if (l) { l.textContent = msg; l.className = 'src-toast is-on'; } return l; };
   sm.toastHide = function (doc) { const l = sm.toastEl(doc); if (l) { l.className = 'src-toast'; l.textContent = ''; } };
-  sm.flash = function (b, e) {   // 성공: toast '주소를 복사했습니다' 1.5초 + 단추 밑줄이 실선·초록(글자는 그대로)
+  sm.COPIED_MSG = '주소를 복사했습니다. 인터넷 PC 주소창에 붙여 넣으세요';
+  sm.flash = function (b, e) {   // 성공: toast 3초 + 단추 밑줄이 실선·초록(글자는 그대로)
     if (b.getAttribute('data-copied')) return;   // 이미 안내 중
     b.setAttribute('data-copied', '1'); b.classList.add('is-copied');
-    sm.toastShow(e.document, '주소를 복사했습니다');
+    sm.toastShow(e.document, sm.COPIED_MSG);
     (e.setTimeout || setTimeout)(function () { b.classList.remove('is-copied'); b.removeAttribute('data-copied'); sm.toastHide(e.document); }, sm.COPIED_MS);
   };
   sm.selectFallback = function (b, url, e) {   // 실패: 주소 입력칸을 열고 전체 선택 — 사용자가 Ctrl+C

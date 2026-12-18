@@ -36,7 +36,7 @@
 
   hero.ddayLabel = function (n) {
     if (!isFinite(n)) return '';
-    if (n === 0) return 'D-DAY';
+    if (n === 0) return 'D-day';
     return n > 0 ? 'D-' + n : 'D+' + (-n);
   };
 

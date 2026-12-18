@@ -76,7 +76,7 @@ test('ours·slotText·leavesText·summary: 칩 글자는 1금고·2금고(일부
 test('각주(design 11-17 6-A): 출처 한 줄 + [세는 기준] 펼침, 본문은 모두 켬 문장 그대로, 법원·공공기관을 끄면 그 부분을 빼고 끝에 아직 세지 않는다는 말', function () {
   const on = kbb.footHtml(undefined, 7);
   const LU = 'https://www.lofin365.go.kr/portal/LF8310000.do?curPage=1&amp;ntcaClsDvCd=FSL409';   // 12-18 후속: 열지 않고 클릭 복사 단추
-  const SRC = '<span class="hb-src">지자체 출처: <button type="button" class="src-url" data-copy-url="' + LU + '" title="' + LU + '" aria-label="출처 주소 복사: ' + LU + '">' +
+  const SRC = '<span class="hb-src">지자체 출처: <button type="button" class="src-url" data-copy-url="' + LU + '" title="' + LU + '" aria-label="행안부 금고지정 현황(2026.1.1. 기준), 주소 복사">' +
     '행안부 금고지정 현황(2026.1.1. 기준)</button></span>';
   assert.strictEqual(on, '지자체는 1·2금고, 법원은 공탁금 보관은행, 공공기관은 주거래은행 칸으로 셉니다. ' +
     '협약 예정(2027년부터)은 지정 결과 공고·기사로 확인한 곳입니다. 은행 칸이 빈 법원·공공기관 <b>7</b>곳은 세지 않았습니다. ' +
