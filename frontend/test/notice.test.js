@@ -331,7 +331,12 @@ test('현황판 마크업·CSS: 띠 첫 자식, 높이 고정, 순서, 안내문
   const m1599 = css.slice(css.indexOf('@media (max-width:1599px)'), css.indexOf('@media (max-width:880px)'));
   assert.ok(/\.db-list, \.db-pane \{ grid-row:1; \}/.test(m1599) && !/\.db-rail \{ grid-column/.test(m1599));   // 기둥은 현황판(.hb-cards)으로 옮겼다(11-16)
   assert.ok(/\.db-nb-body \.nm \{[^}]*-webkit-line-clamp:2/.test(css));          // 긴 기관명은 2줄 말줄임
-  assert.ok(/\.db-chip\.open \{[^}]*var\(--red\)/.test(css) && !/\.db-chip\.wait \{[^}]*var\(--red\)/.test(css));   // 빨강은 마감 전에만
+  assert.ok(/\.db-chip\.open\.soon \{[^}]*var\(--red\)/.test(css) && !/\.db-chip\.open \{[^}]*var\(--red\)/.test(css) && !/\.db-chip\.wait \{[^}]*var\(--red\)/.test(css));   // 12-18: 빨강은 마감 3일 이내(soon)만, 4일 이상은 중립
+  // 12-18 접수 마감 칩 A안: D-3(포함 D-day)만 soon 클래스, D-4 이상은 없음
+  const chipOf = n => dash.noticeChipHtml(dash.model([nrec('칩' + n, 8, { receiveTo: plus(n), receiveFrom: plus(-1) })], TODAY).notice[0]);
+  assert.ok(chipOf(3).includes('<span class="db-chip open soon">마감 D-3</span>'), chipOf(3));
+  assert.ok(chipOf(0).includes('db-chip open soon'), chipOf(0));
+  assert.ok(chipOf(4).includes('<span class="db-chip open">마감 D-4</span>'), chipOf(4));
   assert.deepStrictEqual(css.replace(/\/\*[\s\S]*?\*\//g, '').match(/#[0-9a-fA-F]{3,8}\b/g), null);
 });
 

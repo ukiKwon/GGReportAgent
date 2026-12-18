@@ -38,4 +38,7 @@ code{background:#f0efeb;padding:0 4px;border-radius:2px}
 <tr><td>제안현황 상세(공고 예정일이 AI 추정인 기관)</td><td>기관을 열어 '공고 예정일' 줄을 본다</td><td>날짜 아래에 "근거 · …" 줄과 "비교 기관 · ○○구청(날짜) · …" 줄이 보인다. 6곳 이상이면 '외 N곳'. 기관 이름 외 사번·출처 주소는 없다.</td><td class="chk"><input type="checkbox"></td></tr>
 <tr><td>시작화면 '예상 공고일 확인'</td><td>칩의 이름과 마우스 올림 설명을 본다</td><td>'AI 추측'이 아니라 'AI 추정'. 올리면 근거 문구가 나온다.</td><td class="chk"><input type="checkbox"></td></tr>
 <tr><td>비교 기관은 '지금 데이터 기준'</td><td>(참고)</td><td>새 관찰이 쌓이면 목록이 달라질 수 있다. 첫 예측 때 기관을 고정해 보여 주려면 별도 작업(DB 변경)이 필요하다.</td><td class="chk"></td></tr></table></div>
+<div class="c"><h2>접수 마감 칩 색 (A안)</h2><div class="meta"><span class="tag t-f">Ctrl+F5</span>마감 3일 이내만 빨강, 4일 이상은 중립색</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>입찰 공고 현황 목록(<code>?asof=2026-12-23</code>)</td><td>접수 중인 기관의 '마감 D-n' 칩을 비교한다</td><td>D-1~D-3·D-day는 빨강, D-4 이상은 검정 테두리(중립). 28곳이 전부 빨갛지 않다.</td><td class="chk"><input type="checkbox"></td></tr></table></div>
 </main></body></html>

@@ -652,7 +652,7 @@
   // 문구의 정본은 logic.noticeText(지도 팝오버 noticeBrief와 공유, 2026-11-15) — 여기서는 HTML로 감싸기만 한다.
   dash.noticeChipHtml = function (it) {
     const c = logic.noticeText(it).chip;
-    if (c.kind === 'open') return '<span class="db-chip open">' + esc(c.lead + c.value) + '</span>';
+    if (c.kind === 'open') return '<span class="db-chip open' + (c.soon ? ' soon' : '') + '">' + esc(c.lead + c.value) + '</span>';
     return '<span class="db-chip wait">' + esc(c.lead) + '<span class="v">' + esc(c.value) + '</span>' + esc(c.tail) + '</span>';
   };
   // 목록 행의 둘째 줄(지역 뒤): 상태별 문구. 날짜 조각만 <span class="d">로 감싼다.
