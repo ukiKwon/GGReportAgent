@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시안 — 기관 아카이브 검색</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--blue:#0a65ab;--yellow:#6b6000;--red:#b3261e;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:13px;opacity:.9}
+main{max-width:1240px;margin:0 auto;padding:16px 24px 40px}
+section{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:16px 20px;margin:0 0 20px}
+h2{margin:0 0 6px;font-size:20px}h3{margin:14px 0 6px;font-size:16px}.why{color:var(--sub);font-size:14px;margin:0 0 10px}
+.band{background:#fff3cd;border:1px solid #e0c35a;color:#5a4800;padding:4px 12px;font-size:13px;border-radius:3px;margin-bottom:8px}
+.app{display:grid;grid-template-columns:200px 1fr 320px;border:1px solid #bbb;border-radius:4px;min-height:430px;background:#fff}
+.app.nopanel{grid-template-columns:200px 1fr}
+.lst{border-right:1px solid var(--line);background:#fafaf8;padding:10px;font-size:13px}.lst b{display:block;margin-bottom:6px}
+.lst .it{padding:5px 8px;border-radius:3px;margin-bottom:3px}.lst .it.on{background:#e8e6df;font-weight:700}
+.btn{display:inline-block;border:1px solid #888;padding:1px 10px;border-radius:3px;font-size:13px;background:#fff}
+.chat{padding:10px 14px;display:flex;flex-direction:column;gap:8px}
+.flt{font-size:12.5px;color:var(--sub);border-bottom:1px solid var(--line);padding-bottom:6px}
+.q{align-self:flex-end;background:#e9eef5;border-radius:8px;padding:6px 12px;max-width:80%}
+.a{background:#f4f3ee;border-radius:8px;padding:8px 12px;max-width:92%}
+.chip{display:inline-block;font-size:12px;font-weight:700;padding:0 6px;border:1px solid var(--blue);color:var(--blue);border-radius:3px;margin:0 2px;background:#0a65ab14}
+.chip.on{background:var(--blue);color:#fff}
+.in{margin-top:auto;border:1px solid #aaa;border-radius:4px;padding:6px 10px;color:#888;font-size:13px}
+.side{border-left:1px solid var(--line);padding:10px 12px;font-size:13px;background:#fcfcfa}
+.side h4{margin:0 0 4px;font-size:14px}.side .meta{color:var(--sub);font-size:12px;margin-bottom:6px}
+.side blockquote{margin:6px 0;padding:6px 10px;border-left:3px solid var(--blue);background:#fff}
+.side .nb{color:var(--sub);font-size:12px;border-top:1px dashed #ccc;margin-top:8px;padding-top:6px}
+.note{font-size:13px;color:var(--sub)}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px}
+.opt{border:1px solid var(--line);border-radius:4px;padding:12px;background:#fbfbf9}
+.k{display:inline-block;background:var(--acc);color:#fff;padding:0 8px;border-radius:2px;margin-right:6px;font-weight:700}
+.mini{border:1px solid #ccc;border-radius:4px;padding:8px 10px;background:#fff;margin:6px 0;font-size:13.5px}
+.muted{color:#888}
+</style></head><body>
+<header><h1>기관 아카이브 검색 시안</h1><p>'AI 대화'와 '지식 검색'을 합친 새 메뉴입니다. 그림은 설명용 모형이고 내용은 전부 가상입니다. 맨 아래 A·B·C를 골라 주세요.</p></header>
+<main>
+
+<section>
+<h2>1. 화면 전체 모양 (공통 도구 › 검색·AI › 기관 아카이브 검색)</h2>
+<p class="why">왼쪽은 내 질문 기록, 가운데는 대화, 오른쪽은 답에 붙은 출처 칩을 눌렀을 때만 열리는 패널입니다. 패널은 볼 권한이 있는 기록만 엽니다.</p>
+<div class="band">시연용 가상 기록입니다 · 답변은 시연 예시 답입니다</div>
+<div class="app">
+<div class="lst"><b>내 질문 기록</b><span class="btn">+ 새 대화</span><div style="height:8px"></div>
+<div class="it on">○○시 2022 금리 협의 쟁점</div><div class="it">△△구 출연금 승인안</div><div class="it">팀 탈락 사유 정리</div></div>
+<div class="chat">
+<div class="flt">기관 [○○시 ▾] · 기록 종류 [전체 ▾] · 기간 [2018 ~ 2026 ▾]</div>
+<div class="q">○○시 지난 2022년 금고 입찰 때 금리 협의에서 쟁점이 뭐였어?</div>
+<div class="a">2022년 협의에서는 <b>예금 금리 우대 폭</b>과 <b>출연금 규모</b>가 쟁점이었고, 시 측은 인근 시 수준의 출연금을 기대한다고 했습니다. 그 뒤 실무 협의에서 우대 폭을 낮추는 대신 출연금을 높이기로 정리됐습니다.
+<div style="margin-top:6px"><span class="chip on">결과 메모 · 2022-08-14 · 과장 A</span><span class="chip">담당자 메모 · 2022-07-30 · 대리 B</span><span class="chip">협의 대화록 · 2022-07-12</span></div></div>
+<div class="in">○○시에 대해 더 물어보세요…</div>
+</div>
+<div class="side"><h4>결과 메모 · 2022-08-14</h4><div class="meta">작성 과장 A · 영업1팀 · 단계: 위원회 후 · [시연 가상]</div>
+<blockquote>시 측은 출연금 '○○억(가상)'을 기대한다고 함. 금리 우대 폭은 협의 여지 있음.</blockquote>
+<div class="nb">같은 항목의 앞뒤 기록<br>◀ 2022-07-30 담당자 메모(대리 B)<br>▶ 2022-09-02 담당자 메모(대리 B)</div>
+<div style="margin-top:8px"><span class="btn">기관 상세에서 보기</span> <span class="btn">닫기</span></div></div>
+</div>
+</section>
+
+<section>
+<h2>2. 볼 권한이 없는 기록이 질문과 관련 있을 때 (질문 4)</h2>
+<p class="why">예: 이사회 회의록은 그 건의 팀장·부장만 볼 수 있습니다. 대리 A가 질문했는데 관련 회의록이 있다면 답에 어떻게 보일까요?</p>
+<div class="opts">
+<div class="opt"><span class="k">A</span><b>없는 것처럼 답한다 (권장)</b>
+<div class="mini">답: 2022년 쟁점은 금리 우대 폭과 출연금이었습니다. <span class="chip">결과 메모</span><span class="chip">담당자 메모</span></div>
+<p class="note">권한 밖 기록은 AI에 아예 넣지 않고 존재도 알리지 않습니다. 가장 안전합니다.</p></div>
+<div class="opt"><span class="k">B</span><b>답 아래 한 줄로 알린다</b>
+<div class="mini">답: …<span class="chip">결과 메모</span><br><span class="muted">※ 볼 수 없는 기록이 더 있을 수 있습니다</span></div>
+<p class="note">기록이 있다는 사실만 알리고 내용은 숨깁니다.</p></div>
+<div class="opt"><span class="k">C</span><b>건수를 알리고 열람 요청 단추를 둔다</b>
+<div class="mini">답: …<br><span class="muted">※ 권한 밖 기록 2건</span> <span class="btn">열람 요청</span></div>
+<p class="note">요청 절차(누가 승인할지)를 새로 만들어야 해서 12-23 전에는 어렵습니다.</p></div>
+</div>
+</section>
+
+<section>
+<h2>3. 출처 칩을 눌렀을 때 오른쪽 패널에 보일 것 (질문 5)</h2>
+<div class="opts">
+<div class="opt"><span class="k">A</span><b>그 기록 원문 + 같은 항목의 앞뒤 기록 (권장)</b>
+<div class="mini"><b>결과 메모 · 2022-08-14</b><br>원문…<br><span class="muted">◀ 앞 기록 · ▶ 뒤 기록 · 작성자·단계</span></div>
+<p class="note">12-23 전에 가능합니다. 위 1번 그림이 이 모양입니다.</p></div>
+<div class="opt"><span class="k">B</span><b>그 날짜의 기관 상세 화면을 통째로 되살려 보여 준다</b>
+<div class="mini"><b>2022-08-14 기준 ○○시 상세</b><br>그때의 단계·값·메모를 모두 그 시점 모습으로…</div>
+<p class="note">"원하는 시점"에 가장 가깝지만, 당시 값을 되살리는 변경 이력이 필요해 12-23 이후 작업입니다.</p></div>
+<div class="opt"><span class="k">C</span><b>기관 상세 화면으로 바로 이동</b>
+<div class="mini">패널 없이 [기관 상세로 이동] 단추만…</div>
+<p class="note">가장 단순하지만 대화 화면을 떠납니다.</p></div>
+</div>
+</section>
+</main></body></html>
