@@ -12660,7 +12660,11 @@
       "summary": "공고 마감일 변경이 진행 중인 제안 건에 반영될 때 변경할 수 있는 사람의 범위",
       "askedAt": "2026-12-16T07:46",
       "next": "NEXT 204",
-      "options": ["해당 건의 영업 담당자와 담당 팀장·부장만", "해당 기관 종류를 맡은 소관 팀 영업 직원까지", "모든 영업 직원에게 허용하고 담당자에게 알림"],
+      "options": [
+        "해당 건의 영업 담당자와 담당 팀장·부장만",
+        "해당 기관 종류를 맡은 소관 팀 영업 직원까지",
+        "모든 영업 직원에게 허용하고 담당자에게 알림"
+      ],
       "recommend": "해당 건의 영업 담당자와 담당 팀장·부장만",
       "status": "done",
       "answer": "해당 건의 영업 담당자와 담당 팀장·부장만",
@@ -12672,7 +12676,11 @@
       "summary": "담당자가 아직 배정되지 않은 기관의 공고 마감일 입력 주체",
       "askedAt": "2026-12-16T07:46",
       "next": "NEXT 204",
-      "options": ["담당 배정 전 입력 금지", "소관 팀장·부장 입력", "소관 팀 영업 직원도 입력"],
+      "options": [
+        "담당 배정 전 입력 금지",
+        "소관 팀장·부장 입력",
+        "소관 팀 영업 직원도 입력"
+      ],
       "recommend": "담당 배정 전 입력 금지",
       "status": "done",
       "answer": "소관 팀 영업 직원도 허용",
@@ -12684,7 +12692,10 @@
       "summary": "법원 AI 추정의 비교 표본5개 기준을 공고 묶음 수로 셀지 기관 수로 셀지",
       "askedAt": "2026-12-17T06:58",
       "next": "NEXT 206",
-      "options": ["서로 다른 공고 묶음 5개 이상", "법원 5곳 이상"],
+      "options": [
+        "서로 다른 공고 묶음 5개 이상",
+        "법원 5곳 이상"
+      ],
       "recommend": "서로 다른 공고 묶음 5개 이상",
       "status": "done",
       "answer": "법원 5곳 이상",
@@ -12696,12 +12707,217 @@
       "summary": "우리 팀 업무의 공공 소관 제한을 시연 목록만 적용할지 공통 제품 규칙으로 바꿀지",
       "askedAt": "2026-12-17T08:39",
       "next": "NEXT 214",
-      "options": ["대리 Z의 시연 목록만 현재 제안 준비 현황과 맞추기", "공공기관팀 전체의 우리 팀 업무 조회 규칙 변경"],
+      "options": [
+        "대리 Z의 시연 목록만 현재 제안 준비 현황과 맞추기",
+        "공공기관팀 전체의 우리 팀 업무 조회 규칙 변경"
+      ],
       "recommend": "대리 Z의 시연 목록만 현재 제안 준비 현황과 맞추기",
       "status": "done",
       "answer": "지금 수행할 새 요청. 대리 Z의 시연 목록만 현재 제안 준비 현황과 맞추기",
       "answeredAt": "2026-12-17",
       "appliedRef": "kgi-ggreport-web/src/main/java/com/kbstar/kgi/ggreport/web/service/DemoTaskBoardScope.java; handoff/agents/runs/2026-12-17_cloud_demo_taskboard.md"
+    },
+    {
+      "askedAt": "2026-12-18",
+      "next": "NEXT 216",
+      "source": "manual-backfill",
+      "id": "Q-2026-12-18-archive-01",
+      "summary": "AI 대화·지식 검색 메뉴를 어떻게 할지",
+      "status": "done",
+      "answer": "'기관 아카이브 검색' 하나로 합침. 대화 화면, 권한이 있으면 오른쪽 패널로 원하는 시점 데이터",
+      "answeredAt": "2026-12-18",
+      "appliedRef": "1d2e827a, 5e0fbd81, 7d2c180d",
+      "options": [],
+      "recommend": ""
+    },
+    {
+      "askedAt": "2026-12-18",
+      "next": "NEXT 216",
+      "source": "manual-backfill",
+      "id": "Q-2026-12-18-archive-02",
+      "summary": "'협의체 대화록'이 무엇인지",
+      "status": "done",
+      "answer": "이사회 자료 작성의 회의록 등록으로 올린 회의록",
+      "answeredAt": "2026-12-18",
+      "appliedRef": "1d2e827a",
+      "options": [],
+      "recommend": ""
+    },
+    {
+      "askedAt": "2026-12-18",
+      "next": "NEXT 216",
+      "source": "manual-backfill",
+      "id": "Q-2026-12-18-archive-03",
+      "summary": "시연 기관 이름",
+      "status": "done",
+      "answer": "실제 기관 이름 + '[시연 가상]' 표기(권장안)",
+      "answeredAt": "2026-12-18",
+      "appliedRef": "1d2e827a",
+      "options": [],
+      "recommend": ""
+    },
+    {
+      "askedAt": "2026-12-18",
+      "next": "NEXT 216",
+      "source": "manual-backfill",
+      "id": "Q-2026-12-18-archive-04",
+      "summary": "시연 데이터 채움 수준",
+      "status": "done",
+      "answer": "웹 화면 값을 모두 채우고, 값이 오가며 바뀐 과정을 담당자 메모에 기재",
+      "answeredAt": "2026-12-18",
+      "appliedRef": "1d2e827a",
+      "options": [],
+      "recommend": ""
+    },
+    {
+      "askedAt": "2026-12-18",
+      "next": "NEXT 216",
+      "source": "manual-backfill",
+      "id": "Q-2026-12-18-archive-05",
+      "summary": "AI 답 방식",
+      "status": "done",
+      "answer": "미리 만든 시연 예시 답(권장안), Ollama 설치됨",
+      "answeredAt": "2026-12-18",
+      "appliedRef": "1d2e827a",
+      "options": [],
+      "recommend": ""
+    },
+    {
+      "askedAt": "2026-12-18",
+      "next": "NEXT 216",
+      "source": "manual-backfill",
+      "id": "Q-2026-12-18-archive-06",
+      "summary": "시안 2번·3번",
+      "status": "done",
+      "answer": "2번 A(권한 밖은 없는 것처럼), 3번 A(원문+앞뒤 기록 패널)",
+      "answeredAt": "2026-12-18",
+      "appliedRef": "1d2e827a, 5e0fbd81",
+      "options": [],
+      "recommend": ""
+    },
+    {
+      "askedAt": "2026-12-18",
+      "next": "NEXT 216",
+      "source": "manual-backfill",
+      "id": "Q-2026-12-18-archive-07",
+      "summary": "적용 스크립트를 어느 PC에서 만들고 적용할지",
+      "status": "done",
+      "answer": "이 PC는 개발 PC. 스크립트는 여기서 모두 만들고 다음 주 시연 PC 환경 세팅 때 적용",
+      "answeredAt": "2026-12-18",
+      "appliedRef": "docs/화면규칙/기관 아카이브 검색.md(이번 커밋)",
+      "options": [],
+      "recommend": ""
+    },
+    {
+      "askedAt": "2026-12-18",
+      "next": "NEXT 216",
+      "source": "manual-backfill",
+      "id": "Q-2026-12-18-archive-08",
+      "summary": "Ollama 모델",
+      "status": "done",
+      "answer": "gemma4:12b 설치(gemma3:4b 삭제). exaone3.5:7.8b는 시연 PC에서 받아 비교. 모델명은 설정 한 줄",
+      "answeredAt": "2026-12-18",
+      "appliedRef": "docs/화면규칙/기관 아카이브 검색.md(이번 커밋)",
+      "options": [],
+      "recommend": ""
+    },
+    {
+      "askedAt": "2026-12-18",
+      "next": "NEXT 216",
+      "source": "manual-backfill",
+      "id": "Q-2026-12-18-archive-09",
+      "summary": "질의 기록 보존 기간(지금 임시 90일)",
+      "status": "open",
+      "options": [
+        "90일 유지",
+        "1년",
+        "결재 감사 기록과 같은 기간"
+      ],
+      "recommend": "90일 유지"
+    },
+    {
+      "askedAt": "2026-12-18",
+      "next": "NEXT 216",
+      "source": "manual-backfill",
+      "id": "Q-2026-12-18-archive-10",
+      "summary": "'내 질문 기록'을 본인이 지울 수 있게 할지",
+      "status": "open",
+      "options": [
+        "본인 목록에서 숨기기만(원본은 보존 기간까지)",
+        "완전 삭제",
+        "삭제 기능 없음"
+      ],
+      "recommend": "본인 목록에서 숨기기만(원본은 보존 기간까지)"
+    },
+    {
+      "askedAt": "2026-12-18",
+      "next": "NEXT 216",
+      "source": "manual-backfill",
+      "id": "Q-2026-12-18-archive-11",
+      "summary": "관심 건(♥) 메모를 주인에게 아카이브에서 보일지",
+      "status": "open",
+      "options": [
+        "지금처럼 아무에게도 안 보임",
+        "주인·관심 건 담당자에게만 보임",
+        "목표 기관으로 바뀐 뒤 그 전 메모까지 포함"
+      ],
+      "recommend": "지금처럼 아무에게도 안 보임"
+    },
+    {
+      "askedAt": "2026-12-18",
+      "next": "NEXT 216",
+      "source": "manual-backfill",
+      "id": "Q-2026-12-18-archive-12",
+      "summary": "전산·디자이너에게 아카이브에서 메모를 보일 방법",
+      "status": "open",
+      "options": [
+        "계속 안 보임",
+        "기관 상세 구간 열람 승인 시 보임",
+        "아카이브 전용 열람 요청 신설"
+      ],
+      "recommend": "계속 안 보임"
+    },
+    {
+      "askedAt": "2026-12-18",
+      "next": "NEXT 216",
+      "source": "manual-backfill",
+      "id": "Q-2026-12-18-archive-13",
+      "summary": "운영에서 '검증된(가림 확인된) 회의록만' 쓸지",
+      "status": "open",
+      "options": [
+        "운영 켬·시연 끔",
+        "운영·시연 모두 켬",
+        "운영도 끔"
+      ],
+      "recommend": "운영 켬·시연 끔"
+    },
+    {
+      "askedAt": "2026-12-18",
+      "next": "NEXT 216",
+      "source": "manual-backfill",
+      "id": "Q-2026-12-18-archive-14",
+      "summary": "옛 '지식 검색' 메뉴 권한 줄 정리 방법",
+      "status": "open",
+      "options": [
+        "화면에서 숨기기만(권한 기록 보존)",
+        "권한 기록까지 삭제",
+        "다른 메뉴 자리로 재사용"
+      ],
+      "recommend": "화면에서 숨기기만(권한 기록 보존)"
+    },
+    {
+      "askedAt": "2026-12-18",
+      "next": "NEXT 216",
+      "source": "manual-backfill",
+      "id": "Q-2026-12-18-archive-15",
+      "summary": "질문 문장 속 기간('작년' 등)이 거르기에 안 걸리는 한계",
+      "status": "open",
+      "options": [
+        "한계 수용, 시연 질문은 기간 칸 사용",
+        "기간 낱말이 있으면 띠로 안내",
+        "질문에서 기간을 읽어 자동 거르기(12-23 이후)"
+      ],
+      "recommend": "한계 수용, 시연 질문은 기간 칸 사용"
     }
   ]
 }

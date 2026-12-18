@@ -1083,6 +1083,11 @@
 - 다음 한 걸음: 12-23 리허설에서 두 화면까지 맞춰야 하면 PC 날짜 변경 또는 서버 기준일 주입(backend). 206 비교 기관을 첫 예측 때로 고정하려면 방안 B(스냅샷 칼럼, DB 변경, 1일) — 실제 PC 검증 뒤 필요할 때만.
 - 자세히: handoff/agents/frontend-dev/2026-12-18_1010_a30d0e93.md, handoff/agents/backend-dev/2026-12-18_1247_adf458db.md, handoff/agents/qa-verifier/2026-12-18_1109_abff906a.md.
 
+### 216. 기관 아카이브 검색 — 서버·화면·적재 도구 완료, 시연 PC 적용 대기, 열린 결정 7개 (사용자 12-18) [담당: main → backend-dev(opus, ArchiveLlm 보안 설계) → security → data-auditor]
+- **현재**: 메뉴 통합(chat 키 재사용)·권한 선필터 검색·출처 패널·시연 띠·DB 121 구현·커밋(서버 7d2c180d·화면 5e0fbd81·적재 도구 e7a694fe). 이 PC(개발 PC)는 적재·적용 안 함. 모델 gemma4:12b 설치(gemma3:4b 삭제), exaone3.5:7.8b는 시연 PC에서 비교.
+- **다음 한 걸음**: ①qa-verifier·security·design-reviewer 최종 검토, 시험 안내 HTML ②다음 주 시연 PC에서 `kgi-ggreport-web/tools/demo/README_archive_demo.md` 순서(백업→121→dry-run→apply→예시 답→설정 3키→Ollama 응답 측정) ③ArchiveLlm(Ollama 연결)은 security 재검토 뒤 별도 구현 ④사용자 답 대기 `Q-2026-12-18-archive-09~15`(보존·본인 삭제·♥ 주인 메모·전산/디자이너·운영 검증 회의록·옛 지식 검색 권한·기간 거르기 한계). 한계: 회의록 화자는 '참석자 N', 끝난 건에는 메모 불가.
+- **자세히**: 규칙 `docs/화면규칙/기관 아카이브 검색.md`, 문안 `handoff/agents/planner/2026-12-18_1658_a8e5d3ad.md`, 서버 설계 `handoff/agents/backend-dev/2026-12-18_1511_a56a7d4a.md`, 보안 검토 `handoff/agents/security/2026-12-18_*`(aa136388), 시안 `docs/design/2026-12-18_기관아카이브검색_시안.html`.
+
 ### 214. 대리 Z 시연 작업함 목록 정리 — 구현 완료, 원래 PC 적용 대기
 - 현재: 로컬 한 계정 시연 옵션으로 우리 팀 목록을 내 준비 현황의 공공 소관 동일 건·기관에 맞춘다. 기본OFF. 실제 작업·이력·데이터 삭제/변경 없음. 전체Java4775건 실패0(5건 건너뜀)·프런트3211·도구4 통과, 독립 보안·UI 정적 검토 완료.
 - 다음 한 걸음: 원래 시연 PC의 새 WAR 및 로컬 설정 반영 후 비교 도구 GET 결과로 실제 표시 확인. 여기서 그 PC에 반영했다고 보고하지 않는다. Claude 이력 수신은 끝났다. handoff/2026-12-17_demo_pc_history_audit.md의 마지막 확인 상태를 기준으로 한다.
