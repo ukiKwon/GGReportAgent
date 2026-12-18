@@ -38,6 +38,8 @@ public class ArchiveSettings {
     private boolean requireVerified;
     @Value("${ggreport.archive.min-interval-ms:2000}")
     private long minIntervalMs;
+    @Value("${ggreport.archive.memo-cap:1000}")
+    private int memoCap;
     @Value("${spring.datasource.url:}")
     private String datasourceUrl;
     @Value("${spring.datasource.jndi-name:}")
@@ -78,4 +80,6 @@ public class ArchiveSettings {
     public String getDemoFile() { return demoFile == null ? "" : demoFile.trim(); }
     public boolean isRequireVerified() { return requireVerified; }
     public long getMinIntervalMs() { return minIntervalMs; }
+    /** 검색 한 번에 모으는 메모 수 상한(권한을 통과한 기록 기준). 코드 기본 1000, 설정값은 1~5000 으로 조인다. 시험에서 낮춰 쓴다. */
+    public int getMemoCap() { return memoCap <= 0 ? 1000 : Math.min(5000, memoCap); }
 }

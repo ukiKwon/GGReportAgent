@@ -93,6 +93,22 @@ class PureFunctionTest(unittest.TestCase):
         self.assertNotIn("BOARD_MINUTES_ACT", d)
         self.assertNotIn("DELETE", L.purge_counts_sql())
 
+    def test_purge_removes_speaker_rows(self):
+        self.assertIn("DELETE x FROM BOARD_MINUTES_SPEAKER x JOIN TMP_DEMO_MIN", L.purge_delete_sql())
+
+    def test_numbers_treat_dates_as_one_chunk(self):
+        # 서버 ArchiveText.numbers 와 같은 기준 — 날짜 속 30 이 '30억' 근거가 되지 않는다
+        self.assertEqual(sorted(L.numbers_of("(가상 일자 11-30) 합계 28억")), ["28", "D11-30"])
+        self.assertNotIn("30", L.numbers_of("2026-11-30 한도 28억"))
+        self.assertEqual(sorted(L.numbers_of("한도 1,000 과 2.35")), ["1000", "2.35"])
+
+    def test_answer_with_date_number_not_grounded(self):
+        bad = copy.deepcopy(self.tpl)
+        # 첫 문장의 '28억' 을 인용 본문에 없는 숫자로 바꾸면 검사에 걸린다(모순 쌍 28억↔30억 문안 자체는 통과해야 한다)
+        self.assertEqual(L.validate_answers(bad, self.data), [])
+        bad["items"][0]["sentences"][0]["text"] = bad["items"][0]["sentences"][0]["text"].replace("28억", "29억")
+        self.assertTrue(any("숫자" in e for e in L.validate_answers(bad, self.data)))
+
     def test_match_inst(self):
         insts = [{"institution_id": "1", "name_ko": "성북구"}, {"institution_id": "2", "name_ko": "성북구시설관리공단"},
                  {"institution_id": "3", "name_ko": "마포구청"}, {"institution_id": "4", "name_ko": "마포구시설공단"}]

@@ -35,7 +35,14 @@ public final class ArchiveText {
     private static final String[] JOSA = {"에서", "까지", "부터", "으로", "은", "는", "이", "가", "을", "를", "에", "의", "로", "와", "과", "도", "요"};
 
     private static final Pattern NUM = Pattern.compile("\\d[\\d,]*(?:\\.\\d+)?");
-    private static final Pattern KO_NUMERAL = Pattern.compile("(?<![가-힣])(?=[일이삼사오육칠팔구십백천만억조]*[십백천만억조])(?=[일이삼사오육칠팔구십백천만억조]*[일이삼사오육칠팔구])[일이삼사오육칠팔구십백천만억조]{2,}");
+    /**
+     * 한글 수사 — 수사 글자 2자 이상이 이어지고 그 안에 단위(십백천만억조)가 하나 이상. 단위만('십억·백만·천만')도, 한글 바로 뒤에 붙은 것('합계이십억원')도 잡는다.
+     * 단위 없는 '이사'(이사회)는 잡지 않는다. '조사'·'구조'·'사천' 같은 낱말은 잡힐 수 있다 — 그 경우는 발췌 답으로 대체될 뿐이라 허용한다.
+     */
+    private static final Pattern KO_NUMERAL = Pattern.compile("(?=[일이삼사오육칠팔구십백천만억조]{2})[일이삼사오육칠팔구십백천만억조]*[십백천만억조][일이삼사오육칠팔구십백천만억조]*");
+    /** 날짜 모양(yyyy-MM-dd 또는 MM-dd) — 한 덩어리로 다룬다(날짜 속 30 이 '30억' 근거가 되지 않게). */
+    private static final Pattern DATE_LIKE = Pattern.compile("(?<![\\d.\\-])(?:\\d{4}-)?\\d{2}-\\d{2}(?![\\d\\-])");
+    private static final char KEEP = (char) 0xE000;   // 사설 영역 글자 — 날짜 자리표시자
 
     private static final Pattern JUMIN = Pattern.compile("(?<!\\d)\\d{6}[-\\s]?[1-8]\\d{6}(?!\\d)");
     private static final Pattern CARD = Pattern.compile("(?<!\\d)(?:\\d{4}[-\\s]?){3}\\d{4}(?!\\d)");
@@ -143,7 +150,26 @@ public final class ArchiveText {
         s = MOBILE.matcher(s).replaceAll(Matcher.quoteReplacement(MASK));
         s = LANDLINE.matcher(s).replaceAll(Matcher.quoteReplacement(MASK));
         s = EMAIL.matcher(s).replaceAll(Matcher.quoteReplacement(MASK));
-        s = replaceIfManyDigits(ACCOUNT, s);
+        // 날짜 둘이 이어진 글('2026-12-18 2026-12-19')을 계좌로 오인해 가리지 않게 — 날짜 모양은 잠시 자리표시자로 바꿔 둔다
+        s = s.replace(KEEP, ' ');
+        List<String> dates = new ArrayList<String>();
+        Matcher dm = DATE_LIKE.matcher(s);
+        StringBuffer held = new StringBuffer();
+        while (dm.find()) {
+            dates.add(dm.group());
+            dm.appendReplacement(held, Matcher.quoteReplacement(String.valueOf(KEEP)));
+        }
+        dm.appendTail(held);
+        s = replaceIfManyDigits(ACCOUNT, held.toString());
+        if (!dates.isEmpty()) {
+            StringBuilder back = new StringBuilder();
+            int k = 0;
+            for (int i = 0; i < s.length(); i++) {
+                char ch = s.charAt(i);
+                back.append(ch == KEEP && k < dates.size() ? dates.get(k++) : String.valueOf(ch));
+            }
+            s = back.toString();
+        }
         s = LONG_DIGITS.matcher(s).replaceAll(Matcher.quoteReplacement(MASK));
         return s;
     }
@@ -174,7 +200,15 @@ public final class ArchiveText {
         if (s == null) {
             return out;
         }
-        Matcher m = NUM.matcher(s);
+        // 날짜 모양은 한 덩어리 항목('D'+날짜)으로 담고 숫자 뽑기에서는 뺀다 — 날짜 속 숫자가 다른 숫자의 근거가 되지 않는다
+        Matcher dm = DATE_LIKE.matcher(s);
+        StringBuffer rest = new StringBuffer();
+        while (dm.find()) {
+            out.add("D" + dm.group());
+            dm.appendReplacement(rest, " ");
+        }
+        dm.appendTail(rest);
+        Matcher m = NUM.matcher(rest);
         while (m.find()) {
             out.add(m.group().replace(",", ""));
         }

@@ -63,8 +63,8 @@ public class ArchiveSearchService {
     static final int EXTRACT_N = 3;
     static final int NEAR = 3;
     static final int MEMO_PAGE = 200;
-    static final int MEMO_CAP = 1000;
-    static final int MEMO_SCAN_MAX = 5000;
+    /** 메모 훑기의 안전 천장(권한 거르기 전 행 수) — 상한은 권한을 통과한 수로 세고, 이 천장은 폭주 방지용일 뿐이다(넘으면 truncated). */
+    static final int MEMO_SCAN_HARD = 50000;
     static final int MINUTES_PAGE = 50;
     static final int MINUTES_CAP = 50;
     static final int MINUTES_SCAN_MAX = 500;
@@ -91,6 +91,9 @@ public class ArchiveSearchService {
     private final MinutesSettings minutesSettings;
     private final ObjectMapper om = new ObjectMapper();
     private final Map<String, Long> lastSearch = new ConcurrentHashMap<String, Long>();
+    private final Map<String, Long> lastPresets = new ConcurrentHashMap<String, Long>();
+    private final Map<String, Long> lastBlockedLog = new ConcurrentHashMap<String, Long>();
+    private static final long BLOCKED_LOG_GAP_MS = 10_000L;
 
     public ArchiveSearchService(ArchiveMapper mapper, BoardMinutesMapper minutesMapper, BoardMinutesAccess minutesAccess,
                           PrepService prep, ArchiveRecorder recorder, ArchiveDemoAnswers demo,
@@ -429,23 +432,36 @@ public class ArchiveSearchService {
     }
 
     private void throttle(Actor actor, BoardUiIds.Ui ui) {
+        throttle(actor, ui, lastSearch, "SEARCH");
+    }
+
+    /** 같은 사번의 같은 동작이 최소 간격 안에 다시 오면 429. 막힌 시도의 ARCHIVE_ACT 기록은 사번·동작마다 10초에 한 번만 남긴다(기록 폭주 방지). */
+    private void throttle(Actor actor, BoardUiIds.Ui ui, Map<String, Long> seen, String action) {
         long min = settings.getMinIntervalMs();
         if (min <= 0 || !actor.isKnown()) {
             return;
         }
         final long now = System.currentTimeMillis();
-        Long last = lastSearch.put(actor.getEmpNo(), Long.valueOf(now));
-        if (lastSearch.size() > 5000) {
+        Long last = seen.put(actor.getEmpNo(), Long.valueOf(now));
+        if (seen.size() > 5000) {
             Set<String> old = new HashSet<String>();
-            for (Map.Entry<String, Long> e : lastSearch.entrySet()) {
+            for (Map.Entry<String, Long> e : seen.entrySet()) {
                 if (now - e.getValue().longValue() > 60_000L) {
                     old.add(e.getKey());
                 }
             }
-            lastSearch.keySet().removeAll(old);
+            seen.keySet().removeAll(old);
         }
         if (last != null && now - last.longValue() < min) {
-            recorder.act(null, null, null, "SEARCH", "BLOCKED", actor, ui);
+            String logKey = action + "~" + actor.getEmpNo();
+            Long logged = lastBlockedLog.get(logKey);
+            if (logged == null || now - logged.longValue() >= BLOCKED_LOG_GAP_MS) {
+                lastBlockedLog.put(logKey, Long.valueOf(now));
+                if (lastBlockedLog.size() > 5000) {
+                    lastBlockedLog.clear();
+                }
+                recorder.act(null, null, null, action, "BLOCKED", actor, ui);
+            }
             throw new ApiException(429, "잠시 후 다시 시도해 주세요.");
         }
     }
@@ -532,36 +548,35 @@ public class ArchiveSearchService {
                     : Times.iso(LocalDate.parse(f.from).atStartOfDay(ArchiveText.KST).toInstant());
             String toAt = f.to == null ? null
                     : Times.iso(LocalDate.parse(f.to).plusDays(1).atStartOfDay(ArchiveText.KST).toInstant());
+            int cap = settings.getMemoCap();
             int offset = 0;
             int scanned = 0;
             int kept = 0;
-            boolean more = false;
-            while (true) {
+            boolean stop = false;
+            while (!stop) {
                 List<ArchiveMemoRow> page = mapper.selectMemos(f.instId, fromAt, toAt, new RowBounds(offset, MEMO_PAGE));
                 boolean full = page.size() >= MEMO_PAGE;
-                boolean capped = false;
                 for (ArchiveMemoRow r : page) {
                     scanned++;
                     if (c.canSee(r.getBidCaseId())) {   // 권한 먼저 — 건마다 한 번만 판정한다
+                        if (kept >= cap) {              // 상한은 권한을 통과한 기록만 센다 — 권한 밖 기록은 상한·truncated 에 영향이 없다
+                            pool.truncated = true;
+                            stop = true;
+                            break;
+                        }
                         pool.recs.add(memoRec(r));
                         kept++;
                     }
-                    if (kept >= MEMO_CAP) {
-                        capped = true;
+                    if (scanned >= MEMO_SCAN_HARD) {    // 폭주 방지 천장
+                        pool.truncated = true;
+                        stop = true;
                         break;
                     }
                 }
                 offset += page.size();
-                if (capped || scanned >= MEMO_SCAN_MAX) {
-                    more = capped ? true : full;
-                    break;
-                }
                 if (!full) {
                     break;
                 }
-            }
-            if (more) {
-                pool.truncated = true;
             }
         }
         if (f.minutes && c.minutesOk) {
@@ -631,6 +646,11 @@ public class ArchiveSearchService {
 
     // ── 답 고르기 ─────────────────────────────────────────────────────────
 
+    /** 예시 답의 인용 조건(종류·기관·문구 포함)에 이 기록이 맞는가. */
+    private static boolean citeMatches(ArchiveDemoAnswers.Cite c, Rec r) {
+        return r.kind.equals(c.kind) && (c.institutionId == null || c.institutionId.equals(r.instId)) && r.text.contains(c.contains);
+    }
+
     /** 시연 예시 답 — 한 문장이라도 인용을 못 찾거나 숫자 검사에 걸리면 null(전체를 버린다). */
     private Ans demoAnswer(ArchiveDemoAnswers.Item it, List<Rec> recs) {
         List<Sent> sents = new ArrayList<Sent>();
@@ -640,8 +660,7 @@ public class ArchiveSearchService {
             for (ArchiveDemoAnswers.Cite c : s.cites) {
                 Rec hit = null;
                 for (Rec r : recs) {
-                    if (r.kind.equals(c.kind) && (c.institutionId == null || c.institutionId.equals(r.instId))
-                            && r.text.contains(c.contains)) {
+                    if (citeMatches(c, r)) {
                         hit = r;
                         break;
                     }
@@ -694,6 +713,9 @@ public class ArchiveSearchService {
         Ans ans = null;
         if (demo.available()) {
             ArchiveDemoAnswers.Item it = p.presetId == null ? null : demo.byPreset(p.presetId);
+            if (it != null && !ArchiveText.normalizeQuestion(it.question).equals(ArchiveText.normalizeQuestion(p.question))) {
+                it = null;   // preset_id 만 맞고 질문이 다르면 예시 답을 내지 않는다 — 질문과 어긋난 답 방지(F5)
+            }
             if (it == null) {
                 it = demo.byQuestion(p.question);
             }
@@ -944,7 +966,8 @@ public class ArchiveSearchService {
                 ? new ArrayList<String>() : Arrays.asList(q.getKindsFilter().split(","));
         out.put("filters", map("institution_id", q.getInstFilter(), "kinds", kinds, "date_from", q.getFromFilter(),
                 "date_to", q.getToFilter()));
-        out.put("counts", map("records", Integer.valueOf(cited.size()), "matched", Integer.valueOf(cited.size())));
+        // 다시 열기는 검색 풀을 만들지 않는다 — 전체 기록 수(records)는 모르므로 null, matched 는 지금 권한으로 다시 보이는 인용 수다(F6)
+        out.put("counts", map("records", null, "matched", Integer.valueOf(cited.size())));
         return out;
     }
 
@@ -970,10 +993,15 @@ public class ArchiveSearchService {
             for (int i = 0; i < ss.size(); i++) {
                 List<String> refs = new ArrayList<String>();
                 List<String> texts = new ArrayList<String>();
+                List<ArchiveDemoAnswers.Cite> cites = item.sentences.get(i).cites;
+                if (ss.get(i).path("refs").size() != cites.size()) {
+                    return none;   // 저장된 인용 수가 지금 예시 답 틀과 다르면(파일이 바뀜) 전체를 뺀다
+                }
+                int ci = 0;
                 for (JsonNode rn : ss.get(i).path("refs")) {
                     Rec r = c.find(parseRef(rn.asText("")));
-                    if (r == null) {
-                        return none;   // 한 문장이라도 못 보게 되면 예시 답 전체를 뺀다
+                    if (r == null || !citeMatches(cites.get(ci++), r)) {
+                        return none;   // 한 문장이라도 못 보게 되거나 인용 조건(종류·기관·문구)에 더는 안 맞으면 예시 답 전체를 뺀다(F4)
                     }
                     byId.put(r.id, r);
                     refs.add(r.id);
@@ -1019,6 +1047,7 @@ public class ArchiveSearchService {
 
     /** 이 사용자에게 인용이 모두 보이는 예시 질문만(L-4) — 못 보는 항목은 목록에서 아예 빠진다. 기능이 꺼져 있으면 빈 목록. */
     public Map<String, Object> presets(SysUser me, Actor actor, BoardUiIds.Ui ui) {
+        throttle(actor, ui, lastPresets, "PRESETS");   // 풀 전체를 훑는 읽기라 검색처럼 사번별 최소 간격을 둔다(F8)
         List<Object> items = new ArrayList<Object>();
         if (demo.available()) {
             Pool pool = buildPool(new Ctx(me, minutesOk(actor)), new Filters());

@@ -92,6 +92,14 @@ public class ArchiveTextTest {
         assertEquals("2026-12-18 기준금리 2.35% 1,234,567원", ArchiveText.maskPii("2026-12-18 기준금리 2.35% 1,234,567원"));
     }
 
+    @Test
+    public void 날짜_둘이_이어져도_계좌로_보고_가리지_않는다_F7() {
+        assertEquals("2026-12-18 2026-12-19 기준", ArchiveText.maskPii("2026-12-18 2026-12-19 기준"));
+        assertEquals("11-03 2026-12-19 협의", ArchiveText.maskPii("11-03 2026-12-19 협의"));
+        assertEquals("2026-12-18~2026-12-19", ArchiveText.maskPii("2026-12-18~2026-12-19"));
+        assertEquals("계좌 [가림] 일자 2026-12-18", ArchiveText.maskPii("계좌 110-123-456789 일자 2026-12-18"));
+    }
+
     // ── 숫자 근거 검사 ──
 
     @Test
@@ -135,6 +143,34 @@ public class ArchiveTextTest {
         assertTrue(ArchiveText.hasKoreanNumeral("삼십 억"));
         assertTrue(ArchiveText.hasKoreanNumeral("약 오백만원"));
         assertFalse(ArchiveText.hasKoreanNumeral("기준금리 협의 결과"));
+    }
+
+    @Test
+    public void 단위만_있는_수사와_한글_뒤에_붙은_수사도_잡는다_F2() {
+        assertTrue(ArchiveText.hasKoreanNumeral("십억"));
+        assertTrue(ArchiveText.hasKoreanNumeral("한도 백만 원"));
+        assertTrue(ArchiveText.hasKoreanNumeral("천만"));
+        assertTrue(ArchiveText.hasKoreanNumeral("백억 규모"));
+        assertTrue(ArchiveText.hasKoreanNumeral("합계이십억"));
+        assertTrue(ArchiveText.hasKoreanNumeral("합계이십억원"));
+        assertFalse("단위 없는 '이사회' 는 수사가 아니다", ArchiveText.hasKoreanNumeral("이사회 의장"));
+        assertFalse("한 글자 '만' 은 잡지 않는다", ArchiveText.hasKoreanNumeral("그만 하자"));
+        assertFalse(ArchiveText.grounded("합계이십억원 승인", Collections.singletonList("합계 20억 승인")));
+    }
+
+    @Test
+    public void 날짜_속_숫자는_다른_숫자의_근거가_되지_않는다_F1() {
+        List<String> cited = Collections.singletonList("(가상 일자 11-30) 출연금 합계 28억 승인");
+        assertFalse("날짜 속 30 은 '30억' 근거가 아니다", ArchiveText.grounded("출연금 30억 승인", cited));
+        assertTrue(ArchiveText.grounded("출연금 28억 승인", cited));
+        assertTrue("같은 날짜는 한 덩어리로 통과", ArchiveText.grounded("(가상 일자 11-30) 28억 승인", cited));
+        assertFalse("다른 날짜는 거른다", ArchiveText.grounded("(가상 일자 11-29) 28억 승인", cited));
+        List<String> full = Collections.singletonList("2026-11-30 회의, 한도 28억");
+        assertFalse(ArchiveText.grounded("한도 30억", full));
+        assertFalse(ArchiveText.grounded("한도 11억", Collections.singletonList("2026-11-30 한도 28억")));
+        assertTrue(ArchiveText.grounded("2026-11-30 한도 28억", full));
+        assertTrue("28억과 30억이 같이 든 본문이면 둘 다 근거다", ArchiveText.grounded("28억 대신 30억",
+                Collections.singletonList("2026-11-30 28억 승인 30억 참고")));
     }
 
     // ── 시각 ──

@@ -1,5 +1,6 @@
 package com.kbstar.kgi.ggreport.web.web;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kbstar.kgi.ggreport.web.config.AccessLogInterceptor;
 import com.kbstar.kgi.ggreport.web.config.ArchiveSettings;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
@@ -41,17 +42,33 @@ public class ArchiveController {
     private final ArchiveRecorder recorder;
     private final ArchiveSettings settings;
 
-    public ArchiveController(MenuGuard guard, ArchiveSearchService service, ArchiveRecorder recorder, ArchiveSettings settings) {
+    private final ObjectMapper om;
+
+    public ArchiveController(MenuGuard guard, ArchiveSearchService service, ArchiveRecorder recorder, ArchiveSettings settings,
+                             ObjectMapper om) {
         this.guard = guard;
         this.service = service;
         this.recorder = recorder;
         this.settings = settings;
+        this.om = om;
     }
 
+    /**
+     * 본문은 글로 받아 관문(기능 스위치·호출자·인증)과 간격 제한을 지난 <b>뒤</b>에 읽는다 — 깨진 JSON 도 일반 입력 오류처럼
+     * 간격 제한·INVALID 감사를 받는다(Spring 이 컨트롤러 앞에서 400 을 내면 둘 다 건너뛴다). 깨진 JSON·잘못된 모양은 본문이 없는 것과 같이 400 BAD_QUESTION.
+     */
     @PostMapping("/search")
     public Map<String, Object> search(HttpServletRequest req, HttpServletResponse res,
-                                      @RequestBody(required = false) ArchiveSearchIn in) {
+                                      @RequestBody(required = false) String raw) {
         Call c = open(req, res, "SEARCH");
+        ArchiveSearchIn in = null;
+        if (raw != null && raw.length() <= 20000) {
+            try {
+                in = om.readValue(raw, ArchiveSearchIn.class);
+            } catch (Exception e) {
+                in = null;   // 읽을 수 없음 — 서비스가 BAD_QUESTION 으로 거절하고 INVALID 로 남긴다
+            }
+        }
         return service.search(c.me, c.actor, c.ui, in);
     }
 

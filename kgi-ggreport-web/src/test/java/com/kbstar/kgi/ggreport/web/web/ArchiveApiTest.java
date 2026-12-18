@@ -62,10 +62,19 @@ public class ArchiveApiTest {
     @Autowired private ArchiveSettings settings;
     @Autowired private MinutesSettings minutesSettings;
     @Autowired private PrepOpenApprovalSwitch openApproval;
+    @Autowired private ArchiveSearchService searchService;
     private final ObjectMapper om = new ObjectMapper();
+
+    /** 간격 제한 상태는 싱글턴 서비스의 메모리 맵이라 @Transactional 롤백으로 되돌지 않는다 — 시험 사이에 비운다. */
+    private void 간격_상태를_비운다() {
+        for (String f : new String[]{"lastSearch", "lastPresets", "lastBlockedLog"}) {
+            ((java.util.Map<?, ?>) ReflectionTestUtils.getField(searchService, f)).clear();
+        }
+    }
 
     @Before
     public void 시작한다() {
+        간격_상태를_비운다();
         openApproval.setForTest(true);
         TestGoals.seedThisYear(jdbc, INST);
         ReflectionTestUtils.setField(settings, "enabled", true);
@@ -73,11 +82,13 @@ public class ArchiveApiTest {
 
     @After
     public void 끝낸다() {
+        간격_상태를_비운다();
         openApproval.setForTest(false);
         ReflectionTestUtils.setField(settings, "enabled", false);          // 시험 설정 값(옛 /chat 시험을 깨지 않으려고 꺼 둔다)
         ReflectionTestUtils.setField(settings, "requireVerified", false);
         ReflectionTestUtils.setField(settings, "minIntervalMs", 0L);
         ReflectionTestUtils.setField(settings, "llm", false);
+        ReflectionTestUtils.setField(settings, "memoCap", 1000);
         ReflectionTestUtils.setField(minutesSettings, "requireVerified", false);
     }
 
@@ -318,6 +329,8 @@ public class ArchiveApiTest {
         JsonNode b = json(open);
         assertEquals("기준금리 확정", b.path("question").asText());
         assertEquals("MEMO", b.path("filters").path("kinds").get(0).asText());
+        assertTrue("다시 열기에는 전체 기록 수를 싣지 않는다(F6)", b.path("counts").path("records").isNull());
+        assertEquals(1, b.path("counts").path("matched").asInt());
         assertEquals(1, b.path("citations").size());
         assertTrue(b.path("citations").get(0).path("snippet").asText().contains("2.35%"));
         assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_QUERY_CITE WHERE QUERY_ID=? AND SHOWN_CD='HISTORY'", qid));
@@ -603,5 +616,139 @@ public class ArchiveApiTest {
         assertEquals("UNKNOWN", jdbc.queryForObject("SELECT SCREEN_ID FROM ARCHIVE_QUERY WHERE QUERY_ID=?", String.class, qid));
         assertEquals(0, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE QUERY_ID=? AND UI_VALID=1", qid));
         assertNotNull(qid);
+    }
+
+    // ── QA 12-18 지적 반영(F1~F13) 시험 ─────────────────────────────────
+
+    @Test
+    public void 전산과_디자이너_사번은_메모가_0건이고_기록_패널은_숨겨진다() throws Exception {
+        String bid = memoFixture();
+        for (String emp : new String[]{"4482971", "7130526"}) {   // 전산팀 대리 · 디자이너
+            MvcResult r = search(emp, q("기준금리 확정", "MEMO"));
+            if (status(r) == 200) {
+                assertEquals(emp, "NOT_FOUND", json(r).path("answer").path("mode").asText());
+                assertEquals(emp, 0, json(r).path("counts").path("records").asInt());
+                assertEquals(emp, 0, json(r).path("citations").size());
+            } else {
+                assertEquals(emp, 403, status(r));   // 메뉴 권한이 없으면 관문에서 막힌다 — 어느 쪽이든 메모는 나가지 않는다
+            }
+            int p = status(read("/archive/records/" + ref(bid, 1), emp, "cite_open"));
+            assertTrue(emp + " " + p, p == 404 || p == 403);
+        }
+    }
+
+    @Test
+    public void 관심_건_비GOAL의_메모는_주인과_담당자에게도_검색과_패널에서_빠진다() throws Exception {
+        String bid = memoFixture();
+        jdbc.update("UPDATE BID_PREP SET ORIGIN_CD='WATCH', ORIGIN_EMP_NO=? WHERE BID_CASE_ID=?", MEMBER2, bid);   // MEMBER2 = ♥ 주인이자 담당
+        for (String emp : new String[]{MEMBER2, MEMBER, LEAD}) {
+            JsonNode b = searchOk(emp, q("기준금리 확정", "MEMO"));
+            assertEquals(emp, "NOT_FOUND", b.path("answer").path("mode").asText());
+            assertEquals(emp, 0, b.path("counts").path("records").asInt());
+            assertEquals(emp, 404, status(read("/archive/records/" + ref(bid, 1), emp, "cite_open")));
+        }
+    }
+
+    @Test
+    public void 남의_질의_번호로_연_패널은_질의에_연결하지_않고_내_질의_번호면_연결한다() throws Exception {
+        String bid = memoFixture();
+        String other = searchOk(LEAD2, q("기준금리 확정", "MEMO")).path("query_id").asText();   // 남의 질의
+        MvcResult r = read("/archive/records/" + ref(bid, 1) + "?query_id=" + other, MEMBER2, "cite_open");
+        assertEquals(text(r), 200, status(r));
+        assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='RECORD_OPEN' AND OUTCOME='OK' AND REF_KEY=? AND QUERY_ID IS NULL",
+                ref(bid, 1)));
+        assertEquals(0, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE QUERY_ID=? AND ACTION_CD LIKE 'RECORD%'", other));
+
+        String mine = searchOk(MEMBER2, q("기준금리 확정", "MEMO")).path("query_id").asText();
+        assertEquals(200, status(read("/archive/records/" + ref(bid, 1) + "?query_id=" + mine, MEMBER2, "cite_open")));
+        assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='RECORD_OPEN' AND OUTCOME='OK' AND QUERY_ID=?", mine));
+    }
+
+    @Test
+    public void 회의록_요약_항목_MINI_패널도_앞뒤를_보인다() throws Exception {
+        String bid = memoFixture();
+        long id = minutesFixture(bid, HEAD);
+        for (int n = 1; n <= 3; n++) {
+            jdbc.update("INSERT INTO BOARD_MINUTES_ITEM (MINUTES_ID, ITEM_NO, KIND_CD, SEG_NO, SECTION_NO, SECTION_TITLE, SORT_NO, BODY, EDITED_YN, DONE_YN)"
+                    + " VALUES (?, ?, 'TOPIC', NULL, 1, '요약', ?, ?, 0, 0)", id, n, n, "[시연 가상] 요약 항목 " + n);
+        }
+        MvcResult res = read("/archive/records/MINI~" + id + "~2", HEAD, "cite_open");
+        assertEquals(text(res), 200, status(res));
+        JsonNode b = json(res);
+        assertEquals("MINI~" + id + "~2", b.path("id").asText());
+        assertEquals("MINUTES", b.path("kind").asText());
+        assertTrue(b.path("confidential").asBoolean());
+        assertEquals("[시연 가상] 요약 항목 2", b.path("record").path("text").asText());
+        assertEquals(1, b.path("before").size());
+        assertEquals("[시연 가상] 요약 항목 1", b.path("before").get(0).path("text").asText());
+        assertEquals(1, b.path("after").size());
+        assertEquals("[시연 가상] 요약 항목 3", b.path("after").get(0).path("text").asText());
+        assertEquals(404, status(read("/archive/records/MINI~" + id + "~9", HEAD, "cite_open")));
+        assertEquals(404, status(read("/archive/records/MINI~" + id + "~2", MEMBER, "cite_open")));   // 공개받지 않은 팀원
+    }
+
+    @Test
+    public void 메모_상한은_권한을_통과한_기록만_세고_권한_밖_메모는_truncated에_영향이_없다_F3() throws Exception {
+        String bid = memoFixture();
+        for (int n = 3; n <= 6; n++) {
+            memo(bid, n, "[시연 가상] 기준금리 추가 메모 " + n);   // 모두 6건 — MEMBER2 에게만 보인다
+        }
+        ReflectionTestUtils.setField(settings, "memoCap", 3);
+        JsonNode capped = searchOk(MEMBER2, q("기준금리", "MEMO"));
+        assertTrue("권한 통과 기록이 상한을 넘으면 truncated", capped.path("truncated").asBoolean());
+        assertEquals(3, capped.path("counts").path("records").asInt());
+
+        JsonNode none = searchOk(LEAD2, q("기준금리", "MEMO"));   // 권한 밖 메모 6건 — 상한·truncated 에 영향이 없다
+        assertFalse(none.path("truncated").asBoolean());
+        assertEquals(0, none.path("counts").path("records").asInt());
+
+        ReflectionTestUtils.setField(settings, "memoCap", 6);   // 딱 상한만큼이면 잘린 것이 아니다
+        JsonNode exact = searchOk(MEMBER2, q("기준금리", "MEMO"));
+        assertFalse(exact.path("truncated").asBoolean());
+        assertEquals(6, exact.path("counts").path("records").asInt());
+    }
+
+    @Test
+    public void 예시_질문_번호만_맞고_질문이_다르면_예시_답을_내지_않는다_F5() throws Exception {
+        memoFixture();
+        JsonNode b = searchOk(MEMBER2, "{\"question\":\"기준금리 확정\",\"preset_id\":\"Q1\"}");
+        assertFalse(b.path("demo").asBoolean());
+        assertEquals("EXTRACT", b.path("answer").path("mode").asText());
+    }
+
+    @Test
+    public void 예시_답을_다시_열_때_인용_문구가_더는_안_맞으면_예시_답_전체를_뺀다_F4() throws Exception {
+        String bid = memoFixture();
+        String qid = searchOk(MEMBER2, "{\"question\":\"시험 금리는 얼마였나요?\",\"preset_id\":\"Q1\"}").path("query_id").asText();
+        jdbc.update("UPDATE BID_PREP_CMT_MEMO SET MEMO_TEXT=? WHERE BID_CASE_ID=? AND MEMO_NO=1", "[시연 가상] 기준금리 2.35% 로 정정 필요", bid);
+        JsonNode b = json(read("/archive/queries/" + qid, MEMBER2, "history_open"));   // 메모는 남아 있지만 contains 문구는 사라졌다
+        assertEquals("NOT_FOUND", b.path("answer").path("mode").asText());
+        assertFalse(b.path("demo").asBoolean());
+        assertEquals(0, b.path("citations").size());
+    }
+
+    @Test
+    public void 깨진_JSON도_INVALID로_남고_간격_제한을_받는다_F13() throws Exception {
+        memoFixture();
+        ReflectionTestUtils.setField(settings, "minIntervalMs", 60_000L);
+        MvcResult bad = search(MEMBER2, "{\"question\":");
+        assertEquals(text(bad), 400, status(bad));
+        assertEquals("BAD_QUESTION", json(bad).path("detail").path("code").asText());
+        assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='SEARCH' AND OUTCOME='INVALID' AND ACTOR_EMP_NO=?", MEMBER2));
+        assertEquals(429, status(search(MEMBER2, "{\"question\":")));   // 같은 사번이 간격 안에 다시 — 429
+        assertEquals(0, count("SELECT COUNT(*) FROM ARCHIVE_QUERY"));
+    }
+
+    @Test
+    public void 예시_질문_목록도_간격_제한이_있고_막힌_시도의_감사_기록은_폭주하지_않는다_F8() throws Exception {
+        memoFixture();
+        ReflectionTestUtils.setField(settings, "minIntervalMs", 60_000L);
+        assertEquals(200, status(read("/archive/presets", MEMBER2, "preset")));
+        for (int i = 0; i < 3; i++) {
+            assertEquals(429, status(read("/archive/presets", MEMBER2, "preset")));
+        }
+        assertEquals("막힌 시도는 10초에 한 번만 기록한다", 1,
+                count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='PRESETS' AND OUTCOME='BLOCKED' AND ACTOR_EMP_NO=?", MEMBER2));
+        assertEquals("검색 간격은 별개다", 200, status(search(MEMBER2, q("기준금리 확정", "MEMO"))));
     }
 }

@@ -52,7 +52,9 @@ SPEAKER_NO = {"의장": 1, "간사": 2, "이사 갑": 3, "이사 을": 4, "이�
 EXPECT_MEMOS = {"A": 12, "B": 10, "C": 9, "D": 6, "E": 10, "F": 9, "G": 9, "H": 6, "I": 5, "J": 4}
 MAX_MEMO = 500
 MAX_ITEM = 1000
-NUM_RX = re.compile(r"\d+(?:\.\d+)?")
+NUM_RX = re.compile(r"\d[\d,]*(?:\.\d+)?")
+# 서버 ArchiveText.DATE_LIKE 와 같은 기준 — 날짜 모양(yyyy-MM-dd·MM-dd)은 한 덩어리로 다룬다(날짜 속 30 이 '30억' 근거가 되지 않게)
+DATE_RX = re.compile(r"(?<![\d.\-])(?:\d{4}-)?\d{2}-\d{2}(?![\d\-])")
 DEFAULT_SALES = "1655734"     # 대리 Z
 DEFAULT_LEAD = "5640327"      # 팀장 C
 
@@ -91,6 +93,14 @@ def record_texts(data: dict, code: str):
                 out.append(("MINUTES", t))
             for _k, t in mn["summary"]:
                 out.append(("MINUTES", t))
+    return out
+
+
+def numbers_of(s: str) -> list:
+    """서버 ArchiveText.numbers 와 같은 기준의 숫자 항목 — 날짜 모양은 'D'+날짜 한 항목, 나머지는 쉼표를 뺀 숫자."""
+    out = ["D" + d for d in DATE_RX.findall(s)]
+    rest = DATE_RX.sub(" ", s)
+    out += [n.replace(",", "") for n in NUM_RX.findall(rest)]
     return out
 
 
@@ -272,9 +282,9 @@ def validate_answers(ans: dict, data: dict, filled: bool = False) -> list:
                     if hit is None:
                         errs.append("%s: 인용 문구를 그 기관 %s 기록에서 못 찾는다: %s" % (ww, c.get("kind"), cont))
                     else:
-                        union_nums |= set(NUM_RX.findall(hit))
-            # 서버 grounded 와 같은 방향의 근사 검사: 문장 속 숫자는 인용한 기록 본문의 숫자 집합 안에 그대로 있어야 한다
-            bad = [n for n in NUM_RX.findall(text) if n not in union_nums]
+                        union_nums |= set(numbers_of(hit))
+            # 서버 grounded 와 같은 기준의 검사: 문장 속 숫자(날짜는 한 덩어리)는 인용한 기록 본문의 숫자 집합 안에 그대로 있어야 한다
+            bad = [n for n in numbers_of(text) if n not in union_nums]
             if bad and union_nums:
                 errs.append("%s: 문장의 숫자 %s 가 인용 기록 본문에 없다" % (ww, bad))
     return errs
@@ -400,7 +410,8 @@ def purge_delete_sql() -> str:
         "DELETE FROM BID_PREP_CMT_MEMO WHERE " + _like("MEMO_TEXT") + ";\n"
         "DELETE s FROM BID_PREP_CMT_SET s JOIN TMP_DEMO_SET t ON t.BID_CASE_ID=s.BID_CASE_ID AND t.STEP_CD=s.STEP_CD AND t.SET_NO=s.SET_NO;\n"
         + "".join("DELETE x FROM %s x JOIN TMP_DEMO_MIN t ON t.MINUTES_ID=x.MINUTES_ID;\n" % tb for tb in
-                  ("BOARD_MINUTES_UTTER", "BOARD_MINUTES_SEG", "BOARD_MINUTES_ITEM", "BOARD_MINUTES_SCOPE", "BOARD_MINUTES_REV")) +
+                  ("BOARD_MINUTES_UTTER", "BOARD_MINUTES_SEG", "BOARD_MINUTES_ITEM", "BOARD_MINUTES_SCOPE", "BOARD_MINUTES_REV",
+                   "BOARD_MINUTES_SPEAKER")) +
         "DELETE b FROM BOARD_MINUTES b JOIN TMP_DEMO_MIN t ON t.MINUTES_ID=b.MINUTES_ID;\n"
         "COMMIT;\n"
     )
