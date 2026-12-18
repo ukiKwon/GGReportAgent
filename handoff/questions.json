@@ -4081,10 +4081,10 @@
       "next": [],
       "options": "",
       "recommend": "기록된 권장안 없음",
-      "status": "open",
-      "answer": "",
-      "answeredAt": "",
-      "appliedRef": "",
+      "status": "done",
+      "answer": "A안(공식·기사 근거 모두 같은 '국민은행 확정' 칩, 소식 문구에만 [뉴스 검색]/[AI 추정] 태그). 태그 색 시안 그대로. 뉴스 기사도 AI 추정의 근거로 보고 'AI 추정' 한 이름 유지, 출처를 잘 보여줄 것. 뉴스·각종 출처 링크는 클릭 복사+toast.",
+      "answeredAt": "2026-12-18",
+      "appliedRef": "ea59a474, 44ee103c, docs/화면규칙/00_공통.md",
       "source": "auto"
     },
     {
