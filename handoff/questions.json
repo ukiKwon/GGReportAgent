@@ -12804,7 +12804,7 @@
       "status": "done",
       "answer": "이 PC는 개발 PC. 스크립트는 여기서 모두 만들고 다음 주 시연 PC 환경 세팅 때 적용",
       "answeredAt": "2026-12-18",
-      "appliedRef": "docs/화면규칙/기관 아카이브 검색.md(이번 커밋)",
+      "appliedRef": "870fd59b",
       "options": [],
       "recommend": ""
     },
@@ -12817,7 +12817,7 @@
       "status": "done",
       "answer": "gemma4:12b 설치(gemma3:4b 삭제). exaone3.5:7.8b는 시연 PC에서 받아 비교. 모델명은 설정 한 줄",
       "answeredAt": "2026-12-18",
-      "appliedRef": "docs/화면규칙/기관 아카이브 검색.md(이번 커밋)",
+      "appliedRef": "870fd59b",
       "options": [],
       "recommend": ""
     },

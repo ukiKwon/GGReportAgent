@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — 기관 아카이브 검색</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+h2.day{font-size:20px;margin:24px 0 8px;border-bottom:2px solid var(--acc);padding-bottom:4px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+code{background:#f0efeb;padding:0 4px;border-radius:2px}
+</style></head><body>
+<header><h1>기관 아카이브 검색 시험 안내</h1><p>main · 서버 7d2c180d·288b6352 · 화면 5e0fbd81·090adf36 · 시연 데이터 도구 e7a694fe · 계정: 이 PC 로컬 DB의 영업·팀장 계정 / 시연 PC는 대리 Z 1655734 · 팀장 C 5640327</p></header>
+<main>
+<div class="how"><span class="tag t-f">Ctrl+F5</span> 화면만 · <span class="tag t-r">재기동</span> 서버 바뀜(8080 재기동 뒤) · <span class="tag t-n">시연 PC</span> 다음 주 환경 세팅 뒤. 이 PC는 개발 PC라 <b>시연 데이터는 아직 없습니다</b> — 아래 1번은 빈 화면·권한·오류 확인, 2번은 시연 PC에서 데이터를 넣은 뒤 확인입니다.</div>
+
+<h2 class="day">1. 이 PC (개발 PC) — 서버를 켜고 화면 확인</h2>
+<div class="c"><h2>사전 준비 (한 번)</h2><div class="meta"><span class="tag t-r">재기동</span>DB 121 + 설정 키</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>터미널</td><td><code>cd kgi-ggreport-web</code> 후 <code>node tools/db/apply-mysql.mjs</code></td><td>121(기관 아카이브 질의 기록·인용·감사 표 3개)만 대기로 잡혀 적용됨. 이 PC에서 node가 비정상 종료하면 알려 주세요(전에 한 번 그랬음)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td><code>kgi-ggreport-web/config/application.properties</code> (git 미추적)</td><td>맨 아래에 <code>ggreport.archive.enabled=true</code>, <code>ggreport.archive.require-verified=false</code> 두 줄 추가 (이미 넣었다면 <code>spring.sql.init.mode=never</code>도 확인)</td><td>이 키가 없으면 /archive 가 전부 404로 보입니다(기본은 꺼짐)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>IntelliJ</td><td>서버 재기동</td><td>8080 기동. 로그에 오류 없음</td><td class="chk"><input type="checkbox"></td></tr></table></div>
+
+<div class="c"><h2>메뉴 통합과 빈 화면</h2><div class="meta"><span class="tag t-f">Ctrl+F5</span>5e0fbd81 · 090adf36</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>영업 계정 → 사이드바 공통 도구 › 검색·AI</td><td>메뉴 이름 확인</td><td>'AI 대화'와 '지식 검색' 대신 <b>'기관 아카이브 검색'</b> 하나만 있고 '준비중' 배지가 없음</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>기관 아카이브 검색 화면</td><td>화면을 열고 창 폭을 1280px 안팎으로 둠</td><td>3단 구성(왼쪽 내 질문 기록 · 가운데 대화·거르기·입력 · 오른쪽 패널은 칩을 눌러야 열림). 빈 화면 안내 한 문장. 시연 데이터가 없어도 오류 없이 열림</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>질문 입력칸</td><td>아무 질문(예: <code>금리 협의 내용</code>)을 넣고 [묻기] 또는 Enter</td><td>기록이 없으면 '기록에서 찾지 못했습니다.' 답. 빨간 오류가 아님. 2초 안에 또 누르면 입력칸 위에 빨간 한 줄(너무 빨리 반복) 안내</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>다른 탭(예: 입찰 공고)으로 갔다가 돌아옴</td><td>질문 하나 한 뒤 다른 탭 이동 → 복귀</td><td>대화와 열린 패널이 <b>그대로 남아 있음</b>. 로그아웃 후 다른 계정으로 들어오면 비어 있음</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>사이드바 메뉴 순서(시스템 관리 › 메뉴 관리 › 메뉴 순서)</td><td>저장된 순서가 있으면 열어 봄</td><td>없어진 '지식 검색' 항목이 순서 목록에 남지 않고, 새 판 번호(v5)로 정상 표시</td><td class="chk"><input type="checkbox"></td></tr></table></div>
+
+<div class="c"><h2>옛 AI 대화 입구 닫힘</h2><div class="meta"><span class="tag t-r">재기동</span>7d2c180d</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>브라우저 주소창</td><td><code>http://localhost:8080/institutions/아무ID/chat</code> 직접 열기</td><td>404 (기능이 켜지면 옛 AI 대화 입구는 닫힘. 인증 없이 대화가 보이던 문제 해소)</td><td class="chk"><input type="checkbox"></td></tr></table></div>
+
+<h2 class="day">2. 시연 PC (다음 주) — 데이터를 넣은 뒤</h2>
+<div class="c"><h2>적재 절차</h2><div class="meta"><span class="tag t-n">시연 PC</span>e7a694fe · <code>kgi-ggreport-web/tools/demo/README_archive_demo.md</code></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>README 순서</td><td>DB 백업 → 121 적용 → <code>archive_demo_load.py load</code>(계획만) → 계획 확인 → <code>--apply</code> → <code>answers</code>(예시 답 파일) → 설정 키 3개 → <code>ollama list</code>·모델 키</td><td>메모 약 80건·회의록 4회기가 들어가고, 막힘·건너뜀 목록이 나옴(탈락 건은 메모 불가 등). 이 PC의 python이 격리 모드면 README의 안내대로 경로를 지정</td><td class="chk"><input type="checkbox"></td></tr></table></div>
+
+<div class="c"><h2>예시 질문 3개와 출처 패널</h2><div class="meta"><span class="tag t-n">시연 PC</span>대리 Z 또는 팀장 C 로그인</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>기관 아카이브 검색 → 예시 질문</td><td>'한국부동산원 출연금 28억과 30억 중 어느 쪽이 맞나요?' 선택</td><td>상단 노란 띠 '시연용 가상 기록입니다 · 답변은 시연 예시 답입니다'. 답 3문장, 문장마다 출처 칩. <b>위원회 28억(가상)과 이사회 보고 30억(가상)이 엇갈린다</b>는 내용이 두 출처로 보임</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>답 끝의 출처 칩</td><td>칩을 눌러 오른쪽 패널을 염. 다시 누르면 닫힘, Esc로도 닫힘</td><td>패널에 담당자 메모 또는 회의록 원문 + 같은 항목 앞뒤 기록 + 작성일·작성자·단계 + [기관 상세에서 보기]. 모든 본문이 '[시연 가상]'으로 시작</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>예시 질문 2·3번</td><td>'국민연금공단 가산금리는 왜 여러 번 바뀌었나요?' / '서울특별시교육청 이사회에서 금리 조건은 어떻게 정해졌나요?'</td><td>금리가 0.13→0.11(참고안)→0.12%p(가상)로 바뀐 과정, 이사회에서 0.10%p(가상) 인하 제안을 의장이 기각한 과정이 출처와 함께 나옴</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>거르기</td><td>기관을 '한국부동산원'으로 고르고 직접 질문(예: <code>출연금</code>)</td><td>예시 답이 아니라 기록에서 그대로 옮긴 발췌 답이 나오고 '기록에서 그대로 옮긴 문장입니다.' 안내가 붙음. 기간 칸은 실제 입력일 기준이라 이야기 날짜로는 안 걸림(알려진 한계)</td><td class="chk"><input type="checkbox"></td></tr></table></div>
+
+<div class="c"><h2>권한 — 없는 것처럼</h2><div class="meta"><span class="tag t-n">시연 PC</span>시안 2번 A</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>전산·디자이너 계정으로 같은 질문</td><td>예시 질문 1번 또는 직접 질문</td><td>메모는 아카이브에 전혀 안 나옴(구간 구분이 없어 가장 안전한 쪽). 예시 질문 목록에서 인용이 안 보이는 항목은 빠짐. 숨은 기록이 있다는 문구가 어디에도 없음</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>다른 팀 팀원 계정으로 같은 질문</td><td>같은 질문</td><td>'기록에서 찾지 못했습니다.' 기록 수·막힌 기록 암시 문구 없음. 패널 주소를 직접 열어도 '기록이 없거나 지금 열 수 없는 기록입니다.' 한 문구</td><td class="chk"><input type="checkbox"></td></tr></table></div>
+
+<div class="c"><h2>알려진 한계 (정상)</h2><div class="meta">12-18 결정 · 규칙집 '열린 질문'</div>
+<table><tr><th>항목</th><th>내용</th></tr>
+<tr><td>회의록 화자</td><td>'의장·간사·이사 갑·을·병' 라벨이 서버 어휘에 없어 '참석자 1~5'로 보임(본문은 그대로)</td></tr>
+<tr><td>끝난 건</td><td>탈락·협약 완료 건에는 메모를 쓸 수 없어 회의록만 올라감. 인천교통공사가 이미 탈락이면 그 기관 메모는 없음</td></tr>
+<tr><td>AI 실시간 생성</td><td>아직 연결 전(보안 재검토 뒤). 지금은 예시 답과 발췌 답만. 모델은 gemma4:12b 설치, exaone3.5:7.8b는 시연 PC에서 비교</td></tr>
+<tr><td>열린 질문 7개</td><td>보존 기간(임시 90일)·본인 삭제·♥ 주인 메모·전산/디자이너 열람·운영 검증 회의록·옛 지식 검색 권한·기간 거르기 — 질문 장부 archive-09~15</td></tr></table></div>
+</main></body></html>

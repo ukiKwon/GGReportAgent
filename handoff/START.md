@@ -1,3 +1,11 @@
+## 2026-12-18(금) main 기관 아카이브 검색 마무리 — 가장 먼저 읽기
+- 커밋: 서버 7d2c180d·288b6352(QA 반영) / 화면 5e0fbd81·090adf36(디자인·QA 반영) / 적재 도구 e7a694fe / 규칙집·장부 1d2e827a·870fd59b. 시험 안내 docs/시험안내/2026-12-18_1800_main_기관아카이브검색.html. 서버 변경 → 8080 재기동. 이 PC(개발 PC)는 DB 121 적용(`node tools/db/apply-mysql.mjs`)과 `config/application.properties`에 `ggreport.archive.enabled=true`·`ggreport.archive.require-verified=false` 추가가 필요(안 하면 /archive 404). 시연 데이터는 이 PC에 없음.
+- 정한 것(12-18): 메뉴는 '기관 아카이브 검색' 하나(chat 키 재사용), 권한 밖은 없는 것처럼, 원문+앞뒤 기록 패널, 시연은 실제 기관 이름+'[시연 가상]'·미리 만든 예시 답, 이 PC는 개발 PC(스크립트만 만들고 적용은 다음 주 시연 PC), 모델 gemma4:12b(exaone3.5:7.8b는 시연 PC에서 비교).
+- 이어갈 순서: ①금요일 주간 보고 W51+요구사항 파악 12-18+질문 장부 전수 분류(오늘 못 함, pm 안 handoff/agents/pm/ a78b3358) ②12-23 기준 화면별 대조표(NEXT 213, data-auditor) ③다음 주 시연 PC 세팅: kgi-ggreport-web/tools/demo/README_archive_demo.md 1절 순서(백업→121→dry-run→apply→예시 답→설정 키·재기동→Ollama) — **그 전에 security N-1(운영 설정 require-verified=false 가드) 처리** ④NEXT 216 남은 P3·security 후속 ⑤NEXT 210 문구 일괄 치환.
+- 다시 물을 질문: Q-2026-12-18-archive-13(검증 회의록만)·15(기간 거르기 한계) — 시연 PC 세팅 전. 09~12·14는 운영 반영·ArchiveLlm 착수 때. 새 후보: 출처 칩 색(파랑 유지 vs 누르는 색).
+- 보류: ArchiveLlm(Ollama 연결) — 12-23 뒤 backend-dev(opus)→security.
+- 근거: NEXT 216, docs/화면규칙/기관 아카이브 검색.md, handoff/agents/qa-verifier/2026-12-18_1726_a13ef8bf.md, handoff/agents/design-reviewer/2026-12-18_1724_a5194b75.md, handoff/agents/planner/2026-12-18_1658_a8e5d3ad.md, handoff/agents/backend-dev/2026-12-18_1511_a56a7d4a.md.
+
 ## 2026-12-18(금) main 출처 태그·일정 상태 마무리 — 가장 먼저 읽기
 - 커밋 ea59a474(일정 상태 한 체계·출처 태그 A안)·44ee103c(외부 출처 링크 클릭 복사+toast)·216b8c5c(규칙집)·9f681a65(AI 추정 통일·근거 줄)·c1c8f4dc(비교 기관 이름 next_peers). 서버 4798·프런트 3239 통과. 푸시는 PUSH-GATE 뒤 18시 자동 마무리.
 - 사용자 확인(12-18 오후): 이 PC는 개발 PC, DB·L06·L07 모두 적용 완료. IntelliJ 기동이 `db/oracle/001_schema.sql` 실행으로 실패(클래스패스에 test-classes가 섞여 시험용 `spring.sql.init.mode=always` 적용) → 이 PC `kgi-ggreport-web/config/application.properties` 끝에 `spring.sql.init.mode=never` 한 줄 추가 필요(템플릿은 3f56f8d3에 반영). 사용자는 시연 PC에서 작업하던 데이터를 커밋·푸시한 뒤 다시 돌아온다 — 시연 PC 커밋과 이 브랜치의 병합·충돌을 먼저 확인할 것. 서버가 뜨면 `?asof=2026-12-23`으로 화면 확인 → 12-23 대조표(NEXT 213).
