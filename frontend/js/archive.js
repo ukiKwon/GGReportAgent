@@ -92,13 +92,15 @@
   };
 
   // 오류 → 화면 문구. 상태 코드는 싣지 않는다(공통 규칙). 404 는 '없음'과 '권한 밖'을 가리지 않는 한 문구.
-  archive.errorText = function (status, code) {
+  // ctx: 'record'(출처 기록 열기, 기본) | 'search'(질문 전송) | 'history'(질문 기록 불러오기). 404 는 record 만 '없는 것처럼' 문구, 나머지는 기능을 못 쓴다고 알린다.
+  archive.UNAVAILABLE_TEXT = '지금은 기관 아카이브 검색을 쓸 수 없습니다. 관리자에게 문의하세요.';
+  archive.errorText = function (status, code, ctx) {
     const c = str(code);
     if (status === 401) return '로그인이 풀렸습니다. 다시 로그인한 뒤 물어보세요.';
     if (status === 403) return c === 'VERIFIED_REQUIRED'
       ? '본인 확인이 끝난 계정만 이 기록을 볼 수 있습니다.'
       : '이 화면은 지금 쓸 수 없거나 열 권한이 없습니다.';
-    if (status === 404) return archive.HIDDEN_TEXT;
+    if (status === 404) return ctx === 'search' || ctx === 'history' ? archive.UNAVAILABLE_TEXT : archive.HIDDEN_TEXT;
     if (status === 429) return '질문이 너무 빠릅니다. 2초쯤 뒤에 다시 보내세요. 쓰던 글은 입력칸에 두었습니다.';
     if (status === 400 && c === 'BAD_QUESTION') return '질문은 1자 이상 ' + archive.QUESTION_MAX + '자 이하로 적어 주세요.';
     if (status === 400 && c === 'BAD_FILTER') return '기관·기록 종류·기간을 확인해 주세요. 기간은 시작일이 끝일보다 앞서야 하고 5년 이내여야 합니다.';
@@ -149,7 +151,7 @@
   function chipHtml(c, queryId, openRid) {
     const on = openRid && str(c.id) === openRid ? ' on' : '';
     return '<button type="button" class="ar-chip' + on + '" data-rid="' + esc(c.id) + '" data-qid="' + esc(queryId) + '" title="' + esc(archive.chipTitle(c)) + '"' +
-      (on ? ' aria-pressed="true"' : ' aria-pressed="false"') + '>' + esc(archive.chipLabel(c)) + '</button>';
+      ' aria-controls="ar-side" aria-expanded="' + (on ? 'true' : 'false') + '">' + esc(archive.chipLabel(c)) + '</button>';
   }
 
   // 답 아래 한 줄. DEMO 는 상단 띠가 알리므로 따로 쓰지 않는다. LLM 은 'AI 생성', 발췌는 '기록에서 발췌'.
@@ -159,7 +161,7 @@
     const has1 = Array.isArray(a.sentences) && a.sentences.length > 0;
     if (a.mode === 'LLM' && has1) return { cls: 'ai', text: archive.AI_NOTE + (a.model ? ' (' + str(a.model) + ')' : '') };
     if (a.mode === 'EXTRACT' && has1) {
-      return { cls: 'ex', text: '기록에서 발췌한 문장입니다 — 출처를 확인하세요' + (LLM_FAIL.indexOf(str(a.fallback_cd)) >= 0 ? ' · AI 답을 받지 못해 발췌로 대신했습니다' : '') };
+      return { cls: 'ex', text: '기록에서 그대로 옮긴 문장입니다.' + (LLM_FAIL.indexOf(str(a.fallback_cd)) >= 0 ? ' AI 답을 받지 못해 발췌로 대신했습니다.' : '') };
     }
     return null;
   };
@@ -168,9 +170,19 @@
   archive.countsText = function (resp) {
     const c = resp && resp.counts;
     if (!c || typeof c.records !== 'number') return '';
-    let t = '볼 수 있는 기록 ' + c.records + '건 중 ' + (Number(c.matched) || 0) + '건이 질문과 맞았습니다.';
-    if (resp.truncated) t += ' 결과가 많아 일부만 사용했습니다.';
+    let t = '기록 ' + c.records + '건 중 ' + (Number(c.matched) || 0) + '건에서 찾았습니다.';
+    if (resp.truncated) t += ' 찾은 기록이 많아 앞의 일부만 썼습니다.';
     return t;
+  };
+
+  // 화면 낭독기용 한 줄(숨은 상태 줄). 답 본문은 읽히지 않으므로 도착 사실과 출처 수만 알린다.
+  archive.liveText = function (resp) {
+    const r = resp || {};
+    const a = r.answer || {};
+    if (!(Array.isArray(a.sentences) && a.sentences.length)) return '기록에서 찾지 못했습니다.';
+    const ids = Object.create(null);
+    a.sentences.forEach(function (s) { (Array.isArray(s && s.cite_ids) ? s.cite_ids : []).forEach(function (id) { ids[String(id)] = 1; }); });
+    return '답이 도착했습니다, 출처 ' + Object.keys(ids).length + '개';
   };
 
   // 답 한 덩이(문장 + 문장 끝 출처 칩 + 안내 줄). openRid = 지금 오른쪽 패널에 열려 있는 기록 id(칩 강조).
@@ -212,7 +224,7 @@
   };
   archive.histHtml = function (rows, activeId, state) {
     let list;
-    if (state === 'error') list = '<p class="ar-none">질문 기록을 불러오지 못했습니다.</p>';
+    if (state === 'error') list = '<p class="ar-none">질문 기록을 불러오지 못했습니다.</p><button type="button" class="ar-retry" data-act="reload-hist">다시 불러오기</button>';
     else if (state === 'loading' && !(rows && rows.length)) list = '<p class="ar-none">불러오는 중…</p>';
     else if (!rows || !rows.length) list = '<p class="ar-none">아직 질문이 없습니다.</p>';
     else {
@@ -278,9 +290,26 @@
   function whoNow() { try { return String((root.store.loadSession() || {}).emp || ''); } catch (e) { return ''; } }
   function serverOk() { try { return !!(root.store && root.store.isServerMode()) && !!whoNow(); } catch (e) { return false; } }
   function freshState(who) {
-    return { who: who, turns: [], sending: false, qid: '', side: null, opener: null, rid: '', hist: [], histState: 'idle', presets: [], presetId: '', demo: false, f: { inst: '', kind: '', from: '', to: '' } };
+    return { who: who, screenErr: false, turns: [], sending: false, qid: '', side: null, opener: null, rid: '', hist: [], histState: 'idle', presets: [], presetId: '', demo: false, f: { inst: '', kind: '', from: '', to: '' } };
   }
-  function msg(text, isErr) { if (root.dlg && root.dlg.line) root.dlg.line(el('ch-msg'), text, !!isErr); }
+  // 상단 #ch-msg 는 화면 단위 오류(서버 미연결·화면 권한)에만 쓴다. 보이는 동안 시연 띠는 숨긴다.
+  function msg(text, isErr) {
+    if (root.dlg && root.dlg.line) root.dlg.line(el('ch-msg'), text, !!isErr);
+    if (S) { S.screenErr = !!(text && isErr); paintBand(); }
+  }
+  // 전송 관련 오류는 입력칸 바로 위 줄에.
+  function fmsg(text) {
+    const n = el('ar-formmsg');
+    if (!n) return;
+    n.textContent = text || '';
+    n.hidden = !text;
+  }
+  function live(text) { const n = el('ar-live'); if (n) n.textContent = text || ''; }
+  // 상태에 따라 알릴 자리를 고른다: 403(화면 권한)은 화면 단위, 그 밖은 입력칸 위.
+  function report(status, code, ctx) {
+    const t = archive.errorText(status, code, ctx);
+    if (status === 403) msg(t, true); else fmsg(t);
+  }
 
   function api(method, url, button, body) {
     if (typeof fetch !== 'function') return Promise.resolve({ ok: false, status: 0, data: null });
@@ -295,7 +324,7 @@
     const b = el('ar-band');
     if (!b) return;
     b.textContent = S && S.demo ? archive.BAND_TEXT : '';
-    b.hidden = !(S && S.demo);
+    b.hidden = !(S && S.demo) || !!(S && S.screenErr);
   }
   function paintHist() { const h = el('ar-hist'); if (h && S) h.innerHTML = archive.histHtml(S.hist, S.qid, S.histState); }
   function paintPresets() {
@@ -303,11 +332,12 @@
     if (!p || !S) return;
     const html = archive.presetsHtml(S.presets);
     p.innerHTML = html;
-    p.hidden = !html;
+    p.hidden = !html || S.turns.length > 0;   // 예시 질문은 대화가 비어 있을 때만(새 대화에서 다시 보인다)
   }
   function paintLog() {
     const log = el('ar-log');
     if (!log || !S) return;
+    paintPresets();
     if (!S.turns.length) {
       log.innerHTML = '<p class="ar-empty">기관의 지난 이력을 물어보세요. 답마다 출처 기록이 붙고, 출처를 누르면 원문을 오른쪽에서 볼 수 있습니다.</p>';
       return;
@@ -333,7 +363,7 @@
     Array.prototype.forEach.call(log.querySelectorAll('.ar-chip'), function (c) {
       const on = !!S.side && c.getAttribute('data-rid') === S.rid;
       c.classList.toggle('on', on);
-      c.setAttribute('aria-pressed', on ? 'true' : 'false');
+      c.setAttribute('aria-expanded', on ? 'true' : 'false');
     });
   }
   function syncSend() {
@@ -418,7 +448,7 @@
     let ok = false;
     if (t.type === 'prep') ok = !!(root.prep && root.prep.openCase && root.prep.openCase(t.bid));
     else ok = !!(root.app && root.app.openNavItem && root.nav && root.app.openNavItem(root.nav.BOARD_ID));
-    if (!ok) msg('이 화면을 열 수 있는 권한이 없습니다. 메뉴에서 직접 확인해 주세요.', true);
+    if (!ok) msg('기관 상세를 열 권한이 없습니다.', true);
   }
 
   function ask(button) {
@@ -428,9 +458,9 @@
     readFilters();
     if (!archive.canAsk({ text: q, sending: S.sending })) { syncSend(); return; }
     const fe = archive.filterError(S.f);
-    if (fe) { msg(fe, true); return; }
+    if (fe) { fmsg(fe); return; }
     if (!serverOk()) { msg(archive.errorText(0, ''), true); return; }
-    msg('', false);
+    msg('', false); fmsg(''); live('');
     const st = S, my = ++seq;
     const body = archive.buildBody({ question: q, presetId: button === archive.BTN.preset ? S.presetId : '', institutionId: S.f.inst, kind: S.f.kind, dateFrom: S.f.from, dateTo: S.f.to });
     const turn = { q: q, resp: null };
@@ -441,19 +471,20 @@
     paintLog(); syncSend();
     api('POST', '/archive/search', button, body).then(function (r) {
       if (S !== st) return;
+      if (my !== seq) return;   // [새 대화]·화면 해제로 무효가 된 옛 응답은 sending·화면을 건드리지 않는다(sending 은 마지막 요청만 쥔다)
       st.sending = false;
-      if (my !== seq) { syncSend(); return; }
       if (r.ok && r.data && r.data.answer) {
         turn.resp = r.data;
         st.qid = str(r.data.query_id);
         st.demo = !!r.data.demo;
         paintBand(); paintLog(); paintHist(); syncSend();
+        live(archive.liveText(r.data));
         loadHist();
       } else {
         st.turns.splice(st.turns.indexOf(turn), 1);   // 낙관적으로 그린 질문을 되돌린다
         paintLog();
         if (!input.value) input.value = q;             // 쓰던 글을 입력칸에 되돌린다
-        msg(archive.errorText(r.status, archive.errCode(r.data)), true);
+        report(r.status, archive.errCode(r.data), 'search');
         syncSend();
       }
     });
@@ -462,10 +493,10 @@
   function openQuery(qid) {
     if (!S || !qid || S.sending) return;
     const st = S, my = ++seq;
-    msg('', false);
+    msg('', false); fmsg(''); live('');
     api('GET', '/archive/queries/' + encodeURIComponent(qid), archive.BTN.histOpen).then(function (r) {
       if (S !== st || my !== seq) return;
-      if (!(r.ok && r.data && r.data.answer)) { msg(archive.errorText(r.status, archive.errCode(r.data)), true); return; }
+      if (!(r.ok && r.data && r.data.answer)) { report(r.status, archive.errCode(r.data), 'history'); return; }
       st.turns = [{ q: str(r.data.question), resp: r.data }];
       st.qid = str(r.data.query_id || qid);
       st.demo = !!r.data.demo;
@@ -480,7 +511,7 @@
     seq += 1; recSeq += 1;
     S.turns = []; S.qid = ''; S.demo = false; S.sending = false; S.side = null; S.rid = ''; S.opener = null; S.presetId = '';
     const i = el('ar-input'); if (i) i.value = '';
-    msg('', false);
+    msg('', false); fmsg(''); live('');
     paintSide(); paintBand(); paintLog(); paintHist(); syncSend();
     loadPresets(archive.BTN.newChat);
     if (i && i.focus) i.focus();
@@ -513,6 +544,7 @@
       const a = act.getAttribute('data-act');
       if (a === 'new') newChat();
       else if (a === 'close') closeSide();
+      else if (a === 'reload-hist') loadHist();
       else if (a === 'detail') openDetail();
     });
     app.addEventListener('keydown', function (e) {
@@ -538,6 +570,7 @@
       S = freshState(who);
       const i = el('ar-input'); if (i) i.value = '';
       recSeq += 1; seq += 1;
+      fmsg(''); live('');
     }
     wire();
     paintFilters(); paintBand(); paintLog(); paintHist(); paintPresets(); paintSide(); syncSend();
@@ -546,7 +579,28 @@
     loadHist();
     if (isNew || !S.presets.length) loadPresets(archive.BTN.newChat);
   };
-  archive.unmount = function () { /* 폴링·스트림이 없어 정리할 것이 없다 */ };
+  // 다른 탭으로 옮길 때: 날아가는 요청·패널 열기만 무효로 만들고 대화·패널·DOM 은 그대로 둔다(돌아오면 이어 보인다).
+  // 사람이 바뀌었으면 mount 의 전환 감지가 폐기한다. 로그아웃·계정 전환은 forget 이 비운다.
+  archive.unmount = function () {
+    seq += 1; recSeq += 1;
+    if (!S) return;
+    // 무효가 된 요청은 sending·'찾는 중' 줄·'불러오는 중' 패널을 풀어 주지 못하므로 여기서 거둔다(돌아와 멈춘 채로 보이지 않게).
+    S.sending = false;
+    S.turns = S.turns.filter(function (t) { return !!t.resp; });
+    if (S.side && S.side.state === 'loading') { S.side = null; S.rid = ''; S.opener = null; }
+  };
+  // 로그아웃·계정 전환: 앞 사람의 질문·답·패널을 상태와 숨은 DOM 에서 모두 거두고, 날아가는 요청·패널 열기는 무효로 만든다.
+  archive.forget = function () {
+    seq += 1; recSeq += 1;
+    S = null;
+    ['ar-log', 'ar-side', 'ar-hist', 'ar-presets', 'ar-filters'].forEach(function (id) { const n = el(id); if (n) n.innerHTML = ''; });
+    const side = el('ar-side'); if (side) side.hidden = true;
+    const app = el('ar-app'); if (app && app.classList) app.classList.remove('has-side');
+    const band = el('ar-band'); if (band) { band.textContent = ''; band.hidden = true; }
+    const i = el('ar-input'); if (i) i.value = '';
+    const b = el('ar-send'); if (b) b.disabled = true;
+    fmsg(''); live('');
+  };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = archive;
   else root.archive = archive;

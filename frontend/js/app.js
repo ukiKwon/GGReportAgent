@@ -303,7 +303,7 @@
   let lastRecorded = null;   // 접근 이력 연속 기록 방지용 — 계정이 바뀌거나 로그아웃하면 비워 새 계정의 시작화면도 기록한다
   // index.html에 늘 남아 있는 안내 줄(role=status·alert). 화면을 감춰도 글은 남아 다음 계정에 보이거나 읽힌다(시나리오 ⑪) —
   // 계정이 바뀌면 여기 한 곳에서 비운다. index.html에 안내 줄을 더하면 이 목록에도 더한다(account-notices 시험이 대조한다).
-  const ACCOUNT_NOTICE_IDS = ['tab-notice', 'data-msg', 'wf-msg', 'ch-msg', 'ar-log', 'dg-msg', 'dc-live', 'ap-msg', 'mi-msg', 'ad-flash',
+  const ACCOUNT_NOTICE_IDS = ['tab-notice', 'data-msg', 'wf-msg', 'ch-msg', 'ar-log', 'ar-live', 'ar-formmsg', 'dg-msg', 'dc-live', 'ap-msg', 'mi-msg', 'ad-flash',
     'tm-gate', 'tm-flash', 'tm-perr', 'pp-gate', 'pb-live', 'pb-err', 'pp-flash', 'pp-perr', 'nt-status', 'nt-err', 'add-err', 'uf-err', 'dc-sm-err'];
   let noticeWho = null;
   function noticeKey() {
@@ -835,6 +835,7 @@
     ['portal', 'kbboard', 'dashboard', 'plans', 'results'].forEach(function (k) { const m = root[k]; if (m && m.unmount) m.unmount(); });
     if (root.casehistory && root.casehistory.unmount) root.casehistory.unmount();   // 앞 계정의 이력 목록·응답·열린 창
     if (root.casehistory && root.casehistory.forget) root.casehistory.forget();   // 앞 계정이 쓰던 거르기·고른 탭도 버린다
+    if (root.archive && root.archive.forget) root.archive.forget();   // 앞 계정의 기관 아카이브 검색 대화·출처 패널(탭 이동 unmount 는 상태를 지키므로 여기서 비운다)
     if (root.eventsched && root.eventsched.unmount) root.eventsched.unmount();   // 앞 계정의 행사 일정 관리(열린 수정 창은 dlg.closeAll 이 이미 닫았다)
     if (root.exechome && root.exechome.unmount) root.exechome.unmount();   // 앞 계정의 기관별 진행 현황·행사표(열린 요약 창·팝업은 dlg.closeAll 이 이미 닫았다)
     if (root.render && root.render.clearSelection) root.render.clearSelection();   // 앞 계정이 지도에서 고른 기관 링·순위 카드 강조도 지운다(qa P3-3)

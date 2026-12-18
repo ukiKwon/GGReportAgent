@@ -1175,21 +1175,28 @@
   .ar-hist { display:flex; flex-direction:column; gap:8px; min-height:0; padding:12px; overflow:auto; background:var(--panel2); border-right:1px solid var(--line); }
   .ar-hh { display:flex; align-items:center; justify-content:space-between; gap:8px; }
   .ar-hh h3, .ar-sh h3 { margin:0; font-family:var(--font-display); font-size:15px; line-height:1.4; }
-  .ar-new, .ar-x, .ar-go { min-height:28px; padding:2px 10px; font:inherit; font-size:14px; color:var(--fg); background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r); cursor:pointer; }
+  .ar-new, .ar-x, .ar-go, .ar-retry { min-height:32px; padding:2px 10px; font:inherit; font-size:14px; color:var(--fg); background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r); cursor:pointer; }
   .ar-new { border-color:var(--accent-color); font-weight:700; }
   .ar-go { border-color:var(--accent-color); color:var(--accent-color); font-weight:700; }
-  .ar-new:hover, .ar-x:hover, .ar-go:hover { background:var(--panel2); }
+  .ar-new:hover, .ar-x:hover, .ar-go:hover, .ar-retry:hover { background:var(--panel2); }
+  .ar-retry { align-self:flex-start; }
   .ar-hl { margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:4px; }
   .ar-hi { display:flex; flex-direction:column; align-items:flex-start; gap:1px; width:100%; padding:6px 8px; font:inherit; font-size:14px; line-height:1.4; text-align:left; color:var(--fg); background:transparent; border:1px solid transparent; border-radius:var(--r); cursor:pointer; }
   .ar-hi:hover { background:var(--panel); border-color:var(--line); }
   .ar-hi.on { background:var(--panel); border-color:var(--accent-color); font-weight:700; }
-  .ar-hq { overflow-wrap:anywhere; }
+  .ar-hi { white-space:normal; }   /* 전역 button nowrap 을 풀어 긴 질문이 가로로 넘치지 않게 */
+  .ar-hq { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2; overflow:hidden; overflow-wrap:anywhere; max-width:100%; }
   .ar-hd { font-size:13px; font-weight:400; color:var(--muted); font-family:var(--mono); }
   .ar-none { margin:0; font-size:14px; color:var(--muted); }
   .ar-main { display:flex; flex-direction:column; gap:8px; min-width:0; min-height:0; padding:10px 14px; }
-  .ar-filters { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; padding-bottom:8px; border-bottom:1px solid var(--line); font-size:14px; color:var(--muted); }
+  .ar-filters { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; padding-bottom:8px; border-bottom:1px solid var(--line); font-size:14px; color:var(--muted); }
   .ar-f { display:inline-flex; align-items:center; gap:6px; }
   .ar-f select, .ar-f input[type="date"] { height:32px; padding:0 8px; font:inherit; font-size:14px; color:var(--fg); background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r); }
+  #ar-inst { width:200px; }
+  #ar-kind { width:116px; }
+  .ar-f input[type="date"] { width:136px; }
+  .ar-formmsg { margin:0; font-size:14px; line-height:1.5; color:var(--red); }
+  .ar-formmsg[hidden], .ar-formmsg:empty { display:none; }
   .ar-log { flex:1 1 auto; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:8px; padding:2px 0; }
   .ar-empty { margin:auto 0; font-size:15px; color:var(--muted); }
   .ar-q { align-self:flex-end; max-width:80%; padding:6px 12px; font-size:15px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; background:color-mix(in srgb, var(--accent-color) 10%, var(--panel)); border:1px solid var(--line); border-radius:var(--r-lg); }
@@ -1202,12 +1209,12 @@
   .ar-chip { display:inline-flex; align-items:center; min-height:24px; margin:2px 4px 2px 0; padding:0 8px; font:inherit; font-size:14px; line-height:22px; font-weight:700; color:var(--blue); background:color-mix(in srgb, var(--blue) 8%, var(--panel)); border:1px solid var(--blue); border-radius:var(--r); cursor:pointer; }
   .ar-chip:hover { background:color-mix(in srgb, var(--blue) 16%, var(--panel)); }
   .ar-chip.on { color:var(--panel); background:var(--blue); }
-  .ar-chip:focus-visible, .ar-hi:focus-visible, .ar-pre:focus-visible, .ar-new:focus-visible, .ar-x:focus-visible, .ar-go:focus-visible { outline:2px solid var(--accent-color); outline-offset:2px; }
+  .ar-chip:focus-visible, .ar-hi:focus-visible, .ar-pre:focus-visible, .ar-new:focus-visible, .ar-x:focus-visible, .ar-go:focus-visible, .ar-retry:focus-visible, .ar-sh h3:focus-visible { outline:2px solid var(--accent-color); outline-offset:2px; }
   .ar-note, .ar-cnt { font-size:14px; color:var(--muted); }
   .ar-note.ai { color:var(--fg); font-weight:700; }
   .ar-a mark, .ar-quote mark { background:color-mix(in srgb, var(--yellow) 22%, var(--panel)); color:inherit; border-radius:var(--r-sm); padding:0 2px; }
   .ar-presets { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; font-size:14px; color:var(--muted); }
-  .ar-pre { min-height:28px; padding:2px 10px; font:inherit; font-size:14px; color:var(--fg); background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r); cursor:pointer; text-align:left; }
+  .ar-pre { min-height:32px; padding:2px 10px; font:inherit; font-size:14px; color:var(--fg); background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r); cursor:pointer; text-align:left; }
   .ar-pre:hover { background:var(--panel2); border-color:var(--accent-color); }
   .ar-form { display:flex; gap:8px; align-items:stretch; }
   .ar-form textarea { flex:1 1 auto; padding:8px; font:inherit; font-size:15px; resize:vertical; }
@@ -1216,7 +1223,7 @@
   .ar-send[disabled] { opacity:.5; }
   .ar-side { min-height:0; padding:12px 14px; overflow:auto; background:var(--panel); border-left:1px solid var(--line-strong); display:flex; flex-direction:column; gap:10px; }
   .ar-sh { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-  .ar-sh h3:focus { outline:none; }
+  .ar-sh h3:focus:not(:focus-visible) { outline:none; }
   .ar-conf { margin:0; padding:4px 10px; font-size:14px; color:var(--fg); background:color-mix(in srgb, var(--orange) 12%, var(--panel)); border:1px solid var(--orange); border-radius:var(--r); }
   .ar-kv { display:grid; grid-template-columns:auto 1fr; gap:2px 12px; margin:0; font-size:14px; }
   .ar-kv > div { display:contents; }
@@ -1230,6 +1237,11 @@
   .ar-d { font-family:var(--mono); }
   .ar-nbt { display:block; color:var(--muted); }
   .ar-act { margin-top:auto; padding-top:6px; }
+  /* 패널이 열린 중간 폭: 질문 기록 칸을 접어(보이지 않게) 대화 폭을 지킨다. 패널을 닫으면 다시 보인다 */
+  @media (min-width:901px) and (max-width:1440px) {
+    .ar-app.has-side { grid-template-columns:0 minmax(0, 1fr) 340px; }
+    .ar-app.has-side .ar-hist { visibility:hidden; padding:0; border:0; overflow:hidden; }
+  }
   @media (max-width:900px) {
     #tab-chat.active { overflow:auto; }
     .ar-app, .ar-app.has-side { grid-template-columns:minmax(0, 1fr); grid-template-rows:auto; overflow:visible; flex:none; }
@@ -6107,8 +6119,10 @@ review, the verdict, and DESIGN.md
     <nav id="ar-hist" class="ar-hist" aria-label="내 질문 기록"></nav>
     <div class="ar-main">
       <div id="ar-filters" class="ar-filters"></div>
-      <div id="ar-log" class="ar-log" role="log" aria-live="polite" aria-label="질문과 답"></div>
+      <div id="ar-log" class="ar-log" role="region" aria-label="질문과 답"></div>
+      <p id="ar-live" class="sr-only" role="status"></p>
       <div id="ar-presets" class="ar-presets" hidden></div>
+      <p id="ar-formmsg" class="ar-formmsg" role="alert" hidden></p>
       <form id="ar-form" class="ar-form">
         <textarea id="ar-input" rows="2" maxlength="300" aria-label="질문 입력" placeholder="기관의 지난 이력을 물어보세요 (Enter 전송, Shift+Enter 줄바꿈)"></textarea>
         <button type="submit" id="ar-send" class="ar-send" disabled>묻기</button>

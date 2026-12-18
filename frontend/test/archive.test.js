@@ -73,6 +73,11 @@ test('errorText: 상태 코드를 싣지 않고, 404(권한 밖·없음·꺼짐)
   assert.ok(archive.errorText(400, 'BAD_QUESTION').indexOf('300') >= 0);
   assert.notStrictEqual(archive.errorText(400, 'BAD_FILTER'), archive.errorText(400, 'BAD_QUESTION'));
   assert.ok(archive.errorText(429, '').indexOf('입력칸') >= 0);   // 쓰던 글을 되돌려 놓는다고 알린다
+  // 문맥별 404: 기록 열기만 '없는 것처럼' 문구, 질문 전송·질문 기록 불러오기는 기능을 못 쓴다고 알린다
+  assert.strictEqual(archive.errorText(404, '', 'record'), archive.HIDDEN_TEXT);
+  assert.strictEqual(archive.errorText(404, '', 'search'), '지금은 기관 아카이브 검색을 쓸 수 없습니다. 관리자에게 문의하세요.');
+  assert.strictEqual(archive.errorText(404, 'X', 'history'), archive.errorText(404, '', 'search'));
+  assert.strictEqual(archive.errorText(429, '', 'search'), archive.errorText(429, ''));
   assert.strictEqual(archive.errCode({ detail: { code: 'BAD_FILTER' } }), 'BAD_FILTER');
   assert.strictEqual(archive.errCode({ detail: '문자열' }), '');
   assert.strictEqual(archive.errCode(null), '');
@@ -110,7 +115,7 @@ test('answerHtml: 문장마다 출처 칩(같은 출처는 한 번), 칩에 기�
   assert.ok(h.indexOf('data-rid="MEMO~bc-1~FIN_COMMITTEE~1~3"') > 0 && h.indexOf('data-qid="aq-1"') > 0);
   assert.ok(h.indexOf('담당자 메모 · 2026-11-03 · 과장 A') > 0);
   assert.ok(h.indexOf('이사회 회의록 · 2026-11-10 · 이사 갑') > 0);
-  assert.ok(h.indexOf('볼 수 있는 기록 12건 중 2건') > 0);
+  assert.ok(h.indexOf('기록 12건 중 2건에서 찾았습니다.') > 0 && h.indexOf('볼 수 있는') < 0);
   assert.ok(h.indexOf('<table') < 0);
 });
 
@@ -130,10 +135,17 @@ test('answerHtml: 출처를 못 찾은 칩 id 는 그리지 않고, 문장 글�
   assert.ok(archive.answerHtml(resp({ answer: { mode: 'EXTRACT', sentences: [{ text: '문장' }] } })).indexOf('ar-chip') < 0);
 });
 
-test('answerHtml: 열려 있는 기록의 칩은 on·aria-pressed', function () {
+test('answerHtml: 열려 있는 기록의 칩은 on·aria-expanded(패널 ar-side 를 가리킨다)', function () {
   const h = archive.answerHtml(resp(), CITE.id);
-  assert.ok(/class="ar-chip on"[^>]*aria-pressed="true"/.test(h));
-  assert.strictEqual((h.match(/aria-pressed="false"/g) || []).length, 1);
+  assert.ok(/class="ar-chip on"[^>]*aria-controls="ar-side" aria-expanded="true"/.test(h));
+  assert.strictEqual((h.match(/aria-expanded="false"/g) || []).length, 1);
+  assert.ok(h.indexOf('aria-pressed') < 0);
+});
+
+test('liveText: 답 본문 대신 도착 사실과 출처 수만 알린다', function () {
+  assert.strictEqual(archive.liveText(resp()), '답이 도착했습니다, 출처 2개');   // c2 중복은 한 번
+  assert.strictEqual(archive.liveText({ answer: { sentences: [] } }), '기록에서 찾지 못했습니다.');
+  assert.strictEqual(archive.liveText(null), '기록에서 찾지 못했습니다.');
 });
 
 test('answerHtml: 못 찾으면 서버 문구(이스케이프)·없으면 기본 문구, 칩 없음', function () {
@@ -150,6 +162,9 @@ test('noteOf: LLM 답은 \'AI 생성 — 출처를 확인하세요\', 발췌는 
   assert.ok(llm.text.indexOf('AI 생성 — 출처를 확인하세요') === 0 && llm.text.indexOf('gemma') > 0);
   assert.ok(archive.answerHtml(resp({ answer: { mode: 'LLM', sentences: [{ text: 'a', cite_ids: ['c1'] }], model: 'gemma' } })).indexOf('AI 생성') > 0);
   assert.strictEqual(archive.noteOf(resp()).cls, 'ex');
+  assert.strictEqual(archive.noteOf(resp()).text, '기록에서 그대로 옮긴 문장입니다.');
+  assert.strictEqual(archive.noteOf(resp({ answer: { mode: 'EXTRACT', sentences: [{ text: 'a' }], fallback_cd: 'LLM_ERROR' } })).text,
+    '기록에서 그대로 옮긴 문장입니다. AI 답을 받지 못해 발췌로 대신했습니다.');
   assert.strictEqual(archive.noteOf(resp({ demo: true, answer: { mode: 'DEMO', sentences: [{ text: 'a', cite_ids: ['c1'] }] } })), null);
   assert.strictEqual(archive.noteOf({ answer: { mode: 'NOT_FOUND', sentences: [] } }), null);
   assert.ok(archive.noteOf(resp({ answer: { mode: 'EXTRACT', sentences: [{ text: 'a' }], fallback_cd: 'LLM_TIMEOUT' } })).text.indexOf('발췌로 대신') > 0);
@@ -158,8 +173,9 @@ test('noteOf: LLM 답은 \'AI 생성 — 출처를 확인하세요\', 발췌는 
 });
 
 test('countsText: 권한을 통과한 기록 수만, 잘렸으면 알린다', function () {
-  assert.strictEqual(archive.countsText(resp()), '볼 수 있는 기록 12건 중 2건이 질문과 맞았습니다.');
+  assert.strictEqual(archive.countsText(resp()), '기록 12건 중 2건에서 찾았습니다.');
   assert.ok(archive.countsText(resp({ truncated: true })).indexOf('일부만') > 0);
+  assert.ok(archive.countsText(resp({ truncated: true })).endsWith('찾은 기록이 많아 앞의 일부만 썼습니다.'));
   assert.strictEqual(archive.countsText({}), '');
 });
 
@@ -175,6 +191,8 @@ test('historyRows·histHtml: 질문은 이스케이프·길면 자르고, 열린
   assert.ok(h.indexOf('data-act="new"') > 0 && h.indexOf('새 대화') > 0);
   assert.ok(archive.histHtml([], '', 'ok').indexOf('아직 질문이 없습니다') > 0);
   assert.ok(archive.histHtml([], '', 'error').indexOf('불러오지 못했습니다') > 0);
+  assert.ok(archive.histHtml([], '', 'error').indexOf('data-act="reload-hist"') > 0 && archive.histHtml([], '', 'error').indexOf('다시 불러오기') > 0);
+  assert.ok(archive.histHtml([], '', 'ok').indexOf('reload-hist') < 0);
   assert.deepStrictEqual(archive.historyRows(null), []);
 });
 
@@ -272,6 +290,65 @@ test('index.html: 새 CSS(.ar-)는 새 hex 색 없이 토큰·color-mix 만 쓰�
   assert.ok(!/\.ch-|#ch-(?!msg)/.test(css), 'ch- 접두사는 이력 화면 것');
   assert.ok(/\.ar-chip:focus-visible/.test(css), '키보드 초점이 보인다');
   assert.ok(/\.ar-side\[hidden\]/.test(css) && /@media \(max-width:900px\)/.test(css));
+  // 질문 기록 줄바꿈·2줄 자르기, 중간 폭 패널, 거르기 칸 폭 고정, 32px 단추, 머리글 초점 링
+  assert.ok(/\.ar-hi \{ white-space:normal;/.test(css) && /-webkit-line-clamp:2/.test(css) && /\.ar-hq \{[^}]*overflow-wrap:anywhere/.test(css));
+  assert.ok(/@media \(min-width:901px\) and \(max-width:1440px\)/.test(css) && /\.ar-app\.has-side \.ar-hist \{ visibility:hidden;/.test(css));
+  assert.ok(/#ar-inst \{ width:200px;/.test(css) && /#ar-kind \{ width:116px;/.test(css) && /width:136px/.test(css));
+  assert.ok(/\.ar-new, \.ar-x, \.ar-go, \.ar-retry \{ min-height:32px;/.test(css) && /\.ar-pre \{ min-height:32px;/.test(css));
+  assert.ok(/\.ar-sh h3:focus-visible/.test(css) && /\.ar-formmsg \{[^}]*color:var\(--red\)/.test(css));
+});
+
+test('index.html·app.js: 전송 오류 줄(ar-formmsg)은 입력칸 위, 대화 로그는 aria-live 없이 숨은 상태 줄(ar-live)이 알리고, 둘 다 계정 전환 때 비운다', function () {
+  assert.match(HTML, /<p id="ar-formmsg" class="ar-formmsg" role="alert" hidden><\/p>/);
+  assert.ok(HTML.indexOf('id="ar-formmsg"') < HTML.indexOf('id="ar-form"'));
+  assert.match(HTML, /<div id="ar-log" class="ar-log" role="region"[^>]*><\/div>/);
+  assert.ok(!/id="ar-log"[^>]*aria-live/.test(HTML));
+  assert.match(HTML, /<p id="ar-live" class="sr-only" role="status"><\/p>/);
+  const app = read('js/app.js');
+  assert.ok(app.indexOf("'ar-live'") > 0 && app.indexOf("'ar-formmsg'") > 0);
+});
+
+test('archive.js: 전송·기록 오류는 입력칸 위 줄, 화면 권한(403)만 상단, 상단 오류가 보이면 시연 띠를 숨기고, 예시 질문은 빈 대화에서만', function () {
+  const code = SRC.replace(/\/\/.*$/gm, '');
+  assert.ok(code.indexOf("report(r.status, archive.errCode(r.data), 'search')") > 0);
+  assert.ok(code.indexOf("report(r.status, archive.errCode(r.data), 'history')") > 0);
+  assert.ok(/status === 403\) msg\(t, true\); else fmsg\(t\)/.test(code));
+  assert.ok(code.indexOf('fmsg(fe)') > 0, '기간 오류는 입력칸 위');
+  assert.ok(code.indexOf('!!(S && S.screenErr)') > 0);
+  assert.ok(code.indexOf('p.hidden = !html || S.turns.length > 0') > 0);
+  assert.ok(code.indexOf("'기관 상세를 열 권한이 없습니다.'") > 0);
+  assert.ok(code.indexOf("else if (a === 'reload-hist') loadHist()") > 0);
+});
+
+test('archive.js: 옛 응답은 sending 을 덮어쓰지 않고(F11), unmount 는 상태·숨은 DOM·진행 중 요청을 거둔다(F12)', function () {
+  const code = SRC.replace(/\/\/.*$/gm, '');
+  // F11: 순번이 다른 응답은 st.sending=false 보다 먼저 버려진다
+  const ask = code.slice(code.indexOf("api('POST', '/archive/search'"));
+  const iSeq = ask.indexOf('if (my !== seq) return;');
+  const iSend = ask.indexOf('st.sending = false;');
+  assert.ok(iSeq > 0 && iSend > iSeq, '무효 응답은 sending 을 건드리기 전에 반환');
+  assert.ok(/function newChat\(\) \{[^]*?seq \+= 1;[^]*?S\.sending = false;/.test(code), '[새 대화]는 순번을 올려 진행 중 요청을 무효로 한다');
+  // F12: unmount(탭 이동) 본문 — 요청만 무효화하고 대화·패널·DOM 은 지킨다
+  const a = code.indexOf('archive.unmount = function');
+  const un = code.slice(a, code.indexOf('};', a));
+  assert.ok(/seq \+= 1; recSeq \+= 1;/.test(un), '요청 무효화');
+  assert.ok(!/S = null;/.test(un), 'unmount 는 상태를 버리지 않는다(탭만 옮겨도 대화가 남는다)');
+  assert.ok(!/innerHTML/.test(un) && !/side\.hidden/.test(un) && !/\.value = ''/.test(un), 'unmount 는 DOM 을 비우지 않는다');
+  assert.ok(/S\.sending = false;/.test(un) && /state === 'loading'/.test(un), '무효가 된 요청이 남긴 sending·찾는 중·불러오는 중 상태는 거둔다');
+  // forget(로그아웃·계정 전환) — 앞 사람의 상태와 숨은 DOM·진행 중 요청을 모두 거둔다
+  const f = code.indexOf('archive.forget = function');
+  assert.ok(f > a, 'forget 이 있다');
+  const fg = code.slice(f, code.indexOf('};', f));
+  assert.ok(/seq \+= 1; recSeq \+= 1;/.test(fg) && /S = null;/.test(fg), '요청 무효화 + 상태 초기화');
+  ['ar-log', 'ar-side', 'ar-input'].forEach(function (id) { assert.ok(fg.indexOf(id) > 0, id + ' 를 비운다'); });
+  assert.ok(fg.indexOf('side.hidden = true') > 0 && fg.indexOf("remove('has-side')") > 0, '패널을 닫는다');
+  assert.ok(fg.indexOf('ar-band') > 0 && fg.indexOf('fmsg(') > 0 && fg.indexOf('live(') > 0, '띠·오류·live 를 비운다');
+});
+
+test('app.js: 로그아웃·계정 전환(resetScreens)은 archive.forget 을 부른다', function () {
+  const app = read('js/app.js');
+  const r = app.slice(app.indexOf('app.resetScreens = function'));
+  assert.ok(/root\.archive && root\.archive\.forget\) root\.archive\.forget\(\);/.test(r.slice(0, r.indexOf('\n  };'))), 'resetScreens 에서 forget 호출');
 });
 
 test('app.js: chat 탭은 archive 모듈이 mount/unmount 하고, 옛 chat·knowledge 모듈은 더 부르지 않는다', function () {
