@@ -39,6 +39,15 @@ public class NoticeEstimateApiTest {
    jdbc.update("UPDATE INSTITUTIONS SET LAST_BID=? WHERE INSTITUTION_ID=?",today.toString(),FIXTURE);com.fasterxml.jackson.databind.JsonNode next=item("/notice-estimates/refresh",true);assertEquals(today.toString(),next.path("round_anchor").asText());assertEquals(3,next.path("observation_count").asInt());assertEquals(today.plusDays(60).toString(),next.path("first_date").asText());
   }finally{cleanup(before);}
  }
+ private void assertPeers(com.fasterxml.jackson.databind.JsonNode n,int size){com.fasterxml.jackson.databind.JsonNode peers=n.path("next_peers");assertTrue(peers.isArray());assertEquals(size,peers.size());assertEquals(n.path("next_observation_count").asInt(),peers.size());for(com.fasterxml.jackson.databind.JsonNode p:peers){java.util.Set<String> keys=new java.util.HashSet<>();p.fieldNames().forEachRemaining(keys::add);assertEquals(new java.util.HashSet<>(java.util.Arrays.asList("institution_id","institution_name","posted_at")),keys);assertEquals(FIXTURE,p.path("institution_id").asText());assertEquals(FIXTURE,p.path("institution_name").asText());assertFalse(p.path("posted_at").asText().isEmpty());}assertFalse(n.toString().contains("8203417"));assertFalse(n.toString().contains("forged"));assertFalse(n.toString().contains("reviewed_by"));assertFalse(n.toString().contains("source_url"));}
+ @Test public void nextPeersListsComparedObservationsWithNamesAndNoReviewerData()throws Exception{
+  java.util.Set<String> before=snapshotKeys();java.time.LocalDate today=java.time.LocalDate.parse(com.kbstar.kgi.ggreport.web.support.Times.todayKst());
+  try{fixture(today.plusDays(100).toString());assertEquals(200,ingest("one",200).getResponse().getStatus());assertEquals(200,ingest("two",50).getResponse().getStatus());
+   com.fasterxml.jackson.databind.JsonNode two=item("/notice-estimates/refresh",true);assertEquals(2,two.path("observation_count").asInt());assertPeers(two,2);
+   assertEquals(200,ingest("three",10).getResponse().getStatus());
+   com.fasterxml.jackson.databind.JsonNode three=item("/notice-estimates",false);assertEquals(2,three.path("observation_count").asInt());assertEquals(3,three.path("next_observation_count").asInt());assertPeers(three,3);
+  }finally{cleanup(before);}
+ }
  @Test public void adminReviewedInsertUsesServerIdentityAndDuplicateIsImmutableConflict()throws Exception{
   java.util.Set<String> before=snapshotKeys();try{fixture("2027-12-31");assertEquals(200,ingest("one",100).getResponse().getStatus());assertEquals("8203417",jdbc.queryForObject("SELECT REVIEWED_BY FROM NOTICE_OBSERVATION WHERE INSTITUTION_ID=?",String.class,FIXTURE));assertNotEquals("forged",jdbc.queryForObject("SELECT REVIEWED_AT FROM NOTICE_OBSERVATION WHERE INSTITUTION_ID=?",String.class,FIXTURE));assertEquals(409,ingest("one",200).getResponse().getStatus());assertEquals(java.time.LocalDate.parse("2021-12-31").minusDays(100).toString(),jdbc.queryForObject("SELECT POSTED_AT FROM NOTICE_OBSERVATION WHERE INSTITUTION_ID=?",String.class,FIXTURE));}finally{cleanup(before);}
  }

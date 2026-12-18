@@ -857,6 +857,31 @@ test('12-18 AI 추정 근거는 칩 옆 글자(db-why "근거 · …")로도 보
   assert.ok(evil.indexOf('<b>') < 0 && evil.indexOf('&lt;b&gt;') >= 0);
 });
 
+test('12-18 AI 추정 근거 아래 비교 기관·지난 회차 목록(5곳·초과·SELF·없음·이스케이프)', function () {
+  const r = { institutionId: 'p1' };
+  const mk = function (n) { return Array.from({ length: n }, function (_, i) { return { institution_id: 'x' + i, institution_name: '구청' + i, posted_at: '2025-03-1' + (i % 10) }; }); };
+  try {
+    logic.setNoticeEstimates([{ institution_id: 'p1', method: 'PEER_KIND', next_peers: mk(5) }], false);
+    const five = dash.peersHtml(r, 'forecast');
+    assert.ok(five.indexOf('<div class="db-why">비교 기관 · 구청0(2025-03-10) · 구청1(2025-03-11)') === 0);
+    assert.ok(five.indexOf('구청4(2025-03-14)') > 0 && five.indexOf('외 ') < 0);
+    logic.setNoticeEstimates([{ institution_id: 'p1', method: 'PEER_KIND', next_peers: mk(8) }], false);
+    const over = dash.peersHtml(r, 'forecast');
+    assert.ok(over.indexOf('구청4(') > 0 && over.indexOf('구청5(') < 0 && over.indexOf('외 3곳') > 0);
+    logic.setNoticeEstimates([{ institution_id: 'p1', method: 'SELF', next_peers: mk(2) }], false);
+    const self = dash.peersHtml(r, 'forecast');
+    assert.ok(self.indexOf('지난 회차 · 2025-03-10 · 2025-03-11') >= 0 && self.indexOf('구청') < 0);
+    logic.setNoticeEstimates([{ institution_id: 'p1', method: 'PEER', next_peers: [{ institution_name: '<b>x</b>', posted_at: '"><i>' }] }], false);
+    const evil = dash.peersHtml(r, 'forecast');
+    assert.ok(evil.indexOf('<b>') < 0 && evil.indexOf('<i>') < 0 && evil.indexOf('&lt;b&gt;') > 0);
+    logic.setNoticeEstimates([{ institution_id: 'p1', method: 'PEER' }], false);
+    assert.strictEqual(dash.peersHtml(r, 'forecast'), '');
+    logic.setNoticeEstimates([{ institution_id: 'p1', method: 'PEER', next_peers: [] }], false);
+    assert.strictEqual(dash.peersHtml(r, 'forecast'), '');
+    assert.strictEqual(dash.peersHtml(r, 'cycle'), '');
+  } finally { logic.clearNoticeEstimates(); }
+});
+
 test('visibleKeys: 기간 안 + 펼친 경과 묶음만(접히면 경과 제외), 조건은 둘 다에 건다', function () {
   const m = dash.model([rec('가', '11', 10), rec('나', '26', 300), rec('다', '11', -4, { confirmed: false }), rec('라', '26', -2, { confirmed: false })], TODAY);
   assert.deepStrictEqual(dash.visibleKeys(m, '6', {}, true).sort(), ['11|가', '11|다', '26|라']);

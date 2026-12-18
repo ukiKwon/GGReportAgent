@@ -36,7 +36,7 @@ public final class NoticeEstimateRules {
    if(expiry!=null)for(NoticeObservation o:chosen)if(expiry.substring(5,7).equals(o.getExpiringEnd().substring(5,7)))narrow.add(o);
    if(institutions(narrow)>=5){chosen=narrow;e.setMethod(e.getMethod()+"_MONTH");}
   }
-  e.setObservationCount(chosen.size());e.setInstitutionCount(institutions(chosen));Set<String>bundles=new HashSet<>();List<Long> leads=new ArrayList<>();
+  e.setPeers(new ArrayList<>(chosen));e.setObservationCount(chosen.size());e.setInstitutionCount(institutions(chosen));Set<String>bundles=new HashSet<>();List<Long> leads=new ArrayList<>();
   for(NoticeObservation o:chosen){bundles.add(o.getBundleId()==null?o.getInstitutionId()+"|"+o.getActualRound():o.getBundleId());leads.add(ChronoUnit.DAYS.between(LocalDate.parse(o.getPostedAt()),LocalDate.parse(o.getExpiringEnd())));}
   e.setBundleCount(bundles.size());Collections.sort(leads);e.setLeadDays(join(leads));
   String expiry=NoticeDueRules.ymd(i.getContractExpiry());

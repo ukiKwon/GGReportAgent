@@ -42,4 +42,10 @@ public class NoticeEstimate {
  private String createdAt;
  public String getCreatedAt() { return createdAt; }
  public void setCreatedAt(String v) { createdAt=v; }
+ /** Non-persisted: final comparison observations (latest one per institution for PEER). Never serialized directly; summary() maps it to next_peers. */
+ private java.util.List<NoticeObservation> peers=new java.util.ArrayList<>();
+ @com.fasterxml.jackson.annotation.JsonIgnore
+ public java.util.List<NoticeObservation> getPeers() { return peers; }
+ @com.fasterxml.jackson.annotation.JsonIgnore
+ public void setPeers(java.util.List<NoticeObservation> v) { peers=v==null?new java.util.ArrayList<NoticeObservation>():v; }
 }

@@ -15,7 +15,61 @@ import java.util.*;
   for(Institution i:institutions.selectAll()){NoticeEstimate e=frozen(i,saved);if(e==null && refresh){String anchor=NoticeDueRules.ymd(i.getLastBid());if(anchor==null)anchor="0000-00-00";e=NoticeEstimateRules.predict(i,TermCycleService.effective(cycles,i.getInstitutionId(),i.getTerm()).years,anchor,observations);e.setCreatedAt(Times.nowIso());if(e.getFirstDate()==null)continue;try{writer.insert(e);}catch(DuplicateKeyException race){e=frozen(i,mapper.selectEstimates());if(e==null)throw race;}}if(e!=null)out.put(i.getInstitutionId(),e);}
   return out;
  }
- public Map<String,Object> summary(boolean refresh){Map<String,NoticeEstimate> saved=bulk(refresh);List<NoticeObservation> observations=mapper.selectObservations();TermCycleService.Bulk cycles=terms.bulk();List<Map<String,Object>> items=new ArrayList<>();String today=Times.todayKst();for(Institution i:institutions.selectAll()){NoticeEstimate e=saved.get(i.getInstitutionId());Map<String,Object> m=new LinkedHashMap<>();m.put("institution_id",i.getInstitutionId());m.put("persisted",e!=null);if(e==null){NoticeEstimate candidate=NoticeEstimateRules.predict(i,TermCycleService.effective(cycles,i.getInstitutionId(),i.getTerm()).years,"",observations);m.put("first_date",null);m.put("next_date",null);m.put("insufficient_reason",candidate.getFirstDate()==null?candidate.getInsufficientReason():"REFRESH_REQUIRED");m.put("algorithm_version",candidate.getAlgorithmVersion());m.put("method",candidate.getMethod());}if(e!=null){m.put("round_anchor",e.getRoundAnchor());m.put("first_date",e.getFirstDate());NoticeEstimate live=NoticeEstimateRules.predict(i,TermCycleService.effective(cycles,i.getInstitutionId(),i.getTerm()).years,e.getRoundAnchor(),observations);m.put("next_date",e.getFirstDate()!=null && e.getFirstDate().compareTo(today)<0?NoticeEstimateRules.next(live,i.getContractExpiry(),today):null);m.put("next_method",live.getMethod());m.put("next_observation_count",live.getObservationCount());m.put("next_bundle_count",live.getBundleCount());m.put("next_insufficient_reason",live.getInsufficientReason());m.put("next_institution_count",live.getInstitutionCount());m.put("next_range_start",live.getRangeStart());m.put("next_range_end",live.getRangeEnd());m.put("method",e.getMethod());m.put("range_start",e.getRangeStart());m.put("range_end",e.getRangeEnd());m.put("observation_count",e.getObservationCount());m.put("institution_count",e.getInstitutionCount());m.put("bundle_count",e.getBundleCount());m.put("insufficient_reason",e.getInsufficientReason());m.put("algorithm_version",e.getAlgorithmVersion());m.put("source",e.getSource());}items.add(m);}Map<String,Object> out=new LinkedHashMap<>();out.put("today",today);out.put("items",items);return out;}
+ /** next_peers: only id, name and posted date (no reviewed_by, review_status or source_url). */
+ static List<Map<String,Object>> peerList(List<NoticeObservation> peers,Map<String,String> names){
+  List<Map<String,Object>> out=new ArrayList<>();
+  for(NoticeObservation o:peers){
+   Map<String,Object> p=new LinkedHashMap<>();
+   p.put("institution_id",o.getInstitutionId());
+   String name=names.get(o.getInstitutionId());
+   p.put("institution_name",name==null?o.getInstitutionId():name);
+   p.put("posted_at",o.getPostedAt());
+   out.add(p);
+  }
+  return out;
+ }
+ public Map<String,Object> summary(boolean refresh){
+  Map<String,NoticeEstimate> saved=bulk(refresh);List<NoticeObservation> observations=mapper.selectObservations();TermCycleService.Bulk cycles=terms.bulk();List<Map<String,Object>> items=new ArrayList<>();String today=Times.todayKst();
+  List<Institution> all=institutions.selectAll();Map<String,String> names=new HashMap<>();for(Institution n:all)names.put(n.getInstitutionId(),n.getNameKo());
+  for(Institution i:all){
+   NoticeEstimate e=saved.get(i.getInstitutionId());Map<String,Object> m=new LinkedHashMap<>();
+   m.put("institution_id",i.getInstitutionId());
+   m.put("persisted",e!=null);
+   if(e==null){
+    NoticeEstimate candidate=NoticeEstimateRules.predict(i,TermCycleService.effective(cycles,i.getInstitutionId(),i.getTerm()).years,"",observations);
+    m.put("first_date",null);
+    m.put("next_date",null);
+    m.put("insufficient_reason",candidate.getFirstDate()==null?candidate.getInsufficientReason():"REFRESH_REQUIRED");
+    m.put("algorithm_version",candidate.getAlgorithmVersion());
+    m.put("method",candidate.getMethod());
+   }
+   if(e!=null){
+    m.put("round_anchor",e.getRoundAnchor());
+    m.put("first_date",e.getFirstDate());
+    NoticeEstimate live=NoticeEstimateRules.predict(i,TermCycleService.effective(cycles,i.getInstitutionId(),i.getTerm()).years,e.getRoundAnchor(),observations);
+    m.put("next_date",e.getFirstDate()!=null && e.getFirstDate().compareTo(today)<0?NoticeEstimateRules.next(live,i.getContractExpiry(),today):null);
+    m.put("next_method",live.getMethod());
+    m.put("next_observation_count",live.getObservationCount());
+    m.put("next_bundle_count",live.getBundleCount());
+    m.put("next_insufficient_reason",live.getInsufficientReason());
+    m.put("next_institution_count",live.getInstitutionCount());
+    m.put("next_range_start",live.getRangeStart());
+    m.put("next_range_end",live.getRangeEnd());
+    m.put("next_peers",peerList(live.getPeers(),names));
+    m.put("method",e.getMethod());
+    m.put("range_start",e.getRangeStart());
+    m.put("range_end",e.getRangeEnd());
+    m.put("observation_count",e.getObservationCount());
+    m.put("institution_count",e.getInstitutionCount());
+    m.put("bundle_count",e.getBundleCount());
+    m.put("insufficient_reason",e.getInsufficientReason());
+    m.put("algorithm_version",e.getAlgorithmVersion());
+    m.put("source",e.getSource());
+   }
+   items.add(m);
+  }
+  Map<String,Object> out=new LinkedHashMap<>();out.put("today",today);out.put("items",items);return out;
+ }
  /** Manual start/TBD/confirmed and existing explicit expected-date rules precede frozen AI. */
  public static String[] expected(Map<String,Object> rec,String today,BidCase latest,String end,Integer confirmed,NoticeEstimate e){String kind=NoticePeriod.startKind(rec,today);if(kind!=null)return NoticePeriod.EXPECTED.equals(kind)?new String[]{NoticePeriod.startDate(rec),NoticeDueRules.BASIS_RECORD}:null;if(latest!=null){if(NoticeDueRules.ymd(latest.getConfirmedDate())!=null)return null;String date=NoticeDueRules.ymd(latest.getExpectedDate());if(date!=null)return new String[]{date,NoticeDueRules.BASIS_BID_CASE};}if(Integer.valueOf(1).equals(confirmed) && NoticeDueRules.ymd(end)!=null)return null;if(NoticeDueRules.ymd(end)!=null)return new String[]{NoticeDueRules.ymd(end),NoticeDueRules.BASIS_INSTITUTION};return e==null || e.getFirstDate()==null?null:new String[]{e.getFirstDate(),"estimate"};}
  public void observe(NoticeObservation o,String actor){if(o==null || institutions.selectById(o.getInstitutionId())==null)throw new ApiException(400,"기관을 확인하세요.");o.setReviewedBy(actor);o.setReviewedAt(Times.nowIso());if(o.getReviewStatus()==null)o.setReviewStatus("UNVERIFIED");
