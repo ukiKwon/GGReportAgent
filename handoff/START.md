@@ -1,6 +1,6 @@
 ## 2026-12-18(금) main 출처 태그·일정 상태 마무리 — 가장 먼저 읽기
 - 커밋 ea59a474(일정 상태 한 체계·출처 태그 A안)·44ee103c(외부 출처 링크 클릭 복사+toast)·216b8c5c(규칙집)·9f681a65(AI 추정 통일·근거 줄)·c1c8f4dc(비교 기관 이름 next_peers). 서버 4798·프런트 3239 통과. 푸시는 PUSH-GATE 뒤 18시 자동 마무리.
-- 사용자 손 작업 대기: L06·L07 로컬 시드 적용(`apply-mysql --local-seed L06`/`L07`, 비밀번호) → 8080 재기동(서버 변경 포함) → `--status`. 8080은 지금 꺼져 있다.
+- 사용자 확인(12-18 오후): 이 PC는 개발 PC, DB·L06·L07 모두 적용 완료. IntelliJ 기동이 `db/oracle/001_schema.sql` 실행으로 실패(클래스패스에 test-classes가 섞여 시험용 `spring.sql.init.mode=always` 적용) → 이 PC `kgi-ggreport-web/config/application.properties` 끝에 `spring.sql.init.mode=never` 한 줄 추가 필요(템플릿은 3f56f8d3에 반영). 사용자는 시연 PC에서 작업하던 데이터를 커밋·푸시한 뒤 다시 돌아온다 — 시연 PC 커밋과 이 브랜치의 병합·충돌을 먼저 확인할 것. 서버가 뜨면 `?asof=2026-12-23`으로 화면 확인 → 12-23 대조표(NEXT 213).
 - 정한 것(12-18): 42곳 임시 기록은 12-23 임원 발표까지 유지·발표 전 경과 팝업 '오늘 그만 보기' / 출처 태그 A안·색 시안대로 / 'AI 추정' 한 이름(뉴스 기사도 근거) / `?asof`는 localhost 리허설 전용 / 비교 기관 이름은 지금 데이터 기준(방안 A).
 - 이어갈 순서: ①PUSH-GATE 지적 반영(design-reviewer 6건 적용 중, frontend-dev-write) + `docs/design_history` 전/후 장 ②오늘 주간 보고·질문 장부 전수 분류(pm) ③12-23 기준 화면별 대조표(data-auditor, NEXT 213) ④문구 일괄 치환 94곳·kb-verified 기사 주소(NEXT 210) ⑤접수 마감 칩 색 시안(패치 D, NEXT 215).
 - 보류: 비교 기관 첫 예측 고정(방안 B, DB 변경, NEXT 206) — 실제 PC 검증 뒤.
