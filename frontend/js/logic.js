@@ -144,8 +144,37 @@
     if (k === 'tbd' && base.confidence !== '확정') return { date: null, confidence: '미상', basis: 'record', tbd: true };
     return base;
   };
+  // Runtime only: predictions never enter local edits, exports, or institution writes.
+  let forecastOnline = false, forecastRows = {}, forecastFailed = false;
+  logic.setNoticeEstimates = function (items, failed) {
+    forecastOnline = true; forecastFailed = !!failed; forecastRows = {};
+    (items || []).forEach(function (x) { forecastRows[String(x.institution_id)] = x; });
+  };
+  logic.clearNoticeEstimates = function () { forecastOnline = false; forecastRows = {}; forecastFailed = false; };
+  logic.noticeEstimate = function (rec) { return forecastRows[String(rec.institutionId || '')] || null; };
+  logic.noticeEstimateMissingLabel = function (rec) {
+    const f = logic.noticeEstimate(rec);
+    if (f && f.insufficient_reason === 'CURRENT_EXPIRY_MISSING') return '추정 근거 부족 · 약정 만료일 미확인';
+    if (f && f.insufficient_reason === 'SELF_ROUNDS_LT_2_AND_PEER_INSTITUTIONS_LT_5') return '추정 근거 부족 · 비교 자료 미달';
+    return '추정 근거 부족';
+  };
+  logic.noticeEstimateTip = function (f) {
+    if (!f) return '';
+    const methods = { SELF: '자기 이력', PEER: '비슷한 기관', PEER_KIND: '같은 분류 기관', PEER_CYCLE: '같은 분류·협약 주기 기관', PEER_KIND_MONTH: '같은 분류·만료 월 기관', PEER_CYCLE_MONTH: '같은 분류·협약 주기·만료 월 기관', FALLBACK: '기존 계산', LEGACY: '기존 계산', CYCLE: '협약 주기', EXPIRY: '약정 만료 기준' };
+    const reasons = { CURRENT_EXPIRY_MISSING: '현재 약정 만료일 미확인', SELF_ROUNDS_LT_2_AND_PEER_INSTITUTIONS_LT_5: '자기 이력 2회·비교 기관 5곳 기준 미달' };
+    return (methods[f.method] || f.method || '추정') + ' · 관찰 ' + (f.observation_count || 0) + '회 · 기관 ' +
+      (f.institution_count || 0) + '곳 · 공고 묶음 ' + (f.bundle_count || 0) + '개' +
+      (f.range_start && f.range_end ? ' · 범위 ' + f.range_start + '~' + f.range_end : '') +
+      (f.insufficient_reason ? ' · ' + (reasons[f.insufficient_reason] || f.insufficient_reason) : '');
+  };
   function baseBid(rec) {
     if (rec.contractEnd) return { date: rec.contractEnd, confidence: rec.confirmed ? '확정' : '추측', basis: 'notice' };
+    if (forecastOnline && rec.institutionId) {
+      const f = logic.noticeEstimate(rec);
+      if (f && f.persisted === true && ymd10(f.first_date)) return { date: f.first_date, confidence: '추측', basis: 'forecast', forecast: f };
+      return { date: null, confidence: '미상', basis: 'forecast', forecast: f,
+        unavailable: forecastFailed || !f || f.insufficient_reason === 'REFRESH_REQUIRED' };
+    }
     const cyc = (rec.lastBid && rec.term) ? logic.addYears(rec.lastBid, rec.term) : null;
     let exp = logic.expiryEstimate(rec.contractExpiry);
     // 낡은 약정: 마지막 회차(lastBid)가 그 약정 만료 추정일 이후면 이미 새 회차가 끝난 것 — 무시한다

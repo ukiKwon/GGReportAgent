@@ -22,6 +22,7 @@
     <result property="regionCode"    column="REGION_CODE"/>
     <result property="type"          column="TYPE"/>
     <result property="contractEnd"   column="CONTRACT_END"/>
+    <result property="contractExpiry" column="CONTRACT_EXPIRY"/>
     <result property="lastBid"       column="LAST_BID"/>
     <result property="term"          column="TERM"/>
     <result property="stage"         column="STAGE"/>
@@ -42,7 +43,7 @@
   <!-- REGION_CODE 빈 문자열 → null (qa P3-3). NULLIF 대신 CASE — Oracle 의 '' 리터럴과 충돌이 없다 -->
   <sql id="columns">
     INSTITUTION_ID, NAME_KO, CASE WHEN REGION_CODE = '' THEN NULL ELSE REGION_CODE END AS REGION_CODE,
-    TYPE, CONTRACT_END, LAST_BID, TERM, STAGE, GIGANLIST_DIR, RFP_PATH, PPTX_PATH,
+    TYPE, CONTRACT_END, CONTRACT_EXPIRY, LAST_BID, TERM, STAGE, GIGANLIST_DIR, RFP_PATH, PPTX_PATH,
     ORG_CODE, G2B_CODE, OP_STATUS, OPEN_DATE, CONTRACT_END_CONFIRMED,
     CONTRACT_END_SRC_URL, CONTRACT_END_SRC_NO, OP_SRC_URL, OP_SRC_NO
   </sql>
@@ -119,6 +120,7 @@
       <if test="upd.present('regionCode')">REGION_CODE = #{upd.regionCode,jdbcType=VARCHAR},</if>
       <if test="upd.present('type')">TYPE = #{upd.type,jdbcType=VARCHAR},</if>
       <if test="upd.present('contractEnd')">CONTRACT_END = #{upd.contractEnd,jdbcType=VARCHAR},</if>
+      <if test="upd.present('contractExpiry')">CONTRACT_EXPIRY = #{upd.contractExpiry,jdbcType=VARCHAR},</if>
       <if test="upd.present('lastBid')">LAST_BID = #{upd.lastBid,jdbcType=VARCHAR},</if>
       <if test="upd.present('term')">TERM = #{upd.term,jdbcType=DECIMAL},</if>
       <if test="upd.present('contractEndConfirmed')">CONTRACT_END_CONFIRMED = #{upd.contractEndConfirmedInt,jdbcType=NUMERIC},</if>

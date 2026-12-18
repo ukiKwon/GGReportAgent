@@ -10,6 +10,7 @@
     "region_code": "11",
     "type": "지자체",
     "contract_end": null,
+    "contract_expiry": null,
     "last_bid": null,
     "term": null,
     "stage": 1,

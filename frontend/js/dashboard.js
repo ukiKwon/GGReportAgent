@@ -40,6 +40,19 @@
     if (e.basis === 'record') return '예정(담당 확인)';   // 12-16 담당자가 공고 상태 기록에 적은 공고 예정일
     return e.basis === 'expiry' && e.confidence !== '확정' ? '(추정·약정 만료 기준)' : logic.confidenceLabel(e.confidence);
   }
+  dash.estimateTag = function (rec, basis) {
+    if (basis !== 'forecast') return '';
+    const f = logic.noticeEstimate(rec), tip = logic.noticeEstimateTip(f);
+    return '<span class="pt-chip est ai" tabindex="0" title="' + esc(tip) + '">AI 추정<span class="sr-only">, ' + esc(tip) + '</span></span> ';
+  };
+  dash.nextEstimateHtml = function (rec, basis) {
+    const f = basis === 'forecast' ? logic.noticeEstimate(rec) : null;
+    const next = f ? { method: f.next_method, observation_count: f.next_observation_count,
+      institution_count: f.next_institution_count, bundle_count: f.next_bundle_count,
+      range_start: f.next_range_start, range_end: f.next_range_end, insufficient_reason: f.next_insufficient_reason } : null;
+    return f && f.next_date && f.next_date !== f.first_date ? '<div class="db-why" tabindex="0" title="' +
+      esc('재계산 근거 전체 · ' + logic.noticeEstimateTip(next) + ' · 날짜는 오늘 이후 표본 기준') + '">다음 추정 ' + esc(f.next_date) + ' · 참고</div>' : '';
+  };
   function byDaysName(a, b) { return a.days - b.days || (a.name < b.name ? -1 : (a.name > b.name ? 1 : 0)); }
 
   // list(서버 병합 목록) → 기관 단위로 중복 제거한 뒤 1년 안(upcoming)·1년 뒤(later)·경과(overdue)·날짜 미상 집계.
@@ -777,8 +790,8 @@
       : '<span class="dg-day ' + esc(it.band) + '">' + dayText(it.days) + '</span>';
     const rt = rv ? dash.recTagHtml(rv) : '';
     const meta = it.overdue
-      ? (rt ? rt + ' · ' + esc(dash.regionName(it.region)) : esc(dash.regionName(it.region)) + ' · ' + esc(dash.overdueNote(it))) + dtNoteHtml(it)
-      : esc(dash.regionName(it.region)) + ' · <span class="d">' + esc(it.date) + '</span> ' + (it.check ? '공고일' : esc(it.label)) +
+      ? (rt ? rt + ' · ' + esc(dash.regionName(it.region)) : esc(dash.regionName(it.region)) + ' · ' + esc(dash.overdueNote(it))) + dtNoteHtml(it) + (it.basis === 'forecast' ? ' · ' + dash.estimateTag(it.rec, it.basis) + esc(it.date) : '') + dash.nextEstimateHtml(it.rec, it.basis)
+      : esc(dash.regionName(it.region)) + ' · ' + dash.estimateTag(it.rec, it.basis) + '<span class="d">' + esc(it.date) + '</span> ' + (it.check ? '공고일' : esc(it.label)) +
         (o.prepActive ? ' <span class="wf-badge pp-neutral">사전준비 중</span>' : '') + dtNoteHtml(it);
     return '<li role="option" id="' + esc(o.id || '') + '" class="db-row" data-key="' + esc(it.key) + (view !== 'pending' ? '" data-rec="' + view : '') + '" aria-selected="' + (o.selected ? 'true' : 'false') + '">' +
       '<span class="nm">' + esc(it.name) + '</span>' + tag + '<span class="meta">' + meta + '</span></li>';
@@ -1074,14 +1087,14 @@
       else {
         // 12-16: '입찰 예정일'은 화면에서 '공고 예정일'로 부른다. 담당이 적은 날(basis 'record')은 그대로 고쳐 보이고 '공고 기간 수정: 이름 날짜'가 붙는다.
         // 자료에 없는 날을 계산해 추정한 값(주기·약정 만료 기준)은 날짜 왼쪽에 [AI 추정] 태그, 근거는 말풍선. 담당이 '미정'으로 확인하면 AI 추정은 가린다.
-        const perNote = dash.periodNoteHtml(it, c.periodHist), aiBasis = (it.basis === 'cycle' || it.basis === 'expiry') && it.confidence !== '확정';
-        const tip = why.replace(/^— /, '');
-        const aiTag = aiBasis ? '<span class="pt-chip est ai" title="' + esc(tip) + '">AI 추정<span class="sr-only">, ' + esc(tip) + '</span></span> ' : '';
+        const perNote = dash.periodNoteHtml(it, c.periodHist), aiBasis = (it.basis === 'cycle' || it.basis === 'expiry' || it.basis === 'forecast') && it.confidence !== '확정';
+        const tip = it.basis === 'forecast' ? logic.noticeEstimateTip(logic.noticeEstimate(rec)) : why.replace(/^— /, '');
+        const aiTag = aiBasis ? '<span class="pt-chip est ai" tabindex="0" title="' + esc(tip) + '">AI 추정<span class="sr-only">, ' + esc(tip) + '</span></span> ' : '';
         const tbd = !!(it.period && it.period.notice_start_tbd === true);
-        const when = it.unknown ? '<dt>공고 예정일</dt><dd>' + (tbd ? '미정' : chip()) + perNote + '</dd>'
+        const when = it.unknown ? '<dt>공고 예정일</dt><dd>' + (tbd ? '미정' : logic.effectiveBid(rec).unavailable ? '<span role="status">추정일을 불러오지 못했습니다. 새로 고침해 주세요.</span>' : logic.effectiveBid(rec).basis === 'forecast' ? esc(logic.noticeEstimateMissingLabel(rec)) : chip()) + perNote + '</dd>'
           : it.check ? '<dt>금고 지정 공고일</dt><dd>' + mono(it.date) + ' ' + esc(it.label) + dtNoteHtml(it) + ie.confirmSrcHtml(rec) + '</dd>'
           : it.basis === 'record' ? '<dt>공고 예정일</dt><dd>' + mono(it.date) + perNote + ie.confirmSrcHtml(rec) + '</dd>'
-          : aiBasis ? '<dt>공고 예정일</dt><dd>' + aiTag + mono(it.date) + perNote + ie.confirmSrcHtml(rec) + '</dd>'
+          : aiBasis ? '<dt>공고 예정일</dt><dd>' + aiTag + mono(it.date) + dash.nextEstimateHtml(rec, it.basis) + perNote + ie.confirmSrcHtml(rec) + '</dd>'
           : '<dt>공고 예정일</dt><dd>' + mono(it.date) + ' ' + esc(it.label) + ' <span class="db-why">' + why + '</span>' + perNote + ie.confirmSrcHtml(rec) + '</dd>';
         sec1 = '<div class="db-sec db-s1"><h3>입찰 예정</h3>' + (it.unknown ? '' : dash.termBarHtml(it, c.today)) + '<dl class="db-dl">' + when + '</dl>' + recSub + '</div>';
       }

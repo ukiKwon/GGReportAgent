@@ -19,6 +19,9 @@ public class Institution {
     private String regionCode;
     private String type;
     private String contractEnd;
+    private String contractExpiry;
+    public String getContractExpiry() { return contractExpiry; }
+    public void setContractExpiry(String v) { contractExpiry = v == null || v.trim().isEmpty() ? null : v.trim(); }
     private String lastBid;
     private Integer term;
     /** 9단계 워크플로의 현재 단계. 원본 pydantic 기본값이 1 이다. */

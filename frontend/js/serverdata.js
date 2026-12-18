@@ -7,7 +7,7 @@
   const FIELD_MAP = {
     institution_id: 'institutionId', name_ko: 'name', region_code: 'region',
     type: 'type', contract_end: 'contractEnd', last_bid: 'lastBid',
-    term: 'term', stage: 'stage',
+    term: 'term', stage: 'stage', contract_expiry: 'contractExpiry',
     // 030(2026-11-15): 기관 코드·운영 상태 칸. 서버가 있는 칸은 번들 값을 이긴다(mergeUnion이 e.rec를 덮어 씀).
     org_code: 'orgCode', g2b_code: 'g2bCode', open_date: 'openDate',
     contract_end_confirmed: 'confirmed',   // 확정 여부는 서버 칸이다(store LOCAL_ONLY_FIELDS에서 뺌). false도 값이다
@@ -23,6 +23,9 @@
       // 빈 문자열도 '값 없음' — DB의 '' 가 번들 값(지역 등)을 지우지 않게(qa 11-15 P3-3)
       if (row[k] !== null && row[k] !== undefined && row[k] !== '') rec[FIELD_MAP[k]] = row[k];
     });
+    // Explicit server null clears an old bundle expected date; absent keys retain legacy compatibility.
+    if (Object.prototype.hasOwnProperty.call(row, 'contract_end')) rec.contractEnd = row.contract_end || null;
+    if (Object.prototype.hasOwnProperty.call(row, 'contract_expiry')) rec.contractExpiry = row.contract_expiry || null;
     if (Object.prototype.hasOwnProperty.call(OP_LABEL, row.op_status)) rec.opStatus = OP_LABEL[row.op_status];
     // 편집 창의 초기값은 공고(bid_cases)로 덮이기 전의 기관 행 값이어야 한다 — applyBidCases가 contractEnd·confirmed를 덮으므로
     // 덮이기 전 값을 따로 둔다(030 서버 응답일 때만 — 옛 서버 응답엔 만들지 않는다).

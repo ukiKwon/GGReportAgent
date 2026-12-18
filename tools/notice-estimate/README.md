@@ -26,3 +26,31 @@ node tools/notice-estimate/audit-samples.mjs --out /workspace/ggreport-project-r
 MySQL에서는 평소 접속 옵션을 사용해 `mysql … < tools/notice-estimate/audit-db.sql`로 실행한다. Oracle은 SQL*Plus/SQL Developer에서 같은 파일을 실행한다. Oracle 실제 실행은 아직 확인하지 않았다. 스키마·데이터를 바꾸지 않으므로 번호 마이그레이션이나 `apply-mysql.mjs` 등록 대상은 아니다.
 
 시연·가상 데이터나 `SOURCE_SLUG`만으로 공고/결과 용도가 확정되지 않는 행은 학습에 쓰지 않는다. DB 행 수 자체를 근거가 확인된 회차 수로 바꾸어 해석하지 않는다.
+
+## NEXT206 공통 추정 API와 실제 이력 등록
+
+119(구조)·120(기존 화면 만료일 참고값)을 Oracle/MySQL에 번호순으로 적용한 뒤 새 WAR를 사용한다. MySQL은 `tools/db/apply-mysql.mjs`의 상태/계획 검사를 먼저 하고 기존 적용 절차로 실행한다. 119·120 적용 검사와 H2 초기화 순서도 함께 반영했다. Oracle은 `src/main/resources/db/oracle/119_notice_estimate.sql` → `120_seed_notice_context.sql` 순서다. Oracle 실제 실행 검증과 운영 DB 적용은 별개다.
+
+- `GET /notice-estimates`: 지도 열람 권한으로 현재 저장된 첫 추정·다음 추정·근거를 읽는다. 읽기 자체가 스냅샷을 만들지 않는다.
+- `POST /notice-estimates/refresh`: 같은 권한으로 서버가 현재 기관·검증 이력에서 계산하여 없는 첫 추정만 저장한다. 요청자가 날짜나 표본을 지정하지 않는다. 화면 초기 로딩에서 사용한다.
+- 기존 `GET /me/notice-due`의 서버 알림 처리도 같은 첫 추정 캐시를 초기화할 수 있다. 이는 기존 쪽지 처리와 함께 수행하는 서버 계산이며 기존 첫 날짜를 수정하지 않는다. 모든 GET이 순수 조회라는 뜻은 아니다.
+- `POST /sysadmin/notice-observations`: **관리자만**, 실제 확인이 끝난 최초 공고 회차를 JSON으로 등록한다. `institution_id`, `actual_round`, `institution_kind`, `cycle_years`, `posted_at`, `expiring_end`, `notice_type: FIRST`, `source_url`, `bundle_id`, `review_status: VERIFIED`, `demo: 0`이 입력이다. 검토자·시각은 서버 계정으로 기록한다. 같은 기관·회차는 409로 거절하고 덮어쓰지 않는다.
+
+등록 전에는 원문 최초 공고일과 **그때 만료되는 약정**을 사람이 대조해야 한다. 새 약정의 만료일을 지난 공고와 짝짓지 않는다. 날짜는 정확한 YYYY-MM-DD, 주기는 해당 약정의 실제 정수 연수다. 서로 다른 공고는 같은 게시일이어도 다른 bundle_id를 쓰며, 법원 공동 공고만 같은 묶음 ID를 공유한다. 기관은 기존 서버 ID로 지정한다. 이 API는 원문을 자동 방문하거나 검증하지 않는다. 사번 헤더를 기반으로 한 기존 인증 구조도 그대로다.
+
+미검증·시연·재공고·결과 자료는 위 등록 API로 인증하지 않는다. 후보71곳·과거6개 날짜를 일괄 VERIFIED로 적재하는 스크립트는 제공하지 않는다. 원래 업무 PC의 실제 이력도 이 Cloud의 자료로 간주하지 않는다. 검증된 표본이 없으면 기존 계산과 부족 사유를 반환하며 자기 이력 모델이 학습됐다고 표시하지 않는다.
+
+### 판정·보관
+
+자기 기관의 서로 다른 회차2개를 먼저 쓰고, 없으면 같은 분류5기관을 협약 주기·만료 월 순으로 좁히되 각 단계5기관을 유지한다. 비교 기관마다 최신 관찰1개를 사용한다. 법원은 같은 공고를 공유해도 기관별로 세며 공고 묶음 수도 따로 반환한다. 날짜는 만료 전 일수의 중앙값을 현재 만료일에 적용하고 범위는 관찰된 최소~최대 날짜다(확률 보장 범위가 아니다).
+
+첫 날짜·방법·표본·범위는 실제 LAST_BID 회차 기준으로 고정한다. 새 검증 이력·주기·만료일 수정이나 날짜 경과로 초기화하지 않는다. LAST_BID가 더 늦은 실제 공고로 진행된 경우에만 다음 회차를 연다. 다음 추정은 현재 검증 이력 중 오늘 이후에 해당하는 표본으로 다시 계산한 참고값이며(말풍선의 표본·범위는 재계산 근거 전체), 경과·미처리 판정을 해제하지 않는다. 담당 날짜·미정과 확정 공고·명시된 예정일 우선순위는 유지한다. 날짜도 계산할 수 없는 빈 문맥은 영구 저장하지 않는다.
+
+### 현재 만료일 참고값 이관 재현
+
+```sh
+node --test tools/notice-estimate/seed-context.test.mjs
+node tools/notice-estimate/seed-context.mjs --write
+```
+
+120의240건은 기존 화면 bundle의 `contractExpiry`를 서버 참고 칸으로 옮기는 UPDATE다. 기관을 만들지 않고 비어 있는 값만 채우며, 브라우저의 개인 수정값을 자동 공개하지 않는다. 이 값은 **과거 공고 학습 이력이 아니다**. 생성 파일에는 입력 SHA256이 있고 Oracle/MySQL 내용이 같다. 원본이 바뀌면 기존120을 덮어쓰지 않고 사용하지 않은 새 번호를 `--number NNN`으로 지정한다. 새 번호의 적용 probe·시험도 함께 추가한다.

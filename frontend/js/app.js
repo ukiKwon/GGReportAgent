@@ -18,7 +18,19 @@
       if (!r.ok) return;
       return Promise.all([r.json(), bidCases]).then(function (res) {
         const merged = root.serverdata.mergeUnion(window.institutions || [], res[0]);
-        root.store.setServerData(root.serverdata.applyBidCases(merged, res[1]));
+        return fetch('/notice-estimates/refresh', { method: 'POST' }).then(function (r) {
+          if (!r.ok) throw new Error('refresh');
+          return r.json();
+        }).catch(function () {
+          return fetch('/notice-estimates').then(function (r) { if (!r.ok) throw new Error('estimates'); return r.json(); });
+        }).then(function (data) {
+          if (!data || !Array.isArray(data.items)) throw new Error('estimates');
+          root.logic.setNoticeEstimates(data.items, false);
+        }).catch(function () {
+          root.logic.setNoticeEstimates([], true);
+        }).then(function () {
+          root.store.setServerData(root.serverdata.applyBidCases(merged, res[1]));
+        });
       });
     }).catch(function () { /* 폴백 — 아무것도 하지 않음 */ })
       .then(function () {

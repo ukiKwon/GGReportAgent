@@ -49,6 +49,8 @@ import java.util.concurrent.atomic.AtomicLong;
 @Service
 public class NoticeDueService {
 
+    @org.springframework.beans.factory.annotation.Autowired private NoticeEstimateService estimates;
+
     private static final Logger LOG = LoggerFactory.getLogger(NoticeDueService.class);
 
     static final String KIND = "공고일확인";
@@ -91,7 +93,7 @@ public class NoticeDueService {
         NoticeDueRow row;
         String due;
         String basis;
-        boolean aiCycle;   // 예상일이 'AI 추측' 주기로 계산됨(화면 [AI 추측] 태그)
+        boolean aiCycle;   // NEXT206: 서버 추정 예정일 또는 AI 협약 주기로 계산됨
         long days;
         List<PrepBoardRef> assignees;
     }
@@ -126,6 +128,7 @@ public class NoticeDueService {
         }
         List<NoticeDueTag> tags = mapper.selectGoalTags();
         TermCycleService.Bulk cycles = terms.bulk();
+        Map<String, com.kbstar.kgi.ggreport.web.domain.NoticeEstimate> frozen = estimates == null ? Collections.emptyMap() : estimates.bulk(true);
         List<Due> out = new ArrayList<Due>();
         for (NoticeDueRow r : mapper.selectCandidates()) {
             String subj = r.getBidSubjectCd();
@@ -145,8 +148,8 @@ public class NoticeDueService {
             }
             TermCycleRules.Effective cyc = TermCycleService.effective(cycles, r.getInstitutionId(), r.getTerm());   // NEXT 171 직접 값 > AI 추측 > 기관 자료
             Map<String, Object> recItem = rec.get(r.getInstitutionId());
-            String[] ex = NoticeDueRules.expected(recItem, today, latest.get(r.getInstitutionId()), r.getContractEnd(),
-                    r.getContractEndConfirmed(), r.getLastBid(), cyc.years);   // A4 — 12-16 담당 시작일 우선
+            String[] ex = estimates == null ? NoticeDueRules.expected(recItem, today, latest.get(r.getInstitutionId()), r.getContractEnd(), r.getContractEndConfirmed(), r.getLastBid(), cyc.years)
+                    : NoticeEstimateService.expected(recItem, today, latest.get(r.getInstitutionId()), r.getContractEnd(), r.getContractEndConfirmed(), frozen.get(r.getInstitutionId()));
             if (ex == null || ex[0].compareTo(today) >= 0) {
                 continue;   // A5 같은 날은 아님
             }
@@ -157,7 +160,7 @@ public class NoticeDueService {
             d.row = r;
             d.due = ex[0];
             d.basis = ex[1];
-            d.aiCycle = NoticeDueRules.BASIS_CYCLE.equals(ex[1]) && cyc.estimated();
+            d.aiCycle = "estimate".equals(ex[1]) || NoticeDueRules.BASIS_CYCLE.equals(ex[1]) && cyc.estimated();
             d.days = ChronoUnit.DAYS.between(LocalDate.parse(ex[0]), LocalDate.parse(today));
             d.assignees = asg.containsKey(r.getBidCaseId()) ? asg.get(r.getBidCaseId()) : Collections.<PrepBoardRef>emptyList();
             out.add(d);
@@ -348,6 +351,7 @@ public class NoticeDueService {
         }
         String how = "cycle".equals(d.basis) ? (d.aiCycle ? ", AI 추측 협약 주기로 계산" : ", 주기 추정")
                 : "institution".equals(d.basis) ? ", 협약 종료일로 추정"
+                : "estimate".equals(d.basis) ? ", AI 추정"
                 : NoticeDueRules.BASIS_RECORD.equals(d.basis) ? ", 담당자가 적은 공고 예정일" : "";
         return "[예상 공고일 확인] '" + (d.row.getInstitutionName() == null ? "" : d.row.getInstitutionName()) + "'의 예상 공고일("
                 + d.due + how + ")이 지났습니다. 담당: " + who + ". 공고가 났는지 입찰 공고 현황이나 [영업 추진 준비 › 대시보드]에서 확인해 주세요.";

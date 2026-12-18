@@ -34,6 +34,9 @@ public class InstitutionUpdateIn {
     private String regionCode;
     private String type;
     private String contractEnd;
+    private String contractExpiry;
+    public String getContractExpiry() { return contractExpiry; }
+    public void setContractExpiry(String v) { present.add("contractExpiry"); contractExpiry = v == null || v.trim().isEmpty() ? null : v.trim(); }
     private String lastBid;
     private Integer term;
 

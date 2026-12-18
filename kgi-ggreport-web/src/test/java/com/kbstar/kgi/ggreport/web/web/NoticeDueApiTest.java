@@ -51,6 +51,16 @@ public class NoticeDueApiTest {
     @Autowired private NoticeDueService service;
     private final ObjectMapper om = new ObjectMapper();
 
+    private java.util.Set<String> priorEstimateKeys;
+    @org.junit.Before public void captureEstimateKeys() {
+        priorEstimateKeys = new java.util.HashSet<>(jdbc.query("SELECT INSTITUTION_ID, ROUND_ANCHOR FROM NOTICE_ESTIMATE_SNAPSHOT", (rs,n) -> rs.getString(1)+"|"+rs.getString(2)));
+    }
+    @org.springframework.test.context.transaction.AfterTransaction public void removeNewCommittedEstimates() {
+        for(String key : jdbc.query("SELECT INSTITUTION_ID, ROUND_ANCHOR FROM NOTICE_ESTIMATE_SNAPSHOT", (rs,n) -> rs.getString(1)+"|"+rs.getString(2))) {
+            if(!priorEstimateKeys.contains(key)) { String[] pair=key.split("\\|",2); jdbc.update("DELETE FROM NOTICE_ESTIMATE_SNAPSHOT WHERE INSTITUTION_ID=? AND ROUND_ANCHOR=?",pair[0],pair[1]); }
+        }
+    }
+
     // ── 도우미 ───────────────────────────────────────────────────────
 
     private static String today() { return Times.todayKst(); }
@@ -222,7 +232,7 @@ public class NoticeDueApiTest {
     }
 
     @Test
-    public void N10_예측_주기로_계산한_예상일은_date_estimated_참이고_직접_값이_있으면_그것을_쓴다() throws Exception {
+    public void N10_첫_서버추정일은_date_estimated_참이고_직접주기_수정으로_밀리지_않는다() throws Exception {
         String bc = seed("CONFIRMED", daysAgo(1), MEMBER);
         LocalDate t = LocalDate.parse(today());
         jdbc.update("UPDATE INSTITUTIONS SET CONTRACT_END = NULL, LAST_BID = ?, TERM = 3 WHERE INSTITUTION_ID = ?",
@@ -231,24 +241,24 @@ public class NoticeDueApiTest {
         line(2, "2019-01-01", "2022-12-31");
         JsonNode it = item(getAs(MEMBER), bc);
         assertNotNull(it);
-        assertEquals("cycle", it.path("date_basis").asText());
+        assertEquals("estimate", it.path("date_basis").asText());
         assertTrue(it.path("date_estimated").asBoolean());
         jdbc.update("INSERT INTO INST_TERM_CYCLE (INSTITUTION_ID, REV_NO, ACTION_CD, TERM_YEARS, REASON, EDITOR_EMP_NO, EDITOR_NAME,"
                 + " SCREEN_ID, BUTTON_ID, SAVED_AT) VALUES (?, 1, 'SAVE', 5, '조례 확인', '3918264', '1대리', 'institution_edit',"
                 + " 'save_term_cycle', '2026-12-13T00:00:00+09:00')", INST);
-        assertNull(item(getAs(MEMBER), bc));   // 직접 값 5년 → 예상일이 뒤로 밀려 대상 아님
+        assertEquals(it.path("expected_date"), item(getAs(MEMBER), bc).path("expected_date"));   // 첫 추정은 주기 수정으로 밀리지 않는다
     }
 
     @Test
-    public void N11_회차_자료_없이_기관_자료_주기만_있으면_date_estimated_거짓() throws Exception {
+    public void N11_기관_자료_주기_계산도_서버추정일로_표시한다() throws Exception {
         String bc = seed("CONFIRMED", daysAgo(1), MEMBER);
         LocalDate t = LocalDate.parse(today());
         jdbc.update("UPDATE INSTITUTIONS SET CONTRACT_END = NULL, LAST_BID = ?, TERM = 4 WHERE INSTITUTION_ID = ?",
                 t.minusYears(4).minusDays(1).toString(), INST);
         JsonNode it = item(getAs(MEMBER), bc);
         assertNotNull(it);
-        assertEquals("cycle", it.path("date_basis").asText());
-        assertFalse(it.path("date_estimated").asBoolean());
+        assertEquals("estimate", it.path("date_basis").asText());
+        assertTrue(it.path("date_estimated").asBoolean());
     }
 
     @Test

@@ -39,11 +39,11 @@ test('toServerRow: 이름 앞뒤 공백은 떼고 보낸다', function () {
   assert.strictEqual(sd.toServerRow({ name: '  새로운구청 ' }).name_ko, '새로운구청');
 });
 
-test('mapServerRow: null 필드는 키를 만들지 않는다', function () {
+test('mapServerRow: 일반 null 필드는 생략하고 공고 예정일 null은 서버 값으로 보존한다', function () {
   const rec = sd.mapServerRow({ institution_id: 'x', name_ko: '엑스', region_code: null,
     type: null, contract_end: null, last_bid: null, term: null, stage: 1 });
   assert.strictEqual('region' in rec, false);
-  assert.strictEqual('contractEnd' in rec, false);
+  assert.strictEqual(rec.contractEnd, null);
 });
 
 test('mergeUnion: 서버 필드 우선, 번들 전용 필드 보존, 순서 유지', function () {

@@ -818,3 +818,15 @@ test('12-12 공고 경과 판정 묶음: 영업 3역할만 그리고 그 밖(디
   assert.ok(portal.waitHtml({ appr: ap0, judge: { hidden: true, status: 'ok', items: [] }, assign: ok0 }).indexOf('공고 경과 판정') < 0);
   assert.ok(portal.waitHtml({ appr: ap0, judge: ok0, assign: ok0 }).indexOf('공고 경과 판정') > 0);
 });
+
+test('206 canonical estimate keeps first date metadata and shows AI 추정 before its date', function () {
+ const ok={status:'ok',items:[]};
+ const rows=portal.dueRows([{institution_id:'X',institution_name:'가',date_basis:'estimate',
+  expected_date:'2026-11-01',days_over:3,date_estimated:true}],[]);
+ const h=portal.waitHtml({appr:{mode:'decide',n:0,status:'ok',items:[]},judge:ok,assign:ok,due:{status:'ok',items:rows}});
+ assert.strictEqual(rows[0].basis,'estimate'); assert.strictEqual(rows[0].date,'2026-11-01');
+ assert.ok(h.includes('>AI 추정<span'));
+ assert.ok(h.includes('첫 공고 추정일(2026-11-01)'));
+ assert.ok(h.includes('이 날짜로 경과를 유지합니다.'));
+ assert.ok(h.indexOf('>AI 추정<span') < h.indexOf('class="ov-stamp"'));
+});

@@ -17,6 +17,8 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 @Service
 public class NoticeDigestService {
+    @org.springframework.beans.factory.annotation.Autowired private NoticeEstimateService estimates;
+
     private static final Logger LOG=LoggerFactory.getLogger(NoticeDigestService.class);
     private final InstitutionMapper institutions;
     private final BidCaseMapper cases;
@@ -45,13 +47,14 @@ public class NoticeDigestService {
         Map<String,BidCase> latest=new HashMap<String,BidCase>();
         for(BidCase c:cases.selectLatestPerInstitution()) latest.put(c.getInstitutionId(),c);
         TermCycleService.Bulk cycles=terms.bulk();
+        Map<String,NoticeEstimate> frozen=estimates==null?Collections.emptyMap():estimates.bulk(true);
         List<Item> out=new ArrayList<Item>();
         for(Institution i:institutions.selectAll()) {
             Map<String,Object> rec=records.get(i.getInstitutionId());
             boolean delayed=rec!=null && "DELAYED".equals(rec.get("status_cd"));
             TermCycleRules.Effective cycle=TermCycleService.effective(cycles,i.getInstitutionId(),i.getTerm());
-            String[] ex=NoticeDueRules.expected(rec,today,latest.get(i.getInstitutionId()),i.getContractEnd(),
-                    i.isContractEndConfirmed()?1:0,i.getLastBid(),cycle.years);
+            String[] ex=estimates==null?NoticeDueRules.expected(rec,today,latest.get(i.getInstitutionId()),i.getContractEnd(),i.isContractEndConfirmed()?1:0,i.getLastBid(),cycle.years)
+                    :NoticeEstimateService.expected(rec,today,latest.get(i.getInstitutionId()),i.getContractEnd(),i.isContractEndConfirmed()?1:0,frozen.get(i.getInstitutionId()));
             boolean pending=ex!=null && ex[0].compareTo(today)<0 && !NoticeDueRules.recordSettles(rec,today);
             if(!delayed && !pending) continue;
             Item item=new Item(); item.id=i.getInstitutionId(); item.name=i.getNameKo();

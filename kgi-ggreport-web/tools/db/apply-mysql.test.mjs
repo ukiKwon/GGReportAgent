@@ -695,3 +695,25 @@ test('118: DELAYED 코드는 유지하고 표시 이름을 두 방언과 적용 
   }
   assert.match(SCHEMA_PROBES['118'], /CODE='DELAYED' AND CODE_NAME='미정\(지연·재공고 대기\)'/);
 });
+
+
+test('119: context and both immutable forecast keys are inspected before marking', () => {
+  const sql = SCHEMA_PROBES['119'];
+  for (const name of ['CONTRACT_EXPIRY','NOTICE_OBSERVATION','NOTICE_ESTIMATE_SNAPSHOT','ACTUAL_ROUND','ROUND_ANCHOR','REVIEWED_BY','DEMO','LEAD_DAYS']) assert.ok(sql.includes(name));
+  assert.match(sql, /ACTUAL_ROUND' AND ORDINAL_POSITION=2/);
+  assert.match(sql, /ROUND_ANCHOR' AND ORDINAL_POSITION=2/);
+  for (const dialect of ['mysql','oracle']) {
+    const ddl = readFileSync(RES(`main/resources/db/${dialect}/119_notice_estimate.sql`), 'utf8');
+    assert.match(ddl, /PRIMARY KEY \(INSTITUTION_ID, ACTUAL_ROUND\)/);
+    assert.match(ddl, /PRIMARY KEY \(INSTITUTION_ID, ROUND_ANCHOR\)/);
+    assert.doesNotMatch(ddl, /INSERT INTO/);
+  }
+});
+test('120: every context seed is covered, existing nonempty context is preserved', () => {
+  const ddl=readFileSync(RES('main/resources/db/mysql/120_seed_notice_context.sql'),'utf8');
+  const ids=[...ddl.matchAll(/WHERE INSTITUTION_ID='([^']+)'/g)].map(m=>m[1]);
+  assert.equal(ids.length,240);
+  for(const id of ids) assert.ok(SCHEMA_PROBES['120'].includes("'"+id+"'"));
+  assert.match(SCHEMA_PROBES['120'], /CONTRACT_EXPIRY IS NULL/);
+  assert.doesNotMatch(ddl, /INSERT INTO NOTICE_OBSERVATION/);
+});

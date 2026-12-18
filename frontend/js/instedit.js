@@ -208,7 +208,7 @@
   ie.basicPatch = function (base, vals) {
     const body = {};
     const changed = ie.basicChanged(base, vals);
-    const map = { region: 'region_code', type: 'type', lastBid: 'last_bid' };
+    const map = { region: 'region_code', type: 'type', lastBid: 'last_bid', contractExpiry: 'contract_expiry' };
     changed.forEach(function (f) {
       const v = t(vals[f]);
       if (map[f]) body[map[f]] = v === '' ? null : v;

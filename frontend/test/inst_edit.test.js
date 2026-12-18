@@ -431,7 +431,7 @@ test('배선: 모달 접근성 마크업·script 순서·공용 닫기 제외·a
 
 test('store: LOCAL_ONLY_FIELDS에서 확정 여부가 빠졌다(서버 칸)', function () {
   const store = require('../js/store.js');
-  assert.deepStrictEqual(store.LOCAL_ONLY_FIELDS, ['subRegion', 'contractExpiry', 'lng', 'lat', 'sources', 'updatedAt']);
+  assert.deepStrictEqual(store.LOCAL_ONLY_FIELDS, ['subRegion', 'lng', 'lat', 'sources', 'updatedAt']);
 });
 
 test('ie.open opts(11-19 저녁 fa): noBank면 금고 약정 묶음을 넣지 않고, onClose는 teardown 끝에 한 번만, teardown은 칸을 비운다', function () {

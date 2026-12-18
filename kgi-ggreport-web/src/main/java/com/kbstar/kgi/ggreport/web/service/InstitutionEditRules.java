@@ -60,6 +60,11 @@ final class InstitutionEditRules {
         plain(out, "TYPE", cur.getType(), upd.present("type"), upd.getType());
         plain(out, "LAST_BID", cur.getLastBid(), upd.present("lastBid"), upd.getLastBid());
         plain(out, "TERM", str(cur.getTerm()), upd.present("term"), str(upd.getTerm()));
+        if (upd.present("contractExpiry") && upd.getContractExpiry() != null) {
+            try { java.time.LocalDate.parse(upd.getContractExpiry()); }
+            catch (RuntimeException e) { throw new com.kbstar.kgi.ggreport.web.web.ApiException(400, "약정 만료일은 YYYY-MM-DD 형식이어야 합니다."); }
+        }
+        plain(out, "CONTRACT_EXPIRY", cur.getContractExpiry(), upd.present("contractExpiry"), upd.getContractExpiry());
         contractEnd(out, cur, upd);
         opStatus(out, cur, upd, codes);
         return out;

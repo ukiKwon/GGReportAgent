@@ -671,7 +671,7 @@
     return (items || []).map(function (x) {
       const rec = P.dueRec(recs, x.institution_id);
       const row = { key: rec ? logic.instKey(rec) : '', name: String(x.institution_name || ''), days: x.days_over, basis: x.date_basis, date: x.expected_date };
-      if (x.date_estimated === true) row.ai = true;   // 서버가 AI 추측 협약 주기로 계산한 예정일(NEXT 171). true일 때만 키를 둔다
+      if (x.date_estimated === true) row.ai = true;   // 서버 공통 추정 날짜(206 estimate, 이전171 cycle). true일 때만 키를 둔다
       if (x.case_count != null && isFinite(Number(x.case_count))) row.count = Number(x.case_count);   // 같은 기관을 합쳐 보낼 때(표시는 아직 안 함)
       return row;
     });
@@ -684,11 +684,12 @@
     const asRows = asg.items.map(function (x) { return '<button type="button" class="pt-row" data-pt-go="assign"><span class="t">' + esc(x.title) + '</span></button>'; }).join('');
     const du = m.due || null;   // 영업 계열만 있다(없으면 묶음을 만들지 않는다)
     const duRows = du ? (du.items || []).map(function (x, i) {
-      const est = x.basis === 'cycle' || x.basis === 'institution', ai = !!x.ai && x.basis === 'cycle';
+      const estimate = x.basis === 'estimate';
+      const est = estimate || x.basis === 'cycle' || x.basis === 'institution', ai = estimate || (!!x.ai && x.basis === 'cycle');
       const rec = x.basis === 'record';   // 12-16 담당이 공고 상태 기록에 적은 날(추정이 아니라 확인한 날)
-      const chipTitle = est ? (ai ? T.dueAiTitle : T.dueEstTitle[x.basis])(x.date == null ? '' : x.date) : rec ? T.dueRecTitle(x.date == null ? '' : x.date) : '';
+      const chipTitle = estimate ? '첫 공고 추정일(' + (x.date || '') + ') · 이후에도 이 날짜로 경과를 유지합니다.' : est ? (ai ? T.dueAiTitle : T.dueEstTitle[x.basis])(x.date == null ? '' : x.date) : rec ? T.dueRecTitle(x.date == null ? '' : x.date) : '';
       return '<button type="button" class="pt-row" data-pt-open="' + esc(x.key || '') + '" data-pt-name="' + esc(x.name) + '" data-pt-di="' + i + '"><span class="t">' + esc(x.name) + '</span><span class="sr-only">' + esc(T.dueSr) + '</span>' +
-        (est ? '<span class="pt-chip est' + (ai ? ' ai' : '') + '" title="' + esc(chipTitle) + '">' + esc(ai ? T.dueAi : T.dueEst) + '<span class="sr-only">, ' + esc(chipTitle) + '</span></span>'
+        (est ? '<span class="pt-chip est' + (ai ? ' ai' : '') + '" title="' + esc(chipTitle) + '">' + esc(estimate ? 'AI 추정' : ai ? T.dueAi : T.dueEst) + '<span class="sr-only">, ' + esc(chipTitle) + '</span></span>'
           : rec ? '<span class="pt-chip" title="' + esc(chipTitle) + '">' + esc(T.dueRec) + '<span class="sr-only">, ' + esc(chipTitle) + '</span></span>' : '') + stamp(x.days) + '</button>';
     }).join('') + (du.truncated ? '<p class="pt-none">' + esc(T.dueCap) + '</p>' : '') : '';
     const empty = ap.status === 'ok' && jd.status === 'ok' && asg.status === 'ok' && !ap.n && !jd.items.length && !asg.items.length && (!du || (du.status === 'ok' && !du.items.length));

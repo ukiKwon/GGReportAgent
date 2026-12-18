@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kbstar.kgi.ggreport.web.mapper.NoticeEstimateMapper">
+<resultMap id="Observation" type="NoticeObservation">
+<result property="institutionId" column="INSTITUTION_ID"/>
+<result property="actualRound" column="ACTUAL_ROUND"/>
+<result property="institutionKind" column="INSTITUTION_KIND"/>
+<result property="cycleYears" column="CYCLE_YEARS"/>
+<result property="postedAt" column="POSTED_AT"/>
+<result property="expiringEnd" column="EXPIRING_END"/>
+<result property="noticeType" column="NOTICE_TYPE"/>
+<result property="sourceUrl" column="SOURCE_URL"/>
+<result property="bundleId" column="BUNDLE_ID"/>
+<result property="reviewStatus" column="REVIEW_STATUS"/>
+<result property="reviewedBy" column="REVIEWED_BY"/>
+<result property="reviewedAt" column="REVIEWED_AT"/>
+<result property="demo" column="DEMO"/>
+</resultMap>
+<select id="selectObservations" resultMap="Observation" flushCache="true">SELECT INSTITUTION_ID, ACTUAL_ROUND, INSTITUTION_KIND, CYCLE_YEARS, POSTED_AT, EXPIRING_END, NOTICE_TYPE, SOURCE_URL, BUNDLE_ID, REVIEW_STATUS, REVIEWED_BY, REVIEWED_AT, DEMO FROM NOTICE_OBSERVATION</select>
+<insert id="insertObservation">INSERT INTO NOTICE_OBSERVATION (INSTITUTION_ID, ACTUAL_ROUND, INSTITUTION_KIND, CYCLE_YEARS, POSTED_AT, EXPIRING_END, NOTICE_TYPE, SOURCE_URL, BUNDLE_ID, REVIEW_STATUS, REVIEWED_BY, REVIEWED_AT, DEMO) VALUES (#{institutionId,jdbcType=VARCHAR}, #{actualRound,jdbcType=VARCHAR}, #{institutionKind,jdbcType=VARCHAR}, #{cycleYears,jdbcType=INTEGER}, #{postedAt,jdbcType=VARCHAR}, #{expiringEnd,jdbcType=VARCHAR}, #{noticeType,jdbcType=VARCHAR}, #{sourceUrl,jdbcType=VARCHAR}, #{bundleId,jdbcType=VARCHAR}, #{reviewStatus,jdbcType=VARCHAR}, #{reviewedBy,jdbcType=VARCHAR}, #{reviewedAt,jdbcType=VARCHAR}, #{demo,jdbcType=INTEGER})</insert>
+<resultMap id="Estimate" type="NoticeEstimate">
+<result property="institutionId" column="INSTITUTION_ID"/>
+<result property="roundAnchor" column="ROUND_ANCHOR"/>
+<result property="firstDate" column="FIRST_DATE"/>
+<result property="method" column="METHOD"/>
+<result property="rangeStart" column="RANGE_START"/>
+<result property="rangeEnd" column="RANGE_END"/>
+<result property="observationCount" column="OBSERVATION_COUNT"/>
+<result property="institutionCount" column="INSTITUTION_COUNT"/>
+<result property="bundleCount" column="BUNDLE_COUNT"/>
+<result property="insufficientReason" column="INSUFFICIENT_REASON"/>
+<result property="algorithmVersion" column="ALGORITHM_VERSION"/>
+<result property="source" column="SOURCE"/>
+<result property="leadDays" column="LEAD_DAYS"/>
+<result property="createdAt" column="CREATED_AT"/>
+</resultMap>
+<select id="selectEstimates" resultMap="Estimate" flushCache="true">SELECT INSTITUTION_ID, ROUND_ANCHOR, FIRST_DATE, METHOD, RANGE_START, RANGE_END, OBSERVATION_COUNT, INSTITUTION_COUNT, BUNDLE_COUNT, INSUFFICIENT_REASON, ALGORITHM_VERSION, SOURCE, LEAD_DAYS, CREATED_AT FROM NOTICE_ESTIMATE_SNAPSHOT</select>
+<insert id="insertEstimate">INSERT INTO NOTICE_ESTIMATE_SNAPSHOT (INSTITUTION_ID, ROUND_ANCHOR, FIRST_DATE, METHOD, RANGE_START, RANGE_END, OBSERVATION_COUNT, INSTITUTION_COUNT, BUNDLE_COUNT, INSUFFICIENT_REASON, ALGORITHM_VERSION, SOURCE, LEAD_DAYS, CREATED_AT) VALUES (#{institutionId,jdbcType=VARCHAR}, #{roundAnchor,jdbcType=VARCHAR}, #{firstDate,jdbcType=VARCHAR}, #{method,jdbcType=VARCHAR}, #{rangeStart,jdbcType=VARCHAR}, #{rangeEnd,jdbcType=VARCHAR}, #{observationCount,jdbcType=INTEGER}, #{institutionCount,jdbcType=INTEGER}, #{bundleCount,jdbcType=INTEGER}, #{insufficientReason,jdbcType=VARCHAR}, #{algorithmVersion,jdbcType=VARCHAR}, #{source,jdbcType=VARCHAR}, #{leadDays,jdbcType=VARCHAR}, #{createdAt,jdbcType=VARCHAR})</insert>
+</mapper>
