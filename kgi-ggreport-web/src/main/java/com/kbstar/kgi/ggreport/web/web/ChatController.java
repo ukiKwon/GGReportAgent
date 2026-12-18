@@ -1,5 +1,6 @@
 package com.kbstar.kgi.ggreport.web.web;
 
+import com.kbstar.kgi.ggreport.web.config.ArchiveSettings;
 import com.kbstar.kgi.ggreport.web.domain.ChatMessage;
 import com.kbstar.kgi.ggreport.web.dto.ChatIn;
 import com.kbstar.kgi.ggreport.web.service.ChatService;
@@ -41,13 +42,26 @@ import java.util.List;
 public class ChatController {
 
     private final ChatService chat;
+    private final ArchiveSettings archive;
 
-    public ChatController(ChatService chat) {
+    public ChatController(ChatService chat, ArchiveSettings archive) {
         this.chat = chat;
+        this.archive = archive;
+    }
+
+    /**
+     * 기관 아카이브 검색(121)이 켜지면(ggreport.archive.enabled=true) 이 옛 경로는 닫는다 — 권한 검사 없이 그 기관의 대화 전체를 돌려주고
+     * 아무나 써 넣을 수 있다(security M-8). 새 화면은 /archive 를 쓴다. 꺼져 있으면(기본·운영) 종전 그대로다.
+     */
+    private void closedWhenArchive() {
+        if (archive.isEnabled()) {
+            throw new ApiException(404, "찾을 수 없습니다.");
+        }
     }
 
     @GetMapping("/{institutionId}/chat")
     public List<ChatMessage> list(@PathVariable String institutionId) {
+        closedWhenArchive();
         return chat.list(institutionId);
     }
 
@@ -61,6 +75,7 @@ public class ChatController {
     @PostMapping("/{institutionId}/chat")
     public ResponseEntity<StreamingResponseBody> post(@PathVariable String institutionId,
                                                       @RequestBody ChatIn body) {
+        closedWhenArchive();
         ChatService.Pending pending = chat.begin(institutionId, body);
         StreamingResponseBody stream = out -> chat.writeReply(pending, out);
         return ResponseEntity.ok()

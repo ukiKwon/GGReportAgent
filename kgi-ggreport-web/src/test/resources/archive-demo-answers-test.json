@@ -1,0 +1,7 @@
+{"version":1,"items":[
+  {"preset_id":"Q1","question":"시험 금리는 얼마였나요?",
+   "sentences":[
+     {"text":"시험 승인안의 기준금리는 2.35% 로 정리되었습니다.",
+      "cites":[{"kind":"MEMO","institution_id":"nowon","contains":"기준금리 2.35% 가산 0.50%"}]}
+   ]}
+]}

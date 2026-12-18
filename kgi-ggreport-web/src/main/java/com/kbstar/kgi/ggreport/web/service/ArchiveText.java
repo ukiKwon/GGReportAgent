@@ -1,0 +1,220 @@
+package com.kbstar.kgi.ggreport.web.service;
+
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * 기관 아카이브 검색(121)의 글 도우미 — 질문 쪼개기·순위 점수·발췌·개인정보 형태 가림·숫자 근거 검사. 상태 없음(정적), DB·권한을 모른다.
+ *
+ * <p>숫자 검사({@link #grounded})는 부분 문자열이 아니라 <b>숫자 집합</b>으로 비교한다(security M-5) — 문장의 "2.35" 가
+ * 본문 "12.35" 의 일부라서 통과하는 일이 없다. 한글 수사(일이삼…십백천만억조)가 든 문장은 비교할 수 없으므로 버린다
+ * (글자 {@code 구조} 같은 낱말도 걸릴 수 있는 보수적 규칙 — 버려도 발췌 답으로 대체될 뿐이다).
+ */
+public final class ArchiveText {
+
+    public static final ZoneId KST = ZoneId.of("Asia/Seoul");
+    public static final int SENTENCE_MAX = 300;
+
+    private static final Pattern SPLIT = Pattern.compile("[^가-힣A-Za-z0-9.%]+");
+    private static final Set<String> STOP = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(
+            "어떻게", "무엇", "무엇을", "뭐", "언제", "누가", "누구", "왜", "관련", "내용", "기록", "알려", "알려줘", "알려주세요",
+            "있나요", "있는지", "있어", "어떤", "어디", "대해", "대한", "해줘", "해주세요", "보여줘", "찾아줘", "무슨", "그리고", "그런",
+            "가림", "이름")));   // [가림]·[이름] 가림 표시 자체는 검색어가 아니다(회의록 본문의 가림 표시와 모두 일치해 버린다)
+    /** 끝 조사 — 긴 것부터. 한 번만 떼고, 남는 글자가 2자 이상일 때만 뗀다. */
+    private static final String[] JOSA = {"에서", "까지", "부터", "으로", "은", "는", "이", "가", "을", "를", "에", "의", "로", "와", "과", "도", "요"};
+
+    private static final Pattern NUM = Pattern.compile("\\d[\\d,]*(?:\\.\\d+)?");
+    private static final Pattern KO_NUMERAL = Pattern.compile("(?<![가-힣])(?=[일이삼사오육칠팔구십백천만억조]*[십백천만억조])(?=[일이삼사오육칠팔구십백천만억조]*[일이삼사오육칠팔구])[일이삼사오육칠팔구십백천만억조]{2,}");
+
+    private static final Pattern JUMIN = Pattern.compile("(?<!\\d)\\d{6}[-\\s]?[1-8]\\d{6}(?!\\d)");
+    private static final Pattern CARD = Pattern.compile("(?<!\\d)(?:\\d{4}[-\\s]?){3}\\d{4}(?!\\d)");
+    private static final Pattern MOBILE = Pattern.compile("(?<!\\d)01[016789][-.\\s/_,~]?\\d{3,4}[-.\\s/_,~]?\\d{4}(?!\\d)");
+    private static final Pattern LANDLINE = Pattern.compile("(?<!\\d)0(?:2|[3-6]\\d)[-.\\s/_,~)]?\\s?\\d{3,4}[-.\\s/_,~]\\d{4}(?!\\d)");
+    private static final Pattern EMAIL = Pattern.compile("[A-Za-z0-9._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}");
+    private static final Pattern ACCOUNT = Pattern.compile("(?<!\\d)\\d{2,6}[-\\s]\\d{2,6}[-\\s]\\d{2,8}(?:[-\\s]\\d{1,4})?(?!\\d)");
+    private static final Pattern LONG_DIGITS = Pattern.compile("(?<![\\d.,])\\d{10,}(?!\\d)");
+    public static final String MASK = "[가림]";
+
+    private ArchiveText() {
+    }
+
+    // ── 질문 쪼개기·순위 ──
+
+    /** 질문 → 검색 낱말(중복 없음, 소문자). 2자 미만·불용어는 버리고 끝 조사는 한 번만 뗀다. */
+    public static List<String> tokens(String question) {
+        LinkedHashSet<String> out = new LinkedHashSet<String>();
+        if (question == null) {
+            return new ArrayList<String>(out);
+        }
+        for (String raw : SPLIT.split(question)) {
+            String t = raw;
+            while (t.endsWith(".")) {
+                t = t.substring(0, t.length() - 1);
+            }
+            if (t.length() < 2) {
+                continue;
+            }
+            t = t.toLowerCase(Locale.ROOT);
+            if (STOP.contains(t)) {
+                continue;
+            }
+            for (String j : JOSA) {
+                if (t.endsWith(j) && t.length() - j.length() >= 2) {
+                    t = t.substring(0, t.length() - j.length());
+                    break;
+                }
+            }
+            if (t.length() >= 2 && !STOP.contains(t)) {
+                out.add(t);
+            }
+        }
+        return new ArrayList<String>(out);
+    }
+
+    /** 본문에 든 낱말 수(대소문자 무시). */
+    public static int score(List<String> tokens, String text) {
+        if (tokens == null || tokens.isEmpty() || text == null) {
+            return 0;
+        }
+        String lower = text.toLowerCase(Locale.ROOT);
+        int n = 0;
+        for (String t : tokens) {
+            if (lower.contains(t)) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** 첫 일치 위치의 앞 60자·뒤 100자(자르면 '…'). 일치가 없으면 앞 160자. 줄바꿈·연속 공백은 한 칸으로. */
+    public static String snippet(String text, List<String> tokens) {
+        if (text == null) {
+            return "";
+        }
+        String s = text.replaceAll("\\s+", " ").trim();
+        String lower = s.toLowerCase(Locale.ROOT);
+        int hit = -1;
+        if (tokens != null) {
+            for (String t : tokens) {
+                int i = lower.indexOf(t);
+                if (i >= 0 && (hit < 0 || i < hit)) {
+                    hit = i;
+                }
+            }
+        }
+        int from = hit < 0 ? 0 : Math.max(0, hit - 60);
+        int to = hit < 0 ? Math.min(s.length(), 160) : Math.min(s.length(), hit + 100);
+        String body = s.substring(from, to);
+        return (from > 0 ? "…" : "") + body + (to < s.length() ? "…" : "");
+    }
+
+    /** 공백·끝 물음표·마침표를 지운 소문자 — 예시 질문 일치 비교용. */
+    public static String normalizeQuestion(String q) {
+        if (q == null) {
+            return "";
+        }
+        String s = q.replaceAll("\\s+", "");
+        while (!s.isEmpty() && (s.endsWith("?") || s.endsWith("？") || s.endsWith("."))) {
+            s = s.substring(0, s.length() - 1);
+        }
+        return s.toLowerCase(Locale.ROOT);
+    }
+
+    // ── 개인정보 형태 가림(저장 전 질문) ──
+
+    /** 주민번호·카드·전화·이메일·계좌 형태를 [가림] 으로. 날짜(2026-12-18)·금리(2.35)는 건드리지 않는다. */
+    public static String maskPii(String text) {
+        if (text == null || text.isEmpty()) {
+            return text;
+        }
+        String s = JUMIN.matcher(text).replaceAll(Matcher.quoteReplacement(MASK));
+        s = CARD.matcher(s).replaceAll(Matcher.quoteReplacement(MASK));
+        s = MOBILE.matcher(s).replaceAll(Matcher.quoteReplacement(MASK));
+        s = LANDLINE.matcher(s).replaceAll(Matcher.quoteReplacement(MASK));
+        s = EMAIL.matcher(s).replaceAll(Matcher.quoteReplacement(MASK));
+        s = replaceIfManyDigits(ACCOUNT, s);
+        s = LONG_DIGITS.matcher(s).replaceAll(Matcher.quoteReplacement(MASK));
+        return s;
+    }
+
+    /** 숫자가 10자리 이상인 일치만 가린다(계좌 형태 — 날짜·짧은 번호는 남긴다). */
+    private static String replaceIfManyDigits(Pattern p, String s) {
+        Matcher m = p.matcher(s);
+        StringBuffer sb = new StringBuffer();
+        while (m.find()) {
+            String g = m.group();
+            int digits = 0;
+            for (int i = 0; i < g.length(); i++) {
+                if (Character.isDigit(g.charAt(i))) {
+                    digits++;
+                }
+            }
+            m.appendReplacement(sb, Matcher.quoteReplacement(digits >= 10 ? MASK : g));
+        }
+        m.appendTail(sb);
+        return sb.toString();
+    }
+
+    // ── 숫자 근거 검사 ──
+
+    /** 글에서 뽑은 숫자 집합(쉼표 제거). 부분 문자열이 아니라 한 덩어리 숫자 단위다. */
+    public static Set<String> numbers(String s) {
+        Set<String> out = new HashSet<String>();
+        if (s == null) {
+            return out;
+        }
+        Matcher m = NUM.matcher(s);
+        while (m.find()) {
+            out.add(m.group().replace(",", ""));
+        }
+        return out;
+    }
+
+    public static boolean hasKoreanNumeral(String s) {
+        return s != null && KO_NUMERAL.matcher(s).find();
+    }
+
+    /**
+     * 문장이 인용 본문에 근거하는가 — 300자 이하·인용 1개 이상·한글 수사 없음·문장의 숫자가 모두 인용 본문의 숫자 집합 안에 있음.
+     * 숫자가 없는 문장은 숫자 조건을 통과한다(출처 조건만 본다).
+     */
+    public static boolean grounded(String sentence, Collection<String> citedTexts) {
+        if (sentence == null || citedTexts == null || citedTexts.isEmpty()) {
+            return false;
+        }
+        String s = sentence.trim();
+        if (s.isEmpty() || s.length() > SENTENCE_MAX || hasKoreanNumeral(s)) {
+            return false;
+        }
+        Set<String> have = new HashSet<String>();
+        for (String t : citedTexts) {
+            have.addAll(numbers(t));
+        }
+        return have.containsAll(numbers(s));
+    }
+
+    // ── 시각 ──
+
+    /** 저장 시각(UTC ISO) → 한국 날짜(yyyy-MM-dd). 읽지 못하면 앞 10자. */
+    public static String kstDate(String iso) {
+        if (iso == null || iso.isEmpty()) {
+            return "";
+        }
+        try {
+            return OffsetDateTime.parse(iso).atZoneSameInstant(KST).toLocalDate().toString();
+        } catch (RuntimeException e) {
+            return iso.length() >= 10 ? iso.substring(0, 10) : iso;
+        }
+    }
+}

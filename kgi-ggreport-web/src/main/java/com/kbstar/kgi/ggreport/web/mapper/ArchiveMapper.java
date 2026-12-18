@@ -1,0 +1,54 @@
+package com.kbstar.kgi.ggreport.web.mapper;
+
+import com.kbstar.kgi.ggreport.web.domain.ArchiveAct;
+import com.kbstar.kgi.ggreport.web.domain.ArchiveCite;
+import com.kbstar.kgi.ggreport.web.domain.ArchiveMemoRow;
+import com.kbstar.kgi.ggreport.web.domain.ArchiveQuery;
+import com.kbstar.kgi.ggreport.web.domain.BoardMinutes;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.session.RowBounds;
+
+import java.util.List;
+
+/**
+ * 기관 아카이브 검색(121) — 읽기 대상(담당자 메모·회의록 머리)과 ARCHIVE_QUERY · _CITE · ACT. 양쪽 방언에서 같은 문장이다(databaseId 분기 없음).
+ * 메모는 지운 승인안·옛 개정의 세트에 붙은 것을 읽지 않는다(security H-1 — PrepCmtSheet.view 와 같은 범위). 사번은 조인·비교에만 쓰고 읽지 않는다.
+ * ARCHIVE_ACT·_CITE 는 지우는 문장이 없다(추가 전용). 페이징은 RowBounds.
+ */
+@Mapper
+public interface ArchiveMapper {
+
+    /** 최근 메모부터. 거르기는 기관·저장 시각 구간(UTC ISO 문자열 비교, toAt 은 미포함). 건 열람 권한은 서비스가 건마다 판정한다. */
+    List<ArchiveMemoRow> selectMemos(@Param("instId") String instId, @Param("fromAt") String fromAt, @Param("toAt") String toAt,
+                                     RowBounds rows);
+
+    /** 한 승인안(세트)의 메모 전부 — 메모 번호 오름차순. 지운 세트면 빈 목록. */
+    List<ArchiveMemoRow> selectSetMemos(@Param("bid") String bid, @Param("step") String step, @Param("setNo") int setNo,
+                                        RowBounds rows);
+
+    /**
+     * 회의록 머리 후보 — BoardMinutesService.list 와 같은 사전 거름(부장급이 아니면 등록자·개인 공개·자기 팀 건만, security L-1).
+     * 행마다 BoardMinutesAccess.decide 가 다시 거른다. 삭제된 건 제외.
+     */
+    List<BoardMinutes> selectMinutesHeads(@Param("empNo") String empNo, @Param("viewAll") boolean viewAll,
+                                          @Param("teamEmps") List<String> teamEmps,
+                                          @Param("uploaderSince") String uploaderSince, @Param("today") String today,
+                                          @Param("instId") String instId,
+                                          @Param("fromDate") String fromDate, @Param("toDate") String toDate,
+                                          RowBounds rows);
+
+    int insertQuery(ArchiveQuery q);
+
+    int insertCite(ArchiveCite c);
+
+    int insertAct(ArchiveAct a);
+
+    /** 내 질문(최근 순). 사번은 WHERE 에만 쓴다. */
+    List<ArchiveQuery> selectMyQueries(@Param("empNo") String empNo, RowBounds rows);
+
+    ArchiveQuery selectQuery(@Param("queryId") String queryId);
+
+    /** 이 질의가 이 사번 것인가(패널의 query_id 연결용). */
+    int countMyQuery(@Param("queryId") String queryId, @Param("empNo") String empNo);
+}

@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "groups": [
     {
       "id": "scan.notice",
@@ -40,8 +40,8 @@
     {
       "id": "tools.search",
       "title": "검색·AI",
-      "default_ids": ["chat", "knowledge", "soon:사내 업무 키워드 조회"],
-      "tier": { "chat": "SOON", "knowledge": "SOON", "soon:사내 업무 키워드 조회": "SOON" }
+      "default_ids": ["chat", "soon:사내 업무 키워드 조회"],
+      "tier": { "chat": "IMPL", "soon:사내 업무 키워드 조회": "SOON" }
     }
   ]
 }

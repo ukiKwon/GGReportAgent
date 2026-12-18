@@ -109,7 +109,7 @@ public class MenuOrderApiTest {
     public void GET은_저장_없으면_기본_순서와_custom_false다() throws Exception {
         mockMvc.perform(get("/menu-order"))   // 사번 없이도 열려 있다(/menus 와 같은 수준)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.catalog_version").value(4))
+                .andExpect(jsonPath("$.catalog_version").value(5))
                 .andExpect(jsonPath("$.groups.length()").value(7))
                 .andExpect(jsonPath("$.groups[0].group_id").value(NOTICE))
                 .andExpect(jsonPath("$.groups[0].custom").value(false))
@@ -145,8 +145,8 @@ public class MenuOrderApiTest {
                 .andExpect(jsonPath("$.item_ids[1]").value(P));
 
         assertEquals(1, logRows(G));
-        assertEquals("v4:DEFAULT", logCol("BEFORE_VALUE", G));
-        assertEquals("v4:2,1,3", logCol("AFTER_VALUE", G));
+        assertEquals("v5:DEFAULT", logCol("BEFORE_VALUE", G));
+        assertEquals("v5:2,1,3", logCol("AFTER_VALUE", G));
         assertNull(logCol("TARGET_EMP_NO", G));
         assertNull(logCol("TARGET_ROLE", G));
         assertEquals("admin_menus", logCol("SCREEN_ID", G));
@@ -165,8 +165,8 @@ public class MenuOrderApiTest {
         putOk(G, body(1, P, Q, H)).andExpect(status().isOk());   // 기본 순서로 돌아간다 — 이전이 사용자 지정이었으니 이력(C6)
 
         assertEquals(2, logRows(G));
-        assertEquals("v4:2,1,3", logCol("BEFORE_VALUE", G));
-        assertEquals("v4:DEFAULT", logCol("AFTER_VALUE", G));
+        assertEquals("v5:2,1,3", logCol("BEFORE_VALUE", G));
+        assertEquals("v5:DEFAULT", logCol("AFTER_VALUE", G));
         assertEquals(0, count("MENU_ORDER"));   // 기본이면 행을 두지 않는다
         mockMvc.perform(get("/menu-order"))
                 .andExpect(jsonPath("$.groups[1].custom").value(false))
@@ -198,7 +198,7 @@ public class MenuOrderApiTest {
         putOk("relate", body(0, "soon:협약 성과 관리", "soon:협약 이력", "soon:입찰 결과 등록"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.item_ids[1]").value("soon:협약 이력"));
-        assertEquals("v4:1,3,2", logCol("AFTER_VALUE", "relate"));
+        assertEquals("v5:1,3,2", logCol("AFTER_VALUE", "relate"));
     }
 
     // ── 권한 (C1) ──
@@ -332,8 +332,8 @@ public class MenuOrderApiTest {
                 .andExpect(jsonPath("$.item_ids[0]").value(P));
         assertEquals(0, count("MENU_ORDER"));
         assertEquals(2, logRows(G));
-        assertEquals("v4:2,1,3", logCol("BEFORE_VALUE", G));
-        assertEquals("v4:DEFAULT", logCol("AFTER_VALUE", G));
+        assertEquals("v5:2,1,3", logCol("BEFORE_VALUE", G));
+        assertEquals("v5:DEFAULT", logCol("AFTER_VALUE", G));
         assertEquals("menu_order_reset", logCol("BUTTON_ID", G));
     }
 

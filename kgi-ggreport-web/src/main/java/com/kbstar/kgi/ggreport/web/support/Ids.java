@@ -82,6 +82,14 @@ public final class Ids {
         return "step-" + tokenHex4();
     }
 
+    /**
+     * 기관 아카이브 검색 질의 1건(121) — {@code aq-} + 소문자 hex 16자(8바이트). 골든 정규화 목록에 <b>없다</b>(응답이 골든에 실리지 않는다).
+     * 충돌은 PK 가 막는다 — 호출자가 한 번만 새 id 로 다시 시도한다(security L-6).
+     */
+    public static String archiveQuery() {
+        return "aq-" + tokenHex4() + tokenHex4();
+    }
+
     /** {@code secrets.token_hex(4)} — 소문자 hex 8자. */
     static String tokenHex4() {
         byte[] bytes = new byte[4];

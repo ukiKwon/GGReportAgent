@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 기관 아카이브 검색(121) — 양쪽 방언 같은 문장. ARCHIVE_ACT·ARCHIVE_QUERY_CITE 는 추가 전용(UPDATE·DELETE 없음).
+     ⚠️ ANSWER_JSON 은 CLOB — 정렬·DISTINCT·WHERE 대상에 넣지 않는다. 메모의 사번(ACTOR_EMP_NO)은 JOIN 에만 쓰고 SELECT 하지 않는다.
+     ⚠️ 관심 기관(WATCH) 건의 메모는 SQL 이 읽지 않는다(BID_PREP.ORIGIN_CD = 'GOAL' — PrepOriginGuardTest, 건별 canSeeCase 와 이중 방어).
+     ⚠️ 메모는 지금 개정이 '지우지 않음'인 승인안(세트)에 붙은 것만 읽는다(PrepCmtSheet.view 와 같은 범위 — security H-1). -->
+<mapper namespace="com.kbstar.kgi.ggreport.web.mapper.ArchiveMapper">
+
+  <sql id="memoCols">m.BID_CASE_ID, m.STEP_CD, m.SET_NO, m.MEMO_NO, m.MEMO_TEXT, m.ACTOR_NAME, m.SAVED_AT,
+         p.INSTITUTION_ID, i.NAME_KO AS INSTITUTION_NAME, u.ROLE AS AUTHOR_TEAM, s.SET_NAME</sql>
+  <sql id="memoFrom">FROM BID_PREP_CMT_MEMO m
+         JOIN BID_PREP_CMT_SET s ON s.BID_CASE_ID = m.BID_CASE_ID AND s.STEP_CD = m.STEP_CD AND s.SET_NO = m.SET_NO
+         JOIN BID_PREP p ON p.BID_CASE_ID = m.BID_CASE_ID AND p.ORIGIN_CD = 'GOAL'
+         LEFT JOIN INSTITUTIONS i ON i.INSTITUTION_ID = p.INSTITUTION_ID
+         LEFT JOIN USERS u ON u.EMP_NO = m.ACTOR_EMP_NO</sql>
+  <sql id="memoLive">s.DELETED_YN = 0
+         AND s.REV_NO = (SELECT MAX(x.REV_NO) FROM BID_PREP_CMT_SET x
+                          WHERE x.BID_CASE_ID = s.BID_CASE_ID AND x.STEP_CD = s.STEP_CD AND x.SET_NO = s.SET_NO)</sql>
+
+  <select id="selectMemos" resultType="ArchiveMemoRow" flushCache="true">
+    SELECT <include refid="memoCols"/> <include refid="memoFrom"/>
+     WHERE <include refid="memoLive"/>
+    <if test="instId != null">AND p.INSTITUTION_ID = #{instId}</if>
+    <if test="fromAt != null">AND m.SAVED_AT &gt;= #{fromAt}</if>
+    <if test="toAt != null">AND m.SAVED_AT &lt; #{toAt}</if>
+     ORDER BY m.SAVED_AT DESC, m.BID_CASE_ID, m.STEP_CD, m.SET_NO, m.MEMO_NO DESC
+  </select>
+
+  <select id="selectSetMemos" resultType="ArchiveMemoRow" flushCache="true">
+    SELECT <include refid="memoCols"/> <include refid="memoFrom"/>
+     WHERE m.BID_CASE_ID = #{bid} AND m.STEP_CD = #{step} AND m.SET_NO = #{setNo} AND <include refid="memoLive"/>
+     ORDER BY m.MEMO_NO
+  </select>
+
+  <select id="selectMinutesHeads" resultType="BoardMinutes" flushCache="true">
+    SELECT n.MINUTES_ID, n.MATERIAL_ID, n.BID_CASE_ID, n.INSTITUTION_ID, n.BOARD_YEAR, n.MEETING_DATE, n.TITLE,
+           n.REV_NO, n.DELETED_YN, n.CREATED_BY, n.CREATED_AT, n.UPDATED_AT, i.NAME_KO AS INSTITUTION_NAME
+      FROM BOARD_MINUTES n LEFT JOIN INSTITUTIONS i ON i.INSTITUTION_ID = n.INSTITUTION_ID
+    <where>
+      n.DELETED_YN = 0
+      <if test="!viewAll">
+        AND ( (n.CREATED_BY = #{empNo} AND n.CREATED_AT &gt;= #{uploaderSince})
+           OR EXISTS (SELECT 1 FROM BOARD_MINUTES_SCOPE s WHERE s.MINUTES_ID = n.MINUTES_ID AND s.GRANT_TYPE = 'EMP'
+                         AND s.GRANT_VALUE = #{empNo} AND s.GRANT_UNTIL &gt;= #{today})
+           <if test="teamEmps != null">
+           OR EXISTS (SELECT 1 FROM BID_ASSIGNMENT a WHERE a.BID_CASE_ID = n.BID_CASE_ID
+                         AND a.EMP_NO IN <foreach collection="teamEmps" item="e" open="(" separator="," close=")">#{e}</foreach>)
+           </if> )
+      </if>
+      <if test="instId != null">AND n.INSTITUTION_ID = #{instId}</if>
+      <if test="fromDate != null">AND n.MEETING_DATE &gt;= #{fromDate}</if>
+      <if test="toDate != null">AND n.MEETING_DATE &lt;= #{toDate}</if>
+    </where>
+     ORDER BY n.MEETING_DATE DESC, n.MINUTES_ID DESC
+  </select>
+
+  <insert id="insertQuery">
+    INSERT INTO ARCHIVE_QUERY (QUERY_ID, EMP_NO, EMP_VERIFIED, QUESTION, F_INST_ID, F_KINDS, F_FROM, F_TO,
+                               ANSWER_MODE, FALLBACK_CD, ANSWER_JSON, CITE_CNT, MODEL_NAME, ELAPSED_MS,
+                               SCREEN_ID, BUTTON_ID, UI_VALID, CREATED_AT)
+    VALUES (#{queryId}, #{empNo}, #{empVerified}, #{question}, #{instFilter,jdbcType=VARCHAR}, #{kindsFilter,jdbcType=VARCHAR},
+            #{fromFilter,jdbcType=VARCHAR}, #{toFilter,jdbcType=VARCHAR}, #{answerMode}, #{fallbackCd,jdbcType=VARCHAR},
+            #{answerJson,jdbcType=CLOB}, #{citeCnt}, #{modelName,jdbcType=VARCHAR}, #{elapsedMs},
+            #{screenId}, #{buttonId}, #{uiValid}, #{createdAt})
+  </insert>
+
+  <insert id="insertCite">
+    INSERT INTO ARCHIVE_QUERY_CITE (QUERY_ID, CITE_NO, KIND_CD, REF_KEY, SHOWN_CD, SHOWN_AT)
+    VALUES (#{queryId}, #{citeNo}, #{kindCd}, #{refKey}, #{shownCd}, #{shownAt})
+  </insert>
+
+  <insert id="insertAct">
+    INSERT INTO ARCHIVE_ACT (QUERY_ID, KIND_CD, REF_KEY, ACTION_CD, OUTCOME, ACTOR_EMP_NO, EMP_VERIFIED,
+                             SCREEN_ID, BUTTON_ID, UI_VALID, LOGGED_AT)
+    VALUES (#{queryId,jdbcType=VARCHAR}, #{kindCd,jdbcType=VARCHAR}, #{refKey,jdbcType=VARCHAR}, #{actionCd}, #{outcome},
+            #{actorEmpNo,jdbcType=VARCHAR}, #{empVerified}, #{screenId}, #{buttonId}, #{uiValid}, #{loggedAt})
+  </insert>
+
+  <select id="selectMyQueries" resultType="ArchiveQuery" flushCache="true">
+    SELECT QUERY_ID, QUESTION, ANSWER_MODE, CREATED_AT FROM ARCHIVE_QUERY
+     WHERE EMP_NO = #{empNo} ORDER BY CREATED_AT DESC, QUERY_ID DESC
+  </select>
+
+  <select id="selectQuery" resultType="ArchiveQuery" flushCache="true">
+    SELECT QUERY_ID, EMP_NO, QUESTION, F_INST_ID AS INST_FILTER, F_KINDS AS KINDS_FILTER, F_FROM AS FROM_FILTER, F_TO AS TO_FILTER,
+           ANSWER_MODE, FALLBACK_CD, ANSWER_JSON, MODEL_NAME, CREATED_AT
+      FROM ARCHIVE_QUERY WHERE QUERY_ID = #{queryId}
+  </select>
+
+  <select id="countMyQuery" resultType="int" flushCache="true">
+    SELECT COUNT(*) FROM ARCHIVE_QUERY WHERE QUERY_ID = #{queryId} AND EMP_NO = #{empNo}
+  </select>
+</mapper>
