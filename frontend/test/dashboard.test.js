@@ -763,7 +763,8 @@ test('paneHtml: KB_NEXT 항목은 현재 은행과 2027년부터 국민은행을
     src_date: '2026-10-06', url: 'https://www.hankyung.com/article/2026100662561', quote: '국민은행 선정(우리은행에서 이동)' } });
   assert.ok(withNow.indexOf('현재 금고 우리은행 · 2027년부터 국민은행(약정 2027~2030)') >= 0);
   assert.ok(withNow.indexOf('국민은행 선정(우리은행에서 이동)') >= 0 && withNow.indexOf('출처 기준일 2026-10-06') >= 0);
-  assert.ok(/<a href="https:\/\/www\.hankyung\.com\/article\/2026100662561"[^>]*rel="noopener noreferrer">출처 보기<\/a>/.test(withNow));
+  assert.ok(/<button type="button" class="src-url" data-copy-url="https:\/\/www\.hankyung\.com\/article\/2026100662561"[^>]*>출처 주소 복사<\/button>/.test(withNow));   // 12-18 후속: 열지 않고 클릭 복사
+  assert.ok(withNow.indexOf('target="_blank"') < 0);
   const noNow = dash.paneHtml(it, { act: 'none', kb: null, next: { key: '45|전북대학교병원', from: '2027', term: '2027~2031', quote: 'q' } });
   assert.ok(/현재 은행 <span class="pop-unk"[^>]*>미확인<\/span> · 2027년부터 국민은행\(약정 2027~2031\)/.test(noNow), noNow);
   const noTerm = dash.paneHtml(it, { act: 'none', kb: null, next: { key: 'k', from: '2027', now: '신한은행', quote: 'q' } });

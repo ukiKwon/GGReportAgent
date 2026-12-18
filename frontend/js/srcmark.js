@@ -12,9 +12,13 @@
   sm.tagHtml = function (kind) { const t = sm.TAGS[kind]; return '<span class="tg ' + t.cls + '">' + esc(t.text) + '</span>'; };
   sm.hostOf = function (u) { const m = /^https?:\/\/([^\/?#:]+)/i.exec(u); return m ? m[1].replace(/^www\./, '') : u; };
   // 요청 3: 주소는 링크가 아니라 [복사] 단추. 마우스를 올리면 title로 주소 미리보기만, 누르거나 Enter면 복사.
-  sm.copyBtnHtml = function (url, label) {
-    return '<button type="button" class="src-url" data-copy-url="' + esc(url) + '" title="' + esc(url) + '" aria-label="' + esc('기사 주소 복사: ' + url) + '">' + esc(label || sm.hostOf(url)) + '</button>';
+  // kind = 읽어 주는 이름(기본 '기사'). 출처 링크는 srcBtnHtml 로 '출처'.
+  // labelHtml(선택) = 호출 쪽이 이미 esc 한 단추 글(날짜 묶음 같은 안쪽 마크업용). 있으면 label 대신 그대로 넣는다.
+  sm.copyBtnHtml = function (url, label, kind, labelHtml) {
+    return '<button type="button" class="src-url" data-copy-url="' + esc(url) + '" title="' + esc(url) + '" aria-label="' + esc((kind || '기사') + ' 주소 복사: ' + url) + '">' + (labelHtml || esc(label || sm.hostOf(url))) + '</button>';
   };
+  // 12-18 후속: 근거 확인용 외부 링크(출처 보기·공고 원문·기관 근거 등)도 열지 않고 클릭 복사. 호출 쪽은 safeHttpUrl 을 통과한 주소만 넘긴다.
+  sm.srcBtnHtml = function (url, label, labelHtml) { return sm.copyBtnHtml(url, label, '출처', labelHtml); };
   // 한 줄 글 → HTML. 모든 조각 esc. 태그 표시가 있는 글에서만 http(s) 주소를 복사 단추로 바꾼다(없는 글은 예전 그대로).
   // o.copy === false 이면 주소도 글자 그대로(단추 안에 단추를 넣을 수 없는 자리).
   sm.textHtml = function (text, o) {
@@ -64,18 +68,21 @@
     return Promise.resolve(viaExec());
   };
   sm.COPIED_MS = 1500;
-  sm.live = function (doc) {
+  sm.FAIL_MS = 4000;
+  // 하단 중앙 작은 알림(toast). #src-toast(role=status)가 index.html에 있고, 없으면 만든다. 글자는 읽어 주는 영역이기도 하다.
+  sm.toastEl = function (doc) {
     if (!doc || !doc.body) return null;
-    let l = doc.getElementById && doc.getElementById('src-copy-live');
-    if (!l) { l = doc.createElement('div'); l.id = 'src-copy-live'; l.className = 'sr-only'; l.setAttribute('role', 'status'); l.setAttribute('aria-live', 'polite'); doc.body.appendChild(l); }
-    return l;
+    let l = doc.getElementById && doc.getElementById('src-toast');
+    if (!l && doc.createElement) { l = doc.createElement('div'); l.id = 'src-toast'; l.className = 'src-toast'; l.setAttribute('role', 'status'); l.setAttribute('aria-live', 'polite'); l.setAttribute('aria-atomic', 'true'); doc.body.appendChild(l); }
+    return l || null;
   };
-  sm.flash = function (b, e) {   // 성공: 단추 글이 '복사됨'으로 1.5초
-    const keep = b.getAttribute('data-label') || b.textContent;
-    if (b.getAttribute('data-label')) return;   // 이미 안내 중
-    b.setAttribute('data-label', keep); b.textContent = '복사됨'; b.classList.add('is-copied');
-    const live = sm.live(e.document); if (live) live.textContent = '기사 주소를 복사했습니다';
-    (e.setTimeout || setTimeout)(function () { b.textContent = keep; b.classList.remove('is-copied'); b.removeAttribute('data-label'); if (live) live.textContent = ''; }, sm.COPIED_MS);
+  sm.toastShow = function (doc, msg) { const l = sm.toastEl(doc); if (l) { l.textContent = msg; l.className = 'src-toast is-on'; } return l; };
+  sm.toastHide = function (doc) { const l = sm.toastEl(doc); if (l) { l.className = 'src-toast'; l.textContent = ''; } };
+  sm.flash = function (b, e) {   // 성공: toast '주소를 복사했습니다' 1.5초 + 단추 밑줄이 실선·초록(글자는 그대로)
+    if (b.getAttribute('data-copied')) return;   // 이미 안내 중
+    b.setAttribute('data-copied', '1'); b.classList.add('is-copied');
+    sm.toastShow(e.document, '주소를 복사했습니다');
+    (e.setTimeout || setTimeout)(function () { b.classList.remove('is-copied'); b.removeAttribute('data-copied'); sm.toastHide(e.document); }, sm.COPIED_MS);
   };
   sm.selectFallback = function (b, url, e) {   // 실패: 주소 입력칸을 열고 전체 선택 — 사용자가 Ctrl+C
     const doc = e.document; if (!doc || !b.parentNode) return;
@@ -83,12 +90,13 @@
     if (nx && nx.className === 'src-url-sel') { nx.focus(); nx.select(); return; }
     const inp = doc.createElement('input');
     inp.type = 'text'; inp.readOnly = true; inp.value = url; inp.className = 'src-url-sel';
-    inp.setAttribute('aria-label', '기사 주소. 자동 복사가 막혔습니다. Ctrl+C로 복사하세요');
+    inp.setAttribute('aria-label', '주소. 자동 복사가 막혔습니다. Ctrl+C로 복사하세요');
     inp.addEventListener('blur', function () { if (inp.parentNode) inp.parentNode.removeChild(inp); });
     inp.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { ev.preventDefault(); if (b.focus) b.focus(); } });
     b.parentNode.insertBefore(inp, b.nextSibling);
     inp.focus(); inp.select();
-    const live = sm.live(doc); if (live) live.textContent = '자동 복사가 막혔습니다. 선택된 주소를 Ctrl+C로 복사하세요';
+    sm.toastShow(doc, '자동 복사가 막혔습니다. 선택된 주소를 Ctrl+C로 복사하세요');
+    (e.setTimeout || setTimeout)(function () { sm.toastHide(doc); }, sm.FAIL_MS);
   };
   sm.onCopyClick = function (ev, env) {   // 반환: 처리했으면 true
     const e = env || {};

@@ -172,9 +172,9 @@ test('budgetCell 나머지 상태: 예산 미기재·해당없음은 칩 없는 
 // ── 출처·쪽(보충 A) ─────────────────────────────────────────────────
 test('srcLineHtml: URL 있으면 종류·링크 제목·확인일 순서 + rel/target + 인터넷 PC 안내, 없으면 글자 + 원문 문서 중립 배지', function () {
   const h = plans.srcLineHtml(doc());
-  assert.ok(idx(h, '공약이행') < idx(h, '<a ') && idx(h, '<a ') < idx(h, '확인 '));
-  assert.ok(h.indexOf('href="https://example.go.kr/plan" target="_blank" rel="noopener noreferrer"') >= 0);
-  assert.ok(h.indexOf('(인터넷 PC에서 열림)') >= 0);
+  assert.ok(idx(h, '공약이행') < idx(h, '<button ') && idx(h, '<button ') < idx(h, '확인 '));
+  assert.ok(h.indexOf('<button type="button" class="src-url" data-copy-url="https://example.go.kr/plan"') >= 0 && h.indexOf('target="_blank"') < 0);   // 12-18 후속: 열지 않고 클릭 복사
+  assert.ok(h.indexOf('(인터넷 PC에서 열림)') < 0);
   assert.ok(h.indexOf('출처 URL 없음') < 0 && h.indexOf('원문 문서') < 0);
   const n = plans.srcLineHtml(doc({ src_url: null, url_missing: true }));
   assert.ok(n.indexOf('<a ') < 0 && n.indexOf('민선8기 공약 실천계획') >= 0);
@@ -190,7 +190,7 @@ test('srcLineHtml·docHtml: url_missing이 참이면 src_url이 있어도 링크
   const c = plans.docHtml(d, '');
   assert.ok(c.indexOf('<a ') < 0 && c.indexOf('원문 쪽수로 대조하세요.') < 0 && c.indexOf('원문 문서') >= 0 && c.indexOf('출처 URL 없음') < 0);
   const ok = plans.docHtml(doc(), '');   // url_missing 거짓 + 주소 있음 = 링크
-  assert.ok(ok.indexOf('<a href="https://example.go.kr/plan"') >= 0 && ok.indexOf('원문 쪽수로 대조하세요.') < 0);
+  assert.ok(ok.indexOf('data-copy-url="https://example.go.kr/plan"') >= 0 && ok.indexOf('원문 쪽수로 대조하세요.') < 0);
 });
 
 test('srcLineHtml: javascript: 같은 주소는 링크로 쓰지 않고 이스케이프한다', function () {

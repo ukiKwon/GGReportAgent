@@ -75,8 +75,9 @@ test('ours·slotText·leavesText·summary: 칩 글자는 1금고·2금고(일부
 
 test('각주(design 11-17 6-A): 출처 한 줄 + [세는 기준] 펼침, 본문은 모두 켬 문장 그대로, 법원·공공기관을 끄면 그 부분을 빼고 끝에 아직 세지 않는다는 말', function () {
   const on = kbb.footHtml(undefined, 7);
-  const SRC = '<span class="hb-src">지자체 출처: <a href="https://www.lofin365.go.kr/portal/LF8310000.do?curPage=1&amp;ntcaClsDvCd=FSL409" target="_blank" rel="noopener noreferrer">' +
-    '행안부 금고지정 현황(2026.1.1. 기준)<span class="sr-only"> (새 탭)</span></a> <span class="db-why">(인터넷 PC에서 열림)</span></span>';
+  const LU = 'https://www.lofin365.go.kr/portal/LF8310000.do?curPage=1&amp;ntcaClsDvCd=FSL409';   // 12-18 후속: 열지 않고 클릭 복사 단추
+  const SRC = '<span class="hb-src">지자체 출처: <button type="button" class="src-url" data-copy-url="' + LU + '" title="' + LU + '" aria-label="출처 주소 복사: ' + LU + '">' +
+    '행안부 금고지정 현황(2026.1.1. 기준)</button></span>';
   assert.strictEqual(on, '지자체는 1·2금고, 법원은 공탁금 보관은행, 공공기관은 주거래은행 칸으로 셉니다. ' +
     '협약 예정(2027년부터)은 지정 결과 공고·기사로 확인한 곳입니다. 은행 칸이 빈 법원·공공기관 <b>7</b>곳은 세지 않았습니다. ' +
     '협약 종료일: 지자체는 직접 입력한 금고 약정이 있으면 그 값, 없으면 행안부 금고지정 현황의 약정 끝날, 법원·공공기관은 기관 자료의 약정 만료일이며 없으면 \'종료일 미상\'입니다.');
@@ -101,7 +102,7 @@ test('각주(design 11-17 6-A): 출처 한 줄 + [세는 기준] 펼침, 본문�
 
 test('srcHtml 머리말 인자(P2-2): 기본 \'지자체 출처: \', 상세는 \'직접 확인: \', 링크·안내는 그대로', function () {
   const def = kbb.srcHtml();
-  assert.ok(def.indexOf('<span class="hb-src">지자체 출처: <a ') === 0);
+  assert.ok(def.indexOf('<span class="hb-src">지자체 출처: <button type="button" class="src-url" data-copy-url="') === 0);
   const det = kbb.srcHtml('직접 확인: ');
   assert.strictEqual(det, def.replace('지자체 출처: ', '직접 확인: '));
   assert.strictEqual(kbb.srcHtml('<b>x</b>').indexOf('<b>'), -1);   // 머리말도 이스케이프

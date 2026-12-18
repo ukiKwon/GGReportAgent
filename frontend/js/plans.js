@@ -111,10 +111,10 @@
     if (kind) parts.push(esc(kind));
     const url = srcUrlOf(d);
     const title = str(d.title).trim();
-    if (url) parts.push('<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(title || url) + '</a>');
+    if (url) parts.push(sm.srcBtnHtml(url, title || url));   // 12-18 후속: 열지 않고 클릭 복사
     else if (title) parts.push(esc(title));
     if (ymd(d.checked_on)) parts.push('확인 ' + mono(ymd(d.checked_on)));
-    return '<span class="pl-src">' + parts.join(' · ') + '</span>' + (url ? ' <span class="db-why">(인터넷 PC에서 열림)</span>' : ' <span class="wf-badge pp-neutral" title="원문 문서(웹 주소 없음)">원문 문서</span>');
+    return '<span class="pl-src">' + parts.join(' · ') + '</span>' + (url ? '' :' <span class="wf-badge pp-neutral" title="원문 문서(웹 주소 없음)">원문 문서</span>');
   };
 
   // ── 순수: 사업 행·표 ───────────────────────────────────────────────

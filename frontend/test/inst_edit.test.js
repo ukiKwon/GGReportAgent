@@ -266,12 +266,12 @@ test('초기값: 공고 없는 예상일도 _bid로 표시되고, 서버 칸이 
 });
 
 // ── 출처 링크 안전 처리(6-D) ───────────────────────────────────────
-test('srcInner: http(s)만 링크, esc, 새 창+noopener noreferrer, 호스트(www 뗌), 인터넷 PC 안내', function () {
+test('srcInner: http(s)만 복사 단추, esc, 새 창 없음, 호스트(www 뗌), 인터넷 PC 안내 없음(12-18 후속)', function () {
   const h = ie.srcInner('https://www.g2b.go.kr/x?a=1&b=2', 'R1');
-  assert.ok(h.indexOf('href="https://www.g2b.go.kr/x?a=1&amp;b=2"') >= 0);
-  assert.ok(h.indexOf('target="_blank" rel="noopener noreferrer"') >= 0);
-  assert.ok(h.indexOf('>g2b.go.kr</a>') >= 0);
-  assert.ok(h.indexOf('(인터넷 PC에서 열림)') >= 0);
+  assert.ok(h.indexOf('data-copy-url="https://www.g2b.go.kr/x?a=1&amp;b=2"') >= 0);
+  assert.ok(h.indexOf('target="_blank"') < 0 && h.indexOf('href=') < 0);
+  assert.ok(h.indexOf('>g2b.go.kr</button>') >= 0);
+  assert.ok(h.indexOf('(인터넷 PC에서 열림)') < 0);
   assert.ok(h.indexOf('공고 번호 <span class="v">R1</span>') >= 0);
   assert.strictEqual(ie.hostOf('https://www.example.co.kr/p'), 'example.co.kr');
 });
@@ -287,7 +287,9 @@ test('srcInner: javascript: 같은 주소는 링크 없이 글자로만, 번호�
 test('confirmSrcHtml: 기관 행 확정만 출처를 단다 — 출처 없는 확정은 출처 미기록, 공고 날짜·추정·서버 칸 없음은 안 단다', function () {
   const none = ie.confirmSrcHtml({ _inst: { confirmed: true, srcUrl: null, srcNo: null } });
   assert.ok(none.indexOf('<span class="pop-unk">출처 미기록</span>') >= 0);
-  assert.ok(ie.confirmSrcHtml({ _inst: { confirmed: true, srcUrl: 'https://www.g2b.go.kr/a', srcNo: 'R1' } }).indexOf('>g2b.go.kr</a>') >= 0);
+  assert.ok(ie.confirmSrcHtml({ _inst: { confirmed: true, srcUrl: 'https://www.g2b.go.kr/a', srcNo: 'R1' } }).indexOf('data-copy-url="https://www.g2b.go.kr/a"') >= 0);
+  assert.ok(ie.confirmSrcHtml({ _inst: { confirmed: true, srcUrl: 'https://www.g2b.go.kr/a', srcNo: 'R1' } }).indexOf('>g2b.go.kr</button>') >= 0);
+  assert.strictEqual(ie.confirmSrcHtml({ _inst: { confirmed: true, srcUrl: 'javascript:alert(1)' } }).indexOf('data-copy-url'), -1);   // 막힌 주소는 단추 아님
   assert.strictEqual(ie.confirmSrcHtml({ _inst: { confirmed: true, srcUrl: 'https://a.example/' }, _bid: { date: '2026-09-30', confirmed: true } }), '');
   assert.strictEqual(ie.confirmSrcHtml({ _inst: { confirmed: false } }), '');
   assert.strictEqual(ie.confirmSrcHtml({ confirmed: true }), '');
@@ -297,10 +299,10 @@ test('현황판 상세: 확정 날짜 옆에 출처가 보이고, 개원 예정 
   const rec = { name: '나시청', type: '지자체', region: '11', contractEnd: '2026-12-31', confirmed: true, lastBid: '2022-12-01', term: 4,
     institutionId: 'y', _inst: { contractEnd: '2026-12-31', confirmed: true, srcUrl: 'https://www.g2b.go.kr/a', srcNo: 'R1' } };
   const pane = dash.paneHtml(dash.itemForRec(rec, TODAY), { act: 'none', today: TODAY });
-  assert.ok(pane.indexOf('>g2b.go.kr</a>') >= 0 && pane.indexOf('공고 번호 <span class="v">R1</span>') >= 0);
+  assert.ok(pane.indexOf('>g2b.go.kr</button>') >= 0 && pane.indexOf('공고 번호 <span class="v">R1</span>') >= 0);
   assert.strictEqual(pane.indexOf('<dt>운영 상태</dt>'), -1);
   const viaBid = Object.assign({}, rec, { _bid: { date: '2026-12-31', confirmed: true } });
-  assert.strictEqual(dash.paneHtml(dash.itemForRec(viaBid, TODAY), { act: 'none', today: TODAY }).indexOf('>g2b.go.kr</a>'), -1);
+  assert.strictEqual(dash.paneHtml(dash.itemForRec(viaBid, TODAY), { act: 'none', today: TODAY }).indexOf('>g2b.go.kr</button>'), -1);
   const plan = { name: '가법원', type: '법원', region: '11', opStatus: '개원 예정', openDate: '2028-03', institutionId: 'z', _inst: { confirmed: false }, opSrcNo: 'N1' };
   assert.ok(ie.opLineHtml(plan).indexOf('개원 예정 · 개원 예정일 <span class="v">2028-03</span>') === 0);
   assert.strictEqual(ie.opLineHtml({ opStatus: '운영' }), '');

@@ -37,17 +37,47 @@ test('copyText: 보안 컨텍스트 writeText → 거절·비보안 execCommand 
   assert.strictEqual((await sm.copyText('U', { navigator: bad, document: doc(false), isSecureContext: true })).ok, false);
   assert.strictEqual((await sm.copyText('U', {})).ok, false);
 });
-test('onCopyClick: 성공이면 단추 글이 복사됨으로 1500ms, 단추 밖 클릭은 무시', async function () {
+function mkBtn(attrs, cls, onInsert) {
+  return { textContent: 'a.kr', getAttribute: function (k) { return attrs[k] || null; }, setAttribute: function (k, v) { attrs[k] = v; }, removeAttribute: function (k) { delete attrs[k]; },
+    classList: { add: function (c) { cls.add(c); }, remove: function (c) { cls.delete(c); } }, parentNode: { insertBefore: function (n) { onInsert(n); } }, nextSibling: null, focus: function () {} };
+}
+test('onCopyClick: 성공이면 toast(role=status 영역)에 알림 1500ms, 단추 글은 그대로, 단추 밖 클릭은 무시', async function () {
   const attrs = { 'data-copy-url': 'https://a.kr/x' }, cls = new Set(); let timer = null, inserted = null;
-  const b = { textContent: 'a.kr', getAttribute: function (k) { return attrs[k] || null; }, setAttribute: function (k, v) { attrs[k] = v; }, removeAttribute: function (k) { delete attrs[k]; },
-    classList: { add: function (c) { cls.add(c); }, remove: function (c) { cls.delete(c); } }, parentNode: { insertBefore: function (n) { inserted = n; } }, nextSibling: null };
+  const b = mkBtn(attrs, cls, function (n) { inserted = n; });
   const ev = { target: { closest: function () { return b; } }, preventDefault: function () {} };
-  const live = { textContent: '' };
+  const toast = { textContent: '', className: 'src-toast' };
   const env = { navigator: { clipboard: { writeText: function () { return Promise.resolve(); } } }, isSecureContext: true, setTimeout: function (f, ms) { timer = { f: f, ms: ms }; },
-    document: { body: {}, getElementById: function () { return live; } } };
+    document: { body: {}, getElementById: function () { return toast; } } };
   assert.strictEqual(sm.onCopyClick(ev, env), true); await new Promise(function (r) { setImmediate(r); });
-  assert.strictEqual(b.textContent, '복사됨'); assert.ok(cls.has('is-copied')); assert.strictEqual(timer.ms, 1500);
-  timer.f(); assert.strictEqual(b.textContent, 'a.kr'); assert.ok(!cls.has('is-copied'));
+  assert.strictEqual(toast.textContent, '주소를 복사했습니다'); assert.ok(/\bis-on\b/.test(toast.className));
+  assert.strictEqual(b.textContent, 'a.kr'); assert.ok(cls.has('is-copied')); assert.strictEqual(timer.ms, 1500);
+  timer.f(); assert.strictEqual(toast.textContent, ''); assert.ok(!/\bis-on\b/.test(toast.className)); assert.ok(!cls.has('is-copied'));
   assert.strictEqual(sm.onCopyClick({ target: { closest: function () { return null; } }, preventDefault: function () {} }, env), false);
   assert.strictEqual(inserted, null);
+});
+test('onCopyClick: 복사가 막히면 toast로 안내하고 선택 입력칸 폴백은 유지', async function () {
+  const attrs = { 'data-copy-url': 'https://a.kr/x' }, cls = new Set(); let timer = null, inserted = null;
+  const b = mkBtn(attrs, cls, function (n) { inserted = n; });
+  const ev = { target: { closest: function () { return b; } }, preventDefault: function () {} };
+  const toast = { textContent: '', className: 'src-toast' };
+  const inp = { setAttribute: function () {}, addEventListener: function () {}, focus: function () {}, select: function () {} };
+  const env = { navigator: {}, isSecureContext: true, setTimeout: function (f, ms) { timer = { f: f, ms: ms }; },
+    document: { body: {}, getElementById: function () { return toast; }, createElement: function () { return inp; } } };   // execCommand 없음 → 둘 다 실패
+  assert.strictEqual(sm.onCopyClick(ev, env), true); await new Promise(function (r) { setImmediate(r); });
+  assert.ok(toast.textContent.indexOf('자동 복사가 막혔습니다') === 0 && /\bis-on\b/.test(toast.className));
+  assert.strictEqual(inserted, inp); assert.strictEqual(inp.value, 'https://a.kr/x'); assert.strictEqual(timer.ms, 4000);
+  timer.f(); assert.ok(!/\bis-on\b/.test(toast.className));
+});
+test('srcBtnHtml: 출처 복사 단추(aria-label 출처), 글은 esc, labelHtml 은 그대로, 기본 copyBtnHtml 은 기사', function () {
+  const h = sm.srcBtnHtml('https://a.kr/x?a=1&b=2', '<i>출처</i>');
+  assert.ok(h.indexOf('data-copy-url="https://a.kr/x?a=1&amp;b=2"') > 0 && h.indexOf('aria-label="출처 주소 복사: https://a.kr/x?a=1&amp;b=2"') > 0);
+  assert.ok(h.indexOf('>&lt;i&gt;출처&lt;/i&gt;</button>') > 0 && h.indexOf('<a ') < 0);
+  assert.ok(sm.srcBtnHtml('https://a.kr/x', 'T', '<span class="n">T</span>').indexOf('><span class="n">T</span></button>') > 0);
+  assert.ok(sm.copyBtnHtml('https://a.kr/x').indexOf('aria-label="기사 주소 복사: ') > 0);
+});
+test('toast 마크업: index.html에 role=status 영역과 하단 중앙 CSS, 새 hex 없음', function () {
+  const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8');
+  assert.ok(/<div id="src-toast" class="src-toast" role="status" aria-live="polite"/.test(html));
+  const m = /\.src-toast \{([^}]*)\}/.exec(html);
+  assert.ok(m && /position:fixed/.test(m[1]) && /left:50%/.test(m[1]) && !/#[0-9a-fA-F]{3,8}\b/.test(m[1]));
 });

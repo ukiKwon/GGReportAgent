@@ -2791,8 +2791,16 @@
   .tg-ai { background:color-mix(in srgb, var(--blue) 10%, var(--panel)); color:var(--blue); border-color:color-mix(in srgb, var(--blue) 40%, var(--panel)); }
   @media (forced-colors:active) { .tg { border-color:CanvasText; } }
   .src-url { font:inherit; font-size:14px; color:var(--blue); background:none; border:0; border-bottom:1px dashed currentColor; padding:0 2px; cursor:copy; }
+  .src-url, .isf-fmeta button.src-url { height:auto; white-space:normal; text-align:left; overflow-wrap:anywhere; border-radius:0; }   /* 출처 주소(긴 글 포함)도 단추 글이 줄바꿈 */
+  .isf-fmeta button.src-url { padding:0 2px; }
+  .src-url:hover { background:none; border-color:currentColor; border-width:0 0 1px; }
   .src-url.is-copied { color:var(--green); border-bottom-style:solid; font-weight:700; }
   .src-url-sel { font:14px var(--mono); width:min(100%, 520px); }
+  /* 주소 복사 알림(12-18 후속): 하단 중앙 작은 toast. role=status 영역, 새 hex 없음 */
+  .src-toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:9000; max-width:min(92vw, 560px); padding:8px 14px; border-radius:var(--r); background:var(--fg); color:var(--panel); font-size:14px; line-height:20px; text-align:center; opacity:0; visibility:hidden; pointer-events:none; transition:opacity .15s; }
+  .src-toast.is-on { opacity:1; visibility:visible; }
+  @media (prefers-reduced-motion: reduce) { .src-toast { transition:none; } }
+  @media (forced-colors:active) { .src-toast { border:1px solid CanvasText; } }
   .db-chip.wait { color:var(--fg); border-color:color-mix(in srgb, var(--fg) 60%, var(--panel)); font-family:inherit; }
   .db-chip.wait .v { font-family:var(--mono); }
   /* 상세 '공고 진행' 절의 공고 막대: 공고일 → 오늘 → 접수 창 → 약정 만료 */
@@ -6409,6 +6417,8 @@ review, the verdict, and DESIGN.md
     <div class="dlg-body" id="dc-sm-d"></div>
   </div>
 </div>
+
+<div id="src-toast" class="src-toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <!-- 순수 로직 -->
 <script src="js/dlg.js"></script>

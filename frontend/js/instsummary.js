@@ -1369,7 +1369,8 @@
     const parts = [chip('src', '원본')];
     const label = s(src.title) || '출처';
     const link = isn.safeUrl(src.url);
-    parts.push(link ? h('a', { href: link, target: '_blank', rel: 'noopener noreferrer', text: label }) : label);
+    // 12-18 후속: 열지 않고 클릭 복사(문서 위임 srcmark.bind 가 data-copy-url 단추를 받는다)
+    parts.push(link ? h('button', { type: 'button', cls: 'src-url', 'data-copy-url': link, title: link, 'aria-label': '출처 주소 복사: ' + link, text: label }) : label);
     if (src.checked_on) parts.push(' · 확인 ' + src.checked_on);
     return h('div', { cls: 'isf-fmeta' }, parts);
   }

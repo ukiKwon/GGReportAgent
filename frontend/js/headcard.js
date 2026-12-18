@@ -9,6 +9,7 @@
   const logic = isNode ? require('./logic.js') : root.logic;
   const errtext = isNode ? require('./errtext.js') : root.errtext;
   const esc = logic.esc;
+  const sm = isNode ? require('./srcmark.js') : root.srcmark;   // 출처 주소 클릭 복사 단추(12-18 후속)
   const hc = {};
 
   // ── 상수(서버와 같은 값) ────────────────────────────────────────────
@@ -181,7 +182,7 @@
     const title = trim(s.title);
     // 제목 안의 날짜(YYYY-MM-DD)는 하이픈에서 끊기지 않게 묶는다 — 이스케이프한 뒤에 감싼다(design 11-20 P3-A)
     const nb = function (s) { return esc(s).replace(/\d{4}-\d{2}-\d{2}/g, '<span class="hc-nb">$&</span>'); };
-    if (url) parts.push('<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + (title ? nb(title) : esc(url)) + '</a>');
+    if (url) parts.push(sm.srcBtnHtml(url, title || url, title ? nb(title) : ''));   // 열지 않고 클릭 복사(날짜 묶음 nb 유지)
     else if (title) parts.push(nb(title));
     if (s.checked_on) parts.push('<span class="hc-ck">확인 ' + esc(s.checked_on) + '</span>');
     return '<span class="hc-src">' + parts.join(' · ') + '</span>';

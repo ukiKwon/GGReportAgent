@@ -62,7 +62,8 @@ test('onProfileChanged는 각 화면 onProfileChange보다 먼저 한 번 비우
 
 test('index.html의 id 있는 안내 줄(role=status·alert, aria-live)은 비울 목록에 있거나 예외다', function () {
   // 예외: 로그인 문구(showLogin이 정한다)·로그인 슬라이드·고정 문구(hidden으로만 여닫는다)
-  const skip = ['login-msg', 'lg-slides', 'more-empty'];
+  // src-toast: 출처 주소 복사 알림. 몇 초 뒤 srcmark가 스스로 비우는 계정 무관 문구라 로그아웃 때 비울 필요 없다
+  const skip = ['login-msg', 'lg-slides', 'more-empty', 'src-toast'];
   const tags = HTML.match(/<[a-z]+\b[^<>]*(?:role="(?:status|alert)"|aria-live=)[^<>]*>/g) || [];
   assert.ok(tags.length > 10);
   tags.forEach(function (tag) {

@@ -78,7 +78,7 @@
   kbb.srcHtml = function (label) {
     const u = logic.safeHttpUrl(kbb.LOFIN_FSL409_URL);
     return '<span class="hb-src">' + esc(label == null ? '지자체 출처: ' : label) + (u
-      ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(kbb.SRC_NAME) + '<span class="sr-only"> (새 탭)</span></a> <span class="db-why">(인터넷 PC에서 열림)</span>'
+      ? sm.srcBtnHtml(u, kbb.SRC_NAME)   // 12-18 후속: 열지 않고 클릭 복사
       : esc(kbb.SRC_NAME)) + '</span>';
   };
   // 세는 기준 본문(출처 링크 줄은 footBoxHtml이 따로 앞에 둔다). 규격 11-17 6-A: 각주는 출처 한 줄 + [세는 기준] 펼침.

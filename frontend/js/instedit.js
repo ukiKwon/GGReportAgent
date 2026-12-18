@@ -7,6 +7,7 @@
   const logic = hasReq ? require('./logic.js') : root.logic;
   const errtext = hasReq ? require('./errtext.js') : root.errtext;
   const esc = logic.esc;
+  const sm = hasReq ? require('./srcmark.js') : root.srcmark;   // 출처 주소 클릭 복사 단추(12-18 후속)
   const ie = {};
 
   ie.SCREEN = 'institution_edit';
@@ -259,7 +260,7 @@
     const parts = [];
     if (u) {
       const host = ie.hostOf(u) || u;
-      parts.push('<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer" title="' + esc(u) + '">' + esc(host) + '</a> <span class="db-why">(인터넷 PC에서 열림)</span>');
+      parts.push(sm.srcBtnHtml(u, host));   // 12-18 후속: 열지 않고 클릭 복사(주소는 title 로 미리보기)
     } else if (raw) parts.push(esc(raw));   // 안전하지 않은 주소는 링크 없이 글자로만
     if (n) parts.push(esc(noLabel || '공고 번호') + ' <span class="v">' + esc(n) + '</span>');
     return parts.join(' · ');

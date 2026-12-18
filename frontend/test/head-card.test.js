@@ -189,14 +189,15 @@ test('이스케이프: 이름·직위·출처·경력의 <script>가 그대로 �
 
 test('출처 주소: logic.safeHttpUrl을 통과한 http(s)만 링크, 나머지는 글자만', function () {
   const link = hc.srcHtml({ kind: 'PRESS', title: '기사', url: 'https://news.example/a?b=1&c=2', checked_on: '2026-11-03' });
-  assert.ok(link.indexOf('<a href="https://news.example/a?b=1&amp;c=2" target="_blank" rel="noopener noreferrer">기사</a>') >= 0);
+  assert.ok(link.indexOf('<button type="button" class="src-url" data-copy-url="https://news.example/a?b=1&amp;c=2" title="https://news.example/a?b=1&amp;c=2" aria-label="출처 주소 복사: https://news.example/a?b=1&amp;c=2">기사</button>') >= 0);   // 12-18 후속: 열지 않고 클릭 복사
+  assert.ok(link.indexOf('target="_blank"') < 0);
   ['javascript:alert(1)', 'data:text/html,x', 'ftp://a.kr/x', '//evil.kr/x', 'https://a b.kr'].forEach(function (u) {
     const h = hc.srcHtml({ kind: 'PRESS', title: '기사', url: u, checked_on: '2026-11-03' });
-    assert.ok(h.indexOf('<a ') < 0, u);
+    assert.ok(h.indexOf('<a ') < 0 && h.indexOf('data-copy-url') < 0, u);
     assert.ok(h.indexOf('기사') >= 0);
   });
   assert.ok(hc.srcHtml(null).indexOf('출처 없음') >= 0);
-  assert.ok(hc.srcHtml({ kind: 'NEC', title: '', url: 'https://nec.go.kr/x', checked_on: '2026-11-03' }).indexOf('>https://nec.go.kr/x</a>') >= 0);
+  assert.ok(hc.srcHtml({ kind: 'NEC', title: '', url: 'https://nec.go.kr/x', checked_on: '2026-11-03' }).indexOf('>https://nec.go.kr/x</button>') >= 0);   // 제목 없으면 주소가 단추 글
 });
 
 // ── 상태별 안내 ────────────────────────────────────────────────────
@@ -558,9 +559,9 @@ test('모달: 후보 기관장 행에 서버가 준 항목(임기일·학력·�
   ];
   const v = view({ candidate_heads: [{ head_id: 9, name: '김후보', position: '시장', created_by: '1001', item_count: 2, items: items, can_confirm: true, can_reject: true }] });
   const h = hc.modalHtml(v, {}, { today: TODAY, emp: '2002' });
-  assert.ok(h.indexOf('임기 만료일') >= 0 && h.indexOf('2030-06-30') >= 0 && h.indexOf('당선인 정보') >= 0 && h.indexOf('href="https://nec.go.kr/x"') >= 0);
+  assert.ok(h.indexOf('임기 만료일') >= 0 && h.indexOf('2030-06-30') >= 0 && h.indexOf('당선인 정보') >= 0 && h.indexOf('data-copy-url="https://nec.go.kr/x"') >= 0);   // 12-18: 링크 대신 복사 단추
   assert.ok(h.indexOf('2018~2022') >= 0 && h.indexOf('<img src=x') < 0 && h.indexOf('&lt;img src=x') >= 0);
-  assert.ok(h.indexOf('javascript:') < 0 || h.indexOf('href="javascript:') < 0);
+  assert.ok(h.indexOf('javascript:') < 0 || (h.indexOf('href="javascript:') < 0 && h.indexOf('data-copy-url="javascript:') < 0));
   const many = hc.modalHtml(view({ candidate_heads: [{ head_id: 9, name: 'a', position: 'b', created_by: '1', item_count: 8, items: [1, 2, 3, 4, 5, 6, 7, 8].map(function (i) { return Object.assign({}, items[0], { item_id: i }); }), can_confirm: true, can_reject: true }] }), {}, { today: TODAY, emp: '2002' });
   assert.ok(many.indexOf('외 2건') >= 0);
   assert.ok(hc.modalHtml(view({ candidate_heads: [{ head_id: 9, name: 'a', position: 'b', created_by: '1', item_count: 0, can_confirm: true, can_reject: true }] }), {}, { today: TODAY, emp: '2002' }).indexOf('항목 0건') >= 0);   // items 없어도 깨지지 않는다

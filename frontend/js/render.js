@@ -6,6 +6,7 @@
   const logic = (typeof require !== 'undefined') ? require('./logic.js') : root.logic;
   const store = (typeof require !== 'undefined') ? require('./store.js') : root.store;
   const tblEmpty = (typeof require !== 'undefined') ? require('./tblempty.js') : root.tblEmpty;
+  const sm = (typeof require !== 'undefined') ? require('./srcmark.js') : root.srcmark;   // 출처 주소 클릭 복사 단추(12-18 후속)
 
   const esc = logic.esc; // 공유 이스케이프(logic.esc) 위임
 
@@ -1174,8 +1175,7 @@
       if (f === 'sources') {
         body = val.map(function (s) {
           const t = String(s), u = logic.safeHttpUrl(t);
-          return u
-            ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(t) + '</a>' : esc(t);
+          return u ? sm.srcBtnHtml(u, t) : esc(t);   // 12-18 후속: 열지 않고 클릭 복사
         }).join('<br>');
       } else body = esc(val);
       if (!body) body = missing ? '(누락)' : '';

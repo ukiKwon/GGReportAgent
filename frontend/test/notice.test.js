@@ -288,7 +288,9 @@ test('상세 \'공고 진행\' 절: 맨 위, 공고 막대(접수 칸 없으면 
   assert.ok(!h.includes('<dt>공고일</dt>') && !h.includes('<dt>접수</dt>') && !h.includes('마감 <span class="v">D-7</span>') && !h.includes('공고 기간 수정'));
   assert.ok(h.includes('<dt>접수 시작</dt>'));
   assert.ok(!h.includes('<dt>현 약정 만료</dt>') && h.includes('약정 만료 12.31') && h.includes('<dt>약정 기간</dt><dd>~ <span class="v">2026-12-31</span> 만료</dd>'));
-  assert.ok(h.includes('<a href="' + g2b.replace(/&/g, '&amp;') + '" target="_blank" rel="noopener noreferrer">공고 원문 열기</a> <span class="db-why">(인터넷 PC에서 열림)</span>'), h);
+  // 12-18 후속: 열지 않고 클릭 복사 단추(주소는 data-copy-url), 새 창 링크·'인터넷 PC에서 열림' 안내 없음
+  assert.ok(h.includes('data-copy-url="' + g2b.replace(/&/g, '&amp;') + '"') && h.includes('>공고 원문 주소 복사</button>'), h);
+  assert.ok(!h.includes('공고 원문 열기') && !h.includes('(인터넷 PC에서 열림)'));
   assert.ok(h.includes('<span class="db-chip open">마감 D-7</span>'));
   assert.ok(!h.includes('class="db-term') && !h.includes('<dt>입찰 예정일</dt>'));
   // 접수 칸이 없으면 접수 창 생략, 마감일 미확인 표시, 공고 번호·링크가 없으면 줄이 없다/안내
@@ -296,10 +298,10 @@ test('상세 \'공고 진행\' 절: 맨 위, 공고 막대(접수 칸 없으면 
   const hb = dash.paneHtml(bare, { act: 'none', today: TODAY });
   assert.ok(!hb.includes('class="win') && hb.includes(' ~ <span class="pop-unk">마감 미확인</span>') && !hb.includes('<dt>공고 번호</dt>') && hb.includes('공고 링크가 아직 없습니다'));
   assert.ok(hb.includes('공고 후 120일'));                       // 약정 만료가 없으면 막대 끝은 공고 후 120일
-  // 일반(예정) 행의 출처 링크도 noreferrer
+  // 일반(예정) 행의 출처 링크도 열지 않고 복사 단추
   const up = dash.model([{ name: '가', region: '11', type: '지자체', contractEnd: plus(30), confirmed: false, sources: ['https://example.invalid/a'] }], TODAY).upcoming[0];
   const hu = dash.paneHtml(up, { act: 'none', today: TODAY });
-  assert.ok(hu.includes('rel="noopener noreferrer"') && !hu.includes('rel="noopener"'));
+  assert.ok(hu.includes('data-copy-url="https://example.invalid/a"') && !hu.includes('target="_blank"'));
   // 이스케이프
   const evil = dash.model([nrec('<script>x</script>', 5, { noticeNo: '<b>1</b>', sources: ['https://example.invalid/a"onmouseover="x'] })], TODAY).notice[0];
   const he = dash.paneHtml(evil, { act: 'none', today: TODAY });
@@ -319,7 +321,7 @@ test('종류 표시는 kindOf: 필터 선택지·상세 부제', () => {
 test('현황판 마크업·CSS: 띠 첫 자식, 높이 고정, 순서, 안내문 위쪽 정렬, 새 hex 없음', () => {
   const src = fs.readFileSync(path.join(ROOT, 'js/dashboard.js'), 'utf8');
   assert.ok(src.indexOf('id="db-notice"') > 0 && src.indexOf('id="db-notice"') < src.indexOf('id="db-flash"') && src.indexOf('id="db-notice"') < src.indexOf('id="db-tl"'));
-  assert.ok((src.match(/target="_blank" rel="noopener noreferrer"/g) || []).length >= 2);
+  assert.ok((src.match(/srcCopy\(/g) || []).length >= 4);   // 12-18 후속: 새 창 링크 대신 복사 단추(공고 링크·출처 목록·KB_NEXT 근거)
   assert.ok(!/rel="noopener"/.test(src));
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const a = html.indexOf('/* 입찰 현황판 시작'), b = html.indexOf('/* 입찰 현황판 끝 */');
@@ -400,7 +402,7 @@ test('보안: safeHttpUrl 공용 검사, 팝오버·상세 출처·재시도 배
   assert.ok(rsrc.includes("banner.innerHTML = logic.esc(name) + '지역 정보를"));
   const up = dash.model([{ name: '가', region: '11', type: '지자체', contractEnd: plus(30), confirmed: false, sources: ['  https://example.invalid/a  ', 'javascript:alert(1)'] }], TODAY).upcoming[0];
   const hu = dash.paneHtml(up, { act: 'none', today: TODAY });
-  assert.ok(hu.includes('<a href="https://example.invalid/a"') && !hu.includes('href="javascript'));
+  assert.ok(hu.includes('data-copy-url="https://example.invalid/a"') && !hu.includes('data-copy-url="javascript'));
 });
 
 test('M4: 현황판 목록 머리 필터 행은 inline grid가 아니라 index.html 클래스(minmax(0,1fr)·min-width:0·종류가 있으면 두 줄)', () => {

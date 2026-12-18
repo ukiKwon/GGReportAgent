@@ -16,6 +16,11 @@
   const esc = logic.esc;
   const smMod = isNode ? require('./srcmark.js') : null;   // 출처 태그·기사 주소 복사 단추(12-18). 브라우저는 root.srcmark
   function SM() { return smMod || root.srcmark || null; }
+  // 근거 확인용 외부 주소는 열지 않고 클릭 복사(12-18 후속). srcmark 가 없으면(비정상) 예전 새 창 링크로 둔다.
+  function srcCopy(url, label) {
+    const m = SM();
+    return m ? m.srcBtnHtml(url, label) : '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(label) + '</a>';
+  }
   function SMT(t, o) { const m = SM(); return m ? m.textHtml(t, o) : esc(t); }
 
   dash.WINDOW_DAYS = 365;
@@ -770,7 +775,7 @@
     // 공고 기간 한 줄: 시작 ~ 마감(자료의 접수 마감일, 담당 마감이 있으면 그 값). 마감 날짜가 없으면 담당이 '미정'으로 확인한 경우 '미정', 아니면 '마감 미확인' 점선 칩.
     const recv = it.receiveTo ? mono(it.date + ' ~ ' + endShort) : mono(it.date) + ' ~ ' + (endTbd ? '미정' : '<span class="pop-unk">마감 미확인</span>');
     const lk = dash.noticeLink(rec);
-    const link = lk ? '<a href="' + esc(lk.url) + '" target="_blank" rel="noopener noreferrer">' + esc(lk.name) + '</a> <span class="db-why">(인터넷 PC에서 열림)</span>'
+    const link = lk ? srcCopy(lk.url, lk.name.replace('열기', '주소 복사'))
       : '<span class="db-why">공고 링크가 아직 없습니다</span>';
     return '<div class="db-sec db-s1"><h3>공고 진행</h3>' + trk + '<dl class="db-dl">' +
       (rec.noticeNo ? '<dt>공고 번호</dt><dd>' + mono(rec.noticeNo) + '</dd>' : '') +
@@ -983,7 +988,7 @@
   function srcItem(s) {
     const t = String(s == null ? '' : s).trim();
     const u = logic.safeHttpUrl(t);
-    if (u) return '<li><a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(t) + '</a></li>';
+    if (u) return '<li>' + srcCopy(u, t) + '</li>';
     return '<li>' + SMT(t) + '</li>';
   }
 
@@ -1137,7 +1142,7 @@
         (nx.now ? '현재 금고 ' + esc(nx.now) : '현재 은행 ' + chip()) +
         ' · ' + esc(nx.from || '2027') + '년부터 국민은행' + (nx.term ? '(약정 ' + esc(nx.term) + ')' : '') + '</dd>' +
         '<dt>근거</dt><dd>' + SMT(nx.quote || '') + (nx.src_date ? ' <span class="db-why">출처 기준일 ' + esc(nx.src_date) + '</span>' : '') +
-        (nu ? ' <a href="' + esc(nu) + '" target="_blank" rel="noopener noreferrer">출처 보기</a>' : '') + '</dd>';
+        (nu ? ' ' + srcCopy(nu, '출처 주소 복사') : '') + '</dd>';
       bankNote = '<p class="db-empty">' + (nx.now ? '지금 금고 은행은 출처 문장으로 확인했습니다. ' : '') + esc(nx.from || '2027') + '년 약정은 선정 결과 기준이며 본계약 여부는 출처에서 다시 확인하세요.</p>';
     } else if (lofinAll.length) {
       // 행안부 금고지정 현황 값 — 직접 입력·KB 수집이 없는 지자체의 '미확인' 자리. 약정 기간은 줄 안(또는 한 줄)에 있다.
