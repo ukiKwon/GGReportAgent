@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시안 — 접수 마감 칩 색</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--red:#b3261e;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:13px;opacity:.9}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+section{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:16px 20px;margin:0 0 20px}
+h2{margin:0 0 6px;font-size:20px}.why{color:var(--sub);font-size:14px;margin:0 0 10px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px}
+.opt{border:1px solid var(--line);border-radius:4px;padding:12px;background:#fbfbf9}
+.k{display:inline-block;background:var(--acc);color:#fff;padding:0 8px;border-radius:2px;margin-right:6px;font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}th,td{border:1px solid var(--line);padding:5px 8px;text-align:center}th{background:#f0efeb}
+.chip{display:inline-block;font-size:13px;font-weight:700;padding:0 7px;border:1px solid;border-radius:3px;line-height:20px}
+.hot{color:var(--red);border-color:var(--red);background:#b3261e1f}
+.mid{color:var(--ink);border-color:#888;background:transparent}
+.note{font-size:13px;color:var(--sub)}
+</style></head><body>
+<header><h1>접수 마감 칩 색 시안</h1><p>입찰 공고 현황의 "마감 D-n" 칩 색을 어떻게 할지 고르는 시안입니다. 그림은 설명용 모형입니다. 기준일은 12-23입니다.</p></header>
+<main>
+<section>
+<h2>지금은 접수 중인 건이 모두 빨강입니다</h2>
+<p class="why">마감이 8일 남은 건과 1일 남은 건이 똑같이 빨강이라, 정말 급한 건이 눈에 안 띕니다. 12-23 발표 화면에서는 마감 12-24~31 건 28곳이 전부 빨강으로 보입니다.</p>
+<table><tr><th>기관</th><th>마감</th><th>지금(현재)</th></tr>
+<tr><td>○○구청</td><td>12-24</td><td><span class="chip hot">마감 D-1</span></td></tr>
+<tr><td>△△시청</td><td>12-26</td><td><span class="chip hot">마감 D-3</span></td></tr>
+<tr><td>□□군청</td><td>12-28</td><td><span class="chip hot">마감 D-5</span></td></tr>
+<tr><td>◇◇공단</td><td>12-31</td><td><span class="chip hot">마감 D-8</span></td></tr></table>
+</section>
+<section>
+<h2>어떻게 바꿀까요?</h2>
+<div class="opts">
+<div class="opt"><span class="k">A</span><b>3일 이내만 빨강, 나머지는 중립색 (권장)</b>
+<table><tr><th>기관</th><th>마감</th><th>A안</th></tr>
+<tr><td>○○구청</td><td>12-24</td><td><span class="chip hot">마감 D-1</span></td></tr>
+<tr><td>△△시청</td><td>12-26</td><td><span class="chip hot">마감 D-3</span></td></tr>
+<tr><td>□□군청</td><td>12-28</td><td><span class="chip mid">마감 D-5</span></td></tr>
+<tr><td>◇◇공단</td><td>12-31</td><td><span class="chip mid">마감 D-8</span></td></tr></table>
+<p class="note">급한 건만 눈에 들어옵니다. 3일 기준은 시작화면 '오늘 할 일'·제안 준비 현황의 임박 기준과 같습니다.</p></div>
+<div class="opt"><span class="k">B</span><b>지금처럼 모두 빨강</b>
+<p class="note">아무것도 바꾸지 않습니다. 접수 중이라는 점은 잘 드러나지만 급한 정도는 날짜 숫자로만 구분됩니다.</p></div>
+<div class="opt"><span class="k">C</span><b>7일 이내 빨강, 나머지 중립색</b>
+<table><tr><th>기관</th><th>마감</th><th>C안</th></tr>
+<tr><td>○○구청</td><td>12-24</td><td><span class="chip hot">마감 D-1</span></td></tr>
+<tr><td>△△시청</td><td>12-26</td><td><span class="chip hot">마감 D-3</span></td></tr>
+<tr><td>□□군청</td><td>12-28</td><td><span class="chip hot">마감 D-5</span></td></tr>
+<tr><td>◇◇공단</td><td>12-31</td><td><span class="chip mid">마감 D-8</span></td></tr></table>
+<p class="note">빨강이 더 많이 남습니다. 제안서를 쓸 시간을 일주일 보고 싶을 때 맞습니다.</p></div>
+</div>
+</section>
+</main></body></html>
