@@ -99,7 +99,7 @@
       root.render.applyWatchStyles();
     }
     // 탭을 벗어나면 폴링·스트림을 멈춘다(백그라운드에서 계속 돌지 않게).
-    [['workflow', root.workflow], ['chat', root.chat], ['knowledge', root.knowledge],
+    [['workflow', root.workflow], ['chat', root.archive],   // 12-18: chat 탭 = 기관 아카이브 검색(옛 chat.js·knowledge.js 를 합침)
      ['designer', root.designer], ['approvals', root.approvals], ['admin', root.admin], ['myinfo', root.myinfo]]
       .forEach(function (pair) {
         const mod = pair[1];
@@ -303,7 +303,7 @@
   let lastRecorded = null;   // 접근 이력 연속 기록 방지용 — 계정이 바뀌거나 로그아웃하면 비워 새 계정의 시작화면도 기록한다
   // index.html에 늘 남아 있는 안내 줄(role=status·alert). 화면을 감춰도 글은 남아 다음 계정에 보이거나 읽힌다(시나리오 ⑪) —
   // 계정이 바뀌면 여기 한 곳에서 비운다. index.html에 안내 줄을 더하면 이 목록에도 더한다(account-notices 시험이 대조한다).
-  const ACCOUNT_NOTICE_IDS = ['tab-notice', 'data-msg', 'wf-msg', 'ch-msg', 'dg-msg', 'dc-live', 'ap-msg', 'mi-msg', 'ad-flash',
+  const ACCOUNT_NOTICE_IDS = ['tab-notice', 'data-msg', 'wf-msg', 'ch-msg', 'ar-log', 'dg-msg', 'dc-live', 'ap-msg', 'mi-msg', 'ad-flash',
     'tm-gate', 'tm-flash', 'tm-perr', 'pp-gate', 'pb-live', 'pb-err', 'pp-flash', 'pp-perr', 'nt-status', 'nt-err', 'add-err', 'uf-err', 'dc-sm-err'];
   let noticeWho = null;
   function noticeKey() {
@@ -866,7 +866,7 @@
   function recordScreen(id) {
     const name = root.nav.screenName(id, root.board && root.board.SOON_ID);
     if (!name || name === lastRecorded) return;
-    // 키는 있지만 준비중 안내만 연 항목(AI 대화·지식 검색)은 실제로 열람한 화면이 아니므로 기록하지 않는다.
+    // 키는 있지만 준비중 안내만 연 항목(pending — 12-18 기관 아카이브 검색이 열려 지금은 해당 항목 없음)은 실제로 열람한 화면이 아니므로 기록하지 않는다.
     const shown = findNavItem(id);
     const soonTab = document.getElementById('tab-soon');
     if (shown && shown.pending && soonTab && soonTab.classList.contains('active')) return;

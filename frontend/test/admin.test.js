@@ -110,14 +110,16 @@ test('menuColumns: 사이드바의 대표 메뉴 순서·이름으로 열을 만
     { key: 'approvals', label: '결재함', server_only: true }, { key: 'admin', label: '권한관리', server_only: true }];
   const cols = admin.menuColumns(server, nav.CATEGORIES);
   // 12-11: workflow 는 메뉴 항목에서 뺀 숨김 화면 — 항목이 없어 서버 목록의 '기타' 열로 맨 뒤에 남는다(열이 사라지지 않음 → 권한 칸을 켤 수 있다)
+  // 12-18: '지식 검색' 항목은 기관 아카이브 검색(chat)으로 합쳐 메뉴에서 빠졌다 — 서버 키 knowledge 는 항목이 없어 workflow 와 함께 '기타' 열로 맨 뒤에 남는다(서버 목록 순서)
   assert.deepStrictEqual(cols.map(function (c) { return c.key; }),
-    ['map', 'tasks', 'chat', 'knowledge', 'approvals', 'admin', 'workflow']);   // 결재함은 머리 띠 단독 항목(공통 도구 뒤, 11-23)
-  assert.strictEqual(cols.filter(function (c) { return c.key === 'knowledge'; })[0].label, '지식 검색');
+    ['map', 'tasks', 'chat', 'approvals', 'admin', 'workflow', 'knowledge']);   // 결재함은 머리 띠 단독 항목(공통 도구 뒤, 11-23)
+  assert.strictEqual(cols.filter(function (c) { return c.key === 'chat'; })[0].label, '기관 아카이브 검색');   // 옛 서버 라벨 '대화'가 아니라 사이드바 이름
+  assert.strictEqual(cols.filter(function (c) { return c.key === 'knowledge'; })[0].group, '기타');
   assert.strictEqual(cols.filter(function (c) { return c.key === 'workflow'; })[0].label, '워크플로');   // 숨김 화면: 서버 라벨 그대로(옛 '제안서 진행 현황' 아님)
   assert.strictEqual(cols.filter(function (c) { return c.key === 'admin'; })[0].label, '시스템 관리');   // 4개 보기가 한 열
   assert.strictEqual(cols.filter(function (c) { return c.key === 'admin'; })[0].group, '시스템 관리');
   assert.deepStrictEqual(admin.groupSpans(cols).map(function (s) { return s.group + ':' + s.span; }),
-    ['기관 입찰 현황:1', '제안서 작성·관리:1', '공통 도구:2', '결재함:1', '시스템 관리:1', '기타:1']);   // 결재함은 머리 띠 단독 항목(11-23)
+    ['기관 입찰 현황:1', '제안서 작성·관리:1', '공통 도구:1', '결재함:1', '시스템 관리:1', '기타:2']);   // 결재함은 머리 띠 단독 항목(11-23). 12-18 공통 도구 2 → 1, 기타 1 → 2(knowledge)
 });
 
 test('menuColumns: 사이드바에 없는 새 메뉴 키도 빠지지 않는다', function () {

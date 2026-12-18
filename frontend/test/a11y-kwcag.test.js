@@ -48,7 +48,7 @@ test('탭 CSS: 단추 기본 모양을 지우고 포커스 링은 탭 상자에,
 });
 
 test('입력칸 3개에 이름: 대화 입력·파일 선택은 aria-label, 메모는 제목과 aria-labelledby', function () {
-  assert.ok(/<textarea id="ch-input"[^>]*aria-label="질문 입력"/.test(html));
+  assert.ok(/<textarea id="ar-input"[^>]*aria-label="질문 입력"/.test(html));   // 12-18 기관 아카이브 검색이 옛 ch-input 을 대체
   assert.ok(/<input type="file" id="dg-file-input"[^>]*aria-label="업로드할 파일 선택"[^>]*aria-describedby="dg-file-hint"/.test(html));
   assert.ok(html.indexOf('id="dg-file-hint"') > 0);
   assert.ok(/<h4 id="dg-memo-h">메모<\/h4>\s*<textarea id="dg-memo"[^>]*aria-labelledby="dg-memo-h"/.test(html));

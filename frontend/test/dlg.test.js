@@ -36,7 +36,7 @@ test('확인 상자 기본 문장은 시안 4판 그대로', function () {
 
 test('index.html: dlg.js는 다른 화면 스크립트보다 먼저 읽힌다', function () {
   const d = HTML.indexOf('<script src="js/dlg.js"></script>');
-  ['knowledge', 'plans', 'app'].forEach(function (m) {
+  ['archive', 'plans', 'app'].forEach(function (m) {   // 12-18: 옛 knowledge.js 는 화면에서 빠지고 archive.js 가 그 자리
     const k = HTML.indexOf('<script src="js/' + m + '.js"></script>');
     assert.ok(d > 0 && k > d, m);
   });

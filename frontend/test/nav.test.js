@@ -16,7 +16,8 @@ function items(built, catId) {
 }
 
 // 12-11 사용자 결정: '제안서 진행 현황'(workflow) 메뉴 항목을 빼 숨김 화면으로 둔다(화면·권한 키는 유지).
-const HIDDEN_MENU_KEYS = ['workflow'];
+// knowledge: 12-18 chat(기관 아카이브 검색)으로 통합, 화면 없음(서버 Menus.java 는 아직 키를 내보냄)
+const HIDDEN_MENU_KEYS = ['workflow', 'knowledge'];
 
 test('MENU_KEYS 7개(전국 지역별 regions는 12-06 삭제)는 숨김 화면(workflow, 12-11)을 뺀 나머지가 어딘가의 항목으로 재배치돼 있다(빠진 화면이 없다)', function () {
   const placed = new Set();
@@ -135,17 +136,20 @@ test('showSubs: 영업팀은 scan·plan(소제목 2개, 11-27)·manage·tools tr
   assert.strictEqual(nav.build(GUEST, { role: '' })[0].showSubs, true);   // scan은 soloSubs(11-23)
 });
 
-test('pending(AI 대화·지식 검색): 서버 키를 따라 보이고, 준비중 표시·키 유지', function () {
+test('기관 아카이브 검색(12-18, 옛 AI 대화·지식 검색을 하나로): 서버 chat 키를 따라 보이고, 열리는 화면이라 준비중 배지 없음', function () {
   const built = nav.build(ALL_ON, { role: '예산팀' });
   const chat = items(built, 'tools').filter(function (i) { return i.id === 'chat'; })[0];
   assert.ok(chat);
   assert.strictEqual(chat.key, 'chat');
-  assert.strictEqual(chat.soon, true);
-  assert.strictEqual(chat.pending, true);
-  assert.strictEqual(nav.badgeOf(chat), '준비중');
-  assert.deepStrictEqual(items(built, 'tools').map(function (i) { return i.id; }), ['chat', 'knowledge']);
-  const off = nav.build(Object.assign({}, ALL_ON, { chat: false, knowledge: false }), { role: '예산팀' });
+  assert.strictEqual(chat.label, '기관 아카이브 검색');
+  assert.strictEqual(chat.soon, false);
+  assert.ok(!chat.pending);
+  assert.strictEqual(nav.badgeOf(chat), '');
+  assert.deepStrictEqual(items(built, 'tools').map(function (i) { return i.id; }), ['chat']);   // 지식 검색(knowledge) 항목은 없다 — 서버 키 knowledge 가 켜져 있어도 메뉴에 나오지 않는다
+  const off = nav.build(Object.assign({}, ALL_ON, { chat: false }), { role: '예산팀' });
   assert.ok(!off.some(function (c) { return c.id === 'tools'; }));
+  const onlyKnowledge = nav.build(Object.assign({}, ALL_ON, { chat: false, knowledge: true }), { role: '예산팀' });
+  assert.ok(!onlyKnowledge.some(function (c) { return c.id === 'tools'; }), 'knowledge 키만 켜져도 메뉴 항목은 없다');
 });
 
 // 결재함이 머리 띠로 가며(11-23) 제안서 작성·관리는 '진행·작성'·'검토·제출' 두 중분류 — 결재함 권한과 관계없이 영업팀·영업팀장 모양이 같다.
@@ -241,7 +245,7 @@ test('3단 구조: 대분류 7개 이름·소속(시작화면 단독 + 정의 �
   assert.deepStrictEqual(by.apprbox, ['>결재함']);
   assert.deepStrictEqual(by.relate, ['>입찰 결과 등록', '>협약 이력', '>협약 성과 관리']);
   assert.deepStrictEqual(by.tools, ['알림·소통>일정·마감 알림', '알림·소통>요청 이력·소통',
-    '검색·AI>AI 대화', '검색·AI>지식 검색', '검색·AI>사내 업무 키워드 조회']);
+    '검색·AI>기관 아카이브 검색', '검색·AI>사내 업무 키워드 조회']);   // 12-18: AI 대화·지식 검색 → 기관 아카이브 검색 하나
   // 서버 키·view는 동결
   const keys = {};
   nav.CATEGORIES.forEach(function (c) { c.items.forEach(function (i) { if (i.key) keys[i.key + ':' + (i.view || '')] = c.id; }); });
@@ -250,7 +254,8 @@ test('3단 구조: 대분류 7개 이름·소속(시작화면 단독 + 정의 �
   assert.strictEqual(keys['chat:'], 'tools');
   assert.strictEqual(nav.CATEGORIES.filter(function (c) { return c.id === 'sys'; })[0].subs, undefined);
   assert.strictEqual(keys[nav.BANK_HOLDINGS_ID], 'scan');
-  assert.strictEqual(Object.keys(keys).length, 11);
+  assert.strictEqual(keys['knowledge:'], undefined);   // 12-18 지식 검색 항목 삭제(서버 키 knowledge 는 menu_rules 에 그대로)
+  assert.strictEqual(Object.keys(keys).length, 10);   // 12-18: 지식 검색 항목이 빠져 11 → 10
 });
 
 test('영업 계열 표시 순서: 정의 순서 고정, 시스템 관리 맨 아래, 중분류 안에서 구현이 위', function () {

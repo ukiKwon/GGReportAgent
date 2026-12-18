@@ -72,7 +72,9 @@ test('orderItemIndex: 권한과 무관하게 모든 항목의 이름·배지(마
   const idx = nav.orderItemIndex();
   assert.deepStrictEqual(idx['soon:제안팀'], { label: '제안팀 구성·배정', badge: '', cat: 'manage', sub: '진행·작성' });
   assert.strictEqual(idx['soon:공고 자동 수집'].badge, '준비중');
-  assert.strictEqual(idx['chat'].badge, '준비중');
+  assert.strictEqual(idx['chat'].badge, '');   // 12-18 기관 아카이브 검색 — 열리는 화면(서버 카탈로그 v5 chat = IMPL)이라 준비중 배지 없음
+  assert.strictEqual(idx['chat'].label, '기관 아카이브 검색');
+  assert.strictEqual(idx['knowledge'], undefined);
   assert.strictEqual(idx['map'].badge, '');
 });
 

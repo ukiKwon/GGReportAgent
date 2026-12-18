@@ -1126,8 +1126,6 @@
   .wf-card span { font-size:14px; color:var(--muted); }
   .wf-empty { color:var(--muted); font-size:14px; }
   .wf-hint { color:var(--muted); font-size:14px; }
-  /* 지식 결과 요약행(N건·의미검색)은 빈 상태 문구와 같은 클래스지만 위계상 본문급 */
-  #kn-results > .wf-empty { font-size:15px; color:var(--fg); }
   .wf-sum { font-size:14px; color:var(--muted); }
   .wf-cov { border-collapse:collapse; width:100%; font-size:14px; margin-top:6px; }
   .wf-cov th, .wf-cov td { border:1px solid var(--line); padding:4px 8px; text-align:center; vertical-align:middle; }
@@ -1167,31 +1165,78 @@
                         border-radius:var(--r); padding:0 6px; margin-left:5px; }
   .wf-log-row pre { margin:2px 0 0; white-space:pre-wrap; word-break:break-word; font-family:inherit; }
 
+  /* 기관 아카이브 검색(12-18, 시안 A) — 3단: 내 질문 기록 | 대화 | 출처 기록 패널(칩을 눌렀을 때만). 새 hex 없음(토큰 + color-mix). 표가 없어 표 정렬 규칙은 해당 없음. 접두사 ar- (ch- 는 이력 화면이 쓴다) */
   #tab-chat.active { overflow:hidden; gap:8px; }
-  #chat-model-badge { display:inline-block; font-size:14px; color:var(--muted);
-                       border:1px solid var(--line-strong); border-radius:var(--r); padding:2px 8px;
-                       font-family:var(--mono); }
-  #chat-model-badge:empty { display:none; }
-  #ch-log { flex:1 1 auto; min-height:0; overflow:auto; border:1px solid var(--line-strong);
-            background:var(--panel); border-radius:var(--r); padding:10px; }
-  .ch-row { margin:8px 0; max-width:78%; }
-  .ch-row.mine { margin-left:auto; text-align:right; }
-  .ch-row .ch-who { color:var(--muted); font-size:14px; margin-bottom:2px; }
-  .ch-row pre { margin:0; white-space:pre-wrap; word-break:break-word; font-family:inherit;
-                font-size:15px; background:var(--bg); border:1px solid var(--line-strong);
-                border-radius:var(--r); padding:8px 10px; text-align:left; }
-  .ch-row.agent pre { border-color:var(--accent-color); }
-  .ch-row.failed pre { border-color:var(--red); color:var(--muted); }
-  #ch-form { display:flex; gap:8px; align-items:stretch; }
-  #ch-input { flex:1 1 auto; padding:8px; font-size:15px; resize:vertical; }
-  #ch-form button { padding:8px 14px; }
-  /* 보내기 = 대화 탭의 유일 주행동 — 틸 상호작용 보이스(13~16% 틴트 규칙).
-     기관 미선택/입력 전이라 비활성이어도 자리가 읽히게 고스트로 남긴다 */
-  #ch-send { background:var(--accent-color); border-color:transparent;
-             color:#fff; font-weight:700; }
-  #ch-send:hover { background:color-mix(in srgb, var(--accent-color) 82%, #ffffff);
-                   border-color:transparent; }
-  #ch-send[disabled] { opacity:.5; }
+  .ar-title { margin:0; }
+  .ar-band { margin:0; padding:6px 14px; font-size:14px; line-height:1.5; color:var(--fg); background:color-mix(in srgb, var(--yellow) 12%, var(--panel)); border:1px solid var(--yellow); border-radius:var(--r); }
+  .ar-band[hidden], .ar-side[hidden], .ar-presets[hidden] { display:none; }
+  .ar-app { flex:1 1 auto; min-height:0; display:grid; grid-template-columns:220px minmax(0, 1fr); grid-template-rows:minmax(0, 1fr); background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r-lg); overflow:hidden; }
+  .ar-app.has-side { grid-template-columns:220px minmax(0, 1fr) 340px; }
+  .ar-hist { display:flex; flex-direction:column; gap:8px; min-height:0; padding:12px; overflow:auto; background:var(--panel2); border-right:1px solid var(--line); }
+  .ar-hh { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .ar-hh h3, .ar-sh h3 { margin:0; font-family:var(--font-display); font-size:15px; line-height:1.4; }
+  .ar-new, .ar-x, .ar-go { min-height:28px; padding:2px 10px; font:inherit; font-size:14px; color:var(--fg); background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r); cursor:pointer; }
+  .ar-new { border-color:var(--accent-color); font-weight:700; }
+  .ar-go { border-color:var(--accent-color); color:var(--accent-color); font-weight:700; }
+  .ar-new:hover, .ar-x:hover, .ar-go:hover { background:var(--panel2); }
+  .ar-hl { margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:4px; }
+  .ar-hi { display:flex; flex-direction:column; align-items:flex-start; gap:1px; width:100%; padding:6px 8px; font:inherit; font-size:14px; line-height:1.4; text-align:left; color:var(--fg); background:transparent; border:1px solid transparent; border-radius:var(--r); cursor:pointer; }
+  .ar-hi:hover { background:var(--panel); border-color:var(--line); }
+  .ar-hi.on { background:var(--panel); border-color:var(--accent-color); font-weight:700; }
+  .ar-hq { overflow-wrap:anywhere; }
+  .ar-hd { font-size:13px; font-weight:400; color:var(--muted); font-family:var(--mono); }
+  .ar-none { margin:0; font-size:14px; color:var(--muted); }
+  .ar-main { display:flex; flex-direction:column; gap:8px; min-width:0; min-height:0; padding:10px 14px; }
+  .ar-filters { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; padding-bottom:8px; border-bottom:1px solid var(--line); font-size:14px; color:var(--muted); }
+  .ar-f { display:inline-flex; align-items:center; gap:6px; }
+  .ar-f select, .ar-f input[type="date"] { height:32px; padding:0 8px; font:inherit; font-size:14px; color:var(--fg); background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r); }
+  .ar-log { flex:1 1 auto; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:8px; padding:2px 0; }
+  .ar-empty { margin:auto 0; font-size:15px; color:var(--muted); }
+  .ar-q { align-self:flex-end; max-width:80%; padding:6px 12px; font-size:15px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; background:color-mix(in srgb, var(--accent-color) 10%, var(--panel)); border:1px solid var(--line); border-radius:var(--r-lg); }
+  .ar-a { align-self:flex-start; max-width:92%; padding:8px 12px; font-size:15px; line-height:1.7; overflow-wrap:anywhere; background:var(--panel2); border:1px solid var(--line); border-radius:var(--r-lg); }
+  .ar-a p { margin:0; }
+  .ar-a p + p { margin-top:6px; }
+  .ar-wait { color:var(--muted); }
+  .ar-nf { color:var(--muted); }
+  .ar-chips { display:inline; }
+  .ar-chip { display:inline-flex; align-items:center; min-height:24px; margin:2px 4px 2px 0; padding:0 8px; font:inherit; font-size:14px; line-height:22px; font-weight:700; color:var(--blue); background:color-mix(in srgb, var(--blue) 8%, var(--panel)); border:1px solid var(--blue); border-radius:var(--r); cursor:pointer; }
+  .ar-chip:hover { background:color-mix(in srgb, var(--blue) 16%, var(--panel)); }
+  .ar-chip.on { color:var(--panel); background:var(--blue); }
+  .ar-chip:focus-visible, .ar-hi:focus-visible, .ar-pre:focus-visible, .ar-new:focus-visible, .ar-x:focus-visible, .ar-go:focus-visible { outline:2px solid var(--accent-color); outline-offset:2px; }
+  .ar-note, .ar-cnt { font-size:14px; color:var(--muted); }
+  .ar-note.ai { color:var(--fg); font-weight:700; }
+  .ar-a mark, .ar-quote mark { background:color-mix(in srgb, var(--yellow) 22%, var(--panel)); color:inherit; border-radius:var(--r-sm); padding:0 2px; }
+  .ar-presets { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; font-size:14px; color:var(--muted); }
+  .ar-pre { min-height:28px; padding:2px 10px; font:inherit; font-size:14px; color:var(--fg); background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r); cursor:pointer; text-align:left; }
+  .ar-pre:hover { background:var(--panel2); border-color:var(--accent-color); }
+  .ar-form { display:flex; gap:8px; align-items:stretch; }
+  .ar-form textarea { flex:1 1 auto; padding:8px; font:inherit; font-size:15px; resize:vertical; }
+  .ar-send { padding:8px 18px; background:var(--accent-color); border-color:transparent; color:var(--panel); font-weight:700; }
+  .ar-send:hover { background:color-mix(in srgb, var(--accent-color) 82%, var(--panel)); border-color:transparent; }
+  .ar-send[disabled] { opacity:.5; }
+  .ar-side { min-height:0; padding:12px 14px; overflow:auto; background:var(--panel); border-left:1px solid var(--line-strong); display:flex; flex-direction:column; gap:10px; }
+  .ar-sh { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .ar-sh h3:focus { outline:none; }
+  .ar-conf { margin:0; padding:4px 10px; font-size:14px; color:var(--fg); background:color-mix(in srgb, var(--orange) 12%, var(--panel)); border:1px solid var(--orange); border-radius:var(--r); }
+  .ar-kv { display:grid; grid-template-columns:auto 1fr; gap:2px 12px; margin:0; font-size:14px; }
+  .ar-kv > div { display:contents; }
+  .ar-kv dt { color:var(--muted); white-space:nowrap; }
+  .ar-kv dd { margin:0; overflow-wrap:anywhere; }
+  .ar-quote { margin:0; padding:8px 12px; font-size:15px; line-height:1.7; white-space:pre-wrap; overflow-wrap:anywhere; background:var(--panel2); border:1px solid var(--line); border-left:3px solid var(--blue); border-radius:var(--r); }
+  .ar-nb h4 { margin:0 0 4px; font-size:14px; color:var(--muted); }
+  .ar-nbl { margin:0; padding:0; list-style:none; font-size:14px; line-height:1.5; }
+  .ar-nbl li { padding:4px 0; border-top:1px dashed var(--line); overflow-wrap:anywhere; }
+  .ar-dir { display:inline-block; min-width:1.4em; color:var(--muted); font-weight:700; }
+  .ar-d { font-family:var(--mono); }
+  .ar-nbt { display:block; color:var(--muted); }
+  .ar-act { margin-top:auto; padding-top:6px; }
+  @media (max-width:900px) {
+    #tab-chat.active { overflow:auto; }
+    .ar-app, .ar-app.has-side { grid-template-columns:minmax(0, 1fr); grid-template-rows:auto; overflow:visible; flex:none; }
+    .ar-hist { border-right:0; border-bottom:1px solid var(--line); max-height:180px; }
+    .ar-side { border-left:0; border-top:1px solid var(--line-strong); }
+    .ar-log { min-height:240px; }
+  }
 
   .nt-row { border-bottom:1px solid var(--line); padding:8px 8px 8px 12px; border-left:3px solid transparent; }
   /* 안 읽음 = 왼쪽 띠 + 점 + 굵은 본문 + "새 쪽지" / 읽음 = 흐리게 + "읽음" 글자. 읽음은 상태 글자일 뿐 누르는 것이 아니다. */
@@ -1212,23 +1257,6 @@
   .nt-kind.risk     { color:var(--red);    border-color:var(--red);    background:color-mix(in srgb, var(--red) 18%, transparent); }
   .nt-kind.handoff  { color:var(--blue);   border-color:var(--blue);   background:color-mix(in srgb, var(--blue) 18%, transparent); }
   .nt-kind.note     { color:var(--muted);  border-color:var(--line-strong); background:var(--bg); }
-
-  #tab-knowledge.active { overflow:auto; gap:8px; }
-  #kn-controls { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-  #kn-controls button:disabled { opacity:.55; cursor:progress; }
-  .kn-hit { background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r);
-            padding:10px; margin:8px 0; cursor:pointer; transition:border-color .2s; }
-  .kn-hit:hover { border-color:var(--accent-color); }
-  .kn-open { font-size:14px; color:var(--muted); float:right; }
-  .kn-head { font-size:14px; color:var(--muted); margin-bottom:4px; }
-  .kn-head b { color:var(--fg); }
-  .kn-snip { font-size:15px; white-space:pre-wrap; word-break:break-word; }
-  .kn-snip mark { background:var(--accent-color); color:#fff; border-radius:var(--r-sm); padding:0 2px; }
-  .kn-mode { font-size:14px; border-radius:var(--r); padding:2px 8px; margin-left:6px;
-             border:1px solid var(--line-strong); cursor:help; font-family:var(--mono); }
-  .kn-mode.on { border-color:var(--accent-color); color:var(--accent-color); }
-  .kn-mode.off { color:var(--muted); }
-  .kn-mode-text { font-size:14px; color:var(--muted); margin-left:6px; font-family:var(--mono); }
 
   #tab-designer.active { overflow:hidden; gap:8px; }
   #dg-wrap { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; gap:12px; overflow:auto; }   /* 12-11 A안: 위 표, 아래 자세히 */
@@ -2563,7 +2591,6 @@
     .label { font-size:10px; stroke-width:2px; }
     .label .sub { display:none; }
     #rank-panel { flex:none; max-height:40vh; }
-    .ch-row { max-width:100%; }
   }
   /* 입찰 현황판 시작 — #tab-soon 안 #dash-root > #db-root. 규격: design-reviewer 2026-11-11_1627_a41bdf71 §6-A·B·C. 새 hex 없음(토큰만), 채운 버튼 없음, 11px은 축·창 라벨·배지만 */
   #dash-root, #notice-root { width:100%; flex:1 0 auto; display:flex; flex-direction:column; align-self:stretch; }
@@ -5992,7 +6019,8 @@ review, the verdict, and DESIGN.md
     <button class="tab-btn" data-tab="map" id="tab-btn-map:holdings" hidden>은행별 선정 현황</button>
     <!-- 워크플로 탭(숨은 화면) — 12-11 사이드 메뉴에서 뺐다. 화면·section·script는 남기고 이 단추는 숨은 채로 둔다(메뉴 항목 없음 = 열 길 없음). -->
     <button class="tab-btn" data-tab="workflow" id="tab-btn-workflow" style="display:none;">제안서 진행 현황</button>
-    <button class="tab-btn" data-tab="chat" id="tab-btn-chat" style="display:none;">대화</button>
+    <button class="tab-btn" data-tab="chat" id="tab-btn-chat" style="display:none;">기관 아카이브 검색</button>
+    <!-- 12-18 '지식 검색' 화면은 기관 아카이브 검색(chat 탭)으로 합쳤다. 서버 메뉴 키 knowledge 가 아직 /menus 에 있어 숨은 단추만 남긴다(메뉴 항목·화면 없음) -->
     <button class="tab-btn" data-tab="knowledge" id="tab-btn-knowledge" style="display:none;">지식</button>
     <button class="tab-btn" data-tab="designer" id="tab-btn-tasks" style="display:none;">작업함</button>
     <button class="tab-btn" data-tab="approvals" id="tab-btn-approvals" style="display:none;">결재함</button>
@@ -6070,21 +6098,24 @@ review, the verdict, and DESIGN.md
   <div id="wf-log"></div>
 </section>
 
+<!-- 기관 아카이브 검색(12-18, 옛 AI 대화 + 지식 검색). 탭 키는 chat 그대로(서버 메뉴 키·카탈로그 id). 규칙집: docs/화면규칙/기관 아카이브 검색.md. 마크업은 archive.js 가 채운다. -->
 <section id="tab-chat" class="tab-view">
-  <div id="ch-header"><span id="chat-model-badge"></span></div>
-  <div id="ch-controls"></div>
-  <div id="ch-log"></div>
+  <h2 class="ar-title">기관 아카이브 검색</h2>
+  <p id="ar-band" class="ar-band" role="note" hidden></p>
   <p id="ch-msg" class="st-line st-pad" role="status"></p>
-  <div id="ch-form">
-    <textarea id="ch-input" rows="2" aria-label="질문 입력" placeholder="참여 여부·근거를 물어보세요 (Enter 전송, Shift+Enter 줄바꿈)"></textarea>
-    <button id="ch-send">보내기</button>
-    <button id="ch-stop" style="display:none;">중단</button>
+  <div id="ar-app" class="ar-app">
+    <nav id="ar-hist" class="ar-hist" aria-label="내 질문 기록"></nav>
+    <div class="ar-main">
+      <div id="ar-filters" class="ar-filters"></div>
+      <div id="ar-log" class="ar-log" role="log" aria-live="polite" aria-label="질문과 답"></div>
+      <div id="ar-presets" class="ar-presets" hidden></div>
+      <form id="ar-form" class="ar-form">
+        <textarea id="ar-input" rows="2" maxlength="300" aria-label="질문 입력" placeholder="기관의 지난 이력을 물어보세요 (Enter 전송, Shift+Enter 줄바꿈)"></textarea>
+        <button type="submit" id="ar-send" class="ar-send" disabled>묻기</button>
+      </form>
+    </div>
+    <aside id="ar-side" class="ar-side" aria-label="출처 기록" hidden></aside>
   </div>
-</section>
-
-<section id="tab-knowledge" class="tab-view">
-  <div id="kn-controls"></div>
-  <div id="kn-results"></div>
 </section>
 
 <section id="tab-designer" class="tab-view">
@@ -6432,9 +6463,8 @@ review, the verdict, and DESIGN.md
 <script src="js/store.js"></script>
 <script src="js/serverdata.js"></script>
 <script src="js/workflow.js"></script>
-<script src="js/chat.js"></script>
+<script src="js/archive.js"></script>
 <script src="js/notify.js"></script>
-<script src="js/knowledge.js"></script>
 <script src="js/roles.js"></script>
 <script src="js/doccheck.js"></script>
 <script src="js/designer.js"></script>

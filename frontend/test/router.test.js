@@ -11,7 +11,7 @@ const ROOT = path.join(__dirname, '..');
 const read = function (p) { return fs.readFileSync(path.join(ROOT, p), 'utf8'); };
 
 // 서버 API 맨 앞 경로 + 정적 폴더·기본 경로(경로 방식으로 바꿀 때 겹치면 안 되는 이름).
-const API_FIRST = ['accounts', 'approvals', 'approval-requests', 'approval-deputies', 'assignment-candidates', 'auth',
+const API_FIRST = ['accounts', 'archive', 'approvals', 'approval-requests', 'approval-deputies', 'assignment-candidates', 'auth',
   'bank-contracts', 'bid-targets', 'bidcases', 'board-docs', 'board-forms', 'board-materials', 'board-minutes', 'consistency',
   'design-tasks', 'documents', 'ext-checks', 'inbox', 'institutions', 'institution-heads', 'institution-plans', 'llm', 'me',
   'menus', 'my-watch', 'notice-rounds', 'notifications', 'plan-collect', 'prep-board', 'preps', 'sysadmin', 'tasks', 'workflow',
@@ -123,6 +123,12 @@ test('resolve: 열 수 있는 화면만, 그룹(admin)은 열 수 있는 첫 하
   assert.strictEqual(router.idOf('proposals'), null);
   assert.strictEqual(router.resolve('proposals', function (n) { return n === 'my-tasks'; }), 'my-tasks');
   assert.strictEqual(router.resolve('proposals', function () { return false; }), null);
+  // 12-18 지식 검색 메뉴 삭제 → 옛 #/knowledge 는 기관 아카이브 검색(ai-chat)으로
+  assert.strictEqual(router.idOf('knowledge'), null);
+  assert.strictEqual(router.labelOf('knowledge'), '기관 아카이브 검색');
+  assert.strictEqual(router.labelOf('ai-chat'), '기관 아카이브 검색');
+  assert.strictEqual(router.resolve('knowledge', function (n) { return n === 'ai-chat'; }), 'ai-chat');
+  assert.strictEqual(router.resolve('knowledge', function () { return false; }), null);
   assert.strictEqual(router.resolve('admin', function (n) { return n === 'admin/menus' || n === 'admin/access-log'; }), 'admin/menus');
   assert.strictEqual(router.resolve('admin', function () { return false; }), null);
   assert.strictEqual(router.resolve('admin', function () { return true; }), 'admin/users');

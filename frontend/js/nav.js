@@ -9,7 +9,7 @@
   //  2. **`준비중` 항목은 영업 계열에게만 보인다.** 아직 만들지 않은 기능이 다른 팀 화면까지
   //     어지럽히지 않게 한다(요청: 영업팀 전용 기능). 영업 계열 = 영업팀·영업팀장·영업부장·
   //     디자이너(영업팀 소속) + 마스터. 예외: visibleWithTasks('이사회 자료 작성')는 작업함 조회 권한이 있어도 보인다.
-  //     키가 있는데 준비중인 항목(pending: AI 대화·지식 검색)은 서버 키(v[key])가 켠 사람에게 보인다.
+  //     키가 있는데 준비중인 항목(pending)은 서버 키(v[key])가 켠 사람에게 보인다. 지금 pending 항목은 없다(12-18 기관 아카이브 검색이 열렸다).
   //     onlyRoles가 있는 항목(제안팀 구성·배정·제안서 사전준비)은 그 역할(영업팀·영업팀장·영업부장)에게만 보인다 — 디자이너·마스터 제외.
   //     공동 작성·버전 관리·내부 검토 의견(onlyRoles+allowMaster)은 관리자(전산팀·전산팀장·마스터)에게만 보인다 — 영업 계열·디자이너 숨김(12-08).
   //     영업 추진 준비의 단위 task(협약준비 업무 21칸)는 메뉴가 없다(사용자 11-24) — 제안 준비 현황에서 기관을 눌러 들어가는 상세(preptask.js)에서 단계별로 진행한다. 영업 추진 준비는 소제목 '제안 준비'(제안 준비 현황)와 '연관 업무'(이사회 자료 작성)를 항목 하나씩이어도 그린다(soloSubs, 사용자 11-27).
@@ -27,7 +27,7 @@
   const nav = {};
 
   // view: 한 화면(key) 안의 하위 보기. 시스템 관리 5항목이 같은 'admin' 탭을 쓴다(항목 id = key:view).
-  // sub: 중분류 이름(소제목). pending: 서버 키는 있지만 화면은 아직 준비중 안내만 연다(AI 대화·지식 검색).
+  // sub: 중분류 이름(소제목). pending: 서버 키는 있지만 화면은 아직 준비중 안내만 연다(지금 쓰는 항목 없음).
   function live(sub, label, key, view, pending) {
     const o = { sub: sub, label: label, key: key };
     if (view) o.view = view;
@@ -150,7 +150,7 @@
       soon('', '협약 성과 관리', '', '', false, RESULTS_ID, undefined, 'map', true, PLANS_TEAMS)] },   // 실제 화면(results.js, 05) — front: 서버 카탈로그(menu-order-catalog.json) relate 기본 순서가 구현 항목 먼저(11-29)
     { id: 'tools', title: '공통 도구', subs: ['알림·소통', '검색·AI'], items: [
       soon('알림·소통', '일정·마감 알림'), soon('알림·소통', '요청 이력·소통'),
-      live('검색·AI', 'AI 대화', 'chat', null, true), live('검색·AI', '지식 검색', 'knowledge', null, true),
+      live('검색·AI', '기관 아카이브 검색', 'chat'),   // 12-18: 옛 'AI 대화'·'지식 검색'을 하나로(서버 카탈로그 v5 chat = IMPL). 열리는 화면이라 준비중 배지(pending) 없음 — 지식 검색(knowledge) 항목은 없앴다
       soon('검색·AI', '사내 업무 키워드 조회')] },
     { id: APPR_CAT, title: '결재함', headOnly: true, items: [   // 머리 띠 [결재함 n] 단추(사이드바에 그리지 않음, 사용자 11-23)
       live('', '결재함', 'approvals')] },

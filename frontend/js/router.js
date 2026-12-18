@@ -34,8 +34,7 @@
     ['contract-performance', 'soon:협약 성과 관리', '협약 성과 관리'],
     ['deadlines', 'soon:일정·마감 알림', '일정·마감 알림'],
     ['request-log', 'soon:요청 이력·소통', '요청 이력·소통'],
-    ['ai-chat', 'chat', 'AI 대화'],
-    ['knowledge', 'knowledge', '지식 검색'],
+    ['ai-chat', 'chat', '기관 아카이브 검색'],   // 12-18 옛 'AI 대화'·'지식 검색'을 하나로. 주소 이름·id(chat)는 그대로 — 즐겨찾기·서버 메뉴 키 보호
     ['keyword-search', 'soon:사내 업무 키워드 조회', '사내 업무 키워드 조회'],
     ['approval-box', 'approvals', '결재함'],
     ['my-info', 'myinfo', '내 정보'],
@@ -57,9 +56,11 @@
   LABEL_BY_NAME.set('login', '로그인');
   // 합쳐진 옛 주소(즐겨찾기) → 새 주소. 12-08 '행사 일정 관리' → '주요 일정'(12-11 이름 통일).
   // 12-11 '제안서 진행 현황' 메뉴 삭제 → 옛 #/proposals 는 작업함으로.
-  const ALIASES = new Map([['event-manage', 'event-table'], ['proposals', 'my-tasks']]);
+  // 12-18 '지식 검색' 메뉴 삭제 → 옛 #/knowledge 는 기관 아카이브 검색(#/ai-chat)으로.
+  const ALIASES = new Map([['event-manage', 'event-table'], ['proposals', 'my-tasks'], ['knowledge', 'ai-chat']]);
   LABEL_BY_NAME.set('event-manage', '주요 일정');
   LABEL_BY_NAME.set('proposals', '작업함');
+  LABEL_BY_NAME.set('knowledge', '기관 아카이브 검색');
 
   router.TITLE_SUFFIX = TITLE_SUFFIX;
   router.NAMES = Object.freeze(Array.from(LABEL_BY_NAME.keys()));
