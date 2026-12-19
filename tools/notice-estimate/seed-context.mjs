@@ -40,6 +40,13 @@ export function renderContext({ rows, hashes }, version = '120') {
     + `-- Context rows: ${rows.length}; NOTICE_OBSERVATION remains unchanged.\n`
     + rows.map(({ id, expiry }) => `UPDATE INSTITUTIONS SET CONTRACT_EXPIRY='${expiry}' WHERE INSTITUTION_ID='${id}' AND CONTRACT_EXPIRY IS NULL;`).join('\n') + '\n';
 }
+// An applied artifact keeps the hashes of its original input revision. Later UI-only
+// edits may change file hashes without changing any SQL value; never rewrite it.
+export function sameContextStatements(existing, generated) {
+  const body = s => String(s).replace(/\r\n/g, '\n').split('\n')
+    .filter(line => !/^\s*--/.test(line) && line.trim()).map(line => line.trim()).join('\n');
+  return body(existing) === body(generated);
+}
 export function main(args) {
   if (args[0] !== '--write' || !(args.length === 1 || args.length === 3 && args[1] === '--number')) throw new Error('Usage: node tools/notice-estimate/seed-context.mjs --write [--number NNN]');
   const version = args[2] || '120', data = loadContext(), sql = renderContext(data, version);
@@ -47,10 +54,11 @@ export function main(args) {
     const dir = path.join(ROOT, `kgi-ggreport-web/src/main/resources/db/${dialect}`);
     const name = `${version}_seed_notice_context.sql`, target = path.join(dir, name);
     if (readdirSync(dir).some(n => n.startsWith(version + '_') && n !== name)) throw new Error('Migration number already used');
-    if (existsSync(target) && readFileSync(target, 'utf8').replace(/\r\n/g, '\n') !== sql) throw new Error('Never rewrite an existing migration; choose a new --number');
-    return target;
+    const exists = existsSync(target);
+    if (exists && !sameContextStatements(readFileSync(target, 'utf8'), sql)) throw new Error('Never rewrite an existing migration; choose a new --number');
+    return { target, exists };
   });
-  targets.forEach(target => writeFileSync(target, sql));
-  console.log(`Wrote paired context migration (${data.rows.length} rows); no observation seeds.`);
+  targets.filter(t => !t.exists).forEach(t => writeFileSync(t.target, sql, { flag: 'wx' }));
+  console.log(`Prepared paired context migration (${data.rows.length} rows); preserved ${targets.filter(t => t.exists).length} existing artifacts; no observation seeds.`);
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) main(process.argv.slice(2));

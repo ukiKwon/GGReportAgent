@@ -1041,7 +1041,7 @@
 - 자세히: handoff/agents/runs/2026-12-18_cloud_NEXT206_implementation.md, tools/notice-estimate/README.md. 이전 표본 조사 handoff/agents/runs/2026-12-17_cloud_NEXT206_samples.md. 사용자 시험은 기존 Cloud 묶음 문서에 누적.
 
 ### 208. [담당: 메인(나라장터 재수집) → data-auditor(sonnet) → planner] '담당자 확인 필요' 18곳 후속 — 12-16 (14·79 후속)
-- Cloud208 후속(12-18): 대상은 비지자체18+지자체18(하동별도), 공고27개/차수별28참조. G2B설정없어 실제API호출0; 공식페이지4요청은프록시CONNECT403, 나머지14미조회. 신규확인결과0,제품값변경0,208완료아님. 기존raw없이명시공고를조회할도구·대상생성기·기관동일성/차수/계약구분검증준비. Python29+Node3통과,전체collector297통과/10skip/기존TLS fixture1단독실패. 설정있는PC/Cloud설정방식질문답대기. handoff/agents/runs/2026-12-18_cloud_NEXT208_audit.md, tools/notice-results/README.md 참조.
+- Cloud208 후속(12-18): 대상은 비지자체18+지자체18(하동별도), 공고27개/차수별28참조. G2B설정없어 실제API호출0; 공식페이지4요청은프록시CONNECT403, 나머지14미조회. 신규확인결과0,제품값변경0,208완료아님. 기존raw없이명시공고를조회할도구·대상생성기·기관동일성/차수/계약구분검증준비. Python29+Node3통과,전체collector297통과/10skip/기존TLS fixture1단독실패. 사용자가 API 키를 직접 확인하기로 함. 실제 조회는 사용자 확인 후 재개하며 지금 보류. 접속정책403도 별도 해소 필요. handoff/agents/runs/2026-12-18_cloud_NEXT208_audit.md, tools/notice-results/README.md 참조.
 - 현재: 웹·뉴스 재검색(12-16)으로 결과를 확인하지 못한 곳이 있다 — 지자체 18곳(광명·오산·하남·가평·양평·삼척·양양·부여·정읍·진안·목포·담양·해남·경주·영천·문경·경산·청송, 하동은 차기 공고 진행 중)과 비지자체 18곳. 화면에는 '담당자 확인 필요'·[뉴스 기사]로 표시(7d824034). 마감 지난 순: 특구재단·한국체대(12-08)·섬진흥원(12-04)·영월의료원·강원과학관(12-01).
 - 다음 한 걸음: ①메인이 나라장터 개찰·낙찰을 다시 수집(collector results) → data-auditor가 비지자체 낙찰자 대조 ②지자체는 NEXT 209(eminwon)와 지방재정365 '금고 협력사업비 공개'(약정 개시 30일 안, 2027-01-30경)로 재조사 ③planner가 확인 대상 선별 기준·기관명 완전 일치 규칙(KEIT↔KISTEP 혼입 방지) 정함.
 - 자세히: handoff/agents/data-auditor/2026-12-16_1236_acd8e77e.md(비지자체 18), 1318_a3b2096b.md(9곳), 1316_adb8d427.md(7곳), 1316_a884c62d.md(8곳), 1317_af2002f5.md(7곳), handoff/agents/pm/ 12-16 푸시 전 정리 보고.
@@ -1055,7 +1055,8 @@
 - 현재: 사용자 결정(12-16): 원문 없는 값 '[AI 추정·뉴스 기사]', 행정안전부 CSV는 '행정안전부 지방재정365', 못 찾으면 '담당자 확인 필요'. 지금은 sources 문장 안의 글자라 화면에서 거르거나 집계 불가. 표기도 `[뉴스 기사]`/`[AI 추정·뉴스 기사]`·굵게 유무가 섞임(cleaner 12-16).
 - 12-16 추가 결정: '검색 추정'과 '뉴스 기사'는 같은 것으로 보고 이름을 '뉴스 검색'(노랑)으로 통일, '[AI 추정·뉴스 기사]'는 '[AI 추정]'(파랑)으로. 기사로만 확인한 '국민은행 수성'은 은행 이름 왼쪽 태그(지금 kb-verified.js 3곳에 '[검색 추정]'으로 임시 적용, 커밋 7bec8aa6). 시안 docs/design/2026-12-16_출처태그_시안.html.
 - **12-18 결정·적용 완료(ea59a474·44ee103c·9f681a65·4186c145·216b8c5c)**: 출처 태그 A안('국민은행 확정' 칩 같게, 소식 문구에만 [뉴스 검색]노랑/[AI 추정]파랑), 색 시안 그대로, 'AI 추정' 한 이름(이력·뉴스 기사 전망 모두 근거, 출처 항상 표시), 'AI 추측'→'AI 추정', 모든 외부 출처 링크 클릭 복사+toast. Q-2026-11-19-47 done. 규칙 docs/화면규칙/00_공통.md.
-- 남은 일: ①frontend/data 문구 일괄 치환(`[AI 추정·뉴스 기사]`→`[AI 추정]` 18곳+비지자체 3·kb-verified 8, `[뉴스 기사]`·`[검색 추정]`→`[뉴스 검색]`; 렌더가 옛 표시를 읽어 급하지 않음) ②kb-verified.js 기사 주소 없는 next 항목(12·20행 등) 보강(사용자 자료) ③확신도 별도 칸 분리는 A안으로 필요 줄어 보류.
+- 12-19 Cloud 통합: frontend/data의 옛 태그를 뉴스 검색/AI 추정으로 치환하고 CONFIRM_BASE 중복 문구를 정리했다. 기존 은행·날짜·상태는 유지, 사실별 메타데이터는 감사용으로만 남기고 새 표시 칸은 만들지 않았다. fetch에서 확인한 사용자 A안과 외부 주소 클릭 복사 결정을 보존했다.
+- 남은 일: kb-verified.js 기사 주소 없는 next 항목의 실제 출처 주소 보강(사용자 자료). 주소를 추측해 만들지 않는다. 확신도 별도 칸 분리는 A안에 따라 보류. 자세히 handoff/agents/runs/2026-12-19_cloud_NEXT210_implementation.md.
 - 자세히: handoff/agents/security/ 12-16 PUSH-GATE 보고(하 1건: 문장 속 URL 링크 안 됨), handoff/agents/data-auditor/2026-12-16_1317_af2002f5.md 이관 메모, NEXT 206.
 
 ### 211. [담당: planner(opus) → data-auditor → frontend-dev] 낡은 레코드 자동 종료 규칙 (12-16)
@@ -1089,6 +1090,8 @@
 - **다음 한 걸음**: ①다음 주 시연 PC에서 `kgi-ggreport-web/tools/demo/README_archive_demo.md` 순서(백업→121→dry-run→apply→예시 답→설정 3키→Ollama 응답 측정, 확인 질문 3개는 기관 거르기 먼저) ②**security 후속**: N-1(중) 운영 설정에 `archive.require-verified=false`가 들어와도 막는 가드(ConfigEnvsSafetyTest 또는 ArchiveSettings 강제 true)—시연 PC 적용 전 처리 권장, N-2·N-3 `/search` Content-Type 검사·본문 상한, N-6 out-local·local 로그 레벨(ArchiveMapper INFO), N-5 패널 간격, 옛 무인증 `/institutions/{id}/chat`(운영 꺼짐 상태에서 열려 있음) ③남은 P3: qa F4~F7·F10·F11·F13, design P2-2 첫 화면 시연 띠·칩 색(파랑 유지 여부 질문 보류)·`#/ai-chat` 주소 ④ArchiveLlm(Ollama 연결)은 backend-dev(opus) 설계 → security(M-4 프롬프트 주입·M-6 reserve 공유) → 구현, 12-23 이후 ⑤사용자 답 대기 `Q-2026-12-18-archive-09~15`(13·15는 시연 PC 세팅 전에 다시 묻기). 한계: 회의록 화자는 '참석자 N', 끝난 건에는 메모 불가.
 - **cleaner 후속(12-18)**: ①`collector/heads/heads.json`이 추적 중인데 `.gitignore`(`**/heads.json`, security 11-26)와 충돌 — 기관장 인물 정보라 security 판정 후 `git rm --cached` 검토(오늘 푸시엔 안 들어감, 이전 커밋 2c382bb9 등) ②옛 chat.js·knowledge.js·`chat.test.js`·`knowledge.test.js`·`#doc-modal`·`frontend/index_*_backup.html` 6개 제거(archive-14 '옛 지식 검색 권한' 답 뒤, dlg.test.js·archive.test.js 단언 수정, NEXT 221 ⑥ 갱신) ③`archive-demo-answers.json`(추적 정본)에는 기관 ID를 채우지 말고 `.demo.json`에만 ④옛 `/institutions/{id}/chat` 백엔드 호출 0건 — 유지·삭제 판정(backend-dev) ⑤'아카이브' 용어(완료 아카이브 `ArchiveService` vs 기관 검색)·탭 키 `chat` 이름 정리(기획) ⑥`.playwright-mcp/` 500여 개는 사용자 승인 뒤 삭제 후보(복구 불가)
 - **자세히**: 규칙 `docs/화면규칙/기관 아카이브 검색.md`, 문안 `handoff/agents/planner/2026-12-18_1658_a8e5d3ad.md`, 서버 설계 `handoff/agents/backend-dev/2026-12-18_1511_a56a7d4a.md`, 보안 `handoff/agents/security/2026-12-18_1518_aa136388.md`(설계)·PUSH-GATE 보고(같은 날 최신), QA `handoff/agents/qa-verifier/2026-12-18_1726_a13ef8bf.md`, 디자인 `handoff/agents/design-reviewer/2026-12-18_1724_a5194b75.md`, 시험 안내 `docs/시험안내/2026-12-18_1800_main_기관아카이브검색.html`, 시안 `docs/design/2026-12-18_기관아카이브검색_시안.html`.
+
+- 12-19 Cloud 푸시 통합 검증: 원격121_archive_query.sql에 apply-mysql.mjs SCHEMA_PROBES 검사가 없어 관련 도구78건 중1건 실패. SQL·도구·시험은 원격과 동일하며 실행/자동적용하지 않았다. MySQL/Oracle121 구조에 맞는 적용 검사 보강은 이 항목 후속이다. 기록 handoff/agents/runs/2026-12-19_cloud_NEXT210_implementation.md.
 
 ### 214. 대리 Z 시연 작업함 목록 정리 — 구현 완료, 원래 PC 적용 대기
 - 현재: 로컬 한 계정 시연 옵션으로 우리 팀 목록을 내 준비 현황의 공공 소관 동일 건·기관에 맞춘다. 기본OFF. 실제 작업·이력·데이터 삭제/변경 없음. 전체Java4775건 실패0(5건 건너뜀)·프런트3211·도구4 통과, 독립 보안·UI 정적 검토 완료.

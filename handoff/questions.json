@@ -12930,10 +12930,10 @@
         "사용 가능한 설정이 없음"
       ],
       "recommend": "",
-      "status": "open",
-      "answer": "",
-      "answeredAt": "",
-      "appliedRef": ""
+      "status": "answered",
+      "answer": "사용자가 API 키를 직접 확인하기로 함. 208 실제 조회는 보류하고 미완료 범위·재개 절차를 기록. 키 사용 가능 여부와 설정 완료는 아직 미확인.",
+      "answeredAt": "2026-12-19T09:25+00:00",
+      "appliedRef": "handoff/agents/runs/2026-12-18_cloud_NEXT208_audit.md"
     }
   ]
 }
