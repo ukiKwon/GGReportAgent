@@ -1,3 +1,11 @@
+## 2026-12-18 Cloud NEXT208 — 조회 준비 완료, 실제 조회 설정 대기
+- 사용자208진행. 비지자체18/지자체18 대상과 공고27개(차수별28참조)를 확정했다. 하동은 새 공고 진행 중으로 별도보류. 기업/기관 유사명·공고 차수·현재 회차를 섞지 않는다.
+- API주소/인증키 설정 없음, 호출0회. 공개공식페이지4건 실제 요청은 모두 프록시 CONNECT403 차단. 나머지14비지자체페이지는 미조회다. 새 낙찰/계약확인0,제품데이터변경0. 208완료로 닫지 않는다.
+- 기존raw없이명시공고를조회할 collector/target_audit.py와 tools/notice-results/build-targets.mjs 준비. 기본오프라인/명시적execute,코드+기관명+번호+차수 일치,다른차수fallback차단,낙찰과계약구분. current_round_verified=false 유지,제품상태자동반영없음.
+- Python관련29+Node3통과,독립security/QA차단0. 전체collector는297통과/10건너뜀/기존TLS hostname fixture1실패(단독재현),검증을약화해통과시키지않았다.
+- 답대기: 기존시연PC에수집설정이있는지/클라우드보안설정추가가능한지 비동기질문. 키는채팅/Git에보내지않는다. Cloud계속시 G2B_ENDPOINT_URL/G2B_SERVICE_KEY와apis.data.go.kr 등인터넷허용목록을설정화면에서적용해야한다. 네트워크/TLS우회없음.
+- 이어갈자료 handoff/agents/runs/2026-12-18_cloud_NEXT208_audit.md, tools/notice-results/README.md. 산출물 /workspace/ggreport-project-review/208/. 실제조회가능해지면28참조조회→기관/현회차수동검수→확인된값만별도반영. 서버/DB/브라우저기동·푸시없음. 아래블록은과거기록이다.
+
 ## 2026-12-18(금) main 기관 아카이브 검색 마무리 — 가장 먼저 읽기
 - 커밋: 서버 7d2c180d·288b6352(QA 반영) / 화면 5e0fbd81·090adf36(디자인·QA 반영) / 적재 도구 e7a694fe / 규칙집·장부 1d2e827a·870fd59b. 시험 안내 docs/시험안내/2026-12-18_1800_main_기관아카이브검색.html. 서버 변경 → 8080 재기동. 이 PC(개발 PC)는 DB 121 적용(`node tools/db/apply-mysql.mjs`)과 `config/application.properties`에 `ggreport.archive.enabled=true`·`ggreport.archive.require-verified=false` 추가가 필요(안 하면 /archive 404). 시연 데이터는 이 PC에 없음.
 - 정한 것(12-18): 메뉴는 '기관 아카이브 검색' 하나(chat 키 재사용), 권한 밖은 없는 것처럼, 원문+앞뒤 기록 패널, 시연은 실제 기관 이름+'[시연 가상]'·미리 만든 예시 답, 이 PC는 개발 PC(스크립트만 만들고 적용은 다음 주 시연 PC), 모델 gemma4:12b(exaone3.5:7.8b는 시연 PC에서 비교).

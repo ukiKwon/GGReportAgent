@@ -1041,6 +1041,7 @@
 - 자세히: handoff/agents/runs/2026-12-18_cloud_NEXT206_implementation.md, tools/notice-estimate/README.md. 이전 표본 조사 handoff/agents/runs/2026-12-17_cloud_NEXT206_samples.md. 사용자 시험은 기존 Cloud 묶음 문서에 누적.
 
 ### 208. [담당: 메인(나라장터 재수집) → data-auditor(sonnet) → planner] '담당자 확인 필요' 18곳 후속 — 12-16 (14·79 후속)
+- Cloud208 후속(12-18): 대상은 비지자체18+지자체18(하동별도), 공고27개/차수별28참조. G2B설정없어 실제API호출0; 공식페이지4요청은프록시CONNECT403, 나머지14미조회. 신규확인결과0,제품값변경0,208완료아님. 기존raw없이명시공고를조회할도구·대상생성기·기관동일성/차수/계약구분검증준비. Python29+Node3통과,전체collector297통과/10skip/기존TLS fixture1단독실패. 설정있는PC/Cloud설정방식질문답대기. handoff/agents/runs/2026-12-18_cloud_NEXT208_audit.md, tools/notice-results/README.md 참조.
 - 현재: 웹·뉴스 재검색(12-16)으로 결과를 확인하지 못한 곳이 있다 — 지자체 18곳(광명·오산·하남·가평·양평·삼척·양양·부여·정읍·진안·목포·담양·해남·경주·영천·문경·경산·청송, 하동은 차기 공고 진행 중)과 비지자체 18곳. 화면에는 '담당자 확인 필요'·[뉴스 기사]로 표시(7d824034). 마감 지난 순: 특구재단·한국체대(12-08)·섬진흥원(12-04)·영월의료원·강원과학관(12-01).
 - 다음 한 걸음: ①메인이 나라장터 개찰·낙찰을 다시 수집(collector results) → data-auditor가 비지자체 낙찰자 대조 ②지자체는 NEXT 209(eminwon)와 지방재정365 '금고 협력사업비 공개'(약정 개시 30일 안, 2027-01-30경)로 재조사 ③planner가 확인 대상 선별 기준·기관명 완전 일치 규칙(KEIT↔KISTEP 혼입 방지) 정함.
 - 자세히: handoff/agents/data-auditor/2026-12-16_1236_acd8e77e.md(비지자체 18), 1318_a3b2096b.md(9곳), 1316_adb8d427.md(7곳), 1316_a884c62d.md(8곳), 1317_af2002f5.md(7곳), handoff/agents/pm/ 12-16 푸시 전 정리 보고.
