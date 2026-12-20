@@ -12964,7 +12964,7 @@
       "source": "manual-backfill",
       "id": "Q-2026-12-18-archive-15",
       "summary": "질문 문장 속 기간('작년' 등)이 거르기에 안 걸리는 한계",
-      "status": "answered",
+      "status": "done",
       "options": [
         "한계 수용, 시연 질문은 기간 칸 사용",
         "기간 낱말이 있으면 띠로 안내",
@@ -12973,7 +12973,8 @@
       "recommend": "한계 수용, 시연 질문은 기간 칸 사용",
       "note": "12-20 사용자가 예시 설명 요청 — 다시 물음",
       "answer": "[12-20 사용자] LLM 검색이므로 거르기 칸(기관·종류·기간) 자체가 필요 없다. 작년은 오늘 날짜 기준 전년으로 해석. — 아카이브 LLM 3단계(설계 중)에서 반영",
-      "answeredAt": "2026-12-20"
+      "answeredAt": "2026-12-20",
+      "appliedRef": "0a477f1e·5a1f7e5c"
     },
     {
       "id": "Q-2026-12-18-cloud-208-g2b-access",
@@ -13058,32 +13059,36 @@
       "summary": "아카이브 AI 답 모델",
       "askedAt": "2026-12-20",
       "source": "manual-backfill",
-      "status": "answered",
-      "answer": "권장 ⓐ exaone3.5:7.8b (llm-model 빈 값=기본)"
+      "status": "done",
+      "answer": "권장 ⓐ exaone3.5:7.8b (llm-model 빈 값=기본)",
+      "appliedRef": "fe89ee09"
     },
     {
       "id": "Q-2026-12-20-ai-demo",
       "summary": "예시 질문 3개도 AI가 답할지",
       "askedAt": "2026-12-20",
       "source": "manual-backfill",
-      "status": "answered",
-      "answer": "권장 ⓐ 예시 질문은 미리 만든 답 유지(demo-answers=true), 나머지만 AI"
+      "status": "done",
+      "answer": "권장 ⓐ 예시 질문은 미리 만든 답 유지(demo-answers=true), 나머지만 AI",
+      "appliedRef": "fe89ee09"
     },
     {
       "id": "Q-2026-12-21-ai-wait",
       "summary": "AI 답 대기 방식",
       "askedAt": "2026-12-21",
       "source": "manual-backfill",
-      "status": "answered",
-      "answer": "ⓑ AI 답이 올 때까지 기다림(경과 시간 표시) + 모델 미리 불러오기 요청"
+      "status": "done",
+      "answer": "ⓑ AI 답이 올 때까지 기다림(경과 시간 표시) + 모델 미리 불러오기 요청",
+      "appliedRef": "5a1f7e5c"
     },
     {
       "id": "Q-2026-12-21-lastyear",
       "summary": "작년 금고 선정 결과의 범위",
       "askedAt": "2026-12-21",
       "source": "manual-backfill",
-      "status": "answered",
-      "answer": "ⓑ 작년에 유효했던 약정 모두, 시작 연도 밝힘. 기관 특정 안 되면 후속 질문(multi-turn)"
+      "status": "done",
+      "answer": "ⓑ 작년에 유효했던 약정 모두, 시작 연도 밝힘. 기관 특정 안 되면 후속 질문(multi-turn)",
+      "appliedRef": "5a1f7e5c"
     }
   ]
 }
