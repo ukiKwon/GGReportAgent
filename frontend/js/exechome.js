@@ -267,7 +267,17 @@
     if (e.attend_dept_head !== 'ATTEND' || !names.length) return attendHtml(e.attend_dept_head);
     return '<span class="eh-yes" title="' + E(names.join(', ')) + '" aria-label="참석 부서 ' + E(names.join(', ')) + '">' + E(names.length === 1 ? names[0] : names[0] + ' 외 ' + (names.length - 1)) + '</span>';
   }
-  function eventRowHtml(e, g, idx, today) {
+  // 비고 칸(12-20 사용자): 제안발표(PT) 줄에만 PT 담당자 이름('첫 이름 외 n', 전체는 title·화면 낭독용 글). 그 밖의 줄·0명·칸 제한 줄은 빈 칸('—'는 참석 미선택 뜻이라 쓰지 않는다).
+  // state = 응답 본문 pt_owner_state — 'unknown'이면 PT 줄만 '확인 불가'. 이름은 모두 E()로 이스케이프한다. eventsched.js도 이 한 곳을 쓴다.
+  eh.ptRemarkCell = function (e, state) {
+    if (str(e && e.event_cd) !== 'PT') return '<td class="evs-rmk"></td>';
+    if (state === 'unknown') return '<td class="evs-rmk"><span class="mut">확인 불가</span></td>';
+    const n = (Array.isArray(e.pt_owner_names) ? e.pt_owner_names : []).map(str).filter(Boolean);
+    if (!n.length) return '<td class="evs-rmk"></td>';
+    return '<td class="evs-rmk"><span class="eh-rmk"' + (n.length > 1 ? ' title="' + E(n.join(', ')) + '"' : '') + ' aria-hidden="true">' + E(n[0]) +
+      (n.length > 1 ? ' <span class="eh-more">외 ' + (n.length - 1) + '</span>' : '') + '</span><span class="sr-only">PT 담당자 ' + E(n.join(', ')) + '</span></td>';
+  };
+  function eventRowHtml(e, g, idx, today, ptState) {
     const id = str(e.bid_case_id), d = g.date, past = !!d && d < today, cx = e.event_status === 'CANCELLED';
     let dcell = '';
     if (idx === 0) {
@@ -281,7 +291,7 @@
     const label = E(pick(eh.EVENT_LABEL, str(e.event_cd)) || e.event_cd) + (cx ? ' <span class="rs-chip none">취소</span>' : '');
     const who = eh.whoText(e.assignee_names);
     return '<tr' + (ID_RE.test(id) ? ' data-eh-row="' + esc(id) + '"' : '') + (cx ? ' class="cx"' : '') + '>' + dcell + '<td>' + tm + '</td><td class="eh-nw">' + label + '</td><td>' + nameBtn(id, e.institution_name) +
-      (who ? '<span class="eh-who">담당 ' + E(who) + '</span>' : '') + '</td><td>' + pl + '</td><td>' + attendHtml(e.attend_ceo) + '</td><td>' + attendHtml(e.attend_exec_head) + '</td><td>' + deptAttendHtml(e) + '</td></tr>';
+      (who ? '<span class="eh-who">담당 ' + E(who) + '</span>' : '') + '</td><td>' + pl + '</td><td>' + attendHtml(e.attend_ceo) + '</td><td>' + attendHtml(e.attend_exec_head) + '</td><td>' + deptAttendHtml(e) + '</td>' + eh.ptRemarkCell(e, ptState) + '</tr>';
   }
   // v = {kind, mine(null=자동), pastEx, evDir}. events = /exec-home/events 응답.
   eh.eventsBodyHtml = function (v, events, today) {
@@ -297,14 +307,15 @@
       '<label class="eh-ck"><input type="checkbox" id="eh-pastex"' + (v.pastEx ? ' checked' : '') + '> 지난 행사는 제외</label>' +
       '<span class="eh-cnt">행사 ' + r.list.length + '건</span></div></div>';
     const head = '<thead><tr><th scope="col" rowspan="2" aria-sort="' + t[0] + '">' + sortTh('날짜', 'events', v.evDir) + '</th><th scope="col" rowspan="2">시간</th><th scope="col" rowspan="2">행사</th><th scope="col" rowspan="2">기관</th><th scope="col" rowspan="2">장소</th>' +
-      '<th scope="colgroup" colspan="3" class="eh-grp">참석</th></tr><tr><th scope="col">대표</th><th scope="col">본부장</th><th scope="col">부장</th></tr></thead>';
+      '<th scope="colgroup" colspan="3" class="eh-grp">참석</th><th scope="col" rowspan="2">비고</th></tr><tr><th scope="col">대표</th><th scope="col">본부장</th><th scope="col">부장</th></tr></thead>';
+    const ptState = str(events && events.pt_owner_state);
     const groups = eh.groupEvents(r.list, v.evDir);
     const body = groups.length ? groups.map(function (g) {
-      return '<tbody class="' + (g.date && g.date < today ? 'past' : '') + '">' + g.items.map(function (e, i) { return eventRowHtml(e, g, i, today); }).join('') + '</tbody>';
-    }).join('') : '<tbody>' + tbl.rowHtml(8, { text: '고른 조건에 맞는 행사가 없습니다.' }) + '</tbody>';
+      return '<tbody class="' + (g.date && g.date < today ? 'past' : '') + '">' + g.items.map(function (e, i) { return eventRowHtml(e, g, i, today, ptState); }).join('') + '</tbody>';
+    }).join('') : '<tbody>' + tbl.rowHtml(9, { text: '고른 조건에 맞는 행사가 없습니다.' }) + '</tbody>';
     return (events && events.truncated ? '<p class="pl-warn" role="note">' + esc(eh.TRUNC_EVENTS_MSG) + '</p>' : '') +
-      '<section class="eh-pane">' + filters + '<div class="eh-tscroll"><table class="rs-tt eh-tt eh-evt" aria-label="주요 일정. 날짜, 시간, 행사, 기관, 장소, 참석(대표·본부장·부장). 같은 날 행사는 날짜 칸을 합침">' +
-      '<colgroup><col style="width:11%"><col style="width:9%"><col style="width:14%"><col style="width:14%"><col style="width:18%"><col style="width:10%"><col style="width:10%"><col style="width:14%"></colgroup>' + head + body + '</table></div>' +
+      '<section class="eh-pane">' + filters + '<div class="eh-tscroll"><table class="rs-tt eh-tt eh-evt" aria-label="주요 일정. 날짜, 시간, 행사, 기관, 장소, 참석(대표·본부장·부장), 비고(제안발표 PT 담당자). 같은 날 행사는 날짜 칸을 합침">' +
+      '<colgroup><col style="width:10%"><col style="width:7%"><col style="width:14%"><col style="width:15%"><col style="width:16%"><col style="width:8%"><col style="width:8%"><col style="width:12%"><col style="width:10%"></colgroup>' + head + body + '</table></div>' +
       '<p class="eh-mxnote db-why">참석 칸의 — 는 아직 설정하지 않은 것입니다. 시간·장소가 비어 있으면 \'미기입\'입니다. 같은 날 행사는 날짜 칸을 합칩니다. 날짜가 지난 행사는 회색 바탕입니다.</p></section>';
   };
   // 로딩 스켈레톤(사용자 12-15): 표 머리(정렬 단추 없는 글자)는 진짜, 값 자리만 막대. 몸통에는 로딩만 둔다(0건·오류 문구와 섞지 않음).
@@ -316,11 +327,11 @@
       skel.rowsHtml(cols, 7) + '</table></div></section>';
   };
   eh.eventsLoadingHtml = function () {
-    const cols = [{ w: 0.7 }, { w: 0.6 }, { w: 0.7 }, { w: 0.7 }, { w: 0.7 }, { w: 0.4 }, { w: 0.4 }, { w: 0.5 }];
-    return skel.srHtml('주요 일정') + '<section class="eh-pane"><div class="eh-tscroll"><table class="rs-tt eh-tt eh-evt" aria-label="주요 일정. 날짜, 시간, 행사, 기관, 장소, 참석(대표·본부장·부장)">' +
-      '<colgroup><col style="width:11%"><col style="width:9%"><col style="width:14%"><col style="width:14%"><col style="width:18%"><col style="width:10%"><col style="width:10%"><col style="width:14%"></colgroup>' +
+    const cols = [{ w: 0.7 }, { w: 0.6 }, { w: 0.7 }, { w: 0.7 }, { w: 0.7 }, { w: 0.4 }, { w: 0.4 }, { w: 0.5 }, { w: 0.5 }];
+    return skel.srHtml('주요 일정') + '<section class="eh-pane"><div class="eh-tscroll"><table class="rs-tt eh-tt eh-evt" aria-label="주요 일정. 날짜, 시간, 행사, 기관, 장소, 참석(대표·본부장·부장), 비고(제안발표 PT 담당자)">' +
+      '<colgroup><col style="width:10%"><col style="width:7%"><col style="width:14%"><col style="width:15%"><col style="width:16%"><col style="width:8%"><col style="width:8%"><col style="width:12%"><col style="width:10%"></colgroup>' +
       '<thead><tr><th scope="col" rowspan="2">날짜</th><th scope="col" rowspan="2">시간</th><th scope="col" rowspan="2">행사</th><th scope="col" rowspan="2">기관</th><th scope="col" rowspan="2">장소</th>' +
-      '<th scope="colgroup" colspan="3" class="eh-grp">참석</th></tr><tr><th scope="col">대표</th><th scope="col">본부장</th><th scope="col">부장</th></tr></thead>' +
+      '<th scope="colgroup" colspan="3" class="eh-grp">참석</th><th scope="col" rowspan="2">비고</th></tr><tr><th scope="col">대표</th><th scope="col">본부장</th><th scope="col">부장</th></tr></thead>' +
       skel.rowsHtml(cols, 7) + '</table></div></section>';
   };
   eh.rangeHtml = function (scope, n) { return '보는 범위 <b>' + E(eh.scopeText(scope)) + '</b> · 목표 기관 <b>' + n + '곳</b>'; };

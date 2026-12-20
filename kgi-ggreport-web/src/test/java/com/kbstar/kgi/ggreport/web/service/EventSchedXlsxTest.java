@@ -57,6 +57,8 @@ public class EventSchedXlsxTest {
         rows.add(ev("BIZ_COMMITTEE", "2026-12-15", "14:00", "본점 12층 회의실", "노원구청", "ATTEND", "ATTEND", "ATTEND", two, "SCHEDULED", "ATTEND"));
         rows.add(ev("BOARD", "2026-12-15", "16:30", "=SUM(A1)", "노원구청", "ATTEND", "ABSENT", "UNSET", Arrays.<String>asList(), "CANCELLED", "UNSET"));
         rows.add(ev("PT", "2026-12-18", null, null, "도봉구청", "PENDING", "ATTEND", "ATTEND", Arrays.<String>asList(), "SCHEDULED", "PENDING"));
+        ((Map<String, Object>) rows.get(3)).put("pt_owner_names", Arrays.asList("C사원", "D대리"));   // 12-20 K열 '비고' — PT 줄만 이 값을 쓴다
+        ((Map<String, Object>) rows.get(2)).put("pt_owner_names", Arrays.asList("E주임"));            // PT 가 아닌 줄의 값은 엑셀에 나가지 않는다
         rows.add(ev("CEREMONY", "2027-01-08", "15:00", "교육청 본관", "서울특별시교육청", "UNSET", "UNSET", "UNSET", Arrays.<String>asList(), "SCHEDULED", "UNSET"));
         rows.add(ev("BIZ_COMMITTEE", null, null, null, "광진구청", "UNSET", "UNSET", "UNSET", Arrays.<String>asList(), "SCHEDULED", "UNSET"));
         rows.add(ev("RATE_PRE", "2026-12-20", "09:00", "숨김", "숨김기관", "UNSET", "UNSET", "UNSET", Arrays.<String>asList(), "SCHEDULED", "UNSET"));
@@ -97,7 +99,7 @@ public class EventSchedXlsxTest {
         assertEquals("조회 기간 2026-12-01 ~ 2027-02-28   행사 6건", txt(sh, 1, 0));   // 숨김 행사(RATE_PRE) 제외
         assertFalse("보는 범위는 넣지 않는다", txt(sh, 1, 0).contains("보는 범위"));
         assertEquals("2026-12-12 기준", txt(sh, 1, 7));
-        assertTrue(merged(sh, "A1:J1") && merged(sh, "A2:G2") && merged(sh, "H2:J2"));
+        assertTrue(merged(sh, "A1:K1") && merged(sh, "A2:G2") && merged(sh, "H2:K2"));
         assertEquals(30f, sh.getRow(0).getHeightInPoints(), 0.01f);
         assertEquals(6f, sh.getRow(2).getHeightInPoints(), 0.01f);
         // 2단 머리 4–5행
@@ -107,14 +109,15 @@ public class EventSchedXlsxTest {
         assertEquals("본부장", txt(sh, 4, 7));
         assertEquals("부장", txt(sh, 4, 8));
         assertEquals("수정일자", txt(sh, 3, 9));
-        assertTrue(merged(sh, "A4:A5") && merged(sh, "F4:F5") && merged(sh, "J4:J5") && merged(sh, "G4:I4"));
+        assertEquals("비고", txt(sh, 3, 10));
+        assertTrue(merged(sh, "A4:A5") && merged(sh, "F4:F5") && merged(sh, "J4:J5") && merged(sh, "K4:K5") && merged(sh, "G4:I4"));
         // 몸통: 월 묶음 → 날짜 → 행
         assertEquals("2026년 12월 (4건)", txt(sh, 5, 0));
         assertEquals("2026-12-03 (목)", txt(sh, 6, 0));
         assertEquals("2026-12-15 (화)", txt(sh, 7, 0));
         assertEquals("", txt(sh, 8, 0));
         assertTrue("같은 날 날짜 칸 세로 병합", merged(sh, "A8:A9"));
-        assertTrue(merged(sh, "A6:J6"));
+        assertTrue(merged(sh, "A6:K6"));
         assertEquals("2027년 1월 (1건)", txt(sh, 10, 0));
         assertEquals("날짜 확인 필요 (1건)", txt(sh, 12, 0));
         assertEquals("확인 필요", txt(sh, 13, 0));
@@ -129,6 +132,11 @@ public class EventSchedXlsxTest {
         assertEquals("A대리, B과장", txt(sh, 7, 4));
         assertEquals("기관영업부, 기관사업부", txt(sh, 7, 8));
         assertEquals("2026-12-10", txt(sh, 7, 9));
+        // 12-20 K열 '비고' — PT 줄만 이름, 나머지는 '—' 가 아니라 빈 칸
+        assertEquals("C사원, D대리", txt(sh, 9, 10));
+        assertEquals("", txt(sh, 7, 10));
+        assertEquals("PT 가 아닌 줄의 값은 나가지 않는다", "", txt(sh, 8, 10));
+        assertEquals("", txt(sh, 13, 10));
         // 취소 + 장소가 '=' 로 시작해도 글자 그대로
         assertEquals("이사회 (취소)", txt(sh, 8, 2));
         assertEquals("=SUM(A1)", txt(sh, 8, 5));

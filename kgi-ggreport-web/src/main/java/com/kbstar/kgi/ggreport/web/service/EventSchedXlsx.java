@@ -51,8 +51,8 @@ public final class EventSchedXlsx {
     }
     private static final String HIDDEN = "RATE_PRE";
     private static final String WD = "월화수목금토일";
-    /** 열 폭(문자 수). A 날짜 · B 시간 · C 행사 · D 기관 · E 담당 · F 장소 · G 대표 · H 본부장 · I 부장 · J 수정일자. */
-    static final int[] WIDTH = {15, 7, 18, 24, 14, 26, 7, 7, 20, 12};
+    /** 열 폭(문자 수). A 날짜 · B 시간 · C 행사 · D 기관 · E 담당 · F 장소 · G 대표 · H 본부장 · I 부장 · J 수정일자 · K 비고(12-20 PT 담당자). */
+    static final int[] WIDTH = {15, 7, 18, 24, 14, 26, 7, 7, 20, 12, 16};
     private static final int COLS = WIDTH.length;
     private static final int HEAD1 = 3, HEAD2 = 4, FIRST = 5;   // 0 기준 행 번호 = 엑셀 4·5행(머리), 6행부터 몸통
     private static final int E_L = 1, E_R = 2, E_T = 4, E_B = 8;   // 굵은 바깥 선 방향
@@ -140,7 +140,7 @@ public final class EventSchedXlsx {
             XSSFRow h1 = sh.createRow(HEAD1), h2 = sh.createRow(HEAD2);
             h1.setHeightInPoints(20f);
             h2.setHeightInPoints(20f);
-            String[] names = {"날짜", "시간", "행사", "기관", "담당", "장소", "참석", "", "", "수정일자"};
+            String[] names = {"날짜", "시간", "행사", "기관", "담당", "장소", "참석", "", "", "수정일자", "비고"};
             for (int c = 0; c < COLS; c++) {
                 int side = (c == 0 ? E_L : 0) | (c == COLS - 1 ? E_R : 0);
                 XSSFCell a = h1.createCell(c);
@@ -153,7 +153,7 @@ public final class EventSchedXlsx {
             h2.getCell(7).setCellValue("본부장");
             h2.getCell(8).setCellValue("부장");
             for (int c = 0; c < COLS; c++) {
-                if (c < 6 || c == COLS - 1) { sh.addMergedRegion(new CellRangeAddress(HEAD1, HEAD2, c, c)); }
+                if (c < 6 || c >= 9) { sh.addMergedRegion(new CellRangeAddress(HEAD1, HEAD2, c, c)); }
             }
             sh.addMergedRegion(new CellRangeAddress(HEAD1, HEAD1, 6, 8));
 
@@ -256,6 +256,7 @@ public final class EventSchedXlsx {
             dept = attend(deptCode);
         }
         String mod = ymd(e.get("modified_on"));
+        String remark = "PT".equals(cd) ? join(e.get("pt_owner_names")) : "";   // 12-20 K열 '비고' — PT 줄만 PT 담당자 이름(빈 값은 빈 칸)
         String[] v = new String[COLS];
         boolean[] red = new boolean[COLS];
         boolean[] bold = new boolean[COLS];
@@ -273,17 +274,18 @@ public final class EventSchedXlsx {
         v[7] = exec;
         v[8] = dept;
         v[9] = mod.isEmpty() ? DASH : mod;
+        v[10] = remark;
         bold[6] = "참석".equals(ceo);
         bold[7] = "참석".equals(exec);
         bold[8] = "ATTEND".equals(deptCode);
         int lines = 1;
         for (int c = 0; c < COLS; c++) {
-            boolean wrap = c == 2 || c == 3 || c == 4 || c == 5 || c == 8;
+            boolean wrap = c == 2 || c == 3 || c == 4 || c == 5 || c == 8 || c == 10;
             int side = edge(c) | (last ? E_B : 0);
             char h = c == 3 ? 'L' : 'C';
             XSSFCell cell = r.createCell(c);
             cell.setCellStyle(st.get(bold[c] ? 'B' : 'L', red[c], false, h, wrap, true, side));
-            if (c > 0 || firstOfDay) { cell.setCellValue(v[c]); }   // 같은 날 병합 칸은 첫 줄에만 값
+            if ((c > 0 || firstOfDay) && !v[c].isEmpty()) { cell.setCellValue(v[c]); }   // 빈 값(비고)은 빈 칸   // 같은 날 병합 칸은 첫 줄에만 값
             if (wrap) { lines = Math.max(lines, lineCount(v[c], WIDTH[c])); }
         }
         r.setHeightInPoints(lines <= 1 ? 20f : 20f + 14f * (lines - 1));

@@ -80,8 +80,9 @@ public class MapperStatementBindingTest {
      * + 케이스 이력 1개(CaseHistoryMapper — 사유: 새 Mapper 추가, 2026-12-14).
      * + 오늘 할 일 별 1개(TodayPinMapper — 111, 2026-12-14).
      * + 기관 아카이브 검색 1개(ArchiveMapper — 121, 2026-12-18).
+     * + PT 담당자 1개(PtOwnerMapper — 122, 2026-12-20).
      */
-    private static final int EXPECTED_MAPPER_COUNT = 56;
+    private static final int EXPECTED_MAPPER_COUNT = 57;
 
     @Autowired
     private SqlSessionFactory sqlSessionFactory;

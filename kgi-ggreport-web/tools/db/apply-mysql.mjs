@@ -323,6 +323,11 @@ export const SCHEMA_PROBES = {
     hasColumns('ARCHIVE_QUERY_CITE', ['ROW_ID','QUERY_ID','CITE_NO','KIND_CD','REF_KEY','SHOWN_CD','SHOWN_AT']),
     hasColumns('ARCHIVE_ACT', ['ACT_ID','QUERY_ID','KIND_CD','REF_KEY','ACTION_CD','OUTCOME','ACTOR_EMP_NO','EMP_VERIFIED','SCREEN_ID','BUTTON_ID','UI_VALID','LOGGED_AT']),
     hasIndex('ARCHIVE_QUERY', 'IDX_AQ_EMP'), hasIndex('ARCHIVE_QUERY_CITE', 'IDX_AQC_QID'), hasIndex('ARCHIVE_ACT', 'IDX_AQA_ACTOR')),
+  // 122 PT 담당자(사용자 12-20) — 표 2개 + 칸 전부 + 인덱스
+  '122': probe(hasTables(['BID_PT_OWNER', 'BID_PT_OWNER_LOG']),
+    hasColumns('BID_PT_OWNER', ['BID_CASE_ID','EMP_NO','ACTIVE_YN','ADDED_BY','ADDED_AT','REMOVED_BY','REMOVED_AT']),
+    hasColumns('BID_PT_OWNER_LOG', ['LOG_ID','BID_CASE_ID','ACTION_CD','TARGET_EMP_NO','ACTOR_EMP_NO','EMP_VERIFIED','SCREEN_ID','BUTTON_ID','UI_VALID','CAUSE_CD','LOGGED_AT']),
+    hasIndex('BID_PT_OWNER', 'IDX_BPO_EMP'), hasIndex('BID_PT_OWNER_LOG', 'IDX_BPOL_CASE')),
 };
 
 /** versions → { targets(파일), skipped(이미 기록), errors }. 파일 없음·검사 없음은 errors. */

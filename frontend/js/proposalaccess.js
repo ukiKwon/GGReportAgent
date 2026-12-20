@@ -51,6 +51,12 @@
       asgRo: '제안서 작성·파일 공유는 작업함에서 합니다'
     },
     cols: { kind: '업무', org: '소속', name: '이름', lead: '승인할 사람', inst: '기관', role: '내 역할', state: '상태', at: '배정일', target: '대상', approver: '결재자' },
+    // PT 담당자 추가 창(12-20, design-reviewer 2026-12-20_2137 ①): 같은 좌우 두 목록 창을 kind 'pt'로 다시 쓴다. 결재·건너뛰기·구분 없음. 구획 쪽 문구는 preptask T.p4.pto*.
+    pto: {
+      title: 'PT 담당자 추가', right: '추가할 명단', go: function (n) { return 'PT 담당자로 추가 (' + n + '명)'; },
+      discard: 'PT 담당자 추가를 저장하지 않고 닫습니다.', noCand: '고를 수 있는 직원이 없습니다.',
+      pickMax: function (max, room) { return 'PT 담당자는 한 건에 최대 ' + max + '명입니다. 지금 ' + Math.max(0, room) + '명까지 더 고를 수 있습니다.'; },
+    },
   };
   pa.KIND = { IT: '전산', DS: '디자인' };
   pa.PHASE_SEC = { bid: 'prep', prep: 'proposal', agree: 'after' };   // 구간 키(preptask.PHASES) → access.sections 키
@@ -85,6 +91,12 @@
   pa.releaseUrl = function (id, emp) { return '/bidcases/' + enc(id) + '/proposal-assignees/' + enc(emp); };
   pa.viewUrl = function (id) { return '/bidcases/' + enc(id) + '/view-requests'; };
   pa.MY_CASES_URL = '/me/proposal-cases';
+  // PT 담당자(12-20): GET·POST 같은 주소, 빼기는 …/remove(사번은 경로가 아니라 본문 {"emp_no":…}). 화면 prep_detail + 버튼 pt_owner_open|pt_owner_add|pt_owner_del.
+  pa.ptOwnersUrl = function (id) { return '/bidcases/' + enc(id) + '/prep/pt-owners'; };
+  pa.ptOwnersRemoveUrl = function (id) { return '/bidcases/' + enc(id) + '/prep/pt-owners/remove'; };
+  pa.PTO_UI = { open: 'pt_owner_open', add: 'pt_owner_add', del: 'pt_owner_del' };
+  pa.ptAddBody = function (emps) { return { emp_nos: arr(emps).map(str) }; };
+  pa.ptDelBody = function (emp) { return { emp_no: str(emp) }; };
   // 화면 id 짝(서버 ItAssignUiIds): 화면 prep_detail + 버튼 proposal_assign(목록·요청)·proposal_release·view_request
   pa.UI = { screen: 'prep_detail', list: 'proposal_assign', assign: 'proposal_assign', release: 'proposal_release', view: 'view_request' };
   pa.viewBody = function (secCd, reason, skip) {
@@ -147,6 +159,19 @@
       can_request: j.can_request === true, skip: j.approval_skip_available === true, max: max > 0 ? Math.floor(max) : pa.MAX_DEFAULT,
     };
   };
+  // PT 담당자 창 응답 GET …/prep/pt-owners { owners[{emp_no,name,org_label}], candidates[…], max } → 담당자 창이 쓰는 d 모양. 모양이 다르면 null.
+  // 결재가 없어 pending은 비고, 모두 고를 수 있다(resolved). 후보에 부서가 따로 없어 부서 거르기는 소속(org_label) 글자로 한다.
+  pa.parsePtOwners = function (j) {
+    if (!j || typeof j !== 'object' || !Array.isArray(j.owners) || !Array.isArray(j.candidates)) return null;
+    const max = Number(j.max);
+    const one = function (x) { return { emp_no: str(x.emp_no), name: str(x.name), org_label: str(x.org_label), kind_cd: '', approver_name: '', resolved: true, dept_cd: '', dept_name: str(x.org_label) }; };
+    return {
+      assignees: j.owners.filter(function (x) { return x && x.emp_no != null; }).map(one),
+      pending: [],
+      candidates: j.candidates.filter(function (x) { return x && x.emp_no != null; }).map(one),
+      can_request: true, skip: false, max: max > 0 ? Math.floor(max) : pa.MAX_DEFAULT,
+    };
+  };
   // 고를 수 있는 후보: 이미 배정된 사람·결재 대기 중(이름 대조)인 사람·승인할 사람이 없는 사람은 고르지 못한다.
   // → [{ c, off: ''|'wait'|'nolead' }] (이미 배정된 사람은 목록에서 뺀다)
   pa.candidateRows = function (d) {
@@ -162,7 +187,7 @@
   // ── 담당자 추가 창(좌우 두 목록, 12-11) 상태·규칙 ───────────────────
   // add = { q, dept, lsel(왼쪽 체크), right(오른쪽 명단 emp_no, 옮긴 순서), rsel(오른쪽 체크), confirm, skip, err, d }
   pa.DEPT_NONE = '__none__';
-  pa.newAdd = function () { return { q: '', dept: '', lsel: [], right: [], rsel: [], confirm: false, skip: false, err: '', d: null }; };
+  pa.newAdd = function (kind) { return { q: '', dept: '', lsel: [], right: [], rsel: [], confirm: false, skip: false, err: '', d: null, kind: kind === 'pt' ? 'pt' : '' }; };
   pa.deptList = function (d) {
     const seen = {}, names = []; let none = false;
     pa.candidateRows(d).forEach(function (r) {
@@ -207,7 +232,7 @@
     const take = fresh.slice(0, room);
     add.right = arr(add.right).concat(take);
     add.lsel = [];
-    add.err = dup ? pa.T.xDup : (take.length < fresh.length ? pa.T.pickMax(d.max) : '');
+    add.err = dup ? pa.T.xDup : (take.length < fresh.length ? (add.kind === 'pt' ? pa.T.pto.pickMax(d.max, room) : pa.T.pickMax(d.max)) : '');
     return take.length;
   };
   pa.moveLeft = function (add) {
@@ -426,46 +451,47 @@
 
   // ── 담당자 추가 창(좌우 두 목록) 마크업 ──
   function xLead(r) { return r.off === 'wait' ? '<span class="pa-gray">' + esc(pa.T.asgWaiting) + '</span>' : (r.off === 'nolead' ? '<span class="pa-gray">' + esc(pa.T.asgNoLead) + '</span>' : esc(r.c.approver_name)); }
-  function xRow(r, act, on) {
+  function xRow(r, act, on, isPt) {
     const c = r.c, off = !!r.off, cls = off ? 'is-off' : ((on ? 'is-on' : '') + (r.added ? ' is-added' : '')).trim();
     return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td class="pa-chk-c"><input type="checkbox" data-act="' + act + '" data-emp="' + esc(c.emp_no) + '" aria-label="' + esc(c.name + ' 선택') + '"' + (off ? ' disabled' : '') + (on && !off ? ' checked' : '') + '></td>' +
-      '<td>' + (c.org_label || c.dept_name ? esc(c.org_label || c.dept_name) : '—') + '</td><td>' + esc(c.name) + (r.added ? ' <span class="pa-gray pa-xadded">' + esc(pa.T.xAdded) + '</span>' : '') + '</td><td>' + kindChip(c.kind_cd) + '</td><td>' + xLead(r) + '</td></tr>';
+      '<td>' + (c.org_label || c.dept_name ? esc(c.org_label || c.dept_name) : '—') + '</td><td>' + esc(c.name) + (r.added ? ' <span class="pa-gray pa-xadded">' + esc(pa.T.xAdded) + '</span>' : '') + '</td>' +
+      (isPt ? '' : '<td>' + kindChip(c.kind_cd) + '</td><td>' + xLead(r) + '</td>') + '</tr>';   // PT 담당자 창은 구분·승인할 사람 열이 없다(결재 없음)
   }
-  function xTable(label, allId, allAct, allOn, allDis, body) {
+  function xTable(label, allId, allAct, allOn, allDis, body, isPt) {
     const T = pa.T;
     return '<div class="pa-xscroll"><table class="pa-tbl" aria-label="' + esc(label) + '"><caption class="sr-only">' + esc(label) + '</caption><thead><tr><th class="pa-chk-c"><input type="checkbox" id="' + allId + '" data-act="' + allAct + '" aria-label="' + esc(label + ' 모두 선택') + '"' + (allOn ? ' checked' : '') + (allDis ? ' disabled' : '') + '></th>' +
-      '<th>' + esc(T.cols.org) + '</th><th>' + esc(T.cols.name) + '</th><th>' + esc(T.cols.kind) + '</th><th>' + esc(T.cols.lead) + '</th></tr></thead><tbody>' + body + '</tbody></table></div>';
+      '<th>' + esc(T.cols.org) + '</th><th>' + esc(T.cols.name) + '</th>' + (isPt ? '' : '<th>' + esc(T.cols.kind) + '</th><th>' + esc(T.cols.lead) + '</th>') + '</tr></thead><tbody>' + body + '</tbody></table></div>';
   }
   function mapOf(list) { const m = {}; arr(list).forEach(function (e) { m[e] = true; }); return m; }
   pa.leftColHtml = function (d, add) {
-    const T = pa.T, rows = pa.leftRows(d, add), on = mapOf(add.lsel), pickable = rows.filter(function (r) { return !r.off; });
+    const T = pa.T, isPt = add.kind === 'pt', cs = isPt ? 3 : 5, rows = pa.leftRows(d, add), on = mapOf(add.lsel), pickable = rows.filter(function (r) { return !r.off; });
     let body;
-    if (rows.length) body = rows.map(function (r) { return xRow(r, 'pa-x-lpick', !!on[r.c.emp_no]); }).join('');
+    if (rows.length) body = rows.map(function (r) { return xRow(r, 'pa-x-lpick', !!on[r.c.emp_no], isPt); }).join('');
     else {
       const q = str(add.q).trim();
       let msg;
-      if (!pa.candidateRows(d).length) msg = '<p>' + esc(T.asgNoCand) + '</p>';
+      if (!pa.candidateRows(d).length) msg = '<p>' + esc(isPt ? T.pto.noCand : T.asgNoCand) + '</p>';
       else msg = '<p>' + esc(T.xNoMatch(q)) + '</p>';
-      body = '<tr class="pa-xempty"><td colspan="5">' + msg + '</td></tr>';
+      body = '<tr class="pa-xempty"><td colspan="' + cs + '">' + msg + '</td></tr>';
     }
     return '<h4 class="pa-xh" id="pa-xl-h">' + esc(T.xLeft) + ' <span class="pa-xn" aria-live="polite">' + rows.length + '명</span></h4>' +
-      xTable(T.xLeft, 'pa-xl-all', 'pa-x-lall', pickable.length > 0 && pickable.every(function (r) { return on[r.c.emp_no]; }), pickable.length === 0, body);
+      xTable(T.xLeft, 'pa-xl-all', 'pa-x-lall', pickable.length > 0 && pickable.every(function (r) { return on[r.c.emp_no]; }), pickable.length === 0, body, isPt);
   };
   pa.rightColHtml = function (d, add) {
-    const T = pa.T, rows = pa.rightRows(d, add), on = mapOf(add.rsel);
-    const body = rows.length ? rows.map(function (r) { return xRow(r, 'pa-x-rpick', !!on[r.c.emp_no]); }).join('') : '<tr class="pa-xempty"><td colspan="5">' + esc(T.xRightEmpty) + '</td></tr>';
-    return '<h4 class="pa-xh" id="pa-xr-h">' + esc(T.xRight) + ' <span class="pa-xn" aria-live="polite">' + rows.length + '명</span></h4>' +
-      xTable(T.xRight, 'pa-xr-all', 'pa-x-rall', rows.length > 0 && rows.every(function (r) { return on[r.c.emp_no]; }), rows.length === 0, body);
+    const T = pa.T, isPt = add.kind === 'pt', rows = pa.rightRows(d, add), on = mapOf(add.rsel), head = isPt ? T.pto.right : T.xRight;
+    const body = rows.length ? rows.map(function (r) { return xRow(r, 'pa-x-rpick', !!on[r.c.emp_no], isPt); }).join('') : '<tr class="pa-xempty"><td colspan="' + (isPt ? 3 : 5) + '">' + esc(T.xRightEmpty) + '</td></tr>';
+    return '<h4 class="pa-xh" id="pa-xr-h">' + esc(head) + ' <span class="pa-xn" aria-live="polite">' + rows.length + '명</span></h4>' +
+      xTable(head, 'pa-xr-all', 'pa-x-rall', rows.length > 0 && rows.every(function (r) { return on[r.c.emp_no]; }), rows.length === 0, body, isPt);
   };
   // 담당자 추가 창. d = parseAssignees 결과, add = pa.newAdd() 상태
   pa.addDialogHtml = function (d, add) {
-    const T = pa.T, dl = pa.deptList(d), cur = str(add.dept), nR = arr(add.right).length;
+    const T = pa.T, isPt = add.kind === 'pt', dl = pa.deptList(d), cur = str(add.dept), nR = arr(add.right).length;
     const opt = function (v, t) { return '<option value="' + esc(v) + '"' + (cur === v ? ' selected' : '') + '>' + esc(t) + '</option>'; };
     const sel = '<select id="pa-x-dept" data-act="pa-x-dept">' + opt('', T.xDeptAll) + dl.names.map(function (n) { return opt(n, n); }).join('') + (dl.none ? opt(pa.DEPT_NONE, T.xDeptNone) : '') + '</select>';
-    const addOn = pa.pickedLeft(d, add).length > 0, rmOn = arr(add.rsel).length > 0, skipOn = add.skip === true && d.skip;
-    const skip = d.skip ? '<label class="pa-skip"><input type="checkbox" data-act="pa-skip"' + (add.skip ? ' checked' : '') + '><span><b>' + esc(T.skipLbl) + '</b><span class="pa-demo">' + esc(T.skipDemo) + '</span><small>' + esc(T.skipAsg) + '</small></span></label>' : '';
+    const addOn = pa.pickedLeft(d, add).length > 0, rmOn = arr(add.rsel).length > 0, skipOn = add.skip === true && d.skip && !isPt;
+    const skip = d.skip && !isPt ? '<label class="pa-skip"><input type="checkbox" data-act="pa-skip"' + (add.skip ? ' checked' : '') + '><span><b>' + esc(T.skipLbl) + '</b><span class="pa-demo">' + esc(T.skipDemo) + '</span><small>' + esc(T.skipAsg) + '</small></span></label>' : '';
     return '<div class="modal-box pa-dlg pa-xdlg" role="dialog" aria-modal="true" aria-labelledby="pa-x-t">' +
-      '<h3 id="pa-x-t">' + esc(T.xTitle) + '</h3>' +
+      '<h3 id="pa-x-t">' + esc(isPt ? T.pto.title : T.xTitle) + '</h3>' +
       '<div class="pa-find" role="search" aria-label="' + esc(T.xFind) + '"><label>' + esc(T.xDept) + ' ' + sel + '</label>' +
       '<label>' + esc(T.xName) + ' <input type="search" id="pa-x-q" data-act="pa-x-q" placeholder="' + esc(T.xNamePh) + '" autocomplete="off" maxlength="40" value="' + esc(add.q) + '"></label></div>' +
       '<div class="pa-xfer"><section class="pa-xcol" id="pa-xl" aria-labelledby="pa-xl-h">' + pa.leftColHtml(d, add) + '</section>' +
@@ -473,15 +499,16 @@
       '<div class="pa-xmove"><button type="button" class="pa-xb pa-xb-add' + (addOn ? ' is-on' : '') + '" id="pa-x-add" data-act="pa-x-add"' + (addOn ? '' : ' disabled') + '>' + esc(T.xAdd) + '</button>' +
       '<button type="button" class="pa-xb pa-xb-rm' + (rmOn ? ' is-on' : '') + '" id="pa-x-rm" data-act="pa-x-rm"' + (rmOn ? '' : ' disabled') + '>' + esc(T.xRemove) + '</button></div>' +
       '<p class="pa-err" id="pa-x-err" role="alert">' + esc(add.err || '') + '</p>' +
-      '<div class="pa-xfoot"><div class="pa-xnote">' + skip + '<p class="pa-note" id="pa-asg-note">' + esc(skipOn ? T.asgReqNoteSkip : T.asgReqNote) + '</p></div>' +
+      '<div class="pa-xfoot"><div class="pa-xnote">' + (isPt ? '' : skip + '<p class="pa-note" id="pa-asg-note">' + esc(skipOn ? T.asgReqNoteSkip : T.asgReqNote) + '</p>') + '</div>' +
       '<button type="button" id="pa-x-cancel" data-act="pa-x-cancel">' + esc(T.xCancel) + '</button>' +
-      '<button type="button" class="pa-pri" id="pa-asg-go" data-act="pa-asg-req"' + (nR ? '' : ' disabled') + '>' + esc(T.asgReq(nR)) + '</button></div></div>';
+      (isPt ? '<button type="button" class="pa-pri" id="pa-asg-go" data-act="pto-add"' + (nR ? '' : ' disabled') + '>' + esc(T.pto.go(nR)) + '</button></div></div>'   // 확정 단추 이름은 옮기기 [추가]와 달라야 한다
+        : '<button type="button" class="pa-pri" id="pa-asg-go" data-act="pa-asg-req"' + (nR ? '' : ' disabled') + '>' + esc(T.asgReq(nR)) + '</button></div></div>');
   };
-  // 오른쪽 명단이 있는 채 닫으려 할 때의 확인 창([확인]=닫기, [취소]=창으로 돌아가기). 첫 커서는 [취소](DESIGN 111).
-  pa.addConfirmHtml = function () {
+  // 오른쪽 명단이 있는 채 닫으려 할 때의 확인 창([확인]=닫기, [취소]=창으로 돌아가기). 첫 커서는 [취소](DESIGN 111). kind 'pt'면 PT 담당자 문구.
+  pa.addConfirmHtml = function (kind) {
     const T = pa.T;
     return '<div class="modal-box pa-dlg" role="alertdialog" aria-modal="true" aria-labelledby="pa-xc-t">' +
-      '<p id="pa-xc-t" class="pa-strong">' + esc(T.xDiscard) + '</p>' +
+      '<p id="pa-xc-t" class="pa-strong">' + esc(kind === 'pt' ? T.pto.discard : T.xDiscard) + '</p>' +
       '<div class="pa-acts"><button type="button" class="pa-pri" id="pa-x-discard" data-act="pa-x-discard">' + esc(T.xOk) + '</button>' +
       '<button type="button" id="pa-x-keep" data-act="pa-x-keep">' + esc(T.xKeep) + '</button></div></div>';
   };
@@ -530,7 +557,7 @@
         if (S() !== s || s.pa !== p || s.selected !== id) return;
         const d = pa.parseAssignees(j);
         p.assign = { id: id, state: d ? 'ok' : 'err', d: d };
-        if (d && p.add) {   // 열려 있는 담당자 추가 창: 더는 고를 수 없게 된 사람(결재 대기·배정됨)은 명단·체크에서 뺀다
+        if (d && p.add && p.add.kind !== 'pt') {   // (PT 담당자 창은 자기 명단을 쓴다) 열려 있는 담당자 추가 창: 더는 고를 수 없게 된 사람(결재 대기·배정됨)은 명단·체크에서 뺀다
           const ok = {};
           pa.candidateRows(d).forEach(function (r) { if (!r.off) ok[r.c.emp_no] = true; });
           const keep = function (x) { return ok[x]; };
@@ -616,7 +643,7 @@
 
     // ── 담당자 추가 창(12-11): #pp-modal을 열람 요청 창과 같은 방식으로 쓴다(S.nextAsk·S.askKind='pa', p.dlg.kind='add') ──
     function addOf() { const p = st(); return p.dlg && p.dlg.kind === 'add' && p.add ? p.add : null; }
-    function dOf() { const p = st(); return (p.assign && p.assign.d) || (p.add && p.add.d) || null; }   // 목록을 다시 받는 사이에도 창이 멈추지 않게 열 때의 사본을 쓴다
+    function dOf() { const p = st(); if (p.add && p.add.kind === 'pt') return p.add.d || null; return (p.assign && p.assign.d) || (p.add && p.add.d) || null; }   // 목록을 다시 받는 사이에도 창이 멈추지 않게 열 때의 사본을 쓴다
     function toggleIn(list, emp, on) { const i = list.indexOf(emp); if (on && i < 0) list.push(emp); else if (!on && i >= 0) list.splice(i, 1); }
     function syncAddBtns() {   // 단추·건수·오류만 맞춘다(목록·검색 칸을 다시 그리지 않아 포커스가 유지된다)
       const p = st(), a = addOf(), d = dOf();
@@ -625,7 +652,7 @@
       const add = el('pa-x-add'), rm = el('pa-x-rm'), go = el('pa-asg-go'), er = el('pa-x-err');
       if (add) { add.disabled = busy || nl === 0; add.classList.toggle('is-on', !add.disabled); }
       if (rm) { rm.disabled = busy || nr === 0; rm.classList.toggle('is-on', !rm.disabled); }
-      if (go) { go.disabled = busy || a.right.length === 0; go.textContent = busy ? pa.T.submitBusy : pa.T.asgReq(a.right.length); }
+      if (go) { go.disabled = busy || a.right.length === 0; go.textContent = busy ? pa.T.submitBusy : (a.kind === 'pt' ? pa.T.pto.go(a.right.length) : pa.T.asgReq(a.right.length)); }
       if (er) er.textContent = a.err || '';
     }
     function syncAdd() {   // 두 목록만 다시 그린다(부서·이름 칸은 그대로)
@@ -658,7 +685,7 @@
     }
     function showConfirm() {
       const a = addOf(); if (!a) return;
-      a.confirm = true; el('pp-modal').innerHTML = pa.addConfirmHtml();
+      a.confirm = true; el('pp-modal').innerHTML = pa.addConfirmHtml(a.kind);
       const k = el('pa-x-keep'); if (k && k.focus) k.focus();
     }
     function backToAdd() {
@@ -727,6 +754,125 @@
         p.busy = false; p.err = msg(e); loadAssign(id);
       });
     }
+
+    // ── PT 담당자(12-20, design-reviewer 2026-12-20_2137 ①④): 기관 상세 4단계 구획의 [+ 담당자 추가]·[빼기] ──
+    // 상태 S.pto = { bid, busy, err, st } 는 구획(preptask.p4PtOwnersHtml)이 그린다 — 상세를 다시 읽어 다시 그려도 문장이 남는다. 성공 문장은 8초 뒤 접는다.
+    // 이름·소속은 모두 esc()를 지난 마크업으로만 들어간다(textContent 아닌 innerHTML 경로 없음). 서버 오류 글은 쓰지 않고 고정 문구만.
+    let ptoTimer = 0;
+    function ptoK() { return root.preptask && root.preptask.T ? root.preptask.T.p4 : null; }
+    function ptoState(id) { const s = S(); if (!s.pto || s.pto.bid !== id) s.pto = { bid: id, busy: false, err: '', st: '' }; return s.pto; }
+    function ptoSay(id, text, isErr) {   // 상태 줄·오류 줄만 고친다(구획을 다시 그리지 않아 커서가 그대로)
+      const o = ptoState(id), s = S();
+      o.st = isErr ? '' : text; o.err = isErr ? text : '';
+      const a = el('pto-st'), b = el('pto-err');
+      if (a) a.textContent = o.st; if (b) b.textContent = o.err;
+      if (ptoTimer) { clearTimeout(ptoTimer); ptoTimer = 0; }
+      if (!isErr && text) {
+        ptoTimer = setTimeout(function () {
+          ptoTimer = 0;
+          if (S() !== s || s.pto !== o || o.st !== text) return;
+          o.st = ''; const x = el('pto-st'); if (x) x.textContent = '';
+        }, 8000);
+      }
+    }
+    function ptoFree(t) { if (t && t.removeAttribute) { t.removeAttribute('aria-busy'); t.removeAttribute('aria-disabled'); } }
+    function ptoOpen(t) {
+      const s = S(), p = st(), id = s.selected, K = ptoK();
+      if (!id || !K || !root.preptask.ptoErr) return;
+      if (t && t.getAttribute('aria-disabled') === 'true' && t.getAttribute('aria-busy') !== 'true') { ptoSay(id, K.ptoFull, true); return; }   // 10명이 찼다 — 눌렀을 때만 이유를 말한다
+      if (p.busy || s.nextAsk || s.modal || s.nb) return;
+      p.busy = true; ptoSay(id, '', true);
+      if (t) { t.setAttribute('aria-busy', 'true'); t.setAttribute('aria-disabled', 'true'); }
+      env.req('GET', pa.ptOwnersUrl(id), undefined, env.ui(pa.UI.screen, pa.PTO_UI.open)).then(function (j) {
+        if (S() !== s || s.selected !== id) return;
+        p.busy = false; ptoFree(t);
+        const d = pa.parsePtOwners(j);
+        if (!d) { ptoSay(id, K.ptoErr.openFail, true); return; }
+        if (s.nextAsk || s.modal || s.nb) return;
+        p.err = ''; p.add = pa.newAdd('pt'); p.add.d = d; p.dlg = { kind: 'add', opener: env.doc.activeElement };
+        s.nextAsk = true; s.nextBusy = false; s.nextSeq = 0; s.askKind = 'pa';
+        const box = el('pp-modal');
+        box.innerHTML = pa.addDialogHtml(d, p.add); box.style.display = '';
+        syncAddBtns();
+        const f = el('pa-x-q'); if (f && f.focus) f.focus();
+      }).catch(function (e) {
+        if (S() !== s || s.selected !== id) return;
+        p.busy = false; ptoFree(t);
+        ptoSay(id, root.preptask.ptoErr(e && e.status, code(e), 'open').text, true);
+      });
+    }
+    function ptoRefetch(a, id, s) {   // BAD_TARGET: 명단을 새로 받아 더는 고를 수 없는 사람을 오른쪽에서 뺀다
+      env.req('GET', pa.ptOwnersUrl(id), undefined, env.ui(pa.UI.screen, pa.PTO_UI.open)).then(function (j) {
+        if (S() !== s || s.selected !== id || addOf() !== a) return;
+        const d = pa.parsePtOwners(j); if (!d) return;
+        const ok = {}; pa.candidateRows(d).forEach(function (r) { ok[r.c.emp_no] = true; });
+        const keep = function (x) { return ok[x]; };
+        a.d = d; a.right = a.right.filter(keep); a.rsel = a.rsel.filter(keep); a.lsel = a.lsel.filter(keep);
+        syncAdd();
+      }).catch(function () { /* 창 오류 줄에 이미 안내가 있다 */ });
+    }
+    function ptoSubmit() {
+      const s = S(), p = st(), a = addOf(), d = dOf(), id = s.selected, K = ptoK();
+      if (!a || a.kind !== 'pt' || !d || !K || p.busy || !id || a.confirm || !a.right.length) return;
+      const emps = a.right.slice();
+      const po = ptoState(id);
+      p.busy = true; po.busy = true; s.nextBusy = true; a.err = '';
+      syncAddBtns();
+      env.req('POST', pa.ptOwnersUrl(id), pa.ptAddBody(emps), env.ui(pa.UI.screen, pa.PTO_UI.add)).then(function (res) {
+        po.busy = false;
+        if (S() !== s || s.selected !== id) return;
+        p.busy = false; s.nextBusy = false; p.add = null; hideDlg(); p.dlg = null;
+        const n = Number(res && res.added);
+        s.refocus = '[data-act="pto-open"]';
+        ptoSay(id, n > 0 ? K.ptoAdded(n) : K.ptoSame, false);
+        env.reload(id);
+      }).catch(function (e) {
+        po.busy = false;
+        if (S() !== s || s.selected !== id) return;
+        p.busy = false; s.nextBusy = false;
+        const r = root.preptask.ptoErr(e && e.status, code(e), 'add');
+        if (r.to === 'dlg' && addOf() === a) { a.err = r.text; syncAdd(); if (r.refetch) ptoRefetch(a, id, s); return; }
+        p.add = null; hideDlg(); p.dlg = null;
+        s.refocus = '[data-act="pto-open"]';
+        ptoSay(id, r.text, !r.note);
+        if (r.reload) env.reload(id);
+      });
+    }
+    function ptoDel(t) {
+      const s = S(), p = st(), id = s.selected, K = ptoK(), emp = t.getAttribute('data-emp') || '';
+      if (!id || !K || !emp || p.busy || t.getAttribute('aria-disabled') === 'true') return;
+      const list = arr(s.detail && s.detail.view && s.detail.view.pt_owners).filter(function (x) { return x && x.emp_no; });
+      let i = -1; list.forEach(function (x, k) { if (str(x.emp_no) === emp) i = k; });
+      const name = (i >= 0 ? str(list[i].name) : '') || K.ptoNoName;
+      const nx = i >= 0 && list[i + 1] ? str(list[i + 1].emp_no) : '';
+      const after = /^[0-9A-Za-z]{1,7}$/.test(nx) ? '[data-act="pto-del"][data-emp="' + nx + '"]' : '[data-act="pto-open"]';   // 빼면 다음 줄의 [빼기]로, 없으면 [+ 담당자 추가]로
+      const po = ptoState(id);
+      p.busy = true; po.busy = true; ptoSay(id, '', true);
+      t.setAttribute('aria-busy', 'true'); t.setAttribute('aria-disabled', 'true');
+      env.req('POST', pa.ptOwnersRemoveUrl(id), pa.ptDelBody(emp), env.ui(pa.UI.screen, pa.PTO_UI.del)).then(function () {
+        po.busy = false;
+        if (S() !== s || s.selected !== id) return;
+        p.busy = false; s.refocus = after;
+        ptoSay(id, K.ptoRemoved(name), false);
+        env.reload(id);
+      }).catch(function (e) {
+        po.busy = false;
+        if (S() !== s || s.selected !== id) return;
+        p.busy = false; ptoFree(t);
+        const r = root.preptask.ptoErr(e && e.status, code(e), 'del');
+        if (r.reload) s.refocus = r.note ? after : '[data-act="pto-open"]';
+        ptoSay(id, r.text, !r.note);
+        if (r.reload) env.reload(id);
+      });
+    }
+    c.onPtAct = function (act, t) {
+      switch (act) {
+        case 'pto-open': ptoOpen(t); return;
+        case 'pto-add': if (t.getAttribute('aria-disabled') !== 'true' && !t.disabled) ptoSubmit(); return;
+        case 'pto-del': ptoDel(t); return;
+        default: return;
+      }
+    };
 
     c.onAct = function (act, t) {
       const s = S(), p = st(), id = s.selected;

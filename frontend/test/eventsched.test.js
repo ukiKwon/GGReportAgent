@@ -178,7 +178,7 @@ test('거르기: 지난 행사 제외(기본)·종류 단추·빈 표 9열 1행�
   const only = es.bodyHtml({ kind: 'PT', pastEx: true }, DATA, TODAY);
   assert.ok(only.indexOf('data-evs-case="B2"') > 0 && only.indexOf('data-evs-case="B1"') < 0 && only.indexOf('aria-pressed="true"') > 0);
   const none = es.bodyHtml({ kind: 'BIZ_COMMITTEE', pastEx: true }, DATA, TODAY);
-  assert.ok(none.indexOf('<thead>') > 0 && none.indexOf('class="tb-empty') > 0 && none.indexOf('<td colspan="9">') > 0 && none.indexOf('data-evs-act="clear"') < 0 && none.indexOf('거르기 지우기') < 0, '0건 줄은 문구만 — 거르기 지우기 단추 없음(사용자 12-14)');
+  assert.ok(none.indexOf('<thead>') > 0 && none.indexOf('class="tb-empty') > 0 && none.indexOf('<td colspan="10">') > 0 && none.indexOf('data-evs-act="clear"') < 0 && none.indexOf('거르기 지우기') < 0, '0건 줄은 문구만 — 거르기 지우기 단추 없음(사용자 12-14)');
   assert.ok(none.indexOf('고른 조건에 맞는 행사가 없습니다.') > 0 && none.indexOf('tb-empty-note') < 0, '문구는 빈 줄 안');
   const plain = es.bodyHtml({ kind: 'all', pastEx: false }, { rows: [], scope: null }, TODAY);
   assert.ok(plain.indexOf('class="tb-empty') > 0 && plain.indexOf('data-evs-act="clear"') < 0, '거르기가 없으면 풀기 단추도 없다');

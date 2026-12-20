@@ -13,6 +13,7 @@ import com.kbstar.kgi.ggreport.web.domain.BidPrepLogView;
 import com.kbstar.kgi.ggreport.web.domain.BidPrepTask;
 import com.kbstar.kgi.ggreport.web.domain.BidTarget;
 import com.kbstar.kgi.ggreport.web.domain.PrepBoardCheck;
+import com.kbstar.kgi.ggreport.web.domain.PrepBoardRef;
 import com.kbstar.kgi.ggreport.web.domain.SysUser;
 import com.kbstar.kgi.ggreport.web.config.BidTargetSettings;
 import com.kbstar.kgi.ggreport.web.docout.InstSummaryTpl;
@@ -25,6 +26,7 @@ import com.kbstar.kgi.ggreport.web.mapper.BidAssignmentMapper;
 import com.kbstar.kgi.ggreport.web.mapper.BidCaseMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepStageMapper;
+import com.kbstar.kgi.ggreport.web.mapper.PtOwnerMapper;
 import com.kbstar.kgi.ggreport.web.mapper.SysUserMapper;
 import com.kbstar.kgi.ggreport.web.support.ApprovalTypes;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
@@ -174,6 +176,8 @@ public class PrepService {
     private final PrepFormMapper forms;               // 12-11 (10)-6 — T1 완료 체크는 기관 정보 요약 확정 판이 있어야(읽기만)
     private final PrepLeadLock leadLock;              // 12-11 ⑬ⓑ — [제안 준비완료] 결재 뒤 과제 체크·확정본·기획승인·작성 시작 잠금
     private final PrepLostFinishService lostFinish;   // 12-13 — 결과발표 탈락 마무리(108) 상세 읽기
+    private final PtOwnerMapper ptOwners;             // 12-20 — PT 담당자 목록(읽기만, 권한 판정에 쓰지 않는다)
+    private final PtOwnerService ptOwnerSvc;          // 12-20 — [+ 담당자 추가] 표시 판정(쓰기 규칙과 같은 한 곳)
 
     public PrepService(PrepMapper mapper, BidAssignmentService assignments, BidAssignmentMapper assignMapper,
                        SysUserMapper users, ApprovalRequestMapper requests, BidCaseMapper bidCases,
@@ -183,7 +187,9 @@ public class PrepService {
                        OrgScope org, WatchGate watch, PrepStageMapper stages, PrepWatchSwitch watchSwitch, PrepStageService stageSvc,
                        ProposalAccess proposalAccess, TaskFileService taskFiles, EventSchedReader eventSched,
                        PrepSubmitService submits, PrepFormMapper forms, PrepLeadLock leadLock,
-                       PrepLostFinishService lostFinish) {
+                       PrepLostFinishService lostFinish, PtOwnerMapper ptOwners, PtOwnerService ptOwnerSvc) {
+        this.ptOwners = ptOwners;
+        this.ptOwnerSvc = ptOwnerSvc;
         this.lostFinish = lostFinish;
         this.leadLock = leadLock;
         this.forms = forms;
@@ -408,6 +414,30 @@ public class PrepService {
         // 12-11 발표 자료 개수(선택 자료 — 완료 조건 아님). 허가 열람은 2구간 값이라 null.
         out.put("pt_doc_count", s.grant ? null : Integer.valueOf(mapper.countValidAttachByTask(bidCaseId, "PT_DOC")));
         out.put("pt_script_count", s.grant ? null : Integer.valueOf(mapper.countValidAttachByTask(bidCaseId, "PT_SCRIPT")));
+        // 12-20 PT 담당자 — 2구간 값(허가 열람 null). 읽기 실패는 상세를 500 으로 만들지 않고 state=unknown(122 미적용 대비)
+        List<Map<String, Object>> pto = null;
+        String ptoState = null;
+        if (!s.grant) {
+            ptoState = "ok";
+            try {
+                pto = new ArrayList<Map<String, Object>>();
+                for (PrepBoardRef r : ptOwners.selectActiveOf(bidCaseId)) {
+                    SysUser ou = users.selectByEmpNo(r.getEmpNo());
+                    Map<String, Object> m = new LinkedHashMap<String, Object>();
+                    m.put("emp_no", r.getEmpNo());   // 허가·제안서 담당·이력 경로는 아래 scrubEmpNos 가 비운다
+                    m.put("name", r.getName());
+                    m.put("org_label", ou == null ? null : ou.getOrgLabel());
+                    pto.add(m);
+                }
+            } catch (RuntimeException e) {
+                LOG.warn("pt owners read failed type={}", e.getClass().getSimpleName());   // 값·사번은 싣지 않는다
+                pto = null;
+                ptoState = "unknown";
+            }
+        }
+        out.put("pt_owners", pto);
+        out.put("pt_owners_state", ptoState);   // "ok"|"unknown" — 허가 열람은 null
+        out.put("can_edit_pt_owners", !s.grant && !s.proposal && ptOwnerEditable(me, p));
         // 12-11 협약 자료(선택) 개수 — 3구간 값이라 허가 열람·제안서 담당은 null
         out.put("agree_doc_count", s.grant || s.proposal ? null : Integer.valueOf(mapper.countValidAttachByTask(bidCaseId, "AGREE_DOC")));
         if (s.proposal) {   // 시나리오 ③ A1 — 제안서 담당: 2구간만. 1구간 키는 두고 값만 비운다(3구간 값은 상세에 없다). 읽기 전용, 사번 가림
@@ -437,6 +467,11 @@ public class PrepService {
         Set<String> active = new HashSet<>();
         for (BidAssigneeView a : assignMapper.selectActiveAssignees(p.getBidCaseId())) { active.add(a.getEmpNo()); }
         return EventSchedules.canEdit(me, reach, assignments.inReach(p, reach, null), active);
+    }
+
+    /** 12-20 PT 담당자 [+ 담당자 추가]를 그릴지 — 서버 쓰기 규칙(PtOwnerService)과 같은 판정: 담당 영업·진행 중·끝난 건 아님·PT 가 대상 아님이 아님. */
+    private boolean ptOwnerEditable(SysUser me, BidPrep p) {
+        return ptOwnerSvc.editableNow(me, p);
     }
 
     /**
@@ -2059,6 +2094,8 @@ public class PrepService {
     @SuppressWarnings("unchecked")
     private static void hideNamesForReadOnlyProposal(Map<String, Object> out) {
         out.put("assignees", new ArrayList<Map<String, Object>>());
+        out.put("pt_owners", new ArrayList<Map<String, Object>>());   // 12-20 — 같은 팀 옛 제안서·전산팀장 읽기 경로는 이름 없음
+        out.put("pt_owners_state", null);                             // security F4 — 상태 표시도 비운다
         Object pf = out.get("proposal_final");
         if (pf instanceof List) {
             for (Object o : (List<Object>) pf) {

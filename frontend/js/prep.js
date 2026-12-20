@@ -1383,7 +1383,7 @@
   function resetSteps(bd) {
     S.board = bd && bd.row ? { row: bd.row, marks: Array.isArray(bd.marks) ? bd.marks : [], scope: str(bd.scope) } : null;
     S.boardLoading = false; S.boardSeq = ++reqSeq; S.stepIdx = -1; S.stepAuto = true; S.markBusy = {}; S.live = '';
-    S.sum = null; S.foldOpen = {}; S.wrShut = {}; S.res = null; S.sc = null; S.pd = null; S.sub = null; S.pt = null; S.cer = null;   // 3단계 펼침 내용(기관 정보 요약 응답)·다시 편 과제 / 제안서 작성 1단계 제출 마감일(12-07)
+    S.sum = null; S.foldOpen = {}; S.wrShut = {}; S.res = null; S.sc = null; S.pd = null; S.sub = null; S.pt = null; S.pto = null; S.cer = null;   // 3단계 펼침 내용(기관 정보 요약 응답)·다시 편 과제 / 제안서 작성 1단계 제출 마감일(12-07)
     S.mat = null;                    // 7단계 이사회 자료
     dropScript();                   // 7단계 발표 대본 입력값 — 이 건의 상세를 떠나면 비운다(화면 메모리에만 있다)
     dropSd();                       // 제출서류 단계의 목록·열린 창(단계 id SUBMIT_DOCS) — 이 건을 떠나면 비운다
@@ -1527,6 +1527,7 @@
       model.reopen = S.reopen && S.reopen.bid === S.selected ? S.reopen : null;
       model.pd = pdNow();
       model.ptSave = ptNow();   // 4단계 발표 일시·장소 저장 중·오류(12-11)
+      model.pto = S.pto && S.pto.bid === S.selected ? S.pto : null;   // 4단계 PT 담당자 상태·오류 줄(12-20, proposalaccess.js가 채운다)
       const setP4Facts = function () {
         if (d.view && typeof d.view === 'object' && pt.prep4Facts) {   // 제안서 작성 4단계의 끝남 판정에 쓰는 사실(12-07) — 단계 목록·구간 숫자보다 먼저
           d.view.prep4 = pt.prep4Facts(d.view, { pa: S.pa, pd: model.pd, sd: sdNow(), row: model.row, marks: model.marks, attach: d.attach });
@@ -4476,6 +4477,7 @@
     const act = t.getAttribute('data-act');
     const cd = t.getAttribute('data-task');
     if (act && act.indexOf('pa-') === 0) { if (PA()) PA().onAct(act, t); return; }   // 제안서 담당자 가리기·열람 요청·배정 상자(12-07)
+    if (act && act.indexOf('pto-') === 0) { if (PA() && PA().onPtAct) PA().onPtAct(act, t); return; }   // 4단계 PT 담당자 [+ 담당자 추가]·[빼기]·[PT 담당자로 추가](12-20, X-Button-Id pt_owner_open·pt_owner_add·pt_owner_del)
     switch (act) {
       case 'open-map': goNav('board'); return;
       case 'ts-phase': {

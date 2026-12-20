@@ -4154,6 +4154,8 @@
   #evs-root { width:100%; flex:1 0 auto; display:flex; flex-direction:column; gap:12px; align-self:stretch; }
   #evs-root > p.db-why, #evs-root > p.st-line { margin:0; }
   .rs-tt.eh-tt td.eh-nw { white-space:nowrap; }
+  .rs-tt.eh-tt td.evs-rmk { word-break:keep-all; }   /* 비고 칸(PT 담당자, 12-20): 이름 중간에서 꺾이지 않게 */
+  .eh-more { display:inline-block; }                  /* '홍길동 / 외 1'처럼 '외 n'째로 줄이 바뀐다 */
   .eh-seg button { white-space:nowrap; }
   .evs-tt tbody tr.evs-row { cursor:pointer; }
   .evs-tt tbody tr.evs-row:hover td { background:var(--panel2); }

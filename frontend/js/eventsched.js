@@ -207,7 +207,7 @@
     const say = str(e.institution_name) + ' ' + labelOf(ev) + ', ' + es.OWN_LABEL[field] + (field === 'DEPT_HEAD' ? '(내 부서)' : '') + ' 참석 ' + (es.attendCode(code) === 'UNSET' ? '고르지 않음' : es.attendText(code)) + ', 변경';
     return '<button type="button" class="att-b1" data-evs-own="' + esc(bid) + '" data-evs-ev="' + esc(ev) + '" aria-haspopup="dialog" aria-label="' + E(say) + '">' + shown + PEN + '</button>';
   }
-  function rowHtml(e, g, idx, today, viewer) {
+  function rowHtml(e, g, idx, today, viewer, ptState) {
     const bid = str(e.bid_case_id), ev = str(e.event_cd), d = g.date, past = !!d && d < today, cx = e.event_status === 'CANCELLED';
     const inScope = e.in_scope !== false && ID_RE.test(bid) && EV_RE.test(ev);
     const editable = inScope && es.isEditable(e);
@@ -222,7 +222,7 @@
     return '<tr class="' + cls + '"' + attrs + '>' + dcell + '<td>' + tm + '</td><td class="eh-nw">' + E(labelOf(ev)) + (cx ? ' <span class="rs-chip none">취소</span>' : '') +
       '</td><td>' + name + (who ? '<span class="eh-who">담당 ' + E(who) + '</span>' : '') + '</td><td>' + pl +
       '</td><td class="eh-nw">' + ownCell(e, 'CEO', e.attend_ceo) + '</td><td class="eh-nw">' + ownCell(e, 'EXEC_HEAD', e.attend_exec_head) + '</td><td>' + ownCell(e, 'DEPT_HEAD', e.my_attend, deptHtml(e)) +
-      '</td><td class="eh-nw"><span class="eh-tm">' + E(es.modifiedText(e.modified_on)) + '</span></td></tr>';
+      '</td><td class="eh-nw"><span class="eh-tm">' + E(es.modifiedText(e.modified_on)) + '</span></td>' + eh.ptRemarkCell(e, ptState) + '</tr>';
   }
   // v = {kind, pastEx, mine, dir, viewer(대표·본부장·영업부장), fromIn, toIn, rangeErr}. data = GET /event-schedules 응답.
   es.bodyHtml = function (v, data, today) {
@@ -244,19 +244,20 @@
     const field = rows.reduce(function (a, e) { return a || (es.OWN_LABEL[e.attend_field] ? e.attend_field : ''); }, '');
     const mineTh = function (k) { return field === k ? ' class="evs-mine"' : ''; };
     const head = '<thead><tr><th scope="col" rowspan="2" aria-sort="' + (desc ? 'descending' : 'ascending') + '"><button type="button" class="hb-sort" data-evs-act="sort">날짜<svg viewBox="0 0 8 8" aria-hidden="true"><path d="' + (desc ? 'M1.5 3L4 5.5 6.5 3' : 'M1.5 5L4 2.5 6.5 5') + '"/></svg><span class="sr-only">,' + (desc ? '먼 날짜 순' : '가까운 날짜 순') + '</span></button></th><th scope="col" rowspan="2">시간</th><th scope="col" rowspan="2">행사</th><th scope="col" rowspan="2">기관</th><th scope="col" rowspan="2">장소</th>' +
-      '<th scope="colgroup" colspan="3" class="eh-grp">참석</th><th scope="col" rowspan="2">수정일자</th></tr><tr><th scope="col"' + mineTh('CEO') + '>대표</th><th scope="col"' + mineTh('EXEC_HEAD') + '>본부장</th><th scope="col"' + mineTh('DEPT_HEAD') + '>부장</th></tr></thead>';
+      '<th scope="colgroup" colspan="3" class="eh-grp">참석</th><th scope="col" rowspan="2">수정일자</th><th scope="col" rowspan="2">비고</th></tr><tr><th scope="col"' + mineTh('CEO') + '>대표</th><th scope="col"' + mineTh('EXEC_HEAD') + '>본부장</th><th scope="col"' + mineTh('DEPT_HEAD') + '>부장</th></tr></thead>';
+    const ptState = str(data && data.pt_owner_state);
     const body = r.list.length ? eh.groupEvents(r.list, v.dir).map(function (g) {
-      return '<tbody class="' + (g.date && g.date < today ? 'past' : '') + '">' + g.items.map(function (e, i) { return rowHtml(e, g, i, today, viewer); }).join('') + '</tbody>';
+      return '<tbody class="' + (g.date && g.date < today ? 'past' : '') + '">' + g.items.map(function (e, i) { return rowHtml(e, g, i, today, viewer, ptState); }).join('') + '</tbody>';
     }).join('') : null;
     const canEdit = rows.some(es.isEditable), canOwn = rows.some(function (e) { return e.can_edit_my_attend === true; });
     const help = (canEdit ? '행을 더블클릭하거나 행에서 Enter를 누르면 수정 창이 열립니다. ' : '') + (canOwn && field ? es.OWN_LABEL[field] + ' 칸을 누르면 참석을 고르는 창이 열립니다. ' : '');
     // PT·협약식은 날짜가 있어야 목록에 나온다 — 골라서 0건일 때만 알린다(지난 행사가 숨겨져 0건이면 사실이 아니므로 기본 글).
     const noDated = r.pastHid ? '' : v.kind === 'PT' ? eh.EVENT_LABEL.PT + '가' : v.kind === 'CEREMONY' ? eh.EVENT_LABEL.CEREMONY + '이' : '';
     const emptyText = noDated ? '날짜가 정해진 ' + noDated + ' 없습니다.' : '고른 조건에 맞는 행사가 없습니다.';
-    const bodyHtml = body || '<tbody>' + tbl.rowHtml(9, { text: emptyText }) + '</tbody>';   // 0건 줄은 문구만(사용자 12-14: 거르기 지우기 단추 삭제)
+    const bodyHtml = body || '<tbody>' + tbl.rowHtml(10, { text: emptyText }) + '</tbody>';   // 0건 줄은 문구만(사용자 12-14: 거르기 지우기 단추 삭제)
     return (data && data.truncated ? '<p class="pl-warn" role="note">' + esc(eh.TRUNC_EVENTS_MSG) + '</p>' : '') +
-      '<section class="eh-pane">' + filters + '<div class="eh-tscroll"><table class="rs-tt eh-tt eh-evt evs-tt" aria-label="주요 일정. 날짜, 시간, 행사, 기관, 장소, 참석(대표·본부장·부장), 수정일자. 같은 날 행사는 날짜 칸을 합침">' +
-      '<colgroup><col style="width:9%"><col style="width:7%"><col style="width:14%"><col style="width:16%"><col style="width:15%"><col style="width:9%"><col style="width:9%"><col style="width:11%"><col style="width:10%"></colgroup>' +
+      '<section class="eh-pane">' + filters + '<div class="eh-tscroll"><table class="rs-tt eh-tt eh-evt evs-tt" aria-label="주요 일정. 날짜, 시간, 행사, 기관, 장소, 참석(대표·본부장·부장), 수정일자, 비고(제안발표 PT 담당자). 같은 날 행사는 날짜 칸을 합침">' +
+      '<colgroup><col style="width:9%"><col style="width:6%"><col style="width:13.5%"><col style="width:13%"><col style="width:10.5%"><col style="width:8.5%"><col style="width:8.5%"><col style="width:10.5%"><col style="width:10.5%"><col style="width:10%"></colgroup>' +
       head + bodyHtml + '</table></div>' +
       '<p class="eh-mxnote db-why">' + help + '참석 칸의 - 는 아직 고르지 않은 것입니다. 시간·장소가 비어 있으면 \'미기입\'입니다. 날짜가 없는 행사는 \'확인 필요\'입니다. 날짜가 지난 행사는 회색 바탕입니다.</p></section>';
   };

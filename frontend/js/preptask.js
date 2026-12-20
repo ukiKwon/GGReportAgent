@@ -464,6 +464,25 @@
       closed: '끝난 건이라 고칠 수 없습니다.',
       nonTarget: '제안발표(PT)가 비대상이라 고칠 수 없습니다. 제안 준비 현황에서 PT 칸을 확인하세요.',
     },
+    // 12-20 PT 담당자(선택) 구획 — design-reviewer 2026-12-20_2137 ①④. 본문에 안내 문장은 두지 않는다(한도 문구는 누를 때 오류 줄로만).
+    ptoHead: 'PT 담당자 (선택)', ptoMax: 10, ptoCount: function (n, max) { return n + ' / ' + max + '명'; }, ptoEmpty: 'PT 담당자가 없습니다.',
+    ptoNoName: '(이름 없음)', ptoOpen: '+ 담당자 추가', ptoDel: '빼기', ptoCap: 'PT 담당자', ptoColOrg: '소속', ptoColName: '이름', ptoColAct: '동작',
+    ptoFull: 'PT 담당자는 한 건에 최대 10명입니다. 먼저 한 명을 빼세요.', ptoUnknown: 'PT 담당자를 불러오지 못했습니다.',
+    ptoAdded: function (n) { return n + '명을 PT 담당자로 추가했습니다.'; }, ptoSame: '고른 직원은 이미 PT 담당자입니다.',
+    ptoRemoved: function (name) { return name + ' 님을 PT 담당자에서 뺐습니다.'; }, ptoDelLbl: function (name) { return name + ' 빼기'; },
+    ptoErr: {
+      badTarget: '추가하지 못했습니다. 고른 직원 중 지금은 고를 수 없는 사람(퇴직·잠금 등)이 있습니다. 명단을 새로 불러왔으니 오른쪽 명단을 확인하고 다시 누르세요.',
+      tooMany: '추가하지 못했습니다. PT 담당자는 한 건에 최대 10명입니다. 오른쪽 명단을 줄이거나 먼저 기존 담당자를 빼세요.',
+      changed: '저장하지 못했습니다. 그 사이 이 건의 상태가 바뀌었습니다. 화면을 새로 읽었으니 확인한 뒤 다시 하세요.',
+      closed: '끝난 건이라 PT 담당자를 바꿀 수 없습니다.',
+      nonTarget: '제안발표(PT)가 비대상이라 PT 담당자를 바꿀 수 없습니다. 제안 준비 현황에서 PT 칸을 확인하세요.',
+      perm: 'PT 담당자는 이 건의 담당 영업만 바꿀 수 있습니다.',
+      gone: '이미 빠진 담당자입니다. 명단을 새로 읽었습니다.', notFound: '이 건을 찾을 수 없습니다. 목록에서 다시 여세요.',
+      badValue: '명단을 확인하지 못했습니다. 창을 닫았다가 다시 열어 고르세요.',
+      ui: '화면을 새로 고친 뒤 다시 시도하세요.', login: '로그인이 풀렸습니다. 다시 로그인한 뒤 누르세요.',
+      net: '연결이 끊겨 저장하지 못했습니다. 연결을 확인하고 다시 누르세요.',
+      openFail: '담당자 명단을 불러오지 못했습니다. 잠시 뒤 다시 누르세요.',
+    },
     // [제안 준비완료]로 영업팀장 확인을 요청한다.
     subGo: '제안 준비완료', subBusy: '제출하는 중…', subCancel: '요청 취소',
     subNot: '아직 제출하지 않았습니다.', subDone: function (d) { return d ? '제출함 · ' + d : '제출함'; }, subPend: '영업팀장 확인 대기',
@@ -524,6 +543,34 @@
     return '저장하지 못했습니다 (' + st + '). ' + E.ui;
   };
   pt.ptErrReload = function (status) { return [403, 404, 409].indexOf(Number(status)) >= 0; };   // 상태·권한·개정이 바뀐 오류는 상세를 다시 읽는다
+  // PT 담당자(12-20): 상세 응답 pt_owners[{emp_no,name,org_label}]·pt_owners_state·can_edit_pt_owners → { state: 'none'|'unknown'|'ok', list, canEdit }.
+  // 'none' = 구획을 그리지 않는다(허가 열람 pt_owners null · 서버가 키를 주지 않음). 'unknown' = 서버가 못 읽음(0명으로 오독 금지). emp_no는 가려져 빈 값일 수 있다.
+  pt.ptoInfoOf = function (view) {
+    const v = view && typeof view === 'object' ? view : {};
+    if (v.pt_owners_state === 'unknown') return { state: 'unknown', list: [], canEdit: false };
+    if (!Array.isArray(v.pt_owners)) return { state: 'none', list: [], canEdit: false };
+    // 이름이 비어도 줄·인원에 센다(서버 상한 10명과 맞춘다) — '(이름 없음)'으로 그린다.
+    const list = v.pt_owners.filter(function (x) { return x && typeof x === 'object'; }).map(function (x) { return { emp_no: str(x.emp_no), name: str(x.name) || T.p4.ptoNoName, org_label: str(x.org_label) }; });
+    return { state: 'ok', list: list, canEdit: v.can_edit_pt_owners === true };
+  };
+  // PT 담당자 오류 → { text, to: 'dlg'(창 오류 줄)|'sec'(구획 오류 줄), reload(상세를 다시 읽는다), refetch=창 명단을 다시 받는다, note(오류색 없이 상태 줄에) }.
+  // where = 'open'(창 열기 GET) | 'add' | 'del'. 서버 문장은 쓰지 않는다(403의 '담당자만'은 제안서 담당자와 헷갈려 화면 문구로 덮는다).
+  pt.ptoErr = function (status, code, where) {
+    const E = T.p4.ptoErr, st = Number(status) || 0, c = str(code), dlg = where === 'add';
+    const mk = function (text, to, o) { return Object.assign({ text: text, to: to, reload: false, refetch: false, note: false }, o || {}); };
+    const here = function (text, o) { return mk(text, dlg ? 'dlg' : 'sec', o); };
+    if (where === 'open') return mk(st === 403 ? E.perm : st === 401 ? E.login : E.openFail, 'sec');
+    if (!st || st >= 500) return here(E.net);
+    if (st === 401) return here(E.login);
+    if (st === 403) return mk(E.perm, 'sec', { reload: true });
+    if (st === 404) return where === 'del' ? mk(E.gone, 'sec', { reload: true, note: true }) : mk(E.notFound, 'sec', { reload: true });
+    if (st === 400) return c === 'BAD_TARGET' && dlg ? mk(E.badTarget, 'dlg', { refetch: true }) : here(c === 'BAD_VALUE' ? E.badValue : E.ui);
+    if (st === 409) {
+      if (c === 'TOO_MANY') return here(E.tooMany);
+      return mk(c === 'CASE_CLOSED' ? E.closed : c === 'STAGE_NON_TARGET' ? E.nonTarget : E.changed, 'sec', { reload: true });
+    }
+    return here(E.ui);
+  };
   // 제출 마감일(제안서 단계의 목표일: GET …/prep/plan-dates 의 steps[PROPOSAL]). pd = prep.js의 S.pd { state, d, busy, err }
   pt.planDueOf = function (pd) {
     const p = pd && typeof pd === 'object' ? pd : {};
@@ -3544,7 +3591,34 @@
     }
     if (!x || pb.PRE_OPEN_STATES.indexOf(str(v && v.state_cd)) >= 0) return h;
     const one = function (head, files, n) { return sec(head, files ? str(files) : (typeof n === 'number' && n >= 0 ? note(K.ptFilesN(n)) : note(K.filesHidden))); };
-    return h + one(K.ptDocHead, x.ptDocFiles, v && v.pt_doc_count) + one(K.ptScriptHead, x.ptScriptFiles, v && v.pt_script_count);
+    return h + pt.p4PtOwnersHtml(v, x) + one(K.ptDocHead, x.ptDocFiles, v && v.pt_doc_count) + one(K.ptScriptHead, x.ptScriptFiles, v && v.pt_script_count);
+  };
+  // 4단계 'PT 담당자 (선택)' 구획(12-20, design-reviewer 2026-12-20_2137 ①): 발표 일시·장소 아래, 발표 자료 위. m.pto = { busy, err, st }(prep.js S.pto).
+  // 개시 전 상태·허가 열람(pt_owners null)·키 없음이면 ''. 읽을 수만 있으면 소속·이름 두 열(단추 없음). 이름·소속은 esc()만 거친다.
+  pt.p4PtOwnersHtml = function (v, m) {
+    const K = T.p4, o = pt.ptoInfoOf(v);
+    if (o.state === 'none' || pb.PRE_OPEN_STATES.indexOf(str(v && v.state_cd)) >= 0) return '';
+    const x = m && m.pto && typeof m.pto === 'object' ? m.pto : {};
+    const head = '<h4 class="ts-sec-h">' + esc(K.ptoHead) + (o.state === 'ok' ? ' <span class="pa-xn" id="pto-n"><span class="m">' + o.list.length + '</span> / ' + K.ptoMax + '명</span>' : '') + '</h4>';
+    const tbl = function (cols, body) {
+      return '<table class="pa-tbl"><caption class="sr-only">' + esc(K.ptoCap) + '</caption><colgroup><col style="width:40%"><col>' + (cols === 3 ? '<col style="width:72px">' : '') + '</colgroup><thead><tr><th>' + esc(K.ptoColOrg) + '</th><th>' + esc(K.ptoColName) + '</th>' +
+        (cols === 3 ? '<th><span class="sr-only">' + esc(K.ptoColAct) + '</span></th>' : '') + '</tr></thead><tbody>' + body + '</tbody></table>';
+    };
+    if (o.state === 'unknown') return '<div class="ts-sec" id="pto-sec">' + head + tbl(2, '<tr><td colspan="2">' + esc(K.ptoUnknown) + '</td></tr>') + '</div>';   // 빈 표로 그리지 않는다 — 0명으로 읽히면 안 된다
+    const edit = o.canEdit, cols = edit ? 3 : 2;
+    const rows = o.list.map(function (p) {
+      return '<tr><td>' + (p.org_label ? esc(p.org_label) : '—') + '</td><td>' + esc(p.name) + '</td>' +
+        (edit ? '<td>' + (p.emp_no ? '<button type="button" data-act="pto-del" data-emp="' + esc(p.emp_no) + '" aria-label="' + esc(K.ptoDelLbl(p.name)) + '">' + esc(K.ptoDel) + '</button>' : '') + '</td>' : '') + '</tr>';
+    }).join('');
+    let h = '<div class="ts-sec" id="pto-sec">' + head + tbl(cols, rows || te.rowHtml(cols, { text: K.ptoEmpty }));
+    if (edit) {
+      const full = o.list.length >= K.ptoMax, busy = x.busy === true;
+      h += '<div class="ts-form"><button type="button" id="pto-open" data-act="pto-open" aria-haspopup="dialog"' + (full || busy ? ' aria-disabled="true"' : '') + (busy ? ' aria-busy="true"' : '') + '>' + esc(K.ptoOpen) + '</button>' +
+        '<span class="st" id="pto-st" aria-live="polite">' + esc(str(x.st)) + '</span></div><p class="pa-err" id="pto-err" role="alert">' + esc(str(x.err)) + '</p>';
+    } else if (str(x.err)) {
+      h += '<p class="pa-err" id="pto-err" role="alert">' + esc(str(x.err)) + '</p>';   // 403·409로 읽기 전용이 돼도 방금 누른 동작의 결과 문장은 남긴다
+    }
+    return h + '</div>';
   };
   // 새 4단계 본문: 완료 조건 체크 목록(끝난 조건은 ✓ + 초록) → 단계 본문
   pt.p4BodyHtml = function (m, s) {

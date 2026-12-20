@@ -18,6 +18,7 @@ import com.kbstar.kgi.ggreport.web.mapper.PrepBoardMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepDocMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepMapper;
 import com.kbstar.kgi.ggreport.web.mapper.PrepPlanMapper;
+import com.kbstar.kgi.ggreport.web.mapper.PtOwnerMapper;
 import com.kbstar.kgi.ggreport.web.support.Times;
 import com.kbstar.kgi.ggreport.web.web.ApiException;
 import org.slf4j.Logger;
@@ -187,11 +188,13 @@ public class ExecHomeService {
     private final PrepDocMapper docMapper;
     private final PrepLostFinishService lostFinish;   // 12-14 — 주요 일정 협약식 줄의 lost_finished
     private final NoticeRoundService rounds;   // 12-16 공고 상태 기록 담당 마감(제출 마감 병합)
+    private final PtOwnerMapper ptOwners;      // 12-20 PT 담당자 이름('비고') — 읽기만, 권한 판정에 쓰지 않는다
 
     public ExecHomeService(PrepMapper preps, PrepBoardMapper board, PrepPlanMapper plans, ExtCheckMapper extChecks,
                            OrgUnitMapper units, PrepService prep, PrepStageService stageSvc, BidAssignmentService assignments,
                            EventSchedReader reader, ItAssignMapper itItems, PrepDocMapper docMapper, PrepLostFinishService lostFinish,
-                           NoticeRoundService rounds) {
+                           NoticeRoundService rounds, PtOwnerMapper ptOwners) {
+        this.ptOwners = ptOwners;
         this.rounds = rounds;
         this.lostFinish = lostFinish;
         this.itItems = itItems;
@@ -316,6 +319,7 @@ public class ExecHomeService {
         boolean closed = shared && reach.deptCds == null && !EventSchedules.mayWriteRole(me) && !OrgScope.isCeo(me);
         Pick pick = pick(reach, marks, extra, shared, closed);
         List<Snap> snaps = snaps(pick.cases, marks);
+        Map<String, List<String>> ptNames = ptOwnerNames(pick.cases);   // 12-20 '비고' — 실패면 null(그 칸만 비움)
         Map<String, Set<String>> reminds = manage ? reader.remindsSince(range[0]) : Collections.<String, Set<String>>emptyMap();
         List<Map<String, Object>> rows = new ArrayList<Map<String, Object>>();
         List<String[]> audited = new ArrayList<String[]>();
@@ -350,6 +354,9 @@ public class ExecHomeService {
                 m.put("institution_id", limited ? null : p.getInstitutionId());
                 m.put("institution_name", p.getInstitutionName());
                 m.put("assignee_names", limited ? Collections.<String>emptyList() : s.names);
+                // 12-20 PT 줄 '비고' = PT 담당자 이름. 칸 제한 줄·다른 행사는 빈 목록(담당 이름과 같은 가림)
+                m.put("pt_owner_names", limited || ptNames == null || !EventSchedules.PT.equals(ev) || !ptNames.containsKey(bid)
+                        ? Collections.<String>emptyList() : ptNames.get(bid));
                 m.put("event_cd", ev);
                 m.put("plan_date", date);
                 m.put("tbd", tbd);
@@ -400,8 +407,29 @@ public class ExecHomeService {
         out.put("truncated", pick.truncated);
         if (manage) { out.put("dept_options", deptOptions(enabled)); }
         if (manage) { out.put("shared_view", shared); }   // 12-13 — 화면 표시용(값 없음)
+        out.put("pt_owner_state", ptNames == null ? "unknown" : "ok");   // 12-20
         out.put("rows", rows);
         return new Result(out, audited, shared && reach.kind != OrgScope.Kind.ALL ? SCOPE_SHARED : scopeTag(reach));
+    }
+
+    /** 건별 활성 PT 담당자 이름(추가 순) — 한 번 읽는다. 읽기 실패(122 미적용 등)는 null(목록은 뜨고 비고만 빈다). */
+    private Map<String, List<String>> ptOwnerNames(List<BidPrep> cases) {
+        Set<String> ids = new HashSet<String>();
+        for (BidPrep p : cases) { ids.add(p.getBidCaseId()); }
+        Map<String, List<String>> out = new HashMap<String, List<String>>();
+        if (ids.isEmpty()) { return out; }
+        try {
+            for (PrepBoardRef r : ptOwners.selectActiveAll()) {
+                if (!ids.contains(r.getBidCaseId()) || r.getName() == null) { continue; }
+                List<String> l = out.get(r.getBidCaseId());
+                if (l == null) { l = new ArrayList<String>(); out.put(r.getBidCaseId(), l); }
+                l.add(r.getName());
+            }
+        } catch (RuntimeException e) {
+            LOG.warn("주요 일정: PT 담당자를 읽지 못했다(비고만 비움): cause={}", e.getClass().getSimpleName());
+            return null;
+        }
+        return out;
     }
 
     /** 날짜 오름차순(없음은 맨 뒤) → 기관 이름 → 행사 순서. 화면이 다시 정렬할 수 있다. */

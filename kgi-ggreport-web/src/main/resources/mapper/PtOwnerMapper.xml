@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- PT 담당자(122). ANSI 문장(양쪽 방언 공통). 조회는 flushCache(시험이 JdbcTemplate 으로 값을 바꾼다). -->
+<mapper namespace="com.kbstar.kgi.ggreport.web.mapper.PtOwnerMapper">
+  <select id="selectActiveOf" resultType="PrepBoardRef" flushCache="true">
+    SELECT o.BID_CASE_ID, o.EMP_NO, u.NAME
+      FROM BID_PT_OWNER o LEFT JOIN USERS u ON u.EMP_NO = o.EMP_NO
+     WHERE o.BID_CASE_ID = #{bidCaseId} AND o.ACTIVE_YN = 1
+     ORDER BY o.ADDED_AT, o.EMP_NO
+  </select>
+  <select id="selectActiveAll" resultType="PrepBoardRef" flushCache="true">
+    SELECT o.BID_CASE_ID, o.EMP_NO, u.NAME
+      FROM BID_PT_OWNER o LEFT JOIN USERS u ON u.EMP_NO = o.EMP_NO
+     WHERE o.ACTIVE_YN = 1
+     ORDER BY o.BID_CASE_ID, o.ADDED_AT, o.EMP_NO
+  </select>
+  <update id="reactivate">
+    UPDATE BID_PT_OWNER SET ACTIVE_YN = 1, ADDED_BY = #{by}, ADDED_AT = #{now}, REMOVED_BY = NULL, REMOVED_AT = NULL
+     WHERE BID_CASE_ID = #{bidCaseId} AND EMP_NO = #{empNo} AND ACTIVE_YN = 0
+  </update>
+  <insert id="insertOwner">
+    INSERT INTO BID_PT_OWNER (BID_CASE_ID, EMP_NO, ACTIVE_YN, ADDED_BY, ADDED_AT)
+    VALUES (#{bidCaseId}, #{empNo}, 1, #{by}, #{now})
+  </insert>
+  <update id="deactivate">
+    UPDATE BID_PT_OWNER SET ACTIVE_YN = 0, REMOVED_BY = #{by}, REMOVED_AT = #{now}
+     WHERE BID_CASE_ID = #{bidCaseId} AND EMP_NO = #{empNo} AND ACTIVE_YN = 1
+  </update>
+  <insert id="insertLog">
+    INSERT INTO BID_PT_OWNER_LOG (BID_CASE_ID, ACTION_CD, TARGET_EMP_NO, ACTOR_EMP_NO, EMP_VERIFIED,
+                                  SCREEN_ID, BUTTON_ID, UI_VALID, CAUSE_CD, LOGGED_AT)
+    VALUES (#{bidCaseId}, #{actionCd}, #{targetEmpNo}, #{actorEmpNo}, #{verified},
+            #{screenId}, #{buttonId}, #{uiValid}, 'MANUAL', #{now})
+  </insert>
+</mapper>

@@ -2,7 +2,7 @@
 """임원 시연용 '기관별 일정' 진행 건 만들기 — 서버 HTTP API 만 쓴다(DB 직접 INSERT 없음, 표준 라이브러리만).
 
 사용: python seed_demo_progress.py [--base http://localhost:8080] [--emp 1655734] [--dry-run] [--yes]
-      [--inst "이름1,이름2,..."] [--viewer 부장사번] [--profit-file 파일.xlsx] [--header "이름: 값"]
+      [--inst "이름1,이름2,..."] [--stage-all P5] [--viewer 부장사번] [--profit-file 파일.xlsx] [--header "이름: 값"]
 
 흐름(정상 업무 API 그대로): 목표 기관 지정(POST /bid-targets/changes) → 제안 확정(POST /preps) → 사전준비 시작(.../prep/start)
  → 공고 확인(PUT .../board-checks/NOTICE_CHECK) → 기관 분석 T1·T2(POST .../tasks/{T1|T2}/check)
@@ -203,6 +203,8 @@ def main(argv=None) -> int:
     ap.add_argument("--dry-run", action="store_true", help="읽기만 하고 만들 목록만 출력")
     ap.add_argument("--yes", action="store_true", help="확인 질문 없이 진행")
     ap.add_argument("--inst", help="쉼표로 구분한 기관 이름(기본 목록 대신)")
+    ap.add_argument("--stage-all", metavar="PLAN", choices=[p[0] for p in PLAN],
+                    help="--inst 의 모든 기관에 이 PLAN 단계(P1~P5 중 하나)를 적용(PINNED 무시). 없으면 앞 기관부터 PLAN 하나씩")
     ap.add_argument("--viewer", help="진행률을 읽어 볼 영업부장·임원 사번(읽기 전용, 선택)")
     ap.add_argument("--profit-file", default=str(SAMPLE_XLSX) if SAMPLE_XLSX.is_file() else "", help="4단계에 올릴 수익성 분석표(xlsx·pdf)")
     ap.add_argument("--header", action="append", default=[], help='앞단 인증용 추가 머리글 "이름: 값"(여러 번 가능)')
@@ -257,15 +259,19 @@ def main(argv=None) -> int:
     # 건 배정(고정 기관 먼저, 나머지는 PLAN 순서)
     plans = {p[0]: p for p in PLAN}
     todo, free = [], list(PLAN)
-    for it in list(picked):
-        pk = next((v for k, v in PINNED.items() if k in (it["name"] or "") or k == it["key"]), None)
-        if pk and pk in [p[0] for p in free]:
-            todo.append((it, plans[pk]))
-            free = [p for p in free if p[0] != pk]
-            picked.remove(it)
-    for it in picked:
-        if free:
-            todo.append((it, free.pop(0)))
+    if a.stage_all:
+        todo = [(it, plans[a.stage_all]) for it in picked]
+        free = []
+    else:
+        for it in list(picked):
+            pk = next((v for k, v in PINNED.items() if k in (it["name"] or "") or k == it["key"]), None)
+            if pk and pk in [p[0] for p in free]:
+                todo.append((it, plans[pk]))
+                free = [p for p in free if p[0] != pk]
+                picked.remove(it)
+        for it in picked:
+            if free:
+                todo.append((it, free.pop(0)))
     left = [p[1] for p in free]
     if left:
         print("기관이 모자라 만들지 못하는 건:", " / ".join(left))
