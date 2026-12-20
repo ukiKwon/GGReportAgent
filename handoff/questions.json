@@ -12932,15 +12932,15 @@
       "next": "NEXT 216",
       "source": "manual-backfill",
       "id": "Q-2026-12-18-archive-13",
-      "summary": "운영에서 '검증된(가림 확인된) 회의록만' 쓸지",
-      "status": "answered",
+      "summary": "기관 아카이브 검색을 사내 통합인증으로 들어온 사람만 쓰게 할지(require-verified) — 운영/시연",
+      "status": "open",
       "options": [
         "운영 켬·시연 끔",
         "운영·시연 모두 켬",
         "운영도 끔"
       ],
       "recommend": "운영 켬·시연 끔",
-      "answer": "ⓑ 운영·시연 모두 켬(가림 확인된 회의록만 근거) — 2026-12-20 사용자",
+      "answer": "[12-20 무효] 사용자가 ⓑ로 답했으나 질문 설명이 틀렸음 — require-verified는 회의록 가림 확인이 아니라 사내 통합인증(SSO)으로 들어온 사람만 검색 허용하는 스위치(security 12-20). 다시 물음",
       "answeredAt": "2026-12-20"
     },
     {
