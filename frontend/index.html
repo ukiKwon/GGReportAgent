@@ -1188,12 +1188,6 @@
   .ar-hd { font-size:13px; font-weight:400; color:var(--muted); font-family:var(--mono); }
   .ar-none { margin:0; font-size:14px; color:var(--muted); }
   .ar-main { display:flex; flex-direction:column; gap:8px; min-width:0; min-height:0; padding:10px 14px; }
-  .ar-filters { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; padding-bottom:8px; border-bottom:1px solid var(--line); font-size:14px; color:var(--muted); }
-  .ar-f { display:inline-flex; align-items:center; gap:6px; }
-  .ar-f select, .ar-f input[type="date"] { height:32px; padding:0 8px; font:inherit; font-size:14px; color:var(--fg); background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r); }
-  #ar-inst { width:200px; }
-  #ar-kind { width:116px; }
-  .ar-f input[type="date"] { width:136px; }
   .ar-formmsg { margin:0; font-size:14px; line-height:1.5; color:var(--red); }
   .ar-formmsg[hidden], .ar-formmsg:empty { display:none; }
   .ar-log { flex:1 1 auto; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:8px; padding:2px 0; }
@@ -1209,8 +1203,19 @@
   .ar-chip:hover { background:color-mix(in srgb, var(--blue) 16%, var(--panel)); }
   .ar-chip.on { color:var(--panel); background:var(--blue); }
   .ar-chip:focus-visible, .ar-hi:focus-visible, .ar-pre:focus-visible, .ar-new:focus-visible, .ar-x:focus-visible, .ar-go:focus-visible, .ar-retry:focus-visible, .ar-sh h3:focus-visible { outline:2px solid var(--accent-color); outline-offset:2px; }
-  .ar-note, .ar-cnt { font-size:14px; color:var(--muted); }
-  .ar-note.ai { color:var(--fg); font-weight:700; }
+  .ar-cnt { font-size:14px; color:var(--muted); }
+  /* 질문 해석 칩 — 질문 말풍선 아래 오른쪽. 누르는 부품이 아니라서 단추(흰 바탕 + --line-strong, 32px)와 다르게 --line 테두리·24px·400 */
+  .ar-it { align-self:flex-end; max-width:80%; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px; margin:-4px 0 0; padding:0; list-style:none; }
+  .ar-it li { display:inline-flex; align-items:baseline; gap:4px; min-height:24px; padding:0 8px; font-size:14px; line-height:22px; font-weight:400; color:var(--fg); background:var(--panel); border:1px solid var(--line); border-radius:var(--r); overflow-wrap:anywhere; }
+  .ar-it .k, .ar-it .x { color:var(--muted); }
+  .ar-it .d { font-family:var(--mono); }
+  /* 답 머리 이름표 — .tg 바탕에 이름표라 400·무채색(.tg 가 뒤에서 정의돼 선택자를 한 단계 높인다) */
+  .ar-a .tg.tg-mode { font-weight:400; color:var(--muted); background:var(--panel); border-color:var(--line); }
+  .ar-a .ar-mh { margin:0 0 4px; }
+  .ar-st { display:flex; align-items:center; gap:8px; min-width:0; }
+  .ar-st .tg { margin-right:0; }
+  #ar-aiband { margin:0; }
+  @media (max-width:900px) { .ar-it { max-width:100%; } }
   .ar-a mark, .ar-quote mark { background:color-mix(in srgb, var(--yellow) 22%, var(--panel)); color:inherit; border-radius:var(--r-sm); padding:0 2px; }
   .ar-presets { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; font-size:14px; color:var(--muted); }
   .ar-pre { min-height:32px; padding:2px 10px; font:inherit; font-size:14px; color:var(--fg); background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r); cursor:pointer; text-align:left; }
@@ -6115,16 +6120,16 @@ review, the verdict, and DESIGN.md
 <section id="tab-chat" class="tab-view">
   <h2 class="ar-title">기관 아카이브 검색</h2>
   <p id="ch-msg" class="st-line st-pad" role="status"></p>
+  <div id="ar-aiband" class="gd-band is-warn" role="status" hidden><span class="gd-t"></span></div>
   <div id="ar-app" class="ar-app">
     <nav id="ar-hist" class="ar-hist" aria-label="내 질문 기록"></nav>
     <div class="ar-main">
-      <div id="ar-filters" class="ar-filters"></div>
       <div id="ar-log" class="ar-log" role="region" aria-label="질문과 답"></div>
       <p id="ar-live" class="sr-only" role="status"></p>
       <div id="ar-presets" class="ar-presets" hidden></div>
       <p id="ar-formmsg" class="ar-formmsg" role="alert" hidden></p>
       <form id="ar-form" class="ar-form">
-        <textarea id="ar-input" rows="2" maxlength="300" aria-label="질문 입력" placeholder="기관의 지난 이력을 물어보세요 (Enter 전송, Shift+Enter 줄바꿈)"></textarea>
+        <textarea id="ar-input" rows="2" maxlength="300" aria-label="질문 입력" placeholder="예: 작년 국민연금공단 금고 선정 결과 (Enter 전송, Shift+Enter 줄바꿈)"></textarea>
         <button type="submit" id="ar-send" class="ar-send" disabled>묻기</button>
       </form>
     </div>

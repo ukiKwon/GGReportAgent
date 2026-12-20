@@ -39,7 +39,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * <b>이 PC 시범 전용</b> 로컬 Ollama 어댑터(NEXT 129 ⑤). 사내 LLM 어댑터(Task 4.4)가 아니다 — 운영은 사내 AI 연결 전까지 끈다.
- * 앱 전역 {@link LlmClient} 가 아니다 — 주입 경로는 ScriptDraftService 의 ObjectProvider&lt;OllamaLlmClient&gt; 하나(security 중-2).
+ * 앱 전역 {@link LlmClient} 가 아니다 — 주입 경로는 ScriptDraftService·ArchiveLlm 의 ObjectProvider&lt;OllamaLlmClient&gt; 둘(security 중-2). 동시 1건 관문은 ScriptDraftService 하나를 같이 쓴다.
  * 기본 모델·허용 목록은 설정 키(models)로 정한다.
  * 호출: 네이티브 {@code POST /api/chat}(stream=false, format=JSON 스키마, options.temperature·seed=0) — 저장소 실측 기록(항목 5, 2026-08-06·08-10)과 같은 방식.
  * 동시 1건(넘치면 LLM_BUSY). 리다이렉트·재시도·쿠키·압축·시스템 프록시 없음. 폴백 모델 없음.
@@ -153,7 +153,7 @@ public class OllamaLlmClient implements DisposableBean {
         if (http == null) {
             throw new LlmCallException(LlmCallException.OFF, 0);
         }
-        if (!gate.tryAcquire()) {                       // 마지막 방어선 — 바깥 문은 ScriptDraftService.reserve (모델과 무관하게 동시 1건)
+        if (!gate.tryAcquire()) {                       // 마지막 방어선 — 바깥 문은 ScriptDraftService 의 동시 1건 관문(reserve·tryGateOnly, 모델과 무관)
             throw new LlmCallException(LlmCallException.BUSY, 0);
         }
         try {
@@ -169,12 +169,16 @@ public class OllamaLlmClient implements DisposableBean {
         post.setHeader(HttpHeaders.ACCEPT, "application/json");
         post.setEntity(new ByteArrayEntity(payload, ContentType.APPLICATION_JSON));
         final AtomicBoolean fired = new AtomicBoolean(false);
+        long total = (long) connectMs + readMs;
+        if (req.getDeadlineMs() > 0) {                  // 요청별 짧은 마감(아카이브 등). 0 이면 예전과 같다
+            total = Math.min(total, req.getDeadlineMs());
+        }
         ScheduledFuture<?> dog = watchdog.schedule(() -> {
             fired.set(true);
             post.abort();
-        }, (long) connectMs + readMs, TimeUnit.MILLISECONDS);
+        }, total, TimeUnit.MILLISECONDS);
         long t0 = System.nanoTime();
-        long deadline = t0 + (long) (connectMs + readMs) * 1_000_000L;
+        long deadline = t0 + total * 1_000_000L;
         int status = -1;
         byte[] raw;
         try (CloseableHttpResponse res = http.execute(post)) {
@@ -225,7 +229,13 @@ public class OllamaLlmClient implements DisposableBean {
     private byte[] payload(String name, LlmRequest<?> req) {
         ObjectNode body = json.createObjectNode();
         body.put("model", name);
-        ObjectNode msg = body.putArray("messages").addObject();
+        com.fasterxml.jackson.databind.node.ArrayNode msgs = body.putArray("messages");
+        if (req.getSystem() != null) {                  // 지시(system)와 자료(user)를 나눈다(security M-4). 없으면 예전과 같다
+            ObjectNode sys = msgs.addObject();
+            sys.put("role", "system");
+            sys.put("content", req.getSystem());
+        }
+        ObjectNode msg = msgs.addObject();
         msg.put("role", "user");
         msg.put("content", req.getPrompt());
         body.put("stream", false);

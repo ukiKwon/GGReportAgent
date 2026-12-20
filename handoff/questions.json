@@ -13026,6 +13026,30 @@
       "status": "done",
       "answer": "대리 Z 공공기관 11곳 전부, 협약 정보는 정확히",
       "appliedRef": "0a5f91a4·c29c45fa"
+    },
+    {
+      "id": "Q-2026-12-20-rfp-1",
+      "summary": "입찰 공고의 평가항목 뜻",
+      "askedAt": "2026-12-20",
+      "source": "manual-backfill",
+      "status": "answered",
+      "answer": "ⓐ 배점표의 각 줄(항목명·배점)과 같음, 평가 기준은 설명 칸"
+    },
+    {
+      "id": "Q-2026-12-20-rfp-2",
+      "summary": "국민연금 금고 배점표 질문에 무엇을 보일지",
+      "askedAt": "2026-12-20",
+      "source": "manual-backfill",
+      "status": "answered",
+      "answer": "ⓐ 실제 2026 외화금고 공고를 외화금고 선정 공고로 정확히 이름 붙여 보임(권장 ⓑ 대신 사용자 선택). 공고 못 찾으면 LLM 답에서 말해 줄 것"
+    },
+    {
+      "id": "Q-2026-12-20-rfp-3",
+      "summary": "운영에서 공고 항목을 확인됨으로 바꾸는 사람",
+      "askedAt": "2026-12-20",
+      "source": "manual-backfill",
+      "status": "open",
+      "answer": null
     }
   ]
 }

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — (주제)</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+h2.day{font-size:20px;margin:24px 0 8px;border-bottom:2px solid var(--acc);padding-bottom:4px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+code{background:#f0efeb;padding:0 4px;border-radius:2px}
+</style></head><body>
+<header><h1>기관 아카이브 검색 — 질문 해석 칩·선정 현황·사업계획 시험 안내</h1><p>main · 이 시험 안내가 들어간 커밋 · 계정: 대리 F 4826153(공공기관 11곳 자료 적재됨) · 팀장 C · 마스터 8203417</p></header>
+<main>
+<div class="how"><span class="tag t-f">Ctrl+F5</span> 화면만 · <span class="tag t-r">재기동</span> 서버 바뀜(main이 8080 재기동 뒤) · <span class="tag t-n">시험 없음</span></div>
+<div class="c"><h2>거르기 칸 3개를 없애고 질문 문장에서 기관·종류·기간을 읽는다. 선정 현황·사업계획도 찾는다</h2><div class="meta"><span class="tag t-r">재기동</span> + <span class="tag t-f">Ctrl+F5</span></div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>대리 F → 기관 아카이브 검색</td><td>화면을 연다</td><td>위쪽에 기관·기록 종류·기간 칸이 없다. 빈 화면은 '아직 질문이 없습니다.' 한 줄. 입력칸 예시 '예: 작년 국민연금공단 금고 선정 결과'</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 화면</td><td>"작년 국민연금공단 금고 선정 결과" 묻기</td><td>질문 아래 칩: 기관 국민연금공단 · 종류 선정 현황 · 기간 작년(2025). 답 머리 [기록 발췌]. 출처 칩 '선정 현황 · 날짜'</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 답</td><td>출처 칩을 누른다</td><td>오른쪽 패널: 기관·약정·시작일·출처·출처 주소. 출처 주소를 누르면 주소가 복사되고 아래 알림. 뉴스 근거면 파란 [AI 추정] 하나</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 화면</td><td>"한국부동산원 사업계획" 묻기</td><td>종류 사업계획 칩, 출처 칩 '사업계획 · 항목명'. 문장에 기관 이름이 두 번 나오지 않는다. 패널 제목이 칩 글과 같다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 화면</td><td>"도로교통공단 메모" 묻기('한국' 빼고)</td><td>기관 칩이 한국도로교통공단. 그 기관 메모만 최근 순, 건수 줄 '최근 순 n건 (전체 m건)'</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 화면</td><td>"서울시교육청 메모" 묻기</td><td>기관 칩이 서울특별시교육청</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 화면</td><td>"가상산업진흥원 메모" 묻기(없는 기관)</td><td>'기관 가상산업진흥원 찾지 못함' 칩 + '기록에서 찾지 못했습니다.' 다른 기관 기록이 답으로 나오지 않는다. 건수 줄 없음</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 화면</td><td>"국민연금공단 신한은행 견적" 묻기</td><td>종류가 선정 현황으로 잠기지 않는다. 신한은행이 들어간 메모가 있으면 그 메모, 없으면 '찾지 못했습니다'</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 화면</td><td>"2015년 국민연금공단 담당자 메모" 묻기</td><td>'기록에서 찾지 못했습니다.' + 칩(기관·종류·기간 2015년)은 남는다. '0건 중 0건' 문구 없음</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 화면</td><td>왼쪽 질문 기록에서 앞 질문을 다시 연다</td><td>같은 칩과 답이 다시 보인다. 화면 어디에도 '시연'·'(가상)' 표시 없음</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+<div class="c"><h2>AI 답(LLM)은 아직 꺼져 있다</h2><div class="meta"><span class="tag t-n">시험 없음</span></div>
+<p>AI 연결 코드는 들어갔지만 검색에 연결하지 않았다(보안 조건). 켜기 전 조건·운영 방안은 kgi-ggreport-web/README.md §7-10. 노란 'AI 답 …' 띠는 AI를 켠 뒤에만 뜬다.</p></div>
+</main></body></html>

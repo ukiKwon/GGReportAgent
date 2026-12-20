@@ -40,7 +40,7 @@ public class ArchiveDemoAnswers {
     static final int MAX_CITES = 3;
     private static final Pattern PRESET = Pattern.compile("Q[0-9]{1,2}");
     private static final Pattern INST = Pattern.compile("[A-Za-z0-9_-]{1,64}");
-    private static final Set<String> KINDS = Collections.unmodifiableSet(new HashSet<String>(java.util.Arrays.asList("MEMO", "MINUTES")));
+    private static final Set<String> KINDS = Collections.unmodifiableSet(new HashSet<String>(java.util.Arrays.asList("MEMO", "MINUTES", "SELECTION", "PLAN")));
 
     public static final class Cite {
         public final String kind;

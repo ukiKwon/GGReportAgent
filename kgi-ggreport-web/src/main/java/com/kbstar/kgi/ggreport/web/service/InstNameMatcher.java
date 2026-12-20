@@ -152,7 +152,7 @@ final class InstNameMatcher {
             return f;
         }
 
-        List<String> variants(boolean isCur, Map<String, Integer> coreCount) {
+        List<String> variants(boolean isCur, Map<String, Integer> coreCount, boolean alias) {
             List<String> out = new ArrayList<String>();
             if (sidoLevel) {
                 if (prefixes != null) {
@@ -182,6 +182,23 @@ final class InstNameMatcher {
                     out.add(core + "청");
                 }
             }
+            // 질문 해석용 별칭 — 앞의 '한국'을 뗀 이름도(도로교통공단 → 한국도로교통공단). 법인 접두는 이미 뗐고 공백은 정규화에서 없앴다. 같은 글이 둘 이상의 기관에 걸리면 모호로 빠진다.
+            // 광역 명칭 축약 별칭 — 서울특별시교육청 → 서울시교육청·서울교육청(인천광역시 → 인천시·인천). 같은 글이 다른 기관에도 걸리면 모호로 빠진다.
+            if (alias && stripped && !district && prefixes != null) {
+                for (String p : prefixes) {
+                    if (name.startsWith(p)) {
+                        for (String q : prefixes) {
+                            if (!q.equals(p) && (q + body).length() >= 3) {
+                                out.add(q + body);
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
+            if (alias && !district && !stripped && body.startsWith("한국") && body.length() - 2 >= 3 && core.length() - 2 >= 3) {
+                out.add(body.substring(2));
+            }
             return out;
         }
     }
@@ -204,6 +221,11 @@ final class InstNameMatcher {
     }
 
     static InstNameMatcher build(List<Row> rows, String currentId) {
+        return build(rows, currentId, false);
+    }
+
+    /** alias = true 면 '한국' 접두를 뗀 별칭도 넣는다(기관 아카이브 질문 해석 전용 — 다른 사용처의 일치는 바뀌지 않는다). */
+    static InstNameMatcher build(List<Row> rows, String currentId, boolean alias) {
         Row cur = null;
         Map<String, Integer> coreCount = new HashMap<String, Integer>();
         List<Forms> forms = new ArrayList<Forms>(rows.size());
@@ -235,7 +257,7 @@ final class InstNameMatcher {
             }
             boolean sameSido = curRegion != null && curRegion.equals(trim(r.regionCode));
             boolean isCur = r.id.equals(currentId) || (sameSido && (f.sidoLevel || curSidoLevel));
-            for (String v : f.variants(isCur, coreCount)) {
+            for (String v : f.variants(isCur, coreCount, alias)) {
                 if (v.length() < (isCur ? 2 : 3)) {
                     continue;
                 }

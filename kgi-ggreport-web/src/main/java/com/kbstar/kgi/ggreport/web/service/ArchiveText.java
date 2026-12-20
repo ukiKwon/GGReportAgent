@@ -201,7 +201,8 @@ public final class ArchiveText {
             return out;
         }
         // 날짜 모양은 한 덩어리 항목('D'+날짜)으로 담고 숫자 뽑기에서는 뺀다 — 날짜 속 숫자가 다른 숫자의 근거가 되지 않는다
-        Matcher dm = DATE_LIKE.matcher(s);
+        // '2026년 11월 24일' 같은 한글 날짜는 먼저 yyyy-MM-dd 로 맞춘다(양쪽 글 모두 — 근거가 있는데 버려지지 않게)
+        Matcher dm = DATE_LIKE.matcher(normalizeKoDates(s));
         StringBuffer rest = new StringBuffer();
         while (dm.find()) {
             out.add("D" + dm.group());
@@ -213,6 +214,74 @@ public final class ArchiveText {
             out.add(m.group().replace(",", ""));
         }
         return out;
+    }
+
+    private static final Pattern KO_DATE = Pattern.compile("(20\\d{2})\\s*년\\s*(\\d{1,2})\\s*월\\s*(\\d{1,2})\\s*일");
+
+    /** '2026년 11월 24일' → '2026-11-24'. 숫자 근거 비교 전에 양쪽 글에 적용한다. */
+    static String normalizeKoDates(String s) {
+        if (s == null) {
+            return null;
+        }
+        Matcher m = KO_DATE.matcher(s);
+        StringBuffer sb = new StringBuffer();
+        while (m.find()) {
+            String rep = String.format(Locale.ROOT, "%s-%02d-%02d", m.group(1), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)));
+            m.appendReplacement(sb, Matcher.quoteReplacement(rep));
+        }
+        m.appendTail(sb);
+        return sb.toString();
+    }
+
+    /**
+     * 문장에 질문 낱말이 아닌 내용어가 인용 본문에 하나 이상 있는가(security M-4). {@code excluded} 는 질문 낱말·해석한 기관 이름·서버 본문 틀의
+     * 고정 낱말 등 '빼는 낱말'이다 — 호출자가 합집합으로 넘긴다. 인용 본문이 없으면 거짓.
+     */
+    public static boolean contentOverlap(String sentence, Collection<String> excluded, Collection<String> citedTexts) {
+        return contentOverlap(sentence, excluded, citedTexts, 1);
+    }
+
+    /** {@link #contentOverlap(String, Collection, Collection)} 의 일치 수 기준판 — 빼는 낱말을 뺀 내용어가 minHits 개 이상 있어야 참(security N-2). */
+    public static boolean contentOverlap(String sentence, Collection<String> excluded, Collection<String> citedTexts, int minHits) {
+        if (citedTexts == null || citedTexts.isEmpty()) {
+            return false;
+        }
+        Set<String> q = new HashSet<String>(excluded == null ? Collections.<String>emptyList() : excluded);
+        StringBuilder h = new StringBuilder();
+        for (String t : citedTexts) {
+            h.append(t == null ? "" : t).append('\n');
+        }
+        String hay = h.toString().toLowerCase(Locale.ROOT);
+        int hits = 0;
+        for (String t : tokens(sentence)) {
+            if (!q.contains(t) && hay.contains(t) && ++hits >= Math.max(1, minHits)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 프롬프트에 넣기 전 정화 — 대괄호는 전각, 구분 표식 '&lt;&lt;'·'&gt;&gt;' 무력화, 제어문자(줄바꿈 제외) 제거, 길이 상한. */
+    public static String promptSafe(String s, int max) {
+        String t = s == null ? "" : s.replaceAll("[\\p{Cc}&&[^\\n]]", " ")
+                .replace('[', '［').replace(']', '］').replace("<<", "« ").replace(">>", " »")
+                .replaceAll("\\n{3,}", "\n\n").trim();
+        return t.length() > max ? t.substring(0, max) + "…" : t;
+    }
+
+    private static final Pattern STORY_DATE = Pattern.compile("^\\s*\\((\\d{4}-\\d{2}-\\d{2})\\)");
+
+    /** 메모 본문 첫머리 '(yyyy-MM-dd)' 이야기 날짜. 없거나 달력에 없는 날이면 null. */
+    public static String storyDate(String text) {
+        Matcher m = STORY_DATE.matcher(text == null ? "" : text);
+        if (!m.find()) {
+            return null;
+        }
+        try {
+            return java.time.LocalDate.parse(m.group(1)).toString();
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     public static boolean hasKoreanNumeral(String s) {

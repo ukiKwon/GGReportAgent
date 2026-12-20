@@ -11,11 +11,15 @@ public final class LlmRequest<T> {
     private final String prompt;
     private final Class<T> schema;
     private final double temperature;
+    private final String system;      // null = system 메시지 없음(예전과 같음)
+    private final int deadlineMs;     // 0 = 클라이언트 기본(connect+read)
 
-    private LlmRequest(String prompt, Class<T> schema, double temperature) {
+    private LlmRequest(String prompt, Class<T> schema, double temperature, String system, int deadlineMs) {
         this.prompt = prompt;
         this.schema = schema;
         this.temperature = temperature;
+        this.system = system;
+        this.deadlineMs = deadlineMs;
     }
 
     /**
@@ -25,11 +29,21 @@ public final class LlmRequest<T> {
      * 배점표 추출처럼 숫자가 결과인 작업에서 이건 그대로 오답이 된다.
      */
     public static <T> LlmRequest<T> of(String prompt, Class<T> schema) {
-        return new LlmRequest<>(prompt, schema, 0.0);
+        return new LlmRequest<>(prompt, schema, 0.0, null, 0);
     }
 
     public static <T> LlmRequest<T> of(String prompt, Class<T> schema, double temperature) {
-        return new LlmRequest<>(prompt, schema, temperature);
+        return new LlmRequest<>(prompt, schema, temperature, null, 0);
+    }
+
+    /** 지시(system)와 자료(user)를 나눠 보낸다(security M-4). null 이면 예전처럼 user 메시지 하나. */
+    public LlmRequest<T> withSystem(String system) {
+        return new LlmRequest<>(prompt, schema, temperature, system, deadlineMs);
+    }
+
+    /** 요청별 전체 마감(ms) — 클라이언트 기본(connect+read)보다 짧을 때만 효과가 있다. 0 이하는 기본. */
+    public LlmRequest<T> withDeadlineMs(int ms) {
+        return new LlmRequest<>(prompt, schema, temperature, system, Math.max(0, ms));
     }
 
     public String getPrompt() { return prompt; }
@@ -37,4 +51,8 @@ public final class LlmRequest<T> {
     public Class<T> getSchema() { return schema; }
 
     public double getTemperature() { return temperature; }
+
+    public String getSystem() { return system; }
+
+    public int getDeadlineMs() { return deadlineMs; }
 }

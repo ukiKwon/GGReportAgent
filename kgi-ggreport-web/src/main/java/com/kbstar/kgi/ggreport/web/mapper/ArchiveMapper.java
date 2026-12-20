@@ -2,9 +2,12 @@ package com.kbstar.kgi.ggreport.web.mapper;
 
 import com.kbstar.kgi.ggreport.web.domain.ArchiveAct;
 import com.kbstar.kgi.ggreport.web.domain.ArchiveCite;
+import com.kbstar.kgi.ggreport.web.domain.ArchiveContractRow;
 import com.kbstar.kgi.ggreport.web.domain.ArchiveMemoRow;
+import com.kbstar.kgi.ggreport.web.domain.ArchivePlanRow;
 import com.kbstar.kgi.ggreport.web.domain.ArchiveQuery;
 import com.kbstar.kgi.ggreport.web.domain.BoardMinutes;
+import com.kbstar.kgi.ggreport.web.domain.InstNameRow;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.session.RowBounds;
@@ -37,6 +40,19 @@ public interface ArchiveMapper {
                                           @Param("instId") String instId,
                                           @Param("fromDate") String fromDate, @Param("toDate") String toDate,
                                           RowBounds rows);
+
+    /** 질문 속 기관 이름을 찾는 사전 재료(DocCheckMapper.selectInstitutionRows 와 같은 문장). */
+    List<InstNameRow> selectInstitutionNames();
+
+    /**
+     * 금고 약정 — 살아 있는 줄(ACTION_CD='SAVE' 이면서 최신 개정, BankContractMapper.selectLatestValid 와 같은 판정). 편집자 사번은 읽지 않는다.
+     * 열람 권한(map 메뉴)은 서비스가 판정한다.
+     */
+    List<ArchiveContractRow> selectContracts(@Param("instId") String instId, @Param("contractNo") Integer contractNo, RowBounds rows);
+
+    /** 사업계획 항목 — 기관별 최신 반입분만(InstitutionPlanMapper.selectLatestDocs 와 같은 판정). 열람 권한(map 메뉴)은 서비스가 판정한다. */
+    List<ArchivePlanRow> selectPlanItems(@Param("instId") String instId, @Param("itemId") Long itemId, @Param("docId") Long docId,
+                                         RowBounds rows);
 
     int insertQuery(ArchiveQuery q);
 

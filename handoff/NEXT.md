@@ -1107,3 +1107,8 @@
 - 현재: 자료 kgi-ggreport-web/tools/demo/inst_pack/*.json(0a5f91a4·c29c45fa), 적재 도구 inst_pack_load.py(dry-run 기본·--execute·멱등). 로컬: 시드 seed_demo_progress.py --stage-all P5로 11곳 GOAL 건(대리 F) 만든 뒤 적재 일정28·협약12(근거 없는 3줄 건너뜀)·사업계획11·회의록22·메모60, 재실행 새 0.
 - 다음 한 걸음: 푸시 후 시연 PC에서 백업→121·122→inst_pack_load.py --sales 1655734 --admin <그 PC 관리자> --prepare-stages(dry-run 먼저)→--execute→재실행 중복 0. 부서 이름 못 찾음 경고(부장 칸 UNSET)는 그 PC 부서 목록으로 재확인.
 - 자세히: kgi-ggreport-web/tools/demo/inst_pack/README.md, 근거 data-auditor handoff/agents/data-auditor/2026-12-20_2136_a8ef8511.md, 출처 2026-12-20_summary.md ## Session 22:50.
+
+### 220. 기관 아카이브 — '입찰 공고' 기준 자료(배점표=평가항목·제출서류) [담당: data-auditor→backend-dev]
+- 현재: 관리 방식 C(반입 때 두 항목 행으로 뽑기+사람 확인, 나머지 쪽 단위 발췌) 확정, 사용자 12-20 답 rfp-1(평가항목=배점표 줄)·rfp-2(국민연금은 2026 외화금고 선정 공고로 이름 붙여 답, 2022 원화 주거래는 직전 회차 보관)·'공고 없으면 찾지 못했다고 말함'. 수집 76파일(hwp 다수) corpus/rfp/시연11곳/(미커밋), 서울교통 공고 없음·GH 누리집·교육청 연구용역. 나라장터 일일 한도로 '금융기관'·'수납' 키워드 조회 남음(스크립트 scratchpad scan*.py — 세션 끝나면 사라짐). rfp-3(운영 확인 담당) open.
+- 다음 한 걸음: 변환본 PDF 반입(국민연금 2026 외화·2022 원화, 도로교통 2026(10 재공고)·2021, 연구재단 2026 재공고, 수치모델 2026) → 배점표 구조화 초안 → data-auditor 원문 쪽 대조 → main 확정. 서버 종류 연결은 12-22 필수 작업 뒤.
+- 자세히: docs/화면규칙/기관 아카이브 검색.md '입찰 공고 자료' 절, 근거 handoff/agents/planner/2026-12-20_2249_afa0f3db.md(4절 비교표)·2026-12-20_2250_afa0f3db.md, 운영 방안 kgi-ggreport-web/README.md §7-10, 출처 2026-12-20_summary.md ## Session 23:40.

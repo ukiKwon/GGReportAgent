@@ -12,19 +12,33 @@
   archive.BTN = Object.freeze({ ask: 'ask', preset: 'preset', cite: 'cite_open', histList: 'history_list', histOpen: 'history_open', newChat: 'new_chat' });
   archive.QUESTION_MAX = 300;   // 서버 BAD_QUESTION 경계(1~300자)
   archive.NOT_FOUND_TEXT = '기록에서 찾지 못했습니다.';
-  archive.AI_NOTE = 'AI 생성 — 출처를 확인하세요';
   archive.HIDDEN_TEXT = '찾을 수 없습니다. 기록이 없거나 지금 열 수 없는 기록입니다.';   // 권한 밖·없음·기능 꺼짐 모두 같은 문구(없는 것처럼)
 
-  const KIND_LABEL = { MEMO: '담당자 메모', MINUTES: '이사회 회의록' };
+  const KIND_LABEL = { MEMO: '담당자 메모', MINUTES: '이사회 회의록', SELECTION: '선정 현황', PLAN: '사업계획', ATTEND: '참석 현황' };
   archive.KIND_LABEL = Object.freeze(KIND_LABEL);
   // 단계 이름표(서버 stage_cd) — exechome.STEP_LABEL 과 같은 말. 모르는 코드는 보이지 않는다(지어내지 않는다).
   const STAGE_LABEL = { START: '담당자 지정', NOTICE_CHECK: '입찰공고확인', INST_ANALYSIS: '기관 정보 분석', PROFIT: '수익성분석', FIN_COMMITTEE: '금리승인',
     RATE_PRE: '금리 승인', BIZ_COMMITTEE: '출연금심의위원회', BOARD: '이사회', PROPOSAL: '제안서', PRESENT_DOC: '발표자료', SUBMIT_DOCS: '제출서류',
     SUBMIT_APPR: '제안서 품의', PROPOSAL_SUBMIT: '제안서 제출', PT: '제안발표(PT)', RESULT: '결과발표', PRIORITY_NEGO: '우선협상', AGREE_LEGAL: '협약서',
     CONTRACT_APPR: '협약체결품의', AFTER_CARE: '사후 관리', CEREMONY: '협약식' };
-  const LLM_FAIL = ['LLM_BUSY', 'LLM_TIMEOUT', 'LLM_ERROR', 'UNGROUNDED'];   // 이 코드일 때만 '발췌로 대신했다'고 알린다(LLM_OFF·DEMO_HIDDEN 은 알리지 않는다)
+  // AI 답이 실패해 발췌로 대신한 이유 → 상단 주의 띠 문구(굵은 말 + 설명). LLM_OFF·DEMO_HIDDEN 등은 알리지 않는다(없는 코드).
+  const AI_STATUS = {
+    LLM_BUSY: { head: 'AI 답 대기', text: '다른 요청을 처리하는 중이라 기록 발췌로 답했습니다. 잠시 뒤 다시 물어보세요.' },
+    LLM_TIMEOUT: { head: 'AI 답 시간 초과', text: 'AI 답이 늦어져 기록 발췌로 답했습니다.' },
+    LLM_ERROR: { head: 'AI 연결 오류', text: '기록 발췌로 답했습니다. 계속되면 관리자에게 알려 주세요.' },
+    UNGROUNDED: { head: 'AI 답 보류', text: 'AI 답 문장을 기록에서 확인하지 못해 기록 발췌로 답했습니다.' }
+  };
 
   const has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
+  // 공용 부품(태그·클릭 복사 단추) — 브라우저는 전역, node 시험은 require.
+  function sm() {
+    if (root.srcmark) return root.srcmark;
+    try { return typeof require === 'function' ? require('./srcmark.js') : null; } catch (e) { return null; }
+  }
+  function safeUrl(u) {
+    const lg = root.logic || (function () { try { return typeof require === 'function' ? require('./logic.js') : null; } catch (e) { return null; } })();
+    return lg && lg.safeHttpUrl ? lg.safeHttpUrl(u) : null;
+  }
   function str(v) { return v == null ? '' : String(v); }
   // 폴백이 원문을 그대로 내보내면 XSS 가 된다(chat.js·knowledge.js 와 같은 이유).
   function esc(s) {
@@ -65,29 +79,12 @@
     return n >= 1 && n <= archive.QUESTION_MAX;
   };
 
-  // 요청 본문. 비어 있는 거르기는 아예 싣지 않는다(서버가 '전체'로 본다). kinds 는 하나만 골랐을 때만 싣는다.
+  // 요청 본문. 기관·종류·기간은 서버가 질문 문장에서 읽는다(사용자 12-20 — 거르기 칸 없음) — 질문과 예시 질문 번호만 싣는다.
   archive.buildBody = function (f) {
     const x = f || {};
     const b = { question: str(x.question).trim() };
     if (x.presetId) b.preset_id = String(x.presetId);
-    if (x.institutionId) b.institution_id = String(x.institutionId);
-    if (x.kind === 'MEMO' || x.kind === 'MINUTES') b.kinds = [x.kind];
-    if (x.dateFrom) b.date_from = String(x.dateFrom);
-    if (x.dateTo) b.date_to = String(x.dateTo);
     return b;
-  };
-
-  archive.filterError = function (f) {
-    const x = f || {};
-    if (x.from && x.to && x.from > x.to) return '시작일이 끝일보다 늦습니다. 기간을 다시 골라 주세요.';
-    return '';
-  };
-
-  // 서버 거르기 응답(filters)을 화면 값으로. kinds 가 하나면 그 종류, 비거나 둘이면 전체.
-  archive.filtersFrom = function (flt) {
-    const x = flt || {};
-    const k = Array.isArray(x.kinds) && x.kinds.length === 1 ? x.kinds[0] : '';
-    return { inst: str(x.institution_id), kind: k === 'MEMO' || k === 'MINUTES' ? k : '', from: str(x.date_from), to: str(x.date_to) };
   };
 
   // 오류 → 화면 문구. 상태 코드는 싣지 않는다(공통 규칙). 404 는 '없음'과 '권한 밖'을 가리지 않는 한 문구.
@@ -102,7 +99,6 @@
     if (status === 404) return ctx === 'search' || ctx === 'history' ? archive.UNAVAILABLE_TEXT : archive.HIDDEN_TEXT;
     if (status === 429) return '질문이 너무 빠릅니다. 2초쯤 뒤에 다시 보내세요. 쓰던 글은 입력칸에 두었습니다.';
     if (status === 400 && c === 'BAD_QUESTION') return '질문은 1자 이상 ' + archive.QUESTION_MAX + '자 이하로 적어 주세요.';
-    if (status === 400 && c === 'BAD_FILTER') return '기관·기록 종류·기간을 확인해 주세요. 기간은 시작일이 끝일보다 앞서야 하고 5년 이내여야 합니다.';
     if (status === 0) return '서버에 연결되지 않았습니다. 잠시 뒤 다시 시도하세요.';
     return '답을 받지 못했습니다. 잠시 뒤 다시 시도하세요.';
   };
@@ -138,38 +134,115 @@
   };
 
   // ── 답 ──────────────────────────────────────────────────────────────
-  archive.chipLabel = function (c) {
+  const AI_BASIS = ', AI 추정 근거';   // [AI 추정] 기록을 인용한 칩의 title·aria-label 끝(칩 안에는 태그를 넣지 않는다 — 파랑 위 파랑)
+  // withInst: 답 출처가 여러 기관이거나 질문에서 기관을 못 읽었을 때 메모·회의록 칩 글 앞에 기관 이름을 붙인다(작성자는 title 로).
+  archive.chipLabel = function (c, withInst) {
     const x = c || {};
-    return archive.kindLabel(x.kind) + ' · ' + str(x.date) + (x.author ? ' · ' + str(x.author) : '');
+    const k = x.kind;
+    if (k === 'SELECTION' || k === 'ATTEND') return archive.kindLabel(k) + ' · ' + str(x.date);   // 선정 현황의 출처 종류(author)는 칩 글이 아니라 title 로
+    if (k === 'PLAN') return archive.kindLabel(k) + ' · ' + (str(x.label).trim() ? clip(x.label, 14) : str(x.date));
+    if (withInst && str(x.institution_name)) return str(x.institution_name) + ' · ' + archive.kindLabel(k) + ' · ' + str(x.date);
+    return archive.kindLabel(k) + ' · ' + str(x.date) + (x.author ? ' · ' + str(x.author) : '');
   };
-  archive.chipTitle = function (c) {
+  archive.chipTitle = function (c, withInst) {
     const x = c || {};
-    const parts = [x.institution_name, archive.stageLabel(x.stage_cd), x.team].map(str).filter(Boolean);
-    return (parts.length ? parts.join(' · ') + ' — ' : '') + '눌러서 원문 보기';
+    const parts = [x.label, x.institution_name, archive.stageLabel(x.stage_cd), x.team, x.kind === 'SELECTION' || (withInst && x.kind !== 'PLAN' && x.kind !== 'ATTEND') ? x.author : ''].map(str).filter(Boolean);
+    return (parts.length ? parts.join(' · ') + ' — ' : '') + '눌러서 원문 보기' + (x.ai_estimate ? AI_BASIS : '');
   };
-  function chipHtml(c, queryId, openRid) {
+  // 이 답에서 기관 이름을 칩에 붙일지: 출처 기관이 2종 이상이거나 질문에서 기관을 읽지 못한 경우.
+  function instNone(it) {
+    if (!it || typeof it !== 'object' || Array.isArray(it)) return false;
+    const src = it.source && typeof it.source === 'object' ? it.source : {};
+    return !(src.institution && src.institution !== 'NONE' && Array.isArray(it.institutions) && it.institutions.length);
+  }
+  archive.chipsWithInst = function (resp) {
+    const r = resp || {};
+    const ids = Object.create(null);
+    (Array.isArray(r.citations) ? r.citations : []).forEach(function (c) { if (c && c.institution_id != null) ids[String(c.institution_id)] = 1; });
+    return Object.keys(ids).length >= 2 || instNone(r.intent);
+  };
+  function chipHtml(c, queryId, openRid, withInst) {
     const on = openRid && str(c.id) === openRid ? ' on' : '';
-    return '<button type="button" class="ar-chip' + on + '" data-rid="' + esc(c.id) + '" data-qid="' + esc(queryId) + '" title="' + esc(archive.chipTitle(c)) + '"' +
-      ' aria-controls="ar-side" aria-expanded="' + (on ? 'true' : 'false') + '">' + esc(archive.chipLabel(c)) + '</button>';
+    return '<button type="button" class="ar-chip' + on + '" data-rid="' + esc(c.id) + '" data-qid="' + esc(queryId) + '" title="' + esc(archive.chipTitle(c, withInst)) + '"' +
+      (c.ai_estimate ? ' aria-label="' + esc(archive.chipLabel(c, withInst) + AI_BASIS) + '"' : '') +
+      ' aria-controls="ar-side" aria-expanded="' + (on ? 'true' : 'false') + '">' + esc(archive.chipLabel(c, withInst)) + '</button>';
   }
 
-  // 답 아래 한 줄. DEMO 는 따로 쓰지 않는다. LLM 은 'AI 생성', 발췌는 '기록에서 발췌'.
-  archive.noteOf = function (resp) {
-    const r = resp || {};
-    const a = r.answer || {};
-    const has1 = Array.isArray(a.sentences) && a.sentences.length > 0;
-    if (a.mode === 'LLM' && has1) return { cls: 'ai', text: archive.AI_NOTE + (a.model ? ' (' + str(a.model) + ')' : '') };
-    if (a.mode === 'EXTRACT' && has1) {
-      return { cls: 'ex', text: '기록에서 그대로 옮긴 문장입니다.' + (LLM_FAIL.indexOf(str(a.fallback_cd)) >= 0 ? ' AI 답을 받지 못해 발췌로 대신했습니다.' : '') };
-    }
+  // 답 머리 이름표(문장 아님). 발췌 → '기록 발췌', AI 답 → 'AI 요약'(모델명은 title). 미리 만든 예시 답(DEMO)·못 찾음은 두지 않는다(null).
+  archive.modeTag = function (resp) {
+    const a = (resp && resp.answer) || {};
+    if (!(Array.isArray(a.sentences) && a.sentences.length)) return null;
+    if (a.mode === 'LLM') return { text: 'AI 요약', aria: 'AI가 기록을 요약한 답, 출처를 눌러 원문을 확인하세요', title: str(a.model) };
+    if (a.mode === 'EXTRACT') return { text: '기록 발췌', aria: '기록에서 그대로 옮긴 답', title: '' };
     return null;
+  };
+  function modeTagHtml(resp) {
+    const m = archive.modeTag(resp);
+    if (!m) return '';
+    return '<p class="ar-mh"><span class="tg tg-mode" aria-label="' + esc(m.aria) + '"' + (m.title ? ' title="' + esc(m.title) + '"' : '') + '>' + esc(m.text) + '</span></p>';
+  }
+
+  // 상단 주의 띠 — AI 가 켜졌는데 실패해 발췌로 대신한 답(LLM_BUSY·TIMEOUT·ERROR·UNGROUNDED)만. LLM_OFF 등은 null.
+  archive.aiStatus = function (code) {
+    const c = str(code);
+    return has(AI_STATUS, c) ? AI_STATUS[c] : null;
+  };
+  archive.aiStatusHtml = function (code) {
+    const s = archive.aiStatus(code);
+    return s ? '<b>' + esc(s.head) + '</b> — ' + esc(s.text) : '';
+  };
+
+  // ── 질문 해석 칩 ─────────────────────────────────────────────────────
+  // 서버가 질문에서 읽은 조건(intent). 누르는 부품이 아니다. source 가 NONE 인 차원은 그리지 않고, 0건이어도 보인다.
+  // 반환: [{ k, plain, html, title }] — 칩 마크업과 낭독 문장이 같은 목록을 쓴다.
+  function intentItems(it) {
+    if (!it || typeof it !== 'object') return [];
+    const src = it.source && typeof it.source === 'object' ? it.source : {};
+    const out = [];
+    const insts = (Array.isArray(it.institutions) ? it.institutions : []).map(function (x) { return str(x && x.institution_name); }).filter(Boolean);
+    const kinds = (Array.isArray(it.kinds) ? it.kinds : []).map(function (k) { return archive.kindLabel(k); });
+    const own = function (s) { return s === 'FILTER' ? '직접 고른 조건' : ''; };
+    const unmatched = str(it.unmatched_institution).trim();
+    if (src.institution && src.institution !== 'NONE' && insts.length) out.push({ k: '기관', plain: insts.join(', '), html: esc(insts.join(', ')), title: own(src.institution) });
+    else if (unmatched) out.push({ k: '기관', plain: unmatched + ' (찾지 못함)', html: esc(unmatched) + ' <span class="x">(찾지 못함)</span>', title: '' });
+    else if (it.source && typeof it.source === 'object') out.push({ k: '기관', plain: '전체', html: '<span class="x">전체</span>', title: '' });   // 기관을 못 읽었으면 전체에서 찾았다고 알린다
+    if (it.kinds_relaxed) {
+      out.push({ k: '종류', plain: '전체 (' + kinds.join(', ') + '에는 없음)', html: '전체 <span class="x">(' + esc(kinds.join(', ')) + '에는 없음)</span>', title: '' });
+    } else if (src.kinds && src.kinds !== 'NONE' && kinds.length) {
+      out.push({ k: '종류', plain: kinds.join(', '), html: esc(kinds.join(', ')), title: own(src.kinds) });
+    }
+    if (src.period && src.period !== 'NONE' && (it.date_from || it.date_to)) {
+      const range = str(it.date_from) + ' ~ ' + str(it.date_to);
+      const label = str(it.period_label);
+      out.push({ k: '기간', plain: label || range, html: label ? esc(label) : '<span class="d">' + esc(range) + '</span>', title: own(src.period) || range });
+    }
+    if (it.browse) out.push({ k: '정렬', plain: '최근 순', html: '최근 순', title: '' });
+    return out;
+  }
+  archive.intentHtml = function (it) {
+    const items = intentItems(it);
+    if (!items.length) return '';
+    return '<ul class="ar-it" aria-label="질문을 알아들은 조건">' + items.map(function (i) {
+      return '<li' + (i.title ? ' title="' + esc(i.title) + '"' : '') + '><span class="k">' + esc(i.k) + '</span> ' + i.html + '</li>';
+    }).join('') + '</ul>';
   };
 
   // 권한을 통과한 기록만 센 값이다. 권한 밖 기록의 수는 어디에도 없다.
   archive.countsText = function (resp) {
     const c = resp && resp.counts;
-    if (!c || typeof c.records !== 'number') return '';
-    let t = '기록 ' + c.records + '건 중 ' + (Number(c.matched) || 0) + '건에서 찾았습니다.';
+    if (!c || typeof c.records !== 'number' || c.records <= 0 || !(Number(c.matched) > 0)) return '';   // 0건이면 '찾지 못했습니다' 아래에 건수 줄을 겹치지 않는다
+    let t;
+    if (resp.intent && resp.intent.browse) {
+      let shown = Number(c.shown);
+      if (!(shown >= 0) || c.shown == null) {   // 서버가 shown 을 안 보내면 답에 실린 출처 수
+        const ids = Object.create(null);
+        ((resp.answer && resp.answer.sentences) || []).forEach(function (s) { (Array.isArray(s && s.cite_ids) ? s.cite_ids : []).forEach(function (id) { ids[String(id)] = 1; }); });
+        shown = Object.keys(ids).length;
+      }
+      t = '최근 순 ' + shown + '건 (전체 ' + (Number(c.matched) || 0) + '건)';
+    } else {
+      t = '기록 ' + c.records + '건 중 ' + (Number(c.matched) || 0) + '건에서 찾았습니다.';
+    }
     if (resp.truncated) t += ' 찾은 기록이 많아 앞의 일부만 썼습니다.';
     return t;
   };
@@ -178,11 +251,23 @@
   archive.liveText = function (resp) {
     const r = resp || {};
     const a = r.answer || {};
-    if (!(Array.isArray(a.sentences) && a.sentences.length)) return '기록에서 찾지 못했습니다.';
+    const cond = intentItems(r.intent).map(function (i) { return i.k + ' ' + i.plain; }).join(', ');
+    const tail = cond ? ', 조건 ' + cond : '';
+    if (!(Array.isArray(a.sentences) && a.sentences.length)) return '기록에서 찾지 못했습니다' + (tail || '.');
     const ids = Object.create(null);
     a.sentences.forEach(function (s) { (Array.isArray(s && s.cite_ids) ? s.cite_ids : []).forEach(function (id) { ids[String(id)] = 1; }); });
-    return '답이 도착했습니다, 출처 ' + Object.keys(ids).length + '개';
+    return '답이 도착했습니다, 출처 ' + Object.keys(ids).length + '개' + tail;
   };
+
+  // 답 문장 본문 — 서버 글은 모두 esc 를 거친다(srcmark.textHtml). 옛 [AI 추정] 계열 표시는 파란 태그로, 주소는 글자 그대로(copy:false).
+  // 근거가 [AI 추정]인 문장(ai_estimate)은 맨 앞에 태그 하나. 본문에 이미 태그가 있으면 더하지 않는다(한 문장에 태그 하나).
+  function sentenceHtml(s) {
+    const m = sm();
+    const text = s && s.text;
+    const body = m ? m.textHtml(text, { copy: false }) : esc(text);
+    const lead = s && s.ai_estimate && body.indexOf('tg-ai') < 0 ? (m ? m.tagHtml('ai') : '<span class="tg tg-ai">AI 추정</span>') + ' ' : '';
+    return lead + body;
+  }
 
   // 답 한 덩이(문장 + 문장 끝 출처 칩 + 안내 줄). openRid = 지금 오른쪽 패널에 열려 있는 기록 id(칩 강조).
   archive.answerHtml = function (resp, openRid) {
@@ -191,6 +276,7 @@
     const byId = Object.create(null);
     (Array.isArray(r.citations) ? r.citations : []).forEach(function (c) { if (c && c.cite_id != null) byId[String(c.cite_id)] = c; });
     const sents = Array.isArray(a.sentences) ? a.sentences : [];
+    const withInst = archive.chipsWithInst(r);
     let html;
     if (!sents.length) {
       html = '<p class="ar-nf">' + esc(a.message || archive.NOT_FOUND_TEXT) + '</p>';
@@ -203,16 +289,14 @@
           const c = byId[k];
           if (!c || seen[k]) return;
           seen[k] = 1;
-          chips += chipHtml(c, r.query_id, openRid || '');
+          chips += chipHtml(c, r.query_id, openRid || '', withInst);
         });
-        return '<p class="ar-sent">' + esc(s && s.text) + (chips ? ' <span class="ar-chips">' + chips + '</span>' : '') + '</p>';
+        return '<p class="ar-sent">' + sentenceHtml(s) + (chips ? ' <span class="ar-chips">' + chips + '</span>' : '') + '</p>';
       }).join('');
     }
-    const note = archive.noteOf(r);
     const cnt = archive.countsText(r);
-    if (note) html += '<p class="ar-note ' + note.cls + '">' + esc(note.text) + '</p>';
     if (cnt) html += '<p class="ar-cnt">' + esc(cnt) + '</p>';
-    return html;
+    return modeTagHtml(r) + html;
   };
 
   // ── 내 질문 기록 ────────────────────────────────────────────────────
@@ -253,24 +337,40 @@
     return null;
   };
 
+  // dir 가 빈 글이면(사업계획) 앞/뒤 표시·날짜 없이 항목명만.
   function nbItem(dir, n) {
     const x = n || {};
+    if (!dir) return '<li><span class="ar-nbt">' + esc(clip(x.label || x.item_label || x.text, 80)) + '</span></li>';
     return '<li><span class="ar-dir">' + dir + '</span> <span class="ar-d">' + esc(x.date) + '</span>' + (x.author ? ' ' + esc(x.author) : '') +
       '<span class="ar-nbt">' + esc(clip(x.text, 80)) + '</span></li>';
   }
   archive.panelHtml = function (d, terms) {
     const x = d || {};
     const rec = x.record || {};
-    const rows = [['기관', x.institution_name], ['작성일', rec.date], ['작성자', [rec.author, rec.team].map(str).filter(Boolean).join(' · ')],
-      ['단계', archive.stageLabel(x.stage_cd)], ['항목', x.item_label]].filter(function (r) { return str(r[1]).trim() !== ''; });
-    const before = (Array.isArray(x.before) ? x.before : []).map(function (n) { return nbItem('앞', n); });
-    const after = (Array.isArray(x.after) ? x.after : []).map(function (n) { return nbItem('뒤', n); });
+    const who = [rec.author, rec.team].map(str).filter(Boolean).join(' · ');
+    const stage = archive.stageLabel(x.stage_cd);
+    const url = safeUrl(x.source_url);
+    // 종류별 이름표. 출처 주소 줄만 따로 조립한 HTML(복사 단추)이고, 나머지 값은 모두 esc 를 거친다.
+    let rows;
+    if (x.kind === 'SELECTION') rows = [['기관', x.institution_name], ['약정', x.item_label], ['시작일', rec.date], ['출처', rec.author]];
+    else if (x.kind === 'PLAN') rows = [['기관', x.institution_name], ['항목', x.item_label], ['확인일', rec.date]];
+    else if (x.kind === 'ATTEND') rows = [['기관', x.institution_name], ['일자', rec.date], ['단계', stage]];
+    else rows = [['기관', x.institution_name], ['작성일', rec.date], ['작성자', who], ['단계', stage], ['항목', x.item_label]];
+    rows = rows.filter(function (r) { return str(r[1]).trim() !== ''; });
+    const m = sm();
+    const urlRow = url && m ? '<div><dt>출처 주소</dt><dd>' + m.srcBtnHtml(url, m.hostOf(url)) + '</dd></div>' : '';   // 링크(<a>)가 아니라 클릭 복사 단추
+    // 선정 현황의 앞은 더 나중 약정이다 → 다음/이전 약정. 사업계획은 순서에 뜻이 없어 표시 없음.
+    const dirB = x.kind === 'PLAN' ? '' : x.kind === 'SELECTION' ? '다음 약정' : '앞';
+    const dirA = x.kind === 'PLAN' ? '' : x.kind === 'SELECTION' ? '이전 약정' : '뒤';
+    const before = (Array.isArray(x.before) ? x.before : []).map(function (n) { return nbItem(dirB, n); });
+    const after = (Array.isArray(x.after) ? x.after : []).map(function (n) { return nbItem(dirA, n); });
     const target = archive.detailTarget(x.detail_link);
-    const nbTitle = x.kind === 'MINUTES' ? '같은 회의록의 앞뒤 기록' : '같은 항목의 앞뒤 기록';
-    return '<div class="ar-sh"><h3 id="ar-side-h" tabindex="-1">' + esc(archive.kindLabel(x.kind)) + (rec.date ? ' · ' + esc(rec.date) : '') + '</h3>' +
+    const nbTitle = { MINUTES: '같은 회의록의 앞뒤 기록', SELECTION: '같은 기관의 다른 약정', PLAN: '같은 사업계획의 다른 항목', ATTEND: '같은 건의 다른 행사' }[x.kind] || '같은 항목의 앞뒤 기록';
+    const aiTag = x.ai_estimate ? (m ? m.tagHtml('ai') : '<span class="tg tg-ai">AI 추정</span>') : '';
+    return '<div class="ar-sh"><div class="ar-st"><h3 id="ar-side-h" tabindex="-1">' + esc(archive.chipLabel({ kind: x.kind, date: rec.date, label: x.item_label, author: rec.author })) + '</h3>' + aiTag + '</div>' +
       '<button type="button" class="ar-x" data-act="close">닫기</button></div>' +
       (x.confidential ? '<p class="ar-conf">열람이 제한된 기록입니다. 볼 수 있는 사람에게만 보입니다.</p>' : '') +
-      '<dl class="ar-kv">' + rows.map(function (r) { return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl>' +
+      '<dl class="ar-kv">' + rows.map(function (r) { return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + urlRow + '</dl>' +
       '<blockquote class="ar-quote">' + archive.highlight(esc(rec.text), terms) + '</blockquote>' +
       '<section class="ar-nb" aria-label="' + esc(nbTitle) + '"><h4>' + esc(nbTitle) + '</h4>' +
       (before.length || after.length ? '<ul class="ar-nbl">' + before.concat(after).join('') + '</ul>' : '<p class="ar-none">앞뒤 기록이 없습니다.</p>') + '</section>' +
@@ -289,12 +389,24 @@
   function whoNow() { try { return String((root.store.loadSession() || {}).emp || ''); } catch (e) { return ''; } }
   function serverOk() { try { return !!(root.store && root.store.isServerMode()) && !!whoNow(); } catch (e) { return false; } }
   function freshState(who) {
-    return { who: who, turns: [], sending: false, qid: '', side: null, opener: null, rid: '', hist: [], histState: 'idle', presets: [], presetId: '', f: { inst: '', kind: '', from: '', to: '' } };
+    return { who: who, turns: [], sending: false, qid: '', side: null, opener: null, rid: '', hist: [], histState: 'idle', presets: [], presetId: '', aiCode: '' };
   }
-  // 상단 #ch-msg 는 화면 단위 오류(서버 미연결·화면 권한)에만 쓴다.
+  // 상단 #ch-msg 는 화면 단위 오류(서버 미연결·화면 권한)에만 쓴다. 오류가 뜨면 AI 상태 띠는 숨긴다(띠는 한 번에 하나, 오류가 먼저).
   function msg(text, isErr) {
     if (root.dlg && root.dlg.line) root.dlg.line(el('ch-msg'), text, !!isErr);
+    if (text && isErr) paintAiBand(true);
   }
+  // AI 상태 띠 #ar-aiband — 가장 최근 [묻기] 답이 AI 실패로 발췌가 된 경우에만(S.aiCode). 닫기 단추 없음.
+  // 다음 [묻기]·[새 대화]·질문 기록 열기·출처 기록 열기·화면 이동·계정 전환 때 거둔다.
+  function paintAiBand(forceHide) {
+    const b = el('ar-aiband');
+    if (!b) return;
+    const html = !forceHide && S ? archive.aiStatusHtml(S.aiCode) : '';
+    const t = b.querySelector ? b.querySelector('.gd-t') : null;
+    if (t) t.innerHTML = html;
+    b.hidden = !html;
+  }
+  function clearAiBand() { if (S) S.aiCode = ''; paintAiBand(); }
   // 전송 관련 오류는 입력칸 바로 위 줄에.
   function fmsg(text) {
     const n = el('ar-formmsg');
@@ -331,11 +443,11 @@
     if (!log || !S) return;
     paintPresets();
     if (!S.turns.length) {
-      log.innerHTML = '<p class="ar-empty">기관의 지난 이력을 물어보세요. 답마다 출처 기록이 붙고, 출처를 누르면 원문을 오른쪽에서 볼 수 있습니다.</p>';
+      log.innerHTML = '<p class="ar-empty">아직 질문이 없습니다.</p>';
       return;
     }
     log.innerHTML = S.turns.map(function (t) {
-      return '<div class="ar-q">' + esc(t.q) + '</div>' +
+      return '<div class="ar-q">' + esc(t.q) + '</div>' + (t.resp ? archive.intentHtml(t.resp.intent) : '') +
         (t.resp ? '<div class="ar-a">' + archive.answerHtml(t.resp, S.rid) + '</div>' : '<div class="ar-a ar-wait" aria-busy="true">기록을 찾는 중…</div>');
     }).join('');
     log.scrollTop = log.scrollHeight;
@@ -362,28 +474,6 @@
     const b = el('ar-send'), i = el('ar-input');
     if (b && i) b.disabled = !archive.canAsk({ text: i.value, sending: !!(S && S.sending) });
   }
-  function readFilters() {
-    if (!S) return;
-    const g = function (id) { const e = el(id); return e ? e.value : ''; };
-    S.f = { inst: g('ar-inst'), kind: g('ar-kind'), from: g('ar-from'), to: g('ar-to') };
-  }
-  function paintFilters() {
-    const host = el('ar-filters');
-    if (!host || !S) return;
-    const rows = ((root.store && root.store.loadData && root.store.loadData()) || []).filter(function (r) { return r && r.institutionId; })
-      .sort(function (a, b) { return str(a.name).localeCompare(str(b.name), 'ko'); });
-    host.innerHTML =
-      '<label class="ar-f">기관 <select id="ar-inst"><option value="">전체</option>' +
-      rows.map(function (r) { return '<option value="' + esc(r.institutionId) + '">' + esc(r.name) + '</option>'; }).join('') + '</select></label>' +
-      '<label class="ar-f">기록 종류 <select id="ar-kind"><option value="">전체</option><option value="MEMO">' + esc(KIND_LABEL.MEMO) + '</option><option value="MINUTES">' + esc(KIND_LABEL.MINUTES) + '</option></select></label>' +
-      '<span class="ar-f">기간 <input type="date" id="ar-from" aria-label="시작일"> ~ <input type="date" id="ar-to" aria-label="끝일"></span>';
-    el('ar-inst').value = S.f.inst;
-    if (el('ar-inst').value !== S.f.inst) { el('ar-inst').value = ''; S.f.inst = ''; }   // 목록에 없는 기관(옛 질문 기록)은 전체로
-    el('ar-kind').value = S.f.kind;
-    el('ar-from').value = S.f.from;
-    el('ar-to').value = S.f.to;
-  }
-
   function loadHist() {
     if (!S || !serverOk()) return Promise.resolve();
     const st = S;
@@ -422,7 +512,7 @@
     S.rid = rid; S.opener = opener || null;
     S.side = { state: 'loading', text: '' };
     paintSide(); markChips();
-    msg('', false);
+    msg('', false); clearAiBand();
     api('GET', '/archive/records/' + encodeURIComponent(rid) + (qid ? '?query_id=' + encodeURIComponent(qid) : ''), archive.BTN.cite).then(function (r) {
       if (S !== st || my !== recSeq) return;
       if (r.ok && r.data && r.data.record) st.side = { state: 'ok', d: r.data, terms: terms };
@@ -447,14 +537,11 @@
     if (!S || S.sending) return;
     const input = el('ar-input');
     const q = input.value.trim();
-    readFilters();
     if (!archive.canAsk({ text: q, sending: S.sending })) { syncSend(); return; }
-    const fe = archive.filterError(S.f);
-    if (fe) { fmsg(fe); return; }
     if (!serverOk()) { msg(archive.errorText(0, ''), true); return; }
-    msg('', false); fmsg(''); live('');
+    msg('', false); fmsg(''); live(''); clearAiBand();
     const st = S, my = ++seq;
-    const body = archive.buildBody({ question: q, presetId: button === archive.BTN.preset ? S.presetId : '', institutionId: S.f.inst, kind: S.f.kind, dateFrom: S.f.from, dateTo: S.f.to });
+    const body = archive.buildBody({ question: q, presetId: button === archive.BTN.preset ? S.presetId : '' });
     const turn = { q: q, resp: null };
     S.turns.push(turn);
     S.sending = true;
@@ -468,7 +555,9 @@
       if (r.ok && r.data && r.data.answer) {
         turn.resp = r.data;
         st.qid = str(r.data.query_id);
-        paintLog(); paintHist(); syncSend();
+        const a = r.data.answer || {};
+        st.aiCode = a.mode === 'EXTRACT' && archive.aiStatus(a.fallback_cd) ? str(a.fallback_cd) : '';   // 가장 최근 답만
+        paintLog(); paintHist(); syncSend(); paintAiBand();
         live(archive.liveText(r.data));
         loadHist();
       } else {
@@ -484,25 +573,24 @@
   function openQuery(qid) {
     if (!S || !qid || S.sending) return;
     const st = S, my = ++seq;
-    msg('', false); fmsg(''); live('');
+    msg('', false); fmsg(''); live(''); clearAiBand();
     api('GET', '/archive/queries/' + encodeURIComponent(qid), archive.BTN.histOpen).then(function (r) {
       if (S !== st || my !== seq) return;
       if (!(r.ok && r.data && r.data.answer)) { report(r.status, archive.errCode(r.data), 'history'); return; }
       st.turns = [{ q: str(r.data.question), resp: r.data }];
       st.qid = str(r.data.query_id || qid);
-      st.f = archive.filtersFrom(r.data.filters);
       if (st.side) { recSeq += 1; st.side = null; st.rid = ''; st.opener = null; paintSide(); }
-      paintFilters(); paintLog(); paintHist(); syncSend();
+      paintLog(); paintHist(); syncSend();
     });
   }
 
   function newChat() {
     if (!S) return;
     seq += 1; recSeq += 1;
-    S.turns = []; S.qid = ''; S.sending = false; S.side = null; S.rid = ''; S.opener = null; S.presetId = '';
+    S.turns = []; S.qid = ''; S.sending = false; S.side = null; S.rid = ''; S.opener = null; S.presetId = ''; S.aiCode = '';
     const i = el('ar-input'); if (i) i.value = '';
     msg('', false); fmsg(''); live('');
-    paintSide(); paintLog(); paintHist(); syncSend();
+    paintAiBand(); paintSide(); paintLog(); paintHist(); syncSend();
     loadPresets(archive.BTN.newChat);
     if (i && i.focus) i.focus();
   }
@@ -547,7 +635,6 @@
         syncSend();
       }
     });
-    app.addEventListener('change', function (e) { if (e.target && /^ar-(inst|kind|from|to)$/.test(e.target.id || '')) readFilters(); });
     const form = el('ar-form');
     if (form) form.addEventListener('submit', function (e) { e.preventDefault(); ask(archive.BTN.ask); });
   }
@@ -563,7 +650,7 @@
       fmsg(''); live('');
     }
     wire();
-    paintFilters(); paintLog(); paintHist(); paintPresets(); paintSide(); syncSend();
+    paintLog(); paintHist(); paintPresets(); paintSide(); syncSend(); paintAiBand();
     if (!serverOk()) { msg('서버에 연결된 상태에서만 쓸 수 있습니다.', true); return; }
     msg('', false);
     loadHist();
@@ -576,6 +663,7 @@
     if (!S) return;
     // 무효가 된 요청은 sending·'찾는 중' 줄·'불러오는 중' 패널을 풀어 주지 못하므로 여기서 거둔다(돌아와 멈춘 채로 보이지 않게).
     S.sending = false;
+    S.aiCode = ''; paintAiBand();   // 화면을 떠나면 띠를 거둔다
     S.turns = S.turns.filter(function (t) { return !!t.resp; });
     if (S.side && S.side.state === 'loading') { S.side = null; S.rid = ''; S.opener = null; }
   };
@@ -583,7 +671,8 @@
   archive.forget = function () {
     seq += 1; recSeq += 1;
     S = null;
-    ['ar-log', 'ar-side', 'ar-hist', 'ar-presets', 'ar-filters'].forEach(function (id) { const n = el(id); if (n) n.innerHTML = ''; });
+    paintAiBand();
+    ['ar-log', 'ar-side', 'ar-hist', 'ar-presets'].forEach(function (id) { const n = el(id); if (n) n.innerHTML = ''; });
     const side = el('ar-side'); if (side) side.hidden = true;
     const app = el('ar-app'); if (app && app.classList) app.classList.remove('has-side');
     const i = el('ar-input'); if (i) i.value = '';

@@ -35,12 +35,11 @@ test('headers: 화면·버튼 + (본문이 있을 때만) JSON. 사번은 app.js
   assert.deepStrictEqual(archive.headers('history_list', false), { 'X-Screen-Id': 'archive', 'X-Button-Id': 'history_list' });
 });
 
-test('buildBody: 비어 있는 거르기는 싣지 않고, 종류는 하나만 골랐을 때만 kinds 로', function () {
+test('buildBody: 질문과 예시 질문 번호만 싣는다(기관·종류·기간은 서버가 질문에서 읽는다 — 거르기 칸 없음)', function () {
   assert.deepStrictEqual(archive.buildBody({ question: '  금리는?  ' }), { question: '금리는?' });
-  assert.deepStrictEqual(archive.buildBody({ question: 'q', presetId: 'Q1', institutionId: 'I1', kind: 'MINUTES', dateFrom: '2026-01-01', dateTo: '2026-12-31' }),
-    { question: 'q', preset_id: 'Q1', institution_id: 'I1', kinds: ['MINUTES'], date_from: '2026-01-01', date_to: '2026-12-31' });
-  assert.strictEqual(archive.buildBody({ question: 'q', kind: '' }).kinds, undefined);
-  assert.strictEqual(archive.buildBody({ question: 'q', kind: 'X' }).kinds, undefined);   // 모르는 종류는 보내지 않는다
+  assert.deepStrictEqual(archive.buildBody({ question: 'q', presetId: 'Q1' }), { question: 'q', preset_id: 'Q1' });
+  // 옛 거르기 값이 들어와도 싣지 않는다
+  assert.deepStrictEqual(archive.buildBody({ question: 'q', institutionId: 'I1', kind: 'MINUTES', dateFrom: '2026-01-01', dateTo: '2026-12-31' }), { question: 'q' });
   assert.deepStrictEqual(archive.buildBody(null), { question: '' });
 });
 
@@ -53,13 +52,15 @@ test('canAsk: 1~300자, 전송 중에는 못 보낸다', function () {
   assert.strictEqual(archive.canAsk(null), false);
 });
 
-test('filterError·filtersFrom', function () {
-  assert.strictEqual(archive.filterError({ from: '2026-02-01', to: '2026-01-01' }) !== '', true);
-  assert.strictEqual(archive.filterError({ from: '2026-01-01', to: '2026-02-01' }), '');
-  assert.strictEqual(archive.filterError({ from: '2026-01-01' }), '');
-  assert.deepStrictEqual(archive.filtersFrom({ institution_id: 'I1', kinds: ['MEMO'], date_from: '2026-01-01', date_to: null }), { inst: 'I1', kind: 'MEMO', from: '2026-01-01', to: '' });
-  assert.deepStrictEqual(archive.filtersFrom({ kinds: ['MEMO', 'MINUTES'] }), { inst: '', kind: '', from: '', to: '' });
-  assert.deepStrictEqual(archive.filtersFrom(null), { inst: '', kind: '', from: '', to: '' });
+test('거르기 칸 삭제: 거르기 함수·BAD_FILTER 문구·칸 마크업이 없다', function () {
+  assert.strictEqual(archive.filterError, undefined);
+  assert.strictEqual(archive.filtersFrom, undefined);
+  assert.strictEqual(archive.noteOf, undefined);
+  assert.strictEqual(archive.errorText(400, 'BAD_FILTER'), archive.errorText(400, 'XYZ'));   // 일반 문구로 떨어진다
+  ['ar-filters', 'id="ar-inst"', 'id="ar-kind"', 'id="ar-from"', 'id="ar-to"', '#ar-inst', '#ar-kind'].forEach(function (s) {
+    assert.ok(HTML.indexOf(s) < 0 && SRC.indexOf(s) < 0, s);
+  });
+  ['readFilters', 'paintFilters', 'BAD_FILTER'].forEach(function (s) { assert.ok(SRC.indexOf(s) < 0, s); });
 });
 
 test('errorText: 상태 코드를 싣지 않고, 404(권한 밖·없음·꺼짐)는 한 문구라 있는 기록을 드러내지 않는다', function () {
@@ -71,7 +72,6 @@ test('errorText: 상태 코드를 싣지 않고, 404(권한 밖·없음·꺼짐)
   assert.strictEqual(archive.errorText(404, ''), archive.HIDDEN_TEXT);
   assert.notStrictEqual(archive.errorText(403, 'VERIFIED_REQUIRED'), archive.errorText(403, ''));
   assert.ok(archive.errorText(400, 'BAD_QUESTION').indexOf('300') >= 0);
-  assert.notStrictEqual(archive.errorText(400, 'BAD_FILTER'), archive.errorText(400, 'BAD_QUESTION'));
   assert.ok(archive.errorText(429, '').indexOf('입력칸') >= 0);   // 쓰던 글을 되돌려 놓는다고 알린다
   // 문맥별 404: 기록 열기만 '없는 것처럼' 문구, 질문 전송·질문 기록 불러오기는 기능을 못 쓴다고 알린다
   assert.strictEqual(archive.errorText(404, '', 'record'), archive.HIDDEN_TEXT);
@@ -156,20 +156,176 @@ test('answerHtml: 못 찾으면 서버 문구(이스케이프)·없으면 기본
   assert.ok(archive.answerHtml(null).indexOf(archive.NOT_FOUND_TEXT) > 0);
 });
 
-test('noteOf: LLM 답은 \'AI 생성 — 출처를 확인하세요\', 발췌는 발췌임을, 시연 예시 답은 따로 쓰지 않는다(상단 띠가 알린다)', function () {
-  const llm = archive.noteOf(resp({ answer: { mode: 'LLM', sentences: [{ text: 'a', cite_ids: ['c1'] }], model: 'gemma' } }));
-  assert.strictEqual(llm.cls, 'ai');
-  assert.ok(llm.text.indexOf('AI 생성 — 출처를 확인하세요') === 0 && llm.text.indexOf('gemma') > 0);
-  assert.ok(archive.answerHtml(resp({ answer: { mode: 'LLM', sentences: [{ text: 'a', cite_ids: ['c1'] }], model: 'gemma' } })).indexOf('AI 생성') > 0);
-  assert.strictEqual(archive.noteOf(resp()).cls, 'ex');
-  assert.strictEqual(archive.noteOf(resp()).text, '기록에서 그대로 옮긴 문장입니다.');
-  assert.strictEqual(archive.noteOf(resp({ answer: { mode: 'EXTRACT', sentences: [{ text: 'a' }], fallback_cd: 'LLM_ERROR' } })).text,
-    '기록에서 그대로 옮긴 문장입니다. AI 답을 받지 못해 발췌로 대신했습니다.');
-  assert.strictEqual(archive.noteOf(resp({ demo: true, answer: { mode: 'DEMO', sentences: [{ text: 'a', cite_ids: ['c1'] }] } })), null);
-  assert.strictEqual(archive.noteOf({ answer: { mode: 'NOT_FOUND', sentences: [] } }), null);
-  assert.ok(archive.noteOf(resp({ answer: { mode: 'EXTRACT', sentences: [{ text: 'a' }], fallback_cd: 'LLM_TIMEOUT' } })).text.indexOf('발췌로 대신') > 0);
-  assert.ok(archive.noteOf(resp({ answer: { mode: 'EXTRACT', sentences: [{ text: 'a' }], fallback_cd: 'LLM_OFF' } })).text.indexOf('발췌로 대신') < 0);
-  assert.ok(archive.noteOf(resp({ answer: { mode: 'EXTRACT', sentences: [{ text: 'a' }], fallback_cd: 'DEMO_HIDDEN' } })).text.indexOf('발췌로 대신') < 0);   // 예시 답이 숨겨진 이유는 알리지 않는다
+test('modeTag: 발췌는 [기록 발췌], AI 답은 [AI 요약](모델명은 title), 시연 예시 답·못 찾음은 이름표 없음 — 안내 문장은 답 아래에 없다', function () {
+  const llm = resp({ answer: { mode: 'LLM', sentences: [{ text: 'a', cite_ids: ['c1'] }], model: 'gemma' } });
+  assert.strictEqual(archive.modeTag(llm).text, 'AI 요약');
+  assert.strictEqual(archive.modeTag(llm).title, 'gemma');
+  assert.ok(archive.modeTag(llm).aria.indexOf('AI가 기록을 요약한 답') === 0);
+  const hl = archive.answerHtml(llm);
+  assert.ok(hl.indexOf('<p class="ar-mh"><span class="tg tg-mode"') === 0 && hl.indexOf('>AI 요약</span>') > 0 && hl.indexOf('title="gemma"') > 0);
+  const he = archive.answerHtml(resp());
+  assert.ok(he.indexOf('<p class="ar-mh"><span class="tg tg-mode" aria-label="기록에서 그대로 옮긴 답">기록 발췌</span></p>') === 0);
+  assert.strictEqual(archive.modeTag(resp({ demo: true, answer: { mode: 'DEMO', sentences: [{ text: 'a', cite_ids: ['c1'] }] } })), null);
+  assert.strictEqual(archive.modeTag({ answer: { mode: 'NOT_FOUND', sentences: [] } }), null);
+  assert.strictEqual(archive.modeTag(null), null);
+  assert.ok(archive.answerHtml({ answer: { mode: 'NOT_FOUND', sentences: [] } }).indexOf('ar-mh') < 0);
+  ['그대로 옮긴 문장입니다', 'AI 생성', '대신했습니다', 'ar-note'].forEach(function (s) { assert.ok(he.indexOf(s) < 0 && hl.indexOf(s) < 0 && SRC.indexOf(s) < 0, s); });
+});
+
+test('aiStatus: AI 실패 4종만 상단 주의 띠 문구, LLM_OFF·DEMO_HIDDEN·빈 값은 띠 없음', function () {
+  assert.strictEqual(archive.aiStatus('LLM_BUSY').head, 'AI 답 대기');
+  assert.strictEqual(archive.aiStatus('LLM_TIMEOUT').head, 'AI 답 시간 초과');
+  assert.strictEqual(archive.aiStatus('LLM_ERROR').head, 'AI 연결 오류');
+  assert.strictEqual(archive.aiStatus('UNGROUNDED').head, 'AI 답 보류');
+  ['LLM_OFF', 'DEMO_HIDDEN', '', null, undefined, '__proto__', 'constructor'].forEach(function (c) { assert.strictEqual(archive.aiStatus(c), null, String(c)); });
+  assert.strictEqual(archive.aiStatusHtml('LLM_OFF'), '');
+  const h = archive.aiStatusHtml('LLM_ERROR');
+  assert.ok(h.indexOf('<b>AI 연결 오류</b> — 기록 발췌로 답했습니다.') === 0 && h.indexOf('관리자에게 알려 주세요') > 0);
+  assert.ok(archive.aiStatusHtml('LLM_BUSY').indexOf('잠시 뒤 다시 물어보세요') > 0);
+});
+
+// ── 질문 해석 칩 ─────────────────────────────────────────────────────
+const INTENT = { institutions: [{ institution_id: 'g2b-1', institution_name: '한국부동산원' }], kinds: ['SELECTION'], date_from: '2025-01-01', date_to: '2025-12-31', period_label: '작년(2025)',
+  source: { institution: 'QUESTION', kinds: 'QUESTION', period: 'QUESTION' }, kinds_relaxed: false, browse: true };
+
+test('intentHtml: 기관 → 종류 → 기간 → 정렬 순서의 칩, 누르는 단추가 아니라 목록(ul>li)', function () {
+  const h = archive.intentHtml(INTENT);
+  assert.ok(h.indexOf('<ul class="ar-it" aria-label="질문을 알아들은 조건">') === 0);
+  const order = ['<span class="k">기관</span> 한국부동산원', '<span class="k">종류</span> 선정 현황', '<li title="2025-01-01 ~ 2025-12-31"><span class="k">기간</span> 작년(2025)</li>', '<span class="k">정렬</span> 최근 순'].map(function (s) { return h.indexOf(s); });
+  assert.ok(order.every(function (i) { return i > 0; }) && order.slice().sort(function (a, b) { return a - b; }).join() === order.join(), order.join());
+  assert.strictEqual((h.match(/<li/g) || []).length, 4);
+  assert.ok(h.indexOf('<button') < 0);
+});
+
+test('intentHtml: 기관 외에 source 가 NONE 인 차원은 그리지 않고, 기관을 못 읽었으면 \'기관 전체\'(흐린 글)만 남는다', function () {
+  const none = archive.intentHtml({ institutions: INTENT.institutions, kinds: ['MEMO'], date_from: '2025-01-01', date_to: '2025-12-31', source: { institution: 'NONE', kinds: 'NONE', period: 'NONE' }, kinds_relaxed: false, browse: false });
+  assert.strictEqual(none, '<ul class="ar-it" aria-label="질문을 알아들은 조건"><li><span class="k">기관</span> <span class="x">전체</span></li></ul>');
+  const only = archive.intentHtml({ institutions: [], kinds: [], source: { institution: 'NONE', kinds: 'NONE', period: 'NONE' }, browse: true });
+  assert.strictEqual((only.match(/<li/g) || []).length, 2);
+  assert.ok(only.indexOf('기관</span> <span class="x">전체</span>') > 0 && only.indexOf('기관') < only.indexOf('정렬') && only.indexOf('기간') < 0);
+  [null, undefined, 'x', 3, [], {}].forEach(function (v) { assert.strictEqual(archive.intentHtml(v), '', String(v)); });
+});
+
+test('intentHtml: 종류를 넓혔으면 \'전체\' + 흐린 \'…에는 없음\', 0건 응답에도 칩이 그려진다', function () {
+  const rl = { institutions: INTENT.institutions, kinds: ['SELECTION'], source: { institution: 'QUESTION', kinds: 'QUESTION', period: 'NONE' }, kinds_relaxed: true, browse: false };
+  const h = archive.intentHtml(rl);
+  assert.ok(h.indexOf('<span class="k">종류</span> 전체 <span class="x">(선정 현황에는 없음)</span>') > 0);
+  // 칩은 답 덩이 밖(질문 말풍선 바로 아래)에서 답 내용과 상관없이 그려진다 — 0건(NOT_FOUND)이어도 intent 가 있으면 보인다
+  const code = SRC.replace(/\/\/.*$/gm, '');
+  assert.ok(/'<div class="ar-q">' \+ esc\(t\.q\) \+ '<\/div>' \+ \(t\.resp \? archive\.intentHtml\(t\.resp\.intent\) : ''\) \+/.test(code));
+  assert.ok(archive.answerHtml({ answer: { mode: 'NOT_FOUND', sentences: [] }, intent: INTENT }).indexOf('ar-it') < 0, '답 덩이 안에는 칩이 없다(중복 방지)');
+});
+
+test('intentHtml: 기간 이름이 없으면 날짜를 mono 로, 직접 고른 조건(FILTER)은 title 로 알리고, 모든 글은 이스케이프', function () {
+  const f = archive.intentHtml({ institutions: [], kinds: [], date_from: '2026-01-01', date_to: '2026-03-31', source: { institution: 'NONE', kinds: 'NONE', period: 'FILTER' } });
+  assert.ok(f.indexOf('<span class="d">2026-01-01 ~ 2026-03-31</span>') > 0 && f.indexOf('title="직접 고른 조건"') > 0);
+  const evil = archive.intentHtml({ institutions: [{ institution_name: '<img src=x onerror=1>' }, { institution_name: '"><b>y</b>' }], kinds: ['__proto__'], period_label: '<i>', date_from: '2025-01-01',
+    source: { institution: 'QUESTION', kinds: 'QUESTION', period: 'QUESTION' } });
+  assert.ok(evil.indexOf('<img') < 0 && evil.indexOf('<b>') < 0 && evil.indexOf('<i>') < 0 && evil.indexOf('&lt;img') > 0);
+  assert.ok(evil.indexOf('<span class="k">종류</span> 기록</li>') > 0, '모르는 종류는 지어내지 않고 \'기록\'');
+  assert.ok(/기관<\/span> [^<]*&lt;img[^<]*, &quot;&gt;&lt;b&gt;y/.test(evil), '기관이 여럿이면 쉼표로 잇는다');
+});
+
+test('liveText: 알아들은 조건을 덧붙인다(0건도), 조건이 없으면 예전 문장', function () {
+  assert.strictEqual(archive.liveText(resp({ intent: INTENT })), '답이 도착했습니다, 출처 2개, 조건 기관 한국부동산원, 종류 선정 현황, 기간 작년(2025), 정렬 최근 순');
+  assert.strictEqual(archive.liveText({ intent: INTENT, answer: { sentences: [] } }), '기록에서 찾지 못했습니다, 조건 기관 한국부동산원, 종류 선정 현황, 기간 작년(2025), 정렬 최근 순');
+  assert.strictEqual(archive.liveText(resp({ intent: { kinds_relaxed: true, kinds: ['PLAN'], institutions: [], source: { kinds: 'QUESTION' } } })), '답이 도착했습니다, 출처 2개, 조건 기관 전체, 종류 전체 (사업계획에는 없음)');
+  assert.strictEqual(archive.liveText(resp({ intent: { institutions: [], unmatched_institution: '도로교통공단', source: { institution: 'NONE' }, browse: false } })), '답이 도착했습니다, 출처 2개, 조건 기관 도로교통공단 (찾지 못함)');
+});
+
+test('intentHtml: 서버가 못 찾은 기관 이름(unmatched_institution)을 보내면 \'기관 ○○ 찾지 못함\' 칩(이스케이프), 기관이 잡혔으면 그 기관이 먼저', function () {
+  const h = archive.intentHtml({ institutions: [], unmatched_institution: '도로교통공단', source: { institution: 'NONE', kinds: 'QUESTION' }, kinds: ['MEMO'] });
+  assert.ok(h.indexOf('<span class="k">기관</span> 도로교통공단 <span class="x">(찾지 못함)</span>') > 0 && h.indexOf('전체</span>') < 0);
+  const evil = archive.intentHtml({ institutions: [], unmatched_institution: '<img src=x>', source: { institution: 'NONE' } });
+  assert.ok(evil.indexOf('<img') < 0 && evil.indexOf('&lt;img') > 0);
+  assert.ok(archive.intentHtml({ institutions: INTENT.institutions, unmatched_institution: '무시', source: { institution: 'QUESTION' } }).indexOf('찾지 못함') < 0);
+});
+
+test('chipLabel·answerHtml: 출처 기관이 2종 이상이거나 기관 의도가 없으면 메모·회의록 칩 앞에 기관 이름, 작성자는 title 로', function () {
+  assert.strictEqual(archive.chipLabel(CITE, true), '서울특별시교육청 · 담당자 메모 · 2026-11-03');
+  assert.strictEqual(archive.chipLabel(MIN, true), '서울특별시교육청 · 이사회 회의록 · 2026-11-10');
+  assert.strictEqual(archive.chipLabel(SEL, true), '선정 현황 · 2026-11-24', '선정 현황·사업계획·참석 현황은 그대로');
+  assert.ok(archive.chipTitle(CITE, true).indexOf('과장 A') > 0 && archive.chipTitle(CITE).indexOf('과장 A') < 0);
+  // 같은 기관 + 기관 의도 있음 → 예전 글
+  assert.ok(archive.answerHtml(resp({ intent: INTENT })).indexOf('>담당자 메모 · 2026-11-03 · 과장 A</button>') > 0);
+  // 기관 의도 NONE → 기관 이름
+  const none = archive.answerHtml(resp({ intent: { institutions: [], source: { institution: 'NONE' } } }));
+  assert.ok(none.indexOf('>서울특별시교육청 · 담당자 메모 · 2026-11-03</button>') > 0 && none.indexOf('과장 A') > 0);
+  // 출처 기관이 2종 이상 → 기관 이름
+  const other = Object.assign({}, MIN, { institution_id: 'I2', institution_name: '한국연구재단' });
+  const two = archive.answerHtml(resp({ intent: INTENT, citations: [CITE, other] }));
+  assert.ok(two.indexOf('>한국연구재단 · 이사회 회의록 · 2026-11-10</button>') > 0);
+  assert.strictEqual(archive.chipsWithInst(resp()), false);
+});
+
+// ── 새 기록 종류·[AI 추정]·출처 주소 ─────────────────────────────────
+const SEL = { cite_id: 'c3', kind: 'SELECTION', id: 'SELC~g2b-1~1~1', label: 'iM뱅크 2026-11-24~2029-11-23', date: '2026-11-24', author: '언론 보도', snippet: '약정',
+  institution_id: 'g2b-1', institution_name: '한국부동산원', stage_cd: null, ai_estimate: true, source_url: 'https://news.example.kr/a' };
+
+test('kindLabel·chipLabel: 선정 현황·사업계획·참석 현황 이름표(모르는 종류는 \'기록\')', function () {
+  assert.strictEqual(archive.kindLabel('SELECTION'), '선정 현황');
+  assert.strictEqual(archive.kindLabel('PLAN'), '사업계획');
+  assert.strictEqual(archive.kindLabel('ATTEND'), '참석 현황');
+  assert.strictEqual(archive.chipLabel(SEL), '선정 현황 · 2026-11-24');   // 출처 종류(author)는 칩 글에서 빠진다
+  assert.strictEqual(archive.chipLabel({ kind: 'PLAN', label: '가'.repeat(20), date: '2026-10-01' }), '사업계획 · ' + '가'.repeat(14) + '…');   // 항목 이름은 14자까지
+  assert.strictEqual(archive.chipLabel({ kind: 'PLAN', label: '짧은 항목', date: '2026-10-01' }), '사업계획 · 짧은 항목');
+  assert.strictEqual(archive.chipLabel({ kind: 'ATTEND', date: '2026-12-01' }), '참석 현황 · 2026-12-01');
+  assert.strictEqual(archive.chipLabel(CITE), '담당자 메모 · 2026-11-03 · 과장 A');
+  assert.ok(archive.chipTitle(SEL).indexOf('iM뱅크 2026-11-24~2029-11-23 · 한국부동산원 · 언론 보도 — 눌러서 원문 보기') === 0);
+});
+
+test('answerHtml: [AI 추정] 근거 문장은 맨 앞에 파란 태그 하나, 칩 안에는 태그 없이 title·aria-label 끝에 \', AI 추정 근거\'', function () {
+  const r = resp({ answer: { mode: 'EXTRACT', sentences: [{ text: '금고 약정입니다.', cite_ids: ['c3'], ai_estimate: true }, { text: '다른 문장', cite_ids: ['c1'] }] }, citations: [SEL, CITE] });
+  const h = archive.answerHtml(r);
+  assert.strictEqual((h.match(/tg-ai/g) || []).length, 1);
+  assert.ok(h.indexOf('<p class="ar-sent"><span class="tg tg-ai">AI 추정</span> 금고 약정입니다.') > 0);
+  assert.ok(h.indexOf('aria-label="선정 현황 · 2026-11-24, AI 추정 근거"') > 0);
+  assert.ok(h.indexOf('눌러서 원문 보기, AI 추정 근거"') > 0);
+  assert.ok(/<button[^>]*class="ar-chip"[^>]*>선정 현황 · 2026-11-24<\/button>/.test(h), '칩 안에는 태그가 없다');
+  assert.strictEqual((h.match(/AI 추정 근거/g) || []).length, 2, 'AI 추정이 아닌 칩에는 붙지 않는다');
+});
+
+test('answerHtml: 본문에 이미 [AI 추정] 계열 표시가 있으면 앞 태그를 더하지 않고(한 문장에 태그 하나), 문장 안 주소는 복사 단추가 아니라 글자 그대로', function () {
+  const r = resp({ answer: { mode: 'EXTRACT', sentences: [{ text: '[뉴스 검색] 기사 https://news.example.kr/a 참고', cite_ids: ['c3'], ai_estimate: true }] }, citations: [SEL] });
+  const h = archive.answerHtml(r);
+  assert.strictEqual((h.match(/tg-ai/g) || []).length, 1);
+  assert.ok(h.indexOf('data-copy-url') < 0 && h.indexOf('https://news.example.kr/a') > 0 && h.indexOf('[뉴스 검색]') < 0);
+  const evil = archive.answerHtml(resp({ answer: { mode: 'EXTRACT', sentences: [{ text: '<script>x</script>', cite_ids: [], ai_estimate: true }] } }));
+  assert.ok(evil.indexOf('<script') < 0 && evil.indexOf('&lt;script&gt;') > 0);
+  assert.strictEqual((archive.answerHtml(resp()).match(/tg-ai/g) || []).length, 0, 'ai_estimate 가 아니면 태그 없음');
+});
+
+const SELREC = { id: SEL.id, kind: 'SELECTION', institution_id: 'g2b-1', institution_name: '한국부동산원', item_label: 'iM뱅크 2026-11-24~2029-11-23', confidential: false, ai_estimate: true,
+  source_url: 'https://news.example.kr/a?x=1&y=2', record: { id: SEL.id, text: '한국부동산원 금고 약정', date: '2026-11-24', author: '언론 보도', team: null },
+  before: [], after: [{ id: 'n1', text: '다른 약정', date: '2024-11-24', author: null, team: null }], detail_link: null };
+
+test('panelHtml: 선정 현황은 약정·시작일·출처 이름표 + [AI 추정] 태그 + 출처 주소는 링크가 아니라 클릭 복사 단추', function () {
+  const h = archive.panelHtml(SELREC, []);
+  assert.ok(h.indexOf('선정 현황 · 2026-11-24') > 0);
+  assert.ok(h.indexOf('<dt>약정</dt><dd>iM뱅크 2026-11-24~2029-11-23</dd>') > 0 && h.indexOf('<dt>시작일</dt><dd>2026-11-24</dd>') > 0 && h.indexOf('<dt>출처</dt><dd>언론 보도</dd>') > 0);
+  assert.ok(h.indexOf('<dt>작성자</dt>') < 0 && h.indexOf('<dt>작성일</dt>') < 0);
+  assert.strictEqual((h.match(/tg-ai/g) || []).length, 1);
+  assert.ok(h.indexOf('<dt>출처 주소</dt><dd><button type="button" class="src-url" data-copy-url="https://news.example.kr/a?x=1&amp;y=2"') > 0);
+  assert.ok(h.indexOf('>news.example.kr</button>') > 0 && h.indexOf('<a ') < 0 && h.indexOf('href') < 0);
+  assert.ok(h.indexOf('같은 기관의 다른 약정') > 0 && h.indexOf('data-act="detail"') < 0);
+});
+
+test('panelHtml: 주소가 http(s)가 아니면 출처 주소 줄을 그리지 않고, 사업계획·참석 현황은 종류별 이름표·앞뒤 제목', function () {
+  const bad = archive.panelHtml(Object.assign({}, SELREC, { source_url: 'javascript:alert(1)' }), []);
+  assert.ok(bad.indexOf('출처 주소') < 0 && bad.indexOf('javascript') < 0 && bad.indexOf('data-copy-url') < 0);
+  assert.ok(archive.panelHtml(Object.assign({}, SELREC, { source_url: null, ai_estimate: false }), []).indexOf('tg-ai') < 0);
+  const plan = archive.panelHtml({ kind: 'PLAN', institution_name: '한국연구재단', item_label: '금고 운영 사업', record: { text: 't', date: '2026-10-01' }, before: [], after: [] }, []);
+  assert.ok(plan.indexOf('<dt>항목</dt><dd>금고 운영 사업</dd>') > 0 && plan.indexOf('<dt>확인일</dt><dd>2026-10-01</dd>') > 0 && plan.indexOf('같은 사업계획의 다른 항목') > 0 && plan.indexOf('<h3 id="ar-side-h" tabindex="-1">사업계획 · 금고 운영 사업</h3>') > 0);
+  // 패널 제목은 눌렀던 칩 글과 같다
+  assert.ok(archive.panelHtml(SELREC, []).indexOf('>' + archive.chipLabel(SEL) + '</h3>') > 0);
+  assert.ok(archive.panelHtml(REC, []).indexOf('>' + archive.chipLabel(CITE) + '</h3>') > 0);
+  // 사업계획 앞뒤 목록은 앞/뒤·날짜 없이 항목명만, 선정 현황은 다음/이전 약정
+  const pn = archive.panelHtml({ kind: 'PLAN', institution_name: 'X', item_label: '가', record: { text: 't', date: '2026-10-01' }, before: [{ text: '항목 하나', date: '2026-10-01' }], after: [{ text: '항목 둘', date: '2026-10-01' }] }, []);
+  assert.ok(pn.indexOf('ar-dir') < 0 && pn.indexOf('<li><span class="ar-nbt">항목 하나</span></li>') > 0 && pn.indexOf('2026-10-01</span>') < 0);
+  const sb = archive.panelHtml(Object.assign({}, SELREC, { before: [{ text: 'b', date: '2026-08-01' }] }), []);
+  assert.ok(sb.indexOf('<span class="ar-dir">다음 약정</span>') > 0 && sb.indexOf('<span class="ar-dir">이전 약정</span>') > 0 && sb.indexOf('>앞<') < 0 && sb.indexOf('>뒤<') < 0);
+  const att = archive.panelHtml({ kind: 'ATTEND', institution_name: '한국연구재단', stage_cd: 'PT', record: { text: 't', date: '2026-12-01' }, before: [], after: [] }, []);
+  assert.ok(att.indexOf('<dt>일자</dt><dd>2026-12-01</dd>') > 0 && att.indexOf('<dt>단계</dt><dd>제안발표(PT)</dd>') > 0 && att.indexOf('같은 건의 다른 행사') > 0);
 });
 
 test('countsText: 권한을 통과한 기록 수만, 잘렸으면 알린다', function () {
@@ -177,6 +333,21 @@ test('countsText: 권한을 통과한 기록 수만, 잘렸으면 알린다', fu
   assert.ok(archive.countsText(resp({ truncated: true })).indexOf('일부만') > 0);
   assert.ok(archive.countsText(resp({ truncated: true })).endsWith('찾은 기록이 많아 앞의 일부만 썼습니다.'));
   assert.strictEqual(archive.countsText({}), '');
+});
+
+test('countsText: 0건이면 건수 줄을 그리지 않고, 최근 순(browse)은 보인 수와 전체 수를 함께', function () {
+  assert.strictEqual(archive.countsText({ counts: { records: 0, matched: 0 } }), '');
+  assert.ok(archive.answerHtml({ answer: { mode: 'NOT_FOUND', sentences: [] }, counts: { records: 0, matched: 0 } }).indexOf('ar-cnt') < 0);
+  assert.strictEqual(archive.countsText(resp({ intent: { browse: true }, counts: { records: 60, matched: 60, shown: 3 } })), '최근 순 3건 (전체 60건)');
+  assert.strictEqual(archive.countsText(resp({ intent: { browse: true } })), '최근 순 2건 (전체 2건)', 'shown 이 없으면 답에 실린 출처 수(c1·c2 = 2)');
+  assert.strictEqual(archive.countsText(resp({ intent: { browse: false } })), '기록 12건 중 2건에서 찾았습니다.');
+});
+
+test('countsText: 기록이 있어도 매칭 0건이면 건수 줄을 그리지 않는다(기록 60건 중 0건 방지)', function () {
+  assert.strictEqual(archive.countsText({ counts: { records: 60, matched: 0 } }), '');
+  assert.strictEqual(archive.countsText(resp({ counts: { records: 60, matched: 0 } })), '');
+  assert.strictEqual(archive.countsText({ counts: { records: 60 } }), '');
+  assert.strictEqual(archive.countsText(resp({ counts: { records: 60, matched: 1 } })), '기록 60건 중 1건에서 찾았습니다.');
 });
 
 // ── 질문 기록·예시 질문 ───────────────────────────────────────────────
@@ -267,7 +438,7 @@ test('kindLabel·stageLabel: 모르는 값에 속지 않는다', function () {
 
 // ── 연결(소스 단언) ──────────────────────────────────────────────────
 test('index.html: 3단 틀(질문 기록·대화·패널)과 상태 줄이 있고 시연 띠는 없으며, 옛 대화·지식 화면은 읽지 않는다', function () {
-  ['id="tab-chat" class="tab-view"', 'id="ar-app" class="ar-app"', 'id="ar-hist"', 'id="ar-filters"', 'id="ar-log"', 'id="ar-presets"', 'id="ar-form"', 'id="ar-input"', 'id="ar-send"', 'id="ar-side"'].forEach(function (s) {
+  ['id="tab-chat" class="tab-view"', 'id="ar-app" class="ar-app"', 'id="ar-hist"', 'id="ar-log"', 'id="ar-presets"', 'id="ar-form"', 'id="ar-input"', 'id="ar-send"', 'id="ar-side"'].forEach(function (s) {
     assert.ok(HTML.indexOf(s) > 0, s);
   });
   assert.match(HTML, /<p id="ch-msg" class="st-line st-pad" role="status"><\/p>/);   // 공통 상태 줄(popup-native·app.js ACCOUNT_NOTICE_IDS 가 쓴다)
@@ -291,10 +462,13 @@ test('index.html: 새 CSS(.ar-)는 새 hex 색 없이 토큰·color-mix 만 쓰�
   assert.ok(!/\.ch-|#ch-(?!msg)/.test(css), 'ch- 접두사는 이력 화면 것');
   assert.ok(/\.ar-chip:focus-visible/.test(css), '키보드 초점이 보인다');
   assert.ok(/\.ar-side\[hidden\]/.test(css) && /@media \(max-width:900px\)/.test(css));
-  // 질문 기록 줄바꿈·2줄 자르기, 중간 폭 패널, 거르기 칸 폭 고정, 32px 단추, 머리글 초점 링
+  // 질문 기록 줄바꿈·2줄 자르기, 중간 폭 패널, 32px 단추, 머리글 초점 링
   assert.ok(/\.ar-hi \{ white-space:normal;/.test(css) && /-webkit-line-clamp:2/.test(css) && /\.ar-hq \{[^}]*overflow-wrap:anywhere/.test(css));
   assert.ok(/@media \(min-width:901px\) and \(max-width:1440px\)/.test(css) && /\.ar-app\.has-side \.ar-hist \{ visibility:hidden;/.test(css));
-  assert.ok(/#ar-inst \{ width:200px;/.test(css) && /#ar-kind \{ width:116px;/.test(css) && /width:136px/.test(css));
+  // 해석 칩: 단추와 다르게 --line 테두리·24px·400, 줄바꿈 허용 / 모드 이름표는 .tg 뒤에 정의돼 선택자를 높였다
+  assert.ok(/\.ar-it li \{[^}]*min-height:24px[^}]*font-weight:400[^}]*border:1px solid var\(--line\)[^}]*overflow-wrap:anywhere/.test(css) && /\.ar-it \{[^}]*flex-wrap:wrap/.test(css));
+  assert.ok(/\.ar-a \.tg\.tg-mode \{[^}]*font-weight:400/.test(css) && /#ar-aiband \{ margin:0; \}/.test(css));
+  assert.ok(!/\.ar-note/.test(css), '답 아래 안내 문장 규칙 없음');
   assert.ok(/\.ar-new, \.ar-x, \.ar-go, \.ar-retry \{ min-height:32px;/.test(css) && /\.ar-pre \{ min-height:32px;/.test(css));
   assert.ok(/\.ar-sh h3:focus-visible/.test(css) && /\.ar-formmsg \{[^}]*color:var\(--red\)/.test(css));
 });
@@ -314,7 +488,7 @@ test('archive.js: 전송·기록 오류는 입력칸 위 줄, 화면 권한(403)
   assert.ok(code.indexOf("report(r.status, archive.errCode(r.data), 'search')") > 0);
   assert.ok(code.indexOf("report(r.status, archive.errCode(r.data), 'history')") > 0);
   assert.ok(/status === 403\) msg\(t, true\); else fmsg\(t\)/.test(code));
-  assert.ok(code.indexOf('fmsg(fe)') > 0, '기간 오류는 입력칸 위');
+  assert.ok(code.indexOf('fmsg(fe)') < 0 && code.indexOf('archive.filterError') < 0, '거르기 칸이 없어 기간 검사도 없다');
   assert.ok(code.indexOf('p.hidden = !html || S.turns.length > 0') > 0);
   assert.ok(code.indexOf("'기관 상세를 열 권한이 없습니다.'") > 0);
   assert.ok(code.indexOf("else if (a === 'reload-hist') loadHist()") > 0);
@@ -342,7 +516,32 @@ test('archive.js: 옛 응답은 sending 을 덮어쓰지 않고(F11), unmount �
   assert.ok(/seq \+= 1; recSeq \+= 1;/.test(fg) && /S = null;/.test(fg), '요청 무효화 + 상태 초기화');
   ['ar-log', 'ar-side', 'ar-input'].forEach(function (id) { assert.ok(fg.indexOf(id) > 0, id + ' 를 비운다'); });
   assert.ok(fg.indexOf('side.hidden = true') > 0 && fg.indexOf("remove('has-side')") > 0, '패널을 닫는다');
-  assert.ok(fg.indexOf('ar-band') < 0 && fg.indexOf('fmsg(') > 0 && fg.indexOf('live(') > 0, '오류·live 를 비운다(띠는 없다)');
+  assert.ok(fg.indexOf('ar-band') < 0 && fg.indexOf('fmsg(') > 0 && fg.indexOf('live(') > 0, '오류·live 를 비운다(시연 띠는 없다)');
+  assert.ok(fg.indexOf('paintAiBand()') > 0, 'AI 상태 띠도 거둔다(S = null 뒤라 숨김)');
+  assert.ok(/S\.aiCode = ''; paintAiBand\(\);/.test(un), '화면을 떠나면 AI 상태 띠를 거둔다');
+});
+
+test('AI 상태 띠(#ar-aiband): #ch-msg 다음·#ar-app 앞, role=status·닫기 단추 없음, 오류가 먼저, 다음 묻기·새 대화·기록 열기 때 거둔다', function () {
+  assert.match(HTML, /<div id="ar-aiband" class="gd-band is-warn" role="status" hidden><span class="gd-t"><\/span><\/div>/);
+  assert.ok(HTML.indexOf('id="ch-msg"') < HTML.indexOf('id="ar-aiband"') && HTML.indexOf('id="ar-aiband"') < HTML.indexOf('id="ar-app"'));
+  const band = HTML.slice(HTML.indexOf('id="ar-aiband"'), HTML.indexOf('id="ar-app"'));
+  assert.ok(band.indexOf('<button') < 0, '닫기 단추 없음');
+  const code = SRC.replace(/\/\/.*$/gm, '');
+  assert.ok(/if \(text && isErr\) paintAiBand\(true\);/.test(code), '오류가 뜨면 띠를 숨긴다(띠는 한 번에 하나)');
+  const ask = code.slice(code.indexOf('function ask('), code.indexOf('function openQuery('));
+  assert.ok(ask.indexOf('clearAiBand()') > 0 && /a\.mode === 'EXTRACT' && archive\.aiStatus\(a\.fallback_cd\)/.test(ask), '묻기 때 거두고, 발췌 + AI 실패 코드일 때만 세운다');
+  const oq = code.slice(code.indexOf('function openQuery('), code.indexOf('function newChat('));
+  assert.ok(oq.indexOf('clearAiBand()') > 0 && oq.indexOf('aiCode') < 0, '질의 기록 다시 열기에서는 띠를 세우지 않는다(지난 일)');
+  assert.ok(/function newChat\(\) \{[^]*?S\.aiCode = '';[^]*?paintAiBand\(\)/.test(code));
+  const orc = code.slice(code.indexOf('function openRecord('), code.indexOf('function openDetail('));
+  assert.ok(orc.indexOf('clearAiBand()') > 0, '출처 기록을 열 때 거둔다');
+});
+
+test('빈 화면·입력칸 문구: 안내 문장 없이 상태 한 줄, 예시는 placeholder 에만 — \'시연\'·\'(가상)\' 표시 없음', function () {
+  assert.ok(SRC.indexOf("'<p class=\"ar-empty\">아직 질문이 없습니다.</p>'") > 0);
+  assert.ok(SRC.indexOf('기관의 지난 이력을 물어보세요') < 0 && HTML.indexOf('placeholder="기관의 지난 이력을 물어보세요') < 0);
+  assert.ok(HTML.indexOf('placeholder="예: 작년 국민연금공단 금고 선정 결과 (Enter 전송, Shift+Enter 줄바꿈)"') > 0);
+  assert.ok(SRC.indexOf('시연') < 0 && SRC.indexOf('(가상)') < 0);
 });
 
 test('app.js: 로그아웃·계정 전환(resetScreens)은 archive.forget 을 부른다', function () {
@@ -365,7 +564,7 @@ test('archive.js: innerHTML 은 esc 를 거친 조립 함수에서만, confirm/a
   assert.ok(code.indexOf('root.dlg.line(') > 0);
   assert.ok(code.indexOf('X-Screen-Id') > 0 && code.indexOf("'archive'") > 0);
   assert.ok(code.indexOf('highlight(esc(rec.text), terms)') > 0, '강조는 이스케이프 뒤에');
-  assert.ok(code.indexOf('esc(s && s.text)') > 0 && code.indexOf('esc(r.question)') > 0 && code.indexOf('esc(t.q)') > 0);
+  assert.ok(code.indexOf('m.textHtml(text, { copy: false })') > 0 && code.indexOf('esc(r.question)') > 0 && code.indexOf('esc(t.q)') > 0, '답 문장은 srcmark.textHtml(이스케이프 + 태그), 주소는 복사 단추로 만들지 않는다');
   assert.doesNotMatch(code, /'[^']*\(' \+ (r|res)\.status \+ '\)'/, '화면 문구에 상태 코드를 싣지 않는다');
 });
 

@@ -319,6 +319,12 @@ public class ScriptDraftService {
 
     public void release() { gate.release(); }
 
+    /**
+     * 아카이브 AI(ArchiveLlm)용 — 대본 초안과 <b>같은 동시 1건 관문</b>만 잡는다. 사번 쿨다운은 호출자 몫이다(security M-6 — reserve 의 60초 쿨다운을
+     * 같이 쓰면 질문 하나가 그 사람의 대본 초안·다음 질문을 60초 막는다). true 면 반드시 {@link #release()}.
+     */
+    public boolean tryGateOnly() { return gate.tryAcquire(); }
+
     public Result skipped(Plan plan, String reason) { return empty(plan, reason, false, 0L); }
 
     public Result call(Plan plan) {

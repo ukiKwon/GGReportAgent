@@ -16,7 +16,8 @@ import java.util.Locale;
  *   <li>{@code enabled=true} 이면 옛 {@code /institutions/{id}/chat} 은 404 로 닫힌다(권한 검사 없이 대화 전체를 돌려주는 옛 경로 — security M-8).</li>
  *   <li>{@code demo-answers}: 시연 예시 답. 내부망 신호(JNDI·Oracle 등 MySQL·H2 가 아닌 데이터소스 — {@code OllamaGuard} 와 같은 판정)에서는
  *       켜져 있어도 <b>강제로 끈다</b>(security L-7). {@code demo-file} 은 {@code classpath:} 만 허용한다(그 밖은 예시 답을 끈다).</li>
- *   <li>{@code llm}: Ollama 실시간 답(이번 단계 범위 밖 — 켜져도 {@code LLM_OFF} 로 발췌 답으로 대체).</li>
+ *   <li>{@code llm}: Ollama 실시간 답(ArchiveLlm). 코드 기본 꺼짐. <b>검색에는 아직 연결하지 않았다</b> — 켜져도 {@code LLM_OFF} 로 발췌 답으로 대체한다
+ *       (security P0-3, 켜기는 P1 조건 N-2~N-6 반영 + 재검토 뒤). 빈이 없거나 READY 가 아니어도 LLM_OFF. 내부망 신호에서는 강제로 끈다.</li>
  *   <li>{@code require-verified}: true 면 앞단 인증이 넘긴 사번({@code getRemoteUser})일 때만 쓴다 — X-Emp-No 자기신고는 403 VERIFIED_REQUIRED(security 권장 10).
  *       내부망 신호에서는 false 로 설정돼 있어도 <b>강제로 true</b>(security N-1) — false 는 MySQL·H2 로컬·시연 PC 에서만 통한다.</li>
  *   <li>{@code min-interval-ms}: 같은 사번의 검색 최소 간격. 넘기면 429(security L-2). 0 이면 끔.</li>
@@ -41,6 +42,16 @@ public class ArchiveSettings {
     private long minIntervalMs;
     @Value("${ggreport.archive.memo-cap:1000}")
     private int memoCap;
+    @Value("${ggreport.archive.plan-cap:3000}")
+    private int planCap;
+    @Value("${ggreport.archive.llm-model:}")
+    private String llmModel;
+    @Value("${ggreport.archive.llm-deadline-ms:60000}")
+    private int llmDeadlineMs;
+    @Value("${ggreport.archive.llm-cooldown-seconds:10}")
+    private int llmCooldownSeconds;
+    @Value("${ggreport.archive.llm-top:6}")
+    private int llmTop;
     @Value("${spring.datasource.url:}")
     private String datasourceUrl;
     @Value("${spring.datasource.jndi-name:}")
@@ -49,6 +60,10 @@ public class ArchiveSettings {
     @PostConstruct
     void check() {
         minIntervalMs = Math.max(0L, Math.min(60_000L, minIntervalMs));
+        if (llm && internalEnv(datasourceUrl, jndiName)) {
+            llm = false;   // 이중 방어 — OllamaGuard 가 이미 내부망 신호에서 Ollama 를 막는다
+            log.warn("archive llm forced off: internal environment");
+        }
         if (!requireVerified && internalEnv(datasourceUrl, jndiName)) {
             // security N-1: 운영(내부망 신호)에 require-verified=false 가 실수로 들어와도 true 로 취급한다 — 시연 PC(MySQL·H2)만 false 가능.
             requireVerified = true;
@@ -88,4 +103,14 @@ public class ArchiveSettings {
     public long getMinIntervalMs() { return minIntervalMs; }
     /** 검색 한 번에 모으는 메모 수 상한(권한을 통과한 기록 기준). 코드 기본 1000, 설정값은 1~5000 으로 조인다. 시험에서 낮춰 쓴다. */
     public int getMemoCap() { return memoCap <= 0 ? 1000 : Math.min(5000, memoCap); }
+    /** 검색 한 번에 모으는 사업계획 항목 수 상한. 코드 기본 3000, 1~10,000 으로 조인다. */
+    public int getPlanCap() { return planCap <= 0 ? 3000 : Math.min(10_000, planCap); }
+    /** AI 답(ArchiveLlm)에 쓸 모델 — 비면 ollama.model 기본. 허용 목록 밖이면 호출이 LLM_OFF 로 끝난다. */
+    public String getLlmModel() { return llmModel == null ? "" : llmModel.trim(); }
+    /** AI 호출 한 번의 마감(ms) — 5,000~120,000 으로 조인다(security M-6). */
+    public int getLlmDeadlineMs() { return Math.max(5_000, Math.min(120_000, llmDeadlineMs)); }
+    /** 같은 사번의 AI 호출 최소 간격(초) — 0~600. 대본 초안의 쿨다운과 따로다. */
+    public int getLlmCooldownSeconds() { return Math.max(0, Math.min(600, llmCooldownSeconds)); }
+    /** 모델에 보내는 기록 수 — 1~10. */
+    public int getLlmTop() { return Math.max(1, Math.min(10, llmTop)); }
 }

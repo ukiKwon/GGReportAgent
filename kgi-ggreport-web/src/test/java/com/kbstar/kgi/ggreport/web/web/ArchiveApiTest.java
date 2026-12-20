@@ -751,4 +751,262 @@ public class ArchiveApiTest {
                 count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='PRESETS' AND OUTCOME='BLOCKED' AND ACTOR_EMP_NO=?", MEMBER2));
         assertEquals("검색 간격은 별개다", 200, status(search(MEMBER2, q("기준금리 확정", "MEMO"))));
     }
+
+    // ── 3단계: 질문 해석 · 금고 선정(SELECTION)·사업계획(PLAN) 종류 (security P0-1·P0-2·P0-4) ─────────
+
+    private static final String BANK = "가상금융조합";   // 질문 종류 낱말(선정·약정 …)이 들어 있지 않은 이름(단독 '금고'·'은행'은 12-20 부터 종류 낱말이 아니다)
+    private static final String PLAN_ITEM = "가상일자리사업";
+
+    private void userPerm(String emp, String menu, int view) {
+        jdbc.update("DELETE FROM USER_MENU_PERMS WHERE EMP_NO=? AND MENU_KEY=?", emp, menu);
+        jdbc.update("INSERT INTO USER_MENU_PERMS (EMP_NO, MENU_KEY, CAN_VIEW, CAN_WRITE, CAN_EDIT, CAN_APPROVE, UPDATED_AT)"
+                + " VALUES (?,?,?,0,0,0,'2026-11-17T00:00:00+00:00')", emp, menu, view);
+    }
+
+    /** 금고 약정 한 줄(노원, 계약 91번) — 기사 근거(PRESS)와 [AI 추정] 비고가 든 가상 줄. */
+    private void contract(int rev, String action) {
+        jdbc.update("INSERT INTO INST_BANK_CONTRACT (INSTITUTION_ID, CONTRACT_NO, REV_NO, ACTION_CD, ORIGIN_CD, RANK_CD, BANK_CD, BANK_NAME_ETC,"
+                + " TERM_FROM, TERM_TO, SRC_KIND, SRC_URL, SRC_NO, CHECKED_DATE, NOTE, EDITOR_EMP_NO, EDITOR_NAME, SCREEN_ID, BUTTON_ID, SAVED_AT)"
+                + " VALUES ('nowon', 91, ?, ?, 'MANUAL', 'FIRST', 'ETC', ?, '2026-11-24', '2029-11-23', 'PRESS', 'https://example.org/news/1',"
+                + " '가상 기사', '2026-11-25', '[AI 추정] 가상 기사 근거', ?, '가상 편집자', 'seed', 'seed', '2026-11-25T00:00:00+09:00')",
+                rev, action, BANK, MEMBER);
+    }
+
+    private static final String CONTRACT_REF = "SELC~nowon~91~1";
+
+    /** 사업계획 한 항목(노원, 2026~2027 문서) — 만든 항목 번호를 돌려준다. */
+    private long plan() {
+        jdbc.update("INSERT INTO INST_PLAN_IMPORT (INSTITUTION_ID, ORIGIN_CD, FILE_DATE, FILE_SHA256, FILE_BYTES, ITEM_COUNT, DOC_COUNT, IMPORTED_BY, IMPORTED_AT)"
+                + " VALUES (?,?,?,?,?,?,?,?,?)", INST, "IMPORT", "2026-10-30", "00", 1, 1, 1, LEAD, "2026-11-19T00:00:00.000000+00:00");
+        long imp = jdbc.queryForObject("SELECT MAX(IMPORT_ID) FROM INST_PLAN_IMPORT WHERE INSTITUTION_ID = ?", Long.class, INST);
+        jdbc.update("INSERT INTO INST_PLAN_DOC (IMPORT_ID, INSTITUTION_ID, DOC_SEQ, TITLE, SRC_KIND_CD, PERIOD_FROM, PERIOD_TO, CHECKED_ON, COLLECTOR_AGENT)"
+                + " VALUES (?,?,1,'가상 계획','FOUR_YEAR',2026,2027,'2026-10-30','test/1')", imp, INST);
+        long doc = jdbc.queryForObject("SELECT MAX(DOC_ID) FROM INST_PLAN_DOC WHERE IMPORT_ID = ?", Long.class, imp);
+        jdbc.update("INSERT INTO INST_PLAN_ITEM (DOC_ID, IMPORT_ID, INSTITUTION_ID, ROW_NO, FIELD_NAME, ITEM_NO, ITEM_NAME, CONTENT,"
+                + " BUDGET_STATE_CD, CHECK_CD) VALUES (?,?,?,1,'복지','1-1',?,'가상 내용','UNVERIFIED','NOT_CHECKED')", doc, imp, INST, PLAN_ITEM);
+        return jdbc.queryForObject("SELECT MAX(ITEM_ID) FROM INST_PLAN_ITEM WHERE IMPORT_ID = ?", Long.class, imp);
+    }
+
+    @Test
+    public void 질문에서_금고_선정을_읽어_인용하고_기사_근거는_AI_추정이며_답_문장은_저장하지_않는다() throws Exception {
+        userPerm(MEMBER2, "map", 1);
+        contract(1, "SAVE");
+        JsonNode b = searchOk(MEMBER2, q("선정 " + BANK));
+        assertEquals("EXTRACT", b.path("answer").path("mode").asText());
+        JsonNode c = b.path("citations").get(0);
+        assertEquals("SELECTION", c.path("kind").asText());
+        assertEquals(CONTRACT_REF, c.path("id").asText());
+        assertTrue(c.path("ai_estimate").asBoolean());
+        assertEquals("https://example.org/news/1", c.path("source_url").asText());
+        assertTrue(b.path("answer").path("sentences").get(0).path("ai_estimate").asBoolean());
+        assertFalse(b.path("answer").path("ai_generated").asBoolean());
+        assertEquals("SELECTION", b.path("intent").path("kinds").get(0).asText());
+        assertEquals("QUESTION", b.path("intent").path("source").path("kinds").asText());
+        assertEquals("NONE", b.path("intent").path("source").path("period").asText());
+
+        String qid = b.path("query_id").asText();
+        String stored = jdbc.queryForObject("SELECT ANSWER_JSON FROM ARCHIVE_QUERY WHERE QUERY_ID=?", String.class, qid);
+        assertTrue(stored.contains(CONTRACT_REF));
+        assertFalse("답 문장·발췌 글을 저장하지 않는다", stored.contains(BANK) || stored.contains("가상 기사"));
+        assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='CITE' AND KIND_CD='SELECTION' AND REF_KEY=? AND QUERY_ID=?", CONTRACT_REF, qid));
+
+        MvcResult panel = read("/archive/records/" + CONTRACT_REF, MEMBER2, "cite_open");
+        assertEquals(text(panel), 200, status(panel));
+        JsonNode p = json(panel);
+        assertEquals("SELECTION", p.path("kind").asText());
+        assertFalse(p.path("confidential").asBoolean());
+        assertTrue(p.path("ai_estimate").asBoolean());
+        assertEquals("inst_detail", p.path("detail_link").path("screen").asText());
+        assertEquals("bank_contract", p.path("detail_link").path("section").asText());
+
+        JsonNode again = json(read("/archive/queries/" + qid, MEMBER2, "history_open"));   // 다시 열기 — 해석 결과가 함께 오고 문장은 새로 만든다
+        assertEquals("EXTRACT", again.path("answer").path("mode").asText());
+        assertEquals("QUESTION", again.path("intent").path("source").path("kinds").asText());
+        assertEquals(1, again.path("citations").size());
+    }
+
+    @Test
+    public void map_권한이_없는_chat_권한자에게는_금고_선정과_사업계획이_풀_패널_옛_질의_어디에도_없다_P0_1() throws Exception {
+        userPerm(MEMBER2, "map", 1);
+        contract(1, "SAVE");
+        long item = plan();
+        String qid = searchOk(MEMBER2, q("선정 " + BANK)).path("query_id").asText();   // 권한 있을 때 저장한 질의
+        assertEquals(1, searchOk(MEMBER2, q("사업계획 " + PLAN_ITEM)).path("citations").size());
+        assertEquals(200, status(read("/archive/records/PLAN~" + item, MEMBER2, "cite_open")));
+
+        userPerm(MEMBER2, "map", 0);   // 권한을 뺀다
+        JsonNode s = searchOk(MEMBER2, q("선정 " + BANK));
+        assertEquals("NOT_FOUND", s.path("answer").path("mode").asText());
+        assertEquals(0, s.path("citations").size());
+        assertEquals(0, s.path("counts").path("records").asInt());
+        JsonNode p = searchOk(MEMBER2, q("사업계획 " + PLAN_ITEM));
+        assertEquals(0, p.path("citations").size());
+        assertEquals(404, status(read("/archive/records/" + CONTRACT_REF, MEMBER2, "cite_open")));
+        assertEquals(404, status(read("/archive/records/PLAN~" + item, MEMBER2, "cite_open")));
+
+        JsonNode reopened = json(read("/archive/queries/" + qid, MEMBER2, "history_open"));   // 옛 질의 다시 열기 — 인용이 빠진다
+        assertEquals("NOT_FOUND", reopened.path("answer").path("mode").asText());
+        assertEquals(0, reopened.path("citations").size());
+        assertEquals(0, count("SELECT COUNT(*) FROM ARCHIVE_QUERY_CITE WHERE QUERY_ID=? AND SHOWN_CD='HISTORY'", qid));
+        assertEquals(0, json(read("/archive/presets", MEMBER2, "preset")).path("items").size());   // 예시 질문 목록에도 흔적 없음
+    }
+
+    @Test
+    public void 금고_줄을_취소한_뒤에는_검색과_패널에서_빠진다() throws Exception {
+        userPerm(MEMBER2, "map", 1);
+        contract(1, "SAVE");
+        assertEquals(1, searchOk(MEMBER2, q("선정 " + BANK)).path("citations").size());
+        contract(2, "CANCEL");
+        assertEquals(0, searchOk(MEMBER2, q("선정 " + BANK)).path("citations").size());
+        assertEquals(404, status(read("/archive/records/" + CONTRACT_REF, MEMBER2, "cite_open")));
+    }
+
+    @Test
+    public void 사업계획은_질문의_기간과_겹칠_때만_모은다() throws Exception {
+        userPerm(MEMBER2, "map", 1);
+        long item = plan();
+        JsonNode hit = searchOk(MEMBER2, q("사업계획 " + PLAN_ITEM));
+        assertEquals("PLAN~" + item, hit.path("citations").get(0).path("id").asText());
+        JsonNode in2026 = searchOk(MEMBER2, q("2026년 사업계획 " + PLAN_ITEM));
+        assertEquals(1, in2026.path("citations").size());
+        assertEquals("2026-01-01", in2026.path("intent").path("date_from").asText());
+        JsonNode in2020 = searchOk(MEMBER2, q("2020년 사업계획 " + PLAN_ITEM));
+        assertEquals("NOT_FOUND", in2020.path("answer").path("mode").asText());
+    }
+
+    @Test
+    public void kinds가_빈_목록이면_주지_않은_것이고_본문_kinds는_넓히지_않는다_P0_2() throws Exception {
+        userPerm(MEMBER2, "map", 1);
+        contract(1, "SAVE");
+        JsonNode none = searchOk(MEMBER2, "{\"question\":\"" + BANK + " 선정\",\"kinds\":[]}");
+        assertEquals("kinds:[] 는 본문에 없음 — 질문에서 읽는다", "QUESTION", none.path("intent").path("source").path("kinds").asText());
+        assertEquals(1, none.path("citations").size());
+
+        JsonNode memoOnly = searchOk(MEMBER2, q("선정 " + BANK, "MEMO"));   // 본문이 MEMO 만 — 금고 줄이 있어도 넓히지 않는다
+        assertEquals("NOT_FOUND", memoOnly.path("answer").path("mode").asText());
+        assertEquals("FILTER", memoOnly.path("intent").path("source").path("kinds").asText());
+        assertFalse(memoOnly.path("intent").path("kinds_relaxed").asBoolean());
+        assertEquals(0, memoOnly.path("citations").size());
+    }
+
+    @Test
+    public void 본문_kinds는_네_종류까지이고_모르는_종류_다섯_개는_400이다() throws Exception {
+        memoFixture();
+        assertEquals(200, status(search(MEMBER2, "{\"question\":\"기준금리\",\"kinds\":[\"MEMO\",\"MINUTES\",\"SELECTION\",\"PLAN\"]}")));
+        for (String body : new String[]{
+                "{\"question\":\"기준금리\",\"kinds\":[\"MEMO\",\"MINUTES\",\"SELECTION\",\"PLAN\",\"MEMO\"]}",
+                "{\"question\":\"기준금리\",\"kinds\":[\"ATTEND\"]}"}) {
+            MvcResult r = search(MEMBER2, body);
+            assertEquals(body, 400, status(r));
+            assertEquals("BAD_FILTER", json(r).path("detail").path("code").asText());
+        }
+    }
+
+    @Test
+    public void 작년은_메모의_이야기_날짜로_거르고_저장한_날은_쓰지_않는다() throws Exception {
+        String bid = memoFixture();
+        LocalDate lastYear = LocalDate.parse(Times.todayKst()).minusYears(1).withMonth(10).withDayOfMonth(21);
+        memo(bid, 3, "(" + lastYear + ") 기준금리 확정 회의 결과 정리");   // 오늘 저장했지만 이야기 날짜는 작년
+        JsonNode last = searchOk(MEMBER2, q("작년 기준금리 확정"));
+        assertEquals(1, last.path("citations").size());
+        assertEquals(ref(bid, 3), last.path("citations").get(0).path("id").asText());
+        assertEquals(lastYear.toString(), last.path("citations").get(0).path("date").asText());
+        assertEquals(lastYear.getYear() + "-01-01", last.path("intent").path("date_from").asText());
+        assertEquals("QUESTION", last.path("intent").path("source").path("period").asText());
+
+        JsonNode thisYear = searchOk(MEMBER2, q("올해 기준금리 확정"));   // 오늘 저장한 메모 1·2 는 올해, 3번은 작년이라 빠진다
+        for (JsonNode c : thisYear.path("citations")) {
+            assertFalse(ref(bid, 3).equals(c.path("id").asText()));
+        }
+        assertTrue(thisYear.path("citations").size() >= 1);
+    }
+
+    @Test
+    public void 낱말이_안_맞아도_종류를_읽었으면_최근_순_보기로_그_범위를_보인다() throws Exception {
+        String bid = memoFixture();
+        minutesFixture(bid, HEAD);
+        JsonNode b = searchOk(HEAD, q("회의록"));
+        assertTrue(b.path("intent").path("browse").asBoolean());
+        assertEquals("MINUTES", b.path("citations").get(0).path("kind").asText());
+        assertEquals("MINUTES", b.path("intent").path("kinds").get(0).asText());
+    }
+
+    // ── qa 12-20 23시 지적 반영(P1-1·P1-2·P2-3·P3) + 실화면 대조(B·E) ────────────────────
+
+    @Test
+    public void 은행_이름_질문은_금고_약정이_아니라_그_이름이_든_메모를_인용한다_P1_1() throws Exception {
+        userPerm(MEMBER2, "map", 1);
+        contract(1, "SAVE");
+        String bid = memoFixture();
+        memo(bid, 3, "다른 은행 견적 — 신한은행 금리 0.12 제안");
+        JsonNode b = searchOk(MEMBER2, q("신한은행 견적"));
+        assertTrue(b.path("citations").size() >= 1);
+        assertEquals(ref(bid, 3), b.path("citations").get(0).path("id").asText());
+        assertEquals(0, b.path("intent").path("kinds").size());
+        assertFalse(b.path("intent").path("browse").asBoolean());
+    }
+
+    @Test
+    public void 내용어가_있는데_하나도_안_맞으면_찾지_못함이고_넓힌_뒤에도_최근_기록으로_답하지_않는다_P1_2() throws Exception {
+        memoFixture();
+        JsonNode b = searchOk(MEMBER2, q("메모 가나다라마바"));
+        assertEquals("NOT_FOUND", b.path("answer").path("mode").asText());
+        assertFalse(b.path("intent").path("browse").asBoolean());
+        assertFalse(b.path("intent").path("kinds_relaxed").asBoolean());
+        assertEquals(0, b.path("citations").size());
+        assertEquals(0, b.path("counts").path("matched").asInt());
+        assertEquals(0, b.path("counts").path("shown").asInt());
+    }
+
+    @Test
+    public void 내용어가_없는_종류_질문은_최근_순_보기이고_matched_는_조건에_든_수_shown_은_보인_수다() throws Exception {
+        memoFixture();
+        JsonNode b = searchOk(MEMBER2, q("메모"));
+        assertTrue(b.path("intent").path("browse").asBoolean());
+        assertEquals(b.path("citations").size(), b.path("counts").path("shown").asInt());
+        assertTrue(b.path("counts").path("matched").asInt() >= b.path("counts").path("shown").asInt());
+        assertTrue(b.path("counts").path("shown").asInt() >= 1);
+    }
+
+    @Test
+    public void 기관처럼_보이는_낱말이_어느_기관과도_안_맞으면_다른_기록으로_답하지_않고_찾지_못함이다() throws Exception {
+        memoFixture();
+        JsonNode b = searchOk(MEMBER2, q("가상산업진흥원 메모"));
+        assertEquals("NOT_FOUND", b.path("answer").path("mode").asText());
+        assertEquals("가상산업진흥원", b.path("intent").path("unmatched_institution").asText());
+        assertEquals(0, b.path("citations").size());
+        assertEquals(0, b.path("counts").path("shown").asInt());
+    }
+
+    @Test
+    public void 종류를_정하지_않은_질의는_F_KINDS_가_null이고_읽은_종류는_그_종류만_저장한다_P2_3() throws Exception {
+        memoFixture();
+        String none = searchOk(MEMBER2, q("기준금리 확정")).path("query_id").asText();
+        assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_QUERY WHERE QUERY_ID=? AND F_KINDS IS NULL", none));
+        String memo = searchOk(MEMBER2, q("메모 가나다라마바")).path("query_id").asText();   // 넓혀도 못 찾음 — 원래 읽은 종류만
+        assertEquals("MEMO", jdbc.queryForObject("SELECT F_KINDS FROM ARCHIVE_QUERY WHERE QUERY_ID=?", String.class, memo));
+    }
+
+    @Test
+    public void 옛_LLM_기록을_다시_열면_저장된_문장은_쓰지_않고_발췌로_새로_만든다() throws Exception {
+        String bid = memoFixture();
+        String qid = searchOk(MEMBER2, q("기준금리 확정")).path("query_id").asText();
+        jdbc.update("UPDATE ARCHIVE_QUERY SET ANSWER_MODE='LLM', ANSWER_JSON=? WHERE QUERY_ID=?",
+                "{\"mode\":\"LLM\",\"sentences\":[{\"refs\":[\"" + ref(bid, 1) + "\"],\"text\":\"비밀문장\"}]}", qid);
+        MvcResult r = read("/archive/queries/" + qid, MEMBER2, "history_open");
+        assertEquals(text(r), 200, status(r));
+        JsonNode again = json(r);
+        assertEquals("EXTRACT", again.path("answer").path("mode").asText());
+        assertEquals("LLM", again.path("answer").path("reopened_from").asText());
+        assertFalse(text(r).contains("비밀문장"));
+    }
+
+    @Test
+    public void 금액_낱말은_순위_낱말로_남아_그_메모를_찾는다_P3() throws Exception {
+        String bid = memoFixture();
+        memo(bid, 3, "출연금 2000만원 협의 완료");
+        JsonNode b = searchOk(MEMBER2, q("2000만원"));
+        assertTrue(b.path("citations").size() >= 1);
+        assertEquals(ref(bid, 3), b.path("citations").get(0).path("id").asText());
+    }
 }
