@@ -4,12 +4,13 @@
   const logic = isNode ? require('./logic.js') : root.logic;
   const esc = logic.esc;
   const sm = {};
-  // 화면 글은 둘뿐(사용자 12-16 시안 A): 기사로 확인한 것=뉴스 검색(노랑), 기사로 날짜·은행을 추정한 것=AI 추정(파랑).
-  sm.TAGS = { news: { text: '뉴스 검색', cls: 'tg-news' }, ai: { text: 'AI 추정', cls: 'tg-ai' } };
-  const TOKEN = { '뉴스 검색': 'news', '검색 추정': 'news', '뉴스 기사': 'news', 'AI 추정': 'ai', 'AI 추정·뉴스 기사': 'ai' };   // 옛 표시(12-16 이전 자료)도 읽는다
-  const RE = /\[(AI 추정·뉴스 기사|뉴스 검색|검색 추정|뉴스 기사|AI 추정)\]|(https?:\/\/[^\s<>"'　가-힣]+)/g;
-  const HAS_TAG = /\[(AI 추정·뉴스 기사|뉴스 검색|검색 추정|뉴스 기사|AI 추정)\]/;
-  sm.tagHtml = function (kind) { const t = sm.TAGS[kind]; return '<span class="tg ' + t.cls + '">' + esc(t.text) + '</span>'; };
+  // 화면 글은 하나뿐(사용자 12-20): [AI 추정]은 뉴스 검색을 포함한 판단이므로 [뉴스 검색]을 따로 두지 않는다. 옛 표시는 모두 [AI 추정](파랑)으로 그린다.
+  sm.TAGS = { ai: { text: 'AI 추정', cls: 'tg-ai' } };
+  const TOKEN_SRC = 'AI 추정·뉴스 기사|뉴스 검색|검색 추정|뉴스 기사|AI 추정|AI 추측';   // 옛 표시(12-16 이전 자료·12-18 노랑 칩)도 읽는다
+  const RE = new RegExp('\\[(' + TOKEN_SRC + ')\\]|(https?:\\/\\/[^\\s<>"\'　가-힣]+)', 'g');
+  const HAS_TAG = new RegExp('\\[(' + TOKEN_SRC + ')\\]');
+  const ONLY_GAP = /^[\s·,\/]*$/;   // 칩과 칩 사이가 공백·구분점뿐이면 겹친 것 — 칩 하나만
+  sm.tagHtml = function (kind) { const t = sm.TAGS[kind] || sm.TAGS.ai; return '<span class="tg ' + t.cls + '">' + esc(t.text) + '</span>'; };
   sm.hostOf = function (u) { const m = /^https?:\/\/([^\/?#:]+)/i.exec(u); return m ? m[1].replace(/^www\./, '') : u; };
   // 요청 3: 주소는 링크가 아니라 [복사] 단추. 마우스를 올리면 title로 주소 미리보기만, 누르거나 Enter면 복사.
   // kind = 읽어 주는 이름(기본 '기사'). 출처 링크는 srcBtnHtml 로 '출처'.
@@ -25,12 +26,16 @@
   // o.copy === false 이면 주소도 글자 그대로(단추 안에 단추를 넣을 수 없는 자리).
   sm.textHtml = function (text, o) {
     const s = String(text == null ? '' : text), copyUrls = HAS_TAG.test(s) && !(o && o.copy === false);
-    let out = '', last = 0, m;
+    let out = '', last = 0, m, tagEnd = -1;   // tagEnd = 바로 앞 칩 토큰이 끝난 자리
     RE.lastIndex = 0;
     while ((m = RE.exec(s))) {
+      if (m[1] && tagEnd >= 0 && ONLY_GAP.test(s.slice(tagEnd, m.index))) {   // 앞 칩에 바로 이어진 칩 — 사이 공백까지 걷어 하나만 남긴다
+        out += esc(s.slice(last, tagEnd)); last = m.index + m[0].length; tagEnd = last; continue;
+      }
       out += esc(s.slice(last, m.index));
-      if (m[1]) out += sm.tagHtml(TOKEN[m[1]]);
+      if (m[1]) { out += sm.tagHtml('ai'); tagEnd = m.index + m[0].length; }
       else {
+        tagEnd = -1;
         let u = m[2], tail = '';
         const t = /[.,;:)\]]+$/.exec(u);
         if (t) { tail = t[0]; u = u.slice(0, -tail.length); }
@@ -48,7 +53,17 @@
     }
     return out + esc(s.slice(last));
   };
-  // ── 복사 ── env = { navigator, document, isSecureContext, setTimeout }. 항상 Promise<{ ok, via }>.
+  // 글자만 필요한 자리(title 속성 등): 옛 토큰을 모두 '[AI 추정]'으로, 바로 이어진 것은 하나로. HTML은 만들지 않는다(호출 쪽이 esc).
+  sm.plainText = function (text) {
+    const s = String(text == null ? '' : text), re = new RegExp('\\[(' + TOKEN_SRC + ')\\]', 'g');
+    let out = '', last = 0, m, tagEnd = -1;
+    while ((m = re.exec(s))) {
+      if (tagEnd >= 0 && ONLY_GAP.test(s.slice(tagEnd, m.index))) { out += s.slice(last, tagEnd); last = m.index + m[0].length; tagEnd = last; continue; }
+      out += s.slice(last, m.index) + '[AI 추정]'; last = m.index + m[0].length; tagEnd = last;
+    }
+    return out + s.slice(last);
+  };
+  // ── 복사 ── env ={ navigator, document, isSecureContext, setTimeout }. 항상 Promise<{ ok, via }>.
   // 1) 보안 컨텍스트(https·localhost): navigator.clipboard.writeText  2) http 폐쇄망·거절: textarea+execCommand('copy')  3) 둘 다 안 되면 ok:false (board-write.js:1515와 같은 방식)
   sm.copyText = function (text, env) {
     const e = env || {}, nav = e.navigator, doc = e.document;

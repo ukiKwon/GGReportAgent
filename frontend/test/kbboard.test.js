@@ -254,8 +254,10 @@ test('rowHtml(11-17 최종형): 이름 칩 → 종료 D-n(크게) → 둘째 줄
   const V3 = [{ key: '11|<b>가', name: '<b>가', slot: 1, next: '[뉴스 검색] 국민은행 수성 https://a.kr/y' }];
   const it3 = kbb.groups(kbb.ours([rec('<b>가', 30)], V3), TODAY, V3, undefined, { lofin: LF2 }).soon[0];
   const h3 = kbb.rowHtml(it3, { verified: V3 });
-  assert.ok(h3.indexOf('tg-news') > 0 && h3.indexOf('https://a.kr/y') > 0);
+  assert.ok(h3.indexOf('tg-ai') > 0 && h3.indexOf('tg-news') < 0 && h3.indexOf('https://a.kr/y') > 0);
   assert.strictEqual(h3.split('<button').length - 1, 1);
+  const t3 = /<span class="news" title="([^"]*)"/.exec(h3);   // 12-20: title(마우스 올림 글)에도 옛 '뉴스 검색'이 남지 않는다
+  assert.ok(t3 && t3[1].indexOf('[AI 추정]') >= 0 && t3[1].indexOf('뉴스 검색') < 0);
   // 청주: 현재 금고 칩 옆에 '다음은 다른 은행'(읽기용 '(2027년부터)') — '국민은행 확정' 칩은 안 붙는다
   const VL = [{ key: '43|청주시청', name: '청주시청', slot: 2, leaves: '2027', next: '2027~2030은 1금고 농협·2금고 신한 — 국민은행 빠짐' }];
   const cj = grp([rec('청주시청', 40, { region: '43' })], VL).unk[0];

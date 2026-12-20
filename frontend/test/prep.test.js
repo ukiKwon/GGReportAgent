@@ -819,6 +819,8 @@ test('render.popRawHtml: 접힌 원본 정보 줄(규격 §6-B) — 내부 칸(�
   ['지역코드', '구시군코드', '경도', '위도'].forEach(function (l) { assert.strictEqual(h.indexOf(l), -1, l); });
   assert.ok(h.indexOf('data-copy-url="https://example.test/a"') > 0 && h.indexOf('target="_blank"') < 0);   // 12-18 후속: 열지 않고 클릭 복사
   assert.ok(render.popRawHtml(Object.assign({}, rec, { region: '' })).indexOf('누락된 칸: 지역코드') > 0);
+  const hs = render.popRawHtml(Object.assign({}, rec, { sources: ['[뉴스 검색] x'] }));   // 12-20: 주소 없는 출처 글도 칩으로, 옛 글자는 안 남는다
+  assert.ok(hs.indexOf('tg-ai') > 0 && hs.indexOf('뉴스 검색') < 0);
   // 키보드: 랭킹 카드는 Tab으로 닿고 Enter·Space로 연다
   assert.ok(/card\.setAttribute\('tabindex', '0'\)/.test(RENDER_SRC) && /card\.setAttribute\('role', 'button'\)/.test(RENDER_SRC));
   assert.ok(/ev\.key !== 'Enter' && ev\.key !== ' '/.test(RENDER_SRC));

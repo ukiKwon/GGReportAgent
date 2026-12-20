@@ -337,7 +337,7 @@
     const press = str(it.press).trim();
     const src = [press ? esc(press) : '', day ? '보도일 ' + mono(day) : ''].filter(Boolean).join(' · ');
     return '<li class="pl-news-it">' +
-      '<p class="pl-news-t">' + sm.tagHtml('news') + (field ?badge('pp-neutral', field) : '') + t + '</p>' +
+      '<p class="pl-news-t">' + sm.tagHtml('ai') + (field ?badge('pp-neutral', field) : '') + t + '</p>' +
       (src ? '<p class="db-why pl-news-src">' + src + '</p>' : '') +
       (sum.trim() ? '<p class="pl-news-sum">' + sum + '</p>' : '') + '</li>';
   };

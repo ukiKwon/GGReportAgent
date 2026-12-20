@@ -1,11 +1,28 @@
 const test = require('node:test'); const assert = require('node:assert');
 const sm = require('../js/srcmark.js');
-test('textHtml: 새·옛 표시 → 두 태그, 나머지 esc', function () {
+test('textHtml: 새·옛 표시 → 모두 [AI 추정] 하나(12-20), 나머지 esc', function () {
   assert.strictEqual(sm.textHtml('2026 회차 [검색 추정] 국민은행 수성(기사 2026-11-04)'),
-    '2026 회차 <span class="tg tg-news">뉴스 검색</span> 국민은행 수성(기사 2026-11-04)');
+    '2026 회차 <span class="tg tg-ai">AI 추정</span> 국민은행 수성(기사 2026-11-04)');
   assert.ok(sm.textHtml('[AI 추정·뉴스 기사] 약정 2027~2030').startsWith('<span class="tg tg-ai">AI 추정</span>'));
-  assert.ok(sm.textHtml('[뉴스 검색] a').indexOf('tg-news') > 0 && sm.textHtml('[뉴스 기사] a').indexOf('tg-news') > 0);
+  ['뉴스 검색', '뉴스 기사', '검색 추정', 'AI 추정·뉴스 기사', 'AI 추측', 'AI 추정'].forEach(function (t) {
+    const h = sm.textHtml('[' + t + '] a');
+    assert.strictEqual(h, '<span class="tg tg-ai">AI 추정</span> a', t);
+    assert.ok(h.indexOf('tg-news') < 0);
+  });
+  assert.strictEqual(sm.TAGS.news, undefined);
+  assert.ok(sm.tagHtml('news').indexOf('tg-ai') > 0);
   assert.ok(sm.textHtml('<b>x</b> [AI 추정]').indexOf('<b>') < 0);
+});
+test('textHtml: 칩이 바로 이어지면 하나만, 사이에 글이 있으면 각각', function () {
+  assert.strictEqual(sm.textHtml('[뉴스 검색] [AI 추정] 국민은행'), '<span class="tg tg-ai">AI 추정</span> 국민은행');
+  assert.strictEqual(sm.textHtml('[뉴스 검색][AI 추정·뉴스 기사] x'), '<span class="tg tg-ai">AI 추정</span> x');
+  assert.strictEqual((sm.textHtml('[뉴스 검색] 수성 · [AI 추정] 약정').match(/class="tg tg-ai"/g) || []).length, 2);
+});
+test('plainText: 옛 토큰 → [AI 추정], 바로 이어진 것은 하나로, 글 사이의 것은 각각', function () {
+  assert.strictEqual(sm.plainText('[뉴스 검색] 국민은행 수성'), '[AI 추정] 국민은행 수성');
+  assert.strictEqual(sm.plainText('[AI 추정] · [뉴스 검색] 근거'), '[AI 추정] 근거');
+  assert.strictEqual(sm.plainText('[검색 추정] 가 [뉴스 기사] 나'), '[AI 추정] 가 [AI 추정] 나');
+  assert.strictEqual(sm.plainText(null), '');
 });
 test('textHtml: 태그 있는 글의 주소만 복사 단추, 끝 구두점 제외, 태그 없는 글은 그대로', function () {
   const h = sm.textHtml('[뉴스 기사] 현 약정 — 아시아투데이 https://www.asiatoday.co.kr/kn/view.php?key=1&a=2. 차기 없음');

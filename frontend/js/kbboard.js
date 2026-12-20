@@ -292,7 +292,7 @@
       kbb.nextChipHtml(chip) + '</span>' +
       (isNext ? '' : kbb.endHtml(it)) +
       '<span class="meta">' + metaHtml(it, isNext) + (over ? ' · 새 협약 기간 확인 필요' : '') + (o.prepActive ? ' <span class="wf-badge pp-neutral">사전준비 중</span>' : '') + '</span>' +
-      (news ? '<span class="news" title="' + esc(news) + '">' + (sm ? sm.textHtml(news, { copy: false }) : esc(news)) + '</span>' : '') + '</button>' + add + '</li>';
+      (news ? '<span class="news" title="' + esc(sm ? sm.plainText(news) : news) + '">' + (sm ? sm.textHtml(news, { copy: false }) : esc(news)) + '</span>' : '') + '</button>' + add + '</li>';
   };
 
   // ── 순수: 표 바닥 링크·동작 칸 ───────────────────────────────────────────

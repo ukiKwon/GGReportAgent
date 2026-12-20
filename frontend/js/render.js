@@ -1175,7 +1175,7 @@
       if (f === 'sources') {
         body = val.map(function (s) {
           const t = String(s), u = logic.safeHttpUrl(t);
-          return u ? sm.srcBtnHtml(u, t) : esc(t);   // 12-18 후속: 열지 않고 클릭 복사
+          return u ? sm.srcBtnHtml(u, t) : sm.textHtml(t);   // 12-18 후속: 열지 않고 클릭 복사
         }).join('<br>');
       } else body = esc(val);
       if (!body) body = missing ? '(누락)' : '';
