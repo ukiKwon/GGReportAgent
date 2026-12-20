@@ -33,7 +33,8 @@ import java.util.Set;
 /**
  * 12-20 사용자 — 기관 상세 4단계 PT 의 '담당자 추가'(선택, 결재 없음, 쪽지 없음). 이 값은 주요 일정 '비고'에 보인다.
  * 바꾸는 사람 = 그 건의 활성 담당(BID_ASSIGNMENT).
- * 고를 수 있는 사람(후보) = 기존 '담당자 추가' 후보 규칙의 합집합 ∧ ACTIVE ∧ 임원 아님 ∧ 시스템 관리자 권한 없음(security F1 12-20):
+ * 고를 수 있는 사람(후보) = 기존 '담당자 추가' 후보 규칙의 합집합 ∧ ACTIVE ∧ 임원 아님. 관리자 메뉴 보유 여부는 보지 않는다(12-20 밤 사용자: 전산팀원도 갈 수 있다).
+ *   후보 역할이 아닌 관리자 전용 계정은 역할 때문에 빠진다(security F1):
  *   영업팀·영업팀장(BidAssignmentController 후보와 같은 역할) ∪ 전산팀·전산팀장(ItAssignService.isAssignable 과 같은 조건 — ProposalAccess.proposalMember 의 IT 분기와 동일)
  *   ∪ 디자이너(proposalMember 의 DS 분기). 기존 후보 화면이 같은 사람들에게 이미 보여 주는 범위를 넘지 않는다(전 직원 아님).
  * 순서: ① 건 행 FOR UPDATE(첫 문장) → ② 건 없음·관심 건·권한 밖 403 → ③ 화면·버튼 400 UI_ID_REQUIRED → ④ 값 400 →
@@ -91,7 +92,7 @@ public class PtOwnerService {
         return openProblem(bid, p.getStateCd()) == null;
     }
 
-    /** 후보 기본 조건(순수) — ACTIVE ∧ 임원 아님 ∧ (영업팀·영업팀장 ∨ 전산(IT)·디자이너 배정 대상). 관리자 권한 제외는 서비스가 따로 본다. */
+    /** 후보 기본 조건(순수) — ACTIVE ∧ 임원 아님 ∧ (영업팀·영업팀장 ∨ 전산(IT)·디자이너 배정 대상). 관리자 메뉴 여부는 보지 않는다. */
     static boolean baseEligible(SysUser u, boolean orgOn) {
         if (u == null || !ApproverRules.active(u) || OrgScope.isExecRole(u)) { return false; }
         String r = u.getRole() == null ? "" : u.getRole().trim();
@@ -99,8 +100,9 @@ public class PtOwnerService {
         return sales || ProposalAccess.proposalMember(u, orgOn);   // 전산(ItAssignService.isAssignable 과 같은 조건)·디자이너(ProposalAssignService 후보)
     }
 
+    /** 12-20 밤 사용자 결정 — 전산팀·전산팀장도 후보(관리자 메뉴 여부와 무관). 후보 역할이 아닌 계정(관리자 전용 등)은 baseEligible 에서 빠진다(security F1). */
     private boolean eligible(SysUser u, boolean orgOn) {
-        return baseEligible(u, orgOn) && !permissions.canAdmin(u.getEmpNo());   // security F1 — 시스템 관리자 권한 보유자 제외
+        return baseEligible(u, orgOn);
     }
 
     /** GET — 담당자 추가 창용(현재 명단 + 후보). 고칠 수 있는 사람만(그 밖 403). 건이 없어도 403(존재 은닉, 행사 일정과 같다). */

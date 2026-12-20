@@ -55,9 +55,9 @@ public class PtOwnerApiTest {
     private static final String SALES = "3918264";
     private static final String LEAD = "5047192";
     private static final String DESIGNER = "7130526";
-    private static final String IT_MEMBER = "4482971";   // 전산팀 — 기본 격자에서 시스템 관리 메뉴가 켜져 있어 후보에서 빠진다(F1)
-    private static final String IT_LEAD = "6295038";     // 전산팀장 — 시스템 관리 권한을 받으면 후보에서 빠진다(F1)
-    private static final String ADMIN = "8203417";
+    private static final String IT_MEMBER = "4482971";   // 전산팀 — 기본 격자에서 시스템 관리 메뉴가 켜져 있어도 후보다(12-20 밤 사용자 결정)
+    private static final String IT_LEAD = "6295038";     // 전산팀장 — 시스템 관리 권한을 받아도 후보로 남는다
+    private static final String ADMIN = "8203417";       // 시드 역할은 전산팀 — 시험에서 후보 역할이 아닌 'ADMIN' 역할로 바꿔 쓴다(asAdminRoleOnly)
     private static final String INST = "nowon";
 
     @Autowired private MockMvc mockMvc;
@@ -233,7 +233,9 @@ public class PtOwnerApiTest {
     @Test
     public void 고를_수_없는_사람은_400_BAD_TARGET이고_아무것도_쓰지_않는다() throws Exception {
         jdbc.update("UPDATE USERS SET STATUS = 'LOCKED' WHERE EMP_NO = '9164830'");
-        for (String bad : new String[]{CEO, EXEC_HEAD, "0000000", "9164830", HEAD, IT_MEMBER, ADMIN}) {   // 임원·없는 사번·잠긴 계정·후보 규칙 밖(영업부장)·관리자 권한 보유자
+        jdbc.update("UPDATE USERS SET ROLE = 'ADMIN' WHERE EMP_NO = ?", ADMIN);   // 후보 역할이 아닌 관리자 전용 계정
+        flushCache();
+        for (String bad : new String[]{CEO, EXEC_HEAD, "0000000", "9164830", HEAD, ADMIN}) {   // 임원·없는 사번·잠긴 계정·후보 규칙 밖(영업부장)·후보 역할 아닌 ADMIN 역할(전산팀은 후보)
             MvcResult r = add(SALES, arr(DESIGNER, bad));
             assertEquals(bad + " " + text(r), 400, r.getResponse().getStatus());
             assertEquals(bad, "BAD_TARGET", code(r));
@@ -306,16 +308,21 @@ public class PtOwnerApiTest {
         assertFalse("대표", has(cand, CEO));
         assertFalse("본부장", has(cand, EXEC_HEAD));
         assertFalse("영업부장은 기존 후보 규칙 밖", has(cand, HEAD));
-        assertFalse("전산팀(시스템 관리 메뉴 보유)은 후보에서 빠진다", has(cand, IT_MEMBER));
-        assertFalse("관리자 권한 계정은 후보에 없다", has(cand, ADMIN));
+        assertTrue("전산팀은 관리자 메뉴가 있어도 후보다(12-20 밤 사용자 결정)", has(cand, IT_MEMBER));
+        assertTrue("전산팀장도 후보", has(cand, IT_LEAD));
         for (JsonNode n : cand) { assertTrue(n.has("org_label")); }
-        // 사용자 예외로 시스템 관리 권한을 받은 사람도 후보에서 빠진다
+        // 시스템 관리 권한을 받아도 전산팀장은 후보로 남고 추가된다
         MvcResult g = mockMvc.perform(put("/sysadmin/perms/" + IT_LEAD).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"changes\":[{\"menu\":\"admin\",\"view\":true}]}").header("X-Emp-No", ADMIN)).andReturn();
         assertEquals(text(g), 200, g.getResponse().getStatus());
-        assertFalse("관리자 권한을 받은 전산팀장은 후보에 없다", has(json(view(SALES)).path("candidates"), IT_LEAD));
-        MvcResult bad = add(SALES, arr(IT_LEAD));
-        assertEquals("BAD_TARGET", code(bad));
+        assertTrue("관리자 권한을 받아도 전산팀장은 후보", has(json(view(SALES)).path("candidates"), IT_LEAD));
+        MvcResult okIt = add(SALES, arr(IT_LEAD, IT_MEMBER));
+        assertEquals(text(okIt), 200, okIt.getResponse().getStatus());
+        // 후보 역할이 아닌 ADMIN 역할 계정은 후보에 없다(security F1)
+        jdbc.update("UPDATE USERS SET ROLE = 'ADMIN' WHERE EMP_NO = ?", ADMIN);
+        flushCache();
+        assertFalse("ADMIN 역할 계정은 후보에 없다", has(json(view(SALES)).path("candidates"), ADMIN));
+        assertEquals("BAD_TARGET", code(add(SALES, arr(ADMIN))));
         // 성공 열람도 감사에 남는다(F3), 거절은 DENIED
         assertTrue(acts("PT_OWNER_VIEW", "OK") >= 2);
         assertEquals(403, view(LEAD).getResponse().getStatus());
