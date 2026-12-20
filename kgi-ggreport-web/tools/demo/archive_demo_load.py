@@ -5,8 +5,10 @@
   load     계획 출력(읽기 GET 만). --apply --backup-done 을 주면 실제로 적재한다. --dry-run 은 --apply 가 있어도 쓰지 않는다.
   answers  적재 뒤 기관 ID 를 예시 답 틀(archive_demo_answers.template.json)의 <기관이름> 자리에 채워 demo 파일로 쓴다.
   backup   적재 전 DB 백업(mysqldump, localhost 만).
-  purge    '[시연 가상]' 으로 시작하는 메모·승인안 세트·회의록만 지운다(번호 없는 SQL, 먼저 개수만 출력, --yes 없으면 삭제하지 않음).
-  --selftest  데이터 JSON(형식·'[시연 가상]' 접두·500자 이하·작성 역할 영업/팀장만·예시 답 인용)과 순수 함수를 검사한다(서버·DB 불필요).
+  purge    적재 때 남긴 기록(.archive_demo_loaded.json)에 있는 메모·승인안 세트·회의록만 지운다(번호 없는 SQL, 먼저 개수만 출력,
+           --yes 없으면 삭제하지 않음). 기록이 없으면 아무것도 지우지 않는다. 자료 본문에는 어떤 표시도 붙지 않으므로 본문으로는 가리지 않는다.
+           --purge-legacy-marker: 옛 판('[시연 가상]' 접두)으로 적재한 것만 표시값으로 지우는 1회용 옵션(역시 개수 먼저, --yes 필요).
+  --selftest  데이터 JSON(형식·표시 문구 금지·500자 이하·작성 역할 영업/팀장만·예시 답 인용)과 순수 함수를 검사한다(서버·DB 불필요).
 
 적재는 정상 업무 API 만 쓴다(DB 직접 INSERT 없음): 메모 POST .../prep/stages/{단계}/sheets/{세트}/memos,
 회의록 POST /board-materials/{자료}/minutes/preview → /minutes. 기록 시각은 서버가 적는 실제 입력 시각 그대로다.
@@ -42,7 +44,10 @@ ANSWERS_NAME = "archive-demo-answers.demo.json"
 ANSWERS_OUT = WEB / "src" / "main" / "resources" / ANSWERS_NAME
 ANSWERS_TARGET = WEB / "target" / "classes" / ANSWERS_NAME
 
-MARKER = "[시연 가상]"
+DATASET = "archive_demo_v2"
+LEDGER_FILE = HERE / ".archive_demo_loaded.json"   # 적재 기록(루트 .gitignore 대상) — purge 는 이 기록과 대조해서만 지운다
+LEGACY_MARKER = "[시연 가상]"                       # 옛 판 적재분 정리(--purge-legacy-marker)에만 쓴다. 새 자료에는 쓰지 않는다
+FORBIDDEN_WORDS = ("시연", "(가상)", "가상 일자")    # 자료 본문·제목·세트 이름에 쓰지 않는 표시 문구
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 MEMO_STEPS = ("FIN_COMMITTEE", "BIZ_COMMITTEE", "RATE_PRE")
 STEP_LABEL = {"FIN_COMMITTEE": "금리승인", "BIZ_COMMITTEE": "출연금심의", "RATE_PRE": "제시 금리 승인"}
@@ -81,6 +86,11 @@ def _cp(s: str) -> int:
     return len(s)   # python 문자열 길이 = 코드포인트 수(서버도 코드포인트로 센다)
 
 
+def forbidden_hits(s: str) -> list:
+    """본문에 들어 있는 금지 표시 문구 목록(없으면 빈 목록)."""
+    return [w for w in FORBIDDEN_WORDS if w in (s or "")]
+
+
 def record_texts(data: dict, code: str):
     """그 기관의 (kind, 본문) 목록 — 예시 답의 인용 찾기와 같은 범위(메모 본문·회의록 발언·요약 항목)."""
     out = []
@@ -110,8 +120,10 @@ def validate_data(data: dict, today: str = None) -> list:
     today = today or datetime.date.today().isoformat()
     if data.get("version") != 1:
         errs.append("version 은 1 이어야 한다")
-    if data.get("marker") != MARKER:
-        errs.append("marker 가 '%s' 가 아니다" % MARKER)
+    if data.get("dataset") != DATASET:
+        errs.append("dataset 이 '%s' 가 아니다" % DATASET)
+    if "marker" in data:
+        errs.append("marker 키는 쓰지 않는다(자료에 표시를 붙이지 않는다)")
     insts = {i["code"]: i for i in data.get("institutions", [])}
     if sorted(insts) != sorted(EXPECT_MEMOS):
         errs.append("기관 코드는 A~J 10개여야 한다: %s" % sorted(insts))
@@ -122,8 +134,10 @@ def validate_data(data: dict, today: str = None) -> list:
     sn = data.get("set_names", {})
     for step in MEMO_STEPS:
         v = sn.get(step)
-        if not v or not v.startswith(MARKER) or _cp(v) > 30:
-            errs.append("set_names[%s] 는 '%s' 로 시작하고 30자 이하여야 한다" % (step, MARKER))
+        if not v or _cp(v) > 30:
+            errs.append("set_names[%s] 는 1~30자여야 한다" % step)
+        elif forbidden_hits(v) or v.startswith(LEGACY_MARKER):
+            errs.append("set_names[%s]: 표시 문구 금지 %s" % (step, forbidden_hits(v)))
     # 메모
     memos = data.get("memos", [])
     if len(memos) != 80:
@@ -136,8 +150,8 @@ def validate_data(data: dict, today: str = None) -> list:
             continue
         by_inst.setdefault(m["inst"], []).append(m)
         t = m.get("text", "")
-        if not t.startswith(MARKER):
-            errs.append(where + ": '%s' 로 시작하지 않는다" % MARKER)
+        if forbidden_hits(t):
+            errs.append(where + ": 표시 문구 금지 %s" % forbidden_hits(t))
         if not (0 < _cp(t) <= MAX_MEMO):
             errs.append(where + ": 본문은 1~%d자(지금 %d자)" % (MAX_MEMO, _cp(t)))
         if m.get("role") not in ROLES:
@@ -194,8 +208,10 @@ def validate_data(data: dict, today: str = None) -> list:
         if mn.get("inst") not in insts:
             errs.append(where + ": 모르는 기관 코드")
         title = mn.get("title", "")
-        if not title.startswith(MARKER) or not (0 < _cp(title) <= 100):
-            errs.append(where + ": 제목은 '%s' 로 시작·100자 이하" % MARKER)
+        if not (0 < _cp(title) <= 100):
+            errs.append(where + ": 제목은 1~100자")
+        if forbidden_hits(title):
+            errs.append(where + ": 제목에 표시 문구 금지 %s" % forbidden_hits(title))
         d = mn.get("meeting_date", "")
         try:
             dd = datetime.date.fromisoformat(d)
@@ -211,8 +227,10 @@ def validate_data(data: dict, today: str = None) -> list:
                 errs.append("%s 순번 %d: 화자는 %s 만" % (where, n, "·".join(SPEAKER_NO)))
                 continue
             t = it[1]
-            if not t.startswith(MARKER) or not (0 < _cp(t) <= MAX_MEMO):
-                errs.append("%s 순번 %d: '%s' 접두 또는 길이(<=%d) 위반" % (where, n, MARKER, MAX_MEMO))
+            if not (0 < _cp(t) <= MAX_MEMO):
+                errs.append("%s 순번 %d: 길이(1~%d자) 위반" % (where, n, MAX_MEMO))
+            if forbidden_hits(t):
+                errs.append("%s 순번 %d: 표시 문구 금지 %s" % (where, n, forbidden_hits(t)))
             if "\n" in t or "\r" in t or re.search(r"/\s*\d{1,3}:[0-5]\d\s*$", t):
                 errs.append("%s 순번 %d: 줄바꿈이거나 머리줄처럼 읽히는 끝맺음" % (where, n))
         summ = mn.get("summary", [])
@@ -221,8 +239,10 @@ def validate_data(data: dict, today: str = None) -> list:
         for n, (kind, t) in enumerate(summ, 1):
             if kind not in ("TOPIC", "TODO"):
                 errs.append("%s 요약 %d: 종류는 TOPIC·TODO" % (where, n))
-            if not t.startswith(MARKER) or not (0 < _cp(t) <= MAX_ITEM):
-                errs.append("%s 요약 %d: 접두 또는 길이" % (where, n))
+            if not (0 < _cp(t) <= MAX_ITEM):
+                errs.append("%s 요약 %d: 길이(1~%d자)" % (where, n, MAX_ITEM))
+            if forbidden_hits(t):
+                errs.append("%s 요약 %d: 표시 문구 금지 %s" % (where, n, forbidden_hits(t)))
     return errs
 
 
@@ -247,6 +267,8 @@ def validate_answers(ans: dict, data: dict, filled: bool = False) -> list:
         ids.add(pid)
         if not it.get("question"):
             errs.append(w + ": question 없음")
+        elif forbidden_hits(it["question"]):
+            errs.append(w + ": question 에 표시 문구 금지 %s" % forbidden_hits(it["question"]))
         sents = it.get("sentences", [])
         if not 1 <= len(sents) <= 5:
             errs.append(w + ": 문장은 1~5개")
@@ -255,6 +277,8 @@ def validate_answers(ans: dict, data: dict, filled: bool = False) -> list:
             text = s.get("text", "")
             if not text or _cp(text) > 300:
                 errs.append(ww + ": 본문 1~300자")
+            if forbidden_hits(text):
+                errs.append(ww + ": 본문에 표시 문구 금지 %s" % forbidden_hits(text))
             cites = s.get("cites", [])
             if not 1 <= len(cites) <= 3:
                 errs.append(ww + ": 인용은 1~3개")
@@ -265,6 +289,8 @@ def validate_answers(ans: dict, data: dict, filled: bool = False) -> list:
                 cont = c.get("contains", "")
                 if not 8 <= _cp(cont) <= 100:
                     errs.append(ww + ": contains 는 8~100자")
+                if forbidden_hits(cont):
+                    errs.append(ww + ": contains 에 표시 문구 금지 %s" % forbidden_hits(cont))
                 iid = c.get("institution_id")
                 code = None
                 if iid is not None:
@@ -361,16 +387,177 @@ def fill_answers(tpl: dict, id_by_name: dict):
     return obj, missing
 
 
+# ── 적재 기록(ledger) — 자료 본문에는 표시를 붙이지 않으므로, 우리가 만든 것은 번호로만 안다 ──
+
+ID_RX = re.compile(r"[A-Za-z0-9_-]{1,64}")
+
+
+def _is_id(v) -> bool:
+    return isinstance(v, str) and ID_RX.fullmatch(v) is not None
+
+
+def _is_num(v) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool) and 0 < v < 2 ** 31
+
+
+def empty_ledger() -> dict:
+    return {"version": 1, "sets": [], "memos": [], "minutes": []}
+
+
+def parse_ledger(obj) -> dict:
+    """기록 JSON 을 엄격히 검사한다. 모양이 조금이라도 다르면 Stop — SQL 에 넣을 값이므로 형식이 맞는 것만 통과."""
+    if not isinstance(obj, dict) or obj.get("version") != 1:
+        raise Stop("적재 기록의 형식이 맞지 않습니다(version) — 아무것도 지우지 않습니다.")
+    for k in ("sets", "memos", "minutes"):
+        if not isinstance(obj.get(k), list):
+            raise Stop("적재 기록의 '%s' 가 목록이 아닙니다 — 아무것도 지우지 않습니다." % k)
+    for s in obj["sets"]:
+        if not (isinstance(s, dict) and _is_id(s.get("bid")) and _is_id(s.get("step")) and _is_num(s.get("set_no"))
+                and isinstance(s.get("name"), str) and 0 < len(s["name"]) <= 30):
+            raise Stop("적재 기록의 세트 항목이 맞지 않습니다: %r" % (s,))
+    for m in obj["memos"]:
+        if not (isinstance(m, dict) and _is_id(m.get("bid")) and _is_id(m.get("step")) and _is_num(m.get("set_no"))
+                and (m.get("memo_no") is None or _is_num(m.get("memo_no")))
+                and isinstance(m.get("text"), str) and 0 < len(m["text"]) <= MAX_MEMO and "\x00" not in m["text"]):
+            raise Stop("적재 기록의 메모 항목이 맞지 않습니다: %r" % (m,))
+    for n in obj["minutes"]:
+        if not (isinstance(n, dict) and _is_num(n.get("id")) and isinstance(n.get("title"), str)
+                and 0 < len(n["title"]) <= 100 and "\x00" not in n["title"]):
+            raise Stop("적재 기록의 회의록 항목이 맞지 않습니다: %r" % (n,))
+    return obj
+
+
+def ledger_is_empty(ledger: dict) -> bool:
+    return not (ledger["sets"] or ledger["memos"] or ledger["minutes"])
+
+
+class Ledger:
+    """적재 기록 — 이 도구가 서버 API 로 실제로 만든 세트·메모·회의록의 번호. 항목을 더할 때마다 바로 저장한다."""
+
+    def __init__(self, path: Path):
+        self.path = Path(path).resolve()
+        self.data = parse_ledger(json.loads(self.path.read_text(encoding="utf-8"))) if self.path.exists() else empty_ledger()
+
+    def save(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.data, ensure_ascii=False, indent=1), encoding="utf-8")
+        tmp.replace(self.path)
+
+    def add_set(self, bid, step, set_no, name):
+        e = {"bid": bid, "step": step, "set_no": set_no, "name": name}
+        if e not in self.data["sets"]:
+            self.data["sets"].append(e)
+            self.save()
+
+    def add_memo(self, bid, step, set_no, memo_no, text):
+        e = {"bid": bid, "step": step, "set_no": set_no, "memo_no": memo_no if _is_num(memo_no) else None, "text": text}
+        if e not in self.data["memos"]:
+            self.data["memos"].append(e)
+            self.save()
+
+    def add_minutes(self, minutes_id, title):
+        e = {"id": minutes_id, "title": title}
+        if _is_num(minutes_id) and e not in self.data["minutes"]:
+            self.data["minutes"].append(e)
+            self.save()
+
+
+def sql_str(s: str) -> str:
+    return "'" + s.replace("\\", "\\\\").replace("'", "''") + "'"
+
+
+BIN = " COLLATE utf8mb4_bin"
+
+
+def _key_eq(l: str, m: str) -> str:
+    """(기관 건, 단계, 세트 번호) 일치 — 기록 쪽 문자열 칸에만 bin 정렬을 지정해 정렬 규칙 충돌을 피한다."""
+    return "%s.BID_CASE_ID%s=%s.BID_CASE_ID AND %s.STEP_CD%s=%s.STEP_CD AND %s.SET_NO=%s.SET_NO" % (l, BIN, m, l, BIN, m, l, m)
+
+
+def _memo_eq(l: str, m: str) -> str:
+    return (_key_eq(l, m) + " AND (%s.MEMO_NO IS NULL OR %s.MEMO_NO=%s.MEMO_NO) AND %s.MEMO_TEXT%s=%s.MEMO_TEXT" % (l, l, m, l, BIN, m))
+
+
+def ledger_prelude(ledger: dict) -> str:
+    """기록 → 임시 표. 기록이 비면 Stop(아무것도 지우지 않는다)."""
+    ledger = parse_ledger(ledger)
+    if ledger_is_empty(ledger):
+        raise Stop("적재 기록이 비어 있어 지울 대상이 없습니다 — 아무것도 지우지 않습니다.")
+    out = ["SET NAMES utf8mb4;\n"]
+    out.append("CREATE TEMPORARY TABLE TMP_LEDGER_SET (BID_CASE_ID VARCHAR(64) NOT NULL, STEP_CD VARCHAR(20) NOT NULL, "
+               "SET_NO INT NOT NULL, SET_NAME VARCHAR(30) NOT NULL) DEFAULT CHARSET=utf8mb4;\n")
+    out.append("CREATE TEMPORARY TABLE TMP_LEDGER_MEMO (BID_CASE_ID VARCHAR(64) NOT NULL, STEP_CD VARCHAR(20) NOT NULL, "
+               "SET_NO INT NOT NULL, MEMO_NO INT NULL, MEMO_TEXT VARCHAR(500) NOT NULL) DEFAULT CHARSET=utf8mb4;\n")
+    out.append("CREATE TEMPORARY TABLE TMP_LEDGER_MIN (MINUTES_ID BIGINT NOT NULL, TITLE VARCHAR(100) NOT NULL) DEFAULT CHARSET=utf8mb4;\n")
+    if ledger["sets"]:
+        out.append("INSERT INTO TMP_LEDGER_SET VALUES " + ",".join(
+            "(%s,%s,%d,%s)" % (sql_str(s["bid"]), sql_str(s["step"]), s["set_no"], sql_str(s["name"])) for s in ledger["sets"]) + ";\n")
+    if ledger["memos"]:
+        out.append("INSERT INTO TMP_LEDGER_MEMO VALUES " + ",".join(
+            "(%s,%s,%d,%s,%s)" % (sql_str(m["bid"]), sql_str(m["step"]), m["set_no"],
+                                  "NULL" if m["memo_no"] is None else str(m["memo_no"]), sql_str(m["text"])) for m in ledger["memos"]) + ";\n")
+    if ledger["minutes"]:
+        out.append("INSERT INTO TMP_LEDGER_MIN VALUES " + ",".join(
+            "(%d,%s)" % (n["id"], sql_str(n["title"])) for n in ledger["minutes"]) + ";\n")
+    # 삭제할 세트 = 기록한 세트 중 이름이 그대로이고, 기록에 없는 메모가 하나도 들어 있지 않은 세트
+    out.append(
+        "CREATE TEMPORARY TABLE TMP_DEMO_SET AS SELECT s.BID_CASE_ID, s.STEP_CD, s.SET_NO FROM TMP_LEDGER_SET s "
+        "WHERE EXISTS (SELECT 1 FROM BID_PREP_CMT_SET x WHERE " + _key_eq("s", "x") + " AND s.SET_NAME" + BIN + "=x.SET_NAME) "
+        "AND NOT EXISTS (SELECT 1 FROM BID_PREP_CMT_MEMO m WHERE " + _key_eq("s", "m") +
+        " AND NOT EXISTS (SELECT 1 FROM TMP_LEDGER_MEMO l WHERE " + _memo_eq("l", "m") + "));\n")
+    out.append("CREATE TEMPORARY TABLE TMP_DEMO_MIN AS SELECT b.MINUTES_ID FROM BOARD_MINUTES b "
+               "JOIN TMP_LEDGER_MIN l ON l.MINUTES_ID=b.MINUTES_ID AND l.TITLE" + BIN + "=b.TITLE;\n")
+    return "".join(out)
+
+
+def purge_counts_sql(ledger: dict) -> str:
+    j_set = "JOIN TMP_DEMO_SET t ON " + _key_eq("t", "r")
+    return ledger_prelude(ledger) + (
+        "SELECT '삭제 대상 메모(기록과 번호·본문이 같은 것)', COUNT(*) FROM BID_PREP_CMT_MEMO m JOIN TMP_LEDGER_MEMO l ON " + _memo_eq("l", "m") + ";\n"
+        "SELECT '기록에는 있으나 DB 에서 못 찾은 메모(이미 지워졌거나 번호가 다름)', COUNT(*) FROM TMP_LEDGER_MEMO l WHERE NOT EXISTS "
+        "(SELECT 1 FROM BID_PREP_CMT_MEMO m WHERE " + _memo_eq("l", "m") + ");\n"
+        "SELECT '삭제 대상 승인안 세트', COUNT(*) FROM TMP_DEMO_SET;\n"
+        "SELECT '삭제 대상 승인안 행(개정 포함)', COUNT(*) FROM BID_PREP_CMT_ROW r " + j_set + ";\n"
+        "SELECT '삭제 대상 회의록', COUNT(*) FROM TMP_DEMO_MIN;\n"
+        "SELECT '삭제 대상 회의록 발언', COUNT(*) FROM BOARD_MINUTES_UTTER u JOIN TMP_DEMO_MIN t ON t.MINUTES_ID=u.MINUTES_ID;\n"
+        "SELECT '삭제 대상 회의록 요약 항목', COUNT(*) FROM BOARD_MINUTES_ITEM i JOIN TMP_DEMO_MIN t ON t.MINUTES_ID=i.MINUTES_ID;\n"
+        "SELECT '남김: 기록한 세트 중 기록에 없는 메모가 든 세트', (SELECT COUNT(*) FROM TMP_LEDGER_SET) - (SELECT COUNT(*) FROM TMP_DEMO_SET);\n"
+        "SELECT '손대지 않음: 기록에 없는 메모', COUNT(*) FROM BID_PREP_CMT_MEMO m WHERE NOT EXISTS "
+        "(SELECT 1 FROM TMP_LEDGER_MEMO l WHERE " + _memo_eq("l", "m") + ");\n"
+        "SELECT '손대지 않음: 기록에 없는 회의록', COUNT(*) FROM BOARD_MINUTES WHERE MINUTES_ID NOT IN (SELECT MINUTES_ID FROM TMP_DEMO_MIN);\n"
+        "SELECT '예: 삭제될 메모 앞 40자', LEFT(m.MEMO_TEXT, 40) FROM BID_PREP_CMT_MEMO m JOIN TMP_LEDGER_MEMO l ON " + _memo_eq("l", "m") + " LIMIT 3;\n"
+        "SELECT '예: 삭제될 회의록 제목', b.TITLE FROM BOARD_MINUTES b WHERE b.MINUTES_ID IN (SELECT MINUTES_ID FROM TMP_DEMO_MIN) LIMIT 4;\n"
+    )
+
+
+def purge_delete_sql(ledger: dict) -> str:
+    """한 번에 한 트랜잭션. 감사 기록 표(BOARD_MINUTES_LOG·ACT, 승인안 감사)는 지우지 않는다. 기록에 있는 것만 지운다."""
+    return ledger_prelude(ledger) + (
+        "START TRANSACTION;\n"
+        "DELETE r FROM BID_PREP_CMT_ROW r JOIN TMP_DEMO_SET t ON " + _key_eq("t", "r") + ";\n"
+        "DELETE m FROM BID_PREP_CMT_MEMO m JOIN TMP_LEDGER_MEMO l ON " + _memo_eq("l", "m") + ";\n"
+        "DELETE s FROM BID_PREP_CMT_SET s JOIN TMP_DEMO_SET t ON " + _key_eq("t", "s") + ";\n"
+        + "".join("DELETE x FROM %s x JOIN TMP_DEMO_MIN t ON t.MINUTES_ID=x.MINUTES_ID;\n" % tb for tb in
+                  ("BOARD_MINUTES_UTTER", "BOARD_MINUTES_SEG", "BOARD_MINUTES_ITEM", "BOARD_MINUTES_SCOPE", "BOARD_MINUTES_REV",
+                   "BOARD_MINUTES_SPEAKER")) +
+        "DELETE b FROM BOARD_MINUTES b JOIN TMP_DEMO_MIN t ON t.MINUTES_ID=b.MINUTES_ID;\n"
+        "COMMIT;\n"
+    )
+
+
+# ── 옛 판 정리(1회용): 옛 자료는 본문이 '[시연 가상]' 으로 시작했다. 그 표시값으로만 가려 지운다 ──
+
 def _like(col: str) -> str:
-    return "%s LIKE '%s%%'" % (col, MARKER)
+    return "%s LIKE '%s%%'" % (col, LEGACY_MARKER)
 
 
 def _not_like(col: str) -> str:
-    return "%s NOT LIKE '%s%%'" % (col, MARKER)
+    return "%s NOT LIKE '%s%%'" % (col, LEGACY_MARKER)
 
 
 def purge_prelude() -> str:
-    """삭제 대상 임시 표 — 시연 세트(이름이 시연 표시이고 시연 아닌 메모가 없는 세트)·시연 회의록(제목과 모든 발언이 시연 표시)."""
+    """(옛 판) 삭제 대상 임시 표 — 세트(이름이 옛 표시이고 옛 표시 아닌 메모가 없는 세트)·회의록(제목과 모든 발언이 옛 표시)."""
     return (
         "SET NAMES utf8mb4;\n"
         "CREATE TEMPORARY TABLE TMP_DEMO_SET AS SELECT DISTINCT s.BID_CASE_ID, s.STEP_CD, s.SET_NO FROM BID_PREP_CMT_SET s "
@@ -381,7 +568,7 @@ def purge_prelude() -> str:
     )
 
 
-def purge_counts_sql() -> str:
+def legacy_counts_sql() -> str:
     j_set = "JOIN TMP_DEMO_SET t ON t.BID_CASE_ID=%s.BID_CASE_ID AND t.STEP_CD=%s.STEP_CD AND t.SET_NO=%s.SET_NO"
     return purge_prelude() + (
         "SELECT '삭제 대상 메모(본문이 시연 표시로 시작)', COUNT(*) FROM BID_PREP_CMT_MEMO WHERE " + _like("MEMO_TEXT") + ";\n"
@@ -402,8 +589,8 @@ def purge_counts_sql() -> str:
     )
 
 
-def purge_delete_sql() -> str:
-    """한 번에 한 트랜잭션. 감사 기록 표(BOARD_MINUTES_LOG·ACT, 승인안 감사)는 지우지 않는다."""
+def legacy_delete_sql() -> str:
+    """(옛 판) 한 번에 한 트랜잭션. 감사 기록 표(BOARD_MINUTES_LOG·ACT, 승인안 감사)는 지우지 않는다."""
     return purge_prelude() + (
         "START TRANSACTION;\n"
         "DELETE r FROM BID_PREP_CMT_ROW r JOIN TMP_DEMO_SET t ON t.BID_CASE_ID=r.BID_CASE_ID AND t.STEP_CD=r.STEP_CD AND t.SET_NO=r.SET_NO;\n"
@@ -418,10 +605,10 @@ def purge_delete_sql() -> str:
 
 
 def _check_transcript(data, tpl):
-    tx = build_transcript([("의장", "[시연 가상] a"), ("이사 갑", "[시연 가상] b")])
-    assert tx == "참석자 1 / 00:00\n[시연 가상] a\n\n참석자 3 / 00:30\n[시연 가상] b\n", "원문 모양이 다르다"
-    sm = build_summary([("TOPIC", "[시연 가상] x"), ("TODO", "[시연 가상] y")])
-    assert sm == "주요 주제\n- [시연 가상] x\n\n다음 할 일\n- [시연 가상] y\n", "요약 모양이 다르다"
+    tx = build_transcript([("의장", "a"), ("이사 갑", "b")])
+    assert tx == "참석자 1 / 00:00\na\n\n참석자 3 / 00:30\nb\n", "원문 모양이 다르다"
+    sm = build_summary([("TOPIC", "x"), ("TODO", "y")])
+    assert sm == "주요 주제\n- x\n\n다음 할 일\n- y\n", "요약 모양이 다르다"
     for mn in data["minutes"]:   # 모든 발언이 본문 그대로 들어가고, 시각이 늘어난다
         tx = build_transcript(mn["items"])
         for _sp, t in mn["items"]:
@@ -458,15 +645,45 @@ def _check_fill_answers(data, tpl):
     assert all("institution_id" not in c for s in q2["sentences"] for c in s["cites"]), "못 찾은 기관의 키를 지우지 않았다"
 
 
+def sample_ledger() -> dict:
+    lg = empty_ledger()
+    lg["sets"].append({"bid": "B1", "step": "FIN_COMMITTEE", "set_no": 3, "name": "금리 승인안 사례 묶음"})
+    lg["memos"].append({"bid": "B1", "step": "FIN_COMMITTEE", "set_no": 3, "memo_no": 1, "text": "it's a 'test' \\ memo"})
+    lg["memos"].append({"bid": "B1", "step": "FIN_COMMITTEE", "set_no": 3, "memo_no": None, "text": "번호 모르는 메모"})
+    lg["minutes"].append({"id": 7, "title": "이사회 회의록"})
+    return lg
+
+
 def _check_purge_sql(data, tpl):
-    d = purge_delete_sql()
-    c = purge_counts_sql()
-    assert d.count(MARKER) >= 3 and c.count(MARKER) >= 3, "삭제 조건에 시연 표시가 없다"
+    lg = sample_ledger()
+    d = purge_delete_sql(lg)
+    c = purge_counts_sql(lg)
+    assert LEGACY_MARKER not in d and LEGACY_MARKER not in c, "새 purge 가 표시 문구로 가린다"
+    assert " LIKE " not in d and " LIKE " not in c, "새 purge 에 본문 LIKE 조건이 있다"
     for tb in ("BOARD_MINUTES_LOG", "BOARD_MINUTES_ACT", "ARCHIVE_QUERY"):
         assert tb not in d, "감사·질의 기록 표 %s 를 지우려 한다" % tb
-    assert "DELETE FROM BID_PREP_CMT_MEMO WHERE MEMO_TEXT LIKE '[시연 가상]%'" in d, "메모 삭제 조건이 다르다"
+    assert "DELETE m FROM BID_PREP_CMT_MEMO m JOIN TMP_LEDGER_MEMO l ON" in d, "메모는 기록과 조인해서만 지워야 한다"
+    assert "'it''s a ''test'' \\\\ memo'" in d, "SQL 문자열 이스케이프가 다르다"
     assert "START TRANSACTION" in d and d.rstrip().endswith("COMMIT;"), "트랜잭션이 아니다"
     assert "DELETE" not in c, "개수 세기 SQL 에 DELETE 가 있다"
+    for bad in (empty_ledger(), None, {"version": 2}):   # 기록이 없거나 비면 SQL 을 아예 만들지 않는다(fail-closed)
+        try:
+            purge_delete_sql(bad)
+        except Stop:
+            continue
+        raise AssertionError("빈·깨진 기록으로 삭제 SQL 이 만들어졌다: %r" % (bad,))
+    broken = sample_ledger()
+    broken["memos"][0]["bid"] = "B1'; DROP TABLE X; --"
+    try:
+        purge_delete_sql(broken)
+    except Stop:
+        pass
+    else:
+        raise AssertionError("형식이 맞지 않는 기록 값을 막지 않았다")
+    ld, lc = legacy_delete_sql(), legacy_counts_sql()
+    assert ld.count(LEGACY_MARKER) >= 3 and lc.count(LEGACY_MARKER) >= 3, "옛 판 정리 조건에 옛 표시가 없다"
+    assert "DELETE FROM BID_PREP_CMT_MEMO WHERE MEMO_TEXT LIKE '[시연 가상]%'" in ld, "옛 판 메모 삭제 조건이 다르다"
+    assert "DELETE" not in lc, "옛 판 개수 세기 SQL 에 DELETE 가 있다"
 
 
 # ───────────────────────── HTTP ─────────────────────────
@@ -764,7 +981,7 @@ def _get_stage(api, actor, bid, step):
     return sv if isinstance(sv, dict) else None
 
 
-def apply_step(api, cp, sp, a, journal):
+def apply_step(api, cp, sp, a, journal, ledger):
     bid, sales, lead, step = cp["bid"], cp["sales"], cp["lead"], sp["step"]
     log = []
     key = "%s:%s" % (bid, step)
@@ -796,6 +1013,7 @@ def apply_step(api, cp, sp, a, journal):
         if st >= 300 or not isinstance(r, dict) or r.get("set_no") is None:
             return fail("승인안 세트 만들기: " + why(st, r))
         set_no = r["set_no"]
+        ledger.add_set(bid, step, set_no, sp["set_name"])   # 우리가 만든 세트만 기록한다
         log.append("    승인안 세트 %s 만듦" % set_no)
         journal.mark(key + ":set", "acknowledged", set_no=set_no)
     posted = 0
@@ -808,6 +1026,7 @@ def apply_step(api, cp, sp, a, journal):
         if st >= 300:
             return fail("메모 %d(%s %s): %s" % (m["order"], m["role"], actor, why(st, r)))
         posted += 1
+        ledger.add_memo(bid, step, set_no, (r or {}).get("memo_no"), m["text"])
         journal.mark("%s:memo%d" % (key, m["order"]), "acknowledged", memo_no=(r or {}).get("memo_no"))
     log.append("    메모 %d건 올림" % posted)
     if sp["fill"]:
@@ -817,9 +1036,9 @@ def apply_step(api, cp, sp, a, journal):
             return fail("칸 채우기: 세트를 다시 읽지 못함")
         f = sp["fill"]
         if "add_rate" in f:
-            rows = [{"kind": MARKER + " 확정", "add_rate": f["add_rate"], "note": MARKER + " 메모 %d 기준" % f["from_order"]}]
+            rows = [{"kind": "확정", "add_rate": f["add_rate"], "note": "메모 %d 기준" % f["from_order"]}]
         else:
-            rows = [{"kind": MARKER + " 합계", "amount": f["amount"]}]
+            rows = [{"kind": "합계", "amount": f["amount"]}]
         seen = max([x.get("memo_no", 0) for x in sh.get("memos") or []] or [0])
         st, r = api.call("PUT", "/bidcases/%s/prep/stages/%s/sheets/%s" % (bid, step, set_no), sales,
                          {"set_name": sp["set_name"], "rows": rows, "base_rev": sh.get("rev"), "seen_memo_no": seen}, "prep_detail", "sheet_save")
@@ -830,7 +1049,7 @@ def apply_step(api, cp, sp, a, journal):
     return True, log
 
 
-def apply_minutes(api, cp, mp, data, a, journal):
+def apply_minutes(api, cp, mp, data, a, journal, ledger):
     mn = next(m for m in data["minutes"] if m["id"] == mp["id"])
     sales, mid = cp["sales"], mp["material_id"]
     transcript = build_transcript(mn["items"])
@@ -863,6 +1082,10 @@ def apply_minutes(api, cp, mp, data, a, journal):
     if st >= 300 or not isinstance(r, dict):
         return False, "등록: " + why(st, r)
     journal.mark("%s:minutes:%s" % (cp["bid"], mp["id"]), "acknowledged", minutes_id=r.get("minutes_id"))
+    if _is_num(r.get("minutes_id")):
+        ledger.add_minutes(r["minutes_id"], mn["title"])
+    else:
+        print("    경고: 응답에 회의록 번호가 없어 적재 기록에 못 남김 — purge 가 이 회의록을 지우지 못한다")
     return True, "올림(회의록 %s, 발언 %s줄, 가림 %s)" % (r.get("minutes_id"), (r.get("stats") or {}).get("utter_cnt"), r.get("masked"))
 
 
@@ -889,7 +1112,8 @@ def cmd_load(a):
         return 0
     ident = {"base": api.base, "data": hashlib.sha256(DATA_FILE.read_bytes()).hexdigest()}
     journal = Journal(Path(a.journal), ident)
-    print("\n적재 시작(journal %s)" % journal.path)
+    ledger = Ledger(Path(a.ledger))
+    print("\n적재 시작(journal %s, 적재 기록 %s)" % (journal.path, ledger.path))
     fails = 0
     for cp in plans:
         print("\n[%s] %s" % (cp["code"], cp["name"]))
@@ -898,13 +1122,13 @@ def cmd_load(a):
                 print("  - %s: 건너뜀(%s)" % (STEP_LABEL[sp["step"]], sp["blocked"]))
                 continue
             print("  - %s" % STEP_LABEL[sp["step"]])
-            ok, log = apply_step(api, cp, sp, a, journal)
+            ok, log = apply_step(api, cp, sp, a, journal, ledger)
             for line in log:
                 print(line)
             fails += 0 if ok else 1
         mp = cp["minutes"]
         if mp and not mp["blocked"] and not mp["exists"]:
-            ok, msg = apply_minutes(api, cp, mp, data, a, journal)
+            ok, msg = apply_minutes(api, cp, mp, data, a, journal, ledger)
             print("  - 회의록 %s: %s" % (mp["id"], msg))
             fails += 0 if ok else 1
         elif mp:
@@ -1028,9 +1252,23 @@ def cmd_backup(a):
 
 
 def cmd_purge(a):
+    if a.purge_legacy_marker:
+        counts_sql, delete_sql = legacy_counts_sql(), legacy_delete_sql()
+        print("옛 판 정리: 본문이 '%s' 로 시작하는 옛 적재분을 표시값으로 가립니다(적재 기록은 쓰지 않음)." % LEGACY_MARKER)
+    else:
+        lp = Path(a.ledger)
+        if not lp.is_file():
+            print("적재 기록(%s)이 없어 아무것도 지우지 않습니다. 옛 판('%s' 접두)으로 적재한 것을 지우려면 --purge-legacy-marker." % (lp, LEGACY_MARKER))
+            return 0
+        ledger = parse_ledger(json.loads(lp.read_text(encoding="utf-8")))
+        if ledger_is_empty(ledger):
+            print("적재 기록(%s)이 비어 있어 아무것도 지우지 않습니다." % lp)
+            return 0
+        print("적재 기록 %s: 세트 %d·메모 %d·회의록 %d건을 기준으로 가립니다." % (lp, len(ledger["sets"]), len(ledger["memos"]), len(ledger["minutes"])))
+        counts_sql, delete_sql = purge_counts_sql(ledger), purge_delete_sql(ledger)
     tool = find_tool("mysql", a.mysql)
     with MysqlConn(a) as c:
-        rc, out, err = c.run(tool, ["--batch", "--skip-column-names", a.db], purge_counts_sql())
+        rc, out, err = c.run(tool, ["--batch", "--skip-column-names", a.db], counts_sql)
         if rc != 0:
             raise Stop("개수 확인 실패(%s): %s" % (rc, err.strip()[:300]))
         print("삭제 전 확인(SELECT 만 실행함, DB %s@%s):" % (a.db, a.host))
@@ -1040,14 +1278,16 @@ def cmd_purge(a):
         if not a.yes:
             print("\n--yes 가 없어 삭제하지 않았습니다. 위 개수가 맞으면 같은 명령에 --yes 를 붙이세요.")
             return 0
-        rc, _o, err = c.run(tool, [a.db], purge_delete_sql())
+        rc, _o, err = c.run(tool, [a.db], delete_sql)
         if rc != 0:
             raise Stop("삭제 실패(%s) — 한 트랜잭션이라 일부만 지워지지는 않았을 것이나 개수 확인을 다시 하세요: %s" % (rc, err.strip()[:300]))
-        rc, out2, _e = c.run(tool, ["--batch", "--skip-column-names", a.db], purge_counts_sql())
+        rc, out2, _e = c.run(tool, ["--batch", "--skip-column-names", a.db], counts_sql)
         print("\n삭제했습니다. 남은 개수(삭제 대상 항목은 0이어야 함):")
         for line in out2.splitlines():
             if line.strip() and line.startswith("삭제 대상"):
                 print("  " + line.replace("\t", " : "))
+    if not a.purge_legacy_marker:
+        print("지운 뒤에는 적재 기록 %s 와 journal 을 직접 지우거나 옮겨 두세요(남겨 두면 다음 purge 가 이미 없는 번호를 다시 찾는다)." % a.ledger)
     print("API 적재 기록(journal)은 필요하면 직접 지우세요(다시 적재할 때 새 파일을 쓰면 된다).")
     return 0
 
@@ -1080,6 +1320,7 @@ def main(argv=None):
     p.add_argument("--backup-done", action="store_true", help="적재 전 DB 백업을 했음을 확인")
     p.add_argument("--yes", action="store_true", help="확인 질문 생략")
     p.add_argument("--journal", default=str(Path.home() / ".ggreport_archive_demo_journal.json"), help="적용 기록(저장소 밖)")
+    p.add_argument("--ledger", default=str(LEDGER_FILE), help="적재 기록(만든 세트·메모·회의록 번호, purge 의 유일한 근거)")
     p.add_argument("--inst-map", action="append", default=[], help="기관 코드=DB 기관 이름 (예: J=○○구). J 는 필수")
     p.add_argument("--sales-of", action="append", default=[], help="기관 코드=영업 담당 사번")
     p.add_argument("--lead-of", action="append", default=[], help="영업 사번=팀장 사번")
@@ -1099,9 +1340,12 @@ def main(argv=None):
     p.add_argument("--out", help="백업 파일(저장소 밖). 기본: 홈 폴더")
     p.set_defaults(func=cmd_backup)
 
-    p = sub.add_parser("purge", help="'[시연 가상]' 메모·승인안 세트·회의록 삭제")
+    p = sub.add_parser("purge", help="적재 기록에 있는 메모·승인안 세트·회의록 삭제(기록이 없으면 아무것도 안 지움)")
     common_db(p)
     p.add_argument("--mysql", help="mysql 실행 파일")
+    p.add_argument("--ledger", default=str(LEDGER_FILE), help="적재 기록 파일")
+    p.add_argument("--purge-legacy-marker", action="store_true",
+                   help="1회용: 옛 판('[시연 가상]' 접두)으로 적재한 것을 표시값으로 지운다(적재 기록 불필요, --yes 가 없으면 개수만)")
     p.add_argument("--yes", action="store_true", help="개수 확인 뒤 실제 삭제")
     p.set_defaults(func=cmd_purge)
 

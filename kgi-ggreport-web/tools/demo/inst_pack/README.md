@@ -4,7 +4,7 @@
 근거: handoff/agents/planner/2026-12-20_2126_a532d3fb.md(3절 최종 표·③ 선정 이력), 답 정본 handoff/agents/history/2026-12-20_사용자답_기관자료묶음·아카이브.md.
 
 ## 표시 문구 금지 (사용자 정정 12-20)
-자료 본문·제목·메모에 가상 표시 문구('시연', '(가상)', '가상 일자' 등)를 쓰지 않는다. 날짜는 본문 첫머리 `(YYYY-MM-DD)`, 숫자에는 아무것도 붙이지 않는다. 가상 여부는 이 README에서만 밝힌다: ①②④⑥은 만든 이야기이고 ③ bank_contracts만 실제 근거다. 따라서 기존 `[시연 가상]` 접두를 전제로 하는 `purge`·`--selftest`(archive_demo_load.py)는 이 묶음에 그대로 쓸 수 없다(적재 도구가 별도 표식 방법을 정해야 한다).
+자료 본문·제목·메모에 가상 표시 문구('시연', '(가상)', '가상 일자' 등)를 쓰지 않는다. 날짜는 본문 첫머리 `(YYYY-MM-DD)`, 숫자에는 아무것도 붙이지 않는다. 가상 여부는 이 README에서만 밝힌다: ①②④⑥은 만든 이야기이고 ③ bank_contracts만 실제 근거다. archive_demo_load.py 도 12-20 밤 같은 규칙으로 바뀌어(`[시연 가상]` 접두 폐지) `--selftest`는 '표시 문구 금지'를 검사하고, `purge`는 본문이 아니라 적재 기록(`tools/demo/.archive_demo_loaded.json`)에 있는 번호만 지운다. 이 묶음(inst_pack_load.py)은 자체 적재 기록·삭제 방법을 따로 정해야 한다.
 
 ## 파일 (short 이름 = 파일명)
 nps 국민연금공단 / smrt 서울교통공사 / koroad 한국도로교통공단 / nrf 한국연구재단 / nmdi 한국수치모델개발원 / komer 해양환경공단 / reb 한국부동산원 / kidp 한국디자인진흥원 / gh 경기주택도시공사 / sen 서울특별시교육청 / ictr 인천교통공사.
@@ -62,4 +62,4 @@ py -3 tools/demo/inst_pack_load.py --kinds contracts,plan --admin <관리자사�
 - 사업계획은 새 판이 기관의 이전 판을 대체한다. 다른 문서가 이미 있는 기관은 `--plan-overwrite` 없이는 건너뛴다. 출처URL 자리표시는 `--plan-url`.
 - 메모를 쓰려면 단계 개최 여부가 '대상'이어야 하고 개최일이 있어야 한다. 일정 적재가 날짜를 채우지만, 그래도 바꿔야 하면 대시보드에 영향이 있어 `--prepare-stages` 가 있어야 바꾼다.
 - 승인안 표 칸 채우기는 하지 않는다(이 묶음에 값 표가 없음). story_frame·demo_stage·institution_id_note·questions 는 문서용이라 적재하지 않는다.
-- purge(삭제)는 만들지 않았다: 자료에 '[시연 가상]' 같은 표시가 없어 지울 대상을 안전하게 가를 수 없다(archive_demo_load.py purge 는 이 표시로만 지운다). 되돌리려면 적재 전 DB 백업(archive_demo_load.py backup)으로 복원한다.
+- purge(삭제)는 만들지 않았다: 자료에 표시가 없어 본문으로는 지울 대상을 가를 수 없다(archive_demo_load.py purge 는 적재 기록의 번호로만 지운다 — 이 묶음은 그런 기록을 아직 남기지 않는다). 되돌리려면 적재 전 DB 백업(archive_demo_load.py backup)으로 복원한다.
