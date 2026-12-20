@@ -1097,3 +1097,13 @@
 - 현재: 로컬 한 계정 시연 옵션으로 우리 팀 목록을 내 준비 현황의 공공 소관 동일 건·기관에 맞춘다. 기본OFF. 실제 작업·이력·데이터 삭제/변경 없음. 전체Java4775건 실패0(5건 건너뜀)·프런트3211·도구4 통과, 독립 보안·UI 정적 검토 완료.
 - 다음 한 걸음: 원래 시연 PC의 새 WAR 및 로컬 설정 반영 후 비교 도구 GET 결과로 실제 표시 확인. 여기서 그 PC에 반영했다고 보고하지 않는다. Claude 이력 수신은 끝났다. handoff/2026-12-17_demo_pc_history_audit.md의 마지막 확인 상태를 기준으로 한다.
 - 자세히: handoff/agents/runs/2026-12-17_cloud_demo_taskboard.md, kgi-ggreport-web/tools/demo/README.md, task-board-demo.properties.example.
+
+### 218. 출장 현황 — 사내 출장 테이블 연동 검토(추후) [담당: planner → 사용자(사내 테이블 정보)]
+- 현재: 사용자 12-20 '출장 여부를 정하는 사내 테이블을 연동할 수 있으면 별도 페이지가 필요 없다' — 추후 과제. 대신 PT 담당자 추가·주요 일정 비고를 먼저 만들었다(2a767f0c·6679bad3·9922317d, 완료).
+- 다음 한 걸음: 사내 출장 테이블 이름·칸·접근 방법을 사용자에게 받으면 planner가 연동 범위를 낸다.
+- 자세히: 사용자 답 handoff/agents/history/2026-12-20_사용자답_기관자료묶음·아카이브.md, 출처 2026-12-20_summary.md ## Session 22:50.
+
+### 219. 기관 자료 묶음 11곳(대리 Z 공공기관) — 로컬 적재 완료, 12-22 시연 PC 적재 대기 [담당: main]
+- 현재: 자료 kgi-ggreport-web/tools/demo/inst_pack/*.json(0a5f91a4·c29c45fa), 적재 도구 inst_pack_load.py(dry-run 기본·--execute·멱등). 로컬: 시드 seed_demo_progress.py --stage-all P5로 11곳 GOAL 건(대리 F) 만든 뒤 적재 일정28·협약12(근거 없는 3줄 건너뜀)·사업계획11·회의록22·메모60, 재실행 새 0.
+- 다음 한 걸음: 푸시 후 시연 PC에서 백업→121·122→inst_pack_load.py --sales 1655734 --admin <그 PC 관리자> --prepare-stages(dry-run 먼저)→--execute→재실행 중복 0. 부서 이름 못 찾음 경고(부장 칸 UNSET)는 그 PC 부서 목록으로 재확인.
+- 자세히: kgi-ggreport-web/tools/demo/inst_pack/README.md, 근거 data-auditor handoff/agents/data-auditor/2026-12-20_2136_a8ef8511.md, 출처 2026-12-20_summary.md ## Session 22:50.
