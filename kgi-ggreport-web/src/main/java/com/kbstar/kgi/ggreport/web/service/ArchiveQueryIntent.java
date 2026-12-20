@@ -411,6 +411,94 @@ public class ArchiveQueryIntent {
         return m;
     }
 
+    /** 글 속 시점 낱말(상대: 작년·올해… / 절대: 2025년)의 {자리, 길이, 연도} — AI 답 문장의 시점 검사용(ArchiveLlm). 긴 낱말부터 찾고 찾은 자리는 가린다. */
+    static List<int[]> timeWords(String text, int baseYear) {
+        List<int[]> out = new ArrayList<int[]>();
+        String work = text == null ? "" : text;
+        for (String[] r : REL) {
+            int at = relIndex(work, r[0]);
+            while (at >= 0) {
+                out.add(new int[]{at, r[0].length(), baseYear + Integer.parseInt(r[1])});
+                work = work.substring(0, at) + repeat('_', r[0].length()) + work.substring(at + r[0].length());
+                at = relIndex(work, r[0]);
+            }
+        }
+        Matcher m = YEAR.matcher(work);
+        while (m.find()) {
+            out.add(new int[]{m.start(), m.end() - m.start(), Integer.parseInt(m.group(1))});
+        }
+        return out;
+    }
+
+    /** 기관 id 의 정식 이름(사전에 없으면 null). */
+    String nameOf(String id) {
+        return nameOf(dict(), id);
+    }
+
+    /** 후속 답으로 기관이 정해진 질문 — 질문에서 종류·기간을 읽고 기관은 이 id 로 채운다(이름이 질문 글에서 다시 안 읽혀도 같다). 사전에 없는 id 면 null. */
+    Intent readWithInstitution(String question, LocalDate today, String instId) {
+        List<InstNameMatcher.Row> d = dict();
+        String name = nameOf(d, instId);
+        if (name == null) {
+            return null;
+        }
+        Intent it = read(question, today, null, d);
+        it.instIds.clear();
+        it.instNames.clear();
+        it.instNorms.clear();
+        it.instIds.add(instId);
+        it.instNames.add(name);
+        it.instNorms.add(InstNameMatcher.normalize(name));
+        it.instSource = QUESTION;
+        it.unmatchedInstitution = null;
+        return it;
+    }
+
+    private static final Pattern REPLY_TAIL = Pattern.compile("(입니다|이에요|예요|이요|요)?[.!?\\s]*$");
+
+    /**
+     * 되물음('어느 기관인가요?')에 대한 답 글이 '기관 하나만' 가리키면 그 기관 id, 아니면 null(새 질문으로 다룬다).
+     * 종류·기간 낱말이나 다른 내용어가 있으면 null. 순서: 정식 이름 일치 → 그때 보여 준 후보 이름의 일부(2자 이상, 하나뿐) → 전체 사전 이름의 일부(3자 이상, 하나뿐).
+     * 기관을 정할 뿐 권한이 아니다 — 권한은 조각을 모을 때 건다.
+     */
+    String resolveReply(String reply, LocalDate today, List<String> candIds) {
+        List<InstNameMatcher.Row> d = dict();
+        String r = REPLY_TAIL.matcher(reply == null ? "" : reply.trim()).replaceFirst("");
+        Intent it = read(r, today, null, d);
+        if (!it.kinds.isEmpty() || it.from != null || it.to != null || it.instIds.size() > 1) {
+            return null;
+        }
+        List<String> rest = residual(ArchiveText.tokens(r), it);
+        if (it.instIds.size() == 1) {
+            return rest.isEmpty() ? it.instIds.get(0) : null;
+        }
+        if (rest.size() != 1) {
+            return null;
+        }
+        String w = InstNameMatcher.normalize(rest.get(0));
+        String hit = uniquePartial(d, w, candIds, 2);
+        return hit != null ? hit : uniquePartial(d, w, null, 3);
+    }
+
+    private static String uniquePartial(List<InstNameMatcher.Row> dict, String w, List<String> within, int min) {
+        if (w.length() < min) {
+            return null;
+        }
+        String hit = null;
+        for (InstNameMatcher.Row r : dict) {
+            if (r.id == null || r.nameKo == null || (within != null && !within.contains(r.id))) {
+                continue;
+            }
+            if (InstNameMatcher.normalize(r.nameKo).contains(w)) {
+                if (hit != null && !hit.equals(r.id)) {
+                    return null;   // 둘 이상이면 정하지 않는다
+                }
+                hit = r.id;
+            }
+        }
+        return hit;
+    }
+
     /** 시험용 — 사전 캐시를 비운다(롤백된 시험 데이터가 캐시에 남지 않게). */
     void resetDictForTest() {
         rows = null;

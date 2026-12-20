@@ -1,5 +1,7 @@
 package com.kbstar.kgi.ggreport.web.service;
 
+import com.kbstar.kgi.ggreport.web.domain.InstNameRow;
+import com.kbstar.kgi.ggreport.web.mapper.ArchiveMapper;
 import org.junit.Test;
 
 import java.time.LocalDate;
@@ -24,6 +26,52 @@ public class ArchiveQueryIntentTest {
 
     private static ArchiveQueryIntent.Intent read(String q) {
         return ArchiveQueryIntent.read(q, TODAY, null, DICT);
+    }
+
+    @Test
+    public void 글_속_시점_낱말을_연도로_바꿔_자리와_함께_돌려준다() {
+        List<int[]> w = ArchiveQueryIntent.timeWords("재작년과 작년, 2024년", 2026);
+        assertEquals(3, w.size());
+        assertEquals(2024, w.get(0)[2]);
+        assertEquals(2025, w.get(1)[2]);
+        assertEquals(2024, w.get(2)[2]);
+        assertTrue(ArchiveQueryIntent.timeWords("약정 기간은 2023-03-12부터", 2026).isEmpty());
+    }
+
+    private static ArchiveQueryIntent withDict() {
+        ArchiveMapper m = org.mockito.Mockito.mock(ArchiveMapper.class);
+        InstNameRow a = new InstNameRow();
+        a.setInstitutionId("kuk-1");
+        a.setNameKo("국민연금공단");
+        InstNameRow b = new InstNameRow();
+        b.setInstitutionId("kuk-2");
+        b.setNameKo("국민건강보험공단");
+        org.mockito.Mockito.when(m.selectInstitutionNames()).thenReturn(Arrays.asList(a, b));
+        return new ArchiveQueryIntent(m);
+    }
+
+    @Test
+    public void 되물음에_대한_답은_기관_하나만_가리킬_때만_기관_id가_된다() {
+        ArchiveQueryIntent qi = withDict();
+        List<String> cand = Arrays.asList("kuk-1", "kuk-2");
+        assertEquals("kuk-1", qi.resolveReply("국민연금공단", TODAY, cand));
+        assertEquals("kuk-1", qi.resolveReply("국민연금공단입니다", TODAY, cand));
+        assertEquals("정식 이름의 일부", "kuk-1", qi.resolveReply("국민연금", TODAY, cand));
+        assertNull("둘 이상에 맞으면 정하지 않는다", qi.resolveReply("국민", TODAY, cand));
+        assertNull("종류 낱말이 있으면 새 질문", qi.resolveReply("국민연금공단 사업계획", TODAY, cand));
+        assertNull("기간 낱말이 있으면 새 질문", qi.resolveReply("작년 국민연금공단", TODAY, cand));
+        assertEquals("국민건강보험공단", qi.nameOf("kuk-2"));
+        assertNull(qi.nameOf("없는-id"));
+    }
+
+    @Test
+    public void 후속_답으로_기관이_정해지면_질문에서_종류와_기간만_읽고_기관은_그_id로_채운다() {
+        ArchiveQueryIntent.Intent it = withDict().readWithInstitution("국민연금공단 작년 금고 선정 결과", TODAY, "kuk-2");
+        assertEquals(Collections.singletonList("kuk-2"), it.instIds);
+        assertEquals(ArchiveQueryIntent.QUESTION, it.instSource);
+        assertEquals("2025-01-01", it.from);
+        assertTrue(it.kinds.contains("SELECTION"));
+        assertNull(withDict().readWithInstitution("작년 금고 선정", TODAY, "없는-id"));
     }
 
     @Test

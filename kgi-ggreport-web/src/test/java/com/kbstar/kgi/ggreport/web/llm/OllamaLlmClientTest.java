@@ -154,6 +154,24 @@ public class OllamaLlmClientTest {
         assertTrue(sent.path("format").isObject());
         assertTrue(sent.path("think").isMissingNode());
         assertTrue(sent.path("options").path("num_ctx").isMissingNode());
+        assertTrue("keep_alive 를 안 주면 키가 없다", sent.path("keep_alive").isMissingNode());
+        assertTrue(sent.path("options").path("num_predict").isMissingNode());
+    }
+
+    @Test
+    public void keep_alive와_num_predict는_요청에_줄_때만_실리고_꼴이_틀린_keep_alive는_버린다() throws Exception {
+        serve("/api/chat", okHandler("{\"intro\":\"\",\"effect\":\"\"}"));
+        make(props(port()));
+        client.draft(req().withKeepAlive("30m").withNumPredict(400));
+        JsonNode sent = om.readTree(lastBody.get());
+        assertEquals("30m", sent.path("keep_alive").asText());
+        assertEquals(400, sent.path("options").path("num_predict").asInt());
+        client.draft(req().withKeepAlive("-1m"));
+        assertEquals("-1m", om.readTree(lastBody.get()).path("keep_alive").asText());
+        client.draft(req().withKeepAlive("5 minutes").withNumPredict(0));
+        JsonNode bad = om.readTree(lastBody.get());
+        assertTrue(bad.path("keep_alive").isMissingNode());
+        assertTrue(bad.path("options").path("num_predict").isMissingNode());
     }
 
     @Test

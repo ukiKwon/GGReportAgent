@@ -62,6 +62,12 @@ public class ArchiveRecorder {
      */
     @Transactional
     public void saveSearch(ArchiveQuery q, List<Shown> shown, List<Shown> fed, Actor actor, BoardUiIds.Ui ui) {
+        saveSearch(q, shown, fed, null, actor, ui);
+    }
+
+    /** followOf = 이 질의가 답한 직전 되물음 질의 id(없으면 null) — ARCHIVE_ACT 'FOLLOW'(KIND_CD 'QUERY', REF_KEY 에 그 id)로 같은 트랜잭션에 남긴다. */
+    @Transactional
+    public void saveSearch(ArchiveQuery q, List<Shown> shown, List<Shown> fed, String followOf, Actor actor, BoardUiIds.Ui ui) {
         String now = Times.nowIso();
         mapper.insertQuery(q);
         int n = 0;
@@ -69,6 +75,9 @@ public class ArchiveRecorder {
             mapper.insertCite(cite(q.getQueryId(), ++n, s, "SEARCH", now));
         }
         insertAct(q.getQueryId(), null, null, "SEARCH", "OK", actor, ui);
+        if (followOf != null) {
+            insertAct(q.getQueryId(), "QUERY", followOf, "FOLLOW", "OK", actor, ui);
+        }
         for (Shown s : shown) {
             insertAct(q.getQueryId(), s.kind, s.ref, "CITE", "OK", actor, ui);
         }

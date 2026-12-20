@@ -76,6 +76,9 @@ public class ArchiveSearchService {
     static final int HISTORY_CAP = 50;
     static final int PANEL_TEXT_MAX = 3000;
     public static final String NOT_FOUND_MESSAGE = "기록에서 찾지 못했습니다.";
+    public static final String CLARIFY_MESSAGE = "어느 기관인가요?";
+    static final int CLARIFY_TOP = 5;
+    private static final Set<String> NEED_INST = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList("SELECTION", "PLAN")));
 
     private static final Pattern PRESET = Pattern.compile("Q[0-9]{1,2}");
     private static final Pattern INST = Pattern.compile("[A-Za-z0-9_-]{1,64}");
@@ -157,6 +160,29 @@ public class ArchiveSearchService {
         String bank;       // 금고 약정 줄의 은행 이름(AI 답의 은행 이름 대조용, security F-1)
         String free;       // AI 답 검증용 '값 글' — 서버 틀 낱말·기관 이름을 뺀 값만(금고 약정·사업계획). null 이면 본문 전체(메모·회의록)
         int score;
+        String termFrom;   // 금고 약정 시작일(yyyy-MM-dd, 모르면 null)
+        String termTo;     // 금고 약정 종료일
+    }
+
+    /** 후속 답으로 이어 붙인 질문. */
+    static final class Follow {
+        String parentId;
+        String instId;
+        String effective;   // "<기관 정식 이름> <직전 질문>"
+    }
+
+    /** 되물음의 후보 기관 — 권한을 통과한 조각에서만 만든다. */
+    static final class Cand {
+        final String id;
+        final String name;
+        String last = "";
+        int recent = -1;
+        boolean mine;
+
+        Cand(String id, String name) {
+            this.id = id;
+            this.name = name;
+        }
     }
 
     /** 옛 요청 본문의 거르기(검증 끝난 값). 화면은 더는 보내지 않지만 서버는 계속 받는다 — 있으면 질문 해석보다 먼저다. kinds 가 null 이면 '본문에 없음'. */
@@ -171,6 +197,8 @@ public class ArchiveSearchService {
         String question;      // 가린 글
         String presetId;
         Filters f = new Filters();
+        String followOf;      // 직전 되물음 질의 id(형식만 검사 — 내 것·CLARIFY 여부는 follow() 가 본다)
+        String followInst;    // 후보 단추로 고른 기관 id
     }
 
     static final class Pool {
@@ -481,6 +509,16 @@ public class ArchiveSearchService {
         }
         p.f.from = from == null ? null : from.toString();
         p.f.to = to == null ? null : to.toString();
+        String fo = blankToNull(in.getFollowOf());
+        if (fo != null && validQid(fo) == null) {
+            throw bad("BAD_FILTER", badFilterMessage());
+        }
+        p.followOf = fo;
+        String fi = blankToNull(in.getFollowInstitutionId());
+        if (fi != null && !INST.matcher(fi).matches()) {
+            throw bad("BAD_FILTER", badFilterMessage());
+        }
+        p.followInst = fo == null ? null : fi;
         return p;
     }
 
@@ -667,6 +705,8 @@ public class ArchiveSearchService {
         x.aiEstimate = "PRESS".equals(r.getSrcKind()) || aiTag(r.getNote());
         x.sourceUrl = httpOnly(r.getSrcUrl());
         x.bank = r.getBankName();
+        x.termFrom = r.getTermFrom() != null && r.getTermFrom().length() >= 10 ? r.getTermFrom().substring(0, 10) : null;
+        x.termTo = r.getTermTo() != null && r.getTermTo().length() >= 10 ? r.getTermTo().substring(0, 10) : null;
         // 출처 종류·등급 코드명(공고·1금고 …)은 모든 줄에 흔해 쉬운 일치가 되므로 값 글에서 뺀다(security F-1)
         x.free = joinFree(r.getBankName(), r.getTermFrom(), r.getTermTo(), r.getSrcNo(), r.getCheckedDate(), r.getNote());
         return x;
@@ -991,13 +1031,33 @@ public class ArchiveSearchService {
         return ArchiveText.snippet(r.text, toks);
     }
 
-    private static Ans extract(List<Rec> matched, List<String> toks) {
+    private static Ans extract(List<Rec> matched, List<String> toks, String from, String to, String label) {
         List<Sent> sents = new ArrayList<Sent>();
         for (int i = 0; i < matched.size() && i < EXTRACT_N; i++) {
             Rec r = matched.get(i);
-            sents.add(new Sent(extractText(r, toks), Collections.singletonList(r.id)));
+            sents.add(new Sent(selectionLead(r, from, to, label) + extractText(r, toks), Collections.singletonList(r.id)));
         }
         return new Ans("EXTRACT", sents, null);
+    }
+
+    /**
+     * 금고 약정 발췌의 머리말 — 질문에 기간이 있을 때만. 약정 시작 연도를 밝혀 '그 해에 선정됐다'로 읽히지 않게 한다(사용자 12-21).
+     * 서버가 만든 글이다(기록 값은 시작 연도뿐). 약정 기간이 질문 기간과 겹칠 때만 '에도 유효'를 붙인다(확인일만 기간에 든 줄에는 붙이지 않는다).
+     */
+    static String selectionLead(Rec r, String from, String to, String label) {
+        if (r == null || !"SELECTION".equals(r.kind) || (from == null && to == null)) {
+            return "";
+        }
+        String asked = label != null && !label.isEmpty() ? label : nz(from) + "~" + nz(to);
+        String lo = r.termFrom == null ? "0000-00-00" : r.termFrom;
+        String hi = r.termTo == null ? "9999-12-31" : r.termTo;
+        boolean overlap = (to == null || lo.compareTo(to) <= 0) && (from == null || hi.compareTo(from) >= 0);
+        if (r.termFrom == null) {
+            return overlap ? "시작일 미상 약정 · " + asked + "에 유효 — " : "시작일 미상 약정 — ";
+        }
+        String y = r.termFrom.substring(0, 4);
+        boolean startsInside = (from == null || r.termFrom.compareTo(from) >= 0) && (to == null || r.termFrom.compareTo(to) <= 0);
+        return startsInside || !overlap ? y + "년 시작 약정 — " : y + "년 시작 약정 · " + asked + "에도 유효 — ";
     }
 
     // ── 검색 ──────────────────────────────────────────────────────────────
@@ -1013,7 +1073,21 @@ public class ArchiveSearchService {
             throw e;
         }
         // 질문 해석 — '작년' 은 묻는 날(KST) 기준 전년(사용자 12-20). 본문 거르기가 있으면 그 값이 먼저다. 해석은 편의이지 권한이 아니다(권한은 buildPool 이 먼저 건다).
-        ArchiveQueryIntent.Intent ix = intent.read(p.question, LocalDate.parse(Times.todayKst()), p.f);
+        LocalDate today = LocalDate.parse(Times.todayKst());
+        Follow fw = follow(me, p, today, actor, ui);      // null = 새 질문
+        ArchiveQueryIntent.Intent ix = null;
+        if (fw != null) {
+            ix = intent.readWithInstitution(fw.effective, today, fw.instId);
+            if (ix == null) {
+                fw = null;
+            } else {
+                p.question = fw.effective;                // 이 질의의 질문 = 기관 이름 + 직전 질문(저장·순위·AI 모두 이 글)
+                p.presetId = null;
+            }
+        }
+        if (ix == null) {
+            ix = intent.read(p.question, today, p.f);
+        }
         Ctx c = new Ctx(me, minutesOk(actor));
         Pool pool = buildPool(c, ix);
         List<String> toks = ArchiveText.tokens(p.question);
@@ -1023,6 +1097,7 @@ public class ArchiveSearchService {
         }
         List<String> snipToks = rankToks.isEmpty() ? toks : rankToks;
         List<Rec> inKinds = ofKinds(pool.recs, ix);
+        List<Cand> cands = fw == null ? clarifyCandidates(me, ix, rankToks, inKinds, pool.recs) : new ArrayList<Cand>();
         List<Rec> matched = ix.unmatchedInstitution != null ? new ArrayList<Rec>() : matchedOf(inKinds, rankToks, ix);   // 기관처럼 보이는 낱말이 어느 기관과도 안 맞으면 다른 기관 기록으로 답하지 않는다
         if (ix.unmatchedInstitution == null && matched.isEmpty() && ArchiveQueryIntent.QUESTION.equals(ix.kindSource)) {   // 질문에서 읽은 종류로 0건이면 한 번만 넓힌다
             ix.browse = false;
@@ -1080,11 +1155,19 @@ public class ArchiveSearchService {
             }
         }
         List<Rec> fed = Collections.emptyList();
+        if (ans == null && !cands.isEmpty()) {
+            // 되묻기 — 검색 답·AI 호출 없이 '어느 기관인가요?'. 기록 발췌는 하나도 나가지 않는다(인용 0건). 후보는 권한을 통과한 조각의 기관뿐이다.
+            ans = new Ans("CLARIFY", new ArrayList<Sent>(), null);
+            ix.browse = false;
+            matched = new ArrayList<Rec>();
+            inKinds = new ArrayList<Rec>();               // 건수(records·matched)도 내지 않는다
+        }
         if (ans == null && settings.isLlm() && !matched.isEmpty()) {
             // AI 답(이 PC Ollama). 조건: 설정 켜짐(내부망 신호면 ArchiveSettings 가 이미 껐다)·후보 1건 이상·예시 답 아님.
             // 예시 답이 숨겨진 경우(DEMO_HIDDEN)도 일반 질문처럼 이 분기를 탄다 — 응답 모양으로 예시 답의 존재가 드러나지 않게(security F-2). 권한을 통과한 조각만 간다.
             // 권한을 통과하고 순위에 든 조각만 보낸다. 작성자·화자 이름은 보내지 않는다. DB 트랜잭션 밖이다. 실패하면 사유만 남기고 발췌 답으로 대체한다.
-            ArchiveLlm.Out o = llm.answer(me.getEmpNo(), p.question, llmExcluded(toks, ix), sourcesOf(matched), bankNames());
+            ArchiveLlm.Out o = llm.answer(me.getEmpNo(), p.question, llmExcluded(toks, ix), sourcesOf(matched), bankNames(),
+                    today, ix.from, ix.to);
             fed = recsOf(o.fed, byId);
             if (o.lines != null && !o.lines.isEmpty()) {
                 List<Sent> ss = new ArrayList<Sent>();
@@ -1099,7 +1182,7 @@ public class ArchiveSearchService {
             }
         }
         if (ans == null && !matched.isEmpty()) {
-            ans = extract(matched, snipToks);
+            ans = extract(matched, snipToks, ix.from, ix.to, ix.periodLabel);
         }
         if (ans == null) {
             ans = new Ans("NOT_FOUND", new ArrayList<Sent>(), null);
@@ -1118,7 +1201,8 @@ public class ArchiveSearchService {
         q.setAnswerMode(ans.mode);
         q.setFallbackCd(fallback);
         List<Boolean> hits = termHits(rankToks, matched, ans);
-        q.setAnswerJson(answerJson(ans, ix, toks, rankToks, hits, inKinds.size(), matched.size(), cited.size()));
+        q.setAnswerJson(answerJson(ans, ix, toks, rankToks, hits, inKinds.size(), matched.size(), cited.size(),
+                candIds(cands, ans), fw == null ? null : fw.parentId));
         q.setCiteCnt(cited.size());
         q.setModelName(ans.model == null ? null : ans.model.length() > 100 ? ans.model.substring(0, 100) : ans.model);
         q.setElapsedMs((int) Math.min(Integer.MAX_VALUE, (System.nanoTime() - t0) / 1_000_000L));
@@ -1128,11 +1212,12 @@ public class ArchiveSearchService {
         q.setCreatedAt(Times.nowIso());
         List<ArchiveRecorder.Shown> shown = shownOf(cited);
         List<ArchiveRecorder.Shown> fedShown = shownOf(fed);   // 모델에 보낸 기록(답이 버려져 발췌로 대체됐어도 남긴다 — security N-3)
+        String followId = fw == null ? null : fw.parentId;
         try {
-            recorder.saveSearch(q, shown, fedShown, actor, ui);
+            recorder.saveSearch(q, shown, fedShown, followId, actor, ui);
         } catch (DuplicateKeyException e) {   // 16자리 hex 충돌 — 한 번만 새 id 로 다시(L-6)
             q.setQueryId(Ids.archiveQuery());
-            recorder.saveSearch(q, shown, fedShown, actor, ui);
+            recorder.saveSearch(q, shown, fedShown, followId, actor, ui);
         }
 
         Map<String, Object> out = view(q.getQueryId(), ans, cited, snipToks, fallback);
@@ -1143,7 +1228,168 @@ public class ArchiveSearchService {
         out.put("counts", map("records", Integer.valueOf(inKinds.size()), "matched", Integer.valueOf(matched.size()),
                 "shown", Integer.valueOf(cited.size())));
         out.put("truncated", Boolean.valueOf(pool.truncated));
+        if ("CLARIFY".equals(ans.mode)) {
+            List<Object> cv = new ArrayList<Object>();
+            for (Cand x : cands) {
+                cv.add(map("institution_id", x.id, "institution_name", x.name));
+            }
+            out.put("clarify", map("need", "INSTITUTION", "candidates", cv));
+        }
+        if (fw != null) {
+            out.put("follow_of", fw.parentId);
+            out.put("question", p.question);              // 화면이 '이 질문으로 찾았다'를 보일 수 있게(다시 열기 응답의 question 과 같은 키)
+        }
         return out;
+    }
+
+    /**
+     * 후속 답 판정 — 직전 질의가 내 것이고 CLARIFY 였으며 이번 글이 '기관 하나만' 가리킬 때만 직전 질문에 기관을 채운다.
+     * 그 밖(남의·없는 질의, CLARIFY 아님, 단추 값이 그때 후보 밖, 기관을 못 정함, 다른 내용이 든 새 질문)은 null — 이번 글을 새 질문으로 다룬다.
+     * 오류로 알리지 않는다(남의 질의 존재를 드러내지 않게). ⚠️ 사번은 자기신고다 — '내 것' 확인은 실수 방지이지 사칭 방지가 아니다.
+     */
+    private Follow follow(SysUser me, Parsed p, LocalDate today, Actor actor, BoardUiIds.Ui ui) {
+        if (p.followOf == null) {
+            return null;
+        }
+        ArchiveQuery parent = mapper.selectQuery(p.followOf);
+        if (parent == null || !me.getEmpNo().equals(parent.getEmpNo()) || !"CLARIFY".equals(parent.getAnswerMode())
+                || parent.getQuestion() == null) {
+            recorder.act(null, "QUERY", null, "FOLLOW", "HIDDEN", actor, ui);   // 거절 흔적 — REF_KEY 없음, 응답에는 드러내지 않는다
+            return null;
+        }
+        if (isStale(parent.getCreatedAt())) {
+            return null;                                  // 오래된 되물음은 이어 붙이지 않고 새 질문으로
+        }
+        List<String> cand = storedCandidates(parent);
+        String instId;
+        if (p.followInst != null) {
+            if (!cand.contains(p.followInst)) {
+                recorder.act(null, "QUERY", null, "FOLLOW", "HIDDEN", actor, ui);
+                return null;                              // 단추 값은 그때 보여 준 후보 안에서만
+            }
+            instId = p.followInst;
+        } else {
+            instId = intent.resolveReply(p.question, today, cand);
+        }
+        String name = instId == null ? null : intent.nameOf(instId);
+        if (name == null) {
+            return null;
+        }
+        int room = QUESTION_MAX - name.length() - 1;
+        if (room < 1) {
+            return null;
+        }
+        String base = parent.getQuestion();
+        Follow f = new Follow();
+        f.parentId = parent.getQueryId();
+        f.instId = instId;
+        f.effective = name + " " + (base.length() > room ? base.substring(0, room) : base);
+        return f;
+    }
+
+    /** 되물음 질의가 이어 붙일 수 있는 시간(분) — 지나면 새 질문으로 다룬다. */
+    static final int FOLLOW_WINDOW_MINUTES = 30;
+
+    /** CREATED_AT(ISO, 오프셋 포함)이 창을 넘었거나 읽을 수 없으면 true. */
+    private static boolean isStale(String createdAt) {
+        if (createdAt == null) {
+            return true;
+        }
+        try {
+            java.time.Instant at = java.time.OffsetDateTime.parse(createdAt).toInstant();
+            return at.plus(java.time.Duration.ofMinutes(FOLLOW_WINDOW_MINUTES)).isBefore(java.time.Instant.now());
+        } catch (DateTimeParseException e) {
+            return true;
+        }
+    }
+
+    /** 저장된 되물음 후보(ANSWER_JSON.candidate_ids) — id 만. 없거나 읽을 수 없으면 빈 목록. */
+    private List<String> storedCandidates(ArchiveQuery q) {
+        List<String> out = new ArrayList<String>();
+        try {
+            JsonNode n = q.getAnswerJson() == null ? null : om.readTree(q.getAnswerJson()).path("candidate_ids");
+            if (n != null && n.isArray()) {
+                for (JsonNode x : n) {
+                    if (x.isTextual() && INST.matcher(x.asText()).matches()) {
+                        out.add(x.asText());
+                    }
+                }
+            }
+        } catch (Exception e) {
+            return new ArrayList<String>();
+        }
+        return out;
+    }
+
+    private static List<String> candIds(List<Cand> cands, Ans ans) {
+        List<String> out = new ArrayList<String>();
+        if ("CLARIFY".equals(ans.mode)) {
+            for (Cand x : cands) {
+                out.add(x.id);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * 되물을 후보 기관 — 빈 목록이면 되묻지 않는다. 조건: 기능 켜짐 · 기관을 못 읽음(못 찾은 기관 낱말도 없음) · 종류를 질문에서 읽었고 전부 금고 약정·사업계획 ·
+     * 남은 내용어 없음 · 후보 2곳 이상. 후보는 권한을 통과한 조각(inKinds)의 기관뿐이다 — 기관 사전에서 뽑지 않는다(권한 밖 기관·기록의 존재를 드러내지 않게).
+     * 순서: 내 최근 질문의 기관 → 내가 볼 수 있는 메모·회의록이 있는 기관 → 기록 날짜 최근 순 → 이름.
+     */
+    private List<Cand> clarifyCandidates(SysUser me, ArchiveQueryIntent.Intent ix, List<String> rankToks, List<Rec> inKinds, List<Rec> all) {
+        List<Cand> none = new ArrayList<Cand>();
+        if (!settings.isClarify() || !ix.instIds.isEmpty() || ix.unmatchedInstitution != null
+                || !ArchiveQueryIntent.QUESTION.equals(ix.kindSource) || ix.kinds.isEmpty() || !NEED_INST.containsAll(ix.kinds)
+                || !rankToks.isEmpty()) {
+            return none;
+        }
+        final Map<String, Cand> by = new LinkedHashMap<String, Cand>();
+        for (Rec r : inKinds) {
+            if (r.instId == null || r.instName == null || r.instName.isEmpty()) {
+                continue;
+            }
+            Cand x = by.get(r.instId);
+            if (x == null) {
+                x = new Cand(r.instId, r.instName);
+                by.put(r.instId, x);
+            }
+            if (r.date != null && r.date.compareTo(x.last) > 0) {
+                x.last = r.date;
+            }
+        }
+        if (by.size() < 2) {
+            return none;
+        }
+        int rank = 0;
+        for (String id : mapper.selectMyRecentInstIds(me.getEmpNo(), new RowBounds(0, HISTORY_CAP))) {
+            Cand x = id == null ? null : by.get(id);
+            if (x != null && x.recent < 0) {
+                x.recent = rank++;
+            }
+        }
+        for (Rec r : all) {
+            if (("MEMO".equals(r.kind) || "MINUTES".equals(r.kind)) && r.instId != null && by.containsKey(r.instId)) {
+                by.get(r.instId).mine = true;
+            }
+        }
+        List<Cand> out = new ArrayList<Cand>(by.values());
+        Collections.sort(out, new Comparator<Cand>() {
+            @Override
+            public int compare(Cand a, Cand b) {
+                if ((a.recent >= 0) != (b.recent >= 0)) {
+                    return a.recent >= 0 ? -1 : 1;
+                }
+                if (a.recent != b.recent) {
+                    return a.recent - b.recent;
+                }
+                if (a.mine != b.mine) {
+                    return a.mine ? -1 : 1;
+                }
+                int d = b.last.compareTo(a.last);
+                return d != 0 ? d : a.name.compareTo(b.name);
+            }
+        });
+        return out.size() > CLARIFY_TOP ? new ArrayList<Cand>(out.subList(0, CLARIFY_TOP)) : out;
     }
 
     /**
@@ -1215,7 +1461,7 @@ public class ArchiveSearchService {
         for (int i = 0; i < matched.size() && i < RANK_TOP; i++) {
             Rec r = matched.get(i);
             String head = nz(r.instName) + (r.label == null || r.label.isEmpty() ? "" : " " + r.label);
-            out.add(new ArchiveLlm.Source(r.id, r.kind, r.date, head, r.text, r.free, r.aiEstimate, r.bank));
+            out.add(new ArchiveLlm.Source(r.id, r.kind, r.date, head, r.text, r.free, r.aiEstimate, r.bank, r.termFrom));
         }
         return out;
     }
@@ -1277,7 +1523,7 @@ public class ArchiveSearchService {
      * 새로 만든다. 질문 해석 결과(기관 id·종류·기간·출처 표시)는 기록 내용이 아니므로 함께 저장한다(이름·질문 글 없음).
      */
     private String answerJson(Ans ans, ArchiveQueryIntent.Intent ix, List<String> toks, List<String> rankTerms, List<Boolean> hits,
-                              int records, int matched, int shown) {
+                              int records, int matched, int shown, List<String> candidateIds, String followOf) {
         Map<String, Object> m = new LinkedHashMap<String, Object>();
         // 순위 낱말은 글이 아니라 '질문 낱말 목록에서의 자리 번호'로만 저장한다(낱말 글을 또 남기지 않는다) + 숫자 세 개. 다시 열 때 같은 질문에서 낱말을 되찾아 낱말 표시·발췌·개수를 복원한다.
         List<Object> idx = new ArrayList<Object>();
@@ -1300,6 +1546,12 @@ public class ArchiveSearchService {
         }
         m.put("sentences", ss);
         m.put("intent", ix == null ? null : ix.storeView());
+        if (candidateIds != null && !candidateIds.isEmpty()) {
+            m.put("candidate_ids", candidateIds);   // 기관 id 만 — 이름·기록 글 없음
+        }
+        if (followOf != null) {
+            m.put("follow_of", followOf);
+        }
         try {
             return om.writeValueAsString(m);
         } catch (Exception e) {
@@ -1329,6 +1581,8 @@ public class ArchiveSearchService {
             c.put("label", r.label);
             c.put("ai_estimate", Boolean.valueOf(r.aiEstimate));
             c.put("source_url", r.sourceUrl);
+            c.put("term_from", r.termFrom);
+            c.put("term_to", r.termTo);
             citations.add(c);
             citedById.put(r.id, r);
         }
@@ -1351,7 +1605,7 @@ public class ArchiveSearchService {
         answer.put("ai_generated", Boolean.valueOf("LLM".equals(ans.mode)));
         answer.put("reopened_from", ans.reopenedFrom);
         answer.put("sentences", sentences);
-        answer.put("message", "NOT_FOUND".equals(ans.mode) ? NOT_FOUND_MESSAGE : null);
+        answer.put("message", "NOT_FOUND".equals(ans.mode) ? NOT_FOUND_MESSAGE : "CLARIFY".equals(ans.mode) ? CLARIFY_MESSAGE : null);
         answer.put("fallback_cd", "DEMO_HIDDEN".equals(fallbackDb) ? null : fallbackDb);   // L-4 — 거부 이유로 예시 답의 존재를 알리지 않는다
         answer.put("model", "LLM".equals(ans.mode) ? ans.model : null);
         answer.put("ai_estimate_inputs", Boolean.valueOf("LLM".equals(ans.mode) && ans.aiEstimateInputs));
@@ -1501,6 +1755,9 @@ public class ArchiveSearchService {
         } else {
             out.put("counts", map("records", null, "matched", Integer.valueOf(cited.size()), "shown", Integer.valueOf(cited.size())));
         }
+        if ("CLARIFY".equals(ans.mode)) {
+            out.put("clarify", map("need", "INSTITUTION", "candidates", new ArrayList<Object>()));
+        }
         return out;
     }
 
@@ -1553,6 +1810,13 @@ public class ArchiveSearchService {
             return none;
         }
         String mode = a.path("mode").asText("");
+        if ("CLARIFY".equals(mode)) {
+            return new Ans("CLARIFY", new ArrayList<Sent>(), null);   // 되물음을 다시 열면 문구만 — 후보는 다시 내지 않는다
+        }
+        JsonNode si = a.path("intent");
+        String sFrom = si.path("date_from").isTextual() ? si.path("date_from").asText() : null;
+        String sTo = si.path("date_to").isTextual() ? si.path("date_to").asText() : null;
+        String sLabel = si.path("period_label").isTextual() ? si.path("period_label").asText() : null;
         List<Sent> kept = new ArrayList<Sent>();
         if ("DEMO".equals(mode)) {
             ArchiveDemoAnswers.Item item = demo.available() ? demo.byPreset(a.path("preset_id").asText(null)) : null;
@@ -1606,7 +1870,8 @@ public class ArchiveSearchService {
             }
             // LLM 답 문장은 저장하지 않으므로(옛 기록에 text 가 있어도 쓰지 않는다) EXTRACT 와 같이 지금 권한으로 발췌를 새로 만든다.
             // 금고 약정·사업계획은 처음 답과 같은 extractText(짧은 한 줄이라 통째로)를 쓴다.
-            kept.add(new Sent(extractText(byId.get(refs.get(0)), toks), refs));
+            Rec first = byId.get(refs.get(0));
+            kept.add(new Sent(selectionLead(first, sFrom, sTo, sLabel) + extractText(first, toks), refs));
         }
         if (kept.isEmpty()) {
             return none;

@@ -604,3 +604,84 @@ test('nav.js: 공통 도구 › 검색·AI 에는 기관 아카이브 검색 하
   assert.ok(!s[0].pending && !s[0].tag);
   assert.ok(!tools.items.some(function (i) { return i.key === 'knowledge' || i.label === 'AI 대화' || i.label === '지식 검색'; }));
 });
+
+// ── 12-21 대기 문구(10초 이후 초 표시) ──
+test('waitText: 3초 미만 기록 찾는 중, 10초 미만 답 만드는 중, 이상은 초를 센다', function () {
+  assert.strictEqual(archive.LONG_MS, 10000);
+  assert.strictEqual(archive.waitText(0), archive.WAIT_TEXT);
+  assert.strictEqual(archive.waitText(2999), archive.WAIT_TEXT);
+  assert.strictEqual(archive.waitText(3000), archive.SLOW_TEXT);
+  assert.strictEqual(archive.waitText(9999), archive.SLOW_TEXT);
+  assert.strictEqual(archive.waitText(10000), 'AI가 답을 쓰고 있습니다 · 10초');
+  assert.strictEqual(archive.waitText(27400), 'AI가 답을 쓰고 있습니다 · 27초');
+});
+
+test('대기 배선: 1초 setInterval 이 .ar-wait 글자만 바꾸고, clearWait 는 clearInterval, aria-live 는 대기 줄에 없다', function () {
+  assert.ok(/waitTimer = setInterval\(function \(\) \{[\s\S]*?\.textContent = archive\.waitText\(Date\.now\(\) - turn\.at\)[\s\S]*?\}, 1000\)/.test(SRC));
+  assert.ok(/function clearWait\(\) \{ if \(waitTimer\) \{ clearInterval\(waitTimer\)/.test(SRC));
+  assert.ok(/class="ar-a ar-wait" aria-busy="true"/.test(SRC) && !/ar-wait[^'\n]*aria-live/.test(SRC));
+});
+
+// ── 12-21 후속 질문(CLARIFY) ──
+const CLR = { query_id: 'Q9', question: '작년 금고 약정', answer: { mode: 'CLARIFY', message: '어느 기관인가요?', sentences: [] },
+  clarify: { need: 'INSTITUTION', candidates: [{ institution_id: 'I1', institution_name: '한국부동산원' }, { institution_id: 'I2', institution_name: '<b>서울</b>시' }] }, counts: { records: 9, matched: 4 } };
+
+test('buildBody: follow_of 는 있을 때만, follow_institution_id 는 follow_of 와 함께만', function () {
+  assert.deepStrictEqual(archive.buildBody({ question: '한국부동산원', followOf: 'Q9', followInstitutionId: 'I1' }), { question: '한국부동산원', follow_of: 'Q9', follow_institution_id: 'I1' });
+  assert.deepStrictEqual(archive.buildBody({ question: '부동산원', followOf: 'Q9' }), { question: '부동산원', follow_of: 'Q9' });
+  assert.deepStrictEqual(archive.buildBody({ question: 'q', followInstitutionId: 'I1' }), { question: 'q' });
+});
+
+test('answerHtml(CLARIFY): 문구 + 후보 단추(최대 5, 이름 이스케이프, 서버 순서), 되묻는 턴이 지난 뒤(noPick)에는 문구만', function () {
+  const h = archive.answerHtml(CLR, '', false);
+  assert.ok(h.indexOf('어느 기관인가요?') >= 0 && h.indexOf('class="ar-nf"') >= 0);
+  assert.strictEqual((h.match(/class="ar-pre ar-pick"/g) || []).length, 2);
+  assert.ok(h.indexOf('data-inst="I1"') < h.indexOf('data-inst="I2"'));
+  assert.ok(h.indexOf('<b>서울') < 0 && h.indexOf('&lt;b&gt;서울&lt;/b&gt;시') >= 0);
+  assert.ok(h.indexOf('ar-chip') < 0 && h.indexOf('ar-mh') < 0 && h.indexOf('ar-cnt') < 0);   // 출처 칩·이름표·건수 줄 없음
+  const many = { answer: CLR.answer, clarify: { candidates: [1, 2, 3, 4, 5, 6, 7].map(function (n) { return { institution_id: 'I' + n, institution_name: '기관' + n }; }) } };
+  assert.strictEqual((archive.answerHtml(many, '', false).match(/ar-pick/g) || []).length, 5);
+  const closed = archive.answerHtml(CLR, '', true);
+  assert.ok(closed.indexOf('어느 기관인가요?') >= 0 && closed.indexOf('ar-pick') < 0);
+  const reopened = archive.answerHtml({ answer: { mode: 'CLARIFY', message: '어느 기관인가요?', sentences: [] }, clarify: { candidates: [] } }, '', false);
+  assert.ok(reopened.indexOf('어느 기관인가요?') >= 0 && reopened.indexOf('<button') < 0);
+  assert.ok(archive.answerHtml({ answer: { mode: 'CLARIFY', sentences: [] } }, '', false).indexOf('어느 기관인가요?') >= 0);   // message 없으면 기본 문구
+});
+
+test('modeTag·countsText·liveText·aiStatus: CLARIFY 는 이름표·건수 줄·주의 띠 없이 \'어느 기관인지 되물었습니다\'만', function () {
+  assert.strictEqual(archive.modeTag(CLR), null);
+  assert.strictEqual(archive.countsText(CLR), '');
+  assert.strictEqual(archive.liveText(CLR), '어느 기관인지 되물었습니다');
+  assert.strictEqual(archive.aiStatus('CLARIFY'), null);
+});
+
+test('followOf: 마지막 턴이 이 화면에서 받은 CLARIFY 일 때만 그 query_id, 다시 연 기록·다른 모드·앞 턴은 끊긴다', function () {
+  assert.strictEqual(archive.followOf([{ q: 'a', resp: CLR }]), 'Q9');
+  assert.strictEqual(archive.followOf([{ q: 'a', resp: CLR }, { q: 'b', resp: { query_id: 'Q10', answer: { mode: 'EXTRACT', sentences: [] } } }]), '');
+  assert.strictEqual(archive.followOf([{ q: 'a', resp: CLR, reopened: true }]), '');
+  assert.strictEqual(archive.followOf([{ q: 'a', resp: null }]), '');
+  assert.strictEqual(archive.followOf([]), '');
+  assert.strictEqual(archive.followOf(null), '');
+});
+
+test('clarifyDelay: 되물음 응답 2초 안의 단추 클릭은 남은 시간만큼, 지났거나 모르면 0', function () {
+  assert.strictEqual(archive.clarifyDelay(10000, 10000), 2000);
+  assert.strictEqual(archive.clarifyDelay(10000, 11200), 800);
+  assert.strictEqual(archive.clarifyDelay(10000, 12000), 0);
+  assert.strictEqual(archive.clarifyDelay(10000, 15000), 0);
+  assert.strictEqual(archive.clarifyDelay(0, 15000), 0);
+  assert.strictEqual(archive.clarifyDelay(10000, 9000), 2000);   // 시계가 되감겨도 2초를 넘지 않는다
+});
+
+test('후속 질문 배선: 단추는 기존 ask 단추 id, follow_of 를 싣고, 응답 question 을 말풍선에, 기록 열기·새 대화는 follow 를 끊는다', function () {
+  assert.ok(/ask\(archive\.BTN\.ask, \{ id: pick\.getAttribute\('data-inst'\)/.test(SRC));
+  assert.ok(SRC.indexOf("t.closest('.ar-pick')") > 0 && SRC.indexOf("t.closest('.ar-pick')") < SRC.indexOf("t.closest('.ar-pre')"), '후보 단추를 예시 질문 단추보다 먼저 가른다');
+  assert.ok(/followOf: followOf, followInstitutionId: pick && followOf \? pick\.id : ''/.test(SRC));
+  assert.ok(/followOf = isPreset \? '' : archive\.followOf\(S\.turns\)/.test(SRC));
+  assert.ok(/if \(r\.data\.follow_of && str\(r\.data\.question\)\.trim\(\)\) turn\.q = str\(r\.data\.question\)\.trim\(\)/.test(SRC));
+  assert.ok(/archive\.clarifyDelay\(prev\.doneAt, Date\.now\(\)\)/.test(SRC) && /if \(delay > 0\) setTimeout\(send, delay\)/.test(SRC));
+  assert.ok(/reopened: true/.test(SRC));   // 질문 기록 열기
+  assert.ok(/function newChat\(\) \{[\s\S]*?S\.turns = \[\]/.test(SRC));   // 새 대화는 턴을 비워 follow 대상이 없다
+  assert.ok(!/clarify_pick/.test(SRC), '서버 버튼 id 를 새로 만들지 않는다');
+  assert.ok(/\.ar-pk \{ display:flex;/.test(HTML));
+});

@@ -1325,4 +1325,161 @@ public class ArchiveApiTest {
             간격_상태를_비운다();
         }
     }
+
+    // ── 12-21: 후속 질문(되묻기 CLARIFY)·시점 머리말 ─────────────────────────────
+
+    /** 다른 기관(도봉)의 금고 약정 한 줄 — 계약 92번. 약정 기간 2026-11-24~2029-11-23. */
+    private void contractDobong() {
+        jdbc.update("INSERT INTO INST_BANK_CONTRACT (INSTITUTION_ID, CONTRACT_NO, REV_NO, ACTION_CD, ORIGIN_CD, RANK_CD, BANK_CD, BANK_NAME_ETC,"
+                + " TERM_FROM, TERM_TO, SRC_KIND, SRC_URL, SRC_NO, CHECKED_DATE, NOTE, EDITOR_EMP_NO, EDITOR_NAME, SCREEN_ID, BUTTON_ID, SAVED_AT)"
+                + " VALUES ('dobong', 92, 1, 'SAVE', 'MANUAL', 'FIRST', 'ETC', ?, '2026-11-24', '2029-11-23', 'PRESS', 'https://example.org/news/2',"
+                + " '가상 기사', '2026-11-25', '가상 비고', ?, '가상 편집자', 'seed', 'seed', '2026-11-25T00:00:00+09:00')",
+                BANK, MEMBER);
+    }
+
+    private static String follow(String question, String followOf, String instId) {
+        return "{\"question\":\"" + question + "\",\"follow_of\":\"" + followOf + "\""
+                + (instId == null ? "" : ",\"follow_institution_id\":\"" + instId + "\"") + "}";
+    }
+
+    @Test
+    public void 기관_없이_금고_약정만_물으면_권한을_통과한_기관을_되묻고_인용도_건수도_내지_않는다() throws Exception {
+        userPerm(MEMBER2, "map", 1);
+        contract(1, "SAVE");
+        contractDobong();
+        JsonNode a = searchOk(MEMBER2, q("금고 약정 결과"));
+        assertEquals("CLARIFY", a.path("answer").path("mode").asText());
+        assertEquals(ArchiveSearchService.CLARIFY_MESSAGE, a.path("answer").path("message").asText());
+        assertEquals(0, a.path("answer").path("sentences").size());
+        assertEquals(0, a.path("citations").size());
+        assertEquals(0, a.path("counts").path("matched").asInt());
+        assertEquals("INSTITUTION", a.path("clarify").path("need").asText());
+        assertTrue(a.path("clarify").path("candidates").size() >= 2);
+        String ids = a.path("clarify").path("candidates").toString();
+        assertTrue(ids.contains("\"nowon\"") && ids.contains("\"dobong\""));
+        String qid = a.path("query_id").asText();
+        assertEquals("CLARIFY", jdbc.queryForObject("SELECT ANSWER_MODE FROM ARCHIVE_QUERY WHERE QUERY_ID=?", String.class, qid));
+        assertEquals(0, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE QUERY_ID=? AND ACTION_CD IN ('CITE','LLM_FEED')", qid));
+
+        간격_상태를_비운다();
+        JsonNode list = json(read("/archive/queries", MEMBER2, "history_list"));
+        assertEquals("되물음 행은 내 질문 기록에 나오지 않는다", 0, list.path("items").size());
+        JsonNode reopened = json(read("/archive/queries/" + qid, MEMBER2, "history_open"));
+        assertEquals("CLARIFY", reopened.path("answer").path("mode").asText());
+        assertEquals(0, reopened.path("clarify").path("candidates").size());
+    }
+
+    @Test
+    public void 후속_답으로_기관을_고르면_직전_질문에_기관을_붙여_다시_찾고_이어_답한_기록을_남긴다() throws Exception {
+        userPerm(MEMBER2, "map", 1);
+        contract(1, "SAVE");
+        contractDobong();
+        JsonNode a = searchOk(MEMBER2, q("금고 약정 결과"));
+        String qid = a.path("query_id").asText();
+        String picked = a.path("clarify").path("candidates").get(0).path("institution_id").asText();
+        String pickedName = a.path("clarify").path("candidates").get(0).path("institution_name").asText();
+
+        간격_상태를_비운다();
+        JsonNode b = searchOk(MEMBER2, follow(pickedName, qid, picked));
+        assertFalse("CLARIFY".equals(b.path("answer").path("mode").asText()));
+        assertEquals(picked, b.path("intent").path("institutions").get(0).path("institution_id").asText());
+        assertEquals(qid, b.path("follow_of").asText());
+        assertTrue(b.path("question").asText().startsWith(pickedName + " "));
+        assertTrue(b.path("question").asText().endsWith("금고 약정 결과"));
+        assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='FOLLOW' AND KIND_CD='QUERY' AND REF_KEY=? AND QUERY_ID=?",
+                qid, b.path("query_id").asText()));
+        assertTrue("고른 기관의 금고 약정 줄이 인용된다", b.path("citations").size() >= 1);
+        assertEquals(picked, b.path("citations").get(0).path("institution_id").asText());
+
+        간격_상태를_비운다();   // 이름 글만(단추 없이)으로도 같은 기관이 정해진다
+        JsonNode c = searchOk(MEMBER2, follow(pickedName, qid, null));
+        assertEquals(picked, c.path("intent").path("institutions").get(0).path("institution_id").asText());
+    }
+
+    @Test
+    public void 후속_조건이_맞지_않으면_조용히_새_질문으로_다루고_형식이_틀리면_400이다() throws Exception {
+        userPerm(MEMBER2, "map", 1);
+        userPerm(LEAD2, "map", 1);
+        contract(1, "SAVE");
+        contractDobong();
+        String qid = searchOk(MEMBER2, q("금고 약정 결과")).path("query_id").asText();
+
+        간격_상태를_비운다();
+        assertFalse("후보 밖 기관 id 는 이어 붙이지 않는다", searchOk(MEMBER2, follow("노원구", qid, "zzz-none")).has("follow_of"));
+        간격_상태를_비운다();
+        assertFalse("남의 질의에는 이어 붙이지 않는다(존재도 알리지 않는다)", searchOk(LEAD2, follow("노원구", qid, "nowon")).has("follow_of"));
+        간격_상태를_비운다();
+        assertFalse("종류·내용어가 든 새 질문은 직전 조건을 섞지 않는다", searchOk(MEMBER2, follow("서울특별시 노원구 메모", qid, null)).has("follow_of"));
+        간격_상태를_비운다();
+        MvcResult bad = search(MEMBER2, follow("노원구", "x", null));
+        assertEquals(400, status(bad));
+        assertEquals("BAD_FILTER", json(bad).path("detail").path("code").asText());
+    }
+
+    @Test
+    public void 내_일반_질의를_follow_of로_보내면_이어_붙이지_않고_거절_행위만_남긴다() throws Exception {
+        userPerm(MEMBER2, "map", 1);
+        contract(1, "SAVE");
+        contractDobong();
+        String own = searchOk(MEMBER2, q("노원구 금고 약정 결과")).path("query_id").asText();
+        assertFalse("CLARIFY".equals(jdbc.queryForObject("SELECT ANSWER_MODE FROM ARCHIVE_QUERY WHERE QUERY_ID=?", String.class, own)));
+
+        간격_상태를_비운다();
+        JsonNode r = searchOk(MEMBER2, follow("노원구", own, "nowon"));
+        assertFalse("거절은 응답에 드러내지 않는다", r.has("follow_of"));
+        assertEquals("거절 한 줄(REF_KEY 없음)", 1, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='FOLLOW' AND KIND_CD='QUERY'"
+                + " AND OUTCOME='HIDDEN' AND REF_KEY IS NULL AND ACTOR_EMP_NO=?", MEMBER2));
+    }
+
+    @Test
+    public void 삼십분_지난_되물음에는_이어_붙이지_않고_새_질문으로_다룬다() throws Exception {
+        userPerm(MEMBER2, "map", 1);
+        contract(1, "SAVE");
+        contractDobong();
+        JsonNode a = searchOk(MEMBER2, q("금고 약정 결과"));
+        String qid = a.path("query_id").asText();
+        String picked = a.path("clarify").path("candidates").get(0).path("institution_id").asText();
+        String pickedName = a.path("clarify").path("candidates").get(0).path("institution_name").asText();
+        jdbc.update("UPDATE ARCHIVE_QUERY SET CREATED_AT=? WHERE QUERY_ID=?",
+                com.kbstar.kgi.ggreport.web.support.Times.iso(java.time.Instant.now().minus(java.time.Duration.ofMinutes(31))), qid);
+
+        간격_상태를_비운다();
+        assertFalse("30분 지난 되물음은 이어 붙이지 않는다", searchOk(MEMBER2, follow(pickedName, qid, picked)).has("follow_of"));
+    }
+
+    @Test
+    public void map_권한이_없으면_되묻지_않고_후보도_내지_않으며_되묻기를_끄면_예전_동작이다() throws Exception {
+        userPerm(MEMBER2, "map", 0);
+        contract(1, "SAVE");
+        contractDobong();
+        JsonNode none = searchOk(MEMBER2, q("금고 약정 결과"));
+        assertEquals("NOT_FOUND", none.path("answer").path("mode").asText());
+        assertFalse(none.has("clarify"));
+
+        userPerm(MEMBER2, "map", 1);
+        ReflectionTestUtils.setField(settings, "clarify", false);
+        try {
+            간격_상태를_비운다();
+            JsonNode off = searchOk(MEMBER2, q("금고 약정 결과"));
+            assertFalse("CLARIFY".equals(off.path("answer").path("mode").asText()));
+            assertFalse(off.has("clarify"));
+        } finally {
+            ReflectionTestUtils.setField(settings, "clarify", true);
+        }
+    }
+
+    @Test
+    public void 질문에_기간이_있으면_금고_약정_발췌는_약정_시작_연도를_먼저_밝힌다() throws Exception {
+        userPerm(MEMBER2, "map", 1);
+        contract(1, "SAVE");   // 약정 2026-11-24 ~ 2029-11-23
+        JsonNode b = searchOk(MEMBER2, q("2028년 선정 " + BANK));
+        assertEquals("EXTRACT", b.path("answer").path("mode").asText());
+        String t = b.path("answer").path("sentences").get(0).path("text").asText();
+        assertTrue(t, t.startsWith("2026년 시작 약정 · 2028년에도 유효 — "));
+        assertEquals("2026-11-24", b.path("citations").get(0).path("term_from").asText());
+
+        JsonNode inside = searchOk(MEMBER2, q("2026년 선정 " + BANK));   // 시작 연도가 질문 기간 안이면 '에도 유효'를 붙이지 않는다
+        String t2 = inside.path("answer").path("sentences").get(0).path("text").asText();
+        assertTrue(t2, t2.startsWith("2026년 시작 약정 — "));
+    }
 }

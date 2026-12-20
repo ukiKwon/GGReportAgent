@@ -124,7 +124,12 @@
 
   <select id="selectMyQueries" resultType="ArchiveQuery" flushCache="true">
     SELECT QUERY_ID, QUESTION, ANSWER_MODE, CREATED_AT FROM ARCHIVE_QUERY
-     WHERE EMP_NO = #{empNo} ORDER BY CREATED_AT DESC, QUERY_ID DESC
+     WHERE EMP_NO = #{empNo} AND ANSWER_MODE &lt;&gt; 'CLARIFY' ORDER BY CREATED_AT DESC, QUERY_ID DESC
+  </select>
+
+  <select id="selectMyRecentInstIds" resultType="string" flushCache="true">
+    SELECT F_INST_ID FROM ARCHIVE_QUERY
+     WHERE EMP_NO = #{empNo} AND F_INST_ID IS NOT NULL ORDER BY CREATED_AT DESC, QUERY_ID DESC
   </select>
 
   <select id="selectQuery" resultType="ArchiveQuery" flushCache="true">

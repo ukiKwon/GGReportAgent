@@ -84,7 +84,39 @@
     const x = f || {};
     const b = { question: str(x.question).trim() };
     if (x.presetId) b.preset_id = String(x.presetId);
+    // 후속 질문: 직전 턴이 '어느 기관인가요?'(CLARIFY)였을 때만 그 질의 id 를, 단추로 골랐으면 기관 id 도 싣는다.
+    if (x.followOf) {
+      b.follow_of = String(x.followOf);
+      if (x.followInstitutionId) b.follow_institution_id = String(x.followInstitutionId);
+    }
     return b;
+  };
+
+  // 마지막 턴이 되물음(CLARIFY)이고 이 화면에서 받은 것(질문 기록에서 다시 연 것이 아님)이면 그 query_id, 아니면 ''.
+  archive.followOf = function (turns) {
+    const list = Array.isArray(turns) ? turns : [];
+    const last = list[list.length - 1];
+    if (!last || last.reopened || !last.resp || !last.resp.answer || last.resp.answer.mode !== 'CLARIFY') return '';
+    return str(last.resp.query_id);
+  };
+  // 서버 최소 질문 간격(2초) — 되물음 응답 직후의 단추 클릭은 남은 시간만큼 늦춰 보낸다(ms, 0 이상).
+  archive.CLARIFY_GAP_MS = 2000;
+  archive.clarifyDelay = function (doneAt, now) {
+    if (!(doneAt > 0)) return 0;
+    return Math.max(0, Math.min(archive.CLARIFY_GAP_MS, archive.CLARIFY_GAP_MS - (now - doneAt)));
+  };
+  archive.CLARIFY_MAX = 5;
+  archive.CLARIFY_LIVE = '어느 기관인지 되물었습니다';
+  archive.CLARIFY_TEXT = '어느 기관인가요?';
+  // 후보 기관 단추 — 이름은 esc. 기존 예시 질문 단추 모양(ar-pre)을 쓰고 ar-pick 으로 구분한다. 되묻는 턴이 끝난 뒤(noPick)에는 그리지 않는다.
+  archive.candidatesHtml = function (resp, noPick) {
+    const c = resp && resp.clarify && Array.isArray(resp.clarify.candidates) ? resp.clarify.candidates : [];
+    if (noPick) return '';
+    const rows = c.filter(function (x) { return x && x.institution_id && str(x.institution_name).trim(); }).slice(0, archive.CLARIFY_MAX);
+    if (!rows.length) return '';
+    return '<div class="ar-pk" role="group" aria-label="기관 고르기">' + rows.map(function (x) {
+      return '<button type="button" class="ar-pre ar-pick" data-inst="' + esc(x.institution_id) + '" data-name="' + esc(x.institution_name) + '">' + esc(x.institution_name) + '</button>';
+    }).join('') + '</div>';
   };
 
   // 오류 → 화면 문구. 상태 코드는 싣지 않는다(공통 규칙). 404 는 '없음'과 '권한 밖'을 가리지 않는 한 문구.
@@ -171,6 +203,7 @@
   // 답 머리 이름표(문장 아님). 발췌 → '기록 발췌', AI 답 → 'AI 요약'(모델명은 title). 미리 만든 예시 답(DEMO)·못 찾음은 두지 않는다(null).
   archive.modeTag = function (resp) {
     const a = (resp && resp.answer) || {};
+    if (a.mode === 'CLARIFY') return null;   // 되물음에는 이름표가 없다
     if (!(Array.isArray(a.sentences) && a.sentences.length)) return null;
     if (a.mode === 'LLM') return { text: 'AI 요약', aria: 'AI가 기록을 요약한 답, 출처를 눌러 원문을 확인하세요', title: str(a.model) };
     if (a.mode === 'EXTRACT') return { text: '기록 발췌', aria: '기록에서 그대로 옮긴 답', title: '' };
@@ -238,6 +271,7 @@
 
   // 권한을 통과한 기록만 센 값이다. 권한 밖 기록의 수는 어디에도 없다.
   archive.countsText = function (resp) {
+    if (resp && resp.answer && resp.answer.mode === 'CLARIFY') return '';   // 되물음에는 건수 줄이 없다
     const c = resp && resp.counts;
     if (!c || typeof c.records !== 'number' || c.records <= 0 || !(Number(c.matched) > 0)) return '';   // 0건이면 '찾지 못했습니다' 아래에 건수 줄을 겹치지 않는다
     let t;
@@ -260,6 +294,7 @@
   archive.liveText = function (resp) {
     const r = resp || {};
     const a = r.answer || {};
+    if (a.mode === 'CLARIFY') return archive.CLARIFY_LIVE;
     const cond = intentItems(r.intent).map(function (i) { return i.k + ' ' + i.plain; }).join(', ');
     const tail = cond ? ', 조건 ' + cond : '';
     if (!(Array.isArray(a.sentences) && a.sentences.length)) return '기록에서 찾지 못했습니다' + (tail || '.');
@@ -279,9 +314,10 @@
   }
 
   // 답 한 덩이(문장 + 문장 끝 출처 칩 + 안내 줄). openRid = 지금 오른쪽 패널에 열려 있는 기록 id(칩 강조).
-  archive.answerHtml = function (resp, openRid) {
+  archive.answerHtml = function (resp, openRid, noPick) {
     const r = resp || {};
     const a = r.answer || {};
+    if (a.mode === 'CLARIFY') return '<p class="ar-nf">' + esc(a.message || archive.CLARIFY_TEXT) + '</p>' + archive.candidatesHtml(r, noPick);
     const byId = Object.create(null);
     (Array.isArray(r.citations) ? r.citations : []).forEach(function (c) { if (c && c.cite_id != null) byId[String(c.cite_id)] = c; });
     const sents = Array.isArray(a.sentences) ? a.sentences : [];
@@ -394,11 +430,19 @@
   let S = null;      // 화면 상태(사람이 바뀌면 새로 만든다)
   let seq = 0;       // 겹친 질문 중 마지막 것만
   let recSeq = 0;    // 겹친 패널 열기 중 마지막 것만
-  let waitTimer = 0; // 질문 뒤 3초 넘게 응답이 없으면 대기 문구를 바꾸는 타이머
+  let waitTimer = 0; // 질문을 보낸 동안 1초마다 대기 문구를 갱신하는 타이머(setInterval)
   archive.SLOW_MS = 3000;
+  archive.LONG_MS = 10000;
   archive.WAIT_TEXT = '기록을 찾는 중…';
   archive.SLOW_TEXT = '답을 만드는 중…';
-  function clearWait() { if (waitTimer) { clearTimeout(waitTimer); waitTimer = 0; } }
+  // 경과 시간(ms)에 맞는 대기 문구: 3초 미만 / 10초 미만 / 이상은 초를 센다.
+  archive.waitText = function (ms) {
+    const n = Number(ms) || 0;
+    if (n < archive.SLOW_MS) return archive.WAIT_TEXT;
+    if (n < archive.LONG_MS) return archive.SLOW_TEXT;
+    return 'AI가 답을 쓰고 있습니다 · ' + Math.floor(n / 1000) + '초';
+  };
+  function clearWait() { if (waitTimer) { clearInterval(waitTimer); waitTimer = 0; } }
   function el(id) { return typeof document !== 'undefined' ? document.getElementById(id) : null; }
   function whoNow() { try { return String((root.store.loadSession() || {}).emp || ''); } catch (e) { return ''; } }
   function serverOk() { try { return !!(root.store && root.store.isServerMode()) && !!whoNow(); } catch (e) { return false; } }
@@ -460,9 +504,10 @@
       log.innerHTML = '<p class="ar-empty">아직 질문이 없습니다.</p>';
       return;
     }
-    log.innerHTML = S.turns.map(function (t) {
+    const lastIdx = S.turns.length - 1;
+    log.innerHTML = S.turns.map(function (t, i) {
       return '<div class="ar-q">' + esc(t.q) + '</div>' + (t.resp ? archive.intentHtml(t.resp.intent) : '') +
-        (t.resp ? '<div class="ar-a">' + archive.answerHtml(t.resp, S.rid) + '</div>' : '<div class="ar-a ar-wait" aria-busy="true">' + (t.slow ? archive.SLOW_TEXT : archive.WAIT_TEXT) + '</div>');
+        (t.resp ? '<div class="ar-a">' + archive.answerHtml(t.resp, S.rid, i !== lastIdx || !!t.reopened) + '</div>' : '<div class="ar-a ar-wait" aria-busy="true">' + esc(archive.waitText(Date.now() - (t.at || Date.now()))) + '</div>');
     }).join('');
     log.scrollTop = log.scrollHeight;
   }
@@ -547,36 +592,46 @@
     if (!ok) msg('기관 상세를 열 권한이 없습니다.', true);
   }
 
-  function ask(button) {
+  // pick: 후보 기관 단추로 되물음에 답할 때 { id, name } — 질문은 기관 이름, 입력칸은 건드리지 않는다.
+  function ask(button, pick) {
     if (!S || S.sending) return;
     const input = el('ar-input');
-    const q = input.value.trim();
+    const q = pick ? str(pick.name).trim() : input.value.trim();
     if (!archive.canAsk({ text: q, sending: S.sending })) { syncSend(); return; }
     if (!serverOk()) { msg(archive.errorText(0, ''), true); return; }
     msg('', false); fmsg(''); live(''); clearAiBand();
     const st = S, my = ++seq;
-    const body = archive.buildBody({ question: q, presetId: button === archive.BTN.preset ? S.presetId : '' });
-    const turn = { q: q, resp: null };
+    const isPreset = button === archive.BTN.preset;
+    const prev = S.turns[S.turns.length - 1];
+    const followOf = isPreset ? '' : archive.followOf(S.turns);   // 마지막 턴이 되물음이면 입력칸에 이름을 직접 쳐도 follow_of 만 싣는다
+    const body = archive.buildBody({ question: q, presetId: isPreset ? S.presetId : '', followOf: followOf, followInstitutionId: pick && followOf ? pick.id : '' });
+    const delay = pick && followOf && prev ? archive.clarifyDelay(prev.doneAt, Date.now()) : 0;
+    const turn = { q: q, resp: null, at: Date.now() };
     S.turns.push(turn);
     S.sending = true;
-    input.value = '';
+    if (!pick) input.value = '';
     if (S.side) { recSeq += 1; S.side = null; S.rid = ''; S.opener = null; paintSide(); }
     paintLog(); syncSend();
     clearWait();
-    waitTimer = setTimeout(function () {
-      waitTimer = 0;
-      if (S !== st || my !== seq || turn.resp) return;
-      turn.slow = true;
+    waitTimer = setInterval(function () {
+      if (S !== st || my !== seq || turn.resp) { clearWait(); return; }
       const w = el('ar-log') && el('ar-log').querySelector ? el('ar-log').querySelector('.ar-wait') : null;
-      if (w) w.textContent = archive.SLOW_TEXT;
-    }, archive.SLOW_MS);
-    api('POST', '/archive/search', button, body).then(function (r) {
+      if (w) w.textContent = archive.waitText(Date.now() - turn.at);   // 글자만 바꾼다 — aria-live 는 없다
+    }, 1000);
+    function send() {
+      if (S !== st || my !== seq) return;   // 기다리는 사이 [새 대화]·화면 해제로 무효가 됐으면 보내지 않는다
+      api('POST', '/archive/search', button, body).then(onDone);
+    }
+    if (delay > 0) setTimeout(send, delay); else send();
+    function onDone(r) {
       if (S !== st) return;
       if (my !== seq) return;   // [새 대화]·화면 해제로 무효가 된 옛 응답은 sending·화면을 건드리지 않는다(sending 은 마지막 요청만 쥔다)
       clearWait();
       st.sending = false;
       if (r.ok && r.data && r.data.answer) {
         turn.resp = r.data;
+        turn.doneAt = Date.now();
+        if (r.data.follow_of && str(r.data.question).trim()) turn.q = str(r.data.question).trim();   // 실제로 찾은 질문(기관 이름 + 직전 질문)
         st.qid = str(r.data.query_id);
         const a = r.data.answer || {};
         st.aiCode = a.mode === 'EXTRACT' && archive.aiStatus(a.fallback_cd) ? str(a.fallback_cd) : '';   // 가장 최근 답만
@@ -586,11 +641,11 @@
       } else {
         st.turns.splice(st.turns.indexOf(turn), 1);   // 낙관적으로 그린 질문을 되돌린다
         paintLog();
-        if (!input.value) input.value = q;             // 쓰던 글을 입력칸에 되돌린다
+        if (!pick && !input.value) input.value = q;    // 쓰던 글을 입력칸에 되돌린다(단추로 고른 기관 이름은 입력칸에 넣지 않는다)
         report(r.status, archive.errCode(r.data), 'search');
         syncSend();
       }
-    });
+    }
   }
 
   function openQuery(qid) {
@@ -601,7 +656,7 @@
     api('GET', '/archive/queries/' + encodeURIComponent(qid), archive.BTN.histOpen).then(function (r) {
       if (S !== st || my !== seq) return;
       if (!(r.ok && r.data && r.data.answer)) { report(r.status, archive.errCode(r.data), 'history'); return; }
-      st.turns = [{ q: str(r.data.question), resp: r.data }];
+      st.turns = [{ q: str(r.data.question), resp: r.data, reopened: true }];   // reopened: 다시 연 되물음은 후속 질문으로 잇지 않는다(follow 끊김)
       st.qid = str(r.data.query_id || qid);
       if (st.side) { recSeq += 1; st.side = null; st.rid = ''; st.opener = null; paintSide(); }
       paintLog(); paintHist(); syncSend();
@@ -634,6 +689,11 @@
       }
       const hi = t.closest('.ar-hi');
       if (hi) { openQuery(hi.getAttribute('data-qid')); return; }
+      const pick = t.closest('.ar-pick');
+      if (pick) {
+        if (S && !S.sending) ask(archive.BTN.ask, { id: pick.getAttribute('data-inst') || '', name: pick.getAttribute('data-name') || '' });
+        return;
+      }
       const pre = t.closest('.ar-pre');
       if (pre && S && !S.sending) {
         S.presetId = pre.getAttribute('data-pid') || '';

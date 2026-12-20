@@ -20,7 +20,9 @@ import java.util.Locale;
  *       함께 발췌 답으로 대체한다(켜기는 P1 조건 N-2~N-6 반영 + security 재검토 뒤). 빈이 없거나 READY 가 아니면 LLM_OFF. 내부망 신호에서는 강제로 끈다.</li>
  *   <li>{@code require-verified}: true 면 앞단 인증이 넘긴 사번({@code getRemoteUser})일 때만 쓴다 — X-Emp-No 자기신고는 403 VERIFIED_REQUIRED(security 권장 10).
  *       내부망 신호에서는 false 로 설정돼 있어도 <b>강제로 true</b>(security N-1) — false 는 MySQL·H2 로컬·시연 PC 에서만 통한다.</li>
- *   <li>{@code min-interval-ms}: 같은 사번의 검색 최소 간격. 넘기면 429(security L-2). 0 이면 끔.</li>
+ *   <li>{@code llm-keep-alive}: 모델을 메모리에 두는 시간("30m"·"-1m"). 비면 보내지 않는다(Ollama 기본 5분). {@code llm-num-predict}: 출력 토큰 상한(0=없음, 64~1024).
+ *       {@code llm-warmup}: 기동 직후 모델 예열 1회(llm 이 켜졌을 때만). {@code clarify}: 기관 없이 금고 약정·사업계획만 물으면 '어느 기관인가요?'로 되묻기(기본 true).</li>
+ *   <li>{@code min-interval-ms}:같은 사번의 검색 최소 간격. 넘기면 429(security L-2). 0 이면 끔.</li>
  * </ul>
  */
 @Component
@@ -52,6 +54,14 @@ public class ArchiveSettings {
     private int llmCooldownSeconds;
     @Value("${ggreport.archive.llm-top:6}")
     private int llmTop;
+    @Value("${ggreport.archive.llm-keep-alive:}")
+    private String llmKeepAlive;
+    @Value("${ggreport.archive.llm-num-predict:0}")
+    private int llmNumPredict;
+    @Value("${ggreport.archive.llm-warmup:false}")
+    private boolean llmWarmup;
+    @Value("${ggreport.archive.clarify:true}")
+    private boolean clarify;
     @Value("${spring.datasource.url:}")
     private String datasourceUrl;
     @Value("${spring.datasource.jndi-name:}")
@@ -113,4 +123,15 @@ public class ArchiveSettings {
     public int getLlmCooldownSeconds() { return Math.max(0, Math.min(600, llmCooldownSeconds)); }
     /** 모델에 보내는 기록 수 — 1~10. */
     public int getLlmTop() { return Math.max(1, Math.min(10, llmTop)); }
+    /** 모델을 메모리에 두는 시간(Ollama keep_alive) — "30m"·"2h"·"-1m"(계속) 꼴만. 비었거나 꼴이 틀리면 ""(보내지 않음 = Ollama 기본 5분). */
+    public String getLlmKeepAlive() {
+        String v = llmKeepAlive == null ? "" : llmKeepAlive.trim();
+        return com.kbstar.kgi.ggreport.web.llm.OllamaLlmClient.KEEP_ALIVE.matcher(v).matches() ? v : "";
+    }
+    /** AI 답 출력 토큰 상한 — 0(보내지 않음) 또는 64~1024. */
+    public int getLlmNumPredict() { return llmNumPredict <= 0 ? 0 : Math.max(64, Math.min(1024, llmNumPredict)); }
+    /** 서버 기동 직후 모델 예열 1회 — llm 이 꺼졌으면(내부망 신호 포함) 항상 거짓. 코드 기본 꺼짐. */
+    public boolean isLlmWarmup() { return llm && llmWarmup; }
+    /** 기관 없이 금고 약정·사업계획만 물으면 '어느 기관인가요?'로 되묻는다. false 면 예전처럼 최근 순 보기. */
+    public boolean isClarify() { return clarify; }
 }

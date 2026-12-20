@@ -837,7 +837,11 @@ LLM 어댑터(Task 4.4, **문의 1·6 회신 대기**)가 필요하고, `package
 | `llm-model` | (빈 값) | AI 답 모델. 비면 `ggreport.llm.ollama.model`. 허용 목록 밖이면 `LLM_OFF` |
 | `llm-deadline-ms` | 60000 | AI 호출 마감. 5,000~120,000으로 조임 |
 | `llm-cooldown-seconds` | 10 | 같은 사번의 AI 호출 최소 간격(초). 0~600 |
-| `llm-top` | 6 | 모델에 보내는 기록 수. 1~10 |
+| `llm-top` | 6 (권장 4) | 모델에 보내는 기록 수. 1~10. 기록 6건 답이 44.7초, 1건이 18.1초로 재서 시연 PC는 4 권장 |
+| `llm-keep-alive` | (빈 값, 권장 `30m`) | 모델을 메모리에 두는 시간(Ollama `keep_alive`). `30m`·`2h`·`-1m`(계속) 꼴만, 틀리면 보내지 않음(Ollama 기본 5분). 쉬었다 물어도 모델 적재(+약 26초)가 다시 붙지 않게 한다. 메모리가 모자라면 낮춘다 |
+| `llm-warmup` | false (권장 `true`) | 서버 기동 직후 모델 예열 1회. `llm=true`일 때만 동작. 예열 중(약 30초)의 질문은 LLM_BUSY → 발췌 답 |
+| `llm-num-predict` | 0 (권장 400) | AI 답 출력 토큰 상한(0=없음, 64~1024). 너무 낮으면 잘림 → "AI 연결 오류" 띠. 로그 `local-llm stats`의 `out-tokens`로 확인 |
+| `clarify` | true | 기관 없이 금고 약정·사업계획만 물으면 '어느 기관인가요?'로 되묻는다(후보 2곳 이상일 때). false면 예전처럼 최근 순 보기 |
 | `require-verified` | true | true면 앞단 인증 사번만 허용(X-Emp-No 자기신고는 403). 내부망 신호면 false를 줘도 강제 true |
 | `min-interval-ms` | 2000 | 같은 사번의 검색 최소 간격. 넘기면 429. 0이면 끔(최대 60,000) |
 | `memo-cap` / `plan-cap` | 1000 / 3000 | 검색 한 번에 모으는 메모·사업계획 수 상한(최대 5000 / 10000) |

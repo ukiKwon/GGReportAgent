@@ -72,6 +72,30 @@ public class ArchiveSettingsTest {
     }
 
     @Test
+    public void keep_alive는_꼴이_맞을_때만_쓰고_num_predict는_범위로_조이며_예열은_llm이_켜졌을_때만_된다() {
+        ArchiveSettings s = new ArchiveSettings();
+        assertEquals("", s.getLlmKeepAlive());
+        ReflectionTestUtils.setField(s, "llmKeepAlive", "30m");
+        assertEquals("30m", s.getLlmKeepAlive());
+        ReflectionTestUtils.setField(s, "llmKeepAlive", "abc");
+        assertEquals("", s.getLlmKeepAlive());
+        ReflectionTestUtils.setField(s, "llmKeepAlive", "-1m");
+        assertEquals("-1m", s.getLlmKeepAlive());
+        ReflectionTestUtils.setField(s, "llmNumPredict", 10);
+        assertEquals(64, s.getLlmNumPredict());
+        ReflectionTestUtils.setField(s, "llmNumPredict", 5000);
+        assertEquals(1024, s.getLlmNumPredict());
+        ReflectionTestUtils.setField(s, "llmNumPredict", 0);
+        assertEquals(0, s.getLlmNumPredict());
+        ReflectionTestUtils.setField(s, "llmWarmup", true);
+        assertFalse("llm 이 꺼져 있으면 예열도 없다", s.isLlmWarmup());
+        ReflectionTestUtils.setField(s, "llm", true);
+        assertTrue(s.isLlmWarmup());
+        ReflectionTestUtils.setField(s, "clarify", true);
+        assertTrue(s.isClarify());
+    }
+
+    @Test
     public void 꺼진_채_시작하고_간격은_범위_안으로_조인다() {
         ArchiveSettings s = new ArchiveSettings();
         assertFalse(s.isEnabled());

@@ -246,4 +246,71 @@ public class ArchiveLlmTest {
         assertTrue(o.aiEstimateInputs);
         assertEquals(Arrays.asList("MEMO~a", "SELC~a~1~1"), o.fed);
     }
+
+    // ── 12-21: 시점 왜곡 검증·프롬프트·예열 ─────────────────────────────────────
+
+    private static ArchiveLlm.Source term(String termFrom) {
+        return new ArchiveLlm.Source("SELC~a", "SELECTION", "2023-03-12", "국민연금공단",
+                "국민연금공단 금고 약정 — 우리은행(1금고), 기간 2023-03-12~2026-03-11", null, false, "우리은행", termFrom);
+    }
+
+    private ArchiveLlm.Prompt prompt(ArchiveLlm.Source s) {
+        ArchiveLlm.Prompt pr = llm.build("작년 금고 약정", Collections.singletonList(s), 8000);
+        pr.baseYear = 2026;
+        return pr;
+    }
+
+    @Test
+    public void 약정_시작_연도가_아닌_해를_선정_시점으로_말한_문장은_버린다() {
+        ArchiveLlm.Prompt pr = prompt(term("2023-03-12"));
+        List<String> refs = Collections.singletonList("SELC~a");
+        assertFalse(ArchiveLlm.timeClaimOk("작년 국민연금공단의 금고로 우리은행이 선정되어 약정 기간은 2023-03-12부터 2026-03-11까지입니다", refs, pr));
+        assertTrue(ArchiveLlm.timeClaimOk("우리은행 약정은 2023-03-12에 시작해 작년에도 유효했습니다", refs, pr));
+        assertFalse(ArchiveLlm.timeClaimOk("2025년에 우리은행이 선정되었습니다", refs, pr));
+        assertTrue(ArchiveLlm.timeClaimOk("2023년에 우리은행과 체결했습니다", refs, pr));
+    }
+
+    @Test
+    public void 시작일을_모르는_줄은_어떤_해도_시작_연도로_치지_않고_금고_약정이_아닌_인용은_검사하지_않는다() {
+        ArchiveLlm.Prompt unknown = prompt(term(null));
+        assertFalse(ArchiveLlm.timeClaimOk("올해 우리은행이 선정되었습니다", Collections.singletonList("SELC~a"), unknown));
+        ArchiveLlm.Prompt memo = llm.build(Q, Collections.singletonList(src("MEMO~a", BODY)), 8000);
+        memo.baseYear = 2026;
+        assertTrue(ArchiveLlm.timeClaimOk("작년 기준금리가 선정되었습니다", Collections.singletonList("MEMO~a"), memo));
+    }
+
+    @Test
+    public void 질문_기간이_있으면_프롬프트에_기간_줄과_약정_시작_머리를_넣는다() {
+        ArchiveLlm.Prompt p = llm.build("작년 금고 약정", Collections.singletonList(term("2023-03-12")), 8000, "2025-01-01", "2025-12-31");
+        assertTrue(p.user.contains("<<질문 기간 #"));
+        assertTrue(p.user.contains("[S1] 약정 시작 2023-03-12 · 금고 약정"));
+        ArchiveLlm.Prompt bad = llm.build("작년 금고 약정", Collections.singletonList(term("2023-03-12")), 8000, "2025-1-1", "2025-12-31");
+        assertFalse(bad.user.contains("<<질문 기간 #"));
+        ArchiveLlm.Prompt unknown = llm.build("금고 약정", Collections.singletonList(term(null)), 8000);
+        assertTrue(unknown.user.contains("[S1] 약정 시작일 미상 · 금고 약정"));
+    }
+
+    @Test
+    public void 예열은_준비된_때만_출력_1토큰으로_한_번_부르고_관문을_해제한다() {
+        when(client.defaultModel()).thenReturn("m");
+        doThrow(new LlmCallException(LlmCallException.TRUNCATED, 200)).when(client).draft(any(String.class), any(LlmRequest.class));
+        llm.warmUp();
+        ArgumentCaptor<LlmRequest> cap = ArgumentCaptor.forClass(LlmRequest.class);
+        verify(client, times(1)).draft(any(String.class), cap.capture());
+        assertEquals(1, cap.getValue().getNumPredict());
+        verify(drafts, times(1)).release();
+    }
+
+    @Test
+    public void 예열은_준비되지_않았거나_관문이_차_있으면_부르지_않는다() {
+        when(client.defaultModel()).thenReturn("m");
+        when(client.state()).thenReturn(OllamaGuard.State.OFF);
+        llm.warmUp();
+        verify(drafts, never()).tryGateOnly();
+        when(client.state()).thenReturn(OllamaGuard.State.READY);
+        when(drafts.tryGateOnly()).thenReturn(false);
+        llm.warmUp();
+        verify(client, never()).draft(any(String.class), any(LlmRequest.class));
+        verify(drafts, never()).release();
+    }
 }

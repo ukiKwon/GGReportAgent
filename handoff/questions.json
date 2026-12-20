@@ -13068,6 +13068,22 @@
       "source": "manual-backfill",
       "status": "answered",
       "answer": "권장 ⓐ 예시 질문은 미리 만든 답 유지(demo-answers=true), 나머지만 AI"
+    },
+    {
+      "id": "Q-2026-12-21-ai-wait",
+      "summary": "AI 답 대기 방식",
+      "askedAt": "2026-12-21",
+      "source": "manual-backfill",
+      "status": "answered",
+      "answer": "ⓑ AI 답이 올 때까지 기다림(경과 시간 표시) + 모델 미리 불러오기 요청"
+    },
+    {
+      "id": "Q-2026-12-21-lastyear",
+      "summary": "작년 금고 선정 결과의 범위",
+      "askedAt": "2026-12-21",
+      "source": "manual-backfill",
+      "status": "answered",
+      "answer": "ⓑ 작년에 유효했던 약정 모두, 시작 연도 밝힘. 기관 특정 안 되면 후속 질문(multi-turn)"
     }
   ]
 }

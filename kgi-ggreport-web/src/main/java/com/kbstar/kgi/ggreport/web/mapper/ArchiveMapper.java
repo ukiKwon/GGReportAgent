@@ -66,6 +66,9 @@ public interface ArchiveMapper {
     /** 내 질문(최근 순). 사번은 WHERE 에만 쓴다. */
     List<ArchiveQuery> selectMyQueries(@Param("empNo") String empNo, RowBounds rows);
 
+    /** 내 최근 질문의 기관 id(최근 순, 중복 포함) — 되물음 후보 순서용. 사번은 WHERE 에만 쓴다. */
+    List<String> selectMyRecentInstIds(@Param("empNo") String empNo, RowBounds rows);
+
     ArchiveQuery selectQuery(@Param("queryId") String queryId);
 
     /** 이 질의가 이 사번 것인가(패널의 query_id 연결용). */

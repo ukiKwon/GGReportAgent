@@ -52,6 +52,9 @@ public class OllamaLlmClient implements DisposableBean {
     static final int PROBE_MS = 2_000;
     static final int PROBE_MAX_BODY = 65_536;
 
+    /** keep_alive 허용 꼴 — 숫자+단위(s·m·h) 또는 계속 유지 "-1m". 그 밖은 보내지 않는다. */
+    public static final java.util.regex.Pattern KEEP_ALIVE = java.util.regex.Pattern.compile("-1m|[0-9]{1,4}[smh]");
+
     /** 상태 조회 결과 — 설치 목록 자체는 내보내지 않는다. */
     public static final class Probe {
         private final boolean reachable;
@@ -246,11 +249,17 @@ public class OllamaLlmClient implements DisposableBean {
         if (thinkOff || thinkOffModels.contains(name)) {
             body.put("think", false);
         }
+        if (req.getKeepAlive() != null && KEEP_ALIVE.matcher(req.getKeepAlive()).matches()) {
+            body.put("keep_alive", req.getKeepAlive());
+        }
         ObjectNode opt = body.putObject("options");
         opt.put("temperature", req.getTemperature());
         opt.put("seed", 0);
         if (numCtx > 0) {
             opt.put("num_ctx", numCtx);
+        }
+        if (req.getNumPredict() > 0) {
+            opt.put("num_predict", req.getNumPredict());
         }
         try {
             return json.writeValueAsBytes(body);
@@ -282,6 +291,10 @@ public class OllamaLlmClient implements DisposableBean {
         if (root == null || !root.isObject() || root.hasNonNull("error")) {
             throw new LlmCallException(LlmCallException.BAD_OUTPUT, status);
         }
+        LOG.info("local-llm stats load-ms={} prompt-tokens={} prompt-ms={} out-tokens={} out-ms={}",
+                root.path("load_duration").asLong(0) / 1_000_000L, root.path("prompt_eval_count").asInt(0),
+                root.path("prompt_eval_duration").asLong(0) / 1_000_000L, root.path("eval_count").asInt(0),
+                root.path("eval_duration").asLong(0) / 1_000_000L);
         if ("length".equals(root.path("done_reason").asText(""))) {   // 출력이 잘림 — 반쪽 JSON 을 쓰지 않는다
             throw new LlmCallException(LlmCallException.TRUNCATED, status);
         }
