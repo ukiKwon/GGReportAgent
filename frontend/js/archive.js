@@ -231,7 +231,8 @@
   // ── 질문 해석 칩 ─────────────────────────────────────────────────────
   // 서버가 질문에서 읽은 조건(intent). 누르는 부품이 아니다. source 가 NONE 인 차원은 그리지 않고, 0건이어도 보인다.
   // 반환: [{ k, plain, html, title }] — 칩 마크업과 낭독 문장이 같은 목록을 쓴다.
-  function intentItems(it) {
+  // skipInst: 되물음(CLARIFY) 턴 — 기관을 아직 못 정했으므로 기관 칩은 그리지 않는다(종류·기간 등만).
+  function intentItems(it, skipInst) {
     if (!it || typeof it !== 'object') return [];
     const src = it.source && typeof it.source === 'object' ? it.source : {};
     const out = [];
@@ -239,7 +240,8 @@
     const kinds = (Array.isArray(it.kinds) ? it.kinds : []).map(function (k) { return archive.kindLabel(k); });
     const own = function (s) { return s === 'FILTER' ? '직접 고른 조건' : ''; };
     const unmatched = str(it.unmatched_institution).trim();
-    if (src.institution && src.institution !== 'NONE' && insts.length) out.push({ k: '기관', plain: insts.join(', '), html: esc(insts.join(', ')), title: own(src.institution) });
+    if (skipInst) { /* 기관 칩 없음 */ }
+    else if (src.institution && src.institution !== 'NONE' && insts.length) out.push({ k: '기관', plain: insts.join(', '), html: esc(insts.join(', ')), title: own(src.institution) });
     else if (unmatched) out.push({ k: '기관', plain: unmatched + ' (찾지 못함)', html: esc(unmatched) + ' <span class="x">(찾지 못함)</span>', title: '' });
     else if (it.source && typeof it.source === 'object') out.push({ k: '기관', plain: '전체', html: '<span class="x">전체</span>', title: '' });   // 기관을 못 읽었으면 전체에서 찾았다고 알린다
     if (it.kinds_relaxed) {
@@ -261,8 +263,8 @@
     });
     return out;
   }
-  archive.intentHtml = function (it) {
-    const items = intentItems(it);
+  archive.intentHtml = function (it, skipInst) {
+    const items = intentItems(it, skipInst);
     if (!items.length) return '';
     return '<ul class="ar-it" aria-label="질문을 알아들은 조건">' + items.map(function (i) {
       return '<li' + (i.title ? ' title="' + esc(i.title) + '"' : '') + '><span class="k">' + esc(i.k) + '</span> ' + i.html + '</li>';
@@ -471,7 +473,12 @@
     const b = el('ar-aiband');
     if (!b) return;
     const html = !forceHide && S ? archive.aiStatusHtml(S.aiCode) : '';
-    const t = b.querySelector ? b.querySelector('.gd-t') : null;
+    let t = b.querySelector ? b.querySelector('.gd-t') : null;
+    if (!t && html && typeof document !== 'undefined' && b.appendChild) {   // 계정 전환으로 비워졌어도 다시 만든다
+      t = document.createElement('span');
+      t.className = 'gd-t';
+      b.appendChild(t);
+    }
     if (t) t.innerHTML = html;
     b.hidden = !html;
   }
@@ -517,10 +524,19 @@
     }
     const lastIdx = S.turns.length - 1;
     log.innerHTML = S.turns.map(function (t, i) {
-      return '<div class="ar-q">' + esc(t.q) + '</div>' + (t.resp ? archive.intentHtml(t.resp.intent) : '') +
+      const clar = !!(t.resp && t.resp.answer && t.resp.answer.mode === 'CLARIFY');
+      return '<div class="ar-q">' + esc(t.q) + '</div>' + (t.resp ? archive.intentHtml(t.resp.intent, clar) : '') +
         (t.resp ? '<div class="ar-a">' + archive.answerHtml(t.resp, S.rid, i !== lastIdx || !!t.reopened) + '</div>' : '<div class="ar-a ar-wait" aria-busy="true">' + esc(archive.waitText(Date.now() - (t.at || Date.now()), S.aiOn)) + '</div>');
     }).join('');
     log.scrollTop = log.scrollHeight;
+    // 새 답이 길어도 머리가 보이게 마지막 답 칸을 화면 안으로(움직임 줄이기 설정이면 즉시).
+    const answers = log.querySelectorAll ? log.querySelectorAll('.ar-a') : [];
+    const lastA = answers.length ? answers[answers.length - 1] : null;
+    if (lastA && typeof lastA.scrollIntoView === 'function' && !lastA.classList.contains('ar-wait')) {
+      let reduce = false;
+      try { reduce = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { reduce = false; }
+      lastA.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+    }
   }
   function paintSide() {
     const app = el('ar-app'), side = el('ar-side');

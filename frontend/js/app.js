@@ -319,7 +319,13 @@
     ACCOUNT_NOTICE_IDS.forEach(function (id) {
       const n = document.getElementById(id);
       if (!n) return;
-      n.textContent = '';
+      if (n.classList && n.classList.contains('gd-band')) {   // 띠는 안쪽 .gd-t 구조를 남기고 글만 비워 숨긴다
+        const gt = n.querySelector ? n.querySelector('.gd-t') : null;
+        if (gt) gt.textContent = '';
+        n.hidden = true;
+      } else {
+        n.textContent = '';
+      }
       if (id === 'tab-notice') n.classList.remove('show');
     });
   };

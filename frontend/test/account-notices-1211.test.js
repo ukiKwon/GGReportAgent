@@ -39,6 +39,24 @@ test('로그아웃하면 이전 계정의 안내 줄이 모두 빈다', function
   assert.strictEqual(s.nodes['tab-notice'].classList.contains('show'), false);
 });
 
+test('AI 띠(.gd-band)는 계정이 바뀌면 안쪽 .gd-t 를 남기고 글만 비운 채 숨긴다', function () {
+  const s = setup();
+  const gt = { textContent: '경고 글' };
+  const band = s.nodes['ar-aiband'];
+  band.hidden = false;
+  band.textContent = '<span class="gd-t">';
+  band.classList = { contains: function (c) { return c === 'gd-band'; }, remove: function () {} };
+  band.querySelector = function (q) { return q === '.gd-t' ? gt : null; };
+  s.login('A001', '전산팀장');
+  s.app.clearAccountNotices();
+  band.hidden = false; gt.textContent = '경고 글'; band.textContent = 'KEEP';
+  s.login('B002', '영업팀장');
+  s.app.clearAccountNotices();
+  assert.strictEqual(gt.textContent, '');
+  assert.strictEqual(band.hidden, true);
+  assert.strictEqual(band.textContent, 'KEEP', '띠 자체의 textContent 로 자식을 지우지 않는다');
+});
+
 test('다른 계정으로 바꾸면 비우고, 같은 계정의 갱신에는 그대로 둔다', function () {
   const s = setup();
   s.login('A001', '전산팀장');

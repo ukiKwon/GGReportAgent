@@ -212,8 +212,26 @@ test('intentHtml: 종류를 넓혔으면 \'전체\' + 흐린 \'…에는 없음\
   assert.ok(h.indexOf('<span class="k">종류</span> 전체 <span class="x">(선정 현황에는 없음)</span>') > 0);
   // 칩은 답 덩이 밖(질문 말풍선 바로 아래)에서 답 내용과 상관없이 그려진다 — 0건(NOT_FOUND)이어도 intent 가 있으면 보인다
   const code = SRC.replace(/\/\/.*$/gm, '');
-  assert.ok(/'<div class="ar-q">' \+ esc\(t\.q\) \+ '<\/div>' \+ \(t\.resp \? archive\.intentHtml\(t\.resp\.intent\) : ''\) \+/.test(code));
+  assert.ok(/'<div class="ar-q">' \+ esc\(t\.q\) \+ '<\/div>' \+ \(t\.resp \? archive\.intentHtml\(t\.resp\.intent, clar\) : ''\) \+/.test(code));
   assert.ok(archive.answerHtml({ answer: { mode: 'NOT_FOUND', sentences: [] }, intent: INTENT }).indexOf('ar-it') < 0, '답 덩이 안에는 칩이 없다(중복 방지)');
+});
+
+test('intentHtml: 되물음 턴(skipInst)에는 기관 칩이 없고 종류·기간 칩만, paintLog 는 CLARIFY 에서 skipInst 를 켠다', function () {
+  const h = archive.intentHtml(INTENT, true);
+  assert.ok(h.indexOf('<span class="k">기관</span>') < 0);
+  assert.ok(h.indexOf('<span class="k">종류</span>') > 0 && h.indexOf('<span class="k">기간</span>') > 0);
+  assert.ok(archive.intentHtml(INTENT).indexOf('<span class="k">기관</span>') > 0, '기본은 기관 칩 있음');
+  assert.ok(archive.intentHtml({ institutions: [], kinds: [], source: { institution: 'NONE' } }, true) === '', '남는 칩이 없으면 빈 문자열');
+  assert.ok(/mode === 'CLARIFY'\);\s*return '<div class="ar-q">'/.test(SRC.replace(/\/\/.*$/gm, '')));
+});
+
+test('paintAiBand: .gd-t 가 없으면 다시 만들고 글이 비면 hidden, paintLog 는 마지막 .ar-a 를 nearest 로 보이게(reduced-motion 이면 auto)', function () {
+  const code = SRC.replace(/\/\/.*$/gm, '');
+  assert.ok(/if \(!t && html && typeof document !== 'undefined' && b\.appendChild\)[\s\S]*?className = 'gd-t'/.test(code));
+  assert.ok(/b\.hidden = !html;/.test(code));
+  assert.ok(/scrollIntoView\(\{ block: 'nearest', behavior: reduce \? 'auto' : 'smooth' \}\)/.test(code));
+  assert.ok(/prefers-reduced-motion: reduce/.test(code));
+  assert.ok(/log\.scrollTop = log\.scrollHeight;[\s\S]*?scrollIntoView/.test(code), '기존 scrollTop 유지');
 });
 
 test('intentHtml: 기간 이름이 없으면 날짜를 mono 로, 직접 고른 조건(FILTER)은 title 로 알리고, 모든 글은 이스케이프', function () {
