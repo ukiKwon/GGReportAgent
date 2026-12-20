@@ -612,12 +612,41 @@ test('waitText: 3초 미만 기록 찾는 중, 10초 미만 답 만드는 중, �
   assert.strictEqual(archive.waitText(2999), archive.WAIT_TEXT);
   assert.strictEqual(archive.waitText(3000), archive.SLOW_TEXT);
   assert.strictEqual(archive.waitText(9999), archive.SLOW_TEXT);
-  assert.strictEqual(archive.waitText(10000), 'AI가 답을 쓰고 있습니다 · 10초');
-  assert.strictEqual(archive.waitText(27400), 'AI가 답을 쓰고 있습니다 · 27초');
+  assert.strictEqual(archive.waitText(10000), 'AI가 답을 쓰는 중… 10초');
+  assert.strictEqual(archive.waitText(27400), 'AI가 답을 쓰는 중… 27초');
+  assert.strictEqual(archive.waitText(27400, true), 'AI가 답을 쓰는 중… 27초');
+  assert.strictEqual(archive.waitText(27400, null), 'AI가 답을 쓰는 중… 27초', '모르면 기존 AI 문구');
+});
+
+test('waitText: AI 꺼짐이면 10초 넘어도 AI가 쓴다고 하지 않고 기록을 찾는 중… n초', function () {
+  assert.strictEqual(archive.waitText(10000, false), '기록을 찾는 중… 10초');
+  assert.strictEqual(archive.waitText(27400, false), '기록을 찾는 중… 27초');
+  assert.strictEqual(archive.waitText(2999, false), archive.WAIT_TEXT);   // 10초 미만은 AI 여부와 무관
+  assert.strictEqual(archive.waitText(5000, false), archive.SLOW_TEXT);
+});
+
+test('aiOnOf: LLM·AI 실패 발췌=켜짐, LLM_OFF 발췌=꺼짐, 그 밖은 모름', function () {
+  assert.strictEqual(archive.aiOnOf({ mode: 'LLM' }), true);
+  assert.strictEqual(archive.aiOnOf({ mode: 'EXTRACT', fallback_cd: 'LLM_TIMEOUT' }), true);
+  assert.strictEqual(archive.aiOnOf({ mode: 'EXTRACT', fallback_cd: 'LLM_OFF' }), false);
+  assert.strictEqual(archive.aiOnOf({ mode: 'EXTRACT', fallback_cd: 'DEMO_HIDDEN' }), null);
+  assert.strictEqual(archive.aiOnOf({ mode: 'CLARIFY' }), null);
+  assert.strictEqual(archive.aiOnOf(null), null);
+});
+
+test('AI 켜짐 배선: 상태 aiOn 을 답에서 갱신하고(모르는 답은 유지, 새 대화는 지우지 않음) 대기 문구에 넘긴다', function () {
+  assert.ok(/aiCode: '', aiOn: null \}/.test(SRC));
+  assert.ok(/const on = archive\.aiOnOf\(a\);\s*if \(on !== null\) st\.aiOn = on;/.test(SRC));
+  assert.ok(/archive\.waitText\(Date\.now\(\) - \(t\.at \|\| Date\.now\(\)\), S\.aiOn\)/.test(SRC));
+  assert.ok(!/function newChat\(\) \{[\s\S]*?S\.aiOn = [\s\S]*?\n  \}/.test(SRC), '새 대화는 AI 켜짐 여부를 잊지 않는다');
+});
+
+test('후보 기관 단추로 물으면 paintLog 뒤 입력칸으로 focus', function () {
+  assert.ok(/paintLog\(\); syncSend\(\);\s*if \(pick && input && input\.focus\) input\.focus\(\);[^\n]*\s*clearWait\(\);/.test(SRC));
 });
 
 test('대기 배선: 1초 setInterval 이 .ar-wait 글자만 바꾸고, clearWait 는 clearInterval, aria-live 는 대기 줄에 없다', function () {
-  assert.ok(/waitTimer = setInterval\(function \(\) \{[\s\S]*?\.textContent = archive\.waitText\(Date\.now\(\) - turn\.at\)[\s\S]*?\}, 1000\)/.test(SRC));
+  assert.ok(/waitTimer = setInterval\(function \(\) \{[\s\S]*?\.textContent = archive\.waitText\(Date\.now\(\) - turn\.at, st\.aiOn\)[\s\S]*?\}, 1000\)/.test(SRC));
   assert.ok(/function clearWait\(\) \{ if \(waitTimer\) \{ clearInterval\(waitTimer\)/.test(SRC));
   assert.ok(/class="ar-a ar-wait" aria-busy="true"/.test(SRC) && !/ar-wait[^'\n]*aria-live/.test(SRC));
 });

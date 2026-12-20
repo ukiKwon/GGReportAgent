@@ -436,18 +436,29 @@
   archive.WAIT_TEXT = '기록을 찾는 중…';
   archive.SLOW_TEXT = '답을 만드는 중…';
   // 경과 시간(ms)에 맞는 대기 문구: 3초 미만 / 10초 미만 / 이상은 초를 센다.
-  archive.waitText = function (ms) {
+  // aiOn: AI 켜짐 여부 — false(앞선 답이 AI 꺼짐 LLM_OFF)면 AI가 쓰는 게 아니므로 10초 넘어도 '기록을 찾는 중… n초'. true·모름(null)은 AI 문구.
+  archive.waitText = function (ms, aiOn) {
     const n = Number(ms) || 0;
     if (n < archive.SLOW_MS) return archive.WAIT_TEXT;
     if (n < archive.LONG_MS) return archive.SLOW_TEXT;
-    return 'AI가 답을 쓰고 있습니다 · ' + Math.floor(n / 1000) + '초';
+    const sec = Math.floor(n / 1000);
+    if (aiOn === false) return '기록을 찾는 중… ' + sec + '초';
+    return 'AI가 답을 쓰는 중… ' + sec + '초';
+  };
+  // 답 한 건에서 AI 켜짐 여부를 읽는다: LLM 답·AI 실패 발췌=켜짐(true), LLM_OFF 발췌=꺼짐(false), 그 밖(DEMO 등)은 모름(null).
+  archive.aiOnOf = function (answer) {
+    const a = answer || {};
+    if (a.mode === 'LLM') return true;
+    if (a.mode === 'EXTRACT' && str(a.fallback_cd) === 'LLM_OFF') return false;
+    if (a.mode === 'EXTRACT' && archive.aiStatus(a.fallback_cd)) return true;
+    return null;
   };
   function clearWait() { if (waitTimer) { clearInterval(waitTimer); waitTimer = 0; } }
   function el(id) { return typeof document !== 'undefined' ? document.getElementById(id) : null; }
   function whoNow() { try { return String((root.store.loadSession() || {}).emp || ''); } catch (e) { return ''; } }
   function serverOk() { try { return !!(root.store && root.store.isServerMode()) && !!whoNow(); } catch (e) { return false; } }
   function freshState(who) {
-    return { who: who, turns: [], sending: false, qid: '', side: null, opener: null, rid: '', hist: [], histState: 'idle', presets: [], presetId: '', aiCode: '' };
+    return { who: who, turns: [], sending: false, qid: '', side: null, opener: null, rid: '', hist: [], histState: 'idle', presets: [], presetId: '', aiCode: '', aiOn: null };
   }
   // 상단 #ch-msg 는 화면 단위 오류(서버 미연결·화면 권한)에만 쓴다. 오류가 뜨면 AI 상태 띠는 숨긴다(띠는 한 번에 하나, 오류가 먼저).
   function msg(text, isErr) {
@@ -507,7 +518,7 @@
     const lastIdx = S.turns.length - 1;
     log.innerHTML = S.turns.map(function (t, i) {
       return '<div class="ar-q">' + esc(t.q) + '</div>' + (t.resp ? archive.intentHtml(t.resp.intent) : '') +
-        (t.resp ? '<div class="ar-a">' + archive.answerHtml(t.resp, S.rid, i !== lastIdx || !!t.reopened) + '</div>' : '<div class="ar-a ar-wait" aria-busy="true">' + esc(archive.waitText(Date.now() - (t.at || Date.now()))) + '</div>');
+        (t.resp ? '<div class="ar-a">' + archive.answerHtml(t.resp, S.rid, i !== lastIdx || !!t.reopened) + '</div>' : '<div class="ar-a ar-wait" aria-busy="true">' + esc(archive.waitText(Date.now() - (t.at || Date.now()), S.aiOn)) + '</div>');
     }).join('');
     log.scrollTop = log.scrollHeight;
   }
@@ -612,11 +623,12 @@
     if (!pick) input.value = '';
     if (S.side) { recSeq += 1; S.side = null; S.rid = ''; S.opener = null; paintSide(); }
     paintLog(); syncSend();
+    if (pick && input && input.focus) input.focus();   // 눌린 후보 단추는 paintLog 로 사라진다 — 포커스를 입력칸으로(새 대화와 같은 방식)
     clearWait();
     waitTimer = setInterval(function () {
       if (S !== st || my !== seq || turn.resp) { clearWait(); return; }
       const w = el('ar-log') && el('ar-log').querySelector ? el('ar-log').querySelector('.ar-wait') : null;
-      if (w) w.textContent = archive.waitText(Date.now() - turn.at);   // 글자만 바꾼다 — aria-live 는 없다
+      if (w) w.textContent = archive.waitText(Date.now() - turn.at, st.aiOn);   // 글자만 바꾼다 — aria-live 는 없다
     }, 1000);
     function send() {
       if (S !== st || my !== seq) return;   // 기다리는 사이 [새 대화]·화면 해제로 무효가 됐으면 보내지 않는다
@@ -635,6 +647,8 @@
         st.qid = str(r.data.query_id);
         const a = r.data.answer || {};
         st.aiCode = a.mode === 'EXTRACT' && archive.aiStatus(a.fallback_cd) ? str(a.fallback_cd) : '';   // 가장 최근 답만
+        const on = archive.aiOnOf(a);
+        if (on !== null) st.aiOn = on;   // 모르는 답(DEMO 등)은 앞서 안 값을 지키고, 새 대화에서도 유지한다
         paintLog(); paintHist(); syncSend(); paintAiBand();
         live(archive.liveText(r.data));
         loadHist();
