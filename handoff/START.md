@@ -1,3 +1,10 @@
+## 2026-12-20(일) 밤 main — 기관 자료 묶음·PT 담당자 (가장 먼저 읽기)
+- 커밋: 0a5f91a4(대리 Z 공공기관 11곳 자료 묶음 JSON), c29c45fa(적재 도구 inst_pack_load.py·근거 주소·기관 ID), 2a767f0c(PT 담당자 추가·주요 일정 비고 열·DB 122). 푸시 안 함.
+- 사용자 손 작업 대기: `cd kgi-ggreport-web && node tools/db/apply-mysql.mjs`(122 적용, 비밀번호 터미널 입력) → IntelliJ 8080 재기동. 그 뒤 main이 화면 확인(design-reviewer 실화면 대조) — 시험 안내 docs/시험안내/2026-12-20_2210_main_PT담당자비고.html.
+- 답 대기: PT 담당자 후보에 전산팀원 포함 여부(지금은 관리자 권한 제외 때문에 전산팀 전원 빠짐, 권장: 전산팀 허용·개인 예외 관리자만 제외). 근거 handoff/agents/qa-verifier/2026-12-20_2151_afbd8e85.md P1-1.
+- 막힘: 로컬 11곳 진행 건 만들기(seed_demo_progress.py --emp 4826153 --stage-all P5 --inst …)가 목표 지정 POST /bid-targets/changes 500. 응답에 원인 없음, 8080 로그는 IntelliJ 창. 시험 중 target/ 덮어써 서버가 어긋났을 수 있어 재기동 뒤 재시도 → 성공하면 inst_pack_load.py --sales 4826153 --execute 후 재실행 중복 0 확인. DB 백업: scratchpad ggreportdb_before_instpack.sql.
+- 그다음: 12-22 시연 PC 적재(대리 Z), 3단계 아카이브 LLM(계획 C:/Users/snrnd/.claude/plans/velvet-honking-acorn.md), 화면규칙 갱신(PT·비고·기관 아카이브 기준 자료 묶음), NEXT 항목(217 PT 담당자, 218 출장 연동 추후).
+
 ## 2026-12-19 Cloud 푸시 통합 — 먼저 읽기
 - 사용자 푸시 요청 중 원격 cf7b9a7f의 추가20커밋을 확인했다. 원격에는 사용자 A안(국민은행 확정 칩 유지·소식 문구 태그만 구분)과 외부 출처 주소 클릭 복사 결정이 있었다. 로컬의 보수적 B형 추정 표시·새 링크 렌더러는 통합에서 제외하고 명시 결정을 보존했다.
 - 로컬208 조회 준비와210 데이터 문구 정리·읽기 전용 감사 메타데이터·120 SQL 원본 보존 개선을 재배치했다. 원격의 아카이브 검색·AI 근거 비교 기관·일정 색 변경을 유지한다. 은행·날짜·기간·업무 판정 변경 없음.
