@@ -50,8 +50,8 @@
   {"event": "BOARD", "date": "2026-04-22", "start_time": "15:00", "place": "본점 이사회실", "attend_ceo": "UNSET", "attend_exec": "ATTEND", "attend_dept": "UNSET", "dept_codes": [], "dept_hint": []}
  ],
  "bank_contracts": [
-  {"term_from": "2021-01-01", "term_to": "2024-12-31", "rank_cd": "MAIN", "account": "", "bank_name": "농협은행", "our_result": "참여·탈락(국민 2순위)", "src_kind": "PRESS", "src_url": "", "src_no": "", "note": "[AI 추정] 2020 회차 결과, 국민은행 2순위", "tag": "[AI 추정]"},
-  {"term_from": "2025-01-01", "term_to": "2028-12-31", "rank_cd": "SINGLE", "account": "", "bank_name": "농협은행", "our_result": "참여·미선정(순위 불명)", "src_kind": "PRESS", "src_url": "", "src_no": "", "note": "[AI 추정] 단수 금고(뉴스토마토 2024-05-27 '단일 금고'). 나라장터 공고 없음", "tag": "[AI 추정]"}
+  {"term_from": "2021-01-01", "term_to": "2024-12-31", "rank_cd": "MAIN", "account": "", "bank_name": "농협은행", "our_result": "참여·탈락(국민 2순위)", "src_kind": "PRESS", "src_url": "https://www.sedaily.com/NewsVIew/1Z8ZKBQUY2", "src_no": "", "note": "[AI 추정] 2020 회차 결과, 국민은행 2순위", "tag": "[AI 추정]"},
+  {"term_from": "2025-01-01", "term_to": "2028-12-31", "rank_cd": "SINGLE", "account": "", "bank_name": "농협은행", "our_result": "참여·미선정(순위 불명)", "src_kind": "PRESS", "src_url": "https://www.thefairnews.co.kr/news/articleView.html?idxno=30720", "src_no": "", "note": "[AI 추정] 단수 금고(뉴스토마토 2024-05-27 '단일 금고'). 나라장터 공고 없음", "tag": "[AI 추정]"}
  ],
  "bank_contract_notes": [],
  "plan": {"year": 2026, "title": "서울특별시교육청 2026 주요 사업계획", "items": [

@@ -1,7 +1,7 @@
 {
  "version": 2,
  "short": "smrt",
- "institution_id": "",
+ "institution_id": "nm-c50aa739c4",
  "institution_id_note": "institutions_nonmuni.js에 g2bCode·orgCode가 없어 id를 확정하지 못했다. 적재 시 name_ko로 조회한다(데이터 확인).",
  "name_ko": "서울교통공사",
  "status": "ongoing",

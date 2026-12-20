@@ -60,8 +60,8 @@
   {"event": "PT", "date": "2027-01-20", "start_time": "10:00", "place": "기관 회의실(전주)", "attend_ceo": "ATTEND", "attend_exec": "ATTEND", "attend_dept": "UNSET", "dept_codes": [], "dept_hint": []}
  ],
  "bank_contracts": [
-  {"term_from": "2018-03-12", "term_to": "2023-03-11", "rank_cd": "MAIN", "account": "원화", "bank_name": "우리은행", "our_result": "참여·탈락", "src_kind": "PRESS", "src_url": "", "src_no": "", "note": "[AI 추정] 원화 3년(+2년) 회차, 시작일은 2023 회차(03-12)에서 거꾸로 계산. 당행 참여·탈락", "tag": "[AI 추정]"},
-  {"term_from": "2023-03-12", "term_to": "2026-03-11", "rank_cd": "MAIN", "account": "원화", "bank_name": "우리은행", "our_result": "미참여", "src_kind": "PRESS", "src_url": "", "src_no": "", "note": "[AI 추정] 3년(+2년 연장 가능) 기준 3년차 끝. 연장 여부 불명. 당행 미참여", "tag": "[AI 추정]"},
+  {"term_from": "2018-03-12", "term_to": "2023-03-11", "rank_cd": "MAIN", "account": "원화", "bank_name": "우리은행", "our_result": "참여·탈락", "src_kind": "PRESS", "src_url": "https://www.etoday.co.kr/news/view/1549932", "src_no": "", "note": "[AI 추정] 원화 3년(+2년) 회차, 시작일은 2023 회차(03-12)에서 거꾸로 계산. 당행 참여·탈락", "tag": "[AI 추정]"},
+  {"term_from": "2023-03-12", "term_to": "2026-03-11", "rank_cd": "MAIN", "account": "원화", "bank_name": "우리은행", "our_result": "미참여", "src_kind": "PRESS", "src_url": "https://www.etoday.co.kr/news/view/2206847", "src_no": "", "note": "[AI 추정] 3년(+2년 연장 가능) 기준 3년차 끝. 연장 여부 불명. 당행 미참여", "tag": "[AI 추정]"},
   {"term_from": "2026-08-01", "term_to": "2029-07-31", "rank_cd": "MAIN", "account": "외화", "bank_name": "우리은행", "our_result": "다른 부서 참여·미선정(기관그룹 제안서 미작성)", "src_kind": "DOC_NO", "src_url": "https://www.g2b.go.kr/link/PNPE027_01/single/?bidPbancNo=R26BK01407216&bidPbancOrd=000", "src_no": "R26BK01407216", "note": "[AI 추정] 3년(+2년 연장 가능). 나라장터 결과 미등록. 외화금고 건", "tag": "[AI 추정]"}
  ],
  "bank_contract_notes": [

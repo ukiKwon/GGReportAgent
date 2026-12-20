@@ -48,8 +48,8 @@
   {"event": "FIN", "date": "2026-05-20", "start_time": "10:00", "place": "본점 회의실", "attend_ceo": "UNSET", "attend_exec": "UNSET", "attend_dept": "ATTEND", "dept_codes": [], "dept_hint": ["공공기관영업"], "note": "참여 검토 회의"}
  ],
  "bank_contracts": [
-  {"term_from": "2023-08-28", "term_to": "2026-07-20", "rank_cd": "MAIN", "account": "", "bank_name": "수협은행", "our_result": "미참여", "src_kind": "PRESS", "src_url": "", "src_no": "", "note": "[AI 추정] 2023-08-28 협약, 만료는 2026-07로 보도, 다음 협약 전날로 계산. 나라장터 결과 미등록", "tag": "[AI 추정]"},
-  {"term_from": "2026-07-21", "term_to": "2029-07-20", "rank_cd": "MAIN", "account": "", "bank_name": "수협은행", "our_result": "미참여", "src_kind": "PRESS", "src_url": "", "src_no": "", "note": "[AI 추정] 협약일+3년. 2026 공고는 단독 응찰 유찰(공식)이었고 이후 협약한 경위는 불명", "tag": "[AI 추정]"}
+  {"term_from": "2023-08-28", "term_to": "2026-07-20", "rank_cd": "MAIN", "account": "", "bank_name": "수협은행", "our_result": "미참여", "src_kind": "PRESS", "src_url": "https://www.dailyt.co.kr/newsView/dlt202308290002", "src_no": "", "note": "[AI 추정] 2023-08-28 협약, 만료는 2026-07로 보도, 다음 협약 전날로 계산. 나라장터 결과 미등록", "tag": "[AI 추정]"},
+  {"term_from": "2026-07-21", "term_to": "2029-07-20", "rank_cd": "MAIN", "account": "", "bank_name": "수협은행", "our_result": "미참여", "src_kind": "PRESS", "src_url": "https://www.nspna.com/news/?mode=view&newsid=821452", "src_no": "", "note": "[AI 추정] 협약일+3년. 2026 공고는 단독 응찰 유찰(공식)이었고 이후 협약한 경위는 불명", "tag": "[AI 추정]"}
  ],
  "bank_contract_notes": [
   "2026 공고 단독 응찰 유찰은 공식(나라장터). 당행 미참여."
