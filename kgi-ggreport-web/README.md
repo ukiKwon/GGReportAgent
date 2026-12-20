@@ -812,7 +812,7 @@ LLM 어댑터(Task 4.4, **문의 1·6 회신 대기**)가 필요하고, `package
 
 업무 담당자·전산 운영자가 읽는 절이다. 근거: 설계 `handoff/agents/backend-dev/2026-12-20_2225_a6f52bdb.md`, 보안 `handoff/agents/security/2026-12-20_2230_a58fbdeb.md`, 기획 `handoff/agents/planner/2026-12-20_2249_afa0f3db.md`·`2026-12-20_2250_afa0f3db.md`, 화면 규칙 `docs/화면규칙/기관 아카이브 검색.md`.
 
-**현재 상태: 코드는 P0까지 들어갔고 `ArchiveLlm`은 검색(`search()`)에 아직 연결하지 않았다.** `archive.llm=true`로 해도 지금은 AI 없이 발췌 답으로 나간다(`LLM_OFF`).
+**현재 상태: `ArchiveLlm`이 검색(`search()`)에 연결돼 있다(12-20).** `archive.llm=true`(그리고 `ggreport.llm.ollama.enabled=true`)이면 질문마다 후보가 1건 이상일 때 AI를 부르고, 실패하면 사유 코드와 함께 발췌 답으로 나간다. 코드 기본은 꺼짐이고, **켜기는 아래 3)의 security 재검토 뒤**다.
 
 #### 1) 구성
 
@@ -846,17 +846,20 @@ Ollama 쪽 키(`ggreport.llm.ollama.*`: `enabled`, `base-url`, `model`, `models`
 
 #### 3) 켜기 전 조건
 
-`archive.llm=true`는 **보안 P1 반영 + security 재검토 뒤에만** 켠다. 지금은 켜지 않는다.
+`archive.llm=true`는 **security 재검토 뒤에만** 켠다. 아래는 코드에 반영된 보안 항목(반영됨)이다.
 
-| 항목 | 내용 |
-|---|---|
-| N-2 | 내용어 검사 보강. 지금은 사실상 늘 통과해 근거 없는 문장을 거르지 못한다 |
-| N-3 | 모델에 넣기만 한 회의록도 열람 감사에 남김(`ARCHIVE_LLM_FEED`) |
-| N-4 | 입력에 [AI 추정]이 하나라도 있으면 답 전체에 [AI 추정] 띠 |
-| N-5 | 프롬프트 머리 날짜는 `yyyy-MM-dd` 형식일 때만 |
-| N-6 | 관문 점유 뒤 예외가 나도 풀리게 `try` 안으로 정리(안 하면 대본 초안까지 BUSY가 계속될 수 있음) |
+| 항목 | 내용 | 상태 |
+|---|---|---|
+| N-2 | 내용어 검사 — 질문 낱말·기관 이름·본문 틀 낱말을 뺀 내용어가 인용 기록의 '값 글'에 2개 이상(숫자 낱말은 세지 않음, 숫자가 든 문장은 1개). 금고 약정·사업계획의 값 글은 은행·기간·출처·비고·항목·내용·예산·연도(`Rec.free`) | 반영됨 |
+| N-3 | 모델에 보낸 기록은 모두 `ARCHIVE_ACT` `LLM_FEED`, 회의록이면 `BOARD_MINUTES_ACT` `ARCHIVE_LLM_FEED`(인용되지 않아도, 답이 버려져도) | 반영됨 |
+| N-4 | 입력에 [AI 추정]이 하나라도 있으면 응답 `answer.ai_estimate_inputs=true`(화면 띠는 프런트 몫) | 서버 반영됨 |
+| N-5 | 프롬프트 머리 날짜는 `yyyy-MM-dd` 형식일 때만 | 반영됨 |
+| N-6 | 관문 점유 뒤 예외가 나도 풀리게 `try` 안으로 정리 | 반영됨 |
+| N-7 | 대본 초안이 BUSY를 받으면 90초 동안 아카이브 AI는 관문을 잡지 않고 `LLM_BUSY`로 물러난다 | 반영됨 |
 
-순서: 백엔드가 N-2~N-6 수정안 → `security` 재검토 → `archive.llm=true`를 로컬 PC에서만 켠다. 운영 서버는 켜지 않는다.
+순서: `security` 재검토 → `archive.llm=true`를 로컬 PC에서만 켠다. 운영 서버는 켜지 않는다. DB 스크립트 변경은 없다(기존 열에 새 코드값만 들어간다).
+
+응답에 더해진 키: `answer.model`(LLM 답일 때 모델 이름), `answer.ai_estimate_inputs`, `intent.terms`=[{word, hit}](질문의 남은 내용어가 답에 인용된 기록 본문에 있는지 — 찾지 못함이면 전부 false). 질문 기록 다시 열기는 같은 방식으로 `terms`·`counts`(records·matched·shown 숫자)를 복원하되, 권한을 잃어 인용이 줄었으면 숫자를 복원하지 않는다. `ANSWER_JSON`에는 순위 낱말의 '자리 번호'(`rank_idx`)와 숫자 세 개(`counts`)만 더 저장하고 낱말·문장 글은 저장하지 않는다.
 
 #### 4) 답의 안전장치
 
@@ -908,7 +911,7 @@ Ollama 쪽 키(`ggreport.llm.ollama.*`: `enabled`, `base-url`, `model`, `models`
 | Ollama가 안 뜨거나 모델이 없음 | 서버는 자동으로 발췌 답(`LLM_OFF`)으로 전환한다. 사용자 영향은 AI 문장이 없는 것뿐. PC에서 Ollama를 켜고 `ollama list`로 모델 이름을 확인 |
 | 답이 느림 | 마감(기본 60초) 뒤 `LLM_TIMEOUT`으로 발췌 답 전환. 다른 앱 부하를 줄이거나 모델을 가벼운 것으로 교체 |
 | 모델 교체 | ① `ollama pull <모델>` ② `config/application.properties`의 `ggreport.llm.ollama.models`에 추가(최대 4개) ③ `llm-model`(또는 `ggreport.llm.ollama.model`) 변경 ④ 서버 재기동 후 `LLM_OFF`가 아닌지 확인. think 끄기가 필요한 모델은 `think-off-models`에 추가 |
-| 로그에 남는 것 | 호출한 모델 이름·HTTP 상태·걸린 시간, 사유 코드, 질문 기록(저장 정책은 화면 규칙), 인용 기록 번호, 회의록 열람 감사 |
+| 로그에 남는 것 | 호출한 모델 이름·HTTP 상태·걸린 시간, 사유 코드, 질문 기록(저장 정책은 화면 규칙), 인용 기록 번호, 모델 입력 기록 번호(`ARCHIVE_ACT` `LLM_FEED`, 회의록은 `BOARD_MINUTES_ACT` `ARCHIVE_LLM_FEED`), 회의록 열람 감사 |
 | 로그에 남기지 않는 것 | Ollama 주소·프롬프트·응답 본문·AI 답 문장·비밀값 |
 
 정기 점검(월 1회 권장):

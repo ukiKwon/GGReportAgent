@@ -18,7 +18,7 @@ import java.util.Set;
 /**
  * 기관 아카이브 검색(121)의 모든 기록(질의·인용 표시·행위 감사) — 응답 <b>전에</b> 같은 트랜잭션으로 남긴다. 기록이 실패하면 500 이고 데이터는 나가지 않는다(fail-closed).
  * 발췌가 사용자에게 나가는 모든 경로(검색 응답·내 질문 다시 열기·인용 패널의 앞뒤)가 여기를 지난다 — 회의록이면 BOARD_MINUTES_ACT 에도
- * ARCHIVE_CITE / ARCHIVE_HISTORY / ARCHIVE_OPEN 을 같은 트랜잭션으로 남긴다(security M-2·M-3).
+ * ARCHIVE_CITE / ARCHIVE_HISTORY / ARCHIVE_OPEN 을 같은 트랜잭션으로 남긴다(security M-2·M-3). AI 모델에 입력으로 보낸 기록은 ARCHIVE_LLM_FEED(security N-3).
  * ⚠️ 사번·화면·버튼은 자기신고다. 질문 글·본문·발췌는 ARCHIVE_ACT·ACCESS_LOG 에 싣지 않는다.
  */
 @Service
@@ -55,9 +55,13 @@ public class ArchiveRecorder {
         this.minutesAudit = minutesAudit;
     }
 
-    /** 검색 성공 — 질의·인용·감사 한 트랜잭션. 같은 query_id 가 이미 있으면 DuplicateKeyException(호출자가 새 id 로 한 번 다시). */
+    /**
+     * 검색 성공 — 질의·인용·감사 한 트랜잭션. 같은 query_id 가 이미 있으면 DuplicateKeyException(호출자가 새 id 로 한 번 다시).
+     * fed = AI 모델에 입력으로 보낸 기록(없으면 빈 목록): 기록마다 ARCHIVE_ACT 'LLM_FEED', 회의록이면 화면에 인용되지 않았어도
+     * BOARD_MINUTES_ACT 'ARCHIVE_LLM_FEED'(security N-3). 참조 키만 남기고 본문·프롬프트는 싣지 않는다.
+     */
     @Transactional
-    public void saveSearch(ArchiveQuery q, List<Shown> shown, Actor actor, BoardUiIds.Ui ui) {
+    public void saveSearch(ArchiveQuery q, List<Shown> shown, List<Shown> fed, Actor actor, BoardUiIds.Ui ui) {
         String now = Times.nowIso();
         mapper.insertQuery(q);
         int n = 0;
@@ -69,6 +73,10 @@ public class ArchiveRecorder {
             insertAct(q.getQueryId(), s.kind, s.ref, "CITE", "OK", actor, ui);
         }
         auditMinutes(shown, "ARCHIVE_CITE", actor, ui);
+        for (Shown s : fed) {
+            insertAct(q.getQueryId(), s.kind, s.ref, "LLM_FEED", "OK", actor, ui);
+        }
+        auditMinutes(fed, "ARCHIVE_LLM_FEED", actor, ui);
     }
 
     /** 내 질문 다시 열기 — 지금 권한으로 다시 만든 발췌가 나가는 순간. */

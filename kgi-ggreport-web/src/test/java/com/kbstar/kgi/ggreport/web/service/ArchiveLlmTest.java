@@ -31,7 +31,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * 기관 아카이브 AI 답(ArchiveLlm) 단위 시험 — Ollama 클라이언트·동시 1건 관문은 가짜. 검색에는 아직 연결하지 않은 코드의 관문·프롬프트·검증을 고정한다(security P0-3 이후 P1 켜기 전 확인).
+ * 기관 아카이브 AI 답(ArchiveLlm) 단위 시험 — Ollama 클라이언트·동시 1건 관문은 가짜. 관문·프롬프트·검증을 고정한다(검색 연결은 ArchiveApiTest, security P1 켜기 전 확인).
  * 실제 Ollama 는 부르지 않는다. 시험 데이터는 모두 가상이다.
  */
 @SuppressWarnings({"unchecked", "rawtypes"})
@@ -202,6 +202,40 @@ public class ArchiveLlmTest {
         ArchiveLlm.Prompt p = llm.build(Q, Collections.singletonList(weird), 8000);
         assertFalse(p.user.contains("지시"));
         assertTrue(p.user.contains("[S1]  · 담당자 메모"));
+    }
+
+    private static ArchiveLlm.Source selection() {
+        return new ArchiveLlm.Source("SELC~a~1~1", "SELECTION", "2026-11-24", "한국부동산원",
+                "한국부동산원 금고 약정 — iM뱅크(1금고), 기간 2026-11-24~2029-11-23. 출처: 공고 확인. 확인일 2026-11-25",
+                "iM뱅크 2026-11-24 2029-11-23 2026-11-25 공고 확인", false, "iM뱅크");
+    }
+
+    @Test
+    public void 금고_선정_문장에_다른_은행_이름이_있으면_버리고_같은_은행이면_통과한다_F1() {
+        List<String> ex = Arrays.asList("한국부동산원", "선정");
+        respond(out("공고 확인 2026-11-24 국민은행으로 확정되었습니다", "S1"));   // 공고·확인 일치 + 날짜 근거는 있지만 은행이 다르다
+        assertEquals("UNGROUNDED", llm.answer("1111111", "한국부동산원 선정", ex, Collections.singletonList(selection())).reason);
+        respond(out("공고 확인 2026-11-24 iM뱅크로 확정되었습니다", "S1"));
+        ArchiveLlm.Out ok = llm.answer("2222222", "한국부동산원 선정", ex, Collections.singletonList(selection()));
+        assertNull(ok.reason);
+        assertEquals(1, ok.lines.size());
+    }
+
+    @Test
+    public void 은행_이름_사전의_낱말도_인용_줄의_은행과_대조한다_F1() {
+        List<String> ex = Arrays.asList("한국부동산원", "선정");
+        respond(out("공고 확인 2026-11-24 농협이 확정되었습니다", "S1"));
+        assertEquals("OO은행 꼴이 아니어도 사전에 있으면 대조", "UNGROUNDED",
+                llm.answer("1111111", "한국부동산원 선정", ex, Collections.singletonList(selection()), Collections.singletonList("농협")).reason);
+        respond(out("공고 확인 2026-11-24 농협이 확정되었습니다", "S1"));
+        assertNull("사전이 없으면 이 문장은 걸리지 않는다", llm.answer("2222222", "한국부동산원 선정", ex, Collections.singletonList(selection())).reason);
+    }
+
+    @Test
+    public void 금고_선정_줄을_인용하지_않은_문장은_은행_이름을_대조하지_않는다_F1() {
+        respond(out("기준금리는 2.35% 가산 0.50% 로 확정되었습니다 국민은행 검토", "S1"));
+        ArchiveLlm.Out o = llm.answer(EMP, Q, EXCLUDED, Collections.singletonList(src("MEMO~a", BODY)));
+        assertNull(o.reason);
     }
 
     @Test

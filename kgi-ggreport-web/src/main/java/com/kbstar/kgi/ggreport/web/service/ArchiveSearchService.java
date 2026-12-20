@@ -101,6 +101,7 @@ public class ArchiveSearchService {
     private final MinutesSettings minutesSettings;
     private final PermissionService perms;
     private final ArchiveQueryIntent intent;
+    private ArchiveLlm llm;   // final 이 아닌 것은 시험이 가짜 클라이언트를 낀 ArchiveLlm 으로 바꿔 끼우기 위해서다(@MockBean 은 컨텍스트를 쪼갠다)
     private final ObjectMapper om = new ObjectMapper();
     private final Map<String, Long> lastSearch = new ConcurrentHashMap<String, Long>();
     private final Map<String, Long> lastPresets = new ConcurrentHashMap<String, Long>();
@@ -110,7 +111,8 @@ public class ArchiveSearchService {
     public ArchiveSearchService(ArchiveMapper mapper, BoardMinutesMapper minutesMapper, BoardMinutesAccess minutesAccess,
                           PrepService prep, ArchiveRecorder recorder, ArchiveDemoAnswers demo,
                           ArchiveSettings settings, MinutesSettings minutesSettings,
-                          PermissionService perms, ArchiveQueryIntent intent) {
+                          PermissionService perms, ArchiveQueryIntent intent, ArchiveLlm llm) {
+        this.llm = llm;
         this.mapper = mapper;
         this.minutesMapper = minutesMapper;
         this.minutesAccess = minutesAccess;
@@ -152,6 +154,8 @@ public class ArchiveSearchService {
         Long materialId;
         BoardMinutes head;
         BoardMinutesAccess.Via via;
+        String bank;       // 금고 약정 줄의 은행 이름(AI 답의 은행 이름 대조용, security F-1)
+        String free;       // AI 답 검증용 '값 글' — 서버 틀 낱말·기관 이름을 뺀 값만(금고 약정·사업계획). null 이면 본문 전체(메모·회의록)
         int score;
     }
 
@@ -189,6 +193,8 @@ public class ArchiveSearchService {
         final List<Sent> sents;
         final String presetId;
         String reopenedFrom;   // 옛 LLM 답을 다시 열어 발췌로 만든 경우 'LLM'
+        String model;              // LLM 답일 때 모델 이름
+        boolean aiEstimateInputs;  // LLM 답의 입력에 [AI 추정] 기록이 하나라도 있었다(security N-4)
 
         Ans(String mode, List<Sent> sents, String presetId) {
             this.mode = mode;
@@ -617,6 +623,17 @@ public class ArchiveSearchService {
         return s == null ? "" : s;
     }
 
+    /** 값 글 — 빈 조각을 빼고 공백으로 잇는다(AI 답 검증의 '자유 글' 칸). */
+    private static String joinFree(String... parts) {
+        StringBuilder b = new StringBuilder();
+        for (String p : parts) {
+            if (p != null && !p.isEmpty()) {
+                b.append(b.length() == 0 ? "" : " ").append(p);
+            }
+        }
+        return b.toString();
+    }
+
     /** 옛 표기([뉴스 검색]·[뉴스 기사]·[검색 추정]·[AI 추측])도 [AI 추정] 으로 본다(00_공통 — 화면 이름은 [AI 추정] 하나). */
     static boolean aiTag(String note) {
         return note != null && (note.contains("[AI 추정]") || note.contains("[뉴스 검색]") || note.contains("[뉴스 기사]")
@@ -649,6 +666,9 @@ public class ArchiveSearchService {
         x.stage = null;
         x.aiEstimate = "PRESS".equals(r.getSrcKind()) || aiTag(r.getNote());
         x.sourceUrl = httpOnly(r.getSrcUrl());
+        x.bank = r.getBankName();
+        // 출처 종류·등급 코드명(공고·1금고 …)은 모든 줄에 흔해 쉬운 일치가 되므로 값 글에서 뺀다(security F-1)
+        x.free = joinFree(r.getBankName(), r.getTermFrom(), r.getTermTo(), r.getSrcNo(), r.getCheckedDate(), r.getNote());
         return x;
     }
 
@@ -676,6 +696,8 @@ public class ArchiveSearchService {
         x.team = null;
         x.stage = null;
         x.no = r.getRowNo() == null ? 0 : r.getRowNo().intValue();
+        x.free = joinFree(r.getItemName(), r.getContent(), amt == null ? null : amt + nz(r.getBudgetUnitName()),
+                r.getBudgetYears() == null ? null : String.valueOf(r.getBudgetYears()), r.getNote());
         return x;
     }
 
@@ -996,17 +1018,43 @@ public class ArchiveSearchService {
         Pool pool = buildPool(c, ix);
         List<String> toks = ArchiveText.tokens(p.question);
         List<String> rankToks = ArchiveQueryIntent.residual(toks, ix);
+        if (ix.unmatchedInstitution != null) {
+            rankToks.remove(ix.unmatchedInstitution);   // 못 찾은 기관 낱말은 intent.unmatched_institution 에만 — terms 에 '(찾지 못함)'으로 또 나오지 않게
+        }
         List<String> snipToks = rankToks.isEmpty() ? toks : rankToks;
         List<Rec> inKinds = ofKinds(pool.recs, ix);
         List<Rec> matched = ix.unmatchedInstitution != null ? new ArrayList<Rec>() : matchedOf(inKinds, rankToks, ix);   // 기관처럼 보이는 낱말이 어느 기관과도 안 맞으면 다른 기관 기록으로 답하지 않는다
         if (ix.unmatchedInstitution == null && matched.isEmpty() && ArchiveQueryIntent.QUESTION.equals(ix.kindSource)) {   // 질문에서 읽은 종류로 0건이면 한 번만 넓힌다
             ix.browse = false;
             // 넓힌 뒤에는 순위로만 찾는다 — browse 로 아무 기록이나 답하지 않는다
-            List<Rec> all = rankToks.isEmpty() ? new ArrayList<Rec>() : rank(pool.recs, rankToks);
+            // 종류를 정한 낱말(유찰·선정…)은 순위 낱말에 되돌려 넣고, 그 낱말이 하나도 본문에 없는 기록은 버린다 — '이유' 같은 일반 낱말만으로 무관한 기록이 답이 되지 않게
+            List<String> kt = ArchiveQueryIntent.kindTokens(toks, ix);
+            List<String> relaxToks = new ArrayList<String>();
+            for (String t : toks) {
+                if (rankToks.contains(t) || kt.contains(t)) {
+                    relaxToks.add(t);
+                }
+            }
+            List<Rec> all = relaxToks.isEmpty() ? new ArrayList<Rec>() : rank(pool.recs, relaxToks);
+            if (!kt.isEmpty()) {
+                List<Rec> kept = new ArrayList<Rec>();
+                for (Rec r : all) {
+                    String lt = r.text == null ? "" : r.text.toLowerCase(java.util.Locale.ROOT);
+                    for (String k : kt) {
+                        if (lt.contains(k.toLowerCase(java.util.Locale.ROOT))) {
+                            kept.add(r);
+                            break;
+                        }
+                    }
+                }
+                all = kept;
+            }
             if (!all.isEmpty()) {
                 matched = all;
                 inKinds = pool.recs;
                 ix.kindsRelaxed = true;
+                rankToks = relaxToks;
+                snipToks = rankToks;
             }
         }
         Map<String, Rec> byId = new HashMap<String, Rec>();
@@ -1031,9 +1079,24 @@ public class ArchiveSearchService {
                 }
             }
         }
-        if (ans == null && settings.isLlm() && !matched.isEmpty() && fallback == null) {
-            // ArchiveLlm(Ollama)은 아직 연결하지 않는다(security P0-3) — llm=true 여도 발췌 답으로 대체. 연결은 P1 조건(N-2~N-6)을 지킨 뒤 security 재검토를 받고 한다.
-            fallback = "LLM_OFF";
+        List<Rec> fed = Collections.emptyList();
+        if (ans == null && settings.isLlm() && !matched.isEmpty()) {
+            // AI 답(이 PC Ollama). 조건: 설정 켜짐(내부망 신호면 ArchiveSettings 가 이미 껐다)·후보 1건 이상·예시 답 아님.
+            // 예시 답이 숨겨진 경우(DEMO_HIDDEN)도 일반 질문처럼 이 분기를 탄다 — 응답 모양으로 예시 답의 존재가 드러나지 않게(security F-2). 권한을 통과한 조각만 간다.
+            // 권한을 통과하고 순위에 든 조각만 보낸다. 작성자·화자 이름은 보내지 않는다. DB 트랜잭션 밖이다. 실패하면 사유만 남기고 발췌 답으로 대체한다.
+            ArchiveLlm.Out o = llm.answer(me.getEmpNo(), p.question, llmExcluded(toks, ix), sourcesOf(matched), bankNames());
+            fed = recsOf(o.fed, byId);
+            if (o.lines != null && !o.lines.isEmpty()) {
+                List<Sent> ss = new ArrayList<Sent>();
+                for (ArchiveLlm.Line l : o.lines) {
+                    ss.add(new Sent(l.text, l.refs));
+                }
+                ans = new Ans("LLM", ss, null);
+                ans.model = o.model;
+                ans.aiEstimateInputs = o.aiEstimateInputs;
+            } else {
+                fallback = o.reason == null ? "LLM_ERROR" : o.reason;   // LLM_OFF·LLM_BUSY·LLM_TIMEOUT·LLM_ERROR·UNGROUNDED
+            }
         }
         if (ans == null && !matched.isEmpty()) {
             ans = extract(matched, snipToks);
@@ -1054,28 +1117,133 @@ public class ArchiveSearchService {
         q.setToFilter(ix.to);
         q.setAnswerMode(ans.mode);
         q.setFallbackCd(fallback);
-        q.setAnswerJson(answerJson(ans, ix));
+        List<Boolean> hits = termHits(rankToks, matched, ans);
+        q.setAnswerJson(answerJson(ans, ix, toks, rankToks, hits, inKinds.size(), matched.size(), cited.size()));
         q.setCiteCnt(cited.size());
-        q.setModelName(null);
+        q.setModelName(ans.model == null ? null : ans.model.length() > 100 ? ans.model.substring(0, 100) : ans.model);
         q.setElapsedMs((int) Math.min(Integer.MAX_VALUE, (System.nanoTime() - t0) / 1_000_000L));
         q.setScreenId(ui.getScreen());
         q.setButtonId(ui.getButton());
         q.setUiValid(ui.isValid() ? 1 : 0);
         q.setCreatedAt(Times.nowIso());
         List<ArchiveRecorder.Shown> shown = shownOf(cited);
+        List<ArchiveRecorder.Shown> fedShown = shownOf(fed);   // 모델에 보낸 기록(답이 버려져 발췌로 대체됐어도 남긴다 — security N-3)
         try {
-            recorder.saveSearch(q, shown, actor, ui);
+            recorder.saveSearch(q, shown, fedShown, actor, ui);
         } catch (DuplicateKeyException e) {   // 16자리 hex 충돌 — 한 번만 새 id 로 다시(L-6)
             q.setQueryId(Ids.archiveQuery());
-            recorder.saveSearch(q, shown, actor, ui);
+            recorder.saveSearch(q, shown, fedShown, actor, ui);
         }
 
         Map<String, Object> out = view(q.getQueryId(), ans, cited, snipToks, fallback);
-        out.put("intent", ix.view());
+        Map<String, Object> ixView = ix.view();
+        ixView.put("terms", termsView(rankToks, hits));
+        out.put("intent", ixView);
         // matched = 조건(기관·종류·기간)에 든 수(browse 면 조건에 든 전부), shown = 답에 보인(인용한) 수
         out.put("counts", map("records", Integer.valueOf(inKinds.size()), "matched", Integer.valueOf(matched.size()),
                 "shown", Integer.valueOf(cited.size())));
         out.put("truncated", Boolean.valueOf(pool.truncated));
+        return out;
+    }
+
+    /**
+     * 질문의 남은 내용어(순위 낱말)마다 조건에 든 후보 전체(matched, 권한 통과분) 본문에 들어 있는지 — 찾지 못함이면 전부 false. 검색 의미(하나라도 맞으면 후보)는 그대로이고
+     * 화면이 '이 낱말은 기록에 없었다'를 알릴 수 있게 하는 표시일 뿐이다.
+     */
+    private static List<Object> termsView(List<String> words, List<Boolean> hits) {
+        List<Object> out = new ArrayList<Object>();
+        List<String> ws = words == null ? Collections.<String>emptyList() : words;
+        for (int i = 0; i < ws.size(); i++) {
+            out.add(map("word", ws.get(i), "hit", Boolean.valueOf(hits != null && i < hits.size() && Boolean.TRUE.equals(hits.get(i)))));
+        }
+        return out;
+    }
+
+    /**
+     * 낱말마다 '조건에 든 후보 전체(matched) 본문'에 들어 있는지(security F-3 — 인용된 기록만 보면 순위에 든 다른 기록에 있어도 '찾지 못함'으로 나온다).
+     * 찾지 못함(NOT_FOUND)이면 전부 false. matched 는 권한을 통과한 조각뿐이므로 권한 밖 기록의 존재는 드러나지 않는다.
+     */
+    private static List<Boolean> termHits(List<String> words, List<Rec> recs, Ans ans) {
+        List<Boolean> out = new ArrayList<Boolean>();
+        boolean none = ans == null || "NOT_FOUND".equals(ans.mode);
+        for (String w : words == null ? Collections.<String>emptyList() : words) {
+            boolean hit = false;
+            if (!none) {
+                String lw = w.toLowerCase(java.util.Locale.ROOT);
+                for (Rec r : recs) {
+                    if (r.text != null && r.text.toLowerCase(java.util.Locale.ROOT).contains(lw)) {
+                        hit = true;
+                        break;
+                    }
+                }
+            }
+            out.add(Boolean.valueOf(hit));
+        }
+        return out;
+    }
+
+    /** 저장된 낱말 표시(ANSWER_JSON.term_hits) — 낱말 수와 같을 때만, 아니면 null. 불리언만 담긴다(낱말 글 없음). */
+    private List<Boolean> storedTermHits(ArchiveQuery q, int wordCount) {
+        try {
+            JsonNode h = q.getAnswerJson() == null ? null : om.readTree(q.getAnswerJson()).path("term_hits");
+            if (h == null || !h.isArray() || h.size() != wordCount) {
+                return null;
+            }
+            List<Boolean> out = new ArrayList<Boolean>();
+            for (JsonNode n : h) {
+                out.add(Boolean.valueOf(n.asBoolean(false)));
+            }
+            return out;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** 은행 코드 표의 이름 사전(AI 답의 은행 이름 대조용, security F-1). 읽지 못하면 빈 목록 — 'OO은행'·'OO뱅크' 꼴 대조는 사전 없이도 한다. */
+    private List<String> bankNames() {
+        try {
+            List<String> n = mapper.selectBankNames();
+            return n == null ? new ArrayList<String>() : n;
+        } catch (RuntimeException e) {
+            return new ArrayList<String>();
+        }
+    }
+
+    /** 모델에 보낼 후보 — 순위 앞 RANK_TOP 개(ArchiveLlm 이 llm-top·글자 예산으로 더 줄인다). 머리는 기관·이름표뿐, 작성자는 싣지 않는다. */
+    private static List<ArchiveLlm.Source> sourcesOf(List<Rec> matched) {
+        List<ArchiveLlm.Source> out = new ArrayList<ArchiveLlm.Source>();
+        for (int i = 0; i < matched.size() && i < RANK_TOP; i++) {
+            Rec r = matched.get(i);
+            String head = nz(r.instName) + (r.label == null || r.label.isEmpty() ? "" : " " + r.label);
+            out.add(new ArchiveLlm.Source(r.id, r.kind, r.date, head, r.text, r.free, r.aiEstimate, r.bank));
+        }
+        return out;
+    }
+
+    /** 내용어 검사에서 빼는 낱말 — 질문 낱말 전부 + 해석한 기관 이름(security N-2). 틀 낱말은 ArchiveLlm 이 더한다. */
+    private static List<String> llmExcluded(List<String> toks, ArchiveQueryIntent.Intent ix) {
+        LinkedHashSet<String> ex = new LinkedHashSet<String>(toks);
+        for (String n : ix.instNames) {
+            if (n != null) {
+                ex.addAll(ArchiveText.tokens(n));
+            }
+        }
+        for (String n : ix.instNorms) {
+            if (n != null) {
+                ex.add(n.toLowerCase(java.util.Locale.ROOT));
+            }
+        }
+        return new ArrayList<String>(ex);
+    }
+
+    private static List<Rec> recsOf(List<String> refs, Map<String, Rec> byId) {
+        List<Rec> out = new ArrayList<Rec>();
+        for (String ref : refs == null ? Collections.<String>emptyList() : refs) {
+            Rec r = byId.get(ref);
+            if (r != null) {
+                out.add(r);
+            }
+        }
         return out;
     }
 
@@ -1108,8 +1276,20 @@ public class ArchiveSearchService {
      * ANSWER_JSON — 어떤 답이든 인용 ref 와 순서만 담는다(규칙집: 답 문장 원문을 질의 기록에 남기지 않는다 — LLM 답도 마찬가지). 다시 열면 그때의 권한으로 발췌를
      * 새로 만든다. 질문 해석 결과(기관 id·종류·기간·출처 표시)는 기록 내용이 아니므로 함께 저장한다(이름·질문 글 없음).
      */
-    private String answerJson(Ans ans, ArchiveQueryIntent.Intent ix) {
+    private String answerJson(Ans ans, ArchiveQueryIntent.Intent ix, List<String> toks, List<String> rankTerms, List<Boolean> hits,
+                              int records, int matched, int shown) {
         Map<String, Object> m = new LinkedHashMap<String, Object>();
+        // 순위 낱말은 글이 아니라 '질문 낱말 목록에서의 자리 번호'로만 저장한다(낱말 글을 또 남기지 않는다) + 숫자 세 개. 다시 열 때 같은 질문에서 낱말을 되찾아 낱말 표시·발췌·개수를 복원한다.
+        List<Object> idx = new ArrayList<Object>();
+        for (String w : rankTerms) {
+            int i = toks.indexOf(w);
+            if (i >= 0) {
+                idx.add(Integer.valueOf(i));
+            }
+        }
+        m.put("rank_idx", idx);
+        m.put("term_hits", new ArrayList<Object>(hits));   // 낱말 표시(true/false)만 — 낱말 글은 없다. 다시 열 때 인용 수가 같으면 그대로 쓴다
+        m.put("counts", map("records", Integer.valueOf(records), "matched", Integer.valueOf(matched), "shown", Integer.valueOf(shown)));
         m.put("mode", ans.mode);
         m.put("preset_id", ans.presetId);
         List<Object> ss = new ArrayList<Object>();
@@ -1173,7 +1353,8 @@ public class ArchiveSearchService {
         answer.put("sentences", sentences);
         answer.put("message", "NOT_FOUND".equals(ans.mode) ? NOT_FOUND_MESSAGE : null);
         answer.put("fallback_cd", "DEMO_HIDDEN".equals(fallbackDb) ? null : fallbackDb);   // L-4 — 거부 이유로 예시 답의 존재를 알리지 않는다
-        answer.put("model", null);
+        answer.put("model", "LLM".equals(ans.mode) ? ans.model : null);
+        answer.put("ai_estimate_inputs", Boolean.valueOf("LLM".equals(ans.mode) && ans.aiEstimateInputs));
         Map<String, Object> out = new LinkedHashMap<String, Object>();
         out.put("query_id", queryId);
         out.put("demo", Boolean.valueOf("DEMO".equals(ans.mode)));
@@ -1286,21 +1467,69 @@ public class ArchiveSearchService {
         }
         Ctx c = new Ctx(me, minutesOk(actor));
         List<String> toks = ArchiveText.tokens(q.getQuestion());
+        // 처음 답과 같은 방식 — 저장해 둔 자리 번호로 순위 낱말을 되찾아 발췌·낱말 표시에 쓴다(옛 기록은 자리 번호가 없어 전체 낱말, 낱말 표시 없음)
+        List<String> rankToks = storedRankTerms(q, toks);
+        List<String> snipToks = rankToks.isEmpty() ? toks : rankToks;
         Map<String, Rec> byId = new LinkedHashMap<String, Rec>();
-        Ans ans = rebuild(c, q, toks, byId);
+        Ans ans = rebuild(c, q, snipToks, byId);
         List<Rec> cited = citedOf(ans, byId);
         recorder.saveHistoryOpen(qid, shownOf(cited), actor, ui);
 
-        Map<String, Object> out = view(qid, ans, cited, toks, q.getFallbackCd());
+        Map<String, Object> out = view(qid, ans, cited, snipToks, q.getFallbackCd());
         out.put("question", q.getQuestion());
-        out.put("intent", intent.reopenView(storedIntent(q)));
+        Map<String, Object> ixView = intent.reopenView(storedIntent(q));
+        // 낱말 표시 — 처음 답에서 '조건에 든 후보 전체' 기준으로 저장한 값을, 지금 보이는 인용 수가 그때와 같을 때만 쓴다(권한을 잃어 인용이 줄었으면 지금 보이는 인용 본문 기준으로
+        // 다시 계산 — 잃은 권한의 기록 때문에 낱말이 '있음'으로 나오지 않게). 풀을 다시 만들지 않는 다시 열기의 한계다.
+        JsonNode sc0 = storedCounts(q);
+        boolean sameCited = sc0 != null && sc0.path("shown").isInt() && sc0.path("shown").asInt() == cited.size();
+        List<Boolean> stHits = sameCited ? storedTermHits(q, rankToks.size()) : null;
+        boolean notFound = "NOT_FOUND".equals(ans.mode);
+        List<Boolean> reHits = stHits != null && !notFound ? stHits : termHits(rankToks, cited, ans);
+        ixView.put("terms", termsView(rankToks, reHits));
+        out.put("intent", ixView);
         List<String> kinds = q.getKindsFilter() == null || q.getKindsFilter().isEmpty()
                 ? new ArrayList<String>() : Arrays.asList(q.getKindsFilter().split(","));
         out.put("filters", map("institution_id", q.getInstFilter(), "kinds", kinds, "date_from", q.getFromFilter(),
                 "date_to", q.getToFilter()));
-        // 다시 열기는 검색 풀을 만들지 않는다 — 전체 기록 수(records)는 모르므로 null, matched 는 지금 권한으로 다시 보이는 인용 수다(F6)
-        out.put("counts", map("records", null, "matched", Integer.valueOf(cited.size()), "shown", Integer.valueOf(cited.size())));
+        // 다시 열기는 검색 풀을 만들지 않는다. 처음 답에서 저장한 숫자(records·matched)가 있고 지금 보이는 인용 수가 그때와 같으면 그대로 복원한다.
+        // 권한을 잃어 인용이 줄었거나 옛 기록(숫자 없음)이면 전체 기록 수(records)는 null, matched 는 지금 권한으로 다시 보이는 인용 수다(F6) — 잃은 권한의 건수를 흘리지 않는다.
+        JsonNode sc = storedCounts(q);
+        if (sc != null && sc.path("shown").isInt() && sc.path("shown").asInt() == cited.size()
+                && sc.path("records").isInt() && sc.path("matched").isInt()) {
+            out.put("counts", map("records", Integer.valueOf(sc.path("records").asInt()), "matched", Integer.valueOf(sc.path("matched").asInt()),
+                    "shown", Integer.valueOf(cited.size())));
+        } else {
+            out.put("counts", map("records", null, "matched", Integer.valueOf(cited.size()), "shown", Integer.valueOf(cited.size())));
+        }
         return out;
+    }
+
+    /** 저장된 순위 낱말 자리 번호(ANSWER_JSON.rank_idx) → 질문 낱말. 없거나 읽을 수 없으면 빈 목록. */
+    private List<String> storedRankTerms(ArchiveQuery q, List<String> toks) {
+        List<String> out = new ArrayList<String>();
+        try {
+            JsonNode idx = q.getAnswerJson() == null ? null : om.readTree(q.getAnswerJson()).path("rank_idx");
+            if (idx != null && idx.isArray()) {
+                for (JsonNode n : idx) {
+                    int i = n.asInt(-1);
+                    if (i >= 0 && i < toks.size()) {
+                        out.add(toks.get(i));
+                    }
+                }
+            }
+        } catch (Exception e) {
+            return new ArrayList<String>();
+        }
+        return out;
+    }
+
+    private JsonNode storedCounts(ArchiveQuery q) {
+        try {
+            JsonNode n = q.getAnswerJson() == null ? null : om.readTree(q.getAnswerJson()).path("counts");
+            return n != null && n.isObject() ? n : null;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /** 저장된 질문 해석(ANSWER_JSON.intent) — 없거나 읽을 수 없으면 null(옛 기록). */
@@ -1376,7 +1605,8 @@ public class ArchiveSearchService {
                 continue;   // 권한을 잃은 문장은 뺀다
             }
             // LLM 답 문장은 저장하지 않으므로(옛 기록에 text 가 있어도 쓰지 않는다) EXTRACT 와 같이 지금 권한으로 발췌를 새로 만든다.
-            kept.add(new Sent(ArchiveText.snippet(byId.get(refs.get(0)).text, toks), refs));
+            // 금고 약정·사업계획은 처음 답과 같은 extractText(짧은 한 줄이라 통째로)를 쓴다.
+            kept.add(new Sent(extractText(byId.get(refs.get(0)), toks), refs));
         }
         if (kept.isEmpty()) {
             return none;

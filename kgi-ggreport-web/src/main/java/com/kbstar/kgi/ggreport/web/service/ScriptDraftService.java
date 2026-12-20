@@ -216,6 +216,9 @@ public class ScriptDraftService {
     private final long cooldownNs;
     private final Semaphore gate = new Semaphore(1);
     private final ConcurrentHashMap<String, Long> lastStart = new ConcurrentHashMap<String, Long>();
+    /** 대본 초안이 자리를 못 잡은 시각 — 이 뒤 ARCHIVE_YIELD_NS 동안 아카이브 AI 는 관문을 잡지 않는다(security N-7). 메모리 값, 재기동하면 사라진다. */
+    private volatile Long draftWantedAt;
+    static final long ARCHIVE_YIELD_NS = 90_000_000_000L;
 
     @Autowired
     public ScriptDraftService(PrepService prep, BoardAccess boardAccess, ScriptDraftBasisReader reader,
@@ -309,7 +312,11 @@ public class ScriptDraftService {
         long now = System.nanoTime();
         Long last = lastStart.get(empNo);
         if (cooldownNs > 0 && last != null && now - last < cooldownNs) return "COOLDOWN";
-        if (!gate.tryAcquire()) return "BUSY";
+        if (!gate.tryAcquire()) {
+            draftWantedAt = Long.valueOf(now);
+            return "BUSY";
+        }
+        draftWantedAt = null;
         lastStart.put(empNo, now);
         if (lastStart.size() > 256) {
             lastStart.entrySet().removeIf(e -> now - e.getValue() >= cooldownNs);
@@ -323,7 +330,13 @@ public class ScriptDraftService {
      * 아카이브 AI(ArchiveLlm)용 — 대본 초안과 <b>같은 동시 1건 관문</b>만 잡는다. 사번 쿨다운은 호출자 몫이다(security M-6 — reserve 의 60초 쿨다운을
      * 같이 쓰면 질문 하나가 그 사람의 대본 초안·다음 질문을 60초 막는다). true 면 반드시 {@link #release()}.
      */
-    public boolean tryGateOnly() { return gate.tryAcquire(); }
+    public boolean tryGateOnly() {
+        Long w = draftWantedAt;
+        if (w != null && System.nanoTime() - w.longValue() < ARCHIVE_YIELD_NS) {
+            return false;   // 방금 대본 초안이 BUSY 를 받았다 — 다시 시도할 틈을 준다
+        }
+        return gate.tryAcquire();
+    }
 
     public Result skipped(Plan plan, String reason) { return empty(plan, reason, false, 0L); }
 

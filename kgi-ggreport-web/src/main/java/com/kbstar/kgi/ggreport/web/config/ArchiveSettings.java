@@ -16,8 +16,8 @@ import java.util.Locale;
  *   <li>{@code enabled=true} 이면 옛 {@code /institutions/{id}/chat} 은 404 로 닫힌다(권한 검사 없이 대화 전체를 돌려주는 옛 경로 — security M-8).</li>
  *   <li>{@code demo-answers}: 시연 예시 답. 내부망 신호(JNDI·Oracle 등 MySQL·H2 가 아닌 데이터소스 — {@code OllamaGuard} 와 같은 판정)에서는
  *       켜져 있어도 <b>강제로 끈다</b>(security L-7). {@code demo-file} 은 {@code classpath:} 만 허용한다(그 밖은 예시 답을 끈다).</li>
- *   <li>{@code llm}: Ollama 실시간 답(ArchiveLlm). 코드 기본 꺼짐. <b>검색에는 아직 연결하지 않았다</b> — 켜져도 {@code LLM_OFF} 로 발췌 답으로 대체한다
- *       (security P0-3, 켜기는 P1 조건 N-2~N-6 반영 + 재검토 뒤). 빈이 없거나 READY 가 아니어도 LLM_OFF. 내부망 신호에서는 강제로 끈다.</li>
+ *   <li>{@code llm}: Ollama 실시간 답(ArchiveLlm). 코드 기본 꺼짐. 켜면 검색이 ArchiveLlm 을 부르고, 실패하면 사유 코드(LLM_OFF·LLM_BUSY·LLM_TIMEOUT·LLM_ERROR·UNGROUNDED)와
+ *       함께 발췌 답으로 대체한다(켜기는 P1 조건 N-2~N-6 반영 + security 재검토 뒤). 빈이 없거나 READY 가 아니면 LLM_OFF. 내부망 신호에서는 강제로 끈다.</li>
  *   <li>{@code require-verified}: true 면 앞단 인증이 넘긴 사번({@code getRemoteUser})일 때만 쓴다 — X-Emp-No 자기신고는 403 VERIFIED_REQUIRED(security 권장 10).
  *       내부망 신호에서는 false 로 설정돼 있어도 <b>강제로 true</b>(security N-1) — false 는 MySQL·H2 로컬·시연 PC 에서만 통한다.</li>
  *   <li>{@code min-interval-ms}: 같은 사번의 검색 최소 간격. 넘기면 429(security L-2). 0 이면 끔.</li>

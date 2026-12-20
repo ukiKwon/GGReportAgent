@@ -47,7 +47,7 @@ public class ArchiveQueryIntent {
             {"전년도", "-1"}, {"전년", "-1"}, {"올해", "0"}, {"금년", "0"}, {"이번해", "0"}, {"당해", "0"}};
     private static final Pattern YEAR = Pattern.compile("(20\\d{2})년도?(상반기|하반기)?");
     /** 순위 낱말에서 빼는 말(기간·지시어). */
-    private static final Set<String> SOFT_STOP = new HashSet<String>(Arrays.asList("지난번", "최근", "결과", "현황", "어디", "정리", "우리", "금고", "은행"));   // 단독 '금고'·'은행'은 이 시스템 거의 모든 질문에 있어 순위 낱말이 못 된다(신한은행 같은 이름은 남는다)
+    private static final Set<String> SOFT_STOP = new HashSet<String>(Arrays.asList("지난번", "최근", "결과", "현황", "어디", "정리", "우리", "금고", "은행", "이유", "내용", "관련", "알려줘", "무엇"));   // 단독 '금고'·'은행'은 이 시스템 거의 모든 질문에 있어 순위 낱말이 못 된다(신한은행 같은 이름은 남는다)
 
     /** 해석 결과 한 건 — 한 번의 검색 동안만 쓴다. */
     public static final class Intent {
@@ -361,7 +361,23 @@ public class ArchiveQueryIntent {
         return out;
     }
 
-    /** 옛 질의를 다시 열 때 — 저장된 해석(ANSWER_JSON.intent)을 응답 모양으로. 이름은 질문에서 읽은 기관일 때만 지금 사전에서 찾는다. */
+    /** 종류를 정한 낱말(유찰·선정·사업계획…)과 같은 질문 토큰 — 종류를 넓힐 때 순위 낱말에 되돌려 넣는다(질문 순서 유지). */
+    static List<String> kindTokens(List<String> toks, Intent it) {
+        List<String> out = new ArrayList<String>();
+        for (String t : toks) {
+            for (String w : it.kindHits) {
+                if (isKindToken(t, w)) {
+                    if (!out.contains(t)) {
+                        out.add(t);
+                    }
+                    break;
+                }
+            }
+        }
+        return out;
+    }
+
+    /** 옛 질의를 다시 열 때— 저장된 해석(ANSWER_JSON.intent)을 응답 모양으로. 이름은 질문에서 읽은 기관일 때만 지금 사전에서 찾는다. */
     Map<String, Object> reopenView(JsonNode st) {
         Map<String, Object> m = new LinkedHashMap<String, Object>();
         if (st == null || !st.isObject()) {

@@ -58,6 +58,11 @@
     SELECT INSTITUTION_ID, NAME_KO, REGION_CODE FROM INSTITUTIONS
   </select>
 
+  <!-- 은행 코드 표의 이름 — AI 답의 은행 이름 대조 사전. -->
+  <select id="selectBankNames" resultType="string" flushCache="true">
+    SELECT CODE_NAME FROM COMMON_CODE WHERE CODE_GROUP = 'BANK' AND CODE_NAME IS NOT NULL
+  </select>
+
   <!-- 금고 약정(039) — 살아 있는 줄 = SAVE 이면서 최신 개정(BankContractMapper.selectLatestValid 와 같은 판정).
        편집자 사번(EDITOR_EMP_NO)·이름은 SELECT 하지 않는다. 열람 권한(map 메뉴)은 서비스가 건 전에 판정한다. -->
   <select id="selectContracts" resultType="ArchiveContractRow" flushCache="true">

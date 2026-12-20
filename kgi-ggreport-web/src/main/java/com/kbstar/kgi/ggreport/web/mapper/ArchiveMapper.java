@@ -44,6 +44,9 @@ public interface ArchiveMapper {
     /** 질문 속 기관 이름을 찾는 사전 재료(DocCheckMapper.selectInstitutionRows 와 같은 문장). */
     List<InstNameRow> selectInstitutionNames();
 
+    /** 은행 코드 표(COMMON_CODE BANK)의 이름 — AI 답의 은행 이름 대조 사전(security F-1). 이름만, 사용자 정보 없음. */
+    List<String> selectBankNames();
+
     /**
      * 금고 약정 — 살아 있는 줄(ACTION_CD='SAVE' 이면서 최신 개정, BankContractMapper.selectLatestValid 와 같은 판정). 편집자 사번은 읽지 않는다.
      * 열람 권한(map 메뉴)은 서비스가 판정한다.

@@ -5,7 +5,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kbstar.kgi.ggreport.web.AppTest;
 import com.kbstar.kgi.ggreport.web.config.ArchiveSettings;
 import com.kbstar.kgi.ggreport.web.config.MinutesSettings;
+import com.kbstar.kgi.ggreport.web.llm.LlmCallException;
+import com.kbstar.kgi.ggreport.web.llm.LlmRequest;
+import com.kbstar.kgi.ggreport.web.llm.LlmResponse;
+import com.kbstar.kgi.ggreport.web.llm.OllamaGuard;
+import com.kbstar.kgi.ggreport.web.llm.OllamaLlmClient;
+import com.kbstar.kgi.ggreport.web.llm.OllamaProperties;
+import com.kbstar.kgi.ggreport.web.service.ArchiveLlm;
+import com.kbstar.kgi.ggreport.web.service.ArchiveLlmOut;
 import com.kbstar.kgi.ggreport.web.service.ArchiveSearchService;
+import com.kbstar.kgi.ggreport.web.service.ScriptDraftService;
 import com.kbstar.kgi.ggreport.web.support.PrepOpenApprovalSwitch;
 import com.kbstar.kgi.ggreport.web.support.TestGoals;
 import com.kbstar.kgi.ggreport.web.support.Times;
@@ -13,6 +22,8 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -25,11 +36,21 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.Collections;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
@@ -64,6 +85,10 @@ public class ArchiveApiTest {
     @Autowired private PrepOpenApprovalSwitch openApproval;
     @Autowired private ArchiveSearchService searchService;
     private final ObjectMapper om = new ObjectMapper();
+    private Object originalLlm;          // AI 시험이 searchService.llm 을 바꿔 끼우기 전의 원래 빈(끝낸다 에서 되돌린다)
+    private int originalCooldown;
+    private OllamaLlmClient aiClient;
+    private ScriptDraftService aiDrafts;
 
     /** 간격 제한 상태는 싱글턴 서비스의 메모리 맵이라 @Transactional 롤백으로 되돌지 않는다 — 시험 사이에 비운다. */
     private void 간격_상태를_비운다() {
@@ -88,6 +113,11 @@ public class ArchiveApiTest {
         ReflectionTestUtils.setField(settings, "requireVerified", false);
         ReflectionTestUtils.setField(settings, "minIntervalMs", 0L);
         ReflectionTestUtils.setField(settings, "llm", false);
+        if (originalLlm != null) {                                          // AI 시험이 끼운 가짜를 원래 빈으로 되돌린다
+            ReflectionTestUtils.setField(searchService, "llm", originalLlm);
+            ReflectionTestUtils.setField(settings, "llmCooldownSeconds", originalCooldown);
+            originalLlm = null;
+        }
         ReflectionTestUtils.setField(settings, "memoCap", 1000);
         ReflectionTestUtils.setField(minutesSettings, "requireVerified", false);
     }
@@ -155,10 +185,16 @@ public class ArchiveApiTest {
 
     /** 회의록 한 건(발언 1 + 소음 발언 1). 만든 사람 = createdBy. */
     private long minutesFixture(String bid, String createdBy) {
+        return minutesFixture(bid, createdBy, 990001L);
+    }
+
+    /** 자료 번호(MATERIAL_ID)를 고르는 판 — 같은 승인안에 회의록을 둘 이상 둘 때 쓴다(자료 번호가 990001 이 아니면 요약 지문도 달라진다). */
+    private long minutesFixture(String bid, String createdBy, long materialId) {
         String now = Times.nowIso();
+        String digest = materialId == 990001L ? "dg-" + bid : "dg-" + bid + "-" + materialId;
         jdbc.update("INSERT INTO BOARD_MINUTES (MATERIAL_ID, BID_CASE_ID, INSTITUTION_ID, BOARD_YEAR, MEETING_DATE, TITLE, ENC_TRANSCRIPT, RULE_VER,"
-                + " CONTENT_DIGEST, REV_NO, DELETED_YN, CREATED_BY, CREATED_AT, UPDATED_BY, UPDATED_AT) VALUES (990001, ?, ?, 2026, '2026-11-05',"
-                + " '[시연 가상] 시험 회의록', 'UTF-8', 'm2', ?, 0, 0, ?, ?, ?, ?)", bid, INST, "dg-" + bid, createdBy, now, createdBy, now);
+                + " CONTENT_DIGEST, REV_NO, DELETED_YN, CREATED_BY, CREATED_AT, UPDATED_BY, UPDATED_AT) VALUES (?, ?, ?, 2026, '2026-11-05',"
+                + " '[시연 가상] 시험 회의록', 'UTF-8', 'm2', ?, 0, 0, ?, ?, ?, ?)", materialId, bid, INST, digest, createdBy, now, createdBy, now);
         long id = jdbc.queryForObject("SELECT MAX(MINUTES_ID) FROM BOARD_MINUTES WHERE BID_CASE_ID = ?", Long.class, bid);
         jdbc.update("INSERT INTO BOARD_MINUTES_UTTER (MINUTES_ID, SEQ_NO, SPEAKER_NO, START_SEC, NOISE_YN, EDITED_YN, BODY) VALUES (?, 1, 1, 5, 0, 0, ?)", id, UTTER);
         jdbc.update("INSERT INTO BOARD_MINUTES_UTTER (MINUTES_ID, SEQ_NO, SPEAKER_NO, START_SEC, NOISE_YN, EDITED_YN, BODY) VALUES (?, 2, 1, 9, 1, 0, ?)",
@@ -312,7 +348,8 @@ public class ArchiveApiTest {
     @Test
     public void 내_질문을_다시_열면_발췌를_새로_만들고_저장된_답에는_글이_없다_M1() throws Exception {
         String bid = memoFixture();
-        String qid = searchOk(MEMBER2, q("기준금리 확정", "MEMO")).path("query_id").asText();
+        JsonNode first = searchOk(MEMBER2, q("기준금리 확정", "MEMO"));
+        String qid = first.path("query_id").asText();
         String stored = jdbc.queryForObject("SELECT ANSWER_JSON FROM ARCHIVE_QUERY WHERE QUERY_ID=?", String.class, qid);
         assertTrue(stored.contains(ref(bid, 1)));
         assertFalse("문장 글·발췌를 저장하지 않는다", stored.contains("2.35") || stored.contains("시연 가상"));
@@ -329,7 +366,7 @@ public class ArchiveApiTest {
         JsonNode b = json(open);
         assertEquals("기준금리 확정", b.path("question").asText());
         assertEquals("MEMO", b.path("filters").path("kinds").get(0).asText());
-        assertTrue("다시 열기에는 전체 기록 수를 싣지 않는다(F6)", b.path("counts").path("records").isNull());
+        assertEquals("처음 답의 records·matched·shown 숫자를 복원한다", first.path("counts"), b.path("counts"));
         assertEquals(1, b.path("counts").path("matched").asInt());
         assertEquals(1, b.path("citations").size());
         assertTrue(b.path("citations").get(0).path("snippet").asText().contains("2.35%"));
@@ -979,6 +1016,35 @@ public class ArchiveApiTest {
     }
 
     @Test
+    public void 선정_기록이_없는_기관에_유찰_이유를_물으면_일반_낱말로_넓히지_않고_찾지_못함이다() throws Exception {
+        memoFixture();
+        JsonNode b = searchOk(MEMBER2, q("유찰 이유"));
+        assertEquals("NOT_FOUND", b.path("answer").path("mode").asText());
+        assertEquals(0, b.path("citations").size());
+        assertFalse(b.path("intent").path("kinds_relaxed").asBoolean());
+    }
+
+    @Test
+    public void 종류를_넓혔을_때_종류_낱말이_든_메모가_있으면_그_메모를_인용한다() throws Exception {
+        String bid = memoFixture();
+        memo(bid, 4, "지난 입찰은 응찰 은행이 1곳뿐이라 유찰 처리했다");
+        JsonNode b = searchOk(MEMBER2, q("유찰 이유"));
+        assertTrue(b.path("citations").size() >= 1);
+        assertEquals(ref(bid, 4), b.path("citations").get(0).path("id").asText());
+        assertTrue(b.path("intent").path("kinds_relaxed").asBoolean());
+    }
+
+    @Test
+    public void 못_찾은_기관_낱말은_terms_에_다시_나오지_않는다() throws Exception {
+        memoFixture();
+        JsonNode b = searchOk(MEMBER2, q("가상산업진흥원 메모"));
+        assertEquals("가상산업진흥원", b.path("intent").path("unmatched_institution").asText());
+        for (JsonNode t : b.path("intent").path("terms")) {
+            assertFalse("가상산업진흥원".equals(t.path("word").asText()));
+        }
+    }
+
+    @Test
     public void 종류를_정하지_않은_질의는_F_KINDS_가_null이고_읽은_종류는_그_종류만_저장한다_P2_3() throws Exception {
         memoFixture();
         String none = searchOk(MEMBER2, q("기준금리 확정")).path("query_id").asText();
@@ -1008,5 +1074,255 @@ public class ArchiveApiTest {
         JsonNode b = searchOk(MEMBER2, q("2000만원"));
         assertTrue(b.path("citations").size() >= 1);
         assertEquals(ref(bid, 3), b.path("citations").get(0).path("id").asText());
+    }
+
+    // ── AI 답 연결(12-20 23시 설계) — Ollama 는 가짜, ArchiveLlm 은 searchService 에 바꿔 끼운다(@MockBean 은 컨텍스트를 쪼갠다) ─────────────
+
+    @SuppressWarnings("unchecked")
+    private void aiOn() {
+        originalLlm = ReflectionTestUtils.getField(searchService, "llm");
+        originalCooldown = ((Integer) ReflectionTestUtils.getField(settings, "llmCooldownSeconds")).intValue();
+        aiClient = mock(OllamaLlmClient.class);
+        ObjectProvider<OllamaLlmClient> provider = mock(ObjectProvider.class);
+        aiDrafts = mock(ScriptDraftService.class);
+        when(provider.getIfAvailable()).thenReturn(aiClient);
+        when(aiClient.state()).thenReturn(OllamaGuard.State.READY);
+        when(aiDrafts.tryGateOnly()).thenReturn(true);
+        ReflectionTestUtils.setField(searchService, "llm", new ArchiveLlm(provider, aiDrafts, settings, new OllamaProperties()));
+        ReflectionTestUtils.setField(settings, "llm", true);
+        ReflectionTestUtils.setField(settings, "llmCooldownSeconds", 0);
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private void aiSays(String text, String... sources) {
+        ArchiveLlmOut o = new ArchiveLlmOut();
+        ArchiveLlmOut.Sentence s = new ArchiveLlmOut.Sentence();
+        s.text = text;
+        s.sources = Arrays.asList(sources);
+        o.sentences = Collections.singletonList(s);
+        doReturn(new LlmResponse<ArchiveLlmOut>(o, "test-model", false)).when(aiClient).draft(any());
+    }
+
+    private static final String AI_OK = "기준금리는 2.35% 가산 0.50% 로 검토가 필요합니다";
+
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public void AI_답이_검증을_통과하면_LLM_답이고_입력_기록이_남고_문장은_저장되지_않으며_다시_열면_발췌다() throws Exception {
+        String bid = memoFixture();
+        aiOn();
+        aiSays(AI_OK, "S1");
+        JsonNode b = searchOk(MEMBER2, q("기준금리 확정", "MEMO"));
+        JsonNode a = b.path("answer");
+        assertEquals("LLM", a.path("mode").asText());
+        assertTrue(a.path("ai_generated").asBoolean());
+        assertEquals("test-model", a.path("model").asText());
+        assertTrue(a.path("fallback_cd").isNull());
+        assertEquals("c1", a.path("sentences").get(0).path("cite_ids").get(0).asText());
+        assertEquals(ref(bid, 1), b.path("citations").get(0).path("id").asText());
+        String qid = b.path("query_id").asText();
+        assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_QUERY WHERE QUERY_ID=? AND ANSWER_MODE='LLM' AND MODEL_NAME='test-model'", qid));
+        assertEquals("모델에 보낸 기록 1줄", 1, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='LLM_FEED' AND OUTCOME='OK' AND QUERY_ID=? AND REF_KEY=?", qid, ref(bid, 1)));
+        assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='CITE' AND QUERY_ID=? AND REF_KEY=?", qid, ref(bid, 1)));
+        String stored = jdbc.queryForObject("SELECT ANSWER_JSON FROM ARCHIVE_QUERY WHERE QUERY_ID=?", String.class, qid);
+        assertFalse("AI 문장 글을 저장하지 않는다", stored.contains("검토가") || stored.contains("\"text\""));
+
+        ArgumentCaptor<LlmRequest> cap = ArgumentCaptor.forClass(LlmRequest.class);   // 프롬프트 — 지시는 system, 작성자 이름은 보내지 않는다
+        verify(aiClient).draft(cap.capture());
+        assertTrue(cap.getValue().getSystem().contains("찾지 못했다"));
+        assertFalse(cap.getValue().getPrompt().contains("가상 작성자"));
+
+        JsonNode again = json(read("/archive/queries/" + qid, MEMBER2, "history_open"));   // 다시 열기 — 모델을 다시 부르지 않고 발췌로
+        assertEquals("EXTRACT", again.path("answer").path("mode").asText());
+        assertEquals("LLM", again.path("answer").path("reopened_from").asText());
+        assertFalse(again.path("answer").path("ai_generated").asBoolean());
+        assertTrue(again.path("answer").path("model").isNull());
+        assertFalse(again.toString().contains("검토가"));
+        verify(aiClient, times(1)).draft(any());
+    }
+
+    @Test
+    public void AI_문장의_숫자가_기록과_다르면_발췌_답과_UNGROUNDED이고_보낸_입력은_기록에_남는다() throws Exception {
+        String bid = memoFixture();
+        aiOn();
+        aiSays("기준금리는 3.10% 가산 0.50% 로 검토가 필요합니다", "S1");
+        MvcResult r = search(MEMBER2, q("기준금리 확정", "MEMO"));
+        JsonNode b = json(r);
+        assertEquals("EXTRACT", b.path("answer").path("mode").asText());
+        assertEquals("UNGROUNDED", b.path("answer").path("fallback_cd").asText());
+        assertTrue(b.path("answer").path("model").isNull());
+        assertFalse(text(r).contains("3.10"));
+        assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='LLM_FEED' AND QUERY_ID=? AND REF_KEY=?", b.path("query_id").asText(), ref(bid, 1)));
+    }
+
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public void AI가_시간_초과이거나_관문이_차_있으면_발췌_답이고_관문은_해제된다() throws Exception {
+        memoFixture();
+        aiOn();
+        doThrow(new LlmCallException(LlmCallException.TIMEOUT, 0)).when(aiClient).draft(any());
+        JsonNode t = searchOk(MEMBER2, q("기준금리 확정", "MEMO"));
+        assertEquals("EXTRACT", t.path("answer").path("mode").asText());
+        assertEquals("LLM_TIMEOUT", t.path("answer").path("fallback_cd").asText());
+        verify(aiDrafts, times(1)).release();
+        assertEquals("보낸 입력은 실패해도 남는다", 1, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='LLM_FEED' AND QUERY_ID=?", t.path("query_id").asText()));
+
+        when(aiDrafts.tryGateOnly()).thenReturn(false);
+        JsonNode busy = searchOk(MEMBER2, q("기준금리 확정", "MEMO"));
+        assertEquals("LLM_BUSY", busy.path("answer").path("fallback_cd").asText());
+        assertEquals("보내지 않았으니 입력 기록도 없다", 0, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='LLM_FEED' AND QUERY_ID=?", busy.path("query_id").asText()));
+        verify(aiClient, times(1)).draft(any());
+        assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='SEARCH' AND OUTCOME='OK' AND QUERY_ID=?", busy.path("query_id").asText()));
+    }
+
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public void 찾지_못함과_권한_밖_질문에는_AI를_부르지_않는다() throws Exception {
+        memoFixture();
+        aiOn();
+        aiSays(AI_OK, "S1");
+        JsonNode none = searchOk(MEMBER2, q("메모 가나다라마바"));
+        assertEquals("NOT_FOUND", none.path("answer").path("mode").asText());
+        JsonNode noAuth = searchOk(LEAD2, q("기준금리 확정", "MEMO"));   // 담당이 아니라 메모가 보이지 않는다
+        assertEquals("NOT_FOUND", noAuth.path("answer").path("mode").asText());
+        verify(aiClient, never()).draft(any());
+    }
+
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public void AI에_보낸_회의록은_BOARD_MINUTES_ACT에_ARCHIVE_LLM_FEED로_남는다() throws Exception {
+        String bid = memoFixture();
+        long id = minutesFixture(bid, HEAD);
+        aiOn();
+        aiSays("출연금 한도 협의는 다음 회의에서 마무리하기로 했습니다", "S1");
+        JsonNode b = searchOk(HEAD, q("출연금 한도", "MINUTES"));
+        assertEquals("LLM", b.path("answer").path("mode").asText());
+        assertEquals(1, count("SELECT COUNT(*) FROM BOARD_MINUTES_ACT WHERE MINUTES_ID=? AND ACTION_CD='ARCHIVE_LLM_FEED' AND OUTCOME='OK' AND ACTOR_EMP_NO=?", id, HEAD));
+        assertEquals(1, count("SELECT COUNT(*) FROM BOARD_MINUTES_ACT WHERE MINUTES_ID=? AND ACTION_CD='ARCHIVE_CITE' AND OUTCOME='OK'", id));
+        assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='LLM_FEED' AND QUERY_ID=?", b.path("query_id").asText()));
+    }
+
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public void 입력만_되고_인용되지_않은_회의록에도_ARCHIVE_LLM_FEED가_남는다_F6() throws Exception {
+        String bid = memoFixture();
+        long a = minutesFixture(bid, HEAD);
+        long b = minutesFixture(bid, HEAD, 990002L);
+        aiOn();
+        aiSays("출연금 한도 협의는 다음 회의에서 마무리하기로 했습니다", "S1");   // 두 회의록이 모델에 가지만 문장은 S1 하나만 인용한다
+        JsonNode r = searchOk(HEAD, q("출연금 한도", "MINUTES"));
+        assertEquals("LLM", r.path("answer").path("mode").asText());
+        assertEquals(1, r.path("citations").size());
+        assertEquals(1, count("SELECT COUNT(*) FROM BOARD_MINUTES_ACT WHERE MINUTES_ID=? AND ACTION_CD='ARCHIVE_LLM_FEED' AND OUTCOME='OK' AND ACTOR_EMP_NO=?", a, HEAD));
+        assertEquals("인용되지 않은 회의록도 입력으로 남는다", 1,
+                count("SELECT COUNT(*) FROM BOARD_MINUTES_ACT WHERE MINUTES_ID=? AND ACTION_CD='ARCHIVE_LLM_FEED' AND OUTCOME='OK' AND ACTOR_EMP_NO=?", b, HEAD));
+        assertEquals("인용은 한 건뿐", 1,
+                count("SELECT COUNT(*) FROM BOARD_MINUTES_ACT WHERE MINUTES_ID IN (?, ?) AND ACTION_CD='ARCHIVE_CITE' AND OUTCOME='OK'", a, b));
+    }
+
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public void 예시_질문에는_AI를_부르지_않는다_F6() throws Exception {
+        memoFixture();
+        aiOn();
+        aiSays(AI_OK, "S1");
+        JsonNode a = searchOk(MEMBER2, "{\"question\":\"시험 금리는 얼마였나요?\",\"preset_id\":\"Q1\"}");
+        assertEquals("DEMO", a.path("answer").path("mode").asText());
+        verify(aiClient, never()).draft(any());
+    }
+
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public void 낱말_표시는_인용되지_않은_후보_기록까지_보고_다시_열어도_같다_F3() throws Exception {
+        String bid = memoFixture();
+        memo(bid, 3, "견적 비교표 검토 완료");
+        aiOn();
+        aiSays(AI_OK, "S1");
+        JsonNode b = searchOk(MEMBER2, q("기준금리 확정 견적", "MEMO"));
+        assertEquals("LLM", b.path("answer").path("mode").asText());
+        assertEquals(1, b.path("citations").size());
+        assertEquals(ref(bid, 1), b.path("citations").get(0).path("id").asText());
+        assertEquals("인용되지 않은 3번 메모에만 있어도 '있음'", Boolean.TRUE, termHit(b, "견적"));
+        JsonNode again = json(read("/archive/queries/" + b.path("query_id").asText(), MEMBER2, "history_open"));
+        assertEquals(Boolean.TRUE, termHit(again, "견적"));
+    }
+
+    @Test
+    public void 금고_선정_문장의_은행_이름이_인용_줄과_다르면_버리고_같으면_통과한다_F1() throws Exception {
+        userPerm(MEMBER2, "map", 1);
+        contract(1, "SAVE");
+        aiOn();
+        aiSays("기사 근거 2026-11-24 국민은행으로 확정되었습니다", "S1");   // 기사·근거는 비고에 있고 날짜도 줄에 있지만 은행 이름이 다르다
+        JsonNode bad = searchOk(MEMBER2, q("선정 " + BANK));
+        assertEquals("EXTRACT", bad.path("answer").path("mode").asText());
+        assertEquals("UNGROUNDED", bad.path("answer").path("fallback_cd").asText());
+
+        aiSays("기사 근거 2026-11-24 " + BANK + "으로 확정되었습니다", "S1");
+        JsonNode ok = searchOk(MEMBER2, q("선정 " + BANK));
+        assertEquals("LLM", ok.path("answer").path("mode").asText());
+    }
+
+    @Test
+    public void 금고_선정_답은_값_글에_근거할_때만_통과하고_AI_추정_입력이면_표시한다() throws Exception {
+        userPerm(MEMBER2, "map", 1);
+        contract(1, "SAVE");
+        aiOn();
+        aiSays("가상 기사 근거로 2026-11-24 부터 선정되었습니다", "S1");   // 비고(값 글)의 낱말 2개 이상 + 날짜 근거
+        JsonNode ok = searchOk(MEMBER2, q("선정 " + BANK));
+        assertEquals("LLM", ok.path("answer").path("mode").asText());
+        assertTrue(ok.path("answer").path("ai_estimate_inputs").asBoolean());
+        assertEquals(CONTRACT_REF, ok.path("citations").get(0).path("id").asText());
+
+        aiSays("2026-11-24 국민은행으로 확정되었습니다", "S1");   // 날짜 조각만 겹치고 은행은 기록에 없다
+        JsonNode bad = searchOk(MEMBER2, q("선정 " + BANK));
+        assertEquals("EXTRACT", bad.path("answer").path("mode").asText());
+        assertEquals("UNGROUNDED", bad.path("answer").path("fallback_cd").asText());
+    }
+
+    @Test
+    public void 응답의_terms는_질문의_남은_낱말이_인용_기록에_있는지_알리고_다시_열어도_같다() throws Exception {
+        String bid = memoFixture();
+        memo(bid, 3, "견적 비교표 검토 완료");
+        JsonNode b = searchOk(MEMBER2, q("신한은행 견적"));
+        assertEquals(ref(bid, 3), b.path("citations").get(0).path("id").asText());
+        assertEquals(Boolean.FALSE, termHit(b, "신한은행"));
+        assertEquals(Boolean.TRUE, termHit(b, "견적"));
+
+        JsonNode again = json(read("/archive/queries/" + b.path("query_id").asText(), MEMBER2, "history_open"));
+        assertEquals(Boolean.FALSE, termHit(again, "신한은행"));
+        assertEquals(Boolean.TRUE, termHit(again, "견적"));
+        String stored = jdbc.queryForObject("SELECT ANSWER_JSON FROM ARCHIVE_QUERY WHERE QUERY_ID=?", String.class, b.path("query_id").asText());
+        assertFalse("낱말 글은 저장하지 않고 자리 번호만 저장한다", stored.contains("신한은행") || stored.contains("견적"));
+
+        JsonNode none = searchOk(MEMBER2, q("메모 가나다라마바"));   // 찾지 못함 — 전부 hit=false
+        assertEquals(Boolean.FALSE, termHit(none, "가나다라마바"));
+    }
+
+    private static Boolean termHit(JsonNode b, String word) {
+        for (JsonNode t : b.path("intent").path("terms")) {
+            if (word.equals(t.path("word").asText())) {
+                return Boolean.valueOf(t.path("hit").asBoolean());
+            }
+        }
+        throw new AssertionError("terms 에 없는 낱말: " + word);
+    }
+
+    @Test
+    public void 다시_열기는_금고_선정과_사업계획_문장도_처음_답과_같고_개수를_복원한다() throws Exception {
+        userPerm(MEMBER2, "map", 1);
+        contract(1, "SAVE");
+        plan();
+        for (String question : new String[]{"선정 " + BANK, "사업계획 " + PLAN_ITEM}) {
+            JsonNode first = searchOk(MEMBER2, q(question));
+            assertEquals(question, 1, first.path("citations").size());
+            String qid = first.path("query_id").asText();
+            String stored = jdbc.queryForObject("SELECT ANSWER_JSON FROM ARCHIVE_QUERY WHERE QUERY_ID=?", String.class, qid);
+            assertTrue(stored.contains("\"counts\""));
+            JsonNode again = json(read("/archive/queries/" + qid, MEMBER2, "history_open"));
+            assertEquals(question, first.path("answer").path("sentences").get(0).path("text").asText(),
+                    again.path("answer").path("sentences").get(0).path("text").asText());
+            assertEquals(question, first.path("counts"), again.path("counts"));
+            assertFalse("저장된 JSON 에 문장 글이 없다", stored.contains("가상 내용") || stored.contains(BANK));
+            간격_상태를_비운다();
+        }
     }
 }

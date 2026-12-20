@@ -105,6 +105,15 @@ public class ArchiveQueryIntentTest {
     }
 
     @Test
+    public void 이유_내용_같은_일반_낱말은_순위_낱말이_아니고_종류_낱말_토큰은_따로_돌려준다() {
+        String q = "한국부동산원 유찰 이유";
+        ArchiveQueryIntent.Intent it = read(q);
+        List<String> toks = ArchiveText.tokens(q);
+        assertTrue(ArchiveQueryIntent.residual(toks, it).isEmpty());
+        assertEquals(Collections.singletonList("유찰"), ArchiveQueryIntent.kindTokens(toks, it));
+    }
+
+    @Test
     public void 해당해의_당해는_올해가_아니고_2000만원은_연도가_아니다_P3() {
         assertNull(read("이 기관에 해당해?").from);
         assertEquals("2026-01-01", read("당해 메모").from);

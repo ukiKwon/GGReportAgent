@@ -241,6 +241,33 @@ test('intentHtml: 서버가 못 찾은 기관 이름(unmatched_institution)을 �
   assert.ok(archive.intentHtml({ institutions: INTENT.institutions, unmatched_institution: '무시', source: { institution: 'QUESTION' } }).indexOf('찾지 못함') < 0);
 });
 
+test('intentHtml·liveText: intent.terms 의 hit=false 낱말만 줄 끝에 \'찾지 못함\' 칩(이스케이프), hit=true·키 없음은 그리지 않는다', function () {
+  const base = { institutions: INTENT.institutions, source: { institution: 'QUESTION' } };
+  const it = Object.assign({}, base, { terms: [{ word: '주차장', hit: false }, { word: '금리', hit: true }, { word: '<b>x', hit: false }] });
+  const h = archive.intentHtml(it);
+  assert.ok(h.indexOf('<li><span class="k">낱말</span> 주차장 <span class="x">(찾지 못함)</span></li></ul>') < 0, '마지막 칩은 둘째 낱말');
+  assert.ok(h.indexOf('<li><span class="k">낱말</span> 주차장 <span class="x">(찾지 못함)</span></li>') > 0);
+  assert.ok(h.indexOf('금리') < 0 && h.indexOf('<b>x') < 0 && h.indexOf('&lt;b&gt;x') > 0);
+  assert.ok(h.lastIndexOf('낱말') > h.indexOf('기관'), '해석 칩 줄 끝');
+  assert.strictEqual(archive.intentHtml(base).indexOf('낱말'), -1);
+  assert.ok(archive.liveText(resp({ intent: it })).indexOf('낱말 주차장 (찾지 못함)') > 0);
+  assert.strictEqual(archive.liveText(resp({ intent: Object.assign({}, base, { terms: [{ word: '금리', hit: true }] }) })).indexOf('낱말'), -1);
+});
+
+test('modeTag 옆 [AI 추정]: mode=LLM 이고 ai_estimate_inputs=true 일 때만 파란 태그 하나', function () {
+  const mk = function (mode, flag) { return resp({ answer: { mode: mode, ai_estimate_inputs: flag, sentences: [{ text: 'a', cite_ids: ['c1'] }] } }); };
+  const on = archive.answerHtml(mk('LLM', true));
+  assert.ok(/^<p class="ar-mh"><span class="tg tg-mode"[^>]*>AI 요약<\/span> <span class="tg tg-ai"/.test(on));
+  assert.strictEqual(archive.answerHtml(mk('LLM', false)).split('</p>')[0].indexOf('tg-ai'), -1);
+  assert.strictEqual(archive.answerHtml(mk('EXTRACT', true)).split('</p>')[0].indexOf('tg-ai'), -1);
+});
+
+test('대기 문구: 3초 기준 상수와 두 문구', function () {
+  assert.strictEqual(archive.SLOW_MS, 3000);
+  assert.strictEqual(archive.WAIT_TEXT, '기록을 찾는 중…');
+  assert.strictEqual(archive.SLOW_TEXT, '답을 만드는 중…');
+});
+
 test('chipLabel·answerHtml: 출처 기관이 2종 이상이거나 기관 의도가 없으면 메모·회의록 칩 앞에 기관 이름, 작성자는 title 로', function () {
   assert.strictEqual(archive.chipLabel(CITE, true), '서울특별시교육청 · 담당자 메모 · 2026-11-03');
   assert.strictEqual(archive.chipLabel(MIN, true), '서울특별시교육청 · 이사회 회의록 · 2026-11-10');

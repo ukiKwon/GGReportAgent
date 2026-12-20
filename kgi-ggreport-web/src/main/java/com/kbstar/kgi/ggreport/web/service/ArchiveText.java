@@ -35,6 +35,8 @@ public final class ArchiveText {
     private static final String[] JOSA = {"에서", "까지", "부터", "으로", "은", "는", "이", "가", "을", "를", "에", "의", "로", "와", "과", "도", "요"};
 
     private static final Pattern NUM = Pattern.compile("\\d[\\d,]*(?:\\.\\d+)?");
+    /** 숫자뿐인 낱말(2026·11·24·2.35%) — 내용어 일치로 세지 않는다. 숫자의 근거는 grounded 가 따로 본다. */
+    private static final Pattern NUMERIC_TOKEN = Pattern.compile("[0-9.%]+");
     /**
      * 한글 수사 — 수사 글자 2자 이상이 이어지고 그 안에 단위(십백천만억조)가 하나 이상. 단위만('십억·백만·천만')도, 한글 바로 뒤에 붙은 것('합계이십억원')도 잡는다.
      * 단위 없는 '이사'(이사회)는 잡지 않는다. '조사'·'구조'·'사천' 같은 낱말은 잡힐 수 있다 — 그 경우는 발췌 답으로 대체될 뿐이라 허용한다.
@@ -252,13 +254,20 @@ public final class ArchiveText {
             h.append(t == null ? "" : t).append('\n');
         }
         String hay = h.toString().toLowerCase(Locale.ROOT);
+        int need = Math.max(1, minHits);
         int hits = 0;
+        boolean hasNumber = false;
         for (String t : tokens(sentence)) {
-            if (!q.contains(t) && hay.contains(t) && ++hits >= Math.max(1, minHits)) {
-                return true;
+            if (NUMERIC_TOKEN.matcher(t).matches()) {   // 날짜 조각·금리 숫자만으로 통과하지 않게
+                hasNumber = true;
+                continue;
+            }
+            if (!q.contains(t) && hay.contains(t)) {
+                hits++;
             }
         }
-        return false;
+        // 숫자가 든 문장은 숫자 검사(grounded)가 근거를 하나 잡아 주므로 내용어 1개가 덜 있어도 된다. 그래도 숫자 아닌 내용어 1개는 있어야 한다.
+        return hits >= need || (hasNumber && hits >= Math.max(1, need - 1));
     }
 
     /** 프롬프트에 넣기 전 정화 — 대괄호는 전각, 구분 표식 '&lt;&lt;'·'&gt;&gt;' 무력화, 제어문자(줄바꿈 제외) 제거, 길이 상한. */

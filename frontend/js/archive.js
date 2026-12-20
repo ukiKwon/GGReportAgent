@@ -179,7 +179,10 @@
   function modeTagHtml(resp) {
     const m = archive.modeTag(resp);
     if (!m) return '';
-    return '<p class="ar-mh"><span class="tg tg-mode" aria-label="' + esc(m.aria) + '"' + (m.title ? ' title="' + esc(m.title) + '"' : '') + '>' + esc(m.text) + '</span></p>';
+    const a = (resp && resp.answer) || {};
+    const mk = sm();
+    const est = a.mode === 'LLM' && a.ai_estimate_inputs === true ? ' ' + (mk ? mk.tagHtml('ai') : '<span class="tg tg-ai">AI 추정</span>') : '';   // 입력 중 [AI 추정] 기록이 섞였다
+    return '<p class="ar-mh"><span class="tg tg-mode" aria-label="' + esc(m.aria) + '"' + (m.title ? ' title="' + esc(m.title) + '"' : '') + '>' + esc(m.text) + '</span>' + est + '</p>';
   }
 
   // 상단 주의 띠 — AI 가 켜졌는데 실패해 발췌로 대신한 답(LLM_BUSY·TIMEOUT·ERROR·UNGROUNDED)만. LLM_OFF 등은 null.
@@ -217,6 +220,12 @@
       out.push({ k: '기간', plain: label || range, html: label ? esc(label) : '<span class="d">' + esc(range) + '</span>', title: own(src.period) || range });
     }
     if (it.browse) out.push({ k: '정렬', plain: '최근 순', html: '최근 순', title: '' });
+    // 서버가 질문에서 뽑은 낱말 중 기록에서 찾지 못한 것만(hit=false). 찾은 낱말(hit=true)·키 없음은 그리지 않는다.
+    (Array.isArray(it.terms) ? it.terms : []).forEach(function (t) {
+      const w = t && str(t.word).trim();
+      if (!w || t.hit !== false) return;
+      out.push({ k: '낱말', plain: w + ' (찾지 못함)', html: esc(w) + ' <span class="x">(찾지 못함)</span>', title: '' });
+    });
     return out;
   }
   archive.intentHtml = function (it) {
@@ -385,6 +394,11 @@
   let S = null;      // 화면 상태(사람이 바뀌면 새로 만든다)
   let seq = 0;       // 겹친 질문 중 마지막 것만
   let recSeq = 0;    // 겹친 패널 열기 중 마지막 것만
+  let waitTimer = 0; // 질문 뒤 3초 넘게 응답이 없으면 대기 문구를 바꾸는 타이머
+  archive.SLOW_MS = 3000;
+  archive.WAIT_TEXT = '기록을 찾는 중…';
+  archive.SLOW_TEXT = '답을 만드는 중…';
+  function clearWait() { if (waitTimer) { clearTimeout(waitTimer); waitTimer = 0; } }
   function el(id) { return typeof document !== 'undefined' ? document.getElementById(id) : null; }
   function whoNow() { try { return String((root.store.loadSession() || {}).emp || ''); } catch (e) { return ''; } }
   function serverOk() { try { return !!(root.store && root.store.isServerMode()) && !!whoNow(); } catch (e) { return false; } }
@@ -448,7 +462,7 @@
     }
     log.innerHTML = S.turns.map(function (t) {
       return '<div class="ar-q">' + esc(t.q) + '</div>' + (t.resp ? archive.intentHtml(t.resp.intent) : '') +
-        (t.resp ? '<div class="ar-a">' + archive.answerHtml(t.resp, S.rid) + '</div>' : '<div class="ar-a ar-wait" aria-busy="true">기록을 찾는 중…</div>');
+        (t.resp ? '<div class="ar-a">' + archive.answerHtml(t.resp, S.rid) + '</div>' : '<div class="ar-a ar-wait" aria-busy="true">' + (t.slow ? archive.SLOW_TEXT : archive.WAIT_TEXT) + '</div>');
     }).join('');
     log.scrollTop = log.scrollHeight;
   }
@@ -548,9 +562,18 @@
     input.value = '';
     if (S.side) { recSeq += 1; S.side = null; S.rid = ''; S.opener = null; paintSide(); }
     paintLog(); syncSend();
+    clearWait();
+    waitTimer = setTimeout(function () {
+      waitTimer = 0;
+      if (S !== st || my !== seq || turn.resp) return;
+      turn.slow = true;
+      const w = el('ar-log') && el('ar-log').querySelector ? el('ar-log').querySelector('.ar-wait') : null;
+      if (w) w.textContent = archive.SLOW_TEXT;
+    }, archive.SLOW_MS);
     api('POST', '/archive/search', button, body).then(function (r) {
       if (S !== st) return;
       if (my !== seq) return;   // [새 대화]·화면 해제로 무효가 된 옛 응답은 sending·화면을 건드리지 않는다(sending 은 마지막 요청만 쥔다)
+      clearWait();
       st.sending = false;
       if (r.ok && r.data && r.data.answer) {
         turn.resp = r.data;
@@ -573,6 +596,7 @@
   function openQuery(qid) {
     if (!S || !qid || S.sending) return;
     const st = S, my = ++seq;
+    clearWait();
     msg('', false); fmsg(''); live(''); clearAiBand();
     api('GET', '/archive/queries/' + encodeURIComponent(qid), archive.BTN.histOpen).then(function (r) {
       if (S !== st || my !== seq) return;
@@ -586,7 +610,7 @@
 
   function newChat() {
     if (!S) return;
-    seq += 1; recSeq += 1;
+    seq += 1; recSeq += 1; clearWait();
     S.turns = []; S.qid = ''; S.sending = false; S.side = null; S.rid = ''; S.opener = null; S.presetId = ''; S.aiCode = '';
     const i = el('ar-input'); if (i) i.value = '';
     msg('', false); fmsg(''); live('');
@@ -659,7 +683,7 @@
   // 다른 탭으로 옮길 때: 날아가는 요청·패널 열기만 무효로 만들고 대화·패널·DOM 은 그대로 둔다(돌아오면 이어 보인다).
   // 사람이 바뀌었으면 mount 의 전환 감지가 폐기한다. 로그아웃·계정 전환은 forget 이 비운다.
   archive.unmount = function () {
-    seq += 1; recSeq += 1;
+    seq += 1; recSeq += 1; clearWait();
     if (!S) return;
     // 무효가 된 요청은 sending·'찾는 중' 줄·'불러오는 중' 패널을 풀어 주지 못하므로 여기서 거둔다(돌아와 멈춘 채로 보이지 않게).
     S.sending = false;
@@ -669,7 +693,7 @@
   };
   // 로그아웃·계정 전환: 앞 사람의 질문·답·패널을 상태와 숨은 DOM 에서 모두 거두고, 날아가는 요청·패널 열기는 무효로 만든다.
   archive.forget = function () {
-    seq += 1; recSeq += 1;
+    seq += 1; recSeq += 1; clearWait();
     S = null;
     paintAiBand();
     ['ar-log', 'ar-side', 'ar-hist', 'ar-presets'].forEach(function (id) { const n = el(id); if (n) n.innerHTML = ''; });
