@@ -134,3 +134,6 @@ kgi-ggreport-web/src/main/resources/archive-demo-answers.demo.json
 
 # 기관 아카이브 시연 자료 적재 기록(PC별 DB ID, purge 대조용) — 12-20
 kgi-ggreport-web/tools/demo/.archive_demo_loaded.json
+
+# 구축요건정의서 docx는 사용자가 저장소 밖에서 따로 관리(12-21, 공개 저장소)
+docs/구축요건정의서/

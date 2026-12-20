@@ -1114,7 +1114,7 @@
 - 자세히: docs/화면규칙/기관 아카이브 검색.md '입찰 공고 자료' 절, 근거 handoff/agents/planner/2026-12-20_2249_afa0f3db.md(4절 비교표)·2026-12-20_2250_afa0f3db.md, 운영 방안 kgi-ggreport-web/README.md §7-10, 출처 2026-12-20_summary.md ## Session 23:40.
 
 ### 221. kgi-report-web 구축요건정의서 — v0.5 초안, 외부 회신 4건 대기 [담당: main]
-- 현재: `docs/구축요건정의서/2026-12-21_kgi-report-web_구축요건정의서_v0.5.docx`(a9c326ce). Azure LLM(gpt-oss-120b)·kbaas 양방향 연동, 인터뷰 결정 10건 반영(10.1절), 1차 2027년 1분기·공고문 분석 2차.
+- 현재: `docs/구축요건정의서/…v0.5.docx`(사용자 별도 관리, 저장소 밖 — 12-21 공개 저장소라 커밋에서 뺌). Azure LLM(gpt-oss-120b)·kbaas 양방향 연동, 인터뷰 결정 10건 반영(10.1절), 1차 2027년 1분기·공고문 분석 2차.
 - 다음 한 걸음: 10.2절 4건 회신(정보보호: 메모 전송·인바운드 심의 / GEN AI: 전용 처리량·문맥 길이 / kbaas: OAuth 발급·토큰 수명) 받아 v1.0 확정.
 - 자세히: handoff/sessions/2026-12-21_0030_구축요건정의서.md (결정 전부·커밋 목록).
 - 사용자(12-21 07:40): 기관 아카이브 AI는 지금 로컬 Ollama 직접 호출(시연은 이대로)이지만, 본 구축은 '다른 서버로 요청을 보내 답을 받아오는 req/res 방식'으로 바꾼다(정의서 Azure LLM·kbaas 연동과 같은 방향). 바꿀 때 `LlmClient` 구현 교체 + security F-9(호출 전 감사) 선행 — 근거 handoff/agents/security/2026-12-20_2230_a58fbdeb.md.
