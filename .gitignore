@@ -131,3 +131,6 @@ scratch*.log
 
 # 기관 아카이브 검색 시연 예시 답(PC별 기관 ID가 들어가므로 커밋하지 않는다, 12-18)
 kgi-ggreport-web/src/main/resources/archive-demo-answers.demo.json
+
+# 기관 아카이브 시연 자료 적재 기록(PC별 DB ID, purge 대조용) — 12-20
+kgi-ggreport-web/tools/demo/.archive_demo_loaded.json

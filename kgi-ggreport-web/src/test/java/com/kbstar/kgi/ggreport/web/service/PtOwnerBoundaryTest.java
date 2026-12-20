@@ -82,5 +82,18 @@ public class PtOwnerBoundaryTest {
         assertFalse(PtOwnerService.baseEligible(user("임원", "ACTIVE"), false));
         assertFalse(PtOwnerService.baseEligible(user("영업부장", "ACTIVE"), false));
         assertFalse(PtOwnerService.baseEligible(null, false));
+        SysUser itHead = user("전산팀장", "ACTIVE");
+        itHead.setApprovalGrade("DEPT_HEAD");
+        itHead.setPositionTitle("부장");
+        assertFalse("전산 부장은 제외", PtOwnerService.baseEligible(itHead, false));
+        SysUser itLead = user("전산팀장", "ACTIVE");
+        itLead.setApprovalGrade("TEAM_LEAD");
+        itLead.setPositionTitle("과장");
+        assertTrue("전산팀장(부장 아님)은 후보", PtOwnerService.baseEligible(itLead, false));
+        SysUser master = user("전산팀", "ACTIVE");
+        master.setEmpNo("8203417");
+        java.util.Set<String> ex = new HashSet<String>(java.util.Arrays.asList("8203417"));
+        assertFalse("제외 사번은 후보 아님", PtOwnerService.baseEligible(master, false, ex));
+        assertTrue("제외 목록이 비면 후보", PtOwnerService.baseEligible(master, false));
     }
 }

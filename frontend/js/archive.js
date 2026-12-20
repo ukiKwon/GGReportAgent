@@ -11,7 +11,6 @@
   archive.SCREEN = 'archive';
   archive.BTN = Object.freeze({ ask: 'ask', preset: 'preset', cite: 'cite_open', histList: 'history_list', histOpen: 'history_open', newChat: 'new_chat' });
   archive.QUESTION_MAX = 300;   // 서버 BAD_QUESTION 경계(1~300자)
-  archive.BAND_TEXT = '시연용 가상 기록입니다 · 답변은 시연 예시 답입니다';   // 규칙집 00_공통 54~55행 — 안내는 본문이 아니라 상단 띠
   archive.NOT_FOUND_TEXT = '기록에서 찾지 못했습니다.';
   archive.AI_NOTE = 'AI 생성 — 출처를 확인하세요';
   archive.HIDDEN_TEXT = '찾을 수 없습니다. 기록이 없거나 지금 열 수 없는 기록입니다.';   // 권한 밖·없음·기능 꺼짐 모두 같은 문구(없는 것처럼)
@@ -154,7 +153,7 @@
       ' aria-controls="ar-side" aria-expanded="' + (on ? 'true' : 'false') + '">' + esc(archive.chipLabel(c)) + '</button>';
   }
 
-  // 답 아래 한 줄. DEMO 는 상단 띠가 알리므로 따로 쓰지 않는다. LLM 은 'AI 생성', 발췌는 '기록에서 발췌'.
+  // 답 아래 한 줄. DEMO 는 따로 쓰지 않는다. LLM 은 'AI 생성', 발췌는 '기록에서 발췌'.
   archive.noteOf = function (resp) {
     const r = resp || {};
     const a = r.answer || {};
@@ -290,12 +289,11 @@
   function whoNow() { try { return String((root.store.loadSession() || {}).emp || ''); } catch (e) { return ''; } }
   function serverOk() { try { return !!(root.store && root.store.isServerMode()) && !!whoNow(); } catch (e) { return false; } }
   function freshState(who) {
-    return { who: who, screenErr: false, turns: [], sending: false, qid: '', side: null, opener: null, rid: '', hist: [], histState: 'idle', presets: [], presetId: '', demo: false, f: { inst: '', kind: '', from: '', to: '' } };
+    return { who: who, turns: [], sending: false, qid: '', side: null, opener: null, rid: '', hist: [], histState: 'idle', presets: [], presetId: '', f: { inst: '', kind: '', from: '', to: '' } };
   }
-  // 상단 #ch-msg 는 화면 단위 오류(서버 미연결·화면 권한)에만 쓴다. 보이는 동안 시연 띠는 숨긴다.
+  // 상단 #ch-msg 는 화면 단위 오류(서버 미연결·화면 권한)에만 쓴다.
   function msg(text, isErr) {
     if (root.dlg && root.dlg.line) root.dlg.line(el('ch-msg'), text, !!isErr);
-    if (S) { S.screenErr = !!(text && isErr); paintBand(); }
   }
   // 전송 관련 오류는 입력칸 바로 위 줄에.
   function fmsg(text) {
@@ -320,12 +318,6 @@
     }).catch(function () { return { ok: false, status: 0, data: null }; });
   }
 
-  function paintBand() {
-    const b = el('ar-band');
-    if (!b) return;
-    b.textContent = S && S.demo ? archive.BAND_TEXT : '';
-    b.hidden = !(S && S.demo) || !!(S && S.screenErr);
-  }
   function paintHist() { const h = el('ar-hist'); if (h && S) h.innerHTML = archive.histHtml(S.hist, S.qid, S.histState); }
   function paintPresets() {
     const p = el('ar-presets');
@@ -476,8 +468,7 @@
       if (r.ok && r.data && r.data.answer) {
         turn.resp = r.data;
         st.qid = str(r.data.query_id);
-        st.demo = !!r.data.demo;
-        paintBand(); paintLog(); paintHist(); syncSend();
+        paintLog(); paintHist(); syncSend();
         live(archive.liveText(r.data));
         loadHist();
       } else {
@@ -499,20 +490,19 @@
       if (!(r.ok && r.data && r.data.answer)) { report(r.status, archive.errCode(r.data), 'history'); return; }
       st.turns = [{ q: str(r.data.question), resp: r.data }];
       st.qid = str(r.data.query_id || qid);
-      st.demo = !!r.data.demo;
       st.f = archive.filtersFrom(r.data.filters);
       if (st.side) { recSeq += 1; st.side = null; st.rid = ''; st.opener = null; paintSide(); }
-      paintFilters(); paintBand(); paintLog(); paintHist(); syncSend();
+      paintFilters(); paintLog(); paintHist(); syncSend();
     });
   }
 
   function newChat() {
     if (!S) return;
     seq += 1; recSeq += 1;
-    S.turns = []; S.qid = ''; S.demo = false; S.sending = false; S.side = null; S.rid = ''; S.opener = null; S.presetId = '';
+    S.turns = []; S.qid = ''; S.sending = false; S.side = null; S.rid = ''; S.opener = null; S.presetId = '';
     const i = el('ar-input'); if (i) i.value = '';
     msg('', false); fmsg(''); live('');
-    paintSide(); paintBand(); paintLog(); paintHist(); syncSend();
+    paintSide(); paintLog(); paintHist(); syncSend();
     loadPresets(archive.BTN.newChat);
     if (i && i.focus) i.focus();
   }
@@ -573,7 +563,7 @@
       fmsg(''); live('');
     }
     wire();
-    paintFilters(); paintBand(); paintLog(); paintHist(); paintPresets(); paintSide(); syncSend();
+    paintFilters(); paintLog(); paintHist(); paintPresets(); paintSide(); syncSend();
     if (!serverOk()) { msg('서버에 연결된 상태에서만 쓸 수 있습니다.', true); return; }
     msg('', false);
     loadHist();
@@ -596,7 +586,6 @@
     ['ar-log', 'ar-side', 'ar-hist', 'ar-presets', 'ar-filters'].forEach(function (id) { const n = el(id); if (n) n.innerHTML = ''; });
     const side = el('ar-side'); if (side) side.hidden = true;
     const app = el('ar-app'); if (app && app.classList) app.classList.remove('has-side');
-    const band = el('ar-band'); if (band) { band.textContent = ''; band.hidden = true; }
     const i = el('ar-input'); if (i) i.value = '';
     const b = el('ar-send'); if (b) b.disabled = true;
     fmsg(''); live('');

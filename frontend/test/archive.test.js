@@ -266,12 +266,13 @@ test('kindLabel·stageLabel: 모르는 값에 속지 않는다', function () {
 });
 
 // ── 연결(소스 단언) ──────────────────────────────────────────────────
-test('index.html: 3단 틀(질문 기록·대화·패널)과 상태 줄·시연 띠가 있고, 옛 대화·지식 화면은 읽지 않는다', function () {
-  ['id="tab-chat" class="tab-view"', 'id="ar-app" class="ar-app"', 'id="ar-hist"', 'id="ar-filters"', 'id="ar-log"', 'id="ar-presets"', 'id="ar-form"', 'id="ar-input"', 'id="ar-send"', 'id="ar-side"', 'id="ar-band"'].forEach(function (s) {
+test('index.html: 3단 틀(질문 기록·대화·패널)과 상태 줄이 있고 시연 띠는 없으며, 옛 대화·지식 화면은 읽지 않는다', function () {
+  ['id="tab-chat" class="tab-view"', 'id="ar-app" class="ar-app"', 'id="ar-hist"', 'id="ar-filters"', 'id="ar-log"', 'id="ar-presets"', 'id="ar-form"', 'id="ar-input"', 'id="ar-send"', 'id="ar-side"'].forEach(function (s) {
     assert.ok(HTML.indexOf(s) > 0, s);
   });
   assert.match(HTML, /<p id="ch-msg" class="st-line st-pad" role="status"><\/p>/);   // 공통 상태 줄(popup-native·app.js ACCOUNT_NOTICE_IDS 가 쓴다)
-  assert.match(HTML, /<p id="ar-band"[^>]*role="note" hidden><\/p>/);                  // 시연 띠는 demo 일 때만 보인다
+  assert.ok(HTML.indexOf('ar-band') < 0 && HTML.indexOf('시연용 가상 기록입니다') < 0, '시연 띠 없음(사용자 12-20)');
+  assert.ok(SRC.indexOf('ar-band') < 0 && SRC.indexOf('BAND_TEXT') < 0 && SRC.indexOf('paintBand') < 0 && SRC.indexOf('시연용 가상') < 0 && SRC.indexOf('(가상)') < 0, 'archive.js 에 띠·(가상) 표시 코드 없음');
   assert.match(HTML, /<aside id="ar-side"[^>]*hidden><\/aside>/);                      // 패널은 칩을 눌렀을 때만
   assert.ok(HTML.indexOf('id="tab-knowledge"') < 0 && HTML.indexOf('id="kn-results"') < 0);
   assert.ok(HTML.indexOf('<script src="js/chat.js"></script>') < 0 && HTML.indexOf('<script src="js/knowledge.js"></script>') < 0);
@@ -308,13 +309,12 @@ test('index.html·app.js: 전송 오류 줄(ar-formmsg)은 입력칸 위, 대화
   assert.ok(app.indexOf("'ar-live'") > 0 && app.indexOf("'ar-formmsg'") > 0);
 });
 
-test('archive.js: 전송·기록 오류는 입력칸 위 줄, 화면 권한(403)만 상단, 상단 오류가 보이면 시연 띠를 숨기고, 예시 질문은 빈 대화에서만', function () {
+test('archive.js: 전송·기록 오류는 입력칸 위 줄, 화면 권한(403)만 상단, 예시 질문은 빈 대화에서만', function () {
   const code = SRC.replace(/\/\/.*$/gm, '');
   assert.ok(code.indexOf("report(r.status, archive.errCode(r.data), 'search')") > 0);
   assert.ok(code.indexOf("report(r.status, archive.errCode(r.data), 'history')") > 0);
   assert.ok(/status === 403\) msg\(t, true\); else fmsg\(t\)/.test(code));
   assert.ok(code.indexOf('fmsg(fe)') > 0, '기간 오류는 입력칸 위');
-  assert.ok(code.indexOf('!!(S && S.screenErr)') > 0);
   assert.ok(code.indexOf('p.hidden = !html || S.turns.length > 0') > 0);
   assert.ok(code.indexOf("'기관 상세를 열 권한이 없습니다.'") > 0);
   assert.ok(code.indexOf("else if (a === 'reload-hist') loadHist()") > 0);
@@ -342,7 +342,7 @@ test('archive.js: 옛 응답은 sending 을 덮어쓰지 않고(F11), unmount �
   assert.ok(/seq \+= 1; recSeq \+= 1;/.test(fg) && /S = null;/.test(fg), '요청 무효화 + 상태 초기화');
   ['ar-log', 'ar-side', 'ar-input'].forEach(function (id) { assert.ok(fg.indexOf(id) > 0, id + ' 를 비운다'); });
   assert.ok(fg.indexOf('side.hidden = true') > 0 && fg.indexOf("remove('has-side')") > 0, '패널을 닫는다');
-  assert.ok(fg.indexOf('ar-band') > 0 && fg.indexOf('fmsg(') > 0 && fg.indexOf('live(') > 0, '띠·오류·live 를 비운다');
+  assert.ok(fg.indexOf('ar-band') < 0 && fg.indexOf('fmsg(') > 0 && fg.indexOf('live(') > 0, '오류·live 를 비운다(띠는 없다)');
 });
 
 test('app.js: 로그아웃·계정 전환(resetScreens)은 archive.forget 을 부른다', function () {

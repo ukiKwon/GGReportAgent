@@ -16,6 +16,7 @@ import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
 import com.kbstar.kgi.ggreport.web.support.Times;
 import com.kbstar.kgi.ggreport.web.web.Actor;
 import com.kbstar.kgi.ggreport.web.web.ApiException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,7 +34,9 @@ import java.util.Set;
 /**
  * 12-20 사용자 — 기관 상세 4단계 PT 의 '담당자 추가'(선택, 결재 없음, 쪽지 없음). 이 값은 주요 일정 '비고'에 보인다.
  * 바꾸는 사람 = 그 건의 활성 담당(BID_ASSIGNMENT).
- * 고를 수 있는 사람(후보) = 기존 '담당자 추가' 후보 규칙의 합집합 ∧ ACTIVE ∧ 임원 아님. 관리자 메뉴 보유 여부는 보지 않는다(12-20 밤 사용자: 전산팀원도 갈 수 있다).
+ * 고를 수 있는 사람(후보) = 기존 '담당자 추가' 후보 규칙의 합집합 ∧ ACTIVE ∧ 임원 아님 ∧ 부장급 아님(ApproverRules.level &lt; 2 — 영업부장·전산 부장 모두 제외,
+ *   부장은 주요 일정 '부장' 칸에 따로 보인다) ∧ '마스터' 운영 계정 아님(설정 ggreport.pt-owner.exclude-emp-nos, 기본 8203417 — 서버에 마스터 표지 칸이 없고 프런트 로그인 목록만 사번으로 묶는다).
+ *   관리자 메뉴 보유 여부는 보지 않는다(12-20 밤 사용자: 전산팀원은 갈 수 있다).
  *   후보 역할이 아닌 관리자 전용 계정은 역할 때문에 빠진다(security F1):
  *   영업팀·영업팀장(BidAssignmentController 후보와 같은 역할) ∪ 전산팀·전산팀장(ItAssignService.isAssignable 과 같은 조건 — ProposalAccess.proposalMember 의 IT 분기와 동일)
  *   ∪ 디자이너(proposalMember 의 DS 분기). 기존 후보 화면이 같은 사람들에게 이미 보여 주는 범위를 넘지 않는다(전 직원 아님).
@@ -62,11 +65,19 @@ public class PtOwnerService {
     private final PrepAudit audit;
     private final PermissionService permissions;
     private final OrgScope org;
+    /** 후보에서 뺄 운영 계정 사번 — 설정 ggreport.pt-owner.exclude-emp-nos(쉼표 구분, 기본 = 시드 '마스터' 8203417). */
+    private final Set<String> excludedEmpNos;
 
     public PtOwnerService(PrepMapper preps, PrepBoardMapper board, BidAssignmentMapper assignMapper, BidAssignmentService assignments,
-                          PtOwnerMapper mapper, SysUserMapper users, PrepAudit audit, PermissionService permissions, OrgScope org) {
+                          PtOwnerMapper mapper, SysUserMapper users, PrepAudit audit, PermissionService permissions, OrgScope org,
+                          @Value("${ggreport.pt-owner.exclude-emp-nos:8203417}") String excludeEmpNos) {
         this.preps = preps; this.board = board; this.assignMapper = assignMapper; this.assignments = assignments;
         this.mapper = mapper; this.users = users; this.audit = audit; this.permissions = permissions; this.org = org;
+        Set<String> ex = new HashSet<String>();
+        if (excludeEmpNos != null) {
+            for (String s : excludeEmpNos.split(",")) { if (!s.trim().isEmpty()) { ex.add(s.trim()); } }
+        }
+        this.excludedEmpNos = Collections.unmodifiableSet(ex);
     }
 
     /** 담당만(규칙 켜짐) — ACTIVE·임원 아님·그 건 활성 담당. */
@@ -92,9 +103,19 @@ public class PtOwnerService {
         return openProblem(bid, p.getStateCd()) == null;
     }
 
-    /** 후보 기본 조건(순수) — ACTIVE ∧ 임원 아님 ∧ (영업팀·영업팀장 ∨ 전산(IT)·디자이너 배정 대상). 관리자 메뉴 여부는 보지 않는다. */
+    /** 후보 기본 조건(순수) — 제외 사번 없이 보는 짧은 형태(단위 시험·기본값). */
     static boolean baseEligible(SysUser u, boolean orgOn) {
+        return baseEligible(u, orgOn, Collections.<String>emptySet());
+    }
+
+    /**
+     * 후보 기본 조건(순수) — ACTIVE ∧ 임원 아님 ∧ 부장급 아님(ApproverRules.level &lt; 2) ∧ 운영 계정(excluded) 아님
+     * ∧ (영업팀·영업팀장 ∨ 전산(IT)·디자이너 배정 대상). 관리자 메뉴 여부는 보지 않는다.
+     */
+    static boolean baseEligible(SysUser u, boolean orgOn, Set<String> excluded) {
         if (u == null || !ApproverRules.active(u) || OrgScope.isExecRole(u)) { return false; }
+        if (ApproverRules.level(u) >= 2) { return false; }   // 12-20 밤 사용자: 부장은 모두 제외(영업부장·전산 부장 — 주요 일정 '부장' 칸에 따로 표시)
+        if (u.getEmpNo() != null && excluded.contains(u.getEmpNo().trim())) { return false; }   // 12-20 밤 사용자: '마스터' 운영 계정 제외
         String r = u.getRole() == null ? "" : u.getRole().trim();
         boolean sales = BidAssignmentService.MEMBER_ROLE.equals(r) || BidAssignmentService.LEAD_ROLE.equals(r);   // BidAssignmentController /assignment-candidates 와 같은 역할
         return sales || ProposalAccess.proposalMember(u, orgOn);   // 전산(ItAssignService.isAssignable 과 같은 조건)·디자이너(ProposalAssignService 후보)
@@ -102,7 +123,7 @@ public class PtOwnerService {
 
     /** 12-20 밤 사용자 결정 — 전산팀·전산팀장도 후보(관리자 메뉴 여부와 무관). 후보 역할이 아닌 계정(관리자 전용 등)은 baseEligible 에서 빠진다(security F1). */
     private boolean eligible(SysUser u, boolean orgOn) {
-        return baseEligible(u, orgOn);
+        return baseEligible(u, orgOn, excludedEmpNos);
     }
 
     /** GET — 담당자 추가 창용(현재 명단 + 후보). 고칠 수 있는 사람만(그 밖 403). 건이 없어도 403(존재 은닉, 행사 일정과 같다). */
@@ -124,7 +145,7 @@ public class PtOwnerService {
         });
         List<Map<String, Object>> cand = new ArrayList<Map<String, Object>>();
         for (SysUser u : all) {
-            if (have.contains(u.getEmpNo()) || !baseEligible(u, on) || !eligible(u, on)) { continue; }
+            if (have.contains(u.getEmpNo()) || !eligible(u, on)) { continue; }
             Map<String, Object> m = new LinkedHashMap<String, Object>();
             m.put("emp_no", u.getEmpNo());
             m.put("name", u.getName());

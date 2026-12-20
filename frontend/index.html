@@ -1168,8 +1168,7 @@
   /* 기관 아카이브 검색(12-18, 시안 A) — 3단: 내 질문 기록 | 대화 | 출처 기록 패널(칩을 눌렀을 때만). 새 hex 없음(토큰 + color-mix). 표가 없어 표 정렬 규칙은 해당 없음. 접두사 ar- (ch- 는 이력 화면이 쓴다) */
   #tab-chat.active { overflow:hidden; gap:8px; }
   .ar-title { margin:0; }
-  .ar-band { margin:0; padding:6px 14px; font-size:14px; line-height:1.5; color:var(--fg); background:color-mix(in srgb, var(--yellow) 12%, var(--panel)); border:1px solid var(--yellow); border-radius:var(--r); }
-  .ar-band[hidden], .ar-side[hidden], .ar-presets[hidden] { display:none; }
+  .ar-side[hidden], .ar-presets[hidden] { display:none; }
   .ar-app { flex:1 1 auto; min-height:0; display:grid; grid-template-columns:220px minmax(0, 1fr); grid-template-rows:minmax(0, 1fr); background:var(--panel); border:1px solid var(--line-strong); border-radius:var(--r-lg); overflow:hidden; }
   .ar-app.has-side { grid-template-columns:220px minmax(0, 1fr) 340px; }
   .ar-hist { display:flex; flex-direction:column; gap:8px; min-height:0; padding:12px; overflow:auto; background:var(--panel2); border-right:1px solid var(--line); }
@@ -6115,7 +6114,6 @@ review, the verdict, and DESIGN.md
 <!-- 기관 아카이브 검색(12-18, 옛 AI 대화 + 지식 검색). 탭 키는 chat 그대로(서버 메뉴 키·카탈로그 id). 규칙집: docs/화면규칙/기관 아카이브 검색.md. 마크업은 archive.js 가 채운다. -->
 <section id="tab-chat" class="tab-view">
   <h2 class="ar-title">기관 아카이브 검색</h2>
-  <p id="ar-band" class="ar-band" role="note" hidden></p>
   <p id="ch-msg" class="st-line st-pad" role="status"></p>
   <div id="ar-app" class="ar-app">
     <nav id="ar-hist" class="ar-hist" aria-label="내 질문 기록"></nav>
