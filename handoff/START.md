@@ -1,3 +1,8 @@
+## 2026-12-21(월) 새벽 main — 기관 아카이브 AI 답 연결 (가장 먼저 읽기)
+- 커밋(푸시 안 함): 0a477f1e(질문 해석 칩·선정 현황/사업계획·찾지 못함 답·README §7-10·화면규칙 입찰 공고 자료), fe89ee09(AI 답 연결·감사·은행 이름 검증·낱말 칩, security fable 조건부 가능).
+- 진행 중: 로컬 config에 ggreport.archive.llm=true 넣고 재기동 → design-reviewer AI 답 실측(응답 시간·지어낸 값 대조). 결과 보고 handoff/agents/design-reviewer/ 2026-12-21 최신.
+- 이어갈 일: ①AI 실측 결과 반영 ②NEXT 220 입찰 공고 기준 자료(공고 76파일 corpus/rfp/시연11곳/ 미커밋 — PUSH-GATE security가 올릴지 판단) ③NEXT 219 12-22 시연 PC 적재 ④PUSH-GATE(security·pm·cleaner·design-reviewer) 뒤 푸시 ⑤NEXT 221 구축요건정의서 v0.5 — 외부 회신 4건(정보보호·GEN AI·kbaas) 받아 v1.0(handoff/sessions/2026-12-21_0030_구축요건정의서.md).
+
 ## 2026-12-20(일) 밤 main — 기관 자료 묶음·PT 담당자 (가장 먼저 읽기)
 - 커밋: 0a5f91a4(대리 Z 공공기관 11곳 자료 묶음 JSON), c29c45fa(적재 도구 inst_pack_load.py·근거 주소·기관 ID), 2a767f0c(PT 담당자 추가·주요 일정 비고 열·DB 122). 푸시 안 함.
 - 사용자 손 작업 대기: `cd kgi-ggreport-web && node tools/db/apply-mysql.mjs`(122 적용, 비밀번호 터미널 입력) → IntelliJ 8080 재기동. 그 뒤 main이 화면 확인(design-reviewer 실화면 대조) — 시험 안내 docs/시험안내/2026-12-20_2210_main_PT담당자비고.html.
