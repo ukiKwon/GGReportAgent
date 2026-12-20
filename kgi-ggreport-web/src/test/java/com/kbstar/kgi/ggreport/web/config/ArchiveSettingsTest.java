@@ -35,6 +35,32 @@ public class ArchiveSettingsTest {
         assertFalse(of(true, "classpath:a.json", null, null).isDemoAnswers());
     }
 
+    private static ArchiveSettings ofVerified(boolean requireVerified, String ds, String jndi) {
+        ArchiveSettings s = new ArchiveSettings();
+        ReflectionTestUtils.setField(s, "requireVerified", requireVerified);
+        ReflectionTestUtils.setField(s, "datasourceUrl", ds);
+        ReflectionTestUtils.setField(s, "jndiName", jndi);
+        ReflectionTestUtils.setField(s, "minIntervalMs", 2000L);
+        s.check();
+        return s;
+    }
+
+    @Test
+    public void 내부망_신호에서는_require_verified_false_여도_강제로_true() {
+        assertTrue(ofVerified(false, "jdbc:oracle:thin:@h:1521/s", "").isRequireVerified());
+        assertTrue(ofVerified(false, "jdbc:mysql://localhost/x", "java:/jdbc/x").isRequireVerified());
+        assertTrue(ofVerified(false, "", "").isRequireVerified());
+        assertTrue(ofVerified(false, null, null).isRequireVerified());
+        assertTrue(ofVerified(true, "jdbc:oracle:thin:@h:1521/s", "").isRequireVerified());
+    }
+
+    @Test
+    public void 로컬_MySQL_H2에서는_require_verified_false_가_그대로_통한다() {
+        assertFalse(ofVerified(false, "jdbc:mysql://localhost:3306/x", "").isRequireVerified());
+        assertFalse(ofVerified(false, "jdbc:h2:mem:t", "").isRequireVerified());
+        assertTrue(ofVerified(true, "jdbc:h2:mem:t", "").isRequireVerified());
+    }
+
     @Test
     public void 예시_파일은_classpath_만_허용한다() {
         assertFalse(of(true, "file:/etc/x.json", "jdbc:h2:mem:t", "").isDemoAnswers());

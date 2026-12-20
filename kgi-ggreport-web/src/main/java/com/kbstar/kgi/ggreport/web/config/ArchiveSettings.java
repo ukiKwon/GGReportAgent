@@ -17,7 +17,8 @@ import java.util.Locale;
  *   <li>{@code demo-answers}: 시연 예시 답. 내부망 신호(JNDI·Oracle 등 MySQL·H2 가 아닌 데이터소스 — {@code OllamaGuard} 와 같은 판정)에서는
  *       켜져 있어도 <b>강제로 끈다</b>(security L-7). {@code demo-file} 은 {@code classpath:} 만 허용한다(그 밖은 예시 답을 끈다).</li>
  *   <li>{@code llm}: Ollama 실시간 답(이번 단계 범위 밖 — 켜져도 {@code LLM_OFF} 로 발췌 답으로 대체).</li>
- *   <li>{@code require-verified}: true 면 앞단 인증이 넘긴 사번({@code getRemoteUser})일 때만 쓴다 — X-Emp-No 자기신고는 403 VERIFIED_REQUIRED(security 권장 10).</li>
+ *   <li>{@code require-verified}: true 면 앞단 인증이 넘긴 사번({@code getRemoteUser})일 때만 쓴다 — X-Emp-No 자기신고는 403 VERIFIED_REQUIRED(security 권장 10).
+ *       내부망 신호에서는 false 로 설정돼 있어도 <b>강제로 true</b>(security N-1) — false 는 MySQL·H2 로컬·시연 PC 에서만 통한다.</li>
  *   <li>{@code min-interval-ms}: 같은 사번의 검색 최소 간격. 넘기면 429(security L-2). 0 이면 끔.</li>
  * </ul>
  */
@@ -48,6 +49,11 @@ public class ArchiveSettings {
     @PostConstruct
     void check() {
         minIntervalMs = Math.max(0L, Math.min(60_000L, minIntervalMs));
+        if (!requireVerified && internalEnv(datasourceUrl, jndiName)) {
+            // security N-1: 운영(내부망 신호)에 require-verified=false 가 실수로 들어와도 true 로 취급한다 — 시연 PC(MySQL·H2)만 false 가능.
+            requireVerified = true;
+            log.warn("archive require-verified=false ignored: internal environment forces true");
+        }
         if (demoAnswers && internalEnv(datasourceUrl, jndiName)) {
             demoAnswers = false;
             log.warn("archive demo-answers forced off: internal environment");
