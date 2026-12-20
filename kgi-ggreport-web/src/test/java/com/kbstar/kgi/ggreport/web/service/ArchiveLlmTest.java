@@ -298,7 +298,85 @@ public class ArchiveLlmTest {
         ArgumentCaptor<LlmRequest> cap = ArgumentCaptor.forClass(LlmRequest.class);
         verify(client, times(1)).draft(any(String.class), cap.capture());
         assertEquals(1, cap.getValue().getNumPredict());
+        assertEquals(ArchiveLlm.SYSTEM, cap.getValue().getSystem());
         verify(drafts, times(1)).release();
+    }
+
+    // ── 12-21: UNGROUNDED 원인 보정(질문 기간 연도·선정 결과 되풀이·통화·사유별 수) ─────────
+
+    private static ArchiveLlmOut.Sentence sent(String text, String... sources) {
+        ArchiveLlmOut.Sentence s = new ArchiveLlmOut.Sentence();
+        s.text = text;
+        s.sources = Arrays.asList(sources);
+        return s;
+    }
+
+    @Test
+    public void 금고_약정만_인용한_문장은_질문_기간_연도를_숫자로_써도_통과하나_선정_시점이면_버린다() {
+        java.time.LocalDate d = java.time.LocalDate.of(2026, 12, 21);
+        List<String> ex = Arrays.asList("작년", "국민연금공단", "금고", "선정", "결과");
+        List<ArchiveLlm.Source> one = Collections.singletonList(term("2023-03-12"));
+        respond(out("우리은행 약정은 2023-03-12에 시작해 작년(2025)에도 유효했습니다", "S1"));
+        assertNull("(패치 전 실패 = 재현 c·e·f)", llm.answer("1111111", "작년 국민연금공단 금고 선정 결과", ex, one,
+                Collections.<String>emptyList(), d, "2025-01-01", "2025-12-31").reason);
+        respond(out("2025에 우리은행이 선정되었습니다", "S1"));
+        assertEquals("맨 연도도 시점 낱말", "UNGROUNDED", llm.answer("2222222", "작년 국민연금공단 금고 선정 결과", ex, one,
+                Collections.<String>emptyList(), d, "2025-01-01", "2025-12-31").reason);
+        respond(out("2025년 기준금리 2.35% 가산 0.50% 확정", "S1"));
+        assertEquals("메모 인용에는 기간 연도를 근거로 주지 않는다", "UNGROUNDED", llm.answer("3333333", Q, EXCLUDED,
+                Collections.singletonList(src("MEMO~a", BODY)), Collections.<String>emptyList(), d, "2025-01-01", "2025-12-31").reason);
+    }
+
+    @Test
+    public void 기간_연도는_유효_맥락에서만_숫자_근거를_면하고_다른_꼴은_버린다_security_C1_C2() {
+        java.time.LocalDate d = java.time.LocalDate.of(2026, 12, 21);
+        List<String> ex = Arrays.asList("작년", "국민연금공단", "금고", "선정", "결과");
+        List<ArchiveLlm.Source> one = Collections.singletonList(term("2023-03-12"));
+        String[] bad = {"우리은행 금고 예치금은 2,025억원입니다", "우리은행이 금고로 선정된 해는 2025년입니다",
+                "우리은행 약정은 2025년까지입니다", "작년 금고 선정 결과는 우리은행입니다"};
+        for (int i = 0; i < bad.length; i++) {
+            respond(out(bad[i], "S1"));
+            assertEquals(bad[i], "UNGROUNDED", llm.answer("90000" + i, "작년 국민연금공단 금고 선정 결과", ex, one,
+                    Collections.<String>emptyList(), d, "2025-01-01", "2025-12-31").reason);
+        }
+    }
+
+    @Test
+    public void 선정_결과_되풀이는_선정_주장으로_보지_않는다() {
+        ArchiveLlm.Prompt pr = prompt(term("2023-03-12"));
+        List<String> refs = Collections.singletonList("SELC~a");
+        assertTrue("(패치 전 실패 = 재현)", ArchiveLlm.timeClaimOk("작년 금고 선정 결과로는 우리은행 약정이 작년에도 유효했습니다", refs, pr));
+        assertFalse(ArchiveLlm.timeClaimOk("작년 금고 선정 결과 우리은행이 선정되었습니다", refs, pr));
+    }
+
+    @Test
+    public void 외화_약정은_머리에_통화를_싣고_문장에_외화가_없으면_버린다() {
+        ArchiveLlm.Source fx = new ArchiveLlm.Source("SELC~b", "SELECTION", "2026-08-01", "국민연금공단",
+                "국민연금공단 금고 약정 — 우리은행(1금고), 기간 2026-08-01~2029-07-31. 비고: [외화] 외화 금고 건",
+                null, false, "우리은행", "2026-08-01", "외화");
+        assertTrue(llm.build("국민연금공단 금고 약정", Collections.singletonList(fx), 8000).user
+                .contains("[S1] 약정 시작 2026-08-01 · 금고 약정(외화) · "));
+        List<String> ex = Arrays.asList("국민연금공단", "금고", "약정");
+        respond(out("현재 금고 약정은 2026-08-01부터 2029-07-31까지 우리은행과 체결되어 있습니다", "S1"));
+        assertEquals("(패치 전 통과 = 재현 a)", "UNGROUNDED", llm.answer("1111111", "국민연금공단 금고 약정", ex, Collections.singletonList(fx)).reason);
+        respond(out("외화 금고 약정은 2026-08-01부터 2029-07-31까지 우리은행과 맺어져 있습니다", "S1"));
+        assertNull(llm.answer("2222222", "국민연금공단 금고 약정", ex, Collections.singletonList(fx)).reason);
+        assertEquals("외화", ArchiveSearchService.currencyOf("[외화] 외화 금고 건"));
+        assertEquals("원화", ArchiveSearchService.currencyOf("[AI 추정] [원화] 일반"));
+        assertNull(ArchiveSearchService.currencyOf("[원화][외화]"));
+        assertNull(ArchiveSearchService.currencyOf(null));
+    }
+
+    @Test
+    public void 버린_사유는_사유별_수로만_센다() {
+        ArchiveLlm.Prompt pr = llm.build(Q, Collections.singletonList(src("MEMO~a", BODY)), 8000);
+        ArchiveLlmOut o = new ArchiveLlmOut();
+        o.sentences = Arrays.asList(sent(SENT, "S9"), sent("기준금리는 3.00% 가산 0.50% 로 확정되었습니다", "S1"),
+                sent("기준금리 문의가 있었습니다", "S1"), sent(SENT, "S1"));
+        assertEquals(1, llm.validate(o, pr, EXCLUDED).size());
+        assertEquals(1, pr.drops[1]);
+        assertEquals(1, pr.drops[2]);
+        assertEquals(1, pr.drops[3]);
     }
 
     @Test

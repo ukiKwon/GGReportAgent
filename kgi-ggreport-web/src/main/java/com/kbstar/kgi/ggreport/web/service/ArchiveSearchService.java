@@ -162,6 +162,7 @@ public class ArchiveSearchService {
         int score;
         String termFrom;   // 금고 약정 시작일(yyyy-MM-dd, 모르면 null)
         String termTo;     // 금고 약정 종료일
+        String currency;   // 금고 약정 통화 구분(원화·외화, 모르면 null) — AI 답 머리·검증용
     }
 
     /** 후속 답으로 이어 붙인 질문. */
@@ -707,9 +708,18 @@ public class ArchiveSearchService {
         x.bank = r.getBankName();
         x.termFrom = r.getTermFrom() != null && r.getTermFrom().length() >= 10 ? r.getTermFrom().substring(0, 10) : null;
         x.termTo = r.getTermTo() != null && r.getTermTo().length() >= 10 ? r.getTermTo().substring(0, 10) : null;
+        x.currency = currencyOf(r.getNote());
         // 출처 종류·등급 코드명(공고·1금고 …)은 모든 줄에 흔해 쉬운 일치가 되므로 값 글에서 뺀다(security F-1)
         x.free = joinFree(r.getBankName(), r.getTermFrom(), r.getTermTo(), r.getSrcNo(), r.getCheckedDate(), r.getNote());
         return x;
+    }
+
+    /** 비고의 통화 구분 — '[외화]'(또는 '외화 금고')·'[원화]'. 둘 다이거나 없으면 null. 비고 형식은 데이터 확인 대기. */
+    static String currencyOf(String note) {
+        String n = note == null ? "" : note;
+        boolean fx = n.contains("[외화]") || n.contains("외화 금고");
+        boolean krw = n.contains("[원화]");
+        return fx == krw ? null : fx ? "외화" : "원화";
     }
 
     /** 사업계획 항목 → 조각. */
@@ -1461,7 +1471,7 @@ public class ArchiveSearchService {
         for (int i = 0; i < matched.size() && i < RANK_TOP; i++) {
             Rec r = matched.get(i);
             String head = nz(r.instName) + (r.label == null || r.label.isEmpty() ? "" : " " + r.label);
-            out.add(new ArchiveLlm.Source(r.id, r.kind, r.date, head, r.text, r.free, r.aiEstimate, r.bank, r.termFrom));
+            out.add(new ArchiveLlm.Source(r.id, r.kind, r.date, head, r.text, r.free, r.aiEstimate, r.bank, r.termFrom, r.currency));
         }
         return out;
     }

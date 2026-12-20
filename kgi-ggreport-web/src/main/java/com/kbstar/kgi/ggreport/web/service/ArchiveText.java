@@ -297,6 +297,33 @@ public final class ArchiveText {
         return s != null && KO_NUMERAL.matcher(s).find();
     }
 
+    /** 한글 수사 꼴 가운데 근거 없는 것이 있는가 — 두 글자 꼴('조사'·'구조'·'백만')이 인용 본문에 글자 그대로 있으면 옮겨 적은 낱말로 본다. 세 글자 이상은 늘 참. */
+    static boolean koreanNumeralUngrounded(String s, Collection<String> citedTexts) {
+        Matcher m = KO_NUMERAL.matcher(s);
+        while (m.find()) {
+            String g = m.group();
+            if (g.length() != 2) {
+                return true;
+            }
+            int from = m.start();
+            while (from > 0 && (Character.isDigit(s.charAt(from - 1)) || (s.charAt(from - 1) == ',' && from > 1 && Character.isDigit(s.charAt(from - 2))))) {
+                from--;   // security C3: 숫자가 붙어 있으면 '숫자+수사' 덩어리 전체가 본문에 있어야 한다
+            }
+            String chunk = s.substring(from, m.end());
+            boolean seen = false;
+            for (String t : citedTexts) {
+                if (t != null && t.contains(chunk)) {
+                    seen = true;
+                    break;
+                }
+            }
+            if (!seen) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * 문장이 인용 본문에 근거하는가 — 300자 이하·인용 1개 이상·한글 수사 없음·문장의 숫자가 모두 인용 본문의 숫자 집합 안에 있음.
      * 숫자가 없는 문장은 숫자 조건을 통과한다(출처 조건만 본다).
@@ -306,7 +333,7 @@ public final class ArchiveText {
             return false;
         }
         String s = sentence.trim();
-        if (s.isEmpty() || s.length() > SENTENCE_MAX || hasKoreanNumeral(s)) {
+        if (s.isEmpty() || s.length() > SENTENCE_MAX || koreanNumeralUngrounded(s, citedTexts)) {
             return false;
         }
         Set<String> have = new HashSet<String>();

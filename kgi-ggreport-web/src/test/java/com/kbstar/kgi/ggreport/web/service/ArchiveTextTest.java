@@ -146,6 +146,15 @@ public class ArchiveTextTest {
     }
 
     @Test
+    public void 두_글자_수사_꼴은_인용_본문에_그대로_있으면_허용한다() {
+        assertTrue(ArchiveText.grounded("부동산 가격 조사를 수행합니다", Collections.singletonList("부동산 가격 조사 및 통계")));
+        assertFalse(ArchiveText.grounded("부동산 가격 조사를 수행합니다", Collections.singletonList("부동산 가격 통계")));
+        assertTrue(ArchiveText.grounded("예산 1200백만원", Collections.singletonList("예산 1200백만원")));
+        assertFalse(ArchiveText.grounded("한도는 이천만원 입니다", Collections.singletonList("한도 이천만원 으로 확정")));
+        assertFalse("숫자가 붙은 수사는 덩어리째 본문에 있어야 한다(C3)", ArchiveText.grounded("예산은 5백만원입니다", Collections.singletonList("예산 1200백만원")));
+    }
+
+    @Test
     public void 단위만_있는_수사와_한글_뒤에_붙은_수사도_잡는다_F2() {
         assertTrue(ArchiveText.hasKoreanNumeral("십억"));
         assertTrue(ArchiveText.hasKoreanNumeral("한도 백만 원"));
