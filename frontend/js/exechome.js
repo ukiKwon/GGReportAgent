@@ -315,7 +315,7 @@
     }).join('') : '<tbody>' + tbl.rowHtml(9, { text: '고른 조건에 맞는 행사가 없습니다.' }) + '</tbody>';
     return (events && events.truncated ? '<p class="pl-warn" role="note">' + esc(eh.TRUNC_EVENTS_MSG) + '</p>' : '') +
       '<section class="eh-pane">' + filters + '<div class="eh-tscroll"><table class="rs-tt eh-tt eh-evt" aria-label="주요 일정. 날짜, 시간, 행사, 기관, 장소, 참석(대표·본부장·부장), 비고(제안발표 PT 담당자). 같은 날 행사는 날짜 칸을 합침">' +
-      '<colgroup><col style="width:10%"><col style="width:7%"><col style="width:14%"><col style="width:15%"><col style="width:16%"><col style="width:8%"><col style="width:8%"><col style="width:12%"><col style="width:10%"></colgroup>' + head + body + '</table></div>' +
+      '<colgroup><col style="width:10%"><col style="width:7%"><col style="width:14%"><col style="width:16.5%"><col style="width:15.5%"><col style="width:8%"><col style="width:8%"><col style="width:12%"><col style="width:9%"></colgroup>' + head + body + '</table></div>' +
       '<p class="eh-mxnote db-why">참석 칸의 — 는 아직 설정하지 않은 것입니다. 시간·장소가 비어 있으면 \'미기입\'입니다. 같은 날 행사는 날짜 칸을 합칩니다. 날짜가 지난 행사는 회색 바탕입니다.</p></section>';
   };
   // 로딩 스켈레톤(사용자 12-15): 표 머리(정렬 단추 없는 글자)는 진짜, 값 자리만 막대. 몸통에는 로딩만 둔다(0건·오류 문구와 섞지 않음).
@@ -329,7 +329,7 @@
   eh.eventsLoadingHtml = function () {
     const cols = [{ w: 0.7 }, { w: 0.6 }, { w: 0.7 }, { w: 0.7 }, { w: 0.7 }, { w: 0.4 }, { w: 0.4 }, { w: 0.5 }, { w: 0.5 }];
     return skel.srHtml('주요 일정') + '<section class="eh-pane"><div class="eh-tscroll"><table class="rs-tt eh-tt eh-evt" aria-label="주요 일정. 날짜, 시간, 행사, 기관, 장소, 참석(대표·본부장·부장), 비고(제안발표 PT 담당자)">' +
-      '<colgroup><col style="width:10%"><col style="width:7%"><col style="width:14%"><col style="width:15%"><col style="width:16%"><col style="width:8%"><col style="width:8%"><col style="width:12%"><col style="width:10%"></colgroup>' +
+      '<colgroup><col style="width:10%"><col style="width:7%"><col style="width:14%"><col style="width:16.5%"><col style="width:15.5%"><col style="width:8%"><col style="width:8%"><col style="width:12%"><col style="width:9%"></colgroup>' +
       '<thead><tr><th scope="col" rowspan="2">날짜</th><th scope="col" rowspan="2">시간</th><th scope="col" rowspan="2">행사</th><th scope="col" rowspan="2">기관</th><th scope="col" rowspan="2">장소</th>' +
       '<th scope="colgroup" colspan="3" class="eh-grp">참석</th><th scope="col" rowspan="2">비고</th></tr><tr><th scope="col">대표</th><th scope="col">본부장</th><th scope="col">부장</th></tr></thead>' +
       skel.rowsHtml(cols, 7) + '</table></div></section>';

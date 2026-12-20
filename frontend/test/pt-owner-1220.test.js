@@ -142,6 +142,7 @@ test('PT 담당자 연결 소스: prep.js 라우팅·상태 초기화·모델, �
 test('PT 담당자 구획 QA 보정(P2-1): 읽기 전용이 돼도 오류 문장은 구획 아래 role=alert 줄로 남는다', function () {
   const ro = pt.p4PtHtml(EDIT({ can_edit_pt_owners: false }), { pto: { err: '이 건의 담당 영업만 바꿀 수 있습니다.' } });
   assert.ok(ro.indexOf('<p class="pa-err" id="pto-err" role="alert">이 건의 담당 영업만 바꿀 수 있습니다.</p>') > 0, '읽기 전용에서도 오류 줄');
+  assert.ok(ro.indexOf('<span class="m">2</span>명</span>') > 0 && ro.indexOf('/ 10명') < 0, '읽기 전용 머리는 n명만(/ 10 없음)');
   assert.ok(ro.indexOf('id="pto-open"') < 0 && ro.indexOf('id="pto-st"') < 0 && ro.indexOf('data-act="pto-del"') < 0, '단추·상태 줄은 여전히 없음');
   assert.ok(ro.indexOf('id="pto-err"') > ro.indexOf('</table>'), '표 아래');
   assert.ok(pt.p4PtHtml(EDIT({ can_edit_pt_owners: false }), {}).indexOf('id="pto-err"') < 0, '문장이 없으면 줄도 없다');
@@ -180,7 +181,7 @@ test('비고 칸(행사 일정 관리): PT 줄만 이름 + 외 n(전체는 title
   assert.strictEqual((h.match(/<th scope="col" rowspan="2">비고<\/th>/g) || []).length, 1, '비고 머리 1개');
   assert.ok(h.indexOf('<span class="eh-rmk" title="홍길동, 김철수" aria-hidden="true">홍길동 <span class="eh-more">외 1</span></span><span class="sr-only">PT 담당자 홍길동, 김철수</span>') > 0);
   assert.ok(h.indexOf('비고(제안발표 PT 담당자)') > 0);
-  assert.ok(h.indexOf('<colgroup><col style="width:9%"><col style="width:6%"><col style="width:13.5%"><col style="width:13%"><col style="width:10.5%"><col style="width:8.5%"><col style="width:8.5%"><col style="width:10.5%"><col style="width:10.5%"><col style="width:10%"></colgroup>') > 0);
+  assert.ok(h.indexOf('<colgroup><col style="width:9%"><col style="width:6%"><col style="width:13.5%"><col style="width:14.5%"><col style="width:10%"><col style="width:8.5%"><col style="width:8.5%"><col style="width:10.5%"><col style="width:10.5%"><col style="width:9%"></colgroup>') > 0);
   assert.strictEqual((h.match(/<td class="evs-rmk"><\/td>/g) || []).length, 1, '다른 행사 줄은 빈 칸(— 도 미기입도 없음)');
   assert.strictEqual((h.match(/class="evs-rmk"/g) || []).length, 2, '줄마다 비고 칸 하나');
 });
@@ -201,7 +202,7 @@ test('비고 칸(임원 시작화면): 머리·colgroup·colspan 9, 로딩 스�
   const v = { kind: 'all', mine: null, pastEx: false, evDir: 'asc' };
   const h = eh.eventsBodyHtml(v, { rows: [PTROW({ plan_date: '2026-12-12' })], pt_owner_state: 'ok' }, TODAY);
   assert.strictEqual((h.match(/<th scope="col" rowspan="2">비고<\/th>/g) || []).length, 1);
-  assert.ok(h.indexOf('<colgroup><col style="width:10%"><col style="width:7%"><col style="width:14%"><col style="width:15%"><col style="width:16%"><col style="width:8%"><col style="width:8%"><col style="width:12%"><col style="width:10%"></colgroup>') > 0);
+  assert.ok(h.indexOf('<colgroup><col style="width:10%"><col style="width:7%"><col style="width:14%"><col style="width:16.5%"><col style="width:15.5%"><col style="width:8%"><col style="width:8%"><col style="width:12%"><col style="width:9%"></colgroup>') > 0);
   assert.ok(h.indexOf('PT 담당자 홍길동, 김철수') > 0 && h.indexOf('홍길동 <span class="eh-more">외 1</span>') > 0);
   assert.ok(eh.eventsBodyHtml(v, { rows: [], scope: null }, TODAY).indexOf('<td colspan="9">') > 0);
   const un = eh.eventsBodyHtml(v, { rows: [PTROW()], pt_owner_state: 'unknown' }, TODAY);

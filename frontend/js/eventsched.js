@@ -257,7 +257,7 @@
     const bodyHtml = body || '<tbody>' + tbl.rowHtml(10, { text: emptyText }) + '</tbody>';   // 0건 줄은 문구만(사용자 12-14: 거르기 지우기 단추 삭제)
     return (data && data.truncated ? '<p class="pl-warn" role="note">' + esc(eh.TRUNC_EVENTS_MSG) + '</p>' : '') +
       '<section class="eh-pane">' + filters + '<div class="eh-tscroll"><table class="rs-tt eh-tt eh-evt evs-tt" aria-label="주요 일정. 날짜, 시간, 행사, 기관, 장소, 참석(대표·본부장·부장), 수정일자, 비고(제안발표 PT 담당자). 같은 날 행사는 날짜 칸을 합침">' +
-      '<colgroup><col style="width:9%"><col style="width:6%"><col style="width:13.5%"><col style="width:13%"><col style="width:10.5%"><col style="width:8.5%"><col style="width:8.5%"><col style="width:10.5%"><col style="width:10.5%"><col style="width:10%"></colgroup>' +
+      '<colgroup><col style="width:9%"><col style="width:6%"><col style="width:13.5%"><col style="width:14.5%"><col style="width:10%"><col style="width:8.5%"><col style="width:8.5%"><col style="width:10.5%"><col style="width:10.5%"><col style="width:9%"></colgroup>' +
       head + bodyHtml + '</table></div>' +
       '<p class="eh-mxnote db-why">' + help + '참석 칸의 - 는 아직 고르지 않은 것입니다. 시간·장소가 비어 있으면 \'미기입\'입니다. 날짜가 없는 행사는 \'확인 필요\'입니다. 날짜가 지난 행사는 회색 바탕입니다.</p></section>';
   };

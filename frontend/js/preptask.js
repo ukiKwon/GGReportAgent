@@ -3599,7 +3599,7 @@
     const K = T.p4, o = pt.ptoInfoOf(v);
     if (o.state === 'none' || pb.PRE_OPEN_STATES.indexOf(str(v && v.state_cd)) >= 0) return '';
     const x = m && m.pto && typeof m.pto === 'object' ? m.pto : {};
-    const head = '<h4 class="ts-sec-h">' + esc(K.ptoHead) + (o.state === 'ok' ? ' <span class="pa-xn" id="pto-n"><span class="m">' + o.list.length + '</span> / ' + K.ptoMax + '명</span>' : '') + '</h4>';
+    const head = '<h4 class="ts-sec-h">' + esc(K.ptoHead) + (o.state === 'ok' ? ' <span class="pa-xn" id="pto-n"><span class="m">' + o.list.length + '</span>' + (o.canEdit ? ' / ' + K.ptoMax : '') + '명</span>' : '') + '</h4>';
     const tbl = function (cols, body) {
       return '<table class="pa-tbl"><caption class="sr-only">' + esc(K.ptoCap) + '</caption><colgroup><col style="width:40%"><col>' + (cols === 3 ? '<col style="width:72px">' : '') + '</colgroup><thead><tr><th>' + esc(K.ptoColOrg) + '</th><th>' + esc(K.ptoColName) + '</th>' +
         (cols === 3 ? '<th><span class="sr-only">' + esc(K.ptoColAct) + '</span></th>' : '') + '</tr></thead><tbody>' + body + '</tbody></table>';
