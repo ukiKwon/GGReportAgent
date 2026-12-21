@@ -13253,6 +13253,22 @@
       "source": "manual-backfill",
       "status": "answered",
       "answer": "지금처럼 단계 파일 목록에서 올린 파일에 [확정본으로 지정]을 눌러 정함. 공동작업은 그 파일 줄에 [함께 작성하기] 같은 기능을 더하는 방식"
+    },
+    {
+      "id": "Q-2026-12-21-cowrite-confirm567",
+      "summary": "5·6·7단계 확정본 지정 신설·4단계 함께 작성하기 포함",
+      "askedAt": "2026-12-21",
+      "source": "manual-backfill",
+      "status": "answered",
+      "answer": "ⓐ 넣음(메인 해석: 5·6·7 확정본 지정 신설 + 4단계 포함). 업로드 파일을 웹에서 수정하는 것만으로도 큰 가치"
+    },
+    {
+      "id": "Q-2026-12-21-cowrite-release",
+      "summary": "잡은 채 자리 비운 파일 해제",
+      "askedAt": "2026-12-21",
+      "source": "manual-backfill",
+      "status": "answered",
+      "answer": "ⓑ 정해 둔 시간이 지나면 자동 해제. 단 공동작성이면 한 사람이 잡아도 다른 사람 작업이 되어야 하지 않냐는 문제 제기"
     }
   ]
 }
