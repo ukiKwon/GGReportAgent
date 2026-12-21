@@ -1,4 +1,6 @@
 ## 2026-12-21(월) 밤 main — 12-23 시연 데이터 적재 완료 (가장 먼저 읽기)
+- **일정 정정(사용자 12-21 23시)**: 12-22는 시연이 아니라 작업·환경 세팅 마감일이다(시연은 12-23). 12-21 밤 아카이브 백업 브랜치 병합 완료(aa41ecf8, 화면 3362·서버 5019 통과, 미푸시), 8080 재기동함. AI 답 속도는 exaone3.5:2.4b 시험 중(사용자 pull).
+- **Q15 답(사용자 12-21 23시)**: 경기도시장상권진흥원·한국섬진흥원은 공공기관이라 대리 G 소관이 맞다 — 시연 10곳 그대로.
 - 이 PC DB에 대리 G(1655734) 공공기관 10곳 적재: 사전준비 1~7 완료 5곳(국민연금·도로교통·연구재단·서울교통·인천), 제안서 작성·제출 3곳(도로교통·인천·서울교통), 서울교통 협약 완료, 인천 탈락(신한은행 지정 — 첨부 글자검색 간접 근거), 미참여 5곳(부동산원·해양·디자인·경기상권·섬진흥원)은 위원회·PT '대상 아님'. 근거·절차: NEXT 222, seed_demo_progress.py 머리 설명, handoff/agents/backend-dev-write 12-21 보고, data-auditor a82016fd(인천·서울 선정 확인).
 - 사용자가 터미널에서 할 일: ①`mysql -u … -p --default-character-set=utf8mb4 ggreportdb < kgi-ggreport-web/tools/demo/seed_fix_check_dates.sql`(팀장 확인일을 제출일로) ②관리자 계정 `…/seed_admin_account.sql` 후 `inst_pack_load.py --admin 9100001 …`(사업계획 13건). 결재 건너뛰기 설정(approval-skip)은 시드 후 끄고 재기동.
 - **푸시 완료(12-21 밤)**: 시연 커밋을 원격 kgi-report-web-dev 에 올림(4ad8da93). 로컬에만 있던 아카이브 미푸시 커밋 5개(d77be3d3·25de5ef0·0139a1c7·ba4dcf61·2dbc4f8e·bc233e4b 포함)는 원격 브랜치 `backup/archive-local-12-21`에 보존 — 원격 archive 수정(4d418eb2 등)과 archive.js·archive.test.js·ArchiveLlm.java·기관 아카이브 검색.md·design_history 가 충돌하므로 아카이브 세션이 이 브랜치를 kgi-report-web-dev 에 합칠 때 충돌을 푼다. 다른 개발 PC: `git pull` 후 이어서.
