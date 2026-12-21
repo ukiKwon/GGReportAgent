@@ -1736,6 +1736,12 @@
   .pp-files-head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
   .pp-files-head b { font-size:15px; font-weight:600; color:var(--fg); }
   .pp-fhint { font-size:14px; color:var(--muted); }
+  /* 웹에서 함께 고치기 전체 화면 덮개(12-22, design-reviewer M6) — 새 변수·새 hex 없음, 상단 막대 배경은 패널 머리와 같은 var(--panel2) */
+  #pp-coedit { position:fixed; inset:0; z-index:9000; background:var(--panel); display:flex; flex-direction:column; }
+  .pp-coedit-bar { display:flex; align-items:center; gap:12px; min-height:44px; padding:6px 12px; background:var(--panel2); border-bottom:1px solid var(--line-strong); font-size:14px; }
+  .pp-coedit-bar b { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pp-coedit-bar button { margin-left:auto; flex:none; }
+  .pp-coedit-body { flex:1; min-height:0; position:relative; }
   .pp-files .ad-table td { vertical-align:middle; white-space:normal; word-break:keep-all; overflow-wrap:anywhere; }
   .pp-files .ad-table td.pp-fname { min-width:12em; }
   .pp-files .ad-table tr.pp-void td { color:var(--muted); }

@@ -158,12 +158,12 @@
     coeditEdit: '웹에서 함께 고치기',
     coeditView: '웹에서 보기',
     coeditClose: '닫기',
-    coeditTitle: function (name) { return '웹에서 열기 — ' + name; },
-    coeditNote: '여럿이 함께 고칠 수 있습니다. 모두 닫으면 10초쯤 뒤 고친 파일이 새 판으로 남습니다.',
-    coeditViewNote: '보기 전용입니다.',
-    coeditSaving: '편집기를 닫았습니다. 함께 연 분도 모두 닫으면 10초쯤 뒤 새 판이 목록에 보입니다.',
+    coeditTitle: function (name, mode) { return (mode === 'edit' ? '웹에서 함께 고치기' : '웹에서 보기') + ': ' + name; },
+    coeditNote: '여럿이 함께 고칠 수 있습니다. 모두 닫고 10초쯤 지나면 고친 파일이 목록에 올라옵니다.',
+    coeditViewNote: '보기만 할 수 있습니다. 고치려면 닫고 [고친 파일 올리기]를 쓰세요.',
+    coeditSaving: '편집기를 닫았습니다. 같이 연 사람이 모두 닫고 10초쯤 지나면 고친 파일이 목록에 보입니다.',
     errCoeditOff: '지금은 웹에서 고칠 수 없습니다. [고친 파일 올리기]를 쓰세요.',
-    errCoeditLoad: '편집기를 불러오지 못했습니다. [고친 파일 올리기]를 쓰세요.',
+    errCoeditLoad: '편집기를 열지 못했습니다. 잠시 뒤 다시 누르거나 [고친 파일 올리기]를 쓰세요.',
     okRev: function (f, no) { return '\'' + f + '\' 파일을 올렸습니다' + (Number(no) > 1 ? '(' + (Number(no) - 1) + '번 고침)' : '') + '. 이전 파일은 [이전 파일 보기]에 있습니다.'; },
     okSetDocConfirmed: function (f) { return '\'' + f + '\' 파일을 확정본으로 지정했습니다.'; },
     errRevInUse: '확정본으로 지정한 파일에는 고친 파일을 올릴 수 없습니다. 먼저 [확정본 해제]를 하세요.',
@@ -774,9 +774,9 @@
   };
   // 전체 화면 편집기 위 띠(안내는 띠 안에만).
   prep.coeditBarHtml = function (name, mode) {
-    return '<div class="pp-coedit-bar" style="display:flex;align-items:center;gap:12px;padding:8px 12px;border-bottom:1px solid var(--line)">' +
-      '<b>' + esc(T.coeditTitle(name)) + '</b><span class="pp-fhint" role="status">' + esc(mode === 'edit' ? T.coeditNote : T.coeditViewNote) + '</span>' +
-      '<button type="button" data-act="coedit-close" style="margin-left:auto">' + esc(T.coeditClose) + '</button></div>';
+    return '<div class="pp-coedit-bar">' +
+      '<b>' + esc(T.coeditTitle(name, mode)) + '</b><span class="pp-fhint" role="status">' + esc(mode === 'edit' ? T.coeditNote : T.coeditViewNote) + '</span>' +
+      '<button type="button" data-act="coedit-close">' + esc(T.coeditClose) + '</button></div>';
   };
 
   // REV_STALE 확인 팝업.
@@ -822,9 +822,9 @@
     }
     let h = '';
     if (a.download) h += b('download', '내려받기');
+    if (a.coedit) h += ' ' + b('coedit', a.coeditLabel || T.coeditView);
     if (a.newRev) h += ' ' + b('rev-new', T.revNew);
     if (a.history) h += ' ' + b('rev-hist', T.revHist);
-    if (a.coedit) h += ' ' + b('coedit', a.coeditLabel || T.coeditView);
     if (a.setConfirmed) h += ' ' + b('setconfirm', '확정본으로 지정');
     if (a.clearConfirmed) h += ' ' + b('clearconfirm', '확정본 해제');
     if (a.voidIt) h += ' ' + b('void-open', '삭제');
@@ -3854,6 +3854,7 @@
 
   // ── 웹에서 함께 고치기(OnlyOffice, 12-22) — 전체 화면 덮개(document.body). S.coedit = { id, attach, mode, editor, opener } ──
   let coeditApiP = null;   // api.js 는 한 번만 불러온다
+  let coeditInert = [];    // 덮개가 건 배경 잠금(닫을 때 푼다)
   function loadCoeditApi(src) {
     if (window.DocsAPI) return Promise.resolve();
     if (coeditApiP) return coeditApiP;
@@ -3871,13 +3872,14 @@
     box.id = 'pp-coedit';
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-modal', 'true');
-    box.setAttribute('aria-label', T.coeditTitle(name));
-    box.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:9000;background:var(--panel);display:flex;flex-direction:column';
-    box.innerHTML = prep.coeditBarHtml(name, mode) + '<div style="flex:1;min-height:0;position:relative"><div id="pp-coedit-frame"></div></div>';
+    box.setAttribute('aria-label', T.coeditTitle(name, mode));
+    box.innerHTML = prep.coeditBarHtml(name, mode) + '<div class="pp-coedit-body"><div id="pp-coedit-frame"></div></div>';
     document.body.appendChild(box);
+    const K = root.kbboard;
+    coeditInert = K && K.inertBehind ? K.inertBehind(box, document.body) : [];   // 배경 잠금(무응찰 팝업과 같은 방식)
     const close = box.querySelector('[data-act="coedit-close"]');
     close.addEventListener('click', closeCoedit);
-    box.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { ev.preventDefault(); closeCoedit(); } });
+    box.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closeCoedit(); } });
     close.focus();
   }
   function onCoedit(attachId) {
@@ -3912,6 +3914,9 @@
     try { if (c.editor && c.editor.destroyEditor) c.editor.destroyEditor(); } catch (err) { /* 이미 닫힘 */ }
     const box = document.getElementById('pp-coedit');
     if (box && box.parentNode) box.parentNode.removeChild(box);
+    const K = root.kbboard;
+    if (K && K.inertRelease) K.inertRelease(coeditInert);
+    coeditInert = [];
     if (c.opener && document.body.contains(c.opener) && c.opener.focus) c.opener.focus();
     if (c.mode !== 'edit') return;
     setFlash(T.coeditSaving);
@@ -5060,6 +5065,7 @@
     });
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
+      if (S.coedit) { e.preventDefault(); closeCoedit(); return; }   // 전체 화면 편집기 덮개가 맨 위(12-22)
       if (S.revDlg) { e.preventDefault(); closeRevDlg(true); return; }   // 판 이력·새 판 확인 팝업(12-22)
       if (S.nb) { e.preventDefault(); if (!S.nb.sending) closeNobid(true); return; }   // 팝업만 닫고 상세에 머문다(기록 없음)
       if (S.nextAsk) { e.preventDefault(); closeNextAsk(false); return; }
