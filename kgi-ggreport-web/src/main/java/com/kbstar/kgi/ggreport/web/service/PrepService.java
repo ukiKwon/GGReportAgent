@@ -178,6 +178,9 @@ public class PrepService {
     private final PrepLostFinishService lostFinish;   // 12-13 — 결과발표 탈락 마무리(108) 상세 읽기
     private final PtOwnerMapper ptOwners;             // 12-20 — PT 담당자 목록(읽기만, 권한 판정에 쓰지 않는다)
     private final PtOwnerService ptOwnerSvc;          // 12-20 — [+ 담당자 추가] 표시 판정(쓰기 규칙과 같은 한 곳)
+    /** 123 첨부 판 이력 스위치 — 없으면(시험 구성 등) 꺼진 것으로 본다. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.kbstar.kgi.ggreport.web.config.AppProperties appProps;
 
     public PrepService(PrepMapper mapper, BidAssignmentService assignments, BidAssignmentMapper assignMapper,
                        SysUserMapper users, ApprovalRequestMapper requests, BidCaseMapper bidCases,
@@ -1767,6 +1770,12 @@ public class PrepService {
         BidPrepAttach a = mapper.selectAttach(bidCaseId, attachId);
         if (a == null || a.getValidYn() != 1 || !"T3".equals(a.getTaskCd())) {
             throw coded(409, "ATTACH_NOT_ELIGIBLE", "확정본으로 지정할 수 없는 첨부입니다(이 건의 T3 첨부이면서 무효가 아니어야 합니다).");
+        }
+        if (appProps != null && appProps.isPrepRevEnabled()) {   // 123 — 확정본은 최신 판만
+            BidPrepAttach r = mapper.selectAttachRevForUpdate(bidCaseId, attachId);   // 건 잠금 뒤 잠금 읽기
+            if (r == null || r.getSupersededYn() == 1) {
+                throw coded(409, "ATTACH_NOT_ELIGIBLE", "확정본으로 지정할 수 없는 첨부입니다(최신 판이어야 합니다).");
+            }
         }
         BidPrepTask t = find(mapper.selectTasks(bidCaseId), "T3");
         if (t == null) {

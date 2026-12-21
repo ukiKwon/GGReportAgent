@@ -258,6 +258,26 @@ public interface PrepMapper {
     /** 첨부 행 추가 — 생성된 번호가 {@code a.attachId} 로 채워진다. */
     int insertAttach(BidPrepAttach a);
 
+    // ── 판 이력·문서 확정본(123) — 스위치(ggreport.prep-rev-enabled)가 켜졌을 때만 부른다. 새 칸을 읽으므로 123 없이는 실패한다 ──
+    BidPrepAttach selectAttachRev(@Param("bidCaseId") String bidCaseId, @Param("attachId") Long attachId);
+    /** selectAttachRev 의 잠금 읽기 판(FOR UPDATE) — 건 잠금 뒤 판정용. */
+    BidPrepAttach selectAttachRevForUpdate(@Param("bidCaseId") String bidCaseId, @Param("attachId") Long attachId);
+    /** countRefUse 의 잠금 읽기 판 — 그 첨부를 확정본으로 가진 과제 행을 FOR UPDATE 로 읽어 과제 코드 목록을 돌려준다(개수 = size()). */
+    List<String> selectRefUseForUpdate(@Param("bidCaseId") String bidCaseId, @Param("attachId") Long attachId);
+    /** 목록용 — 옛 판(SUPERSEDED_YN=1)은 뺀다. */
+    List<BidPrepAttach> selectAttachListRev(@Param("bidCaseId") String bidCaseId);
+    /** 문서(첫 판 번호 rootId)의 최신 판 — FOR UPDATE·캐시 비움(건 잠금 뒤에 부른다). */
+    BidPrepAttach selectLatestRev(@Param("bidCaseId") String bidCaseId, @Param("rootId") Long rootId);
+    /** 판 이력 — 새 판 먼저. */
+    List<BidPrepAttach> selectRevisions(@Param("bidCaseId") String bidCaseId, @Param("rootId") Long rootId);
+    /** 그 건·그 종류의 지정된 확정 문서(없으면 null) — FOR UPDATE, 건 잠금 뒤에만 부른다. */
+    BidPrepAttach selectConfirmedDoc(@Param("bidCaseId") String bidCaseId, @Param("taskCd") String taskCd);
+    int insertAttachRev(BidPrepAttach a);
+    int supersedeAttach(@Param("bidCaseId") String bidCaseId, @Param("attachId") Long attachId);
+    int setDocConfirmed(@Param("bidCaseId") String bidCaseId, @Param("attachId") Long attachId,
+                        @Param("by") String by, @Param("now") String now);
+    int clearDocConfirmed(@Param("bidCaseId") String bidCaseId, @Param("attachId") Long attachId);
+
     /** 무효 처리(VALID_YN 1→0). 이미 무효면 0행. */
     int voidAttach(@Param("bidCaseId") String bidCaseId, @Param("attachId") Long attachId,
                    @Param("by") String by, @Param("now") String now);

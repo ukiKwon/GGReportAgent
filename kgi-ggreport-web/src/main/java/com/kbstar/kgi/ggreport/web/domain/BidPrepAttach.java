@@ -19,6 +19,25 @@ public class BidPrepAttach {
     private int uploadedVerified;
     private String voidedBy;
     private String voidedAt;
+    private Long rootAttachId;        // NULL = 자기가 첫 판(123)
+    private int revNo = 1;
+    private int supersededYn;
+    private int confirmedYn;
+    private String confirmedBy;
+    private String confirmedAt;
+
+    public Long getRootAttachId() { return rootAttachId; }
+    public void setRootAttachId(Long v) { this.rootAttachId = v; }
+    public int getRevNo() { return revNo; }
+    public void setRevNo(int v) { this.revNo = v; }
+    public int getSupersededYn() { return supersededYn; }
+    public void setSupersededYn(int v) { this.supersededYn = v; }
+    public int getConfirmedYn() { return confirmedYn; }
+    public void setConfirmedYn(int v) { this.confirmedYn = v; }
+    public String getConfirmedBy() { return confirmedBy; }
+    public void setConfirmedBy(String v) { this.confirmedBy = v; }
+    public String getConfirmedAt() { return confirmedAt; }
+    public void setConfirmedAt(String v) { this.confirmedAt = v; }
 
     public Long getAttachId() { return attachId; }
     public void setAttachId(Long v) { this.attachId = v; }

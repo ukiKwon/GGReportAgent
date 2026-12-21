@@ -542,8 +542,15 @@ public class PrepController {
     public Map<String, Object> uploadAttachment(@PathVariable String bidCaseId,
                                                 @RequestParam(name = "task_cd", required = false) String taskCd,
                                                 @RequestParam(name = "file", required = false) MultipartFile file,
+                                                @RequestParam(name = "rev_of", required = false) String revOf,
+                                                @RequestParam(name = "base_rev", required = false) String baseRev,
+                                                @RequestParam(name = "force", required = false) String force,
                                                 HttpServletRequest req) {
         Actor actor = Actor.of(req);
+        if (revOf != null && !revOf.trim().isEmpty()) {   // 새 판 올리기 — 같은 끝점·같은 감사 행위(ATTACH_UPLOAD), 첨부 번호 칸에 rev_of
+            return run(req, bidCaseId, "ATTACH_UPLOAD", null, PrepAttachService.parseId(revOf.trim()),
+                    me -> attach.uploadRevision(me, actor, bidCaseId, revOf.trim(), baseRev, force, file));
+        }
         return run(req, bidCaseId, "ATTACH_UPLOAD", auditTask(taskCd), null,
                 me -> attach.upload(me, actor, bidCaseId, taskCd, file));
     }
@@ -588,6 +595,30 @@ public class PrepController {
         Actor actor = Actor.of(req);
         return run(req, bidCaseId, "ATTACH_VOID", null, PrepAttachService.parseId(attachId),
                 me -> attach.voidAttach(me, actor, bidCaseId, attachId, body));
+    }
+
+    /** 판 이력(123) — 어느 판 번호든 받는다. 옛 판 내려받기는 …/{attachId}/content 를 그대로 쓴다. */
+    @GetMapping("/bidcases/{bidCaseId}/prep/attachments/{attachId}/revisions")
+    public List<Map<String, Object>> attachmentRevisions(@PathVariable String bidCaseId, @PathVariable String attachId,
+                                                         HttpServletRequest req) {
+        return run(req, bidCaseId, "ATTACH_REVISIONS", null, PrepAttachService.parseId(attachId),
+                me -> attach.revisions(me, bidCaseId, attachId));
+    }
+
+    /** 5·6·7단계 문서 확정본 지정(123) — 활성 담당자. T3 는 기존 …/tasks/T3/confirmed-file. */
+    @PutMapping("/bidcases/{bidCaseId}/prep/attachments/{attachId}/confirmed")
+    public Map<String, Object> setDocConfirmed(@PathVariable String bidCaseId, @PathVariable String attachId, HttpServletRequest req) {
+        Actor actor = Actor.of(req);
+        return run(req, bidCaseId, "DOC_CONFIRM_SET", null, PrepAttachService.parseId(attachId),
+                me -> attach.setDocConfirmed(me, actor, bidCaseId, attachId));
+    }
+
+    /** 5·6·7단계 문서 확정본 해제(123) — 활성 담당자. */
+    @DeleteMapping("/bidcases/{bidCaseId}/prep/attachments/{attachId}/confirmed")
+    public Map<String, Object> clearDocConfirmed(@PathVariable String bidCaseId, @PathVariable String attachId, HttpServletRequest req) {
+        Actor actor = Actor.of(req);
+        return run(req, bidCaseId, "DOC_CONFIRM_CLEAR", null, PrepAttachService.parseId(attachId),
+                me -> attach.clearDocConfirmed(me, actor, bidCaseId, attachId));
     }
 
     // ── 11단계 제출서류(NEXT 133, 069·071·075 — 사용자 11-29: 파일 올리기 없는 체크리스트) ──

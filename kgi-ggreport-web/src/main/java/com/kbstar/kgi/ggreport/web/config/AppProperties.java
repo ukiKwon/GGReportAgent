@@ -91,6 +91,11 @@ public class AppProperties {
     public String getPrepAttachDir() { return prepAttachDir; }
     public void setPrepAttachDir(String prepAttachDir) { this.prepAttachDir = prepAttachDir; }
 
+    /** 첨부 판(版) 이력·문서 확정본(123, 12-22). 기본 끔 — 123 을 적용한 DB 에서만 켠다. 꺼져 있으면 기존 쿼리만 쓰고 새 끝점은 404 FEATURE_OFF. */
+    private volatile boolean prepRevEnabled = false;
+    public boolean isPrepRevEnabled() { return prepRevEnabled; }
+    public void setPrepRevEnabled(boolean v) { this.prepRevEnabled = v; }
+
     /**
      * 기관장 정보(NEXT 72·77, 026) 설정 묶음 — {@code ggreport.inst-head.*}. 기본값은 코드에 둔다(키가 빠진 PC 에서도 뜬다).
      * 스위치 {@code enabled} 는 기본 켬(사용자 결정 2026-11-11) — 끄면 기관장 API 전부 404 FEATURE_OFF 이고 DB 를 건드리지 않는다.

@@ -141,6 +141,24 @@
     okSetConfirmed: function (f) { return '\'' + f + '\' 파일을 수익성 분석표 확정본으로 지정했습니다.'; },
     okClearConfirmed: function (f) { return '\'' + f + '\'의 확정본 지정을 해제했습니다.'; },
     okVoid: function (f) { return '\'' + f + '\' 파일을 삭제했습니다.'; },
+    // 함께 작성(판 이력, 12-22) — 4단계 T3·5단계 FIN_DOC·6단계 BIZ_DOC·7단계 BOARD_ADD
+    revNew: '새 판 올리기',
+    revHist: '판 이력',
+    revHistTitle: function (name) { return '판 이력 — ' + name; },
+    revHistLoading: '판 이력을 불러오는 중…',
+    revHistErr: '판 이력을 불러오지 못했습니다. 닫고 다시 여세요.',
+    revHistEmpty: '판 이력이 없습니다.',
+    revStaleTitle: '더 새 판이 올라와 있습니다',
+    revStaleGo: '그 위 새 판으로 올리기',
+    revStaleAsk: function (name, latest) {
+      return (name || '다른 담당자') + '님이 v' + latest + '을(를) 먼저 올렸습니다. 내 파일을 그 위 새 판으로 올릴까요? (두 판을 Word [검토→비교→결합]으로 합친 뒤 올리면 안전합니다)';
+    },
+    okRev: function (f, no) { return '\'' + f + '\' 파일을 ' + (no ? 'v' + no + ' ' : '') + '새 판으로 올렸습니다.'; },
+    okSetDocConfirmed: function (f) { return '\'' + f + '\' 파일을 확정본으로 지정했습니다.'; },
+    errRevInUse: '확정본으로 지정한 파일에는 새 판을 올릴 수 없습니다. 먼저 [확정본 해제]를 하세요.',
+    errRevOff: '지금은 새 판 올리기를 쓸 수 없습니다.',
+    errRevNotEligible:'이 파일에는 새 판을 올릴 수 없습니다. 목록을 다시 불러왔습니다.',
+    errRevStale: '그사이 더 새 판이 올라왔습니다. 목록을 다시 불러왔으니 확인한 뒤 다시 하세요.',
     warnTail: ' 필요 없는 정보면 그 부분을 지운 파일을 다시 올리고, 이 파일은 삭제하세요.',
     // 입찰 없음 알림(NEXT 98-1, design 11-19 6장). 날짜·기록자는 서버 값만, 새 부서 이름은 '영업부서'
     nbFact: '이 기관의 이번 회차 입찰 공고 상태는 \'입찰 없음(연장·지정)\'입니다',
@@ -654,6 +672,85 @@
     };
   };
 
+  // ── 함께 작성(판 이력, 12-22) — 순수 함수. 서버 계약: backend-dev 2026-12-22_0006_aff0a96e 6절 ──
+  // 판 기능이 켜진 종류: 4단계 T3, 5단계 FIN_DOC, 6단계 BIZ_DOC, 7단계 BOARD_ADD(*_RES 제외).
+  prep.REV_KINDS = { T3: true, FIN_DOC: true, BIZ_DOC: true, BOARD_ADD: true };
+  // 이 행에 판 단추를 그릴 수 있나 — 스위치가 꺼지면 서버가 rev_no를 안 보내거나 404 FEATURE_OFF를 준다(off).
+  prep.revOn = function (row, kind, off) {
+    // 서버는 스위치가 꺼지면 rev_no·root_attach_id·superseded 키를 아예 안 보낸다 — rev_no 가 '숫자'일 때만 켜진 것으로 본다.
+    return !off && prep.REV_KINDS[str(kind)] === true && !!row && typeof row.rev_no === 'number' && row.rev_no >= 1 && !row.superseded;
+  };
+  // 판 표시 — rev_no 가 1보다 클 때만 'v2' 꼴, 아니면 ''.
+  prep.revLabel = function (row) {
+    const n = Number(row && row.rev_no);
+    return n > 1 ? 'v' + n : '';
+  };
+  // o: { locked, off, ended } → { newRev, history, setConfirmed, clearConfirmed }
+  // setConfirmed·clearConfirmed 는 5·6·7단계(T3 아님)용 — T3 는 기존 attachActions 가 정한다.
+  prep.revActions = function (row, viewer, kind, o) {
+    const none = { newRev: false, history: false, setConfirmed: false, clearConfirmed: false };
+    const x = o || {};
+    const v = viewer || {};
+    const r = row || {};
+    if (!r.valid || !prep.revOn(r, kind, x.off)) return none;
+    const open = !x.locked && !x.ended;
+    return {
+      newRev: !!v.can_upload && open && !r.confirmed,   // 확정본에는 새 판을 못 올린다(서버 ATTACH_IN_USE를 미리 막음)
+      history: Number(r.rev_no) > 1,
+      setConfirmed: kind !== 'T3' && !!v.is_assignee && !x.locked && !r.confirmed,
+      clearConfirmed: kind !== 'T3' && !!v.is_assignee && !x.locked && !!r.confirmed,
+    };
+  };
+  // 새 판 올리기 multipart 칸 값: rev_of(어느 판이든)·base_rev(내가 본 판 번호)·force(확인 뒤 재전송만).
+  prep.revFields = function (revOf, baseRev, force) {
+    const f = { rev_of: String(revOf), base_rev: String(baseRev) };
+    if (force) f.force = 'true';
+    return f;
+  };
+  // 새 판 올리기 실패 → 다음 행동. forced 면 REV_STALE 를 다시 묻지 않는다.
+  // { kind: 'ask'(확인 팝업 후 force 재전송) | 'off'(판 단추 숨김) | 'inuse' | 'notEligible' | 'other', name, latest }
+  prep.revNext = function (status, detail, forced) {
+    const p = errtext.parse(detail);
+    const d = detail && typeof detail === 'object' && !Array.isArray(detail) ? detail : {};
+    if (status === 404 && p.code === 'FEATURE_OFF') return { kind: 'off' };
+    if (status === 409 && p.code === 'REV_STALE' && !forced) return { kind: 'ask', name: str(d.uploaded_by_name), latest: Number(d.latest_rev) || 0 };
+    if (status === 409 && p.code === 'ATTACH_IN_USE') return { kind: 'inuse' };
+    if (status === 409 && (p.code === 'ATTACH_NOT_ELIGIBLE' || p.code === 'STATE_CHANGED')) return { kind: 'notEligible' };
+    if (status === 409 && p.code === 'REV_STALE') return { kind: 'stale' };
+    return { kind: 'other' };
+  };
+  // 확정본 지정·해제 주소: T3 는 기존 tasks/T3/confirmed-file, 5·6·7단계는 attachments/{id}/confirmed.
+  prep.confirmedUrl = function (baseUrl, kind, attachId) {
+    return kind === 'T3' ? baseUrl + '/tasks/T3/confirmed-file' : baseUrl + '/attachments/' + encodeURIComponent(attachId) + '/confirmed';
+  };
+  // 판 이력 팝업 본문. st: 'loading' | 'err' | 'ok'
+  prep.revHistHtml = function (st, rows, name) {
+    const list = Array.isArray(rows) ? rows : [];
+    let body;
+    if (st === 'loading') body = '<p class="wf-empty">' + esc(T.revHistLoading) + '</p>';
+    else if (st === 'err') body = '<p class="wf-empty">' + esc(T.revHistErr) + '</p>';
+    else if (!list.length) body = '<p class="wf-empty">' + esc(T.revHistEmpty) + '</p>';
+    else {
+      body = '<div class="tm-tbl-wrap"><table class="ad-table pp-ftbl"><thead><tr><th scope="col">판</th><th scope="col">올린 사람</th><th scope="col">올린 시각</th><th scope="col"><span class="sr-only">동작</span></th></tr></thead><tbody>' +
+        list.map(function (r) {
+          const who = r.uploaded_by && r.uploaded_by.name ? r.uploaded_by.name : '';
+          return '<tr><td>v' + esc(str(r.rev_no)) + '</td><td>' + esc(who) + '</td><td><span class="pp-fsize">' + esc(prep.stamp(r.uploaded_at)) + '</span></td>' +
+            '<td><button type="button" data-act="rev-dl" data-attach="' + esc(str(r.attach_id)) + '" aria-label="v' + esc(str(r.rev_no)) + ' 내려받기">내려받기</button></td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    return '<div class="modal-box tm-modal-box" id="pp-rev" role="dialog" aria-modal="true" aria-labelledby="pp-rev-t">' +
+      '<h3 id="pp-rev-t">' + esc(T.revHistTitle(name)) + '</h3><div class="modal-scroll tm-m-body">' + body + '<div id="pp-rev-err" class="ap-err" role="alert"></div></div>' +
+      '<div class="tm-m-actions"><button type="button" data-act="rev-close" data-first="1">닫기</button></div></div>';
+  };
+  // REV_STALE 확인 팝업.
+  prep.revStaleHtml = function (name, latest) {
+    return '<div class="modal-box tm-modal-box" id="pp-rev" role="alertdialog" aria-modal="true" aria-labelledby="pp-rev-t" aria-describedby="pp-rev-d">' +
+      '<h3 id="pp-rev-t">' + esc(T.revStaleTitle) + '</h3><div class="modal-scroll tm-m-body"><p id="pp-rev-d" class="tm-note">' + esc(T.revStaleAsk(name, latest)) + '</p>' +
+      '<div id="pp-rev-err" class="ap-err" role="alert"></div></div>' +
+      '<div class="tm-m-actions"><button type="button" data-act="rev-close" data-first="1">취소</button>' +
+      '<button type="button" data-act="rev-stale-go" class="pp-next-btn">' + esc(T.revStaleGo) + '</button></div></div>';
+  };
+
   function piiCell(r) {
     if (r.pii_state === 'UNCHECKED') {
       return '<span class="pp-unchecked">검사 못 함</span><span class="pp-funch">' + esc(T.uncheckedWhy) + '</span>';
@@ -688,6 +785,8 @@
     }
     let h = '';
     if (a.download) h += b('download', '내려받기');
+    if (a.newRev) h += ' ' + b('rev-new', T.revNew);
+    if (a.history) h += ' ' + b('rev-hist', T.revHist);
     if (a.setConfirmed) h += ' ' + b('setconfirm', '확정본으로 지정');
     if (a.clearConfirmed) h += ' ' + b('clearconfirm', '확정본 해제');
     if (a.voidIt) h += ' ' + b('void-open', '삭제');
@@ -719,9 +818,12 @@
         (valid.length ? '' : te.rowHtml(6, { text: '올린 파일이 없습니다.' })) + valid.map(function (r) {
           const who = r.uploaded_by && r.uploaded_by.name ? r.uploaded_by.name : '';
           const a = prep.attachActions(r, v, m.meEmp, m.role, m.stateCd);
-          if (!K.pick) { a.setConfirmed = false; a.clearConfirmed = false; }
-          if (m.locked) { a.setConfirmed = false; a.clearConfirmed = false; a.voidIt = false; }   // 잠긴 단계는 내려받기만
-          return '<tr><td class="pp-fname">' + esc(str(r.name)) + '<br><span class="pp-fsize">' + esc(prep.formatSize(r.size_bytes)) + '</span></td>' +
+          const ra = prep.revActions(r, v, task, { locked: m.locked, off: m.revOff, ended: m.stateCd === 'CANCELLED' });
+          if (!K.pick) { a.setConfirmed = ra.setConfirmed; a.clearConfirmed = ra.clearConfirmed; }   // 5·6·7단계 확정본은 판 기능이 켜졌을 때만
+          a.newRev = ra.newRev; a.history = ra.history;
+          if (m.locked) { a.setConfirmed = false; a.clearConfirmed = false; a.voidIt = false; a.newRev = false; }   // 잠긴 단계는 내려받기(·판 이력)만
+          const rl = prep.revLabel(r);
+          return '<tr><td class="pp-fname">' + esc(str(r.name)) + (rl ? ' <span class="wf-badge">' + esc(rl) + '</span>' : '') + '<br><span class="pp-fsize">' + esc(prep.formatSize(r.size_bytes)) + '</span></td>' +
             '<td>' + (r.confirmed ? '<span class="wf-badge ok">확정본</span>' : '<span class="pp-fsize">' + (K.pick ? '올림' : '보관') + '</span>') + '</td>' +
             '<td>' + piiCell(r) + '</td>' +
             '<td>' + esc(who) + '</td>' +
@@ -959,7 +1061,7 @@
         : '<span class="pp-kind">' + esc(t.stateWord) + (t.kindText ? ' · ' + esc(t.kindText) : '') + '</span>') + (xa ? '<span class="pp-acts">' + xa + act + '</span>' : act) + '</div>' +
       (t.sub ? '<div class="pp-task-sub">' + esc(t.sub) + '</div>' : '') +
       (askUncheck ? confirmHtml(T.uncheckConfirm, 'uncheck-no', 'uncheck-ok', '완료 취소하기', '그대로 두기', t.cd, '완료 취소 확인') : '') +
-      (showFiles ? prep.filesHtml({ rows: m.attach, viewer: vw, meEmp: m.meEmp, role: m.role, stateCd: v.state_cd, uploading: m.uploading, showVoid: m.showVoid, locked: m.leadLocked }) : '') + (x && x.tail ? str(x.tail) : '') + '</li>';
+      (showFiles ? prep.filesHtml({ rows: m.attach, viewer: vw, meEmp: m.meEmp, role: m.role, stateCd: v.state_cd, uploading: m.uploading, showVoid: m.showVoid, locked: m.leadLocked, revOff: m.revOff }) : '') + (x && x.tail ? str(x.tail) : '') + '</li>';
   };
   // 옛 한 장짜리 상세(5칸 단계 막대 + 과제 목록). 구간·단계 화면(preptask.js)이 없을 때의 대체 경로다.
   prep.caseHtml = function (m) {
@@ -1515,7 +1617,7 @@
       return;
     }
     const model = { view: d.view, history: d.history, attach: d.attach, role: myRole(), meEmp: myEmp(), fromHistory: !!S.history,
-      confirm: S.confirm, uploading: S.uploading, showVoid: S.showVoid, withdrawing: S.withdrawing,
+      confirm: S.confirm, uploading: S.uploading, showVoid: S.showVoid, withdrawing: S.withdrawing, revOff: !!S.revOff,
       canNotice: nbCanNotice(prep.nobidOf(d.view)), finNotify: S.finNotify === S.selected && !!S.selected };
     const pt = root.preptask;
     if (pt && pt.caseHtml) {   // 구간·단계 한 화면(NEXT 113 2단계)
@@ -1550,7 +1652,7 @@
       const filesOf = function (kind, o) {   // 첨부 목록을 받았을 때만(담당자 지정 뒤, 볼 수 있는 사람)
         if (!Array.isArray(d.attach)) return '';
         return prep.filesHtml(Object.assign({ rows: d.attach, viewer: (d.view && d.view.viewer) || {}, meEmp: myEmp(), role: myRole(), stateCd: d.view.state_cd,
-          uploading: S.uploading, showVoid: false, task: kind, locked: lockedStep }, o));
+          uploading: S.uploading, showVoid: false, task: kind, locked: lockedStep, revOff: !!S.revOff }, o));
       };
       if (curStep.kind === 'notice') {
         const vwr = (d.view && d.view.viewer) || {};
@@ -3110,6 +3212,7 @@
     }).catch(function (e) {
       S.busy = false;
       if (S.modal) updateModalUi();
+      if (x.offHide && prep.revNext(e && e.status, e && e.detail, false).kind === 'off') { S.revOff = true; paintCase(); return; }   // 판 기능 꺼짐 — 공용 오류 없이 판 단추와 함께 조용히 숨긴다
       handleError(e, x.where);
     });
   }
@@ -3156,6 +3259,7 @@
   // ── 파일 ──
   function onUploadPick(kind) {
     if (S.uploading) return;
+    S.revOf = null;   // 새 판 올리기를 누르고 파일 고르기를 취소했던 흔적을 지운다
     S.upKind = prep.FILE_KINDS[str(kind)] ? str(kind) : 'T3';
     const inp = el('pp-file');
     if (!inp) return;
@@ -3166,6 +3270,8 @@
   function onFileChosen() {
     const inp = el('pp-file');
     const f = inp && inp.files && inp.files[0];
+    if (S.revOf && f && !S.uploading && !S.busy && S.selected) { onRevChosen(f); inp.value = ''; return; }   // [새 판 올리기]로 고른 파일(12-22)
+    S.revOf = null;
     if (!f || S.uploading || S.busy || !S.selected) return;
     const id = S.selected;
     const form = new FormData();
@@ -3200,9 +3306,9 @@
     });
     inp.value = '';
   }
-  function onDownload(attachId) {
+  function onDownload(attachId, nameIn, inPopup) {
     const id = S.selected;
-    const name = attachName(attachId);
+    const name = nameIn || attachName(attachId);
     req0('GET', base(id) + '/attachments/' + encodeURIComponent(attachId) + '/content', ui('prep_detail', 'attach_download')).then(function (blob) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -3212,7 +3318,11 @@
       a.click();
       document.body.removeChild(a);
       setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-    }).catch(function (e) { handleError(e, 'attach'); });
+    }).catch(function (e) {
+      const pe = inPopup ? el('pp-rev-err') : null;
+      if (pe) pe.textContent = prep.errorInfo(e && e.status, e && e.detail, curTasks(), 'attach').text;   // 판 이력 팝업은 닫지 않고 그 안에 오류를 보인다
+      else handleError(e, 'attach');
+    });
   }
   // 내려받기 전용(JSON이 아닌 본문). 실패 본문만 JSON으로 읽는다.
   function req0(method, url, u) {
@@ -3574,17 +3684,131 @@
     if (af.length) body.ai_fields = af;
     return body;
   }
+  function attachKind(attachId) {   // 그 행의 첨부 종류(task_cd 가 없으면 T3)
+    const r = ((S.detail && S.detail.attach) || []).filter(function (x) { return str(x.attach_id) === str(attachId); })[0];
+    return r && r.task_cd ? str(r.task_cd) : 'T3';
+  }
   function onSetConfirmed(attachId) {
     const name = attachName(attachId);
+    const kind = attachKind(attachId);
+    if (kind !== 'T3') {   // 5·6·7단계 확정본(12-22 함께 작성)
+      return doAct(function () {
+        return req('PUT', prep.confirmedUrl(base(S.selected), kind, attachId), undefined, ui('prep_detail', 'doc_set'));
+      }, T.okSetDocConfirmed(name), { refocus: '.pp-files[data-kind="' + kind + '"] [data-act]', where: 'attach', offHide: true });
+    }
     return doAct(function () {
       return req('PUT', base(S.selected) + '/tasks/T3/confirmed-file', { attach_id: Number(attachId) }, ui('prep_detail', 't3_set'));
     }, T.okSetConfirmed(name), { refocus: taskSel('T3'), where: 'attach' });
   }
   function onClearConfirmed(attachId) {
     const name = attachName(attachId);
+    const kind = attachKind(attachId);
+    if (kind !== 'T3') {
+      return doAct(function () {
+        return req('DELETE', prep.confirmedUrl(base(S.selected), kind, attachId), undefined, ui('prep_detail', 'doc_clear'));
+      }, T.okClearConfirmed(name), { refocus: '.pp-files[data-kind="' + kind + '"] [data-act]', where: 'attach', offHide: true });
+    }
     return doAct(function () {
       return req('DELETE', base(S.selected) + '/tasks/T3/confirmed-file', undefined, ui('prep_detail', 't3_clear'));
     }, T.okClearConfirmed(name), { refocus: taskSel('T3'), where: 'attach' });
+  }
+
+  // ── 함께 작성: 새 판 올리기·판 이력 (12-22) ──
+  // S.revOf = { attach, rev, kind } — [새 판 올리기]를 누른 줄. S.revPend = { file, of, base, kind } — 확인 팝업을 기다리는 올리기.
+  // S.revDlg = { type: 'hist'|'stale', ... } — #pp-modal 에 그린 팝업(Esc·배경·Tab 은 공용 핸들러가 이 값을 본다).
+  function onRevNew(attachId) {
+    if (S.uploading || S.busy) return;
+    const r = ((S.detail && S.detail.attach) || []).filter(function (x) { return str(x.attach_id) === str(attachId); })[0];
+    if (!r) return;
+    const kind = r.task_cd ? str(r.task_cd) : 'T3';
+    if (!prep.REV_KINDS[kind]) return;
+    S.revOf = { attach: str(attachId), rev: Number(r.rev_no) || 1, kind: kind };
+    S.upKind = kind;
+    const inp = el('pp-file');
+    if (!inp) return;
+    inp.accept = prep.FILE_KINDS[kind].accept || prep.FILE_ACCEPT;
+    inp.value = '';
+    inp.click();
+  }
+  function revUpload(id, f, of, baseRev, kind, force) {
+    const form = new FormData();
+    const fl = prep.revFields(of, baseRev, force);
+    form.append('file', f, f.name);
+    Object.keys(fl).forEach(function (k) { form.append(k, fl[k]); });
+    S.uploading = kind; S.busy = true;
+    setPerr('');
+    paintCase();
+    req('POST', base(id) + '/attachments', undefined, ui('prep_detail', 'attach_rev'), form).then(function (res) {
+      S.uploading = false; S.busy = false; S.revPend = null;
+      setFlash(T.okRev(f.name, res && res.rev_no));
+      S.refocus = '.pp-files[data-kind="' + kind + '"] [data-act="rev-new"]';
+      invalidateCache();
+      if (id === S.selected) loadDetail(id);
+    }).catch(function (e) {
+      S.uploading = false; S.busy = false;
+      const nx = prep.revNext(e && e.status, e && e.detail, force);
+      if (nx.kind === 'ask') { S.revPend = { file: f, of: of, base: baseRev, kind: kind }; openRevStale(nx.name, nx.latest); paintCase(); return; }
+      S.revPend = null;
+      if (nx.kind === 'off') { S.revOff = true; paintCase(); setPerr(T.errRevOff); return; }   // 판 단추를 숨기고, 고른 파일이 올라가지 않았음을 띠로 알린다
+      if (nx.kind === 'inuse') { setPerr(T.errRevInUse); loadDetail(id); return; }
+      if (nx.kind === 'notEligible') { setPerr(T.errRevNotEligible); loadDetail(id); return; }
+      if (nx.kind === 'stale') { setPerr(T.errRevStale); loadDetail(id); return; }
+      handleError(e, 'attach');
+    });
+  }
+  function onRevChosen(f) {
+    const ro = S.revOf;
+    S.revOf = null;
+    if (!ro || !f || !S.selected) return;
+    revUpload(S.selected, f, ro.attach, ro.rev, ro.kind, false);
+  }
+  function showRevDlg(html) {
+    const box = el('pp-modal');
+    box.innerHTML = html;
+    box.style.display = '';
+    const first = box.querySelector('[data-first="1"]');
+    if (first) first.focus();
+  }
+  function closeRevDlg(refocus) {
+    if (!S.revDlg) return;
+    const opener = S.revDlg.opener;
+    const box = el('pp-modal');
+    box.style.display = 'none';
+    box.innerHTML = '';
+    S.revDlg = null;
+    S.revPend = null;
+    if (refocus) { const t = opener && document.body.contains(opener) ? opener : el('pp-case-title'); if (t && t.focus) t.focus(); }
+  }
+  function openRevStale(name, latest) {
+    S.revDlg = { type: 'stale', opener: document.activeElement };
+    showRevDlg(prep.revStaleHtml(name, latest));
+  }
+  function onRevStaleGo() {
+    const p = S.revPend;
+    if (!p || S.busy) return;
+    const id = S.selected;
+    closeRevDlg(false);
+    revUpload(id, p.file, p.of, p.base, p.kind, true);   // force=true 재전송
+  }
+  function onRevHist(attachId) {
+    const id = S.selected;
+    const name = attachName(attachId);
+    const d = S.revDlg = { type: 'hist', opener: document.activeElement, name: name, rows: [], seq: ++reqSeq };
+    showRevDlg(prep.revHistHtml('loading', [], name));
+    req('GET', base(id) + '/attachments/' + encodeURIComponent(attachId) + '/revisions', undefined, ui('prep_detail', 'attach_revisions')).then(function (rows) {
+      if (S.revDlg !== d) return;
+      d.rows = Array.isArray(rows) ? rows : [];
+      showRevDlg(prep.revHistHtml('ok', d.rows, name));
+    }).catch(function (e) {
+      if (S.revDlg !== d) return;
+      if (e && e.status === 404 && prep.revNext(404, e.detail, false).kind === 'off') { S.revOff = true; closeRevDlg(false); paintCase(); return; }
+      showRevDlg(prep.revHistHtml('err', [], name));
+    });
+  }
+  function onRevDl(attachId) {   // 판 이력 팝업의 [내려받기] — 옛 판은 목록(S.detail.attach)에 없어 이름을 팝업 행에서 찾는다
+    const d = S.revDlg;
+    const r = d && d.rows ? d.rows.filter(function (x) { return str(x.attach_id) === str(attachId); })[0] : null;
+    onDownload(attachId, r ? str(r.name) : d ? d.name : '', true);
   }
 
   // ── 모달 ──
@@ -4573,6 +4797,11 @@
       case 'download': onDownload(t.getAttribute('data-attach')); return;
       case 'setconfirm': onSetConfirmed(t.getAttribute('data-attach')); return;
       case 'clearconfirm': onClearConfirmed(t.getAttribute('data-attach')); return;
+      case 'rev-new': onRevNew(t.getAttribute('data-attach')); return;
+      case 'rev-hist': onRevHist(t.getAttribute('data-attach')); return;
+      case 'rev-dl': onRevDl(t.getAttribute('data-attach')); return;
+      case 'rev-stale-go': onRevStaleGo(); return;
+      case 'rev-close': closeRevDlg(true); return;
       case 'void-open': openModal('void', { attachId: t.getAttribute('data-attach'), fileName: attachName(t.getAttribute('data-attach')) }); return;
       case 'toggle-void': S.showVoid = !S.showVoid; S.refocus = '[data-act="toggle-void"]'; paintCase(); return;
       case 'to-tasks': if (root.app && root.app.openNavItem) root.app.openNavItem('tasks'); return;
@@ -4653,7 +4882,7 @@
     if (t) t.focus();
   }
   function onModalKey(e) {
-    if ((!S.modal && !S.nb && !S.nextAsk) || e.key !== 'Tab') return;      // Esc는 wire()의 document 핸들러가 처리
+    if ((!S.modal && !S.nb && !S.nextAsk && !S.revDlg) || e.key !== 'Tab') return;     // Esc는 wire()의 document 핸들러가 처리
     const list = Array.prototype.filter.call(el('pp-modal').querySelectorAll('button, input, textarea, select, a[href]'), function (n) {
       return !n.disabled && n.getClientRects().length > 0;
     }).filter(function (n, i, arr) {
@@ -4713,12 +4942,13 @@
     md.addEventListener('mousedown', function (e) { downOnBg = (e.target === md); });
     md.addEventListener('click', function (e) {
       if (e.target === md && downOnBg) {
-        if (S.nb) { if (!S.nb.sending) closeNobid(true); } else if (S.nextAsk) closeNextAsk(false); else requestClose();
+        if (S.revDlg) closeRevDlg(true); else if (S.nb) { if (!S.nb.sending) closeNobid(true); } else if (S.nextAsk) closeNextAsk(false); else requestClose();
       }
       downOnBg = false;
     });
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
+      if (S.revDlg) { e.preventDefault(); closeRevDlg(true); return; }   // 판 이력·새 판 확인 팝업(12-22)
       if (S.nb) { e.preventDefault(); if (!S.nb.sending) closeNobid(true); return; }   // 팝업만 닫고 상세에 머문다(기록 없음)
       if (S.nextAsk) { e.preventDefault(); closeNextAsk(false); return; }
       if (!S.modal) return;
@@ -4736,7 +4966,7 @@
     if (who !== S.who) { S = freshState(); S.who = who; clearQueryBox(); if (root.prepboard && root.prepboard.reset) root.prepboard.reset(); }
     const resume = !!(root.app && root.app.isResuming && root.app.isResuming());   // 열어 둔 탭으로 돌아옴 — 쓰던 기관 상세·단계를 이어 간다(12-11)
     if (boardOn()) { if (S.pendingCase) S.pendingCase = false; else if (!resume) toBoardState(); }   // 새로 열면 표부터. 지도·현황판이 openCase로 열면 상세. 탭으로 돌아오면 그대로
-    const md = el('pp-modal'); md.style.display = 'none'; md.innerHTML = ''; S.modal = null; S.nextAsk = false; S.nextBusy = false; S.nextSeq = 0;
+    const md = el('pp-modal'); md.style.display = 'none'; md.innerHTML = ''; S.modal = null; S.nextAsk = false; S.nextBusy = false; S.nextSeq = 0; S.revDlg = null; S.revPend = null; S.revOf = null;
     S.nb = null; nbRelease();
     S.confirm = null;
     clearNotices();

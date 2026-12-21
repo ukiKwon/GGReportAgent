@@ -459,6 +459,71 @@
             #{piiNote,jdbcType=VARCHAR}, 1, #{uploadedBy}, #{uploadedAt}, #{uploadedVerified})
   </insert>
 
+  <!-- 123 판 이력·문서 확정본 — 스위치가 켜졌을 때만 호출. 양쪽 방언 같은 문장 -->
+  <sql id="revCols">ATTACH_ID, BID_CASE_ID, TASK_CD, ORIG_NAME, EXT_CD, SIZE_BYTES, SHA256, STORE_KEY, PII_STATE, PII_NOTE,
+           VALID_YN, UPLOADED_BY, UPLOADED_AT, UPLOADED_VERIFIED, VOIDED_BY, VOIDED_AT,
+           ROOT_ATTACH_ID, REV_NO, SUPERSEDED_YN, CONFIRMED_YN, CONFIRMED_BY, CONFIRMED_AT</sql>
+
+  <select id="selectAttachRev" resultType="BidPrepAttach" flushCache="true">
+    SELECT <include refid="revCols"/> FROM BID_PREP_ATTACH WHERE BID_CASE_ID = #{bidCaseId} AND ATTACH_ID = #{attachId}
+  </select>
+
+  <!-- 건 잠금 뒤 판정용 잠금 읽기(REPEATABLE READ 스냅샷이 아니라 최신 커밋 값을 읽는다) -->
+  <select id="selectAttachRevForUpdate" resultType="BidPrepAttach" flushCache="true">
+    SELECT <include refid="revCols"/> FROM BID_PREP_ATTACH WHERE BID_CASE_ID = #{bidCaseId} AND ATTACH_ID = #{attachId}
+     FOR UPDATE
+  </select>
+
+  <!-- COUNT 와 FOR UPDATE 는 같이 못 쓰므로 행을 잠가 읽고 호출자가 개수를 센다 -->
+  <select id="selectRefUseForUpdate" resultType="string" flushCache="true">
+    SELECT TASK_CD FROM BID_PREP_TASK WHERE BID_CASE_ID = #{bidCaseId} AND REF_ATTACH_ID = #{attachId} FOR UPDATE
+  </select>
+
+  <select id="selectAttachListRev" resultType="BidPrepAttach">
+    SELECT <include refid="revCols"/> FROM BID_PREP_ATTACH WHERE BID_CASE_ID = #{bidCaseId} AND SUPERSEDED_YN = 0
+     ORDER BY ATTACH_ID
+  </select>
+
+  <select id="selectLatestRev" resultType="BidPrepAttach" flushCache="true">
+    SELECT <include refid="revCols"/> FROM BID_PREP_ATTACH
+     WHERE BID_CASE_ID = #{bidCaseId} AND SUPERSEDED_YN = 0 AND (ATTACH_ID = #{rootId} OR ROOT_ATTACH_ID = #{rootId})
+       FOR UPDATE
+  </select>
+
+  <select id="selectRevisions" resultType="BidPrepAttach" flushCache="true">
+    SELECT <include refid="revCols"/> FROM BID_PREP_ATTACH
+     WHERE BID_CASE_ID = #{bidCaseId} AND (ATTACH_ID = #{rootId} OR ROOT_ATTACH_ID = #{rootId})
+     ORDER BY REV_NO DESC
+  </select>
+
+  <select id="selectConfirmedDoc" resultType="BidPrepAttach" flushCache="true">
+    SELECT <include refid="revCols"/> FROM BID_PREP_ATTACH
+     WHERE BID_CASE_ID = #{bidCaseId} AND TASK_CD = #{taskCd} AND CONFIRMED_YN = 1 AND SUPERSEDED_YN = 0
+     FOR UPDATE
+  </select>
+
+  <insert id="insertAttachRev" useGeneratedKeys="true" keyProperty="attachId" keyColumn="ATTACH_ID">
+    INSERT INTO BID_PREP_ATTACH (BID_CASE_ID, TASK_CD, ORIG_NAME, EXT_CD, SIZE_BYTES, SHA256, STORE_KEY, PII_STATE, PII_NOTE,
+                                 VALID_YN, UPLOADED_BY, UPLOADED_AT, UPLOADED_VERIFIED, ROOT_ATTACH_ID, REV_NO)
+    VALUES (#{bidCaseId}, #{taskCd}, #{origName}, #{extCd}, #{sizeBytes}, #{sha256}, #{storeKey}, #{piiState},
+            #{piiNote,jdbcType=VARCHAR}, 1, #{uploadedBy}, #{uploadedAt}, #{uploadedVerified}, #{rootAttachId,jdbcType=NUMERIC}, #{revNo})
+  </insert>
+
+  <update id="supersedeAttach">
+    UPDATE BID_PREP_ATTACH SET SUPERSEDED_YN = 1
+     WHERE BID_CASE_ID = #{bidCaseId} AND ATTACH_ID = #{attachId} AND SUPERSEDED_YN = 0
+  </update>
+
+  <update id="setDocConfirmed">
+    UPDATE BID_PREP_ATTACH SET CONFIRMED_YN = 1, CONFIRMED_BY = #{by}, CONFIRMED_AT = #{now}
+     WHERE BID_CASE_ID = #{bidCaseId} AND ATTACH_ID = #{attachId} AND CONFIRMED_YN = 0 AND VALID_YN = 1 AND SUPERSEDED_YN = 0
+  </update>
+
+  <update id="clearDocConfirmed">
+    UPDATE BID_PREP_ATTACH SET CONFIRMED_YN = 0, CONFIRMED_BY = NULL, CONFIRMED_AT = NULL
+     WHERE BID_CASE_ID = #{bidCaseId} AND ATTACH_ID = #{attachId} AND CONFIRMED_YN = 1
+  </update>
+
   <update id="voidAttach">
     UPDATE BID_PREP_ATTACH SET VALID_YN = 0, VOIDED_BY = #{by}, VOIDED_AT = #{now}
      WHERE BID_CASE_ID = #{bidCaseId} AND ATTACH_ID = #{attachId} AND VALID_YN = 1

@@ -105,6 +105,12 @@ public class PrepAttachService {
                     KIND_FIN_DOC, KIND_FIN_RES, KIND_BIZ_DOC, KIND_BIZ_RES, KIND_RATE_PRE, KIND_RATE_DOC,
                     KIND_PROP_APPR, KIND_PT_DOC, KIND_PT_SCRIPT, KIND_AGREE_DOC)));
     private static final Pattern STORE_KEY = Pattern.compile("[0-9a-f]{32}");
+    /** 판(版)을 올릴 수 있는 종류 — 4단계 T3 · 5단계 FIN_DOC · 6단계 BIZ_DOC · 7단계 BOARD_ADD(사용자 12-22). 결과 문서(*_RES)는 넣지 않는다. */
+    static final java.util.Set<String> REV_KINDS = java.util.Collections.unmodifiableSet(new java.util.HashSet<>(
+            java.util.Arrays.asList(TASK_T3, KIND_FIN_DOC, KIND_BIZ_DOC, KIND_BOARD_ADD)));
+    /** 첨부 행의 CONFIRMED_YN 으로 확정본을 표시하는 종류 — T3 는 기존 BID_PREP_TASK.REF_ATTACH_ID 를 그대로 쓴다. */
+    static final java.util.Set<String> CONFIRM_KINDS = java.util.Collections.unmodifiableSet(new java.util.HashSet<>(
+            java.util.Arrays.asList(KIND_FIN_DOC, KIND_BIZ_DOC, KIND_BOARD_ADD)));
 
     private final PrepMapper mapper;
     private final BidAssignmentService assignments;
@@ -151,6 +157,40 @@ public class PrepAttachService {
      */
     @Transactional
     public Map<String, Object> upload(SysUser me, Actor actor, String bidCaseId, String taskCdRaw, MultipartFile file) {
+        return uploadCore(me, actor, bidCaseId, taskCdRaw, file, null);
+    }
+
+    /** 새 판 올리기 요청(rev_of·base_rev·force) — 건 잠금 뒤에 checkRevision 이 판정한다. */
+    static final class RevReq {
+        final Long priorId; final int baseRev; final boolean force;
+        RevReq(Long priorId, int baseRev, boolean force) { this.priorId = priorId; this.baseRev = baseRev; this.force = force; }
+    }
+
+    /**
+     * 새 판 올리기 — 기존 upload 검사 흐름(형식·크기·개인정보·건 잠금·단계 대상 아님·결재 잠금)을 그대로 탄다.
+     * 순서: 스위치(404 FEATURE_OFF) → 담당자(403) → rev_of(409 ATTACH_NOT_ELIGIBLE: 판 종류가 아님/없음) → base_rev(400) → 기존 흐름 → [건 잠금 뒤] 확정본이면 409 ATTACH_IN_USE → 더 새 판이 있으면 409 REV_STALE(force=true 면 통과).
+     */
+    @Transactional
+    public Map<String, Object> uploadRevision(SysUser me, Actor actor, String bidCaseId, String revOfRaw,
+                                               String baseRevRaw, String forceRaw, MultipartFile file) {
+        requireRevEnabled();
+        if (!assignments.isActiveAssignee(bidCaseId, me.getEmpNo())) {
+            throw new ApiException(403, "이 입찰 건의 담당자만 첨부를 올릴 수 있습니다.");
+        }
+        Long of = parseId(revOfRaw);
+        BidPrepAttach prior = of == null ? null : mapper.selectAttachRev(bidCaseId, of);
+        if (prior == null || !REV_KINDS.contains(prior.getTaskCd())) {
+            throw coded(409, "ATTACH_NOT_ELIGIBLE", "새 판을 올릴 수 없는 첨부입니다.");
+        }
+        if (baseRevRaw == null || !baseRevRaw.trim().matches("[0-9]{1,5}") || Integer.parseInt(baseRevRaw.trim()) < 1) {
+            throw coded(400, "BAD_VALUE", "base_rev(내가 받은 판 번호)가 필요합니다.");
+        }
+        boolean force = forceRaw != null && "true".equalsIgnoreCase(forceRaw.trim());
+        return uploadCore(me, actor, bidCaseId, prior.getTaskCd(), file,
+                new RevReq(of, Integer.parseInt(baseRevRaw.trim()), force));
+    }
+
+    private Map<String, Object> uploadCore(SysUser me, Actor actor, String bidCaseId, String taskCdRaw, MultipartFile file, RevReq rev) {
         if (!assignments.isActiveAssignee(bidCaseId, me.getEmpNo())) {
             throw new ApiException(403, "이 입찰 건의 담당자만 첨부를 올릴 수 있습니다.");
         }
@@ -216,6 +256,8 @@ public class PrepAttachService {
             throw coded(409, "STAGE_NON_TARGET", "대상 아님으로 정한 단계에는 자료를 올릴 수 없습니다.");
         }
 
+        BidPrepAttach prevRev = rev == null ? null : checkRevision(bidCaseId, rev);   // 건 잠금 뒤 — 확정본 409·낡은 판 409(force 면 통과)
+
         String key = UUID.randomUUID().toString().replace("-", "");
         Path stored = store(data, key);
         deleteOnRollback(stored);
@@ -234,10 +276,22 @@ public class PrepAttachService {
         a.setUploadedBy(me.getEmpNo());
         a.setUploadedAt(now);
         a.setUploadedVerified(verified);
+        boolean forced = prevRev != null && rev.baseRev < prevRev.getRevNo();
         try {
-            mapper.insertAttach(a);
-            mapper.insertLogAttach(bidCaseId, "ATTACH_ADD", state, state, task, a.getAttachId(), null, null,
-                    me.getEmpNo(), verified, now);
+            if (prevRev != null) {
+                a.setRootAttachId(prevRev.getRootAttachId() == null ? prevRev.getAttachId() : prevRev.getRootAttachId());
+                a.setRevNo(prevRev.getRevNo() + 1);
+                mapper.insertAttachRev(a);
+                if (mapper.supersedeAttach(bidCaseId, prevRev.getAttachId()) != 1) {
+                    throw stateChanged();   // 그 사이 다른 판이 올라감 — 롤백되고 파일도 지운다
+                }
+                mapper.insertLogAttach(bidCaseId, "REV_UPLOAD", state, state, task, a.getAttachId(), prevRev.getAttachId(), forced ? "FORCED" : null,
+                        me.getEmpNo(), verified, now);   // 첨부 번호만 — 파일 이름·내용 없음. force 로 덮어쓴 경우 사유 칸에 고정 표식 FORCED
+            } else {
+                mapper.insertAttach(a);
+                mapper.insertLogAttach(bidCaseId, "ATTACH_ADD", state, state, task, a.getAttachId(), null, null,
+                        me.getEmpNo(), verified, now);
+            }
         } catch (RuntimeException e) {
             deleteQuietly(stored);   // DB 가 실패하면 파일을 남기지 않는다
             throw e;
@@ -251,6 +305,10 @@ public class PrepAttachService {
         pii.put("warnings", PrepAttachInspector.warningList(scan.warnings));
         pii.put("checked", scan.checked);
         m.put("pii", pii);
+        if (prevRev != null) {
+            m.put("superseded_attach_id", prevRev.getAttachId());
+            m.put("forced", forced);   // true = 더 새 판이 있는데 force 로 올림
+        }
         return m;
     }
 
@@ -263,7 +321,7 @@ public class PrepAttachService {
         Long confirmed = confirmedId(bidCaseId);
         Map<String, String> names = new HashMap<>();
         List<Map<String, Object>> out = new ArrayList<>();
-        for (BidPrepAttach a : mapper.selectAttachList(bidCaseId)) {
+        for (BidPrepAttach a : (props.isPrepRevEnabled() ? mapper.selectAttachListRev(bidCaseId) : mapper.selectAttachList(bidCaseId))) {
             out.add(row(a, confirmed, names));
         }
         if (historyOnly) {
@@ -497,8 +555,15 @@ public class PrepAttachService {
         if (KIND_AGREE_DOC.equals(a.getTaskCd())) {   // NEXT 172 P2 — 탈락 건만 막는다(협약 완료 뒤에는 그대로 삭제 가능)
             requireNotLost(bidCaseId, "탈락으로 기록된 건이라 협약 자료를 지울 수 없습니다. 결과가 바뀌었으면 결과발표에서 다시 고르세요.");
         }
-        if (mapper.countRefUse(bidCaseId, id) > 0) {
+        if (mapper.selectRefUseForUpdate(bidCaseId, id).size() > 0) {   // 건 잠금 뒤 — 잠금 읽기(최신 커밋 값)
             throw coded(409, "ATTACH_IN_USE", "확정본으로 지정된 첨부는 삭제할 수 없습니다. 먼저 확정본 지정을 해제하세요.");
+        }
+        if (props.isPrepRevEnabled()) {   // 123 — 확정 문서는 삭제 불가, 옛 판은 직접 삭제 불가
+            BidPrepAttach r = mapper.selectAttachRevForUpdate(bidCaseId, id);
+            if (r != null && r.getSupersededYn() == 1) { throw stateChanged(); }
+            if (r != null && r.getConfirmedYn() == 1) {
+                throw coded(409, "ATTACH_IN_USE", "확정본으로 지정된 첨부는 삭제할 수 없습니다. 먼저 확정본 지정을 해제하세요.");
+            }
         }
         // 사유는 선택 — 비었거나 공백뿐이면 이력에 '(사유 없음)'. 있으면 길이 1~200·개인정보 검사 그대로(checkedText 는 빈 값이면 null).
         String reasonIn = BoardMaterialService.checkedText(in == null ? null : in.getReason(), 200, "사유", false);
@@ -515,7 +580,153 @@ public class PrepAttachService {
         return m;
     }
 
+    // ── 판 이력 · 문서 확정본(123, 사용자 12-22) ──────────────────────────
+
+    /** 판 이력 — 열람 규칙은 목록과 같다(담당자·팀장·부장, 그 밖은 404). 새 판 먼저. 옛 판 내려받기는 기존 …/{attachId}/content 를 그대로 쓴다. */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> revisions(SysUser me, String bidCaseId, String attachIdRaw) {
+        requireRevEnabled();
+        boolean historyOnly = requireViewer(me, bidCaseId);
+        Long id = parseId(attachIdRaw);
+        BidPrepAttach a = id == null ? null : mapper.selectAttachRev(bidCaseId, id);
+        if (a == null || !REV_KINDS.contains(a.getTaskCd())) {
+            throw ApiException.notFound("attachment not found");
+        }
+        Long root = a.getRootAttachId() == null ? a.getAttachId() : a.getRootAttachId();
+        Long confirmed = confirmedId(bidCaseId);
+        Map<String, String> names = new HashMap<>();
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (BidPrepAttach r : mapper.selectRevisions(bidCaseId, root)) {
+            out.add(row(r, confirmed, names));
+        }
+        if (historyOnly) {
+            PrepService.scrubEmpNos(out);
+        }
+        return out;
+    }
+
+    /**
+     * 5·6·7단계 문서 [확정본으로 지정] — 활성 담당자. 최신 판만(옛 판·무효·종류 밖은 409 ATTACH_NOT_ELIGIBLE). 같은 종류의 기존 확정은 풀린다.
+     * 이미 그 문서가 확정이면 아무것도 바꾸지 않고 200. 이력 ATTACH_CONFIRM(이후·이전 첨부 번호). T3 는 기존 끝점을 쓴다.
+     */
+    @Transactional
+    public Map<String, Object> setDocConfirmed(SysUser me, Actor actor, String bidCaseId, String attachIdRaw) {
+        requireRevEnabled();
+        if (!assignments.isActiveAssignee(bidCaseId, me.getEmpNo())) {
+            throw new ApiException(403, "이 입찰 건의 담당자만 확정본을 지정할 수 있습니다.");
+        }
+        requirePrep(bidCaseId);
+        String state = lockedState(bidCaseId);
+        leadLock.require(bidCaseId);
+        Long id = parseId(attachIdRaw);
+        BidPrepAttach a = id == null ? null : mapper.selectAttachRevForUpdate(bidCaseId, id);   // 건 잠금 뒤 잠금 읽기
+        if (a == null) {
+            throw ApiException.notFound("attachment not found");
+        }
+        if (!CONFIRM_KINDS.contains(a.getTaskCd()) || a.getValidYn() != 1 || a.getSupersededYn() == 1) {
+            throw coded(409, "ATTACH_NOT_ELIGIBLE", "확정본으로 지정할 수 없는 첨부입니다(최신 판이면서 무효가 아니어야 합니다).");
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("attach_id", id);
+        out.put("confirmed", true);
+        if (a.getConfirmedYn() == 1) {
+            return out;
+        }
+        BidPrepAttach prev = mapper.selectConfirmedDoc(bidCaseId, a.getTaskCd());
+        String now = Times.nowIso();
+        Long prevId = null;
+        if (prev != null) {
+            prevId = prev.getAttachId();
+            mapper.clearDocConfirmed(bidCaseId, prevId);
+        }
+        if (mapper.setDocConfirmed(bidCaseId, id, me.getEmpNo(), now) != 1) {
+            throw stateChanged();
+        }
+        mapper.insertLogAttach(bidCaseId, "ATTACH_CONFIRM", state, state, a.getTaskCd(), id, prevId, null,
+                me.getEmpNo(), BoardMaterialService.verified(actor), now);
+        return out;
+    }
+
+    /** 문서 [확정본 해제] — 활성 담당자. 지정돼 있지 않으면 409 STATE_CHANGED. 이력 ATTACH_UNCONFIRM(해제한 첨부 번호). */
+    @Transactional
+    public Map<String, Object> clearDocConfirmed(SysUser me, Actor actor, String bidCaseId, String attachIdRaw) {
+        requireRevEnabled();
+        if (!assignments.isActiveAssignee(bidCaseId, me.getEmpNo())) {
+            throw new ApiException(403, "이 입찰 건의 담당자만 확정본 지정을 해제할 수 있습니다.");
+        }
+        requirePrep(bidCaseId);
+        String state = lockedState(bidCaseId);
+        leadLock.require(bidCaseId);
+        Long id = parseId(attachIdRaw);
+        BidPrepAttach a = id == null ? null : mapper.selectAttachRevForUpdate(bidCaseId, id);   // 건 잠금 뒤 잠금 읽기
+        if (a == null) {
+            throw ApiException.notFound("attachment not found");
+        }
+        if (!CONFIRM_KINDS.contains(a.getTaskCd()) || a.getConfirmedYn() != 1
+                || mapper.clearDocConfirmed(bidCaseId, id) != 1) {
+            throw stateChanged();
+        }
+        mapper.insertLogAttach(bidCaseId, "ATTACH_UNCONFIRM", state, state, a.getTaskCd(), id, null, null,
+                me.getEmpNo(), BoardMaterialService.verified(actor), Times.nowIso());
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("attach_id", id);
+        out.put("confirmed", false);
+        return out;
+    }
+
     // ── 도우미 ───────────────────────────────────────────────────────────
+
+    private void requireRevEnabled() {
+        if (!props.isPrepRevEnabled()) {
+            throw coded(404, "FEATURE_OFF", "아직 쓸 수 없는 기능입니다.");
+        }
+    }
+
+    /** 건 행을 FOR UPDATE 로 잠그고 첨부를 다루는 상태인지 확인한다(아니면 404·409). 상태를 돌려준다. */
+    private String lockedState(String bidCaseId) {
+        String state = mapper.selectStateForUpdate(bidCaseId);
+        if (state == null) {
+            throw ApiException.notFound("prep not found");
+        }
+        if (!PrepService.TASK_STATES.contains(state)) {
+            throw stateChanged();
+        }
+        return state;
+    }
+
+    /**
+     * 건 잠금 뒤에만 부른다. 순서: 최신 판 읽기(FOR UPDATE) → 없거나 무효면 409 STATE_CHANGED →
+     * 확정본(문서 확정 또는 T3 REF)이면 409 ATTACH_IN_USE → base_rev 가 최신보다 낮고 force 가 아니면 409 REV_STALE {latest_rev, uploaded_by_name, uploaded_at}.
+     * 이름은 올린 사람 이름만(사번 없음). 반환 = 직전(최신) 판.
+     */
+    private BidPrepAttach checkRevision(String bidCaseId, RevReq rev) {
+        BidPrepAttach prior = mapper.selectAttachRevForUpdate(bidCaseId, rev.priorId);   // 건 잠금 뒤 재확인 — 잠금 읽기
+        if (prior == null || !REV_KINDS.contains(prior.getTaskCd())) {
+            throw coded(409, "ATTACH_NOT_ELIGIBLE", "새 판을 올릴 수 없는 첨부입니다.");
+        }
+        Long root = prior.getRootAttachId() == null ? prior.getAttachId() : prior.getRootAttachId();
+        BidPrepAttach latest = mapper.selectLatestRev(bidCaseId, root);
+        if (latest == null || latest.getValidYn() != 1) {
+            throw stateChanged();
+        }
+        if (rev.baseRev > latest.getRevNo()) {   // 받은 판 번호가 최신보다 클 수는 없다(보안 1)
+            throw coded(400, "BAD_VALUE", "base_rev(내가 받은 판 번호)가 올바르지 않습니다.");
+        }
+        if (latest.getConfirmedYn() == 1 || mapper.selectRefUseForUpdate(bidCaseId, latest.getAttachId()).size() > 0) {
+            throw coded(409, "ATTACH_IN_USE", "확정본으로 지정된 문서에는 새 판을 올릴 수 없습니다. 먼저 확정본 지정을 해제하세요.");
+        }
+        if (rev.baseRev < latest.getRevNo() && !rev.force) {
+            SysUser u = users.selectByEmpNo(latest.getUploadedBy());
+            Map<String, Object> d = new LinkedHashMap<>();
+            d.put("code", "REV_STALE");
+            d.put("message", "내가 받은 판보다 더 새 판이 올라와 있습니다.");
+            d.put("latest_rev", latest.getRevNo());
+            d.put("uploaded_by_name", u == null ? null : u.getName());
+            d.put("uploaded_at", latest.getUploadedAt());
+            throw ApiException.withDetail(409, d);
+        }
+        return latest;
+    }
 
     /** 건 잠금 뒤에만 부른다 — 끝난 건(탈락·협약 완료)이면 409 CASE_CLOSED. 4칸 mark 는 잠금 읽기. */
     private void requireRateCaseOpen(String bidCaseId, String message) {
@@ -617,7 +828,12 @@ public class PrepAttachService {
         m.put("pii_state", a.getPiiState());   // CHECKED | UNCHECKED(검사 못 함 — 화면이 배지로 보인다)
         m.put("pii_note", a.getPiiNote());     // 종류·건수만("이메일 2") — 경고 배지용
         m.put("valid", a.getValidYn() == 1);
-        m.put("confirmed", confirmedId != null && confirmedId.equals(a.getAttachId()));
+        m.put("confirmed", (confirmedId != null && confirmedId.equals(a.getAttachId())) || a.getConfirmedYn() == 1);
+        if (props.isPrepRevEnabled()) {   // 스위치 꺼짐이면 판 키를 넣지 않는다 — 화면은 rev_no 키 유무로 단추를 판단한다
+            m.put("rev_no", a.getRevNo());
+            m.put("root_attach_id", a.getRootAttachId() == null ? a.getAttachId() : a.getRootAttachId());
+            m.put("superseded", a.getSupersededYn() == 1);
+        }
         m.put("uploaded_by", person(a.getUploadedBy(), nameCache));
         m.put("uploaded_at", a.getUploadedAt());
         m.put("emp_verified", a.getUploadedVerified() == 1);   // false = 올린 사람 사번은 자기신고
