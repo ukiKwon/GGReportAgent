@@ -13219,8 +13219,8 @@
       "summary": "한국도로교통공단 발표(PT) 날짜",
       "askedAt": "2026-12-21",
       "source": "manual-backfill",
-      "status": "open",
-      "note": "권장: 모르면 제출일+7일 추정"
+      "status": "answered",
+      "answer": "공고 단일 입찰 유찰 뒤 검색 안 됨 → 입찰공고 마감(10-20) 이후 한 달 안의 값으로 정함: 2026-11-10 10:00, 과거라 완료 처리(사용자 12-21 밤)"
     },
     {
       "id": "Q-2026-12-21-q8-notice",
@@ -13243,8 +13243,16 @@
       "summary": "한국디자인진흥원 '협약 완료(당행)' 오기 여부",
       "askedAt": "2026-12-21",
       "source": "manual-backfill",
-      "status": "open",
-      "note": "12-22 합격표 대조 때"
+      "status": "answered",
+      "answer": "오류 맞음 — 한국디자인진흥원은 신한은행 선정(사용자 12-21 밤, 다른 세션에서 받음). kidp.json 반영은 오늘 할일 세션"
+    },
+    {
+      "id": "Q-2026-12-21-cowrite-master",
+      "summary": "공동작성 시 결재에 올라가는 확정본 기준",
+      "askedAt": "2026-12-21",
+      "source": "manual-backfill",
+      "status": "answered",
+      "answer": "지금처럼 단계 파일 목록에서 올린 파일에 [확정본으로 지정]을 눌러 정함. 공동작업은 그 파일 줄에 [함께 작성하기] 같은 기능을 더하는 방식"
     }
   ]
 }

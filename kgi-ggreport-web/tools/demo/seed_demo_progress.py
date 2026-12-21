@@ -861,7 +861,7 @@ DOC_LINES = ["입찰참가신청서", "사업자등록증 사본", "법인 인�
 # 기관별 제안서 작성·제출 날짜. 공고 마감은 공고문(corpus/rfp/시연11곳)·inst_pack 메모 값, 작성기한·제출일은 내부 일정(지어도 됨, 화면규칙 122행).
 # 지켜야 할 것: 작성기한 < 공고 마감, 작성기한 ≤ 제출일 ≤ 공고 마감, 제출일 ≤ 오늘. pt=True 면 inst_pack 의 PT 일정(날짜·시각·장소), False 면 PT '대상 아님'.
 SUBMIT_PLAN = {
-    "한국도로교통공단": {"due": "2026-10-17", "notice_due": "2026-10-20", "submitted_on": "2026-10-20", "pt": True},     # 재공고 접수 10-16~10-20, PT 12-24
+    "한국도로교통공단": {"due": "2026-10-17", "notice_due": "2026-10-20", "submitted_on": "2026-10-20", "pt": True},     # 재공고 접수 10-16~10-20, PT 11-10(발표 완료)
     "인천교통공사": {"due": "2026-10-27", "notice_due": "2026-10-28", "submitted_on": "2026-10-27", "pt": False},       # 접수 10-27~10-28, PT 일정 없음
     "서울교통공사": {"due": "2026-07-08", "notice_due": "2026-07-09", "submitted_on": "2026-07-09", "pt": True},       # 공고 마감은 근거 없음(지어냄), PT 07-10·우선협상 07-15
     "사립학교교직원연금공단": {"due": "2026-12-17", "notice_due": "2026-12-21", "submitted_on": "2026-12-18", "pt": True},   # 재공고 마감 12-21, PT 12-28
@@ -1197,6 +1197,18 @@ def run_w_appr(api: Api, ctx: dict):
     return True, ", ".join(did) or "이미 있음", not did
 
 
+def _pt_mark_if_past(api: Api, ctx: dict, bid: str, pt_date, base_msg: str, existed: bool):
+    """PT 날짜가 기준일(--as-of, 기본 시연일) 이전이면 발표를 마친 것으로 PT 칸을 완료(DONE)로 체크한다. 아니면 예정으로 둔다(칸을 건드리지 않음).
+    (성공, 설명, 아무것도 새로 하지 않음) — existed 는 일시·장소가 이미 저장돼 있었는지."""
+    as_of = ctx.get("as_of") or DEMO_DAY
+    if not pt_date or str(pt_date)[:10] > as_of:
+        return True, base_msg, existed
+    ok, msg, new = set_check(api, bid, "PT", "DONE")
+    if not ok:
+        return False, "PT 완료 체크 실패: " + msg, False
+    return True, base_msg + (" · PT 완료(발표함) 체크" if new else " · PT 칸 이미 완료"), existed and not new
+
+
 def run_w_pt(api: Api, ctx: dict, sp: dict, want_na=None):
     """4단계 — sp['pt'] 가 True 면 inst_pack PT 일정(날짜·시각·장소)을 PUT .../prep/presentation, 아니면 PT 칸 '대상 아님'.
     이미 날짜·시각·장소가 다 있거나 칸이 완료·대상 아님이면 쓰지 않는다."""
@@ -1206,7 +1218,9 @@ def run_w_pt(api: Api, ctx: dict, sp: dict, want_na=None):
         return False, "상세를 읽지 못함", False
     pres = v.get("presentation") if isinstance(v.get("presentation"), dict) else {}
     if pres.get("date") and pres.get("start_time") and pres.get("place"):
-        return True, "이미 일시·장소 있음", True
+        if (not sp.get("pt")) if want_na is None else want_na:
+            return True, "이미 일시·장소 있음", True
+        return _pt_mark_if_past(api, ctx, bid, pres.get("date"), "이미 일시·장소 있음", True)
     row = board_row(api, bid)
     mark = (((row or {}).get("cells") or {}).get("PT") or {}).get("mark_cd")
     if mark in ("DONE", "NA"):
@@ -1225,7 +1239,7 @@ def run_w_pt(api: Api, ctx: dict, sp: dict, want_na=None):
     st, r = api.call("PUT", f"/bidcases/{bid}/prep/presentation", body, "prep_detail", "pt_save")
     if st >= 300:
         return False, "PT 일시·장소 저장 실패: " + why(st, r), False
-    return True, f"PT {ev['date']} {ev['start_time']} {ev['place']}", False
+    return _pt_mark_if_past(api, ctx, bid, ev["date"], f"PT {ev['date']} {ev['start_time']} {ev['place']}", False)
 
 
 def _approver_of(api: Api, req_id):

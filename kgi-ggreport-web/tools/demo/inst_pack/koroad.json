@@ -14,7 +14,7 @@
   {"step": "BIZ_COMMITTEE", "set_name": "출연금 승인안", "actor_role": "영업", "memo_text": "(2026-10-15) 부장 A 지시: 캠페인 공동사업 2억을 별도로 두지 말고 합계 안에 표시할 것. 합계 20억 유지, 그중 2억을 캠페인으로 고침."},
   {"step": "BIZ_COMMITTEE", "set_name": "출연금 승인안", "actor_role": "팀장", "memo_text": "(2026-10-16) 출연금심의위원회 결과 20억 승인 확인. PT 장표에 캠페인 2억을 강조하는 시안을 디자이너 D에게 요청하도록 담당에게 전달함. 이사회는 (2026-10-19), 접수 마감은 (2026-10-20)."}
  ],
- "board_memo": {"event": "BOARD", "memo_text": "(2026-10-19) 기존 협약 은행으로서 재공고(R26BK01763367) 대응 보고. 금리 0.17%p, 출연금 20억(캠페인 2억 포함) 승인 내용을 보고. 09월 공고는 당행 단독 응찰로 유찰, 접수 마감은 (2026-10-20)이며 제안서를 제출할 예정. 재공고 결과는 나라장터 미등록. 쟁점은 기존 협약 기관 수성과 교통안전 캠페인 공동사업. PT는 12월."},
+ "board_memo": {"event": "BOARD", "memo_text": "(2026-10-19) 기존 협약 은행으로서 재공고(R26BK01763367) 대응 보고. 금리 0.17%p, 출연금 20억(캠페인 2억 포함) 승인 내용을 보고. 09월 공고는 당행 단독 응찰로 유찰, 접수 마감은 (2026-10-20)이며 제안서를 제출할 예정. 재공고 결과는 나라장터 미등록. 쟁점은 기존 협약 기관 수성과 교통안전 캠페인 공동사업. PT는 11월 10일."},
  "minutes": [
   {"meeting_date": "2025-10-22", "title": "한국도로교통공단 기존 거래 점검 이사회",
    "items": [
@@ -42,19 +42,19 @@
     ["이사 을", "캠페인 공동사업 2억은 어떻게 쓰입니까."],
     ["간사", "고령운전자 안전 캠페인과 교통사고 예방 홍보에 씁니다."],
     ["이사 병", "PT 일정은 확정입니까."],
-    ["간사", "12월 중이며 본부장과 부장이 참석합니다."],
+    ["간사", "11월 10일이며 본부장과 부장이 참석합니다."],
     ["의장", "원안대로 의결합니다. 마치겠습니다."]
    ],
    "summary": [
     ["TOPIC", "결정: 금리 0.17%p·출연금 20억(캠페인 2억 포함) 원안 의결"],
-    ["TODO", "할 일: 12월 PT 장표에 캠페인 2억을 강조해 준비"]
+    ["TODO", "할 일: 11월 PT 장표에 캠페인 2억을 강조해 준비"]
    ]}
  ],
  "events": [
   {"event": "FIN", "date": "2026-10-14", "start_time": "10:00", "place": "본점 회의실", "attend_ceo": "UNSET", "attend_exec": "UNSET", "attend_dept": "ATTEND", "dept_codes": [], "dept_hint": ["공공기관영업"]},
   {"event": "BIZ", "date": "2026-10-16", "start_time": "14:00", "place": "본점 회의실", "attend_ceo": "UNSET", "attend_exec": "UNSET", "attend_dept": "ATTEND", "dept_codes": [], "dept_hint": ["공공기관영업"]},
   {"event": "BOARD", "date": "2026-10-19", "start_time": "15:00", "place": "본점 이사회실", "attend_ceo": "UNSET", "attend_exec": "ATTEND", "attend_dept": "ATTEND", "dept_codes": [], "dept_hint": ["공공기관영업"]},
-  {"event": "PT", "date": "2026-12-24", "start_time": "10:00", "place": "기관 회의실(원주)", "attend_ceo": "UNSET", "attend_exec": "ATTEND", "attend_dept": "ATTEND", "dept_codes": [], "dept_hint": ["공공기관영업"]}
+  {"event": "PT", "date": "2026-11-10", "start_time": "10:00", "place": "기관 회의실(원주)", "attend_ceo": "UNSET", "attend_exec": "ATTEND", "attend_dept": "ATTEND", "dept_codes": [], "dept_hint": ["공공기관영업"]}
  ],
  "bank_contracts": [
   {"term_from": "2026-09-23", "term_to": "2026-10-07", "rank_cd": "MAIN", "account": "", "bank_name": "단독 응찰(KB국민은행)", "our_result": "참여·유찰(단독 응찰)", "src_kind": "DOC_NO", "src_url": "https://www.g2b.go.kr/link/PNPE027_01/single/?bidPbancNo=R26BK01743033&bidPbancOrd=000", "src_no": "R26BK01743033", "note": "2026-09-23 공고(제2026-097호), 접수 10-02~10-07, 단독 응찰 유찰. 기간 칸은 공고~접수마감 구간. 약정은 2027-01-13~2030-01-12(3년, 최대 2년 연장)", "tag": ""},
@@ -72,6 +72,6 @@
   {"name": "교통안전 캠페인 공동사업", "budget_note": "약 2억", "period": "2026-06-01~2026-12-31"},
   {"name": "원주 지역 상생 사업", "budget_note": "약 12억", "period": "2026-01-01~2027-12-31"}
  ]},
- "demo_stage": {"target_stage": "제출 완료(제출일은 2026-10-20 이전), PT 12-24(예정)", "operations": ["위원회 10-14·10-16, 이사회 10-19, 작성기한 10-17, 제출일 10-20 이하로 맞춘다", "09월 공고 단독 응찰 유찰·10월 재공고 참여 결과 불명이 선정 이력에 보이는지 확인"]},
+ "demo_stage": {"target_stage": "제출 완료(제출일은 2026-10-20 이전), PT 11-10(완료)", "operations": ["위원회 10-14·10-16, 이사회 10-19, 작성기한 10-17, 제출일 10-20 이하로 맞춘다", "09월 공고 단독 응찰 유찰·10월 재공고 참여 결과 불명이 선정 이력에 보이는지 확인"]},
  "questions": []
 }

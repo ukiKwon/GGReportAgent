@@ -77,7 +77,7 @@ CREATE TEMPORARY TABLE FIX_CK_TPL (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 INSERT INTO FIX_CK_TPL (INST_NAME, COL_CD, MARK_CD, DAY) VALUES
--- 한국도로교통공단 — 금리 10-14 · 출연금 10-16 · 이사회 10-19 · 작성기한 10-17 · 제출 10-20 (PT 12-24 는 아직이라 PT 칸은 건드리지 않음)
+-- 한국도로교통공단 — 금리 10-14 · 출연금 10-16 · 이사회 10-19 · 작성기한 10-17 · 제출 10-20 (PT 11-10 은 발표 완료 — PT 칸은 이 SQL 이 아니라 seed_demo_progress 가 체크)
 ('한국도로교통공단', 'NOTICE_CHECK',      '*', '2026-10-02'),
 ('한국도로교통공단', 'FIN_COMMITTEE',     '*', '2026-10-14'),
 ('한국도로교통공단', 'BIZ_COMMITTEE',     '*', '2026-10-16'),
