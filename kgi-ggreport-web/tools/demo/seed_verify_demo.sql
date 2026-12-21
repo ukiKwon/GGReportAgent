@@ -7,12 +7,18 @@
 --   다른 사번·날짜로 보려면 편집기에서 한꺼번에 바꾼다.
 -- 근거: planner 보고 handoff/agents/planner/2026-12-22_0013_ad549ea8.md 3절 + 매퍼(BidTargetMapper.selectGoalSetters·selectActiveWatch, PrepMapper.selectWatchList,
 --       CaseHistoryMapper, PrepPlanMapper). 화면 판정을 SQL 로 흉내 낸 것이라 화면과 한 건 어긋나면 화면이 맞다 — 화면 값으로 최종 확인.
--- 일치 기준(사용자 12-22 팀 결정 Q1ⓐ): 대리 G 의 2026 목표 ∪ 대리 G 관심(♥) 기관 집합(X) = 제안 준비 현황 '끝난 건 포함' 의 '내 작업' 기관 집합(Y), 양방향 차이 0.
---   · X 의 목표 = 목표를 '설정한 사람'이 대리 G 인 것(설정 REV = 마지막 관심 REV + 1, 그 REV 가 결재 반영이면 요청자 아니면 입력자 — selectGoalSetters 와 같은 판정).
---     같은 팀 다른 계정(이력용)이 설정한 목표는 X 에 들지 않는다.
+-- 일치 기준(사용자 12-22 팀 결정 Q1ⓐ): 2026 활성 목표 ∪ 대리 G 관심(♥) 기관 집합(X) = 제안 준비 현황 '끝난 건 포함' 의 '내 작업' 기관 집합(Y), 양방향 차이 0.
+--   · X 의 목표 = '목표 기관 설정' 화면과 같은 조건(GOAL·2026·최신 REV·CANCEL 아님) 전부 — 설정자와 무관(화면이 그해 모든 팀의 활성 목표를 보여 준다, BidTargetMapper).
+--     끝난 건의 목표는 자동으로 풀리지 않으므로 이력용 건은 끝낸 뒤 '목표 제외'로 빼야 한다(seed_demo_progress.py 가 --history-inst 끝에 하고, 이미 돌린 PC 는 --history-untarget).
 --   · Y = 2026 에 확정된 건 중 대리 G 가 담당(활성, 끝나 CANCELLED 가 된 건은 배정 이력 포함)이거나 대리 G 가 만든 관심 건.
 -- -----------------------------------------------------------------------------
 SET NAMES utf8mb4;
+
+-- 범위: 아래 ⓐ 문장의 '목표(GOAL)' 쪽은 그 기관의 준비 건을 확정한 사람(BID_PREP.CONFIRMED_BY)이 @emps(시연 대리 G·이력용 계정) 안인 기관만 본다(= 도구가 만든 기관).
+--       관심(♥) 쪽은 ORIGIN_CD='WATCH' AND ORIGIN_EMP_NO='1655734'(대리 G) 건만 본다.
+--       시연PC(깨끗한 DB)는 범위 없이도 결과가 같아야 한다. 개발 PC 는 예전 시험 잔여 데이터가 섞여 있어 범위로 본다.
+--       범위를 끄려면(전체 보기) 아래를 SET @emps = ''; 로 바꾼다.
+SET @emps = '1655734,4826153';
 
 -- ⓪ 계정 확인
 -- 기대 결과: 1655734 가 STATUS=ACTIVE·ROLE=영업팀·ORG_UNIT_CD=T_SALES_PUBLIC(공공기관팀). 이력용 계정(기본 4826153)도 ACTIVE·같은 ORG_UNIT_CD.
@@ -41,12 +47,7 @@ SELECT '목표(대리 G 설정)∪관심(♥) 기관 수 X' AS 구분, COUNT(DIS
          WHERE t.ACTION_CD <> 'CANCEL'
            AND NOT EXISTS (SELECT 1 FROM INST_BID_TARGET n WHERE n.INSTITUTION_ID = t.INSTITUTION_ID AND n.TARGET_NO = t.TARGET_NO AND n.REV_NO > t.REV_NO)
            AND ((t.KIND_CD = 'GOAL' AND t.TARGET_YEAR = 2026
-                 AND EXISTS (SELECT 1 FROM INST_BID_TARGET s
-                               LEFT JOIN INST_BID_TARGET_REQ_ITEM ri ON ri.REQ_ID = s.APPROVAL_REQ_ID AND ri.ITEM_NO = 1
-                              WHERE s.INSTITUTION_ID = t.INSTITUTION_ID AND s.TARGET_NO = t.TARGET_NO
-                                AND s.REV_NO = 1 + (SELECT COALESCE(MAX(w.REV_NO), 0) FROM INST_BID_TARGET w
-                                                     WHERE w.INSTITUTION_ID = t.INSTITUTION_ID AND w.TARGET_NO = t.TARGET_NO AND w.KIND_CD = 'WATCH')
-                                AND COALESCE(ri.REQUESTER_EMP_NO, s.EDITOR_EMP_NO) = '1655734'))
+                 AND (@emps = '' OR t.INSTITUTION_ID IN (SELECT s.INSTITUTION_ID FROM BID_PREP s WHERE FIND_IN_SET(s.CONFIRMED_BY, @emps COLLATE utf8mb4_general_ci))))
              OR (t.KIND_CD = 'WATCH' AND t.WATCH_EMP_NO = '1655734'))) x
 UNION ALL
 SELECT '현황 내 작업(끝난 건 포함) 기관 수 Y', COUNT(DISTINCT y.INSTITUTION_ID)
@@ -65,12 +66,7 @@ SELECT x.INSTITUTION_ID, i.NAME_KO AS 기관, x.KIND_CD AS 구분
          WHERE t.ACTION_CD <> 'CANCEL'
            AND NOT EXISTS (SELECT 1 FROM INST_BID_TARGET n WHERE n.INSTITUTION_ID = t.INSTITUTION_ID AND n.TARGET_NO = t.TARGET_NO AND n.REV_NO > t.REV_NO)
            AND ((t.KIND_CD = 'GOAL' AND t.TARGET_YEAR = 2026
-                 AND EXISTS (SELECT 1 FROM INST_BID_TARGET s
-                               LEFT JOIN INST_BID_TARGET_REQ_ITEM ri ON ri.REQ_ID = s.APPROVAL_REQ_ID AND ri.ITEM_NO = 1
-                              WHERE s.INSTITUTION_ID = t.INSTITUTION_ID AND s.TARGET_NO = t.TARGET_NO
-                                AND s.REV_NO = 1 + (SELECT COALESCE(MAX(w.REV_NO), 0) FROM INST_BID_TARGET w
-                                                     WHERE w.INSTITUTION_ID = t.INSTITUTION_ID AND w.TARGET_NO = t.TARGET_NO AND w.KIND_CD = 'WATCH')
-                                AND COALESCE(ri.REQUESTER_EMP_NO, s.EDITOR_EMP_NO) = '1655734'))
+                 AND (@emps = '' OR t.INSTITUTION_ID IN (SELECT s.INSTITUTION_ID FROM BID_PREP s WHERE FIND_IN_SET(s.CONFIRMED_BY, @emps COLLATE utf8mb4_general_ci))))
              OR (t.KIND_CD = 'WATCH' AND t.WATCH_EMP_NO = '1655734'))) x
   LEFT JOIN INSTITUTIONS i ON i.INSTITUTION_ID = x.INSTITUTION_ID
  WHERE x.INSTITUTION_ID NOT IN
@@ -98,27 +94,31 @@ SELECT y.INSTITUTION_ID, i.NAME_KO AS 기관, y.ORIGIN_CD AS 출처, y.BID_CASE_
          WHERE t.ACTION_CD <> 'CANCEL'
            AND NOT EXISTS (SELECT 1 FROM INST_BID_TARGET n WHERE n.INSTITUTION_ID = t.INSTITUTION_ID AND n.TARGET_NO = t.TARGET_NO AND n.REV_NO > t.REV_NO)
            AND ((t.KIND_CD = 'GOAL' AND t.TARGET_YEAR = 2026
-                 AND EXISTS (SELECT 1 FROM INST_BID_TARGET s
-                               LEFT JOIN INST_BID_TARGET_REQ_ITEM ri ON ri.REQ_ID = s.APPROVAL_REQ_ID AND ri.ITEM_NO = 1
-                              WHERE s.INSTITUTION_ID = t.INSTITUTION_ID AND s.TARGET_NO = t.TARGET_NO
-                                AND s.REV_NO = 1 + (SELECT COALESCE(MAX(w.REV_NO), 0) FROM INST_BID_TARGET w
-                                                     WHERE w.INSTITUTION_ID = t.INSTITUTION_ID AND w.TARGET_NO = t.TARGET_NO AND w.KIND_CD = 'WATCH')
-                                AND COALESCE(ri.REQUESTER_EMP_NO, s.EDITOR_EMP_NO) = '1655734'))
+                 AND (@emps = '' OR t.INSTITUTION_ID IN (SELECT s.INSTITUTION_ID FROM BID_PREP s WHERE FIND_IN_SET(s.CONFIRMED_BY, @emps COLLATE utf8mb4_general_ci))))
              OR (t.KIND_CD = 'WATCH' AND t.WATCH_EMP_NO = '1655734')))
  ORDER BY i.NAME_KO;
 
--- ⓐ-4 참고 — 같은 팀 다른 계정이 설정한 2026 목표(이력용). 대리 G 의 X 에는 안 들어가지만 '목표 기관 설정' 화면이 팀 목표를 함께 보여 주면 거기에는 보인다.
--- 기대 결과: 이력용 기관 수(10 이상). 설정자 사번이 대리 G 가 아니어야 한다.
-SELECT COALESCE(ri.REQUESTER_EMP_NO, s.EDITOR_EMP_NO) AS 설정자, COUNT(DISTINCT t.INSTITUTION_ID) AS 목표기관수
+-- ⓐ-4 대리 G 담당 밖의 2026 활성 목표 — '목표 기관 설정' 화면은 그해 모든 팀의 활성 목표(GOAL·그해·최신 REV·CANCEL 아님)를 보여 주므로,
+--       현황 '내 작업'(Y)에 없는 목표가 하나라도 있으면 두 화면의 기관이 어긋난다(끝난 이력 건의 목표는 자동으로 풀리지 않는다).
+-- 기대 결과: 0행. 나오면 설정자 사번(표의 설정자)이 만든 목표다 — 이력용 건이면 seed_demo_progress.py --history-untarget 로 정리하고, 그 밖이면 화면 '목표 기관 설정'에서 뺀다.
+SELECT t.INSTITUTION_ID, i.NAME_KO AS 기관, COALESCE(ri.REQUESTER_EMP_NO, s.EDITOR_EMP_NO) AS 설정자, t.EDITOR_EMP_NO AS 최근수정자
   FROM INST_BID_TARGET t
-  JOIN INST_BID_TARGET s ON s.INSTITUTION_ID = t.INSTITUTION_ID AND s.TARGET_NO = t.TARGET_NO
+  LEFT JOIN INSTITUTIONS i ON i.INSTITUTION_ID = t.INSTITUTION_ID
+  LEFT JOIN INST_BID_TARGET s ON s.INSTITUTION_ID = t.INSTITUTION_ID AND s.TARGET_NO = t.TARGET_NO
+       AND s.REV_NO = 1 + (SELECT COALESCE(MAX(w.REV_NO), 0) FROM INST_BID_TARGET w
+                            WHERE w.INSTITUTION_ID = t.INSTITUTION_ID AND w.TARGET_NO = t.TARGET_NO AND w.KIND_CD = 'WATCH')
   LEFT JOIN INST_BID_TARGET_REQ_ITEM ri ON ri.REQ_ID = s.APPROVAL_REQ_ID AND ri.ITEM_NO = 1
  WHERE t.KIND_CD = 'GOAL' AND t.TARGET_YEAR = 2026 AND t.ACTION_CD <> 'CANCEL'
+   AND (@emps = '' OR t.INSTITUTION_ID IN (SELECT s2.INSTITUTION_ID FROM BID_PREP s2 WHERE FIND_IN_SET(s2.CONFIRMED_BY, @emps COLLATE utf8mb4_general_ci)))
    AND NOT EXISTS (SELECT 1 FROM INST_BID_TARGET n WHERE n.INSTITUTION_ID = t.INSTITUTION_ID AND n.TARGET_NO = t.TARGET_NO AND n.REV_NO > t.REV_NO)
-   AND s.REV_NO = 1 + (SELECT COALESCE(MAX(w.REV_NO), 0) FROM INST_BID_TARGET w
-                        WHERE w.INSTITUTION_ID = t.INSTITUTION_ID AND w.TARGET_NO = t.TARGET_NO AND w.KIND_CD = 'WATCH')
- GROUP BY COALESCE(ri.REQUESTER_EMP_NO, s.EDITOR_EMP_NO)
- ORDER BY 목표기관수 DESC;
+   AND t.INSTITUTION_ID NOT IN
+       (SELECT p.INSTITUTION_ID
+          FROM BID_PREP p
+         WHERE LEFT(p.CONFIRMED_AT, 4) = '2026'
+           AND ((p.ORIGIN_CD = 'WATCH' AND p.ORIGIN_EMP_NO = '1655734')
+                OR EXISTS (SELECT 1 FROM BID_ASSIGNMENT a
+                            WHERE a.BID_CASE_ID = p.BID_CASE_ID AND a.EMP_NO = '1655734' AND (a.ACTIVE_YN = 1 OR p.STATE_CD = 'CANCELLED'))))
+ ORDER BY i.NAME_KO;
 
 -- ⓑ-1 이력 화면 대상 건수 — 끝난 목표(GOAL) 건(탈락·협약 완료·중단·협약 무산, CaseHistoryService.endedStatus 와 같은 판정)
 -- 기대 결과: 한 줄. 제안_준비이력_건수 ≥ 10, 제안서_작업이력_건수 ≥ 10(작업함 작업이 있었던 끝난 건). 종류가 섞여 있어야 한다(탈락·협약 완료·중단이 모두 1 이상).

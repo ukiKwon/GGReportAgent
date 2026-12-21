@@ -137,9 +137,10 @@ class ParseAndPlanTest(unittest.TestCase):
 
     def test_assign_kinds_cycles_blanks_by_position(self):
         got = S.assign_kinds([("a", None), ("b", "stop"), ("c", None), ("d", None)])
-        self.assertEqual(got, [("a", "lost"), ("b", "stop"), ("c", "stop"), ("d", "lost")])
+        self.assertEqual(got, [("a", "lost"), ("b", "stop"), ("c", "lost"), ("d", "stop")])
         kinds = [k for _n, k in S.assign_kinds([(str(i), None) for i in range(12)])]
-        self.assertEqual({k: kinds.count(k) for k in S.HIST_KINDS}, {"lost": 4, "contracted": 4, "stop": 4})
+        self.assertEqual({k: kinds.count(k) for k in S.HIST_KINDS}, {"lost": 6, "contracted": 0, "stop": 6})   # 협약 완료는 목표 제외가 안 돼 자동 배정에서 뺀다
+        self.assertEqual(S.assign_kinds([("a", "contracted")]), [("a", "contracted")])   # 직접 적으면 그대로
 
     def test_pick_auto_skips_used_demo10_and_blocked_types(self):
         insts = [{"institution_id": "A", "name_ko": "나공사", "type": "PUBLIC"},
@@ -249,9 +250,10 @@ class ModeTest(unittest.TestCase):
         self.assertEqual(writes, [])
         self.assertIn(f"이력용 계정 {S.DEFAULT_HISTORY_EMP}", out)
         self.assertIn("국민연금공단: 시연 10곳과 겹침", out)
-        self.assertIn("한국철도공사(PUBLIC) → 목표→사전준비→분석·수익성→전산 배정(작업함)→첨부→협약 완료", out)   # 종류 생략 → 순번대로
-        self.assertIn("가나다공사(PUBLIC) → 목표→사전준비→분석·수익성→전산 배정(작업함)→첨부→중단", out)
-        self.assertIn("나다라공사(PUBLIC) → 목표→사전준비→분석·수익성→전산 배정(작업함)→첨부→탈락", out)
+        self.assertIn("한국철도공사(PUBLIC) → 목표→사전준비→분석·수익성→전산 배정(작업함)→첨부→중단", out)   # 종류 생략 → 순번대로(탈락·중단만)
+        self.assertIn("가나다공사(PUBLIC) → 목표→사전준비→분석·수익성→전산 배정(작업함)→첨부→탈락", out)
+        self.assertIn("나다라공사(PUBLIC) → 목표→사전준비→분석·수익성→전산 배정(작업함)→첨부→중단", out)
+        self.assertNotIn("협약 완료", out)
         self.assertIn("주의: 4곳", out)
 
     def test_history_emp_must_differ_from_demo_account(self):
@@ -269,14 +271,16 @@ class ModeTest(unittest.TestCase):
                 ("GET", "/tasks?team=%EC%98%81%EC%97%85"): (200, [{"bid_case_id": "H1", "task_id": "T1", "status": "대기"}])}
         code, out, writes = run("--history-inst", "한국전력공사:lost", "--yes", resp=resp)
         self.assertEqual(code, 0)
-        self.assertEqual({w[0] for w in writes}, {S.DEFAULT_HISTORY_EMP})   # 시연자(대리 G)로는 한 줄도 쓰지 않는다
+        self.assertNotIn(S.DEFAULT_EMP, {w[0] for w in writes})   # 시연자(대리 G)로는 한 줄도 쓰지 않는다(팀장 중단·부장 목표 제외는 따로 씀)
+        self.assertIn(S.DEFAULT_HISTORY_EMP, {w[0] for w in writes})
         paths = [w[2] for w in writes]
         self.assertEqual(paths[0], "/bid-targets/changes")
         for p in ("/preps", "/bidcases/H1/prep/start", "/bidcases/H1/proposal-assignees/requests"):
             self.assertIn(p, paths)
         self.assertLess(paths.index("/bidcases/H1/proposal-assignees/requests"), paths.index("/bidcases/H1/prep/board-checks/RESULT"))
-        self.assertEqual(paths[-1], "/bidcases/H1/prep/board-checks/RESULT")   # 첨부·작업함 작업 뒤 맨 마지막에 끝냄
-        self.assertEqual(writes[-1][3], {"mark_cd": "LOST", "base_rev": 0})
+        self.assertEqual(paths[-2], "/bidcases/H1/prep/board-checks/RESULT")   # 첨부·작업함 작업 뒤에 끝냄
+        self.assertEqual(writes[-2][3], {"mark_cd": "LOST", "base_rev": 0})
+        self.assertEqual((writes[-1][0], writes[-1][2]), (S.DEFAULT_LEAD, "/bidcases/H1/prep/cancel"))   # 이어서 팀장 중단 처리(준비 상태 CANCELLED)
         names = [n for p, n in FILES]
         for n in ("입찰공고문_한국전력공사.pdf", "금리승인_안건자료_한국전력공사.pdf", "출연금심의_안건자료_한국전력공사.pdf",
                   "이사회_추가자료_한국전력공사.docx", "수익성분석표_한국전력공사.xlsx"):
@@ -306,6 +310,84 @@ class ModeTest(unittest.TestCase):
         self.assertNotIn("/bidcases/H1/prep/board-checks/RESULT", [w[2] for w in writes])
         self.assertIn("전산 담당 배정", out)
         self.assertIn("끝내지 않음", out)
+
+    def test_history_run_untargets_goal_after_end_with_head_account(self):
+        resp = {("GET", "/bid-targets"): (200, {"can_edit": True, "goal_change_mode": "DIRECT", "year": 2026, "items": []}),
+                ("GET", "/bid-targets?year=2026"): (200, {"items": [{"institution_id": "I2", "target_no": 3, "rev_no": 1,
+                                                                     "kind_cd": "GOAL", "action_cd": "SAVE"}]}),
+                ("POST", "/preps"): (201, {"bid_case_id": "H1"}),
+                ("POST", "/bidcases/H1/prep/attachments"): (201, {"attach_id": 5}),
+                ("GET", "/bidcases/H1/prep/attachments"): (200, []),
+                ("POST", "/bidcases/H1/proposal-assignees/requests"): (200, {"mode": "DIRECT"}),
+                ("GET", "/tasks?team=%EC%98%81%EC%97%85"): (200, [{"bid_case_id": "H1", "task_id": "T1", "status": "대기"}])}
+        _code, out, writes = run("--history-inst", "한국전력공사:lost", "--yes", resp=resp)
+        emp, method, path, body, screen, button = writes[-1]
+        self.assertEqual((emp, method, path), (S.DEFAULT_HEAD, "POST", "/institutions/I2/bid-targets/3/cancel"))
+        self.assertEqual(body, {"base_rev_no": 1, "cancel_reason_cd": "ETC", "cancel_reason_etc": S.UNTARGET_REASON[1]})
+        self.assertEqual((writes[-2][0], writes[-2][2]), (S.DEFAULT_LEAD, "/bidcases/H1/prep/cancel"))   # 목표 제외 직전 팀장 중단 처리
+        self.assertEqual(writes[-3][2], "/bidcases/H1/prep/board-checks/RESULT")   # 끝낸 뒤에 뺀다
+        self.assertIn("끝남(탈락) (건 H1) · 중단 처리 · 목표 제외함", out)
+
+    def test_untarget_goal_is_idempotent_when_goal_already_gone(self):
+        api = FakeApi("http://localhost:8080", "1")
+        CALLS.clear()
+        RESP.clear()
+        RESP[("GET", "/bid-targets?year=2026")] = (200, {"items": [{"institution_id": "I2", "kind_cd": "GOAL", "action_cd": "CANCEL", "target_no": 3, "rev_no": 2}]})
+        ok, msg = S.untarget_goal(FakeApi("http://localhost:8080", "H"), api, "I2", 2026)
+        self.assertTrue(ok)
+        self.assertIn("목표 이미 없음", msg)
+        self.assertEqual([c for c in CALLS if c[1] != "GET"], [])
+
+    def test_history_untarget_dry_run_lists_without_writes_and_run_cancels(self):
+        items = [{"institution_id": "I2", "institution_name": "한국전력공사", "target_no": 3, "rev_no": 1, "kind_cd": "GOAL",
+                  "action_cd": "SAVE", "bid_case_id": "H1", "case_status": "DROPPED"},
+                 {"institution_id": "I1", "institution_name": "한국부동산원", "target_no": 4, "rev_no": 1, "kind_cd": "GOAL",
+                  "action_cd": "SAVE", "bid_case_id": "B1", "case_status": "ACTIVE"},    # 진행 중 — 손대지 않음
+                 {"institution_id": "I3", "institution_name": "국민연금공단", "target_no": 5, "rev_no": 1, "kind_cd": "GOAL",
+                  "action_cd": "SAVE", "bid_case_id": "G9", "case_status": "DROPPED"}]   # 내 건 아님(대리 G 담당) — 손대지 않음
+        resp = {("GET", "/prep-board?include_ended=1"): (200, {"rows": [{"bid_case_id": "H1", "is_mine": True}, {"bid_case_id": "G9", "is_mine": False}]}),
+                ("GET", "/bid-targets?year=2026"): (200, {"items": items}),
+                ("GET", "/bid-targets"): (200, {"can_edit": True, "goal_change_mode": "DIRECT", "year": 2026, "items": items})}
+        code, out, writes = run("--history-untarget", "--dry-run", resp=resp)
+        self.assertEqual((code, writes), (0, []))
+        self.assertIn("1곳", out)
+        self.assertIn("한국전력공사", out)
+        self.assertIn("중단 처리 후 목표 제외", out)
+        self.assertNotIn("한국부동산원 (건", out)
+        code, out, writes = run("--history-untarget", "--yes", resp=resp)
+        self.assertEqual([(w[0], w[2]) for w in writes],
+                         [(S.DEFAULT_LEAD, "/bidcases/H1/prep/cancel"), (S.DEFAULT_HEAD, "/institutions/I2/bid-targets/3/cancel")])
+        self.assertIn("한국전력공사: 중단 처리 · 목표 제외함", out)
+
+    def test_history_untarget_contracted_kept_and_already_stopped_goes_straight_to_untarget(self):
+        def row(inst, no, bid, st):
+            return {"institution_id": inst, "institution_name": "기관" + inst, "target_no": no, "rev_no": 1, "kind_cd": "GOAL",
+                    "action_cd": "SAVE", "bid_case_id": bid, "case_status": st}
+        items = [row("I1", 3, "H1", "CONTRACTED"), row("I2", 4, "H2", "STOPPED"), row("I3", 5, "H3", "CANCELLED")]
+        resp = {("GET", "/prep-board?include_ended=1"): (200, {"rows": [{"bid_case_id": b, "is_mine": True} for b in ("H1", "H2", "H3")]}),
+                ("GET", "/bid-targets?year=2026"): (200, {"items": items}),
+                ("GET", "/bid-targets"): (200, {"can_edit": True, "goal_change_mode": "DIRECT", "year": 2026, "items": items})}
+        code, out, writes = run("--history-untarget", "--yes", resp=resp)
+        self.assertEqual(code, 0)
+        self.assertEqual([(w[0], w[2]) for w in writes],
+                         [(S.DEFAULT_HEAD, "/institutions/I2/bid-targets/4/cancel"), (S.DEFAULT_HEAD, "/institutions/I3/bid-targets/5/cancel")])   # 중단 호출 없이 바로 제외
+        self.assertIn("기관I1: 협약 완료 건이라 목표 제외 불가 — 남음", out)
+
+    def test_history_contracted_explicit_warns_and_does_not_cancel_or_untarget(self):
+        resp = {("GET", "/bid-targets"): (200, {"can_edit": True, "goal_change_mode": "DIRECT", "year": 2026, "items": []}),
+                ("GET", "/bid-targets?year=2026"): (200, {"items": [{"institution_id": "I2", "target_no": 3, "rev_no": 1,
+                                                                     "kind_cd": "GOAL", "action_cd": "SAVE"}]}),
+                ("POST", "/preps"): (201, {"bid_case_id": "H1"}),
+                ("POST", "/bidcases/H1/prep/attachments"): (201, {"attach_id": 5}),
+                ("GET", "/bidcases/H1/prep/attachments"): (200, []),
+                ("POST", "/bidcases/H1/proposal-assignees/requests"): (200, {"mode": "DIRECT"}),
+                ("GET", "/tasks?team=%EC%98%81%EC%97%85"): (200, [{"bid_case_id": "H1", "task_id": "T1", "status": "대기"}])}
+        _code, out, writes = run("--history-inst", "한국전력공사:contracted", "--yes", resp=resp)
+        self.assertIn("협약 완료 건은 목표에서 뺄 수 없어 목표 화면에 남습니다", out)
+        paths = [w[2] for w in writes]
+        self.assertNotIn("/bidcases/H1/prep/cancel", paths)
+        self.assertFalse(any(p.endswith("/cancel") for p in paths))
+        self.assertIn("끝남(협약 완료)", out)
 
     def test_attach_fill_dry_run_reads_only_and_plans_blank_kinds(self):
         resp = {("GET", "/bidcases/B1/prep/attachments"): (200, [{"task_cd": "NOTICE", "valid": True}, {"task_cd": "T4", "valid": False}])}

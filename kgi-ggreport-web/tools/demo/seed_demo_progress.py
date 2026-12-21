@@ -997,6 +997,8 @@ DEMO10 = ["국민연금공단", "한국도로교통공단", "한국연구재단"
 PACK_EXTRA = ["경기주택도시공사", "사립학교교직원연금공단", "서울특별시교육청", "한국수치모델개발원"]       # inst_pack 의 나머지 4곳 — 자동 선택에서 뺀다
 DEFAULT_HISTORY_EMP = "4826153"   # 공공기관팀 '대리 F'(src/test/resources/db-local/mysql/L05). 다른 후보: 5934710·2189346 — README 의 SELECT 로 확인
 HIST_KINDS = ("lost", "contracted", "stop")
+AUTO_KINDS = ("lost", "stop")   # 종류를 안 적었을 때 돌려 쓰는 것 — 협약 완료는 팀장 중단이 409 CASE_CONTRACTED 라 목표 제외가 안 되어 뺀다
+CONTRACTED_KEEP = "협약 완료 건이라 목표 제외 불가 — 남음"
 HIST_OPS = ["confirm", "start", "notice", "summary", "t1", "t2", "t3", "it_assign", "attach_fill"]
 WATCH_OPS = ["notice", "summary", "t1", "t2", "t3", "attach_fill"]   # 관심 건은 제출 칸부터 목표 건만 — 4단계(수익성 확정)까지
 WATCH_ATTACH = ("NOTICE", "T4")
@@ -1147,8 +1149,8 @@ def parse_history(spec):
 
 
 def assign_kinds(items):
-    """[(이름, 종류 또는 None)] → 종류가 빈 곳을 lost→contracted→stop 순으로 돌려 채운다(전체 순번 기준)."""
-    return [(n, k or HIST_KINDS[i % len(HIST_KINDS)]) for i, (n, k) in enumerate(items)]
+    """[(이름, 종류 또는 None)] → 종류가 빈 곳을 lost→stop 순으로 돌려 채운다(전체 순번 기준, 협약 완료는 직접 적을 때만)."""
+    return [(n, k or AUTO_KINDS[i % len(AUTO_KINDS)]) for i, (n, k) in enumerate(items)]
 
 
 def is_prep_active_conflict(msg) -> bool:
@@ -1201,6 +1203,99 @@ def set_goal(api: Api, inst_id: str, use_skip: bool, year):
     if not row:
         return None, "목표 지정 뒤 목록에서 찾지 못함(목표 연도 확인)"
     return row.get("target_no"), None
+
+
+UNTARGET_REASON = ("ETC", "제안 종료(이력용 건)")   # TARGET_CANCEL_REASON: WRONG·DUP 은 '잘못 넣음'이라 쓰지 않고, DROPPED 는 '포기'라 의미가 다르다 → ETC 직접 입력(50자 이내)
+
+
+def find_goal_row(api: Api, inst_id: str, year):
+    """GET /bid-targets?year= 에서 그 기관의 활성 올해 목표(GOAL) 행. 없으면 None."""
+    st, bt2 = api.call("GET", f"/bid-targets?year={int(year)}", None, "bid_board", "refresh")
+    if st != 200 or not isinstance(bt2, dict):
+        return None
+    for i in bt2.get("items") or []:
+        if (i.get("institution_id") == inst_id and i.get("kind_cd") == "GOAL" and i.get("action_cd") != "CANCEL"
+                and i.get("target_no") is not None and i.get("rev_no") is not None):
+            return i
+    return None
+
+
+def untarget_goal(head, api: Api, inst_id: str, year):
+    """끝난 이력 건의 올해 목표를 '목표 제외'(POST /institutions/{id}/bid-targets/{no}/cancel)로 뺀다 → (성공, 설명).
+    이 길은 결재 없이 바로 반영되는 계정(영업부장 --head, 또는 결재 스위치가 꺼진 서버의 영업 계열)만 된다 —
+    결재 건너뛰기(skip_approval)는 서버가 ADD·TO_GOAL 만 받아 CANCEL 에는 쓸 수 없다. 멱등: 이미 없으면 건너뜀."""
+    row = find_goal_row(api, inst_id, year)
+    if row is None:
+        return True, "목표 이미 없음 — 건너뜀"
+    body = {"base_rev_no": row["rev_no"], "cancel_reason_cd": UNTARGET_REASON[0], "cancel_reason_etc": UNTARGET_REASON[1]}
+    st, r = head.call("POST", f"/institutions/{inst_id}/bid-targets/{row['target_no']}/cancel", body, "bid_board", "cancel_bid_target")
+    if st >= 300:
+        return False, "목표 제외 실패(" + why(st, r) + ") — 결재 없이 바로 되는 계정(영업부장 --head)·제안 준비 끝난 상태 확인"
+    return True, "목표 제외함"
+
+
+def history_untarget(a, extra) -> int:
+    """--history-untarget: --history-emp 담당의 끝난 이력 건 중 올해 활성 목표가 남은 기관의 목표를 뺀다(이미 돌린 PC 정리). --dry-run 은 읽기만."""
+    emp = a.history_emp or DEFAULT_HISTORY_EMP
+    if emp == a.emp:
+        print(f"중단: --history-emp({emp}) 가 시연자({a.emp})와 같습니다 — 시연자의 목표를 뺄 수 있어 막습니다.")
+        return 2
+    api = Api(a.base, emp, extra)
+    info, stop = preflight(api)
+    if stop:
+        print("중단:", stop)
+        return 1
+    year = info["bt"].get("year") or date.today().year
+    st, pb = api.call("GET", "/prep-board?include_ended=1", None, "prep_dashboard", "refresh")
+    if st != 200 or not isinstance(pb, dict):
+        print("중단: 제안 준비 현황을 읽지 못했습니다:", why(st, pb))
+        return 1
+    mine = {x.get("bid_case_id") for x in (pb.get("rows") or []) if isinstance(x, dict) and x.get("is_mine")}
+    st, bt2 = api.call("GET", f"/bid-targets?year={int(year)}", None, "bid_board", "refresh")
+    if st != 200 or not isinstance(bt2, dict):
+        print("중단: 목표 목록을 읽지 못했습니다:", why(st, bt2))
+        return 1
+    plan = [i for i in (bt2.get("items") or [])
+            if i.get("kind_cd") == "GOAL" and i.get("action_cd") != "CANCEL" and i.get("bid_case_id") in mine
+            and i.get("case_status") not in (None, "ACTIVE")]
+    print(f"이력용 계정 {emp} 담당 끝난 건 중 {year}년 활성 목표가 남은 기관: {len(plan)}곳")
+    for i in plan:
+        if i.get("case_status") == "CONTRACTED":
+            print(f"  - {i.get('institution_name') or i.get('institution_id')} (건 {i.get('bid_case_id')}, 상태 CONTRACTED) → {CONTRACTED_KEEP}")
+            continue
+        pre = "중단 처리 후 " if i.get("case_status") == "DROPPED" else ""   # 이미 중단(STOPPED·UNCONFIRMED·CANCELLED)된 건은 바로 목표 제외
+        print(f"  - {i.get('institution_name') or i.get('institution_id')} (건 {i.get('bid_case_id')}, 상태 {i.get('case_status')}) → {pre}목표 제외")
+    if not plan:
+        return 0
+    if a.dry_run:
+        print("\n--dry-run: 여기까지 읽기만 했습니다.")
+        return 0
+    if not a.yes and input(f"\n위 {len(plan)}곳의 올해 목표를 뺍니다(영업부장 {a.head} 계정). 진행할까요? (y/N) ").strip().lower() not in ("y", "yes"):
+        print("취소했습니다.")
+        return 0
+    head = Api(a.base, a.head, extra)
+    lead = Api(a.base, a.lead, extra)
+    print("\n결과:")
+    for i in plan:
+        pre = ""
+        if i.get("case_status") == "CONTRACTED":   # 협약 완료 건은 중단 409 CASE_CONTRACTED — 안내만
+            print(f"  - {i.get('institution_name') or i.get('institution_id')}: {CONTRACTED_KEEP}")
+            continue
+        if i.get("case_status") == "DROPPED":   # 준비 상태가 진행 중으로 남은 건 — 팀장 중단 처리 먼저(이미 중단된 건은 바로 제외)
+            cst, cr = cancel_active(lead, i["bid_case_id"])
+            if cst >= 300:
+                print(f"  - {i.get('institution_name') or i.get('institution_id')}: 중단 처리 실패({why(cst, cr)}) — 목표 제외 안 함")
+                continue
+            pre = "중단 처리 · "
+        ok, msg = untarget_goal(head, api, i["institution_id"], year)
+        print(f"  - {i.get('institution_name') or i.get('institution_id')}: {pre}{msg}")
+    print("되돌리기: 화면 '목표 기관 설정'에서 다시 추가(새 목표 번호).")
+    return 0
+
+
+def cancel_active(lead, bid: str):
+    """영업팀장(lead)으로 준비 건 중단(POST /prep/cancel) — (상태코드, 본문). 탈락·협약 완료 건의 준비 상태를 CANCELLED 로 만든다."""
+    return lead.call("POST", f"/bidcases/{bid}/prep/cancel", {"reason": STOP_REASON}, "prep_detail", "cancel_prep")
 
 
 def end_call(api: Api, lead, kind: str, bid: str):
@@ -1322,6 +1417,8 @@ def history_cases(a, extra, fixed, auto_n) -> int:
         return 1
     kinds = assign_kinds([(it["name"], k) for it, k in items])
     items = [(it, k) for (it, _), (_n, k) in zip(items, kinds)]
+    if any(k == "contracted" for _it, k in items):
+        print("경고: 협약 완료 건은 목표에서 뺄 수 없어 목표 화면에 남습니다.")
     print(f"\n만들 목록(이력용 끝난 건 {len(items)}곳, 담당 {emp}, 중단은 영업팀장 {a.lead}):")
     for it, k in items:
         ex = cur.get(it["id"])
@@ -1340,6 +1437,7 @@ def history_cases(a, extra, fixed, auto_n) -> int:
     year = bt.get("year") or date.today().year
     mk_api = lambda e: Api(a.base, e, extra)
     lead = Api(a.base, a.lead, extra)
+    head_api = Api(a.base, a.head, extra)   # 목표 제외는 결재 없이 바로 되는 계정(영업부장)만
     result = []
     queue = list(items)
     while queue:
@@ -1388,7 +1486,19 @@ def history_cases(a, extra, fixed, auto_n) -> int:
             result.append((it["name"], fail + f" (건 {ctx.get('bid')}) — 끝내지 않음"))
             continue
         st, r = end_call(api, lead, kind, ctx["bid"])
-        result.append((it["name"], (f"끝남({END_LABEL[kind]})" if st < 300 else f"{END_LABEL[kind]} 처리 실패: " + why(st, r)) + f" (건 {ctx['bid']})"))
+        note = ""
+        if st < 300 and kind == "contracted":   # 협약 완료 건은 팀장 중단이 409 CASE_CONTRACTED — 목표 제외 불가(실패 아님, 안내)
+            note = " · " + CONTRACTED_KEEP
+        elif st < 300:   # 끝난 건의 목표는 자동으로 풀리지 않아 '목표 기관 설정' 화면에 남는다 — 바로 뺀다(실패해도 끝난 건은 유지)
+            if kind == "lost":   # 결과 칸만 저장하면 준비 상태가 진행 중으로 남아 목표 제외가 409 PREP_ACTIVE — 팀장 중단 처리로 CANCELLED (화면 결과 표시는 탈락·협약 완료가 먼저라 그대로 보임)
+                cst, cr = cancel_active(lead, ctx["bid"])
+                if cst >= 300:
+                    result.append((it["name"], f"끝남({END_LABEL[kind]}) (건 {ctx['bid']}) · 중단 처리 실패: " + why(cst, cr) + " — 목표 제외 못 함(--history-untarget 로 재시도)"))
+                    continue
+                note = " · 중단 처리"
+            _ok, msg = untarget_goal(head_api, api, it["id"], year)
+            note += " · " + msg
+        result.append((it["name"], (f"끝남({END_LABEL[kind]})" if st < 300 else f"{END_LABEL[kind]} 처리 실패: " + why(st, r)) + f" (건 {ctx['bid']})" + note))
     print("\n결과:")
     for n, m in result:
         print(f"  - {n}: {m}")
@@ -2099,6 +2209,8 @@ def main(argv=None) -> int:
     ap.add_argument("--watch", help='관심(♥) 기관 이름들 "기관,기관" — ♥ 를 켜고 관심 준비 건을 4단계(수익성 확정)까지 + 샘플 첨부. --emp 계정으로. 시연 10곳·올해 목표 기관은 건너뜀')
     ap.add_argument("--history-inst", help='이력용 끝난 건 기관 "기관:종류,기관,auto:N"(종류 lost·contracted·stop, 생략하면 돌려 가며). --history-emp 계정이 만든다')
     ap.add_argument("--history-emp", default="", help="이력용 건을 만들 같은 팀(공공기관팀) 다른 계정 사번(기본 %s, 대리 G 와 달라야 함)" % DEFAULT_HISTORY_EMP)
+    ap.add_argument("--history-untarget", action="store_true",
+                    help="--history-emp 담당의 끝난 이력 건 중 올해 활성 목표가 남은 기관의 목표를 '목표 제외'로 뺀다(이미 돌린 PC 정리, --head 영업부장 계정으로 결재 없이). --dry-run 지원")
     ap.add_argument("--attach-fill", action="store_true", help="--inst 기관(기본 시연 10곳)의 이미 있는 건에 단계별 샘플 첨부(빈 종류만)")
     ap.add_argument("--attach-kinds", help="--attach-fill 종류 쉼표 목록(기본 전부: %s)" % ",".join(ATTACH_ALL))
     a = ap.parse_args(argv)
@@ -2110,7 +2222,7 @@ def main(argv=None) -> int:
     except ValueError:
         print('중단: --as-of 는 YYYY-MM-DD, --dates 는 "기관이름:FIN=YYYY-MM-DD,BIZ=YYYY-MM-DD,BOARD=YYYY-MM-DD" 형식입니다.')
         return 2
-    modes = [m for m, on in (("--end", a.end), ("--watch", a.watch), ("--history-inst", a.history_inst), ("--attach-fill", a.attach_fill)) if on]
+    modes = [m for m, on in (("--end", a.end), ("--watch", a.watch), ("--history-inst", a.history_inst), ("--history-untarget", a.history_untarget), ("--attach-fill", a.attach_fill)) if on]
     if len(modes) > 1:
         print(f"중단: {', '.join(modes)} 는 한 번에 하나만 쓸 수 있습니다(따로 나눠 실행).")
         return 2
@@ -2141,6 +2253,8 @@ def main(argv=None) -> int:
             print(f"중단: 쓰기 동작(--dry-run 아님)인데 --base 가 로컬이 아닙니다({host}). 시연 PC 서버가 확실하면 --allow-remote 를 붙이세요.")
             return 2
         print(f"주의: --base 가 로컬이 아닙니다({host}) — 시연 PC 서버가 맞는지 확인하세요.")
+    if a.history_untarget:
+        return history_untarget(a, extra)
     if a.history_inst:   # 다른 계정(--history-emp)으로 따로 준비 — 시연자 계정의 목표·현황에는 손대지 않는다
         return history_cases(a, extra, hist[0], hist[1])
     api = Api(a.base, a.emp, extra)
