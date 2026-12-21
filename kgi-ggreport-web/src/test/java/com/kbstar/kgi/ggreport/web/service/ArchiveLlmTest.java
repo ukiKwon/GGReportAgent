@@ -319,6 +319,9 @@ public class ArchiveLlmTest {
         respond(out("우리은행 약정은 2023-03-12에 시작해 작년(2025)에도 유효했습니다", "S1"));
         assertNull("(패치 전 실패 = 재현 c·e·f)", llm.answer("1111111", "작년 국민연금공단 금고 선정 결과", ex, one,
                 Collections.<String>emptyList(), d, "2025-01-01", "2025-12-31").reason);
+        respond(out("우리은행 약정은 2023-03-12에 시작된 약정으로 2025년에도 유효했습니다", "S1"));
+        assertNull("시작 연도 바로 뒤의 '시작'은 통과", llm.answer("1111112", "작년 국민연금공단 금고 선정 결과", ex, one,
+                Collections.<String>emptyList(), d, "2025-01-01", "2025-12-31").reason);
         respond(out("2025에 우리은행이 선정되었습니다", "S1"));
         assertEquals("맨 연도도 시점 낱말", "UNGROUNDED", llm.answer("2222222", "작년 국민연금공단 금고 선정 결과", ex, one,
                 Collections.<String>emptyList(), d, "2025-01-01", "2025-12-31").reason);
@@ -333,7 +336,9 @@ public class ArchiveLlmTest {
         List<String> ex = Arrays.asList("작년", "국민연금공단", "금고", "선정", "결과");
         List<ArchiveLlm.Source> one = Collections.singletonList(term("2023-03-12"));
         String[] bad = {"우리은행 금고 예치금은 2,025억원입니다", "우리은행이 금고로 선정된 해는 2025년입니다",
-                "우리은행 약정은 2025년까지입니다", "작년 금고 선정 결과는 우리은행입니다"};
+                "우리은행 약정은 2025년까지입니다", "작년 금고 선정 결과는 우리은행입니다",
+                "2025년에 만료됩니다", "약정을 맺은 것은 2025년입니다", "2025 선정 결과 우리은행입니다",
+                "우리은행 약정이 시작된 해는 2025년이고 지금도 유효합니다", "약정은 2025년에도 유효하나 그해 만기입니다"};
         for (int i = 0; i < bad.length; i++) {
             respond(out(bad[i], "S1"));
             assertEquals(bad[i], "UNGROUNDED", llm.answer("90000" + i, "작년 국민연금공단 금고 선정 결과", ex, one,

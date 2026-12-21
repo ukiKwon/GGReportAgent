@@ -472,7 +472,29 @@ public class ArchiveLlm {
 
     /** 약정 시작('시작')은 정당한 동사라 뺀 선정 동사들 — stripPeriodYears 의 거부 조건. */
     private static final String[] CLAIM_VERBS = {"선정", "체결", "낙찰", "지정", "결정", "정해", "맺", "계약"};
-    private static final String[] END_WORDS = {"만료", "종료", "까지"};
+    private static final String[] END_WORDS = {"만료", "종료", "까지", "만기", "끝나", "끝난", "마감"};
+    /** '시작' 앞에서 인용 약정의 시작 연도를 찾는 거리 — '2023-03-12에 ' 꼴(13자)까지 덮는다. */
+    private static final int START_LOOKBACK = 14;
+
+    /** '시작'이 있는데 그 바로 앞(START_LOOKBACK자)에 인용 약정의 시작 연도가 없는 곳이 하나라도 있으면 true(N-1). */
+    private static boolean hasUngroundedStart(String text, Prompt pr) {
+        int i = text.indexOf("시작");
+        while (i >= 0) {
+            String before = text.substring(Math.max(0, i - START_LOOKBACK), i);
+            boolean ok = false;
+            for (Integer y : pr.startYearOf.values()) {
+                if (y != null && before.contains(String.valueOf(y))) {
+                    ok = true;
+                    break;
+                }
+            }
+            if (!ok) {
+                return true;
+            }
+            i = text.indexOf("시작", i + 2);
+        }
+        return false;
+    }
     private static final Pattern PERIOD_YEAR_FORM = Pattern.compile("\\((20\\d{2})\\)|(20\\d{2})년");
     private static final int VALID_WINDOW = 12;
 
@@ -481,7 +503,7 @@ public class ArchiveLlm {
      * 문장 어디에든 선정 동사나 만료·종료·까지가 있으면 아무것도 지우지 않는다(security C1).
      */
     static String stripPeriodYears(String text, Prompt pr) {
-        if (firstOf(text, CLAIM_VERBS) >= 0 || firstOf(text, END_WORDS) >= 0) {
+        if (firstOf(text, CLAIM_VERBS) >= 0 || firstOf(text, END_WORDS) >= 0 || hasUngroundedStart(text, pr)) {
             return text;
         }
         StringBuilder b = new StringBuilder();

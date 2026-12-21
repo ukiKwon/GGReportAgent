@@ -1,7 +1,8 @@
-## 2026-12-21(월) 새벽 main — 기관 아카이브 AI 답 연결 (가장 먼저 읽기)
-- 커밋(푸시 안 함): 0a477f1e(질문 해석 칩·선정 현황/사업계획·찾지 못함 답·README §7-10·화면규칙 입찰 공고 자료), fe89ee09(AI 답 연결·감사·은행 이름 검증·낱말 칩, security fable 조건부 가능).
-- 진행 중: 로컬 config에 ggreport.archive.llm=true 넣고 재기동 → design-reviewer AI 답 실측(응답 시간·지어낸 값 대조). 결과 보고 handoff/agents/design-reviewer/ 2026-12-21 최신.
-- 이어갈 일: ①AI 실측 결과 반영 ②NEXT 220 입찰 공고 기준 자료(공고 76파일 corpus/rfp/시연11곳/ 미커밋 — PUSH-GATE security가 올릴지 판단) ③NEXT 219 12-22 시연 PC 적재 ④PUSH-GATE(security·pm·cleaner·design-reviewer) 뒤 푸시 ⑤NEXT 221 구축요건정의서 v0.5 — 외부 회신 4건(정보보호·GEN AI·kbaas) 받아 v1.0(handoff/sessions/2026-12-21_0030_구축요건정의서.md).
+## 2026-12-21(월) 오전 main — 아카이브 AI 예열·되묻기·검증 바로잡기, 모두 푸시 (가장 먼저 읽기)
+- 이번 세션 기록: handoff/2026-12-21_summary.md `## Session 07:20`. 모두 푸시함(커밋 해시는 그 절).
+- **먼저**: 사용자가 8080 재기동(서버 검증 코드 바뀜, 로컬 config에 archive llm-keep-alive=30m·llm-warmup=true·llm-num-predict=400·llm-top=4 있는지) → design-reviewer(opus)가 실측 a~h 같은 질문으로 재실측(근거 handoff/agents/design-reviewer/2026-12-21_0820_a4babba3.md 3절 표) + 사용자에게 8080 로그의 `archive-llm verdict`·`local-llm stats` 줄을 받아 남은 탈락 원인·시간 병목 확정(분석 handoff/agents/backend-dev/2026-12-21_0827_add1d4b7.md 4절 3·4번).
+- **사용자에게 다시 물을 것**: ⓐ '발췌 먼저 보이고 AI 요약은 도착하면 덧붙이기'로 바꿀지(실측 AI 통과 1/6, 12~46초 대기 — 서버 설계 메모 backend-dev 0827 6절) ⓑ security N-2: '작년 금고 선정 결과는 X은행이며 지금도 유효합니다'를 허용할지(handoff/agents/security/2026-12-21_0832_ae320b45.md).
+- 이어갈 일: ①위 재실측·결정 반영 ②데이터 확인(금고 약정 비고 [외화]/[원화] 형식, data-auditor)·출처 칩 '외화' 표시(디자인) ③되묻기 후보 순서·견본 기관(sample-*) 제외(기획) ④NEXT 219 12-22 시연 PC 적재 ⑤NEXT 220 공고 자료(76파일은 커밋됨, 배점표 구조화) ⑥NEXT 221 구축요건정의서(docx는 사용자 저장소 밖 관리, 외부 회신 4건 대기). 본 구축 AI는 다른 서버 req/res 방식(NEXT 221).
 
 ## 2026-12-20(일) 밤 main — 기관 자료 묶음·PT 담당자 (가장 먼저 읽기)
 - 커밋: 0a5f91a4(대리 Z 공공기관 11곳 자료 묶음 JSON), c29c45fa(적재 도구 inst_pack_load.py·근거 주소·기관 ID), 2a767f0c(PT 담당자 추가·주요 일정 비고 열·DB 122). 푸시 안 함.
