@@ -4,7 +4,7 @@
  "institution_id": "g2b-Z003317",
  "name_ko": "한국디자인진흥원",
  "status": "closed",
- "story_frame": "문서용(적재 안 함): 종료(미참여). 신한은행 낙찰(R26BK01577831, 2026-07-23 확정), 약정 2027~2030, 당행 미참여. 화면의 '협약 완료(당행)'를 지운다.",
+ "story_frame": "문서용(적재 안 함): 종료(미참여). 신한은행 선정(R26BK01577831, 2026-07-23, 담당자 확인), 약정 2027~2030, 당행 미참여. 이전 입력의 '협약 완료(당행)'는 잘못된 값이라 지운다.",
  "memos": [
   {"step": "FIN_COMMITTEE", "set_name": "참여 검토", "actor_role": "영업", "memo_text": "(2025-11-20) 사전 접촉. 한국디자인진흥원 주거래은행 공고가 2026년에 나올 것으로 보고 거래 규모와 요구 사항을 확인. 소규모 기관이라 수익성 하한이 중요."},
   {"step": "FIN_COMMITTEE", "set_name": "참여 검토", "actor_role": "영업", "memo_text": "(2026-06-18) 2026-06-12 공고(R26BK01577831) 참여 검토. 검토안 가산금리 0.18%p, 출연금 4년 합계 4억. 소규모 기관 수익성 하한에 걸림."},
@@ -49,7 +49,7 @@
   {"event": "FIN", "date": "2026-06-18", "start_time": "10:00", "place": "본점 회의실", "attend_ceo": "UNSET", "attend_exec": "UNSET", "attend_dept": "ATTEND", "dept_codes": [], "dept_hint": ["공공기관영업"], "note": "참여 검토 회의"}
  ],
  "bank_contracts": [
-  {"term_from": "2027-01-01", "term_to": "2030-12-31", "rank_cd": "MAIN", "account": "", "bank_name": "신한은행", "our_result": "미참여", "src_kind": "DOC_NO", "src_url": "https://www.g2b.go.kr/link/PNPE027_01/single/?bidPbancNo=R26BK01577831&bidPbancOrd=000", "src_no": "R26BK01577831", "note": "[AI 추정] 기간은 공고문(제2026-74호) 기재, 계약 미확인. 낙찰(2026-07-23)은 나라장터 확인 전", "tag": "[AI 추정]"}
+  {"term_from": "2027-01-01", "term_to": "2030-12-31", "rank_cd": "MAIN", "account": "", "bank_name": "신한은행", "our_result": "미참여", "src_kind": "DOC_NO", "src_url": "https://www.g2b.go.kr/link/PNPE027_01/single/?bidPbancNo=R26BK01577831&bidPbancOrd=000", "src_no": "R26BK01577831", "note": "공고문(제2026-74호) 기재 기간. 신한은행 선정(2026-07-23)은 담당자 확인", "tag": ""}
  ],
  "bank_contract_notes": [],
  "plan": {"year": 2026, "title": "한국디자인진흥원 2026 주요 사업계획", "items": [
@@ -60,6 +60,6 @@
   {"name": "서비스디자인 사업", "budget_note": "약 18억", "period": "2026-04-01~2027-03-31"},
   {"name": "디자인코리아 전시", "budget_note": "약 22억", "period": "2026-09-01~2026-12-31"}
  ]},
- "demo_stage": {"target_stage": "종료(미참여). '협약 완료(당행)'를 지운다", "operations": ["'협약 완료'는 화면에서 되돌리지 못할 수 있다. 그러면 DB 수정 후 [제안 준비 중단], 사유 \"미참여(신한 낙찰 07-23)\""]},
+ "demo_stage": {"target_stage": "종료(미참여). 신한은행 선정, 이전 입력의 '협약 완료(당행)' 정정", "operations": ["새로 적재하는 PC는 inst_pack_load(4-3)가 신한은행·당행 미참여 줄을 만든다. 이미 '협약 완료(당행)'이 들어간 PC는 화면에서 되돌리지 못할 수 있다. 그러면 DB 수정 후 [제안 준비 중단], 사유 \"미참여(신한은행 선정 07-23)\""]},
  "questions": []
 }
