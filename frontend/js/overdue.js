@@ -170,7 +170,7 @@
     // 디자이너는 공고 상태를 처리할 권한이 없어 팝업을 띄우지 않는다(사용자 12-11). nav.isSales는 메뉴 판정에도 쓰여 그대로 둔다.
     const designer = String((ctx && ctx.role) || '').trim() === '디자이너';
     return logic.shouldShowOverduePopup({
-      sales: nav.isSales(ctx) && !designer, count: count, skipped: store.isOverdueSkipped(who, dateStr) });
+      sales: nav.isSales(ctx) && !designer, count: count, skipped: store.isOverdueSkipped(who, dateStr) || store.isOverdueShown(who, dateStr) });   // 오늘 그만 보기 또는 오늘 이미 보임(하루 1회)
   };
 
   // ── 다시 그리기 규칙(순수) ──────────────────────────────────────────────────
@@ -292,6 +292,7 @@
     const allBtn = $('ov-pop-all'); if (allBtn) allBtn.hidden = dest !== 'notice';   // 입찰 공고 현황 메뉴가 없으면 [전체 보기]를 숨긴다(Tab 순서에서도 빠진다)
     ov.state.pop = { who: who, date: dateStr, dest: dest };
     root.dlg.open(pop, { restoreFallback: popFallback, onClose: function () { ov.state.pop = null; } });   // 공통 팝업 틀 3단계 — 첫 포커스는 제목, Esc·바깥 클릭·Tab은 dlg
+    store.markOverdueShown(who, dateStr);   // 보인 순간 그 사번·그날의 '보임'을 남긴다(다시 로그인·계정 전환에도 자동으로 띄우지 않는다)
     return true;
   };
 

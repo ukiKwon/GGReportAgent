@@ -444,6 +444,82 @@ public class ArchiveLlmTest {
         assertEquals(1, pr.drops[3]);
     }
 
+    // ── 12-22: AI 문장 가드(내부 표식 지움·단정어·%p 단위) ─────────
+    private static final String BODY_NPS = "(2026-12-05) 팀장 검토 의견: 0.11%p 대안은 참고안으로만 두고 본안은 0.13%p 유지.";
+
+    @Test
+    public void 내부_출처_표식은_글에서만_지우고_출처는_그대로_잇는다() {
+        ArchiveLlm.Prompt pr = llm.build(Q, Collections.singletonList(src("MEMO~a", BODY)), 8000);
+        ArchiveLlmOut o = new ArchiveLlmOut();
+        o.sentences = Arrays.asList(sent(SENT + " (S1)", "S1"), sent(SENT + "[S1].", "S1"), sent("(S1, S1)", "S1"));
+        List<ArchiveLlm.Line> kept = llm.validate(o, pr, EXCLUDED);
+        assertEquals(2, kept.size());
+        assertEquals(SENT, kept.get(0).text);
+        assertEquals(SENT + ".", kept.get(1).text);
+        assertEquals(Collections.singletonList("MEMO~a"), kept.get(0).refs);
+        assertEquals("표식뿐인 문장은 형식으로 버린다", 1, pr.drops[0]);
+        assertEquals("가산 0.50% 입니다", ArchiveLlm.stripMarks("가산 0.50% 입니다 （S2）"));
+    }
+
+    @Test
+    public void 인용_원문에_없는_단정어와_바뀐_퍼센트_단위는_버리고_원문_그대로는_통과한다() {
+        ArchiveLlm.Prompt pr = llm.build(Q, Collections.singletonList(src("MEMO~n", BODY_NPS)), 8000);
+        ArchiveLlmOut o = new ArchiveLlmOut();
+        o.sentences = Arrays.asList(
+                sent("팀장 검토 의견으로 0.11%p 대안을 금리 인상안으로 정했습니다", "S1"),   // 국민연금 실측형
+                sent("팀장 검토 의견으로 0.11% 대안은 참고안으로만 두었습니다", "S1"),        // %p → %
+                sent("팀장 검토 의견으로 0.11%p 대안은 참고안으로만 두었습니다", "S1"));
+        List<ArchiveLlm.Line> kept = llm.validate(o, pr, EXCLUDED);
+        assertEquals(1, kept.size());
+        assertTrue(kept.get(0).text.contains("0.11%p"));
+        assertEquals(2, pr.drops[8]);
+
+        ArchiveLlm.Prompt edu = llm.build(Q, Collections.singletonList(src("MEMO~e", "(2026-12-10) 2026 회차 없음. 검토안으로만 둠.")), 8000);
+        ArchiveLlmOut e = new ArchiveLlmOut();   // 머리(세트 이름 '시험 승인안')에만 '승인' — 근거가 아니다(서울시교육청 실측형)
+        e.sentences = Arrays.asList(sent("2026 회차는 검토안이 승인안으로 결정되었습니다", "S1"), sent("2026 회차는 검토안으로만 두었습니다", "S1"));
+        List<ArchiveLlm.Line> k2 = llm.validate(e, edu, EXCLUDED);
+        assertEquals(1, k2.size());
+        assertEquals(1, edu.drops[8]);
+    }
+
+    @Test
+    public void F3_원문에_있는_숫자라도_원문에_없는_결정으로_단정하면_버린다() {
+        List<ArchiveLlm.Source> two = Arrays.asList(src("MEMO~n", BODY_NPS),
+                src("MEMO~m", "(2026-12-11) 부장과 협의해 0.12%p 절충안을 본안으로 바꿈."));
+        List<String> ex = Arrays.asList("국민연금공단", "가산금리");
+        ArchiveLlm.Prompt pr = llm.build(Q, two, 8000);
+        ArchiveLlmOut o = new ArchiveLlmOut();
+        o.sentences = Arrays.asList(
+                sent("국민연금공단의 가산금리가 0.13%p로 결정되었으며 팀장 검토 의견으로 본안은 0.13%p 유지입니다", "S1", "S2"),   // 12-22 모니터링 재현형
+                sent("국민연금공단의 가산금리는 팀장 검토 의견으로 본안 0.13%p 유지입니다", "S1"));
+        List<ArchiveLlm.Line> kept = llm.validate(o, pr, ex);
+        assertEquals(1, kept.size());
+        assertFalse(kept.get(0).text.contains("결정"));
+        assertEquals("숫자는 원문에 있어 통과 — '결정'이 걸린다", 1, pr.drops[8]);
+        assertEquals(0, pr.drops[2]);
+    }
+
+    @Test
+    public void 금고_약정만_인용한_문장은_선정_확정을_면제하나_승인은_원문에_있어야_한다() {
+        List<String> ex = Arrays.asList("한국부동산원", "선정");
+        respond(out("공고 확인 2026-11-24 iM뱅크로 확정되었습니다", "S1"));
+        assertNull(llm.answer("1111111", "한국부동산원 선정", ex, Collections.singletonList(selection())).reason);
+        respond(out("공고 확인 2026-11-24 iM뱅크로 승인되었습니다", "S1"));
+        assertEquals("UNGROUNDED", llm.answer("2222222", "한국부동산원 선정", ex, Collections.singletonList(selection())).reason);
+    }
+
+    @Test
+    public void 요약_경로도_같은_표식_지움과_뜻_가드를_받는다() {
+        java.time.LocalDate d = java.time.LocalDate.of(2026, 12, 22);
+        respond(out("팀장 검토 의견으로 0.11%p 대안을 금리 인상안으로 정했습니다", "S1"));
+        assertEquals("UNGROUNDED", llm.summarize(EMP, Q, EXCLUDED, Collections.singletonList(src("MEMO~n", BODY_NPS)),
+                Collections.<String>emptyList(), d).reason);
+        respond(out("팀장 검토 의견으로 0.11%p 대안은 참고안으로만 두었습니다 (S1)", "S1"));
+        ArchiveLlm.Out ok = llm.summarize("5047192", Q, EXCLUDED, Collections.singletonList(src("MEMO~n", BODY_NPS)),
+                Collections.<String>emptyList(), d);
+        assertEquals("팀장 검토 의견으로 0.11%p 대안은 참고안으로만 두었습니다", ok.lines.get(0).text);
+    }
+
     @Test
     public void 예열은_준비되지_않았거나_관문이_차_있으면_부르지_않는다() {
         when(client.defaultModel()).thenReturn("m");

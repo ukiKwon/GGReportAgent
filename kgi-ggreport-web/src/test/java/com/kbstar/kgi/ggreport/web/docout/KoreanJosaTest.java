@@ -29,4 +29,12 @@ public class KoreanJosaTest {
         assertEquals("(으)로", KoreanJosa.euroRo(null));
         assertEquals("(으)로", KoreanJosa.euroRo(""));
     }
+    @Test public void 와과_받침_판정() {
+        assertEquals("과", KoreanJosa.waGwa("가상산업진흥원"));
+        assertEquals("와", KoreanJosa.waGwa("가상구"));
+        assertEquals("과", KoreanJosa.waGwa("가상시청"));        // ㄹ받침도 '과'
+        assertEquals("과", KoreanJosa.waGwa("'가상산업진흥원'"));  // 따옴표는 건너뛴다
+        assertEquals("과", KoreanJosa.waGwa("제1"));              // 일 → ㄹ받침
+        assertEquals("와(과)", KoreanJosa.waGwa("ABC"));
+    }
 }

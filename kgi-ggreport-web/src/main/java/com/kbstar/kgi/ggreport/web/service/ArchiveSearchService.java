@@ -29,6 +29,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -112,6 +113,7 @@ public class ArchiveSearchService {
     private final PermissionService perms;
     private final ArchiveQueryIntent intent;
     private final CaseHistoryService history;
+    private final ArchiveAiJobs aiJobs;
     private ArchiveLlm llm;  // final 이 아닌 것은 시험이 가짜 클라이언트를 낀 ArchiveLlm 으로 바꿔 끼우기 위해서다(@MockBean 은 컨텍스트를 쪼갠다)
     private final ObjectMapper om = new ObjectMapper();
     private final Map<String, Long> lastSearch = new ConcurrentHashMap<String, Long>();
@@ -122,7 +124,9 @@ public class ArchiveSearchService {
     public ArchiveSearchService(ArchiveMapper mapper, BoardMinutesMapper minutesMapper, BoardMinutesAccess minutesAccess,
                           PrepService prep, ArchiveRecorder recorder, ArchiveDemoAnswers demo,
                           ArchiveSettings settings, MinutesSettings minutesSettings,
-                          PermissionService perms, ArchiveQueryIntent intent, ArchiveLlm llm, CaseHistoryService history) {
+                          PermissionService perms, ArchiveQueryIntent intent, ArchiveLlm llm, CaseHistoryService history,
+                          ArchiveAiJobs aiJobs) {
+        this.aiJobs = aiJobs;
         this.llm = llm;
         this.history = history;
         this.mapper = mapper;
@@ -1195,6 +1199,7 @@ public class ArchiveSearchService {
 
         String fallback = null;
         Ans ans = null;
+        boolean summaryPending = false;   // 12-22 — 변경 이유 틀의 요약 한 줄 AI 를 폴링 작업으로 보낼 것인가(llm-async)
         if (noHistory) {
             ans = new Ans("NO_HISTORY", new ArrayList<Sent>(), null);   // 인용·AI 호출 없음 — 예시 답보다 먼저
         }
@@ -1231,7 +1236,15 @@ public class ArchiveSearchService {
                     ans = ch;
                     matched = new ArrayList<Rec>(ch.chg.used);
                     ix.browse = false;
-                    if (settings.isLlm() && ArchiveChangeAnswer.hasSummary(ch)) {
+                    if (settings.isLlm() && ArchiveChangeAnswer.hasSummary(ch) && settings.isLlmAsync()) {
+                        // 사용자 12-22 — 틀 답(서버 요약 포함)을 먼저 내고 AI 요약 한 줄은 작업으로 보낸다. 모델을 부를 수 없으면 사유를 첫 응답에 바로 싣는다.
+                        String sumGate = llm.gateReason();
+                        if (sumGate != null) {
+                            fallback = sumGate;
+                        } else {
+                            summaryPending = true;
+                        }
+                    } else if (settings.isLlm() && ArchiveChangeAnswer.hasSummary(ch)) {
                         // 사용자 12-21 최종 — 틀·인용·표는 서버, '1. 바뀐 이유' 요약 한 줄만 모델. 입력은 표에 든(권한 통과) 기록뿐이다.
                         // 기존 검증(출처·숫자·시점·부정·은행 이름)을 통과해야 채택하고, 아니면 서버 문장을 두고 사유만 남긴다(틀 전체는 그대로).
                         ArchiveLlm.Out so = llm.summarize(me.getEmpNo(), p.question, llmExcluded(toks, ix), sourcesOf(matched), bankNames(), today);
@@ -1257,7 +1270,16 @@ public class ArchiveSearchService {
                 }
             }
         }
-        if (ans == null && settings.isLlm() && !matched.isEmpty()) {
+        boolean aiPending = false;
+        if (ans == null && settings.isLlm() && !matched.isEmpty() && settings.isLlmAsync()) {
+            // 사용자 12-22 — 발췌 먼저, AI 문장은 나중에. 모델을 부를 수 없으면 사유를 첫 응답에 바로 알리고, 부를 수 있으면 발췌로 저장·응답한 뒤 AI 는 작업으로 보낸다.
+            String gate = llm.gateReason();
+            if (gate != null) {
+                fallback = gate;
+            } else {
+                aiPending = true;
+            }
+        } else if (ans == null && settings.isLlm() && !matched.isEmpty()) {
             // AI 답(이 PC Ollama). 조건: 설정 켜짐(내부망 신호면 ArchiveSettings 가 이미 껐다)·후보 1건 이상·예시 답 아님.
             // 예시 답이 숨겨진 경우(DEMO_HIDDEN)도 일반 질문처럼 이 분기를 탄다 — 응답 모양으로 예시 답의 존재가 드러나지 않게(security F-2). 권한을 통과한 조각만 간다.
             // 권한을 통과하고 순위에 든 조각만 보낸다. 작성자·화자 이름은 보내지 않는다. DB 트랜잭션 밖이다. 실패하면 사유만 남기고 발췌 답으로 대체한다.
@@ -1317,6 +1339,13 @@ public class ArchiveSearchService {
             q.setQueryId(Ids.archiveQuery());
             recorder.saveSearch(q, shown, fedShown, followId, actor, ui);
         }
+        aiPending = (aiPending || summaryPending) && "EXTRACT".equals(ans.mode) && !cited.isEmpty();
+        if (aiPending) {
+            // Actor·Ui 는 값만 든 불변 객체(요청 객체 참조 없음) — 그대로 넘겨도 요청이 끝난 뒤 안전하다.
+            // 변경 이유 틀이면 모델 입력은 표에 든 기록(matched = chg.used), 일반 답이면 인용한 기록(cited). 인용 번호(cite_id)는 어느 쪽이든 cited 순서다.
+            submitAi(q.getQueryId(), me.getEmpNo(), p.question, llmExcluded(toks, ix), cited, summaryPending ? matched : cited,
+                    summaryPending, today, ix.from, ix.to, actor, ui);
+        }
 
         String interp = "CLARIFY".equals(ans.mode) ? null : ArchiveQueryIntent.interpretation(ix.shownNames(), ix.instIds.size(), ix.kinds,
                 ix.from, ix.to, ix.periodLabel, rankToks, ix.kindsRelaxed, ix.browse, ix.prevRound);
@@ -1333,6 +1362,8 @@ public class ArchiveSearchService {
         @SuppressWarnings("unchecked")
         Map<String, Object> answerView = (Map<String, Object>) out.get("answer");
         answerView.put("notice", notice);
+        answerView.put("ai_pending", Boolean.valueOf(aiPending));
+        answerView.put("ai_poll", aiPending ? "/archive/answers/" + q.getQueryId() + "/ai" : null);
         Map<String, Object> ixView = ix.view();
         ixView.put("terms", termsView(rankToks, hits));
         out.put("intent", ixView);
@@ -1356,6 +1387,127 @@ public class ArchiveSearchService {
             out.put("inherited", map("kind", fw.pick ? "CLARIFY_PICK" : "CONTEXT", "dims", inherited,
                     "message", fw.pick ? "앞 질문을 " + ix.shownNames().get(0) + " 기준으로 이어서 찾았습니다." : inheritedMessage(ix, inherited, fw.parentTerms)));
         }
+        return out;
+    }
+
+    /** 첫 응답에 보인 기록만 모델 입력으로 보내는 AI 작업. 결과 문장은 메모리 보관소에만, 감사(보낸 기록·결과)는 DB 에.
+     *  summary=true 면 변경 이유 틀의 요약 한 줄(llm.summarize) — 질의 모드는 EXTRACT 그대로, 결과 kind=SUMMARY. */
+    private void submitAi(final String qid, final String empNo, final String question, final List<String> excluded,
+                          final List<Rec> cited, final List<Rec> input, final boolean summary,
+                          final LocalDate today, final String from, final String to,
+                          final Actor actor, final BoardUiIds.Ui ui) {
+        final List<ArchiveLlm.Source> src = sourcesOf(input);
+        final List<String> banks = bankNames();
+        final Map<String, Rec> byId = new HashMap<String, Rec>();
+        final Map<String, String> citeIds = new LinkedHashMap<String, String>();
+        final Set<String> estimate = new HashSet<String>();
+        for (Rec r : cited) {
+            byId.put(r.id, r);
+            citeIds.put(r.id, "c" + (citeIds.size() + 1));   // view() 의 cite_id 번호와 같은 순서
+            if (r.aiEstimate) {
+                estimate.add(r.id);
+            }
+        }
+        for (Rec r : input) {
+            byId.put(r.id, r);   // 감사(LLM_FEED)용 — cited 밖 입력이 있어도 보낸 기록은 남긴다
+        }
+        final java.util.concurrent.atomic.AtomicBoolean audited = new java.util.concurrent.atomic.AtomicBoolean();
+        final java.util.concurrent.atomic.AtomicReference<List<ArchiveRecorder.Shown>> fedSeen =
+                new java.util.concurrent.atomic.AtomicReference<List<ArchiveRecorder.Shown>>(Collections.<ArchiveRecorder.Shown>emptyList());
+        aiJobs.submit(qid, empNo, new java.util.concurrent.Callable<ArchiveAiJobs.Result>() {
+            @Override
+            public ArchiveAiJobs.Result call() {
+                ArchiveLlm.Out o = summary
+                        ? llm.summarize(empNo, question, excluded, src, banks, today)             // 쿨다운·동시 1건·검증은 기존 그대로
+                        : llm.answer(empNo, question, excluded, src, banks, today, from, to);
+                List<ArchiveRecorder.Shown> fedShown = shownOf(recsOf(o.fed, byId));
+                fedSeen.set(fedShown);   // 이 뒤에서 예외가 나도 실패 감사가 보낸 기록을 남기게(security N-3)
+                boolean ok = o.lines != null && !o.lines.isEmpty();
+                String reason = ok ? null : o.reason == null ? "LLM_ERROR" : o.reason;
+                List<Object> ss = new ArrayList<Object>();
+                if (ok) {
+                    if (summary) {
+                        // 동기 경로와 같은 모양 — 문장 이음·인용 합집합. 인용 번호가 하나도 없으면 applySummary 처럼 채택하지 않는다.
+                        StringBuilder sb = new StringBuilder();
+                        LinkedHashSet<String> refs = new LinkedHashSet<String>();
+                        for (ArchiveLlm.Line l : o.lines) {
+                            sb.append(sb.length() == 0 ? "" : " ").append(l.text);
+                            refs.addAll(l.refs);
+                        }
+                        ss.add(sentenceOf(sb.toString(), refs, citeIds, estimate));
+                        if (((List<?>) ((Map<?, ?>) ss.get(0)).get("cite_ids")).isEmpty()) {
+                            ok = false;
+                            reason = "UNGROUNDED";
+                            ss.clear();
+                        }
+                    } else {
+                        for (ArchiveLlm.Line l : o.lines) {
+                            ss.add(sentenceOf(l.text, l.refs, citeIds, estimate));
+                        }
+                    }
+                }
+                audited.set(true);   // 결과 감사는 한 번만 — 아래가 실패해도 실패 감사로 다시 쓰지 않는다(같은 DB 오류 되풀이 방지)
+                try {
+                    recorder.saveAiOutcome(qid, fedShown, ok, summary || !ok ? "EXTRACT" : "LLM", reason, ok ? o.model : null, actor, ui);
+                } catch (RuntimeException e) {
+                    return ArchiveAiJobs.Result.fail("LLM_ERROR");   // 감사를 못 남기면 AI 문장을 내보내지 않는다
+                }
+                if (!ok) {
+                    return ArchiveAiJobs.Result.fail(reason);
+                }
+                return new ArchiveAiJobs.Result("DONE", null, o.model, ss, o.aiEstimateInputs, summary ? "SUMMARY" : "SENTENCES");
+            }
+        }, why -> {
+            // 풀 거부(LLM_BUSY)·작업 예외(LLM_ERROR) — 동기 경로처럼 질의 행 사유와 AI_ANSWER FAIL 을 남긴다. 예외는 ArchiveAiJobs 가 삼킨다.
+            if (!audited.getAndSet(true)) {
+                recorder.saveAiOutcome(qid, fedSeen.get(), false, "EXTRACT", why, null, actor, ui);
+            }
+        });
+    }
+
+    /** 폴링 응답의 문장 한 줄(text·cite_ids·ai_estimate) — cite_ids 는 첫 응답 citations 의 번호. */
+    private static Map<String, Object> sentenceOf(String text, Collection<String> refs, Map<String, String> citeIds, Set<String> estimate) {
+        List<String> ids = new ArrayList<String>();
+        boolean est = false;
+        for (String ref : refs) {
+            String cid = citeIds.get(ref);
+            if (cid != null && !ids.contains(cid)) {
+                ids.add(cid);
+            }
+            est = est || estimate.contains(ref);
+        }
+        Map<String, Object> m = new LinkedHashMap<String, Object>();
+        m.put("text", text);
+        m.put("cite_ids", ids);
+        m.put("ai_estimate", Boolean.valueOf(est));
+        return m;
+    }
+
+    /** GET /archive/answers/{queryId}/ai — 내 질의의 AI 문장 상태. 없음·남의 것·만료는 모두 같은 404(존재를 드러내지 않는다). */
+    public Map<String, Object> aiResult(SysUser me, Actor actor, BoardUiIds.Ui ui, String rawQid) {
+        String qid = validQid(rawQid);
+        ArchiveAiJobs.Job job = qid == null ? null : aiJobs.get(qid);
+        if (job == null || !me.getEmpNo().equals(job.empNo)) {
+            throw notFound();
+        }
+        ArchiveAiJobs.Result r = job.result;
+        Map<String, Object> out = new LinkedHashMap<String, Object>();
+        out.put("query_id", qid);
+        out.put("status", r == null ? "PENDING" : r.status);
+        out.put("elapsed_ms", Long.valueOf(System.currentTimeMillis() - job.createdMs));
+        out.put("fallback_cd", r == null ? null : r.reason);
+        Map<String, Object> ai = null;
+        if (r != null && "DONE".equals(r.status)) {
+            ai = new LinkedHashMap<String, Object>();
+            ai.put("kind", r.kind);                       // SENTENCES | SUMMARY (additive)
+            ai.put("sentences", r.sentences);
+            if ("SUMMARY".equals(r.kind)) {
+                ai.put("summary", r.sentences.get(0));    // {text, cite_ids, ai_estimate} — 틀 답의 SUMMARY 줄 자리에 끼운다
+            }
+            ai.put("model", r.model);
+            ai.put("ai_estimate_inputs", Boolean.valueOf(r.aiEstimateInputs));
+        }
+        out.put("ai", ai);
         return out;
     }
 
@@ -1479,7 +1631,7 @@ public class ArchiveSearchService {
             return "질문에 기관이 여럿(" + String.join(", ", ix.shownNames()) + ") 나와 어느 쪽인지 정하지 못했습니다.";
         }
         if (R_UNMATCHED.equals(reason)) {
-            return "'" + ix.unmatchedInstitution + "'와 같은 이름의 기관을 찾지 못했습니다.";
+            return "'" + ix.unmatchedInstitution + "'" + com.kbstar.kgi.ggreport.web.docout.KoreanJosa.waGwa(ix.unmatchedInstitution) + " 같은 이름의 기관을 찾지 못했습니다.";
         }
         return R_NO_INST.equals(reason) ? "질문에 기관이 없어 어느 기관 기록을 찾을지 정하지 못했습니다." : null;
     }

@@ -549,7 +549,7 @@ public class ArchiveQueryIntent {
                 dims.add("institution");
             }
         }
-        if (!shortFollow) {
+        if (!shortFollow || switchedTopic(it, st)) {
             return dims;
         }
         if (it.kinds.isEmpty()) {
@@ -578,6 +578,29 @@ public class ArchiveQueryIntent {
             dims.add("terms");
         }
         return dims;
+    }
+
+    /**
+     * 주제 전환(planner 12-22, QA F2): 이번 질문에 기관과 종류가 둘 다 있고 앞 질의의 기관 집합·종류 집합과 둘 다 다르면 새 질문이다.
+     * 이 경우 기관 이어받기 다음의 종류·기간·핵심 낱말은 잇지 않는다(둘 중 하나만 바뀌면 잇는다).
+     */
+    private static boolean switchedTopic(Intent it, JsonNode st) {
+        if (it.instIds.isEmpty() || it.kinds.isEmpty()) {
+            return false;
+        }
+        Set<String> prevInst = new HashSet<String>();
+        for (JsonNode n : st.path("institution_ids")) {
+            if (n.isTextual()) {
+                prevInst.add(n.asText());
+            }
+        }
+        Set<String> prevKinds = new HashSet<String>();
+        for (JsonNode n : st.path("kinds")) {
+            if (n.isTextual()) {
+                prevKinds.add(n.asText());
+            }
+        }
+        return !prevInst.equals(new HashSet<String>(it.instIds)) && !prevKinds.equals(new HashSet<String>(it.kinds));
     }
 
     private static String isoDate(JsonNode n) {

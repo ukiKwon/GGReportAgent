@@ -765,6 +765,8 @@ function loadScreen(routes) {
   });
   const handlers = {};
   els['ar-form'].addEventListener = function (t, fn) { handlers[t] = fn; };
+  const appHandlers = {};
+  els['ar-app'].addEventListener = function (t, fn) { appHandlers[t] = fn; };
   const calls = [];
   const env = { routes: routes, emp: 'E1' };
   const fakeFetch = function (url, init) {
@@ -775,9 +777,14 @@ function loadScreen(routes) {
     return Promise.resolve({ ok: rt.status >= 200 && rt.status < 300, status: rt.status, json: function () { return Promise.resolve(rt.data); } });
   };
   const root = { store: { loadSession: function () { return { emp: env.emp }; }, isServerMode: function () { return true; } } };
-  const ctx = vm.createContext({ self: root, document: { getElementById: function (id) { return els[id] || null; } }, fetch: fakeFetch, setInterval: setInterval, clearInterval: clearInterval, setTimeout: setTimeout });
+  const ctx = vm.createContext({ self: root, document: { getElementById: function (id) { return els[id] || null; } }, fetch: fakeFetch, setInterval: setInterval, clearInterval: clearInterval, setTimeout: setTimeout, clearTimeout: clearTimeout });
   vm.runInContext(SRC, ctx);
-  return { ar: root.archive, els: els, calls: calls, env: env, handlers: handlers };
+  return { ar: root.archive, els: els, calls: calls, env: env, handlers: handlers, appHandlers: appHandlers };
+}
+// [새 대화] 단추를 누른 것처럼 app 의 click 위임 핸들러를 부른다.
+function clickNew(s) {
+  const act = { getAttribute: function () { return 'new'; } };
+  s.appHandlers.click({ target: { closest: function (sel) { return sel === '[data-act]' ? act : null; } } });
 }
 const Q = 'GET /archive/queries', P = 'GET /archive/presets';
 const HIST_OK = { status: 200, data: { items: [{ query_id: 'Q1', question: '지난 질문', created_at: '2026-12-01' }] } };
@@ -1236,5 +1243,331 @@ test('바뀐 이유: format 이 다르거나 sections 가 비면 지금처럼 se
 
 test('바뀐 이유: 낭독 한 줄은 sections 의 출처 수, 다시 연 답(reopened)도 같은 렌더(answerHtml 하나를 쓴다)', function () {
   assert.ok(archive.liveText(crResp()).indexOf('출처 2개') > 0);
-  assert.ok(/archive\.answerHtml\(t\.resp, S\.rid, i !== lastIdx \|\| !!t\.reopened\)/.test(SRC), 'paintLog 가 reopened 답에도 같은 answerHtml');
+  assert.ok(/archive\.aiTurnAnswerHtml\(t, S\.rid, i !== lastIdx \|\| !!t\.reopened\)/.test(SRC) && /return archive\.answerHtml\(r, openRid, noPick\)/.test(SRC), 'paintLog 가 reopened 답에도 같은 answerHtml(aiTurnAnswerHtml 경유)');
+});
+
+// ── 12-22 발췌 먼저, AI 문장 나중(폴링) ──
+const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+async function waitFor(cond, ms) {
+  const end = Date.now() + (ms || 2000);
+  while (Date.now() < end) { if (cond()) return; await sleep(10); }
+  assert.fail('waitFor 시간 초과(' + (ms || 2000) + 'ms): ' + String(cond));
+}
+const AIP = '/archive/answers/aq-1/ai';
+const GETAI = 'GET ' + AIP;
+function pendResp(o) {
+  return ansR(Object.assign({ citations: [{ cite_id: 'c1', id: 'R1', kind: 'MEMO', date: '2026-01-02', author: '김' }],
+    answer: { mode: 'EXTRACT', sentences: [{ text: '발췌 문장', cite_ids: ['c1'] }], interpretation: null, notice: null, fallback_cd: null, ai_pending: true, ai_poll: AIP } }, o || {}));
+}
+function aiGets(s) { return s.calls.filter(function (c) { return c.method === 'GET' && c.url === AIP; }).length; }
+
+test('AI 폴링 순수부: 대기 글(10초 전 초 없음, 이후 n초)·aiAddHtml 은 이름표+문장+칩, 서버 글 esc, 빈 문장이면 빈 글', function () {
+  assert.strictEqual(archive.aiWaitText(0), 'AI가 답을 쓰는 중…');
+  assert.strictEqual(archive.aiWaitText(9999), 'AI가 답을 쓰는 중…');
+  assert.strictEqual(archive.aiWaitText(12400), 'AI가 답을 쓰는 중… 12초');
+  assert.match(archive.aiPendingHtml(0), /^<p class="ar-aiw" aria-busy="true">AI가 답을 쓰는 중…<\/p>$/);
+  assert.strictEqual(archive.AI_POLL_MS, 2000);
+  assert.strictEqual(archive.AI_POLL_MAX_MS, 130000);
+  const r = pendResp();
+  const h = archive.aiAddHtml(r, { sentences: [{ text: '<b>요약</b>', cite_ids: ['c1'], ai_estimate: false }], model: 'm1' }, '');
+  assert.ok(h.indexOf('>AI 요약<') > 0 && h.indexOf('title="m1"') > 0);
+  assert.ok(h.indexOf('&lt;b&gt;요약&lt;/b&gt;') > 0 && h.indexOf('<b>요약') < 0);
+  assert.ok(h.indexOf('data-rid="R1"') > 0, 'cite_ids 는 첫 응답 citations 의 칩과 같다');
+  assert.ok(h.indexOf('ar-cnt') < 0 && h.indexOf('기록 발췌') < 0);
+  assert.strictEqual(archive.aiAddHtml(r, { sentences: [] }, ''), '');
+  assert.strictEqual(archive.aiAddHtml(r, null, ''), '');
+});
+
+test('AI 폴링 DONE: 발췌를 먼저 그리고 대기 줄이 보이다가, DONE 이면 [AI 요약]이 발췌 위에 붙고 대기 줄이 사라진다', async function () {
+  let k = 0;
+  const s = loadScreen({ [Q]: HIST_OK, [P]: PRE_OK, [POSTK]: function () { return { status: 200, data: pendResp() }; },
+    [GETAI]: function () { k += 1; return k < 3 ? { status: 200, data: { status: 'PENDING', elapsed_ms: 100, fallback_cd: null, ai: null } }
+      : { status: 200, data: { status: 'DONE', elapsed_ms: 900, fallback_cd: null, ai: { sentences: [{ text: 'AI 문장입니다.', cite_ids: ['c1'], ai_estimate: false }], model: 'm1', ai_estimate_inputs: false } } }; } });
+  s.ar.AI_POLL_MS = 5;
+  s.ar.mount(); await flush();
+  await sendQ(s, '기준금리 확정');
+  let log = s.els['ar-log'].innerHTML;
+  assert.ok(log.indexOf('발췌 문장') >= 0 && log.indexOf('기록 발췌') >= 0, '발췌 답이 먼저');
+  assert.ok(log.indexOf('<p class="ar-aiw" aria-busy="true">AI가 답을 쓰는 중…</p>') > log.indexOf('발췌 문장'), '대기 줄은 본문 아래, 같은 카드 안');
+  assert.ok(log.indexOf('AI 요약') < 0);
+  await waitFor(function () { return s.els['ar-log'].innerHTML.indexOf('AI 문장입니다.') >= 0; });
+  await sleep(50);
+  log = s.els['ar-log'].innerHTML;
+  assert.ok(log.indexOf('AI 문장입니다.') >= 0 && log.indexOf('>AI 요약<') >= 0);
+  assert.ok(log.indexOf('AI 문장입니다.') < log.indexOf('발췌 문장'), 'AI 문장이 발췌 위');
+  assert.ok(log.indexOf('ar-aiw') < 0, '대기 줄은 내려간다');
+  assert.strictEqual(aiGets(s), 3, 'DONE 에서 폴링이 멈춘다');
+  assert.strictEqual(s.els['ar-live'].textContent, archive.AI_DONE_LIVE);
+  s.ar.unmount();
+});
+
+test('AI 폴링 FAILED: 기존 AI 상태 띠(fallback_cd)를 보이고 발췌만 남는다, 대기 줄은 내려간다', async function () {
+  const s = loadScreen({ [Q]: HIST_OK, [P]: PRE_OK, [POSTK]: function () { return { status: 200, data: pendResp() }; },
+    [GETAI]: { status: 200, data: { status: 'FAILED', elapsed_ms: 60000, fallback_cd: 'LLM_TIMEOUT', ai: null } } });
+  s.ar.AI_POLL_MS = 5;
+  s.ar.mount(); await flush();
+  await sendQ(s, '기준금리 확정');
+  assert.strictEqual(s.els['ar-aiband'].hidden, true, '대기 중에는 띠 없음');
+  await waitFor(function () { return s.els['ar-aiband'].hidden === false; });
+  await sleep(50);
+  const log = s.els['ar-log'].innerHTML;
+  assert.strictEqual(s.els['ar-aiband'].hidden, false);
+  assert.ok(log.indexOf('발췌 문장') >= 0 && log.indexOf('ar-aiw') < 0 && log.indexOf('AI 요약') < 0);
+  assert.strictEqual(aiGets(s), 1);
+  s.ar.unmount();
+});
+
+test('AI 폴링 404: 조용히 표시만 내린다 — 오류 줄·띠 없음, 발췌는 그대로, 더 부르지 않는다', async function () {
+  const s = loadScreen({ [Q]: HIST_OK, [P]: PRE_OK, [POSTK]: function () { return { status: 200, data: pendResp() }; }, [GETAI]: { status: 404, data: null } });
+  s.ar.AI_POLL_MS = 5;
+  s.ar.mount(); await flush();
+  await sendQ(s, '기준금리 확정');
+  await waitFor(function () { return aiGets(s) >= 1 && s.els['ar-log'].innerHTML.indexOf('ar-aiw') < 0; });
+  await sleep(50);
+  const log = s.els['ar-log'].innerHTML;
+  assert.ok(log.indexOf('발췌 문장') >= 0 && log.indexOf('ar-aiw') < 0 && log.indexOf('AI 요약') < 0);
+  assert.strictEqual(s.els['ar-aiband'].hidden, true);
+  assert.strictEqual(s.els['ar-formmsg'].hidden, true);
+  assert.strictEqual(s.els['ch-msg'].textContent, '');
+  assert.strictEqual(aiGets(s), 1);
+  s.ar.unmount();
+});
+
+test('AI 폴링 중 [새 대화] 뒤 새 질문: 이전 폴링은 멈추고 이전 답에 AI 문장이 붙지 않는다', async function () {
+  let n = 0;
+  const s = loadScreen({ [Q]: HIST_OK, [P]: PRE_OK, [POSTK]: function () { n += 1; return { status: 200, data: n === 1 ? pendResp() : ansR({ query_id: 'aq-2' }) }; },
+    [GETAI]: { status: 200, data: { status: 'PENDING', elapsed_ms: 1, fallback_cd: null, ai: null } } });
+  s.ar.AI_POLL_MS = 5;
+  s.ar.mount(); await flush();
+  await sendQ(s, '첫 질문');
+  await waitFor(function () { return aiGets(s) >= 2; });
+  assert.ok(aiGets(s) >= 2, '첫 답은 폴링 중');
+  clickNew(s);   // 폴링 중에는 바로 새 질문을 못 보낸다 — [새 대화]가 폴링을 끊는다
+  await flush();
+  await sendQ(s, '둘째 질문');
+  const after = aiGets(s);
+  s.env.routes[GETAI] = { status: 200, data: { status: 'DONE', elapsed_ms: 9, fallback_cd: null, ai: { sentences: [{ text: '늦은 AI', cite_ids: ['c1'] }], model: 'm' } } };
+  await sleep(60);
+  assert.strictEqual(aiGets(s), after, '새 질문 뒤 폴링이 더 나가지 않는다');
+  const log = s.els['ar-log'].innerHTML;
+  assert.ok(log.indexOf('늦은 AI') < 0 && log.indexOf('ar-aiw') < 0 && log.indexOf('AI 요약') < 0);
+  s.ar.unmount();
+});
+
+test('AI 폴링 한도: AI_POLL_MAX_MS 가 지나면 조용히 멈춘다(기본 130초)', async function () {
+  const s = loadScreen({ [Q]: HIST_OK, [P]: PRE_OK, [POSTK]: function () { return { status: 200, data: pendResp() }; },
+    [GETAI]: { status: 200, data: { status: 'PENDING', elapsed_ms: 1, fallback_cd: null, ai: null } } });
+  s.ar.AI_POLL_MS = 5; s.ar.AI_POLL_MAX_MS = 100;
+  s.ar.mount(); await flush();
+  await sendQ(s, '기준금리 확정');
+  await waitFor(function () { return aiGets(s) >= 1 && s.els['ar-log'].innerHTML.indexOf('ar-aiw') < 0; });
+  await sleep(50);
+  const n = aiGets(s);
+  assert.ok(n >= 1 && n <= 40, '한도 안에서만 부른다: ' + n);
+  await sleep(50);
+  assert.strictEqual(aiGets(s), n, '한도 뒤에는 더 부르지 않는다');
+  const log = s.els['ar-log'].innerHTML;
+  assert.ok(log.indexOf('발췌 문장') >= 0 && log.indexOf('ar-aiw') < 0);
+  assert.strictEqual(s.els['ar-aiband'].hidden, true);
+  s.ar.unmount();
+});
+
+test('AI 폴링 중 화면 이동(unmount)·ai_pending 아님: 폴링을 시작하지 않거나 멈춘다', async function () {
+  const s = loadScreen({ [Q]: HIST_OK, [P]: PRE_OK, [POSTK]: function () { return { status: 200, data: pendResp() }; },
+    [GETAI]: { status: 200, data: { status: 'PENDING', elapsed_ms: 1, fallback_cd: null, ai: null } } });
+  s.ar.AI_POLL_MS = 5;
+  s.ar.mount(); await flush();
+  await sendQ(s, '기준금리 확정');
+  await waitFor(function () { return aiGets(s) >= 2; });
+  s.ar.unmount();
+  const n = aiGets(s);
+  await sleep(40);
+  assert.strictEqual(aiGets(s), n, 'unmount 뒤 폴링 없음');
+  s.ar.mount(); await flush();
+  assert.ok(s.els['ar-log'].innerHTML.indexOf('ar-aiw') < 0, '돌아와도 멈춘 대기 줄이 남지 않는다');
+  const s2 = loadScreen({ [Q]: HIST_OK, [P]: PRE_OK, [POSTK]: function () { return { status: 200, data: ansR() }; } });
+  s2.ar.mount(); await flush();
+  await sendQ(s2, '질문');
+  assert.strictEqual(s2.calls.filter(function (c) { return c.url.indexOf('/answers/') >= 0; }).length, 0, 'ai_pending 이 없으면 폴링 없음');
+  s.ar.unmount(); s2.ar.unmount();
+});
+
+// ── AI 가 쓰는 동안 새 질문 잠금(12-22, planner QA P2-1 ⓐ) ──
+const PEND = { status: 200, data: { status: 'PENDING', elapsed_ms: 1, fallback_cd: null, ai: null } };
+function lockScreen(getAi) {
+  return loadScreen({ [Q]: HIST_OK, [P]: PRE_OK, [POSTK]: function () { return { status: 200, data: pendResp() }; }, [GETAI]: getAi });
+}
+// 풀린 뒤 보낼 수 있는지: 입력 → 보내기 단추 켜짐 → 제출하면 POST 가 하나 더 나간다.
+function typeIn(s, text) {
+  s.els['ar-input'].value = text;
+  s.appHandlers.input({ target: { id: 'ar-input' } });   // 입력 이벤트 → syncSend
+}
+async function assertCanSendAgain(s, label) {
+  typeIn(s, '다음 질문');
+  assert.strictEqual(s.els['ar-send'].disabled, false, label + ': 보내기 단추 활성');
+  const before = posts(s).length;
+  await sendQ(s, '다음 질문');
+  assert.strictEqual(posts(s).length, before + 1, label + ': 다시 보낼 수 있다');
+}
+
+test('AI 쓰는 중 잠금: 폴링 중에는 ask(제출)가 fetch 를 내지 않고 보내기 단추가 꺼진다', async function () {
+  const s = lockScreen(PEND);
+  s.ar.AI_POLL_MS = 5;
+  s.ar.mount(); await flush();
+  await sendQ(s, '첫 질문');
+  await waitFor(function () { return aiGets(s) >= 1; });
+  assert.ok(s.els['ar-log'].innerHTML.indexOf('ar-aiw') >= 0, '대기 줄이 떠 있다');
+  typeIn(s, '둘째 질문');
+  assert.strictEqual(s.els['ar-send'].disabled, true, '글이 있어도 보내기 단추 비활성');
+  const n = posts(s).length, g = s.calls.length;
+  s.handlers.submit({ preventDefault: function () {} });
+  await flush(); await flush();
+  assert.strictEqual(posts(s).length, n, 'POST 없음');
+  assert.strictEqual(s.els['ar-input'].value, '둘째 질문', '쓰던 글은 그대로');
+  assert.ok(s.calls.slice(g).every(function (c) { return c.method === 'GET' && c.url === AIP; }), '폴링 말고는 fetch 없음');
+  s.ar.unmount();
+});
+
+test('AI 쓰는 중 잠금 해제: DONE 뒤에는 다시 보낼 수 있다(보내기 단추도 켜진다)', async function () {
+  let k = 0;
+  const s = lockScreen(function () { k += 1; return k < 2 ? PEND : { status: 200, data: { status: 'DONE', elapsed_ms: 9, fallback_cd: null,
+    ai: { sentences: [{ text: 'AI 문장입니다.', cite_ids: ['c1'], ai_estimate: false }], model: 'm1', ai_estimate_inputs: false } } }; });
+  s.ar.AI_POLL_MS = 5;
+  s.ar.mount(); await flush();
+  await sendQ(s, '첫 질문');
+  assert.strictEqual(s.els['ar-send'].disabled, true);
+  await waitFor(function () { return s.els['ar-log'].innerHTML.indexOf('AI 문장입니다.') >= 0; });
+  await assertCanSendAgain(s, 'DONE');
+  s.ar.unmount();
+});
+
+test('AI 쓰는 중 잠금 해제: FAILED 뒤에도 풀린다', async function () {
+  const s = lockScreen({ status: 200, data: { status: 'FAILED', elapsed_ms: 60000, fallback_cd: 'LLM_TIMEOUT', ai: null } });
+  s.ar.AI_POLL_MS = 5;
+  s.ar.mount(); await flush();
+  await sendQ(s, '첫 질문');
+  await waitFor(function () { return s.els['ar-aiband'].hidden === false; });
+  await assertCanSendAgain(s, 'FAILED');
+  s.ar.unmount();
+});
+
+test('AI 쓰는 중 잠금 해제: 폴링 한도를 넘겨도 풀린다', async function () {
+  const s = lockScreen(PEND);
+  s.ar.AI_POLL_MS = 5; s.ar.AI_POLL_MAX_MS = 100;
+  s.ar.mount(); await flush();
+  await sendQ(s, '첫 질문');
+  assert.strictEqual(s.els['ar-send'].disabled, true);
+  await waitFor(function () { return aiGets(s) >= 1 && s.els['ar-log'].innerHTML.indexOf('ar-aiw') < 0; });
+  await assertCanSendAgain(s, '한도');
+  s.ar.unmount();
+});
+
+test('AI 쓰는 중 잠금 해제: 404 뒤에도 풀린다', async function () {
+  const s = lockScreen({ status: 404, data: null });
+  s.ar.AI_POLL_MS = 5;
+  s.ar.mount(); await flush();
+  await sendQ(s, '첫 질문');
+  await waitFor(function () { return aiGets(s) >= 1 && s.els['ar-log'].innerHTML.indexOf('ar-aiw') < 0; });
+  await assertCanSendAgain(s, '404');
+  s.ar.unmount();
+});
+
+test('AI 쓰는 중 잠금: [새 대화]는 폴링을 끊고 잠금을 풀어 첫 질문을 보낼 수 있다', async function () {
+  const s = lockScreen(PEND);
+  s.ar.AI_POLL_MS = 5;
+  s.ar.mount(); await flush();
+  await sendQ(s, '첫 질문');
+  await waitFor(function () { return aiGets(s) >= 1; });
+  assert.strictEqual(s.els['ar-send'].disabled, true);
+  clickNew(s);
+  await flush();
+  const n = aiGets(s);
+  await sleep(30);
+  assert.strictEqual(aiGets(s), n, '폴링이 끊겼다');
+  await assertCanSendAgain(s, '새 대화');
+  s.ar.unmount();
+});
+
+// ── 변경 이유 답 폴링(12-22): SUMMARY 줄 치환 ──
+function crPend() {
+  const b = crResp({ query_id: 'aq-1' });
+  b.answer = Object.assign({}, b.answer, { ai_pending: true, ai_poll: AIP, fallback_cd: null });
+  b.intent = { source: {} };
+  return b;
+}
+const SUM_TXT = '가산금리는 0.13%p에서 협의 끝에 0.12%p로 바뀌었습니다.';
+
+test('변경 이유 폴링 순수부: crMarkSummary 는 첫 SUMMARY 줄만 덮고 원본은 그대로, 변경 이유가 아니면 null', function () {
+  const r = crResp();
+  const m = archive.crMarkSummary(r, { text: '새', ai_generated: true });
+  assert.strictEqual(m.answer.sections[0].lines[0].text, '새');
+  assert.strictEqual(m.answer.sections[0].lines[1].text, r.answer.sections[0].lines[1].text, '인용 줄은 그대로');
+  assert.ok(r.answer.sections[0].lines[0].text.indexOf('0.13%p에서 0.12%p') >= 0, '원본 불변');
+  assert.strictEqual(archive.crMarkSummary(ansR(), { text: 'x' }), null);
+  assert.ok(archive.answerHtml(m).indexOf('>AI 요약<') > 0);
+});
+
+test('변경 이유 폴링 대기: 대기 줄이 SUMMARY 줄 바로 아래(표 위)에 있고 답 끝에는 없다', async function () {
+  const s = loadScreen({ [Q]: HIST_OK, [P]: PRE_OK, [POSTK]: function () { return { status: 200, data: crPend() }; },
+    [GETAI]: { status: 200, data: { status: 'PENDING', elapsed_ms: 1, fallback_cd: null, ai: null } } });
+  s.ar.AI_POLL_MS = 5;
+  s.ar.mount(); await flush();
+  await sendQ(s, '가산금리 왜 바뀌었어');
+  const log = s.els['ar-log'].innerHTML;
+  const w = log.indexOf('<p class="ar-aiw" aria-busy="true">');
+  assert.ok(w > log.indexOf('class="cr-sum"') && w < log.indexOf('<h4 class="cr-h">근거</h4>'), 'SUMMARY 줄과 근거 절 사이');
+  assert.strictEqual((log.match(/ar-aiw/g) || []).length, 1);
+  assert.ok(log.indexOf('>AI 요약<') < 0, '대기 중 줄은 서버 문장, AI 표시 없음');
+  s.ar.unmount();
+});
+
+test('변경 이유 폴링 DONE SUMMARY: 첫 SUMMARY 줄을 AI 문장·칩으로 바꾸고 AI 표시(모델명·AI 추정)를 켠다, 답 위에 덧붙이지 않는다', async function () {
+  const s = loadScreen({ [Q]: HIST_OK, [P]: PRE_OK, [POSTK]: function () { return { status: 200, data: crPend() }; },
+    [GETAI]: { status: 200, data: { status: 'DONE', elapsed_ms: 900, fallback_cd: null,
+      ai: { kind: 'SUMMARY', summary: { text: SUM_TXT, cite_ids: ['c2'], ai_estimate: true }, sentences: [{ text: SUM_TXT, cite_ids: ['c2'], ai_estimate: true }], model: 'm1', ai_estimate_inputs: false } } } });
+  s.ar.AI_POLL_MS = 5;
+  s.ar.mount(); await flush();
+  await sendQ(s, '가산금리 왜 바뀌었어');
+  await waitFor(function () { return s.els['ar-log'].innerHTML.indexOf(SUM_TXT) >= 0; });
+  const log = s.els['ar-log'].innerHTML;
+  assert.ok(log.indexOf('0.13%p에서 0.12%p로 바뀌었습니다.') < 0, '서버 요약 문장은 사라진다');
+  assert.strictEqual((log.match(new RegExp(SUM_TXT.replace(/[.%]/g, '\\$&'), 'g')) || []).length, 1, '한 번만(덧붙이지 않음)');
+  assert.ok(log.indexOf('class="ar-ai"') < 0, 'aiAddHtml 블록 없음');
+  assert.ok(/<p class="cr-sum"><span class="tg tg-mode"[^>]*title="m1"[^>]*>AI 요약<\/span>/.test(log), '모델명 title');
+  assert.ok(log.indexOf('tg-ai') > 0, 'AI 추정 태그');
+  assert.ok(log.indexOf('ar-aiw') < 0 && log.indexOf('<h4 class="cr-h">근거</h4>') > 0, '대기 줄은 내려가고 표는 그대로');
+  assert.strictEqual(s.els['ar-live'].textContent, archive.AI_DONE_LIVE);
+  assert.strictEqual(aiGets(s), 1);
+  s.ar.unmount();
+});
+
+test('변경 이유 폴링 FAILED: 서버 요약 그대로 + 기존 띠, AI 표시·대기 줄 없음', async function () {
+  const s = loadScreen({ [Q]: HIST_OK, [P]: PRE_OK, [POSTK]: function () { return { status: 200, data: crPend() }; },
+    [GETAI]: { status: 200, data: { status: 'FAILED', elapsed_ms: 60000, fallback_cd: 'UNGROUNDED', ai: null } } });
+  s.ar.AI_POLL_MS = 5;
+  s.ar.mount(); await flush();
+  await sendQ(s, '가산금리 왜 바뀌었어');
+  await waitFor(function () { return s.els['ar-aiband'].hidden === false; });
+  const log = s.els['ar-log'].innerHTML;
+  assert.ok(log.indexOf('0.13%p에서 0.12%p로 바뀌었습니다.') >= 0);
+  assert.ok(log.indexOf('ar-aiw') < 0 && log.indexOf('>AI 요약<') < 0);
+  s.ar.unmount();
+});
+
+test('일반 답 kind=SENTENCES(또는 kind 없음)는 지금처럼 aiAddHtml 로 답 위에 붙는다', async function () {
+  const done = function (kind) {
+    const ai = { sentences: [{ text: 'AI 문장입니다.', cite_ids: ['c1'], ai_estimate: false }], model: 'm1', ai_estimate_inputs: false };
+    if (kind) ai.kind = kind;
+    return { status: 200, data: { status: 'DONE', elapsed_ms: 900, fallback_cd: null, ai: ai } };
+  };
+  for (const kind of ['SENTENCES', '']) {
+    const s = loadScreen({ [Q]: HIST_OK, [P]: PRE_OK, [POSTK]: function () { return { status: 200, data: pendResp() }; }, [GETAI]: done(kind) });
+    s.ar.AI_POLL_MS = 5;
+    s.ar.mount(); await flush();
+    await sendQ(s, '기준금리 확정');
+    await waitFor(function () { return s.els['ar-log'].innerHTML.indexOf('AI 문장입니다.') >= 0; });
+    const log = s.els['ar-log'].innerHTML;
+    assert.ok(log.indexOf('class="ar-ai"') >= 0 && log.indexOf('AI 문장입니다.') < log.indexOf('발췌 문장'), '[' + kind + '] 답 위에 덧붙임');
+    s.ar.unmount();
+  }
 });

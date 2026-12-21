@@ -137,6 +137,18 @@
     try { const ls = LS(); if (!ls) return false; ls.setItem(store.overdueSkipKey(who, dateStr), '1'); return true; }
     catch (e) { return false; }
   };
+  // 팝업을 한 번 '보였다'는 기록(하루 1회, Q-2026-11-16-34) — 사번+날짜 키라 계정을 바꿔도 그 사번은 그날 다시 뜨지 않는다. '오늘 그만 보기'와 키가 따로다.
+  store.overdueShownKey = function (who, dateStr) {
+    return 'tbd.overdueShown.' + (who || 'anon') + '.' + dateStr;
+  };
+  store.isOverdueShown = function (who, dateStr) {
+    try { const ls = LS(); return !!ls && ls.getItem(store.overdueShownKey(who, dateStr)) === '1'; }
+    catch (e) { return false; }
+  };
+  store.markOverdueShown = function (who, dateStr) {
+    try { const ls = LS(); if (!ls) return false; ls.setItem(store.overdueShownKey(who, dateStr), '1'); return true; }
+    catch (e) { return false; }
+  };
   // 패널 열림(넓은 화면 도킹일 때만 기억). 저장값 없음 = null.
   store.loadOverduePanelOpen = function () {
     try {

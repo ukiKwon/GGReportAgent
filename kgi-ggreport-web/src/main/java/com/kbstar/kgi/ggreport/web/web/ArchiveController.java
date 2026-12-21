@@ -98,6 +98,17 @@ public class ArchiveController {
         return service.query(c.me, c.actor, c.ui, queryId);
     }
 
+    /** 발췌 먼저·AI 문장 나중 — 내 질의의 AI 문장 상태(PENDING·DONE·FAILED). 없음·남의 것·만료는 같은 404. ARCHIVE_ACT 에는 남기지 않는다(폴링 소음). */
+    @GetMapping("/answers/{queryId}/ai")
+    public Map<String, Object> aiAnswer(@PathVariable("queryId") String queryId, HttpServletRequest req, HttpServletResponse res) {
+        Call c = open(req, res, "AI_POLL");
+        Map<String, Object> out = service.aiResult(c.me, c.actor, c.ui, queryId);
+        if ("PENDING".equals(out.get("status"))) {
+            req.setAttribute(AccessLogInterceptor.SKIP, Boolean.TRUE);   // 진행 중 폴링은 접근 이력 소음 — 결과(DONE·FAILED)와 404 는 남긴다
+        }
+        return out;
+    }
+
     private static final class Call {
         final SysUser me;
         final Actor actor;

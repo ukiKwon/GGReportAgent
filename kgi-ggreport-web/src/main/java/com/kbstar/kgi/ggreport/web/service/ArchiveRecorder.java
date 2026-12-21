@@ -8,6 +8,8 @@ import com.kbstar.kgi.ggreport.web.mapper.ArchiveMapper;
 import com.kbstar.kgi.ggreport.web.support.BoardUiIds;
 import com.kbstar.kgi.ggreport.web.support.Times;
 import com.kbstar.kgi.ggreport.web.web.Actor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,6 +25,8 @@ import java.util.Set;
  */
 @Service
 public class ArchiveRecorder {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ArchiveRecorder.class);
 
     /** 나간 기록 한 건 — 회의록이면 minutesId·materialId·head·via 도 함께(BOARD_MINUTES_ACT 용). */
     public static final class Shown {
@@ -86,6 +90,24 @@ public class ArchiveRecorder {
             insertAct(q.getQueryId(), s.kind, s.ref, "LLM_FEED", "OK", actor, ui);
         }
         auditMinutes(fed, "ARCHIVE_LLM_FEED", actor, ui);
+    }
+
+    /**
+     * AI 작업 결과(발췌 먼저·AI 문장 나중) — 모델에 보낸 기록(LLM_FEED, 회의록이면 ARCHIVE_LLM_FEED)·AI_ANSWER(OK|FAIL)·질의 행의 모드/사유/모델 갱신을 한 트랜잭션으로.
+     * mode 는 성공이면 'LLM', 실패면 'EXTRACT' 그대로(사유만 FALLBACK_CD 로). 참조 키만 남기고 문장·프롬프트는 싣지 않는다.
+     */
+    @Transactional
+    public void saveAiOutcome(String queryId, List<Shown> fed, boolean ok, String mode, String fallbackCd, String model,
+                              Actor actor, BoardUiIds.Ui ui) {
+        int n = mapper.updateQueryAi(queryId, mode, fallbackCd, model == null ? null : model.length() > 100 ? model.substring(0, 100) : model);
+        if (n == 0) {
+            LOG.warn("archive-ai outcome: query row not updated query={} cd={}", queryId, fallbackCd);   // 질의 id(난수)·사유 코드만 — 질문·문장 없음
+        }
+        for (Shown s : fed) {
+            insertAct(queryId, s.kind, s.ref, "LLM_FEED", "OK", actor, ui);
+        }
+        auditMinutes(fed, "ARCHIVE_LLM_FEED", actor, ui);
+        insertAct(queryId, null, null, "AI_ANSWER", ok ? "OK" : "FAIL", actor, ui);
     }
 
     /** 내 질문 다시 열기 — 지금 권한으로 다시 만든 발췌가 나가는 순간. */

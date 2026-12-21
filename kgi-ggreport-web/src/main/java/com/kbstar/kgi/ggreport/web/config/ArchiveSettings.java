@@ -60,6 +60,8 @@ public class ArchiveSettings {
     private int llmNumPredict;
     @Value("${ggreport.archive.llm-warmup:false}")
     private boolean llmWarmup;
+    @Value("${ggreport.archive.llm-async:false}")
+    private boolean llmAsync;
     @Value("${ggreport.archive.clarify:true}")
     private boolean clarify;
     @Value("${ggreport.archive.clarify-all:true}")
@@ -147,6 +149,8 @@ public class ArchiveSettings {
     public int getLlmNumPredict() { return llmNumPredict <= 0 ? 0 : Math.max(64, Math.min(1024, llmNumPredict)); }
     /** 서버 기동 직후 모델 예열 1회 — llm 이 꺼졌으면(내부망 신호 포함) 항상 거짓. 코드 기본 꺼짐. */
     public boolean isLlmWarmup() { return llm && llmWarmup; }
+    /** 발췌 답을 먼저 주고 AI 문장은 따로 받는다 — llm 이 켜졌을 때만. 코드 기본 꺼짐. */
+    public boolean isLlmAsync() { return llm && llmAsync; }
     /** 기관 없이 금고 약정·사업계획만 물으면 '어느 기관인가요?'로 되묻는다. false 면 예전처럼 최근 순 보기. */
     public boolean isClarify() { return clarify; }
     /** 사용자 12-21 — 기관을 못 정하면(없음·2곳 이상·못 찾은 이름) 기록 종류와 상관없이 되묻는다. clarify 가 꺼지면 함께 꺼진다. */

@@ -59,6 +59,10 @@ public interface ArchiveMapper {
 
     int insertQuery(ArchiveQuery q);
 
+    /** 발췌로 저장된 질의에 AI 결과를 한 번만 반영한다(이미 반영됐으면 0행). */
+    int updateQueryAi(@Param("queryId") String queryId, @Param("mode") String mode,
+                      @Param("fallbackCd") String fallbackCd, @Param("modelName") String modelName);
+
     int insertCite(ArchiveCite c);
 
     int insertAct(ArchiveAct a);

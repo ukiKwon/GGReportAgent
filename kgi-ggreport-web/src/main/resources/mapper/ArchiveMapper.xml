@@ -110,6 +110,11 @@
             #{screenId}, #{buttonId}, #{uiValid}, #{createdAt})
   </insert>
 
+  <update id="updateQueryAi">
+    UPDATE ARCHIVE_QUERY SET ANSWER_MODE = #{mode}, FALLBACK_CD = #{fallbackCd,jdbcType=VARCHAR}, MODEL_NAME = #{modelName,jdbcType=VARCHAR}
+     WHERE QUERY_ID = #{queryId} AND ANSWER_MODE = 'EXTRACT' AND FALLBACK_CD IS NULL AND MODEL_NAME IS NULL
+  </update>
+
   <insert id="insertCite">
     INSERT INTO ARCHIVE_QUERY_CITE (QUERY_ID, CITE_NO, KIND_CD, REF_KEY, SHOWN_CD, SHOWN_AT)
     VALUES (#{queryId}, #{citeNo}, #{kindCd}, #{refKey}, #{shownCd}, #{shownAt})

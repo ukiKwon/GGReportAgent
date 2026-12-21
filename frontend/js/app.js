@@ -772,6 +772,10 @@
   // 본체(root.portal.mount)가 없으면 지금처럼 지도에 둔다. 메뉴 권한이 도착해 항목이 생긴 첫 시점에 한 번만 적용한다.
   let pendingHome = false;
   let overduePending = null;   // 시작화면이 열릴 것으로 보고 미뤄 둔 경과 요약 팝업 인자 — 시작화면이 안 열리면 그때 띄운다
+  // 시작화면이거나 입찰 공고 현황이면 경과 팝업을 띄워도 되는 화면이다(주소로 다른 화면에 바로 들어왔으면 그 화면에서는 미룬다).
+  function isOverdueScreen(id) {
+    return !!id && !!root.nav && (id === homeId() || id === root.nav.NOTICE_ID);
+  }
   function flushOverdue() {
     const a = overduePending;
     overduePending = null;
@@ -915,6 +919,7 @@
     navResume = !!resume;
     try { activateItemBody(item); } finally { navResume = false; }
     if (resume) restoreScroll(item.id);
+    if (overduePending && !navHoming && isOverdueScreen(item.id)) flushOverdue();   // 미뤄 둔 경과 팝업: 그 세션에서 시작화면·입찰 공고 현황을 처음 열 때(applyHome 의 시작화면 열기는 자기가 이어 부른다)
   }
   function activateItemBody(item) {
     if (item.soon) { app.showSoon(item.id, item.label, item.tag, item.note); return; }
@@ -1630,7 +1635,7 @@
         else if (res === 'denied') msg = '이 화면을 볼 권한이 없습니다';
       }
     }
-    if (held) { pendingHome = false; dropSeedIfHomed(); ensureHomeTab(); flushOverdue(); } else applyHome(settled);   // 주소가 연 화면이 있으면 시작화면이 덮지 않는다(지도 주소도 그대로)
+    if (held) { pendingHome = false; dropSeedIfHomed(); ensureHomeTab(); if (isOverdueScreen(navActiveId)) flushOverdue(); } else applyHome(settled);   // 주소가 연 화면이 있으면 시작화면이 덮지 않는다(지도 주소도 그대로)
     endBoot();   // held·settled===false·시작화면 없음 어느 경로로 와도 가림을 푼다(빈 화면이 남지 않게)
     if (!routeReady && settled !== false && root.store.loadSession()) { routeReady = true; routeSettleHash(); }
     if (msg) showTabNotice(msg);

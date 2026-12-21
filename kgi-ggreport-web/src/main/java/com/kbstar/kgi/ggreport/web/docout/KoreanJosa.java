@@ -56,4 +56,10 @@ public final class KoreanJosa {
         int k = last(s);
         return k == FINAL ? "으로" : k == UNKNOWN ? "(으)로" : "로";
     }
+
+    /** 와/과 */
+    public static String waGwa(String s) {
+        int k = last(s);
+        return k == NONE ? "와" : k == UNKNOWN ? "와(과)" : "과";
+    }
 }

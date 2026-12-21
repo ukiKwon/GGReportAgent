@@ -212,6 +212,50 @@ test('오늘 더 이상 보지 않기: 사번+날짜 키라 사람·날짜마다
   });
 });
 
+test('하루 1회: 보임 기록 키는 사번+날짜로 따로, 같은 사번·같은 날 두 번째는 뜨지 않는다', function () {
+  withStorage(fakeStorage(), function () {
+    const ctx = { role: '영업팀' };
+    assert.strictEqual(store.overdueShownKey('1234567', '2026-12-22'), 'tbd.overdueShown.1234567.2026-12-22');
+    assert.strictEqual(ov.shouldShow(ctx, '1234567', '2026-12-22', 5), true);          // 첫 로그인: 뜬다
+    assert.strictEqual(store.markOverdueShown('1234567', '2026-12-22'), true);          // 보인 순간 기록
+    assert.strictEqual(ov.shouldShow(ctx, '1234567', '2026-12-22', 5), false);         // 같은 사번·같은 날 두 번째 로그인
+    assert.strictEqual(store.isOverdueSkipped('1234567', '2026-12-22'), false);        // '오늘 그만 보기' 기록과는 별개
+  });
+});
+
+test('하루 1회: 다른 날에는 뜬다', function () {
+  withStorage(fakeStorage(), function () {
+    store.markOverdueShown('1234567', '2026-12-22');
+    assert.strictEqual(ov.shouldShow({ role: '영업팀' }, '1234567', '2026-12-23', 5), true);
+  });
+});
+
+test('하루 1회: 다른 사번이면 뜬다(계정을 바꿔도 앞 사번 기록과 섞이지 않는다)', function () {
+  withStorage(fakeStorage(), function () {
+    store.markOverdueShown('1234567', '2026-12-22');
+    assert.strictEqual(ov.shouldShow({ role: '영업팀' }, '7654321', '2026-12-22', 5), true);
+    assert.strictEqual(ov.shouldShow({ role: '영업팀' }, '1234567', '2026-12-22', 5), false);   // 앞 사번으로 돌아오면 여전히 안 뜬다
+  });
+});
+
+test('하루 1회: 저장소가 막혀도 던지지 않고 뜬다', function () {
+  const broken = { getItem: function () { throw new Error('blocked'); }, setItem: function () { throw new Error('blocked'); } };
+  withStorage(broken, function () {
+    assert.strictEqual(store.isOverdueShown('1234567', '2026-12-22'), false);
+    assert.strictEqual(store.markOverdueShown('1234567', '2026-12-22'), false);
+    assert.strictEqual(ov.shouldShow({ role: '영업팀' }, '1234567', '2026-12-22', 5), true);
+  });
+});
+
+test('소스 규칙: showPopup이 보임을 기록하고, app.js는 시작화면·입찰 공고 현황이 아닌 첫 화면에서 경과 팝업을 미룬다', function () {
+  const read = function (f) { return fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'); };
+  assert.ok(/markOverdueShown\(who, dateStr\)/.test(read('overdue.js')), 'showPopup 보임 기록');
+  const app = read('app.js');
+  assert.ok(/function isOverdueScreen\(id\)[\s\S]*?id === homeId\(\) \|\| id === root\.nav\.NOTICE_ID/.test(app), '시작화면·공고 현황 판정');
+  assert.ok(/if \(isOverdueScreen\(navActiveId\)\) flushOverdue\(\)/.test(app), '주소로 연 화면(applyRoute)이 시작화면이 아니면 미룬다');
+  assert.ok(/overduePending && !navHoming && isOverdueScreen\(item\.id\)\) flushOverdue\(\)/.test(app), '시작화면·공고 현황을 처음 열 때 띄운다');
+});
+
 test('오늘 그만 보기: 저장소 접근이 막혀도 던지지 않는다', function () {
   const broken = {
     getItem: function () { throw new Error('blocked'); },

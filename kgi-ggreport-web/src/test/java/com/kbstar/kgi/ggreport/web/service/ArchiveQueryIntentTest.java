@@ -339,6 +339,59 @@ public class ArchiveQueryIntentTest {
         assertEquals(new LinkedHashSet<String>(Collections.singletonList("MINUTES")), read("한국부동산원 이사회 금리").kinds);
     }
 
+    private static final List<InstNameMatcher.Row> DICT2 = Arrays.asList(
+            new InstNameMatcher.Row("sido-seoul-edu", "서울특별시교육청", "11"),
+            new InstNameMatcher.Row("incheon-metro", "인천교통공사", "28"));
+
+    private List<String> inheritDims(String q, String prevJson, ArchiveQueryIntent.Intent[] out) throws Exception {
+        com.fasterxml.jackson.databind.JsonNode st = new com.fasterxml.jackson.databind.ObjectMapper().readTree(prevJson);
+        ArchiveQueryIntent.Intent it = ArchiveQueryIntent.read(q, TODAY, null, DICT2);
+        out[0] = it;
+        boolean shortFollow = ArchiveQueryIntent.residual(ArchiveText.tokens(q), it).isEmpty();
+        return inheritQi().inherit(it, st, null, shortFollow);
+    }
+
+    private ArchiveQueryIntent inheritQi() {
+        ArchiveMapper m = org.mockito.Mockito.mock(ArchiveMapper.class);
+        InstNameRow a = new InstNameRow();
+        a.setInstitutionId("sido-seoul-edu");
+        a.setNameKo("서울특별시교육청");
+        InstNameRow b = new InstNameRow();
+        b.setInstitutionId("incheon-metro");
+        b.setNameKo("인천교통공사");
+        org.mockito.Mockito.when(m.selectInstitutionNames()).thenReturn(Arrays.asList(a, b));
+        return new ArchiveQueryIntent(m);
+    }
+
+    private static final String PREV_EDU = "{\"institution_ids\":[\"sido-seoul-edu\"],\"kinds\":[\"SELECTION\"],"
+            + "\"date_from\":\"2025-01-01\",\"date_to\":\"2025-12-31\",\"period_label\":\"작년(2025)\"}";
+
+    @Test
+    public void 기관과_종류가_둘_다_바뀌면_기간을_잇지_않는다() throws Exception {
+        ArchiveQueryIntent.Intent[] o = new ArchiveQueryIntent.Intent[1];
+        List<String> dims = inheritDims("인천교통공사 회의록", PREV_EDU, o);
+        assertTrue(dims.toString(), dims.isEmpty());
+        assertNull(o[0].from);
+        assertEquals(ArchiveQueryIntent.NONE, o[0].periodSource);
+    }
+
+    @Test
+    public void 기관만_바뀌면_작년을_잇는다() throws Exception {
+        ArchiveQueryIntent.Intent[] o = new ArchiveQueryIntent.Intent[1];
+        List<String> dims = inheritDims("인천교통공사는?", PREV_EDU, o);
+        assertTrue(dims.toString(), dims.contains("period") && dims.contains("kinds"));
+        assertEquals("2025-01-01", o[0].from);
+    }
+
+    @Test
+    public void 종류만_바뀌면_기관과_작년을_잇는다() throws Exception {
+        ArchiveQueryIntent.Intent[] o = new ArchiveQueryIntent.Intent[1];
+        List<String> dims = inheritDims("회의록은?", PREV_EDU, o);
+        assertTrue(dims.toString(), dims.contains("institution") && dims.contains("period"));
+        assertEquals(Collections.singletonList("sido-seoul-edu"), o[0].instIds);
+        assertEquals("2025-01-01", o[0].from);
+    }
+
     @Test
     public void 후속_질문에_내용어가_없고_지시어_시점어_서술어뿐이면_앞_낱말도_잇는다() throws Exception {
         ArchiveQueryIntent qi = withDict();

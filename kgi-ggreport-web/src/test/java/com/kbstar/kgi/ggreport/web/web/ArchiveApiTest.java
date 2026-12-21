@@ -11,6 +11,7 @@ import com.kbstar.kgi.ggreport.web.llm.LlmResponse;
 import com.kbstar.kgi.ggreport.web.llm.OllamaGuard;
 import com.kbstar.kgi.ggreport.web.llm.OllamaLlmClient;
 import com.kbstar.kgi.ggreport.web.llm.OllamaProperties;
+import com.kbstar.kgi.ggreport.web.service.ArchiveAiJobs;
 import com.kbstar.kgi.ggreport.web.service.ArchiveLlm;
 import com.kbstar.kgi.ggreport.web.service.ArchiveLlmOut;
 import com.kbstar.kgi.ggreport.web.service.ArchiveSearchService;
@@ -85,6 +86,7 @@ public class ArchiveApiTest {
     @Autowired private MinutesSettings minutesSettings;
     @Autowired private PrepOpenApprovalSwitch openApproval;
     @Autowired private ArchiveSearchService searchService;
+    @Autowired private ArchiveAiJobs aiJobs;
     private final ObjectMapper om = new ObjectMapper();
     private Object originalLlm;          // AI 시험이 searchService.llm 을 바꿔 끼우기 전의 원래 빈(끝낸다 에서 되돌린다)
     private int originalCooldown;
@@ -116,6 +118,8 @@ public class ArchiveApiTest {
         ReflectionTestUtils.setField(settings, "requireVerified", false);
         ReflectionTestUtils.setField(settings, "minIntervalMs", 0L);
         ReflectionTestUtils.setField(settings, "llm", false);
+        ReflectionTestUtils.setField(settings, "llmAsync", false);
+        aiJobs.setSyncForTest(false);
         if (originalLlm != null) {                                          // AI 시험이 끼운 가짜를 원래 빈으로 되돌린다
             ReflectionTestUtils.setField(searchService, "llm", originalLlm);
             ReflectionTestUtils.setField(settings, "llmCooldownSeconds", originalCooldown);
@@ -1143,6 +1147,198 @@ public class ArchiveApiTest {
 
     private static final String AI_OK = "기준금리는 2.35% 가산 0.50% 로 검토가 필요합니다";
 
+    // ── 발췌 먼저, AI 문장은 나중에(12-22) — llm-async. 시험은 작업을 호출 스레드에서 바로 돌려(@Transactional 시험의 같은 트랜잭션) 폴링 결과를 결정적으로 본다 ──
+
+    private void asyncOn() {
+        ReflectionTestUtils.setField(settings, "llmAsync", true);
+        aiJobs.setSyncForTest(true);
+    }
+
+    @Test
+    public void 비동기_AI가_성공하면_첫_응답은_발췌이고_폴링이_AI_문장을_주며_감사가_남는다() throws Exception {
+        String bid = memoFixture();
+        aiOn();
+        asyncOn();
+        aiSays(AI_OK, "S1");
+        JsonNode b = searchOk(MEMBER2, q("기준금리 확정", "MEMO"));
+        JsonNode a = b.path("answer");
+        String qid = b.path("query_id").asText();
+        assertEquals("EXTRACT", a.path("mode").asText());
+        assertFalse(a.path("ai_generated").asBoolean());
+        assertTrue(a.path("ai_pending").asBoolean());
+        assertEquals("/archive/answers/" + qid + "/ai", a.path("ai_poll").asText());
+        assertTrue(a.path("fallback_cd").isNull());
+        assertTrue(a.path("model").isNull());
+        assertEquals(ref(bid, 1), b.path("citations").get(0).path("id").asText());
+
+        MvcResult pr = read("/archive/answers/" + qid + "/ai", MEMBER2, "ask");
+        assertEquals(text(pr), 200, status(pr));
+        assertEquals("no-store", pr.getResponse().getHeader("Cache-Control"));
+        JsonNode p = json(pr);
+        assertEquals("DONE", p.path("status").asText());
+        assertEquals("SENTENCES", p.path("ai").path("kind").asText());
+        assertEquals("c1", p.path("ai").path("sentences").get(0).path("cite_ids").get(0).asText());
+        assertEquals("test-model", p.path("ai").path("model").asText());
+        assertTrue(p.path("fallback_cd").isNull());
+        assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_QUERY WHERE QUERY_ID=? AND ANSWER_MODE='LLM' AND MODEL_NAME='test-model'", qid));
+        assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='LLM_FEED' AND OUTCOME='OK' AND QUERY_ID=? AND REF_KEY=?", qid, ref(bid, 1)));
+        assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='AI_ANSWER' AND OUTCOME='OK' AND QUERY_ID=?", qid));
+        assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='CITE' AND QUERY_ID=? AND REF_KEY=?", qid, ref(bid, 1)));
+        String stored = jdbc.queryForObject("SELECT ANSWER_JSON FROM ARCHIVE_QUERY WHERE QUERY_ID=?", String.class, qid);
+        assertFalse("AI 문장 글을 저장하지 않는다", stored.contains("검토가") || stored.contains("\"text\""));
+    }
+
+    @Test
+    public void 비동기에서_모델을_부를_수_없으면_첫_응답이_LLM_OFF를_알리고_폴링은_404다() throws Exception {
+        memoFixture();
+        aiOn();
+        asyncOn();
+        when(aiClient.state()).thenReturn(OllamaGuard.State.OFF);
+        JsonNode b = searchOk(MEMBER2, q("기준금리 확정", "MEMO"));
+        assertEquals("EXTRACT", b.path("answer").path("mode").asText());
+        assertFalse(b.path("answer").path("ai_pending").asBoolean());
+        assertTrue(b.path("answer").path("ai_poll").isNull());
+        assertEquals("LLM_OFF", b.path("answer").path("fallback_cd").asText());
+        assertEquals(404, status(read("/archive/answers/" + b.path("query_id").asText() + "/ai", MEMBER2, "ask")));
+        verify(aiClient, never()).draft(any());
+    }
+
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public void 비동기_AI가_실패하면_폴링이_사유를_주고_질의_행과_감사에_남는다() throws Exception {
+        String bid = memoFixture();
+        aiOn();
+        asyncOn();
+        doThrow(new LlmCallException(LlmCallException.TIMEOUT, 0)).when(aiClient).draft(any());
+        JsonNode b = searchOk(MEMBER2, q("기준금리 확정", "MEMO"));
+        String qid = b.path("query_id").asText();
+        assertTrue(b.path("answer").path("ai_pending").asBoolean());
+        JsonNode p = json(read("/archive/answers/" + qid + "/ai", MEMBER2, "ask"));
+        assertEquals("FAILED", p.path("status").asText());
+        assertEquals("LLM_TIMEOUT", p.path("fallback_cd").asText());
+        assertTrue(p.path("ai").isNull());
+        assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_QUERY WHERE QUERY_ID=? AND ANSWER_MODE='EXTRACT' AND FALLBACK_CD='LLM_TIMEOUT'", qid));
+        assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='AI_ANSWER' AND OUTCOME='FAIL' AND QUERY_ID=?", qid));
+        assertEquals("보낸 입력은 실패해도 남는다", 1, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='LLM_FEED' AND QUERY_ID=? AND REF_KEY=?", qid, ref(bid, 1)));
+        verify(aiDrafts, times(1)).release();
+    }
+
+    @Test
+    public void 비동기_관문이_차_있으면_LLM_BUSY이고_보낸_입력_기록은_없다() throws Exception {
+        memoFixture();
+        aiOn();
+        asyncOn();
+        aiSays(AI_OK, "S1");
+        when(aiDrafts.tryGateOnly()).thenReturn(false);
+        JsonNode b = searchOk(MEMBER2, q("기준금리 확정", "MEMO"));
+        String qid = b.path("query_id").asText();
+        JsonNode p = json(read("/archive/answers/" + qid + "/ai", MEMBER2, "ask"));
+        assertEquals("FAILED", p.path("status").asText());
+        assertEquals("LLM_BUSY", p.path("fallback_cd").asText());
+        assertEquals(0, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='LLM_FEED' AND QUERY_ID=?", qid));
+        verify(aiClient, never()).draft(any());
+    }
+
+    @Test
+    public void 비동기_폴링은_본인만_보고_없는_것_남의_것_형식_오류는_같은_404이며_헤더가_없으면_401이다() throws Exception {
+        memoFixture();
+        aiOn();
+        asyncOn();
+        aiSays(AI_OK, "S1");
+        String qid = searchOk(MEMBER2, q("기준금리 확정", "MEMO")).path("query_id").asText();
+        String path = "/archive/answers/" + qid + "/ai";
+        assertEquals(200, status(read(path, MEMBER2, "ask")));
+        MvcResult other = read(path, LEAD2, "ask");
+        assertEquals(404, status(other));
+        MvcResult missing = read("/archive/answers/0000000000000000/ai", MEMBER2, "ask");
+        assertEquals(404, status(missing));
+        assertEquals("남의 것과 없는 것의 응답이 같다", text(missing), text(other));
+        assertEquals(404, status(read("/archive/answers/not-a-qid/ai", MEMBER2, "ask")));
+        assertEquals(401, status(read(path, null, "ask")));
+    }
+
+    @Test
+    public void 비동기_AI_문장의_내부_표식은_지우고_칩_번호는_그대로다() throws Exception {
+        memoFixture();
+        aiOn();
+        asyncOn();
+        aiSays(AI_OK + " (S1)", "S1");
+        String qid = searchOk(MEMBER2, q("기준금리 확정", "MEMO")).path("query_id").asText();
+        JsonNode s = json(read("/archive/answers/" + qid + "/ai", MEMBER2, "ask")).path("ai").path("sentences").get(0);
+        assertEquals(AI_OK, s.path("text").asText());
+        assertEquals("c1", s.path("cite_ids").get(0).asText());
+    }
+
+    @Test
+    public void 동기와_비동기_모두_원문에_없는_단정어_문장은_버린다() throws Exception {
+        memoFixture();
+        aiOn();
+        aiSays("기준금리는 2.35% 가산 0.50% 로 승인되었습니다", "S1");   // '승인'은 머리(세트 이름 '시험 승인안')에만 — 서울시교육청 실측형
+        JsonNode sync = searchOk(MEMBER2, q("기준금리 확정", "MEMO"));
+        assertEquals("EXTRACT", sync.path("answer").path("mode").asText());
+        assertEquals("UNGROUNDED", sync.path("answer").path("fallback_cd").asText());
+        간격_상태를_비운다();
+        asyncOn();
+        String qid = searchOk(MEMBER2, q("기준금리 확정", "MEMO")).path("query_id").asText();
+        JsonNode p = json(read("/archive/answers/" + qid + "/ai", MEMBER2, "ask"));
+        assertEquals("FAILED", p.path("status").asText());
+        assertEquals("UNGROUNDED", p.path("fallback_cd").asText());
+        assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='AI_ANSWER' AND OUTCOME='FAIL' AND QUERY_ID=?", qid));
+    }
+
+    @Test
+    public void 비동기_작업이_결과_감사_전에_예외를_던지면_LLM_ERROR와_AI_ANSWER_FAIL을_남긴다() throws Exception {
+        memoFixture();
+        aiOn();
+        asyncOn();
+        aiSays(AI_OK, "S1");
+        when(aiDrafts.tryGateOnly()).thenThrow(new IllegalStateException("가상 내부 오류"));   // run() 의 try 밖 — call() 밖으로 샌다
+        String qid = searchOk(MEMBER2, q("기준금리 확정", "MEMO")).path("query_id").asText();
+        MvcResult pr = read("/archive/answers/" + qid + "/ai", MEMBER2, "ask");
+        JsonNode p = json(pr);
+        assertEquals("FAILED", p.path("status").asText());
+        assertEquals("LLM_ERROR", p.path("fallback_cd").asText());
+        assertFalse(text(pr).contains("가상 내부 오류"));
+        assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_QUERY WHERE QUERY_ID=? AND ANSWER_MODE='EXTRACT' AND FALLBACK_CD='LLM_ERROR'", qid));
+        assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='AI_ANSWER' AND OUTCOME='FAIL' AND QUERY_ID=?", qid));
+        assertEquals("모델에 보내기 전 실패 — 보낸 기록 없음", 0, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='LLM_FEED' AND QUERY_ID=?", qid));
+    }
+
+    @Test
+    public void 비동기_폴링은_PENDING이면_접근_이력을_남기지_않고_DONE과_404는_남긴다() throws Exception {
+        memoFixture();
+        aiOn();
+        asyncOn();
+        aiSays(AI_OK, "S1");
+        String qid = searchOk(MEMBER2, q("기준금리 확정", "MEMO")).path("query_id").asText();
+        String path = "/archive/answers/" + qid + "/ai";
+        String sql = "SELECT COUNT(*) FROM ACCESS_LOG WHERE EVENT_TYPE='API' AND REQ_PATH=?";
+        Object job = ReflectionTestUtils.invokeMethod(aiJobs, "get", qid);
+        Object done = ReflectionTestUtils.getField(job, "result");
+        ReflectionTestUtils.setField(job, "result", null);   // 진행 중으로 되돌린다
+        assertEquals("PENDING", json(read(path, MEMBER2, "ask")).path("status").asText());
+        assertEquals("PENDING 폴링은 남기지 않는다", 0, count(sql, path));
+        ReflectionTestUtils.setField(job, "result", done);
+        assertEquals("DONE", json(read(path, MEMBER2, "ask")).path("status").asText());
+        assertEquals(1, count(sql, path));
+        String missing = "/archive/answers/0000000000000000/ai";
+        int before = count(sql, missing);
+        assertEquals(404, status(read(missing, MEMBER2, "ask")));
+        assertEquals(before + 1, count(sql, missing));
+    }
+
+    @Test
+    public void llm_async가_꺼져_있으면_첫_응답이_예전처럼_LLM_답이고_ai_pending은_거짓이다() throws Exception {
+        memoFixture();
+        aiOn();
+        aiSays(AI_OK, "S1");
+        JsonNode a = searchOk(MEMBER2, q("기준금리 확정", "MEMO")).path("answer");
+        assertEquals("LLM", a.path("mode").asText());
+        assertTrue(a.path("ai_generated").asBoolean());
+        assertFalse(a.path("ai_pending").asBoolean());
+        assertTrue(a.path("ai_poll").isNull());
+    }
+
     @Test
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void AI_답이_검증을_통과하면_LLM_답이고_입력_기록이_남고_문장은_저장되지_않으며_다시_열면_발췌다() throws Exception {
@@ -1580,6 +1776,8 @@ public class ArchiveApiTest {
         assertTrue("CLARIFY".equals(a.path("answer").path("mode").asText()) || "NOT_FOUND".equals(a.path("answer").path("mode").asText()));
         if (a.has("clarify")) {
             assertEquals("UNMATCHED_INSTITUTION", a.path("clarify").path("reason").asText());
+            String rt = a.path("clarify").path("reason_text").asText();
+            assertTrue(rt, rt.contains("'과 같은 이름의 기관") && !rt.contains("'와 같은"));
         }
     }
 
@@ -2047,6 +2245,89 @@ public class ArchiveApiTest {
         JsonNode off = ask(MEMBER2, "서울특별시 노원구 가산금리 왜 바뀌었어");
         assertEquals("NOT_FOUND", off.path("answer").path("mode").asText());
         assertTrue("기록 없음에는 LLM_OFF 를 붙이지 않는다", off.path("answer").path("fallback_cd").isNull());
+    }
+
+    @Test
+    public void C16_비동기_변경_이유는_첫_응답이_서버_요약이고_폴링이_AI_요약_한_줄을_주며_감사가_남는다() throws Exception {
+        changeFixture(true);
+        int oldTop = topOn();
+        try {
+            aiOn();
+            asyncOn();
+            aiSays(AI_SUM, "S2", "S4");
+            JsonNode a = ask(MEMBER2, "서울특별시 노원구 가산금리 왜 바뀌었어");
+            String qid = a.path("query_id").asText();
+            assertEquals("EXTRACT", a.path("answer").path("mode").asText());
+            assertEquals("CHANGE_REASON", a.path("answer").path("format").asText());
+            assertTrue(a.path("answer").path("ai_pending").asBoolean());
+            assertEquals("/archive/answers/" + qid + "/ai", a.path("answer").path("ai_poll").asText());
+            assertFalse(a.path("answer").path("ai_generated").asBoolean());
+            assertTrue(a.path("answer").path("model").isNull());
+            assertTrue(a.path("answer").path("fallback_cd").isNull());
+            JsonNode first = section(a, "REASON").path("lines").get(0);
+            assertEquals("SUMMARY", first.path("type").asText());
+            assertTrue(first.path("text").asText().contains("0.13%p → 0.11%p → 0.12%p"));
+            assertFalse(first.path("ai_generated").asBoolean());
+            assertEquals(4, section(a, "EVIDENCE").path("table").path("rows").size());
+
+            JsonNode p = json(read("/archive/answers/" + qid + "/ai", MEMBER2, "ask"));
+            assertEquals("DONE", p.path("status").asText());
+            assertEquals("SUMMARY", p.path("ai").path("kind").asText());
+            assertEquals(AI_SUM, p.path("ai").path("summary").path("text").asText());
+            assertEquals(2, p.path("ai").path("summary").path("cite_ids").size());
+            assertEquals("test-model", p.path("ai").path("model").asText());
+            assertEquals(AI_SUM, p.path("ai").path("sentences").get(0).path("text").asText());
+            assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_QUERY WHERE QUERY_ID=? AND ANSWER_MODE='EXTRACT' AND MODEL_NAME='test-model' AND FALLBACK_CD IS NULL", qid));
+            assertEquals(4, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='LLM_FEED' AND OUTCOME='OK' AND QUERY_ID=?", qid));
+            assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='AI_ANSWER' AND OUTCOME='OK' AND QUERY_ID=?", qid));
+            String stored = jdbc.queryForObject("SELECT ANSWER_JSON FROM ARCHIVE_QUERY WHERE QUERY_ID=?", String.class, qid);
+            assertFalse("AI 문장은 저장하지 않는다", stored.contains("절충안으로 바뀌었습니다"));
+            assertEquals(404, status(read("/archive/answers/" + qid + "/ai", LEAD2, "ask")));   // 남의 것은 404
+
+            간격_상태를_비운다();
+            JsonNode again = json(read("/archive/queries/" + qid, MEMBER2, "history_open"));   // 다시 열기는 서버 요약, 모델 재호출 없음
+            assertFalse(again.toString().contains("절충안으로 바뀌었습니다"));
+            verify(aiClient, times(1)).draft(any());
+        } finally {
+            ReflectionTestUtils.setField(settings, "llmTop", oldTop);
+        }
+    }
+
+    @Test
+    public void C17_비동기_변경_이유에서_AI_요약이_검증에_걸리면_폴링은_UNGROUNDED이고_틀은_그대로이며_보낸_기록과_FAIL이_남는다() throws Exception {
+        changeFixture(true);
+        int oldTop = topOn();
+        try {
+            aiOn();
+            asyncOn();
+            aiSays("가산금리는 0.13%p에서 협의해 0.99%p 절충안으로 바뀌었습니다", "S2", "S4");
+            JsonNode a = ask(MEMBER2, "서울특별시 노원구 가산금리 왜 바뀌었어");
+            String qid = a.path("query_id").asText();
+            JsonNode p = json(read("/archive/answers/" + qid + "/ai", MEMBER2, "ask"));
+            assertEquals("FAILED", p.path("status").asText());
+            assertEquals("UNGROUNDED", p.path("fallback_cd").asText());
+            assertTrue(p.path("ai").isNull());
+            assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_QUERY WHERE QUERY_ID=? AND ANSWER_MODE='EXTRACT' AND FALLBACK_CD='UNGROUNDED'", qid));
+            assertEquals(4, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='LLM_FEED' AND QUERY_ID=?", qid));
+            assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='AI_ANSWER' AND OUTCOME='FAIL' AND QUERY_ID=?", qid));
+        } finally {
+            ReflectionTestUtils.setField(settings, "llmTop", oldTop);
+        }
+    }
+
+    @Test
+    public void C15_비동기에서_모델을_부를_수_없으면_변경_이유_첫_응답이_LLM_OFF를_알리고_폴링은_404이며_모델을_부르지_않는다() throws Exception {
+        changeFixture(true);
+        aiOn();
+        asyncOn();
+        when(aiClient.state()).thenReturn(OllamaGuard.State.OFF);
+        JsonNode a = ask(MEMBER2, "서울특별시 노원구 가산금리 왜 바뀌었어");
+        assertEquals("CHANGE_REASON", a.path("answer").path("format").asText());
+        assertFalse(a.path("answer").path("ai_pending").asBoolean());
+        assertTrue(a.path("answer").path("ai_poll").isNull());
+        assertEquals("LLM_OFF", a.path("answer").path("fallback_cd").asText());
+        assertEquals(404, status(read("/archive/answers/" + a.path("query_id").asText() + "/ai", MEMBER2, "ask")));
+        verify(aiClient, never()).draft(any());
     }
 
     @Test

@@ -80,7 +80,7 @@
 
   // ── 질문·거르기 ─────────────────────────────────────────────────────
   archive.canAsk = function (st) {
-    if (!st || st.sending) return false;
+    if (!st || st.sending || st.aiBusy) return false;   // aiBusy: AI 가 답을 쓰는 동안(폴링 중)은 새 질문을 보내지 않는다
     const n = str(st.text).trim().length;
     return n >= 1 && n <= archive.QUESTION_MAX;
   };
@@ -446,8 +446,10 @@
       }
       flush();
       if (l.type === 'NOTE') { html += '<p class="cr-note">' + esc(l.text) + '</p>'; return; }
-      const tag = l.ai_generated ? '<span class="tg tg-mode" aria-label="AI가 기록을 요약한 문장, 출처를 눌러 원문을 확인하세요">AI 요약</span>' : '';
-      html += '<p class="cr-sum">' + tag + sentenceHtml(l) + (chips ? ' <span class="ar-chips">' + chips + '</span>' : '') + '</p>';
+      const mdl = str(l.model).trim();   // 폴링으로 끼운 AI 요약 줄만 모델명을 가진다(서버 동기 줄은 없음 → title 없음, 기존 그대로)
+      const tag = l.ai_generated ? '<span class="tg tg-mode" aria-label="AI가 기록을 요약한 문장, 출처를 눌러 원문을 확인하세요"' + (mdl ? ' title="' + esc(mdl) + '"' : '') + '>AI 요약</span>' : '';
+      html += '<p class="cr-sum">' + tag + sentenceHtml(l) + (chips ? ' <span class="ar-chips">' + chips + '</span>' : '') + '</p>' +
+        (typeof l.ai_wait_ms === 'number' ? archive.aiPendingHtml(l.ai_wait_ms) : '');   // 대기 줄은 요약 줄 바로 아래(기존 .ar-aiw)
     });
     flush();
     return html;
@@ -665,6 +667,126 @@
     return null;
   };
   function clearWait() { if (waitTimer) { clearInterval(waitTimer); waitTimer = 0; } }
+
+  // ── 발췌 먼저, AI 문장 나중(12-22) ────────────────────────────────────
+  // 서버가 answer.ai_pending=true 로 첫 응답(발췌)을 주면, 같은 카드 안에 대기 줄을 두고 answer.ai_poll 을 2초마다 GET 한다.
+  archive.AI_POLL_MS = 2000;
+  archive.AI_POLL_MAX_MS = 130000;   // 서버 AI 마감 60초(상한 120초) + 여유. 넘으면 조용히 그만둔다
+  archive.AI_TICK_MS = 1000;
+  archive.AI_DONE_LIVE = 'AI 요약이 도착했습니다';
+  archive.AI_POLL_RE = /^\/archive\/answers\/[A-Za-z0-9_-]+\/ai$/;   // 서버가 준 주소라도 이 모양만 부른다
+  // 대기 줄 글: 10초 전에는 초 없이, 10초부터는 기존 waitText 의 'AI가 답을 쓰는 중… n초'.
+  archive.aiWaitText = function (ms) {
+    const n = Number(ms) || 0;
+    return n < archive.LONG_MS ? 'AI가 답을 쓰는 중…' : archive.waitText(n, true);
+  };
+  archive.aiPendingHtml = function (ms) {
+    return '<p class="ar-aiw" aria-busy="true">' + esc(archive.aiWaitText(ms)) + '</p>';
+  };
+  // 변경 이유 답 resp 에서 sections REASON 의 첫 SUMMARY 줄만 patch 로 덮은 복사본. 원본은 건드리지 않는다.
+  // 변경 이유 답이 아니거나 그런 줄이 없으면 null(호출쪽이 예전 방식 — 답 끝 대기 줄 — 으로 돌아간다).
+  archive.crMarkSummary = function (resp, patch) {
+    const a = (resp && resp.answer) || {};
+    if (!isChangeReason(a)) return null;
+    let hit = false;
+    const secs = a.sections.map(function (sec) {
+      if (hit || !sec || sec.key !== 'REASON' || !Array.isArray(sec.lines)) return sec;
+      const lines = sec.lines.map(function (l) {
+        if (hit || !l || l.type !== 'SUMMARY') return l;
+        hit = true;
+        return Object.assign({}, l, patch);
+      });
+      return hit ? Object.assign({}, sec, { lines: lines }) : sec;
+    });
+    return hit ? Object.assign({}, resp, { answer: Object.assign({}, a, { sections: secs }) }) : null;
+  };
+  // 한 턴의 답 HTML — 변경 이유 답이면 AI 요약 치환·대기 줄을 SUMMARY 줄에 붙이고, 아니면 기존 모양(답 + 끝 대기 줄).
+  archive.aiTurnAnswerHtml = function (t, openRid, noPick) {
+    let r = t.resp;
+    let inline = false;
+    if (t.aiSum) {
+      const m = archive.crMarkSummary(r, { text: t.aiSum.text, cite_ids: t.aiSum.cite_ids, ai_generated: true, ai_estimate: t.aiSum.ai_estimate, model: t.aiSum.model });
+      if (m) r = m;
+    } else if (t.aiPending) {
+      const m = archive.crMarkSummary(r, { ai_wait_ms: Date.now() - (t.aiAt || Date.now()) });
+      if (m) { r = m; inline = true; }
+    }
+    return archive.answerHtml(r, openRid, noPick) + (t.aiPending && !inline ? archive.aiPendingHtml(Date.now() - (t.aiAt || Date.now())) : '');
+  };
+  // 폴링 DONE 응답의 ai({sentences, model, ai_estimate_inputs})를 LLM 답 모양으로 바꿔 기존 answerHtml 에 태운다.
+  // 해석·알림·건수·되물음은 발췌 쪽에 이미 있으므로 이 블록에서는 뺀다(이름표 + 문장 + 출처 칩만).
+  archive.aiAddHtml = function (resp, add, openRid) {
+    if (!add || !Array.isArray(add.sentences) || !add.sentences.length) return '';
+    const r = resp || {};
+    const a = Object.assign({}, r.answer, { mode: 'LLM', format: null, sections: null, sentences: add.sentences, model: str(add.model),
+      ai_estimate_inputs: add.ai_estimate_inputs === true, interpretation: null, notice: null, message: null, fallback_cd: null });
+    return '<div class="ar-ai">' + archive.answerHtml(Object.assign({}, r, { answer: a, counts: null }), openRid || '', true) + '</div>';
+  };
+  let aiSeq = 0, aiPollTimer = 0, aiTickTimer = 0;
+  // 폴링·대기 줄을 모두 거둔다(새 질문·새 대화·질문 기록 열기·화면 이동·계정 전환·끝났을 때). 늦게 온 응답은 aiSeq 로 버려진다.
+  function stopAi() {
+    aiSeq += 1;
+    if (aiPollTimer) { clearTimeout(aiPollTimer); aiPollTimer = 0; }
+    if (aiTickTimer) { clearInterval(aiTickTimer); aiTickTimer = 0; }
+    if (S) S.turns.forEach(function (t) { t.aiPending = false; });
+    syncSend();   // 잠금(aiBusy)은 aiPending 에서 나오므로 여기서 풀리고, 보내기 단추를 다시 그린다
+  }
+  // AI 가 답을 쓰는 중(대기 줄이 떠 있는 동안 = 폴링 중)인가. 새 질문을 막는 잠금이다.
+  function aiBusy(st) { return !!(st && st.turns && st.turns.some(function (t) { return t.aiPending === true; })); }
+  function startAi(st, turn) {
+    const a = (turn.resp && turn.resp.answer) || {};
+    const url = str(a.ai_poll);
+    if (a.ai_pending !== true || !archive.AI_POLL_RE.test(url)) return;
+    stopAi();
+    const my = aiSeq;
+    turn.aiPending = true; turn.aiAt = Date.now();
+    aiTickTimer = setInterval(function () {
+      if (S !== st || my !== aiSeq || !turn.aiPending) return;
+      const log = el('ar-log');
+      const w = log && log.querySelector ? log.querySelector('.ar-aiw') : null;
+      if (w) w.textContent = archive.aiWaitText(Date.now() - turn.aiAt);   // 글자만 바꾼다 — aria-live 없음
+    }, archive.AI_TICK_MS);
+    function again() { aiPollTimer = setTimeout(step, archive.AI_POLL_MS); }
+    function step() {
+      aiPollTimer = 0;
+      if (S !== st || my !== aiSeq) return;
+      if (Date.now() - turn.aiAt >= archive.AI_POLL_MAX_MS) { stopAi(); paintLog(); return; }   // 한도: 조용히 대기 줄만 내린다
+      api('GET', url, archive.BTN.ask).then(function (r) {
+        if (S !== st || my !== aiSeq) return;
+        const d = r.ok && r.data && typeof r.data === 'object' ? r.data : null;
+        if (d && d.status === 'PENDING') { again(); return; }
+        if (d && d.status === 'DONE' && d.ai && d.ai.kind === 'SUMMARY') {
+          // 변경 이유 틀의 요약 한 줄 — 답 아래에 덧붙이지 않고 SUMMARY 줄을 바꿔 끼운다(sentences 에도 같은 줄이 있어 kind 로 먼저 가른다).
+          stopAi();
+          const sm = d.ai.summary;
+          if (sm && typeof sm.text === 'string' && sm.text.trim() && archive.crMarkSummary(turn.resp, {})) {
+            turn.aiSum = { text: sm.text, cite_ids: Array.isArray(sm.cite_ids) ? sm.cite_ids : [], ai_estimate: sm.ai_estimate === true, model: str(d.ai.model) };
+            st.aiOn = true;
+            paintLog(); live(archive.AI_DONE_LIVE);
+          } else {
+            paintLog();   // 모양이 어긋나면 서버 요약 그대로, 대기 줄만 내린다
+          }
+          return;
+        }
+        if (d && d.status === 'DONE' && d.ai && Array.isArray(d.ai.sentences) && d.ai.sentences.length) {
+          stopAi();
+          turn.aiAdd = { sentences: d.ai.sentences, model: d.ai.model, ai_estimate_inputs: d.ai.ai_estimate_inputs };
+          st.aiOn = true;
+          paintLog(); live(archive.AI_DONE_LIVE);
+          return;
+        }
+        if (d && d.status === 'FAILED') {
+          stopAi();
+          if (archive.aiStatus(d.fallback_cd)) st.aiCode = str(d.fallback_cd);   // 모르는 코드면 띠 없이 발췌만
+          paintLog(); paintAiBand();
+          return;
+        }
+        if (r.status === 0 || r.status === 429 || r.status >= 500) { again(); return; }   // 일시 오류는 한도까지 다시
+        stopAi(); paintLog();   // 404(없음·만료·꺼짐)·401·403·모르는 응답: 조용히 표시만 내린다
+      });
+    }
+    again();
+  }
   function el(id) { return typeof document !== 'undefined' ? document.getElementById(id) : null; }
   function whoNow() { try { return String((root.store.loadSession() || {}).emp || ''); } catch (e) { return ''; } }
   function serverOk() { try { return !!(root.store && root.store.isServerMode()) && !!whoNow(); } catch (e) { return false; } }
@@ -747,7 +869,7 @@
     const lastIdx = S.turns.length - 1;
     log.innerHTML = S.turns.map(function (t, i) {
       return '<div class="ar-q">' + esc(t.q) + '</div>' + (t.resp ? archive.followNoteHtml(t.resp) + archive.intentHtml(t.resp.intent, archive.inheritedDims(t.resp), !!(t.resp.answer && t.resp.answer.mode === 'CLARIFY')) : '') +
-        (t.resp ? '<div class="ar-a">' + archive.answerHtml(t.resp, S.rid, i !== lastIdx || !!t.reopened) + '</div>' : '<div class="ar-a ar-wait" aria-busy="true">' + esc(archive.waitText(Date.now() - (t.at || Date.now()), S.aiOn)) + '</div>');
+        (t.resp ? '<div class="ar-a">' + (t.aiAdd ? archive.aiAddHtml(t.resp, t.aiAdd, S.rid) : '') + archive.aiTurnAnswerHtml(t, S.rid, i !== lastIdx || !!t.reopened) + '</div>' : '<div class="ar-a ar-wait" aria-busy="true">' + esc(archive.waitText(Date.now() - (t.at || Date.now()), S.aiOn)) + '</div>');
     }).join('');
     log.scrollTop = log.scrollHeight;
     // 새 답이 길어도 머리가 보이게 마지막 답 칸을 화면 안으로(움직임 줄이기 설정이면 즉시).
@@ -781,7 +903,7 @@
     const b = el('ar-send'), i = el('ar-input');
     const off = !!(S && S.off);
     if (i) i.disabled = off;
-    if (b && i) b.disabled = off || !archive.canAsk({ text: i.value, sending: !!(S && S.sending) });
+    if (b && i) b.disabled = off || !archive.canAsk({ text: i.value, sending: !!(S && S.sending), aiBusy: aiBusy(S) });
   }
   // 질문 기록·예시 질문의 404 를 합쳐 '쓸 수 없음'을 정한다(한쪽이라도 404면 켜짐, 둘 다 404가 아니면 정상 복귀). 바뀌었으면 화면 전체를 다시 그리고 true.
   // 500·네트워크 오류(status 0)는 404 가 아니므로 여기서 켜지지 않는다 — 기존 '불러오지 못했습니다'+다시 불러오기 그대로.
@@ -859,10 +981,10 @@
 
   // pick: 후보 기관 단추로 되물음에 답할 때 { id, name } — 질문은 기관 이름, 입력칸은 건드리지 않는다.
   function ask(button, pick) {
-    if (!S || S.sending || S.off) return;
+    if (!S || S.sending || S.off || aiBusy(S)) return;   // AI 가 답을 쓰는 동안(폴링 중)에는 새 질문을 보내지 않는다 — [새 대화]만 끊을 수 있다
     const input = el('ar-input');
     const q = pick ? str(pick.name).trim() : input.value.trim();
-    if (!archive.canAsk({ text: q, sending: S.sending })) { syncSend(); return; }
+    if (!archive.canAsk({ text: q, sending: S.sending, aiBusy: false })) { syncSend(); return; }
     if (!serverOk()) { msg(archive.errorText(0, ''), true); return; }
     // 같은 브라우저 다른 탭에서 사번이 바뀌었으면(mount 는 탭을 옮길 때만 돈다) 앞 사번의 대화를 비우고 follow_of 없이 보낸다 — 아니면 매번 404 로 막힌다.
     if (S.who !== whoNow()) {
@@ -873,6 +995,7 @@
       loadPresets(archive.BTN.newChat);
     }
     msg('', false); fmsg(''); live(''); clearAiBand();
+    stopAi();   // 새 질문: 앞 답의 AI 폴링·대기 줄을 거둔다(앞 답은 발췌만 남는다)
     const st = S, my = ++seq;
     const isPreset = button === archive.BTN.preset;
     const prev = S.turns[S.turns.length - 1];
@@ -912,6 +1035,7 @@
         st.aiCode = a.mode === 'EXTRACT' && archive.aiStatus(a.fallback_cd) ? str(a.fallback_cd) : '';   // 가장 최근 답만
         const on = archive.aiOnOf(a);
         if (on !== null) st.aiOn = on;   // 모르는 답(DEMO 등)은 앞서 안 값을 지키고, 새 대화에서도 유지한다
+        startAi(st, turn);               // ai_pending 이면 대기 줄 + 폴링(아니면 아무 일 없음)
         paintLog(); paintHist(); syncSend(); paintAiBand();
         live(archive.liveText(r.data));
         loadHist();
@@ -928,7 +1052,7 @@
   function openQuery(qid) {
     if (!S || !qid || S.sending || S.off) return;
     const st = S, my = ++seq;
-    clearWait();
+    clearWait(); stopAi();
     msg('', false); fmsg(''); live(''); clearAiBand();
     api('GET', '/archive/queries/' + encodeURIComponent(qid), archive.BTN.histOpen).then(function (r) {
       if (S !== st || my !== seq) return;
@@ -942,7 +1066,7 @@
 
   function newChat() {
     if (!S || S.off) return;
-    seq += 1; recSeq += 1; clearWait();
+    seq += 1; recSeq += 1; clearWait(); stopAi();
     S.turns = []; S.qid = ''; S.sending = false; S.side = null; S.rid = ''; S.opener = null; S.presetId = ''; S.aiCode = '';
     const i = el('ar-input'); if (i) i.value = '';
     msg('', false); fmsg(''); live('');
@@ -968,11 +1092,11 @@
       if (hi) { openQuery(hi.getAttribute('data-qid')); return; }
       const pick = t.closest('.ar-pick');
       if (pick) {
-        if (S && !S.sending) ask(archive.BTN.ask, { id: pick.getAttribute('data-inst') || '', name: pick.getAttribute('data-name') || '' });
+        if (S && !S.sending && !aiBusy(S)) ask(archive.BTN.ask, { id: pick.getAttribute('data-inst') || '', name: pick.getAttribute('data-name') || '' });
         return;
       }
       const pre = t.closest('.ar-pre');
-      if (pre && S && !S.sending) {
+      if (pre && S && !S.sending && !aiBusy(S)) {
         S.presetId = pre.getAttribute('data-pid') || '';
         el('ar-input').value = pre.getAttribute('data-q') || '';
         ask(archive.BTN.preset);
@@ -1007,7 +1131,7 @@
     if (isNew) {   // 다른 사람으로 바뀌었으면 앞 사람의 질문·답·패널을 버린다
       S = freshState(who);
       const i = el('ar-input'); if (i) i.value = '';
-      recSeq += 1; seq += 1;
+      recSeq += 1; seq += 1; stopAi();
       fmsg(''); live('');
     }
     wire();
@@ -1020,7 +1144,7 @@
   // 다른 탭으로 옮길 때: 날아가는 요청·패널 열기만 무효로 만들고 대화·패널·DOM 은 그대로 둔다(돌아오면 이어 보인다).
   // 사람이 바뀌었으면 mount 의 전환 감지가 폐기한다. 로그아웃·계정 전환은 forget 이 비운다.
   archive.unmount = function () {
-    seq += 1; recSeq += 1; clearWait();
+    seq += 1; recSeq += 1; clearWait(); stopAi();
     if (!S) return;
     // 무효가 된 요청은 sending·'찾는 중' 줄·'불러오는 중' 패널을 풀어 주지 못하므로 여기서 거둔다(돌아와 멈춘 채로 보이지 않게).
     S.sending = false;
@@ -1030,7 +1154,7 @@
   };
   // 로그아웃·계정 전환: 앞 사람의 질문·답·패널을 상태와 숨은 DOM 에서 모두 거두고, 날아가는 요청·패널 열기는 무효로 만든다.
   archive.forget = function () {
-    seq += 1; recSeq += 1; clearWait();
+    seq += 1; recSeq += 1; clearWait(); stopAi();
     S = null;
     paintAiBand();
     ['ar-log', 'ar-side', 'ar-hist', 'ar-presets'].forEach(function (id) { const n = el(id); if (n) n.innerHTML = ''; });

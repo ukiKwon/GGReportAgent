@@ -113,8 +113,8 @@ test('app.js: showSoon이 사전준비·현황판 분기를 처리하고, 시작
   const iFnDrop = APP_SRC.indexOf('root.nav.dropSeedTab(', iFn);
   assert.ok(iFn > 0 && iFnDrop > iFn);
   assert.ok(/function dropSeedIfHomed\(\) \{\s*if \(!navSeedId \|\| navActiveId === navSeedId\) return;/.test(APP_SRC));
-  // 주소가 연 화면(held)에서도 경과 팝업보다 먼저 시드 탭을 걷는다(새로고침 때 '예상 공고현황' 탭이 남던 버그)
-  assert.ok(/if \(held\) \{ pendingHome = false; dropSeedIfHomed\(\); ensureHomeTab\(\); flushOverdue\(\); \} else applyHome\(settled\);/.test(APP_SRC));
+  // 주소가 연 화면(held)에서도 경과 팝업보다 먼저 시드 탭을 걷는다(새로고침 때 '예상 공고현황' 탭이 남던 버그) (12-22: 첫 화면이 시작 화면·입찰 공고 현황일 때만 바로 띄운다)
+  assert.ok(/if \(held\) \{ pendingHome = false; dropSeedIfHomed\(\); ensureHomeTab\(\); if \(isOverdueScreen\(navActiveId\)\) flushOverdue\(\); \} else applyHome\(settled\);/.test(APP_SRC));
   // 시작화면 탭(맨 앞 고정)은 주소·사용자 이동으로 시작화면이 안 열려도 늘 있다 — 활성은 옮기지 않는다
   assert.ok(/function ensureHomeTab\(\) \{/.test(APP_SRC));
   assert.ok(APP_SRC.indexOf('root.nav.openTab(navTabs, item, navActiveId, undefined, hid)', APP_SRC.indexOf('function ensureHomeTab')) > 0);

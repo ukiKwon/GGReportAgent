@@ -36,7 +36,7 @@ import java.util.regex.Pattern;
  * 검증을 통과한 문장 0개 → UNGROUNDED. 동시 1건 관문은 대본 초안({@link ScriptDraftService})과 같은 것을 쓰고 쿨다운은 따로 둔다(security M-6).
  *
  * <p>프롬프트: 지시는 system, 자료는 user. 자료는 대괄호 전각·구분 표식 무력화·요청마다 난수 표지(security M-4). 프롬프트·질문·응답 본문은 로그에 남기지 않는다.
- * 문장은 서버가 검증한다 — 출처 번호가 입력 범위 안, 숫자 집합이 인용 본문에 있음, 질문·본문 틀 낱말이 아닌 내용어가 인용 본문 자유 글에 있음, 시점 낱말(작년·올해·연도)이 있는 문장은 그 해가 인용 본문에 연도 숫자로 있거나 약정 시작 연도와 맞음, 본문에 없는 부정 표지(않·없·아니·못·미…)가 든 문장은 버림. [AI 추정] 표시는 모델이 아니라 서버가 붙인다.
+ * 문장은 서버가 검증한다 — 출처 번호가 입력 범위 안, 숫자 집합이 인용 본문에 있음, 질문·본문 틀 낱말이 아닌 내용어가 인용 본문 자유 글에 있음, 시점 낱말(작년·올해·연도)이 있는 문장은 그 해가 인용 본문에 연도 숫자로 있거나 약정 시작 연도와 맞음, 본문에 없는 부정 표지(않·없·아니·못·미…)가 든 문장은 버림. 문장 속 '(S2)'·'[S1]' 표식은 지우고(출처는 sources 로 잇는다), 인용 원문에 없는 단정어(결정·승인·확정·인상·인하·선정 — 금고 약정만 인용하면 선정·확정·결정 면제)나 %p↔% 단위 바꿈이 든 문장은 버림(12-22 실측). [AI 추정] 표시는 모델이 아니라 서버가 붙인다.
  */
 @Service
 public class ArchiveLlm {
@@ -177,8 +177,8 @@ public class ArchiveLlm {
         final Set<String> periodYears = new LinkedHashSet<String>();
         /** 금고 약정 줄의 통화 구분(원화·외화) — 키가 없으면 모름. */
         final Map<String, String> curOf = new HashMap<String, String>();
-        /** 검증에서 버린 문장 수(사유별, 본문 없음): 0 형식·표식 1 출처 2 숫자 3 내용어 4 은행 5 시점 6 통화 */
-        final int[] drops = new int[7];
+        /** 검증에서 버린 문장 수(사유별, 본문 없음): 0 형식·표식 1 출처 2 숫자 3 내용어 4 은행 5 시점 6 통화 7 부정 8 뜻(단정어·%p 단위) */
+        final int[] drops = new int[9];
     }
 
     private final ObjectProvider<OllamaLlmClient> ollama;
@@ -218,6 +218,18 @@ public class ArchiveLlm {
     Out summarize(String empNo, String question, List<String> qExcluded, List<Source> ranked, Collection<String> bankNames,
                   java.time.LocalDate today) {
         return run(empNo, question, qExcluded, ranked, bankNames, today, null, null, SUMMARY_SYSTEM, SUMMARY_SENT_MAX);
+    }
+
+    /** 모델을 부를 수 없는 사유(LLM_OFF·LLM_MODEL_DENIED), 부를 수 있으면 null. 호출·쿨다운·관문을 건드리지 않는다. */
+    String gateReason() {
+        OllamaLlmClient c = ollama.getIfAvailable();
+        if (c == null || c.state() != OllamaGuard.State.READY) {
+            return "LLM_OFF";
+        }
+        if (!settings.getLlmModel().isEmpty() && c.resolve(settings.getLlmModel()) == null) {
+            return "LLM_MODEL_DENIED";
+        }
+        return null;
     }
 
     private Out run(String empNo, String question, List<String> qExcluded, List<Source> ranked, Collection<String> bankNames,
@@ -269,8 +281,8 @@ public class ArchiveLlm {
             LlmResponse<ArchiveLlmOut> r = model == null ? c.draft(req) : c.draft(model, req);
             List<Line> ok = validate(r.getValue(), pr, qExcluded, sentMax);
             int nSent = r.getValue() == null || r.getValue().sentences == null ? 0 : r.getValue().sentences.size();
-            LOG.info("archive-llm verdict sentences={} kept={} drop-form={} drop-src={} drop-num={} drop-overlap={} drop-bank={} drop-time={} drop-cur={}",
-                    nSent, ok.size(), pr.drops[0], pr.drops[1], pr.drops[2], pr.drops[3], pr.drops[4], pr.drops[5], pr.drops[6]);   // 수만 — 문장·질문 없음
+            LOG.info("archive-llm verdict sentences={} kept={} drop-form={} drop-src={} drop-num={} drop-overlap={} drop-bank={} drop-time={} drop-cur={} drop-neg={} drop-meaning={}",
+                    nSent, ok.size(), pr.drops[0], pr.drops[1], pr.drops[2], pr.drops[3], pr.drops[4], pr.drops[5], pr.drops[6], pr.drops[7], pr.drops[8]);   // 수만 — 문장·질문 없음
             return ok.isEmpty() ? new Out(null, "UNGROUNDED", null, pr.refs, pr.aiEstimate)
                     : new Out(ok, null, r.getModel(), pr.refs, pr.aiEstimate);
         } catch (LlmException e) {
@@ -397,6 +409,11 @@ public class ArchiveLlm {
                 pr.drops[0]++;
                 continue;
             }
+            text = stripMarks(text);   // 12-22 실측(도로교통공단) — '(S2)'·'[S1]' 같은 내부 출처 표식은 글에서만 지운다. 칩 번호는 아래 sources 로 그대로 잇는다
+            if (text.isEmpty()) {
+                pr.drops[0]++;
+                continue;
+            }
             LinkedHashSet<String> refs = new LinkedHashSet<String>();
             boolean bad = false;
             for (String src : s.sources == null ? Collections.<String>emptyList() : s.sources) {
@@ -450,6 +467,11 @@ public class ArchiveLlm {
                 continue;
             }
             if (!negationOk(text, frees)) {          // 본문에 없는 부정 표지('않·없·아니·못·미선정')로 뜻을 뒤집은 문장(security A-4)
+                pr.drops[7]++;
+                continue;
+            }
+            if (!claimOk(text, refs, pr) || !unitOk(text, refs, pr)) {   // 12-22 실측 — 원문에 없는 단정어('검토안'→'승인…결정', '대안'→'인상안')·%p↔% 바꿈
+                pr.drops[8]++;
                 continue;
             }
             keep.add(new Line(text, new ArrayList<String>(refs)));
@@ -563,6 +585,96 @@ public class ArchiveLlm {
             }
         }
         return true;
+    }
+
+    /** 문장 속 내부 출처 표식 — '(S2)'·'[S1]'·'(S1, S3)'·'（S2）'. 앞 공백까지 지운다. 전각 대괄호 '［S'는 자료 되풀이로 보고 validate 가 먼저 버린다. */
+    private static final Pattern INNER_MARK = Pattern.compile("\\s*[(\\[（]\\s*S\\d{1,2}(?:\\s*[,，·/]\\s*S?\\d{1,2})*\\s*[)\\]）]");
+
+    static String stripMarks(String text) {
+        return text == null ? "" : INNER_MARK.matcher(text).replaceAll("").trim();
+    }
+
+    /** 단정어 — 문장에 있는데 인용 원문(본문·자유 글, 머리 제외)에 같은 낱말이 없으면 뜻을 바꾼 문장으로 본다(12-22 실측). */
+    static final String[] CLAIM_WORDS = {"결정", "승인", "확정", "인상", "인하", "선정"};
+    /** 금고 약정만 인용한 문장에서는 면제 — 약정 줄 자체가 선정·확정 사실이고, 은행·시점은 bankNamesMatch·timeClaimOk 가 따로 본다. */
+    private static final Set<String> SELECTION_CLAIMS = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList("선정", "확정", "결정")));
+
+    static boolean claimOk(String text, Collection<String> refs, Prompt pr) {
+        boolean selOnly = allSelection(refs, pr);
+        List<String> src = citedBodies(refs, pr);
+        for (String w : CLAIM_WORDS) {
+            if (!text.contains(w) || (selOnly && SELECTION_CLAIMS.contains(w))) {
+                continue;
+            }
+            boolean in = false;
+            for (String t : src) {
+                if (t.contains(w)) {
+                    in = true;
+                    break;
+                }
+            }
+            if (!in) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** 숫자 + 퍼센트 단위 — '%p'·'%포인트'·'퍼센트포인트'는 포인트, '%'·'퍼센트'는 비율. */
+    private static final Pattern PCT = Pattern.compile("(?<![\\d.])(\\d[\\d,]*(?:\\.\\d+)?)\\s*(%\\s*[pP](?![A-Za-z])|%\\s*포인트|퍼센트\\s*포인트|퍼센트|%)");
+
+    /**
+     * 단위 바꿈 검사 — 원문에서 '%p'로만 쓴 숫자를 문장이 '%'로 쓰거나 그 반대면 거짓. 원문에 단위 없이 있거나 두 단위로 다 있는 숫자는 보지 않는다
+     * (숫자 자체의 유무는 grounded 가 본다).
+     */
+    static boolean unitOk(String text, Collection<String> refs, Prompt pr) {
+        Set<String> srcPt = new HashSet<String>();
+        Set<String> srcPct = new HashSet<String>();
+        for (String t : citedBodies(refs, pr)) {
+            collectPct(t, srcPt, srcPct);
+        }
+        Set<String> pt = new HashSet<String>();
+        Set<String> pct = new HashSet<String>();
+        collectPct(text, pt, pct);
+        for (String n : pt) {
+            if (srcPct.contains(n) && !srcPt.contains(n)) {
+                return false;
+            }
+        }
+        for (String n : pct) {
+            if (srcPt.contains(n) && !srcPct.contains(n)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static void collectPct(String s, Set<String> points, Set<String> percents) {
+        if (s == null) {
+            return;
+        }
+        Matcher m = PCT.matcher(s);
+        while (m.find()) {
+            String n = m.group(1).replace(",", "");
+            String u = m.group(2);
+            (u.indexOf('p') >= 0 || u.indexOf('P') >= 0 || u.contains("포인트") ? points : percents).add(n);
+        }
+    }
+
+    /** 인용 원문 — 본문(textOf)과 자유 글(freeOf). 머리(세트 이름 등)는 넣지 않는다. */
+    private static List<String> citedBodies(Collection<String> refs, Prompt pr) {
+        List<String> out = new ArrayList<String>();
+        for (String r : refs) {
+            String t = pr.textOf.get(r);
+            if (t != null) {
+                out.add(t);
+            }
+            String f = pr.freeOf.get(r);
+            if (f != null) {
+                out.add(f);
+            }
+        }
+        return out;
     }
 
     /** 날짜 속(앞뒤 숫자·'-'·'.')이 아니고 '년'이 붙지 않은 20xx — '년' 붙은 꼴은 timeWords 가 잡는다. */
