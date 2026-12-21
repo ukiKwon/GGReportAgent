@@ -19,8 +19,8 @@
 모든 명령의 비밀번호는 터미널 프롬프트(`-p`)에 직접 입력한다. 서버(8080)는 아래 2번 설정으로 재기동한 상태에서 쓴다. 도구는 `--dry-run`(읽기만)으로 먼저 목록을 본 뒤 `--yes` 로 실행한다.
 
 0. **백업** — `mysqldump -u <계정> -p --default-character-set=utf8mb4 ggreportdb > backup_demo_YYYYMMDD.sql`
-1. **계정(없으면 만든다, 멱등)** — `mysql -u <계정> -p --default-character-set=utf8mb4 ggreportdb < kgi-ggreport-web/tools/demo/seed_demo_accounts.sql`
-   - 왜: 대리 G(1655734)가 USERS 에 ACTIVE 로 없으면 서버가 403 '사용할 수 없는 계정입니다.'(코드 `CallerService.require`·`MenuGuard.requireActiveUser`). 1655734 는 마이그레이션·로컬 시드(L01~L07)에 없는 시연 전용 계정이다. 대리 F(4826153)는 로컬 시드 `src/test/resources/db-local/mysql/L05_org_public_staff.sql`(apply-mysql 자동)이 만드는 공공기관팀 계정과 같다 → 이 SQL 은 이미 있으면 건너뛴다.
+1. **계정(없으면 만들고, 다른 사람 행이면 백업 뒤 대리 G·F로 맞춘다, 멱등)** — `mysql -u <계정> -p --default-character-set=utf8mb4 ggreportdb < kgi-ggreport-web/tools/demo/seed_demo_accounts.sql`
+   - 왜: 대리 G(1655734)가 USERS 에 ACTIVE 로 없으면 서버가 403 '사용할 수 없는 계정입니다.'(코드 `CallerService.require`·`MenuGuard.requireActiveUser`). 1655734 는 마이그레이션·로컬 시드(L01~L07)에 없는 시연 전용 계정이다. 대리 F(4826153)는 로컬 시드 `src/test/resources/db-local/mysql/L05_org_public_staff.sql`(apply-mysql 자동)이 만드는 공공기관팀 계정과 같다 → 이미 맞으면 건너뛴다. 어느 PC든 같은 결과(12-22 통일): 다른 사람 행이면 원래 행을 출력하고 `DEMO_ACCOUNT_BAK`(+개별 권한 `DEMO_ACCOUNT_PERM_BAK`·조직 범위 `DEMO_ACCOUNT_SCOPE_BAK`)에 처음 한 번만 백업한 뒤 덮어쓴다. 가드: `DATABASE()=ggreportdb`·팀장 5640327·조직 T_SALES_PUBLIC 이 있어야 돈다. 감사 기록(ACCESS_LOG·PERM_CHANGE_LOG·BID_PREP_ACT)은 건드리지 않는다. 되돌리기는 파일 맨 아래 주석.
    - 정식 경로로 만들려면 시스템 관리 > 사용자 등록(`POST /sysadmin/users` → `UserAdminService.create`) 후 소속 `PUT /sysadmin/users/{사번}/org {"org_unit_cd":"T_SALES_PUBLIC"}`.
    - 사번 확인: `seed_verify_demo.sql` ⓪ 표에서 둘 다 ACTIVE·T_SALES_PUBLIC 이어야 한다. 같은 팀 다른 후보는 5934710 배지아·2189346 임도현(L01 시드, 공공기관팀) — `--history-emp` 로 바꿔 쓸 수 있다.
    - 사업계획 반입(inst_pack_load `--admin`)이 필요하면 관리자 계정도(`seed_admin_account.sql`, 9100001).
