@@ -840,3 +840,9 @@
 ### 207. 미정 상태 이름·소관 팀 주간 묶음 안내 — Cloud 구현 완료
 - 사용자 M1·M5 및 기존 팀 기준을 반영했다. 기본 OFF, 주차별 당주 첫 영업 사용자 요청에 확인하며 실제 발송은 하지 않았다. MySQL117·118 적용·probe확인, Oracle11g 대응 SQL 제공. 프런트3210·도구63·전체 Java4766건 실패0(5건 건너뜀).
 - 기록: handoff/agents/runs/2026-12-17_cloud_NEXT207.md, 독립 보안 2026-12-17_cloud_NEXT207_security.md, 시험 안내 docs/시험안내/2026-12-16_cloud_묶음확인.html. Oracle 실제 실행·브라우저·사용자 묶음 시험과 활성화 결정은 별도로 유지한다.
+
+### 219. 기관 자료 묶음 11곳(대리 Z 공공기관) — 로컬 적재 완료, 12-22 시연 PC 적재 대기 [담당: main]
+- 현재: 자료 kgi-ggreport-web/tools/demo/inst_pack/*.json(0a5f91a4·c29c45fa), 적재 도구 inst_pack_load.py(dry-run 기본·--execute·멱등). 로컬: 시드 seed_demo_progress.py --stage-all P5로 11곳 GOAL 건(대리 F) 만든 뒤 적재 일정28·협약12(근거 없는 3줄 건너뜀)·사업계획11·회의록22·메모60, 재실행 새 0.
+- 다음 한 걸음: 푸시 후 시연 PC에서 백업→121·122→inst_pack_load.py --sales 1655734 --admin <그 PC 관리자> --prepare-stages(dry-run 먼저)→--execute→재실행 중복 0. 부서 이름 못 찾음 경고(부장 칸 UNSET)는 그 PC 부서 목록으로 재확인.
+- 자세히: kgi-ggreport-web/tools/demo/inst_pack/README.md, 근거 data-auditor handoff/agents/data-auditor/2026-12-20_2136_a8ef8511.md, 출처 2026-12-20_summary.md ## Session 22:50.
+- 해소(12-21 밤): 222로 흡수 — 시연 대상이 대리 G 10곳으로 바뀜, 시연PC 적재는 순서표 docs/시험안내/2026-12-21_2350_main_시연PC세팅순서.html(90e0e9a5). 도구 inst_pack_load.py 는 계속 씀.

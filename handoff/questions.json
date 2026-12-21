@@ -13161,6 +13161,90 @@
       "source": "manual-backfill",
       "status": "answered",
       "answer": "이번엔 협의체 자료(가격결정위·출연금심의위·이사회 docx·xlsx)만 구현 대상. 작업함 pptx는 뒤로"
+    },
+    {
+      "id": "Q-2026-12-21-q15-scope",
+      "summary": "경기도시장상권진흥원·한국섬진흥원이 대리 G 소관인지",
+      "askedAt": "2026-12-21",
+      "source": "manual-backfill",
+      "status": "done",
+      "answer": "공공기관이라 소관 맞음, 10곳 유지(사용자 12-21 23시)",
+      "appliedRef": "90e0e9a5"
+    },
+    {
+      "id": "Q-2026-12-21-q14-sahak",
+      "summary": "사학연금 재공고에 당행이 냈는지",
+      "askedAt": "2026-12-21",
+      "source": "manual-backfill",
+      "status": "done",
+      "answer": "타 담당자 건이라 시연에서 제외(12-21 저녁)",
+      "appliedRef": "NEXT 222"
+    },
+    {
+      "id": "Q-2026-12-21-ai-speed",
+      "summary": "아카이브 AI 답이 120초 넘는 문제 — 작은 모델/서버 답 먼저",
+      "askedAt": "2026-12-21",
+      "source": "manual-backfill",
+      "status": "answered",
+      "answer": "exaone3.5:2.4b 를 써 본다(사용자 12-21 23시) — 시연PC 실측 뒤 done"
+    },
+    {
+      "id": "Q-2026-12-21-ai-serverfirst",
+      "summary": "'서버 답 먼저, AI 문장 나중에 덧붙이기' 채택 여부",
+      "askedAt": "2026-12-21",
+      "source": "manual-backfill",
+      "status": "open",
+      "note": "2.4b 실측이 120초 넘을 때만 다시 묻기"
+    },
+    {
+      "id": "Q-2026-12-21-endstop",
+      "summary": "미참여 5곳 중 --end stop 할 기관",
+      "askedAt": "2026-12-21",
+      "source": "manual-backfill",
+      "status": "done",
+      "answer": "권장안 — 한국부동산원만(진행 중 건 수 유지)",
+      "appliedRef": "90e0e9a5"
+    },
+    {
+      "id": "Q-2026-12-21-schedule",
+      "summary": "12-22 일정·세팅 대상 PC",
+      "askedAt": "2026-12-21",
+      "source": "manual-backfill",
+      "status": "done",
+      "answer": "12-22 작업·세팅 마감, 12-23 시연, 대상 회사시연PC(PC 3대: 자택·회사개발·회사시연)",
+      "appliedRef": "90e0e9a5"
+    },
+    {
+      "id": "Q-2026-12-21-q17-ptdate",
+      "summary": "한국도로교통공단 발표(PT) 날짜",
+      "askedAt": "2026-12-21",
+      "source": "manual-backfill",
+      "status": "open",
+      "note": "권장: 모르면 제출일+7일 추정"
+    },
+    {
+      "id": "Q-2026-12-21-q8-notice",
+      "summary": "공고 전 건의 공고 확인 칸 처리",
+      "askedAt": "2026-12-21",
+      "source": "manual-backfill",
+      "status": "open",
+      "note": "12-22 합격표 대조 때"
+    },
+    {
+      "id": "Q-2026-12-21-q10-overdue",
+      "summary": "42곳 '지남' 표시",
+      "askedAt": "2026-12-21",
+      "source": "manual-backfill",
+      "status": "open",
+      "note": "12-22 합격표 대조 때"
+    },
+    {
+      "id": "Q-2026-12-21-q11-kidp",
+      "summary": "한국디자인진흥원 '협약 완료(당행)' 오기 여부",
+      "askedAt": "2026-12-21",
+      "source": "manual-backfill",
+      "status": "open",
+      "note": "12-22 합격표 대조 때"
     }
   ]
 }
