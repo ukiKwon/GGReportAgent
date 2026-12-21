@@ -50,10 +50,10 @@
   {"event": "BOARD", "date": "2026-09-17", "start_time": "15:00", "place": "본점 이사회실", "attend_ceo": "UNSET", "attend_exec": "ATTEND", "attend_dept": "ATTEND", "dept_codes": [], "dept_hint": ["공공기관영업"]}
  ],
  "bank_contracts": [
-  {"term_from": "2024-07-01", "term_to": "2028-06-30", "rank_cd": "MAIN", "account": "", "bank_name": "우리은행", "our_result": "미참여", "src_kind": "LINK", "src_url": "https://www.gh.or.kr/gh/notice.do?mode=view&articleNo=61791", "src_no": "", "note": "지정은 GH 공지(공식). 기간은 [AI 추정]: 4년 보도, 시작·만료일 미명시. 이전은 수의계약, 나라장터 공고 없음. 도금고(농협)와 별도", "tag": "[AI 추정]"}
+  {"term_from": "2024-07-01", "term_to": "2028-06-30", "rank_cd": "MAIN", "account": "", "bank_name": "우리은행", "our_result": "미참여", "src_kind": "PRESS", "src_url": "https://www.etoday.co.kr/news/view/2327460", "src_no": "", "note": "[AI 추정] 우선협상 근거는 이투데이 2024-02-01(공지 61791은 공모 공고). 기간은 4년 보도 기준 계산. 나라장터 공고 없음", "tag": "[AI 추정]"}
  ],
  "bank_contract_notes": [
-  "GH 공지 2023-12-28 '지정금융기관 선정 공모 공고'(articleNo=61791), 우선협상 공지 2024-01-31."
+  "GH 공지 2023-12-28 '지정금융기관 선정 공모 공고'(articleNo=61791, https://www.gh.or.kr/gh/notice.do?mode=view&articleNo=61791)는 공모 공고이며 선정 결과가 아니다. 우리은행 우선협상: 이투데이 2024-02-01(평가 2024-01-30), 서울신문 2024-02-02."
  ],
  "plan": {"year": 2026, "title": "경기주택도시공사 2026 주요 사업계획", "items": [
   {"name": "3기 신도시 개발", "budget_note": "약 8,000억", "period": "2026-01-01~2028-12-31"},

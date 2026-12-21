@@ -33,7 +33,12 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, build_opener, ProxyHandler
 
-from compare_task_board import NoRedirect, validate_base
+# PYTHONSAFEPATH/-P 설정이면 스크립트 폴더가 sys.path 에 없어 형제 모듈 import 가 실패한다 — 먼저 넣는다.
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+
+from compare_task_board import NoRedirect, validate_base  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 WEB = HERE.parents[1]            # kgi-ggreport-web

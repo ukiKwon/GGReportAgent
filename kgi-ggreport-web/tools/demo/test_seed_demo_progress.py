@@ -97,6 +97,13 @@ class RemoteGuardTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(len(writes), 1)
 
+    def test_p7_write_on_remote_host_aborts_without_calls(self):
+        code, out, writes = run("--base", "http://10.1.2.3:8080", "--inst", "한국부동산원", "--yes")
+        self.assertEqual(code, 2)
+        self.assertEqual(writes, [])
+        self.assertEqual(CALLS, [])
+        self.assertIn("--allow-remote", out)
+
     def test_end_on_localhost_needs_no_flag(self):
         for base in ("http://localhost:8080", "http://127.0.0.1:8080"):
             code, _out, writes = run("--base", base, "--inst", "한국부동산원", "--end", "lost", "--yes")
