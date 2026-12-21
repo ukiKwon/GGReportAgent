@@ -10186,9 +10186,10 @@
       "source": "a6(훅 미포착으로 수기)",
       "summary": "hwp 공고 올리기를 열지(②-b)",
       "options": "ⓐ NOTICE만 hwp 허용+안전 검사 ⓑ지금처럼 막고 hwpx로 저장 안내",
-      "answer": "hwp는 안 올림(ⓑ) — ②-b 취소, NoticeText의 hwp 읽기도 넣지 않음, hwp 시험 파일 불필요",
+      "answer": "hwp는 안 올림(ⓑ) — ②-b 취소, NoticeText의 hwp 읽기도 넣지 않음, hwp 시험 파일 불필요 / [12-22 사용자] 'hwp도 지원하도록' 요청으로 대체 — 범위 NOTICE·T4(팀 결정 12-22 planner), security 검토 조건, 적용은 시연 뒤",
       "next": [
-        "NEXT 133"
+        "NEXT 133",
+        "NEXT 229"
       ]
     },
     {
