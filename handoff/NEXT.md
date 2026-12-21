@@ -1119,6 +1119,8 @@
 - 다음 한 걸음: 12-22 회사시연PC에서 순서표대로(백업→apply-mysql→결재선 5640327→seed P5→inst_pack_load→P7·P8·P9→P4·P10→인천 lost·부동산원 stop→보정 SQL→approval-skip 끄고 재기동)→합격표 대조. 관리자 계정 SQL·--admin 은 하지 않음. 답 대기 Q17 도로교통 PT 날짜, 대조 때 Q8·Q10·Q11.
 - 자세히: docs/시험안내/2026-12-21_2350_main_시연PC세팅순서.html, 근거 handoff/agents/backend-dev/2026-12-21_23*_a8537642.md, 마스터 계획 handoff/agents/planner/2026-12-21_1334_ab6d4dcb.md, 출처 2026-12-21_summary.md ## Session 23:55.
 
+- 12-22 추가(오늘할일 세션): 뉴스 CSV 10곳 27건(e44b5685)은 순서표 4-3b — inst_pack_load 뒤에만 반입, 관리자 권한 필요(없으면 건너뜀), 서버 파서로 실반입 미검증. kidp 신한 선정 근거 '담당자 확인'(e44b5685), 도로교통 PT 11-10 완료(7f66bf7a). 순서표에 AI 상속 키·예열 로그·AI 실측(시연질문 4개·120초·로그 3줄) 추가. 근거 kgi-ggreport-web/tools/demo/news/README.md, handoff/agents/pm/ 12-22 PUSH-GATE 보고.
+
 ### 223. 기관 아카이브 '바뀐 이유' 답·AI 요약 — 병합·시험 완료, AI 속도 실측 대기 (12-23 시연 직결) [담당: main → design-reviewer]
 - 현재: backup/archive-local-12-21 병합 aa41ecf8(화면 3362·서버 5019 통과). design-reviewer 8080 재점검 화면 통과. AI는 설정 누락으로 LLM_OFF였음 — 아카이브 AI는 ggreport.llm.ollama.enabled=true·models 에 모델 포함·archive.llm-model 이 함께 있어야 켜짐. exaone3.5:2.4b 시험 결정(사용자 12-21).
 - 다음 한 걸음: 회사시연PC에서 2.4b 실측(예시 밖 질문 3개, 120초 넘으면 '서버 답 먼저' 질문 재상정). 시연 전 화면 수정 2건(P2-3 LLM_OFF 띠 '꺼짐' 문구·P3-3 presets 중복 호출 429)은 '오늘 할일과 남은 작업' 세션 담당.
@@ -1140,3 +1142,7 @@
 - 다음 한 걸음: 시연 뒤 planner가 규칙 적용 범위 확인 → backend-dev 지시서(ext = isExt(me) || viewerOf(me)==null 안 + 재무·관리자 시험).
 - 자세히: handoff/agents/security/2026-12-21_23*_aba88fbd.md 3절.
 
+### 227. 시연 뒤 — 조달청 낙찰정보서비스 활용신청·5곳 입찰 결과 재조회 (사용자 12-22) [담당: 사용자(활용신청) → data-auditor]
+- 현재: collector/.env.local 의 공공데이터 키가 조달청 낙찰·입찰공고 서비스에 미등록(403 SERVICE_KEY_IS_NOT_REGISTERED). 나라장터 원문도 로그인 이동 → 도로교통·연구재단·인천교통·디자인진흥원·경기상권 5곳 공고·유찰·약정 미확인. 섬진흥원 notes '결과 불명'은 12-15 기술평가 결과 공고(kidi.re.kr/Tender/212)로 낡음.
+- 다음 한 걸음: 12-23 뒤 사용자가 공공데이터포털에서 '조달청 나라장터 낙찰정보서비스' 활용신청(키는 .env.local, 채팅·Git 금지) → data-auditor 가 공고번호 9건(inst_pack *.json 의 R26BK…) 개찰·낙찰 재조회 → pack 대조표 → 승인 뒤 반영.
+- 자세히: handoff/agents/data-auditor/2026-12-21_2356_a93cb971.md 1·3·8절, 조회 방식 collector/sources/g2b_results.py(inqryDiv=4&bidNtceNo).

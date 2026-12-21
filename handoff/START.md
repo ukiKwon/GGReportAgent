@@ -1,3 +1,7 @@
+## 2026-12-22(화) 새벽 오늘할일 세션 — 푸시 5e29ca29 (가장 먼저 읽기)
+- 커밋: 38a9053e(아카이브 AI 꺼짐 띠·예시 질문 중복 호출 방지·nps 12-09 0.13%p), e44b5685(시연 10곳 뉴스 CSV 27건·kidp 신한 선정 근거), 7f66bf7a(koroad PT 11-10 완료) — 회사시연PC는 git pull 뒤 inst_pack_load(4-3)·뉴스(4-3b)로 최신 적재. 순서표에 AI 상속 키·실측 절 추가.
+- 진행 중: 아카이브 '기록 발췌 먼저·AI 문장 나중'(사용자 위임 12-22 채택) 서버·화면 구현 — 해결 커밋을 모니터링 세션에 알리면 공동작성이 그 커밋에서 분기. 나라장터 결과 조회는 시연 뒤(NEXT 227).
+
 ## 2026-12-21(월) 밤 main(자택PC) — 12-22 회사시연PC 세팅 마감 (가장 먼저 읽기)
 - **일정·PC(사용자 12-21 23시)**: 12-22 = 작업·환경 세팅 마감, 12-23 = 시연. 작업 PC 3대(자택PC·회사개발PC·회사시연PC), 세팅 대상은 **회사시연PC**. DB·config 는 PC마다 따로 — 대리 G 10곳 적재는 다른 PC에만 있고 자택PC DB에는 없다.
 - **12-22 할 일(회사시연PC)**: docs/시험안내/2026-12-21_2350_main_시연PC세팅순서.html 그대로 — git pull → 설치 점검·config(아카이브 AI: ggreport.llm.ollama.enabled=true·models 에 exaone3.5:2.4b·archive.llm=true·llm-model=exaone3.5:2.4b·warmup·keep-alive) → 백업·apply-mysql → 결재선 5640327 → seed P5 → inst_pack_load → P7·P8·P9 → P4·P10 → 인천 lost·한국부동산원만 stop → seed_fix_check_dates.sql(첫 표 '진행·3') → approval-skip 끄고 재기동 → AI 2.4b 실측(120초 넘으면 '서버 답 먼저' 재질문) → 합격표 대조. 관리자 계정 SQL·--admin 은 하지 않음.

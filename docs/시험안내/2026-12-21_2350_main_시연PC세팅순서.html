@@ -27,6 +27,7 @@ pre{background:#f0efeb;padding:8px 10px;border-radius:2px;white-space:pre-wrap;w
 <tr><td>0-1 설치물</td><td>JDK8·MySQL 8.4·node 22·python 3·Ollama·IntelliJ. 없으면 <code>kgi-ggreport-web\scripts\setup-local-win.ps1</code>(PowerShell). MySQL은 <code>C:\dev\mysql-start.cmd</code> 실행 후 창 유지</td><td><code>netstat -ano | findstr :3306</code> LISTENING</td><td class="chk"><input type="checkbox"></td></tr>
 <tr><td>0-2 AI 모델</td><td><pre>ollama pull exaone3.5:2.4b
 ollama pull exaone3.5:7.8b</pre></td><td><code>ollama list</code>에 이름이 그대로 보임</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>0-2b Ollama 실행</td><td>브라우저로 <code>http://127.0.0.1:11434</code> 열기. models 목록의 <code>qwen3.5:9b</code>는 아카이브에 안 쓰므로 받지 않아도 된다</td><td>"Ollama is running" 글자가 보임</td><td class="chk"><input type="checkbox"></td></tr>
 <tr><td>0-3 DB·계정</td><td><code>mysql -u root --default-character-set=utf8mb4</code> 들어가서<pre>CREATE DATABASE IF NOT EXISTS ggreportdb DEFAULT CHARSET utf8mb4;
 CREATE USER 'ggreport'@'localhost' IDENTIFIED BY '&lt;설정 비밀번호&gt;';
 GRANT ALL PRIVILEGES ON ggreportdb.* TO 'ggreport'@'localhost';</pre>root 비밀번호가 비어 있으면 <code>-p</code>를 붙이지 않는다</td><td><code>mysql -u ggreport -p -e "show databases;"</code>에 ggreportdb. ERROR 1396(이미 있음)이면 그 PC는 이미 계정 있음 → 비밀번호만 확인</td><td class="chk"><input type="checkbox"></td></tr>
@@ -42,7 +43,11 @@ ggreport.archive.llm-warmup=true
 ggreport.archive.llm-keep-alive=30m
 ggreport.archive.llm-top=4
 ggreport.archive.llm-num-predict=400
-ggreport.archive.demo-answers=false</pre>
+ggreport.archive.demo-answers=false
+ggreport.archive.enabled=true
+ggreport.archive.require-verified=false   ← 없거나 true면 로그인 사번으로 403
+ggreport.archive.llm-deadline-ms=120000
+ggreport.archive.llm-cooldown-seconds=0      ← 질문을 연달아 해도 'AI 사용 중'으로 막히지 않게</pre>
 <b>주의</b>: <code>archive.llm=true</code>만으로는 AI가 안 켜진다(12-21 밤 자택PC에서 확인) — <code>llm.ollama.enabled=true</code>와 models 목록 포함이 함께 있어야 한다.</td><td>키 이름이 out-local과 같고, 같은 키가 두 번 있으면 아래 줄이 이긴다</td><td class="chk"><input type="checkbox"></td></tr></table></div>
 
 <h2 class="day">1)~3) DB 틀·서버·백업</h2>
@@ -50,7 +55,7 @@ ggreport.archive.demo-answers=false</pre>
 <table><tr><th>단계</th><th>할 것</th><th>성공 판정</th><th>확인</th></tr>
 <tr><td>1) 마이그레이션</td><td><pre>node kgi-ggreport-web\tools\db\apply-mysql.mjs --status
 node kgi-ggreport-web\tools\db\apply-mysql.mjs --user ggreport</pre><span class="tag t-r">확인 필요</span> ggreport 계정으로 전부 통과하는지 미시험 — 막히면 <code>--user</code> 없이(root)</td><td><code>--status</code>에서 122번까지 적용됨 + 로컬 시드 L01·L03·L04·L05</td><td class="chk"><input type="checkbox"></td></tr>
-<tr><td>2) 서버 기동</td><td>IntelliJ에서 <code>kgi-ggreport-web\pom.xml</code> 열기, JDK 1.8, <code>GgReportWebApplication</code> 실행. <b>Working directory = kgi-ggreport-web</b></td><td>http://localhost:8080 열림. 30초쯤 뒤 <code>ollama ps</code>에 exaone3.5:2.4b가 올라옴(예열)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>2) 서버 기동</td><td>IntelliJ에서 <code>kgi-ggreport-web\pom.xml</code> 열기, JDK 1.8, <code>GgReportWebApplication</code> 실행. <b>Working directory = kgi-ggreport-web</b></td><td>http://localhost:8080 열림. 30초쯤 뒤 <code>ollama ps</code>에 exaone3.5:2.4b가 올라옴(예열). 서버 로그에 <code>archive-llm warmup result=OK</code> 줄</td><td class="chk"><input type="checkbox"></td></tr>
 <tr><td>3) 백업</td><td><pre>mysqldump -u ggreport -p --single-transaction --default-character-set=utf8mb4 --result-file=%USERPROFILE%\ggreportdb_before_demo.sql ggreportdb</pre></td><td>파일 크기가 0이 아님. 되돌리기는 <code>mysql -u ggreport -p ggreportdb &lt; %USERPROFILE%\ggreportdb_before_demo.sql</code></td><td class="chk"><input type="checkbox"></td></tr></table></div>
 
 <h2 class="day">4) 대리 G 10곳 적재</h2>
@@ -60,6 +65,7 @@ node kgi-ggreport-web\tools\db\apply-mysql.mjs --user ggreport</pre><span class=
 <tr><td>4-1 결재선 지정<br><b>(가장 중요한 함정)</b></td><td>화면에서 1655734로 로그인 → 오른쪽 위 설정 → 상위 결재자를 <b>5640327</b>로 지정</td><td>안 하면 다음 단계 [사전준비 시작]이 409로 막힘</td><td class="chk"><input type="checkbox"></td></tr>
 <tr><td>4-2 건 만들기(P5)</td><td><pre>py -3 kgi-ggreport-web\tools\demo\seed_demo_progress.py --emp 1655734 --inst "국민연금공단,한국도로교통공단,한국연구재단,서울교통공사,인천교통공사,한국부동산원,해양환경공단,한국디자인진흥원,경기도시장상권진흥원,한국섬진흥원" --stage-all P5 --dry-run</pre>맞으면 <code>--dry-run</code> → <code>--yes</code></td><td>오류 없음. 500이면 8080 재기동 후 다시</td><td class="chk"><input type="checkbox"></td></tr>
 <tr><td>4-3 기관 자료(일정·협약·회의록·메모)</td><td><pre>py -3 kgi-ggreport-web\tools\demo\inst_pack_load.py --sales 1655734 --lead 5640327 --kinds events,contracts,minutes,memos --prepare-stages --only nps,smrt,koroad,nrf,ictr,reb,komer,kidp,gmr,kidi</pre>표 확인 후 같은 명령에 <code>--execute</code></td><td>요약 실패 0. 한 번 더 돌리면 '새 0건'</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>4-3b 관련 뉴스(10곳 27건)</td><td><b>4-3이 끝난 뒤에만</b>(먼저 넣으면 사업계획에 가려 화면에 안 보임). 방법·권한은 <code>kgi-ggreport-web\tools\demo\news\README.md</code> 2·3절. 기관 하나로 먼저 올려 201 확인 뒤 나머지. 관리자 사번 없이 올릴 길이 없으면 이 행은 건너뛰고 뉴스 없이 시연</td><td>기관 사업계획 화면 '관련 뉴스'에 2~3건씩. 다시 올리면 409(정상)</td><td class="chk"><input type="checkbox"></td></tr>
 <tr><td>4-4 참여 5곳(P7)</td><td><pre>py -3 kgi-ggreport-web\tools\demo\seed_demo_progress.py --emp 1655734 --inst "국민연금공단,한국도로교통공단,한국연구재단,서울교통공사,인천교통공사" --stage-all P7 --continue --as-of 2026-12-23 --dry-run</pre>→ <code>--yes</code></td><td>오류 없음. 국민연금은 이사회 미완료 안내가 정상</td><td class="chk"><input type="checkbox"></td></tr>
 <tr><td>4-5 제출·협약</td><td><pre>py -3 kgi-ggreport-web\tools\demo\seed_demo_progress.py --emp 1655734 --inst "한국도로교통공단,인천교통공사" --stage-all P8 --continue --as-of 2026-12-23 --dry-run
 py -3 kgi-ggreport-web\tools\demo\seed_demo_progress.py --emp 1655734 --inst "서울교통공사" --stage-all P9 --continue --as-of 2026-12-23 --dry-run</pre>각각 → <code>--yes</code></td><td>도로교통·인천 제출 완료, 서울교통 선정·협약 완료</td><td class="chk"><input type="checkbox"></td></tr>
@@ -80,5 +86,6 @@ py -3 kgi-ggreport-web\tools\demo\seed_demo_progress.py --emp 1655734 --inst "�
 <tr><td>내 제안 준비 현황</td><td>기본 화면 + '끝난 건 포함' 켜기</td><td>진행 중 8곳, 끝난 건 포함 10곳. 서울교통 협약 완료·인천 탈락·부동산원 중단</td><td class="chk"><input type="checkbox"></td></tr>
 <tr><td>같은 화면</td><td>12-23 기준 날짜 칸 훑기</td><td>지연 0 · 제출 마감 위반 0 · 팀장 확인일 = 제출일</td><td class="chk"><input type="checkbox"></td></tr>
 <tr><td>본문·메모</td><td>'시연'·'(가상)'·'가상 일자' 찾기(Ctrl+F)</td><td>하나도 없음</td><td class="chk"><input type="checkbox"></td></tr>
-<tr><td>기관 아카이브 검색</td><td>예시 질문 3개를 하나씩, 시계로 응답 시간 재기</td><td>답에 출처 칩이 있고, AI 문장이 붙음('AI 답 없음' 띠가 아님). 걸린 초를 적어 main에 보내기 → 모델 결정</td><td class="chk"><input type="checkbox"></td></tr></table></div>
+<tr><td>기관 아카이브 검색</td><td><code>docs\시연\2026-12-23_아카이브_시연질문.md</code>의 질문 4개를 하나씩, 화면 시계로 답이 다 나올 때까지 초 재기</td><td>답에 출처 칩이 있고, AI 문장이 붙음('AI 답 없음'·'AI 꺼짐' 띠가 아님). <b>120초 안</b>. 띠가 뜨면 띠 문구를 적는다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 질문의 서버 로그</td><td>IntelliJ 실행 창에서 질문마다 <code>archive-llm ms=</code>, <code>local-llm stats</code>(load-ms·prompt-ms·out-ms), <code>archive-llm verdict</code>(kept·drop) 줄 복사</td><td>main에 초·로그 줄을 보낸다 → 느리면 '기록 발췌 먼저, AI 문장 나중' 방식 적용본으로 교체</td><td class="chk"><input type="checkbox"></td></tr></table></div>
 </main></body></html>
