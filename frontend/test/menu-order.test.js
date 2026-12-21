@@ -26,7 +26,7 @@ test('applyOrder: 서버 순서를 따른다 — 그 소제목 안에서만, 소
 });
 
 test('applyOrder: 서버 순서에 없는 항목은 코드 기본 자리에 남는다', function () {
-  const built = nav.build(ALL_ON, { role: '영업팀' });
+  const built = nav.build(ALL_ON, { role: '전산팀' });   // 12-21 입찰 결과 등록·협약 이력은 전산팀·관리자만 보인다
   assert.deepStrictEqual(sub(built, 'relate', ''), ['soon:협약 성과 관리', 'soon:입찰 결과 등록', 'soon:협약 이력']);
   const out = nav.applyOrder(built, [{ group_id: 'relate', item_ids: ['soon:협약 이력', 'soon:협약 성과 관리'] }]);   // 입찰 결과 등록 누락
   assert.deepStrictEqual(sub(out, 'relate', ''), ['soon:협약 이력', 'soon:입찰 결과 등록', 'soon:협약 성과 관리']);   // 누락 항목은 제 자리(가운데)에 남는다
@@ -62,9 +62,9 @@ test('applyOrder: 조회 실패·꺼짐·모양이 틀린 입력이면 코드 �
 });
 
 test('relate: 기본은 협약 성과 관리 → 입찰 결과 등록 → 협약 이력, 서버 순서를 따른다(소제목 없는 묶음)', function () {
-  const built = nav.build(ALL_ON, { role: '영업팀' });
+  const built = nav.build(ALL_ON, { role: '전산팀' });   // 12-21 입찰 결과 등록·협약 이력은 전산팀·관리자만 보인다
   assert.deepStrictEqual(sub(built, 'relate', ''), ['soon:협약 성과 관리', 'soon:입찰 결과 등록', 'soon:협약 이력']);
-  const out = nav.applyOrder(built, [{ group_id: 'relate', item_ids: ['soon:협약 성과 관리', 'soon:협약 이력', 'soon:입찰 결과 등록'] }]);
+  const out = nav.applyOrder(built, [{ group_id: 'relate', item_ids: ['soon:협약 성과 관리','soon:협약 이력', 'soon:입찰 결과 등록'] }]);
   assert.deepStrictEqual(sub(out, 'relate', ''), ['soon:협약 성과 관리', 'soon:협약 이력', 'soon:입찰 결과 등록']);
 });
 

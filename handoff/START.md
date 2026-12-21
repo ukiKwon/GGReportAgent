@@ -1,3 +1,26 @@
+## 2026-12-21(월) 밤 main — 12-23 시연 데이터 적재 완료 (가장 먼저 읽기)
+- 이 PC DB에 대리 G(1655734) 공공기관 10곳 적재: 사전준비 1~7 완료 5곳(국민연금·도로교통·연구재단·서울교통·인천), 제안서 작성·제출 3곳(도로교통·인천·서울교통), 서울교통 협약 완료, 인천 탈락(신한은행 지정 — 첨부 글자검색 간접 근거), 미참여 5곳(부동산원·해양·디자인·경기상권·섬진흥원)은 위원회·PT '대상 아님'. 근거·절차: NEXT 222, seed_demo_progress.py 머리 설명, handoff/agents/backend-dev-write 12-21 보고, data-auditor a82016fd(인천·서울 선정 확인).
+- 사용자가 터미널에서 할 일: ①`mysql -u … -p --default-character-set=utf8mb4 ggreportdb < kgi-ggreport-web/tools/demo/seed_fix_check_dates.sql`(팀장 확인일을 제출일로) ②관리자 계정 `…/seed_admin_account.sql` 후 `inst_pack_load.py --admin 9100001 …`(사업계획 13건). 결재 건너뛰기 설정(approval-skip)은 시드 후 끄고 재기동.
+- 시험: docs/시험안내/2026-12-21_2000_main_시연데이터_대리G.html. 시연 PC 재현은 같은 도구 순서(백업→inst_pack_load→seed P2..P10/--end).
+- 남음: 서울교통·섬진흥원 공고문 확보(사용자 내려받기), 국민연금·연구재단 공고 전 칸 정책 확인, README_archive_demo.md 갱신(예시 질문 3개 교체), 8080 불안정 시 IntelliJ 오류 로그, 12-22 시연 PC 리허설(C1~C14).
+
+## 2026-12-21(월) 저녁 main — 아카이브 '바뀐 이유' 답 마무리 (가장 먼저 읽기)
+- 이어갈 일 전체(A~G): handoff/sessions/2026-12-21_1930_main_아카이브변경이유.md, NEXT 223.
+- 첫 일: IntelliJ 서버 시험 순서 실행(ArchiveApiTest→ArchiveLlmTest→Text·QueryIntent·Settings→전체) — 마지막 보정은 한 번도 안 돌았음. 통과 시 재기동→design-reviewer 재점검.
+- 최대 위험: LLM이 이 PC(CPU만 8GB)에서 120초 넘어 항상 시간 초과. 사용자 답 대기: `ollama pull exaone3.5:2.4b` 가능 여부, '서버 답 먼저·AI 문장 나중 교체' 채택 여부.
+- 그 외: 샘플 메모 부서+직함·12-09 회의록 요약 정정, 끝난 건(한국부동산원 --end stop)은 적재 끝난 뒤 마지막, stash 정리, 푸시는 PUSH-GATE 뒤.
+
+## 2026-12-21(월) 오후 main — 12-23 시연 마스터 계획 (가장 먼저 읽기)
+- 계획·근거: NEXT 222(정본 요약), handoff/agents/planner/ 12-21 aa673d65(올해 건 10곳+ 선정표·현재→목표)·1334_ab6d4dcb(시나리오·재현 절차)·1320_a7d74c27, KB 대조 handoff/agents/data-auditor/2026-12-21_1330_a101caf4.md.
+- 확정(사용자 12-21): 시연은 다른 PC(이 PC 리허설→같은 절차 재현)·대리 G 소관 공공기관 2026 건 10곳+(마감 지난 건 가능)·입찰공고문 확보·지연 0·제출 마감 위반 0·KB 사실 일치(내부 사실 = 12-20 답)·수치모델은 당행 미제출(종료)·나머지 권장안.
+- 다시 물을 질문: Q14 사학연금 재공고 당행 제출 여부·Q15 경기도시장상권진흥원·한국섬진흥원 소관·Q17 도로교통 PT 날짜·Q8·Q10·Q11, 나라장터 신규 공고·개찰결과 확인.
+- 이 PC 상태: inst_pack 11파일 정정 완료(미커밋), 공고문 수집 중(corpus/rfp/시연11곳 경기상권·섬진흥원·서울교통), 아카이브 메모 65건 적재·회의록 4회기 대기, 대리 G 건 7개 0/4. 미커밋: nav.js·시험·archive_demo_load.py.
+- 함정: 결재선 1655734→5640327 수동 지정(안 하면 사전준비 시작 409), approval-skip은 시드 동안만, 적재 전 DB 백업, 나라장터 조회 한도, 옛 아카이브 교육청 '선정' 문구 적재 금지, llm-model은 ollama list 이름과 같게, PYTHONSAFEPATH(resume_demo_history.py 같은 문제 남음).
+
+## 2026-12-21(월) 새벽 main — 기관 아카이브 AI 답 연결 (가장 먼저 읽기)
+- 커밋(푸시 안 함): 0a477f1e(질문 해석 칩·선정 현황/사업계획·찾지 못함 답·README §7-10·화면규칙 입찰 공고 자료), fe89ee09(AI 답 연결·감사·은행 이름 검증·낱말 칩, security fable 조건부 가능).
+- 진행 중: 로컬 config에 ggreport.archive.llm=true 넣고 재기동 → design-reviewer AI 답 실측(응답 시간·지어낸 값 대조). 결과 보고 handoff/agents/design-reviewer/ 2026-12-21 최신.
+- 이어갈 일: ①AI 실측 결과 반영 ②NEXT 220 입찰 공고 기준 자료(공고 76파일 corpus/rfp/시연11곳/ 미커밋 — PUSH-GATE security가 올릴지 판단) ③NEXT 219 12-22 시연 PC 적재 ④PUSH-GATE(security·pm·cleaner·design-reviewer) 뒤 푸시 ⑤NEXT 221 구축요건정의서 v0.5 — 외부 회신 4건(정보보호·GEN AI·kbaas) 받아 v1.0(handoff/sessions/2026-12-21_0030_구축요건정의서.md).
 ## 2026-12-21(월) 오전 main — 아카이브 AI 예열·되묻기·검증 바로잡기, 모두 푸시 (가장 먼저 읽기)
 - 이번 세션 기록: handoff/2026-12-21_summary.md `## Session 07:20`. 모두 푸시함(커밋 해시는 그 절).
 - **먼저**: 사용자가 8080 재기동(서버 검증 코드 바뀜, 로컬 config에 archive llm-keep-alive=30m·llm-warmup=true·llm-num-predict=400·llm-top=4 있는지) → design-reviewer(opus)가 실측 a~h 같은 질문으로 재실측(근거 handoff/agents/design-reviewer/2026-12-21_0820_a4babba3.md 3절 표) + 사용자에게 8080 로그의 `archive-llm verdict`·`local-llm stats` 줄을 받아 남은 탈락 원인·시간 병목 확정(분석 handoff/agents/backend-dev/2026-12-21_0827_add1d4b7.md 4절 3·4번).

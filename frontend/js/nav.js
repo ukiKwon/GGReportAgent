@@ -146,12 +146,14 @@
       Object.assign(soon('검토·제출', '내부 검토 의견', undefined, '', false, undefined, MANAGE_ADMIN_ROLES), { allowMaster: true }),
       soon('검토·제출', '제안서 작업이력', '', '', false, PROPOSAL_CHECK_ID, TEAM_ROLES.concat(VIEW_ONLY_ROLES, [roles.EXEC]), undefined, true)] },   // 12-14 대표·본부장(임원)도 입구를 본다(서버 V_HEAD, qa P3-5). 라벨 '제안서 확인' → '제안서 작업이력'(id·주소 그대로). front: 서버 카탈로그 manage.review 기본 순서가 구현 항목(최종 확인·제출) 먼저
     { id: 'relate', title: '협약·관계 관리', items: [
-      soon('', '입찰 결과 등록'), soon('', '협약 이력'),
+      Object.assign(soon('', '입찰 결과 등록', undefined, '', false, undefined, MANAGE_ADMIN_ROLES), { allowMaster: true }),   // 준비중 배지 — 전산팀·전산팀장·관리자만(12-21)
+      Object.assign(soon('', '협약 이력', undefined, '', false, undefined, MANAGE_ADMIN_ROLES), { allowMaster: true }),
       soon('', '협약 성과 관리', '', '', false, RESULTS_ID, undefined, 'map', true, PLANS_TEAMS)] },   // 실제 화면(results.js, 05) — front: 서버 카탈로그(menu-order-catalog.json) relate 기본 순서가 구현 항목 먼저(11-29)
     { id: 'tools', title: '공통 도구', subs: ['알림·소통', '검색·AI'], items: [
-      soon('알림·소통', '일정·마감 알림'), soon('알림·소통', '요청 이력·소통'),
+      Object.assign(soon('알림·소통', '일정·마감 알림', undefined, '', false, undefined, MANAGE_ADMIN_ROLES), { allowMaster: true }),   // 준비중 배지 — 전산팀·전산팀장·관리자만(12-21)
+      Object.assign(soon('알림·소통', '요청 이력·소통', undefined, '', false, undefined, MANAGE_ADMIN_ROLES), { allowMaster: true }),
       live('검색·AI', '기관 아카이브 검색', 'chat'),   // 12-18: 옛 'AI 대화'·'지식 검색'을 하나로(서버 카탈로그 v5 chat = IMPL). 열리는 화면이라 준비중 배지(pending) 없음 — 지식 검색(knowledge) 항목은 없앴다
-      soon('검색·AI', '사내 업무 키워드 조회')] },
+      Object.assign(soon('검색·AI', '사내 업무 키워드 조회', undefined, '', false, undefined, MANAGE_ADMIN_ROLES), { allowMaster: true })] },   // 준비중 배지 — 전산팀·전산팀장·관리자만(12-21)
     { id: APPR_CAT, title: '결재함', headOnly: true, items: [   // 머리 띠 [결재함 n] 단추(사이드바에 그리지 않음, 사용자 11-23)
       live('', '결재함', 'approvals')] },
     { id: 'sys', title: '시스템 관리', last: true, items: [

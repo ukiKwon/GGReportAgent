@@ -4,7 +4,7 @@
  "institution_id": "g2b-B554388",
  "name_ko": "한국부동산원",
  "status": "closed",
- "story_frame": "문서용(적재 안 함): 종료(미참여). 2026-09-17 공고에 당행 미참여, iM뱅크 협약 2026-11-24. 차기(약 2029) 대비. 21억↔24억 모순 쌍은 검토 메모에 유지.",
+ "story_frame": "문서용(적재 안 함): 종료(미참여). 2026-09-17 공고에 당행 미참여, iM뱅크 협약 2026-11-24(보도). 차기(약 2029) 대비. 21억↔24억 모순 쌍은 검토 메모에 유지.",
  "memos": [
   {"step": "FIN_COMMITTEE", "set_name": "참여 검토", "actor_role": "영업", "memo_text": "(2025-10-21) 2026 공고 대비 사전 검토. 현 거래 은행 만료가 2026년으로 예상되어 참여 여부를 미리 점검. 가산금리 0.13~0.17%p 범위로 검토."},
   {"step": "FIN_COMMITTEE", "set_name": "참여 검토", "actor_role": "영업", "memo_text": "(2026-09-24) 2026-09-17 공고(R26BK01734006) 참여 검토. 검토안 가산금리 0.15%p, 출연금 3년 합계 21억. 경쟁 은행과 금리 차이가 커서 수익성이 낮게 나옴."},
@@ -49,7 +49,7 @@
   {"event": "FIN", "date": "2026-09-24", "start_time": "10:00", "place": "본점 회의실", "attend_ceo": "UNSET", "attend_exec": "UNSET", "attend_dept": "ATTEND", "dept_codes": [], "dept_hint": ["공공기관영업"], "note": "참여 검토 회의"}
  ],
  "bank_contracts": [
-  {"term_from": "2026-11-24", "term_to": "2029-11-23", "rank_cd": "MAIN", "account": "", "bank_name": "iM뱅크", "our_result": "미참여", "src_kind": "PRESS", "src_url": "https://sateconomy.co.kr/news/view/1065595308042264", "src_no": "R26BK01734006", "note": "[AI 추정] 협약일+3년(끝일은 기사에 없음). 나라장터 결과 미등록. 공고 2026-09-17", "tag": "[AI 추정]"}
+  {"term_from": "2027-01-01", "term_to": "2029-12-31", "rank_cd": "MAIN", "account": "", "bank_name": "iM뱅크", "our_result": "미참여", "src_kind": "PRESS", "src_url": "https://sateconomy.co.kr/news/view/1065595308042264", "src_no": "R26BK01734006", "note": "[AI 추정] 기간은 공고문(2026-09-17) 용역기간, 협약 2026-11-24는 보도. 나라장터 결과 미등록", "tag": "[AI 추정]"}
  ],
  "bank_contract_notes": [
   "추가 근거 기사: https://www.taxtimes.co.kr/news/article.html?no=277906"
@@ -64,6 +64,6 @@
  ]},
  "demo_stage": {"target_stage": "종료(미참여)", "operations": ["[제안 준비 중단], 사유 \"미참여(iM뱅크 협약 11-24)\"", "이사회·제출 11-26 일정을 지운다"]},
  "questions": [
-  {"q": "한국부동산원은 올해 어디로 정해졌고, 우리는 참여했어?", "expect": "③ iM뱅크 2026-11-24 협약, 당행 미참여"}
+  {"q": "한국부동산원은 올해 어디로 정해졌고, 우리는 참여했어?", "expect": "③ iM뱅크 2026-11-24 협약(보도), 당행 미참여"}
  ]
 }

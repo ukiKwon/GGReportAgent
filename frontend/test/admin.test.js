@@ -150,7 +150,7 @@ test('menuMatrix: 왼쪽 메뉴의 모든 항목이 열로 나온다 — 서버 
   assert.strictEqual(byKey[nav.PLANS_ID].rule, '서버 키 map에 묶임 + 코드 고정(팀)');
   assert.strictEqual(byKey[nav.HOME_ID].rule, '서버 키 map에 묶임 + 코드 고정(역할)');
   assert.strictEqual(byKey[nav.COLLECT_NOTICE_ID].rule, '코드 고정(역할)');
-  assert.strictEqual(byKey['soon:협약 이력'].rule, '코드 고정(영업 계열)');
+  assert.strictEqual(byKey['soon:협약 이력'].rule, '코드 고정(역할)');   // 12-21 준비중 배지 항목은 전산팀·전산팀장·관리자만
   // map 열은 항목 하나가 아니라 묶음임이 이름에 드러난다
   assert.ok(byKey.map.label.indexOf('기관 입찰 현황 묶음(') === 0);
   ['시작화면', '대시보드', '목표/관심 기관 설정', '은행별 선정', '기관 사업계획', '협약 성과 관리'].forEach(function (n) {

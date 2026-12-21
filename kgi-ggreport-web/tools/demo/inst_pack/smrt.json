@@ -54,7 +54,7 @@
   {"event": "FIN", "date": "2026-06-10", "start_time": "10:00", "place": "본점 회의실", "attend_ceo": "UNSET", "attend_exec": "UNSET", "attend_dept": "ATTEND", "dept_codes": [], "dept_hint": ["공공기관영업"]},
   {"event": "BIZ", "date": "2026-06-24", "start_time": "14:00", "place": "본점 회의실", "attend_ceo": "UNSET", "attend_exec": "UNSET", "attend_dept": "ATTEND", "dept_codes": [], "dept_hint": ["공공기관영업"]},
   {"event": "BOARD", "date": "2026-07-08", "start_time": "15:00", "place": "본점 이사회실", "attend_ceo": "UNSET", "attend_exec": "UNSET", "attend_dept": "ATTEND", "dept_codes": [], "dept_hint": ["공공기관영업"]},
-  {"event": "PT", "date": "2026-06-30", "start_time": "10:00", "place": "기관 회의실(서울)", "attend_ceo": "ATTEND", "attend_exec": "ATTEND", "attend_dept": "UNSET", "dept_codes": [], "dept_hint": []}
+  {"event": "PT", "date": "2026-07-10", "start_time": "10:00", "place": "기관 회의실(서울)", "attend_ceo": "ATTEND", "attend_exec": "ATTEND", "attend_dept": "UNSET", "dept_codes": [], "dept_hint": []}
  ],
  "bank_contracts": [
   {"term_from": "2020-01-01", "term_to": "2026-12-31", "rank_cd": "MAIN", "account": "", "bank_name": "KB국민은행", "our_result": "선정", "src_kind": "PRESS", "src_url": "https://www.newspim.com/news/view/20260715000443", "src_no": "", "note": "[AI 추정] 2020년부터 3회 연속 수성. 끝일은 차기 시작(2027-01-01) 전날로 계산, 중간 회차(2023 전후) 경계 불명", "tag": "[AI 추정]"},

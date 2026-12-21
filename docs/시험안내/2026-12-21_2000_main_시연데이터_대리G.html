@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — 12-23 시연 데이터 — 대리 G 공공기관 제안 준비 현황</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+h2.day{font-size:20px;margin:24px 0 8px;border-bottom:2px solid var(--acc);padding-bottom:4px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+code{background:#f0efeb;padding:0 4px;border-radius:2px}
+</style></head><body>
+<header><h1>12-23 시연 데이터 — 대리 G 공공기관 제안 준비 현황 시험 안내</h1><p>(세션) · (커밋 해시) · 계정: 김영업 3918264 · 이영업(팀장) 5047192 · 마스터 8203417</p></header>
+<main>
+<div class="how"><span class="tag t-f">Ctrl+F5</span> 화면 · 데이터는 이 PC DB에 이미 적재됨(시드 도구). 시연 PC는 같은 절차로 재현 — 핸드오프 NEXT 222.</div>
+<div class="c"><h2>대리 G 시연 데이터 확인</h2><div class="meta"><span class="tag t-f">Ctrl+F5</span> 12-21 main</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>대리 G(1655734) → 제안 준비 현황</td><td>화면을 열고 '끝난 건 포함'을 켠다. 기관 줄을 센다</td><td>공공기관 10곳(국민연금·도로교통·연구재단·서울교통·인천·부동산원·해양·디자인·경기상권·섬진흥원)이 보인다</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 화면 → 제안 사전준비 묶음</td><td>국민연금·도로교통·연구재단·서울교통·인천 줄</td><td>사전준비 1~7(공고확인·기관요약·과제·수익성·금리승인·출연금심의·이사회)이 모두 완료. 국민연금은 이사회가 2027-01-07 예정</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 화면 → 제안서 작성 묶음</td><td>도로교통·인천·서울교통 줄</td><td>제안서 작성 4/4와 제출 완료. 작성기한 ≤ 제출일 ≤ 마감, 지연 표시 없음</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 화면 → 협약 및 사후 관리</td><td>서울교통공사 줄, 인천교통공사 줄</td><td>서울교통: 선정·우선협상·협약서·협약식 완료(국민은행 선정 보도 07-15). 인천: 탈락(신한은행 지정, 근거는 첨부 글자검색 간접)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 화면 → 미참여 5곳</td><td>부동산원·해양·디자인·경기상권·섬진흥원 줄</td><td>금리승인·출연금심의 '대상 아님', PT '대상 아님'. 위원회를 열었다는 표시 없음</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>영업팀 계정 → 공통 도구 메뉴</td><td>'준비중' 배지 메뉴를 찾는다</td><td>영업팀에는 보이지 않고 전산팀·전산팀장에게만 보인다 (Ctrl+F5)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>(참고) 날짜 보정</td><td>터미널: mysql … &lt; kgi-ggreport-web/tools/demo/seed_fix_check_dates.sql (비밀번호 입력)</td><td>팀장 사내 확인일이 제출일(10-20·10-27·07-09)로 바뀐다. 안 돌리면 12-21로 보임</td><td class="chk"><input type="checkbox"></td></tr>
+</table></div>
+</main></body></html>

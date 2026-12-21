@@ -1,0 +1,5 @@
+# 받은 날짜 2026-12-21 / 공개 누리집 게시판 첨부, 원본 그대로(변환 없음)
+2026_GMRA2026-0056/000_공고문(2026년 경기도시장상권진흥원 금고지정).pdf | 121207 bytes | https://www.gmr.or.kr/download/BASIC_ATTACH?storageNo=12076 | 게시글 https://www.gmr.or.kr/base/board/read?boardManagementNo=3&boardNo=10878&menuLevel=2&menuNo=16 | 2026-12-21
+2026_GMRA2026-0056/000_제안요청서(2026년도 경기도시장상권진흥원 금고지정).hwp | 96256 bytes | https://www.gmr.or.kr/download/BASIC_ATTACH?storageNo=12077 | 위와 같은 게시글 | 2026-12-21
+
+# 재확인 2026-12-21: 게시글 boardNo=10878 (storageNo 12076/12077 동일) = 위 2026_GMRA2026-0056과 같은 글, 중복 다운로드 안 함 | https://www.gmr.or.kr/base/board/read?boardManagementNo=3&boardNo=10878&searchCategory=&page=1&searchType=total&searchWord=%EA%B3%B5%EA%B3%A0&menuLevel=2&menuNo=16 | 2026-12-21

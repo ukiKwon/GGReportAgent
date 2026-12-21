@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""기관 자료 묶음 11곳(tools/demo/inst_pack/*.json)을 서버 API 로 적재하는 도구. 표준 라이브러리만(python 3.8+). 실행: py -3 inst_pack_load.py
+"""기관 자료 묶음 14곳(tools/demo/inst_pack/*.json)을 서버 API 로 적재하는 도구. 표준 라이브러리만(python 3.8+). 실행: py -3 inst_pack_load.py
 
 기본은 dry-run(읽기 GET 만 — 기관별로 찾은 GOAL 건·넣을 건수·이미 있는 건수 표). --execute 일 때만 쓴다.
   --only nps,smrt     기관 선택(파일 이름 = short)
@@ -33,7 +33,7 @@ from archive_demo_load import (Api, Stop, CHECK_STATES, STEP_LABEL, build_summar
                                err_code, find_cases, match_inst, parse_kv, pick_case)
 
 PACK_DIR = HERE / "inst_pack"
-SHORTS = ("nps", "smrt", "koroad", "nrf", "nmdi", "reb", "komer", "kidp", "gh", "sen", "ictr")
+SHORTS = ("nps", "smrt", "koroad", "nrf", "nmdi", "reb", "komer", "kidp", "gh", "sen", "ictr", "saku", "gmr", "kidi")
 KINDS = ("events", "contracts", "plan", "minutes", "memos")   # 적용 순서(일정이 먼저 — 개최일이 있어야 메모 선행 조건이 줄어든다)
 DEFAULT_SALES = "1655734"   # 대리 Z (archive_demo_load.py 와 같은 기본값)
 DEFAULT_LEAD = "5640327"    # 팀장 C

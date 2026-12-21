@@ -4,7 +4,7 @@
  "institution_id": "g2b-B553931",
  "name_ko": "해양환경공단",
  "status": "closed",
- "story_frame": "문서용(적재 안 함): 종료(미참여). 2026 회차는 당행 미참여, 수협 협약(2026-07-21). 2029-07 만료 차기 대비.",
+ "story_frame": "문서용(적재 안 함): 종료(미참여). 2026 회차는 당행 미참여, 수협 협약(2026-07-21 보도). 2029-07 만료 차기 대비.",
  "memos": [
   {"step": "FIN_COMMITTEE", "set_name": "참여 검토", "actor_role": "영업", "memo_text": "(2025-11-12) 해양환경공단 주거래은행 재유치 가능성 검토. 현 거래 은행은 수협은행이며 만료는 2026-07로 파악. 항만 지점 접근성이 핵심 조건."},
   {"step": "FIN_COMMITTEE", "set_name": "참여 검토", "actor_role": "영업", "memo_text": "(2026-05-12) 2026-05 공고 참여 검토. 검토안 가산금리 0.19%p, 출연금 3년 18억(공동사업 3억 포함). 항만 지역 지점이 없어 이동 점포로 보완해야 함."},
@@ -48,11 +48,11 @@
   {"event": "FIN", "date": "2026-05-20", "start_time": "10:00", "place": "본점 회의실", "attend_ceo": "UNSET", "attend_exec": "UNSET", "attend_dept": "ATTEND", "dept_codes": [], "dept_hint": ["공공기관영업"], "note": "참여 검토 회의"}
  ],
  "bank_contracts": [
-  {"term_from": "2023-08-28", "term_to": "2026-07-20", "rank_cd": "MAIN", "account": "", "bank_name": "수협은행", "our_result": "미참여", "src_kind": "PRESS", "src_url": "https://www.dailyt.co.kr/newsView/dlt202308290002", "src_no": "", "note": "[AI 추정] 2023-08-28 협약, 만료는 2026-07로 보도, 다음 협약 전날로 계산. 나라장터 결과 미등록", "tag": "[AI 추정]"},
-  {"term_from": "2026-07-21", "term_to": "2029-07-20", "rank_cd": "MAIN", "account": "", "bank_name": "수협은행", "our_result": "미참여", "src_kind": "PRESS", "src_url": "https://www.nspna.com/news/?mode=view&newsid=821452", "src_no": "", "note": "[AI 추정] 협약일+3년. 2026 공고는 단독 응찰 유찰(공식)이었고 이후 협약한 경위는 불명", "tag": "[AI 추정]"}
+  {"term_from": "2023-08-28", "term_to": "2026-07-23", "rank_cd": "MAIN", "account": "", "bank_name": "수협은행", "our_result": "미참여", "src_kind": "PRESS", "src_url": "https://www.dailyt.co.kr/newsView/dlt202308290002", "src_no": "", "note": "[AI 추정] 2023-08-28 협약, 만료는 2026-07로 보도, 끝일은 다음 용역기간(2026-07-24) 전날로 계산. 나라장터 결과 미등록", "tag": "[AI 추정]"},
+  {"term_from": "2026-07-24", "term_to": "2029-07-23", "rank_cd": "MAIN", "account": "", "bank_name": "수협은행", "our_result": "미참여", "src_kind": "PRESS", "src_url": "https://www.nspna.com/news/?mode=view&newsid=821452", "src_no": "R26BK01509113", "note": "[AI 추정] 기간은 공고문(제2026-172호) 용역기간, 협약식 2026-07-21은 보도. 2026 공고 유찰은 나라장터 기록, 당행 미참여", "tag": "[AI 추정]"}
  ],
  "bank_contract_notes": [
-  "2026 공고 단독 응찰 유찰은 공식(나라장터). 당행 미참여."
+  "2026 공고 유찰은 나라장터 기록. 당행 미참여."
  ],
  "plan": {"year": 2026, "title": "해양환경공단 2026 주요 사업계획", "items": [
   {"name": "해양쓰레기 수거", "budget_note": "약 420억", "period": "2026-01-01~2026-12-31"},
@@ -62,6 +62,6 @@
   {"name": "블루카본 조성", "budget_note": "약 70억", "period": "2026-04-01~2027-03-31"},
   {"name": "연안 정화", "budget_note": "약 55억", "period": "2026-01-01~2026-12-31"}
  ]},
- "demo_stage": {"target_stage": "종료(미참여)", "operations": ["[제안 준비 중단], 사유 \"2026 회차 미참여(수협 협약 07-21)\"", "이사회 12-22 일정을 지운다"]},
+ "demo_stage": {"target_stage": "종료(미참여)", "operations": ["[제안 준비 중단], 사유 \"2026 회차 미참여(수협 협약 07-21)\"","이사회 12-22 일정을 지운다"]},
  "questions": []
 }

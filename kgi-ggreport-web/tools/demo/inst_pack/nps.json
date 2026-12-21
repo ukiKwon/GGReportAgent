@@ -18,7 +18,7 @@
   {"step": "BIZ_COMMITTEE", "set_name": "출연금 승인안", "actor_role": "팀장", "memo_text": "(2026-12-15) 팀장 검토 의견: 기금 이체 한도 증액 개발 비용을 출연금과 별도로 본다. 합계 45억은 유지."},
   {"step": "BIZ_COMMITTEE", "set_name": "출연금 승인안", "actor_role": "영업", "memo_text": "(2026-12-18) 출연금심의위원회 (2026-12-29) 상정 예정. 금리 본안 확정 뒤 같은 장표 기준으로 맞출 것."}
  ],
- "board_memo": {"event": "BOARD", "memo_text": "(2026-12-09) 원화 주거래 차기 중간 보고. 제시 금리 0.13%p 승인 사실과 금리·출연금 위원회 일정을 보고. 외화금고 건은 다른 부서 진행분이라 기관그룹은 제안서를 쓰지 않았고, 원화 차기는 기관그룹이 주도. 쟁점은 가격 경쟁력과 기금 이체 한도. 본 이사회는 위원회 승인 뒤 상정."},
+ "board_memo": {"event": "BOARD", "memo_text": "(2026-12-09) 원화 주거래 차기 중간 보고. 제시 금리 0.13%p 승인 사실과 금리·출연금 위원회 일정을 보고. 외화금고 건은 다른 부서 진행분이라 기관그룹은 제안서를 쓰지 않았고, 원화 차기는 기관그룹이 주도. 쟁점은 가격 경쟁력과 기금 이체 한도. 본 이사회(2027-01-07)는 위원회 승인 뒤 상정할 준비를 함."},
  "minutes": [
   {"meeting_date": "2025-10-28", "title": "국민연금공단 원화 주거래 차기 대비 이사회",
    "items": [
@@ -39,30 +39,29 @@
   {"meeting_date": "2026-12-09", "title": "국민연금공단 원화 주거래 차기 중간 보고 이사회",
    "items": [
     ["의장", "국민연금공단 원화 주거래 차기 건 중간 보고를 시작하겠습니다."],
-    ["간사", "제시 금리 0.13%p가 영업관리부에서 승인됐습니다. 금리승인 위원회는 (2026-12-22), 출연금심의위원회는 (2026-12-29) 예정입니다."],
+    ["간사", "제시 금리 0.13%p가 영업관리부에서 승인됐습니다. 금리승인 위원회는 (2026-12-22), 출연금심의위원회는 (2026-12-29), 본 이사회는 (2027-01-07) 예정입니다."],
     ["이사 갑", "기관이 다른 은행 견적을 언급했다는데 수준을 압니까."],
     ["간사", "0.11%p 수준이 거론됐지만 승인 범위 밖이라 참고안으로만 둡니다."],
     ["이사 을", "출연금 45억은 3년 합계가 맞습니까."],
     ["간사", "네, 3년 합계 45억, 연 15억 균등안입니다."],
     ["이사 병", "외화금고 건의 경험이 이번 제안에 어떻게 반영됩니까."],
     ["간사", "그 건은 다른 부서가 진행했고 기관그룹은 관여하지 않아 반영하지 않았습니다. 원화 건은 새로 준비합니다."],
-    ["의장", "금리는 위원회 결과를 보고 본 이사회에 상정하십시오. 이상으로 마치겠습니다."]
+    ["의장", "금리는 위원회 결과를 보고 본 이사회(2027-01-07)에 상정하십시오. 이상으로 마치겠습니다."]
    ],
    "summary": [
-    ["TOPIC", "결정: 위원회 결과를 받은 뒤 본 이사회에 상정"],
+    ["TOPIC", "결정: 위원회 결과를 받은 뒤 본 이사회(2027-01-07)에 상정"],
     ["TODO", "할 일: 금리 본안 0.12%p 위원회 결과를 (2026-12-23)까지 보고"]
    ]}
  ],
  "events": [
   {"event": "FIN", "date": "2026-12-22", "start_time": "10:00", "place": "본점 회의실", "attend_ceo": "UNSET", "attend_exec": "UNSET", "attend_dept": "ATTEND", "dept_codes": [], "dept_hint": ["공공기관영업", "영업관리"]},
   {"event": "BIZ", "date": "2026-12-29", "start_time": "14:00", "place": "본점 회의실", "attend_ceo": "UNSET", "attend_exec": "UNSET", "attend_dept": "ATTEND", "dept_codes": [], "dept_hint": ["공공기관영업", "영업관리"]},
-  {"event": "BOARD", "date": "2026-12-09", "start_time": "15:00", "place": "본점 이사회실", "attend_ceo": "UNSET", "attend_exec": "ATTEND", "attend_dept": "ATTEND", "dept_codes": [], "dept_hint": ["공공기관영업"]},
-  {"event": "PT", "date": "2027-01-20", "start_time": "10:00", "place": "기관 회의실(전주)", "attend_ceo": "ATTEND", "attend_exec": "ATTEND", "attend_dept": "UNSET", "dept_codes": [], "dept_hint": []}
+  {"event": "BOARD", "date": "2027-01-07", "start_time": "15:00", "place": "본점 이사회실", "attend_ceo": "UNSET", "attend_exec": "ATTEND", "attend_dept": "ATTEND", "dept_codes": [], "dept_hint": ["공공기관영업"]}
  ],
  "bank_contracts": [
   {"term_from": "2018-03-12", "term_to": "2023-03-11", "rank_cd": "MAIN", "account": "원화", "bank_name": "우리은행", "our_result": "참여·탈락", "src_kind": "PRESS", "src_url": "https://www.etoday.co.kr/news/view/1549932", "src_no": "", "note": "[AI 추정] 원화 3년(+2년) 회차, 시작일은 2023 회차(03-12)에서 거꾸로 계산. 당행 참여·탈락", "tag": "[AI 추정]"},
-  {"term_from": "2023-03-12", "term_to": "2026-03-11", "rank_cd": "MAIN", "account": "원화", "bank_name": "우리은행", "our_result": "미참여", "src_kind": "PRESS", "src_url": "https://www.etoday.co.kr/news/view/2206847", "src_no": "", "note": "[AI 추정] 3년(+2년 연장 가능) 기준 3년차 끝. 연장 여부 불명. 당행 미참여", "tag": "[AI 추정]"},
-  {"term_from": "2026-08-01", "term_to": "2029-07-31", "rank_cd": "MAIN", "account": "외화", "bank_name": "우리은행", "our_result": "다른 부서 참여·미선정(기관그룹 제안서 미작성)", "src_kind": "DOC_NO", "src_url": "https://www.g2b.go.kr/link/PNPE027_01/single/?bidPbancNo=R26BK01407216&bidPbancOrd=000", "src_no": "R26BK01407216", "note": "[AI 추정] 3년(+2년 연장 가능). 나라장터 결과 미등록. 외화금고 건", "tag": "[AI 추정]"}
+  {"term_from": "2023-03-12", "term_to": "2026-03-11", "rank_cd": "MAIN", "account": "원화", "bank_name": "우리은행", "our_result": "확인 불가", "src_kind": "PRESS", "src_url": "https://www.etoday.co.kr/news/view/2206847", "src_no": "", "note": "[AI 추정] 3년(+2년 연장 가능) 기준 3년차 끝. 연장 여부 불명. 당행 참여 여부는 보도에 없음", "tag": "[AI 추정]"},
+  {"term_from": "2026-08-01", "term_to": "2029-07-31", "rank_cd": "MAIN", "account": "외화", "bank_name": "우리은행", "our_result": "다른 부서 참여·미선정(기관그룹 제안서 미작성)", "src_kind": "DOC_NO", "src_url": "https://www.g2b.go.kr/link/PNPE027_01/single/?bidPbancNo=R26BK01407216&bidPbancOrd=000", "src_no": "R26BK01407216", "note": "[AI 추정] 기간은 공고문 기재, 은행은 보도. 나라장터 결과 미등록", "tag": "[AI 추정]"}
  ],
  "bank_contract_notes": [
   "원화 2026 차기 회차는 결과 불명이다."
@@ -75,7 +74,7 @@
   {"name": "전북 상생 협력 사업", "budget_note": "약 15억", "period": "2026-01-01~2027-12-31"},
   {"name": "정보보호 체계 고도화", "budget_note": "약 22억", "period": "2026-06-01~2027-05-31"}
  ]},
- "demo_stage": {"target_stage": "확정(금리승인 12-22 임박) 유지", "operations": ["공고번호가 외화금고 R26BK01407216이면 다른 번호로 바꾼다(데이터 확인)", "금리승인 12-22·출연금 12-29 일정이 대시보드 마감 임박에 보이는지 확인"]},
+ "demo_stage": {"target_stage": "금리승인 12-22 완료(승인안 0.12%p 입력), 출연금 12-29 예정, 이사회 2027-01-07 예정. PT 일정 없음", "operations": ["공고번호가 외화금고 R26BK01407216이면 다른 번호로 바꾼다(데이터 확인)", "금리승인 12-22는 완료로 두고 출연금 12-29·이사회 2027-01-07 일정이 예정으로 보이는지 확인"]},
  "questions": [
   {"q": "국민연금공단은 작년에 금리 범위를 어떻게 잡았고, 올해 금리승인 본안은 얼마야?", "expect": "① 2025-10 RATE_PRE 메모(범위 0.10~0.16) + 2026 FIN 메모(0.13→0.12)"},
   {"q": "국민연금 외화금고 입찰 때 우리 제안서는 누가 썼어?", "expect": "③ 외화 2026 줄 + 메모: 다른 부서가 진행, 기관그룹 제안서 미작성, 우리은행 선정"}

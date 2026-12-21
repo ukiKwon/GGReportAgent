@@ -100,9 +100,9 @@ test('준비중 id: 명시 id 외에는 soon:라벨, 전부 서로 다르고 16�
   built.forEach(function (c) { c.items.forEach(function (i) { all.push(i.id); }); });
   assert.strictEqual(new Set(all).size, all.length);
   assert.deepStrictEqual(items(built, 'relate').map(function (i) { return i.id; }),
-    ['soon:협약 성과 관리', 'soon:입찰 결과 등록', 'soon:협약 이력']);   // 협약 성과 관리 front(11-29, 서버 카탈로그 relate 기본 순서)
+    ['soon:협약 성과 관리']);   // 12-21 입찰 결과 등록·협약 이력은 관리자(전산팀·마스터)만 — 영업팀장에게는 협약 성과 관리 하나
   const soonIds = all.filter(function (id) { return id.indexOf('soon:') === 0; });
-  assert.strictEqual(soonIds.length, 16);   // 12-08 공동 작성·내부 검토 의견은 관리자만(−2). 12-07 행사 일정 관리(영업팀원·팀장·부장·임원) 추가 — 영업팀장도 본다. 36 − 협약준비 task 19 − 이사회 발표 대본 1 (plan은 제안 준비 현황·이사회 자료 작성 2개, 사용자 11-24)
+  assert.strictEqual(soonIds.length, 11);   // 12-21 준비중 5개(입찰 결과 등록·협약 이력·일정·마감 알림·요청 이력·소통·사내 업무 키워드 조회)도 관리자만(16−5). 12-08 공동 작성·내부 검토 의견은 관리자만(−2). 12-07 행사 일정 관리(영업팀원·팀장·부장·임원) 추가 — 영업팀장도 본다. 36 − 협약준비 task 19 − 이사회 발표 대본 1 (plan은 제안 준비 현황·이사회 자료 작성 2개, 사용자 11-24)
   // 이사회 부의: 라벨은 바뀌어도 id는 고정(board.SOON_ID)
   const board = items(built, 'plan').filter(function (i) { return i.id === 'soon:이사회 자료'; })[0];
   assert.ok(board && board.label === '이사회 자료 작성');
@@ -117,18 +117,26 @@ test('이사회 부의는 영업추진 준비 > 연관 업무 아래"구현 예�
   assert.strictEqual(board.tag, '');
   assert.ok(board.note.indexOf('이사회') >= 0);
   assert.ok(!items(built, 'scan').some(function (i) { return i.id === 'soon:이사회 자료'; }));
-  assert.strictEqual(items(built, 'relate')[1].tag, '준비중');   // [0]은 협약 성과 관리(구현·배지 없음, 11-29)
+  // 12-21 준비중 5개는 전산팀·마스터에게만 — 영업팀 relate 항목은 협약 성과 관리 하나(배지 없음)
+  assert.deepStrictEqual(items(built, 'relate').map(function (i) { return i.id; }), ['soon:협약 성과 관리']);
+  assert.strictEqual(items(built, 'relate')[0].tag, '');
+  const dev = nav.build(ALL_ON, { role: '전산팀' });
+  const bidResult = items(dev, 'relate').filter(function (i) { return i.label === '입찰 결과 등록'; })[0];
+  assert.ok(bidResult);
+  assert.strictEqual(bidResult.tag, '준비중');
   assert.deepStrictEqual(items(built, 'scan').map(function (i) { return i.label; }),
     ['대시보드', '예상 공고현황', '목표/관심 기관 설정', '은행별 선정 현황']);   // 12-12: 옛 지도는 '예상 공고현황'(입찰 공고 소제목), 새 화면이 '은행별 선정 현황'
   assert.deepStrictEqual(items(built, 'plan').map(function (i) { return i.label; }),
     ['대시보드', '주요 일정', '이사회 자료 작성', '기관 사업계획', '제안 준비이력']);   // 12-08 일정관리 › 주요 일정(영업팀도 본다). 기관 사업계획은 12-06 기관·입찰 현황에서 연관 업무로 옮겼다. 제안 준비이력은 12-14(NEXT 184) 연관 업무 맨 뒤
 });
 
-test('showSubs: 영업팀은 scan·plan(소제목 2개, 11-27)·manage·tools true, 평평한 relate·시스템 관리는 false, 예산팀 제안서 작성·관리·둘러보기 기관·입찰 현황은 false', function () {
+test('showSubs: 영업팀은 scan·plan(소제목 2개, 11-27)·manage true, 평평한 relate·tools(소제목 1개)·시스템 관리는 false, 예산팀 제안서 작성·관리·둘러보기 기관·입찰 현황은 false', function () {
   const sales = nav.build(ALL_ON, { role: '영업팀' });
-  ['scan', 'plan', 'manage', 'tools'].forEach(function (id) {
+  ['scan', 'plan', 'manage'].forEach(function (id) {
     assert.strictEqual(sales.filter(function (c) { return c.id === id; })[0].showSubs, true, id);   // plan = 제안 준비·연관 업무 소제목 2개(soloSubs, 11-27)
   });
+  // 12-21 알림·소통이 관리자만 보여 영업팀 tools 는 '검색·AI' 소제목 1개뿐
+  assert.strictEqual(sales.filter(function (c) { return c.id === 'tools'; })[0].showSubs, false);
   assert.strictEqual(sales.filter(function (c) { return c.id === 'relate'; })[0].showSubs, false);
   assert.strictEqual(sales.filter(function (c) { return c.id === 'sys'; })[0].showSubs, false);
   const budget = nav.build(ALL_ON, { role: '예산팀' });
@@ -277,7 +285,7 @@ test('서버가 켠 키가 달라도 대분류 순서는 바뀌지 않는다', f
   const v = { map: false, workflow: false, chat: false, knowledge: true,
               tasks: false, approvals: false, admin: true };
   assert.deepStrictEqual(ids(nav.build(v, { role: '영업팀' })),
-    ['plan', 'manage', 'relate', 'tools', 'sys']);   // map이 꺼지면 영업팀에게 기관·입찰 현황은 빈 묶음(공고 자동 수집은 전산팀만, 11-23)
+    ['plan', 'manage', 'sys']);   // map이 꺼지면 영업팀에게 기관·입찰 현황은 빈 묶음(공고 자동 수집은 전산팀만, 11-23). 12-21: 협약·관계 관리(협약 성과 관리가 map 키)·공통 도구(준비중은 관리자만, chat 꺼짐)도 빈 묶음
 });
 
 test('비영업 역할: 준비중이 숨겨지고 시스템 관리가 맨 아래', function () {
@@ -319,7 +327,8 @@ test('이사회 자료 작성: 영업 계열이 아니어도 tasks 조회 권한
   // 다른 준비중 항목은 영업 계열이 아니면 tasks가 있어도 안 보인다(예외: 이사회 부의, pending 키 항목,
   // 서버 map 키로 보이는 입찰 현황판·입찰 공고 현황 — 11-16 공고 현황도 타팀 공유, map 키 AND 영업·전산팀인 기관 사업계획 — 11-17,
   // 관리자 전용 공동 작성·내부 검토 의견, 작업함 권한으로 보는 제안서 확인)
-  const ADMIN_ONLY = ['soon:공동 작성·버전 관리', 'soon:내부 검토 의견'];
+  const ADMIN_ONLY = ['soon:공동 작성·버전 관리', 'soon:내부 검토 의견', 'soon:입찰 결과 등록', 'soon:협약 이력',
+    'soon:일정·마감 알림', 'soon:요청 이력·소통', 'soon:사내 업무 키워드 조회'];   // 12-21 준비중 5개 추가
   const others = nav.build(ALL_ON, { role: '전산팀' }).reduce(function (n, c) {
     return n + c.items.filter(function (i) {
       return i.soon && !i.pending && ADMIN_ONLY.indexOf(i.id) < 0 && i.id !== 'soon:이사회 자료' && i.id !== nav.DASH_ID && i.id !== nav.NOTICE_ID && i.id !== nav.PLANS_ID && i.id !== nav.HOME_ID && i.id !== nav.RESULTS_ID && i.id !== nav.COLLECT_NOTICE_ID && i.id !== 'soon:최종 확인·제출' && i.id !== nav.PREP_ID;   // 12-15 제안 준비 대시보드는 전산도 본다(NEXT 200)

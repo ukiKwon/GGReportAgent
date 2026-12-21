@@ -1,4 +1,4 @@
-# inst_pack — 기관 자료 묶음 11곳 (아카이브 검색 기준 자료)
+# inst_pack — 기관 자료 묶음 14곳 (아카이브 검색 기준 자료)
 
 기관마다 JSON 1개. 적재 도구(1-3, 별도 작업)가 읽는다. 이 폴더는 자료만 두고 서버·DB를 건드리지 않는다.
 근거: handoff/agents/planner/2026-12-20_2126_a532d3fb.md(3절 최종 표·③ 선정 이력), 답 정본 handoff/agents/history/2026-12-20_사용자답_기관자료묶음·아카이브.md.
@@ -7,14 +7,14 @@
 자료 본문·제목·메모에 가상 표시 문구('시연', '(가상)', '가상 일자' 등)를 쓰지 않는다. 날짜는 본문 첫머리 `(YYYY-MM-DD)`, 숫자에는 아무것도 붙이지 않는다. 가상 여부는 이 README에서만 밝힌다: ①②④⑥은 만든 이야기이고 ③ bank_contracts만 실제 근거다. archive_demo_load.py 도 12-20 밤 같은 규칙으로 바뀌어(`[시연 가상]` 접두 폐지) `--selftest`는 '표시 문구 금지'를 검사하고, `purge`는 본문이 아니라 적재 기록(`tools/demo/.archive_demo_loaded.json`)에 있는 번호만 지운다. 이 묶음(inst_pack_load.py)은 자체 적재 기록·삭제 방법을 따로 정해야 한다.
 
 ## 파일 (short 이름 = 파일명)
-nps 국민연금공단 / smrt 서울교통공사 / koroad 한국도로교통공단 / nrf 한국연구재단 / nmdi 한국수치모델개발원 / komer 해양환경공단 / reb 한국부동산원 / kidp 한국디자인진흥원 / gh 경기주택도시공사 / sen 서울특별시교육청 / ictr 인천교통공사.
+nps 국민연금공단 / smrt 서울교통공사 / koroad 한국도로교통공단 / nrf 한국연구재단 / nmdi 한국수치모델개발원 / komer 해양환경공단 / reb 한국부동산원 / kidp 한국디자인진흥원 / gh 경기주택도시공사 / sen 서울특별시교육청 / ictr 인천교통공사 / saku 사립학교교직원연금공단 / gmr 경기도시장상권진흥원 / kidi 한국섬진흥원.
 
 ## 최상위 필드
 | 필드 | 뜻 |
 |---|---|
 | version | 2 (archive_demo_data.json은 1) |
 | institution_id, name_ko | 기관 식별. id는 institutions_nonmuni.js 규칙(g2b-코드, org-코드). smrt(nm-c50aa739c4)·gh(nm-53c6e69ddd)는 12-20 data-auditor 보고로 채웠다. 비어 있으면 적재 시 name_ko로 조회 |
-| status | ongoing(진행 중 5곳) / closed(종료·차기 대비 6곳) |
+| status | ongoing(진행 중 7곳, saku·gmr 포함) / closed(종료·차기 대비 7곳, kidi 포함) |
 | story_frame, demo_stage, institution_id_note | 문서용. 적재하지 않는다 |
 | memos | 아래 |
 | board_memo | 이사회 행사(BID_EVENT_SCHED, EVENT_CD=BOARD)의 MEMO 1개, 500자 이내. 이사회 행사가 없는 기관은 키가 없다 |
@@ -26,7 +26,7 @@ nps 국민연금공단 / smrt 서울교통공사 / koroad 한국도로교통공�
 | questions | 시연 질문 {q, expect} |
 
 ## memos
-`[{step, set_name, memo_text, actor_role}]`. step = FIN_COMMITTEE | BIZ_COMMITTEE | RATE_PRE, actor_role = 영업 | 팀장. 500자 이내. 진행 중 5곳은 단계당 3~6건, 종료 6곳은 참여 검토 메모 3~4건(FIN_COMMITTEE 또는 RATE_PRE에 담음). 모두 2025 날짜 메모를 1건 이상 포함한다. 적재 순서 = 배열 순서.
+`[{step, set_name, memo_text, actor_role}]`. step = FIN_COMMITTEE | BIZ_COMMITTEE | RATE_PRE, actor_role = 영업 | 팀장. 500자 이내. 진행 중 7곳은 단계당 3~6건, 종료 7곳은 참여 검토 메모 3~4건(FIN_COMMITTEE 또는 RATE_PRE에 담음). 모두 2025 날짜 메모를 1건 이상 포함한다. 적재 순서 = 배열 순서.
 set_name에서 '승인안' 세트(FIN·BIZ 승인안 표 칸)의 값은 이 도구가 채우지 않는다. 필요하면 적재 도구가 메모 본문에서 뽑는다(기존 sheet_fill 방식).
 
 ## events
