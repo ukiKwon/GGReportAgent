@@ -13089,6 +13089,78 @@
       "status": "done",
       "answer": "ⓑ 작년에 유효했던 약정 모두, 시작 연도 밝힘. 기관 특정 안 되면 후속 질문(multi-turn)",
       "appliedRef": "5a1f7e5c"
+    },
+    {
+      "id": "Q-2026-12-21-cowrite-format",
+      "summary": "공동작성 대상 파일 형식",
+      "askedAt": "2026-12-21",
+      "source": "manual-backfill",
+      "status": "answered",
+      "answer": "제안서=PowerPoint(pptx), 각종 협의체 자료=docx·xlsx"
+    },
+    {
+      "id": "Q-2026-12-21-cowrite-mode",
+      "summary": "공동작성 방식(실시간/장별 병합/차례 편집)",
+      "askedAt": "2026-12-21",
+      "source": "manual-backfill",
+      "status": "answered",
+      "answer": "ⓐ 구글 Docs식 실시간 동시 편집 희망"
+    },
+    {
+      "id": "Q-2026-12-21-cowrite-server",
+      "summary": "공동 편집용 별도 리눅스 서버 확보 가능 여부(문의 1-2와 연계)",
+      "askedAt": "2026-12-21",
+      "source": "manual-backfill",
+      "status": "answered",
+      "answer": "별도 리눅스 서버는 받기 어려울 것(사용자 12-21) → OnlyOffice 별도 서버안 불가, 대안 검토"
+    },
+    {
+      "id": "Q-2026-12-21-cowrite-users",
+      "summary": "한 문서 동시 편집 인원(무료판 20 연결 한도 판단)",
+      "askedAt": "2026-12-21",
+      "source": "manual-backfill",
+      "status": "answered",
+      "answer": "한 문서당 최대 5명"
+    },
+    {
+      "id": "Q-2026-12-21-cowrite-editors",
+      "summary": "공동편집자 범위",
+      "askedAt": "2026-12-21",
+      "source": "manual-backfill",
+      "status": "answered",
+      "answer": "ⓐ 그 작업에 배정된 사람 전원(영업·전산·디자이너)"
+    },
+    {
+      "id": "Q-2026-12-21-cowrite-approval",
+      "summary": "편집 중 결재 요청 처리",
+      "askedAt": "2026-12-21",
+      "source": "manual-backfill",
+      "status": "answered",
+      "answer": "ⓐ 권장안 — 편집 중인 사람이 있으면 막기"
+    },
+    {
+      "id": "Q-2026-12-21-council-docs-how",
+      "summary": "협의체 자료 작성 방식",
+      "askedAt": "2026-12-21",
+      "source": "manual-backfill",
+      "status": "answered",
+      "answer": "ⓐ Word·엑셀 파일을 직접 고쳐 주고받음. 제안서 현황 대시보드는 결과 파일만 업로드→수정→확정 반복"
+    },
+    {
+      "id": "Q-2026-12-21-cowrite-winserver",
+      "summary": "편집용 별도 서버(윈도우/VM)",
+      "askedAt": "2026-12-21",
+      "source": "manual-backfill",
+      "status": "answered",
+      "answer": "사내 unix 서버 기동은 가능하나 시연 때는 불가. Java 애플리케이션 하나 더 띄우는 방식만 가능"
+    },
+    {
+      "id": "Q-2026-12-21-cowrite-scope",
+      "summary": "공동작성 이번 구현 범위",
+      "askedAt": "2026-12-21",
+      "source": "manual-backfill",
+      "status": "answered",
+      "answer": "이번엔 협의체 자료(가격결정위·출연금심의위·이사회 docx·xlsx)만 구현 대상. 작업함 pptx는 뒤로"
     }
   ]
 }

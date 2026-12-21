@@ -1130,3 +1130,8 @@
 - 현재: 12-21 커밋(푸시 전). 마지막 서버 보정(바뀐 행·값·사유)·AI 요약은 시험 한 번도 안 돎. 이 PC는 CPU만이라 LLM이 120초 안에 못 끝남(시연 PC 동일 사양).
 - 다음 한 걸음: IntelliJ 서버 시험(ArchiveApiTest→ArchiveLlmTest→나머지→전체) → 재기동 → design-reviewer 8080 재점검. 병행: `ollama pull exaone3.5:2.4b` 답 대기, 입력 줄이기·'서버 답 먼저' 여부 질문.
 - 자세히: 전체 목록 A~G는 handoff/sessions/2026-12-21_1930_main_아카이브변경이유.md, 지시 근거 handoff/agents/backend-dev/2026-12-21_1909_a7461b53.md.
+
+### 224. 공동작성 — 1차 범위: 협의체 자료(가격결정위·출연금심의위·이사회 docx·xlsx) 원본 보관+잡기/놓기 잠금+버전 이력 (사용자 12-21), 작업함 pptx·WebDAV는 뒤로 [담당: planner → backend-dev → -write]
+- 현재: 사용자 12-21 — 목적이 둘: 제안서=pptx(작업함), 협의체 자료(가격결정위·출연금심의위·이사회)=docx·xlsx(기관 상세·이사회 자료 작성), 구글 Docs식 실시간, 문서당 최대 5명. 후보 OnlyOffice Community(무료·서버 전체 20연결). 설계 초안 handoff/agents/backend-dev/2026-12-21_2330_a858ab5e.md, 현황 조사 handoff/agents/planner/2026-12-21_2319_aad32622.md.
+- 다음: planner 기획안(handoff/agents/planner/2026-12-21_2346_a4531141.md) 권장 A안(칸 입력·Word 생성 유지 + 함께 고치는 파일 구획 추가, 5·6단계 구획3·7단계 이사회 자료 화면). 규칙집 반영함. 사용자 Q1 확정본 기준·Q2 대상 파일·Q3 잠금 풀 사람 답 → backend-dev 설계(ad834a92 3절 기반) → 시연 뒤 -write 적용.
+- 자세히: questions.json Q-2026-12-21-cowrite-*. 출처 summary 2026-12-21 (이 세션 미기록, 마무리 때 추가).
