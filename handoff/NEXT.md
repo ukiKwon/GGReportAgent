@@ -1149,7 +1149,7 @@
 
 ### 228. 아카이브 AI 나중(29f13e0a) — 시연 리허설 확인·시연 뒤 후속 (12-22) [담당: main(리허설) → planner·backend-dev]
 - 현재: 서버 답 먼저·AI 나중(llm-async, 시연PC true)·쓰는 동안 잠금·뜻 가드·감사 보강·경과 팝업 미루기 커밋. qa 조건부 통과 — D1 단정어 가드가 국민연금 사유 요약(결정·인하 표현)을 버려 서버 요약·띠만 나올 수 있음. (D2 경과 팝업 하루 1회 억제는 사용자 12-22 지시로 철회 — 로그인마다 뜸).
-- 다음 한 걸음: 시연PC 리허설에서 국민연금 질문 1~2 각 3회 → 서버 로그 archive-llm verdict 의 drop-meaning 수 기록, AI 요약 0회면 지시문에 단정어 금지 한 줄(backend). 시연 뒤: 직전 회차 정의(planner), 값 역할(본안·참고안) 대조, ArchiveAiJobs Error 미포착(P3), 잠금 중 Enter 안내·aiBusy 단위 시험(P3), 국민연금 minutes null 확인.
+- 다음 한 걸음: docs/시연/2026-12-23_시연_리허설체크.md (b)표대로 시연PC 리허설에서 국민연금 질문 1~2 각 3회(D1 대비 지시문 패치안 handoff/agents/backend-dev/2026-12-22_0723_ad4a1997.md — 0회일 때만 적용) → 서버 로그 archive-llm verdict 의 drop-meaning 수 기록, AI 요약 0회면 지시문에 단정어 금지 한 줄(backend). 시연 뒤: 직전 회차 정의(planner), 값 역할(본안·참고안) 대조, ArchiveAiJobs Error 미포착(P3), 잠금 중 Enter 안내·aiBusy 단위 시험(P3), 국민연금 minutes null 확인.
 - 자세히: handoff/agents/qa-verifier/2026-12-22_0055_ade1e656.md(D1·D2·4절), handoff/agents/backend-dev/2026-12-22_0036_add4bd27.md(③ 회차 판정), handoff/agents/planner/2026-12-22_0029_aca9f2c4.md·0034_a1ccca83.md.
 
 ### 229. 입찰공고 배점표·제출서류 추출 결함 수정 + hwp 공고 지원 (사용자 12-22) [담당: backend-dev → security(hwp) → backend-dev-write → qa-verifier / planner(기획 판정)]

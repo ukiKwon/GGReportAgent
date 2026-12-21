@@ -13194,9 +13194,10 @@
       "summary": "'서버 답 먼저, AI 문장 나중에 덧붙이기' 채택 여부",
       "askedAt": "2026-12-21",
       "source": "manual-backfill",
-      "status": "answered",
+      "status": "done",
       "note": "2.4b 실측이 120초 넘을 때만 다시 묻기",
-      "answer": "사용자 위임 12-22 — 2.4b 느리면 서버 답 먼저 채택(오늘할일 세션 구현 중)"
+      "answer": "사용자 위임 12-22 — 2.4b 느리면 서버 답 먼저 채택(오늘할일 세션 구현 중)",
+      "appliedRef": "29f13e0a (llm-async, 시연PC true)"
     },
     {
       "id": "Q-2026-12-21-endstop",
