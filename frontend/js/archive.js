@@ -30,7 +30,7 @@
     LLM_MODEL_MISSING: NO_AI,
     LLM_MODEL_DENIED: NO_AI,
     LLM_BUSY: { head: 'AI 답 대기', text: '다른 요청을 처리하는 중이라 기록 발췌로 답했습니다. 잠시 뒤 다시 물어보세요.' },
-    LLM_TIMEOUT: { head: 'AI 답 시간 초과', text: 'AI 답이 늦어져 기록 발췌로 답했습니다.' },
+    LLM_TIMEOUT: { head: 'AI 답 시간 초과', text: 'AI 답이 늦어 기록에서 그대로 옮긴 답을 보여 드립니다. 잠시 뒤 같은 질문을 다시 해 보세요.' },
     LLM_ERROR: { head: 'AI 연결 오류', text: '기록 발췌로 답했습니다. 계속되면 관리자에게 알려 주세요.' },
     UNGROUNDED: { head: 'AI 답 보류', text: 'AI 답 문장을 기록에서 확인하지 못해 기록 발췌로 답했습니다.' }
   };
@@ -233,17 +233,27 @@
     (Array.isArray(r.citations) ? r.citations : []).forEach(function (c) { if (c && c.institution_id != null) ids[String(c.institution_id)] = 1; });
     return Object.keys(ids).length >= 2 || instNone(r.intent);
   };
-  function chipHtml(c, queryId, openRid, withInst) {
+  // short: 표·인용 안 칩 — 글자는 '원문'(어느 기록인지는 같은 줄의 날짜·출처가 말한다), 낭독 이름에는 기록 이름을 붙인다.
+  function chipHtml(c, queryId, openRid, withInst, short) {
     const on = openRid && str(c.id) === openRid ? ' on' : '';
+    const label = short ? '원문' : archive.chipLabel(c, withInst);
+    const aria = short ? archive.chipLabel(c, withInst) + ' 원문 보기' + (c.ai_estimate ? AI_BASIS : '') : (c.ai_estimate ? archive.chipLabel(c, withInst) + AI_BASIS : '');
     return '<button type="button" class="ar-chip' + on + '" data-rid="' + esc(c.id) + '" data-qid="' + esc(queryId) + '" title="' + esc(archive.chipTitle(c, withInst)) + '"' +
-      (c.ai_estimate ? ' aria-label="' + esc(archive.chipLabel(c, withInst) + AI_BASIS) + '"' : '') +
-      ' aria-controls="ar-side" aria-expanded="' + (on ? 'true' : 'false') + '">' + esc(archive.chipLabel(c, withInst)) + '</button>';
+      (aria ? ' aria-label="' + esc(aria) + '"' : '') +
+      ' aria-controls="ar-side" aria-expanded="' + (on ? 'true' : 'false') + '">' + esc(label) + '</button>';
   }
+
+  // '바뀐 이유' 틀 — 서버가 format 과 sections 를 함께 낸 답만. 아니면 지금처럼 sentences 로 그린다.
+  function isChangeReason(a) {
+    return !!a && a.format === 'CHANGE_REASON' && Array.isArray(a.sections) && a.sections.length > 0;
+  }
+  archive.isChangeReason = isChangeReason;
 
   // 답 머리 이름표(문장 아님). 발췌 → '기록 발췌', AI 답 → 'AI 요약'(모델명은 title). 미리 만든 예시 답(DEMO)·못 찾음은 두지 않는다(null).
   archive.modeTag = function (resp) {
     const a = (resp && resp.answer) || {};
     if (a.mode === 'CLARIFY') return null;   // 되물음에는 이름표가 없다
+    if (isChangeReason(a)) return null;      // 바뀐 이유 답은 '기록 발췌' 이름표를 두지 않는다(절 제목이 이름표 몫)
     if (!(Array.isArray(a.sentences) && a.sentences.length)) return null;
     if (a.mode === 'LLM') return { text: 'AI 요약', aria: 'AI가 기록을 요약한 답, 출처를 눌러 원문을 확인하세요', title: str(a.model) };
     if (a.mode === 'EXTRACT') return { text: '기록 발췌', aria: '기록에서 그대로 옮긴 답', title: '' };
@@ -289,7 +299,7 @@
   // 서버가 질문에서 읽은 조건(intent). 누르는 부품이 아니다. source 가 NONE 인 차원은 그리지 않고, 0건이어도 보인다.
   // 반환: [{ k, plain, html, title }] — 칩 마크업과 낭독 문장이 같은 목록을 쓴다.
   // carried: 앞 질문에서 이어받은 차원 이름표(['기관','기간',…]) — 해당 칩 끝에 '(앞 질문)' 꼬리표.
-  // clarify: 되묻는 단계(아직 찾기 전) — '(찾지 못함)'을 붙이지 않고 기관은 '(정하지 못함)'으로 보인다.
+  // clarify: 되묻는 단계(아직 찾기 전) — 기관 '(찾지 못함)' 대신 '(정하지 못함)'으로 보인다.
   function intentItems(it, carried, clarify) {
     if (!it || typeof it !== 'object') return [];
     const src = it.source && typeof it.source === 'object' ? it.source : {};
@@ -313,13 +323,7 @@
       out.push({ k: '기간', plain: label || range, html: label ? esc(label) : '<span class="d">' + esc(range) + '</span>', title: own(src.period) || range });
     }
     if (it.browse) out.push({ k: '정렬', plain: '최근 순', html: '최근 순', title: '' });
-    // 서버가 질문에서 뽑은 낱말 중 기록에서 찾지 못한 것만(hit=false). 찾은 낱말(hit=true)·키 없음은 그리지 않는다.
-    (Array.isArray(it.terms) ? it.terms : []).forEach(function (t) {
-      const w = t && str(t.word).trim();
-      if (!w || t.hit !== false) return;
-      if (clarify) out.push({ k: '낱말', plain: w, html: esc(w), title: '' });
-      else out.push({ k: '낱말', plain: w + ' (찾지 못함)', html: esc(w) + ' <span class="x">(찾지 못함)</span>', title: '' });
-    });
+    // 서버 응답의 it.terms(낱말)는 화면에 그리지 않는다(2026-12-21 사용자 결정) — 낱말 칩과 그 '(찾지 못함)' 꼬리 없음.
     const cr = Array.isArray(carried) ? carried : [];
     out.forEach(function (i) {
       if (cr.indexOf(i.k) < 0) return;
@@ -351,6 +355,8 @@
         shown = Object.keys(ids).length;
       }
       t = '최근 순 ' + shown + '건 (전체 ' + (Number(c.matched) || 0) + '건)';
+    } else if (c.shown != null && Number(c.shown) >= 0 && Number(c.shown) !== Number(c.matched)) {
+      t = '기록 ' + (Number(c.matched) || 0) + '건 중 ' + Number(c.shown) + '건을 보여 드립니다.';
     } else {
       t = '기록 ' + c.records + '건 중 ' + (Number(c.matched) || 0) + '건에서 찾았습니다.';
     }
@@ -370,6 +376,7 @@
     const rd = interpOf(r);   // 해석 줄이 있으면 '조건 …' 꼬리 대신 그 문장을 읽는다
     const cond = intentItems(r.intent).map(function (i) { return i.k + ' ' + i.plain; }).join(', ');
     const tail = rd ? '. ' + rd : cond ? ', 조건 ' + cond : '';
+    if (isChangeReason(a)) return '답이 도착했습니다, 출처 ' + crCiteIds(a).length + '개' + tail;
     if (!(Array.isArray(a.sentences) && a.sentences.length)) return '기록에서 찾지 못했습니다' + (tail || '.');
     const ids = Object.create(null);
     a.sentences.forEach(function (s) { (Array.isArray(s && s.cite_ids) ? s.cite_ids : []).forEach(function (id) { ids[String(id)] = 1; }); });
@@ -387,6 +394,122 @@
     return lead + body;
   }
 
+  // ── 바뀐 이유 답(format CHANGE_REASON) ────────────────────────────────
+  // 절 목록 → 절 제목(h4) + 줄(SUMMARY 문장·QUOTE 인용·NOTE 보조 문단) 또는 근거 표.
+  // 근거는 날짜순 세로 흐름(.cr-tl, 시안 B안)이 본문이고, 같은 기록의 표(.cr-tbl)는 details 로 접어 둔다. 행이 없으면 표(머리줄 + 빈 행 1줄)만.
+  function crCiteIds(a) {
+    const ids = Object.create(null);
+    const add = function (v) { (Array.isArray(v) ? v : []).forEach(function (id) { ids[String(id)] = 1; }); };
+    (Array.isArray(a && a.sections) ? a.sections : []).forEach(function (sec) {
+      ((sec && sec.lines) || []).forEach(function (l) { add(l && l.cite_ids); });
+      ((sec && sec.table && sec.table.rows) || []).forEach(function (rw) { add(rw && rw.cite_ids); });
+    });
+    return Object.keys(ids);
+  }
+  function crChips(ids, byId, queryId, openRid, withInst, short) {
+    const seen = Object.create(null);
+    let out = '';
+    (Array.isArray(ids) ? ids : []).forEach(function (id) {
+      const k = String(id);
+      const c = byId[k];
+      if (!c || seen[k]) return;
+      seen[k] = 1;
+      out += chipHtml(c, queryId, openRid, withInst, short);
+    });
+    return out;
+  }
+  // '출처 · 소제목' → 출처 + 작은 글 소제목.
+  function crSrc(v) {
+    const t = str(v);
+    const i = t.indexOf(' · ');
+    return i < 0 ? esc(t) : esc(t.slice(0, i)) + '<small>' + esc(t.slice(i + 3)) + '</small>';
+  }
+  function crLinesHtml(lines, ctx) {
+    let html = '';
+    let qs = '';
+    const flush = function () {
+      if (qs) html += '<p class="cr-rk">기록된 사유</p><ul class="cr-qs" aria-label="기록된 사유">' + qs + '</ul>';
+      qs = '';
+    };
+    (Array.isArray(lines) ? lines : []).forEach(function (l) {
+      if (!l || typeof l !== 'object') return;
+      const chips = crChips(l.cite_ids, ctx.byId, ctx.qid, ctx.openRid, ctx.withInst, l.type === 'QUOTE');
+      if (l.type === 'QUOTE') {
+        const m = /^\((\d{4}-\d{2}-\d{2})\)\s*/.exec(str(l.text));
+        const date = m ? m[1] : '';
+        const body = m ? str(l.text).slice(m[0].length) : str(l.text);
+        qs += '<li class="cr-qi">' + (date ? '<time class="cr-d" datetime="' + esc(date) + '">' + esc(date) + '</time>' : '<span class="cr-d"></span>') +
+          '<blockquote class="cr-q"><q>' + esc(body) + '</q>' + (chips ? ' ' + chips : '') + '</blockquote></li>';
+        return;
+      }
+      flush();
+      if (l.type === 'NOTE') { html += '<p class="cr-note">' + esc(l.text) + '</p>'; return; }
+      const tag = l.ai_generated ? '<span class="tg tg-mode" aria-label="AI가 기록을 요약한 문장, 출처를 눌러 원문을 확인하세요">AI 요약</span>' : '';
+      html += '<p class="cr-sum">' + tag + sentenceHtml(l) + (chips ? ' <span class="ar-chips">' + chips + '</span>' : '') + '</p>';
+    });
+    flush();
+    return html;
+  }
+  // 값 문자열 앞의 갈래 낱말(신청·승인·본안·참고안)은 보조 글자색(.q)으로, 숫자는 그대로. ', ' 로 이어진 조각마다 따로 떼고, 못 떼면 조각 통째로.
+  function crVal(v) {
+    return str(v).split(/,\s+/).map(function (seg) {
+      const m = /^(신청|승인|본안|참고안)\s+(\S[\s\S]*)$/.exec(seg);
+      return m ? '<span class="q">' + esc(m[1]) + '</span> ' + esc(m[2]) : esc(seg);
+    }).join(', ');
+  }
+  // 바뀐 행 표식 글자 — 서버가 준 change_label 만 쓴다(없거나 null 이면 표식·강조 없음).
+  function crLabel(r) { return r && typeof r.change_label === 'string' ? r.change_label.trim() : ''; }
+  function crTableHtml(t, ctx) {
+    const tb = t && typeof t === 'object' ? t : {};
+    const cols = Array.isArray(tb.columns) ? tb.columns : [];
+    const label = function (key, dflt) {
+      const c = cols.filter(function (x) { return x && x.key === key; })[0];
+      const lb = c && str(c.label).trim() ? str(c.label).trim() : dflt;
+      return key === 'excerpt' && lb === '내용' ? '내용 발췌' : lb;
+    };
+    const rows = (Array.isArray(tb.rows) ? tb.rows : []).filter(function (r) { return r && typeof r === 'object'; });
+    const caption = str(tb.caption).trim() || (rows.length ? '근거 기록 ' + rows.length + '건, 오래된 날짜부터. 굵은 줄이 값이 바뀐 기록입니다.' : '근거 기록 0건');
+    const head = '<thead><tr><th scope="col">' + esc(label('date', '날짜')) + '</th><th scope="col">' + esc(label('src', '출처')) + '</th><th scope="col">' + esc(label('value', '값')) +
+      '</th><th scope="col">' + esc(label('excerpt', '내용 발췌')) + '</th><th scope="col">원문</th></tr></thead>';
+    let body;
+    if (!rows.length) {
+      body = '<tbody><tr class="tb-empty"><td colspan="5">' + esc(str(tb.empty_text).trim() || '이 기관의 근거 기록이 없습니다.') + '</td></tr></tbody>';
+      return '<table class="cr-tbl"><caption>' + esc(caption) + '</caption>' + head + body + '</table>';
+    }
+    body = '<tbody>' + rows.map(function (r) {
+      const c = r.cells && typeof r.cells === 'object' ? r.cells : {};
+      const mk = crLabel(r);
+      const chg = !!mk;
+      const chips = crChips(r.cite_ids, ctx.byId, ctx.qid, ctx.openRid, ctx.withInst, true);
+      return '<tr' + (chg ? ' class="is-chg"' : '') + '><th scope="row">' + esc(c.date) + '</th><td class="c-src">' + crSrc(c.src) + '</td>' +
+        '<td class="c-v"><span class="vl">' + crVal(c.value) + '</span>' + (chg ? '<span class="cr-mk">' + esc(mk) + '</span>' : '') + '</td>' +
+        '<td class="c-x">' + esc(c.excerpt) + '</td><td class="c-c">' + chips + '</td></tr>';
+    }).join('') + '</tbody>';
+    const tl = '<ol class="cr-tl" aria-label="' + esc(caption) + '">' + rows.map(function (r) {
+      const c = r.cells && typeof r.cells === 'object' ? r.cells : {};
+      const mk = crLabel(r);
+      const chg = !!mk;
+      const chips = crChips(r.cite_ids, ctx.byId, ctx.qid, ctx.openRid, ctx.withInst, true);
+      return '<li class="cr-ti' + (chg ? ' is-chg' : '') + '"><span class="cr-dot" aria-hidden="true"></span><time class="cr-d" datetime="' + esc(c.date) + '">' + esc(c.date) + '</time>' +
+        '<div class="cr-tb"><span class="cr-tv">' + (chg ? '<b>' + crVal(c.value) + '</b> <span class="cr-mk">' + esc(mk) + '</span>' : crVal(c.value)) + '</span>' +
+        '<span class="cr-ts">' + esc(c.src) + '</span><span class="cr-tx">' + esc(c.excerpt) + '</span></div><span class="cr-tc">' + chips + '</span></li>';
+    }).join('') + '</ol>';
+    // B안: 날짜순 흐름이 본문, 같은 근거 표는 접어 둔다.
+    return tl + '<details class="cr-fold"><summary>같은 기록을 표로 보기 (' + rows.length + '건)</summary><table class="cr-tbl"><caption>' + esc(caption) + '</caption>' + head + body + '</table></details>';
+  }
+  archive.changeReasonHtml = function (resp, openRid) {
+    const r = resp || {};
+    const a = r.answer || {};
+    const byId = Object.create(null);
+    (Array.isArray(r.citations) ? r.citations : []).forEach(function (c) { if (c && c.cite_id != null) byId[String(c.cite_id)] = c; });
+    const ctx = { byId: byId, qid: r.query_id, openRid: openRid || '', withInst: archive.chipsWithInst(r) };
+    return a.sections.map(function (sec) {
+      if (!sec || typeof sec !== 'object') return '';
+      const inner = sec.table ? crTableHtml(sec.table, ctx) : crLinesHtml(sec.lines, ctx);
+      return '<section class="cr-sec"><h4 class="cr-h">' + esc(sec.title) + '</h4>' + inner + '</section>';
+    }).join('');
+  };
+
   // 답 한 덩이(문장 + 문장 끝 출처 칩 + 안내 줄). openRid = 지금 오른쪽 패널에 열려 있는 기록 id(칩 강조).
   archive.answerHtml = function (resp, openRid, noPick) {
     const r = resp || {};
@@ -397,6 +520,11 @@
       return '<p class="ar-cl">' + esc(a.message || archive.CLARIFY_TEXT) + '</p>' + (why ? '<p class="ar-rs">' + esc(why) + '</p>' : '') + archive.candidatesHtml(r, noPick);
     }
     if (a.mode === 'NO_HISTORY') return '<p class="ar-nf">' + esc(a.message || archive.NO_HISTORY_TEXT) + '</p>';   // 이름표·건수·해석·출처 칩 없음
+    if (isChangeReason(a)) {
+      const cr = archive.changeReasonHtml(r, openRid);
+      const cnt0 = archive.countsText(r);
+      return modeTagHtml(r) + noticeHtml(r) + cr + (cnt0 ? '<p class="ar-cnt">' + esc(cnt0) + '</p>' : '');
+    }
     const byId = Object.create(null);
     (Array.isArray(r.citations) ? r.citations : []).forEach(function (c) { if (c && c.cite_id != null) byId[String(c.cite_id)] = c; });
     const sents = Array.isArray(a.sentences) ? a.sentences : [];

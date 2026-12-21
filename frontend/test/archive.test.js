@@ -175,6 +175,7 @@ test('modeTag: 발췌는 [기록 발췌], AI 답은 [AI 요약](모델명은 tit
 test('aiStatus: AI 실패 4종 + AI 못 씀 4종만 상단 띠 문구, DEMO_HIDDEN·빈 값은 띠 없음, LLM_OFF 만 주황 없는 띠(plain)', function () {
   assert.strictEqual(archive.aiStatus('LLM_BUSY').head, 'AI 답 대기');
   assert.strictEqual(archive.aiStatus('LLM_TIMEOUT').head, 'AI 답 시간 초과');
+  assert.strictEqual(archive.aiStatus('LLM_TIMEOUT').text, 'AI 답이 늦어 기록에서 그대로 옮긴 답을 보여 드립니다. 잠시 뒤 같은 질문을 다시 해 보세요.');
   assert.strictEqual(archive.aiStatus('LLM_ERROR').head, 'AI 연결 오류');
   assert.strictEqual(archive.aiStatus('UNGROUNDED').head, 'AI 답 보류');
   ['LLM_OFF', 'LLM_UNREACHABLE', 'LLM_MODEL_MISSING', 'LLM_MODEL_DENIED'].forEach(function (c) {
@@ -247,17 +248,17 @@ test('intentHtml: 서버가 못 찾은 기관 이름(unmatched_institution)을 �
   assert.ok(archive.intentHtml({ institutions: INTENT.institutions, unmatched_institution: '무시', source: { institution: 'QUESTION' } }).indexOf('찾지 못함') < 0);
 });
 
-test('intentHtml·liveText: intent.terms 의 hit=false 낱말만 줄 끝에 \'찾지 못함\' 칩(이스케이프), hit=true·키 없음은 그리지 않는다', function () {
+test('intentHtml·liveText: 서버가 intent.terms 를 보내도 낱말 칩·낭독이 없다(12-21 결정), 기관 칩은 그대로, 칩이 없으면 줄도 없다', function () {
   const base = { institutions: INTENT.institutions, source: { institution: 'QUESTION' } };
   const it = Object.assign({}, base, { terms: [{ word: '주차장', hit: false }, { word: '금리', hit: true }, { word: '<b>x', hit: false }] });
   const h = archive.intentHtml(it);
-  assert.ok(h.indexOf('<li><span class="k">낱말</span> 주차장 <span class="x">(찾지 못함)</span></li></ul>') < 0, '마지막 칩은 둘째 낱말');
-  assert.ok(h.indexOf('<li><span class="k">낱말</span> 주차장 <span class="x">(찾지 못함)</span></li>') > 0);
-  assert.ok(h.indexOf('금리') < 0 && h.indexOf('<b>x') < 0 && h.indexOf('&lt;b&gt;x') > 0);
-  assert.ok(h.lastIndexOf('낱말') > h.indexOf('기관'), '해석 칩 줄 끝');
-  assert.strictEqual(archive.intentHtml(base).indexOf('낱말'), -1);
-  assert.ok(archive.liveText(resp({ intent: it })).indexOf('낱말 주차장 (찾지 못함)') > 0);
-  assert.strictEqual(archive.liveText(resp({ intent: Object.assign({}, base, { terms: [{ word: '금리', hit: true }] }) })).indexOf('낱말'), -1);
+  assert.ok(h.indexOf('낱말') < 0 && h.indexOf('주차장') < 0 && h.indexOf('금리') < 0 && h.indexOf('x</') < 0 && h.indexOf('&lt;b&gt;x') < 0);
+  assert.ok(h.indexOf('<span class="k">기관</span>') > 0, '기관 칩은 유지');
+  assert.strictEqual(h, archive.intentHtml(base), 'terms 유무와 무관');
+  const lt = archive.liveText(resp({ intent: it }));
+  assert.ok(lt.indexOf('낱말') < 0 && lt.indexOf('주차장') < 0);
+  // 칩이 하나도 없으면 줄 자체가 없다
+  assert.strictEqual(archive.intentHtml({ terms: [{ word: '주차장', hit: false }] }), '');
 });
 
 test('modeTag 옆 [AI 추정]: mode=LLM 이고 ai_estimate_inputs=true 일 때만 파란 태그 하나', function () {
@@ -595,7 +596,14 @@ test('app.js: chat 탭은 archive 모듈이 mount/unmount 하고, 옛 chat·know
 test('archive.js: innerHTML 은 esc 를 거친 조립 함수에서만, confirm/alert·표(table)·CDN 없음, 상태 줄은 dlg.line', function () {
   const code = SRC.replace(/\/\/.*$/gm, '');
   assert.doesNotMatch(code, /(?<![\w$.])(alert|confirm)\(|window\.(alert|confirm)\(/);
-  assert.ok(code.indexOf('<table') < 0 && code.indexOf('http://') < 0 && code.indexOf('https://') < 0);
+  // 표 예외(사용자 12-21 결정): '바뀐 이유' 답의 근거 표는 crTableHtml 조립 함수 안에서만 허용한다. 다른 곳의 <table 은 계속 금지.
+  // 함수 구간: 'function crTableHtml(' 부터 2칸 들여쓰기로 시작하는 다음 최상위 문장 직전까지(인덱스로 자른다 — 파일이 CRLF 라 줄 끝 정규식이 맞지 않는다).
+  // 다음 2칸 문장은 'function' 이 아니라 'archive.changeReasonHtml = …'(486행)이라 [A-Za-z] 로 찾는다. 'function ' 으로 찾으면 뒤 archive.* 함수들까지 삼킨다.
+  const fStart = code.indexOf('function crTableHtml(');
+  const fEnd = fStart < 0 ? -1 : code.slice(fStart + 1).search(/\n  [A-Za-z]/);
+  const fnSrc = fStart < 0 || fEnd < 0 ? '' : code.slice(fStart, fStart + 1 + fEnd);
+  assert.ok(fnSrc.indexOf('<table') > 0, 'crTableHtml 안에 표 조립');
+  assert.ok(code.replace(fnSrc, '').indexOf('<table') < 0 && code.indexOf('http://') < 0 && code.indexOf('https://') < 0);
   assert.ok(code.indexOf('root.dlg.line(') > 0);
   assert.ok(code.indexOf('X-Screen-Id') > 0 && code.indexOf("'archive'") > 0);
   assert.ok(code.indexOf('highlight(esc(rec.text), terms)') > 0, '강조는 이스케이프 뒤에');
@@ -875,11 +883,11 @@ test('되묻기(R3): 사유 서버 글은 esc, 후보 1곳이어도 단추, 0곳
   assert.ok(h.indexOf('</div><p class="ar-ph">목록에 없으면 아래 칸에 기관 이름을 적어 주세요</p>') > h.indexOf('ar-pick'), '후보 단추 뒤 보조 문장');
   assert.ok(archive.answerHtml(one, '', true).indexOf('ar-ph') < 0 && z.indexOf('ar-ph') < 0, '단추가 없으면 보조 문장도 없다');
   assert.ok(/\.ar-a \.ar-ph \{[^}]*font-size:13px[^}]*color:var\(--muted\)/.test(HTML));
-  // 되묻는 단계 칩: '(찾지 못함)' 없이, 기관은 '(정하지 못함)'
+  // 되묻는 단계 칩: '(찾지 못함)' 없이, 기관은 '(정하지 못함)', 낱말 칩은 없다
   const cit = { institutions: [], unmatched_institution: '', source: { institution: 'NONE' }, terms: [{ word: '가산금리', hit: false }] };
   const ch = archive.intentHtml(cit, [], true);
-  assert.ok(ch.indexOf('찾지 못함') < 0 && ch.indexOf('전체') < 0 && ch.indexOf('<span class="x">(정하지 못함)</span>') > 0 && ch.indexOf('<li><span class="k">낱말</span> 가산금리</li>') > 0);
-  assert.ok(archive.intentHtml(cit, []).indexOf('(찾지 못함)') > 0 && archive.intentHtml(cit, []).indexOf('<span class="x">전체</span>') > 0, '되묻기가 아니면 그대로');
+  assert.ok(ch.indexOf('찾지 못함') < 0 && ch.indexOf('전체') < 0 && ch.indexOf('<span class="x">(정하지 못함)</span>') > 0 && ch.indexOf('낱말') < 0 && ch.indexOf('가산금리') < 0);
+  assert.ok(archive.intentHtml(cit, []).indexOf('낱말') < 0 && archive.intentHtml(cit, []).indexOf('가산금리') < 0 && archive.intentHtml(cit, []).indexOf('<span class="x">전체</span>') > 0, '되묻기가 아니면 기관 전체 칩만');
   assert.ok(archive.intentHtml({ institutions: [], unmatched_institution: '가나', source: { institution: 'NONE' } }, [], true).indexOf('가나 <span class="x">(정하지 못함)</span>') > 0);
   assert.ok(archive.answerHtml({ answer: one.answer, clarify: { candidates: [] } }, '', false).indexOf('ar-rs') < 0, 'reason_text 없으면 줄도 없다');
 });
@@ -1016,4 +1024,124 @@ test('쓸 수 없음이 되면 되묻기 예시 글도 기본으로 되돌린다
   s.env.routes[Q] = { status: 404, data: null };
   s.ar.mount(); await flush();
   assert.strictEqual(s.els['ar-input'].placeholder, archive.PLACEHOLDER);
+});
+
+// ── 바뀐 이유 답(format CHANGE_REASON, 시안 A안: 표 중심) ─────────────────────
+function crResp(o) {
+  const row = function (date, value, excerpt, ids, changed) { return { cells: { date: date, src: '담당자 메모 · 금리 승인안', value: value, excerpt: excerpt }, cite_ids: ids, changed: changed, change_label: changed ? '본안 바뀜' : null }; };
+  return Object.assign({ query_id: 'aq-cr', demo: false,
+    answer: { mode: 'EXTRACT', format: 'CHANGE_REASON', message: null, sentences: [{ text: '옛 문장', cite_ids: ['c1'] }],
+      sections: [
+        { key: 'REASON', title: '바뀐 이유', lines: [
+          { type: 'SUMMARY', text: '가산금리 값은 0.13%p에서 0.12%p로 바뀌었습니다.', cite_ids: ['c1', 'c2'], ai_generated: false, ai_estimate: false },
+          { type: 'QUOTE', text: '(2026-12-05) 검토 의견 <b>견적</b> 언급', cite_ids: ['c1'], ai_generated: false, ai_estimate: false },
+          { type: 'NOTE', text: '사유 문장은 기록에 없습니다.', cite_ids: [], ai_generated: false, ai_estimate: false }] },
+        { key: 'EVIDENCE', title: '근거', table: { columns: [{ key: 'date', label: '날짜' }, { key: 'src', label: '출처' }, { key: 'value', label: '값' }, { key: 'excerpt', label: '내용' }], rows: [
+          row('2026-11-20', '0.13%p', '신청 <i>x</i>', ['c1'], false),
+          row('2026-12-11', '0.13 → 0.12%p', '절충안으로 바꿈', ['c2'], true)] } }] },
+    citations: [CITE, MIN], counts: { records: 12, matched: 2 }, truncated: false }, o || {});
+}
+
+test('바뀐 이유: format+sections 가 있으면 절(h4)·요약+칩·기록된 사유 인용·근거 표로 그린다, sentences 문장은 그리지 않는다', function () {
+  const h = archive.answerHtml(crResp());
+  assert.ok(h.indexOf('<h4 class="cr-h">바뀐 이유</h4>') >= 0 && h.indexOf('<h4 class="cr-h">근거</h4>') >= 0);
+  assert.ok(h.indexOf('class="cr-sum"') >= 0 && h.indexOf('0.13%p에서 0.12%p로') >= 0);
+  assert.ok(h.indexOf('>' + archive.chipLabel(CITE, false) + '</button>') >= 0, '요약 문장 칩은 기록 이름표');
+  assert.ok(h.indexOf('<p class="cr-rk">기록된 사유</p>') >= 0);
+  assert.ok(h.indexOf('<time class="cr-d" datetime="2026-12-05">2026-12-05</time><blockquote class="cr-q">') >= 0, '날짜가 인용 앞');
+  assert.ok(h.indexOf('옛 문장') < 0 && h.indexOf('ar-sent') < 0);
+  assert.ok(h.indexOf('<caption>') > 0 && h.indexOf('<th scope="col">날짜</th>') > 0 && h.indexOf('<th scope="row">2026-11-20</th>') > 0);
+});
+
+test('바뀐 이유: changed 행만 is-chg + 글자 표식 \'본안 바뀜\', 표·인용 안 칩 글자는 \'원문\'(낭독 이름에 기록 이름)', function () {
+  const h = archive.answerHtml(crResp());
+  const table = h.slice(h.indexOf('<table'), h.indexOf('</table>'));
+  assert.strictEqual((table.match(/class="is-chg"/g) || []).length, 1);
+  assert.strictEqual((table.match(/본안 바뀜/g) || []).length, 1);
+  assert.ok(table.indexOf('<td class="c-v"><span class="vl">0.13 → 0.12%p</span><span class="cr-mk">본안 바뀜</span>') > 0);
+  assert.ok(table.indexOf('<td class="c-c"><button') > 0 && table.indexOf('>원문</button>') > 0);
+  assert.ok(table.indexOf('aria-label="' + archive.chipLabel(MIN, false) + ' 원문 보기"') > 0);
+  assert.ok(table.indexOf('담당자 메모<small>금리 승인안</small>') > 0, '출처 · 소제목 은 소제목을 작은 글로');
+  assert.ok(h.indexOf('data-rid="' + CITE.id + '"') > 0 && h.indexOf('data-qid="aq-cr"') > 0, '칩은 기존 칩과 같은 data 속성(클릭 → 오른쪽 패널)');
+});
+
+test('바뀐 이유: 표식 글자는 change_label 그대로, changed 만 true 이고 label 이 없으면 표식·강조 없음, 머리 \'내용\' 은 \'내용 발췌\'', function () {
+  const r = crResp();
+  const rows = r.answer.sections[1].table.rows;
+  rows[1].change_label = '참고안 바뀜';
+  rows[0].changed = true; rows[0].change_label = null;
+  const h = archive.answerHtml(r);
+  assert.strictEqual((h.match(/class="is-chg"/g) || []).length, 1);
+  assert.ok(h.indexOf('참고안 바뀜') > 0 && h.indexOf('본안 바뀜') < 0);
+  assert.strictEqual((h.match(/<li class="cr-ti is-chg">/g) || []).length, 1);
+  assert.ok(h.indexOf('<th scope="col">내용 발췌</th>') > 0 && h.indexOf('<th scope="col">내용</th>') < 0);
+  const n = crResp(); n.answer.sections[1].table.caption = '근거 기록 2건, 굵은 줄이 본안이 바뀐 기록입니다.';
+  assert.ok(archive.answerHtml(n).indexOf('<caption>근거 기록 2건, 굵은 줄이 본안이 바뀐 기록입니다.</caption>') > 0);
+  assert.ok(archive.answerHtml(crResp()).indexOf('값이 바뀐 기록입니다.') > 0);
+});
+
+test('바뀐 이유: 값 앞의 갈래 낱말(신청·승인·본안·참고안)은 .q 로 떼고 숫자는 그대로, 못 떼면 통째로(이스케이프 유지)', function () {
+  const r = crResp();
+  const rows = r.answer.sections[1].table.rows;
+  rows[0].cells.value = '본안 0.13%p, 참고안 0.11%p';
+  rows[1].cells.value = '<b>신청</b> 1,000';
+  const h = archive.answerHtml(r);
+  assert.ok(h.indexOf('<span class="q">본안</span> 0.13%p, <span class="q">참고안</span> 0.11%p') > 0);
+  assert.ok(h.indexOf('&lt;b&gt;신청&lt;/b&gt; 1,000') > 0 && h.indexOf('<b>신청</b>') < 0);
+  assert.ok(/\.cr-tbl \.c-v \.q \{/.test(HTML));
+});
+
+test('countsText: 찾은 수와 보여 준 수가 다르면 \'기록 N건 중 M건을 보여 드립니다.\', 같으면 기존 문구', function () {
+  assert.strictEqual(archive.countsText(resp({ counts: { records: 12, matched: 5, shown: 3 } })), '기록 5건 중 3건을 보여 드립니다.');
+  assert.strictEqual(archive.countsText(resp({ counts: { records: 12, matched: 2, shown: 2 } })), '기록 12건 중 2건에서 찾았습니다.');
+});
+
+test('바뀐 이유: NOTE 줄은 보조 글자 문단, 모든 글은 이스케이프', function () {
+  const h = archive.answerHtml(crResp());
+  assert.ok(h.indexOf('<p class="cr-note">사유 문장은 기록에 없습니다.</p>') > 0);
+  assert.ok(h.indexOf('<b>견적</b>') < 0 && h.indexOf('&lt;b&gt;견적&lt;/b&gt;') > 0);
+  assert.ok(h.indexOf('<i>x</i>') < 0 && h.indexOf('&lt;i&gt;x&lt;/i&gt;') > 0);
+  const x = crResp(); x.answer.sections[0].title = '<u>제목</u>';
+  assert.ok(archive.answerHtml(x).indexOf('<u>') < 0);
+});
+
+test('바뀐 이유(B안): 날짜순 흐름(.cr-tl)이 본문, 같은 기록 표는 details 접힘(열린 채로 오지 않는다)', function () {
+  const h = archive.answerHtml(crResp());
+  assert.ok(h.indexOf('<ol class="cr-tl"') > 0 && h.indexOf('cr-wrap') < 0 && h.indexOf('cr-narrow') < 0);
+  assert.strictEqual((h.match(/<li class="cr-ti/g) || []).length, 2);
+  assert.ok(h.indexOf('<li class="cr-ti is-chg">') > 0 && h.indexOf('<b>0.13 → 0.12%p</b> <span class="cr-mk">본안 바뀜</span>') > 0);
+  assert.ok(h.indexOf('<details class="cr-fold"><summary>같은 기록을 표로 보기 (2건)</summary><table') > 0);
+  assert.ok(h.indexOf('<ol') < h.indexOf('<details') && h.indexOf('<details open') < 0);
+  assert.ok(HTML.indexOf('@container cr') < 0 && /\.cr-fold\[open\]/.test(HTML));
+  assert.ok(/\.cr-tbl tr\.is-chg > th \{[^}]*3px/.test(HTML) && /\.ar-a \.cr-h \{/.test(HTML));
+});
+
+test('바뀐 이유: 근거 행이 없으면 머리줄 + 빈 행 1줄(tb-empty), 값 없는 NOTE 도 그대로', function () {
+  const r = crResp(); r.answer.sections[1].table.rows = [];
+  const h = archive.answerHtml(r);
+  assert.ok(h.indexOf('<thead>') > 0 && h.indexOf('<tr class="tb-empty"><td colspan="5">') > 0);
+  assert.ok(h.indexOf('cr-tl') < 0 && h.indexOf('<details') < 0, '빈 표에는 흐름·접힘이 없다');
+});
+
+test('바뀐 이유: \'기록 발췌\' 이름표는 이 유형에서 뺀다(해석 줄은 유지), 이전 유형은 그대로', function () {
+  const r = crResp(); r.answer.interpretation = '가산금리 변화로 이해했습니다.';
+  assert.strictEqual(archive.modeTag(r), null);
+  const h = archive.answerHtml(r);
+  assert.ok(h.indexOf('기록 발췌') < 0 && h.indexOf('가산금리 변화로 이해했습니다.') > 0);
+  assert.ok(archive.answerHtml(resp()).indexOf('기록 발췌') > 0, '일반 발췌 답은 이름표 유지');
+});
+
+test('바뀐 이유: format 이 다르거나 sections 가 비면 지금처럼 sentences 로 그린다', function () {
+  const r1 = crResp(); r1.answer.sections = [];
+  const h1 = archive.answerHtml(r1);
+  assert.ok(h1.indexOf('ar-sent') > 0 && h1.indexOf('cr-sec') < 0);
+  const r2 = crResp(); r2.answer.format = null;
+  assert.ok(archive.answerHtml(r2).indexOf('cr-sec') < 0);
+  assert.strictEqual(archive.isChangeReason(crResp().answer), true);
+  assert.strictEqual(archive.isChangeReason({ format: 'CHANGE_REASON' }), false);
+});
+
+test('바뀐 이유: 낭독 한 줄은 sections 의 출처 수, 다시 연 답(reopened)도 같은 렌더(answerHtml 하나를 쓴다)', function () {
+  assert.ok(archive.liveText(crResp()).indexOf('출처 2개') > 0);
+  assert.ok(/archive\.answerHtml\(t\.resp, S\.rid, i !== lastIdx \|\| !!t\.reopened\)/.test(SRC), 'paintLog 가 reopened 답에도 같은 answerHtml');
 });

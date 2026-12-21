@@ -266,7 +266,7 @@ public class ArchiveApiTest {
         assertEquals("c1", b.path("answer").path("sentences").get(0).path("cite_ids").get(0).asText());
         assertEquals(2, b.path("counts").path("records").asInt());
         assertEquals(1, b.path("counts").path("matched").asInt());
-        assertTrue(b.path("answer").path("fallback_cd").isNull());
+        assertEquals("AI 설정이 꺼져 있으면 발췌 답에 LLM_OFF(12-21 — 꺼진 줄 모르고 시연하는 일 방지)", "LLM_OFF", b.path("answer").path("fallback_cd").asText());
         String qid = b.path("query_id").asText();
         assertTrue(qid.matches("aq-[0-9a-f]{16}"));
 
@@ -1754,5 +1754,372 @@ public class ArchiveApiTest {
         JsonNode b = searchOk(MEMBER2, follow("회의록은", q1, null));
         assertFalse(b.has("inherited"));
         assertFalse(b.has("follow_of"));
+    }
+
+    // ── 12-21 변경 이유 답 틀(CHANGE_REASON: 1. 바뀐 이유 / 2. 근거) — NPS형 값 흐름 0.13 → 0.11 → 0.12 ─────────────
+
+    /** 금리 승인안 세트에 값이 바뀌는 메모 4건(범위 메모 포함). withReason 이 거짓이면 이유 낱말(견적·협의·절충 …)이 든 문장이 하나도 없다. */
+    private String changeFixture(boolean withReason) throws Exception {
+        String bid = opened();
+        jdbc.update("INSERT INTO BID_PREP_CMT_SET (BID_CASE_ID, STEP_CD, SET_NO, REV_NO, CHANGE_CD, SET_NAME, DELETED_YN, ROW_CNT, ACTOR_EMP_NO,"
+                + " ACTOR_NAME, EMP_VERIFIED, SCREEN_ID, BUTTON_ID, UI_VALID, SAVED_AT) VALUES (?, ?, 1, 1, 'CREATE', '금리 승인안', 0, 0, ?, 'x', 0,"
+                + " 'prep_detail', 'x', 0, ?)", bid, FIN, MEMBER2, Times.nowIso());
+        // 저장 순서는 일부러 날짜 순서와 다르게 둔다(이야기 날짜로 정렬하는지 본다)
+        memo(bid, 1, "(2026-12-11) " + (withReason ? "부장과 협의해 0.12%p 절충안을 본안으로 바꿈." : "본안을 0.12%p로 바꿈."));
+        memo(bid, 2, "(2026-12-01) 승인안 초안 가산금리 0.13%p로 작성.");
+        memo(bid, 3, "(2026-12-05) " + (withReason ? "팀장 검토 의견: 기관이 다른 은행 견적을 언급함. " : "팀장 검토: ")
+                + "0.11%p 대안은 참고안으로만 두고 본안은 0.13%p 유지.");
+        memo(bid, 4, "(2026-11-20) 제시 금리 범위 0.10~0.16%p 사전 심의.");
+        return bid;
+    }
+
+    private static JsonNode section(JsonNode a, String key) {
+        for (JsonNode s : a.path("answer").path("sections")) {
+            if (key.equals(s.path("key").asText())) {
+                return s;
+            }
+        }
+        return null;
+    }
+
+    @Test
+    public void C1_변경_이유_질문은_두_절로_답하고_값_흐름은_언급된_값_모두_날짜순이다() throws Exception {
+        changeFixture(true);
+        JsonNode a = ask(MEMBER2, "서울특별시 노원구 가산금리 왜 바뀌었어");
+        assertEquals("EXTRACT", a.path("answer").path("mode").asText());
+        assertEquals("CHANGE_REASON", a.path("answer").path("format").asText());
+        assertEquals(2, a.path("answer").path("sections").size());
+        JsonNode reason = section(a, "REASON");
+        assertEquals("1. 바뀐 이유", reason.path("title").asText());
+        JsonNode lines = reason.path("lines");
+        assertEquals("SUMMARY", lines.get(0).path("type").asText());
+        String sum = lines.get(0).path("text").asText();
+        assertTrue(sum, sum.contains("0.13%p → 0.11%p → 0.12%p"));
+        assertFalse("범위값은 흐름에 넣지 않는다", sum.contains("0.10") || sum.contains("0.16"));
+        assertEquals(3, lines.get(0).path("cite_ids").size());
+        assertFalse(lines.get(0).path("ai_generated").asBoolean());
+        StringBuilder quotes = new StringBuilder();
+        for (JsonNode l : lines) {
+            if ("QUOTE".equals(l.path("type").asText())) {
+                quotes.append(l.path("text").asText()).append('\n');
+                assertEquals(1, l.path("cite_ids").size());
+            }
+        }
+        assertTrue(quotes.toString(), quotes.toString().contains("기관이 다른 은행 견적을 언급함"));    // 원문 그대로 인용
+        assertTrue(quotes.toString(), quotes.toString().contains("부장과 협의해 0.12%p 절충안을 본안으로 바꿈"));
+        JsonNode ev = section(a, "EVIDENCE");
+        assertEquals("2. 근거", ev.path("title").asText());
+        assertEquals(4, ev.path("table").path("columns").size());
+        assertEquals("date", ev.path("table").path("columns").get(0).path("key").asText());
+        JsonNode rows = ev.path("table").path("rows");
+        assertEquals(4, rows.size());
+        String[] dates = {"2026-11-20", "2026-12-01", "2026-12-05", "2026-12-11"};
+        // 12-21 — '바뀐 행'은 변경 표지가 있는 문장에 새 값이 있는 기록뿐: 12-05(본안 유지·0.11 은 참고안)는 아니고 12-11 만 맞다
+        boolean[] changed = {false, false, false, true};
+        for (int i = 0; i < 4; i++) {
+            assertEquals(dates[i], rows.get(i).path("cells").path("date").asText());
+            assertEquals(changed[i], rows.get(i).path("changed").asBoolean());
+            assertEquals(changed[i] ? "본안 바뀜" : null, changed[i] ? rows.get(i).path("change_label").asText() : null);
+            assertEquals(!changed[i], rows.get(i).path("change_label").isNull());
+            assertEquals(1, rows.get(i).path("cite_ids").size());
+            assertTrue(rows.get(i).path("cells").path("src").asText().startsWith("담당자 메모"));
+        }
+        assertEquals("범위 0.10~0.16%p", rows.get(0).path("cells").path("value").asText());
+        assertEquals("0.13%p", rows.get(1).path("cells").path("value").asText());
+        assertEquals("본안 0.13%p, 참고안 0.11%p", rows.get(2).path("cells").path("value").asText());
+        assertEquals("0.13 → 0.12%p", rows.get(3).path("cells").path("value").asText());
+        assertEquals("근거 기록 4건, 오래된 날짜부터. 굵은 줄이 값이 바뀐 기록입니다.", ev.path("table").path("caption").asText());
+        assertFalse(ev.path("table").path("empty_text").asText().isEmpty());
+        assertTrue(a.path("answer").path("interpretation").asText().endsWith("가산금리가 바뀐 이유로 이해하고 찾았습니다."));
+        assertTrue(quotes.toString(), quotes.toString().contains("(담당자 메모)"));
+        assertEquals(4, a.path("citations").size());   // EXTRACT_N(3) 으로 자르지 않는다
+        assertTrue("평면 sentences 도 같은 내용을 펼친다", a.path("answer").path("sentences").size() >= 4 + 2);
+        String qid = a.path("query_id").asText();
+        assertEquals("EXTRACT", modeOf(qid));
+        String stored = jdbc.queryForObject("SELECT ANSWER_JSON FROM ARCHIVE_QUERY WHERE QUERY_ID=?", String.class, qid);
+        assertTrue(stored.contains("CHANGE_REASON"));
+        assertFalse("답 문장은 기록에 남기지 않는다", stored.contains("견적") || stored.contains("0.11%p"));
+    }
+
+    @Test
+    public void C2_이유_문장이_없으면_어디서_찾았는데_없다고_사실대로_밝히고_값_흐름과_표는_그대로다() throws Exception {
+        changeFixture(false);
+        JsonNode a = ask(MEMBER2, "서울특별시 노원구 가산금리 왜 바뀌었어");
+        assertEquals("CHANGE_REASON", a.path("answer").path("format").asText());
+        JsonNode lines = section(a, "REASON").path("lines");
+        assertEquals(2, lines.size());
+        assertEquals("SUMMARY", lines.get(0).path("type").asText());
+        assertTrue(lines.get(0).path("text").asText().contains("0.13%p → 0.11%p → 0.12%p"));
+        assertEquals("NOTE", lines.get(1).path("type").asText());
+        assertEquals("담당자 메모 4건에서 찾았으나 바뀐 이유를 적은 기록이 없습니다.", lines.get(1).path("text").asText());
+        assertEquals(0, lines.get(1).path("cite_ids").size());
+        assertEquals(4, section(a, "EVIDENCE").path("table").path("rows").size());
+    }
+
+    @Test
+    public void C3_값이_하나뿐이면_바뀐_기록을_찾지_못했다고_하고_표는_낸다() throws Exception {
+        String bid = changeFixture(false);
+        jdbc.update("DELETE FROM BID_PREP_CMT_MEMO WHERE BID_CASE_ID=? AND MEMO_NO IN (1,3)", bid);   // 0.13%p 하나만 남긴다(범위 메모 포함)
+        JsonNode a = ask(MEMBER2, "서울특별시 노원구 가산금리 왜 바뀌었어");
+        assertEquals("CHANGE_REASON", a.path("answer").path("format").asText());
+        JsonNode lines = section(a, "REASON").path("lines");
+        assertEquals(1, lines.size());
+        assertEquals("NOTE", lines.get(0).path("type").asText());
+        assertTrue(lines.get(0).path("text").asText().contains("바뀐 기록은 찾지 못했습니다"));
+        assertEquals(2, section(a, "EVIDENCE").path("table").path("rows").size());
+    }
+
+    @Test
+    public void C4_대상_낱말이_없거나_변경_낱말이_없으면_기존_동작이다_설정을_끄면_예전_발췌_답이다() throws Exception {
+        changeFixture(true);
+        JsonNode noTarget = ask(MEMBER2, "서울특별시 노원구 왜 바뀌었어");
+        assertTrue(noTarget.path("answer").path("format").isNull());
+        assertTrue(noTarget.path("answer").path("sections").isNull());
+        JsonNode noChange = ask(MEMBER2, "서울특별시 노원구 가산금리");
+        assertTrue(noChange.path("answer").path("format").isNull());
+        assertTrue(noChange.path("answer").path("sentences").size() <= 3);   // 서버 EXTRACT_N(3, package-private)은 시험에서 참조하지 않고 값만 쓴다
+        ReflectionTestUtils.setField(settings, "changeFormat", false);
+        try {
+            JsonNode off = ask(MEMBER2, "서울특별시 노원구 가산금리 왜 바뀌었어");
+            assertTrue(off.path("answer").path("format").isNull());
+            assertTrue(off.path("answer").path("sections").isNull());
+        } finally {
+            ReflectionTestUtils.setField(settings, "changeFormat", true);
+        }
+    }
+
+    @Test
+    public void C5_다시_열면_지금_권한으로_절과_표를_다시_만든다_못_보는_사람은_열_수_없다() throws Exception {
+        changeFixture(true);
+        JsonNode a = ask(MEMBER2, "서울특별시 노원구 가산금리 왜 바뀌었어");
+        String qid = a.path("query_id").asText();
+        간격_상태를_비운다();
+        JsonNode again = json(read("/archive/queries/" + qid, MEMBER2, "history_open"));
+        assertEquals("CHANGE_REASON", again.path("answer").path("format").asText());
+        assertEquals(4, section(again, "EVIDENCE").path("table").path("rows").size());
+        assertTrue(section(again, "REASON").path("lines").get(0).path("text").asText().contains("0.13%p → 0.11%p → 0.12%p"));
+        assertEquals("남의 질문은 404", 404, status(read("/archive/queries/" + qid, LEAD2, "history_open")));
+        ReflectionTestUtils.setField(settings, "changeFormat", false);   // 끄고 다시 열면 일반 발췌로(문장은 지금 권한으로 새로 만든다)
+        try {
+            간격_상태를_비운다();
+            JsonNode off = json(read("/archive/queries/" + qid, MEMBER2, "history_open"));
+            assertTrue(off.path("answer").path("format").isNull());
+            assertTrue(off.path("answer").path("sentences").size() >= 1);
+        } finally {
+            ReflectionTestUtils.setField(settings, "changeFormat", true);
+        }
+    }
+
+    @Test
+    public void C6_권한_밖_사람에게는_표도_요약도_없다() throws Exception {
+        changeFixture(true);
+        JsonNode other = ask(LEAD2, "서울특별시 노원구 가산금리 왜 바뀌었어");
+        assertTrue(other.path("answer").path("format").isNull());
+        assertEquals(0, other.path("citations").size());
+        assertFalse(other.toString().contains("0.12%p"));
+        assertTrue("기록 없음(NOT_FOUND)에는 LLM_OFF 도 붙이지 않는다", other.path("answer").path("fallback_cd").isNull());
+    }
+
+    // ── 12-21 최종 — 변경 이유 틀의 '1. 바뀐 이유' 요약 한 줄은 AI 가 켜져 있으면 모델이 쓴다(검증 통과분만) ─────────────
+
+    /** 변경 이유 틀 시험은 입력 기록 4건이 모두 모델 입력에 들어가야 하므로 llm-top 을 잠시 6 으로 둔다. */
+    private int topOn() {
+        int old = ((Integer) ReflectionTestUtils.getField(settings, "llmTop")).intValue();
+        ReflectionTestUtils.setField(settings, "llmTop", 6);
+        return old;
+    }
+
+    /** 입력 순서(날짜 오름차순): S1 11-20 범위 메모, S2 12-01(0.13%p), S3 12-05(0.11%p·0.13%p), S4 12-11(0.12%p 절충). */
+    private static final String AI_SUM = "가산금리는 0.13%p에서 부장과 협의해 0.12%p 절충안으로 바뀌었습니다";
+
+    @Test
+    public void C8_AI가_켜져_있고_검증을_통과하면_요약_줄만_모델_문장이고_틀_인용_표는_서버_것이다_다시_열면_서버_요약이다() throws Exception {
+        String bid = changeFixture(true);
+        int oldTop = topOn();
+        try {
+            aiOn();
+            aiSays(AI_SUM, "S2", "S4");
+            JsonNode a = ask(MEMBER2, "서울특별시 노원구 가산금리 왜 바뀌었어");
+            assertEquals("EXTRACT", a.path("answer").path("mode").asText());
+            assertEquals("CHANGE_REASON", a.path("answer").path("format").asText());
+            assertTrue(a.path("answer").path("ai_generated").asBoolean());
+            assertEquals("test-model", a.path("answer").path("model").asText());
+            assertTrue(a.path("answer").path("fallback_cd").isNull());
+            JsonNode lines = section(a, "REASON").path("lines");
+            assertEquals("SUMMARY", lines.get(0).path("type").asText());
+            assertEquals(AI_SUM, lines.get(0).path("text").asText());
+            assertTrue(lines.get(0).path("ai_generated").asBoolean());
+            assertEquals(2, lines.get(0).path("cite_ids").size());
+            boolean quote = false;
+            for (JsonNode l : lines) {
+                if ("QUOTE".equals(l.path("type").asText())) {
+                    quote = true;
+                    assertFalse("서버가 만든 인용은 AI 표시가 없다", l.path("ai_generated").asBoolean());
+                }
+            }
+            assertTrue(quote);
+            assertEquals(4, section(a, "EVIDENCE").path("table").path("rows").size());
+            assertEquals("평면 sentences 의 첫 문장도 같은 요약", AI_SUM, a.path("answer").path("sentences").get(0).path("text").asText());
+            String qid = a.path("query_id").asText();
+            assertEquals("EXTRACT", modeOf(qid));
+            assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_QUERY WHERE QUERY_ID=? AND MODEL_NAME='test-model' AND FALLBACK_CD IS NULL", qid));
+            assertEquals("모델에 보낸 기록 4줄이 감사에 남는다", 4, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='LLM_FEED' AND OUTCOME='OK' AND QUERY_ID=?", qid));
+            String stored = jdbc.queryForObject("SELECT ANSWER_JSON FROM ARCHIVE_QUERY WHERE QUERY_ID=?", String.class, qid);
+            assertFalse("AI 문장은 저장하지 않는다", stored.contains("절충안으로 바뀌었습니다"));
+            @SuppressWarnings({"unchecked", "rawtypes"})
+            ArgumentCaptor<LlmRequest> cap = ArgumentCaptor.forClass(LlmRequest.class);
+            verify(aiClient).draft(cap.capture());
+            assertTrue(cap.getValue().getSystem().contains("선정·탈락을 가정하지 않는다"));
+            assertFalse(cap.getValue().getPrompt().contains("가상 작성자"));
+
+            간격_상태를_비운다();
+            JsonNode again = json(read("/archive/queries/" + qid, MEMBER2, "history_open"));   // 다시 열기 — 저장 문장 없음, 모델도 다시 부르지 않는다
+            assertEquals("CHANGE_REASON", again.path("answer").path("format").asText());
+            JsonNode s2 = section(again, "REASON").path("lines").get(0);
+            assertTrue(s2.path("text").asText().contains("0.13%p → 0.11%p → 0.12%p"));
+            assertFalse(s2.path("ai_generated").asBoolean());
+            assertFalse(again.path("answer").path("ai_generated").asBoolean());
+            assertFalse(again.toString().contains("절충안으로 바뀌었습니다"));
+            verify(aiClient, times(1)).draft(any());
+        } finally {
+            ReflectionTestUtils.setField(settings, "llmTop", oldTop);
+        }
+    }
+
+    @Test
+    public void C9_AI_요약이_검증에_걸리면_요약만_서버_문장으로_되돌리고_UNGROUNDED를_싣고_표는_그대로이며_보낸_기록은_남는다() throws Exception {
+        changeFixture(true);
+        int oldTop = topOn();
+        try {
+            aiOn();
+            aiSays("가산금리는 0.13%p에서 협의해 0.99%p 절충안으로 바뀌었습니다", "S2", "S4");   // 0.99 는 기록에 없다
+            MvcResult r = search(MEMBER2, "{\"question\":\"서울특별시 노원구 가산금리 왜 바뀌었어\"}");
+            JsonNode a = json(r);
+            assertEquals("CHANGE_REASON", a.path("answer").path("format").asText());
+            assertEquals("UNGROUNDED", a.path("answer").path("fallback_cd").asText());
+            assertFalse(a.path("answer").path("ai_generated").asBoolean());
+            assertTrue(a.path("answer").path("model").isNull());
+            JsonNode first = section(a, "REASON").path("lines").get(0);
+            assertEquals("SUMMARY", first.path("type").asText());
+            assertTrue(first.path("text").asText().contains("0.13%p → 0.11%p → 0.12%p"));
+            assertFalse(first.path("ai_generated").asBoolean());
+            assertFalse(text(r).contains("0.99"));
+            assertEquals(4, section(a, "EVIDENCE").path("table").path("rows").size());
+            assertEquals(4, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='LLM_FEED' AND QUERY_ID=?", a.path("query_id").asText()));
+        } finally {
+            ReflectionTestUtils.setField(settings, "llmTop", oldTop);
+        }
+    }
+
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public void C10_AI가_시간_초과이면_틀_전체가_아니라_요약만_서버_문장이고_사유가_실린다() throws Exception {
+        changeFixture(true);
+        aiOn();
+        doThrow(new LlmCallException(LlmCallException.TIMEOUT, 0)).when(aiClient).draft(any());
+        JsonNode a = ask(MEMBER2, "서울특별시 노원구 가산금리 왜 바뀌었어");
+        assertEquals("CHANGE_REASON", a.path("answer").path("format").asText());
+        assertEquals("LLM_TIMEOUT", a.path("answer").path("fallback_cd").asText());
+        assertFalse(a.path("answer").path("ai_generated").asBoolean());
+        assertTrue(section(a, "REASON").path("lines").get(0).path("text").asText().contains("0.13%p → 0.11%p → 0.12%p"));
+        assertEquals(4, section(a, "EVIDENCE").path("table").path("rows").size());
+        verify(aiDrafts, times(1)).release();
+    }
+
+    @Test
+    public void C11_AI가_꺼져_있으면_변경_이유_답에도_LLM_OFF이고_모델을_부르지_않는다() throws Exception {
+        changeFixture(true);
+        JsonNode a = ask(MEMBER2, "서울특별시 노원구 가산금리 왜 바뀌었어");
+        assertEquals("CHANGE_REASON", a.path("answer").path("format").asText());
+        assertEquals("LLM_OFF", a.path("answer").path("fallback_cd").asText());
+        assertFalse(a.path("answer").path("ai_generated").asBoolean());
+        assertEquals("LLM_OFF", jdbc.queryForObject("SELECT FALLBACK_CD FROM ARCHIVE_QUERY WHERE QUERY_ID=?", String.class, a.path("query_id").asText()));
+    }
+
+    @Test
+    public void C12_이력_없음과_기록_없음_답에는_AI를_부르지_않고_LLM_OFF도_붙이지_않는다() throws Exception {
+        aiOn();
+        JsonNode none = ask(MEMBER2, "서울특별시 노원구 가산금리 왜 바뀌었어");   // 기록이 하나도 없다
+        assertEquals("NOT_FOUND", none.path("answer").path("mode").asText());
+        assertTrue(none.path("answer").path("fallback_cd").isNull());
+        verify(aiClient, never()).draft(any());
+        ReflectionTestUtils.setField(settings, "llm", false);
+        JsonNode off = ask(MEMBER2, "서울특별시 노원구 가산금리 왜 바뀌었어");
+        assertEquals("NOT_FOUND", off.path("answer").path("mode").asText());
+        assertTrue("기록 없음에는 LLM_OFF 를 붙이지 않는다", off.path("answer").path("fallback_cd").isNull());
+    }
+
+    @Test
+    public void C7_후속_질문_왜_바뀌었어는_앞_질문의_대상_낱말을_이어받아_같은_틀로_답한다() throws Exception {
+        changeFixture(true);
+        String q1 = ask(MEMBER2, "서울특별시 노원구 가산금리 바뀐거지").path("query_id").asText();
+        간격_상태를_비운다();
+        JsonNode b = searchOk(MEMBER2, follow("왜 바뀌었어", q1, null));
+        assertEquals("INHERITED", b.path("follow_status").asText());
+        assertEquals("CHANGE_REASON", b.path("answer").path("format").asText());
+        assertTrue(section(b, "REASON").path("lines").get(0).path("text").asText().contains("0.13%p → 0.11%p → 0.12%p"));
+    }
+
+    // ── 12-21 실화면 점검 — NPS형: 12-05 참고안·12-09 할 일(검토)은 바뀐 행이 아니고 12-11 만 바뀐 행, 값 없는 기록은 표에서 뺀다 ─────────────
+
+    @Test
+    public void C13_NPS형_예아니오_질문은_네로_시작하고_바뀐_행은_12_11_하나이며_값_없는_기록은_뺀다() throws Exception {
+        String bid = changeFixture(true);
+        memo(bid, 5, "(2026-12-09) 할 일: 가산금리 0.12%p 반영 검토 예정.");
+        memo(bid, 6, "(2026-12-03) 팀장 메모: 가산금리 관련 논의는 다음 주에 이어서 진행.");   // 값이 없다 — 표·흐름에서 빠진다
+        JsonNode a = ask(MEMBER2, "서울특별시 노원구 가산금리 바뀐거지");
+        assertEquals("CHANGE_REASON", a.path("answer").path("format").asText());
+        JsonNode lines = section(a, "REASON").path("lines");
+        String sum = lines.get(0).path("text").asText();
+        assertEquals("SUMMARY", lines.get(0).path("type").asText());
+        assertTrue(sum, sum.startsWith("네. "));
+        assertTrue(sum, sum.contains("0.13%p → 0.11%p → 0.12%p"));
+        JsonNode ev = section(a, "EVIDENCE").path("table");
+        JsonNode rows = ev.path("rows");
+        assertEquals(5, rows.size());
+        String[] dates = {"2026-11-20", "2026-12-01", "2026-12-05", "2026-12-09", "2026-12-11"};
+        for (int i = 0; i < 5; i++) {
+            assertEquals(dates[i], rows.get(i).path("cells").path("date").asText());
+            assertEquals(i == 4, rows.get(i).path("changed").asBoolean());
+            assertEquals(i != 4, rows.get(i).path("change_label").isNull());
+        }
+        assertEquals("본안 바뀜", rows.get(4).path("change_label").asText());
+        assertEquals("본안 0.13%p, 참고안 0.11%p", rows.get(2).path("cells").path("value").asText());
+        assertEquals("0.12%p", rows.get(3).path("cells").path("value").asText());
+        assertEquals("0.13 → 0.12%p", rows.get(4).path("cells").path("value").asText());
+        assertEquals("근거 기록 5건, 오래된 날짜부터. 굵은 줄이 값이 바뀐 기록입니다.", ev.path("caption").asText());
+        // 사유 인용 — 바뀐 행(12-11)과 바로 앞 기록(12-09), 날짜 오름차순, 출처 종류가 끝에 붙는다
+        java.util.List<String> q = new java.util.ArrayList<String>();
+        for (JsonNode l : lines) {
+            if ("QUOTE".equals(l.path("type").asText())) {
+                q.add(l.path("text").asText());
+            }
+        }
+        assertEquals(q.toString(), 2, q.size());
+        assertTrue(q.get(0), q.get(0).startsWith("(2026-12-09)") && q.get(0).endsWith("(담당자 메모)"));
+        assertTrue(q.get(1), q.get(1).contains("부장과 협의해 0.12%p 절충안을 본안으로 바꿈") && q.get(1).endsWith("(담당자 메모)"));
+        assertTrue(a.path("answer").path("interpretation").asText().endsWith("가산금리가 바뀐 이유로 이해하고 찾았습니다."));
+        assertFalse(a.toString().contains("다음 주에 이어서"));   // 값 없는 기록은 표에도 평면 sentences 에도 없다
+    }
+
+    @Test
+    public void C14_바뀐_행이_없으면_표식도_뒤_문장도_없고_예아니오_질문은_찾지_못했다로_시작한다() throws Exception {
+        String bid = changeFixture(true);
+        jdbc.update("DELETE FROM BID_PREP_CMT_MEMO WHERE BID_CASE_ID=? AND MEMO_NO=1", bid);   // 12-11 변경 기록을 뺀다 — 값은 0.13 → 0.11(참고안)뿐
+        JsonNode a = ask(MEMBER2, "서울특별시 노원구 가산금리 바뀐거지");
+        JsonNode lines = section(a, "REASON").path("lines");
+        String sum = lines.get(0).path("text").asText();
+        assertTrue(sum, sum.startsWith("바뀐 기록은 찾지 못했습니다. "));
+        assertTrue(sum, sum.contains("0.13%p → 0.11%p"));
+        JsonNode ev = section(a, "EVIDENCE").path("table");
+        assertEquals(3, ev.path("rows").size());
+        for (JsonNode r : ev.path("rows")) {
+            assertFalse(r.path("changed").asBoolean());
+            assertTrue(r.path("change_label").isNull());
+        }
+        assertEquals("근거 기록 3건, 오래된 날짜부터.", ev.path("caption").asText());
+        간격_상태를_비운다();
+        JsonNode why = ask(MEMBER2, "서울특별시 노원구 가산금리 왜 바뀌었어");   // '왜' 질문은 예/아니오형이 아니다
+        assertFalse(section(why, "REASON").path("lines").get(0).path("text").asText().startsWith("바뀐 기록은"));
     }
 }

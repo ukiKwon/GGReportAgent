@@ -69,6 +69,9 @@ public class ArchiveSettings {
     /** 코드 기본 켜짐 — 사용자 12-21 답(진행 중 건은 막지 않고 알림). 내부망 신호에서는 false 로 설정돼도 true 로 강제(check). */
     @Value("${ggreport.archive.history-gate:true}")
     private boolean historyGate;
+    /** 사용자 12-21 — '바뀐 이유' 질문(변경 낱말 + 대상 낱말)의 답을 '1. 바뀐 이유 / 2. 근거' 틀로 낸다(서버 규칙, AI 없음). 끄면 기존 발췌 답. */
+    @Value("${ggreport.archive.change-format:true}")
+    private boolean changeFormat;
     @Value("${spring.datasource.url:}")
     private String datasourceUrl;
     @Value("${spring.datasource.jndi-name:}")
@@ -152,4 +155,6 @@ public class ArchiveSettings {
     public boolean isFollowContext() { return followContext; }
     /** 사용자 12-21 — 메모·회의록 질문은 그 기관의 '제안 준비 이력'(제안 준비이력 화면과 같은 목록·범위)이 있어야 답한다. 코드 기본 켜짐 — 진행 중 목표 건만 있으면 막지 않고 답 + notice. */
     public boolean isHistoryGate() { return historyGate; }
+    /** 사용자 12-21 — 변경 이유 질문의 2단 답 틀(CHANGE_REASON). 코드 기본 켜짐, 끄면 예전 발췌 답으로 돌아간다. */
+    public boolean isChangeFormat() { return changeFormat; }
 }

@@ -93,7 +93,7 @@ public final class ArchiveText {
 
     /** 서술어 꼴 낱말(바뀌었나·정해졌나·됐나·바뀌었는지·어땠어) — 순위·표시 낱말이 못 된다(tokens 는 그대로 두고 호출자가 거른다, 저장된 rank_idx 자리 번호 보존). */
     private static final Pattern PREDICATE = Pattern.compile(
-            ".*(었나|았나|였나|했나|됐나|졌나|랐나|는지|인지|던지)|어땠어|어땠나|어땠을까|어떻게됐나");
+            ".*(었나|았나|였나|했나|됐나|졌나|랐나|는지|인지|던지|었어|았어|였어|했어|됐어|졌어|랐어|꿨나|꿨어|거지|었지|았지)|어땠어|어땠나|어땠을까|어떻게됐나");
 
     public static boolean isPredicate(String token) {
         return token != null && PREDICATE.matcher(token).matches();

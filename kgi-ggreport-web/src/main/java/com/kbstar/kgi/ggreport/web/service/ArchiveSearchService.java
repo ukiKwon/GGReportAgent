@@ -239,6 +239,8 @@ public class ArchiveSearchService {
         String reopenedFrom;   // 옛 LLM 답을 다시 열어 발췌로 만든 경우 'LLM'
         String model;              // LLM 답일 때 모델 이름
         boolean aiEstimateInputs;  // LLM 답의 입력에 [AI 추정] 기록이 하나라도 있었다(security N-4)
+        boolean aiSummary;         // 변경 이유 답의 요약 줄을 모델이 썼다(검증 통과분만) — mode 는 EXTRACT 그대로, 응답 ai_generated·model 만 켠다
+        ArchiveChangeAnswer.Chg chg;   // 변경 이유 질문의 2단 답(CHANGE_REASON) — 있으면 mode 는 EXTRACT, sents 는 같은 내용을 평면으로 펼친 것
 
         Ans(String mode, List<Sent> sents, String presetId) {
             this.mode = mode;
@@ -1209,6 +1211,42 @@ public class ArchiveSearchService {
             matched = new ArrayList<Rec>();
             inKinds = new ArrayList<Rec>();               // 건수(records·matched)도 내지 않는다
         }
+        if (ans == null && settings.isChangeFormat() && !blockSearch && ix.unmatchedInstitution == null && ix.singleInst() != null) {
+            // 사용자 12-21 — '바뀐 이유' 질문(변경 낱말 + 대상 낱말)은 서버 규칙으로 '1. 바뀐 이유 / 2. 근거' 틀을 낸다(AI 켜짐이어도 이 틀은 서버가 만든다).
+            // 그 기관·대상 기록은 EXTRACT_N 으로 자르지 않고 표 상한(ROWS_MAX)만 둔다. 쓸 기록이 없으면 null — 아래 기존 흐름으로 간다.
+            List<String> targets = ArchiveChangeAnswer.targetsOf(p.question);
+            if (!targets.isEmpty()) {
+                Ans ch = ArchiveChangeAnswer.build(ofKinds(pool.recs, ix), targets, ArchiveChangeAnswer.labelOf(p.question, targets), p.question);
+                if (ch != null) {
+                    ans = ch;
+                    matched = new ArrayList<Rec>(ch.chg.used);
+                    ix.browse = false;
+                    if (settings.isLlm() && ArchiveChangeAnswer.hasSummary(ch)) {
+                        // 사용자 12-21 최종 — 틀·인용·표는 서버, '1. 바뀐 이유' 요약 한 줄만 모델. 입력은 표에 든(권한 통과) 기록뿐이다.
+                        // 기존 검증(출처·숫자·시점·부정·은행 이름)을 통과해야 채택하고, 아니면 서버 문장을 두고 사유만 남긴다(틀 전체는 그대로).
+                        ArchiveLlm.Out so = llm.summarize(me.getEmpNo(), p.question, llmExcluded(toks, ix), sourcesOf(matched), bankNames(), today);
+                        fed = recsOf(so.fed, byId);
+                        if (so.lines != null && !so.lines.isEmpty()) {
+                            StringBuilder sb = new StringBuilder();
+                            LinkedHashSet<String> sr = new LinkedHashSet<String>();
+                            for (ArchiveLlm.Line l : so.lines) {
+                                sb.append(sb.length() == 0 ? "" : " ").append(l.text);
+                                sr.addAll(l.refs);
+                            }
+                            if (ArchiveChangeAnswer.applySummary(ch, sb.toString(), new ArrayList<String>(sr))) {
+                                ch.model = so.model;
+                                ch.aiSummary = true;
+                                ch.aiEstimateInputs = so.aiEstimateInputs;
+                            } else {
+                                fallback = "UNGROUNDED";
+                            }
+                        } else {
+                            fallback = so.reason == null ? "LLM_ERROR" : so.reason;
+                        }
+                    }
+                }
+            }
+        }
         if (ans == null && settings.isLlm() && !matched.isEmpty()) {
             // AI 답(이 PC Ollama). 조건: 설정 켜짐(내부망 신호면 ArchiveSettings 가 이미 껐다)·후보 1건 이상·예시 답 아님.
             // 예시 답이 숨겨진 경우(DEMO_HIDDEN)도 일반 질문처럼 이 분기를 탄다 — 응답 모양으로 예시 답의 존재가 드러나지 않게(security F-2). 권한을 통과한 조각만 간다.
@@ -1233,6 +1271,9 @@ public class ArchiveSearchService {
         }
         if (ans == null) {
             ans = new Ans("NOT_FOUND", new ArrayList<Sent>(), null);
+        }
+        if ("EXTRACT".equals(ans.mode) && !settings.isLlm() && fallback == null) {
+            fallback = "LLM_OFF";   // 사용자 12-21 — 설정으로 AI 가 꺼져 있으면 화면이 '꺼짐' 띠를 보이게(꺼진 줄 모르고 시연하는 일 방지). 기록 없음·되묻기·이력 없음 답에는 붙이지 않는다
         }
 
         List<Rec> cited = citedOf(ans, byId);
@@ -1269,6 +1310,9 @@ public class ArchiveSearchService {
 
         String interp = "CLARIFY".equals(ans.mode) ? null : ArchiveQueryIntent.interpretation(ix.shownNames(), ix.instIds.size(), ix.kinds,
                 ix.from, ix.to, ix.periodLabel, rankToks, ix.kindsRelaxed, ix.browse, ix.prevRound);
+        if (ans.chg != null && ans.chg.interp != null) {
+            interp = ans.chg.interp;   // 12-21 — 변경 이유 틀이면 기존 칩 문장 대신 '○○ 가산금리가 바뀐 이유로 이해하고 찾았습니다.'
+        }
         Map<String, Object> out = view(q.getQueryId(), ans, cited, snipToks, fallback, interp, noHistoryMessage(ix.shownNames(), ans));
         // 사용자 12-21 Q1 — 진행 중인 제안이 있는 기관이면 답 위에 알림(해석 한 줄과 따로). 문구 끝 조사는 해석 문장과 같은 방식.
         String notice = null;
@@ -1727,6 +1771,9 @@ public class ArchiveSearchService {
             ss.add(e);
         }
         m.put("sentences", ss);
+        if (ans.chg != null) {
+            m.put("format", ArchiveChangeAnswer.FORMAT);   // 틀 이름만 — 문장은 없다. 다시 열면 지금 권한으로 절·표를 다시 만든다
+        }
         m.put("intent", ix == null ? null : ix.storeView());
         if (candidateIds != null && !candidateIds.isEmpty()) {
             m.put("candidate_ids", candidateIds);   // 기관 id 만 — 이름·기록 글 없음
@@ -1790,20 +1837,62 @@ public class ArchiveSearchService {
         }
         Map<String, Object> answer = new LinkedHashMap<String, Object>();
         answer.put("mode", ans.mode);
-        answer.put("ai_generated", Boolean.valueOf("LLM".equals(ans.mode)));
+        boolean aiAny = "LLM".equals(ans.mode) || ans.aiSummary;   // 변경 이유 답은 요약 줄만 모델이어도 true(줄별 표시는 sections 의 ai_generated)
+        answer.put("ai_generated", Boolean.valueOf(aiAny));
         answer.put("reopened_from", ans.reopenedFrom);
         answer.put("sentences", sentences);
+        answer.put("format", ans.chg != null ? ArchiveChangeAnswer.FORMAT : null);
+        answer.put("sections", ans.chg != null ? sectionsView(ans.chg, citeIds, citedById) : null);
         answer.put("message", message != null ? message : "NOT_FOUND".equals(ans.mode) ? NOT_FOUND_MESSAGE : "CLARIFY".equals(ans.mode) ? CLARIFY_MESSAGE : null);
         answer.put("interpretation", interpretation);   // 사용자 12-21 ① 서버 규칙 해석 한 줄(AI 아님). 되물음이면 null
         answer.put("fallback_cd", "DEMO_HIDDEN".equals(fallbackDb) ? null : fallbackDb);   // L-4 — 거부 이유로 예시 답의 존재를 알리지 않는다
-        answer.put("model", "LLM".equals(ans.mode) ? ans.model : null);
-        answer.put("ai_estimate_inputs", Boolean.valueOf("LLM".equals(ans.mode) && ans.aiEstimateInputs));
+        answer.put("model", aiAny ? ans.model : null);
+        answer.put("ai_estimate_inputs", Boolean.valueOf(aiAny && ans.aiEstimateInputs));
         Map<String, Object> out = new LinkedHashMap<String, Object>();
         out.put("query_id", queryId);
         out.put("demo", Boolean.valueOf("DEMO".equals(ans.mode)));
         out.put("answer", answer);
         out.put("citations", citations);
         return out;
+    }
+
+    /** 변경 이유 답의 절(1. 바뀐 이유 / 2. 근거) — 출처 칩 번호(cite_ids)는 이 응답의 citations 와 같은 번호다. 서버가 만든 글(요약 줄만 AI 가 켜져 검증을 통과하면 모델 문장 — 줄의 ai_generated 로 구분). */
+    private static List<Object> sectionsView(ArchiveChangeAnswer.Chg chg, Map<String, String> citeIds, Map<String, Rec> citedById) {
+        List<Object> lines = new ArrayList<Object>();
+        for (ArchiveChangeAnswer.Line l : chg.lines) {
+            boolean ai = false;
+            List<String> ids = citeIdsOf(l.refs, citeIds);
+            for (String ref : l.refs) {
+                Rec cr = citedById.get(ref);
+                ai = ai || (cr != null && cr.aiEstimate);
+            }
+            lines.add(map("type", l.type, "text", l.text, "cite_ids", ids, "ai_generated", Boolean.valueOf(l.aiGenerated), "ai_estimate", Boolean.valueOf(ai)));
+        }
+        List<Object> columns = new ArrayList<Object>();
+        columns.add(map("key", "date", "label", "날짜"));
+        columns.add(map("key", "src", "label", "출처"));
+        columns.add(map("key", "value", "label", "값"));
+        columns.add(map("key", "excerpt", "label", "내용"));
+        List<Object> rows = new ArrayList<Object>();
+        for (ArchiveChangeAnswer.Row r : chg.rows) {
+            rows.add(map("cells", new LinkedHashMap<String, String>(r.cells), "cite_ids", citeIdsOf(r.refs, citeIds), "changed", Boolean.valueOf(r.changed),
+                    "change_label", r.changed ? ArchiveChangeAnswer.CHANGE_LABEL : null));
+        }
+        List<Object> sections = new ArrayList<Object>();
+        sections.add(map("key", "REASON", "title", "1. 바뀐 이유", "lines", lines));
+        sections.add(map("key", "EVIDENCE", "title", "2. 근거", "table", map("columns", columns, "rows", rows, "caption", chg.caption, "empty_text", chg.emptyText)));
+        return sections;
+    }
+
+    private static List<String> citeIdsOf(List<String> refs, Map<String, String> citeIds) {
+        List<String> ids = new ArrayList<String>();
+        for (String ref : refs) {
+            String cid = citeIds.get(ref);
+            if (cid != null) {
+                ids.add(cid);
+            }
+        }
+        return ids;
     }
 
     // ── 인용 패널 ──────────────────────────────────────────────────────────
@@ -1924,6 +2013,9 @@ public class ArchiveSearchService {
                 kindsOf(ixView), (String) ixView.get("date_from"), (String) ixView.get("date_to"), (String) ixView.get("period_label"),
                 rankToks, Boolean.TRUE.equals(ixView.get("kinds_relaxed")), Boolean.TRUE.equals(ixView.get("browse")),
                 Boolean.TRUE.equals(ixView.get("prev_round")));
+        if (ans.chg != null && ans.chg.interp != null) {
+            rInterp = ans.chg.interp;
+        }
         Map<String, Object> out = view(qid, ans, cited, snipToks, q.getFallbackCd(), rInterp, noHistoryMessage(rNames, ans));
         out.put("question", q.getQuestion());
         // 낱말 표시 — 처음 답에서 '조건에 든 후보 전체' 기준으로 저장한 값을, 지금 보이는 인용 수가 그때와 같을 때만 쓴다(권한을 잃어 인용이 줄었으면 지금 보이는 인용 본문 기준으로
@@ -2088,6 +2180,21 @@ public class ArchiveSearchService {
         if (!"EXTRACT".equals(mode) && !"LLM".equals(mode)) {
             return none;
         }
+        if ("EXTRACT".equals(mode) && ArchiveChangeAnswer.FORMAT.equals(a.path("format").asText("")) && settings.isChangeFormat()) {
+            // 변경 이유 답 — 저장된 인용 번호를 지금 권한으로 다시 판정하고, 보이는 기록만으로 절·표를 새로 만든다(저장한 문장은 없다). 못 만들면 아래 일반 발췌로.
+            Ans re = rebuildChange(c, q, a);
+            if (re != null) {
+                for (ArchiveChangeAnswer.Row r : re.chg.rows) {
+                    for (String id : r.refs) {
+                        Rec rr = c.find(parseRef(id));
+                        if (rr != null) {
+                            byId.put(rr.id, rr);
+                        }
+                    }
+                }
+                return re;
+            }
+        }
         for (JsonNode s : a.path("sentences")) {
             List<String> refs = new ArrayList<String>();
             List<String> texts = new ArrayList<String>();
@@ -2118,6 +2225,28 @@ public class ArchiveSearchService {
             reopened.reopenedFrom = "LLM";
         }
         return reopened;
+    }
+
+    /** 변경 이유 답 다시 열기 — 저장된 인용 번호(중복 없이) → 지금 권한으로 보이는 기록 → 같은 조립. 질문 글에서 대상 낱말을 다시 읽는다. */
+    private Ans rebuildChange(Ctx c, ArchiveQuery q, JsonNode a) {
+        List<String> targets = ArchiveChangeAnswer.targetsOf(q.getQuestion());
+        if (targets.isEmpty()) {
+            return null;
+        }
+        LinkedHashMap<String, Rec> seen = new LinkedHashMap<String, Rec>();
+        for (JsonNode s : a.path("sentences")) {
+            for (JsonNode rn : s.path("refs")) {
+                Ref ref = parseRef(rn.asText(""));
+                Rec r = ref == null ? null : c.find(ref);
+                if (r != null) {
+                    seen.put(r.id, r);
+                }
+            }
+        }
+        if (seen.isEmpty()) {
+            return null;
+        }
+        return ArchiveChangeAnswer.build(new ArrayList<Rec>(seen.values()), targets, ArchiveChangeAnswer.labelOf(q.getQuestion(), targets), q.getQuestion());
     }
 
     // ── 예시 질문 ──────────────────────────────────────────────────────────

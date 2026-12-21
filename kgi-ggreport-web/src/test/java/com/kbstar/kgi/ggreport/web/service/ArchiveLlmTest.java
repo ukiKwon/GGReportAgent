@@ -373,4 +373,32 @@ public class ArchiveLlmTest {
         verify(client, never()).draft(any(String.class), any(LlmRequest.class));
         verify(drafts, never()).release();
     }
+
+    @Test
+    public void 요약은_요약용_지시를_쓰고_문장은_두_개까지만_받으며_같은_검증을_거친다() {
+        ArchiveLlmOut o = new ArchiveLlmOut();
+        o.sentences = new java.util.ArrayList<ArchiveLlmOut.Sentence>();
+        for (String t : new String[]{SENT, SENT + " 그리고", "기준금리는 9.99% 가산 0.50% 로 확정되었습니다"}) {
+            ArchiveLlmOut.Sentence s = new ArchiveLlmOut.Sentence();
+            s.text = t;
+            s.sources = Arrays.asList("S1");
+            o.sentences.add(s);
+        }
+        respond(o);
+        ArchiveLlm.Out r = llm.summarize(EMP, Q, EXCLUDED, Collections.singletonList(src("MEMO~a", BODY)),
+                Collections.<String>emptyList(), java.time.LocalDate.of(2026, 12, 21));
+        assertEquals(2, r.lines.size());
+        assertEquals("test-model", r.model);
+        ArgumentCaptor<LlmRequest> cap = ArgumentCaptor.forClass(LlmRequest.class);
+        verify(client).draft(cap.capture());
+        assertTrue(cap.getValue().getSystem().contains("선정·탈락을 가정하지 않는다"));
+        assertFalse(cap.getValue().getSystem().contains("3문장 이내"));
+        verify(drafts, times(1)).release();
+
+        respond(out("기준금리는 9.99% 가산 0.50% 로 확정되었습니다", "S1"));   // 기록에 없는 숫자 — 검증에 걸려 UNGROUNDED
+        ArchiveLlm.Out bad = llm.summarize("9999999", Q, EXCLUDED, Collections.singletonList(src("MEMO~a", BODY)),
+                Collections.<String>emptyList(), java.time.LocalDate.of(2026, 12, 21));
+        assertEquals("UNGROUNDED", bad.reason);
+        assertNull(bad.lines);
+    }
 }
