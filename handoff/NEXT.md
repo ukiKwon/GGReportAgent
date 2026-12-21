@@ -1126,10 +1126,10 @@
 - 다음 한 걸음: 회사시연PC에서 2.4b 실측(예시 밖 질문 3개, 120초 넘으면 '서버 답 먼저' 질문 재상정). 시연 전 화면 수정 2건(P2-3 LLM_OFF 띠 '꺼짐' 문구·P3-3 presets 중복 호출 429)은 '오늘 할일과 남은 작업' 세션 담당.
 - 자세히: handoff/agents/design-reviewer/2026-12-21_2336_a52745f7.md, A~G handoff/sessions/2026-12-21_1930_main_아카이브변경이유.md, 출처 2026-12-21_summary.md ## Session 23:55.
 
-### 224. 공동작성 — 1차 범위: 협의체 자료(가격결정위·출연금심의위·이사회 docx·xlsx) 원본 보관+잡기/놓기 잠금+버전 이력 (사용자 12-21), 작업함 pptx·WebDAV는 뒤로 [담당: planner → backend-dev → -write]
-- 현재: 사용자 12-21 — 목적이 둘: 제안서=pptx(작업함), 협의체 자료(가격결정위·출연금심의위·이사회)=docx·xlsx(기관 상세·이사회 자료 작성), 구글 Docs식 실시간, 문서당 최대 5명. 후보 OnlyOffice Community(무료·서버 전체 20연결). 설계 초안 handoff/agents/backend-dev/2026-12-21_2330_a858ab5e.md, 현황 조사 handoff/agents/planner/2026-12-21_2319_aad32622.md.
-- 다음: planner 기획안(handoff/agents/planner/2026-12-21_2346_a4531141.md) 권장 A안(칸 입력·Word 생성 유지 + 함께 고치는 파일 구획 추가, 5·6단계 구획3·7단계 이사회 자료 화면). 규칙집 반영함. Q1 답(12-21: 확정본=기존 [확정본으로 지정], 파일 줄에 [함께 작성하기] 추가). 서버 설계 완료(handoff/agents/backend-dev/2026-12-21_2358_adaa2944.md — 마이그레이션 123, 판=첨부 행+REV_NO, DB 잠금표). 단 [확정본으로 지정]은 4단계 T3에만 있음(PrepService:1768) → 사용자 12-22 "필수만": 최소 범위 확정 — 잠금 없음, 4~7단계(T3·FIN_DOC·BIZ_DOC·BOARD_ADD) 새 판 올리기+판 이력+늦게 올린 사람 알림(REV_STALE), 5·6·7 확정본 지정. 잠금·5명 상한·되돌리기·WebDAV·OnlyOffice는 나중. backend-dev 최소 패치안 작성 중, 적용은 12-23 시연 뒤 → backend-dev 설계(ad834a92 3절 기반) → 시연 뒤 -write 적용.
-- 자세히: questions.json Q-2026-12-21-cowrite-*. 출처 summary 2026-12-21 (이 세션 미기록, 마무리 때 추가).
+### 224. 공동작성 — 1차: 협의체 자료 판 이력(커밋 74f94d70), 다음: 실시간 동시 편집 시범 (사용자 12-22) [담당: main → qa-verifier → backend-dev]
+- 현재: 74f94d70 판 이력(새 판·판 이력·REV_STALE·5·6·7 확정본, 마이그레이션 123, 스위치 ggreport.prep-rev-enabled 기본 false) 커밋, 서버 5062·화면 3403 통과, 자택 로컬 DB 123 적용. 시연 계정 통일 7cfb3cbc. 남은 것: 재기동 뒤 시험안내 docs/시험안내/2026-12-22_0140_cowrite_판이력_공동작업.html playwright 확인→확인완료_, PUSH-GATE(design-reviewer 포함), 시연 뒤로 미룬 것(스위치 재끔 시 옛 판 노출·끝난 건 확정 검사·50개 한도에 옛 판 셈).
+- 다음: 사용자 12-22 "동시 접속 작성" → fable 설계(handoff/agents/history/2026-12-22_실시간공동편집_설계.md): 브라우저 Yjs+Tiptap(docx)·FortuneSheet(xlsx), war 안 롱폴링 중계·DB 로그, 저장=새 판. 시연 뒤 2일 시범(한글 IME·서식 손실·운영망 롱폴링 통과)부터, 본 구현 약 4~5주. pptx는 판 이력 유지. OnlyOffice(WSL 8701)는 참고용.
+- 자세히: questions.json Q-2026-12-21-cowrite-*·Q-2026-12-22-cowrite-winserver(hold), 근거 handoff/agents/backend-dev/2026-12-22_0108_a1cc859e.md·qa-verifier/2026-12-22_0105_a28e2033.md·security/2026-12-22_0105_ab1f59e6.md. 출처 summary 2026-12-22 (마무리 때 추가).
 
 ### 225. 기관 아카이브 답 화면 다듬기 — design-reviewer 12-21 밤 지적, 시연 뒤 [담당: planner → design-reviewer → frontend-dev-write]
 - 현재: P2-1 '기록된 사유' 인용 중복(같은 메모 문장 둘), P2-2 근거 타임라인 vs 규칙 14행 '표', P3-1 되묻기 칩 '기관 ?' 점선(권장), P3-2 값 흐름에 참고안 표시, P3-4 되묻기 후보 기준(최근 물은 기관 빠짐).
