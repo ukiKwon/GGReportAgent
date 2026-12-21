@@ -1151,3 +1151,8 @@
 - 현재: 서버 답 먼저·AI 나중(llm-async, 시연PC true)·쓰는 동안 잠금·뜻 가드·감사 보강·경과 팝업 미루기 커밋. qa 조건부 통과 — D1 단정어 가드가 국민연금 사유 요약(결정·인하 표현)을 버려 서버 요약·띠만 나올 수 있음. (D2 경과 팝업 하루 1회 억제는 사용자 12-22 지시로 철회 — 로그인마다 뜸).
 - 다음 한 걸음: 시연PC 리허설에서 국민연금 질문 1~2 각 3회 → 서버 로그 archive-llm verdict 의 drop-meaning 수 기록, AI 요약 0회면 지시문에 단정어 금지 한 줄(backend). 시연 뒤: 직전 회차 정의(planner), 값 역할(본안·참고안) 대조, ArchiveAiJobs Error 미포착(P3), 잠금 중 Enter 안내·aiBusy 단위 시험(P3), 국민연금 minutes null 확인.
 - 자세히: handoff/agents/qa-verifier/2026-12-22_0055_ade1e656.md(D1·D2·4절), handoff/agents/backend-dev/2026-12-22_0036_add4bd27.md(③ 회차 판정), handoff/agents/planner/2026-12-22_0029_aca9f2c4.md·0034_a1ccca83.md.
+
+### 229. 입찰공고 배점표·제출서류 추출 결함 수정 + hwp 공고 지원 (사용자 12-22) [담당: backend-dev → security(hwp) → backend-dev-write → qa-verifier / planner(기획 판정)]
+- 현재: 로컬 공고 35건 전수 검증 끝(P1 6묶음·P2 11·P3 5·추가 견본 F-A~C, hwp 미지원). 설계·패치안은 worktree c:/github/GGReportAgent-rfpfix(브랜치 rfp-extract-fix, d73013e1)를 읽어 받는다. write-guard가 저장소 밖 worktree 쓰기를 막아서 **적용은 12-23 시연 뒤 본 폴더에서** 한다(모니터링 세션 지시). 공동작성 세션이 PrepAttachService.java를 미커밋으로 고치는 중이라, 적용할 때 충돌을 확인해야 한다.
+- 다음 한 걸음: hwp 설계(backend-dev)·P1 패치안(backend-dev)·기획 판정(planner)을 병렬로 받는다 → security(hwp) → 시연 뒤 -write 적용 → mvn test·탐침 재실행 → 같은 정답표로 qa 재채점 → P2·P3.
+- 자세히: handoff/agents/history/2026-12-22_입찰공고_배점표·제출서류_전수검증.md(결함·코드 위치·근거 보고서 표), handoff/agents/pm/2026-12-22_0152_a86cec68.md(순서·배분), handoff/agents/qa-verifier/2026-12-22_01xx_*.md(정답표·대조), 기준 산출물 C:/dev/rfp_probe_baseline/(저장소 밖, 탐침 rfp_out*·원문 ref_txt*). 관련 결정: Q-2026-12-03-01(뒤집힘), 12-02-03, 12-01-03, 12-11-rfp-attach.
