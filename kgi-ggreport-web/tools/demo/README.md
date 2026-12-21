@@ -12,6 +12,34 @@
 - 되돌리기: DB를 직접 지우지 않는다. 화면에서 건마다 [제안 준비 중단](팀장 결재), 목표 기관은 [목표 기관에서 제외]. 시험 DB라면 시연 DB 초기화를 쓴다.
 - 앞단 인증이 있는 서버면 `--header "이름: 값"` 으로 넘긴다(저장소에 비밀값을 두지 않는다).
 
+## 12-23 시연 데이터 — 실행 순서(시연PC, 12-22 추가)
+
+범위: ①목표/관심 기관 설정 ②입찰공고 대시보드·기관상세 ③제안 준비 현황·상세 ④주요 일정. 기준 보고 `handoff/agents/planner/2026-12-22_0013_ad549ea8.md`, 기존 10곳 적재 순서 `docs/시험안내/2026-12-21_2000_main_시연데이터_대리G.html`.
+일치 기준: **대리 G 의 2026 목표 ∪ 대리 G 관심(♥) = 제안 준비 현황 '끝난 건 포함' '내 작업' 기관**(양방향 차이 0). 이력용 건은 같은 팀 다른 계정이 담당해 대리 G 현황에 섞이지 않는다.
+모든 명령의 비밀번호는 터미널 프롬프트(`-p`)에 직접 입력한다. 서버(8080)는 아래 2번 설정으로 재기동한 상태에서 쓴다. 도구는 `--dry-run`(읽기만)으로 먼저 목록을 본 뒤 `--yes` 로 실행한다.
+
+0. **백업** — `mysqldump -u <계정> -p --default-character-set=utf8mb4 ggreportdb > backup_demo_YYYYMMDD.sql`
+1. **계정(없으면 만든다, 멱등)** — `mysql -u <계정> -p --default-character-set=utf8mb4 ggreportdb < kgi-ggreport-web/tools/demo/seed_demo_accounts.sql`
+   - 왜: 대리 G(1655734)가 USERS 에 ACTIVE 로 없으면 서버가 403 '사용할 수 없는 계정입니다.'(코드 `CallerService.require`·`MenuGuard.requireActiveUser`). 1655734 는 마이그레이션·로컬 시드(L01~L07)에 없는 시연 전용 계정이다. 대리 F(4826153)는 로컬 시드 `src/test/resources/db-local/mysql/L05_org_public_staff.sql`(apply-mysql 자동)이 만드는 공공기관팀 계정과 같다 → 이 SQL 은 이미 있으면 건너뛴다.
+   - 정식 경로로 만들려면 시스템 관리 > 사용자 등록(`POST /sysadmin/users` → `UserAdminService.create`) 후 소속 `PUT /sysadmin/users/{사번}/org {"org_unit_cd":"T_SALES_PUBLIC"}`.
+   - 사번 확인: `seed_verify_demo.sql` ⓪ 표에서 둘 다 ACTIVE·T_SALES_PUBLIC 이어야 한다. 같은 팀 다른 후보는 5934710 배지아·2189346 임도현(L01 시드, 공공기관팀) — `--history-emp` 로 바꿔 쓸 수 있다.
+   - 사업계획 반입(inst_pack_load `--admin`)이 필요하면 관리자 계정도(`seed_admin_account.sql`, 9100001).
+2. **서버 설정** — `config/application.properties` 에 `ggreport.bid-target.approval-skip.enabled=true`(팀원 목표 지정에 팀장 결재 건너뛰기, 로컬 전용), `ggreport.prep.watch.enabled=true`(관심 건, 기본 켜짐), `ggreport.prep.open-approval.enabled` 는 꺼짐 → 재기동.
+3. **기존 시연 10곳** — 시험안내 12-21 의 순서(inst_pack_load → `seed_demo_progress.py` 단계별 → `--end` 로 탈락·중단)를 그대로. 이미 끝낸 PC 는 건너뛴다(멱등).
+   - **국민연금 12-09 회의록 '할 일' 0.13%p 정정**: `inst_pack_load.py --only nps --kinds minutes,memos` 를 다시 돌려도 **값은 바뀌지 않는다** — 회의록은 같은 제목+날짜가 있으면 '건너뜀'(`minutes_exists`, 멱등 규칙), 새로 생기는 것은 0건이다. 메모(`memos`)는 문구가 다르면 새 줄로 더해진다. 이미 0.12 로 올라간 회의록 항목은 화면 '이사회 자료 > 회의록'에서 12-09 회의록의 '할 일' 항목 문구를 0.13%p 로 고친다(수정 이력이 남는다). 확인은 `seed_verify_demo.sql` ⓪-2.
+4. **관심(♥) + 관심 준비 건 2~3곳** (10곳과 다른 공공기관; ♥ 만 있으면 현황에서 빠지므로 준비 건까지 함께 만든다)
+   - `python seed_demo_progress.py --emp 1655734 --watch "기관A,기관B,기관C" --dry-run` → 이상 없으면 `--yes`. 서버는 `POST /preps/watch/begin` 한 번으로 ♥ 와 건을 만들고 바로 담당·진행 중으로 시작한다. 이후 공고 확인·기관 분석·수익성 확정(4단계)과 샘플 첨부(공고 원본·RFP 붙임)까지. 올해 목표 기관은 409 ALREADY_GOAL 로 막힌다.
+5. **이력 10곳 이상**(같은 팀 다른 계정)
+   - `python seed_demo_progress.py --history-emp 4826153 --history-inst "기관1:lost,기관2:contracted,기관3:stop,auto:9" --dry-run` → `--yes`. 종류 생략 시 탈락→협약 완료→중단 순서로 돌려 배정, `auto:N` 은 이름순으로 팀 소관·시연 10곳 밖·목표 목록에 없는 기관을 고른다(실행 전 목록을 보고 데이터 근거가 있는 기관인지 확인).
+   - 각 건: 목표 → 확정 → 사전준비 → 공고 확인·분석·수익성 → **전산 담당 배정 결재 승인(작업함 작업 생성 — 제안서 작업이력에 나오는 조건)** → 샘플 첨부 → 끝냄. 중단은 영업팀장(5640327) 호출. 중간에 멈춘 건은 끝내지 않고 보고하며 `--continue` 로 이어 간다.
+6. **단계별 샘플 첨부(기존 10곳)** — `python seed_demo_progress.py --emp 1655734 --attach-fill --dry-run`(기본 대상 = 시연 10곳, `--inst` 로 바꿈) → `--yes`. 빈 종류만 올리고 이미 있는 것·'대상 아님' 단계·제출 결재 뒤 잠긴 종류는 건너뜀. 종류 한정: `--attach-kinds "NOTICE,FIN_DOC"`.
+   - 샘플 = `docs/samples/senario/*`(내용 가짜, 문서 안 기관 이름은 한국수치모델개발원), 올릴 때 이름만 `<종류>_<기관>` 으로 바꾼다. 수익성분석표(T3)는 `수익성분석표_샘플_가짜값.xlsx` 를 `수익성분석표_<기관>.xlsx` 로 올려 확정본 지정(신규 건은 4단계 op, 기존 건은 T3 가 비었을 때만).
+7. **날짜 보정** — `mysql -u <계정> -p -t --default-character-set=utf8mb4 ggreportdb < kgi-ggreport-web/tools/demo/seed_fix_check_dates.sql`(대리 G 제출 완료 3건, 건이 정확히 3건일 때만).
+8. **검증** — `mysql -u <계정> -p -t --default-character-set=utf8mb4 ggreportdb < kgi-ggreport-web/tools/demo/seed_verify_demo.sql` (읽기 전용, 각 표 머리 주석에 '기대 결과'). 요약: ⓪ 계정 둘 다 ACTIVE·공공기관팀 / ⓪-2 국민연금 TODO 0.13 / ⓐ 빠짐·남음 0행·X=Y / ⓑ 제안 준비이력·작업이력 ≥10, 탈락·협약 완료·중단 섞임 / ⓒ NOTICE·T3 빈 건 0행 / ⓓ 12-23 이후 행사 1행 이상.
+9. 마지막으로 화면에서 대리 G 로 로그인해 ①~④ 를 눈으로 확인(SQL 은 화면 판정을 흉내 낸 것이라 어긋나면 화면이 맞다).
+
+**도구 시험(서버 없음)**: `python -m unittest discover -s kgi-ggreport-web/tools/demo -p "test_seed_demo_progress.py"`
+
 ## 대리 Z의 우리 팀 작업함 시연 목록만 맞추기
 
 사용자12-17 결정: 제품 공통 조회 규칙은 바꾸지 않고 시연 계정의 목록만 제안 준비 현황에 맞춘다. 소스 화면은 `frontend/js/designer.js`, API는 `GET /tasks/board?scope=team`이다. 화면 문구에는 공백이 있어 `우리 팀 업무`로 검색한다.

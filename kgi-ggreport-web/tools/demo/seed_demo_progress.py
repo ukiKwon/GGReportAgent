@@ -6,6 +6,12 @@
       [--continue]   (이미 진행 건이 있는 기관을 건너뛰지 않고 PLAN 단계까지 이어서 진행 — 이미 된 단계는 건너뜀)
       [--as-of 2026-12-23] [--dates "기관이름:FIN=YYYY-MM-DD,BIZ=YYYY-MM-DD,BOARD=YYYY-MM-DD"]   (P6·P7 개최일 기준·지정)
 
+12-22 시연 확장(한 번에 하나의 방식만 — --end·--watch·--history-inst·--attach-fill 중 하나):
+  --watch "기관,기관"                  관심(♥) 기관 + 관심 준비 건(POST /preps/watch/begin) → 공고확인·기관분석·수익성 확정·샘플 첨부(--emp 계정)
+  --history-inst "기관:종류,...,auto:N"  같은 팀 다른 계정(--history-emp)이 목표 → 사전준비 → 전산 담당 배정(작업함 작업) → 샘플 첨부 → 끝냄
+                                       종류 lost(탈락)·contracted(협약 완료)·stop(중단, 영업팀장 --lead), 생략하면 순서대로 돌려 가며 배정
+  --attach-fill [--attach-kinds "NOTICE,T3,..."]  --inst 기관(기본 시연 10곳)의 진행 건에 단계별 샘플 첨부(이미 있는 종류·대상 아님 단계는 건너뜀)
+
 흐름(정상 업무 API 그대로): 목표 기관 지정(POST /bid-targets/changes) → 제안 확정(POST /preps) → 사전준비 시작(.../prep/start)
  → 공고 확인(PUT .../board-checks/NOTICE_CHECK) → 기관 분석 T1·T2(POST .../tasks/{T1|T2}/check)
  → 수익성 분석표 올리고 확정본 지정(POST .../attachments, PUT .../tasks/T3/confirmed-file)
@@ -102,7 +108,9 @@ LABEL = {"confirm": "제안 확정", "start": "사전준비 시작(담당자 지
          "w_pt": "제안서 작성 4 제안발표(PT) 일시·장소 또는 대상 아님",
          "w_submit": "제안서 제출(팀장 사내 확인 결재 승인·기관 제출일)",
          "w_after": "협약 및 사후 관리(목표일·협약식 날짜 → 결과발표·우선협상·협약서·품의·사후 관리·협약식 — AFTER_PLAN 표)",
-         "pt_na": "제안발표(PT) 대상 아님"}
+         "pt_na": "제안발표(PT) 대상 아님",
+         "it_assign": "제안서 전산 담당 배정(결재 승인) → 작업함 작업 생성",
+         "attach_fill": "단계별 샘플 첨부"}
 
 # ── 5·6·7단계(위원회·이사회) 실제 값 — P6·P7 ─────────────────────────
 # 승인 값은 inst_pack/<기관>.json 메모·이사회 메모에 적힌 위원회 결과와 같게 둔다(가산금리 %p, 출연금 억원).
@@ -953,6 +961,423 @@ def sample(path: Path, fallback: str):
     return fallback, pdf_bytes()
 
 
+# ── 12-22 시연 확장 — 관심(♥) 건 · 같은 팀 다른 계정 이력 건 · 단계별 샘플 첨부 ─────────────
+# 모두 정상 업무 API 만 쓴다(DB 직접 쓰기 없음). 첨부는 서버가 저장하므로 저장 경로·해시를 이 도구가 만들지 않는다.
+# 샘플은 docs/samples/senario(내용은 가짜, 기관 이름이 '한국수치모델개발원'으로 적혀 있음) — 올릴 때 파일 이름만 '<종류>_<기관>' 으로 바꾼다.
+DEMO10 = ["국민연금공단", "한국도로교통공단", "한국연구재단", "서울교통공사", "인천교통공사",
+          "한국부동산원", "해양환경공단", "한국디자인진흥원", "경기도시장상권진흥원", "한국섬진흥원"]   # 시험안내 12-21 시연 10곳(참여 5 + 미참여 5)
+PACK_EXTRA = ["경기주택도시공사", "사립학교교직원연금공단", "서울특별시교육청", "한국수치모델개발원"]       # inst_pack 의 나머지 4곳 — 자동 선택에서 뺀다
+DEFAULT_HISTORY_EMP = "4826153"   # 공공기관팀 '대리 F'(src/test/resources/db-local/mysql/L05). 다른 후보: 5934710·2189346 — README 의 SELECT 로 확인
+HIST_KINDS = ("lost", "contracted", "stop")
+HIST_OPS = ["confirm", "start", "notice", "summary", "t1", "t2", "t3", "it_assign", "attach_fill"]
+WATCH_OPS = ["notice", "summary", "t1", "t2", "t3", "attach_fill"]   # 관심 건은 제출 칸부터 목표 건만 — 4단계(수익성 확정)까지
+WATCH_ATTACH = ("NOTICE", "T4")
+HIST_ATTACH = ("NOTICE", "FIN_DOC", "BIZ_DOC", "BOARD_ADD")
+ATTACH_ALL = ("NOTICE", "T3", "T4", "FIN_DOC", "FIN_RES", "BIZ_DOC", "BIZ_RES", "BOARD_ADD", "BOARD_RES",
+              "PROP_APPR", "PT_DOC", "PT_SCRIPT", "AGREE_DOC")
+ATTACH_SAMPLES = {   # 종류 → (senario 하위 폴더, 파일, 올릴 때 이름 앞부분)
+    "NOTICE": ("01_기관상세_2단계_입찰공고확인", "붙임 1. 입찰공고문_한국수치모델개발원 주거래은행(금고) 선정_최종.pdf", "입찰공고문"),
+    "T4": ("03_기관상세_RFP붙임서류", "RFP붙임서류_2_평가기준표.docx", "RFP붙임_평가기준표"),
+    "FIN_DOC": ("04_기관상세_5단계_금리승인", "금리승인_안건자료.pdf", "금리승인_안건자료"),
+    "FIN_RES": ("04_기관상세_5단계_금리승인", "금리승인_결과문서.pdf", "금리승인_결과문서"),
+    "BIZ_DOC": ("05_기관상세_6단계_출연금심의위원회", "출연금심의_안건자료.pdf", "출연금심의_안건자료"),
+    "BIZ_RES": ("05_기관상세_6단계_출연금심의위원회", "출연금심의_결과문서.pdf", "출연금심의_결과문서"),
+    "BOARD_ADD": ("06_기관상세_7단계_이사회", "이사회_추가자료.docx", "이사회_추가자료"),
+    "BOARD_RES": ("06_기관상세_7단계_이사회", "이사회_결과문서.pdf", "이사회_결과문서"),
+    "PROP_APPR": ("07_제안서품의", "제안서_품의서.docx", "제안서_품의서"),
+    "PT_DOC": ("11_제안발표PT", "발표용_제안서.pdf", "발표용_제안서"),
+    "PT_SCRIPT": ("11_제안발표PT", "발표_스크립트.docx", "발표_스크립트"),
+    "AGREE_DOC": ("12_협약_자료", "협약서_초안.pdf", "협약서_초안"),
+}
+ATTACH_STEP = {"FIN_DOC": "FIN_COMMITTEE", "FIN_RES": "FIN_COMMITTEE", "BIZ_DOC": "BIZ_COMMITTEE", "BIZ_RES": "BIZ_COMMITTEE",
+               "BOARD_ADD": "BOARD", "BOARD_RES": "BOARD"}
+ATTACH_LOCK_OK = ("PT_DOC", "PT_SCRIPT", "AGREE_DOC")   # 제출 결재를 올린 뒤에도 올릴 수 있는 종류(PrepLeadLock.OPEN_ATTACH_KINDS)
+SOFT_CODES = ("STAGE_NON_TARGET", "CASE_CLOSED", "LEAD_LOCKED", "STATE_CHANGED", "ATTACH_LIMIT")   # 이 409 는 '이 건엔 해당 없음' — 실패로 세지 않는다
+
+
+def _safe_name(s) -> str:
+    return re.sub(r'[\\/:*?"<>|\s]+', "_", (s or "").strip()) or "기관"
+
+
+def attach_blob(kind: str, inst_name):
+    """(올릴 파일 이름, 바이트) 또는 None(샘플이 없고 PDF 도 아닐 때). 이름 = '<종류 이름>_<기관>.<확장자>'."""
+    spec = ATTACH_SAMPLES.get(kind)
+    if not spec:
+        return None
+    folder, fname, label = spec
+    p = SAMPLE_DIR / folder / fname
+    ext = Path(fname).suffix.lower()
+    name = f"{label}_{_safe_name(inst_name)}{ext}"
+    if p.is_file():
+        return name, p.read_bytes()
+    return (name, pdf_bytes()) if ext == ".pdf" else None
+
+
+def attach_plan(kinds, have, holds, pt_na=False, locked=False):
+    """(올릴 종류 목록, [(종류, 건너뛴 이유)]). 순수 — have=이미 유효한 첨부 종류, holds={단계: hold_cd}, pt_na=PT 칸 대상 아님, locked=제출 결재 뒤."""
+    todo, skip = [], []
+    for k in kinds:
+        if k in have:
+            skip.append((k, "이미 있음"))
+        elif holds.get(ATTACH_STEP.get(k)) == "NON_TARGET":
+            skip.append((k, "단계가 '대상 아님'"))
+        elif k in ("PT_DOC", "PT_SCRIPT") and pt_na:
+            skip.append((k, "PT 가 '대상 아님'"))
+        elif locked and k not in ATTACH_LOCK_OK:
+            skip.append((k, "제출 결재 뒤라 잠김"))
+        else:
+            todo.append(k)
+    return todo, skip
+
+
+def run_attach_fill(api: Api, ctx: dict, kinds=None, dry=False):
+    """(성공, 설명, 새로 한 것 없음). 이 건의 첨부 목록을 읽어 빈 종류에만 샘플을 올린다(이미 유효한 첨부가 있으면 건너뜀).
+    T3 는 확정본 지정까지(op t3 와 같다). 409 STAGE_NON_TARGET·CASE_CLOSED·LEAD_LOCKED·STATE_CHANGED 는 해당 없음으로 보고 넘어간다."""
+    bid = ctx.get("bid")
+    if not bid:
+        return False, "건 번호 없음", False
+    kinds = tuple(kinds or ctx.get("attach_kinds") or ATTACH_ALL)
+    st, rows = api.call("GET", f"/bidcases/{bid}/prep/attachments", None, "prep_detail", "refresh")
+    if st != 200 or not isinstance(rows, list):
+        return False, "첨부 목록 읽기 실패: " + why(st, rows), False
+    have = {r.get("task_cd") for r in rows if isinstance(r, dict) and r.get("valid")}
+    holds = {}
+    for step in sorted({ATTACH_STEP[k] for k in kinds if k in ATTACH_STEP}):
+        sv, _ = stage_of(api, bid, step)
+        holds[step] = (sv or {}).get("hold_cd")
+    locked = _submit_status(prep_view(api, bid)) != "NONE"
+    pt_na = False
+    if any(k in ("PT_DOC", "PT_SCRIPT") for k in kinds):
+        pt_na = (((board_row(api, bid) or {}).get("cells") or {}).get("PT") or {}).get("mark_cd") == "NA"
+    todo, skip = attach_plan([k for k in kinds if k != "T3"], have, holds, pt_na, locked)
+    t3 = "T3" in kinds and "T3" not in have
+    if dry:
+        plan = (["T3"] if t3 else []) + todo
+        return True, "올릴 예정: " + (", ".join(plan) or "없음") + ((" / 건너뜀: " + ", ".join(f"{k}({w})" for k, w in skip)) if skip else ""), not plan
+    did, soft, fail = [], [(f"{k} {w}") for k, w in skip], []
+    if t3:
+        ok, msg = run_op(api, "t3", ctx)
+        if ok:
+            did.append("T3")
+        else:
+            fail.append("T3: " + msg)
+    for k in todo:
+        blob = attach_blob(k, ctx.get("name"))
+        if blob is None:
+            soft.append(f"{k} 샘플 파일 없음")
+            continue
+        name, data = blob
+        st, r = api.call("POST", f"/bidcases/{bid}/prep/attachments", {"task_cd": k}, "prep_detail", "attach_upload", files=(name, data))
+        if st < 300:
+            did.append(k)
+            continue
+        code = _det(r).get("code") or ""
+        if st == 409 and code in SOFT_CODES:
+            soft.append(f"{k} 건너뜀({code})")
+        else:
+            fail.append(f"{k}: {why(st, r)}")
+    parts = []
+    if did:
+        parts.append("올림 " + ",".join(did))
+    if soft:
+        parts.append("건너뜀 " + "; ".join(soft))
+    if fail:
+        parts.append("실패 " + "; ".join(fail))
+    return not fail, " / ".join(parts) or "올릴 것 없음", not did
+
+
+def pick_by_names(names, insts):
+    """(고른 기관 목록, DB 에 없는 이름). 이름은 정확 일치 → 부분 일치 순."""
+    picked, missing = [], []
+    for n in names:
+        rec = find_inst(insts, n)
+        if rec is None:
+            missing.append(n)
+        elif all(p["id"] != rec["institution_id"] for p in picked):
+            picked.append({"id": rec["institution_id"], "name": rec.get("name_ko"), "type": rec.get("type"), "key": n})
+    return picked, missing
+
+
+def parse_history(spec):
+    """--history-inst "이름:종류,이름,auto:N" → ([(이름, 종류 또는 None)], auto 개수). 종류는 HIST_KINDS. 형식 밖은 ValueError."""
+    fixed, auto = [], 0
+    for part in (spec or "").split(","):
+        part = part.strip()
+        if not part:
+            continue
+        name, _, kind = part.partition(":")
+        name, kind = name.strip(), kind.strip().lower()
+        if name.lower() == "auto":
+            if not kind.isdigit() or not 1 <= int(kind) <= 40:
+                raise ValueError(part)
+            auto += int(kind)
+            continue
+        if not name or (kind and kind not in HIST_KINDS):
+            raise ValueError(part)
+        fixed.append((name, kind or None))
+    return fixed, auto
+
+
+def assign_kinds(items):
+    """[(이름, 종류 또는 None)] → 종류가 빈 곳을 lost→contracted→stop 순으로 돌려 채운다(전체 순번 기준)."""
+    return [(n, k or HIST_KINDS[i % len(HIST_KINDS)]) for i, (n, k) in enumerate(items)]
+
+
+def pick_auto(insts, bt, exclude, n):
+    """이력용 기관 자동 선택 — 이름순, 이 계정 팀이 목표로 지정할 수 있는 종류, 이미 목표 목록에 있거나 exclude(이름 일치·부분 일치)인 곳은 뺀다."""
+    used = {i.get("institution_id") for i in (bt.get("items") or [])}
+    out = []
+    for rec in sorted(insts, key=lambda r: r.get("name_ko") or ""):
+        nm = (rec.get("name_ko") or "").strip()
+        if len(out) >= n:
+            break
+        if not nm or rec.get("institution_id") in used or not type_ok(bt, rec.get("type")):
+            continue
+        if any(e and (e == nm or e in nm) for e in exclude):
+            continue
+        out.append({"id": rec["institution_id"], "name": nm, "type": rec.get("type"), "key": nm})
+    return out
+
+
+def goal_mode(bt):
+    """(결재 건너뛰기 사용 여부, 중단 사유). main 과 같은 판정."""
+    mode, skip_on = bt.get("goal_change_mode"), bool(bt.get("approval_skip_on"))
+    if not bt.get("can_edit") or mode is None:
+        return None, "이 계정은 목표 기관을 지정할 권한이 없습니다(영업 계열·기관 수정 권한 필요)."
+    if mode == "APPROVAL":
+        if not skip_on:
+            return None, ("이 계정의 목표 지정은 팀장 결재가 필요합니다. 서버 config/application.properties 에 "
+                          "ggreport.bid-target.approval-skip.enabled=true 를 넣고 재기동하세요(운영·내부망 DB 에서는 기동 거부됨).")
+        return True, None
+    return False, None
+
+
+def set_goal(api: Api, inst_id: str, use_skip: bool, year):
+    """목표 기관 지정(POST /bid-targets/changes) → (target_no, 실패 사유). main 의 목표 지정과 같은 본문."""
+    body = {"reason": "시연 준비", "items": [{"institution_id": inst_id, "op_cd": "ADD", "target_year": int(year)}]}
+    if use_skip:
+        body["skip_approval"] = True
+    st, r = api.call("POST", "/bid-targets/changes", body, "bid_board", "submit_target_change_skip" if use_skip else "submit_target_change")
+    if st >= 300:
+        return None, "목표 지정 실패: " + why(st, r)
+    if isinstance(r, dict) and r.get("mode") == "APPROVAL":
+        return None, "목표 지정이 결재 대기로 올라감 — 팀장 승인 후 다시 실행"
+    st, bt2 = api.call("GET", f"/bid-targets?year={int(year)}", None, "bid_board", "refresh")
+    row = next((i for i in (bt2.get("items") or []) if i.get("institution_id") == inst_id), None) if st == 200 and isinstance(bt2, dict) else None
+    if not row:
+        return None, "목표 지정 뒤 목록에서 찾지 못함(목표 연도 확인)"
+    return row.get("target_no"), None
+
+
+def end_call(api: Api, lead, kind: str, bid: str):
+    """--end 한 건의 쓰기 호출 — (상태코드, 본문). stop·void 는 영업팀장(lead) 한 번, lost·contracted 는 담당자 칸 저장."""
+    if kind == "stop":
+        return lead.call("POST", f"/bidcases/{bid}/prep/cancel", {"reason": STOP_REASON}, "prep_detail", "cancel_prep")
+    if kind == "void":   # 제출을 마친 건만(서버 판정 SUBMIT_END) — 아니면 409 STOP_KIND_CHANGED 로 멈춘다
+        return lead.call("POST", f"/bidcases/{bid}/prep/cancel", dict(VOID_BODY, reason=VOID_REASON), "prep_detail", "cancel_prep")
+    col, mark = END_CHECK[kind]
+    return api.call("PUT", f"/bidcases/{bid}/prep/board-checks/{col}", {"mark_cd": mark, "base_rev": 0}, "prep_detail", "dash_check")
+
+
+def watch_cases(api: Api, a, bt, insts, extra) -> int:
+    """--watch: 관심(♥) 기관 + 관심 준비 건 — POST /preps/watch/begin(♥ 가 없으면 켜고, 새 건을 만들어 바로 담당·진행 중으로 시작)
+    → 공고 확인·기관 분석·수익성 확정(WATCH_OPS) + 샘플 첨부(공고 원본·RFP 붙임). 관심 건은 제안서 제출 칸부터 목표 건만 기록할 수 있어 4단계에서 멈춘다.
+    ♥ 만 있고 준비 건이 없으면 제안 준비 현황에 기관이 빠지므로 두 가지를 함께 만든다. 이미 올해 목표인 기관은 서버가 409 ALREADY_GOAL 로 막는다."""
+    names = [n.strip() for n in a.watch.split(",") if n.strip()]
+    picked, missing = pick_by_names(names, insts)
+    if missing:
+        print("DB에 없어 건너뜀:", ", ".join(missing))
+    cur = {i.get("institution_id"): i for i in (bt.get("items") or [])}
+    plan = []
+    for it in picked:
+        if any(d == it["name"] for d in DEMO10):
+            print(f"  - {it['name']}: 시연 10곳과 겹침 — 건너뜀(관심 기관은 10곳과 다른 곳으로)")
+        elif cur.get(it["id"]):
+            print(f"  - {it['name']}: 목표 목록에 이미 있음 — 건너뜀(올해 목표 기관은 관심 건으로 만들 수 없음)")
+        else:
+            plan.append(it)
+    if not plan:
+        print("만들 관심 기관이 없습니다.")
+        return 1
+    print(f"\n만들 목록(관심 ♥ + 관심 준비 건, 담당 {api.emp}):")
+    for it in plan:
+        print(f"  - {it['name']}({it['type']}) → ♥ 켬 + 관심 준비 건 → " + " · ".join(LABEL[o] for o in WATCH_OPS))
+    if a.dry_run:
+        print("\n--dry-run: 여기까지 읽기만 했습니다.")
+        return 0
+    if not a.yes and input("\n위 내용으로 만듭니다. 진행할까요? (y/N) ").strip().lower() not in ("y", "yes"):
+        print("취소했습니다.")
+        return 0
+    mk_api = lambda emp: Api(a.base, emp, extra)
+    result = []
+    for it in plan:
+        st, r = api.call("POST", "/preps/watch/begin", {"institution_id": it["id"]}, "bid_board", "watch_prep")
+        bid = r.get("bid_case_id") if st < 300 and isinstance(r, dict) else None
+        if not bid:
+            result.append((it["name"], "관심 건 만들기 실패: " + why(st, r)))
+            continue
+        ctx = {"inst": it["id"], "name": it["name"], "bid": bid, "profit_file": a.profit_file, "as_of": a.as_of,
+               "lead": a.lead, "mk_api": mk_api, "it": a.it, "it_lead": a.it_lead, "head": a.head, "attach_kinds": WATCH_ATTACH}
+        fail = None
+        for op in WATCH_OPS:
+            ok, msg, _skip = run_op_cont(api, op, ctx)
+            if not ok:
+                fail = f"{LABEL[op]} 에서 멈춤: {msg}"
+                break
+        result.append((it["name"], (fail or "만들어짐") + f" ({'새로 만듦' if st == 201 else '이미 있던 관심 건'}, 건 {bid})"))
+    print("\n결과:")
+    for n, m in result:
+        print(f"  - {n}: {m}")
+    st, w = api.call("GET", "/my-watch", None, "bid_board", "refresh")
+    if st == 200 and isinstance(w, dict):
+        print(f"\n내 관심 기관 수(GET /my-watch): {w.get('n')}")
+    print("\n되돌리기: 관심 건은 화면 '제안 준비 중단', ♥ 는 지도·공고 화면에서 끔. DB 를 직접 지우지 않는다.")
+    return 0
+
+
+def history_cases(a, extra, fixed, auto_n) -> int:
+    """--history-inst: 같은 팀 다른 계정(--history-emp)으로 이력용 끝난 건을 만든다 — 목표 지정 → 제안 확정 → 사전준비 → 공고 확인·기관 분석·수익성 확정
+    → 전산 담당 배정 결재 승인(작업함 작업이 생겨야 제안서 작업이력에 나온다) → 샘플 첨부 → 끝냄(탈락 lost·협약 완료 contracted·중단 stop).
+    이 계정의 건은 대리 G 의 '내 작업'에 섞이지 않는다(담당이 다름). 끝낸 뒤에는 첨부를 올릴 수 없는 상태가 있어 첨부를 먼저 한다."""
+    emp = a.history_emp or DEFAULT_HISTORY_EMP
+    if emp == a.emp:
+        print(f"중단: --history-emp({emp}) 가 시연자({a.emp})와 같습니다 — 이력용 건이 시연자의 제안 준비 현황에 섞입니다.")
+        return 2
+    api = Api(a.base, emp, extra)
+    info, stop = preflight(api)
+    if stop:
+        print("중단:", stop)
+        return 1
+    bt, insts, me = info["bt"], info["insts"], info["org"]
+    print(f"이력용 계정 {emp}: {me.get('name') or '?'} {me.get('position_title') or ''} / 소속 {me.get('org_label') or me.get('org_unit_cd') or '?'}")
+    st, g = Api(a.base, a.emp, extra).call("GET", "/me/org", None, "bid_board", "refresh")
+    if st in (401, 403):
+        print(f"주의: 시연자 {a.emp} 가 '사용할 수 없는 계정'({why(st, g)}) — README '시연PC에 계정이 없으면' 먼저.")
+    elif st == 200 and isinstance(g, dict) and g.get("org_unit_cd") and me.get("org_unit_cd") and g.get("org_unit_cd") != me.get("org_unit_cd"):
+        print(f"중단: 이력용 계정({me.get('org_unit_cd')})이 시연자({g.get('org_unit_cd')})와 같은 팀이 아닙니다 — 같은 공공기관팀 계정을 --history-emp 로.")
+        return 1
+    use_skip, err = goal_mode(bt)
+    if err:
+        print("중단:", err)
+        return 1
+    print(f"목표 지정 방식: {'시연 자동 승인(결재 건너뛰기)' if use_skip else '바로 반영'}")
+    cur = {i.get("institution_id"): i for i in (bt.get("items") or [])}
+    picked, missing = pick_by_names([n for n, _k in fixed], insts)
+    kind_of = {n: k for n, k in fixed}
+    items = []
+    for it in picked:
+        if not type_ok(bt, it["type"]):
+            print(f"  - {it['name']}({it['type']}): 이 계정 팀이 목표로 지정할 수 없는 종류 — 건너뜀")
+        elif any(d == it["name"] for d in DEMO10):
+            print(f"  - {it['name']}: 시연 10곳과 겹침 — 건너뜀(이력은 10곳과 다른 기관으로)")
+        else:
+            items.append((it, kind_of.get(it["key"])))
+    if missing:
+        print("DB에 없어 건너뜀:", ", ".join(missing))
+    if auto_n:
+        taken = set(DEMO10) | set(PACK_EXTRA) | {it["name"] for it, _k in items}
+        auto = pick_auto(insts, bt, sorted(taken), auto_n)
+        if len(auto) < auto_n:
+            print(f"주의: 자동 선택이 {len(auto)}곳뿐입니다(요청 {auto_n}) — 기관 이름을 직접 더하세요.")
+        items += [(it, None) for it in auto]
+    if not items:
+        print("만들 기관이 없습니다.")
+        return 1
+    kinds = assign_kinds([(it["name"], k) for it, k in items])
+    items = [(it, k) for (it, _), (_n, k) in zip(items, kinds)]
+    print(f"\n만들 목록(이력용 끝난 건 {len(items)}곳, 담당 {emp}, 중단은 영업팀장 {a.lead}):")
+    for it, k in items:
+        ex = cur.get(it["id"])
+        mark = f"  [이미 있음 — {ex.get('case_status') or '목표만'}]" if ex else ""
+        print(f"  - {it['name']}({it['type']}) → 목표→사전준비→분석·수익성→전산 배정(작업함)→첨부→{END_LABEL[k]}{mark}")
+    if len(items) < 10:
+        print(f"주의: {len(items)}곳 — 제안 준비이력·제안서 작업이력 10곳 이상을 채우려면 모자랍니다(대리 G 의 끝난 건과 합쳐 센다).")
+    if a.dry_run:
+        print("\n--dry-run: 여기까지 읽기만 했습니다.")
+        return 0
+    if not a.yes and input("\n위 내용으로 만듭니다(끝난 건은 되살릴 수 없음). 진행할까요? (y/N) ").strip().lower() not in ("y", "yes"):
+        print("취소했습니다.")
+        return 0
+    year = bt.get("year") or date.today().year
+    mk_api = lambda e: Api(a.base, e, extra)
+    lead = Api(a.base, a.lead, extra)
+    result = []
+    for it, kind in items:
+        ex = cur.get(it["id"])
+        ctx = {"inst": it["id"], "multi": bool(bt.get("multi_subject")), "profit_file": a.profit_file, "name": it["name"],
+               "as_of": a.as_of, "lead": a.lead, "mk_api": mk_api, "it": a.it, "it_lead": a.it_lead, "head": a.head,
+               "attach_kinds": HIST_ATTACH + (("AGREE_DOC",) if kind == "contracted" else ())}
+        ops, cont = HIST_OPS, False
+        if ex and ex.get("bid_case_id"):
+            if ex.get("case_status") != "ACTIVE":
+                result.append((it["name"], f"이미 끝난 건(현재 {ex.get('case_status')}) — 건너뜀"))
+                continue
+            if not a.cont:
+                result.append((it["name"], "이미 진행 중인 건이 있음 — --continue 로 이어서 진행"))
+                continue
+            ctx["bid"], ctx["target_no"], ops, cont = ex["bid_case_id"], ex.get("target_no"), HIST_OPS[1:], True
+        elif ex:
+            ctx["target_no"] = ex.get("target_no")   # 목표는 있는데 제안 건이 없음 — 목표 지정은 건너뛴다
+        else:
+            tno, why_ = set_goal(api, it["id"], use_skip, year)
+            if why_:
+                result.append((it["name"], why_))
+                continue
+            ctx["target_no"] = tno
+        fail = None
+        for op in ops:
+            if cont:
+                ok, msg, _skip = run_op_cont(api, op, ctx)
+            else:
+                ok, msg = run_op(api, op, ctx)
+            if not ok:
+                fail = f"{LABEL[op]} 에서 멈춤: {msg}"
+                break
+        if fail:
+            result.append((it["name"], fail + f" (건 {ctx.get('bid')}) — 끝내지 않음"))
+            continue
+        st, r = end_call(api, lead, kind, ctx["bid"])
+        result.append((it["name"], (f"끝남({END_LABEL[kind]})" if st < 300 else f"{END_LABEL[kind]} 처리 실패: " + why(st, r)) + f" (건 {ctx['bid']})"))
+    print("\n결과:")
+    for n, m in result:
+        print(f"  - {n}: {m}")
+    done = sum(1 for _n, m in result if m.startswith("끝남"))
+    print(f"\n끝난 건 {done}/{len(items)}곳. 확인: seed_verify_demo.sql ⓑ(제안 준비이력·제안서 작업이력 대상 건수).")
+    print("되돌리기: 끝난 건은 되살릴 수 없다 — 시작 전 백업 복원.")
+    return 0
+
+
+def attach_cases(api: Api, a, bt, picked, kinds) -> int:
+    """--attach-fill: --inst 기관(기본 시연 10곳)의 이미 있는 건에 단계별 샘플 첨부. 새 건·단계는 만들지 않는다(첨부만)."""
+    cur = {i.get("institution_id"): i for i in (bt.get("items") or [])}
+    plan = []
+    for it in picked:
+        ex = cur.get(it["id"])
+        bid = ex.get("bid_case_id") if ex else None
+        if not bid:
+            print(f"  - {it['name']}: 진행 건 없음 — 건너뜀")
+            continue
+        plan.append((it, bid, ex.get("case_status")))
+    if not plan:
+        print("첨부를 채울 건이 없습니다.")
+        return 0
+    print(f"\n첨부 종류: {', '.join(kinds)}  (담당 {api.emp} 로 올림 — 담당이 아니면 403)")
+    for it, bid, cs in plan:
+        print(f"  - {it['name']} (건 {bid}, {cs})")
+    if not a.dry_run and not a.yes and input("\n위 건에 빈 칸만 샘플 첨부를 올립니다(이미 있는 종류는 건너뜀). 진행할까요? (y/N) ").strip().lower() not in ("y", "yes"):
+        print("취소했습니다.")
+        return 0
+    result = []
+    for it, bid, cs in plan:
+        ctx = {"bid": bid, "name": it["name"], "profit_file": a.profit_file, "inst": it["id"]}
+        ok, msg, _ = run_attach_fill(api, ctx, kinds, dry=a.dry_run)
+        result.append((it["name"], cs, ("" if ok else "! ") + msg))
+    print("\n결과" + (" — --dry-run: 읽기만 했습니다(올릴 계획)" if a.dry_run else "") + ":")
+    for n, cs, m in result:
+        print(f"  - {n} [{cs}]: {m}")
+    return 0
+
+
 def _det(r) -> dict:
     if not isinstance(r, dict):
         return {}
@@ -1438,7 +1863,10 @@ def run_op(api: Api, op: str, ctx: dict):
     if op == "t3":
         pf = ctx.get("profit_file")
         if pf and Path(pf).is_file():
-            name, blob = "profit_demo" + Path(pf).suffix.lower(), Path(pf).read_bytes()
+            # 같은 샘플 xlsx(잘 읽히는 값)를 이름만 '수익성분석표_<기관>' 으로 바꿔 올린다(내용·확장자 그대로)
+            suffix = Path(pf).suffix.lower()
+            name = f"수익성분석표_{_safe_name(ctx.get('name'))}{suffix}" if ctx.get("name") else "profit_demo" + suffix
+            blob = Path(pf).read_bytes()
         else:
             name, blob = "profit_demo.pdf", pdf_bytes()
         st, r = api.call("POST", base + "/attachments", {"task_cd": "T3"}, "prep_detail", "attach_upload", files=(name, blob))
@@ -1451,6 +1879,17 @@ def run_op(api: Api, op: str, ctx: dict):
         step = "FIN_COMMITTEE" if op == "fin_na" else "BIZ_COMMITTEE"
         st, r = api.call("PUT", f"{base}/stages/{step}/hold", {"hold_cd": "NON_TARGET", "base_rev": 0}, "prep_detail", "hold_non_target")
         return st < 300, why(st, r) if st >= 300 else "ok"
+    if op == "it_assign":   # 전산 담당 배정 결재 승인 → 작업함 작업(TASKS)이 생겨야 제안서 작업이력에 나온다
+        ok, msg = ensure_it_assign(api, ctx, bid)
+        if not ok:
+            return False, msg
+        t, tmsg = team_task(api, TEAM_SALES, bid)
+        if t is None:
+            return False, "작업함 영업 작업이 생기지 않음: " + tmsg
+        return True, msg or "ok"
+    if op == "attach_fill":
+        ok, msg, _ = run_attach_fill(api, ctx)
+        return ok, msg
     if op in STAGE_OPS:
         ok, msg, _ = run_stage_op(api, op, ctx)
         return ok, msg
@@ -1570,13 +2009,7 @@ def end_cases(api: Api, a, bt, picked, extra) -> int:
         return 0
     lead = Api(a.base, a.lead, extra) if lead_end else None
     for name, bid in plan:
-        if a.end == "stop":
-            st, r = lead.call("POST", f"/bidcases/{bid}/prep/cancel", {"reason": STOP_REASON}, "prep_detail", "cancel_prep")
-        elif a.end == "void":   # 제출을 마친 건만(서버 판정 SUBMIT_END) — 아니면 409 STOP_KIND_CHANGED 로 멈춘다
-            st, r = lead.call("POST", f"/bidcases/{bid}/prep/cancel", dict(VOID_BODY, reason=VOID_REASON), "prep_detail", "cancel_prep")
-        else:
-            col, mark = END_CHECK[a.end]
-            st, r = api.call("PUT", f"/bidcases/{bid}/prep/board-checks/{col}", {"mark_cd": mark, "base_rev": 0}, "prep_detail", "dash_check")
+        st, r = end_call(api, lead, a.end, bid)
         print(f"  - {name}: " + ("끝남(" + END_LABEL[a.end] + ")" if st < 300 else why(st, r)))
     print("\n되돌리기: 시작 전 백업 복원(archive_demo_load.py backup). 결과·협약 칸은 화면에서 바꿀 수 있으나 중단은 팀장 흐름이 얽힘.")
     return 0
@@ -1612,6 +2045,11 @@ def main(argv=None) -> int:
     ap.add_argument("--continue", dest="cont", action="store_true",
                     help="이미 진행 건이 있는 기관을 건너뛰지 않고 PLAN 단계까지 이어서 진행(이미 된 단계는 건너뜀, 제안 확정은 다시 하지 않음)")
     ap.add_argument("--allow-remote", action="store_true", help="쓰기 실행(--dry-run 아님, --end 포함)을 localhost 가 아닌 --base 에도 허용(시연 PC 서버가 확실할 때만)")
+    ap.add_argument("--watch", help='관심(♥) 기관 이름들 "기관,기관" — ♥ 를 켜고 관심 준비 건을 4단계(수익성 확정)까지 + 샘플 첨부. --emp 계정으로. 시연 10곳·올해 목표 기관은 건너뜀')
+    ap.add_argument("--history-inst", help='이력용 끝난 건 기관 "기관:종류,기관,auto:N"(종류 lost·contracted·stop, 생략하면 돌려 가며). --history-emp 계정이 만든다')
+    ap.add_argument("--history-emp", default="", help="이력용 건을 만들 같은 팀(공공기관팀) 다른 계정 사번(기본 %s, 대리 G 와 달라야 함)" % DEFAULT_HISTORY_EMP)
+    ap.add_argument("--attach-fill", action="store_true", help="--inst 기관(기본 시연 10곳)의 이미 있는 건에 단계별 샘플 첨부(빈 종류만)")
+    ap.add_argument("--attach-kinds", help="--attach-fill 종류 쉼표 목록(기본 전부: %s)" % ",".join(ATTACH_ALL))
     a = ap.parse_args(argv)
     try:
         date.fromisoformat(a.as_of)
@@ -1621,6 +2059,26 @@ def main(argv=None) -> int:
     except ValueError:
         print('중단: --as-of 는 YYYY-MM-DD, --dates 는 "기관이름:FIN=YYYY-MM-DD,BIZ=YYYY-MM-DD,BOARD=YYYY-MM-DD" 형식입니다.')
         return 2
+    modes = [m for m, on in (("--end", a.end), ("--watch", a.watch), ("--history-inst", a.history_inst), ("--attach-fill", a.attach_fill)) if on]
+    if len(modes) > 1:
+        print(f"중단: {', '.join(modes)} 는 한 번에 하나만 쓸 수 있습니다(따로 나눠 실행).")
+        return 2
+    attach_kinds = ATTACH_ALL
+    if a.attach_kinds:
+        attach_kinds = tuple(k.strip().upper() for k in a.attach_kinds.split(",") if k.strip())
+        if not a.attach_fill or not attach_kinds or any(k not in ATTACH_ALL for k in attach_kinds):
+            print("중단: --attach-kinds 는 --attach-fill 과 함께, 값은 " + ",".join(ATTACH_ALL) + " 중에서 고르세요.")
+            return 2
+    hist = ([], 0)
+    if a.history_inst:
+        try:
+            hist = parse_history(a.history_inst)
+        except ValueError:
+            print('중단: --history-inst 는 "기관:lost|contracted|stop" 또는 "기관" 또는 "auto:개수"(쉼표로 여러 개) 형식입니다.')
+            return 2
+        if not hist[0] and not hist[1]:
+            print("중단: --history-inst 에 기관이 없습니다.")
+            return 2
     extra = {}
     for h in a.header:
         k, _, v = h.partition(":")
@@ -1632,6 +2090,8 @@ def main(argv=None) -> int:
             print(f"중단: 쓰기 동작(--dry-run 아님)인데 --base 가 로컬이 아닙니다({host}). 시연 PC 서버가 확실하면 --allow-remote 를 붙이세요.")
             return 2
         print(f"주의: --base 가 로컬이 아닙니다({host}) — 시연 PC 서버가 맞는지 확인하세요.")
+    if a.history_inst:   # 다른 계정(--history-emp)으로 따로 준비 — 시연자 계정의 목표·현황에는 손대지 않는다
+        return history_cases(a, extra, hist[0], hist[1])
     api = Api(a.base, a.emp, extra)
 
     info, stop = preflight(api)
@@ -1655,8 +2115,11 @@ def main(argv=None) -> int:
         use_skip = True
     print(f"목표 지정 방식: {'시연 자동 승인(결재 건너뛰기)' if use_skip else '바로 반영'} / 결재 건너뛰기 설정 {'켜짐' if skip_on else '꺼짐'}")
 
+    if a.watch:
+        return watch_cases(api, a, bt, insts, extra)
+
     # 기관 고르기(이름 → DB)
-    names = [n.strip() for n in a.inst.split(",") if n.strip()] if a.inst else DEFAULT_NAMES
+    names = [n.strip() for n in a.inst.split(",") if n.strip()] if a.inst else (DEMO10 if a.attach_fill else DEFAULT_NAMES)
     picked, missing, blocked = [], [], []
     for n in names:
         rec = find_inst(insts, n)
@@ -1673,6 +2136,8 @@ def main(argv=None) -> int:
 
     if a.end:
         return end_cases(api, a, bt, picked, extra)
+    if a.attach_fill:
+        return attach_cases(api, a, bt, picked, attach_kinds)
 
     # 건 배정(고정 기관 먼저, 나머지는 PLAN 순서)
     plans = {p[0]: p for p in PLAN}
