@@ -111,6 +111,10 @@ public class BoardWriteLimitFilter implements Filter {
     private static final Pattern SHEETS = Pattern.compile(
             "(?:^|/)bidcases/+[^/]+/+prep/+stages/+[^/]+/+sheets(?:/+[^/]+(?:/+(?:delete|memos))?)?/*$", Pattern.CASE_INSENSITIVE);
 
+    /** POST /coedit/callback/{id} — OnlyOffice 저장 콜백 JSON(키·url·users·history·본문 token). 256KB. 패턴 밖이면 상한 없이 통과하므로 따로 둔다. */
+    static final long COEDIT_CB_MAX = 256L * 1024;
+    private static final Pattern COEDIT_CB = Pattern.compile("(?:^|/)coedit/+callback/+[^/]+/*$", Pattern.CASE_INSENSITIVE);
+
     private final AccessLogService accessLog;
     private final int maxMb;
 
@@ -165,6 +169,7 @@ public class BoardWriteLimitFilter implements Filter {
                 : post && TARGET_WRITE.matcher(path).find() ? TARGET_MAX
                 : post && DOC_CHECK.matcher(path).find() ? DOC_ACK_MAX
                 : post && SCRIPT.matcher(path).find() ? TARGET_MAX
+                : post && COEDIT_CB.matcher(path).find() ? COEDIT_CB_MAX
                 : SUBMIT_DOC.matcher(path).find() ? SUBMIT_DOC_MAX   // post 또는 put(위에서 그 밖의 메서드는 통과)
                 : put && FORM_DRAFT.matcher(path).find() ? FORM_DRAFT_MAX
                 : put && MENU_ORDER.matcher(path).find() ? COPY_MAX

@@ -122,6 +122,9 @@ public class PrepAttachService {
     /** 12-12 — 검사를 통과한 공고를 올리면 알린다(커밋 뒤 제출서류 후보 미리 읽기). 없으면(시험 구성 등) 알리지 않는다. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private org.springframework.context.ApplicationEventPublisher events;
+    /** 웹 공동편집 문서 서버 확인(12-22) — 없으면(시험 구성 등) 신호 false. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CoeditHealth coeditHealth;
 
     public PrepAttachService(PrepMapper mapper, BidAssignmentService assignments, SysUserMapper users,
                              AppProperties props, PrepMeetingDates meetings, PrepBoardMapper board, PrepLeadLock leadLock) {
@@ -162,8 +165,9 @@ public class PrepAttachService {
 
     /** 새 판 올리기 요청(rev_of·base_rev·force) — 건 잠금 뒤에 checkRevision 이 판정한다. */
     static final class RevReq {
-        final Long priorId; final int baseRev; final boolean force;
-        RevReq(Long priorId, int baseRev, boolean force) { this.priorId = priorId; this.baseRev = baseRev; this.force = force; }
+        final Long priorId; final int baseRev; final boolean force; final boolean coedit;
+        RevReq(Long priorId, int baseRev, boolean force) { this(priorId, baseRev, force, false); }
+        RevReq(Long priorId, int baseRev, boolean force, boolean coedit) { this.priorId = priorId; this.baseRev = baseRev; this.force = force; this.coedit = coedit; }
     }
 
     /**
@@ -188,6 +192,36 @@ public class PrepAttachService {
         boolean force = forceRaw != null && "true".equalsIgnoreCase(forceRaw.trim());
         return uploadCore(me, actor, bidCaseId, prior.getTaskCd(), file,
                 new RevReq(of, Integer.parseInt(baseRevRaw.trim()), force));
+    }
+
+    /**
+     * 웹에서 함께 고치기(OnlyOffice) 저장 — 콜백이 받은 파일을 새 판으로. uploadCore 흐름(담당자 403·형식·크기·개인정보 422·건 잠금·결재 잠금 409·확정본 409) 그대로.
+     * 더 새 판이 있으면 force 로 저장하고 이력 사유를 COEDIT_FORCED, 아니면 COEDIT 로 남긴다. me = 문서 서버가 알려 준 마지막 편집자(자기신고 사번 → UPLOADED_VERIFIED 0).
+     */
+    @Transactional
+    public Map<String, Object> saveCoedit(SysUser me, String bidCaseId, long openedAttachId, int baseRev, String name, byte[] data) {
+        requireRevEnabled();
+        BidPrepAttach prior = mapper.selectAttachRev(bidCaseId, openedAttachId);
+        if (prior == null || !REV_KINDS.contains(prior.getTaskCd())) {
+            throw coded(409, "ATTACH_NOT_ELIGIBLE", "새 판을 올릴 수 없는 첨부입니다.");
+        }
+        return uploadCore(me, Actor.claimed(me.getEmpNo()), bidCaseId, prior.getTaskCd(), new BytesFile(name, data),
+                new RevReq(openedAttachId, baseRev, true, true));
+    }
+
+    /** 메모리 바이트를 MultipartFile 로 — uploadCore 를 그대로 태우려는 것. */
+    static final class BytesFile implements MultipartFile {
+        private final String name;
+        private final byte[] data;
+        BytesFile(String name, byte[] data) { this.name = name; this.data = data == null ? new byte[0] : data; }
+        @Override public String getName() { return "file"; }
+        @Override public String getOriginalFilename() { return name; }
+        @Override public String getContentType() { return "application/octet-stream"; }
+        @Override public boolean isEmpty() { return data.length == 0; }
+        @Override public long getSize() { return data.length; }
+        @Override public byte[] getBytes() { return data; }
+        @Override public java.io.InputStream getInputStream() { return new java.io.ByteArrayInputStream(data); }
+        @Override public void transferTo(java.io.File dest) throws IOException { Files.write(dest.toPath(), data); }
     }
 
     private Map<String, Object> uploadCore(SysUser me, Actor actor, String bidCaseId, String taskCdRaw, MultipartFile file, RevReq rev) {
@@ -285,7 +319,8 @@ public class PrepAttachService {
                 if (mapper.supersedeAttach(bidCaseId, prevRev.getAttachId()) != 1) {
                     throw stateChanged();   // 그 사이 다른 판이 올라감 — 롤백되고 파일도 지운다
                 }
-                mapper.insertLogAttach(bidCaseId, "REV_UPLOAD", state, state, task, a.getAttachId(), prevRev.getAttachId(), forced ? "FORCED" : null,
+                String why = rev.coedit ? (forced ? "COEDIT_FORCED" : "COEDIT") : (forced ? "FORCED" : null);   // 웹 공동편집 저장은 고정 표식 COEDIT
+                mapper.insertLogAttach(bidCaseId, "REV_UPLOAD", state, state, task, a.getAttachId(), prevRev.getAttachId(), why,
                         me.getEmpNo(), verified, now);   // 첨부 번호만 — 파일 이름·내용 없음. force 로 덮어쓴 경우 사유 칸에 고정 표식 FORCED
             } else {
                 mapper.insertAttach(a);
@@ -833,6 +868,9 @@ public class PrepAttachService {
             m.put("rev_no", a.getRevNo());
             m.put("root_attach_id", a.getRootAttachId() == null ? a.getAttachId() : a.getRootAttachId());
             m.put("superseded", a.getSupersededYn() == 1);
+            if (CoeditService.configured(props)) {   // 공동편집 스위치가 켜졌을 때만 키를 넣는다. 문서 서버가 안 닿으면 false(단추 숨김 — [고친 파일 올리기]는 그대로)
+                m.put("coedit", CoeditService.eligible(a) && coeditHealth != null && coeditHealth.isUp());
+            }
         }
         m.put("uploaded_by", person(a.getUploadedBy(), nameCache));
         m.put("uploaded_at", a.getUploadedAt());

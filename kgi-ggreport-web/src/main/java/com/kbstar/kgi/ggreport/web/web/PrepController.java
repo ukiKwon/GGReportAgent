@@ -605,6 +605,22 @@ public class PrepController {
                 me -> attach.revisions(me, bidCaseId, attachId));
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.kbstar.kgi.ggreport.web.service.CoeditService coedit;
+
+    /**
+     * 웹에서 함께 고치기(OnlyOffice) 편집기 설정(12-22) — 열람 규칙(못 보면 404), 담당자·잠김 아님·확정본 아님이면 edit, 그 밖은 view.
+     * 꺼짐 404 FEATURE_OFF, 문서 서버 안 닿음 503 COEDIT_UNAVAILABLE. 응답 config 의 url·callbackUrl 에 서명 링크가 있다 — 접근 이력에는 본문이 남지 않는다.
+     */
+    @GetMapping("/bidcases/{bidCaseId}/prep/attachments/{attachId}/coedit-config")
+    public ResponseEntity<Map<String, Object>> coeditConfig(@PathVariable String bidCaseId, @PathVariable String attachId, HttpServletRequest req) {
+        Map<String, Object> out = run(req, bidCaseId, "COEDIT_OPEN", null, PrepAttachService.parseId(attachId),
+                me -> coedit.config(me, bidCaseId, attachId));
+        HttpHeaders h = new HttpHeaders();
+        h.set(HttpHeaders.CACHE_CONTROL, "no-store");
+        return new ResponseEntity<>(out, h, HttpStatus.OK);
+    }
+
     /** 5·6·7단계 문서 확정본 지정(123) — 활성 담당자. T3 는 기존 …/tasks/T3/confirmed-file. */
     @PutMapping("/bidcases/{bidCaseId}/prep/attachments/{attachId}/confirmed")
     public Map<String, Object> setDocConfirmed(@PathVariable String bidCaseId, @PathVariable String attachId, HttpServletRequest req) {

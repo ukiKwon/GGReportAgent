@@ -97,6 +97,57 @@ public class AppProperties {
     public void setPrepRevEnabled(boolean v) { this.prepRevEnabled = v; }
 
     /**
+     * 웹에서 함께 고치기(OnlyOffice Docs 연결, 12-22) — {@code ggreport.onlyoffice.*}. 기본 끔(WebLogic 운영은 끈 채로 둔다).
+     * 켜짐 조건 = enabled + prep-rev-enabled + 두 주소가 http(s). 꺼지면 목록에 coedit 키가 없고 끝점은 404 FEATURE_OFF.
+     * jwt-secret·link-secret 은 비밀값 — config/application.properties(git 미추적)에만 두고 로그·응답에 싣지 않는다.
+     * jwt-secret 이 비면 allow-no-jwt=true 가 아닌 한 기능이 꺼진다(allow-no-jwt 는 시연 PC 한정 예외). link-secret 이 비면 jwt-secret, 둘 다 비면 기동마다 새 임의 값.
+     */
+    public static class OnlyOffice {
+        private volatile boolean enabled = false;
+        /** 브라우저와 이 앱이 문서 서버를 부르는 주소(예: http://localhost:8701). 콜백의 내려받기 url 은 이 주소와 출처(스킴·호스트·포트)가 같아야 한다. */
+        private String docServerUrl = "";
+        /** 문서 서버(WSL·도커 안)가 이 앱을 부르는 주소(컨텍스트 경로 포함, 끝 '/' 없이). */
+        private String appBaseUrl = "";
+        private String jwtSecret = "";
+        private String linkSecret = "";
+        private int fileTtlSeconds = 1800;      // 600~3600 으로 자른다
+        private int callbackTtlHours = 24;      // 1~72 로 자른다
+        private String keyPrefix = "gg";        // 문서 서버를 여러 앱이 같이 쓸 때 키 충돌 방지 — [A-Za-z0-9]{1,16}
+        private int healthTimeoutMs = 1500;     // 1000~2000
+        private int healthCacheSeconds = 45;    // 30~60
+        /** JWT 비밀이 비어도 켤지 — 기본 false(비밀이 없으면 공동편집이 꺼진다). 시연 PC 한정 예외이고 설정 견본에는 넣지 않는다. */
+        private boolean allowNoJwt = false;
+
+        public boolean isAllowNoJwt() { return allowNoJwt; }
+        public void setAllowNoJwt(boolean v) { this.allowNoJwt = v; }
+
+        public boolean isEnabled() { return enabled; }
+        public void setEnabled(boolean v) { this.enabled = v; }
+        public String getDocServerUrl() { return docServerUrl; }
+        public void setDocServerUrl(String v) { this.docServerUrl = v; }
+        public String getAppBaseUrl() { return appBaseUrl; }
+        public void setAppBaseUrl(String v) { this.appBaseUrl = v; }
+        public String getJwtSecret() { return jwtSecret; }
+        public void setJwtSecret(String v) { this.jwtSecret = v; }
+        public String getLinkSecret() { return linkSecret; }
+        public void setLinkSecret(String v) { this.linkSecret = v; }
+        public int getFileTtlSeconds() { return fileTtlSeconds; }
+        public void setFileTtlSeconds(int v) { this.fileTtlSeconds = v; }
+        public int getCallbackTtlHours() { return callbackTtlHours; }
+        public void setCallbackTtlHours(int v) { this.callbackTtlHours = v; }
+        public String getKeyPrefix() { return keyPrefix; }
+        public void setKeyPrefix(String v) { this.keyPrefix = v; }
+        public int getHealthTimeoutMs() { return healthTimeoutMs; }
+        public void setHealthTimeoutMs(int v) { this.healthTimeoutMs = v; }
+        public int getHealthCacheSeconds() { return healthCacheSeconds; }
+        public void setHealthCacheSeconds(int v) { this.healthCacheSeconds = v; }
+    }
+
+    private final OnlyOffice onlyoffice = new OnlyOffice();
+
+    public OnlyOffice getOnlyoffice() { return onlyoffice; }
+
+    /**
      * 기관장 정보(NEXT 72·77, 026) 설정 묶음 — {@code ggreport.inst-head.*}. 기본값은 코드에 둔다(키가 빠진 PC 에서도 뜬다).
      * 스위치 {@code enabled} 는 기본 켬(사용자 결정 2026-11-11) — 끄면 기관장 API 전부 404 FEATURE_OFF 이고 DB 를 건드리지 않는다.
      * ⚠️ 사진 폴더도 DB 와 함께 백업 대상이다. 운영은 웹 루트 밖 절대경로.

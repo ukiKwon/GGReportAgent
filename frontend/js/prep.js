@@ -154,6 +154,16 @@
       const who = name || '다른 담당자';
       return who + '님이 고친 파일을 먼저 올렸습니다. 그래도 내 파일을 올릴까요? ' + who + '님 파일은 [이전 파일 보기]에 남습니다. 두 사람이 고친 내용을 모두 살리려면 Word [검토→비교→결합]으로 합친 파일을 올리세요.';
     },
+    // 웹에서 함께 고치기(OnlyOffice, 12-22)
+    coeditEdit: '웹에서 함께 고치기',
+    coeditView: '웹에서 보기',
+    coeditClose: '닫기',
+    coeditTitle: function (name) { return '웹에서 열기 — ' + name; },
+    coeditNote: '여럿이 함께 고칠 수 있습니다. 모두 닫으면 10초쯤 뒤 고친 파일이 새 판으로 남습니다.',
+    coeditViewNote: '보기 전용입니다.',
+    coeditSaving: '편집기를 닫았습니다. 함께 연 분도 모두 닫으면 10초쯤 뒤 새 판이 목록에 보입니다.',
+    errCoeditOff: '지금은 웹에서 고칠 수 없습니다. [고친 파일 올리기]를 쓰세요.',
+    errCoeditLoad: '편집기를 불러오지 못했습니다. [고친 파일 올리기]를 쓰세요.',
     okRev: function (f, no) { return '\'' + f + '\' 파일을 올렸습니다' + (Number(no) > 1 ? '(' + (Number(no) - 1) + '번 고침)' : '') + '. 이전 파일은 [이전 파일 보기]에 있습니다.'; },
     okSetDocConfirmed: function (f) { return '\'' + f + '\' 파일을 확정본으로 지정했습니다.'; },
     errRevInUse: '확정본으로 지정한 파일에는 고친 파일을 올릴 수 없습니다. 먼저 [확정본 해제]를 하세요.',
@@ -745,6 +755,30 @@
       '<h3 id="pp-rev-t">' + esc(T.revHistTitle(name)) + '</h3><div class="modal-scroll tm-m-body">' + body + '<div id="pp-rev-err" class="ap-err" role="alert"></div></div>' +
       '<div class="tm-m-actions"><button type="button" data-act="rev-close" data-first="1">닫기</button></div></div>';
   };
+  // ── 웹에서 함께 고치기(OnlyOffice, 12-22) — 서버: GET …/attachments/{id}/coedit-config → { doc_server_url, mode, attach_id, rev_no, config } ──
+  // 서버는 공동편집이 꺼지면 coedit 키를 안 보내고, 문서 서버가 안 닿으면 false 를 보낸다 — true 일 때만 단추.
+  prep.coeditOn = function (row, kind, off) {
+    return !!row && row.coedit === true && !!row.valid && prep.revOn(row, kind, off);
+  };
+  // 단추 이름 — 고칠 수 있어 보이면 '함께 고치기', 아니면 '보기'(최종 판정은 서버 mode).
+  prep.coeditLabel = function (row, viewer, o) {
+    const x = o || {};
+    const v = viewer || {};
+    return !!v.can_upload && !x.locked && !x.ended && !(row && row.confirmed) ? T.coeditEdit : T.coeditView;
+  };
+  // api.js 주소 — http(s) 주소만, 끝 '/' 정리. 아니면 ''.
+  prep.coeditApiSrc = function (base) {
+    const b = str(base).trim().replace(/\/+$/, '');
+    if (!/^https?:\/\/[A-Za-z0-9.\-]+(:\d{1,5})?(\/[A-Za-z0-9._\-\/]*)?$/.test(b)) return '';
+    return b + '/web-apps/apps/api/documents/api.js';
+  };
+  // 전체 화면 편집기 위 띠(안내는 띠 안에만).
+  prep.coeditBarHtml = function (name, mode) {
+    return '<div class="pp-coedit-bar" style="display:flex;align-items:center;gap:12px;padding:8px 12px;border-bottom:1px solid var(--line)">' +
+      '<b>' + esc(T.coeditTitle(name)) + '</b><span class="pp-fhint" role="status">' + esc(mode === 'edit' ? T.coeditNote : T.coeditViewNote) + '</span>' +
+      '<button type="button" data-act="coedit-close" style="margin-left:auto">' + esc(T.coeditClose) + '</button></div>';
+  };
+
   // REV_STALE 확인 팝업.
   prep.revStaleHtml = function (name, latest) {
     return '<div class="modal-box tm-modal-box" id="pp-rev" role="alertdialog" aria-modal="true" aria-labelledby="pp-rev-t" aria-describedby="pp-rev-d">' +
@@ -790,6 +824,7 @@
     if (a.download) h += b('download', '내려받기');
     if (a.newRev) h += ' ' + b('rev-new', T.revNew);
     if (a.history) h += ' ' + b('rev-hist', T.revHist);
+    if (a.coedit) h += ' ' + b('coedit', a.coeditLabel || T.coeditView);
     if (a.setConfirmed) h += ' ' + b('setconfirm', '확정본으로 지정');
     if (a.clearConfirmed) h += ' ' + b('clearconfirm', '확정본 해제');
     if (a.voidIt) h += ' ' + b('void-open', '삭제');
@@ -824,6 +859,8 @@
           const ra = prep.revActions(r, v, task, { locked: m.locked, off: m.revOff, ended: m.stateCd === 'CANCELLED' });
           if (!K.pick) { a.setConfirmed = ra.setConfirmed; a.clearConfirmed = ra.clearConfirmed; }   // 5·6·7단계 확정본은 판 기능이 켜졌을 때만
           a.newRev = ra.newRev; a.history = ra.history;
+          a.coedit = prep.coeditOn(r, task, m.revOff || m.coeditOff);
+          a.coeditLabel = prep.coeditLabel(r, v, { locked: m.locked, ended: m.stateCd === 'CANCELLED' });
           if (m.locked) { a.setConfirmed = false; a.clearConfirmed = false; a.voidIt = false; a.newRev = false; }   // 잠긴 단계는 내려받기(·판 이력)만
           const rl = prep.revLabel(r);
           return '<tr><td class="pp-fname">' + esc(str(r.name)) + (rl ? ' <span class="wf-badge">' + esc(rl) + '</span>' : '') + '<br><span class="pp-fsize">' + esc(prep.formatSize(r.size_bytes)) + '</span></td>' +
@@ -1064,7 +1101,7 @@
         : '<span class="pp-kind">' + esc(t.stateWord) + (t.kindText ? ' · ' + esc(t.kindText) : '') + '</span>') + (xa ? '<span class="pp-acts">' + xa + act + '</span>' : act) + '</div>' +
       (t.sub ? '<div class="pp-task-sub">' + esc(t.sub) + '</div>' : '') +
       (askUncheck ? confirmHtml(T.uncheckConfirm, 'uncheck-no', 'uncheck-ok', '완료 취소하기', '그대로 두기', t.cd, '완료 취소 확인') : '') +
-      (showFiles ? prep.filesHtml({ rows: m.attach, viewer: vw, meEmp: m.meEmp, role: m.role, stateCd: v.state_cd, uploading: m.uploading, showVoid: m.showVoid, locked: m.leadLocked, revOff: m.revOff }) : '') + (x && x.tail ? str(x.tail) : '') + '</li>';
+      (showFiles ? prep.filesHtml({ rows: m.attach, viewer: vw, meEmp: m.meEmp, role: m.role, stateCd: v.state_cd, uploading: m.uploading, showVoid: m.showVoid, locked: m.leadLocked, revOff: m.revOff, coeditOff: m.coeditOff }) : '') + (x && x.tail ? str(x.tail) : '') + '</li>';
   };
   // 옛 한 장짜리 상세(5칸 단계 막대 + 과제 목록). 구간·단계 화면(preptask.js)이 없을 때의 대체 경로다.
   prep.caseHtml = function (m) {
@@ -1620,7 +1657,7 @@
       return;
     }
     const model = { view: d.view, history: d.history, attach: d.attach, role: myRole(), meEmp: myEmp(), fromHistory: !!S.history,
-      confirm: S.confirm, uploading: S.uploading, showVoid: S.showVoid, withdrawing: S.withdrawing, revOff: !!S.revOff,
+      confirm: S.confirm, uploading: S.uploading, showVoid: S.showVoid, withdrawing: S.withdrawing, revOff: !!S.revOff, coeditOff: !!S.coeditOff,
       canNotice: nbCanNotice(prep.nobidOf(d.view)), finNotify: S.finNotify === S.selected && !!S.selected };
     const pt = root.preptask;
     if (pt && pt.caseHtml) {   // 구간·단계 한 화면(NEXT 113 2단계)
@@ -1655,7 +1692,7 @@
       const filesOf = function (kind, o) {   // 첨부 목록을 받았을 때만(담당자 지정 뒤, 볼 수 있는 사람)
         if (!Array.isArray(d.attach)) return '';
         return prep.filesHtml(Object.assign({ rows: d.attach, viewer: (d.view && d.view.viewer) || {}, meEmp: myEmp(), role: myRole(), stateCd: d.view.state_cd,
-          uploading: S.uploading, showVoid: false, task: kind, locked: lockedStep, revOff: !!S.revOff }, o));
+          uploading: S.uploading, showVoid: false, task: kind, locked: lockedStep, revOff: !!S.revOff, coeditOff: !!S.coeditOff }, o));
       };
       if (curStep.kind === 'notice') {
         const vwr = (d.view && d.view.viewer) || {};
@@ -3815,6 +3852,76 @@
     onDownload(attachId, r ? str(r.name) : d ? d.name : '', true);
   }
 
+  // ── 웹에서 함께 고치기(OnlyOffice, 12-22) — 전체 화면 덮개(document.body). S.coedit = { id, attach, mode, editor, opener } ──
+  let coeditApiP = null;   // api.js 는 한 번만 불러온다
+  function loadCoeditApi(src) {
+    if (window.DocsAPI) return Promise.resolve();
+    if (coeditApiP) return coeditApiP;
+    coeditApiP = new Promise(function (ok, no) {
+      const s = document.createElement('script');
+      s.src = src; s.async = true;
+      s.onload = function () { if (window.DocsAPI) ok(); else { coeditApiP = null; no(new Error('api')); } };
+      s.onerror = function () { coeditApiP = null; no(new Error('api')); };
+      document.head.appendChild(s);
+    });
+    return coeditApiP;
+  }
+  function coeditBox(name, mode) {
+    const box = document.createElement('div');
+    box.id = 'pp-coedit';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-label', T.coeditTitle(name));
+    box.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:9000;background:var(--panel);display:flex;flex-direction:column';
+    box.innerHTML = prep.coeditBarHtml(name, mode) + '<div style="flex:1;min-height:0;position:relative"><div id="pp-coedit-frame"></div></div>';
+    document.body.appendChild(box);
+    const close = box.querySelector('[data-act="coedit-close"]');
+    close.addEventListener('click', closeCoedit);
+    box.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { ev.preventDefault(); closeCoedit(); } });
+    close.focus();
+  }
+  function onCoedit(attachId) {
+    if (S.busy || S.coedit) return;
+    const id = S.selected;
+    const name = attachName(attachId);
+    const c = S.coedit = { id: id, attach: str(attachId), mode: 'view', editor: null, opener: document.activeElement };
+    setPerr('');
+    req('GET', base(id) + '/attachments/' + encodeURIComponent(attachId) + '/coedit-config', undefined, ui('prep_detail', 'coedit_open')).then(function (res) {
+      const src = prep.coeditApiSrc(res && res.doc_server_url);
+      if (!src || !res.config) throw new Error('config');
+      return loadCoeditApi(src).then(function () { return res; });
+    }).then(function (res) {
+      if (S.coedit !== c) return;
+      c.mode = res.mode === 'edit' ? 'edit' : 'view';
+      coeditBox(name, c.mode);
+      c.editor = new window.DocsAPI.DocEditor('pp-coedit-frame', res.config);
+    }).catch(function (e) {
+      if (S.coedit === c) S.coedit = null;
+      const code = e && e.detail ? errtext.parse(e.detail).code : '';
+      if (e && ((e.status === 404 && code === 'FEATURE_OFF') || (e.status === 503 && code === 'COEDIT_UNAVAILABLE'))) {
+        S.coeditOff = true; paintCase(); setPerr(T.errCoeditOff); return;   // 단추를 숨기고 기존 [고친 파일 올리기]로 안내
+      }
+      if (e && e.status) { handleError(e, 'attach'); return; }
+      setPerr(T.errCoeditLoad);
+    });
+  }
+  function closeCoedit() {
+    const c = S.coedit;
+    if (!c) return;
+    S.coedit = null;
+    try { if (c.editor && c.editor.destroyEditor) c.editor.destroyEditor(); } catch (err) { /* 이미 닫힘 */ }
+    const box = document.getElementById('pp-coedit');
+    if (box && box.parentNode) box.parentNode.removeChild(box);
+    if (c.opener && document.body.contains(c.opener) && c.opener.focus) c.opener.focus();
+    if (c.mode !== 'edit') return;
+    setFlash(T.coeditSaving);
+    invalidateCache();
+    if (c.id === S.selected) loadDetail(c.id);
+    setTimeout(function () {   // 문서 서버는 모두 닫힌 뒤 약 10초에 저장 콜백을 보낸다 — 한 번 더 불러 새 판을 보인다
+      if (c.id === S.selected && !S.coedit) { invalidateCache(); loadDetail(c.id); }
+    }, 15000);
+  }
+
   // ── 모달 ──
   function modalInfo() {
     const v = (S.detail && S.detail.view) || {};
@@ -4803,6 +4910,7 @@
       case 'clearconfirm': onClearConfirmed(t.getAttribute('data-attach')); return;
       case 'rev-new': onRevNew(t.getAttribute('data-attach')); return;
       case 'rev-hist': onRevHist(t.getAttribute('data-attach')); return;
+      case 'coedit': onCoedit(t.getAttribute('data-attach')); return;
       case 'rev-dl': onRevDl(t.getAttribute('data-attach')); return;
       case 'rev-stale-go': onRevStaleGo(); return;
       case 'rev-close': closeRevDlg(true); return;
