@@ -326,7 +326,8 @@ public class ArchiveQueryIntentTest {
         assertFalse(read("한국부동산원 작년 금고 선정").prevRound);
         String line = ArchiveQueryIntent.interpretation(Collections.singletonList("한국부동산원"), 1, Collections.<String>emptyList(), null, null, null,
                 Collections.singletonList("가산금리"), false, false, true);
-        assertTrue(line, line.contains("직전 회차로 이해하고 찾았습니다."));
+        assertTrue(line, line.contains("· 직전 회차를 따로 가를 수 없어 전체 기록에서 찾았습니다."));
+        assertFalse(line, line.contains("이해하고 찾았습니다"));
         assertTrue(line, line.contains("'가산금리' 관련"));
         assertEquals(Boolean.TRUE, read("지난번 약정").view().get("prev_round"));
     }

@@ -679,7 +679,7 @@ public class ArchiveQueryIntent {
         if (selOnly && per != null) {
             s = inst + " · " + per + "에 어느 은행과 금고 협약을 맺고 있었는지(협약 은행·약정 기간)로 이해하고 찾았습니다.";
             if (prevRound) {
-                s += " 지난번·그 전 회차는 날짜가 아니라 직전 회차로 이해했습니다.";
+                s += " 지난번·그 전 회차는 약정 시작 연도로 회차를 구분해 보입니다.";
             }
         } else {
             List<String> parts = new ArrayList<String>();
@@ -691,11 +691,13 @@ public class ArchiveQueryIntent {
             if (terms != null && !terms.isEmpty()) {
                 parts.add("'" + String.join("·", terms) + "' 관련");
             }
-            if (prevRound) {
-                parts.add("직전 회차");   // '…· 직전 회차로 이해하고 찾았습니다.'
-            }
             String body = String.join(" · ", parts);
-            s = body + euro(body) + " 이해하고 찾았습니다.";
+            if (prevRound) {
+                // 직전 회차를 가를 기록이 없어 실제로는 거르지 않는다 — 사실대로 밝힌다(12-21 실화면 점검)
+                s = body + " · 직전 회차를 따로 가를 수 없어 전체 기록에서 찾았습니다.";
+            } else {
+                s = body + euro(body) + " 이해하고 찾았습니다.";
+            }
         }
         if (relaxed) {
             s += " (" + kindsText(kinds) + "에서 찾지 못해 모든 기록으로 넓혔습니다)";

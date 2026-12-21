@@ -1700,7 +1700,7 @@ public class ArchiveApiTest {
         String dims = b.path("inherited").path("dims").toString();
         assertTrue(dims, dims.contains("institution") && dims.contains("terms"));
         assertTrue(b.path("intent").path("prev_round").asBoolean());
-        assertTrue(b.path("answer").path("interpretation").asText(), b.path("answer").path("interpretation").asText().contains("직전 회차로 이해하고 찾았습니다."));
+        assertTrue(b.path("answer").path("interpretation").asText(), b.path("answer").path("interpretation").asText().contains("직전 회차를 따로 가를 수 없어 전체 기록에서 찾았습니다."));
         String terms = b.path("intent").path("terms").toString();
         assertTrue(terms, terms.contains("금리"));
         assertFalse(terms, terms.contains("바뀌었나") || terms.contains("어땠나"));
