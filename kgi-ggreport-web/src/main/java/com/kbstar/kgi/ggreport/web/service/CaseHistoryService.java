@@ -224,6 +224,76 @@ public class CaseHistoryService {
         return out;
     }
 
+    /**
+     * 기관 아카이브(121) '제안 준비 이력' 판정(사용자 12-21) — [제안 준비이력] 탭 목록(list)과 같은 판정·같은 열람 범위에서 이 기관 건이 1건 이상인가.
+     * 범위는 이 사람에게 허락된 가장 넓은 것(팀장·조직 켜짐 = 부서, 부서장 이상 = 조직, 그 밖 = 팀). 탭을 못 보는 사람(전산·디자이너 = 403, 재무·관리자)은 false.
+     * 예외를 던지지 않는다(호출자 응답을 '이력 없음' 하나로 — 권한 밖 이력의 존재를 드러내지 않게). ROW_MAX 를 넘어 잘린 목록 밖 기관은 false(한계).
+     */
+    public boolean hasPrepHistory(SysUser me, String institutionId) {   // @Transactional 없음 — prepHistory 와 같은 이유(security L-1)
+        return HIST_ENDED.equals(prepHistory(me, institutionId));
+    }
+
+    /** 아카이브 이력 확인 3값(사용자 12-21 Q1) — 끝난 건 이력 있음 / 진행 중 목표 건만 있음 / 없음(권한 밖·역할 제외 포함). */
+    public static final String HIST_ENDED = "ENDED", HIST_IN_PROGRESS = "IN_PROGRESS", HIST_NONE = "NONE";
+    /** 진행 중 판정에서 열람 판정을 해 보는 활성 건 수 상한(security L-2). */
+    static final int ACTIVE_CHECK_MAX = 20;
+
+    /** 제안서 작업 역할(전산·디자이너)인가 — 메모·회의록 답이 없는 사람(사용자 12-21). 아카이브가 이력 확인·설정과 관계없이 서버 규칙으로 쓴다(security M-1). */
+    static boolean isExt(SysUser me) {
+        return V_EXT.equals(viewerOf(me));
+    }
+
+    /**
+     * ① 끝난 건 = {@link #hasPrepHistory} 와 같은 목록 판정(제안 준비이력 화면과 같은 범위) → ENDED.
+     * ② 아니면 그 기관의 진행 중 목표 건(PrepMapper.selectActiveCaseIdsByInstitution — 기존 문장, ORIGIN_CD=GOAL·활성 상태 목록 재사용, 새 SQL 없음) 중
+     * 보는 사람이 볼 수 있는 건(PrepService.canSeeCase — 기존 열람 판정)이 있으면 IN_PROGRESS. ③ 그 밖 NONE.
+     * 전산·디자이너(V_EXT)·재무·관리자는 NONE(메모·회의록 답 없음, 사용자 12-21 Q2). 예외를 던지지 않는다.
+     * 트랜잭션을 걸지 않는다(security L-1) — 안쪽 {@code prep.canSeeCase}(@Transactional)가 예외를 던져도 바깥 트랜잭션이 rollback-only 로 번져
+     * {@code UnexpectedRollbackException}(500)이 되지 않게, 각 호출이 자기 트랜잭션에서 끝나고 예외는 아래 catch 에서 NONE 이 된다.
+     */
+    public String prepHistory(SysUser me, String institutionId) {
+        String v = viewerOf(me);
+        if (v == null || V_EXT.equals(v) || institutionId == null) {
+            return HIST_NONE;
+        }
+        try {
+            if (endedHistory(me, v, institutionId)) {
+                return HIST_ENDED;
+            }
+            int checked = 0;
+            for (String bid : preps.selectActiveCaseIdsByInstitution(institutionId)) {
+                if (++checked > ACTIVE_CHECK_MAX) {
+                    break;   // security L-2 — 권한 밖 활성 건 수에 비례해 느려지지 않게 상한(상한 밖의 건은 보지 않은 것으로 = NONE 쪽)
+                }
+                if (bid != null && prep.canSeeCase(me, bid)) {
+                    return HIST_IN_PROGRESS;
+                }
+            }
+        } catch (RuntimeException e) {
+            return HIST_NONE;   // 어떤 실패도 '이력 없음' 하나로
+        }
+        return HIST_NONE;
+    }
+
+    private boolean endedHistory(SysUser me, String v, String institutionId) {
+        try {
+            OrgScope.Reach reach = assignments.reach(me);
+            boolean orgOn = reach != null && reach.deptCds != null;
+            String scope = V_LEAD.equals(v) && orgOn ? SCOPE_DEPT : null;   // 그 밖은 resolveScope 기본(부서장 = dept, 팀원·꺼짐 팀장 = team)
+            Object rows = list(me, TAB_PREP, scope).get("rows");
+            if (rows instanceof List) {
+                for (Object o : (List<?>) rows) {
+                    if (o instanceof Map && institutionId.equals(((Map<?, ?>) o).get("institution_id"))) {
+                        return true;
+                    }
+                }
+            }
+        } catch (RuntimeException e) {
+            return false;   // 어떤 실패도 '이력 없음' 하나로
+        }
+        return false;
+    }
+
     /** 끝난 취소 건 = 배정 이력 전체, 활성 상태(협약 완료·팀장 종료 전 탈락) = 활성 담당 — caseInSet 과 같은 기준. */
     static List<CaseHistoryRef> casePeople(BidPrep p, List<CaseHistoryRef> all) {
         if (all == null) { return Collections.emptyList(); }

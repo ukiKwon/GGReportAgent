@@ -3,6 +3,7 @@
 
 사용: python seed_demo_progress.py [--base http://localhost:8080] [--emp 1655734] [--dry-run] [--yes]
       [--inst "이름1,이름2,..."] [--stage-all P5] [--viewer 부장사번] [--profit-file 파일.xlsx] [--header "이름: 값"]
+      [--continue]   (이미 진행 건이 있는 기관을 건너뛰지 않고 PLAN 단계까지 이어서 진행 — 이미 된 단계는 건너뜀)
 
 흐름(정상 업무 API 그대로): 목표 기관 지정(POST /bid-targets/changes) → 제안 확정(POST /preps) → 사전준비 시작(.../prep/start)
  → 공고 확인(PUT .../board-checks/NOTICE_CHECK) → 기관 분석 T1·T2(POST .../tasks/{T1|T2}/check)
@@ -12,7 +13,8 @@
 - 목표 지정에 팀장 결재가 필요한 계정(팀원)은 시연 자동 승인 설정(ggreport.bid-target.approval-skip.enabled=true)이 켜져 있을 때만 진행한다.
 - 이미 그 기관에 진행 건(bid_case_id)이 있으면 새로 만들지 않고 현재 단계만 출력한다(멱등).
 - 쓰기 전에 만들 목록을 보여 주고 --yes 가 없으면 확인을 묻는다. --dry-run 은 읽기(GET)만 한다.
-- 제출 완료·탈락은 이 도구가 만들지 않는다(사유는 실행 때 출력).
+- 제출 완료는 이 도구가 만들지 않는다(사유는 실행 때 출력). 끝난 건은 --end lost|contracted|stop 으로만 만든다(--inst 기관의
+  이미 있는 진행 건을 탈락·협약 완료·중단으로. stop 은 영업팀장 --lead 사번, 결재 없음). 메모·회의록 적재를 먼저 끝낸 뒤 쓴다.
 """
 
 from __future__ import annotations
@@ -47,8 +49,13 @@ PLAN = [
 ]
 UNSUPPORTED = [
     ("제출 완료", "제안서 4단계(작성기한·확정본·품의·서류)와 팀장 사내 제출 확인 결재·이사회 자료 확정이 이어져야 해 API 만으로 안전하게 만들 수 없다 — 화면에서 진행"),
-    ("탈락·종료", "결과발표 '탈락'은 사내 제출 확인 뒤에만 열리고, 중단·종료는 팀장 결재(코드 미확인)라 만들지 않는다"),
+    ("탈락·종료", "기본 실행은 만들지 않는다 — 이미 있는 건을 끝내려면 --end lost|contracted|stop (메모·회의록 적재를 먼저 끝낸 뒤, 끝난 건은 메모를 못 쓴다)"),
 ]
+# --end 종류 → (칸 또는 중단, 값). 중단은 결재 없이 영업팀장 한 번의 호출(POST .../prep/cancel, 버튼 cancel_prep).
+END_CHECK = {"lost": ("RESULT", "LOST"), "contracted": ("CEREMONY", "DONE")}
+END_LABEL = {"lost": "탈락", "contracted": "협약 완료", "stop": "중단"}
+DEFAULT_LEAD = "5640327"
+STOP_REASON = "공고 미참여, 차기 대비"
 LABEL = {"confirm": "제안 확정", "start": "사전준비 시작(담당자 지정)", "notice": "2단계 공고 확인 완료", "t1": "3단계 과제1 완료",
          "t2": "3단계 과제2 완료", "t3": "4단계 수익성 분석표 올림·확정본 지정", "fin_na": "5단계 금리승인 대상 아님",
          "biz_na": "6단계 출연금심의 대상 아님"}
@@ -195,6 +202,46 @@ def type_ok(bt, typ) -> bool:
     return (typ or "") in (gs.get("allowed_types") or []) or (typ or "") not in (gs.get("blocked_types") or [])
 
 
+def end_cases(api: Api, a, bt, picked, extra) -> int:
+    """--end: 이미 있는 진행 건을 끝낸다(새 건은 만들지 않음). 읽기 → 목록 → 확인 → 쓰기.
+    진행 건 없음·이미 끝난 건(case_status 가 ACTIVE 가 아님)은 건너뛴다. --dry-run 은 쓰기 호출 0."""
+    cur = {i.get("institution_id"): i for i in (bt.get("items") or [])}
+    plan = []
+    for it in picked:
+        ex = cur.get(it["id"])
+        bid = ex.get("bid_case_id") if ex else None
+        if not bid:
+            print(f"  - {it['name']}: 진행 건 없음 — 건너뜀")
+            continue
+        if ex.get("case_status") != "ACTIVE":
+            print(f"  - {it['name']}: 진행 중이 아님(현재 {ex.get('case_status')}) — 건너뜀")
+            continue
+        plan.append((it["name"], bid))
+    if not plan:
+        print("끝낼 건이 없습니다.")
+        return 0
+    who = f"영업팀장 {a.lead}" if a.end == "stop" else f"담당자 {api.emp}"
+    print("\n끝낼 목록(" + END_LABEL[a.end] + ", " + who + "):")
+    for n, b in plan:
+        print(f"  - {n} (건 {b})")
+    if a.dry_run:
+        print("\n--dry-run: 읽기만 했습니다(쓰기 호출 없음).")
+        return 0
+    if not a.yes and input("\n위 건을 끝냅니다(끝난 건은 메모·승인안을 더 쓸 수 없음). 진행할까요? (y/N) ").strip().lower() not in ("y", "yes"):
+        print("취소했습니다.")
+        return 0
+    lead = Api(a.base, a.lead, extra) if a.end == "stop" else None
+    for name, bid in plan:
+        if a.end == "stop":
+            st, r = lead.call("POST", f"/bidcases/{bid}/prep/cancel", {"reason": STOP_REASON}, "prep_detail", "cancel_prep")
+        else:
+            col, mark = END_CHECK[a.end]
+            st, r = api.call("PUT", f"/bidcases/{bid}/prep/board-checks/{col}", {"mark_cd": mark, "base_rev": 0}, "prep_detail", "dash_check")
+        print(f"  - {name}: " + ("끝남(" + END_LABEL[a.end] + ")" if st < 300 else why(st, r)))
+    print("\n되돌리기: 시작 전 백업 복원(archive_demo_load.py backup). 결과·협약 칸은 화면에서 바꿀 수 있으나 중단은 팀장 흐름이 얽힘.")
+    return 0
+
+
 def main(argv=None) -> int:
     _utf8()
     ap = argparse.ArgumentParser(description="임원 시연용 진행 건 만들기(서버 API 만)")
@@ -205,9 +252,13 @@ def main(argv=None) -> int:
     ap.add_argument("--inst", help="쉼표로 구분한 기관 이름(기본 목록 대신)")
     ap.add_argument("--stage-all", metavar="PLAN", choices=[p[0] for p in PLAN],
                     help="--inst 의 모든 기관에 이 PLAN 단계(P1~P5 중 하나)를 적용(PINNED 무시). 없으면 앞 기관부터 PLAN 하나씩")
+    ap.add_argument("--end", choices=["lost", "contracted", "stop"],
+                    help="--inst 기관의 이미 있는 진행 건을 이 종류(탈락·협약 완료·중단)로 끝낸다. 새 건은 만들지 않음. 메모·회의록 적재 뒤에 쓴다")
+    ap.add_argument("--lead", default=DEFAULT_LEAD, help="--end stop 일 때 영업팀장 사번(중단은 팀장만)")
     ap.add_argument("--viewer", help="진행률을 읽어 볼 영업부장·임원 사번(읽기 전용, 선택)")
     ap.add_argument("--profit-file", default=str(SAMPLE_XLSX) if SAMPLE_XLSX.is_file() else "", help="4단계에 올릴 수익성 분석표(xlsx·pdf)")
     ap.add_argument("--header", action="append", default=[], help='앞단 인증용 추가 머리글 "이름: 값"(여러 번 가능)')
+    ap.add_argument("--allow-remote", action="store_true", help="--end(쓰기)를 localhost 가 아닌 --base 에도 허용(시연 PC 서버가 확실할 때만)")
     a = ap.parse_args(argv)
     extra = {}
     for h in a.header:
@@ -216,6 +267,9 @@ def main(argv=None) -> int:
             extra[k.strip()] = v.strip()
     host = (urlsplit(a.base).hostname or "").lower()
     if host not in ("localhost", "127.0.0.1", "::1"):
+        if a.end and not a.allow_remote:
+            print(f"중단: --end 는 쓰기 동작인데 --base 가 로컬이 아닙니다({host}). 시연 PC 서버가 확실하면 --allow-remote 를 붙이세요.")
+            return 2
         print(f"주의: --base 가 로컬이 아닙니다({host}) — 시연 PC 서버가 맞는지 확인하세요.")
     api = Api(a.base, a.emp, extra)
 
@@ -255,6 +309,9 @@ def main(argv=None) -> int:
         print("DB에 없어 건너뜀:", ", ".join(missing))
     if blocked:
         print("이 계정 팀이 목표로 지정할 수 없는 종류라 건너뜀:", ", ".join(blocked))
+
+    if a.end:
+        return end_cases(api, a, bt, picked, extra)
 
     # 건 배정(고정 기관 먼저, 나머지는 PLAN 순서)
     plans = {p[0]: p for p in PLAN}

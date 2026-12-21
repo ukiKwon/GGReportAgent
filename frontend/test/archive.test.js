@@ -172,13 +172,19 @@ test('modeTag: 발췌는 [기록 발췌], AI 답은 [AI 요약](모델명은 tit
   ['그대로 옮긴 문장입니다', 'AI 생성', '대신했습니다', 'ar-note'].forEach(function (s) { assert.ok(he.indexOf(s) < 0 && hl.indexOf(s) < 0 && SRC.indexOf(s) < 0, s); });
 });
 
-test('aiStatus: AI 실패 4종만 상단 주의 띠 문구, LLM_OFF·DEMO_HIDDEN·빈 값은 띠 없음', function () {
+test('aiStatus: AI 실패 4종 + AI 못 씀 4종만 상단 띠 문구, DEMO_HIDDEN·빈 값은 띠 없음, LLM_OFF 만 주황 없는 띠(plain)', function () {
   assert.strictEqual(archive.aiStatus('LLM_BUSY').head, 'AI 답 대기');
   assert.strictEqual(archive.aiStatus('LLM_TIMEOUT').head, 'AI 답 시간 초과');
   assert.strictEqual(archive.aiStatus('LLM_ERROR').head, 'AI 연결 오류');
   assert.strictEqual(archive.aiStatus('UNGROUNDED').head, 'AI 답 보류');
-  ['LLM_OFF', 'DEMO_HIDDEN', '', null, undefined, '__proto__', 'constructor'].forEach(function (c) { assert.strictEqual(archive.aiStatus(c), null, String(c)); });
-  assert.strictEqual(archive.aiStatusHtml('LLM_OFF'), '');
+  ['LLM_OFF', 'LLM_UNREACHABLE', 'LLM_MODEL_MISSING', 'LLM_MODEL_DENIED'].forEach(function (c) {
+    assert.strictEqual(archive.aiStatusHtml(c), '<b>AI 답 없음</b> — AI 답을 받지 못해 기록 발췌로 답했습니다.', c);
+    assert.ok(archive.aiStatusHtml(c).indexOf('관리자') < 0, '관리자 문의 문구 없음');
+  });
+  assert.strictEqual(archive.aiStatus('LLM_OFF').plain, true);
+  ['LLM_UNREACHABLE', 'LLM_MODEL_MISSING', 'LLM_MODEL_DENIED', 'LLM_BUSY', 'LLM_TIMEOUT', 'LLM_ERROR', 'UNGROUNDED'].forEach(function (c) { assert.ok(!archive.aiStatus(c).plain, c); });
+  ['DEMO_HIDDEN', '', null, undefined, '__proto__', 'constructor'].forEach(function (c) { assert.strictEqual(archive.aiStatus(c), null, String(c)); });
+  assert.strictEqual(archive.aiStatusHtml('DEMO_HIDDEN'), '');
   const h = archive.aiStatusHtml('LLM_ERROR');
   assert.ok(h.indexOf('<b>AI 연결 오류</b> — 기록 발췌로 답했습니다.') === 0 && h.indexOf('관리자에게 알려 주세요') > 0);
   assert.ok(archive.aiStatusHtml('LLM_BUSY').indexOf('잠시 뒤 다시 물어보세요') > 0);
@@ -212,7 +218,7 @@ test('intentHtml: 종류를 넓혔으면 \'전체\' + 흐린 \'…에는 없음\
   assert.ok(h.indexOf('<span class="k">종류</span> 전체 <span class="x">(선정 현황에는 없음)</span>') > 0);
   // 칩은 답 덩이 밖(질문 말풍선 바로 아래)에서 답 내용과 상관없이 그려진다 — 0건(NOT_FOUND)이어도 intent 가 있으면 보인다
   const code = SRC.replace(/\/\/.*$/gm, '');
-  assert.ok(/'<div class="ar-q">' \+ esc\(t\.q\) \+ '<\/div>' \+ \(t\.resp \? archive\.intentHtml\(t\.resp\.intent\) : ''\) \+/.test(code));
+  assert.ok(/'<div class="ar-q">' \+ esc\(t\.q\) \+ '<\/div>' \+ \(t\.resp \? (?:archive\.followNoteHtml\(t\.resp\) \+ )?archive\.intentHtml\(t\.resp\.intent(?:, archive\.inheritedDims\(t\.resp\)(?:, !!\(t\.resp\.answer && t\.resp\.answer\.mode === 'CLARIFY'\))?)?\) : ''\) \+/.test(code));
   assert.ok(archive.answerHtml({ answer: { mode: 'NOT_FOUND', sentences: [] }, intent: INTENT }).indexOf('ar-it') < 0, '답 덩이 안에는 칩이 없다(중복 방지)');
 });
 
@@ -567,7 +573,9 @@ test('AI 상태 띠(#ar-aiband): #ch-msg 다음·#ar-app 앞, role=status·닫�
 test('빈 화면·입력칸 문구: 안내 문장 없이 상태 한 줄, 예시는 placeholder 에만 — \'시연\'·\'(가상)\' 표시 없음', function () {
   assert.ok(SRC.indexOf("'<p class=\"ar-empty\">아직 질문이 없습니다.</p>'") > 0);
   assert.ok(SRC.indexOf('기관의 지난 이력을 물어보세요') < 0 && HTML.indexOf('placeholder="기관의 지난 이력을 물어보세요') < 0);
-  assert.ok(HTML.indexOf('placeholder="예: 작년 국민연금공단 금고 선정 결과 (Enter 전송, Shift+Enter 줄바꿈)"') > 0);
+  assert.ok(HTML.indexOf('placeholder="예: 작년 국민연금공단 금고 은행 (Enter 전송, Shift+Enter 줄바꿈)"') > 0);
+  assert.strictEqual(archive.PLACEHOLDER, '예: 작년 국민연금공단 금고 은행 (Enter 전송, Shift+Enter 줄바꿈)');   // HTML 과 한 글자도 다르지 않다
+  assert.ok(HTML.indexOf('금고 선정 결과 (Enter') < 0);
   assert.ok(SRC.indexOf('시연') < 0 && SRC.indexOf('(가상)') < 0);
 });
 
@@ -634,7 +642,8 @@ test('buildBody: follow_of 는 있을 때만, follow_institution_id 는 follow_o
 
 test('answerHtml(CLARIFY): 문구 + 후보 단추(최대 5, 이름 이스케이프, 서버 순서), 되묻는 턴이 지난 뒤(noPick)에는 문구만', function () {
   const h = archive.answerHtml(CLR, '', false);
-  assert.ok(h.indexOf('어느 기관인가요?') >= 0 && h.indexOf('class="ar-nf"') >= 0);
+  assert.ok(h.indexOf('어느 기관인가요?') >= 0 && h.indexOf('class="ar-cl"') >= 0 && h.indexOf('class="ar-nf"') < 0, '첫 줄은 흐린 글이 아니라 본문 색');
+  assert.ok(h.indexOf('<span class="ar-pl">기록이 있는 기관</span>') > 0 && h.indexOf('aria-label="기관 고르기"') > 0);
   assert.strictEqual((h.match(/class="ar-pre ar-pick"/g) || []).length, 2);
   assert.ok(h.indexOf('data-inst="I1"') < h.indexOf('data-inst="I2"'));
   assert.ok(h.indexOf('<b>서울') < 0 && h.indexOf('&lt;b&gt;서울&lt;/b&gt;시') >= 0);
@@ -651,14 +660,15 @@ test('answerHtml(CLARIFY): 문구 + 후보 단추(최대 5, 이름 이스케이�
 test('modeTag·countsText·liveText·aiStatus: CLARIFY 는 이름표·건수 줄·주의 띠 없이 \'어느 기관인지 되물었습니다\'만', function () {
   assert.strictEqual(archive.modeTag(CLR), null);
   assert.strictEqual(archive.countsText(CLR), '');
-  assert.strictEqual(archive.liveText(CLR), '어느 기관인지 되물었습니다');
+  assert.strictEqual(archive.liveText(CLR), '어느 기관인지 되물었습니다, 후보 2곳');
   assert.strictEqual(archive.aiStatus('CLARIFY'), null);
 });
 
-test('followOf: 마지막 턴이 이 화면에서 받은 CLARIFY 일 때만 그 query_id, 다시 연 기록·다른 모드·앞 턴은 끊긴다', function () {
+test('followOf: 마지막 턴의 query_id(모든 모드·다시 연 턴 포함), 답이 없거나 대화가 비면 \'\'', function () {
   assert.strictEqual(archive.followOf([{ q: 'a', resp: CLR }]), 'Q9');
-  assert.strictEqual(archive.followOf([{ q: 'a', resp: CLR }, { q: 'b', resp: { query_id: 'Q10', answer: { mode: 'EXTRACT', sentences: [] } } }]), '');
-  assert.strictEqual(archive.followOf([{ q: 'a', resp: CLR, reopened: true }]), '');
+  assert.strictEqual(archive.followOf([{ q: 'a', resp: CLR }, { q: 'b', resp: { query_id: 'Q10', answer: { mode: 'EXTRACT', sentences: [] } } }]), 'Q10');
+  assert.strictEqual(archive.followOf([{ q: 'a', resp: { query_id: 'Q11', answer: { mode: 'NO_HISTORY' } } }]), 'Q11');
+  assert.strictEqual(archive.followOf([{ q: 'a', resp: CLR, reopened: true }]), 'Q9');
   assert.strictEqual(archive.followOf([{ q: 'a', resp: null }]), '');
   assert.strictEqual(archive.followOf([]), '');
   assert.strictEqual(archive.followOf(null), '');
@@ -678,10 +688,332 @@ test('후속 질문 배선: 단추는 기존 ask 단추 id, follow_of 를 싣고
   assert.ok(SRC.indexOf("t.closest('.ar-pick')") > 0 && SRC.indexOf("t.closest('.ar-pick')") < SRC.indexOf("t.closest('.ar-pre')"), '후보 단추를 예시 질문 단추보다 먼저 가른다');
   assert.ok(/followOf: followOf, followInstitutionId: pick && followOf \? pick\.id : ''/.test(SRC));
   assert.ok(/followOf = isPreset \? '' : archive\.followOf\(S\.turns\)/.test(SRC));
-  assert.ok(/if \(r\.data\.follow_of && str\(r\.data\.question\)\.trim\(\)\) turn\.q = str\(r\.data\.question\)\.trim\(\)/.test(SRC));
+  assert.ok(/if \(r\.data\.inherited && r\.data\.inherited\.kind === 'CLARIFY_PICK' && str\(r\.data\.question\)\.trim\(\)\) turn\.q = str\(r\.data\.question\)\.trim\(\)/.test(SRC), '말풍선 덮어쓰기는 후보 단추(CLARIFY_PICK)일 때만');
   assert.ok(/archive\.clarifyDelay\(prev\.doneAt, Date\.now\(\)\)/.test(SRC) && /if \(delay > 0\) setTimeout\(send, delay\)/.test(SRC));
   assert.ok(/reopened: true/.test(SRC));   // 질문 기록 열기
   assert.ok(/function newChat\(\) \{[\s\S]*?S\.turns = \[\]/.test(SRC));   // 새 대화는 턴을 비워 follow 대상이 없다
   assert.ok(!/clarify_pick/.test(SRC), '서버 버튼 id 를 새로 만들지 않는다');
   assert.ok(/\.ar-pk \{ display:flex;/.test(HTML));
+});
+
+// ── 12-21 기능 꺼짐(404) = 화면 전체 '쓸 수 없음' 한 상태 ──
+// archive.js 를 가짜 화면(document)·fetch·store 가 든 vm 에서 읽어 mount 를 실제로 돌린다(모듈 root 가 접근 불가라서).
+const vm = require('node:vm');
+const flush = function () { return new Promise(function (r) { setImmediate(r); }); };
+function loadScreen(routes) {
+  const els = {};
+  ['ar-app', 'ar-hist', 'ar-log', 'ar-presets', 'ar-input', 'ar-send', 'ar-side', 'ar-form', 'ar-aiband', 'ar-formmsg', 'ar-live', 'ch-msg'].forEach(function (id) {
+    els[id] = { innerHTML: '', value: '', disabled: false, hidden: false, textContent: '', dataset: {}, scrollTop: 0, scrollHeight: 0,
+      classList: { toggle: function () {}, remove: function () {} }, addEventListener: function () {}, focus: function () {}, setAttribute: function () {} };
+  });
+  const handlers = {};
+  els['ar-form'].addEventListener = function (t, fn) { handlers[t] = fn; };
+  const calls = [];
+  const env = { routes: routes, emp: 'E1' };
+  const fakeFetch = function (url, init) {
+    calls.push({ url: url, method: init && init.method, body: init && init.body ? JSON.parse(init.body) : null });
+    let rt = env.routes[(init && init.method) + ' ' + url] || { status: 200, data: { items: [] } };
+    if (typeof rt === 'function') rt = rt(init);   // 순서대로 다른 답을 주는 길
+    if (rt.reject) return Promise.reject(new Error('net'));
+    return Promise.resolve({ ok: rt.status >= 200 && rt.status < 300, status: rt.status, json: function () { return Promise.resolve(rt.data); } });
+  };
+  const root = { store: { loadSession: function () { return { emp: env.emp }; }, isServerMode: function () { return true; } } };
+  const ctx = vm.createContext({ self: root, document: { getElementById: function (id) { return els[id] || null; } }, fetch: fakeFetch, setInterval: setInterval, clearInterval: clearInterval, setTimeout: setTimeout });
+  vm.runInContext(SRC, ctx);
+  return { ar: root.archive, els: els, calls: calls, env: env, handlers: handlers };
+}
+const Q = 'GET /archive/queries', P = 'GET /archive/presets';
+const HIST_OK = { status: 200, data: { items: [{ query_id: 'Q1', question: '지난 질문', created_at: '2026-12-01' }] } };
+const PRE_OK = { status: 200, data: { items: [{ preset_id: 'p1', question: '작년 선정 결과' }] } };
+
+test('쓸 수 없음: 질문 기록·예시 질문이 404 면 화면 전체가 한 상태 — 안내 자리에 UNAVAILABLE_TEXT, 입력·묻기·새 대화 비활성, 다시 불러오기·예시 줄 숨김', async function () {
+  const s = loadScreen({ [Q]: { status: 404, data: null }, [P]: { status: 404, data: null } });
+  s.ar.mount(); await flush();
+  assert.ok(s.els['ar-log'].innerHTML.indexOf(archive.UNAVAILABLE_TEXT) >= 0);
+  assert.ok(s.els['ar-log'].innerHTML.indexOf('아직 질문이 없습니다.') < 0);
+  assert.strictEqual(s.els['ar-input'].disabled, true);
+  assert.strictEqual(s.els['ar-send'].disabled, true);
+  assert.match(s.els['ar-hist'].innerHTML, /data-act="new" disabled/);
+  assert.ok(s.els['ar-hist'].innerHTML.indexOf('reload-hist') < 0 && s.els['ar-hist'].innerHTML.indexOf('불러오지 못했습니다') < 0);
+  assert.strictEqual(s.els['ar-presets'].hidden, true);
+});
+
+test('쓸 수 없음: 한쪽만 404 여도(기록은 200, 예시만 404) 쓸 수 없음, 질문은 서버로 보내지 않는다', async function () {
+  const s = loadScreen({ [Q]: HIST_OK, [P]: { status: 404, data: null } });
+  s.ar.mount(); await flush();
+  assert.ok(s.els['ar-log'].innerHTML.indexOf(archive.UNAVAILABLE_TEXT) >= 0);
+  assert.strictEqual(s.els['ar-input'].disabled, true);
+  assert.ok(s.els['ar-hist'].innerHTML.indexOf('지난 질문') >= 0 || s.els['ar-hist'].innerHTML.indexOf('disabled') > 0);
+  s.els['ar-input'].value = '질문입니다';   // 비활성이어도 제출 이벤트가 들어오는 경우를 막는다
+  s.handlers.submit({ preventDefault: function () {} }); await flush();
+  assert.ok(!s.calls.some(function (c) { return c.method === 'POST'; }), 'off 에서는 POST 를 보내지 않는다');
+});
+
+test('오류 구분: 500·네트워크 오류는 쓸 수 없음이 아니라 \'불러오지 못했습니다\'+다시 불러오기, 입력칸은 그대로 쓴다', async function () {
+  for (const bad of [{ status: 500, data: null }, { reject: true }]) {
+    const s = loadScreen({ [Q]: bad, [P]: PRE_OK });
+    s.ar.mount(); await flush();
+    assert.ok(s.els['ar-hist'].innerHTML.indexOf('질문 기록을 불러오지 못했습니다.') >= 0 && s.els['ar-hist'].innerHTML.indexOf('data-act="reload-hist"') >= 0);
+    assert.ok(s.els['ar-log'].innerHTML.indexOf(archive.UNAVAILABLE_TEXT) < 0);
+    assert.ok(s.els['ar-log'].innerHTML.indexOf('아직 질문이 없습니다.') >= 0);
+    assert.strictEqual(s.els['ar-input'].disabled, false);
+    assert.ok(s.els['ar-hist'].innerHTML.indexOf('data-act="new" disabled') < 0);
+  }
+});
+
+test('정상(200): 질문 기록·예시 질문이 보이고 입력칸이 켜져 있다', async function () {
+  const s = loadScreen({ [Q]: HIST_OK, [P]: PRE_OK });
+  s.ar.mount(); await flush();
+  assert.ok(s.els['ar-hist'].innerHTML.indexOf('지난 질문') >= 0 && s.els['ar-hist'].innerHTML.indexOf('reload-hist') < 0);
+  assert.ok(s.els['ar-presets'].innerHTML.indexOf('작년 선정 결과') >= 0 && s.els['ar-presets'].hidden === false);
+  assert.ok(s.els['ar-log'].innerHTML.indexOf('아직 질문이 없습니다.') >= 0);
+  assert.strictEqual(s.els['ar-input'].disabled, false);
+});
+
+test('쓸 수 없음 → 복귀: 탭을 옮겼다 돌아와(재마운트) 둘 다 200 이면 정상 화면으로 돌아온다', async function () {
+  const s = loadScreen({ [Q]: { status: 404, data: null }, [P]: { status: 404, data: null } });
+  s.ar.mount(); await flush();
+  assert.strictEqual(s.els['ar-input'].disabled, true);
+  s.ar.unmount();
+  s.env.routes = { [Q]: HIST_OK, [P]: PRE_OK };
+  s.ar.mount(); await flush();
+  assert.strictEqual(s.els['ar-input'].disabled, false);
+  assert.ok(s.els['ar-log'].innerHTML.indexOf(archive.UNAVAILABLE_TEXT) < 0 && s.els['ar-log'].innerHTML.indexOf('아직 질문이 없습니다.') >= 0);
+  assert.ok(s.els['ar-hist'].innerHTML.indexOf('data-act="new" disabled') < 0);
+  assert.ok(s.els['ar-presets'].innerHTML.indexOf('작년 선정 결과') >= 0);
+});
+
+test('사번 바뀜(L-4): 다른 탭에서 사번이 바뀐 뒤 질문하면 앞 사번의 follow_of 를 싣지 않고 대화를 비운다', async function () {
+  const A = { status: 200, data: { query_id: 'QA1', question: '첫 질문', answer: { mode: 'EXTRACT', text: '답', sentences: [] }, sources: [] } };
+  const s = loadScreen({ [Q]: HIST_OK, [P]: PRE_OK, 'POST /archive/search': A });
+  s.ar.mount(); await flush();
+  s.els['ar-input'].value = '첫 질문';
+  s.handlers.submit({ preventDefault: function () {} }); await flush(); await flush();
+  const posts = function () { return s.calls.filter(function (c) { return c.method === 'POST'; }); };
+  assert.strictEqual(posts().length, 1);
+  assert.ok(!('follow_of' in posts()[0].body), '첫 질문엔 follow_of 없음');
+  s.env.emp = 'E2';   // 다른 탭에서 사번이 바뀜 — 이 탭은 mount 를 다시 거치지 않았다
+  s.els['ar-input'].value = '둘째 질문';
+  s.handlers.submit({ preventDefault: function () {} }); await flush(); await flush();
+  assert.strictEqual(posts().length, 2);
+  assert.strictEqual(posts()[1].body.question, '둘째 질문');
+  assert.ok(!('follow_of' in posts()[1].body), '사번이 바뀐 뒤엔 follow_of 를 보내지 않는다');
+});
+
+test('histHtml: off 상태는 [새 대화]만 막고 목록·다시 불러오기를 그리지 않는다', function () {
+  const h = archive.histHtml([], '', 'off');
+  assert.match(h, /data-act="new" disabled/);
+  assert.ok(h.indexOf('ar-none') < 0 && h.indexOf('reload-hist') < 0);
+  assert.ok(archive.histHtml([], '', 'error').indexOf('reload-hist') > 0 && archive.histHtml([], '', 'error').indexOf(' disabled') < 0);
+});
+
+// ── 12-21 멀티턴(해석 줄·이어받기·이력 없음·되묻기 사유·AI 띠) ──
+const INTERP = '‘작년’을 2025년에 시작한 약정으로 이해하고, 국민연금공단의 금고 은행을 찾았습니다.';
+function withAnswer(o) { return resp({ answer: Object.assign({}, resp().answer, o) }); }
+
+test('해석 줄(R1): 이름표 오른쪽 같은 줄(p.ar-mh 하나)에 .ar-rd, 서버 글은 esc, 태그가 없으면 줄의 맨 앞, 없으면 안 그린다', function () {
+  const h = archive.answerHtml(withAnswer({ interpretation: INTERP }));
+  assert.ok(h.indexOf('<p class="ar-mh"><span class="tg tg-mode"') === 0);
+  assert.ok(h.indexOf('>기록 발췌</span> <span class="ar-rd">' + INTERP + '</span></p>') > 0);
+  assert.strictEqual((h.match(/class="ar-mh"/g) || []).length, 1, '새 줄을 만들지 않는다');
+  const x = archive.answerHtml(withAnswer({ interpretation: '<b>x</b>를 찾았습니다.' }));
+  assert.ok(x.indexOf('<b>x') < 0 && x.indexOf('&lt;b&gt;x&lt;/b&gt;') > 0);
+  const nf = archive.answerHtml({ answer: { mode: 'NOT_FOUND', sentences: [], message: '기록에서 찾지 못했습니다.', interpretation: '‘작년’을 2025년에 시작한 약정으로 이해하고 찾아봤습니다.' } });
+  assert.ok(nf.indexOf('<p class="ar-mh"><span class="ar-rd">‘작년’') === 0 && nf.indexOf('tg-mode') < 0);
+  assert.ok(archive.answerHtml(resp()).indexOf('ar-rd') < 0);
+  assert.ok(archive.answerHtml(withAnswer({ interpretation: '   ' })).indexOf('ar-rd') < 0);
+  assert.ok(archive.answerHtml(withAnswer({ interpretation: 7 })).indexOf('ar-rd') < 0, '글이 아니면 그리지 않는다');
+  ['CLARIFY', 'NO_HISTORY'].forEach(function (m) {
+    assert.ok(archive.answerHtml({ answer: { mode: m, sentences: [], interpretation: INTERP, message: 'm' }, clarify: { candidates: [] } }).indexOf('ar-rd') < 0, m);
+  });
+  assert.ok(SRC.replace(/\/\/.*$/gm, '').indexOf('이해하고') < 0, '화면이 해석 문장을 짓지 않는다(서버 글만)');
+});
+
+test('진행 중 알림(notice): 해석 줄과 별도 줄(p.ar-nt), esc, 없으면 없음', function () {
+  const h = archive.answerHtml(withAnswer({ interpretation: INTERP, notice: '국민연금공단은 진행 중인 제안이 있습니다.' }));
+  assert.ok(h.indexOf('</span></p><p class="ar-nt"><span class="ar-ntk">알림</span> 국민연금공단은 진행 중인 제안이 있습니다.</p>') > 0, '해석 줄 바로 아래 + 앞에 \'알림\' 글자');
+  assert.ok(/\.ar-a \.ar-nt \{[^}]*border-left:3px solid var\(--orange\)[^}]*padding:6px 10px|\.ar-a \.ar-nt \{[^}]*padding:6px 10px[^}]*border-left:3px solid var\(--orange\)/.test(HTML), '경고 토큰·왼쪽 3px·여백 6px 10px');
+  assert.ok(/\.ar-a \.ar-nt \{[^}]*font-size:14px[^}]*font-weight:600/.test(HTML));
+  assert.ok(archive.answerHtml(withAnswer({ notice: '<i>n</i>' })).indexOf('<i>n') < 0);
+  assert.ok(archive.answerHtml(resp()).indexOf('ar-nt') < 0);
+  assert.ok(archive.answerHtml(withAnswer({ notice: null })).indexOf('ar-nt') < 0);
+});
+
+test('liveText: 해석 줄이 있으면 \'조건 …\' 꼬리 대신 그 문장을 읽고, 이력 없음은 그 문장, 되물음은 후보 수(0곳이면 기관 이름 안내)', function () {
+  const r = withAnswer({ interpretation: INTERP });
+  r.intent = INTENT;
+  assert.strictEqual(archive.liveText(r), '답이 도착했습니다, 출처 2개. ' + INTERP);
+  assert.ok(archive.liveText(resp({ intent: INTENT })).indexOf(', 조건 ') > 0);
+  assert.strictEqual(archive.liveText({ answer: { mode: 'NOT_FOUND', sentences: [], interpretation: INTERP } }), '기록에서 찾지 못했습니다. ' + INTERP);
+  const nh = { answer: { mode: 'NO_HISTORY', sentences: [], message: '국민연금공단의 제안 준비 이력을 찾지 못했습니다.' } };
+  assert.strictEqual(archive.liveText(nh), '국민연금공단의 제안 준비 이력을 찾지 못했습니다.');
+  assert.strictEqual(archive.liveText({ answer: { mode: 'CLARIFY', sentences: [] }, clarify: { candidates: [] } }), '기관 이름을 적어 주세요');
+  assert.strictEqual(archive.liveText({ answer: { mode: 'CLARIFY', sentences: [] }, clarify: { candidates: [{ institution_id: 'I1', institution_name: 'A' }] } }), '어느 기관인지 되물었습니다, 후보 1곳');
+});
+
+test('NO_HISTORY(R4): 서버 문장을 .ar-nf 한 줄로(esc), 이름표·해석 줄·건수·출처 칩 없음, 낭독 있음', function () {
+  const nh = { query_id: 'aq-n', answer: { mode: 'NO_HISTORY', sentences: [], message: '<b>국민연금공단</b>의 제안 준비 이력을 찾지 못했습니다.' }, citations: [CITE], counts: { records: 5, matched: 2 }, intent: INTENT };
+  const h = archive.answerHtml(nh, '', false);
+  assert.ok(h.indexOf('<p class="ar-nf">&lt;b&gt;국민연금공단&lt;/b&gt;의 제안 준비 이력을 찾지 못했습니다.</p>') === 0 && h.length === h.indexOf('</p>') + 4);
+  assert.ok(h.indexOf('ar-chip') < 0 && h.indexOf('ar-mh') < 0 && h.indexOf('ar-cnt') < 0 && h.indexOf('<button') < 0);
+  assert.strictEqual(archive.countsText(nh), '');
+  assert.strictEqual(archive.modeTag(nh), null);
+  assert.ok(archive.answerHtml({ answer: { mode: 'NO_HISTORY' } }).indexOf('제안 준비 이력을 찾지 못했습니다.') > 0, '문장이 없으면 기본 문구');
+  assert.ok(archive.intentHtml(INTENT).indexOf('기관') > 0, '조건 칩(기관)은 그대로 보인다');
+});
+
+test('되묻기(R3): 사유 서버 글은 esc, 후보 1곳이어도 단추, 0곳이면 단추·이름표 없이 첫 줄만(+사유), 마지막이 아닌 턴은 단추 숨김', function () {
+  const one = { answer: { mode: 'CLARIFY', message: '어느 기관인가요?', sentences: [] }, clarify: { reason: 'UNMATCHED_INSTITUTION', reason_text: "'<i>가나</i>'와 같은 이름의 기관을 찾지 못했습니다.", candidates: [{ institution_id: 'I1', institution_name: '국민연금공단' }] } };
+  const h = archive.answerHtml(one, '', false);
+  assert.strictEqual((h.match(/class="ar-pre ar-pick"/g) || []).length, 1);
+  assert.ok(h.indexOf('<i>가나') < 0 && h.indexOf('&lt;i&gt;가나&lt;/i&gt;') > h.indexOf('<p class="ar-rs">'));
+  assert.ok(h.indexOf('class="ar-cl"') < h.indexOf('class="ar-rs"') && h.indexOf('class="ar-rs"') < h.indexOf('class="ar-pk"'), '첫 줄 → 사유 → 단추');
+  const zero = { answer: one.answer, clarify: { reason: 'NO_INSTITUTION', reason_text: '질문에 기관이 없어 어느 기관 기록을 찾을지 정하지 못했습니다.', candidates: [] } };
+  const z = archive.answerHtml(zero, '', false);
+  assert.ok(z.indexOf('어느 기관인가요?') >= 0 && z.indexOf('<button') < 0 && z.indexOf('ar-pl') < 0 && z.indexOf('ar-pk') < 0);
+  assert.ok(archive.answerHtml(one, '', true).indexOf('ar-pick') < 0);
+  assert.ok(h.indexOf('</div><p class="ar-ph">목록에 없으면 아래 칸에 기관 이름을 적어 주세요</p>') > h.indexOf('ar-pick'), '후보 단추 뒤 보조 문장');
+  assert.ok(archive.answerHtml(one, '', true).indexOf('ar-ph') < 0 && z.indexOf('ar-ph') < 0, '단추가 없으면 보조 문장도 없다');
+  assert.ok(/\.ar-a \.ar-ph \{[^}]*font-size:13px[^}]*color:var\(--muted\)/.test(HTML));
+  // 되묻는 단계 칩: '(찾지 못함)' 없이, 기관은 '(정하지 못함)'
+  const cit = { institutions: [], unmatched_institution: '', source: { institution: 'NONE' }, terms: [{ word: '가산금리', hit: false }] };
+  const ch = archive.intentHtml(cit, [], true);
+  assert.ok(ch.indexOf('찾지 못함') < 0 && ch.indexOf('전체') < 0 && ch.indexOf('<span class="x">(정하지 못함)</span>') > 0 && ch.indexOf('<li><span class="k">낱말</span> 가산금리</li>') > 0);
+  assert.ok(archive.intentHtml(cit, []).indexOf('(찾지 못함)') > 0 && archive.intentHtml(cit, []).indexOf('<span class="x">전체</span>') > 0, '되묻기가 아니면 그대로');
+  assert.ok(archive.intentHtml({ institutions: [], unmatched_institution: '가나', source: { institution: 'NONE' } }, [], true).indexOf('가나 <span class="x">(정하지 못함)</span>') > 0);
+  assert.ok(archive.answerHtml({ answer: one.answer, clarify: { candidates: [] } }, '', false).indexOf('ar-rs') < 0, 'reason_text 없으면 줄도 없다');
+});
+
+test('이어받음(R2): inherited.message 와 EXPIRED 는 질문 아래 줄(esc), 칩 꼬리표 \'(앞 질문)\'은 CONTEXT 로 이어받은 차원에만', function () {
+  const ctx = { inherited: { kind: 'CONTEXT', dims: ['institution', 'period', 'terms'], message: '앞 질문의 국민연금공단, 2025년을 이어서 <b>찾았습니다</b>.' } };
+  const f = archive.followNoteHtml(ctx);
+  assert.ok(f.indexOf('<p class="ar-fw">앞 질문의 국민연금공단, 2025년을 이어서 &lt;b&gt;찾았습니다&lt;/b&gt;.</p>') === 0 && f.indexOf('<b>') < 0);
+  assert.strictEqual(archive.followNoteHtml({ follow_status: 'EXPIRED' }), '<p class="ar-fw">앞 대화가 30분이 지나 새 질문으로 찾았습니다.</p>');
+  assert.strictEqual(archive.EXPIRED_TEXT.indexOf('앞 대화가 30분이 지나 새 질문으로 찾았습니다'), 0);
+  assert.strictEqual(archive.followNoteHtml({ follow_status: 'INHERITED' }), '');
+  assert.strictEqual(archive.followNoteHtml({ follow_status: 'NONE' }), '');
+  assert.strictEqual(archive.followNoteHtml(null), '');
+  assert.deepStrictEqual(archive.inheritedDims(ctx), ['기관', '기간']);   // terms 는 칩이 없다
+  assert.deepStrictEqual(archive.inheritedDims({ inherited: { kind: 'CLARIFY_PICK', dims: ['institution'] } }), [], '단추로 고른 기관은 이어받은 게 아니다');
+  assert.deepStrictEqual(archive.inheritedDims(null), []);
+  const it = Object.assign({}, INTENT, { browse: false });
+  const c = archive.intentHtml(it, ['기관', '기간']);
+  assert.ok(c.indexOf('한국부동산원 <span class="x">(앞 질문)</span>') > 0 && c.indexOf('작년(2025) <span class="x">(앞 질문)</span>') > 0);
+  assert.ok(c.indexOf('<li title="앞 질문에서 이어받은 조건"><span class="k">기관</span>') > 0);
+  assert.ok(c.indexOf('선정 현황 <span') < 0, '이어받지 않은 종류에는 꼬리표가 없다');
+  assert.ok(archive.intentHtml(it).indexOf('앞 질문') < 0);
+  assert.strictEqual(archive.followNoteHtml({ follow_status: 'INHERITED', inherited: { kind: 'CLARIFY_PICK', dims: ['institution'], message: '앞 질문을 광진구 기준으로 이어서 찾았습니다.' } }), '', '후보로 고른 경우 카드 밖 문장은 없다(해석 한 줄이 대신)');
+});
+
+test('입력칸 예시 글(R3·R6): 되묻는 동안(이 화면에서 받은 마지막 CLARIFY)만 교체, 그 밖·쓸 수 없음·다시 연 기록은 기본', function () {
+  assert.strictEqual(archive.placeholderFor([], false), archive.PLACEHOLDER);
+  assert.strictEqual(archive.placeholderFor([{ q: 'a', resp: CLR }], false), archive.CLARIFY_PLACEHOLDER);
+  assert.strictEqual(archive.CLARIFY_PLACEHOLDER, '기관 이름을 적어 주세요 (예: 국민연금공단)');
+  assert.strictEqual(archive.placeholderFor([{ q: 'a', resp: CLR }], true), archive.PLACEHOLDER);
+  assert.strictEqual(archive.placeholderFor([{ q: 'a', resp: CLR, reopened: true }], false), archive.PLACEHOLDER);
+  assert.strictEqual(archive.placeholderFor([{ q: 'a', resp: CLR }, { q: 'b', resp: resp() }], false), archive.PLACEHOLDER);
+  assert.strictEqual(archive.placeholderFor([{ q: 'a', resp: null }], false), archive.PLACEHOLDER);
+});
+
+const SRCNC = SRC.replace(/\/\/.*$/gm, '');
+test('멀티턴 배선(소스): 예시 질문 단추는 follow_of 를 보내지 않고, 사번이 바뀌면 대화를 비우고, 쓸 수 없음이 되면 AI 띠를 거둔다', function () {
+  assert.ok(/followOf = isPreset \? '' : archive\.followOf\(S\.turns\)/.test(SRCNC));
+  assert.ok(/followInstitutionId: pick && followOf \? pick\.id : ''/.test(SRCNC), '기관 id 는 후보 단추 + follow_of 일 때만');
+  assert.ok(/S\.who !== who[\s\S]*?S = freshState\(who\)/.test(SRCNC) && /function freshState\(who\) \{\s*return \{ who: who, turns: \[\]/.test(SRCNC));
+  assert.ok(/if \(off\) \{ st\.aiCode = ''; paintAiBand\(\); \}/.test(SRCNC));
+  assert.ok(/b\.classList\.toggle\('is-warn', !\(s && s\.plain\)\)/.test(SRCNC));
+  assert.ok(/i\.placeholder = archive\.PLACEHOLDER/.test(SRCNC), 'forget 도 기본 예시로');
+  assert.ok(HTML.indexOf('.ar-a .ar-rd {') > 0 && HTML.indexOf('.ar-fw {') > 0 && HTML.indexOf('.ar-a .ar-nt {') > 0);
+});
+
+const POSTK = 'POST /archive/search';
+function ansR(o) {
+  return Object.assign({ query_id: 'aq-1', answer: { mode: 'EXTRACT', sentences: [{ text: '답입니다.', cite_ids: [] }], interpretation: null, notice: null, fallback_cd: null },
+    citations: [], counts: { records: 3, matched: 2 }, intent: { source: {} } }, o || {});
+}
+async function sendQ(s, text) {
+  s.els['ar-input'].value = text;
+  s.handlers.submit({ preventDefault: function () {} });
+  await flush(); await flush();
+}
+function posts(s) { return s.calls.filter(function (c) { return c.method === 'POST'; }); }
+
+test('멀티턴 흐름: 첫 질문은 follow_of 없음 → 다음 질문은 직전 query_id → 이어받은 후속은 사용자 글 그대로·칩 꼬리표 → 되물음 → 단추 아닌 직접 입력은 실제 질문으로 교체', async function () {
+  const q = [
+    ansR({ query_id: 'aq-1' }),
+    ansR({ query_id: 'aq-2', question: '국민연금공단 2025년 회의록은', follow_of: 'aq-1', follow_status: 'INHERITED',
+      inherited: { kind: 'CONTEXT', dims: ['institution', 'period'], message: '앞 질문의 국민연금공단, 2025년을 이어서 찾았습니다.' },
+      intent: { institutions: [{ institution_id: 'I1', institution_name: '국민연금공단' }], kinds: [], date_from: '2025-01-01', date_to: '2025-12-31', period_label: '2025년', source: { institution: 'QUESTION', period: 'QUESTION' } } }),
+    ansR({ query_id: 'aq-3', answer: { mode: 'CLARIFY', message: '어느 기관인가요?', sentences: [] }, clarify: { need: 'INSTITUTION', reason: 'NO_INSTITUTION', reason_text: '질문에 기관이 없어 어느 기관 기록을 찾을지 정하지 못했습니다.', candidates: [] } }),
+    ansR({ query_id: 'aq-4', question: '국민연금공단 금고 약정', follow_of: 'aq-3', follow_status: 'INHERITED', inherited: { kind: 'CLARIFY_PICK', dims: ['institution'], message: '앞 질문을 국민연금공단 기준으로 이어서 찾았습니다.' } }),
+    ansR({ query_id: 'aq-5', follow_status: 'EXPIRED' })
+  ];
+  const s = loadScreen({ [Q]: HIST_OK, [P]: PRE_OK, [POSTK]: function () { return { status: 200, data: q.shift() }; } });
+  s.ar.mount(); await flush();
+  assert.strictEqual(s.els['ar-input'].placeholder, archive.PLACEHOLDER);
+  await sendQ(s, '작년 금고 은행');
+  assert.strictEqual(posts(s)[0].body.follow_of, undefined, '첫 질문엔 없다');
+  await sendQ(s, '그럼 회의록은');
+  assert.strictEqual(posts(s)[1].body.follow_of, 'aq-1', 'EXTRACT 턴 뒤에도 보낸다(모든 모드)');
+  let log = s.els['ar-log'].innerHTML;
+  assert.ok(log.indexOf('그럼 회의록은') >= 0 && log.indexOf('국민연금공단 2025년 회의록은') < 0, 'CONTEXT 는 사용자 말풍선 원문 유지');
+  assert.ok(log.indexOf('<p class="ar-fw">앞 질문의 국민연금공단, 2025년을 이어서 찾았습니다.</p>') >= 0);
+  assert.ok(log.indexOf('국민연금공단 <span class="x">(앞 질문)</span>') >= 0 && log.indexOf('2025년 <span class="x">(앞 질문)</span>') >= 0);
+  await sendQ(s, '금고 약정');
+  assert.strictEqual(posts(s)[2].body.follow_of, 'aq-2');
+  assert.strictEqual(s.els['ar-input'].placeholder, archive.CLARIFY_PLACEHOLDER, '되묻는 동안 예시 글');
+  log = s.els['ar-log'].innerHTML;
+  assert.ok(log.indexOf('어느 기관인가요?') >= 0 && log.indexOf('ar-rs') >= 0 && log.indexOf('<button') < 0);
+  assert.match(s.els['ar-live'].textContent, /^기관 이름을 적어 주세요$/);
+  await sendQ(s, '국민연금공단');
+  assert.strictEqual(posts(s)[3].body.follow_of, 'aq-3');
+  assert.strictEqual(posts(s)[3].body.follow_institution_id, undefined, '직접 입력은 기관 id 없이');
+  log = s.els['ar-log'].innerHTML;
+  assert.ok(log.indexOf('국민연금공단 금고 약정') >= 0, 'CLARIFY_PICK 은 실제 질문으로 교체');
+  assert.ok(log.indexOf('기준으로 이어서 찾았습니다') < 0, 'CLARIFY_PICK 의 카드 밖 문장은 없다');
+  assert.strictEqual(s.els['ar-input'].placeholder, archive.PLACEHOLDER, '되묻기가 끝나면 기본 예시로');
+  await sendQ(s, '다시 질문');
+  assert.strictEqual(posts(s)[4].body.follow_of, 'aq-4');
+  assert.ok(s.els['ar-log'].innerHTML.indexOf(archive.EXPIRED_TEXT) >= 0);
+});
+
+test('사번이 바뀌면 대화를 비운다: 새 사번의 첫 질문에는 follow_of 가 없다', async function () {
+  const s = loadScreen({ [Q]: HIST_OK, [P]: PRE_OK, [POSTK]: function () { return { status: 200, data: ansR() }; } });
+  s.ar.mount(); await flush();
+  await sendQ(s, '작년 금고 은행');
+  assert.ok(s.els['ar-log'].innerHTML.indexOf('작년 금고 은행') >= 0);
+  s.env.emp = 'E2';
+  s.ar.unmount(); s.ar.mount(); await flush();
+  assert.ok(s.els['ar-log'].innerHTML.indexOf('작년 금고 은행') < 0 && s.els['ar-log'].innerHTML.indexOf('아직 질문이 없습니다.') >= 0);
+  await sendQ(s, '새 사번 질문');
+  assert.strictEqual(posts(s)[1].body.follow_of, undefined);
+});
+
+test('AI 띠: LLM_OFF 만 주황(is-warn) 없는 띠, UNREACHABLE 등은 주황, 쓸 수 없음이 되면 띠를 거둔다(R6)', async function () {
+  let code = 'LLM_OFF';
+  const s = loadScreen({ [Q]: HIST_OK, [P]: PRE_OK, [POSTK]: function () { return { status: 200, data: ansR({ answer: { mode: 'EXTRACT', sentences: [{ text: 'a', cite_ids: [] }], fallback_cd: code } }) }; } });
+  let warn = null;
+  s.els['ar-aiband'].classList.toggle = function (c, on) { if (c === 'is-warn') warn = on; };
+  s.ar.mount(); await flush();
+  await sendQ(s, '질문 하나');
+  assert.strictEqual(s.els['ar-aiband'].hidden, false);
+  assert.strictEqual(warn, false, 'LLM_OFF 는 주황 없음');
+  code = 'LLM_UNREACHABLE';
+  await sendQ(s, '질문 둘');
+  assert.strictEqual(s.els['ar-aiband'].hidden, false);
+  assert.strictEqual(warn, true);
+  s.env.routes[Q] = { status: 404, data: null };
+  s.ar.mount(); await flush();
+  assert.ok(s.els['ar-log'].innerHTML.indexOf(archive.UNAVAILABLE_TEXT) >= 0);
+  assert.strictEqual(s.els['ar-aiband'].hidden, true, '쓸 수 없음에서는 AI 띠가 없다');
+});
+
+test('쓸 수 없음이 되면 되묻기 예시 글도 기본으로 되돌린다(R6)', async function () {
+  const s = loadScreen({ [Q]: HIST_OK, [P]: PRE_OK, [POSTK]: function () { return { status: 200, data: ansR({ answer: { mode: 'CLARIFY', message: '어느 기관인가요?', sentences: [] }, clarify: { candidates: [] } }) }; } });
+  s.ar.mount(); await flush();
+  await sendQ(s, '작년 금고');
+  assert.strictEqual(s.els['ar-input'].placeholder, archive.CLARIFY_PLACEHOLDER);
+  s.env.routes[Q] = { status: 404, data: null };
+  s.ar.mount(); await flush();
+  assert.strictEqual(s.els['ar-input'].placeholder, archive.PLACEHOLDER);
 });

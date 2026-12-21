@@ -61,6 +61,32 @@ public class ArchiveSettingsTest {
         assertTrue(ofVerified(true, "jdbc:h2:mem:t", "").isRequireVerified());
     }
 
+    private static ArchiveSettings ofGate(boolean historyGate, String ds, String jndi) {
+        ArchiveSettings s = new ArchiveSettings();
+        ReflectionTestUtils.setField(s, "historyGate", historyGate);
+        ReflectionTestUtils.setField(s, "datasourceUrl", ds);
+        ReflectionTestUtils.setField(s, "jndiName", jndi);
+        ReflectionTestUtils.setField(s, "minIntervalMs", 2000L);
+        s.check();
+        return s;
+    }
+
+    @Test
+    public void 내부망_신호에서는_history_gate_false_여도_강제로_true_security_M2() {
+        assertTrue(ofGate(false, "jdbc:oracle:thin:@h:1521/s", "").isHistoryGate());
+        assertTrue(ofGate(false, "jdbc:mysql://localhost/x", "java:/jdbc/x").isHistoryGate());
+        assertTrue(ofGate(false, "", "").isHistoryGate());
+        assertTrue(ofGate(false, null, null).isHistoryGate());
+        assertTrue(ofGate(true, "jdbc:oracle:thin:@h:1521/s", "").isHistoryGate());
+    }
+
+    @Test
+    public void 로컬_MySQL_H2에서는_history_gate_false_가_그대로_통한다() {
+        assertFalse(ofGate(false, "jdbc:mysql://localhost:3306/x", "").isHistoryGate());
+        assertFalse(ofGate(false, "jdbc:h2:mem:t", "").isHistoryGate());
+        assertTrue(ofGate(true, "jdbc:h2:mem:t", "").isHistoryGate());
+    }
+
     @Test
     public void 예시_파일은_classpath_만_허용한다() {
         assertFalse(of(true, "file:/etc/x.json", "jdbc:h2:mem:t", "").isDemoAnswers());

@@ -101,11 +101,21 @@ public class ArchiveLlmTest {
     }
 
     @Test
-    public void 허용_목록_밖_모델_설정이면_LLM_OFF다() {
+    public void 허용_목록_밖_모델_설정이면_LLM_MODEL_DENIED다() {
         ReflectionTestUtils.setField(settings, "llmModel", "evil-model");
         when(client.resolve("evil-model")).thenReturn(null);
-        assertEquals("LLM_OFF", llm.answer(EMP, Q, EXCLUDED, Collections.singletonList(src("MEMO~a", BODY))).reason);
+        assertEquals("LLM_MODEL_DENIED", llm.answer(EMP, Q, EXCLUDED, Collections.singletonList(src("MEMO~a", BODY))).reason);
         verify(drafts, never()).tryGateOnly();
+    }
+
+    @Test
+    public void 연결_불가와_모델_없음은_LLM_OFF가_아니라_각자_사유_코드다_A5() {
+        List<ArchiveLlm.Source> one = Collections.singletonList(src("MEMO~a", BODY));
+        doThrow(new LlmCallException(LlmCallException.UNREACHABLE, 0)).when(client).draft(any());
+        assertEquals("LLM_UNREACHABLE", llm.answer("1111111", Q, EXCLUDED, one).reason);
+        doThrow(new com.kbstar.kgi.ggreport.web.llm.LlmModelUnavailableException(LlmCallException.MODEL_MISSING, 404, "m")).when(client).draft(any());
+        assertEquals("LLM_MODEL_MISSING", llm.answer("2222222", Q, EXCLUDED, one).reason);
+        verify(drafts, times(2)).release();
     }
 
     @Test
@@ -277,6 +287,56 @@ public class ArchiveLlmTest {
         ArchiveLlm.Prompt memo = llm.build(Q, Collections.singletonList(src("MEMO~a", BODY)), 8000);
         memo.baseYear = 2026;
         assertTrue(ArchiveLlm.timeClaimOk("작년 기준금리가 선정되었습니다", Collections.singletonList("MEMO~a"), memo));
+    }
+
+    @Test
+    public void 시점_낱말_우회_문장은_버리고_시연_예시_작년에도_유효는_통과한다_A1() {
+        ArchiveLlm.Prompt pr = prompt(term("2023-03-12"));
+        List<String> refs = Collections.singletonList("SELC~a");
+        assertFalse("'맡' 동사로 우회", ArchiveLlm.timeClaimOk("국민연금공단은 작년부터 금고를 맡았으며 약정 기간은 2023-03-12부터입니다", refs, pr));
+        assertFalse("'에도'는 유효 표지가 아니다", ArchiveLlm.timeClaimOk("우리은행은 작년에도 선정되었습니다", refs, pr));
+        assertFalse("동사가 시점 낱말보다 앞에 와도 버린다", ArchiveLlm.timeClaimOk("우리은행이 선정된 해는 작년입니다", refs, pr));
+        assertTrue("사용자 확인 시연: 2023년 시작 약정은 작년(2025)에도 유효", ArchiveLlm.timeClaimOk("2023년에 시작한 우리은행 약정은 작년에도 유효했습니다", refs, pr));
+        assertFalse("유효보다 선정이 먼저면 버린다", ArchiveLlm.timeClaimOk("작년 우리은행이 선정되어 유효했습니다", refs, pr));
+    }
+
+    @Test
+    public void 메모_회의록_문장도_시점_낱말의_해가_본문에_연도_숫자로_있어야_한다_A1() {
+        ArchiveLlm.Prompt memo = llm.build(Q, Collections.singletonList(src("MEMO~a", BODY)), 8000);   // 본문 머리 날짜 2025-10-21
+        memo.baseYear = 2026;
+        List<String> refs = Collections.singletonList("MEMO~a");
+        assertTrue("작년=2025 가 날짜 꼴 앞 4자리로 있다", ArchiveLlm.timeClaimOk("작년 기준금리가 확정되었습니다", refs, memo));
+        assertTrue(ArchiveLlm.timeClaimOk("2025년 기준금리가 확정되었습니다", refs, memo));
+        assertFalse("본문에 없는 해", ArchiveLlm.timeClaimOk("2024년 기준금리가 확정되었습니다", refs, memo));
+        assertFalse("올해=2026 은 본문에 없다", ArchiveLlm.timeClaimOk("올해 기준금리가 확정되었습니다", refs, memo));
+        ArchiveLlm.Prompt rel = llm.build(Q, Collections.singletonList(src("MEMO~a", "(2025-10-21) 작년 기준금리 2.35% 확정")), 8000);
+        rel.baseYear = 2026;
+        assertFalse("본문의 '작년'(쓴 때 기준)을 그대로 옮긴 문장", ArchiveLlm.timeClaimOk("작년 기준금리가 확정되었습니다", refs, rel));
+    }
+
+    @Test
+    public void 사업계획의_문서명_계획기간_연도는_근거가_아니고_연도_문장이_사업계획만_인용하면_버린다_A3() {
+        ArchiveLlm.Source plan = new ArchiveLlm.Source("PLAN~1", "PLAN", "2026-11-01", "서울시 출연 확대",
+                "서울시 2026년 주요업무계획(2026~2028) — 출연 확대: 지역 상생 출연 확대 추진. 연도 2026", "출연 확대 지역 상생 출연 확대 추진 2026", false);
+        ArchiveLlm.Prompt pr = llm.build("출연 확대", Collections.singletonList(plan), 8000);
+        pr.baseYear = 2026;
+        assertFalse(ArchiveLlm.timeClaimOk("이 사업은 2026년에 시작되었습니다", Collections.singletonList("PLAN~1"), pr));
+        respond(out("이 사업은 2026년에 지역 상생 출연 확대를 시작했습니다", "S1"));
+        assertEquals("UNGROUNDED", llm.answer("1111111", "출연 확대", Arrays.asList("출연", "확대"), Collections.singletonList(plan)).reason);
+        respond(out("지역 상생 출연 확대를 추진합니다", "S1"));
+        assertNull("연도 없는 문장은 통과", llm.answer("2222222", "출연 확대", Arrays.asList("출연", "확대"), Collections.singletonList(plan)).reason);
+    }
+
+    @Test
+    public void 본문에_없는_부정_표지로_뜻을_뒤집은_문장은_버린다_A4() {
+        assertFalse(ArchiveLlm.negationOk("기준금리는 확정되지 않았습니다", Collections.singletonList("기준금리 확정 완료")));
+        assertFalse(ArchiveLlm.negationOk("우리은행은 미선정되었습니다", Collections.singletonList("우리은행 선정")));
+        assertFalse(ArchiveLlm.negationOk("협약 기록이 없습니다", Collections.singletonList("협약 완료")));
+        assertTrue(ArchiveLlm.negationOk("기준금리는 확정되지 않았습니다", Collections.singletonList("기준금리 확정되지 않음")));
+        assertTrue("않 ↔ 아니 는 같은 묶음", ArchiveLlm.negationOk("확정되지 않았습니다", Collections.singletonList("확정되지 아니함")));
+        assertTrue(ArchiveLlm.negationOk("기준금리는 확정되었습니다", Collections.singletonList("기준금리 확정")));
+        respond(out("기준금리는 2.35% 가산 0.50% 로 확정되지 않았습니다", "S1"));
+        assertEquals("UNGROUNDED", llm.answer(EMP, Q, EXCLUDED, Collections.singletonList(src("MEMO~a", BODY))).reason);
     }
 
     @Test

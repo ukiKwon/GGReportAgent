@@ -65,6 +65,55 @@ public class ArchiveQueryIntentTest {
     }
 
     @Test
+    public void 기간_문장과_해석_한_줄과_조사() {
+        assertEquals("2025년(작년)", ArchiveQueryIntent.periodText("2025-01-01", "2025-12-31", "작년(2025)"));
+        assertEquals("2025년 상반기", ArchiveQueryIntent.periodText("2025-01-01", "2025-06-30", "2025년상반기"));
+        assertTrue(ArchiveQueryIntent.periodText("2023-01-01", "2025-12-31", "2023년·2025년").contains("한 구간으로 묶음"));
+        assertNull(ArchiveQueryIntent.periodText(null, null, null));
+        List<String> nm = Collections.singletonList("국민연금공단");
+        String minutes = ArchiveQueryIntent.interpretation(nm, 1, Collections.singletonList("MINUTES"), null, null, null, Collections.<String>emptyList(), false, false);
+        assertTrue(minutes, minutes.contains("이사회 회의록으로 이해하고 찾았습니다."));
+        String plan = ArchiveQueryIntent.interpretation(nm, 1, Collections.singletonList("PLAN"), null, null, null, Collections.<String>emptyList(), false, false);
+        assertTrue(plan, plan.contains("사업계획으로 이해하고"));
+        String memo = ArchiveQueryIntent.interpretation(nm, 1, Collections.singletonList("MEMO"), null, null, null, Collections.<String>emptyList(), false, false);
+        assertTrue(memo, memo.contains("담당자 메모로 이해하고"));
+        String sel = ArchiveQueryIntent.interpretation(nm, 1, Collections.singletonList("SELECTION"), "2025-01-01", "2025-12-31", "작년(2025)",
+                Collections.<String>emptyList(), false, false);
+        assertTrue(sel, sel.contains("2025년(작년)에 어느 은행과 금고 협약을 맺고 있었는지"));
+        assertEquals("는", ArchiveQueryIntent.eunNeun("서울특별시 노원구"));
+        assertEquals("은", ArchiveQueryIntent.eunNeun("국민연금공단"));
+    }
+
+    @Test
+    public void 이어받기는_기관_하나만_잇고_잘못된_값은_버린다() throws Exception {
+        ArchiveQueryIntent qi = withDict();
+        com.fasterxml.jackson.databind.ObjectMapper om = new com.fasterxml.jackson.databind.ObjectMapper();
+        com.fasterxml.jackson.databind.JsonNode one = om.readTree("{\"institution_ids\":[\"kuk-1\"],\"kinds\":[\"MEMO\",\"EVIL\"],"
+                + "\"date_from\":\"2025-01-01\",\"date_to\":\"2025-12-31\",\"period_label\":\"작년(2025)\"}");
+        ArchiveQueryIntent.Intent it = ArchiveQueryIntent.read("회의록은", TODAY, null, Collections.<InstNameMatcher.Row>emptyList());
+        it.kinds.clear();
+        List<String> dims = qi.inherit(it, one, Collections.singletonList("금리"), true);
+        assertEquals(Collections.singletonList("kuk-1"), it.instIds);
+        assertEquals(Collections.singleton("MEMO"), it.kinds);   // 이상한 종류는 버린다
+        assertTrue(dims.contains("institution") && dims.contains("kinds") && dims.contains("period") && dims.contains("terms"));
+        assertEquals(ArchiveQueryIntent.INHERIT, it.instSource);
+
+        com.fasterxml.jackson.databind.JsonNode two = om.readTree("{\"institution_ids\":[\"kuk-1\",\"kuk-2\"],\"date_from\":\"2025/01/01\"}");
+        ArchiveQueryIntent.Intent it2 = ArchiveQueryIntent.read("그럼", TODAY, null, Collections.<InstNameMatcher.Row>emptyList());
+        assertTrue("기관 2곳이던 앞 해석은 잇지 않고 틀린 날짜는 버린다", qi.inherit(it2, two, null, true).isEmpty());
+        assertTrue(it2.instIds.isEmpty());
+    }
+
+    @Test
+    public void 줄임말은_후보_안에서만_정식_이름_일부로_앞에_둔다() {
+        ArchiveQueryIntent qi = withDict();
+        java.util.Set<String> within = new java.util.HashSet<String>(Arrays.asList("kuk-1", "kuk-2"));
+        assertEquals(Collections.singleton("kuk-1"), qi.partialNameHits(Collections.singletonList("국민연금"), within));
+        assertTrue("2자 낱말은 쓰지 않는다", qi.partialNameHits(Collections.singletonList("국민"), within).isEmpty());
+        assertTrue(qi.partialNameHits(Collections.singletonList("국민연금"), Collections.singleton("kuk-2")).isEmpty());   // 후보 밖은 앞으로 두지 않는다
+    }
+
+    @Test
     public void 후속_답으로_기관이_정해지면_질문에서_종류와_기간만_읽고_기관은_그_id로_채운다() {
         ArchiveQueryIntent.Intent it = withDict().readWithInstitution("국민연금공단 작년 금고 선정 결과", TODAY, "kuk-2");
         assertEquals(Collections.singletonList("kuk-2"), it.instIds);
@@ -250,5 +299,55 @@ public class ArchiveQueryIntentTest {
         assertFalse(stored.contains("한국부동산원"));
         assertFalse(stored.contains("금고"));
         assertEquals("한국부동산원", ((java.util.Map<?, ?>) ((java.util.List<?>) it.view().get("institutions")).get(0)).get("institution_name"));
+    }
+
+    @Test
+    public void 서술어는_순위_낱말이_아니다_바뀌었나_정해졌나_됐나_바뀌었는지() {
+        String q = "한국부동산원 가산금리 바뀌었나 정해졌나 됐나 바뀌었는지";
+        ArchiveQueryIntent.Intent it = read(q);
+        assertEquals(Collections.singletonList("가산금리"), ArchiveQueryIntent.residual(ArchiveText.tokens(q), it));
+        assertTrue(ArchiveText.isPredicate("바뀌었나"));
+        assertTrue(ArchiveText.isPredicate("됐나"));
+        assertTrue(ArchiveText.isPredicate("바뀌었는지"));
+        assertFalse("내용어는 서술어가 아니다", ArchiveText.isPredicate("가산금리"));
+        assertFalse(ArchiveText.isPredicate("회의록"));
+    }
+
+    @Test
+    public void 그_전_회차_지난번_직전_회차는_기간이_아니라_직전_회차이고_순위_낱말이_아니다() {
+        for (String q : new String[]{"한국부동산원 그 전 회차는 어땠어", "한국부동산원 직전 회차 바뀌었나", "한국부동산원 지난번 가산금리 정해졌나"}) {
+            ArchiveQueryIntent.Intent it = read(q);
+            assertTrue(q, it.prevRound);
+            assertNull(q, it.from);
+            assertEquals(ArchiveQueryIntent.NONE, it.periodSource);
+            List<String> rest = ArchiveQueryIntent.residual(ArchiveText.tokens(q), it);
+            assertTrue(q + " -> " + rest, rest.isEmpty() || rest.equals(Collections.singletonList("가산금리")));
+        }
+        assertFalse(read("한국부동산원 작년 금고 선정").prevRound);
+        String line = ArchiveQueryIntent.interpretation(Collections.singletonList("한국부동산원"), 1, Collections.<String>emptyList(), null, null, null,
+                Collections.singletonList("가산금리"), false, false, true);
+        assertTrue(line, line.contains("직전 회차로 이해하고 찾았습니다."));
+        assertTrue(line, line.contains("'가산금리' 관련"));
+        assertEquals(Boolean.TRUE, read("지난번 약정").view().get("prev_round"));
+    }
+
+    @Test
+    public void 종류_낱말은_띄어쓴_글에서_찾는다_낱말_사이를_건너_붙은_글자는_종류가_아니다() {
+        assertTrue("금리 조건에는 종류가 없다", read("한국부동산원 금리 조건").kinds.isEmpty());
+        assertTrue("'이 사회' 는 이사회가 아니다", read("한국부동산원 이 사회 환원 금리").kinds.isEmpty());
+        assertEquals(new LinkedHashSet<String>(Collections.singletonList("MINUTES")), read("한국부동산원 이사회 금리").kinds);
+    }
+
+    @Test
+    public void 후속_질문에_내용어가_없고_지시어_시점어_서술어뿐이면_앞_낱말도_잇는다() throws Exception {
+        ArchiveQueryIntent qi = withDict();
+        com.fasterxml.jackson.databind.JsonNode st = new com.fasterxml.jackson.databind.ObjectMapper()
+                .readTree("{\"institution_ids\":[\"kuk-1\"]}");
+        String q = "그 전 회차는 어땠나 바뀌었나";
+        ArchiveQueryIntent.Intent it = ArchiveQueryIntent.read(q, TODAY, null, Collections.<InstNameMatcher.Row>emptyList());
+        boolean shortFollow = ArchiveQueryIntent.residual(ArchiveText.tokens(q), it).isEmpty();
+        assertTrue(shortFollow);
+        List<String> dims = qi.inherit(it, st, Collections.singletonList("가산금리"), shortFollow);
+        assertTrue(dims.toString(), dims.contains("institution") && dims.contains("terms"));
     }
 }

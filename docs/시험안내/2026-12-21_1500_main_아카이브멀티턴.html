@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>기관 아카이브 멀티턴 시험 안내</title>
+<style>body{font:14px/1.6 "맑은 고딕",sans-serif;margin:24px;max-width:1100px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:6px 8px;vertical-align:top}th{background:#f0efeb;text-align:center}td.chk{width:56px;text-align:center}.tag{border:1px solid #1f7a3a;color:#1f7a3a;font-size:11px;padding:1px 6px;margin-right:4px}.r{border-color:#a15c00;color:#a15c00}</style></head><body>
+<h1>기관 아카이브 검색 멀티턴·이력 확인 시험 안내</h1>
+<p>main 세션 · 2026-12-21 · 설정: <code>ggreport.archive.enabled=true</code>, <code>require-verified=false</code> · 8080 <span class="tag r">재기동</span>(서버 바뀜) <span class="tag">Ctrl+F5</span>(화면)</p>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>영업 1655734 → 공통 도구 › 검색·AI › 기관 아카이브 검색</td><td>"작년 금고 선정 결과"</td><td>'어느 기관인가요?'와 후보 버튼(내가 최근 물은 기관·볼 수 있는 제안 건이 있는 기관 먼저). 보조 문장 '목록에 없으면…'. 칩에 '(찾지 못함)' 없음</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 화면</td><td>후보 하나 선택</td><td>해석 한 줄 '○○ · 작년에 어느 은행과 금고 협약을 맺고 있었는지로 이해하고 찾았습니다', '2023년 시작 약정 · 작년에도 유효'. 안내 문장 중복 없음</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>새 대화</td><td>"가산금리가 왜 바뀌었나" → 기관 선택</td><td>기관을 되묻고, 진행 중 제안이 있는 기관은 '알림' 글자가 붙은 알림 + 메모 발췌. 이력이 전혀 없는 기관은 '○○에서 답할 기록을 찾지 못했습니다.'(출처·AI 0건)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>같은 대화(30분 안)</td><td>"그 전 회차는?"</td><td>앞 기관·'가산금리'를 이어받고 '(앞 질문)' 칩, 해석 한 줄에 '직전 회차로 이해'. '바뀌었나' 같은 낱말은 칩에 없음</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>전산(4482971)·디자이너로 로그인</td><td>"한국부동산원 가산금리가 왜 바뀌었나", 회의록 질문</td><td>'○○에서 답할 기록을 찾지 못했습니다.'만 나오고 답 문장·출처 칩 없음</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>(시연 PC 적재 뒤) 터미널</td><td><code>python kgi-ggreport-web/tools/demo/seed_demo_progress.py --inst "한국부동산원" --end stop --dry-run</code> → 이상 없으면 <code>--yes</code></td><td>목록 출력 뒤 중단. 제안 준비이력에서 '중단'으로 보이고 아카이브에서 '진행 중인 제안이 있습니다' 알림이 사라짐. <b>메모·회의록 적재를 먼저 끝낼 것</b></td><td class="chk"><input type="checkbox"></td></tr></table></body></html>
