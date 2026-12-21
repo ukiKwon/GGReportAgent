@@ -25,7 +25,7 @@
   // LLM_OFF(운영이 AI 를 일부러 꺼 둔 상태)만 주황 없는 기본 띠(plain) — 늘 꺼진 상태를 고장처럼 보이게 하지 않는다(사용자 12-21 R5-OFF=B).
   const NO_AI = { head: 'AI 답 없음', text: 'AI 답을 받지 못해 기록 발췌로 답했습니다.' };
   const AI_STATUS = {
-    LLM_OFF: { head: NO_AI.head, text: NO_AI.text, plain: true },
+    LLM_OFF: { head: 'AI 꺼짐', text: 'AI 답 기능이 꺼져 있어 기록 발췌로 답했습니다.', plain: true },
     LLM_UNREACHABLE: NO_AI,
     LLM_MODEL_MISSING: NO_AI,
     LLM_MODEL_DENIED: NO_AI,
@@ -808,12 +808,15 @@
   function loadPresets(button) {
     if (!S || !serverOk()) return Promise.resolve();
     const st = S;
-    return api('GET', '/archive/presets', button).then(function (r) {
+    if (st.preLoading) return st.preLoading;   // 응답 전에 mount·새 대화가 겹쳐도 같은 요청을 쓴다(중복 호출 → 429 방지)
+    st.preLoading = api('GET', '/archive/presets', button).then(function (r) {
+      st.preLoading = null;
       if (S !== st) return;
       st.offPre = r.status === 404;
       st.presets = r.ok && r.data && Array.isArray(r.data.items) ? r.data.items : [];
       if (!settleOff(st)) paintPresets();
     });
+    return st.preLoading;
   }
 
   function closeSide() {

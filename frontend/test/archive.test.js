@@ -178,10 +178,12 @@ test('aiStatus: AI 실패 4종 + AI 못 씀 4종만 상단 띠 문구, DEMO_HIDD
   assert.strictEqual(archive.aiStatus('LLM_TIMEOUT').text, 'AI 답이 늦어 기록에서 그대로 옮긴 답을 보여 드립니다. 잠시 뒤 같은 질문을 다시 해 보세요.');
   assert.strictEqual(archive.aiStatus('LLM_ERROR').head, 'AI 연결 오류');
   assert.strictEqual(archive.aiStatus('UNGROUNDED').head, 'AI 답 보류');
-  ['LLM_OFF', 'LLM_UNREACHABLE', 'LLM_MODEL_MISSING', 'LLM_MODEL_DENIED'].forEach(function (c) {
+  ['LLM_UNREACHABLE', 'LLM_MODEL_MISSING', 'LLM_MODEL_DENIED'].forEach(function (c) {
     assert.strictEqual(archive.aiStatusHtml(c), '<b>AI 답 없음</b> — AI 답을 받지 못해 기록 발췌로 답했습니다.', c);
     assert.ok(archive.aiStatusHtml(c).indexOf('관리자') < 0, '관리자 문의 문구 없음');
   });
+  assert.strictEqual(archive.aiStatusHtml('LLM_OFF'), '<b>AI 꺼짐</b> — AI 답 기능이 꺼져 있어 기록 발췌로 답했습니다.');
+  assert.ok(archive.aiStatusHtml('LLM_OFF').indexOf('받지 못해') < 0 && archive.aiStatusHtml('LLM_OFF').indexOf('관리자') < 0);
   assert.strictEqual(archive.aiStatus('LLM_OFF').plain, true);
   ['LLM_UNREACHABLE', 'LLM_MODEL_MISSING', 'LLM_MODEL_DENIED', 'LLM_BUSY', 'LLM_TIMEOUT', 'LLM_ERROR', 'UNGROUNDED'].forEach(function (c) { assert.ok(!archive.aiStatus(c).plain, c); });
   ['DEMO_HIDDEN', '', null, undefined, '__proto__', 'constructor'].forEach(function (c) { assert.strictEqual(archive.aiStatus(c), null, String(c)); });
@@ -823,6 +825,50 @@ test('정상(200): 질문 기록·예시 질문이 보이고 입력칸이 켜져
   assert.ok(s.els['ar-presets'].innerHTML.indexOf('작년 선정 결과') >= 0 && s.els['ar-presets'].hidden === false);
   assert.ok(s.els['ar-log'].innerHTML.indexOf('아직 질문이 없습니다.') >= 0);
   assert.strictEqual(s.els['ar-input'].disabled, false);
+});
+
+test('예시 질문 중복 호출 방지(P3-3): 응답 전에 mount 를 두 번 불러도 GET /archive/presets 는 한 번만 나간다', async function () {
+  const s = loadScreen({ [Q]: HIST_OK, [P]: PRE_OK });
+  s.ar.mount(); s.ar.mount(); await flush();
+  const n = function () { return s.calls.filter(function (c) { return c.method === 'GET' && c.url === '/archive/presets'; }).length; };
+  assert.strictEqual(n(), 1);
+  assert.ok(s.els['ar-presets'].innerHTML.indexOf('작년 선정 결과') >= 0);
+  s.ar.unmount(); s.ar.mount(); await flush();   // 이미 받아 둔 뒤의 재마운트는 다시 부르지 않는다(기존 동작)
+  assert.strictEqual(n(), 1);
+});
+
+test('예시 질문 429 뒤 재시도(P3-3): 첫 응답이 429 면 다음 mount 에서 다시 불러 예시가 보인다', async function () {
+  let k = 0;
+  const s = loadScreen({ [Q]: HIST_OK, [P]: function () { k += 1; return k === 1 ? { status: 429, data: null } : PRE_OK; } });
+  const n = function () { return s.calls.filter(function (c) { return c.method === 'GET' && c.url === '/archive/presets'; }).length; };
+  s.ar.mount(); await flush();
+  assert.strictEqual(n(), 1);
+  s.ar.unmount(); s.ar.mount(); await flush();
+  assert.strictEqual(n(), 2);
+  assert.ok(s.els['ar-presets'].innerHTML.indexOf('작년 선정 결과') >= 0);
+});
+
+test('예시 질문 중복 호출 방지(P3-3): 첫 응답 전에 [새 대화]를 눌러도 GET /archive/presets 는 한 번만 나간다', async function () {
+  const s = loadScreen({ [Q]: HIST_OK, [P]: PRE_OK });
+  let click = null;
+  s.els['ar-app'].addEventListener = function (t, fn) { if (t === 'click') click = fn; };   // 클릭 배선을 붙잡는다
+  s.ar.mount();
+  assert.ok(click, '클릭 배선이 있어야 한다');
+  const target = { closest: function (sel) { return sel === '[data-act]' ? { getAttribute: function () { return 'new'; } } : null; } };
+  click({ target: target });   // 응답이 오기 전에 [새 대화]
+  await flush();
+  const n = s.calls.filter(function (c) { return c.method === 'GET' && c.url === '/archive/presets'; }).length;
+  assert.strictEqual(n, 1);
+});
+
+test('예시 질문(P3-3): 응답 전에 사번이 바뀌어 mount 하면 새 사번으로 다시 불러 2회, 오류 없이 예시가 보인다', async function () {
+  const s = loadScreen({ [Q]: HIST_OK, [P]: PRE_OK });
+  s.ar.mount();
+  s.env.emp = 'E2';
+  s.ar.mount(); await flush();
+  const n = s.calls.filter(function (c) { return c.method === 'GET' && c.url === '/archive/presets'; }).length;
+  assert.strictEqual(n, 2);
+  assert.ok(s.els['ar-presets'].innerHTML.indexOf('작년 선정 결과') >= 0);
 });
 
 test('쓸 수 없음 → 복귀: 탭을 옮겼다 돌아와(재마운트) 둘 다 200 이면 정상 화면으로 돌아온다', async function () {
