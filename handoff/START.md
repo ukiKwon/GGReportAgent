@@ -1,7 +1,7 @@
 ## 2026-12-21(월) 밤 main — 12-23 시연 데이터 적재 완료 (가장 먼저 읽기)
 - 이 PC DB에 대리 G(1655734) 공공기관 10곳 적재: 사전준비 1~7 완료 5곳(국민연금·도로교통·연구재단·서울교통·인천), 제안서 작성·제출 3곳(도로교통·인천·서울교통), 서울교통 협약 완료, 인천 탈락(신한은행 지정 — 첨부 글자검색 간접 근거), 미참여 5곳(부동산원·해양·디자인·경기상권·섬진흥원)은 위원회·PT '대상 아님'. 근거·절차: NEXT 222, seed_demo_progress.py 머리 설명, handoff/agents/backend-dev-write 12-21 보고, data-auditor a82016fd(인천·서울 선정 확인).
 - 사용자가 터미널에서 할 일: ①`mysql -u … -p --default-character-set=utf8mb4 ggreportdb < kgi-ggreport-web/tools/demo/seed_fix_check_dates.sql`(팀장 확인일을 제출일로) ②관리자 계정 `…/seed_admin_account.sql` 후 `inst_pack_load.py --admin 9100001 …`(사업계획 13건). 결재 건너뛰기 설정(approval-skip)은 시드 후 끄고 재기동.
-- **푸시 완료(12-21 밤)**: 시연 커밋(c7536f67)을 원격 최신(4d418eb2) 위에 이어 붙여 푸시. 로컬 kgi-report-web-dev 에는 같은 내용의 6f5626a5·20513369 와 미푸시 아카이브 커밋(d77be3d3 등)이 있어 아카이브 세션이 `git pull --rebase` 때 시연 커밋 중복·충돌(archive.js 등)을 풀어야 한다. 다른 개발 PC에서는 `git pull` 후 이어서 작업.
+- **푸시 완료(12-21 밤)**: 시연 커밋을 원격 kgi-report-web-dev 에 올림(4ad8da93). 로컬에만 있던 아카이브 미푸시 커밋 5개(d77be3d3·25de5ef0·0139a1c7·ba4dcf61·2dbc4f8e·bc233e4b 포함)는 원격 브랜치 `backup/archive-local-12-21`에 보존 — 원격 archive 수정(4d418eb2 등)과 archive.js·archive.test.js·ArchiveLlm.java·기관 아카이브 검색.md·design_history 가 충돌하므로 아카이브 세션이 이 브랜치를 kgi-report-web-dev 에 합칠 때 충돌을 푼다. 다른 개발 PC: `git pull` 후 이어서.
 - 시험: docs/시험안내/2026-12-21_2000_main_시연데이터_대리G.html. 시연 PC 재현은 같은 도구 순서(백업→inst_pack_load→seed P2..P10/--end).
 - 남음: 서울교통·섬진흥원 공고문 확보(사용자 내려받기), 국민연금·연구재단 공고 전 칸 정책 확인, README_archive_demo.md 갱신(예시 질문 3개 교체), 8080 불안정 시 IntelliJ 오류 로그, 12-22 시연 PC 리허설(C1~C14).
 
