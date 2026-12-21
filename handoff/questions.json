@@ -13193,8 +13193,9 @@
       "summary": "'서버 답 먼저, AI 문장 나중에 덧붙이기' 채택 여부",
       "askedAt": "2026-12-21",
       "source": "manual-backfill",
-      "status": "open",
-      "note": "2.4b 실측이 120초 넘을 때만 다시 묻기"
+      "status": "answered",
+      "note": "2.4b 실측이 120초 넘을 때만 다시 묻기",
+      "answer": "사용자 위임 12-22 — 2.4b 느리면 서버 답 먼저 채택(오늘할일 세션 구현 중)"
     },
     {
       "id": "Q-2026-12-21-endstop",
@@ -13219,32 +13220,36 @@
       "summary": "한국도로교통공단 발표(PT) 날짜",
       "askedAt": "2026-12-21",
       "source": "manual-backfill",
-      "status": "answered",
-      "answer": "공고 단일 입찰 유찰 뒤 검색 안 됨 → 입찰공고 마감(10-20) 이후 한 달 안의 값으로 정함: 2026-11-10 10:00, 과거라 완료 처리(사용자 12-21 밤)"
+      "status": "done",
+      "answer": "공고 단일 입찰 유찰 뒤 검색 안 됨 → 입찰공고 마감(10-20) 이후 한 달 안의 값으로 정함: 2026-11-10 10:00, 과거라 완료 처리(사용자 12-21 밤)",
+      "appliedRef": "7f66bf7a"
     },
     {
       "id": "Q-2026-12-21-q8-notice",
       "summary": "공고 전 건의 공고 확인 칸 처리",
       "askedAt": "2026-12-21",
       "source": "manual-backfill",
-      "status": "open",
-      "note": "12-22 합격표 대조 때"
+      "status": "answered",
+      "note": "12-22 합격표 대조 때",
+      "answer": "사용자 위임 12-22 — 권장 ⓐ로 진행"
     },
     {
       "id": "Q-2026-12-21-q10-overdue",
       "summary": "42곳 '지남' 표시",
       "askedAt": "2026-12-21",
       "source": "manual-backfill",
-      "status": "open",
-      "note": "12-22 합격표 대조 때"
+      "status": "answered",
+      "note": "12-22 합격표 대조 때",
+      "answer": "사용자 위임 12-22 — 권장 ⓐ로 진행"
     },
     {
       "id": "Q-2026-12-21-q11-kidp",
       "summary": "한국디자인진흥원 '협약 완료(당행)' 오기 여부",
       "askedAt": "2026-12-21",
       "source": "manual-backfill",
-      "status": "answered",
-      "answer": "오류 맞음 — 한국디자인진흥원은 신한은행 선정(사용자 12-21 밤, 다른 세션에서 받음). kidp.json 반영은 오늘 할일 세션"
+      "status": "done",
+      "answer": "오류 맞음 — 한국디자인진흥원은 신한은행 선정(사용자 12-21 밤, 다른 세션에서 받음). kidp.json 반영은 오늘 할일 세션",
+      "appliedRef": "e44b5685"
     },
     {
       "id": "Q-2026-12-21-cowrite-master",
@@ -13269,6 +13274,22 @@
       "source": "manual-backfill",
       "status": "answered",
       "answer": "ⓑ 정해 둔 시간이 지나면 자동 해제. 단 공동작성이면 한 사람이 잡아도 다른 사람 작업이 되어야 하지 않냐는 문제 제기"
+    },
+    {
+      "id": "Q-2026-12-22-cowrite-winserver",
+      "summary": "[공동작성] 운영용 상시 윈도우 서버/VM 요청 가능 여부(OnlyOffice 운영 조건)",
+      "askedAt": "2026-12-22",
+      "source": "manual-backfill",
+      "status": "hold",
+      "answer": "시연 뒤 모니터링 세션이 외부 자원 질문과 함께 묻는다"
+    },
+    {
+      "id": "Q-2026-12-22-g2b-later",
+      "summary": "[오늘할일] 나라장터 낙찰정보 조회 키(조달청 서비스 미등록 403) 처리",
+      "askedAt": "2026-12-22",
+      "source": "manual-backfill",
+      "status": "answered",
+      "answer": "사용자 위임 12-22 — 시연에서는 빼고 시연 뒤 활용신청(NEXT 227)"
     }
   ]
 }
