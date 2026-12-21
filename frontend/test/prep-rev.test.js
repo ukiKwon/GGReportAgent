@@ -45,7 +45,7 @@ test('revActions: 5·6·7단계 확정본 지정/해제는 담당자, T3 는 기
 
 test('revLabel: rev_no>1 일 때만 v번호', () => {
   assert.strictEqual(prep.revLabel(row({ rev_no: 1 })), '');
-  assert.strictEqual(prep.revLabel(row({ rev_no: 3 })), 'v3');
+  assert.strictEqual(prep.revLabel(row({ rev_no: 3 })), '2번 고침');
   assert.strictEqual(prep.revLabel({}), '');
 });
 
@@ -60,6 +60,18 @@ test('revNext: REV_STALE → ask(force 재전송), 재전송에서 또 REV_STALE
   assert.strictEqual(prep.revNext(409, d, true).kind, 'stale');
 });
 
+test('revNext: 서버 응답 본문 그대로({detail:{…}} → req 가 e.detail 로 넘김)에서 REV_STALE 은 ask', () => {
+  const body = JSON.parse('{"detail":{"code":"REV_STALE","message":"내가 받은 판보다 더 새 판이 올라와 있습니다.","latest_rev":3,"uploaded_by_name":"대리 G","uploaded_at":"2026-12-22T01:30:00+09:00"}}');
+  const e = { status: 409, detail: body && body.detail };   // req(): e.status = r.status, e.detail = j.detail
+  assert.deepStrictEqual(prep.revNext(e.status, e.detail, false), { kind: 'ask', name: '대리 G', latest: 3 });
+  assert.ok(prep.revStaleHtml('대리 G', 3).indexOf('rev-stale-go') > 0, '확인 팝업 본문에 [새 판으로 올리기]');
+});
+
+test('배선(소스): 새 판 올리기는 보던 단계를 붙들고, REV_STALE 팝업은 상세를 그린 뒤 마지막에 연다', () => {
+  assert.ok(/S\.uploading = kind; S\.busy = true;\s*S\.stepAuto = false;/.test(SRC), '단계 고정(stepAuto=false)');
+  assert.ok(/nx\.kind === 'ask'\) \{ S\.revPend = [^}]*\}; paintCase\(\); openRevStale\(/.test(SRC), 'paintCase 뒤 openRevStale');
+});
+
 test('revNext: ATTACH_IN_USE·ATTACH_NOT_ELIGIBLE·STATE_CHANGED·FEATURE_OFF·그 밖', () => {
   assert.strictEqual(prep.revNext(409, { code: 'ATTACH_IN_USE' }, false).kind, 'inuse');
   assert.strictEqual(prep.revNext(409, { code: 'ATTACH_NOT_ELIGIBLE' }, false).kind, 'notEligible');
@@ -69,9 +81,9 @@ test('revNext: ATTACH_IN_USE·ATTACH_NOT_ELIGIBLE·STATE_CHANGED·FEATURE_OFF·�
   assert.strictEqual(prep.revNext(413, { code: 'FILE_TOO_LARGE' }, false).kind, 'other');
 });
 
-test('revStaleAsk 문구: 사용자가 정한 문장 그대로', () => {
+test('revStaleAsk 문구: 사용자 12-22 구어체 문장', () => {
   const t = prep.T.revStaleAsk('김철수', 4);
-  assert.ok(t.indexOf('김철수님이 v4을(를) 먼저 올렸습니다. 내 파일을 그 위 새 판으로 올릴까요?') === 0);
+  assert.ok(t.indexOf('김철수님이 고친 파일을 먼저 올렸습니다. 그래도 내 파일을 올릴까요?') === 0);
   assert.ok(t.indexOf('Word [검토→비교→결합]') > 0);
 });
 
@@ -83,7 +95,7 @@ test('confirmedUrl: T3 는 기존 주소, 5·6·7단계는 attachments/{id}/conf
 test('filesHtml: 판 단추·v표시는 rev_no 가 있을 때만, 없으면 이전 모양 그대로', () => {
   const m = (rows, o) => Object.assign({ rows: rows, viewer: VW, meEmp: '1', role: '영업팀', stateCd: 'IN_PROGRESS', task: 'FIN_DOC' }, o || {});
   const on = prep.filesHtml(m([row({ rev_no: 2 })]));
-  assert.ok(on.indexOf('data-act="rev-new"') >= 0 && on.indexOf('data-act="rev-hist"') >= 0 && on.indexOf('>v2<') >= 0);
+  assert.ok(on.indexOf('data-act="rev-new"') >= 0 && on.indexOf('data-act="rev-hist"') >= 0 && on.indexOf('>1번 고침<') >= 0);
   assert.ok(on.indexOf('data-act="setconfirm"') >= 0);
   const off = prep.filesHtml(m([row({ rev_no: undefined })]));
   assert.ok(off.indexOf('rev-new') < 0 && off.indexOf('rev-hist') < 0 && off.indexOf('setconfirm') < 0);
@@ -95,8 +107,8 @@ test('filesHtml: 판 단추·v표시는 rev_no 가 있을 때만, 없으면 이�
 
 test('revHistHtml: 행마다 v번호·올린 사람·[내려받기](판 attach_id), 비면 빈 문구', () => {
   const h = prep.revHistHtml('ok', [row({ attach_id: 22, rev_no: 2 }), row({ attach_id: 11, rev_no: 1 })], '자료.docx');
-  assert.ok(h.indexOf('판 이력 — 자료.docx') >= 0 && h.indexOf('data-attach="22"') >= 0 && h.indexOf('data-attach="11"') >= 0 && h.indexOf('홍길동') >= 0);
-  assert.ok(prep.revHistHtml('ok', [], 'x').indexOf('판 이력이 없습니다.') >= 0);
+  assert.ok(h.indexOf('지금까지 올린 파일 — 자료.docx') >= 0 && h.indexOf('data-attach="22"') >= 0 && h.indexOf('data-attach="11"') >= 0 && h.indexOf('홍길동') >= 0);
+  assert.ok(prep.revHistHtml('ok', [], 'x').indexOf('아직 올린 파일이 없습니다.') >= 0);
   assert.ok(prep.revHistHtml('err', [], 'x').indexOf('불러오지 못했습니다') >= 0);
 });
 
@@ -122,7 +134,7 @@ test('revNext: 404 FEATURE_OFF 는 새 판·확정본 지정/해제 모두 off �
 });
 
 test('문구 사전: 새 판 올리기 꺼짐 안내', () => {
-  assert.strictEqual(prep.T.errRevOff, '지금은 새 판 올리기를 쓸 수 없습니다.');
+  assert.strictEqual(prep.T.errRevOff, '지금은 고친 파일을 올릴 수 없습니다.');
 });
 
 test('배선(소스): 새 판 FEATURE_OFF 는 띠 안내 + 숨김, 확정본 지정/해제는 offHide 로 조용히 숨김', () => {

@@ -142,23 +142,24 @@
     okClearConfirmed: function (f) { return '\'' + f + '\'의 확정본 지정을 해제했습니다.'; },
     okVoid: function (f) { return '\'' + f + '\' 파일을 삭제했습니다.'; },
     // 함께 작성(판 이력, 12-22) — 4단계 T3·5단계 FIN_DOC·6단계 BIZ_DOC·7단계 BOARD_ADD
-    revNew: '새 판 올리기',
-    revHist: '판 이력',
-    revHistTitle: function (name) { return '판 이력 — ' + name; },
-    revHistLoading: '판 이력을 불러오는 중…',
-    revHistErr: '판 이력을 불러오지 못했습니다. 닫고 다시 여세요.',
-    revHistEmpty: '판 이력이 없습니다.',
-    revStaleTitle: '더 새 판이 올라와 있습니다',
-    revStaleGo: '그 위 새 판으로 올리기',
+    revNew: '고친 파일 올리기',
+    revHist: '이전 파일 보기',
+    revHistTitle: function (name) { return '지금까지 올린 파일 — ' + name; },
+    revHistLoading: '올린 파일 목록을 불러오는 중…',
+    revHistErr: '올린 파일 목록을 불러오지 못했습니다. 닫고 다시 여세요.',
+    revHistEmpty: '아직 올린 파일이 없습니다.',
+    revStaleTitle: '다른 분이 먼저 고친 파일을 올렸습니다',
+    revStaleGo: '내 파일 올리기',
     revStaleAsk: function (name, latest) {
-      return (name || '다른 담당자') + '님이 v' + latest + '을(를) 먼저 올렸습니다. 내 파일을 그 위 새 판으로 올릴까요? (두 판을 Word [검토→비교→결합]으로 합친 뒤 올리면 안전합니다)';
+      const who = name || '다른 담당자';
+      return who + '님이 고친 파일을 먼저 올렸습니다. 그래도 내 파일을 올릴까요? ' + who + '님 파일은 [이전 파일 보기]에 남습니다. 두 사람이 고친 내용을 모두 살리려면 Word [검토→비교→결합]으로 합친 파일을 올리세요.';
     },
-    okRev: function (f, no) { return '\'' + f + '\' 파일을 ' + (no ? 'v' + no + ' ' : '') + '새 판으로 올렸습니다.'; },
+    okRev: function (f, no) { return '\'' + f + '\' 파일을 올렸습니다' + (Number(no) > 1 ? '(' + (Number(no) - 1) + '번 고침)' : '') + '. 이전 파일은 [이전 파일 보기]에 있습니다.'; },
     okSetDocConfirmed: function (f) { return '\'' + f + '\' 파일을 확정본으로 지정했습니다.'; },
-    errRevInUse: '확정본으로 지정한 파일에는 새 판을 올릴 수 없습니다. 먼저 [확정본 해제]를 하세요.',
-    errRevOff: '지금은 새 판 올리기를 쓸 수 없습니다.',
-    errRevNotEligible:'이 파일에는 새 판을 올릴 수 없습니다. 목록을 다시 불러왔습니다.',
-    errRevStale: '그사이 더 새 판이 올라왔습니다. 목록을 다시 불러왔으니 확인한 뒤 다시 하세요.',
+    errRevInUse: '확정본으로 지정한 파일에는 고친 파일을 올릴 수 없습니다. 먼저 [확정본 해제]를 하세요.',
+    errRevOff: '지금은 고친 파일을 올릴 수 없습니다.',
+    errRevNotEligible:'이 파일에는 고친 파일을 올릴 수 없습니다. 목록을 다시 불러왔습니다.',
+    errRevStale: '그사이 다른 분이 고친 파일을 또 올렸습니다. 목록을 다시 불러왔으니 확인한 뒤 다시 올리세요.',
     warnTail: ' 필요 없는 정보면 그 부분을 지운 파일을 다시 올리고, 이 파일은 삭제하세요.',
     // 입찰 없음 알림(NEXT 98-1, design 11-19 6장). 날짜·기록자는 서버 값만, 새 부서 이름은 '영업부서'
     nbFact: '이 기관의 이번 회차 입찰 공고 상태는 \'입찰 없음(연장·지정)\'입니다',
@@ -683,7 +684,7 @@
   // 판 표시 — rev_no 가 1보다 클 때만 'v2' 꼴, 아니면 ''.
   prep.revLabel = function (row) {
     const n = Number(row && row.rev_no);
-    return n > 1 ? 'v' + n : '';
+    return n > 1 ? (n - 1) + '번 고침' : '';
   };
   // o: { locked, off, ended } → { newRev, history, setConfirmed, clearConfirmed }
   // setConfirmed·clearConfirmed 는 5·6·7단계(T3 아님)용 — T3 는 기존 attachActions 가 정한다.
@@ -731,11 +732,13 @@
     else if (st === 'err') body = '<p class="wf-empty">' + esc(T.revHistErr) + '</p>';
     else if (!list.length) body = '<p class="wf-empty">' + esc(T.revHistEmpty) + '</p>';
     else {
-      body = '<div class="tm-tbl-wrap"><table class="ad-table pp-ftbl"><thead><tr><th scope="col">판</th><th scope="col">올린 사람</th><th scope="col">올린 시각</th><th scope="col"><span class="sr-only">동작</span></th></tr></thead><tbody>' +
+      body = '<div class="tm-tbl-wrap"><table class="ad-table pp-ftbl"><thead><tr><th scope="col">순서</th><th scope="col">올린 사람</th><th scope="col">올린 시각</th><th scope="col"><span class="sr-only">동작</span></th></tr></thead><tbody>' +
         list.map(function (r) {
           const who = r.uploaded_by && r.uploaded_by.name ? r.uploaded_by.name : '';
-          return '<tr><td>v' + esc(str(r.rev_no)) + '</td><td>' + esc(who) + '</td><td><span class="pp-fsize">' + esc(prep.stamp(r.uploaded_at)) + '</span></td>' +
-            '<td><button type="button" data-act="rev-dl" data-attach="' + esc(str(r.attach_id)) + '" aria-label="v' + esc(str(r.rev_no)) + ' 내려받기">내려받기</button></td></tr>';
+          const no = Number(r.rev_no);
+          const lab = no > 1 ? (no - 1) + '번 고침' : '처음 올림';
+          return '<tr><td>' + esc(lab) + '</td><td>' + esc(who) + '</td><td><span class="pp-fsize">' + esc(prep.stamp(r.uploaded_at)) + '</span></td>' +
+            '<td><button type="button" data-act="rev-dl" data-attach="' + esc(str(r.attach_id)) + '" aria-label="\'' + esc(lab) + '\' 파일 내려받기">내려받기</button></td></tr>';
         }).join('') + '</tbody></table></div>';
     }
     return '<div class="modal-box tm-modal-box" id="pp-rev" role="dialog" aria-modal="true" aria-labelledby="pp-rev-t">' +
@@ -3736,6 +3739,7 @@
     form.append('file', f, f.name);
     Object.keys(fl).forEach(function (k) { form.append(k, fl[k]); });
     S.uploading = kind; S.busy = true;
+    S.stepAuto = false;   // 보던 단계를 붙든다 — 오류 뒤 상세·표 줄을 다시 받아도 '지금 할 단계'(자동)로 되돌아가지 않게(12-22 실측: 6단계 → 5단계)
     setPerr('');
     paintCase();
     req('POST', base(id) + '/attachments', undefined, ui('prep_detail', 'attach_rev'), form).then(function (res) {
@@ -3747,7 +3751,7 @@
     }).catch(function (e) {
       S.uploading = false; S.busy = false;
       const nx = prep.revNext(e && e.status, e && e.detail, force);
-      if (nx.kind === 'ask') { S.revPend = { file: f, of: of, base: baseRev, kind: kind }; openRevStale(nx.name, nx.latest); paintCase(); return; }
+      if (nx.kind === 'ask') { S.revPend = { file: f, of: of, base: baseRev, kind: kind }; paintCase(); openRevStale(nx.name, nx.latest); return; }   // 상세를 먼저 그리고 팝업을 마지막에 연다(그리기·포커스 복원이 팝업을 건드리지 않게)
       S.revPend = null;
       if (nx.kind === 'off') { S.revOff = true; paintCase(); setPerr(T.errRevOff); return; }   // 판 단추를 숨기고, 고른 파일이 올라가지 않았음을 띠로 알린다
       if (nx.kind === 'inuse') { setPerr(T.errRevInUse); loadDetail(id); return; }
