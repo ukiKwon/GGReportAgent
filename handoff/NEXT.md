@@ -1116,7 +1116,7 @@
 
 ### 222. 12-23 시연 — 대리 G(1655734) 제안 준비 현황 2026 건 10곳+·지연 0·마감 위반 0·KB 사실 일치 (사용자 12-21) [담당: main → data-auditor(공고문 확보·마감) → backend-dev-write(inst_pack) → main(리허설·시연 PC)]
 - 현재: 대리 G 10곳 적재는 다른 PC에서 완료(자택PC DB엔 없음). 사용자 12-21 23시 — 12-22 = 회사시연PC 세팅 마감·12-23 시연, PC 3대(자택·회사개발·회사시연), Q15 경기상권·섬진흥원 대리 G 소관 맞음(10곳 유지), --end stop 은 한국부동산원만(진행 중 건 수 유지, 합격표 C1). 보정 SQL 기관 이름으로 찾기(336d80a5), 세팅 순서표(90e0e9a5). 219(대리 Z 11곳) 흡수.
-- 다음 한 걸음: 12-22 회사시연PC에서 순서표대로(백업→apply-mysql→결재선 5640327→seed P5→inst_pack_load→P7·P8·P9→P4·P10→인천 lost·부동산원 stop→보정 SQL→approval-skip 끄고 재기동)→합격표 대조. 관리자 계정 SQL·--admin 은 하지 않음. 답 대기 Q17 도로교통 PT 날짜, 대조 때 Q8·Q10·Q11.
+- 다음 한 걸음: 12-22 회사시연PC에서 순서표대로(백업→apply-mysql→결재선 5640327→seed P5→inst_pack_load→P7·P8·P9→P4·P10→인천 lost·부동산원 stop→보정 SQL→approval-skip 끄고 재기동)→합격표 대조. 관리자 계정 SQL은 뉴스 반입(4-3b)에만, 시연 뒤 8-1 비활성(12-22). 답 대기 Q17 도로교통 PT 날짜, 대조 때 Q8·Q10·Q11.
 - 자세히: docs/시험안내/2026-12-21_2350_main_시연PC세팅순서.html, 근거 handoff/agents/backend-dev/2026-12-21_23*_a8537642.md, 마스터 계획 handoff/agents/planner/2026-12-21_1334_ab6d4dcb.md, 출처 2026-12-21_summary.md ## Session 23:55.
 
 - 12-22 추가(오늘할일 세션): 뉴스 CSV 10곳 27건(e44b5685)은 순서표 4-3b — inst_pack_load 뒤에만 반입, 관리자 권한 필요(없으면 건너뜀), 서버 파서로 실반입 미검증. kidp 신한 선정 근거 '담당자 확인'(e44b5685), 도로교통 PT 11-10 완료(7f66bf7a). 순서표에 AI 상속 키·예열 로그·AI 실측(시연질문 4개·120초·로그 3줄) 추가. 근거 kgi-ggreport-web/tools/demo/news/README.md, handoff/agents/pm/ 12-22 PUSH-GATE 보고.

@@ -4,7 +4,7 @@
 
 ## 2026-12-21(월) 밤 main(자택PC) — 12-22 회사시연PC 세팅 마감 (가장 먼저 읽기)
 - **일정·PC(사용자 12-21 23시)**: 12-22 = 작업·환경 세팅 마감, 12-23 = 시연. 작업 PC 3대(자택PC·회사개발PC·회사시연PC), 세팅 대상은 **회사시연PC**. DB·config 는 PC마다 따로 — 대리 G 10곳 적재는 다른 PC에만 있고 자택PC DB에는 없다.
-- **12-22 할 일(회사시연PC)**: docs/시험안내/2026-12-21_2350_main_시연PC세팅순서.html 그대로 — git pull → 설치 점검·config(아카이브 AI: ggreport.llm.ollama.enabled=true·models 에 exaone3.5:2.4b·archive.llm=true·llm-model=exaone3.5:2.4b·warmup·keep-alive) → 백업·apply-mysql → 결재선 5640327 → seed P5 → inst_pack_load → P7·P8·P9 → P4·P10 → 인천 lost·한국부동산원만 stop → seed_fix_check_dates.sql(첫 표 '진행·3') → approval-skip 끄고 재기동 → AI 2.4b 실측(120초 넘으면 '서버 답 먼저' 재질문) → 합격표 대조. 관리자 계정 SQL·--admin 은 하지 않음.
+- **12-22 할 일(회사시연PC)**: docs/시험안내/2026-12-21_2350_main_시연PC세팅순서.html 그대로 — git pull → 설치 점검·config(아카이브 AI: ggreport.llm.ollama.enabled=true·models 에 exaone3.5:2.4b·archive.llm=true·llm-model=exaone3.5:2.4b·warmup·keep-alive) → 백업·apply-mysql → 결재선 5640327 → seed P5 → inst_pack_load → P7·P8·P9 → P4·P10 → 인천 lost·한국부동산원만 stop → seed_fix_check_dates.sql(첫 표 '진행·3') → approval-skip 끄고 재기동 → AI 2.4b 실측(120초 넘으면 '서버 답 먼저' 재질문) → 합격표 대조. 관리자 계정 SQL은 뉴스 반입(순서표 4-3b)에만, 시연 뒤 8-1로 비활성(12-22 팀 결정·security 조건부 가).
 - **이번 세션 커밋(푸시함)**: aa41ecf8 아카이브 백업 브랜치 병합(화면 3362·서버 5019 통과), 336d80a5 보정 SQL 기관 이름으로 찾기, 90e0e9a5 순서표. PUSH-GATE security 푸시 가능(참고 → NEXT 226).
 - **다른 세션 분담**: '오늘 할일과 남은 작업' 세션 = 화면 수정 2건(LLM_OFF 띠 '꺼짐'·presets 중복 호출 429)·nps.json 12-09 회의록 요약 정정. '공동작성' 세션 = NEXT 224(f6b7b9a7).
 - **답 대기**: Q17 도로교통 PT 날짜(권장: 제출일+7일 추정), 대조 때 Q8·Q10·Q11, 서울교통·섬진흥원 공고문 확보(사용자). 열린 항목: NEXT 222·223·225·226, 220(시연 뒤), 221(외부 회신).
