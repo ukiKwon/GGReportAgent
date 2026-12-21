@@ -21,10 +21,16 @@
     RATE_PRE: '금리 승인', BIZ_COMMITTEE: '출연금심의위원회', BOARD: '이사회', PROPOSAL: '제안서', PRESENT_DOC: '발표자료', SUBMIT_DOCS: '제출서류',
     SUBMIT_APPR: '제안서 품의', PROPOSAL_SUBMIT: '제안서 제출', PT: '제안발표(PT)', RESULT: '결과발표', PRIORITY_NEGO: '우선협상', AGREE_LEGAL: '협약서',
     CONTRACT_APPR: '협약체결품의', AFTER_CARE: '사후 관리', CEREMONY: '협약식' };
-  // AI 답이 실패해 발췌로 대신한 이유 → 상단 주의 띠 문구(굵은 말 + 설명). LLM_OFF·DEMO_HIDDEN 등은 알리지 않는다(없는 코드).
+  // AI 답이 실패해 발췌로 대신한 이유 → 상단 띠 문구(굵은 말 + 설명). DEMO_HIDDEN 등은 알리지 않는다(없는 코드).
+  // LLM_OFF(운영이 AI 를 일부러 꺼 둔 상태)만 주황 없는 기본 띠(plain) — 늘 꺼진 상태를 고장처럼 보이게 하지 않는다(사용자 12-21 R5-OFF=B).
+  const NO_AI = { head: 'AI 답 없음', text: 'AI 답을 받지 못해 기록 발췌로 답했습니다.' };
   const AI_STATUS = {
+    LLM_OFF: { head: NO_AI.head, text: NO_AI.text, plain: true },
+    LLM_UNREACHABLE: NO_AI,
+    LLM_MODEL_MISSING: NO_AI,
+    LLM_MODEL_DENIED: NO_AI,
     LLM_BUSY: { head: 'AI 답 대기', text: '다른 요청을 처리하는 중이라 기록 발췌로 답했습니다. 잠시 뒤 다시 물어보세요.' },
-    LLM_TIMEOUT: { head: 'AI 답 시간 초과', text: 'AI 답이 늦어져 기록 발췌로 답했습니다.' },
+    LLM_TIMEOUT: { head: 'AI 답 시간 초과', text: 'AI 답이 늦어 기록에서 그대로 옮긴 답을 보여 드립니다. 잠시 뒤 같은 질문을 다시 해 보세요.' },
     LLM_ERROR: { head: 'AI 연결 오류', text: '기록 발췌로 답했습니다. 계속되면 관리자에게 알려 주세요.' },
     UNGROUNDED: { head: 'AI 답 보류', text: 'AI 답 문장을 기록에서 확인하지 못해 기록 발췌로 답했습니다.' }
   };
@@ -84,7 +90,7 @@
     const x = f || {};
     const b = { question: str(x.question).trim() };
     if (x.presetId) b.preset_id = String(x.presetId);
-    // 후속 질문: 직전 턴이 '어느 기관인가요?'(CLARIFY)였을 때만 그 질의 id 를, 단추로 골랐으면 기관 id 도 싣는다.
+    // 직전 턴의 질의 id(follow_of) — 서버가 30분 안이면 이어받는다. 후보 단추로 골랐을 때만 기관 id 도 싣는다.
     if (x.followOf) {
       b.follow_of = String(x.followOf);
       if (x.followInstitutionId) b.follow_institution_id = String(x.followInstitutionId);
@@ -92,11 +98,11 @@
     return b;
   };
 
-  // 마지막 턴이 되물음(CLARIFY)이고 이 화면에서 받은 것(질문 기록에서 다시 연 것이 아님)이면 그 query_id, 아니면 ''.
+  // 마지막 턴의 query_id(모든 모드·다시 연 턴 포함). 답이 아직 없거나 대화가 비었으면(예시 질문 단추·[새 대화] 직후 포함) ''.
   archive.followOf = function (turns) {
     const list = Array.isArray(turns) ? turns : [];
     const last = list[list.length - 1];
-    if (!last || last.reopened || !last.resp || !last.resp.answer || last.resp.answer.mode !== 'CLARIFY') return '';
+    if (!last || !last.resp) return '';
     return str(last.resp.query_id);
   };
   // 서버 최소 질문 간격(2초) — 되물음 응답 직후의 단추 클릭은 남은 시간만큼 늦춰 보낸다(ms, 0 이상).
@@ -107,16 +113,50 @@
   };
   archive.CLARIFY_MAX = 5;
   archive.CLARIFY_LIVE = '어느 기관인지 되물었습니다';
+  archive.CLARIFY_LIVE_NONE = '기관 이름을 적어 주세요';
   archive.CLARIFY_TEXT = '어느 기관인가요?';
-  // 후보 기관 단추 — 이름은 esc. 기존 예시 질문 단추 모양(ar-pre)을 쓰고 ar-pick 으로 구분한다. 되묻는 턴이 끝난 뒤(noPick)에는 그리지 않는다.
-  archive.candidatesHtml = function (resp, noPick) {
+  archive.CLARIFY_LABEL = '기록이 있는 기관';
+  archive.CLARIFY_HINT = '목록에 없으면 아래 칸에 기관 이름을 적어 주세요';
+  // 입력칸 예시 글 — 기본은 index.html 의 placeholder 와 같아야 한다. 되묻는 동안(마지막 턴이 이 화면에서 받은 CLARIFY)만 교체한다(R3·R6).
+  archive.PLACEHOLDER = '예: 작년 국민연금공단 금고 은행 (Enter 전송, Shift+Enter 줄바꿈)';
+  archive.CLARIFY_PLACEHOLDER = '기관 이름을 적어 주세요 (예: 국민연금공단)';
+  archive.placeholderFor = function (turns, off) {
+    const list = Array.isArray(turns) ? turns : [];
+    const last = list[list.length - 1];
+    const clarify = !off && last && !last.reopened && last.resp && last.resp.answer && last.resp.answer.mode === 'CLARIFY';
+    return clarify ? archive.CLARIFY_PLACEHOLDER : archive.PLACEHOLDER;
+  };
+  function candRows(resp) {
     const c = resp && resp.clarify && Array.isArray(resp.clarify.candidates) ? resp.clarify.candidates : [];
+    return c.filter(function (x) { return x && x.institution_id && str(x.institution_name).trim(); }).slice(0, archive.CLARIFY_MAX);
+  }
+  // 후보 기관 단추 — 이름은 esc. 기존 예시 질문 단추 모양(ar-pre)을 쓰고 ar-pick 으로 구분한다. 되묻는 턴이 끝난 뒤(noPick)에는 그리지 않는다. 후보가 1곳이어도 단추, 0곳이면 없음.
+  archive.candidatesHtml = function (resp, noPick) {
     if (noPick) return '';
-    const rows = c.filter(function (x) { return x && x.institution_id && str(x.institution_name).trim(); }).slice(0, archive.CLARIFY_MAX);
+    const rows = candRows(resp);
     if (!rows.length) return '';
-    return '<div class="ar-pk" role="group" aria-label="기관 고르기">' + rows.map(function (x) {
+    return '<div class="ar-pk" role="group" aria-label="기관 고르기"><span class="ar-pl">' + esc(archive.CLARIFY_LABEL) + '</span>' + rows.map(function (x) {
       return '<button type="button" class="ar-pre ar-pick" data-inst="' + esc(x.institution_id) + '" data-name="' + esc(x.institution_name) + '">' + esc(x.institution_name) + '</button>';
-    }).join('') + '</div>';
+    }).join('') + '</div><p class="ar-ph">' + esc(archive.CLARIFY_HINT) + '</p>';
+  };
+  // 이어받음·만료 안내 — 질문 말풍선 아래 오른쪽 줄(서버 문장 그대로, esc). 질문 글은 바꾸지 않는다.
+  archive.EXPIRED_TEXT = '앞 대화가 30분이 지나 새 질문으로 찾았습니다.';
+  archive.followNoteHtml = function (resp) {
+    const r = resp || {};
+    const out = [];
+    if (r.follow_status === 'EXPIRED') out.push(archive.EXPIRED_TEXT);
+    // 후보 단추로 고른 경우(CLARIFY_PICK)는 이 줄을 그리지 않는다 — 해석 한 줄이 같은 사실을 말한다.
+    const pick = r.inherited && typeof r.inherited === 'object' && r.inherited.kind === 'CLARIFY_PICK';
+    const m = r.inherited && typeof r.inherited === 'object' && !pick ? str(r.inherited.message).trim() : '';
+    if (m) out.push(m);
+    return out.map(function (t) { return '<p class="ar-fw">' + esc(t) + '</p>'; }).join('');
+  };
+  // 질문에서 읽은 게 아니라 앞 질문에서 이어받은 조건 이름표 — 후보 단추로 고른 기관(CLARIFY_PICK)은 사용자가 방금 고른 것이라 제외.
+  archive.inheritedDims = function (resp) {
+    const h = resp && resp.inherited;
+    if (!h || typeof h !== 'object' || h.kind !== 'CONTEXT' || !Array.isArray(h.dims)) return [];
+    const map = { institution: '기관', kinds: '종류', period: '기간' };
+    return h.dims.map(function (d) { return has(map, d) ? map[d] : ''; }).filter(Boolean);
   };
 
   // 오류 → 화면 문구. 상태 코드는 싣지 않는다(공통 규칙). 404 는 '없음'과 '권한 밖'을 가리지 않는 한 문구.
@@ -193,32 +233,59 @@
     (Array.isArray(r.citations) ? r.citations : []).forEach(function (c) { if (c && c.institution_id != null) ids[String(c.institution_id)] = 1; });
     return Object.keys(ids).length >= 2 || instNone(r.intent);
   };
-  function chipHtml(c, queryId, openRid, withInst) {
+  // short: 표·인용 안 칩 — 글자는 '원문'(어느 기록인지는 같은 줄의 날짜·출처가 말한다), 낭독 이름에는 기록 이름을 붙인다.
+  function chipHtml(c, queryId, openRid, withInst, short) {
     const on = openRid && str(c.id) === openRid ? ' on' : '';
+    const label = short ? '원문' : archive.chipLabel(c, withInst);
+    const aria = short ? archive.chipLabel(c, withInst) + ' 원문 보기' + (c.ai_estimate ? AI_BASIS : '') : (c.ai_estimate ? archive.chipLabel(c, withInst) + AI_BASIS : '');
     return '<button type="button" class="ar-chip' + on + '" data-rid="' + esc(c.id) + '" data-qid="' + esc(queryId) + '" title="' + esc(archive.chipTitle(c, withInst)) + '"' +
-      (c.ai_estimate ? ' aria-label="' + esc(archive.chipLabel(c, withInst) + AI_BASIS) + '"' : '') +
-      ' aria-controls="ar-side" aria-expanded="' + (on ? 'true' : 'false') + '">' + esc(archive.chipLabel(c, withInst)) + '</button>';
+      (aria ? ' aria-label="' + esc(aria) + '"' : '') +
+      ' aria-controls="ar-side" aria-expanded="' + (on ? 'true' : 'false') + '">' + esc(label) + '</button>';
   }
+
+  // '바뀐 이유' 틀 — 서버가 format 과 sections 를 함께 낸 답만. 아니면 지금처럼 sentences 로 그린다.
+  function isChangeReason(a) {
+    return !!a && a.format === 'CHANGE_REASON' && Array.isArray(a.sections) && a.sections.length > 0;
+  }
+  archive.isChangeReason = isChangeReason;
 
   // 답 머리 이름표(문장 아님). 발췌 → '기록 발췌', AI 답 → 'AI 요약'(모델명은 title). 미리 만든 예시 답(DEMO)·못 찾음은 두지 않는다(null).
   archive.modeTag = function (resp) {
     const a = (resp && resp.answer) || {};
     if (a.mode === 'CLARIFY') return null;   // 되물음에는 이름표가 없다
+    if (isChangeReason(a)) return null;      // 바뀐 이유 답은 '기록 발췌' 이름표를 두지 않는다(절 제목이 이름표 몫)
     if (!(Array.isArray(a.sentences) && a.sentences.length)) return null;
     if (a.mode === 'LLM') return { text: 'AI 요약', aria: 'AI가 기록을 요약한 답, 출처를 눌러 원문을 확인하세요', title: str(a.model) };
     if (a.mode === 'EXTRACT') return { text: '기록 발췌', aria: '기록에서 그대로 옮긴 답', title: '' };
     return null;
   };
+  // 서버가 보낸 해석 문장(템플릿 글, 화면이 짓지 않는다). 없으면 ''.
+  function interpOf(resp) {
+    const a = (resp && resp.answer) || {};
+    return typeof a.interpretation === 'string' ? a.interpretation.trim() : '';
+  }
+  // 이름표 줄 — 이름표·[AI 추정] 태그 오른쪽에 해석 줄(.ar-rd)을 이어 붙인다. 태그가 없으면 해석 줄이 맨 앞. 둘 다 없으면 ''.
   function modeTagHtml(resp) {
     const m = archive.modeTag(resp);
-    if (!m) return '';
+    const rd = interpOf(resp);
+    if (!m && !rd) return '';
     const a = (resp && resp.answer) || {};
     const mk = sm();
-    const est = a.mode === 'LLM' && a.ai_estimate_inputs === true ? ' ' + (mk ? mk.tagHtml('ai') : '<span class="tg tg-ai">AI 추정</span>') : '';   // 입력 중 [AI 추정] 기록이 섞였다
-    return '<p class="ar-mh"><span class="tg tg-mode" aria-label="' + esc(m.aria) + '"' + (m.title ? ' title="' + esc(m.title) + '"' : '') + '>' + esc(m.text) + '</span>' + est + '</p>';
+    let head = '';
+    if (m) {
+      const est = a.mode === 'LLM' && a.ai_estimate_inputs === true ? ' ' + (mk ? mk.tagHtml('ai') : '<span class="tg tg-ai">AI 추정</span>') : '';   // 입력 중 [AI 추정] 기록이 섞였다
+      head = '<span class="tg tg-mode" aria-label="' + esc(m.aria) + '"' + (m.title ? ' title="' + esc(m.title) + '"' : '') + '>' + esc(m.text) + '</span>' + est;
+    }
+    return '<p class="ar-mh">' + head + (rd ? (head ? ' ' : '') + '<span class="ar-rd">' + esc(rd) + '</span>' : '') + '</p>';
+  }
+  // 진행 중인 제안이 있는 기관 알림(서버 문장) — 해석 줄과 별도 줄.
+  function noticeHtml(resp) {
+    const a = (resp && resp.answer) || {};
+    const n = typeof a.notice === 'string' ? a.notice.trim() : '';
+    return n ? '<p class="ar-nt"><span class="ar-ntk">알림</span> ' + esc(n) + '</p>' : '';   // '알림' 글자로 색만 보고 알아야 하지 않게
   }
 
-  // 상단 주의 띠 — AI 가 켜졌는데 실패해 발췌로 대신한 답(LLM_BUSY·TIMEOUT·ERROR·UNGROUNDED)만. LLM_OFF 등은 null.
+  // 상단 띠 — AI 가 켜졌는데 실패해 발췌로 대신한 답(LLM_BUSY·TIMEOUT·ERROR·UNGROUNDED)과 AI 를 못 쓴 답(LLM_OFF·UNREACHABLE·MODEL_MISSING·MODEL_DENIED). 그 밖은 null.
   archive.aiStatus = function (code) {
     const c = str(code);
     return has(AI_STATUS, c) ? AI_STATUS[c] : null;
@@ -231,8 +298,10 @@
   // ── 질문 해석 칩 ─────────────────────────────────────────────────────
   // 서버가 질문에서 읽은 조건(intent). 누르는 부품이 아니다. source 가 NONE 인 차원은 그리지 않고, 0건이어도 보인다.
   // 반환: [{ k, plain, html, title }] — 칩 마크업과 낭독 문장이 같은 목록을 쓴다.
-  // skipInst: 되물음(CLARIFY) 턴 — 기관을 아직 못 정했으므로 기관 칩은 그리지 않는다(종류·기간 등만).
-  function intentItems(it, skipInst) {
+  // carried: 앞 질문에서 이어받은 차원 이름표(['기관','기간',…]) — 해당 칩 끝에 '(앞 질문)' 꼬리표.
+  // clarify: 되묻는 단계(아직 찾기 전) — 기관 '(찾지 못함)' 대신 '(정하지 못함)'으로 보인다.
+  // skipInst: 기관 칩을 그리지 않는다(종류·기간 등만). 옛 호출 intentHtml(it, true)도 같은 뜻으로 받는다.
+  function intentItems(it, carried, clarify, skipInst) {
     if (!it || typeof it !== 'object') return [];
     const src = it.source && typeof it.source === 'object' ? it.source : {};
     const out = [];
@@ -242,6 +311,7 @@
     const unmatched = str(it.unmatched_institution).trim();
     if (skipInst) { /* 기관 칩 없음 */ }
     else if (src.institution && src.institution !== 'NONE' && insts.length) out.push({ k: '기관', plain: insts.join(', '), html: esc(insts.join(', ')), title: own(src.institution) });
+    else if (clarify && (unmatched || (it.source && typeof it.source === 'object'))) out.push({ k: '기관', plain: (unmatched ? unmatched + ' ' : '') + '(정하지 못함)', html: (unmatched ? esc(unmatched) + ' ' : '') + '<span class="x">(정하지 못함)</span>', title: '' });
     else if (unmatched) out.push({ k: '기관', plain: unmatched + ' (찾지 못함)', html: esc(unmatched) + ' <span class="x">(찾지 못함)</span>', title: '' });
     else if (it.source && typeof it.source === 'object') out.push({ k: '기관', plain: '전체', html: '<span class="x">전체</span>', title: '' });   // 기관을 못 읽었으면 전체에서 찾았다고 알린다
     if (it.kinds_relaxed) {
@@ -255,16 +325,18 @@
       out.push({ k: '기간', plain: label || range, html: label ? esc(label) : '<span class="d">' + esc(range) + '</span>', title: own(src.period) || range });
     }
     if (it.browse) out.push({ k: '정렬', plain: '최근 순', html: '최근 순', title: '' });
-    // 서버가 질문에서 뽑은 낱말 중 기록에서 찾지 못한 것만(hit=false). 찾은 낱말(hit=true)·키 없음은 그리지 않는다.
-    (Array.isArray(it.terms) ? it.terms : []).forEach(function (t) {
-      const w = t && str(t.word).trim();
-      if (!w || t.hit !== false) return;
-      out.push({ k: '낱말', plain: w + ' (찾지 못함)', html: esc(w) + ' <span class="x">(찾지 못함)</span>', title: '' });
+    // 서버 응답의 it.terms(낱말)는 화면에 그리지 않는다(2026-12-21 사용자 결정) — 낱말 칩과 그 '(찾지 못함)' 꼬리 없음.
+    const cr = Array.isArray(carried) ? carried : [];
+    out.forEach(function (i) {
+      if (cr.indexOf(i.k) < 0) return;
+      i.plain += ' (앞 질문)';
+      i.html += ' <span class="x">(앞 질문)</span>';
+      i.title = '앞 질문에서 이어받은 조건';
     });
     return out;
   }
-  archive.intentHtml = function (it, skipInst) {
-    const items = intentItems(it, skipInst);
+  archive.intentHtml = function (it, carried, clarify) {
+    const items = intentItems(it, carried === true ? [] : carried, clarify === true, carried === true);
     if (!items.length) return '';
     return '<ul class="ar-it" aria-label="질문을 알아들은 조건">' + items.map(function (i) {
       return '<li' + (i.title ? ' title="' + esc(i.title) + '"' : '') + '><span class="k">' + esc(i.k) + '</span> ' + i.html + '</li>';
@@ -273,7 +345,7 @@
 
   // 권한을 통과한 기록만 센 값이다. 권한 밖 기록의 수는 어디에도 없다.
   archive.countsText = function (resp) {
-    if (resp && resp.answer && resp.answer.mode === 'CLARIFY') return '';   // 되물음에는 건수 줄이 없다
+    if (resp && resp.answer && (resp.answer.mode === 'CLARIFY' || resp.answer.mode === 'NO_HISTORY')) return '';   // 되물음·이력 없음에는 건수 줄이 없다
     const c = resp && resp.counts;
     if (!c || typeof c.records !== 'number' || c.records <= 0 || !(Number(c.matched) > 0)) return '';   // 0건이면 '찾지 못했습니다' 아래에 건수 줄을 겹치지 않는다
     let t;
@@ -285,6 +357,8 @@
         shown = Object.keys(ids).length;
       }
       t = '최근 순 ' + shown + '건 (전체 ' + (Number(c.matched) || 0) + '건)';
+    } else if (c.shown != null && Number(c.shown) >= 0 && Number(c.shown) !== Number(c.matched)) {
+      t = '기록 ' + (Number(c.matched) || 0) + '건 중 ' + Number(c.shown) + '건을 보여 드립니다.';
     } else {
       t = '기록 ' + c.records + '건 중 ' + (Number(c.matched) || 0) + '건에서 찾았습니다.';
     }
@@ -296,14 +370,21 @@
   archive.liveText = function (resp) {
     const r = resp || {};
     const a = r.answer || {};
-    if (a.mode === 'CLARIFY') return archive.CLARIFY_LIVE;
+    if (a.mode === 'CLARIFY') {
+      const n = candRows(r).length;
+      return n ? archive.CLARIFY_LIVE + ', 후보 ' + n + '곳' : archive.CLARIFY_LIVE_NONE;
+    }
+    if (a.mode === 'NO_HISTORY') return str(a.message).trim() || archive.NO_HISTORY_TEXT;
+    const rd = interpOf(r);   // 해석 줄이 있으면 '조건 …' 꼬리 대신 그 문장을 읽는다
     const cond = intentItems(r.intent).map(function (i) { return i.k + ' ' + i.plain; }).join(', ');
-    const tail = cond ? ', 조건 ' + cond : '';
+    const tail = rd ? '. ' + rd : cond ? ', 조건 ' + cond : '';
+    if (isChangeReason(a)) return '답이 도착했습니다, 출처 ' + crCiteIds(a).length + '개' + tail;
     if (!(Array.isArray(a.sentences) && a.sentences.length)) return '기록에서 찾지 못했습니다' + (tail || '.');
     const ids = Object.create(null);
     a.sentences.forEach(function (s) { (Array.isArray(s && s.cite_ids) ? s.cite_ids : []).forEach(function (id) { ids[String(id)] = 1; }); });
     return '답이 도착했습니다, 출처 ' + Object.keys(ids).length + '개' + tail;
   };
+  archive.NO_HISTORY_TEXT = '제안 준비 이력을 찾지 못했습니다.';
 
   // 답 문장 본문 — 서버 글은 모두 esc 를 거친다(srcmark.textHtml). 옛 [AI 추정] 계열 표시는 파란 태그로, 주소는 글자 그대로(copy:false).
   // 근거가 [AI 추정]인 문장(ai_estimate)은 맨 앞에 태그 하나. 본문에 이미 태그가 있으면 더하지 않는다(한 문장에 태그 하나).
@@ -315,11 +396,137 @@
     return lead + body;
   }
 
+  // ── 바뀐 이유 답(format CHANGE_REASON) ────────────────────────────────
+  // 절 목록 → 절 제목(h4) + 줄(SUMMARY 문장·QUOTE 인용·NOTE 보조 문단) 또는 근거 표.
+  // 근거는 날짜순 세로 흐름(.cr-tl, 시안 B안)이 본문이고, 같은 기록의 표(.cr-tbl)는 details 로 접어 둔다. 행이 없으면 표(머리줄 + 빈 행 1줄)만.
+  function crCiteIds(a) {
+    const ids = Object.create(null);
+    const add = function (v) { (Array.isArray(v) ? v : []).forEach(function (id) { ids[String(id)] = 1; }); };
+    (Array.isArray(a && a.sections) ? a.sections : []).forEach(function (sec) {
+      ((sec && sec.lines) || []).forEach(function (l) { add(l && l.cite_ids); });
+      ((sec && sec.table && sec.table.rows) || []).forEach(function (rw) { add(rw && rw.cite_ids); });
+    });
+    return Object.keys(ids);
+  }
+  function crChips(ids, byId, queryId, openRid, withInst, short) {
+    const seen = Object.create(null);
+    let out = '';
+    (Array.isArray(ids) ? ids : []).forEach(function (id) {
+      const k = String(id);
+      const c = byId[k];
+      if (!c || seen[k]) return;
+      seen[k] = 1;
+      out += chipHtml(c, queryId, openRid, withInst, short);
+    });
+    return out;
+  }
+  // '출처 · 소제목' → 출처 + 작은 글 소제목.
+  function crSrc(v) {
+    const t = str(v);
+    const i = t.indexOf(' · ');
+    return i < 0 ? esc(t) : esc(t.slice(0, i)) + '<small>' + esc(t.slice(i + 3)) + '</small>';
+  }
+  function crLinesHtml(lines, ctx) {
+    let html = '';
+    let qs = '';
+    const flush = function () {
+      if (qs) html += '<p class="cr-rk">기록된 사유</p><ul class="cr-qs" aria-label="기록된 사유">' + qs + '</ul>';
+      qs = '';
+    };
+    (Array.isArray(lines) ? lines : []).forEach(function (l) {
+      if (!l || typeof l !== 'object') return;
+      const chips = crChips(l.cite_ids, ctx.byId, ctx.qid, ctx.openRid, ctx.withInst, l.type === 'QUOTE');
+      if (l.type === 'QUOTE') {
+        const m = /^\((\d{4}-\d{2}-\d{2})\)\s*/.exec(str(l.text));
+        const date = m ? m[1] : '';
+        const body = m ? str(l.text).slice(m[0].length) : str(l.text);
+        qs += '<li class="cr-qi">' + (date ? '<time class="cr-d" datetime="' + esc(date) + '">' + esc(date) + '</time>' : '<span class="cr-d"></span>') +
+          '<blockquote class="cr-q"><q>' + esc(body) + '</q>' + (chips ? ' ' + chips : '') + '</blockquote></li>';
+        return;
+      }
+      flush();
+      if (l.type === 'NOTE') { html += '<p class="cr-note">' + esc(l.text) + '</p>'; return; }
+      const tag = l.ai_generated ? '<span class="tg tg-mode" aria-label="AI가 기록을 요약한 문장, 출처를 눌러 원문을 확인하세요">AI 요약</span>' : '';
+      html += '<p class="cr-sum">' + tag + sentenceHtml(l) + (chips ? ' <span class="ar-chips">' + chips + '</span>' : '') + '</p>';
+    });
+    flush();
+    return html;
+  }
+  // 값 문자열 앞의 갈래 낱말(신청·승인·본안·참고안)은 보조 글자색(.q)으로, 숫자는 그대로. ', ' 로 이어진 조각마다 따로 떼고, 못 떼면 조각 통째로.
+  function crVal(v) {
+    return str(v).split(/,\s+/).map(function (seg) {
+      const m = /^(신청|승인|본안|참고안)\s+(\S[\s\S]*)$/.exec(seg);
+      return m ? '<span class="q">' + esc(m[1]) + '</span> ' + esc(m[2]) : esc(seg);
+    }).join(', ');
+  }
+  // 바뀐 행 표식 글자 — 서버가 준 change_label 만 쓴다(없거나 null 이면 표식·강조 없음).
+  function crLabel(r) { return r && typeof r.change_label === 'string' ? r.change_label.trim() : ''; }
+  function crTableHtml(t, ctx) {
+    const tb = t && typeof t === 'object' ? t : {};
+    const cols = Array.isArray(tb.columns) ? tb.columns : [];
+    const label = function (key, dflt) {
+      const c = cols.filter(function (x) { return x && x.key === key; })[0];
+      const lb = c && str(c.label).trim() ? str(c.label).trim() : dflt;
+      return key === 'excerpt' && lb === '내용' ? '내용 발췌' : lb;
+    };
+    const rows = (Array.isArray(tb.rows) ? tb.rows : []).filter(function (r) { return r && typeof r === 'object'; });
+    const caption = str(tb.caption).trim() || (rows.length ? '근거 기록 ' + rows.length + '건, 오래된 날짜부터. 굵은 줄이 값이 바뀐 기록입니다.' : '근거 기록 0건');
+    const head = '<thead><tr><th scope="col">' + esc(label('date', '날짜')) + '</th><th scope="col">' + esc(label('src', '출처')) + '</th><th scope="col">' + esc(label('value', '값')) +
+      '</th><th scope="col">' + esc(label('excerpt', '내용 발췌')) + '</th><th scope="col">원문</th></tr></thead>';
+    let body;
+    if (!rows.length) {
+      body = '<tbody><tr class="tb-empty"><td colspan="5">' + esc(str(tb.empty_text).trim() || '이 기관의 근거 기록이 없습니다.') + '</td></tr></tbody>';
+      return '<table class="cr-tbl"><caption>' + esc(caption) + '</caption>' + head + body + '</table>';
+    }
+    body = '<tbody>' + rows.map(function (r) {
+      const c = r.cells && typeof r.cells === 'object' ? r.cells : {};
+      const mk = crLabel(r);
+      const chg = !!mk;
+      const chips = crChips(r.cite_ids, ctx.byId, ctx.qid, ctx.openRid, ctx.withInst, true);
+      return '<tr' + (chg ? ' class="is-chg"' : '') + '><th scope="row">' + esc(c.date) + '</th><td class="c-src">' + crSrc(c.src) + '</td>' +
+        '<td class="c-v"><span class="vl">' + crVal(c.value) + '</span>' + (chg ? '<span class="cr-mk">' + esc(mk) + '</span>' : '') + '</td>' +
+        '<td class="c-x">' + esc(c.excerpt) + '</td><td class="c-c">' + chips + '</td></tr>';
+    }).join('') + '</tbody>';
+    const tl = '<ol class="cr-tl" aria-label="' + esc(caption) + '">' + rows.map(function (r) {
+      const c = r.cells && typeof r.cells === 'object' ? r.cells : {};
+      const mk = crLabel(r);
+      const chg = !!mk;
+      const chips = crChips(r.cite_ids, ctx.byId, ctx.qid, ctx.openRid, ctx.withInst, true);
+      return '<li class="cr-ti' + (chg ? ' is-chg' : '') + '"><span class="cr-dot" aria-hidden="true"></span><time class="cr-d" datetime="' + esc(c.date) + '">' + esc(c.date) + '</time>' +
+        '<div class="cr-tb"><span class="cr-tv">' + (chg ? '<b>' + crVal(c.value) + '</b> <span class="cr-mk">' + esc(mk) + '</span>' : crVal(c.value)) + '</span>' +
+        '<span class="cr-ts">' + esc(c.src) + '</span><span class="cr-tx">' + esc(c.excerpt) + '</span></div><span class="cr-tc">' + chips + '</span></li>';
+    }).join('') + '</ol>';
+    // B안: 날짜순 흐름이 본문, 같은 근거 표는 접어 둔다.
+    return tl + '<details class="cr-fold"><summary>같은 기록을 표로 보기 (' + rows.length + '건)</summary><table class="cr-tbl"><caption>' + esc(caption) + '</caption>' + head + body + '</table></details>';
+  }
+  archive.changeReasonHtml = function (resp, openRid) {
+    const r = resp || {};
+    const a = r.answer || {};
+    const byId = Object.create(null);
+    (Array.isArray(r.citations) ? r.citations : []).forEach(function (c) { if (c && c.cite_id != null) byId[String(c.cite_id)] = c; });
+    const ctx = { byId: byId, qid: r.query_id, openRid: openRid || '', withInst: archive.chipsWithInst(r) };
+    return a.sections.map(function (sec) {
+      if (!sec || typeof sec !== 'object') return '';
+      const inner = sec.table ? crTableHtml(sec.table, ctx) : crLinesHtml(sec.lines, ctx);
+      return '<section class="cr-sec"><h4 class="cr-h">' + esc(sec.title) + '</h4>' + inner + '</section>';
+    }).join('');
+  };
+
   // 답 한 덩이(문장 + 문장 끝 출처 칩 + 안내 줄). openRid = 지금 오른쪽 패널에 열려 있는 기록 id(칩 강조).
   archive.answerHtml = function (resp, openRid, noPick) {
     const r = resp || {};
     const a = r.answer || {};
-    if (a.mode === 'CLARIFY') return '<p class="ar-nf">' + esc(a.message || archive.CLARIFY_TEXT) + '</p>' + archive.candidatesHtml(r, noPick);
+    if (a.mode === 'CLARIFY') {
+      // 첫 줄은 답해야 하는 물음이라 본문 색(.ar-cl). 사유(reason_text, 서버 글·사용자 낱말 포함 → esc)는 그 아래 흐린 줄.
+      const why = r.clarify && typeof r.clarify.reason_text === 'string' ? r.clarify.reason_text.trim() : '';
+      return '<p class="ar-cl">' + esc(a.message || archive.CLARIFY_TEXT) + '</p>' + (why ? '<p class="ar-rs">' + esc(why) + '</p>' : '') + archive.candidatesHtml(r, noPick);
+    }
+    if (a.mode === 'NO_HISTORY') return '<p class="ar-nf">' + esc(a.message || archive.NO_HISTORY_TEXT) + '</p>';   // 이름표·건수·해석·출처 칩 없음
+    if (isChangeReason(a)) {
+      const cr = archive.changeReasonHtml(r, openRid);
+      const cnt0 = archive.countsText(r);
+      return modeTagHtml(r) + noticeHtml(r) + cr + (cnt0 ? '<p class="ar-cnt">' + esc(cnt0) + '</p>' : '');
+    }
     const byId = Object.create(null);
     (Array.isArray(r.citations) ? r.citations : []).forEach(function (c) { if (c && c.cite_id != null) byId[String(c.cite_id)] = c; });
     const sents = Array.isArray(a.sentences) ? a.sentences : [];
@@ -343,7 +550,7 @@
     }
     const cnt = archive.countsText(r);
     if (cnt) html += '<p class="ar-cnt">' + esc(cnt) + '</p>';
-    return modeTagHtml(r) + html;
+    return modeTagHtml(r) + noticeHtml(r) + html;
   };
 
   // ── 내 질문 기록 ────────────────────────────────────────────────────
@@ -354,7 +561,9 @@
   };
   archive.histHtml = function (rows, activeId, state) {
     let list;
-    if (state === 'error') list = '<p class="ar-none">질문 기록을 불러오지 못했습니다.</p><button type="button" class="ar-retry" data-act="reload-hist">다시 불러오기</button>';
+    const off = state === 'off';   // 기능이 꺼져 있음(404) — 목록 자리는 비우고 [새 대화]는 막는다(안내 문구는 가운데 한 곳에만)
+    if (off) list = '';
+    else if (state === 'error') list = '<p class="ar-none">질문 기록을 불러오지 못했습니다.</p><button type="button" class="ar-retry" data-act="reload-hist">다시 불러오기</button>';
     else if (state === 'loading' && !(rows && rows.length)) list = '<p class="ar-none">불러오는 중…</p>';
     else if (!rows || !rows.length) list = '<p class="ar-none">아직 질문이 없습니다.</p>';
     else {
@@ -364,7 +573,7 @@
           '<span class="ar-hq">' + esc(r.question) + '</span>' + (r.date ? '<span class="ar-hd">' + esc(r.date) + '</span>' : '') + '</button></li>';
       }).join('') + '</ul>';
     }
-    return '<div class="ar-hh"><h3>내 질문 기록</h3><button type="button" class="ar-new" data-act="new">새 대화</button></div>' + list;
+    return '<div class="ar-hh"><h3>내 질문 기록</h3><button type="button" class="ar-new" data-act="new"' + (off ? ' disabled' : '') + '>새 대화</button></div>' + list;
   };
 
   archive.presetsHtml = function (items) {
@@ -460,7 +669,8 @@
   function whoNow() { try { return String((root.store.loadSession() || {}).emp || ''); } catch (e) { return ''; } }
   function serverOk() { try { return !!(root.store && root.store.isServerMode()) && !!whoNow(); } catch (e) { return false; } }
   function freshState(who) {
-    return { who: who, turns: [], sending: false, qid: '', side: null, opener: null, rid: '', hist: [], histState: 'idle', presets: [], presetId: '', aiCode: '', aiOn: null };
+    return { who: who, turns: [], sending: false, qid: '', side: null, opener: null, rid: '', hist: [], histState: 'idle', presets: [], presetId: '', aiCode: '', aiOn: null,
+      off: false, offHist: false, offPre: false };   // off: 질문 기록·예시 질문 중 한쪽이라도 404(기능 꺼짐)면 true — 화면 전체를 '쓸 수 없음' 한 상태로
   }
   // 상단 #ch-msg 는 화면 단위 오류(서버 미연결·화면 권한)에만 쓴다. 오류가 뜨면 AI 상태 띠는 숨긴다(띠는 한 번에 하나, 오류가 먼저).
   function msg(text, isErr) {
@@ -480,7 +690,14 @@
       b.appendChild(t);
     }
     if (t) t.innerHTML = html;
+    const s = html ? archive.aiStatus(S.aiCode) : null;
+    if (b.classList && b.classList.toggle) b.classList.toggle('is-warn', !(s && s.plain));   // LLM_OFF 만 주황 없는 기본 띠
     b.hidden = !html;
+  }
+  // 입력칸 예시 글 — 되묻는 동안만 '기관 이름을 적어 주세요', 그 밖에는 기본 예시.
+  function paintPlaceholder() {
+    const i = el('ar-input');
+    if (i && S) i.placeholder = archive.placeholderFor(S.turns, S.off);
   }
   function clearAiBand() { if (S) S.aiCode = ''; paintAiBand(); }
   // 전송 관련 오류는 입력칸 바로 위 줄에.
@@ -506,11 +723,11 @@
     }).catch(function () { return { ok: false, status: 0, data: null }; });
   }
 
-  function paintHist() { const h = el('ar-hist'); if (h && S) h.innerHTML = archive.histHtml(S.hist, S.qid, S.histState); }
+  function paintHist() { const h = el('ar-hist'); if (h && S) h.innerHTML = archive.histHtml(S.hist, S.qid, S.off ? 'off' : S.histState); }
   function paintPresets() {
     const p = el('ar-presets');
     if (!p || !S) return;
-    const html = archive.presetsHtml(S.presets);
+    const html = S.off ? '' : archive.presetsHtml(S.presets);
     p.innerHTML = html;
     p.hidden = !html || S.turns.length > 0;   // 예시 질문은 대화가 비어 있을 때만(새 대화에서 다시 보인다)
   }
@@ -518,14 +735,18 @@
     const log = el('ar-log');
     if (!log || !S) return;
     paintPresets();
+    paintPlaceholder();
+    if (S.off) {   // 기능 꺼짐: 대화는 상태에 남겨 두되(복귀하면 이어 보인다) 안내 문단 자리에 한 문구만
+      log.innerHTML = '<p class="ar-empty">' + esc(archive.UNAVAILABLE_TEXT) + '</p>';
+      return;
+    }
     if (!S.turns.length) {
       log.innerHTML = '<p class="ar-empty">아직 질문이 없습니다.</p>';
       return;
     }
     const lastIdx = S.turns.length - 1;
     log.innerHTML = S.turns.map(function (t, i) {
-      const clar = !!(t.resp && t.resp.answer && t.resp.answer.mode === 'CLARIFY');
-      return '<div class="ar-q">' + esc(t.q) + '</div>' + (t.resp ? archive.intentHtml(t.resp.intent, clar) : '') +
+      return '<div class="ar-q">' + esc(t.q) + '</div>' + (t.resp ? archive.followNoteHtml(t.resp) + archive.intentHtml(t.resp.intent, archive.inheritedDims(t.resp), !!(t.resp.answer && t.resp.answer.mode === 'CLARIFY')) : '') +
         (t.resp ? '<div class="ar-a">' + archive.answerHtml(t.resp, S.rid, i !== lastIdx || !!t.reopened) + '</div>' : '<div class="ar-a ar-wait" aria-busy="true">' + esc(archive.waitText(Date.now() - (t.at || Date.now()), S.aiOn)) + '</div>');
     }).join('');
     log.scrollTop = log.scrollHeight;
@@ -558,7 +779,19 @@
   }
   function syncSend() {
     const b = el('ar-send'), i = el('ar-input');
-    if (b && i) b.disabled = !archive.canAsk({ text: i.value, sending: !!(S && S.sending) });
+    const off = !!(S && S.off);
+    if (i) i.disabled = off;
+    if (b && i) b.disabled = off || !archive.canAsk({ text: i.value, sending: !!(S && S.sending) });
+  }
+  // 질문 기록·예시 질문의 404 를 합쳐 '쓸 수 없음'을 정한다(한쪽이라도 404면 켜짐, 둘 다 404가 아니면 정상 복귀). 바뀌었으면 화면 전체를 다시 그리고 true.
+  // 500·네트워크 오류(status 0)는 404 가 아니므로 여기서 켜지지 않는다 — 기존 '불러오지 못했습니다'+다시 불러오기 그대로.
+  function settleOff(st) {
+    const off = !!(st.offHist || st.offPre);
+    if (off === st.off) return false;
+    st.off = off;
+    if (off) { st.aiCode = ''; paintAiBand(); }   // 쓸 수 없음이 되면 AI 띠를 거둔다(본문 '쓸 수 없습니다'와 겹쳐 보이지 않게, R6)
+    paintLog(); paintHist(); syncSend();   // paintLog 가 되묻기 예시 글도 되돌린다
+    return true;
   }
   function loadHist() {
     if (!S || !serverOk()) return Promise.resolve();
@@ -567,8 +800,9 @@
     paintHist();
     return api('GET', '/archive/queries', archive.BTN.histList).then(function (r) {
       if (S !== st) return;
+      st.offHist = r.status === 404;
       if (r.ok && r.data && Array.isArray(r.data.items)) { st.hist = archive.historyRows(r.data.items); st.histState = 'ok'; } else { st.histState = 'error'; }
-      paintHist();
+      if (!settleOff(st)) paintHist();
     });
   }
   function loadPresets(button) {
@@ -576,8 +810,9 @@
     const st = S;
     return api('GET', '/archive/presets', button).then(function (r) {
       if (S !== st) return;
+      st.offPre = r.status === 404;
       st.presets = r.ok && r.data && Array.isArray(r.data.items) ? r.data.items : [];
-      paintPresets();
+      if (!settleOff(st)) paintPresets();
     });
   }
 
@@ -621,16 +856,24 @@
 
   // pick: 후보 기관 단추로 되물음에 답할 때 { id, name } — 질문은 기관 이름, 입력칸은 건드리지 않는다.
   function ask(button, pick) {
-    if (!S || S.sending) return;
+    if (!S || S.sending || S.off) return;
     const input = el('ar-input');
     const q = pick ? str(pick.name).trim() : input.value.trim();
     if (!archive.canAsk({ text: q, sending: S.sending })) { syncSend(); return; }
     if (!serverOk()) { msg(archive.errorText(0, ''), true); return; }
+    // 같은 브라우저 다른 탭에서 사번이 바뀌었으면(mount 는 탭을 옮길 때만 돈다) 앞 사번의 대화를 비우고 follow_of 없이 보낸다 — 아니면 매번 404 로 막힌다.
+    if (S.who !== whoNow()) {
+      S = freshState(whoNow());
+      recSeq += 1; seq += 1; clearWait();
+      paintLog(); paintHist(); paintPresets(); paintSide(); paintAiBand();
+      loadHist();
+      loadPresets(archive.BTN.newChat);
+    }
     msg('', false); fmsg(''); live(''); clearAiBand();
     const st = S, my = ++seq;
     const isPreset = button === archive.BTN.preset;
     const prev = S.turns[S.turns.length - 1];
-    const followOf = isPreset ? '' : archive.followOf(S.turns);   // 마지막 턴이 되물음이면 입력칸에 이름을 직접 쳐도 follow_of 만 싣는다
+    const followOf = isPreset ? '' : archive.followOf(S.turns);   // 직전 턴의 query_id(모든 모드·다시 연 턴 포함). 예시 질문 단추·[새 대화] 직후엔 없다
     const body = archive.buildBody({ question: q, presetId: isPreset ? S.presetId : '', followOf: followOf, followInstitutionId: pick && followOf ? pick.id : '' });
     const delay = pick && followOf && prev ? archive.clarifyDelay(prev.doneAt, Date.now()) : 0;
     const turn = { q: q, resp: null, at: Date.now() };
@@ -659,7 +902,8 @@
       if (r.ok && r.data && r.data.answer) {
         turn.resp = r.data;
         turn.doneAt = Date.now();
-        if (r.data.follow_of && str(r.data.question).trim()) turn.q = str(r.data.question).trim();   // 실제로 찾은 질문(기관 이름 + 직전 질문)
+        // 후보 단추로 고른 경우(CLARIFY_PICK)만 말풍선을 실제로 찾은 질문(기관 이름 + 직전 질문)으로 바꾼다. 이어받은 후속 질문(CONTEXT)은 사용자가 쓴 글 그대로.
+        if (r.data.inherited && r.data.inherited.kind === 'CLARIFY_PICK' && str(r.data.question).trim()) turn.q = str(r.data.question).trim();
         st.qid = str(r.data.query_id);
         const a = r.data.answer || {};
         st.aiCode = a.mode === 'EXTRACT' && archive.aiStatus(a.fallback_cd) ? str(a.fallback_cd) : '';   // 가장 최근 답만
@@ -679,7 +923,7 @@
   }
 
   function openQuery(qid) {
-    if (!S || !qid || S.sending) return;
+    if (!S || !qid || S.sending || S.off) return;
     const st = S, my = ++seq;
     clearWait();
     msg('', false); fmsg(''); live(''); clearAiBand();
@@ -694,7 +938,7 @@
   }
 
   function newChat() {
-    if (!S) return;
+    if (!S || S.off) return;
     seq += 1; recSeq += 1; clearWait();
     S.turns = []; S.qid = ''; S.sending = false; S.side = null; S.rid = ''; S.opener = null; S.presetId = ''; S.aiCode = '';
     const i = el('ar-input'); if (i) i.value = '';
@@ -789,7 +1033,7 @@
     ['ar-log', 'ar-side', 'ar-hist', 'ar-presets'].forEach(function (id) { const n = el(id); if (n) n.innerHTML = ''; });
     const side = el('ar-side'); if (side) side.hidden = true;
     const app = el('ar-app'); if (app && app.classList) app.classList.remove('has-side');
-    const i = el('ar-input'); if (i) i.value = '';
+    const i = el('ar-input'); if (i) { i.value = ''; i.disabled = false; i.placeholder = archive.PLACEHOLDER; }
     const b = el('ar-send'); if (b) b.disabled = true;
     fmsg(''); live('');
   };

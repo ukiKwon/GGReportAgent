@@ -62,6 +62,16 @@ public class ArchiveSettings {
     private boolean llmWarmup;
     @Value("${ggreport.archive.clarify:true}")
     private boolean clarify;
+    @Value("${ggreport.archive.clarify-all:true}")
+    private boolean clarifyAll;
+    @Value("${ggreport.archive.follow-context:true}")
+    private boolean followContext;
+    /** 코드 기본 켜짐 — 사용자 12-21 답(진행 중 건은 막지 않고 알림). 내부망 신호에서는 false 로 설정돼도 true 로 강제(check). */
+    @Value("${ggreport.archive.history-gate:true}")
+    private boolean historyGate;
+    /** 사용자 12-21 — '바뀐 이유' 질문(변경 낱말 + 대상 낱말)의 답을 '1. 바뀐 이유 / 2. 근거' 틀로 낸다(서버 규칙, AI 없음). 끄면 기존 발췌 답. */
+    @Value("${ggreport.archive.change-format:true}")
+    private boolean changeFormat;
     @Value("${spring.datasource.url:}")
     private String datasourceUrl;
     @Value("${spring.datasource.jndi-name:}")
@@ -78,6 +88,11 @@ public class ArchiveSettings {
             // security N-1: 운영(내부망 신호)에 require-verified=false 가 실수로 들어와도 true 로 취급한다 — 시연 PC(MySQL·H2)만 false 가능.
             requireVerified = true;
             log.warn("archive require-verified=false ignored: internal environment forces true");
+        }
+        if (!historyGate && internalEnv(datasourceUrl, jndiName)) {
+            // security M-2: 메모·회의록 질문의 '제안 준비 이력 확인'(전산·디자이너 제외 포함)은 운영(내부망 신호)에서 끌 수 없다 — require-verified 와 같은 방식.
+            historyGate = true;
+            log.warn("archive history-gate=false ignored: internal environment forces true");
         }
         if (demoAnswers && internalEnv(datasourceUrl, jndiName)) {
             demoAnswers = false;
@@ -134,4 +149,12 @@ public class ArchiveSettings {
     public boolean isLlmWarmup() { return llm && llmWarmup; }
     /** 기관 없이 금고 약정·사업계획만 물으면 '어느 기관인가요?'로 되묻는다. false 면 예전처럼 최근 순 보기. */
     public boolean isClarify() { return clarify; }
+    /** 사용자 12-21 — 기관을 못 정하면(없음·2곳 이상·못 찾은 이름) 기록 종류와 상관없이 되묻는다. clarify 가 꺼지면 함께 꺼진다. */
+    public boolean isClarifyAll() { return clarify && clarifyAll; }
+    /** 사용자 12-21 — 같은 대화의 앞 질의(내 것·30분 안)에서 기관·기간·종류·핵심 낱말을 이어받는다. 끄면 되묻기 답만 잇는다(옛 동작). */
+    public boolean isFollowContext() { return followContext; }
+    /** 사용자 12-21 — 메모·회의록 질문은 그 기관의 '제안 준비 이력'(제안 준비이력 화면과 같은 목록·범위)이 있어야 답한다. 코드 기본 켜짐 — 진행 중 목표 건만 있으면 막지 않고 답 + notice. */
+    public boolean isHistoryGate() { return historyGate; }
+    /** 사용자 12-21 — 변경 이유 질문의 2단 답 틀(CHANGE_REASON). 코드 기본 켜짐, 끄면 예전 발췌 답으로 돌아간다. */
+    public boolean isChangeFormat() { return changeFormat; }
 }

@@ -33,6 +33,8 @@ public class ArchiveQueryIntent {
     static final String QUESTION = "QUESTION";
     static final String FILTER = "FILTER";
     static final String NONE = "NONE";
+    /** 앞 질의(같은 대화·내 것·30분 안)의 서버 기록에서 이어받은 값(사용자 12-21). */
+    static final String INHERIT = "INHERIT";
     static final int MAX_INST = 3;
     static final int MAX_YEARS = 5;
     private static final long DICT_TTL_MS = 600_000L;
@@ -47,7 +49,11 @@ public class ArchiveQueryIntent {
             {"전년도", "-1"}, {"전년", "-1"}, {"올해", "0"}, {"금년", "0"}, {"이번해", "0"}, {"당해", "0"}};
     private static final Pattern YEAR = Pattern.compile("(20\\d{2})년도?(상반기|하반기)?");
     /** 순위 낱말에서 빼는 말(기간·지시어). */
-    private static final Set<String> SOFT_STOP = new HashSet<String>(Arrays.asList("지난번", "최근", "결과", "현황", "어디", "정리", "우리", "금고", "은행", "이유", "내용", "관련", "알려줘", "무엇"));   // 단독 '금고'·'은행'은 이 시스템 거의 모든 질문에 있어 순위 낱말이 못 된다(신한은행 같은 이름은 남는다)
+    private static final Set<String> SOFT_STOP = new HashSet<String>(Arrays.asList("지난번", "최근", "결과", "현황", "어디", "정리", "우리", "금고", "은행", "이유", "내용", "관련", "알려줘", "무엇",
+            "그럼", "그러면", "기관", "그기관", "거기", "해당", "그건", "그거", "그것", "이어서", "어때",
+            "회차", "직전", "이전", "전회차", "직전회차", "이전회차", "지난회차", "앞회차", "어땠어"));   // 직전 회차 낱말(12-21 사용자: 날짜가 아니라 직전 회차) — 순위 낱말이 못 된다
+    /** '지난번'·'그 전 회차'·'직전 회차' — 날짜 기간이 아니라 직전 회차로 읽는다(공백 없앤 글에서 찾는다). */
+    private static final String[] PREV_ROUND = {"지난번", "전회차", "지난회차", "앞회차", "직전약정", "그전약정", "이전약정", "직전공고", "이전공고"};   // 후속 질문 지시어('그 기관 메모는?'의 '기관'이 순위 낱말이 되지 않게, 12-21) / 단독 '금고'·'은행'은 이 시스템 거의 모든 질문에 있어 순위 낱말이 못 된다(신한은행 같은 이름은 남는다)
 
     /** 해석 결과 한 건 — 한 번의 검색 동안만 쓴다. */
     public static final class Intent {
@@ -65,6 +71,8 @@ public class ArchiveQueryIntent {
         String periodSource = NONE;
         boolean kindsRelaxed;
         boolean browse;
+        /** '지난번'·'그 전 회차' — 직전 회차로 이해했다(날짜 기간이 아님). 해석 한 줄에 밝힌다. */
+        boolean prevRound;
         /** 기관처럼 보이는 낱말(…공단·공사·재단·원·청)이 있는데 어느 기관과도 맞지 않으면 그 낱말 — 이때는 다른 기관 기록으로 답하지 않는다. */
         String unmatchedInstitution;
 
@@ -81,7 +89,12 @@ public class ArchiveQueryIntent {
         }
 
         boolean fromQuestion() {
-            return QUESTION.equals(instSource) || QUESTION.equals(kindSource);
+            return read(instSource) || read(kindSource);
+        }
+
+        /** 해석 한 줄·되묻기에 보일 기관 이름 — 질문·이어받기·고르기로 정해진 것만(본문 거르기 id 의 이름은 내지 않는다). */
+        List<String> shownNames() {
+            return read(instSource) ? new ArrayList<String>(instNames) : new ArrayList<String>();
         }
 
         /** 거르기에 쓰는 종류(전 종류면 전부). */
@@ -135,7 +148,7 @@ public class ArchiveQueryIntent {
             for (int i = 0; i < instIds.size(); i++) {
                 Map<String, Object> e = new LinkedHashMap<String, Object>();
                 e.put("institution_id", instIds.get(i));
-                e.put("institution_name", QUESTION.equals(instSource) && i < instNames.size() ? instNames.get(i) : null);
+                e.put("institution_name", read(instSource) && i < instNames.size() ? instNames.get(i) : null);
                 insts.add(e);
             }
             m.put("institutions", insts);
@@ -150,6 +163,7 @@ public class ArchiveQueryIntent {
             m.put("source", src);
             m.put("kinds_relaxed", Boolean.valueOf(kindsRelaxed));
             m.put("browse", Boolean.valueOf(browse));
+            m.put("prev_round", Boolean.valueOf(prevRound));
             m.put("unmatched_institution", unmatchedInstitution);
             return m;
         }
@@ -169,6 +183,7 @@ public class ArchiveQueryIntent {
             m.put("source", src);
             m.put("kinds_relaxed", Boolean.valueOf(kindsRelaxed));
             m.put("browse", Boolean.valueOf(browse));
+            m.put("prev_round", Boolean.valueOf(prevRound));
             m.put("unmatched_institution", unmatchedInstitution);
             return m;
         }
@@ -222,9 +237,10 @@ public class ArchiveQueryIntent {
             it.kinds.addAll(body.kinds);
             it.kindSource = FILTER;
         } else {
+            String spaced = q.replaceAll("\\s+", " ");   // 낱말 사이 공백을 건너 붙은 글자('...이 사회...')가 종류로 잡히지 않게 — 종류 낱말은 띄어쓰기를 지킨 글에서 찾는다
             for (String[] row : KIND_WORDS) {
                 for (int i = 1; i < row.length; i++) {
-                    if (flat.contains(row[i])) {
+                    if (spaced.contains(row[i])) {
                         it.kinds.add(row[0]);
                         it.kindHits.add(row[i]);
                     }
@@ -241,6 +257,12 @@ public class ArchiveQueryIntent {
             it.periodSource = FILTER;
         } else {
             period(flat, today, it);
+        }
+        for (String w : PREV_ROUND) {
+            if (flat.contains(w)) {
+                it.prevRound = true;
+                break;
+            }
         }
         return it;
     }
@@ -338,7 +360,7 @@ public class ArchiveQueryIntent {
         List<String> out = new ArrayList<String>();
         outer:
         for (String t : toks) {
-            if (SOFT_STOP.contains(t) || isYearToken(t)) {
+            if (SOFT_STOP.contains(t) || isYearToken(t) || ArchiveText.isPredicate(t)) {   // 서술어('바뀌었나'·'정해졌나')는 순위·표시 낱말이 아니다
                 continue;
             }
             for (String n : it.instNorms) {
@@ -388,7 +410,7 @@ public class ArchiveQueryIntent {
         for (JsonNode id : st.path("institution_ids")) {
             Map<String, Object> e = new LinkedHashMap<String, Object>();
             e.put("institution_id", id.asText());
-            e.put("institution_name", QUESTION.equals(instSrc) ? nameOf(dict(), id.asText()) : null);
+            e.put("institution_name", read(instSrc) ? nameOf(dict(), id.asText()) : null);
             insts.add(e);
         }
         List<String> ks = new ArrayList<String>();
@@ -407,6 +429,7 @@ public class ArchiveQueryIntent {
         m.put("source", src);
         m.put("kinds_relaxed", Boolean.valueOf(st.path("kinds_relaxed").asBoolean(false)));
         m.put("browse", Boolean.valueOf(st.path("browse").asBoolean(false)));
+        m.put("prev_round", Boolean.valueOf(st.path("prev_round").asBoolean(false)));
         m.put("unmatched_institution", st.path("unmatched_institution").isTextual() ? st.path("unmatched_institution").asText() : null);
         return m;
     }
@@ -497,6 +520,220 @@ public class ArchiveQueryIntent {
             }
         }
         return hit;
+    }
+
+    /** 질문에서 읽었거나 앞 질의에서 이어받은 값인가. */
+    static boolean read(String src) {
+        return QUESTION.equals(src) || INHERIT.equals(src);
+    }
+
+    /**
+     * 사용자 12-21 이어받기 — st = 앞 질의의 저장 해석(ANSWER_JSON.intent, 서버가 쓴 기록. 요청 값이 아니다). 이번 질문에 빠진 차원만 채운다.
+     * 기관: 이번에 기관·못 찾은 기관 낱말이 없고 앞 기관이 1곳일 때. 기간·종류·핵심 낱말: 이번 질문에 새 내용어가 없을 때(shortFollow)만.
+     * 값은 형식을 다시 검사한다(기관 id 는 지금 사전에 있어야, 종류는 KINDS, 날짜는 yyyy-MM-dd). 권한이 아니다 — 권한은 풀·이력 판정이 지금 권한으로 다시 건다.
+     */
+    List<String> inherit(Intent it, JsonNode st, List<String> parentTerms, boolean shortFollow) {
+        List<String> dims = new ArrayList<String>();
+        if (st == null || !st.isObject()) {
+            return dims;
+        }
+        JsonNode ids = st.path("institution_ids");
+        if (it.instIds.isEmpty() && it.unmatchedInstitution == null && ids.isArray() && ids.size() == 1 && ids.get(0).isTextual()) {
+            String id = ids.get(0).asText();
+            String name = nameOf(dict(), id);
+            if (name != null) {
+                it.instIds.add(id);
+                it.instNames.add(name);
+                it.instNorms.add(InstNameMatcher.normalize(name));
+                it.instSource = INHERIT;
+                dims.add("institution");
+            }
+        }
+        if (!shortFollow) {
+            return dims;
+        }
+        if (it.kinds.isEmpty()) {
+            for (JsonNode k : st.path("kinds")) {
+                if (k.isTextual() && KINDS.contains(k.asText())) {
+                    it.kinds.add(k.asText());
+                }
+            }
+            if (!it.kinds.isEmpty()) {
+                it.kindSource = INHERIT;
+                dims.add("kinds");
+            }
+        }
+        if (it.from == null && it.to == null) {
+            String f = isoDate(st.path("date_from"));
+            String t = isoDate(st.path("date_to"));
+            if (f != null || t != null) {
+                it.from = f;
+                it.to = t;
+                it.periodLabel = st.path("period_label").isTextual() ? st.path("period_label").asText() : null;
+                it.periodSource = INHERIT;
+                dims.add("period");
+            }
+        }
+        if (parentTerms != null && !parentTerms.isEmpty()) {
+            dims.add("terms");
+        }
+        return dims;
+    }
+
+    private static String isoDate(JsonNode n) {
+        if (n == null || !n.isTextual() || !n.asText().matches("\\d{4}-\\d{2}-\\d{2}")) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(n.asText()).toString();
+        } catch (java.time.DateTimeException e) {
+            return null;
+        }
+    }
+
+    /** 되묻기 후보 중 질문 낱말(3자 이상)이 정식 이름 일부인 기관 — 줄임말('국민연금')을 사전 없이 후보 앞으로(사용자 11-20 '정식 이름만' 유지: 고르지 않고 묻는다). */
+    Set<String> partialNameHits(List<String> words, Set<String> within) {
+        Set<String> out = new HashSet<String>();
+        for (String w0 : words == null ? Collections.<String>emptyList() : words) {
+            String w = InstNameMatcher.normalize(w0);
+            if (w.length() < 3) {
+                continue;
+            }
+            for (InstNameMatcher.Row r : dict()) {
+                if (r.id != null && r.nameKo != null && within.contains(r.id) && InstNameMatcher.normalize(r.nameKo).contains(w)) {
+                    out.add(r.id);
+                }
+            }
+        }
+        return out;
+    }
+
+    private static final Map<String, String> KIND_LABEL = new LinkedHashMap<String, String>();
+    static {
+        KIND_LABEL.put("MEMO", "담당자 메모");
+        KIND_LABEL.put("MINUTES", "이사회 회의록");
+        KIND_LABEL.put("SELECTION", "금고 협약(협약 은행·약정 기간)");
+        KIND_LABEL.put("PLAN", "사업계획");
+    }
+
+    static String kindsText(java.util.Collection<String> kinds) {
+        if (kinds == null || kinds.isEmpty()) {
+            return "모든 기록";
+        }
+        List<String> l = new ArrayList<String>();
+        for (String k : KINDS) {
+            if (kinds.contains(k)) {
+                l.add(KIND_LABEL.get(k));
+            }
+        }
+        return String.join("·", l);
+    }
+
+    /** 기간 → '2025년(작년)'·'2025년 상반기'·'2023년~2025년 전체(질문의 기간 낱말 여럿을 한 구간으로 묶음)'. 없으면 null. */
+    static String periodText(String from, String to, String label) {
+        if (from == null && to == null) {
+            return null;
+        }
+        String f = from == null ? "" : from;
+        String t = to == null ? "" : to;
+        String base;
+        if (f.length() == 10 && t.length() == 10 && f.startsWith(t.substring(0, 4))) {
+            String y = f.substring(0, 4);
+            base = f.endsWith("-01-01") && t.endsWith("-12-31") ? y + "년"
+                    : f.endsWith("-01-01") && t.endsWith("-06-30") ? y + "년 상반기"
+                    : f.endsWith("-07-01") && t.endsWith("-12-31") ? y + "년 하반기" : f + "~" + t;
+        } else if (f.length() == 10 && t.length() == 10 && f.endsWith("-01-01") && t.endsWith("-12-31")) {
+            base = f.substring(0, 4) + "년~" + t.substring(0, 4) + "년";
+        } else {
+            base = f + "~" + t;
+        }
+        if (label != null && label.contains("·")) {
+            return base + " 전체(질문의 기간 낱말 여럿을 한 구간으로 묶음)";
+        }
+        if (label != null) {
+            for (String[] r : REL) {
+                if (label.startsWith(r[0])) {
+                    return base + "(" + r[0] + ")";
+                }
+            }
+        }
+        return base;
+    }
+
+    /**
+     * 사용자 12-21 ① 해석 한 줄 — 서버 규칙으로만 만든다(AI 아님, AI 꺼짐에서도 같다). 값은 질문·이어받기·고르기에서 정해진 것뿐(권한 밖 정보 없음).
+     * instCount = 거르기 기관 수(이름을 낼 수 없는 옛 본문 거르기면 '지정한 기관').
+     */
+    static String interpretation(List<String> names, int instCount, java.util.Collection<String> kinds, String from, String to, String label,
+                                 List<String> terms, boolean relaxed, boolean browse) {
+        return interpretation(names, instCount, kinds, from, to, label, terms, relaxed, browse, false);
+    }
+
+    /** prevRound = '지난번'·'그 전 회차'를 직전 회차로 이해했다 — 한 줄에 그렇게 밝힌다. */
+    static String interpretation(List<String> names, int instCount, java.util.Collection<String> kinds, String from, String to, String label,
+                                 List<String> terms, boolean relaxed, boolean browse, boolean prevRound) {
+        String inst = names != null && !names.isEmpty() ? String.join("·", names) : instCount > 0 ? "지정한 기관" : "볼 수 있는 모든 기관";
+        String per = periodText(from, to, label);
+        boolean selOnly = kinds != null && kinds.size() == 1 && kinds.contains("SELECTION");
+        String s;
+        if (selOnly && per != null) {
+            s = inst + " · " + per + "에 어느 은행과 금고 협약을 맺고 있었는지(협약 은행·약정 기간)로 이해하고 찾았습니다.";
+            if (prevRound) {
+                s += " 지난번·그 전 회차는 약정 시작 연도로 회차를 구분해 보입니다.";
+            }
+        } else {
+            List<String> parts = new ArrayList<String>();
+            parts.add(inst);
+            if (per != null) {
+                parts.add(per);
+            }
+            parts.add(kindsText(kinds));
+            if (terms != null && !terms.isEmpty()) {
+                parts.add("'" + String.join("·", terms) + "' 관련");
+            }
+            String body = String.join(" · ", parts);
+            if (prevRound) {
+                // 직전 회차를 가를 기록이 없어 실제로는 거르지 않는다 — 사실대로 밝힌다(12-21 실화면 점검)
+                s = body + " · 직전 회차를 따로 가를 수 없어 전체 기록에서 찾았습니다.";
+            } else {
+                s = body + euro(body) + " 이해하고 찾았습니다.";
+            }
+        }
+        if (relaxed) {
+            s += " (" + kindsText(kinds) + "에서 찾지 못해 모든 기록으로 넓혔습니다)";
+        }
+        if (browse) {
+            s += " 최근 기록부터 보여 드립니다.";
+        }
+        return s;
+    }
+
+    /** 마지막 한글 글자의 받침 — 없으면 -1, 받침 없음 0, 있으면 종성 번호(ㄹ=8). 따옴표·괄호·숫자 뒤는 건너뛴다(숫자 끝이면 -1). */
+    private static int lastJong(String s) {
+        for (int i = (s == null ? 0 : s.length()) - 1; i >= 0; i--) {
+            char ch = s.charAt(i);
+            if (ch >= 0xAC00 && ch <= 0xD7A3) {
+                return (ch - 0xAC00) % 28;
+            }
+            if (Character.isLetterOrDigit(ch)) {
+                return -1;
+            }
+        }
+        return -1;
+    }
+
+    static String euro(String s) {
+        int j = lastJong(s);
+        return j > 0 && j != 8 ? "으로" : "로";
+    }
+
+    static String eulReul(String s) {
+        return lastJong(s) > 0 ? "을" : "를";
+    }
+
+    /** 은/는 — 받침이 있으면 '은', 없으면(·숫자 끝) '는'. */
+    static String eunNeun(String s) {
+        return lastJong(s) > 0 ? "은" : "는";
     }
 
     /** 시험용 — 사전 캐시를 비운다(롤백된 시험 데이터가 캐시에 남지 않게). */

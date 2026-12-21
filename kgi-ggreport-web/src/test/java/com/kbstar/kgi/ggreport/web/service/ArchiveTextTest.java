@@ -88,6 +88,13 @@ public class ArchiveTextTest {
     }
 
     @Test
+    public void 이미_가린_글을_다시_가려도_같고_붙여서_전화_꼴이_된_글은_가린다_L3() {
+        assertEquals("연락 [가림]", ArchiveText.maskPii(ArchiveText.maskPii("연락 010-1234-5678")));   // 멱등
+        // 두 턴 질문을 이어 붙인 글 — 앞 턴 '010-1234'와 이번 '5678'이 붙어 전화 꼴이 되면 이어 붙인 뒤에 가려진다
+        assertEquals("연락 [가림]", ArchiveText.maskPii("연락 " + "010-1234" + "-5678"));
+    }
+
+    @Test
     public void 날짜와_금리와_금액은_가리지_않는다() {
         assertEquals("2026-12-18 기준금리 2.35% 1,234,567원", ArchiveText.maskPii("2026-12-18 기준금리 2.35% 1,234,567원"));
     }
@@ -237,5 +244,17 @@ public class ArchiveTextTest {
         assertEquals(null, ArchiveText.storyDate("기준금리 (2025-10-21) 중간"));
         assertEquals(null, ArchiveText.storyDate("(2025-02-30) 없는 날"));
         assertEquals(null, ArchiveText.storyDate(null));
+    }
+
+    @Test
+    public void 서술어_꼴_낱말을_알아본다_tokens는_그대로_둔다() {
+        for (String p : new String[]{"바뀌었나", "정해졌나", "됐나", "바뀌었는지", "정해졌는지", "어땠어", "했나"}) {
+            assertTrue(p, ArchiveText.isPredicate(p));
+        }
+        for (String w : new String[]{"가산금리", "회의록", "선정", "금고", "결정사항"}) {
+            assertFalse(w, ArchiveText.isPredicate(w));
+        }
+        assertFalse(ArchiveText.isPredicate(null));
+        assertTrue("tokens 는 서술어도 낱말로 둔다(rank_idx 자리 번호 보존)", ArchiveText.tokens("가산금리 바뀌었나").contains("바뀌었나"));
     }
 }
