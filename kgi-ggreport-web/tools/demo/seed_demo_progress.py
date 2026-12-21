@@ -224,31 +224,59 @@ SUMMARY_LISTS = {
 }
 
 
-def run_summary(api: Api, bid: str):
-    """(성공 여부, 설명, 이미 확정 여부). 확정돼 있으면 아무것도 쓰지 않는다."""
+DEMO_HEAD_NAME = "기관장(시연 입력)"   # 기관 정보에 기관장 이름이 없을 때만 넣는 가상 표시값
+
+
+def _missing_keys(r2) -> list:
+    """FORM_INCOMPLETE(missing_keys)·FORM_STALE(stale_keys)의 칸 목록."""
+    if not isinstance(r2, dict):
+        return []
+    det = r2.get("detail") if isinstance(r2.get("detail"), dict) else r2
+    return list(det.get("missing_keys") or det.get("stale_keys") or [])
+
+
+def _fill_head_name(api: Api, inst_id) -> bool:
+    """기관장 이름(head_name 의 원본)이 없는 기관에 시연용 기관장을 등록한다. 서버: POST /institutions/{id}/heads
+    (영업 역할, 현 기관장이 없으면 바로 확정 201). 이미 값이 있는 기관에는 부르지 않는다(호출자가 FORM_INCOMPLETE 일 때만 부름)."""
+    body = {"name": DEMO_HEAD_NAME, "position": "기관장",
+            "source": {"kind": "OTHER", "title": "시연 입력", "url": "https://example.com/demo",
+                       "checked_on": date.today().isoformat()}}
+    st, _r = api.call("POST", f"/institutions/{inst_id}/heads", body, "head_card", "head_add")
+    return st == 201
+
+
+def run_summary(api: Api, bid: str, inst_id=None):
+    """(성공 여부, 설명, 이미 확정 여부). 확정돼 있으면 아무것도 쓰지 않는다.
+    확정이 FORM_INCOMPLETE(head_name 비어 있음)로 막히면 inst_id 가 있을 때 시연 기관장을 등록하고 한 번 더 채워 확정한다."""
     path = f"/bidcases/{bid}/prep/forms/INST_SUMMARY"
     st, v = api.call("GET", path, None, "prep_form", "form_open")
     if st != 200 or not isinstance(v, dict):
         return False, "양식 조회 실패: " + why(st, v), False
     if v.get("confirmed"):
         return True, "이미 확정됨", True
-    st, r = api.call("POST", path + "/prefill", {"base_ver": v.get("cur_ver") or 0}, "prep_form", "form_prefill")
-    if st >= 300 or not isinstance(r, dict):
-        return False, "원본 채우기 실패: " + why(st, r), False
-    body = {"base_ver": r.get("cur_ver") or 0, "fields": SUMMARY_FIELDS, "lists": SUMMARY_LISTS}
-    st, r = api.call("PUT", path + "/draft", body, "prep_form", "form_save")
-    if st >= 300 or not isinstance(r, dict):
-        return False, "저장 실패: " + why(st, r), False
-    st, r2 = api.call("POST", path + "/confirm", {"base_ver": r.get("cur_ver") or 0}, "prep_form", "form_confirm")
-    if st >= 300:
-        extra = ""
-        if isinstance(r2, dict):   # FORM_INCOMPLETE(missing_keys)·FORM_STALE(stale_keys)는 어느 칸인지 덧붙인다
-            det = r2.get("detail") if isinstance(r2.get("detail"), dict) else r2
-            keys = det.get("missing_keys") or det.get("stale_keys")
-            if keys:
-                extra = " 칸=" + ",".join(str(k) for k in keys)[:80]
+    ver = v.get("cur_ver") or 0
+    filled = False
+    for _round in (1, 2):
+        st, r = api.call("POST", path + "/prefill", {"base_ver": ver}, "prep_form", "form_prefill")
+        if st >= 300 or not isinstance(r, dict):
+            return False, "원본 채우기 실패: " + why(st, r), False
+        body = {"base_ver": r.get("cur_ver") or 0, "fields": SUMMARY_FIELDS, "lists": SUMMARY_LISTS}
+        st, r = api.call("PUT", path + "/draft", body, "prep_form", "form_save")
+        if st >= 300 or not isinstance(r, dict):
+            return False, "저장 실패: " + why(st, r), False
+        ver = r.get("cur_ver") or 0
+        st, r2 = api.call("POST", path + "/confirm", {"base_ver": ver}, "prep_form", "form_confirm")
+        if st < 300:
+            return True, "필수 칸 시연값으로 채움: head_name" if filled else "ok", False
+        keys = _missing_keys(r2)
+        if _round == 1 and inst_id and st == 409 and "head_name" in keys and "FORM_INCOMPLETE" in why(st, r2):
+            if not _fill_head_name(api, inst_id):
+                return False, "확정 실패: " + why(st, r2) + " 칸=head_name (시연 기관장 등록도 실패)", False
+            filled = True
+            continue   # 원본이 바뀌었으니 prefill 부터 다시
+        extra = " 칸=" + ",".join(str(k) for k in keys)[:80] if keys else ""
         return False, "확정 실패: " + why(st, r2) + extra, False
-    return True, "ok", False
+    return False, "확정 실패", False
 
 
 # ── 5·6·7단계(위원회·이사회) — P6·P7 ─────────────────────────────────
@@ -1123,9 +1151,15 @@ def assign_kinds(items):
     return [(n, k or HIST_KINDS[i % len(HIST_KINDS)]) for i, (n, k) in enumerate(items)]
 
 
-def pick_auto(insts, bt, exclude, n):
-    """이력용 기관 자동 선택 — 이름순, 이 계정 팀이 목표로 지정할 수 있는 종류, 이미 목표 목록에 있거나 exclude(이름 일치·부분 일치)인 곳은 뺀다."""
-    used = {i.get("institution_id") for i in (bt.get("items") or [])}
+def is_prep_active_conflict(msg) -> bool:
+    """제안 확정 실패 메시지가 '이미 진행 중인 준비 건이 있는 기관'(409 PREP_ALREADY_ACTIVE)인지."""
+    return "PREP_ALREADY_ACTIVE" in (msg or "")
+
+
+def pick_auto(insts, bt, exclude, n, skip_ids=()):
+    """이력용 기관 자동 선택 — 이름순, 이 계정 팀이 목표로 지정할 수 있는 종류, 이미 목표 목록에 있거나 exclude(이름 일치·부분 일치)인 곳은 뺀다.
+    skip_ids: 이미 진행 중인 준비 건(관심 건·다른 팀원·옛 건)이 있어 제안 확정이 막힌 기관 id — 뺀다."""
+    used = {i.get("institution_id") for i in (bt.get("items") or [])} | set(skip_ids)
     out = []
     for rec in sorted(insts, key=lambda r: r.get("name_ko") or ""):
         nm = (rec.get("name_ko") or "").strip()
@@ -1264,7 +1298,7 @@ def history_cases(a, extra, fixed, auto_n) -> int:
     cur = {i.get("institution_id"): i for i in (bt.get("items") or [])}
     picked, missing = pick_by_names([n for n, _k in fixed], insts)
     kind_of = {n: k for n, k in fixed}
-    items = []
+    items, spare, auto_ids = [], [], set()
     for it in picked:
         if not type_ok(bt, it["type"]):
             print(f"  - {it['name']}({it['type']}): 이 계정 팀이 목표로 지정할 수 없는 종류 — 건너뜀")
@@ -1279,7 +1313,10 @@ def history_cases(a, extra, fixed, auto_n) -> int:
         auto = pick_auto(insts, bt, sorted(taken), auto_n)
         if len(auto) < auto_n:
             print(f"주의: 자동 선택이 {len(auto)}곳뿐입니다(요청 {auto_n}) — 기관 이름을 직접 더하세요.")
+        auto_ids = {it["id"] for it in auto}
         items += [(it, None) for it in auto]
+        # 목표 목록에 안 보이는 진행 건(관심 건·다른 팀원)은 미리 알 수 없다 — 실행 중 409 PREP_ALREADY_ACTIVE 를 받으면 예비 후보로 바꾼다
+        spare = pick_auto(insts, bt, sorted(taken), auto_n + 20)[len(auto):]
     if not items:
         print("만들 기관이 없습니다.")
         return 1
@@ -1290,6 +1327,8 @@ def history_cases(a, extra, fixed, auto_n) -> int:
         ex = cur.get(it["id"])
         mark = f"  [이미 있음 — {ex.get('case_status') or '목표만'}]" if ex else ""
         print(f"  - {it['name']}({it['type']}) → 목표→사전준비→분석·수익성→전산 배정(작업함)→첨부→{END_LABEL[k]}{mark}")
+    if auto_ids:
+        print(f"참고: 자동 선택 기관에 이미 진행 중인 준비 건이 있으면(409 PREP_ALREADY_ACTIVE) 실행 중 그 기관을 버리고 예비 후보 {len(spare)}곳에서 대신 채웁니다 — 목표 목록에 이미 있는 기관은 처음부터 뺐습니다.")
     if len(items) < 10:
         print(f"주의: {len(items)}곳 — 제안 준비이력·제안서 작업이력 10곳 이상을 채우려면 모자랍니다(대리 G 의 끝난 건과 합쳐 센다).")
     if a.dry_run:
@@ -1302,7 +1341,9 @@ def history_cases(a, extra, fixed, auto_n) -> int:
     mk_api = lambda e: Api(a.base, e, extra)
     lead = Api(a.base, a.lead, extra)
     result = []
-    for it, kind in items:
+    queue = list(items)
+    while queue:
+        it, kind = queue.pop(0)
         ex = cur.get(it["id"])
         ctx = {"inst": it["id"], "multi": bool(bt.get("multi_subject")), "profit_file": a.profit_file, "name": it["name"],
                "as_of": a.as_of, "lead": a.lead, "mk_api": mk_api, "it": a.it, "it_lead": a.it_lead, "head": a.head,
@@ -1332,7 +1373,17 @@ def history_cases(a, extra, fixed, auto_n) -> int:
                 ok, msg = run_op(api, op, ctx)
             if not ok:
                 fail = f"{LABEL[op]} 에서 멈춤: {msg}"
+                if op == "confirm" and is_prep_active_conflict(msg) and it["id"] in auto_ids:
+                    nxt = spare.pop(0) if spare else None   # 이미 진행 중인 건이 있는 기관 — 버리고 다음 후보로(종류는 그대로 이어받음)
+                    result.append((it["name"], "이미 진행 중인 준비 건이 있어 건너뜀(409 PREP_ALREADY_ACTIVE)"
+                                   + (f" → 대신 {nxt['name']}" if nxt else " — 예비 후보도 없음")))
+                    if nxt:
+                        auto_ids.add(nxt["id"])
+                        queue.append((nxt, kind))
+                    fail = "SKIP"
                 break
+        if fail == "SKIP":
+            continue
         if fail:
             result.append((it["name"], fail + f" (건 {ctx.get('bid')}) — 끝내지 않음"))
             continue
@@ -1855,7 +1906,7 @@ def run_op(api: Api, op: str, ctx: dict):
                          "prep_detail", "notice_confirm")
         return st < 300, why(st, r) if st >= 300 else "ok"
     if op == "summary":
-        ok, msg, _ = run_summary(api, bid)
+        ok, msg, _ = run_summary(api, bid, ctx.get("inst"))
         return ok, msg
     if op in ("t1", "t2"):
         st, r = api.call("POST", f"{base}/tasks/{op.upper()}/check", {}, "prep_detail", "check")
@@ -1930,7 +1981,7 @@ def run_op_cont(api: Api, op: str, ctx: dict):
         if d.get("assignees"):
             return True, "담당자가 이미 지정됨", True
     elif op == "summary":
-        ok, msg, skip = run_summary(api, bid)   # 확정돼 있으면 건너뜀, 409 류는 실패로 그대로 보고(확정 취소 건 등)
+        ok, msg, skip = run_summary(api, bid, ctx.get("inst"))   # 확정돼 있으면 건너뜀, 409 류는 실패로 그대로 보고(확정 취소 건 등)
         return ok, msg, skip
     elif op in STAGE_OPS:
         # 상태를 읽어 이미 된 구획은 건너뛴다. 409 류는 그대로 실패로 보고(다시 묻지 않는다). 단 제출 완료 건의 LEAD_LOCKED 는 '이미 됨(잠금)'

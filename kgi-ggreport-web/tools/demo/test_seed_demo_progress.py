@@ -153,6 +153,20 @@ class ParseAndPlanTest(unittest.TestCase):
         self.assertEqual([g["name"] for g in got], ["가공사", "나공사"])   # 이름순, 5곳 요청이지만 2곳뿐
         self.assertEqual([g["name"] for g in S.pick_auto(insts, bt, S.DEMO10, 1)], ["가공사"])
 
+    def test_pick_auto_skip_ids_drops_institutions_with_active_prep(self):
+        insts = [{"institution_id": "A", "name_ko": "가공사", "type": "PUBLIC"},
+                 {"institution_id": "B", "name_ko": "나공사", "type": "PUBLIC"},
+                 {"institution_id": "C", "name_ko": "다공사", "type": "PUBLIC"}]
+        bt = {"items": []}
+        self.assertEqual([g["name"] for g in S.pick_auto(insts, bt, [], 2)], ["가공사", "나공사"])
+        got = S.pick_auto(insts, bt, [], 2, skip_ids={"A"})   # 가공사에 진행 중인 준비 건 — 다음 후보로 채움
+        self.assertEqual([g["name"] for g in got], ["나공사", "다공사"])
+
+    def test_is_prep_active_conflict_matches_409_message(self):
+        self.assertTrue(S.is_prep_active_conflict(S.why(409, {"code": "PREP_ALREADY_ACTIVE", "message": "이미 진행 중"})))
+        self.assertFalse(S.is_prep_active_conflict(S.why(409, {"code": "ALREADY_GOAL"})))
+        self.assertFalse(S.is_prep_active_conflict(None))
+
     def test_attach_plan_skips_have_non_target_pt_and_locked(self):
         todo, skip = S.attach_plan(["NOTICE", "FIN_DOC", "BIZ_DOC", "PT_DOC", "AGREE_DOC", "PROP_APPR"],
                                    have={"NOTICE"}, holds={"FIN_COMMITTEE": "NON_TARGET", "BIZ_COMMITTEE": "TARGET"},
@@ -339,6 +353,49 @@ class T3NameTest(unittest.TestCase):
             S.Api = orig
         self.assertTrue(ok)
         self.assertEqual(FILES, [("/bidcases/B9/prep/attachments", "수익성분석표_서울_교통공사.xlsx")])
+
+
+class SummaryHeadTest(unittest.TestCase):
+    P = "/bidcases/B1/prep/forms/INST_SUMMARY"
+
+    def _api(self, confirms):
+        calls = []
+        seq = list(confirms)
+
+        class Api2:
+            emp = "1"
+
+            def call(self, method, path, body=None, screen="x", button="y", files=None, more=None):
+                calls.append((method, path, screen, button))
+                if method == "GET":
+                    return 200, {"confirmed": False, "cur_ver": 1}
+                if path.endswith("/confirm"):
+                    return seq.pop(0)
+                if path.endswith("/heads"):
+                    return 201, {"state": "CURRENT"}
+                return 200, {"cur_ver": 2}
+        return Api2(), calls
+
+    def test_empty_head_name_is_filled_once_and_confirmed(self):
+        miss = (409, {"detail": {"code": "FORM_INCOMPLETE", "message": "x", "missing_keys": ["head_name"]}})
+        api, calls = self._api([miss, (200, {})])
+        ok, msg, skip = S.run_summary(api, "B1", "I1")
+        self.assertEqual((ok, skip), (True, False))
+        self.assertIn("필수 칸 시연값으로 채움: head_name", msg)
+        heads = [c for c in calls if c[1] == "/institutions/I1/heads"]
+        self.assertEqual(heads, [("POST", "/institutions/I1/heads", "head_card", "head_add")])
+        self.assertEqual(len([c for c in calls if c[1].endswith("/confirm")]), 2)
+
+    def test_no_head_call_when_confirm_succeeds_or_other_keys_missing(self):
+        api, calls = self._api([(200, {})])
+        self.assertEqual(S.run_summary(api, "B1", "I1"), (True, "ok", False))
+        self.assertFalse([c for c in calls if c[1].endswith("/heads")])
+        other = (409, {"detail": {"code": "FORM_INCOMPLETE", "missing_keys": ["bid_kind"]}})
+        api, calls = self._api([other])
+        ok, msg, _ = S.run_summary(api, "B1", "I1")
+        self.assertFalse(ok)
+        self.assertIn("칸=bid_kind", msg)
+        self.assertFalse([c for c in calls if c[1].endswith("/heads")])
 
 
 if __name__ == "__main__":
