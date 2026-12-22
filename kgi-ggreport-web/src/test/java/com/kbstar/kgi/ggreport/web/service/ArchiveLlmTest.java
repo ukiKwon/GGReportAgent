@@ -398,7 +398,8 @@ public class ArchiveLlmTest {
         String[] bad = {"우리은행 금고 예치금은 2,025억원입니다", "우리은행이 금고로 선정된 해는 2025년입니다",
                 "우리은행 약정은 2025년까지입니다", "작년 금고 선정 결과는 우리은행입니다",
                 "2025년에 만료됩니다", "약정을 맺은 것은 2025년입니다", "2025 선정 결과 우리은행입니다",
-                "우리은행 약정이 시작된 해는 2025년이고 지금도 유효합니다", "약정은 2025년에도 유효하나 그해 만기입니다"};
+                "우리은행 약정이 시작된 해는 2025년이고 지금도 유효합니다", "약정은 2025년에도 유효하나 그해 만기입니다",
+                "작년 금고 선정 결과는 우리은행이며 지금도 유효합니다"};
         for (int i = 0; i < bad.length; i++) {
             respond(out(bad[i], "S1"));
             assertEquals(bad[i], "UNGROUNDED", llm.answer("90000" + i, "작년 국민연금공단 금고 선정 결과", ex, one,
@@ -407,11 +408,13 @@ public class ArchiveLlmTest {
     }
 
     @Test
-    public void 선정_결과_되풀이는_선정_주장으로_보지_않는다() {
+    public void 시점_낱말_뒤_선정_결과는_유효_표지만_붙어도_버린다_N2() {
         ArchiveLlm.Prompt pr = prompt(term("2023-03-12"));
         List<String> refs = Collections.singletonList("SELC~a");
-        assertTrue("(패치 전 실패 = 재현)", ArchiveLlm.timeClaimOk("작년 금고 선정 결과로는 우리은행 약정이 작년에도 유효했습니다", refs, pr));
+        assertFalse("12-22 결정: 작년 선정 결과 + 유효만 붙은 문장은 버린다", ArchiveLlm.timeClaimOk("작년 금고 선정 결과로는 우리은행 약정이 작년에도 유효했습니다", refs, pr));
+        assertFalse(ArchiveLlm.timeClaimOk("작년 금고 선정 결과는 우리은행이며 지금도 유효합니다", refs, pr));
         assertFalse(ArchiveLlm.timeClaimOk("작년 금고 선정 결과 우리은행이 선정되었습니다", refs, pr));
+        assertTrue("유효가 먼저면 통과", ArchiveLlm.timeClaimOk("우리은행 약정은 작년에도 유효했고 선정 결과는 2023-03-12 시작입니다", refs, pr));
     }
 
     @Test

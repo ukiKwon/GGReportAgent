@@ -186,7 +186,9 @@
     sumNone: '적은 내용 없음',
     sumOff: '빠짐',
     changeAssignee: '담당자 변경…',
-    changeAssigneeNote: '담당자는 여러 명을 둘 수 있습니다. 바꾸면 바로 반영되고, 새 담당자·빠진 담당자·남은 담당자·영업팀장에게 쪽지함으로 알립니다.',
+    changeAssigneeNoteApproval: '담당자 변경은 팀장 결재 뒤에 반영됩니다.',   // 목표 건(viewer.assignee_change_mode APPROVAL) — 긴 설명은 화면 설명서
+    changeAssigneePending: '담당자 변경 결재 대기 중 — 팀장 결재 뒤 반영됩니다.',
+    changeAssigneeNoteDirect: '담당자 변경은 바로 반영됩니다.',
     changeAssigneeView: '담당자 변경은 지금 담당자나 영업팀장이 요청합니다.',
     assigneeCount: function (n) { return '담당 ' + n + '명'; },
     // 2단계 확인 항목(사용자 11-25: 공고 진행·원본 파일을 확인, 마감 같은 사실은 붉은 글씨 + 체크 모양)
@@ -1981,7 +1983,7 @@
   };
 
   // ── 본문 조각 ────────────────────────────────────────────────────
-  function note(text) { return text ? '<p class="ts-note">' + esc(text) + '</p>' : ''; }
+  function note(text, extraCls, id) { return text ? '<p' + (id ? ' id="' + esc(id) + '"' : '') + ' class="ts-note' + (extraCls ? ' ' + extraCls : '') + '">' + esc(text) + '</p>' : ''; }
   function later(v, text) { const sc = str(v && v.state_cd); return pb.PRE_OPEN_STATES.indexOf(sc) >= 0 || sc === 'CANCELLED' ? '' : note(text); }   // 담당자 지정 전 문장은 상단 띠가, 확정 취소 건은 취소 띠가 한다(NEXT 176 2차)
   function stateSpan(c) {
     return '<span class="ts-cell">' + pb.glyphSvg(c.glyph) + '<span>' + esc(c.name) + '</span></span>';
@@ -3659,14 +3661,15 @@
         const as = (Array.isArray(v.assignees) ? v.assignees : []).filter(function (a) { return a && str(a.name); });
         const vw = v.viewer || {};
         // 기획 승인 대기 중에는 서버가 막는다(409) — 단추도 내지 않는다. 팀장은 이 건의 팀장일 때만 서버가 받아 준다.
-        const lockedSolo = vw.assignee_locked === true;   // 관심 건 — 담당이 혼자뿐이면 바꿀 것이 없다(추가 불가·주인 빼기 불가)
+        const chgPending = vw.assignee_change_pending_req_id != null && vw.assignee_change_pending_req_id !== '' && vw.assignee_change_pending_req_id !== 0;   // 담당자 변경 결재 진행 중 — 서버가 CHANGE_PENDING 409 로 막는다
+        const lockedSolo = vw.assignee_locked === true;  // 관심 건 — 담당이 혼자뿐이면 바꿀 것이 없다(추가 불가·주인 빼기 불가)
         const canChange = ['IN_PROGRESS', 'WRITABLE', 'WRITING'].indexOf(sc) >= 0 && (vw.is_assignee === true || m.role === prep.LEAD) && (!lockedSolo || as.length > 1);
         h += note(T.startDone) + '<div class="ts-sec"><h4 class="ts-sec-h">' + esc(T.assigneeCount(as.length)) + '</h4>' +
           (as.length ? '<ul class="ts-people">' + as.map(function (a) {
             return '<li><b>' + esc(a.name) + '</b>' + (str(a.position) ? '<span class="ts-note">' + esc(a.position) + '</span>' : '') + '</li>';
           }).join('') + '</ul>' : note(prep.T.noAssignees)) +
-          (canChange ? '<div class="ts-acts"><button type="button" data-act="assignee-change">' + esc(T.changeAssignee) + '</button></div>' : '') +
-          note(lockedSolo && sc !== 'CANCELLED' ? T.changeAssigneeNoteWatch : canChange ? T.changeAssigneeNote : (sc === 'CANCELLED' ? '' : T.changeAssigneeView)) + '</div>';
+          (canChange ? '<div class="ts-acts"><button type="button" data-act="assignee-change"' + (chgPending ? ' disabled aria-describedby="ts-asg-pending"' : '') + '>' + esc(T.changeAssignee) + '</button></div>' : '') +
+          (chgPending ? note(T.changeAssigneePending, 'ts-note-pending', 'ts-asg-pending') : note(lockedSolo ? T.changeAssigneeNoteWatch : canChange ? (vw.assignee_change_mode === 'APPROVAL' ? T.changeAssigneeNoteApproval : T.changeAssigneeNoteDirect) : T.changeAssigneeView)) + '</div>';
       }
     } else if (s.kind === 'notice') {
       // 기관정보 팝업과 같은 내용을 읽기 전용으로(m.notice = { state: 'ok'|'none'|'loading', html, gaps } — prep.js가 dashboard.js로 만든다)

@@ -1,3 +1,11 @@
+## 2026-12-22(화) 오후 오늘할일 세션 마무리 — 가장 먼저 읽기
+- 커밋 <푸시 커밋>(푸시함). 서버 변경 → mvn package → 8080 재기동. 시험 안내 docs/시험안내/2026-12-22_1600_main_담당자변경결재표시_로그인계정목록.html.
+- 12-23 시연PC: git pull → docs/시연/README.md 'C' 명령 + 순서표. 이미 적재했으면 inst_pack_load → seed_demo_progress → seed_fix_check_dates. OnlyOffice는 README F절 순서(JWT는 그 PC에서 새로 정함). 로그인 DB 목록을 켜려면 그 PC config에만 true, USERS 실명 없음 확인(tools/demo/README 끝 절).
+- 사용자 손 작업 대기: ①bootstrap check --emit-baseline 출력(NEXT 231) ②공고 42곳 SQL 결과 notice_demo_42.tsv(NEXT 213) ③한국부동산원 54번은 영업팀장 본인 건이라 결재자가 부장 A(2674805) — 부장 A로 승인 → 담당자 반영 확인(NEXT 230 ⓓ).
+- 시연 전 남은 문서: 순서표 4-1·4-5·4-6b·4-8, 리허설체크 ③④(NEXT 222).
+- 시연 뒤: 230 문구 후보 2건, 231 실행 기능, 229 배점표, 224 실시간 편집 시범, 225·226·227.
+- 근거: handoff/2026-12-22_summary.md, docs/시연/README.md 12-22 절, handoff/agents/planner/2026-12-22_1427_aa6b3fd8.md, security/2026-12-22_1458_ab32d09d.md, cleaner/2026-12-22_1530_a7f16b7b.md, pm/2026-12-22_1533_ac9c8476.md.
+
 ## ▶ 시연 데이터 적용 방법 — docs/시연/README.md 부터 (2026-12-22 모니터링 세션)
 - 시연PC: git pull → docs/시험안내/2026-12-21_2350_main_시연PC세팅순서.html 맨 위 요약 칸부터. 시연 데이터는 apply-mysql(마이그레이션)이 아니라 kgi-ggreport-web/tools/demo/ 도구로 넣는다(운영 DB에 가짜 데이터가 가지 않게).
 
@@ -10,14 +18,13 @@
 - **일정·PC(사용자 12-21 23시)**: 12-22 = 작업·환경 세팅 마감, 12-23 = 시연. 작업 PC 3대(자택PC·회사개발PC·회사시연PC), 세팅 대상은 **회사시연PC**. DB·config 는 PC마다 따로 — 대리 G 10곳 적재는 다른 PC에만 있고 자택PC DB에는 없다.
 - **12-22 할 일(회사시연PC)**: docs/시험안내/2026-12-21_2350_main_시연PC세팅순서.html 그대로 — git pull → 설치 점검·config(아카이브 AI: ggreport.llm.ollama.enabled=true·models 에 exaone3.5:2.4b·archive.llm=true·llm-model=exaone3.5:2.4b·warmup·keep-alive) → 백업·apply-mysql → 결재선 5640327 → seed P5 → inst_pack_load → P7·P8·P9 → P4·P10 → 인천 lost·한국부동산원만 stop → seed_fix_check_dates.sql(첫 표 '진행·3') → approval-skip 끄고 재기동 → AI 2.4b 실측(120초 넘으면 '서버 답 먼저' 재질문) → 합격표 대조. 관리자 계정 SQL은 뉴스 반입(순서표 4-3b)에만, 시연 뒤 8-1로 비활성(12-22 팀 결정·security 조건부 가).
 - **이번 세션 커밋(푸시함)**: aa41ecf8 아카이브 백업 브랜치 병합(화면 3362·서버 5019 통과), 336d80a5 보정 SQL 기관 이름으로 찾기, 90e0e9a5 순서표. PUSH-GATE security 푸시 가능(참고 → NEXT 226).
-- **다른 세션 분담**: '오늘 할일과 남은 작업' 세션 = 화면 수정 2건(LLM_OFF 띠 '꺼짐'·presets 중복 호출 429)·nps.json 12-09 회의록 요약 정정. '공동작성' 세션 = NEXT 224(f6b7b9a7).
-- **답 대기**: Q17 도로교통 PT 날짜(권장: 제출일+7일 추정), 대조 때 Q8·Q10·Q11, 서울교통·섬진흥원 공고문 확보(사용자). 열린 항목: NEXT 222·223·225·226, 220(시연 뒤), 221(외부 회신).
+- **다른 세션 분담**: '공동작성' 세션 = NEXT 224(f6b7b9a7).
+- **답 대기**: 대조 때 Q8·Q10, 서울교통·섬진흥원 공고문 확보(사용자). 열린 항목: NEXT 222·223·225·226, 220(시연 뒤), 221(외부 회신).
 - 이전 12-21 절(새벽·오전·오후·저녁) 내용은 handoff/2026-12-21_summary.md 와 NEXT 222·223 으로 옮겨졌다.
 
 ## 2026-12-20(일) 밤 main — 기관 자료 묶음·PT 담당자 (가장 먼저 읽기)
 - 커밋: 0a5f91a4(대리 Z 공공기관 11곳 자료 묶음 JSON), c29c45fa(적재 도구 inst_pack_load.py·근거 주소·기관 ID), 2a767f0c(PT 담당자 추가·주요 일정 비고 열·DB 122). 푸시 안 함.
 - 사용자 손 작업 대기: `cd kgi-ggreport-web && node tools/db/apply-mysql.mjs`(122 적용, 비밀번호 터미널 입력) → IntelliJ 8080 재기동. 그 뒤 main이 화면 확인(design-reviewer 실화면 대조) — 시험 안내 docs/시험안내/2026-12-20_2210_main_PT담당자비고.html.
-- 답 대기: PT 담당자 후보에 전산팀원 포함 여부(지금은 관리자 권한 제외 때문에 전산팀 전원 빠짐, 권장: 전산팀 허용·개인 예외 관리자만 제외). 근거 handoff/agents/qa-verifier/2026-12-20_2151_afbd8e85.md P1-1.
 - 막힘: 로컬 11곳 진행 건 만들기(seed_demo_progress.py --emp 4826153 --stage-all P5 --inst …)가 목표 지정 POST /bid-targets/changes 500. 응답에 원인 없음, 8080 로그는 IntelliJ 창. 시험 중 target/ 덮어써 서버가 어긋났을 수 있어 재기동 뒤 재시도 → 성공하면 inst_pack_load.py --sales 4826153 --execute 후 재실행 중복 0 확인. DB 백업: scratchpad ggreportdb_before_instpack.sql.
 - 그다음: 12-22 시연 PC 적재(대리 Z), 3단계 아카이브 LLM(계획 C:/Users/snrnd/.claude/plans/velvet-honking-acorn.md), 화면규칙 갱신(PT·비고·기관 아카이브 기준 자료 묶음), NEXT 항목(217 PT 담당자, 218 출장 연동 추후).
 
@@ -152,7 +159,6 @@
 - 커밋 b6aa0cb9(apply-mysql L01·L03 검사 수정)·f5c07f04(원격 병합)·6c89f29c(로컬 시드 L05 공공기관팀 대리 F 4826153)·b711e1dd·7317125b(NEXT 202 보류)·마무리 커밋(README 로컬 시드 문단). 서버 코드 변경 없음. git 전역 사용자 이름 ukiKwon 고정.
 - 첫 일: MySQL 3306 → `node kgi-ggreport-web/tools/db/apply-mysql.mjs --status`. 사용자 PC는 L01·L03 '변경됨!', L04·L05 대기였음 → `--mark-local-seed L01,L03` 뒤 옵션 없이 실행했는지 확인, 안 했으면 다시 안내(docs/시험안내/2026-12-15_1110·1410_c4_*.html).
 - 이어갈 일: NEXT 203(106 SCHEMA_PROBES 누락 + sqlList 이스케이프, backend-dev-write sonnet, 작음) → 아래 기존 순서(196 → 189·200 → 193·197·198·195 → 187…).
-- 보류: NEXT 202 로그인 드롭다운(시연 단계 — 사번 입력 로그인으로 충분). 다시 열 때 '목록 범위·시범 운영 노출' 2문항부터(handoff/agents/planner/2026-12-15_1406_aa7f4ce8.md 5절).
 - 근거: handoff/2026-12-15_summary.md `## Session 14:20 (c4)`.
 
 ## 2026-12-15(화) 낮 시작화면 사라짐·전산 표 세션(main) — 먼저 읽기

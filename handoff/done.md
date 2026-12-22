@@ -846,3 +846,8 @@
 - 다음 한 걸음: 푸시 후 시연 PC에서 백업→121·122→inst_pack_load.py --sales 1655734 --admin <그 PC 관리자> --prepare-stages(dry-run 먼저)→--execute→재실행 중복 0. 부서 이름 못 찾음 경고(부장 칸 UNSET)는 그 PC 부서 목록으로 재확인.
 - 자세히: kgi-ggreport-web/tools/demo/inst_pack/README.md, 근거 data-auditor handoff/agents/data-auditor/2026-12-20_2136_a8ef8511.md, 출처 2026-12-20_summary.md ## Session 22:50.
 - 해소(12-21 밤): 222로 흡수 — 시연 대상이 대리 G 10곳으로 바뀜, 시연PC 적재는 순서표 docs/시험안내/2026-12-21_2350_main_시연PC세팅순서.html(90e0e9a5). 도구 inst_pack_load.py 는 계속 씀.
+
+### 202. 로그인 드롭다운 ↔ 사용자 관리(USERS) 계정 불일치 (사용자 12-15) [담당: 사용자 답 → backend-dev → frontend-dev → -write → qa]
+- 해소(12-22): 로그인 화면이 기존 고정 계정에 DB 활성 사용자를 합쳐서 보여 준다(사번이 같으면 고정 계정을 우선한다). 스위치 `ggreport.login.directory.enabled`는 기본 꺼짐이고 로컬 MySQL에서만 켜진다. JNDI·Oracle이면 기동할 때 강제로 끈다. ConfigEnvsSafetyTest에 견본 false 고정과 코드 기본값 꺼짐 시험 2건을 넣었다. 계정 이름표는 '계정 (팀·직위)'. 커밋 `<푸시 커밋>`.
+- 근거: handoff/agents/security/2026-12-22_1458_ab32d09d.md, handoff/agents/backend-dev/2026-12-22_1501_a6643330.md, 이전 조사 handoff/agents/planner/2026-12-15_1406_aa7f4ce8.md.
+- 남은 선택 과제(404 모양 통일, 시연PC USERS 실명 점검)는 NEXT 222 줄로 옮겼다. 운영 해법은 NEXT 35(SSO) 그대로다.

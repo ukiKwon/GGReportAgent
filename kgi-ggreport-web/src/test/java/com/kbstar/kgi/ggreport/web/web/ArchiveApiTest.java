@@ -37,8 +37,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -1853,6 +1855,58 @@ public class ArchiveApiTest {
         String it = a.path("answer").path("interpretation").asText();
         assertTrue(it, it.contains("에 어느 은행과 금고 협약을 맺고 있었는지"));
         assertTrue(it, it.contains(y + "년(작년)"));
+    }
+
+    /** 금고 약정 한 줄(노원, 1금고, 담당자 확인 근거 — [AI 추정] 아님). 계약 번호·기간·은행 이름을 고른다. */
+    private void contractAt(int contractNo, int rev, String termFrom, String termTo, String bank) {
+        jdbc.update("INSERT INTO INST_BANK_CONTRACT (INSTITUTION_ID, CONTRACT_NO, REV_NO, ACTION_CD, ORIGIN_CD, RANK_CD, BANK_CD, BANK_NAME_ETC,"
+                + " TERM_FROM, TERM_TO, SRC_KIND, SRC_URL, SRC_NO, CHECKED_DATE, NOTE, EDITOR_EMP_NO, EDITOR_NAME, SCREEN_ID, BUTTON_ID, SAVED_AT)"
+                + " VALUES ('nowon', ?, ?, 'SAVE', 'MANUAL', 'FIRST', 'ETC', ?, ?, ?, 'STAFF', NULL, NULL, '2026-11-25', '가상 비고', ?, '가상 편집자',"
+                + " 'seed', 'seed', '2026-11-25T00:00:00+09:00')",
+                contractNo, rev, bank, termFrom, termTo, MEMBER);
+    }
+
+    private static List<String> sentenceTexts(JsonNode a) {
+        List<String> out = new ArrayList<String>();
+        for (JsonNode s : a.path("answer").path("sentences")) {
+            out.add(s.path("text").asText());
+        }
+        return out;
+    }
+
+    @Test
+    public void N2_작년_선정_은행을_묻으면_첫_문장을_서버가_약정_기록으로_쓴다_같은_은행_유지() throws Exception {
+        gateOn();
+        userPerm(MEMBER2, "map", 1);
+        int y = LocalDate.parse(Times.todayKst()).getYear();
+        contractAt(92, 1, (y - 3) + "-01-01", (y - 1) + "-12-31", "국민은행");   // 작년을 덮는 약정
+        contractAt(93, 1, y + "-01-01", (y + 2) + "-12-31", "국민은행");          // 오늘 유효한 약정 — 같은 은행
+        JsonNode a = ask(MEMBER2, "서울특별시 노원구 작년 금고 선정 결과");
+        assertEquals("작년 선정 결과는 국민은행이며 현재도 국민은행이 운영 중입니다.", sentenceTexts(a).get(0));
+        String cites = a.path("citations").toString();
+        assertTrue(cites, cites.contains("SELC~nowon~92~1") && cites.contains("SELC~nowon~93~1"));
+    }
+
+    @Test
+    public void N2_작년_선정_은행을_묻으면_첫_문장을_서버가_약정_기록으로_쓴다_다른_은행으로_바뀜() throws Exception {
+        gateOn();
+        userPerm(MEMBER2, "map", 1);
+        int y = LocalDate.parse(Times.todayKst()).getYear();
+        contractAt(92, 1, (y - 3) + "-01-01", (y - 1) + "-12-31", "국민은행");
+        contractAt(93, 1, y + "-01-01", (y + 2) + "-12-31", "우리은행");
+        JsonNode a = ask(MEMBER2, "서울특별시 노원구 작년 금고 선정 결과");
+        assertEquals("작년 선정 결과는 국민은행이며 현재는 우리은행이 운영 중입니다.", sentenceTexts(a).get(0));
+    }
+
+    @Test
+    public void N2_작년_기록이_없으면_첫_문장을_만들지_않는다() throws Exception {
+        gateOn();
+        userPerm(MEMBER2, "map", 1);
+        contract(1, "SAVE");   // 올해 시작 약정 하나뿐 — 작년을 덮는 기록 없음
+        JsonNode a = ask(MEMBER2, "서울특별시 노원구 작년 금고 선정 결과");
+        for (String t : sentenceTexts(a)) {
+            assertFalse(t, t.contains("작년 선정 결과는"));
+        }
     }
 
     @Test

@@ -493,6 +493,7 @@ public class ArchiveLlm {
      * 사업계획의 연도(문서명·계획기간·예산연도)는 근거로 치지 않는다(A-3) — 사업계획만 인용한 연도 문장은 버려진다.
      * ③ 그 밖에 금고 약정을 인용했고 그 낱말 뒤 40자 안에 '유효·유지·동안·기간 중'이 선정·체결 동사보다 먼저 있으면 통과
      * (사용자 확인 시연: '2023년 시작 약정은 작년에도 유효') — 동사 조건 없이 '시작 연도와 다르면 버림'이 원칙이고 이 한 길만 연다.
+     * '선정 결과' 되풀이도 선정 동사로 센다(12-22, N-2).
      * 시작일을 모르는 줄은 어떤 해도 시작 연도로 치지 않는다. 보수적 규칙 — 버려도 발췌 답(서버가 시작 연도를 밝힌 문장)으로 대체될 뿐이다.
      */
     static boolean timeClaimOk(String text, Collection<String> refs, Prompt pr) {
@@ -524,7 +525,6 @@ public class ArchiveLlm {
                 evidence.add(f != null ? f : body);
             }
         }
-        boolean neutralOk = firstOf(text, VALID_MARKS) >= 0;   // security C2: 문장에 '유효' 표지가 있을 때만 '선정 결과'를 중립으로 본다
         for (int[] w : words) {
             String word = text.substring(w[0], w[0] + w[1]);
             if (!Character.isDigit(word.charAt(0))) {   // 상대 낱말 — 본문에서 그대로 옮긴 것이면 버린다
@@ -540,9 +540,8 @@ public class ArchiveLlm {
             if (hasContract) {
                 int a = w[0] + w[1];
                 String tail = text.substring(a, Math.min(text.length(), a + TIME_WINDOW));
-                if (neutralOk) {
-                    tail = blankNeutral(tail);   // '선정 결과' 되풀이는 선정 동사로 치지 않는다
-                }
+                // 12-22 사용자 결정(security N-2): '작년 … 선정 결과 … 유효'는 유효 표지만 붙은 선정 시점 주장이라 버린다.
+                // 시점 낱말 뒤의 '선정 결과'도 선정 동사로 센다(가리지 않는다). '작년에도 유효 … 선정 결과'(유효가 먼저)는 그대로 통과.
                 int verb = firstOf(tail, SELECT_VERBS);
                 int valid = firstOf(tail, VALID_MARKS);
                 if (valid >= 0 && (verb < 0 || valid < verb)) {
@@ -679,8 +678,6 @@ public class ArchiveLlm {
 
     /** 날짜 속(앞뒤 숫자·'-'·'.')이 아니고 '년'이 붙지 않은 20xx — '년' 붙은 꼴은 timeWords 가 잡는다. */
     private static final Pattern BARE_YEAR = Pattern.compile("(?<![\\d\\-.])(20\\d{2})(?![\\d\\-.년])");
-    /** 질문 되풀이 명사구('선정 결과'·'체결 현황'…) — 선정 주장이 아니다. */
-    private static final Pattern NEUTRAL = Pattern.compile("(?:선정|체결|계약)\\s?(?:결과|현황|내역|기록|여부)");
 
     /** 약정 시작('시작')은 정당한 동사라 뺀 선정 동사들 — stripPeriodYears 의 거부 조건. */
     private static final String[] CLAIM_VERBS = {"선정", "체결", "낙찰", "지정", "결정", "정해", "맺", "계약"};
@@ -730,17 +727,6 @@ public class ArchiveLlm {
             }
         }
         b.append(text, last, text.length());
-        return b.toString();
-    }
-
-    static String blankNeutral(String s) {
-        StringBuilder b = new StringBuilder(s);
-        Matcher m = NEUTRAL.matcher(s);
-        while (m.find()) {
-            for (int i = m.start(); i < m.end(); i++) {
-                b.setCharAt(i, '_');
-            }
-        }
         return b.toString();
     }
 

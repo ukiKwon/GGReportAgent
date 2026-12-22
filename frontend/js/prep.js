@@ -95,8 +95,10 @@
     uploading: '올리는 중…',
     okChangeReq: function (res) {
       const n = Number(res && res.notified_count) || 0;
-      return '담당자를 바꿨습니다.' + (n ? ' 쪽지함으로 ' + n + '명에게 알렸습니다.' : '');
+      if (res && res.mode === 'APPROVAL') return '담당자 변경을 요청했습니다. 팀장 결재 뒤에 반영됩니다.' + (n ? ' 쪽지함으로 ' + n + '명에게 알렸습니다.' : '');   // 결재 대기 — 아직 바뀌지 않았다
+      return '담당자를 바꿨습니다.' + (n ? ' 쪽지함으로 ' + n + '명에게 알렸습니다.' : '');   // DIRECT(관심 건)·AUTO(시연 skip) — 바로 반영
     },
+    changeNoteApproval: '담당자를 더하거나 뺍니다(여러 명 가능, 1~10명). 바꾸려면 팀장 결재가 필요합니다. 승인되면 반영되고, 결재 결과는 쪽지함으로 알립니다.',
     changeNote: '담당자를 더하거나 뺍니다(여러 명 가능, 1~10명). 바꾸면 바로 반영되고, 새 담당자·빠진 담당자·남은 담당자·영업팀장에게 쪽지함으로 알립니다.',
     changeWhySame: '바뀐 담당자가 없습니다.',
     // 관심(♥) 건(사용자 12-11): ♥를 켠 사람이 늘 담당, 혼자 준비한다
@@ -1136,9 +1138,9 @@
   const STOP_GO = { PREP_STOP: '중단하기', SUBMIT_END: '종료하기', WON_UNSIGNED: '무산 처리하기', LOST_END: '종료하기' };
   // 제출 뒤 종료(SUBMIT_END) 사유 종류 — 서버 end_reason_cd 와 같은 값
   prep.END_REASONS = [['WITHDRAW', '제안 철회'], ['BID_VOID', '입찰 무산(기관 취소·유찰)'], ['ETC', '기타']];
-  prep.modalGoLabel = function (kind, direct, change, stopKind) {
+  prep.modalGoLabel = function (kind, direct, change, stopKind, approval) {
     if (kind === 'abort' && has(STOP_GO, stopKind)) return STOP_GO[stopKind];
-    return { open: change ? '담당자 변경' : direct ? '사전준비 시작' : '개설 신청 올리기', unconfirm: '확정 취소하기', abort: '중단하기', 'void': '삭제하기' }[kind] || '확인';
+    return { open: change ? (approval ? '변경 결재 요청' : '담당자 변경') : direct ? '사전준비 시작' : '개설 신청 올리기', unconfirm: '확정 취소하기', abort: '중단하기', 'void': '삭제하기' }[kind] || '확인';
   };
   prep.okAbortText = function (stopKind) { return has(T.okAbortKind, stopKind) ? T.okAbortKind[stopKind] : T.okAbort; };
   prep.modalCancelLabel = function (kind) { return kind === 'open' ? '취소' : '닫기'; };
@@ -1173,7 +1175,7 @@
           '<p class="tm-note" id="pp-max-note"' + (n >= prep.MAX ? '' : ' hidden') + '>' + esc(tm.T.maxNote) + '</p>';
       }
       if (m.change) {
-        return '<p class="tm-note">' + esc(m.locked ? T.changeNoteWatch : T.changeNote) + '</p>' +
+        return '<p class="tm-note">' + esc(m.locked ? T.changeNoteWatch : m.approval ? T.changeNoteApproval : T.changeNote) + '</p>' +
           '<fieldset class="tm-fs"><legend>담당자</legend>' + inner + '</fieldset>' +
           reasonBlock(m, '변경 사유 (필수)', '');
       }
@@ -1211,7 +1213,7 @@
   };
 
   prep.modalHtml = function (m, info) {
-    const go = prep.modalGoLabel(m.kind, !!m.direct, !!m.change, m.stopKind);
+    const go = prep.modalGoLabel(m.kind, !!m.direct, !!m.change, m.stopKind, !!m.approval);
     const goCls = m.kind === 'abort' || m.kind === 'void' ? ' class="pp-danger"' : (m.kind === 'open' ? ' class="pp-next-btn"' : '');
     return '<div class="modal-box tm-modal-box" role="dialog" aria-modal="true" aria-labelledby="pp-m-title">' +
       '<h3 id="pp-m-title">' + esc(prep.modalTitle(m.kind, Object.assign({}, info, { direct: !!m.direct, change: !!m.change, locked: !!m.locked, stopKind: m.stopKind }))) + '</h3>' +
@@ -1286,7 +1288,7 @@
       if (code === 'NOT_ASSIGNED') return ch('아직 담당자가 지정되지 않은 건입니다. 담당자 지정이 끝난 뒤에 바꿀 수 있습니다. 최신 상태를 다시 불러왔습니다.', 'closeReload');
       if (code === 'PLAN_PENDING') return ch('사전준비 승인 요청이 진행 중이라 담당자를 바꿀 수 없습니다. 승인이 끝나거나 요청을 회수한 뒤 다시 하세요.', 'closeReload');
       if (code === 'PREP_CANCELLED') return ch('중단된 건이라 담당자를 바꿀 수 없습니다. 최신 상태를 다시 불러왔습니다.', 'closeReload');
-      if (code === 'CHANGE_PENDING') return ch('진행 중인 담당자 변경 신청(결재)이 있어 바로 바꿀 수 없습니다. 그 신청이 끝나거나 회수된 뒤 다시 하세요.', 'closeReload');
+      if (code === 'CHANGE_PENDING') return ch('담당자 변경 결재가 진행 중이라 지금은 바꿀 수 없습니다. 팀장 결재가 끝나면 다시 하세요.', 'closeReload');
       if (code === 'GROUP_VER_CHANGED') return ch('그사이 다른 사람이 담당자를 바꿨습니다. 최신 담당자를 다시 불러왔으니 확인한 뒤 다시 바꾸세요.', 'closeReload');
     }
     if (where === 'abort' && (code === 'SUBMIT_PENDING' || code === 'REOPEN_PENDING')) {   // 중단 409 — 비활성 이유와 같은 값(12-13)
@@ -4875,6 +4877,7 @@
         const as = (dv.assignees || []).map(function (a) { return str(a && a.emp_no); }).filter(Boolean);
         const lk = watchLocked();
         openModal('open', { change: true, cur: as, sel: as.slice(), locked: lk,
+          approval: !!(dv.viewer && dv.viewer.assignee_change_mode === 'APPROVAL'),   // 목표 건 = 팀장 결재 뒤 반영
           owner: lk && dv.confirmed_by ? str(dv.confirmed_by.emp_no) : '',
           curList: lk ? (dv.assignees || []).map(function (a) { return { emp_no: str(a && a.emp_no), name: str(a && a.name) }; }) : [] });
         return;

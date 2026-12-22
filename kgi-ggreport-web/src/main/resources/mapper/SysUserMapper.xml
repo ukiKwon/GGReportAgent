@@ -17,6 +17,13 @@
     SELECT <include refid="cols"/> <include refid="from"/> ORDER BY u.EMP_NO
   </select>
 
+  <!-- 로그인 화면 사용자 목록(스위치 켠 PC 만). 필요한 열만 읽는다 — 결재 등급·결재자·실패 횟수·로그인 시각은 읽지 않는다. -->
+  <select id="selectLoginCandidates" resultType="SysUser">
+    SELECT u.EMP_NO, u.NAME, u.ROLE, u.POSITION_TITLE, u.ORG_UNIT_CD,
+      o.UNIT_LEVEL AS ORG_LEVEL, o.UNIT_NAME AS ORG_UNIT_NAME, pu.UNIT_NAME AS ORG_PARENT_NAME
+    <include refid="from"/> WHERE u.STATUS = 'ACTIVE' ORDER BY u.EMP_NO
+  </select>
+
   <select id="selectByEmpNo" resultType="SysUser">
     SELECT <include refid="cols"/> <include refid="from"/> WHERE u.EMP_NO = #{empNo}
   </select>

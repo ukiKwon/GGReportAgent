@@ -176,6 +176,7 @@ public class ArchiveSearchService {
         String termFrom;   // 금고 약정 시작일(yyyy-MM-dd, 모르면 null)
         String termTo;     // 금고 약정 종료일
         String currency;   // 금고 약정 통화 구분(원화·외화, 모르면 null) — AI 답 머리·검증용
+        String rankCd;     // 금고 약정 등급 코드(FIRST=1금고 …) — 답 첫 문장은 1금고만 쓴다
     }
 
     /** follow_of 로 이은 앞 질의 — 값은 모두 서버 기록(ARCHIVE_QUERY)에서 읽는다. 요청에서 온 것은 질의 번호·단추 기관 id(후보 안 검사)뿐. */
@@ -734,6 +735,7 @@ public class ArchiveSearchService {
         x.termFrom = r.getTermFrom() != null && r.getTermFrom().length() >= 10 ? r.getTermFrom().substring(0, 10) : null;
         x.termTo = r.getTermTo() != null && r.getTermTo().length() >= 10 ? r.getTermTo().substring(0, 10) : null;
         x.currency = currencyOf(r.getNote());
+        x.rankCd = r.getRankCd();
         // 출처 종류·등급 코드명(공고·1금고 …)은 모든 줄에 흔해 쉬운 일치가 되므로 값 글에서 뺀다(security F-1)
         x.free = joinFree(r.getBankName(), r.getTermFrom(), r.getTermTo(), r.getSrcNo(), r.getCheckedDate(), r.getNote());
         return x;
@@ -745,6 +747,67 @@ public class ArchiveSearchService {
         boolean fx = n.contains("[외화]") || n.contains("외화 금고");
         boolean krw = n.contains("[원화]");
         return fx == krw ? null : fx ? "외화" : "원화";
+    }
+
+    /** 12-22 사용자 1번안 — '작년 선정 은행' 류 답의 첫 문장. 서버가 약정 기록으로만 만든다. */
+    static final class Lead {
+        final String text;
+        final List<String> refs;
+
+        Lead(String text, List<String> refs) {
+            this.text = text;
+            this.refs = refs;
+        }
+    }
+
+    static Lead selectionLead(List<Rec> rows, String from, String to, String label, String today) {
+        if (from == null || to == null || today == null || label == null || label.contains("·")) {
+            return null;
+        }
+        String asked = label.replaceAll("\\(.*?\\)", "").trim();     // '작년(2025)' → '작년'
+        if (asked.isEmpty()) {
+            return null;
+        }
+        LinkedHashSet<String> pastBanks = new LinkedHashSet<String>();
+        LinkedHashSet<String> nowBanks = new LinkedHashSet<String>();
+        LinkedHashSet<String> refs = new LinkedHashSet<String>();
+        for (Rec r : rows) {
+            if (!"SELECTION".equals(r.kind) || r.termFrom == null || r.bank == null || r.bank.trim().isEmpty()
+                    || !"FIRST".equals(r.rankCd) || "외화".equals(r.currency)) {
+                continue;
+            }
+            String hi = r.termTo == null ? "9999-12-31" : r.termTo;
+            if (r.termFrom.compareTo(to) <= 0 && hi.compareTo(from) >= 0) {      // 질문 기간과 약정 기간이 겹침
+                pastBanks.add(r.bank.trim());
+                refs.add(r.id);
+            }
+            if (r.termFrom.compareTo(today) <= 0 && hi.compareTo(today) >= 0) {  // 오늘 유효
+                nowBanks.add(r.bank.trim());
+                refs.add(r.id);
+            }
+        }
+        if (pastBanks.size() != 1 || nowBanks.size() != 1) {
+            return null;     // 기록이 없거나 둘 이상이면 단정 문장을 만들지 않는다
+        }
+        String a = pastBanks.iterator().next();
+        String b = nowBanks.iterator().next();
+        String text = a.equals(b)
+                ? asked + " 선정 결과는 " + a + iMyeo(a) + " 현재도 " + a + iGa(a) + " 운영 중입니다."
+                : asked + " 선정 결과는 " + a + iMyeo(a) + " 현재는 " + b + iGa(b) + " 운영 중입니다.";
+        return new Lead(text, new ArrayList<String>(refs));
+    }
+
+    private static boolean hasBatchim(String s) {
+        char c = s.charAt(s.length() - 1);
+        return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 != 0;
+    }
+
+    private static String iMyeo(String s) {
+        return hasBatchim(s) ? "이며" : "며";
+    }
+
+    private static String iGa(String s) {
+        return hasBatchim(s) ? "이" : "가";
     }
 
     /** 사업계획 항목 → 조각. */
@@ -1306,6 +1369,25 @@ public class ArchiveSearchService {
         }
         if ("EXTRACT".equals(ans.mode) && !settings.isLlm() && fallback == null) {
             fallback = "LLM_OFF";   // 사용자 12-21 — 설정으로 AI 가 꺼져 있으면 화면이 '꺼짐' 띠를 보이게(꺼진 줄 모르고 시연하는 일 방지). 기록 없음·되묻기·이력 없음 답에는 붙이지 않는다
+        }
+
+        // 12-22 사용자 1번안 — 금고 선정만 묻고 기간이 있으면 답 첫 문장을 서버가 약정 기록으로 쓴다. 권한(map 메뉴)이 있을 때만.
+        if (("EXTRACT".equals(ans.mode) || "LLM".equals(ans.mode)) && ans.chg == null && !ans.sents.isEmpty()
+                && !ix.kindsRelaxed && ix.singleInst() != null && ix.kinds.size() == 1 && ix.kinds.contains("SELECTION")
+                && ix.from != null && ix.to != null && p.question.contains("선정") && c.mapOk()) {
+            List<Rec> rows = new ArrayList<Rec>();
+            for (ArchiveContractRow r : mapper.selectContracts(ix.singleInst(), null, new RowBounds(0, CONTRACT_CAP))) {
+                rows.add(contractRec(r));      // 질문 기간 밖 현재 약정도 있어야 '현재' 은행을 안다 — 풀은 기간으로 걸러져 있다
+            }
+            Lead lead = selectionLead(rows, ix.from, ix.to, ix.periodLabel, today.toString());
+            if (lead != null) {
+                for (Rec r : rows) {
+                    if (lead.refs.contains(r.id)) {
+                        byId.put(r.id, r);     // 인용 칩·접근 기록(CITE)이 이 줄도 잡도록
+                    }
+                }
+                ans.sents.add(0, new Sent(lead.text, lead.refs));
+            }
         }
 
         List<Rec> cited = citedOf(ans, byId);

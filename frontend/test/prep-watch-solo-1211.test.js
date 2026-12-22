@@ -108,6 +108,32 @@ test('8 담당 변경 단추: 관심 건은 담당이 혼자면 숨기고 둘 �
   assert.ok(two.indexOf('data-act="assignee-change"') > 0);
 });
 
+test('9 담당자 변경 상태 문구: 결재형·즉시형·결재 대기 중', function () {
+  const MARKS = [{ mark_cd: 'DONE', name: '완료' }, { mark_cd: 'NONE', name: '시작 전' }];
+  const row = { bid_case_id: 'B1', institution_name: '청주시', state_cd: 'IN_PROGRESS', state_name: '사전준비 중', ended: false,
+    assignee_names: ['1대리'], can_view: true, can_check: true, is_mine: true, cells: {} };
+  function mk(vw) {
+    return { view: { bid_case_id: 'B1', institution_id: 'I1', institution_name: '청주시', state_cd: 'IN_PROGRESS', progress: { done: 0, total: 0 },
+      confirmed_by: { emp_no: '1', name: '1대리' }, assignees: [{ emp_no: '1', name: '1대리' }], tasks: [], open_request: null, plan_request: null,
+      viewer: Object.assign({ is_assignee: true }, vw) },
+      history: [], attach: null, role: '영업팀', meEmp: '1', row: row, marks: MARKS, rowState: 'none', idx: 0, markBusy: {} };
+  }
+  const appr = pt.bodyHtml(mk({ assignee_change_mode: 'APPROVAL' }));
+  assert.ok(appr.indexOf(pt.T.changeAssigneeNoteApproval) > 0 && appr.indexOf(pt.T.changeAssigneeNoteDirect) < 0);
+  assert.ok(appr.indexOf('data-act="assignee-change"') > 0 && appr.indexOf('aria-disabled') < 0);
+  const dir = pt.bodyHtml(mk({ assignee_change_mode: 'DIRECT' }));
+  assert.ok(dir.indexOf(pt.T.changeAssigneeNoteDirect) > 0 && dir.indexOf(pt.T.changeAssigneeNoteApproval) < 0);
+  const pend = pt.bodyHtml(mk({ assignee_change_mode: 'APPROVAL', assignee_change_pending_req_id: 77 }));
+  assert.ok(pend.indexOf(pt.T.changeAssigneePending) > 0);
+  assert.ok(/data-act="assignee-change" disabled aria-describedby="ts-asg-pending">/.test(pend));
+  assert.ok(pend.indexOf('aria-disabled') < 0 && !/data-act="assignee-change"[^>]*title=/.test(pend));
+  assert.ok(pend.indexOf(pt.T.changeAssigneeNoteApproval) < 0);
+  assert.ok(pt.T.changeAssigneePending.indexOf('결재') > 0 && pt.T.changeAssigneePending.indexOf('승인') < 0);
+  // 결재 대기 문구만 빨강 클래스(ts-note-pending) — 다른 상태에는 붙지 않는다
+  assert.ok(pend.indexOf('<p id="ts-asg-pending" class="ts-note ts-note-pending">' + pt.T.changeAssigneePending + '</p>') > 0);
+  assert.ok(appr.indexOf('ts-note-pending') < 0 && dir.indexOf('ts-note-pending') < 0);
+});
+
 test('9 줄 잠금 옵션: lock을 안 주면 출력이 바뀌지 않는다', function () {
   const list = [{ emp_no: '1', name: '가' }];
   const a = tm.picksHtml(list, ['1'], { max: 10 });

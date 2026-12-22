@@ -137,3 +137,5 @@ kgi-ggreport-web/tools/demo/.archive_demo_loaded.json
 
 # 구축요건정의서 docx는 사용자가 저장소 밖에서 따로 관리(12-21, 공개 저장소)
 docs/구축요건정의서/
+# 공고 기록 42곳 추출본(실데이터 후보) — 커밋 금지
+kgi-ggreport-web/tools/demo/notice_demo_*.tsv

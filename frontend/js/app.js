@@ -1424,11 +1424,29 @@
     }
     const idEl = byId('login-id');
     const roleEl = byId('login-role');
-    roleEl.innerHTML = '<option value="">고르면 사번 칸이 채워집니다</option>' + root.login.groups().map(function (g) {
-      return '<optgroup label="' + root.logic.esc(root.roles.roleLabel(g.title)) + '">' + g.accounts.map(function (a) {
-        return '<option value="' + root.logic.esc(a.id) + '">' + root.logic.esc(root.login.label(a)) + '</option>';
-      }).join('') + '</optgroup>';
-    }).join('');
+    // 드롭다운 채우기 — 먼저 고정 임시 계정으로 즉시 채우고, 서버 사용자(DB)는 받은 뒤 덧붙여 다시 채운다(합집합).
+    function fillRoleSelect(groups) {
+      const keep = roleEl.value;
+      roleEl.innerHTML = '<option value="">고르면 사번 칸이 채워집니다</option>' + groups.map(function (g) {
+        return '<optgroup label="' + root.logic.esc(root.roles.roleLabel(g.title)) + '">' + g.accounts.map(function (a) {
+          return '<option value="' + root.logic.esc(a.id) + '">' + root.logic.esc(root.login.label(a)) + '</option>';
+        }).join('') + '</optgroup>';
+      }).join('');
+      if (keep) roleEl.value = keep;   // 없는 값이면 브라우저가 첫 항목('')로 돌린다
+    }
+    fillRoleSelect(root.login.groups());
+    if (root.store && typeof root.store.isServerMode === 'function' && root.store.isServerMode() && typeof root.fetch === 'function') {
+      try {
+        root.fetch('/auth/directory').then(function (r) {
+          if (!r || !r.ok) return null;   // 404(꺼짐) 등은 고정 목록만 유지
+          return r.json();
+        }).then(function (j) {
+          if (!j || !Array.isArray(j.items)) return;
+          root.login.mergeDirectory(j.items);
+          fillRoleSelect(root.login.mergedGroups());
+        }).catch(function () { /* 네트워크·JSON 오류는 조용히 무시 */ });
+      } catch (e) { /* fetch 자체가 던져도 고정 목록 유지 */ }
+    }
     // 팀/직위를 고르면 아이디가 채워지고, 아이디를 직접 치면 드롭다운이 따라간다.
     // 사번·비밀번호 칸의 오류 표시(aria-invalid)는 고치기 시작하면 바로 지우고, 문장은 아직 틀린 칸에 맞춰 다시 쓴다(사용자 12-15: 둘 다 틀리면 둘 다 표시).
     const pwEl = byId('login-pw');
@@ -1454,7 +1472,9 @@
     });
     idEl.addEventListener('input', function () {
       const a = root.login.byId(idEl.value);
-      roleEl.value = a ? a.id : '';
+      const want = a ? a.id : idEl.value.trim();   // DB 사람은 byId 에 없어도 같은 사번 option 이 있으면 고른다
+      roleEl.value = want;
+      if (roleEl.value !== want) roleEl.value = '';   // 같은 값의 option 이 없으면 비운다
       clearInvalid(idEl);
     });
     pwEl.addEventListener('input', function () { clearInvalid(pwEl); });

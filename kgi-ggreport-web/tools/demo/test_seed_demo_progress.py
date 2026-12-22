@@ -480,5 +480,72 @@ class SummaryHeadTest(unittest.TestCase):
         self.assertFalse([c for c in calls if c[1].endswith("/heads")])
 
 
+class DemoScheduleRuleTest(unittest.TestCase):
+    """12-22 사용자 요건 — PT 는 공고 마감일과 같은 주(월~일) 안, 선정 건은 협약 시작일 앞에 협약·사후 관리가 순차로 끝남(완료일 ≤ 12-22)."""
+    TODAY = "2026-12-22"
+    SQL = S.Path(S.__file__).resolve().parent / "seed_fix_check_dates.sql"
+    ORDER = (["RESULT", "PRIORITY_NEGO", "AGREE_LEGAL"]
+             + ["CONTRACT_AUDIT", "CONTRACT_MONITOR", "CONTRACT_STRATEGY", "CONTRACT_PROPERTY", "CONTRACT_LEGAL", "CONTRACT_BRANCH"]
+             + ["ATM", "KB_CARD", "IT_BUILD", "VIP", "RATE_APPROVAL"] + ["CEREMONY"])
+
+    @staticmethod
+    def _week(day):
+        d = S.date.fromisoformat(day)
+        return d.isocalendar()[:2]   # (연, 주 번호) — 월요일 시작
+
+    def _sql_days(self, inst):
+        """칸 날짜 표에서 그 기관의 (칸, 칸값, 날짜) 목록."""
+        import re
+        text = self.SQL.read_text(encoding="utf-8")
+        return [(c, m, d) for n, c, m, d in re.findall(r"\('([^']+)',\s*'(\w+)',\s*'([^']+)',\s*'(\d{4}-\d\d-\d\d)'\)", text) if n == inst]
+
+    def test_pt_is_in_same_week_as_notice_due(self):
+        for name in ("한국도로교통공단", "사립학교교직원연금공단", "서울교통공사"):
+            sp = S.SUBMIT_PLAN[name]
+            ev = S.pack_event(name, "PT")
+            self.assertIsNotNone(ev, name)
+            self.assertEqual(self._week(ev["date"]), self._week(sp["notice_due"]), f"{name} PT {ev['date']} / 공고 마감 {sp['notice_due']}")
+            self.assertGreaterEqual(ev["date"], sp["submitted_on"], name)
+
+    def test_koroad_pt_and_saku_pt_values(self):
+        self.assertEqual(S.pack_event("한국도로교통공단", "PT")["date"], "2026-10-22")
+        self.assertEqual(S.pack_event("사립학교교직원연금공단", "PT")["date"], "2026-12-24")
+
+    def test_koroad_has_contract_plan_and_valid_dates(self):
+        self.assertEqual(S.AFTER_PLAN["한국도로교통공단"][-1], ("CEREMONY", "DONE"))   # 협약식이 맨 마지막
+        self.assertEqual([c for c, _m in S.AFTER_PLAN["한국도로교통공단"]], self.ORDER)
+        self.assertEqual(S.after_date_errors("한국도로교통공단", self.TODAY), [])
+
+    def test_koroad_after_dates_are_sequential_and_before_contract_start(self):
+        days = self._sql_days("한국도로교통공단")
+        done = {}
+        for c, m, d in days:
+            if m in ("*", "DONE"):
+                done[c] = d
+        prev = S.SUBMIT_PLAN["한국도로교통공단"]["submitted_on"]
+        pt = done["PT"]
+        self.assertEqual(pt, S.pack_event("한국도로교통공단", "PT")["date"])
+        prev = pt
+        for col in self.ORDER:
+            self.assertIn(col, done, col)
+            self.assertGreaterEqual(done[col], prev, f"{col} {done[col]} 가 앞 칸({prev})보다 이름")
+            prev = done[col]
+        self.assertLessEqual(max(done.values()), self.TODAY)
+        self.assertLess(done["CEREMONY"], "2027-01-13")
+        # 협약식은 사후 관리 5칸보다 뒤(맨 마지막)
+        self.assertGreater(done["CEREMONY"], max(done[c] for c in ("ATM", "KB_CARD", "IT_BUILD", "VIP", "RATE_APPROVAL")))
+        # seed AFTER_DATES 와 SQL 날짜가 같다
+        for step, day in S.AFTER_DATES["한국도로교통공단"]:
+            self.assertEqual(done[step], day, step)
+
+    def test_koroad_pack_contract_is_selected_by_our_bank(self):
+        import json
+        p = json.loads((S.PACK_DIR / "koroad.json").read_text(encoding="utf-8"))
+        last = p["bank_contracts"][-1]
+        self.assertEqual((last["bank_name"], last["our_result"]), ("KB국민은행", "선정"))
+        self.assertTrue(str(last["note"]).count("2027-01-13") >= 1)
+        self.assertNotIn("나라장터 미등록", json.dumps(p, ensure_ascii=False))
+
+
 if __name__ == "__main__":
     unittest.main()

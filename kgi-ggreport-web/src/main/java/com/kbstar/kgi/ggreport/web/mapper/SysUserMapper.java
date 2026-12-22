@@ -12,6 +12,9 @@ public interface SysUserMapper {
 
     List<SysUser> selectAll();
 
+    /** 로그인 화면 목록용 — ACTIVE 만, 사번·이름·역할·직위·조직 라벨 열만 읽는다(비밀·결재선·연락처 열 없음). */
+    List<SysUser> selectLoginCandidates();
+
     SysUser selectByEmpNo(@Param("empNo") String empNo);
 
     /** 이름(앞뒤 공백 무시)이 같은 사용자 — 팀 작업 이름 담당의 동명이인 판정(TeamTaskGate). */

@@ -1926,6 +1926,7 @@
   .ts-facts .ts-cell { min-width:0; justify-content:flex-start; }   /* 제안서 단계 dd 안 상태 글자는 108px 가운데로 퍼지지 않게 */
   .ts-facts > div { display:flex; align-items:baseline; } .ts-facts dd:first-child { margin-left:0; }   /* 보조: 라벨 없는 줄('아직 체크하지 않았습니다.') */
   .ts-note { margin:0; font-size:14px; color:var(--muted); }   /* 보조 */
+  .ts-note.ts-note-pending { color:var(--red); }   /* 담당자 변경 결재 대기 중 — 글자 빨강(#bd2c0f, 흰 바탕 5.9:1 이상). 뜻은 문구가 전한다 */
   .ts-acts { display:flex; flex-wrap:wrap; gap:8px; }   /* 보조 */
   .ts-subs { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px; font-size:15px; }   /* 보조: 묶음 단계의 하위 칸 한 줄씩 */
   .ts-subs li { display:grid; grid-template-columns:96px auto minmax(0,1fr); align-items:center; gap:10px; }
@@ -6061,7 +6062,7 @@ review, the verdict, and DESIGN.md
         <label>비밀번호
           <input id="login-pw" name="password" type="password" autocomplete="current-password" aria-describedby="login-msg">
         </label>
-        <label>임시 계정 (팀·직위)
+        <label>계정 (팀·직위)
           <select id="login-role"></select>
         </label>
         <p id="login-msg" class="login-msg" role="status" aria-live="polite"></p>

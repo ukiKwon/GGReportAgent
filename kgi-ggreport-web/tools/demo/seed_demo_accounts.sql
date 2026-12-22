@@ -8,12 +8,13 @@
 --
 -- 동작(사번마다):
 --   * 행이 없으면 INSERT.
---   * 행이 있는데 이름·팀(ROLE)·조직(ORG_UNIT_CD)·상태(STATUS) 중 하나라도 다르면 → 원래 행을 화면에 SELECT 로 보여 주고
+--   * 행이 있는데 이름·팀(ROLE)·조직(ORG_UNIT_CD)·상태(STATUS)·결재자(APPROVER_EMP_NO·APPROVER_MANUAL) 중 하나라도 다르면 → 원래 행을 화면에 SELECT 로 보여 주고
 --     백업 표 DEMO_ACCOUNT_BAK 에 '사번별로 처음 한 번만' 저장한 뒤, 위 값으로 UPDATE(FAILED_LOGINS=0, LAST_LOGIN_AT=NULL 포함).
 --     UPDATE 는 백업 행이 있을 때만 돈다.
 --   * 이미 맞으면 아무것도 바꾸지 않는다(멱등 — 몇 번 돌려도 같은 결과).
 -- 앞 사람의 개별 권한: 덮어쓴(이름이 달랐던) 경우에만 USER_MENU_PERMS → DEMO_ACCOUNT_PERM_BAK, USER_ORG_SCOPE → DEMO_ACCOUNT_SCOPE_BAK
 --   에 저장한 뒤 그 사번의 행을 지운다. 이미 대리 G 였던 행의 권한은 건드리지 않는다.
+--   결재자만 다른 경우에는 개별 권한을 백업·삭제하지 않는다(5번 조건은 이름·팀·조직·상태만 본다).
 --   감사 기록(ACCESS_LOG·BID_PREP_ACT·PERM_CHANGE_LOG)은 건드리지 않는다.
 -- 가드(이 중 하나라도 어긋나면 UPDATE·백업·삭제·INSERT 모두 0행): DATABASE()='ggreportdb' 이고,
 --   USERS 에 5640327(영업팀장)이 있고, ORG_UNIT 에 UNIT_CD='T_SALES_PUBLIC' 이 있을 때만. hostname 은 보지 않는다.
@@ -74,9 +75,10 @@ CREATE TABLE IF NOT EXISTS DEMO_ACCOUNT_SCOPE_BAK (         -- USER_ORG_SCOPE(�
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- 2) 덮어쓰기 대상(원래 행) 화면 출력 — 줄이 없으면 대상 없음(없거나 이미 맞음, 또는 가드가 막은 것은 마지막 확인 SELECT 로 본다).
-SELECT '덮어쓰기 대상(바뀌기 전 원래 행)' AS 구분, @demo_ok AS 가드, u.EMP_NO, u.NAME, u.ROLE, u.POSITION_TITLE, u.STATUS, u.ORG_UNIT_CD, u.APPROVER_EMP_NO
+SELECT '덮어쓰기 대상(바뀌기 전 원래 행)' AS 구분, @demo_ok AS 가드, u.EMP_NO, u.NAME, u.ROLE, u.POSITION_TITLE, u.STATUS, u.ORG_UNIT_CD, u.APPROVER_EMP_NO, u.APPROVER_MANUAL
   FROM USERS u JOIN T_DEMO_TARGET t ON t.EMP_NO = u.EMP_NO
  WHERE u.NAME <> t.NAME OR u.ROLE <> '영업팀' OR NOT (u.ORG_UNIT_CD <=> 'T_SALES_PUBLIC') OR u.STATUS <> 'ACTIVE'
+    OR NOT (u.APPROVER_EMP_NO <=> '5640327') OR u.APPROVER_MANUAL <> 1
  ORDER BY u.EMP_NO;
 
 -- 3) 행이 없으면 INSERT
@@ -95,7 +97,8 @@ SELECT u.EMP_NO, u.NAME, u.ROLE, u.POSITION_TITLE, u.APPROVAL_GRADE, u.STATUS, u
        u.CREATED_AT, u.UPDATED_AT, u.APPROVER_EMP_NO, u.APPROVER_MANUAL, u.ORG_UNIT_CD, @demo_now
   FROM USERS u JOIN T_DEMO_TARGET t ON t.EMP_NO = u.EMP_NO
  WHERE @demo_ok = 1
-   AND (u.NAME <> t.NAME OR u.ROLE <> '영업팀' OR NOT (u.ORG_UNIT_CD <=> 'T_SALES_PUBLIC') OR u.STATUS <> 'ACTIVE')
+   AND (u.NAME <> t.NAME OR u.ROLE <> '영업팀' OR NOT (u.ORG_UNIT_CD <=> 'T_SALES_PUBLIC') OR u.STATUS <> 'ACTIVE'
+        OR NOT (u.APPROVER_EMP_NO <=> '5640327') OR u.APPROVER_MANUAL <> 1)
    AND NOT EXISTS (SELECT 1 FROM DEMO_ACCOUNT_BAK b WHERE b.EMP_NO = u.EMP_NO);
 
 -- 5) 앞 사람의 개별 권한 백업 → 삭제 — 덮어쓰는(위 조건에 걸리는) 사번만. UPDATE(6)보다 먼저 해야 '다름' 조건이 남아 있다.
@@ -138,14 +141,15 @@ UPDATE USERS u
        u.STATUS = 'ACTIVE', u.FAILED_LOGINS = 0, u.LAST_LOGIN_AT = NULL, u.ORG_UNIT_CD = 'T_SALES_PUBLIC',
        u.APPROVER_EMP_NO = '5640327', u.APPROVER_MANUAL = 1, u.UPDATED_AT = @demo_now
  WHERE @demo_ok = 1
-   AND (u.NAME <> t.NAME OR u.ROLE <> '영업팀' OR NOT (u.ORG_UNIT_CD <=> 'T_SALES_PUBLIC') OR u.STATUS <> 'ACTIVE')
+   AND (u.NAME <> t.NAME OR u.ROLE <> '영업팀' OR NOT (u.ORG_UNIT_CD <=> 'T_SALES_PUBLIC') OR u.STATUS <> 'ACTIVE'
+        OR NOT (u.APPROVER_EMP_NO <=> '5640327') OR u.APPROVER_MANUAL <> 1)
    AND EXISTS (SELECT 1 FROM DEMO_ACCOUNT_BAK b WHERE b.EMP_NO = u.EMP_NO);
 
 DROP TEMPORARY TABLE IF EXISTS T_DEMO_TARGET;
 
 -- 7) 확인 — 기대: 1655734·4826153 모두 STATUS=ACTIVE, ROLE=영업팀, ORG_UNIT_CD=T_SALES_PUBLIC, APPROVER_EMP_NO=5640327.
 --    줄이 없거나 다르면 가드(DB 이름·팀장 5640327·T_SALES_PUBLIC)가 막은 것(가드 칸 0 또는 NULL).
-SELECT @demo_ok AS 가드, EMP_NO, NAME, ROLE, POSITION_TITLE, STATUS, ORG_UNIT_CD, APPROVER_EMP_NO
+SELECT @demo_ok AS 가드, EMP_NO, NAME, ROLE, POSITION_TITLE, STATUS, ORG_UNIT_CD, APPROVER_EMP_NO, APPROVER_MANUAL
   FROM USERS WHERE EMP_NO IN ('1655734', '4826153', '5640327') ORDER BY EMP_NO;
 SELECT EMP_NO, NAME AS 원래이름, ROLE AS 원래팀, STATUS AS 원래상태, ORG_UNIT_CD AS 원래조직, SWITCHED_AT FROM DEMO_ACCOUNT_BAK ORDER BY EMP_NO;
 

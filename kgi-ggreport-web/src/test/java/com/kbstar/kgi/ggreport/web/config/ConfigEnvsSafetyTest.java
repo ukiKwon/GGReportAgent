@@ -46,6 +46,18 @@ public class ConfigEnvsSafetyTest {
         assertFalse(new BidTargetSettings(true, true, "01-01").isApprovalSkip());
     }
 
+    @Test public void 로그인_목록_스위치는_모든_설정_사본에서_꺼져_있다() throws IOException {
+        String key = "ggreport.login.directory.enabled";
+        for (String env : new String[]{"prod", "stg", "dev", "local", "out-local"}) {
+            String v = load(env).getProperty(key);
+            assertTrue(env + " 설정의 " + key + " 는 비우거나 false 여야 한다", v == null || v.trim().isEmpty() || "false".equalsIgnoreCase(v.trim()));
+        }
+    }
+
+    @Test public void 로그인_목록_코드_기본값은_꺼짐() {
+        assertFalse(new LoginDirectorySettings().isEnabled());
+    }
+
     private static Properties load(String env) throws IOException {
         File f = new File("config-envs/" + env + "/application.properties");   // surefire 작업 폴더 = kgi-ggreport-web
         assertTrue("설정 사본 없음: " + env, f.isFile());

@@ -76,6 +76,7 @@
   // 드롭다운 라벨: "기관영업부 지자체팀 · 팀장 (과장 A)". 소속 없는 계정(예산팀)은 옛 소속명. 마스터는 "관리자 · 마스터".
   login.label = function (a) {
     if (a.master) return '관리자 · 마스터';
+    if (a.remote) return a.group + ' · ' + (a.position ? a.position + ' ' : '') + '(' + a.name + ')';   // 직위가 비면 role 원문 코드는 쓰지 않는다
     return login.groupTitle(a) + ' · ' + (a.positionLabel || a.position) + ' (' + a.name + ')';
   };
 
@@ -101,6 +102,87 @@
     const masters = login.ACCOUNTS.filter(function (a) { return a.master; });
     if (masters.length) out.push({ title: '관리자', accounts: masters });
     return out;
+  };
+
+  // ── 서버 사용자(DB) 덧붙이기 — GET /auth/directory 의 items 를 고정 임시 계정에 합집합으로 더한다.
+  // 고정 계정(ACCOUNTS)은 건드리지 않는다. 서버 사람은 REMOTE 에만 쌓는다.
+  login.REMOTE = [];
+
+  function remoteTitle(it) {
+    const unit = String(it.org_unit_cd == null ? '' : it.org_unit_cd).trim();
+    const byUnit = unit ? roles.orgLabelOf(unit) : '';   // 고정 계정 묶음과 같은 글자로 합쳐지게 조직표 이름 먼저
+    if (byUnit) return byUnit;
+    const label = String(it.org_label == null ? '' : it.org_label).trim();
+    if (label) return label;
+    const sp = roles.split(it.role);
+    if (sp) return roles.roleLabel(sp.affiliation);
+    return '기타';
+  }
+
+  // 순수 함수. 비배열·null 이면 REMOTE 를 바꾸지 않는다. 호출할 때마다 REMOTE 를 새로 채운다(다시 불러와도 중복 없음).
+  login.mergeDirectory = function (items) {
+    if (!Array.isArray(items)) return login.REMOTE;
+    const fixed = {};
+    login.ACCOUNTS.forEach(function (a) { if (a.empNo) fixed[a.empNo] = true; });
+    const seen = {};
+    const out = [];
+    items.forEach(function (it) {
+      if (!it || typeof it !== 'object') return;
+      const emp = String(it.emp_no == null ? '' : it.emp_no).trim();
+      const name = String(it.name == null ? '' : it.name).trim();
+      if (!login.isEmpNo(emp) || !name) return;
+      if (fixed[emp] || seen[emp]) return;
+      seen[emp] = true;
+      const role = String(it.role == null ? '' : it.role).trim();
+      out.push({
+        id: emp, empNo: emp, name: name,
+        position: String(it.position_title == null ? '' : it.position_title).trim(),
+        role: role,
+        unit: String(it.org_unit_cd == null ? '' : it.org_unit_cd).trim(),
+        orgLabel: String(it.org_label == null ? '' : it.org_label).trim(),
+        group: remoteTitle(it),
+        remote: true
+      });
+    });
+    login.REMOTE.length = 0;
+    out.forEach(function (a) { login.REMOTE.push(a); });
+    return login.REMOTE;
+  };
+
+  // 묶음 정렬 순위: 조직표 순서 → 옛 소속(영업·전산·재무) → 표에 없는 제목 → 기타 → 관리자.
+  function groupRank(title) {
+    const t = roles.roleLabel(title);
+    if (title === '관리자') return 2000;
+    if (title === '기타') return 1000;
+    for (let i = 0; i < roles.ORG_UNITS.length; i += 1) {
+      if (roles.orgLabelOf(roles.ORG_UNITS[i].cd) === t) return i;
+    }
+    for (let j = 0; j < roles.AFFILIATIONS.length; j += 1) {
+      if (roles.roleLabel(roles.AFFILIATIONS[j]) === t) return 100 + j;
+    }
+    return 900;
+  }
+
+  // 고정 묶음 + 서버 사람. 같은 제목이면 고정 뒤에 이름순으로 이어 붙인다. 고정 묶음 객체·배열은 바꾸지 않는다.
+  login.mergedGroups = function () {
+    const out = login.groups().map(function (g) { return { title: g.title, accounts: g.accounts.slice() }; });
+    const extra = {};
+    const order = [];
+    login.REMOTE.forEach(function (a) {
+      const key = roles.roleLabel(a.group);
+      if (!extra[key]) { extra[key] = []; order.push({ key: key, title: a.group }); }
+      extra[key].push(a);
+    });
+    order.forEach(function (o) {
+      const list = extra[o.key].slice().sort(function (x, y) { return x.name.localeCompare(y.name, 'ko'); });
+      const hit = out.filter(function (g) { return roles.roleLabel(g.title) === o.key; })[0];
+      if (hit) hit.accounts = hit.accounts.concat(list);
+      else out.push({ title: o.title, accounts: list });
+    });
+    return out
+      .map(function (g, i) { return { g: g, i: i, r: groupRank(g.title) }; })
+      .sort(function (a, b) { return a.r - b.r || a.i - b.i; })
+      .map(function (x) { return x.g; });
   };
 
   // 서버에 보낼 사번 — 입력이 사번이면 그대로, 아니면 임시 계정의 사번. 모르면 ''.

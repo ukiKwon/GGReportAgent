@@ -5,13 +5,19 @@ import com.kbstar.kgi.ggreport.web.dto.SysAdminIn;
 import com.kbstar.kgi.ggreport.web.service.AccessLogService;
 import com.kbstar.kgi.ggreport.web.service.AuthService;
 import com.kbstar.kgi.ggreport.web.support.Menus;
+import com.kbstar.kgi.ggreport.web.config.LoginDirectorySettings;
+import com.kbstar.kgi.ggreport.web.mapper.SysUserMapper;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import javax.servlet.http.HttpServletRequest;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -27,9 +33,44 @@ public class AuthController {
     private final AuthService auth;
     private final AccessLogService accessLog;
 
-    public AuthController(AuthService auth, AccessLogService accessLog) {
+    private static final int DIRECTORY_MAX = 2000;
+
+    private final LoginDirectorySettings directory;
+    private final SysUserMapper users;
+
+    public AuthController(AuthService auth, AccessLogService accessLog,
+                          LoginDirectorySettings directory, SysUserMapper users) {
         this.auth = auth;
         this.accessLog = accessLog;
+        this.directory = directory;
+        this.users = users;
+    }
+
+    /** 로그인 화면 사용자 목록 — 스위치(기본 꺼짐)가 꺼져 있으면 404. 사번·이름·역할·직위·조직 라벨만 낸다. */
+    @GetMapping("/directory")
+    public ResponseEntity<Map<String, Object>> directory(HttpServletRequest req) {
+        if (!directory.isEnabled()) {
+            throw new ApiException(404, "찾을 수 없습니다.");
+        }
+        List<Map<String, Object>> items = new ArrayList<Map<String, Object>>();
+        for (SysUser u : users.selectLoginCandidates()) {
+            if (items.size() >= DIRECTORY_MAX) {
+                break;
+            }
+            Map<String, Object> m = new LinkedHashMap<String, Object>();
+            m.put("emp_no", u.getEmpNo());
+            m.put("name", u.getName());
+            m.put("role", u.getRole());
+            m.put("position_title", u.getPositionTitle());
+            m.put("org_unit_cd", u.getOrgUnitCd());
+            m.put("org_label", u.getOrgLabel());
+            items.add(m);
+        }
+        accessLog.record(Actor.of(req), "API", "GET", "/auth/directory", 200,
+                req.getRemoteAddr(), req.getHeader("User-Agent"), null, null);
+        Map<String, Object> out = new LinkedHashMap<String, Object>();
+        out.put("items", items);
+        return ResponseEntity.ok().header("Cache-Control", "no-store").body(out);
     }
 
     @PostMapping("/login")

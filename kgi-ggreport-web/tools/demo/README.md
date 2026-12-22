@@ -79,3 +79,40 @@ python -m unittest discover -s kgi-ggreport-web/tools/demo -p 'test_compare_task
 원래 Windows PC의 현재 DB·계정·결재자는 Cloud와 별개다. 원래 PC에서 계획을 확인한 다음 적용해야 그 PC의 작업·이력이 바뀐다. Cloud의 H2 API 시험은 정상 처리 경로 검증이며 원래 PC 적용 증거가 아니다. 샘플 첨부는 가상 자료이고 실제 기관의 제출 문서로 사용하지 않는다.
 
 `sample_reassignment_plan.md`와 `sample_reassignment_audit.py`는 과거 제안된 샘플 5건의 **읽기 전용** 조사용이다. 이번 도구가 L02를 켜거나 담당자·과거 감사 기록을 덮어쓰지 않는다. 대리 Z의 목록 정리는 위 시연 필터를 사용한다. 새 DDL·시드·마이그레이션은 없으므로 apply-mysql 및 Oracle 마이그레이션에 추가할 번호도 없다. 기존 데이터 변경은 정식 API가 처리한다.
+
+
+## PC 간 동일화 — bootstrap_demo.py
+
+`demo_baseline.json`이 시연 데이터의 정답이다(시연 10곳·단계·끝난 종류, 관심·이력 기관, 칸 날짜 보정, 국민연금 할 일 문구). `bootstrap_demo.py`는 DB를 **읽기만** 해서(조회 전용 세션 + 쓰기 문장 거부) 기준과 비교하고, 없는 것만 넣는 명령을 고정 순서로 찍어 준다. localhost의 `ggreportdb`와 로컬 가상 계정 DB에서만 돈다(아니면 종료 코드 2). 비밀번호는 프롬프트로만 입력한다.
+
+| 명령 | 하는 일 |
+|---|---|
+| `check` | 없음·맞음·다름·시연 밖 잔여 표. `--snapshot 파일`, `--emit-baseline`(이력·관심 후보 출력) |
+| `verify` | `seed_verify_demo.sql`을 범위 지정·범위 없음으로 두 번 돌려 결과가 같은지 비교 |
+| `clean` | 정리 후보 목록과 백업 명령만 출력(삭제 없음, `--execute`는 아직 거부) |
+| `load` | 없는 것만 넣는 기존 도구 명령을 순서대로 출력(실행 없음, `--execute`는 아직 거부) |
+| `diff a b` | 스냅샷 두 개 비교. 같으면 '변화 0' |
+
+종료 코드: 0 = 전부 맞음·잔여 0 / 1 = 차이·잔여·기준 미정 / 2 = 가드 거부·오류.
+
+```
+cd /d c:\github\GGReportAgent
+py -3 kgi-ggreport-web\tools\demo\bootstrap_demo.py check --user ggreport --snapshot %TEMP%\snap1.json
+py -3 kgi-ggreport-web\tools\demo\bootstrap_demo.py load --user ggreport
+```
+
+변화 0 확인 순서: ① `check --snapshot snap1` → ② `load`가 찍은 명령 실행(시연 PC가 아닌 DB에서만) → ③ `check --snapshot snap2`, 이어서 `load`가 '할 일 0건'인지 확인 → ④ 원래 멱등인 명령(계정 SQL, inst_pack `--execute`, 단계 `--continue`, `--attach-fill`, 보정 SQL)을 한 번 더 → ⑤ `check --snapshot snap3` 후 `diff snap2 snap3`이 '변화 0'.
+
+이력·관심 기관은 반드시 `load`가 찍은 명령(기준 파일의 이름)으로 넣는다 — `auto:N`은 PC마다 다른 기관을 고르므로 쓰지 않는다. 이력 10곳·관심 3곳은 기준 파일에서 아직 `PENDING`·`PROVISIONAL`이라 `check`가 종료 코드 1을 낸다. 확정은 검증이 통과한 DB 한 곳에서 `check --emit-baseline` 출력을 받아 `items`에 옮기고 `status`를 `FIXED`로 바꾼다.
+
+삭제(`clean --execute`)와 실행(`load --execute`)은 아직 없다. 끝난 옛 건의 삭제는 건 번호를 참조하는 표 전수 조사·첨부 파일 처리·감사 기록 영향 검토 뒤에 만든다.
+
+## 로그인 목록 DB 사용자 켜기(ggreport.login.directory.enabled)
+
+로그인 화면의 사용자 목록에 DB(USERS)의 사용 중 인원을 함께 보이게 하는 스위치다. 인증 없이 사용자 목록이 나가므로 기본은 꺼짐이고, 아래를 모두 지킬 때만 켠다.
+
+1. 그 PC의 로컬 MySQL(JNDI 없음)일 때만 효력이 있다 — 내부망(Oracle·JNDI)에서는 켜도 서버가 강제로 끈다.
+2. `true`는 그 PC의 `config/application.properties`에만 넣는다. `config-envs/` 견본은 `false`로 둔다(시험이 확인한다).
+3. USERS에 시드·가상 인원만 있을 때만 켠다. 실명이 든 DB나 운영 DB 사본이면 켜지 않는다.
+4. 다른 PC에서 8080에 닿지 않게 한다(`server.address=127.0.0.1` 또는 방화벽).
+5. 시연이 끝나면 `false`로 돌리고 재기동한다.

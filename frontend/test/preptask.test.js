@@ -1202,6 +1202,8 @@ test('담당자 지정: 끝난 뒤 이 화면에서 [담당자 변경…](여러
   assert.strictEqual(ms(['1', '2'], '인사 이동').canGo, true);
   assert.strictEqual(ms([], '인사 이동').canGo, false);
   assert.strictEqual(prep.modalGoLabel('open', false, true), '담당자 변경');
+  assert.strictEqual(prep.modalGoLabel('open', false, true, undefined, true), '변경 결재 요청');
+  assert.ok(prep.modalHtml({ kind: 'open', change: true, approval: true, cur: ['1'], sel: ['1'], reason: '', candState: 'ok', cands: [] }, {}).indexOf('변경 결재 요청') > 0);
   assert.ok(prep.modalTitle('open', { name: '청주시', change: true }).indexOf('담당자 변경 — 청주시') === 0);
   assert.ok(prep.modalBodyHtml({ kind: 'open', change: true, cur: ['1'], sel: ['1'], reason: '', candState: 'ok', cands: [] }, {}).indexOf('변경 사유 (필수)') > 0);
   // 결재 없이 바로 반영 + 쪽지함 알림(사용자 11-25 답) — 옛 결재 요청 주소로 보내지 않는다
@@ -1209,7 +1211,19 @@ test('담당자 지정: 끝난 뒤 이 화면에서 [담당자 변경…](여러
   assert.ok(PREP_SRC.indexOf("'/approval-requests/assignee-change'") < 0);
   assert.strictEqual(prep.T.okChangeReq({ notified_count: 2 }), '담당자를 바꿨습니다. 쪽지함으로 2명에게 알렸습니다.');
   assert.strictEqual(prep.T.okChangeReq({ notified_count: 0 }), '담당자를 바꿨습니다.');
-  assert.ok(pt.T.changeAssigneeNote.indexOf('쪽지함') > 0 && pt.T.changeAssigneeNote.indexOf('승인') < 0);
+  // 목표 건은 결재 요청만 만든다 — 바뀐 것처럼 말하지 않는다(mode: APPROVAL), 즉시형·시연 자동 승인은 기존 문구
+  assert.strictEqual(prep.T.okChangeReq({ mode: 'APPROVAL', req_id: 7 }), '담당자 변경을 요청했습니다. 팀장 결재 뒤에 반영됩니다.');
+  assert.strictEqual(prep.T.okChangeReq({ mode: 'DIRECT', notified_count: 1 }), '담당자를 바꿨습니다. 쪽지함으로 1명에게 알렸습니다.');
+  assert.strictEqual(prep.T.okChangeReq({ mode: 'AUTO' }), '담당자를 바꿨습니다.');
+  const apprBody = prep.modalBodyHtml({ kind: 'open', change: true, approval: true, cur: ['1'], sel: ['1'], reason: '', candState: 'ok', cands: [] }, {});
+  assert.ok(apprBody.indexOf(prep.T.changeNoteApproval) > 0 && apprBody.indexOf(prep.T.changeNote) < 0);
+  assert.ok(apprBody.indexOf('팀장 결재가 필요합니다') > 0);
+  assert.ok(pt.T.changeAssigneeNoteApproval.indexOf('결재') > 0 && pt.T.changeAssigneeNoteApproval.indexOf('승인') < 0);
+  assert.ok(pt.T.changeAssigneeNoteDirect.indexOf('바로 반영') > 0 && pt.T.changeAssigneeNoteDirect.indexOf('결재') < 0);
+  // 분기: 목표 건(APPROVAL)은 결재 문구, 그 밖은 즉시 문구 — 옛 긴 설명은 화면에서 뺐다
+  const PT_SRC = src('js/preptask.js');
+  assert.ok(PT_SRC.indexOf("vw.assignee_change_mode === 'APPROVAL' ? T.changeAssigneeNoteApproval : T.changeAssigneeNoteDirect") > 0);
+  assert.ok(PT_SRC.indexOf('changeAssigneeNote:') < 0 && PT_SRC.indexOf('T.changeAssigneeNote ') < 0);
   assert.ok(/if \(m\.direct && !m\.change && !m\.sel\.length\) \{ const me = myEmp\(\);/.test(PREP_SRC));
   assert.ok(/team: N\.TEAM_ID/.test(PREP_SRC) && /board: N\.DASH_ID/.test(PREP_SRC));
 });
@@ -1934,7 +1948,8 @@ test('담당자 변경(where change) 409: 코드별 문구가 단계·결재 상
   assert.ok(E('NOT_ASSIGNED').text.indexOf('담당자 지정이 끝난 뒤') >= 0);
   assert.ok(E('PLAN_PENDING').text.indexOf('담당자를 바꿀 수 없습니다') >= 0 && E('PLAN_PENDING').text.indexOf('중단') < 0);
   assert.ok(E('PREP_CANCELLED').text.indexOf('중단된 건') >= 0);
-  assert.ok(E('CHANGE_PENDING').text.indexOf('변경 신청') >= 0);
+  assert.strictEqual(E('CHANGE_PENDING').text, '담당자 변경 결재가 진행 중이라 지금은 바꿀 수 없습니다. 팀장 결재가 끝나면 다시 하세요.');
+  assert.strictEqual(E('CHANGE_PENDING').after, 'closeReload');
   assert.ok(E('GROUP_VER_CHANGED').text.indexOf('반려') < 0);
   // 다른 곳(중단·확정 취소)의 같은 코드 문구는 그대로
   assert.strictEqual(prep.errorInfo(409, co('PLAN_PENDING'), [], 'abort').text, prep.ERR_BY_CODE.PLAN_PENDING.text);

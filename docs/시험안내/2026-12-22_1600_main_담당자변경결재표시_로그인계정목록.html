@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 안내 — 담당자 변경 결재 표시·로그인 계정 목록</title>
+<style>
+:root{--ink:#222;--sub:#666;--line:#ddd;--bg:#f6f6f4;--card:#fff;--ok:#1f7a3a;--warn:#a15c00;--acc:#545045}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 "맑은 고딕","Malgun Gothic",sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;font-size:12px;opacity:.85}
+main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
+.how{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--sub)}
+h2.day{font-size:20px;margin:24px 0 8px;border-bottom:2px solid var(--acc);padding-bottom:4px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:4px;margin:0 0 12px;padding:12px 16px}
+.c h2{margin:0 0 6px;font-size:18px}.meta{font-size:12px;color:var(--sub);margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:2px;margin-right:4px;border:1px solid}
+.t-r{color:var(--warn);border-color:var(--warn)}.t-f{color:var(--ok);border-color:var(--ok)}.t-n{color:var(--sub);border-color:var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:#f0efeb;text-align:center;width:16%}td.chk{width:56px;text-align:center}
+code{background:#f0efeb;padding:0 4px;border-radius:2px}
+</style></head><body>
+<header><h1>담당자 변경 결재 표시·로그인 계정 목록 시험 안내</h1><p>main(오늘할일 세션) · 커밋 &lt;푸시 커밋&gt; · 계정: 김영업 3918264 · 이영업(팀장) 5047192 · 마스터 8203417 · 팀장 C · 과장 H</p></header>
+<main>
+<div class="how"><span class="tag t-r">재기동</span> 서버 변경 있음: <code>mvn package</code> 뒤 8080 재기동 · <span class="tag t-f">Ctrl+F5</span> 브라우저 새로 고침(화면 파일 변경) · 로그인 목록 시험(④⑤)은 config에 <code>ggreport.login.directory.enabled=true</code> 필요(로컬 MySQL 전용)</div>
+
+<div class="c"><h2>담당자 변경 — 결재형/즉시형 안내와 결재 대기 표시</h2><div class="meta"><span class="tag t-r">재기동</span><span class="tag t-f">Ctrl+F5</span>&lt;푸시 커밋&gt;</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>① 영업 계정 → 제안 준비 현황 → 한국섬진흥원(또는 담당자 변경 결재가 걸린 건) 기관 상세 → 담당자 영역</td><td>결재가 걸린 건의 담당자 영역을 본다</td><td>'담당자 변경 결재 대기 중 — 팀장 결재 뒤 반영됩니다'가 빨간 글씨로 보이고 [담당자 변경] 단추가 비활성(눌리지 않음)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>② 결재가 걸리지 않은 목표 건 → 담당자 영역 → [담당자 변경]</td><td>창의 안내 문구와 단추 이름을 확인하고 담당자를 바꿔 요청한다</td><td>안내 '담당자 변경은 팀장 결재 뒤에 반영됩니다.', 단추 '변경 결재 요청', 완료 토스트 '요청했습니다. 팀장 결재 뒤에 반영됩니다.'</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>③ 관심 건 기관 상세 → 담당자 영역</td><td>안내 문구를 보고 담당자를 바꾼다</td><td>'담당자 변경은 바로 반영됩니다.' 한 문장, 변경하면 '바꿨습니다.'(즉시 반영)</td><td class="chk"><input type="checkbox"></td></tr></table></div>
+
+<div class="c"><h2>로그인 계정 목록 — 고정 계정 + DB 사용자</h2><div class="meta"><span class="tag t-r">재기동</span><span class="tag t-f">Ctrl+F5</span>&lt;푸시 커밋&gt;</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>④ 로그인 화면(config에 <code>ggreport.login.directory.enabled=true</code>)</td><td>계정 드롭다운을 연다. 과장 H로 로그인해 본다</td><td>이름표가 '계정 (팀·직위)'. 기존 임시 계정이 그대로 있고, DB 사용자가 팀 묶음에 이름순으로 덧붙음(사라지는 계정 없음). 과장 H로 로그인됨</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>⑤ config에서 해당 키를 지우고 재기동 → 로그인 화면</td><td>계정 드롭다운을 연다</td><td>고정 목록만 보임(DB 사용자 덧붙음 없음)</td><td class="chk"><input type="checkbox"></td></tr></table></div>
+
+<div class="c"><h2>아카이브·시연 일정</h2><div class="meta"><span class="tag t-r">재기동</span>&lt;푸시 커밋&gt;</div>
+<table><tr><th>어디서</th><th>해 볼 것</th><th>기대 결과</th><th>확인</th></tr>
+<tr><td>⑥ 기관 아카이브 검색 → '작년 선정 은행' 질문</td><td>은행이 같은 기관과 다른 기관을 한 곳씩 묻는다</td><td>첫 문장: 같은 은행이면 '현재도 …', 다른 은행이면 '현재는 …'(기록이 없거나 둘 이상이면 문장 없음)</td><td class="chk"><input type="checkbox"></td></tr>
+<tr><td>⑦ 제안 준비 현황 → 한국도로교통공단 일정</td><td>주요 일정을 본다(시연 데이터 적재 PC)</td><td>PT 10-22, 협약식 11-24</td><td class="chk"><input type="checkbox"></td></tr></table></div>
+</main></body></html>
