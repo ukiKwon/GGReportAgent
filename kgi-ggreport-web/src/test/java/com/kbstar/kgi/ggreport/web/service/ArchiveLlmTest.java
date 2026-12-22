@@ -563,4 +563,160 @@ public class ArchiveLlmTest {
         assertEquals("UNGROUNDED", bad.reason);
         assertNull(bad.lines);
     }
+
+    // ── 12-22: 회의록 '2. 상세 내용' AI 주제별 정리(2단계) ─────────────────────────
+
+    private static final String MIN_BODY1 = "영업관리부 가산금리 본안 0.13%p 유지를 보고함";
+    private static final String MIN_BODY2 = "출연금 규모 부담 우려를 제기함";
+    private static final String DSENT = "영업관리부가 가산금리 본안 0.13%p 유지를 보고했습니다";
+
+    private static ArchiveLlm.Source minutes(String ref, String who, String body) {
+        ArchiveLlm.Source s = new ArchiveLlm.Source(ref, "MINUTES", "2026-11-10", "국민연금공단 이사회", body, null, false);
+        s.who = who;
+        return s;
+    }
+
+    private static ArchiveLlmDetailOut.Item item(String topic, String who, String text, String... sources) {
+        ArchiveLlmDetailOut.Item it = new ArchiveLlmDetailOut.Item();
+        it.topic = topic;
+        it.who = who;
+        it.text = text;
+        it.sources = Arrays.asList(sources);
+        return it;
+    }
+
+    private static ArchiveLlmDetailOut details(ArchiveLlmDetailOut.Item... items) {
+        ArchiveLlmDetailOut o = new ArchiveLlmDetailOut();
+        o.details = Arrays.asList(items);
+        return o;
+    }
+
+    private ArchiveLlm.Prompt detailPrompt() {
+        return llm.build("이사회 금리 얘기", Arrays.asList(minutes("MINU~7~1", "간사", MIN_BODY1), minutes("MINU~7~2", "이사 갑", MIN_BODY2)),
+                8000, null, null, 8, true);
+    }
+
+    @Test
+    public void 상세용_build는_머리_끝에_발언_이름표를_싣고_기존_build는_싣지_않는다() {
+        List<ArchiveLlm.Source> two = Arrays.asList(minutes("MINU~7~1", "간사", MIN_BODY1), minutes("MINU~7~2", "이사 갑", MIN_BODY2));
+        ArchiveLlm.Prompt withWho = llm.build("이사회 금리 얘기", two, 8000, null, null, 8, true);
+        assertTrue(withWho.user.contains("· 발언: 간사\n"));
+        assertTrue(withWho.user.contains("· 발언: 이사 갑\n"));
+        assertEquals("간사", withWho.whoOf.get("MINU~7~1"));
+        ArchiveLlm.Prompt plain = llm.build("이사회 금리 얘기", two, 8000);
+        assertFalse("기존 build 는 이름표를 싣지 않는다", plain.user.contains("발언:"));
+        assertTrue(plain.whoOf.isEmpty());
+        ArchiveLlm.Prompt top1 = llm.build("이사회 금리 얘기", two, 8000, null, null, 1, true);
+        assertEquals("top 인자가 기록 수 상한이다", 1, top1.refs.size());
+        assertEquals("drops 는 10칸", 10, plain.drops.length);
+    }
+
+    @Test
+    public void 상세_항목의_who는_인용_기록_이름표와_글자가_같을_때만_남고_주제는_근거가_있을_때만_남는다() {
+        ArchiveLlm.Prompt pr = detailPrompt();
+        List<ArchiveLlm.Detail> ok = llm.validateDetails(details(
+                item("가산금리", "간사", DSENT, "S1"),
+                item("가산금리", "이사 을", DSENT, "S1"),
+                item("금리 0.99%p", "간사", DSENT, "S1"),
+                item("", "", DSENT, "S1")), pr, Collections.<String>emptyList());
+        assertEquals(4, ok.size());
+        assertEquals("가산금리", ok.get(0).topic);
+        assertEquals("간사", ok.get(0).who);
+        assertNull("인용 이름표와 다른 who 는 null", ok.get(1).who);
+        assertNull("근거 없는 숫자가 든 주제는 null", ok.get(2).topic);
+        assertNull(ok.get(3).topic);
+        assertNull(ok.get(3).who);
+    }
+
+    @Test
+    public void 서로_다른_이름표_기록을_함께_인용하면_who는_null이고_같은_이름표_두_건이면_남는다() {
+        ArchiveLlm.Prompt pr = detailPrompt();
+        List<ArchiveLlm.Detail> ok = llm.validateDetails(details(
+                item("가산금리", "간사", DSENT, "S1", "S2"),
+                item("가산금리", "이사 갑", DSENT, "S1", "S2")), pr, Collections.<String>emptyList());
+        assertEquals(2, ok.size());
+        assertNull("이름표가 서로 다른 기록 둘 인용 — who 는 null(security F-2)", ok.get(0).who);
+        assertNull(ok.get(1).who);
+        ArchiveLlm.Prompt same = llm.build("이사회 금리 얘기", Arrays.asList(minutes("MINU~7~1", "간사", MIN_BODY1), minutes("MINU~7~2", "간사", MIN_BODY2)),
+                8000, null, null, 8, true);
+        List<ArchiveLlm.Detail> ok2 = llm.validateDetails(details(item("가산금리", "간사", DSENT, "S1", "S2")), same, Collections.<String>emptyList());
+        assertEquals("간사", ok2.get(0).who);
+    }
+
+    @Test
+    public void 주제에_단정어_부서_부정_표현이_걸리면_null이다() {
+        ArchiveLlm.Prompt pr = detailPrompt();
+        List<ArchiveLlm.Detail> ok = llm.validateDetails(details(
+                item("가산금리 확정", "간사", DSENT, "S1"),
+                item("재무부서 가산금리", "간사", DSENT, "S1"),
+                item("가산금리 못 유지", "간사", DSENT, "S1"),
+                item("가산금리 유지", "간사", DSENT, "S1")), pr, Collections.<String>emptyList());
+        assertEquals(4, ok.size());
+        assertNull("원문에 없는 단정어(확정)", ok.get(0).topic);
+        assertNull("원문에 없는 부서 이름", ok.get(1).topic);
+        assertNull("원문에 없는 부정 표현", ok.get(2).topic);
+        assertEquals("가산금리 유지", ok.get(3).topic);
+    }
+
+    @Test
+    public void 상세_문장의_부서_이름은_원문에_있을_때만_통과한다() {
+        ArchiveLlm.Prompt pr = detailPrompt();
+        List<ArchiveLlm.Detail> ok = llm.validateDetails(details(
+                item("가산금리", "간사", "재무부서가 가산금리 본안 0.13%p 유지를 보고했습니다", "S1"),
+                item("가산금리", "간사", DSENT, "S1")), pr, Collections.<String>emptyList());
+        assertEquals("원문에 없는 '재무부서'는 버리고 있는 '영업관리부'는 통과", 1, ok.size());
+        assertEquals(DSENT, ok.get(0).text);
+        assertEquals(1, pr.drops[9]);
+    }
+
+    @Test
+    public void 다른_발언자_이름표가_든_문장은_버리고_이사회는_이름표로_보지_않는다() {
+        ArchiveLlm.Prompt pr = llm.build("이사회 금리 얘기", Arrays.asList(minutes("MINU~7~1", "이사 갑", MIN_BODY1), minutes("MINU~7~2", "이사 을", MIN_BODY2)),
+                8000, null, null, 8, true);
+        List<ArchiveLlm.Detail> ok = llm.validateDetails(details(
+                item("가산금리", "이사 갑", "이사 을이 가산금리 본안 0.13%p 유지를 보고했습니다", "S1"),
+                item("가산금리", "이사 갑", "이사회에서 영업관리부가 가산금리 본안 0.13%p 유지를 보고했습니다", "S1")), pr, Collections.<String>emptyList());
+        assertEquals(1, ok.size());
+        assertTrue(ok.get(0).text.startsWith("이사회에서"));
+        assertEquals(1, pr.drops[9]);
+    }
+
+    @Test
+    public void 상세_항목은_여섯_개로_자르고_범위_밖_출처는_버린다() {
+        ArchiveLlm.Prompt pr = detailPrompt();
+        ArchiveLlmDetailOut.Item[] seven = new ArchiveLlmDetailOut.Item[7];
+        for (int i = 0; i < 7; i++) {
+            seven[i] = item("가산금리", "간사", DSENT, "S1");
+        }
+        assertEquals(ArchiveLlm.DETAIL_MAX, llm.validateDetails(details(seven), pr, Collections.<String>emptyList()).size());
+        ArchiveLlm.Prompt pr2 = detailPrompt();
+        assertTrue("S9 는 입력 범위 밖", llm.validateDetails(details(item("가산금리", "간사", DSENT, "S9")), pr2, Collections.<String>emptyList()).isEmpty());
+        assertEquals(1, pr2.drops[1]);
+        assertTrue(llm.validateDetails(null, detailPrompt(), Collections.<String>emptyList()).isEmpty());
+    }
+
+    @Test
+    public void detail은_상세용_지시와_스키마를_쓰고_쿨다운을_세지_않으며_관문은_다시_잡는다() {
+        ReflectionTestUtils.setField(settings, "llmCooldownSeconds", 600);
+        respond(out(DSENT, "S1"));
+        List<ArchiveLlm.Source> two = Arrays.asList(minutes("MINU~7~1", "간사", MIN_BODY1), minutes("MINU~7~2", "이사 갑", MIN_BODY2));
+        ArchiveLlm.Out first = llm.answer(EMP, "이사회 금리 얘기", Collections.<String>emptyList(), two);
+        assertNull(first.reason);
+        doReturn(new LlmResponse<ArchiveLlmDetailOut>(details(item("가산금리", "간사", DSENT, "S1")), "test-model", false)).when(client).draft(any());
+        ArchiveLlm.Out d = llm.detail(EMP, "이사회 금리 얘기", Collections.<String>emptyList(), two, Collections.<String>emptyList(),
+                java.time.LocalDate.of(2026, 12, 22));
+        assertNull("쿨다운 안이어도 상세는 BUSY 가 아니다", d.reason);
+        assertEquals(1, d.details.size());
+        assertEquals("test-model", d.model);
+        ArgumentCaptor<LlmRequest> cap = ArgumentCaptor.forClass(LlmRequest.class);
+        verify(client, times(2)).draft(cap.capture());
+        assertTrue(cap.getAllValues().get(1).getSystem().contains("details 에 항목을 6개 이내로"));
+        assertTrue(cap.getAllValues().get(1).getPrompt().contains("· 발언: 간사"));
+        verify(drafts, times(2)).tryGateOnly();
+        verify(drafts, times(2)).release();
+        // 근거 없는 응답은 UNGROUNDED
+        doReturn(new LlmResponse<ArchiveLlmDetailOut>(details(), "test-model", false)).when(client).draft(any());
+        assertEquals("UNGROUNDED", llm.detail(EMP, "이사회 금리 얘기", Collections.<String>emptyList(), two, Collections.<String>emptyList(),
+                java.time.LocalDate.of(2026, 12, 22)).reason);
+    }
 }

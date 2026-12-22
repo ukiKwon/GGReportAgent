@@ -110,6 +110,19 @@ public class ArchiveRecorder {
         insertAct(queryId, null, null, "AI_ANSWER", ok ? "OK" : "FAIL", actor, ui);
     }
 
+    /**
+     * 회의록 상세 정리(2단계) — 모델에 보낸 기록(LLM_FEED·ARCHIVE_LLM_FEED)과 AI_DETAIL(OK|FAIL)을 한 트랜잭션으로.
+     * 질의 행은 건드리지 않는다(1단계가 이미 갱신). 문장·프롬프트는 싣지 않는다. 같은 기록의 LLM_FEED 가 두 행이 되는 것은 실제로 두 번 보냈기 때문이다.
+     */
+    @Transactional
+    public void saveAiDetail(String queryId, List<Shown> fed, boolean ok, Actor actor, BoardUiIds.Ui ui) {
+        for (Shown s : fed) {
+            insertAct(queryId, s.kind, s.ref, "LLM_FEED", "OK", actor, ui);
+        }
+        auditMinutes(fed, "ARCHIVE_LLM_FEED", actor, ui);
+        insertAct(queryId, null, null, "AI_DETAIL", ok ? "OK" : "FAIL", actor, ui);
+    }
+
     /** 내 질문 다시 열기 — 지금 권한으로 다시 만든 발췌가 나가는 순간. */
     @Transactional
     public void saveHistoryOpen(String queryId, List<Shown> shown, Actor actor, BoardUiIds.Ui ui) {

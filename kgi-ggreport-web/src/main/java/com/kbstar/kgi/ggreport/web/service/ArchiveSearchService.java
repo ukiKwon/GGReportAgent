@@ -22,6 +22,8 @@ import com.kbstar.kgi.ggreport.web.support.Times;
 import com.kbstar.kgi.ggreport.web.web.Actor;
 import com.kbstar.kgi.ggreport.web.web.ApiException;
 import org.apache.ibatis.session.RowBounds;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
@@ -63,6 +65,8 @@ import java.util.regex.Pattern;
  */
 @Service
 public class ArchiveSearchService {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ArchiveSearchService.class);
 
     static final int QUESTION_MAX = 300;
     static final int RANK_TOP = 8;
@@ -1427,8 +1431,10 @@ public class ArchiveSearchService {
         if (aiPending) {
             // Actor·Ui 는 값만 든 불변 객체(요청 객체 참조 없음) — 그대로 넘겨도 요청이 끝난 뒤 안전하다.
             // 변경 이유 틀이면 모델 입력은 표에 든 기록(matched = chg.used), 일반 답이면 인용한 기록(cited). 인용 번호(cite_id)는 어느 쪽이든 cited 순서다.
+            // 사용자 12-22 — 회의록만 인용한 일반 답은 요약 뒤에 '2. 상세 내용' 주제별 정리(2단계)를 이어 부른다(llm-detail 설정 뒤, 기본 꺼짐).
+            boolean detail = !summaryPending && settings.isLlmDetail() && allMinutes(cited);
             submitAi(q.getQueryId(), me.getEmpNo(), p.question, llmExcluded(toks, ix), cited, summaryPending ? matched : cited,
-                    summaryPending, today, ix.from, ix.to, actor, ui);
+                    summaryPending, detail, today, ix.from, ix.to, actor, ui);
         }
 
         String interp = "CLARIFY".equals(ans.mode) ? null : ArchiveQueryIntent.interpretation(ix.shownNames(), ix.instIds.size(), ix.kinds,
@@ -1477,7 +1483,7 @@ public class ArchiveSearchService {
     /** 첫 응답에 보인 기록만 모델 입력으로 보내는 AI 작업. 결과 문장은 메모리 보관소에만, 감사(보낸 기록·결과)는 DB 에.
      *  summary=true 면 변경 이유 틀의 요약 한 줄(llm.summarize) — 질의 모드는 EXTRACT 그대로, 결과 kind=SUMMARY. */
     private void submitAi(final String qid, final String empNo, final String question, final List<String> excluded,
-                          final List<Rec> cited, final List<Rec> input, final boolean summary,
+                          final List<Rec> cited, final List<Rec> input, final boolean summary, final boolean detail,
                           final LocalDate today, final String from, final String to,
                           final Actor actor, final BoardUiIds.Ui ui) {
         final List<ArchiveLlm.Source> src = sourcesOf(input);
@@ -1498,9 +1504,9 @@ public class ArchiveSearchService {
         final java.util.concurrent.atomic.AtomicBoolean audited = new java.util.concurrent.atomic.AtomicBoolean();
         final java.util.concurrent.atomic.AtomicReference<List<ArchiveRecorder.Shown>> fedSeen =
                 new java.util.concurrent.atomic.AtomicReference<List<ArchiveRecorder.Shown>>(Collections.<ArchiveRecorder.Shown>emptyList());
-        aiJobs.submit(qid, empNo, new java.util.concurrent.Callable<ArchiveAiJobs.Result>() {
+        aiJobs.submitStaged(qid, empNo, new ArchiveAiJobs.Staged() {
             @Override
-            public ArchiveAiJobs.Result call() {
+            public ArchiveAiJobs.Result call(java.util.function.Consumer<ArchiveAiJobs.Result> publish) {
                 ArchiveLlm.Out o = summary
                         ? llm.summarize(empNo, question, excluded, src, banks, today)             // 쿨다운·동시 1건·검증은 기존 그대로
                         : llm.answer(empNo, question, excluded, src, banks, today, from, to);
@@ -1539,7 +1545,13 @@ public class ArchiveSearchService {
                 if (!ok) {
                     return ArchiveAiJobs.Result.fail(reason);
                 }
-                return new ArchiveAiJobs.Result("DONE", null, o.model, ss, o.aiEstimateInputs, summary ? "SUMMARY" : "SENTENCES");
+                ArchiveAiJobs.Result first = new ArchiveAiJobs.Result("DONE", null, o.model, ss, o.aiEstimateInputs, summary ? "SUMMARY" : "SENTENCES");
+                if (!detail) {
+                    return first;
+                }
+                first = first.withDetail("PENDING", null, null);
+                publish.accept(first);   // 폴링이 요약을 먼저 받는다
+                return detailStage(first, qid, empNo, question, excluded, src, banks, today, byId, citeIds, estimate, actor, ui);
             }
         }, why -> {
             // 풀 거부(LLM_BUSY)·작업 예외(LLM_ERROR) — 동기 경로처럼 질의 행 사유와 AI_ANSWER FAIL 을 남긴다. 예외는 ArchiveAiJobs 가 삼킨다.
@@ -1547,6 +1559,70 @@ public class ArchiveSearchService {
                 recorder.saveAiOutcome(qid, fedSeen.get(), false, "EXTRACT", why, null, actor, ui);
             }
         });
+    }
+
+    /** 인용이 비어 있지 않고 모두 회의록(MINUTES)인가 — 상세 정리(2단계)의 적용 조건. */
+    private static boolean allMinutes(List<Rec> cited) {
+        if (cited == null || cited.isEmpty()) {
+            return false;
+        }
+        for (Rec r : cited) {
+            if (!"MINUTES".equals(r.kind)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * 2단계 — 요약(first)은 이미 폴링에 나갔다. 상세 정리를 부르고 성공하면 DONE+details, 실패·근거 없음이면 FAILED(요약은 그대로).
+     * 상세 호출의 예외는 여기서 삼킨다(요약을 잃지 않게). 감사(보낸 기록·AI_DETAIL)를 못 남기면 상세를 내보내지 않는다.
+     */
+    private ArchiveAiJobs.Result detailStage(ArchiveAiJobs.Result first, String qid, String empNo, String question, List<String> excluded,
+                                             List<ArchiveLlm.Source> src, List<String> banks, LocalDate today, Map<String, Rec> byId,
+                                             Map<String, String> citeIds, Set<String> estimate, Actor actor, BoardUiIds.Ui ui) {
+        List<ArchiveRecorder.Shown> fed = Collections.emptyList();
+        List<Object> dv = new ArrayList<Object>();
+        ArchiveLlm.Out d = null;
+        try {
+            d = llm.detail(empNo, question, excluded, src, banks, today);
+        } catch (RuntimeException e) {
+            LOG.warn("archive-ai detail failed: cause={}", e.getClass().getSimpleName());
+        } catch (Error e) {   // 모델 호출 중 Error 여도 AI_DETAIL 행은 남긴다(security F-4)
+            LOG.warn("archive-ai detail failed: cause={}", e.getClass().getSimpleName());
+        }
+        if (d != null) {
+            // 보낸 기록(fed) 계산은 상세 항목 조립과 따로 — 항목 조립이 실패해도 LLM_FEED 는 남는다. fed 를 못 구하면 상세를 내지 않고 AI_DETAIL FAIL 만 남긴다.
+            boolean fedOk = true;
+            try {
+                fed = shownOf(recsOf(d.fed, byId));
+            } catch (RuntimeException e) {
+                LOG.warn("archive-ai detail fed failed: cause={}", e.getClass().getSimpleName());
+                fedOk = false;
+            }
+            if (fedOk) {
+                try {
+                    for (ArchiveLlm.Detail x : d.details == null ? Collections.<ArchiveLlm.Detail>emptyList() : d.details) {
+                        Map<String, Object> m = sentenceOf(x.text, x.refs, citeIds, estimate);
+                        if (((List<?>) m.get("cite_ids")).isEmpty()) {
+                            continue;   // 첫 응답 칩과 이을 수 없는 줄은 내지 않는다
+                        }
+                        m.put("topic", x.topic);
+                        m.put("who", x.who);
+                        dv.add(m);
+                    }
+                } catch (RuntimeException e) {
+                    LOG.warn("archive-ai detail build failed: cause={}", e.getClass().getSimpleName());
+                    dv.clear();
+                }
+            }
+        }
+        try {
+            recorder.saveAiDetail(qid, fed, !dv.isEmpty(), actor, ui);
+        } catch (RuntimeException e) {
+            return first.withDetail("FAILED", null, "LLM_ERROR");   // 감사를 못 남기면 내보내지 않는다
+        }
+        return dv.isEmpty() ? first.withDetail("FAILED", null, "UNGROUNDED") : first.withDetail("DONE", dv, null);
     }
 
     /** 폴링 응답의 문장 한 줄(text·cite_ids·ai_estimate) — cite_ids 는 첫 응답 citations 의 번호. */
@@ -1580,6 +1656,9 @@ public class ArchiveSearchService {
         out.put("status", r == null ? "PENDING" : r.status);
         out.put("elapsed_ms", Long.valueOf(System.currentTimeMillis() - job.createdMs));
         out.put("fallback_cd", r == null ? null : r.reason);
+        if (r != null && r.detailStatus != null) {
+            out.put("detail_status", r.detailStatus);   // PENDING|DONE|FAILED — 상세 정리를 쓰지 않는 답에는 키 자체가 없다(기존 응답 그대로)
+        }
         Map<String, Object> ai = null;
         if (r != null && "DONE".equals(r.status)) {
             ai = new LinkedHashMap<String, Object>();
@@ -1587,6 +1666,9 @@ public class ArchiveSearchService {
             ai.put("sentences", r.sentences);
             if ("SUMMARY".equals(r.kind)) {
                 ai.put("summary", r.sentences.get(0));    // {text, cite_ids, ai_estimate} — 틀 답의 SUMMARY 줄 자리에 끼운다
+            }
+            if (r.details != null) {
+                ai.put("details", r.details);
             }
             ai.put("model", r.model);
             ai.put("ai_estimate_inputs", Boolean.valueOf(r.aiEstimateInputs));
@@ -1932,7 +2014,12 @@ public class ArchiveSearchService {
         for (int i = 0; i < matched.size() && i < RANK_TOP; i++) {
             Rec r = matched.get(i);
             String head = nz(r.instName) + (r.label == null || r.label.isEmpty() ? "" : " " + r.label);
-            out.add(new ArchiveLlm.Source(r.id, r.kind, r.date, head, r.text, r.free, r.aiEstimate, r.bank, r.termFrom, r.currency));
+            ArchiveLlm.Source s = new ArchiveLlm.Source(r.id, r.kind, r.date, head, r.text, r.free, r.aiEstimate, r.bank, r.termFrom, r.currency);
+            if ("MINUTES".equals(r.kind) && r.id != null) {
+                // 회의록 화자 이름표(SpeakerLabels 어휘 또는 '참석자 N')만 — 상세 정리(withWho)에서만 프롬프트에 실린다. 메모 작성자 실명은 싣지 않는다.
+                s.who = r.id.startsWith("MINU~") ? r.author : "회의 정리";
+            }
+            out.add(s);
         }
         return out;
     }

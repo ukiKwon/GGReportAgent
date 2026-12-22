@@ -13,6 +13,7 @@ import com.kbstar.kgi.ggreport.web.llm.OllamaLlmClient;
 import com.kbstar.kgi.ggreport.web.llm.OllamaProperties;
 import com.kbstar.kgi.ggreport.web.service.ArchiveAiJobs;
 import com.kbstar.kgi.ggreport.web.service.ArchiveLlm;
+import com.kbstar.kgi.ggreport.web.service.ArchiveLlmDetailOut;
 import com.kbstar.kgi.ggreport.web.service.ArchiveLlmOut;
 import com.kbstar.kgi.ggreport.web.service.ArchiveSearchService;
 import com.kbstar.kgi.ggreport.web.service.ScriptDraftService;
@@ -121,6 +122,7 @@ public class ArchiveApiTest {
         ReflectionTestUtils.setField(settings, "minIntervalMs", 0L);
         ReflectionTestUtils.setField(settings, "llm", false);
         ReflectionTestUtils.setField(settings, "llmAsync", false);
+        ReflectionTestUtils.setField(settings, "llmDetail", false);
         aiJobs.setSyncForTest(false);
         if (originalLlm != null) {                                          // AI 시험이 끼운 가짜를 원래 빈으로 되돌린다
             ReflectionTestUtils.setField(searchService, "llm", originalLlm);
@@ -1282,6 +1284,111 @@ public class ArchiveApiTest {
         assertEquals("LLM_BUSY", p.path("fallback_cd").asText());
         assertEquals(0, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='LLM_FEED' AND QUERY_ID=?", qid));
         verify(aiClient, never()).draft(any());
+    }
+
+    // ── 회의록 답의 '2. 상세 내용' AI 주제별 정리(12-22) — llm-detail, 요약 뒤 두 번째 모델 호출 ──
+
+    private static final String MIN_AI_SUMMARY = "협의는 다음 회의에서 마무리하기로 했습니다";
+
+    private void detailOn() {
+        ReflectionTestUtils.setField(settings, "llmDetail", true);
+    }
+
+    /** 첫 호출은 요약(ArchiveLlmOut), 둘째 호출은 상세(ArchiveLlmDetailOut) — 둘째에 null 을 주면 TIMEOUT 을 던진다. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private void aiSaysSummaryThenDetail(ArchiveLlmDetailOut second) {
+        ArchiveLlmOut o = new ArchiveLlmOut();
+        ArchiveLlmOut.Sentence s = new ArchiveLlmOut.Sentence();
+        s.text = MIN_AI_SUMMARY;
+        s.sources = Arrays.asList("S1");
+        o.sentences = Collections.singletonList(s);
+        org.mockito.stubbing.Stubber st = doReturn(new LlmResponse<ArchiveLlmOut>(o, "test-model", false));
+        (second == null ? st.doThrow(new LlmCallException(LlmCallException.TIMEOUT, 0))
+                : st.doReturn(new LlmResponse<ArchiveLlmDetailOut>(second, "test-model", false))).when(aiClient).draft(any());
+    }
+
+    private static ArchiveLlmDetailOut oneDetail() {
+        ArchiveLlmDetailOut.Item it = new ArchiveLlmDetailOut.Item();
+        it.topic = "한도 협의";
+        it.who = "참석자 1";
+        it.text = MIN_AI_SUMMARY;
+        it.sources = Arrays.asList("S1");
+        ArchiveLlmDetailOut d = new ArchiveLlmDetailOut();
+        d.details = Collections.singletonList(it);
+        return d;
+    }
+
+    @Test
+    public void 회의록_답은_요약_뒤_상세_정리를_이어_부르고_폴링이_details와_감사를_준다() throws Exception {
+        String bid = memoFixture();
+        long id = minutesFixture(bid, HEAD);
+        aiOn();
+        asyncOn();
+        detailOn();
+        aiSaysSummaryThenDetail(oneDetail());
+        JsonNode b = searchOk(HEAD, q("출연금 한도", "MINUTES"));
+        String qid = b.path("query_id").asText();
+        assertTrue(b.path("answer").path("ai_pending").asBoolean());
+        JsonNode p = json(read("/archive/answers/" + qid + "/ai", HEAD, "ask"));
+        assertEquals("DONE", p.path("status").asText());
+        assertEquals("DONE", p.path("detail_status").asText());
+        assertEquals(MIN_AI_SUMMARY, p.path("ai").path("sentences").get(0).path("text").asText());
+        JsonNode d = p.path("ai").path("details").get(0);
+        assertEquals("c1", d.path("cite_ids").get(0).asText());
+        assertEquals("참석자 1", d.path("who").asText());
+        assertEquals("한도 협의", d.path("topic").asText());
+        assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='AI_DETAIL' AND OUTCOME='OK' AND QUERY_ID=?", qid));
+        assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='AI_ANSWER' AND OUTCOME='OK' AND QUERY_ID=?", qid));
+        assertEquals("같은 기록을 두 번 보냈으니 LLM_FEED 도 두 행", 2,
+                count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='LLM_FEED' AND QUERY_ID=? AND REF_KEY=?", qid, "MINU~" + id + "~1"));
+        String stored = jdbc.queryForObject("SELECT ANSWER_JSON FROM ARCHIVE_QUERY WHERE QUERY_ID=?", String.class, qid);
+        assertFalse("상세 글·주제를 저장하지 않는다", stored.contains("한도 협의") || stored.contains(MIN_AI_SUMMARY));
+        verify(aiClient, times(2)).draft(any());
+        verify(aiDrafts, times(2)).release();
+    }
+
+    @Test
+    public void 상세_호출이_실패하면_요약은_남고_detail_status가_FAILED이며_AI_DETAIL_FAIL이_남는다() throws Exception {
+        String bid = memoFixture();
+        minutesFixture(bid, HEAD);
+        aiOn();
+        asyncOn();
+        detailOn();
+        aiSaysSummaryThenDetail(null);
+        String qid = searchOk(HEAD, q("출연금 한도", "MINUTES")).path("query_id").asText();
+        JsonNode p = json(read("/archive/answers/" + qid + "/ai", HEAD, "ask"));
+        assertEquals("DONE", p.path("status").asText());
+        assertEquals("FAILED", p.path("detail_status").asText());
+        assertEquals(MIN_AI_SUMMARY, p.path("ai").path("sentences").get(0).path("text").asText());
+        assertTrue(p.path("ai").path("details").isMissingNode());
+        assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='AI_DETAIL' AND OUTCOME='FAIL' AND QUERY_ID=?", qid));
+        assertEquals(1, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='AI_ANSWER' AND OUTCOME='OK' AND QUERY_ID=?", qid));
+        verify(aiClient, times(2)).draft(any());
+    }
+
+    @Test
+    public void 메모_답이거나_상세_설정이_꺼져_있으면_상세를_부르지_않는다() throws Exception {
+        String bid = memoFixture();
+        minutesFixture(bid, HEAD);
+        aiOn();
+        asyncOn();
+        detailOn();
+        aiSays(AI_OK, "S1");
+        String memoQid = searchOk(MEMBER2, q("기준금리 확정", "MEMO")).path("query_id").asText();
+        JsonNode memo = json(read("/archive/answers/" + memoQid + "/ai", MEMBER2, "ask"));
+        assertEquals("DONE", memo.path("status").asText());
+        assertTrue("메모 답은 상세를 쓰지 않는다 — 키 자체가 없다", memo.path("detail_status").isMissingNode());
+        assertEquals(0, count("SELECT COUNT(*) FROM ARCHIVE_ACT WHERE ACTION_CD='AI_DETAIL' AND QUERY_ID=?", memoQid));
+        verify(aiClient, times(1)).draft(any());
+
+        ReflectionTestUtils.setField(settings, "llmDetail", false);
+        aiSaysSummaryThenDetail(oneDetail());
+        String minQid = searchOk(HEAD, q("출연금 한도", "MINUTES")).path("query_id").asText();
+        JsonNode min = json(read("/archive/answers/" + minQid + "/ai", HEAD, "ask"));
+        assertEquals("DONE", min.path("status").asText());
+        assertTrue(min.path("detail_status").isMissingNode());
+        assertTrue(min.path("ai").path("details").isMissingNode());
+        verify(aiClient, times(2)).draft(any());   // 메모 1 + 회의록 1 — 설정이 꺼지면 둘째 호출이 없다
     }
 
     @Test
