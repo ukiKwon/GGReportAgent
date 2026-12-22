@@ -60,9 +60,9 @@ test('KB 글꼴: url 이름 4개 고정, fonts/ 는 비어 있어도 되고(PC�
   });
 });
 
-test('KB 글꼴: 랜딩 얇은 글자(.lg-say·.ld-sub)는 font-weight 300 유지', function () {
+test('KB 글꼴: 랜딩 얇은 글자(.lg-say·.ld-hero-lede)는 font-weight 300 유지', function () {
   assert.ok(/\.lg-say \{[^}]*font:300 40px\/1\.25 var\(--lg-thin\)/.test(allCss));
-  assert.ok(/\.ld-sub\{[^}]*font:300 20px\/1\.6 var\(--ld-thin\)/.test(allCss));
+  assert.ok(/\.ld-hero-lede\{[^}]*font:300 21px\/1\.7 var\(--ld-thin\)/.test(allCss));
 });
 
 test('KB 글꼴: 변수·body·--mono·--lg/--ld 변수', function () {

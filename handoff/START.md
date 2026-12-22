@@ -1,3 +1,10 @@
+## 2026-12-22 Cloud /#/intro 발표 화면 개편 — 먼저 읽기
+- 사용자 발표 스크립트 기준으로 추진목표→시각화→자동화→체계화→앞으로는 순서로 바꿨다. 기존 업무 이슈와 구현 화면 발췌를 좌우로 비교하는6장면, 장면별 재생/멈춤을 제공한다.
+- 추가 사용자 설명에 따라 아카이브는 구현된 LLM 채팅 서비스로 명시, 요약/상세/출처/이어 묻기 예시를 보여 준다. 그룹 확대·수익성 관리 대시보드는 계획. 이사회 자료 값 이동 연출 유지, 공동 수정은 편집 환경 연결 조건과 이사회 자료 범위 명시.
+- 프런트3438·집중41 통과, WAR 성공, Headless Chromium 320~1440px·정상/동작 줄이기·로그인 왕복·키보드·쓰기0 확인. 독립 QA/security/design·PM/cleaner 차단0. 소개 외 앱 영역과 업무 데이터/DB는 유지했다.
+- 기록 handoff/agents/runs/2026-12-22_cloud_intro_presentation.md, 전후 docs/design_history/index.html#intro-presentation-20261222, 시험 docs/시험안내/2026-12-22_2310_cloud_intro_발표비교.html. 사용자 화면 확인은 기존처럼 묶어서 진행한다.
+- Cloud 검증용 정적 서버 종료, 업무 서버·DB 중지 유지. 로컬 커밋만, 푸시·미리보기 기동은 사용자 별도 요청 시 진행한다. 아래 PC별 인수 기록은 보존한다.
+
 ## 2026-12-22(화) 22:50 RFP 배점표·제출서류 추출 세션 마무리 — 가장 먼저 읽기
 - P1 6묶음 규칙 보강 푸시 완료(ScoringTable·SubmitDocRules). hwp 지원은 사용자 결정으로 하지 않음(설계 backend-dev/2026-12-22_2148_a7cc7870.md 보존). 시험 안내 docs/시험안내/2026-12-22_2230_rfp추출_RFP배점표_제출서류_규칙보강.html.
 - 다른 PC에서 이어갈 일(NEXT 229 상세): ①pull 후 전체 mvn test — ConfigEnvsSafetyTest 1건 실패 원인 확인 ②탐침 RfpSampleProbeTest 재실행(기본·-Drfp.join=false), 기준 C:/dev/rfp_probe_baseline/ 비교 ③같은 정답표(qa-verifier/2026-12-22_0137~0149)로 qa 재채점 ④condLeft=3·서식 위치 판정 확인 ⑤그 뒤 P2·P3. 근거: handoff/agents/history/2026-12-22_입찰공고_배점표·제출서류_전수검증.md, handoff/2026-12-22_summary.md `## Session 22:50`.

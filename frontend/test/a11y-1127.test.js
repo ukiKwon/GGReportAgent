@@ -23,6 +23,6 @@ test('CSS: 쪽지 단추 24px, 검색 칸이 전역 입력 규칙', function () 
   assert.ok(/input\[type=number\], input\[type=search\], input:not\(\[type\]\)/.test(html));
   assert.ok(/\.hb-stgs \{[^}]*padding:8px 16px/.test(html));
   assert.ok(/\.bd-w-prog \{[^}]*border-radius:var\(--r-sm\)/.test(html) && /#hb-ours \.waf i \{[^}]*border-radius:var\(--r-sm\)/.test(html));
-  assert.ok(/#ld-hero h1\{[^}]*letter-spacing:-\.02em/.test(html) && /\.lg-say \{[^}]*letter-spacing:-\.02em/.test(html));
+  assert.ok(/#landing-view h1\{[^}]*letter-spacing:-\.02em/.test(html) && /\.lg-say \{[^}]*letter-spacing:-\.02em/.test(html));
   assert.ok(/#landing-view h2\{[^}]*text-wrap:balance/.test(html));
 });
